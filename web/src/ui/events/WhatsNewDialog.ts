@@ -91,9 +91,11 @@ export const openWhatsNew = (options: WhatsNewOptions): Popup | null => {
   done.type = "button";
   done.addEventListener("click", () => popup.close());
   body.append(done);
+  // Focus stays where Popup.mount puts it, on the close button at the top.
+  // Never focus "Let's play!" at the foot: Safari (every iPhone and iPad
+  // browser, and Mac Safari) ignores `preventScroll` there and opened the
+  // cards scrolled to the very bottom (owner, beta 9, 27 Nov 2026).
   popup.setContent(body).mount(options.container);
-  // Without scrolling: the button is at the foot and the first card must show.
-  done.focus({ preventScroll: true });
   return popup;
 };
 
