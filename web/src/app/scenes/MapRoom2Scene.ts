@@ -37,7 +37,7 @@ import {
   type TakeoverQuoteResponse,
 } from "@/api/types";
 import { AREA_ZONE_SIZE, DEFAULT_ZOOM, MIN_ZOOM, WORLD_HEIGHT, WORLD_WIDTH, ZONE_STALE_SECONDS } from "@/config";
-import { mapRefreshSeconds, quality } from "@/game/quality";
+import { mapRefreshSeconds, quality, setMapQualityCap } from "@/game/quality";
 import {
   attackRefusal,
   hasAnythingToSend,
@@ -106,7 +106,7 @@ import { housingSpace } from "@/game/monsters/monsterCatalogue";
 import { takenOverResources, type TakeoverCandidate } from "@/game/maproom/takeover";
 import { MapInput } from "@/game/maproom/MapInput";
 import { paintedMapOn } from "@/game/maproom/painted/paintedSwitch";
-import { plainMapHere, unfinishedPrepares } from "@/game/maproom/prepareRescue";
+import { lowMapHere } from "@/game/maproom/prepareRescue";
 import { MapRenderer } from "@/game/maproom/MapRenderer";
 import { prewarmStatus } from "@/game/maproom/mr2Prewarm";
 import { demoState, readPrepareDemo } from "@/game/maproom/prepareDemo";
@@ -426,6 +426,11 @@ export class MapRoom2Scene implements Scene {
     this.context = context;
     // Real players' open timings go to the server's logs (at most two a page load).
     connectMr2TimingReport();
+    // Low on a device where the map's loading never finished at the player's level (bug report 72).
+    const ownLevel = quality();
+    const heldLow = ownLevel !== "low" && !classicLook() && lowMapHere();
+    setMapQualityCap(heldLow ? "low" : null);
+    if (heldLow) reportGraphicsProblem("map-low", "Map Room 2", `player's Quality ${ownLevel}`);
     // Whether the yard's warm-up ran first this page (`mr2Prewarm.ts`): none, running, done or partial.
     markOpen({ quality: quality(), classic: classicLook(), prewarm: prewarmStatus() });
     this.prepareDemoFrom = readPrepareDemo() ? performance.now() : null;
@@ -707,6 +712,7 @@ export class MapRoom2Scene implements Scene {
   }
 
   exit(): void {
+    setMapQualityCap(null);
     // An open the player left before it was done is summarised with what it had.
     finishOpen("left");
     // A scene change sweeps the attack window off with the overlay.
@@ -1063,13 +1069,7 @@ export class MapRoom2Scene implements Scene {
       // The player's outpost names (beta 7) for the outpost buttons and the move picker.
       seedOutpostLabels(base.outpostlabels);
       // Map Room 2's painted look (MR2_PAINTED_MAP), never in Classic.
-      // Plain tiles on a device where the look's loading card never finished twice in a row (bug 72).
-      const wanted = paintedMapOn({ serverFlag: base.flags?.["mr2painted"] });
-      const plain = wanted && plainMapHere();
-      const painted = wanted && !plain;
-      if (plain) {
-        reportGraphicsProblem("map-plain", "Map Room 2", `${unfinishedPrepares()} opens in a row never finished preparing`);
-      }
+      const painted = paintedMapOn({ serverFlag: base.flags?.["mr2painted"] });
       this.renderer.setPaintedMap(painted);
       noteInfo("painted", painted);
       this.income = new IncomePrediction(base.buildingresources, base.resources);

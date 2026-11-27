@@ -23,7 +23,7 @@ import { deviceMemoryGb, deviceTextureLimit, quality, qualityChoice, readRendere
  * session, on top of the error reporter's own batch caps.
  */
 
-export type GraphicsProblem = "context-lost" | "sheet-failed" | "sheet-cut-failed" | "map-stalled" | "map-plain";
+export type GraphicsProblem = "context-lost" | "sheet-failed" | "sheet-cut-failed" | "map-stalled" | "map-low";
 
 const PROBLEM_WORDS: Record<GraphicsProblem, string> = {
   "context-lost": "WebGL context lost",
@@ -31,7 +31,7 @@ const PROBLEM_WORDS: Record<GraphicsProblem, string> = {
   "sheet-cut-failed": "picture over the texture limit, could not be cut",
   // Map Room 2's "Preparing map" card (bug report 72, 26 Nov 2026).
   "map-stalled": "map loading stood still",
-  "map-plain": "painted map off here, its loading never finished",
+  "map-low": "map held at Low here, its loading never finished",
 };
 
 /** Entries one page load may send. */

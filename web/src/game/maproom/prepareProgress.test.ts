@@ -257,4 +257,12 @@ describe("bug report 72: an Android tablet stuck at 33% on Medium", () => {
     expect(guard.stillFor(10_500)).toBe(500);
     expect(guard.check({ show: true, percent: 34 }, 10_000 + STALL_MS)).toBe(true);
   });
+
+  it("starts the still clock again after the page was hidden, so a tab switch is not a stall", () => {
+    const guard = new StallGuard();
+    guard.check({ show: true, percent: 33 }, 0);
+    guard.restart();
+    expect(guard.check({ show: true, percent: 33 }, STALL_MS + 1)).toBe(false);
+    expect(guard.stillFor(STALL_MS + 2)).toBe(1);
+  });
 });

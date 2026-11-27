@@ -182,6 +182,11 @@ export class StallGuard {
     return this.since === null ? 0 : Math.max(0, now - this.since);
   }
 
+  /** Starts the still clock again (the page was hidden: no frames, so no progress could show). */
+  restart(): void {
+    if (!this.stalled) this.since = null;
+  }
+
   /** Notes the state shown at `now`; true once it has stalled. */
   check(state: PrepareState, now: number): boolean {
     if (this.stalled) return true;

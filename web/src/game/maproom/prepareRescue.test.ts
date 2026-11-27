@@ -6,7 +6,8 @@ import {
   notePrepareFinished,
   notePrepareLeft,
   notePrepareShown,
-  plainMapHere,
+  notePrepareStalled,
+  lowMapHere,
   unfinishedPrepares,
 } from "./prepareRescue";
 
@@ -24,25 +25,41 @@ describe("the Preparing map rescue (bug report 72)", () => {
   it("keeps the painted look while nothing went wrong", () => {
     const store = memoryStore();
     expect(unfinishedPrepares(store)).toBe(0);
-    expect(plainMapHere(store)).toBe(false);
+    expect(lowMapHere(store)).toBe(false);
   });
 
-  it("goes plain after two opens in a row whose card never finished (froze, stood still, closed)", () => {
+  it("goes to Low after two opens in a row whose card never finished (froze, stood still, closed)", () => {
     const store = memoryStore();
     notePrepareShown(store);
-    expect(plainMapHere(store)).toBe(false);
+    expect(lowMapHere(store)).toBe(false);
     notePrepareShown(store);
     expect(UNFINISHED_LIMIT).toBe(2);
-    expect(plainMapHere(store)).toBe(true);
+    expect(lowMapHere(store)).toBe(true);
   });
 
   it("forgets the marks once the full look comes in", () => {
     const store = memoryStore();
     notePrepareShown(store);
+    notePrepareFinished(store);
+    expect(lowMapHere(store)).toBe(false);
+    expect(store.items.has(PREPARE_RESCUE_KEY)).toBe(false);
+  });
+
+  it("stays at Low once there, even when the full look then comes in at Low", () => {
+    const store = memoryStore();
+    notePrepareShown(store);
     notePrepareShown(store);
     notePrepareFinished(store);
-    expect(plainMapHere(store)).toBe(false);
-    expect(store.items.has(PREPARE_RESCUE_KEY)).toBe(false);
+    expect(lowMapHere(store)).toBe(true);
+  });
+
+  it("goes to Low after one card the stall guard had to end (the page was alive)", () => {
+    const store = memoryStore();
+    notePrepareShown(store);
+    notePrepareStalled(store);
+    expect(lowMapHere(store)).toBe(true);
+    notePrepareFinished(store);
+    expect(lowMapHere(store)).toBe(true);
   });
 
   it("takes back the open's mark when the player leaves while the card is still moving", () => {
@@ -51,7 +68,7 @@ describe("the Preparing map rescue (bug report 72)", () => {
     notePrepareLeft(store);
     notePrepareShown(store);
     expect(unfinishedPrepares(store)).toBe(1);
-    expect(plainMapHere(store)).toBe(false);
+    expect(lowMapHere(store)).toBe(false);
   });
 
   it("is cleared when the player picks a Quality", () => {
@@ -59,16 +76,16 @@ describe("the Preparing map rescue (bug report 72)", () => {
     notePrepareShown(store);
     notePrepareShown(store);
     clearPrepareRescue(store);
-    expect(plainMapHere(store)).toBe(false);
+    expect(lowMapHere(store)).toBe(false);
   });
 
   it("is off with site data blocked or something unreadable kept", () => {
-    expect(plainMapHere(null)).toBe(false);
+    expect(lowMapHere(null)).toBe(false);
     const store = memoryStore();
     store.setItem(PREPARE_RESCUE_KEY, "not json");
     notePrepareShown(store);
     notePrepareShown(store);
-    expect(plainMapHere(store)).toBe(false);
+    expect(lowMapHere(store)).toBe(false);
     const throwing = {
       getItem: () => {
         throw new Error("blocked");
@@ -81,6 +98,6 @@ describe("the Preparing map rescue (bug report 72)", () => {
       },
     };
     expect(() => notePrepareShown(throwing)).not.toThrow();
-    expect(plainMapHere(throwing)).toBe(false);
+    expect(lowMapHere(throwing)).toBe(false);
   });
 });

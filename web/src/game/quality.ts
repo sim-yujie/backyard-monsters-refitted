@@ -243,7 +243,18 @@ export const setDeviceDefaultQuality = (level: Quality | null): void => {
  * one (`safeMode.ts`).
  */
 export const quality = (store: Storage | null = storage(), fallback: () => Quality = deviceDefaultQuality): Quality =>
-  lowerQuality(qualityChoice(store) ?? fallback(), safeModeCap(store));
+  lowerQuality(lowerQuality(qualityChoice(store) ?? fallback(), safeModeCap(store)), mapCap);
+
+/** Map Room 2's own cap while it is open (`maproom/prepareRescue.ts`, bug report 72), or null. */
+let mapCap: Quality | null = null;
+
+/**
+ * Holds the Quality at most at `level` while Map Room 2 is open on a device where its loading never
+ * finished at the player's level; null when the map closes. The yard keeps the player's own level.
+ */
+export const setMapQualityCap = (level: Quality | null): void => {
+  mapCap = level;
+};
 
 const listeners = new Set<(level: Quality) => void>();
 

@@ -53,7 +53,7 @@ import {
   type PrepareState,
 } from "./prepareProgress";
 import { prewarmStatus } from "./mr2Prewarm";
-import { MOVING_MS, notePrepareFinished, notePrepareLeft, notePrepareShown } from "./prepareRescue";
+import { MOVING_MS, notePrepareFinished, notePrepareLeft, notePrepareShown, notePrepareStalled } from "./prepareRescue";
 import { reportGraphicsProblem } from "@/game/graphicsLog";
 
 type PaintedLookModule = typeof PaintedLookNamespace;
@@ -800,12 +800,13 @@ export class MapRenderer {
     if (this.prepareFinished) return state;
     if (this.prepareStall.check(state, now)) {
       this.reportPrepareStall("stood still", state.percent, now);
+      notePrepareStalled();
       return this.finishPrepare({ show: false, percent: state.percent });
     }
     if (state.show && !this.prepareShown) {
       this.prepareShown = true;
       notePrepareShown();
-      this.prepareTimer = setInterval(() => void this.prepareState(), 1000);
+      this.prepareTimer = setInterval(() => this.tickPrepare(), 1000);
     }
     this.prepareLast = state;
     return state;
@@ -816,6 +817,15 @@ export class MapRenderer {
     this.prepareEnd = end;
     this.stopPrepareTimer();
     return end;
+  }
+
+  /** The timer's look at the card: only while the page is visible; a hidden page starts the still clock again. */
+  private tickPrepare(): void {
+    if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+      this.prepareStall.restart();
+      return;
+    }
+    this.prepareState();
   }
 
   private stopPrepareTimer(): void {
