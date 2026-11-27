@@ -35,6 +35,7 @@
  * The copies are made by `web/tools/sheet_copies.py`, and Pixi reads their
  * size from the `@2x` in the name, so a cell is framed the same at every level.
  */
+import { clearPrepareRescue } from "./maproom/prepareRescue";
 import { clearSafeMode, lowerQuality, safeModeCap } from "./safeMode";
 import { isTouchDevice } from "./touchDevice";
 
@@ -266,6 +267,8 @@ export const setQuality = (level: Quality, store: Storage | null = storage()): v
     unsavedChoice = level;
   }
   clearSafeMode(store);
+  // Map Room 2's painted look gets another try on a device where its loading never finished (bug 72).
+  clearPrepareRescue(store);
   for (const listener of listeners) listener(level);
 };
 

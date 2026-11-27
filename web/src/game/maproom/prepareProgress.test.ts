@@ -215,3 +215,46 @@ describe("the screen never gets stuck", () => {
     expect(guard.check({ show: true, percent: 0 }, 5_999)).toBe(false);
   });
 });
+
+describe("bug report 72: an Android tablet stuck at 33% on Medium", () => {
+  /** Medium's first open where programs compile one at a time: the Low ground, the small ones, four placements, Medium. */
+  const firstOpenMedium = (): NeededProgram[] => [
+    program("ground-low", EXPECT_MS.ground.low),
+    program("borders"),
+    program("clouds"),
+    program("place-0"),
+    program("place-1"),
+    program("place-2"),
+    program("place-3"),
+    program("ground-medium", EXPECT_MS.ground.medium),
+  ];
+
+  it("reads 33% exactly when the Low ground, borders and clouds are in and nothing after them has begun", () => {
+    const { view, ready } = fakeWarmer();
+    const tracker = new PrepareTracker(view);
+    tracker.update(firstOpenMedium());
+    for (const key of ["ground-low", "borders", "clouds"]) ready.add(key);
+    expect(tracker.percent(0)).toBe(33);
+    expect(tracker.waiting()).toEqual(["place-0", "place-1", "place-2", "place-3", "ground-medium"]);
+  });
+
+  it("names the program compiling now in a stall's report", () => {
+    const { view, ready, started } = fakeWarmer();
+    const tracker = new PrepareTracker(view);
+    tracker.update(firstOpenMedium());
+    for (const key of ["ground-low", "borders", "clouds"]) ready.add(key);
+    started.set("place-0", 0);
+    expect(tracker.waiting()[0]).toBe("place-0 (compiling)");
+  });
+
+  it("the guard says how long the card has stood still", () => {
+    const guard = new StallGuard();
+    expect(guard.stillFor(0)).toBe(0);
+    guard.check({ show: true, percent: 33 }, 1_000);
+    guard.check({ show: true, percent: 33 }, 9_000);
+    expect(guard.stillFor(9_000)).toBe(8_000);
+    guard.check({ show: true, percent: 34 }, 10_000);
+    expect(guard.stillFor(10_500)).toBe(500);
+    expect(guard.check({ show: true, percent: 34 }, 10_000 + STALL_MS)).toBe(true);
+  });
+});

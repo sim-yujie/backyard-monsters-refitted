@@ -106,10 +106,12 @@ import { housingSpace } from "@/game/monsters/monsterCatalogue";
 import { takenOverResources, type TakeoverCandidate } from "@/game/maproom/takeover";
 import { MapInput } from "@/game/maproom/MapInput";
 import { paintedMapOn } from "@/game/maproom/painted/paintedSwitch";
+import { plainMapHere, unfinishedPrepares } from "@/game/maproom/prepareRescue";
 import { MapRenderer } from "@/game/maproom/MapRenderer";
 import { prewarmStatus } from "@/game/maproom/mr2Prewarm";
 import { demoState, readPrepareDemo } from "@/game/maproom/prepareDemo";
 import { classicLook } from "@/game/classicLook";
+import { reportGraphicsProblem } from "@/game/graphicsLog";
 import {
   decideTilt,
   DEFAULT_TILT,
@@ -1061,7 +1063,13 @@ export class MapRoom2Scene implements Scene {
       // The player's outpost names (beta 7) for the outpost buttons and the move picker.
       seedOutpostLabels(base.outpostlabels);
       // Map Room 2's painted look (MR2_PAINTED_MAP), never in Classic.
-      const painted = paintedMapOn({ serverFlag: base.flags?.["mr2painted"] });
+      // Plain tiles on a device where the look's loading card never finished twice in a row (bug 72).
+      const wanted = paintedMapOn({ serverFlag: base.flags?.["mr2painted"] });
+      const plain = wanted && plainMapHere();
+      const painted = wanted && !plain;
+      if (plain) {
+        reportGraphicsProblem("map-plain", "Map Room 2", `${unfinishedPrepares()} opens in a row never finished preparing`);
+      }
       this.renderer.setPaintedMap(painted);
       noteInfo("painted", painted);
       this.income = new IncomePrediction(base.buildingresources, base.resources);
