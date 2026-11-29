@@ -63,8 +63,17 @@ export interface TribeSaveResponse extends TribeEditorStatus {
   buildings: number;
 }
 
+/**
+ * Whether this build may ask for the editor at all: a development build (the
+ * local game under Vite). The live game is a production build and never asks,
+ * so its yard opens send no `status` request that can only answer 404
+ * (13,640 of them a day on the live server, 28 Nov 2026).
+ */
+export const tribeEditorBuild = (): boolean => import.meta.env.DEV === true;
+
 /** The editor's status, or null when this server has it off (or does not know it). */
 export const tribeEditorStatus = async (): Promise<TribeEditorStatus | null> => {
+  if (!tribeEditorBuild()) return null;
   try {
     const status = await get<TribeEditorStatus>(`${PREFIX}/status`);
     return status.enabled === true ? status : null;
