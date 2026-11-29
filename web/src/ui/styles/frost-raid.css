@@ -283,9 +283,11 @@
   text-shadow: none;
 }
 
+/* Balanced lines: no word left alone on the last one on a phone (neon r2). */
 .frostmaw-reveal__lore {
   font-style: italic;
   line-height: var(--leading-normal);
+  text-wrap: balance;
 }
 
 /* Krampus at his side: framed in gold like the alert's champion card. */
@@ -300,10 +302,20 @@
   background: var(--colour-surface-sunken);
 }
 
+/* Krampus on a gold-rimmed tile, as on the alert's champion card (neon r2). */
 .frostmaw-reveal__champion-icon {
   width: 3rem;
   height: 3rem;
+  padding: 2px;
+  border: 1px solid rgb(245 206 98 / 60%);
+  border-radius: var(--radius-sm);
+  background: radial-gradient(circle at 50% 50%, #c9ad66 0%, #8c733c 70%, #5f4c26 100%);
   object-fit: contain;
+}
+
+[data-skin="flash"] .frostmaw-reveal__champion-icon {
+  border-color: rgb(182 136 36 / 55%);
+  background: radial-gradient(circle at 50% 50%, #fff5d1 0%, #edd17e 80%, #dcba58 100%);
 }
 
 .frostmaw-reveal__champion-words {
@@ -320,8 +332,9 @@
   text-transform: uppercase;
 }
 
+/* Dark gold-brown on Classic's cream, as the alert's countdown (neon r2). */
 [data-skin="flash"] .frostmaw-reveal__champion-lead {
-  color: #b45309;
+  color: #6b3f00;
 }
 
 .frostmaw-reveal__level {
