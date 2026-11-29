@@ -78,6 +78,13 @@ export class PrepareTracker {
     return this.started;
   }
 
+  /** The programs not settled yet (still compiling or waiting their turn), by key, for a stall's report. */
+  waiting(): string[] {
+    return [...this.programs.values()]
+      .filter((program) => !this.view.ready(program.source) && !this.view.failed(program.source))
+      .map((program) => (this.view.startedAt(program.source) === null ? program.key : `${program.key} (compiling)`));
+  }
+
   /** Whether anything was still to compile: if not, the bar never shows. */
   get hadWork(): boolean {
     return this.programs.size > 0;
@@ -169,6 +176,16 @@ export class StallGuard {
   private stalled = false;
 
   constructor(private readonly limitMs: number = STALL_MS) {}
+
+  /** How long the shown percent has stood still at `now` (0 while hidden or not yet seen). */
+  stillFor(now: number): number {
+    return this.since === null ? 0 : Math.max(0, now - this.since);
+  }
+
+  /** Starts the still clock again (the page was hidden: no frames, so no progress could show). */
+  restart(): void {
+    if (!this.stalled) this.since = null;
+  }
 
   /** Notes the state shown at `now`; true once it has stalled. */
   check(state: PrepareState, now: number): boolean {

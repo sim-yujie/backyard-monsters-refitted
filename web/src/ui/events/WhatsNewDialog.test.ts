@@ -30,6 +30,16 @@ describe("isWhatsNewOpen", () => {
   });
 });
 
+describe("focus on open", () => {
+  it("is never put on Let's play! or anything in the list, so Safari does not open the cards at the bottom", () => {
+    openWhatsNew({ container: document.body, releases: [release] });
+    const done = document.querySelector<HTMLButtonElement>(".whats-new__done")!;
+    const list = document.querySelector<HTMLElement>(".whats-new-popup .panel__body")!;
+    expect(document.activeElement).not.toBe(done);
+    expect(list.contains(document.activeElement)).toBe(false);
+  });
+});
+
 describe("the support line", () => {
   it("sits at the foot, just above Let's play!, with the Patreon and Ko-fi links", () => {
     openWhatsNew({ container: document.body, releases: [release] });

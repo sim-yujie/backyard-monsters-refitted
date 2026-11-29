@@ -112,6 +112,15 @@ export const HALL_TYPES: readonly number[] = [TOWN_HALL_TYPE, OUTPOST_CORE_TYPE]
 export const hallTypeOf = (kind: YardKind): number =>
   kind === "outpost" ? OUTPOST_CORE_TYPE : kind === "inferno" ? UNDER_HALL_TYPE : TOWN_HALL_TYPE;
 
+/**
+ * The kind of yard a save is, read off its `type` (`server/src/enums/Base.ts`)
+ * exactly as the server's `yardKindOf` reads it
+ * (`server/src/services/yardplanner/costs.ts`): an outpost, the Inferno, or
+ * the main yard for everything else. `readYard` reads the same field.
+ */
+export const yardKindOf = (save: { readonly type?: string | null } | null | undefined): YardKind =>
+  save?.type === "outpost" ? "outpost" : save?.type === "inferno" ? "inferno" : "main";
+
 const byType = <T extends readonly [number, ...unknown[]]>(rows: readonly T[]): ReadonlyMap<number, T> =>
   new Map(rows.map((row) => [row[0], row]));
 

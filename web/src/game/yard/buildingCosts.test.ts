@@ -17,6 +17,7 @@ import {
   TRAP_TYPES,
   upgradeSteps,
   WALL_TYPES,
+  yardKindOf,
 } from "./buildingCosts";
 import { readYard } from "./yardModel";
 import type { BaseLoadResponse } from "@/api/types";
@@ -308,5 +309,16 @@ describe("requirementsMet and townHallLevel", () => {
     const hallless = readYard({ ...raw, buildingdata: buildings });
     expect(townHallLevel(hallless)).toBe(0);
     expect(requirementsMet([[14, 1, 2]], hallless)).toBe(false);
+  });
+});
+
+describe("yardKindOf", () => {
+  it("reads the save's type as the server does: outpost, Inferno, and the main yard for the rest", () => {
+    expect(yardKindOf({ type: "outpost" })).toBe("outpost");
+    expect(yardKindOf({ type: "inferno" })).toBe("inferno");
+    expect(yardKindOf({ type: "main" })).toBe("main");
+    expect(yardKindOf({ type: "tribe" })).toBe("main");
+    expect(yardKindOf({})).toBe("main");
+    expect(yardKindOf(null)).toBe("main");
   });
 });
