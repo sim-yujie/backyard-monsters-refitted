@@ -242,17 +242,25 @@ export class CrystalAbilities {
     const actions = this.options.actions;
     const ability = CHAMPION_ABILITIES[t]?.[index];
     if (!actions || !ability || this.busy) return;
+    // Busy from the first click, through the confirm: a second click (or a
+    // second row's Unlock) cannot stack another confirm and spend twice (B10-29).
+    this.busy = true;
+    this.render();
     const container = this.options.popups?.() ?? document.body;
     const held = crystalsHeld(this.options.read().rewards);
-    if (!(await confirmUnlock(container, t, ability, owned, held))) return;
-    this.busy = true;
+    if (!(await confirmUnlock(container, t, ability, owned, held))) {
+      this.busy = false;
+      this.render();
+      return;
+    }
     this.status.textContent = "";
-    this.render();
     const result = await actions.crystal(t);
     this.busy = false;
     if (result.ok) {
-      this.picked = { t, index };
-      showAbilityUnlocked(container, t, index, owned);
+      // The ability the server unlocked, from its count, not the row as it was clicked.
+      const unlocked = Math.max(0, result.report.abilities - 1);
+      this.picked = { t, index: unlocked };
+      showAbilityUnlocked(container, t, unlocked, owned);
     } else {
       this.status.textContent = result.refusal.message;
     }

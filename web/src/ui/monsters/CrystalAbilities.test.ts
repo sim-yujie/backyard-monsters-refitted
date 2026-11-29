@@ -89,6 +89,55 @@ describe("the Abilities view", () => {
     await vi.waitFor(() => expect(document.querySelector(".crystal-dialog--unlocked")).not.toBeNull());
     expect(document.querySelector(".crystal-dialog--unlocked")?.textContent).toContain("Ready when you get Drull.");
   });
+
+  const spent = (abilities: number) =>
+    vi.fn(async () => ({
+      ok: true as const,
+      report: { type: 2, abilities, crystals: 1, hasChampion: false, rewards: {} },
+      completed: [],
+    }));
+
+  it("asks once on a double click, and spends one crystal (B10-29)", async () => {
+    const crystal = spent(1);
+    view(2, crystal);
+    const unlock = document.querySelectorAll<HTMLButtonElement>(".crystal-row__unlock")[1]!;
+    unlock.click();
+    unlock.click();
+    await Promise.resolve();
+    expect(document.querySelectorAll(".crystal-dialog")).toHaveLength(1);
+    // Every Unlock waits while the confirm is up, another row's too.
+    const rows = [...document.querySelectorAll<HTMLButtonElement>(".crystal-row__unlock")];
+    expect(rows.every((one) => one.disabled)).toBe(true);
+    rows[2]!.click();
+    await Promise.resolve();
+    expect(document.querySelectorAll(".crystal-dialog")).toHaveLength(1);
+    document.querySelector<HTMLButtonElement>(".crystal-dialog__go")!.click();
+    await vi.waitFor(() => expect(document.querySelector(".crystal-dialog--unlocked")).not.toBeNull());
+    expect(crystal).toHaveBeenCalledTimes(1);
+  });
+
+  it("frees Unlock again when the confirm is cancelled", async () => {
+    const crystal = spent(1);
+    view(2, crystal);
+    document.querySelectorAll<HTMLButtonElement>(".crystal-row__unlock")[1]!.click();
+    await Promise.resolve();
+    document.querySelector<HTMLButtonElement>(".crystal-dialog__cancel")!.click();
+    await vi.waitFor(() =>
+      expect([...document.querySelectorAll<HTMLButtonElement>(".crystal-row__unlock")].some((one) => one.disabled)).toBe(false),
+    );
+    expect(crystal).not.toHaveBeenCalled();
+  });
+
+  it("shows the ability the server unlocked, not the one the row showed when clicked", async () => {
+    // Drull reads none unlocked here, but another tab spent one first: the server unlocks his second.
+    const crystal = spent(2);
+    view(2, crystal);
+    document.querySelectorAll<HTMLButtonElement>(".crystal-row__unlock")[1]!.click();
+    await Promise.resolve();
+    document.querySelector<HTMLButtonElement>(".crystal-dialog__go")!.click();
+    await vi.waitFor(() => expect(document.querySelector(".crystal-dialog--unlocked")).not.toBeNull());
+    expect(document.querySelector(".crystal-dialog--unlocked .crystal-dialog__name")?.textContent).toBe("Twin Bite");
+  });
 });
 
 describe("ability icons", () => {
