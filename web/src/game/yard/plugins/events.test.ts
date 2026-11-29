@@ -512,3 +512,41 @@ describe("Events: claims raise no toast for what the bar shows (owner, 13 Nov 20
     expect(notices.element.textContent).toContain("Krallen joined your yard!");
   });
 });
+
+describe("Events: a list gone stale that a read does not fix (server fix 1, 29 Nov 2026)", () => {
+  const ending = (): EventView => ({ ...hunt(0), endsAt: 3_605 });
+
+  const run = async (answer: "fail" | "stillStale") => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    try {
+      vi.setSystemTime(0);
+      const { door } = await setup([ending()]);
+      const list = vi.mocked((door as unknown as { api: EventsApi }).api.list);
+      list.mockImplementation(() =>
+        answer === "fail"
+          ? Promise.reject(new Error("Could not reach the server."))
+          : // The server still lists the event that just ended (its claims stay open).
+            Promise.resolve({ error: 0, now: 3_700, events: [ending()], whatsNewSeen: null, mr2Welcome: null } as never),
+      );
+      const before = list.mock.calls.length;
+      // Two minutes, the event over after the first 5 s.
+      for (let second = 0; second < 120; second++) await vi.advanceTimersByTimeAsync(1_000);
+      return list.mock.calls.length - before;
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+
+  it("a failing read waits longer each time instead of asking every second", async () => {
+    const reads = await run("fail");
+    // Before: about 115 (every second once the event ended). Now: at 5 s, then 5, 10, 20, 40 s apart.
+    expect(reads).toBeGreaterThanOrEqual(3);
+    expect(reads).toBeLessThanOrEqual(6);
+  });
+
+  it("a read that comes back still stale backs off the same way", async () => {
+    const reads = await run("stillStale");
+    expect(reads).toBeGreaterThanOrEqual(3);
+    expect(reads).toBeLessThanOrEqual(6);
+  });
+});
