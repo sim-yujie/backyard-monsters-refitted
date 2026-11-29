@@ -1,5 +1,7 @@
-import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { beforeEach, describe, expect, mock, setSystemTime, test } from "bun:test";
 import type { Context } from "koa";
+import { BaseType } from "../../enums/Base.js";
+import { TICKS_PER_SECOND } from "../../game-rules/combat/index.js";
 
 /**
  * `POST /base/checkpoint` (issue #138): bound like the attack save, kept only
@@ -64,6 +66,9 @@ const { ROWLESS_CHECKPOINT_INDEX, readRowlessCheckpoint, rowlessCheckpointKey } 
   "../../services/base/rowlessCheckpoint.js"
 );
 const { infernoConfig } = await import("../../config/InfernoConfig.js");
+const { infernoPlayerCheckpointKey, startInfernoPlayerSession } = await import(
+  "../../services/inferno/infernoPlayerSession.js"
+);
 
 const fling = (t: number) => ({ kind: "fling", t, x: -600, y: 100, r: 100, monsters: { C1: 10 } });
 
@@ -145,6 +150,45 @@ describe("attackCheckpoint", () => {
     expect(await run(ctxFor(ATTACKER, [fling(400)]))).toBeTruthy();
     expect(stored()).toBeNull();
   });
+});
+
+describe("checkpoint spacing", () => {
+  for (const kind of ["surface", "rowless", "inferno"] as const) {
+    test.each([5, 10, 17])(`keeps ${kind} checkpoints %i seconds apart`, async (gap) => {
+      const startedat = Math.floor(Date.now() / 1000);
+      const session = { attackerid: ATTACKER, attackid: ATTACK_ID, startedat };
+      const ref = { kind: "mr1" as const, userid: ATTACKER, baseid: "2" };
+      if (kind === "rowless") {
+        store.set(mr1TribeSessionKey(ATTACKER, ref.baseid), serialiseAttackSession(session));
+      } else if (kind === "inferno") {
+        row = { ...row, type: BaseType.INFERNO, baseid: "5001" };
+        expect(await startInfernoPlayerSession(BASESAVEID, { baseid: "5001", flingerCapacity: 100, session })).toBe(true);
+      } else {
+        store.set(attackSessionKey(BASESAVEID), serialiseAttackSession(session));
+      }
+
+      try {
+        // The log stays the same while quiet battle progress advances. A late
+        // request still carries the tick captured before its round trip.
+        for (let elapsed = 0; elapsed <= gap * 3; elapsed += gap) {
+          setSystemTime(new Date((startedat + elapsed + 7) * 1000));
+          const tick = elapsed * TICKS_PER_SECOND;
+          const ctx = ctxFor(ATTACKER, [fling(0)], tick);
+          if (kind === "rowless") {
+            Object.assign(ctx.request.body as Record<string, unknown>, { basesaveid: "0", baseid: ref.baseid });
+          }
+          expect(await run(ctx)).toBeNull();
+          expect(ctx.body).toEqual({ error: 0, stored: true, tick });
+          const kept = kind === "rowless"
+            ? (await readRowlessCheckpoint(ref))?.checkpoint
+            : JSON.parse(store.get(kind === "inferno" ? infernoPlayerCheckpointKey(BASESAVEID) : attackCheckpointKey(BASESAVEID))!);
+          expect(kept).toMatchObject({ attackid: ATTACK_ID, startedat, at: startedat + elapsed + 7, tick });
+        }
+      } finally {
+        setSystemTime();
+      }
+    });
+  }
 });
 
 /**
