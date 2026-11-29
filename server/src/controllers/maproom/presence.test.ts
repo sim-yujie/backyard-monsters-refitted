@@ -20,6 +20,8 @@ mock.module("../../server.js", () => ({
   },
 }));
 
+const { setWaveRuns } = await import("../../services/events/waves/waveRuns.js");
+
 const { presence, PRESENCE_TTL_SECONDS } = await import("./presence.js");
 
 describe("presence", () => {
@@ -38,4 +40,20 @@ describe("presence", () => {
     expect(Number(value)).toBeGreaterThanOrEqual(before);
     expect(Number(value)).toBeLessThanOrEqual(Math.floor(Date.now() / 1000));
   });
+});
+
+
+test("HTTP and socket pings share the in-memory wave marker", async () => {
+  const { answerPing } = await import("./presence.js");
+  const now = Math.floor(Date.now() / 1000);
+  const run = { event: "wmi1", startsAt: now - 10, endsAt: now + 600 };
+  setWaveRuns([run]);
+  try {
+    const ctx = { request: { body: {} }, authUser: { userid: 2505 } } as unknown as Context;
+    await presence(ctx, async () => {});
+    expect(ctx.body).toMatchObject({ error: 0, waveRun: `wmi1-${run.startsAt}:${run.endsAt}` });
+    expect(await answerPing(ctx.authUser, {})).toMatchObject({ waveRun: `wmi1-${run.startsAt}:${run.endsAt}` });
+    setWaveRuns([]);
+    expect(await answerPing(ctx.authUser, {})).toMatchObject({ waveRun: null });
+  } finally { setWaveRuns([]); }
 });

@@ -38,6 +38,7 @@ export class LiveUpdates {
   private link: LiveLink | null = null;
   private stopped = false;
   private sightTimer: ReturnType<typeof setInterval> | null = null;
+  private sightDue = false;
   private readonly hidden: () => boolean;
 
   constructor(private readonly options: LiveUpdatesOptions) {
@@ -64,19 +65,21 @@ export class LiveUpdates {
       onRedo: (owners) => {
         if (!this.stopped && this.options.store.reaskOwners(owners) > 0) void this.options.store.pumpLive();
       },
-      onSight: this.options.refreshSight,
+      onSight: () => this.refreshSight(),
       ...this.options.link,
     });
     this.link.start();
+    if (typeof document !== "undefined") document.addEventListener("visibilitychange", this.onVisibility);
     // What only the clock changes in the fog (an ally's Flinger upgrade finishing) is written nowhere,
     // so nothing pushes it: the sight is asked again with each 5-minute version check.
     this.sightTimer = setInterval(() => {
-      if (this.link?.up) this.options.refreshSight();
+      if (this.link?.up) this.refreshSight();
     }, CHECK_MS);
   }
 
   stop(): void {
     this.stopped = true;
+    if (typeof document !== "undefined") document.removeEventListener("visibilitychange", this.onVisibility);
     if (this.sightTimer) clearInterval(this.sightTimer);
     this.sightTimer = null;
     this.link?.stop();
@@ -89,7 +92,20 @@ export class LiveUpdates {
 
   /** A version check now (the tab came back, the network came back). */
   check(): void {
+    if (!this.hidden() && this.sightDue) this.refreshSight();
     this.link?.check();
+  }
+
+  private readonly onVisibility = (): void => {
+    if (!this.hidden() && this.sightDue) this.refreshSight();
+  };
+
+  private refreshSight(): void {
+    if (this.stopped) return;
+    this.sightDue = true;
+    if (this.hidden()) return;
+    this.sightDue = false;
+    this.options.refreshSight();
   }
 
   /** A zone answer arrived; `live` when a push asked for it. */

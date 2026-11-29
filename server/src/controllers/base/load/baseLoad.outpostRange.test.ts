@@ -265,3 +265,30 @@ describe("owner's own load: sight cache invalidation (#329, #330 WP1)", () => {
     expect(delCalls).toEqual([`sight:${OWNER}`]);
   });
 });
+
+
+test("wave status is included on the own main yard only", async () => {
+  const { setWaveRuns } = await import("../../../services/events/waves/waveRuns.js");
+  setWaveRuns([]);
+  expect(await load(MAIN_BASEID)).toHaveProperty("wave", null);
+  expect(await load(OUTPOST_BASEID)).not.toHaveProperty("wave");
+});
+
+
+test("the loaded wave status matches the status route's reader during a run", async () => {
+  const { setWaveRuns } = await import("../../../services/events/waves/waveRuns.js");
+  const { readWaveStatus } = await import("../../../services/events/waves/waveFight.js");
+  const { memoryWaveProgressStore, useWaveProgressStore } = await import("../../../services/events/waves/waveProgress.js");
+  const previous = useWaveProgressStore(memoryWaveProgressStore());
+  const now = Math.floor(Date.now() / 1000);
+  setWaveRuns([{ event: "wmi1", startsAt: now - 60, endsAt: now + 600 }]);
+  try {
+    const expected = await readWaveStatus(em as never, OWNER, now);
+    expect(expected).not.toBeNull();
+    expect((await load(MAIN_BASEID)).wave).toEqual(expected);
+    expect(await load(OUTPOST_BASEID)).not.toHaveProperty("wave");
+  } finally {
+    setWaveRuns([]);
+    useWaveProgressStore(previous);
+  }
+});
