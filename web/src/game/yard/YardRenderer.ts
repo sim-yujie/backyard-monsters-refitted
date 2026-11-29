@@ -459,7 +459,7 @@ export class YardRenderer {
       mist.eventMode = "none";
       this.root.addChildAt(mist, this.root.getChildIndex(this.snowfall.root));
     }
-    this.frostFx = { kind, veil, mask, mist, fade, elapsed: 0, started: false };
+    this.frostFx = { kind, veil, mask, mist, fade, since: frostClock(), started: false };
     this.layVeil();
   }
 
@@ -482,24 +482,28 @@ export class YardRenderer {
     this.snowfall.root.alpha = 1;
   }
 
-  /** One frame of the sweep or the thaw. */
-  private stepFrostFx(visible: Rect, deltaSeconds: number): void {
+  /**
+   * One frame of the sweep or the thaw. Timed by the clock, not by adding up
+   * frame times, so it takes its 2 s (or 1.4 s) however many frames draw it.
+   */
+  private stepFrostFx(visible: Rect): void {
     const fx = this.frostFx;
     if (!fx) return;
-    fx.elapsed += deltaSeconds;
+    const elapsed = frostClock() - fx.since;
     const snowing = fx.kind === "in";
     if (!fx.started) {
       // The veil covers all until both grounds have their pictures, or the wait is up.
-      const ready = (fx.veil.tilesReady && this.ground.tilesReady) || fx.elapsed >= SWEEP_WAIT_SECONDS;
+      const ready = (fx.veil.tilesReady && this.ground.tilesReady) || elapsed >= SWEEP_WAIT_SECONDS;
       if (fx.mask) fx.mask.clear().rect(visible.x - 4_000, visible.y - 4_000, 10_000, 10_000).fill(0xffffff);
       this.snowfall.root.alpha = snowing ? 0 : 1;
       if (!ready) return;
       fx.started = true;
-      fx.elapsed = 0;
+      fx.since = frostClock();
+      return;
     }
     const hold = snowing ? SWEEP_HOLD_SECONDS : THAW_HOLD_SECONDS;
     const length = !snowing ? THAW_SECONDS : fx.fade ? SWEEP_FADE_SECONDS : SWEEP_SECONDS;
-    const t = (fx.elapsed - hold) / length;
+    const t = (elapsed - hold) / length;
     if (t >= 1) {
       this.endFrostFx();
       return;
@@ -734,7 +738,7 @@ export class YardRenderer {
       this.popMushrooms(deltaSeconds);
       if (this.presentGlows.count > 0) this.presentGlows.update(deltaSeconds, prefersReducedMotion());
       if (this.turkeysOn) this.turkeys.update(deltaSeconds);
-      this.stepFrostFx(visible, deltaSeconds);
+      this.stepFrostFx(visible);
       this.fallSnow(visible, deltaSeconds);
     } else if (this.snowfall.count > 0) {
       this.snowfall.root.visible = false;
@@ -1974,9 +1978,13 @@ interface FrostSweep {
   readonly mist: Sprite | null;
   /** A fade, not a front: the thaw, and the sweep on Low. */
   readonly fade: boolean;
-  elapsed: number;
+  /** Seconds ({@link frostClock}) the wait began, then the sweep or thaw. */
+  since: number;
   started: boolean;
 }
+
+/** Seconds on the page's clock, for the sweep and the thaw. */
+const frostClock = (): number => performance.now() / 1000;
 
 let frostMist: Texture | null = null;
 
