@@ -47,6 +47,16 @@ export const THAW_HOLD_SECONDS = 0.2;
 /** And fades the snow away in this long. */
 export const THAW_SECONDS = 1.4;
 
+/**
+ * easeInOutSine, 0 to 1: the sweep's front. Gentler in the middle than a
+ * cubic, so the front is seen crossing the screen for most of its 2 s, not
+ * dashing across the middle of them.
+ */
+export const easeInOutSine = (t: number): number => {
+  const x = Math.max(0, Math.min(1, t));
+  return -(Math.cos(Math.PI * x) - 1) / 2;
+};
+
 /** easeInOutCubic, 0 to 1. */
 export const easeInOutCubic = (t: number): number => {
   const x = Math.max(0, Math.min(1, t));

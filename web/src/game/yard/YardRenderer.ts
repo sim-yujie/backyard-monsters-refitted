@@ -34,6 +34,7 @@ import {
   THAW_SECONDS,
   beyondFront,
   easeInOutCubic,
+  easeInOutSine,
   easeOutQuad,
   frostSnowOn,
   onFrostSnowChange,
@@ -504,14 +505,15 @@ export class YardRenderer {
       return;
     }
     if (t < 0) return;
-    const p = snowing ? easeInOutCubic(t) : easeOutQuad(t);
+    const p = snowing ? (fx.fade ? easeInOutCubic(t) : easeInOutSine(t)) : easeOutQuad(t);
     this.snowfall.root.alpha = snowing ? p : 1 - p;
     if (fx.fade || !fx.mask || !fx.mist) {
       fx.veil.root.alpha = 1 - p;
       return;
     }
     // The front: the line x + y = c, from the screen's top left corner to its bottom right.
-    const pad = Math.max(visible.width, visible.height) * 0.15;
+    // Just past the screen's corners, so the front is in sight from its first frame to its last.
+    const pad = Math.max(visible.width, visible.height) * 0.04;
     const [left, top] = [visible.x - pad, visible.y - pad];
     const [right, bottom] = [visible.x + visible.width + pad, visible.y + visible.height + pad];
     const c = left + top + (right + bottom - left - top) * p;
