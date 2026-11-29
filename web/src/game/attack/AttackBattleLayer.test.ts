@@ -204,7 +204,7 @@ describe("headings and cells", () => {
       const sheet = sheetOf("G4", level);
       expect(sheet.key).toBe(`G4_${level}`);
       expect(sheet.rows).toBe(30);
-      expect(sheetUrl(sheet).replace(/\?v=.*$/, "")).toBe(`/assets/monsters/korath_${level}-repaint@2x.png`);
+      expect(sheetUrl(sheet).replace(/\?v=.*$/, "")).toBe(`/assets/monsters/korath_${level}-3d@2x.png`);
       const rowAt = (quakeAge: number): number =>
         layoutCreep(korath, sheet, { heading: 0, moving: false, age: 1003, quakeAge }, ORIGIN, STILL).row;
       expect([0, 8, 47, 48, 55, 72].map(rowAt)).toEqual([20, 21, 25, 26, 26, 29]);

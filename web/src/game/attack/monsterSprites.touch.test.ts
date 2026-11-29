@@ -34,12 +34,15 @@ const both = (sheet: { file: string }): [string, string] => [
 
 describe("monster sheets on a phone or tablet (patch 7.11)", () => {
   beforeEach(() => {
+    // The painted sheets: the 3D champions are switched off (`champ3dSwitch.ts`); theirs are the last test.
+    window.history.replaceState(null, "", "?champ3d=0");
     window.localStorage.clear();
     setDeviceDefaultQuality("high");
     // An iPhone's limit: nothing steps down because of the graphics card.
     setDeviceTextureLimit(16384);
   });
   afterEach(() => {
+    window.history.replaceState(null, "", "?");
     window.localStorage.clear();
     setTouchDevice(null);
     setDeviceDefaultQuality(null);
@@ -117,6 +120,26 @@ describe("monster sheets on a phone or tablet (patch 7.11)", () => {
     for (const touch of [true, false]) {
       expect(monsterSheetLevel("medium", touch)).toBe("medium");
       expect(monsterSheetLevel("low", touch)).toBe("low");
+    }
+  });
+
+  it("the 3D champions (no switch) follow the same caps: @2x at most on a touch device, the four heaviest at 1x", () => {
+    window.history.replaceState(null, "", "?");
+    window.localStorage.setItem("bymr.quality", "high");
+    setTouchDevice(false);
+    expect(both(KORATH_4)[0]).toBe("/assets/monsters/korath_4-3d@3x.png");
+    expect(both(KORATH_5)).toEqual(["/assets/monsters/korath_5-3d@2x.png", "/assets/monsters/korath_5-3d@2x.png"]);
+    setTouchDevice(true);
+    expect(both(KORATH_4)).toEqual(["/assets/monsters/korath_4-3d@2x.png", "/assets/monsters/korath_4-3d@2x.png"]);
+    expect(both(KORATH_5)).toEqual(["/assets/monsters/korath_5-3d@1.5x.png", "/assets/monsters/korath_5-3d@1.5x.png"]);
+    for (const sheet of SHEETS) for (const url of both(sheet)) expect(url, sheet.file).not.toMatch(/@[34]x\./);
+    // Fomor 6, Korath 2 and 3 and Drull 3: the 1x copy, as their paintings (`SMALL_DEVICE_1X_SHEETS`).
+    for (const name of ["fly_6", "korath_2", "korath_3", "dragon_3"]) {
+      expect(bare(sheetUrl(sheetOf(`monsters/${name}.png`))), name).toBe(`/assets/monsters/${name}-3d.png`);
+    }
+    for (const level of ["medium", "low"]) {
+      window.localStorage.setItem("bymr.quality", level);
+      expect(both(KORATH_5)[0]).toBe(`/assets/monsters/korath_5-3d${level === "medium" ? "@1.5x" : ""}.png`);
     }
   });
 });
