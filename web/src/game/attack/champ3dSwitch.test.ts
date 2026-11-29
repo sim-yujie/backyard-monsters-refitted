@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { sheetCopies, SMALL_DEVICE_1X_SHEETS } from "@/game/quality";
 import { champ3dOn } from "./champ3dSwitch";
 import { DRULL_3D_SHEETS } from "./drull3dTrial";
 import { FOMOR_3D_SHEETS } from "./fomor3dTrial";
@@ -94,5 +97,24 @@ describe("the 3D champions' switch (?champ3d=0)", () => {
         }
       }
     }
+  });
+
+  it("has every 3D sheet whose @2x copy is bigger than the painted Fomor 6's (3968 x 1470) on the phones' 1x list, and no other", () => {
+    const assets = fileURLToPath(new URL("../../../../server/public/assets/", import.meta.url));
+    const pixels = (file: string): number => {
+      const head = readFileSync(`${assets}${file}`).subarray(16, 24);
+      return head.readUInt32BE(0) * head.readUInt32BE(4);
+    };
+    const listed: string[] = [];
+    for (const render of Object.values(RENDERS)) {
+      const at2x = render.replace(/@[\d.]+x\./, "@2x.");
+      const heavy = pixels(at2x) > 3968 * 1470;
+      expect(SMALL_DEVICE_1X_SHEETS.has(render), render).toBe(heavy);
+      // The copy a phone would otherwise draw is no lighter than the limit either.
+      if (heavy) expect(pixels(sheetCopies(render)!.medium), render).toBeGreaterThan(3968 * 1470);
+      if (heavy) listed.push(render);
+    }
+    expect(listed).toHaveLength(17);
+    expect([...SMALL_DEVICE_1X_SHEETS].filter((file) => file.includes("-3d")).sort()).toEqual(listed.sort());
   });
 });
