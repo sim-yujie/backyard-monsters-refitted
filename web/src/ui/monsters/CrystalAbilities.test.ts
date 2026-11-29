@@ -41,6 +41,8 @@ describe("crystal counts", () => {
     expect(unlockNote(4, fire, { level: 5 })).toBeNull();
     expect(ownedChampion([gorgo, korath], 4)).toEqual({ level: 2, frozen: true });
     expect(ownedChampion([gorgo], 2)).toBeNull();
+    // A juiced champion is not owned (status 2), as the server's rule (owner, 29 Nov 2026).
+    expect(ownedChampion([{ ...gorgo, status: 2 } as ChampionSaveEntry], 1)).toBeNull();
   });
 });
 
@@ -67,6 +69,15 @@ describe("the Abilities view", () => {
     expect(rows[3]!.querySelectorAll(".crystal-slot__gate")).toHaveLength(2);
   });
 
+  it("offers Unlock only on a champion the player owns: the others say Not owned (owner, 29 Nov 2026)", () => {
+    view(2);
+    const unlocks = [...document.querySelectorAll<HTMLButtonElement>(".crystal-row__unlock")];
+    // Gorgo in the cage and frozen Korath: Unlock on; Drull and Fomor, never had: off.
+    expect(unlocks.map((one) => one.disabled)).toEqual([false, true, true, false]);
+    expect(unlocks[1]!.title).toBe("Not owned");
+    expect(document.querySelectorAll(".crystal-row")[1]!.querySelector(".crystal-pill")?.textContent).toBe("Not owned");
+  });
+
   it("offers no Unlock without a crystal, and none for a champion with all three", () => {
     view(0);
     const unlocks = [...document.querySelectorAll<HTMLButtonElement>(".crystal-row__unlock")];
@@ -77,30 +88,30 @@ describe("the Abilities view", () => {
   it("asks before spending, and spends on Unlock", async () => {
     const crystal = vi.fn(async () => ({
       ok: true as const,
-      report: { type: 2, abilities: 1, crystals: 0, hasChampion: false, rewards: {} },
+      report: { type: 1, abilities: 3, crystals: 0, hasChampion: true, rewards: {} },
       completed: [],
     }));
     view(1, crystal);
-    document.querySelectorAll<HTMLButtonElement>(".crystal-row__unlock")[1]!.click();
+    document.querySelectorAll<HTMLButtonElement>(".crystal-row__unlock")[0]!.click();
     await Promise.resolve();
-    expect(document.querySelector(".crystal-dialog")?.textContent).toContain("Drull · Bloodthirst");
+    expect(document.querySelector(".crystal-dialog")?.textContent).toContain("Gorgo · Ground Slam");
     document.querySelector<HTMLButtonElement>(".crystal-dialog__go")!.click();
-    await vi.waitFor(() => expect(crystal).toHaveBeenCalledWith(2));
+    await vi.waitFor(() => expect(crystal).toHaveBeenCalledWith(1));
     await vi.waitFor(() => expect(document.querySelector(".crystal-dialog--unlocked")).not.toBeNull());
-    expect(document.querySelector(".crystal-dialog--unlocked")?.textContent).toContain("Ready when you get Drull.");
+    expect(document.querySelector(".crystal-dialog--unlocked .crystal-dialog__name")?.textContent).toBe("Ground Slam");
   });
 
   const spent = (abilities: number) =>
     vi.fn(async () => ({
       ok: true as const,
-      report: { type: 2, abilities, crystals: 1, hasChampion: false, rewards: {} },
+      report: { type: 1, abilities, crystals: 1, hasChampion: true, rewards: {} },
       completed: [],
     }));
 
   it("asks once on a double click, and spends one crystal (B10-29)", async () => {
-    const crystal = spent(1);
+    const crystal = spent(3);
     view(2, crystal);
-    const unlock = document.querySelectorAll<HTMLButtonElement>(".crystal-row__unlock")[1]!;
+    const unlock = document.querySelectorAll<HTMLButtonElement>(".crystal-row__unlock")[0]!;
     unlock.click();
     unlock.click();
     await Promise.resolve();
@@ -108,7 +119,7 @@ describe("the Abilities view", () => {
     // Every Unlock waits while the confirm is up, another row's too.
     const rows = [...document.querySelectorAll<HTMLButtonElement>(".crystal-row__unlock")];
     expect(rows.every((one) => one.disabled)).toBe(true);
-    rows[2]!.click();
+    rows[3]!.click();
     await Promise.resolve();
     expect(document.querySelectorAll(".crystal-dialog")).toHaveLength(1);
     document.querySelector<HTMLButtonElement>(".crystal-dialog__go")!.click();
@@ -117,26 +128,30 @@ describe("the Abilities view", () => {
   });
 
   it("frees Unlock again when the confirm is cancelled", async () => {
-    const crystal = spent(1);
+    const crystal = spent(3);
     view(2, crystal);
-    document.querySelectorAll<HTMLButtonElement>(".crystal-row__unlock")[1]!.click();
+    document.querySelectorAll<HTMLButtonElement>(".crystal-row__unlock")[0]!.click();
     await Promise.resolve();
     document.querySelector<HTMLButtonElement>(".crystal-dialog__cancel")!.click();
     await vi.waitFor(() =>
-      expect([...document.querySelectorAll<HTMLButtonElement>(".crystal-row__unlock")].some((one) => one.disabled)).toBe(false),
+      expect(document.querySelectorAll<HTMLButtonElement>(".crystal-row__unlock")[0]!.disabled).toBe(false),
     );
     expect(crystal).not.toHaveBeenCalled();
   });
 
   it("shows the ability the server unlocked, not the one the row showed when clicked", async () => {
-    // Drull reads none unlocked here, but another tab spent one first: the server unlocks his second.
-    const crystal = spent(2);
+    // Korath reads none unlocked here, but another tab spent one first: the server unlocks his second.
+    const crystal = vi.fn(async () => ({
+      ok: true as const,
+      report: { type: 4, abilities: 2, crystals: 1, hasChampion: true, rewards: {} },
+      completed: [],
+    }));
     view(2, crystal);
-    document.querySelectorAll<HTMLButtonElement>(".crystal-row__unlock")[1]!.click();
+    document.querySelectorAll<HTMLButtonElement>(".crystal-row__unlock")[3]!.click();
     await Promise.resolve();
     document.querySelector<HTMLButtonElement>(".crystal-dialog__go")!.click();
     await vi.waitFor(() => expect(document.querySelector(".crystal-dialog--unlocked")).not.toBeNull());
-    expect(document.querySelector(".crystal-dialog--unlocked .crystal-dialog__name")?.textContent).toBe("Twin Bite");
+    expect(document.querySelector(".crystal-dialog--unlocked .crystal-dialog__name")?.textContent).toBe("Breath of Fire");
   });
 });
 

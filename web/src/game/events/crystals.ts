@@ -18,6 +18,22 @@ export const ABILITIES_PER_CHAMPION = 3;
 /** Korath's type, whose abilities are his Flash powers. */
 const KORATH_TYPE = 4;
 
+/**
+ * The champion of type `t` the player owns, for crystals (owner, 29 Nov 2026:
+ * a crystal goes only on a champion the player owns): one in the cage
+ * (status 0) or frozen in the Chamber (status 1). A juiced one (2) is not
+ * owned. The server's `ownsChampion` (`services/events/championCrystals.ts`)
+ * is the same rule.
+ */
+export const ownedEntry = <T extends { readonly t?: unknown; readonly status?: unknown }>(
+  champions: readonly T[] | null | undefined,
+  t: number,
+): T | null =>
+  (champions ?? []).find((one) => {
+    const status = Number(one.status ?? 0);
+    return Number(one.t) === t && (status === 0 || status === 1);
+  }) ?? null;
+
 /** The crystal's painted icon. */
 export const CRYSTAL_ICON = "/events/mm-crystal.webp";
 

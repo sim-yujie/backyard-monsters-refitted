@@ -9,7 +9,14 @@ import type { ChampionData } from "../../schemas/ChampionSchema.js";
 import type { JsonObject } from "../../types/JsonObject.js";
 import { yardRefusedErr } from "../yard/yardErrors.js";
 import { grantKorathPower } from "./korathPower.js";
-import { CHAMPION_CAGE_TYPE, CHAMPION_CHAMBER_TYPE, buildingOfType, readChampions } from "../yard/champion.js";
+import {
+  CHAMPION_CAGE_TYPE,
+  CHAMPION_CHAMBER_TYPE,
+  CHAMPION_STATUS,
+  buildingOfType,
+  readChampions,
+  statusOf,
+} from "../yard/champion.js";
 import type { BuildingDataMap } from "../../types/BuildingData.js";
 
 /** Korath's type, written here so this module never waits on `champion.ts` loading. */
@@ -104,6 +111,20 @@ export const grantCrystals = (rewards: unknown, count: number): { rewards: JsonO
 export const hasChampionBuilding = (save: { buildingdata?: BuildingDataMap | null }): boolean =>
   buildingOfType(save, CHAMPION_CAGE_TYPE) !== null || buildingOfType(save, CHAMPION_CHAMBER_TYPE) !== null;
 
+/**
+ * Whether the player owns champion type `t`, for crystals (owner, 29 Nov
+ * 2026: a crystal goes only on a champion the player owns): one in the cage
+ * or frozen in the Chamber. A juiced one is not owned (the page's
+ * `ownsChampion` in `web/src/game/events/crystals.ts` is the same rule); its
+ * abilities still wait for him in `rewards` and come back when he is raised.
+ */
+export const ownsChampion = (champions: unknown, t: number): boolean =>
+  readChampions(champions).some((one) => {
+    if (Math.trunc(Number(one.t)) !== t) return false;
+    const status = statusOf(one);
+    return status === CHAMPION_STATUS.ACTIVE || status === CHAMPION_STATUS.FROZEN;
+  });
+
 export interface CrystalSpend {
   rewards: JsonObject;
   /** The new list, only when a champion in it changed. */
@@ -113,7 +134,7 @@ export interface CrystalSpend {
   abilities: number;
   /** Crystals left. */
   crystals: number;
-  /** Whether the player has that champion now; without one, the ability waits for him. */
+  /** Whether the player owns that champion: always, since only an owned one can take a crystal. */
   hasChampion: boolean;
 }
 
@@ -123,9 +144,8 @@ export interface CrystalSpend {
  * Refusals: `409 notCrystalChampion` (Krallen or an unknown type),
  * `409 noCage` (the yard has neither a Champion Cage nor a Champion
  * Chamber: owner, 29 Nov 2026, the crystals wait in the bank until one is
- * built), `409 noCrystal`, `409 allAbilities` (it has all three).
- *
- * With a cage, a crystal may still go on a champion not hatched yet.
+ * built), `409 notOwned` (no such champion in the cage or frozen:
+ * {@link ownsChampion}), `409 noCrystal`, `409 allAbilities` (it has all three).
  */
 export const spendCrystal = (
   save: { rewards?: unknown; champion?: unknown; buildingdata?: BuildingDataMap | null },
@@ -136,6 +156,9 @@ export const spendCrystal = (
   }
   if (!hasChampionBuilding(save)) {
     throw yardRefusedErr("noCage", "Build a Champion Cage to spend crystals.");
+  }
+  if (!ownsChampion(save.champion, t)) {
+    throw yardRefusedErr("notOwned", "Crystals unlock abilities for champions you own.", { type: t });
   }
   const crystals = crystalsOf(save.rewards);
   if (crystals < 1) throw yardRefusedErr("noCrystal", "You have no crystal to spend.");

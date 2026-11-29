@@ -8,8 +8,8 @@ import { spendCrystal } from "./championCrystals.js";
 /**
  * Spending a Monster Madness crystal (`POST /bm/yard/champion/crystal`):
  * only a yard with a Champion Cage or a Champion Chamber can (owner,
- * 29 Nov 2026). Without one the crystals stay banked; with one, a crystal
- * may go on a champion the player has not hatched yet.
+ * 29 Nov 2026), and only on a champion the player owns. Without one the
+ * crystals stay banked.
  */
 
 const CAGE = { id: 3, t: 114, x: 0, y: 0, l: 1 };
@@ -42,22 +42,40 @@ describe("spending a crystal", () => {
     expect(save.rewards[Reward.MM_CRYSTALS].value).toBe(3);
   });
 
-  test("spends with a Champion Cage, on a champion not hatched yet too", () => {
-    const spent = spendCrystal({ buildingdata: { "1": HALL, "3": CAGE }, champion: [], rewards: rewards(2) }, 2);
-    expect(spent).toMatchObject({ type: 2, abilities: 1, crystals: 1, hasChampion: false });
+  const drull = (status: number) => ({ t: 2, l: 3, hp: 12_000, fb: 0, fd: 0, ft: 0, pl: 1, status });
+  const gorgo = (status: number) => ({ t: 1, l: 2, hp: 4_000, fb: 0, fd: 0, ft: 0, pl: 1, status });
+
+  test("spends with a Champion Cage on a champion in it", () => {
+    const spent = spendCrystal({ buildingdata: { "1": HALL, "3": CAGE }, champion: [drull(0)], rewards: rewards(2) }, 2);
+    expect(spent).toMatchObject({ type: 2, abilities: 1, crystals: 1, hasChampion: true });
   });
 
   test("spends with a Champion Chamber alone, as the Champion tab opens for one", () => {
-    const spent = spendCrystal({ buildingdata: { "4": CHAMBER }, champion: [], rewards: rewards(1) }, 1);
+    const spent = spendCrystal({ buildingdata: { "4": CHAMBER }, champion: [gorgo(1)], rewards: rewards(1) }, 1);
     expect(spent).toMatchObject({ type: 1, abilities: 1, crystals: 0 });
+  });
+
+  test("only on a champion the player owns: in the cage or frozen, not juiced or never had (owner, 29 Nov 2026)", () => {
+    const yard = { buildingdata: { "3": CAGE, "4": CHAMBER }, rewards: rewards(3) };
+    expect(spendCrystal({ ...yard, champion: [drull(0)] }, 2).crystals).toBe(2);
+    expect(spendCrystal({ ...yard, champion: [drull(1)] }, 2).crystals).toBe(2);
+    for (const champion of [[], [drull(2)], [gorgo(0)]]) {
+      expect(refusalOf(() => spendCrystal({ ...yard, champion }, 2))).toEqual({
+        status: Status.CONFLICT,
+        reason: "notOwned",
+        message: "Crystals unlock abilities for champions you own.",
+      });
+    }
+    // Korath too: his crystals are his Flash powers, for a Korath the player has.
+    expect(refusalOf(() => spendCrystal({ ...yard, champion: [] }, 4))?.reason).toBe("notOwned");
   });
 
   test("still says Krallen first, and no crystal, with a cage", () => {
     expect(refusalOf(() => spendCrystal({ buildingdata: {}, rewards: rewards(1) }, 5))?.reason).toBe(
       "notCrystalChampion",
     );
-    expect(refusalOf(() => spendCrystal({ buildingdata: { "3": CAGE }, rewards: rewards(0) }, 1))?.reason).toBe(
-      "noCrystal",
-    );
+    expect(
+      refusalOf(() => spendCrystal({ buildingdata: { "3": CAGE }, champion: [gorgo(0)], rewards: rewards(0) }, 1))?.reason,
+    ).toBe("noCrystal");
   });
 });

@@ -607,7 +607,7 @@ describe("Monster Madness: a clear's crystal, spent on a champion (owner, 27 Nov
       mmCrystals: { id: "mmCrystals", value: 0 },
       championAbilities: { id: "championAbilities", value: { "1": 2, "2": 1, "3": 0 } },
     });
-    expect(await spend(3)).toMatchObject({ status: 409, body: { reason: "noCrystal" } });
+    expect(await spend(1)).toMatchObject({ status: 409, body: { reason: "noCrystal" } });
   });
 
   test("a yard with no Champion Cage cannot spend: a plain 409, the crystals stay banked", async () => {
@@ -621,22 +621,24 @@ describe("Monster Madness: a clear's crystal, spent on a champion (owner, 27 Nov
   });
 
   test("never Krallen, never a fourth ability", async () => {
-    db.row = rowOf({ ...CAGED, rewards: { mmCrystals: { id: "mmCrystals", value: 5 } } });
+    const fomor = { t: 3, hp: 20_000, l: 4, ft: START + DAY, fd: 0, fb: 0, pl: 1, status: 0 };
+    db.row = rowOf({ ...CAGED, champion: [fomor], rewards: { mmCrystals: { id: "mmCrystals", value: 5 } } });
     expect(await spend(5)).toMatchObject({ status: 409, body: { reason: "notCrystalChampion" } });
     for (let i = 0; i < 3; i += 1) expect((await spend(3)).status).toBe(200);
     expect(await spend(3)).toMatchObject({ status: 409, body: { reason: "allAbilities" } });
     expect(db.row!.rewards).toMatchObject({ mmCrystals: { value: 2 } });
   });
 
-  test("Korath's crystals are his Flash powers, kept for him before he hatches", async () => {
+  test("Korath's crystals are his Flash powers, for a Korath the player owns", async () => {
     db.row = rowOf({ ...CAGED, champion: [korath], rewards: { mmCrystals: { id: "mmCrystals", value: 2 } } });
     expect((await spend(4)).body.report).toMatchObject({ type: 4, abilities: 1, hasChampion: true });
     expect(db.row!.champion).toEqual([{ ...korath, pl: 1 }]);
     expect(db.row!.rewards).toMatchObject({ korathPower: { id: "korathPower", value: 1 } });
 
+    // None for a champion not owned (owner, 29 Nov 2026): the crystal stays banked.
     db.row = rowOf({ ...CAGED, champion: [], rewards: { mmCrystals: { id: "mmCrystals", value: 1 } } });
-    expect((await spend(4)).body.report).toMatchObject({ abilities: 1, hasChampion: false });
-    expect(db.row!.champion).toEqual([]);
+    expect(await spend(4)).toMatchObject({ status: 409, body: { reason: "notOwned" } });
+    expect(db.row!.rewards).toEqual({ mmCrystals: { id: "mmCrystals", value: 1 } });
   });
 
   test("claims stay open for 7 days after the run, then close", async () => {

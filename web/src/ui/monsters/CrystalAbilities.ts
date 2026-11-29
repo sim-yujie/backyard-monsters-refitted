@@ -9,6 +9,7 @@ import {
   abilitiesUnlocked,
   championIdOf,
   crystalsHeld,
+  ownedEntry,
   type AbilityInfo,
 } from "@/game/events/crystals";
 import { championPortrait, showPortrait } from "@/game/portraits";
@@ -86,7 +87,8 @@ export const ownedChampion = (
   champions: readonly ChampionSaveEntry[] | null | undefined,
   t: number,
 ): { level: number; frozen: boolean } | null => {
-  const entry = (champions ?? []).find((one) => Number(one.t) === t && Number(one.status ?? 0) !== 2);
+  // In the cage or frozen; a juiced one is not owned (`ownedEntry`, the server's rule too).
+  const entry = ownedEntry(champions, t);
   if (!entry) return null;
   return { level: Math.max(1, Math.floor(Number(entry.l) || 1)), frozen: Number(entry.status ?? 0) === 1 };
 };
@@ -204,8 +206,9 @@ export class CrystalAbilities {
       const unlock = el("button", "btn btn--primary crystal-row__unlock");
       unlock.type = "button";
       unlock.append(el("span", "", "Unlock"), crystalIcon("crystal-row__unlock-icon"), el("span", "crystal-row__cost", "1"));
-      unlock.disabled = crystals < 1 || this.busy || !this.options.actions;
-      unlock.title = crystals < 1 ? "No crystal yet" : `Unlock ${abilities[count]?.name ?? ""}`;
+      // Only a champion the player owns takes a crystal (owner, 29 Nov 2026).
+      unlock.disabled = crystals < 1 || this.busy || !this.options.actions || !owned;
+      unlock.title = !owned ? "Not owned" : crystals < 1 ? "No crystal yet" : `Unlock ${abilities[count]?.name ?? ""}`;
       unlock.setAttribute("aria-label", `Unlock ${abilities[count]?.name ?? ""} for ${CRYSTAL_CHAMPION_NAMES[t]}, 1 crystal`);
       unlock.addEventListener("click", () => void this.spend(t, count, owned));
       act.append(unlock);

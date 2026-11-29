@@ -21,6 +21,7 @@ import {
   CRYSTAL_CHAMPION_TYPES,
   abilitiesUnlocked,
   crystalsHeld,
+  ownedEntry,
 } from "@/game/events/crystals";
 import { post } from "./http";
 import type { ChampionSaveEntry, YardResponse } from "./types";
@@ -401,6 +402,10 @@ export const championActions = (store: YardStore, api: ChampionApi = championApi
       check: (reader) => {
         if (!CRYSTAL_CHAMPION_TYPES.includes(type)) {
           return refuse("notCrystalChampion", "Crystals unlock Gorgo, Drull, Fomor and Korath only.");
+        }
+        // As the server: only a champion the player owns (owner, 29 Nov 2026).
+        if (!ownedEntry(reader.save.champion, type)) {
+          return refuse("notOwned", "Crystals unlock abilities for champions you own.");
         }
         if (crystalsHeld(reader.save.rewards) < 1) return refuse("noCrystal", "You have no crystal to spend.");
         if (abilitiesUnlocked(reader.save.rewards, type) >= ABILITIES_PER_CHAMPION) {
