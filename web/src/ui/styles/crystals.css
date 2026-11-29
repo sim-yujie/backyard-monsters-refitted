@@ -768,9 +768,18 @@
 }
 
 /* A champion not owned: "Not owned" in place of the pink Next badge, grey
-   like the row's own pill (owner, 29 Nov 2026). */
-.crystal-slot__next--unowned {
-  background: var(--colour-surface-sunken);
-  color: var(--colour-text-muted);
+   like the row's own pill (owner, 29 Nov 2026). It takes the top of the
+   slot, centred; the slot's level gate stands aside for it. */
+.crystal-slot__next.crystal-slot__next--unowned {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  border: 1px solid var(--colour-border, rgb(255 255 255 / 25%));
+  background: var(--colour-surface-overlay);
+  color: var(--colour-text-secondary);
   white-space: nowrap;
+}
+
+.crystal-slot--unowned .crystal-slot__gate {
+  display: none;
 }
