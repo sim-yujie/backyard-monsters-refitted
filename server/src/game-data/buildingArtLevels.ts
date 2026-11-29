@@ -52,6 +52,7 @@ export const TOWER_TIER_ART_LEVELS: Readonly<Record<number, readonly number[]>> 
   132: [1, 3, 5],
   136: [1],
   137: [1],
+  151: [1], // GOLD_SPURTZ_TYPE
 };
 
 /**

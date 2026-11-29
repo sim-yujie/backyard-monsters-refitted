@@ -1,7 +1,7 @@
 """recolour.py : the Gold Spurtz Cannon's Classic (Flash) art, recoloured from the real Flash Spurtz art (owner 30 Nov 2026:
 one Spurtz tower that upgrades, plain -> Gold -> Black).
 
-    uv run --with numpy --with pillow --with scipy python -I art-samples/gold-spurtz/recolour.py <worktree> <look A|B|C> <out folder>
+    uv run --with numpy --with pillow --with scipy python -I art-samples/gold-spurtz/recolour.py <worktree> <look A|B|C> <out folder> [button .jpg]
 
 Every picture keeps the Flash pixels' own light and texture: each pixel's brightness is read through a colour ramp
 taken from real Flash gold (the D.A.V.E., football and soccer trophies) or, for B's black parts, from the Black Spurtz
@@ -24,6 +24,7 @@ from scipy import ndimage
 REPO = Path(sys.argv[1]).resolve()
 LOOK = sys.argv[2].upper()
 OUT = Path(sys.argv[3]).resolve()
+BUTTON_OUT = Path(sys.argv[4]).resolve() if len(sys.argv) > 4 else OUT / "gold_spurtz_cannon_button.jpg"
 B = REPO / "server" / "public" / "assets" / "buildings"
 BUTTONS = REPO / "server" / "public" / "assets" / "buildingbuttons"
 SRC = B / ("blackspurtztower" if LOOK == "C" else "spurtztower")
@@ -196,7 +197,7 @@ def main():
     for f in STRIPS:
         recolour(Image.open(SRC / f), strip=True).save(OUT / f, optimize=True)
     (OUT / "normal_damaged_shadow.jpg").write_bytes((SRC / "normal_damaged_shadow.jpg").read_bytes())
-    button(BUTTON).save(OUT / "gold_spurtz_cannon_button.jpg", quality=92)
+    button(BUTTON).save(BUTTON_OUT, quality=92)
     print("wrote", LOOK, OUT)
 
 

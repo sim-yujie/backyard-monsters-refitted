@@ -41,6 +41,8 @@ const BUTTON_FILE: Readonly<Record<number, string>> = {
   // Brukkarg War's prizes (beta 10, `spurtzReward.ts`), Flash's buttons.
   136: "spurtz_tower_button.jpg",
   137: "black_diamond_spurtz_cannon_button.jpg",
+  // The Gold Spurtz Cannon (151, GOLD_SPURTZ_TYPE): the plain one's button recoloured, as its art.
+  151: "gold_spurtz_cannon_button.jpg",
 };
 
 /** The silhouettes that exist, by type (`YARD_PROPS.as` `silhouette_img`). */

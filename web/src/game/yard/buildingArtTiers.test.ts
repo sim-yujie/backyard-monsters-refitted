@@ -23,14 +23,14 @@ const ASSETS = fileURLToPath(new URL("../../../../server/public/assets/", import
 
 /** The towers with three tiers. */
 const TOWERS = [20, 21, 22, 23, 25, 115, 118, 132];
-/** The Quake Tower and the Spurtz Cannons: one 3D look for every level. */
-const ONE_LOOK = [129, 136, 137];
+/** The Quake Tower and the Spurtz Cannons (the Gold 151 too): one 3D look for every level. */
+const ONE_LOOK = [129, 136, 137, 151];
 
 /** The 3D towers without a turret, which move by a strip of their own: Bunker, Tesla. */
 const ANIMATED = [22, 25];
 
 /** The towers whose turret turns, every one of them 3D. */
-const TURRETS = [20, 21, 23, 115, 118, 132, 136, 137];
+const TURRETS = [20, 21, 23, 115, 118, 132, 136, 137, 151];
 /** The ones whose Flash art turned too; the Flash Cannon never did. */
 const FLASH_TURRETS = [21, 23, 115, 118];
 
@@ -68,7 +68,7 @@ describe("the defaults", () => {
   it("show the Modern look: the new Town Hall and the new tiers of every tower", () => {
     expect(classicLook()).toBe(false);
     expect(newTowerArt()).toBe(true);
-    expect(MODERN_TOWERS).toEqual([20, 21, 22, 23, 25, 115, 118, 129, 130, 132, 136, 137]);
+    expect(MODERN_TOWERS).toEqual([20, 21, 22, 23, 25, 115, 118, 129, 130, 132, 136, 137, 151]);
     expect(resolveArt(14, 6, ArtState.DEFAULT)?.top.url).toBe("/assets/buildings/townhall/top.new6@2x.webp");
     expect(resolveArt(20, 8, ArtState.DEFAULT)?.still?.url).toBe("/assets/buildings/cannontower/top.t3@2x.webp");
     expect(resolveArt(21, 5, ArtState.DEFAULT)?.still?.url).toBe("/assets/buildings/snipertower/top.t2@2x.webp");
