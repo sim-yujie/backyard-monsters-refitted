@@ -315,4 +315,18 @@ describe("bombs (#87)", () => {
     expect(layer.shownDamage()).toBeCloseTo(session.state().damagePercent, 9);
     layer.destroy();
   });
+
+  it("thaws every tower Krampus left frozen when the fight's layer goes (B10-29)", () => {
+    const frosted: [number, boolean][] = [];
+    const { host, layer } = setUp([{ id: 1, t: 20, l: 1, X: 0, Y: 0 }]);
+    host.frostBuilding = (id, on) => frosted.push([id, on]);
+    // As a frame would after Krampus froze tower 1 (`syncFrozenTowers`).
+    (layer as unknown as { syncFrozenTowers(ids: readonly number[]): void }).syncFrozenTowers([1]);
+    expect(frosted).toEqual([[1, true]]);
+    layer.destroy();
+    expect(frosted).toEqual([
+      [1, true],
+      [1, false],
+    ]);
+  });
 });

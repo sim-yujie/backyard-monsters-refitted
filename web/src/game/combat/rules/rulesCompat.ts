@@ -135,6 +135,12 @@
  * raid wave's `frost`), which no log or attack before could; every other
  * monster fights as before (the golden replays are unchanged). Neither
  * adds a version here: the rebalance above already empties the list.
+ *
+ * Krampus's fixes for the frost raids (B10-10, B10-11, B10-26: his frost
+ * thaws however he leaves, he punches a building from beside it, and a
+ * stronger shorter chill no longer cuts a longer one short) move only
+ * battles with Krampus or frost monsters in them, which no live battle has
+ * had; the frost-raid golden is re-recorded.
  */
 export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [];
 

@@ -9,6 +9,7 @@ import {
   frostAreaTicks,
   frostballSlow,
   frostbiteShare,
+  mergeChill,
 } from "./frost.js";
 import { TICKS_PER_SECOND } from "./stats.js";
 import { buildEngineYard } from "./yard.js";
@@ -184,5 +185,24 @@ describe("a frost raid wave", () => {
     const battle = createBattle(harvesterYard(), { seed: 2, raid: true });
     raid(battle, {}, { frost: true, champion: { t: 6, l: 6 } });
     expect(battle.creeps().some((creep) => creep.monsterId === "G6")).toBe(true);
+  });
+});
+
+describe("two timed chills on one target (B10-26)", () => {
+  it("never lets a stronger but shorter chill cut a weaker longer one short", () => {
+    // A frost Eye-ra's 25% for 100 ticks, then Blizzard Stomp's 30% for 60 at tick 10.
+    const held = { percent: 25, until: 100 };
+    expect(mergeChill(held, { percent: 30, until: 70 }, 10)).toEqual({ percent: 30, until: 100 });
+  });
+
+  it("drops a weaker chill while the stronger lasts, and takes any once it has melted", () => {
+    const held = { percent: 30, until: 100 };
+    expect(mergeChill(held, { percent: 10, until: 200 }, 10)).toBe(held);
+    expect(mergeChill(held, { percent: 10, until: 200 }, 100)).toEqual({ percent: 10, until: 200 });
+  });
+
+  it("runs an equal chill, or a stronger longer one, to the later end", () => {
+    expect(mergeChill({ percent: 25, until: 100 }, { percent: 25, until: 150 }, 10)).toEqual({ percent: 25, until: 150 });
+    expect(mergeChill({ percent: 25, until: 100 }, { percent: 40, until: 150 }, 10)).toEqual({ percent: 40, until: 150 });
   });
 });

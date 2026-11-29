@@ -18,7 +18,7 @@ import {
 import { raidCountdownText, type RaidBusy, type RaidStage, type RaidYardView } from "@/game/raid/raidYardFlow";
 import { TROJAN_TRIBE } from "@/game/trojan/trojanHorse";
 import { versionedArt } from "@/game/yard/retryLoad";
-import { CHAMPION_PROPS, championByType } from "@/game/combat/rules";
+import { championNameOfType } from "@/game/combat/rules";
 import { championCrop, championPortrait, showPortrait } from "@/game/portraits";
 import { alarmPulse } from "@/ui/alarmPulse";
 import { gameIcon } from "@/ui/gameIcon";
@@ -120,11 +120,8 @@ export const threatTier = (threat: number): "warn" | "danger" | "extreme" =>
 /** What the threat pill's hint says (beta 10, `docs/design/wild-raids.md` "Beta 10 threat"). */
 export const THREAT_HINT = "+1 Threat after a 90%+ defence, −1 after a loss.";
 
-/** A champion's name from the stat table, or `G<t>`. */
-const championName = (t: number): string => {
-  const id = championByType(t);
-  return (id && CHAMPION_PROPS[id]?.name) || `G${t}`;
-};
+/** A champion's name from the stat table (Krampus too, B10-29), or `G<t>`. */
+const championName = (t: number): string => championNameOfType(t);
 
 /**
  * The champion's portrait for its card: the Champion Cage's picture

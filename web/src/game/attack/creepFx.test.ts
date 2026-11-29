@@ -97,6 +97,8 @@ describe("arithmetic", () => {
     // Gorgo's reach of 35 is a stomp, not a shot.
     expect(drawsProjectile("G1", true)).toBe(false);
     expect(drawsProjectile("G4", true)).toBe(false);
+    // Krampus punches: no shard on a blow (his Ice Shards at a flyer are drawn apart, B10-11).
+    expect(drawsProjectile("G6", true)).toBe(false);
   });
 });
 

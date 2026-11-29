@@ -103,6 +103,14 @@ describe("RaidYardUi", () => {
     t.view.destroy();
   });
 
+  it("names Krampus on his champion card, not G6 (B10-29)", () => {
+    const t = ui();
+    t.view.render({ kind: "alert", raid: raid({ champion: { t: 6, l: 6 } }), secondsLeft: 200 }, null);
+    const card = t.modal.querySelector(".raid-alert__champion")!;
+    expect(card.textContent).toBe("ChampionKrampusLv 6");
+    t.view.destroy();
+  });
+
   it("disables the answers while one is on its way", () => {
     const t = ui();
     t.view.render({ kind: "alert", raid: raid(), secondsLeft: 200 }, "engage");
