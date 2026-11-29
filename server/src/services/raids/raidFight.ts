@@ -5,16 +5,40 @@ import {
   buildEngineYard,
   createBattle,
   damagePercent,
+  countsTowardDamage,
   digestState,
+  healthOf,
   raidSpawnsUntilOf,
   ticks,
   toCombatYard,
   type BuildingHealthMap,
   type CombatBuildingDataMap,
+  type CombatYard,
   type DefenderForces,
   type RaidLog,
   type ResourceAmounts,
 } from "../../game-rules/combat/index.js";
+
+/**
+ * The share of the yard's health still standing, 0 to 1, over the buildings
+ * the damage percentage counts (`damagePercent.ts`): one division of the
+ * health points themselves. `1 - damage / 100` drifts below an exact share
+ * for some yards: a yard holding exactly 90% read 0.8999999999999999 and
+ * missed the good defence (B10-09). An empty yard has lost nothing: 1.
+ *
+ * Kept here rather than in the shared combat rules, whose version stamps the
+ * defence replays (`sync-combat-rules.mjs`).
+ */
+export const healthShareOf = (yard: CombatYard, health: BuildingHealthMap, dropped?: ReadonlySet<number>): number => {
+  let total = 0;
+  let totalMax = 0;
+  for (const building of yard.buildings) {
+    if (!countsTowardDamage(building, health, dropped)) continue;
+    total += healthOf(building, health);
+    totalMax += building.maxHp;
+  }
+  return totalMax > 0 ? total / totalMax : 1;
+};
 
 /**
  * A wild monster raid's fight, run once on the server when it starts (#226
@@ -85,7 +109,7 @@ export interface RaidFightOutcome {
   readonly bankLoss: ResourceAmounts;
   /** What each harvester gave up from its unbanked amount, by building id; only those that gave any. */
   readonly harvesterLoss: Readonly<Record<string, number>>;
-  /** What is left of the yard, 0 to 1: `1 - damage / 100` over the damage percentage's buildings. */
+  /** What is left of the yard, 0 to 1, over the damage percentage's buildings ({@link healthShareOf}). */
   readonly healthShare: number;
   readonly bunkerGarrisons: Readonly<Record<number, Readonly<Record<string, number>>>>;
   /** Each caged champion by type and its health afterwards; empty when none defended (#310). */
@@ -163,7 +187,7 @@ export const fightRaid = (input: RaidFightInput): RaidFightOutcome => {
     defenderLoss: { ...state.defenderLoss },
     bankLoss: bankLoss as unknown as ResourceAmounts,
     harvesterLoss,
-    healthShare: Math.max(0, Math.min(1, 1 - damage / 100)),
+    healthShare: Math.max(0, Math.min(1, healthShareOf(combatYard, state.health, fired))),
     bunkerGarrisons: state.bunkerGarrisons,
     defenderChampions: state.defenderChampions.map((caged) => ({ t: caged.t, hp: caged.hp })),
     creepsFlung: state.creepsFlung,

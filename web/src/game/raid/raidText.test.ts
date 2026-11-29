@@ -36,6 +36,11 @@ describe("raid text", () => {
   it("rounds the yard's health down, so 89.9% never reads as 90%", () => {
     expect(healthText(0.899)).toBe("89%");
     expect(healthText(0.9)).toBe("90%");
+    // A whole percentage reads whole, though 0.57 * 100 is 56.99999999999999 (B10-09).
+    expect(healthText(0.57)).toBe("57%");
+    expect(healthText(0.29)).toBe("29%");
+    expect(healthText(0.58)).toBe("58%");
+    expect(healthText(0.569)).toBe("56%");
     expect(healthText(1.2)).toBe("100%");
     expect(healthText(-1)).toBe("0%");
   });
