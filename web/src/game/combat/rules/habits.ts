@@ -32,6 +32,11 @@
  * before this rule replay as they did. With no habit above 0 nothing is
  * stamped, and the battle is exactly today's.
  *
+ * A champion's row may change ({@link CHAMPION_HABITS}): the version then goes
+ * up and the old row stays in {@link OLDER_ROWS}, so a log, a Repeat plan or
+ * an attack session stamped with the old version reads its `h` by the row it
+ * was fought with ({@link habitsVersionOf}).
+ *
  * Krallen has no habits for now (owner, 10 Nov): she keeps today's brain.
  *
  * Determinism: the engine side only reads; learning runs on the server alone.
@@ -51,8 +56,11 @@ import type { ChampionStance, HabitKey, StanceWeights } from "./stance.js";
 import { championByType } from "./stats.js";
 import type { CombatTargetKind } from "./types.js";
 
-/** The habits' version, stamped on a log as `hv`. */
-export const HABITS_VERSION = 1;
+/**
+ * The habits' version, stamped on a log as `hv`. 2 since patch 9.3: Korath's
+ * row (owner, 29 Nov 2026); 1 reads his old row ({@link OLDER_ROWS}).
+ */
+export const HABITS_VERSION = 2;
 
 /** No habit goes past this either way in Offensive or Defensive: half their least instinct. */
 export const HABIT_CAP = 100;
@@ -74,7 +82,11 @@ type HabitRow = Readonly<Record<ChampionStance, readonly HabitKey[]>>;
  *
  * - Gorgo, Drull and Korath choose buildings; none can hit a flier, so their
  *   "Aerial Defense first" is the building that shoots the attacker's fliers.
- * - Korath's "Quakes the crowd" (wave 2) wakes only once he has his quake.
+ * - Korath has no abilities yet, so his "Quakes the crowd" (wave 2), which
+ *   woke only once he had his quake, could never wake. Since patch 9.3
+ *   (owner, 29 Nov 2026) each Mode has another habit in its place: Offensive
+ *   "guard", Defensive "near", Hybrid "careful". The quake habit stays in the
+ *   engine and in {@link OLDER_ROWS}.
  * - Fomor picks its own building only when none of the attacker's monsters is
  *   hurt; its other habits (wave 2) choose which hurt monster it backs:
  *   "big" (the biggest, or the smallest) and, in Hybrid, "crowd" (the one
@@ -94,9 +106,9 @@ export const CHAMPION_HABITS: Readonly<Record<string, HabitRow>> = {
     hybrid: ["tower", "loot", "hall", "careful"],
   },
   [KORATH_ID]: {
-    offensive: ["quake", "gun", "aerial"],
-    defensive: ["guard", "quake"],
-    hybrid: ["tower", "loot", "hall", "quake"],
+    offensive: ["guard", "gun", "aerial"],
+    defensive: ["guard", "near"],
+    hybrid: ["tower", "loot", "hall", "careful"],
   },
   [FOMOR_ID]: {
     offensive: ["big", "aerial"],
@@ -104,6 +116,31 @@ export const CHAMPION_HABITS: Readonly<Record<string, HabitRow>> = {
     hybrid: ["crowd", "big", "aerial"],
   },
 };
+
+/**
+ * The rows an older habits version read, where they differ from
+ * {@link CHAMPION_HABITS}: a log stamped with that version is read by them,
+ * so it replays as it was fought. Never edit a row here; a new change adds a
+ * version.
+ */
+export const OLDER_ROWS: Readonly<Record<number, Readonly<Record<string, HabitRow>>>> = {
+  1: {
+    [KORATH_ID]: {
+      offensive: ["quake", "gun", "aerial"],
+      defensive: ["guard", "quake"],
+      hybrid: ["tower", "loot", "hall", "quake"],
+    },
+  },
+};
+
+/**
+ * The habits version a stamp is read by: a known one as it is, anything else
+ * (none, or not a version these rules know) as today's {@link HABITS_VERSION}.
+ */
+export const habitsVersionOf = (raw: unknown): number =>
+  typeof raw === "number" && Number.isInteger(raw) && raw >= 1 && raw <= HABITS_VERSION
+    ? raw
+    : HABITS_VERSION;
 
 /** Whether a champion type has habits at all; one without keeps the old brain. */
 export const hasHabits = (monsterId: string | undefined): boolean =>
@@ -134,14 +171,24 @@ export const flungStance = (
   stance: ChampionStance | undefined,
 ): ChampionStance | undefined => (hasMode(championByType(t)) ? stance : undefined);
 
-/** A champion type's habits in a Mode; none for a type without habits. */
+/**
+ * A champion type's habits in a Mode; none for a type without habits.
+ *
+ * @param version - The habits version to read by; today's when absent.
+ */
 export const habitsOf = (
   monsterId: string | undefined,
   stance: ChampionStance,
-): readonly HabitKey[] =>
-  (monsterId !== undefined && hasHabits(monsterId)
-    ? CHAMPION_HABITS[monsterId]?.[stance]
-    : undefined) ?? [];
+  version: number = HABITS_VERSION,
+): readonly HabitKey[] => {
+  if (monsterId === undefined || !hasHabits(monsterId)) return [];
+  const older = OLDER_ROWS[habitsVersionOf(version)];
+  const row =
+    older !== undefined && Object.prototype.hasOwnProperty.call(older, monsterId)
+      ? older[monsterId]
+      : CHAMPION_HABITS[monsterId];
+  return row?.[stance] ?? [];
+};
 
 export const habitCap = (stance: ChampionStance): number =>
   stance === "hybrid" ? HYBRID_HABIT_CAP : HABIT_CAP;
@@ -164,15 +211,18 @@ const isRecord = (raw: unknown): raw is Record<string, unknown> =>
 /**
  * A Mode's habits made safe for one champion type: only the habits in its
  * row, each a whole number within its bounds; zeros and anything else left out.
+ *
+ * @param version - The habits version whose row is read; today's when absent.
  */
 export const parseHabits = (
   raw: unknown,
   monsterId: string | undefined,
   stance: ChampionStance,
+  version: number = HABITS_VERSION,
 ): HabitWeights => {
   if (!isRecord(raw)) return {};
   const out: Partial<Record<HabitKey, number>> = {};
-  for (const key of habitsOf(monsterId, stance)) {
+  for (const key of habitsOf(monsterId, stance, version)) {
     const value = raw[key];
     if (typeof value !== "number" || !Number.isFinite(value)) continue;
     const [low, high] = habitBounds(key, stance);
@@ -200,13 +250,21 @@ export interface HabitBook {
 
 const MODES: readonly ChampionStance[] = ["offensive", "hybrid", "defensive"];
 
-/** A book made safe for one champion type; a Mode with no habit is left out. */
-export const parseHabitBook = (raw: unknown, monsterId: string | undefined): HabitBook => {
+/**
+ * A book made safe for one champion type; a Mode with no habit is left out.
+ *
+ * @param version - The habits version whose rows are read; today's when absent.
+ */
+export const parseHabitBook = (
+  raw: unknown,
+  monsterId: string | undefined,
+  version: number = HABITS_VERSION,
+): HabitBook => {
   if (!isRecord(raw)) return {};
   const out: { off?: HabitWeights; hyb?: HabitWeights; def?: HabitWeights } = {};
   for (const stance of MODES) {
     const short = STANCE_SHORT[stance];
-    const habits = parseHabits(raw[short], monsterId, stance);
+    const habits = parseHabits(raw[short], monsterId, stance, version);
     if (Object.keys(habits).length > 0) out[short] = habits;
   }
   return out;
@@ -226,13 +284,18 @@ export interface FrozenHabits extends HabitBook {
 export const isFrozenHabits = (raw: unknown): raw is FrozenHabits =>
   isRecord(raw) && typeof raw["v"] === "number";
 
-/** A champion's frozen book; null when it has none to freeze. */
+/**
+ * A champion's frozen book; null when it has none to freeze. A book frozen
+ * before (a stored session read back) keeps its version and its rows; a
+ * save's book is frozen at today's.
+ */
 export const frozenHabits = (
   raw: unknown,
   monsterId: string | undefined,
 ): FrozenHabits | null => {
-  const book = parseHabitBook(raw, monsterId);
-  return isEmptyBook(book) ? null : { v: HABITS_VERSION, ...book };
+  const version = isFrozenHabits(raw) ? habitsVersionOf(raw.v) : HABITS_VERSION;
+  const book = parseHabitBook(raw, monsterId, version);
+  return isEmptyBook(book) ? null : { v: version, ...book };
 };
 
 /** What a flung champion's log entry carries of its mind. */
@@ -250,7 +313,9 @@ export interface FlungMind {
  * launch: a frozen book gives that Mode's habits with the version; an old
  * brain gives `b`; nothing above 0 gives nothing, which is today's champion.
  * The client stamps this, and the server's replay stamps it again over
- * whatever the client sent.
+ * whatever the client sent. The habits are read, and `hv` stamped, by the
+ * frozen book's version, so an attack launched before a row changed lands
+ * as it was fought.
  *
  * @param frozen - The session's entry for this champion type, if any.
  * @param t - The champion type.
@@ -263,12 +328,14 @@ export const flungMind = (
 ): FlungMind => {
   if (isFrozenHabits(frozen)) {
     const id = championByType(t);
+    const version = habitsVersionOf(frozen.v);
     const habits = parseHabits(
       frozen[STANCE_SHORT[stance ?? DEFAULT_STANCE]],
       id,
       stance ?? DEFAULT_STANCE,
+      version,
     );
-    return Object.keys(habits).length > 0 ? { hv: HABITS_VERSION, h: habits } : {};
+    return Object.keys(habits).length > 0 ? { hv: version, h: habits } : {};
   }
   const brain = parseBrain(frozen);
   return isZeroBrain(brain) ? {} : { b: brain };
@@ -291,14 +358,16 @@ export interface HabitMind {
  * @param monsterId - The champion id.
  * @param stance - The Mode it was flung in; none is Hybrid.
  * @param raw - The log's `h`.
+ * @param version - The log's `hv`: its `h` is read by that version's row.
  */
 export const habitMind = (
   monsterId: string,
   stance: ChampionStance | undefined,
   raw: unknown,
+  version?: number,
 ): HabitMind => {
   const mode = stance ?? DEFAULT_STANCE;
-  const habits = parseHabits(raw, monsterId, mode);
+  const habits = parseHabits(raw, monsterId, mode, habitsVersionOf(version));
   const any = Object.keys(habits).length > 0;
   const instinct = stanceWeights(mode);
   return {
