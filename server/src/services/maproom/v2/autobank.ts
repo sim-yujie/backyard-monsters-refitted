@@ -391,6 +391,78 @@ const OUTPOST_FIELDS = [
   "savetime",
 ] as const;
 
+/**
+ * The same, with the outpost's income slice (`save.incomedata`) in place of
+ * its whole `buildingdata`: about a tenth of the bytes (server fix 4, beta 10).
+ */
+const OUTPOST_SLICE_FIELDS = [
+  "basesaveid",
+  "baseid",
+  "type",
+  "saveuserid",
+  "mapversion",
+  "incomedata",
+  "buildinghealthdata",
+  "savetime",
+] as const;
+
+/** The `save.incomedata` format this code reads (migration `20261211_AddOutpostIncomeData`). */
+export const INCOME_DATA_VERSION = 1;
+
+/**
+ * The buildings an outpost's income slice holds, or undefined when there is
+ * no slice this code can trust (none yet, a format it does not know, one the
+ * trigger could not work out), and the whole row must be read instead.
+ *
+ * The slice is `buildingdata` with only entries the rate never reads left
+ * out (anything but an object with a `t`, and a numeric `t` outside 0.5 to
+ * 4.5), and every reader below ({@link outpostIncome}, {@link outpostTimeline}
+ * and the replay it runs) looks at harvesters (types 1 to 4) and nothing else,
+ * so the slice pays exactly what the whole row would. `null` is a real value:
+ * an outpost whose `buildingdata` is null.
+ */
+export const sliceBuildings = (incomedata: unknown): BuildingDataMap | null | undefined => {
+  if (!incomedata || typeof incomedata !== "object" || Array.isArray(incomedata)) return undefined;
+  const { v, b } = incomedata as { v?: unknown; b?: unknown };
+  if (v !== INCOME_DATA_VERSION || b === undefined) return undefined;
+  return b as BuildingDataMap | null;
+};
+
+/** One outpost row the payout counts, and the slice of it the rate reads. */
+interface IncomeRow {
+  row: Save;
+  income: OutpostIncomeSave;
+}
+
+/**
+ * The listed outposts' rows (other than the one in hand), each with what its
+ * rate reads. Most come from their income slices; the whole row is read, with
+ * the same query as before the slices, for a row with no slice it can trust
+ * and for a row this entity manager already holds with its `buildingdata`
+ * (changed and not yet written, it may be: such a row answers as it always
+ * did, from the entity). The slice never goes onto the entity.
+ */
+const listedRows = async (em: EntityManager, others: string[], saveuserid: number): Promise<IncomeRow[]> => {
+  const where = (baseids: string[]) => ({ baseid: { $in: baseids }, saveuserid, type: BaseType.OUTPOST });
+  const found = (await em.find(Save, where(others), { fields: OUTPOST_SLICE_FIELDS })) as unknown as Save[];
+
+  const rows: IncomeRow[] = [];
+  const whole: string[] = [];
+  for (const row of found) {
+    const buildingdata = row.buildingdata === undefined ? sliceBuildings(row.incomedata) : undefined;
+    if (buildingdata === undefined) {
+      whole.push(row.baseid);
+      continue;
+    }
+    rows.push({ row, income: { buildingdata, buildinghealthdata: row.buildinghealthdata, savetime: row.savetime } });
+  }
+  if (whole.length > 0) {
+    const full = (await em.find(Save, where(whole), { fields: OUTPOST_FIELDS })) as unknown as Save[];
+    for (const row of full) rows.push({ row, income: row });
+  }
+  return rows;
+};
+
 /** The player's outposts' income: each one's rate now, and how they moved. */
 export interface OutpostIncomes {
   /** Per tick, by `baseid`, at `now`. */
@@ -404,7 +476,11 @@ export interface OutpostIncomes {
  * outposts listed in the main yard's `outposts` that are theirs, over their
  * cells' heights (`world_map_cell.terrainHeight`, as `combatCellHeight` reads
  * it for the towers), each replayed from its row's `savetime` to `now`
- * ({@link outpostTimeline}).
+ * ({@link outpostTimeline}). Each row's buildings come from its income slice
+ * (`save.incomedata`, {@link sliceBuildings}) rather than its whole
+ * `buildingdata`, which this ran on every yard state and was the live
+ * database's most sampled query (server fix 4, 29 Nov 2026); the whole row is
+ * still read where there is no slice to trust ({@link listedRows}).
  *
  * @param em - The transaction's entity manager.
  * @param main - The owner's main yard.
@@ -424,19 +500,12 @@ export const outpostIncomes = async (
   if (listed.length === 0) return none;
 
   const others = listed.filter((baseid) => baseid !== inHand?.baseid);
-  const rows: Save[] = [];
-  if (inHand && listed.includes(inHand.baseid)) rows.push(inHand);
-  if (others.length > 0) {
-    const found = await em.find(
-      Save,
-      { baseid: { $in: others }, saveuserid: main.saveuserid, type: BaseType.OUTPOST },
-      { fields: OUTPOST_FIELDS }
-    );
-    rows.push(...(found as unknown as Save[]));
-  }
+  const rows: IncomeRow[] = [];
+  if (inHand && listed.includes(inHand.baseid)) rows.push({ row: inHand, income: inHand });
+  if (others.length > 0) rows.push(...(await listedRows(em, others, main.saveuserid)));
 
   const outposts = rows.filter(
-    (row) =>
+    ({ row }) =>
       row.type === BaseType.OUTPOST &&
       row.saveuserid === main.saveuserid &&
       Number(row.mapversion) !== MapRoomVersion.V3
@@ -445,7 +514,7 @@ export const outpostIncomes = async (
 
   const cells = await em.find(
     WorldMapCell,
-    { baseid: { $in: outposts.map((row) => row.baseid) }, map_version: MapRoomVersion.V2 },
+    { baseid: { $in: outposts.map(({ row }) => row.baseid) }, map_version: MapRoomVersion.V2 },
     { fields: ["baseid", "terrainHeight", "x", "y", "world"] }
   );
   const heights = new Map(cells.map((cell) => [String(cell.baseid), cell.terrainHeight]));
@@ -458,9 +527,9 @@ export const outpostIncomes = async (
   );
 
   const result: OutpostIncomes = { rates: {}, changes: [] };
-  for (const row of outposts) {
+  for (const { row, income } of outposts) {
     const { rate, changes } = outpostTimeline(
-      row,
+      income,
       incomeHeight(heights.get(row.baseid)),
       lands.get(row.baseid) ?? 0,
       now
