@@ -2,7 +2,8 @@
 // on a local test server as an emulated Android tablet and records the loading card, the stall
 // guard's report and the screen for one case.
 //
-//   node diag-map70/repro.mjs <case> [--serial] [--throttle=4] [--base=http://localhost:5391]
+//   node diag-map70/repro.mjs <case> [--serial] [--quality=low|medium|default] [--hold=<program regex>]
+//                             [--restore=<ms>] [--throttle=4] [--base=http://localhost:5391]
 //
 // Cases (each in a fresh browser context, Quality Low, nothing warmed up):
 //   baseline      no interference: how the card runs at Low.
@@ -19,6 +20,10 @@
 //   holdNet       the map's zone answers (getarea/getareas) held for 70 s.
 //   holdArt       the painted look's pictures held for 70 s.
 //   holdCode      the painted look's code (paintedLook chunk) held for 70 s.
+//   loseOnPlace   the context is lost as the first sprite placement program starts compiling
+//                 (just after the look's art, as in the live Medium opens); --restore=<ms> brings it
+//                 back after that long. Then the next open on the same page, then a reload and an open.
+//   leaveAt60     the player goes back to the yard 59.9 s after the open (use with --hold=...).
 //   reload70      the card is reloaded by the player 40 s after the open (as 08:57:53 -> 08:58:41).
 //
 // Programs compile "in the background" (KHR_parallel_shader_compile, as Chromium-based browsers);
@@ -39,7 +44,10 @@ const kase = args.find((a) => !a.startsWith("--")) ?? "baseline";
 const serial = args.includes("--serial");
 const throttle = Number(args.find((a) => a.startsWith("--throttle="))?.split("=")[1] ?? 4);
 const base = args.find((a) => a.startsWith("--base="))?.split("=")[1] ?? "http://localhost:5391";
-const name = `${kase}${serial ? "-serial" : ""}`;
+const opt = (key, fallback) => args.find((a) => a.startsWith(`--${key}=`))?.split("=").slice(1).join("=") ?? fallback;
+const level = opt("quality", "low"); // low | medium | high | default (the device's own: Medium on a tablet)
+const restoreMs = opt("restore", null) === null ? null : Number(opt("restore", null));
+const name = `${kase}${level !== "low" ? `-${level}` : ""}${serial ? "-serial" : ""}${restoreMs !== null ? `-back${restoreMs}` : ""}`;
 const out = join(here, "out");
 mkdirSync(out, { recursive: true });
 
@@ -61,11 +69,16 @@ const context = await browser.newContext({
 
 // Before the game's own code: Quality Low, a fresh rescue mark, and hooks on WebGL2.
 await context.addInitScript(
-  ({ serial }) => {
+  ({ serial, level }) => {
     try {
-      localStorage.setItem("bymr.quality", "low");
-      localStorage.removeItem("bymr.mr2PrepareRescue");
-      sessionStorage.removeItem("bymr.graphicsLog.sent");
+      // Once per tab: a reload keeps what the game kept (the rescue, the report count).
+      if (!sessionStorage.getItem("__map70")) {
+        sessionStorage.setItem("__map70", "1");
+        if (level === "default") localStorage.removeItem("bymr.quality");
+        else localStorage.setItem("bymr.quality", level);
+        localStorage.removeItem("bymr.mr2PrepareRescue");
+        sessionStorage.removeItem("bymr.graphicsLog.sent");
+      }
     } catch {}
     const m = (window.__m = {
       holdGround: false,
@@ -79,25 +92,46 @@ await context.addInitScript(
     const proto = WebGL2RenderingContext.prototype;
     const lengths = new WeakMap();
     const programLength = new WeakMap();
+    const names = new WeakMap();
+    const programName = new WeakMap();
+    m.nameOf = (program) => programName.get(program) ?? "";
     const shaderSource = proto.shaderSource;
     proto.shaderSource = function (shader, text) {
       lengths.set(shader, text.length);
+      const found = /#define SHADER_NAME (\S+)/.exec(text);
+      if (found) names.set(shader, found[1].replace(/^mr2-(painted-)?/, "").replace(/-(fragment|vertex)(-\d+)?$/, ""));
       return shaderSource.call(this, shader, text);
     };
     const attachShader = proto.attachShader;
     proto.attachShader = function (program, shader) {
       programLength.set(program, (programLength.get(program) ?? 0) + (lengths.get(shader) ?? 0));
+      if (names.has(shader)) programName.set(program, names.get(shader));
       return attachShader.call(this, program, shader);
     };
+    const held = (program) =>
+      m.holdGround && (m.holdName ? new RegExp(m.holdName).test(programName.get(program) ?? "") : (programLength.get(program) ?? 0) > BIG);
     const linkProgram = proto.linkProgram;
     proto.linkProgram = function (program) {
-      m.programs.push({ at: Math.round(performance.now()), length: programLength.get(program) ?? 0 });
-      return linkProgram.call(this, program);
+      const name = programName.get(program) ?? "";
+      m.programs.push({ at: Math.round(performance.now()), length: programLength.get(program) ?? 0, name });
+      const result = linkProgram.call(this, program);
+      // Lose the context as this program starts compiling (e.g. the first sprite placement program).
+      if (m.loseOnLink && new RegExp(m.loseOnLink.name).test(name) && !m.loseOnLink.done) {
+        m.loseOnLink.done = true;
+        const ext = this.getExtension("WEBGL_lose_context");
+        const after = m.loseOnLink.restoreMs;
+        m.events.push(["lose-on-link", Math.round(performance.now()), name]);
+        setTimeout(() => {
+          ext.loseContext();
+          if (after !== null) setTimeout(() => ext.restoreContext(), after);
+        }, 0);
+      }
+      return result;
     };
     // A slow compile as the page sees it: "not done yet" for the big ground program while held.
     const getProgramParameter = proto.getProgramParameter;
     proto.getProgramParameter = function (program, pname) {
-      if (pname === COMPLETION_STATUS_KHR && m.holdGround && (programLength.get(program) ?? 0) > BIG) return false;
+      if (pname === COMPLETION_STATUS_KHR && held(program)) return false;
       // Parallel compile stood in where the test GPU (SwiftShader) has none: "done" once its link
       // status can be read (null, as the real query, for a lost context or another context's program).
       if (pname === COMPLETION_STATUS_KHR && !serial && !realParallel(this)) {
@@ -131,7 +165,7 @@ await context.addInitScript(
       let lastBig = false;
       const link2 = proto.linkProgram;
       proto.linkProgram = function (program) {
-        lastBig = (programLength.get(program) ?? 0) > BIG;
+        lastBig = held(program) || (!m.holdName && (programLength.get(program) ?? 0) > BIG);
         return link2.call(this, program);
       };
       proto.fenceSync = function (...a) {
@@ -177,7 +211,7 @@ await context.addInitScript(
       });
     window.addEventListener("error", (e) => m.events.push(["error", Math.round(performance.now()), String(e.message).slice(0, 200)]));
   },
-  { serial },
+  { serial, level },
 );
 
 const page = await context.newPage();
@@ -199,7 +233,7 @@ page.on("request", (request) => {
   }
   if (url.includes("/clienttiming")) {
     const body = request.postData() ?? "";
-    log.timings.push([Date.now() - t0, body.slice(0, 400)]);
+    log.timings.push([Date.now() - t0, body]);
     note(`timing POST: ${body.slice(0, 160)}`);
   }
 });
@@ -271,6 +305,10 @@ try {
   const cdp = await context.newCDPSession(page);
   if (throttle > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: throttle });
 
+  if (kase === "loseOnPlace")
+    await page.evaluate((after) => (window.__m.loseOnLink = { name: "^place-", restoreMs: after }), restoreMs);
+  const holdName = opt("hold", null);
+  if (holdName) await page.evaluate((n) => ((window.__m.holdName = n), (window.__m.holdGround = true)), holdName);
   const holds = ["noframes70", "creep", "lose33", "lose70", "lose70back", "lose70fast", "freeze70", "reload70"];
   if (holds.includes(kase)) await page.evaluate(() => (window.__m.holdGround = true));
 
@@ -358,6 +396,42 @@ try {
       await page.waitForTimeout(50_000);
       note(`50 s later: ${JSON.stringify(await cardState())}`);
       await shot("50s-no-frames");
+      break;
+    }
+    case "loseOnPlace": {
+      // Hold until the card ends (guard or done), then the next open on the same page, then a reload.
+      const gone = await waitCard((s) => !s.shown && s.percent >= 0, 60_000);
+      note(`card gone: ${JSON.stringify(gone)}`);
+      await shot("card-gone");
+      const mid = await page.evaluate(() => ({ events: window.__m.events, card: window.__m.card.slice(-6), rescue: localStorage.getItem("bymr.mr2PrepareRescue") }));
+      note(`first open: ${JSON.stringify(mid)}`);
+      await page.waitForTimeout(8000);
+      await page.getByRole("button", { name: "Yard", exact: true }).click({ timeout: 5000 }).catch((e) => note(`no Yard: ${String(e).slice(0, 80)}`));
+      await page.waitForTimeout(5000);
+      await page.getByRole("button", { name: "Map", exact: true }).click({ timeout: 5000 }).catch((e) => note(`no Map: ${String(e).slice(0, 80)}`));
+      await page.waitForTimeout(15_000);
+      note(`second open, same page: ${JSON.stringify(await cardState())}`);
+      await shot("reopen-same-page");
+      // Long enough for the reporter's next batch (30 s after the last one).
+      await page.waitForTimeout(30_000);
+      await page.reload();
+      await page.getByRole("button", { name: "Map", exact: true }).waitFor({ timeout: 90_000 }).catch(() => note("no yard after reload"));
+      await page.waitForTimeout(3000);
+      await page.getByRole("button", { name: "Map", exact: true }).click({ timeout: 5000 }).catch((e) => note(`no Map: ${String(e).slice(0, 80)}`));
+      await page.waitForTimeout(20_000);
+      note(`after reload: ${JSON.stringify(await cardState())} rescue ${await page.evaluate(() => localStorage.getItem("bymr.mr2PrepareRescue"))}`);
+      await shot("reopen-after-reload");
+      await page.waitForTimeout(8000);
+      break;
+    }
+    case "leaveAt60": {
+      // The player leaves the map 59.9 s after the open (as the 09:31:41 open).
+      const wait = Math.max(0, 59_900 - (Date.now() - openedAt));
+      await page.waitForTimeout(wait);
+      note(`leaving: ${JSON.stringify(await cardState())}`);
+      await shot("before-leave");
+      await page.getByRole("button", { name: "Yard", exact: true }).click({ timeout: 5000 }).catch((e) => note(`no Yard: ${String(e).slice(0, 80)}`));
+      await page.waitForTimeout(40_000);
       break;
     }
     case "freeze70": {

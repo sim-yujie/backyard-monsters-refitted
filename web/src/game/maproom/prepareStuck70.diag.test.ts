@@ -6,7 +6,8 @@ import { groundProgram, PaintedGround } from "./painted/PaintedGround";
 import { fullLookPrograms } from "./painted/paintedLook";
 import type { ProgramSource } from "./painted/shaderWarmup";
 import { ProgramWarmer, warmPrograms } from "./painted/shaderWarmup";
-import { PrepareTracker, STALL_MS, StallGuard } from "./prepareProgress";
+import { PrepareTracker, prepareShows, STALL_MS, StallGuard } from "./prepareProgress";
+import { PLACEMENT_GRIDS, placementProgram } from "./painted/PlacementLayer";
 
 /**
  * Diagnosis tests for the follow-up to bug report 72 (29 Nov 2026): "Preparing map" stuck at 70% on
@@ -18,21 +19,27 @@ import { PrepareTracker, STALL_MS, StallGuard } from "./prepareProgress";
 DOMAdapter.set({ ...DOMAdapter.get(), createCanvas: () => ({ getContext: () => null }) as unknown as HTMLCanvasElement });
 
 /** A warmer as the bar sees it: which programs are ready, and when each began compiling. */
-const fakeWarmer = () => {
+const fakeWarmer = ({ serial = false } = {}) => {
   const ready = new Set<ProgramSource>();
+  const failed = new Set<ProgramSource>();
   const began = new Map<ProgramSource, number>();
   return {
     ready: (source: ProgramSource) => ready.has(source),
-    failed: () => false,
+    failed: (source: ProgramSource) => failed.has(source),
     startedAt: (source: ProgramSource) => began.get(source) ?? null,
     compiling: (source: ProgramSource) => began.has(source) && !ready.has(source),
-    serial: false,
+    serial,
     start(source: ProgramSource, at: number) {
       began.set(source, at);
     },
     finish(source: ProgramSource) {
       began.delete(source);
       ready.add(source);
+    },
+    /** Compiled and failed (a lost context: no program could even be made). */
+    fail(source: ProgramSource) {
+      began.delete(source);
+      failed.add(source);
     },
     /** A lost-and-restored context: Pixi's program table is emptied, so nothing reads as ready. */
     forgetAll() {
@@ -176,5 +183,72 @@ describe("a WebGL context lost and restored at once, mid-compile", () => {
     expect(warmer.ready(source)).toBe(false);
     // A later open asks again and gets the same never-ending answer, not a new compile.
     expect(warmer.warm(source)).toBe(first);
+  });
+});
+
+/* ── Round 2: the live stuck opens were Chrome, Quality Medium (default), one compile at a time ── */
+
+/** A first open at Medium where programs compile one at a time: up to the art wait (`warmRest`'s hold). */
+const mediumSerialOpen = () => {
+  const warmer = fakeWarmer({ serial: true });
+  const tracker = new PrepareTracker(warmer);
+  tracker.update(fullLookPrograms(warmer as unknown as ProgramWarmer, "medium"));
+  // `preparePrograms`: the Low ground, the borders, the fog, one after another; then the look is built.
+  for (const source of [groundProgram("low"), borderProgram(), cloudProgram()]) warmer.finish(source);
+  return { warmer, tracker };
+};
+const placements = () => PLACEMENT_GRIDS.map(placementProgram);
+
+describe("what 70% means at Medium, one compile at a time (the live case)", () => {
+  it("the bar lists the Low ground, the small ones, the four placements and the Medium ground", () => {
+    const warmer = fakeWarmer({ serial: true });
+    const keys = fullLookPrograms(warmer as unknown as ProgramWarmer, "medium").map(({ key }) => key);
+    expect(keys).toEqual(["ground-low", "borders", "clouds", "place-0", "place-1", "place-2", "place-3", "ground-medium"]);
+  });
+
+  it("33% while the art loads; 44% with the placements done; 70% is the Medium ground about 3.5 s into its compile", () => {
+    const { warmer, tracker } = mediumSerialOpen();
+    expect(tracker.percent(0)).toBe(33); // waiting for the art (warmRest's hold): nothing compiling
+    for (const source of placements()) warmer.finish(source);
+    expect(tracker.percent(0)).toBe(44);
+    warmer.start(groundProgram("medium"), 0);
+    expect(tracker.percent(3_400)).toBe(69);
+    expect(tracker.percent(3_600)).toBe(70);
+    expect(tracker.percent(60_000)).toBe(97); // its ceiling
+  });
+
+  it("a context lost during the art wait: the rest fail at once, the bar reads 100% and the card stays, listing nothing", () => {
+    const { warmer, tracker } = mediumSerialOpen();
+    expect(tracker.percent(0)).toBe(33);
+    for (const source of [...placements(), groundProgram("medium")]) warmer.fail(source);
+    expect(tracker.percent(100)).toBe(100);
+    // The card ends only when the ground draws Medium (it never will) or the FIRST programs failed.
+    expect(prepareShows({ classic: false, paintedWanted: true, failed: false, fullLook: false, hadWork: true })).toBe(true);
+    // The report's "waits" list leaves failed programs out: "100% stood still, waits (nothing)".
+    expect(tracker.waiting()).toEqual([]);
+    const guard = new StallGuard();
+    let endedAt: number | null = null;
+    for (let ms = 100; ms <= 60_000 && endedAt === null; ms += 1000) {
+      if (guard.check({ show: true, percent: tracker.percent(ms) }, ms)) endedAt = ms;
+    }
+    expect(endedAt).toBe(100 + STALL_MS);
+  });
+
+  it("~100 ms in the open's record: a compile on a lost context gives up after the first 100 ms wait, as failed", async () => {
+    const gl = {
+      VERTEX_SHADER: 1,
+      FRAGMENT_SHADER: 2,
+      LINK_STATUS: 4,
+      createProgram: () => null, // WebGL on a lost context
+      isContextLost: () => true,
+      getExtension: () => null, // one compile at a time, and no fences on a lost context
+    } as unknown as WebGL2RenderingContext;
+    let waits = 0;
+    const result = await warmPrograms(gl, [{ vertex: "v", fragment: "f" }], () => {
+      waits += 1;
+      return Promise.resolve();
+    });
+    expect(result).toEqual([false]);
+    expect(waits).toBe(1);
   });
 });
