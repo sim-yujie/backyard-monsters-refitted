@@ -47,10 +47,12 @@ const startPolicyServer = () => {
       },
     };
 
-    Bun.listen(options);
+    const listener = Bun.listen(options);
     logger.info(`Flash socket policy server listening on port ${PORT}`);
+    return listener;
   } catch (err) {
     logger.warn(`Could not start socket policy server on port ${PORT}: ${err}`);
+    return null;
   }
 };
 
@@ -70,7 +72,7 @@ export const startChatServer = () => {
   });
 
   initGateway();
-  startPolicyServer();
+  const policy = startPolicyServer();
 
   const options = {
     port: PORT,
@@ -91,5 +93,12 @@ export const startChatServer = () => {
   const server = Bun.serve<SocketData>(options);
 
   logger.info(`Chat WebSocket server listening on port ${PORT}`);
-  return server;
+  return {
+    server,
+    /** Closes the chat sockets and the Flash policy listener (a release's restart, `gracefulShutdown.ts`). */
+    stop: async (closeActive: boolean) => {
+      policy?.stop(true);
+      await server.stop(closeActive);
+    },
+  };
 };

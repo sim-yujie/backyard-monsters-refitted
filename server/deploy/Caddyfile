@@ -62,6 +62,23 @@
 			lb_try_duration 45s
 			lb_try_interval 250ms
 			request_buffers 2MB
+			# Caddy closes a connection to the game server after 60 s idle,
+			# before the server would (KEEP_ALIVE_MS, 150 s,
+			# src/utils/gracefulShutdown.ts). Whichever side closes an idle
+			# connection first must be Caddy: when the server closed it (Bun's
+			# default is 5 s), a request Caddy was just sending down it was
+			# lost and a POST came back as a 502 (ticket B10-24).
+			transport http {
+				keepalive 60s
+			}
+			# Asked every second: a server that is stopping answers 503, and
+			# Caddy then sends it nothing more and holds new requests (as
+			# above) until the next one answers 200. Without this, a request
+			# sent down a connection the stopping server was closing was lost
+			# (a 502). /connection is free and never logged.
+			health_uri /connection
+			health_interval 1s
+			health_timeout 2s
 		}
 	}
 }
@@ -80,6 +97,14 @@
 			# Art asked for during a restart waits too (see API_DOMAIN above).
 			lb_try_duration 45s
 			lb_try_interval 250ms
+			# Caddy closes idle connections first, and stops sending to a
+			# stopping server (see API_DOMAIN above).
+			transport http {
+				keepalive 60s
+			}
+			health_uri /connection
+			health_interval 1s
+			health_timeout 2s
 		}
 	}
 
