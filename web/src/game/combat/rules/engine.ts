@@ -7093,6 +7093,9 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     building: EngineBuilding | null,
     by: Creep | null,
   ): void => {
+    // An Ichi's thorns may have killed him with this very blow (B10-17): a
+    // fallen champion casts nothing.
+    if (creep.hp <= 0 || creep.gone) return;
     if (creep.monsterId === GORGO_ID) {
       creep.blows += 1;
       if (abilityOn(creep, "groundSlam") && creep.blows % GROUND_SLAM_BLOWS === 0) {
@@ -7125,6 +7128,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
         count: Math.round(bite),
       });
     }
+    // The second head's bite can meet thorns of its own.
+    if (creep.hp <= 0 || creep.gone) return;
     if (abilityOn(creep, "bloodthirst")) restore(creep, total * bloodthirstShare(creep.level));
     if (abilityOn(creep, "obsidianHide")) {
       // A layer more for this blow; all fall away once he stops biting.

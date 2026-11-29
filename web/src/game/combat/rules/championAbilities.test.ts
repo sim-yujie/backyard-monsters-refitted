@@ -424,6 +424,52 @@ describe("Gorgo", () => {
   });
 });
 
+describe("a champion killed by an Ichi's thorns (B10-17)", () => {
+  /**
+   * Champion `id` with all three abilities at `hp`, striking a bunker's
+   * ranked Ichis: his death tick (or -1), whether thorns killed him, and the
+   * ability events he sent on or after it.
+   */
+  const strikeIchis = (id: string, hp: number) => {
+    const battle = createBattle(
+      yardOf({
+        "1": { id: 1, t: 22, l: 1, X: 0, Y: 0 },
+        "2": { id: 2, t: 1, l: 5, X: 200, Y: 200 },
+      }),
+      { seed: 3, bunkers: { 1: { C6: 8 } }, defenderRanks: { C6: 3 }, defenderLevels: { C6: 6 } },
+    );
+    fling(battle, 180, {}, { t: TYPE[id]!, l: 6, pl: powerForAbilities(id, 3), hp });
+    let fell = -1;
+    let byThorns = false;
+    let champion = -1;
+    const late: string[] = [];
+    watch(battle, 3000, (event) => {
+      if (event.kind === "ability" && !event.friendly) {
+        champion = event.creepId;
+        if (fell >= 0) late.push(`${event.ability} at ${event.tick}`);
+      }
+      if (event.kind === "hurt" && !event.friendly && event.thorns && event.creepId === champion) byThorns = true;
+      if (event.kind === "death" && event.champion && !event.friendly && fell < 0) {
+        fell = event.tick;
+        champion = event.creepId;
+      }
+    });
+    return { fell, byThorns, late };
+  };
+
+  it("casts nothing once dead: no Ground Slam from a fallen Gorgo, no bite or hide from a fallen Drull", () => {
+    let thornDeaths = 0;
+    for (const id of ["G1", "G2"]) {
+      for (let hp = 40; hp <= 2_000; hp += 40) {
+        const { fell, byThorns, late } = strikeIchis(id, hp);
+        if (fell >= 0 && byThorns) thornDeaths += 1;
+        expect(late, `${id} at ${hp} health, fell at ${fell}`).toEqual([]);
+      }
+    }
+    expect(thornDeaths).toBeGreaterThan(0);
+  });
+});
+
 describe("Drull", () => {
   const max = championStat("G2", "health", 6);
 
