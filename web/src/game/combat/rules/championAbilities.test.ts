@@ -282,8 +282,8 @@ describe("Gorgo", () => {
       return false;
     });
     expect(during.length).toBeGreaterThan(held.size);
-    // Once he walks into reach they shoot only him, to the end of the hold.
-    expect(during.slice(-held.size).every((id) => id === gorgo)).toBe(true);
+    // Each was in reach of him when he pounded (B10-16): they shoot only him, to the end of the hold.
+    expect(during.every((id) => id === gorgo)).toBe(true);
     // Gorgo is alive and in reach, but a tower would no longer keep him: each
     // held tower whose old target still stands shoots it again.
     expect(battle.creeps().find((one) => one.id === gorgo)?.hp ?? 0).toBeGreaterThan(0);
@@ -293,6 +293,51 @@ describe("Gorgo", () => {
       const alive = battle.creeps().some((one) => one.id === was && one.hp > 0);
       if (alive && after.has(tower)) expect(after.get(tower)).toBe(was);
     }
+  });
+
+  it("pounds only the towers that can reach him, each then shooting him (B10-16)", () => {
+    // Pokeys first, so the towers have others to shoot; then Gorgo with Chest Pound alone.
+    const battle = createBattle(towerYard(), { seed: 3, levels: { C1: 6 } });
+    fling(battle, 250, { C1: 40 });
+    watch(battle, 200, () => {});
+    fling(battle, 250, {}, { t: 1, l: 1, pl: powerForAbilities("G1", 2) });
+    const pounds: { tick: number; held: Set<number>; gorgo: number }[] = [];
+    const strays: string[] = [];
+    watch(battle, 2400, (event, current) => {
+      if (event.kind === "ability" && event.ability === "chestPound" && !event.friendly) {
+        const held = new Set((current.abilityMarks?.().taunted ?? []).map((one) => one.tower));
+        expect(held.size).toBe(event.count);
+        pounds.push({ tick: event.tick, held, gorgo: event.creepId });
+        return false;
+      }
+      // A held tower's next shot, inside the hold, is at him.
+      const pound = pounds.at(-1);
+      if (event.kind !== "shot" || !pound || !pound.held.has(event.towerId)) return false;
+      if (event.tick <= pound.tick + chestPoundTicks(1) && event.creepId !== pound.gorgo) {
+        strays.push(`tower ${event.towerId} at ${event.tick}`);
+      }
+      pound.held.delete(event.towerId);
+      return false;
+    });
+    expect(pounds.length).toBeGreaterThan(0);
+    expect(strays).toEqual([]);
+  });
+
+  it("lets go of a fallen Gorgo's towers at once (B10-16)", () => {
+    // A Gorgo with little health left: the towers he pounds at kill him inside the hold.
+    const battle = attack("G1", { C1: 10 }, 200);
+    const pound = firstAbility(battle, "chestPound", false, 400);
+    expect(pound?.count).toBeGreaterThan(0);
+    const gorgo = pound!.creepId;
+    let fell = -1;
+    let heldAfter = 0;
+    watch(battle, chestPoundTicks(6), (event, current) => {
+      if (event.kind === "death" && event.creepId === gorgo) fell = event.tick;
+      if (fell >= 0) heldAfter += (current.abilityMarks?.().taunted ?? []).filter((one) => one.by === gorgo).length;
+    });
+    expect(fell).toBeGreaterThan(pound!.tick);
+    expect(fell).toBeLessThan(pound!.tick + chestPoundTicks(6));
+    expect(heldAfter).toBe(0);
   });
 
   it("lets the attackers go after something else once the hold ends", () => {

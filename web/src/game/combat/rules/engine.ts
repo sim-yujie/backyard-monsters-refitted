@@ -6972,9 +6972,13 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     } else {
       for (const tower of towers) {
         const building = tower.building;
-        if (building.hp <= 0 || tower.gun) continue;
+        // A tower on the Vacuum's hose shoots nothing else, so it cannot turn on him.
+        if (building.hp <= 0 || tower.gun || tower.onHose) continue;
         if (!canHit(towerTargets(building.type), gorgo.flags)) continue;
         if (yardToCentreSquared(gorgo.x, gorgo.y, building) >= radius * radius) continue;
+        // Only a tower that can reach him (B10-16): one out of its sight would
+        // spend the pound, and wear its mark, while it shot on at others.
+        if (!towerHolds(gorgo, building, sightOf(tower))) continue;
         if (tower.tauntBy < 0) tower.tauntPrev = tower.targets.slice();
         tower.tauntBy = gorgo.id;
         tower.tauntUntil = until;
@@ -6996,15 +7000,15 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
    * goes back to what it was shooting before the pound, and aims as it would if
    * that is gone or out of reach; a tower would keep him to the end of its
    * range else, a tower holding on to what it shoots (`BTOWER.as:171-229`).
-   * The hold is over once its time is up.
+   * The hold is over once its time is up, or once he falls.
    */
   const tauntTarget = (tower: Tower, scan: TowerScan): void => {
-    const held = tower.tauntUntil > tick;
-    const gorgo = held ? byCreepId.get(tower.tauntBy) : undefined;
+    const gorgo = byCreepId.get(tower.tauntBy);
+    // A dead Gorgo's hold is over at once, not when its time is up (B10-16).
+    const alive = gorgo !== undefined && gorgo.hp > 0 && !gorgo.gone;
+    const held = alive && tower.tauntUntil > tick;
     if (
-      !gorgo ||
-      gorgo.hp <= 0 ||
-      gorgo.gone ||
+      !held ||
       !gorgo.targetable ||
       !canHit(scan.flags, gorgo.flags) ||
       !towerHolds(gorgo, tower.building, sightOf(tower))
@@ -9635,8 +9639,14 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       .filter(([id, mark]) => mark.until > tick && (buildingOf(id)?.hp ?? 0) > 0)
       .map(([id]) => id)
       .sort((one, other) => one - other),
+    // Only a live Gorgo's holds: a tower lets go of a dead one at its next
+    // rearm, and a stunned tower may not rearm before the hold's time is up.
     taunted: towers
       .filter((tower) => tower.tauntBy >= 0 && tower.tauntUntil > tick && tower.building.hp > 0)
+      .filter((tower) => {
+        const gorgo = byCreepId.get(tower.tauntBy);
+        return gorgo !== undefined && gorgo.hp > 0 && !gorgo.gone;
+      })
       .map((tower) => ({ tower: tower.building.id, by: tower.tauntBy }))
       .sort((one, other) => one.tower - other.tower),
   });

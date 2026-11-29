@@ -2101,6 +2101,8 @@ export class AttackBattleLayer {
     const plan = player.plan("chestPound");
     for (const hold of this.planHolds.values()) hold.seen = false;
     for (const { tower, by } of taunted) {
+      // A fallen Gorgo holds nothing: his marks fade as a hold that ended (B10-16).
+      if (this.died.has(by)) continue;
       const known = this.planHolds.get(tower);
       if (known && known.ended < 0) {
         known.seen = true;
