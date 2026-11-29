@@ -8,6 +8,7 @@ import {
   bloodthirstShare,
   chestPoundTicks,
   championAbilities,
+  groundSlamTicks,
   championMaxPower,
   healingMistShare,
   obsidianHideShare,
@@ -339,6 +340,42 @@ describe("Gorgo", () => {
     expect(firstAbility(guarded, "groundSlam", true, 4000)).toBeDefined();
     guarded.step();
     expect(guarded.creeps().some((one) => !one.friendly && one.stunned)).toBe(true);
+  });
+
+  it("stops a Spurtz Cannon firing while his Ground Slam stuns it (B10-15)", () => {
+    // Two Spurtz Cannons beside a Town Hall, Gorgo with all three among them.
+    const battle = createBattle(
+      yardOf({
+        "1": { id: 1, t: 14, l: 10, X: 400, Y: 400 },
+        "2": { id: 2, t: 137, l: 1, X: 300, Y: 400 },
+        "3": { id: 3, t: 137, l: 1, X: 400, Y: 300 },
+      }),
+      { seed: 3 },
+    );
+    fling(battle, 250, {}, { t: 1, l: 6, pl: powerForAbilities("G1", 3) });
+    const cannons = new Set([2, 3]);
+    const stunnedCannons = () => (battle.abilityMarks?.().stunned ?? []).filter((id) => cannons.has(id));
+    let stunnedTicks = 0;
+    let fired = 0;
+    let firedStunned = 0;
+    let before = stunnedCannons();
+    for (let step = 0; step < 6000 && !battle.over(); step += 1) {
+      const from = battle.tick;
+      battle.step();
+      const after = stunnedCannons();
+      // Stunned before and after this tick: stunned all through it.
+      const held = before.filter((id) => after.includes(id));
+      stunnedTicks += held.length;
+      for (const event of battle.recentEvents(from)) {
+        if (event.kind !== "shot" || !cannons.has(event.towerId)) continue;
+        fired += 1;
+        if (held.includes(event.towerId)) firedStunned += 1;
+      }
+      before = after;
+    }
+    expect(stunnedTicks).toBeGreaterThan(groundSlamTicks(6));
+    expect(fired).toBeGreaterThan(0);
+    expect(firedStunned).toBe(0);
   });
 });
 

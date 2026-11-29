@@ -8484,6 +8484,9 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     const building = tower.building;
     cullSpurtz(tower, gun);
     if (building.hp <= 0) return;
+    // Stunned by Gorgo's Ground Slam: as every tower, it holds its fire, its
+    // reload, its barrel and its jar standing still (B10-15).
+    if (tower.stunUntil > tick) return;
     const stats = towerStats(building.type, building.level, yard.kind);
     const base = stats?.damage;
     if (stats?.range === undefined || base === undefined) return;
