@@ -3,6 +3,7 @@ import type { EntityManager } from "@mikro-orm/core";
 
 import type { User } from "../../../database/models/user.model.js";
 import { raidRefusedErr } from "../../../errors/errors.js";
+import { redis } from "../../../server.js";
 import { ClientSafeError } from "../../../middleware/clientSafeError.js";
 import { Status } from "../../../enums/StatusCodes.js";
 import { TICKS_PER_SECOND, defenderForcesOf, type RaidEvent } from "../../../game-rules/combat/index.js";
@@ -325,8 +326,13 @@ export const startNextWave = async (em: EntityManager, user: User, now: number):
  * `/raid/finish`'s own path (`finishRaid`), so a finish racing it lands one
  * or the other, once.
  *
- * `tick` is where the player's screen was; it is held to what could have
- * been watched by now at 2x, and to the fight's own end.
+ * `tick` is where the player's screen was; {@link surrenderStopTick} holds it
+ * between what the screen must have shown by now and what it could have.
+ *
+ * One surrender at a time per player (ticket B10-03): a second one sent while
+ * the first is still fighting is refused as busy before it can take a replay
+ * worker, so one player cannot fill the pool that auto-attacks, raids and
+ * waves share.
  */
 export const surrenderWave = async (em: EntityManager, user: User, raidId: unknown, tick: unknown, now: number): Promise<RaidResult> => {
   if (typeof raidId !== "string") throw raidRefusedErr("badRequest");
@@ -339,37 +345,84 @@ export const surrenderWave = async (em: EntityManager, user: User, raidId: unkno
   if (raid.phase !== "fighting" || raid.startedAt === undefined) throw raidRefusedErr("notFighting");
   const plan = raid.plan as WaveOpenPlan;
   const outcome = raid.outcome as RaidFightOutcome;
-  const watched = Math.max(0, (now - raid.startedAt) * 2 * TICKS_PER_SECOND);
-  const asked = Number.isFinite(Number(tick)) ? Math.max(0, Math.floor(Number(tick))) : outcome.ticks;
-  const stopAt = Math.min(asked, watched, outcome.ticks);
+  const stopAt = surrenderStopTick(tick, raid.startedAt, now, outcome.ticks);
 
-  const release = await reserveReplaySlot(AUTO_ATTACK_SLOT_WAIT_MS, { kind: "wave" });
-  if (!release) throw raidRefusedErr("busy");
-  let cut: RaidFightOutcome;
+  const lockKey = surrenderLockKey(user.userid);
+  if ((await redis.set(lockKey, "1", "EX", String(SURRENDER_LOCK_SECONDS), "NX")) !== "OK") throw raidRefusedErr("busy");
   try {
-    cut = await fightRaidInWorker({
-      buildingdata: plan.replay.yard.buildingdata,
-      buildinghealthdata: plan.replay.yard.buildinghealthdata,
-      resources: plan.replay.yard.resources as RaidFightInput["resources"],
-      log: { v: 1, seed: raid.seed, events: plan.replay.events },
-      defence: plan.replay.defence,
-      raidSpawnsUntil: plan.replay.lastSpawnTick,
-      stopAt,
-    });
-  } catch (err) {
-    if (err instanceof ReplayTimeoutError) throw raidRefusedErr("busy");
-    throw err;
+    const release = await reserveReplaySlot(AUTO_ATTACK_SLOT_WAIT_MS, { kind: "wave" });
+    if (!release) throw raidRefusedErr("busy");
+    let cut: RaidFightOutcome;
+    try {
+      cut = await fightRaidInWorker({
+        buildingdata: plan.replay.yard.buildingdata,
+        buildinghealthdata: plan.replay.yard.buildinghealthdata,
+        resources: plan.replay.yard.resources as RaidFightInput["resources"],
+        log: { v: 1, seed: raid.seed, events: plan.replay.events },
+        defence: plan.replay.defence,
+        raidSpawnsUntil: plan.replay.lastSpawnTick,
+        stopAt,
+      });
+    } catch (err) {
+      if (err instanceof ReplayTimeoutError) throw raidRefusedErr("busy");
+      throw err;
+    } finally {
+      release();
+    }
+    const surrendered: OpenRaid = {
+      ...raid,
+      plan: { ...plan, wave: { ...plan.wave, surrendered: true } },
+      fightSeconds: stopAt / TICKS_PER_SECOND,
+      outcome: cut,
+    };
+    // Only while it is still this fight; otherwise a finish or load landed it meanwhile.
+    await updateOpenRaid(user.userid, surrendered, now, "fighting");
+    logger.info(`Wave ${plan.wave.wave} of ${plan.wave.event} surrendered by userid ${user.userid} at tick ${stopAt}`);
+    return await finishRaid(em, user, raidId, now);
   } finally {
-    release();
+    await redis.del(lockKey).catch(() => 0);
   }
-  const surrendered: OpenRaid = {
-    ...raid,
-    plan: { ...plan, wave: { ...plan.wave, surrendered: true } },
-    fightSeconds: stopAt / TICKS_PER_SECOND,
-    outcome: cut,
-  };
-  // Only while it is still this fight; otherwise a finish or load landed it meanwhile.
-  await updateOpenRaid(user.userid, surrendered, now, "fighting");
-  logger.info(`Wave ${plan.wave.wave} of ${plan.wave.event} surrendered by userid ${user.userid} at tick ${stopAt}`);
-  return finishRaid(em, user, raidId, now);
+};
+
+/**
+ * How long a surrender's lock lasts at most: past the replay slot's wait
+ * (5 s), the worker's deadline (20 s) and the landing, so it never lifts while
+ * its surrender is still running; the `finally` lifts it sooner.
+ */
+export const SURRENDER_LOCK_SECONDS = 60;
+
+/** The one-surrender-at-a-time lock of {@link surrenderWave}. */
+export const surrenderLockKey = (userid: number): string => `wave-surrender:${userid}`;
+
+/**
+ * Seconds of the fight a surrender's screen may not have shown yet: the
+ * wave's answer travelling to the player and the raid screen loading its
+ * pictures before the fight starts. Below this, the player's own tick counts.
+ */
+export const SURRENDER_LOAD_SLACK_SECONDS = 15;
+
+/**
+ * The tick a surrender's damage stops at (ticket B10-02).
+ *
+ * The raid screen runs the fight on the wall clock at 1x or 2x and has no
+ * pause (a hidden tab catches up, `AttackSession.catchUp`), so by `now` the
+ * player's screen has shown at least the time since the fight began at 1x,
+ * less {@link SURRENDER_LOAD_SLACK_SECONDS} for loading, and at most that
+ * time at 2x. The tick the client sent is held between the two and to the
+ * fight's end. Only a number (or a string of digits, a form body) counts:
+ * `null`, `""`, `false` or nothing is not a tick, and lands the whole fight,
+ * as before they read as tick 0 and landed no damage at all.
+ *
+ * @param tick - What the client sent.
+ * @param startedAt - When the fight began, unix seconds.
+ * @param now - Unix seconds.
+ * @param fightTicks - The whole fight's length.
+ */
+export const surrenderStopTick = (tick: unknown, startedAt: number, now: number, fightTicks: number): number => {
+  const elapsed = Math.max(0, now - startedAt);
+  const atMost = Math.min(fightTicks, Math.floor(elapsed * 2 * TICKS_PER_SECOND));
+  const atLeast = Math.min(atMost, Math.floor(Math.max(0, elapsed - SURRENDER_LOAD_SLACK_SECONDS) * TICKS_PER_SECOND));
+  const sent = typeof tick === "number" ? tick : typeof tick === "string" && /^\d+$/.test(tick) ? Number(tick) : NaN;
+  const asked = Number.isFinite(sent) ? Math.floor(sent) : fightTicks;
+  return Math.min(atMost, Math.max(atLeast, asked));
 };

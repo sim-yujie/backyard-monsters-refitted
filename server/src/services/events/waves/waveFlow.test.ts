@@ -235,4 +235,29 @@ describe("a wave through the raid machinery", () => {
     },
     FIGHT_TIMEOUT_MS
   );
+
+  test(
+    "surrenders sent together take one replay worker: the rest are refused busy, and the wave is lost once (B10-03)",
+    async () => {
+      progress.rows.set(`${USER}:${runId(RUN)}`, { beaten: 17, lost: 0 });
+      const start = await startNextWave(em, user, NOW);
+      const later = NOW + 40;
+      at(later);
+      await present(later);
+      const answers = await Promise.allSettled(
+        [0, 1, 2, 3].map(() => surrenderWave(em, user, start.raid.id, 30 * 80, later))
+      );
+      const landed = answers.filter((answer) => answer.status === "fulfilled");
+      const refused = answers.filter((answer) => answer.status === "rejected");
+      expect(landed).toHaveLength(1);
+      expect(refused).toHaveLength(3);
+      for (const answer of refused) expect((answer as PromiseRejectedResult).reason).toMatchObject({ data: { reason: "busy" } });
+      expect((await progress.read(em, USER, runId(RUN))).lost).toBe(1);
+      // The lock is lifted once the surrender is done: a late retry hears what landed.
+      expect(strings.has("wave-surrender:" + USER)).toBe(false);
+      const again = await surrenderWave(em, user, start.raid.id, 30 * 80, later);
+      expect(again.wave).toMatchObject({ surrendered: true });
+    },
+    FIGHT_TIMEOUT_MS
+  );
 });
