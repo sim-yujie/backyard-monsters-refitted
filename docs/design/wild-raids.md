@@ -909,3 +909,25 @@ Frost Shaman) is revealed with Krampus at level 6.
 | No threat step (`"Frost"` in `THREAT_FREE_TRIBES`) | `raidThreat.ts`, `raidSchedule.ts` `recordRaidFinished` |
 | The reveal flag, on the result and on a late finish's | `raidLanding.ts` `landRaid`, `landedResult` |
 | Test hook: `POST /api/:v/admin/frost-raid { userid, forget?, due? }` (owner-only; 404 unless local or `FROST_RAID_TEST=1`), and `raid/dev/due { frost: true, forget? }` locally | `controllers/admin/frostRaid.ts`, `controllers/raid/raid.ts` |
+
+### 12.3 On the page (neon's direction A, three critique rounds, 29 Nov)
+
+| What | Where |
+|---|---|
+| Names, lore drafts, pictures, the reveal's words | `web/src/game/raid/frostRaid.ts` |
+| The alert (mystery and open), the lock, the result's line, the reveal pop-up | `web/src/ui/raid/RaidScreens.ts`, `web/src/ui/styles/frost-raid.css` |
+| The order: reveal (first frost raid only), result, three choices, then the thaw | `web/src/game/raid/raidAftermath.ts` |
+| The snowfield's state across the fight and the yard after it | `web/src/game/raid/frostSnow.ts` |
+| The sweep (a diagonal front with a mist band, 0.25 s hold + 2 s; a 1.6 s fade on Low; at once with reduced motion) and the thaw (1.4 s fade) | `web/src/game/yard/YardRenderer.ts` `setFrostSnow`, `YardGround.setFrost` |
+
+- The mystery: "??? Tribe" in ice blue, "An unknown frost force is coming!", the Frost Shaman a
+  black silhouette with lit eyes, every card a black silhouette (cut from the monster's transparent
+  Hatchery picture, `-150.png`, or its small icon for C16+) on a frosted tile, "???" for every name
+  and count and "+??? more", the threat hint "This raid won't change your Threat." and an "i"
+  in place of the pill's "?". An icy glow replaces the red alarm.
+- Open: "Frostmaw Tribe", Krampus Lv 6, the monsters by name; the look's portraits, the frost
+  ones for C1, C5, C6, C8, C9, C10, C14 and C16 (the others have no frost look yet).
+- The snow covers every ground but lava (the Christmas season's covers grass grounds only); no
+  props, no presents; falling snow by the Quality. The fight's scene sweeps it in; the yard after
+  the fight opens on it and thaws once the last pop-up closes.
+- The reveal has no X: "See battle results" is its one way on.
