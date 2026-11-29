@@ -1,4 +1,4 @@
-import { Container, Graphics, Rectangle, Sprite, type Renderer, type Texture } from "pixi.js";
+import { Container, Graphics, Rectangle, Sprite, Texture, type Renderer } from "pixi.js";
 import { YardBuildings } from "./YardBuildings";
 import { NO_WORK, readWork, type WorkSource } from "./buildingWork";
 import { flightEnds, flightTotals, planFlights, TOWN_HALL_TYPE, type BankSource, type Flight } from "./collectFx";
@@ -25,6 +25,20 @@ import { MonsterSheetTextures, prefersReducedMotion } from "@/game/attack/Attack
 import { loadYardSheet } from "@/game/attack/sheetQueue";
 import { yardArtGate } from "./yardArtGate";
 import { currentSeason, onSeasonChange, type Season } from "@/game/season";
+import {
+  SWEEP_FADE_SECONDS,
+  SWEEP_HOLD_SECONDS,
+  SWEEP_SECONDS,
+  SWEEP_WAIT_SECONDS,
+  THAW_HOLD_SECONDS,
+  THAW_SECONDS,
+  beyondFront,
+  easeInOutCubic,
+  easeInOutSine,
+  easeOutQuad,
+  frostSnowOn,
+  onFrostSnowChange,
+} from "@/game/raid/frostSnow";
 import { onGroundChange } from "./groundChoice";
 import { classicLook } from "@/game/classicLook";
 import { thanksgivingSkin } from "./thanksgivingSkin";
@@ -243,6 +257,13 @@ export class YardRenderer {
   /** Whether `destroy` has run: a pumpkin still being retried then gives up. */
   private destroyed = false;
   private unwatchSeason: (() => void) | null = null;
+  /** A frost raid's snowfield (beta 10, `game/raid/frostSnow.ts`): the yard snowed over. */
+  private frostOn = false;
+  private unwatchFrost: (() => void) | null = null;
+  /** The snow sweeping in, or thawing away, while it does. */
+  private frostFx: FrostSweep | null = null;
+  /** How the ground was last laid, for the sweep's veil to be laid the same. */
+  private groundLaid: Parameters<YardGround["layout"]> | null = null;
   /** Follows the ground the player picks in Settings (`groundChoice.ts`). */
   private unwatchGround: (() => void) | null = null;
   private yard: Yard | null = null;
@@ -319,6 +340,12 @@ export class YardRenderer {
       this.setSeason(currentSeason());
       this.unwatchSeason = onSeasonChange((season) => this.setSeason(season));
     }
+    // A frost raid's snowfield, as the fight left it (beta 10): the yard after
+    // the fight opens snowed over; the aftermath thaws it.
+    if (!this.unwatchFrost) {
+      if (frostSnowOn()) this.setFrostSnow(true, "now");
+      this.unwatchFrost = onFrostSnowChange((on) => this.setFrostSnow(on, on ? "now" : "thaw"));
+    }
     // And the ground the player picks, at once (owner, 12 Nov 2026).
     this.unwatchGround ??= onGroundChange((ground) => {
       this.ground.setGround(ground);
@@ -385,6 +412,133 @@ export class YardRenderer {
   }
 
   /**
+   * A frost raid's snowfield on or off (beta 10, owner 29 Nov 2026; neon's
+   * direction A): the Christmas snow over the whole ground, falling snow by
+   * the Quality, no props and no presents. `sweep` brings it in behind a
+   * diagonal front that crosses the screen in about 2 s, a mist band riding
+   * the front on the ground (a fade on Low); `thaw` fades it away in about 1.4 s; `now`
+   * (and reduced motion) at once. Call it with `sweep` before the yard is
+   * shown, so the snow's contact patches are laid with the buildings rather
+   * than by showing the yard again mid-fight.
+   */
+  setFrostSnow(on: boolean, how: "now" | "sweep" | "thaw" = "now"): void {
+    if (on === this.frostOn) return;
+    this.frostOn = on;
+    this.endFrostFx();
+    const animate = how !== "now" && !prefersReducedMotion() && this.yard?.kind !== "inferno";
+    // The veil is the yard as it looked before: laid over the new ground and taken away.
+    if (animate) this.startFrostFx(on ? "in" : "thaw");
+    this.ground.setFrost(on);
+    this.snowScreen = "";
+    this.refreshSnowContact();
+  }
+
+  /** Whether the yard is snowed over for a frost raid. */
+  get frostSnow(): boolean {
+    return this.frostOn;
+  }
+
+  private startFrostFx(kind: "in" | "thaw"): void {
+    const veil = new YardGround();
+    veil.setSeason(this.season);
+    // The thaw's veil is the snow; the sweep's is the yard as it was.
+    veil.setFrost(kind === "thaw");
+    veil.root.eventMode = "none";
+    this.root.addChildAt(veil.root, this.root.getChildIndex(this.ground.root) + 1);
+    const fade = kind === "thaw" || quality() === "low";
+    let mask: Graphics | null = null;
+    let mist: Sprite | null = null;
+    if (!fade) {
+      mask = new Graphics();
+      this.root.addChildAt(mask, this.root.getChildIndex(veil.root) + 1);
+      veil.root.mask = mask;
+      mist = new Sprite(frostMistTexture());
+      mist.anchor.set(0.5);
+      mist.alpha = 0;
+      // On the ground, under the buildings and the monsters: a cold fog riding
+      // the front, never a white flash over the fight (neon's sweep check).
+      mist.tint = 0xdff3ff;
+      mist.eventMode = "none";
+      this.root.addChildAt(mist, this.root.getChildIndex(mask) + 1);
+    }
+    this.frostFx = { kind, veil, mask, mist, fade, since: frostClock(), started: false };
+    this.layVeil();
+  }
+
+  /** Lays the veil as the ground is laid, and fetches its pictures. */
+  private layVeil(): void {
+    const fx = this.frostFx;
+    if (!fx || !this.groundLaid) return;
+    fx.veil.layout(...this.groundLaid);
+    void fx.veil.loadTiles();
+  }
+
+  private endFrostFx(): void {
+    const fx = this.frostFx;
+    if (!fx) return;
+    this.frostFx = null;
+    fx.veil.root.mask = null;
+    fx.mask?.destroy();
+    fx.mist?.destroy();
+    fx.veil.destroy();
+    this.snowfall.root.alpha = 1;
+  }
+
+  /**
+   * One frame of the sweep or the thaw. Timed by the clock, not by adding up
+   * frame times, so it takes its 2 s (or 1.4 s) however many frames draw it.
+   */
+  private stepFrostFx(visible: Rect): void {
+    const fx = this.frostFx;
+    if (!fx) return;
+    const elapsed = frostClock() - fx.since;
+    const snowing = fx.kind === "in";
+    // Christmas's own snow already falls (25 Dec to 2 Jan): it neither fades in nor out with the raid's.
+    const fadeFlakes = this.season !== "christmas";
+    if (!fx.started) {
+      // The veil covers all until both grounds have their pictures, or the wait is up.
+      const ready = (fx.veil.tilesReady && this.ground.tilesReady) || elapsed >= SWEEP_WAIT_SECONDS;
+      if (fx.mask) fx.mask.clear().rect(visible.x - 4_000, visible.y - 4_000, 10_000, 10_000).fill(0xffffff);
+      if (fadeFlakes) this.snowfall.root.alpha = snowing ? 0 : 1;
+      if (!ready) return;
+      fx.started = true;
+      fx.since = frostClock();
+      return;
+    }
+    const hold = snowing ? SWEEP_HOLD_SECONDS : THAW_HOLD_SECONDS;
+    const length = !snowing ? THAW_SECONDS : fx.fade ? SWEEP_FADE_SECONDS : SWEEP_SECONDS;
+    const t = (elapsed - hold) / length;
+    if (t >= 1) {
+      this.endFrostFx();
+      return;
+    }
+    if (t < 0) return;
+    const p = snowing ? (fx.fade ? easeInOutCubic(t) : easeInOutSine(t)) : easeOutQuad(t);
+    if (fadeFlakes) this.snowfall.root.alpha = snowing ? p : 1 - p;
+    if (fx.fade || !fx.mask || !fx.mist) {
+      fx.veil.root.alpha = 1 - p;
+      return;
+    }
+    // The front: the line x + y = c, from the screen's top left corner to its bottom right.
+    // Just past the screen's corners, so the front is in sight from its first frame to its last.
+    const pad = Math.max(visible.width, visible.height) * 0.04;
+    const [left, top] = [visible.x - pad, visible.y - pad];
+    const [right, bottom] = [visible.x + visible.width + pad, visible.y + visible.height + pad];
+    const c = left + top + (right + bottom - left - top) * p;
+    const far = 4_000;
+    fx.mask.clear().poly(beyondFront(left - far, top - far, right + far, bottom + far, c)).fill(0xffffff);
+    // The mist rides the front, brightest halfway across.
+    const cx = visible.x + visible.width / 2;
+    const cy = visible.y + visible.height / 2;
+    const d = (c - (cx + cy)) / 2;
+    fx.mist.position.set(cx + d, cy + d);
+    fx.mist.rotation = -Math.PI / 4;
+    fx.mist.width = Math.hypot(visible.width, visible.height) * 1.4;
+    fx.mist.height = Math.max(visible.width, visible.height) * 0.16;
+    fx.mist.alpha = Math.sin(Math.PI * p) * 0.8;
+  }
+
+  /**
    * The snow's contact patches (`snowContact.ts`) are laid when buildings are
    * shown: when the snow comes or goes under a yard already on screen (the
    * season, or the player's ground), the yard is shown again, once, keeping
@@ -436,7 +590,7 @@ export class YardRenderer {
     const screen = this.pixi?.screen;
     if (!screen) return;
     const on =
-      this.season === "christmas" &&
+      (this.season === "christmas" || this.frostOn || this.frostFx?.kind === "thaw") &&
       this.yard !== null &&
       this.yard.kind !== "inferno" &&
       !prefersReducedMotion() &&
@@ -500,13 +654,10 @@ export class YardRenderer {
     // The base seed keeps one yard's grass the same between visits. Somebody
     // else's yard sits on open grass with no plot edge (see `Yard.foreign`).
     // An Inferno yard stands on lava (`BASE.as:1493-1495`).
-    this.ground.layout(
-      yard.bounds,
-      yard.savedAt || 1,
-      yard.foreign ? "open" : "plot",
-      yard.kind === "inferno" ? "lava" : "grass",
-    );
+    this.groundLaid = [yard.bounds, yard.savedAt || 1, yard.foreign ? "open" : "plot", yard.kind === "inferno" ? "lava" : "grass"];
+    this.ground.layout(...this.groundLaid);
     void this.ground.loadTiles();
+    this.layVeil();
     this.holdSheets();
 
     // The creatures outlive a redraw: out of the containers the yard is about
@@ -591,6 +742,7 @@ export class YardRenderer {
       this.popMushrooms(deltaSeconds);
       if (this.presentGlows.count > 0) this.presentGlows.update(deltaSeconds, prefersReducedMotion());
       if (this.turkeysOn) this.turkeys.update(deltaSeconds);
+      this.stepFrostFx(visible);
       this.fallSnow(visible, deltaSeconds);
     } else if (this.snowfall.count > 0) {
       this.snowfall.root.visible = false;
@@ -1514,6 +1666,9 @@ export class YardRenderer {
     this.openSheets();
     this.unwatchSeason?.();
     this.unwatchSeason = null;
+    this.unwatchFrost?.();
+    this.unwatchFrost = null;
+    this.endFrostFx();
     this.unwatchGround?.();
     this.unwatchGround = null;
     this.collect.destroy();
@@ -1814,4 +1969,49 @@ const snowSwitchedOff = (): boolean => {
     snowOff = asked === "0" || asked === "off";
   }
   return snowOff;
+};
+
+/** A frost raid's snow sweeping in, or thawing away (`YardRenderer.setFrostSnow`). */
+interface FrostSweep {
+  readonly kind: "in" | "thaw";
+  /** The ground as it was (the sweep) or the snow (the thaw), over the new ground. */
+  readonly veil: YardGround;
+  /** The sweep's front: the veil is masked to what it has not crossed yet. */
+  readonly mask: Graphics | null;
+  /** The mist band riding the front, on the ground under the buildings. */
+  readonly mist: Sprite | null;
+  /** A fade, not a front: the thaw, and the sweep on Low. */
+  readonly fade: boolean;
+  /** Seconds ({@link frostClock}) the wait began, then the sweep or thaw. */
+  since: number;
+  started: boolean;
+}
+
+/** Seconds on the page's clock, for the sweep and the thaw. */
+const frostClock = (): number => performance.now() / 1000;
+
+let frostMist: Texture | null = null;
+
+/**
+ * The sweep's mist band: a soft white stripe, clear at both edges, drawn
+ * once on a small canvas (nothing downloaded) and stretched along the front.
+ */
+const frostMistTexture = (): Texture => {
+  if (frostMist && !frostMist.destroyed) return frostMist;
+  const canvas = document.createElement("canvas");
+  canvas.width = 8;
+  canvas.height = 128;
+  const context = canvas.getContext("2d");
+  if (context) {
+    const gradient = context.createLinearGradient(0, 0, 0, canvas.height);
+    gradient.addColorStop(0, "rgba(220, 240, 255, 0)");
+    gradient.addColorStop(0.35, "rgba(225, 242, 255, 0.55)");
+    gradient.addColorStop(0.5, "rgba(240, 250, 255, 0.9)");
+    gradient.addColorStop(0.65, "rgba(225, 242, 255, 0.55)");
+    gradient.addColorStop(1, "rgba(220, 240, 255, 0)");
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  frostMist = Texture.from(canvas);
+  return frostMist;
 };

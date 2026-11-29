@@ -3,7 +3,7 @@ import type {
 import { creepSkin } from "./monsterSkins";
 import { FrostAreaFx, auraEllipse } from "./frostAuraFx";
 import { FrostBakeFx, type FrostBakeHost, KRAMPUS_ABILITY_SET, KRAMPUS_AURA_SET } from "./frostBake/frostBakeFx";
-import { KRAMPUS_ID, QUAKE_STRIKE_FRAME, krampusAuraRadius } from "@/game/combat/rules/champions";
+import { KRAMPUS_ID, QUAKE_STRIKE_FRAME, hasFireball, krampusAuraRadius } from "@/game/combat/rules/champions";
 import {
   ColorMatrixFilter,
   Container,
@@ -1637,6 +1637,9 @@ export class AttackBattleLayer {
     this.destroyed = true;
     this.unsubscribe();
     this.effects.onRender = null;
+    // A tower Krampus froze thaws with the fight, so the yard never keeps it icy blue (B10-29).
+    for (const id of this.frozenShown) this.host.frostBuilding?.(id, false);
+    this.frozenShown.clear();
 
     for (const view of [...this.views.values(), ...this.pool]) this.dispose(view);
     for (const leaver of this.leavers.values()) this.dispose(leaver.view);
@@ -2649,7 +2652,13 @@ export class AttackBattleLayer {
       view.swingTick = event.tick;
     }
     let target: Point | null = null;
-    const projectile = drawsProjectile(monsterId, event.ranged);
+    // Krampus punches; only his Ice Shards at a flyer, from level 4, fly (B10-11).
+    const quarry = event.creepTargetId >= 0 ? this.views.get(event.creepTargetId) : undefined;
+    const iceShard =
+      monsterId === KRAMPUS_ID &&
+      quarry?.snapshot?.flying === true &&
+      hasFireball(KRAMPUS_ID, view?.snapshot?.level ?? 0, 0);
+    const projectile = iceShard || drawsProjectile(monsterId, event.ranged);
     if (event.buildingId >= 0) {
       // A shot or a blow lands on the footprint's middle, under the picture, as
       // Flash's FIREBALL did (`FIREBALL.as:107`). The footprint point nearest

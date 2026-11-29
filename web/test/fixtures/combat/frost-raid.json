@@ -273,7 +273,7 @@
     ]
   },
   "expected": {
-    "ticks": 3361,
+    "ticks": 3473,
     "damage": 100,
     "destroyed": null,
     "attackloot": {
@@ -294,7 +294,7 @@
     "creepsKilled": 10,
     "championHp": 62000,
     "damagedBuildings": 17,
-    "rngDraws": 33933,
+    "rngDraws": 33207,
     "checkpoints": [
       {
         "tick": 800,
@@ -306,14 +306,14 @@
       },
       {
         "tick": 2400,
-        "digest": "23c48af642939b38"
+        "digest": "b438cc5093e264de"
       },
       {
         "tick": 3200,
-        "digest": "6b823d9c3531f30a"
+        "digest": "b629afbda1ed746f"
       }
     ],
-    "digest": "39321cdba830aca1",
+    "digest": "0ea21fe30c9642c5",
     "bunkerLosses": {
       "10": {
         "C1": 6,

@@ -41,10 +41,12 @@ const MELEE = [
   ["G2", 2, 6],
   ["G4", 4, 6],
   ["G5", 5, 5],
+  // Krampus punches from beside a building too (beta 10, B10-11).
+  ["G6", 6, 6],
 ] as const;
 
 describe("the melee champions' reach to a building (patch 7.10)", () => {
-  it("is one cell for Gorgo, Drull, Korath and Krallen at every level, the scaled range for the rest", () => {
+  it("is one cell for Gorgo, Drull, Korath, Krallen and Krampus at every level, the scaled range for the rest", () => {
     expect(MELEE_BUILDING_REACH).toBe(10);
     for (const [id, , top] of MELEE) {
       for (let level = 1; level <= top; level += 1) {
@@ -83,10 +85,12 @@ describe("the melee champions' reach to a building (patch 7.10)", () => {
         const angle = (bearing / 8) * Math.PI * 2;
         const yard = townHall();
         const target = yard.buildings[0]!;
-        const battle = createBattle(yard, { seed: 3 });
+        // Krampus, wild, comes only in a raid's wave; the others are flung.
+        const wild = id === "G6";
+        const battle = createBattle(yard, { seed: 3, ...(wild ? { wildChampions: true, raid: true } : {}) });
         const x = Math.round(Math.cos(angle) * 400);
         const y = Math.round(Math.sin(angle) * 400);
-        battle.apply({ kind: "fling", t: 0, x, y, r: 100, monsters: {}, champion: { t, l: 2 } });
+        battle.apply({ kind: wild ? "raid" : "fling", t: 0, x, y, r: 100, monsters: {}, champion: { t, l: 2 } });
         const label = `${id} bearing ${bearing}`;
         let stoodOff = -1;
         let hp = target.hp;

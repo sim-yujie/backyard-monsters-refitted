@@ -2,9 +2,9 @@ import { tutTarget, TutTarget } from "@/game/guide/targets";
 import type { ChampionBlockReason } from "@/game/attack/AttackSession";
 import type { Bucket } from "@/game/attack/bucket";
 import {
-  CHAMPION_PROPS,
   CHAMPION_STANCES,
   championByType,
+  championNameOfType,
   hasMode,
   isChampionStance,
   monsterName,
@@ -97,11 +97,8 @@ export const STANCE_TEXT: Readonly<Record<ChampionStance, { label: string; title
   },
 };
 
-/** A champion's display name from the stat table, or `G<t>`. */
-export const championName = (t: number): string => {
-  const id = championByType(t);
-  return (id && CHAMPION_PROPS[id]?.name) || `G${t}`;
-};
+/** A champion's display name from the stat table (Krampus too, B10-29), or `G<t>`. */
+export const championName = (t: number): string => championNameOfType(t);
 
 export interface ArmyPanelOptions {
   /**

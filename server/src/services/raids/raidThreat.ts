@@ -10,6 +10,8 @@ import { RAID_THREAT_MAX, RAID_THREAT_START_CAP, RAID_THREAT_STEPS, type RaidThr
  * - A cancelled raid (quit = cancel, D5) never lands, so it never moves.
  * - The Trojan Horse and Moloch's emergence raids land through their own
  *   records and never move it.
+ * - Frostmaw's frost raids (beta 10, `frostRaid.ts`) land as wild raids
+ *   but never move it either.
  *
  * It lives in `aiattacks.threat`. A schedule from before beta 10 has none;
  * its threat starts at the number of 90%+ wild defences among the raids it
@@ -17,8 +19,12 @@ import { RAID_THREAT_MAX, RAID_THREAT_START_CAP, RAID_THREAT_STEPS, type RaidThr
  * back with the schedule's next write (no schema migration, design §8.1).
  */
 
-/** `recent` tribes that are not wild tribe raids (`TROJAN_TRIBE`, `MOLOCH_TRIBE`); they never count. */
-export const THREAT_FREE_TRIBES: ReadonlySet<string> = new Set(["wild", "moloch"]);
+/**
+ * `recent` tribes that never move the threat: the ones that are not wild
+ * tribe raids (`TROJAN_TRIBE`, `MOLOCH_TRIBE`), and Frostmaw's frost raids
+ * (`FROST_TRIBE`, owner 29 Nov 2026: no +1, no -1).
+ */
+export const THREAT_FREE_TRIBES: ReadonlySet<string> = new Set(["wild", "moloch", "Frost"]);
 
 /** A threat held to 0..{@link RAID_THREAT_MAX}, whole. */
 export const clampThreat = (threat: number): number =>
