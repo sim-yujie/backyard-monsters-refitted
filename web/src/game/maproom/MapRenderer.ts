@@ -831,14 +831,20 @@ export class MapRenderer {
     const atLow = this.mapAtLow();
     notePrepareStalled(undefined, atLow);
     this.reportPrepareStall(how, percent, now);
+    const end = this.finishPrepare({ show: false, percent });
     // The graphics failed (not just slow): the rest of this open steps down at once too, so a context
     // that comes back is not handed the same programs again (Chrome turns WebGL off for a site whose
-    // pages keep losing it). The scene clears the map's cap when the map closes.
+    // pages keep losing it). The scene clears the map's cap when the map closes. After the card has
+    // ended, and never in its way: on a dead context any of this may throw.
     if (graphicsFailed) {
-      if (atLow) this.setPaintedMap(false);
-      else setMapQualityCap("low");
+      try {
+        if (atLow) this.setPaintedMap(false);
+        else setMapQualityCap("low");
+      } catch (caught) {
+        console.warn("The map could not step down after its graphics failed.", caught);
+      }
     }
-    return this.finishPrepare({ show: false, percent });
+    return end;
   }
 
   /** Whether the full look can no longer come on this open: its programs failed, not just slow. */

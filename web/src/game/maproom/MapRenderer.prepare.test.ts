@@ -260,6 +260,23 @@ describe("MapRenderer.prepareState when the look can no longer come (patch 9.3)"
     expect((map as unknown as Inside).paintedWanted).toBe(false);
   });
 
+  it("the card ends even if stepping down throws on the dead context", () => {
+    const { map, ended } = shownAt("low");
+    map.setPaintedMap(true);
+    (map as unknown as Inside).painted = {
+      drawsLevel: () => false,
+      destroy: () => {
+        throw new Error("context lost");
+      },
+    };
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    expect(() => map.contextLost(1_000)).not.toThrow();
+    expect(ended).toEqual([{ show: false, percent: 4 }]);
+    expect(map.prepareState(2_000)).toEqual({ show: false, percent: 4 });
+    expect(plainMapHere()).toBe(true);
+    warn.mockRestore();
+  });
+
   it("a lost context while the page is hidden ends the card without a mark (a phone saving memory)", () => {
     const { map, ended } = shownAt("medium");
     visibility = "hidden";
