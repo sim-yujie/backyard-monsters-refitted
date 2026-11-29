@@ -97,6 +97,50 @@ export const setAuthToken = (token: string | null): void => {
 
 export const getAuthToken = (): string | null => authToken;
 
+/**
+ * The session the server said is gone (beta 10, server fix 1): a newer sign-in
+ * replaced its token, it ran out, or the player was banned. Every later
+ * request carrying that token is refused here, without going out, so a tab
+ * left open after it lost its sign-in stops asking the server (one such tab
+ * sent about two requests a second for hours, 28 Nov 2026). The app shows the
+ * sign-in screen once (`app/signedOutWatch.ts`); a new sign-in brings a new
+ * token, which goes out as usual.
+ */
+let lostToken: string | null = null;
+
+/** The token the server last said is signed out, or null. */
+export const signedOutToken = (): string | null => lostToken;
+
+/** Forgets the signed-out token, for a test. */
+export const resetSignedOut = (): void => {
+  lostToken = null;
+};
+
+/** The words the server sends with a lost session (`server/src/errors/errors.ts`). */
+const SIGNED_OUT_WORDS = /^Could not authenticate/;
+
+/**
+ * Routes whose 401 is not a lost session: the sign-in and the password reset
+ * answer one for a wrong token they were sent, and the sign-out goes out with
+ * the old token on purpose. They are never refused here either.
+ */
+const SIGN_IN_PATHS: ReadonlySet<string> = new Set([
+  "/api/:apiVersion/player/getinfo",
+  "/api/:apiVersion/player/reset-password",
+  "/api/:apiVersion/player/logout",
+]);
+
+/**
+ * Whether a refusal says the session is gone: 401 `reason: "signedOut"`, or
+ * (a server from before beta 10) 401 "Could not authenticate". Not the
+ * Discord checks' 401s, and not any 403.
+ */
+export const isSignedOutRefusal = (error: unknown): error is ApiError => {
+  if (!(error instanceof ApiError) || error.serverStatus !== 401) return false;
+  const reason = (error.details?.data as { reason?: unknown } | undefined)?.reason;
+  return reason === "signedOut" || (reason === undefined && SIGNED_OUT_WORDS.test(error.message));
+};
+
 type AnswerListener = (envelope: ApiEnvelope) => void;
 const answerListeners = new Set<AnswerListener>();
 
@@ -281,6 +325,17 @@ export const send = async <T extends ApiEnvelope>(
 
   const search = options.query ? encodeForm(options.query) : "";
   const url = `${apiUrl(path)}${search ? `?${search}` : ""}`;
+  const token = options.token === undefined ? authToken : options.token;
+  const signInRoute = SIGN_IN_PATHS.has(path);
+
+  // A session the server already said is gone: answered here, not sent.
+  if (token !== null && token === lostToken && !signInRoute) {
+    throw new ApiError("Could not authenticate", {
+      status: 401,
+      details: { status: 401, data: { reason: "signedOut" } },
+      url,
+    });
+  }
 
   // `form` wins if a caller somehow passes both, so the encoding a call site
   // already has can never be changed out from under it by a second option.
@@ -295,7 +350,7 @@ export const send = async <T extends ApiEnvelope>(
   try {
     response = await fetch(url, {
       method,
-      headers: buildHeaders(body?.contentType, options.token === undefined ? authToken : options.token),
+      headers: buildHeaders(body?.contentType, token),
       ...(body ? { body: body.payload } : {}),
       ...(options.signal ? { signal: options.signal } : {}),
       ...(options.keepalive ? { keepalive: true } : {}),
@@ -310,6 +365,7 @@ export const send = async <T extends ApiEnvelope>(
     envelope = unwrap<T>(response, await readBody(response));
   } catch (caught) {
     if (caught instanceof ApiError) {
+      if (token !== null && !signInRoute && isSignedOutRefusal(caught)) lostToken = token;
       for (const listener of [...refusalListeners]) {
         try {
           listener(caught);

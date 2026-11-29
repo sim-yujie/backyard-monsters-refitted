@@ -23,7 +23,21 @@ export const tokenAuthFailureErr = () =>
   new ClientSafeError({
     message: "Could not authenticate with user token",
     status: Status.UNAUTHORIZED,
-    data: {},
+    data: { reason: "signedOut" },
+    isClientFriendly: true,
+  });
+
+/**
+ * A signed-in route asked without a live session: no token, or one a newer
+ * sign-in replaced, or a banned player's. `reason: "signedOut"` tells the
+ * web client to stop asking and show the sign-in screen once (beta 10,
+ * server fix 1), unlike the Discord checks' own 401s.
+ */
+export const signedOutErr = () =>
+  new ClientSafeError({
+    message: "Could not authenticate",
+    status: Status.UNAUTHORIZED,
+    data: { reason: "signedOut" },
     isClientFriendly: true,
   });
 

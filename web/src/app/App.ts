@@ -29,10 +29,11 @@ import { withIdle } from "./idleScene";
 import { withMusic } from "./musicScene";
 import { type DisconnectReason, IdleWatch, idleDurationText, idleTimingsFor } from "@/game/presence/idleWatch";
 import { IdleWarning } from "@/ui/IdleWarning";
-import { getAuthToken, onAnswer, onRefusal } from "@/api/http";
+import { getAuthToken, onAnswer, onRefusal, signedOutToken } from "@/api/http";
 import { fetchMaintenance } from "@/api/maintenance";
 import { MaintenanceBanner } from "@/ui/MaintenanceBanner";
 import { MaintenanceWatch } from "./maintenanceWatch";
+import { SIGNED_OUT_TEXT, watchSignedOut } from "./signedOutWatch";
 import { stayProtected } from "@/api/presence";
 import { ProtectionWatch, protectionTimingsFor } from "@/game/presence/protectionWatch";
 import { onPlannerActivity } from "@/game/presence/plannerActivity";
@@ -100,6 +101,7 @@ export class App {
   private botCheckCard: BotCheckCard | null = null;
   private stopHearing: (() => void) | null = null;
   private stopTeam: (() => void) | null = null;
+  private stopSignedOut: (() => void) | null = null;
   private maintenance: MaintenanceWatch | null = null;
   private stopGraphicsWatch: (() => void) | null = null;
   private stopGraphicsStopped: (() => void) | null = null;
@@ -387,6 +389,22 @@ export class App {
       scenes.goTo(SceneName.LOGIN);
     });
 
+    // A sign-in lost while playing (another tab signed in, the session ran
+    // out): the sign-in screen once, saying why, and no more requests with
+    // the old token (`signedOutWatch.ts`, beta 10 server fix 1).
+    this.stopSignedOut = watchSignedOut({
+      onRefusal,
+      currentToken: getAuthToken,
+      lostToken: signedOutToken,
+      signOut: () => {
+        protection.stop();
+        botCheck.stop();
+        pauseSession();
+        setSignInNotice(SIGNED_OUT_TEXT);
+        scenes.goTo(SceneName.LOGIN);
+      },
+    });
+
     // The maintenance switch (owner, 22 Nov 2026): a countdown card on every
     // screen, then everyone but the owner signed out at zero, the saved
     // session kept for Try again (`maintenanceWatch.ts`).
@@ -420,6 +438,8 @@ export class App {
   destroy(): void {
     this.stopTeam?.();
     this.stopTeam = null;
+    this.stopSignedOut?.();
+    this.stopSignedOut = null;
     this.maintenance?.stop();
     this.maintenance = null;
     this.resizeObserver?.disconnect();
