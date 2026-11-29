@@ -54,10 +54,8 @@ export const MONSTERS_TABS: readonly MonstersTabDefinition[] = [
   {
     id: MonstersTabId.CHAMPION,
     label: "Champion",
-    // The cage first: with neither, the tab's Cage view says to build a cage,
-    // and its Abilities view still spends crystals (B10-13).
+    // The cage first: with neither, the screen says to build a cage.
     buildings: [MonsterBuilding.CHAMPION_CAGE, MonsterBuilding.CHAMPION_CHAMBER],
-    opensWithout: true,
     create: (context) => new ChampionTab(context),
   },
 ];

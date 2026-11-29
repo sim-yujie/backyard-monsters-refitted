@@ -306,7 +306,7 @@ export class MonstersScreen {
     const yard = this.binding.store.yard;
     const has = yard.buildings.some((building) => definition.buildings.includes(building.type));
 
-    if (!has && !definition.opensWithout) {
+    if (!has) {
       this.hideVisible();
       this.showing = "empty";
       this.body.replaceChildren(this.emptyNote(definition));
@@ -315,11 +315,7 @@ export class MonstersScreen {
     if (this.showing === "tab" && !switching) return false;
     let tab = this.created.get(definition.id);
     if (!tab) {
-      tab = definition.create({
-        binding: this.binding,
-        showTab: (id, next) => this.open(id, next),
-        emptyNote: () => this.emptyNote(definition),
-      });
+      tab = definition.create({ binding: this.binding, showTab: (id, next) => this.open(id, next) });
       this.created.set(definition.id, tab);
     }
     if (this.visible !== tab) this.hideVisible();

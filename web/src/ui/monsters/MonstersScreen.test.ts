@@ -132,27 +132,6 @@ describe("MonstersScreen: the frame", () => {
     );
   });
 
-  it("opens the Champion tab with no cage: the Cage view says to build one, Abilities still spends crystals (B10-13)", () => {
-    const { screen, element } = setup([HALL, LOCKER]);
-    screen.open("champion", { view: "abilities" });
-    // The tab itself, not the screen's note in its place: its switch, and the crystals' view showing.
-    const views = [...element.querySelectorAll<HTMLButtonElement>(".champion-tab__view")];
-    expect(views.map((one) => one.textContent?.replace(/\d+$/, ""))).toEqual(["Cage", "Abilities"]);
-    const abilities = element.querySelector<HTMLElement>(".champion-tab__abilities")!;
-    expect(abilities.hidden).toBe(false);
-    expect(abilities.querySelectorAll(".crystal-row")).toHaveLength(4);
-    // The Cage view holds the same note the screen showed before, and no cage controls.
-    views[0]!.click();
-    expect(abilities.hidden).toBe(true);
-    const note = element.querySelector<HTMLElement>(".champion-tab__build .monsters-empty")!;
-    expect(note.querySelector(".monsters-empty__title")!.textContent).toBe("No Champion Cage yet");
-    expect(note.querySelector(".monsters-empty__gate")!.textContent).toBe(
-      "Needs Town Hall 4: yours is level 6, so you can build one now.",
-    );
-    expect(element.querySelector<HTMLElement>(".champion-tab__cage")!.hidden).toBe(true);
-    expect(element.querySelector(".champion-tab__cage .champion")).toBeNull();
-  });
-
   it("knows each monster building's Town Hall", () => {
     expect([8, 13, 15, 16, 26, 116].map((type) => townHallFor(type))).toEqual([2, 1, 1, 3, 3, 5]);
   });
