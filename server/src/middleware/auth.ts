@@ -2,9 +2,9 @@ import { postgres, redis } from "../server.js";
 import { User } from "../database/models/user.model.js";
 import type { Context, Next } from "koa";
 import {
-  authFailureErr,
   discordAgeErr,
   maintenanceErr,
+  signedOutErr,
   tokenAuthFailureErr,
 } from "../errors/errors.js";
 import JWT from "jsonwebtoken";
@@ -15,6 +15,7 @@ import type { SessionType } from "../enums/SessionType.js";
 import { logger } from "../utils/logger.js";
 import { sessionTokenKey } from "../services/auth/sessions.js";
 import { maintenanceNotice, maintenanceState, requestBlocked } from "../services/admin/maintenance.js";
+import { withinAccountRateCap } from "./accountRateCap.js";
 
 export interface JwtClaims {
   user: {
@@ -72,12 +73,12 @@ export const sessionUser = async (
 export const verifyUserAuth = async (ctx: Context, next: Next) => {
   const authHeader = ctx.headers.authorization;
 
-  if (!authHeader || !authHeader.startsWith("Bearer ")) throw authFailureErr();
+  if (!authHeader || !authHeader.startsWith("Bearer ")) throw signedOutErr();
 
   const token = authHeader.replace("Bearer ", "");
   const signedIn = await sessionUser(token);
 
-  if (!signedIn) throw authFailureErr();
+  if (!signedIn) throw signedOutErr();
 
   // Past the maintenance countdown, every request from anyone but the owner
   // is refused (`services/admin/maintenance.ts`); the session itself is kept,
@@ -87,7 +88,9 @@ export const verifyUserAuth = async (ctx: Context, next: Next) => {
   ctx.authUser = signedIn.user;
   ctx.meetsDiscordAgeCheck = signedIn.meetsDiscordAgeCheck;
 
-  if (!ctx.authUser) throw authFailureErr();
+  if (!ctx.authUser) throw signedOutErr();
+  // One budget for all of an account's requests (`accountRateCap.ts`): past it, a 429 and no route work.
+  if (!withinAccountRateCap(ctx, signedIn.user.userid)) return;
   await next();
 };
 

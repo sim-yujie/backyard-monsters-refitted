@@ -31,7 +31,7 @@ import { initAnticheat } from "./scripts/anticheat/anticheat.js";
 import { initialize as initVersionManifest } from "./config/VersionManifestConfig.js";
 import { startChatServer } from "./chat/chatServer.js";
 import { pageBuildContext } from "./middleware/pageBuild.js";
-import { stopGracefullyOnSigterm } from "./utils/gracefulShutdown.js";
+import { closeConnectionsWhileStopping, keepCaddyConnections, stopGracefullyOnSigterm } from "./utils/gracefulShutdown.js";
 import { dispose as disposeLogs } from "@logtape/logtape";
 import { startLiveMap } from "./services/maproom/live/startLiveMap.js";
 import { publishMailNudge } from "./chat/chatControl.js";
@@ -109,6 +109,8 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // second (`services/maproom/live/liveZones.ts`), and the online flag's check every 15 s.
   startLiveMap();
 
+  // While a release stops this server, every answer closes its connection (B10-24, `gracefulShutdown.ts`).
+  app.use(closeConnectionsWhileStopping);
   app.use(clientIp());
   // A server error logged during a request keeps who sent it (`utils/errorCapture.ts`).
   app.use((ctx, next) => errorRequestScope(ctx, next));
@@ -180,21 +182,24 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // Finishes attacks whose window closed without a save (issue #138).
   // `ATTACK_FINALISER_SWEEP=off` leaves the sweep to another server sharing
   // the same database, such as a second development server.
+  // The background sweeps' stops, run first when a release stops the server
+  // (`gracefulShutdown.ts`), so none starts new database work meanwhile.
+  const sweeps: (readonly [string, () => unknown])[] = [];
   if (process.env.ATTACK_FINALISER_SWEEP !== "off") {
-    startAttackFinaliser();
+    sweeps.push(["attack finaliser", startAttackFinaliser()]);
     // Inferno player attacks left without a save (`infernoPlayerFinalise.ts`).
-    startInfernoPlayerFinaliser();
+    sweeps.push(["Inferno attack finaliser", startInfernoPlayerFinaliser()]);
   }
 
   // Deletes mail, battle records and chat reports past their retention limits,
   // once a UTC day (`config/RetentionConfig.ts`, the Privacy Policy). Two
   // servers sharing a database run it once between them; `RETENTION_SWEEP=off`
   // turns it off on this one.
-  if (process.env.RETENTION_SWEEP !== "off") startRetentionSweep(postgres.em);
+  if (process.env.RETENTION_SWEEP !== "off") sweeps.push(["retention sweep", startRetentionSweep(postgres.em)]);
 
   // Alliance weekly goals fed by quest events, and the daily territory tally
   // (`services/alliance/progressFeed.ts`); `ALLIANCE_PROGRESS=off` turns it off.
-  if (process.env.ALLIANCE_PROGRESS !== "off") startAllianceProgress(postgres.em);
+  if (process.env.ALLIANCE_PROGRESS !== "off") sweeps.push(["alliance progress", startAllianceProgress(postgres.em)]);
 
   // The owner's dashboard (`docs/design/admin-dashboard-api.md`): who played
   // and what they did each UTC day, kept in Redis for 8 days; the server's
@@ -204,22 +209,24 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   setActivityRecorder(redisActivityRecorder(redis), (err) => logger.warn(`Dashboard activity not recorded: ${err}`));
   // New mail tells the player's game over the chat gateway (`services/mail/mailNudge.ts`).
   setMailNudge(publishMailNudge);
-  startServerErrorFlush(postgres.em);
+  sweeps.push(["server error flush", startServerErrorFlush(postgres.em)]);
   if (process.env.DASHBOARD_STATS !== "off") {
-    startDailyStats({
+    const stopStats = startDailyStats({
       em: postgres.em,
       redis,
       logDir: process.env.ENV === Env.LOCAL ? null : LOG_DIR,
       logBase: LOG_BASE,
     });
+    sweeps.push(["daily stats", stopStats]);
   }
 
   // Telegram alerts to the owner (docs/alerts.md): full disk, missed backup,
   // error jumps, the database or Redis gone. Off unless TELEGRAM_BOT_TOKEN and
   // TELEGRAM_CHAT_ID are set.
-  startAlertSweep({ redis, sql: (query) => postgres.em.fork().execute(query) });
+  const stopAlerts = startAlertSweep({ redis, sql: (query) => postgres.em.fork().execute(query) });
+  if (stopAlerts) sweeps.push(["alert sweep", stopAlerts]);
   // And yesterday's numbers every morning, just after 00:00 UTC (08:00 SGT).
-  startDailySummary({
+  const stopSummary = startDailySummary({
     redis,
     summary: (day) =>
       getDailySummary(day, {
@@ -229,6 +236,7 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
         logBase: LOG_BASE,
       }),
   });
+  if (stopSummary) sweeps.push(["daily summary", stopSummary]);
 
   // The Map Room 1 bot sweep (grow, repair, revenge) was removed in beta 9:
   // bots are decommissioned (owner, 12 + 13 Nov 2026). Their accounts stay,
@@ -303,13 +311,15 @@ ${ascii_node}
 Server running on: ${BASE_URL}:${PORT}
     `);
   });
+  // Caddy, not this server, closes an idle connection between them (B10-24, `gracefulShutdown.ts`).
+  keepCaddyConnections(httpServer);
 
   // A release's restart lets open requests finish instead of cutting them off
   // (beta 10, `utils/gracefulShutdown.ts`); Caddy holds new ones meanwhile.
   stopGracefullyOnSigterm({
     http: httpServer,
+    stoppers: [["chat sockets", () => chatServer.stop(true)], ...sweeps],
     closers: [
-      ["chat sockets", () => chatServer.stop(true)],
       ["server error buffer", () => flushServerErrors(postgres.em.fork())],
       ["database", () => postgres.orm.close()],
       ["Redis", () => redis.close()],

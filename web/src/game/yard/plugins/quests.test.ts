@@ -265,4 +265,36 @@ describe("questsPlugin", () => {
     expect(questsPlugin(outpost.mounts)).toBeUndefined();
     expect(document.querySelector(".quests-door")).toBeNull();
   });
+
+  it("once the day turns, a read that fails or stays stale waits longer before the next: no request every second", async () => {
+    vi.useFakeTimers({ now: NOW * 1000 });
+    let clock = NOW;
+    const store = { ...storeOf(), now: () => clock };
+    const actions = actionsOf();
+    const { door } = doorOf(store as never, actions);
+    await door.load();
+    expect(actions.state).toHaveBeenCalledTimes(1);
+
+    // The day turns while the server cannot be reached.
+    clock = view().nextDayAt + 1;
+    actions.state.mockImplementation(() =>
+      Promise.resolve({ ok: false, refusal: { reason: "network", message: "Could not reach the server.", detail: {} } } as never),
+    );
+    for (let second = 0; second < 120; second++) {
+      clock += 1;
+      await vi.advanceTimersByTimeAsync(1_000);
+    }
+    // Before: one every second (120). Now: after 0, 5, 10, 20 and 40 s of waiting.
+    expect(actions.state.mock.calls.length - 1).toBeLessThanOrEqual(5);
+    expect(actions.state.mock.calls.length - 1).toBeGreaterThanOrEqual(3);
+
+    // The server answers again with the new day: one read, then quiet.
+    const fresh = view({ nextDayAt: clock + 3_600, nextWeekAt: clock + 7 * 86_400 });
+    actions.state.mockImplementation(() => Promise.resolve(ok({ quests: fresh })));
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    const settled = actions.state.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(actions.state.mock.calls.length).toBe(settled);
+  });
 });
+
