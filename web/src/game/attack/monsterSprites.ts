@@ -6,6 +6,11 @@ import { monsterSheetLevel, sheetAtQuality, sheetCopies, sheetForDevice } from "
 import { artUrl } from "../../artUrl";
 import { hasSkin, sheetSkin, skinFile, skinnedSheet, type MonsterSkin } from "./monsterSkins";
 import { KRAMPUS_LAYOUTS, KRAMPUS_SPRITES } from "./krampusSprites";
+import { fomor3dLayouts, fomor3dSheet } from "./fomor3dTrial";
+import { korath3dSheet } from "./korath3dTrial";
+import { krallen3dSheet } from "./krallen3dTrial";
+import { drull3dLayouts, drull3dSheet } from "./drull3dTrial";
+import { krampus3dSheet } from "./krampus3dTrial";
 
 /**
  * Picking a cell out of a monster sprite sheet.
@@ -676,7 +681,24 @@ export function applyLayout(
 }
 
 /** The sheet as drawn: its repaint layout, or the Flash table row with the Flash art on. */
-const withLayout = (sheet: MonsterSheet): AnimatedSheet => (classicLook() ? sheet : applyLayout(sheet));
+const withLayout = (sheet: MonsterSheet): AnimatedSheet =>
+  classicLook() ? sheet : (champion3dLayout(sheet) ?? applyLayout(sheet));
+
+const champion3dLayoutCache = new Map<MonsterSheet, AnimatedSheet>();
+
+/**
+ * A 3D champion sheet's own layout, where it differs from the painting's
+ * (Fomor's added attack row, Drull's packed levels 4 and 6) and the 3D
+ * champions are on (`champ3dSwitch.ts`); the same object each time. Else
+ * undefined.
+ */
+const champion3dLayout = (sheet: MonsterSheet): AnimatedSheet | undefined => {
+  const layouts = fomor3dLayouts(sheet.file) ?? drull3dLayouts(sheet.file);
+  if (!layouts) return undefined;
+  let laid = champion3dLayoutCache.get(sheet);
+  if (!laid) champion3dLayoutCache.set(sheet, (laid = applyLayout(sheet, layouts)));
+  return laid;
+};
 
 /** Champion families and their sheets in level order, built once on first use. */
 let familyIndex: ReadonlyMap<string, readonly MonsterSheet[]> | null = null;
@@ -1032,14 +1054,14 @@ export const isHighResolutionSheet = (url: string): boolean => /@\d+(\.\d+)?x\.\
 export function sheetUrl(sheet: MonsterSheet | string): string {
   const file = typeof sheet === "string" ? sheet : sheet.file;
   const skin = typeof sheet === "string" ? undefined : sheetSkin(sheet);
-  const repaint = classicLook() ? undefined : REPAINTED_SHEETS[file];
+  const repaint = modernSheet(file);
   if (!repaint) return `${ASSET_ROOT}${skin ? skinFile(file, skin) : file}`;
   // Never above Medium on a phone or tablet, by either way of asking.
   const level = monsterSheetLevel();
   const copy =
     typeof sheet === "string"
       ? sheetAtQuality(repaint, level)
-      : sheetForDevice(repaint, applyLayout(sheet), undefined, level);
+      : sheetForDevice(repaint, withLayout(sheet), undefined, level);
   return versionedUrl(copy, skin);
 }
 
@@ -1051,6 +1073,23 @@ const versionedUrl = (copy: string, skin?: MonsterSkin): string => {
 };
 
 /**
+ * The Modern look's sheet for an original file: a 3D champion's render
+ * (`champ3dSwitch.ts`; `?champ3d=0` in `search`, the page's query string,
+ * turns them off), else its painting (`REPAINTED_SHEETS`). Undefined on the
+ * Classic look and where Flash's sheet is drawn.
+ */
+export const modernSheet = (file: string, search?: string): string | undefined => {
+  if (classicLook()) return undefined;
+  const render =
+    fomor3dSheet(file, search) ??
+    korath3dSheet(file, search) ??
+    krallen3dSheet(file, search) ??
+    drull3dSheet(file, search) ??
+    krampus3dSheet(file, search);
+  return render ?? REPAINTED_SHEETS[file];
+};
+
+/**
  * The small copy of a painted sheet to draw while the one {@link sheetUrl}
  * names is still downloading: its 1x copy (Low's), about a sixteenth of a
  * `@4x` painting's bytes, so on a slow line a raid's monsters show as
@@ -1059,7 +1098,7 @@ const versionedUrl = (copy: string, skin?: MonsterSkin): string => {
  * painting already fetched as its 1x copy.
  */
 export function sheetStandInUrl(sheet: MonsterSheet): string | null {
-  const repaint = classicLook() ? undefined : REPAINTED_SHEETS[sheet.file];
+  const repaint = modernSheet(sheet.file);
   if (!repaint) return null;
   const copies = sheetCopies(repaint);
   if (!copies) return null;
