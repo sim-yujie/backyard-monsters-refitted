@@ -621,7 +621,7 @@ describe("Monster Madness: a clear's crystal, spent on a champion (owner, 27 Nov
   });
 
   test("never Krallen, never a fourth ability", async () => {
-    const fomor = { t: 3, hp: 20_000, l: 4, ft: START + DAY, fd: 0, fb: 0, pl: 1, status: 0 };
+    const fomor = { t: 3, hp: 20_000, l: 5, ft: START + DAY, fd: 0, fb: 0, pl: 1, status: 0 };
     db.row = rowOf({ ...CAGED, champion: [fomor], rewards: { mmCrystals: { id: "mmCrystals", value: 5 } } });
     expect(await spend(5)).toMatchObject({ status: 409, body: { reason: "notCrystalChampion" } });
     for (let i = 0; i < 3; i += 1) expect((await spend(3)).status).toBe(200);

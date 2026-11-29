@@ -93,17 +93,34 @@ export const ownedChampion = (
   return { level: Math.max(1, Math.floor(Number(entry.l) || 1)), frozen: Number(entry.status ?? 0) === 1 };
 };
 
-/** Whether an unlocked ability waits on the champion's level (Korath's Flash gates). */
+/** Korath, whose Breath of Fire and Fists of Doom a fight gates by his level. */
+const KORATH_TYPE = 4;
+
+/** Whether the champion is below the level an ability needs (`ABILITY_LEVELS`). */
 const waitsForLevel = (ability: AbilityInfo, owned: { level: number } | null): boolean =>
   ability.fromLevel > 1 && (owned?.level ?? 1) < ability.fromLevel;
 
-/** What the Unlock confirm and the unlocked pop-up add under the sentence, or null. */
-export const unlockNote = (t: number, ability: AbilityInfo, owned: { level: number } | null): string | null => {
+/**
+ * What the line under the rows (and the Unlock pop-ups) adds under the
+ * sentence, or null. `unlocked`: the ability is his already. One not
+ * unlocked yet waits for his level (owner, 29 Nov 2026); one unlocked works
+ * at any level, but Korath's Breath of Fire and Fists of Doom, which a fight
+ * gates by his level as Flash did.
+ */
+export const unlockNote = (
+  t: number,
+  ability: AbilityInfo,
+  owned: { level: number } | null,
+  unlocked = false,
+): string | null => {
   const name = CRYSTAL_CHAMPION_NAMES[t] ?? "him";
   if (!owned) return `Ready when you get ${name}.`;
-  if (waitsForLevel(ability, owned)) return `Works from ${name} level ${ability.fromLevel}.`;
-  return null;
+  if (!waitsForLevel(ability, owned)) return null;
+  if (!unlocked) return `Needs ${name} at level ${ability.fromLevel}.`;
+  const index = (CHAMPION_ABILITIES[t] ?? []).findIndex((one) => one.id === ability.id);
+  return t === KORATH_TYPE && index > 0 ? `Works from ${name} level ${ability.fromLevel}.` : null;
 };
+
 
 export interface CrystalAbilitiesOptions {
   readonly read: () => Pick<BaseLoadResponse, "rewards" | "champion">;
@@ -179,10 +196,12 @@ export class CrystalAbilities {
       const slot = el("button", `crystal-slot crystal-slot--${state}`);
       slot.type = "button";
       slot.append(abilityIcon(ability, "crystal-slot__icon", state === "locked"), el("span", "crystal-slot__name", ability.name));
-      if (state === "next" && crystals > 0) slot.classList.add("crystal-slot--ready");
+      if (state === "next" && crystals > 0 && owned && !waitsForLevel(ability, owned)) {
+        slot.classList.add("crystal-slot--ready");
+      }
       if (ability.fromLevel > 1) {
         const gate = el("span", "crystal-slot__gate", `Lv ${ability.fromLevel}+`);
-        if (state === "unlocked" && !waitsForLevel(ability, owned)) gate.classList.add("crystal-slot__gate--met");
+        if (owned && !waitsForLevel(ability, owned)) gate.classList.add("crystal-slot__gate--met");
         slot.append(gate);
       }
       if (state === "unlocked") slot.append(el("span", "crystal-slot__tick", "✓"));
@@ -206,9 +225,18 @@ export class CrystalAbilities {
       const unlock = el("button", "btn btn--primary crystal-row__unlock");
       unlock.type = "button";
       unlock.append(el("span", "", "Unlock"), crystalIcon("crystal-row__unlock-icon"), el("span", "crystal-row__cost", "1"));
-      // Only a champion the player owns takes a crystal (owner, 29 Nov 2026).
-      unlock.disabled = crystals < 1 || this.busy || !this.options.actions || !owned;
-      unlock.title = !owned ? "Not owned" : crystals < 1 ? "No crystal yet" : `Unlock ${abilities[count]?.name ?? ""}`;
+      // Only a champion the player owns takes a crystal, and only at the
+      // level its next ability needs (owner, 29 Nov 2026).
+      const next = abilities[count];
+      const low = next !== undefined && waitsForLevel(next, owned);
+      unlock.disabled = crystals < 1 || this.busy || !this.options.actions || !owned || low;
+      unlock.title = !owned
+        ? "Not owned"
+        : low
+          ? `Needs level ${next.fromLevel}`
+          : crystals < 1
+            ? "No crystal yet"
+            : `Unlock ${next?.name ?? ""}`;
       unlock.setAttribute("aria-label", `Unlock ${abilities[count]?.name ?? ""} for ${CRYSTAL_CHAMPION_NAMES[t]}, 1 crystal`);
       unlock.addEventListener("click", () => void this.spend(t, count, owned));
       act.append(unlock);
@@ -224,7 +252,12 @@ export class CrystalAbilities {
       this.inspector.replaceChildren();
       return;
     }
-    const note = unlockNote(picked.t, ability, ownedChampion(save.champion, picked.t));
+    const note = unlockNote(
+      picked.t,
+      ability,
+      ownedChampion(save.champion, picked.t),
+      picked.index < abilitiesUnlocked(save.rewards, picked.t),
+    );
     this.inspector.replaceChildren(
       abilityIcon(ability, "crystal-abilities__inspector-icon"),
       el("strong", "", `${ability.name}: `),
@@ -342,7 +375,7 @@ export const showAbilityUnlocked = (
   const ability = CHAMPION_ABILITIES[t]?.[index];
   if (!ability) return null;
   const popup = new Popup({ title: "Ability unlocked", className: "crystal-dialog crystal-dialog--unlocked" });
-  const note = unlockNote(t, ability, owned);
+  const note = unlockNote(t, ability, owned, true);
   popup.setContent(
     hero(t, ability, owned?.level ?? 1),
     el("h3", "crystal-dialog__name", ability.name),

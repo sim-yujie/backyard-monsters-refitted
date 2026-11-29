@@ -43,7 +43,7 @@ describe("spending a crystal", () => {
   });
 
   const drull = (status: number) => ({ t: 2, l: 3, hp: 12_000, fb: 0, fd: 0, ft: 0, pl: 1, status });
-  const gorgo = (status: number) => ({ t: 1, l: 2, hp: 4_000, fb: 0, fd: 0, ft: 0, pl: 1, status });
+  const gorgo = (status: number, l = 3) => ({ t: 1, l, hp: 4_000, fb: 0, fd: 0, ft: 0, pl: 1, status });
 
   test("spends with a Champion Cage on a champion in it", () => {
     const spent = spendCrystal({ buildingdata: { "1": HALL, "3": CAGE }, champion: [drull(0)], rewards: rewards(2) }, 2);
@@ -68,6 +68,27 @@ describe("spending a crystal", () => {
     }
     // Korath too: his crystals are his Flash powers, for a Korath the player has.
     expect(refusalOf(() => spendCrystal({ ...yard, champion: [] }, 4))?.reason).toBe("notOwned");
+  });
+
+  test("each ability waits for his level: 3, 4, 5, for all four champions (owner, 29 Nov 2026)", () => {
+    const yard = { buildingdata: { "3": CAGE } };
+    const counts = (n: number) => ({
+      ...rewards(3),
+      [Reward.CHAMPION_ABILITIES]: { id: Reward.CHAMPION_ABILITIES, value: { "1": n } },
+    });
+    // Ability n+1 needs level 3+n: one level short is refused, the level itself spends.
+    for (const [have, need] of [[0, 3], [1, 4], [2, 5]] as const) {
+      expect(refusalOf(() => spendCrystal({ ...yard, champion: [gorgo(0, need - 1)], rewards: counts(have) }, 1))).toEqual({
+        status: Status.CONFLICT,
+        reason: "needsLevel",
+        message: `Gorgo needs level ${need} for this ability.`,
+      });
+      expect(spendCrystal({ ...yard, champion: [gorgo(0, need)], rewards: counts(have) }, 1).abilities).toBe(have + 1);
+    }
+    // Korath's first (Burn) needs level 3 now too; his 4 and 5 stay.
+    const korath = (l: number) => ({ t: 4, l, hp: 28_000, fb: 0, fd: 0, ft: 0, pl: 0, status: 0 });
+    expect(refusalOf(() => spendCrystal({ ...yard, champion: [korath(2)], rewards: rewards(1) }, 4))?.reason).toBe("needsLevel");
+    expect(spendCrystal({ ...yard, champion: [korath(3)], rewards: rewards(1) }, 4).abilities).toBe(1);
   });
 
   test("still says Krallen first, and no crystal, with a cage", () => {

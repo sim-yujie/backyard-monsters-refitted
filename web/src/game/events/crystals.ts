@@ -78,31 +78,43 @@ export interface AbilityInfo {
   readonly name: string;
   /** One short sentence. */
   readonly line: string;
-  /** The champion level it works from (Korath's Flash gates), else 1. */
+  /**
+   * The champion level a crystal needs to unlock it ({@link ABILITY_LEVELS}).
+   * In a fight only Korath's Breath of Fire and Fists of Doom wait for a
+   * level (4+, 5+, Flash's gates); the others work at any level.
+   */
   readonly fromLevel: number;
 }
+
+/**
+ * The champion level each ability needs before a crystal can unlock it,
+ * ability 1, 2, 3, for Gorgo, Drull, Fomor and Korath alike (owner, 29 Nov
+ * 2026: "tier 1 abilities min L3, tier 2 at L4, tier 3 at L5"). The server's
+ * `ABILITY_LEVELS` (`services/events/championCrystals.ts`) is the same table.
+ */
+export const ABILITY_LEVELS: readonly number[] = [3, 4, 5];
 
 /** Each champion's three abilities, in unlock order. */
 export const CHAMPION_ABILITIES: Readonly<Record<number, readonly AbilityInfo[]>> = {
   1: [
-    { id: "stoneSkin", name: "Stone Skin", line: "Under half health he turns to stone and takes far less damage.", fromLevel: 1 },
-    { id: "chestPound", name: "Chest Pound", line: "Towers near him shoot only him; attackers turn on him.", fromLevel: 1 },
-    { id: "groundSlam", name: "Ground Slam", line: "Every 4th blow stuns towers and monsters near him.", fromLevel: 1 },
+    { id: "stoneSkin", name: "Stone Skin", line: "Under half health he turns to stone and takes far less damage.", fromLevel: ABILITY_LEVELS[0]! },
+    { id: "chestPound", name: "Chest Pound", line: "Towers near him shoot only him; attackers turn on him.", fromLevel: ABILITY_LEVELS[1]! },
+    { id: "groundSlam", name: "Ground Slam", line: "Every 4th blow stuns towers and monsters near him.", fromLevel: ABILITY_LEVELS[2]! },
   ],
   2: [
-    { id: "bloodthirst", name: "Bloodthirst", line: "Heals a little from the damage he deals.", fromLevel: 1 },
-    { id: "twinBite", name: "Twin Bite", line: "Every 3rd blow his second head bites too.", fromLevel: 1 },
-    { id: "obsidianHide", name: "Obsidian Hide", line: "Each bite adds a scale layer: up to 15% less damage taken.", fromLevel: 1 },
+    { id: "bloodthirst", name: "Bloodthirst", line: "Heals a little from the damage he deals.", fromLevel: ABILITY_LEVELS[0]! },
+    { id: "twinBite", name: "Twin Bite", line: "Every 3rd blow his second head bites too.", fromLevel: ABILITY_LEVELS[1]! },
+    { id: "obsidianHide", name: "Obsidian Hide", line: "Each bite adds a scale layer: up to 15% less damage taken.", fromLevel: ABILITY_LEVELS[2]! },
   ],
   3: [
-    { id: "healingMist", name: "Healing Mist", line: "Heals the hurt monsters around him; champions less.", fromLevel: 1 },
-    { id: "bubble", name: "Bubble", line: "Shields the most hurt monster near him.", fromLevel: 1 },
-    { id: "acidSpit", name: "Acid Spit", line: "Marks his target: every hit on it does more.", fromLevel: 1 },
+    { id: "healingMist", name: "Healing Mist", line: "Heals the hurt monsters around him; champions less.", fromLevel: ABILITY_LEVELS[0]! },
+    { id: "bubble", name: "Bubble", line: "Shields the most hurt monster near him.", fromLevel: ABILITY_LEVELS[1]! },
+    { id: "acidSpit", name: "Acid Spit", line: "Marks his target: every hit on it does more.", fromLevel: ABILITY_LEVELS[2]! },
   ],
   4: [
-    { id: "burn", name: "Burn", line: "His hits set foes on fire.", fromLevel: 1 },
-    { id: "breathOfFire", name: "Breath of Fire", line: "Shoots fireballs at flyers.", fromLevel: 4 },
-    { id: "fistsOfDoom", name: "Fists of Doom", line: "Every few swings a quake hits all around him.", fromLevel: 5 },
+    { id: "burn", name: "Burn", line: "His hits set foes on fire.", fromLevel: ABILITY_LEVELS[0]! },
+    { id: "breathOfFire", name: "Breath of Fire", line: "Shoots fireballs at flyers.", fromLevel: ABILITY_LEVELS[1]! },
+    { id: "fistsOfDoom", name: "Fists of Doom", line: "Every few swings a quake hits all around him.", fromLevel: ABILITY_LEVELS[2]! },
   ],
 };
 

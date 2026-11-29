@@ -18,6 +18,8 @@ import {
 import { actionKey, type YardActionResult, type YardStore, type YardStoreReader } from "@/game/yard/YardStore";
 import {
   ABILITIES_PER_CHAMPION,
+  ABILITY_LEVELS,
+  CRYSTAL_CHAMPION_NAMES,
   CRYSTAL_CHAMPION_TYPES,
   abilitiesUnlocked,
   crystalsHeld,
@@ -404,12 +406,17 @@ export const championActions = (store: YardStore, api: ChampionApi = championApi
           return refuse("notCrystalChampion", "Crystals unlock Gorgo, Drull, Fomor and Korath only.");
         }
         // As the server: only a champion the player owns (owner, 29 Nov 2026).
-        if (!ownedEntry(reader.save.champion, type)) {
-          return refuse("notOwned", "Crystals unlock abilities for champions you own.");
-        }
+        const owned = ownedEntry(reader.save.champion, type);
+        if (!owned) return refuse("notOwned", "Crystals unlock abilities for champions you own.");
         if (crystalsHeld(reader.save.rewards) < 1) return refuse("noCrystal", "You have no crystal to spend.");
-        if (abilitiesUnlocked(reader.save.rewards, type) >= ABILITIES_PER_CHAMPION) {
+        const count = abilitiesUnlocked(reader.save.rewards, type);
+        if (count >= ABILITIES_PER_CHAMPION) {
           return refuse("allAbilities", "That champion has all three abilities already.");
+        }
+        // His level for the next ability, as the server (owner, 29 Nov 2026).
+        const need = ABILITY_LEVELS[count] ?? 5;
+        if (Math.floor(Number(owned.l) || 1) < need) {
+          return refuse("needsLevel", `${CRYSTAL_CHAMPION_NAMES[type] ?? "He"} needs level ${need} for this ability.`);
         }
         return null;
       },

@@ -1,3 +1,4 @@
+import { championEntry } from "../../game-data/championCatalogue.js";
 import { KORATH_MAX_POWER, korathPowerOf } from "../../game-data/events/monsterMadness.js";
 import { Reward } from "../../enums/Rewards.js";
 import {
@@ -14,6 +15,7 @@ import {
   CHAMPION_CHAMBER_TYPE,
   CHAMPION_STATUS,
   buildingOfType,
+  levelOf,
   readChampions,
   statusOf,
 } from "../yard/champion.js";
@@ -118,12 +120,25 @@ export const hasChampionBuilding = (save: { buildingdata?: BuildingDataMap | nul
  * `ownsChampion` in `web/src/game/events/crystals.ts` is the same rule); its
  * abilities still wait for him in `rewards` and come back when he is raised.
  */
-export const ownsChampion = (champions: unknown, t: number): boolean =>
-  readChampions(champions).some((one) => {
+export const ownedChampion = (champions: unknown, t: number): ChampionData | null =>
+  readChampions(champions).find((one) => {
     if (Math.trunc(Number(one.t)) !== t) return false;
     const status = statusOf(one);
     return status === CHAMPION_STATUS.ACTIVE || status === CHAMPION_STATUS.FROZEN;
-  });
+  }) ?? null;
+
+/** Whether the player owns champion type `t` ({@link ownedChampion}). */
+export const ownsChampion = (champions: unknown, t: number): boolean => ownedChampion(champions, t) !== null;
+
+/**
+ * The champion level each ability needs before a crystal can unlock it,
+ * ability 1, 2, 3, for Gorgo, Drull, Fomor and Korath alike (owner, 29 Nov
+ * 2026: "tier 1 abilities min L3, tier 2 at L4, tier 3 at L5"). The page's
+ * `ABILITY_LEVELS` (`web/src/game/events/crystals.ts`) is the same table.
+ * Only the spend checks it: the fights gate Korath's Breath of Fire and
+ * Fists of Doom by his level as Flash did (4+, 5+), and nothing else.
+ */
+export const ABILITY_LEVELS: readonly number[] = [3, 4, 5];
 
 export interface CrystalSpend {
   rewards: JsonObject;
@@ -145,7 +160,8 @@ export interface CrystalSpend {
  * `409 noCage` (the yard has neither a Champion Cage nor a Champion
  * Chamber: owner, 29 Nov 2026, the crystals wait in the bank until one is
  * built), `409 notOwned` (no such champion in the cage or frozen:
- * {@link ownsChampion}), `409 noCrystal`, `409 allAbilities` (it has all three).
+ * {@link ownsChampion}), `409 noCrystal`, `409 allAbilities` (it has all
+ * three), `409 needsLevel` (below the next ability's {@link ABILITY_LEVELS}).
  */
 export const spendCrystal = (
   save: { rewards?: unknown; champion?: unknown; buildingdata?: BuildingDataMap | null },
@@ -165,6 +181,13 @@ export const spendCrystal = (
   const before = abilitiesOf(save.rewards, t);
   if (before >= MAX_CHAMPION_ABILITIES) {
     throw yardRefusedErr("allAbilities", "That champion has all three abilities already.", { type: t });
+  }
+  // The next ability waits for his level ({@link ABILITY_LEVELS}).
+  const entry = championEntry(t);
+  const owned = ownedChampion(save.champion, t);
+  const need = ABILITY_LEVELS[before] ?? ABILITY_LEVELS[ABILITY_LEVELS.length - 1]!;
+  if (entry && owned && levelOf(owned, entry) < need) {
+    throw yardRefusedErr("needsLevel", `${entry.name} needs level ${need} for this ability.`, { type: t, need });
   }
   const abilities = before + 1;
   let rewards: JsonObject = {

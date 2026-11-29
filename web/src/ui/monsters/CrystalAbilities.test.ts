@@ -18,7 +18,7 @@ const rewards = (crystals: number, counts: Record<string, number>, korath = 0) =
 });
 
 const gorgo: ChampionSaveEntry = { t: 1, l: 6, hp: 1, pl: 3, status: 0 } as ChampionSaveEntry;
-const korath: ChampionSaveEntry = { t: 4, l: 2, hp: 1, pl: 1, status: 1 } as ChampionSaveEntry;
+const korath: ChampionSaveEntry = { t: 4, l: 4, hp: 1, pl: 1, status: 1 } as ChampionSaveEntry;
 
 afterEach(() => document.body.replaceChildren());
 
@@ -37,9 +37,11 @@ describe("crystal counts", () => {
   it("says when an ability waits for its champion or his level", () => {
     const fire = { id: "breathOfFire", name: "Breath of Fire", line: "", fromLevel: 4 } as const;
     expect(unlockNote(4, fire, null)).toBe("Ready when you get Korath.");
-    expect(unlockNote(4, fire, { level: 2 })).toBe("Works from Korath level 4.");
+    expect(unlockNote(4, fire, { level: 2 })).toBe("Needs Korath at level 4.");
+    // Unlocked already, his Breath of Fire still waits for level 4 in a fight (Flash's gate).
+    expect(unlockNote(4, fire, { level: 2 }, true)).toBe("Works from Korath level 4.");
     expect(unlockNote(4, fire, { level: 5 })).toBeNull();
-    expect(ownedChampion([gorgo, korath], 4)).toEqual({ level: 2, frozen: true });
+    expect(ownedChampion([gorgo, korath], 4)).toEqual({ level: 4, frozen: true });
     expect(ownedChampion([gorgo], 2)).toBeNull();
     // A juiced champion is not owned (status 2), as the server's rule (owner, 29 Nov 2026).
     expect(ownedChampion([{ ...gorgo, status: 2 } as ChampionSaveEntry], 1)).toBeNull();
@@ -66,7 +68,12 @@ describe("the Abilities view", () => {
     expect(states(rows[0]!)).toEqual(["unlocked", "unlocked", "next"]);
     expect(states(rows[1]!)).toEqual(["next", "locked", "locked"]);
     expect(rows[1]!.classList.contains("crystal-row--unowned")).toBe(true);
-    expect(rows[3]!.querySelectorAll(".crystal-slot__gate")).toHaveLength(2);
+    // Every slot shows the level it needs: 3, 4, 5 (owner, 29 Nov 2026).
+    expect([...rows[3]!.querySelectorAll(".crystal-slot__gate")].map((gate) => gate.textContent)).toEqual([
+      "Lv 3+",
+      "Lv 4+",
+      "Lv 5+",
+    ]);
   });
 
   it("offers Unlock only on a champion the player owns: the others say Not owned (owner, 29 Nov 2026)", () => {
@@ -76,6 +83,23 @@ describe("the Abilities view", () => {
     expect(unlocks.map((one) => one.disabled)).toEqual([false, true, true, false]);
     expect(unlocks[1]!.title).toBe("Not owned");
     expect(document.querySelectorAll(".crystal-row")[1]!.querySelector(".crystal-pill")?.textContent).toBe("Not owned");
+  });
+
+  it("keeps Unlock off until the champion has the next ability's level: 3, 4, 5 (owner, 29 Nov 2026)", () => {
+    const drull = (l: number) => ({ t: 2, l, hp: 1, pl: 1, status: 0 }) as ChampionSaveEntry;
+    for (const [level, off] of [[2, true], [3, false]] as const) {
+      const save = { rewards: rewards(2, {}, 0), champion: [drull(level)] };
+      const panel = new CrystalAbilities({ read: () => save, actions: { crystal: vi.fn() }, popups: () => document.body });
+      document.body.replaceChildren(panel.element);
+      panel.render();
+      const row = document.querySelectorAll(".crystal-row")[1]!;
+      const unlock = row.querySelector<HTMLButtonElement>(".crystal-row__unlock")!;
+      expect(unlock.disabled).toBe(off);
+      if (off) expect(unlock.title).toBe("Needs level 3");
+      const gate = row.querySelector(".crystal-slot__gate")!;
+      expect(gate.textContent).toBe("Lv 3+");
+      expect(gate.classList.contains("crystal-slot__gate--met")).toBe(!off);
+    }
   });
 
   it("offers no Unlock without a crystal, and none for a champion with all three", () => {
