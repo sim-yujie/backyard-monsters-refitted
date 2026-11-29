@@ -508,13 +508,11 @@ export const runAutoAttack = async (
     let session: Awaited<ReturnType<typeof readAttackSession>>;
     let log: ReturnType<typeof planLog>;
     try {
-      // A regenerated camp is a fresh one, as opening it renews it
-      // (`baseModeView.ts`): the old row goes, and the attack load below gives
-      // the camp a new one, as it does a camp attacked for the first time.
-      if (camp.row && camp.expired) {
-        postgres.em.remove(camp.row);
-        await postgres.em.flush();
-      }
+      // A regenerated camp is never deleted here: the check above ran before
+      // the wait for a battle slot and the plan check, and another player may
+      // have started on the camp since. The attack load below regrows it in
+      // place, in one conditional write, and refuses while anyone else's
+      // attack is on it (`regrowCamp.ts`, `campInPlay.ts`).
 
       // Past this point the attack is committed, as a hand-played one is once
       // its load returns: the camp is under attack and the session is minted.
