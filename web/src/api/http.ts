@@ -89,11 +89,17 @@ export type FormBody = Record<string, FormValue>;
 export type JsonBody = Record<string, unknown>;
 
 let authToken: string | null = null;
+/** How many tokens have been set: a new sign-in moves it on, a sign-out (null) does not. */
+let tokenGeneration = 0;
 
 /** Sets the Bearer token attached to every subsequent request. */
 export const setAuthToken = (token: string | null): void => {
   authToken = token;
+  if (token !== null) tokenGeneration++;
 };
+
+/** Moves on with every token set, so "no sign-in since" can be told apart from "signed in, then out". */
+export const authGeneration = (): number => tokenGeneration;
 
 export const getAuthToken = (): string | null => authToken;
 
