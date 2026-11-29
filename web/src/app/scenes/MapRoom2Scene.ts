@@ -37,7 +37,7 @@ import {
   type TakeoverQuoteResponse,
 } from "@/api/types";
 import { AREA_ZONE_SIZE, DEFAULT_ZOOM, MIN_ZOOM, WORLD_HEIGHT, WORLD_WIDTH, ZONE_STALE_SECONDS } from "@/config";
-import { mapRefreshSeconds, quality } from "@/game/quality";
+import { mapRefreshSeconds, quality, setMapQualityCap } from "@/game/quality";
 import {
   attackRefusal,
   hasAnythingToSend,
@@ -106,10 +106,12 @@ import { housingSpace } from "@/game/monsters/monsterCatalogue";
 import { takenOverResources, type TakeoverCandidate } from "@/game/maproom/takeover";
 import { MapInput } from "@/game/maproom/MapInput";
 import { paintedMapOn } from "@/game/maproom/painted/paintedSwitch";
+import { lowMapHere } from "@/game/maproom/prepareRescue";
 import { MapRenderer } from "@/game/maproom/MapRenderer";
 import { prewarmStatus } from "@/game/maproom/mr2Prewarm";
 import { demoState, readPrepareDemo } from "@/game/maproom/prepareDemo";
 import { classicLook } from "@/game/classicLook";
+import { reportGraphicsProblem } from "@/game/graphicsLog";
 import {
   decideTilt,
   DEFAULT_TILT,
@@ -429,6 +431,11 @@ export class MapRoom2Scene implements Scene {
     this.context = context;
     // Real players' open timings go to the server's logs (at most two a page load).
     connectMr2TimingReport();
+    // Low on a device where the map's loading never finished at the player's level (bug report 72).
+    const ownLevel = quality();
+    const heldLow = ownLevel !== "low" && !classicLook() && lowMapHere();
+    setMapQualityCap(heldLow ? "low" : null);
+    if (heldLow) reportGraphicsProblem("map-low", "Map Room 2", `player's Quality ${ownLevel}`);
     // Whether the yard's warm-up ran first this page (`mr2Prewarm.ts`): none, running, done or partial.
     markOpen({ quality: quality(), classic: classicLook(), prewarm: prewarmStatus() });
     this.prepareDemoFrom = readPrepareDemo() ? performance.now() : null;
@@ -718,6 +725,7 @@ export class MapRoom2Scene implements Scene {
   }
 
   exit(): void {
+    setMapQualityCap(null);
     // An open the player left before it was done is summarised with what it had.
     finishOpen("left");
     // A scene change sweeps the attack window off with the overlay.

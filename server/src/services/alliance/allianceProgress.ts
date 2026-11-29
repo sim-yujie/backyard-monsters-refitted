@@ -415,11 +415,14 @@ const lockLeadOrOfficer = async (em: EntityManager, userid: number) => {
 const parseJson = <T extends object>(raw: unknown): T =>
   ((typeof raw === "string" ? JSON.parse(raw) : raw) ?? {}) as T;
 
-/** The outposts an alliance's members hold now (what "Hold outposts" reads until the week's tally). */
+/**
+ * The outposts an alliance's members hold now (what "Hold outposts" reads until the week's tally).
+ * A banned member's do not count, here, in the goal or in the territory board (owner, 29 Nov 2026).
+ */
 export const heldOutposts = async (em: EntityManager, allianceId: number): Promise<number> => {
   const [row] = await sql(em).execute<{ n: number }[]>(
     `SELECT count(*)::int AS n FROM bym.save s JOIN bym."user" u ON u.userid = s.saveuserid
-      WHERE u.alliance_id = ? AND s.type = 'outpost'`,
+      WHERE u.alliance_id = ? AND s.type = 'outpost' AND u.banned = false`,
     [allianceId]
   );
   return Number(row?.n ?? 0);
@@ -581,8 +584,9 @@ export const TERRITORY_JOB = "alliance-territory";
 /**
  * Tallies every alliance's members' outposts for today, once a UTC day
  * (claimed in `bym.job_run`, so two servers run it once). On a Monday it
- * also settles last week's "Hold outposts" goals from this tally. Returns
- * how many alliances were tallied, or null when today's has run.
+ * also settles last week's "Hold outposts" goals from this tally. A banned
+ * member's outposts count 0 (owner, 29 Nov 2026: banned players are on no
+ * board). Returns how many alliances were tallied, or null when today's has run.
  */
 export const runTerritoryTally = async (em: EntityManager, now: number): Promise<number | null> => {
   const day = utcDay(now);
@@ -600,7 +604,7 @@ export const runTerritoryTally = async (em: EntityManager, now: number): Promise
          SELECT a.id, ?::date, a.type, count(s.basesaveid)::int
            FROM bym.alliance a
            JOIN bym."user" u ON u.alliance_id = a.id
-           LEFT JOIN bym.save s ON s.saveuserid = u.userid AND s.type = 'outpost'
+           LEFT JOIN bym.save s ON s.saveuserid = u.userid AND s.type = 'outpost' AND u.banned = false
           GROUP BY a.id, a.type
          ON CONFLICT (alliance_id, day) DO NOTHING
          RETURNING alliance_id`,
@@ -695,7 +699,7 @@ export const territoryBoard = async (em: EntityManager, type: AllianceType, now:
 // The dashboard view (`myalliance`)
 // ---------------------------------------------------------------------------
 
-/** Today, the week's goals and top helpers, for the Overview (design v5 §7b). */
+/** Today, the week's goals and top helpers (no banned player among them), for the Overview (design v5 §7b). */
 export const progressView = async (em: EntityManager, allianceId: number, type: AllianceType, now: number) => {
   const day = utcDay(now);
   const week = weekOf(now);
@@ -730,7 +734,7 @@ export const progressView = async (em: EntityManager, allianceId: number, type: 
   if (live.some((g) => g.kind === "hold")) {
     const [row] = await sql(em).execute<{ n: number }[]>(
       `SELECT count(*)::int AS n FROM bym.save s JOIN bym."user" u ON u.userid = s.saveuserid
-        WHERE u.alliance_id = ? AND s.type = 'outpost'`,
+        WHERE u.alliance_id = ? AND s.type = 'outpost' AND u.banned = false`,
       [allianceId]
     );
     held = Number(row?.n ?? 0);
@@ -738,7 +742,7 @@ export const progressView = async (em: EntityManager, allianceId: number, type: 
   const helpers = await sql(em).execute<{ userid: number; username: string; quests: number; helps: number }[]>(
     `SELECT c.userid, u.username, SUM(c.quest_points)::int AS quests, SUM(c.goal_helps)::bigint AS helps
        FROM bym.alliance_contribution c JOIN bym."user" u ON u.userid = c.userid AND u.alliance_id = c.alliance_id
-      WHERE c.alliance_id = ? AND c.day >= ?::date
+      WHERE c.alliance_id = ? AND c.day >= ?::date AND u.banned = false
       GROUP BY c.userid, u.username
       ORDER BY helps DESC, quests DESC, c.userid
       LIMIT 3`,

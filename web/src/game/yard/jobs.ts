@@ -10,7 +10,7 @@ import type {
 } from "@/api/types";
 import { MUSHROOM_RESPAWN_SECONDS_BY_SEASON, currentSeason } from "@/game/season";
 import { maxHealth } from "./buildingArt";
-import { costOf, fortifyStepsOf, rowOf, upgradeSteps, type YardKind } from "./buildingCosts";
+import { costOf, fortifyStepsOf, rowOf, upgradeSteps, yardKindOf, type YardKind } from "./buildingCosts";
 import { damageOf } from "./repair";
 import { countdownOf, type YardBuilding, type YardCountdown } from "./yardModel";
 
@@ -204,11 +204,15 @@ export const harvesterFullAt = (
   return savedAt + first + (cycles - 1) * cycle;
 };
 
-/** Build, upgrade, fortify and rebuild countdowns, repairs, and harvester buffers. */
+/**
+ * Build, upgrade, fortify and rebuild countdowns, repairs, and harvester
+ * buffers. `kind` is the yard's: a repair heals to its own ladder.
+ */
 export const buildingJobs = (
   buildings: BuildingDataMap | null | undefined,
   savedAt: number,
   health: BaseLoadResponse["buildinghealthdata"] = null,
+  kind: YardKind = "main",
 ): YardJob[] => {
   const jobs: YardJob[] = [];
   for (const [key, building] of Object.entries(buildings ?? {})) {
@@ -231,8 +235,9 @@ export const buildingJobs = (
       });
     }
 
-    // The server's reading and rate (`repair.ts`): the type's own repairTime.
-    const damage = row.rE ? damageOf(row, { buildinghealthdata: health }, key) : null;
+    // The server's reading and rate (`repair.ts`): the yard's own ladder and
+    // the type's own repairTime.
+    const damage = row.rE ? damageOf(row, { buildinghealthdata: health }, kind, key) : null;
     if (damage) {
       jobs.push({
         kind: JobKind.REPAIR,
@@ -652,7 +657,7 @@ export const yardJobs = (save: BaseLoadResponse): YardJob[] => {
   const savedAt = savedAtOf(save);
   const buildings = save.buildingdata;
   const jobs = [
-    ...buildingJobs(buildings, savedAt, save.buildinghealthdata),
+    ...buildingJobs(buildings, savedAt, save.buildinghealthdata, yardKindOf(save)),
     ...lockerJobs(save.lockerdata, firstOfType(buildings, LOCKER_TYPE), save.storedata, savedAt, unlockRealmOf(save)),
     ...trainingJobs(save.academy, savedAt, buildings),
     ...researchJobs(buildings),

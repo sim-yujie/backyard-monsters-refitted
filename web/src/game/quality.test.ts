@@ -352,3 +352,14 @@ describe("a PC with no graphics card starts on Low (beta 9)", () => {
     });
   });
 });
+
+describe("Map Room 2's own cap (bug report 72)", () => {
+  it("holds the Quality at Low while the map is open, and lets go when it closes", async () => {
+    const { quality: level, setMapQualityCap } = await import("./quality");
+    const store = { getItem: () => "medium", setItem: () => {}, removeItem: () => {} } as unknown as Storage;
+    setMapQualityCap("low");
+    expect(level(store)).toBe("low");
+    setMapQualityCap(null);
+    expect(level(store)).toBe("medium");
+  });
+});
