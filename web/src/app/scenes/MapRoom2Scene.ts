@@ -106,7 +106,8 @@ import { housingSpace } from "@/game/monsters/monsterCatalogue";
 import { takenOverResources, type TakeoverCandidate } from "@/game/maproom/takeover";
 import { MapInput } from "@/game/maproom/MapInput";
 import { paintedMapOn } from "@/game/maproom/painted/paintedSwitch";
-import { lowMapHere, plainMapHere } from "@/game/maproom/prepareRescue";
+import { plainMapHere } from "@/game/maproom/prepareRescue";
+import { mapLowReasonHere } from "@/game/maproom/mapLevel";
 import { MapRenderer } from "@/game/maproom/MapRenderer";
 import { prewarmStatus } from "@/game/maproom/mr2Prewarm";
 import { demoState, readPrepareDemo } from "@/game/maproom/prepareDemo";
@@ -426,13 +427,14 @@ export class MapRoom2Scene implements Scene {
     this.context = context;
     // Real players' open timings go to the server's logs (at most two a page load).
     connectMr2TimingReport();
-    // Low on a device where the map's loading never finished at the player's level (bug report 72).
+    // Low on a device where the map's loading never finished at the player's level (bug report 72),
+    // or on a small device that compiles one program at a time and never chose a Quality (patch 9.3).
     setMapQualityCap(null);
     const ownLevel = quality();
-    const heldLow = ownLevel !== "low" && !classicLook() && lowMapHere();
-    setMapQualityCap(heldLow ? "low" : null);
-    // One line for a rescued device (not on plain tiles, which sends its own).
-    if (heldLow && !plainMapHere()) reportGraphicsProblem("map-low", "Map Room 2", `player's Quality ${ownLevel}`);
+    const lowWhy = mapLowReasonHere((context.renderer as { gl?: WebGLRenderingContext }).gl);
+    setMapQualityCap(lowWhy === null ? null : "low");
+    // One line for a rescued device (not on plain tiles, which sends its own); a small device's Low is its default.
+    if (lowWhy === "rescue" && !plainMapHere()) reportGraphicsProblem("map-low", "Map Room 2", `player's Quality ${ownLevel}`);
     // Whether the yard's warm-up ran first this page (`mr2Prewarm.ts`): none, running, done or partial.
     markOpen({ quality: quality(), classic: classicLook(), prewarm: prewarmStatus() });
     this.prepareDemoFrom = readPrepareDemo() ? performance.now() : null;
