@@ -416,7 +416,7 @@ export class YardRenderer {
    * direction A): the Christmas snow over the whole ground, falling snow by
    * the Quality, no props and no presents. `sweep` brings it in behind a
    * diagonal front that crosses the screen in about 2 s, a mist band riding
-   * the front (a fade on Low); `thaw` fades it away in about 1.4 s; `now`
+   * the front on the ground (a fade on Low); `thaw` fades it away in about 1.4 s; `now`
    * (and reduced motion) at once. Call it with `sweep` before the yard is
    * shown, so the snow's contact patches are laid with the buildings rather
    * than by showing the yard again mid-fight.
@@ -455,9 +455,11 @@ export class YardRenderer {
       mist = new Sprite(frostMistTexture());
       mist.anchor.set(0.5);
       mist.alpha = 0;
-      mist.blendMode = "add";
+      // On the ground, under the buildings and the monsters: a cold fog riding
+      // the front, never a white flash over the fight (neon's sweep check).
+      mist.tint = 0xdff3ff;
       mist.eventMode = "none";
-      this.root.addChildAt(mist, this.root.getChildIndex(this.snowfall.root));
+      this.root.addChildAt(mist, this.root.getChildIndex(mask) + 1);
     }
     this.frostFx = { kind, veil, mask, mist, fade, since: frostClock(), started: false };
     this.layVeil();
@@ -533,7 +535,7 @@ export class YardRenderer {
     fx.mist.rotation = -Math.PI / 4;
     fx.mist.width = Math.hypot(visible.width, visible.height) * 1.4;
     fx.mist.height = Math.max(visible.width, visible.height) * 0.16;
-    fx.mist.alpha = Math.sin(Math.PI * p) * 0.85;
+    fx.mist.alpha = Math.sin(Math.PI * p) * 0.8;
   }
 
   /**
@@ -1976,7 +1978,7 @@ interface FrostSweep {
   readonly veil: YardGround;
   /** The sweep's front: the veil is masked to what it has not crossed yet. */
   readonly mask: Graphics | null;
-  /** The mist band riding the front, above the buildings. */
+  /** The mist band riding the front, on the ground under the buildings. */
   readonly mist: Sprite | null;
   /** A fade, not a front: the thaw, and the sweep on Low. */
   readonly fade: boolean;
