@@ -13,6 +13,7 @@
 //   lose70back    the same at 70%, the context back after 1.5 s (a GPU-process restart).
 //   lose70fast    the same at 70%, back after 20 ms (before the warmer's next 100 ms poll).
 //   loseDone      the context lost 5 s after the card finished (as at 09:04 in the live log).
+//   noframes70    the page's frame loop stops at 70% (no more animation frames), timers go on.
 //   freeze70      the page's main thread blocked for 40 s at 70% (a sync GL call waiting on a
 //                 stuck GPU process): no frames and no timers.
 //   holdNet       the map's zone answers (getarea/getareas) held for 70 s.
@@ -170,6 +171,7 @@ await context.addInitScript(
     const raf = window.requestAnimationFrame.bind(window);
     window.requestAnimationFrame = (fn) =>
       raf((t) => {
+        if (m.dropFrames) return;
         m.frames += 1;
         fn(t);
       });
@@ -269,7 +271,7 @@ try {
   const cdp = await context.newCDPSession(page);
   if (throttle > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: throttle });
 
-  const holds = ["creep", "lose33", "lose70", "lose70back", "lose70fast", "freeze70", "reload70"];
+  const holds = ["noframes70", "creep", "lose33", "lose70", "lose70back", "lose70fast", "freeze70", "reload70"];
   if (holds.includes(kase)) await page.evaluate(() => (window.__m.holdGround = true));
 
   const prep = page.getByRole("button", { name: "Prepare defences" });
@@ -346,6 +348,16 @@ try {
       await page.waitForTimeout(10_000);
       note(`reopened: ${JSON.stringify(await cardState())}`);
       await shot("reopen-after-loss");
+      break;
+    }
+    case "noframes70": {
+      // The frame loop stops (the browser stops giving frames, or the ticker dies); timers go on.
+      await at(70);
+      await page.evaluate(() => (window.__m.dropFrames = true));
+      note("frames stopped");
+      await page.waitForTimeout(50_000);
+      note(`50 s later: ${JSON.stringify(await cardState())}`);
+      await shot("50s-no-frames");
       break;
     }
     case "freeze70": {
