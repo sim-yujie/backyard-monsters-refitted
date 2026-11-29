@@ -4,6 +4,7 @@ import { isMolochRaid } from "@/game/inferno/molochRaid";
 import { runRaidAftermath } from "@/game/raid/raidAftermath";
 import { isFrostRaid } from "@/game/raid/frostRaid";
 import { frostSnowOn, setFrostSnow } from "@/game/raid/frostSnow";
+import { preloadSnowGround } from "../YardGround";
 import {
   adoptLoadedRaidResult,
   consumeRaidNote,
@@ -66,6 +67,12 @@ export const raidYardPlugin: YardPlugin = (mounts) => {
   // sheets now, so a slow line has them by the first wave.
   warmRaidSheets(raidWatch.current);
   const stopWarming = raidWatch.subscribe(warmRaidSheets);
+  // A frost raid's snow too, so it sweeps in as soon as the fight opens (beta 10).
+  const warmSnow = (raid: typeof raidWatch.current): void => {
+    if (raid?.frost && raid.phase === "warning") preloadSnowGround();
+  };
+  warmSnow(raidWatch.current);
+  const stopSnow = raidWatch.subscribe(warmSnow);
 
   let flow: RaidYardFlow | null = null;
   const ui = new RaidYardUi({
@@ -151,6 +158,7 @@ export const raidYardPlugin: YardPlugin = (mounts) => {
     stopNews();
     stopReloadTimer();
     stopWarming();
+    stopSnow();
     flow?.stop();
     ui.destroy();
   };

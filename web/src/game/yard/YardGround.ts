@@ -156,6 +156,16 @@ interface Block {
   readonly height: number;
 }
 
+/**
+ * Starts fetching the snow ground of the look in use (beta 10): a frost raid's
+ * alert asks for it, so the snow is in hand when the fight opens and sweeps
+ * in. A failure is the ground's own to retry.
+ */
+export const preloadSnowGround = (): void => {
+  const { urls } = groundUrls(classicLook() ? CLASSIC_SNOW : GROUNDS.snow);
+  for (const url of urls) void Assets.load<Texture>(url).catch(() => undefined);
+};
+
 export class YardGround {
   readonly root = new Container();
 
