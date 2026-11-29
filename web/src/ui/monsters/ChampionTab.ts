@@ -26,7 +26,9 @@ import {
  * Hatchery's does for Hatch. The Chamber's Open button lands on its section.
  *
  * A yard holds one cage and one chamber (`YARD_PROPS.as` quantities), so
- * there is one of each panel at most.
+ * there is one of each panel at most. With neither, the tab still opens
+ * (`opensWithout`): the Cage view shows the screen's "No Champion Cage yet"
+ * note, and the Abilities view spends crystals, which need no cage (B10-13).
  */
 export class ChampionTab implements MonstersTab {
   readonly element: HTMLElement;
@@ -34,6 +36,8 @@ export class ChampionTab implements MonstersTab {
   private readonly context: MonstersTabContext;
   private readonly actions: ChampionActions | undefined;
   private readonly scroll: HTMLElement;
+  /** The screen's "No Champion Cage yet" note, in the Cage view while the yard has neither building. */
+  private readonly buildNote: HTMLElement;
   private readonly cageSection: HTMLElement;
   private readonly chamberSection: HTMLElement;
   private champion: ChampionPanel | null = null;
@@ -57,7 +61,10 @@ export class ChampionTab implements MonstersTab {
     this.scroll.className = "champion-tab__scroll";
     this.cageSection = section("champion-tab__cage", "Champion Cage");
     this.chamberSection = section("champion-tab__chamber", "Champion Chamber");
-    this.scroll.append(this.cageSection, this.chamberSection);
+    this.buildNote = document.createElement("div");
+    this.buildNote.className = "champion-tab__build";
+    this.buildNote.hidden = true;
+    this.scroll.append(this.buildNote, this.cageSection, this.chamberSection);
 
     // Cage | Abilities: the crystals' view sits beside the cage, not in a 7th tab.
     const views = document.createElement("div");
@@ -172,6 +179,13 @@ export class ChampionTab implements MonstersTab {
       this.chamber = null;
     }
     this.chamberSection.hidden = !chamber;
+
+    // Neither building: the Cage view says what to build, and the Abilities
+    // view still spends crystals, which need no cage (B10-13).
+    const none = !cage && !chamber;
+    if (none) this.buildNote.replaceChildren(...(this.context.emptyNote ? [this.context.emptyNote()] : []));
+    else if (!this.buildNote.hidden) this.buildNote.replaceChildren();
+    this.buildNote.hidden = !none;
 
     this.champion?.show();
     this.chamber?.show();

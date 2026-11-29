@@ -81,6 +81,12 @@ export interface MonstersTabContext {
   readonly binding: YardUiBinding;
   /** Switches the screen to another tab, e.g. from Hatch to Housing. */
   showTab(id: MonstersTabId, focus?: MonstersFocus): void;
+  /**
+   * The screen's "build one first" note for this tab (what to build, its Town
+   * Hall), fresh each call: for an {@link MonstersTabDefinition.opensWithout}
+   * tab to show in place of the part its building would fill.
+   */
+  emptyNote?(): HTMLElement;
 }
 
 /** One tab's body. See the life cycle above. */
@@ -104,6 +110,13 @@ export interface MonstersTabDefinition {
    * requirement instead of the tab.
    */
   readonly buildings: readonly number[];
+  /**
+   * The tab opens even when the yard holds none of {@link buildings}, and
+   * shows the screen's note itself ({@link MonstersTabContext.emptyNote}).
+   * The Champion tab: its Abilities view spends Monster Madness crystals
+   * before the player owns a champion or a cage (B10-13).
+   */
+  readonly opensWithout?: boolean;
   readonly create: (context: MonstersTabContext) => MonstersTab;
 }
 
