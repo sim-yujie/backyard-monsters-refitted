@@ -2409,6 +2409,8 @@ select option {
 .graphics-stopped {
   position: fixed;
   z-index: var(--z-system);
+  /* Darker than other pop-ups' scrim: the top bar and dock behind do nothing now (neon r1). */
+  background: rgb(10 12 16 / 0.74);
   padding:
     max(var(--space-4), env(safe-area-inset-top))
     max(var(--space-4), env(safe-area-inset-right))
@@ -2433,11 +2435,27 @@ select option {
   margin: 0;
   font-size: var(--text-md);
   color: var(--colour-text-strong);
+  text-wrap: balance;
 }
 
 .graphics-stopped__reload {
   min-width: 9em;
   min-height: 44px;
+}
+
+@media (pointer: coarse) {
+  .graphics-stopped__reload {
+    min-width: 160px;
+    min-height: 48px;
+  }
+}
+
+/* A phone on its side: less air, so the window keeps clear of the dock. */
+@media (max-height: 450px) {
+  .graphics-stopped__body {
+    gap: var(--space-2);
+    padding-block: var(--space-3);
+  }
 }
 
 /* The in-game check (#273): in the "Stay protected?" card's place, and like it

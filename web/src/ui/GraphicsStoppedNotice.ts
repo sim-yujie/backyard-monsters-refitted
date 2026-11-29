@@ -10,7 +10,8 @@ import type { StoppedNotice } from "@/app/graphicsStopped";
  */
 
 export const GRAPHICS_STOPPED_TITLE = "Graphics stopped";
-export const GRAPHICS_STOPPED_TEXT = "Your yard is safe. Reload to carry on.";
+/** Two short lines, always two (neon r1: one line on a wide screen, two elsewhere, read unevenly). */
+export const GRAPHICS_STOPPED_LINES: readonly string[] = ["Your yard is safe.", "Reload to continue."];
 export const GRAPHICS_STOPPED_RELOAD = "Reload";
 
 /** Builds the message, not yet on the page. */
@@ -38,7 +39,10 @@ const build = (onReload: () => void): HTMLElement => {
   const text = document.createElement("p");
   text.className = "graphics-stopped__text";
   text.id = "graphics-stopped-text";
-  text.textContent = GRAPHICS_STOPPED_TEXT;
+  GRAPHICS_STOPPED_LINES.forEach((line, index) => {
+    if (index > 0) text.append(document.createElement("br"));
+    text.append(line);
+  });
 
   const button = document.createElement("button");
   button.type = "button";
