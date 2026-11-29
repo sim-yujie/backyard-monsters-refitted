@@ -792,8 +792,9 @@ export interface BaseLoadResponse extends ApiEnvelope {
   /** The base's champions. On the own-yard load, the attacker's own. */
   champion?: ChampionSaveEntry[] | null;
   /**
-   * The yard's event prizes (`rewards`): Korath's power, Monster Madness
-   * crystals and Gorgo's, Drull's and Fomor's unlocked abilities
+   * The yard's event prizes (`rewards`, `server/src/enums/Rewards.ts` ids):
+   * Korath's power, Brukkarg War's Spurtz Cannons, Monster Madness crystals
+   * and Gorgo's, Drull's and Fomor's unlocked abilities
    * (`game/events/crystals.ts`). Not a yard-answer slice: the crystal and
    * ladder routes hand it back in their reports and the page merges it.
    */
@@ -1697,7 +1698,7 @@ export interface MushroomPickReport {
   /** Where it stood, yard units. */
   x: number;
   y: number;
-  /** Golden: one in four (one in ten for a turkey in the turkey hunt), rolled by the server at pick time. */
+  /** Golden: one in four (one in ten for a turkey or a present in their hunts), rolled by the server at pick time. */
   golden: boolean;
   /** Shiny it gave: 0, 3 or 8. */
   shiny: number;
@@ -1705,6 +1706,8 @@ export interface MushroomPickReport {
   pumpkins?: number;
   /** The same during the Thanksgiving turkey hunt: the player's turkey count. */
   turkeys?: number;
+  /** The same during the Christmas present hunt: the player's present count. */
+  presents?: number;
 }
 
 /** `POST /bm/yard/shop/buy`. */

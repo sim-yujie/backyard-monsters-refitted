@@ -106,11 +106,20 @@
  * Beta 10's monster rebalance keeps it empty (owner, desk b10-numbers,
  * 27 Nov 2026): Crabatron, Wormzer, Project X and Fang health, Wormzer's
  * housing, Zafreeti's speed, Ichi's Thorns (7/10/13%) and the main yard's
- * Spurtz brood (at most 2 a cannon) move battles, so no replay stamped with
+ * slower Spurtz Cannon reload (2x between bursts, desk spurtz6 pick B, 28 Nov
+ * 2026, which replaced beta 10's first pick, at most 2 hatched Spurtz a
+ * cannon, before it went live) move battles, so no replay stamped with
  * beta 9's 15bf255b01aafabc plays the same any more; the Defences list says
  * "Recorded before beta 10" instead (`defenceWatch.ts`). Beta 10's wave
  * events (Wild Monster Invasion) add `level`, `rank` and `rage` to a raid
  * wave (`RaidEvent`); a wave without them spawns as before.
+ * Beta 10's twig and pebble blast (owner, option C, 28 Nov 2026) keeps it
+ * empty: the blast is now a ground circle of the old area (`bombBlast`), so a
+ * battle with a twig or pebble bomb hits other buildings than before.
+ *
+ * Patch 9.1 (main, merged back 28 Nov 2026) brings the same twig and pebble
+ * blast (and the wild tribe Goo bonus step, outside the rules), but beta 10's
+ * other changes move its battles, so 9.1's 90eed38ba0369a60 is not listed.
  *
  * Its champion abilities (Monster Madness, `championAbilities.ts`,
  * 27 Nov 2026) keep it empty too, though they move no stored battle: every live
@@ -127,6 +136,18 @@
  *
  * Add the version a change replaces only when that change moves no battle.
  * A change that moves any battle result must empty this list.
+ *
+ * Beta 10's frost tribe (Krampus, a wild champion, and its frost aura,
+ * `wildChampions.ts`) changes no battle without Krampus in it: a chill of 1
+ * and an unchilled tower leave every number as it was, and no log could
+ * bring a Krampus on before.
+ *
+ * Beta 10's frost monsters (`frost.ts`: the frost Eye-ra's area, the frost
+ * Teratorn's frostballs, the frost Fang's frostbite) fight only when a fight
+ * says its side is frost (`BattleOptions.frostAttackers`/`frostDefenders`, a
+ * raid wave's `frost`), which no log or attack before could; every other
+ * monster fights as before (the golden replays are unchanged). Neither
+ * adds a version here: the rebalance above already empties the list.
  */
 export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [];
 
