@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { habitAttacks } from "./championBrain";
+import { KORATH_ID } from "@/game/combat/rules/champions";
+
+import { championNature, habitAttacks } from "./championBrain";
 
 describe("habitAttacks: the attacks fought in its Modes", () => {
   it("sums the three Mode counts, never the count of every attack", () => {
@@ -14,5 +16,11 @@ describe("habitAttacks: the attacks fought in its Modes", () => {
     expect(habitAttacks({})).toBe(0);
     expect(habitAttacks({ hs: { n: 40 } })).toBe(0);
     expect(habitAttacks({ hs: "junk" })).toBe(0);
+  });
+});
+
+describe("championNature", () => {
+  it("promises Korath no quake or fireball while he has no abilities (patch 9.3)", () => {
+    for (const level of [1, 6]) expect(championNature(KORATH_ID, level)).toBe("Walks · melee");
   });
 });
