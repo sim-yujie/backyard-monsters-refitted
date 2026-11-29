@@ -11,6 +11,21 @@ import { Env } from "../../enums/Env.js";
 // Validate monster count from flinger
 type StatValue = number[] | string[];
 
+/** An object that is not an array or null. */
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** The payload's shape: a list of monsters, each with a string id, and a list of champions, each with a string type. */
+const wellFormed = (attackData: NonNullable<AttackData>): attackData is Required<NonNullable<AttackData>> => {
+  const { monsters, champions } = attackData as Record<string, unknown>;
+  return (
+    Array.isArray(monsters) &&
+    Array.isArray(champions) &&
+    monsters.every((monster) => isRecord(monster) && typeof monster.id === "string") &&
+    champions.every((champion) => isRecord(champion) && typeof champion.type === "string")
+  );
+};
+
 /**
  * Validates the attack data sent by the client.
  * Ensures the structure is intact and all monster/champion stats match server-side definitions.
@@ -30,7 +45,10 @@ export const validateAttack = async (user: User, attackData: AttackData, mapVers
     throw loadFailureErr();
   }
 
-  if (!attackData.champions || !attackData.monsters) {
+  // Two lists of entries, each a monster id or a champion type in words: what
+  // every page sends (`buildAttackData`). Anything else is refused here, not
+  // left to throw further down (B10-33).
+  if (!wellFormed(attackData)) {
     const message = "Attack payload structure changed. Client modified.";
     await logAttackViolation(user, message);
     throw loadFailureErr();
@@ -42,21 +60,22 @@ export const validateAttack = async (user: User, attackData: AttackData, mapVers
     for (const monster of attackData.monsters) {
       const { id, stats } = monster;
 
-      if (!monsterStats[id]) {
+      // The table's own entries only: an id such as "toString" is no monster (B10-33).
+      if (!Object.hasOwn(monsterStats, id)) {
         const message = `Invalid monster ID: ${id}. Client modified.`;
         await logAttackViolation(user, message);
         throw loadFailureErr();
       }
 
-      const expectedProps = isInMaproom3 ? mr3MonsterStats[id]?.props : monsterStats[id].props;
+      const expectedProps = (isInMaproom3 ? mr3MonsterStats[id]?.props : monsterStats[id].props) ?? {};
       const monsterPropsKeys = Object.keys(expectedProps) as Array<keyof typeof expectedProps>;
 
       for (const key of monsterPropsKeys) {
-        const received = stats[key];
+        const received = (stats as Record<string, unknown> | undefined)?.[key] as number[];
         const expected = expectedProps[key];
 
         if (!isMonsterStatsEqual(received, expected)) {
-          const message = `${id}'s stat '${key}' was modified. Received: ${stats[key]} but expected ${expected}`;
+          const message = `${id}'s stat '${key}' was modified. Received: ${received} but expected ${expected}`;
           await logAttackViolation(user, message);
           throw loadFailureErr();
         }
@@ -68,7 +87,7 @@ export const validateAttack = async (user: User, attackData: AttackData, mapVers
     for (const champion of attackData.champions) {
       const { type, stats } = champion;
 
-      if (!championStats[type]) {
+      if (!Object.hasOwn(championStats, type)) {
         const message = `Invalid champion type: ${type}. Client modified.`;
         await logAttackViolation(user, message);
         throw loadFailureErr();
@@ -78,11 +97,11 @@ export const validateAttack = async (user: User, attackData: AttackData, mapVers
       const championPropsKeys = Object.keys(championProps) as Array<keyof typeof championProps>;
 
       for (const key of championPropsKeys) {
-        const received = stats[key];
+        const received = (stats as Record<string, unknown> | undefined)?.[key] as StatValue;
         const expected = championProps[key];
 
         if (!isChampionStatsEqual(received, expected)) {
-          const message = `${type}'s stat '${key}' was modified. Received: ${stats[key]} but expected ${championProps[key]}`;
+          const message = `${type}'s stat '${key}' was modified. Received: ${received} but expected ${championProps[key]}`;
           await logAttackViolation(user, message);
           throw loadFailureErr();
         }
@@ -103,8 +122,9 @@ const isMonsterStatsEqual = (arr1: number[], arr2: number[] | undefined) => {
   if (!Array.isArray(arr1) || !Array.isArray(arr2) || arr1.length !== arr2.length)
     return false;
 
+  // A number that is not one (sent by hand) is a mismatch, not a crash (B10-33).
   return arr1.every(
-    (num, i) => Number(num.toFixed(2)) === Number(arr2[i].toFixed(2))
+    (num, i) => typeof num === "number" && typeof arr2[i] === "number" && Number(num.toFixed(2)) === Number(arr2[i].toFixed(2))
   );
 };
 
@@ -124,8 +144,11 @@ const isChampionStatsEqual = (val1: StatValue, val2: StatValue | undefined) => {
   const isStringArray = typeof val1[0] === "string";
 
   if (isNumberArray) {
-    return (val1 as number[]).every(
-      (num, i) => Number(num.toFixed(2)) === Number((val2 as number[])[i].toFixed(2))
+    return (val1 as unknown[]).every(
+      (num, i) =>
+        typeof num === "number" &&
+        typeof (val2 as unknown[])[i] === "number" &&
+        Number(num.toFixed(2)) === Number((val2 as number[])[i].toFixed(2))
     );
   }
 
