@@ -7,6 +7,7 @@ import { redis } from "../../../server.js";
 import { ClientSafeError } from "../../../middleware/clientSafeError.js";
 import { Status } from "../../../enums/StatusCodes.js";
 import { TICKS_PER_SECOND, defenderForcesOf, type RaidEvent } from "../../../game-rules/combat/index.js";
+import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { logger } from "../../../utils/logger.js";
 import { catchUpLockedRow } from "../../../controllers/yard/yardAction.js";
 import { countAfterCommit } from "../../alliance/allianceProgress.js";
@@ -267,6 +268,8 @@ export const startNextWave = async (em: EntityManager, user: User, now: number):
     }
 
     const fightSeconds = fightSecondsOf(outcome);
+    // Counted from when the fight came back, as a raid's start counts it (`startRaid`, B10-20).
+    const startedAt = Math.max(now, getCurrentDateTime());
     const fighting: OpenRaid = {
       id: frozen.raidId,
       phase: "fighting",
@@ -281,11 +284,11 @@ export const startNextWave = async (em: EntityManager, user: User, now: number):
       seed: frozen.seed,
       attackAt: now,
       warned: 0,
-      startedAt: now,
+      startedAt,
       fightSeconds,
       outcome,
     };
-    switch (await lockForFight(em, user, fighting, now, openFightingRaid)) {
+    switch (await lockForFight(em, user, fighting, startedAt, openFightingRaid)) {
       case "lapsed":
         throw raidRefusedErr("busy");
       case "lifted":

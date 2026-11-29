@@ -31,6 +31,7 @@
 export * from "./combatStatsData.js";
 export * from "./stats.js";
 export * from "./champions.js";
+export * from "./championAbilities.js";
 export * from "./wildChampions.js";
 export * from "./frost.js";
 export * from "./stance.js";

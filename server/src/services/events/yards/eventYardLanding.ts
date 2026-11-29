@@ -1,3 +1,4 @@
+import { LockMode, type EntityManager } from "@mikro-orm/core";
 import type { Context } from "koa";
 import type { TypeOf } from "zod";
 
@@ -223,7 +224,12 @@ const writeYardLanding = async (
 
   const { credited, hatched, landed, health } = await landRowlessOnce(ref, session, () =>
     postgres.em.transactional(async (tx) => {
-      const hatched = await monsterUpdateHandler([...attacker.entries], userSave, {
+      // The attacker's main row as it stands now, locked: whatever was saved
+      // on it while the replay ran (a build, a spend, a claim, a raid's
+      // landing) stays, and the attack's results are added to it, never
+      // written over it from the copy this request loaded first (B10-01).
+      const main = await lockAttackerMain(tx, userSave.basesaveid);
+      const hatched = await monsterUpdateHandler([...attacker.entries], main, {
         session,
         finalises: true,
         flinglog: attacker.flinglog,
@@ -231,18 +237,18 @@ const writeYardLanding = async (
         mapRoom3: false,
       });
 
-      const krallenBuff = krallenBuffOf(parseFlingLog(attacker.flinglog), userSave.champion);
+      const krallenBuff = krallenBuffOf(parseFlingLog(attacker.flinglog), main.champion);
       if (attacker.attackerchampion) {
-        userSave.champion = championsAfterAttack(userSave.champion, attacker.attackerchampion as never, attacker.flinglog);
+        main.champion = championsAfterAttack(main.champion, attacker.attackerchampion as never, attacker.flinglog);
       }
-      if (battle) userSave.champion = championsAfterBattle(userSave.champion, battle, session.championHealth);
-      if (battle) userSave.champion = championsAfterLessons(userSave.champion, battle.lessons, battle.log) ?? userSave.champion;
-      userSave.siege = siegeAfterAttack(userSave.siege, attacker.flinglog);
-      if (attacker.bombs) userSave.resources = chargeBombSpend(attacker.bombs.spend, userSave.resources);
+      if (battle) main.champion = championsAfterBattle(main.champion, battle, session.championHealth);
+      if (battle) main.champion = championsAfterLessons(main.champion, battle.lessons, battle.log) ?? main.champion;
+      main.siege = siegeAfterAttack(main.siege, attacker.flinglog);
+      if (attacker.bombs) main.resources = chargeBombSpend(attacker.bombs.spend, main.resources);
 
       // The replay's gain, capped by what the yard has left to give this run.
       const credit = creditableMR1Loot(battle?.attackloot, mr1TribePool(template), state?.looted);
-      const credited: ResourceAmounts = bankAttackLoot(userSave, credit, krallenBuff).credited;
+      const credited: ResourceAmounts = bankAttackLoot(main, credit, krallenBuff).credited;
 
       // The yard: a battle's health and win; without one (a replay that kept
       // failing) only the loot count moves, nothing is won.
@@ -262,9 +268,9 @@ const writeYardLanding = async (
 
       const states = await readYardStates(tx, user.userid, runId);
       const beaten = [...states.values()].filter((one) => one.destroyed).length;
-      const prizes = won && !wasDestroyed ? await payYardPrizes(tx, user.userid, runId, event, beaten, userSave) : [];
+      const prizes = won && !wasDestroyed ? await payYardPrizes(tx, user.userid, runId, event, beaten, main) : [];
 
-      tx.persist(userSave);
+      tx.persist(main);
       await tx.flush();
       const total = event.prizes.length > 0 ? Math.max(...event.prizes.map((prize) => prize.yards)) : states.size;
       const landed: EventYardLanded = {
@@ -290,6 +296,13 @@ const writeYardLanding = async (
 
   await endRowlessAttack(ref, session.attackid);
   return { save: yardAsStored(served, health), credited, landed };
+};
+
+/** The attacker's main row, locked and read afresh. */
+const lockAttackerMain = async (tx: EntityManager, basesaveid: number): Promise<Save> => {
+  const main = await tx.findOne(Save, { basesaveid }, { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true });
+  if (!main) throw new Error(`Event yard landing: the attacker's main save ${basesaveid} is gone`);
+  return main;
 };
 
 const yardReplayInput = async (

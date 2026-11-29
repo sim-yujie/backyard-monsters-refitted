@@ -5,6 +5,7 @@ import { postgres } from "../../server.js";
 import { invalidateSightIfFlingerClockChanged } from "../../services/maproom/sight/sightService.js";
 import { isAttackActive } from "../../services/base/isAttackActive.js";
 import { settleKrallenHunts } from "../../services/events/krallenPenalty.js";
+import { settleMonsterMadnessClaims, type CrystalPaidNotice } from "../../services/events/monsterMadnessClaims.js";
 import { sqlProgressStore, type KrallenPenaltyNotice } from "../../services/events/progressStore.js";
 import { notifyAndCount } from "../../services/notifications/notifications.js";
 import { countRaidSession } from "../../services/raids/raidSchedule.js";
@@ -65,7 +66,13 @@ export const yardRoute =
 export const catchUpOwnerYard = async (
   save: Save,
   keepFight?: string
-): Promise<{ save: Save; completed: CompletedJob[]; trojanPlaced: boolean; krallenPenalties: KrallenPenaltyNotice[] }> => {
+): Promise<{
+  save: Save;
+  completed: CompletedJob[];
+  trojanPlaced: boolean;
+  krallenPenalties: KrallenPenaltyNotice[];
+  crystalsPaid: CrystalPaidNotice[];
+}> => {
   // An alliance trade request that ran out, or whose alliance the player
   // left, gives back what it holds first, so the yard loads with it (one
   // indexed look when there is none; never throws). Loaded lazily: the load
@@ -74,6 +81,7 @@ export const catchUpOwnerYard = async (
   await refundStaleRequests(postgres.em, save.userid, getCurrentDateTime());
   let trojanPlaced = false;
   let krallenPenalties: KrallenPenaltyNotice[] = [];
+  let crystalsPaid: CrystalPaidNotice[] = [];
   return catchUpLockedYard(postgres.em, save, async (locked, now, tx) => {
     countRaidSession(locked, now, keepFight);
     trojanPlaced = placeTrojanHorse(locked, now);
@@ -82,7 +90,10 @@ export const catchUpOwnerYard = async (
     krallenPenalties = await settleKrallenHunts(tx, sqlProgressStore, locked, now, {
       underAttack: isAttackActive(locked),
     });
-  }).then((result) => ({ ...result, trojanPlaced, krallenPenalties }));
+    // A Monster Madness clear still unclaimed when its claims closed: paid
+    // now, never lost (owner, 29 Nov 2026; `monsterMadnessClaims.ts`).
+    crystalsPaid = await settleMonsterMadnessClaims(tx, sqlProgressStore, locked, now);
+  }).then((result) => ({ ...result, trojanPlaced, krallenPenalties, crystalsPaid }));
 };
 
 /**

@@ -1,4 +1,6 @@
 import { classicLook } from "@/game/classicLook";
+import { CRYSTAL_ICON } from "@/game/events/crystals";
+import { PRESENT_HUNT_KIND, PUMPKIN_HUNT_KIND, TURKEY_HUNT_KIND } from "@/game/events/pumpkinHunt";
 import type { EventReward, EventView, LadderView, Mr2WelcomeStatus } from "@/api/events";
 import {
   calendarDays,
@@ -106,6 +108,18 @@ export interface EventsPanelOptions {
   onOpenWeekend?(run: WeekendRun): void;
   /** The weekend card's Check in. */
   onCheckInWeekend?(): void;
+  /**
+   * Monster Madness crystals the player holds (`game/events/crystals.ts`),
+   * and Spend: the card shows a line with both when given.
+   */
+  crystals?(): number;
+  onSpendCrystals?(): void;
+  /**
+   * Whether an owned champion can take a crystal now (`canTakeCrystal`);
+   * without one the line says the crystals are saved, with an Abilities
+   * button in place of Spend (owner, 29 Nov 2026). Spend when not given.
+   */
+  canSpendCrystals?(): boolean;
 }
 
 /** A decoration's name, as the yard names it. */
@@ -153,20 +167,36 @@ export const claimedLine = (title: string, rewards: readonly EventReward[]): HTM
 };
 
 /**
- * The notice when a picked pumpkin reaches a ladder tier (bug report #10:
- * a player picked pumpkins and never found the claim): the pumpkin count as
- * the panel's pumpkin and a figure, "[pumpkin] 10", then the tier's rewards
+ * Each yard hunt's find as its Claim notice names and shows it: the pumpkin
+ * line icon, and the present the Christmas card's track and Claim already
+ * show (`events.css`). The turkey hunt has no small picture: its count alone.
+ */
+const HUNT_FINDS: Readonly<Record<string, { readonly plural: string; readonly picture: () => Element | null }>> = {
+  [PUMPKIN_HUNT_KIND]: { plural: "pumpkins", picture: () => eventsArt("pumpkin", 18) },
+  [TURKEY_HUNT_KIND]: { plural: "turkeys", picture: () => null },
+  [PRESENT_HUNT_KIND]: { plural: "presents", picture: () => el("span", "events-ready__present") },
+};
+
+/**
+ * The notice when a find picked in a yard hunt reaches a ladder tier (bug
+ * report #10: a player picked pumpkins and never found the claim): the count
+ * as the hunt's picture and a figure, "[pumpkin] 10", then the tier's rewards
  * waiting; the full words on hover and for a screen reader. The notice's own
  * button opens the Events page.
+ *
+ * @param kind - The hunt's event kind; the pumpkin hunt's when not given.
  */
-export const readyLine = (need: number, rewards: readonly EventReward[]): HTMLElement => {
-  const words = `${formatAmount(need)} pumpkins: ${rewardsText(rewards)} to claim in Events`;
+export const readyLine = (need: number, rewards: readonly EventReward[], kind: string = PUMPKIN_HUNT_KIND): HTMLElement => {
+  const find = HUNT_FINDS[kind] ?? HUNT_FINDS[PUMPKIN_HUNT_KIND]!;
+  const words = `${formatAmount(need)} ${find.plural}: ${rewardsText(rewards)} to claim in Events`;
   const line = el("span", "events-claimed events-ready");
   line.setAttribute("role", "img");
   line.setAttribute("aria-label", words);
   line.title = words;
   const count = el("span", "events-reward");
-  count.append(eventsArt("pumpkin", 18), el("span", "events-reward__figure", shortAmount(need)));
+  const picture = find.picture();
+  if (picture) count.append(picture);
+  count.append(el("span", "events-reward__figure", shortAmount(need)));
   line.append(count, ...rewards.map((reward) => rewardBadge(reward)));
   return line;
 };
@@ -222,6 +252,16 @@ export const rewardBadge = (reward: EventReward, gained = false): HTMLElement =>
       image.decoding = "async";
       pictures.append(image);
       figure = KORATH_POWER_SHORT[power - 1]!;
+      break;
+    }
+    case "crystal": {
+      // A Monster Madness crystal: it unlocks a champion's next ability.
+      const image = el("img", "events-reward__image events-reward__image--crystal");
+      image.src = `${import.meta.env.BASE_URL}${CRYSTAL_ICON.slice(1)}`;
+      image.alt = "";
+      image.decoding = "async";
+      pictures.append(image);
+      figure = reward.count > 1 ? `Crystal x${reward.count}` : "Crystal";
       break;
     }
     case "eventCoins":
@@ -788,10 +828,45 @@ export class EventsPanel {
       list.append(row);
       if (view.refusal?.key === key) list.append(refusalNote(view.refusal.message));
     });
+    // Why the player cannot take part ("Upgrade your Map Room to level 2 to take part."),
+    // first, before a counter they cannot raise (neon, 27 Nov).
+    if (event.locked !== null) {
+      const note = el("p", "events-ladder__locked");
+      note.append(eventsArt("lock", 18, "events-ladder__lock"), el("span", "", event.locked));
+      section.append(note);
+    }
     section.append(head);
     if (goalBar) section.append(goalsBar(ladder));
     section.append(list);
+    if (event.kind === "monster-madness" && this.options.crystals) section.append(this.crystalLine());
     return section;
+  }
+
+  /** Monster Madness's crystals: how many are held, and Spend (the Champion tab's Abilities). */
+  private crystalLine(): HTMLElement {
+    const held = this.options.crystals?.() ?? 0;
+    const line = el("div", "events-crystals");
+    const icon = el("img", "events-crystals__icon");
+    icon.src = `${import.meta.env.BASE_URL}${CRYSTAL_ICON.slice(1)}`;
+    icon.alt = "";
+    const words = el("span", "events-crystals__words");
+    const spendable = held > 0 && (this.options.canSpendCrystals?.() ?? true);
+    const named = held === 1 ? "crystal" : "crystals";
+    words.append(
+      el("strong", "events-crystals__count", String(held)),
+      document.createTextNode(
+        held === 0 ? " crystals: clear the goal for one" : spendable ? ` ${named} ready to spend` : ` ${named} saved`,
+      ),
+    );
+    const spend = el(
+      "button",
+      `btn ${spendable ? "btn--primary" : "btn--outline"} events-crystals__spend`,
+      spendable ? "Spend ›" : "Abilities ›",
+    );
+    spend.type = "button";
+    spend.addEventListener("click", () => this.options.onSpendCrystals?.());
+    line.append(icon, words, spend);
+    return line;
   }
 
   /**

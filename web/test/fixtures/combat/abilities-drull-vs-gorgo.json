@@ -1,0 +1,154 @@
+{
+  "name": "abilities-drull-vs-gorgo",
+  "description": "A level 6 Drull with all three abilities (Bloodthirst, Twin Bite, Pounce) and forty Pokeys, against a caged level 6 Gorgo with all three of his (Stone Skin, Chest Pound, Ground Slam) and the bunkers' garrisons.",
+  "yard": "sandbox",
+  "without": [
+    52,
+    53
+  ],
+  "kind": "main",
+  "levels": {
+    "C1": 6,
+    "C2": 6,
+    "C3": 6,
+    "C4": 6,
+    "C5": 6,
+    "C6": 6,
+    "C7": 6,
+    "C8": 6,
+    "C13": 6,
+    "C14": 6
+  },
+  "playerLevel": 20,
+  "tailTicks": 9600,
+  "defence": {
+    "bunkers": {
+      "83": {
+        "C1": 8
+      },
+      "84": {
+        "C2": 6
+      }
+    },
+    "defenderLevels": {
+      "C1": 4,
+      "C2": 4
+    },
+    "defenderChampions": [
+      {
+        "t": 1,
+        "l": 6,
+        "hp": 110000,
+        "pl": 4
+      }
+    ]
+  },
+  "log": {
+    "v": 1,
+    "seed": 27111,
+    "events": [
+      {
+        "kind": "fling",
+        "t": 200,
+        "x": 180,
+        "y": -480,
+        "r": 300,
+        "monsters": {
+          "C1": 40
+        },
+        "champion": {
+          "t": 2,
+          "l": 6,
+          "pl": 4
+        }
+      }
+    ]
+  },
+  "expected": {
+    "ticks": 9800,
+    "damage": 1.2097912549612317,
+    "destroyed": null,
+    "attackloot": {
+      "r1": 0,
+      "r2": 0,
+      "r3": 0,
+      "r4": 0
+    },
+    "defenderLoss": {
+      "r1": 0,
+      "r2": 0,
+      "r3": 0,
+      "r4": 0
+    },
+    "firedTraps": 0,
+    "destroyedBuildings": 6,
+    "creepsFlung": 40,
+    "creepsKilled": 41,
+    "championHp": 0,
+    "damagedBuildings": 7,
+    "rngDraws": 1346,
+    "checkpoints": [
+      {
+        "tick": 800,
+        "digest": "5f67b67325e031fd"
+      },
+      {
+        "tick": 1600,
+        "digest": "4f4d7b63a7e80f9d"
+      },
+      {
+        "tick": 2400,
+        "digest": "cbc405bc47f943ae"
+      },
+      {
+        "tick": 3200,
+        "digest": "970fba6f2893ab89"
+      },
+      {
+        "tick": 4000,
+        "digest": "48c09a651da7c6c7"
+      },
+      {
+        "tick": 4800,
+        "digest": "a6e8c8ac3d131f5e"
+      },
+      {
+        "tick": 5600,
+        "digest": "dce149a389f64545"
+      },
+      {
+        "tick": 6400,
+        "digest": "f13c11dff285c4b9"
+      },
+      {
+        "tick": 7200,
+        "digest": "4d4e1f068e463e40"
+      },
+      {
+        "tick": 8000,
+        "digest": "d5ef74d561ce3637"
+      },
+      {
+        "tick": 8800,
+        "digest": "bffd46b7c9676a91"
+      },
+      {
+        "tick": 9600,
+        "digest": "39b0671c9ddee98e"
+      }
+    ],
+    "digest": "0d1fa1e5639e9957",
+    "bunkerLosses": {},
+    "bunkerGarrisons": {
+      "83": {
+        "C1": 8
+      },
+      "84": {
+        "C2": 6
+      }
+    },
+    "defenderChampionsHp": [
+      89600
+    ]
+  }
+}

@@ -1,3 +1,4 @@
+import { mailRoleForSession } from "@/api/mail";
 import type { DecorKind } from "@/game/yard/decorShop";
 import { getSession, logout } from "@/api/auth";
 import { setCurrentAllianceBonuses } from "@/game/alliance/allianceBonuses";
@@ -146,9 +147,11 @@ import {
 import { TribeEditBar, TribePicker } from "@/ui/tribeEditor/TribeEditorPanel";
 import { Notices } from "@/ui/maproom/Notices";
 import { krallenPenaltyNotice } from "@/game/events/eventsModel";
+import { canTakeCrystal, crystalsPaidOnLoad } from "@/game/events/crystals";
 import { showTakenOver } from "@/ui/maproom/TakeoverDialog";
 import { showBuildMapRoom } from "@/ui/maproom1/MapRoomPrompt";
 import { MonstersScreen } from "@/ui/monsters/MonstersScreen";
+import { showCrystalEarned } from "@/ui/monsters/CrystalAbilities";
 import { SiegeScreen } from "@/ui/siege/SiegeScreen";
 import type { SiegeSite } from "@/game/siege/siege";
 import { ShopScreen } from "@/ui/yard/ShopScreen";
@@ -850,6 +853,7 @@ export class YardScene implements Scene {
       this.defences.button.element.after(this.alliance.button);
       // Reports (owner, 12 Nov 2026): last in the More fan, shown only to moderators (the server says who).
       this.reports = new ReportsDoor({
+        role: mailRoleForSession(),
         container: context.overlay.modal,
         onOpen: () => {
           this.mail?.close();
@@ -1215,6 +1219,18 @@ export class YardScene implements Scene {
       // (owner, 13 Nov 2026): told once, the server marks it told.
       const krallenPenalty = store?.kind === "main" ? krallenPenaltyNotice(response.krallenpenalty ?? []) : null;
       if (krallenPenalty) this.notices.show("krallen-penalty", krallenPenalty, { level: "warning", timeoutMs: 10_000 });
+      // A Monster Madness clear left unclaimed till its claims closed was paid
+      // on this load (owner, 29 Nov 2026: never lost): the usual pop-up.
+      const crystalsPaid = store?.kind === "main" ? crystalsPaidOnLoad(response.crystalspaid) : null;
+      if (crystalsPaid) {
+        showCrystalEarned(
+          context.overlay.content,
+          crystalsPaid.held,
+          () => this.openMonsters("champion", { view: "abilities" }),
+          crystalsPaid.count,
+          store ? canTakeCrystal(store.save) : true,
+        );
+      }
       if (store?.kind === "main" && response.trojanNew) {
         const horse = findTrojanHorse(yard.buildings);
         if (horse && this.camera) {

@@ -1,3 +1,5 @@
+import { canTakeCrystal, crystalsHeld } from "@/game/events/crystals";
+import { showCrystalEarned } from "@/ui/monsters/CrystalAbilities";
 import { quietLogin } from "@/game/quietLogin";
 import {
   eventsActions,
@@ -19,7 +21,7 @@ import {
 } from "@/game/events/eventsModel";
 import { setEventsFeed } from "@/game/events/eventsFeed";
 import { onWaveFeed, snoozeWaveMark, waveMarkDue } from "@/game/waves/waveFeed";
-import { onPumpkins, PUMPKIN_HUNT_KIND, withPumpkinCount } from "@/game/events/pumpkinHunt";
+import { onHuntCount, withHuntCount } from "@/game/events/pumpkinHunt";
 import { currentSeason, seasonFor, setSeason } from "@/game/season";
 import {
   announcedWeekend,
@@ -127,8 +129,8 @@ export class EventsDoor {
   private scrollToClaim = false;
   /** The page was opened for a wave (the swords mark): scroll it to the invasion's card once the list shows. */
   private scrollToWave = false;
-  /** Stops following the pumpkin hunt's count (`game/events/pumpkinHunt.ts`). */
-  private readonly unwatchPumpkins: () => void;
+  /** Stops following the yard hunts' counts: pumpkins, turkeys, presents (`game/events/pumpkinHunt.ts`). */
+  private readonly unwatchHunts: () => void;
   /** Stops following the weekend event. */
   private readonly unwatchWeekend: () => void;
   /** Stops following the wave event (its card and the swords mark). */
@@ -161,13 +163,14 @@ export class EventsDoor {
     this.button.classList.add("events-door");
     this.button.hidden = true;
     this.button.setAttribute("aria-expanded", "false");
-    // A pumpkin picked: the ladder and the badge move at once, not at the next read.
-    this.unwatchPumpkins = onPumpkins((count) => {
+    // A find picked in any yard hunt (a pumpkin, a turkey, a present): its
+    // ladder and the badge move at once, not at the next read (B10-12).
+    this.unwatchHunts = onHuntCount((count, kind) => {
       if (!this.events) return;
       const before = this.events;
-      this.events = withPumpkinCount(this.events, count);
+      this.events = withHuntCount(this.events, kind, count);
       this.refresh();
-      this.noteTierReady(before, this.events);
+      this.noteTierReady(before, this.events, kind);
     });
     this.unwatchWeekend = onWeekendChange(() => this.refresh());
     this.badge = document.createElement("span");
@@ -251,6 +254,9 @@ export class EventsDoor {
         this.mounts.scene.openMap();
       },
       onOpenWeekend: (run) => this.openWeekend(run),
+      crystals: () => crystalsHeld(this.mounts.store.save.rewards),
+      onSpendCrystals: () => this.openAbilities(),
+      canSpendCrystals: () => canTakeCrystal(this.mounts.store.save),
       onCheckInWeekend: () => void this.checkInWeekend(),
       onClose: () => {
         this.panel = null;
@@ -281,16 +287,16 @@ export class EventsDoor {
     this.toggle(true);
   }
 
-  /** A pumpkin that reached a ladder tier: a notice with the tier's rewards and a Claim button. */
-  private noteTierReady(before: readonly EventView[], after: readonly EventView[]): void {
+  /** A find of the `kind` hunt that reached a ladder tier: a notice with the tier's rewards and a Claim button. */
+  private noteTierReady(before: readonly EventView[], after: readonly EventView[], kind: string): void {
     for (const event of after) {
-      if (event.kind !== PUMPKIN_HUNT_KIND || !event.ladder) continue;
+      if (event.kind !== kind || !event.ladder) continue;
       const old = before.find((other) => other.id === event.id)?.ladder;
       const was = new Set(old ? claimableTiers(old) : []);
       const fresh = claimableTiers(event.ladder).filter((index) => !was.has(index));
       const tier = fresh.length > 0 ? event.ladder.tiers[fresh[fresh.length - 1]!] : undefined;
       if (!tier) continue;
-      this.mounts.notices.show(READY_NOTICE, readyLine(tier.need, tier.rewards), {
+      this.mounts.notices.show(READY_NOTICE, readyLine(tier.need, tier.rewards, kind), {
         level: "info",
         timeoutMs: 10_000,
         actionLabel: "Claim",
@@ -464,6 +470,12 @@ export class EventsDoor {
     await this.load();
   }
 
+  /** The Champion tab's Abilities view, where crystals are spent. */
+  private openAbilities(): void {
+    this.panel?.close();
+    this.mounts.scene.openMonsters("champion", { view: "abilities" });
+  }
+
   private async claimTier(event: EventView, tier: number): Promise<void> {
     if (this.claiming !== null) return;
     const key = tierKey(event.id, tier);
@@ -474,6 +486,23 @@ export class EventsDoor {
     if (this.destroyed) return;
     this.claiming = null;
     if (result.ok) {
+      // A crystal or a Korath power lands in the yard's prizes, which the
+      // page keeps itself (no yard answer carries them).
+      if (result.report.rewards) this.mounts.store.mergeWrite({ rewards: result.report.rewards });
+      // A clear's crystal: the proper pop-up, with Spend now (owner, 27 Nov 2026).
+      const crystal = result.report.granted.find((one) => one.kind === "crystal");
+      if (crystal && crystal.kind === "crystal") {
+        showCrystalEarned(
+          this.mounts.overlay.content,
+          crystal.held,
+          () => this.openAbilities(),
+          1,
+          canTakeCrystal(this.mounts.store.save),
+        );
+        this.render();
+        await this.load();
+        return;
+      }
       // Champions' news stays; resources and Glimmers float on the bar, and
       // the tier flips to claimed (owner, 13 Nov 2026).
       const rewards = offBarRewards(event.ladder?.tiers[tier]?.rewards ?? []);
@@ -496,7 +525,7 @@ export class EventsDoor {
 
   destroy(): void {
     this.destroyed = true;
-    this.unwatchPumpkins();
+    this.unwatchHunts();
     this.unwatchWeekend();
     this.unwatchWaves();
     if (this.timer !== null) window.clearInterval(this.timer);

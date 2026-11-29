@@ -1,3 +1,4 @@
+import type { ModerationNotice } from "./moderation";
 /**
  * Wire types for the routes this client calls.
  *
@@ -8,6 +9,7 @@
 
 import type { InfernoLoadState } from "./inferno";
 import type { RaidResult } from "./raid";
+import type { WaveStatus } from "./waves";
 
 /** Every successful game response carries `error: 0`. See ApiError for why. */
 export interface ApiEnvelope {
@@ -698,13 +700,17 @@ export interface BaseLoadResponse extends ApiEnvelope {
   /** [height, width]; 800 x 800 on Map Room 2. */
   worldsize: [number, number];
   currenttime: number;
-  /** Event rewards won (`server/src/enums/Rewards.ts` ids), e.g. Brukkarg War's Spurtz Cannons. */
-  rewards?: Record<string, unknown> | null;
   /**
    * The kinds of the seasonal events on now (`"halloween"`), absent when none
    * is (`server/src/services/yard/season.ts`). The yard dresses for them.
    */
   activeevents?: string[];
+  /** Own main yard wave status; absent on an older server. */
+  wave?: WaveStatus | null;
+  /** Own main yard's current announcement list version; absent on an older server. */
+  announcementMarker?: string;
+  /** Oldest waiting team notice, or null; absent on an older server. */
+  moderationNotice?: ModerationNotice | null;
   /**
    * The weekend event on now and the next one (`{ active, next }`,
    * `server/src/services/events/weekendSchedule.ts`), read by `game/weekend.ts`.
@@ -793,6 +799,14 @@ export interface BaseLoadResponse extends ApiEnvelope {
   monsters?: MonstersSave | null;
   /** The base's champions. On the own-yard load, the attacker's own. */
   champion?: ChampionSaveEntry[] | null;
+  /**
+   * The yard's event prizes (`rewards`, `server/src/enums/Rewards.ts` ids):
+   * Korath's power, Brukkarg War's Spurtz Cannons, Monster Madness crystals
+   * and Gorgo's, Drull's and Fomor's unlocked abilities
+   * (`game/events/crystals.ts`). Not a yard-answer slice: the crystal and
+   * ladder routes hand it back in their reports and the page merges it.
+   */
+  rewards?: Record<string, unknown> | null;
   /** Academy levels by roster id, `{ C1: { level: 6 } }`; absent means level 1. */
   academy?: AcademyData | null;
   /** Monster unlocks. Carried by `/base/load` and by every yard action. */
@@ -971,6 +985,13 @@ export interface BaseLoadResponse extends ApiEnvelope {
    * there is nothing to tell.
    */
   krallenpenalty?: { from: number; to: number }[];
+  /**
+   * Monster Madness clears paid on this load because their claims closed
+   * unclaimed (server `services/events/monsterMadnessClaims.ts`, owner
+   * 29 Nov 2026): each run, its crystals, and how many the player holds
+   * after. Own main yard only; absent when nothing was paid.
+   */
+  crystalspaid?: { event: string; count: number; held: number }[];
 }
 
 /* ── Map Room 2 ─────────────────────────────────────────────────────────── */

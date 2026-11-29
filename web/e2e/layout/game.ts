@@ -673,6 +673,25 @@ export const openMoveTray = async (page: Page, state: "in" | "out"): Promise<boo
 };
 
 /**
+ * The Champion tab's Abilities view (Monster Madness crystals, 27 Nov 2026):
+ * Monsters, then Champion, then Abilities. False without a Champion tab.
+ */
+export const openChampionAbilities = async (page: Page): Promise<boolean> => {
+  if (!(await pressDock(page, "monsters"))) return false;
+  const tab = page.locator(".monsters-screen").getByRole("tab", { name: "Champion" });
+  const shown = await tab
+    .waitFor({ state: "visible", timeout: BUSY_PAGE_TIMEOUT })
+    .then(() => true)
+    .catch(() => false);
+  if (!shown) return false;
+  await tab.click();
+  const abilities = page.locator(".champion-tab__view").nth(1);
+  if (!(await abilities.isVisible())) return false;
+  await abilities.click();
+  return true;
+};
+
+/**
  * Opens the "Your outpost" card (bug 73) from the build's preview: a busy
  * outpost, seven kinds housed, every button (no outposts in a sandbox).
  */

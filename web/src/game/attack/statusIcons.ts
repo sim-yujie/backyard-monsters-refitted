@@ -69,6 +69,12 @@ export const STATUS_EFFECTS: readonly StatusEffect[] = [
   // Lab "Split" (owner, beta 7): the copies a ranked Slimeattikus leaves wear
   // this mark for as long as they live.
   { id: "split", label: "Split copy", stacks: (c) => (c.splitCopy ? 1 : 0) },
+  // The Monster Madness abilities (27 Nov 2026): Gorgo's Stone Skin and
+  // Ground Slam, a Fomor's Bubble and Acid Spit.
+  { id: "stone", label: "Stone Skin", stacks: (c) => (c.stone ? 1 : 0) },
+  { id: "shielded", label: "Bubble", stacks: (c) => ((c.shield ?? 0) > 0 ? 1 : 0) },
+  { id: "marked", label: "Acid", stacks: (c) => (c.marked ? 1 : 0) },
+  { id: "stunned", label: "Stunned", stacks: (c) => (c.stunned ? 1 : 0) },
   // Beta 10's frost (owner 27 Nov 2026): slowed by Krampus's aura or a
   // frostball, frostbitten by a frost Fang.
   { id: "slowed", label: "Slowed", stacks: (c) => (c.chilled ? 1 : 0) },
@@ -79,15 +85,30 @@ export const STATUS_EFFECTS: readonly StatusEffect[] = [
 export interface TowerStatusState {
   /** It killed a ranked Octo-ooze and deals less for a while (`Battle.weakenedTowers`). */
   readonly weakened: boolean;
+  /** Gorgo's Ground Slam holds its fire (`Battle.abilityMarks`). */
+  readonly stunned?: boolean;
+  /** A Fomor's Acid Spit: every blow on it does more (`Battle.abilityMarks`). */
+  readonly marked?: boolean;
   /** Slowed by frost: a frost Eye-ra's area, a frostball, Blizzard Stomp (`Battle.chilledTowers`). */
   readonly slowed?: boolean;
   /** Frozen solid by Krampus's blow: it does nothing till it thaws (`Battle.frozenTowers`). */
   readonly frozen?: boolean;
 }
 
+/** The buildings showing each tower sticker this frame, by building id ({@link TowerStatusIcons.sync}). */
+export interface TowerStatusLists {
+  readonly weakened?: readonly number[];
+  readonly slowed?: readonly number[];
+  readonly frozen?: readonly number[];
+  readonly stunned?: readonly number[];
+  readonly marked?: readonly number[];
+}
+
 /** Every effect a tower can show, left to right. */
 export const TOWER_STATUS_EFFECTS: readonly StatusEffect<TowerStatusState>[] = [
   { id: "weakened", label: "Weakened", stacks: (t) => (t.weakened ? 1 : 0) },
+  { id: "stunned", label: "Stunned", stacks: (t) => (t.stunned ? 1 : 0) },
+  { id: "marked", label: "Acid", stacks: (t) => (t.marked ? 1 : 0) },
   { id: "slowed", label: "Slowed", stacks: (t) => (t.slowed ? 1 : 0) },
   { id: "frozen", label: "Frozen", stacks: (t) => (t.frozen ? 1 : 0) },
 ];
@@ -102,6 +123,9 @@ export const STATUS_ICON_FILES = [
   "swarming",
   "weakened",
   "split",
+  "stone",
+  "shielded",
+  "marked",
   "slowed",
   "stunned",
   "frozen",
@@ -300,16 +324,23 @@ export class TowerStatusIcons {
     return out;
   }
 
-  /** Shows the stickers of the towers in `weakened`, `slowed` or `frozen` and hides every other row. */
-  sync(
-    weakened: readonly number[],
-    slowed: readonly number[] = [],
-    frozen: readonly number[] = [],
-  ): void {
+  /**
+   * Shows the stickers of the buildings each list names (`weakened`, frost's
+   * `slowed` and `frozen`, the abilities' `stunned` and `marked`); hides every
+   * other row. A list left out is empty.
+   */
+  sync(lists: TowerStatusLists): void {
+    const weakened = lists.weakened ?? [];
+    const slowed = lists.slowed ?? [];
+    const frozen = lists.frozen ?? [];
+    const stunned = lists.stunned ?? [];
+    const marked = lists.marked ?? [];
     const weak = new Set(weakened);
     const slow = new Set(slowed);
     const ice = new Set(frozen);
-    const on = new Set([...weakened, ...slowed, ...frozen]);
+    const dazed = new Set(stunned);
+    const acid = new Set(marked);
+    const on = new Set([...weakened, ...slowed, ...frozen, ...stunned, ...marked]);
     for (const [id, row] of this.rows) if (!on.has(id)) row.hide();
     for (const id of on) {
       const bar = this.barOf(id);
@@ -320,7 +351,13 @@ export class TowerStatusIcons {
         this.rows.set(id, row);
         this.root.addChild(row.container);
       }
-      const state = { weakened: weak.has(id), slowed: slow.has(id), frozen: ice.has(id) };
+      const state = {
+        weakened: weak.has(id),
+        stunned: dazed.has(id),
+        marked: acid.has(id),
+        slowed: slow.has(id),
+        frozen: ice.has(id),
+      };
       row.show(activeOf(state, TOWER_STATUS_EFFECTS), bar.x, bar.y);
     }
   }

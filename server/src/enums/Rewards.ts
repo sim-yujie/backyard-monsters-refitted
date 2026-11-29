@@ -14,6 +14,18 @@ export enum Reward {
    * meant anything in this game.
    */
   KORATH_POWER = "korathPower",
+  /**
+   * Monster Madness crystals not yet spent, and Gorgo's, Drull's and Fomor's
+   * unlocked ability counts (`services/events/championCrystals.ts`).
+   */
+  MM_CRYSTALS = "mmCrystals",
+  CHAMPION_ABILITIES = "championAbilities",
+  /**
+   * The end (unix s) of the last Monster Madness run whose unclaimed clear
+   * was paid on a load (`services/events/monsterMadnessClaims.ts`): runs up
+   * to it are settled.
+   */
+  MM_SETTLED = "mmSettled",
   KRALLEN = "krallenReward",
   SPURTZ1 = "spurtzCannonReward",
   SPURTZ2 = "spurtzCannonReward2",

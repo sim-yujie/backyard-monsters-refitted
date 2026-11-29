@@ -1,7 +1,7 @@
 /**
- * The 3D champion sheets' switch. In the Modern look Fomor, Korath, Krallen,
- * Drull and Krampus level 6 are drawn from sheets rendered from rigged 3D
- * models (owner, 29 Nov 2026; `fomor3dTrial.ts`, `korath3dTrial.ts`,
+ * The 3D champion sheets' switch. In the Modern look Gorgo, Fomor, Korath,
+ * Krallen, Drull and Krampus level 6 are drawn from sheets rendered from rigged 3D
+ * models (owner, 29 Nov 2026; `gorgo3dTrial.ts`, `fomor3dTrial.ts`, `korath3dTrial.ts`,
  * `krallen3dTrial.ts`, `drull3dTrial.ts`, `krampus3dTrial.ts`). `?champ3d=0`
  * in the address draws the painted Modern sheets instead, for comparing the
  * two. The Classic look draws Flash's sheets either way.

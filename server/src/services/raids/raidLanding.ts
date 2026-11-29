@@ -252,7 +252,9 @@ export const landRaid = (save: RaidLandingSave, raid: RaidLandingInput, now: num
     if (seen) save.onboarding = seen;
   }
 
-  const share = Math.round(outcome.healthShare * 1000) / 1000;
+  // Floored, as the result's "held at N%" floors it, so a yard short of 90%
+  // is never told it held at 90% (B10-09).
+  const share = Math.floor(outcome.healthShare * 1000) / 1000;
   const record: RaidRecord = {
     id: raid.id,
     at: raid.startedAt,

@@ -127,6 +127,14 @@ export const memoryRedis = (strings: Map<string, string> = new Map(), { ages = t
       return [...(sets.get(key) ?? [])];
     },
     send: async (command: string, args: string[]): Promise<unknown> => {
+      // Friends-list help copy: publish only over the value read before the SQL, with the same expiry.
+      if (command.toUpperCase() === "EVAL" && args[0]?.startsWith("-- bymr:update-friends-help")) {
+        const [, , key = "", before, after = ""] = args;
+        age(key);
+        if (strings.get(key) !== before) return 0;
+        strings.set(key, after);
+        return 1;
+      }
       // `raidStore.ts`'s compare-and-set script: write only over raid `id` in phase `phase`.
       if (command.toUpperCase() === "EVAL" && args[0]?.startsWith("-- bymr:update-if-raid")) {
         const [, , evalKey = "", raidId, phase, value = "", ttl = "0"] = args;

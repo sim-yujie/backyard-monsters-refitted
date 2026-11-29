@@ -1502,7 +1502,8 @@
 }
 
 .events-krallen__locked,
-.events-krallen__done {
+.events-krallen__done,
+.events-ladder__locked {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -1512,7 +1513,8 @@
   color: var(--colour-text-secondary);
 }
 
-.events-krallen__lock {
+.events-krallen__lock,
+.events-ladder__lock {
   flex: none;
   color: var(--colour-text-muted);
 }
@@ -1754,6 +1756,14 @@
 .events-claimed__title {
   align-self: center;
   font-weight: 700;
+}
+
+/* The present beside the count in a Claim notice, as on the Christmas card's track (B10-12). */
+.events-ready__present {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  background: url("/events/christmas-2026-present.png") center / contain no-repeat;
 }
 
 /* ── New to Map Room 2: the welcome card (mr2WelcomeCard.ts) ──────────── */

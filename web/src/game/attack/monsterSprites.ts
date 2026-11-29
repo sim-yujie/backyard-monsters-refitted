@@ -6,6 +6,7 @@ import { monsterSheetLevel, sheetAtQuality, sheetCopies, sheetForDevice } from "
 import { artUrl } from "../../artUrl";
 import { hasSkin, sheetSkin, skinFile, skinnedSheet, type MonsterSkin } from "./monsterSkins";
 import { KRAMPUS_LAYOUTS, KRAMPUS_SPRITES } from "./krampusSprites";
+import { gorgo3dSheet } from "./gorgo3dTrial";
 import { fomor3dLayouts, fomor3dSheet } from "./fomor3dTrial";
 import { korath3dSheet } from "./korath3dTrial";
 import { krallen3dSheet } from "./krallen3dTrial";
@@ -1081,6 +1082,7 @@ const versionedUrl = (copy: string, skin?: MonsterSkin): string => {
 export const modernSheet = (file: string, search?: string): string | undefined => {
   if (classicLook()) return undefined;
   const render =
+    gorgo3dSheet(file, search) ??
     fomor3dSheet(file, search) ??
     korath3dSheet(file, search) ??
     krallen3dSheet(file, search) ??

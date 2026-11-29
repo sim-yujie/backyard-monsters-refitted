@@ -99,6 +99,7 @@ describe.skipIf(!dbName)("the help engine on a real database (issue #373)", () =
     ]);
 
   const reset = async () => {
+    redis.clear();
     await sql(`DELETE FROM bym.friend_help WHERE helper_userid IN (${LIST}) OR owner_userid IN (${LIST})`);
     await sql(`DELETE FROM bym.friend WHERE userid IN (${LIST}) OR friend_userid IN (${LIST})`);
     await sql(`DELETE FROM bym.notification WHERE userid IN (${LIST})`);

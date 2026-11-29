@@ -190,3 +190,34 @@ describe("a page that changed a stat by hand", () => {
     expect(logAttackViolation).not.toHaveBeenCalled();
   });
 });
+
+describe("a payload of the wrong shape (B10-33)", () => {
+  /** The gate's answer to a payload no page builds: refused as a changed client, never a server error. */
+  const shapes: [string, unknown][] = [
+    ["monsters as an object", { monsters: { C1: 5 }, champions: [] }],
+    ["champions as text", { monsters: [], champions: "G1" }],
+    ["a null monster", { monsters: [null], champions: [] }],
+    ["a null champion", { monsters: [], champions: [null] }],
+    ["a monster id as a list", { monsters: [{ id: ["C1"], count: 1, stats: {} }], champions: [] }],
+    ["a champion type as a number", { monsters: [], champions: [{ type: 1, stats: {} }] }],
+  ];
+
+  for (const [name, payload] of shapes) {
+    test(`${name}: refused as a changed client, not a crash`, async () => {
+      expect(await outcome(payload as never)).toBe("banned");
+      expect(banned[0]).toContain("structure changed");
+    });
+  }
+
+  test("an id only an object's prototype knows is no monster or champion", async () => {
+    for (const id of ["toString", "constructor", "__proto__", "hasOwnProperty"]) {
+      const page = pagePayload(["C1"]);
+      page.monsters.push({ id, count: 1, stats: {} });
+      expect(await outcome(page)).toBe("banned");
+
+      const champions = pagePayload([], ["G1"]);
+      champions.champions.push({ type: id, stats: {} });
+      expect(await outcome(champions)).toBe("banned");
+    }
+  });
+});

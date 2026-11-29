@@ -267,32 +267,43 @@ describe("a tower's stickers (owner, beta 6)", () => {
   it('shows "weakened" over the bar of each weakened tower, and drops it when it ends', async () => {
     const bars: Record<number, { x: number; y: number }> = { 7: { x: 100, y: 50 }, 8: { x: 300, y: 80 } };
     const towers = new TowerStatusIcons((id) => bars[id] ?? null, await towerTextures());
-    towers.sync([7]);
+    towers.sync({ weakened: [7] });
     expect(towers.shown).toEqual({ 7: ["weakened"] });
-    towers.sync([7, 8, 99]);
+    towers.sync({ weakened: [7, 8, 99] });
     // 99 has no bar (not drawn): no sticker for it.
     expect(towers.shown).toEqual({ 7: ["weakened"], 8: ["weakened"] });
-    towers.sync([8]);
+    towers.sync({ weakened: [8] });
     expect(towers.shown).toEqual({ 8: ["weakened"] });
-    towers.sync([]);
+    towers.sync({});
     expect(towers.shown).toEqual({});
     towers.destroy();
   });
 
   it('shows the ice cube ("frozen") on a tower Krampus froze, beside its other stickers (beta 10)', async () => {
     const towers = new TowerStatusIcons(() => ({ x: 100, y: 50 }), await towerTextures());
-    towers.sync([], [], [4]);
+    towers.sync({ frozen: [4] });
     expect(towers.shown).toEqual({ 4: ["frozen"] });
-    towers.sync([4], [4], [4]);
+    towers.sync({ weakened: [4], slowed: [4], frozen: [4] });
     expect(towers.shown).toEqual({ 4: ["weakened", "slowed", "frozen"] });
-    towers.sync([], [], []);
+    towers.sync({ weakened: [], slowed: [], frozen: [] });
+    expect(towers.shown).toEqual({});
+    towers.destroy();
+  });
+
+  it("shows the abilities' stickers (Stunned, Acid) beside frost's, in the effects' order", async () => {
+    const towers = new TowerStatusIcons(() => ({ x: 100, y: 50 }), await towerTextures());
+    towers.sync({ stunned: [5], marked: [6] });
+    expect(towers.shown).toEqual({ 5: ["stunned"], 6: ["marked"] });
+    towers.sync({ weakened: [5], slowed: [5], frozen: [5], stunned: [5], marked: [5] });
+    expect(towers.shown).toEqual({ 5: ["weakened", "stunned", "marked", "slowed", "frozen"] });
+    towers.sync({});
     expect(towers.shown).toEqual({});
     towers.destroy();
   });
 
   it("sits centred just above the bar, a tower-sized sticker", async () => {
     const towers = new TowerStatusIcons(() => ({ x: 100, y: 50 }), await towerTextures());
-    towers.sync([3]);
+    towers.sync({ weakened: [3] });
     const row = towers.root.children[0]!;
     const icon = row.children.find((child) => child.visible) as Sprite;
     expect(icon.x).toBe(100);
