@@ -101,8 +101,15 @@ describe("docker-compose.prod.yml's stop for the game server (B10-24)", () => {
   });
 
   test("a request held by Caddy through a stop at its deadline still has time for the new server to start", () => {
-    const held = Number(/lb_try_duration (\d+)s/.exec(caddyfile)?.[1]);
-    // The worst stop (24 s) and a slow start (15 s) fit inside what Caddy holds a request for.
-    expect(SHUTDOWN_DEADLINE_MS + 15_000).toBeLessThanOrEqual(held * 1000);
+    // The hold of each proxy to the game API (API and art names): the first lb_try_duration after it.
+    const holds = caddyfile
+      .split("reverse_proxy web:3001")
+      .slice(1)
+      .map((after) => Number(/lb_try_duration (\d+)s/.exec(after)?.[1]));
+    expect(holds.length).toBe(2);
+    for (const held of holds) {
+      // The worst stop (24 s) and the live gap before beta 10 (up to 24 s: migrations and the start) fit inside it.
+      expect(SHUTDOWN_DEADLINE_MS + 24_000).toBeLessThanOrEqual(held * 1000);
+    }
   });
 });

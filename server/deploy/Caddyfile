@@ -53,13 +53,16 @@
 			header_up CF-Connecting-IP {client_ip}
 			# A release restarts the game server (beta 10, owner's pick B+).
 			# While it is down, a request waits here, trying again every
-			# 250 ms for up to 45 s, instead of failing with a 502: players see
+			# 250 ms for up to 60 s, instead of failing with a 502: players see
 			# a pause, not an error. Caddy retries any request whose connection
 			# could not be made, a POST too, but it can only resend a body it
 			# kept: request_buffers keeps up to 2 MB, the server's own body
 			# limit (BODY_LIMIT, src/middleware/bodyLimits.ts). A bigger body
 			# (the picture routes) still fails during a restart.
-			lb_try_duration 45s
+			# 60 s: a stop takes about 3 s (24 s at the very worst,
+			# SHUTDOWN_DEADLINE_MS), and the live server was down 16-24 s at
+			# each release before beta 10 (the migrations and the start).
+			lb_try_duration 60s
 			lb_try_interval 250ms
 			request_buffers 2MB
 			# Caddy closes a connection to the game server after 60 s idle,
@@ -75,10 +78,11 @@
 			# Caddy then sends it nothing more and holds new requests (as
 			# above) until the next one answers 200. Without this, a request
 			# sent down a connection the stopping server was closing was lost
-			# (a 502). /connection is free and never logged.
+			# (a 502). /connection is free and never logged. A 503 counts at
+			# once; only a check unanswered for 5 s (a stalled server) does too.
 			health_uri /connection
 			health_interval 1s
-			health_timeout 2s
+			health_timeout 5s
 		}
 	}
 }
@@ -95,7 +99,7 @@
 		reverse_proxy web:3001 {
 			header_up CF-Connecting-IP {client_ip}
 			# Art asked for during a restart waits too (see API_DOMAIN above).
-			lb_try_duration 45s
+			lb_try_duration 60s
 			lb_try_interval 250ms
 			# Caddy closes idle connections first, and stops sending to a
 			# stopping server (see API_DOMAIN above).
@@ -104,7 +108,7 @@
 			}
 			health_uri /connection
 			health_interval 1s
-			health_timeout 2s
+			health_timeout 5s
 		}
 	}
 
