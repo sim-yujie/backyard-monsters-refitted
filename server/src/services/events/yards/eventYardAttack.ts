@@ -1,3 +1,4 @@
+import { LockMode } from "@mikro-orm/core";
 import { Save } from "../../../database/models/save.model.js";
 import type { User } from "../../../database/models/user.model.js";
 import { MapRoomVersion } from "../../../enums/MapRoom.js";
@@ -12,6 +13,8 @@ import { servedDefenderForces } from "../../base/combat/defenderForces.js";
 import { readRowlessCheckpoint } from "../../base/rowlessCheckpoint.js";
 import { surfaceArmyLevels } from "../../inferno/surfaceLevels.js";
 import { recordQuestEvents } from "../../quests/record.js";
+import { raidFighting } from "../../raids/raidLock.js";
+import { yardRaidInProgressErr } from "../../yard/yardErrors.js";
 import { catchUpArmiesForAttack } from "../../yard/armies.js";
 import { startEventYardSession } from "./eventYardSession.js";
 import { requireAttackableEventYard } from "./yardEventGate.js";
@@ -49,6 +52,15 @@ export const startEventYardAttack = async ({
   if (await readRowlessCheckpoint({ kind: "event", userid: user.userid, baseid })) throw lastAttackLandingErr();
 
   const target = await requireAttackableEventYard(postgres.em, user.userid, userSave, baseid, now);
+
+  // A wild monster raid or a wave being fought on the main yard holds it, as
+  // it holds every yard action (`raidLock.ts`): its army stays home until
+  // that fight is over (B10-01). Read afresh under the row's lock, not from
+  // the copy this request loaded.
+  const main = await postgres.em.transactional((tx) =>
+    tx.findOne(Save, { basesaveid: userSave.basesaveid }, { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true })
+  );
+  if (main && raidFighting(main, now)) throw yardRaidInProgressErr();
 
   // The main yard caught up and written, and what its housing holds kept in the
   // session (`entryHoused`), as a Map Room 1 attack does (no cell: main yard only).

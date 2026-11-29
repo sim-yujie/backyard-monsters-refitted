@@ -93,9 +93,19 @@ mock.module("../../base/combat/defenderForces.js", () => ({
 }));
 
 const { startEventYardAttack } = await import("./eventYardAttack.js");
-const { readEventYardSession } = await import("./eventYardSession.js");
+const { eventYardSessionKey, readEventYardSession } = await import("./eventYardSession.js");
 
 const user = () => ({ userid: ATTACKER, username: "raider", save: userSave });
+
+/** The refusal's reason, from a `ClientSafeError`. */
+const refusal = async (run: Promise<unknown>): Promise<string | undefined> => {
+  try {
+    await run;
+  } catch (err) {
+    return (err as { data?: { reason?: string } }).data?.reason ?? String(err);
+  }
+  throw new Error("expected a refusal");
+};
 
 beforeEach(() => {
   store.clear();
@@ -133,5 +143,21 @@ describe("an event yard attack's start", () => {
     infernoAcademy = null;
     const started = await startEventYardAttack({ user: user() as never, baseid: YARD });
     expect(started.attackerAcademy).toEqual({ C1: 3 });
+  });
+
+  test("is refused while a wild monster raid or a wave holds the player's yard, before anything is written (B10-01)", async () => {
+    // The fight lock as the raid's start wrote it, after this request had loaded its save.
+    mainRow = { ...userSave, aiattacks: { v: 2, fight: { id: "r_1", until: Math.floor(Date.now() / 1000) + 300 } } };
+
+    expect(await refusal(startEventYardAttack({ user: user() as never, baseid: YARD }))).toBe("raidInProgress");
+    expect(caughtUp).toBe(0);
+    expect(store.has(eventYardSessionKey(ATTACKER, YARD))).toBe(false);
+  });
+
+  test("a fight lock that has lapsed holds nothing: the attack starts", async () => {
+    mainRow = { ...userSave, aiattacks: { v: 2, fight: { id: "r_1", until: Math.floor(Date.now() / 1000) - 5 } } };
+    await startEventYardAttack({ user: user() as never, baseid: YARD });
+    expect(caughtUp).toBe(1);
+    expect(store.has(eventYardSessionKey(ATTACKER, YARD))).toBe(true);
   });
 });
