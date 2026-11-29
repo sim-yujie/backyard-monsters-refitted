@@ -11,6 +11,23 @@ import { Env } from "../../enums/Env.js";
 // Validate monster count from flinger
 type StatValue = number[] | string[];
 
+/** An object that is not an array or null. */
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** The payload's shape: a list of monsters, each with a string id, and a list of champions, each with a string type. */
+const wellFormed = (
+  attackData: NonNullable<AttackData>
+): attackData is Required<NonNullable<AttackData>> => {
+  const { monsters, champions } = attackData as Record<string, unknown>;
+  return (
+    Array.isArray(monsters) &&
+    Array.isArray(champions) &&
+    monsters.every((monster) => isRecord(monster) && typeof monster.id === "string") &&
+    champions.every((champion) => isRecord(champion) && typeof champion.type === "string")
+  );
+};
+
 /**
  * Validates the attack data sent by the client.
  * Ensures the structure is intact and all monster/champion stats match server-side definitions.
@@ -30,7 +47,10 @@ export const validateAttack = async (user: User, attackData: AttackData, mapVers
     throw loadFailureErr();
   }
 
-  if (!attackData.champions || !attackData.monsters) {
+  // Two lists of entries, each a monster id or a champion type in words: what
+  // every page sends (`buildAttackData`). Anything else is refused here, not
+  // left to throw further down (B10-33).
+  if (!wellFormed(attackData)) {
     const message = "Attack payload structure changed. Client modified.";
     await logAttackViolation(user, message);
     throw loadFailureErr();
@@ -42,7 +62,8 @@ export const validateAttack = async (user: User, attackData: AttackData, mapVers
     for (const monster of attackData.monsters) {
       const { id, stats } = monster;
 
-      if (!monsterStats[id]) {
+      // The table's own entries only: an id such as "toString" is no monster (B10-33).
+      if (!Object.hasOwn(monsterStats, id)) {
         const message = `Invalid monster ID: ${id}. Client modified.`;
         await logAttackViolation(user, message);
         throw loadFailureErr();
@@ -68,7 +89,7 @@ export const validateAttack = async (user: User, attackData: AttackData, mapVers
     for (const champion of attackData.champions) {
       const { type, stats } = champion;
 
-      if (!championStats[type]) {
+      if (!Object.hasOwn(championStats, type)) {
         const message = `Invalid champion type: ${type}. Client modified.`;
         await logAttackViolation(user, message);
         throw loadFailureErr();
