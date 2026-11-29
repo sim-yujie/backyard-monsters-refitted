@@ -121,6 +121,19 @@
  * blast (and the wild tribe Goo bonus step, outside the rules), but beta 10's
  * other changes move its battles, so 9.1's 90eed38ba0369a60 is not listed.
  *
+ * Its champion abilities (Monster Madness, `championAbilities.ts`,
+ * 27 Nov 2026) keep it empty too, though they move no stored battle: every live
+ * Gorgo, Drull and Fomor holds power level 1, which unlocks none of them, and
+ * the rage Fomor's power levels 2 and 3 gave, which they replace, was never
+ * held. But a page on the older rules would fling a champion with abilities
+ * without them while the server's replay used them, so such a page must
+ * reload, as in patch 8.7 above.
+ *
+ * The owner's balance picks (desk mm-balance, 28 Nov 2026: Bloodthirst 3-5%,
+ * Obsidian Hide in place of Pounce, Healing Mist a tenth on a champion) keep
+ * it empty for the same reason: they change only abilities no live champion
+ * holds yet.
+ *
  * Add the version a change replaces only when that change moves no battle.
  * A change that moves any battle result must empty this list.
  *

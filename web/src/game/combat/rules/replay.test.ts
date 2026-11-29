@@ -237,7 +237,10 @@ describe("golden replays", () => {
     ["champion-offensive", "6599382b177c1975"],
     ["champion-power", "603879c541246e9f"],
     ["empty-yard", "0541193f927361a1"],
-    ["fomor-both-sides", "2e45468e6aa2d3ec"],
+    // Its Fomors at power level 1 since the Monster Madness abilities (27 Nov
+    // 2026): the rage of power levels 2 and 3 went with them, so its 8.6
+    // digest at 3 and 2 is no longer reachable.
+    ["fomor-both-sides", "e113e11a83196e64"],
     ["korath-and-krallen", "3afbd2cc3dd8eeb2"],
     ["lab-abilities", "72ee79e3305014dd"],
     ["lab-split", "8c3715d727214039"],

@@ -67,3 +67,9 @@ __pycache__/
 *.pyc
 *.har
 *.pem
+
+# Monster Madness crystals scratch art and DB scripts (kept on disk, never committed; B10-14)
+shots/art2/
+shots/art3/
+shots/art4/
+shots/art5/

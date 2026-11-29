@@ -1,3 +1,5 @@
+import type {
+  TilingSprite} from "pixi.js";
 import { creepSkin } from "./monsterSkins";
 import { FrostAreaFx, auraEllipse } from "./frostAuraFx";
 import { FrostBakeFx, type FrostBakeHost, KRAMPUS_ABILITY_SET, KRAMPUS_AURA_SET } from "./frostBake/frostBakeFx";
@@ -57,10 +59,36 @@ import {
   type NumberMods,
   type Side,
 } from "./creepFx";
-import { FOMOR_ID } from "@/game/combat/rules/champions";
+import { DRULL_ID, FOMOR_ID } from "@/game/combat/rules/champions";
 import { DAVE_ID } from "@/game/combat/rules/specialMoves";
 import { BlastFx, type PunchyStrength } from "./blastFx";
 import { RingFx } from "./ringFx";
+import { AbilityBits } from "./abilityBits";
+import {
+  type Anchors,
+  type BodyPulse,
+  type HeldAt,
+  CHEST_POUND_SET,
+  PLANNED_ABILITIES,
+  PlanPlayer,
+  bodyPulseOf,
+  casterAnchors,
+  chestPoundAtlas,
+  pulseScale,
+} from "./chestPoundFx";
+import {
+  ABILITY_LOOKS,
+  AbilityPainter,
+  BubbleFx,
+  StoneFx,
+  TauntFx,
+  TrailFx,
+  abilityStateTint,
+  type BubbleAt,
+  type CreepPlace,
+  type StoneAt,
+  type TauntAt,
+} from "./abilityFx";
 import {
   BANDITO_PUNCHY,
   QUAKE_PUNCHY,
@@ -323,6 +351,9 @@ export const groundWorld = (ix: number, iy: number, origin: Point): Point => ({
  */
 export const abilityTint = (creep: CreepSnapshot | null): number => {
   if (!creep) return 0xffffff;
+  // Gorgo's stone, Acid Spit's green, a stun's daze (Monster Madness abilities).
+  const state = abilityStateTint(creep);
+  if (state !== null) return state;
   if (creep.burning) return 0xffb070;
   if (creep.enraged || creep.puttied) return 0xff9cff;
   if (creep.lootBoosted) return 0xa8ff80;
@@ -685,6 +716,8 @@ export interface AttackBattleLayerOptions {
   readonly siegeArt?: SiegeArt;
   /** The towers' shot sheet; a test hands in its own. */
   readonly shotSheet?: (url: string) => Promise<Texture>;
+  /** The champion abilities' painted sheet (`abilityBits.ts`); a test hands in its own. */
+  readonly abilitySheet?: (url: string) => Promise<Texture>;
   /** The bomb rain's randomness; `Math.random` unless a test fixes it. */
   readonly random?: () => number;
   /** Wall-clock milliseconds, for the rain after the end; `performance.now` unless a test fixes it. */
@@ -752,6 +785,10 @@ interface CreepView {
   dirtTick: number;
   /** Its dig/arise sound, which waits for the state to hold (`settleBurrow`). */
   burrowSound: BurrowSound;
+  /** The tick its health last rose (Drull's Bloodthirst draws its blood off it). */
+  healTick: number;
+  /** Gorgo's stone surface over his body while Stone Skin lasts, masked to his shape. */
+  stoneCoat: { readonly root: Container; readonly tiles: TilingSprite; readonly mask: Sprite } | null;
 }
 
 type DeathEvent = Extract<BattleVisualEvent, { kind: "death" }>;
@@ -918,6 +955,35 @@ export class AttackBattleLayer {
   private readonly buildingBars: BuildingBars;
   /** The towers' stickers over their bars: "weakened" by an Octo-ooze (owner, beta 6). */
   private readonly towerStatus: TowerStatusIcons;
+  /** Fomor's Bubbles round the creeps that have one (Monster Madness abilities). */
+  private readonly bubbleFx = new BubbleFx();
+  private readonly stoneFx = new StoneFx();
+  private readonly tauntFx = new TauntFx();
+  private readonly trailFx = new TrailFx();
+  /** The abilities' painted pieces (owner, desk card mm-abilities2): over the creeps, and the ground's under them. */
+  private readonly abilityAir = new Container();
+  private readonly abilityBits: AbilityBits;
+  private readonly painter: AbilityPainter;
+  /** Codex's Chest Pound (`chestPoundFx.ts`): its own sheet and its plan's player. */
+  private readonly planBits: AbilityBits;
+  private readonly planPlayer: PlanPlayer;
+  /** Gorgo's squash from the plan's `body`, by creep. */
+  private readonly bodyPulses = new Map<number, BodyPulse>();
+  /** The towers Chest Pound holds, by tower, for the plan's `on_each` and `held`. */
+  private readonly planHolds = new Map<number, { since: number; by: number; ended: number; seen: boolean }>();
+  /** Chest Pound's reach (the circle's drawn width) by Gorgo, for the plan's "reach" sizes. */
+  private readonly planReach = new Map<number, number>();
+  /** Plan shakes that start a moment after the pound. */
+  private readonly pendingShakes: { tick: number; amp: number; life: number }[] = [];
+  /** Who was in Stone Skin or a Bubble last frame, to crumble or pop it when it ends. */
+  private readonly wasStone = new Set<number>();
+  private readonly wasBubbled = new Set<number>();
+  /** Gorgo's Stone Skin greys his body: a colour-matrix filter per creep, while it lasts. */
+  private readonly stoneFilters = new Map<number, ColorMatrixFilter>();
+  /** The tick of each champion's last ability word and how many went off on it. */
+  private readonly abilityWords = new Map<number, { tick: number; count: number }>();
+  /** A tower's top middle in world px, for a Chest Pound's line; null for one not drawn. */
+  private readonly towerTop: (id: number) => Point | null;
   private readonly traps = new TrapReveal();
   private readonly bursts: Burst[] = [];
   private readonly scorches: Graphics[] = [];
@@ -1009,6 +1075,24 @@ export class AttackBattleLayer {
     this.classic = options.classic ?? classicLook();
     this.juice = this.classic ? "off" : (options.juice ?? juiceLevel());
     this.effectsLow = (options.effectsQuality ?? effectsQuality()) === "low";
+    this.abilityAir.eventMode = "none";
+    this.abilityBits = new AbilityBits(
+      { air: this.abilityAir, ground: () => this.debrisLayer() },
+      this.classic,
+      this.effectsLow || this.juice === "reduced",
+      ...(options.abilitySheet ? [options.abilitySheet] : []),
+    );
+    this.painter = new AbilityPainter(this.abilityBits, this.classic);
+    this.planBits = new AbilityBits(
+      { air: this.abilityAir, ground: () => this.debrisLayer() },
+      this.classic,
+      this.effectsLow || this.juice === "reduced",
+      options.abilitySheet,
+      chestPoundAtlas(),
+    );
+    this.planPlayer = new PlanPlayer(CHEST_POUND_SET, this.planBits, this.classic);
+    // Fetched at once (one small sheet): a Gorgo can pound soon after he lands.
+    this.planBits.preload();
 
     for (const building of options.yard.buildings) {
       if (building.maxHp !== null && building.maxHp > 0) {
@@ -1153,7 +1237,16 @@ export class AttackBattleLayer {
         ? { x: origin.x + BAR_OFFSET.x + BAR_WIDTH / 2, y: origin.y + BAR_OFFSET.y }
         : null;
     });
+    this.towerTop = (id) => {
+      const origin = this.host.centreOf(id) ? originOf.get(id) : undefined;
+      return origin ? { x: origin.x + BAR_OFFSET.x + BAR_WIDTH / 2, y: origin.y + BAR_OFFSET.y + 18 } : null;
+    };
     this.effects.addChild(this.towerStatus.root);
+    this.effects.addChild(this.trailFx.root);
+    this.effects.addChild(this.tauntFx.root);
+    this.effects.addChild(this.bubbleFx.root);
+    this.effects.addChild(this.stoneFx.root);
+    this.effects.addChild(this.abilityAir);
     // The blast over the bars; the splats it leaves come after, over it.
     this.effects.addChild(this.blastAir);
 
@@ -1223,6 +1316,9 @@ export class AttackBattleLayer {
     const tick = battle.tick;
     // The effects' clock: the battle's, and after the end the wall's.
     const shown = this.shownTick(tick);
+    // The abilities' held pieces (a bubble, a target mark) are laid again each frame.
+    this.abilityBits.begin();
+    this.planBits.begin();
 
     if (!this.settled) {
       // Creeps the engine still has first, then this frame's events, and only
@@ -1262,11 +1358,18 @@ export class AttackBattleLayer {
     this.siegeFx.update(siege, shown);
     this.lootFx.update(shown);
     this.showBombNumbers(shown);
+    const marks = battle.abilityMarks?.();
     // Krampus's aura is a faint mist round him (frostAura below; owner, 28 Nov 2026:
     // "similar to Fomor's 'mist'"), with no mark on the towers it blinds;
     // a tower his blow froze wears the ice cube and an icy tint till it thaws.
     const frozen = battle.frozenTowers?.() ?? [];
-    this.towerStatus.sync(battle.weakenedTowers(), battle.chilledTowers?.() ?? [], frozen);
+    this.towerStatus.sync({
+      weakened: battle.weakenedTowers(),
+      slowed: battle.chilledTowers?.() ?? [],
+      frozen,
+      stunned: marks?.stunned ?? [],
+      marked: marks?.marked ?? [],
+    });
     this.syncFrozenTowers(frozen);
     if (this.frostBake) {
       for (const view of this.views.values()) {
@@ -1277,6 +1380,17 @@ export class AttackBattleLayer {
       this.frostBake.update(shown);
     }
     this.frostAura?.update(shown);
+    this.drawTaunts(marks?.taunted ?? [], shown);
+    this.drawTowerMarks(marks?.stunned ?? [], marks?.marked ?? [], shown);
+    this.trailFx.update(shown);
+    this.abilityBits.update(shown);
+    this.planBits.update(shown);
+    for (let index = this.pendingShakes.length - 1; index >= 0; index -= 1) {
+      const shake = this.pendingShakes[index]!;
+      if (shake.tick > shown) continue;
+      this.blastFx.jolt(shake.tick, shake.amp, shake.life);
+      this.pendingShakes.splice(index, 1);
+    }
 
     if (this.damageDirty) {
       this.damageDirty = false;
@@ -1548,6 +1662,14 @@ export class AttackBattleLayer {
     this.towerFx.destroy();
     this.buildingBars.destroy();
     this.towerStatus.destroy();
+    this.bubbleFx.destroy();
+    this.stoneFx.destroy();
+    this.tauntFx.destroy();
+    this.trailFx.destroy();
+    this.abilityBits.destroy();
+    this.planBits.destroy();
+    for (const filter of this.stoneFilters.values()) filter.destroy();
+    this.stoneFilters.clear();
     for (const burst of this.bursts) burst.ring.destroy();
     this.bursts.length = 0;
     for (const scorch of this.scorches) scorch.destroy();
@@ -1778,6 +1900,8 @@ export class AttackBattleLayer {
       bounds.yardHeight / 2,
     );
     this.departed.add(view.id);
+    // Walking off, it is only walking: the stone surface (painted per frame for live views) goes.
+    if (view.stoneCoat) view.stoneCoat.root.visible = false;
     this.leavers.set(view.id, { view, plan });
     this.walkOffUntil = Math.max(this.walkOffUntil, shown + WALK_OFF_TICKS + WALK_OFF_PAUSE_TICKS);
     // Whatever it was doing, it is only walking now: no hurt tint, no badges.
@@ -1827,7 +1951,22 @@ export class AttackBattleLayer {
 
   /** Bars and hurt tints, once this frame's bullets have landed. */
   private paintCreeps(tick: number): void {
+    const bubbles: BubbleAt[] = [];
+    const stones: StoneAt[] = [];
+    const painted = this.painter.ready;
     for (const view of this.views.values()) {
+      const shield = view.snapshot?.shield ?? 0;
+      const alive = !this.died.has(view.id);
+      const stone = view.snapshot?.stone === true && alive;
+      if (painted) {
+        this.paintAbilityStates(view, tick, shield > 0 && alive, stone);
+        // Low effects draw no stone surface: the cracks over the grey stand in for it.
+        if (stone && this.abilityBits.lowEffects) stones.push({ id: view.id, x: view.lastX, y: view.lastY, top: view.top });
+      } else {
+        if (shield > 0 && alive) bubbles.push({ x: view.lastX, y: view.lastY, top: view.top, shield });
+        if (stone) stones.push({ id: view.id, x: view.lastX, y: view.lastY, top: view.top });
+      }
+      this.paintStone(view, stone);
       const bar = view.snapshot?.champion ? CHAMPION_BAR : BAR;
       view.barFront.width = Math.max(0, bar.width * this.shownFraction(view));
       view.body.tint =
@@ -1840,6 +1979,201 @@ export class AttackBattleLayer {
       this.paintGlint(view, tick);
       this.paintZombie(view, tick);
     }
+    this.bubbleFx.draw(bubbles);
+    this.stoneFx.draw(stones);
+  }
+
+  /**
+   * The states the abilities leave on a creep, painted (owner, desk card
+   * mm-abilities2): Gorgo's stone surface and its crumbling, a Bubble and its
+   * pop, a stunned creep's stars, an acid-marked one's drips.
+   */
+  private paintAbilityStates(view: CreepView, tick: number, bubbled: boolean, stone: boolean): void {
+    const id = view.id;
+    const snapshot = view.snapshot;
+    const marked = snapshot?.stunned || snapshot?.marked;
+    if (!bubbled && !stone && !marked && !this.wasStone.has(id) && !this.wasBubbled.has(id)) {
+      if (view.stoneCoat) view.stoneCoat.root.visible = false;
+      return;
+    }
+    const place = this.placeOf(id);
+    this.paintStoneCoat(view, stone && place !== null);
+    if (stone) this.wasStone.add(id);
+    else if (this.wasStone.delete(id) && place) this.painter.stoneCrumble(tick, place, tick * 13 + id);
+    if (!place) return;
+    if (bubbled) {
+      this.wasBubbled.add(id);
+      this.painter.bubbleOn(tick, place, id);
+    } else if (this.wasBubbled.delete(id)) {
+      this.painter.bubblePop(tick, place);
+    }
+    if (snapshot?.stunned) this.painter.dizzy(tick, { x: place.x, y: place.top - 4 }, id);
+    if (snapshot?.marked) this.painter.acidOn(tick, { x: place.mid.x, y: place.mid.y - 6 }, id);
+  }
+
+  /**
+   * Gorgo's stone surface while Stone Skin lasts: the painted stone repeated
+   * over his body, cut to his shape by his own picture as a mask, over the
+   * grey. Low effects keep just the grey.
+   */
+  private paintStoneCoat(view: CreepView, on: boolean): void {
+    if (!on || this.abilityBits.lowEffects || !view.sheet) {
+      if (view.stoneCoat) view.stoneCoat.root.visible = false;
+      return;
+    }
+    let coat = view.stoneCoat;
+    if (!coat) {
+      const tiles = this.abilityBits.stoneTiles();
+      if (!tiles) return;
+      const mask = new Sprite(view.body.texture);
+      mask.eventMode = "none";
+      const root = new Container();
+      root.eventMode = "none";
+      root.addChild(mask, tiles);
+      tiles.mask = mask;
+      tiles.alpha = this.classic ? 0.55 : 0.65;
+      this.depth.addChild(root);
+      coat = { root, tiles, mask };
+      view.stoneCoat = coat;
+    }
+    const body = view.body;
+    coat.mask.texture = body.texture;
+    coat.mask.anchor.copyFrom(body.anchor);
+    coat.mask.position.copyFrom(body.position);
+    coat.mask.scale.copyFrom(body.scale);
+    const width = body.texture.width * Math.abs(body.scale.x);
+    const height = body.texture.height * Math.abs(body.scale.y);
+    coat.tiles.position.set(Math.min(body.x, body.x + body.texture.width * body.scale.x), body.y);
+    coat.tiles.width = width;
+    coat.tiles.height = height;
+    // The stone stays put on him as he moves: its repeat follows his body.
+    coat.tiles.tileScale.set(0.32);
+    coat.root.zIndex = body.zIndex + 0.4;
+    coat.root.alpha = body.alpha;
+    coat.root.visible = body.visible;
+  }
+
+  /**
+   * Gorgo's Stone Skin (lead's vet, 27 Nov 2026): his body goes grey while it
+   * lasts, a colour-matrix filter as a zombie's, and back to colour after.
+   */
+  private paintStone(view: CreepView, stone: boolean): void {
+    const filter = this.stoneFilters.get(view.id);
+    if (stone && !filter && !this.zombieFilters.has(view.id)) {
+      const grey = new ColorMatrixFilter();
+      grey.matrix = saturationMatrix(0.08);
+      this.stoneFilters.set(view.id, grey);
+      view.body.filters = [grey];
+    } else if (!stone && filter) {
+      view.body.filters = null;
+      filter.destroy();
+      this.stoneFilters.delete(view.id);
+    }
+  }
+
+  /**
+   * Chest Pound's holds: Codex's mark over each held tower once its sheet is
+   * in; until then (or if it never loads), today's painted beads, or a line
+   * from each tower to its Gorgo.
+   */
+  private drawTaunts(taunted: readonly { readonly tower: number; readonly by: number }[], tick: number): void {
+    if (this.planPlayer.ready) {
+      this.drawPlanHolds(taunted, tick);
+      this.tauntFx.draw([], tick);
+      return;
+    }
+    const lines: TauntAt[] = [];
+    const painted = this.painter.ready;
+    for (const { tower, by } of taunted) {
+      const from = this.towerTop(tower);
+      const gorgo = this.views.get(by);
+      if (!from || !gorgo || this.died.has(by)) continue;
+      const to = { x: gorgo.lastX, y: (gorgo.lastY + gorgo.top) / 2 };
+      if (painted) this.painter.taunt(tick, { x: from.x, y: from.y - 10 }, to, tower);
+      else lines.push({ from, to });
+    }
+    this.tauntFx.draw(lines, tick);
+  }
+
+  /** Codex's Chest Pound holds: `on_each` as a tower is caught, `held` while it is. */
+  private drawPlanHolds(taunted: readonly { readonly tower: number; readonly by: number }[], tick: number): void {
+    const player = this.planPlayer;
+    const plan = player.plan("chestPound");
+    for (const hold of this.planHolds.values()) hold.seen = false;
+    for (const { tower, by } of taunted) {
+      // A fallen Gorgo holds nothing: his marks fade as a hold that ended (B10-16).
+      if (this.died.has(by)) continue;
+      const known = this.planHolds.get(tower);
+      if (known && known.ended < 0) {
+        known.seen = true;
+        continue;
+      }
+      this.planHolds.set(tower, { since: tick, by, ended: -1, seen: true });
+      const anchors = this.towerAnchors(tower, by);
+      if (anchors && plan) player.play(tick, plan.on_each, anchors, this.planReach.get(by) ?? 500, tick * 13 + tower);
+    }
+    const holds: HeldAt[] = [];
+    for (const [tower, hold] of this.planHolds) {
+      if (!hold.seen && hold.ended < 0) hold.ended = tick;
+      const ended = hold.ended < 0 ? -1 : tick - hold.ended;
+      if (ended > 40) {
+        this.planHolds.delete(tower);
+        continue;
+      }
+      const anchors = this.towerAnchors(tower, hold.by);
+      if (anchors) holds.push({ key: tower, since: hold.since, ended, anchors });
+    }
+    if (plan) player.held(tick, plan.held, holds, 500);
+  }
+
+  /** A held tower's anchors for the plan: its middle and top, and its Gorgo. */
+  private towerAnchors(tower: number, by: number): Anchors | null {
+    const top = this.towerTop(tower);
+    const middle = this.host.centreOf(tower);
+    if (!top || !middle) return null;
+    const gorgo = () => this.placeOf(by);
+    const place = gorgo();
+    const caster = place ? casterAnchors(place, gorgo) : {};
+    return {
+      ...caster,
+      tower: { at: { x: middle.x, y: middle.y - 20 }, follow: null },
+      tower_top: { at: { x: top.x, y: top.y - 10 }, follow: null },
+    };
+  }
+
+  /** Chest Pound went off: Codex's pieces, shake and squash (the word stays). */
+  private playPlan(event: Extract<BattleVisualEvent, { kind: "ability" }>, ground: Point): void {
+    const player = this.planPlayer;
+    const plan = player.plan(event.ability);
+    if (!plan) return;
+    const id = event.creepId;
+    const follow = () => this.placeOf(id);
+    const place = follow() ?? { ...ground, top: ground.y - BODY_HEIGHT, mid: { x: ground.x, y: ground.y - BODY_HEIGHT / 2 } };
+    // "reach" in a plan: the circle's diameter, as a piece's visible width (`PlanPlayer.fitted`).
+    const reach = event.radius > 0 ? event.radius * 2 : 500;
+    this.planReach.set(id, reach);
+    player.play(event.tick, plan.pieces, casterAnchors(place, follow), reach, event.tick * 31 + id);
+    if (plan.shake && !this.classic) {
+      const start = Math.round(((plan.shake.start_ms ?? 0) * 80) / 1000);
+      const life = Math.max(1, Math.round(((plan.shake.duration_ms ?? 200) * 80) / 1000));
+      const amp = Math.min(6, plan.shake.strength_px ?? 3);
+      if (start <= 0) this.blastFx.jolt(event.tick, amp, life);
+      else this.pendingShakes.push({ tick: event.tick + start, amp, life });
+    }
+    const pulse = bodyPulseOf(event.tick, plan.body);
+    if (pulse) this.bodyPulses.set(id, pulse);
+  }
+
+  /** The plan's squash on a creep's body at `tick`, or none. */
+  private pulseOn(id: number, tick: number): { x: number; y: number } {
+    const pulse = this.bodyPulses.get(id);
+    if (!pulse || this.reducedMotion) return { x: 1, y: 1 };
+    const scale = pulseScale(pulse, tick);
+    if (!scale) {
+      this.bodyPulses.delete(id);
+      return { x: 1, y: 1 };
+    }
+    return scale;
   }
 
   /**
@@ -2007,6 +2341,8 @@ export class AttackBattleLayer {
       burrowed: false,
       surfaceTick: Number.NEGATIVE_INFINITY,
       dirtTick: 0,
+      healTick: Number.NEGATIVE_INFINITY,
+      stoneCoat: null,
       burrowSound: freshBurrowSound(),
     };
   }
@@ -2021,6 +2357,16 @@ export class AttackBattleLayer {
       this.zombieFilters.delete(view.id);
     }
     this.risen.delete(view.id);
+    const stone = this.stoneFilters.get(view.id);
+    if (stone) {
+      view.body.filters = null;
+      stone.destroy();
+      this.stoneFilters.delete(view.id);
+    }
+    if (view.stoneCoat) view.stoneCoat.root.visible = false;
+    this.wasStone.delete(view.id);
+    this.wasBubbled.delete(view.id);
+    view.healTick = Number.NEGATIVE_INFINITY;
     view.barBack.visible = false;
     view.barFront.visible = false;
     view.status.hide();
@@ -2040,6 +2386,11 @@ export class AttackBattleLayer {
   private dispose(view: CreepView): void {
     this.depth.removeChild(view.body);
     view.body.destroy();
+    if (view.stoneCoat) {
+      this.depth.removeChild(view.stoneCoat.root);
+      view.stoneCoat.root.destroy({ children: true });
+      view.stoneCoat = null;
+    }
     if (view.glint) {
       this.depth.removeChild(view.glint);
       view.glint.destroy();
@@ -2085,6 +2436,7 @@ export class AttackBattleLayer {
         const gained = creep.hp - view.lastHp;
         const over = { x: ground.x, y: view.top - 6 };
         this.fx.number(tick, `creep:${creep.id}`, creep.id, gained, over, "heal");
+        view.healTick = tick;
       }
       view.lastHp = creep.hp;
       this.tunnel(view, creep, ground, tick);
@@ -2163,9 +2515,10 @@ export class AttackBattleLayer {
         }
         // A Slimeattikus's Lab "Split" copy is drawn smaller, about its feet.
         const shrink = creep.splitCopy ? SPLIT_COPY_SCALE : 1;
+        const pulse = this.bodyPulses.size > 0 ? this.pulseOn(creep.id, tick) : { x: 1, y: 1 };
         const baked = this.frostBake?.bodyAt(view.id, tick);
-        const scaleX = squash.x * flat.x * shrink * (baked?.x ?? 1);
-        const scaleY = squash.y * flat.y * shrink * (baked?.y ?? 1);
+        const scaleX = squash.x * flat.x * shrink * pulse.x * (baked?.x ?? 1);
+        const scaleY = squash.y * flat.y * shrink * pulse.y * (baked?.y ?? 1);
         body.scale.set(scaleX, scaleY);
         view.baseTint = 0xffffff;
         // Whole pixels, as Flash drew them (`MonsterBase.as:613-616`): a cell
@@ -2310,6 +2663,18 @@ export class AttackBattleLayer {
       target = { x: at.x, y: at.y - aimLift(other?.snapshot) };
     }
     if (!target) target = groundWorld(event.targetIx, event.targetIy, this.origin);
+    // Drull's Bloodthirst: the blow healed him, so blood flies off what he bit into him.
+    if (
+      view &&
+      monsterId === DRULL_ID &&
+      view.snapshot?.champion &&
+      view.healTick >= event.tick &&
+      view.healTick - event.tick <= 4 &&
+      this.painter.ready
+    ) {
+      const id = event.creepId;
+      this.painter.bloodthirst(event.tick, target, () => this.placeOf(id), event.tick * 31 + id);
+    }
 
     if (projectile) {
       const altitude = event.flying ? flyerAltitude(monsterId) : 0;
@@ -2429,6 +2794,7 @@ export class AttackBattleLayer {
   private letGo(view: CreepView, tick: number): void {
     if (tick - view.struckTick <= FELLED_AFTER_TICKS && view.snapshot) {
       view.felledTick = view.struckTick;
+      if (view.stoneCoat) view.stoneCoat.root.visible = false;
       this.felled.set(view.id, view);
       return;
     }
@@ -2768,6 +3134,10 @@ export class AttackBattleLayer {
       );
       return;
     }
+    if (event.kind === "ability") {
+      this.onAbility(event);
+      return;
+    }
     if (event.kind === "quake") {
       const at = groundWorld(event.ix, event.iy, this.origin);
       if (this.frostBake && !this.frostBake.failed && this.views.get(event.creepId)?.monsterId === KRAMPUS_ID) {
@@ -2966,6 +3336,155 @@ export class AttackBattleLayer {
       }
     }
     this.splats.push({ tick, at, radius, disc, gibs });
+  }
+
+  /**
+   * One of Gorgo's, Drull's or Fomor's abilities went off (Monster Madness,
+   * `abilityFx.ts`): rings in its colour round the champion to its reach and
+   * where it landed, its word over the champion, and a punchy blast for the
+   * heavy ones.
+   */
+  private onAbility(event: Extract<BattleVisualEvent, { kind: "ability" }>): void {
+    const look = ABILITY_LOOKS[event.ability];
+    const view = this.views.get(event.creepId);
+    const ground = view ? { x: view.lastX, y: view.lastY } : groundWorld(event.ix, event.iy, this.origin);
+    const to =
+      event.toIx !== undefined && event.toIy !== undefined
+        ? groundWorld(event.toIx, event.toIy, this.origin)
+        : null;
+    const planned = PLANNED_ABILITIES.includes(event.ability) && this.planPlayer.ready;
+    if (planned) {
+      // Codex's Chest Pound (owner, 28 Nov 2026, after the mm-anim bake-off).
+      this.playPlan(event, ground);
+    } else if (this.painter.ready) {
+      // The painted look (owner, desk card mm-abilities2, 28 Nov 2026).
+      const id = event.creepId;
+      const place = this.placeOf(id) ?? { ...ground, top: ground.y - BODY_HEIGHT, mid: { x: ground.x, y: ground.y - BODY_HEIGHT / 2 } };
+      const landing = to ? this.landingOf(event, to) : null;
+      this.painter.cast(event.tick, event.ability, place, () => this.placeOf(id), event.radius, landing, event.tick * 31 + id);
+      if (event.ability === "healingMist") this.healedBy(event, ground);
+    } else {
+      if (event.radius > 0) this.spawnRing(event.tick, ground, event.radius, look.colour);
+      if (to && look.landRing > 0) this.spawnRing(event.tick, to, look.landRing, look.colour);
+      if (look.castRing > 0) this.spawnRing(event.tick, ground, look.castRing, look.colour);
+      const middle = { x: ground.x, y: ((view?.top ?? ground.y - BODY_HEIGHT) + ground.y) / 2 };
+      if (to && look.beam) this.trailFx.beam(event.tick, middle, { x: to.x, y: to.y - 14 }, look.colour);
+      if (event.ability === "healingMist") this.mistOver(event, ground, look.colour);
+    }
+    if (look.punchy && !planned) {
+      // The painted dust and shockwave stand in for the blast's own ring: its flash stays, and the shake.
+      const painted = this.painter.ready;
+      this.punchy(event.tick, ground, Math.max(40, event.radius * 0.6), painted ? "flash" : look.punchy);
+      if (painted && look.punchy === "full" && !this.classic) this.blastFx.jolt(event.tick, 5, 24);
+    }
+    if (!look.word) return;
+    // Two going off on one tick (Fomor's mist and spit) stack, not overlap.
+    const last = this.abilityWords.get(event.creepId);
+    const stacked = last && last.tick === event.tick ? last.count : 0;
+    this.abilityWords.set(event.creepId, { tick: event.tick, count: stacked + 1 });
+    const at = { x: ground.x, y: (view?.top ?? ground.y - BODY_HEIGHT) - 14 - stacked * 16 };
+    this.fx.word(event.tick, `ability:${event.creepId}:${stacked}`, event.creepId, look.word, at);
+  }
+
+  /** Where creep `id` is drawn now (feet, top, body's middle), or null once it is gone. */
+  private placeOf(id: number): CreepPlace | null {
+    const view = this.views.get(id);
+    if (!view || this.died.has(id) || !view.body.visible) return null;
+    const body = view.body;
+    const width = body.texture.width * body.scale.x;
+    const height = body.texture.height * body.scale.y;
+    const mid = view.sheet
+      ? { x: body.x + width / 2, y: body.y + height / 2 }
+      : { x: view.lastX, y: (view.top + view.lastY) / 2 };
+    return { x: view.lastX, y: view.lastY, top: view.top, mid };
+  }
+
+  /**
+   * Where a Bubble, an Acid Spit or a Twin Bite lands: the creep standing
+   * there, followed as it moves, or the building's middle.
+   */
+  private landingOf(
+    event: Extract<BattleVisualEvent, { kind: "ability" }>,
+    to: Point,
+  ): { readonly at: Point; readonly follow: (() => Point | null) | null } {
+    let best: CreepView | null = null;
+    let near = 30 * 30;
+    // A Bubble lands on Fomor's side, a spit or a bite on the other.
+    const ownSide = event.ability === "bubble";
+    for (const view of this.views.values()) {
+      if (view.id === event.creepId || this.died.has(view.id) || !view.body.visible) continue;
+      if (!view.snapshot || (view.snapshot.friendly === event.friendly) !== ownSide) continue;
+      const dx = view.lastX - to.x;
+      const dy = view.lastY - to.y;
+      if (dx * dx + dy * dy < near) {
+        near = dx * dx + dy * dy;
+        best = view;
+      }
+    }
+    if (best) {
+      const id = best.id;
+      const at = this.placeOf(id)?.mid ?? to;
+      return { at, follow: () => this.placeOf(id)?.mid ?? null };
+    }
+    // A building: the middle of the nearest one, a little up its picture.
+    let centre: Point | null = null;
+    let closest = 90 * 90;
+    for (const building of this.yard.buildings) {
+      const middle = this.host.centreOf(building.id);
+      if (!middle) continue;
+      const dx = middle.x - to.x;
+      const dy = middle.y - to.y;
+      if (dx * dx + dy * dy < closest) {
+        closest = dx * dx + dy * dy;
+        centre = middle;
+      }
+    }
+    return { at: centre ? { x: centre.x, y: centre.y - 20 } : { x: to.x, y: to.y - 20 }, follow: null };
+  }
+
+  /** Healing Mist: green crosses rise off each of Fomor's side inside its ring. */
+  private healedBy(event: Extract<BattleVisualEvent, { kind: "ability" }>, ground: Point): void {
+    if (event.radius <= 0) return;
+    for (const view of this.views.values()) {
+      const snapshot = view.snapshot;
+      if (!snapshot || view.id === event.creepId || this.died.has(view.id)) continue;
+      if (snapshot.friendly !== event.friendly || snapshot.hp >= snapshot.maxHp) continue;
+      const dx = (view.lastX - ground.x) / event.radius;
+      const dy = (view.lastY - ground.y) / (event.radius / 2);
+      if (dx * dx + dy * dy > 1) continue;
+      const id = view.id;
+      this.painter.healOn(event.tick, () => this.placeOf(id), event.tick * 17 + id);
+    }
+  }
+
+  /** The towers Ground Slam stuns and the buildings Acid Spit marks: dizzy stars, dripping acid. */
+  private drawTowerMarks(stunned: readonly number[], marked: readonly number[], tick: number): void {
+    if (!this.painter.ready) return;
+    for (const id of stunned) {
+      const top = this.towerTop(id);
+      if (top) this.painter.dizzy(tick, { x: top.x, y: top.y - 8 }, id);
+    }
+    for (const id of marked) {
+      const centre = this.host.centreOf(id);
+      if (centre) this.painter.acidOn(tick, { x: centre.x, y: centre.y - 24 }, id);
+    }
+  }
+
+  /**
+   * Healing Mist (lead's vet, 27 Nov 2026): a green haze over its ring, and a
+   * small green ring at the feet of each of Fomor's side inside it.
+   */
+  private mistOver(event: Extract<BattleVisualEvent, { kind: "ability" }>, ground: Point, colour: number): void {
+    this.trailFx.mist(event.tick, ground, event.radius, colour);
+    if (event.radius <= 0) return;
+    for (const view of this.views.values()) {
+      const snapshot = view.snapshot;
+      if (!snapshot || view.id === event.creepId || this.died.has(view.id)) continue;
+      if (snapshot.friendly !== event.friendly) continue;
+      const dx = (view.lastX - ground.x) / event.radius;
+      const dy = (view.lastY - ground.y) / (event.radius / 2);
+      if (dx * dx + dy * dy <= 1) this.spawnRing(event.tick, { x: view.lastX, y: view.lastY }, 16, colour);
+    }
   }
 
   /**

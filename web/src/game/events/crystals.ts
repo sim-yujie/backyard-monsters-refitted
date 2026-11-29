@@ -1,0 +1,154 @@
+import type { ChampionAbilityId } from "@/game/combat/rules";
+
+/**
+ * Monster Madness crystals on the page (owner's grilling, 27 Nov 2026): a
+ * clear of a run pays a crystal; one spent on Gorgo, Drull, Fomor or Korath
+ * unlocks his next ability. The server keeps them in the yard's `rewards`
+ * (`server/src/services/events/championCrystals.ts`), which `/base/load`
+ * carries and the crystal and ladder routes hand back; this reads them the
+ * same way and holds the words the windows show.
+ */
+
+/** Gorgo, Drull, Fomor and Korath: the champions a crystal can be spent on. */
+export const CRYSTAL_CHAMPION_TYPES: readonly number[] = [1, 2, 3, 4];
+
+/** Abilities each champion can unlock. */
+export const ABILITIES_PER_CHAMPION = 3;
+
+/** Korath's type, whose abilities are his Flash powers. */
+const KORATH_TYPE = 4;
+
+/**
+ * The champion of type `t` the player owns, for crystals (owner, 29 Nov 2026:
+ * a crystal goes only on a champion the player owns): one in the cage
+ * (status 0) or frozen in the Chamber (status 1). A juiced one (2) is not
+ * owned. The server's `ownsChampion` (`services/events/championCrystals.ts`)
+ * is the same rule.
+ */
+export const ownedEntry = <T extends { readonly t?: unknown; readonly status?: unknown }>(
+  champions: readonly T[] | null | undefined,
+  t: number,
+): T | null =>
+  (champions ?? []).find((one) => {
+    const status = Number(one.status ?? 0);
+    return Number(one.t) === t && (status === 0 || status === 1);
+  }) ?? null;
+
+/**
+ * What a load's `crystalspaid` (clears paid because their claims closed
+ * unclaimed) gives the "Crystal earned" pop-up: the crystals in all, and how
+ * many the player holds after the last; null when nothing was paid.
+ */
+export const crystalsPaidOnLoad = (
+  paid: readonly { readonly count: number; readonly held: number }[] | null | undefined,
+): { count: number; held: number } | null => {
+  const list = (paid ?? []).filter((one) => Number(one.count) > 0);
+  const last = list.at(-1);
+  if (!last) return null;
+  return { count: list.reduce((sum, one) => sum + Number(one.count), 0), held: Number(last.held) || 0 };
+};
+
+/**
+ * Whether a crystal has somewhere to go now (owner, 29 Nov 2026): a
+ * champion the player owns ({@link ownedEntry}) with an ability still
+ * locked, at the level that ability needs ({@link ABILITY_LEVELS}). When
+ * none can take one, the windows say the crystals are saved rather than
+ * offer Spend.
+ */
+export const canTakeCrystal = (save: { readonly rewards?: unknown; readonly champion?: unknown }): boolean => {
+  const champions = Array.isArray(save.champion) ? (save.champion as { t?: unknown; status?: unknown; l?: unknown }[]) : [];
+  return CRYSTAL_CHAMPION_TYPES.some((t) => {
+    const owned = ownedEntry(champions, t);
+    const count = abilitiesUnlocked(save.rewards, t);
+    const need = ABILITY_LEVELS[count];
+    return owned !== null && need !== undefined && Math.floor(Number(owned.l) || 1) >= need;
+  });
+};
+
+/** The crystal's painted icon. */
+export const CRYSTAL_ICON = "/events/mm-crystal.webp";
+
+const valueOf = (rewards: unknown, key: string): unknown => {
+  const held = rewards && typeof rewards === "object" ? (rewards as Record<string, unknown>)[key] : null;
+  return held && typeof held === "object" ? (held as Record<string, unknown>).value : undefined;
+};
+
+const whole = (raw: unknown, top: number): number => {
+  const value = Math.floor(Number(raw));
+  return Number.isFinite(value) ? Math.min(Math.max(value, 0), top) : 0;
+};
+
+/** Crystals the yard's `rewards` hold, not yet spent. */
+export const crystalsHeld = (rewards: unknown): number => whole(valueOf(rewards, "mmCrystals"), 999);
+
+/** How many abilities champion type `t` has unlocked, 0 to 3. */
+export const abilitiesUnlocked = (rewards: unknown, t: number): number => {
+  if (t === KORATH_TYPE) return whole(valueOf(rewards, "korathPower"), ABILITIES_PER_CHAMPION);
+  if (!CRYSTAL_CHAMPION_TYPES.includes(t)) return 0;
+  const counts = valueOf(rewards, "championAbilities");
+  return whole(counts && typeof counts === "object" ? (counts as Record<string, unknown>)[String(t)] : 0, 3);
+};
+
+/** One ability as the windows show it. */
+export interface AbilityInfo {
+  readonly id: ChampionAbilityId | "burn" | "breathOfFire" | "fistsOfDoom";
+  readonly name: string;
+  /** One short sentence. */
+  readonly line: string;
+  /**
+   * The champion level a crystal needs to unlock it ({@link ABILITY_LEVELS}).
+   * In a fight only Korath's Breath of Fire and Fists of Doom wait for a
+   * level (4+, 5+, Flash's gates); the others work at any level.
+   */
+  readonly fromLevel: number;
+}
+
+/**
+ * The champion level each ability needs before a crystal can unlock it,
+ * ability 1, 2, 3, for Gorgo, Drull, Fomor and Korath alike (owner, 29 Nov
+ * 2026: "tier 1 abilities min L3, tier 2 at L4, tier 3 at L5"). The server's
+ * `ABILITY_LEVELS` (`services/events/championCrystals.ts`) is the same table.
+ */
+export const ABILITY_LEVELS: readonly number[] = [3, 4, 5];
+
+/** Each champion's three abilities, in unlock order. */
+export const CHAMPION_ABILITIES: Readonly<Record<number, readonly AbilityInfo[]>> = {
+  1: [
+    { id: "stoneSkin", name: "Stone Skin", line: "Under half health he turns to stone and takes far less damage.", fromLevel: ABILITY_LEVELS[0]! },
+    { id: "chestPound", name: "Chest Pound", line: "Towers near him shoot only him; attackers turn on him.", fromLevel: ABILITY_LEVELS[1]! },
+    { id: "groundSlam", name: "Ground Slam", line: "Every 4th blow stuns towers and monsters near him.", fromLevel: ABILITY_LEVELS[2]! },
+  ],
+  2: [
+    { id: "bloodthirst", name: "Bloodthirst", line: "Heals a little from the damage he deals.", fromLevel: ABILITY_LEVELS[0]! },
+    { id: "twinBite", name: "Twin Bite", line: "Every 3rd blow his second head bites too.", fromLevel: ABILITY_LEVELS[1]! },
+    { id: "obsidianHide", name: "Obsidian Hide", line: "Each bite adds a scale layer: up to 15% less damage taken.", fromLevel: ABILITY_LEVELS[2]! },
+  ],
+  3: [
+    { id: "healingMist", name: "Healing Mist", line: "Heals the hurt monsters around him; champions less.", fromLevel: ABILITY_LEVELS[0]! },
+    { id: "bubble", name: "Bubble", line: "Shields the most hurt monster near him.", fromLevel: ABILITY_LEVELS[1]! },
+    { id: "acidSpit", name: "Acid Spit", line: "Marks his target: every hit on it does more.", fromLevel: ABILITY_LEVELS[2]! },
+  ],
+  4: [
+    { id: "burn", name: "Burn", line: "His hits set foes on fire.", fromLevel: ABILITY_LEVELS[0]! },
+    { id: "breathOfFire", name: "Breath of Fire", line: "Shoots fireballs at flyers.", fromLevel: ABILITY_LEVELS[1]! },
+    { id: "fistsOfDoom", name: "Fists of Doom", line: "Every few swings a quake hits all around him.", fromLevel: ABILITY_LEVELS[2]! },
+  ],
+};
+
+/** The champion's id in the fight rules, `G1`..`G4`. */
+export const championIdOf = (t: number): string => `G${t}`;
+
+/** The champion's name. */
+export const CRYSTAL_CHAMPION_NAMES: Readonly<Record<number, string>> = {
+  1: "Gorgo",
+  2: "Drull",
+  3: "Fomor",
+  4: "Korath",
+};
+
+/** The rewards after a crystal or ladder answer, merged over the ones held. */
+export const mergedRewards = (held: unknown, answer: unknown): Record<string, unknown> | null => {
+  if (!answer || typeof answer !== "object") return null;
+  const base = held && typeof held === "object" ? (held as Record<string, unknown>) : {};
+  return { ...base, ...(answer as Record<string, unknown>) };
+};
