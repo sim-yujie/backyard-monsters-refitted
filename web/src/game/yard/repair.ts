@@ -1,6 +1,6 @@
 import type { BaseLoadResponse, BuildingData } from "@/api/types";
 import { maxHp } from "@/game/combat/rules";
-import { FREE_FINISH_SECONDS, timeCost } from "./buildingCosts";
+import { FREE_FINISH_SECONDS, timeCost, yardKindOf, type YardKind } from "./buildingCosts";
 import { REPAIR_CAP_SECONDS, repairTimeOf } from "./repairTimeData";
 
 /**
@@ -17,7 +17,19 @@ import { REPAIR_CAP_SECONDS, repairTimeOf } from "./repairTimeData";
  * read the way the server reads it: `buildinghealthdata[id]` first, then the
  * building's own `hp`, and the maximum from the combat table the server uses.
  * The route always prices and heals by its own figures.
+ *
+ * Both tables are the yard's own, as the server's are: full health is the
+ * combat engine's for the yard's kind (an outpost's core is 200,000, its
+ * six-level towers have their own ladders, the Inferno has its own), and the
+ * Inferno heals by its own `repairTime`. The kind is read off the save's
+ * `type` ({@link yardKindOf}), the field the server reads it from.
  */
+
+/** The slice of a save the repair maths read. */
+export type RepairSave = Pick<
+  BaseLoadResponse,
+  "buildingdata" | "buildinghealthdata" | "savetime" | "currenttime" | "type"
+>;
 
 /** One damaged building, as the save stands at `savetime`. */
 export interface Damage {
@@ -55,32 +67,44 @@ const levelOf = (building: BuildingData): number => {
   return Number.isFinite(level) && level > 0 ? level : 1;
 };
 
-/** `ceil(max / min(3600, repairTime[l − 1]))`, at least 1. */
-export const repairRate = (type: number, level: number, max: number): number =>
-  Math.max(1, Math.ceil(max / Math.max(1, Math.min(REPAIR_CAP_SECONDS, repairTimeOf(type, level)))));
+/**
+ * `ceil(max / min(3600, repairTime[l − 1]))`, at least 1. The Inferno yard's
+ * `repairTime` is its own props table's.
+ */
+export const repairRate = (type: number, level: number, max: number, kind: YardKind = "main"): number => {
+  const time = repairTimeOf(type, level, kind === "inferno" ? "inferno" : "main");
+  return Math.max(1, Math.ceil(max / Math.max(1, Math.min(REPAIR_CAP_SECONDS, time))));
+};
 
 /** The save's clock for relative timers: `savetime`, or the server's time for a yard never saved. */
 const savedAtOf = (save: Pick<BaseLoadResponse, "savetime" | "currenttime">): number =>
   typeof save.savetime === "number" && save.savetime > 0 ? save.savetime : save.currenttime;
 
-/** A building's damage as saved, or null at full health. */
+/**
+ * A building's damage as saved, or null at full health.
+ *
+ * `kind` is the yard's ({@link yardKindOf} of its save): full health and the
+ * repair rate are that yard's. It is required, so a caller that reads health
+ * cannot fall back to the main yard's ladder by leaving it out.
+ */
 export const damageOf = (
   building: BuildingData,
   save: Pick<BaseLoadResponse, "buildinghealthdata">,
+  kind: YardKind,
   key: string = String(building.id),
 ): Damage | null => {
   const id = typeof building.id === "number" ? building.id : Number(key);
   const health = finite(save.buildinghealthdata?.[String(id)]) ?? finite(building.hp);
   if (health === undefined) return null;
   const level = levelOf(building);
-  const max = maxHp(building.t, level);
+  const max = maxHp(building.t, level, kind);
   if (!(max > 0) || health >= max) return null;
   return {
     id,
     type: building.t,
     health: Math.max(0, Math.floor(health)),
     max,
-    rate: repairRate(building.t, level, max),
+    rate: repairRate(building.t, level, max, kind),
     repairing: Boolean(building.rE),
   };
 };
@@ -105,25 +129,22 @@ export const repairAt = (
 };
 
 /** Every damaged building at `now`, in id order; a repair already done by then is left out. */
-export const damagedAt = (
-  save: Pick<BaseLoadResponse, "buildingdata" | "buildinghealthdata" | "savetime" | "currenttime">,
-  now: number,
-): RepairNow[] =>
-  Object.entries(save.buildingdata ?? {})
+export const damagedAt = (save: RepairSave, now: number): RepairNow[] => {
+  const kind = yardKindOf(save);
+  return Object.entries(save.buildingdata ?? {})
     .flatMap(([key, building]) => {
       if (!building || typeof building.t !== "number") return [];
-      const damage = damageOf(building, save, key);
+      const damage = damageOf(building, save, kind, key);
       if (!damage) return [];
       const at = repairAt(damage, save, now);
       return at.now < at.max ? [at] : [];
     })
     .sort((a, b) => a.id - b.id);
+};
 
 /** How many buildings are damaged and not being repaired: what the post-attack banner counts. */
-export const unrepairedCount = (
-  save: Pick<BaseLoadResponse, "buildingdata" | "buildinghealthdata" | "savetime" | "currenttime">,
-  now: number,
-): number => damagedAt(save, now).filter((damage) => !damage.repairing).length;
+export const unrepairedCount = (save: RepairSave, now: number): number =>
+  damagedAt(save, now).filter((damage) => !damage.repairing).length;
 
 /**
  * Repair now's price: `timeCost(sum of the repair seconds over 300) + 10 × how
@@ -163,7 +184,7 @@ export interface RepairOffer {
 /** The repair block for a building, or null when it is not damaged. */
 export const repairOffer = (
   id: number,
-  save: Pick<BaseLoadResponse, "buildingdata" | "buildinghealthdata" | "savetime" | "currenttime">,
+  save: RepairSave,
   credits: number,
   now: number,
 ): RepairOffer | null => {

@@ -94,19 +94,22 @@ const hasBar = (building: YardBuilding): building is YardBuilding & {
 
 /**
  * A running repair's bar at `now`, read the way the building panel reads it
- * (`damageOf`, `repairAt`); null when the repair is done by then (the store
- * is about to flip it), and undefined when the building is not repairing, so
- * its countdown's bar is drawn instead.
+ * (`damageOf`, `repairAt`), against the yard's own ladder (`Yard.kind`, which
+ * `readYard` reads off the save's `type`): an outpost's core heals to its
+ * 200,000. Null when the repair is done by then (the store is about to flip
+ * it), and undefined when the building is not repairing, so its countdown's
+ * bar is drawn instead.
  */
 const repairBar = (
   building: YardBuilding,
-  savedAt: number,
+  yard: Pick<Yard, "kind" | "savedAt">,
   now: number,
 ): JobBarState | null | undefined => {
   if (!building.raw.rE) return undefined;
   const health = building.hp === null ? null : { [String(building.id)]: building.hp };
-  const damage = damageOf(building.raw, { buildinghealthdata: health }, String(building.id));
+  const damage = damageOf(building.raw, { buildinghealthdata: health }, yard.kind, String(building.id));
   if (!damage) return undefined;
+  const savedAt = yard.savedAt;
   const at = repairAt(damage, { savetime: savedAt, currenttime: savedAt }, now);
   if (at.now >= at.max) return null;
   return {
@@ -129,7 +132,7 @@ export const jobBarStates = (yard: Yard, now: number): JobBarState[] => {
   if (yard.foreign) return [];
   const bars: JobBarState[] = [];
   for (const building of yard.buildings) {
-    const repair = repairBar(building, yard.savedAt, now);
+    const repair = repairBar(building, yard, now);
     if (repair !== undefined) {
       if (repair) bars.push(repair);
       continue;
