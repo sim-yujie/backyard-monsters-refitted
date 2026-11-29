@@ -292,6 +292,22 @@ describe.skipIf(!dbName)("releasing a banned player's outposts (releaseOutposts.
     expect(store.published.some(({ message }) => message.includes(WORLD))).toBe(true);
   });
 
+  test("an outpost whose attacker may still take it over, or with an attack in its row, is skipped too", async () => {
+    await world();
+    store.strings.set(`takeover-grant:${saveIds.named}`, "{}");
+    await sql(`UPDATE bym.save SET attackid = 7, attacks = ?::jsonb WHERE basesaveid = ?`, [
+      JSON.stringify([{ starttime: Math.floor(Date.now() / 1000) - 10 }]),
+      saveIds.centre,
+    ]);
+    const done = await applyRelease(orm.em, store.redis, B, NOW);
+    const reasons = Object.fromEntries(done.skipped.map((ref) => [ref.basesaveid, ref.reason]));
+    expect(reasons[saveIds.named!]).toContain("take it over");
+    expect(reasons[saveIds.centre!]).toBe("under attack now");
+    expect(await n(`bym.save WHERE basesaveid IN (?, ?)`, [saveIds.named, saveIds.centre])).toBe(2);
+    // Its cell stays, so the world keeps the name until the centre is freed.
+    expect((await one<{ name: string }>(`SELECT name FROM bym.world WHERE uuid = ?`, [WORLD]))!.name).toBe(`zz_rel_${B} Server`);
+  });
+
   test("running it again releases nothing twice; once the attack is over it frees that outpost too", async () => {
     const ids = await world();
     await applyRelease(orm.em, store.redis, B, NOW);
