@@ -2402,6 +2402,44 @@ select option {
   min-width: 8em;
 }
 
+/* "Graphics stopped" (ui/GraphicsStoppedNotice.ts, patch 9.3): the browser took
+   the game's graphics away mid-game and the screen went blank. The game's
+   window over a dimmed screen, above everything (the top bar and dock do
+   nothing until the graphics are back); one Reload button. */
+.graphics-stopped {
+  position: fixed;
+  z-index: var(--z-system);
+  padding:
+    max(var(--space-4), env(safe-area-inset-top))
+    max(var(--space-4), env(safe-area-inset-right))
+    max(var(--space-4), env(safe-area-inset-bottom))
+    max(var(--space-4), env(safe-area-inset-left));
+}
+
+.graphics-stopped__panel {
+  width: min(92vw, 360px);
+}
+
+.graphics-stopped__body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: center;
+  line-height: var(--leading-normal);
+}
+
+.graphics-stopped__text {
+  margin: 0;
+  font-size: var(--text-md);
+  color: var(--colour-text-strong);
+}
+
+.graphics-stopped__reload {
+  min-width: 9em;
+  min-height: 44px;
+}
+
 /* The in-game check (#273): in the "Stay protected?" card's place, and like it
    nothing behind is dimmed or blocked. Danger-edged: the yard can be attacked.
    Its own block name: `.bot-check` is the sign-up form's Turnstile widget. */

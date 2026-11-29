@@ -141,6 +141,13 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       return layer ? previewTransferMode(layer, state) : null;
     };
   });
+  // "Graphics stopped" (patch 9.3) as it shows when the graphics are lost; Reload does nothing here.
+  void import("@/ui/GraphicsStoppedNotice").then(({ previewGraphicsStopped }) => {
+    (globalThis as Record<string, unknown>)["__graphicsStopped"] = () => {
+      const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+      return modal ? previewGraphicsStopped(modal) : null;
+    };
+  });
   // The "Your outpost" card at its busiest (bug 73: it ran off a short screen).
   void import("@/ui/maproom/yardCardPreview").then(({ previewYardCard }) => {
     (globalThis as Record<string, unknown>)["__yardCardPreview"] = () => {

@@ -56,7 +56,10 @@ import { lazyScene } from "./lazyScene";
 import { makeRaidDue } from "@/api/raid";
 import { raidWatch } from "@/game/raid/raidWatch";
 import { gpuTextureLimit } from "@/game/textureLimit";
-import { watchGraphics } from "@/game/graphicsLog";
+import { reportGraphicsProblem, watchGraphics } from "@/game/graphicsLog";
+import { reportCaughtErrorNow } from "@/game/bugReport/errorReporter";
+import { graphicsStoppedNotice } from "@/ui/GraphicsStoppedNotice";
+import { watchGraphicsStopped } from "./graphicsStopped";
 import { graphicsStartError } from "./graphicsOff";
 // A type only: the dev hook's code is loaded on demand, in DEV alone.
 import type { DevDefenceOptions } from "@/game/defences/devWatchDefence";
@@ -99,6 +102,7 @@ export class App {
   private stopTeam: (() => void) | null = null;
   private maintenance: MaintenanceWatch | null = null;
   private stopGraphicsWatch: (() => void) | null = null;
+  private stopGraphicsStopped: (() => void) | null = null;
   private stopRelease: (() => void) | null = null;
 
   constructor(private readonly host: HTMLElement) {
@@ -160,6 +164,8 @@ export class App {
     // A lost graphics context goes to the owner's dashboard with the card's
     // name and limit, for old phones that run out of graphics memory.
     this.stopGraphicsWatch = watchGraphics(this.pixi.renderer);
+    // Graphics lost and not back: "Graphics stopped" with a Reload button over the blank screen (patch 9.3).
+    this.stopGraphicsStopped = this.watchStopped();
     // Leaving the page (reload, another site) closes the decoded pictures, so a
     // reload does not hold two yards at once on a phone.
     this.stopRelease = releaseOnLeave({ stopDrawing: () => this.pixi.ticker.stop() });
@@ -451,9 +457,48 @@ export class App {
     this.overlay = null;
     this.stopGraphicsWatch?.();
     this.stopGraphicsWatch = null;
+    this.stopGraphicsStopped?.();
+    this.stopGraphicsStopped = null;
     this.stopRelease?.();
     this.stopRelease = null;
     this.pixi.destroy(true, { children: true });
+  }
+
+  /**
+   * "Graphics stopped" (`graphicsStopped.ts`). Reload first sends the lost context's report at once,
+   * as a request that outlives the page: its own wait (10 s) may not have run out yet, and once
+   * sent it is not sent twice (`graphicsLog.ts` sends a kind once a page load).
+   */
+  private watchStopped(): () => void {
+    const renderer = this.pixi.renderer;
+    let lostAt: number | null = null;
+    const canvas = renderer.canvas as unknown as EventTarget;
+    const noteLost = (): void => {
+      lostAt ??= performance.now();
+    };
+    const noteBack = (): void => {
+      lostAt = null;
+    };
+    canvas.addEventListener("webglcontextlost", noteLost);
+    canvas.addEventListener("webglcontextrestored", noteBack);
+    const notice = graphicsStoppedNotice(this.host, () => {
+      const now = performance.now();
+      const gone = lostAt === null ? "" : `, not back in ${Math.round((now - lostAt) / 1000)} s`;
+      reportGraphicsProblem(
+        "context-lost",
+        "game canvas",
+        `after ${Math.round((lostAt ?? now) / 1000)} s on the page${gone}, Reload pressed`,
+        reportCaughtErrorNow,
+      );
+      window.location.reload();
+    });
+    const deviceLost = (renderer as { gpu?: { device?: { lost?: Promise<{ reason?: string }> } } }).gpu?.device?.lost;
+    const stop = watchGraphicsStopped(canvas, notice, undefined, deviceLost);
+    return () => {
+      stop();
+      canvas.removeEventListener("webglcontextlost", noteLost);
+      canvas.removeEventListener("webglcontextrestored", noteBack);
+    };
   }
 
   /** Stops the frame clock behind the disconnect screen (#271); the overlay is DOM and stays. */
