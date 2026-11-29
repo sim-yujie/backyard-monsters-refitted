@@ -123,7 +123,7 @@ describe("monster sheets on a phone or tablet (patch 7.11)", () => {
     }
   });
 
-  it("the 3D champions (no switch) follow the paintings' caps: @2x at most on a touch device, the heavy seven at 1x", () => {
+  it("the 3D champions (no switch) follow the paintings' caps: @2x at most on a touch device, the heavy eight at 1x", () => {
     window.history.replaceState(null, "", "?");
     window.localStorage.setItem("bymr.quality", "high");
     setTouchDevice(false);
@@ -133,14 +133,14 @@ describe("monster sheets on a phone or tablet (patch 7.11)", () => {
     expect(both(KORATH_4)).toEqual(["/assets/monsters/korath_4-3d@2x.png", "/assets/monsters/korath_4-3d@2x.png"]);
     expect(both(KORATH_5)).toEqual(["/assets/monsters/korath_5-3d@1.5x.png", "/assets/monsters/korath_5-3d@1.5x.png"]);
     for (const sheet of SHEETS) for (const url of both(sheet)) expect(url, sheet.file).not.toMatch(/@[34]x\./);
-    // As their paintings: Fomor 6, Korath 2 and 3, Drull 3 at 1x; and Fomor 3-5, heavier than theirs (`SMALL_DEVICE_1X_SHEETS`).
-    for (const name of ["fly_3", "fly_4", "fly_5", "fly_6", "korath_2", "korath_3", "dragon_3"]) {
+    // As their paintings: Gorgo 3, Fomor 6, Korath 2 and 3, Drull 3 at 1x; and Fomor 3-5, heavier than theirs (`SMALL_DEVICE_1X_SHEETS`).
+    for (const name of ["ape_3", "fly_3", "fly_4", "fly_5", "fly_6", "korath_2", "korath_3", "dragon_3"]) {
       expect(bare(sheetUrl(sheetOf(`monsters/${name}.png`))), name).toBe(`/assets/monsters/${name}-3d.png`);
     }
     // Every other 3D sheet keeps the @2x a phone draws its painting from.
     const sharp = [
       ...["fly_1", "fly_2", "korath_1", "korath_4", "dragon_1", "dragon_2", "dragon_4", "dragon_5", "dragon_6"],
-      ...["krallen_1_rev_65", "krallen_2_rev_65", "krallen_3_rev_65"],
+      ...["krallen_1_rev_65", "krallen_2_rev_65", "krallen_3_rev_65", "ape_1", "ape_2", "ape_4", "ape_5", "ape_6"],
     ];
     for (const name of sharp) {
       expect(bare(sheetUrl(sheetOf(`monsters/${name}.png`))), name).toBe(`/assets/monsters/${name}-3d@2x.png`);

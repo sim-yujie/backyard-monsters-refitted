@@ -1,10 +1,11 @@
-import { readFileSync } from "node:fs";
+import { closeSync, openSync, readSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sheetCopies, SMALL_DEVICE_1X_SHEETS } from "@/game/quality";
 import { champ3dOn } from "./champ3dSwitch";
 import { DRULL_3D_SHEETS } from "./drull3dTrial";
 import { FOMOR_3D_SHEETS } from "./fomor3dTrial";
+import { GORGO_3D_SHEETS } from "./gorgo3dTrial";
 import { KORATH_3D_SHEETS } from "./korath3dTrial";
 import { KRALLEN_3D_SHEETS } from "./krallen3dTrial";
 import { KRAMPUS_3D_SHEETS } from "./krampus3dTrial";
@@ -16,6 +17,7 @@ const look = vi.hoisted(() => ({ classic: false }));
 vi.mock("@/game/classicLook", () => ({ classicLook: () => look.classic }));
 
 const RENDERS: Readonly<Record<string, string>> = {
+  ...GORGO_3D_SHEETS,
   ...FOMOR_3D_SHEETS,
   ...KORATH_3D_SHEETS,
   ...KRALLEN_3D_SHEETS,
@@ -46,10 +48,10 @@ describe("the 3D champions' switch (?champ3d=0)", () => {
     expect(champ3dOn()).toBe(true);
   });
 
-  it("draws exactly the five approved champions in 3D: 22 sheets, each in place of a painting", () => {
+  it("draws exactly the six approved champions in 3D: 28 sheets, each in place of a painting", () => {
     expect(Object.keys(RENDERS).sort()).toEqual(
       [
-        ...[1, 2, 3, 4, 5, 6].flatMap((n) => [`monsters/fly_${n}.png`, `monsters/korath_${n}.png`, `monsters/dragon_${n}.png`]),
+        ...[1, 2, 3, 4, 5, 6].flatMap((n) => [`monsters/ape_${n}.png`, `monsters/fly_${n}.png`, `monsters/korath_${n}.png`, `monsters/dragon_${n}.png`]),
         ...[1, 2, 3].map((n) => `monsters/krallen_${n}_rev_65.png`),
         "monsters/krampus_6.png",
       ].sort(),
@@ -60,13 +62,13 @@ describe("the 3D champions' switch (?champ3d=0)", () => {
     }
   });
 
-  it("leaves every other sheet with its painting: Gorgo, Krampus levels 1-5 and every monster", () => {
+  it("leaves every other sheet with its painting: Krampus levels 1-5 and every monster", () => {
     at("");
     for (const sheet of ALL_SHEETS) {
       expect(modernSheet(sheet.file), sheet.key).toBe(RENDERS[sheet.file] ?? REPAINTED_SHEETS[sheet.file]);
     }
     for (const level of [1, 2, 3, 4, 5, 6]) {
-      expect(sheetUrl(spriteFor("G1", level)!), `Gorgo ${level}`).toContain(`ape_${level}-repaint`);
+      expect(sheetUrl(spriteFor("G1", level)!), `Gorgo ${level}`).toContain(`ape_${level}-3d`);
       if (level < 6) expect(sheetUrl(spriteFor("G6", level)!), `Krampus ${level}`).toContain(`krampus_${level}-anim`);
     }
   });
@@ -102,8 +104,12 @@ describe("the 3D champions' switch (?champ3d=0)", () => {
   it("treats a 3D sheet on a phone as its painting, unless it is clearly heavier: the painting is on the 1x list, or the 3D @2x has over 1.25x its pixels and more than the painted Fomor 6's", () => {
     const assets = fileURLToPath(new URL("../../../../server/public/assets/", import.meta.url));
     const pixels = (file: string): number => {
-      const head = readFileSync(`${assets}${file}`).subarray(16, 24);
-      return head.readUInt32BE(0) * head.readUInt32BE(4);
+      // Only the PNG header: the sheets are megabytes each.
+      const head = Buffer.alloc(24);
+      const handle = openSync(`${assets}${file}`, "r");
+      readSync(handle, head, 0, 24, 0);
+      closeSync(handle);
+      return head.readUInt32BE(16) * head.readUInt32BE(20);
     };
     /** The copy a phone draws unless the sheet is on the list: `@2x`, or `@1.5x` under a `@2x` top copy. */
     const phoneCopy = (file: string): string => sheetCopies(file)!.medium;
@@ -118,7 +124,7 @@ describe("the 3D champions' switch (?champ3d=0)", () => {
       if (twinListed || heavier) listed.push(render);
     }
     expect(listed.sort()).toEqual(
-      ["fly_3", "fly_4", "fly_5", "fly_6", "korath_2", "korath_3", "dragon_3"].map((name) => `monsters/${name}-3d@4x.png`).sort(),
+      ["ape_3", "fly_3", "fly_4", "fly_5", "fly_6", "korath_2", "korath_3", "dragon_3"].map((name) => `monsters/${name}-3d@4x.png`).sort(),
     );
     expect([...SMALL_DEVICE_1X_SHEETS].filter((file) => file.includes("-3d")).sort()).toEqual(listed);
   });
