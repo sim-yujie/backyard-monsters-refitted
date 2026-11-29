@@ -717,6 +717,43 @@ describe("the finish", () => {
   );
 });
 
+describe("a frost raid landed by a yard load (beta 10)", () => {
+  test(
+    "the player's first still reveals Frostmaw, on the load's result and the late finish's",
+    async () => {
+      db.row = rowOf({
+        points: String(experiencePoints[44]),
+        buildingdata: structuredClone(OPEN_YARD),
+        resources: { r1: 500, r2: 500, r3: 500, r4: 500 },
+      });
+      await present(NOW);
+      const warning = (await raidOnPing(em, user, YARD, NOW))!;
+      const open = (await readOpenRaid(USER))!;
+      // A forced frost raid of a fixed seed, so the fight is the same on every run.
+      const plan = planRaid({
+        buildingdata: db.row!.buildingdata as never,
+        resources: db.row!.resources as never,
+        level: 45,
+        preference: 0,
+        seed: OPEN_YARD_FALLS,
+        frost: "force",
+      })!;
+      expect(plan.frost).toBe(true);
+      await updateOpenRaid(USER, { ...open, plan, seed: OPEN_YARD_FALLS, tribe: plan.tribe }, NOW, "warning");
+      await engageRaid(USER, warning.id, NOW);
+      const start = await startRaid(em, user, warning.id, NOW);
+      const finishFrom = start.raid.finishFrom!;
+      // The page reloaded mid-fight: the yard's load lands it.
+      await present(finishFrom);
+      const landed = await yardLoad(finishFrom + 3);
+      expect(landed).toMatchObject({ id: warning.id, tribe: "Frost", reveal: true });
+      expect(readSchedule(db.row!.aiattacks).frostmaw?.raidId).toBe(warning.id);
+      expect((await finishRaid(em, user, warning.id, finishFrom + 6)).reveal).toBe(true);
+    },
+    FIGHT_TIMEOUT_MS
+  );
+});
+
 describe("a yard load while the finish is on its way (patch 7.5, sol's review)", () => {
   test(
     "a load that beats the finish lands the raid on the yard it reads, and the late finish answers the same whole result",

@@ -491,11 +491,13 @@ export class YardRenderer {
     if (!fx) return;
     const elapsed = frostClock() - fx.since;
     const snowing = fx.kind === "in";
+    // Christmas's own snow already falls (25 Dec to 2 Jan): it neither fades in nor out with the raid's.
+    const fadeFlakes = this.season !== "christmas";
     if (!fx.started) {
       // The veil covers all until both grounds have their pictures, or the wait is up.
       const ready = (fx.veil.tilesReady && this.ground.tilesReady) || elapsed >= SWEEP_WAIT_SECONDS;
       if (fx.mask) fx.mask.clear().rect(visible.x - 4_000, visible.y - 4_000, 10_000, 10_000).fill(0xffffff);
-      this.snowfall.root.alpha = snowing ? 0 : 1;
+      if (fadeFlakes) this.snowfall.root.alpha = snowing ? 0 : 1;
       if (!ready) return;
       fx.started = true;
       fx.since = frostClock();
@@ -510,7 +512,7 @@ export class YardRenderer {
     }
     if (t < 0) return;
     const p = snowing ? (fx.fade ? easeInOutCubic(t) : easeInOutSine(t)) : easeOutQuad(t);
-    this.snowfall.root.alpha = snowing ? p : 1 - p;
+    if (fadeFlakes) this.snowfall.root.alpha = snowing ? p : 1 - p;
     if (fx.fade || !fx.mask || !fx.mist) {
       fx.veil.root.alpha = 1 - p;
       return;
