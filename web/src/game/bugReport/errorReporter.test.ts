@@ -3,7 +3,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ClientErrorBatch, ClientErrorSendResult } from "@/api/clientErrors";
 import { ApiError, SERVER_TROUBLE_TEXT } from "@/api/http";
 import { GAME_VERSION } from "@/data/gameVersion";
-import { BATCH_MAX, BATCHES_MAX, FIRST_SEND_DELAY_MS, SEND_GAP_MS, installErrorReporter, isNoise, reportCaughtError } from "./errorReporter";
+import {
+  BATCH_MAX,
+  BATCHES_MAX,
+  FIRST_SEND_DELAY_MS,
+  KEEPALIVE_STACK_MAX,
+  SEND_GAP_MS,
+  installErrorReporter,
+  isNoise,
+  reportCaughtError,
+  reportCaughtErrorNow,
+} from "./errorReporter";
 
 /** The game's own error sender, for the owner's dashboard. */
 
@@ -18,10 +28,10 @@ afterEach(() => {
 const setUp = (answer: ClientErrorSendResult = "sent", signedIn = true) => {
   vi.useFakeTimers();
   const target = new EventTarget() as unknown as Window;
-  const sent: { batch: ClientErrorBatch; signedIn: boolean }[] = [];
+  const sent: { batch: ClientErrorBatch; signedIn: boolean; keepalive: boolean }[] = [];
   stop = installErrorReporter(target, {
-    send: async (batch, isSignedIn) => {
-      sent.push({ batch, signedIn: isSignedIn });
+    send: async (batch, isSignedIn, options) => {
+      sent.push({ batch, signedIn: isSignedIn, keepalive: options?.keepalive === true });
       return answer;
     },
     signedIn: () => signedIn,
@@ -37,7 +47,7 @@ const setUp = (answer: ClientErrorSendResult = "sent", signedIn = true) => {
     event.reason = reason;
     target.dispatchEvent(event);
   };
-  return { sent, error, rejection };
+  return { sent, error, rejection, target };
 };
 
 describe("the error sender", () => {
@@ -163,5 +173,69 @@ describe("errors the game caught itself", () => {
     reportCaughtError(new Error("late"));
     await vi.advanceTimersByTimeAsync(FIRST_SEND_DELAY_MS);
     expect(sent).toHaveLength(0);
+  });
+});
+
+/** Patch 9.3: the map's "Preparing map" stall reports were lost when the player reloaded before the batch went. */
+describe("reports that must not wait (patch 9.3)", () => {
+  it("an urgent one goes at once, as a request that outlives the page, with what else was waiting", async () => {
+    const { sent, error } = setUp();
+    error("earlier", undefined, new TypeError("x is undefined"));
+    reportCaughtErrorNow("Graphics: map loading stood still");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.keepalive).toBe(true);
+    expect(sent[0]!.batch.errors.map(({ message }) => message)).toEqual(["TypeError: x is undefined", "Graphics: map loading stood still"]);
+    expect(sent[0]!.batch.errors[0]!.stack.length).toBeLessThanOrEqual(KEEPALIVE_STACK_MAX);
+    // Nothing more waits: the ordinary timer was cleared.
+    await vi.advanceTimersByTimeAsync(SEND_GAP_MS * 2);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("does not wait for the gap after a batch, nor for a batch still on its way", async () => {
+    vi.useFakeTimers();
+    const target = new EventTarget() as unknown as Window;
+    const sent: { messages: string[]; keepalive: boolean }[] = [];
+    const answers: (() => void)[] = [];
+    stop = installErrorReporter(target, {
+      send: (batch, _signedIn, options) => {
+        sent.push({ messages: batch.errors.map(({ message }) => message), keepalive: options?.keepalive === true });
+        return new Promise((resolve) => answers.push(() => resolve("sent")));
+      },
+      signedIn: () => true,
+      now: () => Date.now(),
+    });
+    reportCaughtError("first");
+    await vi.advanceTimersByTimeAsync(FIRST_SEND_DELAY_MS);
+    expect(sent).toHaveLength(1);
+    // The first batch has not answered yet, and the 30 s gap has not passed.
+    reportCaughtErrorNow("urgent");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toEqual({ messages: ["urgent"], keepalive: true });
+    for (const answer of answers) answer();
+  });
+
+  it("what is waiting goes as the page closes, instead of being dropped", async () => {
+    const { sent, error, target } = setUp();
+    error("one");
+    expect(sent).toHaveLength(0);
+    target.dispatchEvent(new Event("pagehide"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.keepalive).toBe(true);
+    // Nothing waiting: a second leave sends nothing.
+    target.dispatchEvent(new Event("pagehide"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("an urgent one still counts against the page's batches", async () => {
+    const { sent } = setUp();
+    for (let round = 0; round < BATCHES_MAX + 2; round++) {
+      reportCaughtErrorNow(`round ${round}`);
+      await vi.advanceTimersByTimeAsync(0);
+    }
+    expect(sent).toHaveLength(BATCHES_MAX);
   });
 });

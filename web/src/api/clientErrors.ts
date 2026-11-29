@@ -33,9 +33,18 @@ export type ClientErrorSendResult = "sent" | "stop" | "failed";
 
 const STOP_STATUSES = new Set([401, 403, 404, 429]);
 
-export const sendClientErrors = async (batch: ClientErrorBatch, signedIn: boolean): Promise<ClientErrorSendResult> => {
+/**
+ * `keepalive`: the request outlives the page (a reload, the tab closed), for a
+ * report sent at once or as the page goes (patch 9.3). The browser caps such
+ * bodies at 64 KB in all, so the sender keeps those batches small.
+ */
+export const sendClientErrors = async (
+  batch: ClientErrorBatch,
+  signedIn: boolean,
+  options: { readonly keepalive?: boolean } = {},
+): Promise<ClientErrorSendResult> => {
   try {
-    await postJson(signedIn ? SIGNED_IN_PATH : SIGNED_OUT_PATH, { ...batch });
+    await postJson(signedIn ? SIGNED_IN_PATH : SIGNED_OUT_PATH, { ...batch }, options.keepalive ? { keepalive: true } : {});
     return "sent";
   } catch (caught) {
     if (caught instanceof ApiError && (STOP_STATUSES.has(caught.status) || STOP_STATUSES.has(caught.serverStatus))) return "stop";
