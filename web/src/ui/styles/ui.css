@@ -2409,8 +2409,8 @@ select option {
 .graphics-stopped {
   position: fixed;
   z-index: var(--z-system);
-  /* Darker than other pop-ups' scrim: the top bar and dock behind do nothing now (neon r1). */
-  background: rgb(10 12 16 / 0.74);
+  /* Darker than other pop-ups' scrim: the top bar and dock behind do nothing now (neon r1, r2). */
+  background: rgb(10 12 16 / 0.8);
   padding:
     max(var(--space-4), env(safe-area-inset-top))
     max(var(--space-4), env(safe-area-inset-right))
