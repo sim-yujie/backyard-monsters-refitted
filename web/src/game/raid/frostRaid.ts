@@ -47,8 +47,12 @@ export const isMystery = (raid: FrostAware): boolean => isFrostRaid(raid) && rai
 export const raidTribeTitle = (raid: FrostAware): string =>
   isMystery(raid) ? `${MYSTERY} Tribe` : isFrostRaid(raid) ? `${FROSTMAW} Tribe` : tribeTitle(raid.tribe);
 
-/** The alert's line under the tribe for the mystery (neon: never a count the cards then hide). */
-export const MYSTERY_LEAD = "An unknown frost force is coming for your yard!";
+/**
+ * The alert's line under the tribe for the mystery (neon: never a count the
+ * cards then hide), no longer than the plain alert's, so it wraps no deeper
+ * on a short phone (layout check, 390x664).
+ */
+export const MYSTERY_LEAD = "An unknown frost force is coming!";
 
 /** The threat pill's hint on a frost raid: it neither raises nor lowers the threat (owner). */
 export const FROST_THREAT_HINT = "This raid won't change your Threat.";
