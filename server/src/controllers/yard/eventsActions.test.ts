@@ -573,6 +573,10 @@ describe("Monster Madness: a clear's crystal, spent on a champion (owner, 27 Nov
   const korath = { t: 4, hp: 28_000, l: 5, ft: START + DAY, fd: 0, fb: 0, pl: 0, status: 0 };
   const gorgo = { t: 1, hp: 40_000, l: 6, ft: START + DAY, fd: 0, fb: 0, pl: 1, status: 0 };
   const frozenDrull = { t: 2, hp: 12_000, l: 3, ft: START + DAY, fd: 0, fb: 0, pl: 1, status: 1 };
+  /** A yard with a Champion Cage: only one can spend a crystal (owner, 29 Nov 2026). */
+  const CAGED = {
+    buildingdata: { "0": { id: 0, t: 14, X: 0, Y: 0, l: 3 }, "9": { id: 9, t: 114, X: 200, Y: 0, l: 1 } },
+  };
 
   test("a clear pays one crystal, kept in the yard, and only once a run", async () => {
     db.row = rowOf({ champion: [gorgo], rewards: {} });
@@ -590,7 +594,7 @@ describe("Monster Madness: a clear's crystal, spent on a champion (owner, 27 Nov
   });
 
   test("a crystal unlocks the next ability: Gorgo lifted in the yard, frozen Drull too", async () => {
-    db.row = rowOf({ champion: [gorgo, frozenDrull], rewards: { mmCrystals: { id: "mmCrystals", value: 3 } } });
+    db.row = rowOf({ ...CAGED, champion: [gorgo, frozenDrull], rewards: { mmCrystals: { id: "mmCrystals", value: 3 } } });
     const first = await spend(1);
     expect(first.status).toBe(200);
     expect(first.body.report).toMatchObject({ type: 1, abilities: 1, crystals: 2, hasChampion: true });
@@ -606,8 +610,18 @@ describe("Monster Madness: a clear's crystal, spent on a champion (owner, 27 Nov
     expect(await spend(3)).toMatchObject({ status: 409, body: { reason: "noCrystal" } });
   });
 
+  test("a yard with no Champion Cage cannot spend: a plain 409, the crystals stay banked", async () => {
+    db.row = rowOf({ champion: [gorgo], rewards: { mmCrystals: { id: "mmCrystals", value: 2 } } });
+    expect(await spend(1)).toMatchObject({
+      status: 409,
+      body: { reason: "noCage", error: "Build a Champion Cage to spend crystals." },
+    });
+    expect(db.row!.rewards).toEqual({ mmCrystals: { id: "mmCrystals", value: 2 } });
+    expect(db.row!.champion).toEqual([gorgo]);
+  });
+
   test("never Krallen, never a fourth ability", async () => {
-    db.row = rowOf({ rewards: { mmCrystals: { id: "mmCrystals", value: 5 } } });
+    db.row = rowOf({ ...CAGED, rewards: { mmCrystals: { id: "mmCrystals", value: 5 } } });
     expect(await spend(5)).toMatchObject({ status: 409, body: { reason: "notCrystalChampion" } });
     for (let i = 0; i < 3; i += 1) expect((await spend(3)).status).toBe(200);
     expect(await spend(3)).toMatchObject({ status: 409, body: { reason: "allAbilities" } });
@@ -615,12 +629,12 @@ describe("Monster Madness: a clear's crystal, spent on a champion (owner, 27 Nov
   });
 
   test("Korath's crystals are his Flash powers, kept for him before he hatches", async () => {
-    db.row = rowOf({ champion: [korath], rewards: { mmCrystals: { id: "mmCrystals", value: 2 } } });
+    db.row = rowOf({ ...CAGED, champion: [korath], rewards: { mmCrystals: { id: "mmCrystals", value: 2 } } });
     expect((await spend(4)).body.report).toMatchObject({ type: 4, abilities: 1, hasChampion: true });
     expect(db.row!.champion).toEqual([{ ...korath, pl: 1 }]);
     expect(db.row!.rewards).toMatchObject({ korathPower: { id: "korathPower", value: 1 } });
 
-    db.row = rowOf({ champion: [], rewards: { mmCrystals: { id: "mmCrystals", value: 1 } } });
+    db.row = rowOf({ ...CAGED, champion: [], rewards: { mmCrystals: { id: "mmCrystals", value: 1 } } });
     expect((await spend(4)).body.report).toMatchObject({ abilities: 1, hasChampion: false });
     expect(db.row!.champion).toEqual([]);
   });

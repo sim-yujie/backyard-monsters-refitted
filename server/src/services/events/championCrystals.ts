@@ -9,7 +9,8 @@ import type { ChampionData } from "../../schemas/ChampionSchema.js";
 import type { JsonObject } from "../../types/JsonObject.js";
 import { yardRefusedErr } from "../yard/yardErrors.js";
 import { grantKorathPower } from "./korathPower.js";
-import { readChampions } from "../yard/champion.js";
+import { CHAMPION_CAGE_TYPE, CHAMPION_CHAMBER_TYPE, buildingOfType, readChampions } from "../yard/champion.js";
+import type { BuildingDataMap } from "../../types/BuildingData.js";
 
 /** Korath's type, written here so this module never waits on `champion.ts` loading. */
 const KORATH_TYPE = 4;
@@ -96,6 +97,13 @@ export const grantCrystals = (rewards: unknown, count: number): { rewards: JsonO
   };
 };
 
+/**
+ * Whether the yard can spend crystals: it has a Champion Cage or a Champion
+ * Chamber (the Monsters screen's Champion tab opens for either).
+ */
+export const hasChampionBuilding = (save: { buildingdata?: BuildingDataMap | null }): boolean =>
+  buildingOfType(save, CHAMPION_CAGE_TYPE) !== null || buildingOfType(save, CHAMPION_CHAMBER_TYPE) !== null;
+
 export interface CrystalSpend {
   rewards: JsonObject;
   /** The new list, only when a champion in it changed. */
@@ -113,11 +121,21 @@ export interface CrystalSpend {
  * Spends one crystal on champion type `t`: its next ability.
  *
  * Refusals: `409 notCrystalChampion` (Krallen or an unknown type),
- * `409 noCrystal`, `409 allAbilities` (it has all three).
+ * `409 noCage` (the yard has neither a Champion Cage nor a Champion
+ * Chamber: owner, 29 Nov 2026, the crystals wait in the bank until one is
+ * built), `409 noCrystal`, `409 allAbilities` (it has all three).
+ *
+ * With a cage, a crystal may still go on a champion not hatched yet.
  */
-export const spendCrystal = (save: { rewards?: unknown; champion?: unknown }, t: number): CrystalSpend => {
+export const spendCrystal = (
+  save: { rewards?: unknown; champion?: unknown; buildingdata?: BuildingDataMap | null },
+  t: number,
+): CrystalSpend => {
   if (!CRYSTAL_CHAMPION_TYPES.includes(t)) {
     throw yardRefusedErr("notCrystalChampion", "Crystals unlock Gorgo, Drull, Fomor and Korath only.", { type: t });
+  }
+  if (!hasChampionBuilding(save)) {
+    throw yardRefusedErr("noCage", "Build a Champion Cage to spend crystals.");
   }
   const crystals = crystalsOf(save.rewards);
   if (crystals < 1) throw yardRefusedErr("noCrystal", "You have no crystal to spend.");
