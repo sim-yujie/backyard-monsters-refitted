@@ -114,8 +114,12 @@ export const POOR_DEFENCE = {
   advice: "Build some defensive towers and traps to better defend your yard from looters and attackers.",
 } as const;
 
-/** What is left of the yard, "87%", rounded down so 89.9% never reads as 90%. */
-export const healthText = (health: number): string => `${Math.floor(Math.max(0, Math.min(1, health)) * 100)}%`;
+/**
+ * What is left of the yard, "87%", rounded down so 89.9% never reads as 90%.
+ * The tiny margin keeps a whole percentage whole: 0.57 * 100 is
+ * 56.99999999999999, which read "56%" (B10-09).
+ */
+export const healthText = (health: number): string => `${Math.floor(Math.max(0, Math.min(1, health)) * 100 + 1e-9)}%`;
 
 /** Whether the raiders took anything. */
 export const anyStolen = (result: Pick<RaidResult, "stolen">): boolean =>
