@@ -3,6 +3,7 @@ import type { User } from "../../database/models/user.model.js";
 import { raidRefusedErr } from "../../errors/errors.js";
 import { TROJAN_HORSE_TYPE } from "../../game-data/buildingFootprints.js";
 import { defenderForcesOf, type RaidEvent, type Roster } from "../../game-rules/combat/index.js";
+import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { logger } from "../../utils/logger.js";
 import { catchUpLockedRow } from "../../controllers/yard/yardAction.js";
 import { calculateEmpirePoints } from "../base/calculateEmpirePoints.js";
@@ -158,6 +159,8 @@ export const springTrojanHorse = async (em: EntityManager, user: User, now: numb
     }
 
     const fightSeconds = fightSecondsOf(outcome);
+    // Counted from when the fight came back, as a raid's start counts it (`startRaid`, B10-20).
+    const startedAt = Math.max(now, getCurrentDateTime());
     const fighting: OpenRaid = {
       id: raidId,
       phase: "fighting",
@@ -166,11 +169,11 @@ export const springTrojanHorse = async (em: EntityManager, user: User, now: numb
       seed,
       attackAt: now,
       warned: 0,
-      startedAt: now,
+      startedAt,
       fightSeconds,
       outcome,
     };
-    switch (await lockForFight(em, user, fighting, now, openFightingRaid)) {
+    switch (await lockForFight(em, user, fighting, startedAt, openFightingRaid)) {
       case "lapsed":
         throw raidRefusedErr("busy");
       case "lifted":

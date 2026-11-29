@@ -66,6 +66,8 @@ const {
   readOpenRaid,
   recordRaidScreen,
   updateOpenRaid,
+  earliestFinish,
+  FIGHT_GRACE_SECONDS,
 } = await import("./raidStore.js");
 const { challengeKey, lastActionKey, lastSeenKey } = await import("../user/online.js");
 const { damagedBuildings } = await import("../yard/repair.js");
@@ -550,6 +552,28 @@ describe("the fight", () => {
       expect(await readOpenRaid(USER)).toBeNull();
       // Still due: nothing landed, and the load counted its session.
       expect(readSchedule(db.row!.aiattacks)).toMatchObject({ nextAttack: NOW - 10, sessionsSinceLastAttack: 5, recent: [] });
+    },
+    FIGHT_TIMEOUT_MS
+  );
+
+  test(
+    "starts when the fight comes back: the slot's wait and the worker's fight never shorten the yard's lock (B10-20)",
+    async () => {
+      const id = await toStart();
+      standIn.fight = async (input) => {
+        // The wait for a slot and the fight in the worker took 15 seconds.
+        at(NOW + 15);
+        return runner.fightRaidInWorker(input as never) as never;
+      };
+      const start = await startRaid(em, user, id, NOW);
+      const open = (await readOpenRaid(USER))!;
+
+      expect(start.raid.startedAt).toBe(NOW + 15);
+      expect(open.startedAt).toBe(NOW + 15);
+      // The yard stays locked as long as the raid's Redis entry lives, both from now.
+      expect(fightLock()?.until).toBe(NOW + 15 + Math.ceil(start.fight.seconds) + FIGHT_GRACE_SECONDS);
+      // The earliest finish the client is told is the server's own.
+      expect(start.raid.finishFrom).toBe(earliestFinish(NOW + 15, start.fight.seconds));
     },
     FIGHT_TIMEOUT_MS
   );
