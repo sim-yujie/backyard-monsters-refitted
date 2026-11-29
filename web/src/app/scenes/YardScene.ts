@@ -146,7 +146,7 @@ import {
 import { TribeEditBar, TribePicker } from "@/ui/tribeEditor/TribeEditorPanel";
 import { Notices } from "@/ui/maproom/Notices";
 import { krallenPenaltyNotice } from "@/game/events/eventsModel";
-import { crystalsPaidOnLoad } from "@/game/events/crystals";
+import { canTakeCrystal, crystalsPaidOnLoad } from "@/game/events/crystals";
 import { showTakenOver } from "@/ui/maproom/TakeoverDialog";
 import { showBuildMapRoom } from "@/ui/maproom1/MapRoomPrompt";
 import { MonstersScreen } from "@/ui/monsters/MonstersScreen";
@@ -1226,6 +1226,7 @@ export class YardScene implements Scene {
           crystalsPaid.held,
           () => this.openMonsters("champion", { view: "abilities" }),
           crystalsPaid.count,
+          store ? canTakeCrystal(store.save) : true,
         );
       }
       if (store?.kind === "main" && response.trojanNew) {

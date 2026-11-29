@@ -3,7 +3,13 @@ import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChampionSaveEntry } from "@/api/types";
-import { CHAMPION_ABILITIES, abilitiesUnlocked, crystalsHeld, crystalsPaidOnLoad } from "@/game/events/crystals";
+import {
+  CHAMPION_ABILITIES,
+  abilitiesUnlocked,
+  canTakeCrystal,
+  crystalsHeld,
+  crystalsPaidOnLoad,
+} from "@/game/events/crystals";
 import { CrystalAbilities, abilityIconUrl, ownedChampion, showCrystalEarned, unlockNote } from "./CrystalAbilities";
 
 /**
@@ -36,7 +42,7 @@ describe("crystal counts", () => {
 
   it("says when an ability waits for its champion or his level", () => {
     const fire = { id: "breathOfFire", name: "Breath of Fire", line: "", fromLevel: 4 } as const;
-    expect(unlockNote(4, fire, null)).toBe("Ready when you get Korath.");
+    expect(unlockNote(4, fire, null)).toBe("Get Korath to unlock it.");
     expect(unlockNote(4, fire, { level: 2 })).toBe("Needs Korath at level 4.");
     // Unlocked already, his Breath of Fire still waits for level 4 in a fight (Flash's gate).
     expect(unlockNote(4, fire, { level: 2 }, true)).toBe("Works from Korath level 4.");
@@ -66,7 +72,10 @@ describe("the Abilities view", () => {
     const states = (row: Element) =>
       [...row.querySelectorAll(".crystal-slot")].map((slot) => slot.className.match(/--(unlocked|next|locked)/)?.[1]);
     expect(states(rows[0]!)).toEqual(["unlocked", "unlocked", "next"]);
-    expect(states(rows[1]!)).toEqual(["next", "locked", "locked"]);
+    // Drull not owned: no Next, his first slot says "Not owned" (owner, 29 Nov 2026).
+    expect(states(rows[1]!)).toEqual(["locked", "locked", "locked"]);
+    expect(rows[1]!.querySelector(".crystal-slot__next")?.textContent).toBe("Not owned");
+    expect(rows[1]!.querySelector(".crystal-slot__next")?.classList.contains("crystal-slot__next--unowned")).toBe(true);
     expect(rows[1]!.classList.contains("crystal-row--unowned")).toBe(true);
     // Every slot shows the level it needs: 3, 4, 5 (owner, 29 Nov 2026).
     expect([...rows[3]!.querySelectorAll(".crystal-slot__gate")].map((gate) => gate.textContent)).toEqual([
@@ -195,6 +204,34 @@ describe("crystals paid on a load (owner, 29 Nov 2026: a clear is never lost)", 
     expect(dialog.textContent).toContain("You hold 2.");
     [...dialog.querySelectorAll<HTMLButtonElement>("button")].find((one) => one.textContent === "Spend now")!.click();
     expect(onSpend).toHaveBeenCalledOnce();
+  });
+});
+
+describe("when no owned champion can take a crystal (owner, 29 Nov 2026)", () => {
+  const champ = (t: number, l: number, status = 0) => ({ t, l, hp: 1, pl: 1, status }) as ChampionSaveEntry;
+
+  it("knows whether any owned champion has a locked ability at its level", () => {
+    expect(canTakeCrystal({ rewards: rewards(1, {}), champion: [] })).toBe(false);
+    expect(canTakeCrystal({ rewards: rewards(1, {}), champion: [champ(1, 2)] })).toBe(false);
+    expect(canTakeCrystal({ rewards: rewards(1, {}), champion: [champ(1, 3)] })).toBe(true);
+    expect(canTakeCrystal({ rewards: rewards(1, {}), champion: [champ(1, 3, 2)] })).toBe(false);
+    expect(canTakeCrystal({ rewards: rewards(1, { "1": 3 }), champion: [champ(1, 6)] })).toBe(false);
+    expect(canTakeCrystal({ rewards: rewards(1, { "1": 1 }), champion: [champ(1, 3)] })).toBe(false);
+    expect(canTakeCrystal({ rewards: rewards(1, { "1": 1 }), champion: [champ(1, 3), champ(3, 3, 1)] })).toBe(true);
+  });
+
+  it("the Crystal earned pop-up says the next ability, and shows OK only when none can take it", () => {
+    showCrystalEarned(document.body, 2, vi.fn());
+    const spendable = document.querySelector<HTMLElement>(".crystal-dialog--earned")!;
+    expect(spendable.querySelector(".crystal-dialog__line")?.textContent).toBe("Unlock your champion's next ability.");
+    expect([...spendable.querySelectorAll("button.btn")].map((one) => one.textContent)).toContain("Spend now");
+    document.body.replaceChildren();
+
+    showCrystalEarned(document.body, 2, vi.fn(), 1, false);
+    const saved = document.querySelector<HTMLElement>(".crystal-dialog--earned")!;
+    expect([...saved.querySelectorAll(".crystal-dialog__actions button")].map((one) => one.textContent)).toEqual(["OK"]);
+    saved.querySelector<HTMLButtonElement>(".crystal-dialog__ok")!.click();
+    expect(document.querySelector(".crystal-dialog--earned")).toBeNull();
   });
 });
 

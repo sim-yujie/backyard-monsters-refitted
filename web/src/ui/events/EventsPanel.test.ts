@@ -819,6 +819,44 @@ describe("EventsPanel: Monster Madness goals", () => {
     expect(panel.element.querySelector(".events-ladder__locked")).toBeNull();
   });
 
+  const withCrystals = (held: number, canSpend: boolean) => {
+    const onSpendCrystals = vi.fn();
+    const panel = new EventsPanel({
+      onClaimCalendar: vi.fn(),
+      onClaimTier: vi.fn(),
+      onRetry: vi.fn(),
+      onClose: vi.fn(),
+      crystals: () => held,
+      onSpendCrystals,
+      canSpendCrystals: () => canSpend,
+    }).mount(document.body);
+    panel.render(list([madness(50_000_000)]));
+    return { panel, onSpendCrystals, line: panel.element.querySelector<HTMLElement>(".events-crystals")! };
+  };
+
+  it("offers Spend while an owned champion can take a crystal", () => {
+    const { panel, onSpendCrystals, line } = withCrystals(2, true);
+    expect(line.querySelector(".events-crystals__words")?.textContent).toBe("2 crystals ready to spend");
+    const spend = line.querySelector<HTMLButtonElement>(".events-crystals__spend")!;
+    expect(spend.textContent).toBe("Spend ›");
+    spend.click();
+    expect(onSpendCrystals).toHaveBeenCalledOnce();
+    panel.close();
+  });
+
+  it("says the crystals are saved, with an outline Abilities button, when none can (owner, 29 Nov 2026)", () => {
+    for (const [held, words] of [[2, "2 crystals saved"], [1, "1 crystal saved"]] as const) {
+      const { panel, onSpendCrystals, line } = withCrystals(held, false);
+      expect(line.querySelector(".events-crystals__words")?.textContent).toBe(words);
+      const button = line.querySelector<HTMLButtonElement>(".events-crystals__spend")!;
+      expect(button.textContent).toBe("Abilities ›");
+      expect(button.classList.contains("btn--outline")).toBe(true);
+      button.click();
+      expect(onSpendCrystals).toHaveBeenCalledOnce();
+      panel.close();
+    }
+  });
+
   it("on Map Room 1: says to upgrade the Map Room, before the points", () => {
     const { panel } = mounted();
     panel.render(list([{ ...madness(0), locked: "Upgrade your Map Room to level 2 to take part." }]));

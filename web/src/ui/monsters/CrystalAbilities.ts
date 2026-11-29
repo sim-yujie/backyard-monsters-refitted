@@ -114,7 +114,7 @@ export const unlockNote = (
   unlocked = false,
 ): string | null => {
   const name = CRYSTAL_CHAMPION_NAMES[t] ?? "him";
-  if (!owned) return `Ready when you get ${name}.`;
+  if (!owned) return `Get ${name} to unlock it.`;
   if (!waitsForLevel(ability, owned)) return null;
   if (!unlocked) return `Needs ${name} at level ${ability.fromLevel}.`;
   const index = (CHAMPION_ABILITIES[t] ?? []).findIndex((one) => one.id === ability.id);
@@ -192,7 +192,9 @@ export class CrystalAbilities {
 
     const slots = el("div", "crystal-row__slots");
     abilities.forEach((ability, index) => {
-      const state = index < count ? "unlocked" : index === count ? "next" : "locked";
+      // A champion not owned has no "next": his slot after the unlocked ones
+      // says "Not owned" in place of the pink Next badge (owner, 29 Nov 2026).
+      const state = index < count ? "unlocked" : index === count && owned ? "next" : "locked";
       const slot = el("button", `crystal-slot crystal-slot--${state}`);
       slot.type = "button";
       slot.append(abilityIcon(ability, "crystal-slot__icon", state === "locked"), el("span", "crystal-slot__name", ability.name));
@@ -207,7 +209,12 @@ export class CrystalAbilities {
       if (state === "unlocked") slot.append(el("span", "crystal-slot__tick", "✓"));
       if (state === "locked") slot.append(eventsArt("lock", 12, "crystal-slot__lock"));
       if (state === "next") slot.append(el("span", "crystal-slot__next", "Next"));
-      const words = { unlocked: "unlocked", next: "next to unlock", locked: "locked" }[state];
+      const unowned = !owned && index === count;
+      if (unowned) {
+        slot.classList.add("crystal-slot--unowned");
+        slot.append(el("span", "crystal-slot__next crystal-slot__next--unowned", "Not owned"));
+      }
+      const words = unowned ? "not owned" : { unlocked: "unlocked", next: "next to unlock", locked: "locked" }[state];
       slot.setAttribute("aria-label", `${ability.name}, ${words}. ${ability.line}`);
       const shown = this.picked ?? this.firstNext(save);
       slot.setAttribute("aria-pressed", String(shown?.t === t && shown.index === index));
@@ -391,22 +398,32 @@ export const showAbilityUnlocked = (
 /**
  * A clear's crystal: +1, and Spend now opens the Abilities view. Also on a
  * load that paid clears whose claims closed unclaimed (`count` of them).
+ * When no owned champion can take a crystal (`canSpend` false,
+ * `canTakeCrystal`) it shows OK only (owner, 29 Nov 2026).
  */
-export const showCrystalEarned = (container: HTMLElement, held: number, onSpend: () => void, count = 1): Popup => {
+export const showCrystalEarned = (
+  container: HTMLElement,
+  held: number,
+  onSpend: () => void,
+  count = 1,
+  canSpend = true,
+): Popup => {
   const popup = new Popup({ title: "Crystal earned", className: "crystal-dialog crystal-dialog--earned" });
   const big = el("div", "crystal-dialog__earned");
   big.append(crystalIcon("crystal-dialog__earned-icon"), el("strong", "", count === 1 ? "+1 Crystal" : `+${count} Crystals`));
   popup.setContent(
     big,
-    el("p", "crystal-dialog__line", "Unlock any champion ability."),
+    el("p", "crystal-dialog__line", "Unlock your champion's next ability."),
     el("p", "crystal-dialog__sub", `You hold ${held}.`),
-    actionsRow(
-      button("Later", "crystal-dialog__cancel", () => popup.close()),
-      button("Spend now", "btn--primary", () => {
-        popup.close();
-        onSpend();
-      }),
-    ),
+    canSpend
+      ? actionsRow(
+          button("Later", "crystal-dialog__cancel", () => popup.close()),
+          button("Spend now", "btn--primary", () => {
+            popup.close();
+            onSpend();
+          }),
+        )
+      : actionsRow(button("OK", "btn--primary crystal-dialog__ok", () => popup.close())),
   );
   popup.mount(container);
   return popup;

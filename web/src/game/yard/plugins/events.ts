@@ -1,4 +1,4 @@
-import { crystalsHeld } from "@/game/events/crystals";
+import { canTakeCrystal, crystalsHeld } from "@/game/events/crystals";
 import { showCrystalEarned } from "@/ui/monsters/CrystalAbilities";
 import { quietLogin } from "@/game/quietLogin";
 import {
@@ -255,6 +255,7 @@ export class EventsDoor {
       onOpenWeekend: (run) => this.openWeekend(run),
       crystals: () => crystalsHeld(this.mounts.store.save.rewards),
       onSpendCrystals: () => this.openAbilities(),
+      canSpendCrystals: () => canTakeCrystal(this.mounts.store.save),
       onCheckInWeekend: () => void this.checkInWeekend(),
       onClose: () => {
         this.panel = null;
@@ -490,7 +491,13 @@ export class EventsDoor {
       // A clear's crystal: the proper pop-up, with Spend now (owner, 27 Nov 2026).
       const crystal = result.report.granted.find((one) => one.kind === "crystal");
       if (crystal && crystal.kind === "crystal") {
-        showCrystalEarned(this.mounts.overlay.content, crystal.held, () => this.openAbilities());
+        showCrystalEarned(
+          this.mounts.overlay.content,
+          crystal.held,
+          () => this.openAbilities(),
+          1,
+          canTakeCrystal(this.mounts.store.save),
+        );
         this.render();
         await this.load();
         return;

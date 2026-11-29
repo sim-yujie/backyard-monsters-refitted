@@ -113,6 +113,12 @@ export interface EventsPanelOptions {
    */
   crystals?(): number;
   onSpendCrystals?(): void;
+  /**
+   * Whether an owned champion can take a crystal now (`canTakeCrystal`);
+   * without one the line says the crystals are saved, with an Abilities
+   * button in place of Spend (owner, 29 Nov 2026). Spend when not given.
+   */
+  canSpendCrystals?(): boolean;
 }
 
 /** A decoration's name, as the yard names it. */
@@ -827,13 +833,19 @@ export class EventsPanel {
     icon.src = `${import.meta.env.BASE_URL}${CRYSTAL_ICON.slice(1)}`;
     icon.alt = "";
     const words = el("span", "events-crystals__words");
+    const spendable = held > 0 && (this.options.canSpendCrystals?.() ?? true);
+    const named = held === 1 ? "crystal" : "crystals";
     words.append(
       el("strong", "events-crystals__count", String(held)),
       document.createTextNode(
-        held > 0 ? ` ${held === 1 ? "crystal" : "crystals"} ready to spend` : " crystals: clear the goal for one",
+        held === 0 ? " crystals: clear the goal for one" : spendable ? ` ${named} ready to spend` : ` ${named} saved`,
       ),
     );
-    const spend = el("button", `btn ${held > 0 ? "btn--primary" : "btn--outline"} events-crystals__spend`, held > 0 ? "Spend ›" : "Abilities ›");
+    const spend = el(
+      "button",
+      `btn ${spendable ? "btn--primary" : "btn--outline"} events-crystals__spend`,
+      spendable ? "Spend ›" : "Abilities ›",
+    );
     spend.type = "button";
     spend.addEventListener("click", () => this.options.onSpendCrystals?.());
     line.append(icon, words, spend);

@@ -766,3 +766,11 @@
     min-height: 22px;
   }
 }
+
+/* A champion not owned: "Not owned" in place of the pink Next badge, grey
+   like the row's own pill (owner, 29 Nov 2026). */
+.crystal-slot__next--unowned {
+  background: var(--colour-surface-sunken);
+  color: var(--colour-text-muted);
+  white-space: nowrap;
+}

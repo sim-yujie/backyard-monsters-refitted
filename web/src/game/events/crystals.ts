@@ -48,6 +48,23 @@ export const crystalsPaidOnLoad = (
   return { count: list.reduce((sum, one) => sum + Number(one.count), 0), held: Number(last.held) || 0 };
 };
 
+/**
+ * Whether a crystal has somewhere to go now (owner, 29 Nov 2026): a
+ * champion the player owns ({@link ownedEntry}) with an ability still
+ * locked, at the level that ability needs ({@link ABILITY_LEVELS}). When
+ * none can take one, the windows say the crystals are saved rather than
+ * offer Spend.
+ */
+export const canTakeCrystal = (save: { readonly rewards?: unknown; readonly champion?: unknown }): boolean => {
+  const champions = Array.isArray(save.champion) ? (save.champion as { t?: unknown; status?: unknown; l?: unknown }[]) : [];
+  return CRYSTAL_CHAMPION_TYPES.some((t) => {
+    const owned = ownedEntry(champions, t);
+    const count = abilitiesUnlocked(save.rewards, t);
+    const need = ABILITY_LEVELS[count];
+    return owned !== null && need !== undefined && Math.floor(Number(owned.l) || 1) >= need;
+  });
+};
+
 /** The crystal's painted icon. */
 export const CRYSTAL_ICON = "/events/mm-crystal.webp";
 

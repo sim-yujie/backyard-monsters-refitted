@@ -161,6 +161,12 @@ describe("takeover points", () => {
 });
 
 describe("Korath's powers", () => {
+  test("the card promises an ability only for a champion the player owns (owner, 29 Nov 2026)", () => {
+    expect(monsterMadnessRun(START).text).toBe(
+      "Take over Map Room 2 outposts for points. Reach the goal for a crystal: it unlocks an ability for a champion you own.",
+    );
+  });
+
   test("one goal of 100M, a clear, pays one crystal (owner, 27 Nov 2026)", () => {
     expect(MONSTER_MADNESS_GOALS).toEqual([100_000_000]);
     expect(MONSTER_MADNESS_LADDER.map((tier) => [tier.need, tier.rewards])).toEqual([
