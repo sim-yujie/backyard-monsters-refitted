@@ -120,3 +120,46 @@ describe("planRepairInstant", () => {
     expect(reasonOf(() => planRepairInstant(whole))).toBe("notDamaged");
   });
 });
+
+/**
+ * The yard's own tables, with the same figures the web's `repair.test.ts`
+ * ("repairs read the yard's own tables") holds the client to, so the two
+ * cannot drift apart: an outpost core at 0 / 200,000 (bug reports 75/76,
+ * 29 Nov 2026), outpost towers on their own ladders, the Inferno's ladder and
+ * repair times.
+ */
+describe("the yard's own tables (web parity)", () => {
+  const damaged = (type: string, buildingdata: BuildingDataMap, health: BuildingHealthData) =>
+    damagedBuildings({ type, buildingdata, buildinghealthdata: health }).map(
+      ({ id, health: hp, max, rate }) => ({ id, health: hp, max, rate })
+    );
+
+  test("an outpost core at 0 heals to 200,000 at 56 a second, within the hour", () => {
+    const core = { "503": { X: 0, Y: -50, l: 1, t: 112, id: 503 } };
+    expect(damaged("outpost", core, { "503": 0 })).toEqual([{ id: 503, health: 0, max: 200_000, rate: 56 }]);
+    expect(repairSecondsLeft({ health: 0, max: 200_000, rate: 56 })).toBeLessThanOrEqual(3600);
+    expect(damaged("main", core, { "503": 0 })).toEqual([]);
+  });
+
+  test("outpost towers heal to the outpost ladder", () => {
+    const t118 = { "1": { X: 0, Y: 0, l: 6, t: 118, id: 1 } };
+    expect(damaged("outpost", t118, { "1": 13_200 })).toEqual([]);
+    expect(damaged("outpost", t118, { "1": 50_000 })).toEqual([]);
+    expect(damaged("outpost", t118, { "1": 10_000 })).toEqual([{ id: 1, health: 10_000, max: 13_200, rate: 4 }]);
+    expect(damaged("main", t118, { "1": 50_000 })).toEqual([{ id: 1, health: 50_000, max: 90_000, rate: 25 }]);
+
+    const t22 = { "1": { X: 0, Y: 0, l: 4, t: 22, id: 1 } };
+    expect(damaged("outpost", t22, { "1": 100_000 })).toEqual([{ id: 1, health: 100_000, max: 130_000, rate: 136 }]);
+    expect(damaged("main", t22, { "1": 100_000 })).toEqual([]);
+  });
+
+  test("the Inferno reads its own ladder and repair times", () => {
+    const t129 = { "1": { X: 0, Y: 0, l: 6, t: 129, id: 1 } };
+    expect(damaged("inferno", t129, { "1": 40_000 })).toMatchObject([{ id: 1, max: 48_000 }]);
+    expect(damaged("main", t129, { "1": 40_000 })).toEqual([]);
+    const t133 = { "2": { X: 0, Y: 0, l: 1, t: 133, id: 2 } };
+    expect(damaged("inferno", t133, { "2": 50 })).toEqual([{ id: 2, health: 50, max: 100, rate: 100 }]);
+    expect(repairRate(133, 1, 100, "inferno")).toBe(100);
+    expect(repairRate(133, 1, 100)).toBe(1);
+  });
+});
