@@ -377,6 +377,8 @@ export const WINDOWS: readonly WindowCase[] = [
     panel: ".frostmaw-reveal",
     items: null,
     tabs: false,
+    // No X (neon r1): "See battle results" is its one way on.
+    closeButton: ".frostmaw-reveal__ok",
     inSight: ".frostmaw-reveal__name, .frostmaw-reveal__champion, .frostmaw-reveal__ok",
     open: openFrostReveal,
   },

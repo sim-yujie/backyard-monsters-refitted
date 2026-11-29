@@ -19,11 +19,13 @@ import { raidCountdownText, type RaidBusy, type RaidStage, type RaidYardView } f
 import {
   FROSTMAW,
   FROSTMAW_LORE,
+  FROST_TRIBE,
   FROST_GOOD_DEFENCE,
   FROST_THREAT_HINT,
   MYSTERY,
   MYSTERY_LEAD,
   REVEAL_BUTTON,
+  REVEAL_KICKER,
   REVEAL_TITLE,
   SHAMAN_EYES,
   championSilhouetteArt,
@@ -39,7 +41,7 @@ import { setFrostSnow } from "@/game/raid/frostSnow";
 import { TROJAN_TRIBE } from "@/game/trojan/trojanHorse";
 import { versionedArt } from "@/game/yard/retryLoad";
 import { championNameOfType } from "@/game/combat/rules";
-import { championCrop, championPortrait, showPortrait } from "@/game/portraits";
+import { championCrop, championPortrait, monsterPortrait, showPortrait } from "@/game/portraits";
 import { alarmPulse } from "@/ui/alarmPulse";
 import { gameIcon } from "@/ui/gameIcon";
 import { formatAmount } from "@/ui/format";
@@ -79,8 +81,9 @@ const button = (label: string, className: string, onClick: () => void): HTMLButt
 /** The tribe's splash art. */
 const splash = (tribe: string, className: string): HTMLImageElement => {
   const image = element("img", className);
-  image.src = raidTribe(tribe).splash;
-  image.alt = tribeTitle(tribe);
+  // The Frost Shaman in the look's own painting, as the reveal shows him (neon r1).
+  image.src = tribe === FROST_TRIBE ? frostmawPicture() : raidTribe(tribe).splash;
+  image.alt = tribe === FROST_TRIBE ? FROSTMAW : tribeTitle(tribe);
   image.decoding = "async";
   return image;
 };
@@ -269,7 +272,8 @@ export class RaidAlert {
       pill.append(
         gameIcon("damage", { size: 24, decorative: true }),
         element("span", "", `Threat ${threat}`),
-        element("span", "raid-alert__info", "?"),
+        // "i", not "?", beside the mystery's wall of "???" (neon r1).
+        element("span", "raid-alert__info", mystery ? "i" : "?"),
       );
       pill.title = threatHint;
       pill.setAttribute("aria-label", `Threat ${threat}: what is this?`);
@@ -330,10 +334,13 @@ export class RaidAlert {
       }
       const picture = element("img", "raid-alert__portrait");
       picture.alt = "";
-      // An open frost raid shows each monster in its frost look where it has one.
-      const frostLook = frost && hasSkin(monster.id, "frost");
-      picture.src = frostLook ? artUrl(`/assets/monsters/frost/${monster.id}-portrait.jpg`) : monster.picture;
-      picture.addEventListener("error", () => (picture.src = monster.fallback), { once: true });
+      if (frost) {
+        // An open frost raid: each monster's card in the look in use, in its frost look where it has one.
+        showPortrait(picture, monsterPortrait(monster.id, "icon", hasSkin(monster.id, "frost") ? "frost" : undefined));
+      } else {
+        picture.src = monster.picture;
+        picture.addEventListener("error", () => (picture.src = monster.fallback), { once: true });
+      }
       item.append(picture, element("span", "raid-alert__name", monster.name), element("span", "raid-alert__count", `×${monster.count}`));
       list.append(item);
     }
@@ -611,7 +618,10 @@ export const raidResultPopup = (result: RaidResult, repair: RaidRepairOffer | nu
  * phone held upright (raid.css).
  */
 export const frostmawRevealPopup = (onClose: () => void): Popup => {
-  const popup = new Popup({ title: REVEAL_TITLE, className: "frostmaw-reveal", onClose });
+  // One way on, to the results: no X beside it (neon r1). Escape still goes on.
+  const popup = new Popup({ title: REVEAL_TITLE, className: "frostmaw-reveal", onClose, closable: false, closeOnBackdrop: false });
+  // The alert's icy glow, lit and still, so the reveal reads as the same raid (neon r1).
+  alarmPulse(popup, { still: true }).classList.add("alarm-pulse--frost");
   const art = element("div", "frostmaw-reveal__art");
   const picture = element("img", "frostmaw-reveal__picture");
   picture.src = frostmawPicture();
@@ -622,7 +632,7 @@ export const frostmawRevealPopup = (onClose: () => void): Popup => {
   const words = element("div", "frostmaw-reveal__words");
   const name = element("h3", "frostmaw-reveal__name", FROSTMAW);
   words.append(
-    element("p", "frostmaw-reveal__kicker", "The Frost Shaman"),
+    element("p", "frostmaw-reveal__kicker", REVEAL_KICKER),
     name,
     element("p", "frostmaw-reveal__lore", FROSTMAW_LORE),
   );
@@ -634,7 +644,7 @@ export const frostmawRevealPopup = (onClose: () => void): Popup => {
   icon.decoding = "async";
   showPortrait(icon, championPortrait("G6", 6, "icon"));
   const who = element("span", "frostmaw-reveal__champion-words");
-  who.append(element("span", "frostmaw-reveal__champion-lead", "Leads"), element("strong", "", championName(6)));
+  who.append(element("span", "frostmaw-reveal__champion-lead", "Champion"), element("strong", "", championName(6)));
   champion.append(icon, who, element("span", "frostmaw-reveal__level", "Lv 6"));
   champion.title = `${FROSTMAW} leads ${championName(6)}, a level 6 champion.`;
   words.append(champion);

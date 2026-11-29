@@ -16,7 +16,7 @@
 
 [data-skin="flash"] .raid-alert--frost,
 [data-skin="flash"] .frostmaw-reveal {
-  --frost-ice-text: #0f6aa3;
+  --frost-ice-text: #0f5c8f;
   --frost-well-top: #eaf6fc;
   --frost-well-bottom: #d3e8f3;
   --frost-well-edge: rgb(30 120 180 / 45%);
@@ -64,6 +64,39 @@
   color: #12344d;
 }
 
+/* "+??? more" on one line, on a short screen too (neon r1). */
+.raid-alert--frost .raid-alert__more {
+  white-space: nowrap;
+}
+
+/* Contrast on the frost alert (neon r1): a lighter red on steel, a darker amber on cream. */
+.raid-alert--frost .raid-alert__threat--danger,
+.raid-alert--frost .raid-alert__threat--extreme {
+  color: #ff8a8a;
+}
+
+[data-skin="flash"] .raid-alert--frost .raid-alert__threat--danger,
+[data-skin="flash"] .raid-alert--frost .raid-alert__threat--extreme {
+  color: var(--colour-danger);
+}
+
+[data-skin="flash"] .raid-alert--frost .raid-alert__eta-time {
+  color: #6b3f00;
+}
+
+/* The threat pill's "what is this?" a full 44 px to a finger, whatever the pill's own height (neon r1). */
+@media (pointer: coarse) {
+  .raid-alert--frost button.raid-alert__threat {
+    position: relative;
+  }
+
+  .raid-alert--frost button.raid-alert__threat::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - 44px) / 2)) 0;
+  }
+}
+
 /* ── The mystery's silhouettes ──────────────────────────────────────────── */
 
 /* A black figure with an ice rim on a cold backlight: hidden on purpose. */
@@ -96,11 +129,25 @@
   background: radial-gradient(circle at 50% 55%, #ffffff 0%, #bfe6f7 50%, #8fc6e2 100%);
 }
 
+/* On the dark steel cards, a frosted tile of its own, so the black figure stands out (neon r1). */
+.raid-alert__silhouette:not(.raid-alert__art) {
+  border: 1px solid rgb(125 211 252 / 35%);
+  border-radius: 8px;
+  background:
+    radial-gradient(circle at 50% 55%, rgb(150 232 255 / 55%) 0%, rgb(60 150 215 / 25%) 50%, rgb(20 60 100 / 0%) 78%),
+    rgb(186 230 253 / 18%);
+}
+
+[data-skin="flash"] .raid-alert__silhouette:not(.raid-alert__art) {
+  border-color: rgb(30 120 180 / 40%);
+  background: radial-gradient(circle at 50% 55%, #ffffff 0%, #d4eefa 55%, #b5dcef 100%);
+}
+
 .raid-alert__silhouette-picture {
   width: 90%;
   height: 90%;
   object-fit: contain;
-  filter: brightness(0) drop-shadow(0 0 1px rgb(170 240 255)) drop-shadow(0 0 4px rgb(92 225 255 / 70%));
+  filter: brightness(0) drop-shadow(0 0 1px rgb(190 245 255)) drop-shadow(0 0 6px rgb(125 211 252 / 65%));
 }
 
 /* The Frost Shaman: a black figure, two lit eyes. */
@@ -165,17 +212,17 @@
   align-items: center;
 }
 
+/* A soft icy light behind him that fades out inside its box: no hard edge (neon r1). */
 .frostmaw-reveal__art {
   grid-area: art;
   display: grid;
   place-items: end center;
   align-self: stretch;
-  border-radius: var(--radius-md);
   background: radial-gradient(
-    ellipse at 50% 82%,
-    rgb(150 232 255 / 55%) 0%,
-    rgb(60 150 215 / 22%) 45%,
-    rgb(20 60 100 / 0%) 72%
+    closest-side at 50% 62%,
+    rgb(150 232 255 / 50%) 0%,
+    rgb(60 150 215 / 18%) 60%,
+    rgb(20 60 100 / 0%) 100%
   );
 }
 
@@ -264,9 +311,17 @@
   line-height: var(--leading-tight);
 }
 
+/* "CHAMPION" in gold, as on the alert's champion card (neon r1). */
 .frostmaw-reveal__champion-lead {
-  color: var(--colour-text-secondary);
-  font-size: var(--text-xs);
+  color: #fbbf24;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+[data-skin="flash"] .frostmaw-reveal__champion-lead {
+  color: #b45309;
 }
 
 .frostmaw-reveal__level {
@@ -282,10 +337,11 @@
 .frostmaw-reveal__actions {
   grid-area: actions;
   display: flex;
-  justify-content: flex-end;
 }
 
+/* As wide as the words above it, on every screen (neon r1). */
 .frostmaw-reveal__ok {
+  flex: 1 1 auto;
   min-height: 48px;
 }
 
@@ -312,9 +368,6 @@
     text-align: start;
   }
 
-  .frostmaw-reveal__actions > .btn {
-    flex: 1 1 auto;
-  }
 }
 
 /* A phone on its side, a short window: side by side, the Shaman a little smaller. */

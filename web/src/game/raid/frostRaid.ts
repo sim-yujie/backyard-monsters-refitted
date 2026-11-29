@@ -68,8 +68,9 @@ export const FROSTMAW_LORE_DRAFTS: readonly string[] = [
 
 export const FROSTMAW_LORE = FROSTMAW_LORE_DRAFTS[0]!;
 
-/** The reveal's title and button. */
+/** The reveal's title, the line over the name (it answers the alert's "??? Tribe", neon r1) and its button. */
 export const REVEAL_TITLE = "THE RAIDER REVEALED";
+export const REVEAL_KICKER = `The ${MYSTERY} Tribe's Frost Shaman`;
 export const REVEAL_BUTTON = "See battle results";
 
 /** The Frost Shaman, big, for the reveal: the Modern look's flat painting, or the Classic one. */

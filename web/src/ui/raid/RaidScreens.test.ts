@@ -301,7 +301,8 @@ describe("a frost raid's screens", () => {
     }
     expect(alert.querySelector(".raid-alert__more")!.textContent).toBe("+??? more");
     expect(alert.querySelector(".raid-alert__shaman .raid-alert__eye")).not.toBeNull();
-    expect(alert.querySelector(".raid-alert__threat")!.textContent).toBe("Threat 9?");
+    // "i", not "?", beside the wall of "???" (neon r1).
+    expect(alert.querySelector(".raid-alert__threat")!.textContent).toBe("Threat 9i");
     expect(alert.querySelector(".raid-alert__sides")!.textContent).toBe("3 sides");
     expect(alert.querySelector(".raid-alert__eta")!.textContent).toBe("4:25");
     // Nothing names Frostmaw, Krampus or a monster, in text or in a tooltip.
@@ -325,7 +326,7 @@ describe("a frost raid's screens", () => {
     expect(alert.querySelector(".raid-alert__silhouette")).toBeNull();
     // The frost look of a monster that has one.
     const pictures = [...alert.querySelectorAll<HTMLImageElement>("img.raid-alert__portrait")].map((one) => one.src);
-    expect(pictures.some((src) => src.includes("/monsters/frost/C6-portrait.jpg"))).toBe(true);
+    expect(pictures.some((src) => src.includes("/portraits/frost/C6-icon.webp"))).toBe(true);
     t.view.destroy();
   });
 
@@ -344,7 +345,10 @@ describe("a frost raid's screens", () => {
     expect(reveal.querySelector(".frostmaw-reveal__name")!.textContent).toBe("Frostmaw");
     expect(reveal.querySelector<HTMLImageElement>(".frostmaw-reveal__picture")!.src).toContain("frostmaw-");
     expect(reveal.querySelector(".frostmaw-reveal__lore")!.textContent!.length).toBeGreaterThan(20);
-    expect(reveal.querySelector(".frostmaw-reveal__champion")!.textContent).toBe("LeadsKrampusLv 6");
+    expect(reveal.querySelector(".frostmaw-reveal__champion")!.textContent).toBe("ChampionKrampusLv 6");
+    expect(reveal.querySelector(".frostmaw-reveal__kicker")!.textContent).toBe("The ??? Tribe's Frost Shaman");
+    // One way on: no X beside "See battle results".
+    expect(reveal.querySelector('button[aria-label^="Close"]')).toBeNull();
     buttonNamed(reveal, "See battle results").click();
     expect(closed).toHaveBeenCalled();
   });
