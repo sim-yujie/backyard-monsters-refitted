@@ -61,6 +61,7 @@ const { planRaid } = await import("./raidPlan.js");
 const {
   WARNING_SECONDS,
   cancelRaidOnYardLoad,
+  dropOpenRaid,
   openFightingRaid,
   presenceLapsed,
   raidKey,
@@ -423,6 +424,36 @@ describe("the warning", () => {
     expect(Object.values(view.monsters).reduce((sum, count) => sum + count, 0)).toBeGreaterThan(0);
     expect("outcome" in view).toBe(false);
     expect((await raidOnPing(em, user, null, NOW + 30))!.id).toBe(view.id);
+  });
+
+  test("a forced frost raid (the test hook) on a yard above level 40 warns as a mystery led by Krampus, and uses the flag up", async () => {
+    const aiattacks = { ...(rowOf().aiattacks as object), frostForce: true };
+    db.row = rowOf({ points: String(experiencePoints[44]), aiattacks });
+    await present(NOW);
+    const view = (await raidOnPing(em, user, YARD, NOW))!;
+    expect(view).toMatchObject({ phase: "warning", tribe: "Frost", frost: true, mystery: true, champion: { t: 6, l: 6 } });
+    expect(readSchedule(db.row!.aiattacks).frostForce).toBeUndefined();
+  });
+
+  test("a player who has met Frostmaw is warned of a frost raid openly", async () => {
+    const aiattacks = { ...(rowOf().aiattacks as object), frostForce: true, frostmaw: { at: 1, raidId: "r_first" } };
+    db.row = rowOf({ points: String(experiencePoints[44]), aiattacks });
+    await present(NOW);
+    const view = (await raidOnPing(em, user, YARD, NOW))!;
+    expect(view.frost).toBe(true);
+    expect(view.mystery).toBeUndefined();
+    expect(readSchedule(db.row!.aiattacks).frostmaw).toEqual({ at: 1, raidId: "r_first" });
+  });
+
+  test("outside the window, or at level 40 or below even forced, a raid is no frost raid", async () => {
+    db.row = rowOf({ points: String(experiencePoints[44]) });
+    await present(NOW);
+    expect((await raidOnPing(em, user, YARD, NOW))!.frost).toBeUndefined();
+    await dropOpenRaid(USER, (await readOpenRaid(USER))!.id);
+    db.row = rowOf({ aiattacks: { ...(rowOf().aiattacks as object), frostForce: true } });
+    expect((await raidOnPing(em, user, YARD, NOW))!.frost).toBeUndefined();
+    // The flag waits for a yard that may have one.
+    expect(readSchedule(db.row!.aiattacks).frostForce).toBe(true);
   });
 
   test("'Prepare defences' starts the countdown; the fight is refused until it runs out", async () => {

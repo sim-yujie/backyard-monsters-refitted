@@ -16,6 +16,15 @@ import { byMonsterNumber, championRaider, dropTicks, pickSideBearings, stagedRai
 import { RAID_PREFERENCES, type RaidPreference } from "./raidPreferences.js";
 import { raidThreatStep } from "./raidThreat.js";
 import { chooseRaidTribe, type RaidCamp } from "./raidTribe.js";
+import {
+  FROST_CHAMPION_LEVEL,
+  FROST_RAID_PERCENT,
+  FROST_TRIBE,
+  KRAMPUS_TYPE,
+  frostLevelAllows,
+  type FrostRoll,
+  type FrostTribe,
+} from "./frostRaid.js";
 
 export { RAID_LANDING_LIMIT, SWARM_GROUP, SWARM_SPACING_DEGREES, raidLanding } from "./raidDrops.js";
 
@@ -75,11 +84,21 @@ export interface RaidPlanInput {
   readonly camps?: readonly RaidCamp[] | null;
   /** The player's raid threat (`raidThreat.ts`); absent 0, the raid before beta 10. */
   readonly threat?: number;
+  /**
+   * Whether this raid may be one of Frostmaw's frost raids (`frostRaid.ts`
+   * `frostRollFor`, beta 10): `roll` draws the 5% from the seed, `force`
+   * makes it one. Absent: none, and no draw. A yard at level 40 or below
+   * never has one, whatever this says.
+   */
+  readonly frost?: FrostRoll;
+  /** The player has met Frostmaw already: a frost raid warns openly, not as "???". */
+  readonly frostmawMet?: boolean;
 }
 
 /** A planned raid. */
 export interface RaidPlan {
-  readonly tribe: Tribe;
+  /** The tribe that raids: one of the four, or "Frost" for Frostmaw's frost raid. */
+  readonly tribe: Tribe | FrostTribe;
   /** Degrees the raid comes in on, 0 to 337.5. */
   readonly bearing: number;
   /** The building the route was planned to (the first target). */
@@ -94,6 +113,15 @@ export interface RaidPlan {
   readonly sides?: readonly number[];
   /** The wild champion it brings, if any (beta 10). */
   readonly champion?: RaidChampion;
+  /**
+   * One of Frostmaw's frost raids (`frostRaid.ts`): {@link tribe} is
+   * `"Frost"`, every wave is frost, and Krampus leads it at level 6.
+   */
+  readonly frost?: true;
+  /** A frost raid's warning is a mystery ("???", silhouettes): the player has not met Frostmaw yet. */
+  readonly mystery?: true;
+  /** A frost raid's army is planned as this tribe's (its routes, its monsters). */
+  readonly armyTribe?: Tribe;
 }
 
 
@@ -179,13 +207,29 @@ export const planRaid = (input: RaidPlanInput): RaidPlan | null => {
     ranked.map((way) => way.bearing),
     step.sides,
   );
-  const champion =
+  const threatChampion =
     step.championLevel > 0
       ? championRaider(rng, step.championLevel, step.championPower, undefined, dropTicks(RAID_CHAMPION_LEAVE_SECONDS))
       : undefined;
+  // Frostmaw's frost raid (beta 10): drawn last, and only when it may be one,
+  // so every other raid keeps its seed's draws. Krampus at level 6 leads it in
+  // place of the threat's champion.
+  const frost =
+    input.frost !== undefined &&
+    frostLevelAllows(input.level) &&
+    (input.frost === "force" || rng.int(100) < FROST_RAID_PERCENT);
+  const champion = frost
+    ? championRaider(
+        rng,
+        FROST_CHAMPION_LEVEL,
+        step.championPower,
+        [KRAMPUS_TYPE],
+        dropTicks(RAID_CHAMPION_LEAVE_SECONDS),
+      )
+    : threatChampion;
 
   return {
-    tribe,
+    tribe: frost ? FROST_TRIBE : tribe,
     bearing: solution.bearing,
     targetId: target.id,
     damageTaken: solution.damageTaken,
@@ -201,6 +245,7 @@ export const planRaid = (input: RaidPlanInput): RaidPlan | null => {
         dropGapTicks: dropTicks(step.dropGapSeconds),
         swarm: tribe === Tribe.KOZU,
         strength: step.strength,
+        ...(frost ? { frost: true } : {}),
         ...(champion ? { champion } : {}),
         retreatAfterTicks: dropTicks(step.retreatSeconds),
       }),
@@ -208,5 +253,6 @@ export const planRaid = (input: RaidPlanInput): RaidPlan | null => {
     threat,
     sides,
     ...(champion ? { champion } : {}),
+    ...(frost ? { frost: true as const, armyTribe: tribe, ...(input.frostmawMet ? {} : { mystery: true as const }) } : {}),
   };
 };

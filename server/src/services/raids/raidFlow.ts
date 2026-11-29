@@ -34,6 +34,7 @@ import { fightSecondsOf, type RaidFightInput, type RaidFightOutcome } from "./ra
 import { landRaid, landedResult, type RaidResult } from "./raidLanding.js";
 import { raidFighting, readFightLock } from "./raidLock.js";
 import { planRaid, type RaidPlan } from "./raidPlan.js";
+import { frostRollFor } from "./frostRaid.js";
 import { clampThreat } from "./raidThreat.js";
 import {
   RAID_MIN_GAP_SECONDS,
@@ -102,8 +103,12 @@ export interface RaidView {
   readonly threat?: number;
   /** How many sides it lands from (beta 10); absent 1. */
   readonly sides?: number;
-  /** The wild champion it brings (beta 10): type 1-4 and level. */
+  /** The wild champion it brings (beta 10): type 1-6 and level (Krampus, 6, leads a frost raid). */
   readonly champion?: { readonly t: number; readonly l: number };
+  /** One of Frostmaw's frost raids (beta 10, `frostRaid.ts`): `tribe` is "Frost". */
+  readonly frost?: true;
+  /** A frost raid the player has not met Frostmaw in yet: the alert is a mystery ("???", silhouettes). */
+  readonly mystery?: true;
 }
 
 /** What `/raid/start` answers: everything the client needs to play the fight the server fought. */
@@ -146,6 +151,7 @@ export const raidView = (raid: OpenRaid): RaidView => {
     ...(typeof plan.threat === "number" ? { threat: plan.threat } : {}),
     ...(Array.isArray(plan.sides) && plan.sides.length > 1 ? { sides: plan.sides.length } : {}),
     ...(plan.champion ? { champion: { t: plan.champion.t, l: plan.champion.l } } : {}),
+    ...(plan.frost ? { frost: true as const, ...(plan.mystery ? { mystery: true as const } : {}) } : {}),
   };
 };
 
@@ -281,23 +287,31 @@ export const raidOnPing = async (
   if ((await raidDueNow(user.userid, save, now)) !== null) return undefined;
 
   const seed = newSeed();
+  const schedule = readSchedule(save.aiattacks);
+  const level = playerLevelOf(save);
+  // Frostmaw's frost raids (beta 10): in their window, or forced by the test hook.
+  const frost = frostRollFor(level, now, schedule.frostForce === true);
   const plan = planRaid({
     buildingdata: save.buildingdata ?? {},
     buildinghealthdata: save.buildinghealthdata ?? null,
     resources: (save.resources ?? null) as RaidFightInput["resources"],
-    level: playerLevelOf(save),
-    preference: readSchedule(save.aiattacks).attackPreference,
+    level,
+    preference: schedule.attackPreference,
     seed,
     camps: await raidCampsOf(em, save, now),
-    threat: readSchedule(save.aiattacks).threat,
+    threat: schedule.threat,
+    ...(frost ? { frost, frostmawMet: schedule.frostmaw !== undefined } : {}),
   });
   if (!plan) return undefined;
 
   // The minimum gap to the next raid starts now, kept in the save before the
-  // raid opens: a reload or a lost Redis that cancels it cannot undo it.
+  // raid opens: a reload or a lost Redis that cancels it cannot undo it. A
+  // forced frost raid uses the test hook's flag up.
   await em.transactional(async (tx) => {
     const locked = await lockMain(tx, user);
-    locked.aiattacks = scheduleColumn(withRaidOpened(readSchedule(locked.aiattacks), now));
+    const opened = withRaidOpened(readSchedule(locked.aiattacks), now);
+    const { frostForce: _used, ...withoutForce } = opened;
+    locked.aiattacks = scheduleColumn(plan.frost ? withoutForce : opened);
     await tx.flush();
   });
 
@@ -325,6 +339,7 @@ export const raidOnPing = async (
     threat: plan.threat,
     sides: JSON.stringify(plan.sides ?? [plan.bearing]),
     champion: plan.champion ? JSON.stringify(plan.champion) : undefined,
+    frost: plan.frost ? (plan.mystery ? "mystery" : "open") : undefined,
   });
   return raidView(raid);
 };
@@ -860,4 +875,49 @@ export const makeRaidDue = (
     });
     await tx.flush();
     return { nextAttack: now };
+  });
+
+/** What {@link forceFrostRaid} does besides setting the flag. */
+export interface FrostRaidForce {
+  /** Forgets that the player met Frostmaw: the next frost raid is a mystery again, and reveals him. */
+  readonly forget?: boolean;
+  /** Makes the next raid due now, as {@link makeRaidDue}. */
+  readonly due?: boolean;
+}
+
+/**
+ * The frost raid test hook (beta 10, `frostRaid.ts` `frostForceAllowed`:
+ * off on live): the next raid planned for this player is a frost raid,
+ * whatever the date and the 5% (the level gate stays). `forget` clears
+ * "met Frostmaw"; `due` brings the raid on now. Null when the player has no
+ * main yard. The admin route and the local dev route call it; neither may
+ * on live without `FROST_RAID_TEST=1`.
+ */
+export const forceFrostRaid = (
+  em: EntityManager,
+  userid: number,
+  now: number,
+  options: FrostRaidForce = {}
+): Promise<{ frostForce: true; met: boolean; nextAttack: number | null } | null> =>
+  em.transactional(async (tx) => {
+    const locked = await tx.findOne(
+      Save,
+      { userid, type: BaseType.MAIN },
+      { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true }
+    );
+    if (!locked) return null;
+    const { lastOpenedAt, frostmaw, ...rest } = readSchedule(locked.aiattacks);
+    const kept = options.forget ? rest : { ...rest, ...(frostmaw ? { frostmaw } : {}) };
+    const schedule = options.due
+      ? {
+          ...kept,
+          lastattack: Math.min(kept.lastattack, now - RAID_MIN_GAP_SECONDS),
+          sessionsSinceLastAttack: Math.max(kept.sessionsSinceLastAttack, SESSIONS_BETWEEN_RAIDS),
+          nextAttack: now,
+        }
+      : { ...kept, ...(lastOpenedAt !== undefined ? { lastOpenedAt } : {}) };
+    locked.aiattacks = scheduleColumn({ ...schedule, frostForce: true });
+    await tx.flush();
+    const met = !options.forget && frostmaw !== undefined;
+    return { frostForce: true as const, met, nextAttack: schedule.nextAttack ?? null };
   });

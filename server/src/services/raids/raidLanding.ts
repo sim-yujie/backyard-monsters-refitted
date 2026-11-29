@@ -12,6 +12,7 @@ import { landHousingLoss, lostCount } from "../base/combat/housingLoss.js";
 import { storedDamage } from "../base/storedDamage.js";
 import { damagedBuildings } from "../yard/repair.js";
 import { MOLOCH_TRIBE } from "../inferno/emergenceRaid.js";
+import { FROST_TRIBE } from "./frostRaid.js";
 import { isWaveTribe, type WaveResult } from "../events/waves/waveTribe.js";
 import type { RaidFightOutcome } from "./raidFight.js";
 import {
@@ -122,6 +123,12 @@ export interface RaidResult {
   /** The threat this raid came at, and the next raid's (beta 10); wild raids only. */
   readonly threat?: number;
   readonly nextThreat?: number;
+  /**
+   * The player's first frost raid (beta 10, `frostRaid.ts`): Frostmaw is
+   * revealed before the result. Set on every answer for that raid, a late
+   * finish's and the yard load's too.
+   */
+  readonly reveal?: true;
 }
 
 /** The raid being landed. */
@@ -257,11 +264,15 @@ export const landRaid = (save: RaidLandingSave, raid: RaidLandingInput, now: num
     ...(raid.threat !== undefined ? { threat: raid.threat } : {}),
   };
   const schedule = readSchedule(save.aiattacks);
-  const next = isTrojan
+  const finished = isTrojan
     ? recordTrojanFinished(schedule, record, now)
     : isMoloch || isWave
       ? recordEmergenceFinished(schedule, record)
       : recordRaidFinished(schedule, record);
+  // A frost raid lands as a wild raid (its prize, its loss, no threat step);
+  // the first one to land on the player reveals Frostmaw, once (beta 10).
+  const reveal = raid.tribe === FROST_TRIBE && schedule.frostmaw === undefined;
+  const next = reveal ? { ...finished, frostmaw: { at: now, raidId: raid.id } } : finished;
   save.aiattacks = scheduleColumn(next);
   // A wave event's wave is no wild raid: no threat on it.
   const wild = !isTrojan && !isMoloch && !isWave;
@@ -277,12 +288,14 @@ export const landRaid = (save: RaidLandingSave, raid: RaidLandingInput, now: num
     damaged,
     housedLost: housing ? lostCount(housing) : 0,
     ...(wild ? { threat: raid.threat ?? schedule.threat, nextThreat: next.threat } : {}),
+    ...(reveal ? { reveal: true as const } : {}),
   };
 };
 
 /** A raid already landed, as `recent` kept it, for a finish sent twice. */
 export const landedResult = (aiattacks: unknown, raidId: string): RaidResult | null => {
-  const record = readSchedule(aiattacks).recent.find((entry) => entry.id === raidId);
+  const schedule = readSchedule(aiattacks);
+  const record = schedule.recent.find((entry) => entry.id === raidId);
   if (!record) return null;
   return {
     id: record.id,
@@ -294,5 +307,7 @@ export const landedResult = (aiattacks: unknown, raidId: string): RaidResult | n
     shiny: record.shiny,
     damaged: [],
     housedLost: 0,
+    // The frost raid that showed Frostmaw still reveals him to a late finish.
+    ...(schedule.frostmaw?.raidId === raidId ? { reveal: true as const } : {}),
   };
 };
