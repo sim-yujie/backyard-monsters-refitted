@@ -55,6 +55,7 @@ import {
 import { prewarmStatus } from "./mr2Prewarm";
 import { MOVING_MS, notePrepareFinished, notePrepareLeft, notePrepareShown, notePrepareStalled } from "./prepareRescue";
 import { reportGraphicsProblem } from "@/game/graphicsLog";
+import { reportCaughtErrorNow } from "@/game/bugReport/errorReporter";
 
 type PaintedLookModule = typeof PaintedLookNamespace;
 
@@ -191,6 +192,8 @@ export class MapRenderer {
   private paintedPreparing: Promise<void> | null = null;
   /** The painted look cannot show on this open (no WebGL2, its code or its ground shader failed). */
   private paintedBroken = false;
+  /** Its first ground programs failed to compile (not its code failing to arrive): the graphics, not the line (patch 9.3). */
+  private paintedShaderFailed = false;
   /**
    * The "Preparing map" bar's tracker (`prepareProgress.ts`), from when the look's code arrives;
    * `level` is the Quality its programs were last listed for, `since` when it began.
@@ -215,6 +218,14 @@ export class MapRenderer {
    * look's compile stops the page drawing (bug report 72), the guard and its report still come.
    */
   private prepareTimer: ReturnType<typeof setInterval> | null = null;
+  /**
+   * Told when the loading screen is done for this open (patch 9.3), however it ended: the stall
+   * guard's timer and a lost context end it between frames, or with no frames at all, and the card
+   * must still go (the scene's frame loop was the only one that told it before).
+   */
+  onPrepareEnd: ((state: PrepareState) => void) | null = null;
+  /** Stops listening to the canvas's `webglcontextlost`. */
+  private stopContextWatch: (() => void) | null = null;
   /** Classic on High: which cells are fog, for `clouds`; the painted look keeps its own in `painted`. */
   private classicFog: GroundData | null = null;
   private classicFogPreparing = false;
@@ -492,6 +503,7 @@ export class MapRenderer {
     setRegionRenderer(renderer);
     this.webGL2 = (renderer as { context?: { webGLVersion?: number } }).context?.webGLVersion === 2;
     this.gl = this.webGL2 ? ((renderer as { gl?: WebGL2RenderingContext }).gl ?? null) : null;
+    this.watchContext((renderer as { canvas?: unknown }).canvas as Partial<EventTarget> | undefined);
     this.live.attach(renderer);
     this.stopQuality ??= onQualityChange((level) => {
       this.syncClassicFog(level);
@@ -798,25 +810,80 @@ export class MapRenderer {
     if (this.prepareFinished || this.destroyed) return this.prepareFinished ? this.prepareEnd : HIDDEN;
     const state = this.currentPrepareState(now);
     if (this.prepareFinished) return state;
-    if (this.prepareStall.check(state, now)) {
-      this.reportPrepareStall("stood still", state.percent, now);
-      notePrepareStalled();
-      return this.finishPrepare({ show: false, percent: state.percent });
-    }
+    // The full look can never come on this open (patch 9.3): its own ground failed to compile, or
+    // the first ground programs did. A lost context fails them all at once. No 30 s wait for that.
+    if (this.prepareShown && this.lookCannotCome()) return this.stallPrepare("programs failed", this.prepareLast.percent, now);
+    if (this.prepareStall.check(state, now)) return this.stallPrepare("stood still", state.percent, now);
     if (state.show && !this.prepareShown) {
       this.prepareShown = true;
-      notePrepareShown();
+      notePrepareShown(undefined, this.mapAtLow());
       this.prepareTimer = setInterval(() => this.tickPrepare(), 1000);
     }
     this.prepareLast = state;
     return state;
   }
 
+  /**
+   * The card had to be ended: the mark that holds the next open lower goes first (the page may not
+   * live much longer), then the report, sent at once, then the card.
+   */
+  private stallPrepare(how: string, percent: number, now: number): PrepareState {
+    notePrepareStalled(undefined, this.mapAtLow());
+    this.reportPrepareStall(how, percent, now);
+    return this.finishPrepare({ show: false, percent });
+  }
+
+  /** Whether the full look can no longer come on this open: its programs failed, not just slow. */
+  private lookCannotCome(): boolean {
+    if (this.paintedShaderFailed) return true;
+    const prep = this.preparing;
+    return prep !== null && prep.tracker.failed(`ground-${prep.level}`);
+  }
+
+  /** Whether the map is drawn at Low now (the player's own Low, or held there): the next step down is the plain tiles. */
+  private mapAtLow(): boolean {
+    return quality() === "low";
+  }
+
   private finishPrepare(end: PrepareState): PrepareState {
     this.prepareFinished = true;
     this.prepareEnd = end;
     this.stopPrepareTimer();
+    try {
+      this.onPrepareEnd?.(end);
+    } catch {
+      // The card's own trouble must not stop the map.
+    }
     return end;
+  }
+
+  /**
+   * The map's WebGL context lost while the loading card is up (patch 9.3, bug report 72 follow-up):
+   * every program still compiling fails, and the card used to sit at 100% for the stall guard's
+   * 30 s, then leave a blank map. Now it ends at once, as a stall: the next open holds Low (or the
+   * plain tiles, when this one was at Low already) and the report goes straight away. A hidden page
+   * is the exception: a phone drops a background tab's graphics to save memory, which says nothing
+   * about this device and the look, so the card ends without a mark.
+   */
+  private watchContext(canvas: Partial<EventTarget> | undefined): void {
+    this.stopContextWatch?.();
+    this.stopContextWatch = null;
+    if (typeof canvas?.addEventListener !== "function") return;
+    const onLost = (): void => this.contextLost();
+    canvas.addEventListener("webglcontextlost", onLost);
+    this.stopContextWatch = () => canvas.removeEventListener?.("webglcontextlost", onLost);
+  }
+
+  /** {@link watchContext}'s answer to a lost context. */
+  contextLost(now: number = performance.now()): void {
+    if (this.destroyed || this.prepareFinished || !this.prepareShown) return;
+    const percent = this.prepareLast.percent;
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+      notePrepareLeft(undefined, this.mapAtLow());
+      this.finishPrepare({ show: false, percent });
+      return;
+    }
+    this.stallPrepare("graphics lost", percent, now);
   }
 
   /** The timer's look at the card: only while the page is visible; a hidden page starts the still clock again. */
@@ -840,11 +907,16 @@ export class MapRenderer {
   private reportPrepareStall(how: string, percent: number, now: number): void {
     const prep = this.preparing;
     const waiting = prep?.tracker.waiting() ?? ["the look's code"];
+    const failed = prep?.tracker.failedKeys() ?? [];
     const compile = prep ? (prep.warmer.serial ? "one at a time" : "in the background") : "code not in";
+    const list = (keys: string[]): string => `${keys.slice(0, 2).join(", ")}${keys.length > 2 ? ` +${keys.length - 2}` : ""}`;
     reportGraphicsProblem(
       "map-stalled",
-      `${percent}% ${how}, waits ${waiting.slice(0, 2).join(", ")}${waiting.length > 2 ? ` +${waiting.length - 2}` : ""}`,
-      `${Math.round(this.prepareStall.stillFor(now) / 1000)} s still, ${Math.round((now - (this.prepareFrom ?? now)) / 1000)} s open, compile ${compile}`,
+      `${percent}% ${how}, waits ${waiting.length > 0 ? list(waiting) : "nothing"}`,
+      `${Math.round(this.prepareStall.stillFor(now) / 1000)} s still, ${Math.round((now - (this.prepareFrom ?? now)) / 1000)} s open, ` +
+        `compile ${compile}${failed.length > 0 ? `, failed ${list(failed)}` : ""}, map at ${quality()}`,
+      // At once, as a request that outlives the page: the player is likely to reload now (patch 9.3).
+      reportCaughtErrorNow,
     );
   }
 
@@ -853,7 +925,7 @@ export class MapRenderer {
     this.stopPrepareTimer();
     if (!this.prepareShown || this.prepareFinished) return;
     const now = performance.now();
-    if (this.prepareStall.stillFor(now) < MOVING_MS) notePrepareLeft();
+    if (this.prepareStall.stillFor(now) < MOVING_MS) notePrepareLeft(undefined, this.mapAtLow());
     else this.reportPrepareStall("left by the player", this.prepareLast.percent, now);
   }
 
@@ -918,6 +990,7 @@ export class MapRenderer {
     if (this.destroyed) return;
     this.paintedKit = kit;
     if (!kit.programs.ground) {
+      this.paintedShaderFailed = true;
       this.notePaintedFailed();
       console.warn("The painted map's shader did not compile here; the map keeps its tiles.");
     }
@@ -1032,6 +1105,9 @@ export class MapRenderer {
 
   destroy(): void {
     this.endPrepareOnClose();
+    this.stopContextWatch?.();
+    this.stopContextWatch = null;
+    this.onPrepareEnd = null;
     this.destroyed = true;
     setRegionRenderer(null);
     this.stopQuality?.();

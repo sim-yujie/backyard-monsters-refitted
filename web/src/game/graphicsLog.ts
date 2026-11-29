@@ -23,7 +23,7 @@ import { deviceMemoryGb, deviceTextureLimit, quality, qualityChoice, readRendere
  * session, on top of the error reporter's own batch caps.
  */
 
-export type GraphicsProblem = "context-lost" | "sheet-failed" | "sheet-cut-failed" | "map-stalled" | "map-low";
+export type GraphicsProblem = "context-lost" | "sheet-failed" | "sheet-cut-failed" | "map-stalled" | "map-low" | "map-plain";
 
 const PROBLEM_WORDS: Record<GraphicsProblem, string> = {
   "context-lost": "WebGL context lost",
@@ -32,6 +32,8 @@ const PROBLEM_WORDS: Record<GraphicsProblem, string> = {
   // Map Room 2's "Preparing map" card (bug report 72, 26 Nov 2026).
   "map-stalled": "map loading stood still",
   "map-low": "map held at Low here, its loading never finished",
+  // Patch 9.3: the step below Low.
+  "map-plain": "map on plain tiles here, its loading failed at Low too",
 };
 
 /** Entries one page load may send. */
