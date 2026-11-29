@@ -107,7 +107,7 @@ describe("runRaidAftermath: a frost raid", () => {
   it("the first one: the reveal, the result, the three choices, then the yard thaws (won or lost)", async () => {
     for (const lost of [frost(true), { ...frost(true), defended: true, shiny: 10 }]) {
       const { shown, order } = frostView("same");
-      await runRaidAftermath({ api: { frequency: vi.fn(async () => ({ error: 0, preference: "same" as const, nextAttack: 1 })) }, view: shown }, lost);
+      await runRaidAftermath({ api: { frequency: vi.fn(async () => ({ error: 0, preference: 0 as const, nextAttack: 1 })) }, view: shown }, lost);
       expect(order).toEqual(["reveal", "result", "frequency", "thaw"]);
     }
   });
@@ -120,7 +120,7 @@ describe("runRaidAftermath: a frost raid", () => {
 
   it("any other raid neither reveals nor thaws", async () => {
     const { shown, order } = frostView("same");
-    await runRaidAftermath({ api: { frequency: vi.fn(async () => ({ error: 0, preference: "same" as const, nextAttack: 1 })) }, view: shown }, { ...result(true), reveal: true });
+    await runRaidAftermath({ api: { frequency: vi.fn(async () => ({ error: 0, preference: 0 as const, nextAttack: 1 })) }, view: shown }, { ...result(true), reveal: true });
     expect(order).toEqual(["result", "frequency"]);
   });
 });
