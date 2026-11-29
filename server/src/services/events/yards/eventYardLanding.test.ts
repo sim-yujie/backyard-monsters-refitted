@@ -20,14 +20,24 @@ const RUN_START = Math.floor(Date.now() / 1000) - 600;
 const store = new Map<string, string>();
 const sets = new Map<string, Set<string>>();
 let userSave: Record<string, any>;
+/**
+ * The attacker's main row as the database holds it, which a locked read
+ * returns: `userSave` itself unless a test saves something on it meanwhile.
+ */
+let mainRow: Record<string, any>;
+/** The rows the landing handed to its flush. */
+let persisted: unknown[] = [];
 let transactions = 0;
 
 const em = {
   populate: async (user: Record<string, unknown>) => {
     user.save = userSave;
   },
-  findOne: async () => null,
-  persist: () => {},
+  findOne: async (entity: { name?: string }, where: Record<string, unknown>, options?: { lockMode?: unknown }) =>
+    entity?.name === "Save" && options?.lockMode !== undefined && where.basesaveid === mainRow.basesaveid ? mainRow : null,
+  persist: (row: unknown) => {
+    persisted.push(row);
+  },
   flush: async () => {},
   transactional: async (run: (tx: unknown) => Promise<unknown>) => {
     transactions += 1;
@@ -203,6 +213,8 @@ beforeEach(() => {
     researchdata: {},
     monsters: { housed: { C1: 20 } },
   };
+  mainRow = userSave;
+  persisted = [];
 });
 
 afterEach(() => {
@@ -268,6 +280,24 @@ describe("an event yard's landing", () => {
     (ctx.request.body as Record<string, string>).buildinghealthdata = JSON.stringify({ [hallOf("906")]: 0 });
     expect(await run(ctx)).toBeNull();
     expect(ctx.body.eventyard).toMatchObject({ won: true });
+  });
+
+  test("lands on the main row as it stands now: what was saved on it during the replay stays (B10-01)", async () => {
+    startSession("906");
+    canned = { buildinghealthdata: { "28": 0 }, damage: 30, attackloot: { r1: 4_000, r2: 0, r3: 0, r4: 0 } };
+    // While the replay ran, the player banked pebbles and bought a speed-up:
+    // saved on the row, after this request had loaded its copy.
+    mainRow = { ...structuredClone(userSave), resources: { ...userSave.resources, r2: 7_000 }, credits: 40 };
+
+    expect(await run(finalSave("906"))).toBeNull();
+
+    // The newer row took the attack's results on top of its own change.
+    expect(persisted).toContain(mainRow);
+    expect(mainRow.resources).toMatchObject({ r1: 4_000, r2: 7_000 });
+    expect(mainRow.credits).toBe(40);
+    expect(mainRow.monsters.housed).toEqual({ C1: 15 });
+    // The stale copy was not written back over it.
+    expect(persisted).not.toContain(userSave);
   });
 
   test("a save with no attack behind it is refused and writes nothing", async () => {

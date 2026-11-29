@@ -1758,6 +1758,14 @@
   font-weight: 700;
 }
 
+/* The present beside the count in a Claim notice, as on the Christmas card's track (B10-12). */
+.events-ready__present {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  background: url("/events/christmas-2026-present.png") center / contain no-repeat;
+}
+
 /* ── New to Map Room 2: the welcome card (mr2WelcomeCard.ts) ──────────── */
 
 /* The title, the days left and the "?" in one row; on a phone the days drop

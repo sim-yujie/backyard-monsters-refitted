@@ -11,6 +11,7 @@ import { addAmounts, noAmounts, storageCap, type StorageCapSave } from "../../se
 import { isAttackActive } from "../../services/base/isAttackActive.js";
 import { isBot } from "../../services/bots/isBot.js";
 import { notifyFriend } from "../../services/friends/friendNotifications.js";
+import { dropFriendsHelp } from "../../services/friends/friendsHelpCache.js";
 import { placeholders } from "../../services/friends/friendViews.js";
 import { collectsLeftOf, GIFT_RESOURCES, giftAmountOf, giftExpiresAt } from "../../services/friends/giftRules.js";
 import {
@@ -158,6 +159,7 @@ export const sendGiftAnswer = async (em: EntityManager, user: User, body: unknow
     };
   }));
 
+  await dropFriendsHelp(from, now);
   await notifyFriend(
     em,
     to,

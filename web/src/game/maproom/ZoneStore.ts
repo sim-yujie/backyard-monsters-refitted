@@ -6,7 +6,7 @@ import {
   RESOURCE_SYNC_SECONDS,
   ZONE_STALE_JITTER,
 } from "@/config";
-import { getArea, getAreas } from "@/api/maproom";
+import { getAreas } from "@/api/maproom";
 import { ApiError, NetworkError } from "@/api/http";
 import { isPlayerCell, type AreaCellGrid, type GetAreaResponse, type MapCell, type PlayerCell, type Resources } from "@/api/types";
 import { TokenBucket } from "./TokenBucket";
@@ -59,7 +59,10 @@ export type AreaFetcher = (
 ) => Promise<GetAreaResponse>;
 
 /** Several zones in one call (`getareas`), answers in the order asked. */
-export type AreasFetcher = (zones: readonly { x: number; y: number }[]) => Promise<GetAreaResponse[]>;
+export type AreasFetcher = (
+  zones: readonly { x: number; y: number }[],
+  options?: { sendResources?: boolean },
+) => Promise<GetAreaResponse[]>;
 
 /**
  * Live map re-asks (beta 9, owner's standard practice, 25 Nov 2026): a zone a push says changed
@@ -74,7 +77,7 @@ export const LIVE_BATCH = 10;
 export const GHOST_MS = 15_000;
 
 export interface ZoneStoreOptions {
-  /** Injected for tests; defaults to the real `getarea` call. */
+  /** Injected for tests; a per-zone stand-in for `getareas`. */
   fetcher?: AreaFetcher;
   /** Injected for tests; defaults to the real `getareas` call. */
   areasFetcher?: AreasFetcher;
@@ -275,8 +278,8 @@ export class ZoneStore {
   private readonly nextDue = new Map<number, number>();
 
   private readonly bucket: TokenBucket;
-  private readonly fetcher: AreaFetcher;
   private readonly areasFetcher: AreasFetcher;
+  private batchesInFlight = 0;
   private readonly random: () => number;
   private readonly now: () => number;
   private readonly maxConcurrent: number;
@@ -299,8 +302,10 @@ export class ZoneStore {
 
   constructor(options: ZoneStoreOptions = {}) {
     this.options = options;
-    this.fetcher = options.fetcher ?? ((x, y, o) => getArea(x, y, o));
-    this.areasFetcher = options.areasFetcher ?? (async (zones) => (await getAreas(zones)).areas);
+    this.areasFetcher = options.areasFetcher ?? (options.fetcher
+      ? (zones, sync) => Promise.all(zones.map((zone, index) =>
+          options.fetcher!(zone.x, zone.y, { sendResources: index === 0 && sync?.sendResources === true })))
+      : async (zones, sync) => (await getAreas(zones, sync)).areas);
     this.random = options.random ?? Math.random;
     this.now = options.now ?? Date.now;
     this.maxConcurrent = options.maxConcurrent ?? AREA_MAX_CONCURRENT;
@@ -850,18 +855,18 @@ export class ZoneStore {
     this.topUpQueue();
 
     const started: Promise<void>[] = [];
-    // `request` marks its zone in flight before its first await, so `inFlight`
-    // already counts what this loop started: adding `started.length` as well
-    // counted each new request twice and let only half the limit run at once.
-    while (this.queue.size > 0 && this.inFlight.size < this.maxConcurrent) {
-      const next = this.takeHighestPriority();
-      if (!next) break;
-      if (!this.bucket.take()) {
-        // Out of budget: put it back and wait for the bucket to refill.
-        this.queue.set(next.id, next);
-        break;
+    // One token and one concurrency slot per HTTP request, as the server limiter counts.
+    while (this.queue.size > 0 && this.batchesInFlight < this.maxConcurrent) {
+      if (!this.bucket.take()) break;
+      const entries: QueueEntry[] = [];
+      const visible = [...this.queue.values()].some((entry) => this.visible.has(entry.id));
+      while (entries.length < LIVE_BATCH) {
+        const next = this.takeHighestPriority(visible);
+        if (!next) break;
+        entries.push(next);
       }
-      started.push(this.request(next));
+      if (entries.length === 0) break;
+      started.push(this.request(entries));
     }
 
     await Promise.all(started);
@@ -914,7 +919,7 @@ export class ZoneStore {
       existing.forced ||= forced;
       return;
     }
-    this.queue.set(zone.id, { ...zone, forced, priority: 0 });
+    this.queue.set(zone.id, { ...zone, forced, priority: zonePriority(zone, this.centre) });
   }
 
   private reprioritise(): void {
@@ -923,9 +928,10 @@ export class ZoneStore {
     }
   }
 
-  private takeHighestPriority(): QueueEntry | undefined {
+  private takeHighestPriority(visibleOnly = false): QueueEntry | undefined {
     let best: QueueEntry | undefined;
     for (const entry of this.queue.values()) {
+      if (visibleOnly && !this.visible.has(entry.id)) continue;
       if (!best || entry.priority < best.priority) best = entry;
     }
     if (best) this.queue.delete(best.id);
@@ -944,35 +950,41 @@ export class ZoneStore {
     return this.now() - this.lastResourceSyncMs >= RESOURCE_SYNC_SECONDS * 1000;
   }
 
-  private async request(entry: QueueEntry): Promise<void> {
-    this.inFlight.add(entry.id);
+  private async request(entries: QueueEntry[]): Promise<void> {
+    this.batchesInFlight += 1;
+    for (const entry of entries) this.inFlight.add(entry.id);
     const wantsResources = this.shouldSyncResources();
     if (wantsResources) this.lastResourceSyncMs = this.now();
 
-    let response: GetAreaResponse | undefined;
+    let answers: GetAreaResponse[] | undefined;
     let failure: unknown;
     try {
-      response = await this.fetcher(entry.originX, entry.originY, {
-        sendResources: wantsResources,
-      });
+      answers = await this.areasFetcher(
+        entries.map((entry) => ({ x: entry.originX, y: entry.originY })),
+        { sendResources: wantsResources },
+      );
     } catch (caught) {
       failure = caught;
     }
+    this.batchesInFlight -= 1;
+    for (const entry of entries) this.inFlight.delete(entry.id);
 
-    // Clear the in-flight mark first: handleFailure re-queues the zone, and
-    // enqueue refuses anything it believes is still being fetched.
-    this.inFlight.delete(entry.id);
-
-    if (response) {
-      this.apply(entry, response);
-      this.consecutiveFailures = 0;
-      this.busyInARow = 0;
-      // A slot just came free: start the next queued zone now rather than at
-      // the scene's next pump tick (up to 250 ms later on every request).
-      if (this.options.pumpOnSettle !== false && !this.stopped) void this.pump();
+    const missing: QueueEntry[] = [];
+    for (const entry of entries) {
+      // Match coordinates too: a short answer must never paint a different zone in a hole.
+      const answer = answers?.find((answer) => answer?.x === entry.originX && answer.y === entry.originY && answer.data);
+      if (answer) this.apply(entry, answer);
+      else missing.push(entry);
+    }
+    if (missing.length > 0) {
+      // Requeue every missing zone, but back off and report only once per failed request.
+      for (const entry of missing) this.enqueue(entry, entry.forced);
+      this.handleFailure(missing[0]!, failure ?? new Error("The map returned an incomplete batch."));
       return;
     }
-    this.handleFailure(entry, failure);
+    this.consecutiveFailures = 0;
+    this.busyInARow = 0;
+    if (this.options.pumpOnSettle !== false && !this.stopped) void this.pump();
   }
 
   private apply(entry: QueueEntry, response: GetAreaResponse): void {

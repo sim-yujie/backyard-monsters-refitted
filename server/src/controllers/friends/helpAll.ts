@@ -8,6 +8,7 @@ import { countAfterCommit } from "../../services/alliance/allianceProgress.js";
 import { notifyFriendOfAll } from "../../services/friends/friendNotifications.js";
 import { HELP_ALL_MAX_TARGETS } from "../../services/friends/helpConfig.js";
 import { markHelped } from "../../services/friends/helpedMark.js";
+import { dropFriendsHelp } from "../../services/friends/friendsHelpCache.js";
 import { recordHelps, repairsToday } from "../../services/friends/helpFacts.js";
 import { isRefusal, rewardsLeftOf } from "../../services/friends/helpRules.js";
 import { flingerClockOf, type FlingerClock } from "../../services/yard/derivedLevels.js";
@@ -182,6 +183,7 @@ export const helpAllAnswer = async (em: EntityManager, user: User, body: unknown
     throw err;
   }
 
+  await dropFriendsHelp(helper, now);
   await dropOwnerSight(owner, done.ownerFlingerBefore, done.ownerFlingerAfter);
   await notifyFriendOfAll(
     em,

@@ -9,7 +9,7 @@ import { mailApi } from "@/api/mail";
 import { INVITE_SUBJECT, INVITE_WITHDRAW_TEXT } from "@/game/mail/invite";
 import {
   declineTakeover,
-  getArea,
+  getAreas,
   getOwnArmies,
   getTakeoverQuote,
   moveMainYard,
@@ -250,8 +250,8 @@ export class MapRoom2Scene implements Scene {
   });
 
   private readonly store = new ZoneStore({
-    // Each getarea call is timed for the open's summary (`openMarks.ts`).
-    fetcher: (x, y, options) => timeArea(() => getArea(x, y, options)),
+    // Each getareas call is timed for the open's summary (`openMarks.ts`).
+    areasFetcher: (zones, options) => timeArea(async () => (await getAreas(zones, options)).areas),
     onZone: (zone, previous, live) => {
       this.renderer.applyZone(zone, previous);
       this.checkZoneMarks();

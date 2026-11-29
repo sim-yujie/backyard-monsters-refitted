@@ -1,3 +1,4 @@
+import { presence } from "@/game/presence/presencePing";
 import { raidRefusal } from "@/api/raid";
 import { waveApi, type WaveApi, type WaveStatus } from "@/api/waves";
 import { setRaidRun } from "@/game/raid/raidSession";
@@ -18,7 +19,7 @@ import { YARD_PLUGINS, type YardMounts, type YardPlugin } from "../yardPlugins";
  * "Next wave" comes back here ({@link callNextWave}).
  */
 
-/** How often the yard asks again whether a wave event is on (the dashboard starts one). */
+/** Compatibility retry for servers without the presence run marker. */
 export const WAVE_STATUS_REFRESH_MS = 120_000;
 
 export const WAVE_START_FAILED = "Could not start the wave. Try again.";
@@ -73,7 +74,15 @@ export const startWave = async (
 export const wavesYardPlugin: YardPlugin = (mounts) => {
   const { store, overlay } = mounts;
   if (store.kind !== "main") return;
-  let status: WaveStatus | null = null;
+  let status: WaveStatus | null = store.save.wave ?? null;
+  let loaded = store.save.wave !== undefined;
+  let marker: string | null = status ? `${status.run}:${status.endsAt}` : null;
+  // A load with wave status comes from a server that also sends the presence marker.
+  let signalled = loaded;
+  let lastRead = Date.now();
+  let dirty = !loaded;
+  let asking = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   let busy = false;
   let gone = false;
   let intro: { close(): void } | null = null;
@@ -93,30 +102,86 @@ export const wavesYardPlugin: YardPlugin = (mounts) => {
   setWaveFeed(null);
   caller = go;
 
+  const schedule = (): void => {
+    clearTimeout(timer);
+    if (gone || document.hidden) return;
+    const remaining = status ? (status.endsAt - store.now()) * 1000 : Infinity;
+    const end = remaining > 0 ? remaining : Infinity;
+    const delay = dirty || !signalled ? Math.min(end, WAVE_STATUS_REFRESH_MS) : end;
+    if (Number.isFinite(delay)) {
+      // Browser timers cap at a signed 32-bit delay; dashboard runs can last 30 days.
+      const wait = Math.min(delay, 2_147_483_647);
+      timer = setTimeout(() => {
+        if (wait < delay) {
+          schedule();
+          return;
+        }
+        dirty = true;
+        void refresh();
+      }, Math.max(0, wait));
+    }
+  };
+  const apply = (): void => {
+    if (!document.hidden && status && !intro && status.beaten === 0 && status.lost === 0 && !raidWatch.current && introDue(status.run)) {
+      const run = status.run;
+      intro = waveIntroPopup(status, go, () => markIntroSeen(run)).mount(overlay.modal);
+    }
+    publish();
+    schedule();
+  };
   const refresh = async (): Promise<void> => {
+    if (gone || document.hidden || asking) return;
+    asking = true;
+    dirty = false;
+    const requestedMarker = marker;
     try {
       const answer = await waveApi.status();
       if (gone) return;
       status = answer.wave;
-      // The event's arrival, once per run on this device, before its first wave.
-      if (status && !intro && status.beaten === 0 && status.lost === 0 && !raidWatch.current && introDue(status.run)) {
-        const run = status.run;
-        intro = waveIntroPopup(status, go, () => markIntroSeen(run)).mount(overlay.modal);
-      }
-      publish();
+      loaded = true;
+      lastRead = Date.now();
+      if (!signalled) marker = status ? `${status.run}:${status.endsAt}` : null;
     } catch {
-      /* the card keeps what it had; the next refresh tries again */
+      dirty = true;
+    } finally {
+      asking = false;
     }
+    if (gone) return;
+    apply();
+    if (requestedMarker !== marker && dirty) void refresh();
   };
-  void refresh();
-  const timer = setInterval(() => void refresh(), WAVE_STATUS_REFRESH_MS);
+  const stopPresence = presence.onAnswer((answer) => {
+    if (!answer || typeof answer !== "object" || !("waveRun" in answer)) return;
+    const next = (answer as { waveRun: unknown }).waveRun;
+    if (next !== null && typeof next !== "string") return;
+    signalled = true;
+    if (next !== marker) {
+      marker = next;
+      dirty = true;
+    }
+    if (dirty) void refresh();
+    else schedule();
+  });
+  const visibility = (): void => {
+    clearTimeout(timer);
+    if (document.hidden) return;
+    if (!loaded || dirty || (!signalled && Date.now() - lastRead >= WAVE_STATUS_REFRESH_MS) ||
+      (status && status.endsAt <= store.now())) void refresh();
+    else apply();
+  };
+  document.addEventListener("visibilitychange", visibility);
+  if (loaded) {
+    if (!document.hidden) apply();
+  } else void refresh();
   // A wild raid open or fighting: the card's Start waits (the server would refuse the wave).
   const stopWatch = raidWatch.subscribe(publish);
 
   return () => {
     gone = true;
     if (caller === go) caller = null;
-    clearInterval(timer);
+    clearTimeout(timer);
+    stopPresence();
+    document.removeEventListener("visibilitychange", visibility);
     stopWatch();
     setWaveFeed(null);
   };

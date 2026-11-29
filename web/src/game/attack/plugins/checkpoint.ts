@@ -15,7 +15,7 @@ import { checkpointOf, type AttackCheckpoint } from "@/game/attack/attackCheckpo
  * save as the page goes. This is for when that save never arrives: the
  * browser is killed, the machine sleeps, the connection drops. The server
  * finishes such an attack from the last checkpoint it holds, so one is sent
- * the moment anything is dropped, bombed or sieged, and again every few
+ * the moment anything is dropped, bombed or sieged, and again every ten
  * seconds while the battle runs, which is how the server knows how far the
  * battle got. Nothing is sent before the first drop (#79) or after the end.
  *
@@ -40,8 +40,12 @@ import { checkpointOf, type AttackCheckpoint } from "@/game/attack/attackCheckpo
  * confirmed. The battle itself runs on, and Retreat still works.
  */
 
-/** How often the battle's progress is recorded while nothing new is dropped. */
-export const CHECKPOINT_INTERVAL_MS = 5000;
+/**
+ * How often the battle's progress is recorded while nothing new is dropped.
+ * Owner, 29 Nov 2026: 10 seconds, to halve checkpoint traffic; recovery may
+ * lose up to 10 seconds of progress.
+ */
+export const CHECKPOINT_INTERVAL_MS = 10_000;
 
 /**
  * How long a drop may go without the server confirming a record that holds

@@ -1,5 +1,6 @@
 import { classicLook } from "@/game/classicLook";
 import { CRYSTAL_ICON } from "@/game/events/crystals";
+import { PRESENT_HUNT_KIND, PUMPKIN_HUNT_KIND, TURKEY_HUNT_KIND } from "@/game/events/pumpkinHunt";
 import type { EventReward, EventView, LadderView, Mr2WelcomeStatus } from "@/api/events";
 import {
   calendarDays,
@@ -166,20 +167,36 @@ export const claimedLine = (title: string, rewards: readonly EventReward[]): HTM
 };
 
 /**
- * The notice when a picked pumpkin reaches a ladder tier (bug report #10:
- * a player picked pumpkins and never found the claim): the pumpkin count as
- * the panel's pumpkin and a figure, "[pumpkin] 10", then the tier's rewards
+ * Each yard hunt's find as its Claim notice names and shows it: the pumpkin
+ * line icon, and the present the Christmas card's track and Claim already
+ * show (`events.css`). The turkey hunt has no small picture: its count alone.
+ */
+const HUNT_FINDS: Readonly<Record<string, { readonly plural: string; readonly picture: () => Element | null }>> = {
+  [PUMPKIN_HUNT_KIND]: { plural: "pumpkins", picture: () => eventsArt("pumpkin", 18) },
+  [TURKEY_HUNT_KIND]: { plural: "turkeys", picture: () => null },
+  [PRESENT_HUNT_KIND]: { plural: "presents", picture: () => el("span", "events-ready__present") },
+};
+
+/**
+ * The notice when a find picked in a yard hunt reaches a ladder tier (bug
+ * report #10: a player picked pumpkins and never found the claim): the count
+ * as the hunt's picture and a figure, "[pumpkin] 10", then the tier's rewards
  * waiting; the full words on hover and for a screen reader. The notice's own
  * button opens the Events page.
+ *
+ * @param kind - The hunt's event kind; the pumpkin hunt's when not given.
  */
-export const readyLine = (need: number, rewards: readonly EventReward[]): HTMLElement => {
-  const words = `${formatAmount(need)} pumpkins: ${rewardsText(rewards)} to claim in Events`;
+export const readyLine = (need: number, rewards: readonly EventReward[], kind: string = PUMPKIN_HUNT_KIND): HTMLElement => {
+  const find = HUNT_FINDS[kind] ?? HUNT_FINDS[PUMPKIN_HUNT_KIND]!;
+  const words = `${formatAmount(need)} ${find.plural}: ${rewardsText(rewards)} to claim in Events`;
   const line = el("span", "events-claimed events-ready");
   line.setAttribute("role", "img");
   line.setAttribute("aria-label", words);
   line.title = words;
   const count = el("span", "events-reward");
-  count.append(eventsArt("pumpkin", 18), el("span", "events-reward__figure", shortAmount(need)));
+  const picture = find.picture();
+  if (picture) count.append(picture);
+  count.append(el("span", "events-reward__figure", shortAmount(need)));
   line.append(count, ...rewards.map((reward) => rewardBadge(reward)));
   return line;
 };

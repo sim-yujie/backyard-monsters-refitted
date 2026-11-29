@@ -66,7 +66,7 @@ export const pastMonsterLadder = (
   key: string,
   received: unknown,
   past: readonly AttackStatTable[] = PAST_ATTACK_STATS
-): boolean => past.some((table) => table.monsters[id] !== undefined && laddersMatch(received, table.monsters[id]?.[key]));
+): boolean => past.some((table) => Object.hasOwn(table.monsters, id) && laddersMatch(received, table.monsters[id]?.[key]));
 
 /** {@link pastMonsterLadder} for a champion's stat. */
 export const pastChampionLadder = (
@@ -75,11 +75,11 @@ export const pastChampionLadder = (
   received: unknown,
   past: readonly AttackStatTable[] = PAST_ATTACK_STATS
 ): boolean =>
-  past.some((table) => table.champions[type] !== undefined && laddersMatch(received, table.champions[type]?.props[key]));
+  past.some((table) => Object.hasOwn(table.champions, type) && laddersMatch(received, table.champions[type]?.props[key]));
 
 /** Whether a past table knew a monster id or champion type the current one does not. */
 export const pastKnows = (
   kind: "monsters" | "champions",
   id: string,
   past: readonly AttackStatTable[] = PAST_ATTACK_STATS
-): boolean => past.some((table) => table[kind][id] !== undefined);
+): boolean => past.some((table) => Object.hasOwn(table[kind], id));

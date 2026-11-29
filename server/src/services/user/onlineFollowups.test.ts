@@ -190,19 +190,19 @@ describe("the indicators other players see", () => {
 describe("the presence answer", () => {
   test("carries the server's clock and the last real action, 0 when none counts", async () => {
     at(T0);
-    expect(await ping(PLAYER)).toEqual({ error: 0, now: T0, lastAction: 0, checkPending: false });
+    expect(await ping(PLAYER)).toEqual({ error: 0, now: T0, lastAction: 0, checkPending: false, waveRun: null });
     await upgrade(PLAYER);
     at(T0 + 100);
-    expect(await ping(PLAYER)).toEqual({ error: 0, now: T0 + 100, lastAction: T0, checkPending: false });
+    expect(await ping(PLAYER)).toEqual({ error: 0, now: T0 + 100, lastAction: T0, checkPending: false, waveRun: null });
   });
 
   test("says when a friend last helped in the main yard, for ten minutes (#374)", async () => {
     at(T0);
     await markHelped(PLAYER, T0);
-    expect(await ping(PLAYER)).toEqual({ error: 0, now: T0, lastAction: 0, checkPending: false, helped: T0 });
-    expect(await ping(OTHER)).toEqual({ error: 0, now: T0, lastAction: 0, checkPending: false });
+    expect(await ping(PLAYER)).toEqual({ error: 0, now: T0, lastAction: 0, checkPending: false, waveRun: null, helped: T0 });
+    expect(await ping(OTHER)).toEqual({ error: 0, now: T0, lastAction: 0, checkPending: false, waveRun: null });
     at(T0 + HELPED_MARK_SECONDS + 1);
-    expect(await ping(PLAYER)).toEqual({ error: 0, now: T0 + HELPED_MARK_SECONDS + 1, lastAction: 0, checkPending: false });
+    expect(await ping(PLAYER)).toEqual({ error: 0, now: T0 + HELPED_MARK_SECONDS + 1, lastAction: 0, checkPending: false, waveRun: null });
   });
 
   test("names the attacker while an attack runs on the main yard, and drops it once it ends", async () => {
@@ -257,7 +257,7 @@ describe("the Stay protected tap", () => {
 
     at(T0 + 540);
     const answer = await stay(PLAYER);
-    expect(answer).toEqual({ error: 0, now: T0 + 540, lastAction: T0 + 540, checkPending: false });
+    expect(answer).toEqual({ error: 0, now: T0 + 540, lastAction: T0 + 540, checkPending: false, waveRun: null });
     expect(await isPlayerOnline(PLAYER, clock, 60)).toBe(true);
   });
 

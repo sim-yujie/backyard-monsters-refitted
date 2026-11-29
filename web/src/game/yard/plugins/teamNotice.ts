@@ -1,5 +1,5 @@
 import { quietLogin } from "@/game/quietLogin";
-import { fetchModerationNotice, seeModerationNotice } from "@/api/moderation";
+import { fetchModerationNotice, seeModerationNotice, type ModerationNotice } from "@/api/moderation";
 import { worldChat } from "@/game/chat/chatSession";
 import { openTeamNotice } from "@/ui/moderation/TeamNoticeDialog";
 import { YARD_PLUGINS, type YardPlugin } from "../yardPlugins";
@@ -20,13 +20,13 @@ export const teamNoticePlugin: YardPlugin = (mounts) => {
   let showing = false;
   let timer: number | undefined;
 
-  const check = async (): Promise<void> => {
+  const check = async (loaded?: ModerationNotice | null): Promise<void> => {
     // A test server's quiet login: none pops up by itself.
     if (stopped || showing || quietLogin()) return;
     window.clearTimeout(timer);
     let notice;
     try {
-      notice = await fetchModerationNotice();
+      notice = loaded === undefined ? await fetchModerationNotice() : loaded;
     } catch {
       return;
     }
@@ -55,7 +55,7 @@ export const teamNoticePlugin: YardPlugin = (mounts) => {
   const stopTeam = worldChat.onTeam((event) => {
     if (event.kind === "notice") void check();
   });
-  void check();
+  void check(mounts.store.save.moderationNotice);
   return () => {
     stopped = true;
     window.clearTimeout(timer);

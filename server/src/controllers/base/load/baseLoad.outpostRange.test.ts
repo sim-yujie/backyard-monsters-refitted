@@ -25,7 +25,13 @@ let delCalls: string[];
 const matches = (row: Row, where: Row) =>
   Object.entries(where).every(([key, value]) => row[key] === value);
 
+const notice = { id: 71, action: "warn", reason: "A notice", until: null, created_at: "2026-11-29T00:00:00Z" };
+let noticeReads = 0;
 const em = {
+  execute: async (sql: string) => {
+    if (sql.includes("FROM bym.moderation_action")) { noticeReads++; return [notice]; }
+    return [];
+  },
   findOne: async (entity: unknown, where: Row) =>
     (tables.get(entity) ?? []).find((row) => matches(row, where)) ?? null,
   find: async (entity: unknown, where: Row) => (tables.get(entity) ?? []).filter((row) => matches(row, where)),
@@ -158,6 +164,7 @@ beforeEach(() => {
     [WorldMapCell, [{ baseid: OUTPOST_BASEID, map_version: 2, terrainHeight: 250 }]],
   ]);
   delCalls = [];
+  noticeReads = 0;
 });
 
 describe("the owner's own outpost build load serves the cell height (#262)", () => {
@@ -264,4 +271,43 @@ describe("owner's own load: sight cache invalidation (#329, #330 WP1)", () => {
 
     expect(delCalls).toEqual([`sight:${OWNER}`]);
   });
+});
+
+
+test("wave status is included on the own main yard only", async () => {
+  const { setWaveRuns } = await import("../../../services/events/waves/waveRuns.js");
+  setWaveRuns([]);
+  expect(await load(MAIN_BASEID)).toHaveProperty("wave", null);
+  expect(await load(OUTPOST_BASEID)).not.toHaveProperty("wave");
+});
+
+
+test("the loaded wave status matches the status route's reader during a run", async () => {
+  const { setWaveRuns } = await import("../../../services/events/waves/waveRuns.js");
+  const { readWaveStatus } = await import("../../../services/events/waves/waveFight.js");
+  const { memoryWaveProgressStore, useWaveProgressStore } = await import("../../../services/events/waves/waveProgress.js");
+  const previous = useWaveProgressStore(memoryWaveProgressStore());
+  const now = Math.floor(Date.now() / 1000);
+  setWaveRuns([{ event: "wmi1", startsAt: now - 60, endsAt: now + 600 }]);
+  try {
+    const expected = await readWaveStatus(em as never, OWNER, now);
+    expect(expected).not.toBeNull();
+    expect((await load(MAIN_BASEID)).wave).toEqual(expected);
+    expect(await load(OUTPOST_BASEID)).not.toHaveProperty("wave");
+  } finally {
+    setWaveRuns([]);
+    useWaveProgressStore(previous);
+  }
+});
+
+
+test("the own main yard carries announcement and notice fields; an outpost does not", async () => {
+  const main = await load(MAIN_BASEID);
+  expect(typeof main.announcementMarker).toBe("string");
+  expect(main.moderationNotice).toMatchObject({ id: 71, kind: "warn", text: "A notice" });
+  expect(noticeReads).toBe(1);
+  const outpost = await load(OUTPOST_BASEID);
+  expect(outpost).not.toHaveProperty("announcementMarker");
+  expect(outpost).not.toHaveProperty("moderationNotice");
+  expect(noticeReads).toBe(1);
 });

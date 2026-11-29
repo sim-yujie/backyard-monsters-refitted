@@ -271,11 +271,16 @@ mock.module("../mapSaveData.js", () => ({
 
 // The attack load's minting, as `baseModeAttack` does it for a camp: the
 // attackid on the row, and a session recording what the player houses.
+const { isCampInPlay } = await import("../../maproom/campInPlay.js");
+const { baseUnderAttackErr } = await import("../../../errors/errors.js");
 const realLoad = (await import(REAL.load)) as typeof import("../../../controllers/base/load/modes/baseModeAttack.js");
 mock.module("../../../controllers/base/load/modes/baseModeAttack.js", () => ({
   ...realLoad,
   baseModeAttack: async (...args: Parameters<typeof realLoad.baseModeAttack>) => {
     if (!standIn) return realLoad.baseModeAttack(...args);
+    // The real load's rule for a camp past its 12 hours: regrown in place,
+    // never under someone else's attack (`regrowCamp.ts`, `campInPlay.ts`).
+    if (camp.savetime < now() - 12 * 60 * 60 && (await isCampInPlay(BASESAVEID))) throw baseUnderAttackErr();
     await mint();
     if (mintRefuses) throw new Error("the attack load said no");
     // Someone spends putty between the checks and the commit.
@@ -303,6 +308,8 @@ mock.module("../../../controllers/base/load/modes/baseModeAttack.js", () => ({
 
 const runner = (await import(REAL.runner)) as typeof import("../combat/replayRunner.js");
 let slotFree = true;
+/** What happens elsewhere while the Repeat waits its turn for a battle worker. */
+let whileWaitingForSlot: (() => void | Promise<void>) | null = null;
 /** The attack load refuses after the checks (Smart Repeat attack's all-or-nothing). */
 let mintRefuses = false;
 /** The attack load fails after its commit (the session's write). */
@@ -313,6 +320,7 @@ mock.module("../combat/replayRunner.js", () => ({
   ...runner,
   reserveReplaySlot: async (...args: Parameters<typeof runner.reserveReplaySlot>) => {
     if (!standIn) return runner.reserveReplaySlot(...args);
+    await whileWaitingForSlot?.();
     return slotFree ? () => {} : null;
   },
 }));
@@ -334,6 +342,7 @@ beforeEach(() => {
   reset();
   inRange = true;
   slotFree = true;
+  whileWaitingForSlot = null;
   mintRefuses = false;
   mintFailsAfterCommit = false;
   spendBeforeCommit = false;
@@ -443,6 +452,14 @@ describe("runAutoAttack lands the plan", () => {
     // Over the pool the attack was served, before its loot was taken.
     expect(replay.load).toMatchObject({ baseid: CAMP, resources: { r1: 5_000_000, r2: 5_000_000, r3: 5_000_000, r4: 5_000_000 } });
     expect(replay.levels).toEqual({ C1: 3 });
+  }, REPLAY_TIMEOUT_MS);
+
+  test("a camp past its 12 hours lands on its own row, which the attack load regrows and nothing deletes (B10-04)", async () => {
+    camp.savetime = now() - 13 * 60 * 60;
+    const result = await runAutoAttack(user() as never, CAMP);
+    expect(removeRow).not.toHaveBeenCalled();
+    expect(mint).toHaveBeenCalledTimes(1);
+    expect(result.flung).toEqual({ C1: 150 });
   }, REPLAY_TIMEOUT_MS);
 
   test("the repeat retreats where the hand-played attack did", async () => {
@@ -559,6 +576,21 @@ describe("runAutoAttack refuses, writing nothing", () => {
     expect(removeRow).not.toHaveBeenCalled();
     expect(mint).not.toHaveBeenCalled();
     expect(camp.attackid).toBe(77);
+  });
+
+  test("a camp past its 12 hours that someone starts on while the Repeat waits its turn keeps its row (B10-04)", async () => {
+    camp.savetime = now() - 13 * 60 * 60;
+    // Free when the Repeat looked; another player's attack starts on it during the wait.
+    whileWaitingForSlot = () => {
+      camp.attackid = 77;
+      store.set(attackSessionKey(BASESAVEID), JSON.stringify({ attackerid: 999, attackid: 77, startedat: now() }));
+    };
+
+    expect((await refusal(runAutoAttack(user() as never, CAMP))).message).toContain("under attack");
+    expect(removeRow).not.toHaveBeenCalled();
+    expect(mint).not.toHaveBeenCalled();
+    expect(camp.attackid).toBe(77);
+    expect(store.has(attackSessionKey(BASESAVEID))).toBe(true);
   });
 
   test("out of range: refused in words, by the hand-played attack's range rule", async () => {

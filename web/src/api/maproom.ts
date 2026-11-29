@@ -73,10 +73,13 @@ export interface GetAreasResponse extends ApiEnvelope {
  * Several zones' `getarea` answers in one call (`POST /worldmapv2/getareas`,
  * at most 10): the live map asks for the zones a push said changed together.
  */
-export const getAreas = (zones: readonly { x: number; y: number }[]): Promise<GetAreasResponse> =>
+export const getAreas = (
+  zones: readonly { x: number; y: number }[],
+  options: { sendResources?: boolean } = {},
+): Promise<GetAreasResponse> =>
   post<GetAreasResponse>(GET_AREAS_PATH, {
     zones: zones.map((zone) => `${clampCoordinate(zone.x, WORLD_WIDTH)},${clampCoordinate(zone.y, WORLD_HEIGHT)}`).join(";"),
-    sendresources: 0,
+    sendresources: options.sendResources ? 1 : 0,
   });
 
 const clampCoordinate = (value: number, size: number): number =>

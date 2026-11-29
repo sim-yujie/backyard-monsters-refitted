@@ -9,6 +9,7 @@ import { countAfterCommit } from "../../services/alliance/allianceProgress.js";
 import { isAttackActive } from "../../services/base/isAttackActive.js";
 import { botsAmong } from "../../services/bots/isBot.js";
 import { notifyFriend } from "../../services/friends/friendNotifications.js";
+import { dropFriendsHelp } from "../../services/friends/friendsHelpCache.js";
 import { FRIEND_LIMITS } from "../../services/friends/friendRules.js";
 import {
   mostHeld,
@@ -220,6 +221,7 @@ export const giftAllAnswer = async (
     })
   );
 
+  await dropFriendsHelp(from, now);
   const { senderName, senderBasesaveid, ...result } = done;
   const when = new Date(now * 1000);
   for (let at = 0; at < result.gifts.length; at += NOTICES_AT_ONCE) {

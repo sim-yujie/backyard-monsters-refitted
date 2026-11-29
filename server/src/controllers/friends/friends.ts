@@ -17,7 +17,7 @@ import { FRIEND_LIMITS } from "../../services/friends/friendRules.js";
 import { setFriendPinned } from "../../services/friends/friendPins.js";
 import { countWaitingGifts, giftedToday } from "../../services/friends/gifts.js";
 import { LEGACY_HELPS_LEFT } from "../../services/friends/helpConfig.js";
-import { friendsHelp } from "../../services/friends/helpFacts.js";
+import { cachedFriendsHelp } from "../../services/friends/friendsHelpCache.js";
 import {
   allianceSuggestions,
   countIncoming,
@@ -57,7 +57,7 @@ export const friendsAnswer = async (em: EntityManager, user: User, now: number):
     countWaitingGifts(em, user.userid, now),
   ]);
   const ids = listed.map((friend) => friend.userid);
-  const [help, gifted] = await Promise.all([friendsHelp(em, user.userid, ids, now), giftedToday(em, user.userid, ids, now)]);
+  const [help, gifted] = await Promise.all([cachedFriendsHelp(em, user.userid, ids, now), giftedToday(em, user.userid, ids, now)]);
   const friends = listed.map((friend) => ({
     ...friend,
     giftSentToday: gifted.has(friend.userid),

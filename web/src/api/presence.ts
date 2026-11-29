@@ -21,6 +21,8 @@ export const STAY_PROTECTED_PATH = "/api/:apiVersion/bm/presence/stay";
 export interface PresenceAnswer extends ApiEnvelope {
   /** The server's clock, unix seconds. */
   readonly now?: number;
+  /** The in-memory wave run marker; absent on an older server, null with no run. */
+  readonly waveRun?: string | null;
   /** The last real game action, unix seconds; 0 when none in the last ten minutes. */
   readonly lastAction?: number;
   /** An in-game check waits for an answer (#273, `api/botCheck.ts`); the player counts as away until then. */

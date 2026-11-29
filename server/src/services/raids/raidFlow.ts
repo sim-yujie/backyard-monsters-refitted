@@ -464,11 +464,15 @@ export const lockForFight = (
     if (raidFighting(locked, getCurrentDateTime())) {
       outcome = (await claim(user.userid, fighting, now)) ? "locked" : "raidGone";
     }
+    // The raid's Redis entry lives the fight and its grace from the claim just
+    // made (`openRaidTtl`); the yard's lock lasts as long, so a finish can
+    // never land the fight on a yard that has been unlocked since (B10-20).
+    const claimedAt = Math.max(now, getCurrentDateTime());
     locked.aiattacks = scheduleColumn(
       outcome === "locked"
         ? withFightLock(schedule, {
             id: fighting.id,
-            until: now + Math.ceil(fighting.fightSeconds ?? 0) + FIGHT_GRACE_SECONDS,
+            until: claimedAt + Math.ceil(fighting.fightSeconds ?? 0) + FIGHT_GRACE_SECONDS,
           })
         : withoutFightLock(schedule)
     );
@@ -530,8 +534,12 @@ export const startRaid = async (em: EntityManager, user: User, raidId: unknown, 
     }
 
     const fightSeconds = fightSecondsOf(outcome);
-    const fighting: OpenRaid = { ...raid, phase: "fighting", startedAt: now, fightSeconds, outcome };
-    switch (await lockForFight(em, user, fighting, now)) {
+    // The fight starts for the player when this answer goes out, after the
+    // wait for a slot and the worker's fight: its lock, its Redis entry and
+    // its earliest finish all count from then (B10-20).
+    const startedAt = Math.max(now, getCurrentDateTime());
+    const fighting: OpenRaid = { ...raid, phase: "fighting", startedAt, fightSeconds, outcome };
+    switch (await lockForFight(em, user, fighting, startedAt)) {
       case "lapsed":
         throw raidRefusedErr("busy");
       case "lifted":
