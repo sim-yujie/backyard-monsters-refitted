@@ -321,7 +321,7 @@ try {
   note(`card first shown: ${JSON.stringify(first)}`);
 
   const at = async (pct) => {
-    const s = await waitCard((x) => x.shown && x.percent >= pct, 60_000);
+    const s = await waitCard((x) => x.shown && x.percent >= pct, 150_000);
     note(`card at ${pct}%: ${JSON.stringify(s)}`);
     return s;
   };
@@ -400,6 +400,12 @@ try {
     }
     case "loseOnPlace": {
       // Hold until the card ends (guard or done), then the next open on the same page, then a reload.
+      const full = await waitCard((s) => s.shown && s.percent >= 100, 60_000);
+      note(`card at 100%: ${JSON.stringify(full)}`);
+      if (full) {
+        await page.waitForTimeout(3000);
+        await shot("card-100");
+      }
       const gone = await waitCard((s) => !s.shown && s.percent >= 0, 60_000);
       note(`card gone: ${JSON.stringify(gone)}`);
       await shot("card-gone");
