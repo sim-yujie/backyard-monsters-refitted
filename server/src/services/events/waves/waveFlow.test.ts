@@ -24,9 +24,22 @@ mock.module("../../../server.js", () => ({
   redis,
 }));
 
+// The real replay runner; a test may let time pass while the worker fights (B10-20).
+const REAL_RUNNER = "../../base/combat/replayRunner.ts?real";
+const runner = (await import(REAL_RUNNER)) as typeof import("../../base/combat/replayRunner.js");
+let duringFight: (() => void) | null = null;
+mock.module("../../base/combat/replayRunner.js", () => ({
+  ...runner,
+  fightRaidInWorker: async (...args: Parameters<typeof runner.fightRaidInWorker>) => {
+    const outcome = await runner.fightRaidInWorker(...args);
+    duringFight?.();
+    return outcome;
+  },
+}));
+
 const { finishRaid } = await import("../../raids/raidFlow.js");
 const { readSchedule } = await import("../../raids/raidSchedule.js");
-const { readOpenRaid, recordRaidScreen } = await import("../../raids/raidStore.js");
+const { readOpenRaid, recordRaidScreen, FIGHT_GRACE_SECONDS } = await import("../../raids/raidStore.js");
 const { lastActionKey, lastSeenKey } = await import("../../user/online.js");
 const { memoryCoinStore, useCoinStore } = await import("../eventCoins.js");
 const { startNextWave, surrenderWave, readWaveStatus } = await import("./waveFight.js");
@@ -182,6 +195,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  duringFight = null;
   undo.forEach((one) => one());
   setWaveRuns([]);
   setSystemTime();
@@ -208,6 +222,18 @@ describe("a wave through the raid machinery", () => {
       expect(readSchedule(db.row!.aiattacks).fight).toBeUndefined();
       expect(await readOpenRaid(USER)).toBeNull();
       expect((await readWaveStatus(em, USER, finishFrom))?.next).toBe(2);
+    },
+    FIGHT_TIMEOUT_MS
+  );
+
+  test(
+    "starts when the fight comes back, as a raid's start does (B10-20)",
+    async () => {
+      duringFight = () => at(NOW + 15);
+      const start = await startNextWave(em, user, NOW);
+      expect(start.raid.startedAt).toBe(NOW + 15);
+      expect((await readOpenRaid(USER))?.startedAt).toBe(NOW + 15);
+      expect(readSchedule(db.row!.aiattacks).fight?.until).toBe(NOW + 15 + Math.ceil(start.fight.seconds) + FIGHT_GRACE_SECONDS);
     },
     FIGHT_TIMEOUT_MS
   );

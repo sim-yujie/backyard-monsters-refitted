@@ -47,7 +47,7 @@ const { springTrojanHorse } = await import("./trojanFight.js");
 const { finishRaid, START_LOCK_SECONDS } = await import("./raidFlow.js");
 const { raidFighting } = await import("./raidLock.js");
 const { readSchedule } = await import("./raidSchedule.js");
-const { readOpenRaid, openRaid, newRaidId } = await import("./raidStore.js");
+const { readOpenRaid, openRaid, newRaidId, FIGHT_GRACE_SECONDS } = await import("./raidStore.js");
 const { challengeKey, lastActionKey, lastSeenKey } = await import("../user/online.js");
 const { TROJAN_LAST_SPAWN_TICK, TROJAN_MONSTER_COUNT } = await import("./trojanArmy.js");
 
@@ -281,6 +281,23 @@ describe("the spring", () => {
       expect(open.tribe).toBe("wild");
       expect(raidFighting(db.row!, NOW)).toBe(true);
       expect(readSchedule(db.row!.aiattacks).fight?.id).toBe(start.raid.id);
+    },
+    FIGHT_TIMEOUT_MS
+  );
+
+  test(
+    "starts when the fight comes back, as a raid's start does (B10-20)",
+    async () => {
+      await present(NOW);
+      standIn.fight = async (input) => {
+        at(NOW + 15);
+        return runner.fightRaidInWorker(input as never) as never;
+      };
+      const start = await springTrojanHorse(em, user, NOW);
+
+      expect(start.raid.startedAt).toBe(NOW + 15);
+      expect((await readOpenRaid(USER))?.startedAt).toBe(NOW + 15);
+      expect(fightLock()?.until).toBe(NOW + 15 + Math.ceil(start.fight.seconds) + FIGHT_GRACE_SECONDS);
     },
     FIGHT_TIMEOUT_MS
   );
