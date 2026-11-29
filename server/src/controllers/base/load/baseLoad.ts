@@ -65,6 +65,7 @@ import { infernoConfig } from "../../../config/InfernoConfig.js";
 import { quietLoginOn } from "../../../config/QuietLoginConfig.js";
 import { loginPromptFields } from "./loginPrompts.js";
 import type { KrallenPenaltyNotice } from "../../../services/events/progressStore.js";
+import type { CrystalPaidNotice } from "../../../services/events/monsterMadnessClaims.js";
 import { closeInfernoPlayerAttacksOf } from "../../../services/inferno/infernoPlayerFinalise.js";
 import { combatCellHeight, combatLandFeature } from "../../../services/base/combat/cellHeight.js";
 import type { DefenderForces } from "../../../game-rules/combat/index.js";
@@ -283,6 +284,8 @@ export const baseLoad: KoaController = async (ctx) => {
   let notifications: number | undefined;
   let trojanNew = false;
   let krallenPenalties: KrallenPenaltyNotice[] = [];
+  /** Monster Madness crystals paid on this load, their claims closed unclaimed (owner, 29 Nov 2026). */
+  let crystalsPaid: CrystalPaidNotice[] = [];
   let emergence: EmergenceOnLoad | undefined;
   let underHall: number | undefined;
   /** A wild monster raid this load landed (patch 7.5), for the yard's result popup. */
@@ -308,7 +311,7 @@ export const baseLoad: KoaController = async (ctx) => {
     // and places the Trojan Horse the moment the player qualifies for one
     // (issue #324); `trojanNew` tells the client to pan the camera to it once.
     let jobs: CompletedJob[];
-    ({ save: baseSave, completed: jobs, trojanPlaced: trojanNew, krallenPenalties = [] } = await catchUpOwnerYard(baseSave, raidKept));
+    ({ save: baseSave, completed: jobs, trojanPlaced: trojanNew, krallenPenalties = [], crystalsPaid = [] } = await catchUpOwnerYard(baseSave, raidKept));
     // Outpost attacks and takeovers since the player last looked, told once
     // in the same notice and kept in the mailbox (outposts WP8, #187).
     completed = [...jobs, ...(await takeOutpostNotices(postgres.em, user.userid))];
@@ -659,6 +662,8 @@ export const baseLoad: KoaController = async (ctx) => {
     ...(trojanNew && { trojanNew: true }),
     // The Krallen Hunt's penalties not told yet: the yard's one-time notice.
     ...(krallenPenalties.length > 0 && { krallenpenalty: krallenPenalties.map(({ from, to }) => ({ from, to })) }),
+    // Monster Madness clears paid on this load: the yard's "Crystal earned" pop-up.
+    ...(crystalsPaid.length > 0 && { crystalspaid: crystalsPaid }),
     // The cave and Moloch's emergence (docs/design/inferno.md §3.2), with
     // `raised` when this load set its next raid going.
     ...(raidLanded && { raidresult: raidLanded }),

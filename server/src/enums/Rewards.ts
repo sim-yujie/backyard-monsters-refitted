@@ -20,6 +20,12 @@ export enum Reward {
    */
   MM_CRYSTALS = "mmCrystals",
   CHAMPION_ABILITIES = "championAbilities",
+  /**
+   * The end (unix s) of the last Monster Madness run whose unclaimed clear
+   * was paid on a load (`services/events/monsterMadnessClaims.ts`): runs up
+   * to it are settled.
+   */
+  MM_SETTLED = "mmSettled",
   KRALLEN = "krallenReward",
   SPURTZ1 = "spurtzCannonReward",
   SPURTZ2 = "spurtzCannonReward2",

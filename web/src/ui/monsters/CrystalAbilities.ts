@@ -355,11 +355,14 @@ export const showAbilityUnlocked = (
   return popup;
 };
 
-/** A clear's crystal: +1, and Spend now opens the Abilities view. */
-export const showCrystalEarned = (container: HTMLElement, held: number, onSpend: () => void): Popup => {
+/**
+ * A clear's crystal: +1, and Spend now opens the Abilities view. Also on a
+ * load that paid clears whose claims closed unclaimed (`count` of them).
+ */
+export const showCrystalEarned = (container: HTMLElement, held: number, onSpend: () => void, count = 1): Popup => {
   const popup = new Popup({ title: "Crystal earned", className: "crystal-dialog crystal-dialog--earned" });
   const big = el("div", "crystal-dialog__earned");
-  big.append(crystalIcon("crystal-dialog__earned-icon"), el("strong", "", "+1 Crystal"));
+  big.append(crystalIcon("crystal-dialog__earned-icon"), el("strong", "", count === 1 ? "+1 Crystal" : `+${count} Crystals`));
   popup.setContent(
     big,
     el("p", "crystal-dialog__line", "Unlock any champion ability."),

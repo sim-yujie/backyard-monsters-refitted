@@ -3,8 +3,8 @@ import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChampionSaveEntry } from "@/api/types";
-import { CHAMPION_ABILITIES, abilitiesUnlocked, crystalsHeld } from "@/game/events/crystals";
-import { CrystalAbilities, abilityIconUrl, ownedChampion, unlockNote } from "./CrystalAbilities";
+import { CHAMPION_ABILITIES, abilitiesUnlocked, crystalsHeld, crystalsPaidOnLoad } from "@/game/events/crystals";
+import { CrystalAbilities, abilityIconUrl, ownedChampion, showCrystalEarned, unlockNote } from "./CrystalAbilities";
 
 /**
  * The Champion tab's Abilities view (Monster Madness crystals, 27 Nov 2026):
@@ -152,6 +152,25 @@ describe("the Abilities view", () => {
     document.querySelector<HTMLButtonElement>(".crystal-dialog__go")!.click();
     await vi.waitFor(() => expect(document.querySelector(".crystal-dialog--unlocked")).not.toBeNull());
     expect(document.querySelector(".crystal-dialog--unlocked .crystal-dialog__name")?.textContent).toBe("Breath of Fire");
+  });
+});
+
+describe("crystals paid on a load (owner, 29 Nov 2026: a clear is never lost)", () => {
+  it("adds up the clears paid and keeps the last count held", () => {
+    expect(crystalsPaidOnLoad(undefined)).toBeNull();
+    expect(crystalsPaidOnLoad([])).toBeNull();
+    expect(crystalsPaidOnLoad([{ count: 1, held: 3 }])).toEqual({ count: 1, held: 3 });
+    expect(crystalsPaidOnLoad([{ count: 1, held: 1 }, { count: 1, held: 2 }])).toEqual({ count: 2, held: 2 });
+  });
+
+  it("shows the usual Crystal earned pop-up, with how many", () => {
+    const onSpend = vi.fn();
+    showCrystalEarned(document.body, 2, onSpend, 2);
+    const dialog = document.querySelector<HTMLElement>(".crystal-dialog--earned")!;
+    expect(dialog.querySelector(".crystal-dialog__earned")?.textContent).toBe("+2 Crystals");
+    expect(dialog.textContent).toContain("You hold 2.");
+    [...dialog.querySelectorAll<HTMLButtonElement>("button")].find((one) => one.textContent === "Spend now")!.click();
+    expect(onSpend).toHaveBeenCalledOnce();
   });
 });
 

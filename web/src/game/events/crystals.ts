@@ -34,6 +34,20 @@ export const ownedEntry = <T extends { readonly t?: unknown; readonly status?: u
     return Number(one.t) === t && (status === 0 || status === 1);
   }) ?? null;
 
+/**
+ * What a load's `crystalspaid` (clears paid because their claims closed
+ * unclaimed) gives the "Crystal earned" pop-up: the crystals in all, and how
+ * many the player holds after the last; null when nothing was paid.
+ */
+export const crystalsPaidOnLoad = (
+  paid: readonly { readonly count: number; readonly held: number }[] | null | undefined,
+): { count: number; held: number } | null => {
+  const list = (paid ?? []).filter((one) => Number(one.count) > 0);
+  const last = list.at(-1);
+  if (!last) return null;
+  return { count: list.reduce((sum, one) => sum + Number(one.count), 0), held: Number(last.held) || 0 };
+};
+
 /** The crystal's painted icon. */
 export const CRYSTAL_ICON = "/events/mm-crystal.webp";
 
