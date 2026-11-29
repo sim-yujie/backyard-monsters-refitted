@@ -97,3 +97,38 @@ describe("a payload of the wrong shape (B10-33)", () => {
     }
   });
 });
+
+describe("stats of the wrong shape (B10-33, live only)", () => {
+  /** A stat a page never sends that way: the stat counts as changed, never a server error. */
+  const cases: [string, () => Payload][] = [
+    ["a monster with no stats", () => ({ monsters: [{ id: "C1", count: 1 } as never], champions: [] })],
+    ["a monster with null stats", () => ({ monsters: [{ id: "C1", count: 1, stats: null as never }], champions: [] })],
+    ["a champion with no stats", () => ({ monsters: [], champions: [{ type: "G1" } as never] })],
+    [
+      "a monster ladder in words",
+      () => {
+        const page = pagePayload(["C1"]);
+        const key = Object.keys(page.monsters[0]!.stats)[0]!;
+        page.monsters[0]!.stats[key] = (page.monsters[0]!.stats[key] as unknown[]).map(() => "a");
+        return page;
+      },
+    ],
+    [
+      "a champion number ladder with words in it",
+      () => {
+        const page = pagePayload([], ["G1"]);
+        const stats = page.champions[0]!.stats;
+        const key = Object.keys(stats).find((k) => Array.isArray(stats[k]) && typeof (stats[k] as unknown[])[0] === "number")!;
+        stats[key] = [1, ...(stats[key] as unknown[]).slice(1).map(() => "a")];
+        return page;
+      },
+    ],
+  ];
+
+  for (const [name, payload] of cases) {
+    test(`${name}: refused as a changed stat, not a crash`, async () => {
+      expect(await outcome(payload())).toBe("banned");
+      expect(banned[0]).toContain("was modified");
+    });
+  }
+});

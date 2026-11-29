@@ -73,11 +73,11 @@ export const validateAttack = async (user: User, attackData: AttackData, mapVers
       const monsterPropsKeys = Object.keys(expectedProps) as Array<keyof typeof expectedProps>;
 
       for (const key of monsterPropsKeys) {
-        const received = stats[key];
+        const received = stats?.[key];
         const expected = expectedProps[key];
 
         if (!isMonsterStatsEqual(received, expected)) {
-          const message = `${id}'s stat '${key}' was modified. Received: ${stats[key]} but expected ${expected}`;
+          const message = `${id}'s stat '${key}' was modified. Received: ${received} but expected ${expected}`;
           await logAttackViolation(user, message);
           throw loadFailureErr();
         }
@@ -99,11 +99,11 @@ export const validateAttack = async (user: User, attackData: AttackData, mapVers
       const championPropsKeys = Object.keys(championProps) as Array<keyof typeof championProps>;
 
       for (const key of championPropsKeys) {
-        const received = stats[key];
+        const received = stats?.[key];
         const expected = championProps[key];
 
         if (!isChampionStatsEqual(received, expected)) {
-          const message = `${type}'s stat '${key}' was modified. Received: ${stats[key]} but expected ${championProps[key]}`;
+          const message = `${type}'s stat '${key}' was modified. Received: ${received} but expected ${championProps[key]}`;
           await logAttackViolation(user, message);
           throw loadFailureErr();
         }
@@ -125,7 +125,7 @@ const isMonsterStatsEqual = (arr1: number[], arr2: number[] | undefined) => {
     return false;
 
   return arr1.every(
-    (num, i) => Number(num.toFixed(2)) === Number(arr2[i].toFixed(2))
+    (num, i) => typeof num === "number" && Number(num.toFixed(2)) === Number(arr2[i].toFixed(2))
   );
 };
 
@@ -146,7 +146,7 @@ const isChampionStatsEqual = (val1: StatValue, val2: StatValue | undefined) => {
 
   if (isNumberArray) {
     return (val1 as number[]).every(
-      (num, i) => Number(num.toFixed(2)) === Number((val2 as number[])[i].toFixed(2))
+      (num, i) => typeof num === "number" && Number(num.toFixed(2)) === Number((val2 as number[])[i].toFixed(2))
     );
   }
 
