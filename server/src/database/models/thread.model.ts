@@ -3,9 +3,9 @@ import { v4 } from "uuid";
 import { Message } from "./message.model.js";
 import type { TruceStatus } from "../../enums/TruceStatus.js";
 
+@Entity({ tableName: "thread" })
 @Index({ properties: ["userid", "threadid"] })
 @Index({ properties: ["targetid", "threadid"] })
-@Entity({ tableName: "thread" })
 export class Thread {
   @PrimaryKey({ type: 'string' })
   id: string = v4();

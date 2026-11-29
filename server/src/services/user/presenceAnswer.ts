@@ -1,3 +1,4 @@
+import { waveRunMarker } from "../events/waves/waveRuns.js";
 import { Save } from "../../database/models/save.model.js";
 import type { User } from "../../database/models/user.model.js";
 import { postgres, redis } from "../../server.js";
@@ -15,6 +16,8 @@ import { challengeKey, readLastAction } from "./online.js";
 export interface PresenceAnswer {
   /** The server's clock, unix seconds: the client measures the next two against it. */
   readonly now: number;
+  /** The live wave run and its end, read from memory; null when none runs. */
+  readonly waveRun: string | null;
   /**
    * The player's last real action (`realActions.ts`), unix seconds, or 0 when
    * none in the last ten minutes. The client shows "Stay protected?" nine
@@ -82,6 +85,7 @@ export const presenceAnswer = async (user: User, now: number, lastAction?: numbe
   ]);
   return {
     now,
+    waveRun: waveRunMarker(now),
     lastAction: action ?? 0,
     checkPending: check !== null && check !== undefined,
     ...(attack && { attack }),

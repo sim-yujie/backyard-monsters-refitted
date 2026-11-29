@@ -398,3 +398,44 @@ describe("Brukkarg War's waves (bruk-port, Flash BrukkargWarEvent.as)", () => {
     expect([...guardians].sort()).toEqual([1, 2, 3, 4, 5]);
   }, 120_000);
 });
+
+
+test("an idle wave status needs no database read; the legacy route keeps its envelope", async () => {
+  const { setWaveRuns } = await import("./waveRuns.js");
+  const { readWaveStatus } = await import("./waveFight.js");
+  const { waveStatusController } = await import("../../../controllers/events/waveEvents.js");
+  const { postgres } = await import("../../../server.js");
+  setWaveRuns([]);
+  expect(await readWaveStatus({} as EntityManager, 2505, 100)).toBeNull();
+  Object.assign(postgres.em, { fork: () => ({}) });
+  const headers: Record<string, string> = {};
+  const ctx = { authUser: { userid: 2505 }, set: (key: string, value: string) => { headers[key] = value; } } as unknown as import("koa").Context;
+  await waveStatusController(ctx, async () => {});
+  expect(ctx.status).toBe(200);
+  expect(ctx.body).toEqual({ error: 0, wave: null });
+  expect(headers["Cache-Control"]).toBe("no-store");
+});
+
+
+test("only the status GET drops request logging", () => {
+  const routes = readFileSync(fileURLToPath(new URL("../../../app.routes.ts", import.meta.url)), "utf8");
+  const line = (route: string) => routes.split("\n").find((one) => one.startsWith(route));
+  expect(line('router.get("/api/:apiVersion/bm/events/wave"')).not.toContain("logRequest");
+  expect(line('router.post("/api/:apiVersion/bm/events/wave/next"')).toContain("logRequest");
+  expect(line('router.post("/api/:apiVersion/bm/events/wave/surrender"')).toContain("logRequest");
+});
+
+
+test("a live yard event without waves has no presence marker or wave status", async () => {
+  const { setWaveRuns, waveRuns, waveRunMarker } = await import("./waveRuns.js");
+  const { readWaveStatus } = await import("./waveFight.js");
+  const previous = waveRuns();
+  setWaveRuns([{ event: "carnage", startsAt: 100, endsAt: 200 }]);
+  try {
+    expect(runningWaveRun(150)?.event).toBe("carnage");
+    expect(waveRunMarker(150)).toBeNull();
+    expect(await readWaveStatus({} as EntityManager, 2505, 150)).toBeNull();
+  } finally {
+    setWaveRuns(previous);
+  }
+});

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mailApi, statusOf } from "./mail";
+import { setAuthToken } from "./http";
+import { mailApi, statusOf, mailRoleForSession } from "./mail";
 
 /** The mail routes as the mailbox calls them (#193). */
 
@@ -129,4 +130,24 @@ describe("statusOf: the pop-up's badges (owner, 8 Nov)", () => {
     expect(latest({ mod: 1 })).toMatchObject({ gm: false, mod: true });
     expect(latest({})).toMatchObject({ gm: false, mod: false });
   });
+});
+
+
+it.each([0, 1, undefined])("shares the first mail role in a session (%s), preserving a missing flag", async (mod) => {
+  setAuthToken(`role-session-${String(mod)}`);
+  stubFetch({ unread: 0, latest: null, ...(mod !== undefined && { mod }) });
+  await mailApi.status!();
+  expect(await mailRoleForSession()).toBe(mod === undefined ? undefined : mod === 1);
+  stubFetch({ unread: 0, latest: null, mod: mod === 1 ? 0 : 1 });
+  await mailApi.status!();
+  expect(await mailRoleForSession()).toBe(mod === undefined ? undefined : mod === 1);
+  setAuthToken(null);
+});
+
+it("leaves a failed first mail role unknown for the Reports fallback", async () => {
+  setAuthToken("failed-mail-role");
+  vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new TypeError("offline"))));
+  await expect(mailApi.status!()).rejects.toThrow();
+  expect(await mailRoleForSession()).toBeUndefined();
+  setAuthToken(null);
 });

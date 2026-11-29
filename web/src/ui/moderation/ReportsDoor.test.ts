@@ -81,6 +81,7 @@ describe("ReportsDoor", () => {
     try {
       const routes = api(true);
       const door = new ReportsDoor({ container: document.body, api: routes, pollMs: 1000 });
+      await vi.advanceTimersByTimeAsync(0);
       expect(routes.status).toHaveBeenCalledTimes(1);
       await vi.advanceTimersByTimeAsync(1000);
       expect(routes.status).toHaveBeenCalledTimes(2);
@@ -95,4 +96,84 @@ describe("ReportsDoor", () => {
       vi.useRealTimers();
     }
   });
+});
+
+it("never asks status once mail has identified a non-moderator, including later yard visits", async () => {
+  const routes = api(false);
+  const options = { container: document.body, api: routes, role: Promise.resolve(false), pollMs: 0 };
+  const first = new ReportsDoor(options);
+  await settle();
+  await first.refresh();
+  first.destroy();
+  const next = new ReportsDoor(options);
+  await settle();
+  await next.refresh();
+  expect(routes.status).not.toHaveBeenCalled();
+  expect(next.button.hidden).toBe(true);
+  next.destroy();
+});
+
+it.each(["missing", "old", "failed"] as const)(
+  "falls back once per session when the role source is absent or fails",
+  async (source) => {
+    const role = source === "missing" ? undefined : source === "old" ? Promise.resolve(undefined) : Promise.reject(new Error("mail refused"));
+    const routes = api(false);
+    const options = { container: document.body, api: routes, role, pollMs: 0 };
+    const first = new ReportsDoor(options);
+    await settle();
+    await first.refresh();
+    first.destroy();
+    const next = new ReportsDoor(options);
+    await settle();
+    await next.refresh();
+    expect(routes.status).toHaveBeenCalledTimes(1);
+    next.destroy();
+  },
+);
+
+it("does not retry a failed fallback on each visit or timer", async () => {
+  const routes = api(false);
+  vi.mocked(routes.status).mockRejectedValue(new Error("offline"));
+  const first = new ReportsDoor({ container: document.body, api: routes, pollMs: 0 });
+  await settle();
+  await first.refresh();
+  first.destroy();
+  const next = new ReportsDoor({ container: document.body, api: routes, pollMs: 0 });
+  await settle();
+  await next.refresh();
+  expect(routes.status).toHaveBeenCalledTimes(1);
+  next.destroy();
+});
+
+it("refreshes a moderator's count from mail's role, with no count requests while hidden", async () => {
+  const routes = api(true, 6);
+  Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+  const door = new ReportsDoor({ container: document.body, api: routes, role: Promise.resolve(true), pollMs: 0 });
+  await settle();
+  await door.refresh();
+  expect(routes.status).not.toHaveBeenCalled();
+  Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+  await door.refresh();
+  expect(routes.status).toHaveBeenCalledTimes(1);
+  expect(door.button.hidden).toBe(false);
+  expect(door.button.querySelector(".yard-dock__badge")!.textContent).toBe("6");
+  await door.refresh();
+  expect(routes.status).toHaveBeenCalledTimes(2);
+  door.destroy();
+});
+
+it("defers the one fallback while hidden and cancels it if the yard goes away", async () => {
+  const routes = api(false);
+  Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+  const first = new ReportsDoor({ container: document.body, api: routes, pollMs: 0 });
+  await settle();
+  expect(routes.status).not.toHaveBeenCalled();
+  first.destroy();
+  const next = new ReportsDoor({ container: document.body, api: routes, pollMs: 0 });
+  await settle();
+  Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+  document.dispatchEvent(new Event("visibilitychange"));
+  await settle();
+  expect(routes.status).toHaveBeenCalledTimes(1);
+  next.destroy();
 });

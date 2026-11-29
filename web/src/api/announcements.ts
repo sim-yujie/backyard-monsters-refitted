@@ -1,4 +1,4 @@
-import { apiUrl, get, post } from "./http";
+import { apiUrl, get, getAuthToken, post } from "./http";
 import type { ApiEnvelope, CoinGain } from "./types";
 
 /**
@@ -37,8 +37,32 @@ export interface AnnouncementList extends ApiEnvelope {
 export const fetchAnnouncements = (): Promise<AnnouncementList> =>
   get<AnnouncementList>("/api/:apiVersion/bm/announcements");
 
-export const dismissAnnouncement = (id: number): Promise<ApiEnvelope> =>
-  post(`/api/:apiVersion/bm/announcements/${id}/dismiss`);
+/** The queue reuses the list on later visits; our own writes make it stale. */
+let listRevision = 0;
+let visitList: { token: string | null; marker: string; revision: number; list: Promise<Announcement[]> } | undefined;
+
+export const announcementsForVisit = (marker: string | undefined): Promise<Announcement[]> => {
+  const token = getAuthToken();
+  // An older server cannot say whether the list changed: ask on every visit as before.
+  if (marker === undefined) {
+    visitList = undefined;
+    return fetchAnnouncements().then((answer) => answer.announcements);
+  }
+  if (visitList?.token === token && visitList.marker === marker && visitList.revision === listRevision) return visitList.list;
+  const entry = { token, marker, revision: listRevision, list: fetchAnnouncements().then((answer) => answer.announcements) };
+  visitList = entry;
+  void entry.list.catch(() => { if (visitList === entry) visitList = undefined; });
+  return entry.list;
+};
+
+export const dismissAnnouncement = async (id: number): Promise<ApiEnvelope> => {
+  try {
+    return await post<ApiEnvelope>(`/api/:apiVersion/bm/announcements/${id}/dismiss`);
+  } finally {
+    // A lost answer may still have committed the dismissal.
+    listRevision += 1;
+  }
+};
 
 export interface GiftClaim extends ApiEnvelope {
   readonly shiny: number;
@@ -52,8 +76,14 @@ export interface GiftClaim extends ApiEnvelope {
   readonly coinsGained?: readonly CoinGain[];
 }
 
-export const claimAnnouncementGift = (id: number): Promise<GiftClaim> =>
-  post<GiftClaim>(`/api/:apiVersion/bm/announcements/${id}/claim`);
+export const claimAnnouncementGift = async (id: number): Promise<GiftClaim> => {
+  try {
+    return await post<GiftClaim>(`/api/:apiVersion/bm/announcements/${id}/claim`);
+  } finally {
+    // A lost answer may still have paid the gift.
+    listRevision += 1;
+  }
+};
 
 /** A published announcement's picture. */
 export const announcementImageUrl = (id: number): string =>

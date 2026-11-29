@@ -1,8 +1,22 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type * as LiveLinkModule from "./liveLink";
 import type { MapCell } from "@/api/types";
 import type { ZoneRecord } from "../ZoneStore";
 import { LiveUpdates, ringTier } from "./liveUpdates";
 import { changeOf, zoneChanges } from "./cellChanges";
+
+const linkMock = vi.hoisted(() => ({ sight: () => {} }));
+vi.mock("./liveLink", async (original) => {
+  const actual = await original<typeof LiveLinkModule>();
+  return { ...actual, LiveLink: class {
+    up = true;
+    constructor(options: { onSight: () => void }) { linkMock.sight = options.onSight; }
+    start() {}
+    stop() {}
+    check() {}
+  } };
+});
+afterEach(() => vi.useRealTimers());
 
 /** The live map in the scene (beta 9): pushes become spread-out re-asks; live answers ring. */
 
@@ -24,6 +38,7 @@ const setup = (hidden = false) => {
   const rings: { col: number; row: number; kind: string; tier: string }[] = [];
   const shownUpdates: (MapCell | undefined)[] = [];
   const cells = new Map<string, MapCell>();
+  const refreshSight = vi.fn();
   const live = new LiveUpdates({
     store: {
       applyVersions: (pairs, now = false) => {
@@ -40,7 +55,7 @@ const setup = (hidden = false) => {
       reaskOwners: () => 0,
     },
     rings: { add: (cell, kind, tier) => (rings.push({ ...cell, kind, tier }), true) },
-    refreshSight: () => {},
+    refreshSight,
     shownCell: () => ({ col: 1, row: 1 }),
     updateShown: (payload) => shownUpdates.push(payload),
     tierOf: () => "far",
@@ -49,6 +64,8 @@ const setup = (hidden = false) => {
   });
   return {
     live,
+    refreshSight,
+    setHidden: (value: boolean) => { hidden = value; },
     applied,
     pumps: () => pumps,
     rings,
@@ -122,5 +139,44 @@ describe("cell changes", () => {
     expect(ringTier(cell, player(), cell, () => false)).toBe("selected");
     expect(ringTier(cell, player(), null, () => true)).toBe("range");
     expect(ringTier(cell, player(), null, () => false)).toBe("far");
+  });
+});
+
+
+describe("sight refresh visibility", () => {
+  it("holds timed refreshes while hidden and refreshes once on return", async () => {
+    vi.useFakeTimers();
+    const t = setup(true);
+    t.live.start("ws://test");
+    await vi.advanceTimersByTimeAsync(900_000);
+    expect(t.refreshSight).not.toHaveBeenCalled();
+    t.setHidden(false);
+    t.live.check();
+    t.live.check();
+    expect(t.refreshSight).toHaveBeenCalledTimes(1);
+    t.live.stop();
+  });
+  it("holds hidden pushes and keeps visible pushes immediate", () => {
+    vi.useFakeTimers();
+    const t = setup(true);
+    t.live.start("ws://test");
+    linkMock.sight();
+    linkMock.sight();
+    expect(t.refreshSight).not.toHaveBeenCalled();
+    t.setHidden(false);
+    t.live.check();
+    expect(t.refreshSight).toHaveBeenCalledTimes(1);
+    linkMock.sight();
+    expect(t.refreshSight).toHaveBeenCalledTimes(2);
+    t.live.stop();
+  });
+  it("does nothing on return when neither a timer nor a push was due", () => {
+    vi.useFakeTimers();
+    const t = setup(true);
+    t.live.start("ws://test");
+    t.setHidden(false);
+    t.live.check();
+    expect(t.refreshSight).not.toHaveBeenCalled();
+    t.live.stop();
   });
 });

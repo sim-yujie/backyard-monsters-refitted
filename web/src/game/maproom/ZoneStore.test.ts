@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AREA_BURST } from "@/config";
 import { ApiError, NetworkError } from "@/api/http";
 import type { GetAreaResponse } from "@/api/types";
-import { QUEUE_DEPTH, ZoneStore, type AreaFetcher } from "./ZoneStore";
+import { QUEUE_DEPTH, ZoneStore, type AreaFetcher, type AreasFetcher, LIVE_BATCH } from "./ZoneStore";
 import { zoneFor } from "./zones";
 
 /** An 11 x 11 block of plausible cells, the shape `getarea` really returns. */
@@ -158,13 +158,13 @@ describe("ZoneStore", () => {
     store.ensureVisible({ minCol: 0, maxCol: 399, minRow: 0, maxRow: 99 });
     await drain(store);
 
-    expect(fetcher.calls).toHaveLength(AREA_BURST);
+    expect(fetcher.calls).toHaveLength(AREA_BURST * LIVE_BATCH);
     expect(store.pendingRequests).toBeGreaterThan(0);
 
-    // Two seconds of refill at 1.5/s buys three more.
+    // Two seconds of refill at 1.5/s buys three more batches.
     time.advanceSeconds(2);
     await drain(store);
-    expect(fetcher.calls).toHaveLength(AREA_BURST + 3);
+    expect(fetcher.calls).toHaveLength((AREA_BURST + 3) * LIVE_BATCH);
   });
 
   /**
@@ -182,11 +182,11 @@ describe("ZoneStore", () => {
 
     // It still makes progress, and still nearest the centre first.
     await drain(store);
-    expect(fetcher.calls).toHaveLength(AREA_BURST);
+    expect(fetcher.calls).toHaveLength(AREA_BURST * LIVE_BATCH);
     expect(store.pendingRequests).toBe(QUEUE_DEPTH);
     for (const [x, y] of fetcher.calls) {
-      expect(Math.abs(x + 5 - 399.5)).toBeLessThan(80);
-      expect(Math.abs(y + 5 - 399.5)).toBeLessThan(80);
+      expect(Math.abs(x + 5 - 399.5)).toBeLessThan(90);
+      expect(Math.abs(y + 5 - 399.5)).toBeLessThan(90);
     }
   });
 
@@ -437,24 +437,27 @@ describe("ZoneStore", () => {
 
   /** A fetcher whose answers wait until the test lets each one go. */
   const heldFetcher = () => {
-    const open: Array<() => void> = [];
-    const calls: [number, number][] = [];
-    const fetcher: AreaFetcher = (x, y) => {
-      calls.push([x, y]);
-      return new Promise<GetAreaResponse>((resolve) => open.push(() => resolve(areaResponse(x, y))));
+    const open: (() => void)[] = [];
+    const calls: [number, number][][] = [];
+    const areasFetcher: AreasFetcher = (zones) => {
+      calls.push(zones.map((zone) => [zone.x, zone.y]));
+      return new Promise((resolve) => {
+        open.push(() => resolve(zones.map((zone) => areaResponse(zone.x, zone.y))));
+      });
     };
-    return { fetcher, calls, open };
+    return { areasFetcher, calls, open };
   };
+
   const settle = async (): Promise<void> => {
     for (let index = 0; index < 5; index++) await Promise.resolve();
   };
 
   it("runs the full concurrency limit at once (each request was counted twice, halving it)", async () => {
     const held = heldFetcher();
-    const store = new ZoneStore({ fetcher: held.fetcher, now: time.now, maxConcurrent: 4 });
+    const store = new ZoneStore({ areasFetcher: held.areasFetcher, now: time.now, maxConcurrent: 4 });
 
-    // 16 zones visible, one pump.
-    store.ensureVisible({ minCol: 700, maxCol: 739, minRow: 340, maxRow: 379 });
+    // 40 zones visible, four batches in one pump.
+    store.ensureVisible({ minCol: 700, maxCol: 799, minRow: 340, maxRow: 379 });
     void store.pump();
 
     expect(held.calls).toHaveLength(4);
@@ -463,29 +466,29 @@ describe("ZoneStore", () => {
     expect(held.calls).toHaveLength(4);
   });
 
-  it("starts the next queued zone the moment one answers, without waiting for the next pump", async () => {
+  it("starts the next queued batch the moment one answers, without waiting for the next pump", async () => {
     const held = heldFetcher();
-    const store = new ZoneStore({ fetcher: held.fetcher, now: time.now, maxConcurrent: 2 });
+    const store = new ZoneStore({ areasFetcher: held.areasFetcher, now: time.now, maxConcurrent: 2 });
 
-    store.ensureVisible({ minCol: 700, maxCol: 739, minRow: 340, maxRow: 379 });
+    store.ensureVisible({ minCol: 700, maxCol: 799, minRow: 340, maxRow: 379 });
     void store.pump();
     expect(held.calls).toHaveLength(2);
 
     held.open[0]!();
     await settle();
     expect(held.calls).toHaveLength(3);
-    expect(store.loadedZones).toBe(1);
+    expect(store.loadedZones).toBe(LIVE_BATCH);
   });
 
   it("does not chain after a failure: it backs off and waits for the caller's pump", async () => {
     let calls = 0;
-    const fetcher: AreaFetcher = () => {
+    const areasFetcher: AreasFetcher = () => {
       calls += 1;
       return Promise.reject(new NetworkError("offline", undefined));
     };
-    const store = new ZoneStore({ fetcher, now: time.now, maxConcurrent: 1 });
+    const store = new ZoneStore({ areasFetcher, now: time.now, maxConcurrent: 1 });
 
-    store.ensureVisible({ minCol: 700, maxCol: 739, minRow: 340, maxRow: 379 });
+    store.ensureVisible({ minCol: 700, maxCol: 799, minRow: 340, maxRow: 379 });
     await store.pump();
     await settle();
 
@@ -495,9 +498,9 @@ describe("ZoneStore", () => {
 
   it("starts nothing new once stopped (the map closed)", async () => {
     const held = heldFetcher();
-    const store = new ZoneStore({ fetcher: held.fetcher, now: time.now, maxConcurrent: 1 });
+    const store = new ZoneStore({ areasFetcher: held.areasFetcher, now: time.now, maxConcurrent: 1 });
 
-    store.ensureVisible({ minCol: 700, maxCol: 739, minRow: 340, maxRow: 379 });
+    store.ensureVisible({ minCol: 700, maxCol: 799, minRow: 340, maxRow: 379 });
     void store.pump();
     store.stop();
     held.open[0]!();
@@ -511,23 +514,23 @@ describe("ZoneStore", () => {
   it("keeps a zone that lands after stop in the cache but does not announce it (live drawHighlight error)", async () => {
     const held = heldFetcher();
     const onZone = vi.fn();
-    const store = new ZoneStore({ fetcher: held.fetcher, now: time.now, maxConcurrent: 1, onZone });
+    const store = new ZoneStore({ areasFetcher: held.areasFetcher, now: time.now, maxConcurrent: 1, onZone });
 
-    store.ensureVisible({ minCol: 700, maxCol: 739, minRow: 340, maxRow: 379 });
+    store.ensureVisible({ minCol: 700, maxCol: 799, minRow: 340, maxRow: 379 });
     void store.pump();
     store.stop();
     held.open[0]!();
     await settle();
 
-    expect(store.loadedZones).toBe(1);
+    expect(store.loadedZones).toBe(LIVE_BATCH);
     expect(onZone).not.toHaveBeenCalled();
   });
 
   it("can leave the chaining off, so one pump starts exactly one round", async () => {
     const held = heldFetcher();
-    const store = new ZoneStore({ fetcher: held.fetcher, now: time.now, maxConcurrent: 1, pumpOnSettle: false });
+    const store = new ZoneStore({ areasFetcher: held.areasFetcher, now: time.now, maxConcurrent: 1, pumpOnSettle: false });
 
-    store.ensureVisible({ minCol: 700, maxCol: 739, minRow: 340, maxRow: 379 });
+    store.ensureVisible({ minCol: 700, maxCol: 799, minRow: 340, maxRow: 379 });
     void store.pump();
     held.open[0]!();
     await settle();

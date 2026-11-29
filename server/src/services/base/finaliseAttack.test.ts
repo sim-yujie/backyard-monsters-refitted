@@ -230,6 +230,7 @@ const {
   finaliseAbandonedAttack,
   finaliseAttacksFor,
   finaliseBeforeLoad,
+  finaliseExpiredAttacks,
   finaliseExpiredOnBase,
   landCheckpointedAttack,
   releaseUnfoughtAttackOf,
@@ -842,6 +843,37 @@ describe("the Kozu Town Hall an abandoned attack brings down (issue #204)", () =
 });
 
 describe("when finalisation runs", () => {
+  test("the sweep recovers the last checkpoint after ten-second progress updates stop", async () => {
+    setSystemTime(new Date("2026-11-29T04:00:00Z"));
+    try {
+      const startedat = now();
+      for (const [elapsed, tick] of [[10, 800], [20, 1600], [37, TICK]] as const) {
+        setSystemTime(new Date((startedat + elapsed) * 1000));
+        await arm({ startedat, at: now(), tick });
+      }
+      const expected = replayed(TICK);
+
+      // Silence does not expire a live attack. Recovery waits for the full
+      // window and lands the last received tick, never the later wall time.
+      setSystemTime(new Date((startedat + attackWindowSeconds() - 1) * 1000));
+      expect(await finaliseExpiredAttacks()).toBe(0);
+      expect(defender.attackid).toBe(ATTACK_ID);
+      setSystemTime(new Date((startedat + attackWindowSeconds()) * 1000));
+      expect(await finaliseExpiredAttacks()).toBe(1);
+      expect(defender.damage).toBe(Math.trunc(expected.damage));
+      expect(defender.buildinghealthdata).toEqual(expected.buildinghealthdata);
+      expect(defender.attackreport).toContain("0:30 Left the attack");
+      expect(userSave.monsters.housed).toEqual({ C1: 0 });
+      expect(outpost.monsters.housed).toEqual({ C1: 50 });
+      expect(userSave.resources.r2).toBe(1_000_000 - 100_000);
+      expect(defender.attackid).toBe(0);
+      expect(store.has(attackCheckpointKey(BASESAVEID))).toBe(false);
+      expect(await finaliseExpiredAttacks()).toBe(0);
+    } finally {
+      setSystemTime();
+    }
+  }, REPLAY_TIMEOUT_MS);
+
   test("the attacker's own load finishes their attack, window or not", async () => {
     await arm();
     expect(await finaliseAttacksFor(ATTACKER, "build")).toBe(1);

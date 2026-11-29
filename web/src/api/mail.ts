@@ -1,4 +1,4 @@
-import { ApiError, get, NetworkError, post } from "./http";
+import { ApiError, get, getAuthToken, NetworkError, post } from "./http";
 import type { ApiEnvelope } from "./types";
 
 /**
@@ -329,8 +329,25 @@ const answerRefusal = (caught: unknown): string => {
   return "The invitation could not be answered. Try again.";
 };
 
+/** The first mail check already answers the Reports door's role question for this session. */
+let mailRoleToken: string | null | undefined;
+let firstMailRole: Promise<boolean | undefined> | undefined;
+export const mailRoleForSession = (): Promise<boolean | undefined> | undefined =>
+  mailRoleToken === getAuthToken() ? firstMailRole : undefined;
+
 export const mailApi: MailApi = {
-  status: async () => statusOf(await get<StatusResponse>(STATUS_PATH)),
+  status: async () => {
+    const token = getAuthToken();
+    if (mailRoleToken !== token) {
+      mailRoleToken = token;
+      firstMailRole = undefined;
+    }
+    const answer = get<StatusResponse>(STATUS_PATH);
+    firstMailRole ??= answer.then((response) =>
+      response.mod === 0 || response.mod === 1 ? response.mod === 1 : undefined,
+    ).catch(() => undefined);
+    return statusOf(await answer);
+  },
   findPlayer: async (text) => {
     try {
       const response = await post<FindPlayerResponse>(FIND_PLAYER_PATH, { player: text });

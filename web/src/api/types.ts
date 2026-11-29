@@ -1,3 +1,4 @@
+import type { ModerationNotice } from "./moderation";
 /**
  * Wire types for the routes this client calls.
  *
@@ -8,6 +9,7 @@
 
 import type { InfernoLoadState } from "./inferno";
 import type { RaidResult } from "./raid";
+import type { WaveStatus } from "./waves";
 
 /** Every successful game response carries `error: 0`. See ApiError for why. */
 export interface ApiEnvelope {
@@ -705,6 +707,12 @@ export interface BaseLoadResponse extends ApiEnvelope {
    * is (`server/src/services/yard/season.ts`). The yard dresses for them.
    */
   activeevents?: string[];
+  /** Own main yard wave status; absent on an older server. */
+  wave?: WaveStatus | null;
+  /** Own main yard's current announcement list version; absent on an older server. */
+  announcementMarker?: string;
+  /** Oldest waiting team notice, or null; absent on an older server. */
+  moderationNotice?: ModerationNotice | null;
   /**
    * The weekend event on now and the next one (`{ active, next }`,
    * `server/src/services/events/weekendSchedule.ts`), read by `game/weekend.ts`.

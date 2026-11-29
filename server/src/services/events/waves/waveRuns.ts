@@ -152,3 +152,9 @@ export const startWaveRunsRefresh = (em: () => EntityManager): void => {
   timer = setInterval(() => void loadWaveRuns(em()), REFRESH_MS);
   timer.unref?.();
 };
+
+/** Small presence signal, computed entirely from the in-memory runs. */
+export const waveRunMarker = (now: number): string | null => {
+  const live = liveWaveEvent(now);
+  return live && live.event.waves.length > 0 ? `${runId(live.run)}:${live.run.endsAt}` : null;
+};

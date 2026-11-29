@@ -36,6 +36,8 @@ const mountsOf = () => {
 };
 
 afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
   resetWeekend();
   window.localStorage.clear();
   document.body.replaceChildren();
@@ -63,4 +65,66 @@ describe("weekend plugin (owner, 13 Nov: no banner on the yard)", () => {
     expect(document.querySelector(".weekend-banner")).toBeNull();
     if (typeof stop === "function") stop();
   });
+});
+
+
+it("has one refresh timer, pauses hidden, and catches up once when due", async () => {
+  vi.useFakeTimers();
+  const { refreshWeekend } = await import("@/api/weekend");
+  vi.mocked(refreshWeekend).mockClear();
+  let hidden = false;
+  vi.spyOn(document, "hidden", "get").mockImplementation(() => hidden);
+  setWeekend({ active: null, next: null }, NOW);
+  const stop = weekendPlugin(mountsOf());
+  expect(vi.getTimerCount()).toBe(1);
+  hidden = true;
+  document.dispatchEvent(new Event("visibilitychange"));
+  expect(vi.getTimerCount()).toBe(0);
+  await vi.advanceTimersByTimeAsync(600_000);
+  expect(refreshWeekend).not.toHaveBeenCalled();
+  hidden = false;
+  document.dispatchEvent(new Event("visibilitychange"));
+  await Promise.resolve();
+  expect(refreshWeekend).toHaveBeenCalledTimes(1);
+  expect(vi.getTimerCount()).toBe(1);
+  if (typeof stop === "function") stop();
+});
+
+it("re-arms the same deadline on an early return", async () => {
+  vi.useFakeTimers();
+  const { refreshWeekend } = await import("@/api/weekend");
+  vi.mocked(refreshWeekend).mockClear();
+  let hidden = false;
+  vi.spyOn(document, "hidden", "get").mockImplementation(() => hidden);
+  setWeekend({ active: null, next: null }, NOW);
+  const stop = weekendPlugin(mountsOf());
+  hidden = true;
+  document.dispatchEvent(new Event("visibilitychange"));
+  await vi.advanceTimersByTimeAsync(300_000);
+  hidden = false;
+  document.dispatchEvent(new Event("visibilitychange"));
+  expect(refreshWeekend).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(300_000);
+  expect(refreshWeekend).toHaveBeenCalledTimes(1);
+  if (typeof stop === "function") stop();
+});
+
+
+it("refreshes once just after an event boundary, then uses the fallback", async () => {
+  vi.useFakeTimers();
+  const { refreshWeekend } = await import("@/api/weekend");
+  vi.mocked(refreshWeekend).mockClear();
+  vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+  window.localStorage.setItem(WEEKEND_SEEN_KEY, BUILDERS.key);
+  setWeekend({ active: { ...BUILDERS, endsAt: NOW + 10 }, next: null }, NOW);
+  const stop = weekendPlugin(mountsOf());
+  expect(vi.getTimerCount()).toBe(1);
+  await vi.advanceTimersByTimeAsync(11_999);
+  expect(refreshWeekend).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(refreshWeekend).toHaveBeenCalledTimes(1);
+  expect(vi.getTimerCount()).toBe(1);
+  await vi.advanceTimersByTimeAsync(600_000);
+  expect(refreshWeekend).toHaveBeenCalledTimes(2);
+  if (typeof stop === "function") stop();
 });

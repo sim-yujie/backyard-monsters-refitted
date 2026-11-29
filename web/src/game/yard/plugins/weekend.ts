@@ -62,6 +62,8 @@ export const weekendPlugin: YardPlugin = (mounts) => {
   let popupOpen = false;
   let waitTimer: number | undefined;
   let edgeTimer: number | undefined;
+  let deadline = 0;
+  let refreshing = false;
 
   const openPopup = (run: WeekendRun): void => {
     if (popupOpen) return;
@@ -102,17 +104,20 @@ export const weekendPlugin: YardPlugin = (mounts) => {
     const edges = [active?.endsAt, next?.announceAt, next?.startsAt, next?.endsAt, nextDay].filter(
       (t): t is number => typeof t === "number" && t > now,
     );
-    if (edges.length === 0) return;
     const ms = Math.min((Math.min(...edges) - now) * 1000 + 2_000, REFRESH_MS);
-    edgeTimer = window.setTimeout(() => void refresh(), ms);
+    deadline = Date.now() + ms;
+    if (!document.hidden) edgeTimer = window.setTimeout(() => void refresh(), ms);
   };
 
   const refresh = async (): Promise<void> => {
+    if (stopped || document.hidden || refreshing) return;
+    refreshing = true;
     try {
       await refreshWeekend();
     } catch {
       // Offline or refused: keep what the yard load said.
     }
+    refreshing = false;
     if (stopped) return;
     scheduleEdge();
     maybePopup();
@@ -122,7 +127,13 @@ export const weekendPlugin: YardPlugin = (mounts) => {
     scheduleEdge();
     maybePopup();
   });
-  const poll = window.setInterval(() => void refresh(), REFRESH_MS);
+  const visibility = (): void => {
+    window.clearTimeout(edgeTimer);
+    if (document.hidden) return;
+    if (Date.now() >= deadline) void refresh();
+    else edgeTimer = window.setTimeout(() => void refresh(), deadline - Date.now());
+  };
+  document.addEventListener("visibilitychange", visibility);
 
   scheduleEdge();
   maybePopup();
@@ -131,7 +142,7 @@ export const weekendPlugin: YardPlugin = (mounts) => {
     stopped = true;
     window.clearTimeout(waitTimer);
     window.clearTimeout(edgeTimer);
-    window.clearInterval(poll);
+    document.removeEventListener("visibilitychange", visibility);
     stopChange();
   };
 };
