@@ -7,10 +7,10 @@ import { postgres } from "../../../server.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { brainsOf, healthOf, newAttackSession } from "../../base/attackSession.js";
 import { mintAttackId } from "../../base/claimAttack.js";
-import { academyLevels } from "../../base/combat/abandonedAttack.js";
 import { poolAmounts } from "../../base/combat/attackLoot.js";
 import { servedDefenderForces } from "../../base/combat/defenderForces.js";
 import { readRowlessCheckpoint } from "../../base/rowlessCheckpoint.js";
+import { surfaceArmyLevels } from "../../inferno/surfaceLevels.js";
 import { recordQuestEvents } from "../../quests/record.js";
 import { catchUpArmiesForAttack } from "../../yard/armies.js";
 import { startEventYardSession } from "./eventYardSession.js";
@@ -68,7 +68,9 @@ export const startEventYardAttack = async ({
   const defenderForces = await servedDefenderForces(save, userSave);
   const championBrains = brainsOf(userSave.champion);
   const championHealth = healthOf(userSave.champion);
-  const attackerAcademy = academyLevels(userSave.academy);
+  // An Inferno monster brought up through the Cavern fights at its Inferno
+  // Academy level, as on a camp or a Descent yard (`surfaceArmyLevels`, B10-08).
+  const attackerAcademy = await surfaceArmyLevels(userSave, armies.entryHoused);
   const attackerRanks = academyRanks(userSave.academy);
 
   await startEventYardSession(
