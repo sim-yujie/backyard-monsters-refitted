@@ -185,6 +185,28 @@ describe("repairs", () => {
     const jobs = buildingJobs({ "1": { X: 0, Y: 0, t: 14, id: 1, hp: 1_000 } }, SAVED);
     expect(only(jobs, JobKind.REPAIR)).toEqual([]);
   });
+
+  it("ends an outpost core's repair at the outpost's 200,000, within the hour (bug reports 75/76)", () => {
+    // No repairTime for the core: the hour cap, ceil(200,000 / 3,600) = 56 a second.
+    const save = saveWith({
+      type: "outpost",
+      buildingdata: { "503": { X: 0, Y: -50, t: 112, l: 1, id: 503, rE: 1 } },
+      buildinghealthdata: { "503": 0 },
+    });
+    expect(only(yardJobs(save), JobKind.REPAIR)).toMatchObject([
+      { key: "repair:503", buildingId: 503, endsAt: SAVED + 3_572, holdsWorker: false },
+    ]);
+  });
+
+  it("ends an Inferno repair at the Inferno's own repairTime", () => {
+    // Type 133 at level 1 in the Inferno: 100 health, repairTime 1 s.
+    const save = saveWith({
+      type: "inferno",
+      buildingdata: { "2": { X: 0, Y: 0, t: 133, l: 1, id: 2, rE: 1 } },
+      buildinghealthdata: { "2": 50 },
+    });
+    expect(only(yardJobs(save), JobKind.REPAIR)).toMatchObject([{ buildingId: 2, endsAt: SAVED + 1 }]);
+  });
 });
 
 describe("harvesters", () => {

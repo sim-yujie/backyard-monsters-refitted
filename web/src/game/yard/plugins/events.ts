@@ -51,6 +51,7 @@ import "@/ui/events/presentHuntHint";
 import "@/ui/waves/waveEventCard";
 import { dockButton } from "@/ui/yard/YardDock";
 import { YARD_PLUGINS, type YardMounts, type YardPlugin } from "../yardPlugins";
+import { ReadBackoff } from "@/game/readBackoff";
 
 /**
  * Own-yard plugin for events (server `game-data/events/events.ts`): the
@@ -119,6 +120,8 @@ export class EventsDoor {
   private claiming: string | null = null;
   private refusal: { key: string; message: string } | null = null;
   private loading: Promise<void> | null = null;
+  /** Holds back the stale re-read after one that failed or did not help (`readBackoff.ts`). */
+  private readonly backoff = new ReadBackoff();
   private timer: number | null = null;
   private destroyed = false;
   private whatsNewChecked = false;
@@ -206,9 +209,12 @@ export class EventsDoor {
       if (!activeKinds.includes(currentSeason())) setSeason(seasonFor(activeKinds));
       this.loadFailed = null;
       serverSeen = body.whatsNewSeen;
+      if (this.stale(this.now)) this.backoff.missed();
+      else this.backoff.helped();
     } catch {
       if (this.destroyed) return;
       this.loadFailed = "Could not load the events. Check your connection and try again.";
+      this.backoff.missed();
     }
     this.refresh();
     this.checkWhatsNew(serverSeen);
@@ -417,16 +423,24 @@ export class EventsDoor {
       return;
     }
     if (!this.events) return;
-    const stale =
-      (this.welcome !== null && (now >= this.welcome.endsAt || (this.welcomeAhead && now >= this.welcome.startsAt))) ||
-      this.events.some(
-        (event) => isOver(event, now) || (event.calendar?.nextAt != null && now >= event.calendar.nextAt),
-      );
-    if (stale) {
-      void this.load();
+    // After a read that failed or came back still stale, the next waits
+    // longer (`readBackoff.ts`): a tab that cannot reach the server does not
+    // ask every second.
+    if (this.stale(now)) {
+      if (this.backoff.ready()) void this.load();
       return;
     }
     this.panel?.tick(now);
+  }
+
+  /** Whether the list has gone stale: an event or the welcome over or begun, or a calendar day turned. */
+  private stale(now: number): boolean {
+    const events = this.events;
+    if (!events) return false;
+    return (
+      (this.welcome !== null && (now >= this.welcome.endsAt || (this.welcomeAhead && now >= this.welcome.startsAt))) ||
+      events.some((event) => isOver(event, now) || (event.calendar?.nextAt != null && now >= event.calendar.nextAt))
+    );
   }
 
   private async claimCalendar(event: EventView): Promise<void> {

@@ -23,6 +23,7 @@
     "consumer:list": "bun src/scripts/api-consumers.ts list",
     "consumer:revoke": "bun src/scripts/api-consumers.ts revoke",
     "account:delete": "bun src/scripts/delete-account.ts",
+    "outposts:release-banned": "bun src/scripts/release-banned-outposts.ts",
     "inferno:seed": "bun src/scripts/inferno-seed.ts",
     "stats:snapshot": "bun src/scripts/snapshot-attack-stats.ts",
     "alerts:chat-id": "bun src/scripts/alerts.ts chat-id",

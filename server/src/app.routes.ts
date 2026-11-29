@@ -50,6 +50,9 @@ import {
   mailStatusLimiter,
   modReportsLimiter,
   mailFindPlayerLimiter,
+  waveReadLimiter,
+  waveNextLimiter,
+  waveSurrenderLimiter,
 } from "./middleware/rateLimiters.js";
 import { Status } from "./enums/StatusCodes.js";
 
@@ -275,9 +278,9 @@ router.post("/api/:apiVersion/bm/raid/start", apiVersion, verifyUserAuth, logReq
 router.post("/api/:apiVersion/bm/raid/trojan", apiVersion, verifyUserAuth, logRequest, raidTrojan);
 router.post("/api/:apiVersion/bm/raid/finish", apiVersion, verifyUserAuth, logRequest, raidFinish);
 // Wave events (beta 10, Wild Monster Invasion): the event on now, and "Next wave"; a wave lands through `finish` above.
-router.get("/api/:apiVersion/bm/events/wave", apiVersion, verifyUserAuth, logRequest, waveStatusController);
-router.post("/api/:apiVersion/bm/events/wave/next", apiVersion, verifyUserAuth, logRequest, waveNextController);
-router.post("/api/:apiVersion/bm/events/wave/surrender", apiVersion, verifyUserAuth, logRequest, waveSurrenderController);
+router.get("/api/:apiVersion/bm/events/wave", apiVersion, verifyUserAuth, waveReadLimiter, logRequest, waveStatusController);
+router.post("/api/:apiVersion/bm/events/wave/next", apiVersion, verifyUserAuth, waveNextLimiter, logRequest, waveNextController);
+router.post("/api/:apiVersion/bm/events/wave/surrender", apiVersion, verifyUserAuth, waveSurrenderLimiter, logRequest, waveSurrenderController);
 router.post("/api/:apiVersion/bm/raid/frequency", apiVersion, verifyUserAuth, logRequest, raidFrequency);
 // DEV only, never mounted in production: the next raid is due now.
 if (devCheckEnabled()) {

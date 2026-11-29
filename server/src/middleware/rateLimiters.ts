@@ -798,3 +798,40 @@ export const baiterFinishLimiter = RateLimit.middleware({
   keyGenerator: byUser("baiter-finish"),
   handler: baiterTooMany,
 });
+
+const waveTooMany = async (ctx: Context) => {
+  ctx.status = Status.TOO_MANY_REQUESTS;
+  ctx.body = { error: "Too many requests. Please slow down.", reason: "rateLimited" };
+};
+
+/**
+ * Rate limits for the wave event's routes (ticket B10-03), per user, each
+ * counted on its own. The wave's state is read when the yard opens and every
+ * two minutes (`web/src/game/yard/plugins/waves.ts`), so 30 a minute is far
+ * above it. "Next wave" and Surrender each fight the wave in a replay worker
+ * the whole server shares, and a player presses them once per wave: 10 a
+ * minute.
+ */
+export const waveReadLimiter = RateLimit.middleware({
+  interval: { min: 1 },
+  max: 30,
+  prefixKey: "wave-read",
+  keyGenerator: byUser("wave-read"),
+  handler: waveTooMany,
+});
+
+export const waveNextLimiter = RateLimit.middleware({
+  interval: { min: 1 },
+  max: 10,
+  prefixKey: "wave-next",
+  keyGenerator: byUser("wave-next"),
+  handler: waveTooMany,
+});
+
+export const waveSurrenderLimiter = RateLimit.middleware({
+  interval: { min: 1 },
+  max: 10,
+  prefixKey: "wave-surrender",
+  keyGenerator: byUser("wave-surrender"),
+  handler: waveTooMany,
+});

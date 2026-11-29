@@ -1,8 +1,8 @@
 import { MapRoomVersion } from "../../enums/MapRoom.js";
 import { Status } from "../../enums/StatusCodes.js";
-import { EnumYardType } from "../../enums/EnumYardType.js";
 import { postgres, redis } from "../../server.js";
 import { isKnownWorld } from "../../services/maproom/knownWorlds.js";
+import { MR2_LEADERBOARD_SQL, MR3_LEADERBOARD_SQL, mr3LeaderboardParams } from "../../services/leaderboard/mapRoomBoards.js";
 import type { KoaController } from "../../utils/KoaController.js";
 
 interface MR2Leaderboard {
@@ -35,7 +35,11 @@ const LB_CACHE_TTL = 7200;
  * If not, it queries the database for the leaderboard data,
  * caches the result in Redis, and then returns the data to the client.
  * Discord tags are not sent (beta.4); the `_nodiscord` cache key keeps a
- * build cached before that from being served.
+ * build cached before that from being served. Banned players are on neither
+ * board (owner, 29 Nov 2026), as on the empire board; one banned after a
+ * board was cached leaves it when the cache runs out ({@link LB_CACHE_TTL}).
+ *
+ * The queries are in `services/leaderboard/mapRoomBoards.ts`.
  *
  * @param {Context} ctx - The Koa context object, which includes the request body.
  * @returns {Promise<void>} - A promise that resolves when the controller is complete.
@@ -74,54 +78,10 @@ export const getLeaderboards: KoaController = async (ctx) => {
     return;
   }
 
-  let leaderboard: MR2Leaderboard[] | MR3Leaderboard[];
-
-  if (version === MapRoomVersion.V3) {
-    leaderboard = await postgres.em.getConnection().execute<MR3Leaderboard[]>(
-      `
-        SELECT
-          u.username,
-          u.pic_square,
-          COUNT(*) FILTER (WHERE wmc.base_type = ?) AS stronghold_count,
-          COUNT(*) FILTER (WHERE wmc.base_type = ?) AS outpost_count
-        FROM bym.world_map_cell wmc
-        JOIN bym.user u ON u.userid = wmc.uid
-        WHERE wmc.world_id = ?
-          AND wmc.map_version = ?
-          AND wmc.base_type IN (?, ?)
-          AND wmc.destroyed_at IS NULL
-        GROUP BY u.userid, u.username, u.pic_square
-        ORDER BY (COUNT(*) FILTER (WHERE wmc.base_type = ?) + COUNT(*) FILTER (WHERE wmc.base_type = ?)) DESC
-        LIMIT 25
-      `,
-      [
-        EnumYardType.STRONGHOLD,
-        EnumYardType.RESOURCE,
-        worldid,
-        MapRoomVersion.V3,
-        EnumYardType.STRONGHOLD,
-        EnumYardType.RESOURCE,
-        EnumYardType.STRONGHOLD,
-        EnumYardType.RESOURCE,
-      ],
-    );
-  } else {
-    leaderboard = await postgres.em.getConnection().execute<MR2Leaderboard[]>(
-      `
-        SELECT u.username, u.pic_square, sub.outpost_count
-        FROM bym.user u
-        JOIN (
-            SELECT s.userid, COUNT(*) AS outpost_count
-            FROM bym.save s
-            WHERE s.type = 'outpost' AND s.worldid = ?
-            GROUP BY s.userid
-        ) AS sub ON u.userid = sub.userid
-        ORDER BY sub.outpost_count DESC
-        LIMIT 100
-      `,
-      [worldid],
-    );
-  }
+  const leaderboard: MR2Leaderboard[] | MR3Leaderboard[] =
+    version === MapRoomVersion.V3
+      ? await postgres.em.getConnection().execute<MR3Leaderboard[]>(MR3_LEADERBOARD_SQL, mr3LeaderboardParams(String(worldid)))
+      : await postgres.em.getConnection().execute<MR2Leaderboard[]>(MR2_LEADERBOARD_SQL, [worldid]);
 
   await redis.setex(cacheKey, LB_CACHE_TTL, JSON.stringify(leaderboard));
 

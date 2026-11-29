@@ -53,6 +53,8 @@ import {
   type PrepareState,
 } from "./prepareProgress";
 import { prewarmStatus } from "./mr2Prewarm";
+import { MOVING_MS, notePrepareFinished, notePrepareLeft, notePrepareShown, notePrepareStalled } from "./prepareRescue";
+import { reportGraphicsProblem } from "@/game/graphicsLog";
 
 type PaintedLookModule = typeof PaintedLookNamespace;
 
@@ -205,6 +207,14 @@ export class MapRenderer {
   private prepareFrom: number | null = null;
   /** Fades the loading screen if its progress stands still too long (`STALL_MS`). */
   private readonly prepareStall = new StallGuard();
+  /** The loading card showed on this open (its mark is kept, `prepareRescue.ts`), and the last state it was given. */
+  private prepareShown = false;
+  private prepareLast: PrepareState = HIDDEN;
+  /**
+   * Runs the stall guard once a second while the card is up, as well as with the frames: where the
+   * look's compile stops the page drawing (bug report 72), the guard and its report still come.
+   */
+  private prepareTimer: ReturnType<typeof setInterval> | null = null;
   /** Classic on High: which cells are fog, for `clouds`; the painted look keeps its own in `painted`. */
   private classicFog: GroundData | null = null;
   private classicFogPreparing = false;
@@ -787,14 +797,64 @@ export class MapRenderer {
   prepareState(now: number = performance.now()): PrepareState {
     if (this.prepareFinished || this.destroyed) return this.prepareFinished ? this.prepareEnd : HIDDEN;
     const state = this.currentPrepareState(now);
-    if (this.prepareStall.check(state, now)) return this.finishPrepare({ show: false, percent: state.percent });
+    if (this.prepareFinished) return state;
+    if (this.prepareStall.check(state, now)) {
+      this.reportPrepareStall("stood still", state.percent, now);
+      notePrepareStalled();
+      return this.finishPrepare({ show: false, percent: state.percent });
+    }
+    if (state.show && !this.prepareShown) {
+      this.prepareShown = true;
+      notePrepareShown();
+      this.prepareTimer = setInterval(() => this.tickPrepare(), 1000);
+    }
+    this.prepareLast = state;
     return state;
   }
 
   private finishPrepare(end: PrepareState): PrepareState {
     this.prepareFinished = true;
     this.prepareEnd = end;
+    this.stopPrepareTimer();
     return end;
+  }
+
+  /** The timer's look at the card: only while the page is visible; a hidden page starts the still clock again. */
+  private tickPrepare(): void {
+    if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+      this.prepareStall.restart();
+      return;
+    }
+    this.prepareState();
+  }
+
+  private stopPrepareTimer(): void {
+    if (this.prepareTimer !== null) clearInterval(this.prepareTimer);
+    this.prepareTimer = null;
+  }
+
+  /**
+   * One line to the owner's dashboard when the card stands still (`graphicsLog.ts`): where it stood,
+   * for how long, which programs it still waited for, and whether they compile one at a time.
+   */
+  private reportPrepareStall(how: string, percent: number, now: number): void {
+    const prep = this.preparing;
+    const waiting = prep?.tracker.waiting() ?? ["the look's code"];
+    const compile = prep ? (prep.warmer.serial ? "one at a time" : "in the background") : "code not in";
+    reportGraphicsProblem(
+      "map-stalled",
+      `${percent}% ${how}, waits ${waiting.slice(0, 2).join(", ")}${waiting.length > 2 ? ` +${waiting.length - 2}` : ""}`,
+      `${Math.round(this.prepareStall.stillFor(now) / 1000)} s still, ${Math.round((now - (this.prepareFrom ?? now)) / 1000)} s open, compile ${compile}`,
+    );
+  }
+
+  /** The map closes: a card still up was either moving (an ordinary leave) or stood still (reported, mark kept). */
+  private endPrepareOnClose(): void {
+    this.stopPrepareTimer();
+    if (!this.prepareShown || this.prepareFinished) return;
+    const now = performance.now();
+    if (this.prepareStall.stillFor(now) < MOVING_MS) notePrepareLeft();
+    else this.reportPrepareStall("left by the player", this.prepareLast.percent, now);
   }
 
   private currentPrepareState(now: number): PrepareState {
@@ -821,6 +881,7 @@ export class MapRenderer {
     if (fullLook || !prep.tracker.hadWork) {
       // Its programs stay compiled in the renderer: a later open on this page needs no screen.
       markPreparedThisPage();
+      notePrepareFinished();
       return this.finishPrepare({ show: false, percent: 100 });
     }
     const show = prepareShows({
@@ -970,6 +1031,7 @@ export class MapRenderer {
   }
 
   destroy(): void {
+    this.endPrepareOnClose();
     this.destroyed = true;
     setRegionRenderer(null);
     this.stopQuality?.();

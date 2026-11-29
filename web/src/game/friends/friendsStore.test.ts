@@ -136,4 +136,46 @@ describe("FriendsStore", () => {
     store.setPinned(11, true);
     expect(store.isPinned(11)).toBe(false);
   });
+
+  it("skips its turns while the tab is hidden, and catches up once it is back in view", async () => {
+    let clock = 1_000_000;
+    let hidden = false;
+    let visible: (() => void) | null = null;
+    let run: (() => void) | null = null;
+    const list = vi.fn(() => Promise.resolve(listOf([friend(7)])));
+    const store = new FriendsStore({
+      api: { list } as unknown as FriendsApi,
+      now: () => clock,
+      setInterval: (fn) => ((run = fn), 1),
+      clearInterval: () => (run = null),
+      hidden: () => hidden,
+      onVisible: (listener) => {
+        visible = listener;
+        return () => (visible = null);
+      },
+    });
+    const stop = store.start();
+    await store.refresh();
+    expect(list).toHaveBeenCalledTimes(1);
+
+    hidden = true;
+    for (let turn = 0; turn < 3; turn++) {
+      clock += REFRESH_MS;
+      run!();
+    }
+    await Promise.resolve();
+    expect(list).toHaveBeenCalledTimes(1);
+
+    hidden = false;
+    visible!();
+    await store.refresh();
+    expect(list).toHaveBeenCalledTimes(2);
+    // Back in view again soon after: nothing new to fetch.
+    visible!();
+    expect(list).toHaveBeenCalledTimes(2);
+
+    stop();
+    expect(run).toBeNull();
+    expect(visible).toBeNull();
+  });
 });

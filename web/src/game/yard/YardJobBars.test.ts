@@ -18,7 +18,7 @@ import {
 const SAVED = 1_700_000_000;
 const CANNON = 20;
 
-const yardOf = (rows: BuildingData[], options: { foreign?: boolean } = {}): Yard =>
+const yardOf = (rows: BuildingData[], options: { foreign?: boolean; type?: string } = {}): Yard =>
   readYard(
     {
       error: 0,
@@ -27,6 +27,7 @@ const yardOf = (rows: BuildingData[], options: { foreign?: boolean } = {}): Yard
       buildingdata: Object.fromEntries(rows.map((row) => [String(row.id), row])),
       buildinghealthdata: {},
       storedata: {},
+      ...(options.type === undefined ? {} : { type: options.type }),
     } as unknown as BaseLoadResponse,
     options,
   );
@@ -239,6 +240,17 @@ describe("jobBarStates: repairs (#279)", () => {
   it("damage alone draws no bar, and a foreign yard none at all", () => {
     expect(jobBarStates(yardOf([repairing({ rE: 0 })]), SAVED)).toEqual([]);
     expect(jobBarStates(yardOf([repairing()], { foreign: true }), SAVED)).toEqual([]);
+  });
+
+  it("an outpost core heals to the outpost's 200,000, within the hour (bug reports 75/76)", () => {
+    // No repairTime for the core: the hour cap, ceil(200,000 / 3,600) = 56 a second.
+    const core = row(9, { t: 112, l: 1, hp: 0, rE: 1 });
+    const outpost = yardOf([core], { type: "outpost" });
+    expect(jobBarStates(outpost, SAVED)).toMatchObject([
+      { id: 9, kind: "repair", fraction: 0, remaining: 3_572, paused: false },
+    ]);
+    expect(jobBarStates(outpost, SAVED + 1_000)[0]).toMatchObject({ fraction: 0.28, remaining: 2_572 });
+    expect(jobBarStates(outpost, SAVED + 3_572)).toEqual([]);
   });
 });
 

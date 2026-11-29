@@ -28,6 +28,17 @@ export type BuildingDataMap = Record<string, BuildingData>;
 export type BuildingHealthData = Record<string, number>;
 
 /**
+ * An outpost's `save.incomedata` column (migration `20261211_AddOutpostIncomeData`):
+ * `b` is its `buildingdata` cut down to the entries the outpost income can
+ * count (or the column's value as it stands when it is not an object), `v`
+ * the format. Written by a database trigger only.
+ */
+export interface OutpostIncomeData {
+  v: number;
+  b: BuildingDataMap | null;
+}
+
+/**
  * One trap that fired and was removed from the yard, kept so the Yard Planner
  * can offer to put it back where it was.
  *

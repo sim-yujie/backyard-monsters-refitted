@@ -23,7 +23,7 @@ const { readRuns, runId, runningWaveRun, startWaveRun, stopWaveRun } = await imp
 const { TOTEM_LEVEL_AFTER_WAVE, WAVE_GLIMMERS, totemLevelFor } = await import("./waveRewards.js");
 const { giveTotem, landWave } = await import("./waveLanding.js");
 const { memoryWaveProgressStore, useWaveProgressStore } = await import("./waveProgress.js");
-const { waveStatusOf } = await import("./waveFight.js");
+const { SURRENDER_LOAD_SLACK_SECONDS, surrenderStopTick, waveStatusOf } = await import("./waveFight.js");
 const { waveRunEvents } = await import("./waveRunEvents.js");
 const { WAVE_TRIBE } = await import("./waveTribe.js");
 const { memoryCoinStore, useCoinStore } = await import("../eventCoins.js");
@@ -334,6 +334,41 @@ describe("surrender's cut-off fight (RaidFightInput.stopAt)", () => {
     expect(early.creepsFlung).toBeLessThan(whole.creepsFlung);
     const past = fightRaid({ ...input, stopAt: whole.ticks + 1000 });
     expect(past.digest).toBe(whole.digest);
+  });
+});
+
+describe("surrender's stop tick (ticket B10-02)", () => {
+  const START = 1_000_000;
+  const FIGHT = ticks(200);
+
+  test("null, \"\", false, nothing or words are not a tick: the whole fight lands, held to what 2x could show", () => {
+    for (const forged of [null, "", false, undefined, "abc", Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(surrenderStopTick(forged, START, START + 150, FIGHT)).toBe(FIGHT);
+      expect(surrenderStopTick(forged, START, START + 30, FIGHT)).toBe(ticks(60));
+    }
+  });
+
+  test("a forged 0 or 1 still lands what the screen must have shown at 1x, less the loading slack", () => {
+    expect(surrenderStopTick(0, START, START + 60, FIGHT)).toBe(ticks(60 - SURRENDER_LOAD_SLACK_SECONDS));
+    expect(surrenderStopTick(1, START, START + 60, FIGHT)).toBe(ticks(60 - SURRENDER_LOAD_SLACK_SECONDS));
+    expect(surrenderStopTick(-500, START, START + 60, FIGHT)).toBe(ticks(60 - SURRENDER_LOAD_SLACK_SECONDS));
+  });
+
+  test("an honest tick counts: 1x after a 10 s load, 2x, and a form body's digits", () => {
+    expect(surrenderStopTick(ticks(50), START, START + 60, FIGHT)).toBe(ticks(50));
+    expect(surrenderStopTick(ticks(100), START, START + 60, FIGHT)).toBe(ticks(100));
+    expect(surrenderStopTick(String(ticks(50)), START, START + 60, FIGHT)).toBe(ticks(50));
+  });
+
+  test("never past what 2x could have shown, nor past the fight's end", () => {
+    expect(surrenderStopTick(ticks(500), START, START + 60, FIGHT)).toBe(ticks(120));
+    expect(surrenderStopTick(ticks(500), START, START + 600, FIGHT)).toBe(FIGHT);
+    expect(surrenderStopTick(0, START, START + 600, FIGHT)).toBe(FIGHT);
+  });
+
+  test("within the loading slack the player's own tick counts, down to 0", () => {
+    expect(surrenderStopTick(0, START, START + SURRENDER_LOAD_SLACK_SECONDS, FIGHT)).toBe(0);
+    expect(surrenderStopTick(0, START, START - 5, FIGHT)).toBe(0);
   });
 });
 
