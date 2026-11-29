@@ -202,10 +202,11 @@ jobs:
         run: |
           bun --bun x mikro-orm schema:create -r
           bun --bun x mikro-orm migration:up
-      - name: Install WebKit
+      # Chromium only for android.spec.ts: the yard card's buttons under Android Chrome's taps.
+      - name: Install WebKit and Chromium
         working-directory: web
-        run: npx playwright install --with-deps webkit
-      - name: Layout check (WebKit)
+        run: npx playwright install --with-deps webkit chromium
+      - name: Layout check (WebKit, and Chromium for the yard card)
         working-directory: web
         run: npm run test:layout
       - name: Upload the layout report
