@@ -123,28 +123,31 @@ describe("monster sheets on a phone or tablet (patch 7.11)", () => {
     }
   });
 
-  it("the 3D champions (no switch): full size on a desktop, and on a touch device the 1x copy of every heavy sheet", () => {
+  it("the 3D champions (no switch) follow the paintings' caps: @2x at most on a touch device, the heavy seven at 1x", () => {
     window.history.replaceState(null, "", "?");
     window.localStorage.setItem("bymr.quality", "high");
     setTouchDevice(false);
     expect(both(KORATH_4)[0]).toBe("/assets/monsters/korath_4-3d@3x.png");
     expect(both(KORATH_5)).toEqual(["/assets/monsters/korath_5-3d@2x.png", "/assets/monsters/korath_5-3d@2x.png"]);
-    window.localStorage.setItem("bymr.quality", "medium");
-    expect(both(KORATH_4)[0]).toBe("/assets/monsters/korath_4-3d@2x.png");
-    expect(both(KORATH_5)[0]).toBe("/assets/monsters/korath_5-3d@1.5x.png");
-    window.localStorage.setItem("bymr.quality", "high");
     setTouchDevice(true);
+    expect(both(KORATH_4)).toEqual(["/assets/monsters/korath_4-3d@2x.png", "/assets/monsters/korath_4-3d@2x.png"]);
+    expect(both(KORATH_5)).toEqual(["/assets/monsters/korath_5-3d@1.5x.png", "/assets/monsters/korath_5-3d@1.5x.png"]);
     for (const sheet of SHEETS) for (const url of both(sheet)) expect(url, sheet.file).not.toMatch(/@[34]x\./);
-    // The light sheets keep their @2x; every heavy one is its 1x copy (`SMALL_DEVICE_1X_SHEETS`).
-    for (const name of ["fly_1", "fly_2", "korath_1", "dragon_1", "dragon_2"]) {
+    // As their paintings: Fomor 6, Korath 2 and 3, Drull 3 at 1x; and Fomor 3-5, heavier than theirs (`SMALL_DEVICE_1X_SHEETS`).
+    for (const name of ["fly_3", "fly_4", "fly_5", "fly_6", "korath_2", "korath_3", "dragon_3"]) {
+      expect(bare(sheetUrl(sheetOf(`monsters/${name}.png`))), name).toBe(`/assets/monsters/${name}-3d.png`);
+    }
+    // Every other 3D sheet keeps the @2x a phone draws its painting from.
+    const sharp = [
+      ...["fly_1", "fly_2", "korath_1", "korath_4", "dragon_1", "dragon_2", "dragon_4", "dragon_5", "dragon_6"],
+      ...["krallen_1_rev_65", "krallen_2_rev_65", "krallen_3_rev_65"],
+    ];
+    for (const name of sharp) {
       expect(bare(sheetUrl(sheetOf(`monsters/${name}.png`))), name).toBe(`/assets/monsters/${name}-3d@2x.png`);
     }
-    const heavy = [
-      ...["fly_3", "fly_4", "fly_5", "fly_6", "korath_2", "korath_3", "korath_4", "korath_5", "korath_6"],
-      ...["krallen_1_rev_65", "krallen_2_rev_65", "krallen_3_rev_65", "dragon_3", "dragon_4", "dragon_5", "dragon_6"],
-    ];
-    for (const name of heavy) {
-      expect(bare(sheetUrl(sheetOf(`monsters/${name}.png`))), name).toBe(`/assets/monsters/${name}-3d.png`);
+    for (const level of ["medium", "low"]) {
+      window.localStorage.setItem("bymr.quality", level);
+      expect(both(KORATH_5)[0]).toBe(`/assets/monsters/korath_5-3d${level === "medium" ? "@1.5x" : ""}.png`);
     }
   });
 });

@@ -381,27 +381,18 @@ export const SMALL_DEVICE_1X_SHEETS: ReadonlySet<string> = new Set([
   "monsters/korath_2-repaint@4x.png",
   "monsters/dragon_3-repaint@4x.png",
   "monsters/ape_3-repaint@4x.png",
-  // The 3D champion sheets (`attack/champ3dSwitch.ts`): every one whose `@2x`
-  // copy has more pixels than the painted Fomor 6's 3968 x 1470 (beta 10; the
-  // 3D Fomor's added attack row nearly doubles its sheets). By the top copy's
-  // name; `attack/champ3dSwitch.test.ts` checks the list against the files.
+  // The 3D champion sheets (`attack/champ3dSwitch.ts`, beta 10) are treated as
+  // their paintings are: the four whose paintings are above, and Fomor 3, 4
+  // and 5, whose added attack row makes the `@2x` copy 1.7-1.9 times the
+  // painting's pixels and heavier than the painted Fomor 6's 3968 x 1470. By
+  // the top copy's name; `attack/champ3dSwitch.test.ts` checks the rule.
+  "monsters/fly_6-3d@4x.png",
+  "monsters/korath_3-3d@4x.png",
+  "monsters/korath_2-3d@4x.png",
+  "monsters/dragon_3-3d@4x.png",
   "monsters/fly_3-3d@4x.png",
   "monsters/fly_4-3d@4x.png",
   "monsters/fly_5-3d@4x.png",
-  "monsters/fly_6-3d@4x.png",
-  "monsters/korath_2-3d@4x.png",
-  "monsters/korath_3-3d@4x.png",
-  "monsters/korath_4-3d@3x.png",
-  "monsters/korath_5-3d@2x.png",
-  "monsters/korath_6-3d@2x.png",
-  "monsters/krallen_1_rev_65-3d@4x.png",
-  "monsters/krallen_2_rev_65-3d@4x.png",
-  "monsters/krallen_3_rev_65-3d@4x.png",
-  "monsters/dragon_3-3d@4x.png",
-  "monsters/dragon_4-3d@4x.png",
-  "monsters/dragon_5-3d@3x.png",
-  "monsters/dragon_6-3d@3x.png",
-  "monsters/krampus_6-3d@2x.png",
 ]);
 
 /** Whether the yard tune is the lighter copy (Medium and Low). */

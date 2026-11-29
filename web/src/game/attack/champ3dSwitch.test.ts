@@ -99,22 +99,27 @@ describe("the 3D champions' switch (?champ3d=0)", () => {
     }
   });
 
-  it("has every 3D sheet whose @2x copy is bigger than the painted Fomor 6's (3968 x 1470) on the phones' 1x list, and no other", () => {
+  it("treats a 3D sheet on a phone as its painting, unless it is clearly heavier: the painting is on the 1x list, or the 3D @2x has over 1.25x its pixels and more than the painted Fomor 6's", () => {
     const assets = fileURLToPath(new URL("../../../../server/public/assets/", import.meta.url));
     const pixels = (file: string): number => {
       const head = readFileSync(`${assets}${file}`).subarray(16, 24);
       return head.readUInt32BE(0) * head.readUInt32BE(4);
     };
+    /** The copy a phone draws unless the sheet is on the list: `@2x`, or `@1.5x` under a `@2x` top copy. */
+    const phoneCopy = (file: string): string => sheetCopies(file)!.medium;
+    const limit = 3968 * 1470; // the painted Fomor 6 @2x, the lightest painting on the list
     const listed: string[] = [];
-    for (const render of Object.values(RENDERS)) {
-      const at2x = render.replace(/@[\d.]+x\./, "@2x.");
-      const heavy = pixels(at2x) > 3968 * 1470;
-      expect(SMALL_DEVICE_1X_SHEETS.has(render), render).toBe(heavy);
-      // The copy a phone would otherwise draw is no lighter than the limit either.
-      if (heavy) expect(pixels(sheetCopies(render)!.medium), render).toBeGreaterThan(3968 * 1470);
-      if (heavy) listed.push(render);
+    for (const [original, render] of Object.entries(RENDERS)) {
+      const painting = REPAINTED_SHEETS[original]!;
+      const twinListed = SMALL_DEVICE_1X_SHEETS.has(painting);
+      const mine = pixels(phoneCopy(render));
+      const heavier = mine > 1.25 * pixels(phoneCopy(painting)) && mine > limit;
+      expect(SMALL_DEVICE_1X_SHEETS.has(render), render).toBe(twinListed || heavier);
+      if (twinListed || heavier) listed.push(render);
     }
-    expect(listed).toHaveLength(17);
-    expect([...SMALL_DEVICE_1X_SHEETS].filter((file) => file.includes("-3d")).sort()).toEqual(listed.sort());
+    expect(listed.sort()).toEqual(
+      ["fly_3", "fly_4", "fly_5", "fly_6", "korath_2", "korath_3", "dragon_3"].map((name) => `monsters/${name}-3d@4x.png`).sort(),
+    );
+    expect([...SMALL_DEVICE_1X_SHEETS].filter((file) => file.includes("-3d")).sort()).toEqual(listed);
   });
 });
