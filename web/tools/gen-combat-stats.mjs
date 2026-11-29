@@ -162,6 +162,51 @@ for (const building of PROJECT_BUILDINGS) {
   });
 }
 
+/**
+ * 151, the Gold Spurtz Cannon (beta 10, owner 30 Nov 2026): the middle tier of
+ * the Spurtz Cannon a battle event clear upgrades, plain (136) -> Gold -> Black
+ * (137), between the two in strength. Flash never had it, so it is the plain
+ * cannon's props entry under a new id (its class, `SpurtzCannon`, so the same
+ * footprint, pathing and shells), with its own `stats` damage and shots and
+ * its own `hp`, {@link GOLD_SPURTZ}. Range, rate, speed and splash are the
+ * plain one's: Flash's Black differs from it only in damage (+50), shots (+5)
+ * and health (+10%). The costs are `gen-building-costs.mjs`'s, the plain one's.
+ *
+ * GOLD_SPURTZ is the owner's to pick (desk, stop point a, 30 Nov 2026); until
+ * then the halfway option: damage +25, shots +3, health +5% over plain.
+ */
+const GOLD_SPURTZ = {
+  id: 151,
+  name: "Gold Spurtz Cannon",
+  from: 136,
+  damage: [305, 325, 345, 365, 385],
+  shots: [13, 23, 33, 43, 53],
+  hp: [15750, 23100, 31500, 50400, 63000],
+};
+{
+  const plain = entries.find((one) => one.id === GOLD_SPURTZ.from);
+  if (!plain || plain.cls !== "SpurtzCannon") throw new Error("YARD_PROPS.as has no Spurtz Cannon (136) for the Gold one to copy");
+  if (entries.some((one) => one.id === GOLD_SPURTZ.id)) throw new Error(`YARD_PROPS.as already has a type ${GOLD_SPURTZ.id}`);
+  let level = 0;
+  const statsHit = /"stats"\s*:\s*\[/.exec(plain.text);
+  const open = statsHit.index + statsHit[0].length - 1;
+  const close = matchBrace(plain.text, open);
+  const stats = plain.text.slice(open, close + 1).replace(/\{[^{}]*\}/g, (one) => {
+    const at = level++;
+    if (at >= GOLD_SPURTZ.damage.length) throw new Error("The Spurtz Cannon has more levels than GOLD_SPURTZ");
+    return one
+      .replace(/"damage"\s*:\s*\d+/, `"damage": ${GOLD_SPURTZ.damage[at]}`)
+      .replace(/"shots"\s*:\s*\d+/, `"shots": ${GOLD_SPURTZ.shots[at]}`);
+  });
+  if (level !== GOLD_SPURTZ.damage.length) throw new Error("The Spurtz Cannon has fewer levels than GOLD_SPURTZ");
+  const text = (plain.text.slice(0, open) + stats + plain.text.slice(close + 1))
+    .replace(/"id"\s*:\s*136/, `"id": ${GOLD_SPURTZ.id}`)
+    .replace(/"hp"\s*:\s*\[[^\]]*\]/, `"hp": [${GOLD_SPURTZ.hp.join(", ")}]`);
+  // Line numbers cite the plain entry's: the text before its stats is the same length.
+  const lineOf = (offset) => plain.lineOf(plain.start + offset);
+  entries.push({ ...plain, id: GOLD_SPURTZ.id, start: 0, text, line: 0, lineOf, name: GOLD_SPURTZ.name, derived: plain });
+}
+
 const byId = new Map(entries.map((one) => [one.id, one]));
 
 /* ── Inferno-only entries ─────────────────────────────────────────────────── */
@@ -737,7 +782,13 @@ const object = (fields) =>
 
 const comment = (entry, extra = "") =>
   `  // ${entry.id} ${entry.name}${entry.kind ? ` (${entry.kind})` : ""} ` +
-  `— ${entry.project ? "this project's own (gen-combat-stats.mjs)" : `YARD_PROPS.as:${entry.line}`}` +
+  `— ${
+    entry.project
+      ? "this project's own (gen-combat-stats.mjs)"
+      : entry.derived
+        ? `YARD_PROPS.as:${entry.derived.line}'s copy`
+        : `YARD_PROPS.as:${entry.line}`
+  }` +
   extra;
 
 const towerRows = towers

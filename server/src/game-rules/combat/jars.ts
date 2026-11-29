@@ -24,7 +24,8 @@ import { TICKS_PER_SECOND, towerHealthScale } from "./stats.js";
  * buildings"), and the Spurtz Cannons of Map Room 3 strongholds (owner: "The
  * jars can cover spurtz cannon"). `BUILDING20`, `21`, `23`, `25`, `115`,
  * `118`, the Quake Tower (129), the Inferno Cannon (130), the Magma Tower
- * (132) and the Spurtz Cannons (136, and 137 through `SpurtzCannon`).
+ * (132) and the Spurtz Cannons (136, and 137 and the Gold one, 151, through
+ * `SpurtzCannon`).
  *
  * Flash put a jar on every `BTOWER` the drop touched (`Jars.as:219-230`), so
  * also on the Stronghold (`GuardTower`, 138); no jar lands on it here. It has
@@ -34,7 +35,7 @@ import { TICKS_PER_SECOND, towerHealthScale } from "./stats.js";
  * these is refused before the jar is spent (`judgeDrop`).
  */
 export const JAR_TOWER_TYPES: readonly number[] = [
-  20, 21, 23, 25, 115, 118, 129, 130, 132, 136, 137,
+  20, 21, 23, 25, 115, 118, 129, 130, 132, 136, 137, 151,
 ];
 
 /**
@@ -78,6 +79,7 @@ export const JAR_SHOT_MULTIPLIER: Readonly<Record<number, number>> = {
   132: 1,
   136: 0.25,
   137: 0.25,
+  151: 0.25,
 };
 
 /** The Quake Tower, whose blow is not scaled by its health (`INFERNOQUAKETOWER.as:139`). */

@@ -33,7 +33,7 @@ const battleOf = (extra: Record<string, { id: number; t: number; l: number; X: n
 
 describe("Jars cap the defences and the Spurtz Cannons, never the Stronghold", () => {
   test("the jar towers, against the Map Room 3 strongholds' own towers", () => {
-    expect([...JAR_TOWER_TYPES]).toEqual([20, 21, 23, 25, 115, 118, 129, 130, 132, 136, 137]);
+    expect([...JAR_TOWER_TYPES]).toEqual([20, 21, 23, 25, 115, 118, 129, 130, 132, 136, 137, 151]);
     const types = Object.values(strongholds).flatMap((yard) =>
       Object.values((yard.buildingdata ?? {}) as Record<string, { t?: unknown }>).map((building) => Number(building.t))
     );

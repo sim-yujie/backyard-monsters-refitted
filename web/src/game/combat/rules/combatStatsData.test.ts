@@ -94,9 +94,9 @@ describe("TOWER_STATS", () => {
     expect(cannon?.map((one) => one.splash)).toEqual([30, 35, 40, 45, 50, 55, 60, 65, 70, 75]);
   });
 
-  it("keeps the thirteen blocks the props file carries, and the two Inferno twins", () => {
+  it("keeps the thirteen blocks the props file carries, the two Inferno twins and the Gold Spurtz", () => {
     expect(Object.keys(TOWER_STATS).map(Number).sort((a, b) => a - b)).toEqual([
-      20, 21, 22, 23, 25, 115, 118, 128, 129, 130, 132, 134, 136, 137, 138,
+      20, 21, 22, 23, 25, 115, 118, 128, 129, 130, 132, 134, 136, 137, 138, 151,
     ]);
     // The Monster Bunker carries a range and nothing else (`:2423`).
     expect(TOWER_STATS[22]?.map((one) => one.range)).toEqual([300, 350, 400, 450, 500]);
@@ -108,6 +108,18 @@ describe("TOWER_STATS", () => {
     expect(TOWER_STATS[128]?.[0]?.damage).toBeUndefined();
     // The Spurtz Cannons are the only ones with `shots` (`:7566`, `:7678`).
     expect(TOWER_STATS[136]?.[0]?.shots).toBeGreaterThan(0);
+    // The Gold Spurtz Cannon (151, beta 10) is the plain one's entry with its
+    // own damage and shots, between the plain and the Black at every level.
+    for (const [index, gold] of (TOWER_STATS[151] ?? []).entries()) {
+      const plain = TOWER_STATS[136]![index]!;
+      const black = TOWER_STATS[137]![index]!;
+      expect({ ...gold, damage: 0, shots: 0 }).toEqual({ ...plain, damage: 0, shots: 0 });
+      expect(gold.damage!).toBeGreaterThan(plain.damage!);
+      expect(gold.damage!).toBeLessThan(black.damage!);
+      expect(gold.shots!).toBeGreaterThan(plain.shots!);
+      expect(gold.shots!).toBeLessThan(black.shots!);
+    }
+    expect(TOWER_STATS[151]).toHaveLength(5);
   });
 
   it("gives every flyer-mode tower a stats block", () => {
@@ -152,9 +164,14 @@ describe("BUILDING_HP", () => {
     // 112 is the outpost core, whose ladder lives in the outpost table. It is
     // not a Map Room 2 main-yard type, so it does not reach the audit of
     // `docs/design/server-combat.md` §2.2. The Inferno Cannon 130 takes its
-    // ladder from the Inferno table, as the Housing Bunker does. The 140th row
-    // is this project's own Observatory, 150.
-    expect(Object.keys(BUILDING_HP)).toHaveLength(140);
+    // ladder from the Inferno table, as the Housing Bunker does. The 140th and
+    // 141st rows are this project's own Observatory, 150, and Gold Spurtz
+    // Cannon, 151, whose health sits between the plain and the Black one's.
+    expect(Object.keys(BUILDING_HP)).toHaveLength(141);
+    for (const [index, gold] of (BUILDING_HP[151] ?? []).entries()) {
+      expect(gold).toBeGreaterThan(BUILDING_HP[136]![index]!);
+      expect(gold).toBeLessThan(BUILDING_HP[137]![index]!);
+    }
     expect(BUILDING_HP[112]).toBeUndefined();
     expect(BUILDING_HP[130]?.length).toBe(7);
   });

@@ -187,12 +187,20 @@ export const TOWER_STATS: Readonly<Record<number, readonly TowerLevelStats[]>> =
     { range: 360, damage: 900, rate: 1 }, { range: 380, damage: 1000, rate: 1 },
     { range: 400, damage: 1100, rate: 1 },
   ],
+  // 151 Gold Spurtz Cannon (tower) — YARD_PROPS.as:7551's copy, stats :7566
+  151: [
+    { range: 300, damage: 305, rate: 72, speed: 11, splash: 35, shots: 13 },
+    { range: 350, damage: 325, rate: 96, speed: 12, splash: 45, shots: 23 },
+    { range: 400, damage: 345, rate: 120, speed: 13, splash: 55, shots: 33 },
+    { range: 450, damage: 365, rate: 144, speed: 14, splash: 65, shots: 43 },
+    { range: 500, damage: 385, rate: 170, speed: 15, splash: 75, shots: 53 },
+  ],
 };
 
 /**
  * Every type's health ladder, `hp[level - 1]` (`YARD_PROPS.as`, `"hp"`).
  *
- * 140 of the 141 entries have one; the rest are
+ * 141 of the 142 entries have one; the rest are
  * placeholders and decorations that never take damage. The Housing Bunker's is
  * `INFERNOYARDPROPS.as`'s, as its range is. The Observatory, 150, is this
  * project's own building, with no props entry: its one level is the Map Room's
@@ -759,6 +767,10 @@ export const BUILDING_HP: Readonly<Record<number, readonly number[]>> = {
   // 150 Observatory (special) — this project's own (gen-combat-stats.mjs)
   150: [
     10000,
+  ],
+  // 151 Gold Spurtz Cannon (tower) — YARD_PROPS.as:7551's copy
+  151: [
+    15750, 23100, 31500, 50400, 63000,
   ],
 };
 
@@ -1424,6 +1436,8 @@ export const GRID_COST: Readonly<Record<number, readonly GridCostRect[]>> = {
   140: [[0, 0, 130, 130, 10], [10, 10, 110, 110, 200]],
   // 150 Observatory (special) — this project's own (gen-combat-stats.mjs) via BUILDING8's shape
   150: [[0, 0, 100, 100, 10], [10, 10, 80, 80, 200]],
+  // 151 Gold Spurtz Cannon (tower) — YARD_PROPS.as:7551's copy via SpurtzCannon
+  151: [[0, 0, 70, 70, 10], [10, 10, 50, 50, 200]],
 };
 
 /** A rectangle whose cost is a function of the building's level, not a constant. */
@@ -1469,7 +1483,7 @@ export const PROPS_SIZE: Readonly<Record<number, number>> = {
   99: 70, 100: 70, 101: 70, 102: 100, 103: 100, 104: 100, 105: 70, 106: 100, 107: 20, 108: 20,
   109: 20, 110: 40, 111: 20, 112: 190, 113: 80, 114: 200, 117: 90, 118: 64, 119: 64, 120: 70,
   121: 40, 122: 1, 123: 1, 124: 1, 125: 1, 126: 1, 127: 100, 128: 200, 129: 64, 130: 64, 131: 40,
-  132: 64, 133: 90, 134: 90, 135: 70, 136: 64, 137: 64, 150: 120,
+  132: 64, 133: 90, 134: 90, 135: 70, 136: 64, 137: 64, 150: 120, 151: 64,
 };
 
 /**

@@ -148,6 +148,13 @@
  * raid wave's `frost`), which no log or attack before could; every other
  * monster fights as before (the golden replays are unchanged). Neither
  * adds a version here: the rebalance above already empties the list.
+ *
+ * Beta 10's Gold Spurtz Cannon (151, the event clear prize, owner 30 Nov
+ * 2026: `SPURTZ_CANNON_TYPES`, its rows in `combatStatsData.ts`) fights only
+ * in a yard that holds one, which no yard could before; every other battle
+ * plays as before. It adds no version either: a page on older rules would
+ * draw a Gold cannon as a building that never fires, so such a page must
+ * reload, and the list is empty already.
  */
 export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [];
 
