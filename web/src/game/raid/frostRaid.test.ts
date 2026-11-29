@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 import { parseRaidView } from "@/api/raid";
 import {
   FROSTMAW_LORE,
-  FROSTMAW_LORE_DRAFTS,
   championSilhouetteArt,
   frostmawPicture,
   isMystery,
@@ -39,10 +38,9 @@ describe("a frost raid's names", () => {
     expect(showsReveal({ tribe: "Kozu", reveal: true })).toBe(false);
   });
 
-  it("has three lore drafts for the owner, one of them shown", () => {
-    expect(FROSTMAW_LORE_DRAFTS).toHaveLength(3);
-    expect(FROSTMAW_LORE_DRAFTS).toContain(FROSTMAW_LORE);
-    for (const line of FROSTMAW_LORE_DRAFTS) expect(line.length).toBeLessThanOrEqual(90);
+  it("tells the owner's pick of the lore lines, short enough for a phone", () => {
+    expect(FROSTMAW_LORE).toBe("Old as the first snowfall, he sends his frozen tribe to any yard that burns too warm.");
+    expect(FROSTMAW_LORE.length).toBeLessThanOrEqual(90);
   });
 });
 

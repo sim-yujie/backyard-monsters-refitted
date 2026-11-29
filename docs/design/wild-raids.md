@@ -923,11 +923,13 @@ Frost Shaman) is revealed with Krampus at level 6.
 - The mystery: "??? Tribe" in ice blue, "An unknown frost force is coming!", the Frost Shaman a
   black silhouette with lit eyes, every card a black silhouette (cut from the monster's transparent
   Hatchery picture, `-150.png`, or its small icon for C16+) on a frosted tile, "???" for every name
-  and count and "+??? more", the threat hint "This raid won't change your Threat." and an "i"
+  and count and "+??? more" (Krampus's card keeps "Lv 6", owner 30 Nov), the threat hint "This raid won't change your Threat." and an "i"
   in place of the pill's "?". An icy glow replaces the red alarm.
 - Open: "Frostmaw Tribe", Krampus Lv 6, the monsters by name; the look's portraits, the frost
   ones for C1, C5, C6, C8, C9, C10, C14 and C16 (the others have no frost look yet).
 - The snow covers every ground but lava (the Christmas season's covers grass grounds only); no
   props, no presents; falling snow by the Quality. The fight's scene sweeps it in; the yard after
   the fight opens on it and thaws once the last pop-up closes.
-- The reveal has no X: "See battle results" is its one way on.
+- The reveal has no X: "See battle results" is its one way on. Its lore line, the owner's pick of
+  three drafts (30 Nov): "Old as the first snowfall, he sends his frozen tribe to any yard that burns
+  too warm."

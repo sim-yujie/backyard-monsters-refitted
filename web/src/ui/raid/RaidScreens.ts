@@ -313,10 +313,11 @@ export class RaidAlert {
         element("span", "raid-alert__tag", "Champion"),
         mystery ? silhouette(championSilhouetteArt(t, l), "raid-alert__portrait raid-alert__art") : championArt(t, l),
         element("span", "raid-alert__name", mystery ? MYSTERY : championName(t)),
-        element("span", "raid-alert__count raid-alert__level", `Lv ${mystery ? MYSTERY : l}`),
+        // The level shows even in the mystery (owner, 30 Nov 2026): only who it is stays hidden.
+        element("span", "raid-alert__count raid-alert__level", `Lv ${l}`),
       );
       item.title = mystery
-        ? "A champion leads the raid."
+        ? `A level ${l} champion leads the raid.`
         : `The tribe's champion ${championName(t)}, level ${l}, leads the raid.`;
       list.append(item);
     }

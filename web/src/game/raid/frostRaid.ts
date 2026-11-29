@@ -60,17 +60,8 @@ export const FROST_THREAT_HINT = "This raid won't change your Threat.";
 /** The good defence's headline after a frost raid. */
 export const FROST_GOOD_DEFENCE = `You held off ${FROSTMAW}'s frost raid!`;
 
-/**
- * Three drafts of the reveal's lore line, for the owner to pick on the desk;
- * {@link FROSTMAW_LORE} is the one shown until then.
- */
-export const FROSTMAW_LORE_DRAFTS: readonly string[] = [
-  "He wakes when the nights grow longest, and Krampus walks at his side.",
-  "He rides the winter wind from the frozen north. Every yard he passes turns to ice.",
-  "Old as the first snowfall, he sends his frozen tribe to any yard that burns too warm.",
-];
-
-export const FROSTMAW_LORE = FROSTMAW_LORE_DRAFTS[0]!;
+/** The reveal's lore line: the owner's pick of three drafts (desk, 30 Nov 2026). */
+export const FROSTMAW_LORE = "Old as the first snowfall, he sends his frozen tribe to any yard that burns too warm.";
 
 /** The reveal's title, the line over the name (it answers the alert's "??? Tribe", neon r1) and its button. */
 export const REVEAL_TITLE = "THE RAIDER REVEALED";

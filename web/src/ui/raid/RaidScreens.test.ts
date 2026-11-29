@@ -295,7 +295,10 @@ describe("a frost raid's screens", () => {
     expect(cards).toHaveLength(4);
     for (const card of cards) {
       expect(card.querySelector(".raid-alert__name")!.textContent).toBe("???");
-      expect(card.querySelector(".raid-alert__count")!.textContent).toMatch(/\?\?\?$/);
+      // The champion's level shows (owner, 30 Nov 2026); every monster's count stays hidden.
+      const count = card.querySelector(".raid-alert__count")!.textContent;
+      if (card.classList.contains("raid-alert__champion")) expect(count).toBe("Lv 6");
+      else expect(count).toMatch(/\?\?\?$/);
       // A black silhouette of the real monster, cut from its transparent picture.
       expect(card.querySelector(".raid-alert__silhouette img")).not.toBeNull();
     }
@@ -344,7 +347,9 @@ describe("a frost raid's screens", () => {
     const reveal = modal.querySelector(".frostmaw-reveal")!;
     expect(reveal.querySelector(".frostmaw-reveal__name")!.textContent).toBe("Frostmaw");
     expect(reveal.querySelector<HTMLImageElement>(".frostmaw-reveal__picture")!.src).toContain("frostmaw-");
-    expect(reveal.querySelector(".frostmaw-reveal__lore")!.textContent!.length).toBeGreaterThan(20);
+    expect(reveal.querySelector(".frostmaw-reveal__lore")!.textContent).toBe(
+      "Old as the first snowfall, he sends his frozen tribe to any yard that burns too warm.",
+    );
     expect(reveal.querySelector(".frostmaw-reveal__champion")!.textContent).toBe("ChampionKrampusLv 6");
     expect(reveal.querySelector(".frostmaw-reveal__kicker")!.textContent).toBe("The ??? Tribe's Frost Shaman");
     // One way on: no X beside "See battle results".
