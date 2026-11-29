@@ -33,7 +33,8 @@ const setup = () => {
     calls.push([x, y]);
     return Promise.resolve(response(x, y));
   };
-  const areasFetcher: AreasFetcher = (list) => {
+  const areasFetcher: AreasFetcher = (list, options) => {
+    if (options !== undefined) return Promise.all(list.map((zone) => fetcher(zone.x, zone.y, {})));
     batches.push(list.map((zone) => [zone.x, zone.y]));
     if (busy > 0) {
       busy -= 1;
@@ -90,7 +91,7 @@ describe("ZoneStore live versions", () => {
     const { store, batches } = setup();
     store.ensureVisible(VIEW);
     await drain(store);
-    const late = new ZoneStore({ fetcher: () => Promise.resolve(response(710, 340)), areasFetcher: (l) => (batches.push(l.map((z) => [z.x, z.y])), Promise.resolve(l.map((z) => response(z.x, z.y)))), now: () => clock, random: () => 0.5 });
+    const late = new ZoneStore({ fetcher: () => Promise.resolve(response(710, 340)), areasFetcher: (l, options) => (options === undefined && batches.push(l.map((z) => [z.x, z.y])), Promise.resolve(l.map((z) => response(z.x, z.y)))), now: () => clock, random: () => 0.5 });
     late.ensureVisible(VIEW);
     await drain(late);
     late.applyVersions([[HOME.id, 1]]);

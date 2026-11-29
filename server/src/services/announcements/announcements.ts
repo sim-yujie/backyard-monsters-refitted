@@ -1,3 +1,4 @@
+import { invalidateAnnouncementMarker } from "./announcementMarker.js";
 import { LockMode } from "@mikro-orm/core";
 import type { EntityManager } from "@mikro-orm/postgresql";
 
@@ -507,7 +508,7 @@ export const createAnnouncement = async (
   now: Date
 ): Promise<number | "badImage"> => {
   try {
-    return await em.transactional(async (tx) => {
+    const result = await em.transactional(async (tx) => {
       const [row] = await tx.execute<{ id: string }[]>(
         `INSERT INTO bym.announcement (title, body, status, starts_at, ends_at, published_at, shiny, glimmers, created_by, updated_by, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
@@ -530,6 +531,8 @@ export const createAnnouncement = async (
       if ((await saveImages(tx, id, input.images)) === "badImage") throw new BadImage();
       return id;
     });
+    invalidateAnnouncementMarker();
+    return result;
   } catch (error) {
     if (error instanceof BadImage) return "badImage";
     throw error;
@@ -549,7 +552,7 @@ export const updateAnnouncement = async (
   now: Date
 ): Promise<"saved" | "notFound" | "badImage" | "giftClaimed"> => {
   try {
-    return await em.transactional(async (tx) => {
+    const result = await em.transactional(async (tx) => {
       const [before] = await tx.execute<{ shiny: number; glimmers: number; claimed: boolean }[]>(
         `SELECT a.shiny, a.glimmers, EXISTS (SELECT 1 FROM bym.announcement_claim c WHERE c.announcement_id = a.id) AS claimed
            FROM bym.announcement a WHERE a.id = ? FOR UPDATE`,
@@ -569,6 +572,8 @@ export const updateAnnouncement = async (
       if ((await saveImages(tx, id, input.images)) === "badImage") throw new BadImage();
       return "saved" as const;
     });
+    if (result === "saved") invalidateAnnouncementMarker();
+    return result;
   } catch (error) {
     if (error instanceof BadImage) return "badImage";
     throw error;
@@ -578,5 +583,6 @@ export const updateAnnouncement = async (
 /** Deletes an announcement with its pictures and "Got it" records. */
 export const deleteAnnouncement = async (em: EntityManager, id: number): Promise<boolean> => {
   const rows = await em.execute<{ id: string }[]>(`DELETE FROM bym.announcement WHERE id = ? RETURNING id`, [id]);
+  if (rows.length > 0) invalidateAnnouncementMarker();
   return rows.length > 0;
 };

@@ -1,3 +1,4 @@
+import { mailRoleForSession } from "@/api/mail";
 import type { DecorKind } from "@/game/yard/decorShop";
 import { getSession, logout } from "@/api/auth";
 import { setCurrentAllianceBonuses } from "@/game/alliance/allianceBonuses";
@@ -850,6 +851,7 @@ export class YardScene implements Scene {
       this.defences.button.element.after(this.alliance.button);
       // Reports (owner, 12 Nov 2026): last in the More fan, shown only to moderators (the server says who).
       this.reports = new ReportsDoor({
+        role: mailRoleForSession(),
         container: context.overlay.modal,
         onOpen: () => {
           this.mail?.close();

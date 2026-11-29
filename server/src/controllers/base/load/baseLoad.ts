@@ -1,3 +1,5 @@
+import { announcementMarker } from "../../../services/announcements/announcementMarker.js";
+import { pendingNotice } from "../../../services/admin/moderation.js";
 import { readWaveStatus } from "../../../services/events/waves/waveFight.js";
 import { weekendState } from "../../../services/events/weekendSchedule.js";
 import { weekendSettings } from "../../../services/events/weekendSettings.js";
@@ -619,6 +621,9 @@ export const baseLoad: KoaController = async (ctx) => {
     // Own main yard only: the yard's wave plugin reads this instead of asking; null with none on.
     ...(isOwner && type === BaseMode.BUILD && baseSave.type === BaseType.MAIN && {
       wave: await readWaveStatus(postgres.em, user.userid, getCurrentDateTime()),
+      // Publication metadata is shared; the notice is one indexed lookup for this player.
+      announcementMarker: await announcementMarker(postgres.em, new Date(getCurrentDateTime() * 1000)),
+      moderationNotice: await pendingNotice(postgres.em, user.userid),
     }),
     // The weekend event on now and the next (`services/events/weekendSchedule.ts`):
     // the web client's banner, Friday pop-up and boosted prices and times.

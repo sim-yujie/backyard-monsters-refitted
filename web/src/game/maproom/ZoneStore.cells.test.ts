@@ -33,8 +33,8 @@ const setup = async () => {
   const seen: { id: number; previous: ZoneRecord | undefined; live: boolean | undefined }[] = [];
   const rosters: unknown[] = [];
   const fetcher: AreaFetcher = (x, y) => Promise.resolve(response(x, y));
-  const areasFetcher: AreasFetcher = (list) => {
-    batches.push(list.map((zone) => [zone.x, zone.y]));
+  const areasFetcher: AreasFetcher = (list, options) => {
+    if (options === undefined) batches.push(list.map((zone) => [zone.x, zone.y]));
     return Promise.resolve(list.map((zone) => response(zone.x, zone.y)));
   };
   const store = new ZoneStore({

@@ -1,5 +1,5 @@
 import { quietLogin } from "@/game/quietLogin";
-import { dismissAnnouncement, fetchAnnouncements } from "@/api/announcements";
+import { dismissAnnouncement, announcementsForVisit } from "@/api/announcements";
 import { AnnouncementQueue, guideRunning } from "@/game/announcements/announcementQueue";
 import { SEASONAL_DECOR_KIND } from "@/game/yard/decorShop";
 import { openAnnouncement } from "@/ui/announcements/AnnouncementDialog";
@@ -31,7 +31,7 @@ export const screenBusy = (mounts: Pick<YardMounts, "store" | "scene">): boolean
 
 export const announcementsPlugin: YardPlugin = (mounts) => {
   const queue = new AnnouncementQueue({
-    load: async () => (await fetchAnnouncements()).announcements,
+    load: () => announcementsForVisit(mounts.store.save.announcementMarker),
     dismiss: dismissAnnouncement,
     show: (item, step, closed) =>
       openAnnouncement({

@@ -165,6 +165,8 @@ describe("looking at someone else's yard", () => {
 
     const body = ctx.body;
     expect(body).not.toHaveProperty("wave");
+    expect(body).not.toHaveProperty("announcementMarker");
+    expect(body).not.toHaveProperty("moderationNotice");
     expect(typesOf(body)).toEqual([14, SNIPER]);
     expect(JSON.stringify(body)).not.toContain(`"t":${BOOBY_TRAP}`);
     expect(JSON.stringify(body)).not.toContain(`"t":${HEAVY_TRAP}`);
@@ -199,6 +201,8 @@ describe("looking at someone else's yard", () => {
     // Committed: the yard carries the attack's id, which the save is bound to.
     expect(ctx.body.attackid).toBeGreaterThan(0);
     expect(ctx.body).not.toHaveProperty("wave");
+    expect(ctx.body).not.toHaveProperty("announcementMarker");
+    expect(ctx.body).not.toHaveProperty("moderationNotice");
   });
 
   test("an attack refused before it is committed sends nothing at all", async () => {
