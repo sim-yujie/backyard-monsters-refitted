@@ -13,7 +13,7 @@ import {
 import type { Sight } from "./Sight";
 import { lowMapHere, plainMapHere, PREPARE_RESCUE_KEY } from "./prepareRescue";
 import { resetGraphicsLog } from "@/game/graphicsLog";
-import { QUALITY_KEY } from "@/game/quality";
+import { QUALITY_KEY, quality, setMapQualityCap } from "@/game/quality";
 import type { ZoneStore } from "./ZoneStore";
 
 const look = vi.hoisted(() => ({ classic: false }));
@@ -209,6 +209,7 @@ describe("MapRenderer.prepareState when the look can no longer come (patch 9.3)"
   afterEach(() => {
     localStorage.removeItem(QUALITY_KEY);
     localStorage.removeItem(PREPARE_RESCUE_KEY);
+    setMapQualityCap(null);
   });
 
   const view: WarmerView = {
@@ -247,12 +248,16 @@ describe("MapRenderer.prepareState when the look can no longer come (patch 9.3)"
     expect(sentNow).toHaveLength(1);
     expect(String(sentNow[0])).toContain("Graphics: map loading stood still: 4% graphics lost");
     expect(String(sentNow[0])).toContain("map at medium");
+    // The rest of this open steps down too: a context that comes back gets the Low ground, not Medium again.
+    expect(quality()).toBe("low");
   });
 
-  it("at Low, a lost context sends the next open to the plain tiles", () => {
+  it("at Low, a lost context sends the next open to the plain tiles, and this one at once", () => {
     const { map } = shownAt("low");
+    map.setPaintedMap(true);
     map.contextLost(1_000);
     expect(plainMapHere()).toBe(true);
+    expect((map as unknown as Inside).paintedWanted).toBe(false);
   });
 
   it("a lost context while the page is hidden ends the card without a mark (a phone saving memory)", () => {
@@ -262,6 +267,7 @@ describe("MapRenderer.prepareState when the look can no longer come (patch 9.3)"
     expect(ended).toHaveLength(1);
     expect(localStorage.getItem(PREPARE_RESCUE_KEY)).toBeNull();
     expect(sentNow).toHaveLength(0);
+    expect(quality()).toBe("medium");
   });
 
   it("the remaining programs failing (the lost context's other face) ends it at once, not 30 s later", () => {

@@ -34,7 +34,7 @@ import { TerrainRaster } from "./TerrainRaster";
 import { TribeAvatars } from "./tribeAvatars";
 import { MR2_PAINTED, MR2_PAINTED_ART, MR2_PAINTED_CODE, MR2_PAINTED_FAILED, markOnce, timeSpan } from "./openMarks";
 import { classicLook } from "@/game/classicLook";
-import { onQualityChange, quality, type Quality } from "@/game/quality";
+import { onQualityChange, quality, setMapQualityCap, type Quality } from "@/game/quality";
 import { FOG_COLOUR, setFogUnderCloud } from "./cellVisuals";
 import { isFogCell, type FogCell, type MapCell, type PlayerCell } from "@/api/types";
 import type { ZoneRecord, ZoneStore } from "./ZoneStore";
@@ -812,7 +812,7 @@ export class MapRenderer {
     if (this.prepareFinished) return state;
     // The full look can never come on this open (patch 9.3): its own ground failed to compile, or
     // the first ground programs did. A lost context fails them all at once. No 30 s wait for that.
-    if (this.prepareShown && this.lookCannotCome()) return this.stallPrepare("programs failed", this.prepareLast.percent, now);
+    if (this.prepareShown && this.lookCannotCome()) return this.stallPrepare("programs failed", this.prepareLast.percent, now, true);
     if (this.prepareStall.check(state, now)) return this.stallPrepare("stood still", state.percent, now);
     if (state.show && !this.prepareShown) {
       this.prepareShown = true;
@@ -827,9 +827,17 @@ export class MapRenderer {
    * The card had to be ended: the mark that holds the next open lower goes first (the page may not
    * live much longer), then the report, sent at once, then the card.
    */
-  private stallPrepare(how: string, percent: number, now: number): PrepareState {
-    notePrepareStalled(undefined, this.mapAtLow());
+  private stallPrepare(how: string, percent: number, now: number, graphicsFailed = false): PrepareState {
+    const atLow = this.mapAtLow();
+    notePrepareStalled(undefined, atLow);
     this.reportPrepareStall(how, percent, now);
+    // The graphics failed (not just slow): the rest of this open steps down at once too, so a context
+    // that comes back is not handed the same programs again (Chrome turns WebGL off for a site whose
+    // pages keep losing it). The scene clears the map's cap when the map closes.
+    if (graphicsFailed) {
+      if (atLow) this.setPaintedMap(false);
+      else setMapQualityCap("low");
+    }
     return this.finishPrepare({ show: false, percent });
   }
 
@@ -883,7 +891,7 @@ export class MapRenderer {
       this.finishPrepare({ show: false, percent });
       return;
     }
-    this.stallPrepare("graphics lost", percent, now);
+    this.stallPrepare("graphics lost", percent, now, true);
   }
 
   /** The timer's look at the card: only while the page is visible; a hidden page starts the still clock again. */
