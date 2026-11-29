@@ -39,6 +39,10 @@ describe("schema:create and the migration-owned tables", () => {
       const created = [...sql.matchAll(/create table "bym"\."(\w+)"/gi)].map((match) => match[1]);
       for (const table of skipTables) expect(created).not.toContain(table);
       expect(created).toEqual(expect.arrayContaining(["user", "save", "maproom", "alliance"]));
+      // Both participants' mailbox lookups need the same indexes on fresh installs.
+      for (const participant of ["userid", "targetid"]) {
+        expect(sql).toContain(`create index "thread_${participant}_threadid_index" on "bym"."thread" ("${participant}", "threadid");`);
+      }
       // Live has this default from its migration; the entity carries it too.
       const maproom = sql.split(/create table /i).find((part) => part.startsWith(`"bym"."maproom"`));
       expect(maproom?.split("\n").find((line) => line.includes(`"dropped_neighbours"`))).toMatch(/default '\[\]'/i);
