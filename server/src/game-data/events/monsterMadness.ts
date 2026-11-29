@@ -15,10 +15,13 @@ import type { EventDefinition, LadderTier } from "./events.js";
  *
  * THE CRYSTAL REDESIGN (owner's grilling, 27 Nov 2026): a run lasts
  * {@link MONSTER_MADNESS_DAYS} days and has one goal,
- * {@link MONSTER_MADNESS_GOAL} points, a "clear". A clear pays
- * {@link MONSTER_MADNESS_CRYSTALS_PER_CLEAR} crystal, which the player spends
- * on Gorgo, Drull, Fomor or Korath to unlock that champion's next ability
- * (`services/events/championCrystals.ts`). Korath's three are Flash's powers:
+ * {@link MONSTER_MADNESS_GOAL} points, a "clear". Since 30 Nov 2026 (owner) a
+ * clear pays what every battle event's clear pays: ONE prize the player
+ * picks, the Spurtz Cannon's next tier or a champion crystal
+ * (`services/events/eventClears.ts`), in place of the fixed crystal. The tier
+ * is claimed by itself when the points reach it (`monsterMadnessClears.ts`).
+ * A crystal is spent on Gorgo, Drull, Fomor or Korath to unlock that
+ * champion's next ability (`services/events/championCrystals.ts`). Korath's three are Flash's powers:
  * 1 Burn, 2 Breath of Fire, 3 Fists of Doom (`MonsterMadness.as:50-63`,
  * `KorathReward.as`); Gorgo's, Drull's and Fomor's are new
  * (`game-rules/combat/championAbilities.ts`). Flash's three goals (42M,
@@ -44,13 +47,6 @@ export const MONSTER_MADNESS_GOAL = 100_000_000;
 /** The goals, lowest first: one since the crystal redesign. */
 export const MONSTER_MADNESS_GOALS: readonly number[] = [MONSTER_MADNESS_GOAL];
 
-/**
- * Crystals a clear pays. One clear per run: the ladder's one tier is claimed
- * once (the owner's grilling left "per run or per 100M" open; this is the
- * one place to change it).
- */
-export const MONSTER_MADNESS_CRYSTALS_PER_CLEAR = 1;
-
 /** How long a run lasts: 7 days (owner, 27 Nov 2026; Flash's ran 4, `MonsterMadness.as:113-118`). */
 export const MONSTER_MADNESS_DAYS = 7;
 
@@ -73,10 +69,10 @@ export const korathPowerOf = (rewards: unknown): number => {
   return Number.isFinite(value) ? Math.min(Math.max(Math.floor(value), 0), KORATH_MAX_POWER) : 0;
 };
 
-/** One tier per goal, each paying a crystal. */
+/** One tier per goal: the run's clear, its prize picked by the player. One clear per run. */
 export const MONSTER_MADNESS_LADDER: readonly LadderTier[] = MONSTER_MADNESS_GOALS.map((need) => ({
   need,
-  rewards: [{ kind: "crystal", count: MONSTER_MADNESS_CRYSTALS_PER_CLEAR }],
+  rewards: [{ kind: "eventClear" }],
 }));
 
 const iso = (seconds: number): string => new Date(seconds * 1000).toISOString().replace(".000Z", "Z");
@@ -85,7 +81,7 @@ const iso = (seconds: number): string => new Date(seconds * 1000).toISOString().
 export const monsterMadnessRun = (startsAt: number, id = `${MONSTER_MADNESS_ID}-${Math.floor(startsAt)}`): EventDefinition => ({
   id,
   title: "Monster Madness",
-  text: "Take over Map Room 2 outposts for points. Reach the goal for a crystal: it unlocks an ability for a champion you own.",
+  text: "Take over Map Room 2 outposts for points. Reach the goal: upgrade your Spurtz Cannon or take a crystal.",
   kind: "monster-madness",
   startsAt: iso(Math.floor(startsAt)),
   endsAt: iso(Math.floor(startsAt) + MONSTER_MADNESS_DAYS * 24 * 60 * 60),

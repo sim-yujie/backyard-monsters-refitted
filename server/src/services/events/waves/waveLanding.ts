@@ -3,8 +3,10 @@ import type { EntityManager } from "@mikro-orm/core";
 import type { Save } from "../../../database/models/save.model.js";
 import type { BuildingDataMap } from "../../../types/BuildingData.js";
 import type { JsonObject } from "../../../types/JsonObject.js";
+import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { logger } from "../../../utils/logger.js";
 import { coinStore } from "../eventCoins.js";
+import { recordClear } from "../eventClears.js";
 import { storedCount } from "../../yard/decor.js";
 import type { RaidFightOutcome } from "../../raids/raidFight.js";
 import { waveEventByKey } from "./waveEvents.js";
@@ -19,7 +21,8 @@ import type { WaveResult } from "./waveTribe.js";
  * the wave counted beaten or lost (`waveProgress.ts`), and a beaten one's
  * prizes paid once — its Glimmers (`eventCoins.ts`, keyed so a wave pays
  * once) and, on a totem wave, the totem given or raised (Flash's
- * `BTOTEM.TotemReward` / `UpgradeTotem`).
+ * `BTOTEM.TotemReward` / `UpgradeTotem`); on the event's clear wave (WMI's
+ * 30), the run's clear (`eventClears.ts`), its prize waiting for a pick.
  */
 
 /** What the open raid's plan carries for a wave (`waveFight.ts`). */
@@ -94,6 +97,7 @@ export const landWave = async (
   let glimmers = 0;
   let totem: WaveResult["totem"];
   let counted = false;
+  let cleared = false;
   if (beaten) {
     counted = await store.beat(tx, userid, record.run, record.wave);
     const prize = event.prizes[record.wave - 1];
@@ -107,6 +111,11 @@ export const landWave = async (
         const given = giveTotem(save, event.totemType, prize.totemLevel);
         if (given.raised) totem = { type: event.totemType, level: given.level, placed: given.placed };
       }
+    }
+    // The clear wave (WMI's 30): the run is cleared, its prize waits for the
+    // player's pick. `beat` counts a wave once; the clear's key is the second guard.
+    if (counted && event.clearWave === record.wave) {
+      cleared = await recordClear(tx, userid, record.run, event.key, getCurrentDateTime());
     }
   } else {
     await store.lose(tx, userid, record.run);
@@ -123,6 +132,7 @@ export const landWave = async (
     health: outcome.healthShare,
     glimmers,
     totem: totem?.level ?? 0,
+    cleared,
   });
   return {
     event: record.event,
@@ -136,5 +146,6 @@ export const landWave = async (
     next,
     glimmers,
     ...(totem ? { totem } : {}),
+    ...(cleared ? { cleared: true as const } : {}),
   };
 };

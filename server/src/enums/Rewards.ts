@@ -38,6 +38,13 @@ export enum Reward {
   BRUKWAR_SPURTZ1 = "brukwarSpurtz1",
   BRUKWAR_SPURTZ2 = "brukwarSpurtz2",
   BRUKWAR_DIAMOND_SPURTZ = "brukwarSpurtz3",
+  /**
+   * The player's Spurtz Cannon tier, `{ value: 0-3 }` (beta 10, owner 30 Nov
+   * 2026): one tier up each time a battle event clear's prize is the cannon
+   * (`config/SpurtzConfig.ts`, `services/events/clearPrize.ts`). It replaces
+   * the three Brukkarg War prizes above, which still read as tiers.
+   */
+  SPURTZ_TIER = "spurtzTier",
   GOLDEN_DAVE = "goldenDAVE",
   DAVE_STATUE = "daveStatue",
   IMPROVED_HCC="improvedHCC",

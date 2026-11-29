@@ -1,4 +1,5 @@
 import { sqlProgressStore } from "../../services/events/progressStore.js";
+import { clearPickAction } from "./clearPick.js";
 import { eventsActions } from "./eventsActions.js";
 import { weekendCheckinAction } from "./weekendCheckin.js";
 import type { YardRouteEntry } from "./index.js";
@@ -15,6 +16,8 @@ const actions = eventsActions(sqlProgressStore);
 export const eventsRoutes: YardRouteEntry[] = [
   { path: "events/calendar/claim", controller: yardRoute(actions.calendarClaim) },
   { path: "events/ladder/claim", controller: yardRoute(actions.ladderClaim) },
+  // A battle event clear's prize, the Spurtz Cannon's next tier or a crystal (`clearPick.ts`).
+  { path: "events/clear/pick", controller: yardRoute(clearPickAction()) },
   // The weekend event's daily check-in (`weekendCheckin.ts`).
   { path: "events/weekend/checkin", controller: yardRoute(weekendCheckinAction()) },
 ];

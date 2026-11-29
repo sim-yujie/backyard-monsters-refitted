@@ -115,6 +115,8 @@ export const REAL_ACTION_YARD_PATHS: readonly string[] = [
   "guide/army",
   "guide/skip",
   "events/ladder/claim",
+  // A battle event clear's prize, picked (beta 10, `controllers/yard/clearPick.ts`).
+  "events/clear/pick",
   "quests/claim",
   "quests/bonus/claim",
   "siege/lab/start",

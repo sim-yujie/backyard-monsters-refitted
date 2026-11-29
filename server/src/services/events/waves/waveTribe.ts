@@ -33,4 +33,10 @@ export interface WaveResult {
   readonly glimmers: number;
   /** The totem's new level when this wave raised it, and its decoration type. */
   readonly totem?: { readonly type: number; readonly level: number; readonly placed: boolean };
+  /**
+   * This wave cleared the run (the event's `clearWave`, WMI's 30, owner
+   * 30 Nov 2026): a prize to pick waits (`eventClears.ts`). Only the landing
+   * that recorded the clear says so.
+   */
+  readonly cleared?: true;
 }

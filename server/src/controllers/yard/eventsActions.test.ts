@@ -8,6 +8,9 @@ import { monsterMadnessRun } from "../../game-data/events/monsterMadness.js";
 import { memoryProgressStore } from "../../services/events/progressStore.js";
 import { krallenAuraOn } from "../../services/events/krallenReward.js";
 import { memoryCoinStore, useCoinStore, type EventCoinStore } from "../../services/events/eventCoins.js";
+import { memoryClearStore, useClearStore, type EventClearStore } from "../../services/events/eventClears.js";
+import { BLACK_SPURTZ_TYPE, GOLD_SPURTZ_TYPE, SPURTZ_TYPE } from "../../config/SpurtzConfig.js";
+import { clearPickAction } from "./clearPick.js";
 import { DEFAULT_WEEKEND_SETTINGS, type WeekendSettings } from "../../game-data/events/weekendEvents.js";
 import { setWeekendSettings, weekendSettings } from "../../services/events/weekendSettings.js";
 import { yardChampionCrystalAction } from "./champion.js";
@@ -569,6 +572,15 @@ describe("Monster Madness: a clear's crystal, spent on a champion (owner, 27 Nov
   const RUN = monsterMadnessRun(START);
   const madness = () => eventsActions(store, [RUN]);
   const claimClear = () => call(madness().ladderClaim, { event: RUN.id, tier: 0 });
+  let clears = memoryClearStore();
+  let clearsBefore: EventClearStore;
+  beforeEach(() => {
+    clears = memoryClearStore();
+    clearsBefore = useClearStore(clears);
+  });
+  afterEach(() => {
+    useClearStore(clearsBefore);
+  });
   const spend = (type: number) => call(yardChampionCrystalAction, { type });
   const korath = { t: 4, hp: 28_000, l: 5, ft: START + DAY, fd: 0, fb: 0, pl: 0, status: 0 };
   const gorgo = { t: 1, hp: 40_000, l: 6, ft: START + DAY, fd: 0, fb: 0, pl: 1, status: 0 };
@@ -578,19 +590,22 @@ describe("Monster Madness: a clear's crystal, spent on a champion (owner, 27 Nov
     buildingdata: { "0": { id: 0, t: 14, X: 0, Y: 0, l: 3 }, "9": { id: 9, t: 114, X: 200, Y: 0, l: 1 } },
   };
 
-  test("a clear pays one crystal, kept in the yard, and only once a run", async () => {
-    db.row = rowOf({ champion: [gorgo], rewards: {} });
-    expect(await claimClear()).toMatchObject({ status: 409, body: { reason: "tierLocked", need: 100_000_000 } });
-    await store.addTakeover({} as never, 2, RUN.id, "900", 100_000_000);
-    const answer = await claimClear();
-    expect(answer.status).toBe(200);
-    expect(answer.body.report).toMatchObject({
-      granted: [{ kind: "crystal", count: 1, held: 1 }],
-      rewards: { mmCrystals: { id: "mmCrystals", value: 1 } },
-    });
-    expect(db.row!.rewards).toEqual({ mmCrystals: { id: "mmCrystals", value: 1 } });
-    expect(db.row!.champion).toEqual([gorgo]);
-    expect(await claimClear()).toMatchObject({ status: 409, body: { reason: "tierClaimed" } });
+  test("a Claim of the goal records the run's clear, its prize waiting for the pick, once a run", async () => {
+    {
+      db.row = rowOf({ champion: [gorgo], rewards: {} });
+      expect(await claimClear()).toMatchObject({ status: 409, body: { reason: "tierLocked", need: 100_000_000 } });
+      await store.addTakeover({} as never, 2, RUN.id, "900", 100_000_000);
+      const answer = await claimClear();
+      expect(answer.status).toBe(200);
+      expect(answer.body.report).toMatchObject({ granted: [{ kind: "eventClear" }] });
+      // No fixed crystal any more (owner, 30 Nov 2026): the pick pays it, or the cannon.
+      expect(db.row!.rewards).toEqual({});
+      expect((await clears.read({} as never, 2)).waiting).toEqual([
+        { run: RUN.id, event: "monster-madness", clearedAt: expect.any(Number), pick: null },
+      ]);
+      expect(await claimClear()).toMatchObject({ status: 409, body: { reason: "tierClaimed" } });
+      expect((await clears.read({} as never, 2)).total).toBe(1);
+    }
   });
 
   test("a crystal unlocks the next ability: Gorgo lifted in the yard, frozen Drull too", async () => {
@@ -728,5 +743,57 @@ describe("weekend check-in through a yard action (owner, 13 Nov 2026)", () => {
     expect(answer.status).toBe(200);
     expect(answer.body.coinsGained).toBeUndefined();
     expect(coins.balances.get(2)).toBeUndefined();
+  });
+});
+
+describe("a battle event clear's prize: the Spurtz Cannon's next tier or a crystal (owner, 30 Nov 2026)", () => {
+  let clears: EventClearStore & { rows: Map<string, unknown> };
+  const pick = (run: string, prize: string) => call(clearPickAction(clears), { run, prize });
+  const clear = (run: string, event = "wmi1") => clears.record({} as never, 2, run, event, START);
+  const HALL = { id: 0, t: 14, X: 0, Y: 0, l: 8 };
+
+  beforeEach(() => {
+    clears = memoryClearStore();
+    at(START + DAY);
+  });
+
+  test("a crystal goes into the bank; the clear's prize is taken, once", async () => {
+    db.row = rowOf({ rewards: { mmCrystals: { id: "mmCrystals", value: 2 } } });
+    await clear("wmi1-100");
+    const answer = await pick("wmi1-100", "crystal");
+    expect(answer.status).toBe(200);
+    expect(answer.body.report).toMatchObject({ event: "wmi1", prize: "crystal", crystals: 3, tier: 0, clears: { total: 1, waiting: [] } });
+    expect(db.row!.rewards).toEqual({ mmCrystals: { id: "mmCrystals", value: 3 } });
+    // A second tab, or a double tap.
+    expect(await pick("wmi1-100", "cannon")).toMatchObject({ status: 409, body: { reason: "noClear" } });
+    expect(await pick("wmi1-999", "crystal")).toMatchObject({ status: 409, body: { reason: "noClear" } });
+    expect(db.row!.rewards).toEqual({ mmCrystals: { id: "mmCrystals", value: 3 } });
+  });
+
+  test("the cannon goes up a tier each pick, in place at its level, then only crystals", async () => {
+    db.row = rowOf({ buildingdata: { "0": HALL }, rewards: {} });
+    for (const run of ["a-1", "b-2", "c-3", "d-4"]) await clear(run);
+
+    // No cannon yet: the first pick opens the plain one on the build menu.
+    const first = await pick("a-1", "cannon");
+    expect(first.body.report).toMatchObject({ tier: 1, cannon: SPURTZ_TYPE, upgraded: [] });
+    expect(db.row!.rewards).toEqual({ spurtzTier: { id: "spurtzTier", value: 1 } });
+
+    // A plain one built, at level 3, mid-upgrade: Gold keeps all of it but its type.
+    const plain = { id: 5, t: SPURTZ_TYPE, X: 120, Y: -40, l: 3, cU: 600, cB: START, upg: 4 };
+    db.row = { ...db.row!, buildingdata: { "0": HALL, "5": plain, "6": { id: 6, t: 21, X: 0, Y: 90, l: 2 } } };
+    const gold = await pick("b-2", "cannon");
+    expect(gold.body.report).toMatchObject({ tier: 2, cannon: GOLD_SPURTZ_TYPE, upgraded: ["5"] });
+    expect((db.row!.buildingdata as Record<string, unknown>)["5"]).toEqual({ ...plain, t: GOLD_SPURTZ_TYPE });
+    expect((db.row!.buildingdata as Record<string, Record<string, unknown>>)["6"]!.t).toBe(21);
+
+    const black = await pick("c-3", "cannon");
+    expect(black.body.report).toMatchObject({ tier: 3, cannon: BLACK_SPURTZ_TYPE, upgraded: ["5"] });
+    expect((db.row!.buildingdata as Record<string, unknown>)["5"]).toEqual({ ...plain, t: BLACK_SPURTZ_TYPE });
+
+    // Black is the top: the cannon is refused and the clear still waits for its crystal.
+    expect(await pick("d-4", "cannon")).toMatchObject({ status: 409, body: { reason: "cannonTop" } });
+    expect((await clears.read({} as never, 2)).waiting.map((one) => one.run)).toEqual(["d-4"]);
+    expect((await pick("d-4", "crystal")).body.report).toMatchObject({ tier: 3, crystals: 1, clears: { total: 4, waiting: [] } });
   });
 });

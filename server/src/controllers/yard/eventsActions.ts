@@ -1,6 +1,7 @@
 import z from "zod";
 
 import { eventById, tierNeed, type EventDefinition } from "../../game-data/events/events.js";
+import { recordClear } from "../../services/events/eventClears.js";
 import { planGrant, type GrantedReward } from "../../services/events/grant.js";
 import { krallenStartLevel } from "../../services/events/krallenPenalty.js";
 import { krallenLevelOf } from "../../services/events/krallenReward.js";
@@ -173,6 +174,12 @@ export const eventsActions = (store: EventProgressStore, fixed?: readonly EventD
       }
 
       const plan = planGrant(save, tier.rewards, now);
+      // A clear tier (Monster Madness's goal): the clear and its prize to pick
+      // (`eventClears.ts`). Normally the takeover that reached it did this
+      // already and ticked the tier, so a Claim finds it claimed.
+      if (tier.rewards.some((reward) => reward.kind === "eventClear")) {
+        await recordClear(em, user.userid, event.id, event.kind, now);
+      }
       // The yard's prizes after it (a Korath power, Monster Madness crystals): the
       // page keeps them in its save, which a yard answer does not carry.
       const report: LadderClaimReport = {

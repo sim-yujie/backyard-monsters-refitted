@@ -1,4 +1,4 @@
-import { BLACK_SPURTZ_TYPE, SPURTZ_TYPE } from "../../config/SpurtzConfig.js";
+import { BLACK_SPURTZ_TYPE, GOLD_SPURTZ_TYPE, SPURTZ_TYPE } from "../../config/SpurtzConfig.js";
 import type { YardEventKey } from "../tribes/events/index.js";
 
 /**
@@ -18,10 +18,12 @@ import type { YardEventKey } from "../tribes/events/index.js";
  * is paid once its art is wired ({@link CARNAGE_TROPHY_TYPE}).
  *
  * Brukkarg War (Flash `BrukkargWarEvent.as`): yard k opens once 5k waves are
- * beaten ({@link BRUKWAR_WAVES_PER_YARD}). The Spurtz Cannon prizes as Flash's
- * quotas and rewards: 3 yards beaten lets the player build 1 Spurtz Cannon, 4
- * yards 2, and 5 turns them into Black Diamond Spurtz Cannons (2 allowed).
- * The cannon limits live in `config/SpurtzConfig.ts`.
+ * beaten ({@link BRUKWAR_WAVES_PER_YARD}). Prizes (owner, 30 Nov 2026): yards
+ * 1-4 pay Glimmers as Creature Carnage's yards do, {@link BRUKWAR_GLIMMERS}
+ * (PLACEHOLDER, owner to pick on the desk), and beating the 5th CLEARS the run:
+ * the player picks the Spurtz Cannon's next tier or a champion crystal
+ * (`services/events/eventClears.ts`). Flash's Spurtz Cannon prizes for 3, 4
+ * and 5 yards are gone; the cannon's tiers are `config/SpurtzConfig.ts`.
  * ═══════════════════════════════════════════════════════════════════════
  */
 
@@ -37,6 +39,9 @@ export const CARNAGE_GLIMMERS: readonly number[] = [10, 10, 15, 15, 20, 20, 25, 
 export const CARNAGE_TROPHY_TYPE: number | null = null;
 export const CARNAGE_TROPHY_RESERVED_TYPE = 240;
 
+/** Glimmers per Brukkarg War yard beaten, yards 1-4 (PLACEHOLDER, owner to pick); the 5th clears the run. */
+export const BRUKWAR_GLIMMERS: readonly number[] = [15, 20, 25, 30];
+
 /** Brukkarg War: waves to beat before each yard opens (Flash `readyToAttackNextYard`). */
 export const BRUKWAR_WAVES_PER_YARD = 5;
 
@@ -47,8 +52,11 @@ export interface YardPrize {
   readonly glimmers?: number;
   /** A decoration put in the yard's storage. */
   readonly decoration?: number;
-  /** A Spurtz Cannon reward (`config/SpurtzConfig.ts`). */
-  readonly spurtz?: 1 | 2 | 3;
+  /**
+   * Beating this many yards clears the run: one prize the player picks, the
+   * Spurtz Cannon's next tier or a champion crystal (`eventClears.ts`).
+   */
+  readonly clear?: true;
 }
 
 export interface YardEventDefinition {
@@ -86,14 +94,10 @@ export const YARD_EVENTS: readonly YardEventDefinition[] = [
   {
     key: "brukwar",
     title: "Brukkarg War",
-    text: "Hold off the Brukkarg waves, then hit back at their yards. Win Spurtz Cannons.",
+    text: "Hold off the Brukkarg waves, then hit back at their yards. Beat all 5: upgrade your Spurtz Cannon or take a crystal.",
     days: 5,
     wavesPerYard: BRUKWAR_WAVES_PER_YARD,
-    prizes: [
-      { yards: 3, spurtz: 1 },
-      { yards: 4, spurtz: 2 },
-      { yards: 5, spurtz: 3 },
-    ],
+    prizes: [...BRUKWAR_GLIMMERS.map((glimmers, index) => ({ yards: index + 1, glimmers })), { yards: 5, clear: true }],
     banner: { modern: "/events/brukwar-banner.jpg", classic: "/events/brukwar-banner-classic.jpg" },
   },
 ];
@@ -101,5 +105,5 @@ export const YARD_EVENTS: readonly YardEventDefinition[] = [
 export const yardEventByKey = (key: string): YardEventDefinition | null =>
   YARD_EVENTS.find((event) => event.key === key) ?? null;
 
-/** The building types the Spurtz prizes concern, for the tests. */
-export const SPURTZ_PRIZE_TYPES = [SPURTZ_TYPE, BLACK_SPURTZ_TYPE] as const;
+/** The building types the clear's cannon prize concerns, for the tests. */
+export const SPURTZ_PRIZE_TYPES = [SPURTZ_TYPE, GOLD_SPURTZ_TYPE, BLACK_SPURTZ_TYPE] as const;
