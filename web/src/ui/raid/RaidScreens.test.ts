@@ -1,7 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RaidResult, RaidView } from "@/api/raid";
-import { RaidYardUi, horsePicture, raidFrequencyPopup, raidResultPopup, spottedLine } from "./RaidScreens";
+import {
+  RaidYardUi,
+  frostmawRevealPopup,
+  horsePicture,
+  raidFrequencyPopup,
+  raidResultPopup,
+  spottedLine,
+} from "./RaidScreens";
 import { spokenText } from "@/ui/resourceIcon";
 
 /** The raid's screens on the own yard (issue #226 WP4), as the DOM shows them. */
@@ -265,5 +272,86 @@ describe("raid frequency popup", () => {
     expect(modal.textContent).not.toContain("ATTACK REPELLED");
     popup.close();
     expect(onAnswer).toHaveBeenCalledWith(null);
+  });
+});
+
+/** Frostmaw's frost raid (beta 10, owner 29 Nov 2026). */
+describe("a frost raid's screens", () => {
+  const ui = () => {
+    const { modal, content } = layers();
+    const actions = { onEngage: vi.fn(), onPrepare: vi.fn(), onMap: vi.fn(), notice: vi.fn() };
+    return { modal, content, view: new RaidYardUi({ modal, content, ...actions }) };
+  };
+  const frost = (over: Partial<RaidView> = {}): RaidView =>
+    raid({ tribe: "Frost", frost: true, monsters: { C6: 30, C12: 12, C11: 40, C8: 7 }, threat: 9, sides: 3, champion: { t: 6, l: 6 }, ...over });
+
+  it("the mystery: ??? for the tribe, every name, every count and +N; silhouettes; threat, sides and time as ever", () => {
+    const t = ui();
+    t.view.render({ kind: "alert", raid: frost({ mystery: true }), secondsLeft: 265 }, null);
+    const alert = t.modal.querySelector(".raid-alert")!;
+    expect(alert.classList.contains("raid-alert--mystery")).toBe(true);
+    expect(alert.querySelector(".raid-alert__tribe")!.textContent).toBe("??? Tribe");
+    const cards = [...alert.querySelectorAll(".raid-alert__monster")];
+    expect(cards).toHaveLength(4);
+    for (const card of cards) {
+      expect(card.querySelector(".raid-alert__name")!.textContent).toBe("???");
+      expect(card.querySelector(".raid-alert__count")!.textContent).toMatch(/\?\?\?$/);
+      // A black silhouette of the real monster, cut from its transparent picture.
+      expect(card.querySelector(".raid-alert__silhouette img")).not.toBeNull();
+    }
+    expect(alert.querySelector(".raid-alert__more")!.textContent).toBe("+??? more");
+    expect(alert.querySelector(".raid-alert__shaman .raid-alert__eye")).not.toBeNull();
+    expect(alert.querySelector(".raid-alert__threat")!.textContent).toBe("Threat 9?");
+    expect(alert.querySelector(".raid-alert__sides")!.textContent).toBe("3 sides");
+    expect(alert.querySelector(".raid-alert__eta")!.textContent).toBe("4:25");
+    // Nothing names Frostmaw, Krampus or a monster, in text or in a tooltip.
+    const said = `${alert.textContent} ${[...alert.querySelectorAll("[title],[alt],[aria-label]")].map((one) => `${one.getAttribute("title")} ${one.getAttribute("alt")} ${one.getAttribute("aria-label")}`).join(" ")}`;
+    for (const name of ["Frostmaw", "Krampus", "Ichi", "D.A.V.E.", "Fang", "Frost Tribe", "90 wild monsters"]) expect(said).not.toContain(name);
+    // A frost raid moves no threat.
+    expect(alert.querySelector(".raid-alert__hint")!.textContent).toBe("This raid won't change your Threat.");
+    t.view.destroy();
+  });
+
+  it("met before: Frostmaw's tribe, Krampus and the monsters by name and count", () => {
+    const t = ui();
+    t.view.render({ kind: "alert", raid: frost(), secondsLeft: 200 }, null);
+    const alert = t.modal.querySelector(".raid-alert")!;
+    expect(alert.classList.contains("raid-alert--frost")).toBe(true);
+    expect(alert.classList.contains("raid-alert--mystery")).toBe(false);
+    expect(alert.querySelector(".raid-alert__tribe")!.textContent).toBe("Frostmaw Tribe");
+    expect(alert.textContent).toContain("90 wild monsters");
+    expect(alert.querySelector(".raid-alert__champion")!.textContent).toBe("ChampionKrampusLv 6");
+    expect(alert.textContent).toContain("Project X");
+    expect(alert.querySelector(".raid-alert__silhouette")).toBeNull();
+    // The frost look of a monster that has one.
+    const pictures = [...alert.querySelectorAll<HTMLImageElement>("img.raid-alert__portrait")].map((one) => one.src);
+    expect(pictures.some((src) => src.includes("/monsters/frost/C6-portrait.jpg"))).toBe(true);
+    t.view.destroy();
+  });
+
+  it("the lock names the mystery as ???", () => {
+    const t = ui();
+    t.view.render({ kind: "locked", raid: frost({ phase: "fighting", mystery: true }) }, null);
+    expect(t.modal.textContent).toContain("The ??? Tribe is raiding your yard!");
+    t.view.destroy();
+  });
+
+  it("the reveal: the Frost Shaman, Frostmaw, a lore line, Krampus level 6, and on to the results", () => {
+    const { modal } = layers();
+    const closed = vi.fn();
+    frostmawRevealPopup(closed).mount(modal);
+    const reveal = modal.querySelector(".frostmaw-reveal")!;
+    expect(reveal.querySelector(".frostmaw-reveal__name")!.textContent).toBe("Frostmaw");
+    expect(reveal.querySelector<HTMLImageElement>(".frostmaw-reveal__picture")!.src).toContain("frostmaw-");
+    expect(reveal.querySelector(".frostmaw-reveal__lore")!.textContent!.length).toBeGreaterThan(20);
+    expect(reveal.querySelector(".frostmaw-reveal__champion")!.textContent).toBe("LeadsKrampusLv 6");
+    buttonNamed(reveal, "See battle results").click();
+    expect(closed).toHaveBeenCalled();
+  });
+
+  it("the result of a won frost raid names Frostmaw", () => {
+    const { modal } = layers();
+    raidResultPopup({ ...result(true), tribe: "Frost" }, null, () => undefined).mount(modal);
+    expect(modal.textContent).toContain("You held off Frostmaw's frost raid!");
   });
 });

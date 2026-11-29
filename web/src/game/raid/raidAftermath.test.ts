@@ -85,3 +85,42 @@ describe("runRaidAftermath", () => {
     expect(order).toEqual([]);
   });
 });
+
+/** Frostmaw's frost raid (beta 10): the reveal before the result once, the thaw after the last pop-up. */
+describe("runRaidAftermath: a frost raid", () => {
+  const frost = (reveal: boolean): RaidResult => ({ ...result(false), tribe: "Frost", ...(reveal ? { reveal: true as const } : {}) });
+
+  const frostView = (answer: RaidPreference | null) => {
+    const base = view(answer);
+    const shown: RaidAftermathView = {
+      ...base.shown,
+      reveal: vi.fn(async () => {
+        base.order.push("reveal");
+      }),
+      thaw: vi.fn(() => {
+        base.order.push("thaw");
+      }),
+    };
+    return { ...base, shown };
+  };
+
+  it("the first one: the reveal, the result, the three choices, then the yard thaws (won or lost)", async () => {
+    for (const lost of [frost(true), { ...frost(true), defended: true, shiny: 10 }]) {
+      const { shown, order } = frostView("same");
+      await runRaidAftermath({ api: { frequency: vi.fn(async () => ({ error: 0, preference: "same" as const, nextAttack: 1 })) }, view: shown }, lost);
+      expect(order).toEqual(["reveal", "result", "frequency", "thaw"]);
+    }
+  });
+
+  it("a later one: no reveal; the yard still thaws, even when the choices are closed unanswered", async () => {
+    const { shown, order } = frostView(null);
+    await runRaidAftermath({ api: { frequency: vi.fn() }, view: shown }, frost(false));
+    expect(order).toEqual(["result", "frequency", "thaw"]);
+  });
+
+  it("any other raid neither reveals nor thaws", async () => {
+    const { shown, order } = frostView("same");
+    await runRaidAftermath({ api: { frequency: vi.fn(async () => ({ error: 0, preference: "same" as const, nextAttack: 1 })) }, view: shown }, { ...result(true), reveal: true });
+    expect(order).toEqual(["result", "frequency"]);
+  });
+});

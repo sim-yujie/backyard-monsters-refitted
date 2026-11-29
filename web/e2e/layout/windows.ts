@@ -3,6 +3,8 @@ import {
   openAchievements,
   openBaiterPreview,
   openFriendsScreen,
+  openFrostAlert,
+  openFrostReveal,
   openMoveTray,
   openRaidAlert,
   openRepeatResult,
@@ -353,6 +355,30 @@ export const WINDOWS: readonly WindowCase[] = [
     closeButton: ".raid-alert__prepare",
     inSight: ".raid-alert__stats, .raid-alert__champion, .raid-alert__actions > .btn",
     open: openRaidAlert,
+  },
+  {
+    // Frostmaw's frost raid (beta 10) as a mystery at its busiest: Krampus's
+    // card and three monster cards as silhouettes, "+??? more". The pills,
+    // the champion and both answers in sight at every size.
+    id: "raid-alert-frost",
+    label: "Frost raid alert, a mystery",
+    panel: ".raid-alert--mystery",
+    items: ".raid-alert__monster",
+    tabs: false,
+    closeButton: ".raid-alert__prepare",
+    inSight: ".raid-alert__stats, .raid-alert__champion, .raid-alert__actions > .btn",
+    open: openFrostAlert,
+  },
+  {
+    // Frostmaw revealed (beta 10): the Frost Shaman, his name, a lore line,
+    // Krampus, and the button on to the results, all in sight.
+    id: "frostmaw-reveal",
+    label: "Frostmaw revealed",
+    panel: ".frostmaw-reveal",
+    items: null,
+    tabs: false,
+    inSight: ".frostmaw-reveal__name, .frostmaw-reveal__champion, .frostmaw-reveal__ok",
+    open: openFrostReveal,
   },
   {
     // The world map's "Your outpost" card (bug 73, 27 Nov 2026): a stray } in

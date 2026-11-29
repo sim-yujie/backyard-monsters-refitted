@@ -16,6 +16,26 @@ import {
   tribeTitle,
 } from "@/game/raid/raidText";
 import { raidCountdownText, type RaidBusy, type RaidStage, type RaidYardView } from "@/game/raid/raidYardFlow";
+import {
+  FROSTMAW,
+  FROSTMAW_LORE,
+  FROST_GOOD_DEFENCE,
+  FROST_THREAT_HINT,
+  MYSTERY,
+  MYSTERY_LEAD,
+  REVEAL_BUTTON,
+  REVEAL_TITLE,
+  SHAMAN_EYES,
+  championSilhouetteArt,
+  frostmawPicture,
+  isFrostRaid,
+  isMystery,
+  raidTribeTitle,
+  silhouetteArt,
+  type FrostAware,
+} from "@/game/raid/frostRaid";
+import { hasSkin } from "@/game/attack/monsterSkins";
+import { setFrostSnow } from "@/game/raid/frostSnow";
 import { TROJAN_TRIBE } from "@/game/trojan/trojanHorse";
 import { versionedArt } from "@/game/yard/retryLoad";
 import { championNameOfType } from "@/game/combat/rules";
@@ -26,6 +46,7 @@ import { formatAmount } from "@/ui/format";
 import { Popup } from "@/ui/Popup";
 import { RESOURCE_KEYS, resourceAmount } from "@/ui/resourceIcon";
 import "@/ui/styles/raid.css";
+import "@/ui/styles/frost-raid.css";
 import { showWaveResult } from "@/ui/waves/WaveScreens";
 import { artUrl } from "../../artUrl";
 
@@ -90,6 +111,44 @@ const resultPicture = (tribe: string, className: string): HTMLImageElement => {
   return image;
 };
 
+/* ── Frostmaw's mystery (beta 10) ──────────────────────────────────────── */
+
+/**
+ * A monster as a black silhouette with an icy rim (neon's direction A): its
+ * transparent picture drawn black, on a cool backlight, so the card reads as
+ * hidden on purpose, never as a picture that failed.
+ */
+const silhouette = (src: string, className: string): HTMLElement => {
+  const box = element("span", `${className} raid-alert__silhouette`);
+  const picture = element("img", "raid-alert__silhouette-picture");
+  picture.alt = "";
+  picture.decoding = "async";
+  picture.src = src;
+  box.append(picture);
+  return box;
+};
+
+/** The Frost Shaman's silhouette for the mystery's splash, his two eyes still lit. */
+const shamanSilhouette = (): HTMLElement => {
+  const box = element("span", "raid-alert__splash raid-alert__shaman");
+  // The frame is the picture's own shape, so the eyes sit on its face.
+  const frame = element("span", "raid-alert__shaman-frame");
+  const picture = element("img", "raid-alert__shaman-picture");
+  picture.src = raidTribe("Frost").splash;
+  picture.alt = "An unknown tribe";
+  picture.decoding = "async";
+  frame.append(picture);
+  for (const eye of SHAMAN_EYES) {
+    const glint = element("span", "raid-alert__eye");
+    glint.style.left = `${(eye.x * 100).toFixed(2)}%`;
+    glint.style.top = `${(eye.y * 100).toFixed(2)}%`;
+    glint.setAttribute("aria-hidden", "true");
+    frame.append(glint);
+  }
+  box.append(frame);
+  return box;
+};
+
 /* ── The alert ─────────────────────────────────────────────────────────── */
 
 export interface RaidAlertActions {
@@ -111,6 +170,10 @@ export interface RaidAlertRaid {
   readonly threat?: number;
   readonly sides?: number;
   readonly champion?: { readonly t: number; readonly l: number };
+  /** One of Frostmaw's frost raids (beta 10, `game/raid/frostRaid.ts`). */
+  readonly frost?: true;
+  /** A frost raid the player has not met Frostmaw in yet: names, counts and pictures hidden. */
+  readonly mystery?: true;
 }
 
 /** The threat pill's tier: amber up to 7, red from 8 (3 sides and Zafreetis; the champion from 10), pulsing red from 15. */
@@ -169,26 +232,37 @@ export class RaidAlert {
 
   constructor(raid: RaidAlertRaid, actions: RaidAlertActions) {
     this.raidId = raid.id;
+    // Frostmaw's frost raid (beta 10): an icy alert; the mystery hides every name and count.
+    const frost = isFrostRaid(raid);
+    const mystery = isMystery(raid);
     this.popup = new Popup({
       title: ALERT_TITLE,
-      className: raid.champion ? "raid-alert raid-alert--champion" : "raid-alert",
+      className: [
+        "raid-alert",
+        ...(raid.champion ? ["raid-alert--champion"] : []),
+        ...(frost ? ["raid-alert--frost"] : []),
+        ...(mystery ? ["raid-alert--mystery"] : []),
+      ].join(" "),
       dismissable: false,
     });
-    alarmPulse(this.popup);
+    const glow = alarmPulse(this.popup);
+    if (frost) glow.classList.add("alarm-pulse--frost");
 
     const head = element("div", "raid-alert__head");
     const words = element("div", "raid-alert__words");
     const coming = raiderCount(raid.monsters) + (raid.champion ? 1 : 0);
     words.append(
-      element("p", "raid-alert__tribe", tribeTitle(raid.tribe)),
-      element("p", "raid-alert__lead", `${coming} wild monsters are coming for your yard!`),
+      element("p", "raid-alert__tribe", raidTribeTitle(raid)),
+      element("p", "raid-alert__lead", mystery ? MYSTERY_LEAD : `${coming} wild monsters are coming for your yard!`),
     );
 
-    head.append(splash(raid.tribe, "raid-alert__splash"), words);
+    head.append(mystery ? shamanSilhouette() : splash(raid.tribe, "raid-alert__splash"), words);
 
     // Beta 10: threat, sides and the time left in one full-width row (neon r1).
     const stats = element("div", "raid-alert__stats");
     const threat = raid.threat ?? 0;
+    // A frost raid neither raises nor lowers the threat (owner, 29 Nov 2026).
+    const threatHint = frost ? FROST_THREAT_HINT : THREAT_HINT;
     if (threat > 0) {
       const pill = element("button", `raid-alert__pill raid-alert__threat raid-alert__threat--${threatTier(threat)}`);
       pill.type = "button";
@@ -197,9 +271,9 @@ export class RaidAlert {
         element("span", "", `Threat ${threat}`),
         element("span", "raid-alert__info", "?"),
       );
-      pill.title = THREAT_HINT;
+      pill.title = threatHint;
       pill.setAttribute("aria-label", `Threat ${threat}: what is this?`);
-      const hint = element("p", "raid-alert__hint", THREAT_HINT);
+      const hint = element("p", "raid-alert__hint", threatHint);
       hint.hidden = true;
       hint.id = `raid-threat-hint-${raid.id}`;
       hint.setAttribute("role", "note");
@@ -233,26 +307,39 @@ export class RaidAlert {
       const item = element("li", "raid-alert__monster raid-alert__champion");
       item.append(
         element("span", "raid-alert__tag", "Champion"),
-        championArt(t, l),
-        element("span", "raid-alert__name", championName(t)),
-        element("span", "raid-alert__count raid-alert__level", `Lv ${l}`),
+        mystery ? silhouette(championSilhouetteArt(t, l), "raid-alert__portrait raid-alert__art") : championArt(t, l),
+        element("span", "raid-alert__name", mystery ? MYSTERY : championName(t)),
+        element("span", "raid-alert__count raid-alert__level", `Lv ${mystery ? MYSTERY : l}`),
       );
-      item.title = `The tribe's champion ${championName(t)}, level ${l}, leads the raid.`;
+      item.title = mystery
+        ? "A champion leads the raid."
+        : `The tribe's champion ${championName(t)}, level ${l}, leads the raid.`;
       list.append(item);
     }
     const shown = alertMonsters(raid.monsters);
     for (const monster of shown) {
       const item = element("li", "raid-alert__monster");
+      if (mystery) {
+        item.append(
+          silhouette(silhouetteArt(monster.id), "raid-alert__portrait"),
+          element("span", "raid-alert__name", MYSTERY),
+          element("span", "raid-alert__count", `×${MYSTERY}`),
+        );
+        list.append(item);
+        continue;
+      }
       const picture = element("img", "raid-alert__portrait");
       picture.alt = "";
-      picture.src = monster.picture;
+      // An open frost raid shows each monster in its frost look where it has one.
+      const frostLook = frost && hasSkin(monster.id, "frost");
+      picture.src = frostLook ? artUrl(`/assets/monsters/frost/${monster.id}-portrait.jpg`) : monster.picture;
       picture.addEventListener("error", () => (picture.src = monster.fallback), { once: true });
       item.append(picture, element("span", "raid-alert__name", monster.name), element("span", "raid-alert__count", `×${monster.count}`));
       list.append(item);
     }
     // The types the cards leave out, so the cards add up to the headline (neon r1).
     const more = raiderCount(raid.monsters) - shown.reduce((sum, monster) => sum + monster.count, 0);
-    const moreLine = more > 0 ? element("p", "raid-alert__more", `+${more} more`) : null;
+    const moreLine = more > 0 ? element("p", "raid-alert__more", `+${mystery ? MYSTERY : more} more`) : null;
 
     const buttons = element("div", "raid-alert__actions");
     this.prepare = button("Prepare defences", "btn btn--ghost raid-alert__prepare", actions.onPrepare);
@@ -328,7 +415,7 @@ export class RaidBar {
 export class RaidLock {
   readonly element: HTMLElement;
 
-  constructor(tribe: string, onMap: () => void) {
+  constructor(raid: FrostAware, onMap: () => void) {
     this.element = element("div", "yard-attack-lock raid-lock");
     const banner = element("section", "yard-attack-lock__banner");
     banner.setAttribute("role", "alert");
@@ -338,7 +425,7 @@ export class RaidLock {
       element(
         "h2",
         "yard-attack-lock__title",
-        tribe === "wave" ? "An invasion wave is attacking your yard!" : `The ${raidTribe(tribe).name} Tribe is raiding your yard!`,
+        raid.tribe === "wave" ? "An invasion wave is attacking your yard!" : `The ${raidTribeTitle(raid)} is raiding your yard!`,
       ),
       element("p", "", "Your yard opens again when the raid is over."),
       actions,
@@ -394,7 +481,7 @@ export class RaidYardUi implements RaidYardView {
 
     if (stage.kind === "locked") {
       if (!this.lock) {
-        this.lock = new RaidLock(stage.raid.tribe, this.options.onMap);
+        this.lock = new RaidLock(stage.raid, this.options.onMap);
         this.options.modal.append(this.lock.element);
       }
     } else {
@@ -443,7 +530,7 @@ export const raidResultPopup = (result: RaidResult, repair: RaidRepairOffer | nu
   const head = element("div", "raid-result__head");
   const words = element("div", "raid-result__words");
   if (result.defended) {
-    words.append(element("p", "raid-result__lead", goodDefenceText(result.tribe)));
+    words.append(element("p", "raid-result__lead", isFrostRaid(result) ? FROST_GOOD_DEFENCE : goodDefenceText(result.tribe)));
   } else {
     words.append(element("p", "raid-result__lead", POOR_DEFENCE.line), element("p", "raid-result__advice", POOR_DEFENCE.advice));
   }
@@ -517,6 +604,48 @@ export const raidResultPopup = (result: RaidResult, repair: RaidRepairOffer | nu
 };
 
 /**
+ * Frostmaw revealed (beta 10, owner 29 Nov 2026; neon's direction A): after
+ * the player's first frost raid, won or lost, before the result. The Frost
+ * Shaman big, his name, a lore line, and that he leads Krampus at level 6;
+ * one button on to the result. Side by side on a wide screen, stacked on a
+ * phone held upright (raid.css).
+ */
+export const frostmawRevealPopup = (onClose: () => void): Popup => {
+  const popup = new Popup({ title: REVEAL_TITLE, className: "frostmaw-reveal", onClose });
+  const art = element("div", "frostmaw-reveal__art");
+  const picture = element("img", "frostmaw-reveal__picture");
+  picture.src = frostmawPicture();
+  picture.alt = `${FROSTMAW}, the Frost Shaman`;
+  picture.decoding = "async";
+  art.append(picture);
+
+  const words = element("div", "frostmaw-reveal__words");
+  const name = element("h3", "frostmaw-reveal__name", FROSTMAW);
+  words.append(
+    element("p", "frostmaw-reveal__kicker", "The Frost Shaman"),
+    name,
+    element("p", "frostmaw-reveal__lore", FROSTMAW_LORE),
+  );
+
+  // Krampus at his side: the champion's own card picture, his name and level.
+  const champion = element("div", "frostmaw-reveal__champion");
+  const icon = element("img", "frostmaw-reveal__champion-icon");
+  icon.alt = "";
+  icon.decoding = "async";
+  showPortrait(icon, championPortrait("G6", 6, "icon"));
+  const who = element("span", "frostmaw-reveal__champion-words");
+  who.append(element("span", "frostmaw-reveal__champion-lead", "Leads"), element("strong", "", championName(6)));
+  champion.append(icon, who, element("span", "frostmaw-reveal__level", "Lv 6"));
+  champion.title = `${FROSTMAW} leads ${championName(6)}, a level 6 champion.`;
+  words.append(champion);
+
+  const actions = element("div", "frostmaw-reveal__actions");
+  actions.append(button(REVEAL_BUTTON, "btn btn--primary frostmaw-reveal__ok", () => popup.close()));
+  popup.setContent(art, words, actions);
+  return popup;
+};
+
+/**
  * The frequency popup (`ai_settings_*`): the tribe's taunt and Flash's three
  * answers. Closing it keeps the last choice.
  */
@@ -566,6 +695,11 @@ export const raidAftermathView = (
   /** A totem won into storage: Build opens on it ("Place now"). */
   placeTotem?: (type: number) => void,
 ): RaidAftermathView => ({
+  reveal: () =>
+    new Promise<void>((resolve) => {
+      frostmawRevealPopup(resolve).mount(host);
+    }),
+  thaw: () => setFrostSnow(false),
   result: (result) =>
     new Promise<void>((resolve) => {
       raidResultPopup(result, repair(), resolve).mount(host);

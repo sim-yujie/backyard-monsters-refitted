@@ -3,6 +3,7 @@ import { sheetStandInUrl, sheetUrl, spriteFor } from "@/game/attack/monsterSprit
 import { raidSheetQueue, type SheetLoader } from "@/game/attack/sheetQueue";
 import type { Roster } from "@/game/combat/rules";
 import { TROJAN_ROSTER } from "@/game/trojan/trojanHorse";
+import { hasSkin, skinnedSheet, type MonsterSkin } from "@/game/attack/monsterSkins";
 
 /**
  * Fetches a raid's monster sheets while its warning is up (patch 6.4), so the
@@ -39,7 +40,7 @@ export interface RaidSheetChampion {
 }
 
 /** What a raid army's sheets come from, in order: every stand-in first, then the full copies. */
-export const raidSheetAsks = (monsters: Roster, champion?: RaidSheetChampion): RaidSheetAsk[] => {
+export const raidSheetAsks = (monsters: Roster, champion?: RaidSheetChampion, skin?: MonsterSkin): RaidSheetAsk[] => {
   const standIns: string[] = [];
   const full: string[] = [];
   const wanted: [string, number][] = Object.entries(monsters)
@@ -48,8 +49,10 @@ export const raidSheetAsks = (monsters: Roster, champion?: RaidSheetChampion): R
   // A wild champion's sheet depends on its level (beta 10).
   if (champion) wanted.push([`G${champion.t}`, champion.l]);
   for (const [id, level] of wanted) {
-    const sheet = spriteFor(id, level);
-    if (!sheet) continue;
+    const base = spriteFor(id, level);
+    if (!base) continue;
+    // A frost raid's monsters fight in their frost look where they have one (beta 10).
+    const sheet = skin && hasSkin(id, skin) ? skinnedSheet(base, skin) : base;
     const standIn = sheetStandInUrl(sheet);
     if (standIn && !standIns.includes(standIn)) standIns.push(standIn);
     const url = sheetUrl(sheet);
@@ -81,8 +84,12 @@ const fetchAll = (asks: readonly RaidSheetAsk[], load: SheetLoader): string[] =>
 };
 
 /** Starts fetching a raid army's sheets; a failure is the fight's to retry. Returns the URLs asked for. */
-export const warmRaidSheets = (monsters: Roster, load: SheetLoader = queued, champion?: RaidSheetChampion): string[] =>
-  fetchAll(raidSheetAsks(monsters, champion), load);
+export const warmRaidSheets = (
+  monsters: Roster,
+  load: SheetLoader = queued,
+  champion?: RaidSheetChampion,
+  skin?: MonsterSkin,
+): string[] => fetchAll(raidSheetAsks(monsters, champion, skin), load);
 
 /** The Trojan Horse's army as a roster, kinds in the order they come out (Object keys keep it). */
 const trojanRoster = (): Roster => Object.fromEntries(TROJAN_ROSTER.map((id) => [id, 1]));
@@ -108,6 +115,6 @@ export const raidSheetWarmer = (load: SheetLoader = queued): ((raid: RaidView | 
   return (raid) => {
     if (!raid || raid.phase !== "warning" || warmed.has(raid.id)) return;
     warmed.add(raid.id);
-    warmRaidSheets(raid.monsters ?? {}, load, raid.champion);
+    warmRaidSheets(raid.monsters ?? {}, load, raid.champion, raid.frost ? "frost" : undefined);
   };
 };

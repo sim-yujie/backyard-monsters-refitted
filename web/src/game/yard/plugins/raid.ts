@@ -2,6 +2,8 @@ import { raidApi } from "@/api/raid";
 import { repairActions } from "@/api/yardRepair";
 import { isMolochRaid } from "@/game/inferno/molochRaid";
 import { runRaidAftermath } from "@/game/raid/raidAftermath";
+import { isFrostRaid } from "@/game/raid/frostRaid";
+import { frostSnowOn, setFrostSnow } from "@/game/raid/frostSnow";
 import {
   adoptLoadedRaidResult,
   consumeRaidNote,
@@ -95,6 +97,10 @@ export const raidYardPlugin: YardPlugin = (mounts) => {
   adoptLoadedRaidResult(store.save.raidresult);
   const behind = raidResultAheadOfYard(store.save);
   const result = behind ? null : consumeRaidResult((landed) => !isMolochRaid(landed));
+  // A frost raid's yard stays snowed over through its pop-ups (beta 10); a
+  // fight that landed nothing here leaves no snow behind.
+  if (result && isFrostRaid(result)) setFrostSnow(true);
+  else if (!behind && frostSnowOn()) setFrostSnow(false);
   if (result) {
     void runRaidAftermath(
       { api: raidApi, view: raidAftermathView(overlay.modal, () => repairOffer(mounts), notice, callNextWave, (type) => mounts.scene.openBuildMenu(type)) },
