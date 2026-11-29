@@ -298,6 +298,29 @@ describe.skipIf(!enabled)("alliance progress", () => {
     await sql(`DELETE FROM bym.save WHERE saveuserid = ?`, [MEMBER]);
   });
 
+  test("a banned member is on no board: their outposts do not count and they are not a top helper (29 Nov 2026)", async () => {
+    for (let i = 0; i < 2; i++) {
+      await sql(
+        `INSERT INTO bym.save (userid, saveuserid, baseid, type, points, basevalue, createtime, name, credits, attacks,
+                               takeover_date, created_at, lastupdate_at, worldid, mapversion, mr2upgraded)
+         VALUES (?, ?, ?, 'outpost', 0, '0', 0, 'o', 0, '[]', now(), now(), now(), 'w', 2, true)`,
+        [MEMBER, MEMBER, String(BASE * 10 + 50 + i)]
+      );
+    }
+    for (let i = 0; i < 3; i++) await progress.creditDailyQuest(em(), MEMBER, NOW);
+    await progress.creditDailyQuest(em(), LEADER, NOW);
+    expect(await progress.heldOutposts(em(), ALLIANCE)).toBe(2);
+
+    await sql(`UPDATE bym."user" SET banned = true WHERE userid = ?`, [MEMBER]);
+    expect(await progress.heldOutposts(em(), ALLIANCE)).toBe(0);
+    const view = await progress.progressView(em(), ALLIANCE, AllianceType.MIDAS, NOW);
+    expect(view.top_helpers.map((h: { userid: number }) => h.userid)).toEqual([LEADER]);
+    expect(await progress.runTerritoryTally(em(), NOW)).toBeGreaterThan(0);
+    const board = await progress.territoryBoard(em(), AllianceType.MIDAS, NOW, 1000);
+    expect(board.find((r) => r.alliance_id === ALLIANCE)).toMatchObject({ month: 0, all_time: 0 });
+    await sql(`DELETE FROM bym.save WHERE saveuserid = ?`, [MEMBER]);
+  });
+
   test("an outpost defence counts once per attacker per outpost per day, only if it held, never from a mate", async () => {
     const queued = () => progress.pendingAllianceEvents(MEMBER)?.outpostDefended ?? 0;
     const start = queued();
