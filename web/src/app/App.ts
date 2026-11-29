@@ -29,7 +29,7 @@ import { withIdle } from "./idleScene";
 import { withMusic } from "./musicScene";
 import { type DisconnectReason, IdleWatch, idleDurationText, idleTimingsFor } from "@/game/presence/idleWatch";
 import { IdleWarning } from "@/ui/IdleWarning";
-import { getAuthToken, onAnswer, onRefusal, signedOutToken } from "@/api/http";
+import { authGeneration, getAuthToken, onAnswer, onRefusal, signedOutToken } from "@/api/http";
 import { fetchMaintenance } from "@/api/maintenance";
 import { MaintenanceBanner } from "@/ui/MaintenanceBanner";
 import { MaintenanceWatch } from "./maintenanceWatch";
@@ -400,7 +400,10 @@ export class App {
         protection.stop();
         botCheck.stop();
         pauseSession();
-        setSignInNotice(SIGNED_OUT_TEXT);
+        // Shown on every sign-in screen until the next sign-in: a late refusal
+        // from a request already on its way may open the screen a second time.
+        const generation = authGeneration();
+        setSignInNotice(SIGNED_OUT_TEXT, { while: () => authGeneration() === generation });
         scenes.goTo(SceneName.LOGIN);
       },
     });
