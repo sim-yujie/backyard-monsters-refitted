@@ -95,6 +95,15 @@ export interface TowerStatusState {
   readonly frozen?: boolean;
 }
 
+/** The buildings showing each tower sticker this frame, by building id ({@link TowerStatusIcons.sync}). */
+export interface TowerStatusLists {
+  readonly weakened?: readonly number[];
+  readonly slowed?: readonly number[];
+  readonly frozen?: readonly number[];
+  readonly stunned?: readonly number[];
+  readonly marked?: readonly number[];
+}
+
 /** Every effect a tower can show, left to right. */
 export const TOWER_STATUS_EFFECTS: readonly StatusEffect<TowerStatusState>[] = [
   { id: "weakened", label: "Weakened", stacks: (t) => (t.weakened ? 1 : 0) },
@@ -316,16 +325,16 @@ export class TowerStatusIcons {
   }
 
   /**
-   * Shows the stickers of the towers in `weakened`, `slowed` or `frozen` and
-   * the buildings in `stunned` or `marked`; hides every other row.
+   * Shows the stickers of the buildings each list names (`weakened`, frost's
+   * `slowed` and `frozen`, the abilities' `stunned` and `marked`); hides every
+   * other row. A list left out is empty.
    */
-  sync(
-    weakened: readonly number[],
-    slowed: readonly number[] = [],
-    frozen: readonly number[] = [],
-    stunned: readonly number[] = [],
-    marked: readonly number[] = [],
-  ): void {
+  sync(lists: TowerStatusLists): void {
+    const weakened = lists.weakened ?? [];
+    const slowed = lists.slowed ?? [];
+    const frozen = lists.frozen ?? [];
+    const stunned = lists.stunned ?? [];
+    const marked = lists.marked ?? [];
     const weak = new Set(weakened);
     const slow = new Set(slowed);
     const ice = new Set(frozen);

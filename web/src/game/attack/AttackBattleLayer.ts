@@ -1363,13 +1363,13 @@ export class AttackBattleLayer {
     // "similar to Fomor's 'mist'"), with no mark on the towers it blinds;
     // a tower his blow froze wears the ice cube and an icy tint till it thaws.
     const frozen = battle.frozenTowers?.() ?? [];
-    this.towerStatus.sync(
-      battle.weakenedTowers(),
-      battle.chilledTowers?.() ?? [],
+    this.towerStatus.sync({
+      weakened: battle.weakenedTowers(),
+      slowed: battle.chilledTowers?.() ?? [],
       frozen,
-      marks?.stunned ?? [],
-      marks?.marked ?? [],
-    );
+      stunned: marks?.stunned ?? [],
+      marked: marks?.marked ?? [],
+    });
     this.syncFrozenTowers(frozen);
     if (this.frostBake) {
       for (const view of this.views.values()) {

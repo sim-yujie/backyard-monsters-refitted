@@ -6991,8 +6991,9 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
 
   /**
    * A taunted tower's aim: the Gorgo that pounded at it, while the hold
-   * lasts and he lives, can be hit and stands in its range. Otherwise it goes
-   * back to what it was shooting before the pound, and aims as it would if
+   * lasts and he lives, can be hit and stands in its sight ({@link sightOf},
+   * cut inside Krampus's aura, as {@link liveTargets} keeps it). Otherwise it
+   * goes back to what it was shooting before the pound, and aims as it would if
    * that is gone or out of reach; a tower would keep him to the end of its
    * range else, a tower holding on to what it shoots (`BTOWER.as:171-229`).
    * The hold is over once its time is up.
@@ -7006,7 +7007,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       gorgo.gone ||
       !gorgo.targetable ||
       !canHit(scan.flags, gorgo.flags) ||
-      !towerHolds(gorgo, tower.building, tower.range)
+      !towerHolds(gorgo, tower.building, sightOf(tower))
     ) {
       if (tower.targets.length === 1 && tower.targets[0] === tower.tauntBy) {
         tower.targets = tower.tauntPrev.slice();
