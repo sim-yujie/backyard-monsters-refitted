@@ -4,7 +4,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventReward, EventsActions, EventsApi, EventView, Mr2WelcomeStatus } from "@/api/events";
-import { notePumpkins } from "@/game/events/pumpkinHunt";
+import { noteHuntCount, notePumpkins, PRESENT_HUNT_KIND, TURKEY_HUNT_KIND } from "@/game/events/pumpkinHunt";
 import { resetWeekend, setWeekend, setWeekendCheckin, type WeekendCheckin, type WeekendRun } from "@/game/weekend";
 import { Notices } from "@/ui/maproom/Notices";
 import type { YardMounts } from "../yardPlugins";
@@ -137,6 +137,54 @@ describe("Events: a pumpkin that reaches a ladder tier", () => {
     expect(claim?.textContent).toBe("Claim");
     expect(scrolled).toContain(claim);
     expect(readyNotice(notices)).toBeNull();
+  });
+});
+
+/** The Christmas presents' and Thanksgiving turkeys' ladders, as the pumpkins' (B10-12). */
+const huntOf = (kind: "christmas" | "thanksgiving", counter: number): EventView => ({
+  ...hunt(counter),
+  id: `${kind}-2026`,
+  title: kind === "christmas" ? "Christmas" : "Thanksgiving",
+  kind,
+  ladder: { ...hunt(counter).ladder!, label: kind === "christmas" ? "Presents found" : "Turkeys caught" },
+});
+
+describe("Events: a present or a turkey picked in its yard hunt (B10-12)", () => {
+  it("a present raises the badge and the open window's count at once", async () => {
+    const { door, mounts, content } = await setup([huntOf("christmas", 8)]);
+    const badge = mounts.dock.element.querySelector<HTMLElement>(".events-badge")!;
+    expect(badge.hidden).toBe(true);
+    door.toggle();
+    expect(content.querySelector("button[data-claim]")).toBeNull();
+
+    noteHuntCount(PRESENT_HUNT_KIND, 10);
+    expect(badge.hidden).toBe(false);
+    expect(badge.textContent).toBe("1");
+    expect(content.querySelector(".events-calendar__count")?.textContent).toBe("10 / 25");
+    expect(content.querySelector("button[data-claim]")).not.toBeNull();
+  });
+
+  it("a present that reaches a tier shows its Claim notice, with the present", async () => {
+    const { notices } = await setup([huntOf("christmas", 9)]);
+    noteHuntCount(PRESENT_HUNT_KIND, 10);
+    const line = readyNotice(notices);
+    expect(line?.getAttribute("aria-label")).toBe("10 presents: 10 Shiny to claim in Events");
+    expect(line?.querySelector(".events-ready__present")).not.toBeNull();
+    expect(line?.querySelector(".events-reward--shiny")).not.toBeNull();
+    expect(claimButton(notices)).toBeDefined();
+  });
+
+  it("a turkey moves the turkey ladder alone, never the pumpkins'", async () => {
+    const { mounts, notices } = await setup([hunt(9), huntOf("thanksgiving", 9)]);
+    noteHuntCount(TURKEY_HUNT_KIND, 10);
+    expect(readyNotice(notices)?.getAttribute("aria-label")).toBe("10 turkeys: 10 Shiny to claim in Events");
+    expect(mounts.dock.element.querySelector(".events-badge")?.textContent).toBe("1");
+
+    // The pumpkin ladder still stands at 9: a pumpkin's own count opens its tier.
+    notices.clear("events-ready");
+    notePumpkins(10);
+    expect(readyNotice(notices)?.getAttribute("aria-label")).toBe("10 pumpkins: 10 Shiny to claim in Events");
+    expect(mounts.dock.element.querySelector(".events-badge")?.textContent).toBe("2");
   });
 });
 
