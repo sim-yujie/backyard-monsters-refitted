@@ -33,9 +33,9 @@
  * stamped, and the battle is exactly today's.
  *
  * A champion's row may change ({@link CHAMPION_HABITS}): the version then goes
- * up and the old row stays in {@link OLDER_ROWS}, so a log, a Repeat plan or
- * an attack session stamped with the old version reads its `h` by the row it
- * was fought with ({@link habitsVersionOf}).
+ * up and the old row stays in {@link OLDER_ROWS}, so a log or an attack
+ * session stamped with the old version reads its `h` by the row it was
+ * fought with ({@link habitsVersionOf}).
  *
  * Krallen has no habits for now (owner, 10 Nov): she keeps today's brain.
  *
