@@ -10,7 +10,8 @@ import { settings } from "./settings";
  * (the `android-chromium` project in playwright.config.ts), on the screens
  * where it failed, with both of the build's preview cards: a plain outpost
  * with one kind housed, and the busiest one. No sign-in: the cards open from
- * the build's preview over the first screen.
+ * the build's preview over the sign-in screen, once it is up (see
+ * `waitForSignInScreen`).
  *
  * Every foot button must be the top element at its centre, and a real tap
  * there must reach it.
@@ -28,6 +29,19 @@ const SCREENS: readonly (readonly [number, number])[] = [
 ];
 
 const KINDS = ["few", "busy"] as const;
+
+/**
+ * Waits until the game shows its sign-in screen. Every scene change empties
+ * the overlay (`SceneManager.exitCurrent` clears every layer), and a fresh
+ * page changes scene twice: into the boot screen, then on a later frame to
+ * the sign-in screen. The card preview's hook is often ready before either,
+ * so a card opened then was wiped and never seen (flaky, 30 Nov 2026). The
+ * sign-in screen's wrapper goes in straight after the last clear, so once it
+ * is there the card stays.
+ */
+const waitForSignInScreen = async (page: Page): Promise<void> => {
+  await page.locator(".overlay__layer .scene-centre--login").waitFor({ timeout: 60_000 });
+};
 
 /** Opens the preview card of `kind`, its pictures loaded and its opening done. */
 const openCard = async (page: Page, kind: (typeof KINDS)[number]): Promise<void> => {
@@ -98,6 +112,7 @@ for (const [width, height] of SCREENS) {
       await page.waitForFunction(() => typeof (globalThis as Record<string, unknown>)["__yardCardPreview"] === "function", null, {
         timeout: 60_000,
       });
+      await waitForSignInScreen(page);
       const problems: string[] = [];
       for (const kind of KINDS) {
         await openCard(page, kind);
