@@ -1,0 +1,355 @@
+/*
+ * The Champion Arena (LOCAL TEST GAME ONLY, `?arena=1`, owner 30 Nov 2026):
+ * the Monster Baiter's Arena tab (`web/src/ui/yard/ArenaView.ts`) and the bar
+ * its fight ends with (`web/src/ui/attack/BaiterSummary.ts` `ArenaEndBar`).
+ * Imported only by ArenaView.ts, which a production build drops whole, so
+ * none of this reaches the live game. Every value comes from tokens.css.
+ */
+
+.arena {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Attacker, VS, Defender side by side; a phone stacks them. */
+.arena__sides {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-3);
+}
+
+.arena__vs {
+  align-self: center;
+  font-size: var(--text-lg, 18px);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--colour-text-muted);
+}
+
+.arena-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius-md);
+  background: var(--colour-surface-base);
+}
+
+.arena-side--attacker {
+  border-top: 3px solid var(--colour-danger);
+}
+
+.arena-side--defender {
+  border-top: 3px solid var(--colour-info);
+}
+
+.arena-side__head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: 0 var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.arena-side__title {
+  font-size: var(--text-md);
+}
+
+.arena-side__hint {
+  font-size: var(--text-xs);
+  color: var(--colour-text-muted);
+}
+
+/* The six champions as pictures with their names. */
+.arena-side__chips {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.arena-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 64px;
+  padding: var(--space-1) 2px;
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--colour-text);
+  cursor: pointer;
+}
+
+.arena-chip:focus-visible,
+.arena-seg__choice:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* The picked champion as plain as the picked number (neon, 30 Nov 2026):
+   a filled plate and a thick edge; the others stay quiet. */
+.arena-chip--picked {
+  border-color: var(--colour-accent);
+  background: color-mix(in srgb, var(--colour-accent) 34%, transparent);
+  box-shadow: inset 0 0 0 2px var(--colour-accent);
+  font-weight: 700;
+}
+
+.arena-chip:not(.arena-chip--picked) .arena-chip__picture {
+  opacity: 0.7;
+}
+
+.arena-chip__picture {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  font-weight: 700;
+}
+
+.arena-chip__picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.arena-chip__name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Level and Unlocks: a caption, then one button per number. */
+.arena-side__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.arena-side__row[hidden] {
+  display: none;
+}
+
+.arena-side__caption {
+  flex: 0 0 4.5em;
+  font-size: var(--text-xs);
+  color: var(--colour-text-muted);
+}
+
+.arena-seg {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 2px;
+  min-width: 0;
+}
+
+.arena-seg__choice {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: var(--control-height-compact);
+  padding: 0 var(--space-1);
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--colour-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.arena-seg__choice--picked {
+  border-color: var(--colour-accent);
+  background: var(--colour-accent);
+  color: var(--colour-accent-text);
+}
+
+.arena-side__none,
+.arena-side__abilities {
+  margin: 0;
+  font-size: var(--text-xs);
+}
+
+.arena-side__none {
+  color: var(--colour-text-muted);
+}
+
+.arena-side__none[hidden] {
+  display: none;
+}
+
+.arena-side__abilities {
+  min-height: 1.4em;
+  font-weight: 700;
+  color: var(--colour-accent);
+}
+
+.arena-side__abilities[hidden] {
+  display: none;
+}
+
+.arena-side__abilities--none {
+  font-weight: 400;
+  color: var(--colour-text-muted);
+}
+
+/* Start fight always in reach (neon, round 2): the foot stays at the bottom
+   of the tab while the picks scroll under it on a short screen. */
+.arena__foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding-bottom: var(--space-2);
+  background: var(--skin-fill, var(--colour-surface-base));
+  box-shadow: 0 -10px 12px -10px rgb(0 0 0 / 55%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--colour-border-subtle);
+}
+
+.arena__empty {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.arena__empty-box {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--colour-accent);
+}
+
+.arena__empty-text {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--text-sm);
+}
+
+.arena__empty-hint {
+  font-size: var(--text-xs);
+  color: var(--colour-text-muted);
+}
+
+.arena__gate[hidden] {
+  display: none;
+}
+
+.arena__start {
+  min-height: 44px;
+  padding-inline: var(--space-5);
+  font-size: var(--text-md);
+}
+
+/* The fight is over: the way on, at the top of the dock on every screen. */
+.arena-end {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--colour-accent);
+  border-radius: var(--radius-md);
+  background: var(--colour-surface-raised);
+  box-shadow: var(--shadow-panel);
+}
+
+.arena-end .btn {
+  flex: 1 1 auto;
+  min-height: 44px;
+}
+
+/* An arena fight's dock: the champion alone, no empty monster list, meter
+   or Fill all, and once it is dropped no "pick monsters" hint. */
+.arena-fight .attack-army__meter,
+.arena-fight .attack-army__actions,
+.arena-fight .attack-army__rows,
+.arena-fight--started .attack-army__hint {
+  display: none;
+}
+
+/* Over: only the way on and the line under it; the army panel has nothing left to offer. */
+.arena-fight--over .attack-army {
+  display: none;
+}
+
+/* Five tabs on a phone (the four and Arena): smaller words, so each fits its plate. */
+@media (max-width: 620px) {
+  .baiter__tabs--arena > .baiter__tab {
+    padding: 0 4px;
+    font-size: 9px;
+    text-align: center;
+  }
+}
+
+/* A phone, upright or on its side: three champions a row, so each name fits. */
+@media (max-width: 620px), (max-height: 500px) {
+  .arena-side__chips {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-height: 500px) {
+  .arena-chip {
+    flex-direction: row;
+    justify-content: center;
+    gap: var(--space-1);
+    min-height: 44px;
+  }
+
+  .arena-chip__picture {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+@media (max-width: 620px) {
+  /* Level and Unlocks captions above their buttons, the buttons the full width. */
+  .arena-side__row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+  }
+
+  .arena-side__caption {
+    flex: none;
+  }
+
+  .arena__sides {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .arena__vs {
+    justify-self: center;
+    line-height: 1;
+  }
+
+  .arena__foot,
+  .arena__actions {
+    width: 100%;
+  }
+
+  .arena__actions .btn {
+    flex: 1 1 0;
+  }
+
+  .arena-seg__choice {
+    min-height: 44px;
+  }
+}

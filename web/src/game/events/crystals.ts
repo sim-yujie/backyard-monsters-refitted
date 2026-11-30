@@ -1,4 +1,4 @@
-import type { ChampionAbilityId } from "@/game/combat/rules";
+import { hasFireball, hasFlame, hasQuake, powerForAbilities, type ChampionAbilityId } from "@/game/combat/rules";
 
 /**
  * Monster Madness crystals on the page (owner's grilling, 27 Nov 2026): a
@@ -170,6 +170,23 @@ export const CHAMPION_ABILITIES: Readonly<Record<number, readonly AbilityInfo[]>
     { id: "breathOfFire", name: "Breath of Fire", line: "Shoots fireballs at flyers.", fromLevel: ABILITY_LEVELS[1]! },
     { id: "fistsOfDoom", name: "Fists of Doom", line: "Every few swings a quake hits all around him.", fromLevel: ABILITY_LEVELS[2]! },
   ],
+};
+
+/**
+ * The names of the abilities champion type `t` fights with at `level` with
+ * `unlocks` of its three unlocked, in unlock order. Gorgo's, Drull's and
+ * Fomor's work at any level once unlocked; Korath's Breath of Fire and Fists
+ * of Doom still wait for his level 4 and 5 (Flash's gates, `champions.ts`).
+ * None for a champion without crystal abilities.
+ */
+export const abilitiesInFight = (t: number, level: number, unlocks: number): string[] => {
+  const list = CHAMPION_ABILITIES[t];
+  if (!list) return [];
+  const count = Math.min(Math.max(Math.floor(unlocks) || 0, 0), ABILITIES_PER_CHAMPION);
+  if (t !== KORATH_TYPE) return list.slice(0, count).map((ability) => ability.name);
+  const power = powerForAbilities("G4", count);
+  const on = [hasFlame("G4", power), hasFireball("G4", level, power), hasQuake("G4", level, power)];
+  return list.filter((_, index) => on[index]).map((ability) => ability.name);
 };
 
 /** The champion's id in the fight rules, `G1`..`G4`. */
