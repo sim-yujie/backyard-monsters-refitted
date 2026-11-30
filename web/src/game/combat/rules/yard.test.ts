@@ -106,8 +106,8 @@ describe("the building class table", () => {
 describe("footprints", () => {
   it("matches the server's table for every non-decoration type", () => {
     const server = serverFootprints();
-    // The 51 Flash types and this project's Observatory, 150.
-    expect(server.size).toBe(52);
+    // The 51 Flash types and this project's Observatory, 150, and Gold Spurtz Cannon, 151.
+    expect(server.size).toBe(53);
     const disagreements: string[] = [];
     for (const [type, size] of server) {
       const held = footprintOf(type);
