@@ -43,7 +43,8 @@ import { consumeRaidRun, raidSpawnsUntil, raidTarget, type RaidRun } from "@/gam
 import { MOLOCH_RAID_TITLE, MOLOCH_RAIDERS } from "@/game/inferno/emergenceText";
 import { isMolochRaid } from "@/game/inferno/molochRaid";
 import { backToInferno } from "@/game/inferno/tribeReturn";
-import { tribeTitle } from "@/game/raid/raidText";
+import { raidTribeTitle } from "@/game/raid/frostRaid";
+import { setFrostSnow } from "@/game/raid/frostSnow";
 import { Camera } from "@/game/Camera";
 import { fixedWorkSource } from "@/game/yard/buildingWork";
 import { setOwnYardTarget, type OwnYardTarget } from "@/game/yard/ownYards";
@@ -513,6 +514,12 @@ export class AttackScene implements Scene {
     // The defender's harvesters, hatcheries and the rest animate only while
     // working (#255).
     this.renderer.setWork(fixedWorkSource(response));
+    // Frostmaw's frost raid (beta 10): the snow sweeps in over the yard as
+    // the fight opens, and stays for the yard after it (`frostSnow.ts`).
+    if (this.raidRun?.raid.frost) {
+      this.renderer.setFrostSnow(true, "sweep");
+      setFrostSnow(true);
+    }
     this.renderer.show(yard);
     // An attacker never sees a trap until it fires (`BTRAP.as:33-43`, #66);
     // the battle layer reveals each one as the engine reports it going off.
@@ -790,7 +797,7 @@ export class AttackScene implements Scene {
             ? MOLOCH_RAID_TITLE
             : this.raidRun.wave
               ? this.raidRun.wave.title
-              : `${tribeTitle(this.raidRun.raid.tribe)} raid`
+              : `${raidTribeTitle(this.raidRun.raid)} raid`
           : "Wild monster raid"
         : isDefenceWatch(this.watchRun)
           ? `Defence replay: ${this.watchRun.defence.attacker.name}`

@@ -611,6 +611,49 @@ export const openRaidAlert = async (page: Page): Promise<boolean> => {
   return true;
 };
 
+/**
+ * Frostmaw's frost raid alert (beta 10) as a mystery at its busiest, from the
+ * build's preview (`__raidAlert(0, 0, "mystery")`): Threat 14, 4 sides,
+ * Krampus's card and three monster cards as silhouettes, "+??? more". Closed
+ * by `closeAll` the way it opened.
+ */
+export const openFrostAlert = async (page: Page): Promise<boolean> => {
+  const opened = await page.evaluate(() => {
+    const open = (globalThis as Record<string, unknown>)["__raidAlert"];
+    if (typeof open !== "function") return false;
+    const shut = (open as (champion: number, level: number, frost: string) => unknown)(0, 0, "mystery");
+    (globalThis as Record<string, unknown>)["__repeatSheetClose"] = shut;
+    return typeof shut === "function";
+  });
+  if (!opened) return false;
+  await page.locator(".overlay__layer .raid-alert--mystery").first().waitFor({ timeout: 10_000 });
+  await page
+    .waitForFunction(() => [...document.querySelectorAll(".overlay__layer .raid-alert img")].every((image) => (image as HTMLImageElement).complete), null, {
+      timeout: 10_000,
+    })
+    .catch(() => undefined);
+  return true;
+};
+
+/** Frostmaw revealed (beta 10), from the build's preview (`__frostReveal`); it has its own close button. */
+export const openFrostReveal = async (page: Page): Promise<boolean> => {
+  const opened = await page.evaluate(() => {
+    const open = (globalThis as Record<string, unknown>)["__frostReveal"];
+    if (typeof open !== "function") return false;
+    const shut = (open as () => unknown)();
+    (globalThis as Record<string, unknown>)["__repeatSheetClose"] = shut;
+    return typeof shut === "function";
+  });
+  if (!opened) return false;
+  await page.locator(".overlay__layer .frostmaw-reveal").first().waitFor({ timeout: 10_000 });
+  await page
+    .waitForFunction(() => [...document.querySelectorAll(".overlay__layer .frostmaw-reveal img")].every((image) => (image as HTMLImageElement).complete), null, {
+      timeout: 10_000,
+    })
+    .catch(() => undefined);
+  return true;
+};
+
 export const openMoveTray = async (page: Page, state: "in" | "out"): Promise<boolean> => {
   const opened = await page.evaluate(async (which) => {
     const open = (globalThis as Record<string, unknown>)["__transferPreview"];

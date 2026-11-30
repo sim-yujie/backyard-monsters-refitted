@@ -180,6 +180,8 @@ describe("ArmyPanel rows", () => {
     expect(monsterName("C999")).toBe("C999");
     expect(championName(5)).toBe("Krallen");
     expect(championName(3)).toBe("Fomor");
+    // Krampus is wild, out of the ownable table, and still has his name (B10-29).
+    expect(championName(6)).toBe("Krampus");
     expect(championName(9)).toBe("G9");
   });
 

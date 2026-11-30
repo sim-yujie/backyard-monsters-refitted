@@ -194,8 +194,12 @@ export const modText = (mods: NumberMods | undefined): { text: string; colour: n
   return null;
 };
 
-/** The champions that stomp: a long reach in the stats, no projectile in Flash. */
-const STOMPING_CHAMPIONS: ReadonlySet<string> = new Set(["G1", "G2", "G4", "G5"]);
+/**
+ * The champions that stomp: a long reach in the stats, no projectile in Flash.
+ * Krampus (G6) punches too; his Ice Shards at a flyer are drawn on their own
+ * (`AttackBattleLayer.onHit`, B10-11).
+ */
+const STOMPING_CHAMPIONS: ReadonlySet<string> = new Set(["G1", "G2", "G4", "G5", "G6"]);
 
 /**
  * How a shot is drawn. `fireball` is everyone's but these four: D.A.V.E.'s

@@ -25,6 +25,8 @@ export const DRULL_ID = "G2";
 export const FOMOR_ID = "G3";
 export const KORATH_ID = "G4";
 export const KRALLEN_ID = "G5";
+/** Krampus, the frost tribe's champion: wild (`wildChampions.ts`), an enemy this Christmas. */
+export const KRAMPUS_ID = "G6";
 
 /** Krallen clamps her power level to 2 before anything reads it (`Krallen.as:15`, `:25`). */
 export const KRALLEN_MAX_POWER_LEVEL = 2;
@@ -68,10 +70,18 @@ export const MELEE_BUILDING_REACH = 10;
  * The melee champions, which hit a building from beside it rather than from
  * their stat `range` (patch 7.10, owner 19 Nov 2026, after player arC's
  * report that Gorgo hit his Town Hall from about four tiles off): Gorgo,
- * Drull, Korath and Krallen. Their range stays theirs against monsters
- * (`fight`, the cage) and for Korath's quake. Fomor, ranged, keeps his.
+ * Drull, Korath and Krallen, and Krampus (beta 10, B10-11), who punches and
+ * stomps as Korath does. Their range stays theirs against monsters (`fight`,
+ * the cage), for Korath's quake and Krampus's Ice Shards and Blizzard Stomp.
+ * Fomor, ranged, keeps his.
  */
-export const MELEE_REACH_CHAMPIONS: readonly string[] = [GORGO_ID, DRULL_ID, KORATH_ID, KRALLEN_ID];
+export const MELEE_REACH_CHAMPIONS: readonly string[] = [
+  GORGO_ID,
+  DRULL_ID,
+  KORATH_ID,
+  KRALLEN_ID,
+  KRAMPUS_ID,
+];
 
 /**
  * The share of its stat range from which a ranged monster or Fomor reaches a
@@ -307,8 +317,6 @@ export const LOOT_AURA_FRAMES = 50;
 
 /* ── Krampus's frost aura (beta 10, frost tribe) ─────────────────────────── */
 
-/** Krampus, the frost tribe's champion: wild (`wildChampions.ts`), an enemy this Christmas. */
-export const KRAMPUS_ID = "G6";
 
 /**
  * The frost aura looks around every 30 ticks, as Fomor's enrage does
