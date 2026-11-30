@@ -7,11 +7,14 @@ import { krallenAuraUntilOf, krallenLevelOf } from "./krallenReward.js";
 import { onMapRoom2 } from "./mr2Welcome.js";
 import { readChampions } from "../yard/champion.js";
 import { KRALLEN_TYPE } from "../../game-data/events/eventRewards.js";
+import { metFrostmaw } from "../raids/raidSchedule.js";
 
 /**
  * What an event needs to know of a player, read off their main yard: whether
- * they may take part (`EventDefinition.requires`) and their Krallen's level
- * for the Krallen Hunt's reward line. Pure.
+ * they may take part (`EventDefinition.requires`), their Krallen's level
+ * for the Krallen Hunt's reward line, and whether they have met Frostmaw
+ * (the Christmas card's lore box). Pure: the route has the save loaded
+ * already, so none of this costs a query.
  */
 
 export interface EventPlayer {
@@ -25,6 +28,8 @@ export interface EventPlayer {
   readonly mapRoom2: boolean;
   /** When Krallen's loot aura runs out (unix s), 0 or absent for none. */
   readonly krallenAuraUntil?: number;
+  /** Whether Frostmaw's first frost raid has landed on the player (`aiattacks.frostmaw`); absent: not met. */
+  readonly frostmawMet?: boolean;
 }
 
 /** The slice of a main save this reads. */
@@ -34,6 +39,7 @@ export interface EventPlayerSave {
   champion?: unknown;
   mr2upgraded?: boolean | null;
   mapversion?: number | null;
+  aiattacks?: unknown;
 }
 
 export const eventPlayerOf = (
@@ -47,6 +53,7 @@ export const eventPlayerOf = (
   krallenAuraUntil: krallenAuraUntilOf(
     readChampions(save?.champion).find((one) => Math.trunc(Number(one.t)) === KRALLEN_TYPE)
   ),
+  frostmawMet: metFrostmaw(save?.aiattacks),
 });
 
 /** Why the player cannot take part, in the page's words, or null when they can. */

@@ -31,6 +31,7 @@ import { centreWindow, type CentreWindow } from "@/ui/centreWindow";
 import { Panel } from "@/ui/Panel";
 import { resourceIcon, RESOURCE_KEYS } from "@/ui/resourceIcon";
 import { eventsArt } from "./eventsArt";
+import { frostmawLoreBox } from "./frostmawLore";
 import { mr2WelcomeCard, paintWelcomeReward, paintWelcomeTimeline, welcomeDaysText, welcomeStartsText } from "./mr2WelcomeCard";
 import { tickCheckin, WEEKEND_ICON, weekendAmount, weekendCheckinBlock } from "./weekendUi";
 import "./events.css";
@@ -715,6 +716,8 @@ export class EventsPanel {
     const trackHead = card.querySelector(".events-ladder--track > .events-calendar__head");
     if (trackHead) trackHead.after(extra);
     else card.append(extra);
+    // Frostmaw's lore, last on the card, for a player he has raided only (the server says so).
+    if (event.frostmaw) card.append(frostmawLoreBox());
     return card;
   }
 

@@ -147,6 +147,13 @@ export interface EventDefinition {
    * absent. Added to the rewards by {@link withEventCoins}.
    */
   readonly coins?: EventCoins;
+  /**
+   * The card tells Frostmaw's lore (beta 10, owner 30 Nov 2026), and only to a
+   * player one of his frost raids has landed on, so the raids stay a surprise
+   * to everyone else (`EventView.frostmaw`). Neither `text` nor
+   * `upcomingText` may name him or Krampus.
+   */
+  readonly frostmawLore?: boolean;
 }
 
 /**
@@ -604,6 +611,7 @@ export const EVENTS: readonly EventDefinition[] = [
     calendar: CHRISTMAS_2026_CALENDAR,
     ladder: { label: "Presents found", tiers: CHRISTMAS_2026_LADDER },
     coins: CHRISTMAS_2026_COINS,
+    frostmawLore: true,
   },
 ].map(withEventCoins);
 

@@ -4,6 +4,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import type { EventView } from "@/api/events";
+import { setClassicLook } from "@/game/classicLook";
 import { shortDate } from "@/game/events/eventsModel";
 import type { WeekendRun } from "@/game/weekend";
 import {
@@ -88,6 +89,56 @@ describe("EventsPanel", () => {
     band?.querySelector("img")?.dispatchEvent(new Event("error"));
     expect(cards[1]?.querySelector(".events-card__banner")).toBeNull();
     panel.close();
+  });
+
+  describe("Frostmaw's lore box on the Christmas card (owner, 30 Nov 2026)", () => {
+    const christmas = (over: Partial<EventView> = {}) =>
+      event({ id: "christmas-2026", kind: "christmas", title: "Christmas", text: "Open a gift each day.", ...over });
+
+    it("draws nothing for a player Frostmaw has not raided, and names neither him nor Krampus", () => {
+      const { panel } = mounted();
+      panel.render(list([christmas(), event()]));
+      expect(panel.element.querySelector(".events-frostmaw")).toBeNull();
+      expect(panel.element.textContent).not.toMatch(/frostmaw|krampus/i);
+      panel.close();
+    });
+
+    it("draws one box, last on the Christmas card, for a player he has raided", () => {
+      const { panel } = mounted();
+      panel.render(list([christmas({ frostmaw: true }), event()]));
+      const boxes = panel.element.querySelectorAll(".events-frostmaw");
+      expect(boxes).toHaveLength(1);
+      const card = panel.element.querySelector<HTMLElement>('[data-event="christmas-2026"]')!;
+      const box = card.querySelector(".events-frostmaw")!;
+      expect(card.lastElementChild).toBe(box);
+      expect(box.querySelector(".events-frostmaw__title")?.textContent).toBe("Frostmaw");
+      expect(box.querySelector(".events-frostmaw__body")?.textContent).toBe(
+        "Old as the first snowfall, he sends his frozen tribe to any yard that burns too warm. Your yard is on his list now.",
+      );
+      expect(box.querySelector(".events-frostmaw__champion")?.textContent).toBe("ChampionKrampusLv 6");
+      panel.close();
+    });
+
+    it("shows his portrait in the look's own painting, as the reveal does", () => {
+      const portrait = (classic: boolean) => {
+        setClassicLook(classic);
+        const { panel } = mounted();
+        panel.render(list([christmas({ frostmaw: true })]));
+        const src = panel.element.querySelector(".events-frostmaw__portrait")?.getAttribute("src");
+        panel.close();
+        return src;
+      };
+      try {
+        expect(portrait(false)).toBe("/tribes/frostmaw-modern.webp");
+        expect(portrait(true)).toBe("/tribes/frostmaw-classic.webp");
+      } finally {
+        setClassicLook(false);
+      }
+    });
+
+    it("sits after the prize track on the Christmas card (its CSS order)", () => {
+      expect(eventsCss).toMatch(/\.events-card--christmas > \.events-frostmaw \{\s*order: 3;/);
+    });
   });
 
   it("claims today's day from the button, which names the reward", () => {

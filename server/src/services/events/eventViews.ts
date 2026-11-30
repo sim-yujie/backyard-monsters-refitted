@@ -62,6 +62,12 @@ export interface EventView {
     minimum: number;
     penalty: { from: number; to: number } | null;
   } | null;
+  /**
+   * Frostmaw's lore box on this card (`EventDefinition.frostmawLore`): sent
+   * only to a player his frost raid has landed on, on the card (not before
+   * the start); absent for everyone else.
+   */
+  frostmaw?: true;
 }
 
 /** An amount for the page's sentences: "60 million", "2.5 million", "25,000". */
@@ -145,6 +151,7 @@ export const eventView = (
           penalty: penaltyOf(progress),
         }
       : null,
+    ...(event.frostmawLore && player.frostmawMet && status !== "upcoming" ? { frostmaw: true as const } : {}),
   };
 };
 

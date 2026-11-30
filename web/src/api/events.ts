@@ -111,6 +111,12 @@ export interface EventView {
     minimum?: number;
     penalty?: { from: number; to: number } | null;
   } | null;
+  /**
+   * Frostmaw's lore box on this card (the Christmas card, beta 10): sent only
+   * to a player one of his frost raids has landed on, so the raids stay a
+   * surprise to everyone else; absent otherwise (`ui/events/frostmawLore.ts`).
+   */
+  frostmaw?: true;
 }
 
 export interface EventsBody extends ApiEnvelope {

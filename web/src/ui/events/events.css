@@ -290,6 +290,195 @@
   background-image: linear-gradient(180deg, #f2c14e 0 4px, #a8741a 4px 5px, transparent 5px);
 }
 
+/*
+ * Christmas: Frostmaw's lore box (`frostmawLore.ts`), for a player he has
+ * raided only. A keepsake of the reveal (frost-raid.css): its ice-blue name,
+ * a frost mist behind his portrait and a small Krampus chip, at half its
+ * volume (1px rim, no glow). Last on the card, after the prize track, so the
+ * day's Claim never moves down on a phone (neon r0, direction A).
+ */
+.events-card--christmas > .events-frostmaw {
+  order: 3;
+}
+
+.events-frostmaw {
+  --fm-bg: linear-gradient(135deg, rgb(29 50 71 / 82%), rgb(19 34 50 / 78%));
+  --fm-border: rgb(127 220 255 / 36%);
+  --fm-rim: inset 0 1px 0 rgb(150 232 255 / 16%);
+  --fm-mist: radial-gradient(closest-side at 50% 56%, rgb(150 232 255 / 34%) 0%, rgb(60 150 215 / 12%) 62%, rgb(20 60 100 / 0%) 100%);
+  --fm-art-shadow: drop-shadow(0 3px 3px rgb(0 0 0 / 50%));
+  --fm-title: #c4f4ff;
+  --fm-title-shadow: 0 0 6px rgb(92 225 255 / 35%), 0 1px 0 #0b2236;
+  --fm-body: var(--colour-text-secondary);
+  --fm-champ-bg: rgb(10 18 28 / 48%);
+  --fm-champ-border: rgb(224 179 48 / 50%);
+  --fm-champ-icon-bg: radial-gradient(circle at 50% 50%, #c9ad66 0%, #8c733c 70%, #5f4c26 100%);
+  --fm-champ-lead: #fbbf24;
+  --fm-champ-name: var(--colour-text-strong);
+  --fm-champ-level-bg: #3a2a10;
+  --fm-champ-level-ink: #ffd76a;
+
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--fm-border);
+  border-radius: var(--radius-md);
+  background: var(--fm-bg);
+  box-shadow: var(--fm-rim);
+}
+
+/* Classic: a pale glacier wash on the cream parchment, deep blue ink. */
+:root[data-skin="flash"] .events-frostmaw {
+  --fm-bg: linear-gradient(135deg, #eaf6fc, #d7ebf5);
+  --fm-border: rgb(30 120 180 / 42%);
+  --fm-rim: inset 0 1px 0 rgb(255 255 255 / 65%);
+  --fm-mist: radial-gradient(closest-side at 50% 56%, rgb(255 255 255 / 80%) 0%, rgb(165 215 240 / 28%) 65%, rgb(165 215 240 / 0%) 100%);
+  --fm-art-shadow: drop-shadow(0 2px 2px rgb(15 45 70 / 28%));
+  --fm-title: #0d5a8c;
+  --fm-title-shadow: none;
+  --fm-body: #1c3b52;
+  --fm-champ-bg: rgb(255 245 209 / 75%);
+  --fm-champ-border: rgb(182 136 36 / 55%);
+  --fm-champ-icon-bg: radial-gradient(circle at 50% 50%, #fff5d1 0%, #edd17e 80%, #dcba58 100%);
+  --fm-champ-lead: #6b3f00;
+  --fm-champ-name: #2c1a04;
+  --fm-champ-level-bg: #4a3210;
+  --fm-champ-level-ink: #ffe28a;
+}
+
+.events-frostmaw__art {
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  background: var(--fm-mist);
+}
+
+/* A fixed height, so the two looks' portraits (371 and 385 wide) sit the same. */
+.events-frostmaw__portrait {
+  display: block;
+  width: auto;
+  height: 76px;
+  max-width: 68px;
+  object-fit: contain;
+  filter: var(--fm-art-shadow);
+}
+
+.events-frostmaw__words {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.events-frostmaw__title {
+  margin: 0;
+  color: var(--fm-title);
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: var(--display-weight);
+  letter-spacing: var(--display-tracking);
+  line-height: var(--leading-tight);
+  text-shadow: var(--fm-title-shadow);
+}
+
+.events-frostmaw__body {
+  margin: 0;
+  max-width: 58ch;
+  color: var(--fm-body);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  text-wrap: pretty;
+}
+
+/* Krampus at his side: one slim row, not the reveal's full champion card. */
+.events-frostmaw__champion {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin: 2px 0 0;
+  padding: 2px 6px 2px 3px;
+  border: 1px solid var(--fm-champ-border);
+  border-radius: var(--radius-sm);
+  background: var(--fm-champ-bg);
+  line-height: 1.1;
+}
+
+.events-frostmaw__champion-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 1px;
+  border-radius: 4px;
+  background: var(--fm-champ-icon-bg);
+  object-fit: contain;
+}
+
+.events-frostmaw__champion-lead {
+  color: var(--fm-champ-lead);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.events-frostmaw__champion-name {
+  color: var(--fm-champ-name);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+.events-frostmaw__champion-level {
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--fm-champ-level-bg);
+  color: var(--fm-champ-level-ink);
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+@media (max-width: 620px) {
+  .events-frostmaw {
+    padding: 10px;
+  }
+
+  .events-frostmaw__portrait {
+    height: 72px;
+    max-width: 62px;
+  }
+
+  .events-frostmaw__body {
+    font-size: var(--text-xs);
+    line-height: 1.4;
+  }
+
+  .events-frostmaw__champion-icon {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+@media (min-width: 620.02px) and (min-height: 500.02px) {
+  .events-frostmaw {
+    gap: var(--space-3);
+    padding: 10px 14px;
+  }
+
+  .events-frostmaw__portrait {
+    height: 88px;
+    max-width: 78px;
+  }
+
+  .events-frostmaw__title {
+    font-size: var(--text-lg);
+  }
+}
+
 .events-card__banner-image {
   display: block;
   width: 100%;

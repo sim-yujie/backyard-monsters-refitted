@@ -198,6 +198,14 @@ const readFrostmaw = (value: unknown): FrostmawFlag | undefined => {
 };
 
 /**
+ * Whether the player has met Frostmaw, read off the stored `aiattacks` alone
+ * (no other part of the schedule parsed): the Events page's Christmas card
+ * tells his lore only to a player he has raided (owner, 30 Nov 2026).
+ */
+export const metFrostmaw = (aiattacks: unknown): boolean =>
+  isObject(aiattacks) && readFrostmaw(aiattacks.frostmaw) !== undefined;
+
+/**
  * Reads `aiattacks` as it is stored, in any shape: null, `{}`, a Flash-era
  * `_history` (numbers or numeric strings, Flash's `queued` raid, its debug
  * values) or this module's own. Never throws. Flash's `queued` is dropped

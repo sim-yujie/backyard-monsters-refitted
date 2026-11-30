@@ -194,6 +194,49 @@ describe("GET /bm/events after a hunt ends", () => {
   });
 });
 
+describe("GET /bm/events: Frostmaw's lore on the Christmas card (owner, 30 Nov 2026)", () => {
+  const forced = process.env.EVENTS_FORCE_ON;
+  beforeEach(() => delete process.env.EVENTS_FORCE_ON);
+  afterEach(() => {
+    if (forced === undefined) delete process.env.EVENTS_FORCE_ON;
+    else process.env.EVENTS_FORCE_ON = forced;
+  });
+  const em = { execute: async () => [] } as never;
+  const save = { buildingdata: { "0": { id: 0, t: 14, l: 6 } }, tutorialstage: 205, champion: [] };
+  const player = (aiattacks: unknown) => ({ userid: 4, save: { ...save, aiattacks } }) as unknown as User;
+  const MET = { recent: [], frostmaw: { at: Date.UTC(2026, 11, 20) / 1000, raidId: "frost-1" } };
+  const christmas = EVENTS.find((event) => event.id === "christmas-2026")!;
+  const ON = Date.parse(christmas.startsAt) / 1000 + 60;
+  const BEFORE = Date.parse(christmas.startsAt) / 1000 - 3 * DAY;
+  const views = async (aiattacks: unknown, now: number) => (await eventsAnswer(em, memoryProgressStore(), player(aiattacks), now)).events;
+
+  test("a player Frostmaw has raided gets the box on the Christmas card, and on no other", async () => {
+    const shown = await views(MET, ON);
+    expect(shown.find((view) => view.id === "christmas-2026")?.frostmaw).toBe(true);
+    expect(shown.filter((view) => view.frostmaw).map((view) => view.id)).toEqual(["christmas-2026"]);
+  });
+
+  test("anyone else gets no key at all: no hint the frost raids exist", async () => {
+    for (const aiattacks of [null, {}, { recent: [] }, { frostmaw: { raidId: "frost-1" } }, { frostmaw: true }]) {
+      const shown = await views(aiattacks, ON);
+      expect(shown.length).toBeGreaterThan(0);
+      for (const view of shown) expect("frostmaw" in view).toBe(false);
+    }
+  });
+
+  test("not on Christmas while it is still coming up", async () => {
+    const upcoming = (await views(MET, BEFORE)).find((view) => view.id === "christmas-2026");
+    expect(upcoming?.status).toBe("upcoming");
+    expect(upcoming && "frostmaw" in upcoming).toBe(false);
+  });
+
+  test("Christmas's own words never name Frostmaw or Krampus, before or after its start", () => {
+    for (const words of [christmas.text, christmas.upcomingText ?? ""]) {
+      expect(words).not.toMatch(/frostmaw|krampus/i);
+    }
+  });
+});
+
 describe("POST /bm/whatsnew/seen body", () => {
   test("takes a release name, nothing else", () => {
     expect(WhatsNewSeenSchema.parse({ version: "2.0.0-beta.4" })).toEqual({ version: "2.0.0-beta.4" });
