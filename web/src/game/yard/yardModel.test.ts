@@ -308,6 +308,9 @@ describe("damage", () => {
     expect(outpost.buildings[0]!.maxHp).toBe(maxHp(21, 5, "outpost"));
     const plain = yardWith({ "2": { X: 0, Y: 0, t: 21, id: 2, cB: 600, cL: 600 } }, { type: "outpost" });
     expect(plain.buildings[0]!.maxHp).toBe(maxHp(21, 1, "outpost"));
+    // A plain build on the main yard reads level 1's health, as before.
+    const main = yardWith({ "2": { X: 0, Y: 0, t: 21, id: 2, cB: 600, cL: 600 } }, { type: "main" });
+    expect(main.buildings[0]!.maxHp).toBe(maxHp(21, 1, "main"));
   });
 
   it("maps a condition to the art state the Flash client would render", () => {
