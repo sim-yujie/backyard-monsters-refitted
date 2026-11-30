@@ -90,6 +90,9 @@ const cannonTag = (offer: CannonOffer): string =>
 const cannonLine = (offer: CannonOffer): string =>
   offer.placed ? `Upgrades your level ${offer.placed.level} cannon where it stands.` : "Build it free: Build → Defensive.";
 
+/** Look B's Take for the cannon, short enough for a phone: "Take cannon", "Take Gold", "Take Black". */
+const takeCannonWords = (tier: number): string => (tier === 2 ? "Take Gold" : tier === 3 ? "Take Black" : "Take cannon");
+
 /** "Gold Spurtz Cannon" as a tile says it: "Gold Spurtz". */
 const shortName = (name: string): string => name.replace(/ Cannon$/, "");
 
@@ -159,7 +162,7 @@ export const openClearPick = (options: ClearPickOptions): Popup => {
     const cannon = el("div", "clear-pick__card clear-pick__card--cannon");
     cannon.append(
       cannonArt(offer.nextType!, "clear-pick__art"),
-      el("strong", "clear-pick__name", offer.nextName!),
+      el("strong", "clear-pick__name", shortName(offer.nextName!)),
       el("span", "clear-pick__tag", cannonTag(offer)),
       take(offer.placed ? "Upgrade" : "Unlock", "cannon"),
     );
@@ -196,7 +199,7 @@ export const openClearPick = (options: ClearPickOptions): Popup => {
           other.setAttribute("aria-pressed", String(other === one));
         }
         readout.textContent = prize === "cannon" ? cannonLine(offer) : crystalLine(options.crystals);
-        go.textContent = prize === "cannon" ? `Take ${shortName(offer.nextName!)}` : "Take crystal";
+        go.textContent = prize === "cannon" ? takeCannonWords(offer.next!) : "Take crystal";
         go.disabled = false;
       });
       buttons.push(one);

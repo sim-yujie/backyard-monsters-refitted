@@ -336,7 +336,9 @@ export class EventsDoor {
     const forWave = !atClaim && waveMarkDue(this.now);
     if (forWave) snoozeWaveMark(this.now);
     this.scrollToWave = forWave;
-    this.scrollToClaim = atClaim || (!forWave && window.matchMedia?.(COMPUTER_QUERY).matches !== true);
+    // A clear's prize waiting: the page stays at the top, where its strip is.
+    const pickWaits = waitingClears().length > 0;
+    this.scrollToClaim = atClaim || (!forWave && !pickWaits && window.matchMedia?.(COMPUTER_QUERY).matches !== true);
     // refresh, not only render: the swords mark goes once the page is open.
     this.refresh();
     // A clear's prize waiting: its pick, each time the page opens (owner, 30 Nov 2026).

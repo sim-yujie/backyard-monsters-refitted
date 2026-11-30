@@ -73,7 +73,7 @@ describe("the pick pop-up", () => {
     const { container, onPick } = open("A");
     expect(container.querySelectorAll(".clear-pick__card")).toHaveLength(2);
     expect(container.textContent).toContain("Brukkarg War cleared");
-    expect(container.textContent).toContain("Gold Spurtz Cannon");
+    expect(container.textContent).toContain("Gold Spurtz");
     expect(container.textContent).toContain("Lv 3 · same spot");
     buttonNamed(container, "Upgrade").click();
     await vi.waitFor(() => expect(container.textContent).toContain("kept its spot"));
