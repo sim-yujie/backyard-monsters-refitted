@@ -143,6 +143,8 @@ export class CrystalAbilities {
   private readonly status: HTMLElement;
   private busy = false;
   private picked: { t: number; index: number } | null = null;
+  /** The ability being unlocked: its slot stays grey while its pop-up is up (neon r1). */
+  private holding: { t: number; index: number } | null = null;
   /** The ability just unlocked, whose slot turns from grey to colour on the next render. */
   private fresh: { t: number; index: number } | null = null;
 
@@ -206,8 +208,11 @@ export class CrystalAbilities {
       const state = index < count ? "unlocked" : index === count && owned ? "next" : "locked";
       const slot = el("button", `crystal-slot crystal-slot--${state}`);
       slot.type = "button";
-      // Grey until unlocked, then in colour (owner, 30 Nov 2026): the next one too is still grey.
-      slot.append(abilityIcon(ability, "crystal-slot__icon", state !== "unlocked"), el("span", "crystal-slot__name", ability.name));
+      // Grey until unlocked, then in colour (owner, 30 Nov 2026): the next one too is still grey, and
+      // the one being unlocked until its pop-up closes, when it turns ({@link spend}).
+      const holding = state === "unlocked" && this.holding?.t === t && this.holding.index === index;
+      slot.append(abilityIcon(ability, "crystal-slot__icon", state !== "unlocked" || holding), el("span", "crystal-slot__name", ability.name));
+      if (holding) slot.classList.add("crystal-slot--holding");
       if (state === "unlocked" && this.fresh?.t === t && this.fresh.index === index) slot.classList.add("crystal-slot--fresh");
       if (state === "next" && crystals > 0 && owned && !waitsForLevel(ability, owned)) {
         slot.classList.add("crystal-slot--ready");
@@ -313,8 +318,10 @@ export class CrystalAbilities {
       // The ability the server unlocked, from its count, not the row as it was clicked.
       const unlocked = Math.max(0, result.report.abilities - 1);
       this.picked = { t, index: unlocked };
-      // When its pop-up closes, the slot itself turns from grey to his colour.
+      // Grey behind the pop-up; when it closes, the slot itself turns from grey to his colour.
+      this.holding = { t, index: unlocked };
       showAbilityUnlocked(container, t, unlocked, owned, () => {
+        this.holding = null;
         this.fresh = { t, index: unlocked };
         this.render();
       });

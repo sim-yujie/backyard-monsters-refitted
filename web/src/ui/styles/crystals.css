@@ -36,8 +36,9 @@
 }
 
 .champion-tab__view-crystal {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
+  filter: brightness(1.15) drop-shadow(0 0 2px rgb(255 255 255 / 40%));
   margin-left: var(--space-1);
 }
 
@@ -169,7 +170,8 @@
   justify-content: center;
   gap: 2px;
   min-height: 60px;
-  padding: var(--space-1);
+  /* Room above the gem for the level pill and the Next badge (neon r1). */
+  padding: 14px var(--space-1) var(--space-1);
   border: 2px solid var(--colour-border);
   border-radius: var(--radius-sm);
   background: var(--colour-surface-control);
@@ -200,14 +202,25 @@
 }
 
 .crystal-slot--unlocked {
-  border-color: rgb(var(--crystal-shade) / 90%);
-  background: rgb(var(--crystal-shade) / 16%);
-  box-shadow: 0 0 8px rgb(var(--crystal-shade) / 45%);
+  border-color: rgb(var(--crystal-shade));
+  background: rgb(var(--crystal-shade) / 22%);
+  box-shadow: 0 0 10px rgb(var(--crystal-shade) / 55%);
   color: var(--colour-text-strong);
 }
 
 .crystal-slot--unlocked .crystal-slot__icon {
   filter: drop-shadow(0 0 3px rgb(var(--crystal-shade) / 85%));
+}
+
+/* The one being unlocked, while its pop-up is up: still grey, as before (neon r1). */
+.crystal-slot--holding {
+  border-color: var(--colour-border);
+  background: var(--colour-surface-control);
+  box-shadow: none;
+}
+
+.crystal-slot--holding .crystal-slot__icon {
+  filter: none;
 }
 
 /* The one just unlocked, once its pop-up closes: grey to colour, and a flash of his colour. */
@@ -222,7 +235,7 @@
 @keyframes crystal-slot-flash {
   0% { box-shadow: 0 0 0 rgb(var(--crystal-shade) / 0%); }
   45% { box-shadow: 0 0 18px 4px rgb(var(--crystal-shade) / 80%); }
-  100% { box-shadow: 0 0 8px rgb(var(--crystal-shade) / 45%); }
+  100% { box-shadow: 0 0 10px rgb(var(--crystal-shade) / 55%); }
 }
 
 @keyframes crystal-slot-colour {
@@ -242,10 +255,11 @@
   border-color: var(--colour-border-strong);
 }
 
+/* Ready to unlock: a muted gold dashed frame, no glow, so it never reads as a
+ * champion's colour (neon r1, 30 Nov 2026; it was the old pink crystal's magenta). */
 .crystal-slot--ready {
-  border-style: solid;
-  border-color: #e05ad8;
-  box-shadow: 0 0 10px rgb(224 90 216 / 45%);
+  border-style: dashed;
+  border-color: #c9a24a;
 }
 
 .crystal-slot--locked {
@@ -253,13 +267,11 @@
 }
 
 /* A locked slot's gem is its own dull dark stone (`<name>.locked.webp`), so the icon is not faded here. */
-.crystal-slot--ready .crystal-slot__icon {
-  filter: drop-shadow(0 0 3px rgb(224 90 216 / 85%));
-}
 
+/* The picked slot: a neutral ring clear of the frame, never a champion's colour (neon r1). */
 .crystal-slot[aria-pressed="true"] {
-  outline: 2px solid var(--colour-accent);
-  outline-offset: 1px;
+  outline: 2px solid rgb(255 255 255 / 85%);
+  outline-offset: 2px;
 }
 
 
@@ -292,10 +304,12 @@
   white-space: nowrap;
 }
 
+/* The still crystal in buttons: 24 px and lifted a little, as the dark glass muddies when small (neon r1). */
 .crystal-row__unlock-icon,
 .crystal-dialog__button-icon {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
+  filter: brightness(1.15) drop-shadow(0 0 2px rgb(255 255 255 / 40%));
 }
 
 .crystal-row__done {
@@ -495,13 +509,13 @@
 }
 
 .crystal-embed--still .crystal-embed__glow {
-  opacity: 0.55;
+  opacity: 0.85;
   animation: none;
 }
 
 @keyframes crystal-embed-fly {
-  0% { opacity: 0; transform: translate(-70%, -95%) scale(1.25); }
-  12%, 45% { opacity: 1; transform: translate(-70%, -95%) scale(1.25); }
+  0% { opacity: 0; transform: translateY(-115%) scale(1.15); }
+  12%, 45% { opacity: 1; transform: translateY(-115%) scale(1.15); }
   74% { opacity: 1; transform: none; }
   86%, 100% { opacity: 0; transform: scale(0.35); }
 }
@@ -519,7 +533,7 @@
 @keyframes crystal-embed-glow {
   0%, 70% { opacity: 0; }
   82% { opacity: 1; }
-  100% { opacity: 0.55; }
+  100% { opacity: 0.85; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -537,7 +551,7 @@
   }
 
   .crystal-embed__glow {
-    opacity: 0.55;
+    opacity: 0.85;
   }
 }
 
@@ -664,8 +678,8 @@
   transform: translateX(-50%);
   padding: 0 6px;
   border-radius: var(--radius-pill);
-  background: #e05ad8;
-  color: #fff;
+  background: #c9a24a;
+  color: #2a1a04;
   font-size: 10px;
   line-height: 15px;
 }
@@ -683,8 +697,8 @@
 }
 
 :root[data-skin="flash"] .crystal-slot--unlocked {
-  border-color: rgb(var(--crystal-shade) / 90%);
-  background: rgb(var(--crystal-shade) / 14%);
+  border-color: rgb(var(--crystal-shade));
+  background: rgb(var(--crystal-shade) / 18%);
   color: #3a2400;
 }
 

@@ -155,10 +155,14 @@ describe("the Abilities view", () => {
     expect(embed.style.getPropertyValue("--crystal-shade")).toBe("40 86 226");
     expect(embed.querySelector(".crystal-embed__grey")?.getAttribute("src")).toMatch(/ground-slam\.locked\.webp$/);
     expect(embed.querySelector(".crystal-embed__lit")?.getAttribute("src")).toMatch(/ground-slam\.webp$/);
-    // Closing it turns the slot itself from grey to colour, once.
+    // Behind it the slot stays grey; closing it turns the slot from grey to colour, once.
     expect(document.querySelector(".crystal-slot--fresh")).toBeNull();
+    const holding = document.querySelector(".crystal-slot--holding");
+    expect(holding?.querySelector(".crystal-slot__icon")?.getAttribute("src")).toMatch(/ground-slam\.locked\.webp$/);
     document.querySelector<HTMLButtonElement>(".crystal-dialog--unlocked .btn--primary")!.click();
     expect(document.querySelectorAll(".crystal-slot--fresh")).toHaveLength(1);
+    expect(document.querySelector(".crystal-slot--holding")).toBeNull();
+    expect(document.querySelector(".crystal-slot--fresh .crystal-slot__icon")?.getAttribute("src")).toMatch(/ground-slam\.webp$/);
   });
 
   const spent = (abilities: number) =>
