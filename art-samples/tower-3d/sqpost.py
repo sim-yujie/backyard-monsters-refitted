@@ -28,7 +28,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import aim_fields  # noqa: E402
 
-ASSETS = Path("D:/Coding/BYMR/backyard-monsters-refitted/server/public/assets/buildings")   # read only: the painted tiers
+ASSETS = HERE.parents[1] / "server" / "public" / "assets" / "buildings"   # read only: the painted tiers (this worktree)
 GROUND = (0.0, 37.5)                   # square3d.GROUND
 BODY_G = (320, 430)                    # square3d.BODY_CANVAS's ground pixel
 # per tower: the painted folder, the painted turret rows (buildingArtTiers.ts: body x, y; strip x, y, w, h, cells), the
