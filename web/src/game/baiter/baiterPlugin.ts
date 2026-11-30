@@ -53,6 +53,10 @@ const BAITER_NOTE_MS = 10_000;
  * battle, no Goals token, and the recorded report at the end.
  */
 
+/** How often the arena looks for a fallen champion, and how long the fall plays before the fight stops. */
+const ARENA_CHECK_MS = 250;
+const ARENA_STOP_MS = 2500;
+
 /** Close enough to make out one tower: the attack screen's opening zoom. */
 const TOWER_ZOOM = 0.9;
 
@@ -245,7 +249,24 @@ export const createBaiterPlugin = (
     check();
   };
 
+  // The arena's duel is over once a champion falls: the fight stops a moment
+  // later (the fall plays out), rather than the winner hitting the Town Hall
+  // until the clock runs out.
+  let arenaChecked = 0;
+  let arenaStop: number | null = null;
+  const watchArena = (state: AttackSessionState): void => {
+    if (!arena || replay || arenaStop !== null || state.phase !== "running") return;
+    const now = Date.now();
+    if (now - arenaChecked < ARENA_CHECK_MS) return;
+    arenaChecked = now;
+    const caged = session.battle()?.state().defenderChampions ?? [];
+    const fallen =
+      Object.values(state.championsHp).some((hp) => hp <= 0) || caged.some((one) => one.hp <= 0);
+    if (fallen) arenaStop = window.setTimeout(() => session.retreat(), ARENA_STOP_MS);
+  };
+
   const unsubscribe = session.subscribe((state) => {
+    watchArena(state);
     startRecord();
     watchChampions(state);
     dock.update(state);
@@ -256,6 +277,7 @@ export const createBaiterPlugin = (
   return () => {
     unsubscribe();
     if (waiting !== null) window.clearTimeout(waiting);
+    if (arenaStop !== null) window.clearTimeout(arenaStop);
     dock.destroy();
     report?.close();
     arenaEnd?.destroy();

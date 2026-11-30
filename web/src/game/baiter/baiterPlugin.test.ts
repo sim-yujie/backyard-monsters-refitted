@@ -320,6 +320,38 @@ describe("a Baiter test", () => {
       expect(session.battle()!.creeps().some((creep) => creep.monsterId === "G6" && !creep.friendly)).toBe(true);
     });
 
+    it("stops a moment after a champion falls: the duel is over", () => {
+      vi.useFakeTimers();
+      try {
+        // A fully fed level 6 Gorgo against a level 1 Krallen in the cage: she
+        // falls, and he would hit the (level 10) Town Hall until the clock ran out.
+        const base = arenaRun({
+          attacker: { t: 1, l: 6, unlocks: 3 },
+          defender: { t: 5, l: 1, unlocks: 0 },
+          emptyYard: true,
+        });
+        const buildings = base.save.buildingdata as Record<string, Record<string, number>>;
+        const save = { ...base.save, buildingdata: { ...buildings, "1": { ...buildings["1"], l: 10 } } };
+        const run = { ...base, save } as BaiterRun;
+        const session = arenaSession(run);
+        mount(run, session);
+        tapAt(canvas, OPEN);
+        let fellAt = -1;
+        for (let frame = 0; frame < 4 * 200 && session.state().phase !== "ended"; frame += 1) {
+          session.advance(0.25);
+          vi.advanceTimersByTime(250);
+          if (fellAt < 0 && session.battle()!.state().defenderChampions[0]!.hp <= 0) fellAt = frame;
+        }
+        expect(fellAt).toBeGreaterThanOrEqual(0);
+        expect(session.state().championsHp[1]).toBeGreaterThan(0);
+        expect(session.state().phase).toBe("ended");
+        expect(session.state().endReason).toBe("retreat");
+        expect(dock.querySelector(".arena-end")).not.toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it("ends with no report, no Goals record and nothing kept: only Fight again, Change fighters, Back", () => {
       const recorder = vi.fn(() => spyRecorder());
       const run = arenaRun();

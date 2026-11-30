@@ -1256,10 +1256,13 @@ export class YardScene implements Scene {
       this.tellPresence();
       // What the screen the player came from asked for, on the own yard only.
       if (store) this.applyIntent(consumeYardIntent());
-      // Dev only: `?baiterView=invite` opens the Baiter window on a friend tab, for pictures and checks.
+      // Dev only: `?baiterView=invite` opens the Baiter window on a friend tab, for pictures and checks
+      // (`?arena=1&baiterView=arena`: on the local test game's Champion Arena).
       if (import.meta.env.DEV && store?.kind === "main") {
         const view = new URLSearchParams(window.location.search).get("baiterView");
-        if (view === "army" || view === "invite" || view === "invitedMe" || view === "results") this.openBaiterView(view);
+        if (view === "army" || view === "invite" || view === "invitedMe" || view === "results" || view === "arena") {
+          this.openBaiterView(view);
+        }
       }
       if (store?.kind === "outpost") this.arriveAtOutpost(store, context);
       // A friend's help landing while the player is here refreshes the yard (#374).
