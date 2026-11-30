@@ -867,8 +867,11 @@ export class EventsPanel {
     crystal.alt = "";
     art.append(gameIcon("gift", { size: 32, decorative: true, className: "events-clear-strip__gift" }), crystal);
     const words = el("span", "events-clear-strip__words");
-    words.append(el("strong", "events-clear-strip__title", "Event prize"), el("span", "events-clear-strip__sub", "Cannon or crystal"));
-    if (waiting > 1) words.append(el("span", "events-clear-strip__count", `×${waiting}`));
+    // "Event prize ×2" on one line, what it is under it on a phone (neon r2).
+    const line = el("span", "events-clear-strip__line");
+    line.append(el("strong", "events-clear-strip__title", "Event prize"));
+    if (waiting > 1) line.append(el("span", "events-clear-strip__count", `×${waiting}`));
+    words.append(line, el("span", "events-clear-strip__sub", "Cannon or crystal"));
     const pick = el("button", "btn btn--primary events-clear-strip__pick", "Pick ›");
     pick.type = "button";
     pick.addEventListener("click", () => this.options.onOpenClearPick?.());

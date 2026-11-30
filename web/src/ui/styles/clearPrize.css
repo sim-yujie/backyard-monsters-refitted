@@ -175,11 +175,10 @@
   color: #b4c2cf;
 }
 
+/* A pill in the tag line ("MAX · Lv 5"). */
 .clear-pick__badge {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  padding: 1px 6px;
+  display: inline-block;
+  padding: 1px 5px;
   border-radius: 999px;
   background: #1c242c;
   color: #e8eef3;
@@ -197,6 +196,12 @@
 
 .clear-pick__tag {
   white-space: nowrap;
+}
+
+/* The Events window under the prize hides while it is open, at every size: one
+   title, one X (neon r1, r2). The prize is on the modal layer, Events on the content layer. */
+:root:has(.clear-pick) .events-panel {
+  visibility: hidden;
 }
 
 /* The prize sits over a darker scrim than other windows: it is the one thing to answer. */
@@ -317,6 +322,12 @@
   font-size: var(--text-sm);
 }
 
+.events-clear-strip__line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .events-clear-strip__count {
   padding: 0 8px;
   border-radius: 999px;
@@ -366,6 +377,7 @@
 }
 
 :root[data-skin="flash"] .clear-pick__count,
+:root[data-skin="flash"] .clear-pick__badge,
 :root[data-skin="flash"] .events-clear-strip__count {
   background: #8a5a12;
   color: #fff8e6;
@@ -403,9 +415,17 @@
 /* ── A phone upright: the three cards stay side by side, smaller ── */
 
 @media (max-width: 620px) {
-  /* The Events window under the prize hides while it is open: one title, one X (neon r1). */
-  .overlay__layer:has(.clear-pick) .events-panel {
-    visibility: hidden;
+  /* The line under the cards keeps its height when it grows to two lines (neon r2). */
+  .clear-pick__readout {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+  }
+
+  /* The card's picture already shows the step; "Lv 5" alone fits. */
+  .clear-pick__tag-lead {
+    display: none;
   }
 
   .clear-pick__jump {

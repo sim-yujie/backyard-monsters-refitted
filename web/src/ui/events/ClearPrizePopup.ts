@@ -89,7 +89,9 @@ export interface PrizeCard {
   readonly art: (className: string) => HTMLElement;
   readonly name: string;
   readonly tag: string;
-  /** A corner badge on a card that cannot be picked ("MAX" on a Black cannon). */
+  /** Words before the tag a phone leaves out ("Upgrade · "): its picture shows the step. */
+  readonly tagLead?: string;
+  /** A pill before the tag on a card that cannot be picked ("MAX" on a Black cannon). */
   readonly badge?: string;
   /** The one line under the cards when it is chosen. */
   readonly line: string;
@@ -125,7 +127,8 @@ const cannonCardOf = (card: CannonCard, index: number): PrizeCard => {
           return jump;
         },
         name: shortName(SPURTZ_TIER_NAMES[card.to - 1]!),
-        tag: card.building ? `Upgrade\u00a0· Lv\u00a0${card.building.level}` : "Upgrade\u00a0· not built",
+        tag: card.building ? `Lv\u00a0${card.building.level}` : "not built",
+        tagLead: "Upgrade\u00a0· ",
         line: card.building
           ? `Your ${tierWord(card.from).toLowerCase()} Lv ${card.building.level} cannon turns ${tierWord(card.to)} where it stands.`
           : `Your ${tierWord(card.from).toLowerCase()} cannon turns ${tierWord(card.to)} before you build it.`,
@@ -139,7 +142,7 @@ const cannonCardOf = (card: CannonCard, index: number): PrizeCard => {
         label,
         art: (className) => cannonArt(spurtzTypeForTier(3)!, className),
         name: "Black Spurtz",
-        tag: card.building ? `Max\u00a0· Lv\u00a0${card.building.level}` : "Max tier",
+        tag: card.building ? `Lv\u00a0${card.building.level}` : "Top tier",
         badge: "MAX",
         line: "",
       };
@@ -226,14 +229,18 @@ export const openClearPick = (options: ClearPickOptions): Popup => {
     tile.type = "button";
     tile.disabled = card.disabled;
     tile.setAttribute("aria-pressed", "false");
-    tile.setAttribute("aria-label", `${card.label}: ${card.name}, ${card.tag}`);
-    if (card.badge) tile.append(el("span", "clear-pick__badge", card.badge));
+    tile.setAttribute("aria-label", `${card.label}: ${card.name}, ${card.tagLead ?? ""}${card.tag}`);
     tile.append(
       el("span", "clear-pick__label", card.label),
       card.art(card.prize === "crystal" ? "clear-pick__crystal" : "clear-pick__art"),
       el("strong", "clear-pick__name", card.name),
-      el("span", "clear-pick__tag", card.tag),
     );
+    const tag = el("span", "clear-pick__tag");
+    // "MAX" as a pill in the tag line, clear of the "Cannon 1" label (neon r2).
+    if (card.badge) tag.append(el("span", "clear-pick__badge", card.badge), " ");
+    if (card.tagLead) tag.append(el("span", "clear-pick__tag-lead", card.tagLead));
+    tag.append(card.tag);
+    tile.append(tag);
     tile.addEventListener("click", () => {
       if (busy || card.disabled) return;
       chosen = card;
