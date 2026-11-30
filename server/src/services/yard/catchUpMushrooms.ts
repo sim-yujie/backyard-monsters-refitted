@@ -10,7 +10,7 @@ import {
   type MushroomYardSave,
   type Random,
 } from "./mushrooms.js";
-import { PRESENT_HUNT_EVENT, yardHuntAt, yardHuntOn } from "./season.js";
+import { yardHuntAt, yardHuntOn } from "./season.js";
 
 /**
  * Catch-up step 3 (mushrooms): new mushrooms grow while the player is away
@@ -50,7 +50,7 @@ export const catchUpMushrooms = (
   now: number,
   random: Random = Math.random,
   respawnSeconds: number = mushroomRespawnSeconds(yardHuntOn(now)),
-  inset: number = yardHuntAt(now)?.event === PRESENT_HUNT_EVENT ? PRESENT_EDGE_INSET : 0
+  inset: number = yardHuntAt(now)?.field === "presents" ? PRESENT_EDGE_INSET : 0
 ): [] => {
   moveMushroomsOffBuildings(save, random, inset);
   const { l, s } = readMushrooms(save.mushrooms);

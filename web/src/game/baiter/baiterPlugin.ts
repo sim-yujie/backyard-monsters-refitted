@@ -1,11 +1,13 @@
 import type { AttackMounts, AttackPlugin } from "@/game/attack/attackPlugins";
 import { summariseAttack } from "@/game/attack/attackSave";
 import { combatKind, type AttackSessionState } from "@/game/attack/AttackSession";
-import { testArmyPlugin } from "@/game/attack/plugins/army";
+import { bucketFor } from "@/game/attack/bucket";
+import { bucketOptionsOf, testArmyPlugin } from "@/game/attack/plugins/army";
 import { battlePlugin } from "@/game/attack/plugins/battle";
 import { testDropPlugin } from "@/game/attack/plugins/drop";
 import { maxHp, ticks } from "@/game/combat/rules";
 import { championEntry } from "@/game/yard/championCatalogue";
+import { ArenaEndBar } from "@/ui/attack/ArenaEndBar";
 import { BaiterDock, baiterNote } from "@/ui/attack/BaiterSummary";
 import { TestReportPanel } from "@/ui/attack/TestReport";
 import { baiterRecorder, type BaiterRecorder } from "./baiterRecord";
@@ -51,6 +53,10 @@ const BAITER_NOTE_MS = 10_000;
  * battle, no Goals token, and the recorded report at the end.
  */
 
+/** How often the arena looks for a fallen champion, and how long the fall plays before the fight stops. */
+const ARENA_CHECK_MS = 250;
+const ARENA_STOP_MS = 2500;
+
 /** Close enough to make out one tower: the attack screen's opening zoom. */
 const TOWER_ZOOM = 0.9;
 
@@ -84,7 +90,14 @@ export const createBaiterPlugin = (
   // A replay is not a new test: it asks for no Goals token, and neither is a
   // test of a friend's yard (their Baiter, not the player's).
   const friend = run.friend ?? null;
-  const record = replay || friend ? null : recorder();
+  // The local test game's Champion Arena (`?arena=1`, `arena.ts`): saves and
+  // sends nothing, not even the Goals record, and ends with no report.
+  const arena = import.meta.env.DEV ? (run.arena ?? null) : null;
+  const record = replay || friend || arena ? null : recorder();
+  // The arena's one champion is picked already: a tap on the yard drops it.
+  if (arena && !replay) bucketFor(session, bucketOptionsOf({ test: true })).pickChampion(arena.attacker.t);
+  // No monsters in an arena fight: its dock shows the champion alone (`arena.css`).
+  if (arena) mounts.dock.classList.add("arena-fight");
   // The test starts with the player's first drop, and so does its Goals
   // record: a test stopped before anything was dropped asks for nothing.
   let started = false;
@@ -117,6 +130,8 @@ export const createBaiterPlugin = (
   }));
 
   let report: TestReportPanel | null = null;
+  /** The arena's Again / Change picks / Back bar, once its fight is over. */
+  let arenaEnd: ArenaEndBar | null = null;
   const onBuilding = (id: number): void => {
     const building = mounts.yard.buildings.find((one) => one.id === id);
     if (!building) return;
@@ -127,10 +142,23 @@ export const createBaiterPlugin = (
   const onLeaveBuilding = (): void => mounts.renderer.setSelected(null);
   const showReport = (): void => {
     const battle = session.battle();
-    if (report || !battle) return;
+    if (report || arenaEnd || !battle) return;
     // The battle stopped mid-step: put it to rest so a finished test does
     // not stand frozen behind its report (#308).
     mounts.presentation.settle();
+    if (arena) {
+      // "Just watch" (owner, 30 Nov 2026): no report, only the way on.
+      arenaEnd = new ArenaEndBar({
+        onAgain: () => mounts.runAgain?.(run),
+        onChange: () => mounts.changeArmy?.(),
+        onBack: () => mounts.goToYard?.(),
+      }).mount(mounts.dock);
+      // A phone's dock is a sheet, closed while the fight is watched: open it
+      // so the way on is in sight (on a wider screen the dock is a column).
+      mounts.dock.classList.add("arena-fight--over");
+      mounts.dockTabs.show("army");
+      return;
+    }
     const state = session.state();
     if (replay) {
       // The same battle again, so the same report, with Watch again and the way back.
@@ -227,7 +255,25 @@ export const createBaiterPlugin = (
     check();
   };
 
+  // The arena's duel is over once a champion falls: the fight stops a moment
+  // later (the fall plays out), rather than the winner hitting the Town Hall
+  // until the clock runs out.
+  let arenaChecked = 0;
+  let arenaStop: number | null = null;
+  const watchArena = (state: AttackSessionState): void => {
+    if (arena && state.phase !== "loaded") mounts.dock.classList.add("arena-fight--started");
+    if (!arena || replay || arenaStop !== null || state.phase !== "running") return;
+    const now = Date.now();
+    if (now - arenaChecked < ARENA_CHECK_MS) return;
+    arenaChecked = now;
+    const caged = session.battle()?.state().defenderChampions ?? [];
+    const fallen =
+      Object.values(state.championsHp).some((hp) => hp <= 0) || caged.some((one) => one.hp <= 0);
+    if (fallen) arenaStop = window.setTimeout(() => session.retreat(), ARENA_STOP_MS);
+  };
+
   const unsubscribe = session.subscribe((state) => {
+    watchArena(state);
     startRecord();
     watchChampions(state);
     dock.update(state);
@@ -238,8 +284,11 @@ export const createBaiterPlugin = (
   return () => {
     unsubscribe();
     if (waiting !== null) window.clearTimeout(waiting);
+    if (arenaStop !== null) window.clearTimeout(arenaStop);
+    if (arena) mounts.dock.classList.remove("arena-fight", "arena-fight--started", "arena-fight--over");
     dock.destroy();
     report?.close();
+    arenaEnd?.destroy();
   };
 };
 

@@ -70,15 +70,23 @@ export const korathPowerOf = (rewards: unknown): number => {
 };
 
 /** One tier per goal: the run's clear, its prize picked by the player. One clear per run. */
-export const MONSTER_MADNESS_LADDER: readonly LadderTier[] = MONSTER_MADNESS_GOALS.map((need) => ({
-  need,
-  rewards: [{ kind: "eventClear" }],
-}));
+export const monsterMadnessLadder = (goals: readonly number[] = MONSTER_MADNESS_GOALS): LadderTier[] =>
+  goals.map((need) => ({ need, rewards: [{ kind: "eventClear" }] }));
+
+export const MONSTER_MADNESS_LADDER: readonly LadderTier[] = monsterMadnessLadder();
 
 const iso = (seconds: number): string => new Date(seconds * 1000).toISOString().replace(".000Z", "Z");
 
-/** The run started at `startsAt` (unix s). */
-export const monsterMadnessRun = (startsAt: number, id = `${MONSTER_MADNESS_ID}-${Math.floor(startsAt)}`): EventDefinition => ({
+/**
+ * The run started at `startsAt` (unix s), with its own goal (the stored
+ * schedule's number, `services/events/eventSchedule/`; the code's when not
+ * given).
+ */
+export const monsterMadnessRun = (
+  startsAt: number,
+  id = `${MONSTER_MADNESS_ID}-${Math.floor(startsAt)}`,
+  goal: number = MONSTER_MADNESS_GOAL
+): EventDefinition => ({
   id,
   title: "Monster Madness",
   text: "Take over Map Room 2 outposts for points. Reach the goal: a Spurtz Cannon, a better cannon (Gold, then Black) or a crystal.",
@@ -86,7 +94,7 @@ export const monsterMadnessRun = (startsAt: number, id = `${MONSTER_MADNESS_ID}-
   startsAt: iso(Math.floor(startsAt)),
   endsAt: iso(Math.floor(startsAt) + MONSTER_MADNESS_DAYS * 24 * 60 * 60),
   banner: "/events/monster-madness-banner.jpg",
-  ladder: { label: "Takeover points", source: "takeovers", tiers: MONSTER_MADNESS_LADDER },
+  ladder: { label: "Takeover points", source: "takeovers", tiers: goal === MONSTER_MADNESS_GOAL ? MONSTER_MADNESS_LADDER : monsterMadnessLadder([goal]) },
   // Only Map Room 2 outposts score, so a player on Map Room 1 is told to move first.
   requires: { tutorial: true, mapRoom2: true },
   claimDays: MONSTER_MADNESS_CLAIM_DAYS,

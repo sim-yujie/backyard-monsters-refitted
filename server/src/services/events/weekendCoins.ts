@@ -1,8 +1,9 @@
 import type { EntityManager } from "@mikro-orm/core";
 
+import { noteWeekendCheckin } from "../stats/activity.js";
 import { coinStore, type EventCoinStore } from "./eventCoins.js";
 import { activeRun, type WeekendRun } from "./weekendSchedule.js";
-import type { WeekendSettings } from "../../game-data/events/weekendEvents.js";
+import { WEEKEND_CHECKIN_COINS, type WeekendSettings } from "../../game-data/events/weekendEvents.js";
 import { weekendSettings } from "./weekendSettings.js";
 
 /**
@@ -25,7 +26,7 @@ import { weekendSettings } from "./weekendSettings.js";
  * key `weekend:<run key>:day<n>` (unique per player), so a double click,
  * two tabs or a retry never pays twice. No new table or column.
  */
-export const WEEKEND_CHECKIN_COINS = 50;
+export { WEEKEND_CHECKIN_COINS };
 
 /** The coin log's reason for a check-in. */
 export const WEEKEND_CHECKIN_REASON = "weekend-checkin";
@@ -110,7 +111,7 @@ const stateOf = async (
   const marks = shown.map((d) => ({ day: d, claimed: paid.has(weekendCheckinKey(run, d)) }));
   return {
     key: run.key,
-    amount: WEEKEND_CHECKIN_COINS,
+    amount: run.checkinCoins ?? WEEKEND_CHECKIN_COINS,
     day,
     days,
     claimedToday: paid.has(weekendCheckinKey(run, day)),
@@ -157,8 +158,10 @@ export const checkInWeekend = async (
   if (!run) return { refused: "noWeekend" };
   const store = options.store ?? coinStore();
   const day = weekendDayOf(run, now);
-  const balance = await store.grant(em, userid, WEEKEND_CHECKIN_COINS, WEEKEND_CHECKIN_REASON, weekendCheckinKey(run, day));
+  const amount = run.checkinCoins ?? WEEKEND_CHECKIN_COINS;
+  const balance = await store.grant(em, userid, amount, WEEKEND_CHECKIN_REASON, weekendCheckinKey(run, day));
   const state = await stateOf(em, store, userid, run, now);
   if (balance === null) return { refused: "checkedInToday", state };
-  return { paid: WEEKEND_CHECKIN_COINS, state };
+  noteWeekendCheckin(run.key, userid, now * 1000);
+  return { paid: amount, state };
 };

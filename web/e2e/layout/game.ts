@@ -709,9 +709,25 @@ export const openChampionAbilities = async (page: Page): Promise<boolean> => {
     .catch(() => false);
   if (!shown) return false;
   await tab.click();
-  const abilities = page.locator(".champion-tab__view").nth(1);
+  const abilities = page.locator(".champion-tab__view--abilities");
   if (!(await abilities.isVisible())) return false;
   await abilities.click();
+  return true;
+};
+
+/** The Champion tab's Chamber view (owner, 30 Nov 2026): the row of champions on ice, or its empty line. */
+export const openChampionChamber = async (page: Page): Promise<boolean> => {
+  if (!(await pressDock(page, "monsters"))) return false;
+  const tab = page.locator(".monsters-screen").getByRole("tab", { name: "Champion" });
+  const shown = await tab
+    .waitFor({ state: "visible", timeout: BUSY_PAGE_TIMEOUT })
+    .then(() => true)
+    .catch(() => false);
+  if (!shown) return false;
+  await tab.click();
+  const chamber = page.locator(".champion-tab__view--chamber");
+  if (!(await chamber.isVisible())) return false;
+  await chamber.click();
   return true;
 };
 

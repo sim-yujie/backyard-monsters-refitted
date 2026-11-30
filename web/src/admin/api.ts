@@ -294,7 +294,7 @@ export interface AdminHealthReport {
   telegram: boolean;
 }
 
-type Envelope<T> = ApiEnvelope & T;
+export type Envelope<T> = ApiEnvelope & T;
 
 /** Whether a failed request was the owner-only check saying no (or no such route). */
 export const isNotFound = (err: unknown): boolean =>
@@ -341,10 +341,10 @@ const signedIn = async <T>(request: () => Promise<T>): Promise<T> => {
   }
 };
 
-const adminGet = <T extends ApiEnvelope>(path: string, query?: FormBody): Promise<T> =>
+export const adminGet = <T extends ApiEnvelope>(path: string, query?: FormBody): Promise<T> =>
   signedIn(() => get<T>(path, query));
 
-const adminPost = <T extends ApiEnvelope>(path: string, body: JsonBody): Promise<T> =>
+export const adminPost = <T extends ApiEnvelope>(path: string, body: JsonBody): Promise<T> =>
   signedIn(() => postJson<T>(path, body));
 
 export const fetchMe = (): Promise<Envelope<AdminMe>> => adminGet(`${ADMIN}/me`);
@@ -1171,87 +1171,6 @@ export const fetchPhotoCases = (status: "open" | "closed", offset?: number): Pro
 export const actOnPhoto = (userid: number, action: PhotoAction): Promise<Envelope<{ case: PhotoCaseView }>> =>
   adminPost(`${ADMIN}/photoreports/${userid}/act`, { action });
 
-/* ── Weekend events (`server/src/controllers/admin/weekend.ts`) ─────────── */
-
-export type WeekendEventId = "builders" | "plunder" | "study" | "hatch";
-
-export interface WeekendSettingsView {
-  enabled: boolean;
-  rotation: WeekendEventId[];
-  percent: Record<WeekendEventId, number>;
-  /** `YYYY-MM-DD`, a Saturday. */
-  firstWeekend: string;
-  utcOffsetMinutes: number;
-  lengthHours: number;
-  announceHours: number;
-  overrides: Record<string, WeekendEventId | "skip">;
-  forced: { id: WeekendEventId; since: number; until: number } | null;
-}
-
-export interface WeekendRunView {
-  id: WeekendEventId;
-  title: string;
-  line: string;
-  percent: number;
-  key: string;
-  startsAt: number;
-  endsAt: number;
-  announceAt: number;
-  forced: boolean;
-}
-
-export interface WeekendPlanRowView {
-  key: string;
-  startsAt: number;
-  rotation: WeekendEventId | null;
-  override: WeekendEventId | "skip" | null;
-  runs: WeekendEventId | null;
-}
-
-export interface WeekendPanelView {
-  now: number;
-  settings: WeekendSettingsView;
-  updatedAt: number | null;
-  updatedBy: number | null;
-  state: { active: WeekendRunView | null; next: WeekendRunView | null };
-  plan: WeekendPlanRowView[];
-  /** A local `WEEKEND_FORCE` the server was started with (never in production). */
-  envForced: WeekendEventId | null;
-  events: { id: WeekendEventId; title: string; line: string }[];
-  limits: {
-    minPercent: number;
-    maxPercent: number;
-    minOffsetMinutes: number;
-    maxOffsetMinutes: number;
-    minLengthHours: number;
-    maxLengthHours: number;
-    maxAnnounceHours: number;
-    maxForceHours: number;
-  };
-}
-
-/** One change from the dashboard; the server checks every value again. */
-export type WeekendChange =
-  | {
-      action: "settings";
-      enabled?: boolean;
-      rotation?: WeekendEventId[];
-      percent?: Partial<Record<WeekendEventId, number>>;
-      firstWeekend?: string;
-      utcOffsetMinutes?: number;
-      lengthHours?: number;
-      announceHours?: number;
-    }
-  | { action: "weekend"; weekend: string; event: WeekendEventId | "skip" | null }
-  | { action: "force"; event: WeekendEventId; hours: number }
-  | { action: "stopForce" }
-  | { action: "reset" };
-
-export const fetchWeekend = (): Promise<Envelope<WeekendPanelView>> => adminGet(`${ADMIN}/weekend`);
-
-export const changeWeekend = (change: WeekendChange): Promise<Envelope<WeekendPanelView>> =>
-  adminPost(`${ADMIN}/weekend`, change as unknown as JsonBody);
-
 /* ── Maintenance switch (`server/src/controllers/admin/maintenance.ts`) ── */
 
 export interface MaintenancePanelView {
@@ -1279,61 +1198,6 @@ export const fetchMaintenancePanel = (): Promise<Envelope<MaintenancePanelView>>
 
 export const changeMaintenance = (change: MaintenanceChange): Promise<Envelope<MaintenancePanelView>> =>
   adminPost(`${ADMIN}/maintenance`, change as unknown as JsonBody);
-
-/* ── Wave events (`server/src/controllers/admin/waveEvents.ts`) ── */
-
-/** One wave event run, unix seconds; a stopped run ends when it was stopped. */
-export interface WaveRunView {
-  event: string;
-  startsAt: number;
-  endsAt: number;
-}
-
-export interface WaveEventsPanelView {
-  now: number;
-  /** The wave event on now (only one at a time), or null. */
-  running: WaveRunView | null;
-  /** Every wave event the server has, with its last run. */
-  events: { key: string; title: string; days: number; waves: number; last: WaveRunView | null }[];
-  updatedAt: string | null;
-  updatedBy: number | null;
-}
-
-export const fetchWaveEvents = (): Promise<Envelope<WaveEventsPanelView>> => adminGet(`${ADMIN}/wave-events`);
-
-/** Starts `event` from now, or stops the one on now. 409 `alreadyRunning` / `notRunning`. */
-export const changeWaveEvents = (
-  change: { action: "start"; event: string; days?: number } | { action: "stop" },
-): Promise<Envelope<WaveEventsPanelView>> => adminPost(`${ADMIN}/wave-events`, change);
-
-/* ── Monster Madness (`server/src/controllers/admin/monsterMadness.ts`) ── */
-
-/** One run, unix seconds; a stopped run ends when it was stopped. */
-export interface MonsterMadnessRunView {
-  startsAt: number;
-  endsAt: number;
-}
-
-export interface MonsterMadnessPanelView {
-  now: number;
-  /** The run on now, or null: the event is off. */
-  running: MonsterMadnessRunView | null;
-  /** The latest run, on or over. */
-  last: MonsterMadnessRunView | null;
-  /** How long a started run lasts. */
-  days: number;
-  /** The three goals, in points; each pays one of Korath's powers. */
-  goals: number[];
-  updatedAt: string | null;
-  updatedBy: number | null;
-}
-
-export const fetchMonsterMadness = (): Promise<Envelope<MonsterMadnessPanelView>> =>
-  adminGet(`${ADMIN}/monster-madness`);
-
-/** Starts a run from now, or stops the one on now. 409 `alreadyRunning` / `notRunning`. */
-export const changeMonsterMadness = (action: "start" | "stop"): Promise<Envelope<MonsterMadnessPanelView>> =>
-  adminPost(`${ADMIN}/monster-madness`, { action });
 
 /**
  * Chat moderators (server `services/admin/chatModerators.ts`): players whose

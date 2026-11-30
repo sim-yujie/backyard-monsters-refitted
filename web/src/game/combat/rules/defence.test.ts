@@ -56,8 +56,13 @@ describe("cagedChampions", () => {
     expect(cagedChampions([])).toEqual([]);
   });
 
-  it("clamps the power level to 0..3, and reads none as 0", () => {
-    expect(cagedChampions([{ ...gorgo, pl: 9 }])[0]?.pl).toBe(3);
+  it("clamps the power level to the champion's own most, and reads none as 0", () => {
+    // Gorgo, Drull and Fomor hold 4 with all three crystal unlocks (owner, 30 Nov 2026).
+    expect(cagedChampions([{ ...gorgo, pl: 9 }])[0]?.pl).toBe(4);
+    expect(cagedChampions([{ ...gorgo, pl: 4 }])[0]?.pl).toBe(4);
+    expect(cagedChampions([{ ...gorgo, t: 4, pl: 9 }])[0]?.pl).toBe(3);
+    expect(cagedChampions([{ ...gorgo, t: 5, pl: 9 }])[0]?.pl).toBe(2);
+    expect(cagedChampions([{ ...gorgo, pl: -2 }])[0]?.pl).toBe(0);
     expect(cagedChampions([{ ...gorgo, pl: undefined }])[0]?.pl).toBe(0);
   });
 

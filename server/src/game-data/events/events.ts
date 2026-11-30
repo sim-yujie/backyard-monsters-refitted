@@ -467,11 +467,21 @@ export const KRALLEN_HUNT_GOALS: readonly number[] = [
  */
 export const KRALLEN_PENALTY_SHARE = 0.5;
 
-/** The hunt's minimum for a Krallen at `startLevel` when it began; 0 without her. */
-export const krallenHuntMinimum = (startLevel: number): number => {
+/**
+ * The hunt's minimum for a Krallen at `startLevel` when it began; 0 without
+ * her. `goals` are that hunt's own (its first tier's `needByKrallenLevel`,
+ * {@link huntGoalsOf}); the code's when not given.
+ */
+export const krallenHuntMinimum = (startLevel: number, goals: readonly number[] = KRALLEN_HUNT_GOALS): number => {
   const level = Math.trunc(startLevel) || 0;
-  if (level <= 0) return 0;
-  return Math.floor(KRALLEN_HUNT_GOALS[Math.min(level, KRALLEN_HUNT_GOALS.length - 1)]! * KRALLEN_PENALTY_SHARE);
+  if (level <= 0 || goals.length === 0) return 0;
+  return Math.floor(goals[Math.min(level, goals.length - 1)]! * KRALLEN_PENALTY_SHARE);
+};
+
+/** A Krallen Hunt event's own goals by Krallen level (its first tier's), or the code's. */
+export const huntGoalsOf = (event: Pick<EventDefinition, "ladder"> | null | undefined): readonly number[] => {
+  const tier = event?.ladder?.tiers[0];
+  return tier?.needByKrallenLevel?.length ? tier.needByKrallenLevel : KRALLEN_HUNT_GOALS;
 };
 
 /**
@@ -526,32 +536,61 @@ export const krallenAuraUntil = (year: number, month: number): number => {
   return Date.UTC(end.year, end.month - 1, 1) / 1000;
 };
 
-/** The Krallen Hunt of `month` (1-12) in `year`, id `krallen-<year>-<mm>`. */
-export const krallenHunt = (year: number, month: number): EventDefinition => {
-  const next = monthsAfter(year, month, 1);
+/** What one Krallen Hunt run is made of: its id, window, goals and the aura's end. */
+export interface KrallenHuntRun {
+  readonly id: string;
+  /** UTC, ISO 8601. */
+  readonly startsAt: string;
+  readonly endsAt: string;
+  /** The goal by Krallen level at the start, none first ({@link KRALLEN_HUNT_GOALS}). */
+  readonly goals: readonly number[];
+  /** When the aura won in it runs out, unix seconds: the end of the next hunt. */
+  readonly auraUntil: number;
+}
+
+/**
+ * One Krallen Hunt run as an event. Its goals are its own (the stored
+ * schedule's numbers, `services/events/eventSchedule/`): the aura mark is
+ * {@link KRALLEN_AURA_GOAL_TIMES} times each, the minimum half of each
+ * ({@link krallenHuntMinimum} reads them back off the ladder).
+ */
+export const krallenHuntEvent = (run: KrallenHuntRun): EventDefinition => {
+  const auraGoals = run.goals.map((goal) => goal * KRALLEN_AURA_GOAL_TIMES);
   return {
-    id: `krallen-${year}-${twoDigits(month)}`,
+    id: run.id,
     title: "Krallen Hunt",
     text: "Take {goal} loot in attacks before the month is out to win Krallen, or raise yours a level. Each level needs more loot than the last. Raids on players, wild monster camps and tribes all count, even loot that does not fit in your storage.",
     kind: "krallen",
     series: KRALLEN_HUNT_SERIES,
-    startsAt: `${year}-${twoDigits(month)}-15T00:00:00Z`,
-    endsAt: `${next.year}-${twoDigits(next.month)}-01T00:00:00Z`,
+    startsAt: run.startsAt,
+    endsAt: run.endsAt,
     ladder: {
       label: "Loot taken",
       source: "attackLoot",
       tiers: [
-        { need: KRALLEN_HUNT_GOALS[0]!, needByKrallenLevel: KRALLEN_HUNT_GOALS, rewards: [{ kind: "krallen" }] },
+        { need: run.goals[0]!, needByKrallenLevel: run.goals, rewards: [{ kind: "krallen" }] },
         {
-          need: KRALLEN_AURA_GOALS[0]!,
-          needByKrallenLevel: KRALLEN_AURA_GOALS,
-          rewards: [{ kind: "krallenAura", until: krallenAuraUntil(year, month) }],
+          need: auraGoals[0]!,
+          needByKrallenLevel: auraGoals,
+          rewards: [{ kind: "krallenAura", until: run.auraUntil }],
         },
       ],
     },
     requires: { townHall: 6, tutorial: true },
     claimDays: KRALLEN_HUNT_CLAIM_DAYS,
   };
+};
+
+/** The Krallen Hunt of `month` (1-12) in `year`, id `krallen-<year>-<mm>`, as first set in code. */
+export const krallenHunt = (year: number, month: number): EventDefinition => {
+  const next = monthsAfter(year, month, 1);
+  return krallenHuntEvent({
+    id: `krallen-${year}-${twoDigits(month)}`,
+    startsAt: `${year}-${twoDigits(month)}-15T00:00:00Z`,
+    endsAt: `${next.year}-${twoDigits(next.month)}-01T00:00:00Z`,
+    goals: KRALLEN_HUNT_GOALS,
+    auraUntil: krallenAuraUntil(year, month),
+  });
 };
 
 /** Every month's hunt, {@link KRALLEN_HUNT_FIRST} onwards. */
@@ -564,48 +603,65 @@ export const KRALLEN_HUNTS: readonly EventDefinition[] = Array.from({ length: KR
  * Every event, past, present and future. Append new ones at the end. Each
  * passes through {@link withEventCoins}, so a big event's `coins` are paid.
  */
-export const EVENTS: readonly EventDefinition[] = [
-  {
-    id: "halloween-2026",
-    title: "Halloween",
-    text: "Spooky season is here! Log in each day to claim a treat, and pick the pumpkins growing in your yard for extra prizes.",
-    upcomingText: "Spooky season is coming! Log in each day to claim a treat, and pick the pumpkins growing in your yard for extra prizes.",
-    kind: "halloween",
-    startsAt: "2026-10-28T00:00:00Z",
-    endsAt: "2026-11-11T00:00:00Z",
-    banner: "/events/halloween-2026-banner.png",
-    calendar: HALLOWEEN_2026_CALENDAR,
-    ladder: { label: "Pumpkins found", tiers: HALLOWEEN_2026_LADDER },
-    coins: BIG_EVENT_COINS,
-  },
-  ...KRALLEN_HUNTS,
-  {
-    id: "thanksgiving-2026",
-    title: "Thanksgiving",
-    text: "Happy Thanksgiving! Log in each day to claim a treat. Turkeys are roaming your yard: tap one to catch it for prizes, and watch out for the golden turkey!",
-    upcomingText: "Thanksgiving is coming! Log in each day to claim a treat, and catch the turkeys roaming your yard for prizes. Watch out for the golden turkey!",
-    kind: "thanksgiving",
-    // Dates editable: around US Thanksgiving, Thursday 26 November 2026.
-    startsAt: "2026-11-19T00:00:00Z",
-    endsAt: "2026-12-03T00:00:00Z",
-    calendar: THANKSGIVING_2026_CALENDAR,
-    ladder: { label: "Turkeys caught", tiers: THANKSGIVING_2026_LADDER },
-    coins: THANKSGIVING_2026_COINS,
-  },
-  {
-    id: "christmas-2026",
-    title: "Christmas",
-    text: "Open a gift each day, and pick the presents in your yard for prizes.",
-    upcomingText: "Christmas is coming! Open a gift each day, and pick the presents in your yard for prizes.",
-    kind: "christmas",
-    banner: "/events/christmas-2026-banner.png",
-    startsAt: CHRISTMAS_2026_STARTS,
-    endsAt: CHRISTMAS_2026_ENDS,
-    calendar: CHRISTMAS_2026_CALENDAR,
-    ladder: { label: "Presents found", tiers: CHRISTMAS_2026_LADDER },
-    coins: CHRISTMAS_2026_COINS,
-  },
-].map(withEventCoins);
+/**
+ * The three holiday events as first set, before their coins are added. Each
+ * is the TEMPLATE of its yearly runs in the stored events schedule
+ * (`services/events/eventSchedule/`): a run is this with its own id
+ * (`halloween-2027`), dates and Glimmers.
+ */
+export const HALLOWEEN_2026: EventDefinition = {
+  id: "halloween-2026",
+  title: "Halloween",
+  text: "Spooky season is here! Log in each day to claim a treat, and pick the pumpkins growing in your yard for extra prizes.",
+  upcomingText: "Spooky season is coming! Log in each day to claim a treat, and pick the pumpkins growing in your yard for extra prizes.",
+  kind: "halloween",
+  startsAt: "2026-10-28T00:00:00Z",
+  endsAt: "2026-11-11T00:00:00Z",
+  banner: "/events/halloween-2026-banner.png",
+  calendar: HALLOWEEN_2026_CALENDAR,
+  ladder: { label: "Pumpkins found", tiers: HALLOWEEN_2026_LADDER },
+  coins: BIG_EVENT_COINS,
+};
+
+export const THANKSGIVING_2026: EventDefinition = {
+  id: "thanksgiving-2026",
+  title: "Thanksgiving",
+  text: "Happy Thanksgiving! Log in each day to claim a treat. Turkeys are roaming your yard: tap one to catch it for prizes, and watch out for the golden turkey!",
+  upcomingText: "Thanksgiving is coming! Log in each day to claim a treat, and catch the turkeys roaming your yard for prizes. Watch out for the golden turkey!",
+  kind: "thanksgiving",
+  // Dates editable: around US Thanksgiving, Thursday 26 November 2026.
+  startsAt: "2026-11-19T00:00:00Z",
+  endsAt: "2026-12-03T00:00:00Z",
+  calendar: THANKSGIVING_2026_CALENDAR,
+  ladder: { label: "Turkeys caught", tiers: THANKSGIVING_2026_LADDER },
+  coins: THANKSGIVING_2026_COINS,
+};
+
+export const CHRISTMAS_2026: EventDefinition = {
+  id: "christmas-2026",
+  title: "Christmas",
+  text: "Open a gift each day, and pick the presents in your yard for prizes.",
+  upcomingText: "Christmas is coming! Open a gift each day, and pick the presents in your yard for prizes.",
+  kind: "christmas",
+  banner: "/events/christmas-2026-banner.png",
+  startsAt: CHRISTMAS_2026_STARTS,
+  endsAt: CHRISTMAS_2026_ENDS,
+  calendar: CHRISTMAS_2026_CALENDAR,
+  ladder: { label: "Presents found", tiers: CHRISTMAS_2026_LADDER },
+  coins: CHRISTMAS_2026_COINS,
+};
+
+/**
+ * Every event as first set in code, past, present and future. Each passes
+ * through {@link withEventCoins}, so a big event's `coins` are paid.
+ *
+ * SINCE THE STORED EVENTS SCHEDULE (events-sched, 30 Nov 2026) the game does
+ * not read this list: it reads the schedule (`services/events/liveEvents.ts`,
+ * `services/events/eventSchedule/`), which was first filled from it, and
+ * falls back to it only when the stored schedule cannot be read. New dates
+ * and numbers are set on the owner's Events page, not here.
+ */
+export const EVENTS: readonly EventDefinition[] = [HALLOWEEN_2026, ...KRALLEN_HUNTS, THANKSGIVING_2026, CHRISTMAS_2026].map(withEventCoins);
 
 /** The event with this id, or undefined. */
 export const eventById = (id: string, events: readonly EventDefinition[] = EVENTS): EventDefinition | undefined =>

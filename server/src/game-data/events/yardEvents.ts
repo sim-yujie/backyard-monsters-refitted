@@ -74,12 +74,23 @@ export interface YardEventDefinition {
   readonly banner: { readonly modern: string; readonly classic: string };
 }
 
-const carnagePrizes = (): YardPrize[] =>
-  CARNAGE_GLIMMERS.map((glimmers, index) => ({
+/**
+ * Creature Carnage's prizes: `glimmers` per yard beaten, yard 1 first (the
+ * stored schedule's numbers for a run, `services/events/eventSchedule/`; the
+ * code's when not given), the trophy for the last.
+ */
+export const carnagePrizes = (glimmers: readonly number[] = CARNAGE_GLIMMERS): YardPrize[] =>
+  glimmers.map((amount, index) => ({
     yards: index + 1,
-    glimmers,
-    ...(index === CARNAGE_GLIMMERS.length - 1 && CARNAGE_TROPHY_TYPE !== null ? { decoration: CARNAGE_TROPHY_TYPE } : {}),
+    glimmers: amount,
+    ...(index === glimmers.length - 1 && CARNAGE_TROPHY_TYPE !== null ? { decoration: CARNAGE_TROPHY_TYPE } : {}),
   }));
+
+/** Brukkarg War's prizes: `glimmers` for yards 1-4, the 5th clears the run. */
+export const brukwarPrizes = (glimmers: readonly number[] = BRUKWAR_GLIMMERS): YardPrize[] => [
+  ...glimmers.map((amount, index) => ({ yards: index + 1, glimmers: amount })),
+  { yards: glimmers.length + 1, clear: true },
+];
 
 export const YARD_EVENTS: readonly YardEventDefinition[] = [
   {
@@ -97,7 +108,7 @@ export const YARD_EVENTS: readonly YardEventDefinition[] = [
     text: "Hold off the Brukkarg waves, then hit back at their yards. Beat all 5: a Spurtz Cannon, a better cannon (Gold, then Black) or a crystal.",
     days: 5,
     wavesPerYard: BRUKWAR_WAVES_PER_YARD,
-    prizes: [...BRUKWAR_GLIMMERS.map((glimmers, index) => ({ yards: index + 1, glimmers })), { yards: 5, clear: true }],
+    prizes: brukwarPrizes(),
     banner: { modern: "/events/brukwar-banner.jpg", classic: "/events/brukwar-banner-classic.jpg" },
   },
 ];

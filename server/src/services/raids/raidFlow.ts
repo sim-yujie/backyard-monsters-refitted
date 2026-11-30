@@ -34,7 +34,7 @@ import { fightSecondsOf, type RaidFightInput, type RaidFightOutcome } from "./ra
 import { landRaid, landedResult, type RaidResult } from "./raidLanding.js";
 import { raidFighting, readFightLock } from "./raidLock.js";
 import { planRaid, type RaidPlan } from "./raidPlan.js";
-import { frostRollFor } from "./frostRaid.js";
+import { frostChanceAt, frostRollFor } from "./frostRaid.js";
 import { clampThreat } from "./raidThreat.js";
 import {
   RAID_MIN_GAP_SECONDS,
@@ -300,7 +300,7 @@ export const raidOnPing = async (
     seed,
     camps: await raidCampsOf(em, save, now),
     threat: schedule.threat,
-    ...(frost ? { frost, frostmawMet: schedule.frostmaw !== undefined } : {}),
+    ...(frost ? { frost, frostmawMet: schedule.frostmaw !== undefined, frostPercent: frostChanceAt(now) } : {}),
   });
   if (!plan) return undefined;
 

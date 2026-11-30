@@ -4,15 +4,9 @@ import type { Context } from "koa";
 
 import { Status } from "../../enums/StatusCodes.js";
 import { apiVersion } from "../../middleware/apiVersioning.js";
-import {
-  loadWaveRuns,
-  saveWaveRuns,
-  startWaveRun,
-  stopWaveRun,
-  waveEventsPanel,
-} from "../../services/events/waves/waveRuns.js";
+import { USE_EVENTS_PAGE } from "../../services/events/eventSchedule/scheduleWords.js";
+import { loadWaveRuns, waveEventsPanel } from "../../services/events/waves/waveRuns.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
-import { logger } from "../../utils/logger.js";
 import type { adminOnly as AdminGuard } from "./routes.js";
 
 /**
@@ -21,10 +15,9 @@ import type { adminOnly as AdminGuard } from "./routes.js";
  * 27 Nov 2026). The generic control every wave event uses (Wild Monster
  * Invasion 1 and 2 now; Blitzkrieg, Brukkarg War's waves and Christmas later).
  * - `GET /api/:apiVersion/admin/wave-events`: every event, its last run and the run on now.
- * - `POST /api/:apiVersion/admin/wave-events { action: "start", event, days? }`: starts
- *   `event` from now for its own days (`days`, 1-30, overrides); `409 alreadyRunning`
- *   while any wave event is on, `400 unknownEvent`.
- * - `POST ... { action: "stop" }`: ends the run on now; `409 notRunning` without one.
+ * - `POST /api/:apiVersion/admin/wave-events`: refused (`409 useEventsPage`)
+ *   since the stored events schedule: runs are set ahead on the Events page
+ *   (`controllers/admin/eventSchedule.ts`) and a running one is locked.
  * Owner-only (`adminOnly`). A change reaches this server at once and any other within a minute.
  */
 export const mountAdminWaveEventRoutes = (
@@ -44,41 +37,10 @@ export const mountAdminWaveEventRoutes = (
     answer(ctx, Status.OK, { error: 0, ...waveEventsPanel(getCurrentDateTime()) });
   });
 
-  router.post(`${admin}/wave-events`, apiVersion, adminOnly, async (ctx) => {
-    const body = (ctx.request.body ?? {}) as { action?: unknown; event?: unknown; days?: unknown };
-    const now = getCurrentDateTime();
-    const current = await loadWaveRuns(em());
-    if (body.action === "start") {
-      const days = body.days === undefined ? undefined : Number(body.days);
-      if (days !== undefined && !(Number.isInteger(days) && days >= 1 && days <= 30)) {
-        answer(ctx, Status.BAD_REQUEST, { error: "Days must be 1 to 30.", reason: "badChange" });
-        return;
-      }
-      const next = startWaveRun(current, String(body.event ?? ""), now, days);
-      if (next === "unknownEvent") {
-        answer(ctx, Status.BAD_REQUEST, { error: "No such wave event.", reason: next });
-        return;
-      }
-      if (next === "alreadyRunning") {
-        answer(ctx, Status.CONFLICT, { error: "A wave event is already on. Stop it first.", reason: next, ...waveEventsPanel(now, current) });
-        return;
-      }
-      await saveWaveRuns(em(), next, ctx.authUser.userid);
-      logger.info(`Dashboard: wave event ${String(body.event)} started by ${ctx.authUser.userid}`);
-      answer(ctx, Status.OK, { error: 0, ...waveEventsPanel(now) });
-      return;
-    }
-    if (body.action === "stop") {
-      const next = stopWaveRun(current, now);
-      if (!next) {
-        answer(ctx, Status.CONFLICT, { error: "No wave event is on.", reason: "notRunning", ...waveEventsPanel(now, current) });
-        return;
-      }
-      await saveWaveRuns(em(), next, ctx.authUser.userid);
-      logger.info(`Dashboard: wave event stopped by ${ctx.authUser.userid}`);
-      answer(ctx, Status.OK, { error: 0, ...waveEventsPanel(now) });
-      return;
-    }
-    answer(ctx, Status.BAD_REQUEST, { error: "Say start or stop.", reason: "badChange" });
+  // Since the stored events schedule (events-sched, 30 Nov 2026) wave events
+  // run on dates set ahead on the Events page, and a running run is locked:
+  // no start-now, no stop (owner, 30 Nov 2026).
+  router.post(`${admin}/wave-events`, apiVersion, adminOnly, (ctx) => {
+    answer(ctx, Status.CONFLICT, { error: USE_EVENTS_PAGE, reason: "useEventsPage", ...waveEventsPanel(getCurrentDateTime()) });
   });
 };

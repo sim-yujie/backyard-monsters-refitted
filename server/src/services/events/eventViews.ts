@@ -1,5 +1,5 @@
 import { KRALLEN_MAX_LEVEL, type EventReward } from "../../game-data/events/eventRewards.js";
-import { krallenHuntMinimum, tierNeed, type LadderTier } from "../../game-data/events/events.js";
+import { huntGoalsOf, krallenHuntMinimum, tierNeed, type LadderTier } from "../../game-data/events/events.js";
 import { krallenStartLevel } from "./krallenPenalty.js";
 import { lockedReason, type EventPlayer } from "./eventPlayer.js";
 import { NO_PROGRESS, type EventProgress } from "./progressStore.js";
@@ -141,7 +141,7 @@ export const eventView = (
           maxLevel: KRALLEN_MAX_LEVEL,
           auraUntil: player.krallenAuraUntil ?? 0,
           startLevel,
-          minimum: krallenHuntMinimum(startLevel),
+          minimum: krallenHuntMinimum(startLevel, huntGoalsOf(event)),
           penalty: penaltyOf(progress),
         }
       : null,

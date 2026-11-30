@@ -1,3 +1,4 @@
+import { championMaxPower } from "./championAbilities.js";
 import { KRALLEN_ID } from "./champions.js";
 import {
   bunkerGarrisons,
@@ -8,7 +9,7 @@ import {
   type DefenderChampion,
   type SideBuffs,
 } from "./engine.js";
-import { championByType, CHAMPION_MAX_FOOD_BONUS, CHAMPION_MAX_POWER_LEVEL } from "./stats.js";
+import { championByType, CHAMPION_MAX_FOOD_BONUS } from "./stats.js";
 import { MAX_RANK } from "./specialMoves.js";
 import { combineDefenceBonus, landDefenceBonus, landFeatureOf } from "./landFeatures.js";
 import type { CombatBuildingDataMap, MonsterLevels, MonsterRanks, Roster } from "./types.js";
@@ -257,14 +258,23 @@ export const withAttackerBuffs = (
   return { ...forces, buffs: { ...forces.buffs, attacker } };
 };
 
-/** One save entry as a caged champion, or null when it is not at home with health left. */
+/**
+ * One save entry as a caged champion, or null when it is not at home with
+ * health left. Its power level is kept up to its own most
+ * (`championMaxPower`), as an attacking one's is (owner, 30 Nov 2026:
+ * "Defending champions can use every unlocked ability that they currently
+ * own, same as attacking"): 4 for a Gorgo, Drull or Fomor with all three
+ * crystal unlocks, 3 for Korath, 2 for Krallen. It was capped at 3, so a
+ * caged champion with all three unlocks defended with two.
+ */
 const atHome = (entry: unknown): DefenderChampion | null => {
   const champion = record(entry);
   if (!champion) return null;
   const t = Number(champion.t);
   const l = Number(champion.l);
   const hp = Number(champion.hp);
-  if (!championByType(t) || !(Number(champion.status ?? 0) === 0)) return null;
+  const id = championByType(t);
+  if (!id || !(Number(champion.status ?? 0) === 0)) return null;
   if (!Number.isFinite(l) || l < 1 || !Number.isFinite(hp) || hp <= 0) return null;
   const pl = Number(champion.pl);
   const fb = Number(champion.fb);
@@ -272,7 +282,7 @@ const atHome = (entry: unknown): DefenderChampion | null => {
     t,
     l: Math.floor(l),
     hp: Math.floor(hp),
-    pl: Number.isFinite(pl) ? Math.min(Math.max(Math.floor(pl), 0), CHAMPION_MAX_POWER_LEVEL) : 0,
+    pl: Number.isFinite(pl) ? Math.min(Math.max(Math.floor(pl), 0), championMaxPower(id)) : 0,
     fb: Number.isFinite(fb) ? Math.min(Math.max(Math.floor(fb), 0), CHAMPION_MAX_FOOD_BONUS) : 0,
   };
 };

@@ -100,6 +100,8 @@ export interface WeekendCheckinBlockOptions {
   readonly busy?: boolean;
   /** Why the last check-in failed, under the button. */
   readonly error?: string | null;
+  /** What a check-in pays (the run's own, `WeekendRun.checkinCoins`); {@link WEEKEND_CHECKIN_GLIMMERS} when not known. */
+  readonly amount?: number | undefined;
 }
 
 /** "Next in 13h 20m", or "Done" on the last day. */
@@ -130,10 +132,11 @@ export const weekendCheckinBlock = (options: WeekendCheckinBlockOptions): HTMLEl
   const block = el("div", "weekend-checkin");
   block.dataset["checkin"] = !checkin ? "unknown" : checkin.claimedToday ? "done" : "waiting";
   if (!checkin) {
-    // Before Saturday, or not heard yet: what it pays.
+    // Before Saturday, or not heard yet: what it pays (the run's own amount).
+    const amount = options.amount ?? WEEKEND_CHECKIN_GLIMMERS;
     const line = el("p", "weekend-checkin__info");
-    line.append(coinAmount(WEEKEND_CHECKIN_GLIMMERS, { size: 16, decorative: true }), el("span", "", "each day"));
-    line.setAttribute("aria-label", `${coinWords(WEEKEND_CHECKIN_GLIMMERS)} each day you check in`);
+    line.append(coinAmount(amount, { size: 16, decorative: true }), el("span", "", "each day"));
+    line.setAttribute("aria-label", `${coinWords(amount)} each day you check in`);
     block.append(line);
     return block;
   }
@@ -236,7 +239,7 @@ export const openWeekendPopup = (options: WeekendPopupOptions): Popup => {
   const draw = (): void => {
     const at = Math.max(now, weekendNow());
     const checkin = running ? weekendCheckin(run, at) : null;
-    slot.replaceChildren(weekendCheckinBlock({ checkin, now: at, onCheckIn: checkIn, busy, error }));
+    slot.replaceChildren(weekendCheckinBlock({ checkin, now: at, onCheckIn: checkIn, busy, error, amount: run.checkinCoins }));
   };
   const onCheckIn = options.onCheckIn;
   const checkIn = onCheckIn
