@@ -99,7 +99,8 @@ describe("the Jars' figures against Flash", () => {
     const towers = Array.from({ length: 200 }, (_, type) => type).filter(
       (type) => buildingClass(type) === "tower",
     );
-    expect(towers.filter((type) => !isBunker(type))).toEqual([...JAR_TOWER_TYPES, 138]);
+    // And this project's own Gold Spurtz Cannon (151), a `SpurtzCannon` too.
+    expect(towers.filter((type) => !isBunker(type))).toEqual([...JAR_TOWER_TYPES, 138].sort((a, b) => a - b));
     // The owner keeps jars to the defences, each tower on a Defensive tab, and
     // the Spurtz Cannons.
     const defensive = [BUILD_CATALOGUE, OUTPOST_BUILD_CATALOGUE, INFERNO_BUILD_CATALOGUE]
@@ -109,7 +110,7 @@ describe("the Jars' figures against Flash", () => {
       towers.filter((type) => (defensive.includes(type) || isSpurtzCannon(type)) && !isBunker(type)),
     );
     expect(isBunker(22) && isBunker(128)).toBe(true);
-    expect(JAR_TOWER_TYPES.filter(isSpurtzCannon)).toEqual([136, 137]);
+    expect(JAR_TOWER_TYPES.filter(isSpurtzCannon)).toEqual([136, 137, 151]);
   });
 
   it("take each tower's shot times its own multiple; the Inferno Cannon and Stronghold none", () => {
@@ -144,6 +145,7 @@ describe("the Jars' figures against Flash", () => {
       132: 1,
       136: 0.25,
       137: 0.25,
+      151: 0.25,
     });
     // `int(damage * multiple * scale)`: a half-health Cannon of 100 deals int(100 * 6 * 0.75).
     expect(jarShot(20, 100, 500, 1000)).toBe(450);

@@ -15,6 +15,7 @@ import type { TestReport } from "@/game/baiter/testReport";
 import type { BaiterView } from "@/game/yard/yardIntent";
 import { artFolder, resolveArt } from "@/game/yard/buildingArt";
 import { maxLevel, OUTPOST_CORE_TYPE, WALL_TYPES, type YardKind } from "@/game/yard/buildingCosts";
+import { isSpurtzCannonType } from "@/game/yard/spurtzReward";
 import { housingBuildings, housingTypeOf } from "@/game/monsters/housing";
 import { monsterEntry } from "@/game/monsters/monsterCatalogue";
 import { SITE_NAME, siteOfType } from "@/game/siege/siege";
@@ -406,8 +407,11 @@ export class BuildingPanel {
     } else {
       this.housing?.destroy();
       this.housing = null;
+      // A Spurtz Cannon has no levels, only its tier (owner, 30 Nov 2026).
       this.panel.setTitle(
-        building.level > 0 && this.yard ? `${building.name} · Level ${building.level}` : building.name,
+        building.level > 0 && this.yard && !isSpurtzCannonType(building.type)
+          ? `${building.name} · Level ${building.level}`
+          : building.name,
       );
     }
     this.render();
@@ -1635,7 +1639,7 @@ export class BuildingPanel {
     // health and its countdown). Read after the rest of the panel is drawn.
     const shown = this.shownAbove(building);
     if (dev) this.add("Type id", String(building.type));
-    if (!shown.level) {
+    if (!shown.level && !isSpurtzCannonType(building.type)) {
       this.add(
         "Level",
         building.level === 0

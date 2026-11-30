@@ -985,13 +985,6 @@ export interface BaseLoadResponse extends ApiEnvelope {
    * there is nothing to tell.
    */
   krallenpenalty?: { from: number; to: number }[];
-  /**
-   * Monster Madness clears paid on this load because their claims closed
-   * unclaimed (server `services/events/monsterMadnessClaims.ts`, owner
-   * 29 Nov 2026): each run, its crystals, and how many the player holds
-   * after. Own main yard only; absent when nothing was paid.
-   */
-  crystalspaid?: { event: string; count: number; held: number }[];
 }
 
 /* ── Map Room 2 ─────────────────────────────────────────────────────────── */

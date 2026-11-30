@@ -2,7 +2,7 @@ import type { EventYardLanded, EventYards, EventYardView, YardPrizeView } from "
 import { artUrl } from "@/artUrl";
 import { classicLook } from "@/game/classicLook";
 import { buildPictureUrl, buttonUrl } from "@/game/yard/buildButtonArt";
-import { BLACK_SPURTZ_TYPE, SPURTZ_TYPE } from "@/game/yard/spurtzReward";
+import { BLACK_SPURTZ_TYPE, GOLD_SPURTZ_TYPE, SPURTZ_TYPE } from "@/game/yard/spurtzReward";
 import { formatCountdown } from "@/ui/format";
 import { coinAmount, coinWords } from "@/ui/events/coinUi";
 import { el } from "@/ui/dom";
@@ -25,17 +25,26 @@ const TOTAL_YARDS = { carnage: 10, brukwar: 5 } as const;
 export const yardName = (yard: Pick<EventYardView, "index" | "copy">, total: number): string =>
   yard.copy ? `Yard ${yard.index} of ${total}: copy of your yard` : `Yard ${yard.index} of ${total}`;
 
-/** A Spurtz Cannon's picture: Flash's button in the Classic look, the Modern tower otherwise. */
-const spurtzPicture = (black: boolean): string =>
-  classicLook()
-    ? buttonUrl(black ? BLACK_SPURTZ_TYPE : SPURTZ_TYPE)
-    : artUrl(`/assets/buildings/${black ? "blackspurtztower" : "spurtztower"}/top.t1@2x.webp`);
+/** Each Spurtz Cannon tier's art folder under `/assets/buildings/` (the Gold one's art: feat/gold-cannon-art). */
+const SPURTZ_FOLDERS: Readonly<Record<number, string>> = {
+  [SPURTZ_TYPE]: "spurtztower",
+  [GOLD_SPURTZ_TYPE]: "goldspurtztower",
+  [BLACK_SPURTZ_TYPE]: "blackspurtztower",
+};
 
-/** A prize's name in words: "Spurtz Cannon", "2nd Spurtz Cannon", "Black Diamond Spurtz", "Carnage trophy". */
+/**
+ * A Spurtz Cannon's picture, plain, Gold or Black: its build button in the
+ * Classic look, the Modern tower otherwise.
+ */
+export const spurtzPictureOf = (type: number): string =>
+  classicLook()
+    ? buttonUrl(type)
+    : artUrl(`/assets/buildings/${SPURTZ_FOLDERS[type] ?? "spurtztower"}/top.t1@2x.webp`);
+
+/** A prize's name in words: "Carnage trophy", "Pick a prize" (a clear). */
 export const prizeName = (prize: YardPrizeView): string | null => {
-  if (prize.spurtz === 3) return "Black Diamond Spurtz";
-  if (prize.spurtz) return prize.spurtz > 1 ? `${prize.spurtz}nd Spurtz Cannon` : "Spurtz Cannon";
   if (prize.decoration) return "Carnage trophy";
+  if (prize.clear) return "Pick a prize";
   return null;
 };
 
@@ -47,11 +56,15 @@ export const prizeChips = (prize: YardPrizeView, size: 16 | 24 | 32 = 24): HTMLE
     coins.setAttribute("aria-label", coinWords(prize.glimmers));
     chips.append(coins);
   }
-  if (prize.spurtz || prize.decoration) {
+  if (prize.decoration) {
     const img = el("img", "yard-prize__building");
-    img.src = prize.spurtz ? spurtzPicture(prize.spurtz === 3) : buildPictureUrl(prize.decoration!);
+    img.src = buildPictureUrl(prize.decoration);
     img.alt = "";
     chips.append(img, el("span", "yard-prize__name", prizeName(prize) ?? ""));
+  }
+  // The clear (Brukkarg War's 5th yard): the cannon's next tier or a crystal, picked after.
+  if (prize.clear) {
+    chips.append(gameIcon("gift", { size, decorative: true, className: "yard-prize__gift" }), el("span", "yard-prize__name", "Cannon or crystal"));
   }
   return chips;
 };
@@ -72,7 +85,7 @@ const track = (yards: EventYards): HTMLElement => {
     if (yard.destroyed) item.append(el("span", "yard-track__check", "✓"));
     item.append(el("span", "yard-track__number", yard.copy ? "Copy" : String(yard.index)));
     const prize = yards.prizes.find((one) => one.yards === yard.index);
-    if (prize && !yard.destroyed && (prize.spurtz || prize.decoration)) {
+    if (prize && !yard.destroyed && (prize.clear || prize.decoration)) {
       item.append(gameIcon("gift", { size: 16, decorative: true, className: "yard-track__gift" }));
     }
     list.append(item);
@@ -159,18 +172,18 @@ export const eventYardResult = (landed: EventYardLanded): HTMLElement => {
   return box;
 };
 
-/** The pop-up's headline for a prize, or null for one that needs none (Glimmers alone). */
+/**
+ * The pop-up's headline for a prize, or null for one that needs none:
+ * Glimmers alone, and the clear, whose own pick pop-up opens at home
+ * (`ui/events/ClearPrizePopup.ts`).
+ */
 export const prizeHeadline = (prize: YardPrizeView): string | null => {
-  if (prize.spurtz === 3) return "Black Diamond Spurtz!";
-  if (prize.spurtz) return prize.spurtz > 1 ? "A second Spurtz Cannon!" : "Spurtz Cannon unlocked!";
   if (prize.decoration) return "Creature Carnage trophy!";
   return null;
 };
 
 /** The words under a prize's headline. */
 export const prizeWords = (prize: YardPrizeView): string => {
-  if (prize.spurtz === 3) return "Your Spurtz Cannons are now Black Diamond. Place up to 2 from Build → Defensive.";
-  if (prize.spurtz) return `Place up to ${prize.spurtz} from Build → Defensive.`;
   if (prize.decoration) return "It is in your Decorations: Build → Decorations.";
   return "";
 };
@@ -178,13 +191,16 @@ export const prizeWords = (prize: YardPrizeView): string => {
 /** Whether a landing's prizes earn the pop-up at home (Glimmers alone show on the end panel only). */
 export const wantsPrizePopup = (landed: EventYardLanded): boolean => landed.prizes.some((prize) => prizeHeadline(prize));
 
+/** Whether a landing cleared the run: its prize waits for the pick (Brukkarg War's 5th yard). */
+export const clearedRun = (landed: EventYardLanded): boolean => landed.prizes.some((prize) => prize.clear === true);
+
 export interface PrizePopupOptions {
   readonly onClose?: () => void;
   /** Opens the build menu on the prize's building. */
   readonly onBuild?: (type: number) => void;
 }
 
-/** The prize pop-up at home after an attack that won a building or the trophy. */
+/** The prize pop-up at home after an attack that won the trophy. */
 export const openYardPrizePopup = (container: HTMLElement, landed: EventYardLanded, options: PrizePopupOptions = {}): Popup => {
   const popup = new Popup({
     title: landed.event === "carnage" ? "Creature Carnage" : "Brukkarg War",
@@ -193,11 +209,10 @@ export const openYardPrizePopup = (container: HTMLElement, landed: EventYardLand
   });
   const body = el("div", "yard-prize-popup__body");
   const shown = landed.prizes.filter((prize) => prizeHeadline(prize));
-  let build: number | null = null;
   for (const prize of shown) {
     const item = el("div", "yard-prize-popup__item");
     const img = el("img", "yard-prize-popup__art");
-    img.src = prize.spurtz ? spurtzPicture(prize.spurtz === 3) : buildPictureUrl(prize.decoration!);
+    img.src = buildPictureUrl(prize.decoration!);
     img.alt = "";
     const words = el("p", "yard-prize-popup__words");
     // "Build → Defensive." stays on one line (neon r3).
@@ -206,20 +221,9 @@ export const openYardPrizePopup = (container: HTMLElement, landed: EventYardLand
     if (path) words.append(el("span", "yard-prize-popup__path", path));
     item.append(img, el("h3", "yard-prize-popup__headline", prizeHeadline(prize)!), words);
     body.append(item);
-    if (prize.spurtz) build = prize.spurtz === 3 ? BLACK_SPURTZ_TYPE : SPURTZ_TYPE;
   }
   body.append(el("p", "yard-prize-popup__count", `${landed.beaten} of ${landed.total} yards wrecked`));
   const row = el("div", "yard-prize-popup__buttons");
-  if (build !== null && options.onBuild) {
-    const type = build;
-    const now = el("button", "btn btn--primary yard-prize-popup__button", "Build now");
-    now.type = "button";
-    now.addEventListener("click", () => {
-      popup.close();
-      options.onBuild!(type);
-    });
-    row.append(now);
-  }
   const ok = el("button", `btn ${row.childElementCount > 0 ? "" : "btn--primary "}yard-prize-popup__button`, "OK");
   ok.type = "button";
   ok.addEventListener("click", () => popup.close());

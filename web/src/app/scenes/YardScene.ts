@@ -97,6 +97,7 @@ import {
   plannerEntryTooltip,
 } from "@/game/yard/planner/access";
 import { BuildCategory, buildOffer, buildsAtOnce, categoryOf } from "@/game/yard/buildCatalogue";
+import { spurtzAllowed } from "@/game/yard/spurtzReward";
 import { topUpPrice } from "@/game/yard/resourcePacks";
 import { WALL_TYPES } from "@/game/yard/buildingCosts";
 import { lineBudgetOf, readLineModePreference, writeLineModePreference } from "@/game/yard/wallLine";
@@ -148,11 +149,9 @@ import {
 import { TribeEditBar, TribePicker } from "@/ui/tribeEditor/TribeEditorPanel";
 import { Notices } from "@/ui/maproom/Notices";
 import { krallenPenaltyNotice } from "@/game/events/eventsModel";
-import { canTakeCrystal, crystalsPaidOnLoad } from "@/game/events/crystals";
 import { showTakenOver } from "@/ui/maproom/TakeoverDialog";
 import { showBuildMapRoom } from "@/ui/maproom1/MapRoomPrompt";
 import { MonstersScreen } from "@/ui/monsters/MonstersScreen";
-import { showCrystalEarned } from "@/ui/monsters/CrystalAbilities";
 import { SiegeScreen } from "@/ui/siege/SiegeScreen";
 import type { SiegeSite } from "@/game/siege/siege";
 import { ShopScreen } from "@/ui/yard/ShopScreen";
@@ -1220,18 +1219,6 @@ export class YardScene implements Scene {
       // (owner, 13 Nov 2026): told once, the server marks it told.
       const krallenPenalty = store?.kind === "main" ? krallenPenaltyNotice(response.krallenpenalty ?? []) : null;
       if (krallenPenalty) this.notices.show("krallen-penalty", krallenPenalty, { level: "warning", timeoutMs: 10_000 });
-      // A Monster Madness clear left unclaimed till its claims closed was paid
-      // on this load (owner, 29 Nov 2026: never lost): the usual pop-up.
-      const crystalsPaid = store?.kind === "main" ? crystalsPaidOnLoad(response.crystalspaid) : null;
-      if (crystalsPaid) {
-        showCrystalEarned(
-          context.overlay.content,
-          crystalsPaid.held,
-          () => this.openMonsters("champion", { view: "abilities" }),
-          crystalsPaid.count,
-          store ? canTakeCrystal(store.save) : true,
-        );
-      }
       if (store?.kind === "main" && response.trojanNew) {
         const horse = findTrojanHorse(yard.buildings);
         if (horse && this.camera) {
@@ -1983,7 +1970,10 @@ export class YardScene implements Scene {
         guideBus.emit("buildMenu", { open: false });
       },
     }).mount(context.overlay.content);
-    const category = type === undefined ? null : categoryOf(type, binding.store.kind);
+    // A Spurtz Cannon won from an event clear is on no tab's list: the
+    // Defensive tab adds it (`buildCatalogue.ts`), so that is where it opens.
+    const won = type !== undefined && binding.store.kind === "main" && spurtzAllowed(type, binding.store.save.rewards) > 0;
+    const category = type === undefined ? null : (categoryOf(type, binding.store.kind) ?? (won ? BuildCategory.DEFENSIVE : null));
     if (category) {
       this.buildMenu.open(category);
       this.buildMenu.pick(type!);

@@ -1,4 +1,5 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { TOWER_STATS, type TowerLevelStats } from "../../../game-rules/combat/combatStatsData.js";
 import { buildEngineYard, createBattle, type AttackEvent } from "../../../game-rules/combat/index.js";
 import { JAR_TOWER_TYPES, jarsPlan } from "../../../game-rules/combat/jars.js";
 import { strongholds } from "../../../game-data/tribes/v3/strongholds.js";
@@ -32,8 +33,24 @@ const battleOf = (extra: Record<string, { id: number; t: number; l: number; X: n
 };
 
 describe("Jars cap the defences and the Spurtz Cannons, never the Stronghold", () => {
+  // The jar rule on Flash's level 1 Spurtz numbers (rate 72): since beta 10
+  // each cannon has one fixed level (owner, 30 Nov 2026: plain level 1, Gold
+  // and Black level 5), and the Black one's slow first load would outlast
+  // this fight. The rule is the same at any numbers.
+  const table = TOWER_STATS as Record<number, readonly TowerLevelStats[]>;
+  const saved = new Map<number, readonly TowerLevelStats[] | undefined>();
+  beforeAll(() => {
+    for (const [type, damage, shots] of [[136, 280, 10], [137, 330, 15]] as const) {
+      saved.set(type, table[type]);
+      table[type] = [{ range: 300, damage, rate: 72, speed: 11, splash: 35, shots }];
+    }
+  });
+  afterAll(() => {
+    for (const [type, stats] of saved) if (stats) table[type] = stats;
+  });
+
   test("the jar towers, against the Map Room 3 strongholds' own towers", () => {
-    expect([...JAR_TOWER_TYPES]).toEqual([20, 21, 23, 25, 115, 118, 129, 130, 132, 136, 137]);
+    expect([...JAR_TOWER_TYPES]).toEqual([20, 21, 23, 25, 115, 118, 129, 130, 132, 136, 137, 151]);
     const types = Object.values(strongholds).flatMap((yard) =>
       Object.values((yard.buildingdata ?? {}) as Record<string, { t?: unknown }>).map((building) => Number(building.t))
     );

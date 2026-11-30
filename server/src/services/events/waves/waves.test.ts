@@ -27,6 +27,7 @@ const { SURRENDER_LOAD_SLACK_SECONDS, surrenderStopTick, waveStatusOf } = await 
 const { waveRunEvents } = await import("./waveRunEvents.js");
 const { WAVE_TRIBE } = await import("./waveTribe.js");
 const { memoryCoinStore, useCoinStore } = await import("../eventCoins.js");
+const { memoryClearStore, useClearStore } = await import("../eventClears.js");
 const { landRaid } = await import("../../raids/raidLanding.js");
 const { fightRaid } = await import("../../raids/raidFight.js");
 const { readSchedule } = await import("../../raids/raidSchedule.js");
@@ -199,12 +200,14 @@ describe("a wave's landing", () => {
   const RUN = "wmi1-1899999000";
   let coins: ReturnType<typeof memoryCoinStore>;
   let progress: ReturnType<typeof memoryWaveProgressStore>;
+  let clears: ReturnType<typeof memoryClearStore>;
   let restore: (() => void)[] = [];
   beforeEach(() => {
     coins = memoryCoinStore();
     progress = memoryWaveProgressStore();
-    const before = [useCoinStore(coins), useWaveProgressStore(progress)] as const;
-    restore = [() => useCoinStore(before[0]), () => useWaveProgressStore(before[1])];
+    clears = memoryClearStore();
+    const before = [useCoinStore(coins), useWaveProgressStore(progress), useClearStore(clears)] as const;
+    restore = [() => useCoinStore(before[0]), () => useWaveProgressStore(before[1]), () => useClearStore(before[2])];
   });
   afterEach(() => restore.forEach((undo) => undo()));
 
@@ -307,6 +310,29 @@ describe("a wave's landing", () => {
   test("a surrendered wave is a loss whatever the yard held", async () => {
     const result = await landWave(em, yard() as never, 7, { wave: { event: "wmi1", run: RUN, wave: 1, surrendered: true } }, outcome(1));
     expect(result).toMatchObject({ beaten: false, surrendered: true });
+  });
+
+  test("wave 30 beaten clears the run, once: a prize to pick waits; the bonus waves keep their totems", async () => {
+    progress.rows.set(`7:${RUN}`, { beaten: 29, lost: 0 });
+    const save = yard();
+    const plan = { wave: { event: "wmi1", run: RUN, wave: 30 } };
+    expect(await landWave(em, save as never, 7, plan, outcome(0.6))).toMatchObject({ beaten: true, wave: 30, next: 31, cleared: true });
+    expect((await clears.read(em, 7)).waiting.map((one) => [one.run, one.event])).toEqual([[RUN, "wmi1"]]);
+    // A replay of the same landing clears nothing more.
+    expect((await landWave(em, save as never, 7, plan, outcome(0.6)))!.cleared).toBeUndefined();
+    expect((await clears.read(em, 7)).total).toBe(1);
+    // A bonus wave is no clear.
+    const bonus = await landWave(em, save as never, 7, { wave: { event: "wmi1", run: RUN, wave: 31 } }, outcome(0.6));
+    expect(bonus).toMatchObject({ beaten: true, totem: { level: 5 } });
+    expect(bonus!.cleared).toBeUndefined();
+    expect((await clears.read(em, 7)).total).toBe(1);
+  });
+
+  test("only Wild Monster Invasion clears by a wave: Brukkarg War's waves never do", () => {
+    expect(waveEventByKey("wmi1")!.clearWave).toBe(30);
+    expect(waveEventByKey("wmi2")!.clearWave).toBe(30);
+    expect(waveEventByKey("brukwar")!.clearWave).toBeUndefined();
+    expect(waveEventByKey("carnage")!.clearWave).toBeUndefined();
   });
 
   test("the last bonus wave beaten: Black Diamond totem, no next wave", async () => {

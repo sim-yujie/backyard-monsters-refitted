@@ -80,6 +80,8 @@ export type EventsPanelView =
       readonly mr2Welcome?: Mr2WelcomeStatus | null;
       /** The weekend event (`game/weekend.ts`): its card while it runs, else the next one under "Coming up". */
       readonly weekend?: EventsWeekend | null;
+      /** Battle event clears whose prize waits for the pick (`game/events/clearPicks.ts`): the strip on top. */
+      readonly clearsWaiting?: number;
     };
 
 /**
@@ -120,6 +122,8 @@ export interface EventsPanelOptions {
    * button in place of Spend (owner, 29 Nov 2026). Spend when not given.
    */
   canSpendCrystals?(): boolean;
+  /** The "prize waiting" strip's Pick: the clear's pick pop-up (`ClearPrizePopup.ts`). */
+  onOpenClearPick?(): void;
 }
 
 /** A decoration's name, as the yard names it. */
@@ -262,6 +266,16 @@ export const rewardBadge = (reward: EventReward, gained = false): HTMLElement =>
       image.decoding = "async";
       pictures.append(image);
       figure = reward.count > 1 ? `Crystal x${reward.count}` : "Crystal";
+      break;
+    }
+    case "eventClear": {
+      // The clear's pick: the cannon's next tier or a crystal (owner, 30 Nov 2026).
+      const image = el("img", "events-reward__image events-reward__image--crystal");
+      image.src = `${import.meta.env.BASE_URL}${CRYSTAL_ICON.slice(1)}`;
+      image.alt = "";
+      image.decoding = "async";
+      pictures.append(gameIcon("gift", { size: 24, decorative: true, className: "events-reward__icon" }), image);
+      figure = "Pick";
       break;
     }
     case "eventCoins":
@@ -642,6 +656,8 @@ export class EventsPanel {
     // phone, or a narrow window, one under the other in that order.
     const { active, upcoming } = sortEvents(view.events);
     const page = el("div", "events-page");
+    // A battle event clear's prize waiting: first, above everything (owner, 30 Nov 2026).
+    if ((view.clearsWaiting ?? 0) > 0 && this.options.onOpenClearPick) page.append(this.clearStrip(view.clearsWaiting!));
     const welcome = view.mr2Welcome ?? null;
     if (welcome) page.append(mr2WelcomeCard(welcome, view.now, () => this.options.onGoToMapRoom2?.()));
     // The weekend event first while it runs: short, and over in two days.
@@ -842,6 +858,27 @@ export class EventsPanel {
     return section;
   }
 
+  /** The prizes of battle event clears waiting for the pick, and Pick. */
+  private clearStrip(waiting: number): HTMLElement {
+    const strip = el("div", "events-clear-strip");
+    const art = el("span", "events-clear-strip__art");
+    const crystal = el("img", "events-clear-strip__crystal");
+    crystal.src = `${import.meta.env.BASE_URL}${CRYSTAL_ICON.slice(1)}`;
+    crystal.alt = "";
+    art.append(gameIcon("gift", { size: 32, decorative: true, className: "events-clear-strip__gift" }), crystal);
+    const words = el("span", "events-clear-strip__words");
+    // "Event prize ×2" on one line, what it is under it on a phone (neon r2).
+    const line = el("span", "events-clear-strip__line");
+    line.append(el("strong", "events-clear-strip__title", "Event prize"));
+    if (waiting > 1) line.append(el("span", "events-clear-strip__count", `×${waiting}`));
+    words.append(line, el("span", "events-clear-strip__sub", "Cannon or crystal"));
+    const pick = el("button", "btn btn--primary events-clear-strip__pick", "Pick ›");
+    pick.type = "button";
+    pick.addEventListener("click", () => this.options.onOpenClearPick?.());
+    strip.append(art, words, pick);
+    return strip;
+  }
+
   /** Monster Madness's crystals: how many are held, and Spend (the Champion tab's Abilities). */
   private crystalLine(): HTMLElement {
     const held = this.options.crystals?.() ?? 0;
@@ -855,7 +892,7 @@ export class EventsPanel {
     words.append(
       el("strong", "events-crystals__count", String(held)),
       document.createTextNode(
-        held === 0 ? " crystals: clear the goal for one" : spendable ? ` ${named} ready to spend` : ` ${named} saved`,
+        held === 0 ? " crystals: pick one when you clear" : spendable ? ` ${named} ready to spend` : ` ${named} saved`,
       ),
     );
     const spend = el(

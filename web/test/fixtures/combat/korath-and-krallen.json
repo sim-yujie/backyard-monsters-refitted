@@ -62,97 +62,97 @@
   },
   "expected": {
     "ticks": 14000,
-    "damage": 29.0888184371766,
+    "damage": 31.13161620821866,
     "destroyed": null,
     "attackloot": {
-      "r1": 10227430,
-      "r2": 10232470,
-      "r3": 10273780,
-      "r4": 5234180
+      "r1": 10246960,
+      "r2": 10224550,
+      "r3": 10238320,
+      "r4": 5247230
     },
     "defenderLoss": {
-      "r1": 10252300,
-      "r2": 10257820,
-      "r3": 10303720,
-      "r4": 5259800
+      "r1": 10274080,
+      "r2": 10249180,
+      "r3": 10264480,
+      "r4": 5274380
     },
     "firedTraps": 0,
-    "destroyedBuildings": 49,
+    "destroyedBuildings": 43,
     "creepsFlung": 100,
     "creepsKilled": 100,
-    "championHp": 156028,
-    "damagedBuildings": 52,
-    "rngDraws": 5573,
+    "championHp": 126074,
+    "damagedBuildings": 44,
+    "rngDraws": 8384,
     "checkpoints": [
       {
         "tick": 800,
-        "digest": "b83d55bfadbb782d"
+        "digest": "4fac0916a432b628"
       },
       {
         "tick": 1600,
-        "digest": "a7660af7ef3cc115"
+        "digest": "c374d03a8f192968"
       },
       {
         "tick": 2400,
-        "digest": "3c515881e13ed557"
+        "digest": "6b5e6a8969efe05f"
       },
       {
         "tick": 3200,
-        "digest": "2ce8c57e6a07d3b0"
+        "digest": "c974ebab8117b1dd"
       },
       {
         "tick": 4000,
-        "digest": "75d113b787247edd"
+        "digest": "989f6294fd77b432"
       },
       {
         "tick": 4800,
-        "digest": "8b82c7fdbc92887b"
+        "digest": "b76aebed94617107"
       },
       {
         "tick": 5600,
-        "digest": "8c7cb8d5b86094ff"
+        "digest": "ccd3f6247d54047e"
       },
       {
         "tick": 6400,
-        "digest": "add450f1f4e6144f"
+        "digest": "f08e86aac12374f4"
       },
       {
         "tick": 7200,
-        "digest": "c6a622f7996cf9a1"
+        "digest": "e56950fcede1a50a"
       },
       {
         "tick": 8000,
-        "digest": "9e16624ab6aeca90"
+        "digest": "f8863a5ff9548105"
       },
       {
         "tick": 8800,
-        "digest": "e3ae1fa7ca0e6531"
+        "digest": "35250301738a2a2f"
       },
       {
         "tick": 9600,
-        "digest": "9db1483295972718"
+        "digest": "582d4829c7ed7cb3"
       },
       {
         "tick": 10400,
-        "digest": "6ecb63535bf7ac65"
+        "digest": "58c6cf86fc7e994c"
       },
       {
         "tick": 11200,
-        "digest": "7f64524eefe9ecb4"
+        "digest": "0a3f3f9626843b64"
       },
       {
         "tick": 12000,
-        "digest": "9c78f1da679bb3d4"
+        "digest": "4518c77f533511f5"
       },
       {
         "tick": 12800,
-        "digest": "df653fbbf02de31d"
+        "digest": "0d25bfe18b27ebbb"
       },
       {
         "tick": 13600,
-        "digest": "52888bf056013a9a"
+        "digest": "ba7e05be019cbc20"
       }
     ],
-    "digest": "55f4ecb17c2bf8bb"
+    "digest": "44bf69e4afb0ac06"
   }
 }

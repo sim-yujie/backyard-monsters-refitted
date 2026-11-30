@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import { BLACK_SPURTZ_TYPE, SPURTZ_TYPE, spurtzAllowed } from "../../../config/SpurtzConfig.js";
-import { CARNAGE_GLIMMERS, yardEventByKey } from "../../../game-data/events/yardEvents.js";
+import { BLACK_SPURTZ_TYPE, GOLD_SPURTZ_TYPE, SPURTZ_TYPE, spurtzAllowed } from "../../../config/SpurtzConfig.js";
+import { BRUKWAR_GLIMMERS, CARNAGE_GLIMMERS, yardEventByKey } from "../../../game-data/events/yardEvents.js";
 import { Reward } from "../../../enums/Rewards.js";
 import { townHallDown } from "./eventYardLanding.js";
 import { copyOfOwnYard, COPY_YARD_LOOT, eventYardViews, playerLockOf } from "./yardEventGate.js";
@@ -11,7 +11,7 @@ import { waveEventByKey } from "../waves/waveEvents.js";
 import { waveRunEvents } from "../waves/waveRunEvents.js";
 import { planWave } from "../waves/wavePlan.js";
 import { BRUKWAR_WAVES_PER_YARD } from "../../../game-data/events/yardEvents.js";
-import { applySpurtzReward, prizesDue } from "./yardPrizes.js";
+import { prizesDue, prizeYards } from "./yardPrizes.js";
 import { landedState, repairsAt, standingHealth, YARD_REPAIR_SECONDS, type YardState } from "./yardStore.js";
 import { EVENT_COPY_YARDS } from "../../../game-data/tribes/events/index.js";
 import type { EventPlayerSave } from "../eventPlayer.js";
@@ -193,25 +193,26 @@ describe("prizes", () => {
     expect(prizesDue(carnage, 3).map((prize) => prize.glimmers)).toEqual(CARNAGE_GLIMMERS.slice(0, 3));
   });
 
-  test("Brukkarg War: 3 yards 1 Spurtz Cannon, 4 yards 2, 5 yards Black Diamond", () => {
-    expect(prizesDue(brukwar, 2)).toEqual([]);
-    expect(prizesDue(brukwar, 5).map((prize) => prize.spurtz)).toEqual([1, 2, 3]);
+  test("Brukkarg War: Glimmers for yards 1-4, the 5th clears the run; no cannon prizes any more", () => {
+    expect(BRUKWAR_GLIMMERS).toHaveLength(4);
+    expect(prizesDue(brukwar, 4).map((prize) => prize.glimmers)).toEqual([...BRUKWAR_GLIMMERS]);
+    expect(prizesDue(brukwar, 4).some((prize) => prize.clear)).toBe(false);
+    expect(prizesDue(brukwar, 5).at(-1)).toEqual({ yards: 5, clear: true });
+    expect(brukwar.prizes.some((prize) => "spurtz" in prize)).toBe(false);
+    // The page's "n of 5 yards" counts to the clear, not to the last Glimmers.
+    expect(prizeYards(brukwar)).toBe(5);
+    // Creature Carnage never clears (owner, 30 Nov 2026).
+    expect(carnage.prizes.some((prize) => prize.clear)).toBe(false);
+  });
 
-    const save = { rewards: {}, buildingdata: { 4: { t: SPURTZ_TYPE, l: 3, id: 4 }, 5: { t: 21, id: 5 } } } as never as {
-      rewards: Record<string, unknown>;
-      buildingdata: Record<string, Record<string, unknown>>;
-    };
-    applySpurtzReward(save, 1);
-    expect(spurtzAllowed(SPURTZ_TYPE, save.rewards)).toBe(1);
-    applySpurtzReward(save, 2);
-    expect(spurtzAllowed(SPURTZ_TYPE, save.rewards)).toBe(2);
-    expect(spurtzAllowed(BLACK_SPURTZ_TYPE, save.rewards)).toBe(0);
-    applySpurtzReward(save, 3);
-    expect(save.rewards[Reward.BRUKWAR_DIAMOND_SPURTZ]).toEqual({ id: Reward.BRUKWAR_DIAMOND_SPURTZ });
-    expect(spurtzAllowed(SPURTZ_TYPE, save.rewards)).toBe(0);
-    expect(spurtzAllowed(BLACK_SPURTZ_TYPE, save.rewards)).toBe(2);
-    expect(save.buildingdata["4"]).toEqual({ t: BLACK_SPURTZ_TYPE, l: 3, id: 4 });
-    expect(save.buildingdata["5"]!.t).toBe(21);
+  test("the first Brukkarg prizes, never paid live, still read as cannons won", () => {
+    expect(spurtzAllowed(SPURTZ_TYPE, { [Reward.BRUKWAR_SPURTZ1]: { id: Reward.BRUKWAR_SPURTZ1 } })).toBe(1);
+    const plain = { [Reward.BRUKWAR_SPURTZ2]: { id: Reward.BRUKWAR_SPURTZ2 } };
+    expect(spurtzAllowed(SPURTZ_TYPE, plain)).toBe(2);
+    expect(spurtzAllowed(GOLD_SPURTZ_TYPE, plain)).toBe(0);
+    const black = { ...plain, [Reward.BRUKWAR_DIAMOND_SPURTZ]: { id: Reward.BRUKWAR_DIAMOND_SPURTZ } };
+    expect(spurtzAllowed(SPURTZ_TYPE, black)).toBe(0);
+    expect(spurtzAllowed(BLACK_SPURTZ_TYPE, black)).toBe(2);
   });
 
   test("Flash's old Spurtz reward ids (Town Hall 9 unlock, sandbox yards) open nothing", () => {

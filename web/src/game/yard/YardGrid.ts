@@ -314,7 +314,7 @@ const FOOTPRINT_GROUPS: readonly (readonly [size: number, types: readonly number
   // Taunt sign.
   [40, [52]],
   // Harvesters, the general store and the small towers.
-  [70, [1, 2, 3, 4, 12, 20, 21, 23, 25, 115, 118, 129, 130, 132, 136, 137]],
+  [70, [1, 2, 3, 4, 12, 20, 21, 23, 25, 115, 118, 129, 130, 132, 136, 137, 151]],
   [80, [6, 9, 19, 113]],
   [90, [5, 11, 22, 51]],
   [100, [8, 10, 13, 16, 26, 116, 119, 133, 134, 150]],

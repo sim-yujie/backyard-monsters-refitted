@@ -147,12 +147,13 @@ export const REPAIR_TIMES: Readonly<Record<number, readonly number[]>> = {
   133: [3600], // YARD_PROPS.as:7356
   134: [3600, 3600, 3600, 3600, 3600, 3600, 3600, 3600, 3600, 3600], // YARD_PROPS.as:7508
   135: [1], // YARD_PROPS.as:7549
-  136: [1920, 3840, 7680, 9260, 12000], // YARD_PROPS.as:7661
-  137: [2110, 4220, 8450, 10190, 13200], // YARD_PROPS.as:7773
+  136: [1920], // YARD_PROPS.as:7661
+  137: [13200], // YARD_PROPS.as:7773
   138: [86400, 172800, 345600], // YARD_PROPS.as:7849
   139: [1], // YARD_PROPS.as:7888
   140: [1920, 7680, 30720, 86400, 345600], // YARD_PROPS.as:7960
   150: [600], // this project's Observatory, the Map Room's level 2
+  151: [12600], // this project's Gold Spurtz Cannon, the plain one's +5%
 };
 
 /**

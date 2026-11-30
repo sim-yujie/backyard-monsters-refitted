@@ -3,6 +3,7 @@ import {
   openAchievements,
   openBaiterPreview,
   openChampionAbilities,
+  openClearPick,
   openFriendsScreen,
   openFrostAlert,
   openFrostReveal,
@@ -383,6 +384,28 @@ export const WINDOWS: readonly WindowCase[] = [
     closeButton: ".raid-alert__prepare",
     inSight: ".raid-alert__stats, .raid-alert__champion, .raid-alert__actions > .btn",
     open: openFrostAlert,
+  },
+  {
+    // A battle event clear's prize (beta 10, owner 30 Nov 2026): 2 waiting,
+    // three cards (cannon 1's tier up, another cannon, a crystal), the
+    // readout and Claim, all in sight at every size.
+    id: "clear-pick",
+    label: "Event clear prize, three cards",
+    panel: ".clear-pick",
+    items: ".clear-pick__tile",
+    tabs: false,
+    inSight: ".clear-pick__head, .clear-pick__tile, .clear-pick__later, .clear-pick__take",
+    open: (page) => openClearPick(page, "pick"),
+  },
+  {
+    // Two Black cannons: both cannon cards shown but off, the crystal to claim.
+    id: "clear-pick-crystal",
+    label: "Event clear prize, two Black cannons",
+    panel: ".clear-pick",
+    items: ".clear-pick__tile",
+    tabs: false,
+    inSight: ".clear-pick__tile, .clear-pick__later, .clear-pick__take",
+    open: (page) => openClearPick(page, "crystal"),
   },
   {
     // Frostmaw revealed (beta 10): the Frost Shaman, his name, a lore line,

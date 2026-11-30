@@ -175,6 +175,8 @@ export const rewardText = (reward: EventReward, decorationName: (type: number) =
       return `Korath's ${korathPowerName(reward.power)}`;
     case "crystal":
       return reward.count === 1 ? "A crystal" : `${reward.count} crystals`;
+    case "eventClear":
+      return "A Spurtz Cannon, a better cannon (Gold, then Black) or a crystal";
     case "eventCoins":
       return `${formatAmount(reward.amount)} ${reward.amount === 1 ? "Glimmer" : "Glimmers"}`;
   }

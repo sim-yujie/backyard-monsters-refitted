@@ -102,6 +102,15 @@ export interface WaveEventDefinition {
   /** The decoration the event's totem is (WMI1 121, WMI2 131), kept at its level in storage (`decor.ts`). */
   readonly totemType?: number;
   /**
+   * The wave whose win CLEARS a run (owner, 30 Nov 2026: Wild Monster
+   * Invasion's wave 30; the bonus waves after it keep their totem prizes): the
+   * player then picks the Spurtz Cannon's next tier or a champion crystal
+   * (`services/events/eventClears.ts`). Absent: the event never clears
+   * (Brukkarg War clears by its yards, the Christmas waves pay their own
+   * prizes). Monster Blitzkrieg, once built, sets it to count as a clear.
+   */
+  readonly clearWave?: number;
+  /**
    * Waves from here on are bonus waves (Flash `BONUSWAVE` 31): the HUD says
    * "Bonus" and the wave list hides their armies. 1-based.
    */

@@ -57,6 +57,8 @@ export interface WaveResult {
   readonly next: number | null;
   readonly glimmers: number;
   readonly totem?: { readonly type: number; readonly level: number; readonly placed: boolean };
+  /** This wave cleared the run (WMI's wave 30): a prize to pick waits. */
+  readonly cleared?: true;
 }
 
 export interface WaveStatusResponse extends ApiEnvelope {

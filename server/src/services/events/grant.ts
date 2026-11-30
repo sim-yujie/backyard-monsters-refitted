@@ -61,6 +61,8 @@ export type GrantedReward =
   | { kind: "korath"; power: number; raised: boolean; hasKorath: boolean }
   /** Monster Madness crystals paid, and how many the player holds now. */
   | { kind: "crystal"; count: number; held: number }
+  /** The run is cleared: a prize to pick waits (`eventClears.ts`); the claim records it. */
+  | { kind: "eventClear" }
   /** Event coins paid (`eventCoins.ts`); the yard answer carries the new balance. */
   | { kind: "eventCoins"; amount: number };
 
@@ -115,6 +117,8 @@ export const rewardProblem = (reward: EventReward): string | null => {
       return whole(reward.amount) > 0 ? null : "no amount";
     case "crystal":
       return whole(reward.count) > 0 ? null : "no count";
+    case "eventClear":
+      return null;
     default:
       return "unknown kind";
   }
@@ -228,6 +232,10 @@ export const planGrant = (save: GrantSave, rewards: readonly EventReward[], now:
         granted.push({ kind: "crystal", count: whole(reward.count), held: paid.held });
         break;
       }
+      case "eventClear":
+        // Nothing into the yard: the claim records the clear (`eventsActions.ts`).
+        granted.push({ kind: "eventClear" });
+        break;
     }
   }
 

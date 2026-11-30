@@ -8,7 +8,6 @@ import {
   abilitiesUnlocked,
   canTakeCrystal,
   crystalsHeld,
-  crystalsPaidOnLoad,
 } from "@/game/events/crystals";
 import { CrystalAbilities, abilityIconUrl, ownedChampion, showCrystalEarned, unlockNote } from "./CrystalAbilities";
 
@@ -188,15 +187,8 @@ describe("the Abilities view", () => {
   });
 });
 
-describe("crystals paid on a load (owner, 29 Nov 2026: a clear is never lost)", () => {
-  it("adds up the clears paid and keeps the last count held", () => {
-    expect(crystalsPaidOnLoad(undefined)).toBeNull();
-    expect(crystalsPaidOnLoad([])).toBeNull();
-    expect(crystalsPaidOnLoad([{ count: 1, held: 3 }])).toEqual({ count: 1, held: 3 });
-    expect(crystalsPaidOnLoad([{ count: 1, held: 1 }, { count: 1, held: 2 }])).toEqual({ count: 2, held: 2 });
-  });
-
-  it("shows the usual Crystal earned pop-up, with how many", () => {
+describe("the Crystal earned pop-up", () => {
+  it("says how many, and Spend now opens the Abilities", () => {
     const onSpend = vi.fn();
     showCrystalEarned(document.body, 2, onSpend, 2);
     const dialog = document.querySelector<HTMLElement>(".crystal-dialog--earned")!;

@@ -974,7 +974,9 @@ export const laserPulse = (damage: number, splash: number, distance: number): nu
 
 /**
  * The Spurtz Cannon and the Black Spurtz Cannon (issue #313), which spray
- * shells that may hatch Spurtz.
+ * shells that may hatch Spurtz, and between them the Gold Spurtz Cannon (151,
+ * beta 10, owner 30 Nov 2026), this project's own: the same `SpurtzCannon`
+ * with its own damage, shots and health (`combatStatsData.ts`).
  *
  * `BTOWER.TickAttack` re-arms the cannon by `rate * 2` and calls `Fire` on
  * each target it holds; `SpurtzCannon.Fire` (`client/scripts/SpurtzCannon.as:
@@ -1003,7 +1005,7 @@ export const laserPulse = (damage: number, splash: number, distance: number): nu
  * second loop, once past {@link SPURTZ_CULL_FRAMES} frames: at once with
  * nothing to fight, else one time in ten (`:98-107`).
  */
-export const SPURTZ_CANNON_TYPES: ReadonlySet<number> = new Set([136, 137]);
+export const SPURTZ_CANNON_TYPES: ReadonlySet<number> = new Set([136, 137, 151]);
 export const isSpurtzCannon = (type: number): boolean => SPURTZ_CANNON_TYPES.has(type);
 /** `_maxTargets` (`SpurtzCannon.as:53`). */
 export const SPURTZ_MAX_TARGETS = 10;
@@ -1053,7 +1055,7 @@ export const FLASH_SPURTZ_HATCH: SpurtzHatchRule = {
 };
 
 /**
- * How many times Flash's reload a Spurtz Cannon (136, and 137 the Black
+ * How many times Flash's reload a Spurtz Cannon (136, 151 the Gold, and 137 the Black
  * Diamond) takes on a player's main yard (beta 10, owner's pick B, desk
  * spurtz6, 28 Nov 2026: "keep the original spurtz tower ... just increase the
  * reload time so it cant continuously fire"). Its `rate` counts this many
