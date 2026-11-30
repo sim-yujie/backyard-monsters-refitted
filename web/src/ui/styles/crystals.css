@@ -192,10 +192,49 @@
   line-height: 1.1;
 }
 
+/* An unlocked ability: its gem in colour, the slot lit in the champion's crystal colour
+ * (`--crystal-shade`, set on the row from `CRYSTAL_SHADES`; owner 30 Nov 2026: no tick, the
+ * slot goes from grey to the champion's colour). */
+.crystal-row {
+  --crystal-shade: 224 90 216;
+}
+
 .crystal-slot--unlocked {
-  border-color: var(--colour-warning);
-  background: var(--colour-warning-soft);
+  border-color: rgb(var(--crystal-shade) / 90%);
+  background: rgb(var(--crystal-shade) / 16%);
+  box-shadow: 0 0 8px rgb(var(--crystal-shade) / 45%);
   color: var(--colour-text-strong);
+}
+
+.crystal-slot--unlocked .crystal-slot__icon {
+  filter: drop-shadow(0 0 3px rgb(var(--crystal-shade) / 85%));
+}
+
+/* The one just unlocked, once its pop-up closes: grey to colour, and a flash of his colour. */
+.crystal-slot--fresh {
+  animation: crystal-slot-flash 1.4s ease-out;
+}
+
+.crystal-slot--fresh .crystal-slot__icon {
+  animation: crystal-slot-colour 1.4s ease-out;
+}
+
+@keyframes crystal-slot-flash {
+  0% { box-shadow: 0 0 0 rgb(var(--crystal-shade) / 0%); }
+  45% { box-shadow: 0 0 18px 4px rgb(var(--crystal-shade) / 80%); }
+  100% { box-shadow: 0 0 8px rgb(var(--crystal-shade) / 45%); }
+}
+
+@keyframes crystal-slot-colour {
+  0%, 15% { filter: grayscale(1) brightness(0.65); }
+  100% { filter: drop-shadow(0 0 3px rgb(var(--crystal-shade) / 85%)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crystal-slot--fresh,
+  .crystal-slot--fresh .crystal-slot__icon {
+    animation: none;
+  }
 }
 
 .crystal-slot--next {
@@ -223,19 +262,6 @@
   outline-offset: 1px;
 }
 
-.crystal-slot__tick {
-  position: absolute;
-  top: -7px;
-  right: -7px;
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--colour-success);
-  color: var(--colour-text-inverse);
-  font-size: 11px;
-}
 
 .crystal-slot__gate {
   position: absolute;
@@ -423,6 +449,98 @@
   height: 52px;
 }
 
+/* "Ability unlocked": the crystal comes down onto the ability's grey gem, its mist turns the
+ * champion's colour, it sinks in and the gem lights up in colour (owner's pick, 30 Nov 2026).
+ * Low Quality or less motion: the lit gem and its glow at once (`crystal-embed--still`). */
+.crystal-embed > img,
+.crystal-embed__fly,
+.crystal-embed__fly > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.crystal-embed {
+  --crystal-shade: 224 90 216;
+}
+
+.crystal-embed__glow {
+  position: absolute;
+  inset: 8%;
+  border-radius: 30%;
+  box-shadow: 0 0 14px 5px rgb(var(--crystal-shade) / 75%);
+  opacity: 0;
+  animation: crystal-embed-glow 2.6s ease-out forwards;
+}
+
+.crystal-embed__lit {
+  opacity: 0;
+  animation: crystal-embed-lit 2.6s ease-out forwards;
+}
+
+.crystal-embed__fly {
+  pointer-events: none;
+  animation: crystal-embed-fly 2.6s ease-in-out forwards;
+}
+
+.crystal-embed__shade {
+  opacity: 0;
+  animation: crystal-embed-shade 2.6s ease-in-out forwards;
+}
+
+.crystal-embed--still .crystal-embed__lit {
+  opacity: 1;
+  animation: none;
+}
+
+.crystal-embed--still .crystal-embed__glow {
+  opacity: 0.55;
+  animation: none;
+}
+
+@keyframes crystal-embed-fly {
+  0% { opacity: 0; transform: translate(-70%, -95%) scale(1.25); }
+  12%, 45% { opacity: 1; transform: translate(-70%, -95%) scale(1.25); }
+  74% { opacity: 1; transform: none; }
+  86%, 100% { opacity: 0; transform: scale(0.35); }
+}
+
+@keyframes crystal-embed-shade {
+  0%, 18% { opacity: 0; }
+  42%, 100% { opacity: 1; }
+}
+
+@keyframes crystal-embed-lit {
+  0%, 70% { opacity: 0; }
+  84%, 100% { opacity: 1; }
+}
+
+@keyframes crystal-embed-glow {
+  0%, 70% { opacity: 0; }
+  82% { opacity: 1; }
+  100% { opacity: 0.55; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crystal-embed__fly {
+    display: none;
+  }
+
+  .crystal-embed__lit,
+  .crystal-embed__glow {
+    animation: none;
+  }
+
+  .crystal-embed__lit {
+    opacity: 1;
+  }
+
+  .crystal-embed__glow {
+    opacity: 0.55;
+  }
+}
+
 .crystal-dialog__name {
   margin: var(--space-2) 0 0;
   color: var(--colour-text-strong);
@@ -472,10 +590,10 @@
   color: var(--colour-text-strong);
 }
 
+/* The moving crystal glows by its own painted mist (no drop shadow: a filter over moving layers repaints). */
 .crystal-dialog__earned-icon {
   width: 72px;
   height: 72px;
-  filter: drop-shadow(0 0 12px rgb(224 90 216 / 60%));
 }
 
 /* The Events card's Monster Madness line: crystals held and Spend. */
@@ -552,7 +670,7 @@
   line-height: 15px;
 }
 
-/* Korath's level gates sit in the top-left corner, clear of the name and the tick. */
+/* Korath's level gates sit in the top-left corner, clear of the name and the Next badge. */
 .crystal-slot__gate {
   top: 2px;
   bottom: auto;
@@ -565,8 +683,8 @@
 }
 
 :root[data-skin="flash"] .crystal-slot--unlocked {
-  border-color: #c88a14;
-  background: #fff2c2;
+  border-color: rgb(var(--crystal-shade) / 90%);
+  background: rgb(var(--crystal-shade) / 14%);
   color: #3a2400;
 }
 

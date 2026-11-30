@@ -85,6 +85,19 @@ describe("the Abilities view", () => {
     ]);
   });
 
+  it("shows an ability grey until it is unlocked, then in colour in its champion's crystal colour, with no tick (owner, 30 Nov 2026)", () => {
+    view(2);
+    const gorgoRow = document.querySelectorAll<HTMLElement>(".crystal-row")[0]!;
+    expect(gorgoRow.style.getPropertyValue("--crystal-shade")).toBe("40 86 226");
+    const icons = [...gorgoRow.querySelectorAll<HTMLImageElement>(".crystal-slot__icon")].map((one) => one.getAttribute("src"));
+    // Two unlocked in colour; the next one still grey.
+    expect(icons[0]).toMatch(/stone-skin\.webp$/);
+    expect(icons[1]).toMatch(/chest-pound\.webp$/);
+    expect(icons[2]).toMatch(/ground-slam\.locked\.webp$/);
+    expect(document.querySelector(".crystal-slot__tick")).toBeNull();
+    expect(document.querySelectorAll<HTMLElement>(".crystal-row")[2]!.style.getPropertyValue("--crystal-shade")).toBe("148 66 238");
+  });
+
   it("offers Unlock only on a champion the player owns: the others say Not owned (owner, 29 Nov 2026)", () => {
     view(2);
     const unlocks = [...document.querySelectorAll<HTMLButtonElement>(".crystal-row__unlock")];
@@ -119,12 +132,17 @@ describe("the Abilities view", () => {
   });
 
   it("asks before spending, and spends on Unlock", async () => {
-    const crystal = vi.fn(async () => ({
-      ok: true as const,
-      report: { type: 1, abilities: 3, crystals: 0, hasChampion: true, rewards: {} },
-      completed: [],
-    }));
-    view(1, crystal);
+    let held: { rewards: unknown } | null = null;
+    const crystal = vi.fn(async () => {
+      // The yard as the spend leaves it: Gorgo's third unlocked.
+      if (held) held.rewards = rewards(0, { "1": 3 }, 1);
+      return {
+        ok: true as const,
+        report: { type: 1, abilities: 3, crystals: 0, hasChampion: true, rewards: {} },
+        completed: [],
+      };
+    });
+    held = view(1, crystal).save;
     document.querySelectorAll<HTMLButtonElement>(".crystal-row__unlock")[0]!.click();
     await Promise.resolve();
     expect(document.querySelector(".crystal-dialog")?.textContent).toContain("Gorgo · Ground Slam");
@@ -132,6 +150,15 @@ describe("the Abilities view", () => {
     await vi.waitFor(() => expect(crystal).toHaveBeenCalledWith(1));
     await vi.waitFor(() => expect(document.querySelector(".crystal-dialog--unlocked")).not.toBeNull());
     expect(document.querySelector(".crystal-dialog--unlocked .crystal-dialog__name")?.textContent).toBe("Ground Slam");
+    // The crystal goes into the ability's gem: grey under, lit over, in Gorgo's colour.
+    const embed = document.querySelector<HTMLElement>(".crystal-dialog--unlocked .crystal-embed")!;
+    expect(embed.style.getPropertyValue("--crystal-shade")).toBe("40 86 226");
+    expect(embed.querySelector(".crystal-embed__grey")?.getAttribute("src")).toMatch(/ground-slam\.locked\.webp$/);
+    expect(embed.querySelector(".crystal-embed__lit")?.getAttribute("src")).toMatch(/ground-slam\.webp$/);
+    // Closing it turns the slot itself from grey to colour, once.
+    expect(document.querySelector(".crystal-slot--fresh")).toBeNull();
+    document.querySelector<HTMLButtonElement>(".crystal-dialog--unlocked .btn--primary")!.click();
+    expect(document.querySelectorAll(".crystal-slot--fresh")).toHaveLength(1);
   });
 
   const spent = (abilities: number) =>

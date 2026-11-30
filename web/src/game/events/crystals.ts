@@ -65,8 +65,59 @@ export const canTakeCrystal = (save: { readonly rewards?: unknown; readonly cham
   });
 };
 
-/** The crystal's painted icon. */
-export const CRYSTAL_ICON = "/events/mm-crystal.webp";
+/**
+ * The crystal's pictures (owner's pick B "smoky glass", 30 Nov 2026): a
+ * cushion-cut gem of dark smoked glass full of rainbow mist that it breathes
+ * out. Every frame was painted by Codex's sol model and only cut and lined up
+ * in code (`shots/crystal-art/r3`, branch feat/crystal-art). Each file has a
+ * 128 px copy and a 256 px `@2x` copy ({@link crystalAt2x}).
+ *
+ * - {@link CRYSTAL_ICON}: the still crystal (gem and mist together), the one
+ *   plain picture for every place that shows it as an `<img>`.
+ * - {@link CRYSTAL_GEM_FRAMES} / {@link CRYSTAL_MIST_FRAMES}: three painted
+ *   moments of the mist inside the gem and of the mist leaving it, which
+ *   `ui/events/crystalArt.ts` crossfades into a slow loop.
+ * - {@link CRYSTAL_SHADES}: the crystal once given to a champion, its mist in
+ *   his colour (owner: Fomor purple, Gorgo dark blue, Drull deep crimson,
+ *   Korath dark orange, Krampus snow blue).
+ */
+const CRYSTAL_DIR = "/events/crystal";
+
+/** The crystal's still picture: gem and mist together. */
+export const CRYSTAL_ICON = `${CRYSTAL_DIR}/still.webp`;
+
+/** The gem at three moments of the mist inside it, for the moving crystal. */
+export const CRYSTAL_GEM_FRAMES: readonly string[] = [1, 2, 3].map((n) => `${CRYSTAL_DIR}/gem-${n}.webp`);
+
+/** The mist leaving the gem at the same three moments (transparent round the gem). */
+export const CRYSTAL_MIST_FRAMES: readonly string[] = [1, 2, 3].map((n) => `${CRYSTAL_DIR}/mist-${n}.webp`);
+
+/** A crystal picture's sharp-screen copy: `still.webp` -> `still@2x.webp`. */
+export const crystalAt2x = (path: string): string => path.replace(/\.webp$/, "@2x.webp");
+
+/**
+ * A champion's crystal colour: the picture of a crystal given to him, and his
+ * colour as CSS `r g b` for the glow round the abilities it unlocked.
+ */
+export interface CrystalShade {
+  readonly name: string;
+  readonly picture: string;
+  readonly rgb: string;
+}
+
+const shade = (name: string, rgb: string): CrystalShade => ({ name, picture: `${CRYSTAL_DIR}/shade-${name}.webp`, rgb });
+
+/** Each champion's crystal colour by type (Krampus, G6, is ready for when players own him). */
+export const CRYSTAL_SHADES: Readonly<Record<number, CrystalShade>> = {
+  1: shade("gorgo", "40 86 226"),
+  2: shade("drull", "198 24 54"),
+  3: shade("fomor", "148 66 238"),
+  4: shade("korath", "224 106 20"),
+  6: shade("krampus", "150 208 250"),
+};
+
+/** The crystal colour of champion type `t`, or null for one without. */
+export const crystalShade = (t: number): CrystalShade | null => CRYSTAL_SHADES[t] ?? null;
 
 const valueOf = (rewards: unknown, key: string): unknown => {
   const held = rewards && typeof rewards === "object" ? (rewards as Record<string, unknown>)[key] : null;

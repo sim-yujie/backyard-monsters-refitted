@@ -1,0 +1,102 @@
+/* ── The champion crystal (`ui/events/crystalArt.ts`, owner's pick B, 30 Nov 2026) ──
+ * Three painted moments of the gem and three of its mist, stacked. Only opacity and
+ * the mist's scale change, so a phone moves them without redrawing anything. The
+ * caller's class gives the size. */
+
+.crystal-art {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+}
+
+.crystal-art > img,
+.crystal-art__mists,
+.crystal-art__mists > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* The gem: frame 1 always shows; 2 and 3 fade in over it in turn, then both fade back. */
+.crystal-art__gem--2,
+.crystal-art__gem--3,
+.crystal-art__mist--2,
+.crystal-art__mist--3 {
+  opacity: 0;
+}
+
+.crystal-art__gem--2 {
+  animation: crystal-art-gem-2 9s ease-in-out infinite;
+}
+
+.crystal-art__gem--3 {
+  animation: crystal-art-gem-3 9s ease-in-out infinite;
+}
+
+/* The mist: one moment hands over to the next (their opacities always add up to one),
+ * while the whole mist swells a little and drifts up, like a breath. */
+.crystal-art__mists {
+  animation: crystal-art-breath 4.5s ease-in-out infinite alternate;
+}
+
+.crystal-art__mist--1 {
+  animation: crystal-art-mist-1 9s linear infinite;
+}
+
+.crystal-art__mist--2 {
+  animation: crystal-art-mist-2 9s linear infinite;
+}
+
+.crystal-art__mist--3 {
+  animation: crystal-art-mist-3 9s linear infinite;
+}
+
+@keyframes crystal-art-gem-2 {
+  0% { opacity: 0; }
+  33%, 67% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes crystal-art-gem-3 {
+  0%, 33% { opacity: 0; }
+  67% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes crystal-art-mist-1 {
+  0% { opacity: 1; }
+  33%, 67% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes crystal-art-mist-2 {
+  0% { opacity: 0; }
+  33% { opacity: 1; }
+  67%, 100% { opacity: 0; }
+}
+
+@keyframes crystal-art-mist-3 {
+  0%, 33% { opacity: 0; }
+  67% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes crystal-art-breath {
+  from { opacity: 0.8; transform: none; }
+  to { opacity: 1; transform: translateY(-1%) scale(1.04); }
+}
+
+/* Less motion asked for: the first moment of each, still (the JS also builds the still picture). */
+@media (prefers-reduced-motion: reduce) {
+  .crystal-art *,
+  .crystal-art {
+    animation: none !important;
+  }
+
+  .crystal-art__mists,
+  .crystal-art__mist--1 {
+    opacity: 1;
+  }
+}
