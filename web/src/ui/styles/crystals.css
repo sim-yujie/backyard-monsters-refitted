@@ -786,13 +786,15 @@
     font-size: var(--text-xs);
   }
 
-  /* One line per name (neon r2: "Obsidian Hide" wrapped on Classic and pushed the gem up). */
+  /* A long name wraps under the gem, which stays put below the level pill (neon r2: "Obsidian Hide"
+   * wrapping pushed the gem up into the pill). */
+  .crystal-slot {
+    justify-content: flex-start;
+  }
+
   .crystal-slot__name {
-    max-width: 100%;
-    padding-inline: 2px;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    font-size: 10px;
+    line-height: 1.05;
   }
 }
 
