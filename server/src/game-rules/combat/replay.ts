@@ -107,6 +107,11 @@ export interface ReplayInput {
   readonly flashKrallen?: boolean;
   /** False keeps the fractions of health the rules before kept (`BattleOptions.wholeHealth`). */
   readonly wholeHealth?: boolean;
+  /**
+   * False raises a Rezghul's zombie on the fractional full health the rules
+   * before 9.4 did (`BattleOptions.wholeZombieHealth`).
+   */
+  readonly wholeZombieHealth?: boolean;
 }
 
 /** What {@link replayRaid} is handed: the defender's side only (issue #226). */
@@ -226,6 +231,7 @@ export const replayAttack = (input: ReplayInput): ReplayOutcome => {
     ...(input.raid ? { raid: input.raid } : {}),
     ...(input.flashKrallen === false ? { flashKrallen: false } : {}),
     ...(input.wholeHealth === false ? { wholeHealth: false } : {}),
+    ...(input.wholeZombieHealth === false ? { wholeZombieHealth: false } : {}),
   };
 
   const battle = createBattle(yard, options);

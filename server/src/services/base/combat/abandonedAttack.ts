@@ -124,6 +124,12 @@ export interface AbandonedInput {
    */
   wholeHealth?: boolean;
   /**
+   * Whether a Rezghul's zombie rises on a whole full health (patch 9.4,
+   * `BattleOptions.wholeZombieHealth`): false for an attack whose session was
+   * minted under older rules. Absent is true.
+   */
+  wholeZombieHealth?: boolean;
+  /**
    * Whether the battle fights on to where a hand-played attack would have
    * ended, instead of stopping at {@link tick} (bug #77, owner's pick A,
    * patch 9.4): a Repeat attack (`autoAttack.ts`), whose checkpoint says so
@@ -319,6 +325,7 @@ export const replayAbandonedAttack = (input: AbandonedInput): AbandonedOutcome =
       ...(input.descentYard !== undefined && { descentYard: input.descentYard }),
       ...(input.flashKrallen === false && { flashKrallen: false }),
       ...(input.wholeHealth === false && { wholeHealth: false }),
+      ...(input.wholeZombieHealth === false && { wholeZombieHealth: false }),
       // Each attacking champion's lesson for its brain (issue #219); reads only.
       learn: true,
     }
