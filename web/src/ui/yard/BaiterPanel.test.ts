@@ -183,7 +183,7 @@ describe("BaiterPanel", () => {
     expect(panel.army.monsters.C2!.count).toBe(0);
   });
 
-  it("picks an ordinary champion at a level, power level and Mode, and Krallen besides", () => {
+  it("picks an ordinary champion at a level, crystal unlocks and Mode, and Krallen besides", () => {
     const { panel } = open();
     const details = (): HTMLElement[] => [...host.querySelectorAll<HTMLElement>(".baiter-champion__details")];
     expect(details().every((one) => one.hidden)).toBe(true);
@@ -196,15 +196,31 @@ describe("BaiterPanel", () => {
     expect(details()[0]!.hidden).toBe(false);
     expect(host.querySelector<HTMLSelectElement>(".baiter-champion__mode")!.value).toBe("hybrid");
     choose(".baiter-champion__level", "4");
+    // Crystal unlocks 0 to 3, not a raw power level (owner, 30 Nov 2026): Korath's unlocks are his power.
+    const unlocks = host.querySelector<HTMLSelectElement>(".baiter-champion__power")!;
+    expect([...unlocks.options].map((one) => one.value)).toEqual(["0", "1", "2", "3"]);
     choose(".baiter-champion__power", "3");
     choose(".baiter-champion__mode", "defensive");
     expect(panel.army.champions).toEqual([{ t: 4, l: 4, pl: 3, s: "defensive" }]);
+    const abilities = (): string => host.querySelector(".baiter-champion__abilities")!.textContent ?? "";
+    // Fists of Doom still waits for Korath's level 5.
+    expect(abilities()).toBe("Burn · Breath of Fire");
     // A champion alone is a test.
     expect(run().disabled).toBe(false);
 
-    // Another ordinary champion takes the slot, keeping what fits.
+    // Another ordinary champion takes the slot, keeping its level and its 3
+    // unlocks: power 4 for Gorgo, who hatches at 1.
     choose(".baiter-champion__type", "1");
-    expect(panel.army.champions).toEqual([{ t: 1, l: 4, pl: 3, s: "defensive" }]);
+    expect(panel.army.champions).toEqual([{ t: 1, l: 4, pl: 4, s: "defensive" }]);
+    expect(unlocks.value).toBe("3");
+    expect(abilities()).toBe("Stone Skin · Chest Pound · Ground Slam");
+    choose(".baiter-champion__power", "0");
+    expect(panel.army.champions[0]).toMatchObject({ t: 1, pl: 1 });
+    expect(abilities()).toBe("No abilities unlocked");
+    choose(".baiter-champion__power", "2");
+    expect(panel.army.champions[0]).toMatchObject({ t: 1, pl: 3 });
+    expect(abilities()).toBe("Stone Skin · Chest Pound");
+    choose(".baiter-champion__power", "3");
 
     // Krallen as well, with her own ranges: levels 1-5, power 0-2.
     krallenBox().click();
@@ -219,11 +235,16 @@ describe("BaiterPanel", () => {
     expect(details()[1]!.querySelector(".baiter-champion__mode")).toBeNull();
     expect([...details()[1]!.querySelectorAll(".baiter-champion__caption")].map((one) => one.textContent)).toEqual([
       "Level",
-      "Power",
+      "Power level",
+    ]);
+    expect([...details()[0]!.querySelectorAll(".baiter-champion__caption")].map((one) => one.textContent)).toEqual([
+      "Level",
+      "Crystal unlocks",
+      "Mode",
     ]);
     expect(host.querySelectorAll(".baiter-champion__mode")).toHaveLength(1);
     expect(panel.army.champions).toEqual([
-      { t: 1, l: 4, pl: 3, s: "defensive" },
+      { t: 1, l: 4, pl: 4, s: "defensive" },
       { t: 5, l: 5, pl: 0 },
     ]);
 
@@ -269,7 +290,8 @@ describe("BaiterPanel", () => {
     const { panel } = open({ level: 1 });
     expect(panel.army.monsters.C1).toEqual({ count: 85, level: 6 });
     expect(panel.army.monsters.C4!.level).toBe(2);
-    expect(panel.army.champions).toEqual([{ t: 3, l: 1, pl: 0 }]);
+    // Fomor hatches at power 1: no unlocks.
+    expect(panel.army.champions).toEqual([{ t: 3, l: 1, pl: 1 }]);
     expect(host.querySelector<HTMLSelectElement>(".baiter-champion__type")!.value).toBe("3");
   });
 

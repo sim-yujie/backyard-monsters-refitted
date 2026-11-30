@@ -12,11 +12,14 @@ import {
   clampArmy,
   clampLevel,
   emptyArmy,
+  hasCrystalUnlocks,
   isUnlocked,
   maxOf,
   myArmy,
   myLevels,
+  powerOfUnlocks,
   spaceOf,
+  unlocksOf,
   withChampion,
   withoutChampion,
   type BaiterRun,
@@ -26,6 +29,7 @@ import {
 import { arenaRequested, type ArenaSetup } from "@/game/baiter/arena";
 import { recentTests, replayOf, type RecordedTest } from "@/game/baiter/testHistory";
 import { CHAMPION_STANCES, isChampionStance } from "@/game/combat/rules";
+import { ABILITIES_PER_CHAMPION, abilitiesInFight } from "@/game/events/crystals";
 import { maxTrainingLevel, monsterEntry } from "@/game/monsters/monsterCatalogue";
 import { CHAMPION_CATALOGUE } from "@/game/yard/championCatalogue";
 import { STANCE_TEXT, championName, monsterName } from "@/ui/attack/ArmyPanel";
@@ -51,8 +55,10 @@ import "@/ui/styles/baiterFriends.css";
  * then a grid of cards, one per test monster (the 18 surface monsters,
  * unlocked ones first, locked ones tagged), each with its own level picker
  * and a stepper whose Fill takes as many as still fit; then the champions
- * (one ordinary champion at any level, power level and Mode, plus Krallen at
- * any level and power level: she has no Mode, owner 25 Nov 2026), Clear and
+ * (one ordinary champion at any level, number of crystal unlocks (0 to 3,
+ * with the abilities they bring named under it, owner 30 Nov 2026) and Mode,
+ * plus Krallen at any level and her own power level: she has no Mode, owner
+ * 25 Nov 2026, and no crystal abilities), Clear and
  * **Start test**. Start hands the test to the Baiter scene;
  * nothing here talks to the server, and a test is free. On a phone the
  * window is a full-screen sheet and the grid scrolls.
@@ -137,9 +143,15 @@ interface ChampionSlot {
   readonly pick: HTMLSelectElement | HTMLInputElement;
   readonly details: HTMLElement;
   readonly level: HTMLSelectElement;
+  /**
+   * The ordinary champion's Crystal unlocks, 0 to 3 (owner, 30 Nov 2026), or
+   * Krallen's own power level, 0 to 2: the pick's `pl` either way.
+   */
   readonly power: HTMLSelectElement;
   /** The Mode picker; none on Krallen's, who has no Mode (patch 8.7). */
   readonly mode: HTMLSelectElement | null;
+  /** The abilities the ordinary champion fights with; none on Krallen's, who has none. */
+  readonly abilities: HTMLElement | null;
 }
 
 export class BaiterPanel {
@@ -561,11 +573,13 @@ export class BaiterPanel {
       for (const t of ORDINARY_CHAMPIONS) type.append(option(String(t), championName(t)));
       type.addEventListener("change", () => {
         const current = this.champion(false);
+        const t = Number(type.value);
         this.testArmy = type.value
           ? withChampion(this.testArmy, {
-              t: Number(type.value),
+              t,
               l: current?.l ?? 1,
-              pl: current?.pl ?? 0,
+              // Another champion keeps the number of crystal unlocks picked.
+              pl: hasCrystalUnlocks(t) ? powerOfUnlocks(t, current ? unlocksOf(current) : 0) : (current?.pl ?? 0),
               ...(current?.s ? { s: current.s } : {}),
             })
           : current
@@ -582,7 +596,12 @@ export class BaiterPanel {
 
     const who = krallen ? championName(KRALLEN_TYPE) : "Champion";
     const level = select("baiter-champion__level", `${who}'s level`);
-    const power = select("baiter-champion__power", `${who}'s power level`);
+    // Crystal unlocks for Gorgo, Drull, Fomor and Korath (owner, 30 Nov 2026);
+    // Krallen is no crystal champion and keeps her own power level.
+    const power = select("baiter-champion__power", krallen ? `${who}'s power level` : `${who}'s crystal unlocks`);
+    power.title = krallen
+      ? "Krallen's own power level, 0 to 2. She has no crystal abilities."
+      : "How many of the champion's three crystal abilities are unlocked";
     // Krallen has no Mode (owner, 25 Nov 2026, patch 8.7): no picker on hers.
     const mode = krallen ? null : select("baiter-champion__mode", `${who}'s Mode`);
     for (const one of mode ? CHAMPION_STANCES : []) {
@@ -597,7 +616,12 @@ export class BaiterPanel {
       this.render();
     };
     level.addEventListener("change", () => change((one) => ({ ...one, l: Number(level.value) })));
-    power.addEventListener("change", () => change((one) => ({ ...one, pl: Number(power.value) })));
+    power.addEventListener("change", () =>
+      change((one) => ({
+        ...one,
+        pl: hasCrystalUnlocks(one.t) ? powerOfUnlocks(one.t, Number(power.value)) : Number(power.value),
+      })),
+    );
     mode?.addEventListener("change", () => {
       const stance = mode.value;
       if (isChampionStance(stance)) change((one) => ({ ...one, s: stance }));
@@ -605,10 +629,19 @@ export class BaiterPanel {
 
     const details = document.createElement("div");
     details.className = "baiter-champion__details";
-    details.append(field("Level", level), field("Power", power), ...(mode ? [field("Mode", mode)] : []));
+    details.append(
+      field("Level", level),
+      field(krallen ? "Power level" : "Crystal unlocks", power),
+      ...(mode ? [field("Mode", mode)] : []),
+    );
     element.append(details);
+    const abilities = krallen ? null : text("p", "baiter-champion__abilities", "");
+    if (abilities) {
+      abilities.setAttribute("aria-live", "polite");
+      element.append(abilities);
+    }
 
-    this.slots.push({ krallen, pick, details, level, power, mode });
+    this.slots.push({ krallen, pick, details, level, power, mode, abilities });
     return element;
   }
 
@@ -670,11 +703,20 @@ export class BaiterPanel {
     if (slot.pick instanceof HTMLInputElement) slot.pick.checked = champion !== undefined;
     else slot.pick.value = champion ? String(champion.t) : "";
     slot.details.hidden = !champion;
+    if (slot.abilities) slot.abilities.hidden = !champion;
     if (!champion) return;
     fillNumbers(slot.level, 1, championLevels(champion.t));
-    fillNumbers(slot.power, 0, championPowerLevels(champion.t));
     slot.level.value = String(champion.l);
-    slot.power.value = String(champion.pl);
+    if (hasCrystalUnlocks(champion.t)) {
+      const unlocks = unlocksOf(champion);
+      fillNumbers(slot.power, 0, ABILITIES_PER_CHAMPION);
+      slot.power.value = String(unlocks);
+      const names = abilitiesInFight(champion.t, champion.l, unlocks);
+      if (slot.abilities) slot.abilities.textContent = names.length > 0 ? names.join(" · ") : "No abilities unlocked";
+    } else {
+      fillNumbers(slot.power, 0, championPowerLevels(champion.t));
+      slot.power.value = String(champion.pl);
+    }
     if (slot.mode) slot.mode.value = champion.s ?? DEFAULT_STANCE;
   }
 

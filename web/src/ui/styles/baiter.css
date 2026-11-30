@@ -334,6 +334,19 @@
   color: var(--colour-text-muted);
 }
 
+/* The abilities the picked crystal unlocks bring, on their own line (owner, 30 Nov 2026). */
+.baiter-champion__abilities {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  color: var(--colour-accent);
+}
+
+.baiter-champion__abilities[hidden] {
+  display: none;
+}
+
 .baiter__actions {
   display: flex;
   flex-wrap: wrap;

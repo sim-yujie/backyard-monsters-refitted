@@ -6,12 +6,9 @@ import {
   KRAMPUS_BLIZZARD_LEVEL,
   KRAMPUS_ICE_SHARDS_LEVEL,
   championStatWithFood,
-  hasFireball,
-  hasFlame,
-  hasQuake,
   powerForAbilities,
 } from "@/game/combat/rules";
-import { CHAMPION_ABILITIES } from "@/game/events/crystals";
+import { CRYSTAL_CHAMPION_TYPES, abilitiesInFight } from "@/game/events/crystals";
 import { CHAMPION_CAGE_TYPE } from "@/game/yard/championModel";
 import { TOWN_HALL_TYPE } from "@/game/yard/yardModel";
 
@@ -38,9 +35,6 @@ export const ARENA_CHAMPIONS: readonly number[] = [1, 2, 3, 4, 5, 6];
 
 const KRALLEN = 5;
 const KRAMPUS = 6;
-
-/** The champions whose abilities come from crystals: Gorgo, Drull, Fomor, Korath. */
-const CRYSTAL_CHAMPIONS: readonly number[] = [1, 2, 3, 4];
 
 /** The most crystal unlocks a champion holds. */
 export const MAX_UNLOCKS = 3;
@@ -90,7 +84,7 @@ export const ARENA_NAMES: Readonly<Record<number, string>> = {
 export const arenaLevels = (t: number): number => (t === KRALLEN ? 5 : 6);
 
 /** Whether champion type `t` has crystal unlocks to pick: Gorgo, Drull, Fomor, Korath. */
-export const hasUnlocks = (t: number): boolean => CRYSTAL_CHAMPIONS.includes(t);
+export const hasUnlocks = (t: number): boolean => CRYSTAL_CHAMPION_TYPES.includes(t);
 
 /** A fighter made whole: a known champion, its level and unlocks in range. */
 export const clampFighter = (fighter: ArenaFighter, fallback: ArenaFighter): ArenaFighter => {
@@ -190,15 +184,7 @@ export const arenaAbilities = (fighter: ArenaFighter): string[] => {
       ...(l >= KRAMPUS_BLIZZARD_LEVEL ? ["Blizzard Stomp"] : []),
     ];
   }
-  const list = CHAMPION_ABILITIES[t];
-  if (!list) return [];
-  const power = arenaPower(fighter);
-  if (t === 4) {
-    // Korath's need his level too (Flash's gates): Breath of Fire 4+, Fists of Doom 5+.
-    const on = [hasFlame("G4", power), hasFireball("G4", l, power), hasQuake("G4", l, power)];
-    return list.filter((_, index) => on[index]).map((ability) => ability.name);
-  }
-  return list.slice(0, fighter.unlocks).map((ability) => ability.name);
+  return abilitiesInFight(t, l, fighter.unlocks);
 };
 
 /** One fighter in words: "Level 6 Gorgo, 3 unlocks". */
