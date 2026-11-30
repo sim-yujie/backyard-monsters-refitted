@@ -68,14 +68,27 @@ export interface BattleAttacker extends LootAttacker {
  * live, `15bf255b01aafabc`, keeps both too: an attack started on it and
  * landed after patch 9.1's twig and pebble blast moved the version. 9.1's
  * and 9.2's, `90eed38ba0369a60`, keep both too: an attack started on them and
- * landed after patch 9.3's Korath habits moved the version.
+ * landed after patch 9.3's Korath habits moved the version. 9.3's,
+ * `01545754b36f7e91`, keeps both too: an attack started on it and landed
+ * after patch 9.4's whole zombie health moved the version.
  */
 const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
   "92ea2dbbfe06531c",
   "723a6cab98c42278",
   "15bf255b01aafabc",
   "90eed38ba0369a60",
+  "01545754b36f7e91",
 ];
+
+/**
+ * The older rules versions that already raise a Rezghul's zombie on a whole
+ * full health (patch 9.4, owner's option 1, 30 Nov 2026;
+ * `BattleOptions.wholeZombieHealth`). None yet: patch 9.4 brought it, so
+ * every older version raises on the fraction. When a later change moves the
+ * version again, list 9.4's here (and in {@link WHOLE_HEALTH_RULES_SINCE_8_7}),
+ * so an attack started on 9.4 and landed after keeps it.
+ */
+const WHOLE_ZOMBIE_HEALTH_RULES_SINCE_9_4: readonly string[] = [];
 
 /**
  * The older rules versions that already fight Krallen by patch 8.6's rules
@@ -114,6 +127,7 @@ export const battleReplayInput = ({
   tick,
   left,
   descentYard,
+  fightOn,
 }: {
   flinglog: unknown;
   session: AttackSession | null;
@@ -123,6 +137,8 @@ export const battleReplayInput = ({
   left?: boolean;
   /** The Descent yard fought, 1 to 13 (`AbandonedInput.descentYard`); absent outside the Descent. */
   descentYard?: number;
+  /** A Repeat attack fights on past `tick` (`AbandonedInput.fightOn`, bug #77). */
+  fightOn?: boolean;
 }): AbandonedInput | null => {
   const log = parseFlingLog(flinglog);
   if (!log) return null;
@@ -135,6 +151,7 @@ export const battleReplayInput = ({
     typeof session?.rules === "string" && versions.includes(session.rules);
   const modelessKrallen = rulesNow || stampIn(KRALLEN_RULES_SINCE_8_6);
   const wholeHealth = rulesNow || stampIn(WHOLE_HEALTH_RULES_SINCE_8_7);
+  const wholeZombieHealth = rulesNow || stampIn(WHOLE_ZOMBIE_HEALTH_RULES_SINCE_9_4);
   const fighter: LootAttacker = {
     academy,
     champion: attacker.champion ?? null,
@@ -177,6 +194,7 @@ export const battleReplayInput = ({
     // The defence the attack load served (issue #195).
     ...(session?.defenderForces && { defence: session.defenderForces }),
     ...(descentYard !== undefined && { descentYard }),
+    ...(fightOn === true && { fightOn: true }),
     // Krallen keeps her route and turns only on a defender that reaches or
     // hits her (patch 8.6) only in an attack started under these rules.
     flashKrallen: modelessKrallen,
@@ -184,6 +202,10 @@ export const battleReplayInput = ({
     // 25 Nov 2026), only in an attack started under these rules or ones that
     // already kept it.
     wholeHealth,
+    // A Rezghul's zombie rises on a whole full health (patch 9.4) only in an
+    // attack started under these rules; one started under older rules raises
+    // it on the fraction, as it was fought.
+    wholeZombieHealth,
   };
 };
 

@@ -4,6 +4,7 @@ import { caveYardMargin } from "@/game/inferno/cave";
 import fixture from "../../../test/fixtures/baseload-sandbox-yard.json";
 import { artStateFor, BuildingCondition, readYard, TOWN_HALL_TYPE } from "./yardModel";
 import { ArtState } from "./buildingArt";
+import { maxHp } from "@/game/combat/rules";
 import {
   depthKey,
   footprintOf,
@@ -295,6 +296,21 @@ describe("damage", () => {
     expect(outpost.buildings.map((one) => one.maxHp)).toEqual([200_000, 60_200, 98_200]);
     const main = yardWith(buildings, { type: "main" });
     expect(main.buildings[1]!.maxHp).toBe(42_200);
+  });
+
+  // Bug #79: the panel's "15,000 / 6,000" read a kit building under its build at level 1.
+  it("reads a Starter Kit building under its build at its kit level, as the battle does", () => {
+    const outpost = yardWith(
+      { "2": { X: 0, Y: 0, t: 21, id: 2, l: 5, prefab: 5, cB: 9000, cL: 9000 } },
+      { type: "outpost", buildinghealthdata: { "2": 15_000 } },
+    );
+    expect(outpost.buildings[0]!.level).toBe(0);
+    expect(outpost.buildings[0]!.maxHp).toBe(maxHp(21, 5, "outpost"));
+    const plain = yardWith({ "2": { X: 0, Y: 0, t: 21, id: 2, cB: 600, cL: 600 } }, { type: "outpost" });
+    expect(plain.buildings[0]!.maxHp).toBe(maxHp(21, 1, "outpost"));
+    // A plain build on the main yard reads level 1's health, as before.
+    const main = yardWith({ "2": { X: 0, Y: 0, t: 21, id: 2, cB: 600, cL: 600 } }, { type: "main" });
+    expect(main.buildings[0]!.maxHp).toBe(maxHp(21, 1, "main"));
   });
 
   it("maps a condition to the art state the Flash client would render", () => {

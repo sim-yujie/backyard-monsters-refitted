@@ -18,7 +18,7 @@ import { TAKEOVER_DAMAGE } from "../../maproom/v2/takeoverRules.js";
 import { rangeCheckV2 } from "../../maproom/v2/validateRange.js";
 import { isWildMonsterExpired } from "../../maproom/wildMonsterExpiry.js";
 import { isCampInPlay } from "../../maproom/campInPlay.js";
-import { newCheckpoint } from "../attackCheckpoint.js";
+import { MAX_CHECKPOINT_TICK, newCheckpoint } from "../attackCheckpoint.js";
 import { storeCheckpoint } from "../attackCheckpointStore.js";
 import { readAttackSession } from "../attackSessionStore.js";
 import { playerLevelOf } from "../calculateBaseLevel.js";
@@ -528,15 +528,19 @@ export const runAutoAttack = async (
 
       log = planLog(stored.plan, seed, userSave.champion as OwnedChampion[] | null);
       // Once this is written the attack lands, now or by the sweep, and the fee stays spent.
-      await storeCheckpoint(
-        save.basesaveid,
-        newCheckpoint(
+      // It fights on to where a hand-played attack would have ended, not to
+      // the plan's own end (bug #77, owner's pick A): the camp falls, the army
+      // is gone, a recorded Retreat, or the countdown's retreat. Its tick is
+      // only the cap.
+      await storeCheckpoint(save.basesaveid, {
+        ...newCheckpoint(
           session,
           save.saveuserid,
-          { tick: stored.plan.tick, flinglog: log, sources: Object.keys(session.entryHoused) },
+          { tick: MAX_CHECKPOINT_TICK, flinglog: log, sources: Object.keys(session.entryHoused) },
           now
-        )
-      );
+        ),
+        fightOn: true,
+      });
     } catch (err) {
       // No attack to land: the fee comes back, and the moves go back where they came from.
       await refundFee();

@@ -29,10 +29,11 @@ import { withIdle } from "./idleScene";
 import { withMusic } from "./musicScene";
 import { type DisconnectReason, IdleWatch, idleDurationText, idleTimingsFor } from "@/game/presence/idleWatch";
 import { IdleWarning } from "@/ui/IdleWarning";
-import { getAuthToken, onAnswer, onRefusal } from "@/api/http";
+import { authGeneration, getAuthToken, holdRequests, onAnswer, onRefusal, signedOutToken } from "@/api/http";
 import { fetchMaintenance } from "@/api/maintenance";
 import { MaintenanceBanner } from "@/ui/MaintenanceBanner";
 import { MaintenanceWatch } from "./maintenanceWatch";
+import { SIGNED_OUT_TEXT, watchSignedOut } from "./signedOutWatch";
 import { stayProtected } from "@/api/presence";
 import { ProtectionWatch, protectionTimingsFor } from "@/game/presence/protectionWatch";
 import { onPlannerActivity } from "@/game/presence/plannerActivity";
@@ -100,6 +101,9 @@ export class App {
   private botCheckCard: BotCheckCard | null = null;
   private stopHearing: (() => void) | null = null;
   private stopTeam: (() => void) | null = null;
+  private stopSignedOut: (() => void) | null = null;
+  /** Gives the requests back that the away screen held ({@link holdRequests}). */
+  private releaseRequests: (() => void) | null = null;
   private maintenance: MaintenanceWatch | null = null;
   private stopGraphicsWatch: (() => void) | null = null;
   private stopGraphicsStopped: (() => void) | null = null;
@@ -283,6 +287,14 @@ export class App {
         awayReason = reason;
         protection.stop();
         botCheck.stop();
+        // The away screen asks the server nothing (owner, 30 Nov 2026): the
+        // maintenance watch pauses and every request is held back; Reconnect
+        // reloads the page, whose start asks about maintenance first.
+        this.maintenance?.pause();
+        this.releaseRequests ??= holdRequests();
+        // At once, not when the away screen opens: a tab in the background
+        // draws no frames, so its screen change waits until it is shown.
+        worldChat.stop();
         scenes.goTo(SceneName.AWAY);
       },
     });
@@ -387,6 +399,25 @@ export class App {
       scenes.goTo(SceneName.LOGIN);
     });
 
+    // A sign-in lost while playing (another tab signed in, the session ran
+    // out): the sign-in screen once, saying why, and no more requests with
+    // the old token (`signedOutWatch.ts`, beta 10 server fix 1).
+    this.stopSignedOut = watchSignedOut({
+      onRefusal,
+      currentToken: getAuthToken,
+      lostToken: signedOutToken,
+      signOut: () => {
+        protection.stop();
+        botCheck.stop();
+        pauseSession();
+        // Shown on every sign-in screen until the next sign-in: a late refusal
+        // from a request already on its way may open the screen a second time.
+        const generation = authGeneration();
+        setSignInNotice(SIGNED_OUT_TEXT, { while: () => authGeneration() === generation });
+        scenes.goTo(SceneName.LOGIN);
+      },
+    });
+
     // The maintenance switch (owner, 22 Nov 2026): a countdown card on every
     // screen, then everyone but the owner signed out at zero, the saved
     // session kept for Try again (`maintenanceWatch.ts`).
@@ -420,6 +451,10 @@ export class App {
   destroy(): void {
     this.stopTeam?.();
     this.stopTeam = null;
+    this.stopSignedOut?.();
+    this.stopSignedOut = null;
+    this.releaseRequests?.();
+    this.releaseRequests = null;
     this.maintenance?.stop();
     this.maintenance = null;
     this.resizeObserver?.disconnect();

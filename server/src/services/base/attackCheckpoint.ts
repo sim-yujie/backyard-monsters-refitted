@@ -77,6 +77,14 @@ export interface AttackCheckpoint extends CheckpointInput, AttackSessionFacts {
   startedat: number;
   /** Server seconds when this checkpoint arrived. */
   at: number;
+  /**
+   * A Repeat attack's checkpoint, written by the server (`autoAttack.ts`):
+   * its battle fights on to where a hand-played attack would have ended, the
+   * checkpoint's tick only its cap (bug #77, `AbandonedInput.fightOn`). Never
+   * on a checkpoint a client sent; absent on one written before patch 9.4,
+   * which lands as it always did.
+   */
+  fightOn?: true;
 }
 
 /** Why a checkpoint was not taken. */
@@ -315,6 +323,7 @@ export const parseStoredCheckpoint = (raw: string | null | undefined): AttackChe
     at: at as number,
     ...input,
     ...sessionFactsOf(value),
+    ...(value.fightOn === true && { fightOn: true as const }),
   };
 };
 

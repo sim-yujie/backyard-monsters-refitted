@@ -117,6 +117,15 @@
  * the old row, so it would fight without a new habit the server's replay
  * fights with: it must reload instead.
  *
+ * Patch 9.4's whole zombie health (owner's option 1, 30 Nov 2026,
+ * `BattleOptions.wholeZombieHealth`) keeps it empty and moves battles: a
+ * Rezghul's zombie now rises on a whole full health, as a split copy does,
+ * so one a level 2 Rezghul raises (2800 x 1.1 = 3080.0000000000005 before)
+ * no longer stands a sliver short of full, and Vorgs, Zafreeti and Fomor stop
+ * healing it for nothing. No replay stamped with 9.3's 01545754b36f7e91 plays
+ * the same any more. The server replays an attack whose session was minted
+ * under older rules with it off.
+ *
  * Add the version a change replaces only when that change moves no battle.
  * A change that moves any battle result must empty this list.
  */

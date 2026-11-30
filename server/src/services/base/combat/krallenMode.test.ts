@@ -194,6 +194,20 @@ describe("an attack started under older rules replays exactly as it was fought",
     expect(input.wholeHealth).toBe(true);
   });
 
+  test("an attack started on 9.3, landed after patch 9.4, keeps both too, without whole zombie health", () => {
+    const input = inputOf(sent, sessionOf("01545754b36f7e91"));
+    expect(input.flashKrallen).toBe(true);
+    expect(input.wholeHealth).toBe(true);
+    expect(input.wholeZombieHealth).toBe(false);
+  });
+
+  test("raises a Rezghul's zombie on a whole full health only when the session's rules are these", () => {
+    expect(inputOf(sent, sessionOf(RULES_VERSION)).wholeZombieHealth).toBe(true);
+    for (const old of [OLD_RULES, "cf287596a22ae2e0", "92ea2dbbfe06531c", "90eed38ba0369a60", undefined]) {
+      expect(inputOf(sent, sessionOf(old)).wholeZombieHealth).toBe(false);
+    }
+  });
+
   test(
     "an old attack's Krallen in Hybrid, with no weights, still fights by the rules before",
     () => {
@@ -205,6 +219,56 @@ describe("an attack started under older rules replays exactly as it was fought",
       const asNow = replayAbandonedAttack({ ...input, flashKrallen: true });
       expect(replayAbandonedAttack({ ...input, flashKrallen: false })).toEqual(fought);
       expect(asNow.buildinghealthdata).not.toEqual(fought.buildinghealthdata);
+    },
+    REPLAY_TIMEOUT_MS
+  );
+});
+
+/**
+ * A Rezghul's zombie rises on a whole full health (patch 9.4, owner's
+ * option 1): a level 2 Rezghul raised an Ichi L6 on 3080.0000000000005 full
+ * and 3080 health, and Vorgs kept healing it for nothing. The server fights an
+ * attack started on these rules with the whole full health, and one started on
+ * 9.3's (or older) with the fraction, as it was fought.
+ */
+describe("a Rezghul zombie's whole full health follows the session's rules (patch 9.4)", () => {
+  const towers: BattleDefender = {
+    type: "main",
+    buildingdata: {
+      "1": { id: 1, t: 20, l: 6, X: 0, Y: 0 },
+      "2": { id: 2, t: 20, l: 6, X: 100, Y: 0 },
+      "3": { id: 3, t: 20, l: 6, X: 0, Y: 100 },
+      "5": { id: 5, t: 20, l: 6, X: 100, Y: 100 },
+      "4": { id: 4, t: 1, l: 1, X: 150, Y: 150 },
+    },
+    buildinghealthdata: {},
+    resources: { r1: 100000, r2: 0, r3: 0, r4: 0 },
+  };
+  const army: FlingLog = {
+    v: 1,
+    seed: 2,
+    events: [{ kind: "fling", t: 0, x: 150, y: 150, r: 0, monsters: { C6: 8, C16: 6, C19: 1 } }],
+  } as FlingLog;
+  const sessionOn = (rules: string): AttackSession => ({
+    attackerid: 2505,
+    attackid: 8,
+    startedat: 0,
+    attackerAcademy: { C6: 6, C16: 4, C19: 2 },
+    rules,
+  });
+  const inputOn = (rules: string) =>
+    battleReplayInput({ flinglog: army, session: sessionOn(rules), defender: towers, attacker, tick: 120 * 80 })!;
+
+  test(
+    "an attack on 9.3's rules replays as fought, with the fraction; one on these rules does not",
+    () => {
+      const now = replayAbandonedAttack(inputOn(RULES_VERSION));
+      const old = inputOn("01545754b36f7e91");
+      expect(old.wholeHealth).toBe(true);
+      const fought = replayAbandonedAttack(old);
+      expect(replayAbandonedAttack({ ...inputOn(RULES_VERSION), wholeZombieHealth: false })).toEqual(fought);
+      expect(replayAbandonedAttack({ ...old, wholeZombieHealth: true })).toEqual(now);
+      expect(now).not.toEqual(fought);
     },
     REPLAY_TIMEOUT_MS
   );

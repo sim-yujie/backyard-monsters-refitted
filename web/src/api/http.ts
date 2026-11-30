@@ -89,13 +89,98 @@ export type FormBody = Record<string, FormValue>;
 export type JsonBody = Record<string, unknown>;
 
 let authToken: string | null = null;
+/** How many tokens have been set: a new sign-in moves it on, a sign-out (null) does not. */
+let tokenGeneration = 0;
 
 /** Sets the Bearer token attached to every subsequent request. */
 export const setAuthToken = (token: string | null): void => {
   authToken = token;
+  if (token !== null) {
+    tokenGeneration++;
+    refusedUnsigned.clear();
+  }
 };
 
+/** Moves on with every token set, so "no sign-in since" can be told apart from "signed in, then out". */
+export const authGeneration = (): number => tokenGeneration;
+
 export const getAuthToken = (): string | null => authToken;
+
+/**
+ * The session the server said is gone (beta 10, server fix 1): a newer sign-in
+ * replaced its token, it ran out, or the player was banned. Every later
+ * request carrying that token is refused here, without going out, so a tab
+ * left open after it lost its sign-in stops asking the server (one such tab
+ * sent about two requests a second for hours, 28 Nov 2026). The app shows the
+ * sign-in screen once (`app/signedOutWatch.ts`); a new sign-in brings a new
+ * token, which goes out as usual.
+ */
+let lostToken: string | null = null;
+
+/**
+ * Signed-in routes the server refused for a request with no token at all
+ * (patch 9.4). A tab in the background runs its timers but not its frames, so
+ * the sign-in screen the app asks for only opens once the tab is shown; until
+ * then the yard's own timers keep asking, now without a token. Each such
+ * route goes out once, then is refused here until the next sign-in.
+ */
+const refusedUnsigned = new Set<string>();
+
+/** The token the server last said is signed out, or null. */
+export const signedOutToken = (): string | null => lostToken;
+
+/** Forgets the signed-out token, for a test. */
+export const resetSignedOut = (): void => {
+  lostToken = null;
+  refusedUnsigned.clear();
+};
+
+/** The words the server sends with a lost session (`server/src/errors/errors.ts`). */
+const SIGNED_OUT_WORDS = /^Could not authenticate/;
+
+/**
+ * Routes whose 401 is not a lost session: the sign-in and the password reset
+ * answer one for a wrong token they were sent, and the sign-out goes out with
+ * the old token on purpose. They are never refused here either.
+ */
+const SIGN_IN_PATHS: ReadonlySet<string> = new Set([
+  "/api/:apiVersion/player/getinfo",
+  "/api/:apiVersion/player/reset-password",
+  "/api/:apiVersion/player/logout",
+]);
+
+/**
+ * Whether a refusal says the session is gone: 401 `reason: "signedOut"`, or
+ * (a server from before beta 10) 401 "Could not authenticate". Not the
+ * Discord checks' 401s, and not any 403.
+ */
+export const isSignedOutRefusal = (error: unknown): error is ApiError => {
+  if (!(error instanceof ApiError) || error.serverStatus !== 401) return false;
+  const reason = (error.details?.data as { reason?: unknown } | undefined)?.reason;
+  return reason === "signedOut" || (reason === undefined && SIGNED_OUT_WORDS.test(error.message));
+};
+
+/**
+ * The away screen's quiet (owner, 30 Nov 2026: "not query if the away screen
+ * is up"). While any hold is on, every request is answered here, without
+ * going out, as if the server could not be reached; the timers that ask on
+ * their own are paused as well (`App.ts`). Reconnect reloads the page.
+ */
+let holds = 0;
+
+/** Holds every request back; returns the release (a second call does nothing). */
+export const holdRequests = (): (() => void) => {
+  holds += 1;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    holds -= 1;
+  };
+};
+
+/** Whether requests are held back now ({@link holdRequests}). */
+export const requestsHeld = (): boolean => holds > 0;
 
 type AnswerListener = (envelope: ApiEnvelope) => void;
 const answerListeners = new Set<AnswerListener>();
@@ -281,6 +366,21 @@ export const send = async <T extends ApiEnvelope>(
 
   const search = options.query ? encodeForm(options.query) : "";
   const url = `${apiUrl(path)}${search ? `?${search}` : ""}`;
+  // The away screen: nothing goes out until Reconnect (patch 9.4).
+  if (holds > 0) throw new NetworkError(NO_REACH_TEXT, new Error("requests held: away screen"), url);
+
+  const token = options.token === undefined ? authToken : options.token;
+  const signInRoute = SIGN_IN_PATHS.has(path);
+
+  // A session the server already said is gone: answered here, not sent.
+  const heldBack = token === null ? refusedUnsigned.has(path) : token === lostToken;
+  if (heldBack && !signInRoute) {
+    throw new ApiError("Could not authenticate", {
+      status: 401,
+      details: { status: 401, data: { reason: "signedOut" } },
+      url,
+    });
+  }
 
   // `form` wins if a caller somehow passes both, so the encoding a call site
   // already has can never be changed out from under it by a second option.
@@ -295,7 +395,7 @@ export const send = async <T extends ApiEnvelope>(
   try {
     response = await fetch(url, {
       method,
-      headers: buildHeaders(body?.contentType, options.token === undefined ? authToken : options.token),
+      headers: buildHeaders(body?.contentType, token),
       ...(body ? { body: body.payload } : {}),
       ...(options.signal ? { signal: options.signal } : {}),
       ...(options.keepalive ? { keepalive: true } : {}),
@@ -310,6 +410,10 @@ export const send = async <T extends ApiEnvelope>(
     envelope = unwrap<T>(response, await readBody(response));
   } catch (caught) {
     if (caught instanceof ApiError) {
+      if (!signInRoute && isSignedOutRefusal(caught)) {
+        if (token !== null) lostToken = token;
+        else refusedUnsigned.add(path);
+      }
       for (const listener of [...refusalListeners]) {
         try {
           listener(caught);

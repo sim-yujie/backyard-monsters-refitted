@@ -235,7 +235,7 @@ const {
   releaseUnfoughtAttackOf,
 } = await import("./finaliseAttack.js");
 const { storeCheckpoint, acquireFinalLock, releaseFinalLock } = await import("./attackCheckpointStore.js");
-const { attackCheckpointKey } = await import("./attackCheckpoint.js");
+const { attackCheckpointKey, MAX_CHECKPOINT_TICK } = await import("./attackCheckpoint.js");
 const { attackSessionKey, attackerSessionKey } = await import("./attackSession.js");
 const { replayAbandonedAttack } = await import("./combat/abandonedAttack.js");
 const { attackLootOf } = await import("./combat/attackLoot.js");
@@ -365,6 +365,44 @@ describe("finaliseAbandonedAttack", () => {
     // Nothing left to finish from, and the row is free.
     expect(store.has(attackCheckpointKey(BASESAVEID))).toBe(false);
     expect(store.has(attackSessionKey(BASESAVEID))).toBe(false);
+  }, REPLAY_TIMEOUT_MS);
+
+  test("a Repeat attack's checkpoint ends where a hand-played attack would, whoever lands it (bug #77)", async () => {
+    // As `autoAttack.ts` writes it: the longest tick as the cap, and the word
+    // that it fights on. The sweep lands it with no options of its own. One
+    // Pokey against two Cannon Towers, dead long before the countdown runs out.
+    defender.buildingdata = {
+      "1": { id: 1, t: 20, l: 1, X: 0, Y: 0 },
+      "2": { id: 2, t: 20, l: 1, X: 200, Y: 200 },
+      "3": { id: 3, t: 14, l: 1, X: -200, Y: 100 },
+    };
+    const few: Log = { ...LOG, events: [{ kind: "fling", t: 80, x: -400, y: 100, r: 100, monsters: { C1: 1 } }] };
+    await arm({ fightOn: true, tick: MAX_CHECKPOINT_TICK, flinglog: few });
+    const fought = replayAbandonedAttack({
+      defender: { type: "tribe", buildingdata: defender.buildingdata, buildinghealthdata: {}, resources: SERVED },
+      attacker: { academy: userSave.academy, champion: userSave.champion, siege: null },
+      log: few,
+      tick: MAX_CHECKPOINT_TICK,
+      declareWar: false,
+      playerLevel: LEVEL,
+      fightOn: true,
+    });
+    // It ends where the army fell, not at the countdown as a plain replay to the cap would.
+    expect(fought.tick).toBeLessThan(300 * 80);
+    const plain = replayAbandonedAttack({
+      defender: { type: "tribe", buildingdata: defender.buildingdata, buildinghealthdata: {}, resources: SERVED },
+      attacker: { academy: userSave.academy, champion: userSave.champion, siege: null },
+      log: few,
+      tick: MAX_CHECKPOINT_TICK,
+      declareWar: false,
+      playerLevel: LEVEL,
+    });
+    expect(plain.tick).toBeGreaterThanOrEqual(300 * 80);
+
+    const landed = await landCheckpointedAttack(BASESAVEID, "sweep");
+    expect(landed.status).toBe("finalised");
+    expect(landed.landed!.tick).toBe(fought.tick);
+    expect(defender.buildinghealthdata).toEqual(fought.buildinghealthdata);
   }, REPLAY_TIMEOUT_MS);
 
   test("the defender's caged champion keeps the healing savetime moves past", async () => {
