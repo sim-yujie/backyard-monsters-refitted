@@ -91,6 +91,9 @@ const rankIndex = (rank: number): 0 | 1 | 2 => (rank >= 3 ? 2 : rank === 2 ? 1 :
 const coloursOf = (piece: { light: boolean; tint: string }, palette: LabFxPalette): readonly number[] =>
   piece.light && piece.tint !== "solid" ? palette[piece.tint as "main" | "core" | "accent"] : [0xffffff];
 
+/** A light painting is added light unless the take lays it on as a tinted solid. */
+const addsLight = (piece: { light: boolean; blend?: "normal" }): boolean => piece.light && piece.blend !== "normal";
+
 /** Light pieces are toned down in the Classic look, as neon asked (risk 3). */
 const CLASSIC_LIGHT = 0.75;
 
@@ -152,6 +155,7 @@ export const planFink = (take: LabFxTake, plan: FinkPlan): AbilityBitSpec[] => {
         : null;
       const to = piece.toTarget ? target : pushed;
       const wobble = (noise(plan.seed + number, specs.length) - 0.5) * 0.5;
+      const wander = piece.jitter ? (noise(plan.seed + number, specs.length + 11) * 2 - 1) * radians(piece.jitter) : 0;
       specs.push({
         cell: piece.cell,
         at: start,
@@ -162,12 +166,12 @@ export const planFink = (take: LabFxTake, plan: FinkPlan): AbilityBitSpec[] => {
         ...(piece.squash ? { squash: piece.squash } : {}),
         fadeIn: piece.fadeIn ? ticks(piece.fadeIn) : 0,
         hold: piece.hold ?? 0.4,
-        peak: RANK_ALPHA[index] * (plan.classic && piece.light ? CLASSIC_LIGHT : 1),
+        peak: RANK_ALPHA[index] * (piece.alpha ?? 1) * (plan.classic && addsLight(piece) ? CLASSIC_LIGHT : 1),
         colours: coloursOf(piece, palette),
-        rotation: piece.aim !== undefined ? angle + radians(piece.aim) : wobble * Math.PI,
+        rotation: piece.aim !== undefined ? angle + radians(piece.aim) + wander : wobble * Math.PI,
         spin: piece.spin ? radians(piece.spin) / life : 0,
         easeOut: true,
-        add: piece.light,
+        add: addsLight(piece),
         ...(to ? { to: () => to, arc: piece.arc ?? 0 } : {}),
       });
     }
@@ -233,7 +237,7 @@ export const planWhirl = (take: LabFxTake, plan: WhirlPlan): WhirlSpecs => {
     const copies = damp.single ? 1 : all;
     const life = Math.max(2, Math.round(ticks(piece.life) * fit));
     const delay = Math.max(0, Math.round(ticks(piece.delay) * fit) - 1);
-    const peak = RANK_ALPHA[index] * (plan.classic && piece.light ? CLASSIC_LIGHT : 1) * damp.peak;
+    const peak = RANK_ALPHA[index] * (piece.alpha ?? 1) * (plan.classic && addsLight(piece) ? CLASSIC_LIGHT : 1) * damp.peak;
     const colours = coloursOf(piece, palette);
     const hold = piece.hold ?? 0.4;
     for (let copy = 0; copy < copies; copy += 1) {
@@ -259,7 +263,7 @@ export const planWhirl = (take: LabFxTake, plan: WhirlPlan): WhirlSpecs => {
           rotation: orbit > 0 ? Math.PI / 2 : around,
           spin: orbit > 0 ? 0 : sweep / life,
           easeOut: true,
-          add: piece.light,
+          add: addsLight(piece),
           ...(piece.ground ? { ground: true } : {}),
           ...(orbit > 0 ? { orbit, orbitStart: around, orbitTurn: sweep } : {}),
         });
@@ -283,7 +287,7 @@ export const planWhirl = (take: LabFxTake, plan: WhirlPlan): WhirlSpecs => {
           colours,
           rotation: angle,
           easeOut: true,
-          add: piece.light,
+          add: addsLight(piece),
           to: () => end,
           arc: piece.arc ?? 0,
         });

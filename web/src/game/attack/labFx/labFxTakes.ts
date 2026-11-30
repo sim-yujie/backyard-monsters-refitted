@@ -20,6 +20,12 @@ export type LabFxTint = "main" | "core" | "accent" | "solid";
 /** One piece of Fink's strike, thrown on each extra target. */
 export interface FinkPiece {
   readonly cell: string;
+  /** "normal": a light painting laid on as a tinted solid, not added light (it never blows out to white). */
+  readonly blend?: "normal";
+  /** Its strength, times the rank's (1 when absent). */
+  readonly alpha?: number;
+  /** Degrees its aim may wander either way, so repeated strikes never stamp the same. */
+  readonly jitter?: number;
   /** Painted in light (white on black): tinted and added. Otherwise a solid painting, drawn as is. */
   readonly light: boolean;
   readonly tint: LabFxTint;
@@ -55,6 +61,10 @@ export interface FinkPiece {
 /** One piece of Bandito's whirl, round its feet. */
 export interface WhirlPiece {
   readonly cell: string;
+  /** "normal": a light painting laid on as a tinted solid, not added light (it never blows out to white). */
+  readonly blend?: "normal";
+  /** Its strength, times the rank's (1 when absent). */
+  readonly alpha?: number;
   readonly light: boolean;
   readonly tint: LabFxTint;
   readonly from: 1 | 2 | 3;
@@ -127,23 +137,23 @@ const TAKE_A: LabFxTake = {
   columns: 6,
   fink: {
     pieces: [
-      { cell: "scythe", light: true, tint: "main", from: 1, low: true, at: "target", size: [40, 58], delay: 0, life: 160, hold: 0.5, aim: 90, spin: 35 },
+      { cell: "scythe", light: true, tint: "main", blend: "normal", alpha: 0.8, from: 1, low: true, at: "target", size: [40, 56], delay: 0, life: 200, hold: 0.5, aim: 90, spin: 35 },
       { cell: "tear", light: true, tint: "core", from: 1, low: false, at: "target", size: [22, 40], delay: 25, life: 155, hold: 0.35 },
-      { cell: "ichor", light: false, tint: "solid", from: 2, low: true, at: "target", size: [22, 30], delay: 30, life: 210, hold: 0.55, push: 14, arc: 6 },
+      { cell: "ichor", light: false, tint: "solid", from: 2, low: true, at: "target", size: [26, 36], delay: 20, life: 260, hold: 0.55, push: 14, arc: 6 },
       { cell: "gore", light: false, tint: "solid", from: 3, low: false, at: "target", size: [18, 24], delay: 45, life: 220, hold: 0.5, push: 18, arc: 10, aim: 0 },
     ],
-    modern: { main: [0xd8fffc, 0x24f0e6], core: [0xffffff, 0x3af5ec], accent: [0xff6ad5], hit: 0x3af5ec },
-    classic: { main: [0xb5c9c7, 0x4ea39e], core: [0xd8e0dc, 0x5fa8a3], accent: [0xa8648f], hit: 0x5fa8a3 },
+    modern: { main: [0x19d3e8, 0x14a8c0], core: [0xffffff, 0x3af5ec], accent: [0xff6ad5], hit: 0x3af5ec },
+    classic: { main: [0x4c9a96, 0x3e807c], core: [0xd8e0dc, 0x5fa8a3], accent: [0xa8648f], hit: 0x5fa8a3 },
   },
   bandito: {
     pieces: [
-      { cell: "wind", light: true, tint: "main", from: 1, low: true, plane: "flat", copies: 2, size: [0.82, 0.96], delay: 0, life: 280, hold: 0.55, spin: 300 },
-      { cell: "rake", light: false, tint: "solid", from: 1, low: true, plane: "flat", orbit: 0.36, size: [0.5, 0.6], delay: 15, life: 215, hold: 0.45, spin: 240 },
+      { cell: "wind", light: true, tint: "main", blend: "normal", alpha: 0.55, from: 1, low: true, plane: "flat", copies: 2, size: [0.8, 0.92], delay: 0, life: 280, hold: 0.55, spin: 300 },
+      { cell: "rake", light: false, tint: "solid", from: 1, low: true, plane: "flat", orbit: 0.36, size: [0.45, 0.55], delay: 35, life: 260, hold: 0.5, spin: 240 },
       { cell: "grit", light: false, tint: "solid", from: 2, low: false, plane: "fling", size: [20, 32], delay: 30, life: 260, hold: 0.4, radial: [0.3, 0.62], arc: 8 },
       { cell: "gore", light: false, tint: "solid", from: 3, low: false, plane: "fling", size: [16, 22], delay: 50, life: 240, hold: 0.4, radial: [0.35, 0.7], arc: 12 },
     ],
-    modern: { main: [0xe8dcc4, 0xb84cff], core: [0xfff4ea, 0xe8dcc4], accent: [0xff3a3a], hit: 0xe83e46 },
-    classic: { main: [0xd6cdb8, 0xa69b86, 0x754294], core: [0xd8d2c4], accent: [0xa33d42], hit: 0xa33d42 },
+    modern: { main: [0x8a1820, 0x6e1118], core: [0xfff4ea, 0xe8dcc4], accent: [0xff3a3a], hit: 0xe83e46 },
+    classic: { main: [0x6a2224, 0x59181a], core: [0xd8d2c4], accent: [0xa33d42], hit: 0xa33d42 },
   },
 };
 
@@ -192,23 +202,22 @@ const TAKE_C: LabFxTake = {
   columns: 6,
   fink: {
     pieces: [
-      { cell: "pincers", light: false, tint: "solid", from: 1, low: true, at: "target", size: [52, 40], delay: 0, life: 180, hold: 0.6, aim: -90 },
-      { cell: "core", light: true, tint: "core", from: 1, low: false, at: "target", size: [20, 36], delay: 25, life: 140, hold: 0.3 },
-      { cell: "starburst", light: false, tint: "solid", from: 2, low: false, at: "target", size: [22, 34], delay: 35, life: 150, hold: 0.4, spin: 30 },
-      { cell: "comet", light: true, tint: "main", from: 3, low: false, at: "from", size: [26, 34], delay: 0, life: 90, hold: 0.6, aim: 0, toTarget: true },
+      { cell: "pincers", light: false, tint: "solid", from: 1, low: true, at: "target", size: [24, 54], delay: 0, life: 220, hold: 0.55, aim: -90, jitter: 50 },
+      { cell: "core", light: true, tint: "core", alpha: 0.55, from: 1, low: false, at: "target", size: [20, 32], delay: 25, life: 140, hold: 0.3 },
+      { cell: "comet", light: true, tint: "main", from: 2, low: false, at: "from", size: [34, 48], delay: 0, life: 90, hold: 0.6, aim: 0, toTarget: true },
     ],
-    modern: { main: [0xfff4d8, 0xffb830], core: [0xffffff, 0xffb830], accent: [0xff3896], hit: 0x2ee8de },
-    classic: { main: [0xe0d4b8, 0xb58a45], core: [0xe8e2d2, 0xb58a45], accent: [0x994066], hit: 0x569496 },
+    modern: { main: [0xc8fff8, 0x22e0d4], core: [0xffffff, 0xff2a6d], accent: [0xff3896], hit: 0x2ee8de },
+    classic: { main: [0xb0ccc6, 0x3e7d80], core: [0xe8e2d2, 0x994066], accent: [0x994066], hit: 0x569496 },
   },
   bandito: {
     pieces: [
-      { cell: "swirl", light: true, tint: "main", from: 1, low: true, plane: "flat", ground: true, size: [0.75, 0.92], delay: 0, life: 260, hold: 0.5, spin: 260 },
-      { cell: "sabre", light: false, tint: "solid", from: 1, low: true, plane: "flat", copies: 2, orbit: 0.4, size: [0.48, 0.56], delay: 0, life: 290, hold: 0.6, spin: 270 },
+      { cell: "swirl", light: true, tint: "main", blend: "normal", alpha: 0.48, from: 1, low: true, plane: "flat", ground: true, size: [0.7, 0.77], delay: 0, life: 260, hold: 0.5, spin: 260 },
+      { cell: "sabre", light: false, tint: "solid", from: 1, low: true, plane: "flat", copies: 2, orbit: 0.38, size: [0.44, 0.5], delay: 0, life: 260, hold: 0.6, spin: 360 },
       { cell: "dust", light: false, tint: "solid", from: 2, low: false, plane: "fling", size: [22, 34], delay: 30, life: 280, hold: 0.45, radial: [0.3, 0.6], arc: 6 },
       { cell: "rocks", light: false, tint: "solid", from: 3, low: false, plane: "fling", size: [16, 24], delay: 45, life: 250, hold: 0.45, radial: [0.35, 0.68], arc: 12 },
     ],
-    modern: { main: [0xfff2dc, 0xc2b69b], core: [0xffffff], accent: [0xcc1620], hit: 0xe04838 },
-    classic: { main: [0xc8bea8, 0x736958], core: [0xe0dace], accent: [0x731b1f], hit: 0x9e463d },
+    modern: { main: [0x7a2028, 0x5c161e], core: [0xffffff], accent: [0xcc1620], hit: 0xe04838 },
+    classic: { main: [0x5e2a2c, 0x4a1a1e], core: [0xe0dace], accent: [0x731b1f], hit: 0x9e463d },
   },
 };
 
