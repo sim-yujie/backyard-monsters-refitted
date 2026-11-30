@@ -212,8 +212,10 @@
   filter: drop-shadow(0 0 3px rgb(var(--crystal-shade) / 85%));
 }
 
-/* The one being unlocked, while its pop-up is up: still grey, as before (neon r1). */
-.crystal-slot--holding {
+/* The one being unlocked, while its pop-up is up: still grey, as before (neon r1), in both
+ * looks (Classic's unlocked rule is more specific, hence the doubled class; neon r2). */
+.crystal-slot.crystal-slot--holding,
+:root[data-skin="flash"] .crystal-slot.crystal-slot--holding {
   border-color: var(--colour-border);
   background: var(--colour-surface-control);
   box-shadow: none;
@@ -783,6 +785,15 @@
     display: block;
     font-size: var(--text-xs);
   }
+
+  /* One line per name (neon r2: "Obsidian Hide" wrapped on Classic and pushed the gem up). */
+  .crystal-slot__name {
+    max-width: 100%;
+    padding-inline: 2px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
 }
 
 @media (max-height: 500px) {
@@ -903,9 +914,12 @@
    like the row's own pill (owner, 29 Nov 2026). It takes the top of the
    slot, centred; the slot's level gate stands aside for it. */
 .crystal-slot__next.crystal-slot__next--unowned {
+  /* Inside the frame's top room, so the picked ring never crosses it (neon r2). */
+  top: 0;
   left: 50%;
   right: auto;
   transform: translateX(-50%);
+  line-height: 13px;
   border: 1px solid var(--colour-border, rgb(255 255 255 / 25%));
   background: var(--colour-surface-overlay);
   color: var(--colour-text-secondary);

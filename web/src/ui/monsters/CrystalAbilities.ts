@@ -280,8 +280,12 @@ export class CrystalAbilities {
       ownedChampion(save.champion, picked.t),
       picked.index < abilitiesUnlocked(save.rewards, picked.t),
     );
+    // Grey until it is unlocked, like its slot (and while its unlock pop-up is still up).
+    const lit =
+      picked.index < abilitiesUnlocked(save.rewards, picked.t) &&
+      !(this.holding?.t === picked.t && this.holding.index === picked.index);
     this.inspector.replaceChildren(
-      abilityIcon(ability, "crystal-abilities__inspector-icon"),
+      abilityIcon(ability, "crystal-abilities__inspector-icon", !lit),
       el("strong", "", `${ability.name}: `),
       document.createTextNode(ability.line),
       ...(note ? [el("span", "crystal-abilities__note", ` ${note}`)] : []),
