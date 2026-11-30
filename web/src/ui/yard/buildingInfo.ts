@@ -10,6 +10,7 @@ import {
   towerRateScale,
   towerStats,
   type CombatTargetKind,
+  type TowerLevelStats,
 } from "@/game/combat/rules";
 import { outpostRange } from "@/game/maproom/rules/range";
 import { allowedAt, buildableTypesFor } from "@/game/yard/buildCatalogue";
@@ -135,6 +136,15 @@ const HARVESTER_RESOURCE: Readonly<Record<number, ResourceKey>> = {
 export const damagePerSecond = (damage: number, rate: number): number =>
   rate > 0 ? Math.trunc((damage * 40) / rate) : 0;
 
+/**
+ * The damage a tower deals each time it re-arms: a Spurtz Cannon fires a
+ * burst of `shots` shells, one every few ticks, each re-arm (the engine's
+ * `SPURTZ_SHOT_TICKS`; the burst ends well inside the re-arm), so its figure
+ * counts the whole burst. Only the Spurtz Cannons have `shots`; every other
+ * tower deals its `damage` once.
+ */
+export const burstDamage = (stats: TowerLevelStats): number => (stats.damage ?? 0) * (stats.shots ?? 1);
+
 const text = (value: string): InfoValue => ({ text: value });
 
 const sameValue = (a: InfoValue, b: InfoValue): boolean => JSON.stringify(a) === JSON.stringify(b);
@@ -232,22 +242,16 @@ const towerRows = (
     // but is fought as a tribe yard, so it keeps Flash's rate.
     const combat: CombatTargetKind = wild ? "tribe" : kind;
     const scale = towerRateScale(building.type, combat);
-    const damagePerSecondHere = (damage: number, rate: number) => damagePerSecond(damage, rate * scale);
-    const perSecond = (damage: number, rate: number) =>
-      text(`${damagePerSecondHere(damage, rate).toLocaleString("en-US")}/s`);
+    const damagePerSecondHere = (stats: TowerLevelStats) =>
+      damagePerSecond(burstDamage(stats), (stats.rate ?? 0) * scale);
+    const perSecond = (stats: TowerLevelStats) => text(`${damagePerSecondHere(stats).toLocaleString("en-US")}/s`);
+    const nextFires = next?.damage !== undefined && next.rate !== undefined ? next : undefined;
     rows.push(
       row(
         "Damage",
-        perSecond(now.damage, now.rate),
-        next?.damage !== undefined && next.rate !== undefined
-          ? perSecond(next.damage, next.rate)
-          : null,
-        [
-          damagePerSecondHere(now.damage, now.rate),
-          next?.damage !== undefined && next.rate !== undefined
-            ? damagePerSecondHere(next.damage, next.rate)
-            : undefined,
-        ],
+        perSecond(now),
+        nextFires ? perSecond(nextFires) : null,
+        [damagePerSecondHere(now), nextFires ? damagePerSecondHere(nextFires) : undefined],
       ),
     );
   }
