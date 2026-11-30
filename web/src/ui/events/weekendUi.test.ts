@@ -94,6 +94,11 @@ describe("openWeekendPopup", () => {
     expect(document.querySelector(".weekend-popup")?.textContent).not.toMatch(/boost|played/i);
   });
 
+  it("Friday: a run's own check-in amount from the owner's schedule", () => {
+    openWeekendPopup({ container: document.body, run: { ...STUDY, checkinCoins: 80 }, now: STUDY.startsAt - 7_200, onCheckIn: async () => null });
+    expect(document.querySelector<HTMLElement>(".weekend-checkin")!.textContent).toBe("80each day");
+  });
+
   it("while it runs: Check in [glimmer] 50, focused; done turns it to a tick and the next day's time", async () => {
     setWeekend({ active: STUDY, next: null }, NOW);
     setWeekendCheckin(SATURDAY_CHECKIN);

@@ -25,6 +25,7 @@ import { parseTeamText, replyToReport } from "../../services/admin/supportMail.j
 import { errorTotals, listErrors } from "../../services/errors/errorStore.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { adminHealthReport } from "../../services/health/adminHealth.js";
+import { mountAdminEventScheduleRoutes } from "./eventSchedule.js";
 import { mountAdminMonsterMadnessRoutes } from "./monsterMadness.js";
 import { mountAdminWaveEventRoutes } from "./waveEvents.js";
 import { mountAdminWeekendRoutes } from "./weekend.js";
@@ -213,7 +214,7 @@ export const mountAdminRoutes = (router: Router): void => {
     ok(ctx, { admin: true, userid: ctx.authUser.userid, username: ctx.authUser.username });
   });
 
-  // Weekend events: rotation, swaps, skips, percentages, run now (`weekend.ts`).
+  // Weekend events' old panel, on the events schedule since 30 Nov 2026 (`weekend.ts`).
   mountAdminWeekendRoutes(router, admin, adminOnly, () => postgres.em.fork());
 
   // Maintenance switch: only the owner signs in, countdown for the rest (`maintenance.ts`).
@@ -221,11 +222,13 @@ export const mountAdminRoutes = (router: Router): void => {
 
   // The in-game constellation star editor (`starFigures.ts`).
   mountAdminStarFigureRoutes(router, admin, adminOnly, () => postgres.em.fork());
-  // Monster Madness: on no calendar, started and stopped here (`monsterMadness.ts`).
+  // The Events page: every built event's dates and numbers in one schedule (`eventSchedule.ts`).
+  mountAdminEventScheduleRoutes(router, admin, adminOnly, () => postgres.em.fork(), () => ({ em: postgres.em.fork(), redis }));
+  // Monster Madness's old panel: read-only since the events schedule (`monsterMadness.ts`).
   mountAdminMonsterMadnessRoutes(router, admin, adminOnly, () => postgres.em.fork());
   // Frostmaw's frost raid test hook, off on live (`frostRaid.ts`).
   mountAdminFrostRaidRoutes(router, admin, adminOnly, () => postgres.em.fork());
-  // Wave events (Wild Monster Invasion and later ones): started and stopped here (`waveEvents.ts`).
+  // Wave events' old panel: read-only since the events schedule (`waveEvents.ts`).
   mountAdminWaveEventRoutes(router, admin, adminOnly, () => postgres.em.fork());
 
   router.get(`${admin}/stats/overview`, apiVersion, adminOnly, async (ctx) => {

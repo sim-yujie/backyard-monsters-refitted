@@ -189,7 +189,7 @@ export const EVENT_CATALOGUE: readonly CatalogueEntry[] = [
     maxHours: 30 * DAY_HOURS,
     defaultRepeat: "once",
     numbers: [
-      { key: "yardGlimmers", label: "Glimmers for each yard beaten (the 5th clears the run)", ...GLIMMERS, parts: parts("Yard", BRUKWAR_GLIMMERS.length) },
+      { key: "yardGlimmers", label: "Glimmers for beating Yards 1 to 4 (beating Yard 5 gives the event prize: a Spurtz Cannon, a better cannon or a crystal)", ...GLIMMERS, parts: parts("Yard", BRUKWAR_GLIMMERS.length) },
       { key: "waveGlimmers", label: "Glimmers for each wave beaten", ...GLIMMERS, notFinal: true },
     ],
     defaults: { yardGlimmers: BRUKWAR_GLIMMERS, waveGlimmers: BRUKWAR_WAVE_GLIMMERS },
@@ -212,7 +212,7 @@ export const EVENT_CATALOGUE: readonly CatalogueEntry[] = [
     defaults: { goal: MONSTER_MADNESS_GOAL },
     facts: [
       { label: "Scoring", text: "Each Map Room 2 outpost scores once a run" },
-      { label: "Days to claim after it ends", text: `${MONSTER_MADNESS_CLAIM_DAYS} days (the claim days lock nothing)` },
+      { label: "Days to claim after it ends", text: `${MONSTER_MADNESS_CLAIM_DAYS} days (other events can still run during these days)` },
     ],
   },
   {

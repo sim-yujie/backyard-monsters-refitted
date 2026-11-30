@@ -149,10 +149,33 @@ export const loadSchedule = async (em: EntityManager, now: number = getCurrentDa
 
 let timer: ReturnType<typeof setInterval> | null = null;
 
+/** What the refresh also does (`scheduleSave.ts`: the catalogue sync on start, the freeze of runs that started). */
+export interface RefreshHooks {
+  readonly onStart?: (em: EntityManager, now: number) => Promise<unknown>;
+  readonly afterLoad?: (em: EntityManager, now: number) => Promise<unknown>;
+}
+
+const quietly = async (what: string, work: () => Promise<unknown>): Promise<void> => {
+  try {
+    await work();
+  } catch (error) {
+    logger.error(`Events schedule ${what} failed: ${String(error)}`);
+  }
+};
+
 /** Reads the schedule now and every {@link REFRESH_MS}. */
-export const startScheduleRefresh = (em: () => EntityManager): void => {
-  void loadSchedule(em());
+export const startScheduleRefresh = (em: () => EntityManager, hooks: RefreshHooks = {}): void => {
+  void (async () => {
+    await loadSchedule(em());
+    if (hooks.onStart) await quietly("catalogue sync", () => hooks.onStart!(em(), getCurrentDateTime()));
+    if (hooks.afterLoad) await quietly("freeze", () => hooks.afterLoad!(em(), getCurrentDateTime()));
+  })();
   if (timer) return;
-  timer = setInterval(() => void loadSchedule(em()), REFRESH_MS);
+  timer = setInterval(() => {
+    void (async () => {
+      await loadSchedule(em());
+      if (hooks.afterLoad) await quietly("freeze", () => hooks.afterLoad!(em(), getCurrentDateTime()));
+    })();
+  }, REFRESH_MS);
   timer.unref?.();
 };

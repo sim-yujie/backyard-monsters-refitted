@@ -88,6 +88,13 @@ export interface Series {
 export interface ScheduleDoc {
   readonly format: number;
   readonly series: readonly Series[];
+  /**
+   * Every event the schedule has met (`eventCatalogue.ts`). An event added
+   * to the catalogue later is added to the stored schedule on the next start
+   * (`scheduleSeed.ts` `addMissingEvents`); one the owner has cancelled
+   * outright stays cancelled, because it is known.
+   */
+  readonly known?: readonly EventKey[];
 }
 
 /** A run as the game and the page see it. */
@@ -427,7 +434,8 @@ export const readScheduleDoc = (raw: unknown): ScheduleDoc => {
       runs,
     };
   });
-  return { format: SCHEDULE_FORMAT, series };
+  const known = Array.isArray(row.known) ? (row.known as unknown[]).filter(isEventKey) : undefined;
+  return { format: SCHEDULE_FORMAT, series, ...(known ? { known } : {}) };
 };
 
 /** Every event key, for completeness checks. */
