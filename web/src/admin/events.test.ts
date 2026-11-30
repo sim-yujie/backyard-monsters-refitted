@@ -96,7 +96,8 @@ describe("the page", () => {
     const v = view();
     await v.refresh();
     const card = v.element.querySelector("[data-run='madness-s1.0']")!;
-    expect(card.textContent).toContain("12 players reached 100M · best 140.6M");
+    expect(card.textContent).toContain("12 players reached 100M");
+    expect(card.textContent).toContain("Best 140.6M");
     card.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     expect(sheetText()).toContain("12 players reached 100M");
     expect(sheetText()).toContain("Best player: 140.6M points");
@@ -112,7 +113,8 @@ describe("the page", () => {
     await v.refresh();
     const text = v.element.textContent ?? "";
     expect(text).toContain("18.4k players taking part today");
-    expect(text).toContain("1,204 players reached 100M · best 412M");
+    expect(text).toContain("1,204 players reached 100M");
+    expect(text).toContain("Best 412M");
   });
 
   it("says why when the schedule can't be read, and changes nothing", async () => {

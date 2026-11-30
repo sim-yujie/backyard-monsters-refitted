@@ -331,15 +331,11 @@ export class EventsView {
         h("span", { class: "ev-live-num" }, `${players(m.players)} players have points · ${bigNumber(m.total)} points in all`),
       );
     } else if (live?.madness) {
+      // A card: two items that wrap as a whole, never a stray "·".
       const m = live.madness;
       out.push(
-        h(
-          "span",
-          { class: "ev-live-num" },
-          h("strong", {}, players(m.reached)),
-          ` ${m.reached === 1 ? "player" : "players"} reached ${bigNumber(m.goal)} `,
-          h("span", { class: "ev-nowrap" }, "· best ", h("strong", {}, bigNumber(m.best))),
-        ),
+        h("span", { class: "ev-live-num" }, h("strong", {}, players(m.reached)), ` ${m.reached === 1 ? "player" : "players"} reached ${bigNumber(m.goal)}`),
+        h("span", { class: "ev-live-num" }, "Best ", h("strong", {}, bigNumber(m.best))),
       );
     }
     return out;
