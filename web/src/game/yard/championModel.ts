@@ -180,15 +180,22 @@ export interface ChampionView {
 export type CageView =
   | { readonly kind: "noCage" }
   | { readonly kind: "building" }
-  /** No champion in the cage: the raise cards, and which types are frozen. */
-  | { readonly kind: "empty"; readonly choices: readonly RaiseChoice[] }
+  /**
+   * No champion in the cage: the champions that can be raised, frozen ones
+   * left out (they thaw from the Chamber; owner, 30 Nov 2026), and the
+   * frozen ones that would otherwise be raisable, in catalogue order. No
+   * choices with some frozen: nothing to raise, thaw one instead.
+   */
+  | {
+      readonly kind: "empty";
+      readonly choices: readonly RaiseChoice[];
+      readonly frozen: readonly ChampionEntry[];
+    }
   | { readonly kind: "active"; readonly view: ChampionView };
 
 /** One raise card. */
 export interface RaiseChoice {
   readonly entry: ChampionEntry;
-  /** True while this champion is frozen in the Chamber: thaw it instead. */
-  readonly frozen: boolean;
 }
 
 /** Health now: the stored figure plus the passive heal since `savetime`, capped. */
@@ -351,12 +358,11 @@ export const cageView = (save: BaseLoadResponse, now: number): CageView => {
   const view = active ? championView(save, active, now) : null;
   if (view) return { kind: "active", view };
   const frozen = new Set(frozenChampions(save).map((champion) => Math.trunc(numberOf(champion.t))));
+  const raisable = CHAMPION_CATALOGUE.filter((entry) => canRaise(entry, save));
   return {
     kind: "empty",
-    choices: CHAMPION_CATALOGUE.filter((entry) => canRaise(entry, save)).map((entry) => ({
-      entry,
-      frozen: frozen.has(entry.t),
-    })),
+    choices: raisable.filter((entry) => !frozen.has(entry.t)).map((entry) => ({ entry })),
+    frozen: raisable.filter((entry) => frozen.has(entry.t)),
   };
 };
 
@@ -479,6 +485,59 @@ export const thawProblem = (view: ChamberView, special = false): ThawProblem | n
   if (view.cage === "building") return "cageBuilding";
   if (view.active && !special) return "cageFull";
   return null;
+};
+
+/** One card of the Chamber's row: the caged champion (Freeze) or a frozen one (Thaw). */
+export type ChamberCard =
+  | { readonly kind: "caged"; readonly view: ChampionView }
+  | {
+      readonly kind: "frozen";
+      readonly frozen: FrozenView;
+      /** What keeps it from thawing now, or null. Krallen skips `cageFull`: she lives beside the cage. */
+      readonly problem: ThawProblem | null;
+    };
+
+/**
+ * The Chamber's row in order (owner, 30 Nov 2026): the caged champion first,
+ * with its Freeze, so a swap is Freeze then Thaw side by side; then the
+ * frozen ones in catalogue order (Gorgo, Drull, Fomor, Korath, Krallen).
+ */
+export const chamberCards = (view: ChamberView): ChamberCard[] => {
+  if (view.kind !== "ready") return [];
+  const order = (entry: ChampionEntry): number => CHAMPION_CATALOGUE.indexOf(entry);
+  const frozen = [...view.frozen].sort((a, b) => order(a.entry) - order(b.entry));
+  return [
+    ...(view.active ? [{ kind: "caged" as const, view: view.active }] : []),
+    ...frozen.map((one) => ({
+      kind: "frozen" as const,
+      frozen: one,
+      problem: thawProblem(view, one.entry.kind === "special"),
+    })),
+  ];
+};
+
+/**
+ * The one line over the Chamber's row that says why its Thaws are locked
+ * (owner, 30 Nov 2026: "Cage is full" once, not on every card), or null when
+ * no frozen card is locked. Every thaw problem holds for the whole row, so
+ * one line serves; Krallen's Thaw stays open while the cage is full, and the
+ * line says so when she is on ice.
+ */
+export const chamberLockLine = (view: ChamberView): { readonly problem: ThawProblem; readonly text: string } | null => {
+  const cards = chamberCards(view);
+  const locked = cards.find((card) => card.kind === "frozen" && card.problem !== null);
+  if (!locked || locked.kind !== "frozen" || locked.problem === null) return null;
+  if (locked.problem !== "cageFull" || view.kind !== "ready" || !view.active) {
+    return { problem: locked.problem, text: thawGate(view, locked.frozen.entry.kind === "special") ?? "" };
+  }
+  const krallen = cards.find((card) => card.kind === "frozen" && card.frozen.entry.kind === "special");
+  const name = view.active.name;
+  return {
+    problem: "cageFull",
+    text: `Cage is full: freeze ${name} to thaw another.${
+      krallen && krallen.kind === "frozen" ? ` ${krallen.frozen.name} doesn't need the cage.` : ""
+    }`,
+  };
 };
 
 /** Why a frozen champion cannot be thawed now, or null (`ThawGuardian`, `:143-221`). */
