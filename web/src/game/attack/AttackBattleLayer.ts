@@ -1510,7 +1510,8 @@ export class AttackBattleLayer {
     }
     if (battle.tick - this.lastEventTick <= VISUAL_MEMORY_TICKS) return false;
     if (this.session.ended) {
-      // No puff or blast for the falls nobody saw.
+      // No puff, blast or trap going off for what nobody saw.
+      this.quietTraps(battle);
       this.smokePrimed = false;
       this.restAfterSkip(battle);
     } else {
@@ -1527,9 +1528,14 @@ export class AttackBattleLayer {
    * their health as it is now without a puff or a sound for a fall nobody saw.
    */
   private pickUpRaid(battle: Battle): void {
-    const live = new Set(battle.creeps().map((creep) => creep.id));
+    const live = new Map(battle.creeps().map((creep) => [creep.id, creep] as const));
     for (const [id, view] of this.views) {
-      if (live.has(id)) continue;
+      const creep = live.get(id);
+      // Health it got back unseen is no heal to show.
+      if (creep) {
+        view.lastHp = creep.hp;
+        continue;
+      }
       this.views.delete(id);
       this.release(view);
     }
@@ -1544,8 +1550,14 @@ export class AttackBattleLayer {
     this.fx.dropProjectiles();
     this.eventsSeen = this.session.flingLog().events.length;
     this.lastEventTick = battle.tick;
+    this.quietTraps(battle);
     this.smokePrimed = false;
     this.damageDirty = true;
+  }
+
+  /** The traps that went off unseen, shown gone off without a blast or a sound ({@link revealTraps}). */
+  private quietTraps(battle: Battle): void {
+    this.revealTraps(battle.state().firedTraps, battle.tick, true);
   }
 
   private restAfterSkip(battle: Battle): void {
@@ -3678,7 +3690,12 @@ export class AttackBattleLayer {
    * ring goes with it; the Modern look draws the trap explosion instead
    * (`BlastFx.trap`, a sample for the owner, beta 6) with Flash's trap sound.
    */
-  private revealTraps(fired: readonly number[], tick: number): void {
+  /**
+   * Shows the traps the engine says fired. `quiet`: ones that went off
+   * unseen (a raid picked up after a hidden tab, {@link pickUpRaid}) show
+   * only gone off and scorched, with no sound, blast or ring.
+   */
+  private revealTraps(fired: readonly number[], tick: number, quiet = false): void {
     for (const id of this.traps.sync(fired)) {
       this.host.setConcealed(id, false);
       const building = this.yard.buildings.find((candidate) => candidate.id === id);
@@ -3686,12 +3703,13 @@ export class AttackBattleLayer {
       // `EFFECTS.Scorch(_mc.x, _mc.y + 5)`: just below the origin.
       const at = { x: building.worldX, y: building.worldY + 5 };
       // Flash's trap sound, in both looks; the Modern look's Heavy Trap adds a building's fall (owner's sample).
-      this.sounds.onTrap(this.juice !== "off" && building.type === HEAVY_TRAP);
+      if (!quiet) this.sounds.onTrap(this.juice !== "off" && building.type === HEAVY_TRAP);
       const scorch = new Graphics();
       scorch.ellipse(0, 0, 26, 13).fill({ color: SCORCH_COLOUR, alpha: 0.55 });
       scorch.position.set(at.x, at.y);
       this.effects.addChild(scorch);
       this.scorches.push(scorch);
+      if (quiet) continue;
       // Modern: the trap explosion (a sample for the owner, beta 6), its fireball as big as the blast; the
       // blast is a circle round the footprint's middle, on screen root two times its radius across.
       const blast = trapStats(building.type)?.size;

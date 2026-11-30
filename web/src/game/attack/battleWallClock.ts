@@ -35,11 +35,14 @@
  * hidden tab and seemed frozen on return, its fight long over on the server.
  * Its clock is the wall time since the playback began on this page, at the
  * speed it is played at: the same clock as a fought battle's. The server's
- * `startedAt` is not used: it is stamped before the scene has loaded, so
- * counting from it would open every raid some seconds in. The server's own
- * reading of a raid's tick agrees (`surrenderStopTick`: at least the time
- * since its start at 1x, less loading). The playback still stops on the
- * server's last tick (`AttackSession.checkEnd`).
+ * `startedAt` is not used: it is stamped as the start's answer goes out,
+ * before the scene has loaded (about a second before the first wave, in a
+ * local test), and the page reads it through `raidWatch`'s clock offset, a
+ * few tenths of a second out; counting from it would open every raid already
+ * under way, and gains nothing in a hidden tab. The server's own reading of
+ * a raid's tick agrees (`surrenderStopTick`: at least the time since its
+ * start at 1x, less loading). The playback still stops on the server's last
+ * tick (`AttackSession.checkEnd`).
  *
  * Replays the player chooses to watch (a Repeat attack's Watch, a defence
  * log, a Baiter test's replay) are not driven from here: a replay that waits
