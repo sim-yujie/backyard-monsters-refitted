@@ -12,7 +12,19 @@ import { fmt, lengthWords } from "./eventsModel";
  * `vite` and never in a production build. The real rules are the server's.
  */
 
-let state: ScheduleView = busySchedule();
+/** `?eventsBig=1`: live numbers as at 40,000 daily players (about 64 times today's). */
+const bigState = (): ScheduleView => {
+  const s = busySchedule();
+  if (typeof location === "undefined" || !/[?&]eventsBig=1/.test(location.search)) return s;
+  for (const r of s.running) {
+    if (r.live?.playersToday) r.live.playersToday *= 64;
+    const m = r.live?.madness;
+    if (m) Object.assign(m, { players: m.players * 64, reached: m.reached * 64, best: m.best * 4, total: m.total * 64 });
+  }
+  return s;
+};
+
+let state: ScheduleView = bigState();
 const now = () => state.now;
 const all = () => [...state.running, ...state.upcoming];
 const byRef = (ref: string) => all().find((r) => r.ref === ref);

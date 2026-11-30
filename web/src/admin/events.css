@@ -376,3 +376,22 @@ body.ev-has-sheet { overflow: hidden; }
 .ev-pick-state { color: var(--accent-text); font-size: 0.8125rem; font-weight: 600; }
 .ev-pick:hover { background: var(--surface-2); }
 .ev-loading { padding: 24px 0; color: var(--ink-2); }
+
+/* ---------- neon round 1 (built page) ---------- */
+.ev-sheet:focus { outline: none; }
+.ev-field > .ev-stepper { justify-self: start; }
+.ev-order li { padding: 4px 4px 4px 12px; }
+.ev-order-btns { gap: 6px; }
+.ev-order-btns .ev-step { border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
+.ev-affects { display: block; }
+.ev-affects-later { color: var(--warn-text); font-weight: 650; }
+.ev-pick-on { color: var(--good-text); }
+.ev-pick-off { color: var(--ink-2); font-weight: 500; }
+.ev-nparts.ev-pct { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+p.ev-swap-pick { margin-top: -2px; }
+@media (max-width: 719px) {
+  .ev-when-grid > .ev-field:first-child { flex-basis: 100%; }
+  .ev-when-grid > .ev-field:first-child > .ev-stepper { justify-self: stretch; justify-content: space-between; }
+  .ev-nparts.ev-pct { grid-template-columns: 1fr 1fr; }
+  .ev-npart-label { white-space: normal; }
+}

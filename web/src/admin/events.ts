@@ -329,8 +329,8 @@ export class EventsView {
           "span",
           { class: "ev-live-num" },
           h("strong", {}, players(m.reached)),
-          ` ${m.reached === 1 ? "player" : "players"} reached ${bigNumber(m.goal)} · `,
-          h("span", { class: "ev-nowrap" }, "best ", h("strong", {}, bigNumber(m.best))),
+          ` ${m.reached === 1 ? "player" : "players"} reached ${bigNumber(m.goal)} `,
+          h("span", { class: "ev-nowrap" }, "· best ", h("strong", {}, bigNumber(m.best))),
         ),
       );
       if (big) out.push(h("span", { class: "ev-live-num" }, `${players(m.players)} players have points · ${bigNumber(m.total)} points in all`));
@@ -369,7 +369,7 @@ export class EventsView {
     const skipped = run.kind === "weekend" && (wk?.how === "skipped" || run.cancelled);
     const off = run.cancelled;
     const sameDay = Math.floor((run.startsAt + 8 * HOUR) / DAY) === Math.floor((run.endsAt - 1 + 8 * HOUR) / DAY);
-    const tags: Child[] = [kindChip(run.kind, run.kindLabel)];
+    const tags: Child[] = [run.cancelled ? tag(KIND_ICON[run.kind] ?? "calendar", run.kindLabel) : kindChip(run.kind, run.kindLabel)];
     if (wk) {
       if (wk.how === "rotation") tags.push(tag("repeat", "Weekly turn"));
       if (wk.how === "swapped") tags.push(tag("swap", `Swapped (was ${this.boostName(wk.rotationBoost)})`, "blue"));
@@ -575,7 +575,7 @@ export class EventsView {
     const [head, body, foot, cls] = this.sheetParts(sheet);
     const panel = h(
       "div",
-      { class: `ev-sheet ${cls}`, attrs: { role: "dialog", "aria-modal": "true", "aria-labelledby": "ev-sheet-title" } },
+      { class: `ev-sheet ${cls}`, attrs: { role: "dialog", "aria-modal": "true", "aria-labelledby": "ev-sheet-title", tabindex: "-1" } },
       head,
       h("div", { class: "ev-sheet-body" }, ...body),
       foot,
@@ -589,7 +589,7 @@ export class EventsView {
     if (newBody) newBody.scrollTop = scroll;
     const focus = focusKey ? panel.querySelector<HTMLElement>(`[data-focus="${focusKey}"]`) : null;
     if (focus && !(focus as HTMLButtonElement).disabled) focus.focus();
-    else if (fresh) panel.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+    else if (fresh) panel.focus({ preventScroll: true });
   }
 
   private head(kind: EventKind | "bad" | "plus", title: string, sub: Child, closable = true): HTMLElement {
@@ -904,7 +904,7 @@ export class EventsView {
     const title = d.mode === "create" ? `Schedule ${e.name}` : `Edit ${e.name}`;
     const sub: Child =
       d.mode === "create"
-        ? `${e.kindLabel} · not scheduled yet`
+        ? `${e.kindLabel} · ${this.allRuns().some((r) => r.event === e.event && !r.cancelled) ? "a new run, beside the ones already scheduled" : "not scheduled yet"}`
         : changed && d.orig
           ? h("span", {}, `${e.kindLabel} · saved start: ${fmt.whenY(d.orig.startsAt)}. `, h("strong", { class: "ev-unsaved" }, "Your changes are not saved yet."))
           : `${e.kindLabel} · starts ${fmt.whenY(d.startsAt)} (${fmt.inDays(d.startsAt, now)}). It can be changed until then.`;
@@ -1075,7 +1075,16 @@ export class EventsView {
         rule,
       ),
       e.numbers.length || e.facts.length
-        ? h("section", { class: "ev-sec" }, h("h3", {}, "Numbers"), ...e.numbers.map((f) => this.numberField(d, f, rerender)), this.factsList(e))
+        ? h(
+            "section",
+            { class: "ev-sec" },
+            h("h3", {}, "Numbers"),
+            e.numbers.some((f) => f.notFinal)
+              ? h("p", { class: "ev-why", attrs: { style: "margin:-4px 0 10px" } }, "“Not approved yet” marks a number still at its placeholder from code. The game uses it until you change it here.")
+              : null,
+            ...e.numbers.map((f) => this.numberField(d, f, rerender)),
+            this.factsList(e),
+          )
         : null,
       scope,
       cancelSec,
@@ -1195,7 +1204,7 @@ export class EventsView {
 
   private numberField(d: Draft, f: NumberField, rerender: () => void): HTMLElement {
     const value = d.numbers[f.key];
-    const notFinal = f.notFinal ? h("span", { class: "chip chip-quiet ev-nf" }, "not final") : null;
+    const notFinal = f.notFinal ? h("span", { class: "chip chip-quiet ev-nf" }, "not approved yet") : null;
     const range = `${shown(f.min, f)} to ${shown(f.max, f)}`;
     const input = (v: number, part: number | null, cls: string, label: string) => {
       const el = h("input", {
@@ -1330,6 +1339,7 @@ export class EventsView {
                 ),
               )
             : null,
+          s.choice === "swap" ? h("p", { class: "ev-why ev-swap-pick" }, `${this.boostName(s.boost)}: ${this.boostLine(s.boost)}.`) : null,
           this.radio("wk", "skip", s.choice === "skip", false, h("span", {}, h("strong", {}, "Skip this weekend"), h("span", { class: "ev-muted" }, "No boost that weekend")), pick("skip")),
         ),
         cancelOnly ? why("Inside the last hour Keep and Swap can't be picked; only Skip works.", "clock") : null,
@@ -1482,7 +1492,7 @@ export class EventsView {
           h("span", { class: "ev-label" }, "Boost for each (%)"),
           h(
             "span",
-            { class: "ev-nparts" },
+            { class: "ev-nparts ev-pct" },
             ...w.boosts.map((b) => {
               const el = h("input", {
                 class: "ev-part-input",
@@ -1493,7 +1503,7 @@ export class EventsView {
                 if (Number.isFinite(n)) d.percent[b.id] = Math.min(lim.maxPercent, Math.max(lim.minPercent, n));
                 rerender();
               });
-              return h("label", { class: "ev-npart" }, h("span", { class: "ev-npart-label" }, b.name.replace(/ Weekend$/, "")), el);
+              return h("label", { class: "ev-npart" }, h("span", { class: "ev-npart-label" }, b.name), el);
             }),
           ),
           h("span", { class: "ev-why" }, `Each from ${lim.minPercent}% to ${lim.maxPercent}%.`),
@@ -1532,7 +1542,7 @@ export class EventsView {
       "Check and save",
     );
     return [
-      this.head("weekend", "Weekly rules for weekend boosts", `They apply from the weekend of ${fmt.day(w.appliesFrom, now)}. The running weekend keeps its rules.`),
+      this.head("weekend", "Weekly rules for weekend boosts", `They apply from the weekend of ${fmt.day(w.appliesFrom, now)}. A weekend boost already running keeps its rules.`),
       body,
       this.foot(reason, this.closeButton(), primary),
       "ev-edit",
@@ -1578,6 +1588,8 @@ export class EventsView {
       ["Other events", (e) => e.kind !== "wave" && e.kind !== "calendar" && (e.kind !== "weekend" || !s.weekend.on)],
       [`Holiday calendars (${lengthWords(s.catalogue.find((e) => e.kind === "calendar")?.minHours ?? 336)} at least)`, (e) => e.kind === "calendar"],
     ];
+    const stateKind = (e: CatalogueEvent): string =>
+      s.running.some((r) => r.event === e.event) ? "on" : s.upcoming.some((r) => r.event === e.event && !r.cancelled) ? "next" : "off";
     const state = (e: CatalogueEvent): string => {
       const live = s.running.find((r) => r.event === e.event);
       if (live) return `Running now, ends ${fmt.day(live.endsAt, now)}`;
@@ -1596,7 +1608,7 @@ export class EventsView {
             "button",
             { class: "ev-pick", attrs: { type: "button", "data-pick": e.event }, onClick: () => this.openNew(e) },
             kindTile(e.kind),
-            h("span", {}, h("strong", {}, e.name), h("span", { class: "ev-muted" }, e.blurb), h("span", { class: "ev-pick-state" }, state(e))),
+            h("span", {}, h("strong", {}, e.name), h("span", { class: "ev-muted" }, e.blurb), h("span", { class: `ev-pick-state ev-pick-${stateKind(e)}` }, state(e))),
             icon("chevron", 18),
           ),
         ),
@@ -1690,7 +1702,7 @@ export class EventsView {
       ];
     } else if (p.action === "weekendRules") {
       title = "Save the weekly rules?";
-      lead = `They apply to every weekend from ${fmt.day(p.appliesFrom ?? p.startsAt ?? now, now)}. The running weekend keeps its rules.`;
+      lead = `They apply to every weekend from ${fmt.day(p.appliesFrom ?? p.startsAt ?? now, now)}. A weekend boost already running keeps its rules.`;
       yes = "Yes, save the rules";
       rows = (p.changes ?? []).map((c) => [c.label, h("span", {}, this.ruleValue(c.field, c.to), h("span", { class: "ev-was" }, `(was ${this.ruleValue(c.field, c.from)})`))]);
       if (p.weekends?.length)
@@ -1718,7 +1730,9 @@ export class EventsView {
             ...was(p.hours, w?.hours, (v) => lengthWords(v, kind === "weekend")),
             ` · ${p.repeat ? REPEAT_WORDS[p.repeat] : ""}`,
             ...was(p.repeat, w?.repeat, (v) => REPEAT_WORDS[v]),
-            p.affects ? h("span", { class: "ev-muted", attrs: { style: "display:block" } }, p.affects) : null,
+            p.affects && p.repeat !== "once"
+              ? h("span", { class: p.scope === "later" ? "ev-affects ev-affects-later" : "ev-affects ev-muted" }, p.affects)
+              : null,
           ),
         ],
       ];
@@ -1761,7 +1775,7 @@ export class EventsView {
       ...event.numbers.map((f) => {
         const v = numbers[f.key];
         const o = before?.[f.key];
-        const nf = f.notFinal ? h("span", { class: "ev-muted" }, " (not final)") : null;
+        const nf = f.notFinal ? h("span", { class: "ev-muted" }, " (not approved yet)") : null;
         if (Array.isArray(v)) {
           const ov = Array.isArray(o) ? o : null;
           return h(
