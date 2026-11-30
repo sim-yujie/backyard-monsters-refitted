@@ -477,6 +477,8 @@
 /* A narrow phone (320-360 px): the chip keeps to one row. */
 @media (max-width: 360px) {
   .events-frostmaw {
+    --fm-mist: radial-gradient(circle 48px at 35px 52%, var(--fm-mist-glow));
+
     gap: 8px;
     padding: 8px;
   }
