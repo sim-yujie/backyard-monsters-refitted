@@ -32,6 +32,7 @@ const {
   raidGapEndsAt,
   readSchedule,
   recordRaidFinished,
+  scheduleColumn,
   setRaidFrequency,
   startSession,
   withRaidOpened,
@@ -366,5 +367,39 @@ describe("the column", () => {
   test("a client save can never write aiattacks", () => {
     expect(Save.saveKeys).not.toContain("aiattacks");
     expect(Save.attackSaveKeys).not.toContain("aiattacks");
+  });
+});
+
+describe("Frostmaw's flags (beta 10, frostRaid.ts)", () => {
+  test("met Frostmaw and the test hook's flag survive a read and a write", () => {
+    const stored = {
+      v: 2,
+      lastattack: 10,
+      recent: [],
+      threat: 3,
+      frostmaw: { at: 1_900_000_000, raidId: "r_frost" },
+      frostForce: true,
+    };
+    const schedule = readSchedule(stored);
+    expect(schedule.frostmaw).toEqual({ at: 1_900_000_000, raidId: "r_frost" });
+    expect(schedule.frostForce).toBe(true);
+    const again = readSchedule(scheduleColumn(schedule));
+    expect(again.frostmaw).toEqual(schedule.frostmaw);
+    expect(again.frostForce).toBe(true);
+  });
+
+  test("anything else at those keys reads as never met and not forced", () => {
+    for (const frostmaw of [null, 3, "yes", { at: 5 }, { raidId: 7, at: 5 }]) {
+      expect(readSchedule({ v: 2, frostmaw }).frostmaw).toBeUndefined();
+    }
+    expect(readSchedule({ v: 2, frostForce: "true" }).frostForce).toBeUndefined();
+    expect(readSchedule({}).frostmaw).toBeUndefined();
+  });
+
+  test("a frost raid's record leaves the threat where it was", () => {
+    const schedule = readSchedule({ v: 2, recent: [], threat: 4 });
+    const record = { id: "r_f", at: 1, tribe: "Frost", health: 1, stolen: {}, shiny: 10, defended: true };
+    expect(recordRaidFinished(schedule, record).threat).toBe(4);
+    expect(recordRaidFinished(schedule, { ...record, tribe: "Kozu" }).threat).toBe(5);
   });
 });

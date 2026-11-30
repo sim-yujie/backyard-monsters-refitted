@@ -875,3 +875,61 @@ the Vorg and Zafreeti shares are of the tribe's army, added on top of it.
 The alert's champion card shows the Champion Cage's picture (painted, or the original with the
 Classic look), cropped to the creature (`championCrop`, `web/src/game/portraits.ts`): the whole
 frame left a level-1 Fomor a speck that read as a battle sprite.
+
+## 12. Frostmaw's frost raids (owner, 2026-11-29)
+
+A secret Christmas raid. For a short window some wild raids are Frostmaw's frost raids: the alert
+comes as a mystery, the yard turns to a snowfield for the fight, and afterwards Frostmaw (the
+Frost Shaman) is revealed with Krampus at level 6.
+
+### 12.1 Decisions (owner grilling, 29 Nov)
+
+- Awake 19 Dec 2026 00:00 to 2 Jan 2027 00:00 Singapore time (UTC+8), the end excluded; asleep
+  otherwise. Ships in beta 10 (4 Dec) asleep.
+- 5% of wild raids on yards ABOVE level 40 (player level). Level 40 and below never.
+- Krampus leads it at level 6 (in place of the threat's champion). The army is the threat's, as
+  for any wild raid, with every wave frost (`RaidEvent.frost`: the frost monsters' look and their
+  frost abilities, `frost.ts`).
+- Prize as a wild raid (10 Shiny at 90%+), loss as a wild raid, and the threat never moves.
+- "Met Frostmaw" is kept per player on the server (`aiattacks.frostmaw`), so it holds across
+  devices. Until then the alert is a mystery ("???" for the tribe, every name and count; black
+  silhouettes); after it, frost raid alerts name Frostmaw, Krampus and the frost monsters. The
+  yard still turns to snow; the reveal is shown once.
+- After the fight, win or lose: the reveal (once), then the result, then the 3 choices; the yard
+  goes back to normal when the last of them closes.
+- No player-facing text names Frostmaw outside a frost raid.
+
+### 12.2 Where it lives
+
+| What | Where |
+|---|---|
+| Window, 5%, level gate, Krampus level, test hook switch | `server/src/services/raids/frostRaid.ts` |
+| The roll (drawn last, and only when it may be one, so other raids keep their seed's draws) | `raidPlan.ts` `planRaid` |
+| Whether a raid may roll, mystery or open, the hook's flag used up | `raidFlow.ts` `raidOnPing` |
+| No threat step (`"Frost"` in `THREAT_FREE_TRIBES`) | `raidThreat.ts`, `raidSchedule.ts` `recordRaidFinished` |
+| The reveal flag, on the result and on a late finish's | `raidLanding.ts` `landRaid`, `landedResult` |
+| Test hook: `POST /api/:v/admin/frost-raid { userid, forget?, due? }` (owner-only; 404 unless local or `FROST_RAID_TEST=1`), and `raid/dev/due { frost: true, forget? }` locally | `controllers/admin/frostRaid.ts`, `controllers/raid/raid.ts` |
+
+### 12.3 On the page (neon's direction A, three critique rounds, 29 Nov)
+
+| What | Where |
+|---|---|
+| Names, lore drafts, pictures, the reveal's words | `web/src/game/raid/frostRaid.ts` |
+| The alert (mystery and open), the lock, the result's line, the reveal pop-up | `web/src/ui/raid/RaidScreens.ts`, `web/src/ui/styles/frost-raid.css` |
+| The order: reveal (first frost raid only), result, three choices, then the thaw | `web/src/game/raid/raidAftermath.ts` |
+| The snowfield's state across the fight and the yard after it | `web/src/game/raid/frostSnow.ts` |
+| The sweep (a diagonal front with a mist band, 0.25 s hold + 2 s; a 1.6 s fade on Low; at once with reduced motion) and the thaw (1.4 s fade) | `web/src/game/yard/YardRenderer.ts` `setFrostSnow`, `YardGround.setFrost` |
+
+- The mystery: "??? Tribe" in ice blue, "An unknown frost force is coming!", the Frost Shaman a
+  black silhouette with lit eyes, every card a black silhouette (cut from the monster's transparent
+  Hatchery picture, `-150.png`, or its small icon for C16+) on a frosted tile, "???" for every name
+  and count and "+??? more" (Krampus's card keeps "Lv 6", owner 30 Nov), the threat hint "This raid won't change your Threat." and an "i"
+  in place of the pill's "?". An icy glow replaces the red alarm.
+- Open: "Frostmaw Tribe", Krampus Lv 6, the monsters by name; the look's portraits, the frost
+  ones for C1, C5, C6, C8, C9, C10, C14 and C16 (the others have no frost look yet).
+- The snow covers every ground but lava (the Christmas season's covers grass grounds only); no
+  props, no presents; falling snow by the Quality. The fight's scene sweeps it in; the yard after
+  the fight opens on it and thaws once the last pop-up closes.
+- The reveal has no X: "See battle results" is its one way on. Its lore line, the owner's pick of
+  three drafts (30 Nov): "Old as the first snowfall, he sends his frozen tribe to any yard that burns
+  too warm."

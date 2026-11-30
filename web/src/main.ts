@@ -142,10 +142,19 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
     };
   });
   // The wild monster alert at its busiest (beta 10): Threat 14, 4 sides, a champion.
-  void import("@/ui/raid/raidAlertPreview").then(({ previewRaidAlert }) => {
-    (globalThis as Record<string, unknown>)["__raidAlert"] = (champion?: number, level?: number) => {
+  // Frostmaw's frost raid (beta 10): `__raidAlert(0, 0, "mystery" | "open")` and `__frostReveal()`.
+  void import("@/ui/raid/raidAlertPreview").then(({ previewFrostReveal, previewRaidAlert }) => {
+    (globalThis as Record<string, unknown>)["__raidAlert"] = (
+      champion?: number,
+      level?: number,
+      frost?: "mystery" | "open",
+    ) => {
       const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
-      return modal ? previewRaidAlert(modal, champion, level) : null;
+      return modal ? previewRaidAlert(modal, champion, level, frost) : null;
+    };
+    (globalThis as Record<string, unknown>)["__frostReveal"] = () => {
+      const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+      return modal ? previewFrostReveal(modal) : null;
     };
   });
   // The "Your outpost" card at its busiest (bug 73: it ran off a short screen).

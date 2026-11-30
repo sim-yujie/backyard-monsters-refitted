@@ -78,3 +78,24 @@ export const FROSTBITE_SHARE = [0.24, 0.25, 0.27, 0.29, 0.31, 0.33] as const;
 export const FROSTBITE_SECONDS = 3;
 
 export const frostbiteShare = (level: number): number => byLevel(FROSTBITE_SHARE, level);
+
+/* ── Two timed chills on one target ───────────────────────────────────────── */
+
+/** A timed chill: how much slower, whole percent, until which tick. */
+export interface Chill {
+  readonly percent: number;
+  readonly until: number;
+}
+
+/**
+ * A new timed chill on a tower or creep that may already hold one (frost
+ * areas, frostballs, Blizzard Stomp). Never more than one: a weaker one is
+ * dropped while the stronger lasts, and an equal or stronger one runs to the
+ * later of the two ends, so a stronger but shorter chill never cuts a weaker
+ * longer one short (B10-26).
+ */
+export const mergeChill = (held: Chill, next: Chill, tick: number): Chill => {
+  if (held.until <= tick) return next;
+  if (held.percent > next.percent) return held;
+  return { percent: next.percent, until: Math.max(held.until, next.until) };
+};

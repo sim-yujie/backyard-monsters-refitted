@@ -5,6 +5,7 @@ import { postgres } from "../../server.js";
 import {
   engageRaid,
   finishRaid,
+  forceFrostRaid,
   makeRaidDue,
   prepareRaid,
   setRaidPreference,
@@ -34,7 +35,9 @@ import { devCheckEnabled } from "../maproom/botCheck.js";
  * - `trojan {}`: springs the Trojan Horse, no warning, no body (#306 WP3,
  *   `docs/design/trojan-horse.md` §5-§7, issue #326). Answers `{ raid, fight }`
  *   like `start`; its own fight lands through the same `finish`.
- * - `dev/due` (local server only): the next raid is due now.
+ * - `dev/due` (local server only): the next raid is due now; with
+ *   `{ frost: true }` it is one of Frostmaw's frost raids (beta 10), and
+ *   `forget: true` makes it a mystery again.
  * - `dev/trojan` (local server only): a Trojan Horse now, score and the
  *   once-per-account flag both ignored (`docs/design/trojan-horse.md` §7).
  */
@@ -86,8 +89,20 @@ export const raidFrequency: KoaController = async (ctx) => {
 export const raidDevDue: KoaController = async (ctx) => {
   if (!devCheckEnabled()) throw raidRefusedErr("badRequest");
   const user: User = ctx.authUser;
+  const body = ctx.request.body as { threat?: unknown; frost?: unknown; forget?: unknown } | undefined;
+  // Beta 10: Frostmaw's frost raid now, as the admin hook makes one (`forceFrostRaid`).
+  if (body?.frost === true) {
+    const forced = await forceFrostRaid(postgres.em, user.userid, getCurrentDateTime(), {
+      due: true,
+      forget: body.forget === true,
+    });
+    if (!forced) throw raidRefusedErr("notMainYard");
+    ctx.status = Status.OK;
+    ctx.body = { error: 0, ...forced };
+    return;
+  }
   // Beta 10: a test may set the threat the raid comes at.
-  const threat = Number((ctx.request.body as { threat?: unknown } | undefined)?.threat);
+  const threat = Number(body?.threat);
   ctx.status = Status.OK;
   ctx.body = {
     error: 0,

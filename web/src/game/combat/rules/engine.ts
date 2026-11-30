@@ -60,6 +60,7 @@ import {
   frostAreaTicks,
   frostballSlow,
   frostbiteShare,
+  mergeChill,
 } from "./frost.js";
 import { brainBase } from "./brain.js";
 import {
@@ -5822,35 +5823,27 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
 
   /**
    * A timed frost chill on a tower (`frost.ts`), apart from Krampus's aura:
-   * the stronger chill holds, an equal one runs to the later end, a weaker
-   * one is dropped while the stronger lasts. Never more than one.
+   * the stronger chill holds, to the later of the two ends, and a weaker one
+   * is dropped while the stronger lasts (`mergeChill`, B10-26). Never more
+   * than one.
    */
   const chillTower = (tower: Tower, percent: number, ticksLong: number): void => {
     if (tower.building.hp <= 0) return;
-    const until = tick + ticksLong;
-    const active = tower.frostUntil > tick;
-    if (active && tower.frostChill > percent) return;
-    if (active && tower.frostChill === percent) {
-      tower.frostUntil = Math.max(tower.frostUntil, until);
-      return;
-    }
-    tower.frostChill = percent;
-    tower.frostUntil = until;
+    const held = { percent: tower.frostChill, until: tower.frostUntil };
+    const chill = mergeChill(held, { percent, until: tick + ticksLong }, tick);
+    tower.frostChill = chill.percent;
+    tower.frostUntil = chill.until;
   };
 
   /** The same on a creep, as a speed and swing-rate multiplier. */
   const chillCreep = (creep: Creep, percent: number, ticksLong: number): void => {
     if (creep.hp <= 0 || creep.gone) return;
-    const slow = (100 - percent) / 100;
-    const until = tick + ticksLong;
-    const active = creep.frostSlowUntil > tick;
-    if (active && creep.frostSlow < slow) return;
-    if (active && creep.frostSlow === slow) {
-      creep.frostSlowUntil = Math.max(creep.frostSlowUntil, until);
-      return;
-    }
-    creep.frostSlow = slow;
-    creep.frostSlowUntil = until;
+    // The multiplier back to its whole percent (every chill is a whole percent).
+    const held = { percent: Math.round((1 - creep.frostSlow) * 100), until: creep.frostSlowUntil };
+    const chill = mergeChill(held, { percent, until: tick + ticksLong }, tick);
+    if (chill === held) return;
+    creep.frostSlow = (100 - chill.percent) / 100;
+    creep.frostSlowUntil = chill.until;
   };
 
   /** A creep's frost multiplier on speed and swings: Krampus's or a frostball's, the stronger. */
@@ -9508,6 +9501,11 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
         const creep = creeps[read] as Creep;
         if (creep.gone || creep.hp <= 0) {
           byCreepId.delete(creep.id);
+          // Krampus's frost thaws as he goes, however he goes (B10-10): a wild
+          // one whose time is up (`tickWildChampions`) or one that retreated
+          // is pruned here before `tickCreep` sees it again, and the walk-off
+          // below starts only for an aura that holds creeps, not towers.
+          if (creep.monsterId === KRAMPUS_ID && creep.aura) releaseFrost(creep, creep.aura);
           // A champion whose aura still holds creeps walks off first (issue #222).
           if (creep.champion) startLeaving(creep);
           if (creep.homeBunker >= 0 && creep.hp <= 0) {

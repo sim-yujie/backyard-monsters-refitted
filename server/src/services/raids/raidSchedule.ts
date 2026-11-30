@@ -11,7 +11,7 @@ import { ATTACK_ONLINE_SECONDS, isOnline, readPresenceMarks, type PresenceMarks 
 import { damagedBuildings } from "../yard/repair.js";
 import { readFightLock, type RaidFightLock } from "./raidLock.js";
 import { RAID_PREFERENCES, type RaidPreference } from "./raidPreferences.js";
-import { clampThreat, startThreat, threatAfter } from "./raidThreat.js";
+import { clampThreat, startThreat, threatAfter, threatCounts } from "./raidThreat.js";
 import { readOpenRaid, readRaidScreen, type RaidScreen } from "./raidStore.js";
 
 /**
@@ -124,6 +124,24 @@ export interface RaidSchedule {
    * from before beta 10 starts at its 90%+ wild defences in `recent`.
    */
   readonly threat: number;
+  /**
+   * The player has met Frostmaw (beta 10, `frostRaid.ts`): the first frost
+   * raid to land on them, win or lose. Their later frost raids warn openly
+   * and land with no reveal. Absent: never met.
+   */
+  readonly frostmaw?: FrostmawFlag;
+  /**
+   * The test hook's flag (`frostRaid.ts` `frostForceAllowed`): the next raid
+   * planned for this player is a frost raid, whatever the date and the 5%.
+   * The raid that uses it clears it.
+   */
+  readonly frostForce?: true;
+}
+
+/** Frostmaw met, as `aiattacks.frostmaw` stores it: when, and the frost raid that showed him. */
+export interface FrostmawFlag {
+  readonly at: number;
+  readonly raidId: string;
 }
 
 /** The Trojan Horse's once-per-account flag, as `aiattacks.trojan` stores it. */
@@ -172,6 +190,13 @@ const readTrojan = (value: unknown): TrojanFlag | undefined => {
   return { placedAt, ...(doneAt !== undefined ? { doneAt } : {}) };
 };
 
+/** The Frostmaw flag, from whatever is at `aiattacks.frostmaw`; undefined for anything else. */
+const readFrostmaw = (value: unknown): FrostmawFlag | undefined => {
+  if (!isObject(value) || typeof value.raidId !== "string") return undefined;
+  const at = whole(value.at);
+  return at === undefined ? undefined : { at, raidId: value.raidId };
+};
+
 /**
  * Reads `aiattacks` as it is stored, in any shape: null, `{}`, a Flash-era
  * `_history` (numbers or numeric strings, Flash's `queued` raid, its debug
@@ -189,6 +214,7 @@ export const readSchedule = (raw: unknown): RaidSchedule => {
   const trojan = readTrojan(stored.trojan);
   const lastOpenedAt = whole(stored.lastOpenedAt);
   const threat = whole(stored.threat);
+  const frostmaw = readFrostmaw(stored.frostmaw);
   return {
     v: 2,
     lastattack: Math.max(0, whole(stored.lastattack) ?? 0),
@@ -204,6 +230,8 @@ export const readSchedule = (raw: unknown): RaidSchedule => {
     ...(trojan ? { trojan } : {}),
     // Beta 10's launch: a schedule with no threat starts at its good defences.
     threat: threat !== undefined ? clampThreat(threat) : startThreat(recent),
+    ...(frostmaw ? { frostmaw } : {}),
+    ...(stored.frostForce === true ? { frostForce: true as const } : {}),
   };
 };
 
@@ -277,8 +305,11 @@ export const recordRaidFinished = (schedule: RaidSchedule, record: RaidRecord): 
   sessionsSinceLastAttack: 0,
   lastRaidId: record.id,
   recent: [record, ...schedule.recent].slice(0, RECENT_RAIDS_KEPT),
-  // Beta 10: a good defence raises the next raid's threat, a poor one lowers it.
-  threat: threatAfter(schedule.threat, record.defended ?? record.shiny > 0),
+  // Beta 10: a good defence raises the next raid's threat, a poor one lowers
+  // it; a frost raid leaves it (`THREAT_FREE_TRIBES`).
+  threat: threatCounts(record.tribe)
+    ? threatAfter(schedule.threat, record.defended ?? record.shiny > 0)
+    : schedule.threat,
 });
 
 /** `aiattacks.recent`'s tribe for a landed Trojan Horse fight (`docs/design/trojan-horse.md` §6, §7). */

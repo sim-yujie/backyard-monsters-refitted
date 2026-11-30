@@ -313,6 +313,16 @@ export const championMode = (
 export const championByType = (t: number): string | undefined =>
   Object.keys(ANY_CHAMPION).find((id) => ANY_CHAMPION[id]?.t === t);
 
+/**
+ * A champion's display name by its `t`, ownable or wild ("Krampus", whom
+ * `CHAMPION_PROPS` leaves out, B10-29), or `G<t>` for a type the table has
+ * not.
+ */
+export const championNameOfType = (t: number): string => {
+  const id = championByType(t);
+  return (id && ANY_CHAMPION[id]?.name) || `G${t}`;
+};
+
 /** Every ownable champion id the table holds, in table order (the wild ones are not listed). */
 export const championIds = (): readonly string[] => Object.keys(CHAMPION_PROPS);
 

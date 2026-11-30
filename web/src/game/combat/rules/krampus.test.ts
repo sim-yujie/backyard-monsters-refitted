@@ -283,6 +283,23 @@ describe("Krampus in a fight", () => {
     expect(battle.blindedTowers()).toEqual([]);
   });
 
+  it("lets the towers go when a raid's Krampus leaves alive holding only towers (B10-10)", () => {
+    // A lone level 10 Cannon Tower by a harvester: nothing for the aura to
+    // chill but the tower, so it holds no creep when its time is up.
+    const yard = yardOf({
+      "1": { id: 1, t: 1, l: 1, X: 0, Y: 0, st: 1_000_000 },
+      "2": { id: 2, t: 20, l: 10, X: 100, Y: 0 },
+    });
+    const battle = createBattle(yard, { seed: 3, wildChampions: true, raid: true, raidSpawnsUntil: 0 });
+    const leave = KRAMPUS_AURA_INTERVAL * 4;
+    battle.apply({ kind: "raid", t: 0, x: 40, y: 40, r: 50, monsters: {}, champion: { t: 6, l: 6, leave } });
+    watch(battle, KRAMPUS_AURA_INTERVAL + 1);
+    expect(battle.blindedTowers()).toEqual([2]);
+    watch(battle, leave);
+    expect(krampusOf(battle)).toBeUndefined();
+    expect(battle.blindedTowers()).toEqual([]);
+  });
+
   it("lets everything go when it is called back", () => {
     const battle = createBattle(frostYard(), {
       seed: 3,
