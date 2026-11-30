@@ -141,10 +141,11 @@ describe("Bandito's whirl fills his true reach and no more", () => {
 });
 
 describe("a crowd of whirls gives way", () => {
-  it("fainter with each neighbour, fewer pieces from two, one copy each from four; never outside the reach", () => {
+  it("fainter with each neighbour, fewer pieces from three, one copy each from six; never outside the reach", () => {
     expect(crowdDamping(0)).toEqual({ peak: 1, low: false, single: false });
-    expect(crowdDamping(2).low).toBe(true);
-    expect(crowdDamping(30).peak).toBeGreaterThanOrEqual(0.35);
+    expect(crowdDamping(3).low).toBe(true);
+    expect(crowdDamping(2).low).toBe(false);
+    expect(crowdDamping(30).peak).toBeGreaterThanOrEqual(0.65);
     for (const take of TAKES) {
       const alone = planWhirl(take, { rank: 3, radius: BANDITO_RADIUS, swingTicks: 40, classic: false, low: false, seed: 2 });
       const packed = planWhirl(take, { rank: 3, radius: BANDITO_RADIUS, swingTicks: 40, classic: false, low: false, seed: 2, crowd: 6 });

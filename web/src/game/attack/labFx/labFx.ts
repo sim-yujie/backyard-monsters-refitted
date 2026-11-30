@@ -192,13 +192,13 @@ export interface WhirlPlan {
 
 /**
  * How a whirl gives way to the others turning round it, so thirty Banditos
- * never blow out into one white blur (neon, risk 2): fainter with each
- * neighbour, the low set of pieces from two, one copy of each from four.
+ * never blow out into one white blur (neon, risk 2): a little fainter with
+ * each neighbour, the low set of pieces from three, one copy of each from six.
  */
 export const crowdDamping = (crowd: number): { peak: number; low: boolean; single: boolean } => ({
-  peak: Math.max(0.35, 1 / (1 + 0.5 * Math.max(0, crowd))),
-  low: crowd >= 2,
-  single: crowd >= 4,
+  peak: Math.max(0.65, 1 / (1 + 0.2 * Math.max(0, crowd))),
+  low: crowd >= 3,
+  single: crowd >= 6,
 });
 
 /** The whirl's pieces, offsets from his feet: `flat` ones in the ground's plane (y not yet squashed). */

@@ -142,7 +142,7 @@ const TAKE_A: LabFxTake = {
       { cell: "grit", light: false, tint: "solid", from: 2, low: false, plane: "fling", size: [20, 32], delay: 30, life: 260, hold: 0.4, radial: [0.3, 0.62], arc: 8 },
       { cell: "gore", light: false, tint: "solid", from: 3, low: false, plane: "fling", size: [16, 22], delay: 50, life: 240, hold: 0.4, radial: [0.35, 0.7], arc: 12 },
     ],
-    modern: { main: [0xfff6e6, 0xe8dcc4, 0xb84cff], core: [0xffffff], accent: [0xff3a3a], hit: 0xe83e46 },
+    modern: { main: [0xe8dcc4, 0xb84cff], core: [0xfff4ea, 0xe8dcc4], accent: [0xff3a3a], hit: 0xe83e46 },
     classic: { main: [0xd6cdb8, 0xa69b86, 0x754294], core: [0xd8d2c4], accent: [0xa33d42], hit: 0xa33d42 },
   },
 };
