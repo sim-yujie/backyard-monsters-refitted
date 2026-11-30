@@ -72,11 +72,10 @@
   filter: drop-shadow(0 4px 6px rgb(0 0 0 / 35%));
 }
 
+/* The moving crystal (`crystalArt`): its painted mist is its glow (a filter over moving layers would repaint). */
 .clear-pick__crystal {
   width: 84px;
   height: 84px;
-  object-fit: contain;
-  filter: drop-shadow(0 0 12px rgb(224 90 216 / 55%));
 }
 
 .clear-pick__art--big,

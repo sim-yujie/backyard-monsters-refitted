@@ -1,8 +1,8 @@
 import type { ClearPickReport, ClearPrize, EventClearView, UpgradeTarget } from "@/api/eventClears";
 import { clearEventName, type CannonCard, type CannonOffer } from "@/game/events/clearPicks";
-import { CRYSTAL_ICON } from "@/game/events/crystals";
 import { SPURTZ_TIER_NAMES, spurtzTypeForTier, tierOfSpurtzType } from "@/game/yard/spurtzReward";
 import { el } from "@/ui/dom";
+import { crystalArt } from "@/ui/events/crystalArt";
 import { spurtzPictureOf } from "@/ui/eventYards/yardEventUi";
 import { Popup } from "@/ui/Popup";
 import "@/ui/styles/clearPrize.css";
@@ -47,14 +47,6 @@ export interface ClearPickOptions {
   readonly onNext?: () => void;
   readonly onClose?: () => void;
 }
-
-const BASE = import.meta.env.BASE_URL;
-const crystalArt = (className: string): HTMLImageElement => {
-  const image = el("img", className);
-  image.src = `${BASE}${CRYSTAL_ICON.slice(1)}`;
-  image.alt = "";
-  return image;
-};
 
 const cannonArt = (type: number, className: string): HTMLImageElement => {
   const image = el("img", className);

@@ -144,6 +144,13 @@ describe("the pick pop-up", () => {
     expect(tiles(black.container).map((tile) => tile.disabled)).toEqual([true, true, false]);
   });
 
+  it("draws the crystal card with the champion crystal used everywhere (crystalArt)", () => {
+    const { container } = open();
+    const crystal = tiles(container)[2]!.querySelector(".clear-pick__crystal");
+    expect(crystal?.classList.contains("crystal-art")).toBe(true);
+    expect(crystal?.querySelector("img")).not.toBeNull();
+  });
+
   it("a refusal shows under the cards and the cards come back", async () => {
     const { container } = open({ onPick: async () => ({ ok: false, message: "Your yard has changed: open the prize again." }) });
     tiles(container)[0]!.click();

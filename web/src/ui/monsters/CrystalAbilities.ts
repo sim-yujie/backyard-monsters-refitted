@@ -157,7 +157,7 @@ export class CrystalAbilities {
     held.append(crystalArt("crystal-abilities__crystal"), this.count);
     held.setAttribute("aria-live", "polite");
     this.total = el("span", "crystal-abilities__total");
-    const how = el("p", "crystal-abilities__how", "1 crystal unlocks 1 ability. Win them in Monster Madness.");
+    const how = el("p", "crystal-abilities__how", "1 crystal unlocks 1 ability. Win them by clearing events.");
     head.append(held, how, this.total);
     this.rows = el("ol", "crystal-abilities__rows panel__list");
     this.inspector = el("p", "crystal-abilities__inspector");
