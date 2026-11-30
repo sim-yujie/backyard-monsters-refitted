@@ -35,9 +35,10 @@
   color: var(--colour-text-strong);
 }
 
+/* 22 px here, not the buttons' 24: the switch's height sets how much of the list a phone on its side shows. */
 .champion-tab__view-crystal {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   filter: brightness(1.15) drop-shadow(0 0 2px rgb(255 255 255 / 40%));
   margin-left: var(--space-1);
 }
