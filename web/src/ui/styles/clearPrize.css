@@ -157,10 +157,51 @@
   cursor: default;
 }
 
-/* A card that cannot be picked (a Black cannon, the 2nd before the first): shown, greyed. */
+/* A card that cannot be picked (a Black cannon, the 2nd before the first):
+   shown, its picture greyed, its words still readable (neon r1). */
 .clear-pick__tile--off {
-  opacity: 0.55;
-  filter: grayscale(0.6);
+  position: relative;
+  border-style: dashed;
+  background: rgb(0 0 0 / 18%);
+}
+
+.clear-pick__tile--off img {
+  filter: grayscale(0.8) brightness(0.8);
+  opacity: 0.7;
+}
+
+.clear-pick__tile--off .clear-pick__name,
+.clear-pick__tile--off .clear-pick__tag {
+  color: #b4c2cf;
+}
+
+.clear-pick__badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #1c242c;
+  color: #e8eef3;
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  letter-spacing: 0.04em;
+}
+
+/* Claim before a card is chosen: plainly not ready (neon r1). */
+.clear-pick__take:disabled {
+  opacity: 0.5;
+  filter: saturate(0.2);
+  cursor: not-allowed;
+}
+
+.clear-pick__tag {
+  white-space: nowrap;
+}
+
+/* The prize sits over a darker scrim than other windows: it is the one thing to answer. */
+.popup-backdrop:has(> .clear-pick) {
+  background: rgb(0 0 0 / 65%);
 }
 
 .clear-pick__label {
@@ -284,7 +325,7 @@
   font-family: var(--font-display);
 }
 
-.events-clear-strip__pick {
+.events-clear-strip .events-clear-strip__pick {
   flex: none;
   min-height: 44px;
   min-width: 96px;
@@ -312,15 +353,39 @@
   color: #6b4a1c;
 }
 
+/* Classic: the chosen card plainly marked, the arrow and pills readable on parchment (neon r1). */
 :root[data-skin="flash"] .clear-pick__tile[aria-pressed="true"] {
-  border-color: #e0a020;
-  background: #fff2bf;
-  box-shadow: 0 0 0 3px rgb(224 160 32 / 35%);
+  border: 3px solid #c45d00;
+  background: #fff1a8;
+  box-shadow: 0 0 0 3px rgb(196 93 0 / 35%);
+}
+
+:root[data-skin="flash"] .clear-pick__arrow {
+  color: #5c3818;
+  font-weight: 800;
+}
+
+:root[data-skin="flash"] .clear-pick__count,
+:root[data-skin="flash"] .events-clear-strip__count {
+  background: #8a5a12;
+  color: #fff8e6;
+}
+
+:root[data-skin="flash"] .clear-pick__tile--off {
+  background: #efe3c4;
+}
+
+:root[data-skin="flash"] .clear-pick__tile--off .clear-pick__name,
+:root[data-skin="flash"] .clear-pick__tile--off .clear-pick__tag {
+  color: #6b4a1c;
 }
 
 :root[data-skin="flash"] .clear-pick__later {
+  border: 2px solid #6b533b;
+  border-radius: 10px;
   background: #c8b99b;
   color: #3a2400;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 55%);
 }
 
 /* Flash's build buttons are pictures on white: the white sinks into the parchment. */
@@ -338,6 +403,15 @@
 /* ── A phone upright: the three cards stay side by side, smaller ── */
 
 @media (max-width: 620px) {
+  /* The Events window under the prize hides while it is open: one title, one X (neon r1). */
+  .overlay__layer:has(.clear-pick) .events-panel {
+    visibility: hidden;
+  }
+
+  .clear-pick__jump {
+    gap: 1px;
+  }
+
   .clear-pick__tiles {
     gap: var(--space-2);
   }
@@ -353,9 +427,15 @@
     height: 56px;
   }
 
-  .clear-pick__tile .clear-pick__art--from {
-    width: 32px;
-    height: 32px;
+  /* A tier up's pair fits the narrow card: 26 px now, 44 px after (neon r1). */
+  .clear-pick__tile .clear-pick__jump .clear-pick__art {
+    width: 44px;
+    height: 44px;
+  }
+
+  .clear-pick__tile .clear-pick__jump .clear-pick__art--from {
+    width: 26px;
+    height: 26px;
   }
 
   .clear-pick__arrow {
@@ -380,8 +460,14 @@
     flex: 0 0 96px;
   }
 
+  /* The strip keeps its "Cannon or crystal" on a second line. */
+  .events-clear-strip__words {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
   .events-clear-strip__sub {
-    display: none;
+    font-size: var(--text-xs);
   }
 }
 

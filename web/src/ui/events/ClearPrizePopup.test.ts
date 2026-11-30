@@ -101,7 +101,7 @@ describe("the pick pop-up", () => {
     const claim = buttonNamed(container, "Claim");
     expect(claim.disabled).toBe(true);
     // Cannon 1: plain Lv 3 -> Gold, in place.
-    expect(tiles(container)[0]!.textContent).toContain("Plain · Lv 3");
+    expect(tiles(container)[0]!.textContent).toContain("Upgrade\u00a0· Lv\u00a03");
     tiles(container)[0]!.click();
     expect(container.querySelector(".clear-pick__readout")!.textContent).toContain("turns Gold where it stands");
     expect(claim.textContent).toBe("Claim");
@@ -113,7 +113,7 @@ describe("the pick pop-up", () => {
   it("build another, then Build now; the crystal, then Spend now", async () => {
     const onBuild = vi.fn();
     const first = open({ onBuild, waiting: 2, onNext: vi.fn() });
-    expect(first.container.textContent).toContain("1 of 2");
+    expect(first.container.textContent).toContain("Prize 1 of 2");
     tiles(first.container)[1]!.click();
     buttonNamed(first.container, "Claim").click();
     await vi.waitFor(() => expect(buttonNamed(first.container, "Build now")).toBeTruthy());
@@ -132,7 +132,7 @@ describe("the pick pop-up", () => {
   it("no cannon: the 2nd cannon's card shows but cannot be chosen; two Black: only the crystal", () => {
     const none = open({ offer: cannonOffer({}, []) });
     expect(tiles(none.container)[1]!.disabled).toBe(true);
-    expect(tiles(none.container)[1]!.textContent).toContain("After the first");
+    expect(tiles(none.container)[1]!.textContent).toContain("After the 1st");
     const black = open({ offer: cannonOffer(won(3, 3), []) });
     expect(tiles(black.container).map((tile) => tile.disabled)).toEqual([true, true, false]);
   });

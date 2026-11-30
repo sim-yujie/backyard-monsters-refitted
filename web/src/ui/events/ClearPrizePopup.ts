@@ -1,7 +1,7 @@
 import type { ClearPickReport, ClearPrize, EventClearView, UpgradeTarget } from "@/api/eventClears";
 import { clearEventName, type CannonCard, type CannonOffer } from "@/game/events/clearPicks";
 import { CRYSTAL_ICON } from "@/game/events/crystals";
-import { SPURTZ_CANNON_LIMIT, SPURTZ_TIER_NAMES, spurtzTypeForTier, tierOfSpurtzType } from "@/game/yard/spurtzReward";
+import { SPURTZ_TIER_NAMES, spurtzTypeForTier, tierOfSpurtzType } from "@/game/yard/spurtzReward";
 import { el } from "@/ui/dom";
 import { spurtzPictureOf } from "@/ui/eventYards/yardEventUi";
 import { Popup } from "@/ui/Popup";
@@ -89,11 +89,11 @@ export interface PrizeCard {
   readonly art: (className: string) => HTMLElement;
   readonly name: string;
   readonly tag: string;
+  /** A corner badge on a card that cannot be picked ("MAX" on a Black cannon). */
+  readonly badge?: string;
   /** The one line under the cards when it is chosen. */
   readonly line: string;
 }
-
-const where = (building: { readonly level: number } | null): string => (building ? `Lv ${building.level}` : "Not built yet");
 
 /** The card for cannon `index + 1`. */
 const cannonCardOf = (card: CannonCard, index: number): PrizeCard => {
@@ -107,7 +107,7 @@ const cannonCardOf = (card: CannonCard, index: number): PrizeCard => {
         label,
         art: (className) => cannonArt(card.type, className),
         name: card.nth === 1 ? "Spurtz Cannon" : "+1 Spurtz",
-        tag: `Free Lv 1 · ${card.nth} of ${SPURTZ_CANNON_LIMIT}`,
+        tag: "New\u00a0· Lv\u00a01",
         line: card.nth === 1 ? "A Spurtz Cannon: build it free, Build → Defensive." : "A second cannon: build it free, Build → Defensive.",
       };
     case "upgrade": {
@@ -125,7 +125,7 @@ const cannonCardOf = (card: CannonCard, index: number): PrizeCard => {
           return jump;
         },
         name: shortName(SPURTZ_TIER_NAMES[card.to - 1]!),
-        tag: `${tierWord(card.from)} · ${where(card.building)}`,
+        tag: card.building ? `Upgrade\u00a0· Lv\u00a0${card.building.level}` : "Upgrade\u00a0· not built",
         line: card.building
           ? `Your ${tierWord(card.from).toLowerCase()} Lv ${card.building.level} cannon turns ${tierWord(card.to)} where it stands.`
           : `Your ${tierWord(card.from).toLowerCase()} cannon turns ${tierWord(card.to)} before you build it.`,
@@ -139,7 +139,8 @@ const cannonCardOf = (card: CannonCard, index: number): PrizeCard => {
         label,
         art: (className) => cannonArt(spurtzTypeForTier(3)!, className),
         name: "Black Spurtz",
-        tag: `Top tier · ${where(card.building)}`,
+        tag: card.building ? `Max\u00a0· Lv\u00a0${card.building.level}` : "Max tier",
+        badge: "MAX",
         line: "",
       };
     case "needsFirst":
@@ -150,7 +151,7 @@ const cannonCardOf = (card: CannonCard, index: number): PrizeCard => {
         label,
         art: (className) => cannonArt(spurtzTypeForTier(1)!, `${className} clear-pick__art--ghost`),
         name: "2nd cannon",
-        tag: "After the first",
+        tag: "After the 1st",
         line: "",
       };
   }
@@ -175,7 +176,7 @@ export const prizeCards = (offer: CannonOffer, crystals: number): PrizeCard[] =>
 const header = (clear: EventClearView, waiting: number): HTMLElement => {
   const head = el("div", "clear-pick__head");
   head.append(el("span", "clear-pick__event", `${clearEventName(clear.event)} cleared`));
-  if (waiting > 1) head.append(el("span", "clear-pick__count", `1 of ${waiting}`));
+  if (waiting > 1) head.append(el("span", "clear-pick__count", `Prize 1 of ${waiting}`));
   return head;
 };
 
@@ -193,7 +194,7 @@ export const openClearPick = (options: ClearPickOptions): Popup => {
   let chosen: PrizeCard | null = null;
 
   const tiles = el("div", "clear-pick__tiles");
-  const readout = el("p", "clear-pick__readout", "Tap a prize to see what it does.");
+  const readout = el("p", "clear-pick__readout", "Pick a prize to see what it does.");
   const claim = button("Claim", "btn--primary clear-pick__take", () => {
     if (chosen?.prize) void pick(chosen);
   });
@@ -226,6 +227,7 @@ export const openClearPick = (options: ClearPickOptions): Popup => {
     tile.disabled = card.disabled;
     tile.setAttribute("aria-pressed", "false");
     tile.setAttribute("aria-label", `${card.label}: ${card.name}, ${card.tag}`);
+    if (card.badge) tile.append(el("span", "clear-pick__badge", card.badge));
     tile.append(
       el("span", "clear-pick__label", card.label),
       card.art(card.prize === "crystal" ? "clear-pick__crystal" : "clear-pick__art"),
