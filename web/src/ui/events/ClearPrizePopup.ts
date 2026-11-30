@@ -73,6 +73,8 @@ const button = (words: string, className: string, onClick: () => void): HTMLButt
 /** A tier's short word: Plain, Gold, Black. */
 const TIER_WORDS = ["Plain", "Gold", "Black"] as const;
 const tierWord = (tier: number): string => TIER_WORDS[tier - 1] ?? "Plain";
+/** A tier in a sentence: "plain" is a plain word, Gold and Black are the tiers' names. */
+const tierInLine = (tier: number): string => (tier <= 1 ? "plain" : tierWord(tier));
 
 /** "Gold Spurtz Cannon" as a card says it: "Gold Spurtz". */
 const shortName = (name: string): string => name.replace(/ Cannon$/, "");
@@ -129,8 +131,8 @@ const cannonCardOf = (card: CannonCard, index: number): PrizeCard => {
         name: shortName(SPURTZ_TIER_NAMES[card.to - 1]!),
         tag: `${tierWord(card.from)}\u00a0→\u00a0${tierWord(card.to)}`,
         line: card.building
-          ? `Your ${tierWord(card.from).toLowerCase()} cannon turns ${tierWord(card.to)} where it stands.`
-          : `Your ${tierWord(card.from).toLowerCase()} cannon turns ${tierWord(card.to)} before you build it.`,
+          ? `Your ${tierInLine(card.from)} cannon turns ${tierWord(card.to)} where it stands.`
+          : `Your ${tierInLine(card.from)} cannon turns ${tierWord(card.to)} before you build it.`,
       };
     }
     case "top":

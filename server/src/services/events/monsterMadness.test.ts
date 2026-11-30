@@ -181,7 +181,7 @@ describe("takeover points", () => {
 describe("Korath's powers", () => {
   test("the card promises the clear's pick, the cannon or a crystal (owner, 30 Nov 2026)", () => {
     expect(monsterMadnessRun(START).text).toBe(
-      "Take over Map Room 2 outposts for points. Reach the goal: a Spurtz Cannon, an upgrade or a crystal.",
+      "Take over Map Room 2 outposts for points. Reach the goal: a Spurtz Cannon, a better cannon (Gold, then Black) or a crystal.",
     );
   });
 

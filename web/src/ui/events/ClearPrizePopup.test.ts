@@ -104,7 +104,7 @@ describe("the pick pop-up", () => {
     expect(tiles(container)[0]!.textContent).toContain("Plain\u00a0→\u00a0Gold");
     expect(container.textContent).not.toMatch(/Lv\s?\d/);
     tiles(container)[0]!.click();
-    expect(container.querySelector(".clear-pick__readout")!.textContent).toContain("turns Gold where it stands");
+    expect(container.querySelector(".clear-pick__readout")!.textContent).toBe("Your plain cannon turns Gold where it stands.");
     expect(claim.textContent).toBe("Claim");
     claim.click();
     await vi.waitFor(() => expect(container.textContent).toContain("Kept its spot"));
@@ -128,6 +128,12 @@ describe("the pick pop-up", () => {
     buttonNamed(second.container, "Claim").click();
     await vi.waitFor(() => expect(second.container.textContent).toContain("You hold 3."));
     expect(second.onPick).toHaveBeenCalledWith("crystal", undefined);
+  });
+
+  it("names the Gold and Black tiers with a capital in the hint", () => {
+    const { container } = open({ offer: cannonOffer(won(2), [{ id: 5, type: GOLD_SPURTZ_TYPE, level: 1 }]) });
+    tiles(container)[0]!.click();
+    expect(container.querySelector(".clear-pick__readout")!.textContent).toBe("Your Gold cannon turns Black where it stands.");
   });
 
   it("no cannon: the 2nd cannon's card shows but cannot be chosen; two Black: only the crystal", () => {
