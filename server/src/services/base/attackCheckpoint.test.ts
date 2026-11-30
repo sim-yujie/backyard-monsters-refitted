@@ -203,6 +203,20 @@ describe("stored checkpoints", () => {
   });
 });
 
+describe("a Repeat attack's checkpoint (bug #77)", () => {
+  const checkpoint = newCheckpoint(session, 9, accepted(parseCheckpoint(body())), 1_000_010);
+
+  test("keeps the server's word that it fights on", () => {
+    expect(parseStoredCheckpoint(serialiseCheckpoint({ ...checkpoint, fightOn: true }))?.fightOn).toBe(true);
+  });
+
+  test("a client's checkpoint, or one from before patch 9.4, has none", () => {
+    expect(checkpoint.fightOn).toBeUndefined();
+    expect(parseStoredCheckpoint(serialiseCheckpoint(checkpoint))).not.toHaveProperty("fightOn");
+    expect(parseStoredCheckpoint(JSON.stringify({ ...checkpoint, fightOn: "yes" }))).not.toHaveProperty("fightOn");
+  });
+});
+
 describe("the attacker's Monster Lab ranks (issue #352)", () => {
   const ranked = { attackerid: 2, attackid: 9, startedat: 1_000_000, attackerRanks: { C13: 3 } };
 

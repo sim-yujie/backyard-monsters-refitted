@@ -336,7 +336,8 @@ mock.module("../../stats/monsterUsageStore.js", () => ({
 const { runAutoAttack, autoAttackPlanFor, lastAutoAttackReplay, autoAttackLockKey } = await import("./autoAttack.js");
 // The route itself (`POST /worldmapv2/autoattack`, `app.routes.ts`), over the real service and the stand-ins above.
 const { autoAttack: autoAttackRoute } = await import("../../../controllers/maproom/v2/autoAttack.js");
-const { attackCheckpointKey } = await import("../attackCheckpoint.js");
+const { attackCheckpointKey, MAX_CHECKPOINT_TICK } = await import("../attackCheckpoint.js");
+const { replayAbandonedAttack } = await import("../combat/abandonedAttack.js");
 
 beforeEach(() => {
   reset();
@@ -441,11 +442,13 @@ describe("runAutoAttack lands the plan", () => {
     });
   }, REPLAY_TIMEOUT_MS);
 
-  test("keeps the battle for Watch: the plan under a fresh seed, retreat included, to the plan's tick", async () => {
+  test("keeps the battle for Watch: the plan under a fresh seed, retreat included, to where the battle ended", async () => {
     await runAutoAttack(user() as never, CAMP);
     const replay = (await lastAutoAttackReplay(ATTACKER))!;
     expect(replay.baseid).toBe(CAMP);
-    expect(replay.tick).toBe(20_000);
+    // The recorded Retreat at 16,000 ends it, as it ended the hand-played
+    // attack; the plan's own end (20,000) no longer does (bug #77).
+    expect(replay.tick).toBe(16_000);
     expect(replay.events.map((event) => (event as { kind: string }).kind)).toEqual(["fling", "bomb", "retreat"]);
     // The champion at the level it has now, not the one the plan was played at.
     expect(replay.events[0]).toMatchObject({ champion: { t: 5, l: 5 } });
@@ -465,6 +468,55 @@ describe("runAutoAttack lands the plan", () => {
   test("the repeat retreats where the hand-played attack did", async () => {
     const result = await runAutoAttack(user() as never, CAMP);
     expect(result.report).toContain("etreat");
+  }, REPLAY_TIMEOUT_MS);
+
+  test("a plan that ended early with time left fights on past its end, and Watch ends where the result did (bug #77)", async () => {
+    // The hand-played attack ended 10 s in, its army alive and the camp standing.
+    planRow!.plan = {
+      v: 1,
+      tick: 800,
+      events: [{ kind: "fling", t: 480, x: -615, y: 115, r: 300, monsters: { C1: 150 } }],
+    };
+    // The checkpoint the attack lands from says so, so a later landing (the sweep) fights on too.
+    const written: string[] = [];
+    const setex = fakeRedis.setex;
+    fakeRedis.setex = async (key: string, ttl: number, value: string) => {
+      if (key === attackCheckpointKey(BASESAVEID)) written.push(value);
+      return setex(key, ttl, value);
+    };
+    let result;
+    try {
+      result = await runAutoAttack(user() as never, CAMP);
+    } finally {
+      fakeRedis.setex = setex;
+    }
+    expect(written).toHaveLength(1);
+    expect(JSON.parse(written[0]!)).toMatchObject({ fightOn: true, tick: MAX_CHECKPOINT_TICK });
+
+    const replay = (await lastAutoAttackReplay(ATTACKER))!;
+    // Well past the plan's 800, and no later than the countdown's retreat.
+    expect(replay.tick).toBeGreaterThan(800 + 80 * 30);
+    expect(replay.tick).toBeLessThanOrEqual((300 + 120) * 80);
+    // Watch's tick is where that battle ends, fought on from the plan's
+    // drops, not a tick of the plan's.
+    const again = replayAbandonedAttack({
+      defender: {
+        type: "tribe",
+        buildingdata: replay.load.buildingdata as never,
+        buildinghealthdata: replay.load.buildinghealthdata as never,
+        resources: replay.load.resources as never,
+      },
+      attacker: { academy: userSave.academy, champion: null, siege: null },
+      log: { v: 1, seed: replay.seed, events: replay.events as never },
+      tick: MAX_CHECKPOINT_TICK,
+      declareWar: false,
+      left: false,
+      fightOn: true,
+      ...(replay.load.defenderforces !== undefined && { defence: replay.load.defenderforces as never }),
+    });
+    expect(again.tick).toBe(replay.tick);
+    expect(result.damageAdded).toBeGreaterThan(0);
+    expect(result.report).not.toContain("etreat");
   }, REPLAY_TIMEOUT_MS);
 });
 

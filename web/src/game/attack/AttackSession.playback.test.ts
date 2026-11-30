@@ -124,6 +124,36 @@ describe("AttackSession playback", () => {
     expect(session.state().tick).toBe(1_200);
   });
 
+  // Bug #77 (patch 9.4): a Repeat attack no longer stops at its plan's end;
+  // the server fights on to where a hand-played attack would have ended and
+  // keeps that tick for Watch. These ticks are the server's own for the same
+  // camp, seed and drops (`abandonedAttack.test.ts`, "a Repeat attack fights
+  // on"): Watch must end on the same tick, for the same reason.
+  it("ends a fought-on Repeat where the server's battle ended: the camp falls", () => {
+    const CAMP_FALLS_AT = 2_269;
+    const session = new AttackSession({ target: target(), seed: SEED, declareWar: false });
+    session.playScript(EVENTS, CAMP_FALLS_AT);
+    session.start();
+    watch(session);
+    expect(session.state().endReason).toBe("destroyed");
+    expect(session.state().tick).toBe(CAMP_FALLS_AT);
+    const server = serverBattle(EVENTS, CAMP_FALLS_AT);
+    expect(session.battle()!.state().health).toEqual(server.health);
+    expect(session.battle()!.state().loot).toEqual(server.loot);
+  });
+
+  it("ends a fought-on Repeat where the server's battle ended: the army is gone", () => {
+    const ARMY_GONE_AT = 6_140;
+    const one: FlingEvent[] = [{ kind: "fling", t: 80, x: -400, y: 100, r: 100, monsters: { C1: 1 } }];
+    const session = new AttackSession({ target: target(), seed: SEED, declareWar: false });
+    session.playScript(one, ARMY_GONE_AT);
+    session.start();
+    watch(session);
+    expect(session.state().endReason).toBe("exhausted");
+    expect(session.state().tick).toBe(ARMY_GONE_AT);
+    expect(session.battle()!.state().health).toEqual(serverBattle(one, ARMY_GONE_AT).health);
+  });
+
   it("stops where the server stopped the battle", () => {
     const session = new AttackSession({ target: target(), seed: SEED, declareWar: false });
     session.playScript([{ kind: "fling", t: 80, x: -400, y: 100, r: 100, monsters: { C1: 35 } }], 400);

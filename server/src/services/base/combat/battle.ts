@@ -114,6 +114,7 @@ export const battleReplayInput = ({
   tick,
   left,
   descentYard,
+  fightOn,
 }: {
   flinglog: unknown;
   session: AttackSession | null;
@@ -123,6 +124,8 @@ export const battleReplayInput = ({
   left?: boolean;
   /** The Descent yard fought, 1 to 13 (`AbandonedInput.descentYard`); absent outside the Descent. */
   descentYard?: number;
+  /** A Repeat attack fights on past `tick` (`AbandonedInput.fightOn`, bug #77). */
+  fightOn?: boolean;
 }): AbandonedInput | null => {
   const log = parseFlingLog(flinglog);
   if (!log) return null;
@@ -177,6 +180,7 @@ export const battleReplayInput = ({
     // The defence the attack load served (issue #195).
     ...(session?.defenderForces && { defence: session.defenderForces }),
     ...(descentYard !== undefined && { descentYard }),
+    ...(fightOn === true && { fightOn: true }),
     // Krallen keeps her route and turns only on a defender that reaches or
     // hits her (patch 8.6) only in an attack started under these rules.
     flashKrallen: modelessKrallen,
