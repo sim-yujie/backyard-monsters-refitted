@@ -395,3 +395,11 @@ p.ev-swap-pick { margin-top: -2px; }
   .ev-nparts.ev-pct { grid-template-columns: 1fr 1fr; }
   .ev-npart-label { white-space: normal; }
 }
+
+/* ---------- neon round 2 ---------- */
+.ev-nfield, .ev-field { grid-template-columns: minmax(0, 1fr); }
+.ev-label { overflow-wrap: anywhere; }
+.ev-live-stats { gap: 8px; }
+@media (max-width: 719px) {
+  .ev-nparts { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
+}

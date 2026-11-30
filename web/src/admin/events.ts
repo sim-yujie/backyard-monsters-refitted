@@ -322,7 +322,15 @@ export class EventsView {
     } else {
       out.push(h("span", { class: "ev-live-num" }, h("strong", {}, players(live.playersToday)), " players taking part today"));
     }
-    if (live?.madness) {
+    if (live?.madness && big) {
+      // The sheet: one fact a line, so nothing wraps into a stray "·".
+      const m = live.madness;
+      out.push(
+        h("span", { class: "ev-live-num" }, h("strong", {}, players(m.reached)), ` ${m.reached === 1 ? "player" : "players"} reached ${bigNumber(m.goal)}`),
+        h("span", { class: "ev-live-num" }, "Best player: ", h("strong", {}, bigNumber(m.best)), " points"),
+        h("span", { class: "ev-live-num" }, `${players(m.players)} players have points · ${bigNumber(m.total)} points in all`),
+      );
+    } else if (live?.madness) {
       const m = live.madness;
       out.push(
         h(
@@ -333,7 +341,6 @@ export class EventsView {
           h("span", { class: "ev-nowrap" }, "· best ", h("strong", {}, bigNumber(m.best))),
         ),
       );
-      if (big) out.push(h("span", { class: "ev-live-num" }, `${players(m.players)} players have points · ${bigNumber(m.total)} points in all`));
     }
     return out;
   }
@@ -873,7 +880,7 @@ export class EventsView {
             ),
           )
         : null,
-      h("h3", { class: "ev-sub-h" }, "Live today"),
+      h("h3", { class: "ev-sub-h" }, "Live numbers"),
       h("div", { class: "ev-live-stats" }, ...this.liveNumbers(run, true)),
       h("h3", { class: "ev-sub-h" }, "This run"),
       this.dl(rows),
@@ -1080,7 +1087,7 @@ export class EventsView {
             { class: "ev-sec" },
             h("h3", {}, "Numbers"),
             e.numbers.some((f) => f.notFinal)
-              ? h("p", { class: "ev-why", attrs: { style: "margin:-4px 0 10px" } }, "“Not approved yet” marks a number still at its placeholder from code. The game uses it until you change it here.")
+              ? h("p", { class: "ev-why", attrs: { style: "margin:-4px 0 10px" } }, "“Not approved yet” marks a number you have not approved: the game uses it until you change it here.")
               : null,
             ...e.numbers.map((f) => this.numberField(d, f, rerender)),
             this.factsList(e),
@@ -1197,7 +1204,7 @@ export class EventsView {
     return h(
       "div",
       { class: "ev-nfield" },
-      h("span", { class: "ev-label" }, "Set in code"),
+      h("span", { class: "ev-label" }, "Set in code (read only)"),
       h("ul", { class: "ev-facts" }, ...e.facts.map((f) => h("li", {}, h("strong", {}, `${f.label}: `), f.text))),
     );
   }
@@ -1369,7 +1376,16 @@ export class EventsView {
       "Check and save",
     );
     return [
-      this.head("weekend", `Weekend of ${fmt.day(run.startsAt, now)}`, `${fmt.when(run.startsAt, now)} to ${fmt.when(run.endsAt, now)} · ${lengthWords(run.hours, true)}`),
+      this.head(
+        "weekend",
+        `Weekend of ${fmt.day(run.startsAt, now)}`,
+        h(
+          "span",
+          {},
+          `${fmt.when(run.startsAt, now)} to ${fmt.when(run.endsAt, now)} · ${lengthWords(run.hours, true)}`,
+          change ? h("strong", { class: "ev-unsaved", attrs: { style: "display:block" } }, "Your change is not saved yet.") : null,
+        ),
+      ),
       body,
       this.foot(reason, this.closeButton(), primary),
       "ev-edit",
@@ -1685,7 +1701,7 @@ export class EventsView {
           ),
         ],
       ];
-      if (p.repeat && p.repeat !== "once" && p.scope !== "later") rows.push(["Later runs", "Stay scheduled. Only this run is cancelled."]);
+      if (p.repeat && p.repeat !== "once" && p.scope !== "later") rows.push(["Later runs", "Stay scheduled."]);
     } else if (p.action === "weekend") {
       const before = p.weekend?.before;
       const after = p.weekend?.after;

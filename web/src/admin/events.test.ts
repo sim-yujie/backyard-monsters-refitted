@@ -96,9 +96,10 @@ describe("the page", () => {
     const v = view();
     await v.refresh();
     const card = v.element.querySelector("[data-run='madness-s1.0']")!;
-    expect(card.textContent).toContain("12 players reached 100M · best 61.2M");
+    expect(card.textContent).toContain("12 players reached 100M · best 140.6M");
     card.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    expect(sheetText()).toContain("12 players reached 100M · best 61.2M");
+    expect(sheetText()).toContain("12 players reached 100M");
+    expect(sheetText()).toContain("Best player: 140.6M points");
     expect(sheetText()).toContain("240 players have points · 2.95B points in all");
     expect(`${v.element.textContent} ${sheetText()}`).not.toMatch(/shared/i);
   });
@@ -321,7 +322,7 @@ describe("the confirm sheet", () => {
     await flush();
     expect(sheet().querySelector("h2")?.textContent).toBe("Cancel Frostmaw frost raids?");
     expect(buttons()).toEqual(["Keep it", "Yes, cancel this run"]);
-    expect(sheetText()).toContain("Later runsStay scheduled. Only this run is cancelled.");
+    expect(sheetText()).toContain("Later runsStay scheduled.");
     button("Yes, cancel this run").click();
     await flush();
     expect(saves[0]?.change).toEqual({ action: "cancel", ref: "frostmaw.0", scope: "this" });

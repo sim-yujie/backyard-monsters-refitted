@@ -274,7 +274,7 @@ export const busySchedule = (): ScheduleView => {
       repeat: "once",
       playersToday: 188,
       claimUntil: 1796990400,
-      madness: { goal: 100_000_000, players: 240, reached: 12, best: 61_200_000, total: 2_950_000_000 },
+      madness: { goal: 100_000_000, players: 240, reached: 12, best: 140_600_000, total: 2_950_000_000 },
       editNote: "Running: locked until it ends Fri 4 Dec, 20:00.",
     }),
     run({ ref: "wmi1-s1.0", event: "wmi1", startsAt: 1795865400, endsAt: 1796470200, repeat: "once", playersToday: 214, editNote: "Running: locked until it ends Sat 5 Dec, 19:30." }),
