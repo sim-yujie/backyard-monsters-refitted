@@ -106,7 +106,7 @@ describe("Bandito's whirl fills his true reach and no more", () => {
           for (const classic of [false, true]) {
             for (const seed of [0, 7, 99, 1234]) {
               const specs = planWhirl(take, { rank, radius: BANDITO_RADIUS, swingTicks: 40, classic, low, seed });
-              expect(whirlExtent(specs, BANDITO_RADIUS)).toBeLessThanOrEqual(1 + 1e-9);
+              expect(whirlExtent(take, specs, BANDITO_RADIUS)).toBeLessThanOrEqual(1 + 1e-9);
             }
           }
         }
@@ -152,7 +152,7 @@ describe("a crowd of whirls gives way", () => {
       const count = (specs: typeof alone) => specs.flat.length + specs.fling.length;
       expect(count(packed)).toBeLessThan(count(alone));
       expect(Math.max(...packed.flat.map((spec) => spec.peak ?? 1))).toBeLessThan(Math.max(...alone.flat.map((spec) => spec.peak ?? 1)));
-      expect(whirlExtent(packed, BANDITO_RADIUS)).toBeLessThanOrEqual(1 + 1e-9);
+      expect(whirlExtent(take, packed, BANDITO_RADIUS)).toBeLessThanOrEqual(1 + 1e-9);
     }
   });
 });

@@ -2,7 +2,7 @@ import { Assets, Container, type Texture } from "pixi.js";
 import { BANDITO_ID, FINK_ID } from "@/game/combat/rules";
 import type { Point } from "@/game/yard/YardGrid";
 import { artUrl } from "../../../artUrl";
-import { ABILITY_CELL, AbilityBits, type AbilityAtlas, type AbilityBitSpec } from "../abilityBits";
+import { AbilityBits, type AbilityAtlas, type AbilityBitSpec } from "../abilityBits";
 import {
   LAB_FX_TAKE_SETS,
   LAB_FX_TAKES,
@@ -75,8 +75,8 @@ export const labFxAtlas = (take: LabFxTake): AbilityAtlas => ({
 const TPS = 80;
 const ticks = (ms: number): number => Math.max(1, Math.round((ms * TPS) / 1000));
 const radians = (degrees: number): number => (degrees * Math.PI) / 180;
-/** The share of a 192 px cell the painting fills at most (`build_atlas.py` fits it to 176). */
-export const VISIBLE_SHARE = 176 / ABILITY_CELL;
+/** A cell's farthest painted pixel from its middle, as a share of half the cell (1.3 at a corner). */
+export const reachOf = (take: LabFxTake, cell: string): number => take.reach[cell] ?? Math.SQRT2;
 /** The yard's ground is drawn squashed 2:1: a circle on it is an ellipse half as tall. */
 export const GROUND_SQUASH = 0.5;
 
@@ -243,10 +243,11 @@ export const planWhirl = (take: LabFxTake, plan: WhirlPlan): WhirlSpecs => {
     for (let copy = 0; copy < copies; copy += 1) {
       const around = turn0 + (copy * Math.PI * 2) / copies;
       if (piece.plane === "flat") {
-        // Sizes are shares of the reach's diameter: what shows of the painting.
+        // Sizes are shares of the reach's diameter: how far the painting reaches
+        // from its middle whichever way it turns.
         const grow = index === 2 ? 1 : RANK_SIZE[index] / RANK_SIZE[2];
-        const size0 = (piece.size[0] * grow * diameter) / VISIBLE_SHARE;
-        const size1 = (piece.size[1] * grow * diameter) / VISIBLE_SHARE;
+        const size0 = (piece.size[0] * grow * diameter) / reachOf(take, piece.cell);
+        const size1 = (piece.size[1] * grow * diameter) / reachOf(take, piece.cell);
         const orbit = (piece.orbit ?? 0) * reach;
         const sweep = radians(piece.spin ?? 0);
         flat.push({
@@ -299,19 +300,21 @@ export const planWhirl = (take: LabFxTake, plan: WhirlPlan): WhirlSpecs => {
 
 /**
  * How far out a whirl's pieces reach on the ground, as a share of `radius`:
- * a flat piece's circle plus half what shows of it, a flung one's end point
- * (on the ground, unsquashed) plus half of it. 1 is the reach's edge.
+ * a flat piece's circle plus its painting's farthest pixel (whichever way it
+ * turns), a flung one's farthest point (on the ground, unsquashed) plus the
+ * same. 1 is the reach's edge.
  */
-export const whirlExtent = (specs: WhirlSpecs, radius: number): number => {
+export const whirlExtent = (take: LabFxTake, specs: WhirlSpecs, radius: number): number => {
   let most = 0;
   for (const spec of specs.flat) {
-    const size = Math.max(spec.size0 ?? 0, spec.size1 ?? 0) * VISIBLE_SHARE;
+    const size = Math.max(spec.size0 ?? 0, spec.size1 ?? 0) * reachOf(take, spec.cell);
     most = Math.max(most, (spec.orbit ?? 0) + size / 2);
   }
   for (const spec of specs.fling) {
-    const end = spec.to?.() ?? spec.at;
-    const ground = Math.hypot(end.x, end.y / GROUND_SQUASH);
-    const size = Math.max(spec.size0 ?? 0, spec.size1 ?? 0) * VISIBLE_SHARE;
+    const ground = Math.max(
+      ...[spec.at, spec.to?.() ?? spec.at].map((at) => Math.hypot(at.x, at.y / GROUND_SQUASH)),
+    );
+    const size = Math.max(spec.size0 ?? 0, spec.size1 ?? 0) * reachOf(take, spec.cell);
     most = Math.max(most, ground + size / 2);
   }
   return most / radius;
@@ -404,13 +407,24 @@ export class LabFx {
   private flatGround: Container | null = null;
   private loadFailed = false;
   private pending: Pending | null = null;
+  /** This tick's hurts since the last splash: a defender's splash follows its hurts with no hit before them. */
+  private tickHurts: { tick: number; list: Pending["hurts"] } = { tick: -1, list: [] };
   private readonly creepFlashes = new Map<number, { tick: number; colour: number }>();
   /** Whirls still turning: where and until when (ticks), for {@link crowdDamping}. */
   private whirls: { x: number; y: number; until: number }[] = [];
   private readonly gate: FlashGate;
   private readonly options: LabFxOptions;
   /** What each drawn splash showed (the last 200), for tests and the dev hook. */
-  readonly drawn: { move: string; rank: number; hits: number; strikes: number; creeps: number; pieces: number }[] = [];
+  readonly drawn: {
+    move: string;
+    rank: number;
+    hits: number;
+    strikes: number;
+    /** Strikes on a monster or building really found; the rest are placed inside the reach. */
+    placed: number;
+    creeps: number;
+    pieces: number;
+  }[] = [];
   /** Hit flashes started on monsters and on buildings. */
   readonly flashCount = { creeps: 0, buildings: 0 };
 
@@ -461,6 +475,8 @@ export class LabFx {
 
   /** A creep was hurt: between the hit and its splash, one of the splash's. */
   noteHurt(tick: number, creepId: number, ix: number, iy: number, thorns: boolean): void {
+    if (this.tickHurts.tick !== tick) this.tickHurts = { tick, list: [] };
+    if (!thorns) this.tickHurts.list.push({ creepId, ix, iy });
     const pending = this.pending;
     if (!pending || pending.tick !== tick || thorns || creepId === pending.creepId) return;
     pending.hurts.push({ creepId, ix, iy });
@@ -478,20 +494,25 @@ export class LabFx {
     readonly iy: number;
     readonly radius: number;
     readonly hits: number;
-  }, rank: number, swingTicks: number): boolean {
+  }, rank: number, swingTicks: number, friendly = false): boolean {
     const pending = this.pending && this.pending.creepId === event.creepId && this.pending.tick === event.tick ? this.pending : null;
     this.pending = null;
+    // A defender's swing at a monster records no hit (the engine's `defended`):
+    // its splash's hurts are this tick's last ones, just before the splash.
+    const tickHurts = this.tickHurts.tick === event.tick ? this.tickHurts.list.filter((hurt) => hurt.creepId !== event.creepId) : [];
+    this.tickHurts = { tick: event.tick, list: [] };
     if (!LAB_FX_MOVES.includes(event.moveId) || !this.ready || this.loadFailed) return false;
     const host = this.options.host;
     const feet = host.creepAt(event.creepId) ?? host.ground(event.ix, event.iy);
-    const hurts = (pending?.hurts ?? []).slice(0, event.hits);
+    const hurts = pending ? pending.hurts.slice(0, event.hits) : event.hits > 0 ? tickHurts.slice(-event.hits) : [];
     const seed = event.tick * 31 + event.creepId;
     const rankShown = Math.max(1, rank);
     if (event.moveId === FINK_ID) {
       const targets: Point[] = hurts.map((hurt) => host.creepAt(hurt.creepId) ?? host.ground(hurt.ix, hurt.iy));
       const owed = event.hits - targets.length;
       const struck: number[] = [];
-      if (owed > 0) {
+      // A defender's splash never reaches a building (`engine.ts` `splashTargets`).
+      if (owed > 0 && !friendly) {
         for (const near of host.buildingsNear(feet, event.radius, pending?.building ?? -1)) {
           if (struck.length >= owed) break;
           struck.push(near.id);
@@ -499,6 +520,7 @@ export class LabFx {
         }
       }
       // Whatever the screen cannot place still gets its strike, inside the reach.
+      const placed = targets.length;
       while (targets.length < event.hits) {
         const angle = noise(seed, targets.length) * Math.PI * 2;
         targets.push({
@@ -518,7 +540,7 @@ export class LabFx {
       for (const spec of specs) this.upright.emit(event.tick, spec);
       for (const hurt of hurts) this.flashCreep(hurt.creepId, event.tick, this.take.fink.modern.hit);
       for (const id of struck) this.flashBuilding(id, event.tick);
-      this.record({ move: FINK_ID, rank, hits: event.hits, strikes: targets.length, creeps: hurts.length, pieces: specs.length });
+      this.record({ move: FINK_ID, rank, hits: event.hits, strikes: targets.length, placed, creeps: hurts.length, pieces: specs.length });
       return true;
     }
     const id = event.creepId;
@@ -543,7 +565,7 @@ export class LabFx {
     for (const spec of whirl.flat) this.flat.emit(event.tick, { ...spec, follow: flatFollow });
     for (const spec of whirl.fling) this.upright.emit(event.tick, { ...spec, follow });
     for (const hurt of hurts) this.flashCreep(hurt.creepId, event.tick, this.take.bandito.modern.hit);
-    this.record({ move: BANDITO_ID, rank, hits: event.hits, strikes: 0, creeps: hurts.length, pieces: whirl.flat.length + whirl.fling.length });
+    this.record({ move: BANDITO_ID, rank, hits: event.hits, strikes: 0, placed: 0, creeps: hurts.length, pieces: whirl.flat.length + whirl.fling.length });
     return true;
   }
 
@@ -574,6 +596,7 @@ export class LabFx {
     this.upright.clear();
     this.flat.clear();
     this.creepFlashes.clear();
+    this.tickHurts = { tick: -1, list: [] };
     this.whirls = [];
     this.pending = null;
   }

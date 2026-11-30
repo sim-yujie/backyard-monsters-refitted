@@ -92,7 +92,9 @@ const setUp = (scene: Scene, labFx: LabFxTakeId | null, more: { classic?: boolea
   const session = new AttackSession({ target: targetOf(scene.monsters, scene.ranks), seed: 1 });
   const response = {
     ...yardOf(scene.buildings),
-    ...(scene.bunkers ? { defenderforces: { bunkers: scene.bunkers, defenderLevels: {}, defenderChampions: [] } } : {}),
+    ...(scene.bunkers
+      ? { defenderforces: { bunkers: scene.bunkers, defenderLevels: {}, defenderChampions: [], defenderRanks: { C4: 3 } } }
+      : {}),
   } as BaseLoadResponse;
   session.load(response);
   const overlay = new Container();
@@ -171,6 +173,8 @@ describe("the Lab effects pilot over a real battle (?labfx=)", () => {
           expect(entry.rank).toBe(rank);
           expect(entry.hits).toBeLessThanOrEqual(rank);
           expect(entry.strikes).toBe(entry.hits);
+          // Every strike landed on something really there: none placed by guesswork.
+          expect(entry.placed).toBe(entry.hits);
         }
         // In this block he always has more in reach than his rank: the full count.
         expect(drawn.some((entry) => entry.hits === rank)).toBe(true);
@@ -221,6 +225,30 @@ describe("the Lab effects pilot over a real battle (?labfx=)", () => {
     }
   });
 
+  it("a defending Fink (a bunker's) strikes the attackers it hit, never a building of its own yard", async () => {
+    const setup = setUp(
+      {
+        buildings: [...BLOCK, { id: 8, t: 22, l: 1, X: 60, Y: 60 }],
+        monsters: { C1: 12 },
+        ranks: {},
+        fling: { x: 140, y: 140, monsters: { C1: 12 } },
+        bunkers: { 8: { C4: 4 } },
+      },
+      "a",
+    );
+    // The defence's own Lab ranks (`defenderforces.defenderRanks`).
+    await settled();
+    run(setup, 12);
+    const finks = setup.layer.labEffects!.drawn.filter((entry) => entry.move === "C4");
+    expect(finks.length).toBeGreaterThan(0);
+    expect(finks.some((entry) => entry.hits > 0)).toBe(true);
+    for (const entry of finks) {
+      expect(entry.strikes).toBe(entry.hits);
+      expect(entry.creeps).toBe(entry.hits);
+    }
+    expect(setup.layer.labEffects!.flashCount.buildings).toBe(0);
+  });
+
   it("Fink never strikes a hidden trap, though it stands nearest", async () => {
     // A bomb trap (type 24) in the middle of the block: the engine never splashes a trap.
     const setup = setUp({ ...finkScene(3), buildings: [...BLOCK, { id: 9, t: 24, l: 1, X: 10, Y: 0 }] }, "a");
@@ -228,6 +256,32 @@ describe("the Lab effects pilot over a real battle (?labfx=)", () => {
     run(setup, 8);
     expect(setup.layer.labEffects!.drawn.length).toBeGreaterThan(0);
     expect(setup.flashes).not.toContain(9);
+  });
+
+  it("thirty level 3 Banditos keep the pieces in hand: under 160 alive on full effects, under 70 on low", async () => {
+    for (const low of [false, true]) {
+      const crowd = { C7: 30 };
+      const setup = setUp(
+        {
+          buildings: [{ id: 1, t: 22, l: 1, X: 0, Y: 0 }, block(2, 160, -130), { id: 3, t: 22, l: 1, X: 260, Y: -260 }],
+          monsters: crowd,
+          ranks: { C7: 3 },
+          fling: { x: 130, y: -130, monsters: crowd },
+          bunkers: { 1: { C1: 10 }, 3: { C1: 10 } },
+        },
+        "a",
+        { low },
+      );
+      await settled();
+      let most = 0;
+      for (let step = 0; step < TICKS_PER_SECOND * 8 && !setup.session.ended; step += 1) {
+        frame(setup);
+        most = Math.max(most, setup.layer.labEffects!.pieceCount);
+      }
+      expect(setup.layer.labEffects!.drawn.length).toBeGreaterThan(30);
+      expect(most).toBeGreaterThan(0);
+      expect(most).toBeLessThan(low ? 70 : 160);
+    }
   });
 
   it("no hit flash in the Classic look, the effects themselves still drawn", async () => {

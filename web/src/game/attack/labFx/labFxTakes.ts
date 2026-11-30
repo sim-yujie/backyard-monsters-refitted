@@ -109,6 +109,13 @@ export interface LabFxTake {
   /** The sheet's cells, 192 px, `columns` across. */
   readonly cells: readonly string[];
   readonly columns: number;
+  /**
+   * How far each cell's painting reaches from the cell's middle, as a share
+   * of half the cell (the farthest painted pixel, the larger of the two
+   * looks; measured on the sheets). A turning piece reaches this far
+   * whichever way it faces, so the whirl is sized from it.
+   */
+  readonly reach: Readonly<Record<string, number>>;
   readonly fink: {
     readonly pieces: readonly FinkPiece[];
     readonly modern: LabFxPalette;
@@ -135,6 +142,7 @@ const TAKE_A: LabFxTake = {
   name: "Razor & Gore",
   cells: ["scythe", "tear", "wind", "sparks", "ichor", "gore", "rake", "grit"],
   columns: 6,
+  reach: { scythe: 1.002, tear: 1.223, wind: 0.991, sparks: 0.943, ichor: 1.179, gore: 1.194, rake: 1.095, grit: 1.157 },
   fink: {
     pieces: [
       { cell: "scythe", light: true, tint: "main", blend: "normal", alpha: 0.8, from: 1, low: true, at: "target", size: [40, 56], delay: 0, life: 200, hold: 0.5, aim: 90, spin: 35 },
@@ -167,6 +175,7 @@ const TAKE_B: LabFxTake = {
   name: "Vicious Kinetic",
   cells: ["whip", "fang", "needles", "glint", "blade", "vortex"],
   columns: 6,
+  reach: { whip: 0.929, fang: 1.061, needles: 0.933, glint: 1.223, blade: 1.12, vortex: 0.944 },
   fink: {
     pieces: [
       { cell: "whip", light: true, tint: "main", from: 1, low: true, at: "mid", span: true, size: [0.85, 1], squash: 0.45, delay: 0, life: 130, fadeIn: 20, hold: 0.3, aim: 0 },
@@ -200,6 +209,7 @@ const TAKE_C: LabFxTake = {
   name: "Savage Sculpted",
   cells: ["pincers", "starburst", "spike", "sabre", "dust", "rocks", "core", "comet", "swirl"],
   columns: 6,
+  reach: { pincers: 0.928, starburst: 1.034, spike: 1.209, sabre: 1.253, dust: 1.122, rocks: 1.078, core: 0.948, comet: 0.886, swirl: 0.94 },
   fink: {
     pieces: [
       { cell: "pincers", light: false, tint: "solid", from: 1, low: true, at: "target", size: [24, 54], delay: 0, life: 220, hold: 0.55, aim: -90, jitter: 50 },

@@ -3328,7 +3328,13 @@ export class AttackBattleLayer {
       // in place of the rings and the flash, once their sheet is in.
       if (this.labFx && LAB_FX_MOVES.includes(event.moveId)) {
         const striker = this.views.get(event.creepId);
-        if (this.labFx.splash(event, striker?.snapshot?.rank ?? 1, striker?.swingGap ?? SPLAT_TICKS)) return;
+        const drawn = this.labFx.splash(
+          event,
+          striker?.snapshot?.rank ?? 1,
+          striker?.swingGap ?? SPLAT_TICKS,
+          striker?.snapshot?.friendly ?? false,
+        );
+        if (drawn) return;
       }
       const at = groundWorld(event.ix, event.iy, this.origin);
       const look = splashLook(event.moveId, this.classic);
