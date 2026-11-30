@@ -152,6 +152,25 @@ describe("a running event", () => {
     expect(sheetText()).toContain("starts Tue 15 Dec 2026, 08:00");
   });
 
+  it("still offers the next run after a 'this and all later runs' change split the series", async () => {
+    const split = busySchedule();
+    for (const r of split.upcoming) if (r.event === "krallen") r.seriesId = "krallen-s2";
+    const v = view({ fetchSchedule: async () => split });
+    await v.refresh();
+    v.element.querySelector<HTMLElement>("[data-run='krallen.0']")!.click();
+    expect(buttons()).toContain("Edit next run");
+  });
+
+  it("closes an open sheet when the owner leaves the page", async () => {
+    const v = view();
+    await v.refresh();
+    v.element.querySelector<HTMLElement>("[data-run='krallen.0']")!.click();
+    expect(v.hasSheet).toBe(true);
+    v.closeSheet();
+    expect(document.querySelector(".ev-sheet")).toBeNull();
+    expect(document.body.classList.contains("ev-has-sheet")).toBe(false);
+  });
+
   it("shows the server's words when a save meets a run that has just started", async () => {
     const v = view({
       saveChange: async () => {

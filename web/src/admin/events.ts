@@ -861,7 +861,8 @@ export class EventsView {
   private lockedParts(run: RunView): [HTMLElement, Child[], HTMLElement, string] {
     const now = this.now;
     const event = this.catalogue(run.event);
-    const next = this.schedule?.upcoming.find((r) => r.seriesId === run.seriesId && !r.cancelled && r.ref !== run.ref) ?? null;
+    // By event, not series: a "this and all later runs" change splits the series.
+    const next = this.schedule?.upcoming.find((r) => r.event === run.event && !r.cancelled && r.ref !== run.ref) ?? null;
     const rows: [string, Child][] = [
       ["Started", fmt.when(run.startsAt, now)],
       ["Ends", fmt.when(run.endsAt, now)],
@@ -1166,6 +1167,7 @@ export class EventsView {
             }),
           )
         : null,
+      repeating && run.edit === "cancelOnly" ? why("Inside the last hour only this run can be cancelled, not the later ones.", "clock") : null,
       h(
         "button",
         {

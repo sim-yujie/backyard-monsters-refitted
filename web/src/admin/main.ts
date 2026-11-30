@@ -626,6 +626,8 @@ class Dashboard {
       else link.removeAttribute("aria-current");
     }
     this.setMenu(false);
+    // Back (or a menu link) from Events closes an open Events sheet: it hangs off the body.
+    if (view !== "events" && this.events.hasSheet) this.events.closeSheet();
     // A phone's tab row scrolls sideways: bring the open tab into view (neon, 24 Nov 2026).
     if (view !== "home") {
       const tab = this.sections[view as SectionId].element.querySelector<HTMLElement>(".subnav [aria-current='page']");
