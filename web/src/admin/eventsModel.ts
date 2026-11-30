@@ -163,7 +163,8 @@ const nextMonday = (now: number): number => {
 export const groupUpcoming = <R extends Pick<RunView, "startsAt">>(runs: readonly R[], now: number): [string, R[]][] => {
   const week1 = nextMonday(now);
   const week2 = week1 + 7 * DAY;
-  const nowDate = sg(now);
+  // "Later in December": the rest of the month the next two weeks end in.
+  const near = sg(week2 - 1);
   const out: [string, R[]][] = [];
   const push = (label: string, run: R) => {
     const last = out[out.length - 1];
@@ -175,7 +176,7 @@ export const groupUpcoming = <R extends Pick<RunView, "startsAt">>(runs: readonl
     else if (run.startsAt < week2) push("Next week", run);
     else {
       const d = sg(run.startsAt);
-      const sameMonth = d.getUTCFullYear() === nowDate.getUTCFullYear() && d.getUTCMonth() === nowDate.getUTCMonth();
+      const sameMonth = d.getUTCFullYear() === near.getUTCFullYear() && d.getUTCMonth() === near.getUTCMonth();
       push(sameMonth ? `Later in ${MONTHS[d.getUTCMonth()]}` : `${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`, run);
     }
   }

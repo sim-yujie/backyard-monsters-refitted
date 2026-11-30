@@ -44,7 +44,7 @@ import {
 } from "./sections";
 import { QueueView } from "./queue";
 import { ShinyView } from "./shiny";
-import { EventsView, liveLine } from "./events";
+import { EventsView, liveLine, type EventsCalls } from "./events";
 import { fetchLive, type LiveSummary } from "./eventsApi";
 import { MaintenanceView } from "./maintenance";
 import { MonstersView } from "./monsters";
@@ -109,6 +109,22 @@ const RANGES = [
 const HEALTH_REFRESH_MS = 60_000;
 
 export { readRoute };
+
+/**
+ * DEV ONLY: `?eventsMock=1` runs the Events page, its menu badge and Home's
+ * line on a pretend server (eventsDevMock.ts), for building and pictures
+ * without the real one. A production build drops it (`import.meta.env.DEV`).
+ */
+const eventsMock = import.meta.env.DEV && /[?&]eventsMock=1/.test(location.search);
+const mockEvents = () => import("./eventsDevMock").then((m) => m.mockCalls);
+const devEventsCalls: EventsCalls | undefined = eventsMock
+  ? {
+      fetchSchedule: async () => (await mockEvents()).fetchSchedule(),
+      fetchRun: async (ref) => (await mockEvents()).fetchRun(ref),
+      checkChange: async (change) => (await mockEvents()).checkChange(change),
+      saveChange: async (change, version) => (await mockEvents()).saveChange(change, version),
+    }
+  : undefined;
 
 /** The worst state among a section's problems, for its link and heading. */
 export const sectionLevels = (
@@ -245,6 +261,7 @@ class Dashboard {
    */
   private readonly events = new EventsView({
     say: (message) => this.say(message),
+    ...(devEventsCalls ? { calls: devEventsCalls } : {}),
     onLive: (running, now) =>
       this.setLive({ now, count: running.length, running: running.map((r) => ({ ref: r.ref, name: r.name, kind: r.kind, endsAt: r.endsAt, playersToday: r.live?.playersToday ?? null })) }),
   });
@@ -572,7 +589,7 @@ class Dashboard {
   /** The events running now (cheap, cached 60 s on the server): the menu badge and Home's line. */
   private async loadLive(): Promise<void> {
     try {
-      const live = await fetchLive();
+      const live = eventsMock ? await (await mockEvents()).fetchLive() : await fetchLive();
       if (live && Array.isArray(live.running)) this.setLive(live);
     } catch {
       // Not read: the badge and Home's line stay as they were.

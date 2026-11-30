@@ -329,8 +329,8 @@ export class EventsView {
           "span",
           { class: "ev-live-num" },
           h("strong", {}, players(m.reached)),
-          ` ${m.reached === 1 ? "player" : "players"} reached ${bigNumber(m.goal)} · best `,
-          h("strong", {}, bigNumber(m.best)),
+          ` ${m.reached === 1 ? "player" : "players"} reached ${bigNumber(m.goal)} · `,
+          h("span", { class: "ev-nowrap" }, "best ", h("strong", {}, bigNumber(m.best))),
         ),
       );
       if (big) out.push(h("span", { class: "ev-live-num" }, `${players(m.players)} players have points · ${bigNumber(m.total)} points in all`));
@@ -1493,7 +1493,7 @@ export class EventsView {
                 if (Number.isFinite(n)) d.percent[b.id] = Math.min(lim.maxPercent, Math.max(lim.minPercent, n));
                 rerender();
               });
-              return h("label", { class: "ev-npart" }, h("span", { class: "ev-npart-label" }, b.name.replace(/ Weekend$|'s Weekend$/, "")), el);
+              return h("label", { class: "ev-npart" }, h("span", { class: "ev-npart-label" }, b.name.replace(/ Weekend$/, "")), el);
             }),
           ),
           h("span", { class: "ev-why" }, `Each from ${lim.minPercent}% to ${lim.maxPercent}%.`),
@@ -1614,8 +1614,11 @@ export class EventsView {
     const kind: EventKind = event?.kind ?? "weekend";
     const name = p.name ?? event?.name ?? "";
     const kindWords = (event?.kindLabel ?? this.kindLabel(kind, "")).toLowerCase();
-    const was = <T>(now_: T | undefined, before: T | undefined, show: (v: T) => string): Child =>
-      p.was && before !== undefined && now_ !== undefined && JSON.stringify(now_) !== JSON.stringify(before) ? h("span", { class: "ev-was" }, `(was ${show(before)})`) : null;
+    /** " (was ...)" after a value that changed, or nothing. */
+    const was = <T>(now_: T | undefined, before: T | undefined, show: (v: T) => string): Child[] =>
+      p.was && before !== undefined && now_ !== undefined && JSON.stringify(now_) !== JSON.stringify(before)
+        ? [" ", h("span", { class: "ev-was" }, `(was ${show(before)})`)]
+        : [];
     const lockLine = p.lockFrom ? `Check it now. From ${fmt.when(p.lockFrom, now)} it is locked: no changes, no stop.` : "Check it now.";
     const overlapsRow = (): [string, Child] => {
       const list = [...sheet.result.overlaps].sort((a, b) => a.startsAt - b.startsAt);
@@ -1704,18 +1707,17 @@ export class EventsView {
       const w = p.was ?? null;
       rows = [
         eventRow,
-        ["Starts", h("span", {}, p.startsAt ? fmt.whenY(p.startsAt) : "–", " ", was(p.startsAt, w?.startsAt, (v) => fmt.when(v, now)))],
-        ["Ends", h("span", {}, p.endsAt ? fmt.whenY(p.endsAt) : "–", " ", was(p.endsAt, w?.endsAt, (v) => fmt.when(v, now)))],
+        ["Starts", h("span", {}, p.startsAt ? fmt.whenY(p.startsAt) : "–", ...was(p.startsAt, w?.startsAt, (v) => fmt.when(v, now)))],
+        ["Ends", h("span", {}, p.endsAt ? fmt.whenY(p.endsAt) : "–", ...was(p.endsAt, w?.endsAt, (v) => fmt.when(v, now)))],
         [
           "Length and repeat",
           h(
             "span",
             {},
             p.hours ? lengthWords(p.hours, kind === "weekend") : "–",
-            " ",
-            was(p.hours, w?.hours, (v) => lengthWords(v, kind === "weekend")),
-            ` · ${p.repeat ? REPEAT_WORDS[p.repeat] : ""} `,
-            was(p.repeat, w?.repeat, (v) => REPEAT_WORDS[v]),
+            ...was(p.hours, w?.hours, (v) => lengthWords(v, kind === "weekend")),
+            ` · ${p.repeat ? REPEAT_WORDS[p.repeat] : ""}`,
+            ...was(p.repeat, w?.repeat, (v) => REPEAT_WORDS[v]),
             p.affects ? h("span", { class: "ev-muted", attrs: { style: "display:block" } }, p.affects) : null,
           ),
         ],

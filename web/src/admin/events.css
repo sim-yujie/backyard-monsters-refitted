@@ -117,6 +117,7 @@
 .ev-lc-chev { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--ink-3); }
 .ev-live-num { color: var(--ink-2); font-size: 0.875rem; }
 .ev-live-num strong { color: var(--ink); font-size: 1.125rem; font-variant-numeric: tabular-nums; }
+.ev-nowrap { white-space: nowrap; }
 
 @media (min-width: 720px) {
   .ev-live-grid { grid-template-columns: 1fr 1fr; gap: 16px; border: 0; background: none; overflow: visible; }
@@ -247,7 +248,7 @@ body.ev-has-sheet { overflow: hidden; }
   margin: 0 0 12px; color: var(--ink-2); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
 }
 .ev-sub-h { margin: 18px 0 0; }
-.ev-field { display: grid; gap: 6px; margin-bottom: 10px; }
+.ev-field { display: grid; gap: 6px; align-content: start; margin-bottom: 10px; }
 .ev-label { font-size: 0.875rem; font-weight: 600; }
 .ev-when-grid { display: flex; flex-wrap: wrap; gap: 0 12px; }
 .ev-when-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -326,7 +327,7 @@ body.ev-has-sheet { overflow: hidden; }
 .ev-box { display: flex; gap: 10px; margin: 12px 0 4px; padding: 12px 14px; border-radius: var(--radius-sm); font-size: 0.875rem; line-height: 1.45; }
 .ev-box > .icon { flex: none; margin-top: 2px; }
 .ev-box strong { color: inherit; }
-.ev-box .button { margin-top: 10px; }
+.ev-box .button { margin-top: 10px; text-align: left; }
 .ev-box-warn { background: var(--warn-soft); color: var(--warn-text); border: 1px solid color-mix(in oklch, var(--warn) 40%, transparent); }
 .ev-box-bad { background: var(--bad-soft); color: var(--bad-text); border: 1px solid color-mix(in oklch, var(--bad) 40%, transparent); }
 .ev-box-lock { background: var(--surface-2); color: var(--ink); border: 1px solid var(--line-strong); }
