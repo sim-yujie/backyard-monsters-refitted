@@ -205,13 +205,14 @@ describe("prizes", () => {
     expect(carnage.prizes.some((prize) => prize.clear)).toBe(false);
   });
 
-  test("the first Brukkarg prizes, never paid live, still read as cannon tiers", () => {
+  test("the first Brukkarg prizes, never paid live, still read as cannons won", () => {
+    expect(spurtzAllowed(SPURTZ_TYPE, { [Reward.BRUKWAR_SPURTZ1]: { id: Reward.BRUKWAR_SPURTZ1 } })).toBe(1);
     const plain = { [Reward.BRUKWAR_SPURTZ2]: { id: Reward.BRUKWAR_SPURTZ2 } };
-    expect(spurtzAllowed(SPURTZ_TYPE, plain)).toBe(1);
+    expect(spurtzAllowed(SPURTZ_TYPE, plain)).toBe(2);
     expect(spurtzAllowed(GOLD_SPURTZ_TYPE, plain)).toBe(0);
     const black = { ...plain, [Reward.BRUKWAR_DIAMOND_SPURTZ]: { id: Reward.BRUKWAR_DIAMOND_SPURTZ } };
     expect(spurtzAllowed(SPURTZ_TYPE, black)).toBe(0);
-    expect(spurtzAllowed(BLACK_SPURTZ_TYPE, black)).toBe(1);
+    expect(spurtzAllowed(BLACK_SPURTZ_TYPE, black)).toBe(2);
   });
 
   test("Flash's old Spurtz reward ids (Town Hall 9 unlock, sandbox yards) open nothing", () => {

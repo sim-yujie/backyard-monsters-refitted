@@ -7,7 +7,7 @@ import {
   GOLD_SPURTZ_TYPE,
   SPURTZ_TYPE,
   spurtzAllowed,
-  spurtzTierOf,
+  spurtzCannonsOf,
   spurtzTypesFor,
 } from "@/game/yard/spurtzReward";
 import { clearedRun, eventYardResult, openYardPrizePopup, prizeName, wantsPrizePopup, yardCardBody } from "./yardEventUi";
@@ -106,16 +106,16 @@ describe("after the attack", () => {
 });
 
 describe("the Spurtz build gate (the server's SpurtzConfig numbers)", () => {
-  it("one cannon of the player's tier: plain, Gold, then Black; the first prizes read as tiers", () => {
-    const tier = (value: number) => ({ spurtzTier: { id: "spurtzTier", value } });
+  it("as many of each tier as won, two at most; the first prizes read as cannons won", () => {
+    const won = (...value: number[]) => ({ spurtzCannons: { id: "spurtzCannons", value } });
     expect(spurtzTypesFor({})).toEqual([]);
-    expect(spurtzTypesFor(tier(1))).toEqual([SPURTZ_TYPE]);
-    expect(spurtzTypesFor(tier(2))).toEqual([GOLD_SPURTZ_TYPE]);
-    expect(spurtzTypesFor(tier(3))).toEqual([BLACK_SPURTZ_TYPE]);
-    expect(spurtzAllowed(GOLD_SPURTZ_TYPE, tier(2))).toBe(1);
-    expect(spurtzAllowed(SPURTZ_TYPE, tier(2))).toBe(0);
-    expect(spurtzTierOf(tier(9))).toBe(3);
-    expect(spurtzAllowed(SPURTZ_TYPE, { brukwarSpurtz1: {}, brukwarSpurtz2: {} })).toBe(1);
+    expect(spurtzTypesFor(won(1))).toEqual([SPURTZ_TYPE]);
+    expect(spurtzTypesFor(won(2, 1))).toEqual([SPURTZ_TYPE, GOLD_SPURTZ_TYPE]);
+    expect(spurtzTypesFor(won(3, 3))).toEqual([BLACK_SPURTZ_TYPE]);
+    expect(spurtzAllowed(GOLD_SPURTZ_TYPE, won(2, 2))).toBe(2);
+    expect(spurtzAllowed(SPURTZ_TYPE, won(2, 2))).toBe(0);
+    expect(spurtzCannonsOf(won(9, 1, 1))).toEqual([3, 1]);
+    expect(spurtzAllowed(SPURTZ_TYPE, { brukwarSpurtz1: {}, brukwarSpurtz2: {} })).toBe(2);
     expect(spurtzTypesFor({ brukwarSpurtz1: {}, brukwarSpurtz2: {}, brukwarSpurtz3: {} })).toEqual([BLACK_SPURTZ_TYPE]);
     expect(spurtzTypesFor({ spurtzCannonReward: {}, spurtzCannonReward3: {} })).toEqual([]);
   });

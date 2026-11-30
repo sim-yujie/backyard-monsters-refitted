@@ -15,8 +15,8 @@ import { logger } from "../../utils/logger.js";
  * the seasonal hunts and the Krallen Hunt never clear. Each run clears once;
  * a later run of the same event clears again. Clears count across events.
  *
- * Each clear pays ONE prize the player picks (`clearPrize.ts`): the Spurtz
- * Cannon's next tier or one champion crystal. The pick waits until the player
+ * Each clear pays ONE prize the player picks (`clearPrize.ts`): a Spurtz
+ * Cannon (up to two), a cannon's next tier, or one champion crystal. The pick waits until the player
  * makes it: it is never lost, and the Events page offers it each time it
  * opens (`GET /bm/events`, `clears`).
  *
@@ -46,7 +46,7 @@ import { logger } from "../../utils/logger.js";
  */
 
 /** The two prizes a clear can pay. */
-export const CLEAR_PRIZES = ["cannon", "crystal"] as const;
+export const CLEAR_PRIZES = ["cannon", "upgrade", "crystal"] as const;
 export type ClearPrize = (typeof CLEAR_PRIZES)[number];
 
 /** One cleared run. */

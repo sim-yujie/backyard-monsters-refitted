@@ -5,7 +5,8 @@ import { Migration } from "@mikro-orm/migrations";
  * `services/events/eventClears.ts`): one row per player and cleared event
  * run (Brukkarg War's 5th yard, Wild Monster Invasion's wave 30, Monster
  * Madness's 100M points, later Monster Blitzkrieg). Each clear pays one prize
- * the player picks: the Spurtz Cannon's next tier or a champion crystal.
+ * the player picks: a Spurtz Cannon (`cannon`), a cannon's next tier
+ * (`upgrade`) or a champion crystal (`crystal`).
  *
  * - The primary key is the "a run clears once" rule: a clear is an
  *   `INSERT ... ON CONFLICT DO NOTHING`, so a replay, a double request or two
@@ -27,7 +28,7 @@ export class Migration20261212_CreateEventClears extends Migration {
         "run_id" text NOT NULL CHECK (length("run_id") BETWEEN 1 AND 64),
         "event_key" text NOT NULL CHECK (length("event_key") BETWEEN 1 AND 32),
         "cleared_at" integer NOT NULL,
-        "pick" text NULL CHECK ("pick" IN ('cannon', 'crystal')),
+        "pick" text NULL CHECK ("pick" IN ('cannon', 'upgrade', 'crystal')),
         "picked_at" integer NULL,
         PRIMARY KEY ("userid", "run_id")
       );

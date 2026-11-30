@@ -1,10 +1,12 @@
 import type { EventClearView, PlayerClears } from "@/api/eventClears";
 import { NO_CLEARS } from "@/api/eventClears";
 import {
+  SECOND_CANNON_TIER,
+  SPURTZ_CANNON_LIMIT,
   SPURTZ_TIER_NAMES,
   SPURTZ_TOP_TIER,
-  isSpurtzCannonType,
-  spurtzTierOf,
+  UPGRADE_ORDER,
+  spurtzCannonsOf,
   spurtzTypeForTier,
 } from "@/game/yard/spurtzReward";
 
@@ -74,32 +76,61 @@ export const clearEventName = (event: string): string =>
     blitzkrieg: "Monster Blitzkrieg",
   })[event] ?? "Event";
 
-/** What the cannon prize would do for this yard now. */
-export interface CannonOffer {
-  /** The tier now, 0-3. */
-  readonly tier: number;
-  /** The tier the cannon goes to, or null at the top (Black: crystal only). */
-  readonly next: number | null;
-  /** That tier's building type and name. */
-  readonly nextType: number | null;
-  readonly nextName: string | null;
-  /** The cannon standing in the yard now (any tier), or null: then the tier waits for one to be built. */
-  readonly placed: { readonly id: number; readonly type: number; readonly level: number } | null;
+/** A standing cannon, as the pop-up shows it. */
+export interface StandingCannon {
+  readonly id: number;
+  readonly type: number;
+  readonly level: number;
 }
 
-/** The cannon prize for a yard with these `rewards` and buildings. */
-export const cannonOffer = (
-  rewards: unknown,
-  buildings: readonly { readonly id: number; readonly type: number; readonly level: number }[],
-): CannonOffer => {
-  const tier = spurtzTierOf(rewards);
-  const next = tier < SPURTZ_TOP_TIER ? tier + 1 : null;
-  const standing = buildings.filter((one) => isSpurtzCannonType(one.type)).sort((a, b) => b.level - a.level)[0];
+/** What the cannon prizes would do for this yard now (the server's `cannonOfferOf`). */
+export interface CannonOffer {
+  /** The cannons won, as tiers. */
+  readonly cannons: readonly number[];
+  /** One more cannon (fewer than two won): its tier, type and name; null at two. */
+  readonly add: { readonly tier: number; readonly type: number; readonly name: string } | null;
+  /**
+   * A tier up (a cannon won below Black): the cannon raised from and to, how
+   * many go up (two with `UPGRADE_ORDER` "both"), and the one standing in the
+   * yard that turns, or null when it is not built yet.
+   */
+  readonly upgrade: {
+    readonly from: number;
+    readonly to: number;
+    readonly fromType: number;
+    readonly toType: number;
+    readonly name: string;
+    readonly count: number;
+    readonly placed: StandingCannon | null;
+  } | null;
+}
+
+/** The cannon prizes for a yard with these `rewards` and buildings. */
+export const cannonOffer = (rewards: unknown, buildings: readonly StandingCannon[]): CannonOffer => {
+  const cannons = spurtzCannonsOf(rewards);
+  const addTier =
+    cannons.length >= SPURTZ_CANNON_LIMIT ? null : cannons.length === 0 || SECOND_CANNON_TIER === "plain" ? 1 : cannons[0]!;
+  const below = cannons.filter((tier) => tier < SPURTZ_TOP_TIER);
+  const from = below.length > 0 ? Math.min(...below) : null;
+  const fromType = from === null ? null : spurtzTypeForTier(from);
+  const standing = fromType === null ? undefined : buildings.filter((one) => one.type === fromType).sort((a, b) => b.level - a.level)[0];
   return {
-    tier,
-    next,
-    nextType: next === null ? null : spurtzTypeForTier(next),
-    nextName: next === null ? null : (SPURTZ_TIER_NAMES[next - 1] ?? null),
-    placed: standing ? { id: standing.id, type: standing.type, level: Math.max(1, standing.level) } : null,
+    cannons,
+    add: addTier === null ? null : { tier: addTier, type: spurtzTypeForTier(addTier)!, name: SPURTZ_TIER_NAMES[addTier - 1]! },
+    upgrade:
+      from === null
+        ? null
+        : {
+            from,
+            to: from + 1,
+            fromType: fromType!,
+            toType: spurtzTypeForTier(from + 1)!,
+            name: SPURTZ_TIER_NAMES[from]!,
+            count: UPGRADE_ORDER === "both" ? below.length : 1,
+            placed: standing ? { id: standing.id, type: standing.type, level: Math.max(1, standing.level) } : null,
+          },
   };
 };
+
+/** Whether a clear's prize can only be the crystal: two cannons won, both Black. */
+export const crystalOnly = (offer: CannonOffer): boolean => offer.add === null && offer.upgrade === null;

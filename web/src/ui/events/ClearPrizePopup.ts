@@ -1,7 +1,7 @@
 import type { ClearPickReport, ClearPrize, EventClearView } from "@/api/eventClears";
-import { clearEventName, type CannonOffer } from "@/game/events/clearPicks";
+import { clearEventName, crystalOnly, type CannonOffer } from "@/game/events/clearPicks";
 import { CRYSTAL_ICON } from "@/game/events/crystals";
-import { SPURTZ_TIER_NAMES, spurtzTypeForTier } from "@/game/yard/spurtzReward";
+import { SPURTZ_CANNON_LIMIT, SPURTZ_TIER_NAMES, tierOfSpurtzType } from "@/game/yard/spurtzReward";
 import { el } from "@/ui/dom";
 import { spurtzPictureOf } from "@/ui/eventYards/yardEventUi";
 import { Popup } from "@/ui/Popup";
@@ -9,16 +9,22 @@ import "@/ui/styles/clearPrize.css";
 
 /**
  * The pick pop-up of a battle event clear's prize (beta 10, owner 30 Nov
- * 2026; `api/eventClears.ts`): the Spurtz Cannon's next tier or one champion
- * crystal, and once the cannon is Black the crystal alone. "Later" leaves the
- * prize waiting; the Events page offers it again each time it opens.
+ * 2026; `api/eventClears.ts`). Up to three prizes, by the Spurtz Cannons won
+ * (two at most; owner: "they can choose to collect another cannon, upgrade
+ * their existing cannon, or get the gem"):
+ *
+ * - none won: a cannon or a crystal;
+ * - one won: another cannon, a tier up for it, or a crystal;
+ * - two won: a tier up or a crystal; two Black: the crystal alone.
+ *
+ * "Later" leaves the prize waiting; the Events page offers it again each time
+ * it opens.
  *
  * Three looks after neon's design advice (30 Nov 2026), for the owner to pick
  * on the desk ({@link ClearPickLook}):
- * - **A, twin cards**: the two prizes side by side, each with its own button;
+ * - **A, cards**: the prizes side by side, each with its own button;
  * - **B, choose then take**: tap a prize to see what it does, then Take;
- * - **C, before and after rows**: the cannon's tier step drawn as a jump, the
- *   crystal under it, each row with its button.
+ * - **C, rows**: one row each, the tier step drawn as a jump.
  * After the pick the same window says what came, with Build now (a cannon
  * still to build), Spend now (a crystal a champion can take) and Next prize
  * when more wait.
@@ -82,21 +88,70 @@ const button = (words: string, className: string, onClick: () => void): HTMLButt
   return element;
 };
 
-/** The short words under the cannon: what happens to the one in the yard. */
-const cannonTag = (offer: CannonOffer): string =>
-  offer.placed ? `Lv ${offer.placed.level} · same spot` : "Free Lv 1 · Build";
-
-/** What the cannon does, in one line (look B's readout). */
-const cannonLine = (offer: CannonOffer): string =>
-  offer.placed ? `Upgrades your level ${offer.placed.level} cannon where it stands.` : "Build it free: Build → Defensive.";
-
-/** Look B's Take for the cannon, short enough for a phone: "Take cannon", "Take Gold", "Take Black". */
-const takeCannonWords = (tier: number): string => (tier === 2 ? "Take Gold" : tier === 3 ? "Take Black" : "Take cannon");
-
-/** "Gold Spurtz Cannon" as a tile says it: "Gold Spurtz". */
+/** "Gold Spurtz Cannon" as a card says it: "Gold Spurtz". */
 const shortName = (name: string): string => name.replace(/ Cannon$/, "");
 
-const crystalLine = (crystals: number): string => `Unlocks a champion ability · Held ${crystals} → ${crystals + 1}`;
+/** One prize as every look draws it. */
+export interface PrizeCard {
+  readonly prize: ClearPrize;
+  /** The picture (the new tier's, the new cannon's, the crystal). */
+  readonly art: (className: string) => HTMLImageElement;
+  /** The cannon type it goes up from, for look C's jump. */
+  readonly from?: number;
+  readonly name: string;
+  readonly tag: string;
+  /** Look A and C's button. */
+  readonly go: string;
+  /** Look B's Take. */
+  readonly take: string;
+  /** Look B's one line on what it does. */
+  readonly line: string;
+}
+
+/** The prizes on offer, in the owner's order: another cannon, a tier up, the crystal. */
+export const prizeCards = (offer: CannonOffer, crystals: number): PrizeCard[] => {
+  const cards: PrizeCard[] = [];
+  const { add, upgrade } = offer;
+  if (add) {
+    const first = offer.cannons.length === 0;
+    cards.push({
+      prize: "cannon",
+      art: (className) => cannonArt(add.type, className),
+      name: first ? shortName(add.name) : `+1 ${shortName(add.name)}`,
+      tag: `Free Lv 1 · ${offer.cannons.length + 1} of ${SPURTZ_CANNON_LIMIT}`,
+      go: first ? "Get cannon" : "Build another",
+      take: first ? "Take cannon" : "Build another",
+      line: first ? "A Spurtz Cannon: build it free, Build → Defensive." : "A second cannon: build it free, Build → Defensive.",
+    });
+  }
+  if (upgrade) {
+    const where = upgrade.placed ? `Lv ${upgrade.placed.level} · same spot` : "Not built yet";
+    const fromName = shortName(SPURTZ_TIER_NAMES[upgrade.from - 1]!).replace("Spurtz", "cannon").toLowerCase();
+    cards.push({
+      prize: "upgrade",
+      art: (className) => cannonArt(upgrade.toType, className),
+      from: upgrade.fromType,
+      name: shortName(upgrade.name),
+      tag: upgrade.count > 1 ? "Both cannons" : where,
+      go: "Upgrade",
+      take: upgrade.to === 3 ? "Take Black" : "Take Gold",
+      line: upgrade.placed
+        ? `Upgrades your level ${upgrade.placed.level} ${fromName} where it stands.`
+        : `Your cannon goes ${upgrade.to === 3 ? "Black" : "Gold"} before you build it.`,
+    });
+  }
+  cards.push({
+    prize: "crystal",
+    art: crystalArt,
+    name: "+1 Crystal",
+    tag: `Held: ${crystals}`,
+    // A no-break space: "+1" never wraps away from "Take" on a phone's card.
+    go: "Take\u00a0+1",
+    take: "Take crystal",
+    line: `Unlocks a champion ability · Held ${crystals} → ${crystals + 1}`,
+  });
+  return cards;
+};
 
 /** The pills over the prizes: which event, and how many wait. */
 const header = (clear: EventClearView, waiting: number): HTMLElement => {
@@ -106,13 +161,21 @@ const header = (clear: EventClearView, waiting: number): HTMLElement => {
   return head;
 };
 
+const artFor = (card: PrizeCard): HTMLImageElement => card.art(card.prize === "crystal" ? "clear-pick__crystal" : "clear-pick__art");
+
 export const openClearPick = (options: ClearPickOptions): Popup => {
   const look = options.look ?? clearPickLook();
   const { offer, clear, waiting } = options;
-  const blackOnly = offer.next === null;
+  const only = crystalOnly(offer);
+  const cards = prizeCards(offer, options.crystals);
   const popup = new Popup({
-    title: look === "B" && !blackOnly ? "Choose your prize" : "Event prize",
-    className: `clear-pick clear-pick--${look.toLowerCase()}${blackOnly ? " clear-pick--crystal-only" : ""}`,
+    title: look === "B" && !only ? "Choose your prize" : "Event prize",
+    className: [
+      "clear-pick",
+      `clear-pick--${look.toLowerCase()}`,
+      `clear-pick--${cards.length === 3 ? "three" : "two"}`,
+      ...(only ? ["clear-pick--crystal-only"] : []),
+    ].join(" "),
     ...(options.onClose ? { onClose: options.onClose } : {}),
   });
   const note = el("p", "clear-pick__refusal");
@@ -133,12 +196,13 @@ export const openClearPick = (options: ClearPickOptions): Popup => {
       for (const one of buttons) one.disabled = false;
       return;
     }
-    popup.setTitle(outcome.report.prize === "cannon" ? "Cannon upgraded" : "Crystal earned");
+    const titles: Record<ClearPrize, string> = { cannon: "Cannon won", upgrade: "Cannon upgraded", crystal: "Crystal earned" };
+    popup.setTitle(titles[outcome.report.prize]);
     popup.setContent(confirmation(outcome.report, options, waiting - 1, () => popup.close()));
   };
   const later = button("Later", "clear-pick__later", () => popup.close());
-  const take = (words: string, prize: ClearPrize, className = "btn--primary"): HTMLButtonElement => {
-    const one = button(words, `${className} clear-pick__take`, () => void pick(prize));
+  const take = (words: string, prize: ClearPrize): HTMLButtonElement => {
+    const one = button(words, `btn--primary clear-pick__take clear-pick__take--${prize}`, () => void pick(prize));
     buttons.push(one);
     return one;
   };
@@ -146,37 +210,27 @@ export const openClearPick = (options: ClearPickOptions): Popup => {
   const body = el("div", "clear-pick__body");
   body.append(header(clear, waiting));
 
-  if (blackOnly) {
+  if (only) {
     const card = el("div", "clear-pick__card clear-pick__card--crystal clear-pick__card--solo");
     card.append(
       crystalArt("clear-pick__crystal"),
       el("strong", "clear-pick__name", "+1 Crystal"),
       el("span", "clear-pick__tag", `Held: ${options.crystals}`),
-      el("span", "clear-pick__note", "Your Spurtz Cannon is Black: every clear gives a crystal."),
+      el("span", "clear-pick__note", "Both your Spurtz Cannons are Black: every clear gives a crystal."),
     );
     const row = el("div", "clear-pick__actions");
     row.append(later, take("Take crystal", "crystal"));
     body.append(card, row, note);
   } else if (look === "A") {
-    const cards = el("div", "clear-pick__cards");
-    const cannon = el("div", "clear-pick__card clear-pick__card--cannon");
-    cannon.append(
-      cannonArt(offer.nextType!, "clear-pick__art"),
-      el("strong", "clear-pick__name", shortName(offer.nextName!)),
-      el("span", "clear-pick__tag", cannonTag(offer)),
-      take(offer.placed ? "Upgrade" : "Unlock", "cannon"),
-    );
-    const crystal = el("div", "clear-pick__card clear-pick__card--crystal");
-    crystal.append(
-      crystalArt("clear-pick__crystal"),
-      el("strong", "clear-pick__name", "+1 Crystal"),
-      el("span", "clear-pick__tag", `Held: ${options.crystals}`),
-      take("Take +1", "crystal"),
-    );
-    cards.append(cannon, crystal);
+    const grid = el("div", "clear-pick__cards");
+    for (const card of cards) {
+      const box = el("div", `clear-pick__card clear-pick__card--${card.prize}`);
+      box.append(artFor(card), el("strong", "clear-pick__name", card.name), el("span", "clear-pick__tag", card.tag), take(card.go, card.prize));
+      grid.append(box);
+    }
     const row = el("div", "clear-pick__actions clear-pick__actions--later");
     row.append(later);
-    body.append(cards, row, note);
+    body.append(grid, row, note);
   } else if (look === "B") {
     const tiles = el("div", "clear-pick__tiles");
     const readout = el("p", "clear-pick__readout", "Tap a prize to see what it does.");
@@ -187,59 +241,48 @@ export const openClearPick = (options: ClearPickOptions): Popup => {
     });
     go.disabled = true;
     buttons.push(go);
-    const tile = (prize: ClearPrize, ...parts: HTMLElement[]): HTMLButtonElement => {
-      const one = el("button", `clear-pick__tile clear-pick__tile--${prize}`);
-      one.type = "button";
-      one.setAttribute("aria-pressed", "false");
-      one.append(...parts);
-      one.addEventListener("click", () => {
+    for (const card of cards) {
+      const tile = el("button", `clear-pick__tile clear-pick__tile--${card.prize}`);
+      tile.type = "button";
+      tile.setAttribute("aria-pressed", "false");
+      tile.append(artFor(card), el("strong", "clear-pick__name", card.name));
+      if (card.prize === "upgrade" && offer.upgrade) {
+        const pips = el("span", "clear-pick__pips");
+        pips.setAttribute("aria-label", `Tier ${offer.upgrade.to} of 3`);
+        for (let at = 1; at <= 3; at++) pips.append(el("span", `clear-pick__pip${at <= offer.upgrade.to ? " clear-pick__pip--on" : ""}`));
+        tile.append(pips);
+      } else tile.append(el("span", "clear-pick__tag", card.tag));
+      tile.addEventListener("click", () => {
         if (busy) return;
-        chosen = prize;
+        chosen = card.prize;
         for (const other of tiles.querySelectorAll<HTMLButtonElement>(".clear-pick__tile")) {
-          other.setAttribute("aria-pressed", String(other === one));
+          other.setAttribute("aria-pressed", String(other === tile));
         }
-        readout.textContent = prize === "cannon" ? cannonLine(offer) : crystalLine(options.crystals);
-        go.textContent = prize === "cannon" ? takeCannonWords(offer.next!) : "Take crystal";
+        readout.textContent = card.line;
+        go.textContent = card.take;
         go.disabled = false;
       });
-      buttons.push(one);
-      return one;
-    };
-    const pips = el("span", "clear-pick__pips");
-    pips.setAttribute("aria-label", `Tier ${offer.next} of 3`);
-    for (let at = 1; at <= 3; at++) pips.append(el("span", `clear-pick__pip${at <= offer.next! ? " clear-pick__pip--on" : ""}`));
-    tiles.append(
-      tile("cannon", cannonArt(offer.nextType!, "clear-pick__art"), el("strong", "clear-pick__name", shortName(offer.nextName!)), pips),
-      tile(
-        "crystal",
-        crystalArt("clear-pick__crystal"),
-        el("strong", "clear-pick__name", "+1 Crystal"),
-        el("span", "clear-pick__tag", `Held: ${options.crystals}`),
-      ),
-    );
+      buttons.push(tile);
+      tiles.append(tile);
+    }
     const row = el("div", "clear-pick__actions");
     row.append(later, go);
     body.append(tiles, readout, row, note);
   } else {
     const rows = el("div", "clear-pick__rows");
-    const cannon = el("div", "clear-pick__row clear-pick__row--cannon");
-    const jump = el("div", "clear-pick__jump");
-    const fromType = offer.tier > 0 ? spurtzTypeForTier(offer.tier) : null;
-    if (fromType !== null) jump.append(cannonArt(fromType, "clear-pick__art clear-pick__art--from"), el("span", "clear-pick__arrow", "→"));
-    jump.append(cannonArt(offer.nextType!, "clear-pick__art"));
-    const cannonWords = el("div", "clear-pick__words");
-    cannonWords.append(el("strong", "clear-pick__name", shortName(offer.nextName!)), el("span", "clear-pick__tag", cannonTag(offer)));
-    cannon.append(jump, cannonWords, take(offer.placed ? "Upgrade" : "Unlock", "cannon"));
-    const crystal = el("div", "clear-pick__row clear-pick__row--crystal");
-    const crystalWords = el("div", "clear-pick__words");
-    crystalWords.append(
-      el("strong", "clear-pick__name", "+1 Crystal"),
-      el("span", "clear-pick__tag", `Held: ${options.crystals} → ${options.crystals + 1}`),
-    );
-    const crystalJump = el("div", "clear-pick__jump");
-    crystalJump.append(crystalArt("clear-pick__crystal"));
-    crystal.append(crystalJump, crystalWords, take("Take +1", "crystal"));
-    rows.append(cannon, crystal);
+    for (const card of cards) {
+      const row = el("div", `clear-pick__row clear-pick__row--${card.prize}`);
+      const jump = el("div", "clear-pick__jump");
+      if (card.from !== undefined) jump.append(cannonArt(card.from, "clear-pick__art clear-pick__art--from"), el("span", "clear-pick__arrow", "→"));
+      jump.append(artFor(card));
+      const words = el("div", "clear-pick__words");
+      words.append(
+        el("strong", "clear-pick__name", card.name),
+        el("span", "clear-pick__tag", card.prize === "crystal" ? `Held: ${options.crystals} → ${options.crystals + 1}` : card.tag),
+      );
+      row.append(jump, words, take(card.go, card.prize));
+      rows.append(row);
+    }
     const row = el("div", "clear-pick__actions clear-pick__actions--later");
     row.append(later);
     body.append(rows, row, note);
@@ -249,7 +292,7 @@ export const openClearPick = (options: ClearPickOptions): Popup => {
   return popup;
 };
 
-/** What came: the new cannon or the crystal, and what to do next. */
+/** What came: the new or raised cannon, or the crystal, and what to do next. */
 const confirmation = (report: ClearPickReport, options: ClearPickOptions, left: number, close: () => void): HTMLElement => {
   const body = el("div", "clear-pick__body clear-pick__done");
   const row = el("div", "clear-pick__actions");
@@ -260,15 +303,17 @@ const confirmation = (report: ClearPickReport, options: ClearPickOptions, left: 
           options.onNext!();
         })
       : null;
-  if (report.prize === "cannon" && report.cannon !== null) {
-    const name = SPURTZ_TIER_NAMES[report.tier - 1] ?? "Spurtz Cannon";
-    const standing = options.offer.placed;
+  if (report.prize !== "crystal" && report.cannon !== null) {
+    const name = SPURTZ_TIER_NAMES[tierOfSpurtzType(report.cannon) - 1] ?? "Spurtz Cannon";
+    // A raised cannon standing in the yard turned in place; any other waits to be built.
+    const standing = report.prize === "upgrade" && report.upgraded.length > 0 ? options.offer.upgrade?.placed : null;
     body.append(
       cannonArt(report.cannon, "clear-pick__art clear-pick__art--big"),
       el("strong", "clear-pick__name", name),
       el("span", "clear-pick__tag", standing ? `Lv ${standing.level} · kept its spot` : "Free Lv 1 · Build → Defensive"),
     );
-    if (!standing) {
+    if (standing) row.append(button("OK", next ? "clear-pick__later" : "btn--primary", close));
+    else {
       const type = report.cannon;
       row.append(
         button("Later", "clear-pick__later", close),
@@ -277,7 +322,7 @@ const confirmation = (report: ClearPickReport, options: ClearPickOptions, left: 
           options.onBuild(type);
         }),
       );
-    } else row.append(button("OK", next ? "clear-pick__later" : "btn--primary", close));
+    }
   } else {
     body.append(
       crystalArt("clear-pick__crystal clear-pick__crystal--big"),

@@ -655,24 +655,24 @@ describe("the Spurtz Cannon's tiers, a battle event clear's prize (beta 10, `con
     expect(refusal(() => place(BLACK, yard({ rewards: old }))).data).toMatchObject({ reason: "notBuildable" });
   });
 
-  test("the cannon tier opens one cannon of that tier and no other (owner, 30 Nov 2026)", () => {
+  test("the cannons won open as many of each tier, two at most (owner, 30 Nov 2026)", () => {
     const GOLD = 151;
-    const tier = (value: number) => ({ spurtzTier: { id: "spurtzTier", value } });
-    expect(place(SPURTZ, yard({ rewards: tier(1) })).report.t).toBe(SPURTZ);
-    expect(refusal(() => place(GOLD, yard({ rewards: tier(1) }))).data).toMatchObject({ reason: "notBuildable" });
-    expect(refusal(() => place(SPURTZ, yard({ rewards: tier(1), buildingdata: withCannon(SPURTZ) }))).data).toMatchObject({
+    const won = (...value: number[]) => ({ spurtzCannons: { id: "spurtzCannons", value } });
+    expect(place(SPURTZ, yard({ rewards: won(1) })).report.t).toBe(SPURTZ);
+    expect(refusal(() => place(GOLD, yard({ rewards: won(1) }))).data).toMatchObject({ reason: "notBuildable" });
+    expect(refusal(() => place(SPURTZ, yard({ rewards: won(1), buildingdata: withCannon(SPURTZ) }))).data).toMatchObject({
       limit: { have: 1, allowed: 1, next: null },
     });
-    expect(place(GOLD, yard({ rewards: tier(2) })).report.t).toBe(GOLD);
-    expect(refusal(() => place(SPURTZ, yard({ rewards: tier(2) }))).data).toMatchObject({ reason: "notBuildable" });
-    expect(refusal(() => place(GOLD, yard({ rewards: tier(2), buildingdata: withCannon(GOLD) }))).data).toMatchObject({
+    // A Gold one standing and a plain one won: the plain one may be built, no second Gold.
+    expect(place(SPURTZ, yard({ rewards: won(2, 1), buildingdata: withCannon(GOLD) })).report.t).toBe(SPURTZ);
+    expect(refusal(() => place(GOLD, yard({ rewards: won(2, 1), buildingdata: withCannon(GOLD) }))).data).toMatchObject({
       limit: { have: 1, allowed: 1 },
     });
-    expect(place(BLACK, yard({ rewards: tier(3) })).report.t).toBe(BLACK);
-    expect(refusal(() => place(GOLD, yard({ rewards: tier(3) }))).data).toMatchObject({ reason: "notBuildable" });
+    expect(place(BLACK, yard({ rewards: won(3, 3), buildingdata: withCannon(BLACK) })).report.t).toBe(BLACK);
+    expect(refusal(() => place(GOLD, yard({ rewards: won(3, 3) }))).data).toMatchObject({ reason: "notBuildable" });
   });
 
-  test("Brukkarg War's first prizes (never paid live) read as tiers: plain, then Black", () => {
+  test("Brukkarg War's first prizes (never paid live) read as cannons won: plain, then two Black", () => {
     const one = { brukwarSpurtz1: { id: "brukwarSpurtz1" } };
     expect(place(SPURTZ, yard({ rewards: one })).report.t).toBe(SPURTZ);
     const all = { brukwarSpurtz1: {}, brukwarSpurtz2: {}, brukwarSpurtz3: {} };

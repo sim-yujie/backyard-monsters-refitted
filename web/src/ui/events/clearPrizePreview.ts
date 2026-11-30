@@ -5,7 +5,8 @@ import { openClearPick, type ClearPickLook } from "./ClearPrizePopup";
 /**
  * The layout check's way to the event clear's pick pop-up (web/e2e/layout)
  * at its busiest: Brukkarg War cleared, 2 prizes waiting, a level 5 plain
- * Spurtz Cannon to turn Gold, 3 crystals held; nothing is sent. Installed as
+ * Spurtz Cannon standing, so three prizes (another cannon, Gold, a crystal),
+ * 3 crystals held; nothing is sent. Installed as
  * `window.__clearPick(look, state)` in a dev build or one built with
  * VITE_LAYOUT_CHECK=1, never in a release build. Returns its close.
  */
@@ -14,7 +15,8 @@ export const previewClearPick = (
   look?: ClearPickLook,
   state: "pick" | "crystal" = "pick",
 ): (() => void) => {
-  const rewards = { spurtzTier: { id: "spurtzTier", value: state === "crystal" ? 3 : 1 } };
+  // One plain cannon won and standing: another, a tier up or a crystal (three prizes).
+  const rewards = { spurtzCannons: { id: "spurtzCannons", value: state === "crystal" ? [3, 3] : [1] } };
   const popup = openClearPick({
     container,
     clear: { run: "brukwar-preview", event: "brukwar", clearedAt: 0, pick: null },

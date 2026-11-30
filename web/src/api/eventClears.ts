@@ -10,11 +10,13 @@ import type { YardResponse } from "./types";
  *   POST /api/:apiVersion/bm/yard/events/clear/pick { run, prize }
  *
  * Each clear of Brukkarg War (5th yard), Wild Monster Invasion 1 or 2 (wave
- * 30) or Monster Madness (100M points) pays ONE prize the player picks: the
- * Spurtz Cannon's next tier or a champion crystal. It waits until picked.
+ * 30) or Monster Madness (100M points) pays ONE prize the player picks: a
+ * Spurtz Cannon (up to two), a cannon's next tier, or a champion crystal. It
+ * waits until picked.
  */
 
-export type ClearPrize = "cannon" | "crystal";
+/** A Spurtz Cannon (up to two), a cannon's next tier, or one champion crystal. */
+export type ClearPrize = "cannon" | "upgrade" | "crystal";
 
 /** One cleared run. */
 export interface EventClearView {
@@ -37,8 +39,9 @@ export interface ClearPickReport {
   readonly run: string;
   readonly event: string;
   readonly prize: ClearPrize;
-  /** The cannon tier now, 0-3, and the type it builds (null at 0). */
-  readonly tier: number;
+  /** The cannons won now, as tiers (1 plain, 2 Gold, 3 Black). */
+  readonly cannons: readonly number[];
+  /** The building type the prize concerns: the new cannon's, or the raised one's new type. */
   readonly cannon: number | null;
   /** Ids of the cannons in the yard that changed tier in place. */
   readonly upgraded: readonly string[];
@@ -49,7 +52,7 @@ export interface ClearPickReport {
   readonly clears: PlayerClears;
 }
 
-/** Refusals: 409 `cannonTop` (Black: only the crystal), 409 `noClear` (picked already). */
+/** Refusals: 409 `cannonsFull` (two won), `cannonTop` (nothing to raise), `noClear` (picked already). */
 export const pickClearPrize = (run: string, prize: ClearPrize): Promise<YardResponse<ClearPickReport>> =>
   post<YardResponse<ClearPickReport>>("/api/:apiVersion/bm/yard/events/clear/pick", { run, prize });
 
