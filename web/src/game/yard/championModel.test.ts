@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { BaseLoadResponse, ChampionSaveEntry } from "@/api/types";
 import {
   cageView,
+  chamberCards,
+  chamberLockLine,
   chamberView,
   championPicture,
   freezeGate,
@@ -55,15 +57,20 @@ describe("cageView", () => {
     expect(cageView(saveOf([], { buildingdata: building } as never), NOW).kind).toBe("building");
   });
 
-  it("offers Gorgo, Drull and Fomor with no champion, marking a frozen one", () => {
+  it("offers Gorgo, Drull and Fomor with no champion, leaving a frozen one out (owner, 30 Nov 2026)", () => {
     const view = cageView(saveOf([gorgo({ t: 3, status: 1, ft: HOUR })]), NOW);
     expect(view.kind).toBe("empty");
     if (view.kind !== "empty") return;
-    expect(view.choices.map((one) => [one.entry.name, one.frozen])).toEqual([
-      ["Gorgo", false],
-      ["Drull", false],
-      ["Fomor", true],
-    ]);
+    expect(view.choices.map((one) => one.entry.name)).toEqual(["Gorgo", "Drull"]);
+    expect(view.frozen.map((one) => one.name)).toEqual(["Fomor"]);
+  });
+
+  it("has nothing to raise when every raisable champion is frozen; Krallen does not count", () => {
+    const all = [gorgo({ status: 1 }), gorgo({ t: 2, status: 1 }), gorgo({ t: 3, status: 1 }), gorgo({ t: 5, status: 1 })];
+    const view = cageView(saveOf(all), NOW);
+    if (view.kind !== "empty") throw new Error(view.kind);
+    expect(view.choices).toEqual([]);
+    expect(view.frozen.map((one) => one.name)).toEqual(["Gorgo", "Drull", "Fomor"]);
   });
 
   it("offers Korath too once he is unlocked (Inferno WP 5.1): the load's infernostate says so", () => {
@@ -208,6 +215,39 @@ describe("the Champion Chamber (#125)", () => {
     expect(thawGate(view)).toMatch(/damaged/);
     expect(thawGate(chamberView(withChamber([gorgo({ status: 1 })]), NOW))).toBeNull();
     expect(chamberView(saveOf([]), NOW).kind).toBe("noChamber");
+  });
+
+  it("lines the row up caged champion first, then the frozen ones in catalogue order", () => {
+    const view = chamberView(
+      withChamber([gorgo({ t: 5, status: 1 }), gorgo({ t: 3, status: 1 }), gorgo({ t: 2 }), gorgo({ t: 1, status: 1 })]),
+      NOW,
+    );
+    expect(chamberCards(view).map((card) => [card.kind, (card.kind === "caged" ? card.view : card.frozen).entry.id])).toEqual([
+      ["caged", "G2"],
+      ["frozen", "G1"],
+      ["frozen", "G3"],
+      ["frozen", "G5"],
+    ]);
+    expect(chamberCards(chamberView(saveOf([]), NOW))).toEqual([]);
+  });
+
+  it("says the cage is full once, for the row, and leaves Krallen's Thaw open", () => {
+    const full = chamberView(withChamber([gorgo(), gorgo({ t: 2, status: 1 }), gorgo({ t: 5, status: 1 })]), NOW);
+    const cards = chamberCards(full);
+    expect(cards.map((card) => (card.kind === "frozen" ? card.problem : "caged"))).toEqual(["caged", "cageFull", null]);
+    expect(chamberLockLine(full)).toEqual({
+      problem: "cageFull",
+      text: "Cage is full: freeze Gorgo to thaw another. Krallen thaws beside it.",
+    });
+    expect(chamberLockLine(chamberView(withChamber([gorgo(), gorgo({ t: 2, status: 1 })]), NOW))!.text).toBe(
+      "Cage is full: freeze Gorgo to thaw another.",
+    );
+    // Only Krallen on ice, or an empty cage: nothing is locked, no line.
+    expect(chamberLockLine(chamberView(withChamber([gorgo(), gorgo({ t: 5, status: 1 })]), NOW))).toBeNull();
+    expect(chamberLockLine(chamberView(withChamber([gorgo({ t: 2, status: 1 })]), NOW))).toBeNull();
+    // A damaged chamber locks every Thaw, Krallen's too: its own sentence.
+    const damaged = chamberView(withChamber([gorgo({ t: 5, status: 1 })], { hp: 10 }), NOW);
+    expect(chamberLockLine(damaged)).toEqual({ problem: "damaged", text: expect.stringMatching(/damaged/) });
   });
 
   it("names each thaw problem as a key, in thawGate's order, and gives frozen champions their stats", () => {

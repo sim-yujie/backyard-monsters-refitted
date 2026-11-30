@@ -68,8 +68,8 @@ export interface MonstersFocus {
   readonly buildingId?: number;
   /** A monster to select, by roster id. */
   readonly monster?: string;
-  /** The Champion tab's view: the cage, or the Monster Madness abilities (crystals). */
-  readonly view?: "cage" | "abilities";
+  /** The Champion tab's view: the cage, the Chamber's frozen champions, or the Monster Madness abilities (crystals). */
+  readonly view?: "cage" | "chamber" | "abilities";
 }
 
 /** What the screen hands a tab when it creates it. */

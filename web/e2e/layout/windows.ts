@@ -3,6 +3,7 @@ import {
   openAchievements,
   openBaiterPreview,
   openChampionAbilities,
+  openChampionChamber,
   openClearPick,
   openFriendsScreen,
   openFrostAlert,
@@ -166,6 +167,20 @@ export const WINDOWS: readonly WindowCase[] = [
     tabs: false,
     inSight: ".crystal-abilities__held",
     open: openChampionAbilities,
+  },
+  {
+    // The Champion tab's Chamber view (owner, 30 Nov 2026): one sideways row
+    // of cards, the first card's Freeze or Thaw (or the empty line) in sight
+    // at every size, a phone on its side too.
+    id: "champion-chamber",
+    optional: true,
+    why: "the yard has no Champion Chamber, so no Chamber view",
+    label: "Champion chamber",
+    panel: ".monsters-screen",
+    items: null,
+    tabs: false,
+    inSight: ".chamber__empty .champion__note, .chamber-card:first-child .chamber-card__act",
+    open: openChampionChamber,
   },
   {
     // The round Friends button opens this popup (FriendsWindow.ts) in the modal layer.
