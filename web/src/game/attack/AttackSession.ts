@@ -42,7 +42,6 @@ import {
   type ResourceAmounts,
   type Roster,
   type ChampionStance,
-  type DefenderChampion,
 } from "@/game/combat/rules";
 import { siegeLevelsOf } from "@/game/combat/rules/siege";
 import { krallenAuraActive, krallenAuraRuns } from "@/game/yard/krallenAura";
@@ -321,13 +320,6 @@ export interface AttackSessionOptions {
    * the attacker's fling, so he can be the arena's attacker.
    */
   readonly devWildChampions?: boolean;
-  /**
-   * DEV ONLY, the Champion Arena: the caged champions the battle fights with,
-   * in place of the ones the load's `defenderforces` gives. The arena's
-   * defender keeps the power level its unlocks mean (4 for all three of
-   * Gorgo's, Drull's or Fomor's), which the save path caps at 3.
-   */
-  readonly devDefenderChampions?: readonly DefenderChampion[];
   /** The clock {@link AttackSession.skipToEnd} budgets a frame by, in ms; `performance.now` by default. */
   readonly now?: () => number;
 }
@@ -558,7 +550,6 @@ export class AttackSession {
   private devKrampus: number;
   private readonly devFrost: { readonly attackers?: boolean; readonly defenders?: boolean };
   private readonly devWildChampions: boolean;
-  private readonly devDefenderChampions: readonly DefenderChampion[] | null;
   /** {@link AttackSessionOptions.raidSpawnsUntil}, 0 when absent. */
   private readonly raidSpawnsUntil: number;
   private readonly descentYard: number | undefined;
@@ -574,7 +565,6 @@ export class AttackSession {
     this.devKrampus = options.devKrampus ?? 0;
     this.devFrost = options.devFrost ?? {};
     this.devWildChampions = options.devWildChampions ?? false;
-    this.devDefenderChampions = options.devDefenderChampions ?? null;
     this.raidSpawnsUntil = Math.max(0, Math.floor(options.raidSpawnsUntil ?? 0));
     // The option (the dev practice's `?descentYard`), else the Descent target's own yard.
     this.descentYard = options.descentYard ?? descentYardOf(options.target).descentYard;
@@ -632,11 +622,7 @@ export class AttackSession {
       response.attackeracademy === undefined
         ? (this.target.roster.ranks ?? {})
         : servedRanks(response.attackerranks);
-    const served = battleDefence(parseDefenderForces(response.defenderforces));
-    // The Champion Arena's own defender (dev only), at the power its unlocks mean.
-    const defence = this.devDefenderChampions
-      ? { ...served, defenderLevels: served.defenderLevels ?? {}, defenderChampions: this.devDefenderChampions }
-      : served;
+    const defence = battleDefence(parseDefenderForces(response.defenderforces));
     // The raid as `raidFight.ts` fights it: its seed, its hit limit, the
     // player's defence, the tick its last wave lands (the Trojan Horse's,
     // `trojanFight.ts`), and nothing of an attacker's.

@@ -17,7 +17,7 @@ import { formatAmount } from "@/ui/format";
 import { Notices } from "@/ui/maproom/Notices";
 import { BAITER_PLUGINS, BAITER_REPLAY_PLUGINS, baiterPlugin, createBaiterPlugin } from "./baiterPlugin";
 import type { BaiterRecorder } from "./baiterRecord";
-import { DEFAULT_ARENA, arenaDefender, type ArenaSetup } from "./arena";
+import { DEFAULT_ARENA, type ArenaSetup } from "./arena";
 import { baiterTarget, emptyArmy, withChampion, type BaiterRun, type TestArmy } from "./baiterSession";
 import { clearTestHistory, recentTests, replayOf } from "./testHistory";
 
@@ -297,7 +297,6 @@ describe("a Baiter test", () => {
         seed: 3,
         clockFromFirstDrop: true,
         devWildChampions: true,
-        devDefenderChampions: [arenaDefender(run.arena!.defender)],
       });
 
     it("drops the picked champion at the first tap, with nothing else to send", () => {

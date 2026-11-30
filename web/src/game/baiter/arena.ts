@@ -10,7 +10,6 @@ import {
   hasFlame,
   hasQuake,
   powerForAbilities,
-  type DefenderChampion,
 } from "@/game/combat/rules";
 import { CHAMPION_ABILITIES } from "@/game/events/crystals";
 import { CHAMPION_CAGE_TYPE } from "@/game/yard/championModel";
@@ -139,17 +138,6 @@ export const arenaEntry = (fighter: ArenaFighter): ChampionSaveEntry => {
   };
 };
 
-/**
- * The defender as the battle takes a caged champion. The arena hands it
- * straight to the battle (`AttackSessionOptions.devDefenderChampions`) so a
- * defender with all three unlocks keeps power 4: the save path caps a caged
- * champion at 3 (`defence.ts` `atHome`, reported to the lead 30 Nov 2026).
- */
-export const arenaDefender = (fighter: ArenaFighter): DefenderChampion => {
-  const entry = arenaEntry(fighter);
-  return { t: entry.t, l: entry.l, hp: entry.hp, pl: entry.pl, fb: entry.fb };
-};
-
 /** The buildings an empty arena keeps: the cage, and the Town Hall to give the attacker a target. */
 const ARENA_KEEPS: ReadonlySet<number> = new Set([CHAMPION_CAGE_TYPE, TOWN_HALL_TYPE]);
 
@@ -165,7 +153,8 @@ export const hasCage = (save: Pick<BaseLoadResponse, "buildingdata">): boolean =
 
 /**
  * The copy of the yard an arena fight is fought on: the picked defender is
- * the only champion in the cage, and with {@link ArenaSetup.emptyYard} only
+ * the only champion in the cage (read as every caged champion is, all its
+ * unlocks with it, `defence.ts` `atHome`), and with {@link ArenaSetup.emptyYard} only
  * the cage and the Town Hall stand, with no shop boosts running. A new
  * object: the yard itself is never touched.
  */

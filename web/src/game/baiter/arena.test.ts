@@ -5,14 +5,13 @@ import {
   createBattle,
   powerForAbilities,
   type BattleVisualEvent,
-  type DefenderChampion,
+  cagedChampions,
 } from "@/game/combat/rules";
 import { buildEngineYard } from "@/game/combat/rules/yard";
 import {
   DEFAULT_ARENA,
   arenaAbilities,
   arenaBuildings,
-  arenaDefender,
   arenaEntry,
   arenaOn,
   arenaPower,
@@ -113,7 +112,6 @@ describe("an arena fighter", () => {
     expect(gorgo.hp).toBe(250_000);
     expect(arenaEntry(fighter(1, 3, 5)).fb).toBe(0);
     expect(arenaEntry(fighter(6, 0))).toMatchObject({ t: 6, l: 6, pl: 0, fb: 0, hp: 62_000 });
-    expect(arenaDefender(fighter(2, 3))).toEqual({ t: 2, l: 6, hp: arenaEntry(fighter(2, 3)).hp, pl: 4, fb: 3 });
   });
 });
 
@@ -181,8 +179,9 @@ const fight = (
   buildings: BuildingDataMap = arenaBuildings(BUILDINGS),
 ): { battle: Battle; events: BattleVisualEvent[] } => {
   const yard = buildEngineYard({ buildingdata: buildings, buildinghealthdata: {}, resources: { r1: 0, r2: 0, r3: 0, r4: 0 } });
-  const defender: DefenderChampion = arenaDefender(setup.defender);
-  const battle = createBattle(yard, { seed: 7, defenderLevels: {}, defenderChampions: [defender], wildChampions: true });
+  // The defender read off the arena's save as every caged champion is.
+  const defenderChampions = cagedChampions([arenaEntry(setup.defender)]);
+  const battle = createBattle(yard, { seed: 7, defenderLevels: {}, defenderChampions, wildChampions: true });
   const entry = arenaEntry(setup.attacker);
   battle.apply({
     kind: "fling",
@@ -257,11 +256,10 @@ describe("an arena session (dev only)", () => {
       seed: 3,
       clockFromFirstDrop: true,
       devWildChampions: true,
-      devDefenderChampions: [arenaDefender(setup.defender)],
     });
   };
 
-  it("cages the arena's defender at the power its unlocks mean (the save path caps it at 3)", () => {
+  it("cages the arena's defender with every unlock (power 4 for all three of Gorgo's)", () => {
     const session = sessionOf(versus(fighter(2), fighter(1, 3)));
     expect(session.battle()!.cagedChampions().map((one) => one.t)).toEqual([1]);
     session.appendFling({ x: 250, y: 250, monsters: {}, champion: { t: 2, l: 6 } });
@@ -271,7 +269,7 @@ describe("an arena session (dev only)", () => {
       session.advance(0.25);
       slams += abilityEvents(session.battle()!.recentEvents(before), "groundSlam", true).length;
     }
-    // Ground Slam is Gorgo's third ability: power 4, past the save path's cap.
+    // Ground Slam is Gorgo's third ability: power 4.
     expect(slams).toBeGreaterThan(0);
   });
 
