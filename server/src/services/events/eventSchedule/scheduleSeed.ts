@@ -1,4 +1,4 @@
-import { catalogueEntry, type EventKey, type EventNumbers } from "../../../game-data/events/eventCatalogue.js";
+import { EVENT_KEYS, catalogueEntry, type EventKey, type EventNumbers } from "../../../game-data/events/eventCatalogue.js";
 import { CHRISTMAS_2026, HALLOWEEN_2026, KRALLEN_HUNT_FIRST, KRALLEN_HUNT_GOALS, THANKSGIVING_2026, krallenHunt } from "../../../game-data/events/events.js";
 import { FROST_RAIDS_END, FROST_RAIDS_START } from "../../../game-data/events/frostRaids.js";
 import { DEFAULT_WEEKEND_SETTINGS, WEEKEND_CHECKIN_COINS, type WeekendSettings } from "../../../game-data/events/weekendEvents.js";
@@ -152,6 +152,43 @@ const legacyRunSeries = (legacy: LegacyRows): Series[] => {
 };
 
 /**
+ * An event's series as set in code: the ones with fixed dates (the
+ * holidays, the Krallen Hunt, the frost raids, the weekend boosts); none for
+ * the events that run only when the owner schedules them (the wave events,
+ * Monster Madness: "Not scheduled" until then).
+ *
+ * A NEW EVENT WITH FIXED DATES: add its case here (and its catalogue entry,
+ * `eventCatalogue.ts`); the next server start adds it to the stored
+ * schedule by itself ({@link addMissingEvents}).
+ */
+export const codeSeries = (event: EventKey, weekend: WeekendSettings = DEFAULT_WEEKEND_SETTINGS, now = 0): Series[] => {
+  switch (event) {
+    case "halloween":
+      return [holiday(HALLOWEEN_2026, "halloween")];
+    case "krallen":
+      return [krallen()];
+    case "thanksgiving":
+      return [holiday(THANKSGIVING_2026, "thanksgiving")];
+    case "christmas":
+      return [holiday(CHRISTMAS_2026, "christmas")];
+    case "frostmaw":
+      return [frostmaw()];
+    case "weekend":
+      return weekendSeries(weekend, now);
+    default:
+      return [];
+  }
+};
+
+/** The events with code dates, in the schedule's order (the old `EVENTS` list's). */
+const CODE_ORDER: readonly EventKey[] = ["halloween", "krallen", "thanksgiving", "christmas", "frostmaw", "weekend"];
+
+const codeSchedule = (weekend: WeekendSettings, now: number): Series[] => [
+  ...CODE_ORDER.flatMap((event) => codeSeries(event, weekend, now)),
+  ...EVENT_KEYS.filter((event) => !CODE_ORDER.includes(event)).flatMap((event) => codeSeries(event, weekend, now)),
+];
+
+/**
  * The first stored schedule at `now`: the code's events, the old rows' weekend
  * settings and runs, every started run frozen. `legacy` empty: the built-in
  * schedule (the weekend at its defaults).
@@ -160,15 +197,8 @@ export const seedScheduleDoc = (now: number, legacy: LegacyRows = {}): ScheduleD
   const weekend = legacy.weekend_events !== undefined ? readSettings(legacy.weekend_events) : DEFAULT_WEEKEND_SETTINGS;
   const doc: ScheduleDoc = {
     format: SCHEDULE_FORMAT,
-    series: [
-      holiday(HALLOWEEN_2026, "halloween"),
-      krallen(),
-      holiday(THANKSGIVING_2026, "thanksgiving"),
-      holiday(CHRISTMAS_2026, "christmas"),
-      frostmaw(),
-      ...weekendSeries(weekend, now),
-      ...legacyRunSeries(legacy),
-    ],
+    series: [...codeSchedule(weekend, now), ...legacyRunSeries(legacy)],
+    known: EVENT_KEYS,
   };
   return freezeStarted(doc, now);
 };
@@ -176,12 +206,23 @@ export const seedScheduleDoc = (now: number, legacy: LegacyRows = {}): ScheduleD
 /** The built-in schedule: the code's, unfrozen (`freezeStarted` gives the same runs either way). */
 export const builtInScheduleDoc = (): ScheduleDoc => ({
   format: SCHEDULE_FORMAT,
-  series: [
-    holiday(HALLOWEEN_2026, "halloween"),
-    krallen(),
-    holiday(THANKSGIVING_2026, "thanksgiving"),
-    holiday(CHRISTMAS_2026, "christmas"),
-    frostmaw(),
-    ...weekendSeries(DEFAULT_WEEKEND_SETTINGS, 0),
-  ],
+  series: codeSchedule(DEFAULT_WEEKEND_SETTINGS, 0),
+  known: EVENT_KEYS,
 });
+
+/**
+ * The stored doc with every catalogue event it has never met added (lead,
+ * 30 Nov 2026: an event a developer builds later must reach the owner's
+ * page without anyone editing the schedule): its code series if it has fixed
+ * dates, else nothing (it shows as "Not scheduled"). Existing series and runs
+ * are left exactly as they are; an event the doc already knows, or already
+ * has a series of, is never added again. The same doc when nothing is new.
+ */
+export const addMissingEvents = (doc: ScheduleDoc, now: number): { doc: ScheduleDoc; added: EventKey[] } => {
+  const known = new Set<EventKey>([...(doc.known ?? []), ...doc.series.map((one) => one.event)]);
+  const added = EVENT_KEYS.filter((event) => !known.has(event));
+  if (added.length === 0 && doc.known && doc.known.length === known.size) return { doc, added };
+  const series = added.flatMap((event) => codeSeries(event, DEFAULT_WEEKEND_SETTINGS, now));
+  const next: ScheduleDoc = { ...doc, series: [...doc.series, ...series], known: [...known, ...added] };
+  return { doc: series.length > 0 ? freezeStarted(next, now) : next, added };
+};

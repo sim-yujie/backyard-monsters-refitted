@@ -14,6 +14,7 @@
  *
  * - `stats:active:<day>` — a set of the account numbers seen that day;
  * - `stats:event:<day>:<eventId>` — a set per event;
+ * - `stats:checkin:<day>:<weekend run key>` — who checked in on a weekend boost;
  * - `stats:raids:<day>` and `stats:errors:<day>:<source>` — counters.
  *
  * Each key lives {@link ACTIVITY_TTL_SECONDS}, long enough for the daily
@@ -29,6 +30,8 @@ export type ErrorSource = "browser" | "server";
 export interface ActivityRecorder {
   activePlayer(day: string, userid: number): Promise<void>;
   eventPlayer(day: string, eventId: string, userid: number): Promise<void>;
+  /** A weekend boost's daily check-in (the Events page's live count, `eventSchedule/scheduleLive.ts`). */
+  weekendCheckin?(day: string, runKey: string, userid: number): Promise<void>;
   tribeRaid(day: string): Promise<void>;
   errors(day: string, source: ErrorSource, count: number): Promise<void>;
 }
@@ -39,6 +42,7 @@ export const utcDay = (at: number | Date = Date.now()): string => new Date(at).t
 export const activeKey = (day: string): string => `stats:active:${day}`;
 export const eventKey = (day: string, eventId: string): string => `stats:event:${day}:${eventId}`;
 export const eventIdsKey = (day: string): string => `stats:eventids:${day}`;
+export const checkinKey = (day: string, runKey: string): string => `stats:checkin:${day}:${runKey}`;
 export const raidsKey = (day: string): string => `stats:raids:${day}`;
 export const errorsKey = (day: string, source: ErrorSource): string => `stats:errors:${day}:${source}`;
 
@@ -67,6 +71,12 @@ export const noteActivePlayer = (userid: number, now: number = Date.now()): void
 /** The player made progress in event `eventId` today. */
 export const noteEventPlayer = (eventId: string, userid: number, now: number = Date.now()): void =>
   note((r) => r.eventPlayer(utcDay(now), eventId, userid));
+
+/** The player checked in on weekend run `runKey` today. */
+export const noteWeekendCheckin = (runKey: string, userid: number, now: number = Date.now()): void =>
+  note(async (r) => {
+    await r.weekendCheckin?.(utcDay(now), runKey, userid);
+  });
 
 /** A wild monster raid landed on a player's yard. */
 export const noteTribeRaid = (now: number = Date.now()): void => note((r) => r.tribeRaid(utcDay(now)));
@@ -105,6 +115,7 @@ export const redisActivityRecorder = (redis: ActivityRedis): ActivityRecorder =>
       await addTo(eventKey(day, eventId), String(userid));
       await addTo(eventIdsKey(day), eventId);
     },
+    weekendCheckin: (day, runKey, userid) => addTo(checkinKey(day, runKey), String(userid)),
     tribeRaid: (day) => addCount(raidsKey(day), 1),
     errors: (day, source, count) => addCount(errorsKey(day, source), count),
   };

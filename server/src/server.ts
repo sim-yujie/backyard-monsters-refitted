@@ -1,4 +1,5 @@
 import { startScheduleRefresh } from "./services/events/eventSchedule/scheduleCache.js";
+import { freezeIfDue, syncCatalogue } from "./services/events/eventSchedule/scheduleSave.js";
 import { startMaintenanceRefresh } from "./services/admin/maintenance.js";
 import { getCurrentDateTime } from "./utils/getCurrentDateTime.js";
 import { ensureWelcomeLaunch } from "./services/events/mr2Welcome.js";
@@ -163,7 +164,9 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // boosts, Monster Madness and the wave events), read now and every minute
   // and seeded on the first start (`services/events/eventSchedule/scheduleCache.ts`);
   // the owner's Events page changes it.
-  startScheduleRefresh(() => postgres.em.fork());
+  // On start it also adds events newly built in code; every refresh copies
+  // runs that have started for good ("copied at start", `scheduleSave.ts`).
+  startScheduleRefresh(() => postgres.em.fork(), { onStart: syncCatalogue, afterLoad: freezeIfDue });
 
   // "New to Map Room 2": players already on Map Room 2 get their 10 days from
   // the first start of a server with this feature (`services/events/mr2Welcome.ts`).

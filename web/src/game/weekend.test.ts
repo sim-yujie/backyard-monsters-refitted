@@ -45,6 +45,9 @@ describe("readWeekendState", () => {
     });
     expect(readWeekendState(undefined)).toEqual({ active: null, next: null });
     expect(readWeekendState("x")).toEqual({ active: null, next: null });
+    // The run's own check-in amount (the owner's events schedule) comes through; a bad one is left out.
+    expect(readWeekendState({ active: { ...RUN, checkinCoins: 80 }, next: null }).active?.checkinCoins).toBe(80);
+    expect(readWeekendState({ active: { ...RUN, checkinCoins: "x" }, next: null }).active).toEqual(RUN);
   });
 });
 

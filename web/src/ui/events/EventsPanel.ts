@@ -525,6 +525,7 @@ const weekendCard = (
       onCheckIn,
       busy: weekend.checkingIn === true,
       error: weekend.checkinError ?? null,
+      amount: run.checkinCoins,
     }),
   );
   return card;

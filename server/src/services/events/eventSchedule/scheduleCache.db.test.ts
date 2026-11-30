@@ -5,6 +5,7 @@ import { Migration20261215_CreateEventSchedule } from "../../../database/migrati
 import ormConfig from "../../../mikro-orm.config.js";
 import { heldSchedule, loadSchedule, readLegacyRows, resetHeldSchedule, seedScheduleIfMissing } from "./scheduleCache.js";
 import { runByRef, runsBetween } from "./scheduleDoc.js";
+import { freezeIfDue, saveChange, syncCatalogue } from "./scheduleSave.js";
 import { seedScheduleDoc } from "./scheduleSeed.js";
 
 /**
@@ -78,5 +79,65 @@ describe.skipIf(!dbName)("the events schedule on a real database", () => {
     resetHeldSchedule();
     expect((await loadSchedule(em(), NOW)).source).toBe("stored");
     expect(heldSchedule(NOW).source).toBe("stored");
+  });
+
+  test("a save names the version it started from; a stale one is refused and nothing is written", async () => {
+    const held = await loadSchedule(em(), NOW);
+    const change = { action: "edit", ref: "christmas.0", scope: "this", hours: 20 * 24 } as const;
+    const dry = await saveChange(em(), change, { version: null, by: 7, now: NOW, dryRun: true });
+    expect(dry.ok).toBe(true);
+    const [still] = await sql<{ version: number }>(`SELECT version FROM bym.event_schedule WHERE id = 1`);
+    expect(still!.version).toBe(held.version);
+
+    const saved = await saveChange(em(), change, { version: held.version, by: 7, now: NOW });
+    expect(saved.ok).toBe(true);
+    const [row] = await sql<{ version: number; updated_by: number }>(`SELECT version, updated_by FROM bym.event_schedule WHERE id = 1`);
+    expect(row).toMatchObject({ version: held.version + 1, updated_by: 7 });
+    expect(heldSchedule(NOW).version).toBe(held.version + 1);
+    const [log] = await sql<{ action: string; summary: string }>(`SELECT action, summary FROM bym.event_schedule_log ORDER BY id DESC LIMIT 1`);
+    expect(log).toMatchObject({ action: "edit" });
+
+    const stale = await saveChange(em(), { action: "cancel", ref: "christmas.1", scope: "this" }, { version: held.version, by: 7, now: NOW });
+    expect(stale).toMatchObject({ ok: false, refusal: { reason: "changedElsewhere" } });
+  });
+
+  test("two tabs saving the same version at once: one wins, the other is told", async () => {
+    const held = await loadSchedule(em(), NOW);
+    const results = await Promise.all([
+      saveChange(em(), { action: "cancel", ref: "christmas.1", scope: "this" }, { version: held.version, by: 7, now: NOW }),
+      saveChange(em(), { action: "cancel", ref: "halloween.1", scope: "this" }, { version: held.version, by: 8, now: NOW }),
+    ]);
+    expect(results.filter((one) => one.ok)).toHaveLength(1);
+    expect(results.filter((one) => !one.ok && one.refusal.reason === "changedElsewhere")).toHaveLength(1);
+  });
+
+  test("the lock is checked on the stored row: a running run is refused whatever memory holds", async () => {
+    const held = await loadSchedule(em(), NOW);
+    const outcome = await saveChange(em(), { action: "cancel", ref: "thanksgiving.0", scope: "this" }, { version: held.version, by: 7, now: NOW });
+    expect(outcome).toMatchObject({ ok: false, refusal: { reason: "locked" } });
+  });
+
+  test("runs that start are copied into the row by the refresh, without moving the version", async () => {
+    const held = await loadSchedule(em(), NOW);
+    const december = Date.parse("2026-12-15T00:00:01Z") / 1000;
+    expect(await freezeIfDue(em(), december)).toBe(true);
+    const [row] = await sql<{ version: number; doc: any }>(`SELECT version, doc FROM bym.event_schedule WHERE id = 1`);
+    expect(row!.version).toBe(held.version);
+    expect(row!.doc.series.find((one: any) => one.id === "krallen").runs["1"]).toMatchObject({ frozen: true, gameId: "krallen-2026-12" });
+    expect(await freezeIfDue(em(), december)).toBe(false);
+  });
+
+  test("an event built in code later is added on start, once", async () => {
+    const [before] = await sql<{ doc: any; version: number }>(`SELECT doc, version FROM bym.event_schedule WHERE id = 1`);
+    const older = { ...before!.doc, series: before!.doc.series.filter((one: any) => one.event !== "frostmaw"), known: before!.doc.known.filter((key: string) => key !== "frostmaw") };
+    await sql(`UPDATE bym.event_schedule SET doc = ?::jsonb WHERE id = 1`, [JSON.stringify(older)]);
+    await loadSchedule(em(), NOW);
+    expect(await syncCatalogue(em(), NOW)).toEqual(["frostmaw"]);
+    expect(await syncCatalogue(em(), NOW)).toEqual([]);
+    const [row] = await sql<{ doc: any; version: number }>(`SELECT doc, version FROM bym.event_schedule WHERE id = 1`);
+    expect(row!.doc.series.filter((one: any) => one.event === "frostmaw")).toHaveLength(1);
+    expect(row!.version).toBe(before!.version + 1);
+    const [log] = await sql<{ action: string; summary: string }>(`SELECT action, summary FROM bym.event_schedule_log ORDER BY id DESC LIMIT 1`);
+    expect(log).toMatchObject({ action: "catalogue", summary: "New events added to the schedule: Frostmaw frost raids" });
   });
 });

@@ -1,4 +1,3 @@
-import type { EntityManager } from "@mikro-orm/postgresql";
 
 import { Env } from "../../enums/Env.js";
 import {
@@ -11,21 +10,20 @@ import {
   type WeekendOverride,
   type WeekendSettings,
 } from "../../game-data/events/weekendEvents.js";
-import { logger } from "../../utils/logger.js";
 import { gameSchedule } from "./eventSchedule/scheduleCache.js";
 import { dayOfDate, isSaturday } from "./weekendSchedule.js";
 
 /**
- * The live weekend-event settings: kept in `bym.game_setting` under
- * {@link SETTING_KEY} (migration `20261109_CreateGameSettingTable.ts`),
- * changed from the owner's dashboard (`controllers/admin/weekend.ts`), and
- * held in memory so every yard action can read them without a query.
+ * The weekend-event settings.
  *
- * The copy in memory is read again every {@link REFRESH_MS} (a second server
- * on the same database picks up a dashboard change within a minute) and at
- * once on the server that made the change. Until the first read, and if the
- * row is missing or unreadable, the defaults hold
- * (`game-data/events/weekendEvents.ts`).
+ * SINCE 30 NOV 2026 (events-sched) the weekend boosts are runs of the stored
+ * events schedule (`services/events/eventSchedule/`): {@link weekendSettings}
+ * hands the game the schedule's weekend runs. The old row in
+ * `bym.game_setting` under {@link SETTING_KEY} was read once into the
+ * schedule (`scheduleSeed.ts`) and is no longer read or written. The old
+ * panel's parsing ({@link parseWeekendChange}) still reads its requests
+ * (`controllers/admin/weekend.ts`); `readSettings` and `applyWeekendChange`
+ * are the old rules, kept for the seeding and their tests.
  *
  * Locally, `WEEKEND_FORCE=<builders|plunder|study|hatch>` in `server/.env`
  * runs that event now, for pictures and tests; it is ignored on production.
@@ -300,37 +298,4 @@ export const storedWeekendSettings = (): { settings: WeekendSettings; updatedAt:
 export const setWeekendSettings = (settings: WeekendSettings | null): void => {
   testSettings = settings;
   stored = settings ?? DEFAULT_WEEKEND_SETTINGS;
-};
-
-/** Reads the row into memory. A failed read keeps what was there. */
-export const loadWeekendSettings = async (em: EntityManager): Promise<WeekendSettings> => {
-  try {
-    const [row] = await em.execute<{ value: unknown; updated_at: Date | string | null; updated_by: number | null }[]>(
-      `SELECT value, updated_at, updated_by FROM bym.game_setting WHERE key = ?`,
-      [SETTING_KEY]
-    );
-    stored = row ? readSettings(row.value) : DEFAULT_WEEKEND_SETTINGS;
-    storedMeta = {
-      updatedAt: row?.updated_at ? new Date(row.updated_at).toISOString() : null,
-      updatedBy: row?.updated_by ?? null,
-    };
-  } catch (error) {
-    logger.warn("Weekend event settings not read, keeping the last ones: {error}", { error: String(error) });
-  }
-  return stored;
-};
-
-/** Writes the settings and takes them into memory at once. */
-export const saveWeekendSettings = async (
-  em: EntityManager,
-  settings: WeekendSettings,
-  by: number
-): Promise<void> => {
-  await em.execute(
-    `INSERT INTO bym.game_setting (key, value, updated_at, updated_by) VALUES (?, ?::jsonb, now(), ?)
-     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now(), updated_by = EXCLUDED.updated_by`,
-    [SETTING_KEY, JSON.stringify(settings), by]
-  );
-  stored = settings;
-  storedMeta = { updatedAt: new Date().toISOString(), updatedBy: by };
 };

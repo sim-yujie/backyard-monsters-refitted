@@ -1,5 +1,6 @@
 import type { EntityManager } from "@mikro-orm/core";
 
+import { noteWeekendCheckin } from "../stats/activity.js";
 import { coinStore, type EventCoinStore } from "./eventCoins.js";
 import { activeRun, type WeekendRun } from "./weekendSchedule.js";
 import { WEEKEND_CHECKIN_COINS, type WeekendSettings } from "../../game-data/events/weekendEvents.js";
@@ -161,5 +162,6 @@ export const checkInWeekend = async (
   const balance = await store.grant(em, userid, amount, WEEKEND_CHECKIN_REASON, weekendCheckinKey(run, day));
   const state = await stateOf(em, store, userid, run, now);
   if (balance === null) return { refused: "checkedInToday", state };
+  noteWeekendCheckin(run.key, userid, now * 1000);
   return { paid: amount, state };
 };
