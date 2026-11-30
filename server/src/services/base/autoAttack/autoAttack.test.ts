@@ -300,6 +300,8 @@ mock.module("../../../controllers/base/load/modes/baseModeAttack.js", () => ({
         defenderResources: camp.resources,
         attackerResources: userSave.resources,
         attackerlevel: 40,
+        // Minted under these rules, as `newAttackSession` mints every session now.
+        rules: RULES_VERSION,
       })
     );
     return { save: camp, defenderForces: undefined } as never;
@@ -475,7 +477,7 @@ describe("runAutoAttack lands the plan", () => {
     planRow!.plan = {
       v: 1,
       tick: 800,
-      events: [{ kind: "fling", t: 480, x: -615, y: 115, r: 300, monsters: { C1: 150 } }],
+      events: [{ kind: "fling", t: 480, x: -615, y: 115, r: 300, monsters: { C1: 150 }, champion: { t: 5, l: 3 } }],
     };
     // The checkpoint the attack lands from says so, so a later landing (the sweep) fights on too.
     const written: string[] = [];
@@ -512,6 +514,8 @@ describe("runAutoAttack lands the plan", () => {
       declareWar: false,
       left: false,
       fightOn: true,
+      // What Watch is handed: the level the attack load served, and its defence.
+      ...(typeof replay.load.attackerlevel === "number" && { playerLevel: replay.load.attackerlevel }),
       ...(replay.load.defenderforces !== undefined && { defence: replay.load.defenderforces as never }),
     });
     expect(again.tick).toBe(replay.tick);

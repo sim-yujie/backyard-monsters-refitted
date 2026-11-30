@@ -318,6 +318,15 @@ describe("a Repeat attack fights on past its plan's end (bug #77, owner's pick A
     expect(repeat(DROPS, CAMP_FALLS_AT, false)).toEqual({ ...fought, attackreport: expect.any(String) });
   }, REPLAY_TIMEOUT_MS);
 
+  test("a camp that falls before the plan's last drop ends there: the drop is never made", () => {
+    const late: FlingEvent[] = [...DROPS, { kind: "fling", t: CAMP_FALLS_AT + 31, x: 400, y: 300, r: 100, monsters: { C1: 5 } }];
+    const fought = repeat(late, HARD_RETREAT, true);
+    expect(fought.tick).toBe(CAMP_FALLS_AT);
+    expect(fought.buildinghealthdata).toEqual(repeat(DROPS, HARD_RETREAT, true).buildinghealthdata);
+    // Spent all the same, as every drop of the plan is (`flung` is the log's).
+    expect(fought.flung).toEqual({ C1: 40 });
+  }, REPLAY_TIMEOUT_MS);
+
   test("the checkpoint tick only caps it: past the engine's own end a later cap changes nothing", () => {
     expect(repeat(DROPS, 1_000, true).tick).toBe(1_000);
     expect(repeat(DROPS, HARD_RETREAT, true)).toEqual(repeat(DROPS, HARD_RETREAT * 2, true));

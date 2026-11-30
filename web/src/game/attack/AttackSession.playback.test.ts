@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BaseLoadResponse } from "@/api/types";
 import { buildEngineYard, createBattle, type FlingEvent } from "@/game/combat/rules";
-import { AttackSession } from "./AttackSession";
+import { AttackSession, SKIP_SLICE_TICKS } from "./AttackSession";
 import type { AttackTarget } from "./attackTarget";
 
 /**
@@ -140,6 +140,31 @@ describe("AttackSession playback", () => {
     const server = serverBattle(EVENTS, CAMP_FALLS_AT);
     expect(session.battle()!.state().health).toEqual(server.health);
     expect(session.battle()!.state().loot).toEqual(server.loot);
+  });
+
+  it("ends a fought-on Repeat where the camp fell, with a drop of the plan still to come, played or skipped", () => {
+    const CAMP_FALLS_AT = 2_269;
+    const late: FlingEvent[] = [
+      ...EVENTS,
+      { kind: "fling", t: CAMP_FALLS_AT + 31, x: 400, y: 300, r: 100, monsters: { C1: 5 } },
+    ];
+    const server = serverBattle(EVENTS, CAMP_FALLS_AT);
+    for (const skip of [false, true]) {
+      const session = new AttackSession({ target: target(), seed: SEED, declareWar: false });
+      session.playScript(late, CAMP_FALLS_AT);
+      session.start();
+      if (skip) {
+        watch(session, 20);
+        session.skipToEnd();
+      }
+      watch(session);
+      expect(session.state().endReason).toBe("destroyed");
+      expect(session.battle()!.state().health).toEqual(server.health);
+      // Played, it ends on the server's tick. Skipped, a slice may run up to
+      // 40 ticks on and make a drop the server never made into a fallen camp.
+      if (!skip) expect(session.state().tick).toBe(CAMP_FALLS_AT);
+      else expect(session.state().tick - CAMP_FALLS_AT).toBeLessThanOrEqual(SKIP_SLICE_TICKS);
+    }
   });
 
   it("ends a fought-on Repeat where the server's battle ended: the army is gone", () => {
