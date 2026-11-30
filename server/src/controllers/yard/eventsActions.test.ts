@@ -748,9 +748,13 @@ describe("weekend check-in through a yard action (owner, 13 Nov 2026)", () => {
 
 describe("a battle event clear's prize: a Spurtz Cannon, a tier up or a crystal (owner, 30 Nov 2026)", () => {
   let clears: EventClearStore & { rows: Map<string, unknown> };
-  const pick = (run: string, prize: string) => call(clearPickAction(clears), { run, prize });
+  const pick = (run: string, prize: string, target: { slot?: number; cannon?: number } = {}) =>
+    call(clearPickAction(clears), { run, prize, ...target });
   const clear = (run: string, event = "wmi1") => clears.record({} as never, 2, run, event, START);
   const HALL = { id: 0, t: 14, X: 0, Y: 0, l: 8 };
+  const won = (...value: number[]) => ({ spurtzCannons: { id: "spurtzCannons", value } });
+  const cannons = () => (db.row!.rewards as Record<string, { value: unknown }>)["spurtzCannons"]?.value;
+  const building = (id: string) => (db.row!.buildingdata as Record<string, Record<string, unknown>>)[id];
 
   beforeEach(() => {
     clears = memoryClearStore();
@@ -770,37 +774,59 @@ describe("a battle event clear's prize: a Spurtz Cannon, a tier up or a crystal 
     expect(db.row!.rewards).toEqual({ mmCrystals: { id: "mmCrystals", value: 3 } });
   });
 
-  test("two cannons at most: a new one, a tier up in place for the lower one, then only crystals", async () => {
+  test("no cannon: a first one (plain), never an upgrade", async () => {
     db.row = rowOf({ buildingdata: { "0": HALL }, rewards: {} });
-    for (const run of ["a-1", "b-2", "c-3", "d-4", "e-5", "f-6", "g-7", "h-8"]) await clear(run);
-    const cannons = () => (db.row!.rewards as Record<string, { value: unknown }>)["spurtzCannons"]?.value;
-    const building = (id: string) => (db.row!.buildingdata as Record<string, Record<string, unknown>>)[id];
-
-    // No cannon yet: nothing to raise; the first is plain, to build.
-    expect(await pick("a-1", "upgrade")).toMatchObject({ status: 409, body: { reason: "cannonTop" } });
+    for (const run of ["a-1", "b-2"]) await clear(run);
+    expect(await pick("a-1", "upgrade", { slot: 0 })).toMatchObject({ status: 409, body: { reason: "noCannon" } });
     expect((await pick("a-1", "cannon")).body.report).toMatchObject({ cannons: [1], cannon: SPURTZ_TYPE, upgraded: [] });
+    // Won but not built: its upgrade names no building, and it just goes up.
+    expect(await pick("b-2", "upgrade", { slot: 0, cannon: 5 })).toMatchObject({ status: 409, body: { reason: "staleCannon" } });
+    expect((await pick("b-2", "upgrade", { slot: 0 })).body.report).toMatchObject({ cannons: [2], cannon: GOLD_SPURTZ_TYPE, upgraded: [] });
+  });
 
-    // One plain built, at level 3, mid-upgrade: Gold keeps all of it but its type.
+  test("one cannon standing: its tier up in place (level, spot, upgrade kept), or another, plain", async () => {
     const plain = { id: 5, t: SPURTZ_TYPE, X: 120, Y: -40, l: 3, cU: 600, cB: START, upg: 4 };
-    db.row = { ...db.row!, buildingdata: { "0": HALL, "5": plain, "6": { id: 6, t: 21, X: 0, Y: 90, l: 2 } } };
-    expect((await pick("b-2", "upgrade")).body.report).toMatchObject({ cannons: [2], cannon: GOLD_SPURTZ_TYPE, upgraded: ["5"] });
+    db.row = rowOf({ buildingdata: { "0": HALL, "5": plain, "6": { id: 6, t: 21, X: 0, Y: 90, l: 2 } }, rewards: won(1) });
+    for (const run of ["a-1", "b-2", "c-3"]) await clear(run);
+    // A wrong or stale building is refused; nothing is used up.
+    expect(await pick("a-1", "upgrade", { slot: 0, cannon: 6 })).toMatchObject({ status: 409, body: { reason: "staleCannon", cannon: 5 } });
+    expect(await pick("a-1", "upgrade", { slot: 0 })).toMatchObject({ status: 409, body: { reason: "staleCannon" } });
+    expect(await pick("a-1", "upgrade", { slot: 1, cannon: 5 })).toMatchObject({ status: 409, body: { reason: "noCannon" } });
+    expect((await pick("a-1", "upgrade", { slot: 0, cannon: 5 })).body.report).toMatchObject({
+      cannons: [2],
+      cannon: GOLD_SPURTZ_TYPE,
+      upgraded: ["5"],
+    });
     expect(building("5")).toEqual({ ...plain, t: GOLD_SPURTZ_TYPE });
     expect(building("6")!.t).toBe(21);
+    // Another: plain, to build.
+    expect((await pick("b-2", "cannon")).body.report).toMatchObject({ cannons: [2, 1], cannon: SPURTZ_TYPE });
+    expect(await pick("c-3", "cannon")).toMatchObject({ status: 409, body: { reason: "cannonsFull" } });
+  });
 
-    // A second cannon arrives plain; then the lower one goes up first.
-    expect((await pick("c-3", "cannon")).body.report).toMatchObject({ cannons: [2, 1], cannon: SPURTZ_TYPE });
-    expect(await pick("d-4", "cannon")).toMatchObject({ status: 409, body: { reason: "cannonsFull" } });
-    expect((await pick("d-4", "upgrade")).body.report).toMatchObject({ cannons: [2, 2], cannon: GOLD_SPURTZ_TYPE, upgraded: [] });
-    expect(building("5")!.t).toBe(GOLD_SPURTZ_TYPE);
-    expect((await pick("e-5", "upgrade")).body.report).toMatchObject({ cannons: [3, 2], upgraded: ["5"] });
-    expect(building("5")!.t).toBe(BLACK_SPURTZ_TYPE);
-    expect((await pick("f-6", "upgrade")).body.report).toMatchObject({ cannons: [3, 3], upgraded: [] });
+  test("two cannons: the player picks which goes up; a Black one cannot; two Black, the crystal only", async () => {
+    const high = { id: 5, t: SPURTZ_TYPE, X: 120, Y: -40, l: 5 };
+    const low = { id: 7, t: SPURTZ_TYPE, X: -120, Y: 40, l: 2 };
+    db.row = rowOf({ buildingdata: { "0": HALL, "5": high, "7": low }, rewards: won(1, 1) });
+    for (const run of ["a-1", "b-2", "c-3", "d-4", "e-5", "f-6"]) await clear(run);
+    // Slot 0 stands for the higher-level one, slot 1 for the other.
+    expect((await pick("a-1", "upgrade", { slot: 1, cannon: 7 })).body.report).toMatchObject({ cannons: [1, 2], upgraded: ["7"] });
+    expect(building("7")!.t).toBe(GOLD_SPURTZ_TYPE);
+    expect(building("5")!.t).toBe(SPURTZ_TYPE);
+    expect((await pick("b-2", "upgrade", { slot: 1, cannon: 7 })).body.report).toMatchObject({ cannons: [1, 3], upgraded: ["7"] });
+    expect(building("7")!.t).toBe(BLACK_SPURTZ_TYPE);
+    // Cannon 2 is Black: refused, the clear still waits; cannon 1 still goes up.
+    expect(await pick("c-3", "upgrade", { slot: 1, cannon: 7 })).toMatchObject({ status: 409, body: { reason: "cannonTop" } });
+    expect((await pick("c-3", "upgrade", { slot: 0, cannon: 5 })).body.report).toMatchObject({ cannons: [2, 3], upgraded: ["5"] });
+    expect((await pick("d-4", "upgrade", { slot: 0, cannon: 5 })).body.report).toMatchObject({ cannons: [3, 3] });
     expect(cannons()).toEqual([3, 3]);
-
-    // Two Black: the crystal only; a refused prize leaves the clear waiting.
-    expect(await pick("g-7", "upgrade")).toMatchObject({ status: 409, body: { reason: "cannonTop" } });
-    expect(await pick("g-7", "cannon")).toMatchObject({ status: 409, body: { reason: "cannonsFull" } });
-    expect((await clears.read({} as never, 2)).waiting.map((one) => one.run)).toEqual(["g-7", "h-8"]);
-    expect((await pick("g-7", "crystal")).body.report).toMatchObject({ cannons: [3, 3], crystals: 1 });
+    // Two Black: neither goes up, no third; the crystal only.
+    expect(await pick("e-5", "upgrade", { slot: 0, cannon: 5 })).toMatchObject({ status: 409, body: { reason: "cannonTop" } });
+    expect(await pick("e-5", "upgrade", { slot: 1, cannon: 7 })).toMatchObject({ status: 409, body: { reason: "cannonTop" } });
+    expect(await pick("e-5", "cannon")).toMatchObject({ status: 409, body: { reason: "cannonsFull" } });
+    expect((await clears.read({} as never, 2)).waiting.map((one) => one.run)).toEqual(["e-5", "f-6"]);
+    expect((await pick("e-5", "crystal")).body.report).toMatchObject({ cannons: [3, 3], crystals: 1 });
+    // Claimed once: the same clear again is refused, whatever the prize.
+    expect(await pick("e-5", "crystal")).toMatchObject({ status: 409, body: { reason: "noClear" } });
   });
 });

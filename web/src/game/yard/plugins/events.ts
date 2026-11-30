@@ -262,10 +262,10 @@ export class EventsDoor {
       offer: cannonOffer(store.save.rewards, store.yard.buildings),
       crystals: crystalsHeld(store.save.rewards),
       canSpend: canTakeCrystal(store.save),
-      onPick: async (prize) => {
-        const result = await pickClearPrizeIn(store, clear.run, prize);
+      onPick: async (prize, target) => {
+        const result = await pickClearPrizeIn(store, clear.run, prize, target);
+        // Two tabs, or a yard that changed under the page: read the list again.
         if (!result.ok) {
-          // Picked in another tab: read the list again so the strip and badge follow.
           if (result.refusal.reason === "noClear") void this.load();
           return { ok: false, message: result.refusal.message };
         }

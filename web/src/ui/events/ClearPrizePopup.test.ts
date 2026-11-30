@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ClearPickReport, ClearPrize, EventClearView } from "@/api/eventClears";
-import { cannonOffer, crystalOnly } from "@/game/events/clearPicks";
+import type { ClearPickReport, ClearPrize, EventClearView, UpgradeTarget } from "@/api/eventClears";
+import { cannonOffer, cannonSlots, crystalOnly } from "@/game/events/clearPicks";
 import { BLACK_SPURTZ_TYPE, GOLD_SPURTZ_TYPE, SPURTZ_TYPE } from "@/game/yard/spurtzReward";
-import { openClearPick, prizeCards, type ClearPickLook, type ClearPickOptions } from "./ClearPrizePopup";
+import { openClearPick, prizeCards, type ClearPickOptions } from "./ClearPrizePopup";
 
 /**
- * The pick pop-up of a battle event clear's prize (owner, 30 Nov 2026): up to
- * two Spurtz Cannons, so another cannon, a tier up or a crystal, in each of
- * neon's three looks; only the crystal once both are Black; what came after
- * the pick.
+ * The pick pop-up of a battle event clear's prize (owner, 30 Nov 2026: look
+ * B, always three cards, cannon 1, cannon 2, the crystal; a Black cannon's
+ * card shown but not selectable; the player picks which cannon goes up; the
+ * button just says Claim).
  */
 
 const CLEAR: EventClearView = { run: "brukwar-1", event: "brukwar", clearedAt: 1, pick: null };
@@ -28,10 +28,10 @@ const reportOf = (prize: ClearPrize): ClearPickReport => ({
   clears: { total: 1, waiting: [] },
 });
 
-const open = (look: ClearPickLook, over: Partial<ClearPickOptions> = {}) => {
+const open = (over: Partial<ClearPickOptions> = {}) => {
   const container = document.createElement("div");
   document.body.append(container);
-  const onPick = vi.fn(async (prize: ClearPrize) => ({ ok: true as const, report: reportOf(prize) }));
+  const onPick = vi.fn(async (prize: ClearPrize, _target?: UpgradeTarget) => ({ ok: true as const, report: reportOf(prize) }));
   const options: ClearPickOptions = {
     container,
     clear: CLEAR,
@@ -39,7 +39,6 @@ const open = (look: ClearPickLook, over: Partial<ClearPickOptions> = {}) => {
     offer: cannonOffer(won(1), plainAt3),
     crystals: 2,
     canSpend: true,
-    look,
     onPick,
     onBuild: vi.fn(),
     onSpend: vi.fn(),
@@ -51,87 +50,99 @@ const open = (look: ClearPickLook, over: Partial<ClearPickOptions> = {}) => {
 
 const buttonNamed = (root: HTMLElement, words: string): HTMLButtonElement =>
   [...root.querySelectorAll<HTMLButtonElement>("button")].find((one) => one.textContent?.trim() === words)!;
+const tiles = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>(".clear-pick__tile")];
 
 afterEach(() => {
   document.body.replaceChildren();
 });
 
-describe("the cannon prizes for this yard", () => {
-  it("none won: a first cannon; one: another or a tier up; two: the lower one up; two Black: the crystal only", () => {
-    expect(cannonOffer({}, [])).toMatchObject({ cannons: [], add: { tier: 1, type: SPURTZ_TYPE }, upgrade: null });
-    expect(cannonOffer(won(1), plainAt3)).toMatchObject({
-      add: { tier: 1 },
-      upgrade: { from: 1, to: 2, toType: GOLD_SPURTZ_TYPE, name: "Gold Spurtz Cannon", placed: { id: 5, level: 3 } },
-    });
-    expect(cannonOffer(won(3, 1), [])).toMatchObject({ add: null, upgrade: { from: 1, to: 2, placed: null } });
-    expect(cannonOffer(won(3), [])).toMatchObject({ add: { tier: 1 }, upgrade: null });
+describe("the cannon cards for this yard", () => {
+  it("matches each cannon won to a standing one, the higher level first", () => {
+    const yard = [
+      { id: 9, type: SPURTZ_TYPE, level: 2 },
+      { id: 5, type: SPURTZ_TYPE, level: 5 },
+      { id: 7, type: GOLD_SPURTZ_TYPE, level: 1 },
+    ];
+    expect(cannonSlots([1, 1], yard)).toEqual([
+      { slot: 0, tier: 1, building: { id: 5, level: 5 } },
+      { slot: 1, tier: 1, building: { id: 9, level: 2 } },
+    ]);
+    expect(cannonSlots([2, 3], yard)).toEqual([
+      { slot: 0, tier: 2, building: { id: 7, level: 1 } },
+      { slot: 1, tier: 3, building: null },
+    ]);
+  });
+
+  it("always two cannon cards: build / 2nd-after-first; upgrade / build another; upgrade / upgrade; Black off", () => {
+    expect(cannonOffer({}, []).cards.map((card) => card.kind)).toEqual(["build", "needsFirst"]);
+    expect(cannonOffer(won(1), plainAt3).cards).toEqual([
+      { kind: "upgrade", slot: 0, from: 1, to: 2, building: { id: 5, level: 3 } },
+      { kind: "build", tier: 1, type: SPURTZ_TYPE, nth: 2 },
+    ]);
+    expect(cannonOffer(won(3), []).cards.map((card) => card.kind)).toEqual(["top", "build"]);
+    expect(cannonOffer(won(2, 1), []).cards.map((card) => card.kind)).toEqual(["upgrade", "upgrade"]);
+    expect(cannonOffer(won(3, 1), []).cards.map((card) => card.kind)).toEqual(["top", "upgrade"]);
     const black = cannonOffer(won(3, 3), [{ id: 5, type: BLACK_SPURTZ_TYPE, level: 5 }]);
+    expect(black.cards.map((card) => card.kind)).toEqual(["top", "top"]);
     expect(crystalOnly(black)).toBe(true);
-    expect(prizeCards(cannonOffer(won(1), plainAt3), 0).map((card) => card.prize)).toEqual(["cannon", "upgrade", "crystal"]);
-    expect(prizeCards(cannonOffer({}, []), 0).map((card) => card.prize)).toEqual(["cannon", "crystal"]);
-    expect(prizeCards(cannonOffer(won(2, 1), []), 0).map((card) => card.prize)).toEqual(["upgrade", "crystal"]);
+    expect(prizeCards(black, 0).map((card) => [card.label, card.disabled])).toEqual([
+      ["Cannon 1", true],
+      ["Cannon 2", true],
+      ["Crystal", false],
+    ]);
   });
 });
 
 describe("the pick pop-up", () => {
-  it("A: three cards, each takes its prize at once", async () => {
-    const { container, onPick } = open("A");
-    expect(container.querySelectorAll(".clear-pick__card")).toHaveLength(3);
-    expect(container.querySelector(".clear-pick--three")).not.toBeNull();
+  it("three cards; nothing claimed until one is chosen; Claim names no prize", async () => {
+    const { container, onPick } = open();
+    expect(tiles(container)).toHaveLength(3);
     expect(container.textContent).toContain("Brukkarg War cleared");
-    expect(container.textContent).toContain("+1 Spurtz");
-    expect(container.textContent).toContain("Free Lv 1 · 2 of 2");
-    expect(container.textContent).toContain("Lv 3 · same spot");
-    buttonNamed(container, "Upgrade").click();
+    const claim = buttonNamed(container, "Claim");
+    expect(claim.disabled).toBe(true);
+    // Cannon 1: plain Lv 3 -> Gold, in place.
+    expect(tiles(container)[0]!.textContent).toContain("Plain · Lv 3");
+    tiles(container)[0]!.click();
+    expect(container.querySelector(".clear-pick__readout")!.textContent).toContain("turns Gold where it stands");
+    expect(claim.textContent).toBe("Claim");
+    claim.click();
     await vi.waitFor(() => expect(container.textContent).toContain("kept its spot"));
-    expect(onPick).toHaveBeenCalledWith("upgrade");
+    expect(onPick).toHaveBeenCalledWith("upgrade", { slot: 0, cannon: 5 });
   });
 
-  it("B: nothing taken until a tile is chosen; Take then takes it", async () => {
-    const { container, onPick } = open("B");
-    const take = buttonNamed(container, "Pick one");
-    expect(take.disabled).toBe(true);
-    container.querySelector<HTMLButtonElement>(".clear-pick__tile--cannon")!.click();
-    expect(take.textContent).toBe("Build another");
-    expect(container.querySelector(".clear-pick__readout")!.textContent).toContain("A second cannon");
-    container.querySelector<HTMLButtonElement>(".clear-pick__tile--crystal")!.click();
-    expect(take.textContent).toBe("Take crystal");
-    expect(container.querySelector(".clear-pick__readout")!.textContent).toContain("Held 2 → 3");
-    take.click();
-    await vi.waitFor(() => expect(container.textContent).toContain("You hold 3."));
-    expect(onPick).toHaveBeenCalledWith("crystal");
-    expect(buttonNamed(container, "Spend now")).toBeTruthy();
-  });
-
-  it("C: one row a prize, the tier's jump, plain to Gold", () => {
-    const { container } = open("C");
-    expect(container.querySelectorAll(".clear-pick__row")).toHaveLength(3);
-    expect(container.querySelectorAll(".clear-pick__row--upgrade img")).toHaveLength(2);
-    expect(container.textContent).toContain("Held: 2 → 3");
-  });
-
-  it("two Black: the crystal alone, one button", () => {
-    const { container } = open("B", { offer: cannonOffer(won(3, 3), []) });
-    expect(container.querySelector(".clear-pick__tile")).toBeNull();
-    expect(container.textContent).toContain("every clear gives a crystal");
-    expect(buttonNamed(container, "Take crystal")).toBeTruthy();
-  });
-
-  it("a cannon to build: Build now; more waiting: Next prize; a refusal shows and the buttons come back", async () => {
-    const onNext = vi.fn();
+  it("build another, then Build now; the crystal, then Spend now", async () => {
     const onBuild = vi.fn();
-    const { container } = open("A", { offer: cannonOffer({}, []), waiting: 2, onNext, onBuild });
-    expect(container.textContent).toContain("1 of 2");
-    expect(container.querySelector(".clear-pick--two")).not.toBeNull();
-    buttonNamed(container, "Get cannon").click();
-    await vi.waitFor(() => expect(buttonNamed(container, "Build now")).toBeTruthy());
-    expect(buttonNamed(container, "Next prize (1)")).toBeTruthy();
-    buttonNamed(container, "Build now").click();
+    const first = open({ onBuild, waiting: 2, onNext: vi.fn() });
+    expect(first.container.textContent).toContain("1 of 2");
+    tiles(first.container)[1]!.click();
+    buttonNamed(first.container, "Claim").click();
+    await vi.waitFor(() => expect(buttonNamed(first.container, "Build now")).toBeTruthy());
+    expect(first.onPick).toHaveBeenCalledWith("cannon", undefined);
+    expect(buttonNamed(first.container, "Next prize (1)")).toBeTruthy();
+    buttonNamed(first.container, "Build now").click();
     expect(onBuild).toHaveBeenCalledWith(SPURTZ_TYPE);
 
-    const refused = open("A", { onPick: async () => ({ ok: false, message: "That prize has been picked already." }) });
-    buttonNamed(refused.container, "Take\u00a0+1").click();
-    await vi.waitFor(() => expect(refused.container.textContent).toContain("picked already"));
-    expect(buttonNamed(refused.container, "Take\u00a0+1").disabled).toBe(false);
+    const second = open();
+    tiles(second.container)[2]!.click();
+    buttonNamed(second.container, "Claim").click();
+    await vi.waitFor(() => expect(second.container.textContent).toContain("You hold 3."));
+    expect(second.onPick).toHaveBeenCalledWith("crystal", undefined);
+  });
+
+  it("no cannon: the 2nd cannon's card shows but cannot be chosen; two Black: only the crystal", () => {
+    const none = open({ offer: cannonOffer({}, []) });
+    expect(tiles(none.container)[1]!.disabled).toBe(true);
+    expect(tiles(none.container)[1]!.textContent).toContain("After the first");
+    const black = open({ offer: cannonOffer(won(3, 3), []) });
+    expect(tiles(black.container).map((tile) => tile.disabled)).toEqual([true, true, false]);
+  });
+
+  it("a refusal shows under the cards and the cards come back", async () => {
+    const { container } = open({ onPick: async () => ({ ok: false, message: "Your yard has changed: open the prize again." }) });
+    tiles(container)[0]!.click();
+    buttonNamed(container, "Claim").click();
+    await vi.waitFor(() => expect(container.textContent).toContain("Your yard has changed"));
+    expect(tiles(container)[0]!.disabled).toBe(false);
+    expect(buttonNamed(container, "Claim").disabled).toBe(false);
   });
 });

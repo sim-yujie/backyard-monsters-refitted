@@ -52,9 +52,18 @@ export interface ClearPickReport {
   readonly clears: PlayerClears;
 }
 
-/** Refusals: 409 `cannonsFull` (two won), `cannonTop` (nothing to raise), `noClear` (picked already). */
-export const pickClearPrize = (run: string, prize: ClearPrize): Promise<YardResponse<ClearPickReport>> =>
-  post<YardResponse<ClearPickReport>>("/api/:apiVersion/bm/yard/events/clear/pick", { run, prize });
+/**
+ * Refusals: 409 `cannonsFull` (two won), `noCannon`, `staleCannon` (the yard
+ * changed since the page drew it), `cannonTop` (Black), `noClear` (picked already).
+ */
+/** Which cannon an upgrade is for: its slot (0 or 1, in the order won) and the building standing for it, if built. */
+export interface UpgradeTarget {
+  readonly slot: number;
+  readonly cannon?: number;
+}
+
+export const pickClearPrize = (run: string, prize: ClearPrize, target?: UpgradeTarget): Promise<YardResponse<ClearPickReport>> =>
+  post<YardResponse<ClearPickReport>>("/api/:apiVersion/bm/yard/events/clear/pick", { run, prize, ...target });
 
 /** The pick's key in the store's queue: one pick of a clear at a time. */
 export const clearPickKey = (run: string): string => actionKey("events", `clear-${run}`);
@@ -67,9 +76,10 @@ export const pickClearPrizeIn = async (
   store: Pick<YardStore, "run" | "mergeWrite">,
   run: string,
   prize: ClearPrize,
+  target?: UpgradeTarget,
   send: typeof pickClearPrize = pickClearPrize,
 ): Promise<YardActionResult<ClearPickReport>> => {
-  const result = await store.run({ key: clearPickKey(run), send: () => send(run, prize) });
+  const result = await store.run({ key: clearPickKey(run), send: () => send(run, prize, target) });
   if (result.ok) store.mergeWrite({ rewards: result.report.rewards });
   return result;
 };

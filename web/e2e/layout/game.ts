@@ -655,12 +655,12 @@ export const openFrostReveal = async (page: Page): Promise<boolean> => {
   return true;
 };
 
-/** A battle event clear's pick pop-up (beta 10), from the build's preview (`__clearPick`), the look in use. */
+/** A battle event clear's pick pop-up (beta 10), from the build's preview (`__clearPick`). */
 export const openClearPick = async (page: Page, state: "pick" | "crystal" = "pick"): Promise<boolean> => {
   const opened = await page.evaluate((which) => {
     const open = (globalThis as Record<string, unknown>)["__clearPick"];
     if (typeof open !== "function") return false;
-    const shut = (open as (look: undefined, state: string) => unknown)(undefined, which);
+    const shut = (open as (state: string) => unknown)(which);
     (globalThis as Record<string, unknown>)["__repeatSheetClose"] = shut;
     return typeof shut === "function";
   }, state);

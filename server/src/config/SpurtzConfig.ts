@@ -13,8 +13,8 @@ import { Reward } from "../enums/Rewards.js";
  *   Diamond), the top.
  *
  * A clear's prize may be a new cannon (while fewer than the limit are won;
- * it arrives at {@link SECOND_CANNON_TIER}), a tier up for a cannon won
- * ({@link UPGRADE_ORDER}: which one), or a crystal; once every cannon is won
+ * it arrives at {@link SECOND_CANNON_TIER}), a tier up for the cannon won the
+ * player picks (owner, 30 Nov 2026), or a crystal; once every cannon is won
  * and Black, a crystal only. A tier up turns the cannon standing in the yard
  * into the new tier's at its level and place.
  *
@@ -50,13 +50,6 @@ export const SPURTZ_CANNON_LIMIT = 2;
  * other option.
  */
 export const SECOND_CANNON_TIER: "plain" | "same" = "plain";
-
-/**
- * Which cannon a tier up goes to when two are won (owner, desk
- * event-cannon-two, 30 Nov 2026: the lower-tier one first). `"both"`, every
- * cannon below the top one tier up, was the other option.
- */
-export const UPGRADE_ORDER: "lower" | "both" = "lower";
 
 /** Whether `type` is one of the three Spurtz Cannons. */
 export const isSpurtzCannonType = (type: number): boolean => SPURTZ_TIER_TYPES.includes(type);

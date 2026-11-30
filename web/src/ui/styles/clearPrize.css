@@ -7,17 +7,9 @@
  */
 
 .clear-pick {
-  width: min(520px, calc(100vw - 32px));
+  width: min(600px, calc(100vw - 32px));
 }
 
-/* Three prizes (another cannon, a tier up, a crystal): a wider window. */
-.clear-pick--three {
-  width: min(680px, calc(100vw - 32px));
-}
-
-.clear-pick--crystal-only {
-  width: min(380px, calc(100vw - 32px));
-}
 
 .clear-pick .panel__body {
   max-height: calc(100vh - 96px);
@@ -128,50 +120,14 @@
   align-items: center;
 }
 
-/* Every card, tile and row: a sunken inset, as the Krallen Hunt's tiers. */
-.clear-pick__card,
-.clear-pick__tile,
-.clear-pick__row {
+/* Every card: a sunken inset, as the Krallen Hunt's tiers. */
+.clear-pick__tile {
   border: 1px solid var(--colour-border);
   border-radius: var(--radius-md);
   background: var(--colour-surface-sunken);
 }
 
-/* ── A: twin cards, each with its own button ── */
-
-.clear-pick__cards {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: var(--space-3);
-}
-
-.clear-pick__card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-3);
-}
-
-/* The card's button keeps its size and sits at the card's foot, level with its twin's. */
-.clear-pick__card .clear-pick__take {
-  flex: none;
-  width: 100%;
-  max-width: none;
-  min-height: 44px;
-  margin-top: auto;
-}
-
-.clear-pick__card .clear-pick__tag {
-  margin-bottom: var(--space-2);
-}
-
-.clear-pick__card--solo {
-  padding: var(--space-4) var(--space-3);
-}
-
-/* ── B: choose a tile, then Take ── */
+/* ── Three cards: choose one, then Claim ── */
 
 .clear-pick__tiles {
   display: grid;
@@ -201,6 +157,42 @@
   cursor: default;
 }
 
+/* A card that cannot be picked (a Black cannon, the 2nd before the first): shown, greyed. */
+.clear-pick__tile--off {
+  opacity: 0.55;
+  filter: grayscale(0.6);
+}
+
+.clear-pick__label {
+  color: var(--colour-text-muted);
+  font-size: var(--text-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* A tier up: the cannon now, an arrow, the cannon after. */
+.clear-pick__jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.clear-pick__tile .clear-pick__art--from {
+  width: 48px;
+  height: 48px;
+  opacity: 0.85;
+}
+
+.clear-pick__arrow {
+  color: #ffc44d;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+}
+
+.clear-pick__art--ghost {
+  opacity: 0.5;
+}
+
 .clear-pick__pips {
   display: inline-flex;
   gap: 4px;
@@ -226,76 +218,6 @@
   background: var(--colour-surface-sunken);
   color: var(--colour-text);
   font-size: var(--text-sm);
-}
-
-/* ── C: before and after rows ── */
-
-.clear-pick__rows {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.clear-pick__row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: 96px;
-  padding: var(--space-2) var(--space-3);
-  text-align: left;
-}
-
-.clear-pick__jump {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex: none;
-  min-width: 132px;
-  justify-content: center;
-}
-
-.clear-pick__row .clear-pick__art {
-  width: 72px;
-  height: 72px;
-}
-
-.clear-pick__row .clear-pick__art--from {
-  width: 52px;
-  height: 52px;
-  opacity: 0.8;
-}
-
-.clear-pick__row .clear-pick__crystal {
-  width: 64px;
-  height: 64px;
-}
-
-.clear-pick__arrow {
-  color: #ffc44d;
-  font-family: var(--font-display);
-  font-size: var(--text-xl);
-}
-
-.clear-pick__words {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.clear-pick__row .clear-pick__take {
-  flex: none;
-  min-width: 104px;
-  min-height: 44px;
-}
-
-.clear-pick__row .clear-pick__name {
-  font-size: var(--text-md);
-}
-
-.clear-pick__row .clear-pick__tag {
-  white-space: nowrap;
 }
 
 /* ── The Events page's strip: a prize waiting ── */
@@ -370,9 +292,7 @@
 
 /* ── Classic: parchment insets, brown ink, Flash's buttons ── */
 
-:root[data-skin="flash"] .clear-pick__card,
 :root[data-skin="flash"] .clear-pick__tile,
-:root[data-skin="flash"] .clear-pick__row,
 :root[data-skin="flash"] .clear-pick__readout {
   border-color: #c88a14;
   background: #fff2c2;
@@ -385,6 +305,7 @@
 }
 
 :root[data-skin="flash"] .clear-pick__tag,
+:root[data-skin="flash"] .clear-pick__label,
 :root[data-skin="flash"] .clear-pick__event,
 :root[data-skin="flash"] .clear-pick__note,
 :root[data-skin="flash"] .events-clear-strip__sub {
@@ -414,94 +335,39 @@
   background: linear-gradient(90deg, #ffe7a3, #fff2c2 60%);
 }
 
-/* ── A phone upright: cards stack into rows; tiles stay side by side ── */
+/* ── A phone upright: the three cards stay side by side, smaller ── */
 
 @media (max-width: 620px) {
-  .clear-pick__cards {
-    grid-auto-flow: row;
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  /* Three tiles side by side on a phone: smaller pictures and words. */
-  .clear-pick--three .clear-pick__tiles {
+  .clear-pick__tiles {
     gap: var(--space-2);
   }
 
-  .clear-pick--three .clear-pick__tile {
-    min-height: 136px;
-    padding: var(--space-2) 4px;
-  }
-
-  .clear-pick--three .clear-pick__tile .clear-pick__art,
-  .clear-pick--three .clear-pick__tile .clear-pick__crystal {
-    width: 60px;
-    height: 60px;
-  }
-
-  .clear-pick--three .clear-pick__tile .clear-pick__name {
-    font-size: var(--text-md);
-  }
-
-  .clear-pick__card:not(.clear-pick__card--solo) {
-    display: grid;
-    grid-template-columns: 48px minmax(0, 1fr) auto;
-    grid-template-rows: auto auto;
-    column-gap: var(--space-2);
-    align-items: center;
-    padding: var(--space-2);
-    text-align: left;
-  }
-
-  .clear-pick__card:not(.clear-pick__card--solo) > .clear-pick__art,
-  .clear-pick__card:not(.clear-pick__card--solo) > .clear-pick__crystal {
-    grid-row: 1 / 3;
-    width: 48px;
-    height: 48px;
-  }
-
-  .clear-pick__card:not(.clear-pick__card--solo) > .clear-pick__name {
-    grid-column: 2;
-    align-self: end;
-    font-size: var(--text-md);
-  }
-
-  .clear-pick__card:not(.clear-pick__card--solo) > .clear-pick__tag {
-    grid-column: 2;
-    align-self: start;
-  }
-
-  /* A card's button keeps the row's words readable: two short lines at most. */
-  .clear-pick__card:not(.clear-pick__card--solo) .clear-pick__take {
-    grid-column: 3;
-    grid-row: 1 / 3;
-    width: 96px;
-    min-width: 0;
-    margin-top: 0;
-    padding-inline: var(--space-2);
-    line-height: 1.1;
-    white-space: normal;
-  }
-
   .clear-pick__tile {
-    min-height: 152px;
+    min-height: 0;
+    padding: var(--space-2) 4px;
   }
 
   .clear-pick__tile .clear-pick__art,
   .clear-pick__tile .clear-pick__crystal {
-    width: 76px;
-    height: 76px;
+    width: 56px;
+    height: 56px;
   }
 
-  .clear-pick__row {
-    flex-wrap: wrap;
+  .clear-pick__tile .clear-pick__art--from {
+    width: 32px;
+    height: 32px;
   }
 
-  .clear-pick__jump {
-    min-width: 0;
+  .clear-pick__arrow {
+    font-size: var(--text-sm);
   }
 
-  .clear-pick__row .clear-pick__take {
-    flex: 1 1 100%;
+  .clear-pick__tile .clear-pick__name {
+    font-size: var(--text-md);
+  }
+
+  .clear-pick__tag {
+    font-size: var(--text-xs);
   }
 
   .clear-pick__actions .btn {
@@ -509,21 +375,9 @@
     flex: 1 1 0;
   }
 
-  /* Later stays small; the go button keeps its words on one line. */
+  /* Later stays small; Claim takes the rest. */
   .clear-pick__actions .clear-pick__later {
     flex: 0 0 96px;
-  }
-
-  .clear-pick__take {
-    white-space: nowrap;
-  }
-
-  .clear-pick__tag {
-    font-size: var(--text-xs);
-  }
-
-  .clear-pick__card:not(.clear-pick__card--solo) > .clear-pick__tag {
-    white-space: nowrap;
   }
 
   .events-clear-strip__sub {
@@ -538,10 +392,20 @@
     gap: var(--space-2);
   }
 
-  .clear-pick__art,
-  .clear-pick__crystal {
-    width: 52px;
-    height: 52px;
+  .clear-pick__tile {
+    min-height: 0;
+    padding: var(--space-1) var(--space-2);
+  }
+
+  .clear-pick__tile .clear-pick__art,
+  .clear-pick__tile .clear-pick__crystal {
+    width: 48px;
+    height: 48px;
+  }
+
+  .clear-pick__tile .clear-pick__art--from {
+    width: 30px;
+    height: 30px;
   }
 
   .clear-pick__art--big,
@@ -554,60 +418,9 @@
     font-size: var(--text-md);
   }
 
-  .clear-pick__card {
-    padding: var(--space-2);
-  }
-
-  .clear-pick__card .clear-pick__tag {
-    margin-bottom: var(--space-1);
-  }
-
-  .clear-pick__tile {
-    min-height: 0;
-    padding: var(--space-1) var(--space-2);
-  }
-
   .clear-pick__readout {
     min-height: 0;
     padding: var(--space-1) var(--space-2);
-  }
-
-  /* Rows: the picture, the words and the button on one line, no taller than the button. */
-  .clear-pick__rows {
-    gap: var(--space-1);
-  }
-
-  .clear-pick__row {
-    min-height: 0;
-    padding: 2px var(--space-2);
-  }
-
-  .clear-pick__jump {
-    min-width: 104px;
-  }
-
-  .clear-pick__row .clear-pick__art,
-  .clear-pick__row .clear-pick__crystal {
-    width: 44px;
-    height: 44px;
-  }
-
-  .clear-pick__row .clear-pick__art--from {
-    width: 34px;
-    height: 34px;
-  }
-
-  /* Two Black: the crystal beside its words. */
-  .clear-pick__card--solo {
-    display: grid;
-    grid-template-columns: 52px minmax(0, 1fr);
-    column-gap: var(--space-2);
-    align-items: center;
-    text-align: left;
-  }
-
-  .clear-pick__card--solo > .clear-pick__crystal {
-    grid-row: 1 / 4;
   }
 
   .clear-pick__actions .btn {
