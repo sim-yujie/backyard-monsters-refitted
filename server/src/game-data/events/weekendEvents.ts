@@ -1,3 +1,5 @@
+import type { WeekendRun } from "../../services/events/weekendSchedule.js";
+
 /**
  * Weekend events (beta 7, owner grill item 26): one small boost each
  * weekend, rotating on its own, Saturday 00:00 to Sunday 23:59 server time.
@@ -83,6 +85,13 @@ export interface WeekendSettings {
   readonly overrides: Readonly<Record<string, WeekendOverride>>;
   /** Switched on by hand now, whatever the day; null when not. */
   readonly forced: ForcedWeekendEvent | null;
+  /**
+   * The weekend runs from the stored events schedule
+   * (`services/events/eventSchedule/`), oldest first: when set, the weekend
+   * code reads these instead of working them out from the rotation, the
+   * overrides and the length (`weekendSchedule.ts`). `forced` still comes first.
+   */
+  readonly runs?: readonly WeekendRun[];
 }
 
 /**
@@ -117,3 +126,11 @@ export const WEEKEND_LIMITS = {
   /** Overrides kept: older weekends than this many days ago are dropped on save. */
   keepOverrideDays: 28,
 } as const;
+
+/**
+ * What a weekend event's daily check-in pays by default (owner, 13 Nov 2026:
+ * "Check in on the event itself to receive 50 glimmer each day";
+ * `services/events/weekendCoins.ts`). The pre-fill of the stored schedule's
+ * weekend rules (`services/events/eventSchedule/`): each run pays its own.
+ */
+export const WEEKEND_CHECKIN_COINS = 50;

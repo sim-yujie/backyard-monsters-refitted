@@ -41,6 +41,8 @@ export interface WeekendRun {
   readonly announceAt: number;
   /** Switched on by hand from the dashboard. */
   readonly forced: boolean;
+  /** What a daily check-in pays during it (the stored schedule's); `WEEKEND_CHECKIN_COINS` when absent. */
+  readonly checkinCoins?: number;
 }
 
 /** What is on now and what comes next. */
@@ -137,16 +139,33 @@ const forcedRun = (settings: WeekendSettings, now: number): WeekendRun | null =>
 /** How many weekends ahead {@link weekendState} looks for the next event. */
 const LOOK_AHEAD_WEEKS = 8;
 
+/**
+ * The stored schedule's run on at `t` (`settings.runs`): one by hand first, as
+ * the old forced run was, then the weekend's.
+ */
+const scheduledActiveRun = (runs: readonly WeekendRun[], t: number): WeekendRun | null =>
+  runs.find((run) => run.forced && run.startsAt <= t && t < run.endsAt) ??
+  runs.find((run) => !run.forced && run.startsAt <= t && t < run.endsAt) ??
+  null;
+
 /** The run on at `t` (a forced one first), or null. */
 export const activeRun = (settings: WeekendSettings, t: number): WeekendRun | null => {
   const forced = forcedRun(settings, t);
   if (forced) return forced;
+  if (settings.runs) return settings.enabled ? scheduledActiveRun(settings.runs, t) : null;
   const current = weekendRun(settings, weekendDayAt(settings, t));
   return current && current.startsAt <= t && t < current.endsAt ? current : null;
 };
 
 /** What is on at `now`, and the next scheduled event. */
 export const weekendState = (settings: WeekendSettings, now: number): WeekendState => {
+  if (settings.runs) {
+    const horizon = now + (LOOK_AHEAD_WEEKS + 1) * 7 * DAY;
+    const next = settings.enabled
+      ? (settings.runs.find((run) => !run.forced && run.startsAt > now && run.startsAt <= horizon) ?? null)
+      : null;
+    return { active: activeRun(settings, now), next };
+  }
   const day = weekendDayAt(settings, now);
 
   let next: WeekendRun | null = null;

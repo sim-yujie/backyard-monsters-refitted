@@ -1,5 +1,6 @@
 import { yardEventByKey, YARD_EVENTS, type YardEventDefinition } from "../../../game-data/events/yardEvents.js";
 import type { YardEventKey } from "../../../game-data/tribes/events/index.js";
+import { yardEventWithNumbers } from "../eventSchedule/scheduleGame.js";
 import { runId, setWaveRuns, waveRuns, type WaveRun } from "../waves/waveRuns.js";
 
 /**
@@ -43,7 +44,18 @@ export const liveYardEventRun = (
 ): { run: YardEventRun; event: YardEventDefinition; id: string } | null => {
   const run = yardEventRuns(list).find((one) => one.startsAt <= now && now < one.endsAt);
   const event = run ? yardEventByKey(run.event) : null;
-  return run && event ? { run, event, id: yardRunId(run) } : null;
+  return run && event ? { run, event: yardEventWithNumbers(event, run.numbers), id: yardRunId(run) } : null;
+};
+
+/**
+ * Event `key` as run `id` pays it: the run's own yard prizes (the stored
+ * schedule's numbers), or the code's when the run is not in the schedule.
+ */
+export const yardEventForRun = (key: YardEventKey, id: string, list: readonly WaveRun[] = waveRuns()): YardEventDefinition | null => {
+  const event = yardEventByKey(key);
+  if (!event) return null;
+  const run = yardEventRuns(list).find((one) => one.event === key && yardRunId(one) === id);
+  return yardEventWithNumbers(event, run?.numbers);
 };
 
 /**

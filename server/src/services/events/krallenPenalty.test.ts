@@ -42,7 +42,7 @@ const settle = (store: ReturnType<typeof memoryProgressStore>, save: PenaltySave
 
 describe("the hunt's minimum", () => {
   test("half the goal by her level when the hunt began; none without her", () => {
-    expect([0, 1, 2, 3, 4, 5].map(krallenHuntMinimum)).toEqual([0, 45e6, 75e6, 125e6, 150e6, 150e6]);
+    expect([0, 1, 2, 3, 4, 5].map((level) => krallenHuntMinimum(level))).toEqual([0, 45e6, 75e6, 125e6, 150e6, 150e6]);
   });
 });
 
