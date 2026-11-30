@@ -143,7 +143,8 @@ export const championNature = (monsterId: string, level: number): string => {
     case DRULL_ID:
       return "Walks · melee · fast · can't hit fliers";
     case KORATH_ID:
-      return "Walks · melee · quake · fireball";
+      // No abilities yet, so no quake or fireball (owner, 29 Nov 2026, patch 9.3).
+      return "Walks · melee";
     case FOMOR_ID:
       return `${level >= 3 ? "Flies" : "Walks"} · ranged · backs hurt monsters`;
     case KRALLEN_ID:

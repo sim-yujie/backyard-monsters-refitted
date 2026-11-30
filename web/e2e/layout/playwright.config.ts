@@ -6,7 +6,8 @@ import { assertSafeSettings, settings } from "./settings";
 /**
  * The layout check (owner, 15 Nov 2026): every window opened in Safari's
  * engine (Playwright WebKit) on phones, iPads and desktops, failing when a
- * window is cut off or its list is empty. The rules it enforces are in
+ * window is cut off or its list is empty. One file, android.spec.ts, runs in
+ * Chromium instead: the yard card's buttons must take Android Chrome's taps. The rules it enforces are in
  * .claude/skills/layout-rules/SKILL.md; the screens are in profiles.ts.
  *
  * It starts its own game server (bun, ../server) and its own built web page
@@ -18,11 +19,12 @@ import { assertSafeSettings, settings } from "./settings";
  *   1. once: a database for it, from nothing
  *        docker exec bymr-database createdb -U postgres bym_layout
  *        cd server && DB_NAME=bym_layout bun run db:init
- *   2. once per Playwright version: cd web && npx playwright install webkit
+ *   2. once per Playwright version: cd web && npx playwright install webkit chromium
  *   3. each run:
  *        cd web && LAYOUT_DB_NAME=bym_layout npm run test:layout
  *      (on the WSL PC prefix PATH="$HOME/.bun/bin:$PATH" NODE_OPTIONS=--no-webstorage)
- *   Narrow it with LAYOUT_PROFILES=ipad-side-bars,phone-side; LAYOUT_SHOTS=all
+ *   Narrow it with LAYOUT_PROFILES=ipad-side-bars,phone-side (or one engine:
+ *   -- --project webkit, -- --project android-chromium); LAYOUT_SHOTS=all
  *   keeps a picture of every case, LAYOUT_IGNORE_KNOWN=1 also runs the cases
  *   in knownFailures.ts (to see a fix branch cure them). Results: e2e/layout/report/index.html
  *   (npx playwright show-report e2e/layout/report).
@@ -66,7 +68,15 @@ export default defineConfig({
     // No sound from test browsers (owner, 15 Nov 2026): point WebKit at a sound server that does not exist.
     launchOptions: { env: { ...process.env, PULSE_SERVER: "unix:/nonexistent/no-sound" } },
   },
-  projects: [{ name: "webkit", use: { browserName: "webkit" } }],
+  projects: [
+    { name: "webkit", use: { browserName: "webkit" }, testIgnore: /android\.spec\.ts$/ },
+    // Android Chrome's taps on the yard card (live bug, 29 Nov 2026): only android.spec.ts, in Chromium, muted.
+    {
+      name: "android-chromium",
+      testMatch: /android\.spec\.ts$/,
+      use: { browserName: "chromium", launchOptions: { args: ["--mute-audio"] } },
+    },
+  ],
   webServer: [
     {
       name: "game server",
