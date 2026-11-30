@@ -5,6 +5,7 @@ import {
   type BattleOptions,
   type CreepSnapshot,
 } from "./engine.js";
+import { replayAttack, type ReplayInput } from "./replay.js";
 import { TICKS_PER_SECOND } from "./stats.js";
 import { buildEngineYard } from "./yard.js";
 
@@ -25,19 +26,20 @@ const ICHI = "C6";
 const VORG = "C16";
 const REZGHUL = "C19";
 
-const yardOf = () =>
-  buildEngineYard({
-    buildingdata: {
-      // Four level 6 Cannon Towers (ground only, so the Vorgs live) round a harvester.
-      "1": { id: 1, t: 20, l: 6, X: 0, Y: 0 },
-      "2": { id: 2, t: 20, l: 6, X: 100, Y: 0 },
-      "3": { id: 3, t: 20, l: 6, X: 0, Y: 100 },
-      "5": { id: 5, t: 20, l: 6, X: 100, Y: 100 },
-      "4": { id: 4, t: 1, l: 1, X: 150, Y: 150 },
-    },
-    buildinghealthdata: {},
-    resources: { r1: 100000, r2: 0, r3: 0, r4: 0 },
-  });
+const yardInput = {
+  buildingdata: {
+    // Four level 6 Cannon Towers (ground only, so the Vorgs live) round a harvester.
+    "1": { id: 1, t: 20, l: 6, X: 0, Y: 0 },
+    "2": { id: 2, t: 20, l: 6, X: 100, Y: 0 },
+    "3": { id: 3, t: 20, l: 6, X: 0, Y: 100 },
+    "5": { id: 5, t: 20, l: 6, X: 100, Y: 100 },
+    "4": { id: 4, t: 1, l: 1, X: 150, Y: 150 },
+  },
+  buildinghealthdata: {},
+  resources: { r1: 100000, r2: 0, r3: 0, r4: 0 },
+};
+
+const yardOf = () => buildEngineYard(yardInput);
 
 interface Run {
   /** Every zombie as it first showed. */
@@ -142,5 +144,33 @@ describe("an attack started under older rules replays with the fraction, as foug
       expect(zombie.maxHp).toBe(2800 * 1.1);
       expect(zombie.hp).toBe(2800 * 1.1);
     }
+  });
+});
+
+describe("the replay passes the rule on (`ReplayInput.wholeZombieHealth`)", () => {
+  const input: ReplayInput = {
+    ...yardInput,
+    log: {
+      v: 1,
+      seed: 2,
+      events: [
+        {
+          kind: "fling",
+          t: 0,
+          x: 150,
+          y: 150,
+          r: 0,
+          monsters: { [ICHI]: 8, [VORG]: 6, [REZGHUL]: 1 },
+        },
+      ],
+    },
+    levels: { [ICHI]: 6, [VORG]: 4, [REZGHUL]: 2 },
+  };
+
+  it("false replays the rules before 9.4; absent or true, these", () => {
+    const now = replayAttack(input);
+    const old = replayAttack({ ...input, wholeZombieHealth: false });
+    expect(replayAttack({ ...input, wholeZombieHealth: true })).toEqual(now);
+    expect(old).not.toEqual(now);
   });
 });
