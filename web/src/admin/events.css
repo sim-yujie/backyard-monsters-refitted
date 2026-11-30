@@ -403,3 +403,6 @@ p.ev-swap-pick { margin-top: -2px; }
 @media (max-width: 719px) {
   .ev-nparts { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
 }
+
+/* ---------- neon round 3 ---------- */
+.ev-schedule .ev-more { width: 100%; border-radius: 0; border-top: 1px solid var(--line); }

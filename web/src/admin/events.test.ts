@@ -75,14 +75,14 @@ describe("the page", () => {
     const v = view();
     await v.refresh();
     expect(v.element.querySelectorAll(".ev-live-card")).toHaveLength(4);
-    expect([...v.element.querySelectorAll(".ev-group-h")].map((g) => g.textContent)).toEqual([
-      "This week",
-      "Next week",
-      "Later in December",
-      "January 2027",
-      "October 2027",
-      "November 2027",
-    ]);
+    const groups = () => [...v.element.querySelectorAll(".ev-group-h")].map((g) => g.textContent);
+    // The next 12 weeks first; later runs fold away behind one button.
+    expect(groups()).toEqual(["This week", "Next week", "Later in December", "January 2027"]);
+    expect(v.element.querySelectorAll(".ev-row")).toHaveLength(13);
+    const more = v.element.querySelector<HTMLButtonElement>(".ev-more")!;
+    expect(more.textContent).toBe("Show 2 later runs, to Nov 2027");
+    more.click();
+    expect(groups()).toEqual(["This week", "Next week", "Later in December", "January 2027", "October 2027", "November 2027"]);
     expect(v.element.querySelectorAll(".ev-row")).toHaveLength(15);
     const text = v.element.textContent ?? "";
     expect(text).toContain("Running, ends Tue 1 Dec, 08:00.");

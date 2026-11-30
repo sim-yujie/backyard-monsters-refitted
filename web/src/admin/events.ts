@@ -68,6 +68,9 @@ import {
  * - Monster Madness's goal is each player's OWN goal: never "shared".
  */
 
+/** Coming up shows this many days at first; later runs fold away. */
+const FOLD_DAYS = 84;
+
 export interface EventsCalls {
   fetchSchedule: () => Promise<ScheduleView>;
   fetchRun: (ref: string) => Promise<RunDetail>;
@@ -149,6 +152,8 @@ export class EventsView {
   private schedule: ScheduleView | null = null;
   private loadError: string | null = null;
   private sheet: Sheet | null = null;
+  /** Whether Coming up shows the runs after the next 12 weeks. */
+  private showLater = false;
   private sheetRoot: HTMLElement | null = null;
   private check: CheckState | null = null;
   private checkTimer = 0;
@@ -278,7 +283,11 @@ export class EventsView {
       return;
     }
     this.headButton.disabled = this.readOnly;
-    const groups = groupUpcoming(s.upcoming, s.now);
+    // The next 12 weeks first (as far as weekend boosts are listed); later runs fold away (neon r3).
+    const fold = s.now + FOLD_DAYS * DAY;
+    const near = s.upcoming.filter((r) => r.startsAt < fold);
+    const later = s.upcoming.filter((r) => r.startsAt >= fold);
+    const groups = groupUpcoming(this.showLater ? s.upcoming : near, s.now);
     const all = this.allRuns();
     replace(
       this.element,
@@ -307,7 +316,23 @@ export class EventsView {
             ...(groups.length
               ? groups.flatMap(([label, runs]) => [h("h3", { class: "ev-group-h" }, label), ...runs.map((run) => this.row(run, all))])
               : [h("p", { class: "ev-empty" }, "Nothing is scheduled. Press Schedule event to add one.")]),
+            later.length
+              ? h(
+                  "button",
+                  {
+                    class: "button quiet ev-more",
+                    attrs: { type: "button", "aria-expanded": String(this.showLater) },
+                    onClick: () => {
+                      this.showLater = !this.showLater;
+                      this.render();
+                    },
+                  },
+                  icon(this.showLater ? "up" : "down", 16),
+                  this.showLater ? "Show only the next 12 weeks" : `Show ${later.length} later ${later.length === 1 ? "run" : "runs"}, to ${fmt.dayY(later[later.length - 1]!.startsAt).replace(/^\S+ \d+ /, "")}`,
+                )
+              : null,
           ),
+          h("p", { class: "ev-muted ev-hint" }, `Weekend boosts are listed for the next ${s.limits.weekendRows} weekends; they keep taking turns after that.`),
         ),
         h("aside", {}, ...this.notScheduledCard(), ...this.weekendCard()),
       ),
@@ -1383,7 +1408,27 @@ export class EventsView {
         ),
       ),
       body,
-      this.foot(reason, this.closeButton(), primary),
+      this.foot(
+        reason,
+        change
+          ? h(
+              "button",
+              {
+                class: "button quiet",
+                attrs: { type: "button" },
+                onClick: () => {
+                  s.choice = was;
+                  s.boost = run.weekend?.boost ?? rot;
+                  this.check = null;
+                  this.renderSheet();
+                },
+              },
+              "Discard",
+              h("span", { class: "ev-wide-only" }, " change"),
+            )
+          : this.closeButton(),
+        primary,
+      ),
       "ev-edit",
     ];
   }
