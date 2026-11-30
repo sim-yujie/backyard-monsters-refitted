@@ -74,6 +74,26 @@ describe("fightRaid", () => {
     expect(untouched.harvesterLoss).toEqual({});
   });
 
+  test("a yard left holding exactly 90% has a share of exactly 0.9, a good defence (B10-09)", () => {
+    // The sandbox without one 500 hp harvester: its counted health is
+    // 3,043,350, and a tenth of it gone off the Town Hall leaves exactly 90%,
+    // which `1 - damage / 100` read as 0.8999999999999999.
+    const { "1": _dropped, ...buildingdata } = BUILDINGDATA;
+    const hall = Object.values(buildingdata).find((building) => Number(building.t) === 14)!;
+    const untouched = fightRaid({ buildingdata, resources: SANDBOX.resources, log: { v: 1, seed: 1, events: [] } });
+    expect(untouched.healthShare).toBe(1);
+
+    const held = fightRaid({
+      buildingdata,
+      buildinghealthdata: { [String(hall.id)]: 600_000 - 304_335 },
+      resources: SANDBOX.resources,
+      log: { v: 1, seed: 1, events: [] },
+    });
+    expect(held.damage).toBeCloseTo(10, 9);
+    // The landing's good-defence line (`GOOD_DEFENCE_SHARE`, 0.9) is met.
+    expect(held.healthShare).toBe(0.9);
+  });
+
   test("the fight's length is its ticks at 80 a second", () => {
     expect(fightSecondsOf({ ticks: 800 })).toBe(10);
     for (const { outcome } of fights) expect(fightSecondsOf(outcome)).toBeLessThanOrEqual(600);

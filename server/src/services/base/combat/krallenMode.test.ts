@@ -188,6 +188,12 @@ describe("an attack started under older rules replays exactly as it was fought",
     expect(input.wholeHealth).toBe(true);
   });
 
+  test("an attack started on 9.1 or 9.2, landed after patch 9.3, keeps both too", () => {
+    const input = inputOf(sent, sessionOf("90eed38ba0369a60"));
+    expect(input.flashKrallen).toBe(true);
+    expect(input.wholeHealth).toBe(true);
+  });
+
   test(
     "an old attack's Krallen in Hybrid, with no weights, still fights by the rules before",
     () => {

@@ -3,6 +3,7 @@ import {
   openAchievements,
   openBaiterPreview,
   openFriendsScreen,
+  openGraphicsStopped,
   openMoveTray,
   openRepeatResult,
   openRepeatSheet,
@@ -313,6 +314,19 @@ export const WINDOWS: readonly WindowCase[] = [
     tabs: false,
     inSight: ".yard-card__foot button",
     open: openYardCard,
+  },
+  {
+    // "Graphics stopped" (patch 9.3): the graphics were lost and not back, the
+    // screen is blank. Title and Reload in sight at every size; no close (it
+    // goes by itself when the graphics come back).
+    id: "graphics-stopped",
+    label: "Graphics stopped",
+    panel: ".graphics-stopped__panel",
+    items: null,
+    tabs: false,
+    closeButton: null,
+    inSight: ".graphics-stopped__reload",
+    open: openGraphicsStopped,
   },
 ];
 

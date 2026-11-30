@@ -6,7 +6,10 @@ import { createBattle } from "./engine.js";
 import {
   CHAMPION_HABITS,
   FOMOR_JUDGE,
+  flungMind,
   flungStance,
+  frozenHabits,
+  HABITS_VERSION,
   HABIT_CAP,
   HYBRID_HABIT_CAP,
   habitCap,
@@ -14,6 +17,7 @@ import {
   habitsOf,
   hasHabits,
   hasMode,
+  habitLearningOf,
   learnHabits,
   type HabitBook,
   type HabitStats,
@@ -58,6 +62,8 @@ interface Fight {
   readonly army?: { readonly x: number; readonly y: number; readonly monsters: Record<string, number> };
   /** Frames between the army and the champion. */
   readonly wait?: number;
+  /** The `hv` stamped with the habits; today's {@link HABITS_VERSION} when absent. */
+  readonly hv?: number;
 }
 
 /** The buildings a champion walks to in turn, the first four. */
@@ -79,7 +85,7 @@ const picks = (buildings: CombatBuildingDataMap, fight: Fight): number[] => {
       l: fight.level ?? 1,
       ...(fight.power ? { pl: fight.power } : {}),
       s: fight.stance,
-      ...(fight.habits ? { hv: 1, h: fight.habits } : {}),
+      ...(fight.habits ? { hv: fight.hv ?? HABITS_VERSION, h: fight.habits } : {}),
       ...(fight.hp ? { hp: fight.hp } : {}),
     },
   });
@@ -119,6 +125,63 @@ describe("the per-champion habit table", () => {
         for (const habit of habits) expect(HABIT_KEYS).toContain(habit);
       }
     }
+  });
+
+  it("gives Korath guard, near and careful in place of his quake (patch 9.3)", () => {
+    expect(HABITS_VERSION).toBe(2);
+    expect(habitsOf(KORATH_ID, "offensive")).toEqual(["guard", "gun", "aerial"]);
+    expect(habitsOf(KORATH_ID, "defensive")).toEqual(["guard", "near"]);
+    expect(habitsOf(KORATH_ID, "hybrid")).toEqual(["tower", "loot", "hall", "careful"]);
+    // A log stamped hv 1 reads his old row; every other champion's row is unchanged.
+    expect(habitsOf(KORATH_ID, "offensive", 1)).toEqual(["quake", "gun", "aerial"]);
+    expect(habitsOf(KORATH_ID, "defensive", 1)).toEqual(["guard", "quake"]);
+    expect(habitsOf(KORATH_ID, "hybrid", 1)).toEqual(["tower", "loot", "hall", "quake"]);
+    for (const id of [GORGO_ID, DRULL_ID, FOMOR_ID]) {
+      for (const stance of CHAMPION_STANCES) expect(habitsOf(id, stance, 1)).toEqual(habitsOf(id, stance));
+    }
+    // A version these rules do not know reads today's rows.
+    expect(habitsOf(KORATH_ID, "offensive", 99)).toEqual(habitsOf(KORATH_ID, "offensive"));
+  });
+
+  it("keeps a frozen book's version from launch to the log (patch 9.3)", () => {
+    // A session frozen before the change lands as it was fought.
+    const old = { v: 1, off: { quake: 100, gun: 100 }, hyb: { quake: 150, hall: 75 } };
+    expect(frozenHabits(old, KORATH_ID)).toEqual(old);
+    expect(flungMind(old, KORATH, "offensive")).toEqual({ hv: 1, h: { quake: 100, gun: 100 } });
+    expect(flungMind(old, KORATH, "hybrid")).toEqual({ hv: 1, h: { quake: 150, hall: 75 } });
+    // A save's book freezes at today's version, by today's row.
+    const book = { off: { quake: 100, guard: 100 }, def: { near: 100 }, hyb: { careful: 150 } };
+    expect(frozenHabits(book, KORATH_ID)).toEqual({
+      v: HABITS_VERSION,
+      off: { guard: 100 },
+      def: { near: 100 },
+      hyb: { careful: 150 },
+    });
+    expect(flungMind(frozenHabits(book, KORATH_ID), KORATH, "defensive")).toEqual({
+      hv: HABITS_VERSION,
+      h: { near: 100 },
+    });
+  });
+
+  it("drops a stored Korath's quake evidence and keeps the rest (live shape, patch 9.3)", () => {
+    const entry = {
+      t: KORATH,
+      h: { def: { guard: 50 }, off: { gun: -50 } },
+      hl: {
+        v: 1,
+        def: { guard: { d: 1, o: 8 } },
+        hyb: { hall: { o: 1 }, loot: { o: 1 }, quake: { o: 1 }, tower: { o: 1 } },
+        off: { gun: { d: -1, o: 8 }, quake: { o: 8 }, aerial: { o: 8 } },
+      },
+    };
+    const learning = habitLearningOf(entry, KORATH_ID);
+    expect(learning.def).toEqual({ guard: { d: 1, o: 8 } });
+    expect(learning.hyb).toEqual({ hall: { o: 1 }, loot: { o: 1 }, tower: { o: 1 } });
+    expect(learning.off).toEqual({ gun: { d: -1, o: 8 }, aerial: { o: 8 } });
+    // The new habits start Unproven, with no evidence.
+    expect(learning.off?.guard).toBeUndefined();
+    expect(learning.def?.near).toBeUndefined();
+    expect(learning.hyb?.careful).toBeUndefined();
   });
 
   it("never gives a champion a habit outside its row", () => {
@@ -253,7 +316,7 @@ describe("each habit in battle: on, it changes the pick; asleep, it changes noth
     sameAsNone(yard, { stance: "offensive", habits: { guard: 100 }, wait: 200 });
   });
 
-  it("quakes the crowd (Korath, hybrid), once he has his quake", () => {
+  it("quakes the crowd (Korath, hybrid, a log stamped hv 1), once he has his quake", () => {
     const yard = {
       "1": harvester(1, 200, 200),
       "2": harvester(2, -300, -300),
@@ -261,11 +324,34 @@ describe("each habit in battle: on, it changes the pick; asleep, it changes noth
       "4": harvester(4, -300, -390),
       "5": harvester(5, -390, -390),
     };
-    const korath = { t: KORATH, power: 3 } as const;
+    const korath = { t: KORATH, power: 3, hv: 1 } as const;
     expect(first(yard, { ...korath, level: 5, stance: "hybrid", habits: null })).toBe(1);
     expect(first(yard, { ...korath, level: 5, stance: "hybrid", habits: { quake: 150 } })).toBe(2);
     // Level 4, no quake yet: asleep.
     sameAsNone(yard, { ...korath, level: 4, stance: "hybrid", habits: { quake: 150 } });
+    // Stamped today (patch 9.3), quake is out of his row: nothing changes.
+    sameAsNone(yard, { ...korath, hv: HABITS_VERSION, level: 5, stance: "hybrid", habits: { quake: 150 } });
+  });
+
+  it("gives Korath his patch 9.3 habits, which wake without any ability", () => {
+    // Offensive: guards his monsters.
+    const towers = { "1": sniper(1, -200, -200), "2": sniper(2, 180, 180) };
+    const army = { x: 330, y: 330, monsters: { C1: 10 } };
+    const korath = { t: KORATH, level: 2 } as const;
+    expect(first(towers, { ...korath, stance: "offensive", habits: null, army, wait: 200 })).toBe(1);
+    expect(first(towers, { ...korath, stance: "offensive", habits: { guard: 100 }, army, wait: 200 })).toBe(2);
+    // Defensive: stays close, so takes the near tower before the far harvester.
+    const spread = { "1": harvester(1, 40, 40), "2": sniper(2, 300, 300), "3": harvester(3, -380, -380) };
+    expect(picks(spread, { ...korath, stance: "defensive", habits: null, hp: 600 })).toEqual([1, 3, 2]);
+    expect(picks(spread, { ...korath, stance: "defensive", habits: { near: 100 }, hp: 600 })).toEqual([1, 2, 3]);
+    // Hybrid: careful when hurt.
+    const hurt = { "1": { id: 1, t: 14, l: 5, X: 250, Y: 250 }, "2": sniper(2, 400, 300, 5), "3": harvester(3, -380, -380) };
+    expect(first(hurt, { ...korath, stance: "hybrid", habits: null, hp: 1000 })).toBe(1);
+    expect(first(hurt, { ...korath, stance: "hybrid", habits: { careful: 150 }, hp: 1000 })).toBe(3);
+    // A log stamped hv 1 read them by his old row, which had neither.
+    sameAsNone(towers, { ...korath, hv: 1, stance: "offensive", habits: { guard: 100 }, army, wait: 200 });
+    sameAsNone(hurt, { ...korath, hv: 1, stance: "hybrid", habits: { careful: 150 }, hp: 1000 });
+    sameAsNone(spread, { ...korath, hv: 1, stance: "defensive", habits: { near: 100 }, hp: 600 });
   });
 
   it("careful when hurt (Drull, hybrid)", () => {

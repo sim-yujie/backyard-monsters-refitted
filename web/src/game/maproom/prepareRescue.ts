@@ -15,10 +15,15 @@
  * 8 on Medium never finished). Picking a Quality in Settings clears it (`quality.ts` setQuality), so
  * the player can try again.
  *
+ * A step below Low (patch 9.3): the same tablet's browser later lost its graphics at Low too. So a
+ * card that stalls, or whose graphics are lost, while the map is AT Low (the player's own Low or the
+ * rescue's), or {@link UNFINISHED_LIMIT} opens in a row at Low that never finished, and the map opens
+ * with its plain tiles here, without the painted look. Picking a Quality clears that too.
+ *
  * With site data blocked, or anything unreadable kept, it is off.
  */
 
-/** Where it is kept: `{"unfinished":<n>,"low":true}`. */
+/** Where it is kept: `{"unfinished":<n>,"low":true,"unfinishedLow":<n>,"plain":true}`. */
 export const PREPARE_RESCUE_KEY = "bymr.mr2PrepareRescue";
 /** Opens in a row whose loading card never finished before the map stays at Low here. */
 export const UNFINISHED_LIMIT = 2;
@@ -31,11 +36,18 @@ export const MOVING_MS = 20_000;
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 interface Kept {
+  /** Opens in a row above Low whose card never finished. */
   readonly unfinished: number;
   readonly low: boolean;
+  /** Opens in a row at Low whose card never finished (patch 9.3). */
+  readonly unfinishedLow: number;
+  /** The map opens with its plain tiles here (patch 9.3). */
+  readonly plain: boolean;
 }
 
-const NOTHING: Kept = { unfinished: 0, low: false };
+const NOTHING: Kept = { unfinished: 0, low: false, unfinishedLow: 0, plain: false };
+
+const isCount = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= 0;
 
 const browserStore = (): Store | null => {
   try {
@@ -51,10 +63,12 @@ const read = (store: Store | null): Kept | null => {
   try {
     const raw = store.getItem(PREPARE_RESCUE_KEY);
     if (raw === null) return NOTHING;
-    const kept = JSON.parse(raw) as { unfinished?: unknown; low?: unknown } | null;
+    const kept = JSON.parse(raw) as { unfinished?: unknown; low?: unknown; unfinishedLow?: unknown; plain?: unknown } | null;
     const count = kept?.unfinished;
-    if (typeof count !== "number" || !Number.isInteger(count) || count < 0) return null;
-    return { unfinished: count, low: kept?.low === true };
+    // 9.2 kept no count at Low: none is none.
+    const atLow = kept?.unfinishedLow ?? 0;
+    if (!isCount(count) || !isCount(atLow)) return null;
+    return { unfinished: count, low: kept?.low === true, unfinishedLow: atLow, plain: kept?.plain === true };
   } catch {
     return null;
   }
@@ -62,8 +76,17 @@ const read = (store: Store | null): Kept | null => {
 
 const write = (store: Store | null, kept: Kept): void => {
   try {
-    if (kept.unfinished <= 0 && !kept.low) store?.removeItem(PREPARE_RESCUE_KEY);
-    else store?.setItem(PREPARE_RESCUE_KEY, JSON.stringify({ unfinished: Math.max(0, kept.unfinished), low: kept.low }));
+    if (kept.unfinished <= 0 && !kept.low && kept.unfinishedLow <= 0 && !kept.plain) store?.removeItem(PREPARE_RESCUE_KEY);
+    else
+      store?.setItem(
+        PREPARE_RESCUE_KEY,
+        JSON.stringify({
+          unfinished: Math.max(0, kept.unfinished),
+          low: kept.low,
+          ...(kept.unfinishedLow > 0 ? { unfinishedLow: kept.unfinishedLow } : {}),
+          ...(kept.plain ? { plain: true } : {}),
+        }),
+      );
   } catch {
     // Site data blocked: the rescue is off.
   }
@@ -81,23 +104,41 @@ export const unfinishedPrepares = (store: Store | null = browserStore()): number
 /** Whether the map opens at Low on this device. */
 export const lowMapHere = (store: Store | null = browserStore()): boolean => {
   const kept = read(store);
-  return kept !== null && (kept.low || kept.unfinished >= UNFINISHED_LIMIT);
+  return kept !== null && (kept.low || kept.plain || kept.unfinished >= UNFINISHED_LIMIT);
 };
 
-/** The loading card showed on this open: its mark, until it ends well. */
-export const notePrepareShown = (store: Store | null = browserStore()): void =>
-  change(store, (kept) => ({ ...kept, unfinished: kept.unfinished + 1 }));
+/** Whether the map opens with its plain tiles (no painted look) on this device: its loading failed at Low too. */
+export const plainMapHere = (store: Store | null = browserStore()): boolean => {
+  const kept = read(store);
+  return kept !== null && (kept.plain || kept.unfinishedLow >= UNFINISHED_LIMIT);
+};
 
-/** The stall guard had to end the card (the page was alive, the look never came): Low from the next open. */
-export const notePrepareStalled = (store: Store | null = browserStore()): void => change(store, () => ({ unfinished: 0, low: true }));
+/**
+ * The loading card showed on this open: its mark, until it ends well. `atLow`: the map opened at Low
+ * (the player's own, or held there), where the next step down is the plain tiles.
+ */
+export const notePrepareShown = (store: Store | null = browserStore(), atLow = false): void =>
+  change(store, (kept) => (atLow ? { ...kept, unfinishedLow: kept.unfinishedLow + 1 } : { ...kept, unfinished: kept.unfinished + 1 }));
 
-/** The full look came in: the marks go; a device already held at Low stays there. */
+/**
+ * The card had to be ended (it stood still with the page alive, or the graphics were lost while it
+ * showed): Low from the next open, or the plain tiles when it was at Low already.
+ */
+export const notePrepareStalled = (store: Store | null = browserStore(), atLow = false): void =>
+  change(store, (kept) => ({ unfinished: 0, low: true, unfinishedLow: 0, plain: kept.plain || atLow }));
+
+/** The full look came in: the marks go; a device already held at Low (or plain) stays there. */
 export const notePrepareFinished = (store: Store | null = browserStore()): void =>
-  change(store, (kept) => ({ unfinished: 0, low: kept.low || kept.unfinished >= UNFINISHED_LIMIT }));
+  change(store, (kept) => ({
+    unfinished: 0,
+    low: kept.low || kept.unfinished >= UNFINISHED_LIMIT,
+    unfinishedLow: 0,
+    plain: kept.plain || kept.unfinishedLow >= UNFINISHED_LIMIT,
+  }));
 
-/** The player left while the card was still moving: this open's mark goes back. */
-export const notePrepareLeft = (store: Store | null = browserStore()): void =>
-  change(store, (kept) => ({ ...kept, unfinished: kept.unfinished - 1 }));
+/** The player left while the card was still moving (or the tab was hidden when it ended): this open's mark goes back. */
+export const notePrepareLeft = (store: Store | null = browserStore(), atLow = false): void =>
+  change(store, (kept) => (atLow ? { ...kept, unfinishedLow: kept.unfinishedLow - 1 } : { ...kept, unfinished: kept.unfinished - 1 }));
 
 /** Forgets it all (the player picked a Quality, so their own level gets another try on the map). */
 export const clearPrepareRescue = (store: Store | null = browserStore()): void => {

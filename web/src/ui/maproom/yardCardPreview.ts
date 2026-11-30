@@ -11,7 +11,7 @@ import { YardCard } from "./YardCard";
  * one built with VITE_LAYOUT_CHECK=1, never in a release build.
  */
 
-const SIZE: Record<string, number> = { C1: 7, C2: 10, C3: 15, C4: 20, C5: 30, C7: 20, C12: 160 };
+const SIZE: Record<string, number> = { C1: 7, C2: 10, C3: 15, C4: 20, C5: 30, C7: 20, C12: 160, C16: 60 };
 
 const busyOutpost = (): PlayerCell => ({
   uid: 1,
@@ -38,9 +38,22 @@ const busyOutpost = (): PlayerCell => ({
   m: { housed: { C1: 12, C2: 9, C3: 6, C4: 4, C5: 3, C7: 2, C12: 1 }, space: 540 },
 });
 
+/**
+ * A plain outpost with one kind housed (2 Vorgs): no kit, a Marsh, the worker
+ * building. On some Android Chrome screens its one monster tile ended half
+ * under the buttons and took Open's taps (live bug, 29 Nov 2026).
+ */
+const fewOutpost = (): PlayerCell => {
+  const { wi: _idle, pe: _shield, ...plain } = busyOutpost();
+  return { ...plain, p: 0, pi: 0, kit: 0, wb: 1, lf: 3, nb: 0, m: { housed: { C16: 2 }, space: 260 } };
+};
+
+/** Which outpost the preview shows: the busiest (default), or a plain one with one kind housed. */
+export type YardCardPreviewKind = "busy" | "few";
+
 /** Opens the card on `layer`; returns the function that takes it down. */
-export const previewYardCard = (layer: HTMLElement): (() => void) => {
-  const card = new YardCard({ col: 239, row: 207 }, busyOutpost(), {
+export const previewYardCard = (layer: HTMLElement, kind: YardCardPreviewKind = "busy"): (() => void) => {
+  const card = new YardCard({ col: 239, row: 207 }, kind === "few" ? fewOutpost() : busyOutpost(), {
     onOpen: () => undefined,
     onBookmark: () => undefined,
     canBookmark: () => true,

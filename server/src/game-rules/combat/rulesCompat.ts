@@ -108,6 +108,15 @@
  * battle with a twig or pebble bomb hits other buildings than before, and no
  * replay stamped with beta 9's 15bf255b01aafabc plays the same any more.
  *
+ * Patch 9.3's Korath habits (owner, 29 Nov 2026) keep it empty, though they
+ * move no stored battle: his quake habit, which could never wake, gives way
+ * to guard, near and careful, and a log stamped `hv` 1 still reads his old
+ * row (`habits.ts`, `OLDER_ROWS`), so a replay stamped with 9.2's
+ * 90eed38ba0369a60 would still play the same. But this list also lets a page
+ * on those rules start an attack, and such a page reads his frozen habits by
+ * the old row, so it would fight without a new habit the server's replay
+ * fights with: it must reload instead.
+ *
  * Add the version a change replaces only when that change moves no battle.
  * A change that moves any battle result must empty this list.
  */

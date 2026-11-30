@@ -91,6 +91,20 @@ describe("landRaid", () => {
     expect(save.credits).toBe(100);
   });
 
+  test("a poor defence just short of 90% is never told it held at 90% (B10-09)", () => {
+    for (const healthShare of [0.8995, 0.8999, 0.89999]) {
+      const save = saveOf();
+      const result = land(save, outcomeOf({ healthShare }));
+      expect(result.defended).toBe(false);
+      // Floored, as the popup floors it: "held at 89%".
+      expect(result.health).toBe(0.899);
+      expect(readSchedule(save.aiattacks).recent[0]?.health).toBe(0.899);
+    }
+    // A good defence keeps its share as it was.
+    expect(land(saveOf(), outcomeOf({ healthShare: 0.9 })).health).toBe(0.9);
+    expect(land(saveOf(), outcomeOf({ healthShare: 0.9567 })).health).toBe(0.956);
+  });
+
   test("theft comes off the bank and the harvester, never below 0", () => {
     const save = saveOf();
     const result = land(
