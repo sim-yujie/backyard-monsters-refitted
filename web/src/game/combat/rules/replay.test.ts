@@ -225,7 +225,7 @@ describe("golden replays", () => {
   // health whole (`SecNum.Set` rounds it). An attack started under older rules
   // is replayed with `wholeHealth` off and plays as it was fought: these are
   // every fixture's digests under patch 8.6's rules, on beta 10's numbers,
-  // main-yard Spurtz reload and one-level Spurtz Cannons (Flash's level 5 numbers).
+  // main-yard Spurtz reload and one-level Spurtz Cannons (plain level 1, Gold and Black level 5).
   it.each([
     ["both-caged-champions", "be420e4ad2fbb948"],
     ["bunker-defence", "8cea16eaaceec698"],

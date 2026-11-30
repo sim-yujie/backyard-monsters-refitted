@@ -107,7 +107,7 @@ for (const row of PROJECT_ROWS) {
   rows.push(row);
 }
 
-// The Spurtz Cannons' one level repairs as Flash's level 5 did (`lib/spurtz.mjs`).
+// Each Spurtz Cannon's one level repairs as its fixed level did (`lib/spurtz.mjs`).
 for (const row of rows) row.times = spurtzLadder(row.id, row.times);
 
 /* ── Emit ─────────────────────────────────────────────────────────────────── */

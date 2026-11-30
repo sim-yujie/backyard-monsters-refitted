@@ -205,8 +205,8 @@ describe("switched on", () => {
     // Krallen fights by the rules before patch 8.6 here: keeping her route on
     // her walking look swings this one battle by up to 20 points a seed,
     // which drowns the land. The yard's Spurtz Cannons sit out for the same
-    // reason: since beta 10 each fights at one fixed strength, Flash's level 5
-    // (owner, 30 Nov 2026), and their bursts drown the land too.
+    // reason: since beta 10 each fights at one fixed strength (owner, 30 Nov
+    // 2026), and their bursts drown the land too.
     const seeds = [read(`${FIXTURES}mixed-waves.json`).log.seed as number, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
     const average = (extra: Partial<BattleOptions> = {}) =>
       seeds.reduce(

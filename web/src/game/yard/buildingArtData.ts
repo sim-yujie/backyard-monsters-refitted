@@ -647,7 +647,7 @@ export const BUILDING_ART_ROWS: readonly ArtRow[] = [
   // 136 Spurtz Cannon (tower) — YARD_PROPS.as:7638
   [136, "Spurtz Cannon", "buildings/spurtztower/", [
     [1,["normal_base.png",-39,-35],["damaged_base.png",-39,-35],["destroyed_base.png",-39,-13],["normal_damaged_shadow.jpg",-31,10],["normal_damaged_shadow.jpg",-38,16],null,[["top-normal-anim.v2.png",-27,-57,51,43,31]],[["top-damaged-anim.v2.png",-27,-57,50,43,31]]],
-  ], [60000], 64],
+  ], [15000], 64],
   // 137 Black Spurtz Cannon (tower) — YARD_PROPS.as:7750
   [137, "Black Spurtz Cannon", "buildings/blackspurtztower/", [
     [1,["normal_base.png",-39,-35],["damaged_base.png",-39,-35],["destroyed_base.png",-39,-13],["normal_damaged_shadow.jpg",-31,10],["normal_damaged_shadow.jpg",-38,16],null,[["top-normal-anim.v2.png",-27,-57,54,42,31]],[["top-damaged-anim.v2.png",-27,-57,54,42,31]]],

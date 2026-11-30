@@ -34,8 +34,9 @@ const battleOf = (extra: Record<string, { id: number; t: number; l: number; X: n
 
 describe("Jars cap the defences and the Spurtz Cannons, never the Stronghold", () => {
   // The jar rule on Flash's level 1 Spurtz numbers (rate 72): since beta 10
-  // each cannon has one level at Flash's level 5 (owner, 30 Nov 2026), whose
-  // slow first load would outlast this fight. The rule is the same at any numbers.
+  // each cannon has one fixed level (owner, 30 Nov 2026: plain level 1, Gold
+  // and Black level 5), and the Black one's slow first load would outlast
+  // this fight. The rule is the same at any numbers.
   const table = TOWER_STATS as Record<number, readonly TowerLevelStats[]>;
   const saved = new Map<number, readonly TowerLevelStats[] | undefined>();
   beforeAll(() => {

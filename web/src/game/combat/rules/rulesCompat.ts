@@ -172,9 +172,9 @@
  * reload, and the list is empty already.
  *
  * The Spurtz Cannons' one level (owner, 30 Nov 2026: one fixed strength per
- * tier, Flash's level 5 numbers for plain, Gold and Black) moves every battle
- * a Spurtz Cannon fights in; the golden replays are re-recorded. The list
- * stays empty.
+ * tier, plain at its level 1, Gold and Black at their level 5) moves every
+ * battle a Spurtz Cannon fights in; the golden replays are re-recorded. The
+ * list stays empty.
  */
 export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [];
 

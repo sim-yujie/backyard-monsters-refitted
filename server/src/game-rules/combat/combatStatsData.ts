@@ -168,7 +168,7 @@ export const TOWER_STATS: Readonly<Record<number, readonly TowerLevelStats[]>> =
   ],
   // 136 bi_spurtzcannon (tower) — YARD_PROPS.as:7551, stats :7566
   136: [
-    { range: 500, damage: 360, rate: 170, speed: 15, splash: 75, shots: 50 },
+    { range: 300, damage: 280, rate: 72, speed: 11, splash: 35, shots: 10 },
   ],
   // 137 bi_blackspurtzcannon (tower) — YARD_PROPS.as:7663, stats :7678
   137: [
@@ -734,7 +734,7 @@ export const BUILDING_HP: Readonly<Record<number, readonly number[]>> = {
   ],
   // 136 bi_spurtzcannon (tower) — YARD_PROPS.as:7551
   136: [
-    60000,
+    15000,
   ],
   // 137 bi_blackspurtzcannon (tower) — YARD_PROPS.as:7663
   137: [
