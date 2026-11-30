@@ -17,6 +17,7 @@ import {
   type ChampionAbilityId,
 } from "./championAbilities.js";
 import { championPower, fomorBuff } from "./champions.js";
+import { cagedChampions } from "./defence.js";
 import { createBattle, type BattleVisualEvent, type CreepSnapshot } from "./engine.js";
 import { championStat, ticks } from "./stats.js";
 import { buildEngineYard } from "./yard.js";
@@ -576,5 +577,43 @@ describe("Fomor", () => {
     expect(firstAbility(guarded, "acidSpit", true, 3000)).toBeDefined();
     guarded.step();
     expect(guarded.creeps().some((one) => !one.friendly && one.marked)).toBe(true);
+  });
+});
+
+describe("a caged champion's unlocks, read off its save (owner, 30 Nov 2026)", () => {
+  /** {@link cageYard} defended by the champion a save lists, read as every defence reads it. */
+  const savedDefence = (t: number, pl: number): Battle => {
+    const id = `G${t}`;
+    const battle = createBattle(cageYard(), {
+      seed: 4,
+      levels: { C1: 6 },
+      bunkers: { 2: { C1: 6 } },
+      defenderChampions: cagedChampions([
+        { t, l: 6, hp: championStat(id, "health", 6), pl, status: 0, ft: 0, fd: 0, fb: 0 },
+      ]),
+    });
+    fling(battle, 260, { C1: 20 });
+    return battle;
+  };
+
+  it("lets a defending Gorgo with all three unlocks (power 4) slam the ground, as an attacking one does", () => {
+    expect(cagedChampions([{ t: 1, l: 6, hp: 1, pl: 4, status: 0 }])[0]?.pl).toBe(4);
+    expect(firstAbility(savedDefence(1, powerForAbilities("G1", 3)), "groundSlam", true, 4000)).toBeDefined();
+    // Two unlocks hold no Ground Slam.
+    expect(firstAbility(savedDefence(1, powerForAbilities("G1", 2)), "groundSlam", true, 4000)).toBeUndefined();
+  });
+
+  it("gives a defending Drull and Fomor their third ability too", () => {
+    expect(firstAbility(savedDefence(2, 4), "obsidianHide", true, 4000)).toBeDefined();
+    expect(firstAbility(savedDefence(3, 4), "acidSpit", true, 4000)).toBeDefined();
+  });
+
+  it("leaves Korath and Krallen fighting as before: Korath at 3 at most, Krallen at her 2", () => {
+    expect(cagedChampions([{ t: 4, l: 6, hp: 1, pl: 9, status: 0 }])[0]?.pl).toBe(3);
+    expect(cagedChampions([{ t: 4, l: 6, hp: 1, pl: 3, status: 0 }])[0]?.pl).toBe(3);
+    // Krallen was kept at 3 and read at 2 (`championPower`); now she is kept at 2.
+    const krallen = cagedChampions([{ t: 5, l: 5, hp: 1, pl: 9, status: 0 }])[0]!;
+    expect(krallen.pl).toBe(2);
+    expect(championPower("G5", krallen.pl)).toBe(championPower("G5", 3));
   });
 });
