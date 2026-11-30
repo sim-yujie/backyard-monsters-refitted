@@ -892,9 +892,9 @@ describe("the Spurtz Cannon's burst and its Spurtz (issue #313)", () => {
    * beside it, in its range the whole time. Nothing hatches, so nothing but
    * the shells decides when it fires.
    */
-  const bursts = (kind: CombatTargetKind, options: Partial<BattleOptions> = {}) => {
+  const bursts = (kind: CombatTargetKind, options: Partial<BattleOptions> = {}, type = 137) => {
     const yard = buildEngineYard({
-      buildingdata: { "1": { id: 1, t: 137, l: 1, X: 0, Y: 0 }, "2": { id: 2, t: 14, l: 6, X: 200, Y: 200 } },
+      buildingdata: { "1": { id: 1, t: type, l: 1, X: 0, Y: 0 }, "2": { id: 2, t: 14, l: 6, X: 200, Y: 200 } },
       buildinghealthdata: {},
       resources: { r1: 100000, r2: 0, r3: 0, r4: 0 },
       kind,
@@ -945,8 +945,15 @@ describe("the Spurtz Cannon's burst and its Spurtz (issue #313)", () => {
     expect(bursts("tribe", { spurtzReload: 3 }).gaps).toEqual(tribe.gaps);
   });
 
+  it("fires the Gold Spurtz Cannon (151, beta 10) as a Spurtz Cannon, its own shells a burst", () => {
+    // Level 1: plain 10 shells, Gold 13, Black 15 (`combatStatsData.ts`).
+    expect(bursts("tribe", {}, 151).sizes.slice(0, 3)).toEqual([13, 13, 13]);
+    expect(bursts("tribe", {}, 136).sizes.slice(0, 3)).toEqual([10, 10, 10]);
+    expect(bursts("tribe", {}, 151).gaps).toEqual(bursts("tribe").gaps);
+  });
+
   it("slows only a Spurtz Cannon's reload, and only on a player's main yard (beta 10, desk spurtz6 B)", () => {
-    for (const type of [136, 137]) {
+    for (const type of [136, 137, 151]) {
       expect(towerRateScale(type, "main")).toBe(MAIN_YARD_SPURTZ_RELOAD);
       expect(towerRateScale(type, "main", 3)).toBe(3);
       for (const kind of ["tribe", "outpost", "inferno", "wild"] as const) {

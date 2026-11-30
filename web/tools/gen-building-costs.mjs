@@ -517,8 +517,8 @@ for (const building of REVAMP_BUILDINGS) {
 
 /*
  * 151, the Gold Spurtz Cannon (beta 10, owner 30 Nov 2026): the middle tier
- * of the one Spurtz Cannon a battle event clear upgrades, plain (136) -> Gold
- * -> Black (137) (`server/src/config/SpurtzConfig.ts`). Flash never had it, so
+ * of the Spurtz Cannons a battle event clear pays and upgrades (two at most),
+ * plain (136) -> Gold -> Black (137) (`server/src/config/SpurtzConfig.ts`). Flash never had it, so
  * it is the plain cannon's entry under a new id: the same five levels, costs,
  * times, Under Hall rule and quota, and the same `block` that keeps it off the
  * build menu unless the player's tier opens it. Plain and Black cost the same

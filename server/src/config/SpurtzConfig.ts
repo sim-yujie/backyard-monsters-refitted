@@ -45,16 +45,16 @@ export const SPURTZ_TOP_TIER = SPURTZ_TIER_TYPES.length;
 export const SPURTZ_CANNON_LIMIT = 2;
 
 /**
- * The tier a cannon won after the first arrives at (desk event-cannon-two,
- * waiting on the owner; the lead's pick for now): `"plain"`, or `"same"` as
- * the first's.
+ * The tier a cannon won after the first arrives at (owner, desk
+ * event-cannon-two, 30 Nov 2026: plain). `"same"`, as the first's, was the
+ * other option.
  */
 export const SECOND_CANNON_TIER: "plain" | "same" = "plain";
 
 /**
- * Which cannon a tier up goes to when two are won (desk event-cannon-two,
- * waiting on the owner; the lead's pick for now): `"lower"`, the lower-tier
- * one first; or `"both"`, every cannon below the top one tier up.
+ * Which cannon a tier up goes to when two are won (owner, desk
+ * event-cannon-two, 30 Nov 2026: the lower-tier one first). `"both"`, every
+ * cannon below the top one tier up, was the other option.
  */
 export const UPGRADE_ORDER: "lower" | "both" = "lower";
 

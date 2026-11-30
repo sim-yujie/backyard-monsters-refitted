@@ -153,6 +153,7 @@ export const REPAIR_TIMES: Readonly<Record<number, readonly number[]>> = {
   139: [1], // YARD_PROPS.as:7888
   140: [1920, 7680, 30720, 86400, 345600], // YARD_PROPS.as:7960
   150: [600], // this project's Observatory, the Map Room's level 2
+  151: [2016, 4032, 8064, 9723, 12600], // this project's Gold Spurtz Cannon, the plain one's +5%
 };
 
 /**

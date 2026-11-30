@@ -164,16 +164,16 @@ for (const building of PROJECT_BUILDINGS) {
 
 /**
  * 151, the Gold Spurtz Cannon (beta 10, owner 30 Nov 2026): the middle tier of
- * the Spurtz Cannon a battle event clear upgrades, plain (136) -> Gold -> Black
- * (137), between the two in strength. Flash never had it, so it is the plain
+ * the Spurtz Cannons a battle event clear pays and upgrades, plain (136) -> Gold
+ * -> Black (137), between the two in strength. Flash never had it, so it is the plain
  * cannon's props entry under a new id (its class, `SpurtzCannon`, so the same
  * footprint, pathing and shells), with its own `stats` damage and shots and
  * its own `hp`, {@link GOLD_SPURTZ}. Range, rate, speed and splash are the
  * plain one's: Flash's Black differs from it only in damage (+50), shots (+5)
  * and health (+10%). The costs are `gen-building-costs.mjs`'s, the plain one's.
  *
- * GOLD_SPURTZ is the owner's to pick (desk, stop point a, 30 Nov 2026); until
- * then the halfway option: damage +25, shots +3, health +5% over plain.
+ * GOLD_SPURTZ: the owner's pick a2 (desk event-reward-numbers, 30 Nov 2026),
+ * halfway: damage +25, shots +3, health +5% over plain.
  */
 const GOLD_SPURTZ = {
   id: 151,

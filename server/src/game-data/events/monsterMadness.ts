@@ -81,7 +81,7 @@ const iso = (seconds: number): string => new Date(seconds * 1000).toISOString().
 export const monsterMadnessRun = (startsAt: number, id = `${MONSTER_MADNESS_ID}-${Math.floor(startsAt)}`): EventDefinition => ({
   id,
   title: "Monster Madness",
-  text: "Take over Map Room 2 outposts for points. Reach the goal: upgrade your Spurtz Cannon or take a crystal.",
+  text: "Take over Map Room 2 outposts for points. Reach the goal: a Spurtz Cannon, an upgrade or a crystal.",
   kind: "monster-madness",
   startsAt: iso(Math.floor(startsAt)),
   endsAt: iso(Math.floor(startsAt) + MONSTER_MADNESS_DAYS * 24 * 60 * 60),

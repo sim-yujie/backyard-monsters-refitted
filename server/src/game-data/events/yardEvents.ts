@@ -20,8 +20,8 @@ import type { YardEventKey } from "../tribes/events/index.js";
  * Brukkarg War (Flash `BrukkargWarEvent.as`): yard k opens once 5k waves are
  * beaten ({@link BRUKWAR_WAVES_PER_YARD}). Prizes (owner, 30 Nov 2026): yards
  * 1-4 pay Glimmers as Creature Carnage's yards do, {@link BRUKWAR_GLIMMERS}
- * (PLACEHOLDER, owner to pick on the desk), and beating the 5th CLEARS the run:
- * the player picks the Spurtz Cannon's next tier or a champion crystal
+ * (owner's pick b2, desk event-reward-numbers, 30 Nov 2026), and beating the 5th CLEARS the run:
+ * the player picks a Spurtz Cannon, a cannon's next tier or a champion crystal
  * (`services/events/eventClears.ts`). Flash's Spurtz Cannon prizes for 3, 4
  * and 5 yards are gone; the cannon's tiers are `config/SpurtzConfig.ts`.
  * ═══════════════════════════════════════════════════════════════════════
@@ -39,7 +39,7 @@ export const CARNAGE_GLIMMERS: readonly number[] = [10, 10, 15, 15, 20, 20, 25, 
 export const CARNAGE_TROPHY_TYPE: number | null = null;
 export const CARNAGE_TROPHY_RESERVED_TYPE = 240;
 
-/** Glimmers per Brukkarg War yard beaten, yards 1-4 (PLACEHOLDER, owner to pick); the 5th clears the run. */
+/** Glimmers per Brukkarg War yard beaten, yards 1-4 (owner's pick b2, 30 Nov 2026); the 5th clears the run. */
 export const BRUKWAR_GLIMMERS: readonly number[] = [15, 20, 25, 30];
 
 /** Brukkarg War: waves to beat before each yard opens (Flash `readyToAttackNextYard`). */
@@ -94,7 +94,7 @@ export const YARD_EVENTS: readonly YardEventDefinition[] = [
   {
     key: "brukwar",
     title: "Brukkarg War",
-    text: "Hold off the Brukkarg waves, then hit back at their yards. Beat all 5: upgrade your Spurtz Cannon or take a crystal.",
+    text: "Hold off the Brukkarg waves, then hit back at their yards. Beat all 5: a Spurtz Cannon, an upgrade or a crystal.",
     days: 5,
     wavesPerYard: BRUKWAR_WAVES_PER_YARD,
     prizes: [...BRUKWAR_GLIMMERS.map((glimmers, index) => ({ yards: index + 1, glimmers })), { yards: 5, clear: true }],

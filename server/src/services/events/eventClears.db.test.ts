@@ -64,7 +64,7 @@ describe.skipIf(!dbName)("event clears on a real database", () => {
     await store.record(em(), A, "brukwar-1800000000", "brukwar", NOW);
     const results = await Promise.all(
       Array.from({ length: 10 }, (_, i) =>
-        store.pick(em(), A, "brukwar-1800000000", i % 2 === 0 ? "cannon" : "crystal", NOW + 5)
+        store.pick(em(), A, "brukwar-1800000000", (["cannon", "upgrade", "crystal"] as const)[i % 3]!, NOW + 5)
       )
     );
     expect(results.filter((one) => one !== null)).toHaveLength(1);
@@ -73,7 +73,7 @@ describe.skipIf(!dbName)("event clears on a real database", () => {
       `SELECT pick, picked_at FROM bym.event_clear WHERE userid = ? AND run_id = ?`,
       [A, "brukwar-1800000000"]
     );
-    expect(["cannon", "crystal"]).toContain(row!.pick);
+    expect(["cannon", "upgrade", "crystal"]).toContain(row!.pick);
     expect(Number(row!.picked_at)).toBe(NOW + 5);
   });
 

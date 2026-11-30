@@ -48,7 +48,7 @@ export const WAVE_EVENTS: readonly WaveEventDefinition[] = [
   {
     key: "wmi1",
     title: "Wild Monster Invasion",
-    text: "30 waves + 2 bonus. Call each when ready; hold your yard to grow your Victory Totem. Beat wave 30: upgrade your Spurtz Cannon or take a crystal.",
+    text: "30 waves + 2 bonus. Call each when ready; hold your yard to grow your Victory Totem. Beat wave 30: a Spurtz Cannon, an upgrade or a crystal.",
     days: 7,
     waves: WMI1_WAVES,
     prizes: flashWavePrizes(),
@@ -61,7 +61,7 @@ export const WAVE_EVENTS: readonly WaveEventDefinition[] = [
   {
     key: "wmi2",
     title: "Wild Monster Invasion 2",
-    text: "30 Inferno waves + 2 bonus. Call each when ready; hold your yard to grow your Inferno Totem. Beat wave 30: upgrade your Spurtz Cannon or take a crystal.",
+    text: "30 Inferno waves + 2 bonus. Call each when ready; hold your yard to grow your Inferno Totem. Beat wave 30: a Spurtz Cannon, an upgrade or a crystal.",
     days: 7,
     waves: WMI2_WAVES,
     prizes: flashWavePrizes(),

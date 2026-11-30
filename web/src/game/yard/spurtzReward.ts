@@ -20,7 +20,7 @@ export const SPURTZ_TOP_TIER = SPURTZ_TIER_TYPES.length;
 /** How many Spurtz Cannons a main yard may hold (owner, 30 Nov 2026: two). */
 export const SPURTZ_CANNON_LIMIT = 2;
 
-/** The server's `SECOND_CANNON_TIER` and `UPGRADE_ORDER` (desk event-cannon-two). */
+/** The server's `SECOND_CANNON_TIER` and `UPGRADE_ORDER` (owner, desk event-cannon-two: plain, the lower one first). */
 export const SECOND_CANNON_TIER: "plain" | "same" = "plain";
 export const UPGRADE_ORDER: "lower" | "both" = "lower";
 
