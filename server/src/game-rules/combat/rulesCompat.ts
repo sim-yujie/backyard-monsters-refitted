@@ -184,6 +184,13 @@
  * tier, plain at its level 1, Gold and Black at their level 5) moves every
  * battle a Spurtz Cannon fights in; the golden replays are re-recorded. The
  * list stays empty.
+ *
+ * A caged champion's power level is no longer capped at 3 (owner, 30 Nov
+ * 2026: "Defending champions can use every unlocked ability that they
+ * currently own, same as attacking", `defence.ts` `atHome`): a Gorgo, Drull
+ * or Fomor with all three crystal unlocks (power 4) now defends with all
+ * three. It moves only battles with such a champion in the cage, which only
+ * beta 10's crystals can give. The list stays empty.
  */
 export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [];
 
