@@ -42,12 +42,13 @@ describe("the address", () => {
 });
 
 describe("the menu", () => {
-  it("has the six pages of the mock-up, Home first", () => {
+  it("has the seven pages, Home first and Events after Announcements", () => {
     expect(PAGES.map(([, label]) => label)).toEqual([
       "Home",
       "Moderation",
       "Player support",
       "Announcements",
+      "Events",
       "Game activity",
       "Server health",
     ]);
@@ -58,17 +59,19 @@ describe("the menu", () => {
     expect(pageHome("moderation")).toBe("moderation");
     expect(pageViews("moderation")).toEqual(["moderation", "photos", "find", "attacks", "flagged", "moderators", "chatfilter", "modmail"]);
     expect(pageViews("support")).toEqual(["bugs", "shiny", "chat"]);
-    expect(pageViews("announcements")).toEqual(["announcements", "events"]);
+    expect(pageViews("announcements")).toEqual(["announcements"]);
+    expect(pageViews("events")).toEqual(["events"]);
     expect(pageViews("server")).toEqual(["health"]);
     expect(pageOf("health")).toBe("server");
   });
 
-  it("puts beta 7's Photo reports under Moderation and Weekend events under Announcements", () => {
+  it("puts beta 7's Photo reports under Moderation, and Events on its own page", () => {
     expect(pageOf("photos")).toBe("moderation");
-    expect(pageOf("events")).toBe("announcements");
+    expect(pageOf("events")).toBe("events");
     expect(readRoute("", "#photos").view).toBe("photos");
     expect(readRoute("", "#events").view).toBe("events");
-    // The Weekend events view's address before it became a tab.
+    expect(readRoute("", "#events?run=krallen.1").params).toEqual({ run: "krallen.1" });
+    // The Weekend events view's address before it was a tab of Announcements.
     expect(readRoute("", "#weekend").view).toBe("events");
   });
 });

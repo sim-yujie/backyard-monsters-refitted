@@ -22,7 +22,7 @@ import { AttackLogSection } from "./attacks";
 import { FlaggedSection } from "./flagged";
 import { BugsView } from "./bugs";
 import { ChatPanel } from "./chat";
-import { h, replace } from "./dom";
+import { h, replace, type Child } from "./dom";
 import { ErrorsView } from "./errors";
 import { ModerationView } from "./moderation";
 import { ModeratorsView } from "./moderators";
@@ -44,11 +44,10 @@ import {
 } from "./sections";
 import { QueueView } from "./queue";
 import { ShinyView } from "./shiny";
-import { MonsterMadnessView } from "./monsterMadness";
-import { WaveEventsView } from "./waveEvents";
+import { EventsView, liveLine } from "./events";
+import { fetchLive, type LiveSummary } from "./eventsApi";
 import { MaintenanceView } from "./maintenance";
 import { MonstersView } from "./monsters";
-import { WeekendView } from "./weekend";
 import { applyTheme, readTheme, themePicker } from "./theme";
 import {
   PAGES,
@@ -76,9 +75,9 @@ import {
  * or not, sees only "Not found", the same as any unknown page: the server
  * answers them 404 and the page shows nothing more.
  *
- * Six pages in the menu (owner, 8 Nov 2026, built on Codex astra's
- * mock-up): Home, Moderation, Player support, Announcements, Game activity
- * and Server health (`views.ts`). A page with several parts shows them as
+ * Seven pages in the menu (owner, 8 Nov 2026, built on Codex astra's
+ * mock-up; Events since 30 Nov 2026): Home, Moderation, Player support,
+ * Announcements, Events, Game activity and Server health (`views.ts`). A page with several parts shows them as
  * tabs under its title; each part is a view the address names (`#errors`,
  * `#bugs?list=working`, `#moderation?player=12`), so the browser's Back goes
  * to the view before and a Telegram alert can link one (`#health`,
@@ -239,11 +238,23 @@ class Dashboard {
     say: (message) => this.say(message),
   });
   private readonly announcements = new AnnouncementsView({ say: (message) => this.say(message) });
-  /** Weekend events (beta 7), a tab of Announcements. */
-  private readonly weekend = new WeekendView({ say: (message) => this.say(message) });
-  /** Monster Madness (owner-started only), above the weekend events. */
-  private readonly monsterMadness = new MonsterMadnessView({ say: (message) => this.say(message) });
-  private readonly waveEvents = new WaveEventsView({ say: (message) => this.say(message) });
+  /**
+   * The Events page (owner, 30 Nov 2026: mock-up A, the Agenda): every event
+   * in one schedule. Read the first time it is opened; its running events
+   * set the menu badge and Home's "Live events" line too.
+   */
+  private readonly events = new EventsView({
+    say: (message) => this.say(message),
+    onLive: (running, now) =>
+      this.setLive({ now, count: running.length, running: running.map((r) => ({ ref: r.ref, name: r.name, kind: r.kind, endsAt: r.endsAt, playersToday: r.live?.playersToday ?? null })) }),
+  });
+  /** Whether the Events page has read the schedule once. */
+  private eventsRead = false;
+  /** The events running now, for the menu badge and Home, or null before they are read. */
+  private live: LiveSummary | null = null;
+  /** Home's live announcements and chat moderators, kept so the live events line can be redrawn alone. */
+  private aroundAnnouncements: { id: number; title: string; endsAt: string | null }[] | null = null;
+  private aroundModerators: number | null = null;
   /** The maintenance switch (owner, 22 Nov 2026), at the top of Server health. */
   private readonly maintenance = new MaintenanceView({ say: (message) => this.say(message) });
   /** Game activity's Monsters tab (owner, 23 Nov 2026), loaded the first time it is opened. */
@@ -411,7 +422,14 @@ class Dashboard {
     replace(this.sections.chat.body, this.chat.element);
     replace(this.sections.shiny.body, this.shiny.element);
     replace(this.sections.announcements.body, this.announcements.element);
-    replace(this.sections.events.body, this.waveEvents.element, this.monsterMadness.element, this.weekend.element);
+    replace(this.sections.events.body, this.events.element);
+    // "+ Schedule event" beside the page title.
+    const eventsTitle = this.sections.events.element.querySelector(".page-heading h1");
+    if (eventsTitle) {
+      const row = h("div", { class: "ev-head-row" });
+      eventsTitle.replaceWith(row);
+      row.append(eventsTitle, this.events.headButton);
+    }
     replace(this.sections.health.body, this.maintenance.element, this.errorsBox);
     replace(this.sections.monsters.body, this.monsters.element);
     // Since when monsters are counted, under the page's own line.
@@ -434,7 +452,7 @@ class Dashboard {
     );
     this.renderHomeNeeds();
     this.renderToday();
-    this.renderAround(null, null);
+    this.renderAround();
 
     this.refreshButton = h(
       "button",
@@ -489,7 +507,11 @@ class Dashboard {
       if (event.key === "Escape") this.setMenu(false);
     });
     window.setInterval(() => {
-      if (document.visibilityState === "visible") void this.loadHealth();
+      if (document.visibilityState !== "visible") return;
+      void this.loadHealth();
+      void this.loadLive();
+      // A run that has started becomes locked: the open Events page reads again (not while a sheet is open).
+      if (this.view === "events" && this.eventsRead && !this.events.hasSheet) void this.events.refresh();
     }, HEALTH_REFRESH_MS);
     // The game signing in again in another tab ends the token this page
     // started with and saves the new one; take it up straight away.
@@ -520,9 +542,8 @@ class Dashboard {
       this.shiny.refresh(),
       this.announcements.refresh(),
       this.photos.refresh(),
-      this.weekend.refresh(),
-      this.monsterMadness.refresh(),
-      this.waveEvents.refresh(),
+      this.loadLive(),
+      route.view === "events" ? this.readEvents(route.params) : Promise.resolve(),
       this.maintenance.refresh(),
     ]);
   }
@@ -535,6 +556,38 @@ class Dashboard {
     if (route.view === "moderation") void this.queue.show(route.params);
     if (route.view === "attacks") void this.attacks.show(route.params);
     if (route.view === "monsters") void this.monsters.show();
+    if (route.view === "events") {
+      if (this.eventsRead) this.events.openFromAddress(route.params);
+      else void this.readEvents(route.params);
+    }
+  }
+
+  /** Reads the schedule for the Events page (the first time it opens), then opens what the address names. */
+  private async readEvents(params: ViewParams = {}): Promise<void> {
+    this.eventsRead = true;
+    this.events.openFromAddress(params);
+    await this.events.refresh();
+  }
+
+  /** The events running now (cheap, cached 60 s on the server): the menu badge and Home's line. */
+  private async loadLive(): Promise<void> {
+    try {
+      const live = await fetchLive();
+      if (live && Array.isArray(live.running)) this.setLive(live);
+    } catch {
+      // Not read: the badge and Home's line stay as they were.
+    }
+  }
+
+  private setLive(live: LiveSummary): void {
+    this.live = live;
+    const count = live.count;
+    const text = String(count);
+    this.setPageBadge(
+      "events",
+      count ? () => h("span", { class: "count" }, text, h("span", { class: "sr-only" }, count === 1 ? " live event" : " live events")) : null,
+    );
+    this.renderAround();
   }
 
   /**
@@ -611,9 +664,8 @@ class Dashboard {
       this.modMail.refresh(),
       this.shiny.refresh(),
       this.photos.refresh(),
-      this.weekend.refresh(),
-      this.monsterMadness.refresh(),
-      this.waveEvents.refresh(),
+      this.loadLive(),
+      this.eventsRead ? this.events.refresh() : Promise.resolve(),
       this.maintenance.refresh(),
       this.monsters.reload(),
     ]);
@@ -1032,14 +1084,29 @@ class Dashboard {
       fetchAnnouncements().then((a) => a.announcements.filter((x) => x.live)).catch(() => null),
       fetchModerators().then((a) => a.moderators.length).catch(() => null),
     ]);
-    this.renderAround(announcements, moderators);
+    this.aroundAnnouncements = announcements;
+    this.aroundModerators = moderators;
+    this.renderAround();
   }
 
-  private renderAround(live: { id: number; title: string; endsAt: string | null }[] | null, moderators: number | null): void {
-    const row = (href: string, title: string, line: string) =>
+  /** "Around the backyard": live events first (owner, 30 Nov 2026), then announcements and chat moderators. */
+  private renderAround(): void {
+    const live = this.aroundAnnouncements;
+    const moderators = this.aroundModerators;
+    const events = this.live;
+    const row = (href: string, title: Child, line: string) =>
       h("a", { class: "info-row", attrs: { href } }, h("span", {}, h("h3", {}, title), h("p", {}, line)), icon("chevron", 16));
     replace(
       this.aroundBox,
+      row(
+        "#events",
+        events === null
+          ? "Live events"
+          : events.count
+            ? h("span", {}, h("span", { class: "ev-live-dot", attrs: { "aria-hidden": "true" } }), plural(events.count, "live event"))
+            : "No live events",
+        events === null ? "Not read yet." : liveLine(events.running, events.now),
+      ),
       row(
         "#announcements",
         live === null ? "Announcements" : live.length ? plural(live.length, "live announcement") : "No live announcement",

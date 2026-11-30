@@ -2,8 +2,8 @@ import type { IconName } from "./icons";
 
 /**
  * The dashboard's pages (owner, 8 Nov 2026: rebuilt on Codex astra's
- * mock-up). Six destinations in the menu: Home, Moderation, Player support,
- * Announcements, Game activity, Server health. A page with more than one
+ * mock-up). Seven destinations in the menu: Home, Moderation, Player support,
+ * Announcements, Events (30 Nov 2026), Game activity, Server health. A page with more than one
  * part shows its parts as tabs under its title; each part is a view, and the
  * address names the view, so a view can be linked and the browser's Back goes
  * to the view before:
@@ -19,8 +19,10 @@ import type { IconName } from "./icons";
  * one is still there on coming back; the scroll position is kept per view
  * ({@link ScrollMemory}).
  *
- * Beta 7's two extra views: Photo reports (player profile photos) is a tab
- * of Moderation, after the list; Events (Monster Madness, weekend events) is a tab of Announcements.
+ * Beta 7's extra view Photo reports (player profile photos) is a tab of
+ * Moderation, after the list. Events is its own page since 30 Nov 2026 (the
+ * owner's "A Agenda" mock-up: one schedule for every event), no longer a tab
+ * of Announcements.
  */
 
 export const PAGES = [
@@ -28,6 +30,7 @@ export const PAGES = [
   ["moderation", "Moderation", "shield", "Review flagged chat, read the player’s history, then choose an action."],
   ["support", "Player support", "support", "Help players with bugs, gifts and conversations."],
   ["announcements", "Announcements", "announce", "Write a message for players and see how it will look in the game."],
+  ["events", "Events", "calendar", "Every event in one schedule. All times are Singapore time."],
   ["activity", "Game activity", "chart", "Player numbers and gameplay in one place."],
   ["server", "Server health", "server", "Game server, database, disk, backups and errors, each with when it was last checked."],
 ] as const satisfies readonly (readonly [string, string, IconName, string])[];
@@ -49,7 +52,7 @@ export const VIEWS = [
   ["shiny", "Give Shiny", "support"],
   ["chat", "Game chat", "support"],
   ["announcements", "Announcements", "announcements"],
-  ["events", "Events", "announcements"],
+  ["events", "Events", "events"],
   ["players", "Players", "activity"],
   ["activity", "Gameplay", "activity"],
   ["monsters", "Monsters", "activity"],
@@ -68,8 +71,8 @@ const ALIASES: Readonly<Record<string, ViewId>> = {
   // addresses (Telegram alerts, the problems box) land on it.
   errors: "health",
   backups: "health",
-  // Beta 7's Weekend events view was `#weekend` before it became a tab of
-  // Announcements (merge of v2.0.0-beta.6.12).
+  // Beta 7's Weekend events view was `#weekend`; weekends are on the Events
+  // page since 30 Nov 2026.
   weekend: "events",
 };
 
