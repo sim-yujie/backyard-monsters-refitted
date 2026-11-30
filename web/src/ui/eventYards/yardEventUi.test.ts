@@ -2,8 +2,15 @@
 import { describe, expect, it, vi } from "vitest";
 import type { EventYardLanded, EventYards } from "@/api/eventYards";
 import { eventYardLandedOf, isEventYardId } from "@/api/eventYards";
-import { BLACK_SPURTZ_TYPE, SPURTZ_TYPE, spurtzAllowed, spurtzTypesFor } from "@/game/yard/spurtzReward";
-import { eventYardResult, openYardPrizePopup, prizeName, wantsPrizePopup, yardCardBody } from "./yardEventUi";
+import {
+  BLACK_SPURTZ_TYPE,
+  GOLD_SPURTZ_TYPE,
+  SPURTZ_TYPE,
+  spurtzAllowed,
+  spurtzTierOf,
+  spurtzTypesFor,
+} from "@/game/yard/spurtzReward";
+import { clearedRun, eventYardResult, openYardPrizePopup, prizeName, wantsPrizePopup, yardCardBody } from "./yardEventUi";
 
 const NOW = 1_800_000_000;
 
@@ -15,9 +22,11 @@ const brukwar = (over: Partial<EventYards> = {}): EventYards => ({
   locked: null,
   waves: 20,
   prizes: [
-    { yards: 3, spurtz: 1 },
-    { yards: 4, spurtz: 2 },
-    { yards: 5, spurtz: 3 },
+    { yards: 1, glimmers: 15 },
+    { yards: 2, glimmers: 20 },
+    { yards: 3, glimmers: 25 },
+    { yards: 4, glimmers: 30 },
+    { yards: 5, clear: true },
   ],
   yards: [1, 2, 3, 4, 5].map((index) => ({
     baseid: String(900 + index),
@@ -41,7 +50,7 @@ describe("the Events card's yard block", () => {
     expect(body.querySelectorAll(".yard-track__yard")[4]!.textContent).toContain("Copy");
     expect(body.querySelector(".yard-next__kicker")!.textContent).toBe("Next · Yard 4 of 5");
     expect(body.querySelector(".yard-next__damage")!.textContent).toContain("35% damaged");
-    expect(body.querySelector(".yard-next__prize")!.textContent).toContain("2nd Spurtz Cannon");
+    expect(body.querySelector(".yard-next__prize")!.textContent).toContain("+30");
     (body.querySelector(".yard-next__attack") as HTMLButtonElement).click();
     expect(onAttack).toHaveBeenCalledWith(expect.objectContaining({ baseid: "904" }));
   });
@@ -64,7 +73,8 @@ describe("the Events card's yard block", () => {
 });
 
 describe("after the attack", () => {
-  const landed: EventYardLanded = { event: "brukwar", baseid: "903", won: true, damage: 99, beaten: 3, total: 5, prizes: [{ yards: 3, spurtz: 1 }] };
+  const landed: EventYardLanded = { event: "brukwar", baseid: "903", won: true, damage: 99, beaten: 3, total: 5, prizes: [{ yards: 3, glimmers: 25 }] };
+  const cleared: EventYardLanded = { ...landed, baseid: "905", beaten: 5, prizes: [{ yards: 5, clear: true }] };
 
   it("reads the landing off the save answer", () => {
     expect(eventYardLandedOf({ eventyard: landed })).toEqual(landed);
@@ -76,30 +86,37 @@ describe("after the attack", () => {
   it("the end panel's box says the yard is wrecked and what it paid", () => {
     const box = eventYardResult(landed);
     expect(box.textContent).toContain("3 of 5 yards wrecked!");
-    expect(box.textContent).toContain("Spurtz Cannon");
+    expect(box.textContent).toContain("+25");
+    expect(eventYardResult(cleared).textContent).toContain("Cannon or crystal");
     expect(eventYardResult({ ...landed, won: false, prizes: [] }).textContent).toContain("Town Hall still standing.");
   });
 
-  it("only a building or the trophy earns the pop-up, with Build now", () => {
-    expect(wantsPrizePopup({ ...landed, prizes: [{ yards: 2, glimmers: 10 }] })).toBe(false);
-    expect(wantsPrizePopup(landed)).toBe(true);
+  it("only the trophy earns the prize pop-up; the 5th yard's clear asks for the pick instead", () => {
+    expect(wantsPrizePopup(landed)).toBe(false);
+    expect(wantsPrizePopup(cleared)).toBe(false);
+    expect(clearedRun(cleared)).toBe(true);
+    expect(clearedRun(landed)).toBe(false);
+    const trophy: EventYardLanded = { ...landed, event: "carnage", prizes: [{ yards: 10, glimmers: 50, decoration: 240 }] };
+    expect(wantsPrizePopup(trophy)).toBe(true);
     const container = document.createElement("div");
-    const onBuild = vi.fn();
-    openYardPrizePopup(container, landed, { onBuild });
-    expect(container.textContent).toContain("Spurtz Cannon unlocked!");
-    const build = [...container.querySelectorAll("button")].find((button) => button.textContent === "Build now")!;
-    build.click();
-    expect(onBuild).toHaveBeenCalledWith(SPURTZ_TYPE);
-    expect(prizeName({ yards: 5, spurtz: 3 })).toBe("Black Diamond Spurtz");
+    openYardPrizePopup(container, trophy);
+    expect(container.textContent).toContain("Creature Carnage trophy!");
+    expect(prizeName({ yards: 5, clear: true })).toBe("Pick a prize");
   });
 });
 
 describe("the Spurtz build gate (the server's SpurtzConfig numbers)", () => {
-  it("1 / 2 plain cannons, then 2 Black Diamond ones and no plain; Flash's old reward ids open nothing", () => {
-    expect(spurtzAllowed(SPURTZ_TYPE, { brukwarSpurtz1: {} })).toBe(1);
-    expect(spurtzAllowed(SPURTZ_TYPE, { brukwarSpurtz1: {}, brukwarSpurtz2: {} })).toBe(2);
+  it("one cannon of the player's tier: plain, Gold, then Black; the first prizes read as tiers", () => {
+    const tier = (value: number) => ({ spurtzTier: { id: "spurtzTier", value } });
+    expect(spurtzTypesFor({})).toEqual([]);
+    expect(spurtzTypesFor(tier(1))).toEqual([SPURTZ_TYPE]);
+    expect(spurtzTypesFor(tier(2))).toEqual([GOLD_SPURTZ_TYPE]);
+    expect(spurtzTypesFor(tier(3))).toEqual([BLACK_SPURTZ_TYPE]);
+    expect(spurtzAllowed(GOLD_SPURTZ_TYPE, tier(2))).toBe(1);
+    expect(spurtzAllowed(SPURTZ_TYPE, tier(2))).toBe(0);
+    expect(spurtzTierOf(tier(9))).toBe(3);
+    expect(spurtzAllowed(SPURTZ_TYPE, { brukwarSpurtz1: {}, brukwarSpurtz2: {} })).toBe(1);
     expect(spurtzTypesFor({ brukwarSpurtz1: {}, brukwarSpurtz2: {}, brukwarSpurtz3: {} })).toEqual([BLACK_SPURTZ_TYPE]);
-    expect(spurtzAllowed(BLACK_SPURTZ_TYPE, { brukwarSpurtz3: {} })).toBe(2);
     expect(spurtzTypesFor({ spurtzCannonReward: {}, spurtzCannonReward3: {} })).toEqual([]);
   });
 });

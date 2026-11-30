@@ -34,7 +34,8 @@ export interface YardPrizeView {
   readonly yards: number;
   readonly glimmers?: number;
   readonly decoration?: number;
-  readonly spurtz?: 1 | 2 | 3;
+  /** Beating this many yards clears the run: a prize to pick (the Spurtz Cannon's next tier or a crystal). */
+  readonly clear?: true;
 }
 
 export interface EventYards {

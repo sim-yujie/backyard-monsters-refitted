@@ -1,5 +1,14 @@
 import { canTakeCrystal, crystalsHeld } from "@/game/events/crystals";
 import { showCrystalEarned } from "@/ui/monsters/CrystalAbilities";
+import { pickClearPrizeIn } from "@/api/eventClears";
+import {
+  cannonOffer,
+  onClearPickRequest,
+  setClears,
+  takeClearPickRequest,
+  waitingClears,
+} from "@/game/events/clearPicks";
+import { openClearPick } from "@/ui/events/ClearPrizePopup";
 import { quietLogin } from "@/game/quietLogin";
 import {
   eventsActions,
@@ -80,6 +89,12 @@ import { ReadBackoff } from "@/game/readBackoff";
  *   Coming up. The button shows while one runs or is announced, so its card
  *   can always be reached. The weekend plugin keeps its pop-up and refresh.
  *
+ * - **Event clear prizes** (owner, 30 Nov 2026, `game/events/clearPicks.ts`):
+ *   a battle event clear's prize waits for the player's pick, the Spurtz
+ *   Cannon's next tier or a crystal. It counts on the badge, keeps the button
+ *   shown, sits in a strip on top of the page, and its pick pop-up opens each
+ *   time the page opens, and once a battle that cleared a run asks for it.
+ *
  * Main yard only: the claims refuse on an outpost.
  */
 
@@ -147,6 +162,10 @@ export class EventsDoor {
   private checkinError: string | null = null;
   /** Checks in for today's weekend Glimmers (`api/weekend.ts`). */
   private readonly checkIn: () => Promise<string | null>;
+  /** The clear pick pop-up, one at a time. */
+  private clearPopup: { close(): void } | null = null;
+  /** Stops following the battles' pick requests. */
+  private readonly unwatchClearRequests: () => void;
 
   constructor(
     mounts: YardMounts,
@@ -182,6 +201,8 @@ export class EventsDoor {
     this.waveMark.append(gameIcon("swords", { size: 16, decorative: true }));
     disc.append(this.badge, this.waveMark);
     this.unwatchWaves = onWaveFeed(() => this.refresh());
+    // A battle that cleared a run: read the list again, which then opens the pick.
+    this.unwatchClearRequests = onClearPickRequest(() => void this.load());
     mounts.dock.element.append(element);
     this.timer = window.setInterval(() => this.tick(), TICK_MS);
   }
@@ -201,6 +222,7 @@ export class EventsDoor {
       this.events = body.events;
       setEventsFeed(body.events, this.clock);
       this.welcome = body.mr2Welcome ?? null;
+      setClears(body.clears);
       this.welcomeAhead = this.welcome !== null && body.now < this.welcome.startsAt;
       // An event that started since the yard loaded dresses it now. The yard's
       // own load already chose among overlapping events (a forced one first),
@@ -219,6 +241,48 @@ export class EventsDoor {
     }
     this.refresh();
     this.checkWhatsNew(serverSeen);
+    // A battle just cleared a run: its pick, now the list has it.
+    if (takeClearPickRequest()) this.openClearPick();
+  }
+
+  /**
+   * The oldest waiting clear's pick pop-up (`ui/events/ClearPrizePopup.ts`),
+   * if one waits and none is open. Its Next prize opens the next one.
+   */
+  openClearPick(): void {
+    if (this.clearPopup || this.destroyed) return;
+    const waiting = waitingClears();
+    const clear = waiting[0];
+    if (!clear) return;
+    const store = this.mounts.store;
+    this.clearPopup = openClearPick({
+      container: this.mounts.overlay.modal,
+      clear,
+      waiting: waiting.length,
+      offer: cannonOffer(store.save.rewards, store.yard.buildings),
+      crystals: crystalsHeld(store.save.rewards),
+      canSpend: canTakeCrystal(store.save),
+      onPick: async (prize) => {
+        const result = await pickClearPrizeIn(store, clear.run, prize);
+        if (!result.ok) {
+          // Picked in another tab: read the list again so the strip and badge follow.
+          if (result.refusal.reason === "noClear") void this.load();
+          return { ok: false, message: result.refusal.message };
+        }
+        setClears(result.report.clears);
+        this.refresh();
+        return { ok: true, report: result.report };
+      },
+      onBuild: (type) => {
+        this.panel?.close();
+        this.mounts.scene.openBuildMenu(type);
+      },
+      onSpend: () => this.openAbilities(),
+      onNext: () => this.openClearPick(),
+      onClose: () => {
+        this.clearPopup = null;
+      },
+    });
   }
 
   /** The "What's new" pop-up, once per visit at most. */
@@ -257,6 +321,7 @@ export class EventsDoor {
       crystals: () => crystalsHeld(this.mounts.store.save.rewards),
       onSpendCrystals: () => this.openAbilities(),
       canSpendCrystals: () => canTakeCrystal(this.mounts.store.save),
+      onOpenClearPick: () => this.openClearPick(),
       onCheckInWeekend: () => void this.checkInWeekend(),
       onClose: () => {
         this.panel = null;
@@ -274,7 +339,10 @@ export class EventsDoor {
     this.scrollToClaim = atClaim || (!forWave && window.matchMedia?.(COMPUTER_QUERY).matches !== true);
     // refresh, not only render: the swords mark goes once the page is open.
     this.refresh();
-    void this.load();
+    // A clear's prize waiting: its pick, each time the page opens (owner, 30 Nov 2026).
+    void this.load().then(() => {
+      if (this.panel) this.openClearPick();
+    });
   }
 
   /** The Events page open (opened if shut), scrolled to the first Claim. */
@@ -372,6 +440,7 @@ export class EventsDoor {
         refusal: this.refusal,
         mr2Welcome: this.welcome,
         weekend: this.weekend(this.now),
+        clearsWaiting: waitingClears().length,
       };
     }
     if (this.loadFailed) return { kind: "error", message: this.loadFailed };
@@ -397,9 +466,10 @@ export class EventsDoor {
     const events = this.events ?? [];
     const now = this.now;
     const weekendOut = runningWeekend(now) !== null || announcedWeekend(now) !== null;
-    this.button.hidden = events.length === 0 && this.welcome === null && !weekendOut;
-    // A weekend check-in waiting counts as one more thing to claim.
-    const count = claimableCount(events) + (checkinWaiting(now) ? 1 : 0);
+    const picks = waitingClears().length;
+    this.button.hidden = events.length === 0 && this.welcome === null && !weekendOut && picks === 0;
+    // A weekend check-in waiting counts as one more thing to claim; so does each clear's prize to pick.
+    const count = claimableCount(events) + (checkinWaiting(now) ? 1 : 0) + picks;
     this.badge.hidden = count === 0;
     this.badge.textContent = count > 99 ? "99+" : String(count);
     const wave = waveMarkDue(now);
@@ -528,6 +598,8 @@ export class EventsDoor {
     this.unwatchHunts();
     this.unwatchWeekend();
     this.unwatchWaves();
+    this.unwatchClearRequests();
+    this.clearPopup?.close();
     if (this.timer !== null) window.clearInterval(this.timer);
     this.panel?.close();
     this.button.remove();

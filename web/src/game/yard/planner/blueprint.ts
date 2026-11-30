@@ -120,7 +120,7 @@ const CATEGORY_GROUPS: readonly (readonly [TileCategory, readonly number[]])[] =
   [TileCategory.TRAP, [24, 117]],
   [
     TileCategory.DEFENSIVE,
-    [20, 21, 22, 23, 25, 114, 115, 118, 119, 129, 130, 132, 136, 137, 138, 139, 140],
+    [20, 21, 22, 23, 25, 114, 115, 118, 119, 129, 130, 132, 136, 137, 138, 139, 140, 151],
   ],
 ];
 
