@@ -151,6 +151,9 @@ export const createBaiterPlugin = (
         onChange: () => mounts.changeArmy?.(),
         onBack: () => mounts.goToYard?.(),
       }).mount(mounts.dock);
+      // A phone's dock is a sheet, closed while the fight is watched: open it
+      // so the way on is in sight (on a wider screen the dock is a column).
+      mounts.dockTabs.show("army");
       return;
     }
     const state = session.state();
