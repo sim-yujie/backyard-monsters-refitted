@@ -40,6 +40,11 @@ export const fmt = {
     const year = d.getUTCFullYear() !== sg(now).getUTCFullYear() ? ` ${d.getUTCFullYear()}` : "";
     return `${WD[d.getUTCDay()]} ${d.getUTCDate()} ${MO[d.getUTCMonth()]}${year}`;
   },
+  /** "Sat 5 Dec", never with the year (under a heading that names it). */
+  dayShort(t: number): string {
+    const d = sg(t);
+    return `${WD[d.getUTCDay()]} ${d.getUTCDate()} ${MO[d.getUTCMonth()]}`;
+  },
   /** "Sat 5 Dec 2026", always with the year. */
   dayY(t: number): string {
     const d = sg(t);

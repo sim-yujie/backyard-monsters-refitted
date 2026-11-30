@@ -365,7 +365,6 @@ export class EventsView {
   }
 
   private row(run: RunView, all: readonly RunView[]): HTMLElement {
-    const now = this.now;
     const wk = run.weekend;
     const skipped = run.kind === "weekend" && (wk?.how === "skipped" || run.cancelled);
     const off = run.cancelled;
@@ -395,8 +394,9 @@ export class EventsView {
       h(
         "span",
         { class: "ev-row-date" },
-        h("strong", {}, fmt.when(run.startsAt, now)),
-        h("span", {}, `to ${sameDay ? fmt.time(run.endsAt) : fmt.when(run.endsAt, now)}`),
+        // The group heading names the month and year ("January 2027"), so the row leaves the year out.
+        h("strong", {}, `${fmt.dayShort(run.startsAt)}, ${fmt.time(run.startsAt)}`),
+        h("span", {}, `to ${sameDay ? fmt.time(run.endsAt) : `${fmt.dayShort(run.endsAt)}, ${fmt.time(run.endsAt)}`}`),
       ),
       h(
         "span",
