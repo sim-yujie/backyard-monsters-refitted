@@ -489,6 +489,22 @@
   .events-clear-strip__sub {
     font-size: var(--text-xs);
   }
+
+  /* "Event prize ×2" on one line at 390 px (neon r3). */
+  .events-clear-strip {
+    gap: var(--space-2);
+    padding: 10px 12px;
+  }
+
+  .events-clear-strip__title {
+    font-size: var(--text-md);
+    white-space: nowrap;
+  }
+
+  .events-clear-strip .events-clear-strip__pick {
+    min-width: 76px;
+    padding-inline: 14px;
+  }
 }
 
 /* ── A phone on its side: everything smaller, still no scroll (the layout check) ── */
