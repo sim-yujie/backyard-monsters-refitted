@@ -75,7 +75,9 @@ export interface BattleAttacker extends LootAttacker {
  * before main's 9.3 was merged back, `0ef5e733bb9791ac`, keeps both too, and so
  * does beta 10 before main's 9.4 was merged back, `1fcca3d9e14dafab`. Patch 9.4
  * as it went live, `d84f0083e522b278` (whole zombie health), keeps both too: an
- * attack started on it and landed after beta 10 went live.
+ * attack started on it and landed after beta 10 went live. Beta 10 after
+ * main's 9.4 was merged back, `ec7a25ee8ac7348a`, keeps both too: an attack
+ * started on it and landed after a caged champion's power cap was lifted.
  */
 const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
   "92ea2dbbfe06531c",
@@ -87,6 +89,7 @@ const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
   "0ef5e733bb9791ac",
   "1fcca3d9e14dafab",
   "d84f0083e522b278",
+  "ec7a25ee8ac7348a",
 ];
 
 /**
@@ -94,12 +97,14 @@ const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
  * full health (patch 9.4, owner's option 1, 30 Nov 2026;
  * `BattleOptions.wholeZombieHealth`): patch 9.4's as it went live,
  * `d84f0083e522b278`, so an attack started on it and landed after beta 10
- * went live keeps it. Every older version raises on the fraction, beta 10's
- * before main's 9.4 was merged back (`1fcca3d9e14dafab`) too. When a later
- * change moves the version again, list the one it replaces here (and in
+ * went live keeps it, and so does beta 10's after main's 9.4 was merged back,
+ * `ec7a25ee8ac7348a`, which a caged champion's lifted power cap replaced.
+ * Every older version raises on the fraction, beta 10's before main's 9.4
+ * was merged back (`1fcca3d9e14dafab`) too. When a later change moves the
+ * version again, list the one it replaces here (and in
  * {@link WHOLE_HEALTH_RULES_SINCE_8_7}).
  */
-const WHOLE_ZOMBIE_HEALTH_RULES_SINCE_9_4: readonly string[] = ["d84f0083e522b278"];
+const WHOLE_ZOMBIE_HEALTH_RULES_SINCE_9_4: readonly string[] = ["d84f0083e522b278", "ec7a25ee8ac7348a"];
 
 /**
  * The older rules versions that already fight Krallen by patch 8.6's rules
