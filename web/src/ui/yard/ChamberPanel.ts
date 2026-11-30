@@ -63,7 +63,7 @@ export const THAW_SHORT: Readonly<Record<ThawProblem, string>> = {
 };
 
 /** How long a done or refused line stays over the row before the lock line comes back. */
-const STATUS_SECONDS = 6;
+const STATUS_SECONDS = 4;
 
 export class ChamberPanel {
   readonly element: HTMLElement;
@@ -301,7 +301,7 @@ export class ChamberPanel {
   /** The arrows only while the cards do not all fit; each greys at its end. */
   private syncArrows(): void {
     const row = this.row;
-    const overflow = row.scrollWidth > row.clientWidth + 1;
+    const overflow = row.scrollWidth > row.clientWidth + 2;
     this.rail.classList.toggle("chamber__rail--overflow", overflow);
     this.prev.hidden = !overflow;
     this.next.hidden = !overflow;
@@ -383,12 +383,12 @@ export class ChamberPanel {
       const hungry = card.view.hunger !== "fed";
       fed = hungry
         ? fedChip(null, `${one.name} is hungry.`)
-        : fedChip(card.view.hungryAt - this.store.now(), `${one.name} stays fed for`);
+        : fedChip(card.view.hungryAt - this.store.now(), `${one.name} stays fed for`, "Hungry in");
       if (!hungry) this.fedClock = { node: fed.querySelector("strong")!, endsAt: card.view.hungryAt };
     } else {
       fed =
         card.frozen.fedFor > 0
-          ? fedChip(card.frozen.fedFor, `Once thawed, ${one.name} stays fed for`)
+          ? fedChip(card.frozen.fedFor, `Once thawed, ${one.name} stays fed for`, "Fed for", "once thawed")
           : fedChip(null, `${one.name} is hungry as soon as it thaws.`);
     }
     const words = document.createElement("div");
@@ -453,6 +453,7 @@ const frame = (entry: ChampionEntry, level: number, state: "caged" | "frozen", e
     box.style.setProperty("--crop-x", `${crop.x}%`);
     box.style.setProperty("--crop-y", `${crop.y}%`);
   }
+  if (state === "frozen") box.classList.add("chamber-card__frame--frozen");
   const badge = document.createElement("span");
   badge.className = "champion__stage-level chamber-card__level";
   badge.textContent = `L${level}`;
@@ -463,6 +464,14 @@ const frame = (entry: ChampionEntry, level: number, state: "caged" | "frozen", e
   if (state === "frozen") where.append(frost());
   else where.textContent = "In cage";
   box.append(image, badge, where);
+  if (entry.kind === "special") {
+    // Krallen: the second champion, beside the cage, so her Thaw stays open while it is full.
+    const second = document.createElement("span");
+    second.className = "chamber-card__second";
+    second.textContent = "2nd";
+    second.title = "Your second champion: lives beside the cage";
+    box.append(second);
+  }
   return box;
 };
 
@@ -587,8 +596,8 @@ const chip = (key: string, title: string, icon: HTMLElement | string, value: str
   return item;
 };
 
-/** How long it stays fed (the clock icon and a time), or an amber "Hungry". */
-const fedChip = (seconds: number | null, sentence: string): HTMLElement => {
+/** How long it stays fed (the clock icon, a word or two and a time), or an amber "Hungry". */
+const fedChip = (seconds: number | null, sentence: string, before = "", after = ""): HTMLElement => {
   const line = document.createElement("p");
   line.className = "chamber-card__fed";
   line.classList.toggle("chamber-card__fed--hungry", seconds === null);
@@ -599,7 +608,16 @@ const fedChip = (seconds: number | null, sentence: string): HTMLElement => {
   const strong = document.createElement("strong");
   strong.textContent = seconds === null ? "Hungry" : formatCountdown(seconds);
   if (seconds === null) strong.setAttribute("aria-hidden", "true");
-  line.append(gameIcon("time", { size: 16, decorative: true }), spoken, strong);
+  line.append(gameIcon("time", { size: 16, decorative: true }), spoken);
+  const shown = (text: string): HTMLElement => {
+    const span = document.createElement("span");
+    span.setAttribute("aria-hidden", "true");
+    span.textContent = text;
+    return span;
+  };
+  if (before && seconds !== null) line.append(shown(before));
+  line.append(strong);
+  if (after && seconds !== null) line.append(shown(after));
   return line;
 };
 

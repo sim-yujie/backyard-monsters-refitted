@@ -237,7 +237,7 @@ describe("the Champion Chamber (#125)", () => {
     expect(cards.map((card) => (card.kind === "frozen" ? card.problem : "caged"))).toEqual(["caged", "cageFull", null]);
     expect(chamberLockLine(full)).toEqual({
       problem: "cageFull",
-      text: "Cage is full: freeze Gorgo to thaw another. Krallen thaws beside it.",
+      text: "Cage is full: freeze Gorgo to thaw another. Krallen doesn't need the cage.",
     });
     expect(chamberLockLine(chamberView(withChamber([gorgo(), gorgo({ t: 2, status: 1 })]), NOW))!.text).toBe(
       "Cage is full: freeze Gorgo to thaw another.",

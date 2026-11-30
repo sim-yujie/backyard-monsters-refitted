@@ -16,12 +16,14 @@ import type { YardKind } from "@/game/yard/buildingCosts";
 import { KRALLEN_ID } from "@/game/combat/rules/champions";
 import type { ChampionStance } from "@/game/combat/rules";
 import { championNature, STANCE_NAMES } from "@/game/yard/championBrain";
-import type { ChampionEntry } from "@/game/yard/championCatalogue";
+import { CHAMPION_CATALOGUE, type ChampionEntry } from "@/game/yard/championCatalogue";
 import {
   CHAMPION_CHAMBER_TYPE,
   CHAMPION_NAME_MAX,
   buildingOfType,
   cageView,
+  entryOfChampion,
+  frozenChampions,
   championPicture,
   freezeGate,
   freezeProblem,
@@ -264,13 +266,35 @@ export class ChampionPanel {
     const intro = note(
       "Raise a champion to guard your yard and join your attacks. Raising is free. One champion lives in the cage at a time.",
     );
+    intro.classList.add("champion__note--raise-intro");
     const list = document.createElement("ul");
     list.className = "champion__cards";
     list.setAttribute("aria-label", "Champions you can raise");
     for (const choice of choices) list.append(this.raiseCard(choice));
     const parts = [heading("Raise a champion"), intro];
-    if (frozen.length > 0) parts.push(this.chamberStrip(frozen));
+    const onIce = this.onIce();
+    if (onIce.length > 0) parts.push(this.chamberStrip(onIce));
     return [...parts, list];
+  }
+
+  /** Every champion frozen in the Chamber (Korath and Krallen too), in catalogue order: the Chamber pill's count. */
+  private onIce(): ChampionEntry[] {
+    return frozenChampions(this.store.save)
+      .map((champion) => entryOfChampion(champion)!)
+      .sort((a, b) => CHAMPION_CATALOGUE.indexOf(a) - CHAMPION_CATALOGUE.indexOf(b));
+  }
+
+  /** Small portraits, iced, of the champions given. */
+  private faces(entries: readonly ChampionEntry[]): HTMLElement {
+    const faces = document.createElement("span");
+    faces.className = "champion__chamber-faces";
+    for (const entry of entries) {
+      const face = portrait(championPortrait(entry.id, 1, "icon"), "champion__chamber-face");
+      face.alt = entry.name;
+      face.title = `${entry.name} is frozen in the Champion Chamber`;
+      faces.append(face);
+    }
+    return faces;
   }
 
   /** The way to the Chamber view, or null while the yard has no Chamber. */
@@ -286,22 +310,16 @@ export class ChampionPanel {
     const words = document.createElement("p");
     words.className = "champion__chamber-words";
     words.append(frost(), strong("In the Chamber"));
-    const faces = document.createElement("span");
-    faces.className = "champion__chamber-faces";
-    for (const entry of frozen) {
-      const face = portrait(championPortrait(entry.id, 1, "icon"), "champion__chamber-face");
-      face.alt = entry.name;
-      face.title = `${entry.name} is frozen in the Champion Chamber`;
-      faces.append(face);
-    }
-    strip.append(words, faces);
+    strip.append(words, this.faces(frozen));
     const open = this.openChamber;
-    if (open) strip.append(chamberButton("Open Chamber", frozen.length, open, "champion__chamber-open"));
+    if (open) strip.append(chamberButton("Open", frozen.length, open, "champion__chamber-open"));
     return strip;
   }
 
   /** Every champion the cage could take is frozen: one card, and the way to the Chamber. */
-  private thawInstead(frozen: readonly ChampionEntry[]): HTMLElement {
+  private thawInstead(raisable: readonly ChampionEntry[]): HTMLElement {
+    const onIce = this.onIce();
+    const frozen = onIce.length > 0 ? onIce : raisable;
     const card = document.createElement("div");
     card.className = "champion__thaw-instead";
     const art = document.createElement("img");
@@ -319,15 +337,20 @@ export class ChampionPanel {
     title.textContent = "The cage is empty";
     const open = this.openChamber;
     const names = frozen.map((entry) => entry.name);
-    const who = names.length === 1 ? names[0]! : `${names.slice(0, -1).join(", ")} and ${names.at(-1)!}`;
+    const who =
+      names.length === 1
+        ? `${names[0]!} is`
+        : names.length <= 3
+          ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)!} are`
+          : `Your ${names.length} champions are`;
     const line = note(
       open
-        ? `${who} ${names.length === 1 ? "is" : "are"} frozen in the Chamber. Thaw one to bring it back.`
-        : `${who} ${names.length === 1 ? "is" : "are"} frozen. Build a Champion Chamber to thaw one.`,
+        ? `${who} frozen in the Chamber. Thaw one to bring it back.`
+        : `${who} frozen. Build a Champion Chamber to thaw one.`,
     );
-    words.append(title, line);
+    words.append(title, line, this.faces(frozen));
     card.append(art, words);
-    if (open) card.append(chamberButton("Open Chamber", null, open, "btn--primary champion__thaw-instead-open"));
+    if (open) card.append(chamberButton("Open Chamber", frozen.length, open, "btn--primary champion__thaw-instead-open"));
     return card;
   }
 
@@ -1102,7 +1125,7 @@ const chamberButton = (label: string, count: number | null, open: () => void, cl
     tally.className = "champion__chamber-count";
     tally.append(frost(), String(count));
     button.append(tally);
-    button.setAttribute("aria-label", `${label}, ${count} frozen`);
+    button.setAttribute("aria-label", `${label === "Open" ? "Open Chamber" : label}, ${count} frozen`);
   }
   button.addEventListener("click", () => open());
   return button;

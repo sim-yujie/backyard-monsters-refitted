@@ -856,7 +856,7 @@
 
 /* A frozen champion's badge keeps its ice blue (on the window's fill its
    words were lost in both styles). */
-:root[data-skin] .panel .chamber-card--frozen .chamber-card__where {
+:root[data-skin] .chamber-card__frame--frozen .chamber-card__where {
   background: var(--colour-info);
   color: var(--colour-text-inverse);
   text-shadow: none;

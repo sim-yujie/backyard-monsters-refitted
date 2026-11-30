@@ -151,7 +151,8 @@ describe("ChampionPanel: no champion", () => {
     expect(element.textContent).not.toContain("Raise a champion");
     const card = element.querySelector<HTMLElement>(".champion__thaw-instead")!;
     expect(card.textContent).toContain("The cage is empty");
-    expect(card.textContent).toContain("Gorgo, Drull and Fomor are frozen in the Chamber");
+    expect(card.textContent).toContain("Your 4 champions are frozen in the Chamber");
+    expect(card.querySelectorAll(".champion__chamber-face")).toHaveLength(4);
     buttonNamed(card, "Open Chamber")!.click();
     expect(openChamber).toHaveBeenCalledTimes(1);
     // Without a Chamber there is nowhere to go: no button, and what to build.

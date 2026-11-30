@@ -535,7 +535,7 @@ export const chamberLockLine = (view: ChamberView): { readonly problem: ThawProb
   return {
     problem: "cageFull",
     text: `Cage is full: freeze ${name} to thaw another.${
-      krallen && krallen.kind === "frozen" ? ` ${krallen.frozen.name} thaws beside it.` : ""
+      krallen && krallen.kind === "frozen" ? ` ${krallen.frozen.name} doesn't need the cage.` : ""
     }`,
   };
 };

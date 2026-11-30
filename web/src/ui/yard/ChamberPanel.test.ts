@@ -191,7 +191,7 @@ describe("ChamberPanel: one row, the caged champion first (owner, 30 Nov 2026)",
     krallen.click();
     expect(thaw).toHaveBeenCalledWith(5);
     const both = setup([champ(), champ({ t: 2, status: 1, ft: HOUR, hp: 12_000 }), champ({ t: 5, status: 1, ft: HOUR, hp: 9_000 })]);
-    expect(both.head.textContent).toBe("Cage is full: freeze Gorgo to thaw another. Krallen thaws beside it.");
+    expect(both.head.textContent).toBe("Cage is full: freeze Gorgo to thaw another. Krallen doesn't need the cage.");
   });
 
   it("keeps the row's scroll and the open details over a redraw", () => {
