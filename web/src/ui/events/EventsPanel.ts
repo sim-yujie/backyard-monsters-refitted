@@ -1,5 +1,6 @@
 import { classicLook } from "@/game/classicLook";
 import { CRYSTAL_ICON } from "@/game/events/crystals";
+import { crystalArt } from "@/ui/events/crystalArt";
 import { PRESENT_HUNT_KIND, PUMPKIN_HUNT_KIND, TURKEY_HUNT_KIND } from "@/game/events/pumpkinHunt";
 import type { EventReward, EventView, LadderView, Mr2WelcomeStatus } from "@/api/events";
 import {
@@ -883,9 +884,8 @@ export class EventsPanel {
   private crystalLine(): HTMLElement {
     const held = this.options.crystals?.() ?? 0;
     const line = el("div", "events-crystals");
-    const icon = el("img", "events-crystals__icon");
-    icon.src = `${import.meta.env.BASE_URL}${CRYSTAL_ICON.slice(1)}`;
-    icon.alt = "";
+    // The moving crystal (still on Low Quality or with less motion).
+    const icon = crystalArt("events-crystals__icon");
     const words = el("span", "events-crystals__words");
     const spendable = held > 0 && (this.options.canSpendCrystals?.() ?? true);
     const named = held === 1 ? "crystal" : "crystals";

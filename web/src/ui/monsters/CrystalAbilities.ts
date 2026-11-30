@@ -8,11 +8,13 @@ import {
   CRYSTAL_ICON,
   abilitiesUnlocked,
   championIdOf,
+  crystalShade,
   crystalsHeld,
   ownedEntry,
   type AbilityInfo,
 } from "@/game/events/crystals";
 import { championPortrait, showPortrait } from "@/game/portraits";
+import { crystalArt, crystalImage, crystalShadeImage, crystalStill } from "@/ui/events/crystalArt";
 import { eventsArt } from "@/ui/events/eventsArt";
 import { Popup } from "@/ui/Popup";
 import "@/ui/styles/crystals.css";
@@ -80,7 +82,8 @@ const image = (src: string, className: string, alt = ""): HTMLImageElement => {
 const abilityIcon = (ability: AbilityInfo, className: string, locked = false): HTMLImageElement =>
   image(abilityIconUrl(ability, locked), className);
 
-export const crystalIcon = (className = "crystal-icon"): HTMLImageElement => image(url(CRYSTAL_ICON), className);
+/** The crystal's still picture, for the small icons in buttons and tabs (`crystalArt` for the bigger, moving one). */
+export const crystalIcon = (className = "crystal-icon"): HTMLImageElement => crystalImage(CRYSTAL_ICON, className);
 
 /** The player's champion of type `t` as the row shows it: level, and whether frozen; null when not owned. */
 export const ownedChampion = (
@@ -140,6 +143,10 @@ export class CrystalAbilities {
   private readonly status: HTMLElement;
   private busy = false;
   private picked: { t: number; index: number } | null = null;
+  /** The ability being unlocked: its slot stays grey while its pop-up is up (neon r1). */
+  private holding: { t: number; index: number } | null = null;
+  /** The ability just unlocked, whose slot turns from grey to colour on the next render. */
+  private fresh: { t: number; index: number } | null = null;
 
   constructor(options: CrystalAbilitiesOptions) {
     this.options = options;
@@ -147,10 +154,10 @@ export class CrystalAbilities {
     const head = el("div", "crystal-abilities__head");
     const held = el("div", "crystal-abilities__held");
     this.count = el("strong", "crystal-abilities__count");
-    held.append(crystalIcon("crystal-abilities__crystal"), this.count);
+    held.append(crystalArt("crystal-abilities__crystal"), this.count);
     held.setAttribute("aria-live", "polite");
     this.total = el("span", "crystal-abilities__total");
-    const how = el("p", "crystal-abilities__how", "1 crystal unlocks 1 ability. Win them in Monster Madness.");
+    const how = el("p", "crystal-abilities__how", "1 crystal unlocks 1 ability. Win them by clearing events.");
     head.append(held, how, this.total);
     this.rows = el("ol", "crystal-abilities__rows panel__list");
     this.inspector = el("p", "crystal-abilities__inspector");
@@ -168,6 +175,7 @@ export class CrystalAbilities {
     this.total.textContent = `${unlocked} / ${CRYSTAL_CHAMPION_TYPES.length * ABILITIES_PER_CHAMPION} unlocked`;
     this.total.title = "Abilities unlocked";
     this.rows.replaceChildren(...CRYSTAL_CHAMPION_TYPES.map((t) => this.row(t, save, crystals)));
+    this.fresh = null;
     this.showPicked(save);
   }
 
@@ -177,6 +185,9 @@ export class CrystalAbilities {
     const abilities = CHAMPION_ABILITIES[t] ?? [];
     const row = el("li", `crystal-row${owned ? "" : " crystal-row--unowned"}`);
     row.dataset.type = String(t);
+    // His crystal colour lights the abilities he has unlocked (owner, 30 Nov 2026).
+    const shade = crystalShade(t);
+    if (shade) row.style.setProperty("--crystal-shade", shade.rgb);
 
     const who = el("div", "crystal-row__who");
     const portrait = el("img", "crystal-row__portrait");
@@ -197,7 +208,15 @@ export class CrystalAbilities {
       const state = index < count ? "unlocked" : index === count && owned ? "next" : "locked";
       const slot = el("button", `crystal-slot crystal-slot--${state}`);
       slot.type = "button";
-      slot.append(abilityIcon(ability, "crystal-slot__icon", state === "locked"), el("span", "crystal-slot__name", ability.name));
+      // Grey until unlocked, then in colour (owner, 30 Nov 2026): the next one too is still grey, and
+      // the one being unlocked until its pop-up closes, when it turns ({@link spend}).
+      const holding = state === "unlocked" && this.holding?.t === t && this.holding.index === index;
+      slot.append(abilityIcon(ability, "crystal-slot__icon", state !== "unlocked" || holding), el("span", "crystal-slot__name", ability.name));
+      if (holding) slot.classList.add("crystal-slot--holding");
+      // The turn is an animation: none on Low Quality or with less motion (it simply shows in colour).
+      if (state === "unlocked" && this.fresh?.t === t && this.fresh.index === index && !crystalStill()) {
+        slot.classList.add("crystal-slot--fresh");
+      }
       if (state === "next" && crystals > 0 && owned && !waitsForLevel(ability, owned)) {
         slot.classList.add("crystal-slot--ready");
       }
@@ -206,7 +225,6 @@ export class CrystalAbilities {
         if (owned && !waitsForLevel(ability, owned)) gate.classList.add("crystal-slot__gate--met");
         slot.append(gate);
       }
-      if (state === "unlocked") slot.append(el("span", "crystal-slot__tick", "✓"));
       if (state === "locked") slot.append(eventsArt("lock", 12, "crystal-slot__lock"));
       if (state === "next") slot.append(el("span", "crystal-slot__next", "Next"));
       const unowned = !owned && index === count;
@@ -265,8 +283,12 @@ export class CrystalAbilities {
       ownedChampion(save.champion, picked.t),
       picked.index < abilitiesUnlocked(save.rewards, picked.t),
     );
+    // Grey until it is unlocked, like its slot (and while its unlock pop-up is still up).
+    const lit =
+      picked.index < abilitiesUnlocked(save.rewards, picked.t) &&
+      !(this.holding?.t === picked.t && this.holding.index === picked.index);
     this.inspector.replaceChildren(
-      abilityIcon(ability, "crystal-abilities__inspector-icon"),
+      abilityIcon(ability, "crystal-abilities__inspector-icon", !lit),
       el("strong", "", `${ability.name}: `),
       document.createTextNode(ability.line),
       ...(note ? [el("span", "crystal-abilities__note", ` ${note}`)] : []),
@@ -303,7 +325,13 @@ export class CrystalAbilities {
       // The ability the server unlocked, from its count, not the row as it was clicked.
       const unlocked = Math.max(0, result.report.abilities - 1);
       this.picked = { t, index: unlocked };
-      showAbilityUnlocked(container, t, unlocked, owned);
+      // Grey behind the pop-up; when it closes, the slot itself turns from grey to his colour.
+      this.holding = { t, index: unlocked };
+      showAbilityUnlocked(container, t, unlocked, owned, () => {
+        this.holding = null;
+        this.fresh = { t, index: unlocked };
+        this.render();
+      });
     } else {
       this.status.textContent = result.refusal.message;
     }
@@ -311,14 +339,37 @@ export class CrystalAbilities {
   }
 }
 
-/** The portrait with the ability's icon on its corner, as both pop-ups show it. */
-const hero = (t: number, ability: AbilityInfo, level: number): HTMLElement => {
+/** The portrait with `icon` (the ability's gem) on its corner, as both pop-ups show it. */
+const hero = (t: number, level: number, icon: HTMLElement): HTMLElement => {
   const wrap = el("div", "crystal-hero");
   const portrait = el("img", "crystal-hero__portrait");
   portrait.alt = CRYSTAL_CHAMPION_NAMES[t] ?? "";
   showPortrait(portrait, championPortrait(championIdOf(t), level, "card"));
-  wrap.append(portrait, abilityIcon(ability, "crystal-hero__icon"));
+  wrap.append(portrait, icon);
   return wrap;
+};
+
+/**
+ * The ability's gem as the crystal goes into it (owner's pick, 30 Nov 2026):
+ * the crystal comes down onto the grey gem, its mist turns the champion's
+ * colour, it sinks in, and the gem lights up in colour with his glow. Standing
+ * still (Low Quality, less motion): the lit gem and its glow at once.
+ */
+const embedIcon = (t: number, ability: AbilityInfo): HTMLElement => {
+  const still = crystalStill();
+  const embed = el("span", `crystal-hero__icon crystal-embed${still ? " crystal-embed--still" : ""}`);
+  const shade = crystalShade(t);
+  if (shade) embed.style.setProperty("--crystal-shade", shade.rgb);
+  embed.append(abilityIcon(ability, "crystal-embed__grey", true), el("span", "crystal-embed__glow"), abilityIcon(ability, "crystal-embed__lit"));
+  if (!still) {
+    const fly = el("span", "crystal-embed__fly");
+    fly.setAttribute("aria-hidden", "true");
+    fly.append(crystalArt("crystal-embed__crystal", { still: false }));
+    const shaded = crystalShadeImage(t, "crystal-embed__shade");
+    if (shaded) fly.append(shaded);
+    embed.append(fly);
+  }
+  return embed;
 };
 
 const actionsRow = (...buttons: HTMLElement[]): HTMLElement => {
@@ -355,7 +406,8 @@ export const confirmUnlock = (
     const note = unlockNote(t, ability, owned);
     const index = (CHAMPION_ABILITIES[t] ?? []).indexOf(ability);
     popup.setContent(
-      hero(t, ability, owned?.level ?? 1),
+      // Not unlocked yet: the gem is still grey.
+      hero(t, owned?.level ?? 1, abilityIcon(ability, "crystal-hero__icon", true)),
       el("h3", "crystal-dialog__name", `${CRYSTAL_CHAMPION_NAMES[t]} · ${ability.name}`),
       el("p", "crystal-dialog__sub", `Ability ${index + 1}`),
       el("p", "crystal-dialog__line", ability.line),
@@ -372,19 +424,28 @@ export const confirmUnlock = (
     popup.mount(container);
   });
 
-/** The proper unlock pop-up (owner): the champion's portrait and the new ability. */
+/**
+ * The proper unlock pop-up (owner): the champion's portrait and the new
+ * ability, the crystal going into its gem ({@link embedIcon}). `onClose` runs
+ * once it closes.
+ */
 export const showAbilityUnlocked = (
   container: HTMLElement,
   t: number,
   index: number,
   owned: { level: number } | null,
+  onClose?: () => void,
 ): Popup | null => {
   const ability = CHAMPION_ABILITIES[t]?.[index];
   if (!ability) return null;
-  const popup = new Popup({ title: "Ability unlocked", className: "crystal-dialog crystal-dialog--unlocked" });
+  const popup = new Popup({
+    title: "Ability unlocked",
+    className: "crystal-dialog crystal-dialog--unlocked",
+    ...(onClose ? { onClose } : {}),
+  });
   const note = unlockNote(t, ability, owned, true);
   popup.setContent(
-    hero(t, ability, owned?.level ?? 1),
+    hero(t, owned?.level ?? 1, embedIcon(t, ability)),
     el("h3", "crystal-dialog__name", ability.name),
     el("p", "crystal-dialog__sub", `${CRYSTAL_CHAMPION_NAMES[t]} · Ability ${index + 1}`),
     el("p", "crystal-dialog__line", ability.line),
@@ -410,7 +471,7 @@ export const showCrystalEarned = (
 ): Popup => {
   const popup = new Popup({ title: "Crystal earned", className: "crystal-dialog crystal-dialog--earned" });
   const big = el("div", "crystal-dialog__earned");
-  big.append(crystalIcon("crystal-dialog__earned-icon"), el("strong", "", count === 1 ? "+1 Crystal" : `+${count} Crystals`));
+  big.append(crystalArt("crystal-dialog__earned-icon"), el("strong", "", count === 1 ? "+1 Crystal" : `+${count} Crystals`));
   popup.setContent(
     big,
     el("p", "crystal-dialog__line", "Unlock your champion's next ability."),
