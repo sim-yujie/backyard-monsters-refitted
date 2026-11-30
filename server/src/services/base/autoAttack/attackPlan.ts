@@ -10,9 +10,12 @@ import { MAX_CHECKPOINT_TICK, parseFlingLog } from "../attackCheckpoint.js";
  * drops of one attack mean the same thing on every camp with that tribe and
  * level. The plan is the log the server itself fought when that attack landed
  * (`fightableLog`, so never more than the attacker had), and the tick it was
- * fought to, so a repeat ends or retreats exactly where the hand-played attack
- * did. Siege weapons are not repeated (owner, #221); everything else is kept
- * as it was fought, retreats included.
+ * fought to. A repeat makes the same drops at the same ticks and retreats
+ * where the hand-played attack did, but no longer stops at that tick: it
+ * fights on until the camp falls, the army is gone or the countdown ends, as
+ * a hand-played attack does (bug #77, patch 9.4; the tick is still recorded,
+ * but a repeat no longer reads it). Siege weapons are not repeated (owner, #221); everything
+ * else is kept as it was fought, retreats included.
  *
  * The stored shape is `{ v: 1, tick, events }`. Events are kept verbatim, so a
  * field a later change adds to an event (a champion's mode, say) rides along.
@@ -24,7 +27,7 @@ import { MAX_CHECKPOINT_TICK, parseFlingLog } from "../attackCheckpoint.js";
 /** A recorded plan, as stored. */
 export interface AttackPlan {
   readonly v: 1;
-  /** The battle tick the hand-played attack was fought to. */
+  /** The battle tick the hand-played attack was fought to; a repeat no longer stops there (bug #77). */
   readonly tick: number;
   /** The fought log's events, in its order, siege weapons left out. */
   readonly events: readonly FlingEvent[];

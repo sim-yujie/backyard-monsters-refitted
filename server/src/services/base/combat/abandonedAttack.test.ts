@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { replayAttack, type FlingLog } from "../../../game-rules/combat/index.js";
+import { replayAttack, type FlingEvent, type FlingLog } from "../../../game-rules/combat/index.js";
+import { MAX_CHECKPOINT_TICK } from "../attackCheckpoint.js";
 import {
   academyLevels,
   buildingDataWithout,
@@ -9,6 +10,7 @@ import {
   replayAbandonedAttack,
   siegeAfter,
   spendFlung,
+  UNTARGETED_CLASSES,
   type AbandonedInput,
 } from "./abandonedAttack.js";
 
@@ -266,4 +268,111 @@ describe("replayAbandonedAttack with siege weapons (Inferno WP 6.8)", () => {
     const once = looted({ vacuum: { level: 1, quantity: 1 } }, [vacuumAt(40)]).total;
     expect(looted({ vacuum: { level: 1, quantity: 1 } }, [vacuumAt(40), vacuumAt(3000)]).total).toBe(once);
   }, REPLAY_TIMEOUT_MS);
+});
+
+describe("a Repeat attack fights on past its plan's end (bug #77, owner's pick A)", () => {
+  /** Two Cannon Towers and a Town Hall, the camp `AttackSession.playback.test.ts` watches. */
+  const CAMP = {
+    "1": { id: 1, t: 20, l: 1, X: 0, Y: 0 },
+    "2": { id: 2, t: 20, l: 1, X: 200, Y: 200 },
+    "3": { id: 3, t: 14, l: 1, X: -200, Y: 100 },
+  };
+  /** The playback test's two drops: enough to flatten the camp, given the time. */
+  const DROPS: FlingEvent[] = [
+    { kind: "fling", t: 80, x: -400, y: 100, r: 100, monsters: { C1: 20 } },
+    { kind: "fling", t: 900, x: 400, y: 300, r: 100, monsters: { C1: 15 } },
+  ];
+  /** Where the web's Watch ends the same battle (`AttackSession.playback.test.ts`): pinned there too. */
+  const CAMP_FALLS_AT = 2_269;
+  /** The 300 s countdown and Flash's 120 s grace after it, in ticks. */
+  const COUNTDOWN = 300 * 80;
+  const HARD_RETREAT = (300 + 120) * 80;
+
+  const repeat = (
+    events: FlingEvent[],
+    tick: number,
+    fightOn: boolean,
+    { buildingdata = CAMP as AbandonedInput["defender"]["buildingdata"], level = 3 } = {}
+  ) =>
+    replayAbandonedAttack({
+      defender: { type: "tribe", kind: "wild", buildingdata, buildinghealthdata: {}, resources: { r1: 100_000, r2: 100_000, r3: 0, r4: 0 } },
+      attacker: { academy: { C1: { level } }, champion: [], siege: null },
+      log: { v: 1, seed: 4242, events },
+      tick,
+      declareWar: false,
+      left: false,
+      ...(fightOn && { fightOn: true }),
+    });
+
+  test("a plan that ended at 12.5 s with the camp standing fights on until the camp falls", () => {
+    // The hand-played attack's end, which the repeat used to stop at.
+    const stopped = repeat(DROPS, 1_000, false);
+    expect(stopped.tick).toBe(1_000);
+    expect(stopped.damage).toBeLessThan(100);
+
+    const fought = repeat(DROPS, HARD_RETREAT, true);
+    expect(fought.damage).toBe(100);
+    expect(fought.tick).toBe(CAMP_FALLS_AT);
+    // The first tick it fell, not later: one tick before, it still stood.
+    expect(repeat(DROPS, CAMP_FALLS_AT - 1, false).damage).toBeLessThan(100);
+    expect(repeat(DROPS, CAMP_FALLS_AT, false)).toEqual({ ...fought, attackreport: expect.any(String) });
+  }, REPLAY_TIMEOUT_MS);
+
+  test("a camp that falls before the plan's last drop ends there: the drop is never made", () => {
+    const late: FlingEvent[] = [...DROPS, { kind: "fling", t: CAMP_FALLS_AT + 31, x: 400, y: 300, r: 100, monsters: { C1: 5 } }];
+    const fought = repeat(late, HARD_RETREAT, true);
+    expect(fought.tick).toBe(CAMP_FALLS_AT);
+    expect(fought.buildinghealthdata).toEqual(repeat(DROPS, HARD_RETREAT, true).buildinghealthdata);
+    // Spent all the same, as every drop of the plan is (`flung` is the log's).
+    expect(fought.flung).toEqual({ C1: 40 });
+  }, REPLAY_TIMEOUT_MS);
+
+  test("the checkpoint tick only caps it: past the engine's own end a later cap changes nothing", () => {
+    expect(repeat(DROPS, 1_000, true).tick).toBe(1_000);
+    expect(repeat(DROPS, HARD_RETREAT, true)).toEqual(repeat(DROPS, HARD_RETREAT * 2, true));
+  }, REPLAY_TIMEOUT_MS);
+
+  test("a recorded Retreat still ends it at its own tick", () => {
+    const retreat: FlingEvent[] = [...DROPS, { kind: "retreat", t: 1_200 }];
+    const fought = repeat(retreat, HARD_RETREAT, true);
+    expect(fought.tick).toBe(1_200);
+    expect(fought.damage).toBeLessThan(100);
+    expect(fought.buildinghealthdata).toEqual(repeat(retreat, 1_200, false).buildinghealthdata);
+  }, REPLAY_TIMEOUT_MS);
+
+  test("an army that is all dead ends it then, long before the countdown", () => {
+    const one: FlingEvent[] = [{ kind: "fling", t: 80, x: -400, y: 100, r: 100, monsters: { C1: 1 } }];
+    const fought = repeat(one, HARD_RETREAT, true);
+    expect(fought.tick).toBeGreaterThan(1_000);
+    expect(fought.tick).toBeLessThan(COUNTDOWN);
+    expect(fought.damage).toBeLessThan(100);
+    // Nothing more happens after it: the battle run on to the countdown is the same.
+    expect(repeat(one, COUNTDOWN, false).buildinghealthdata).toEqual(fought.buildinghealthdata);
+  }, REPLAY_TIMEOUT_MS);
+
+  test("an army still fighting when the 300 s run out ends as a hand-played attack does, at the engine's retreat", () => {
+    // One level 1 Pokey against a level 10 Town Hall: alive, and never done.
+    const hall = { "3": { id: 3, t: 14, l: 10, X: -200, Y: 100 } } as AbandonedInput["defender"]["buildingdata"];
+    const one: FlingEvent[] = [
+      { kind: "fling", t: 80, x: -400, y: 100, r: 100, monsters: { C1: 1 } },
+      // A drop after the countdown lands nothing, by hand or repeated (`DROPZONE.as:53`).
+      { kind: "fling", t: COUNTDOWN + 80, x: -400, y: 100, r: 100, monsters: { C1: 5 } },
+    ];
+    const fought = repeat(one, MAX_CHECKPOINT_TICK, true, { buildingdata: hall, level: 1 });
+    expect(fought.tick).toBeGreaterThan(COUNTDOWN);
+    expect(fought.tick).toBeLessThanOrEqual(HARD_RETREAT);
+    expect(fought.damage).toBeLessThan(100);
+    expect(fought).toEqual(repeat(one, MAX_CHECKPOINT_TICK, false, { buildingdata: hall, level: 1 }));
+  }, REPLAY_TIMEOUT_MS);
+
+  test("the classes nobody attacks are the web's, so both end the attack on the same yard", () => {
+    const web = readFileSync(
+      fileURLToPath(new URL("../../../../../web/src/game/attack/AttackSession.ts", import.meta.url)),
+      "utf8"
+    );
+    const block = /const UNTARGETED_CLASSES[^=]*=\s*new Set<BuildingClass>\(\[([^\]]*)\]\)/.exec(web)?.[1] ?? "";
+    const classes = [...block.matchAll(/"([a-z]+)"/g)].map((match) => match[1]);
+    expect(classes.length).toBeGreaterThan(0);
+    expect(new Set(classes)).toEqual(new Set(UNTARGETED_CLASSES));
+  });
 });
