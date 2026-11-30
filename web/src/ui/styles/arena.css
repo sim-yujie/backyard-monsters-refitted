@@ -16,11 +16,12 @@
 .arena__sides {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
+  align-items: start;
   gap: var(--space-3);
 }
 
 .arena__vs {
+  align-self: center;
   font-size: var(--text-lg, 18px);
   font-weight: 800;
   letter-spacing: 0.08em;
@@ -276,9 +277,9 @@
 
 /* Five tabs on a phone (the four and Arena): smaller words, so each fits its plate. */
 @media (max-width: 620px) {
-  .baiter__tabs--arena .baiter__tab {
-    padding-inline: 2px;
-    font-size: var(--text-xs);
+  .baiter__tabs--arena > .baiter__tab {
+    padding: 0 6px;
+    font-size: 9px;
   }
 }
 
