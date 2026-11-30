@@ -1,0 +1,215 @@
+/**
+ * The Lab-ability effect takes for the pilot (owner's grilling, 30 Nov 2026):
+ * Fink's "Extra Target(s)" and Bandito's "Whirlwind", three style takes to
+ * pick from. Art direction by neon (`art-samples/labfx/prompts.md`),
+ * every piece painted by Codex sol, cut into one sheet per take and
+ * look by `art-samples/labfx/build_atlas.py`. Code only moves the pieces.
+ *
+ * A piece is one painted cell thrown by code. Sizes are world px at 100%
+ * zoom (the battle's screen px), times are ms at 1x. Drawing only: nothing
+ * here reaches the battle.
+ */
+
+/** The takes the `?labfx=` switch picks. */
+export type LabFxTakeId = "a" | "b" | "c";
+export const LAB_FX_TAKES: readonly LabFxTakeId[] = ["a", "b", "c"];
+
+/** A colour ramp's name in a take's palette. */
+export type LabFxTint = "main" | "core" | "accent" | "solid";
+
+/** One piece of Fink's strike, thrown on each extra target. */
+export interface FinkPiece {
+  readonly cell: string;
+  /** Painted in light (white on black): tinted and added. Otherwise a solid painting, drawn as is. */
+  readonly light: boolean;
+  readonly tint: LabFxTint;
+  /** The Lab rank it first shows at; 1 for always. */
+  readonly from: 1 | 2 | 3;
+  /** Kept on low effects. */
+  readonly low: boolean;
+  /** Where it starts: on the target, half way from Fink, or at Fink (flying to the target). */
+  readonly at: "target" | "mid" | "from";
+  /** Width at birth and at death, px; with `span`, shares of the distance Fink-target. */
+  readonly size: readonly [number, number];
+  /** Sized to the distance Fink-target (a whip or streak between them). */
+  readonly span?: boolean;
+  /** Height over width. */
+  readonly squash?: number;
+  readonly delay: number;
+  readonly life: number;
+  readonly fadeIn?: number;
+  /** Share of its life it holds full before fading. */
+  readonly hold?: number;
+  /** Turned along the line from Fink to the target, plus this many degrees. */
+  readonly aim?: number;
+  /** Degrees it turns over its life. */
+  readonly spin?: number;
+  /** Px it flies on away from Fink over its life (a splat thrown off the target). */
+  readonly push?: number;
+  /** Flies from where it starts to the target over its life. */
+  readonly toTarget?: boolean;
+  /** Px high the flight arcs. */
+  readonly arc?: number;
+}
+
+/** One piece of Bandito's whirl, round its feet. */
+export interface WhirlPiece {
+  readonly cell: string;
+  readonly light: boolean;
+  readonly tint: LabFxTint;
+  readonly from: 1 | 2 | 3;
+  readonly low: boolean;
+  /**
+   * `flat`: laid in the ground's plane (squashed 2:1 as the yard is), on its
+   * feet, turning; its size is a share of the reach's diameter.
+   * `fling`: upright, thrown out from the middle toward the rim; size in px.
+   */
+  readonly plane: "flat" | "fling";
+  /** Under the creeps and buildings (flat pieces only). */
+  readonly ground?: boolean;
+  /** Copies, spread evenly round the circle. */
+  readonly copies?: number;
+  /** flat: shares of the reach's diameter; fling: px. */
+  readonly size: readonly [number, number];
+  readonly delay: number;
+  readonly life: number;
+  readonly fadeIn?: number;
+  readonly hold?: number;
+  /** Degrees it turns over its life (flat: the whirl's sweep). */
+  readonly spin?: number;
+  /** flat: circles the feet this share of the reach out, facing along the circle; 0 or none turns in place. */
+  readonly orbit?: number;
+  /** fling: shares of the reach it starts and ends at, from the middle. */
+  readonly radial?: readonly [number, number];
+  readonly arc?: number;
+}
+
+/** Colour ramps over a piece's life, Modern and Classic. */
+export interface LabFxPalette {
+  readonly main: readonly number[];
+  readonly core: readonly number[];
+  readonly accent: readonly number[];
+  /** The soft tint a struck monster or building flashes (Modern only). */
+  readonly hit: number;
+}
+
+export interface LabFxTake {
+  readonly id: LabFxTakeId;
+  readonly name: string;
+  /** The sheet's cells, 192 px, `columns` across. */
+  readonly cells: readonly string[];
+  readonly columns: number;
+  readonly fink: {
+    readonly pieces: readonly FinkPiece[];
+    readonly modern: LabFxPalette;
+    readonly classic: LabFxPalette;
+  };
+  readonly bandito: {
+    readonly pieces: readonly WhirlPiece[];
+    readonly modern: LabFxPalette;
+    readonly classic: LabFxPalette;
+  };
+}
+
+/** Bigger and brighter with rank: Lab level 1, 2, 3. */
+export const RANK_SIZE = [1, 1.08, 1.18] as const;
+export const RANK_ALPHA = [0.85, 0.95, 1] as const;
+
+/* ── Take A: Razor & Gore ─────────────────────────────────────────────────
+ * Serrated light slashes with painted gore: a scythe slash and a claw tear
+ * on each of Fink's extra targets, ichor or gore thrown off from level 2;
+ * Bandito's twin torn wind blades and a bloody bone-claw rake whirling at
+ * his feet, grit and gore slung out from level 2. */
+const TAKE_A: LabFxTake = {
+  id: "a",
+  name: "Razor & Gore",
+  cells: ["scythe", "tear", "wind", "sparks", "ichor", "gore", "rake", "grit"],
+  columns: 6,
+  fink: {
+    pieces: [
+      { cell: "scythe", light: true, tint: "main", from: 1, low: true, at: "target", size: [40, 58], delay: 0, life: 160, hold: 0.5, aim: 90, spin: 35 },
+      { cell: "tear", light: true, tint: "core", from: 1, low: false, at: "target", size: [22, 40], delay: 25, life: 155, hold: 0.35 },
+      { cell: "ichor", light: false, tint: "solid", from: 2, low: true, at: "target", size: [22, 30], delay: 30, life: 210, hold: 0.55, push: 14, arc: 6 },
+      { cell: "gore", light: false, tint: "solid", from: 3, low: false, at: "target", size: [18, 24], delay: 45, life: 220, hold: 0.5, push: 18, arc: 10, aim: 0 },
+    ],
+    modern: { main: [0xd8fffc, 0x24f0e6], core: [0xffffff, 0x3af5ec], accent: [0xff6ad5], hit: 0x3af5ec },
+    classic: { main: [0xb5c9c7, 0x4ea39e], core: [0xd8e0dc, 0x5fa8a3], accent: [0xa8648f], hit: 0x5fa8a3 },
+  },
+  bandito: {
+    pieces: [
+      { cell: "wind", light: true, tint: "main", from: 1, low: true, plane: "flat", copies: 2, size: [0.82, 0.96], delay: 0, life: 280, hold: 0.55, spin: 300 },
+      { cell: "rake", light: false, tint: "solid", from: 1, low: true, plane: "flat", orbit: 0.36, size: [0.5, 0.6], delay: 15, life: 215, hold: 0.45, spin: 240 },
+      { cell: "grit", light: false, tint: "solid", from: 2, low: false, plane: "fling", size: [20, 32], delay: 30, life: 260, hold: 0.4, radial: [0.3, 0.62], arc: 8 },
+      { cell: "gore", light: false, tint: "solid", from: 3, low: false, plane: "fling", size: [16, 22], delay: 50, life: 240, hold: 0.4, radial: [0.35, 0.7], arc: 12 },
+    ],
+    modern: { main: [0xfff6e6, 0xe8dcc4, 0xb84cff], core: [0xffffff], accent: [0xff3a3a], hit: 0xe83e46 },
+    classic: { main: [0xd6cdb8, 0xa69b86, 0x754294], core: [0xd8d2c4], accent: [0xa33d42], hit: 0xa33d42 },
+  },
+};
+
+/* ── Take B: Vicious Kinetic ──────────────────────────────────────────────
+ * Light alone, no opaque mass: a barbed whip from Fink to each extra target
+ * and a fang-shaped snap on it, needle sparks from level 2; Bandito's torn
+ * wind vortex and two tornado blades, sparks flicked out from level 2. One
+ * sheet serves both looks; Classic is the dusty palette. */
+const TAKE_B: LabFxTake = {
+  id: "b",
+  name: "Vicious Kinetic",
+  cells: ["whip", "fang", "needles", "glint", "blade", "vortex"],
+  columns: 6,
+  fink: {
+    pieces: [
+      { cell: "whip", light: true, tint: "main", from: 1, low: true, at: "mid", span: true, size: [0.85, 1], squash: 0.45, delay: 0, life: 130, fadeIn: 20, hold: 0.3, aim: 0 },
+      { cell: "fang", light: true, tint: "core", from: 1, low: true, at: "target", size: [24, 44], delay: 20, life: 150, hold: 0.35, aim: 0 },
+      { cell: "needles", light: true, tint: "accent", from: 2, low: false, at: "target", size: [20, 34], delay: 30, life: 150, hold: 0.3, aim: 0, push: 14 },
+      { cell: "glint", light: true, tint: "accent", from: 3, low: false, at: "target", size: [16, 30], delay: 10, life: 120, hold: 0.25, spin: 60 },
+    ],
+    modern: { main: [0xe9fffb, 0x1cf2d8], core: [0xffffff, 0x30f0d8], accent: [0xffd0ea, 0xff45a8], hit: 0x30f0d8 },
+    classic: { main: [0xc2d6d2, 0x4d9c91], core: [0xdfe6e2, 0x5da69b], accent: [0xc99ab4, 0x9a4670], hit: 0x5da69b },
+  },
+  bandito: {
+    pieces: [
+      { cell: "vortex", light: true, tint: "main", from: 1, low: true, plane: "flat", ground: true, size: [0.62, 0.95], delay: 0, life: 270, hold: 0.55, spin: 240 },
+      { cell: "blade", light: true, tint: "core", from: 1, low: true, plane: "flat", copies: 2, orbit: 0.3, size: [0.55, 0.66], delay: 0, life: 250, hold: 0.5, spin: 360 },
+      { cell: "needles", light: true, tint: "accent", from: 2, low: false, plane: "fling", size: [18, 28], delay: 25, life: 175, hold: 0.3, radial: [0.25, 0.6] },
+      { cell: "glint", light: true, tint: "accent", from: 3, low: false, plane: "fling", size: [14, 24], delay: 60, life: 140, hold: 0.25, radial: [0.4, 0.66] },
+    ],
+    modern: { main: [0xf2dcff, 0xc86bff], core: [0xffffff, 0xfff0d0], accent: [0xffb0a8, 0xff3830], hit: 0xc459ff },
+    classic: { main: [0xc9bcd4, 0x7d5b99], core: [0xe0dace, 0xc4b89e], accent: [0xc08a84, 0x963630], hit: 0x8a5ca8 },
+  },
+};
+
+/* ── Take C: Savage Sculpted ──────────────────────────────────────────────
+ * Chunky painted weapons in the Chest Pound's vein: chitin pincers biting
+ * shut on each of Fink's extra targets with a white-hot core, a faceted
+ * shard burst from level 2 and a comet darting from Fink at level 3;
+ * Bandito's two ivory sabres whirling over a turning vortex, dust and turf
+ * kicked out from level 2. */
+const TAKE_C: LabFxTake = {
+  id: "c",
+  name: "Savage Sculpted",
+  cells: ["pincers", "starburst", "spike", "sabre", "dust", "rocks", "core", "comet", "swirl"],
+  columns: 6,
+  fink: {
+    pieces: [
+      { cell: "pincers", light: false, tint: "solid", from: 1, low: true, at: "target", size: [52, 40], delay: 0, life: 180, hold: 0.6, aim: -90 },
+      { cell: "core", light: true, tint: "core", from: 1, low: false, at: "target", size: [20, 36], delay: 25, life: 140, hold: 0.3 },
+      { cell: "starburst", light: false, tint: "solid", from: 2, low: false, at: "target", size: [22, 34], delay: 35, life: 150, hold: 0.4, spin: 30 },
+      { cell: "comet", light: true, tint: "main", from: 3, low: false, at: "from", size: [26, 34], delay: 0, life: 90, hold: 0.6, aim: 0, toTarget: true },
+    ],
+    modern: { main: [0xfff4d8, 0xffb830], core: [0xffffff, 0xffb830], accent: [0xff3896], hit: 0x2ee8de },
+    classic: { main: [0xe0d4b8, 0xb58a45], core: [0xe8e2d2, 0xb58a45], accent: [0x994066], hit: 0x569496 },
+  },
+  bandito: {
+    pieces: [
+      { cell: "swirl", light: true, tint: "main", from: 1, low: true, plane: "flat", ground: true, size: [0.75, 0.92], delay: 0, life: 260, hold: 0.5, spin: 260 },
+      { cell: "sabre", light: false, tint: "solid", from: 1, low: true, plane: "flat", copies: 2, orbit: 0.4, size: [0.48, 0.56], delay: 0, life: 290, hold: 0.6, spin: 270 },
+      { cell: "dust", light: false, tint: "solid", from: 2, low: false, plane: "fling", size: [22, 34], delay: 30, life: 280, hold: 0.45, radial: [0.3, 0.6], arc: 6 },
+      { cell: "rocks", light: false, tint: "solid", from: 3, low: false, plane: "fling", size: [16, 24], delay: 45, life: 250, hold: 0.45, radial: [0.35, 0.68], arc: 12 },
+    ],
+    modern: { main: [0xfff2dc, 0xc2b69b], core: [0xffffff], accent: [0xcc1620], hit: 0xe04838 },
+    classic: { main: [0xc8bea8, 0x736958], core: [0xe0dace], accent: [0x731b1f], hit: 0x9e463d },
+  },
+};
+
+export const LAB_FX_TAKE_SETS: Readonly<Record<LabFxTakeId, LabFxTake>> = { a: TAKE_A, b: TAKE_B, c: TAKE_C };

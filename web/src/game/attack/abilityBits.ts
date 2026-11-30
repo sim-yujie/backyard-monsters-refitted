@@ -105,6 +105,10 @@ interface Bit {
   /** A flipbook: these cells over its life (or every `frameTicks` ticks, looping). */
   readonly frames: readonly string[] | null;
   readonly frameTicks: number;
+  /** Circles its point this far out, turning `orbitTurn` radians over its life from `orbitStart`. */
+  readonly orbit: number;
+  readonly orbitStart: number;
+  readonly orbitTurn: number;
 }
 
 /** A piece to throw; everything but its cell and where it starts has a default. */
@@ -145,6 +149,14 @@ export interface AbilityBitSpec {
   readonly frames?: readonly string[];
   /** With `frames`: ticks per frame, looping; 0 or none spreads them over the life once. */
   readonly frameTicks?: number;
+  /**
+   * Circles its point (and what it follows) this many px out, facing along
+   * the circle, turning `orbitTurn` radians over its life from `orbitStart`
+   * (a blade whirling round a creep). Not with `to`.
+   */
+  readonly orbit?: number;
+  readonly orbitStart?: number;
+  readonly orbitTurn?: number;
 }
 
 /** A piece held on a point for this frame only. */
@@ -260,6 +272,9 @@ export class AbilityBits {
       arc: spec.arc ?? 0,
       frames: spec.frames && spec.frames.length > 0 ? spec.frames : null,
       frameTicks: spec.frameTicks ?? 0,
+      orbit: spec.orbit ?? 0,
+      orbitStart: spec.orbitStart ?? 0,
+      orbitTurn: spec.orbitTurn ?? 0,
     });
     return true;
   }
@@ -373,6 +388,12 @@ export class AbilityBits {
       x = path.x;
       y = path.y - path.z;
       sprite.rotation = bit.rotation + bit.spin * age;
+      if (bit.orbit !== 0) {
+        const turn = bit.orbitStart + bit.orbitTurn * (bit.easeOut ? 1 - (1 - t) * (1 - t) : t);
+        x += Math.cos(turn) * bit.orbit;
+        y += Math.sin(turn) * bit.orbit;
+        sprite.rotation += turn;
+      }
     }
     const follow = bit.follow?.();
     if (bit.follow && !follow) {

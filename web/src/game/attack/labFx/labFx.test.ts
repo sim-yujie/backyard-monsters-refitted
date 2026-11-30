@@ -1,0 +1,186 @@
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { BANDITO_RADIUS, FINK_RADIUS, banditoSpeedPercent } from "@/game/combat/rules";
+import {
+  FLASH_UNIT_GAP_MS,
+  FLASH_WINDOW_MAX,
+  FLASH_WINDOW_MS,
+  FlashGate,
+  LAB_FLASH_PEAK,
+  LAB_FLASH_TICKS,
+  finkPieces,
+  labFlash,
+  labFxTakeFrom,
+  planFink,
+  planWhirl,
+  whirlExtent,
+  whirlPieces,
+  withinReach,
+} from "./labFx";
+import { LAB_FX_TAKE_SETS, LAB_FX_TAKES } from "./labFxTakes";
+
+const TAKES = LAB_FX_TAKES.map((id) => LAB_FX_TAKE_SETS[id]);
+const RANKS = [1, 2, 3] as const;
+
+describe("the ?labfx= test switch", () => {
+  it("picks a take by letter, and is off for anything else", () => {
+    expect(labFxTakeFrom("?labfx=a")).toBe("a");
+    expect(labFxTakeFrom("?skin=auto&labfx=B")).toBe("b");
+    expect(labFxTakeFrom("?labfx=c")).toBe("c");
+    expect(labFxTakeFrom("?labfx=d")).toBeNull();
+    expect(labFxTakeFrom("?labfx=")).toBeNull();
+    expect(labFxTakeFrom("")).toBeNull();
+  });
+});
+
+describe("each take's painted sheet", () => {
+  it("names every cell its pieces use, and both looks' sheets are on disk", () => {
+    const assets = resolve(__dirname, "../../../../../server/public/assets/fx/labfx");
+    for (const take of TAKES) {
+      const used = new Set([...take.fink.pieces, ...take.bandito.pieces].map((piece) => piece.cell));
+      for (const cell of used) expect(take.cells).toContain(cell);
+      expect(existsSync(resolve(assets, `${take.id}.modern.webp`))).toBe(true);
+      expect(existsSync(resolve(assets, `${take.id}.classic.webp`))).toBe(true);
+    }
+  });
+});
+
+describe("Fink's strikes follow the real hits", () => {
+  const from = { x: 500, y: 400 };
+  const targetsOf = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({ x: from.x + 20 + index * 8, y: from.y - 10 + index * 6 }));
+
+  it("one strike, the same pieces, on each target really hit: 1, 2, 3 at Lab levels 1, 2, 3", () => {
+    for (const take of TAKES) {
+      for (const rank of RANKS) {
+        for (const low of [false, true]) {
+          const per = finkPieces(take, rank, low).length;
+          expect(per).toBeGreaterThan(0);
+          for (let hits = 0; hits <= rank; hits += 1) {
+            const specs = planFink(take, { from, targets: targetsOf(hits), rank, reach: FINK_RADIUS, classic: false, low, seed: 3 });
+            expect(specs.length).toBe(hits * per);
+          }
+        }
+      }
+    }
+  });
+
+  it("fewer pieces on low effects, more at higher levels", () => {
+    for (const take of TAKES) {
+      expect(finkPieces(take, 3, true).length).toBeLessThan(finkPieces(take, 3, false).length);
+      expect(finkPieces(take, 1, false).length).toBeLessThanOrEqual(finkPieces(take, 3, false).length);
+    }
+  });
+
+  it("never lands a strike further out than his 60 px reach", () => {
+    const far = withinReach(from, { x: from.x + 300, y: from.y + 400 }, FINK_RADIUS);
+    expect(Math.hypot(far.x - from.x, far.y - from.y)).toBeCloseTo(FINK_RADIUS, 6);
+    const near = { x: from.x + 10, y: from.y + 10 };
+    expect(withinReach(from, near, FINK_RADIUS)).toBe(near);
+    for (const take of TAKES) {
+      const specs = planFink(take, {
+        from,
+        targets: [{ x: from.x + 200, y: from.y }],
+        rank: 3,
+        reach: FINK_RADIUS,
+        classic: false,
+        low: false,
+        seed: 1,
+      });
+      for (const spec of specs) {
+        for (const at of [spec.at, spec.to?.() ?? spec.at]) {
+          expect(Math.hypot(at.x - from.x, at.y - from.y)).toBeLessThanOrEqual(FINK_RADIUS + 1e-6);
+        }
+      }
+    }
+  });
+});
+
+describe("Bandito's whirl fills his true reach and no more", () => {
+  it("every piece, flung ones too, ends inside the 60 px circle on the ground (60 x 30 on screen)", () => {
+    for (const take of TAKES) {
+      for (const rank of RANKS) {
+        for (const low of [false, true]) {
+          for (const classic of [false, true]) {
+            for (const seed of [0, 7, 99, 1234]) {
+              const specs = planWhirl(take, { rank, radius: BANDITO_RADIUS, swingTicks: 40, classic, low, seed });
+              expect(whirlExtent(specs, BANDITO_RADIUS)).toBeLessThanOrEqual(1 + 1e-9);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it("more pieces with each level (3, 4, 5 at full), about half on low", () => {
+    for (const take of TAKES) {
+      const count = (rank: number, low: boolean) =>
+        whirlPieces(take, rank, low).reduce((sum, { copies }) => sum + copies, 0);
+      expect([count(1, false), count(2, false), count(3, false)]).toEqual([3, 4, 5]);
+      for (const rank of RANKS) expect(count(rank, true)).toBeLessThanOrEqual(Math.ceil(count(rank, false) / 2) + 1);
+      expect(count(3, true)).toBeLessThan(count(3, false));
+    }
+  });
+
+  it("is over before his next swing, so a level 3 Bandito (2x swing) whirls twice as fast and never stacks", () => {
+    // A level 6 Bandito swings every so many ticks; the Lab divides it by 1, 1.5, 2.
+    const base = 40;
+    for (const take of TAKES) {
+      const ends = RANKS.map((rank) => {
+        const swing = Math.trunc(base / (banditoSpeedPercent(rank) / 100));
+        const { flat, fling } = planWhirl(take, { rank, radius: BANDITO_RADIUS, swingTicks: swing, classic: false, low: false, seed: 5 });
+        const end = Math.max(...[...flat, ...fling].map((spec) => (spec.delay ?? 0) + (spec.life ?? 0)));
+        expect(end).toBeLessThanOrEqual(swing + 1);
+        return end;
+      });
+      expect(ends[2]).toBeLessThan(ends[0]!);
+    }
+  });
+});
+
+describe("the hit flash's caps", () => {
+  it("one unit flashes at most three times a second", () => {
+    let now = 0;
+    const gate = new FlashGate(() => now);
+    let flashes = 0;
+    for (; now < 1000; now += 1000 / 60) if (gate.allow("c1")) flashes += 1;
+    expect(flashes).toBeLessThanOrEqual(3);
+    expect(FLASH_UNIT_GAP_MS).toBeGreaterThanOrEqual(1000 / 3);
+  });
+
+  it("a clump of forty hit at once flashes only a few, never as one", () => {
+    let now = 5000;
+    const gate = new FlashGate(() => now);
+    const first = Array.from({ length: 40 }, (_, id) => gate.allow(`c${id}`)).filter(Boolean).length;
+    expect(first).toBe(FLASH_WINDOW_MAX);
+    // In any window, however the hits fall, no more than the window's share start.
+    const starts: number[] = [];
+    for (now = 6000; now < 9000; now += 7) {
+      for (let id = 0; id < 40; id += 1) if (gate.allow(`c${id}`)) starts.push(now);
+    }
+    for (const start of starts) {
+      expect(starts.filter((at) => at >= start && at < start + FLASH_WINDOW_MS).length).toBeLessThanOrEqual(FLASH_WINDOW_MAX);
+    }
+    // Every unit in the clump is still held to three a second.
+    expect(starts.length).toBeLessThanOrEqual(3 * 3 * 40);
+  });
+
+  it("holds at 2x speed: the caps are on the wall clock, not the battle's ticks", () => {
+    let now = 0;
+    const gate = new FlashGate(() => now);
+    let flashes = 0;
+    // Two battle ticks a frame at 2x: the same wall time, the same cap.
+    for (let frame = 0; frame < 60; frame += 1, now += 1000 / 60) {
+      for (let tick = 0; tick < 2; tick += 1) if (gate.allow("c9")) flashes += 1;
+    }
+    expect(flashes).toBeLessThanOrEqual(3);
+  });
+
+  it("is soft and short", () => {
+    expect(labFlash(0)).toBe(LAB_FLASH_PEAK);
+    expect(LAB_FLASH_PEAK).toBeLessThanOrEqual(0.5);
+    expect(labFlash(LAB_FLASH_TICKS)).toBe(0);
+    expect(labFlash(-1)).toBe(0);
+  });
+});

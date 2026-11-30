@@ -32,7 +32,7 @@ import {
 import { playEffect, preloadEffects } from "@/game/sound/sound";
 import { damageStep } from "@/game/yard/YardBuildings";
 import { depthKey, type Point } from "@/game/yard/YardGrid";
-import type { Yard } from "@/game/yard/yardModel";
+import type { Yard, YardBuilding } from "@/game/yard/yardModel";
 import { combatKind, type AttackSession } from "./AttackSession";
 import { loadSheet, raidSheetQueue, SheetDropped, type SheetLoader, type SheetQueue } from "./sheetQueue";
 import {
@@ -65,6 +65,8 @@ import { DAVE_ID } from "@/game/combat/rules/specialMoves";
 import { BlastFx, type PunchyStrength } from "./blastFx";
 import { RingFx } from "./ringFx";
 import { AbilityBits } from "./abilityBits";
+import { LAB_FX_MOVES, LabFx, labFxTake } from "./labFx/labFx";
+import type { LabFxTakeId } from "./labFx/labFxTakes";
 import {
   type Anchors,
   type BodyPulse,
@@ -726,6 +728,13 @@ export interface AttackBattleLayerOptions {
   readonly shotSheet?: (url: string) => Promise<Texture>;
   /** The champion abilities' painted sheet (`abilityBits.ts`); a test hands in its own. */
   readonly abilitySheet?: (url: string) => Promise<Texture>;
+  /**
+   * The Lab abilities' painted effects pilot (`labFx/labFx.ts`): a take, or
+   * null for today's rings; the address's `?labfx=` when left out.
+   */
+  readonly labFx?: LabFxTakeId | null;
+  /** The pilot's sheet; a test hands in its own. */
+  readonly labFxSheet?: (url: string) => Promise<Texture>;
   /** The bomb rain's randomness; `Math.random` unless a test fixes it. */
   readonly random?: () => number;
   /** Wall-clock milliseconds, for the rain after the end; `performance.now` unless a test fixes it. */
@@ -1033,6 +1042,9 @@ export class AttackBattleLayer {
   private readonly fx: CreepFx;
   /** Krampus's Ice Shards and Blizzard Stomp, neon's design ({@link FrostBakeFx}). */
   private frostBake: FrostBakeFx | null = null;
+  /** Fink's and Bandito's painted Lab effects behind `?labfx=` (pilot); null draws the rings. */
+  private readonly labFx: LabFx | null;
+  private readonly yardBuildings: readonly YardBuilding[];
   /** Krampus's Frost aura, the mist (owner's pick, 28 Nov 2026; {@link FrostBakeFx}). */
   private frostAura: FrostBakeFx | null = null;
   /** Loot orbs and loot numbers (`ParticleLoot`, `ParticleText`). */
@@ -1104,6 +1116,29 @@ export class AttackBattleLayer {
       chestPoundAtlas(),
     );
     this.planPlayer = new PlanPlayer(CHEST_POUND_SET, this.planBits, this.classic);
+    this.yardBuildings = options.yard.buildings;
+    const labTake = options.labFx !== undefined ? options.labFx : labFxTake();
+    this.labFx = labTake
+      ? new LabFx(labTake, {
+          classic: this.classic,
+          low: this.effectsLow || this.juice === "reduced",
+          // The soft hit flash is juice: the Modern look with full effects only.
+          flashes: this.juice === "full",
+          air: this.abilityAir,
+          ground: () => this.debrisLayer(),
+          host: {
+            creepAt: (id) => {
+              const view = this.views.get(id);
+              return view ? { x: view.lastX, y: view.lastY } : null;
+            },
+            ground: (ix, iy) => groundWorld(ix, iy, this.origin),
+            buildingsNear: (at, reach, skip) => this.buildingsNear(at, reach, skip),
+            flashBuilding: (id, tick) => this.fx.flash(id, tick),
+          },
+          ...(options.labFxSheet ? { load: options.labFxSheet } : {}),
+          now: this.now,
+        })
+      : null;
     // Fetched at once (one small sheet): a Gorgo can pound soon after he lands.
     this.planBits.preload();
 
@@ -1399,6 +1434,7 @@ export class AttackBattleLayer {
     this.trailFx.update(shown);
     this.abilityBits.update(shown);
     this.planBits.update(shown);
+    this.labFx?.update(shown);
     for (let index = this.pendingShakes.length - 1; index >= 0; index -= 1) {
       const shake = this.pendingShakes[index]!;
       if (shake.tick > shown) continue;
@@ -1762,6 +1798,7 @@ export class AttackBattleLayer {
     this.trailFx.destroy();
     this.abilityBits.destroy();
     this.planBits.destroy();
+    this.labFx?.destroy();
     for (const filter of this.stoneFilters.values()) filter.destroy();
     this.stoneFilters.clear();
     for (const burst of this.bursts) burst.ring.destroy();
@@ -2929,7 +2966,9 @@ export class AttackBattleLayer {
   private paintGlint(view: CreepView, tick: number): void {
     const struck = struckFlash(tick - view.struckTick);
     const baked = this.frostBake?.bodyAt(view.id, tick);
-    const flash = Math.max(struck, baked?.flash ?? 0);
+    // A Lab splash's soft flash (`?labfx=`), its own clock, not the strike's knock-back.
+    const lab = this.labFx?.bodyFlash(view.id, tick) ?? null;
+    const flash = Math.max(struck, baked?.flash ?? 0, lab?.flash ?? 0);
     if (flash <= 0 || !view.body.visible || view.burrowed) {
       if (view.glint) view.glint.visible = false;
       return;
@@ -2949,7 +2988,12 @@ export class AttackBattleLayer {
     glint.position.copyFrom(body.position);
     glint.scale.copyFrom(body.scale);
     glint.zIndex = body.zIndex + 0.5;
-    glint.tint = baked && baked.flash > struck ? baked.colour : STRUCK_TINT;
+    glint.tint =
+      lab && lab.flash >= flash && lab.flash > struck
+        ? lab.colour
+        : baked && baked.flash > struck
+          ? baked.colour
+          : STRUCK_TINT;
     glint.alpha = flash * body.alpha;
     glint.visible = true;
   }
@@ -3199,10 +3243,12 @@ export class AttackBattleLayer {
   private onEvent(event: BattleVisualEvent): void {
     if (event.kind === "hit") {
       this.ledger.interrupt();
+      this.labFx?.noteHit(event.tick, event.creepId, this.views.get(event.creepId)?.monsterId ?? "", event.buildingId);
       this.onHit(event);
       return;
     }
     if (event.kind === "hurt") {
+      this.labFx?.noteHurt(event.tick, event.creepId, event.ix, event.iy, event.thorns === true);
       if (!this.ledger.hurt(event)) this.showWound(event, event.tick);
       return;
     }
@@ -3275,6 +3321,12 @@ export class AttackBattleLayer {
     if (event.kind === "splash") {
       // Eye-ra's blast is a fireball (feat/eyera-explosion); a Bandito's
       // rings come with a flash (feat/punchy-trial); the rest keep the rings.
+      // The Lab effects pilot (`?labfx=`): Fink's strikes and Bandito's whirl
+      // in place of the rings and the flash, once their sheet is in.
+      if (this.labFx && LAB_FX_MOVES.includes(event.moveId)) {
+        const striker = this.views.get(event.creepId);
+        if (this.labFx.splash(event, striker?.snapshot?.rank ?? 1, striker?.swingGap ?? SPLAT_TICKS)) return;
+      }
       const at = groundWorld(event.ix, event.iy, this.origin);
       const look = splashLook(event.moveId, this.classic);
       if (look === "fiery") {
@@ -3603,6 +3655,26 @@ export class AttackBattleLayer {
     if (!this.classic) this.blastFx.punchy(tick, at, radius, strength);
   }
 
+  /**
+   * The standing buildings with health within `reach` of `at` (world px), by
+   * the nearer of their anchor corner and their middle, nearest first, but
+   * `skip`: where a Fink's extra strikes land on buildings (`?labfx=`), as the
+   * engine sends no event per building a splash reaches.
+   */
+  private buildingsNear(at: Point, reach: number, skip: number): { id: number; at: Point }[] {
+    const found: { id: number; at: Point; far: number }[] = [];
+    for (const building of this.yardBuildings) {
+      if (building.id === skip || !this.maxHpById.has(building.id)) continue;
+      if (this.damageApplied.get(building.id) === 0) continue;
+      const far = Math.min(
+        Math.hypot(building.worldX - at.x, building.worldY - at.y),
+        Math.hypot(building.centreX - at.x, building.centreY - at.y),
+      );
+      if (far < reach) found.push({ id: building.id, at: { x: building.centreX, y: building.centreY }, far });
+    }
+    return found.sort((one, other) => one.far - other.far || one.id - other.id);
+  }
+
   /** Three fading rings on the ground, radius wide: a quake, or a special move's burst. */
   private spawnRing(tick: number, at: Point, radius: number, colour: number): void {
     const rings = this.ringFx.take(at, radius, colour);
@@ -3623,6 +3695,11 @@ export class AttackBattleLayer {
   /** The drawn explosions, for tests and the dev hook. */
   get blasts(): BlastFx {
     return this.blastFx;
+  }
+
+  /** The Lab effects pilot (`?labfx=`), or null with the switch off; for tests and the dev hook. */
+  get labEffects(): LabFx | null {
+    return this.labFx;
   }
 
   /** The pooled ground rings and their shared drawings, for tests. */
