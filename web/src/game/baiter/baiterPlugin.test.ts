@@ -17,6 +17,7 @@ import { formatAmount } from "@/ui/format";
 import { Notices } from "@/ui/maproom/Notices";
 import { BAITER_PLUGINS, BAITER_REPLAY_PLUGINS, baiterPlugin, createBaiterPlugin } from "./baiterPlugin";
 import type { BaiterRecorder } from "./baiterRecord";
+import { DEFAULT_ARENA, arenaDefender, type ArenaSetup } from "./arena";
 import { baiterTarget, emptyArmy, withChampion, type BaiterRun, type TestArmy } from "./baiterSession";
 import { clearTestHistory, recentTests, replayOf } from "./testHistory";
 
@@ -279,6 +280,74 @@ describe("a Baiter test", () => {
     expect(setItem).not.toHaveBeenCalled();
     expect(JSON.parse(localStorage.getItem(realKey)!)).toMatchObject({ monsters: { C2: 7 } });
     setItem.mockRestore();
+  });
+
+  describe("a Champion Arena fight (local test game only, ?arena=1)", () => {
+    /** The own yard with a Champion Cage, so the arena's defender has somewhere to wait. */
+    const arenaRun = (arena: ArenaSetup = DEFAULT_ARENA): BaiterRun => {
+      const save = {
+        ...ownYard(),
+        buildingdata: { ...ownYard().buildingdata, "3": { id: 3, t: 114, l: 1, X: 200, Y: -200 } },
+      } as unknown as BaseLoadResponse;
+      return { save, army: emptyArmy(save), baiterLevel: 3, arena };
+    };
+    const arenaSession = (run: BaiterRun): AttackSession =>
+      new AttackSession({
+        target: baiterTarget(run),
+        seed: 3,
+        clockFromFirstDrop: true,
+        devWildChampions: true,
+        devDefenderChampions: [arenaDefender(run.arena!.defender)],
+      });
+
+    it("drops the picked champion at the first tap, with nothing else to send", () => {
+      const run = arenaRun();
+      const session = arenaSession(run);
+      mount(run, session);
+      expect(notices.element.textContent).toContain("Arena: drop your Level 6 Gorgo, 3 unlocks.");
+      expect(bucketFor(session).ids()).toEqual([]);
+      tapAt(canvas, OPEN);
+      const [drop] = flings(session);
+      expect(drop).toMatchObject({ monsters: {}, champion: { t: 1, l: 6, pl: 4, fb: 3 } });
+    });
+
+    it("drops Krampus as the attacker", () => {
+      const run = arenaRun({ ...DEFAULT_ARENA, attacker: { t: 6, l: 6, unlocks: 0 } });
+      const session = arenaSession(run);
+      mount(run, session);
+      tapAt(canvas, OPEN);
+      expect(flings(session)[0]).toMatchObject({ champion: { t: 6, l: 6 } });
+      session.advance(1);
+      expect(session.battle()!.creeps().some((creep) => creep.monsterId === "G6" && !creep.friendly)).toBe(true);
+    });
+
+    it("ends with no report, no Goals record and nothing kept: only Fight again, Change fighters, Back", () => {
+      const recorder = vi.fn(() => spyRecorder());
+      const run = arenaRun();
+      const session = arenaSession(run);
+      const runAgain = vi.fn();
+      const changeArmy = vi.fn();
+      const goToYard = vi.fn();
+      mount(run, session, createBaiterPlugin(recorder), { runAgain, changeArmy, goToYard });
+      tapAt(canvas, OPEN);
+      session.advance(2);
+      session.retreat();
+      expect(session.state().phase).toBe("ended");
+      expect(modal.querySelector(".test-report")).toBeNull();
+      expect(recorder).not.toHaveBeenCalled();
+      expect(recentTests()).toHaveLength(0);
+      expect(fetchSpy).not.toHaveBeenCalled();
+      const bar = dock.querySelector<HTMLElement>(".arena-end")!;
+      expect(dock.firstElementChild).toBe(bar);
+      const buttons = [...bar.querySelectorAll<HTMLButtonElement>("button")];
+      expect(buttons.map((one) => one.textContent)).toEqual(["Fight again", "Change fighters", "Back to yard"]);
+      buttons[0]!.click();
+      expect(runAgain).toHaveBeenCalledWith(run);
+      buttons[1]!.click();
+      expect(changeArmy).toHaveBeenCalledTimes(1);
+      buttons[2]!.click();
+      expect(goToYard).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("plays out and reports; the only requests are the Goals record's, and only after the first drop", async () => {

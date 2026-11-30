@@ -8,6 +8,7 @@ import { TEST_ROSTER, emptyArmy } from "@/game/baiter/baiterSession";
 import { clearTestHistory, recordTest, replayOf } from "@/game/baiter/testHistory";
 import type { TestReport } from "@/game/baiter/testReport";
 import { BaiterPanel, resetBaiterMemory, type BaiterPanelOptions } from "./BaiterPanel";
+import { resetArenaMemory } from "./ArenaView";
 import { scrollLikeBrowser } from "../scrollLikeBrowser";
 
 /**
@@ -77,6 +78,7 @@ const run = (): HTMLButtonElement => host.querySelector<HTMLButtonElement>(".bai
 
 beforeEach(() => {
   resetBaiterMemory();
+  resetArenaMemory();
   host = document.body.appendChild(document.createElement("div"));
 });
 
@@ -411,6 +413,130 @@ describe("BaiterPanel", () => {
       expect(host.querySelector<HTMLElement>(".baiter__gate")!.hidden).toBe(false);
       expect(host.querySelector(".baiter__gate")!.textContent).toBe("That invite has ended.");
       expect(run().disabled).toBe(false);
+    });
+  });
+
+  describe("the Champion Arena tab (local test game only, ?arena=1)", () => {
+    const caged = {
+      ...save,
+      buildingdata: { "1": { id: 1, t: 114, l: 1, X: 0, Y: 0 }, "2": { id: 2, t: 14, l: 5, X: 200, Y: 200 } },
+    } as unknown as BaseLoadResponse;
+    const tabs = (): string[] => [...host.querySelectorAll(".baiter__tab")].map((tab) => tab.textContent ?? "");
+    const arenaTab = (): HTMLButtonElement =>
+      [...host.querySelectorAll<HTMLButtonElement>(".baiter__tab")].find((tab) => tab.textContent === "Arena")!;
+    const side = (which: "attacker" | "defender"): HTMLElement => host.querySelector<HTMLElement>(`.arena-side--${which}`)!;
+    const chip = (which: "attacker" | "defender", name: string): HTMLButtonElement =>
+      [...side(which).querySelectorAll<HTMLButtonElement>(".arena-chip")].find((one) => one.textContent === name)!;
+    const segmentOf = (which: "attacker" | "defender", row: number, label: string): HTMLButtonElement =>
+      [...side(which).querySelectorAll(".arena-seg")[row]!.querySelectorAll<HTMLButtonElement>("button")].find(
+        (one) => one.textContent === label,
+      )!;
+    const start = (): HTMLButtonElement => host.querySelector<HTMLButtonElement>(".arena__start")!;
+
+    it("is not there without the flag: the Baiter is as it was", () => {
+      expect(window.location.search).toBe("");
+      open();
+      expect(host.querySelector(".arena")).toBeNull();
+      expect(tabs()).toEqual([]);
+      host.replaceChildren();
+      open({ arena: false });
+      expect(host.querySelector(".arena")).toBeNull();
+    });
+
+    it("is a tab after the Army, which still opens first", () => {
+      open({ arena: true, save: () => caged });
+      expect(tabs()).toEqual(["Army", "Arena"]);
+      expect(host.querySelector<HTMLElement>(".baiter__view--army")!.hidden).toBe(false);
+      expect(host.querySelector<HTMLElement>(".arena")!.hidden).toBe(true);
+      arenaTab().click();
+      expect(host.querySelector<HTMLElement>(".arena")!.hidden).toBe(false);
+    });
+
+    it("opens on the Arena when a fight's Change fighters asks for it", () => {
+      open({ arena: true, save: () => caged, view: "arena" });
+      expect(host.querySelector<HTMLElement>(".arena")!.hidden).toBe(false);
+    });
+
+    it("never shows for a friend's yard", () => {
+      const start = vi.fn(() => Promise.resolve(null));
+      open({ arena: true, host: { inviter: 21, name: "VorgLord", cap: 600, expiresAt: 9_999, start, now: () => 1 } });
+      expect(host.querySelector(".arena")).toBeNull();
+    });
+
+    it("offers six champions a side, and unlocks 0 to 3 for the crystal ones only", () => {
+      open({ arena: true, save: () => caged });
+      for (const which of ["attacker", "defender"] as const) {
+        expect([...side(which).querySelectorAll(".arena-chip")].map((one) => one.textContent)).toEqual([
+          "Gorgo",
+          "Drull",
+          "Fomor",
+          "Korath",
+          "Krallen",
+          "Krampus",
+        ]);
+      }
+      const unlocks = side("attacker").querySelectorAll(".arena-seg")[1]!;
+      expect([...unlocks.querySelectorAll("button")].map((one) => one.textContent)).toEqual(["0", "1", "2", "3"]);
+      expect(side("attacker").querySelector(".arena-side__abilities")!.textContent).toBe(
+        "Stone Skin · Chest Pound · Ground Slam",
+      );
+      segmentOf("attacker", 1, "1").click();
+      expect(side("attacker").querySelector(".arena-side__abilities")!.textContent).toBe("Stone Skin");
+      // Krampus: no unlock switch, his level's abilities.
+      chip("attacker", "Krampus").click();
+      expect((unlocks.parentElement as HTMLElement).hidden).toBe(true);
+      expect(side("attacker").querySelector(".arena-side__abilities")!.textContent).toBe(
+        "Frostbite · Ice Shards · Blizzard Stomp",
+      );
+      // Krallen goes to level 5.
+      chip("defender", "Krallen").click();
+      expect(side("defender").querySelectorAll(".arena-seg")[0]!.querySelectorAll("button")).toHaveLength(5);
+    });
+
+    it("starts the picked fight on the own yard as it stands, with no test army", () => {
+      const { options } = open({ arena: true, level: 4, save: () => caged });
+      chip("attacker", "Korath").click();
+      segmentOf("attacker", 1, "2").click();
+      chip("defender", "Gorgo").click();
+      segmentOf("defender", 0, "5").click();
+      segmentOf("defender", 1, "0").click();
+      host.querySelector<HTMLInputElement>(".arena__empty-box")!.click();
+      start().click();
+      expect(options.onRun).toHaveBeenCalledTimes(1);
+      const handed = vi.mocked(options.onRun).mock.calls[0]![0];
+      expect(handed.save).toBe(caged);
+      expect(handed.baiterLevel).toBe(4);
+      expect(handed.army.champions).toEqual([]);
+      expect(Object.values(handed.army.monsters).every((row) => row.count === 0)).toBe(true);
+      expect(handed.arena).toEqual({
+        attacker: { t: 4, l: 6, unlocks: 2 },
+        defender: { t: 1, l: 5, unlocks: 0 },
+        emptyYard: false,
+      });
+    });
+
+    it("keeps the picks for the next window, to run the same fight again", () => {
+      open({ arena: true, save: () => caged });
+      chip("attacker", "Krampus").click();
+      chip("defender", "Fomor").click();
+      host.replaceChildren();
+      const { options } = open({ arena: true, save: () => caged });
+      expect(chip("attacker", "Krampus").getAttribute("aria-checked")).toBe("true");
+      expect(chip("defender", "Fomor").getAttribute("aria-checked")).toBe("true");
+      start().click();
+      expect(vi.mocked(options.onRun).mock.calls[0]![0].arena).toMatchObject({ attacker: { t: 6 }, defender: { t: 3 } });
+    });
+
+    it("will not start without a cage, or while the Baiter cannot test", () => {
+      const first = open({ arena: true });
+      expect(start().disabled).toBe(true);
+      expect(host.querySelector(".arena__gate")!.textContent).toContain("Champion Cage");
+      start().click();
+      expect(first.options.onRun).not.toHaveBeenCalled();
+      host.replaceChildren();
+      open({ arena: true, save: () => caged, blocked: "Repair the Baiter to run a test attack." });
+      expect(start().disabled).toBe(true);
+      expect(host.querySelector(".arena__gate")!.textContent).toBe("Repair the Baiter to run a test attack.");
     });
   });
 });

@@ -17,6 +17,7 @@ import {
 import { academyLevel, housedCount } from "@/game/monsters/housing";
 import { LISTED_MONSTERS, housingSpace, maxTrainingLevel } from "@/game/monsters/monsterCatalogue";
 import { championEntry } from "@/game/yard/championCatalogue";
+import { arenaTarget, type ArenaSetup } from "./arena";
 import type { FriendRun } from "./friendTest";
 import type { TestReport } from "./testReport";
 
@@ -334,6 +335,12 @@ export interface BaiterRun {
    * owner watching one; absent for a test of the player's own yard.
    */
   readonly friend?: FriendRun;
+  /**
+   * LOCAL TEST GAME ONLY (`?arena=1`, `arena.ts`): a Champion Arena fight,
+   * one champion dropped against the one the cage is given. Read only behind
+   * `import.meta.env.DEV`, so a production build ignores it.
+   */
+  readonly arena?: ArenaSetup;
 }
 
 /**
@@ -362,6 +369,12 @@ export const consumeBaiterRun = (): BaiterRun | null => {
   return run;
 };
 
-/** The attack scene's target for a test: the own yard against the test army. */
+/**
+ * The attack scene's target for a test: the own yard against the test army,
+ * or, in the local test game's Champion Arena, a copy of it against the
+ * arena's attacker (`arena.ts`).
+ */
 export const baiterTarget = (run: BaiterRun): AttackTarget =>
-  ownYardTarget(run.save, testRoster(run.army, run.save));
+  import.meta.env.DEV && run.arena
+    ? arenaTarget(run.save, run.arena)
+    : ownYardTarget(run.save, testRoster(run.army, run.save));

@@ -31,6 +31,7 @@ import {
   QUIET_FRAME_BUDGET_MS,
   drivenByWallClock,
 } from "@/game/attack/battleWallClock";
+import { arenaDefender } from "@/game/baiter/arena";
 import { baiterTarget, consumeBaiterRun, setBaiterRun, type BaiterRun } from "@/game/baiter/baiterSession";
 import { friendTarget, friendTitle, testerRunOf } from "@/game/baiter/friendTest";
 import { baiterRefusalOf, baiterTestsApi, BAITER_REFUSAL_TEXT } from "@/api/baiterTests";
@@ -570,6 +571,11 @@ export class AttackScene implements Scene {
       ...(import.meta.env.DEV ? devSkins(window.location.search) : {}),
       // Dev only, a practice fight: the frost skins fight with frost too (beta 10).
       ...(import.meta.env.DEV && this.practice ? devFrostOf(window.location.search) : {}),
+      // Dev only, the local test game's Champion Arena (`?arena=1`): Krampus may
+      // attack, and the cage holds the arena's defender at its full unlocks.
+      ...(import.meta.env.DEV && this.run?.arena
+        ? { devWildChampions: true, devDefenderChampions: [arenaDefender(this.run.arena.defender)] }
+        : {}),
     });
     this.session = session;
     this.unsubscribe = session.subscribe((state) => this.onSessionChange(state));
@@ -662,7 +668,10 @@ export class AttackScene implements Scene {
             changeArmy: () => {
               const friend = this.run?.friend;
               setYardIntent(
-                friend?.role === "tester" ? { kind: "baiterFriend", inviter: friend.inviter.userid } : { kind: "baiter" },
+                friend?.role === "tester"
+                  ? { kind: "baiterFriend", inviter: friend.inviter.userid }
+                  : // The Champion Arena (dev only) reopens on its own tab, the picks kept.
+                    { kind: "baiter", ...(import.meta.env.DEV && this.run?.arena ? { view: "arena" as const } : {}) },
               );
               context.goTo(SceneName.YARD);
             },

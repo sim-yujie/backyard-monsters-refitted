@@ -42,6 +42,7 @@ import {
   type ResourceAmounts,
   type Roster,
   type ChampionStance,
+  type DefenderChampion,
 } from "@/game/combat/rules";
 import { siegeLevelsOf } from "@/game/combat/rules/siege";
 import { krallenAuraActive, krallenAuraRuns } from "@/game/yard/krallenAura";
@@ -314,6 +315,19 @@ export interface AttackSessionOptions {
    * its look. A real attack never sets it: the server replays it without.
    */
   readonly devFrost?: { readonly attackers?: boolean; readonly defenders?: boolean };
+  /**
+   * DEV ONLY, the local test game's Champion Arena (`?arena=1`,
+   * `game/baiter/arena.ts`): the battle obeys a wild champion (Krampus) in
+   * the attacker's fling, so he can be the arena's attacker.
+   */
+  readonly devWildChampions?: boolean;
+  /**
+   * DEV ONLY, the Champion Arena: the caged champions the battle fights with,
+   * in place of the ones the load's `defenderforces` gives. The arena's
+   * defender keeps the power level its unlocks mean (4 for all three of
+   * Gorgo's, Drull's or Fomor's), which the save path caps at 3.
+   */
+  readonly devDefenderChampions?: readonly DefenderChampion[];
   /** The clock {@link AttackSession.skipToEnd} budgets a frame by, in ms; `performance.now` by default. */
   readonly now?: () => number;
 }
@@ -543,6 +557,8 @@ export class AttackSession {
   private skins_: BattleSkins | null;
   private devKrampus: number;
   private readonly devFrost: { readonly attackers?: boolean; readonly defenders?: boolean };
+  private readonly devWildChampions: boolean;
+  private readonly devDefenderChampions: readonly DefenderChampion[] | null;
   /** {@link AttackSessionOptions.raidSpawnsUntil}, 0 when absent. */
   private readonly raidSpawnsUntil: number;
   private readonly descentYard: number | undefined;
@@ -557,6 +573,8 @@ export class AttackSession {
     this.skins_ = options.skins ?? null;
     this.devKrampus = options.devKrampus ?? 0;
     this.devFrost = options.devFrost ?? {};
+    this.devWildChampions = options.devWildChampions ?? false;
+    this.devDefenderChampions = options.devDefenderChampions ?? null;
     this.raidSpawnsUntil = Math.max(0, Math.floor(options.raidSpawnsUntil ?? 0));
     // The option (the dev practice's `?descentYard`), else the Descent target's own yard.
     this.descentYard = options.descentYard ?? descentYardOf(options.target).descentYard;
@@ -614,7 +632,11 @@ export class AttackSession {
       response.attackeracademy === undefined
         ? (this.target.roster.ranks ?? {})
         : servedRanks(response.attackerranks);
-    const defence = battleDefence(parseDefenderForces(response.defenderforces));
+    const served = battleDefence(parseDefenderForces(response.defenderforces));
+    // The Champion Arena's own defender (dev only), at the power its unlocks mean.
+    const defence = this.devDefenderChampions
+      ? { ...served, defenderLevels: served.defenderLevels ?? {}, defenderChampions: this.devDefenderChampions }
+      : served;
     // The raid as `raidFight.ts` fights it: its seed, its hit limit, the
     // player's defence, the tick its last wave lands (the Trojan Horse's,
     // `trojanFight.ts`), and nothing of an attacker's.
@@ -641,7 +663,7 @@ export class AttackSession {
       declareWar: this.declareWar_,
       ...(playerLevel === undefined ? {} : { playerLevel }),
       ...(this.descentYard === undefined ? {} : { descentYard: this.descentYard }),
-      ...(this.devKrampus > 0 ? { wildChampions: true } : {}),
+      ...(this.devKrampus > 0 || this.devWildChampions ? { wildChampions: true } : {}),
       ...(this.devFrost.attackers ? { frostAttackers: true } : {}),
       ...(this.devFrost.defenders ? { frostDefenders: true } : {}),
       // The defence the server replays the battle against (issue #195).

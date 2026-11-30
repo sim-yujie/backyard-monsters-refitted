@@ -23,6 +23,7 @@ import {
   type TestArmy,
   type TestChampion,
 } from "@/game/baiter/baiterSession";
+import { arenaRequested, type ArenaSetup } from "@/game/baiter/arena";
 import { recentTests, replayOf, type RecordedTest } from "@/game/baiter/testHistory";
 import { CHAMPION_STANCES, isChampionStance } from "@/game/combat/rules";
 import { maxTrainingLevel, monsterEntry } from "@/game/monsters/monsterCatalogue";
@@ -35,6 +36,7 @@ import { gameIcon } from "@/ui/gameIcon";
 import type { BaiterView } from "@/game/yard/yardIntent";
 import { BaiterFriends, leftText, type BaiterFriendsOptions, type FriendsView } from "./BaiterFriends";
 import { QuantityStepper } from "@/ui/QuantityStepper";
+import { ArenaView } from "./ArenaView";
 import "@/ui/styles/baiter.css";
 import "@/ui/styles/baiterFriends.css";
 
@@ -91,6 +93,12 @@ export interface BaiterPanelOptions {
    * army is capped by THEIR Baiter, and Start asks the server for their yard.
    */
   readonly host?: BaiterHost;
+  /**
+   * LOCAL TEST GAME ONLY: the Champion Arena tab (owner, 30 Nov 2026,
+   * `ArenaView.ts`); by default the address's `?arena=1`. A production
+   * build never shows it, and a friend's test never does.
+   */
+  readonly arena?: boolean;
 }
 
 /** Whose yard a friend's test army is for. */
@@ -161,6 +169,8 @@ export class BaiterPanel {
   /** A friend's test is being started: the server is asked for their yard. */
   private starting = false;
   private readonly gate: HTMLElement;
+  /** The Arena tab's control (local test game only), or null. */
+  private arenaTab: HTMLButtonElement | null = null;
 
   constructor(options: BaiterPanelOptions) {
     this.options = options;
@@ -271,6 +281,13 @@ export class BaiterPanel {
     army.className = "baiter__view baiter__view--army";
     army.append(lead, top, list, foot);
 
+    // LOCAL TEST GAME ONLY: the Champion Arena, a tab after the others (`?arena=1`).
+    const arena =
+      import.meta.env.DEV && !options.host && (options.arena ?? arenaRequested(window.location.search))
+        ? new ArenaView({ save: options.save, blocked: options.blocked, onStart: (setup) => this.runArena(setup) })
+        : null;
+    const extra: [string, HTMLElement][] = arena ? [["Arena", arena.element]] : [];
+
     // The player's own tests: never a test they ran of a friend's yard.
     const recent = (options.recent ?? recentTests()).filter((test) => !test.run.friend);
     if (options.friends && !options.host) {
@@ -301,8 +318,9 @@ export class BaiterPanel {
         ["Invite", friends.invite],
         ["Invited me", friends.invitedMe],
         ["Results", friends.results],
+        ...extra,
       ];
-      const order: readonly BaiterView[] = ["army", "invite", "invitedMe", "results"];
+      const order: readonly BaiterView[] = ["army", "invite", "invitedMe", "results", ...(arena ? ["arena" as const] : [])];
       // The tabs in the window's fixed head, so they never scroll away on a phone.
       this.popup.setHead(
         this.tabs(views, Math.max(0, order.indexOf(options.view ?? "army")), (index) => {
@@ -319,16 +337,24 @@ export class BaiterPanel {
         this.recentList(recent),
       );
       this.body.append(
-        this.tabs([
-          ["Army", army],
-          [`Recent tests (${recent.length})`, history],
-        ]),
+        this.tabs(
+          [["Army", army], [`Recent tests (${recent.length})`, history], ...extra],
+          arena && options.view === "arena" ? 2 : 0,
+        ),
         army,
         history,
+        ...extra.map(([, view]) => view),
+      );
+    } else if (arena) {
+      this.body.append(
+        this.tabs([["Army", army], ...extra], options.view === "arena" ? 1 : 0),
+        army,
+        arena.element,
       );
     } else {
       this.body.append(army);
     }
+    if (arena) this.arenaTab = this.tabControls[this.tabControls.length - 1] ?? null;
     this.popup.setContent(this.body);
     this.render();
   }
@@ -340,7 +366,11 @@ export class BaiterPanel {
   }
 
   /** Shows the friend tab `view` (beta 9 #4). */
-  show(view: FriendsView | "army"): void {
+  show(view: FriendsView | "army" | "arena"): void {
+    if (view === "arena") {
+      this.arenaTab?.click();
+      return;
+    }
     const index = (["army", "invite", "invitedMe", "results"] as const).indexOf(view);
     this.tabControls[index]?.click();
   }
@@ -646,6 +676,13 @@ export class BaiterPanel {
     slot.level.value = String(champion.l);
     slot.power.value = String(champion.pl);
     if (slot.mode) slot.mode.value = champion.s ?? DEFAULT_STANCE;
+  }
+
+  /** Starts a Champion Arena fight (local test game only): the own yard, as it stands now, copied. */
+  private runArena(setup: ArenaSetup): void {
+    if (this.options.blocked) return;
+    const save = this.options.save();
+    this.options.onRun({ save, army: emptyArmy(save), baiterLevel: this.options.level, arena: setup });
   }
 
   private run(): void {
