@@ -34,6 +34,7 @@
  */
 
 import { writeFileSync } from "node:fs";
+import { spurtzLadder } from "./lib/spurtz.mjs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { lineCounter, readIntArray, readPropsSource } from "./lib/props.mjs";
@@ -105,6 +106,9 @@ for (const row of PROJECT_ROWS) {
   if (rows.some((one) => one.id === row.id)) throw new Error(`YARD_PROPS.as already has a repairTime for ${row.id}`);
   rows.push(row);
 }
+
+// The Spurtz Cannons' one level repairs as Flash's level 5 did (`lib/spurtz.mjs`).
+for (const row of rows) row.times = spurtzLadder(row.id, row.times);
 
 /* ── Emit ─────────────────────────────────────────────────────────────────── */
 

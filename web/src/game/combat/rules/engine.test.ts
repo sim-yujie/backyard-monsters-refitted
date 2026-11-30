@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { TOWER_STATS, type TowerLevelStats } from "./combatStatsData.js";
 
 import {
   addBunkerLoss,
@@ -780,6 +781,27 @@ describe("the laser's sweep (`LASER.as:53-106`)", () => {
 });
 
 describe("the Spurtz Cannon's burst and its Spurtz (issue #313)", () => {
+  // Flash's mechanics, measured on Flash's level 1 numbers (rate 72; 10, 13
+  // and 15 shells): since beta 10 each cannon has one level at Flash's level
+  // 5 numbers (owner, 30 Nov 2026), whose 50-55 shell bursts would outlast
+  // these small fights. The rule under test is the same at any numbers.
+  const FLASH_LEVEL_1: Readonly<Record<number, TowerLevelStats>> = {
+    136: { range: 300, damage: 280, rate: 72, speed: 11, splash: 35, shots: 10 },
+    151: { range: 300, damage: 305, rate: 72, speed: 11, splash: 35, shots: 13 },
+    137: { range: 300, damage: 330, rate: 72, speed: 11, splash: 35, shots: 15 },
+  };
+  const table = TOWER_STATS as Record<number, readonly TowerLevelStats[]>;
+  const saved = new Map<number, readonly TowerLevelStats[] | undefined>();
+  beforeAll(() => {
+    for (const [type, stats] of Object.entries(FLASH_LEVEL_1)) {
+      saved.set(Number(type), table[Number(type)]);
+      table[Number(type)] = [stats];
+    }
+  });
+  afterAll(() => {
+    for (const [type, stats] of saved) if (stats) table[type] = stats;
+  });
+
   /**
    * A level 1 Black Spurtz Cannon (330 damage, range 300, rate 72, 15 shells a
    * burst) and a harvester well away from it, so the battle outlasts it.

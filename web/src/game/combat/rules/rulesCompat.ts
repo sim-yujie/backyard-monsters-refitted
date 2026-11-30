@@ -170,6 +170,11 @@
  * plays as before. It adds no version either: a page on older rules would
  * draw a Gold cannon as a building that never fires, so such a page must
  * reload, and the list is empty already.
+ *
+ * The Spurtz Cannons' one level (owner, 30 Nov 2026: one fixed strength per
+ * tier, Flash's level 5 numbers for plain, Gold and Black) moves every battle
+ * a Spurtz Cannon fights in; the golden replays are re-recorded. The list
+ * stays empty.
  */
 export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [];
 

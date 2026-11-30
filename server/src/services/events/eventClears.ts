@@ -42,7 +42,9 @@ import { logger } from "../../utils/logger.js";
  * range on the primary key's `userid` prefix (`GET /bm/events` already reads
  * the player's event progress in the same request, in parallel), returning
  * the player's own few rows. Nothing ever reads more than one player's rows,
- * and nothing runs on a yard load or a timer.
+ * and nothing runs on a timer. On a yard load only Monster Madness's catch-up
+ * may write here, and only once a run's claims have closed since the yard's
+ * mark (`monsterMadnessClears.ts`): most loads read nothing.
  */
 
 /** The two prizes a clear can pay. */

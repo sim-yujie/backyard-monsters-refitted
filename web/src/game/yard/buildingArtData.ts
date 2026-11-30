@@ -647,11 +647,11 @@ export const BUILDING_ART_ROWS: readonly ArtRow[] = [
   // 136 Spurtz Cannon (tower) — YARD_PROPS.as:7638
   [136, "Spurtz Cannon", "buildings/spurtztower/", [
     [1,["normal_base.png",-39,-35],["damaged_base.png",-39,-35],["destroyed_base.png",-39,-13],["normal_damaged_shadow.jpg",-31,10],["normal_damaged_shadow.jpg",-38,16],null,[["top-normal-anim.v2.png",-27,-57,51,43,31]],[["top-damaged-anim.v2.png",-27,-57,50,43,31]]],
-  ], [15000,22000,30000,48000,60000], 64],
+  ], [60000], 64],
   // 137 Black Spurtz Cannon (tower) — YARD_PROPS.as:7750
   [137, "Black Spurtz Cannon", "buildings/blackspurtztower/", [
     [1,["normal_base.png",-39,-35],["damaged_base.png",-39,-35],["destroyed_base.png",-39,-13],["normal_damaged_shadow.jpg",-31,10],["normal_damaged_shadow.jpg",-38,16],null,[["top-normal-anim.v2.png",-27,-57,54,42,31]],[["top-damaged-anim.v2.png",-27,-57,54,42,31]]],
-  ], [16500,24200,33000,52800,66000], 64],
+  ], [66000], 64],
   // 138 Stronghold (tower) — YARD_PROPS.as:7826
   [138, "Stronghold", "buildings/guardtower/", [
     [1,["top.v2.1.png",-98,-100],["top.v2.1.damaged.png",-98,-95],["top.v2.1.destroyed.png",-102,-65],null,null,null],

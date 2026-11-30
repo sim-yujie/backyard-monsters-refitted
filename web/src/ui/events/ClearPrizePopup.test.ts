@@ -101,12 +101,13 @@ describe("the pick pop-up", () => {
     const claim = buttonNamed(container, "Claim");
     expect(claim.disabled).toBe(true);
     // Cannon 1: plain Lv 3 -> Gold, in place.
-    expect(tiles(container)[0]!.textContent).toContain("Upgrade\u00a0· Lv\u00a03");
+    expect(tiles(container)[0]!.textContent).toContain("Plain\u00a0→\u00a0Gold");
+    expect(container.textContent).not.toMatch(/Lv\s?\d/);
     tiles(container)[0]!.click();
     expect(container.querySelector(".clear-pick__readout")!.textContent).toContain("turns Gold where it stands");
     expect(claim.textContent).toBe("Claim");
     claim.click();
-    await vi.waitFor(() => expect(container.textContent).toContain("kept its spot"));
+    await vi.waitFor(() => expect(container.textContent).toContain("Kept its spot"));
     expect(onPick).toHaveBeenCalledWith("upgrade", { slot: 0, cannon: 5 });
   });
 

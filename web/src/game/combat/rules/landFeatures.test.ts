@@ -65,11 +65,14 @@ const SANDBOX = fileURLToPath(new URL("../../../../test/fixtures/baseload-sandbo
 const read = (path: string): Record<string, any> => JSON.parse(readFileSync(path, "utf8"));
 
 /** The bench battle on the sandbox yard, as `neighbourBonus.test.ts` runs it. */
-const mixedWaves = (extra: Partial<BattleOptions> = {}, seed?: number) => {
+const mixedWaves = (extra: Partial<BattleOptions> = {}, seed?: number, withSpurtz = true) => {
   const fixture = read(`${FIXTURES}mixed-waves.json`);
   const sandbox = read(SANDBOX);
+  const buildings = sandbox.buildingdata as Record<string, { t?: unknown }>;
   return replayAttack({
-    buildingdata: sandbox.buildingdata,
+    buildingdata: withSpurtz
+      ? buildings
+      : Object.fromEntries(Object.entries(buildings).filter(([, one]) => ![136, 137, 151].includes(Number(one?.t)))),
     buildinghealthdata: sandbox.buildinghealthdata,
     resources: sandbox.resources,
     kind: fixture.kind,
@@ -201,11 +204,13 @@ describe("switched on", () => {
     // ground-circle pebble blast left rocks a hair above plain over six). Its
     // Krallen fights by the rules before patch 8.6 here: keeping her route on
     // her walking look swings this one battle by up to 20 points a seed,
-    // which drowns the land.
+    // which drowns the land. The yard's Spurtz Cannons sit out for the same
+    // reason: since beta 10 each fights at one fixed strength, Flash's level 5
+    // (owner, 30 Nov 2026), and their bursts drown the land too.
     const seeds = [read(`${FIXTURES}mixed-waves.json`).log.seed as number, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
     const average = (extra: Partial<BattleOptions> = {}) =>
       seeds.reduce(
-        (sum, seed) => sum + mixedWaves({ ...extra, flashKrallen: false }, seed).damage,
+        (sum, seed) => sum + mixedWaves({ ...extra, flashKrallen: false }, seed, false).damage,
         0,
       ) / seeds.length;
     const onPlain = average();

@@ -56,106 +56,106 @@
   },
   "expected": {
     "ticks": 14400,
-    "damage": 6.159140562117059,
+    "damage": 5.69164929920295,
     "destroyed": null,
     "attackloot": {
-      "r1": 8263,
-      "r2": 9226,
-      "r3": 13747,
-      "r4": 11931
+      "r1": 5484,
+      "r2": 11005,
+      "r3": 4668,
+      "r4": 5261
     },
     "defenderLoss": {
-      "r1": 9198,
-      "r2": 10276,
-      "r3": 15302,
-      "r4": 13286
+      "r1": 6104,
+      "r2": 12250,
+      "r3": 5208,
+      "r4": 5866
     },
     "firedTraps": 0,
-    "destroyedBuildings": 9,
+    "destroyedBuildings": 6,
     "creepsFlung": 112,
     "creepsKilled": 112,
     "championHp": null,
-    "damagedBuildings": 10,
-    "rngDraws": 4043,
+    "damagedBuildings": 8,
+    "rngDraws": 3931,
     "checkpoints": [
       {
         "tick": 800,
-        "digest": "7ebf129e6f417f04"
+        "digest": "42eff5fd6ab35f03"
       },
       {
         "tick": 1600,
-        "digest": "87ef9dfc48e373d2"
+        "digest": "dc56ceb7cd7b8aa5"
       },
       {
         "tick": 2400,
-        "digest": "0f01bdaf3da7903d"
+        "digest": "f70c147493a640aa"
       },
       {
         "tick": 3200,
-        "digest": "020681e2204aacf4"
+        "digest": "cc33dcf754fddb4d"
       },
       {
         "tick": 4000,
-        "digest": "fbb906813292e61b"
+        "digest": "ca2d08b2508952d0"
       },
       {
         "tick": 4800,
-        "digest": "4aa6db9f92359a39"
+        "digest": "91612582b87e54f0"
       },
       {
         "tick": 5600,
-        "digest": "0ec8d04816bd8ce6"
+        "digest": "22f58fbee94333fc"
       },
       {
         "tick": 6400,
-        "digest": "4727fd27d2b2c201"
+        "digest": "87b13cb0f12818e2"
       },
       {
         "tick": 7200,
-        "digest": "39c6527963ad38d3"
+        "digest": "0146888d88a10d3f"
       },
       {
         "tick": 8000,
-        "digest": "2eebd94f80dc6ce9"
+        "digest": "07e3f4fa30226ef0"
       },
       {
         "tick": 8800,
-        "digest": "edd4870f02762729"
+        "digest": "f790fac84d6276f6"
       },
       {
         "tick": 9600,
-        "digest": "ea86ab184d3aa332"
+        "digest": "856433f798810365"
       },
       {
         "tick": 10400,
-        "digest": "d1778b7a5413a174"
+        "digest": "7fb1fd35fd34bf2b"
       },
       {
         "tick": 11200,
-        "digest": "f2c59a83f345f475"
+        "digest": "367dc7bcddd682b2"
       },
       {
         "tick": 12000,
-        "digest": "fef853bd3758c087"
+        "digest": "5f93d542efed2418"
       },
       {
         "tick": 12800,
-        "digest": "243b0b479f2d8461"
+        "digest": "82ba7b906f1c723e"
       },
       {
         "tick": 13600,
-        "digest": "5ff204108b84d46a"
+        "digest": "f6a8c0ff6280b98d"
       },
       {
         "tick": 14400,
-        "digest": "451784b2d69b828c"
+        "digest": "b76041bdbbecf6b3"
       }
     ],
-    "digest": "451784b2d69b828c",
+    "digest": "b76041bdbbecf6b3",
     "bunkerLosses": {},
     "bunkerGarrisons": {},
     "defenderChampionsHp": [
-      37835
+      37800
     ]
   }
 }

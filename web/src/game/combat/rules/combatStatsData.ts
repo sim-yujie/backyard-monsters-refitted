@@ -168,18 +168,10 @@ export const TOWER_STATS: Readonly<Record<number, readonly TowerLevelStats[]>> =
   ],
   // 136 bi_spurtzcannon (tower) — YARD_PROPS.as:7551, stats :7566
   136: [
-    { range: 300, damage: 280, rate: 72, speed: 11, splash: 35, shots: 10 },
-    { range: 350, damage: 300, rate: 96, speed: 12, splash: 45, shots: 20 },
-    { range: 400, damage: 320, rate: 120, speed: 13, splash: 55, shots: 30 },
-    { range: 450, damage: 340, rate: 144, speed: 14, splash: 65, shots: 40 },
     { range: 500, damage: 360, rate: 170, speed: 15, splash: 75, shots: 50 },
   ],
   // 137 bi_blackspurtzcannon (tower) — YARD_PROPS.as:7663, stats :7678
   137: [
-    { range: 300, damage: 330, rate: 72, speed: 11, splash: 35, shots: 15 },
-    { range: 350, damage: 350, rate: 96, speed: 12, splash: 45, shots: 25 },
-    { range: 400, damage: 370, rate: 120, speed: 13, splash: 55, shots: 35 },
-    { range: 450, damage: 390, rate: 144, speed: 14, splash: 65, shots: 45 },
     { range: 500, damage: 410, rate: 170, speed: 15, splash: 75, shots: 55 },
   ],
   // 138 b_stronghold (tower) — YARD_PROPS.as:7775, stats :7791
@@ -189,10 +181,6 @@ export const TOWER_STATS: Readonly<Record<number, readonly TowerLevelStats[]>> =
   ],
   // 151 Gold Spurtz Cannon (tower) — YARD_PROPS.as:7551's copy, stats :7566
   151: [
-    { range: 300, damage: 305, rate: 72, speed: 11, splash: 35, shots: 13 },
-    { range: 350, damage: 325, rate: 96, speed: 12, splash: 45, shots: 23 },
-    { range: 400, damage: 345, rate: 120, speed: 13, splash: 55, shots: 33 },
-    { range: 450, damage: 365, rate: 144, speed: 14, splash: 65, shots: 43 },
     { range: 500, damage: 385, rate: 170, speed: 15, splash: 75, shots: 53 },
   ],
 };
@@ -746,11 +734,11 @@ export const BUILDING_HP: Readonly<Record<number, readonly number[]>> = {
   ],
   // 136 bi_spurtzcannon (tower) — YARD_PROPS.as:7551
   136: [
-    15000, 22000, 30000, 48000, 60000,
+    60000,
   ],
   // 137 bi_blackspurtzcannon (tower) — YARD_PROPS.as:7663
   137: [
-    16500, 24200, 33000, 52800, 66000,
+    66000,
   ],
   // 138 b_stronghold (tower) — YARD_PROPS.as:7775
   138: [
@@ -770,7 +758,7 @@ export const BUILDING_HP: Readonly<Record<number, readonly number[]>> = {
   ],
   // 151 Gold Spurtz Cannon (tower) — YARD_PROPS.as:7551's copy
   151: [
-    15750, 23100, 31500, 50400, 63000,
+    63000,
   ],
 };
 

@@ -61,9 +61,11 @@ describe("buildingCosts", () => {
     expect(BUILDING_COST_ROWS.length).toBe(134 + 2 + 36);
     expect(Object.keys(COSTS).length).toBe(134 + 2 + 36);
     expect(BUILDING_COST_ROWS.slice(-38, -36).map(([type]) => type)).toEqual([150, 151]);
-    // The Gold Spurtz Cannon costs what the plain one does, level for level.
+    // The Spurtz Cannons have one level, built free and never upgraded (owner,
+    // 30 Nov 2026: one fixed strength per tier); the Gold one is the plain one's row.
     const row = (type: number) => BUILDING_COST_ROWS.find(([id]) => id === type)!;
     expect(row(151).slice(2)).toEqual(row(136).slice(2));
+    for (const type of [136, 151, 137]) expect(row(type)[4]).toEqual([[0, 0, 0, 0, 0, []]]);
     expect(BUILDING_COST_ROWS.slice(-36).map(([type]) => type)).toEqual(Array.from({ length: 36 }, (_, i) => 201 + i));
   });
 

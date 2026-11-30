@@ -41,6 +41,7 @@ import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { lineCounter, matchBrace, readIntArray, readPropsSource } from "./lib/props.mjs";
+import { spurtzLadder } from "./lib/spurtz.mjs";
 import { monsterStats } from "../../server/src/game-data/stats/monsterStats.ts";
 import { championStats } from "../../server/src/game-data/stats/championStats.ts";
 import {
@@ -283,7 +284,8 @@ const readTowerStats = (entry, from = numbersOf(entry)) => {
 const towers = [];
 for (const entry of entries) {
   const stats = readTowerStats(entry);
-  if (stats) towers.push({ entry, ...stats });
+  // A Spurtz Cannon fights at one fixed strength (`lib/spurtz.mjs`).
+  if (stats) towers.push({ entry, ...stats, levels: spurtzLadder(entry.id, stats.levels) });
 }
 
 /* ── Health ladders ───────────────────────────────────────────────────────── */
@@ -296,7 +298,7 @@ for (const entry of entries) {
   const cite = from.file
     ? `, hp ${from.file}:${from.lineOf(from.start + /"hp"\s*:/.exec(from.text).index)}`
     : "";
-  hp.push({ entry, values, cite });
+  hp.push({ entry, values: spurtzLadder(entry.id, values), cite });
 }
 
 /* ── Traps ────────────────────────────────────────────────────────────────── */

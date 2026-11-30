@@ -244,6 +244,18 @@ describe("upgrade", () => {
     expect(planUpgradeAction(working, 8, NOW).report).toMatchObject({ from: 1, to: 2 });
   });
 
+  test("a Spurtz Cannon of any tier has no next level, nor one an old save left at level 3", () => {
+    // Owner, 30 Nov 2026: one fixed strength per tier; only an event prize changes the tier.
+    for (const type of [136, 151, 137]) {
+      for (const level of [1, 3]) {
+        const save = yard();
+        save.buildingdata!["0"] = { id: 0, t: HALL, x: 0, y: 0, l: 10 };
+        save.buildingdata!["8"] = { id: 8, t: type, x: 0, y: 0, l: level };
+        expect(reasonOf(() => planUpgradeAction(save, 8, NOW))).toEqual([409, "maxLevel"]);
+      }
+    }
+  });
+
   test("a legacy Stone Block row (t 18) climbs as the level 2 Block Flash made it", () => {
     const save = yard();
     save.buildingdata!["10"] = { id: 10, t: 18, x: 0, y: 0, l: 1 };

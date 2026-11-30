@@ -44,6 +44,7 @@
  */
 
 import { readFileSync, writeFileSync } from "node:fs";
+import { SPURTZ_ONE_LEVEL_TYPES } from "./lib/spurtz.mjs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { lineCounter, matchBrace, readIntArray, readPropsSource } from "./lib/props.mjs";
@@ -535,6 +536,10 @@ entries.push({
   line: 0,
   source: "this project's own building, the Spurtz Cannon's copy (gen-building-costs.mjs)",
 });
+// The Spurtz Cannons have one level, built free (`lib/spurtz.mjs`): no upgrades.
+for (const entry of entries) {
+  if (SPURTZ_ONE_LEVEL_TYPES.includes(entry.id)) entry.steps = entry.steps.slice(0, 1);
+}
 entries.sort((a, b) => a.id - b.id);
 
 /* ── Outposts ─────────────────────────────────────────────────────────────────

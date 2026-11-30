@@ -109,7 +109,7 @@ const cannonCardOf = (card: CannonCard, index: number): PrizeCard => {
         label,
         art: (className) => cannonArt(card.type, className),
         name: card.nth === 1 ? "Spurtz Cannon" : "+1 Spurtz",
-        tag: "New\u00a0· Lv\u00a01",
+        tag: "New, free",
         line: card.nth === 1 ? "A Spurtz Cannon: build it free, Build → Defensive." : "A second cannon: build it free, Build → Defensive.",
       };
     case "upgrade": {
@@ -127,10 +127,9 @@ const cannonCardOf = (card: CannonCard, index: number): PrizeCard => {
           return jump;
         },
         name: shortName(SPURTZ_TIER_NAMES[card.to - 1]!),
-        tag: card.building ? `Lv\u00a0${card.building.level}` : "not built",
-        tagLead: "Upgrade\u00a0· ",
+        tag: `${tierWord(card.from)}\u00a0→\u00a0${tierWord(card.to)}`,
         line: card.building
-          ? `Your ${tierWord(card.from).toLowerCase()} Lv ${card.building.level} cannon turns ${tierWord(card.to)} where it stands.`
+          ? `Your ${tierWord(card.from).toLowerCase()} cannon turns ${tierWord(card.to)} where it stands.`
           : `Your ${tierWord(card.from).toLowerCase()} cannon turns ${tierWord(card.to)} before you build it.`,
       };
     }
@@ -142,7 +141,7 @@ const cannonCardOf = (card: CannonCard, index: number): PrizeCard => {
         label,
         art: (className) => cannonArt(spurtzTypeForTier(3)!, className),
         name: "Black Spurtz",
-        tag: card.building ? `Lv\u00a0${card.building.level}` : "Top tier",
+        tag: "Top tier",
         badge: "MAX",
         line: "",
       };
@@ -281,7 +280,7 @@ const confirmation = (report: ClearPickReport, options: ClearPickOptions, left: 
     body.append(
       cannonArt(report.cannon, "clear-pick__art clear-pick__art--big"),
       el("strong", "clear-pick__name", name),
-      el("span", "clear-pick__tag", standing ? `Lv ${standing.level} · kept its spot` : "Free Lv 1 · Build → Defensive"),
+      el("span", "clear-pick__tag", standing ? "Kept its spot" : "Free · Build → Defensive"),
     );
     if (standing) row.append(button("OK", next ? "clear-pick__later" : "btn--primary", close));
     else {

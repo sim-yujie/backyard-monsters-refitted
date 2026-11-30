@@ -38,7 +38,7 @@ export const REVAMP_BUILDING_ROWS: readonly ArtRow[] = [
     [1, ["normal_base.png", -39, -35], ["damaged_base.png", -39, -35], ["destroyed_base.png", -39, -13],
       ["normal_damaged_shadow.jpg", -31, 10], ["normal_damaged_shadow.jpg", -38, 16], null,
       [["top-normal-anim.v2.png", -27, -57, 54, 42, 31]], [["top-damaged-anim.v2.png", -27, -57, 54, 42, 31]]],
-  ], [15750, 23100, 31500, 50400, 63000], 64],
+  ], [63000], 64],
 ];
 
 /** The Observatory's Modern look (`rows.json` "modern" on art/observatory-3d). */

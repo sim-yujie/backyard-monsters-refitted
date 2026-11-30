@@ -108,18 +108,15 @@ describe("TOWER_STATS", () => {
     expect(TOWER_STATS[128]?.[0]?.damage).toBeUndefined();
     // The Spurtz Cannons are the only ones with `shots` (`:7566`, `:7678`).
     expect(TOWER_STATS[136]?.[0]?.shots).toBeGreaterThan(0);
-    // The Gold Spurtz Cannon (151, beta 10) is the plain one's entry with its
-    // own damage and shots, between the plain and the Black at every level.
-    for (const [index, gold] of (TOWER_STATS[151] ?? []).entries()) {
-      const plain = TOWER_STATS[136]![index]!;
-      const black = TOWER_STATS[137]![index]!;
-      expect({ ...gold, damage: 0, shots: 0 }).toEqual({ ...plain, damage: 0, shots: 0 });
-      expect(gold.damage!).toBeGreaterThan(plain.damage!);
-      expect(gold.damage!).toBeLessThan(black.damage!);
-      expect(gold.shots!).toBeGreaterThan(plain.shots!);
-      expect(gold.shots!).toBeLessThan(black.shots!);
-    }
-    expect(TOWER_STATS[151]).toHaveLength(5);
+    // The Spurtz Cannons have one level each, Flash's level 5 numbers (owner,
+    // 30 Nov 2026: one fixed strength per tier). The Gold one (151, beta 10)
+    // is the plain one's entry with its own damage and shots, between the two.
+    for (const type of [136, 151, 137]) expect(TOWER_STATS[type]).toHaveLength(1);
+    expect(TOWER_STATS[136]![0]).toEqual({ range: 500, damage: 360, rate: 170, speed: 15, splash: 75, shots: 50 });
+    const [gold, plain, black] = [151, 136, 137].map((type) => TOWER_STATS[type]![0]!);
+    expect({ ...gold!, damage: 0, shots: 0 }).toEqual({ ...plain!, damage: 0, shots: 0 });
+    expect([gold!.damage, gold!.shots]).toEqual([385, 53]);
+    expect(black!.damage).toBe(410);
   });
 
   it("gives every flyer-mode tower a stats block", () => {
@@ -168,10 +165,7 @@ describe("BUILDING_HP", () => {
     // 141st rows are this project's own Observatory, 150, and Gold Spurtz
     // Cannon, 151, whose health sits between the plain and the Black one's.
     expect(Object.keys(BUILDING_HP)).toHaveLength(141);
-    for (const [index, gold] of (BUILDING_HP[151] ?? []).entries()) {
-      expect(gold).toBeGreaterThan(BUILDING_HP[136]![index]!);
-      expect(gold).toBeLessThan(BUILDING_HP[137]![index]!);
-    }
+    expect([136, 151, 137].map((type) => BUILDING_HP[type])).toEqual([[60000], [63000], [66000]]);
     expect(BUILDING_HP[112]).toBeUndefined();
     expect(BUILDING_HP[130]?.length).toBe(7);
   });
