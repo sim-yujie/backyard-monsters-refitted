@@ -220,6 +220,7 @@ const WINDOW_CLASSES = [
   ".build-menu",
   ".goals-panel",
   ".events-panel",
+  ".clear-pick",
   ".quests-panel",
   ".notif-screen",
   ".defences-screen",
@@ -648,6 +649,25 @@ export const openFrostReveal = async (page: Page): Promise<boolean> => {
   await page.locator(".overlay__layer .frostmaw-reveal").first().waitFor({ timeout: 10_000 });
   await page
     .waitForFunction(() => [...document.querySelectorAll(".overlay__layer .frostmaw-reveal img")].every((image) => (image as HTMLImageElement).complete), null, {
+      timeout: 10_000,
+    })
+    .catch(() => undefined);
+  return true;
+};
+
+/** A battle event clear's pick pop-up (beta 10), from the build's preview (`__clearPick`), the look in use. */
+export const openClearPick = async (page: Page, state: "pick" | "crystal" = "pick"): Promise<boolean> => {
+  const opened = await page.evaluate((which) => {
+    const open = (globalThis as Record<string, unknown>)["__clearPick"];
+    if (typeof open !== "function") return false;
+    const shut = (open as (look: undefined, state: string) => unknown)(undefined, which);
+    (globalThis as Record<string, unknown>)["__repeatSheetClose"] = shut;
+    return typeof shut === "function";
+  }, state);
+  if (!opened) return false;
+  await page.locator(".overlay__layer .clear-pick").first().waitFor({ timeout: 10_000 });
+  await page
+    .waitForFunction(() => [...document.querySelectorAll(".overlay__layer .clear-pick img")].every((image) => (image as HTMLImageElement).complete), null, {
       timeout: 10_000,
     })
     .catch(() => undefined);

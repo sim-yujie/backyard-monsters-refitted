@@ -157,6 +157,13 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       return modal ? previewFrostReveal(modal) : null;
     };
   });
+  // A battle event clear's pick pop-up at its busiest (beta 10): `__clearPick(look, "pick" | "crystal")`.
+  void import("@/ui/events/clearPrizePreview").then(({ previewClearPick }) => {
+    (globalThis as Record<string, unknown>)["__clearPick"] = (look?: "A" | "B" | "C", state?: "pick" | "crystal") => {
+      const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+      return modal ? previewClearPick(modal, look, state) : null;
+    };
+  });
   // The "Your outpost" card at its busiest (bug 73: it ran off a short screen).
   void import("@/ui/maproom/yardCardPreview").then(({ previewYardCard }) => {
     (globalThis as Record<string, unknown>)["__yardCardPreview"] = () => {
