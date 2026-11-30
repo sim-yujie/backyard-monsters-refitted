@@ -299,13 +299,17 @@
  */
 .events-card--christmas > .events-frostmaw {
   order: 3;
+  /* Its own block, not the prize dock's tail (neon r1). */
+  margin-top: var(--space-1);
 }
 
 .events-frostmaw {
   --fm-bg: linear-gradient(135deg, rgb(29 50 71 / 82%), rgb(19 34 50 / 78%));
   --fm-border: rgb(127 220 255 / 36%);
   --fm-rim: inset 0 1px 0 rgb(150 232 255 / 16%);
-  --fm-mist: radial-gradient(closest-side at 50% 56%, rgb(150 232 255 / 34%) 0%, rgb(60 150 215 / 12%) 62%, rgb(20 60 100 / 0%) 100%);
+  /* A frost mist behind him, on the box itself so it blooms past the picture's edges (neon r1). */
+  --fm-mist-glow: rgb(150 232 255 / 26%) 0%, rgb(60 150 215 / 10%) 58%, transparent 100%;
+  --fm-mist: radial-gradient(circle 66px at 52px 52%, var(--fm-mist-glow));
   --fm-art-shadow: drop-shadow(0 3px 3px rgb(0 0 0 / 50%));
   --fm-title: #c4f4ff;
   --fm-title-shadow: 0 0 6px rgb(92 225 255 / 35%), 0 1px 0 #0b2236;
@@ -324,7 +328,7 @@
   padding: 10px 12px;
   border: 1px solid var(--fm-border);
   border-radius: var(--radius-md);
-  background: var(--fm-bg);
+  background: var(--fm-mist), var(--fm-bg);
   box-shadow: var(--fm-rim);
 }
 
@@ -333,7 +337,7 @@
   --fm-bg: linear-gradient(135deg, #eaf6fc, #d7ebf5);
   --fm-border: rgb(30 120 180 / 42%);
   --fm-rim: inset 0 1px 0 rgb(255 255 255 / 65%);
-  --fm-mist: radial-gradient(closest-side at 50% 56%, rgb(255 255 255 / 80%) 0%, rgb(165 215 240 / 28%) 65%, rgb(165 215 240 / 0%) 100%);
+  --fm-mist-glow: rgb(255 255 255 / 85%) 0%, rgb(165 215 240 / 24%) 60%, transparent 100%;
   --fm-art-shadow: drop-shadow(0 2px 2px rgb(15 45 70 / 28%));
   --fm-title: #0d5a8c;
   --fm-title-shadow: none;
@@ -351,8 +355,6 @@
   flex: none;
   display: grid;
   place-items: center;
-  padding: 2px;
-  background: var(--fm-mist);
 }
 
 /* A fixed height, so the two looks' portraits (371 and 385 wide) sit the same. */
@@ -399,19 +401,20 @@
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   margin: 2px 0 0;
-  padding: 2px 6px 2px 3px;
+  padding: 3px 8px 3px 4px;
   border: 1px solid var(--fm-champ-border);
   border-radius: var(--radius-sm);
   background: var(--fm-champ-bg);
   line-height: 1.1;
 }
 
+/* Big enough that Krampus reads as Krampus at 1x (neon r1). */
 .events-frostmaw__champion-icon {
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   padding: 1px;
   border-radius: 4px;
   background: var(--fm-champ-icon-bg);
@@ -420,9 +423,9 @@
 
 .events-frostmaw__champion-lead {
   color: var(--fm-champ-lead);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 800;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
@@ -433,7 +436,7 @@
 }
 
 .events-frostmaw__champion-level {
-  padding: 1px 6px;
+  padding: 2px 7px;
   border-radius: var(--radius-pill);
   background: var(--fm-champ-level-bg);
   color: var(--fm-champ-level-ink);
@@ -442,8 +445,11 @@
   white-space: nowrap;
 }
 
-@media (max-width: 620px) {
+/* Every phone, upright or on its side: smaller body words under the name (neon r1). */
+@media (max-width: 620px), (max-height: 500px) {
   .events-frostmaw {
+    --fm-mist: radial-gradient(circle 54px at 42px 52%, var(--fm-mist-glow));
+
     padding: 10px;
   }
 
@@ -457,13 +463,43 @@
     line-height: 1.4;
   }
 
+  .events-frostmaw__champion {
+    gap: 5px;
+    padding: 2px 6px 2px 3px;
+  }
+
   .events-frostmaw__champion-icon {
-    width: 18px;
-    height: 18px;
+    width: 22px;
+    height: 22px;
+  }
+}
+
+/* A narrow phone (320-360 px): the chip keeps to one row. */
+@media (max-width: 360px) {
+  .events-frostmaw {
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .events-frostmaw__portrait {
+    height: 62px;
+    max-width: 54px;
+  }
+
+  .events-frostmaw__champion {
+    gap: 4px;
+  }
+
+  .events-frostmaw__champion-lead {
+    font-size: 10px;
   }
 }
 
 @media (min-width: 620.02px) and (min-height: 500.02px) {
+  .events-card--christmas > .events-frostmaw {
+    margin-top: var(--space-2);
+  }
+
   .events-frostmaw {
     gap: var(--space-3);
     padding: 10px 14px;
@@ -476,6 +512,11 @@
 
   .events-frostmaw__title {
     font-size: var(--text-lg);
+  }
+
+  .events-frostmaw__champion-icon {
+    width: 26px;
+    height: 26px;
   }
 }
 
