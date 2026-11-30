@@ -79,6 +79,18 @@ export const repairSecondsLeft = (damage: Pick<Damage, "health" | "max" | "rate"
   Math.trunc(Math.max(0, damage.max - damage.health) / damage.rate);
 
 /**
+ * The level a building's health is read at: the level the battle fought it at
+ * (`game-rules/combat/types.ts` `levelOf`). That is its saved `l` whenever
+ * there is one, so a Starter Kit building still under its build counts at its
+ * kit level, as the attack that damaged it did (bug #79); otherwise
+ * {@link levelOf}. Costs keep {@link levelOf}, which reads 0 while `cB` runs.
+ */
+export const healthLevelOf = (building: BuildingData): number => {
+  const level = Math.floor(Number(building.l));
+  return level > 0 ? level : levelOf(building);
+};
+
+/**
  * A building's damage, or null at full health.
  *
  * Health is `buildinghealthdata[id]` first, then `hp` (the reading the
@@ -90,7 +102,7 @@ export const damageOf = (save: RepairSave, key: string, building: BuildingData):
   const health = harvesterHealth(save, key, building);
   if (health === undefined) return null;
   const type = Number(building.t);
-  const level = levelOf(building);
+  const level = healthLevelOf(building);
   const kind = yardKindOf(save);
   const max = maxHp(type, level, kind);
   if (!(max > 0) || health >= max) return null;
@@ -103,6 +115,20 @@ export const damageOf = (save: RepairSave, key: string, building: BuildingData):
     rate: repairRate(type, level, max, kind),
     repairing: Boolean(building.rE),
   };
+};
+
+/**
+ * Whether the building holds a health reading (`buildinghealthdata` or `hp`)
+ * that is at or above its full health: a stale reading with nothing to repair,
+ * which would still pause its build or upgrade countdown
+ * (`advanceBuildingTimers.ts` `isCountdownPaused`). A type with no health
+ * ladder never counts: its reading is the only sign it was knocked down.
+ */
+export const wholeReading = (save: RepairSave, key: string, building: BuildingData): boolean => {
+  const health = harvesterHealth(save, key, building);
+  if (health === undefined) return false;
+  const max = maxHp(Number(building.t), healthLevelOf(building), yardKindOf(save));
+  return max > 0 && health >= max;
 };
 
 /** Every damaged building in the yard, in id order. */
