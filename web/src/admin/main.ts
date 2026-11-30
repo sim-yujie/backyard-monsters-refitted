@@ -116,7 +116,10 @@ export { readRoute };
  * without the real one. A production build drops it (`import.meta.env.DEV`).
  */
 const eventsMock = import.meta.env.DEV && /[?&]eventsMock=1/.test(location.search);
-const mockEvents = () => import("./eventsDevMock").then((m) => m.mockCalls);
+// The import sits behind the DEV check itself, so a production build leaves the file out.
+const mockEvents = import.meta.env.DEV
+  ? () => import("./eventsDevMock").then((m) => m.mockCalls)
+  : () => Promise.reject(new Error("The pretend events server is for vite only."));
 const devEventsCalls: EventsCalls | undefined = eventsMock
   ? {
       fetchSchedule: async () => (await mockEvents()).fetchSchedule(),
