@@ -186,7 +186,20 @@ export interface WhirlPlan {
   readonly classic: boolean;
   readonly low: boolean;
   readonly seed: number;
+  /** Other whirls still turning within his reach: the more, the fewer and fainter the pieces. */
+  readonly crowd?: number;
 }
+
+/**
+ * How a whirl gives way to the others turning round it, so thirty Banditos
+ * never blow out into one white blur (neon, risk 2): fainter with each
+ * neighbour, the low set of pieces from two, one copy of each from four.
+ */
+export const crowdDamping = (crowd: number): { peak: number; low: boolean; single: boolean } => ({
+  peak: Math.max(0.35, 1 / (1 + 0.5 * Math.max(0, crowd))),
+  low: crowd >= 2,
+  single: crowd >= 4,
+});
 
 /** The whirl's pieces, offsets from his feet: `flat` ones in the ground's plane (y not yet squashed). */
 export interface WhirlSpecs {
@@ -213,12 +226,14 @@ export const planWhirl = (take: LabFxTake, plan: WhirlPlan): WhirlSpecs => {
   const reach = plan.radius;
   const diameter = reach * 2;
   const turn0 = noise(plan.seed, 1) * Math.PI * 2;
+  const damp = crowdDamping(plan.crowd ?? 0);
   const flat: AbilityBitSpec[] = [];
   const fling: AbilityBitSpec[] = [];
-  for (const { piece, copies } of whirlPieces(take, plan.rank, plan.low)) {
+  for (const { piece, copies: all } of whirlPieces(take, plan.rank, plan.low || damp.low)) {
+    const copies = damp.single ? 1 : all;
     const life = Math.max(2, Math.round(ticks(piece.life) * fit));
     const delay = Math.max(0, Math.round(ticks(piece.delay) * fit) - 1);
-    const peak = RANK_ALPHA[index] * (plan.classic && piece.light ? CLASSIC_LIGHT : 1);
+    const peak = RANK_ALPHA[index] * (plan.classic && piece.light ? CLASSIC_LIGHT : 1) * damp.peak;
     const colours = coloursOf(piece, palette);
     const hold = piece.hold ?? 0.4;
     for (let copy = 0; copy < copies; copy += 1) {
@@ -386,6 +401,8 @@ export class LabFx {
   private loadFailed = false;
   private pending: Pending | null = null;
   private readonly creepFlashes = new Map<number, { tick: number; colour: number }>();
+  /** Whirls still turning: where and until when (ticks), for {@link crowdDamping}. */
+  private whirls: { x: number; y: number; until: number }[] = [];
   private readonly gate: FlashGate;
   private readonly options: LabFxOptions;
   /** What each drawn splash showed (the last 200), for tests and the dev hook. */
@@ -501,7 +518,12 @@ export class LabFx {
       return true;
     }
     const id = event.creepId;
+    this.whirls = this.whirls.filter((one) => one.until > event.tick);
+    const near = (event.radius * 0.8) ** 2;
+    const crowd = this.whirls.filter((one) => (one.x - feet.x) ** 2 + ((one.y - feet.y) / GROUND_SQUASH) ** 2 < near).length;
+    this.whirls.push({ x: feet.x, y: feet.y, until: event.tick + Math.max(4, swingTicks) });
     const whirl = planWhirl(this.take, {
+      crowd,
       rank: rankShown,
       radius: event.radius,
       swingTicks,
@@ -548,6 +570,7 @@ export class LabFx {
     this.upright.clear();
     this.flat.clear();
     this.creepFlashes.clear();
+    this.whirls = [];
     this.pending = null;
   }
 

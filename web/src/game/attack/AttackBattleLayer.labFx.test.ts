@@ -211,11 +211,23 @@ describe("the Lab effects pilot over a real battle (?labfx=)", () => {
       for (const entry of drawn) {
         expect(entry.rank).toBe(rank);
         expect(entry.creeps).toBeLessThanOrEqual(entry.hits);
-        expect(entry.pieces).toBe(rank === 3 ? 5 : 3);
+        // The full set (3, or 5 at level 3), fewer when other whirls turn close by.
+        expect(entry.pieces).toBeLessThanOrEqual(rank === 3 ? 5 : 3);
+        expect(entry.pieces).toBeGreaterThan(0);
       }
+      expect(drawn[0]!.pieces).toBe(rank === 3 ? 5 : 3);
       expect(drawn.reduce((sum, entry) => sum + entry.creeps, 0)).toBeGreaterThan(0);
       expect(setup.layer.labEffects!.flashCount.creeps).toBeGreaterThan(0);
     }
+  });
+
+  it("Fink never strikes a hidden trap, though it stands nearest", async () => {
+    // A bomb trap (type 24) in the middle of the block: the engine never splashes a trap.
+    const setup = setUp({ ...finkScene(3), buildings: [...BLOCK, { id: 9, t: 24, l: 1, X: 10, Y: 0 }] }, "a");
+    await settled();
+    run(setup, 8);
+    expect(setup.layer.labEffects!.drawn.length).toBeGreaterThan(0);
+    expect(setup.flashes).not.toContain(9);
   });
 
   it("no hit flash in the Classic look, the effects themselves still drawn", async () => {

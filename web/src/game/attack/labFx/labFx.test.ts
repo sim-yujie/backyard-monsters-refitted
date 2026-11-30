@@ -7,6 +7,7 @@ import {
   FLASH_WINDOW_MAX,
   FLASH_WINDOW_MS,
   FlashGate,
+  crowdDamping,
   LAB_FLASH_PEAK,
   LAB_FLASH_TICKS,
   finkPieces,
@@ -135,6 +136,22 @@ describe("Bandito's whirl fills his true reach and no more", () => {
         return end;
       });
       expect(ends[2]).toBeLessThan(ends[0]!);
+    }
+  });
+});
+
+describe("a crowd of whirls gives way", () => {
+  it("fainter with each neighbour, fewer pieces from two, one copy each from four; never outside the reach", () => {
+    expect(crowdDamping(0)).toEqual({ peak: 1, low: false, single: false });
+    expect(crowdDamping(2).low).toBe(true);
+    expect(crowdDamping(30).peak).toBeGreaterThanOrEqual(0.35);
+    for (const take of TAKES) {
+      const alone = planWhirl(take, { rank: 3, radius: BANDITO_RADIUS, swingTicks: 40, classic: false, low: false, seed: 2 });
+      const packed = planWhirl(take, { rank: 3, radius: BANDITO_RADIUS, swingTicks: 40, classic: false, low: false, seed: 2, crowd: 6 });
+      const count = (specs: typeof alone) => specs.flat.length + specs.fling.length;
+      expect(count(packed)).toBeLessThan(count(alone));
+      expect(Math.max(...packed.flat.map((spec) => spec.peak ?? 1))).toBeLessThan(Math.max(...alone.flat.map((spec) => spec.peak ?? 1)));
+      expect(whirlExtent(packed, BANDITO_RADIUS)).toBeLessThanOrEqual(1 + 1e-9);
     }
   });
 });

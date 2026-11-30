@@ -60,7 +60,8 @@ import {
   type NumberMods,
   type Side,
 } from "./creepFx";
-import { DRULL_ID, FOMOR_ID } from "@/game/combat/rules/champions";
+import { DRULL_ID, FOMOR_ID, UNTARGETABLE_TYPES } from "@/game/combat/rules/champions";
+import { buildingClass, type BuildingClass } from "@/game/combat/rules/yard";
 import { DAVE_ID } from "@/game/combat/rules/specialMoves";
 import { BlastFx, type PunchyStrength } from "./blastFx";
 import { RingFx } from "./ringFx";
@@ -857,6 +858,8 @@ const QUAKE_COLOUR = 0xf28500;
 const TOWER_QUAKE_COLOUR = 0x6666cc;
 /** The special moves' bursts (issue #352): a splash, a Bolt's hop. */
 const SPLASH_COLOUR = 0xe8d44d;
+/** The building classes no splash reaches (`engine.ts` `splashable`): scenery, traps, the enemy's. */
+const UNSPLASHED_CLASSES: ReadonlySet<BuildingClass> = new Set<BuildingClass>(["decoration", "immovable", "enemy", "trap"]);
 const BLINK_COLOUR = 0x9fd4ff;
 /** A Rezghul raise's `Dig` and `GIBLETS` lie 20 px below the risen monster's feet (`RezghulResurrectAttack.as:79, 86`). */
 const RISE_DIG_BELOW = 20;
@@ -3665,6 +3668,9 @@ export class AttackBattleLayer {
     const found: { id: number; at: Point; far: number }[] = [];
     for (const building of this.yardBuildings) {
       if (building.id === skip || !this.maxHpById.has(building.id)) continue;
+      // What a splash can reach (the engine's `splashable`): never a trap, which
+      // a strike would give away, nor scenery.
+      if (UNSPLASHED_CLASSES.has(buildingClass(building.type)) || UNTARGETABLE_TYPES.includes(building.type)) continue;
       if (this.damageApplied.get(building.id) === 0) continue;
       const far = Math.min(
         Math.hypot(building.worldX - at.x, building.worldY - at.y),
