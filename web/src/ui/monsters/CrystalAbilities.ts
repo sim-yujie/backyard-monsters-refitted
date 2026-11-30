@@ -213,7 +213,10 @@ export class CrystalAbilities {
       const holding = state === "unlocked" && this.holding?.t === t && this.holding.index === index;
       slot.append(abilityIcon(ability, "crystal-slot__icon", state !== "unlocked" || holding), el("span", "crystal-slot__name", ability.name));
       if (holding) slot.classList.add("crystal-slot--holding");
-      if (state === "unlocked" && this.fresh?.t === t && this.fresh.index === index) slot.classList.add("crystal-slot--fresh");
+      // The turn is an animation: none on Low Quality or with less motion (it simply shows in colour).
+      if (state === "unlocked" && this.fresh?.t === t && this.fresh.index === index && !crystalStill()) {
+        slot.classList.add("crystal-slot--fresh");
+      }
       if (state === "next" && crystals > 0 && owned && !waitsForLevel(ability, owned)) {
         slot.classList.add("crystal-slot--ready");
       }

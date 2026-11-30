@@ -10,6 +10,7 @@ import {
   crystalsHeld,
   crystalsPaidOnLoad,
 } from "@/game/events/crystals";
+import { QUALITY_KEY } from "@/game/quality";
 import { CrystalAbilities, abilityIconUrl, ownedChampion, showCrystalEarned, unlockNote } from "./CrystalAbilities";
 
 /**
@@ -132,6 +133,8 @@ describe("the Abilities view", () => {
   });
 
   it("asks before spending, and spends on Unlock", async () => {
+    // High Quality, no less-motion wish: the unlock moves.
+    localStorage.setItem(QUALITY_KEY, "high");
     let held: { rewards: unknown } | null = null;
     const crystal = vi.fn(async () => {
       // The yard as the spend leaves it: Gorgo's third unlocked.
@@ -163,6 +166,22 @@ describe("the Abilities view", () => {
     expect(document.querySelectorAll(".crystal-slot--fresh")).toHaveLength(1);
     expect(document.querySelector(".crystal-slot--holding")).toBeNull();
     expect(document.querySelector(".crystal-slot--fresh .crystal-slot__icon")?.getAttribute("src")).toMatch(/ground-slam\.webp$/);
+    localStorage.removeItem(QUALITY_KEY);
+  });
+
+  it("on Low Quality shows the unlocked ability in colour at once: no crystal coming down, no turn", async () => {
+    localStorage.setItem(QUALITY_KEY, "low");
+    const crystal = spent(3);
+    view(2, crystal);
+    document.querySelectorAll<HTMLButtonElement>(".crystal-row__unlock")[0]!.click();
+    await Promise.resolve();
+    document.querySelector<HTMLButtonElement>(".crystal-dialog__go")!.click();
+    await vi.waitFor(() => expect(document.querySelector(".crystal-dialog--unlocked")).not.toBeNull());
+    expect(document.querySelector(".crystal-embed")?.classList.contains("crystal-embed--still")).toBe(true);
+    expect(document.querySelector(".crystal-embed__fly")).toBeNull();
+    document.querySelector<HTMLButtonElement>(".crystal-dialog--unlocked .btn--primary")!.click();
+    expect(document.querySelector(".crystal-slot--fresh")).toBeNull();
+    localStorage.removeItem(QUALITY_KEY);
   });
 
   const spent = (abilities: number) =>
