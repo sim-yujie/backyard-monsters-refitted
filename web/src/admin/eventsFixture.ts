@@ -89,7 +89,7 @@ export const CATALOGUE: CatalogueEvent[] = [
     "Brukkarg War",
     "Players fight through Brukkarg yards, wave by wave.",
     [
-      g("yardGlimmers", "Glimmers for each yard beaten (the 5th clears the run)", { parts: ["Yard 1", "Yard 2", "Yard 3", "Yard 4"] }),
+      g("yardGlimmers", "Glimmers for beating Yards 1 to 4 (beating Yard 5 gives the event prize: a Spurtz Cannon, a better cannon or a crystal)", { parts: ["Yard 1", "Yard 2", "Yard 3", "Yard 4"] }),
       g("waveGlimmers", "Glimmers for each wave beaten", { notFinal: true }),
     ],
     { yardGlimmers: [15, 20, 25, 30], waveGlimmers: 0 },
@@ -112,7 +112,7 @@ export const CATALOGUE: CatalogueEvent[] = [
     defaults: { goal: 100_000_000 },
     facts: [
       { label: "Scoring", text: "Each Map Room 2 outpost scores once a run" },
-      { label: "Days to claim after it ends", text: "7 days (the claim days lock nothing)" },
+      { label: "Days to claim after it ends", text: "7 days (other events can still run during these days)" },
     ],
   },
   {
