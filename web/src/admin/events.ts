@@ -320,7 +320,7 @@ export class EventsView {
     if (live?.playersToday === null || !live) {
       out.push(h("span", { class: "ev-live-num" }, "Players are not counted for this event"));
     } else {
-      out.push(h("span", { class: "ev-live-num" }, h("strong", {}, players(live.playersToday)), " players taking part today"));
+      out.push(h("span", { class: "ev-live-num" }, h("strong", {}, players(live.playersToday)), ` ${live.playersToday === 1 ? "player" : "players"} taking part today`));
     }
     if (live?.madness && big) {
       // The sheet: one fact a line, so nothing wraps into a stray "·".
