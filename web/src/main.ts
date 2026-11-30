@@ -26,6 +26,7 @@ import { showGraphicsOffNotice } from "@/ui/GraphicsOffNotice";
 import { UpdateCheck, bundleNameIn, fetchLivePage, runningBundleName } from "@/app/updateCheck";
 import { UpdatePrompt } from "@/ui/UpdatePrompt";
 import { onNewVersionRefusal } from "@/api/rulesStamp";
+import { requestsHeld } from "@/api/http";
 import { applySkin } from "@/ui/skin";
 import { applyFontChoice } from "@/ui/fontChoice";
 import { installGameUiSounds } from "@/game/sound/sound";
@@ -90,7 +91,10 @@ installChunkErrorReload({
   liveBundle: async () => bundleNameIn(await fetchLivePage()),
 });
 if (running) {
-  new UpdateCheck({ running, fetchPage: fetchLivePage, onNewVersion: () => updatePrompt.show() }).start();
+  // Not while the away screen holds every request (patch 9.4): its Reconnect reloads onto the live page anyway.
+  const fetchPage = (): Promise<string> =>
+    requestsHeld() ? Promise.reject(new Error("requests held: away screen")) : fetchLivePage();
+  new UpdateCheck({ running, fetchPage, onNewVersion: () => updatePrompt.show() }).start();
 }
 
 // A handle for measuring in the browser: frame cost, renderer state, forced

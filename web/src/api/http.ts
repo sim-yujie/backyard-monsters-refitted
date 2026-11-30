@@ -95,7 +95,10 @@ let tokenGeneration = 0;
 /** Sets the Bearer token attached to every subsequent request. */
 export const setAuthToken = (token: string | null): void => {
   authToken = token;
-  if (token !== null) tokenGeneration++;
+  if (token !== null) {
+    tokenGeneration++;
+    refusedUnsigned.clear();
+  }
 };
 
 /** Moves on with every token set, so "no sign-in since" can be told apart from "signed in, then out". */
@@ -114,12 +117,22 @@ export const getAuthToken = (): string | null => authToken;
  */
 let lostToken: string | null = null;
 
+/**
+ * Signed-in routes the server refused for a request with no token at all
+ * (patch 9.4). A tab in the background runs its timers but not its frames, so
+ * the sign-in screen the app asks for only opens once the tab is shown; until
+ * then the yard's own timers keep asking, now without a token. Each such
+ * route goes out once, then is refused here until the next sign-in.
+ */
+const refusedUnsigned = new Set<string>();
+
 /** The token the server last said is signed out, or null. */
 export const signedOutToken = (): string | null => lostToken;
 
 /** Forgets the signed-out token, for a test. */
 export const resetSignedOut = (): void => {
   lostToken = null;
+  refusedUnsigned.clear();
 };
 
 /** The words the server sends with a lost session (`server/src/errors/errors.ts`). */
@@ -146,6 +159,28 @@ export const isSignedOutRefusal = (error: unknown): error is ApiError => {
   const reason = (error.details?.data as { reason?: unknown } | undefined)?.reason;
   return reason === "signedOut" || (reason === undefined && SIGNED_OUT_WORDS.test(error.message));
 };
+
+/**
+ * The away screen's quiet (owner, 30 Nov 2026: "not query if the away screen
+ * is up"). While any hold is on, every request is answered here, without
+ * going out, as if the server could not be reached; the timers that ask on
+ * their own are paused as well (`App.ts`). Reconnect reloads the page.
+ */
+let holds = 0;
+
+/** Holds every request back; returns the release (a second call does nothing). */
+export const holdRequests = (): (() => void) => {
+  holds += 1;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    holds -= 1;
+  };
+};
+
+/** Whether requests are held back now ({@link holdRequests}). */
+export const requestsHeld = (): boolean => holds > 0;
 
 type AnswerListener = (envelope: ApiEnvelope) => void;
 const answerListeners = new Set<AnswerListener>();
@@ -362,11 +397,15 @@ export const send = async <T extends ApiEnvelope>(
 
   const search = [options.query ? encodeForm(options.query) : "", pageBuildParam()].filter(Boolean).join("&");
   const url = `${apiUrl(path)}${search ? `?${search}` : ""}`;
+  // The away screen: nothing goes out until Reconnect (patch 9.4).
+  if (holds > 0) throw new NetworkError(NO_REACH_TEXT, new Error("requests held: away screen"), url);
+
   const token = options.token === undefined ? authToken : options.token;
   const signInRoute = SIGN_IN_PATHS.has(path);
 
   // A session the server already said is gone: answered here, not sent.
-  if (token !== null && token === lostToken && !signInRoute) {
+  const heldBack = token === null ? refusedUnsigned.has(path) : token === lostToken;
+  if (heldBack && !signInRoute) {
     throw new ApiError("Could not authenticate", {
       status: 401,
       details: { status: 401, data: { reason: "signedOut" } },
@@ -402,7 +441,10 @@ export const send = async <T extends ApiEnvelope>(
     envelope = unwrap<T>(response, await readBody(response));
   } catch (caught) {
     if (caught instanceof ApiError) {
-      if (token !== null && !signInRoute && isSignedOutRefusal(caught)) lostToken = token;
+      if (!signInRoute && isSignedOutRefusal(caught)) {
+        if (token !== null) lostToken = token;
+        else refusedUnsigned.add(path);
+      }
       for (const listener of [...refusalListeners]) {
         try {
           listener(caught);

@@ -59,6 +59,26 @@ describe("the signed-out guard in send", () => {
     expect(sent).toHaveLength(1);
   });
 
+  it("a background tab's timers, with the token already put aside, ask each route once until the next sign-in", async () => {
+    // Signed out (pauseSession: no token), but the yard's screen change waits for the tab to be shown.
+    for (let i = 0; i < 50; i++) {
+      await expect(post("/api/:apiVersion/bm/yard/quests/state", {})).rejects.toMatchObject({ serverStatus: 401 });
+      await expect(get("/api/:apiVersion/bm/events")).rejects.toMatchObject({ serverStatus: 401 });
+    }
+    expect(sent).toHaveLength(2);
+
+    // A route the server answers without a sign-in (maintenance) is never held.
+    answer = () => new Response(JSON.stringify({ error: 0, on: false }), { status: 200 });
+    await get("/api/:apiVersion/maintenance");
+    await get("/api/:apiVersion/maintenance");
+    expect(sent).toHaveLength(4);
+
+    // A new sign-in: every route goes out again.
+    setAuthToken("new");
+    await get("/api/:apiVersion/bm/events");
+    expect(sent).toHaveLength(5);
+  });
+
   it("the sign-in itself still goes out, and a new token goes out as usual", async () => {
     setAuthToken("old");
     await expect(get("/api/:apiVersion/mod/status")).rejects.toBeInstanceOf(ApiError);

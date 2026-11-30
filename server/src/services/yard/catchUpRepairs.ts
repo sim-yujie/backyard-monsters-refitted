@@ -1,5 +1,5 @@
 import type { BuildingData, BuildingDataMap, BuildingHealthData } from "../../types/BuildingData.js";
-import { damageOf, damagedBuildings, healed, type Damage, type RepairSave } from "./repair.js";
+import { damageOf, damagedBuildings, healed, wholeReading, type Damage, type RepairSave } from "./repair.js";
 
 /**
  * Catch-up step 3: repairs heal (`docs/design/yard-buildings.md` §2.3, §5.5).
@@ -11,6 +11,11 @@ import { damageOf, damagedBuildings, healed, type Damage, type RepairSave } from
  * reported. One still short of full has its health raised to where it stands
  * at `now`, in both places. A repair flag on a building already at full health
  * is simply cleared, as the original's next tick did.
+ *
+ * A building not repairing whose health reading is at or above full health
+ * (`wholeReading`) has the reading cleared the same way: it has nothing to
+ * repair, so nothing may keep its build or upgrade countdown paused (bug #79,
+ * the safety net; a reading like that can never be repaired away).
  *
  * **Runs before the buildings step.** A damaged or repairing building's build,
  * upgrade or fortify countdown is paused (`:1364-1394`); once repaired it runs
@@ -97,6 +102,13 @@ export const catchUpRepairs = (save: RepairSave, from: number, now: number): Rep
   let health: BuildingHealthData | null = null;
 
   for (const [key, building] of Object.entries(buildings)) {
+    if (building && !building.rE && wholeReading(save, key, building)) {
+      out ??= { ...buildings };
+      health ??= { ...(save.buildinghealthdata ?? {}) };
+      out[key] = healed(building);
+      delete health[String(building.id ?? key)];
+      continue;
+    }
     if (!building?.rE) continue;
     out ??= { ...buildings };
     health ??= { ...(save.buildinghealthdata ?? {}) };

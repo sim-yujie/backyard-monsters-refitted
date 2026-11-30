@@ -7,10 +7,16 @@ import {
   championByType,
   createBattle,
   damagePercent,
+  buildingClass,
   derivedDestroyed,
   felledCount,
+  healthOf,
   toCombatYard,
+  type Battle,
+  type BattleState,
+  type BuildingClass,
   type BuildingHealthMap,
+  type CombatYard,
   type ChampionLesson,
   type CombatBuildingDataMap,
   type CombatTargetKind,
@@ -41,7 +47,9 @@ import { countsOf, subtractHoused, takeFlung } from "../../yard/attackRoster.js"
  * as `AttackSession` applied it live, and the damage is summed over the yard
  * as loaded, as the session's readout sums it. The battle ends at that tick:
  * nothing the creeps would have done after it counts, because the attack
- * ended when the attacker left.
+ * ended when the attacker left. A Repeat attack, which nobody left, instead
+ * fights on to where a hand-played attack would have ended
+ * (`AbandonedInput.fightOn`, bug #77).
  *
  * Pure: the caller reads the rows and writes the result (`finaliseAttack.ts`).
  */
@@ -115,6 +123,26 @@ export interface AbandonedInput {
    * false for an attack whose session was minted under older rules. Absent is true.
    */
   wholeHealth?: boolean;
+  /**
+   * Whether a Rezghul's zombie rises on a whole full health (patch 9.4,
+   * `BattleOptions.wholeZombieHealth`): false for an attack whose session was
+   * minted under older rules. Absent is true.
+   */
+  wholeZombieHealth?: boolean;
+  /**
+   * Whether the battle fights on to where a hand-played attack would have
+   * ended, instead of stopping at {@link tick} (bug #77, owner's pick A,
+   * patch 9.4): a Repeat attack (`autoAttack.ts`), whose checkpoint says so
+   * ({@link AttackCheckpoint.fightOn}). Every event is applied at its own tick
+   * as before; the battle then ends, as `AttackSession.checkEnd` ends the
+   * attack the player watches, at the first tick after the first event where
+   * the camp has fallen (100% damage, or nothing a creep attacks standing),
+   * where every event is in and no attacker is alive, or where the engine
+   * itself is over (the countdown's retreat). A Retreat ends it at its own
+   * tick. {@link tick} is then only the cap. Absent, false: every other
+   * landing stops at {@link tick}, as it always has.
+   */
+  fightOn?: boolean;
 }
 
 /** Everything the attack save would have carried, derived. */
@@ -218,6 +246,50 @@ export const siegeAfter = (
 };
 
 /**
+ * The building classes a creep never attacks on purpose, left out of "is
+ * anything still standing" when an attack ends. A copy of the web's
+ * `UNTARGETED_CLASSES` (`web/src/game/attack/AttackSession.ts`, from Flash's
+ * `ATTACK.as:278`), kept here rather than in the shared rules so the rules
+ * version does not move; a test pins the two together.
+ */
+export const UNTARGETED_CLASSES: ReadonlySet<BuildingClass> = new Set<BuildingClass>([
+  "mushroom",
+  "wall",
+  "trap",
+  "enemy",
+  "decoration",
+  "cage",
+]);
+
+/**
+ * Whether the camp has fallen as the watched attack reads it
+ * (`AttackSession.checkEnd`): 100% damage, or no building a creep attacks
+ * left standing.
+ */
+const campFallen = (yard: CombatYard, state: BattleState): boolean => {
+  if (damagePercent(yard, state.health, new Set(state.firedTraps)) >= 100) return true;
+  for (const building of yard.buildings) {
+    if (UNTARGETED_CLASSES.has(buildingClass(building.type))) continue;
+    if (healthOf(building, state.health) > 0) return false;
+  }
+  return true;
+};
+
+/**
+ * Whether a hand-played attack would have ended here (bug #77): the ends of
+ * `AttackSession.checkEnd` once the player has acted.
+ *
+ * @param battle - The battle.
+ * @param yard - The yard as loaded.
+ * @param allIn - Whether every event has been applied.
+ */
+const handEnded = (battle: Battle, yard: CombatYard, allIn: boolean): boolean => {
+  if (battle.over()) return true;
+  const state = battle.state();
+  return campFallen(yard, state) || (allIn && state.creepsAlive === 0);
+};
+
+/**
  * Replays an abandoned attack to the tick its attacker was last seen at.
  *
  * @param input - The rows as stored, the checkpointed log and its tick.
@@ -253,28 +325,56 @@ export const replayAbandonedAttack = (input: AbandonedInput): AbandonedOutcome =
       ...(input.descentYard !== undefined && { descentYard: input.descentYard }),
       ...(input.flashKrallen === false && { flashKrallen: false }),
       ...(input.wholeHealth === false && { wholeHealth: false }),
+      ...(input.wholeZombieHealth === false && { wholeZombieHealth: false }),
       // Each attacking champion's lesson for its brain (issue #219); reads only.
       learn: true,
     }
   );
 
-  const championsFlung = new Set<number>();
-  const watched = new Set(input.fallenBefore ?? []);
-  const fallenBefore: Record<string, number[]> = {};
-  for (const [index, event] of events.entries()) {
-    battle.runTo(Math.max(0, Math.floor(event.t)));
-    if (watched.has(index)) fallenBefore[String(index)] = [...battle.state().destroyedIds];
-    battle.apply(event);
-    if (event.kind === "fling" && event.champion) championsFlung.add(event.champion.t);
-  }
-  battle.runTo(end);
-
-  const state = battle.state();
   const combatYard = toCombatYard({
     kind,
     buildingdata,
     buildinghealthdata: defender.buildinghealthdata ?? null,
   });
+
+  // A Repeat attack fights on to where a hand-played one would have ended
+  // (bug #77): tick by tick, checked after every step and every event once
+  // the first is in, as the watched attack checks it; never past `end`.
+  const fightOn = input.fightOn === true;
+  let ended = false;
+  const runTo = (target: number, allIn: boolean): void => {
+    if (!fightOn) {
+      battle.runTo(target);
+      return;
+    }
+    while (!ended && battle.tick < target && !battle.over()) {
+      battle.step();
+      ended = handEnded(battle, combatYard, allIn);
+    }
+  };
+
+  const championsFlung = new Set<number>();
+  const watched = new Set(input.fallenBefore ?? []);
+  const fallenBefore: Record<string, number[]> = {};
+  for (const [index, event] of events.entries()) {
+    // The first event is never skipped: nothing ends an attack before it.
+    if (index > 0) runTo(Math.max(0, Math.floor(event.t)), false);
+    else battle.runTo(Math.max(0, Math.floor(event.t)));
+    if (ended) break;
+    if (watched.has(index)) fallenBefore[String(index)] = [...battle.state().destroyedIds];
+    battle.apply(event);
+    if (event.kind === "fling" && event.champion) championsFlung.add(event.champion.t);
+    if (!fightOn) continue;
+    // A Retreat ends the attack at its own tick, as the watched one ends.
+    if (event.kind === "retreat") ended = true;
+    else ended = handEnded(battle, combatYard, index === events.length - 1);
+    if (ended) break;
+  }
+  // With no event at all nothing ends it but the engine, as with no drop by hand.
+  if (events.length === 0) battle.runTo(end);
+  else runTo(end, true);
+
+  const state = battle.state();
   const percent = damagePercent(combatYard, state.health, new Set(state.firedTraps));
   const damage = Math.round(percent * 100) / 100;
 

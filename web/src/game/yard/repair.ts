@@ -68,6 +68,18 @@ const levelOf = (building: BuildingData): number => {
 };
 
 /**
+ * The level a building's health is read at: the level the battle fought it at
+ * (`@/game/combat/rules` `toCombatYard`). That is its saved `l` whenever there
+ * is one, so a Starter Kit building still under its build counts at its kit
+ * level, as the attack that damaged it did (bug #79); otherwise
+ * {@link levelOf}. The server's `healthLevelOf` (`server/src/services/yard/repair.ts`).
+ */
+const healthLevelOf = (building: BuildingData): number => {
+  const level = Math.floor(Number(building.l));
+  return level > 0 ? level : levelOf(building);
+};
+
+/**
  * `ceil(max / min(3600, repairTime[l − 1]))`, at least 1. The Inferno yard's
  * `repairTime` is its own props table's.
  */
@@ -96,7 +108,7 @@ export const damageOf = (
   const id = typeof building.id === "number" ? building.id : Number(key);
   const health = finite(save.buildinghealthdata?.[String(id)]) ?? finite(building.hp);
   if (health === undefined) return null;
-  const level = levelOf(building);
+  const level = healthLevelOf(building);
   const max = maxHp(building.t, level, kind);
   if (!(max > 0) || health >= max) return null;
   return {

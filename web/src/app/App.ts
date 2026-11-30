@@ -29,7 +29,7 @@ import { withIdle } from "./idleScene";
 import { withMusic } from "./musicScene";
 import { type DisconnectReason, IdleWatch, idleDurationText, idleTimingsFor } from "@/game/presence/idleWatch";
 import { IdleWarning } from "@/ui/IdleWarning";
-import { authGeneration, getAuthToken, onAnswer, onRefusal, signedOutToken } from "@/api/http";
+import { authGeneration, getAuthToken, holdRequests, onAnswer, onRefusal, signedOutToken } from "@/api/http";
 import { fetchMaintenance } from "@/api/maintenance";
 import { MaintenanceBanner } from "@/ui/MaintenanceBanner";
 import { MaintenanceWatch } from "./maintenanceWatch";
@@ -102,6 +102,8 @@ export class App {
   private stopHearing: (() => void) | null = null;
   private stopTeam: (() => void) | null = null;
   private stopSignedOut: (() => void) | null = null;
+  /** Gives the requests back that the away screen held ({@link holdRequests}). */
+  private releaseRequests: (() => void) | null = null;
   private maintenance: MaintenanceWatch | null = null;
   private stopGraphicsWatch: (() => void) | null = null;
   private stopGraphicsStopped: (() => void) | null = null;
@@ -285,6 +287,14 @@ export class App {
         awayReason = reason;
         protection.stop();
         botCheck.stop();
+        // The away screen asks the server nothing (owner, 30 Nov 2026): the
+        // maintenance watch pauses and every request is held back; Reconnect
+        // reloads the page, whose start asks about maintenance first.
+        this.maintenance?.pause();
+        this.releaseRequests ??= holdRequests();
+        // At once, not when the away screen opens: a tab in the background
+        // draws no frames, so its screen change waits until it is shown.
+        worldChat.stop();
         scenes.goTo(SceneName.AWAY);
       },
     });
@@ -443,6 +453,8 @@ export class App {
     this.stopTeam = null;
     this.stopSignedOut?.();
     this.stopSignedOut = null;
+    this.releaseRequests?.();
+    this.releaseRequests = null;
     this.maintenance?.stop();
     this.maintenance = null;
     this.resizeObserver?.disconnect();
