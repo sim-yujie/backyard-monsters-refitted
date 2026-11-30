@@ -284,12 +284,18 @@ export class ChampionPanel {
       .sort((a, b) => CHAMPION_CATALOGUE.indexOf(a) - CHAMPION_CATALOGUE.indexOf(b));
   }
 
-  /** Small portraits, iced, of the champions given. */
+  /** A frozen champion's level, for its face at the stage it has grown to. */
+  private frozenLevel(entry: ChampionEntry): number {
+    const champion = frozenChampions(this.store.save).find((one) => entryOfChampion(one) === entry);
+    return Math.min(Math.max(Math.trunc(Number(champion?.l ?? 1)) || 1, 1), entry.levels);
+  }
+
+  /** Small portraits, iced, of the champions given, each at its own level. */
   private faces(entries: readonly ChampionEntry[]): HTMLElement {
     const faces = document.createElement("span");
     faces.className = "champion__chamber-faces";
     for (const entry of entries) {
-      const face = portrait(championPortrait(entry.id, 1, "icon"), "champion__chamber-face");
+      const face = portrait(championPortrait(entry.id, this.frozenLevel(entry), "icon"), "champion__chamber-face");
       face.alt = entry.name;
       face.title = `${entry.name} is frozen in the Champion Chamber`;
       faces.append(face);

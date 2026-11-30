@@ -269,7 +269,14 @@ export class ChamberPanel {
             type: CHAMPION_CAGE_TYPE,
             kind: this.store.kind,
             word: "Thaw",
-            short: problem ? THAW_SHORT[problem] : special ? "Wakes beside the cage" : "Back to the cage",
+            short:
+              problem === "cageFull" && view.kind === "ready" && view.active
+                ? `Freeze ${view.active.name} first`
+                : problem
+                  ? THAW_SHORT[problem]
+                  : special
+                    ? "Wakes beside the cage"
+                    : "Back to the cage",
             sentence,
             locked: problem !== null,
             missing: problem === "noCage",
@@ -468,7 +475,7 @@ const frame = (entry: ChampionEntry, level: number, state: "caged" | "frozen", e
     // Krallen: the second champion, beside the cage, so her Thaw stays open while it is full.
     const second = document.createElement("span");
     second.className = "chamber-card__second";
-    second.textContent = "2nd";
+    second.textContent = "2nd slot";
     second.title = "Your second champion: lives beside the cage";
     box.append(second);
   }
@@ -608,16 +615,19 @@ const fedChip = (seconds: number | null, sentence: string, before = "", after = 
   const strong = document.createElement("strong");
   strong.textContent = seconds === null ? "Hungry" : formatCountdown(seconds);
   if (seconds === null) strong.setAttribute("aria-hidden", "true");
-  line.append(gameIcon("time", { size: 16, decorative: true }), spoken);
+  // One run of words beside the clock, so it wraps as a sentence, not as columns.
+  const words = document.createElement("span");
+  words.className = "chamber-card__fed-words";
   const shown = (text: string): HTMLElement => {
     const span = document.createElement("span");
     span.setAttribute("aria-hidden", "true");
     span.textContent = text;
     return span;
   };
-  if (before && seconds !== null) line.append(shown(before));
-  line.append(strong);
-  if (after && seconds !== null) line.append(shown(after));
+  if (before && seconds !== null) words.append(shown(`${before} `));
+  words.append(strong);
+  if (after && seconds !== null) words.append(shown(` ${after}`));
+  line.append(gameIcon("time", { size: 16, decorative: true }), spoken, words);
   return line;
 };
 
