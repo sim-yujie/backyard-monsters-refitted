@@ -377,8 +377,11 @@
     height: 40px;
   }
 
+  /* A short screen keeps the rows compact: no extra room above the gem (the layout check
+   * needs the list to show its rows on a phone on its side). */
   .crystal-slot {
     min-height: 50px;
+    padding-top: var(--space-1);
   }
 
   .crystal-slot__icon {
