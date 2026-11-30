@@ -292,6 +292,9 @@ export class App {
         // reloads the page, whose start asks about maintenance first.
         this.maintenance?.pause();
         this.releaseRequests ??= holdRequests();
+        // At once, not when the away screen opens: a tab in the background
+        // draws no frames, so its screen change waits until it is shown.
+        worldChat.stop();
         scenes.goTo(SceneName.AWAY);
       },
     });
