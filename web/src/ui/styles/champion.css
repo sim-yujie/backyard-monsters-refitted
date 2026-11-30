@@ -841,6 +841,8 @@
   overflow-y: hidden;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
+  /* Snap to the cards' own edges, not 2 px in: the row starts at 0, so ‹ stays hidden at the start. */
+  scroll-padding-inline: 2px;
   scrollbar-width: thin;
 }
 
@@ -1444,10 +1446,14 @@
   }
 }
 
-/* A phone swipes the row: no arrows. */
+/* A phone swipes the row: no arrows, and no room kept for them. */
 @media (max-width: 620px), (max-height: 500px) {
   .chamber__arrow {
     display: none;
+  }
+
+  .chamber__rail--overflow {
+    padding-inline: 0;
   }
 }
 

@@ -305,8 +305,8 @@ export class ChamberPanel {
     this.rail.classList.toggle("chamber__rail--overflow", overflow);
     this.prev.hidden = !overflow;
     this.next.hidden = !overflow;
-    this.prev.disabled = row.scrollLeft <= 1;
-    this.next.disabled = row.scrollLeft + row.clientWidth >= row.scrollWidth - 1;
+    this.prev.disabled = row.scrollLeft <= 4;
+    this.next.disabled = row.scrollLeft + row.clientWidth >= row.scrollWidth - 4;
   }
 
   /* ── The head line ────────────────────────────────────────────────── */
