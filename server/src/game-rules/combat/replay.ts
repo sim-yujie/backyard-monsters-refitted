@@ -122,6 +122,11 @@ export interface ReplayInput {
   readonly spurtzHatch?: SpurtzHatchRule;
   /** Another main-yard Spurtz reload (`BattleOptions.spurtzReload`), for tests and balance runs. */
   readonly spurtzReload?: number;
+  /**
+   * False raises a Rezghul's zombie on the fractional full health the rules
+   * before 9.4 did (`BattleOptions.wholeZombieHealth`).
+   */
+  readonly wholeZombieHealth?: boolean;
 }
 
 /**
@@ -275,6 +280,7 @@ export const replayAttack = (input: ReplayInput): ReplayOutcome => {
     ...(input.wholeHealth === false ? { wholeHealth: false } : {}),
     ...(input.spurtzHatch ? { spurtzHatch: input.spurtzHatch } : {}),
     ...(input.spurtzReload !== undefined ? { spurtzReload: input.spurtzReload } : {}),
+    ...(input.wholeZombieHealth === false ? { wholeZombieHealth: false } : {}),
   };
 
   const battle = createBattle(yard, options);

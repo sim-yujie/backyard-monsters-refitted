@@ -841,6 +841,19 @@ export interface BattleOptions {
    * rules (the server's replay of its session), which plays as it was fought.
    */
   readonly wholeHealth?: boolean;
+  /**
+   * Whether a Rezghul's zombie rises on a whole full health (patch 9.4,
+   * owner's option 1, 30 Nov 2026), as a split copy does. A level 2 Rezghul
+   * raises on 1.1 times the full health, and 2800 x 1.1 is 3080.0000000000005
+   * in floating point, while whole health set the zombie's health to 3080:
+   * it stood wounded by a sliver for ever, so Vorgs, Zafreeti and Fomor kept
+   * healing it for nothing and left the really hurt alone. Absent or true,
+   * the full health is rounded as the zombie rises (only while
+   * {@link wholeHealth} holds); false is the rule before, for an attack
+   * started under older rules (the server's replay of its session), which
+   * plays as it was fought.
+   */
+  readonly wholeZombieHealth?: boolean;
 }
 
 /**
@@ -2760,6 +2773,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   const wholeHealthRules = options.wholeHealth !== false;
   const healthAfter = (hp: number): number =>
     wholeHealthRules ? Math.sign(hp) * Math.round(Math.abs(hp)) : hp;
+  /** A Rezghul's zombie rises on a whole full health (`BattleOptions.wholeZombieHealth`). */
+  const wholeZombieRules = options.wholeZombieHealth !== false;
   /**
    * An attacking Krallen fought by Flash's rules of patch 8.6
    * ({@link BattleOptions.flashKrallen}). She has no Mode under them
@@ -3663,7 +3678,9 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     zombie.baseSpeed *= speed;
     zombie.attackDelay /= speed;
     zombie.damage *= damage;
-    zombie.maxHp *= health;
+    // A whole full health (`BattleOptions.wholeZombieHealth`): 2800 x 1.1 is
+    // 3080.0000000000005, which left the zombie a sliver short of full.
+    zombie.maxHp = wholeZombieRules ? healthAfter(zombie.maxHp * health) : zombie.maxHp * health;
     zombie.hp = healthAfter(zombie.maxHp);
     zombie.disposable = true;
     zombie.zombie = true;

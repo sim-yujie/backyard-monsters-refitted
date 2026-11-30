@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/http";
-import type { MaintenanceNotice } from "@/api/maintenance";
+import { readMaintenanceNotice, type MaintenanceNotice } from "@/api/maintenance";
 import { maintenanceBlock, setMaintenanceBlock } from "./maintenanceBlock";
 import { MaintenanceWatch, POLL_MS } from "./maintenanceWatch";
 
@@ -176,5 +176,64 @@ describe("MaintenanceWatch", () => {
     t.chat(on(60_000));
     t.advance(1_000);
     expect(t.banner.show).not.toHaveBeenCalled();
+  });
+});
+
+/** Lets a poll's answer land. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+describe("the away screen (patch 9.4)", () => {
+  it("pause stops the clock and the asking, with chat down, until resume", async () => {
+    let ticks = 0;
+    let ticker: (() => void) | null = null;
+    const fetch = vi.fn(async () => ({ on: false, message: "", backAt: null, remainingMs: 0, exempt: false }));
+    const banner = { show: vi.fn(), hide: vi.fn() };
+    const watch = new MaintenanceWatch({
+      chat: { onMaintenance: () => () => {}, online: false },
+      onRefusal: () => () => {},
+      fetch,
+      signedIn: () => true,
+      banner,
+      signOut: vi.fn(),
+      now: () => ticks * POLL_MS,
+      setInterval: (fn) => {
+        ticker = fn;
+        return 1;
+      },
+      clearInterval: () => {
+        ticker = null;
+      },
+    });
+    watch.start();
+    ticker!();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await settle();
+
+    watch.pause();
+    expect(ticker).toBeNull();
+    expect(banner.hide).toHaveBeenCalled();
+    ticks += 10;
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    // Back: maintenance is asked about at once, then the clock runs again.
+    watch.resume();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(ticker).not.toBeNull();
+    await settle();
+    ticks += 1;
+    ticker!();
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it("a player coming back during maintenance is told at once", async () => {
+    const { watch, banner, fetch } = setup({
+      chatOnline: false,
+      fetch: async () => readMaintenanceNotice(on(60_000)),
+    });
+    watch.pause();
+    banner.show.mockClear();
+    watch.resume();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(banner.show).toHaveBeenCalled());
   });
 });

@@ -383,7 +383,9 @@ export const readYard = (response: BaseLoadResponse, options: ReadYardOptions = 
     const level = typeof raw.cB === "number" && raw.cB > 0 ? 0 : stored;
 
     const hp = raw.hp ?? health[String(id)] ?? null;
-    const maxHp = maxHealthOn(kind, raw.t, level);
+    // Full health at the level the battle and repairs read (`repair.ts`
+    // `healthLevelOf`): a Starter Kit building under its build has its kit level (#79).
+    const maxHp = maxHealthOn(kind, raw.t, typeof raw.l === "number" && raw.l > 0 ? raw.l : level);
     const condition = conditionOf(hp, maxHp);
 
     const world = yardToWorld(bounds, x, y);

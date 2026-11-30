@@ -136,7 +136,10 @@ export interface LandedAttack {
   readonly overflow: ResourceAmounts;
   /** The bombs charged, by id. */
   readonly bombs: readonly string[];
-  /** The log the replay fought (`fightableLog`), and the tick it ran to. */
+  /**
+   * The log the replay fought (`fightableLog`), and the tick it ran to: the
+   * checkpoint's, or for a Repeat attack the tick its battle ended at (bug #77).
+   */
   readonly fought: FlingLog;
   readonly tick: number;
 }
@@ -307,6 +310,9 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
     attacker: userSave,
     tick: checkpoint.tick,
     left: options.left ?? true,
+    // A Repeat attack fights on to where a hand-played one would have ended
+    // (bug #77): the checkpoint says so, whichever landing gets to it.
+    ...(checkpoint.fightOn && { fightOn: true }),
   });
   if (!input) {
     await discardCheckpoint(basesaveid);
@@ -620,7 +626,8 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
       overflow: banked.overflow,
       bombs: bombs.charges.map(({ id }) => id),
       fought: input.log,
-      tick: input.tick,
+      // A Repeat attack's where it stopped (bug #77), which Watch plays to.
+      tick: input.fightOn ? outcome.tick : input.tick,
     },
   };
 };
