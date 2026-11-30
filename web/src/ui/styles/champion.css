@@ -1631,8 +1631,9 @@
   display: none;
 }
 
-/* A finger's 44 px on a touch screen, a phone on its side too. */
-@media (pointer: coarse) {
+/* A finger's 44 px on a touch screen. Not on a phone on its side: there the
+   tab has ~140 px, and the Abilities list needs every one (layout check). */
+@media (pointer: coarse) and (min-height: 501px) {
   .champion-tab__bar .champion-tab__view {
     min-height: 44px;
   }
