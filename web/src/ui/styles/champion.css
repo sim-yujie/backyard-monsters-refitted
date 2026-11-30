@@ -1258,6 +1258,11 @@
   color: var(--colour-text-secondary);
 }
 
+/* A locked tile in the details: faded like the cards' locked buttons; its need stays clear. */
+.chamber-detail .champion-act--locked :is(.champion-act__art, .champion-act__word) {
+  opacity: 0.55;
+}
+
 .chamber-detail .champion__stats.chamber-card__stats {
   justify-content: flex-start;
 }
@@ -1467,6 +1472,13 @@
   }
 }
 
+/* A phone with Safari's bars (390 x 664): the footnote goes so a whole card shows (the details have it). */
+@media (max-width: 620px) and (max-height: 700px) {
+  .chamber__foot {
+    display: none;
+  }
+}
+
 /* A phone or a tablet swipes the row: no arrows, and no room kept for them. */
 @media (max-width: 620px), (max-height: 500px), (pointer: coarse) {
   .chamber__arrow {
@@ -1516,11 +1528,12 @@
     text-align: left;
   }
 
+  /* The two numbers one under the other on every side-on card, so neighbours line up. */
   .champion__stats.chamber-card__stats {
     align-self: start;
-    justify-content: flex-start;
-    flex-wrap: wrap;
-    gap: 0 var(--space-2);
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
   }
 
   .chamber-card__where,
