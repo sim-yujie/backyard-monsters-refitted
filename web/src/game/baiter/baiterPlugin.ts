@@ -285,7 +285,7 @@ export const createBaiterPlugin = (
     unsubscribe();
     if (waiting !== null) window.clearTimeout(waiting);
     if (arenaStop !== null) window.clearTimeout(arenaStop);
-    mounts.dock.classList.remove("arena-fight", "arena-fight--started", "arena-fight--over");
+    if (arena) mounts.dock.classList.remove("arena-fight", "arena-fight--started", "arena-fight--over");
     dock.destroy();
     report?.close();
     arenaEnd?.destroy();
