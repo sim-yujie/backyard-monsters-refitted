@@ -556,7 +556,12 @@
 
 /* ── Foot: the actions ──────────────────────────────────────────────────── */
 
+/* Its own layer over the scrolling body: in Chrome (Android) a monster tile
+   half-hidden under the buttons still took the taps meant for them, so Open
+   did nothing (live bug, 29 Nov 2026; Safari was fine). */
 .yard-card__foot {
+  position: relative;
+  z-index: 1;
   flex: none;
   display: grid;
   gap: var(--space-2);

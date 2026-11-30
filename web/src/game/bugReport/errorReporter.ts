@@ -23,6 +23,11 @@ import { currentScreenName } from "./screenCapture";
  * - after {@link BATCHES_MAX} batches, or once the server says to stop
  *   (too many, or not signed in any more), nothing more is sent until the
  *   page is loaded again.
+ *
+ * Patch 9.3: what is waiting goes at once, as a request that outlives the
+ * page, when the page is hidden or closed (it used to be dropped), and a
+ * report the game marks urgent ({@link reportCaughtErrorNow}: the map's
+ * graphics stopped) goes at once the same way, not 5 to 30 s later.
  */
 
 export const BATCH_MAX = 10;
@@ -35,12 +40,22 @@ const MESSAGE_MAX = 1000;
 const PLACE_MAX = 400;
 const STACK_MAX = 4000;
 const STACK_LINES = 10;
+/**
+ * A stack's length in a batch sent as the page goes or at once (`keepalive`):
+ * the browser allows 64 KB for all such requests together, the page's last
+ * save included.
+ */
+export const KEEPALIVE_STACK_MAX = 800;
 
 const EXTENSION_URL = /\b(?:chrome|moz|safari|safari-web|ms-browser)-extension:\/\//i;
 const NOISE = [/^Script error\.?$/i, /ResizeObserver loop/i];
 
 export interface ErrorReporterDeps {
-  readonly send: (batch: Parameters<typeof sendClientErrors>[0], signedIn: boolean) => Promise<ClientErrorSendResult>;
+  readonly send: (
+    batch: Parameters<typeof sendClientErrors>[0],
+    signedIn: boolean,
+    options?: { readonly keepalive?: boolean },
+  ) => Promise<ClientErrorSendResult>;
   readonly signedIn: () => boolean;
   readonly context: () => { gameVersion: string; screen: string };
   readonly now: () => number;
@@ -76,7 +91,7 @@ export const isNoise = (message: string, place: string, stack: string): boolean 
   message.trim() === "" || NOISE.some((pattern) => pattern.test(message.trim())) || EXTENSION_URL.test(place) || EXTENSION_URL.test(stack);
 
 let uninstall: (() => void) | null = null;
-let reportCaught: ((error: unknown) => void) | null = null;
+let reportCaught: ((error: unknown, urgent: boolean) => void) | null = null;
 
 /**
  * Sends an error the game caught itself but still wants on the owner's
@@ -85,7 +100,17 @@ let reportCaught: ((error: unknown) => void) | null = null;
  * before {@link installErrorReporter}.
  */
 export const reportCaughtError = (error: unknown): void => {
-  reportCaught?.(error);
+  reportCaught?.(error, false);
+};
+
+/**
+ * {@link reportCaughtError}, sent at once as a request that outlives the page
+ * (patch 9.3): for a problem after which the player is likely to reload or
+ * close the tab (the map's graphics stopped). Still counted against the
+ * page's batches.
+ */
+export const reportCaughtErrorNow = (error: unknown): void => {
+  reportCaught?.(error, true);
 };
 
 /**
@@ -99,35 +124,52 @@ export const installErrorReporter = (target: Window = window, overrides: Partial
   const pending = new Map<string, ClientErrorItem & { count: number }>();
   let batchesSent = 0;
   let stopped = false;
-  let sending = false;
+  /** Batches on their way. */
+  let sending = 0;
   let lastSentAt = -Infinity;
   let timer: unknown = null;
 
+  const clearScheduled = (): void => {
+    if (timer !== null) deps.clearTimer(timer);
+    timer = null;
+  };
+
   const schedule = (): void => {
-    if (timer !== null || sending || stopped || pending.size === 0) return;
+    if (timer !== null || sending > 0 || stopped || pending.size === 0) return;
     const wait = Math.max(FIRST_SEND_DELAY_MS, lastSentAt + SEND_GAP_MS - deps.now());
     timer = deps.setTimer(() => {
       timer = null;
-      void flush();
+      void flush(false);
     }, wait);
   };
 
-  const flush = async (): Promise<void> => {
-    if (stopped || sending || pending.size === 0) return;
+  /**
+   * Sends one batch of what is waiting. `now`: at once and as a request that
+   * outlives the page, even while another batch is on its way (an urgent
+   * report, or the page going).
+   */
+  const flush = async (now: boolean): Promise<void> => {
+    if (stopped || pending.size === 0 || (sending > 0 && !now)) return;
+    if (now) clearScheduled();
     const keys = [...pending.keys()].slice(0, BATCH_MAX);
-    const errors = keys.map((key) => ({ ...pending.get(key)! }));
+    const errors = keys.map((key) => {
+      const item = { ...pending.get(key)! };
+      return now ? { ...item, stack: clip(item.stack, KEEPALIVE_STACK_MAX) } : item;
+    });
     for (const key of keys) pending.delete(key);
-    sending = true;
+    sending += 1;
     lastSentAt = deps.now();
     batchesSent += 1;
+    // The last batch allowed: nothing more is taken after it.
+    if (batchesSent >= BATCHES_MAX) stopped = true;
     let result: ClientErrorSendResult = "failed";
     try {
-      result = await deps.send({ errors, ...deps.context() }, deps.signedIn());
+      result = await deps.send({ errors, ...deps.context() }, deps.signedIn(), now ? { keepalive: true } : {});
     } catch {
       result = "failed";
     }
-    sending = false;
-    if (result === "stop" || batchesSent >= BATCHES_MAX) {
+    sending -= 1;
+    if (result === "stop" || stopped) {
       stopped = true;
       pending.clear();
       return;
@@ -135,7 +177,7 @@ export const installErrorReporter = (target: Window = window, overrides: Partial
     schedule();
   };
 
-  const add = (kind: ClientErrorItem["kind"], message: string, place: string, stack: string): void => {
+  const add = (kind: ClientErrorItem["kind"], message: string, place: string, stack: string, urgent = false): void => {
     if (stopped) return;
     try {
       if (isNoise(message, place, stack)) return;
@@ -144,7 +186,8 @@ export const installErrorReporter = (target: Window = window, overrides: Partial
       const known = pending.get(key);
       if (known) known.count += 1;
       else if (pending.size < PENDING_MAX) pending.set(key, item);
-      schedule();
+      if (urgent) void flush(true);
+      else schedule();
     } catch {
       // Reporting an error must never become one.
     }
@@ -158,15 +201,27 @@ export const installErrorReporter = (target: Window = window, overrides: Partial
     add("rejection", messageOf(event.reason), "", stackOf(event.reason));
   };
 
+  // The page going (closed, reloaded, or hidden, which on a phone may be its last moment): what is
+  // waiting goes now, as a request that outlives the page, instead of being dropped (patch 9.3).
+  const onLeave = (): void => {
+    void flush(true);
+  };
+  const onVisibility = (): void => {
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") onLeave();
+  };
+
   target.addEventListener("error", onError);
   target.addEventListener("unhandledrejection", onRejection);
-  reportCaught = (error) => add("error", messageOf(error), "", stackOf(error));
+  target.addEventListener("pagehide", onLeave);
+  if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVisibility);
+  reportCaught = (error, urgent) => add("error", messageOf(error), "", stackOf(error), urgent);
 
   uninstall = () => {
     target.removeEventListener("error", onError);
     target.removeEventListener("unhandledrejection", onRejection);
-    if (timer !== null) deps.clearTimer(timer);
-    timer = null;
+    target.removeEventListener("pagehide", onLeave);
+    if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisibility);
+    clearScheduled();
     stopped = true;
     reportCaught = null;
     uninstall = null;

@@ -85,6 +85,17 @@ export class PrepareTracker {
       .map((program) => (this.view.startedAt(program.source) === null ? program.key : `${program.key} (compiling)`));
   }
 
+  /** The programs that failed (patch 9.3: a lost context fails them all), by key, for a stall's report. */
+  failedKeys(): string[] {
+    return [...this.programs.values()].filter((program) => this.view.failed(program.source)).map((program) => program.key);
+  }
+
+  /** Whether the program by this key is followed here and failed (the full look's own ground: it will never come). */
+  failed(key: string): boolean {
+    const program = this.programs.get(key);
+    return program !== undefined && this.view.failed(program.source);
+  }
+
   /** Whether anything was still to compile: if not, the bar never shows. */
   get hadWork(): boolean {
     return this.programs.size > 0;

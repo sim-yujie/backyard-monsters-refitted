@@ -67,9 +67,12 @@ export interface BattleAttacker extends LootAttacker {
  * on beta 9 before main's 8.7 was merged back, keeps both. Beta 9 as it went
  * live, `15bf255b01aafabc`, keeps both too: an attack started on it and
  * landed after patch 9.1's twig and pebble blast or beta 10's rebalance moved
- * the version. Patch 9.1 as it went live, `90eed38ba0369a60`, keeps both:
- * an attack started on it and landed after beta 10 went live. Beta 10
- * before main's 9.1 was merged back, `a332754d0da35501`, keeps both too.
+ * the version. 9.1's and 9.2's, `90eed38ba0369a60`, keep both: an attack
+ * started on them and landed after patch 9.3 or beta 10 went live. Beta 10
+ * before main's 9.1 was merged back, `a332754d0da35501`, keeps both too, and so
+ * does patch 9.3 as it went live, `01545754b36f7e91` (Korath's habits): an
+ * attack started on it and landed after beta 10 went live. Beta 10 before
+ * main's 9.3 was merged back, `0ef5e733bb9791ac`, keeps both too.
  */
 const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
   "92ea2dbbfe06531c",
@@ -77,6 +80,8 @@ const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
   "15bf255b01aafabc",
   "90eed38ba0369a60",
   "a332754d0da35501",
+  "01545754b36f7e91",
+  "0ef5e733bb9791ac",
 ];
 
 /**

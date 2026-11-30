@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { HABITS_VERSION } from "../../game-rules/combat/habits.js";
 import type { FlingLog } from "../../game-rules/combat/index.js";
 import type { ChampionData } from "../../schemas/ChampionSchema.js";
 import { YardChampionStanceSchema } from "../../schemas/YardSchemas.js";
@@ -56,13 +57,13 @@ describe("brainsOf", () => {
         { t: 9, b: BRAIN },
         null,
       ])
-    ).toEqual({ "2": { v: 1, off: { gun: -50 } } });
+    ).toEqual({ "2": { v: HABITS_VERSION, off: { gun: -50 } } });
     // Krallen has no Mode: she fights as Flash's Krallen, so her brain stays home.
     expect(brainsOf([champion(5, { b: BRAIN })])).toBeUndefined();
     // A champion with B's learning freezes its Active habits, whatever `h` says.
     expect(
       brainsOf([champion(1, { h: { hyb: { tower: 150 } }, hl: { v: 1, hyb: { loot: { o: 8, d: -1 }, hall: { o: 8 } } } })])
-    ).toEqual({ "1": { v: 1, hyb: { loot: -75 } } });
+    ).toEqual({ "1": { v: HABITS_VERSION, hyb: { loot: -75 } } });
     expect(brainsOf([champion(1)])).toBeUndefined();
     expect(brainsOf(null)).toBeUndefined();
   });
@@ -71,6 +72,15 @@ describe("brainsOf", () => {
     const raw = { "1": BRAIN, "2": { v: 1, hyb: { tower: -90, near: 5 } }, "5": { v: 1, off: { guard: 50 } } };
     // Drull has no "Stays close"; Krallen has no habits at all.
     expect(frozenBrainsOf(raw)).toEqual({ "1": BRAIN, "2": { v: 1, hyb: { tower: -90 } } });
+  });
+
+  test("a Korath session minted before patch 9.3 keeps his old row; a new one freezes today's", () => {
+    // hv 1 read Korath's quake row: Offensive had no guard (patch 9.3, `habits.ts`).
+    const raw = { "4": { v: 1, off: { quake: 100, guard: 50, gun: 50 }, def: { near: 50 } } };
+    expect(frozenBrainsOf(raw)).toEqual({ "4": { v: 1, off: { quake: 100, gun: 50 } } });
+    expect(
+      brainsOf([champion(4, { h: { off: { quake: 100, guard: 50 } }, hl: { v: 1, off: { guard: { o: 8, d: 1 } } } })])
+    ).toEqual({ "4": { v: HABITS_VERSION, off: { guard: 50 } } });
   });
 
   test("a frozen book stamps the flung Mode's habits with their version, and nothing else", () => {
