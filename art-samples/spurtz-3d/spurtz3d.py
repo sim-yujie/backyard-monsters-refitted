@@ -35,9 +35,19 @@ L.METALS.update(
     pblack=((8, 6, 10), (36, 32, 40), (96, 92, 112), (0.82, 0.88, 1.0, 1)),
 )
 
+L.METALS.update(
+    # the Gold Spurtz Cannon (T=3, owner 30 Nov 2026: plain -> Gold -> Black), on the painted towers' tier-2 gold
+    dgold=((70, 34, 2), (176, 108, 14), (240, 180, 60), (1.0, 0.9, 0.55, 1)),        # deeper antique gold (the hose)
+    pgold=((120, 78, 16), (238, 192, 84), (255, 238, 168), (1.0, 0.96, 0.75, 1)),    # pale gold (the canisters)
+)
+
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["1", "body"]
 TIER = int(ARGS[0])
-BLACK = TIER == 2
+GOLD = TIER == 3
+# The Gold's sample directions (owner picks one): A plain's body all in gold, B plain's body gold and black, C the
+# Black's bell all in gold.
+GOLD_LOOK = os.environ.get("SPURTZ_GOLD", "A").upper() if GOLD else ""
+BLACK = TIER == 2 or GOLD_LOOK == "C"     # the Black's shape: the taller bell, rivets, the cone collar
 PLAT_H = 0.42 if BLACK else 0.36         # the platform's top (the pipe and canisters stand on it)
 TOP = 1.96 if BLACK else 1.9            # the collar's top: the head turns on it
 
@@ -51,7 +61,30 @@ def mat_patches(name):
     return p.finish(p.mix(paint, grime, 1.0, 'MULTIPLY'), spec=0.45, spec_rough=0.3, shade=L.WARM_SHADE)
 
 
+def gold_materials():
+    """The Gold Spurtz Cannon's paint, per sample direction (GOLD_LOOK): polished gold, as the painted towers' tier 2."""
+    met = L.mat_metal
+    black = "pblack" if GOLD_LOOK == "B" else None     # B: the Black's black on the hose and the pipe
+    return dict(
+        plat=met("plat", "gold", spec=1.0),
+        dish=met("dish", "gold", spec=0.9),
+        bolt=met("bolt", "brass", spec=1.0, wear=0.2),
+        hose=met("hose", black or "dgold", spec=0.8, polish=0.3 if black else None, wear=0.2),
+        pipe=met("pipe", black or "gold", spec=1.0),
+        collar=met("collar", "gold", spec=1.0),
+        can=met("can", "gold" if GOLD_LOOK == "B" else "pgold", spec=1.0, wear=0.3),
+        band=met("band", "dgold", spec=1.0),
+        ball=met("ball", "gold", spec=1.0, polish=1.0),
+        nozzle=met("nozzle", "dgold" if GOLD_LOOK == "C" else "pblack", spec=1.0, polish=1.0),
+        bore=mat_flat("bore", (16, 14, 18), spec=0.15),
+        port=mat_flat("port", (30, 26, 30), spec=0.6),
+        eye=L.mat_glass_lamp("eye", core=(255, 200, 190), mid=(250, 40, 30), rim=(150, 0, 0)),
+    )
+
+
 def materials():
+    if GOLD:
+        return gold_materials()
     met = L.mat_metal
     k = (lambda a, b: b) if BLACK else (lambda a, b: a)
     return dict(

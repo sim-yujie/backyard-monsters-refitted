@@ -1,13 +1,15 @@
 """spurtzpost.py : the Spurtz Cannon's and Black Spurtz Cannon's game pieces and pictures from their renders (render/t1,
 render/t2; see spurtz3d.py), as sqpost.py does for the square towers, but beside the Flash art (there is no painted one).
 
-  python spurtzpost.py
+  python spurtzpost.py          (both, and the pictures below)
+  python spurtzpost.py 3        (only the Gold Spurtz Cannon's pieces, t3/; SPURTZ_GOLD as rendered)
 
 Writes tN/ (body@2x.png, strip@2x.png, top@2x.png, strip.json: see sqpost.py) and
   flash-vs-3d.png       Flash | 3D, both towers, 6x game size, cropped
   contact-tN.png        the 3D tower at all 32 headings, 3x game size
   compare-turning-3x.gif   Flash (its own loop) above, 3D turning below, both towers
 """
+import os
 import sys
 from pathlib import Path
 
@@ -17,9 +19,11 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "tower-3d"))
 import sqpost as S  # noqa: E402
 
-FOLDER = {1: "spurtztower", 2: "blackspurtztower"}
-NAME = {1: "Spurtz Cannon", 2: "Black Spurtz Cannon"}
+FOLDER = {1: "spurtztower", 2: "blackspurtztower", 3: "goldspurtztower"}
+NAME = {1: "Spurtz Cannon", 2: "Black Spurtz Cannon", 3: "Gold Spurtz Cannon"}
 GROUND = {1: (-1.5, 33.0), 2: (-1.5, 36.0)}     # the 3D ground middle, game px from the origin (fitted on the Flash base)
+# the Gold (3) stands on the plain's ground, or on the Black's in the bell look (spurtz3d.py SPURTZ_GOLD=C)
+GROUND[3] = GROUND[2 if os.environ.get("SPURTZ_GOLD", "A").upper() == "C" else 1]
 BASE_AT, TOP_AT, CELL = (-39, -35), (-27, -57), 54
 # the Flash top's loop is not a heading strip (the game does not turn it); roughly where its nozzle points per frame
 ANCHORS = [(0, -20.0), (4, 45.0), (8, 135.0), (20, 225.0), (28, 315.0), (31, 340.0)]
@@ -48,11 +52,16 @@ class FlashTier(S.Tier):
 
 
 def main():
+    only = [int(a) for a in sys.argv[1:]]       # `python spurtzpost.py 3`: only those tiers' pieces, no pictures
     tiers = []
-    for t in (1, 2):
+    for t in only or (1, 2):
         S.GROUND = GROUND[t]
         cfg = dict(folder=FOLDER[t], rest=30, turret_canvas=(200, 200))
         tiers.append(FlashTier("spurtz", cfg, HERE, t))
+    if only:
+        for T in tiers:
+            print(T.t, "body", T.body_at, "pivot", T.pivot, "strip", [round(v, 2) for v in T.strip_at], T.cells[0].size)
+        return
     font, small = ImageFont.truetype("arialbd.ttf", 26), ImageFont.truetype("arialbd.ttf", 18)
     white, dark = (255, 255, 255, 255), (20, 20, 20, 255)
     boxes = []

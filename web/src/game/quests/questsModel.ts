@@ -252,6 +252,8 @@ export const grantedRewards = (granted: readonly GrantedReward[]): EventReward[]
         return [{ kind: "crystal", count: reward.count }];
       case "eventCoins":
         return [{ kind: "eventCoins", amount: reward.amount }];
+      case "eventClear":
+        return [{ kind: "eventClear" }];
     }
   });
 

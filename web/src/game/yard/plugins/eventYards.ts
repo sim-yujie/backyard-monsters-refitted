@@ -9,7 +9,8 @@ import {
 } from "@/game/eventYards/eventYardAttack";
 import { EVENT_EXTRAS } from "@/ui/events/EventsPanel";
 import { el } from "@/ui/dom";
-import { openYardPrizePopup, wantsPrizePopup, yardCardBody } from "@/ui/eventYards/yardEventUi";
+import { clearedRun, openYardPrizePopup, wantsPrizePopup, yardCardBody } from "@/ui/eventYards/yardEventUi";
+import { requestClearPick } from "@/game/events/clearPicks";
 import { waveCardPart } from "@/ui/waves/waveEventCard";
 import { YARD_PLUGINS, type YardPlugin } from "../yardPlugins";
 
@@ -20,8 +21,10 @@ import { YARD_PLUGINS, type YardPlugin } from "../yardPlugins";
  * - The Events card's part (kind `yards`): the yard track, the next yard,
  *   its prize and Attack, filled from `GET /bm/events/yards` once drawn.
  * - Attack opens the attack scene on the yard, from the main yard's housing.
- * - Back home after an attack that won a building or the trophy, the prize
- *   pop-up with Build now (Glimmers show on the end panel alone).
+ * - Back home after an attack that won the trophy, the prize pop-up
+ *   (Glimmers show on the end panel alone); after the one that cleared
+ *   Brukkarg War (its 5th yard), the clear's pick pop-up, which the Events
+ *   button opens once its list has the clear (`game/events/clearPicks.ts`).
  *
  * Main yard only, as the Events page.
  *
@@ -81,6 +84,7 @@ export const eventYardsPlugin: YardPlugin = (mounts) => {
   if (landed && wantsPrizePopup(landed)) {
     popup = openYardPrizePopup(mounts.overlay.modal, landed, { onBuild: (type) => mounts.scene.openBuildMenu(type) });
   }
+  if (landed && clearedRun(landed)) requestClearPick();
 
   return () => {
     popup?.close();

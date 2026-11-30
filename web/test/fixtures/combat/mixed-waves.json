@@ -82,197 +82,197 @@
   },
   "expected": {
     "ticks": 33600,
-    "damage": 86.68134106476995,
+    "damage": 56.230809615476396,
     "destroyed": null,
     "attackloot": {
-      "r1": 42547901,
-      "r2": 42558364,
-      "r3": 42554856,
-      "r4": 21480219
+      "r1": 29963357,
+      "r2": 29975926,
+      "r3": 29967897,
+      "r4": 15084408
     },
     "defenderLoss": {
-      "r1": 34348815,
-      "r2": 34358285,
-      "r3": 34355100,
-      "r4": 17359920
+      "r1": 24182585,
+      "r2": 24193855,
+      "r3": 24186675,
+      "r4": 12183515
     },
     "firedTraps": 0,
-    "destroyedBuildings": 76,
+    "destroyedBuildings": 71,
     "creepsFlung": 340,
-    "creepsKilled": 338,
+    "creepsKilled": 335,
     "championHp": 0,
-    "damagedBuildings": 80,
-    "rngDraws": 381782,
+    "damagedBuildings": 76,
+    "rngDraws": 355072,
     "checkpoints": [
       {
         "tick": 800,
-        "digest": "4ba807aa3901eb50"
+        "digest": "8a3bbcaa833dcfd0"
       },
       {
         "tick": 1600,
-        "digest": "e9250fb127a35fcf"
+        "digest": "837d85b246107050"
       },
       {
         "tick": 2400,
-        "digest": "2f3f87d3b5a693d5"
+        "digest": "5e3a677851636cba"
       },
       {
         "tick": 3200,
-        "digest": "f572b21dff84fca3"
+        "digest": "2605bb611ef1c9bf"
       },
       {
         "tick": 4000,
-        "digest": "46a0b92d74864b93"
+        "digest": "6ab0d1b6980f4c90"
       },
       {
         "tick": 4800,
-        "digest": "95e5d3fa2b78c258"
+        "digest": "5e7044bb3c6b7d11"
       },
       {
         "tick": 5600,
-        "digest": "213ce75bf55df249"
+        "digest": "2bf1239621dae5dc"
       },
       {
         "tick": 6400,
-        "digest": "4832e896cda6d5d0"
+        "digest": "6b3b5b11141dc493"
       },
       {
         "tick": 7200,
-        "digest": "3c38c002996d44a8"
+        "digest": "cfe655e35bdecdb1"
       },
       {
         "tick": 8000,
-        "digest": "52f23402a8dec250"
+        "digest": "29f2ce89fd35442b"
       },
       {
         "tick": 8800,
-        "digest": "dc97234541329ad7"
+        "digest": "2496b54a7d087710"
       },
       {
         "tick": 9600,
-        "digest": "8365aea01f44575e"
+        "digest": "d712be30db2b9e5a"
       },
       {
         "tick": 10400,
-        "digest": "627de874b1d44802"
+        "digest": "897d3a35ba1af597"
       },
       {
         "tick": 11200,
-        "digest": "a4b130e9c8d3ecb3"
+        "digest": "0097c6c96c8c562b"
       },
       {
         "tick": 12000,
-        "digest": "42257028b7424f2a"
+        "digest": "af5af4b9704c09af"
       },
       {
         "tick": 12800,
-        "digest": "2314b29f39f3c779"
+        "digest": "1a573d7aa2911244"
       },
       {
         "tick": 13600,
-        "digest": "06bf7e628754d460"
+        "digest": "2e99ff3bb835a515"
       },
       {
         "tick": 14400,
-        "digest": "0db790e28d8acbd4"
+        "digest": "59bf7640cb491e62"
       },
       {
         "tick": 15200,
-        "digest": "adf91bcd12e37a07"
+        "digest": "c608f235e3154ad7"
       },
       {
         "tick": 16000,
-        "digest": "694b4762720d0224"
+        "digest": "bb4f4ae40918a17a"
       },
       {
         "tick": 16800,
-        "digest": "cb0fa0f1326da573"
+        "digest": "25583cff78a576d1"
       },
       {
         "tick": 17600,
-        "digest": "22ec8506bb2e577c"
+        "digest": "7b22e4ea5e46b5f8"
       },
       {
         "tick": 18400,
-        "digest": "761e5f572760a889"
+        "digest": "5986b0378aa0b0a5"
       },
       {
         "tick": 19200,
-        "digest": "ff451225e10bc2e7"
+        "digest": "06efb0da679c9cc8"
       },
       {
         "tick": 20000,
-        "digest": "ac3aaef7f6e8809d"
+        "digest": "038e20f95a2d40e3"
       },
       {
         "tick": 20800,
-        "digest": "1211273e5d64f1fc"
+        "digest": "5c52b717d0f45a45"
       },
       {
         "tick": 21600,
-        "digest": "91be7ab3f2748ff9"
+        "digest": "ef0be232f739b74c"
       },
       {
         "tick": 22400,
-        "digest": "8829ca8aa72cc39c"
+        "digest": "5982cd89d99ad33f"
       },
       {
         "tick": 23200,
-        "digest": "1bfdc1084c94e13e"
+        "digest": "245ab77251206d44"
       },
       {
         "tick": 24000,
-        "digest": "2cfb22bbbe9c644d"
+        "digest": "f4126243424f71f1"
       },
       {
         "tick": 24800,
-        "digest": "d88550d89bf10a92"
+        "digest": "965106403b01e71e"
       },
       {
         "tick": 25600,
-        "digest": "9f897421e06359a3"
+        "digest": "486a79f32f944e1d"
       },
       {
         "tick": 26400,
-        "digest": "603046e451a0b196"
+        "digest": "9331db4493d9c95a"
       },
       {
         "tick": 27200,
-        "digest": "6e0019d3e7411ad5"
+        "digest": "1852765df6625b07"
       },
       {
         "tick": 28000,
-        "digest": "90734ca101396a13"
+        "digest": "a0c02a4cb1dd2cc2"
       },
       {
         "tick": 28800,
-        "digest": "63ee6d5a020183d4"
+        "digest": "152e6341904c07f7"
       },
       {
         "tick": 29600,
-        "digest": "b37f7f2aa158b4f4"
+        "digest": "8df25cd21b54b6e4"
       },
       {
         "tick": 30400,
-        "digest": "709f645275e7344c"
+        "digest": "a9097c00d4327356"
       },
       {
         "tick": 31200,
-        "digest": "e5890cbcc2d385c6"
+        "digest": "d0d8c55f0e7bd075"
       },
       {
         "tick": 32000,
-        "digest": "975629a4f69d5116"
+        "digest": "850c9cd7b8463145"
       },
       {
         "tick": 32800,
-        "digest": "7d0e1d6092cd9802"
+        "digest": "133a9294c0a244ca"
       },
       {
         "tick": 33600,
-        "digest": "c543529dc8590df7"
+        "digest": "520c96865a665910"
       }
     ],
-    "digest": "c543529dc8590df7"
+    "digest": "520c96865a665910"
   }
 }

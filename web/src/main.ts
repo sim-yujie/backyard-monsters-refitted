@@ -157,6 +157,13 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       return modal ? previewFrostReveal(modal) : null;
     };
   });
+  // A battle event clear's pick pop-up at its busiest (beta 10): `__clearPick("pick" | "crystal")`.
+  void import("@/ui/events/clearPrizePreview").then(({ previewClearPick }) => {
+    (globalThis as Record<string, unknown>)["__clearPick"] = (state?: "pick" | "crystal") => {
+      const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+      return modal ? previewClearPick(modal, state) : null;
+    };
+  });
   // "Graphics stopped" (patch 9.3) as it shows when the graphics are lost; Reload does nothing here.
   void import("@/ui/GraphicsStoppedNotice").then(({ previewGraphicsStopped }) => {
     (globalThis as Record<string, unknown>)["__graphicsStopped"] = () => {

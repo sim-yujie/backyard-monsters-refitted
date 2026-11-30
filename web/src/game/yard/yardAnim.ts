@@ -190,6 +190,7 @@ const POLICIES = new Map<number, AnimPolicy>([
   [132, STATIC],
   [136, STATIC_FIXED],
   [137, STATIC_FIXED],
+  [151, STATIC_FIXED], // GOLD_SPURTZ_TYPE: the plain one's turret strips, recoloured
   // Monster Academy: only while `_upgrading`, a training (`BUILDING26.as:37`).
   [26, whileWorking(WorkKind.TRAIN, whenIdle(every(3)))],
   // Enemy bank: only spews when raided (`BUILDING27.as:60-80`).

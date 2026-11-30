@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { TOWER_STATS, type TowerLevelStats } from "./combatStatsData.js";
 
 import {
   addBunkerLoss,
@@ -780,6 +781,27 @@ describe("the laser's sweep (`LASER.as:53-106`)", () => {
 });
 
 describe("the Spurtz Cannon's burst and its Spurtz (issue #313)", () => {
+  // Flash's mechanics, measured on Flash's level 1 numbers (rate 72; 10, 13
+  // and 15 shells): since beta 10 each cannon has one level at Flash's level
+  // 5 numbers (owner, 30 Nov 2026), whose 50-55 shell bursts would outlast
+  // these small fights. The rule under test is the same at any numbers.
+  const FLASH_LEVEL_1: Readonly<Record<number, TowerLevelStats>> = {
+    136: { range: 300, damage: 280, rate: 72, speed: 11, splash: 35, shots: 10 },
+    151: { range: 300, damage: 305, rate: 72, speed: 11, splash: 35, shots: 13 },
+    137: { range: 300, damage: 330, rate: 72, speed: 11, splash: 35, shots: 15 },
+  };
+  const table = TOWER_STATS as Record<number, readonly TowerLevelStats[]>;
+  const saved = new Map<number, readonly TowerLevelStats[] | undefined>();
+  beforeAll(() => {
+    for (const [type, stats] of Object.entries(FLASH_LEVEL_1)) {
+      saved.set(Number(type), table[Number(type)]);
+      table[Number(type)] = [stats];
+    }
+  });
+  afterAll(() => {
+    for (const [type, stats] of saved) if (stats) table[type] = stats;
+  });
+
   /**
    * A level 1 Black Spurtz Cannon (330 damage, range 300, rate 72, 15 shells a
    * burst) and a harvester well away from it, so the battle outlasts it.
@@ -892,9 +914,9 @@ describe("the Spurtz Cannon's burst and its Spurtz (issue #313)", () => {
    * beside it, in its range the whole time. Nothing hatches, so nothing but
    * the shells decides when it fires.
    */
-  const bursts = (kind: CombatTargetKind, options: Partial<BattleOptions> = {}) => {
+  const bursts = (kind: CombatTargetKind, options: Partial<BattleOptions> = {}, type = 137) => {
     const yard = buildEngineYard({
-      buildingdata: { "1": { id: 1, t: 137, l: 1, X: 0, Y: 0 }, "2": { id: 2, t: 14, l: 6, X: 200, Y: 200 } },
+      buildingdata: { "1": { id: 1, t: type, l: 1, X: 0, Y: 0 }, "2": { id: 2, t: 14, l: 6, X: 200, Y: 200 } },
       buildinghealthdata: {},
       resources: { r1: 100000, r2: 0, r3: 0, r4: 0 },
       kind,
@@ -945,8 +967,15 @@ describe("the Spurtz Cannon's burst and its Spurtz (issue #313)", () => {
     expect(bursts("tribe", { spurtzReload: 3 }).gaps).toEqual(tribe.gaps);
   });
 
+  it("fires the Gold Spurtz Cannon (151, beta 10) as a Spurtz Cannon, its own shells a burst", () => {
+    // Level 1: plain 10 shells, Gold 13, Black 15 (`combatStatsData.ts`).
+    expect(bursts("tribe", {}, 151).sizes.slice(0, 3)).toEqual([13, 13, 13]);
+    expect(bursts("tribe", {}, 136).sizes.slice(0, 3)).toEqual([10, 10, 10]);
+    expect(bursts("tribe", {}, 151).gaps).toEqual(bursts("tribe").gaps);
+  });
+
   it("slows only a Spurtz Cannon's reload, and only on a player's main yard (beta 10, desk spurtz6 B)", () => {
-    for (const type of [136, 137]) {
+    for (const type of [136, 137, 151]) {
       expect(towerRateScale(type, "main")).toBe(MAIN_YARD_SPURTZ_RELOAD);
       expect(towerRateScale(type, "main", 3)).toBe(3);
       for (const kind of ["tribe", "outpost", "inferno", "wild"] as const) {

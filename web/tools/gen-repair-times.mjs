@@ -34,6 +34,7 @@
  */
 
 import { writeFileSync } from "node:fs";
+import { spurtzLadder } from "./lib/spurtz.mjs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { lineCounter, readIntArray, readPropsSource } from "./lib/props.mjs";
@@ -88,10 +89,26 @@ const infernoRows = readTimes(INFERNO_PROPS, "INFERNOYARDPROPS.as");
  * (`gen-combat-stats.mjs`); a placeholder the owner tunes later.
  */
 const PROJECT_ROWS = [{ id: 150, times: [600], note: "this project's Observatory, the Map Room's level 2" }];
+
+/*
+ * 151, the Gold Spurtz Cannon (beta 10, the event clear prize): halfway between
+ * the plain cannon (136) and the Black (137), whose times are the plain's
+ * +10%, as its health is (`gen-combat-stats.mjs`, GOLD_SPURTZ): the plain's +5%.
+ */
+const PLAIN_SPURTZ_TIMES = rows.find((one) => one.id === 136)?.times;
+if (!PLAIN_SPURTZ_TIMES) throw new Error("YARD_PROPS.as has no repairTime for the Spurtz Cannon (136)");
+PROJECT_ROWS.push({
+  id: 151,
+  times: PLAIN_SPURTZ_TIMES.map((time) => Math.round(time * 1.05)),
+  note: "this project's Gold Spurtz Cannon, the plain one's +5%",
+});
 for (const row of PROJECT_ROWS) {
   if (rows.some((one) => one.id === row.id)) throw new Error(`YARD_PROPS.as already has a repairTime for ${row.id}`);
   rows.push(row);
 }
+
+// Each Spurtz Cannon's one level repairs as its fixed level did (`lib/spurtz.mjs`).
+for (const row of rows) row.times = spurtzLadder(row.id, row.times);
 
 /* ── Emit ─────────────────────────────────────────────────────────────────── */
 

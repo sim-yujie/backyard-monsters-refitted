@@ -208,10 +208,11 @@ describe("golden replays", () => {
   // and plays as it was fought: these are both Krallen fixtures' digests
   // under 8.6's rules before that change, on beta 10's monster numbers and
   // main-yard Spurtz reload (neither is versioned, so they moved with them;
-  // mixed-waves moved again with beta 10's ground-circle pebble blast).
+  // mixed-waves moved again with beta 10's ground-circle pebble blast, and
+  // every fixture on the sandbox yard with beta 10's one-level Spurtz Cannons).
   it.each([
-    ["mixed-waves", "3c256da58b09d4cf"],
-    ["korath-and-krallen", "03a885dffeaf4835"],
+    ["mixed-waves", "632be82792fce72d"],
+    ["korath-and-krallen", "76512061dad7b1bb"],
   ])("%s replays to its old digest under older rules (flashKrallen off)", (name, digest) => {
     const fixture = read<Fixture>(`${FIXTURE_DIR}${name}.json`);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -223,15 +224,15 @@ describe("golden replays", () => {
   // Whole health (player report, Reii, 25 Nov 2026): Flash keeps a monster's
   // health whole (`SecNum.Set` rounds it). An attack started under older rules
   // is replayed with `wholeHealth` off and plays as it was fought: these are
-  // every fixture's digests under patch 8.6's rules, on beta 10's numbers and
-  // main-yard Spurtz reload.
+  // every fixture's digests under patch 8.6's rules, on beta 10's numbers,
+  // main-yard Spurtz reload and one-level Spurtz Cannons (plain level 1, Gold and Black level 5).
   it.each([
-    ["both-caged-champions", "a5a7b7d07ea09e8e"],
-    ["bunker-defence", "1293b7515d7c8c1f"],
-    ["burrow-rush", "32f16b6d2342dc73"],
-    ["caged-champion", "451784b2d69b828c"],
-    ["caged-korath", "066b3425d3894177"],
-    ["champion-and-bunkers", "f93364b827215b86"],
+    ["both-caged-champions", "be420e4ad2fbb948"],
+    ["bunker-defence", "8cea16eaaceec698"],
+    ["burrow-rush", "24b82e0031b0d48a"],
+    ["caged-champion", "b76041bdbbecf6b3"],
+    ["caged-korath", "d1e91a9108ee0eb7"],
+    ["champion-and-bunkers", "3c13becac3023818"],
     ["champion-brain", "1380f0c9edcb5603"],
     ["champion-defensive", "fb4f893d5708a583"],
     ["champion-offensive", "6599382b177c1975"],
@@ -240,15 +241,15 @@ describe("golden replays", () => {
     // Its Fomors at power level 1 since the Monster Madness abilities (27 Nov
     // 2026): the rage of power levels 2 and 3 went with them, so its 8.6
     // digest at 3 and 2 is no longer reachable.
-    ["fomor-both-sides", "e113e11a83196e64"],
-    ["korath-and-krallen", "3afbd2cc3dd8eeb2"],
-    ["lab-abilities", "72ee79e3305014dd"],
-    ["lab-split", "8c3715d727214039"],
-    ["maze", "9b2c7d49adb568e3"],
-    ["mixed-waves", "88a8a8fce67ea9d2"],
+    ["fomor-both-sides", "9ca72284a13f9b92"],
+    ["korath-and-krallen", "6b9d46a528ed806b"],
+    ["lab-abilities", "90425a53cf0b182d"],
+    ["lab-split", "57b13209bc3006fb"],
+    ["maze", "5634c44b8acf8061"],
+    ["mixed-waves", "520c96865a665910"],
     ["outpost-core", "8e506eda7be82a60"],
-    ["pokey-rush", "4900580db38c0777"],
-    ["raid-east", "7219ada75dae3b11"],
+    ["pokey-rush", "733203ce515d328c"],
+    ["raid-east", "167e904d37a2542f"],
   ])("%s replays to its 8.6 digest with wholeHealth off", (name, digest) => {
     const fixture = read<Fixture>(`${FIXTURE_DIR}${name}.json`);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

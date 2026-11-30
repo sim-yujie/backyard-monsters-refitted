@@ -1,5 +1,6 @@
 import type { RaidResult } from "@/api/raid";
 import { waveName, type WaveResult, type WaveStatus } from "@/api/waves";
+import { requestClearPick } from "@/game/events/clearPicks";
 import { classicLook } from "@/game/classicLook";
 import { monsterMovement } from "@/game/combat/rules";
 import { isFlyingMovement } from "@/game/combat/rules/targeting";
@@ -229,6 +230,9 @@ export const showWaveResult = async (host: HTMLElement, result: RaidResult, acti
       return;
     }
   }
+  // Wave 30 cleared the run: its prize to pick, unless the next wave starts now
+  // (the Events button offers it again; `game/events/clearPicks.ts`).
+  if (result.wave?.cleared && !next) requestClearPick();
   if (next) actions.onNext?.();
 };
 

@@ -6,7 +6,8 @@ Reads each tier's pieces from `art-samples/<set>-3d/` in the 3D worktree (branch
 Cannon, Sniper and Laser of art/towers-3d too; `SETS` names each tier's folder: the Cannon's tier 1 is `t1/`, the steel
 bands; the Inferno Blast Tower's levels are `inferno-3d/t1`, `t1-look2` and `t1-look3`) and writes, per tower and tier,
 into `server/public/assets/buildings/<folder>/`. Naming towers writes only theirs; `turretAimData.ts` is always written
-whole.
+whole, unless `AIM_SPLICE=1`: then only the named towers' aims go into it and every other entry stays as it is (for a
+3D worktree that holds only some towers' current pieces, as the Gold Spurtz Cannon's, 30 Nov 2026).
 
 - `body.t<N>@2x.webp`: the tower with its turret taken off. The Cannon's `body/body-4x.png` sits on the painted
   canvas (the kit's `canvas("cannon")`: origin 73 px from the left, 69 px above the bottom), so it is cut and halved
@@ -33,6 +34,7 @@ never painted (Spurtz, Inferno) stand on their Flash shadow. The Inferno's Blast
 types with the Cannon and Sniper, so their aims are keyed `i<type>.t<tier>`.
 """
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -47,6 +49,7 @@ AIM_TS = ROOT / "web" / "src" / "game" / "yard" / "turretAimData.ts"
 TOWERS = {"cannon": (20, "cannontower", "20"), "sniper": (21, "snipertower", "21"), "laser": (23, "lasertower", "23"),
           "aerial": (115, "flaktower", "115"), "railgun": (118, "railguntower", "118"),
           "spurtz": (136, "spurtztower", "136"), "blackspurtz": (137, "blackspurtztower", "137"),
+          "goldspurtz": (151, "goldspurtztower", "151"),     # 151 = GOLD_SPURTZ_TYPE (owner 30 Nov 2026)
           "blast": (20, "icannontower", "i20"), "sharpshooter": (21, "isnipertower", "i21"),
           "magma": (132, "imagmatower", "132")}
 # Where each tower's tiers are in the 3D worktree: its `<set>-3d` folder and each tier's folder in it. The Spurtz
@@ -54,7 +57,7 @@ TOWERS = {"cannon": (20, "cannontower", "20"), "sniper": (21, "snipertower", "21
 TIERS3 = {1: "t1", 2: "t2", 3: "t3"}
 SETS = {"cannon": ("cannon", TIERS3), "sniper": ("sniper", TIERS3), "laser": ("laser", TIERS3),
         "aerial": ("aerial", TIERS3), "railgun": ("railgun", TIERS3),
-        "spurtz": ("spurtz", {1: "t1"}), "blackspurtz": ("spurtz", {1: "t2"}),
+        "spurtz": ("spurtz", {1: "t1"}), "blackspurtz": ("spurtz", {1: "t2"}), "goldspurtz": ("spurtz", {1: "t3"}),
         "blast": ("inferno", {1: "t1", 2: "t1-look2", 3: "t1-look3"}),
         "sharpshooter": ("inferno", {1: "t2", 2: "t2-look2", 3: "t2-look3"}),
         "magma": ("inferno", {1: "t3", 2: "t3-look2", 3: "t3-look3"})}
@@ -266,16 +269,39 @@ import type { TurretAim } from "./turretAim";
 export const TURRET_AIM = {
 '''
 
+def splice(lines):
+    """AIM_SPLICE=1: put only the named towers' aims into the aims file as it is, each in place of its old entry or,
+    new, before the end, so the other towers keep theirs even when the 3D worktree's pieces of them are older."""
+    text = AIM_TS.read_text(encoding="utf-8")
+    end = "} satisfies Readonly<Record<string, TurretAim>>;"
+    for line in lines:
+        key = line.split(":", 1)[0].strip()
+        at = text.find(f"\n  {key}: {{")
+        if at >= 0:
+            stop = text.find("\n  },", at) + len("\n  },")
+            text = text[:at] + "\n" + line + text[stop:]
+        else:
+            cut = text.rindex(end)
+            text = text[:cut] + line + "\n" + text[cut:]
+    AIM_TS.write_text(text, encoding="utf-8")
+
+
 if __name__ == "__main__":
     chosen = sys.argv[2:] or list(TOWERS)
     assert all(name in TOWERS for name in chosen), chosen
+    only = bool(os.environ.get("AIM_SPLICE"))
     lines = []
     for name in TOWERS:
+        if only and name not in chosen:
+            continue
         for tier in SETS[name][1]:
             row, aim = export(name, tier, write=name in chosen)
             if name in chosen:
                 print(json.dumps(row))
             lines.append(f'  "{TOWERS[name][2]}.t{tier}": {json.dumps(aim, separators=(", ", ": "))},')
-    AIM_TS.write_text(AIM_HEAD + "\n".join(lines) + "\n} satisfies Readonly<Record<string, TurretAim>>;\n",
-                      encoding="utf-8")
+    if only:
+        splice(lines)
+    else:
+        AIM_TS.write_text(AIM_HEAD + "\n".join(lines) + "\n} satisfies Readonly<Record<string, TurretAim>>;\n",
+                          encoding="utf-8")
     print(f"# wrote {AIM_TS.name}; run prettier on it", file=sys.stderr)

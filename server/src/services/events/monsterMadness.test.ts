@@ -22,6 +22,7 @@ import {
   startRun,
   stopRun,
 } from "./monsterMadnessRuns.js";
+import { memoryClearStore, useClearStore } from "./eventClears.js";
 import { memoryProgressStore } from "./progressStore.js";
 import { visibleEvents } from "./schedule.js";
 import {
@@ -154,6 +155,23 @@ describe("takeover points", () => {
     expect(lockedReason(RUN_EVENT, eventPlayerOf({ ...mapRoom1, mapversion: 2 } as never, false))).toBeNull();
   });
 
+  test("the takeover that reaches 100M clears the run at once: the tier ticked, the pick waiting, once", async () => {
+    const clears = memoryClearStore();
+    const before = useClearStore(clears);
+    try {
+      const store = memoryProgressStore();
+      expect(await count(store, IN, READY, "600", 99_000_000)).toHaveLength(1);
+      expect((await clears.read(em, 7)).total).toBe(0);
+      expect(await count(store, IN, READY, "601", 3_000_000)).toEqual([{ event: RUN_EVENT.id, points: 3_000_000, total: 102_000_000 }]);
+      expect(store.rows.get(`7:${RUN_EVENT.id}`)?.claimedTiers).toEqual([0]);
+      expect((await clears.read(em, 7)).waiting.map((one) => one.run)).toEqual([RUN_EVENT.id]);
+      await count(store, IN, READY, "602", 3_000_000);
+      expect((await clears.read(em, 7)).total).toBe(1);
+    } finally {
+      useClearStore(before);
+    }
+  });
+
   test("a store that throws is logged, not thrown", async () => {
     const broken = { ...memoryProgressStore(), addTakeover: () => Promise.reject(new Error("db down")) };
     expect(await count(broken)).toEqual([]);
@@ -161,17 +179,15 @@ describe("takeover points", () => {
 });
 
 describe("Korath's powers", () => {
-  test("the card promises an ability only for a champion the player owns (owner, 29 Nov 2026)", () => {
+  test("the card promises the clear's pick, the cannon or a crystal (owner, 30 Nov 2026)", () => {
     expect(monsterMadnessRun(START).text).toBe(
-      "Take over Map Room 2 outposts for points. Reach the goal for a crystal: it unlocks an ability for a champion you own.",
+      "Take over Map Room 2 outposts for points. Reach the goal: a Spurtz Cannon, a better cannon (Gold, then Black) or a crystal.",
     );
   });
 
-  test("one goal of 100M, a clear, pays one crystal (owner, 27 Nov 2026)", () => {
+  test("one goal of 100M, a clear, whose prize the player picks (owner, 27 + 30 Nov 2026)", () => {
     expect(MONSTER_MADNESS_GOALS).toEqual([100_000_000]);
-    expect(MONSTER_MADNESS_LADDER.map((tier) => [tier.need, tier.rewards])).toEqual([
-      [100_000_000, [{ kind: "crystal", count: 1 }]],
-    ]);
+    expect(MONSTER_MADNESS_LADDER.map((tier) => [tier.need, tier.rewards])).toEqual([[100_000_000, [{ kind: "eventClear" }]]]);
   });
 
   const korath = { t: 4, hp: 28_000, l: 5, ft: START, fd: 0, fb: 0, pl: 0, status: 0 };

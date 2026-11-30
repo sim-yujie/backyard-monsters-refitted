@@ -35,7 +35,9 @@ const yardEvent = (key: YardEventKey, waves: WaveTable, prizes: readonly WavePri
  *    or `champ(...)` line per spawn group; Flash tables convert with the
  *    `WAVES` array as-is, see `data/wmi1Waves.ts`).
  * 2. One {@link WaveEventDefinition} below: key, words, days, the table, one
- *    prize per wave (`waveRewards.ts`), the totem decoration if any, the first
+ *    prize per wave (`waveRewards.ts`), the totem decoration if any, the wave
+ *    that clears a run if it is a battle event that pays the clear prize
+ *    (`clearWave`: Monster Blitzkrieg's, not the Christmas waves'), the first
  *    bonus wave, and the banner art under `web/public/events/`.
  * 3. Nothing else: the dashboard lists it, a run puts it on the Events page,
  *    the HUD's "Next wave" plays it and the landing pays its prizes.
@@ -46,11 +48,12 @@ export const WAVE_EVENTS: readonly WaveEventDefinition[] = [
   {
     key: "wmi1",
     title: "Wild Monster Invasion",
-    text: "30 waves + 2 bonus. Call each when ready; hold your yard to grow your Victory Totem.",
+    text: "30 waves + 2 bonus. Call each when ready; hold your yard to grow your Victory Totem. Beat wave 30: a Spurtz Cannon, a better cannon (Gold, then Black) or a crystal.",
     days: 7,
     waves: WMI1_WAVES,
     prizes: flashWavePrizes(),
     totemType: 121,
+    clearWave: 30,
     firstBonusWave: 31,
     banner: { modern: "/events/wmi1-banner.jpg", classic: "/events/wmi1-banner-classic.jpg" },
     requires: { tutorial: true },
@@ -58,11 +61,12 @@ export const WAVE_EVENTS: readonly WaveEventDefinition[] = [
   {
     key: "wmi2",
     title: "Wild Monster Invasion 2",
-    text: "30 Inferno waves + 2 bonus. Call each when ready; hold your yard to grow your Inferno Totem.",
+    text: "30 Inferno waves + 2 bonus. Call each when ready; hold your yard to grow your Inferno Totem. Beat wave 30: a Spurtz Cannon, a better cannon (Gold, then Black) or a crystal.",
     days: 7,
     waves: WMI2_WAVES,
     prizes: flashWavePrizes(),
     totemType: 131,
+    clearWave: 30,
     firstBonusWave: 31,
     banner: { modern: "/events/wmi2-banner.jpg", classic: "/events/wmi2-banner-classic.jpg" },
     requires: { tutorial: true },

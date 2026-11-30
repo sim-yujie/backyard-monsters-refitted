@@ -32,6 +32,11 @@ import type { ResourceAmounts } from "../../services/yardplanner/costs.js";
  * - `crystal`: Monster Madness crystals, `count` of them, kept in the
  *   yard's `rewards` until the player spends each on a champion's next
  *   ability (`services/events/championCrystals.ts`).
+ * - `eventClear`: the run's clear (Monster Madness's goal, owner 30 Nov
+ *   2026): no prize of its own, but one the player picks, the Spurtz
+ *   Cannon's next tier or a crystal (`services/events/eventClears.ts`). The
+ *   tier is claimed by itself the moment the counter reaches it
+ *   (`monsterMadnessClears.ts`); a Claim records it too.
  * - `eventCoins`: event coins (`services/events/eventCoins.ts`), the
  *   currency the decorations shop takes. They live in `bym.event_coins`,
  *   not in the yard, and never expire. Only big events pay them, through
@@ -48,6 +53,7 @@ export type EventReward =
   | { readonly kind: "krallenAura"; readonly until: number }
   | { readonly kind: "korath"; readonly power: number }
   | { readonly kind: "crystal"; readonly count: number }
+  | { readonly kind: "eventClear" }
   | { readonly kind: "eventCoins"; readonly amount: number };
 
 /**

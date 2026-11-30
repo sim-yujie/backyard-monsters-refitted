@@ -47,10 +47,10 @@ describe("the cost table", () => {
     expect(fixtureTypes().length).toBeGreaterThan(20);
   });
 
-  it("holds one sorted row for each of the 134 priced types, then this project's own Observatory and decorations", () => {
+  it("holds one sorted row for each of the 134 priced types, then this project's own Observatory, Gold Spurtz Cannon and decorations", () => {
     const types = BUILDING_COST_ROWS.map(([type]) => type);
-    expect(types.length).toBe(134 + 1 + 36);
-    expect(types.slice(-37)).toEqual([150, ...Array.from({ length: 36 }, (_, i) => 201 + i)]);
+    expect(types.length).toBe(134 + 2 + 36);
+    expect(types.slice(-38)).toEqual([150, 151, ...Array.from({ length: 36 }, (_, i) => 201 + i)]);
     expect(new Set(types).size).toBe(types.length);
     expect(types).toEqual([...types].sort((a, b) => a - b));
   });

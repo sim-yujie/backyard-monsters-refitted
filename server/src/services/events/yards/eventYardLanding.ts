@@ -37,7 +37,7 @@ import { recordQuestEvents } from "../../quests/record.js";
 import { acquireEventYardFinalLock, readEventYardSession, releaseEventYardFinalLock } from "./eventYardSession.js";
 import { fightTemplateOf } from "./yardEventGate.js";
 import { yardRunIdAt } from "./yardEventRun.js";
-import { payYardPrizes, type PaidPrize } from "./yardPrizes.js";
+import { payYardPrizes, prizeYards, type PaidPrize } from "./yardPrizes.js";
 import { landedState, readYardState, readYardStates, standingHealth, writeYardState, type YardState } from "./yardStore.js";
 
 type BaseSaveData = TypeOf<typeof BaseSaveSchema>;
@@ -268,11 +268,11 @@ const writeYardLanding = async (
 
       const states = await readYardStates(tx, user.userid, runId);
       const beaten = [...states.values()].filter((one) => one.destroyed).length;
-      const prizes = won && !wasDestroyed ? await payYardPrizes(tx, user.userid, runId, event, beaten, main) : [];
+      const prizes = won && !wasDestroyed ? await payYardPrizes(tx, user.userid, runId, event, beaten, main, now) : [];
 
       tx.persist(main);
       await tx.flush();
-      const total = event.prizes.length > 0 ? Math.max(...event.prizes.map((prize) => prize.yards)) : states.size;
+      const total = event.prizes.length > 0 ? prizeYards(event) : states.size;
       const landed: EventYardLanded = {
         event: event.key,
         baseid,

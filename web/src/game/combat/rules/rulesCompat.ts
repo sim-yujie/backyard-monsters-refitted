@@ -163,6 +163,18 @@
  * stronger shorter chill no longer cuts a longer one short) move only
  * battles with Krampus or frost monsters in them, which no live battle has
  * had; the frost-raid golden is re-recorded.
+ *
+ * Beta 10's Gold Spurtz Cannon (151, the event clear prize, owner 30 Nov
+ * 2026: `SPURTZ_CANNON_TYPES`, its rows in `combatStatsData.ts`) fights only
+ * in a yard that holds one, which no yard could before; every other battle
+ * plays as before. It adds no version either: a page on older rules would
+ * draw a Gold cannon as a building that never fires, so such a page must
+ * reload, and the list is empty already.
+ *
+ * The Spurtz Cannons' one level (owner, 30 Nov 2026: one fixed strength per
+ * tier, plain at its level 1, Gold and Black at their level 5) moves every
+ * battle a Spurtz Cannon fights in; the golden replays are re-recorded. The
+ * list stays empty.
  */
 export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [];
 

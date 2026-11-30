@@ -35,20 +35,6 @@ export const ownedEntry = <T extends { readonly t?: unknown; readonly status?: u
   }) ?? null;
 
 /**
- * What a load's `crystalspaid` (clears paid because their claims closed
- * unclaimed) gives the "Crystal earned" pop-up: the crystals in all, and how
- * many the player holds after the last; null when nothing was paid.
- */
-export const crystalsPaidOnLoad = (
-  paid: readonly { readonly count: number; readonly held: number }[] | null | undefined,
-): { count: number; held: number } | null => {
-  const list = (paid ?? []).filter((one) => Number(one.count) > 0);
-  const last = list.at(-1);
-  if (!last) return null;
-  return { count: list.reduce((sum, one) => sum + Number(one.count), 0), held: Number(last.held) || 0 };
-};
-
-/**
  * Whether a crystal has somewhere to go now (owner, 29 Nov 2026): a
  * champion the player owns ({@link ownedEntry}) with an ability still
  * locked, at the level that ability needs ({@link ABILITY_LEVELS}). When

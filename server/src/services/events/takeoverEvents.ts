@@ -4,6 +4,7 @@ import type { EventDefinition } from "../../game-data/events/events.js";
 import { logger } from "../../utils/logger.js";
 import { eventPlayerOf, lockedReason, type EventPlayerSave } from "./eventPlayer.js";
 import { liveEvents } from "./liveEvents.js";
+import { clearReachedTiers } from "./monsterMadnessClears.js";
 import { sqlProgressStore, type EventProgressStore } from "./progressStore.js";
 import { eventWindow, statusAt } from "./schedule.js";
 
@@ -14,7 +15,9 @@ import { eventWindow, statusAt } from "./schedule.js";
  * Called by the takeover (`controllers/maproom/v2/takeoverCell.ts`) after its
  * transaction has committed, so a counter that cannot be written is logged and
  * lost, never failing the takeover; and outside the save lock, as
- * `progressStore.ts` asks. Each outpost counts once per event, whoever held it
+ * `progressStore.ts` asks. The takeover that reaches a run's goal also
+ * records its clear (`monsterMadnessClears.ts`); a load after the run's
+ * claims close records one this missed. Each outpost counts once per event, whoever held it
  * (`addTakeover`), so trading one back and forth scores once.
  *
  * What a takeover scores, as upstream's Monster Madness had it
@@ -114,7 +117,12 @@ export const countTakeover = async (
     if (lockedReason(event, player) !== null) continue;
     try {
       const total = await store.addTakeover(em, userid, event.id, String(baseid), points);
-      if (total !== null) scores.push({ event: event.id, points, total });
+      if (total !== null) {
+        scores.push({ event: event.id, points, total });
+        // Reaching the goal clears the run at once: its prize waits for the
+        // pick on the Events page (`monsterMadnessClears.ts`).
+        await clearReachedTiers(em, store, userid, event, total, now);
+      }
     } catch (error) {
       logger.error("Could not count a takeover for {userid} in {eventId}: {error}", {
         event: "event-takeover-count-failed",

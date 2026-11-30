@@ -131,7 +131,7 @@ const CLASS_MEMBERS: Readonly<Record<BuildingClass, readonly number[]>> = {
   ],
   mushroom: [7],
   wall: [17, 18],
-  tower: [20, 21, 22, 23, 25, 115, 118, 128, 129, 130, 132, 136, 137, 138],
+  tower: [20, 21, 22, 23, 25, 115, 118, 128, 129, 130, 132, 136, 137, 138, 151],
   trap: [24, 117],
   enemy: [27, 127],
   taunt: [52],
@@ -251,6 +251,7 @@ const FOOTPRINTS: Readonly<Record<number, Footprint>> = {
   139: { w: 130, h: 130 },
   140: { w: 130, h: 130 },
   150: { w: 100, h: 100 },
+  151: { w: 70, h: 70 },
 };
 
 /** The 40 x 40 `DEFAULT_FOOTPRINT` of `server/src/game-data/buildingFootprints.ts`. */
