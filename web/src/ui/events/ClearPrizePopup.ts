@@ -228,7 +228,7 @@ export const openClearPick = (options: ClearPickOptions): Popup => {
     if (fromType !== null) jump.append(cannonArt(fromType, "clear-pick__art clear-pick__art--from"), el("span", "clear-pick__arrow", "→"));
     jump.append(cannonArt(offer.nextType!, "clear-pick__art"));
     const cannonWords = el("div", "clear-pick__words");
-    cannonWords.append(el("strong", "clear-pick__name", offer.nextName!), el("span", "clear-pick__tag", cannonTag(offer)));
+    cannonWords.append(el("strong", "clear-pick__name", shortName(offer.nextName!)), el("span", "clear-pick__tag", cannonTag(offer)));
     cannon.append(jump, cannonWords, take(offer.placed ? "Upgrade" : "Unlock", "cannon"));
     const crystal = el("div", "clear-pick__row clear-pick__row--crystal");
     const crystalWords = el("div", "clear-pick__words");

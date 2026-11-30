@@ -148,11 +148,17 @@
   padding: var(--space-3);
 }
 
+/* The card's button keeps its size and sits at the card's foot, level with its twin's. */
 .clear-pick__card .clear-pick__take {
+  flex: none;
   width: 100%;
   max-width: none;
   min-height: 44px;
-  margin-top: var(--space-2);
+  margin-top: auto;
+}
+
+.clear-pick__card .clear-pick__tag {
+  margin-bottom: var(--space-2);
 }
 
 .clear-pick__card--solo {
@@ -275,6 +281,14 @@
   flex: none;
   min-width: 104px;
   min-height: 44px;
+}
+
+.clear-pick__row .clear-pick__name {
+  font-size: var(--text-md);
+}
+
+.clear-pick__row .clear-pick__tag {
+  white-space: nowrap;
 }
 
 /* ── The Events page's strip: a prize waiting ── */
