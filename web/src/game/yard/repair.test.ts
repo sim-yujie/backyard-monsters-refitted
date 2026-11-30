@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BaseLoadResponse, BuildingData } from "@/api/types";
-import { maxHp } from "@/game/combat/rules";
+import { maxHp, toCombatYard } from "@/game/combat/rules";
 import { timeCost } from "./buildingCosts";
 import {
   canFinishFree,
@@ -70,6 +70,36 @@ describe("damageOf", () => {
   it("is null at full health", () => {
     expect(damageOf(building(1, 1), saveOf([]), "main")).toBeNull();
     expect(damageOf(building(1, 1, { hp: 500 }), saveOf([]), "main")).toBeNull();
+  });
+});
+
+describe("damageOf reads the level the battle reads (bug #79)", () => {
+  // A Starter Kit building attacked while still under its build: the battle
+  // counts it at its kit level, so repair must too, or Repair never shows.
+  const shapes: [string, Partial<BuildingData>][] = [
+    ["kit building under its build", { l: 5, prefab: 5, cB: 9000, cL: 9000 } as Partial<BuildingData>],
+    ["plain build", { cB: 600, cL: 600 } as Partial<BuildingData>],
+    ["upgrade", { l: 3, cU: 600 }],
+    ["idle", { l: 4 }],
+    ["idle, level 1 left out", {}],
+  ];
+  for (const kind of ["outpost", "main"] as const) {
+    for (const [name, extra] of shapes) {
+      it(`${kind}: ${name}`, () => {
+        const one = building(2, 21, extra);
+        const combat = toCombatYard({ kind, buildingdata: { "2": one } as never }).buildings[0]!;
+        expect(damageOf(one, saveOf([], { "2": 1 }), kind)?.max).toBe(combat.maxHp);
+      });
+    }
+  }
+
+  it("offers Repair on a kit building hit to above level 1's full health", () => {
+    const kitMax = maxHp(21, 5, "outpost");
+    const health = Math.floor((maxHp(21, 1, "outpost") + kitMax) / 2);
+    const one = building(2, 21, { l: 5, prefab: 5, cB: 9000, cL: 9000 } as Partial<BuildingData>);
+    const save = { ...saveOf([one], { "2": health }), type: "outpost" };
+    expect(damagedAt(save, T0).map((damage) => [damage.id, damage.max])).toEqual([[2, kitMax]]);
+    expect(repairOffer(2, save, 0, T0)).not.toBeNull();
   });
 });
 
