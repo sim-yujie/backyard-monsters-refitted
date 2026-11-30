@@ -138,6 +138,13 @@ export const SKIP_FRAME_BUDGET_MS = 12;
  */
 export const CATCH_UP_SLICE_TICKS = 40;
 
+/**
+ * A single hand-over of at least this much real time is a gap, not a frame:
+ * the tab was hidden or frozen. The session reports itself catching up
+ * ({@link AttackSession.catchingUp}) until it has run it.
+ */
+export const CATCH_UP_GAP_SECONDS = 1;
+
 /** A fling before the session stamps its tick and radius. */
 export interface FlingInput {
   /** Drop centre, yard units — the same space as `buildingdata.X/Y`. */
@@ -503,6 +510,8 @@ export class AttackSession {
   private speed_: AttackSpeed = 1;
   /** Fractional target tick; the battle runs to its floor. */
   private targetTick = 0;
+  /** Handed a gap of {@link CATCH_UP_GAP_SECONDS} or more that is not yet run ({@link catchingUp}). */
+  private catchingUp_ = false;
   private readonly events: FlingEvent[] = [];
   private flung: Record<string, number> = {};
   /** Champion types flung so far this attack. */
@@ -673,9 +682,15 @@ export class AttackSession {
       return;
     }
     this.targetTick += Math.max(0, deltaSeconds) * TICKS_PER_SECOND * this.speed_;
-    if (this.script) this.runToTarget(battle);
+    if (deltaSeconds >= CATCH_UP_GAP_SECONDS) this.catchingUp_ = true;
+    // A replay runs each frame's delta whole, as it always has; a raid's
+    // playback is driven by the wall clock (`battleWallClock.ts`) and so is
+    // budgeted like a fought battle: a tab hidden for minutes hands it the
+    // lot on its return (owner, 30 Nov 2026).
+    if (this.script && !(this.raid && Number.isFinite(budgetMs))) this.runToTarget(battle);
     else this.catchUp(battle, budgetMs);
 
+    if (this.catchingUp_ && this.owedTicks <= CATCH_UP_SLICE_TICKS) this.catchingUp_ = false;
     if (this.phase !== "running") return;
     const quarter = Math.floor((battle.tick / TICKS_PER_SECOND) * 4);
     if (quarter !== this.lastNotifiedQuarter) {
@@ -693,7 +708,11 @@ export class AttackSession {
   private runToTarget(battle: Battle): void {
     // Sixty frames of 1/60 s sum to 79.999…, not 80; the nudge keeps a whole
     // second of frames worth a whole second of ticks.
-    const target = Math.floor(this.targetTick + 1e-6);
+    this.runScriptTo(battle, Math.floor(this.targetTick + 1e-6));
+  }
+
+  /** {@link runToTarget} to a given tick: the script's events due by then, the battle, the end. */
+  private runScriptTo(battle: Battle, target: number): void {
     this.playScriptTo(battle, target);
     if (this.phase !== "running") return;
     battle.runTo(
@@ -710,16 +729,48 @@ export class AttackSession {
    * the next call carries on, as Flash's banked loops did (`GLOBAL.as:1229-1238`).
    * A scene that drives the clock from the wall can so hand it a long gap — a
    * tab that was hidden — without freezing the page.
+   *
+   * A raid's playback goes the same way, each slice through the script
+   * ({@link runScriptTo}): its waves still go in at their own ticks and it
+   * still stops where the server's fight did, so slicing changes when the
+   * battle is computed, never what it is.
    */
   private catchUp(battle: Battle, budgetMs: number): void {
     const target = Math.floor(this.targetTick + 1e-6);
     const until = this.now() + budgetMs;
     while (this.phase === "running" && battle.tick < target) {
       const from = battle.tick;
-      battle.runTo(Math.min(target, from + CATCH_UP_SLICE_TICKS));
-      this.checkEnd(battle);
+      const to = Math.min(target, from + CATCH_UP_SLICE_TICKS);
+      if (this.script) {
+        this.runScriptTo(battle, to);
+      } else {
+        battle.runTo(to);
+        this.checkEnd(battle);
+      }
       if (battle.tick <= from || this.now() >= until) break;
     }
+  }
+
+  /**
+   * How many ticks the battle is behind the time it has been handed: what a
+   * budget left for the next calls ({@link catchUp}). 0 once caught up, and
+   * whenever the battle is not running.
+   */
+  get owedTicks(): number {
+    const battle = this.battle_;
+    if (this.phase !== "running" || !battle) return 0;
+    return Math.max(0, Math.floor(this.targetTick + 1e-6) - battle.tick);
+  }
+
+  /**
+   * Whether the session is still running a gap it was handed at once (at
+   * least {@link CATCH_UP_GAP_SECONDS}: a tab back from hidden or frozen),
+   * a budget at a time. A raid's battle layer draws nothing meanwhile
+   * (`AttackBattleLayer.raidCatchingUp`). False once within a slice of the
+   * wall clock, and whenever the battle is not running.
+   */
+  get catchingUp(): boolean {
+    return this.catchingUp_ && this.phase === "running";
   }
 
   /**

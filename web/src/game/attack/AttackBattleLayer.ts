@@ -18,6 +18,7 @@ import {
   BOMBS,
   SPLIT_COPY_SCALE,
   TICKS_PER_SECOND,
+  VISUAL_MEMORY_TICKS,
   battleDefence,
   isSpurtzCannon,
   parseDefenderForces,
@@ -248,6 +249,13 @@ const CREEP_Z_OFFSET = 4;
 
 /** Ticks a death splat takes to fade: 400 ms at 1x. */
 export const SPLAT_TICKS = 32;
+
+/**
+ * The longest a raid's playback draws nothing while it catches up a gap (a
+ * frozen tab, `AttackBattleLayer.raidCatchingUp`), in wall-clock ms; after it
+ * the picture follows the catch-up as it goes.
+ */
+export const RAID_QUIET_MAX_MS = 3_000;
 
 /** The walking hop of a single-pose creep, in px, and its period in ticks. */
 const HOP_HEIGHT = 2;
@@ -1034,6 +1042,11 @@ export class AttackBattleLayer {
   private smokePrimed = false;
 
   private lastEventTick = 0;
+  /**
+   * When a raid's playback began catching up a gap undrawn (a frozen tab,
+   * {@link raidCatchingUp}), wall-clock ms; null when it is not.
+   */
+  private raidQuietSince: number | null = null;
   /** The tick and wall-clock time the layer first saw the attack over, for the rain after it (#148). */
   private endedAt: { tick: number; ms: number } | null = null;
   private readonly now: () => number;
@@ -1310,6 +1323,7 @@ export class AttackBattleLayer {
     // then only the yard as it was left: none of what happened on the way.
     if (this.session.skipping) return;
     if (this.session.skipped && !this.settled) this.restAfterSkip(battle);
+    if (this.session.raiding && !this.settled && this.raidCatchingUp(battle)) return;
     // A hit-stop holds the picture still; the battle runs on, and the next
     // frame after it catches up with everything it did meanwhile.
     if (this.now() < this.holdUntil) return;
@@ -1469,6 +1483,83 @@ export class AttackBattleLayer {
    * and the battle is put to rest ({@link settle}), with each building at the
    * engine's own health. Nobody walks off: the yard is shown as it was left.
    */
+  /**
+   * A raid's playback back from a hidden tab (owner, 30 Nov 2026): the
+   * battle ran on without a frame (`battleWallClock.ts`), so the layer last
+   * drew it seconds or minutes ago, and the engine has let go of all but the
+   * last {@link VISUAL_MEMORY_TICKS} of what happened meanwhile. Replayed,
+   * that tail would come as one burst of shots, numbers and sounds, and the
+   * raiders that died unseen would get up and walk off (`settleGone` takes a
+   * creep gone with no death read for one that left alive).
+   *
+   * So while the session is still running a gap it was handed at once (a
+   * frozen tab, `AttackSession.catchingUp`) the layer draws nothing, for at
+   * most {@link RAID_QUIET_MAX_MS}; and whenever more than that many ticks
+   * went undrawn it picks the battle up as it stands ({@link pickUpRaid}),
+   * or, if the raid ended meanwhile, shows it at rest as a skip to its end
+   * does. A frame-by-frame raid never comes near either.
+   *
+   * Returns whether this frame draws nothing.
+   */
+  private raidCatchingUp(battle: Battle): boolean {
+    if (this.session.catchingUp) {
+      this.raidQuietSince ??= this.now();
+      if (this.now() - this.raidQuietSince < RAID_QUIET_MAX_MS) return true;
+    } else {
+      this.raidQuietSince = null;
+    }
+    if (battle.tick - this.lastEventTick <= VISUAL_MEMORY_TICKS) return false;
+    if (this.session.ended) {
+      // No puff, blast or trap going off for what nobody saw.
+      this.quietTraps(battle);
+      this.smokePrimed = false;
+      this.restAfterSkip(battle);
+    } else {
+      this.pickUpRaid(battle);
+    }
+    return false;
+  }
+
+  /**
+   * Picks a raid's battle up where it now stands, with nothing of the way
+   * there played: the raiders the engine no longer has go without a splat or
+   * a walk, the rest are drawn where they are now, shots in the air and held
+   * damage go, every event so far counts as seen, and the buildings take
+   * their health as it is now without a puff or a sound for a fall nobody saw.
+   */
+  private pickUpRaid(battle: Battle): void {
+    const live = new Map(battle.creeps().map((creep) => [creep.id, creep] as const));
+    for (const [id, view] of this.views) {
+      const creep = live.get(id);
+      // Health it got back unseen is no heal to show.
+      if (creep) {
+        view.lastHp = creep.hp;
+        continue;
+      }
+      this.views.delete(id);
+      this.release(view);
+    }
+    for (const leaver of this.leavers.values()) this.release(leaver.view);
+    this.leavers.clear();
+    for (const view of this.felled.values()) this.release(view);
+    this.felled.clear();
+    this.died.clear();
+    this.ledger.clear();
+    this.heldBuildingHp.clear();
+    this.lastJump.clear();
+    this.fx.dropProjectiles();
+    this.eventsSeen = this.session.flingLog().events.length;
+    this.lastEventTick = battle.tick;
+    this.quietTraps(battle);
+    this.smokePrimed = false;
+    this.damageDirty = true;
+  }
+
+  /** The traps that went off unseen, shown gone off without a blast or a sound ({@link revealTraps}). */
+  private quietTraps(battle: Battle): void {
+    this.revealTraps(battle.state().firedTraps, battle.tick, true);
+  }
+
   private restAfterSkip(battle: Battle): void {
     this.eventsSeen = this.session.flingLog().events.length;
     this.lastEventTick = battle.tick;
@@ -3599,7 +3690,12 @@ export class AttackBattleLayer {
    * ring goes with it; the Modern look draws the trap explosion instead
    * (`BlastFx.trap`, a sample for the owner, beta 6) with Flash's trap sound.
    */
-  private revealTraps(fired: readonly number[], tick: number): void {
+  /**
+   * Shows the traps the engine says fired. `quiet`: ones that went off
+   * unseen (a raid picked up after a hidden tab, {@link pickUpRaid}) show
+   * only gone off and scorched, with no sound, blast or ring.
+   */
+  private revealTraps(fired: readonly number[], tick: number, quiet = false): void {
     for (const id of this.traps.sync(fired)) {
       this.host.setConcealed(id, false);
       const building = this.yard.buildings.find((candidate) => candidate.id === id);
@@ -3607,12 +3703,13 @@ export class AttackBattleLayer {
       // `EFFECTS.Scorch(_mc.x, _mc.y + 5)`: just below the origin.
       const at = { x: building.worldX, y: building.worldY + 5 };
       // Flash's trap sound, in both looks; the Modern look's Heavy Trap adds a building's fall (owner's sample).
-      this.sounds.onTrap(this.juice !== "off" && building.type === HEAVY_TRAP);
+      if (!quiet) this.sounds.onTrap(this.juice !== "off" && building.type === HEAVY_TRAP);
       const scorch = new Graphics();
       scorch.ellipse(0, 0, 26, 13).fill({ color: SCORCH_COLOUR, alpha: 0.55 });
       scorch.position.set(at.x, at.y);
       this.effects.addChild(scorch);
       this.scorches.push(scorch);
+      if (quiet) continue;
       // Modern: the trap explosion (a sample for the owner, beta 6), its fireball as big as the blast; the
       // blast is a circle round the footprint's middle, on screen root two times its radius across.
       const blast = trapStats(building.type)?.size;

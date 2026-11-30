@@ -25,7 +25,12 @@ import {
 } from "@/game/attack/AttackSession";
 import { consumeAttackTarget, fromInfernoYard, type AttackTarget } from "@/game/attack/attackTarget";
 import { targetLabel } from "@/game/attack/attackSave";
-import { BattleWallClock } from "@/game/attack/battleWallClock";
+import {
+  BattleWallClock,
+  FRAME_BUDGET_MS,
+  QUIET_FRAME_BUDGET_MS,
+  drivenByWallClock,
+} from "@/game/attack/battleWallClock";
 import { baiterTarget, consumeBaiterRun, setBaiterRun, type BaiterRun } from "@/game/baiter/baiterSession";
 import { friendTarget, friendTitle, testerRunOf } from "@/game/baiter/friendTest";
 import { baiterRefusalOf, baiterTestsApi, BAITER_REFUSAL_TEXT } from "@/api/baiterTests";
@@ -451,11 +456,13 @@ export class AttackScene implements Scene {
     this.minimap?.draw();
 
     // The clock runs in battle time; the session rate-limits what listeners hear.
-    // A battle the player fights is owed the wall time since it last ran, so
-    // it neither pauses in a hidden tab nor crawls on slow frames
-    // (`battleWallClock.ts`); a playback goes at the frames' pace.
+    // A battle the player fights, and a raid's playback, is owed the wall
+    // time since it last ran, so it neither pauses in a hidden tab nor crawls
+    // on slow frames (`battleWallClock.ts`); a replay goes at the frames' pace.
     const session = this.session;
-    if (session && !session.playback && this.wallClock) this.wallClock.frame();
+    // A raid catching up a gap draws nothing meanwhile, so its frames run it longer.
+    if (session && drivenByWallClock(session) && this.wallClock)
+      this.wallClock.frame(session.raiding && session.catchingUp ? QUIET_FRAME_BUDGET_MS : FRAME_BUDGET_MS);
     else session?.advance(deltaSeconds);
     // Every frame, so the caged champion hands over to the battle layer on
     // the frame it comes out, rather than at the strip's slower beat.
@@ -579,9 +586,9 @@ export class AttackScene implements Scene {
     this.mountPlugins(session, target, yard, context);
     session.start();
 
-    // Runs the battle while frames are stopped (a hidden tab); idle on a playback.
+    // Runs the battle while frames are stopped (a hidden tab); idle on a replay.
     const wallClock = new BattleWallClock((seconds, budgetMs) => {
-      if (!session.playback) session.advance(seconds, budgetMs);
+      if (drivenByWallClock(session)) session.advance(seconds, budgetMs);
     });
     wallClock.start();
     this.wallClock = wallClock;
