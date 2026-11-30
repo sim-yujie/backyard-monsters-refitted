@@ -155,6 +155,7 @@ export const createBaiterPlugin = (
       }).mount(mounts.dock);
       // A phone's dock is a sheet, closed while the fight is watched: open it
       // so the way on is in sight (on a wider screen the dock is a column).
+      mounts.dock.classList.add("arena-fight--over");
       mounts.dockTabs.show("army");
       return;
     }
@@ -284,7 +285,7 @@ export const createBaiterPlugin = (
     unsubscribe();
     if (waiting !== null) window.clearTimeout(waiting);
     if (arenaStop !== null) window.clearTimeout(arenaStop);
-    mounts.dock.classList.remove("arena-fight", "arena-fight--started");
+    mounts.dock.classList.remove("arena-fight", "arena-fight--started", "arena-fight--over");
     dock.destroy();
     report?.close();
     arenaEnd?.destroy();

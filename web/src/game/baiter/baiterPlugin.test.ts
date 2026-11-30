@@ -370,6 +370,8 @@ describe("a Baiter test", () => {
       expect(fetchSpy).not.toHaveBeenCalled();
       const bar = dock.querySelector<HTMLElement>(".arena-end")!;
       expect(dock.firstElementChild).toBe(bar);
+      // The army panel, empty now, makes way for it (arena.css).
+      expect(dock.classList.contains("arena-fight--over")).toBe(true);
       const buttons = [...bar.querySelectorAll<HTMLButtonElement>("button")];
       expect(buttons.map((one) => one.textContent)).toEqual(["Fight again", "Change fighters", "Back to yard"]);
       buttons[0]!.click();

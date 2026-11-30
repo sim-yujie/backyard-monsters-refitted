@@ -201,7 +201,15 @@
   color: var(--colour-text-muted);
 }
 
+/* Start fight always in reach (neon, round 2): the foot stays at the bottom
+   of the tab while the picks scroll under it on a short screen. */
 .arena__foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding-bottom: var(--space-2);
+  background: var(--skin-fill, var(--colour-surface-base));
+  box-shadow: 0 -10px 12px -10px rgb(0 0 0 / 55%);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -275,11 +283,17 @@
   display: none;
 }
 
+/* Over: only the way on and the line under it; the army panel has nothing left to offer. */
+.arena-fight--over .attack-army {
+  display: none;
+}
+
 /* Five tabs on a phone (the four and Arena): smaller words, so each fits its plate. */
 @media (max-width: 620px) {
   .baiter__tabs--arena > .baiter__tab {
-    padding: 0 6px;
+    padding: 0 4px;
     font-size: 9px;
+    text-align: center;
   }
 }
 
