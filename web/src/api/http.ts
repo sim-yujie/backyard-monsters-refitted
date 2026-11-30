@@ -147,6 +147,28 @@ export const isSignedOutRefusal = (error: unknown): error is ApiError => {
   return reason === "signedOut" || (reason === undefined && SIGNED_OUT_WORDS.test(error.message));
 };
 
+/**
+ * The away screen's quiet (owner, 30 Nov 2026: "not query if the away screen
+ * is up"). While any hold is on, every request is answered here, without
+ * going out, as if the server could not be reached; the timers that ask on
+ * their own are paused as well (`App.ts`). Reconnect reloads the page.
+ */
+let holds = 0;
+
+/** Holds every request back; returns the release (a second call does nothing). */
+export const holdRequests = (): (() => void) => {
+  holds += 1;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    holds -= 1;
+  };
+};
+
+/** Whether requests are held back now ({@link holdRequests}). */
+export const requestsHeld = (): boolean => holds > 0;
+
 type AnswerListener = (envelope: ApiEnvelope) => void;
 const answerListeners = new Set<AnswerListener>();
 
@@ -331,6 +353,9 @@ export const send = async <T extends ApiEnvelope>(
 
   const search = options.query ? encodeForm(options.query) : "";
   const url = `${apiUrl(path)}${search ? `?${search}` : ""}`;
+  // The away screen: nothing goes out until Reconnect (patch 9.4).
+  if (holds > 0) throw new NetworkError(NO_REACH_TEXT, new Error("requests held: away screen"), url);
+
   const token = options.token === undefined ? authToken : options.token;
   const signInRoute = SIGN_IN_PATHS.has(path);
 

@@ -1,5 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, NO_REACH_TEXT, NetworkError, SERVER_TROUBLE_TEXT, post, postJson, send, setAuthToken } from "./http";
+import {
+  ApiError,
+  NO_REACH_TEXT,
+  NetworkError,
+  SERVER_TROUBLE_TEXT,
+  holdRequests,
+  onRefusal,
+  post,
+  postJson,
+  requestsHeld,
+  send,
+  setAuthToken,
+} from "./http";
 
 /** The request `send` handed to fetch, flattened to what the assertions need. */
 interface Captured {
@@ -180,5 +192,37 @@ describe("a failed answer's words (beta 9)", () => {
     expect(error.message).toBe(NO_REACH_TEXT);
     expect(error.message).not.toMatch(/http|worldmapv2/);
     expect(error.url).toContain("/worldmapv2/autoattack");
+  });
+});
+
+describe("the away screen's hold (patch 9.4)", () => {
+  it("sends nothing while held, and refuses as unreachable without telling the refusal listeners", async () => {
+    const refused = vi.fn();
+    const stopListening = onRefusal(refused);
+    const release = holdRequests();
+    try {
+      expect(requestsHeld()).toBe(true);
+      const answer = send("GET", "/api/:apiVersion/maintenance");
+      await expect(answer).rejects.toBeInstanceOf(NetworkError);
+      await expect(post("/api/:apiVersion/bm/presence", {})).rejects.toThrow(NO_REACH_TEXT);
+      expect(captured).toHaveLength(0);
+      expect(refused).not.toHaveBeenCalled();
+    } finally {
+      release();
+      stopListening();
+    }
+  });
+
+  it("sends again once every hold is released, and a second release does nothing", async () => {
+    const first = holdRequests();
+    const second = holdRequests();
+    first();
+    first();
+    expect(requestsHeld()).toBe(true);
+    await expect(send("GET", "/api/:apiVersion/maintenance")).rejects.toBeInstanceOf(NetworkError);
+    second();
+    expect(requestsHeld()).toBe(false);
+    await send("GET", "/api/:apiVersion/maintenance");
+    expect(captured).toHaveLength(1);
   });
 });

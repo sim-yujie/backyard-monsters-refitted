@@ -78,12 +78,39 @@ export class MaintenanceWatch {
       }),
       this.deps.onRefusal((error) => this.refused(error)),
     );
-    const set = this.deps.setInterval ?? ((fn: () => void, ms: number) => setInterval(fn, ms));
-    this.ticker = set(() => this.tick(), TICK_MS);
+    this.startTicker();
   }
 
   stop(): void {
     for (const stop of this.stops.splice(0)) stop();
+    this.stopTicker();
+  }
+
+  /**
+   * The away screen (patch 9.4): no clock and no asking until {@link resume}.
+   * Chat is closed there too, so nothing reaches the game about maintenance.
+   */
+  pause(): void {
+    this.stopTicker();
+    this.notice = null;
+    this.deps.banner.hide();
+  }
+
+  /** Back from the away screen: asks the server first, then the clock runs again. */
+  resume(): void {
+    if (this.ticker !== null) return;
+    this.wasSignedIn = false;
+    this.startTicker();
+    this.tick();
+  }
+
+  private startTicker(): void {
+    if (this.ticker !== null) return;
+    const set = this.deps.setInterval ?? ((fn: () => void, ms: number) => setInterval(fn, ms));
+    this.ticker = set(() => this.tick(), TICK_MS);
+  }
+
+  private stopTicker(): void {
     const clear = this.deps.clearInterval ?? ((handle: unknown) => clearInterval(handle as number));
     if (this.ticker !== null) clear(this.ticker);
     this.ticker = null;
