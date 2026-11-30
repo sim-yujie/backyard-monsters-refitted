@@ -258,3 +258,75 @@ describe("ProgramWarmer: the painted look's programs, each compiled once in the 
     expect(linkedBefore).toEqual([0, 1]);
   });
 });
+
+/**
+ * Patch 9.3 (bug report 72 follow-up): a WebGL context lost and restored between two asks. Its old
+ * programs and fences read null for ever (WebGL: another context's object), never "done", and the
+ * compile, and the map's "Preparing map" card with it, waited for good.
+ */
+describe("a context lost and restored at once, mid-compile (patch 9.3)", () => {
+  /** A context that is lost and back again after the first ask: old objects read null. */
+  const restoredGl = ({ parallel }: { parallel: boolean }) => {
+    const gl = fakeGl({ parallel, fences: !parallel, polls: 1_000 });
+    const listeners: (() => void)[] = [];
+    const canvas = { addEventListener: (type: string, run: () => void) => type === "webglcontextlost" && listeners.push(run) };
+    let restored = false;
+    const restore = (): void => {
+      restored = true;
+      for (const run of listeners) run();
+    };
+    const realStatus = gl.getProgramParameter.getMockImplementation()!;
+    gl.getProgramParameter.mockImplementation((program, name) => (restored ? null : realStatus(program, name)));
+    if (!parallel) {
+      const realSync = (gl as unknown as { getSyncParameter: ReturnType<typeof vi.fn> }).getSyncParameter;
+      const signalled = realSync.getMockImplementation()!;
+      realSync.mockImplementation((fence: object) => (restored ? null : signalled(fence)));
+    }
+    return { gl: Object.assign(gl, { canvas }), restore };
+  };
+
+  for (const parallel of [true, false]) {
+    const how = parallel ? "in the background (Chrome, Edge)" : "one at a time (Firefox, the live tablet)";
+    it(`ends the compile as failed instead of waiting for ever, ${how}`, async () => {
+      const { gl, restore } = restoredGl({ parallel });
+      let waits = 0;
+      const wait = async (): Promise<void> => {
+        waits += 1;
+        if (waits === 2) restore();
+        if (waits > 50) throw new Error("still waiting");
+      };
+      expect(await warmPrograms(gl as unknown as WebGL2RenderingContext, [source], wait)).toEqual([false]);
+      expect(waits).toBeLessThan(5);
+    });
+  }
+
+  it("the warmer counts that program as failed (the card stops waiting), and compiles it again once asked", async () => {
+    const { gl, restore } = restoredGl({ parallel: true });
+    let waits = 0;
+    let lostOnce = false;
+    const warmer = new ProgramWarmer(gl as unknown as WebGL2RenderingContext, async () => {
+      waits += 1;
+      if (waits === 2 && !lostOnce) {
+        lostOnce = true;
+        restore();
+      }
+      if (waits > 50) throw new Error("still waiting");
+    });
+    expect(await warmer.warm(source)).toBe(false);
+    expect(warmer.failed(source)).toBe(true);
+    expect(warmer.compiling(source)).toBe(false);
+    // The context is back and answers again: a later open asks, and it compiles afresh.
+    gl.getProgramParameter.mockImplementation((_program, name) => (name === COMPLETION_STATUS_KHR || name === LINK_STATUS ? true : null));
+    expect(await warmer.warm(source)).toBe(true);
+    expect(warmer.ready(source)).toBe(true);
+    expect(gl.linkProgram).toHaveBeenCalledTimes(2);
+  });
+
+  it("a program that really failed to link is still never tried again", async () => {
+    const gl = fakeGl({ polls: 1, links: [false] });
+    const warmer = new ProgramWarmer(gl as unknown as WebGL2RenderingContext, vi.fn(async () => {}));
+    expect(await warmer.warm(source)).toBe(false);
+    expect(await warmer.warm(source)).toBe(false);
+    expect(gl.linkProgram).toHaveBeenCalledTimes(1);
+  });
+});

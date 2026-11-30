@@ -3916,8 +3916,9 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     equipChampion(creep, power, at, undefined, lootAura);
     if (habits?.hv !== undefined && hasHabits(id)) {
       // Its Mode's instincts plus that Mode's habits, as the log froze them
-      // (champion modes round 2, `habits.ts`); the old brain is not read.
-      const mind = habitMind(id, stance, habits.h);
+      // (champion modes round 2, `habits.ts`), by the row of the log's `hv`;
+      // the old brain is not read.
+      const mind = habitMind(id, stance, habits.h, habits.hv);
       creep.weights = mind.weights;
       creep.instinctWeights = mind.instinct;
       creep.habitsOn = mind.habits;

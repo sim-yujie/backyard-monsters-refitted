@@ -25,6 +25,13 @@ import {
   type SizeOf,
 } from "@/game/maproom/transferPlan";
 import { formatAmount } from "@/ui/format";
+import {
+  holdPress,
+  speedUpInterval,
+  speedUpNext,
+  speedUpSize,
+  SPEEDUP_DELAY_MS,
+} from "@/ui/holdPress";
 import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { Panel } from "@/ui/Panel";
 import "@/ui/styles/transfer.css";
@@ -127,6 +134,8 @@ const PLATE_WIDTH = 98;
 const RESULT_MS = 2_600;
 /** Press and hold on a touch screen to see a yard's army. */
 const HOLD_MS = 420;
+/** Pixels a finger may drift on − or + before the first repeat and still be a press, not a swipe. */
+const STEP_SLOP_PX = 12;
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text?: string): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tag);
@@ -222,6 +231,13 @@ export class TransferMode {
   private holdTimer: ReturnType<typeof setTimeout> | null = null;
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
   private held = false;
+  /**
+   * The open stepper's − and +. Every step redraws the tray, so these two are
+   * kept and put back each time: a held button stays the one under the
+   * finger, and its hold (and keyboard focus) lives on. Dropped, with any
+   * hold in progress, when the stepper closes or move mode ends.
+   */
+  private stepper: { id: string; less: HTMLButtonElement; more: HTMLButtonElement; drop: () => void } | null = null;
   private busy = false;
   /** What the last move did, shown on the plates until move mode ends. */
   private result: { add: MovePlan["add"]; sub: MovePlan["sub"]; total: number } | null = null;
@@ -316,6 +332,7 @@ export class TransferMode {
     const was = this.state !== null;
     this.state = null;
     this.stepping = null;
+    this.dropStepper();
     this.peek = null;
     this.busy = false;
     this.result = null;
@@ -475,6 +492,8 @@ export class TransferMode {
       ]);
     }
     this.renderTray();
+    // The stepper closed (✓, another chip, All, a tick, Go): its hold ends with it.
+    if (this.stepper && !this.stepper.less.isConnected) this.dropStepper();
     this.renderPlates(true);
     if (this.peek) this.renderPeek();
   }
@@ -814,6 +833,10 @@ export class TransferMode {
     const out = state.mode === "out";
     const sizeOf = this.options.sizeOf;
 
+    // − or + has the keyboard: it is moved into the new chip below, which drops focus; put it back after.
+    const active = document.activeElement;
+    const focused = [this.stepper?.less, this.stepper?.more].find((node) => node !== undefined && node === active) ?? null;
+
     // Keep the chips' scroll where it was.
     const oldStrip = tray.body.querySelector<HTMLElement>(".xfer-chips");
     const scrollLeft = oldStrip?.scrollLeft ?? 0;
@@ -886,6 +909,7 @@ export class TransferMode {
     const rowB = el("div", "xfer-tray__row xfer-tray__row--act");
     rowB.append(status, go);
     tray.setContent(rowA, rowB);
+    if (focused?.isConnected && !focused.disabled) focused.focus({ preventScroll: true });
     chips.scrollLeft = scrollLeft;
     // A stepper just opened: bring all of it into sight.
     const open = this.revealStep ? chips.querySelector<HTMLElement>(".xfer-chip.is-stepping") : null;
@@ -944,18 +968,14 @@ export class TransferMode {
       const face = el("span", "xfer-chip__face");
       face.title = name;
       face.append(portrait(id, "xfer-chip__pic"));
-      const less = button("xfer-step", `Fewer ${name}`);
-      less.textContent = "−";
+      const { less, more } = this.stepperFor(id, name);
       less.disabled = now <= 0;
-      less.addEventListener("click", () => set(now - 1));
       const value = el("output", "xfer-step__n");
       value.append(el("b", "", formatAmount(now)), el("small", "", `/${formatAmount(most)}`));
-      const more = button("xfer-step", `More ${name}`);
-      more.textContent = "+";
       more.disabled = now >= cap;
       // Stopped by the room, not by the count: say so.
       if (now >= cap && cap < most) more.title = MOVE_TEXT.full;
-      more.addEventListener("click", () => set(now + 1));
+      else more.removeAttribute("title");
       const max = button("xfer-step xfer-step--max", `As many ${name} as fit`);
       max.textContent = MOVE_TEXT.max;
       max.disabled = now >= cap;
@@ -992,6 +1012,64 @@ export class TransferMode {
     return chip;
   }
 
+  /**
+   * The − and + of the stepper open on `id`, made once and kept across
+   * redraws. A tap steps one; held, they repeat and speed up (owner, 29 Nov
+   * 2026, "Speeds up": ones, then tens, then hundreds; see `speedUpSize`).
+   */
+  private stepperFor(id: string, name: string): { less: HTMLButtonElement; more: HTMLButtonElement } {
+    if (this.stepper?.id === id) return this.stepper;
+    this.dropStepper();
+    const make = (dir: 1 | -1, label: string, text: string) => {
+      const node = button("xfer-step xfer-step--hold", label);
+      node.textContent = text;
+      node.dataset["step"] = dir > 0 ? "more" : "less";
+      // Nothing on the press: a tap steps on release, a hold after the delay,
+      // and a swipe across the button steps nothing.
+      const drop = holdPress(
+        node,
+        { step: (heldMs) => this.holdStep(id, dir, heldMs), end: () => undefined },
+        { stepOnPress: false, delayMs: SPEEDUP_DELAY_MS, interval: speedUpInterval, slopPx: STEP_SLOP_PX },
+      );
+      return { node, drop };
+    };
+    const less = make(-1, `Fewer ${name}`, "−");
+    const more = make(1, `More ${name}`, "+");
+    this.stepper = {
+      id,
+      less: less.node,
+      more: more.node,
+      drop: () => {
+        less.drop();
+        more.drop();
+      },
+    };
+    return this.stepper;
+  }
+
+  private dropStepper(): void {
+    const stepper = this.stepper;
+    this.stepper = null;
+    stepper?.drop();
+  }
+
+  /**
+   * One step of − or + on `id`, read from the latest counts (not the ones
+   * drawn when the button was pressed). False when it can go no further: 0
+   * going down, the most that fits going up, or the stepper has closed.
+   */
+  private holdStep(id: string, dir: 1 | -1, heldMs: number): boolean {
+    const state = this.state;
+    const current = this.plan();
+    if (!state || !current || this.stepping !== id || this.busy || this.result) return false;
+    const now = Math.min(state.picks[id] ?? 0, current.held(id));
+    const cap = maxFor(id, state.picks, current.held, current.room, this.options.sizeOf);
+    if (dir > 0 ? now >= cap : now <= 0) return false;
+    const next = Math.min(cap, Math.max(0, speedUpNext(now, dir, speedUpSize(heldMs))));
+    this.update({ picks: { ...state.picks, [id]: next } });
+    return dir > 0 ? next < cap : next > 0;
+  }
+
   /* ── Go ───────────────────────────────────────────────────────────── */
 
   private async go(): Promise<void> {
@@ -1003,6 +1081,7 @@ export class TransferMode {
     const pairs = pairsOf(plan, state.mode, state.anchor);
     this.busy = true;
     this.stepping = null;
+    this.dropStepper();
     this.render();
     try {
       const answer = await this.options.send(pairs);

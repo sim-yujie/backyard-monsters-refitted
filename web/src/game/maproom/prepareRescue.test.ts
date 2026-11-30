@@ -8,6 +8,7 @@ import {
   notePrepareShown,
   notePrepareStalled,
   lowMapHere,
+  plainMapHere,
   unfinishedPrepares,
 } from "./prepareRescue";
 
@@ -99,5 +100,78 @@ describe("the Preparing map rescue (bug report 72)", () => {
     };
     expect(() => notePrepareShown(throwing)).not.toThrow();
     expect(lowMapHere(throwing)).toBe(false);
+  });
+});
+
+/** Patch 9.3: the step below Low, after the same tablet's browser lost its graphics at Low too. */
+describe("the plain tiles, a step below Low (patch 9.3)", () => {
+  it("a card ended at Low (stood still, or its graphics lost) opens the map on plain tiles next time", () => {
+    const store = memoryStore();
+    notePrepareShown(store, true);
+    notePrepareStalled(store, true);
+    expect(plainMapHere(store)).toBe(true);
+    expect(lowMapHere(store)).toBe(true);
+  });
+
+  it("a card ended above Low only holds Low, as in 9.2", () => {
+    const store = memoryStore();
+    notePrepareShown(store);
+    notePrepareStalled(store);
+    expect(lowMapHere(store)).toBe(true);
+    expect(plainMapHere(store)).toBe(false);
+  });
+
+  it("Medium, then Low: the first stall holds Low, the next one at Low goes plain", () => {
+    const store = memoryStore();
+    notePrepareShown(store);
+    notePrepareStalled(store);
+    notePrepareShown(store, true);
+    expect(plainMapHere(store)).toBe(false);
+    notePrepareStalled(store, true);
+    expect(plainMapHere(store)).toBe(true);
+  });
+
+  it("two opens in a row at Low that never finished go plain too; one does not", () => {
+    const store = memoryStore();
+    notePrepareShown(store, true);
+    expect(plainMapHere(store)).toBe(false);
+    notePrepareShown(store, true);
+    expect(plainMapHere(store)).toBe(true);
+  });
+
+  it("a leave at Low takes back its own mark, not the one above Low", () => {
+    const store = memoryStore();
+    notePrepareShown(store);
+    notePrepareShown(store, true);
+    notePrepareLeft(store, true);
+    expect(unfinishedPrepares(store)).toBe(1);
+    notePrepareShown(store, true);
+    expect(plainMapHere(store)).toBe(false);
+  });
+
+  it("the full look coming in at Low forgets the marks at Low", () => {
+    const store = memoryStore();
+    notePrepareShown(store, true);
+    notePrepareFinished(store);
+    notePrepareShown(store, true);
+    expect(plainMapHere(store)).toBe(false);
+  });
+
+  it("is cleared when the player picks a Quality", () => {
+    const store = memoryStore();
+    notePrepareStalled(store, true);
+    clearPrepareRescue(store);
+    expect(plainMapHere(store)).toBe(false);
+    expect(lowMapHere(store)).toBe(false);
+  });
+
+  it("reads what 9.2 kept (no count at Low, no plain)", () => {
+    const store = memoryStore();
+    store.setItem(PREPARE_RESCUE_KEY, JSON.stringify({ unfinished: 0, low: true }));
+    expect(lowMapHere(store)).toBe(true);
+    expect(plainMapHere(store)).toBe(false);
+    notePrepareStalled(store, true);
+    expect(plainMapHere(store)).toBe(true);
+    expect(JSON.parse(store.getItem(PREPARE_RESCUE_KEY)!)).toEqual({ unfinished: 0, low: true, plain: true });
   });
 });

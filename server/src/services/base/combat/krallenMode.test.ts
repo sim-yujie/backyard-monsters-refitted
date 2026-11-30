@@ -188,7 +188,7 @@ describe("an attack started under older rules replays exactly as it was fought",
     expect(input.wholeHealth).toBe(true);
   });
 
-  test("an attack started on patch 9.1 as it went live, landed after beta 10, keeps both too", () => {
+  test("an attack started on 9.1 or 9.2, landed after patch 9.3 or beta 10, keeps both too", () => {
     const input = inputOf(sent, sessionOf("90eed38ba0369a60"));
     expect(input.flashKrallen).toBe(true);
     expect(input.wholeHealth).toBe(true);
@@ -196,6 +196,18 @@ describe("an attack started under older rules replays exactly as it was fought",
 
   test("an attack started on beta 10's rules before 9.1 was merged back keeps both too", () => {
     const input = inputOf(sent, sessionOf("a332754d0da35501"));
+    expect(input.flashKrallen).toBe(true);
+    expect(input.wholeHealth).toBe(true);
+  });
+
+  test("an attack started on patch 9.3 as it went live, landed after beta 10, keeps both too", () => {
+    const input = inputOf(sent, sessionOf("01545754b36f7e91"));
+    expect(input.flashKrallen).toBe(true);
+    expect(input.wholeHealth).toBe(true);
+  });
+
+  test("an attack started on beta 10's rules before 9.3 was merged back keeps both too", () => {
+    const input = inputOf(sent, sessionOf("0ef5e733bb9791ac"));
     expect(input.flashKrallen).toBe(true);
     expect(input.wholeHealth).toBe(true);
   });
