@@ -1,9 +1,12 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { setClassicLook } from "@/game/classicLook";
 import { buildPicture } from "./buildButtonArt";
 import { BUILDABLE_TYPES, BUILD_CATALOGUE, BuildCategory } from "./buildCatalogue";
 import { ArtState, buildingName, resolveArt } from "./buildingArt";
+import { BUILDING_ART_ROWS, type ArtLevel } from "./buildingArtData";
+import { TOWER_TIER_ART } from "./buildingArtTiers";
+import { TURRET_AIM } from "./turretAimData";
 import { rowOf } from "./buildingCosts";
 import { OUTPOST_BUILDABLE_TYPES } from "./buildCatalogue";
 import { recycleBlock } from "./recycle";
@@ -29,7 +32,7 @@ afterEach(() => setClassicLook(false));
 
 describe("the Observatory (150, alliances)", () => {
   it("is one row named Observatory, 100 x 100, one per main yard after Map Room 2", () => {
-    expect(REVAMP_BUILDING_ROWS.map((row) => row[0])).toEqual([150]);
+    expect(REVAMP_BUILDING_ROWS.map((row) => row[0])).toEqual([150, 151]);
     expect(buildingName(150)).toBe("Observatory");
     expect(footprintOf(150)).toEqual([100, 100]);
     const row = rowOf(150);
@@ -84,5 +87,62 @@ describe("the Observatory (150, alliances)", () => {
   it("cannot be recycled", () => {
     const building = { id: 7, t: 150, l: 1, X: 0, Y: 0 } as unknown as BuildingData;
     expect(recycleBlock(building, {} as BaseLoadResponse, 0)?.reason).toBe("observatory");
+  });
+});
+
+/** A PNG's size in pixels, from its header. */
+const pngSize = (url: URL): { width: number; height: number } => {
+  const bytes = readFileSync(url);
+  return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+};
+
+describe("the Gold Spurtz Cannon (151, GOLD_SPURTZ_TYPE)", () => {
+  const GOLD = "buildings/goldspurtztower/";
+  const gold = REVAMP_BUILDING_ROWS.find((row) => row[0] === 151);
+  const plain = BUILDING_ART_ROWS.find((row) => row[0] === 136);
+
+  it("is named, and stands where the plain Spurtz Cannon does, in its own folder", () => {
+    expect(buildingName(151)).toBe("Gold Spurtz Cannon");
+    expect(gold?.[2]).toBe(GOLD);
+    const places = (level: ArtLevel | undefined) =>
+      level ? [level[1], level[2], level[3], level[4], level[5]].map((image) => (image ? image.slice(1, 3) : null)) : null;
+    expect(places(gold?.[3][0])).toEqual(places(plain?.[3][0]));
+  });
+
+  it("has every Classic file, its turret strips cut at whole cells, and its button", () => {
+    const level = gold?.[3][0];
+    const files = [1, 2, 3, 4].map((i) => (level?.[i] as readonly [string] | null)?.[0]);
+    expect(files).toEqual(["normal_base.png", "damaged_base.png", "destroyed_base.png", "normal_damaged_shadow.jpg"]);
+    for (const file of files) expect(existsSync(new URL(GOLD + file, ASSETS)), file).toBe(true);
+    for (const [file, , , width, height, frames] of [...(level?.[7] ?? []), ...(level?.[8] ?? [])]) {
+      const size = pngSize(new URL(GOLD + file, ASSETS));
+      expect(size, file).toEqual({ width: width * frames, height });
+    }
+    setClassicLook(true);
+    const button = buildPicture(151);
+    expect(button.url).toBe("/assets/buildingbuttons/gold_spurtz_cannon_button.jpg");
+    expect(existsSync(new URL(button.url.replace("/assets/", ""), ASSETS))).toBe(true);
+  });
+
+  it("draws the recoloured Flash art with the Classic look and the 3D one with the Modern look, at every level", () => {
+    setClassicLook(true);
+    for (const level of [1, 5]) {
+      const art = resolveArt(151, level, ArtState.DEFAULT);
+      expect(art?.top.url).toBe(`/assets/${GOLD}normal_base.png`);
+      expect(art?.anims.map((anim) => anim.url)).toEqual([`/assets/${GOLD}top-normal-anim.v2.png`]);
+    }
+    expect(resolveArt(151, 3, ArtState.DESTROYED)?.top.url).toBe(`/assets/${GOLD}destroyed_base.png`);
+
+    setClassicLook(false);
+    for (const level of [1, 5]) {
+      expect(resolveArt(151, level, ArtState.DEFAULT)?.still?.url).toBe(`/assets/${GOLD}top.t1@2x.webp`);
+    }
+    const tier = TOWER_TIER_ART[151]?.[0];
+    expect(tier?.turret?.aim).toBe(TURRET_AIM["151.t1"]);
+    for (const file of [tier?.top[0], tier?.turret?.body[0], tier?.turret?.strip[0]]) {
+      expect(existsSync(new URL(GOLD + file, ASSETS)), file).toBe(true);
+    }
+    // Its turret stands still on its first cell, as the other two Spurtz Cannons'.
+    expect(animPolicy(151)).toEqual(animPolicy(136));
   });
 });

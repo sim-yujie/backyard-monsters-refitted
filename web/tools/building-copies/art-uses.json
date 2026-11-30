@@ -1128,6 +1128,28 @@
   "frames": [],
   "strips": []
  },
+ "assets/buildings/goldspurtztower/body.t1@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/goldspurtztower/top.t1@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/goldspurtztower/turret.t1@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 55,
+    "h": 43,
+    "frames": 32,
+    "columns": null
+   }
+  ]
+ },
  "assets/buildings/goofactory.v2/anim.3d10@2x.webp": {
   "whole": false,
   "frames": [],
