@@ -332,7 +332,7 @@ describe("a Baiter test", () => {
         });
         const buildings = base.save.buildingdata as Record<string, Record<string, number>>;
         const save = { ...base.save, buildingdata: { ...buildings, "1": { ...buildings["1"], l: 10 } } };
-        const run = { ...base, save } as BaiterRun;
+        const run = { ...base, save } as unknown as BaiterRun;
         const session = arenaSession(run);
         mount(run, session);
         tapAt(canvas, OPEN);

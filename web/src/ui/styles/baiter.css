@@ -669,6 +669,11 @@
     width: 100%;
   }
 
+  /* Room between "Crystal unlocks" and "Mode" (neon, 30 Nov 2026). */
+  .baiter-champion__details {
+    gap: var(--space-3);
+  }
+
   .baiter__actions {
     width: 100%;
   }

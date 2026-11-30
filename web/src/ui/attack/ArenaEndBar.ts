@@ -29,7 +29,7 @@ export class ArenaEndBar {
     again.title = "The same two champions again";
     const change = endButton("Change fighters", "btn btn--outline arena-end__change", options.onChange);
     change.title = "Back to the Arena picks";
-    const back = endButton("Back to yard", "btn btn--ghost arena-end__back", options.onBack);
+    const back = endButton("Back to yard", "btn btn--outline arena-end__back", options.onBack);
     this.element.append(again, change, back);
   }
 

@@ -96,6 +96,8 @@ export const createBaiterPlugin = (
   const record = replay || friend || arena ? null : recorder();
   // The arena's one champion is picked already: a tap on the yard drops it.
   if (arena && !replay) bucketFor(session, bucketOptionsOf({ test: true })).pickChampion(arena.attacker.t);
+  // No monsters in an arena fight: its dock shows the champion alone (`arena.css`).
+  if (arena) mounts.dock.classList.add("arena-fight");
   // The test starts with the player's first drop, and so does its Goals
   // record: a test stopped before anything was dropped asks for nothing.
   let started = false;
@@ -258,6 +260,7 @@ export const createBaiterPlugin = (
   let arenaChecked = 0;
   let arenaStop: number | null = null;
   const watchArena = (state: AttackSessionState): void => {
+    if (arena && state.phase !== "loaded") mounts.dock.classList.add("arena-fight--started");
     if (!arena || replay || arenaStop !== null || state.phase !== "running") return;
     const now = Date.now();
     if (now - arenaChecked < ARENA_CHECK_MS) return;
@@ -281,6 +284,7 @@ export const createBaiterPlugin = (
     unsubscribe();
     if (waiting !== null) window.clearTimeout(waiting);
     if (arenaStop !== null) window.clearTimeout(arenaStop);
+    mounts.dock.classList.remove("arena-fight", "arena-fight--started");
     dock.destroy();
     report?.close();
     arenaEnd?.destroy();

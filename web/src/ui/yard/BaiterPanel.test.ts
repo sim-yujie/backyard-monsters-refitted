@@ -204,7 +204,7 @@ describe("BaiterPanel", () => {
     expect(panel.army.champions).toEqual([{ t: 4, l: 4, pl: 3, s: "defensive" }]);
     const abilities = (): string => host.querySelector(".baiter-champion__abilities")!.textContent ?? "";
     // Fists of Doom still waits for Korath's level 5.
-    expect(abilities()).toBe("Burn · Breath of Fire");
+    expect(abilities()).toBe("Abilities: Burn · Breath of Fire");
     // A champion alone is a test.
     expect(run().disabled).toBe(false);
 
@@ -213,13 +213,13 @@ describe("BaiterPanel", () => {
     choose(".baiter-champion__type", "1");
     expect(panel.army.champions).toEqual([{ t: 1, l: 4, pl: 4, s: "defensive" }]);
     expect(unlocks.value).toBe("3");
-    expect(abilities()).toBe("Stone Skin · Chest Pound · Ground Slam");
+    expect(abilities()).toBe("Abilities: Stone Skin · Chest Pound · Ground Slam");
     choose(".baiter-champion__power", "0");
     expect(panel.army.champions[0]).toMatchObject({ t: 1, pl: 1 });
-    expect(abilities()).toBe("No abilities unlocked");
+    expect(abilities()).toBe("Abilities: none unlocked");
     choose(".baiter-champion__power", "2");
     expect(panel.army.champions[0]).toMatchObject({ t: 1, pl: 3 });
-    expect(abilities()).toBe("Stone Skin · Chest Pound");
+    expect(abilities()).toBe("Abilities: Stone Skin · Chest Pound");
     choose(".baiter-champion__power", "3");
 
     // Krallen as well, with her own ranges: levels 1-5, power 0-2.
@@ -500,18 +500,21 @@ describe("BaiterPanel", () => {
       const unlocks = side("attacker").querySelectorAll(".arena-seg")[1]!;
       expect([...unlocks.querySelectorAll("button")].map((one) => one.textContent)).toEqual(["0", "1", "2", "3"]);
       expect(side("attacker").querySelector(".arena-side__abilities")!.textContent).toBe(
-        "Stone Skin · Chest Pound · Ground Slam",
+        "Abilities: Stone Skin · Chest Pound · Ground Slam",
       );
       segmentOf("attacker", 1, "1").click();
-      expect(side("attacker").querySelector(".arena-side__abilities")!.textContent).toBe("Stone Skin");
+      expect(side("attacker").querySelector(".arena-side__abilities")!.textContent).toBe("Abilities: Stone Skin");
       // Krampus: no unlock switch, his level's abilities.
       chip("attacker", "Krampus").click();
       expect((unlocks.parentElement as HTMLElement).hidden).toBe(true);
       expect(side("attacker").querySelector(".arena-side__abilities")!.textContent).toBe(
-        "Frostbite · Ice Shards · Blizzard Stomp",
+        "Abilities: Frostbite · Ice Shards · Blizzard Stomp",
       );
-      // Krallen goes to level 5.
+      expect(side("attacker").querySelector(".arena-side__none")!.textContent).toBe("Abilities come with his level.");
+      // Krallen goes to level 5, and says once that she has no abilities.
       chip("defender", "Krallen").click();
+      expect(side("defender").querySelector(".arena-side__none")!.textContent).toBe("Krallen has no special abilities.");
+      expect(side("defender").querySelector<HTMLElement>(".arena-side__abilities")!.hidden).toBe(true);
       expect(side("defender").querySelectorAll(".arena-seg")[0]!.querySelectorAll("button")).toHaveLength(5);
     });
 

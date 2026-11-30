@@ -60,7 +60,7 @@ interface SideControls {
 }
 
 const SIDE_TEXT: Readonly<Record<Side, { title: string; hint: string }>> = {
-  attacker: { title: "Attacker", hint: "You drop him" },
+  attacker: { title: "Attacker", hint: "Tap the yard to drop" },
   defender: { title: "Defender", hint: "Waits in your cage" },
 };
 
@@ -108,7 +108,7 @@ export class ArenaView {
     emptyName.textContent = "Empty yard";
     const emptyHint = document.createElement("span");
     emptyHint.className = "arena__empty-hint";
-    emptyHint.textContent = "Only your cage and Town Hall stand. Off: your whole yard fights too.";
+    emptyHint.textContent = "Only your cage and Town Hall stay. Turn off to include your whole yard.";
     emptyText.append(emptyName, emptyHint);
     empty.append(this.empty, emptyText);
 
@@ -261,9 +261,11 @@ export class ArenaView {
     if (crystal) pickSegment(controls.unlocks, fighter.unlocks);
     else
       controls.noUnlocks.textContent =
-        fighter.t === 6 ? "No unlocks: his abilities follow his level." : "No unlocks: she has no abilities.";
+        fighter.t === 6 ? "Abilities come with his level." : "Krallen has no special abilities.";
     const names = arenaAbilities(fighter);
-    controls.abilities.textContent = names.length > 0 ? names.join(" · ") : "No abilities";
+    // Krallen's note says it all: no second "none" line under it.
+    controls.abilities.hidden = !crystal && names.length === 0;
+    controls.abilities.textContent = `Abilities: ${names.length > 0 ? names.join(" · ") : "none unlocked"}`;
     controls.abilities.classList.toggle("arena-side__abilities--none", names.length === 0);
   }
 }

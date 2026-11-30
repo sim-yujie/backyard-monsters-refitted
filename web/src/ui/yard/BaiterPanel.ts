@@ -366,7 +366,11 @@ export class BaiterPanel {
     } else {
       this.body.append(army);
     }
-    if (arena) this.arenaTab = this.tabControls[this.tabControls.length - 1] ?? null;
+    if (arena) {
+      this.arenaTab = this.tabControls[this.tabControls.length - 1] ?? null;
+      // Five tabs on a phone: the arena's own style (dev only) makes them fit.
+      this.arenaTab?.parentElement?.classList.add("baiter__tabs--arena");
+    }
     this.popup.setContent(this.body);
     this.render();
   }
@@ -712,7 +716,7 @@ export class BaiterPanel {
       fillNumbers(slot.power, 0, ABILITIES_PER_CHAMPION);
       slot.power.value = String(unlocks);
       const names = abilitiesInFight(champion.t, champion.l, unlocks);
-      if (slot.abilities) slot.abilities.textContent = names.length > 0 ? names.join(" · ") : "No abilities unlocked";
+      if (slot.abilities) slot.abilities.textContent = `Abilities: ${names.length > 0 ? names.join(" · ") : "none unlocked"}`;
     } else {
       fillNumbers(slot.power, 0, championPowerLevels(champion.t));
       slot.power.value = String(champion.pl);
