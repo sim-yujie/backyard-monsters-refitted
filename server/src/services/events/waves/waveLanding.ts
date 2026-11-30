@@ -9,7 +9,7 @@ import { coinStore } from "../eventCoins.js";
 import { recordClear } from "../eventClears.js";
 import { storedCount } from "../../yard/decor.js";
 import type { RaidFightOutcome } from "../../raids/raidFight.js";
-import { waveEventByKey } from "./waveEvents.js";
+import { waveEventForRun } from "./waveRuns.js";
 import { waveBeaten } from "./wavePlan.js";
 import { waveProgressStore } from "./waveProgress.js";
 import type { WaveResult } from "./waveTribe.js";
@@ -87,7 +87,8 @@ export const landWave = async (
   outcome: Pick<RaidFightOutcome, "ticks" | "healthShare">
 ): Promise<WaveResult | undefined> => {
   const record = wavePlanOf(plan);
-  const event = record ? waveEventByKey(record.event) : null;
+  // The run's own prizes (the stored schedule's numbers), even if it ended since.
+  const event = record ? waveEventForRun(record.event, record.run) : null;
   if (!record || !event) {
     logger.warn(`Wave landed for userid ${userid} without a known wave plan`);
     return undefined;

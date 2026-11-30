@@ -1,29 +1,28 @@
 import type { EntityManager } from "@mikro-orm/core";
-import type { EntityManager as SqlEntityManager } from "@mikro-orm/postgresql";
 
 import type { EventDefinition } from "../../game-data/events/events.js";
 import { MONSTER_MADNESS_DAYS, monsterMadnessRun } from "../../game-data/events/monsterMadness.js";
-import { logger } from "../../utils/logger.js";
+import { gameSchedule, heldSchedule, loadSchedule } from "./eventSchedule/scheduleCache.js";
 
 const DAY_SECONDS = 24 * 60 * 60;
 
 /**
- * The Monster Madness runs the owner has started (`game-data/events/monsterMadness.ts`).
- * The event is on no calendar: a run exists only once the owner starts it from
- * the dashboard (`controllers/admin/monsterMadness.ts`). Kept in
- * `bym.game_setting` under {@link SETTING_KEY} as `{ runs: [{ startsAt,
- * endsAt }] }` (unix s, latest last), and held in memory so the events list,
- * the takeover and the claims read them without a query. The copy in memory
- * is read again every {@link REFRESH_MS} and at once on the server that made
- * the change. No row, or one not read yet: no run, the event is off.
+ * The Monster Madness runs (`game-data/events/monsterMadness.ts`).
  *
- * Stopping a run ends it now (its `endsAt` moves to now): its points stop
- * counting, and goals already reached can still be claimed for the claim days.
+ * SINCE 30 NOV 2026 (events-sched) the runs come from the stored events
+ * schedule (`services/events/eventSchedule/`), set on the owner's Events
+ * page ahead of time: each run its own event, id `monster-madness-<start
+ * unix s>`, with its own goal. The old dashboard kept them in
+ * `bym.game_setting` under {@link SETTING_KEY} as `{ runs: [{ startsAt,
+ * endsAt }] }`, started and stopped by hand; that row was read once into the
+ * schedule (`scheduleSeed.ts`) and is no longer read or written by the game.
+ * A running run is locked: it cannot be stopped (owner, 30 Nov 2026).
+ *
+ * `startRun`, `stopRun` and `readRuns` are the old rules, kept for the
+ * seeding and their tests.
  */
 
 export const SETTING_KEY = "monster_madness";
-
-export const REFRESH_MS = 60_000;
 
 /** At most this many runs are kept: older ones are long past their claims. */
 export const MAX_RUNS = 12;
@@ -31,10 +30,12 @@ export const MAX_RUNS = 12;
 export interface MonsterMadnessRun {
   readonly startsAt: number;
   readonly endsAt: number;
+  /** The run's own goal (the stored schedule's number); `MONSTER_MADNESS_GOAL` when absent. */
+  readonly goal?: number;
 }
 
-let runs: readonly MonsterMadnessRun[] = [];
-let meta: { updatedAt: string | null; updatedBy: number | null } = { updatedAt: null, updatedBy: null };
+/** Runs put in place by a test, or by the old panel's read; null: the stored events schedule's. */
+let runs: readonly MonsterMadnessRun[] | null = null;
 
 const whole = (raw: unknown): number | null => {
   const value = Number(raw);
@@ -54,25 +55,32 @@ export const readRuns = (raw: unknown): MonsterMadnessRun[] => {
   });
 };
 
-/** The runs in memory. */
-export const monsterMadnessRuns = (): readonly MonsterMadnessRun[] => runs;
+/**
+ * The runs the game reads: the stored events schedule's Monster Madness runs
+ * (`services/events/eventSchedule/`, since 30 Nov 2026), cancelled ones left
+ * out; a test's own when set.
+ */
+export const monsterMadnessRuns = (): readonly MonsterMadnessRun[] => runs ?? gameSchedule().madnessRuns;
 
-/** When and by whom the runs were last changed, for the dashboard. */
-export const monsterMadnessMeta = () => meta;
+/** When and by whom the schedule was last changed, for the old dashboard panel. */
+export const monsterMadnessMeta = () => {
+  const held = heldSchedule();
+  return { updatedAt: held.updatedAt, updatedBy: held.updatedBy };
+};
 
-/** Replaces the runs in memory: tests, and after a read or a write. */
-export const setMonsterMadnessRuns = (next: readonly MonsterMadnessRun[]): void => {
+/** Tests: puts `next` in place of the schedule's runs; null goes back to the schedule. */
+export const setMonsterMadnessRuns = (next: readonly MonsterMadnessRun[] | null): void => {
   runs = next;
 };
 
 /** The run on at `now`, or null. */
-export const runningRun = (now: number, list: readonly MonsterMadnessRun[] = runs): MonsterMadnessRun | null =>
+export const runningRun = (now: number, list: readonly MonsterMadnessRun[] = monsterMadnessRuns()): MonsterMadnessRun | null =>
   list.find((run) => run.startsAt <= now && now < run.endsAt) ?? null;
 
 /** Each run as an event, with its own id and its window (a stopped run ends when it was stopped). */
-export const monsterMadnessEvents = (list: readonly MonsterMadnessRun[] = runs): EventDefinition[] =>
+export const monsterMadnessEvents = (list: readonly MonsterMadnessRun[] = monsterMadnessRuns()): EventDefinition[] =>
   list.map((run) => ({
-    ...monsterMadnessRun(run.startsAt),
+    ...monsterMadnessRun(run.startsAt, undefined, run.goal),
     endsAt: new Date(run.endsAt * 1000).toISOString().replace(".000Z", "Z"),
   }));
 
@@ -91,47 +99,12 @@ export const stopRun = (list: readonly MonsterMadnessRun[], now: number): Monste
   return list.map((run) => (run === on ? { startsAt: run.startsAt, endsAt: Math.max(now, run.startsAt + 1) } : run));
 };
 
-const sql = (em: EntityManager): SqlEntityManager => em as SqlEntityManager;
-
-/** Reads the row into memory. A failed read keeps what was there. */
+/**
+ * Reads the stored events schedule again and hands back its Monster Madness
+ * runs (the old dashboard panel's read; the legacy `monster_madness` row is
+ * no longer read after the schedule's first seeding).
+ */
 export const loadMonsterMadnessRuns = async (em: EntityManager): Promise<readonly MonsterMadnessRun[]> => {
-  try {
-    const [row] = await sql(em).execute<{ value: unknown; updated_at: Date | string | null; updated_by: number | null }[]>(
-      `SELECT value, updated_at, updated_by FROM bym.game_setting WHERE key = ?`,
-      [SETTING_KEY]
-    );
-    runs = row ? readRuns(row.value) : [];
-    meta = {
-      updatedAt: row?.updated_at ? new Date(row.updated_at).toISOString() : null,
-      updatedBy: row?.updated_by ?? null,
-    };
-  } catch (error) {
-    logger.warn("Monster Madness runs not read, keeping the last ones: {error}", { error: String(error) });
-  }
-  return runs;
-};
-
-/** Writes the runs and takes them into memory at once. */
-export const saveMonsterMadnessRuns = async (
-  em: EntityManager,
-  next: readonly MonsterMadnessRun[],
-  by: number
-): Promise<void> => {
-  await sql(em).execute(
-    `INSERT INTO bym.game_setting (key, value, updated_at, updated_by) VALUES (?, ?::jsonb, now(), ?)
-     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now(), updated_by = EXCLUDED.updated_by`,
-    [SETTING_KEY, JSON.stringify({ runs: next }), by]
-  );
-  runs = next;
-  meta = { updatedAt: new Date().toISOString(), updatedBy: by };
-};
-
-let timer: ReturnType<typeof setInterval> | null = null;
-
-/** Reads the runs now and every {@link REFRESH_MS}. */
-export const startMonsterMadnessRefresh = (em: () => EntityManager): void => {
-  void loadMonsterMadnessRuns(em());
-  if (timer) return;
-  timer = setInterval(() => void loadMonsterMadnessRuns(em()), REFRESH_MS);
-  timer.unref?.();
+  await loadSchedule(em);
+  return gameSchedule().madnessRuns;
 };

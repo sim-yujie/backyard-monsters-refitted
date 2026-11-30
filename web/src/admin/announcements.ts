@@ -405,7 +405,9 @@ export class AnnouncementsView {
       h(
         "div",
         {},
-        h("h2", { class: "section-title" }, "Announcements"),
+        // The page's own title already says "Announcements" (its Events tab
+        // left for the Events page, 30 Nov 2026), so the panel names the list.
+        h("h2", { class: "section-title" }, "All announcements"),
         h("p", { class: "note" }, "Pop-ups players see after their yard loads, until they press “Got it”."),
       ),
       this.editing === undefined

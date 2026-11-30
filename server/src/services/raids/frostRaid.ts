@@ -1,4 +1,13 @@
 import { Env } from "../../enums/Env.js";
+import { gameSchedule } from "../events/eventSchedule/scheduleCache.js";
+import type { FrostWindow } from "../events/eventSchedule/scheduleGame.js";
+import {
+  FROST_CHAMPION_LEVEL,
+  FROST_RAID_LEVEL_ABOVE,
+  FROST_RAID_PERCENT,
+  FROST_RAIDS_END,
+  FROST_RAIDS_START,
+} from "../../game-data/events/frostRaids.js";
 
 /**
  * Frostmaw's frost raids (beta 10, owner 29 Nov 2026, `docs/design/wild-raids.md`
@@ -23,27 +32,30 @@ import { Env } from "../../enums/Env.js";
 export const FROST_TRIBE = "Frost";
 export type FrostTribe = typeof FROST_TRIBE;
 
-/** 19 Dec 2026 00:00 in Singapore (UTC+8), unix seconds: frost raids wake. */
-export const FROST_RAIDS_START = Date.UTC(2026, 11, 18, 16, 0, 0) / 1000;
-/** 2 Jan 2027 00:00 in Singapore, unix seconds: the first moment they sleep again. */
-export const FROST_RAIDS_END = Date.UTC(2027, 0, 1, 16, 0, 0) / 1000;
+export { FROST_RAIDS_START, FROST_RAIDS_END, FROST_RAID_PERCENT, FROST_RAID_LEVEL_ABOVE, FROST_CHAMPION_LEVEL };
 
-/** Whether frost raids are awake at `now` (unix seconds): the window, its end excluded. */
-export const frostRaidsAwake = (now: number): boolean => now >= FROST_RAIDS_START && now < FROST_RAIDS_END;
+/**
+ * The frost raids' window on at `now` (unix seconds), its end excluded, from
+ * the stored events schedule's `frostmaw` runs (`services/events/eventSchedule/`,
+ * since 30 Nov 2026: set on the owner's Events page, yearly; first set to
+ * {@link FROST_RAIDS_START} to {@link FROST_RAIDS_END}), or null.
+ */
+export const frostWindowAt = (now: number, windows: readonly FrostWindow[] = gameSchedule().frost): FrostWindow | null =>
+  windows.find((window) => now >= window.startsAt && now < window.endsAt) ?? null;
 
-/** Of every hundred wild raids in the window on a yard that may have one, this many are frost raids. */
-export const FROST_RAID_PERCENT = 5;
+/** Whether frost raids are awake at `now` (unix seconds). */
+export const frostRaidsAwake = (now: number, windows?: readonly FrostWindow[]): boolean => frostWindowAt(now, windows) !== null;
 
-/** A yard must be above this level for a frost raid (owner: "above level 40"). */
-export const FROST_RAID_LEVEL_ABOVE = 40;
+/** Of every hundred wild raids that may be one at `now`, how many are frost raids: the run's own chance. */
+export const frostChanceAt = (now: number, windows?: readonly FrostWindow[]): number =>
+  frostWindowAt(now, windows)?.chance ?? FROST_RAID_PERCENT;
+
 
 /** Whether a yard at this player level may have a frost raid. */
 export const frostLevelAllows = (level: number): boolean => level > FROST_RAID_LEVEL_ABOVE;
 
 /** Krampus is champion type 6 (`wildChampions.ts`, G6). */
 export const KRAMPUS_TYPE = 6;
-/** The level Krampus leads every frost raid at. */
-export const FROST_CHAMPION_LEVEL = 6;
 
 /**
  * What the planner is told about frost for one raid: `roll` draws the 5%

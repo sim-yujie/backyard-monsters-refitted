@@ -13,7 +13,7 @@ import { CHAMPION_STATUS, planChampionRaise, type ChampionSave } from "../yard/c
 import { eventPlayerOf, lockedReason } from "./eventPlayer.js";
 import { planGrant } from "./grant.js";
 import { grantKorathPower } from "./korathPower.js";
-import { liveEvents } from "./liveEvents.js";
+import { liveEvents, calendarEvents } from "./liveEvents.js";
 import {
   monsterMadnessEvents,
   readRuns,
@@ -53,7 +53,9 @@ afterEach(() => setMonsterMadnessRuns([]));
 describe("off until the owner starts it", () => {
   test("the calendar has no Monster Madness, and nothing is listed or counting without a run", () => {
     expect(EVENTS.some((event) => event.id.startsWith(MONSTER_MADNESS_ID))).toBe(false);
-    expect(liveEvents(NO_FORCE)).toBe(EVENTS);
+    // Since the stored events schedule: the schedule's holidays and hunts, no Monster Madness run.
+    expect(liveEvents(NO_FORCE)).toBe(calendarEvents());
+    expect(liveEvents(NO_FORCE).some((event) => event.kind === "monster-madness")).toBe(false);
     const now = Date.UTC(2026, 10, 20) / 1000;
     expect(visibleEvents(now, liveEvents(NO_FORCE), NO_FORCE, NO_FORCE).some((one) => one.event.kind === "monster-madness")).toBe(false);
     expect(takeoverEventsOn(now, liveEvents(NO_FORCE))).toEqual([]);

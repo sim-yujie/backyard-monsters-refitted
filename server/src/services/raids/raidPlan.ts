@@ -91,6 +91,8 @@ export interface RaidPlanInput {
    * never has one, whatever this says.
    */
   readonly frost?: FrostRoll;
+  /** Of every hundred raids that roll, how many are frost raids (the schedule's frost run's chance); `FROST_RAID_PERCENT` when absent. */
+  readonly frostPercent?: number;
   /** The player has met Frostmaw already: a frost raid warns openly, not as "???". */
   readonly frostmawMet?: boolean;
 }
@@ -217,7 +219,7 @@ export const planRaid = (input: RaidPlanInput): RaidPlan | null => {
   const frost =
     input.frost !== undefined &&
     frostLevelAllows(input.level) &&
-    (input.frost === "force" || rng.int(100) < FROST_RAID_PERCENT);
+    (input.frost === "force" || rng.int(100) < (input.frostPercent ?? FROST_RAID_PERCENT));
   const champion = frost
     ? championRaider(
         rng,
