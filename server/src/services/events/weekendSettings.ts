@@ -12,6 +12,7 @@ import {
   type WeekendSettings,
 } from "../../game-data/events/weekendEvents.js";
 import { logger } from "../../utils/logger.js";
+import { gameSchedule } from "./eventSchedule/scheduleCache.js";
 import { dayOfDate, isSaturday } from "./weekendSchedule.js";
 
 /**
@@ -268,10 +269,22 @@ export const envForced = (env: Record<string, string | undefined>): ForcedWeeken
   return isWeekendEventId(id) ? { id, since: 0, until: 4_102_444_800 } : null;
 };
 
-/** The settings every effect reads: what is stored, with `WEEKEND_FORCE` on top locally. */
+/**
+ * Settings put in place by a test (`setWeekendSettings`); null: the stored
+ * events schedule's.
+ */
+let testSettings: WeekendSettings | null = null;
+
+/**
+ * The settings every effect reads: the stored events schedule's weekend runs
+ * (`services/events/eventSchedule/`, since 30 Nov 2026; the old
+ * `weekend_events` row is no longer read by the game), with `WEEKEND_FORCE`
+ * on top locally.
+ */
 export const weekendSettings = (env: Record<string, string | undefined> = process.env): WeekendSettings => {
+  const base = testSettings ?? gameSchedule().weekend;
   const forced = envForced(env);
-  return forced ? { ...stored, enabled: true, forced } : stored;
+  return forced ? { ...base, enabled: true, forced } : base;
 };
 
 /** What is stored, without the local `WEEKEND_FORCE`: the dashboard's form. */
@@ -280,9 +293,13 @@ export const storedWeekendSettings = (): { settings: WeekendSettings; updatedAt:
   ...storedMeta,
 });
 
-/** Replaces the copy in memory: tests, and after a read or a write. */
-export const setWeekendSettings = (settings: WeekendSettings): void => {
-  stored = settings;
+/**
+ * Tests: puts `settings` in place of the schedule's for every effect (and of
+ * the stored row for the old panel); null goes back to the schedule.
+ */
+export const setWeekendSettings = (settings: WeekendSettings | null): void => {
+  testSettings = settings;
+  stored = settings ?? DEFAULT_WEEKEND_SETTINGS;
 };
 
 /** Reads the row into memory. A failed read keeps what was there. */
@@ -316,14 +333,4 @@ export const saveWeekendSettings = async (
   );
   stored = settings;
   storedMeta = { updatedAt: new Date().toISOString(), updatedBy: by };
-};
-
-let timer: ReturnType<typeof setInterval> | null = null;
-
-/** Reads the settings now and every {@link REFRESH_MS}. */
-export const startWeekendSettingsRefresh = (em: () => EntityManager): void => {
-  void loadWeekendSettings(em());
-  if (timer) return;
-  timer = setInterval(() => void loadWeekendSettings(em()), REFRESH_MS);
-  timer.unref?.();
 };

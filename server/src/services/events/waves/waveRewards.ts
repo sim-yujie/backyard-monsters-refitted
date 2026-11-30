@@ -33,14 +33,21 @@ export const totemLevelFor = (beaten: number): number => {
   return level;
 };
 
-/** Flash's 32-wave prize list: Glimmers on every wave, the totem on the totem waves. */
-export const flashWavePrizes = (): WavePrize[] =>
+/** The Glimmers a wave event pays, as {@link WAVE_GLIMMERS}. */
+export type WaveGlimmers = { readonly [K in keyof typeof WAVE_GLIMMERS]: number };
+
+/**
+ * Flash's 32-wave prize list: Glimmers on every wave, the totem on the totem
+ * waves. `glimmers` are the run's own (the stored schedule's numbers,
+ * `services/events/eventSchedule/`), the code's when not given.
+ */
+export const flashWavePrizes = (glimmers: WaveGlimmers = WAVE_GLIMMERS): WavePrize[] =>
   Array.from({ length: 32 }, (_, index) => {
     const wave = index + 1;
     const totemLevel = TOTEM_LEVEL_AFTER_WAVE[wave];
-    const glimmers =
-      wave === 31 ? WAVE_GLIMMERS.bonus1 : wave === 32 ? WAVE_GLIMMERS.bonus2 : totemLevel ? WAVE_GLIMMERS.totemWave : WAVE_GLIMMERS.ordinary;
-    return totemLevel ? { glimmers, totemLevel } : { glimmers };
+    const paid =
+      wave === 31 ? glimmers.bonus1 : wave === 32 ? glimmers.bonus2 : totemLevel ? glimmers.totemWave : glimmers.ordinary;
+    return totemLevel ? { glimmers: paid, totemLevel } : { glimmers: paid };
   });
 
 /**
@@ -52,4 +59,5 @@ export const flashWavePrizes = (): WavePrize[] =>
 export const BRUKWAR_WAVE_GLIMMERS = 0;
 
 /** One prize per Brukkarg War wave: {@link BRUKWAR_WAVE_GLIMMERS} each, no totem. */
-export const brukwarWavePrizes = (waves: number): WavePrize[] => Array.from({ length: waves }, () => ({ glimmers: BRUKWAR_WAVE_GLIMMERS }));
+export const brukwarWavePrizes = (waves: number, glimmers: number = BRUKWAR_WAVE_GLIMMERS): WavePrize[] =>
+  Array.from({ length: waves }, () => ({ glimmers }));

@@ -2,7 +2,7 @@ import type { EntityManager } from "@mikro-orm/core";
 
 import { championEntry } from "../../game-data/championCatalogue.js";
 import { KRALLEN_TYPE } from "../../game-data/events/eventRewards.js";
-import { huntStartLevel, krallenHuntMinimum, type EventDefinition } from "../../game-data/events/events.js";
+import { huntGoalsOf, huntStartLevel, krallenHuntMinimum, type EventDefinition } from "../../game-data/events/events.js";
 import type { ChampionData } from "../../schemas/ChampionSchema.js";
 import type { BuildingDataMap } from "../../types/BuildingData.js";
 import { frozenBlob } from "../yard/chamber.js";
@@ -132,7 +132,7 @@ export const settleKrallenHunts = async (
         if (!krallen) break;
         const row = progress.get(event.id);
         const startLevel = huntStartLevel(event.ladder?.tiers ?? [], row?.claimedTiers ?? [], levelOf(krallen, entry));
-        const minimum = krallenHuntMinimum(startLevel);
+        const minimum = krallenHuntMinimum(startLevel, huntGoalsOf(event));
         if (startLevel > 0 && (row?.counter ?? 0) < minimum) {
           const from = levelOf(krallen, entry);
           if (await store.recordKrallenPenalty(em, save.userid, event.id, from, from - 1)) {

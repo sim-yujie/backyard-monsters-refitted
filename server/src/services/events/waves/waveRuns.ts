@@ -1,26 +1,31 @@
 import type { EntityManager } from "@mikro-orm/core";
-import type { EntityManager as SqlEntityManager } from "@mikro-orm/postgresql";
 
-import { logger } from "../../../utils/logger.js";
+import type { EventNumbers } from "../../../game-data/events/eventCatalogue.js";
+import { gameSchedule, heldSchedule, loadSchedule } from "../eventSchedule/scheduleCache.js";
+import { waveEventWithNumbers } from "../eventSchedule/scheduleGame.js";
 import { WAVE_EVENTS, waveEventByKey } from "./waveEvents.js";
 import type { WaveEventDefinition } from "./waveTypes.js";
 
 const DAY_SECONDS = 24 * 60 * 60;
 
 /**
- * The wave event runs the owner has started from the dashboard (beta 10,
- * owner 27 Nov 2026: started and stopped by hand, like Monster Madness, one
- * wave event at a time). The generic event control: every event in
- * `waveEvents.ts` is started and stopped here.
+ * The wave event runs (beta 10, owner 27 Nov 2026: one wave event at a time;
+ * every event in `waveEvents.ts`, the Brukkarg attack events included).
  *
- * Kept in `bym.game_setting` under {@link SETTING_KEY} as `{ runs: [{ event,
- * startsAt, endsAt }] }` (unix s, latest last) and held in memory, read again
- * every {@link REFRESH_MS} and at once on the server that made the change
- * (`monsterMadnessRuns.ts`'s pattern). Stopping a run ends it now.
+ * SINCE 30 NOV 2026 (events-sched) the runs come from the stored events
+ * schedule (`services/events/eventSchedule/`), set on the owner's Events page
+ * ahead of time, each with its own numbers (the Glimmers per wave and per
+ * yard). The old dashboard kept them in `bym.game_setting` under
+ * {@link SETTING_KEY} as `{ runs: [{ event, startsAt, endsAt }] }`, started
+ * and stopped by hand; that row was read once into the schedule
+ * (`scheduleSeed.ts`) and is no longer read or written by the game. A
+ * running run is locked: it cannot be stopped (owner, 30 Nov 2026).
+ *
+ * `startWaveRun`, `stopWaveRun` and `readRuns` are the old rules, kept for
+ * the seeding and their tests.
  */
 
 export const SETTING_KEY = "wave_events";
-export const REFRESH_MS = 60_000;
 /** Older runs are dropped past this many. */
 export const MAX_RUNS = 20;
 
@@ -29,13 +34,15 @@ export interface WaveRun {
   readonly event: string;
   readonly startsAt: number;
   readonly endsAt: number;
+  /** The run's own numbers (the stored schedule's); the code's prizes when absent. */
+  readonly numbers?: EventNumbers;
 }
 
 /** A run's id: the players' progress rows' key, `wmi1-1764230400`. */
 export const runId = (run: Pick<WaveRun, "event" | "startsAt">): string => `${run.event}-${Math.floor(run.startsAt)}`;
 
-let runs: readonly WaveRun[] = [];
-let meta: { updatedAt: string | null; updatedBy: number | null } = { updatedAt: null, updatedBy: null };
+/** Runs put in place by a test; null: the stored events schedule's. */
+let runs: readonly WaveRun[] | null = null;
 
 const whole = (raw: unknown): number | null => {
   const value = Number(raw);
@@ -56,21 +63,39 @@ export const readRuns = (raw: unknown): WaveRun[] => {
   });
 };
 
-export const waveRuns = (): readonly WaveRun[] => runs;
-export const waveRunsMeta = () => meta;
-export const setWaveRuns = (next: readonly WaveRun[]): void => {
+/** The runs the game reads: the stored events schedule's wave runs, cancelled ones left out; a test's own when set. */
+export const waveRuns = (): readonly WaveRun[] => runs ?? gameSchedule().waveRuns;
+/** When and by whom the schedule was last changed, for the old dashboard panel. */
+export const waveRunsMeta = () => {
+  const held = heldSchedule();
+  return { updatedAt: held.updatedAt, updatedBy: held.updatedBy };
+};
+/** Tests: puts `next` in place of the schedule's runs; null goes back to the schedule. */
+export const setWaveRuns = (next: readonly WaveRun[] | null): void => {
   runs = next;
 };
 
 /** The run on at `now` (any event), or null: only one at a time. */
-export const runningWaveRun = (now: number, list: readonly WaveRun[] = runs): WaveRun | null =>
+export const runningWaveRun = (now: number, list: readonly WaveRun[] = waveRuns()): WaveRun | null =>
   list.find((run) => run.startsAt <= now && now < run.endsAt) ?? null;
 
-/** The live run and its event, or null. */
-export const liveWaveEvent = (now: number, list: readonly WaveRun[] = runs): { run: WaveRun; event: WaveEventDefinition } | null => {
+/** The live run and its event, with the run's own prizes, or null. */
+export const liveWaveEvent = (now: number, list: readonly WaveRun[] = waveRuns()): { run: WaveRun; event: WaveEventDefinition } | null => {
   const run = runningWaveRun(now, list);
   const event = run ? waveEventByKey(run.event) : null;
-  return run && event ? { run, event } : null;
+  return run && event ? { run, event: waveEventWithNumbers(event, run.numbers) } : null;
+};
+
+/**
+ * Event `key` as run `id` pays it: the run's own prizes, or the code's when
+ * the run is not (or no longer) in the schedule. A wave that lands after its
+ * run ended still pays that run's prizes.
+ */
+export const waveEventForRun = (key: string, id: string, list: readonly WaveRun[] = waveRuns()): WaveEventDefinition | null => {
+  const event = waveEventByKey(key);
+  if (!event) return null;
+  const run = list.find((one) => one.event === key && runId(one) === id);
+  return waveEventWithNumbers(event, run?.numbers);
 };
 
 export type StartRefusal = "unknownEvent" | "alreadyRunning";
@@ -99,7 +124,7 @@ export const stopWaveRun = (list: readonly WaveRun[], now: number): WaveRun[] | 
 };
 
 /** Each event with its last run, for the dashboard. */
-export const waveEventsPanel = (now: number, list: readonly WaveRun[] = runs) => ({
+export const waveEventsPanel = (now: number, list: readonly WaveRun[] = waveRuns()) => ({
   now,
   running: runningWaveRun(now, list),
   events: WAVE_EVENTS.map((event) => ({
@@ -109,48 +134,16 @@ export const waveEventsPanel = (now: number, list: readonly WaveRun[] = runs) =>
     waves: event.waves.length,
     last: [...list].reverse().find((run) => run.event === event.key) ?? null,
   })),
-  ...meta,
+  ...waveRunsMeta(),
 });
 
-const sql = (em: EntityManager): SqlEntityManager => em as SqlEntityManager;
-
-/** Reads the row into memory. A failed read keeps what was there. */
+/**
+ * Reads the stored events schedule again and hands back its wave runs (the
+ * old dashboard panel's read).
+ */
 export const loadWaveRuns = async (em: EntityManager): Promise<readonly WaveRun[]> => {
-  try {
-    const [row] = await sql(em).execute<{ value: unknown; updated_at: Date | string | null; updated_by: number | null }[]>(
-      `SELECT value, updated_at, updated_by FROM bym.game_setting WHERE key = ?`,
-      [SETTING_KEY]
-    );
-    runs = row ? readRuns(row.value) : [];
-    meta = {
-      updatedAt: row?.updated_at ? new Date(row.updated_at).toISOString() : null,
-      updatedBy: row?.updated_by ?? null,
-    };
-  } catch (error) {
-    logger.warn("Wave event runs not read, keeping the last ones: {error}", { error: String(error) });
-  }
-  return runs;
-};
-
-/** Writes the runs and takes them into memory at once. */
-export const saveWaveRuns = async (em: EntityManager, next: readonly WaveRun[], by: number): Promise<void> => {
-  await sql(em).execute(
-    `INSERT INTO bym.game_setting (key, value, updated_at, updated_by) VALUES (?, ?::jsonb, now(), ?)
-     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now(), updated_by = EXCLUDED.updated_by`,
-    [SETTING_KEY, JSON.stringify({ runs: next }), by]
-  );
-  runs = next;
-  meta = { updatedAt: new Date().toISOString(), updatedBy: by };
-};
-
-let timer: ReturnType<typeof setInterval> | null = null;
-
-/** Reads the runs now and every {@link REFRESH_MS}. */
-export const startWaveRunsRefresh = (em: () => EntityManager): void => {
-  void loadWaveRuns(em());
-  if (timer) return;
-  timer = setInterval(() => void loadWaveRuns(em()), REFRESH_MS);
-  timer.unref?.();
+  await loadSchedule(em);
+  return gameSchedule().waveRuns;
 };
 
 /** Small presence signal, computed entirely from the in-memory runs. */

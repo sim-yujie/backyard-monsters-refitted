@@ -36,7 +36,7 @@ import { creditableMR1Loot, mr1TribePool } from "../../maproom/v1/mr1TribeRules.
 import { recordQuestEvents } from "../../quests/record.js";
 import { acquireEventYardFinalLock, readEventYardSession, releaseEventYardFinalLock } from "./eventYardSession.js";
 import { fightTemplateOf } from "./yardEventGate.js";
-import { yardRunIdAt } from "./yardEventRun.js";
+import { yardEventForRun, yardRunIdAt } from "./yardEventRun.js";
 import { payYardPrizes, prizeYards, type PaidPrize } from "./yardPrizes.js";
 import { landedState, readYardState, readYardStates, standingHealth, writeYardState, type YardState } from "./yardStore.js";
 
@@ -117,8 +117,8 @@ interface ServedYard {
 
 const servedYard = async (user: User, baseid: string, session: AttackSession, now: number): Promise<ServedYard> => {
   const key = EVENT_OF_YARD.get(baseid);
-  const event = key ? yardEventByKey(key) : null;
   const runId = key ? yardRunIdAt(key, session.startedat) : null;
+  const event = key && runId ? yardEventForRun(key, runId) : key ? yardEventByKey(key) : null;
   const template = runId ? await fightTemplateOf(postgres.em, user.userid, runId, baseid) : null;
   if (!event || !runId || !template) {
     logger.warn("Save refused for {username} (userid {userid}): event yard {baseid} gone", {
