@@ -49,4 +49,12 @@ describe("sendClientErrors", () => {
     vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new TypeError("offline"))));
     expect(await sendClientErrors(BATCH, true)).toBe("failed");
   });
+
+  it("sent at once or as the page goes, the request outlives the page (patch 9.3)", async () => {
+    answer({ error: 0, kept: 1 });
+    expect(await sendClientErrors(BATCH, true, { keepalive: true })).toBe("sent");
+    expect(await sendClientErrors(BATCH, true)).toBe("sent");
+    expect(calls[0]!.init.keepalive).toBe(true);
+    expect(calls[1]!.init.keepalive).toBeUndefined();
+  });
 });

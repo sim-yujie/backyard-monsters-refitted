@@ -247,4 +247,152 @@ describe("TransferMode", () => {
     mode!.end();
     expect(marks.at(-1)).toBeNull();
   });
+
+  describe("press and hold on − and + (\"Speeds up\")", () => {
+    // A big stack: 1,818 Pokeys at home, size 1, and an outpost with room for 1,500 or 5,000.
+    const big = (room: number) =>
+      make({
+        sizeOf: () => 1,
+        load: async () => [
+          { baseid: "main", main: true, x: 10, y: 10, capacity: 5000, attack: false, housed: { C1: 1818 } },
+          { baseid: "a", main: false, x: 11, y: 10, capacity: room, attack: false, housed: {} },
+        ],
+      });
+    const open = async (room: number) => {
+      const made = big(room);
+      await mode!.start("main", "out");
+      mode!.tapCell(11, 10);
+      click(made.layer, ".xfer-chip", 0);
+      return made;
+    };
+    const button = (layer: HTMLElement, which: "less" | "more") =>
+      layer.querySelector<HTMLButtonElement>(`.xfer-chip.is-stepping [data-step="${which}"]`)!;
+    const down = (node: HTMLElement) =>
+      node.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, buttons: 1 }));
+    const up = () => window.dispatchEvent(new PointerEvent("pointerup", { button: 0, pointerId: 1 }));
+    const picked = (layer: HTMLElement) => counts(layer)[0];
+
+    afterEach(() => vi.useRealTimers());
+
+    it("a tap moves exactly one, and the pointer's own click adds nothing", async () => {
+      vi.useFakeTimers();
+      const { layer } = await open(5000);
+      const more = button(layer, "more");
+      down(more);
+      up();
+      more.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+      expect(picked(layer)).toBe("1/1,818");
+      vi.advanceTimersByTime(3000);
+      expect(picked(layer)).toBe("1/1,818");
+      // The keyboard (a click with no press before it) steps one too.
+      button(layer, "more").click();
+      expect(picked(layer)).toBe("2/1,818");
+    });
+
+    it("held +, the same button stays under the finger through every redraw and speeds up to all 1,818 in about 3 s", async () => {
+      vi.useFakeTimers();
+      const { layer } = await open(5000);
+      const more = button(layer, "more");
+      down(more);
+      vi.advanceTimersByTime(1000);
+      expect(button(layer, "more")).toBe(more);
+      expect(more.isConnected).toBe(true);
+      const early = Number(picked(layer)!.split("/")[0]);
+      expect(early).toBeGreaterThan(3);
+      expect(early).toBeLessThan(20);
+      vi.advanceTimersByTime(2000);
+      expect(picked(layer)).not.toBe("1,818/1,818");
+      vi.advanceTimersByTime(200);
+      expect(picked(layer)).toBe("1,818/1,818");
+      expect(more.disabled).toBe(true);
+      // Stopped at the most: no timer left running while the finger is still down.
+      expect(vi.getTimerCount()).toBe(0);
+      up();
+    });
+
+    it("held + stops at the room left, not at the stack", async () => {
+      vi.useFakeTimers();
+      const { layer } = await open(1234);
+      down(button(layer, "more"));
+      vi.advanceTimersByTime(10_000);
+      expect(picked(layer)).toBe("1,234/1,818");
+      expect(button(layer, "more").disabled).toBe(true);
+      up();
+    });
+
+    it("the release stops it where it is", async () => {
+      vi.useFakeTimers();
+      const { layer } = await open(5000);
+      down(button(layer, "more"));
+      vi.advanceTimersByTime(1500);
+      up();
+      const at = picked(layer);
+      vi.advanceTimersByTime(3000);
+      expect(picked(layer)).toBe(at);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("held − counts down in round jumps and stops at 0", async () => {
+      vi.useFakeTimers();
+      const { layer } = await open(5000);
+      click(layer, ".xfer-chip.is-stepping .xfer-step--max");
+      expect(picked(layer)).toBe("1,818/1,818");
+      down(button(layer, "less"));
+      vi.advanceTimersByTime(1100);
+      // Ones, then the first jump of ten lands on a round number.
+      expect(Number((picked(layer) ?? "").split("/")[0]?.replace(",", "")) % 10).toBe(0);
+      vi.advanceTimersByTime(10_000);
+      expect(picked(layer)).toBe("0/1,818");
+      expect(button(layer, "less").disabled).toBe(true);
+      expect(vi.getTimerCount()).toBe(0);
+      up();
+    });
+
+    it("a swipe that starts on + or a pointercancel before the delay moves none", async () => {
+      vi.useFakeTimers();
+      const { layer } = await open(5000);
+      down(button(layer, "more"));
+      window.dispatchEvent(new PointerEvent("pointercancel", { pointerId: 1 }));
+      vi.advanceTimersByTime(2000);
+      expect(picked(layer)).toBe("0/1,818");
+      down(button(layer, "more"));
+      window.dispatchEvent(new PointerEvent("pointermove", { pointerId: 1, clientX: 40, buttons: 1 }));
+      up();
+      vi.advanceTimersByTime(2000);
+      expect(picked(layer)).toBe("0/1,818");
+    });
+
+    it("closing the stepper or ending move mode mid-hold leaves no timer running", async () => {
+      vi.useFakeTimers();
+      const { layer } = await open(5000);
+      down(button(layer, "more"));
+      vi.advanceTimersByTime(600);
+      click(layer, ".xfer-chip.is-stepping .xfer-step--ok");
+      const at = counts(layer)[0];
+      vi.advanceTimersByTime(3000);
+      expect(counts(layer)[0]).toBe(at);
+      expect(vi.getTimerCount()).toBe(0);
+      up();
+
+      click(layer, ".xfer-chip", 0);
+      down(button(layer, "more"));
+      vi.advanceTimersByTime(600);
+      const atEnd = vi.getTimerCount();
+      mode!.end();
+      // Only the last redraw's one-shot frame callbacks are left, and they run out.
+      expect(vi.getTimerCount()).toBeLessThan(atEnd);
+      vi.advanceTimersByTime(100);
+      expect(vi.getTimerCount()).toBe(0);
+      up();
+    });
+
+    it("keeps keyboard focus on + through the redraw a step makes", async () => {
+      const { layer } = await open(5000);
+      const more = button(layer, "more");
+      more.focus();
+      more.click();
+      expect(picked(layer)).toBe("1/1,818");
+      expect(document.activeElement).toBe(more);
+    });
+  });
 });

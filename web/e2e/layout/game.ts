@@ -288,6 +288,10 @@ export const closeAll = async (page: Page): Promise<void> => {
       const tray = (globalThis as Record<string, unknown>)["__transferPreviewClose"];
       (globalThis as Record<string, unknown>)["__transferPreviewClose"] = null;
       if (typeof tray === "function") (tray as () => void)();
+      // "Graphics stopped" (patch 9.3) has no close: it goes when the graphics come back.
+      const stopped = (globalThis as Record<string, unknown>)["__graphicsStoppedClose"];
+      (globalThis as Record<string, unknown>)["__graphicsStoppedClose"] = null;
+      if (typeof stopped === "function") (stopped as () => void)();
     })
     .catch(() => undefined);
   // The Repeat attack's result covers the dock's More bubble on a phone
@@ -710,5 +714,23 @@ export const openYardCard = async (page: Page): Promise<boolean> => {
       timeout: 10_000,
     })
     .catch(() => undefined);
+  return true;
+};
+
+/**
+ * "Graphics stopped" (patch 9.3) as it shows over a blank screen, from the
+ * build's preview (`__graphicsStopped`, VITE_LAYOUT_CHECK): losing the real
+ * graphics would end the check's page. `closeAll` takes it away.
+ */
+export const openGraphicsStopped = async (page: Page): Promise<boolean> => {
+  const opened = await page.evaluate(() => {
+    const open = (globalThis as Record<string, unknown>)["__graphicsStopped"];
+    if (typeof open !== "function") return false;
+    const shut = (open as () => unknown)();
+    (globalThis as Record<string, unknown>)["__graphicsStoppedClose"] = shut;
+    return typeof shut === "function";
+  });
+  if (!opened) return false;
+  await page.locator(".overlay__layer .graphics-stopped__panel").first().waitFor({ timeout: 10_000 });
   return true;
 };

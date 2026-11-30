@@ -79,6 +79,7 @@ import {
   watchIdle,
   type PrewarmFacts,
 } from "@/game/maproom/mr2Prewarm";
+import { mapLowReasonHere, parallelCompileOf } from "@/game/maproom/mapLevel";
 import { paintedMapOn } from "@/game/maproom/painted/paintedSwitch";
 import { classicLook } from "@/game/classicLook";
 import { quality } from "@/game/quality";
@@ -3141,13 +3142,15 @@ export class YardScene implements Scene {
     this.stopMr2Prewarm?.();
     this.stopMr2Prewarm = null;
     if (prewarmStarted()) return;
+    const gl = (context.renderer as { gl?: WebGL2RenderingContext }).gl;
     const facts = (): PrewarmFacts => ({
-      level: quality(),
+      // The map's own level here (patch 9.3): a device the map holds at Low warms nothing, as on Low.
+      level: mapLowReasonHere(gl) === null ? quality() : "low",
       classic: classicLook(),
       mapRoom2: store.kind === "outpost" || (store.kind === "main" && mapRoomOf(store.save) === MapRoomChoice.MAP_ROOM_2),
       painted: paintedMapOn({ serverFlag: store.save.flags?.["mr2painted"] }),
       webGL2: (context.renderer as { context?: { webGLVersion?: number } }).context?.webGLVersion === 2,
-      parallelCompile: Boolean((context.renderer as { gl?: WebGL2RenderingContext }).gl?.getExtension("KHR_parallel_shader_compile")),
+      parallelCompile: parallelCompileOf(gl),
       switchedOff: prewarmSwitchedOff(),
     });
     // What the warm-up is waiting on, readable in the console as `__mr2Prewarm` (owner's Firefox

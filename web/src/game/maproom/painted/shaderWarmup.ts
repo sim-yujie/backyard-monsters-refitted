@@ -100,10 +100,25 @@ const fenceWait = async (gl: WebGL2RenderingContext, wait: Wait): Promise<boolea
   const fence = typeof gl.fenceSync === "function" ? gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) : null;
   if (!fence) return false;
   gl.flush();
-  do await wait();
-  while (!gl.isContextLost() && gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED);
-  if (!gl.isContextLost()) gl.deleteSync(fence);
+  // A fence from a context lost and restored meanwhile reads null for ever (patch 9.3): done, as failed.
+  let status: unknown;
+  do {
+    await wait();
+    status = gl.isContextLost() ? null : (gl.getSyncParameter(fence, gl.SYNC_STATUS) as unknown);
+  } while (status !== null && status !== gl.SIGNALED);
+  if (status !== null) gl.deleteSync(fence);
   return true;
+};
+
+/**
+ * Whether a background compile has ended. A program from a context lost and restored between two
+ * asks reads null for ever (WebGL: another context's object), never true: it has ended too, and
+ * reads as not linked (patch 9.3; it waited for good before, and the map's card with it).
+ */
+const compileEnded = (gl: WebGL2RenderingContext, parallel: ParallelCompile, entry: Started | null): boolean => {
+  if (entry === null || gl.isContextLost()) return true;
+  const status = gl.getProgramParameter(entry.program, parallel.COMPLETION_STATUS_KHR) as unknown;
+  return status === null || Boolean(status);
 };
 
 /**
@@ -120,9 +135,7 @@ export const warmPrograms = async (
   const parallel = parallelOf(gl);
   const started = programs.map((source) => start(gl, source));
   if (parallel) {
-    const done = (entry: Started | null): boolean =>
-      entry === null || gl.isContextLost() || Boolean(gl.getProgramParameter(entry.program, parallel.COMPLETION_STATUS_KHR));
-    while (!started.every(done)) await wait();
+    while (!started.every((entry) => compileEnded(gl, parallel, entry))) await wait();
   } else if (!(await fenceWait(gl, wait))) {
     // Neither: let the tiles draw first, then take the stall once.
     await wait();
@@ -143,6 +156,14 @@ export const warmPrograms = async (
  */
 export class ProgramWarmer {
   private readonly linked = new Map<string, boolean>();
+  /**
+   * Programs that failed because the context was lost while they compiled (patch 9.3): they read as
+   * failed, so the map's card does not wait on them, but they are compiled again when asked once the
+   * context is back (a real link failure is never tried again).
+   */
+  private readonly lostFailures = new Set<string>();
+  /** How many times the context was lost, from its canvas's `webglcontextlost` events. */
+  private losses = 0;
   private readonly pending = new Map<string, Promise<boolean>>();
   /** When each pending program really began compiling (after any queue), for the map's progress bar. */
   private readonly began = new Map<string, number>();
@@ -156,6 +177,10 @@ export class ProgramWarmer {
     private readonly host: ProgramHost | null = null,
   ) {
     this.parallel = parallelOf(gl) !== null;
+    const canvas = (gl as { canvas?: unknown }).canvas as Partial<EventTarget> | undefined;
+    canvas?.addEventListener?.("webglcontextlost", () => {
+      this.losses += 1;
+    });
   }
 
   /** Each source object's key, so asking every frame does not rebuild and rehash ~100 kB of text. */
@@ -203,12 +228,18 @@ export class ProgramWarmer {
   warm(source: ProgramSource): Promise<boolean> {
     if (this.host?.has(source)) return Promise.resolve(true);
     const key = this.key(source);
+    // A program that failed only because the context was lost is compiled again once it is back.
+    if (this.lostFailures.has(key) && !this.gl.isContextLost()) {
+      this.lostFailures.delete(key);
+      this.linked.delete(key);
+    }
     const known = this.linked.get(key);
     // A program the host lost (its context was lost and restored) is compiled again.
     if (known === false || (known === true && !this.host)) return Promise.resolve(known);
     let pending = this.pending.get(key);
     if (!pending) {
       const requested = performance.now();
+      const lossesBefore = this.losses;
       const compile = (): Promise<boolean> => {
         if (this.host?.has(source)) return Promise.resolve(true);
         // Timed for the map's open (`openMarks.ts`): from when it was asked for, and when it really began.
@@ -224,6 +255,7 @@ export class ProgramWarmer {
       const run = this.parallel ? compile() : (this.queue = this.queue.then(compile, compile));
       pending = (run as Promise<boolean>).then((ok) => {
         this.linked.set(key, ok);
+        if (!ok && (this.losses !== lossesBefore || this.gl.isContextLost())) this.lostFailures.add(key);
         this.pending.delete(key);
         this.began.delete(key);
         return ok;
