@@ -12,7 +12,7 @@ import {
   type SuspiciousResult,
 } from "./api";
 import { h, replace, type Child } from "./dom";
-import { ago, count, dateTime } from "./format";
+import { ago, count, dateTime, shortDay } from "./format";
 import { icon, type IconName } from "./icons";
 import { errorWords } from "./shiny";
 
@@ -29,7 +29,7 @@ import { errorWords } from "./shiny";
 
 export interface SuspiciousOptions {
   say(message: string): void;
-  /** Opens the player in Find a player. */
+  /** Opens the player's account (in Find a player). */
   openPlayer(userid: number): void;
 }
 
@@ -45,7 +45,17 @@ const deviceWord = (device: string | null): string => (device ? (DEVICE_WORDS[de
 /** How many rows a part shows before "Show all". */
 const SHOWN = 8;
 /** How long an armed Send bot check waits for the second press. */
-const ARM_MS = 5_000;
+const ARM_MS = 8_000;
+/** How many players "In more than one check" lists. */
+const REPEAT_SHOWN = 10;
+
+const PART_NAMES: readonly (readonly [string, string])[] = [
+  ["1", "Scripts"],
+  ["2", "Long hours"],
+  ["3", "Shared accounts"],
+  ["4", "Empire"],
+  ["5", "Server load"],
+];
 
 export class SuspiciousSection {
   readonly element = h("div", { class: "suspicious" });
@@ -57,18 +67,28 @@ export class SuspiciousSection {
   private scanning = false;
   /** Players with a check waiting or sent from this page. */
   private pending = new Set<number>();
+  /** Lists opened with "Show all", kept when the page draws again. */
+  private readonly opened = new Set<string>();
+  /** While drawing: the warning lists each player is in, the amber total, and each part's. */
+  private seen = new Map<number, string[]>();
+  private flagTotal = 0;
+  private partCounts = new Map<string, number>();
+  private currentPart = "";
+  /** While drawing a list's rows: its name, and whether it is a warning (amber) list. */
+  private currentList = { title: "", warn: false };
+  /** Disarms the armed Send bot check, if one is. */
+  private disarm: (() => void) | null = null;
 
   constructor(private readonly options: SuspiciousOptions) {
     replace(
       this.element,
-      h(
-        "p",
-        { class: "lede" },
-        "Players who may be using bots, scripts or extra accounts, or loading the server. Report only: nothing happens to a player unless you press Send bot check.",
-      ),
+      h("p", { class: "lede" }, "Players who may be using bots, scripts or extra accounts. Report only: nothing happens to a player unless you send a bot check."),
       this.head,
       this.body,
     );
+    this.element.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") this.disarm?.();
+    });
   }
 
   async refresh(): Promise<void> {
@@ -87,6 +107,7 @@ export class SuspiciousSection {
   }
 
   private show(answer: SuspiciousAnswer): void {
+    if (answer.scan?.id !== this.answer?.scan?.id) this.opened.clear();
     this.answer = answer;
     this.pending = new Set(answer.pending);
     this.renderHead();
@@ -131,7 +152,7 @@ export class SuspiciousSection {
         h(
           "option",
           { attrs: { value: String(row.id), ...(scan && row.id === scan.id ? { selected: "" } : {}) } },
-          `${row.day} · ${row.partial ? "part day" : "full day"} · ${row.kind === "daily" ? "daily scan" : "Scan now"} ${dateTime(row.ranAt)}`,
+          row.kind === "daily" ? `${shortDay(row.day)} · full day` : `${dateTime(row.ranAt)} · Scan now`,
         ),
       ),
     );
@@ -151,16 +172,21 @@ export class SuspiciousSection {
             ? h(
                 "p",
                 { class: "sus-when" },
-                h("strong", {}, scan.partial ? `Today so far (${scan.result.coveredHours} of 24 hours UTC)` : `Full day ${scan.day} (UTC)`),
+                h("strong", {}, scan.partial ? `Today so far (${scan.result.coveredHours} of 24 h)` : `Full day ${shortDay(scan.day)}`),
                 ` · scanned ${ago(scan.ranAt)} (${dateTime(scan.ranAt)})`,
                 scan.kind === "daily" ? " by the daily scan" : " with Scan now",
               )
             : h("p", { class: "sus-when" }, h("strong", {}, "No scan yet.")),
-          h(
-            "p",
-            { class: "hint" },
-            answer ? `The daily scan runs by itself at ${dateTime(answer.nextDailyAt)} and covers the whole day before (UTC).` : null,
-          ),
+          answer
+            ? h(
+                "p",
+                { class: "hint" },
+                `Next daily scan ${dateTime(answer.nextDailyAt)}, for the whole day before. Days and hours below are UTC (Singapore is UTC+8).`,
+                scan?.partial ? " The hour checks are scaled to the hours so far." : null,
+              )
+            : null,
+          // The part-day note says what the line above already does.
+          ...(scan?.result.notes ?? []).filter((note) => !note.startsWith("Today so far")).map((note) => h("p", { class: "hint" }, note)),
         ),
         h("div", { class: "sus-status-actions" }, (answer?.scans.length ?? 0) > 1 ? picker : null, scanButton),
       ),
@@ -168,21 +194,73 @@ export class SuspiciousSection {
   }
 
   private renderBody(): void {
+    this.disarm?.();
     const scan = this.answer?.scan;
     if (!scan) {
       replace(this.body, h("p", { class: "note" }, "No scan has run yet. Press Scan now to scan today so far."));
       return;
     }
     const r = scan.result;
-    const flags =
-      r.scripts.even.length +
-      r.scripts.noHousekeeping.length +
-      r.scripts.agents.length +
-      r.hours.long.length +
-      r.shared.groups.length +
-      r.shared.lockstep.length +
-      r.shared.help.length +
-      r.load.loops.length;
+    this.seen = new Map();
+    this.flagTotal = 0;
+    this.partCounts = new Map();
+    const parts = [
+      this.part("1", "Scripts and autoclickers", "Steady timing, no background checks, and scripts instead of a browser.", () => [
+        this.flagList(r, "Even timing", "20+ actions in a row, every gap at least 2 s and within about 10% of the average.", r.scripts.even, false, "scripts.even"),
+        this.flagList(
+          r,
+          "No background checks",
+          "A game tab checks mail and news in the background. Over 2,000 yard, hatch and transfer calls with under 1% of those checks.",
+          r.scripts.noHousekeeping,
+          false,
+          "scripts.noHousekeeping",
+        ),
+        this.flagList(r, "Script or tool", "20+ requests sent by a script or tool, not a web browser.", r.scripts.agents, false, "scripts.agents"),
+        this.flagList(
+          r,
+          "In-game checks raised",
+          "The game's own bot check fired by itself (steady timing, 200 of one action in an hour, or only pressing Stay protected).",
+          r.scripts.botChecks,
+          true,
+          "scripts.botChecks",
+        ),
+      ]),
+      this.part("2", "Long hours", "Hours with real actions, and tabs left open without play.", () => [
+        this.flagList(r, "Long play", r.partial ? "Real actions in 3 of every 4 hours so far." : "Real actions in 18+ of 24 hours.", r.hours.long, false, "hours.long"),
+        this.flagList(r, "Tab left open", "The game open 20+ hours with 6+ of them idle. Usually harmless.", r.hours.tabOpen, true, "hours.tabOpen"),
+      ]),
+      this.part(
+        "3",
+        "Shared and extra accounts",
+        "Accounts on one device or network, signing in together, or feeding each other helps. N1 and D1 are labels for this scan only, never real addresses.",
+        () => [
+          this.groupList(r, "One device or network", "2+ accounts on one device (network and browser), or 3+ on one network.", r.shared.groups, "shared.groups"),
+          this.pairList(r, r.shared.lockstep),
+          this.groupList(
+            r,
+            "Help-feeding groups",
+            "3-15 accounts giving 70%+ of 10+ helps to each other over 7 days, with half of them new or two on one network.",
+            r.shared.help,
+            "shared.help",
+          ),
+        ],
+      ),
+      this.part(
+        "4",
+        "Empire growth",
+        r.empire.now === "live" ? "The board now against the end of yesterday and a week before." : "The end of the day against the day before and a week before.",
+        () => [
+          this.flagList(r, r.partial ? "Biggest gains today" : "Biggest gains in the day", baseHint(r.empire.dayBase), r.empire.dayGains, true, "empire.dayGains"),
+          this.flagList(r, "Biggest gains in a week", baseHint(r.empire.weekBase), r.empire.weekGains, true, "empire.weekGains"),
+          this.flagList(r, "Big climbs", "Up 20+ places into the top 50.", r.empire.climbs, false, "empire.climbs"),
+          this.flagList(r, "New accounts in the top 100", "Made in the last 14 days.", r.empire.newInTop, false, "empire.newInTop"),
+        ],
+      ),
+      this.part("5", "Server load", "Signed-out tabs that will not stop, and the busiest accounts.", () => [
+        this.loopList(r, r.load.loops),
+        this.flagList(r, "Heaviest accounts", "The 10 accounts with the most requests; marked past 40,000 (half the daily cap).", r.load.heaviest, true, "load.heaviest"),
+      ]),
+    ];
     replace(
       this.body,
       h(
@@ -190,45 +268,10 @@ export class SuspiciousSection {
         { class: "figures sus-figures" },
         this.figure("chart", "Accounts seen", count(r.totals.accounts)),
         this.figure("server", "Requests", count(r.totals.requests)),
-        this.figure("out", "Signed out", count(r.totals.signedOutRequests), `${count(r.totals.signedOutUnauth)} refused (401)`),
-        this.figure("flag", "Flags", count(flags)),
+        this.figure("out", "Signed-out traffic", count(r.totals.signedOutRequests), `${count(r.totals.signedOutUnauth)} refused (not signed in)`),
+        this.figure("flag", "Flags", count(this.flagTotal), "The amber counts below"),
       ),
-      r.notes.length ? h("ul", { class: "sus-notes" }, ...r.notes.map((note) => h("li", { class: "hint" }, note))) : null,
-      this.part(
-        "1",
-        "Scripts and autoclickers",
-        "Even timing, clients that never do the browser's housekeeping, and non-browser clients.",
-        [
-          this.flagList(r, "Even timing", "20+ actions in a row, every gap at least 2 s and within 10% of the others.", r.scripts.even, false, "scripts.even"),
-          this.flagList(r, "No housekeeping", "Over 2,000 yard, hatch and transfer calls with under 1% browser polls.", r.scripts.noHousekeeping, false, "scripts.noHousekeeping"),
-          this.flagList(r, "Non-browser client", "20+ requests from a script, a headless browser or no agent.", r.scripts.agents, false, "scripts.agents"),
-          this.flagList(r, "In-game checks raised", "The game's own bot check (even timing, 200 of one action an hour, Stay protected only).", r.scripts.botChecks, true, "scripts.botChecks"),
-        ],
-      ),
-      this.part("2", "Long hours", "Hours with real actions, and tabs left open without play.", [
-        this.flagList(r, "Long play", r.partial ? "Real actions in 3 of every 4 hours so far." : "Real actions in 18+ of 24 hours.", r.hours.long, false, "hours.long"),
-        this.flagList(r, "Tab left open", "The game open 20+ hours with 6+ of them idle. Usually harmless.", r.hours.tabOpen, true, "hours.tabOpen"),
-      ]),
-      this.part("3", "Shared and extra accounts", "Accounts on one device or network, signing in together, or feeding each other helps.", [
-        this.groupList(r, "One device or network", "2+ accounts on one device (network and browser), or 3+ on one network.", r.shared.groups, "shared.groups"),
-        this.pairList(r, r.shared.lockstep),
-        this.groupList(r, "Help-feeding groups", "3-15 accounts giving 70%+ of 10+ helps to each other over 7 days, with half of them new or two on one network.", r.shared.help, "shared.help"),
-      ]),
-      this.part(
-        "4",
-        "Empire growth",
-        r.empire.now === "live" ? "The board now against the end of yesterday and a week before." : "The end of the day against the day before and a week before.",
-        [
-          this.flagList(r, r.partial ? "Biggest gains today" : "Biggest gains in the day", baseHint(r.empire.dayBase), r.empire.dayGains, true),
-          this.flagList(r, "Biggest gains in a week", baseHint(r.empire.weekBase), r.empire.weekGains, true),
-          this.flagList(r, "Big climbs", "Up 20+ places into the top 50.", r.empire.climbs, false, "empire.climbs"),
-          this.flagList(r, "New accounts in the top 100", "Made in the last 14 days.", r.empire.newInTop, false, "empire.newInTop"),
-        ],
-      ),
-      this.part("5", "Server load", "Looping tabs, 401 storms and the heaviest clients.", [
-        this.loopList(r, r.load.loops),
-        this.flagList(r, "Heaviest accounts", "The 10 accounts with the most requests; red past 40,000 (half the daily cap).", r.load.heaviest, true),
-      ]),
+      h("div", { class: "sus-layout" }, h("aside", { class: "sus-rail" }, this.jumpBar(parts), this.repeatPanel(r)), h("div", { class: "sus-parts" }, ...parts)),
     );
   }
 
@@ -242,31 +285,103 @@ export class SuspiciousSection {
     );
   }
 
-  private part(number: string, title: string, lede: string, lists: HTMLElement[]): HTMLElement {
+  /** The five parts with their amber counts; a press scrolls to the part. */
+  private jumpBar(parts: HTMLElement[]): HTMLElement {
+    return h(
+      "nav",
+      { class: "sus-jump", attrs: { "aria-label": "Parts of the scan" } },
+      ...PART_NAMES.map(([number, name], i) => {
+        const found = this.partCounts.get(number) ?? 0;
+        return h(
+          "button",
+          {
+            class: "sus-jump-link",
+            attrs: { type: "button", "data-part": number },
+            onClick: () => parts[i]?.scrollIntoView?.({ behavior: "smooth", block: "start" }),
+          },
+          h("span", {}, `${number}. ${name}`),
+          h("span", { class: `chip ${found ? "chip-warn" : "chip-quiet"}` }, count(found)),
+        );
+      }),
+    );
+  }
+
+  /** Players found by two or more warning lists: where to start. */
+  private repeatPanel(r: SuspiciousResult): HTMLElement {
+    const repeat = [...this.seen.entries()]
+      .filter(([, lists]) => lists.length > 1)
+      .sort((a, b) => b[1].length - a[1].length || this.name(r, a[0]).localeCompare(this.name(r, b[0])));
+    return h(
+      "section",
+      { class: "panel sus-repeat", attrs: { "aria-labelledby": "sus-repeat-title" } },
+      h(
+        "h2",
+        { class: "sus-list-title", attrs: { id: "sus-repeat-title" } },
+        "In more than one check",
+        h("span", { class: `chip ${repeat.length ? "chip-warn" : "chip-quiet"}` }, count(repeat.length)),
+      ),
+      repeat.length
+        ? h(
+            "ul",
+            { class: "sus-repeat-list" },
+            ...repeat.slice(0, REPEAT_SHOWN).map(([userid, lists]) =>
+              h(
+                "li",
+                { attrs: { "data-repeat": String(userid) } },
+                h("div", { class: "row-top" }, ...this.who(r, userid), h("span", { class: "sus-repeat-count" }, `${lists.length} checks`)),
+                h("p", { class: "hint" }, lists.join(" · ")),
+              ),
+            ),
+          )
+        : h("p", { class: "hint" }, "Nobody is in more than one check."),
+      repeat.length > REPEAT_SHOWN ? h("p", { class: "hint" }, `And ${count(repeat.length - REPEAT_SHOWN)} more.`) : null,
+    );
+  }
+
+  private part(number: string, title: string, lede: string, lists: () => HTMLElement[]): HTMLElement {
+    this.currentPart = number;
     return h(
       "section",
       { class: "panel sus-part", attrs: { "data-part": number, "aria-labelledby": `sus-part-${number}` } },
       h("h2", { class: "section-title", attrs: { id: `sus-part-${number}` } }, `${number}. ${title}`),
       h("p", { class: "hint sus-part-lede" }, lede),
-      ...lists,
+      ...lists(),
     );
   }
 
+  /** Starts a list's rows: who is in it counts for "In more than one check" when it is a warning list. */
+  private startList(title: string, warn: boolean): void {
+    this.currentList = { title, warn };
+  }
+
+  private note(userid: number): void {
+    if (!this.currentList.warn) return;
+    const lists = this.seen.get(userid) ?? [];
+    if (!lists.includes(this.currentList.title)) lists.push(this.currentList.title);
+    this.seen.set(userid, lists);
+  }
+
   /** A list's heading, hint and rows, with "Show all" past {@link SHOWN}. */
-  private list(title: string, hint: string, rows: HTMLElement[], informational = false, total = rows.length): HTMLElement {
-    const shown = rows.slice(0, SHOWN);
+  private list(key: string, title: string, hint: string, rows: HTMLElement[], informational = false, total = rows.length): HTMLElement {
+    if (!informational) {
+      this.flagTotal += total;
+      this.partCounts.set(this.currentPart, (this.partCounts.get(this.currentPart) ?? 0) + total);
+    }
+    const open = this.opened.has(key);
+    const shown = open ? rows : rows.slice(0, SHOWN);
     const more = rows.length - shown.length;
     const ul = h("ul", { class: "rows sus-rows" }, ...shown);
     const showAll = more
-      ? h("button", { class: "button link", attrs: { type: "button" } }, `Show all ${count(rows.length)}`)
+      ? h("button", { class: "button link sus-more", attrs: { type: "button" } }, `Show all ${count(rows.length)}`)
       : null;
     showAll?.addEventListener("click", () => {
+      this.opened.add(key);
       replace(ul, ...rows);
       showAll.remove();
     });
     return h(
       "div",
-      { class: "sus-list" },
+      { class: "sus-list", attrs: { "data-list": key } },
       h(
         "h3",
         { class: "sus-list-title" },
@@ -280,25 +395,22 @@ export class SuspiciousSection {
     );
   }
 
-  private flagList(
-    r: SuspiciousResult,
-    title: string,
-    hint: string,
-    flags: SuspiciousFlag[],
-    informational = false,
-    key?: string,
-  ): HTMLElement {
+  private flagList(r: SuspiciousResult, title: string, hint: string, flags: SuspiciousFlag[], informational: boolean, key: string): HTMLElement {
+    this.startList(title, !informational);
     return this.list(
+      key,
       title,
       hint,
-      flags.map((f) => this.playerRow(r, f.userid, f.why, `${title}: ${f.why}`, f.flagged)),
+      flags.map((f) => this.playerRow(r, f, `${title}: ${f.why}`, !informational || f.flagged === true)),
       informational,
-      (key && r.listTotals?.[key]) || flags.length,
+      r.listTotals?.[key] || flags.length,
     );
   }
 
   private groupList(r: SuspiciousResult, title: string, hint: string, groups: SuspiciousGroup[], key: string): HTMLElement {
+    this.startList(title, true);
     return this.list(
+      key,
       title,
       hint,
       groups.map((group) =>
@@ -307,7 +419,7 @@ export class SuspiciousSection {
           { class: "sus-group", attrs: { "data-kind": group.kind } },
           h(
             "div",
-            { class: "row-top" },
+            { class: "row-top sus-group-top" },
             h("span", { class: "chip chip-quiet sus-label" }, icon(group.kind === "help" ? "gift" : "server", 14), ` ${group.label}`),
             group.device ? h("span", { class: "chip chip-quiet" }, deviceWord(group.device)) : null,
             h("span", { class: "row-title" }, `${count(group.size ?? group.userids.length)} accounts`),
@@ -329,7 +441,9 @@ export class SuspiciousSection {
   }
 
   private pairList(r: SuspiciousResult, pairs: SuspiciousPair[]): HTMLElement {
+    this.startList("Signing in together", true);
     return this.list(
+      "shared.lockstep",
       "Signing in together",
       "Two accounts on one network whose sign-ins came within 30 s of each other 3+ times.",
       pairs.map((pair) =>
@@ -338,7 +452,7 @@ export class SuspiciousSection {
           { class: "sus-group", attrs: { "data-kind": "lockstep" } },
           h(
             "div",
-            { class: "row-top" },
+            { class: "row-top sus-group-top" },
             h("span", { class: "chip chip-quiet sus-label" }, icon("clock", 14), ` ${pair.label}`),
             h("span", { class: "row-title" }, `${this.name(r, pair.a)} + ${this.name(r, pair.b)}`),
           ),
@@ -357,17 +471,19 @@ export class SuspiciousSection {
   }
 
   private loopList(r: SuspiciousResult, loops: SuspiciousLoop[]): HTMLElement {
+    this.startList("Stuck tabs and sign-in floods", true);
     return this.list(
-      "Looping tabs and 401 storms",
-      "Signed-out clients with 5,000+ requests in a day, 1,000+ refused (401), or 300+ in one hour.",
+      "load.loops",
+      "Stuck tabs and sign-in floods",
+      "Signed-out game tabs with 5,000+ requests in a day, 1,000+ refused, or 300+ in one hour.",
       loops.map((loop) =>
         h(
           "li",
           { class: "sus-group", attrs: { "data-kind": loop.kind } },
           h(
             "div",
-            { class: "row-top" },
-            h("span", { class: `chip ${loop.kind === "loop" ? "chip-bad" : "chip-warn"}` }, loop.kind === "loop" ? "Looping tab" : "401 storm"),
+            { class: "row-top sus-group-top" },
+            h("span", { class: `chip ${loop.kind === "loop" ? "chip-bad" : "chip-warn"}` }, loop.kind === "loop" ? "Looping tab" : "Sign-in flood"),
             h("span", { class: "chip chip-quiet sus-label" }, icon("server", 14), ` ${loop.label}`),
             h("span", { class: "chip chip-quiet" }, deviceWord(loop.device)),
           ),
@@ -395,13 +511,23 @@ export class SuspiciousSection {
     return this.player(r, userid)?.username ?? `account ${userid}`;
   }
 
-  /** The player's name, number and marks (banned, new, check waiting). */
+  /** The player's name (opens their account), number and marks (banned, new). */
   private who(r: SuspiciousResult, userid: number): Child[] {
     const player = this.player(r, userid);
     const made = player?.madeAt ? Date.parse(player.madeAt) : null;
     const fresh = made !== null && Date.parse(`${r.day}T00:00:00Z`) + 86_400_000 - made <= 14 * 86_400_000;
     return [
-      h("span", { class: "row-title sus-name" }, player?.username ?? "Account gone"),
+      player
+        ? h(
+            "button",
+            {
+              class: "link-button sus-name",
+              attrs: { type: "button", title: `Open ${player.username}'s account`, "data-action": "open-player" },
+              onClick: () => this.options.openPlayer(userid),
+            },
+            player.username,
+          )
+        : h("span", { class: "row-title sus-name" }, "Account gone"),
       h("span", { class: "chip chip-quiet" }, `#${userid}`),
       player?.level ? h("span", { class: "chip chip-quiet", attrs: { title: "Main yard level" } }, `Lv ${player.level}`) : null,
       fresh ? h("span", { class: "chip chip-warn", attrs: { title: `Account made ${player!.madeAt!.slice(0, 10)}` } }, "New") : null,
@@ -409,55 +535,69 @@ export class SuspiciousSection {
     ];
   }
 
-  private playerRow(r: SuspiciousResult, userid: number, why: string, reason: string, flagged?: boolean): HTMLElement {
+  private playerRow(r: SuspiciousResult, f: SuspiciousFlag, reason: string, canCheck: boolean): HTMLElement {
+    this.note(f.userid);
     return h(
       "li",
-      { class: `sus-row${flagged ? " is-flagged" : ""}`, attrs: { "data-player": String(userid) } },
-      h("div", { class: "sus-row-main" }, h("div", { class: "row-top" }, ...this.who(r, userid)), h("p", { class: "row-meta" }, why)),
-      this.actions(r, userid, reason),
+      { class: `sus-row${f.flagged ? " is-flagged" : ""}`, attrs: { "data-player": String(f.userid) } },
+      h(
+        "div",
+        { class: "sus-row-main" },
+        h("div", { class: "row-top" }, ...this.who(r, f.userid), f.flagged ? h("span", { class: "chip chip-bad" }, "Over 40,000") : null),
+        h("p", { class: "row-meta" }, f.why),
+      ),
+      this.actions(r, f.userid, reason, canCheck),
     );
   }
 
   private memberRow(r: SuspiciousResult, userid: number, reason: string): HTMLElement {
+    this.note(userid);
     return h(
       "li",
       { class: "sus-member", attrs: { "data-player": String(userid) } },
       h("div", { class: "row-top" }, ...this.who(r, userid)),
-      this.actions(r, userid, reason),
+      this.actions(r, userid, reason, true),
     );
   }
 
-  private actions(r: SuspiciousResult, userid: number, reason: string): HTMLElement {
-    const box = h("div", { class: "sus-actions" });
-    const gone = !this.player(r, userid);
-    const find = gone
-      ? null
-      : h("button", { class: "button quiet", attrs: { type: "button" }, onClick: () => this.options.openPlayer(userid) }, "Find a player");
-    replace(box, find, gone ? null : this.checkControl(userid, reason));
-    return box;
+  /** A waiting check shows on every row of the player; the button only on warning rows of players not banned. */
+  private actions(r: SuspiciousResult, userid: number, reason: string, canCheck: boolean): HTMLElement {
+    const player = this.player(r, userid);
+    if (this.pending.has(userid)) return h("div", { class: "sus-actions" }, pendingChip());
+    return h("div", { class: "sus-actions" }, canCheck && player && !player.banned ? this.checkControl(userid, player.username, reason) : null);
   }
 
-  /** "Send bot check": the first press arms it for {@link ARM_MS}, the second sends. */
-  private checkControl(userid: number, reason: string): HTMLElement {
-    if (this.pending.has(userid)) {
-      return h("span", { class: "chip chip-warn sus-pending", attrs: { title: "A bot check is waiting for this player's answer" } }, icon("clock", 14), " Check waiting");
-    }
-    const button = h("button", { class: "button quiet sus-check", attrs: { type: "button", "data-action": "bot-check" } }, "Send bot check");
+  /** "Send bot check": the first press arms it for {@link ARM_MS}, the second sends. One armed at a time; Escape disarms. */
+  private checkControl(userid: number, username: string, reason: string): HTMLElement {
+    const button = h(
+      "button",
+      { class: "button sus-check", attrs: { type: "button", "data-action": "bot-check", "aria-label": `Send bot check to ${username}` } },
+      "Send bot check",
+    );
     let armed = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
+    const disarm = () => {
+      if (timer) clearTimeout(timer);
+      timer = null;
+      armed = false;
+      button.classList.remove("primary", "is-armed");
+      button.textContent = "Send bot check";
+      button.setAttribute("aria-label", `Send bot check to ${username}`);
+      if (this.disarm === disarm) this.disarm = null;
+    };
     button.addEventListener("click", async () => {
       if (!armed) {
+        this.disarm?.();
         armed = true;
-        button.classList.replace("quiet", "danger");
+        this.disarm = disarm;
+        button.classList.add("primary", "is-armed");
         button.textContent = "Press again to send";
-        timer = setTimeout(() => {
-          armed = false;
-          button.classList.replace("danger", "quiet");
-          button.textContent = "Send bot check";
-        }, ARM_MS);
+        button.setAttribute("aria-label", `Press again to send a bot check to ${username}`);
+        timer = setTimeout(disarm, ARM_MS);
         return;
       }
       if (timer) clearTimeout(timer);
+      if (this.disarm === disarm) this.disarm = null;
       button.disabled = true;
       button.textContent = "Sending…";
       try {
@@ -471,18 +611,19 @@ export class SuspiciousSection {
         } else {
           this.options.say(`Bot check not sent: ${errorWords(err)}`);
           button.disabled = false;
-          armed = false;
-          button.classList.replace("danger", "quiet");
-          button.textContent = "Send bot check";
+          disarm();
           return;
         }
       }
-      // Every row of this player shows it.
-      this.renderBody();
+      // Every row of this player shows it, in place: open lists stay open.
+      for (const box of this.element.querySelectorAll(`[data-player="${userid}"] > .sus-actions`)) replace(box, pendingChip());
     });
     return button;
   }
 }
+
+const pendingChip = (): HTMLElement =>
+  h("span", { class: "chip chip-warn sus-pending", attrs: { title: "A bot check is waiting for this player's answer" } }, icon("clock", 14), " Check waiting");
 
 const baseHint = (base: string | null): string =>
   base ? `Compared with the end of ${base} (UTC).` : "No earlier snapshot yet: this list starts once there is one.";

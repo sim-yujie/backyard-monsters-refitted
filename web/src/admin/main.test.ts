@@ -225,7 +225,29 @@ describe("the owner's first look", () => {
     await settle();
     const tabs = (view: string) =>
       [...document.querySelectorAll(`#view-${view} .subnav a .nav-state`)].map((s) => s.previousElementSibling?.textContent);
-    expect(tabs("photos")).toEqual(["Review", "Photo reports", "Find a player", "Attack log", "Flagged", "Suspicious play", "Moderators", "Chat filter", "Moderator mail"]);
+    // Five on the row, then More: on a phone Photo reports and Find a player move into it too (neon, 1 Dec 2026).
+    expect(tabs("photos")).toEqual([
+      "Review",
+      "Photo reports",
+      "Find a player",
+      "Flagged",
+      "Suspicious play",
+      "Photo reports",
+      "Find a player",
+      "Attack log",
+      "Moderators",
+      "Chat filter",
+      "Moderator mail",
+    ]);
+    expect([...document.querySelectorAll("#view-photos .subnav > a")].map((a) => a.getAttribute("data-view"))).toEqual([
+      "moderation",
+      "photos",
+      "find",
+      "flagged",
+      "suspicious",
+    ]);
+    expect(document.querySelector("#view-attacks .subnav-more")?.classList.contains("is-current")).toBe(true);
+    expect(document.querySelector("#view-attacks .subnav-more .more-wide")?.textContent).toBe("Attack log");
     // Announcements keeps only announcements: no tab row; Events has its own menu link.
     expect(tabs("announcements")).toEqual([]);
     expect(tabs("events")).toEqual([]);

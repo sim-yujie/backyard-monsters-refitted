@@ -125,7 +125,7 @@ describe("the Suspicious play tab", () => {
     const loop = document.querySelector('.sus-group[data-kind="loop"]')!;
     expect(loop.textContent).toContain("Looping tab");
     expect(loop.textContent).toContain("ward14");
-    expect(document.querySelector(".sus-when")!.textContent).toContain("Full day 2026-11-30");
+    expect(document.querySelector(".sus-when")!.textContent).toContain("Full day 30 Nov");
     expect(document.body.textContent).toContain("No earlier snapshot yet");
     expect(document.body.textContent).not.toMatch(/\d+\.\d+\.\d+\.\d+/);
   });
@@ -137,7 +137,7 @@ describe("the Suspicious play tab", () => {
     await flush();
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(0);
     expect(button.textContent).toBe("Press again to send");
-    expect(button.classList.contains("danger") && !button.classList.contains("quiet")).toBe(true);
+    expect(button.classList.contains("primary") && button.classList.contains("is-armed")).toBe(true);
     button.click();
     await flush();
     await flush();
@@ -167,8 +167,114 @@ describe("the Suspicious play tab", () => {
     await flush();
     await flush();
     expect(calls.filter((c) => c.method === "POST").map((c) => c.path.replace(/^\/api\/[^/]+/, ""))).toEqual(["/admin/suspicious/scan"]);
-    expect(document.querySelector(".sus-when")!.textContent).toContain("Today so far (9 of 24 hours UTC)");
+    expect(document.querySelector(".sus-when")!.textContent).toContain("Today so far (9 of 24 h)");
     expect(said).toContain("Scanned today so far.");
+  });
+
+  it("opens a player from their name; the button only on warning rows of players not banned", async () => {
+    answers["GET /admin/suspicious"] = [
+      200,
+      {
+        error: 0,
+        ...answer({
+          scan: {
+            ...answer().scan!,
+            result: result({
+              players: { ...result().players, "945": player(945, "lwercaseguy", { banned: true }) },
+            }),
+          },
+        }),
+      },
+    ];
+    const { opened } = await mount();
+    expect(document.body.textContent).not.toContain("Find a player");
+    document.querySelector<HTMLButtonElement>('.sus-row[data-player="3159"] [data-action="open-player"]')!.click();
+    expect(opened).toEqual([3159]);
+    // In-game checks and the heaviest list are for reading: no button there.
+    expect(document.querySelector('[data-list="scripts.botChecks"] [data-action="bot-check"]')).toBeNull();
+    expect(document.querySelector('[data-list="load.heaviest"] [data-action="bot-check"]')).toBeNull();
+    expect(document.querySelector('[data-list="hours.long"] [data-action="bot-check"]')).not.toBeNull();
+    // A banned player gets none.
+    expect(document.querySelector('.sus-member[data-player="945"] [data-action="bot-check"]')).toBeNull();
+    expect(document.querySelector('.sus-member[data-player="1239"] [data-action="bot-check"]')).not.toBeNull();
+  });
+
+  it("lists players found by more than one check, and counts the amber rows as Flags", async () => {
+    answers["GET /admin/suspicious"] = [
+      200,
+      {
+        error: 0,
+        ...answer({
+          scan: {
+            ...answer().scan!,
+            result: result({
+              scripts: { ...result().scripts, agents: [{ userid: 2404, check: "agent", why: "40 of 900 requests from a script or tool, not a browser" }] },
+            }),
+          },
+        }),
+      },
+    ];
+    await mount();
+    const repeat = [...document.querySelectorAll(".sus-repeat-list li")];
+    expect(repeat).toHaveLength(1);
+    expect(repeat[0]!.textContent).toContain("Pisay2020");
+    expect(repeat[0]!.textContent).toContain("2 checks");
+    expect(repeat[0]!.textContent).toContain("Script or tool · Long play");
+    // even 1 + agents 1 + long 1 + one device group 1 + one loop 1; the reading lists do not count.
+    const flags = [...document.querySelectorAll(".sus-figures .figure")].find((f) => f.textContent?.includes("Flags"));
+    expect(flags?.querySelector(".figure-value")?.textContent).toBe("5");
+    expect(document.querySelector('.sus-jump [data-part="1"]')?.textContent).toContain("2");
+  });
+
+  it("keeps an opened list open after a bot check", async () => {
+    const many = Array.from({ length: 10 }, (_, i) => 6000 + i);
+    answers["GET /admin/suspicious"] = [
+      200,
+      {
+        error: 0,
+        ...answer({
+          scan: {
+            ...answer().scan!,
+            result: result({
+              players: { ...result().players, ...Object.fromEntries(many.map((id) => [String(id), player(id, `p${id}`)])) },
+              scripts: {
+                ...result().scripts,
+                even: [...many, 3159].map((userid) => ({ userid, check: "even", why: "30 actions in a row 9.0 s apart" })),
+              },
+            }),
+          },
+        }),
+      },
+    ];
+    await mount();
+    const list = () => document.querySelector('[data-list="scripts.even"]')!;
+    expect(list().querySelectorAll(".sus-row")).toHaveLength(8);
+    list().querySelector<HTMLButtonElement>(".sus-more")!.click();
+    expect(list().querySelectorAll(".sus-row")).toHaveLength(11);
+    const button = list().querySelector<HTMLButtonElement>('.sus-row[data-player="3159"] [data-action="bot-check"]')!;
+    button.click();
+    button.click();
+    await flush();
+    await flush();
+    expect(list().querySelectorAll(".sus-row")).toHaveLength(11);
+    expect(list().querySelector('.sus-row[data-player="3159"] .sus-pending')).not.toBeNull();
+  });
+
+  it("arms one Send bot check at a time, and Escape disarms it", async () => {
+    answers["GET /admin/suspicious"] = [
+      200,
+      { error: 0, ...answer({ scan: { ...answer().scan!, result: result({ hours: { long: [{ userid: 77, check: "long", why: "x" }], tabOpen: [] } }) } }) },
+    ];
+    await mount();
+    const first = document.querySelector<HTMLButtonElement>('.sus-row[data-player="3159"] [data-action="bot-check"]')!;
+    const second = document.querySelector<HTMLButtonElement>('.sus-row[data-player="77"] [data-action="bot-check"]')!;
+    first.click();
+    second.click();
+    expect(first.textContent).toBe("Send bot check");
+    expect(second.textContent).toBe("Press again to send");
+    second.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(second.textContent).toBe("Send bot check");
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(0);
   });
 
   it("says when there is no scan yet", async () => {

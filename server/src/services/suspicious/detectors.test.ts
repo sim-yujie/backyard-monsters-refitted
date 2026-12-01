@@ -24,6 +24,7 @@ import {
   requestKind,
   scriptedAgentFlags,
   sharedGroups,
+  pathWords,
   shortPath,
   signedOutLoops,
   togetherCount,
@@ -85,7 +86,7 @@ describe("even timing (section 1)", () => {
     const flags = evenTimingFlags([day(3159, { evenRuns: 1, evenBest: run })]);
     expect(flags).toHaveLength(1);
     expect(flags[0]!.why).toContain("s apart");
-    expect(flags[0]!.why).toContain("bm/yard/bank");
+    expect(flags[0]!.why).toContain("last: banking");
   });
 
   test("normal uneven human play (gaps 0.9-3.1 s mixed with longer pauses) is not", () => {
@@ -163,6 +164,10 @@ describe("script tests (section 1)", () => {
     expect(requestKind("/api/v1.0.0/worldmapv2/getarea")).toBe("other");
     expect(shortPath("/api/v1.0.0/bm/yard/quests/state")).toBe("/bm/yard/quests/state");
     expect(shortPath("/api/v1.0.0/bugreports/12/image")).toBe("/bugreports/:n/image");
+    // In the tab, paths read as words.
+    expect(pathWords("POST /api/:apiVersion/bm/yard/bank")).toBe("banking");
+    expect(pathWords("/bm/yard/quests/state")).toBe("quest checks");
+    expect(pathWords("POST /api/:apiVersion/bm/yard/build")).toBe("yard build");
   });
 });
 

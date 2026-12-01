@@ -209,6 +209,28 @@ export const shortPath = (path: string): string => {
   return trimmed.replace(/\/\d+(?=\/|$)/g, "/:n").slice(0, 80);
 };
 
+/** Common paths in the tab's words; the rest as their words (`/bm/yard/build` -> "yard build"). */
+const PATH_WORDS: readonly (readonly [string, string])[] = [
+  ["/bm/yard/bank", "banking"],
+  ["/hatchery/add", "hatching"],
+  ["/bm/yard/quests/state", "quest checks"],
+  ["/bm/yard/state", "yard refreshes"],
+  ["/base/save", "saving the yard"],
+  ["/base/load", "loading yards"],
+  ["/transferassets", "moving monsters"],
+  ["/bm/friends/help", "helping friends"],
+  ["/bm/presence/stay", "Stay protected"],
+  ["/player/mailstatus", "mail checks"],
+];
+
+/** A path in plain words for the tab: "banking", "quest checks", "yard build". */
+export const pathWords = (path: string): string => {
+  const short = shortPath(path.replace(/^\w+ /, ""));
+  const known = PATH_WORDS.find(([p]) => short.includes(p));
+  if (known) return known[1];
+  return short.split("/").filter((part) => part && part !== "bm" && !part.startsWith(":")).join(" ") || short;
+};
+
 // ---- Even timing ----------------------------------------------------------
 
 /** An even-timing run, as stored on the day's row (`play_day.even_best`). */
@@ -347,7 +369,7 @@ export const evenTimingFlags = (days: readonly PlayDay[]): AccountFlag[] =>
         check: "even",
         why:
           `${run.gaps + 1} actions in a row ${(run.meanMs / 1000).toFixed(1)} s apart (widest gap ` +
-          `${pct(run.spread)} off that), ${clock(run.startAt)}-${clock(run.endAt)} UTC, last on ${shortPath(run.route.replace(/^\w+ /, ""))}${runs}`,
+          `${pct(run.spread)} off the average), ${clock(run.startAt)}-${clock(run.endAt)} UTC, last: ${pathWords(run.route)}${runs}`,
         score: run.gaps * 10 + day.evenRuns,
       };
     })
@@ -361,8 +383,8 @@ export const noHousekeepingFlags = (days: readonly PlayDay[]): AccountFlag[] =>
       userid: day.userid,
       check: "nohk",
       why:
-        `${fmt(day.work)} yard/hatch/transfer calls but only ${fmt(day.housekeeping)} housekeeping polls ` +
-        `(${pct(day.requests ? day.housekeeping / day.requests : 0, 2)} of ${fmt(day.requests)} requests; a browser sends 1%+)`,
+        `${fmt(day.work)} yard, hatch and transfer calls but only ${fmt(day.housekeeping)} background checks (mail, news) ` +
+        `(${pct(day.requests ? day.housekeeping / day.requests : 0, 2)} of ${fmt(day.requests)} requests; a game tab sends 1%+)`,
       score: day.work,
     }))
     .sort((a, b) => b.score - a.score);
@@ -374,7 +396,7 @@ export const scriptedAgentFlags = (days: readonly PlayDay[]): AccountFlag[] =>
     .map((day) => ({
       userid: day.userid,
       check: "agent",
-      why: `${fmt(day.scripted)} of ${fmt(day.requests)} requests from a non-browser client (script, headless browser or no agent)`,
+      why: `${fmt(day.scripted)} of ${fmt(day.requests)} requests from a script or tool, not a browser`,
       score: day.scripted,
     }))
     .sort((a, b) => b.score - a.score);
@@ -748,8 +770,8 @@ export const signedOutLoops = (clients: readonly SignedOutDay[], allRequests: nu
       kind: c.requests >= LOOP_REQUESTS ? ("loop" as const) : ("storm" as const),
       why:
         `${fmt(c.requests)} requests signed out (${pct(allRequests ? c.requests / allRequests : 0)} of the day's), ` +
-        `${fmt(c.unauth)} refused as signed out (401), busiest hour ${fmt(c.peakHour)}, ` +
-        `in hours ${hourRanges(c.hours)} UTC${c.topPath ? `, mostly ${c.topPath}` : ""}`,
+        `${fmt(c.unauth)} refused as signed out, busiest hour ${fmt(c.peakHour)}, ` +
+        `in hours ${hourRanges(c.hours)} UTC${c.topPath ? `, mostly ${pathWords(c.topPath)}` : ""}`,
       requests: c.requests,
     }))
     .sort((a, b) => b.requests - a.requests);

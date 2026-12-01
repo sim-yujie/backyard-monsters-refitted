@@ -305,11 +305,15 @@ const flag = (f: AccountFlag & { flagged?: boolean }): ScanFlag => ({
 
 const moveWhy = (move: EmpireMove, span: string): string => {
   const rank =
-    move.rankBefore === null ? `now rank ${move.rank} (new on the board)` : `rank ${move.rankBefore} -> ${move.rank}`;
+    move.rankBefore === null
+      ? `now rank ${move.rank} (new on the board)`
+      : move.rankBefore === move.rank
+        ? `rank ${move.rank} (same)`
+        : `rank ${move.rankBefore} → ${move.rank}`;
   const outposts =
     move.outpostsBefore === null || move.outpostsBefore === move.outposts
       ? `${move.outposts} outposts`
-      : `outposts ${move.outpostsBefore} -> ${move.outposts}`;
+      : `outposts ${move.outpostsBefore} → ${move.outposts}`;
   return `+${points(move.gain)} empire points ${span} (now ${points(move.points)}), ${rank}, ${outposts}`;
 };
 
@@ -616,7 +620,7 @@ export const scanDay = async (em: EntityManager, options: ScanOptions): Promise<
     climbs: climbs.map(({ move: m, since }) => ({
       userid: m.userid,
       check: "climb",
-      why: `up ${m.rankBefore! - m.rank} places ${since}, rank ${m.rankBefore} -> ${m.rank} (+${points(m.gain)} empire points)`,
+      why: `up ${m.rankBefore! - m.rank} places ${since}, rank ${m.rankBefore} → ${m.rank} (+${points(m.gain)} empire points)`,
     })),
     newInTop: nowBoard
       ? newInTop(nowBoard, isNew).map((row) => ({
