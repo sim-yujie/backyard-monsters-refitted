@@ -1155,6 +1155,7 @@ export class AttackBattleLayer {
             building: (id) => this.labBuilding(id),
             flashBuilding: (id, tick) => this.fx.flash(id, tick),
             battle: () => this.session.battle(),
+            zoom: () => this.host.zoom ?? 1,
           },
           ...(options.labFxSheet ? { load: options.labFxSheet } : {}),
           now: this.now,

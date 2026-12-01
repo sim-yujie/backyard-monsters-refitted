@@ -229,6 +229,11 @@ export interface LabFxHost {
   flashBuilding(id: number, tick: number): void;
   /** The engine, read only (`weakenedTowers()` and the like); null before the fight. */
   battle(): Battle | null;
+  /**
+   * The camera's zoom now (1 at 100%, 2 at 200%), for a piece that must keep
+   * a floor on its size on screen: `Math.max(size, floorPx / zoom)`. 1 when absent.
+   */
+  zoom?(): number;
 }
 
 /** A creep a splash hurt, by its own `hurt` event. */
