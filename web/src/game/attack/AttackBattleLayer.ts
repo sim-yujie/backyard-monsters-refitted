@@ -1936,6 +1936,8 @@ export class AttackBattleLayer {
     for (const champion of roster.champions) {
       const sheet = spriteFor(`G${champion.t}`, champion.l);
       if (sheet) this.textures.preload(sheet);
+      // Korath's Breath of Fire jet, so his first breath is painted.
+      if (`G${champion.t}` === KORATH_ID) this.breathJet?.preload();
     }
     // And the defence's, so a bunker's monsters and the caged champions come
     // out drawn rather than as markers while their sheets arrive (#195, #310).
@@ -1957,6 +1959,7 @@ export class AttackBattleLayer {
     for (const caged of defence.defenderChampions) {
       const sheet = spriteFor(`G${caged.t}`, caged.l);
       if (sheet) this.textures.preload(sheet);
+      if (`G${caged.t}` === KORATH_ID) this.breathJet?.preload();
     }
   }
 
@@ -2436,6 +2439,8 @@ export class AttackBattleLayer {
     view.id = creep.id;
     view.monsterId = creep.monsterId;
     view.sheet = spriteFor(creep.monsterId, creep.level, creepSkin(this.session.skins, creep.monsterId, creep.friendly, creep.frost)) ?? null;
+    // Any other Korath (a replay's, a script's): his jet's atlas from when he first shows.
+    if (creep.monsterId === KORATH_ID) this.breathJet?.preload();
     view.lastX = ground.x;
     view.lastY = ground.y;
     view.lastTick = tick;

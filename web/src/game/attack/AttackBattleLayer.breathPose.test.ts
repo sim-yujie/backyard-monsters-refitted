@@ -141,6 +141,52 @@ const watch = async (classic: boolean, seed: number, ticksPerFrame: number, late
   return { breaths, lateHappened, wrong };
 };
 
+describe("the jet's atlas", () => {
+  const layerFor = (champions: AttackTarget["roster"]["champions"], monsters: Record<string, number>) => {
+    const target = {
+      baseid: "3502",
+      kind: "wild",
+      cell: { col: 241, row: 208 },
+      name: "Kozu",
+      roster: { monsters, levels: {}, champions, flingerLevel: 4, catapultLevel: 0, sources: [], siege: null, resources: null },
+    } as AttackTarget;
+    const session = new AttackSession({ target, seed: 1 });
+    const response = {
+      error: 0,
+      id: 1,
+      baseid: "3502",
+      basesaveid: 1,
+      worldsize: [800, 800],
+      currenttime: 1_700_000_000,
+      buildingdata: { "1": { id: 1, t: 1, l: 1, X: 0, Y: 0 } },
+      buildinghealthdata: {},
+      resources: { r1: 1000, r2: 0, r3: 0, r4: 0 },
+      attackid: 77,
+      storedata: {},
+    } as unknown as BaseLoadResponse;
+    session.load(response);
+    const layer = new AttackBattleLayer({
+      session,
+      yard: readYard(response),
+      host: hostOf(),
+      overlay: new Container(),
+      reducedMotion: false,
+      textures: new MonsterSheetTextures(blankSheet, 1 << 16),
+    });
+    const jet = (layer as unknown as { breathJet: { loading: boolean } }).breathJet;
+    return { layer, jet };
+  };
+
+  it("is fetched only for a battle Korath can be in", () => {
+    const without = layerFor([], { C13: 1 });
+    expect(without.jet.loading).toBe(false);
+    without.layer.destroy();
+    const korath = layerFor([{ t: 4, l: 6, pl: 3, hp: 400_000, ft: 0, fd: 0, fb: 0, status: 0 }], {});
+    expect(korath.jet.loading).toBe(true);
+    korath.layer.destroy();
+  });
+});
+
 describe("Korath's breath pose over a real fight", () => {
   for (const classic of [false, true]) {
     const look = classic ? "Classic" : "Modern";

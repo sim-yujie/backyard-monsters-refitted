@@ -323,7 +323,13 @@ export class BreathJetFx {
 
   constructor(private readonly host: BreathHost) {
     this.look = host.classic ? "classic" : "modern";
-    // Load at once, so his first breath is already painted (a load started on the first swing missed it).
+  }
+
+  /**
+   * Starts loading the atlas. The layer calls it when a Korath can be in the battle (in the attacker's roster or
+   * a cage, or on the field), not for every battle, and early: a load started on his first swing missed it.
+   */
+  preload(): void {
     this.load();
   }
 
