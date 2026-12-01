@@ -1,0 +1,188 @@
+import { describe, expect, it, vi } from "vitest";
+import { Container, Texture, TextureSource } from "pixi.js";
+import type { BaseLoadResponse } from "@/api/types";
+import type { BattleVisualEvent } from "@/game/combat/rules";
+import { readYard } from "@/game/yard/yardModel";
+import { AttackBattleLayer, MonsterSheetTextures, type BattleYardHost } from "./AttackBattleLayer";
+import { AttackSession } from "./AttackSession";
+import type { AttackTarget } from "./attackTarget";
+import { PROJECTILE_TICKS } from "./creepFx";
+import { MONSTER_SPRITES } from "./monsterSpriteData";
+import { sheetUrl } from "./monsterSprites";
+
+/**
+ * A champion's shot at a flyer over a real session (owner, 1 Dec 2026):
+ * Korath at a caged Fomor throws his Breath of Fire from his head with no
+ * lunge, and Fomor's number shows when it lands, not on the swing; at a
+ * walker he lunges as ever; without the fireball he never swings at the
+ * flyer; Krampus's Ice Shards go to neon's shard (or its plain frostball).
+ */
+
+/** A sheet the size the table says, with nothing behind it; any other picture (a 3D sheet) a small blank. */
+const blankSheet = (url: string): Promise<Texture> => {
+  const sheet = Object.values(MONSTER_SPRITES).find((one) => url === sheetUrl(one));
+  return Promise.resolve(
+    new Texture({ source: new TextureSource({ width: sheet?.width ?? 64, height: sheet?.height ?? 64 }) }),
+  );
+};
+
+const hostOf = (): BattleYardHost => {
+  const depth = new Container();
+  depth.sortableChildren = true;
+  return {
+    depthSortedLayer: () => depth,
+    centreOf: () => ({ x: 400, y: 400 }),
+    setBuildingDamage: () => {},
+    setConcealed: () => {},
+    setAnimFrame: () => {},
+  };
+};
+
+interface Fighter {
+  readonly t: number;
+  readonly l: number;
+  readonly pl: number;
+}
+
+const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+/** An attacking champion dropped beside a cage holding `caged`; every event the layer was shown. */
+const fight = async (attacker: Fighter, caged: Fighter) => {
+  const target: AttackTarget = {
+    baseid: "3502",
+    kind: "wild",
+    cell: { col: 241, row: 208 },
+    name: "Kozu",
+    roster: {
+      monsters: {},
+      levels: {},
+      champions: [{ ...attacker, hp: 400_000, ft: 0, fd: 0, fb: 0, status: 0 }],
+      flingerLevel: 4,
+      catapultLevel: 0,
+      sources: [],
+      siege: null,
+      resources: null,
+    },
+  };
+  // Wild champions on, so Krampus can be flung as the Arena does.
+  const session = new AttackSession({ target, seed: 7, devWildChampions: true });
+  const response = {
+    error: 0,
+    id: 1,
+    baseid: "3502",
+    basesaveid: 1,
+    worldsize: [800, 800],
+    currenttime: 1_700_000_000,
+    // A Champion Cage, and two harvesters past it for the attacker to walk to.
+    buildingdata: {
+      "1": { id: 1, t: 114, l: 1, X: 0, Y: 0 },
+      "2": { id: 2, t: 1, l: 1, X: 150, Y: 150 },
+      "3": { id: 3, t: 1, l: 1, X: 300, Y: 300 },
+    },
+    buildinghealthdata: {},
+    resources: { r1: 1000, r2: 0, r3: 0, r4: 0 },
+    attackid: 77,
+    storedata: {},
+    defenderforces: { defenderChampions: [{ ...caged, hp: 400_000 }] },
+  } as unknown as BaseLoadResponse;
+  session.load(response);
+  const layer = new AttackBattleLayer({
+    session,
+    yard: readYard(response),
+    host: hostOf(),
+    overlay: new Container(),
+    reducedMotion: false,
+    textures: new MonsterSheetTextures(blankSheet),
+  });
+  const shots = vi.spyOn(layer.creepEffects, "projectile");
+  const numbers = vi.spyOn(layer.creepEffects, "number");
+  const seen: BattleVisualEvent[] = [];
+  session.appendFling({ x: 140, y: 140, monsters: {}, champion: { t: attacker.t, l: attacker.l } });
+  await flush();
+  /** Plays until `done` or `seconds` run out, keeping what each frame brought. */
+  const play = (seconds: number, done: () => boolean): void => {
+    for (let frame = 0; frame < seconds * 60; frame += 1) {
+      const before = session.battle()?.tick ?? 0;
+      session.advance(1 / 60);
+      layer.update();
+      seen.push(...(session.battle()?.recentEvents(before) ?? []));
+      if (done()) return;
+    }
+  };
+  const swingsAt = (id: string) => {
+    const creeps = session.battle()?.creeps() ?? [];
+    const caster = new Set(creeps.filter((one) => one.monsterId === id).map((one) => one.id));
+    return seen.filter(
+      (event): event is Extract<BattleVisualEvent, { kind: "hit" }> =>
+        event.kind === "hit" && caster.has(event.creepId) && event.creepTargetId >= 0,
+    );
+  };
+  const view = (id: number) =>
+    (layer as unknown as { views: Map<number, { lungeTick: number }> }).views.get(id);
+  return { session, layer, shots, numbers, play, swingsAt, view };
+};
+
+describe("a champion's shot at a flyer", () => {
+  it("Korath throws his Breath of Fire at a caged Fomor from his head: no lunge, the number when it lands", async () => {
+    const { layer, shots, numbers, play, swingsAt, view } = await fight({ t: 4, l: 6, pl: 3 }, { t: 3, l: 6, pl: 0 });
+    play(40, () => swingsAt("G4").length >= 2);
+    const swings = swingsAt("G4");
+    expect(swings.length).toBeGreaterThanOrEqual(1);
+    const swing = swings[0]!;
+    // The magma placeholder, at a creep (no building), from above his feet, flying PROJECTILE_TICKS.
+    const thrown = shots.mock.calls.find((args) => args[0] === swing.tick && args[3] === -1);
+    expect(thrown).toBeDefined();
+    expect(thrown![7]).toBe("fireball");
+    expect(thrown![6]).toBe(PROJECTILE_TICKS);
+    // No lunge on that swing.
+    expect(view(swing.creepId)?.lungeTick).not.toBe(swing.tick);
+    // Fomor's loss shows when the ball lands, not on the swing.
+    const fomorNumbers = numbers.mock.calls.filter((args) => args[1] === `creep:${swing.creepTargetId}` && Math.round(args[3]) === Math.round(swing.amount));
+    expect(fomorNumbers.length).toBeGreaterThanOrEqual(1);
+    // On the first frame at or after the landing (a frame here is 1.33 ticks).
+    expect(fomorNumbers[0]![0]).toBeGreaterThanOrEqual(swing.tick + PROJECTILE_TICKS);
+    expect(fomorNumbers[0]![0]).toBeLessThan(swing.tick + PROJECTILE_TICKS + 2);
+    layer.destroy();
+  });
+
+  it("Korath at a walker (a caged Drull) lunges, as ever", async () => {
+    const { layer, shots, play, swingsAt, view } = await fight({ t: 4, l: 6, pl: 3 }, { t: 2, l: 6, pl: 0 });
+    let lunged = false;
+    play(40, () => {
+      const swing = swingsAt("G4")[0];
+      if (swing && view(swing.creepId)?.lungeTick === swing.tick) lunged = true;
+      return lunged;
+    });
+    expect(lunged).toBe(true);
+    expect(shots.mock.calls.some((args) => args[3] === -1)).toBe(false);
+    layer.destroy();
+  });
+
+  it("a Korath without his fireball never swings at the flyer", async () => {
+    const { layer, shots, play, swingsAt } = await fight({ t: 4, l: 6, pl: 1 }, { t: 3, l: 6, pl: 0 });
+    play(20, () => false);
+    // Fomor came out and shot him; he never swung back at it.
+    expect(swingsAt("G3").length).toBeGreaterThan(0);
+    expect(swingsAt("G4").filter((swing) => swing.creepTargetId >= 0)).toHaveLength(0);
+    expect(shots.mock.calls.some((args) => args[7] === "fireball" && args[3] === -1)).toBe(false);
+    layer.destroy();
+  });
+
+  it("Krampus's Ice Shards at a caged Fomor: neon's shard or its frostball, no lunge, the number when it lands", async () => {
+    const { layer, shots, numbers, play, swingsAt, view } = await fight({ t: 6, l: 6, pl: 0 }, { t: 3, l: 6, pl: 0 });
+    const frost = (layer as unknown as { frostBake: { shard: (...args: unknown[]) => void; failed: boolean } }).frostBake;
+    const baked = vi.spyOn(frost, "shard");
+    play(40, () => swingsAt("G6").length >= 2);
+    const swing = swingsAt("G6")[0];
+    expect(swing).toBeDefined();
+    const plain = shots.mock.calls.find((args) => args[0] === swing!.tick && args[3] === -1 && args[7] === "frostball");
+    const neon = baked.mock.calls.find((args) => args[0] === swing!.tick);
+    // One or the other, by whether the atlas loaded (in a test it does not).
+    expect(Boolean(plain) || Boolean(neon)).toBe(true);
+    expect(view(swing!.creepId)?.lungeTick).not.toBe(swing!.tick);
+    const shown = numbers.mock.calls.find((args) => args[1] === `creep:${swing!.creepTargetId}` && Math.round(args[3]) === Math.round(swing!.amount));
+    expect(shown?.[0]).toBeGreaterThanOrEqual(swing!.tick + 16);
+    expect(shown?.[0]).toBeLessThan(swing!.tick + 16 + 2);
+    layer.destroy();
+  });
+});

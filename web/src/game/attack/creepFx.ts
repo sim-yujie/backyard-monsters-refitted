@@ -12,6 +12,12 @@ import {
   bigLabelSpread,
   bigLabelWidth,
 } from "./juice";
+import {
+  KORATH_ID,
+  KORATH_POWER_FIREBALL,
+  KRAMPUS_ID,
+  hasFireball,
+} from "@/game/combat/rules/champions";
 import { directionColumn } from "./monsterSprites";
 import { StatusIconTextures, type StatusIcon } from "./statusIcons";
 
@@ -196,8 +202,8 @@ export const modText = (mods: NumberMods | undefined): { text: string; colour: n
 
 /**
  * The champions that stomp: a long reach in the stats, no projectile in Flash.
- * Krampus (G6) punches too; his Ice Shards at a flyer are drawn on their own
- * (`AttackBattleLayer.onHit`, B10-11).
+ * Krampus (G6) punches too. Korath's Breath of Fire and Krampus's Ice Shards
+ * at a flyer are shots, drawn on their own ({@link flyerShotOf}).
  */
 const STOMPING_CHAMPIONS: ReadonlySet<string> = new Set(["G1", "G2", "G4", "G5", "G6"]);
 
@@ -345,6 +351,117 @@ export const labelShift = (index: number, digits: number): number => {
 /** Whether a swing is drawn as a projectile: from range, and not a stomper. */
 export const drawsProjectile = (monsterId: string, ranged: boolean): boolean =>
   ranged && !STOMPING_CHAMPIONS.has(monsterId);
+
+/* ── Champion shots at flyers ───────────────────────────────────────────── */
+
+/**
+ * The two champion blows at a flyer that are shots, not blows: Korath's
+ * Breath of Fire (power 2 from level 4, `Korath.as:72-75`, `:110-115`) and
+ * Krampus's Ice Shards (from level 4, B10-11). Flash's Korath spawns his
+ * magma `FIREBALL` at a flyer and lands no blow (`Korath.as:110-115`). The
+ * engine deals both on the swing (`engine.ts` `strikeCreep`); the drawing
+ * throws them from the champion's head, plays no lunge, and shows the
+ * flyer's loss when the shot lands, as a building's (#77). At anything on
+ * the ground both stamp and punch ({@link drawsProjectile}). Drawing only.
+ */
+export type FlyerShotKind = "breathOfFire" | "iceShards";
+
+/**
+ * Which shot a champion's blow at a creep is, or null for a blow. `power` is
+ * Korath's power level when the drawing knows it; left out, his level
+ * decides, as the engine lets him reach a flyer only with his fireball
+ * (`championReach`). Krampus's shards come with his level alone.
+ */
+export const flyerShotOf = (
+  monsterId: string,
+  level: number,
+  quarryFlying: boolean,
+  power?: number,
+): FlyerShotKind | null => {
+  if (!quarryFlying) return null;
+  if (monsterId === KORATH_ID) {
+    return hasFireball(KORATH_ID, level, power ?? KORATH_POWER_FIREBALL) ? "breathOfFire" : null;
+  }
+  if (monsterId === KRAMPUS_ID) return hasFireball(KRAMPUS_ID, level, 0) ? "iceShards" : null;
+  return null;
+};
+
+/**
+ * How a flyer shot is drawn: THE hook its painted art plugs into (owner,
+ * 1 Dec 2026: a painted Breath of Fire, a short jet of flame from Korath's
+ * mouth to the flyer on each swing, will replace the placeholder ball).
+ *
+ * - `travel`: something flies from the head to the flyer and lands at `lands`.
+ * - `jet`: a jet stretches from the mouth to the flyer, reaching it at
+ *   `lands` and drawn for `lasts` ticks in all.
+ *
+ * `lands` is all the rest of the layer reads: the flyer's number, tint and
+ * health bar wait until then. A painted look sets its own `form`, `lands`
+ * and `lasts` here and draws itself in `AttackBattleLayer.paintFlyerShot`,
+ * which gets a {@link FlyerShotCue}; `placeholder` is what CreepFx draws while
+ * there is no painted art (or it is not loaded).
+ */
+export interface FlyerShotLook {
+  readonly form: "travel" | "jet";
+  /** Ticks from the swing to the hit landing on the flyer. */
+  readonly lands: number;
+  /** Ticks a jet is drawn in all; a `travel` shot's burst follows its landing. */
+  readonly lasts?: number;
+  /** The plain shot CreepFx draws in its place. */
+  readonly placeholder: ProjectileStyle;
+}
+
+export const FLYER_SHOT_LOOKS: Readonly<Record<FlyerShotKind, FlyerShotLook>> = {
+  // Until the painted jet: Flash's magma FIREBALL (`FIREBALLS.TYPE_MAGMA`), the Teratorn's fireball here.
+  breathOfFire: { form: "travel", lands: PROJECTILE_TICKS, placeholder: "fireball" },
+  // neon's baked shard flies 200 ms (`FrostBakeFx.shard`); the plain frostball should its atlas fail.
+  iceShards: { form: "travel", lands: PROJECTILE_TICKS, placeholder: "frostball" },
+};
+
+/** One flyer shot, as the hook gets it. */
+export interface FlyerShotCue {
+  readonly kind: FlyerShotKind;
+  /** The swing's tick. */
+  readonly tick: number;
+  readonly casterId: number;
+  readonly targetId: number;
+  /** The champion's level, 4 to 6: a painted look may grow with it. */
+  readonly level: number;
+  /** World px: where it leaves the champion ({@link headShotStart}). */
+  readonly from: Point;
+  /** World px: the flyer in the air, where it is drawn. */
+  readonly to: Point;
+  readonly look: FlyerShotLook;
+}
+
+/** How far down a walking champion's body its head is, of its height. */
+export const HEAD_DROP = 0.3;
+/** How far its head leads toward the target, of its height. */
+export const HEAD_LEAD = 0.35;
+/**
+ * Flash's fireball starts a fifth of the way from Korath's head to the flyer:
+ * `Point.interpolate(head, target, 0.8)` is eight tenths head
+ * (`Korath.as:111`).
+ */
+export const FLASH_SHOT_LEAD = 0.2;
+
+/**
+ * Where a walking champion's shot leaves him: his head, high on his body
+ * and leaning toward the target, and Flash's fifth of the way on from it.
+ * `feet` is his ground point and `top` the world y of the top of his body.
+ * Placeholder geometry; a painted jet may pick its own mouth point.
+ */
+export const headShotStart = (feet: Point, top: number, target: Point): Point => {
+  const tall = Math.max(1, feet.y - top);
+  const headY = top + tall * HEAD_DROP;
+  const dx = target.x - feet.x;
+  const side = dx === 0 ? 0 : Math.sign(dx) * Math.min(Math.abs(dx), tall * HEAD_LEAD);
+  const head = { x: feet.x + side, y: headY };
+  return {
+    x: head.x + (target.x - head.x) * FLASH_SHOT_LEAD,
+    y: head.y + (target.y - head.y) * FLASH_SHOT_LEAD,
+  };
+};
 
 /**
  * Where a big flyer's shot leaves its body: the mouth, low on the cell and
