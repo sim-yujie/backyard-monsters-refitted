@@ -470,7 +470,8 @@ export class BaseWindow {
 
   /**
    * The health bar at `damage` percent, and its line: a heart and the health
-   * left, then (neon, 2 Dec) the flag and where Take over starts, or `after`.
+   * left, then (neon, 2 Dec) the flag and where Take over starts ("at", not
+   * "≤": the display font has no "≤"), or `after`.
    * `said` replaces the number (a scratched camp reads "<100%").
    */
   private showHealth(damage: number, after: { take: boolean; words?: string | undefined }, said?: string): void {
@@ -484,7 +485,7 @@ export class BaseWindow {
     this.barCaption.hidden = false;
     const shown = said ?? `${health}%`;
     const line: (Node | string)[] = [gameIcon("health", { size: 16, decorative: true }), make("span", "base-window__health", shown)];
-    if (after.take) line.push(make("span", "base-window__dot", "·"), gameIcon("outpost", { size: 16, decorative: true }), make("span", "", `Take over ≤${100 - TAKEOVER_AT}%`));
+    if (after.take) line.push(make("span", "base-window__dot", "·"), gameIcon("outpost", { size: 16, decorative: true }), make("span", "", `Take over at ${100 - TAKEOVER_AT}%`));
     else if (after.words) line.push(make("span", "base-window__dot", "·"), make("span", "", after.words));
     this.barCaption.replaceChildren(...line);
   }

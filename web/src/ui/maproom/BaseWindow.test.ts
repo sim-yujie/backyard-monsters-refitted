@@ -192,7 +192,7 @@ describe("a camp's plates by its damage (owner, 1 Dec 2026)", () => {
       { words: "Look inside", on: true, primary: false },
     ]);
     // A health bar (owner, 2 Dec 2026): full at 0% damage, green.
-    expect(root.querySelector(".base-window__bar-caption")?.textContent).toBe("100%·Take over ≤10%");
+    expect(root.querySelector(".base-window__bar-caption")?.textContent).toBe("100%·Take over at 10%");
     expect(root.querySelector<HTMLElement>(".base-window__bar .yard-card__bar-fill")?.style.width).toBe("100%");
     expect(root.querySelector(".base-window__bar")?.classList.contains("base-window__bar--good")).toBe(true);
     expect(root.querySelector(".base-window__bar")?.getAttribute("aria-valuenow")).toBe("100");
@@ -208,7 +208,7 @@ describe("a camp's plates by its damage (owner, 1 Dec 2026)", () => {
       ["Look inside", true],
     ]);
     expect(root.querySelector<HTMLElement>(".base-window__bar .yard-card__bar-fill")?.style.width).toBe("55%");
-    expect(root.querySelector(".base-window__bar-caption")?.textContent).toBe("55%·Take over ≤10%");
+    expect(root.querySelector(".base-window__bar-caption")?.textContent).toBe("55%·Take over at 10%");
     expect(root.querySelector(".base-window__bar")?.classList.contains("base-window__bar--good")).toBe(true);
   });
 
@@ -334,7 +334,7 @@ describe("Repeat attack in the window", () => {
 
   it("a camp scratched below 1% reads under full health, not 100%", async () => {
     const { root } = await show(camp(0), { answer: plan({ damage: 0, fresh: false }) });
-    expect(root.querySelector(".base-window__bar-caption")?.textContent).toBe("<100%·Take over ≤10%");
+    expect(root.querySelector(".base-window__bar-caption")?.textContent).toBe("<100%·Take over at 10%");
   });
 });
 
