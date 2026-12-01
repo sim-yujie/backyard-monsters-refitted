@@ -106,6 +106,8 @@ export interface BurstPlan {
   readonly crowd?: number;
   /** The aim in radians, in place of the line from `from` to `hit` (when they are one point). */
   readonly angle?: number;
+  /** Whether the `mirror` pieces are mirrored (at random when absent): a sidestep to the left mirrors its tilt. */
+  readonly mirror?: boolean;
   /** The camera's zoom (`LabFxHost.zoom`), for the kit's `floor`; 1 when absent. */
   readonly zoom?: number;
 }
@@ -185,7 +187,7 @@ export const planBurst = (kit: BurstKit, plan: BurstPlan): BurstSpecs => {
   const dy = plan.hit.y - plan.from.y;
   const far = Math.hypot(dx, dy);
   const angle = plan.angle ?? (far > 0.5 ? Math.atan2(dy, dx) : noise(plan.seed, 3) * Math.PI * 2);
-  const mirrored = noise(plan.seed, 5) < 0.5;
+  const mirrored = plan.mirror ?? noise(plan.seed, 5) < 0.5;
   const upright: AbilityBitSpec[] = [];
   const flat: AbilityBitSpec[] = [];
   const chosen = burstPieces(kit, plan.rank, plan.low || damp.low, plan.classic, crowd);
