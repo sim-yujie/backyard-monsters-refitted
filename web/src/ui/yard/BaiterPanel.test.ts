@@ -508,7 +508,7 @@ describe("BaiterPanel", () => {
       chip("attacker", "Krampus").click();
       expect((unlocks.parentElement as HTMLElement).hidden).toBe(true);
       expect(side("attacker").querySelector(".arena-side__abilities")!.textContent).toBe(
-        "Abilities: Frostbite · Ice Shards · Blizzard Stomp",
+        "Abilities: Unstoppable · Frostbite · Ice Shards · Blizzard Stomp",
       );
       expect(side("attacker").querySelector(".arena-side__none")!.textContent).toBe("Abilities come with his level.");
       // Krallen goes to level 5, and says once that she has no abilities.

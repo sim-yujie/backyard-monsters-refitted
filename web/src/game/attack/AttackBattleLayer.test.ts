@@ -693,9 +693,9 @@ describe("AttackBattleLayer over a session", () => {
   it("adds its own containers after what the overlay already holds", () => {
     const { overlay, marker, layer } = setUp();
     expect(overlay.children[0]).toBe(marker);
-    // Effects, tower fire, Spurtz shells, the towers' glow and painted sparks, bars, and the
-    // creep effects (projectiles, smoke, numbers).
-    expect(overlay.children).toHaveLength(8);
+    // Effects, tower fire, Spurtz shells, the towers' glow and painted sparks, bars, the
+    // creep effects (projectiles, smoke, numbers) and the champions' immune pops.
+    expect(overlay.children).toHaveLength(9);
     layer.destroy();
     expect(overlay.children).toEqual([marker]);
   });
