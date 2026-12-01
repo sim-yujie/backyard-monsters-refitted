@@ -67,6 +67,10 @@ export interface WhirlPiece {
   readonly look?: "modern" | "classic";
   /** The most other whirls round it it still shows with (always when absent): added light drops out of a crowd first. */
   readonly crowd?: number;
+  /** The share of its strength it keeps once two or more other whirls turn round it. */
+  readonly thin?: number;
+  /** flat: its size at Lab level 1, 2, 3, as shares of `size` (the take's usual growth when absent; at most 1). */
+  readonly grow?: readonly [number, number, number];
   /** "normal": a light painting laid on as a tinted solid, not added light (it never blows out to white). */
   readonly blend?: "normal";
   /** Its strength, times the rank's (1 when absent). */
@@ -182,9 +186,12 @@ const TAKE_A: LabFxTake = {
  * Tuned after the owner picked it (1 Dec 2026): each light painting is laid
  * on as paint, a pale stroke over a dark ink copy of itself (the "ink" ramp),
  * so it reads on bright ground and never adds up to white; Modern alone adds
- * a soft glow on top, and only while the whirl is not in a crowd. Classic is
- * the same paint in dusty colours, at full strength. The strobing glint is
- * gone; Fink's whip and fang are bigger and stay longer. */
+ * a soft glow on top, faint once two other whirls turn close by and gone from
+ * three. Classic is the same paint in dusty colours, at full strength. The
+ * strobing glint is gone; Fink's whip is thicker, longer and drawn on top, a
+ * teal spray joins the pink needles at level 2; the vortex grows clearly with
+ * each level. neon's critique round on the tuned footage (1 Dec) set the
+ * colours and sizes. */
 const TAKE_B: LabFxTake = {
   id: "b",
   name: "Vicious Kinetic",
@@ -193,29 +200,33 @@ const TAKE_B: LabFxTake = {
   reach: { whip: 0.929, fang: 1.061, needles: 0.933, glint: 1.223, blade: 1.12, vortex: 0.944 },
   fink: {
     pieces: [
-      { cell: "whip", light: true, tint: "ink", blend: "normal", alpha: 0.7, from: 1, low: true, at: "mid", span: true, size: [0.9, 1.04], squash: 0.55, delay: 0, life: 210, fadeIn: 20, hold: 0.4, aim: 0 },
-      { cell: "whip", light: true, tint: "core", blend: "normal", alpha: 0.95, from: 1, low: true, at: "mid", span: true, size: [0.85, 1], squash: 0.45, delay: 0, life: 210, fadeIn: 20, hold: 0.4, aim: 0 },
-      { cell: "whip", look: "modern", light: true, tint: "main", alpha: 0.45, from: 1, low: false, at: "mid", span: true, size: [0.85, 1], squash: 0.45, delay: 0, life: 170, fadeIn: 20, hold: 0.3, aim: 0 },
-      { cell: "fang", light: true, tint: "ink", blend: "normal", alpha: 0.75, from: 1, low: true, at: "target", size: [34, 60], delay: 20, life: 230, hold: 0.4, aim: 0 },
-      { cell: "fang", light: true, tint: "core", blend: "normal", alpha: 0.95, from: 1, low: true, at: "target", size: [30, 54], delay: 20, life: 230, hold: 0.4, aim: 0 },
-      { cell: "fang", look: "modern", light: true, tint: "main", alpha: 0.4, from: 1, low: false, at: "target", size: [30, 54], delay: 20, life: 180, hold: 0.3, aim: 0 },
-      { cell: "needles", light: true, tint: "accent", blend: "normal", alpha: 0.95, from: 2, low: false, at: "target", size: [22, 36], delay: 30, life: 190, hold: 0.35, aim: 0, push: 14 },
+      // The fang snap on the target, then the needles (from level 2), then the whip on top of them.
+      { cell: "fang", light: true, tint: "ink", blend: "normal", alpha: 0.8, from: 1, low: true, at: "target", size: [30, 52], delay: 20, life: 230, hold: 0.4, aim: 0 },
+      { cell: "fang", light: true, tint: "core", blend: "normal", alpha: 0.95, from: 1, low: true, at: "target", size: [26, 46], delay: 20, life: 230, hold: 0.4, aim: 0 },
+      { cell: "fang", look: "modern", light: true, tint: "main", alpha: 0.4, from: 1, low: false, at: "target", size: [26, 46], delay: 20, life: 180, hold: 0.3, aim: 0 },
+      { cell: "needles", light: true, tint: "ink", blend: "normal", alpha: 0.8, from: 2, low: false, at: "target", size: [26, 40], delay: 30, life: 200, hold: 0.35, aim: 0, push: 14 },
+      { cell: "needles", light: true, tint: "accent", blend: "normal", alpha: 0.95, from: 2, low: false, at: "target", size: [22, 36], delay: 30, life: 200, hold: 0.35, aim: 0, push: 14 },
+      { cell: "needles", light: true, tint: "main", blend: "normal", alpha: 0.85, from: 2, low: false, at: "target", size: [24, 34], delay: 70, life: 180, hold: 0.3, aim: -30, jitter: 20, push: 10 },
       { cell: "needles", light: true, tint: "accent", blend: "normal", alpha: 0.9, from: 3, low: false, at: "target", size: [18, 30], delay: 45, life: 170, hold: 0.3, aim: 35, jitter: 20, push: 10 },
+      { cell: "whip", light: true, tint: "ink", blend: "normal", alpha: 0.85, from: 1, low: true, at: "mid", span: true, size: [0.92, 1.06], squash: 0.85, delay: 0, life: 250, fadeIn: 20, hold: 0.44, aim: 0 },
+      { cell: "whip", light: true, tint: "core", blend: "normal", alpha: 0.95, from: 1, low: true, at: "mid", span: true, size: [0.85, 1], squash: 0.7, delay: 0, life: 250, fadeIn: 20, hold: 0.44, aim: 0 },
+      { cell: "whip", look: "modern", light: true, tint: "main", alpha: 0.45, from: 1, low: false, at: "mid", span: true, size: [0.85, 1], squash: 0.7, delay: 0, life: 190, fadeIn: 20, hold: 0.35, aim: 0 },
     ],
-    modern: { main: [0xe9fffb, 0x1cf2d8], core: [0xf2fffd, 0xa8fff4], ink: [0x063c44, 0x0a6670], accent: [0xff7ac0, 0xff2a8c], hit: 0x30f0d8 },
-    classic: { main: [0xc2d6d2, 0x4d9c91], core: [0xf0f2ea, 0xb4d8d0], ink: [0x23403c, 0x35605a], accent: [0xc98aa8, 0x9a4670], hit: 0x5da69b },
+    modern: { main: [0xe9fffb, 0x1cf2d8], core: [0xcffafe, 0x8ff5ea], ink: [0x063c44, 0x0a6670], accent: [0xff8ec4, 0xff77b7], hit: 0x30f0d8 },
+    classic: { main: [0xb4e4dc, 0x5ea89e], core: [0xb8ece6, 0x9ee6df], ink: [0x134e4a, 0x1d6660], accent: [0xe07aa0, 0xd95b8a], hit: 0x5da69b },
   },
   bandito: {
     pieces: [
-      { cell: "vortex", light: true, tint: "ink", blend: "normal", alpha: 0.7, crowd: 2, from: 1, low: true, plane: "flat", ground: true, size: [0.62, 0.95], delay: 0, life: 270, hold: 0.55, spin: 240 },
-      { cell: "vortex", look: "modern", light: true, tint: "main", alpha: 0.55, crowd: 1, from: 1, low: false, plane: "flat", ground: true, size: [0.6, 0.92], delay: 0, life: 270, hold: 0.55, spin: 240 },
-      { cell: "blade", light: true, tint: "ink", blend: "normal", alpha: 0.75, from: 1, low: true, plane: "flat", copies: 2, orbit: 0.3, size: [0.58, 0.68], delay: 0, life: 250, hold: 0.5, spin: 360 },
+      { cell: "vortex", light: true, tint: "ink", blend: "normal", alpha: 0.75, crowd: 3, grow: [0.74, 0.87, 1], from: 1, low: true, plane: "flat", ground: true, size: [0.62, 0.97], delay: 0, life: 270, hold: 0.55, spin: 240 },
+      { cell: "vortex", look: "modern", light: true, tint: "main", alpha: 0.55, crowd: 2, thin: 0.3, grow: [0.74, 0.87, 1], from: 1, low: false, plane: "flat", ground: true, size: [0.6, 0.94], delay: 0, life: 270, hold: 0.55, spin: 240 },
+      { cell: "blade", light: true, tint: "ink", blend: "normal", alpha: 0.85, from: 1, low: true, plane: "flat", copies: 2, orbit: 0.3, size: [0.58, 0.68], delay: 0, life: 250, hold: 0.5, spin: 360 },
       { cell: "blade", light: true, tint: "core", blend: "normal", alpha: 0.95, from: 1, low: true, plane: "flat", copies: 2, orbit: 0.3, size: [0.52, 0.62], delay: 0, life: 250, hold: 0.5, spin: 360 },
-      { cell: "needles", light: true, tint: "accent", blend: "normal", alpha: 0.95, from: 2, low: false, plane: "fling", size: [18, 28], delay: 25, life: 175, hold: 0.3, radial: [0.25, 0.6] },
-      { cell: "needles", light: true, tint: "accent", blend: "normal", alpha: 0.9, from: 3, low: false, plane: "fling", copies: 2, size: [14, 24], delay: 60, life: 150, hold: 0.25, radial: [0.4, 0.66] },
+      { cell: "needles", light: true, tint: "ink", blend: "normal", alpha: 0.85, from: 2, low: false, plane: "fling", size: [27, 37], delay: 25, life: 225, hold: 0.35, radial: [0.25, 0.58] },
+      { cell: "needles", light: true, tint: "accent", blend: "normal", alpha: 0.95, from: 2, low: false, plane: "fling", size: [24, 34], delay: 25, life: 225, hold: 0.35, radial: [0.25, 0.58] },
+      { cell: "needles", light: true, tint: "accent", blend: "normal", alpha: 0.9, from: 3, low: false, plane: "fling", copies: 2, size: [18, 30], delay: 60, life: 200, hold: 0.3, radial: [0.4, 0.64] },
     ],
-    modern: { main: [0xf2dcff, 0xc86bff], core: [0xfdf9ff, 0xead8ff], ink: [0x2e0c5c, 0x5a1c9c], accent: [0xff8a7a, 0xff3830], hit: 0xc459ff },
-    classic: { main: [0xc9bcd4, 0x7d5b99], core: [0xf2ecde, 0xdcd0e4], ink: [0x3a2a44, 0x5a4468], accent: [0xc08a84, 0x963630], hit: 0x8a5ca8 },
+    modern: { main: [0xf2dcff, 0xb980ff], core: [0xfdf9ff, 0xe9d5ff], ink: [0x3b1554, 0x5a1c9c], accent: [0xf6c4fd, 0xf0abfc], hit: 0xc459ff },
+    classic: { main: [0xc9bcd4, 0x7d5b99], core: [0xe8daf0, 0xdcc6e8], ink: [0x4a1d5c, 0x5e2e72], accent: [0xd69ac8, 0xc77dba], hit: 0x8a5ca8 },
   },
 };
 

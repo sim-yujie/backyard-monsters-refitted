@@ -183,17 +183,29 @@ describe("take B, tuned: paint that never adds up to white", () => {
     expect(peaks(true)).toEqual(peaks(false));
   });
 
-  it("a whirl with two others round it drops its added light; with three more, its ground vortex too", () => {
+  it("a whirl's added light thins with two others round it and is gone from three; its ground vortex from four", () => {
     const whirl = (crowd: number) =>
       planWhirl(B, { rank: 3, radius: BANDITO_RADIUS, swingTicks: 40, classic: false, low: false, seed: 4, crowd });
-    expect(whirl(0).flat.some((spec) => spec.add)).toBe(true);
-    expect(whirl(1).flat.some((spec) => spec.add)).toBe(true);
-    for (const crowd of [2, 3, 6, 30]) {
+    const glow = (crowd: number) => Math.max(0, ...whirl(crowd).flat.filter((spec) => spec.add).map((spec) => spec.peak ?? 1));
+    expect(glow(0)).toBeGreaterThan(0.4);
+    expect(glow(1)).toBeGreaterThan(0.4);
+    expect(glow(2)).toBeGreaterThan(0);
+    expect(glow(2)).toBeLessThanOrEqual(0.2);
+    for (const crowd of [3, 4, 6, 30]) {
       const specs = whirl(crowd);
       expect([...specs.flat, ...specs.fling].filter((spec) => spec.add)).toEqual([]);
       expect(specs.flat.length).toBeGreaterThan(0);
     }
-    expect(whirl(3).flat.some((spec) => spec.ground)).toBe(false);
+    expect(whirl(3).flat.some((spec) => spec.ground)).toBe(true);
+    expect(whirl(4).flat.some((spec) => spec.ground)).toBe(false);
+  });
+
+  it("the ground vortex grows clearly with each level", () => {
+    const vortex = (rank: number) =>
+      Math.max(...planWhirl(B, { rank, radius: BANDITO_RADIUS, swingTicks: 40, classic: false, low: false, seed: 4 })
+        .flat.filter((spec) => spec.cell === "vortex").map((spec) => spec.size1 ?? 0));
+    expect(vortex(2) / vortex(1)).toBeGreaterThan(1.1);
+    expect(vortex(3) / vortex(2)).toBeGreaterThan(1.1);
   });
 
   it("every pale stroke has its dark ink under it, drawn first and moving with it", () => {

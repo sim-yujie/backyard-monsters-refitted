@@ -259,7 +259,9 @@ export const planWhirl = (take: LabFxTake, plan: WhirlPlan): WhirlSpecs => {
     const copies = damp.single ? 1 : all;
     const life = Math.max(2, Math.round(ticks(piece.life) * fit));
     const delay = Math.max(0, Math.round(ticks(piece.delay) * fit) - 1);
-    const peak = RANK_ALPHA[index] * (piece.alpha ?? 1) * (plan.classic && addsLight(piece) ? CLASSIC_LIGHT : 1) * damp.peak;
+    const thin = piece.thin !== undefined && (plan.crowd ?? 0) >= 2 ? piece.thin : 1;
+    const peak =
+      RANK_ALPHA[index] * (piece.alpha ?? 1) * (plan.classic && addsLight(piece) ? CLASSIC_LIGHT : 1) * damp.peak * thin;
     const colours = coloursOf(piece, palette);
     const hold = piece.hold ?? 0.4;
     for (let copy = 0; copy < copies; copy += 1) {
@@ -267,7 +269,7 @@ export const planWhirl = (take: LabFxTake, plan: WhirlPlan): WhirlSpecs => {
       if (piece.plane === "flat") {
         // Sizes are shares of the reach's diameter: how far the painting reaches
         // from its middle whichever way it turns.
-        const grow = index === 2 ? 1 : RANK_SIZE[index] / RANK_SIZE[2];
+        const grow = piece.grow ? piece.grow[index] : index === 2 ? 1 : RANK_SIZE[index] / RANK_SIZE[2];
         const size0 = (piece.size[0] * grow * diameter) / reachOf(take, piece.cell);
         const size1 = (piece.size[1] * grow * diameter) / reachOf(take, piece.cell);
         const orbit = (piece.orbit ?? 0) * reach;
