@@ -378,7 +378,9 @@ export const SCENARIOS = [
     description:
       "A level 6 Korath at power level 3 (fireball, flame and quake) and a level 5 Krallen at " +
       "power level 2 (loot first, loot aura) with Pokeys; Krallen is called back with the " +
-      "Retreat champion button and her aura lasts until she has walked off (issue #222).",
+      "Retreat champion button and her aura lasts until she has walked off (issue #222). " +
+      "Under patch 9.6's rules Korath has no powers whatever his power level; with " +
+      "powerlessKorath off he fights as before, digest 3bc91aa3557c5b89.",
     yard: "sandbox",
     kind: "main",
     levels: MAXED,
@@ -414,7 +416,9 @@ export const SCENARIOS = [
     name: "caged-korath",
     description:
       "The sandbox yard's Champion Cage holding a level 6 Korath at power level 3: he " +
-      "fireballs the Teratorns, burns what he hits and quakes the ground monsters (issue #222).",
+      "fireballs the Teratorns, burns what he hits and quakes the ground monsters (issue #222). " +
+      "Under patch 9.6's rules he has no powers whatever his power level; with " +
+      "powerlessKorath off he fights as before, digest d2e32fb103b3d28f.",
     yard: "sandbox",
     kind: "main",
     levels: MAXED,

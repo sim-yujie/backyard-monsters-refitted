@@ -273,3 +273,63 @@ describe("a Rezghul zombie's whole full health follows the session's rules (patc
     REPLAY_TIMEOUT_MS
   );
 });
+
+/**
+ * Korath has no powers in beta 9 (patch 9.6, owner, 1 Dec 2026: his abilities
+ * unlock with event gems in beta 10). The server fights an attack started on
+ * these rules with none, whatever his power level, and one started on 9.4's or
+ * 9.5's rules (or older) with the powers his power level gave, as it was
+ * fought, keeping every rule those versions already had.
+ */
+describe("Korath's powers follow the session's rules (patch 9.6)", () => {
+  const RULES_9_4 = "d84f0083e522b278";
+  const korathAttacker = {
+    academy: {},
+    champion: [{ t: 4, l: 6, hp: 175000, pl: 3, fb: 3 }],
+    catapult: 0,
+    buildingdata: {},
+  };
+  const korathLog: FlingLog = {
+    v: 1,
+    seed: 96001,
+    events: [
+      { kind: "fling", t: 10, x: 180, y: -480, r: 300, monsters: {}, champion: { t: 4, l: 6, pl: 3, fb: 3 } },
+    ],
+  } as FlingLog;
+  const inputOn = (rules: string | undefined) =>
+    battleReplayInput({
+      flinglog: korathLog,
+      session: sessionOf(rules),
+      defender,
+      attacker: korathAttacker,
+      tick: 6_000,
+    })!;
+
+  test("an attack started on 9.4 or 9.5, landed after patch 9.6, keeps every rule they had, Korath's powers too", () => {
+    const input = inputOn(RULES_9_4);
+    expect(input.flashKrallen).toBe(true);
+    expect(input.wholeHealth).toBe(true);
+    expect(input.wholeZombieHealth).toBe(true);
+    expect(input.powerlessKorath).toBe(false);
+  });
+
+  test("fights Korath with no powers only when the session's rules are these", () => {
+    expect(inputOn(RULES_VERSION).powerlessKorath).toBe(true);
+    for (const old of [RULES_9_4, "01545754b36f7e91", OLD_RULES, undefined]) {
+      expect(inputOn(old).powerlessKorath).toBe(false);
+    }
+  });
+
+  test(
+    "a power level 3 Korath on 9.4's rules replays as fought, powers on; one on these rules fights without them",
+    () => {
+      const now = replayAbandonedAttack(inputOn(RULES_VERSION));
+      const old = inputOn(RULES_9_4);
+      const fought = replayAbandonedAttack(old);
+      expect(replayAbandonedAttack({ ...inputOn(RULES_VERSION), powerlessKorath: false })).toEqual(fought);
+      expect(replayAbandonedAttack({ ...old, powerlessKorath: true })).toEqual(now);
+      expect(now).not.toEqual(fought);
+    },
+    REPLAY_TIMEOUT_MS
+  );
+});

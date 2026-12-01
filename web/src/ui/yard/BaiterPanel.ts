@@ -130,6 +130,8 @@ interface ChampionSlot {
   readonly details: HTMLElement;
   readonly level: HTMLSelectElement;
   readonly power: HTMLSelectElement;
+  /** The Power picker's field, hidden for a champion with no power levels (Korath, patch 9.6). */
+  readonly powerField: HTMLElement;
   /** The Mode picker; none on Krallen's, who has no Mode (patch 8.7). */
   readonly mode: HTMLSelectElement | null;
 }
@@ -575,10 +577,11 @@ export class BaiterPanel {
 
     const details = document.createElement("div");
     details.className = "baiter-champion__details";
-    details.append(field("Level", level), field("Power", power), ...(mode ? [field("Mode", mode)] : []));
+    const powerField = field("Power", power);
+    details.append(field("Level", level), powerField, ...(mode ? [field("Mode", mode)] : []));
     element.append(details);
 
-    this.slots.push({ krallen, pick, details, level, power, mode });
+    this.slots.push({ krallen, pick, details, level, power, powerField, mode });
     return element;
   }
 
@@ -642,7 +645,10 @@ export class BaiterPanel {
     slot.details.hidden = !champion;
     if (!champion) return;
     fillNumbers(slot.level, 1, championLevels(champion.t));
-    fillNumbers(slot.power, 0, championPowerLevels(champion.t));
+    const powers = championPowerLevels(champion.t);
+    fillNumbers(slot.power, 0, powers);
+    // Korath has no powers in beta 9 (patch 9.6): no Power picker on his pick.
+    slot.powerField.hidden = powers === 0;
     slot.level.value = String(champion.l);
     slot.power.value = String(champion.pl);
     if (slot.mode) slot.mode.value = champion.s ?? DEFAULT_STANCE;

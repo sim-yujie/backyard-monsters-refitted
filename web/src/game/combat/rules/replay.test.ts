@@ -213,8 +213,13 @@ describe("golden replays", () => {
     ["korath-and-krallen", "ba2e64367ed6247c"],
   ])("%s replays to its old digest under older rules (flashKrallen off)", (name, digest) => {
     const fixture = read<Fixture>(`${FIXTURE_DIR}${name}.json`);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const old = replayAttack({ ...(inputOf(fixture) as any), flashKrallen: false, wholeHealth: false });
+    const old = replayAttack({
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ...(inputOf(fixture) as any),
+      flashKrallen: false,
+      wholeHealth: false,
+      powerlessKorath: false,
+    });
     expect(old.digest).toBe(digest);
     expect(fixture.expected.digest).not.toBe(digest);
   }, REPLAY_TIMEOUT_MS);
@@ -248,8 +253,23 @@ describe("golden replays", () => {
   ])("%s replays to its 8.6 digest with wholeHealth off", (name, digest) => {
     const fixture = read<Fixture>(`${FIXTURE_DIR}${name}.json`);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const old = replayAttack({ ...(inputOf(fixture) as any), wholeHealth: false });
+    const old = replayAttack({ ...(inputOf(fixture) as any), wholeHealth: false, powerlessKorath: false });
     expect(old.digest).toBe(digest);
+  }, REPLAY_TIMEOUT_MS);
+
+  // Patch 9.6 (owner, 1 Dec 2026): Korath has no powers in beta 9, whatever
+  // his power level. An attack started under older rules is replayed with
+  // `powerlessKorath` off and plays as it was fought: these are both Korath
+  // fixtures' digests on 9.4's rules, his fireball, flame and quake included.
+  it.each([
+    ["caged-korath", "d2e32fb103b3d28f"],
+    ["korath-and-krallen", "3bc91aa3557c5b89"],
+  ])("%s replays to its 9.4 digest, Korath's powers on, with powerlessKorath off", (name, digest) => {
+    const fixture = read<Fixture>(`${FIXTURE_DIR}${name}.json`);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const old = replayAttack({ ...(inputOf(fixture) as any), powerlessKorath: false });
+    expect(old.digest).toBe(digest);
+    expect(fixture.expected.digest).not.toBe(digest);
   }, REPLAY_TIMEOUT_MS);
 
   it("does not mutate the yard it was handed", () => {

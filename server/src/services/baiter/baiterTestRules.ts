@@ -115,8 +115,17 @@ export const championLevelsOf = (t: number): number => {
   return t === KRALLEN_TYPE ? 5 : t >= 1 && t <= 4 ? 6 : 0;
 };
 
-/** The highest power level champion type `t` can have. */
-export const championPowerOf = (t: number): number => (t === KRALLEN_TYPE ? KRALLEN_MAX_POWER_LEVEL : CHAMPION_MAX_POWER_LEVEL);
+/** Korath's champion type: no power levels in a test (patch 9.6). */
+export const KORATH_TYPE = 4;
+
+/**
+ * The highest power level champion type `t` can have: Korath none (patch
+ * 9.6, owner, 1 Dec 2026: his abilities unlock with event gems in beta 10,
+ * and the fight rules give him none), so a test army with a powered Korath
+ * is refused.
+ */
+export const championPowerOf = (t: number): number =>
+  t === KORATH_TYPE ? 0 : t === KRALLEN_TYPE ? KRALLEN_MAX_POWER_LEVEL : CHAMPION_MAX_POWER_LEVEL;
 
 /** One row of a test army. */
 export interface TestRow {
