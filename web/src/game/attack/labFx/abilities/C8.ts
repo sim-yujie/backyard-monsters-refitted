@@ -1,7 +1,7 @@
 import { FANG_ID, TICKS_PER_SECOND } from "@/game/combat/rules";
 import type { Point } from "@/game/yard/YardGrid";
 import { TPS, defineLabFx, type LabFxContext, type LabFxPlayer } from "../kit";
-import { FirstSeen, Recent, Throttle, momentLength, planBurst, playBurst, stagger, type BurstKit } from "./lastingKit";
+import { FirstSeen, zoomOf, Recent, Throttle, momentLength, planBurst, playBurst, stagger, type BurstKit } from "./lastingKit";
 
 /**
  * C8 Fang, "Venom": each bite of a ranked Fang on a monster adds a stack of
@@ -41,11 +41,11 @@ export const FANG_B: VenomKit = {
   },
   pieces: [
     // The bite on the victim: the glow behind it all (Modern), the spit (level 2) a beat later and further on, the jaws, a drop falling off.
-    { moment: "bite", cell: "bite", look: "modern", light: true, tint: "main", alpha: 0.3, crowd: 2, thin: 0.3, from: 1, low: false, place: "up", size: [52, 58], z: 38, jitter: 12, delay: 0, life: 240, fadeIn: 15, hold: 0.33 },
+    { moment: "bite", cell: "bite", look: "modern", light: true, tint: "main", alpha: 0.3, crowd: 2, thin: 0.3, from: 1, low: false, place: "up", size: [52, 58], floor: 64, z: 38, jitter: 12, delay: 0, life: 240, fadeIn: 15, hold: 0.33 },
     { moment: "bite", cell: "spit", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 2, low: false, place: "up", face: true, forward: 12, size: [64, 74], squash: 1.12, z: 34, delay: 45, life: 260, hold: 0.4 },
     { moment: "bite", cell: "spit", light: true, tint: "accent", blend: "normal", alpha: 1, from: 2, low: false, place: "up", face: true, forward: 12, size: [54, 62], z: 34, delay: 45, life: 260, hold: 0.4 },
-    { moment: "bite", cell: "bite", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: true, place: "up", size: [62, 70], squash: 1.12, z: 38, jitter: 12, delay: 0, life: 300, fadeIn: 15, hold: 0.33 },
-    { moment: "bite", cell: "bite", light: true, tint: "core", blend: "normal", alpha: 1, from: 1, low: true, place: "up", size: [52, 58], z: 38, jitter: 12, delay: 0, life: 300, fadeIn: 15, hold: 0.33 },
+    { moment: "bite", cell: "bite", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: true, place: "up", size: [62, 70], floor: 74, squash: 1.12, z: 38, jitter: 12, delay: 0, life: 300, fadeIn: 15, hold: 0.33 },
+    { moment: "bite", cell: "bite", light: true, tint: "core", blend: "normal", alpha: 1, from: 1, low: true, place: "up", size: [52, 58], floor: 64, z: 38, jitter: 12, delay: 0, life: 300, fadeIn: 15, hold: 0.33 },
     { moment: "bite", cell: "drop", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: false, place: "up", size: [22, 24], squash: 1.12, z: 30, rise: -34, drift: 16, delay: 40, life: 380, hold: 0.6 },
     { moment: "bite", cell: "drop", light: true, tint: "accent", blend: "normal", alpha: 1, from: 1, low: false, place: "up", size: [18, 20], z: 30, rise: -34, drift: 16, delay: 40, life: 380, hold: 0.6 },
     { moment: "bite", cell: "wisp", light: true, tint: "ink", blend: "normal", alpha: 0.8, from: 3, low: false, place: "up", size: [47, 50], squash: 1.1, z: 40, rise: 32, drift: 4, delay: 90, life: 600, hold: 0.4 },
@@ -91,7 +91,7 @@ export const playFang = (kit: VenomKit, context: LabFxContext): LabFxPlayer => {
       if (!bites.allow(victim, event.tick)) return false;
       const crowd = recentBites.near(at, event.tick, 60);
       recentBites.add(at, event.tick + biteLength);
-      const specs = planBurst(kit, { moment: "bite", rank: fang.rank, crowd, facing: Math.atan2(at.y - fang.at.y, at.x - fang.at.x), classic: context.classic, low: context.low, seed: event.tick * 31 + victim });
+      const specs = planBurst(kit, { zoom: zoomOf(context), moment: "bite", rank: fang.rank, crowd, facing: Math.atan2(at.y - fang.at.y, at.x - fang.at.x), classic: context.classic, low: context.low, seed: event.tick * 31 + victim });
       const pieces = playBurst(context, event.tick, specs, at, follow(victim));
       // A first quiet fume no sooner than its gap after the bite, staggered by monster.
       fumes.allow(victim, event.tick, FUME_GAP + stagger(victim, TICKS_PER_SECOND));
@@ -111,7 +111,7 @@ export const playFang = (kit: VenomKit, context: LabFxContext): LabFxPlayer => {
         if (!fumes.allow(creep.id, tick, stagger(creep.id, FUME_GAP))) continue;
         recentFumes.add(creep.at, tick + fumeLength);
         const rank = venomOf.get(creep.id) ?? 1;
-        const specs = planBurst(kit, { moment: "fume", rank, classic: context.classic, low: context.low, seed: tick * 17 + creep.id });
+        const specs = planBurst(kit, { zoom: zoomOf(context), moment: "fume", rank, classic: context.classic, low: context.low, seed: tick * 17 + creep.id });
         playBurst(context, tick, specs, creep.at, follow(creep.id));
       }
     },

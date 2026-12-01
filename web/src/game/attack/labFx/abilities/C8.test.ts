@@ -91,3 +91,14 @@ describe("in a fight", () => {
     expect(total).toBeGreaterThan(0);
   });
 });
+
+describe("the bite keeps its size on screen at 100% zoom", () => {
+  it("at least 64 px across at 100% (half that in world px at 200%), and still grows with the level", () => {
+    const jaws = (rank: number, zoom: number) =>
+      Math.max(...planBurst(FANG_B, { moment: "bite", rank, classic: false, low: false, seed: 1, zoom }).up.filter((spec) => spec.cell === "bite" && !spec.add).map((spec) => spec.size1 ?? 0));
+    expect(jaws(1, 1)).toBeGreaterThanOrEqual(64);
+    expect(jaws(3, 1)).toBeGreaterThan(jaws(1, 1) * 1.1);
+    expect(jaws(1, 2)).toBeLessThan(jaws(1, 1));
+    expect(jaws(1, 2) * 2).toBeGreaterThanOrEqual(64);
+  });
+});
