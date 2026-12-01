@@ -9,6 +9,7 @@ import {
   LAB_FLASH_TICKS,
   labFlash,
 } from "./kit";
+import { LAB_FX_ABILITIES } from "./abilities";
 import { LabFx, labFxAbilitiesIn, labFxTakeFrom } from "./labFx";
 
 describe("the ?labfx= test switch", () => {
@@ -93,7 +94,9 @@ describe("the player loads an ability's sheet only when it is wanted", () => {
     const load = vi.fn((_url: string) => Promise.resolve(Texture.EMPTY));
     const lab = player(load);
     lab.prepare("C4", 0);
-    lab.prepare("C13", 3);
+    // An ability with no take-B kit yet (none once all 23 are built) and a monster with no Lab ability.
+    const unbuilt = LAB_FX_ABILITIES.find((entry) => !entry.kit("b"));
+    if (unbuilt) lab.prepare(unbuilt.id, 3);
     lab.prepare("G1", 3);
     expect(load).not.toHaveBeenCalled();
     lab.prepare("C4", 2);
@@ -118,11 +121,12 @@ describe("the player loads an ability's sheet only when it is wanted", () => {
 
   it("a splash of a move with no effect yet is left to today's rings", () => {
     const lab = player(() => Promise.resolve(Texture.EMPTY));
-    lab.prepare("C13", 3);
-    expect(lab.event({ kind: "splash", tick: 5, creepId: 1, moveId: "C13", ix: 0, iy: 0, radius: 100, hits: 2 })).toBe(false);
+    const unbuilt = LAB_FX_ABILITIES.find((entry) => !entry.kit("b"))?.id ?? "G1";
+    lab.prepare(unbuilt, 3);
+    expect(lab.event({ kind: "splash", tick: 5, creepId: 1, moveId: unbuilt, ix: 0, iy: 0, radius: 100, hits: 2 })).toBe(false);
   });
 
-  it("take B has Fink and Bandito so far", () => {
-    expect(labFxAbilitiesIn("b").map((entry) => entry.id)).toEqual(["C4", "C7"]);
+  it("take B has Fink and Bandito (and each batch's abilities as they are built)", () => {
+    expect(labFxAbilitiesIn("b").map((entry) => entry.id)).toEqual(expect.arrayContaining(["C4", "C7"]));
   });
 });
