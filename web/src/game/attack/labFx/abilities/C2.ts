@@ -1,7 +1,7 @@
 import { OCTO_ID } from "@/game/combat/rules";
 import type { Point } from "@/game/yard/YardGrid";
 import { GROUND_SQUASH, TPS, defineLabFx, type LabFxContext, type LabFxPlayer } from "../kit";
-import { Recent, Throttle, momentLength, planBurst, playBurst, stagger, type BurstKit } from "./lastingKit";
+import { FirstSeen, Recent, Throttle, momentLength, planBurst, playBurst, stagger, type BurstKit } from "./lastingKit";
 
 /**
  * C2 Octo-ooze, "Weakening Ooze": whatever kills a ranked Octo-ooze, a tower
@@ -102,8 +102,7 @@ export const pickKiller = (death: Death, fresh: readonly Killer[], weakened: rea
   // Only the other side's monster or tower can have killed it.
   const foes = (list: readonly Killer[]): Killer[] => list.filter((one) => one.friendly !== death.friendly);
   const far = (one: Killer): number => Math.hypot(one.at.x - death.at.x, (one.at.y - death.at.y) / GROUND_SQUASH);
-  const nearest = (list: readonly Killer[]): Killer | null =>
-    list.reduce<Killer | null>((best, one) => (best && far(best) <= far(one) ? best : one), null);
+  const nearest = (list: readonly Killer[]): Killer | null => list.reduce<Killer | null>((best, one) => (best && far(best) <= far(one) ? best : one), null);
   const first = nearest(foes(fresh));
   if (first) return first;
   const again = nearest(foes(weakened).filter((one) => far(one) <= (one.kind === "creep" ? REFRESH_CREEP : REFRESH_TOWER)));
@@ -132,11 +131,19 @@ export const playOcto = (kit: OozeKit, context: LabFxContext): LabFxPlayer => {
     const from = { x: death.at.x - killer.at.x, y: death.at.y - killer.at.y + lift };
     let thrown = 0;
     for (const moment of ["lash", "drain"]) {
-      const specs = planBurst(kit, { moment, rank: death.rank, classic: context.classic, low: context.low, seed, lift, ...(moment === "lash" ? { from } : {}) });
+      const specs = planBurst(kit, {
+        moment,
+        rank: death.rank,
+        classic: context.classic,
+        low: context.low,
+        seed,
+        lift,
+        ...(moment === "lash" ? { from } : {}),
+      });
       thrown += playBurst(context, tick, specs, killer.at, killer.kind === "creep" ? creepFollow(killer.id) : undefined);
     }
     oozedBy.set(`${killer.kind}${killer.id}`, death.rank);
-    context.record({ move: OCTO_ID, rank: death.rank, hits: 0, strikes: 1, placed: killer.kind === "tower" ? 1 : 0, creeps: killer.kind === "creep" ? 1 : 0, pieces: thrown });
+    context.record({ move: OCTO_ID, rank: death.rank, hits: 0, strikes: 1, placed: killer.kind === "tower" ? 1 : 0, creeps: killer.kind === "creep" ? 1 : 0, pieces: thrown, tick, at: killer.at });
     if (killer.kind === "creep") context.flashCreep(killer.id, tick, kit.modern.hit);
     else if (host.building(killer.id)) context.flashBuilding(killer.id, tick);
     return thrown;
@@ -150,6 +157,7 @@ export const playOcto = (kit: OozeKit, context: LabFxContext): LabFxPlayer => {
     playBurst(context, tick, specs, at, follow);
   };
 
+  const first = new FirstSeen();
   return {
     event(event) {
       const host = context.host;
@@ -163,7 +171,7 @@ export const playOcto = (kit: OozeKit, context: LabFxContext): LabFxPlayer => {
         const specs = planBurst(kit, { moment: "death", rank, crowd, classic: context.classic, low: context.low, seed: event.tick * 31 + event.creepId });
         const pieces = playBurst(context, event.tick, specs, at);
         deaths.push({ at, rank, tick: event.tick, friendly: event.friendly });
-        context.record({ move: OCTO_ID, rank, hits: 1, strikes: 0, placed: 0, creeps: 0, pieces });
+        context.record({ move: OCTO_ID, rank, hits: 1, strikes: 0, placed: 0, creeps: 0, pieces, tick: event.tick, at });
         return false;
       }
       // A weakened monster's blow, or a weakened tower's shot: one quiet chevron.
@@ -177,6 +185,7 @@ export const playOcto = (kit: OozeKit, context: LabFxContext): LabFxPlayer => {
       return false;
     },
     update(tick) {
+      for (const creep of context.host.creeps()) if (creep.monsterId === OCTO_ID && creep.rank > 0) first.note(context, OCTO_ID, creep.rank, tick, creep.at);
       const host = context.host;
       const nowCreeps = new Set<number>();
       const fresh: Killer[] = [];
@@ -195,8 +204,16 @@ export const playOcto = (kit: OozeKit, context: LabFxContext): LabFxPlayer => {
         const one: Killer = { kind: "tower", id, at: tower.at, friendly: true };
         (weakTowers.has(id) ? weakened : fresh).push(one);
       }
-      for (const id of weakCreeps) if (!nowCreeps.has(id)) { sap.forget(`creep${id}`); oozedBy.delete(`creep${id}`); }
-      for (const id of weakTowers) if (!nowTowers.has(id)) { sap.forget(`tower${id}`); oozedBy.delete(`tower${id}`); }
+      for (const id of weakCreeps)
+        if (!nowCreeps.has(id)) {
+          sap.forget(`creep${id}`);
+          oozedBy.delete(`creep${id}`);
+        }
+      for (const id of weakTowers)
+        if (!nowTowers.has(id)) {
+          sap.forget(`tower${id}`);
+          oozedBy.delete(`tower${id}`);
+        }
       weakCreeps = nowCreeps;
       weakTowers = nowTowers;
       // Each death waiting for its killer takes the nearest newly weakened one (or a refreshed one).
@@ -213,6 +230,7 @@ export const playOcto = (kit: OozeKit, context: LabFxContext): LabFxPlayer => {
       deaths = waiting;
     },
     clear() {
+      first.clear();
       octos.clear();
       weakCreeps = new Set();
       weakTowers = new Set();
