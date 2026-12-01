@@ -16,7 +16,8 @@ import type { AchievementsDoor } from "@/ui/achievements/AchievementsDoor";
 import { addFriendButton } from "@/ui/friends/AddFriendButton";
 import { Hud } from "@/ui/Hud";
 import { ZoomControl } from "@/ui/ZoomControl";
-import { CellPanel, type OwnFlinger, type OwnMoves } from "./CellPanel";
+import { CellPanel, type CellPanelOptions, type OwnFlinger, type OwnMoves } from "./CellPanel";
+import { BaseWindow, baseWindowVariant, isBaseCell } from "./BaseWindow";
 import { FindControl } from "./FindControl";
 import { HoverCard, type HoverCardContent } from "./HoverCard";
 import { Minimap } from "./Minimap";
@@ -140,6 +141,10 @@ export interface MapRoomUiHandlers {
    * panel. Absent: own yards keep the side panel.
    */
   yardCard?: YardCardHandlers;
+  /** Base window prototype (try/base-window), direction c: the camps in range for its stepper. */
+  campsInRange?: (cell: OffsetCell) => readonly OffsetCell[];
+  /** Opens a cell as a tap on the map would (centred). */
+  openCell?: (cell: OffsetCell) => void;
 }
 
 /** What the yard info card needs from the scene beyond the cell panel's own handlers. */
@@ -176,7 +181,9 @@ export class MapRoomUi {
   /** The tool row, bottom right: Range and the zoom, and what `placeTool` puts first. */
   private tools: HTMLElement | null = null;
 
-  private cellPanel: CellPanel | null = null;
+  private cellPanel: CellPanel | BaseWindow | null = null;
+  /** Base window prototype: the cell picked while its zone loads, to open once it is known. */
+  private pendingBase: OffsetCell | null = null;
   /** The own yard's info card, open in the middle instead of the cell panel. */
   private yardCard: YardCard | null = null;
   /** Set while the map swaps the cell panel for the card, so its close is not the player's. */
@@ -422,8 +429,19 @@ export class MapRoomUi {
 
   showCell(cell: OffsetCell, payload: MapCell | undefined): void {
     this.minimap.setSelected(cell);
+    this.pendingBase = null;
     if (this.showYardCard(cell, payload)) return;
     this.closeYardCard();
+
+    // Base window prototype (try/base-window): a centred window for bases, nothing for the rest.
+    const variant = baseWindowVariant();
+    const windowShown = this.cellPanel instanceof BaseWindow ? this.cellPanel.variant : null;
+    if (this.cellPanel && windowShown !== variant) this.closeCellPanelQuietly();
+    if (variant && !isBaseCell(payload)) {
+      this.closeCellPanelQuietly();
+      if (payload === undefined) this.pendingBase = cell;
+      return;
+    }
 
     if (!this.cellPanel) {
       if (!this.container) return;
@@ -440,7 +458,7 @@ export class MapRoomUi {
         autoAttackPlan && onRepeatAttack
           ? new AutoAttackControl({ plan: autoAttackPlan, onRepeat: onRepeatAttack })
           : null;
-      this.cellPanel = new CellPanel({
+      const options: CellPanelOptions = {
         onClose: () => {
           if (!this.swappingPanel) this.handlers.onCellPanelClose();
         },
@@ -471,7 +489,15 @@ export class MapRoomUi {
             friend: payload.fr === 1,
             className: "btn btn--outline mr2-cell__secondary",
           }),
-      }).mount(this.dock("map-dock map-dock--right mr2-cell-dock"));
+      };
+      const { campsInRange, openCell } = this.handlers;
+      this.cellPanel = variant
+        ? new BaseWindow({
+            ...options,
+            variant,
+            ...(campsInRange && openCell ? { stepper: { camps: campsInRange, go: openCell } } : {}),
+          }).mount(this.modal ?? this.container)
+        : new CellPanel(options).mount(this.dock("map-dock map-dock--right mr2-cell-dock"));
       this.cellPanel.setRangeOn(this.rangeOn);
     }
     this.cellPanel.show(cell, payload);
@@ -486,6 +512,11 @@ export class MapRoomUi {
       if (isOwnYard(payload)) card.update(card.cell, payload);
       // No longer the player's (moved away, taken): back to the side panel.
       else this.showCell(card.cell, payload);
+      return;
+    }
+    // Base window prototype: the picked cell's zone came in, and it is a base.
+    if (!this.cellPanel && this.pendingBase && isBaseCell(payload)) {
+      this.showCell(this.pendingBase, payload);
       return;
     }
     const shown = this.cellPanel?.shownCell;
@@ -598,6 +629,8 @@ export class MapRoomUi {
 
   /** Where the open cell panel sits on screen, or null when none is open. */
   cellPanelRect(): DOMRect | null {
+    // The centred base window (prototype) does not push the map about.
+    if (this.cellPanel instanceof BaseWindow) return null;
     return this.cellPanel?.element.getBoundingClientRect() ?? null;
   }
 
@@ -628,6 +661,7 @@ export class MapRoomUi {
   }
 
   closeCell(): void {
+    this.pendingBase = null;
     this.closeYardCard();
     this.cellPanel?.close();
     this.cellPanel = null;

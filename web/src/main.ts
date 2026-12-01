@@ -182,6 +182,10 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       return modal ? previewYardCard(modal, kind) : null;
     };
   });
+  // Base window prototype (try/base-window): `__baseWindow("a" | "b" | "c" | "off")` switches the map's base window.
+  void import("@/ui/maproom/BaseWindow").then(({ setBaseWindowVariant }) => {
+    (globalThis as Record<string, unknown>)["__baseWindow"] = setBaseWindowVariant;
+  });
   // The attack screen's dock (owner, 18 Nov 2026): the real attack scene on the own yard.
   void import("@/game/attack/attackDockPreview").then(({ previewAttackDock }) => {
     (globalThis as Record<string, unknown>)["__attackDock"] = (kind?: "attack" | "baiter") =>

@@ -580,6 +580,9 @@ export class MapRoom2Scene implements Scene {
         // Repeat attack on a wild camp (#221).
         autoAttackPlan: (baseid) => this.repeatPlanFor(baseid),
         onRepeatAttack: (cell, baseid, answer) => this.openAutoAttack(cell, baseid, answer),
+        // Base window prototype, direction c (try/base-window): the camps in range, for its ‹ › stepper.
+        campsInRange: (around) => this.campsInRange(around),
+        openCell: (cell) => this.jumpTo(cell),
       },
       SceneName.MAP_ROOM_2,
       [
@@ -1435,6 +1438,31 @@ export class MapRoom2Scene implements Scene {
     const centre = this.worldToCanvas(this.cellPoint(cell));
     const half = (mapRoomGrid.cellWidth / 2) * this.camera.zoom * (this.tilt ? this.tilt.scaleAt(centre.y) : 1);
     ui.showHover(content, { left: centre.x - half, right: centre.x + half, middle: centre.y });
+  }
+
+  /**
+   * Base window prototype (try/base-window), direction c's stepper: the live camps in range within
+   * a dozen cells of the main yard, nearest to the player's yards first, then by place.
+   */
+  private campsInRange(near: OffsetCell): OffsetCell[] {
+    // Around the main yard, so the list stays the same while the player steps through it.
+    const around = this.home ?? near;
+    // The same tribe and level as the camp on show: the camps one Repeat plan farms.
+    const shown = this.store.getCell(near.col, near.row);
+    const kin = shown && "b" in shown && shown.b === CellType.WILD_MONSTER ? { n: shown.n, l: shown.l } : null;
+    const found: { cell: OffsetCell; steps: number }[] = [];
+    const span = 12;
+    for (let row = around.row - span; row <= around.row + span; row++) {
+      for (let col = around.col - span; col <= around.col + span; col++) {
+        const payload = this.store.getCell(col, row);
+        if (!payload || !("b" in payload) || payload.b !== CellType.WILD_MONSTER || ("d" in payload && payload.d === 1)) continue;
+        if (kin && (payload.n !== kin.n || payload.l !== kin.l)) continue;
+        const answer = reachTo({ col, row }, this.rangeSources);
+        if (answer.inRange) found.push({ cell: { col, row }, steps: answer.steps });
+      }
+    }
+    found.sort((a, b) => a.steps - b.steps || a.cell.row - b.cell.row || a.cell.col - b.cell.col);
+    return found.map((one) => one.cell);
   }
 
   private selectCell(cell: OffsetCell): void {

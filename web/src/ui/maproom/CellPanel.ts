@@ -511,6 +511,41 @@ export class CellPanel {
     return this.cell;
   }
 
+  /** The payload on show (the held one while the live bar shows). */
+  get shownPayload(): MapCell | undefined {
+    return this.payload;
+  }
+
+  /**
+   * The panel's parts, for the base window prototype (`BaseWindow.ts`,
+   * try/base-window): it re-hosts them in a centred window and keeps this
+   * class's logic. Not for anything else.
+   */
+  get parts() {
+    return {
+      picture: this.picture,
+      title: this.title,
+      level: this.level,
+      subtitle: this.subtitle,
+      chips: this.chips,
+      flinger: this.flinger,
+      attackButton: this.attackButton,
+      attackNote: this.attackNote,
+      liveBar: this.liveBar,
+      openButton: this.openButton,
+      secondary: this.secondary,
+      viewYardButton: this.viewYardButton,
+      viewYardLabel: this.viewYardLabel,
+      bookmarkButton: this.bookmarkButton,
+      social: this.social,
+      friendRow: this.friendRow,
+      inviteRow: this.inviteRow,
+      moves: this.moves,
+      more: this.more,
+      extras: this.extras,
+    };
+  }
+
   /** Advances the countdowns. Called once a second by the scene. */
   tick(nowSeconds: number): void {
     for (const entry of this.countdowns) {
