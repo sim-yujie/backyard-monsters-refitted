@@ -401,18 +401,29 @@
 }
 
 /* "Friends" as a chip in its own cell, in the middle of it. */
-.base-window .yard-card__row--second .mr2-cell__friend {
+.base-window .yard-card__row--second .mr2-cell__row.mr2-cell__friend {
   display: flex;
   justify-content: center;
   min-width: 0;
 }
 
-.base-window .yard-card__row--second .mr2-cell__friend > .chip {
+.base-window .yard-card__row--second .mr2-cell__row.mr2-cell__friend > * {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.base-window .yard-card__row--second .mr2-cell__row.mr2-cell__friend .chip {
   min-height: 38px;
   margin-inline: auto;
 }
 
-.base-window .yard-card__row--second .mr2-cell__friend > :empty {
+/* The small plates' words alone: their icons left too little room. */
+.base-window .yard-card__row--second .btn .map-icon {
+  display: none;
+}
+
+.base-window .yard-card__row--second .mr2-cell__row.mr2-cell__friend .add-friend__note:empty {
   display: none;
 }
 
