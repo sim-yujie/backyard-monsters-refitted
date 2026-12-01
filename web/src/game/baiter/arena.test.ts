@@ -87,9 +87,9 @@ describe("an arena fighter", () => {
     expect(clampFighter(fighter(6, 3), DEFAULT_ARENA.attacker)).toEqual({ t: 6, l: 6, unlocks: 0 });
     expect(arenaPower(fighter(6, 3))).toBe(0);
     expect(clampFighter(fighter(5, 2, 6), DEFAULT_ARENA.attacker)).toEqual({ t: 5, l: 5, unlocks: 0 });
-    expect(arenaAbilities(fighter(6, 0, 3))).toEqual(["Frostbite"]);
-    expect(arenaAbilities(fighter(6, 0, 4))).toEqual(["Frostbite", "Ice Shards"]);
-    expect(arenaAbilities(fighter(6, 0, 6))).toEqual(["Frostbite", "Ice Shards", "Blizzard Stomp"]);
+    expect(arenaAbilities(fighter(6, 0, 3))).toEqual(["Unstoppable", "Frostbite"]);
+    expect(arenaAbilities(fighter(6, 0, 4))).toEqual(["Unstoppable", "Frostbite", "Ice Shards"]);
+    expect(arenaAbilities(fighter(6, 0, 6))).toEqual(["Unstoppable", "Frostbite", "Ice Shards", "Blizzard Stomp"]);
     expect(arenaAbilities(fighter(5, 0, 5))).toEqual([]);
   });
 

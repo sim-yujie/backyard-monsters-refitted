@@ -153,12 +153,12 @@ export const CHAMPION_ABILITIES: Readonly<Record<number, readonly AbilityInfo[]>
   1: [
     { id: "stoneSkin", name: "Stone Skin", line: "Under half health he turns to stone and takes far less damage.", fromLevel: ABILITY_LEVELS[0]! },
     { id: "chestPound", name: "Chest Pound", line: "Towers near him shoot only him; attackers turn on him.", fromLevel: ABILITY_LEVELS[1]! },
-    { id: "groundSlam", name: "Ground Slam", line: "Every 4th blow stuns towers and monsters near him.", fromLevel: ABILITY_LEVELS[2]! },
+    { id: "groundSlam", name: "Ground Slam", line: "Every 4th blow stuns towers and monsters near him for 1 s.", fromLevel: ABILITY_LEVELS[2]! },
   ],
   2: [
     { id: "bloodthirst", name: "Bloodthirst", line: "Heals a little from the damage he deals.", fromLevel: ABILITY_LEVELS[0]! },
     { id: "twinBite", name: "Twin Bite", line: "Every 3rd blow his second head bites too.", fromLevel: ABILITY_LEVELS[1]! },
-    { id: "obsidianHide", name: "Obsidian Hide", line: "Each bite adds a scale layer: up to 15% less damage taken.", fromLevel: ABILITY_LEVELS[2]! },
+    { id: "obsidianHide", name: "Obsidian Hide", line: "Up to -15% damage taken. Immune to Burn, chill and frostbite.", fromLevel: ABILITY_LEVELS[2]! },
   ],
   3: [
     { id: "healingMist", name: "Healing Mist", line: "Heals the hurt monsters around him; champions less.", fromLevel: ABILITY_LEVELS[0]! },
@@ -166,7 +166,7 @@ export const CHAMPION_ABILITIES: Readonly<Record<number, readonly AbilityInfo[]>
     { id: "acidSpit", name: "Acid Spit", line: "Marks his target: every hit on it does more.", fromLevel: ABILITY_LEVELS[2]! },
   ],
   4: [
-    { id: "burn", name: "Burn", line: "His hits set foes on fire.", fromLevel: ABILITY_LEVELS[0]! },
+    { id: "burn", name: "Burn", line: "Sets foes on fire. Frost can't chill or frostbite Korath.", fromLevel: ABILITY_LEVELS[0]! },
     { id: "breathOfFire", name: "Breath of Fire", line: "Shoots fireballs at flyers.", fromLevel: ABILITY_LEVELS[1]! },
     { id: "fistsOfDoom", name: "Fists of Doom", line: "Every few swings a quake hits all around him.", fromLevel: ABILITY_LEVELS[2]! },
   ],
