@@ -54,9 +54,9 @@ describe("Bolt's blink", () => {
     }
   });
 
-  it("Classic adds no light; every hop's burst is short", () => {
+  it("Classic adds no light; the trail is gone within about a third of a second", () => {
     expect(film(3, { classic: true }).screen.upright.some(({ spec }) => spec.add)).toBe(false);
-    expect(burstLength(BOLT_B)).toBeLessThanOrEqual(220);
+    expect(burstLength(BOLT_B)).toBeLessThanOrEqual(340);
   });
 
   it("a crowd of blinks streaks less often", () => {
