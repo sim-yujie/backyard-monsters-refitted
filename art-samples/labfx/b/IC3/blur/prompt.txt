@@ -1,0 +1,9 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 4 separate LIGHT effect pieces for the browser game Backyard Monsters Revamped, in a grid of 2 columns x 2 rows: four different takes on ONE piece, a GHOST-BLUR: the afterimage it leaves where it was, for Malphus (an agile olive-bronze infernal beast)'s Lab ability "Dodge" (it sometimes slips aside so a hit misses it completely). The background of the WHOLE image is flat PURE BLACK (#000000), no gradient, no stars, no texture. The pieces are painted in bright WHITE and silver-grey only (no colour at all): the game tints them in code and lays each over a dark ink copy of itself, and black means fully see-through. Match the attached reference sheet (style-ref.png): aggressive, sharp, menacing painterly brushwork, torn edges; no smooth geometric rings, no cartoon icons, no vector outlines. The attached monster portrait is only for mood; do not paint the monster.
+
+Every blur lies HORIZONTALLY across its cell (about 85% of the cell width). It is two or three torn parallel speed WISPS, one above the other, like the smeared afterimage of something that just darted right: the wisps thick and bright at their right ends and shredding into ragged strands toward the left. Overall about 8 px tall per wisp when shrunk to 40 px long.
+
+Four takes: (1) two parallel wisps; (2) three wisps of different lengths; (3) wisps with a faint torn crescent shape at their right end; (4) wider, softer smoke-like wisps.
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.

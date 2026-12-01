@@ -1,0 +1,9 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 4 separate LIGHT effect pieces for the browser game Backyard Monsters Revamped, in a grid of 2 columns x 2 rows: four different takes on ONE piece, a HUSH-RING: a faint broken ripple on the ground at its feet, for Brain (a sneaky psychic brain creature)'s Lab ability "Invisibility" (it walks cloaked, so towers and defenders cannot see it). The background of the WHOLE image is flat PURE BLACK (#000000), no gradient, no stars, no texture. The pieces are painted in bright WHITE and silver-grey only (no colour at all): the game tints them in code and lays each over a dark ink copy of itself, and black means fully see-through. Match the attached reference sheet (style-ref.png): aggressive, sharp, menacing painterly brushwork, torn edges; no smooth geometric rings, no cartoon icons, no vector outlines. The attached monster portrait is only for mood; do not paint the monster.
+
+The piece is seen from straight above (the game lays it flat on the ground): a BROKEN, FEATHERED RING, about three quarters of a circle split into 3 or 4 arc segments with gaps, each segment thickest in its middle and feathering out at its ends into soft torn strands. About 6 px thick when shrunk to 30 px across. Fill about 85% of the cell.
+
+Four takes: (1) a ring of three broken arcs; (2) a ring of four arcs with feathered ends; (3) a thinner, sharper broken ring; (4) a double ring, the inner one fainter.
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.

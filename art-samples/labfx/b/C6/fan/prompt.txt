@@ -1,0 +1,9 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 4 separate LIGHT effect pieces for the browser game Backyard Monsters Revamped, in a grid of 2 columns x 2 rows: four different takes on ONE piece, a BRISTLE-FAN: Ichi's spines bristling outward as it recoils, for Ichi (a horned, spiky desert creature)'s Lab ability "Thorns" (each blow that hurts it sends part of the damage back at whoever hit it). The background of the WHOLE image is flat PURE BLACK (#000000), no gradient, no stars, no texture. The pieces are painted in bright WHITE and silver-grey only (no colour at all): the game tints them in code and lays each over a dark ink copy of itself, and black means fully see-through. Match the attached reference sheet (style-ref.png): aggressive, sharp, menacing painterly brushwork, torn edges; no smooth geometric rings, no cartoon icons, no vector outlines. The attached monster portrait is only for mood; do not paint the monster.
+
+The piece: a cluster of 3 sharp thorn spikes fanning outward from a common root at the LEFT-middle of the cell, all pointing to the RIGHT (the middle spike straight right, the other two splayed about 30 degrees up and down). Each spike is a tapered, slightly hooked thorn with torn edges, 5 to 6 px thick at its base when the whole fan is shrunk to 35 px. Fill about 80% of the cell.
+
+Four takes: (1) three straight thorn spikes in a tight fan; (2) three curved, claw-like spikes; (3) three spikes with small barbs and a burst of light at their root; (4) a wider fan, the outer spikes splayed further, the middle one longest.
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.
