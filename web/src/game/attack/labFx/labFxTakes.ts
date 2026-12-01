@@ -197,7 +197,8 @@ const TAKE_B: LabFxTake = {
   name: "Vicious Kinetic",
   cells: ["whip", "fang", "needles", "glint", "blade", "vortex"],
   columns: 6,
-  reach: { whip: 0.929, fang: 1.061, needles: 0.933, glint: 1.223, blade: 1.12, vortex: 0.944 },
+  // Re-measured on the denser cut (1 Dec): its faint fringes now count, about 2% further out.
+  reach: { whip: 0.942, fang: 1.076, needles: 0.956, glint: 1.245, blade: 1.143, vortex: 0.952 },
   fink: {
     pieces: [
       // The fang snap on the target, then the needles (from level 2), then the whip on top of them.
