@@ -63,6 +63,8 @@ export interface VolleyPiece extends LabFxPaint {
   /** spray: degrees it is turned from its flight (an arc's convex side first: 90). */
   readonly turn?: number;
   readonly copies?: number;
+  /** Px on screen its last width never draws under, whatever the zoom (`floor / zoom` in the yard), before the level's growth. */
+  readonly floor?: number;
   /** The most other volleys round it it still shows with (always when absent). */
   readonly crowd?: number;
 }
@@ -88,12 +90,12 @@ export const DAVE_B: VolleyKit = {
     // A warm brass bloom under the cross where the rockets land: soft light in Modern, a brass core in Classic.
     { cell: "cross", look: "modern", light: true, tint: "accent", alpha: 0.3, from: 1, low: false, crowd: 1, at: "impact", size: [36, 40], delay: 0, life: 120, hold: 0.3, jitter: 25 },
     { cell: "cross", look: "classic", light: true, tint: "accent", blend: "normal", alpha: 0.95, from: 1, low: false, crowd: 1, at: "impact", size: [15, 17], delay: 0, life: 110, hold: 0.4, jitter: 25 },
-    // The warhead cross, over a heavy ink.
-    { cell: "cross", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: true, at: "impact", size: [52, 58], squash: 1.06, delay: 0, life: 180, hold: 0.6, jitter: 25 },
-    { cell: "cross", light: true, tint: "core", blend: "normal", alpha: 1, from: 1, low: true, at: "impact", size: [44, 50], delay: 0, life: 180, hold: 0.6, jitter: 25 },
-    // The shrapnel arc thrown off the impact, away from D.A.V.E., convex side first (level 2).
-    { cell: "arc", light: true, tint: "ink", blend: "normal", alpha: 0.9, from: 2, low: false, crowd: 2, at: "spray", size: [56, 60], squash: 1.12, delay: 0, life: 170, hold: 0.5, aim: 0, turn: 90, push: 42 },
-    { cell: "arc", light: true, tint: "accent", blend: "normal", alpha: 0.95, from: 2, low: false, crowd: 2, at: "spray", size: [50, 54], delay: 0, life: 170, hold: 0.5, aim: 0, turn: 90, push: 42 },
+    // The warhead cross, over a heavy ink nearly a third bigger, so it holds on a busy roof (Classic's above all).
+    { cell: "cross", light: true, tint: "ink", blend: "normal", alpha: 1, from: 1, low: true, at: "impact", size: [56, 64], squash: 1.06, floor: 74, delay: 0, life: 200, hold: 0.6, jitter: 25 },
+    { cell: "cross", light: true, tint: "core", blend: "normal", alpha: 1, from: 1, low: true, at: "impact", size: [44, 50], floor: 58, delay: 0, life: 200, hold: 0.6, jitter: 25 },
+    // The shrapnel arc thrown off the impact, away from D.A.V.E., convex side first (level 2), over the same heavy ink.
+    { cell: "arc", light: true, tint: "ink", blend: "normal", alpha: 1, from: 2, low: false, crowd: 2, at: "spray", size: [64, 69], squash: 1.12, floor: 82, delay: 0, life: 190, hold: 0.5, aim: 0, turn: 90, push: 42 },
+    { cell: "arc", light: true, tint: "accent", blend: "normal", alpha: 1, from: 2, low: false, crowd: 2, at: "spray", size: [50, 54], floor: 64, delay: 0, life: 190, hold: 0.5, aim: 0, turn: 90, push: 42 },
     // Brass sparks flung off the impact (level 3), flattened into streaks.
     { cell: "spark", light: true, tint: "accent", blend: "normal", alpha: 1, from: 3, low: false, crowd: 2, at: "spray", copies: 2, size: [26, 28], squash: 0.4, delay: 10, life: 180, hold: 0.17, aim: 0, push: 52 },
   ],
@@ -110,6 +112,8 @@ export interface VolleyPlan {
   readonly low: boolean;
   readonly seed: number;
   readonly crowd?: number;
+  /** The camera's zoom (1 at 100%), for the size floors. */
+  readonly zoom?: number;
 }
 
 /** The pieces of one volley at this rank, quality, look and crowd. */
@@ -128,19 +132,22 @@ export const planVolley = (kit: VolleyKit, plan: VolleyPlan): AbilityBitSpec[] =
   const palette = plan.classic ? kit.classic : kit.modern;
   const damp = crowdDamping(plan.crowd ?? 0);
   const angle = Math.atan2(plan.to.y - plan.from.y, plan.to.x - plan.from.x);
+  const zoom = Math.max(0.1, plan.zoom ?? 1);
   const specs: AbilityBitSpec[] = [];
   for (const { piece, copies } of volleyPieces(kit, plan.rank, plan.low, plan.classic, plan.crowd ?? 0)) {
     const life = ticks(piece.life);
     // The rockets land PROJECTILE_TICKS after the shot.
     const start = piece.at === "muzzle" ? 0 : PROJECTILE_TICKS;
+    // Floored before the level's growth, so it still grows 1 -> 2 -> 3 and is its own size at 200%.
+    const lift = piece.floor ? Math.max(1, piece.floor / zoom / piece.size[1]) : 1;
     for (let copy = 0; copy < copies; copy += 1) {
       const wander = piece.jitter ? (noise(plan.seed, copy + 1) * 2 - 1) * radians(piece.jitter) : 0;
       const base = {
         cell: piece.cell,
         delay: Math.max(0, start + ticks(piece.delay) - 1),
         life,
-        size0: piece.size[0] * grow,
-        size1: piece.size[1] * grow,
+        size0: piece.size[0] * lift * grow,
+        size1: piece.size[1] * lift * grow,
         peak: RANK_ALPHA[index] * (piece.alpha ?? 1) * damp.peak,
         colours: coloursOf(piece, palette),
         hold: piece.hold ?? 0.4,
@@ -205,6 +212,7 @@ export const playDave = (kit: VolleyKit, context: LabFxContext): LabFxPlayer => 
         low: context.low,
         seed: event.tick * 31 + event.creepId,
         crowd,
+        zoom: host.zoom?.() ?? 1,
       });
       const specs = quiet ? all.filter((spec) => spec.cell !== "blast") : all;
       for (const spec of specs) context.emit(event.tick, spec);
