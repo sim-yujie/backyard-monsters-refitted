@@ -1015,6 +1015,8 @@ export class AttackBattleLayer {
   private readonly flyerShots: { key: number; lands: number }[] = [];
   /** Keys for flyer shots: below zero, clear of the towers' (`TowerFx`, from 1). */
   private nextFlyerShotKey = -1;
+  /** Each champion's power level once read ({@link championPowerOf}), by side and id. */
+  private readonly championPowers = new Map<string, number>();
   /** Building health a ranged creep's projectile has taken but not yet landed. */
   private readonly heldBuildingHp = new Map<number, number>();
   /** Each Teratorn's latest fireball jump (#352), so the next jump leaves when it lands. */
@@ -2898,20 +2900,27 @@ export class AttackBattleLayer {
    * names it (then its level decides, {@link flyerShotOf}).
    */
   private championPowerOf(champion: CreepSnapshot): number | undefined {
+    const key = `${champion.friendly ? "d" : "a"}${champion.monsterId}`;
+    const known = this.championPowers.get(key);
+    if (known !== undefined) return known;
     const t = Number(champion.monsterId.slice(1));
+    let power: number | undefined;
     if (champion.friendly) {
       const caged = parseDefenderForces(this.session.attackLoad()?.defenderforces)?.defenderChampions.find(
         (one) => one.t === t,
       );
-      return caged ? championPower(champion.monsterId, caged.pl) : undefined;
+      if (caged) power = championPower(champion.monsterId, caged.pl);
+    } else {
+      const events = this.session.flingLog().events;
+      for (let index = events.length - 1; index >= 0 && power === undefined; index -= 1) {
+        const event = events[index];
+        const flung = event && "champion" in event ? event.champion : undefined;
+        if (flung?.t === t) power = championPower(champion.monsterId, flung.pl);
+      }
     }
-    const events = this.session.flingLog().events;
-    for (let index = events.length - 1; index >= 0; index -= 1) {
-      const event = events[index];
-      const flung = event && "champion" in event ? event.champion : undefined;
-      if (flung?.t === t) return championPower(champion.monsterId, flung.pl);
-    }
-    return undefined;
+    // A battle's champions keep their power: asked once, on their first shot.
+    if (power !== undefined) this.championPowers.set(key, power);
+    return power;
   }
 
   /**
