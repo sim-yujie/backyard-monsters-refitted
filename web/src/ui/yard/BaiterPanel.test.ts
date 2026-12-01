@@ -196,21 +196,27 @@ describe("BaiterPanel", () => {
     expect(details()[0]!.hidden).toBe(false);
     expect(host.querySelector<HTMLSelectElement>(".baiter-champion__mode")!.value).toBe("hybrid");
     choose(".baiter-champion__level", "4");
-    // Crystal unlocks 0 to 3, not a raw power level (owner, 30 Nov 2026): Korath's unlocks are his power.
-    const unlocks = host.querySelector<HTMLSelectElement>(".baiter-champion__power")!;
-    expect([...unlocks.options].map((one) => one.value)).toEqual(["0", "1", "2", "3"]);
-    choose(".baiter-champion__power", "3");
     choose(".baiter-champion__mode", "defensive");
-    expect(panel.army.champions).toEqual([{ t: 4, l: 4, pl: 3, s: "defensive" }]);
+    // Korath's abilities unlock only with event gems (owner, 1 Dec 2026): no
+    // Crystal unlocks picker and no ability line on his pick, and none in his drop.
+    const powerField = (): HTMLElement =>
+      host.querySelector(".baiter-champion__power")!.closest<HTMLElement>(".baiter-champion__field")!;
     const abilities = (): string => host.querySelector(".baiter-champion__abilities")!.textContent ?? "";
-    // Fists of Doom still waits for Korath's level 5.
-    expect(abilities()).toBe("Abilities: Burn · Breath of Fire");
+    expect(powerField().hidden).toBe(true);
+    expect(host.querySelector<HTMLElement>(".baiter-champion__abilities")!.hidden).toBe(true);
+    expect(css).toMatch(/\.baiter-champion__field\[hidden\]\s*\{\s*display:\s*none;/);
+    expect(panel.army.champions).toEqual([{ t: 4, l: 4, pl: 0, s: "defensive" }]);
     // A champion alone is a test.
     expect(run().disabled).toBe(false);
 
-    // Another ordinary champion takes the slot, keeping its level and its 3
-    // unlocks: power 4 for Gorgo, who hatches at 1.
+    // Another ordinary champion takes the slot, keeping its level: Gorgo
+    // hatches at 1. Crystal unlocks 0 to 3, not a raw power level (owner, 30 Nov 2026).
     choose(".baiter-champion__type", "1");
+    expect(panel.army.champions).toEqual([{ t: 1, l: 4, pl: 1, s: "defensive" }]);
+    expect(powerField().hidden).toBe(false);
+    const unlocks = host.querySelector<HTMLSelectElement>(".baiter-champion__power")!;
+    expect([...unlocks.options].map((one) => one.value)).toEqual(["0", "1", "2", "3"]);
+    choose(".baiter-champion__power", "3");
     expect(panel.army.champions).toEqual([{ t: 1, l: 4, pl: 4, s: "defensive" }]);
     expect(unlocks.value).toBe("3");
     expect(abilities()).toBe("Abilities: Stone Skin · Chest Pound · Ground Slam");
