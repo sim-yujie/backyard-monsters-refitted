@@ -152,6 +152,8 @@ export class BaseWindow {
   private statusChips: HTMLElement[] = [];
   private rangeChip: HTMLElement | null = null;
   private stopHints: () => void = () => undefined;
+  /** Look inside's (View yard's) short word on a phone. */
+  private readonly lookShort: HTMLElement;
   /** Take over greyed by this window (the price), so it can be given back when the price is met. */
   private takeoverGreyed = false;
 
@@ -218,6 +220,22 @@ export class BaseWindow {
     parts.viewYardButton.classList.add("base-window__look");
     this.repeat?.button.classList.add("base-window__repeat");
     this.takeover?.button.classList.add("base-window__takeover");
+    // "Invite to my outpost" is one of four small plates here: "Invite", the rest in its tooltip.
+    const invite = parts.inviteRow.querySelector<HTMLElement>(".mr2-cell__invite-other");
+    const inviteWords = invite?.querySelector("span:last-child");
+    if (invite && inviteWords) {
+      invite.setAttribute("aria-label", invite.title || "Invite to my outpost");
+      inviteWords.textContent = "Invite";
+    }
+    // Phones show short words on the plates, as the outpost window does ("Repeat", "Look").
+    const repeatWords = this.repeat?.button.querySelector("span");
+    if (repeatWords) {
+      repeatWords.classList.add("yard-card__label", "yard-card__label--long");
+      repeatWords.after(make("span", "yard-card__label yard-card__label--short", "Repeat"));
+    }
+    parts.viewYardLabel.classList.add("yard-card__label", "yard-card__label--long");
+    this.lookShort = make("span", "yard-card__label yard-card__label--short");
+    parts.viewYardLabel.after(this.lookShort);
     const sword = this.repeat?.button.querySelector("svg");
     if (sword) sword.replaceWith(lineIcon("respawn", 18, "map-icon"));
     // Repeat attack runs at once (or opens "Move and attack"): the window steps aside so the
@@ -254,7 +272,32 @@ export class BaseWindow {
 
   mount(container: HTMLElement): this {
     this.popup.mount(container);
+    this.watchAbove(container);
     return this;
+  }
+
+  /**
+   * A window opened over this one from it (Attack's army window, Take over's,
+   * a truce): this one steps out of sight until it goes, so two framed windows
+   * never stack with both name plates showing.
+   */
+  private watchAbove(container: HTMLElement): void {
+    if (typeof MutationObserver !== "function") return;
+    const backdrop = this.popup.backdrop;
+    const update = (): void => {
+      let above = false;
+      for (let next = backdrop.nextElementSibling; next; next = next.nextElementSibling) {
+        if (next instanceof HTMLElement && !next.hidden && (next.classList.contains("popup-backdrop") || next.querySelector(".panel"))) above = true;
+      }
+      backdrop.classList.toggle("base-window__backdrop--under", above);
+    };
+    const watcher = new MutationObserver(update);
+    watcher.observe(container, { childList: true });
+    const stop = this.stopHints;
+    this.stopHints = () => {
+      stop();
+      watcher.disconnect();
+    };
   }
 
   show(cell: OffsetCell, payload: MapCell | undefined): void {
@@ -332,6 +375,9 @@ export class BaseWindow {
     // A long word in the name (a player's, "Legionnaire") a size down, so it is not split.
     const longest = Math.max(0, ...(parts.title.textContent ?? "").split(/\s+/).map((word) => word.length));
     el.classList.toggle("base-window--long-name", longest >= 10);
+
+    const look = parts.viewYardLabel.textContent ?? "";
+    this.lookShort.textContent = look === "Look inside" ? "Look" : look === "View yard" ? "View" : look;
 
     // Bookmark: a tool beside the name, as on the outpost window.
     parts.bookmarkButton.classList.add("yard-card__tool", "base-window__bookmark");
@@ -575,7 +621,6 @@ export class BaseWindow {
     const shown = order.map((one) => plates[one]).filter((node): node is HTMLElement => node !== null);
     // The live map's "Taken by …" bar stands in Attack's place while it shows.
     this.mainRow.replaceChildren(parts.liveBar, ...shown);
-    this.mainRow.classList.toggle("base-window__row--three", shown.filter((node) => !node.hidden).length >= 3);
     for (const one of Object.keys(plates) as BaseAction[]) {
       const button = plates[one];
       if (!button) continue;

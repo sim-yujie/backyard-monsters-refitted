@@ -146,7 +146,8 @@ const show = async (payload: MapCell, setup: Setup = {}) => {
     [...root.querySelectorAll<HTMLButtonElement>(".base-window__foot .yard-card__row--main > button")]
       .filter((one) => !one.hidden)
       .map((one) => ({
-        words: (one.textContent ?? "").trim(),
+        // The words a computer shows (a phone shows the short ones).
+        words: (one.querySelector(".yard-card__label--long")?.textContent ?? one.textContent ?? "").trim(),
         on: !one.disabled,
         primary: one.classList.contains("btn--primary"),
       }));
@@ -291,6 +292,12 @@ describe("Repeat attack in the window", () => {
     }
   });
 
+  it("phones get short words: Repeat and Look", async () => {
+    const { root } = await show(camp(45));
+    const short = [...root.querySelectorAll(".base-window__foot .yard-card__label--short")].map((one) => one.textContent);
+    expect(short).toEqual(["Repeat", "Look"]);
+  });
+
   it("a press hands the answer to the map (which starts it at once) and the window steps aside", async () => {
     const { root, onRepeat } = await show(camp(45));
     const button = root.querySelector<HTMLButtonElement>(".base-window__repeat");
@@ -354,5 +361,20 @@ describe("takeoverBlockedReason", () => {
     expect(takeoverBlockedReason(quote({ affordable: { resources: false, shiny: false }, shinyLocked: true }), "", "")).toBe(
       "Need 6.0M of each resource",
     );
+  });
+});
+
+describe("windows opened over it", () => {
+  it("steps out of sight while Attack's army window (any popup) is over it, and back when it goes", async () => {
+    const { root } = await show(camp(45));
+    const backdrop = root.parentElement!;
+    const other = document.createElement("div");
+    other.className = "popup-backdrop";
+    document.body.append(other);
+    await settle();
+    expect(backdrop.classList.contains("base-window__backdrop--under")).toBe(true);
+    other.remove();
+    await settle();
+    expect(backdrop.classList.contains("base-window__backdrop--under")).toBe(false);
   });
 });
