@@ -1,4 +1,4 @@
-import { Assets, type Container, Rectangle, Sprite, Texture } from "pixi.js";
+import { Assets, Container, Rectangle, Sprite, Texture } from "pixi.js";
 import type { Point } from "@/game/yard/YardGrid";
 import { artUrl } from "../../../artUrl";
 import type { FlyerShotLook } from "../creepFx";
@@ -42,17 +42,17 @@ const ticksOf = (ms: number): number => Math.round(ms / MS_PER_TICK);
 /** Take a: the lance's front reaches the flyer. */
 export const LANCE_LANDS_MS = 90;
 /** Take a: full strength until here, then it breaks up into fog. */
-export const LANCE_HOLD_MS = 290;
-export const LANCE_DIES_MS = 440;
+export const LANCE_HOLD_MS = 340;
+export const LANCE_DIES_MS = 500;
 
 /** Take b: each stalactite's flight, head to flyer. */
 export const VOLLEY_FLIGHT_MS = 170;
 /** Take b: one stalactite per this many ms, by level. */
-export const VOLLEY_STAGGER: Readonly<Record<number, number>> = { 4: 45, 5: 40, 6: 35 };
+export const VOLLEY_STAGGER: Readonly<Record<number, number>> = { 4: 70, 5: 62, 6: 55 };
 /** Take b: stalactites in a volley, by level. */
 export const VOLLEY_COUNT: Readonly<Record<number, number>> = { 4: 3, 5: 4, 6: 5 };
 /** Take b: a shatter's flipbook. */
-export const SHATTER_MS = 240;
+export const SHATTER_MS = 300;
 const volleyDies = (level: number): number => (VOLLEY_COUNT[level]! - 1) * VOLLEY_STAGGER[level]! + VOLLEY_FLIGHT_MS + SHATTER_MS + 20;
 
 /**
@@ -68,7 +68,7 @@ export const ICE_SHARD_LOOKS: Readonly<Record<ShardTake, FlyerShotLook>> = {
 
 const LANCE = {
   /** World px across the cone's far end, by level. */
-  far: { 4: 44, 5: 50, 6: 58 } as Readonly<Record<number, number>>,
+  far: { 4: 52, 5: 56, 6: 62 } as Readonly<Record<number, number>>,
   /** Below this span the cone is thinner (a share of `far`). */
   shortCap: 0.7,
   /** The most a cone painting is squashed along its length. */
@@ -88,14 +88,14 @@ const LANCE = {
 
 const VOLLEY = {
   /** World px along a stalactite, by level. */
-  length: { 4: 42, 5: 48, 6: 54 } as Readonly<Record<number, number>>,
+  length: { 4: 56, 5: 62, 6: 70 } as Readonly<Record<number, number>>,
   /** World px either side of the line the stalactites spread over at the flyer. */
-  lane: 7,
+  lane: 16,
   muzzle: 34,
-  shatter: 40,
+  shatter: 62,
   puffSize: 0.45,
   puffAlpha: 0.55,
-  chips: 20,
+  chips: 26,
 };
 
 const BY_LEVEL: Readonly<Record<number, number>> = { 4: 0.88, 5: 1, 6: 1.15 };
@@ -299,7 +299,7 @@ function volleyPieces(moment: ShardMoment): ShardPiece[] {
       return p;
     };
     const f = (t - s) / VOLLEY_FLIGHT_MS;
-    const tilt = (noise(seed * 3 + i) - 0.5) * 0.12;
+    const tilt = (noise(seed * 3 + i) - 0.5) * 0.2;
     if (f < 1) {
       // a rime wake: puffs dropped at 35% and 70% of the flight, fading where they were dropped
       if (!low) {
@@ -313,7 +313,7 @@ function volleyPieces(moment: ShardMoment): ShardPiece[] {
       }
       const grow = 0.6 + 0.4 * smooth((t - s) / 40);
       // the point reaches the flyer at f = 1: the stalactite's pivot is its tip
-      paint.sized(`harpoon${1 + (i % 3)}`, at(f), ang + tilt * (1 - f), len * grow, smooth((t - s) / 25));
+      paint.sized(`harpoon${1 + (i % 3)}`, at(f), ang + tilt * (1 - 0.5 * f), len * grow, smooth((t - s) / 25));
     } else {
       // the shatter on the flyer, a four-frame flipbook, and chips flung past
       const age = t - s - VOLLEY_FLIGHT_MS;
@@ -322,11 +322,11 @@ function volleyPieces(moment: ShardMoment): ShardPiece[] {
       const p = at(1);
       const size = VOLLEY.shatter * k * near * (0.9 + 0.2 * noise(seed + 11 * i));
       // upright: the crown of spikes erupts up from where it struck
-      paint.sized(`shatter${frame}`, p, (noise(seed * 5 + i) - 0.5) * 0.4, size, frame < 4 ? 1 : 1 - smooth((age - 180) / 60));
+      paint.sized(`shatter${frame}`, p, (noise(seed * 5 + i) - 0.5) * 0.4, size, frame < 4 ? 1 : 1 - smooth((age - SHATTER_MS * 0.75) / (SHATTER_MS * 0.25)));
       if (!low) {
         const fly = smooth(age / SHATTER_MS);
         const q = line(head, moment.target).at(span + 6 + 22 * fly, lane + (i % 2 === 0 ? 6 : -6) * fly);
-        paint.sized("chips", q, ang + (i % 2 === 0 ? 1 : -1) * 1.5 * fly, VOLLEY.chips * k * near, 1 - smooth((age - 120) / 120));
+        paint.sized("chips", q, ang + (i % 2 === 0 ? 1 : -1) * 1.5 * fly, VOLLEY.chips * k * near, 1 - smooth((age - 150) / 150));
       }
     }
   }
@@ -359,6 +359,8 @@ export class IceShardFx {
   private readonly textures = new Map<string, Texture>();
   private readonly shots: Live[] = [];
   private readonly sprites: Sprite[] = [];
+  /** Every piece, kept over the air layer's other effects (the chill crown on the flyer stays under the shatter). */
+  private readonly root = new Container();
   private used = 0;
   private seed = 1;
   private readonly look: ShardLook;
@@ -368,6 +370,7 @@ export class IceShardFx {
     private readonly host: IceShardHost,
   ) {
     this.look = host.classic ? "classic" : "modern";
+    this.root.eventMode = "none";
     // Load at once, so his first shard is already painted.
     this.load();
   }
@@ -417,6 +420,8 @@ export class IceShardFx {
   /** Draws every live shot at tick `shown` (the clock the creeps are drawn on). */
   update(shown: number): void {
     this.used = 0;
+    const air = this.host.air();
+    if (this.root.parent !== air || air.children[air.children.length - 1] !== this.root) air.addChild(this.root);
     let keep = 0;
     for (const shot of this.shots) {
       const ageMs = (shown - shot.tick) * MS_PER_TICK;
@@ -451,8 +456,7 @@ export class IceShardFx {
       this.sprites.push(sprite);
     }
     this.used += 1;
-    const parent = this.host.air();
-    if (sprite.parent !== parent) parent.addChild(sprite);
+    if (sprite.parent !== this.root) this.root.addChild(sprite);
     sprite.texture = texture;
     sprite.anchor.set(p.pivotX / texture.frame.width, p.pivotY / texture.frame.height);
     sprite.position.set(p.x, p.y);
@@ -471,6 +475,7 @@ export class IceShardFx {
   destroy(): void {
     for (const sprite of this.sprites) sprite.destroy();
     this.sprites.length = 0;
+    this.root.destroy();
     for (const texture of this.textures.values()) texture.destroy(false);
     this.textures.clear();
   }
