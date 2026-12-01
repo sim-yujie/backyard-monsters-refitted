@@ -122,7 +122,8 @@ export const takeoverBlockedReason = (quote: TakeoverQuoteResponse, refusal: str
   const canPay = (quote.affordable?.resources ?? true) || (!quote.shinyLocked && (quote.affordable?.shiny ?? true));
   if (canPay) return null;
   const shiny = quote.shiny !== undefined && !quote.shinyLocked ? ` or ${formatAmount(quote.shiny)} Shiny` : "";
-  return `Need ${formatCompact(quote.resources)} of each resource${shiny}`;
+  // Short enough for one line on a phone (neon r2).
+  return `Need ${formatCompact(quote.resources)} each${shiny}`;
 };
 
 export type BaseWindowOptions = CellPanelOptions;

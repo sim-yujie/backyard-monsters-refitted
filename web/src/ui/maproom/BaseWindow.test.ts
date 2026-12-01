@@ -249,8 +249,8 @@ describe("a camp's plates by its damage (owner, 1 Dec 2026)", () => {
     });
     expect(plates()[0]).toEqual({ words: "Take over", on: false, primary: true });
     expect(side()).toContain("Can't afford");
-    expect(root.querySelector(".base-window__foot-note")?.textContent).toBe("Need 6.0M of each resource or 974 Shiny");
-    expect(root.querySelector(".base-window__takeover")?.getAttribute("title")).toBe("Need 6.0M of each resource or 974 Shiny");
+    expect(root.querySelector(".base-window__foot-note")?.textContent).toBe("Need 6.0M each or 974 Shiny");
+    expect(root.querySelector(".base-window__takeover")?.getAttribute("title")).toBe("Need 6.0M each or 974 Shiny");
     expect(root.querySelector(".base-window__bar--ready")).toBeNull();
   });
 
@@ -383,7 +383,7 @@ describe("takeoverBlockedReason", () => {
 
   it("Shiny left out while it is locked", () => {
     expect(takeoverBlockedReason(quote({ affordable: { resources: false, shiny: false }, shinyLocked: true }), "", "")).toBe(
-      "Need 6.0M of each resource",
+      "Need 6.0M each",
     );
   });
 });
