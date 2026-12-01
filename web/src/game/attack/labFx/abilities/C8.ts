@@ -1,7 +1,7 @@
 import { FANG_ID, TICKS_PER_SECOND } from "@/game/combat/rules";
 import type { Point } from "@/game/yard/YardGrid";
 import { TPS, defineLabFx, type LabFxContext, type LabFxPlayer } from "../kit";
-import { FirstSeen, zoomOf, Recent, Throttle, momentLength, planBurst, playBurst, stagger, type BurstKit } from "./lastingKit";
+import { FirstSeen, zoomOf, Recent, Throttle, momentLength, planBurst, playBurst, stagger, stayWhereFell, type BurstKit } from "./lastingKit";
 
 /**
  * C8 Fang, "Venom": each bite of a ranked Fang on a monster adds a stack of
@@ -85,13 +85,7 @@ export const playFang = (kit: VenomKit, context: LabFxContext): LabFxPlayer => {
   const biteLength = momentLength(kit, "bite");
   const fumeLength = momentLength(kit, "fume");
   /** A victim's feet while it lives, then where it fell: a bite that kills still shows (its view goes at once). */
-  const follow = (id: number, at: Point) => {
-    let last = at;
-    return (): Point | null => {
-      last = context.host.creepAt(id) ?? last;
-      return last;
-    };
-  };
+  const follow = (id: number, at: Point) => stayWhereFell(context, id, at);
 
   const first = new FirstSeen();
   return {

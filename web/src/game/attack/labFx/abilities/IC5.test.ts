@@ -63,6 +63,26 @@ describe("Balthazar in a fight", () => {
     expect(one.upright.find(({ spec }) => spec.cell === "cross")!.spec.at).toEqual({ x: 130, y: 102 });
   });
 
+  it("a killing blow's burst stays where the monster fell: its pieces are laid on fixed points, never on the victim's view (labfx-join check)", () => {
+    const one = screen();
+    const player = playBalthazar(BALTHAZAR_B, one.context);
+    player.event!(hit({}));
+    const pieces = [...one.upright, ...one.flat].map(({ spec }) => spec);
+    expect(pieces.length).toBeGreaterThan(0);
+    for (const spec of pieces) expect(spec.follow).toBeUndefined();
+    const where = pieces.map((spec) => spec.at);
+    one.creeps.delete(9);
+    expect(pieces.map((spec) => spec.at)).toEqual(where);
+  });
+
+  it("a blow on a monster already gone from the screen still bursts, where the engine says it stood", () => {
+    const one = screen();
+    const player = playBalthazar(BALTHAZAR_B, one.context);
+    one.creeps.delete(9);
+    player.event!(hit({ targetIx: 5, targetIy: 7 }));
+    expect(one.upright.length).toBeGreaterThan(0);
+  });
+
   it("one monster takes at most one burst every 160 ms, however many Balthazars bite it", () => {
     const one = screen();
     one.creeps.set(2, fakeCreep(2, BALTHAZAR_ID, 3, { x: 150, y: 100 }));

@@ -1,7 +1,7 @@
 import { SABNOX_BURN_SECONDS, SABNOX_ID, TICKS_PER_SECOND } from "@/game/combat/rules";
 import type { Point } from "@/game/yard/YardGrid";
 import { TPS, defineLabFx, noise, type LabFxContext, type LabFxPlayer } from "../kit";
-import { FirstSeen, zoomOf, Recent, Throttle, momentLength, planBurst, playBurst, stagger, type BurstKit } from "./lastingKit";
+import { FirstSeen, zoomOf, Recent, Throttle, momentLength, planBurst, playBurst, stagger, stayWhereFell, type BurstKit } from "./lastingKit";
 
 /**
  * IC7 Sabnox, "Burn": what a ranked Sabnox hits, a building or a monster,
@@ -32,6 +32,10 @@ export type BurnKit = BurstKit;
  * neon's round on the footage at 100% zoom: a bolder lash and fire-star
  * repainted (`bold`, `bold-flip` its mirror), everything bigger and higher
  * over what burns, heavier ink; the hexes held as planned.
+ * labfx-join (neon's fix-first notes): the roof flames 8 px bigger and
+ * 120 ms longer, so the licks overlap through the four seconds, and cut the
+ * moment the building falls (no tongue left on the rubble). A burst on a
+ * monster stays where a killing blow felled it, as Fang's bites do.
  */
 export const SABNOX_B: BurnKit = {
   sheet: {
@@ -49,8 +53,8 @@ export const SABNOX_B: BurnKit = {
     { moment: "ignite", cell: "cinder", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 2, low: false, place: "up", copies: 2, spread: 20, size: [21, 23], squash: 1.12, z: 30, rise: 22, drift: 6, delay: 50, life: 350, hold: 0.4 },
     { moment: "ignite", cell: "cinder", light: true, tint: "core", blend: "normal", alpha: 1, from: 2, low: false, place: "up", copies: 2, spread: 20, size: [17, 19], z: 30, rise: 22, drift: 6, delay: 50, life: 350, hold: 0.4 },
     // A burning building: flames licking up off it, embers at level 3.
-    { moment: "blaze", cell: "flame", light: false, tint: "solid", alpha: 0.9, from: 1, low: true, place: "up", size: [34, 40], z: 20, rise: 12, drift: 3, delay: 0, life: 380, fadeIn: 80, hold: 0.45 },
-    { moment: "blaze", cell: "flame", light: false, tint: "solid", alpha: 0.9, from: 3, low: false, place: "up", size: [30, 36], z: 26, rise: 10, drift: 3, delay: 140, life: 380, fadeIn: 80, hold: 0.45 },
+    { moment: "blaze", cell: "flame", light: false, tint: "solid", alpha: 0.9, from: 1, low: true, place: "up", size: [42, 48], z: 20, rise: 12, drift: 3, delay: 0, life: 500, fadeIn: 80, hold: 0.45 },
+    { moment: "blaze", cell: "flame", light: false, tint: "solid", alpha: 0.9, from: 3, low: false, place: "up", size: [38, 44], z: 26, rise: 10, drift: 3, delay: 140, life: 500, fadeIn: 80, hold: 0.45 },
     { moment: "blaze", cell: "ember", light: false, tint: "solid", from: 3, low: false, place: "up", size: [13, 11], z: 28, rise: 22, drift: 10, spin: 160, delay: 60, life: 360, hold: 0.5 },
     // A burning monster: one cinder now and then.
     { moment: "smoulder", cell: "cinder", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: true, place: "up", size: [22, 24], squash: 1.12, z: 30, rise: 18, drift: 5, delay: 0, life: 350, hold: 0.4 },
@@ -87,7 +91,10 @@ export const playSabnox = (kit: BurnKit, context: LabFxContext): LabFxPlayer => 
   const smoulder = new Throttle(SMOULDER_GAP);
   const recent = new Recent();
   const igniteLength = momentLength(kit, "ignite");
-  const follow = (id: number) => (): Point | null => context.host.creepAt(id);
+  /** A monster's feet while it lives, then where it fell: an ignition that kills still shows. */
+  const follow = (id: number, at: Point) => stayWhereFell(context, id, at);
+  /** A burning building's spot while it stands; gone with it (a piece whose point is gone hides at once). */
+  const whileStanding = (id: number, spot: Point) => (): Point | null => (context.host.building(id)?.standing ? spot : null);
 
   const first = new FirstSeen();
   return {
@@ -100,9 +107,9 @@ export const playSabnox = (kit: BurnKit, context: LabFxContext): LabFxPlayer => 
       let key: string;
       let lift = 0;
       if (event.creepTargetId >= 0) {
-        at = host.creepAt(event.creepTargetId);
+        // Its feet, or where the engine says it stood (a killing blow's victim may be gone from the screen).
+        at = host.creepAt(event.creepTargetId) ?? host.ground(event.targetIx, event.targetIy);
         key = `c${event.creepTargetId}`;
-        if (!at) return false;
         monsters.set(event.creepTargetId, { until: event.tick + BURN_TICKS, rank: sabnox.rank });
         smoulder.allow(event.creepTargetId, event.tick, SMOULDER_GAP + stagger(event.creepTargetId, TICKS_PER_SECOND));
       } else {
@@ -127,7 +134,7 @@ export const playSabnox = (kit: BurnKit, context: LabFxContext): LabFxPlayer => 
         low: context.low,
         seed: event.tick * 31 + event.creepId,
       });
-      const pieces = playBurst(context, event.tick, specs, at, event.creepTargetId >= 0 ? follow(event.creepTargetId) : undefined);
+      const pieces = playBurst(context, event.tick, specs, at, event.creepTargetId >= 0 ? follow(event.creepTargetId, at) : undefined);
       context.record({ move: SABNOX_ID, rank: sabnox.rank, hits: 1, strikes: 1, placed: event.creepTargetId >= 0 ? 0 : 1, creeps: event.creepTargetId >= 0 ? 1 : 0, pieces, tick: event.tick, at });
       return false;
     },
@@ -151,7 +158,7 @@ export const playSabnox = (kit: BurnKit, context: LabFxContext): LabFxPlayer => 
         // The flame licks up from a different spot on the roof each time.
         const spot = { x: building.at.x + (noise(id, tick) - 0.5) * 28, y: building.at.y - 10 - noise(tick, id) * 14 };
         const specs = planBurst(kit, { zoom: zoomOf(context), moment: "blaze", rank: burn.rank, crowd: burning.length >= BLAZE_CROWD ? 3 : 0, classic: context.classic, low: context.low, seed: tick * 13 + id });
-        playBurst(context, tick, specs, spot);
+        playBurst(context, tick, specs, spot, whileStanding(id, spot));
       }
       // Burning monsters: one small cinder every 2 s while the flag says so.
       for (const [id, burn] of monsters) {
@@ -163,7 +170,7 @@ export const playSabnox = (kit: BurnKit, context: LabFxContext): LabFxPlayer => 
         }
         if (!smoulder.allow(creep.id, tick)) continue;
         const specs = planBurst(kit, { zoom: zoomOf(context), moment: "smoulder", rank: burn.rank, classic: context.classic, low: context.low, seed: tick * 7 + creep.id });
-        playBurst(context, tick, specs, creep.at, follow(creep.id));
+        playBurst(context, tick, specs, creep.at, follow(creep.id, creep.at));
       }
     },
     clear() {

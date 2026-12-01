@@ -244,6 +244,20 @@ export const playBurst = (
   return thrown;
 };
 
+/**
+ * A monster's feet while its view lives, then the last place it was seen:
+ * for a burst on a monster that a blow may kill. Its view goes the moment it
+ * dies, and a piece that follows a point that is gone is hidden at once, so
+ * a burst on a killing blow vanished (Fang's bites; Sabnox's ignitions).
+ */
+export const stayWhereFell = (context: LabFxContext, id: number, at: Point): (() => Point) => {
+  let last = at;
+  return () => {
+    last = context.host.creepAt(id) ?? last;
+    return last;
+  };
+};
+
 /** The camera's zoom for a plan's `zoom` (1 when the screen does not say). */
 export const zoomOf = (context: LabFxContext): number => context.host.zoom?.() ?? 1;
 
