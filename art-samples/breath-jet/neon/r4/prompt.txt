@@ -1,0 +1,11 @@
+Do NOT run any shell or terminal commands. Answer in Markdown only; do not edit or create any files.
+
+You are the ART DIRECTOR. VERDICT ONLY, no new fixes unless something is a blocker. These are the FINAL pictures of Korath's Breath of Fire jet that go to the owner, after your round-3 fixes were applied: Classic ramps main #C8220A / #F55A10 / #FF8C1A, core #FFF0A8 / #FFBC2E / #FF6A14 with the core stop back at 0.84; A's tip now leads the jet while it travels, body taper 0.95 -> 1.10, under-strip 0.62x, Classic vermilion impact underlay, mouth X 0.92 / Y 0.78; B's mouth X 0.82 / Y 0.62 with its root and outer end feathered, its burst growth 0.72 / 0.88 / 1.05 and point-blank cap 0.78, under-strip 0.55x, timing 120 / 330 / 465 ms. One change from your numbers: I tucked both mouths only 4 px into the jaw (not 14 / 10), with a stronger root feather (B 32%, A 22%), because the jet is drawn ON TOP of Korath when his face shows, so a deeper tuck painted a flat flame stub across his face.
+
+NEW and most important: *-pick-sheet.png shows L4 / L5 / L6, Modern (top three rows) and Classic (bottom three), at the distances the game has TODAY: Fomor in the cage next to Korath (about 45 world px, the case the owner will see first) and Korath defending (about 90 px), then medium (about 150 px, only if the reach is lengthened). Also *-stills-* (over real in-game screenshots at 208%), *-timeline-L6-*-2x (one swing at 20, 70, 140, 250, 400, 470 ms) and *-levels-* (100% zoom, four aims). A = Furnace Lance, B = Blister Whip. All are COMPOSITES of real game sprites or screenshots with the painted jet laid on.
+
+Answer in under 350 words:
+1. Final ranking, Modern and Classic.
+2. One quotable sentence per take for the owner.
+3. For each take: "show the owner as is": yes or no. If no, the ONE blocker and its code-only fix.
+4. At the caged ~45 px distance: does each take still read as a breath jet, or does it collapse into a blob?

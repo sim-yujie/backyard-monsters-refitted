@@ -300,6 +300,59 @@ def still_scene(kit, look, idx, level=6):
     return img
 
 
+# ---------------------------------------------------------------- pick sheets at today's real distances
+# The flyer-shots stills give the jet's span today (Korath L6 vs Fomor, measured on the stills): caged attack about
+# 43 world px (mouth -> flyer +43, +3) and defending about 88 (-87, +14). Medium (~150) and long (~260) are for a
+# longer reach, if the reach test brings one.
+REAL_AIMS = [
+    # name, column, frame, flyer ground offset from his feet, flyer altitude, his feet on the 400x270 canvas
+    ('caged, ~45 px (today)', 14, 0, (75, 54), 40, (130, 190)),
+    ('defending, ~90 px (today)', 5, 0, (-119, 91), 60, (300, 160)),
+    ('medium, ~150 px', *AIMS[1][1:]),
+]
+
+
+def scene_box(level, look, aim, z=2, w=500, h=400):
+    name, col, fr, (gx, gy), alt, F = aim
+    m = ANCHORS[str(level)][look][str(col)]['frames'][fr]
+    M = (F[0] + m[0], F[1] + m[1])
+    T = (F[0] + gx, F[1] + gy - alt - 45)
+    cx, cy = (M[0] + T[0]) / 2 * z, (M[1] + T[1]) / 2 * z
+    x0 = int(min(max(0, cx - w / 2), 400 * z - w))
+    y0 = int(min(max(0, cy - h / 2), 270 * z - h))
+    return (x0, y0, x0 + w, y0 + h)
+
+
+def near_white(img):
+    hsv = np.asarray(img.convert('HSV')).astype(np.int32)
+    return float(((hsv[..., 2] > 229) & (hsv[..., 1] < 38)).mean())
+
+
+def pick_sheets(kit):
+    out = BJ + f'composites/r2/{kit}/'
+    rows = []
+    whites = {}
+    for look in ('modern', 'classic'):
+        for aim in REAL_AIMS:
+            tiles = []
+            for L in (4, 5, 6):
+                box = scene_box(L, look, aim)
+                im = sprite_scene(kit, L, look, aim, scale=2, label=False).crop(box)
+                bare = sprite_scene(kit, L, look, aim, scale=2, label=False, t_ms=-1000).crop(box)
+                whites[(look, aim[0], L)] = near_white(im) - near_white(bare)
+                ImageDraw.Draw(im).text((6, 6), f'{look}  L{L}  {aim[0]}', fill=(255, 255, 255))
+                tiles.append(im)
+            rows.append(grid(tiles, 3))
+    sheet = grid(rows, 1, gap=10)
+    head = Image.new('RGB', (sheet.width, 22), (18, 18, 18))
+    ImageDraw.Draw(head).text((8, 5), f'{KITS[kit]["name"]}: Korath L4 / L5 / L6 vs Fomor at 200%, frozen as the jet lands. '
+                              'COMPOSITE: game sprites + painted jet.', fill=(255, 255, 255))
+    full = Image.new('RGB', (sheet.width, sheet.height + 22), (18, 18, 18))
+    full.paste(head, (0, 0)); full.paste(sheet, (0, 22))
+    full.save(out + 'pick-sheet.jpg', quality=88)
+    return whites
+
+
 TIMES = (20, 70, 140, 250, 400, 470)
 
 if __name__ == '__main__':
@@ -320,4 +373,6 @@ if __name__ == '__main__':
                 ImageDraw.Draw(im).text((6, 6), f'{tm} ms' + ('  (lands)' if tm == 140 else ''), fill=(255, 255, 255))
                 strip.append(im)
             grid(strip, 6).save(out + f'timeline-L6-{look}-2x.jpg', quality=90)
-        print('composited', kit)
+        w = pick_sheets(kit)
+        print('composited', kit, 'near-white share added by the jet (200% crop):',
+              ' '.join(f'{k[0][0]}/{k[1].split(",")[0]}/L{k[2]}={v * 100:.1f}%' for k, v in w.items()))

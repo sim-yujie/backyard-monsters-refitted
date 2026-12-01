@@ -1,8 +1,8 @@
 """Korath's mouth per level (4-6), look, heading column and attack frame, in world px from his feet.
 
 mouth(c, f) = mark(c) + gain * bodyShift(c, f)
-- mark(c): the mouth read by eye on attack frame 0 of level 6 (marks.json), scaled to levels 4 and 5 by body
-  height (SCALE); a few headings per level corrected by eye (FIX).
+- mark(c): the mouth read by eye on attack frame 0 of level 6 (marks.json), carried to levels 4 and 5 about
+  the upper body's centre, scaled by its centre-to-top height (fix.json may override a heading by eye).
 - bodyShift: how far the upper body's centroid moved since frame 0 (body.json, body.py).
 - gain: the Classic grin moves about 1.6x the centroid in the punch (checked against the grin's own yellow on the
   front headings); the Modern leap lifts the whole body, so 1.0.
@@ -26,9 +26,14 @@ for L in ('4', '5', '6'):
         rows = {}
         for c in range(16):
             mx, my = marks['6'][look][str(c)]
-            sc = SCALE[L][look]
-            mx, my = FIX.get(L, {}).get(look, {}).get(str(c), [mx * sc, my * sc])
             b = body[L][look][str(c)]
+            b6 = body['6'][look][str(c)]
+            # levels 4 and 5: the level-6 mark carried over about the upper body's centre (the sheets put the
+            # body at different places in the cell: level 5 Classic sits ~10 px further left of its anchor than
+            # level 6), scaled by the centre-to-top height of this heading
+            sc = min(1.1, max(0.6, (b[0][1] - b[0][2]) / (b6[0][1] - b6[0][2])))
+            mx, my = b[0][0] + sc * (mx - b6[0][0]), b[0][1] + sc * (my - b6[0][1])
+            mx, my = FIX.get(L, {}).get(look, {}).get(str(c), [mx, my])
             g = GAIN[look]
             rows[str(c)] = {
                 'heading': HEADING[c],

@@ -12,31 +12,33 @@ heading column (`directionColumn` with the sheet's 16 headings and 45° offset; 
 - `(h)` = mouth hidden: he faces away. Classic hides it on c8-c11 only (c7 and c12 show the face in profile);
   Modern on c7-c12.
 
-## Rest pose (attack frame 0; idle and walk are within a few px)
+## Rest pose (attack frame 0; idle and walk frames were not measured)
 
 | col | heading | L4 classic | L4 modern | L5 classic | L5 modern | L6 classic | L6 modern |
 |---|---|---|---|---|---|---|---|
-| c0 | 56° | 17,-17 | 11,-16 | 23,-22 | 14,-21 | 23,-22 | 15,-22 |
-| c1 | 79° | 9,-14 | 4,-14 | 12,-19 | 6,-19 | 12,-19 | 6,-20 |
-| c2 | 101° | -2,-13 | -2,-13 | -2,-17 | -3,-18 | -2,-17 | -3,-19 |
-| c3 | 124° | -10,-14 | -6,-13 | -13,-19 | -8,-18 | -13,-19 | -8,-19 |
-| c4 | 146° | -18,-17 | -23,-16 | -24,-23 | -31,-21 | -24,-23 | -33,-22 |
-| c5 | 169° | -23,-21 | -27,-18 | -30,-28 | -36,-25 | -30,-28 | -38,-26 |
-| c6 | 191° | -26,-26 | -30,-23 | -34,-34 | -40,-30 | -34,-34 | -42,-32 |
-| c7 | 214° | -25,-31 | -27,-28 (h) | -33,-41 | -36,-38 (h) | -33,-41 | -38,-40 (h) |
-| c8 | 236° | -19,-42 (h) | -20,-34 (h) | -25,-54 (h) | -27,-46 (h) | -25,-55 (h) | -28,-48 (h) |
-| c9 | 259° | -6,-46 (h) | -4,-39 (h) | -8,-59 (h) | -5,-52 (h) | -8,-60 (h) | -5,-55 (h) |
-| c10 | 281° | 4,-46 (h) | 4,-39 (h) | 5,-59 (h) | 5,-52 (h) | 5,-60 (h) | 5,-55 (h) |
-| c11 | 304° | 14,-42 (h) | 13,-36 (h) | 18,-54 (h) | 17,-48 (h) | 18,-55 (h) | 18,-50 (h) |
-| c12 | 326° | 19,-36 | 21,-32 (h) | 25,-48 | 28,-43 (h) | 25,-48 | 30,-45 (h) |
-| c13 | 349° | 25,-31 | 26,-28 | 33,-41 | 34,-37 | 33,-41 | 36,-39 |
-| c14 | 11° | 26,-26 | 25,-23 | 34,-34 | 33,-30 | 34,-34 | 35,-32 |
-| c15 | 34° | 23,-21 | 21,-18 | 30,-28 | 28,-24 | 30,-28 | 30,-25 |
+| c0 | 56° | 10,-17 | 4,-16 | 14,-22 | 6,-25 | 23,-22 | 15,-22 |
+| c1 | 79° | 1,-15 | -2,-17 | 3,-18 | -1,-22 | 12,-19 | 6,-20 |
+| c2 | 101° | -8,-13 | -6,-13 | -12,-16 | -8,-21 | -2,-17 | -3,-19 |
+| c3 | 124° | -15,-15 | -8,-13 | -23,-18 | -11,-25 | -13,-19 | -8,-19 |
+| c4 | 146° | -23,-19 | -22,-18 | -31,-25 | -32,-27 | -24,-23 | -33,-22 |
+| c5 | 169° | -28,-23 | -26,-20 | -35,-31 | -35,-30 | -30,-28 | -38,-26 |
+| c6 | 191° | -30,-27 | -29,-24 | -39,-36 | -39,-34 | -34,-34 | -42,-32 |
+| c7 | 214° | -30,-32 | -29,-28 (h) | -39,-42 | -37,-40 (h) | -33,-41 | -38,-40 (h) |
+| c8 | 236° | -25,-42 (h) | -23,-33 (h) | -32,-54 (h) | -29,-48 (h) | -25,-55 (h) | -28,-48 (h) |
+| c9 | 259° | -14,-46 (h) | -7,-41 (h) | -17,-59 (h) | -9,-55 (h) | -8,-60 (h) | -5,-55 (h) |
+| c10 | 281° | -4,-47 (h) | 2,-43 (h) | -5,-59 (h) | 0,-56 (h) | 5,-60 (h) | 5,-55 (h) |
+| c11 | 304° | 7,-43 (h) | 8,-37 (h) | 8,-54 (h) | 11,-49 (h) | 18,-55 (h) | 18,-50 (h) |
+| c12 | 326° | 12,-37 | 14,-32 (h) | 13,-47 | 20,-44 (h) | 25,-48 | 30,-45 (h) |
+| c13 | 349° | 15,-32 | 17,-29 | 20,-42 | 24,-39 | 33,-41 | 36,-39 |
+| c14 | 11° | 16,-27 | 17,-24 | 20,-36 | 22,-34 | 34,-34 | 35,-32 |
+| c15 | 34° | 14,-23 | 14,-19 | 18,-29 | 18,-28 | 30,-28 | 30,-25 |
 
 ## The mouth moves during the swing: follow it per frame
 
-Korath's attack cycle names no strike frame, so it free-runs on the animation clock (10 frames x 8 ticks = 80
-ticks against an 81-tick swing gap): the frame on screen when a jet starts is arbitrary and drifts. Over one cycle
+Korath's attack cycle names no strike frame (`CHAMPION_STRIKE_FRAMES` lists only Gorgo), so by the code it
+free-runs on the animation clock (10 frames x 8 ticks = 80 ticks against an 81-tick swing gap): the frame on
+screen when a jet starts is arbitrary and drifts. The flyer-shots stills partly bear this out: at the swing, his
+pose in burst b1 differs from b2 and b3 (which match), Modern and Classic; not pinned down further. Over one cycle
 the mouth moves up to about 28 px in Classic (wind-up back, then a lunge forward) and up to about 70 px in Modern
 (the 3D leap, frames 2-5, lifts him clear of the ground). A jet lasts about 4 sprite frames, so its root must
 follow `frames[row - first]` every drawn frame, or the flare floats off his face.
@@ -65,7 +67,10 @@ buildings, would make the hidden case rarer (only flyers "north" of him, high on
 - Other frames: `mouth(c, f) = rest(c) + gain * shift(c, f)`, where `shift` is how far the upper body's centroid
   moved since frame 0 (`body.py`); gain 1.6 (Classic, checked against the grin through the punch, within about
   6 px) and 1.7 (Modern, checked by eye on the leap; within about 6 px, up to about 12 px on c12-c13 in the leap).
-- L4 and L5: the L6 marks scaled by body height (Classic 0.76 / 0.99, Modern 0.71 / 0.95), checked by eye, within
-  about 6-8 px.
+- L4 and L5: the L6 marks carried over about each heading's upper-body centre and scaled by its centre-to-top
+  height (the sheets place the body differently in the cell: L5 Classic sits ~10 px further left of its anchor
+  than L6, so plain scaling missed by 10-15 px). All 12 check sheets were looked at after this; rings sit on
+  the face within about 6-8 px, worse (up to ~12 px) on some punch/leap frames. The grin-colour detector
+  (`yellow.py`) is only reliable on L6 Classic front and side headings; it was not used for L4/L5.
 - Check sheets: `check-L<level>-<look>-<half>.jpg`, every heading at attack frames 0, 3 and 6, the mouth ringed
   (cyan seen, magenta hidden). Rebuild: `uv run --no-project --with numpy --with pillow python -I build_table.py`.
