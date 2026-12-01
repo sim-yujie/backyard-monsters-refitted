@@ -30,6 +30,8 @@ const { values: arg } = parseArgs({
     secs: { type: "string", default: "6" },
     video: { type: "string", default: "1" },
     map: { type: "string", default: "858,345" },
+    // More monsters flung in the same fling, "C4:8,C2:4" (a mixed fight; the army must hold them).
+    also: { type: "string", default: "" },
   },
 });
 if (!arg.out || !arg.monster) throw new Error("--out and --monster are needed");
@@ -60,7 +62,8 @@ await context.addInitScript(([look, quality]) => {
 const page = await context.newPage();
 const pageStart = Date.now();
 const result = { ...arg, shots: [] };
-const ids = [arg.monster];
+const also = Object.fromEntries(arg.also ? arg.also.split(",").map((one) => { const [m, n] = one.split(":"); return [m, Number(n)]; }) : []);
+const ids = [arg.monster, ...Object.keys(also)];
 try {
   await page.goto(`http://localhost:${port}/?skin=auto${arg.labfx === "off" ? "" : `&labfx=${arg.labfx}`}`);
   await page.getByRole("textbox", { name: "Email" }).fill(email);
@@ -112,13 +115,13 @@ try {
   const [ax, ay] = arg.at.split(",").map(Number);
   // The sync mark: a magenta square in the top-left corner (under the HUD bar, outside every crop) for
   // the half second from the fling, so panels.py lines separate fights up on the drop to the frame.
-  await page.evaluate(([id, count, x, y]) => {
+  await page.evaluate(([id, count, x, y, more]) => {
     const mark = document.createElement("div");
     mark.style.cssText = "position:fixed;left:0;top:0;width:14px;height:14px;background:#ff00ff;z-index:2147483647;pointer-events:none";
     document.body.appendChild(mark);
-    window.__attackBattle.fling({ [id]: count }, { at: { x, y } });
+    window.__attackBattle.fling({ [id]: count, ...more }, { at: { x, y } });
     setTimeout(() => mark.remove(), 500);
-  }, [arg.monster, Number(arg.count), ax, ay]);
+  }, [arg.monster, Number(arg.count), ax, ay, also]);
   result.sync = true;
   // Bring the fight to the middle of the free screen (left of the army panel).
   await page.waitForTimeout(250);
@@ -150,9 +153,20 @@ try {
       }
       return pts;
     }, ids);
+    // The camera now: world point (the engine's ground px) against screen point for a few monsters on the
+    // field, so a drawn note's world point maps to the frame (labfx b2: framing on the drawn moments).
+    const cam = await page.evaluate(() => {
+      const pairs = [];
+      for (const v of window.__attackBattle.layer.views.values()) {
+        const g = v.body.getGlobalPosition();
+        pairs.push([v.lastX, v.lastY, Math.round(g.x), Math.round(g.y)]);
+        if (pairs.length >= 12) break;
+      }
+      return pairs;
+    });
     const name = `${arg.out}-${n}.png`;
     await page.screenshot({ path: `${dir}/${name}` });
-    result.shots.push({ name, t: Date.now() - t0, at });
+    result.shots.push({ name, t: Date.now() - t0, at, cam });
     n += 1;
   }
   result.drawn = await page.evaluate(() => {
