@@ -1,0 +1,11 @@
+{
+  "id": "C12",
+  "take": "b",
+  "oneLook": true,
+  "cells": [
+    {"name": "blast", "job": "light-2", "grid": [3, 2], "index": 0, "kind": "light", "gamma": 0.6},
+    {"name": "cross", "job": "light-1", "grid": [3, 2], "index": 1, "kind": "light", "gamma": 0.6},
+    {"name": "arc", "job": "../shared/shared-shock-arc", "grid": [2, 2], "index": 0, "kind": "light", "gamma": 0.6},
+    {"name": "spark", "job": "light-1", "grid": [3, 2], "index": 2, "kind": "light", "gamma": 0.6}
+  ]
+}

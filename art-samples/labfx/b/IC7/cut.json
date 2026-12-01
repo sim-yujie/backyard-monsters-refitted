@@ -1,0 +1,76 @@
+{
+  "id": "IC7",
+  "take": "b",
+  "cells": [
+    {
+      "name": "lash",
+      "job": "bold",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 0,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "lashL",
+      "job": "bold-flip",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 1,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "ignite",
+      "job": "bold",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 2,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "cinder",
+      "job": "light-2",
+      "grid": [
+        3,
+        2
+      ],
+      "index": 5,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "flame",
+      "job": {
+        "modern": "fire-m2",
+        "classic": "fire-c"
+      },
+      "grid": [
+        2,
+        2
+      ],
+      "index": 0,
+      "kind": "solid"
+    },
+    {
+      "name": "ember",
+      "job": {
+        "modern": "fire-m2",
+        "classic": "fire-c"
+      },
+      "grid": [
+        2,
+        2
+      ],
+      "index": 2,
+      "kind": "solid"
+    }
+  ]
+}

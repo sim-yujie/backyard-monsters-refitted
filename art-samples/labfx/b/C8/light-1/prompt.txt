@@ -1,0 +1,10 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 6 separate LIGHT effect pieces for the browser game Backyard Monsters Revamped, in a grid of 3 columns x 2 rows, for the monster Fang's Lab ability "Venom" (each bite on an enemy monster pumps in another stack of venom that eats at it every second, for good). The background of the WHOLE image is flat PURE BLACK (#000000), no gradient, no stars, no texture. The pieces are painted in bright WHITE and silver-grey only (no colour at all): the game tints them in code and lays each over a dark ink copy of itself, and black means fully see-through. Match the attached reference sheet: aggressive, sharp, menacing painterly brushwork, torn edges; no smooth geometric rings, no cartoon icons, no vector outlines.
+
+Each column is one piece; row 1 and row 2 are two different takes of it.
+Column 1, a FANG BITE: twin curved fang-puncture slashes side by side, like two hooked fangs snapping shut, lying HORIZONTALLY across the cell, strokes 6-8 px thick at 50 px wide, needle points, torn edges. Must read as a vicious bite at 40-50 px.
+Column 2, a VENOM SPIT: a jagged asymmetric fan of spat poison spraying out to the RIGHT from a point at the left, thick ragged streaks and a few heavy droplets, 6 px thick strokes at 34 px.
+Column 3, an ACID WISP: a small curling toxic fume rising UP (vertical, taller than wide), a twisting torn smoke curl with a hooked tip, 5 px thick at 22-30 px tall; menacing, not cute, no face.
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.

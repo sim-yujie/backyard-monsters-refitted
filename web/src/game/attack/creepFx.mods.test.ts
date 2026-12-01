@@ -195,3 +195,42 @@ describe("a number's colour by side (owner, beta 8)", () => {
     expect(fx.partsFor("creep:1")[0]).toMatchObject({ colour: LABEL_COLOUR, strokeWidth: LABEL_STROKE_WIDTH });
   });
 });
+
+describe("a dodged hit's 0 (Malphus's Lab Dodge; owner, 1 Dec 2026)", () => {
+  describe.each([
+    ["Modern", false, false],
+    ["Modern juiced", true, false],
+    ["Classic", false, true],
+  ])("in the %s look", (_name, juiced, classic) => {
+    it("is a plain 0 in the damage numbers' own style and colour, with no word and nothing beside it", () => {
+      const fx = new CreepFx(host, false, juiced, true, classic);
+      fx.zero(10, "creep:5", -1, AT, "attackerLoss");
+      fx.number(10, "creep:6", -1, 60, AT, "attackerLoss");
+      fx.zero(10, "creep:7", -1, AT, "defenderLoss");
+      fx.update(10);
+      const [zero] = fx.partsFor("creep:5");
+      const plain = fx.partsFor("creep:6")[0]!;
+      expect(zero).toMatchObject({ text: "0", extra: null, thorns: false, font: plain.font, colour: plain.colour, strokeWidth: plain.strokeWidth });
+      expect(zero!.colour).toBe(numberColour("attackerLoss", "attacker"));
+      expect(fx.partsFor("creep:7")[0]).toMatchObject({ text: "0", colour: numberColour("defenderLoss", "attacker") });
+    });
+
+    it("is never summed into a number, nor a number into it", () => {
+      const fx = new CreepFx(host, false, juiced, true, classic);
+      fx.number(10, "creep:8", -1, 40, AT, "attackerLoss");
+      fx.zero(11, "creep:8", -1, AT, "attackerLoss");
+      fx.number(12, "creep:8", -1, 30, AT, "attackerLoss");
+      fx.update(12);
+      const texts = fx.partsFor("creep:8").map((part) => part.text);
+      expect(texts).toContain("0");
+      expect(texts.filter((text) => text !== "0").length).toBeGreaterThanOrEqual(1);
+    });
+  });
+
+  it("shows nothing with the numbers off", () => {
+    const fx = new CreepFx(host, false, false, false);
+    fx.zero(10, "creep:5", -1, AT, "attackerLoss");
+    fx.update(10);
+    expect(fx.partsFor("creep:5")).toEqual([]);
+  });
+});

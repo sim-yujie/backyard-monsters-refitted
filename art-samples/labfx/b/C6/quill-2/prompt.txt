@@ -1,0 +1,9 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 4 separate LIGHT effect pieces for the browser game Backyard Monsters Revamped, in a grid of 2 columns x 2 rows: four different takes on ONE piece, a THORN QUILL for Ichi (a horned, spiky desert creature whose Lab ability "Thorns" shoots part of the damage it takes back at whoever hit it). The background of the WHOLE image is flat PURE BLACK (#000000), no gradient, no stars, no texture. The pieces are painted in bright WHITE and silver-grey only (no colour at all): the game tints them in code and lays each over a dark ink copy of itself, and black means fully see-through. Use the attached reference sheet (style-ref.png) only for its sharp, torn painterly edges: this piece must be CHUNKY and SOLID, not wispy: no fine fishbone hairs, no feathery strands, no hairlines. Paint a value ramp: a slightly darker grey root and a bright white tip.
+
+Every quill lies HORIZONTALLY across its cell (left end to right end, about 85% of the cell width), point at the RIGHT. It is a CHUNKY tapered THORN: a thick solid shaft, as thick as a finger at the left and tapering to a vicious needle point at the right, with only 2 or 3 BOLD backward-hooked barbs along it (big, clear, like a rose thorn's hooks), and a blunt broken root at the left. It must read as a thrown thorn even when shrunk to 40 px long and 9 px tall.
+
+Four takes: (1) a straight chunky thorn with 2 hooked barbs; (2) a slightly curved thorn with 3 hooked barbs; (3) a heavier thorn, its barbs alternating on both edges; (4) a thorn with a short torn speed-trail off its root.
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.

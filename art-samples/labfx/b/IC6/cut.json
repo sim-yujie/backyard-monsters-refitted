@@ -1,0 +1,10 @@
+{
+  "id": "IC6",
+  "take": "b",
+  "oneLook": true,
+  "cells": [
+    {"name": "tide", "job": "../shared/shared-shock-arc", "grid": [2, 2], "index": 1, "kind": "light", "gamma": 0.6},
+    {"name": "star", "job": "star-2", "grid": [2, 2], "index": 0, "kind": "light", "gamma": 0.6},
+    {"name": "spike", "job": "light-2", "grid": [3, 2], "index": 1, "kind": "light", "gamma": 0.6}
+  ]
+}

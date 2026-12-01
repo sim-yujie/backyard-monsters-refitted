@@ -1,0 +1,13 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 4 separate LIGHT effect pieces for the browser game Backyard Monsters Revamped, in a grid of 2 columns x 2 rows, for the monster Octo-ooze's Lab ability "Weakening Ooze" (when the Octo-ooze dies, its ooze lashes onto whatever killed it, a tower or a monster, and saps its strength: it deals less damage for 5 seconds). The background of the WHOLE image is flat PURE BLACK (#000000), no gradient, no stars, no texture. The pieces are painted in bright WHITE and silver-grey only (no colour at all): the game tints them in code and lays each over a dark ink copy of itself, and black means fully see-through. Match the attached reference sheet: aggressive, sharp, menacing painterly brushwork, torn edges; no smooth geometric rings, no cartoon icons, no vector outlines.
+
+Row 1 (two takes of the same piece, a SLUDGE WHIP):
+1. A brutal, ropy, viscous tendril of slime lashing HORIZONTALLY across its cell (left end to right end, about 90% of the cell width): a heavy wet rope of ooze with a bulging, dripping body, torn droplets flicking off its edges and a splattering clawed tip at the right end. Spine 2 to 3 times thicker than the reference whip: it must still read as a bold slimy lash when shrunk to 55 px long and 9 px thick.
+2. A second take: a horizontal sludge lash that splits into two twisting strands near its tip, with sagging drips hanging under it and a burst of slime spray at its right tip.
+
+Row 2 (two takes of the same piece, a DRAIN CHEVRON: a mark that strength is being sapped, drooping downward):
+3. A torn downward-pointing chevron / V made of two heavy dripping strokes that sag and melt down into a point at the bottom, with drips falling off the point; it lies VERTICALLY (taller than wide), strokes about 6 px thick at 34 px tall.
+4. A second take: a jagged downward arrowhead of torn slime, like a broken V dripping into a point, the lowest one melting into drips, vertical, heavy and wet.
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.

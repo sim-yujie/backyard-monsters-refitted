@@ -1,0 +1,8 @@
+Generate an image using your image generation tool (one image only, 1024x1024, square). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 4 separate LIGHT effect pieces for the browser game Backyard Monsters Revamped, in a grid of 2 columns x 2 rows, for the monster Pokey's Lab ability "Swarm" (when five or more spiky Pokeys pile onto one target, they whip themselves into a frenzy and attack faster). The background of the WHOLE image is flat PURE BLACK (#000000), no gradient, no stars, no texture. The pieces are painted in bright WHITE and silver-grey only (no colour at all): the game tints them in code and lays each over a dark ink copy of itself, and black means fully see-through. Match the attached reference sheet: aggressive, sharp, menacing painterly brushwork, torn edges; no smooth geometric rings, no cartoon icons, no vector outlines.
+
+Row 1 (two takes): a QUILL ARC: a curved barbed crescent of quills lying HORIZONTALLY, like a frenzied speed-swipe bristling with spines, 6-8 px thick at 50 px wide.
+Row 2 (two takes): a RUSH CHEVRON: twin swept V-streaks pointing RIGHT, like speed marks of a frenzied charge, 5 px thick at 30 px, torn edges.
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.

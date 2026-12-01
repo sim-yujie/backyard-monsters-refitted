@@ -1,0 +1,9 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 4 separate LIGHT effect pieces for the browser game Backyard Monsters Revamped, in a grid of 2 columns x 2 rows: four different takes on ONE piece, a REND-CLAW: its signature maul across a struck monster, for Balthazar (a winged infernal predator with fangs)'s Lab ability "Monster Hunter" (its blows on monsters do double or triple damage). The background of the WHOLE image is flat PURE BLACK (#000000), no gradient, no stars, no texture. The pieces are painted in bright WHITE and silver-grey only (no colour at all): the game tints them in code and lays each over a dark ink copy of itself, and black means fully see-through. Match the attached reference sheet (style-ref.png): aggressive, sharp, menacing painterly brushwork, torn edges; no smooth geometric rings, no cartoon icons, no vector outlines. The attached monster portrait is only for mood; do not paint the monster.
+
+The piece: a vicious TRIPLE-RAKE CLAW SLASH angled diagonally (from top-left down to bottom-right): three parallel curved claw-strokes, each thickest in the middle and tapering to razor points, with torn ragged edges. It must read boldly when shrunk to 44-55 px: each stroke 7 to 9 px thick at that size, solid bright core. Fill about 85% of the cell.
+
+Four takes: (1) three clean parallel curved rakes; (2) three rakes of different lengths, the middle longest; (3) rakes with blood-spray flecks flying off their ends; (4) heavier, more hooked rakes.
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.

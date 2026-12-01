@@ -1,0 +1,9 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 4 separate LIGHT effect pieces for the browser game Backyard Monsters Revamped, in a grid of 2 columns x 2 rows: four different takes on ONE piece, a HORN SURGE for the monster Wormzer (a burrowing magenta worm with bone-ivory horns; its Lab ability "Splash Damage" bursts up out of the ground and its blow splashes everything around it). The background of the WHOLE image is flat PURE BLACK (#000000), no gradient, no stars, no texture. The pieces are painted in bright WHITE and silver-grey only (no colour at all): the game tints them in code and lays each over a dark ink copy of itself, and black means fully see-through. Match the attached reference sheet (style-ref.png): aggressive, sharp, menacing painterly brushwork, torn edges; no smooth geometric shapes, no cartoon icons, no vector outlines. Each piece must read boldly when shrunk to 40-50 px tall.
+
+The piece: a sharp UPWARD bone-spike slash bursting up out of the ground, standing upright (pointing UP, taller than wide, about 60% of the cell tall), thick and bright in its body (about one sixth of its height wide at the base) tapering to a vicious hooked point at the top, its base frayed into a torn spray of grit where it broke the ground.
+
+Four takes: (1) a single curved horn-like spike slash, hooked at the tip; (2) two spikes side by side, a big one and a smaller one leaning outward, like a pair of horns erupting; (3) a fan of three upward slashes from one torn base, the middle one tallest; (4) one heavy spike with ragged chips of rock flying off its sides.
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.

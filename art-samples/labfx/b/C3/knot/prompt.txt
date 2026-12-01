@@ -1,0 +1,9 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 4 separate LIGHT effect pieces for the browser game Backyard Monsters Revamped, in a grid of 2 columns x 2 rows: four different takes on ONE piece, a ZIP-KNOT: the arrival pop where it lands, for Bolt (a fast electric blue critter)'s Lab ability "Teleportation" (it blinks across the yard in a few quick hops, untouchable). The background of the WHOLE image is flat PURE BLACK (#000000), no gradient, no stars, no texture. The pieces are painted in bright WHITE and silver-grey only (no colour at all): the game tints them in code and lays each over a dark ink copy of itself, and black means fully see-through. Match the attached reference sheet (style-ref.png): aggressive, sharp, menacing painterly brushwork, torn edges; no smooth geometric rings, no cartoon icons, no vector outlines. The attached monster portrait is only for mood; do not paint the monster.
+
+The piece: a tight spiky X-FLASH: an X of four short jagged electric arms, with a few tiny extra crackle spikes between them, and a hot bright core; arms about 6 px thick when shrunk to 46 px. Fill about 75% of the cell.
+
+Four takes: (1) a crisp X of jagged arms; (2) an X with zigzag lightning arms; (3) a denser 6-arm crackling knot; (4) an X with one pair of arms clearly longer.
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.

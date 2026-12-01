@@ -1,0 +1,10 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 6 separate LIGHT effect pieces for the browser game Backyard Monsters Revamped, in a grid of 3 columns x 2 rows, for D.A.V.E.'s Lab ability "Rockets" (D.A.V.E. is a gunmetal walking robot that fires twin rockets at buildings and flyers from range). The background of the WHOLE image is flat PURE BLACK (#000000), no gradient, no stars, no texture. The pieces are painted in bright WHITE and silver-grey only (no colour at all): the game tints them in code and lays each over a dark ink copy of itself, and black means fully see-through. Match the attached reference sheet (style-ref.png): aggressive, sharp, menacing painterly brushwork, torn edges; no smooth geometric shapes, no cartoon icons, no vector outlines. Each piece must read boldly when shrunk to 24-50 px.
+
+Each COLUMN is one piece, each ROW a different take of it (row 1 take A, row 2 take B):
+Column 1: a MUZZLE BACKBLAST: a sharp V-shaped propellant flare lying HORIZONTALLY, its point on the RIGHT (where the rocket leaves) and two torn flame jets spreading back to the LEFT like a V, about 7 px thick at 50 px; (A) a V of three jagged jets, (B) a narrow V with shock-diamond rings in its jets.
+Column 2: a WARHEAD CROSS: a crisp hard-edged industrial impact starburst with four long main points (up, down, left, right) and four short ones between, a dense bright core, about 6-8 px thick limbs at 45 px; (A) a cross burst with a cracked shell-shaped core, (B) a lopsided cross with one long spear point.
+Column 3: a BRASS SPARK: a hot metallic streak lying HORIZONTALLY, a bright sharp head on the right and a short hard tail, about 4 px thick at 24 px long, like a ricocheting shell fragment; (A) a streak with a spark spray at its head, (B) a pair of short parallel streaks.
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.

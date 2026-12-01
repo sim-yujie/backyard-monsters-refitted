@@ -147,8 +147,10 @@ export const LABEL_FOE_STROKE_WIDTH = 4;
 export const LABEL_BONUS_COLOUR = 0xff9a1f;
 /** "(-X)": damage taken off, an Octo-ooze's weakening or Fomor's armour (owner, beta 6). */
 export const LABEL_REDUCED_COLOUR = 0xa8dcff;
-/** A word in place of a number ("Dodge", Lab "Dodge", beta 9): pale gold, read on lava and grass. */
+/** A word over a creep (a champion ability's name): pale gold, read on lava and grass. */
 export const LABEL_WORD_COLOUR = 0xffe7a3;
+/** No modifier, but a number kept apart: never summed into another, nor another into it ("0", a dodge). */
+const UNMERGED: NumberMods = {};
 /** The modifier's size beside its number. */
 const LABEL_EXTRA_SHARE = 0.8;
 /** A crit's number pops this much larger, then settles over {@link CRIT_POP_TICKS}. */
@@ -495,6 +497,8 @@ export class CreepFx {
   private readonly rockets = new Container();
   private readonly smoke = new Container();
   private readonly labels = new Container();
+  /** Effects that must read over the smoke but stay under the numbers (Project X's acid ring); made when first asked. */
+  private overSmokeLayer: Container | null = null;
 
   private readonly projectiles: Projectile[] = [];
   private readonly rocketSprites: Sprite[] = [];
@@ -525,6 +529,16 @@ export class CreepFx {
       layer.eventMode = "none";
     }
     this.root.addChild(this.fire, this.rockets, this.smoke, this.labels);
+  }
+
+  /** A layer over the projectiles and smoke, under the damage numbers. */
+  overSmoke(): Container {
+    if (!this.overSmokeLayer) {
+      this.overSmokeLayer = new Container();
+      this.overSmokeLayer.eventMode = "none";
+      this.root.addChildAt(this.overSmokeLayer, this.root.getChildIndex(this.labels));
+    }
+    return this.overSmokeLayer;
   }
 
   /* ── Adding ─────────────────────────────────────────────────────────── */
@@ -629,7 +643,29 @@ export class CreepFx {
   ): void {
     if (!this.numbers) return;
     const shown = Math.max(1, Math.round(Math.abs(amount)));
-    const modded = hasMods(mods) ? mods : undefined;
+    this.show(tick, key, follow, shown, at, kind, hasMods(mods) ? mods : undefined);
+  }
+
+  /**
+   * A plain "0" over a creep, in the damage numbers' own style and colour: a
+   * hit a ranked Malphus dodged (Lab "Dodge"; owner, 1 Dec 2026: only the 0,
+   * no word, in every look). It is never summed into another number, nor
+   * another into it.
+   */
+  zero(tick: number, key: string, follow: number, at: Point, kind: NumberKind): void {
+    if (!this.numbers) return;
+    this.show(tick, key, follow, 0, at, kind, UNMERGED);
+  }
+
+  private show(
+    tick: number,
+    key: string,
+    follow: number,
+    shown: number,
+    at: Point,
+    kind: NumberKind,
+    modded: NumberMods | undefined,
+  ): void {
     if (this.juiced) {
       this.bigNumber(tick, key, follow, shown, at, kind, modded);
       return;
@@ -649,9 +685,9 @@ export class CreepFx {
   }
 
   /**
-   * A word over a creep in place of a number: "Dodge" when a ranked Malphus
-   * dodges a hit (Lab "Dodge", beta 9). It counts towards the target's
-   * number cap like a number and is never summed into one.
+   * A word over a creep in place of a number (a champion ability's name). It
+   * counts towards the target's number cap like a number and is never summed
+   * into one.
    */
   word(tick: number, key: string, follow: number, word: string, at: Point): void {
     if (!this.numbers) return;

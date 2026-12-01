@@ -1,0 +1,11 @@
+{
+  "id": "C10",
+  "take": "b",
+  "oneLook": true,
+  "cells": [
+    {"name": "pincer", "job": "pincer-2", "grid": [2, 2], "index": 0, "kind": "light", "gamma": 0.6},
+    {"name": "lance", "job": "lance", "grid": [2, 2], "index": 0, "kind": "light", "gamma": 0.6},
+    {"name": "star", "job": "../shared/shared-star", "grid": [2, 2], "index": 0, "kind": "light", "gamma": 0.6},
+    {"name": "needle", "job": "../shared/shared-needle", "grid": [2, 2], "index": 0, "kind": "light", "gamma": 0.6}
+  ]
+}

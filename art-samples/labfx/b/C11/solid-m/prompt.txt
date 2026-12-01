@@ -1,0 +1,10 @@
+Generate an image using your image generation tool (one image only, 1024x1024, square). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 4 separate game effect pieces for the browser game Backyard Monsters Revamped (Modern look), in a grid of 2 columns x 2 rows. The background of the WHOLE image is flat pure magenta (#FF00FF), no gradient, no texture, no shadow on it.
+
+Style: the game's MODERN look (see the attached Project X portrait): crisp stylised 3D-rendered painted pieces, rich saturation, warm key light from the upper left, glossy highlights on wet parts, readable shadows. Menacing, premium; no outlines, no white borders, no sticker look, no cute shapes, no ground and no cast shadow under the pieces. Every piece must read clearly when shrunk to 10-16 pixels.
+
+Row 1: two takes of a SLIME CHUNK: a splashing cluster of glossy bright lime-green acid droplets, thick and sticky, one big blob with two or three small drops flying off it; (1) a round blob with drops, (2) a stretched splashing blob.
+Row 2: two takes of a VIOLET POD: a tiny hard spore seed with a dark purple shell and a glowing lime crack or rim, like a toxic seed pod; (3) one round pod, (4) a pair of pointed pods.
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.

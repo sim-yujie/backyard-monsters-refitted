@@ -1,0 +1,10 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 6 separate LIGHT effect pieces for the browser game Backyard Monsters Revamped, in a grid of 3 columns x 2 rows, for Teratorn's Lab ability "Ricochet" (Teratorn is a fiery golden bird with a sky-blue crest; its fireball hits a building and then bounces on to the next nearest building, up to three times). The background of the WHOLE image is flat PURE BLACK (#000000), no gradient, no stars, no texture. The pieces are painted in bright WHITE and silver-grey only (no colour at all): the game tints them in code and lays each over a dark ink copy of itself, and black means fully see-through. Match the attached reference sheet (style-ref.png): aggressive, sharp, menacing painterly brushwork, torn edges; no smooth geometric shapes, no cartoon icons, no vector outlines. Each piece must read boldly when shrunk to 25-60 px.
+
+Each COLUMN is one piece, each ROW a different take of it (row 1 take A, row 2 take B):
+Column 1: a RICOCHET WHIP: a taut ribbon of flame lying HORIZONTALLY (left end to right end, about 90% of the cell wide), arcing gently upward in the middle like a bounce path, thick and bright (about one ninth of its length thick) with ragged flickering trailing edges, a sharp leading tip on the right; (A) a single taut flame ribbon, (B) a ribbon twisting once like a whip.
+Column 2: an EMBER LANCE: a sleek tapered speed streak lying HORIZONTALLY, a hot bright head on the right and a long thin tail fading to the left, about 4 px thick at 40 px long; (A) one clean streak, (B) a streak with two thin echo lines.
+Column 3: an AZURE SPARK: a crisp four-pointed diamond glint, a sharp bright star with long thin vertical and horizontal points, small and hard-edged; (A) a tall thin glint, (B) a glint with four short diagonal rays between its points.
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.
