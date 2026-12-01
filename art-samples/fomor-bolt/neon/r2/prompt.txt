@@ -1,0 +1,15 @@
+Do NOT run any shell or terminal commands. Answer in Markdown only; do not edit or create any files.
+
+You are the art director for Backyard Monsters Revamped. This is ROUND 2 (the last) for champion Fomor's painted normal attack (bolt in flight, launch flash, impact burst). Your round-1 answer is in neon-out-r1.md. You picked m1's bolt + m2's launch and impact for BOTH looks (Classic = the same paintings in the Classic palette). Applied since then:
+- Your code fixes: sizes at 100% bolt 30 px, launch 22 px, impact 34 px; bolt loop 30 fps, launch 36 fps, impact 30 fps. Modern ink #2A0428->#4A0846, core #F064D0->#C428B4, glow #D926B8->#8F1FE6 at 0.25 additive. Classic ink #320A2E->#4A1444, core #CE7AB8->#A84E94, no glow. One change against your advice: Classic core alpha stays 1.0, not 0.9 (house rule: Classic is never toned down, full strength).
+- The launch flash is now drawn 30% of its size ahead of the mouth so it does not cover Fomor's face.
+- Your repaints, as one sol refine round in two takes: raw-r1.png and raw-r2.png (row 1 bolt with grey streaks carved into the nose; row 2 launch with frame 1 no longer a sparkle star; row 3 impact with the bright hub broken up).
+- Mock white-out check (8 bolts crowded on one spot, and 8 impacts stacked on one target, over the real still): near-white pixels added = 0.00% for every candidate in both looks, vs today's code bolt 0.17% (bolts) and 0.77% (impacts).
+
+Pictures (open them all): modern-insitu.png, classic-insitu.png (Fomor L6), l1-modern-insitu.png, l1-classic-insitu.png (Fomor L1, short gap): Today's real still vs r1, r2, "r1 bolt + r2 launch/impact", and the round-1 pick, laid over the same real 100% still (left 100%, right 2x). modern-strips.png, classic-strips.png: every frame tinted. clip-r2-modern-tile.png, clip-r2-classic-tile.png: 12 frames (every 125 ms) of a 3 s mock clip of r2 at the game's timing (left today's real footage, right r2 over a frozen still). raw-*.png: the paintings. All are still mock-ups, not in-game video.
+
+Answer (under 350 words):
+1. FINAL pick per look (r1, r2, the mix, or the round-1 pick) in one line each, and whether Classic keeps sharing the Modern painting.
+2. Verdict per look: ready to wire, yes or no. If no, the single most important remaining issue.
+3. At most 3 remaining code-only tweaks per look (px, hex, fps, alpha, anchor), ranked. No more repaints: this is the last round; anything a repaint would fix, name it as a note for later.
+4. The top issue overall, in one sentence.
