@@ -31,6 +31,11 @@ These come from the grilling on 30 Nov and the desk on 1 Dec.
 - **Instants** (thorns, crits, dodge, blink): a short burst.
 - **No new sounds.** Battle results stay the same, with no rules version change from this work. Drawing only.
 - **Video for every ability.** The owner can't judge an effect without seeing it in game, so every ability gets real-attack video.
+- **The owner's picks (desk, 1 Dec 2026, after seeing every ability's clip).**
+  - Take B for 13: Fink C4, Bandito C7, Eye-ra C5, Fang C8, Project X C11, D.A.V.E. C12, Wormzer C13, Teratorn C14, Valgos IC4, Balthazar IC5, Grokus IC6, Sabnox IC7, King Wormzer IC8.
+  - Today's look for 9, even under `?labfx=b`: Pokey C1, Octo-ooze C2, Bolt C3, Ichi C6, Brain C9, Crabatron C10, Slimeattikus C17, Spurtz IC1, Zagnoid IC2. Their take-B code and sheets left the build (git history keeps them, on `feat/labfx-b2` and `feat/labfx-b3`).
+  - Malphus IC3: a dodge shows only a plain "0" damage number, in every look, also without `?labfx=` (no word, no slash).
+  - Take B stays behind `?labfx=b` until the owner switches it on.
 
 ## Paint over ink
 

@@ -1,24 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { burstPieces, planBurst, type BurstKit } from "../burst";
-import { BOLT_B } from "./C3";
-import { ICHI_B } from "./C6";
-import { BRAIN_B } from "./C9";
-import { CRABATRON_B } from "./C10";
-import { MALPHUS_B } from "./IC3";
 import { VALGOS_B } from "./IC4";
 import { BALTHAZAR_B } from "./IC5";
 
 /**
- * Batch 3's bursts read at 100% zoom (the lead, 1 Dec 2026): each kit's
- * floor piece is at least its floor wide on screen at 100%, while at 200%
- * the burst keeps its own size.
+ * Batch 3's kept bursts (Valgos, Balthazar) read at 100% zoom (the lead,
+ * 1 Dec 2026): each kit's floor piece is at least its floor wide on screen
+ * at 100%, while at 200% the burst keeps its own size.
  */
 const KITS: Record<string, BurstKit> = {
-  C3: BOLT_B,
-  C6: ICHI_B,
-  C9: BRAIN_B,
-  C10: CRABATRON_B,
-  IC3: MALPHUS_B,
   IC4: VALGOS_B,
   IC5: BALTHAZAR_B,
 };

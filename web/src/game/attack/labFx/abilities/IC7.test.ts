@@ -9,7 +9,7 @@ const burst = (moment: string, rank: number, low: boolean, classic = false, crow
   planBurst(SABNOX_B, { moment, rank, classic, low, seed: 5, crowd, from: { x: -80, y: 0 } });
 const count = (moment: string, rank: number, low: boolean) => {
   const specs = burst(moment, rank, low);
-  return specs.flat.length + specs.up.length;
+  return specs.up.length;
 };
 const hit = (tick: number, creepId: number, building: number, target = -1) =>
   ({ kind: "hit", tick, creepId, buildingId: building, creepTargetId: target, ix: 0, iy: 0, targetIx: 0, targetIy: 0, ranged: true, flying: false, amount: 30 }) as const;

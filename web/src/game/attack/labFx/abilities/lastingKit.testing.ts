@@ -17,7 +17,7 @@ export interface FakeCreep {
   snapshot: Partial<CreepSnapshot> | null;
 }
 
-export const fakeContext = (options: { classic?: boolean; low?: boolean; weakenedTowers?: () => number[] } = {}) => {
+export const fakeContext = (options: { classic?: boolean; low?: boolean } = {}) => {
   const creeps = new Map<number, FakeCreep>();
   const buildings = new Map<number, LabFxBuilding & { standing: boolean }>();
   const emitted: AbilityBitSpec[] = [];
@@ -51,7 +51,7 @@ export const fakeContext = (options: { classic?: boolean; low?: boolean; weakene
       buildingsNear: () => [],
       building: (id) => buildings.get(id) ?? null,
       flashBuilding: () => {},
-      battle: () => ({ weakenedTowers: options.weakenedTowers ?? (() => []) }) as never,
+      battle: () => null,
     },
     emit: (_tick, spec) => {
       emitted.push(spec);

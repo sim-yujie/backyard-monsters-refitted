@@ -11,7 +11,6 @@ import {
   noise,
   radians,
   rankIndex,
-  reachOf,
   ticks,
   type LabFxContext,
   type LabFxPaint,
@@ -20,9 +19,10 @@ import {
 } from "../kit";
 
 /**
- * What the lasting statuses and on-death moments share (batch 2: Octo-ooze,
- * Fang, Sabnox, Slimeattikus, Spurtz, Zagnoid, Pokey): a short painted burst
- * of pieces round one point, the ways a piece is laid there, and the throttles
+ * What the lasting statuses share (batch 2's kept abilities: Fang, Sabnox;
+ * the owner kept today's look for the other five, 1 Dec 2026, and their
+ * flat and flung pieces went with them): a short painted burst of pieces
+ * round one point, the ways a piece is laid there, and the throttles
  * that keep a status's lasting cue quiet. Each ability's kit names its pieces
  * by `moment` (the death, the bite, the lasting tick...) and plays them with
  * {@link planBurst} / {@link playBurst}. The style rules are in
@@ -35,13 +35,10 @@ export interface BurstPiece extends LabFxPaint {
   /** The moment of the ability it belongs to (the ability's own names: `death`, `lash`, `drain`...). */
   readonly moment: string;
   /**
-   * `flat`: laid in the ground's plane on the point (squashed 2:1 as the yard is); `size` is how wide its
-   *   painting reaches across, px.
    * `up`: upright on the point, `z` px over it, rising `rise` px over its life; `size` is its cell's width, px.
-   * `fling`: upright, thrown out from the point along the ground (`radial` px), `z` px over it.
    * `span`: stretched along the line from where it came from to the point; `size` is shares of that line.
    */
-  readonly place: "flat" | "up" | "fling" | "span";
+  readonly place: "up" | "span";
   readonly size: readonly [number, number];
   /** Height over width (1 when absent). */
   readonly squash?: number;
@@ -50,24 +47,18 @@ export interface BurstPiece extends LabFxPaint {
   readonly fadeIn?: number;
   /** Share of its life it holds full before fading (0.4 when absent). */
   readonly hold?: number;
-  /** Px over the point (up, fling). */
+  /** Px over the point (up). */
   readonly z?: number;
   /** Px it rises over its life (up; negative sinks). */
   readonly rise?: number;
   /** Px it drifts sideways over its life (up). */
   readonly drift?: number;
-  /** Copies, spread evenly round the point (fling, flat) or side by side (up, `spread` px apart). */
+  /** Copies, side by side (up, `spread` px apart). */
   readonly copies?: number;
   readonly spread?: number;
-  /** fling: px from the point it starts and ends at, on the ground. */
-  readonly radial?: readonly [number, number];
-  /** fling: px high its flight arcs. */
-  readonly arc?: number;
   /** Degrees it turns over its life. */
   readonly spin?: number;
-  /** Degrees added to its facing (span: along the line; up and flat: from upright). */
-  readonly aim?: number;
-  /** up, flat: turned to the plan's `facing` (the way the blow went), plus `aim`. */
+  /** up: turned to the plan's `facing` (the way the blow went). */
   readonly face?: boolean;
   /** up: px it stands further on along the plan's `facing`, on the ground. */
   readonly forward?: number;
@@ -76,22 +67,16 @@ export interface BurstPiece extends LabFxPaint {
   /** span: never shorter or longer than these, px. */
   readonly minSpan?: number;
   readonly maxSpan?: number;
-  /** Under the creeps and buildings (flat). */
-  readonly ground?: boolean;
   /** The most other bursts round it it still shows with (always when absent). */
   readonly crowd?: number;
   /** The share of its strength it keeps once two or more other bursts are round it. */
   readonly thin?: number;
-  /** Its size at Lab level 1, 2, 3 (`RANK_SIZE` when absent). */
-  readonly grow?: readonly [number, number, number];
   /**
    * On-screen px its level-1 size never drops under, whatever the camera's
    * zoom (the owner sees 100% first): the piece is scaled up to it, and the
-   * levels still grow on top (up, fling and flat pieces).
+   * levels still grow on top (up pieces).
    */
   readonly floor?: number;
-  /** A flipbook: these cells over its life, `cell` first. */
-  readonly frames?: readonly string[];
   /** span: the cell to use when the line points left, a mirror of `cell` (so a dripping stroke still drips down). */
   readonly mirror?: string;
 }
@@ -150,9 +135,8 @@ export const burstPieces = (
       (piece.crowd === undefined || crowd <= piece.crowd),
   );
 
-/** A burst's pieces: `flat` ones are offsets in the ground's plane (y unsquashed), `up` ones offsets on screen. */
+/** A burst's pieces, as offsets on screen from its point. */
 export interface BurstSpecs {
-  readonly flat: AbilityBitSpec[];
   readonly up: AbilityBitSpec[];
 }
 
@@ -169,7 +153,6 @@ export const planBurst = (kit: BurstKit, plan: BurstPlan): BurstSpecs => {
   const palette = plan.classic ? kit.classic : kit.modern;
   const crowd = plan.crowd ?? 0;
   const damp = burstDamping(crowd);
-  const flat: AbilityBitSpec[] = [];
   const up: AbilityBitSpec[] = [];
   const lift = plan.lift ?? 0;
   let key: number;
@@ -178,7 +161,7 @@ export const planBurst = (kit: BurstKit, plan: BurstPlan): BurstSpecs => {
     const copies = plan.low || damp.low || damp.single ? 1 : (piece.copies ?? 1);
     // A floor on its size on screen at this zoom, the level's growth on top.
     const floor = piece.floor && piece.place !== "span" ? Math.max(1, piece.floor / (plan.zoom ?? 1) / piece.size[1]) : 1;
-    const grow = (piece.grow ? piece.grow[index] : RANK_SIZE[index]) * floor;
+    const grow = RANK_SIZE[index] * floor;
     const life = ticks(piece.life);
     const delay = Math.max(0, ticks(piece.delay) - 1);
     const thin = piece.thin !== undefined && crowd >= 2 ? piece.thin : 1;
@@ -194,28 +177,13 @@ export const planBurst = (kit: BurstKit, plan: BurstPlan): BurstSpecs => {
       easeOut: true,
       add: addsLight(piece),
       ...(piece.squash ? { squash: piece.squash } : {}),
-      ...(piece.frames ? { frames: piece.frames } : {}),
     };
     const spin = piece.spin ? radians(piece.spin) / life : 0;
     for (let copy = 0; copy < copies; copy += 1) {
       // The same throw for every piece of one painting (its ink and its stroke fly together).
       key = cellKey(piece.cell) * 16 + copy;
       const wander = piece.jitter ? (noise(plan.seed, key) * 2 - 1) * radians(piece.jitter) : 0;
-      const around = noise(plan.seed, 50 + key) * Math.PI * 2 + (copy * Math.PI * 2) / copies;
-      if (piece.place === "flat") {
-        // Its size is how far its painting reaches across, whichever way it turns.
-        const reach = reachOf(kit.sheet, piece.cell);
-        flat.push({
-          ...common,
-          cell: piece.cell,
-          at: { x: 0, y: 0 },
-          size0: (piece.size[0] * grow) / reach,
-          size1: (piece.size[1] * grow) / reach,
-          rotation: (piece.face ? (plan.facing ?? 0) : around) + radians(piece.aim ?? 0) + wander,
-          spin,
-          ...(piece.ground ? { ground: true } : {}),
-        });
-      } else if (piece.place === "span") {
+      if (piece.place === "span") {
         const from = plan.from!;
         const far = Math.hypot(from.x, from.y);
         const length = Math.min(piece.maxSpan ?? Infinity, Math.max(piece.minSpan ?? 0, far));
@@ -231,25 +199,8 @@ export const planBurst = (kit: BurstKit, plan: BurstPlan): BurstSpecs => {
           at: { x: from.x * mid, y: from.y * mid - lift },
           size0: piece.size[0] * length,
           size1: piece.size[1] * length,
-          rotation: facing + radians(piece.aim ?? 0) * (left ? -1 : 1) + wander,
+          rotation: facing + wander,
           spin,
-        });
-      } else if (piece.place === "fling") {
-        const [start, end] = piece.radial ?? [4, 24];
-        const angle = around + wander;
-        const out = (px: number): Point => ({ x: Math.cos(angle) * px, y: Math.sin(angle) * px * GROUND_SQUASH - lift - (piece.z ?? 0) });
-        const to = out(end * grow);
-        up.push({
-          ...common,
-          cell: piece.cell,
-          at: out(start * grow),
-          size0: piece.size[0] * grow,
-          size1: piece.size[1] * grow,
-          // A flight turns its piece along the way it flies: `aim` is from there.
-          rotation: radians(piece.aim ?? 0),
-          spin,
-          to: () => to,
-          arc: piece.arc ?? 0,
         });
       } else {
         const on = piece.forward ?? 0;
@@ -263,7 +214,7 @@ export const planBurst = (kit: BurstKit, plan: BurstPlan): BurstSpecs => {
           at: { x: side, y: y0 },
           size0: piece.size[0] * grow,
           size1: piece.size[1] * grow,
-          rotation: (piece.face ? (plan.facing ?? 0) : 0) + radians(piece.aim ?? 0) + wander,
+          rotation: (piece.face ? (plan.facing ?? 0) : 0) + wander,
           spin,
           // A steady drift, never a flight (a flight would turn it along its way).
           ...(piece.rise || piece.drift ? { vx: drift / life, vy: (-(piece.rise ?? 0) * grow) / life } : {}),
@@ -271,13 +222,12 @@ export const planBurst = (kit: BurstKit, plan: BurstPlan): BurstSpecs => {
       }
     }
   }
-  return { flat, up };
+  return { up };
 };
 
 /**
- * Lays a planned burst on a point: flat pieces in the ground's plane, upright
- * ones over it; both follow `follow` (a monster's feet) when given, else stay
- * on `at`. The piece count it threw.
+ * Lays a planned burst on a point: its pieces follow `follow` (a monster's
+ * feet) when given, else stay on `at`. The piece count it threw.
  */
 export const playBurst = (
   context: LabFxContext,
@@ -287,45 +237,11 @@ export const playBurst = (
   follow?: () => Point | null,
 ): number => {
   let thrown = 0;
-  const flatFollow = follow
-    ? (): Point | null => {
-        const now = follow();
-        return now ? { x: now.x, y: now.y / GROUND_SQUASH } : null;
-      }
-    : null;
-  for (const spec of specs.flat) {
-    const placed = flatFollow
-      ? { ...spec, follow: flatFollow }
-      : { ...spec, at: { x: at.x + spec.at.x, y: at.y / GROUND_SQUASH + spec.at.y } };
-    if (context.emitFlat(tick, placed)) thrown += 1;
-  }
   for (const spec of specs.up) {
-    let placed: AbilityBitSpec;
-    if (follow) placed = { ...spec, follow };
-    else {
-      const to = spec.to?.();
-      placed = {
-        ...spec,
-        at: { x: at.x + spec.at.x, y: at.y + spec.at.y },
-        ...(to ? { to: () => ({ x: at.x + to.x, y: at.y + to.y }) } : {}),
-      };
-    }
+    const placed: AbilityBitSpec = follow ? { ...spec, follow } : { ...spec, at: { x: at.x + spec.at.x, y: at.y + spec.at.y } };
     if (context.emit(tick, placed)) thrown += 1;
   }
   return thrown;
-};
-
-/**
- * How far a burst's pieces reach from its point along the ground, px: a flat
- * piece's painting, a flung one's farthest point plus its painting. For tests:
- * a burst that must stay inside a true radius.
- */
-export const burstExtent = (kit: BurstKit, specs: BurstSpecs): number => {
-  let most = 0;
-  for (const spec of specs.flat) {
-    most = Math.max(most, (Math.max(spec.size0 ?? 0, spec.size1 ?? 0) * reachOf(kit.sheet, spec.cell)) / 2);
-  }
-  return most;
 };
 
 /** The camera's zoom for a plan's `zoom` (1 when the screen does not say). */

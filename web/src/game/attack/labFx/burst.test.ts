@@ -69,11 +69,11 @@ describe("an instant ability's burst", () => {
     expect(recent.add({ x: 0, y: 30 }, 12, 16, 40)).toBe(0);
     expect(recent.add({ x: 0, y: 0 }, 40, 16, 40)).toBe(0);
   });
-  it("flies a piece from its start to the hit, or drifts it along and across the aim", () => {
+  it("pushes a piece on along its aim, or drifts it along and across the aim", () => {
     const kit: BurstKit = {
       ...KIT,
       pieces: [
-        { cell: "dart", light: true, tint: "accent", blend: "normal", from: 1, low: true, at: "from", fly: true, size: [20, 20], delay: 0, life: 150, aim: 0 },
+        { cell: "dart", light: true, tint: "accent", blend: "normal", from: 1, low: true, at: "from", push: 80, size: [20, 20], delay: 0, life: 150, aim: 0 },
         { cell: "mark", light: true, tint: "accent", blend: "normal", from: 1, low: true, at: "hit", drift: [0, 10], size: [20, 20], delay: 0, life: 150, aim: 90 },
       ],
     };

@@ -18,11 +18,11 @@ import {
 } from "./kit";
 
 /**
- * A short painted burst at one moment (take B's "instants": crits, thorns,
- * dodges, blinks; `docs/labfx-style-b.md`), shared by batch 3's abilities.
- * Every piece sits on the struck point, at the striker or half way, turned
- * along the line from one to the other, and may fly on, fan out in copies or
- * stretch between the two. Drawing only.
+ * A short painted burst at one moment (take B's "instants";
+ * `docs/labfx-style-b.md`), shared by batch 3's kept abilities (Valgos,
+ * Balthazar). Every piece sits on the struck point, at the striker or half
+ * way, turned along the line from one to the other, and may fly on, fan out
+ * in copies or stretch between the two. Drawing only.
  */
 
 /** One piece of a burst. */
@@ -52,16 +52,12 @@ export interface BurstPiece extends LabFxPaint {
   readonly turn?: number;
   /** Degrees its aim may wander either way, so repeats never stamp the same. */
   readonly jitter?: number;
-  /** Its aim mirrored at random (a slash from either side). */
-  readonly mirror?: boolean;
   /** Degrees it turns over its life. */
   readonly spin?: number;
   /** Px it flies on over its life, the way it faces. */
   readonly push?: number;
   /** Px it drifts over its life along and across the aim (whichever way it faces), in place of `push`. */
   readonly drift?: readonly [number, number];
-  /** Flies from where it starts to the struck point over its life (at most `maxSpan` px when set), the way it faces. */
-  readonly fly?: boolean;
   /** Copies, fanned `spread` degrees apart round its aim. */
   readonly copies?: number;
   readonly spread?: number;
@@ -106,8 +102,6 @@ export interface BurstPlan {
   readonly crowd?: number;
   /** The aim in radians, in place of the line from `from` to `hit` (when they are one point). */
   readonly angle?: number;
-  /** Whether the `mirror` pieces are mirrored (at random when absent): a sidestep to the left mirrors its tilt. */
-  readonly mirror?: boolean;
   /** The camera's zoom (`LabFxHost.zoom`), for the kit's `floor`; 1 when absent. */
   readonly zoom?: number;
 }
@@ -187,7 +181,6 @@ export const planBurst = (kit: BurstKit, plan: BurstPlan): BurstSpecs => {
   const dy = plan.hit.y - plan.from.y;
   const far = Math.hypot(dx, dy);
   const angle = plan.angle ?? (far > 0.5 ? Math.atan2(dy, dx) : noise(plan.seed, 3) * Math.PI * 2);
-  const mirrored = plan.mirror ?? noise(plan.seed, 5) < 0.5;
   const upright: AbilityBitSpec[] = [];
   const flat: AbilityBitSpec[] = [];
   const chosen = burstPieces(kit, plan.rank, plan.low || damp.low, plan.classic, crowd);
@@ -208,7 +201,7 @@ export const planBurst = (kit: BurstKit, plan: BurstPlan): BurstSpecs => {
       const key = upright.length + flat.length;
       const wander = piece.jitter ? (noise(plan.seed, key + 11) * 2 - 1) * radians(piece.jitter) : 0;
       const fan = copies > 1 ? (copy - (copies - 1) / 2) * radians(piece.spread ?? 40) : 0;
-      const turn = piece.aim === undefined ? null : (piece.mirror && mirrored ? -1 : 1) * radians(piece.aim);
+      const turn = piece.aim === undefined ? null : radians(piece.aim);
       const facing =
         turn !== null
           ? angle + turn + fan + wander
@@ -216,19 +209,16 @@ export const planBurst = (kit: BurstKit, plan: BurstPlan): BurstSpecs => {
             ? radians(piece.turn) + fan + wander
             : noise(plan.seed, key + 17) * Math.PI * 2;
       const [along, across] = (piece.offset ?? [0, 0]).map((value) => value * scale) as [number, number];
-      const side = piece.mirror && mirrored ? -across : across;
       const at = {
-        x: base.x + Math.cos(angle) * along - Math.sin(angle) * side,
-        y: base.y + Math.sin(angle) * along + Math.cos(angle) * side,
+        x: base.x + Math.cos(angle) * along - Math.sin(angle) * across,
+        y: base.y + Math.sin(angle) * along + Math.cos(angle) * across,
       };
-      const flight = piece.fly
-        ? Math.min(piece.maxSpan ?? Number.POSITIVE_INFINITY, Math.hypot(plan.hit.x - at.x, plan.hit.y - at.y))
-        : (piece.push ?? 0) * scale;
+      const flight = (piece.push ?? 0) * scale;
       const speed = flight > 0 ? speedFor(flight, life) : 0;
       const drift = piece.drift
         ? {
-            x: (Math.cos(angle) * piece.drift[0] - Math.sin(angle) * (piece.mirror && mirrored ? -piece.drift[1] : piece.drift[1])) * scale,
-            y: (Math.sin(angle) * piece.drift[0] + Math.cos(angle) * (piece.mirror && mirrored ? -piece.drift[1] : piece.drift[1])) * scale,
+            x: (Math.cos(angle) * piece.drift[0] - Math.sin(angle) * piece.drift[1]) * scale,
+            y: (Math.sin(angle) * piece.drift[0] + Math.cos(angle) * piece.drift[1]) * scale,
           }
         : null;
       const driftSpeed = drift ? speedFor(1, life) : 0;

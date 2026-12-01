@@ -25,6 +25,17 @@ describe("the Lab effects table", () => {
     }
   });
 
+  it("take B is the owner's picks only (1 Dec 2026): 11 batch abilities plus the pilot's Fink and Bandito", () => {
+    const kept = ["C4", "C5", "C7", "C8", "C11", "C12", "C13", "C14", "IC4", "IC5", "IC6", "IC7", "IC8"];
+    expect(LAB_FX_ABILITIES.filter((entry) => entry.kit("b")).map((entry) => entry.id).sort()).toEqual([...kept].sort());
+    // Kept as today's look, even under `?labfx=b`; Malphus shows a plain "0" instead.
+    const original = ["C1", "C2", "C3", "C6", "C9", "C10", "C17", "IC1", "IC2", "IC3"];
+    for (const id of original) {
+      expect(LAB_FX_ABILITIES.find((entry) => entry.id === id)!.kit("b"), id).toBeNull();
+      for (const suffix of ["", ".modern", ".classic"]) expect(existsSync(resolve(SHEETS, `b/${id}${suffix}.webp`)), id).toBe(false);
+    }
+  });
+
   it("takes A and C are the pilot's, Fink and Bandito only", () => {
     for (const take of ["a", "c"] as const) {
       expect(LAB_FX_ABILITIES.filter((entry) => entry.kit(take)).map((entry) => entry.id)).toEqual(["C4", "C7"]);
