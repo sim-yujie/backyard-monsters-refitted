@@ -1,0 +1,11 @@
+Direction "BLISTER WHIP": Korath belches a roaring, undulating ribbon of jagged dragon-fire tongues that whips across the gap and rakes over the flyer in a toothy inferno splash.
+
+Top half, the JET BODY in three flicker frames (the game crops and scrolls these along the jet, so each must look good cut anywhere along its length):
+1. Band 1 (top): a savage undulating river of FLAME TONGUES flowing RIGHT along the whole band: a thick white S-curving core about 60-80 px tall with jagged dragon-claw flame crests tearing upward and backward along it, torn silver-grey dry-brush wisps around it, deep black rips inside the white; the left and right ends taper into frayed flame needles.
+2. Band 2: a flicker variation of band 1: same length, height and rightward flow, but the S-curve in opposite phase, a hooking crest in a different place and different black tears.
+3. Band 3: a third flicker variation: tighter coiled surges splitting into forked whip-tails, barbed teeth racing right.
+
+Bottom row:
+4. Cell 1, the MOUTH FLARE (jaw billow): a wide snarling breath-blast erupting from a tight bright throat at the LEFT side of the cell (about 14% in) and roaring RIGHT to about 88% of the cell width, about 55% of the cell tall: torn upper and lower jagged flame jaws opening around a blazing white torn throat, flinging sharp flame licks forward.
+5. Cell 2, the LEADING FLAME HEAD (tip of the jet): lying horizontally and lunging RIGHT, from about 14% to 90% of the cell width, about 50% tall: a thick ragged flame shoulder on the left driving forward into three vicious forward-lunging flame fangs (a long central razor tongue between a hooking top crest and a sharp lower claw), torn with black speed-rips.
+6. Cell 3, the IMPACT BURST on the flyer: about 75% of the cell, fire slamming into a target from the LEFT and tearing around it to the right: a bright jagged crescent core wrapping rightward with 7-8 sharp irregular flame claws and splintered spark needles flung outward; no round ring, no soft halo.

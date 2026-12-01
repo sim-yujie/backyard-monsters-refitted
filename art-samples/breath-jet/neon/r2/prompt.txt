@@ -1,0 +1,19 @@
+Do NOT run any shell or terminal commands. Answer in Markdown only; do not edit or create any files.
+
+You are the ART DIRECTOR. Last round you gave three directions for Korath's Breath of Fire jet (Furnace Lance, Blister Whip, Slag Torch). The painter has now painted one light sheet for each, and I cut them into kit pieces and laid them as the game would (take B: a dark ink copy under every stroke, normal blend; Modern adds a soft additive glow; Classic adds no light). Colour comes from your palettes, applied as a gradient map by stroke strength (faint wisps your deep main red, then orange, gold, and the palest core only where the stroke is solid). I warmed your Classic ramps (they read as tan rope over the grass): Classic main mid #B2451A / #AE3E16 / #B04A18, core mid #E29A3C / #DE9038 / #E2A044. I also shrank the impact bursts (L4 base 32/36/34 world px, they buried the flyer) and end the jet at the flyer's near side.
+
+Open and study EVERY picture in this folder. Files are prefixed by take: t1 = A Furnace Lance, t2 = B Blister Whip, t3 = C Slag Torch.
+- tN-sheet.png: the painter's raw light sheet (top: three long jet-body bands = flicker frames; bottom: mouth flare, tip, impact).
+- tN-levels-modern.png, tN-levels-classic.png: game at 100% zoom; rows = Korath level 4, 5, 6; columns = four aims: short, medium, long (about 260 px), and steep up with Korath facing away (mouth hidden: the jet's root is drawn UNDER his body).
+- tN-levels-medium-modern-2x.png, tN-levels-medium-classic-2x.png: the medium aim at 200% zoom, levels 4, 5, 6 side by side.
+- tN-stills-modern.png, tN-stills-classic.png: the jet painted over REAL in-game screenshots at 208% (Korath level 6 vs Fomor).
+All of these are COMPOSITES: real game sprites and real screenshots with the painted jet laid on, frozen at the moment the jet has reached the flyer (mouth flare, body, tip and burst all at full strength).
+
+Answer:
+1. Rank the three takes for this game (menacing, premium, reads as FIRE BREATH from the mouth, not a laser, not lightning, not a rope), Modern and Classic separately. Quote one sentence per take that I can show the owner as your verdict.
+2. For your top TWO takes: what still fails, by picture. At most 6 problems per take, ranked, each with a CODE-ONLY fix (alpha, hex, px, ms, scale, blend, drop or add a piece, which band frame), or an exact repaint instruction if it truly needs the painter again (say which piece and what to paint, in words the painter can follow).
+3. Classic: is the jet clearly visible and still fire at full strength over the grass and over Korath? If not, give the exact hex ramps (ink, core birth/mid/end, main birth/mid/end).
+4. Growth L4 -> L5 -> L6: clearly visible? Give the numbers you want (body thickness multiplier, mouth/impact multiplier).
+5. The short aim (Fomor right next to Korath) and the steep hidden-mouth aim: do they work? Code-only fixes.
+6. Is a solid slag piece worth keeping (only Blister Whip and Slag Torch use it, from level 5)?
+Keep the whole answer under 900 words.

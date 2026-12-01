@@ -1,0 +1,2 @@
+
+Every stroke must survive being shrunk to one eighth of its size in the game: the main white ribs at least 14 px thick in this painting, no hairlines thinner than 5 px. Keep each piece fully inside its own band or cell, with clear empty black space around it, never touching another piece or the image edge. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.
