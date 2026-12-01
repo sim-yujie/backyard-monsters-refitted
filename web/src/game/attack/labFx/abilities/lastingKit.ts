@@ -69,6 +69,8 @@ export interface BurstPiece extends LabFxPaint {
   readonly aim?: number;
   /** up, flat: turned to the plan's `facing` (the way the blow went), plus `aim`. */
   readonly face?: boolean;
+  /** up: px it stands further on along the plan's `facing`, on the ground. */
+  readonly forward?: number;
   /** Degrees its facing may wander either way. */
   readonly jitter?: number;
   /** span: never shorter or longer than these, px. */
@@ -165,7 +167,7 @@ export const planBurst = (kit: BurstKit, plan: BurstPlan): BurstSpecs => {
   let key: number;
   for (const piece of burstPieces(kit, plan.moment, plan.rank, plan.low || damp.low, plan.classic, crowd)) {
     if (piece.place === "span" && !plan.from) continue;
-    const copies = plan.low || damp.single ? 1 : (piece.copies ?? 1);
+    const copies = plan.low || damp.low || damp.single ? 1 : (piece.copies ?? 1);
     const grow = piece.grow ? piece.grow[index] : RANK_SIZE[index];
     const life = ticks(piece.life);
     const delay = Math.max(0, ticks(piece.delay) - 1);
@@ -240,8 +242,10 @@ export const planBurst = (kit: BurstKit, plan: BurstPlan): BurstSpecs => {
           arc: piece.arc ?? 0,
         });
       } else {
-        const side = copies > 1 ? (copy - (copies - 1) / 2) * (piece.spread ?? 10) : 0;
-        const y0 = -lift - (piece.z ?? 0);
+        const on = piece.forward ?? 0;
+        const facing = plan.facing ?? 0;
+        const side = (copies > 1 ? (copy - (copies - 1) / 2) * (piece.spread ?? 10) : 0) + Math.cos(facing) * on;
+        const y0 = -lift - (piece.z ?? 0) + Math.sin(facing) * on * GROUND_SQUASH;
         const drift = (piece.drift ?? 0) * (noise(plan.seed, 90 + key) * 2 - 1);
         up.push({
           ...common,
