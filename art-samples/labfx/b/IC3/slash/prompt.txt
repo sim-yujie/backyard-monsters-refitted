@@ -1,0 +1,9 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 4 separate LIGHT effect pieces for the browser game Backyard Monsters Revamped, in a grid of 2 columns x 2 rows: four different takes on ONE piece, an EVADE-SLASH: the streak of its sidestep, for Malphus (an agile olive-bronze infernal beast)'s Lab ability "Dodge" (it sometimes slips aside so a hit misses it completely). The background of the WHOLE image is flat PURE BLACK (#000000), no gradient, no stars, no texture. The pieces are painted in bright WHITE and silver-grey only (no colour at all): the game tints them in code and lays each over a dark ink copy of itself, and black means fully see-through. Match the attached reference sheet (style-ref.png): aggressive, sharp, menacing painterly brushwork, torn edges; no smooth geometric rings, no cartoon icons, no vector outlines. The attached monster portrait is only for mood; do not paint the monster.
+
+Every slash lies HORIZONTALLY across its cell (left end to right end, about 90% of the cell width). It is a razor-sharp shallow CRESCENT streak: thickest in the middle, tapering to needle points at both ends, its leading (right) end sharp and its trailing (left) end breaking into torn wisps, as a body whipping sideways out of a blow. It must read boldly when shrunk to 55 px long: 7 to 8 px thick in the middle at that size, solid bright core.
+
+Four takes: (1) a clean shallow crescent; (2) a crescent with a second thinner echo crescent just under it; (3) a crescent whose trailing end shreds into three wisps; (4) a flatter, faster crescent with speed streaks.
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.
