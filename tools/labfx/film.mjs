@@ -17,7 +17,17 @@ if (!WT) throw new Error("source tools/labfx/env.sh first (run through film.sh)"
 const require = createRequire(`${WT}/web/package.json`);
 const { chromium } = require("playwright");
 
+// `--at -480,40` reads as `--at=-480,40`: parseArgs would take a value that starts with "-" for a flag of its own
+// (so only `--at=x,y` worked); a value-taking flag followed by a negative number is joined to it.
+const VALUED = new Set(["--out", "--monster", "--count", "--at", "--look", "--labfx", "--zoom", "--quality", "--secs", "--video", "--map", "--also"]);
+const argv = [];
+for (const word of process.argv.slice(2)) {
+  const before = argv[argv.length - 1];
+  if (VALUED.has(before) && /^-\d/.test(word)) argv[argv.length - 1] = `${before}=${word}`;
+  else argv.push(word);
+}
 const { values: arg } = parseArgs({
+  args: argv,
   options: {
     out: { type: "string" },
     monster: { type: "string" },
