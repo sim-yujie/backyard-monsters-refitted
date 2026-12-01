@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type * as BookmarksApi from "@/api/bookmarks";
 
 const saved = vi.hoisted(() => ({ calls: [] as unknown[], fail: false }));
 
 vi.mock("@/api/bookmarks", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/api/bookmarks")>();
+  const actual = await importOriginal<typeof BookmarksApi>();
   return {
     ...actual,
     saveBookmarks: vi.fn(async (list: unknown) => {
