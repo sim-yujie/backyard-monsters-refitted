@@ -2972,11 +2972,12 @@ export class AttackBattleLayer {
    */
   private paintFlyerShot(cue: FlyerShotCue): void {
     if (cue.kind === "iceShards" && this.frostBake?.ready) {
-      // neon's Ice Shards once its atlas is in, landing `lands` after the swing, as the hold does;
-      // shaped by the gap from neon's own head point.
+      // neon's Ice Shards once its atlas is in, landing `lands` after the swing, as the hold does,
+      // thrown from his drawn head and shaped by the gap from it.
       this.frostBake.shard(cue.tick, cue.casterId, cue.from, cue.targetId, cue.to, {
         flight: cue.look.lands,
         shape: throwShape,
+        head: cue.from,
       });
       return;
     }

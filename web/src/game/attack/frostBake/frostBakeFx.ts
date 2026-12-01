@@ -370,6 +370,8 @@ export class FrostBakeFx {
     throwing?: {
       readonly flight: number;
       readonly shape: (gap: number) => { readonly scale: number; readonly arc: number };
+      /** Where his head is drawn: the launch and the throw leave from here, not neon's guess, which leans into a flyer over him. */
+      readonly head?: Point;
     },
   ): void {
     const plan = this.plan.iceShards;
@@ -386,8 +388,10 @@ export class FrostBakeFx {
         },
       };
     };
+    const head = throwing?.head;
     const all: Record<string, Anchor> = {
       ...anchors,
+      ...(head ? { caster_head: { now: () => head } } : {}),
       target: flyer((c) => ({ x: c.feet.x, y: c.feet.y - c.lift }), targetAt),
       target_ground: flyer((c) => c.feet, targetAt),
     };

@@ -470,7 +470,7 @@ export interface FlyerShotCue {
  */
 export const HEAD_SPOTS: Readonly<Record<string, { readonly drop: number; readonly lead: number }>> = {
   G4: { drop: 0.63, lead: 0.18 },
-  G6: { drop: 0.45, lead: 0.3 },
+  G6: { drop: 0.42, lead: 0.29 },
 };
 /** Any other walker's head: high on the body. */
 export const HEAD_SPOT = { drop: 0.3, lead: 0.35 } as const;
