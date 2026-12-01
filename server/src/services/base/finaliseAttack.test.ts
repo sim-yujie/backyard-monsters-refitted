@@ -212,9 +212,12 @@ let replayFails: "load" | "timeout" | "replay" | null = null;
  * for a test that pins combat numbers: a worker has its own copy of the tables.
  */
 let replayInThread = false;
+/** Replays asked of the runner, failed ones included (patch 9.5's retry wait). */
+let replayAsks = 0;
 mock.module("./combat/replayRunner.js", () => ({
   ...realRunner,
   replayAbandonedInWorker: async (...args: Parameters<typeof realRunner.replayAbandonedInWorker>) => {
+    replayAsks++;
     if (replayFails === "load") throw new realRunner.ReplayWorkerLoadError("SyntaxError: Unexpected keyword 'else'");
     if (replayFails === "timeout") throw new realRunner.ReplayTimeoutError(20_000);
     if (replayFails === "replay") throw new Error("Battle replay failed: a bad log");
@@ -240,6 +243,8 @@ const {
   finaliseExpiredAttacks,
   finaliseExpiredOnBase,
   landCheckpointedAttack,
+  landingRetryDelaySeconds,
+  landingRetryKey,
   releaseUnfoughtAttackOf,
 } = await import("./finaliseAttack.js");
 const { storeCheckpoint, acquireFinalLock, releaseFinalLock } = await import("./attackCheckpointStore.js");
@@ -1044,6 +1049,90 @@ describe("a new attack over one that could not land yet (22 Nov 2026)", () => {
     // A replay that never finishes in time does not keep the yard from being attacked.
     expect(store.has(attackCheckpointKey(BASESAVEID))).toBe(true);
     expect(await attackLandingDeferred(BASESAVEID)).toBe(false);
+  }, REPLAY_TIMEOUT_MS);
+});
+
+describe("a landing that ran past its deadline is not retried on every load (patch 9.5)", () => {
+  beforeEach(() => {
+    replayAsks = 0;
+  });
+
+  test("the attacker's next loads leave it until the wait is over, then land it", async () => {
+    await arm();
+    replayFails = "timeout";
+    try {
+      await finaliseBeforeLoad(ATTACKER, "build", "0", false);
+    } finally {
+      replayFails = null;
+    }
+    expect(replayAsks).toBe(1);
+    const mark = store.get(landingRetryKey(BASESAVEID));
+    expect(mark?.split(":").slice(0, 2)).toEqual([String(ATTACK_ID), "1"]);
+
+    // Reload after reload: no new 20 s replay, the checkpoint stays for later.
+    await finaliseBeforeLoad(ATTACKER, "build", "0", false);
+    expect(await finaliseAttacksFor(ATTACKER, "build", false)).toBe(0);
+    expect(replayAsks).toBe(1);
+    expect(store.has(attackCheckpointKey(BASESAVEID))).toBe(true);
+    expect(defender.attackid).toBe(ATTACK_ID);
+
+    // The wait over, the next load lands it, as the finaliser always did.
+    store.set(landingRetryKey(BASESAVEID), `${ATTACK_ID}:1:${now() - 1}`);
+    expect(await finaliseAttacksFor(ATTACKER, "build", false)).toBe(1);
+    expect(replayAsks).toBe(2);
+    expect(defender.attackid).toBe(0);
+  }, REPLAY_TIMEOUT_MS);
+
+  test("an attack about to start still tries it first, so its monsters are spent before they are counted", async () => {
+    await arm();
+    replayFails = "timeout";
+    try {
+      await finaliseBeforeLoad(ATTACKER, "build", "0", false);
+    } finally {
+      replayFails = null;
+    }
+    expect(replayAsks).toBe(1);
+    // An attack load (and a Repeat, `autoAttack.ts`) does not wait.
+    await finaliseBeforeLoad(ATTACKER, "attack", "0", true);
+    expect(replayAsks).toBe(2);
+    expect(defender.attackid).toBe(0);
+    expect(userSave.monsters.housed.C1).toBeLessThan(200);
+  }, REPLAY_TIMEOUT_MS);
+
+  test("the sweep waits too, and each deadline in a row doubles the wait up to 30 minutes", async () => {
+    await arm({ startedat: now() - attackWindowSeconds() });
+    replayFails = "timeout";
+    try {
+      await finaliseBeforeLoad(DEFENDER_OWNER, "build", "0", false);
+      expect(replayAsks).toBe(1);
+      await finaliseBeforeLoad(DEFENDER_OWNER, "build", "0", false);
+      expect(replayAsks).toBe(1);
+      // Past the wait, a second deadline: the next wait is twice as long.
+      store.set(landingRetryKey(BASESAVEID), `${ATTACK_ID}:1:${now() - 1}`);
+      await finaliseBeforeLoad(DEFENDER_OWNER, "build", "0", false);
+      expect(replayAsks).toBe(2);
+    } finally {
+      replayFails = null;
+    }
+    const [, timeouts, notBefore] = (store.get(landingRetryKey(BASESAVEID)) ?? "").split(":").map(Number);
+    expect(timeouts).toBe(2);
+    expect(notBefore! - now()).toBeGreaterThan(landingRetryDelaySeconds(1));
+    expect([1, 2, 3, 4, 5, 9].map(landingRetryDelaySeconds)).toEqual([120, 240, 480, 960, 1800, 1800]);
+  }, REPLAY_TIMEOUT_MS);
+
+  test("a worker that failed to load, or another attack on the row, is not held back", async () => {
+    await arm();
+    replayFails = "load";
+    try {
+      await finaliseBeforeLoad(ATTACKER, "build", "0", false);
+    } finally {
+      replayFails = null;
+    }
+    expect(store.has(landingRetryKey(BASESAVEID))).toBe(false);
+    // A wait marked for an older attack on the row does not hold this one.
+    store.set(landingRetryKey(BASESAVEID), `${ATTACK_ID - 1}:3:${now() + 600}`);
+    expect(await finaliseAttacksFor(ATTACKER, "build", false)).toBe(1);
+    expect(replayAsks).toBe(2);
   }, REPLAY_TIMEOUT_MS);
 });
 
