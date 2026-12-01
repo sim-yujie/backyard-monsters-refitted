@@ -354,6 +354,8 @@ export class BreathJetFx {
     private readonly host: BreathHost,
   ) {
     this.look = host.classic ? "classic" : "modern";
+    // Load at once, so his first breath is already painted (a load started on the first swing missed it).
+    this.load();
   }
 
   /** Whether the atlas is in (asking starts its load); until then the placeholder ball is drawn. */
