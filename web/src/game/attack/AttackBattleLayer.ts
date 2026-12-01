@@ -3,8 +3,15 @@ import type {
 import { creepSkin } from "./monsterSkins";
 import { FrostAreaFx, auraEllipse } from "./frostAuraFx";
 import { FrostBakeFx, type FrostBakeHost, KRAMPUS_ABILITY_SET, KRAMPUS_AURA_SET } from "./frostBake/frostBakeFx";
-import { IceShardFx, pageShardTake } from "./iceShard/iceShardFx";
-import { KORATH_ID, KRAMPUS_ID, QUAKE_STRIKE_FRAME, championPower, krampusAuraRadius } from "@/game/combat/rules/champions";
+import { IceShardFx } from "./iceShard/iceShardFx";
+import {
+  KORATH_ID,
+  KRAMPUS_ICE_SHARDS_LEVEL,
+  KRAMPUS_ID,
+  QUAKE_STRIKE_FRAME,
+  championPower,
+  krampusAuraRadius,
+} from "@/game/combat/rules/champions";
 import {
   ColorMatrixFilter,
   Container,
@@ -1053,7 +1060,7 @@ export class AttackBattleLayer {
   private readonly fx: CreepFx;
   /** Krampus's Ice Shards and Blizzard Stomp, neon's design ({@link FrostBakeFx}). */
   private frostBake: FrostBakeFx | null = null;
-  /** Krampus's painted Ice Shards take, under `?shard=a|b` (`iceShard/iceShardFx.ts`); null draws today's. */
+  /** Krampus's painted Ice Shards, the Glacier Volley (`iceShard/iceShardFx.ts`); today's shard until its atlas is in. */
   private iceShard: IceShardFx | null = null;
   /** Krampus's Frost aura, the mist (owner's pick, 28 Nov 2026; {@link FrostBakeFx}). */
   private frostAura: FrostBakeFx | null = null;
@@ -1237,18 +1244,16 @@ export class AttackBattleLayer {
       low: this.effectsLow || this.juice === "reduced",
     };
     this.frostBake = new FrostBakeFx(KRAMPUS_ABILITY_SET, frostHost);
-    const shardTake = pageShardTake();
-    if (shardTake) {
-      this.iceShard = new IceShardFx(shardTake, {
-        air: () => this.airLayer(),
-        target: (id) => {
-          const view = this.views.get(id);
-          return view ? { x: view.lastX, y: view.lastY - aimLift(view.snapshot ?? undefined) } : null;
-        },
-        classic: this.classic,
-        low: this.effectsLow || this.juice === "reduced",
-      });
-    }
+    this.iceShard = new IceShardFx({
+      air: () => this.airLayer(),
+      target: (id) => {
+        const view = this.views.get(id);
+        return view ? { x: view.lastX, y: view.lastY - aimLift(view.snapshot ?? undefined) } : null;
+      },
+      wanted: () => this.bakeKrampus().some((one) => one.level >= KRAMPUS_ICE_SHARDS_LEVEL),
+      classic: this.classic,
+      low: this.effectsLow || this.juice === "reduced",
+    });
     this.frostAura = new FrostBakeFx(KRAMPUS_AURA_SET, frostHost);
 
     // The building side (issues #64, #66, #67). The towers draw into the same
@@ -2955,8 +2960,11 @@ export class AttackBattleLayer {
     view: CreepView,
     target: Point,
   ): void {
-    // A painted Ice Shards take (`?shard=`), unless its art failed to load (then today's shard's timing).
-    const look = kind === "iceShards" && this.iceShard && !this.iceShard.failed ? this.iceShard.shotLook : FLYER_SHOT_LOOKS[kind];
+    // Krampus's painted volley, unless its art failed to load (then today's shard's timing).
+    const look =
+      kind === "iceShards" && this.iceShard && !this.iceShard.failed
+        ? this.iceShard.shotLook(view.snapshot?.level ?? 0)
+        : FLYER_SHOT_LOOKS[kind];
     if (event.amount > 0) {
       const key = this.nextFlyerShotKey;
       this.nextFlyerShotKey -= 1;
@@ -2992,7 +3000,7 @@ export class AttackBattleLayer {
    */
   private paintFlyerShot(cue: FlyerShotCue): void {
     if (cue.kind === "iceShards" && this.iceShard?.ready) {
-      // The painted take draws the shot; neon's chill crystals still land on the flyer with it.
+      // The painted volley draws the shot; neon's chill crystals still land on the flyer with it.
       this.iceShard.shoot(cue.tick, cue.from, cue.targetId, cue.level, cue.to);
       if (this.frostBake?.ready) {
         this.frostBake.shard(cue.tick, cue.casterId, cue.from, cue.targetId, cue.to, {

@@ -375,7 +375,7 @@ export class FrostBakeFx {
       readonly head?: Point;
       /**
        * Only what the shard leaves on the flyer (its chill crystals and its jolt), landing at `flight`: a painted
-       * take (`iceShard/iceShardFx.ts`, `?shard=`) draws the launch, the flight and the impact itself.
+       * volley (`iceShard/iceShardFx.ts`) draws the launch, the flight and the impact itself.
        */
       readonly marksOnly?: boolean;
     },
