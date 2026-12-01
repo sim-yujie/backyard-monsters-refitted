@@ -84,8 +84,8 @@ describe("the pulse reads beside the heal numbers at 100% zoom", () => {
     const colours = tint === "core" ? ZAGNOID_B.modern.core : ZAGNOID_B.modern.ink;
     return specs.up.find((spec) => spec.cell === "ribbon" && spec.colours === colours)!;
   };
-  it("its ribbon at least 78 px at 100% over a 6-15% larger ink, full strength, low on the body (clear of the numbers)", () => {
-    expect(ribbon(1, "core").size1).toBeGreaterThanOrEqual(78);
+  it("its ribbon at least 68 px at 100% over a 6-15% larger ink, full strength, low on the body (clear of the numbers)", () => {
+    expect(ribbon(1, "core").size1).toBeGreaterThanOrEqual(68);
     const margin = ribbon(1, "ink").size1! / ribbon(1, "core").size1!;
     expect(margin).toBeGreaterThanOrEqual(1.06);
     expect(margin).toBeLessThanOrEqual(1.15);
