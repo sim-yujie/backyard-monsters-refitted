@@ -82,10 +82,38 @@ def rnd(seed):
     return x - math.floor(x)
 
 
+# neon round b2 (neon/b2/neon-out-b2.md): per-take tuning. Far-end width 26 / 38 / 52 world px for both picks.
+TUNE = {
+    'wedge': dict(far={4: 26, 5: 38, 6: 52}, caged_cap=0.88, billows={4: 0, 5: 0, 6: 0}, billow_behind=True,
+                  smoke={4: 0, 5: 2, 6: 3}, smoke_k=0.62, smoke_a=0.48, embers={4: 1, 5: 1, 6: 2},
+                  splash_xy=(1.0, 1.0), splash_back=10, splash_flash=0.45, mouth_crop=0.18, mouth_in=6, mouth_k=0.85,
+                  squash_short=1.6, core_add={6: 0.25}),
+    'torrent': dict(far={4: 26, 5: 38, 6: 52}, caged_cap=0.80, billows={4: 0, 5: 1, 6: 2}, billow_behind=True,
+                    smoke={4: 0, 5: 2, 6: 3}, smoke_k=0.72, smoke_a=0.50, embers={4: 1, 5: 2, 6: 2},
+                    splash_xy=(0.9, 1.35), splash_back=12, splash_flash=0.45, mouth_crop=0.0, mouth_in=2, mouth_k=1.0,
+                    squash_short=1.4, core_add={6: 0.25}),
+}
+TUNE['lava'] = dict(TUNE['torrent'])
+TUNE['belch'] = dict(TUNE['torrent'])
+EMBER_K = {4: 0.8, 5: 1.0, 6: 1.2}
+
+
+def add_core(cv, im, pivot, P, ang, sx, sy, alpha):
+    """Modern only: the cone's own bright core laid on again as light, so the L6 core runs hotter."""
+    c, s = math.cos(ang), math.sin(ang)
+    a, b = c / sx, s / sx
+    d, e = -s / sy, c / sy
+    data = (a, b, pivot[0] - (a * P[0] + b * P[1]), d, e, pivot[1] - (d * P[0] + e * P[1]))
+    src = np.asarray(im.transform((cv.w, cv.h), Image.AFFINE, data, resample=Image.BICUBIC)).astype(np.float32) / 255
+    lum = src[..., :3].mean(axis=2, keepdims=True)
+    w = src[..., 3:4] * np.clip((lum - 0.6) / 0.4, 0, 1) ** 2 * alpha
+    cv.a = np.clip(cv.a + src[..., :3] * w, 0, 1)
+
+
 def jet(cv, take, look, M, T, scale, level, t_ms=None, frame=0, behind=None):
     D = TAKES[take]
+    U = TUNE[take]
     job = D['jobs'][look]
-    E = EXTRA[level]
     t = LANDS + 50 if t_ms is None else t_ms
     dx, dy = T[0] - M[0], T[1] - M[1]
     d0 = math.hypot(dx, dy)
@@ -97,8 +125,10 @@ def jet(cv, take, look, M, T, scale, level, t_ms=None, frame=0, behind=None):
     u = (dx / dist, dy / dist)
     nrm = (-u[1], u[0])
     L = dist / scale
-    far = D['far'][level]
-    front = smooth(t / LANDS)                       # 0 -> 1 as the jet reaches the flyer
+    caged = L < 65
+    far = U['far'][level] * (U['caged_cap'] if caged else 1.0)
+    front = smooth(t / LANDS)
+    grow = 0.65 + 0.35 * smooth(t / 130)             # the cone thickens to full as it lands
     death = 1 - smooth((t - HOLD_TO) / (DIES - HOLD_TO))
     thin = 1 - 0.6 * smooth((t - HOLD_TO) / (DIES - HOLD_TO))
     fr = frame % 2
@@ -106,77 +136,90 @@ def jet(cv, take, look, M, T, scale, level, t_ms=None, frame=0, behind=None):
     def at(w, side=0.0):
         return (M[0] + (u[0] * w + nrm[0] * side) * scale, M[1] + (u[1] * w + nrm[1] * side) * scale)
 
+    def billows():
+        n = U['billows'][level]
+        for i in range(n):
+            f = 0.5 + 0.4 * (i + 0.5) / max(1, n)
+            if f > front:
+                break
+            bp = pc(job, ('billow-a', 'billow-b')[(i + frame) % 2])
+            if bp is None:
+                break
+            size = far * (0.45 + 0.3 * f)
+            k = size / max(bp.size) * scale
+            put(cv, bp, (bp.width / 2, bp.height / 2), at(L * f, 8 * (1 if i % 2 == 0 else -1)), ang, k, k, 0.65 * death)
+
     def draw_root():
-        # mouth flare
+        if U['billow_behind']:
+            billows()
+        name = D.get('cone_by_level', {}).get(level, 'cone')
+        cp = pc(job, f'{name}-{"ab"[fr]}') or pc(job, f'{name}-a')
+        Wc, Hc = cp.size
+        reach = max(4.0, L * front)
+        sq = U['squash_short'] if caged else MAX_SQUASH
+        want = reach / far
+        crop_len = min(Wc, sq * want * Hc)
+        x0 = Wc - crop_len
+        if caged and crop_len < Wc:  # bias the short slice toward the hot middle of the cone
+            x0 = max(0.0, x0 - 0.15 * Wc)
+        crop = faded_left(cp.crop((int(x0), 0, int(x0 + crop_len), Hc)), 0.18 if crop_len < Wc else 0.04)
+        sx = reach * scale / crop.width
+        sy = far * scale / Hc * thin * grow
+        piv = (0, mid_row(crop, 0, 0.15))
+        put(cv, crop, piv, at(0), ang, sx, sy, death)
+        ca = U['core_add'].get(level, 0)
+        if ca and look == 'modern':
+            add_core(cv, crop, piv, at(0), ang, sx, sy, ca * death)
+        # mouth flare over the cone's root (its rocky left edge cropped off for the wedge)
         mp = pc(job, 'mouth')
         if mp is not None and t < HOLD_TO + 60:
-            k = 22 * E['mouth'] * min(1.0, 0.6 + L / 110) / max(mp.size)
+            if U['mouth_crop']:
+                mp = mp.crop((int(mp.width * U['mouth_crop']), 0, mp.width, mp.height))
+            mp = faded_left(mp, 0.15)
+            boost = (1.10 if t < LANDS else 1.0) * (1.15 if caged else 1.0)
+            k = 22 * EXTRA[level]['mouth'] * U['mouth_k'] * boost * min(1.0, 0.6 + L / 110) / max(mp.size)
             mop = smooth(t / 20) * (1 - smooth((t - HOLD_TO) / 60))
-            put(cv, mp, (mp.width * 0.12, mid_row(mp, 0, 0.3)), at(-2), ang, k * scale, k * scale, mop)
-        if D['build'] == 'cone':
-            name = D.get('cone_by_level', {}).get(level, 'cone')
-            cp = pc(job, f'{name}-{"ab"[fr]}') or pc(job, f'{name}-a')
-            Wc, Hc = cp.size
-            reach = max(4.0, L * front)
-            # never squash the painting more than MAX_SQUASH along its length: a short jet shows the cone's
-            # wide front part only, its cut end faded under the mouth flare
-            want = reach / far                       # drawn length : far width
-            crop_len = min(Wc, MAX_SQUASH * want * Hc)
-            crop = faded_left(cp.crop((int(Wc - crop_len), 0, Wc, Hc)), 0.18 if crop_len < Wc else 0.04)
-            sx = reach * scale / crop.width
-            sy = far * scale / Hc * thin
-            put(cv, crop, (0, mid_row(crop, 0, 0.15)), at(0), ang, sx, sy, death)
-        else:  # billows chained from the mouth, growing toward the flyer
-            n = max(3, min(6, int(round(L / 22)) + 2))
-            for i in range(n):
-                f = (i + 0.5) / n
-                if f > front + 0.05:
-                    break
-                nm = ('core-a', 'core-b')[i % 2] if f < 0.4 else ('billow-a', 'billow-b')[i % 2]
-                bp = pc(job, nm)
-                if bp is None:
-                    continue
-                size = far * (0.5 + 0.8 * f)
-                k = size / max(bp.size) * scale
-                wob = (rnd(i * 7 + frame) - 0.5) * 0.25 * size
-                put(cv, bp, (bp.width * 0.5, bp.height * 0.5), at(L * f, wob), ang + (rnd(i + frame) - 0.5) * 0.25, k, k * thin, death)
+            put(cv, mp, (mp.width * 0.05, mid_row(mp, 0, 0.3)), at(-U['mouth_in']), ang, k * scale, k * scale, mop)
 
     def draw_front():
-        # billows rolling on the cone's far half and smoke curling off its edges, then the burst and embers
-        if D['build'] == 'cone' and front > 0.3:
-            for i in range(E['billows']):
-                f = 0.45 + 0.5 * (i + 0.5) / E['billows'] * front
-                bp = pc(job, ('billow-a', 'billow-b')[(i + frame) % 2])
-                if bp is None:
-                    break
-                size = far * (0.45 + 0.35 * f)
-                k = size / max(bp.size) * scale
-                side = (rnd(i * 3 + frame) - 0.5) * 0.5 * far * f
-                put(cv, bp, (bp.width / 2, bp.height / 2), at(L * f * front, side), ang, k, k, death * 0.95)
-        for i in range(E['smoke']):
+        if not U['billow_behind']:
+            billows()
+        # smoke: few, staggered from the landing, turned and drifting up, gone by 390 ms
+        for i in range(U['smoke'][level]):
             sp = pc(job, ('smoke-a', 'smoke-b')[i % 2])
-            if sp is None or t < 40:
-                break
-            age = smooth((t - 40 - 25 * i) / 380)
-            f = 0.35 + 0.6 * (i + 0.5) / E['smoke']
-            side = (1 if i % 2 == 0 else -1) * (0.38 * far * (0.4 + f)) * (1 + 0.4 * age)
-            size = far * (0.35 + 0.2 * f) * (1 + 0.5 * age)
+            t0 = LANDS + 10 + (0, 40, 90)[i % 3]
+            if sp is None or t < t0:
+                continue
+            if i % 2 == 1:
+                sp = sp.transpose(Image.FLIP_LEFT_RIGHT)
+            age = smooth((t - t0) / (390 - t0))
+            f = 0.45 + 0.45 * (i + 0.5) / U['smoke'][level]
+            side = (1 if i % 2 == 0 else -1) * 0.45 * far * (0.5 + f)
+            size = far * U['smoke_k'] * (0.6 + 0.3 * f) * (1 + 0.35 * age)
             k = size / max(sp.size) * scale
-            sop = smooth((t - 40 - 25 * i) / 60) * (1 - smooth((t - 380) / 120))
-            put(cv, sp, (sp.width / 2, sp.height / 2), at(min(L * f, L * front) - 4 * age, side), ang * 0.3 - 0.2, k, k, sop)
+            sop = U['smoke_a'] * smooth((t - t0) / 50) * (1 - smooth((t - 300) / 90))
+            P = at(L * f, side)
+            P = (P[0], P[1] - 18 * age * scale)
+            rot = math.radians((rnd(i * 5 + 1) - 0.5) * 56)
+            put(cv, sp, (sp.width / 2, sp.height / 2), P, rot, k, k, sop)
         if t >= LANDS - 10:
             sp_ = pc(job, ('splash-a', 'splash-b')[fr]) or pc(job, 'splash-a')
             if sp_ is not None:
-                size = 30 * E['splash'] * (0.75 if L < 60 else 1.0)
+                size = 30 * EXTRA[level]['splash'] * (0.75 if caged else 1.0)
                 pop = 1.1 - 0.1 * smooth((t - LANDS) / 40)
                 k = size * pop / max(sp_.size) * scale
                 sop = smooth((t - LANDS + 10) / 25) * (1 - smooth((t - HOLD_TO) / 100))
-                put(cv, sp_, (sp_.width * 0.42, sp_.height / 2), at(L - 3), ang, k, k, sop)
+                kx, ky = U['splash_xy']
+                P = at(L - U['splash_back'] * (0.6 if caged else 1.0))
+                put(cv, sp_, (sp_.width * 0.42, sp_.height / 2), P, ang, k * kx, k * ky, sop)
+                fl = U['splash_flash'] * (1 - smooth((t - LANDS) / 70))
+                if look == 'modern' and fl > 0.01:
+                    add_core(cv, sp_, (sp_.width * 0.42, sp_.height / 2), P, ang, k * kx, k * ky, fl * 2.5)
             ep = pc(job, 'embers')
             if ep is not None:
-                for i in range(E['embers']):
+                for i in range(U['embers'][level]):
                     fly = smooth((t - LANDS) / 250)
-                    k = (16 + 4 * i) / max(ep.size) * scale
+                    k = (16 + 4 * i) * EMBER_K[level] / max(ep.size) * scale
                     side = (6 + 6 * i) * (1 if i % 2 == 0 else -1)
                     put(cv, ep, (ep.width / 2, ep.height / 2), at(L + 4 + 26 * fly, side * (0.6 + fly)),
                         ang + (0.3 if i % 2 == 0 else -0.3), k, k, 1 - smooth((t - LANDS - 160) / 160))
