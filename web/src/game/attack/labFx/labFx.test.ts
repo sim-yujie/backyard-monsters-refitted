@@ -114,11 +114,13 @@ describe("Bandito's whirl fills his true reach and no more", () => {
     }
   });
 
-  it("more pieces with each level (3, 4, 5 at full), about half on low", () => {
+  it("more pieces with each level (3, 4, 5 at full for A and C), about half on low", () => {
     for (const take of TAKES) {
       const count = (rank: number, low: boolean) =>
         whirlPieces(take, rank, low).reduce((sum, { copies }) => sum + copies, 0);
-      expect([count(1, false), count(2, false), count(3, false)]).toEqual([3, 4, 5]);
+      if (take.id !== "b") expect([count(1, false), count(2, false), count(3, false)]).toEqual([3, 4, 5]);
+      expect(count(1, false)).toBeLessThan(count(2, false));
+      expect(count(2, false)).toBeLessThan(count(3, false));
       for (const rank of RANKS) expect(count(rank, true)).toBeLessThanOrEqual(Math.ceil(count(rank, false) / 2) + 1);
       expect(count(3, true)).toBeLessThan(count(3, false));
     }
@@ -154,6 +156,60 @@ describe("a crowd of whirls gives way", () => {
       expect(Math.max(...packed.flat.map((spec) => spec.peak ?? 1))).toBeLessThan(Math.max(...alone.flat.map((spec) => spec.peak ?? 1)));
       expect(whirlExtent(take, packed, BANDITO_RADIUS)).toBeLessThanOrEqual(1 + 1e-9);
     }
+  });
+});
+
+describe("take B, tuned: paint that never adds up to white", () => {
+  const B = LAB_FX_TAKE_SETS.b;
+  const from = { x: 500, y: 400 };
+  const targets = [{ x: 530, y: 390 }, { x: 520, y: 420 }, { x: 470, y: 410 }];
+
+  it("Classic lays every piece on as paint: no added light, Fink's or Bandito's, at any level", () => {
+    for (const rank of RANKS) {
+      for (const low of [false, true]) {
+        const fink = planFink(B, { from, targets, rank, reach: FINK_RADIUS, classic: true, low, seed: 4 });
+        const whirl = planWhirl(B, { rank, radius: BANDITO_RADIUS, swingTicks: 40, classic: true, low, seed: 4 });
+        expect(fink.length).toBeGreaterThan(0);
+        expect([...fink, ...whirl.flat, ...whirl.fling].filter((spec) => spec.add)).toEqual([]);
+      }
+    }
+  });
+
+  it("Classic is as strong as Modern: its paint is never toned down", () => {
+    const peaks = (classic: boolean) =>
+      planWhirl(B, { rank: 3, radius: BANDITO_RADIUS, swingTicks: 40, classic, low: false, seed: 4 })
+        .flat.filter((spec) => !spec.add)
+        .map((spec) => spec.peak);
+    expect(peaks(true)).toEqual(peaks(false));
+  });
+
+  it("a whirl with two others round it drops its added light; with three more, its ground vortex too", () => {
+    const whirl = (crowd: number) =>
+      planWhirl(B, { rank: 3, radius: BANDITO_RADIUS, swingTicks: 40, classic: false, low: false, seed: 4, crowd });
+    expect(whirl(0).flat.some((spec) => spec.add)).toBe(true);
+    expect(whirl(1).flat.some((spec) => spec.add)).toBe(true);
+    for (const crowd of [2, 3, 6, 30]) {
+      const specs = whirl(crowd);
+      expect([...specs.flat, ...specs.fling].filter((spec) => spec.add)).toEqual([]);
+      expect(specs.flat.length).toBeGreaterThan(0);
+    }
+    expect(whirl(3).flat.some((spec) => spec.ground)).toBe(false);
+  });
+
+  it("every pale stroke has its dark ink under it, drawn first and moving with it", () => {
+    for (const pieces of [B.fink.pieces, B.bandito.pieces] as const) {
+      pieces.forEach((piece, index) => {
+        if (piece.tint !== "core") return;
+        const ink = pieces.slice(0, index).find((one) => one.cell === piece.cell && one.tint === "ink");
+        expect(ink, piece.cell).toBeDefined();
+        expect([ink!.delay, ink!.life, ink!.from, ink!.low]).toEqual([piece.delay, piece.life, piece.from, piece.low]);
+        expect(ink!.size[1]).toBeGreaterThanOrEqual(piece.size[1]);
+      });
+    }
+  });
+
+  it("no strobing glint: B throws no glint at all", () => {
+    expect([...B.fink.pieces, ...B.bandito.pieces].some((piece) => piece.cell === "glint")).toBe(false);
   });
 });
 

@@ -88,8 +88,15 @@ const noise = (seed: number, key: number): number => {
 
 const rankIndex = (rank: number): 0 | 1 | 2 => (rank >= 3 ? 2 : rank === 2 ? 1 : 0);
 
-const coloursOf = (piece: { light: boolean; tint: string }, palette: LabFxPalette): readonly number[] =>
-  piece.light && piece.tint !== "solid" ? palette[piece.tint as "main" | "core" | "accent"] : [0xffffff];
+const coloursOf = (piece: { light: boolean; tint: string }, palette: LabFxPalette): readonly number[] => {
+  if (!piece.light || piece.tint === "solid") return [0xffffff];
+  if (piece.tint === "ink") return palette.ink ?? palette.main;
+  return palette[piece.tint as "main" | "core" | "accent"];
+};
+
+/** The piece shows in this look: one marked for a look shows in that look only. */
+const inLook = (piece: { look?: "modern" | "classic" }, classic: boolean): boolean =>
+  piece.look === undefined || piece.look === (classic ? "classic" : "modern");
 
 /** A light painting is added light unless the take lays it on as a tinted solid. */
 const addsLight = (piece: { light: boolean; blend?: "normal" }): boolean => piece.light && piece.blend !== "normal";
@@ -121,15 +128,15 @@ export const withinReach = (from: Point, to: Point, reach: number): Point => {
 };
 
 /** The pieces of Fink's strike at this rank and quality. */
-export const finkPieces = (take: LabFxTake, rank: number, low: boolean): readonly FinkPiece[] =>
-  take.fink.pieces.filter((piece) => piece.from <= rank && (!low || piece.low));
+export const finkPieces = (take: LabFxTake, rank: number, low: boolean, classic = false): readonly FinkPiece[] =>
+  take.fink.pieces.filter((piece) => piece.from <= rank && (!low || piece.low) && inLook(piece, classic));
 
 /** Fink's strike: every piece on every extra target, as specs for {@link AbilityBits}. */
 export const planFink = (take: LabFxTake, plan: FinkPlan): AbilityBitSpec[] => {
   const index = rankIndex(plan.rank);
   const grow = RANK_SIZE[index];
   const palette = plan.classic ? take.fink.classic : take.fink.modern;
-  const pieces = finkPieces(take, plan.rank, plan.low);
+  const pieces = finkPieces(take, plan.rank, plan.low, plan.classic);
   const specs: AbilityBitSpec[] = [];
   plan.targets.forEach((raw, number) => {
     const target = withinReach(plan.from, raw, plan.reach);
@@ -211,10 +218,25 @@ export interface WhirlSpecs {
   readonly fling: AbilityBitSpec[];
 }
 
-/** The pieces of the whirl at this rank and quality, with how many copies each. */
-export const whirlPieces = (take: LabFxTake, rank: number, low: boolean): { piece: WhirlPiece; copies: number }[] =>
+/**
+ * The pieces of the whirl at this rank, quality and look, with how many
+ * copies each; `crowd` other whirls round it drop the pieces that give way.
+ */
+export const whirlPieces = (
+  take: LabFxTake,
+  rank: number,
+  low: boolean,
+  classic = false,
+  crowd = 0,
+): { piece: WhirlPiece; copies: number }[] =>
   take.bandito.pieces
-    .filter((piece) => piece.from <= rank && (!low || piece.low))
+    .filter(
+      (piece) =>
+        piece.from <= rank &&
+        (!low || piece.low) &&
+        inLook(piece, classic) &&
+        (piece.crowd === undefined || crowd <= piece.crowd),
+    )
     .map((piece) => ({ piece, copies: low ? 1 : (piece.copies ?? 1) }));
 
 /** How long a whole whirl takes, ticks, before it is fitted into a swing. */
@@ -233,7 +255,7 @@ export const planWhirl = (take: LabFxTake, plan: WhirlPlan): WhirlSpecs => {
   const damp = crowdDamping(plan.crowd ?? 0);
   const flat: AbilityBitSpec[] = [];
   const fling: AbilityBitSpec[] = [];
-  for (const { piece, copies: all } of whirlPieces(take, plan.rank, plan.low || damp.low)) {
+  for (const { piece, copies: all } of whirlPieces(take, plan.rank, plan.low || damp.low, plan.classic, plan.crowd ?? 0)) {
     const copies = damp.single ? 1 : all;
     const life = Math.max(2, Math.round(ticks(piece.life) * fit));
     const delay = Math.max(0, Math.round(ticks(piece.delay) * fit) - 1);

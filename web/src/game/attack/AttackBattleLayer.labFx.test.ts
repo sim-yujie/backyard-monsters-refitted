@@ -8,8 +8,8 @@ import { AttackSession, type FlingInput } from "./AttackSession";
 import type { AttackTarget } from "./attackTarget";
 import { MONSTER_SPRITES } from "./monsterSpriteData";
 import { sheetUrl } from "./monsterSprites";
-import type { LabFxTakeId } from "./labFx/labFxTakes";
-import { FLASH_UNIT_GAP_MS } from "./labFx/labFx";
+import { LAB_FX_TAKE_SETS, type LabFxTakeId } from "./labFx/labFxTakes";
+import { FLASH_UNIT_GAP_MS, whirlPieces } from "./labFx/labFx";
 
 /**
  * The Lab effects pilot (`?labfx=`) over the real engine: Fink's strikes are
@@ -210,16 +210,17 @@ describe("the Lab effects pilot over a real battle (?labfx=)", () => {
       await settled();
       const splashes = run(setup, 12).filter((event) => event.moveId === "C7");
       const drawn = setup.layer.labEffects!.drawn.filter((entry) => entry.move === "C7");
+      const full = whirlPieces(LAB_FX_TAKE_SETS.b, rank, false).reduce((sum, { copies }) => sum + copies, 0);
       expect(splashes.length).toBeGreaterThan(3);
       expect(drawn.length).toBe(Math.min(200, splashes.length));
       for (const entry of drawn) {
         expect(entry.rank).toBe(rank);
         expect(entry.creeps).toBeLessThanOrEqual(entry.hits);
-        // The full set (3, or 5 at level 3), fewer when other whirls turn close by.
-        expect(entry.pieces).toBeLessThanOrEqual(rank === 3 ? 5 : 3);
+        // The full set at his rank, fewer when other whirls turn close by.
+        expect(entry.pieces).toBeLessThanOrEqual(full);
         expect(entry.pieces).toBeGreaterThan(0);
       }
-      expect(drawn[0]!.pieces).toBe(rank === 3 ? 5 : 3);
+      expect(drawn[0]!.pieces).toBe(full);
       expect(drawn.reduce((sum, entry) => sum + entry.creeps, 0)).toBeGreaterThan(0);
       expect(setup.layer.labEffects!.flashCount.creeps).toBeGreaterThan(0);
     }
@@ -259,7 +260,7 @@ describe("the Lab effects pilot over a real battle (?labfx=)", () => {
   });
 
   it("thirty level 3 Banditos keep the pieces in hand: under 160 alive on full effects, under 70 on low", async () => {
-    for (const low of [false, true]) {
+    for (const [take, low] of [["a", false], ["a", true], ["b", false], ["b", true]] as const) {
       const crowd = { C7: 30 };
       const setup = setUp(
         {
@@ -269,7 +270,7 @@ describe("the Lab effects pilot over a real battle (?labfx=)", () => {
           fling: { x: 130, y: -130, monsters: crowd },
           bunkers: { 1: { C1: 10 }, 3: { C1: 10 } },
         },
-        "a",
+        take,
         { low },
       );
       await settled();

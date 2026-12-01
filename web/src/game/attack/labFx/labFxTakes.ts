@@ -15,11 +15,13 @@ export type LabFxTakeId = "a" | "b" | "c";
 export const LAB_FX_TAKES: readonly LabFxTakeId[] = ["a", "b", "c"];
 
 /** A colour ramp's name in a take's palette. */
-export type LabFxTint = "main" | "core" | "accent" | "solid";
+export type LabFxTint = "main" | "core" | "accent" | "ink" | "solid";
 
 /** One piece of Fink's strike, thrown on each extra target. */
 export interface FinkPiece {
   readonly cell: string;
+  /** Only in this look (both when absent): additive light is Modern's, Classic lays every piece on as paint. */
+  readonly look?: "modern" | "classic";
   /** "normal": a light painting laid on as a tinted solid, not added light (it never blows out to white). */
   readonly blend?: "normal";
   /** Its strength, times the rank's (1 when absent). */
@@ -61,6 +63,10 @@ export interface FinkPiece {
 /** One piece of Bandito's whirl, round its feet. */
 export interface WhirlPiece {
   readonly cell: string;
+  /** Only in this look (both when absent): additive light is Modern's, Classic lays every piece on as paint. */
+  readonly look?: "modern" | "classic";
+  /** The most other whirls round it it still shows with (always when absent): added light drops out of a crowd first. */
+  readonly crowd?: number;
   /** "normal": a light painting laid on as a tinted solid, not added light (it never blows out to white). */
   readonly blend?: "normal";
   /** Its strength, times the rank's (1 when absent). */
@@ -99,6 +105,8 @@ export interface LabFxPalette {
   readonly main: readonly number[];
   readonly core: readonly number[];
   readonly accent: readonly number[];
+  /** The dark under-paint a light painting is laid on, so it reads on bright ground (`main` when absent). */
+  readonly ink?: readonly number[];
   /** The soft tint a struck monster or building flashes (Modern only). */
   readonly hit: number;
 }
@@ -166,10 +174,17 @@ const TAKE_A: LabFxTake = {
 };
 
 /* ── Take B: Vicious Kinetic ──────────────────────────────────────────────
- * Light alone, no opaque mass: a barbed whip from Fink to each extra target
- * and a fang-shaped snap on it, needle sparks from level 2; Bandito's torn
- * wind vortex and two tornado blades, sparks flicked out from level 2. One
- * sheet serves both looks; Classic is the dusty palette. */
+ * Light and kinetic: a barbed whip from Fink to each extra target and a
+ * fang-shaped snap on it, needle sparks from level 2 and a second spray at
+ * level 3; Bandito's torn wind vortex and two tornado blades, needles flicked
+ * out from level 2, more at level 3. One sheet serves both looks.
+ *
+ * Tuned after the owner picked it (1 Dec 2026): each light painting is laid
+ * on as paint, a pale stroke over a dark ink copy of itself (the "ink" ramp),
+ * so it reads on bright ground and never adds up to white; Modern alone adds
+ * a soft glow on top, and only while the whirl is not in a crowd. Classic is
+ * the same paint in dusty colours, at full strength. The strobing glint is
+ * gone; Fink's whip and fang are bigger and stay longer. */
 const TAKE_B: LabFxTake = {
   id: "b",
   name: "Vicious Kinetic",
@@ -178,23 +193,29 @@ const TAKE_B: LabFxTake = {
   reach: { whip: 0.929, fang: 1.061, needles: 0.933, glint: 1.223, blade: 1.12, vortex: 0.944 },
   fink: {
     pieces: [
-      { cell: "whip", light: true, tint: "main", from: 1, low: true, at: "mid", span: true, size: [0.85, 1], squash: 0.45, delay: 0, life: 130, fadeIn: 20, hold: 0.3, aim: 0 },
-      { cell: "fang", light: true, tint: "core", from: 1, low: true, at: "target", size: [24, 44], delay: 20, life: 150, hold: 0.35, aim: 0 },
-      { cell: "needles", light: true, tint: "accent", from: 2, low: false, at: "target", size: [20, 34], delay: 30, life: 150, hold: 0.3, aim: 0, push: 14 },
-      { cell: "glint", light: true, tint: "accent", from: 3, low: false, at: "target", size: [16, 30], delay: 10, life: 120, hold: 0.25, spin: 60 },
+      { cell: "whip", light: true, tint: "ink", blend: "normal", alpha: 0.7, from: 1, low: true, at: "mid", span: true, size: [0.9, 1.04], squash: 0.55, delay: 0, life: 210, fadeIn: 20, hold: 0.4, aim: 0 },
+      { cell: "whip", light: true, tint: "core", blend: "normal", alpha: 0.95, from: 1, low: true, at: "mid", span: true, size: [0.85, 1], squash: 0.45, delay: 0, life: 210, fadeIn: 20, hold: 0.4, aim: 0 },
+      { cell: "whip", look: "modern", light: true, tint: "main", alpha: 0.45, from: 1, low: false, at: "mid", span: true, size: [0.85, 1], squash: 0.45, delay: 0, life: 170, fadeIn: 20, hold: 0.3, aim: 0 },
+      { cell: "fang", light: true, tint: "ink", blend: "normal", alpha: 0.75, from: 1, low: true, at: "target", size: [34, 60], delay: 20, life: 230, hold: 0.4, aim: 0 },
+      { cell: "fang", light: true, tint: "core", blend: "normal", alpha: 0.95, from: 1, low: true, at: "target", size: [30, 54], delay: 20, life: 230, hold: 0.4, aim: 0 },
+      { cell: "fang", look: "modern", light: true, tint: "main", alpha: 0.4, from: 1, low: false, at: "target", size: [30, 54], delay: 20, life: 180, hold: 0.3, aim: 0 },
+      { cell: "needles", light: true, tint: "accent", blend: "normal", alpha: 0.95, from: 2, low: false, at: "target", size: [22, 36], delay: 30, life: 190, hold: 0.35, aim: 0, push: 14 },
+      { cell: "needles", light: true, tint: "accent", blend: "normal", alpha: 0.9, from: 3, low: false, at: "target", size: [18, 30], delay: 45, life: 170, hold: 0.3, aim: 35, jitter: 20, push: 10 },
     ],
-    modern: { main: [0xe9fffb, 0x1cf2d8], core: [0xffffff, 0x30f0d8], accent: [0xffd0ea, 0xff45a8], hit: 0x30f0d8 },
-    classic: { main: [0xc2d6d2, 0x4d9c91], core: [0xdfe6e2, 0x5da69b], accent: [0xc99ab4, 0x9a4670], hit: 0x5da69b },
+    modern: { main: [0xe9fffb, 0x1cf2d8], core: [0xf2fffd, 0xa8fff4], ink: [0x063c44, 0x0a6670], accent: [0xff7ac0, 0xff2a8c], hit: 0x30f0d8 },
+    classic: { main: [0xc2d6d2, 0x4d9c91], core: [0xf0f2ea, 0xb4d8d0], ink: [0x23403c, 0x35605a], accent: [0xc98aa8, 0x9a4670], hit: 0x5da69b },
   },
   bandito: {
     pieces: [
-      { cell: "vortex", light: true, tint: "main", from: 1, low: true, plane: "flat", ground: true, size: [0.62, 0.95], delay: 0, life: 270, hold: 0.55, spin: 240 },
-      { cell: "blade", light: true, tint: "core", from: 1, low: true, plane: "flat", copies: 2, orbit: 0.3, size: [0.55, 0.66], delay: 0, life: 250, hold: 0.5, spin: 360 },
-      { cell: "needles", light: true, tint: "accent", from: 2, low: false, plane: "fling", size: [18, 28], delay: 25, life: 175, hold: 0.3, radial: [0.25, 0.6] },
-      { cell: "glint", light: true, tint: "accent", from: 3, low: false, plane: "fling", size: [14, 24], delay: 60, life: 140, hold: 0.25, radial: [0.4, 0.66] },
+      { cell: "vortex", light: true, tint: "ink", blend: "normal", alpha: 0.7, crowd: 2, from: 1, low: true, plane: "flat", ground: true, size: [0.62, 0.95], delay: 0, life: 270, hold: 0.55, spin: 240 },
+      { cell: "vortex", look: "modern", light: true, tint: "main", alpha: 0.55, crowd: 1, from: 1, low: false, plane: "flat", ground: true, size: [0.6, 0.92], delay: 0, life: 270, hold: 0.55, spin: 240 },
+      { cell: "blade", light: true, tint: "ink", blend: "normal", alpha: 0.75, from: 1, low: true, plane: "flat", copies: 2, orbit: 0.3, size: [0.58, 0.68], delay: 0, life: 250, hold: 0.5, spin: 360 },
+      { cell: "blade", light: true, tint: "core", blend: "normal", alpha: 0.95, from: 1, low: true, plane: "flat", copies: 2, orbit: 0.3, size: [0.52, 0.62], delay: 0, life: 250, hold: 0.5, spin: 360 },
+      { cell: "needles", light: true, tint: "accent", blend: "normal", alpha: 0.95, from: 2, low: false, plane: "fling", size: [18, 28], delay: 25, life: 175, hold: 0.3, radial: [0.25, 0.6] },
+      { cell: "needles", light: true, tint: "accent", blend: "normal", alpha: 0.9, from: 3, low: false, plane: "fling", copies: 2, size: [14, 24], delay: 60, life: 150, hold: 0.25, radial: [0.4, 0.66] },
     ],
-    modern: { main: [0xf2dcff, 0xc86bff], core: [0xffffff, 0xfff0d0], accent: [0xffb0a8, 0xff3830], hit: 0xc459ff },
-    classic: { main: [0xc9bcd4, 0x7d5b99], core: [0xe0dace, 0xc4b89e], accent: [0xc08a84, 0x963630], hit: 0x8a5ca8 },
+    modern: { main: [0xf2dcff, 0xc86bff], core: [0xfdf9ff, 0xead8ff], ink: [0x2e0c5c, 0x5a1c9c], accent: [0xff8a7a, 0xff3830], hit: 0xc459ff },
+    classic: { main: [0xc9bcd4, 0x7d5b99], core: [0xf2ecde, 0xdcd0e4], ink: [0x3a2a44, 0x5a4468], accent: [0xc08a84, 0x963630], hit: 0x8a5ca8 },
   },
 };
 

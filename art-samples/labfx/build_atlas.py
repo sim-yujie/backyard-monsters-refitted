@@ -33,7 +33,8 @@ def fit(piece, size=FIT):
     return out
 
 
-def lights(job, cols, rows, keep):
+def lights(job, cols, rows, keep, gamma=1.0):
+    """`gamma` under 1 makes the soft strokes denser (a light painting laid on as paint reads solid)."""
     sheet = Image.open(os.path.join(HERE, job, "sheet.png")).convert("RGB")
     out = []
     for i, c in enumerate(cells(sheet, cols, rows)):
@@ -41,7 +42,7 @@ def lights(job, cols, rows, keep):
             break
         grey = c.convert("L")
         # Black is see-through; the faint haze Codex leaves on the ground is dropped.
-        alpha = grey.point(lambda v: 0 if v < 12 else min(255, int((v - 12) * 1.08)))
+        alpha = grey.point(lambda v: 0 if v < 12 else round(255 * (min(255, (v - 12) * 1.08) / 255) ** gamma))
         white = Image.new("RGBA", c.size, (255, 255, 255, 0))
         white.putalpha(alpha)
         out.append(fit(white))
@@ -69,7 +70,8 @@ a_light = lights("a-light", 2, 2, 4)
 save(a_light + solids("a-solid-m", 2, 2, (3,)), "a.modern.webp")
 save(a_light + solids("a-solid-c", 2, 2, (3,)), "a.classic.webp")
 # Take B, Vicious Kinetic: whip, fang, needles, glint, blade, vortex (all light, one sheet for both looks).
-b_light = lights("b-light", 3, 2, 6)
+# Tuned (1 Dec): laid on as paint over a dark ink copy, so its strokes are cut denser (gamma 0.6).
+b_light = lights("b-light", 3, 2, 6, gamma=0.6)
 save(b_light, "b.modern.webp")
 save(b_light, "b.classic.webp")
 # Take C, Savage Sculpted: pincers, starburst, spike, sabre, dust, rocks (solid) + core, comet, swirl (light).
