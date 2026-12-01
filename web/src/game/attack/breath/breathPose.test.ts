@@ -12,6 +12,7 @@ import {
   BREATH_RECOVER_TICKS,
   breathFrame,
   breathesAt,
+  holdsBreathPose,
 } from "./breathPose";
 
 /** Korath's arms-down breath pose (owner, 1 Dec 2026: "Korath shouldn't raise his hands during the fire breath"). */
@@ -84,6 +85,33 @@ describe("breathesAt", () => {
     expect(breathesAt(korathOf({ state: "walking" }), flyer)).toBe(false);
     expect(breathesAt(korathOf({ quaking: true }), flyer)).toBe(false);
     expect(breathesAt(korathOf({ monsterId: "G6" }), flyer)).toBe(false);
+  });
+});
+
+describe("holdsBreathPose", () => {
+  const flyer = { flying: true };
+
+  it("holds while he is on a flyer, breath out or not", () => {
+    expect(holdsBreathPose(korathOf(), flyer, Number.NEGATIVE_INFINITY)).toBe(true);
+    expect(holdsBreathPose(korathOf(), flyer, 200)).toBe(true);
+  });
+
+  it("finishes a breath already out when the flyer dies or he turns on a building or a walker: no punch with the jet out", () => {
+    const building = korathOf({ targetCreep: -1, targetBuilding: 7 });
+    for (const since of [0, 10, BREATH_BEAT_TICKS - 1]) {
+      expect(holdsBreathPose(building, null, since)).toBe(true);
+      expect(holdsBreathPose(korathOf(), { flying: false }, since)).toBe(true);
+      expect(breathFrame("modern", since)).toBe(BREATH_POSES.modern.beat);
+    }
+    // ...then punches as before.
+    expect(holdsBreathPose(building, null, BREATH_BEAT_TICKS)).toBe(false);
+    expect(holdsBreathPose(building, null, Number.NEGATIVE_INFINITY)).toBe(false);
+  });
+
+  it("never holds through a quake, a walk, or for anyone else", () => {
+    expect(holdsBreathPose(korathOf({ quaking: true }), flyer, 5)).toBe(false);
+    expect(holdsBreathPose(korathOf({ state: "walking" }), null, 5)).toBe(false);
+    expect(holdsBreathPose(korathOf({ monsterId: "G6", targetCreep: -1 }), null, 5)).toBe(false);
   });
 });
 

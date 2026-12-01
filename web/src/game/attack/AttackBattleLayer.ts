@@ -4,7 +4,7 @@ import { creepSkin } from "./monsterSkins";
 import { FrostAreaFx, auraEllipse } from "./frostAuraFx";
 import { FrostBakeFx, type FrostBakeHost, KRAMPUS_ABILITY_SET, KRAMPUS_AURA_SET } from "./frostBake/frostBakeFx";
 import { BreathJetFx, breathTake } from "./breath/breathJet";
-import { breathFrame, breathesAt } from "./breath/breathPose";
+import { breathFrame, holdsBreathPose } from "./breath/breathPose";
 import { KORATH_ID, KRAMPUS_ID, QUAKE_STRIKE_FRAME, championPower, krampusAuraRadius } from "@/game/combat/rules/champions";
 import {
   ColorMatrixFilter,
@@ -2643,7 +2643,7 @@ export class AttackBattleLayer {
       ...(swing ? { swing } : {}),
       ...(creep.quaking ? { quakeAge: tick - view.quakeTick } : {}),
       // Korath breathing at a flyer keeps his arms down (owner, 1 Dec 2026): no punch frames.
-      ...(breathesAt(creep, creep.targetCreep >= 0 ? this.views.get(creep.targetCreep)?.snapshot : null)
+      ...(holdsBreathPose(creep, creep.targetCreep >= 0 ? this.views.get(creep.targetCreep)?.snapshot : null, tick - view.breathTick)
         ? { attackFrame: breathFrame(this.classic ? "classic" : "modern", tick - view.breathTick) }
         : {}),
     };

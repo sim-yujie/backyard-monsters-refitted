@@ -91,3 +91,7 @@ Modern marks and the L4 Classic marks sat behind the face (up to ~15 px; the L6 
 smaller bodies, whose heads poke further forward). `front.py` finds the silhouette's front at head height; each
 side-heading mark on frame 0 and the beat frame was set by eye to the old mark, or halfway to that front where the
 face is (the front itself is often a fist). L6 and L5 Classic were already on the face.
+A last pass by eye on a 5 px grid (front headings c0-c3, and c7/c12): L4/L5 Modern frame 0 moved down onto the
+grin (4-9 px; they sat on the nose), L5 Classic c0-c3 up 4 px onto the grin (frames 0 and 9), L4 Classic c12 and
+c7 on frame 9 onto the face. Hidden-heading marks (Modern c7-c12, Classic c8-c11) on the beat frames were not
+re-measured: the jet's root is drawn under his body there.

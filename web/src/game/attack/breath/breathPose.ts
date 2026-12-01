@@ -62,3 +62,21 @@ export const breathesAt = (
   !creep.quaking &&
   creep.targetCreep >= 0 &&
   quarry?.flying === true;
+
+/**
+ * Whether Korath holds his breath pose this frame: while he breathes at a flyer ({@link breathesAt}), and, swinging
+ * and not quaking, for the rest of a breath already out (`sinceBreath` ticks after it, under
+ * {@link BREATH_BEAT_TICKS}) even if the flyer has died or he has turned on a building or a walker meanwhile, so no
+ * punch frame shows with the jet still out. A punch right after a breath so starts up to 36 ticks late.
+ */
+export const holdsBreathPose = (
+  creep: Pick<CreepSnapshot, "monsterId" | "state" | "quaking" | "targetCreep">,
+  quarry: Pick<CreepSnapshot, "flying"> | null | undefined,
+  sinceBreath: number,
+): boolean =>
+  breathesAt(creep, quarry) ||
+  (creep.monsterId === KORATH_ID &&
+    creep.state === "attacking" &&
+    !creep.quaking &&
+    sinceBreath >= 0 &&
+    sinceBreath < BREATH_BEAT_TICKS);
