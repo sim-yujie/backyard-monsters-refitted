@@ -717,6 +717,20 @@ export class MapRoom2Scene implements Scene {
         freezeRings: (fraction: number | null) => this.renderer.rings.freeze(fraction),
         rings: () => this.renderer.rings.active,
         up: () => this.live?.up ?? false,
+        // Base window prototype: camps on screen (not fog) that no Flinger reaches.
+        outOfRange: () => {
+          const out: string[] = [];
+          const home = this.home;
+          if (!home) return out;
+          for (let row = home.row - 30; row <= home.row + 30; row++) {
+            for (let col = home.col - 30; col <= home.col + 30; col++) {
+              const payload = this.store.getCell(col, row);
+              if (!payload || !("b" in payload) || payload.b !== CellType.WILD_MONSTER) continue;
+              if (!reachTo({ col, row }, this.rangeSources).inRange) out.push(`${col},${row}`);
+            }
+          }
+          return out;
+        },
       };
     }
 

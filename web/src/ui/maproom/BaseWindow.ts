@@ -3,15 +3,16 @@ import { CellType, isFogCell, isPlayerCell, isWaterCell, type MapCell, type Take
 import { BOMBS, championByType, monsterName } from "@/game/combat/rules";
 import type { OffsetCell } from "@/game/HexGrid";
 import { championPortrait, monsterPortrait, showPortrait, type Portrait } from "@/game/portraits";
-import { agoText } from "@/ui/attack/autoAttackText";
+import { agoText, catapultLabel } from "@/ui/attack/autoAttackText";
+import { icon as lineIcon } from "@/ui/maproom1/icons";
 import { championName } from "@/ui/attack/ArmyPanel";
-import { bombSize } from "@/ui/attack/AttackWindow";
 import { formatAmount, formatCompact } from "@/ui/format";
 import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { Popup } from "@/ui/Popup";
 import { resourceIcon, resourceKeyOf } from "@/ui/resourceIcon";
 import { AutoAttackControl } from "./AutoAttackControl";
 import { CellPanel, type CellPanelOptions } from "./CellPanel";
+import { yardCardScrollHint } from "./YardCard";
 import { TakeoverControl } from "./TakeoverControl";
 import "@/ui/styles/yard-card.css";
 import "@/ui/styles/base-window.css";
@@ -128,6 +129,7 @@ export class BaseWindow {
   /** Status chips moved to the right column on a player's yard. */
   private statusChips: HTMLElement[] = [];
   private rangeChip: HTMLElement | null = null;
+  private stopHints: () => void = () => undefined;
 
   constructor(options: BaseWindowOptions) {
     this.options = options;
@@ -142,6 +144,7 @@ export class BaseWindow {
       className: `yard-card base-window base-window--${this.variant}`,
       onClose: () => {
         this.observer?.disconnect();
+        this.stopHints();
         this.panel.close();
       },
     });
@@ -210,10 +213,18 @@ export class BaseWindow {
     foot.append(this.mainRow, this.secondRow);
     this.popup.element.append(foot);
 
-    // Repeat runs from its own sheet: the window steps aside so the map is clear afterwards.
+    const sword = this.repeat?.button.querySelector("svg");
+    if (sword) sword.replaceWith(lineIcon("respawn", 18, "map-icon"));
+    // Repeat runs from its own sheet: a and b step aside so the map is clear afterwards; c stays
+    // under the sheets, so its › opens the next camp once the result is closed.
     this.repeat?.button.addEventListener("click", () => {
-      if (!this.repeat?.button.disabled) queueMicrotask(() => this.close());
+      if (this.variant !== "c" && !this.repeat?.button.disabled) queueMicrotask(() => this.close());
     });
+    // What scrolls fades where more is (the outpost window's way): the body upright, each column on its side.
+    const stops = [yardCardScrollHint(this.popup.body), yardCardScrollHint(about, "yard-card__about"), yardCardScrollHint(side, "base-window__side")];
+    this.stopHints = () => {
+      for (const stop of stops) stop();
+    };
 
     // Repeat attack and Take over answer later: lay out again when they change.
     this.observer =
@@ -279,6 +290,7 @@ export class BaseWindow {
     this.rangeChip = null;
     const visible: HTMLElement[] = [];
     const folded: HTMLElement[] = [];
+    const hidden: HTMLElement[] = [];
     for (const chip of drawn) {
       const cls = chip.classList;
       const text = chip.textContent ?? "";
@@ -294,21 +306,29 @@ export class BaseWindow {
         this.statusChips.push(chip);
         continue;
       }
+      // neon r2: on a camp the bar says the damage, and open ground says nothing.
+      if (kind !== "player" && (isDamage || cls.contains("mr2-chip--open"))) {
+        hidden.push(chip);
+        continue;
+      }
       if (this.variant === "b") {
+        // b: "In range · 2 cells from your outpost" fits as "In range · 2 cells from outpost".
+        if (isRange) for (const node of chip.querySelectorAll("span")) if (node.childElementCount === 0) node.textContent = (node.textContent ?? "").replace(/your /g, "");
         // Compact: where it is and what the ground does stay; the rest folds.
         if (isRange || cls.contains("mr2-chip--land") || cls.contains("mr2-chip--alliance") || isDamage) visible.push(chip);
         else folded.push(chip);
         continue;
       }
-      if (this.variant === "c" && (isRange || isDamage)) continue; // c: said by the stat tiles
+      if (this.variant === "c" && isRange) continue; // c: said by the stat tile
       visible.push(chip);
     }
     // Damage first on a camp: it is what the player reads before anything.
     visible.sort((a, b) => Number(b.classList.contains("mr2-chip--danger")) - Number(a.classList.contains("mr2-chip--danger")));
     this.chips.append(...visible);
     this.detailChips.append(...folded);
-    // c keeps the range and damage chips off screen but alive (the panel reads them).
-    if (this.variant === "c") for (const chip of drawn) if (!chip.isConnected) parts.chips.append(chip);
+    // Chips not shown stay alive off screen (the panel and Repeat attack still read and toggle them).
+    for (const chip of drawn) if (!this.chips.contains(chip) && !this.detailChips.contains(chip) && !this.statusChips.includes(chip)) parts.chips.append(chip);
+    void hidden;
     parts.chips.hidden = true;
   }
 
@@ -349,12 +369,8 @@ export class BaseWindow {
     const [rangeHead, rangeRest] = range.split(" · ");
     const near = (rangeRest ?? "").replace(/your /g, "").replace(/^next to/, "Next to");
     this.stats.append(this.stat("range", rangeHead || "Range", near, inRange ? "" : "base-window__stat--warn"));
-    if (payload && !isWaterCell(payload) && !isFogCell(payload)) {
-      const damage = payload.d === 1 ? 100 : payload.dm;
-      const value = payload.d === 1 ? "Destroyed" : damage > 0 ? `${damage}%` : "Full health";
-      const label = payload.d === 1 ? "Damage" : damage > 0 ? "Damaged" : "Health";
-      this.stats.append(this.stat(damage > 0 ? "yarddamage" : "health", label, value, damage > 0 ? "base-window__stat--danger" : ""));
-    }
+    // neon r2: the health tile repeated the bar; only the range tile stays.
+    void payload;
   }
 
   private stat(icon: GameIconName, label: string, value: string, extra: string): HTMLElement {
@@ -374,7 +390,7 @@ export class BaseWindow {
     this.sideTag.replaceChildren();
     this.barCaption.hidden = true;
     this.bar.hidden = true;
-    this.bar.classList.remove("base-window__bar--full", "base-window__bar--health");
+    this.bar.classList.remove("base-window__bar--full", "base-window__bar--health", "base-window__bar--ready");
     this.sideNote.hidden = true;
     for (const extra of this.panel.parts.extras) extra.detail.classList.add("base-window__detail-hidden");
 
@@ -382,8 +398,8 @@ export class BaseWindow {
       this.campSide(payload.dm, payload.bid);
       return;
     }
-    if (kind === "destroyed") {
-      this.takeoverSide();
+    if (kind === "destroyed" && payload && !isWaterCell(payload) && !isFogCell(payload)) {
+      this.takeoverSide(payload.dm);
       return;
     }
     if (kind === "player") this.playerSide();
@@ -396,7 +412,7 @@ export class BaseWindow {
     this.bar.hidden = false;
     this.barFill.style.width = `${Math.max(0, Math.min(100, damage))}%`;
     this.barCaption.hidden = false;
-    this.barCaption.textContent = damage > 0 ? `Damaged ${damage}% · take over at ${TAKEOVER_AT}%` : `Full health · take over at ${TAKEOVER_AT}%`;
+    this.barCaption.textContent = `${damage > 0 ? damage : 0}% damaged · take over at ${TAKEOVER_AT}%`;
 
     if (state.status !== "answered") {
       this.sideBody.append(make("p", "yard-card__empty base-window__empty", state.status === "failed" ? "Could not load your plan." : "Checking your plan…"));
@@ -411,7 +427,7 @@ export class BaseWindow {
       this.sideBody.append(box);
       return;
     }
-    const where = plan.recordedOn.baseid === baseid ? "This camp" : `${plan.recordedOn.x}, ${plan.recordedOn.y}`;
+    const where = plan.recordedOn.baseid === baseid ? "From this camp" : `From ${plan.recordedOn.x}, ${plan.recordedOn.y}`;
     this.sideTag.textContent = `${where} · ${agoText(Date.now() / 1000 - plan.recordedAt)}`;
     this.sideTag.title = `Your attack on ${plan.tribe} level ${plan.level} at ${plan.recordedOn.x}, ${plan.recordedOn.y}`;
     this.sideBody.append(this.armyGrid(plan, answer.missing));
@@ -448,9 +464,10 @@ export class BaseWindow {
       const tile = make("li", "yard-card__monster base-window__tile--bomb");
       tile.append(resourceIcon(resourceKeyOf(bomb?.resource ?? 1), { decorative: true, realm: "surface" }));
       const caption = make("span", "yard-card__caption");
-      caption.append(make("span", "yard-card__count", bombSize(id) || "Catapult"));
+      // "Big twigs", not "Big" alone (neon r2: a bare size read as a price).
+      caption.append(make("span", "yard-card__count", catapultLabel(id).replace(/^Catapult, /, "").replace(/^./, (c) => c.toUpperCase())));
       tile.append(caption);
-      tile.title = "Catapult";
+      tile.title = catapultLabel(id);
       tiles.push(tile);
     }
     if (this.variant === "b" && tiles.length > 5) {
@@ -482,13 +499,15 @@ export class BaseWindow {
   }
 
   /** A destroyed camp: Take over's price, ticked or crossed by what the player holds. */
-  private takeoverSide(): void {
+  private takeoverSide(damage: number): void {
+    // "Destroyed" is the game's 90% and over (`VICTORY_THRESHOLD`), so the bar shows the real damage.
+    const shown = damage >= TAKEOVER_AT ? Math.min(100, damage) : 100;
     this.title("outpost", "Take over");
     this.bar.hidden = false;
     this.bar.classList.add("base-window__bar--full");
-    this.barFill.style.width = "100%";
+    this.barFill.style.width = `${shown}%`;
     this.barCaption.hidden = false;
-    this.barCaption.textContent = "Destroyed · yours to take";
+    this.barCaption.textContent = `Destroyed ${shown}% · yours to take`;
     for (const chip of this.statusChips) this.sideTag.append(chip);
 
     const state = this.takeover?.view;
@@ -500,7 +519,9 @@ export class BaseWindow {
     const blocked = this.blockedReason(quote);
     const pill = make("span", `base-window__pill base-window__pill--${blocked ? "blocked" : "ready"}`, blocked ? "Blocked" : "Ready");
     this.sideTag.prepend(pill);
-    this.barCaption.textContent = blocked ? "Destroyed" : "Destroyed · yours to take";
+    this.barCaption.textContent = blocked ? `Destroyed ${shown}%` : `Destroyed ${shown}% · yours to take`;
+    // neon r2: green when it can be taken, red when it cannot.
+    this.bar.classList.toggle("base-window__bar--ready", !blocked);
 
     const costs = make("div", "yard-card__stats base-window__costs");
     if (quote.resources !== undefined) {
@@ -583,11 +604,12 @@ export class BaseWindow {
     if (takeover && kind !== "destroyed") takeover.hidden = true;
 
     const repeatReady = !!repeat && !repeat.hidden && !repeat.disabled;
+    // c: Repeat always in the first slot (neon r2: never swap places), orange only when it can run.
     const repeatFirst = this.variant === "c" && kind === "camp" && repeatReady;
     const order: (HTMLElement | null)[] =
       kind === "destroyed"
         ? [parts.liveBar, takeover, attack, look]
-        : repeatFirst
+        : this.variant === "c"
           ? [parts.liveBar, repeat, attack, look]
           : [parts.liveBar, attack, repeat, look];
     if (this.variant === "b") {
@@ -630,7 +652,7 @@ export class BaseWindow {
     const payload = this.panel.shownPayload;
     const kin = payload && !isWaterCell(payload) && !isFogCell(payload) && !isPlayerCell(payload) ? `${payload.n} ${payload.l}` : "Camps";
     this.stepText.textContent =
-      camps.length === 0 ? `No other ${kin} in range` : index >= 0 ? `${kin} · ${index + 1} of ${camps.length}` : `${kin} · ${camps.length} in range`;
+      camps.length === 0 ? `No other live ${kin} in range` : index >= 0 ? `${kin} · ${index + 1} of ${camps.length}` : `${camps.length} live ${kin} in range`;
     this.stepText.title = "Live camps of this tribe and level that your Flingers reach";
     this.stepPrev.disabled = camps.length < 2 && index >= 0;
     this.stepNext.disabled = camps.length < 2 && index >= 0;

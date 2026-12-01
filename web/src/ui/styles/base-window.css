@@ -296,8 +296,7 @@
   font-size: var(--text-sm);
 }
 
-/* The army's tiles say what is short; the history line is the header's tag. */
-.base-window__side-note .auto-attack__missing-monster,
+/* The history line is the header's tag. */
 .base-window__side-note .auto-attack-action__history {
   display: none;
 }
@@ -583,4 +582,101 @@
 
 .base-window .base-window__foot .base-window__bookmark .map-icon {
   display: inline-block;
+}
+
+/* Classic's cream bar: a dark marker. */
+:root[data-skin="flash"] .base-window__bar-marker {
+  background: #4a2a10;
+}
+
+/* The right column scrolls on its own on a phone on its side; it fades where more is. */
+.base-window__side--more-below {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+}
+
+.base-window__side--more-above {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 20px);
+  mask-image: linear-gradient(to bottom, transparent, #000 20px);
+}
+
+.base-window__side--more-above.base-window__side--more-below {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 20px, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 20px, #000 calc(100% - 28px), transparent);
+}
+
+/* ── neon round 2 fixes ─────────────────────────────────────────────────── */
+
+/* The bar never collapses (it did on a phone on its side). */
+.base-window .base-window__bar {
+  flex: none;
+  height: 10px;
+  min-height: 10px;
+}
+
+.base-window__bar--ready .yard-card__bar-fill,
+.base-window__bar--full.base-window__bar--ready .yard-card__bar-fill {
+  background: linear-gradient(90deg, #2f8a3a, #5cc25f);
+}
+
+/* Room between the name and the Bookmark tool. */
+.base-window__head {
+  gap: 10px;
+}
+
+/* a: smaller army tiles, three or more to a row. */
+.base-window--a .base-window__army,
+.base-window--c .base-window__army {
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+}
+
+/* c: the range tile alone, full width. */
+.base-window .base-window__stats:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Cost tiles keep room for the tick. */
+.base-window__cost {
+  padding-right: 36px !important;
+}
+
+.base-window__tick {
+  position: absolute;
+  right: 12px;
+}
+
+/* Disabled plates stay readable (neon r2). */
+.base-window__foot .btn[disabled] {
+  filter: grayscale(0.8);
+  opacity: 0.78;
+}
+
+/* Small tiles' words: white on the dark strip in both looks. */
+.base-window .base-window__army--mini .yard-card__count {
+  color: #fff;
+}
+
+/* Upright phone: a camp's actions on one line (neon r2), and a player's second row in even columns. */
+@media (max-width: 620px) {
+  .base-window .base-window__row.yard-card__row--main {
+    flex-wrap: nowrap;
+  }
+
+  .base-window .base-window__row.yard-card__row--main > .btn {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
+
+.base-window--a .base-window__row.yard-card__row--second > .btn,
+.base-window--c .base-window__row.yard-card__row--second > .btn {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* c on a phone on its side: the stepper clear of the title plate. */
+@media (min-width: 620.02px) and (max-height: 500px) {
+  .base-window--c .base-window__stepper {
+    margin-top: 8px;
+  }
 }
