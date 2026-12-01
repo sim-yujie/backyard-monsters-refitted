@@ -4,6 +4,7 @@ import { creepSkin } from "./monsterSkins";
 import { FrostAreaFx, auraEllipse } from "./frostAuraFx";
 import { FrostBakeFx, type FrostBakeHost, KRAMPUS_ABILITY_SET, KRAMPUS_AURA_SET } from "./frostBake/frostBakeFx";
 import { BreathJetFx, breathTake } from "./breath/breathJet";
+import { breathFrame, breathesAt } from "./breath/breathPose";
 import { KORATH_ID, KRAMPUS_ID, QUAKE_STRIKE_FRAME, championPower, krampusAuraRadius } from "@/game/combat/rules/champions";
 import {
   ColorMatrixFilter,
@@ -332,6 +333,11 @@ export interface CreepPose {
    * quake. Absent when he is not quaking.
    */
   readonly quakeAge?: number;
+  /**
+   * An attack frame (0-based) to hold instead of playing the swing: Korath breathing fire at a flyer, arms down
+   * (`breath/breathPose.ts`). Absent plays the attack cycle as before.
+   */
+  readonly attackFrame?: number;
 }
 
 export interface LayoutOptions {
@@ -431,8 +437,10 @@ export const layoutCreep = (
   const ground = groundWorld(creep.ix, creep.iy, origin);
   const column = sheetColumn(sheet, pose.heading);
   const animation = animationFor(creep, pose.moving);
-  const row =
-    animation === "attack"
+  const held = animation === "attack" && pose.attackFrame !== undefined ? sheet.animations.attack : undefined;
+  const row = held
+    ? held.first + Math.min(Math.max(0, Math.floor(pose.attackFrame ?? 0)), held.count - 1)
+    : animation === "attack"
       ? attackRow(sheet, pose.swingAge, pose.age, pose.swing)
       : frameRow(sheet, animation, animation === "stomp" ? (pose.quakeAge ?? pose.age) : pose.age);
   const anchor = anchorOffset(sheet);
@@ -777,6 +785,8 @@ interface CreepView {
   swingGap: number;
   /** The tick Korath was first seen quaking, the stomp's clock; -Infinity while he is not. */
   quakeTick: number;
+  /** The tick of Korath's last Breath of Fire, the breath pose's clock (`breath/breathPose.ts`); -Infinity before. */
+  breathTick: number;
   lungeX: number;
   lungeY: number;
   /** The tick the creep was last hurt, for the red tint (#68). */
@@ -2440,6 +2450,7 @@ export class AttackBattleLayer {
     view.swingTick = Number.NEGATIVE_INFINITY;
     view.swingGap = expectedSwingGap(creep.monsterId, creep.level, creep.champion);
     view.quakeTick = Number.NEGATIVE_INFINITY;
+    view.breathTick = Number.NEGATIVE_INFINITY;
     view.lungeX = 0;
     view.lungeY = 0;
     view.hurtTick = Number.NEGATIVE_INFINITY;
@@ -2500,6 +2511,7 @@ export class AttackBattleLayer {
       swingTick: Number.NEGATIVE_INFINITY,
       swingGap: 60,
       quakeTick: Number.NEGATIVE_INFINITY,
+      breathTick: Number.NEGATIVE_INFINITY,
       lungeX: 0,
       lungeY: 0,
       hurtTick: Number.NEGATIVE_INFINITY,
@@ -2630,6 +2642,10 @@ export class AttackBattleLayer {
       swingAge: tick - view.swingTick,
       ...(swing ? { swing } : {}),
       ...(creep.quaking ? { quakeAge: tick - view.quakeTick } : {}),
+      // Korath breathing at a flyer keeps his arms down (owner, 1 Dec 2026): no punch frames.
+      ...(breathesAt(creep, creep.targetCreep >= 0 ? this.views.get(creep.targetCreep)?.snapshot : null)
+        ? { attackFrame: breathFrame(this.classic ? "classic" : "modern", tick - view.breathTick) }
+        : {}),
     };
     const body = view.body;
 
@@ -2974,6 +2990,7 @@ export class AttackBattleLayer {
     // Korath turns to face the flyer he breathes at (drawing only: the engine has no facing). He stands to swing,
     // so `place` keeps this heading until he walks again.
     if (view.monsterId === KORATH_ID) {
+      if (kind === "breathOfFire") view.breathTick = event.tick;
       const other = this.views.get(event.creepTargetId);
       const facing = other ? headingBetween({ x: view.lastX, y: view.lastY }, { x: other.lastX, y: other.lastY }) : null;
       if (facing !== null) view.heading = facing;

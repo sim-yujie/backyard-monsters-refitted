@@ -74,3 +74,14 @@ buildings, would make the hidden case rarer (only flyers "north" of him, high on
   (`yellow.py`) is only reliable on L6 Classic front and side headings; it was not used for L4/L5.
 - Check sheets: `check-L<level>-<look>-<half>.jpg`, every heading at attack frames 0, 3 and 6, the mouth ringed
   (cyan seen, magenta hidden). Rebuild: `uv run --no-project --with numpy --with pillow python -I build_table.py`.
+
+## The breath pose (1 Dec 2026, helper breath-pose)
+
+At a flyer Korath no longer plays his punch (frames 2-5 raise his arms): he stands on attack frame 0 and, for the
+36 ticks a breath is out, holds Modern frame 6 (crouched, head thrust forward; then 7, 8 back to 0) or Classic
+frame 9 (hunched, mace tucked) (`web/src/game/attack/breath/breathPose.ts`, neon's pick). The jet is only ever drawn
+on those beat frames, so they were re-measured: `grin.py` finds the grin's yellow near the old estimate on frame 0
+and on the beat frame and moves the beat mark by the grin's shift. Classic takes that move where the grin is clear
+(15+ px, at most 7 px of change; L5 c12/c13 and L6 c12/c13 kept the old marks); Modern takes the halfway point
+(the 3D sheets' bright lava cracks pull the yellow centroid inward on side views, the old marks sat at the jaw's
+front edge). Checked by eye at 3x around the head, every visible heading, L4-L6.
