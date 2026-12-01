@@ -1,12 +1,14 @@
 """Side-by-side clips of separate fights, synced at the drop: "Today | New" (2 panels) or "Today | Before | New" (3).
 
     python3 -I tools/labfx/panels.py <out.mp4> "<title>" <run>=<label> <run>=<label> [<run>=<label>] [--secs 5]
-        [--box W,H] [--full]
+        [--box W,H] [--win X,Y] [--after S] [--full]
     python3 -I tools/labfx/panels.py --tile <clip.mp4> <out.png> [--fps 3] [--frames 12] [--across 2] [--scale 0.5]
 
 <run> is a film.mjs --out name in $LABFX_SHOTS/raw (its .webm and .json). Every panel is cropped to the same
 window round the filmed monsters (the median of their screen points over all the runs), or the whole screen
-with --full; at zoom 200 a 480x300 window, at 100 a 640x400 one, unless --box says otherwise.
+with --full; at zoom 200 a 480x300 window, at 100 a 640x400 one, unless --box says otherwise; --win X,Y puts
+the window's top-left corner there (screen px) when the median misses the moment; --after S starts S seconds
+after the drop (past the camera's pan).
 --tile lays a clip's frames out 2 across (each frame a whole row of panels), for a quick look or a critique.
 """
 import json
@@ -77,14 +79,16 @@ def esc(text):
     return text.replace("\\", "\\\\").replace(":", r"\:").replace("'", "\u2019").replace("%", r"\%")
 
 
-def panels(out, title, pairs, secs, box, full):
+def panels(out, title, pairs, secs, box, full, win=None, after=0.0):
     datas = [load(run) for run, _ in pairs]
     w, h, x, y = (1280, 800, 0, 0) if full else window(datas, box)
+    if win and not full:
+        x, y = max(0, min(1280 - w, win[0])), max(0, min(800 - h, win[1]))
     pw = 640 if full else 720
     ph = round(pw * h / w)
     args = ["ffmpeg", "-y", "-loglevel", "error"]
     for (run, _), d in zip(pairs, datas):
-        args += ["-ss", f"{start(run, d):.3f}", "-t", str(secs), "-i", os.path.join(RAW, run + ".webm")]
+        args += ["-ss", f"{start(run, d) + after:.3f}", "-t", str(secs), "-i", os.path.join(RAW, run + ".webm")]
     parts = []
     for i, (_, label) in enumerate(pairs):
         parts.append(
@@ -123,9 +127,12 @@ if __name__ == "__main__":
     else:
         secs = float(opt("--secs", "5"))
         box = opt("--box")
+        win = opt("--win")
+        after = float(opt("--after", "0"))
         full = opt("--full", False) is True
         out, title, *rest = sys.argv[1:]
         pairs = [tuple(item.split("=", 1)) for item in rest]
         if not 2 <= len(pairs) <= 3:
             sys.exit("give 2 or 3 <run>=<label>")
-        panels(out, title, pairs, secs, tuple(int(v) for v in box.split(",")) if box else None, full)
+        panels(out, title, pairs, secs, tuple(int(v) for v in box.split(",")) if box else None, full,
+               tuple(int(v) for v in win.split(",")) if win else None, after)
