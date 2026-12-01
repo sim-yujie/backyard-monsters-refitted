@@ -1,9 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { BattleVisualEvent } from "@/game/combat/rules";
+import { FrostBakeFx, KRAMPUS_ABILITY_SET, SHARD_FLIGHT } from "./frostBake/frostBakeFx";
 import {
   FLASH_SHOT_LEAD,
   FLYER_SHOT_LOOKS,
+  FLYER_SHOT_TICKS,
+  FULL_THROW_GAP,
+  HEAD_SPOTS,
   PROJECTILE_TICKS,
+  SHORT_THROW_ARC,
+  SHORT_THROW_GAP,
+  SHORT_THROW_SCALE,
+  throwShape,
   drawsProjectile,
   flyerShotOf,
   flashShotStart,
@@ -53,12 +61,48 @@ describe("flyerShotOf", () => {
 });
 
 describe("the flyer shot looks", () => {
-  it("land when their flight ends, so the number waits that long", () => {
-    expect(FLYER_SHOT_LOOKS.breathOfFire.lands).toBe(PROJECTILE_TICKS);
-    // neon's baked shard lands 16 ticks after the swing (`FrostBakeFx.shard`).
-    expect(FLYER_SHOT_LOOKS.iceShards.lands).toBe(16);
+  it("land when their flight ends, half as long again as a monster's shot, so the number waits that long", () => {
+    expect(FLYER_SHOT_TICKS).toBe(24);
+    expect(FLYER_SHOT_TICKS).toBeGreaterThan(PROJECTILE_TICKS);
+    expect(FLYER_SHOT_LOOKS.breathOfFire.lands).toBe(FLYER_SHOT_TICKS);
+    expect(FLYER_SHOT_LOOKS.iceShards.lands).toBe(FLYER_SHOT_TICKS);
     expect(FLYER_SHOT_LOOKS.breathOfFire.placeholder).toBe("fireball");
     expect(FLYER_SHOT_LOOKS.iceShards.placeholder).toBe("frostball");
+  });
+});
+
+describe("throwShape", () => {
+  it("lobs a small shot over today's short gap (20 to 30 px from head to flyer) and throws a long one as drawn", () => {
+    expect(throwShape(20)).toEqual({ scale: SHORT_THROW_SCALE, arc: SHORT_THROW_ARC });
+    expect(throwShape(SHORT_THROW_GAP)).toEqual({ scale: SHORT_THROW_SCALE, arc: SHORT_THROW_ARC });
+    expect(throwShape(FULL_THROW_GAP)).toEqual({ scale: 1, arc: 0 });
+    expect(throwShape(400)).toEqual({ scale: 1, arc: 0 });
+    const middle = throwShape((SHORT_THROW_GAP + FULL_THROW_GAP) / 2);
+    expect(middle.scale).toBeCloseTo((SHORT_THROW_SCALE + 1) / 2);
+    expect(middle.arc).toBeCloseTo(SHORT_THROW_ARC / 2);
+  });
+});
+
+describe("FrostBakeFx.thrown", () => {
+  const pieces = KRAMPUS_ABILITY_SET.plan.iceShards!.pieces!;
+
+  it("stretches, scales and lobs only the flying pieces of neon's shard, leaving the plan alone", () => {
+    const before = JSON.stringify(pieces);
+    const out = FrostBakeFx.thrown(pieces, { flight: 24, scale: 0.5, arc: 44 })!;
+    expect(JSON.stringify(pieces)).toBe(before);
+    expect(out).toHaveLength(pieces.length);
+    pieces.forEach((piece, index) => {
+      const thrown = out[index]!;
+      if (!piece.fly_to) {
+        expect(thrown).toBe(piece);
+        return;
+      }
+      expect(thrown.life_ms).toBeCloseTo((piece.life_ms ?? 300) * (24 / SHARD_FLIGHT));
+      expect(thrown.arc_px).toBe(Math.max(piece.arc_px ?? 0, 44));
+      const [w] = Array.isArray(piece.size) ? piece.size : [piece.size];
+      const [tw] = Array.isArray(thrown.size) ? thrown.size : [thrown.size];
+      if (typeof w === "number") expect(tw).toBeCloseTo(w * 0.5);
+    });
   });
 });
 
@@ -66,11 +110,17 @@ describe("headPoint and flashShotStart", () => {
   const feet = { x: 100, y: 200 };
   const top = 100; // a body 100 px tall
 
-  it("puts the head high on the body, leaning toward the target", () => {
+  it("puts a walker's head high on the body, leaning toward the target", () => {
     expect(headPoint(feet, top, { x: 300, y: 50 })).toEqual({ x: 135, y: 130 });
     expect(headPoint(feet, top, { x: -300, y: 50 })).toEqual({ x: 65, y: 130 });
     // It leans no further than the target is to the side.
     expect(headPoint(feet, top, { x: 110, y: 40 }).x).toBeCloseTo(110);
+  });
+
+  it("puts Korath's face low at the front of his tall cell", () => {
+    const korath = headPoint(feet, top, { x: 300, y: 50 }, "G4");
+    expect(korath.x).toBeCloseTo(100 + 100 * HEAD_SPOTS.G4!.lead);
+    expect(korath.y).toBeCloseTo(100 + 100 * HEAD_SPOTS.G4!.drop);
   });
 
   it("starts Flash's ball a fifth of the way from the head to the target (Korath.as:111)", () => {

@@ -47,6 +47,7 @@ import { BombFx, type BombArt } from "./bombFx";
 import { bombCandidatesOf, bombHits, type BombCandidate } from "./bombTargets";
 import { BAR_OFFSET, BAR_WIDTH, BuildingBars } from "./buildingBars";
 import {
+  ARC_HEIGHT,
   BUILDING_NUMBER_LIFT,
   CreepFx,
   FLYER_SHOT_LOOKS,
@@ -56,6 +57,7 @@ import {
   flyerShotOf,
   flashShotStart,
   headPoint,
+  throwShape,
   jumpTicks,
   lossOf,
   lungeOffset,
@@ -2945,7 +2947,7 @@ export class AttackBattleLayer {
       casterId: event.creepId,
       targetId: event.creepTargetId,
       level: view.snapshot?.level ?? 0,
-      from: headPoint({ x: view.lastX, y: view.lastY }, view.top, target),
+      from: headPoint({ x: view.lastX, y: view.lastY }, view.top, target, view.monsterId),
       to: target,
       look,
     });
@@ -2960,13 +2962,30 @@ export class AttackBattleLayer {
    * while its art is not in, CreepFx draws `cue.look.placeholder`.
    */
   private paintFlyerShot(cue: FlyerShotCue): void {
-    if (cue.kind === "iceShards" && this.frostBake !== null && !this.frostBake.failed) {
-      // neon's Ice Shards; it lands `lands` after the swing, as the hold does.
-      this.frostBake.shard(cue.tick, cue.casterId, cue.from, cue.targetId, cue.to);
+    if (cue.kind === "iceShards" && this.frostBake?.ready) {
+      // neon's Ice Shards once its atlas is in, landing `lands` after the swing, as the hold does;
+      // shaped by the gap from neon's own head point.
+      this.frostBake.shard(cue.tick, cue.casterId, cue.from, cue.targetId, cue.to, {
+        flight: cue.look.lands,
+        shape: throwShape,
+      });
       return;
     }
+    // At today's reach the flyer hovers just over his head: lobbed, so it is seen to fly.
+    const shape = throwShape(Math.hypot(cue.to.x - cue.from.x, cue.to.y - cue.from.y));
     // Flash's ball appears a fifth of the way from his head (`Korath.as:111`).
-    this.fx.projectile(cue.tick, flashShotStart(cue.from, cue.to), cue.to, -1, true, 0, cue.look.lands, cue.look.placeholder);
+    this.fx.projectile(
+      cue.tick,
+      flashShotStart(cue.from, cue.to),
+      cue.to,
+      -1,
+      true,
+      0,
+      cue.look.lands,
+      cue.look.placeholder,
+      undefined,
+      Math.max(ARC_HEIGHT, shape.arc),
+    );
   }
 
   /**

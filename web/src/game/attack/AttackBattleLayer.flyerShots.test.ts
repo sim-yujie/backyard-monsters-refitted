@@ -6,7 +6,7 @@ import { readYard } from "@/game/yard/yardModel";
 import { AttackBattleLayer, MonsterSheetTextures, type BattleYardHost } from "./AttackBattleLayer";
 import { AttackSession } from "./AttackSession";
 import type { AttackTarget } from "./attackTarget";
-import { PROJECTILE_TICKS } from "./creepFx";
+import { FLYER_SHOT_TICKS } from "./creepFx";
 import { MONSTER_SPRITES } from "./monsterSpriteData";
 import { sheetUrl } from "./monsterSprites";
 
@@ -47,7 +47,7 @@ interface Fighter {
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 /** An attacking champion dropped beside a cage holding `caged`; every event the layer was shown. */
-const fight = async (attacker: Fighter, caged: Fighter) => {
+const fight = async (attacker: Fighter, caged: Fighter, attackerHp?: number, extra: Record<string, unknown> = {}) => {
   const target: AttackTarget = {
     baseid: "3502",
     kind: "wild",
@@ -78,13 +78,17 @@ const fight = async (attacker: Fighter, caged: Fighter) => {
       "1": { id: 1, t: 114, l: 1, X: 0, Y: 0 },
       "2": { id: 2, t: 1, l: 1, X: 150, Y: 150 },
       "3": { id: 3, t: 1, l: 1, X: 300, Y: 300 },
+      ...extra,
     },
     buildinghealthdata: {},
     resources: { r1: 1000, r2: 0, r3: 0, r4: 0 },
     attackid: 77,
     storedata: {},
     defenderforces: { defenderChampions: [{ ...caged, hp: 400_000 }] },
+    ...(attackerHp ? { attackerhealth: { [attacker.t]: attackerHp } } : {}),
   } as unknown as BaseLoadResponse;
+  // The wall clock, moved by hand: the shown clock goes on with it once the attack has ended.
+  let wall = 0;
   session.load(response);
   const layer = new AttackBattleLayer({
     session,
@@ -93,6 +97,7 @@ const fight = async (attacker: Fighter, caged: Fighter) => {
     overlay: new Container(),
     reducedMotion: false,
     textures: new MonsterSheetTextures(blankSheet),
+    now: () => wall,
   });
   const shots = vi.spyOn(layer.creepEffects, "projectile");
   const numbers = vi.spyOn(layer.creepEffects, "number");
@@ -103,6 +108,7 @@ const fight = async (attacker: Fighter, caged: Fighter) => {
   const play = (seconds: number, done: () => boolean): void => {
     for (let frame = 0; frame < seconds * 60; frame += 1) {
       const before = session.battle()?.tick ?? 0;
+      wall += 1000 / 60;
       session.advance(1 / 60);
       layer.update();
       seen.push(...(session.battle()?.recentEvents(before) ?? []));
@@ -119,7 +125,7 @@ const fight = async (attacker: Fighter, caged: Fighter) => {
   };
   const view = (id: number) =>
     (layer as unknown as { views: Map<number, { lungeTick: number }> }).views.get(id);
-  return { session, layer, shots, numbers, play, swingsAt, view };
+  return { session, layer, shots, numbers, play, swingsAt, view, seen };
 };
 
 describe("a champion's shot at a flyer", () => {
@@ -129,19 +135,19 @@ describe("a champion's shot at a flyer", () => {
     const swings = swingsAt("G4");
     expect(swings.length).toBeGreaterThanOrEqual(1);
     const swing = swings[0]!;
-    // The magma placeholder, at a creep (no building), from above his feet, flying PROJECTILE_TICKS.
+    // The magma placeholder, at a creep (no building), lobbed from his head, flying FLYER_SHOT_TICKS.
     const thrown = shots.mock.calls.find((args) => args[0] === swing.tick && args[3] === -1);
     expect(thrown).toBeDefined();
     expect(thrown![7]).toBe("fireball");
-    expect(thrown![6]).toBe(PROJECTILE_TICKS);
+    expect(thrown![6]).toBe(FLYER_SHOT_TICKS);
     // No lunge on that swing.
     expect(view(swing.creepId)?.lungeTick).not.toBe(swing.tick);
     // Fomor's loss shows when the ball lands, not on the swing.
     const fomorNumbers = numbers.mock.calls.filter((args) => args[1] === `creep:${swing.creepTargetId}` && Math.round(args[3]) === Math.round(swing.amount));
     expect(fomorNumbers.length).toBeGreaterThanOrEqual(1);
     // On the first frame at or after the landing (a frame here is 1.33 ticks).
-    expect(fomorNumbers[0]![0]).toBeGreaterThanOrEqual(swing.tick + PROJECTILE_TICKS);
-    expect(fomorNumbers[0]![0]).toBeLessThan(swing.tick + PROJECTILE_TICKS + 2);
+    expect(fomorNumbers[0]![0]).toBeGreaterThanOrEqual(swing.tick + FLYER_SHOT_TICKS);
+    expect(fomorNumbers[0]![0]).toBeLessThan(swing.tick + FLYER_SHOT_TICKS + 2);
     layer.destroy();
   });
 
@@ -181,8 +187,26 @@ describe("a champion's shot at a flyer", () => {
     expect(Boolean(plain) || Boolean(neon)).toBe(true);
     expect(view(swing!.creepId)?.lungeTick).not.toBe(swing!.tick);
     const shown = numbers.mock.calls.find((args) => args[1] === `creep:${swing!.creepTargetId}` && Math.round(args[3]) === Math.round(swing!.amount));
-    expect(shown?.[0]).toBeGreaterThanOrEqual(swing!.tick + 16);
-    expect(shown?.[0]).toBeLessThan(swing!.tick + 16 + 2);
+    expect(shown?.[0]).toBeGreaterThanOrEqual(swing!.tick + FLYER_SHOT_TICKS);
+    expect(shown?.[0]).toBeLessThan(swing!.tick + FLYER_SHOT_TICKS + 2);
+    layer.destroy();
+  });
+
+  it("a killing shot that ends the attack still lands: the flyer falls and nothing stays held", async () => {
+    // A worn-out Fomor at a caged Korath: his second Breath of Fire kills it, and with it the attack ends.
+    // A Town Hall beside the cage, so the yard outlasts the fight.
+    const hall = { "4": { id: 4, t: 14, l: 6, X: 140, Y: -60 } };
+    const { session, layer, play, swingsAt, seen } = await fight({ t: 3, l: 6, pl: 0 }, { t: 4, l: 6, pl: 3 }, 3000, hall);
+    play(60, () => session.ended);
+
+    expect(session.ended).toBe(true);
+    const killing = swingsAt("G4").at(-1);
+    expect(killing).toBeDefined();
+    expect(seen.some((event) => event.kind === "death" && event.creepId === killing!.creepTargetId)).toBe(true);
+    // The battle's clock has stopped; the shown one carries the shot in.
+    play(1, () => false);
+    expect(layer.heldShots).toBe(0);
+    expect(layer.splatCount).toBeGreaterThan(0);
     layer.destroy();
   });
 });
