@@ -29,6 +29,8 @@ export interface BlinkKit extends BurstKit {
  * (`art-samples/labfx/b/C3/`), neon's picks (1 Dec 2026): tear take a (a
  * crisp single-spine zigzag), claw take d (a notched torn crescent), spike
  * take b (a forked Z-dart), knot take a (a hot core with sharp X spikes).
+ * neon's two footage rounds: the X-flash on top of a small, late landing
+ * crescent, everything gone within ~120 ms, the sparks short and tight.
  */
 export const BOLT_B: BlinkKit = {
   floor: { cell: "knot", px: 60 },
@@ -39,23 +41,23 @@ export const BOLT_B: BlinkKit = {
     reach: { tear: 0.916, claw: 1.004, spike: 0.934, knot: 1.184 },
   },
   pieces: [
-    // The launch: a crescent snap 12 px behind the start, horns toward the leap, snapping 1x -> 1.15x (level 2).
-    { moment: "launch", cell: "claw", light: true, tint: "ink", blend: "normal", alpha: 0.9, from: 2, low: false, at: "from", offset: [-12, 0], size: [36, 41], squash: 1.1, delay: 0, life: 80, hold: 0.3, aim: 0, drift: [8, 0] },
-    { moment: "launch", cell: "claw", light: true, tint: "core", blend: "normal", alpha: 1, from: 2, low: false, at: "from", offset: [-12, 0], size: [32, 37], delay: 0, life: 80, hold: 0.3, aim: 0, drift: [8, 0] },
+    // The launch: a small crescent snap 12 px behind the start, horns toward the leap (level 2).
+    { moment: "launch", cell: "claw", light: true, tint: "ink", blend: "normal", alpha: 0.65, from: 2, low: false, at: "from", offset: [-12, 0], size: [22, 25], squash: 1.1, delay: 0, life: 78, hold: 0.3, aim: 0, drift: [8, 0] },
+    { moment: "launch", cell: "claw", light: true, tint: "core", blend: "normal", alpha: 0.65, from: 2, low: false, at: "from", offset: [-12, 0], size: [20, 23], delay: 0, life: 78, hold: 0.3, aim: 0, drift: [8, 0] },
     // The streak, stretched from two hops back to this one, thick enough to read; gone in 80 ms.
-    { moment: "path", cell: "tear", look: "modern", light: true, tint: "main", alpha: 0.5, crowd: 2, thin: 0.3, from: 1, low: false, at: "mid", span: true, minSpan: 44, maxSpan: 70, size: [1.15, 1.15], squash: 1.3, delay: 0, life: 90, hold: 0.3, aim: 0, jitter: 6 },
-    { moment: "path", cell: "tear", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: true, at: "mid", span: true, minSpan: 44, maxSpan: 70, size: [1.2, 1.2], squash: 1.12, delay: 0, life: 80, hold: 0.3, aim: 0, jitter: 6 },
-    { moment: "path", cell: "tear", light: true, tint: "core", blend: "normal", alpha: 1, from: 1, low: true, at: "mid", span: true, minSpan: 40, maxSpan: 66, size: [1.1, 1.1], squash: 0.99, delay: 0, life: 80, hold: 0.3, aim: 0, jitter: 6 },
-    // Forked sparks trailing beside the path, 16 px off it on alternating sides (level 3).
-    { moment: "spark", cell: "spike", light: true, tint: "ink", blend: "normal", alpha: 0.85, from: 3, low: false, at: "hit", offset: [0, 16], size: [38, 38], squash: 1.1, delay: 0, life: 100, hold: 0.3, aim: 155, mirror: true, push: 6 },
-    { moment: "spark", cell: "spike", light: true, tint: "accent", blend: "normal", alpha: 1, from: 3, low: false, at: "hit", offset: [0, 16], size: [35, 35], delay: 0, life: 100, hold: 0.3, aim: 155, mirror: true, push: 6 },
-    // The landing: the X-flash punches first (64 px, 1.08x -> 0.78x), a soft cobalt glow under it (Modern),
-    // then a braking crescent 16 px ahead of it (level 2).
-    { moment: "land", cell: "knot", look: "modern", light: true, tint: "main", alpha: 0.55, crowd: 2, thin: 0.3, from: 1, low: false, at: "hit", size: [102, 80], delay: 0, life: 100, hold: 0.25, turn: 0, jitter: 15 },
-    { moment: "land", cell: "knot", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: true, at: "hit", size: [75, 54], squash: 1.08, delay: 0, life: 120, hold: 0.21, turn: 0, jitter: 15 },
-    { moment: "land", cell: "knot", light: true, tint: "core", blend: "normal", alpha: 1, from: 1, low: true, at: "hit", size: [69, 50], delay: 0, life: 120, hold: 0.21, turn: 0, jitter: 15 },
-    { moment: "land", cell: "claw", light: true, tint: "ink", blend: "normal", alpha: 0.9, from: 2, low: false, at: "hit", offset: [16, 0], size: [44, 50], squash: 1.1, delay: 15, life: 90, hold: 0.3, aim: 180, drift: [8, 0] },
-    { moment: "land", cell: "claw", light: true, tint: "core", blend: "normal", alpha: 1, from: 2, low: false, at: "hit", offset: [16, 0], size: [40, 46], delay: 15, life: 90, hold: 0.3, aim: 180, drift: [8, 0] },
+    { moment: "path", cell: "tear", look: "modern", light: true, tint: "main", alpha: 0.7, crowd: 2, thin: 0.3, from: 1, low: false, at: "mid", span: true, minSpan: 44, maxSpan: 70, size: [1.15, 1.15], squash: 1.3, delay: 0, life: 90, hold: 0.4, aim: 0, jitter: 6 },
+    { moment: "path", cell: "tear", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: true, at: "mid", span: true, minSpan: 44, maxSpan: 70, size: [1.2, 1.2], squash: 1.12, delay: 0, life: 80, hold: 0.44, aim: 0, jitter: 6 },
+    { moment: "path", cell: "tear", light: true, tint: "core", blend: "normal", alpha: 1, from: 1, low: true, at: "mid", span: true, minSpan: 40, maxSpan: 66, size: [1.1, 1.1], squash: 0.99, delay: 0, life: 80, hold: 0.44, aim: 0, jitter: 6 },
+    // Short forked sparks tight beside the path, 8 px off it on alternating sides (level 3).
+    { moment: "spark", cell: "spike", light: true, tint: "ink", blend: "normal", alpha: 0.85, from: 3, low: false, at: "hit", offset: [0, 8], size: [22, 22], squash: 1.1, delay: 0, life: 68, hold: 0.3, aim: 155, mirror: true, push: 4 },
+    { moment: "spark", cell: "spike", light: true, tint: "accent", blend: "normal", alpha: 0.85, from: 3, low: false, at: "hit", offset: [0, 8], size: [20, 20], delay: 0, life: 68, hold: 0.3, aim: 155, mirror: true, push: 4 },
+    // The landing: a soft cobalt glow (Modern), a small braking crescent 16 px ahead 28 ms later (level 2),
+    // and the X-flash on top of all of it (64 px, held 50 ms then snapped off).
+    { moment: "land", cell: "knot", look: "modern", light: true, tint: "main", alpha: 0.45, crowd: 2, thin: 0.3, from: 1, low: false, at: "hit", size: [102, 80], delay: 0, life: 95, hold: 0.35, turn: 0, jitter: 15 },
+    { moment: "land", cell: "claw", light: true, tint: "ink", blend: "normal", alpha: 0.7, from: 2, low: false, at: "hit", offset: [16, 0], size: [27, 31], squash: 1.1, delay: 28, life: 78, hold: 0.3, aim: 180, drift: [8, 0] },
+    { moment: "land", cell: "claw", light: true, tint: "core", blend: "normal", alpha: 0.7, from: 2, low: false, at: "hit", offset: [16, 0], size: [25, 29], delay: 28, life: 78, hold: 0.3, aim: 180, drift: [8, 0] },
+    { moment: "land", cell: "knot", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: true, at: "hit", size: [75, 54], squash: 1.08, delay: 0, life: 120, hold: 0.42, turn: 0, jitter: 15 },
+    { moment: "land", cell: "knot", light: true, tint: "core", blend: "normal", alpha: 1, from: 1, low: true, at: "hit", size: [69, 50], delay: 0, life: 120, hold: 0.42, turn: 0, jitter: 15 },
   ],
   modern: { main: [0xe8eeff, 0x6f8cff], core: [0xe0e7ff, 0x9bb0ff], ink: [0x111659, 0x202a99], accent: [0x4df2ff, 0x00c8ff], hit: 0x6f8cff },
   classic: { main: [0xc4cbe6, 0x6f7bb3], core: [0xcbd2eb, 0xaeb9de], ink: [0x252a5e, 0x363d7a], accent: [0x66b8c7, 0x4d9dad], hit: 0x6f7bb3 },
