@@ -1,6 +1,7 @@
 """Cut an Ice Shards sheet (sol/<job>/sheet.png, painted on magenta) into pieces under pieces/<job>/.
 
-Each row of the sheet is split at the empty columns between its pieces; the names come from the take's layout.
+Each row of the sheet is split at the empty columns between its pieces; the names come from the Glacier Volley's
+layout (the owner's pick, 1 Dec 2026).
   uv run --no-project --with numpy --with pillow --with scipy python -I kit/cut.py <job> [<job> ...]
 """
 import sys, os
@@ -11,14 +12,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from key import key_sheet, cut_box  # noqa: E402
 
 IS = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/'
-# take: rows of (y0, y1, names left to right, keep specks)
-LAYOUT = {
-    'a': [(0, 320, ['cone1', 'cone2'], False), (320, 640, ['cone3', 'cone4'], False),
-          (640, 1024, ['muzzle', 'crescent', 'puff-a', 'puff-b', 'splinters'], True)],
-    'b': [(0, 330, ['harpoon1', 'harpoon2', 'harpoon3'], False),
+# rows of (y0, y1, names left to right, keep specks)
+LAYOUT = [(0, 330, ['harpoon1', 'harpoon2', 'harpoon3'], False),
           (330, 650, ['muzzle1', 'muzzle2', 'muzzle3', 'puff-a', 'puff-b'], True),
-          (650, 1024, ['shatter1', 'shatter2', 'shatter3', 'shatter4', 'chips'], True)],
-}
+          (650, 1024, ['shatter1', 'shatter2', 'shatter3', 'shatter4', 'chips'], True)]
 
 
 def splits(alpha, y0, y1, n):
@@ -35,12 +32,11 @@ def splits(alpha, y0, y1, n):
 
 
 def cut(job):
-    take = 'a' if '-lance' in job else 'b'
     rgba, K = key_sheet(IS + f'sol/{job}/sheet.png')
     alpha = rgba[..., 3].astype(np.float32) / 255
     out = IS + f'pieces/{job}/'
     os.makedirs(out, exist_ok=True)
-    for y0, y1, names, specks in LAYOUT[take]:
+    for y0, y1, names, specks in LAYOUT:
         runs = splits(alpha, y0, y1, len(names))
         if len(runs) != len(names):
             raise SystemExit(f'{job}: row {y0}-{y1} has {len(runs)} pieces, wanted {len(names)}: {runs}')
