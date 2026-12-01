@@ -1,0 +1,7 @@
+# Per-ability cuts and their sol prompts are kept (tools/labfx/build_sheet.py reads cut.json); the paintings are not.
+!b/*/cut.json
+!b/*/*/prompt.txt
+!b/style-ref.png
+# A painting several abilities cut pieces from is kept, so every worktree can cut it.
+!b/shared/*/sheet.png
+!b/shared/*/prompt.txt

@@ -1,0 +1,53 @@
+{
+  "id": "C13",
+  "take": "b",
+  "cells": [
+    {
+      "name": "front",
+      "job": "front-1",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 1,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "fissure",
+      "job": "../shared/shared-fissure",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 1,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "grit",
+      "job": "../shared/shared-needle",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 0,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "clod",
+      "job": {
+        "modern": "clod-m",
+        "classic": "clod-c"
+      },
+      "grid": [
+        2,
+        2
+      ],
+      "index": 0,
+      "kind": "solid",
+      "despill": true
+    }
+  ]
+}

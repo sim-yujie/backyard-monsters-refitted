@@ -1,0 +1,51 @@
+{
+  "id": "C6",
+  "take": "b",
+  "oneLook": true,
+  "cells": [
+    {
+      "name": "quill",
+      "job": "quill-2",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 2,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "fan",
+      "job": "fan-2",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 1,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "barb",
+      "job": "barb",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 2,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "snap",
+      "job": "../shared/shared-star",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 0,
+      "kind": "light",
+      "gamma": 0.6
+    }
+  ]
+}

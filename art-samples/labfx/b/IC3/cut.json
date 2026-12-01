@@ -1,0 +1,11 @@
+{
+  "id": "IC3",
+  "take": "b",
+  "oneLook": true,
+  "cells": [
+    {"name": "slash", "job": "slash", "grid": [2, 2], "index": 1, "kind": "light", "gamma": 0.6},
+    {"name": "blur", "job": "blur", "grid": [2, 2], "index": 1, "kind": "light", "gamma": 0.6},
+    {"name": "glint", "job": "glint", "grid": [2, 2], "index": 0, "kind": "light", "gamma": 0.6},
+    {"name": "needle", "job": "../shared/shared-needle", "grid": [2, 2], "index": 0, "kind": "light", "gamma": 0.6}
+  ]
+}

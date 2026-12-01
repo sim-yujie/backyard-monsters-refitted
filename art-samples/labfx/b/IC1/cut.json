@@ -1,0 +1,51 @@
+{
+  "id": "IC1",
+  "take": "b",
+  "oneLook": true,
+  "cells": [
+    {
+      "name": "flare",
+      "job": "bold",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 0,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "arc",
+      "job": "bold",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 2,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "spark",
+      "job": "light-1",
+      "grid": [
+        4,
+        2
+      ],
+      "index": 2,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "crown",
+      "job": "light-2",
+      "grid": [
+        4,
+        2
+      ],
+      "index": 7,
+      "kind": "light",
+      "gamma": 0.6
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "id": "C2",
+  "take": "b",
+  "cells": [
+    {
+      "name": "crown",
+      "job": "../shared/shared-splat-ring",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 0,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "whip",
+      "job": "light-2",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 0,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "whipL",
+      "job": "light-2-flip",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 1,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "drain",
+      "job": "light-2",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 2,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "needle",
+      "job": "../shared/shared-needle",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 0,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "glob",
+      "job": "glob-light",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 0,
+      "kind": "light",
+      "gamma": 0.6
+    }
+  ],
+  "oneLook": true
+}

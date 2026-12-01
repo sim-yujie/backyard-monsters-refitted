@@ -1,0 +1,9 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 4 separate LIGHT effect pieces for the browser game Backyard Monsters Revamped, in a grid of 2 columns x 2 rows: four different takes on ONE shared piece that several monsters' Lab-ability effects will reuse (the game tints it a different colour for each monster). The background of the WHOLE image is flat PURE BLACK (#000000), no gradient, no stars, no texture. The pieces are painted in bright WHITE and silver-grey only (no colour at all): the game tints them in code and lays each over a dark ink copy of itself, and black means fully see-through. Match the attached reference sheet (style-ref.png): aggressive, sharp, menacing painterly brushwork, torn edges; no smooth geometric shapes, no cartoon icons, no vector outlines. Each piece must read boldly when shrunk to 25-60 px.
+
+The piece: a KINETIC DART / NEEDLE: a razor-tapered splinter of light lying HORIZONTALLY across the cell (about 85% of its width), pointing right, with a solid bright core about one tenth of its length thick at the back, tapering to a needle point, a short torn speed tail behind it.
+
+Four takes: (1) one clean razor splinter with a torn tail; (2) a splinter with two tiny barbs near the back; (3) a slightly curved thorn-like dart; (4) a double splinter (a main dart and a thinner echo just under it).
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.

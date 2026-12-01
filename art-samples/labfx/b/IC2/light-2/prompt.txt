@@ -1,0 +1,11 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 8 separate LIGHT effect pieces for the browser game Backyard Monsters Revamped, in a grid of 4 columns x 2 rows, for the Inferno monster Zagnoid'"'"'s Lab ability "Regeneration" (its slimy body knits itself back together, healing a little every second). The background of the WHOLE image is flat PURE BLACK (#000000), no gradient, no stars, no texture. The pieces are painted in bright WHITE and silver-grey only (no colour at all): the game tints them in code and lays each over a dark ink copy of itself, and black means fully see-through. Match the attached reference sheet: aggressive, sharp, menacing painterly brushwork, torn edges; no smooth geometric rings, no cartoon icons, no vector outlines.
+
+Each column is one piece; row 1 and row 2 are two different takes of it. Menacing and organic, never cute; no hearts, no plus signs, no medical crosses.
+Column 1, a MEND RIBBON: twin strands of living slime twisting upward around each other, lying VERTICALLY, 6-7 px thick at 50 px tall, torn wet edges.
+Column 2, a VITAL GLINT: a sharp painterly 4-point organic glint like a sharp flash on wet ooze, uneven arms, 6 px thick arms at 22 px.
+Column 3, a NECTAR CURL: a small crescent lift-arc curling upward, lying HORIZONTALLY, 5 px thick at 34 px wide, like ooze welling up from the ground.
+Column 4, a VITAL MOTE: a rising droplet of glowing ooze with a torn tail, point UP, lying VERTICALLY, 4 px thick at 18 px tall.
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.

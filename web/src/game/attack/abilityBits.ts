@@ -105,6 +105,10 @@ interface Bit {
   /** A flipbook: these cells over its life (or every `frameTicks` ticks, looping). */
   readonly frames: readonly string[] | null;
   readonly frameTicks: number;
+  /** Circles its point this far out, turning `orbitTurn` radians over its life from `orbitStart`. */
+  readonly orbit: number;
+  readonly orbitStart: number;
+  readonly orbitTurn: number;
 }
 
 /** A piece to throw; everything but its cell and where it starts has a default. */
@@ -136,6 +140,8 @@ export interface AbilityBitSpec {
   readonly add?: boolean;
   /** Laid on the ground, under every creep and building (cracks, splats). */
   readonly ground?: boolean;
+  /** Over the smoke and shots, under the damage numbers (the air when the host has no such layer). */
+  readonly top?: boolean;
   /** Rides along with a moving point: `at` is then an offset from it. */
   readonly follow?: () => Point | null;
   /** Flies to this point over its life (a spit, a blood drop), `arc` px high at its top. */
@@ -145,6 +151,14 @@ export interface AbilityBitSpec {
   readonly frames?: readonly string[];
   /** With `frames`: ticks per frame, looping; 0 or none spreads them over the life once. */
   readonly frameTicks?: number;
+  /**
+   * Circles its point (and what it follows) this many px out, facing along
+   * the circle, turning `orbitTurn` radians over its life from `orbitStart`
+   * (a blade whirling round a creep). Not with `to`.
+   */
+  readonly orbit?: number;
+  readonly orbitStart?: number;
+  readonly orbitTurn?: number;
 }
 
 /** A piece held on a point for this frame only. */
@@ -159,6 +173,7 @@ export interface AbilitySpot {
   readonly squash?: number;
   readonly add?: boolean;
   readonly ground?: boolean;
+  readonly top?: boolean;
 }
 
 export interface AbilityBitLayers {
@@ -166,6 +181,8 @@ export interface AbilityBitLayers {
   readonly air: Container;
   /** On the ground, under them; fetched when first wanted. */
   readonly ground: () => Container;
+  /** Over the smoke, under the damage numbers; fetched when first wanted (pieces go to `air` without it). */
+  readonly top?: () => Container;
 }
 
 export class AbilityBits {
@@ -232,7 +249,7 @@ export class AbilityBits {
     sprite.texture = texture;
     sprite.blendMode = spec.add ? "add" : "normal";
     sprite.visible = false;
-    (spec.ground ? this.layers.ground() : this.layers.air).addChild(sprite);
+    this.layerFor(spec).addChild(sprite);
     this.bits.push({
       sprite,
       born: tick + (spec.delay ?? 0),
@@ -260,6 +277,9 @@ export class AbilityBits {
       arc: spec.arc ?? 0,
       frames: spec.frames && spec.frames.length > 0 ? spec.frames : null,
       frameTicks: spec.frameTicks ?? 0,
+      orbit: spec.orbit ?? 0,
+      orbitStart: spec.orbitStart ?? 0,
+      orbitTurn: spec.orbitTurn ?? 0,
     });
     return true;
   }
@@ -285,7 +305,7 @@ export class AbilityBits {
     sprite.position.set(spec.at.x, spec.at.y);
     sprite.width = spec.size;
     sprite.height = spec.size * (spec.squash ?? 1);
-    (spec.ground ? this.layers.ground() : this.layers.air).addChild(sprite);
+    this.layerFor(spec).addChild(sprite);
     this.drawn.push(sprite);
     return true;
   }
@@ -328,6 +348,11 @@ export class AbilityBits {
     this.pool.length = 0;
     for (const texture of this.cells.values()) texture.destroy(false);
     this.cells.clear();
+  }
+
+  private layerFor(spec: { readonly ground?: boolean; readonly top?: boolean }): Container {
+    if (spec.top && this.layers.top) return this.layers.top();
+    return spec.ground ? this.layers.ground() : this.layers.air;
   }
 
   private cell(cell: string): Texture | null {
@@ -373,6 +398,12 @@ export class AbilityBits {
       x = path.x;
       y = path.y - path.z;
       sprite.rotation = bit.rotation + bit.spin * age;
+      if (bit.orbit !== 0) {
+        const turn = bit.orbitStart + bit.orbitTurn * (bit.easeOut ? 1 - (1 - t) * (1 - t) : t);
+        x += Math.cos(turn) * bit.orbit;
+        y += Math.sin(turn) * bit.orbit;
+        sprite.rotation += turn;
+      }
     }
     const follow = bit.follow?.();
     if (bit.follow && !follow) {

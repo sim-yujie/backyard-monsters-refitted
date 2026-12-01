@@ -1,0 +1,12 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 4 separate LIGHT effect pieces for the browser game Backyard Monsters Revamped, in a grid of 2 columns x 2 rows: four different takes on ONE piece, a WHIP LASH for the monster Fink (a fast clawed critter whose Lab ability lashes out at extra targets around it). The background of the WHOLE image is flat PURE BLACK (#000000), no gradient, no stars, no texture. The pieces are painted in bright WHITE and silver-grey only (no colour at all): the game tints them in code and lays each over a dark ink copy of itself, and black means fully see-through. Match the attached reference sheet (b-light-sheet.png): the same aggressive, sharp, menacing painterly brushwork, torn edges, no smooth geometric lines, no vector outlines, no cartoon icons.
+
+Every lash lies HORIZONTALLY across its cell (left end to right end, using about 90% of the cell width), because the game stretches it from Fink to its target. It must read as a BOLD whip even when shrunk to 50-60 px long and 10 px tall: the attached reference whip (the first piece on the reference sheet) is far too thin, a hairline thread; these must be 2 to 3 times THICKER in the spine, with a solid bright core.
+
+1. A barbed CHITIN WHIP TAIL: a chain of 6 to 8 overlapping sharp segments like a scorpion tail lashing, thick at the left, tapering to a hooked stinger at the right.
+2. A whip of torn wind and light with a thick bright core and serrated, saw-tooth edges along its whole length, the tip a hooked claw.
+3. A thick S-curved lash wrapped in sharp spiral thorns, like barbed wire made of light, tip curling into a hook.
+4. A thick, slightly arched lash with three backward hooked claws near the tip and a burst of needle sparks shed from its middle.
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.

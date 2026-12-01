@@ -1,0 +1,62 @@
+{
+  "id": "C5",
+  "take": "b",
+  "oneLook": true,
+  "cells": [
+    {
+      "name": "rim",
+      "job": "../shared/shared-shock-arc",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 0,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "rim2",
+      "job": "../shared/shared-shock-arc",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 1,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "ray",
+      "job": "light-1",
+      "grid": [
+        3,
+        2
+      ],
+      "index": 0,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "star",
+      "job": "light-1",
+      "grid": [
+        3,
+        2
+      ],
+      "index": 1,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "scorch",
+      "job": "light-1",
+      "grid": [
+        3,
+        2
+      ],
+      "index": 2,
+      "kind": "light",
+      "gamma": 0.6
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 4 separate LIGHT effect pieces for the browser game Backyard Monsters Revamped, in a grid of 2 columns x 2 rows: four different takes on ONE piece, a PHASE-TEAR: the torn lightning streak stretched from one hop to the next, for Bolt (a fast electric blue critter)'s Lab ability "Teleportation" (it blinks across the yard in a few quick hops, untouchable). The background of the WHOLE image is flat PURE BLACK (#000000), no gradient, no stars, no texture. The pieces are painted in bright WHITE and silver-grey only (no colour at all): the game tints them in code and lays each over a dark ink copy of itself, and black means fully see-through. Match the attached reference sheet (style-ref.png): aggressive, sharp, menacing painterly brushwork, torn edges; no smooth geometric rings, no cartoon icons, no vector outlines. The attached monster portrait is only for mood; do not paint the monster.
+
+Every tear lies HORIZONTALLY across its cell (left end to right end, about 95% of the cell width), because the game stretches it between two points. It is a jagged LIGHTNING-SLASH RIBBON: a zigzag bolt of light with a thick bright spine, torn crackling edges and a few tiny forks. It must read boldly when shrunk to 50 px long: 6 to 8 px thick at that size, never a hairline.
+
+Four takes: (1) a sharp zigzag bolt; (2) a bolt that is thicker in the middle and frays at both ends; (3) a bolt with two thin side forks; (4) a ribbon-like torn slash with small electric kinks along it.
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.

@@ -186,3 +186,54 @@ describe("whose side the player watching is on", () => {
     expect(viewerSideOf({ watch: {} as never })).toBe("attacker");
   });
 });
+
+describe("a ranked Malphus's dodge over a real fight (owner, 1 Dec 2026)", () => {
+  for (const classic of [false, true]) {
+    it(`${classic ? "Classic" : "Modern"}: shows a plain red 0 over the Malphus, never the word "Dodge"`, async () => {
+      const malphus: AttackTarget = { ...target, roster: { ...target.roster, monsters: { IC3: 6 }, ranks: { IC3: 3 } } };
+      const session = new AttackSession({ target: malphus, seed: 3 });
+      session.load(yardOf());
+      const layer = new AttackBattleLayer({
+        session,
+        yard: readYard(yardOf()),
+        host: hostOf(),
+        overlay: new Container(),
+        reducedMotion: false,
+        juice: classic ? "off" : "full",
+        classic,
+        effectsQuality: "full",
+        labFx: null,
+        textures: new MonsterSheetTextures(blankSheet),
+        shotSheet: () => Promise.resolve(new Texture({ source: new TextureSource({ width: 768, height: 1728 }) })),
+      });
+      const fx = layer.creepEffects;
+      const zeros: { key: string; text: string | undefined; colour: number | undefined }[] = [];
+      const words: string[] = [];
+      const zero = fx.zero.bind(fx);
+      vi.spyOn(fx, "zero").mockImplementation((tick, key, follow, at, kind) => {
+        zero(tick, key, follow, at, kind);
+        const parts = fx.partsFor(key);
+        zeros.push({ key, text: parts[parts.length - 1]?.text, colour: parts[parts.length - 1]?.colour });
+      });
+      const word = fx.word.bind(fx);
+      vi.spyOn(fx, "word").mockImplementation((tick, key, follow, text, at) => {
+        words.push(text);
+        word(tick, key, follow, text, at);
+      });
+      session.appendFling({ x: 150, y: 150, monsters: { IC3: 6 } });
+      await flush();
+      for (let frame = 0; frame < 60 * 12; frame += 1) {
+        session.advance(1 / 60);
+        layer.update();
+      }
+      layer.destroy();
+      expect(zeros.length).toBeGreaterThan(0);
+      for (const shown of zeros) {
+        if (shown.text !== undefined) expect(shown.text).toBe("0");
+        if (shown.colour !== undefined) expect(shown.colour).toBe(LABEL_COLOUR);
+      }
+      expect(zeros.some((shown) => shown.text === "0")).toBe(true);
+      expect(words).not.toContain("Dodge");
+    });
+  }
+});

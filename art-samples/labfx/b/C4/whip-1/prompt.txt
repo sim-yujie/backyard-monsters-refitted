@@ -1,0 +1,12 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 4 separate LIGHT effect pieces for the browser game Backyard Monsters Revamped, in a grid of 2 columns x 2 rows: four different takes on ONE piece, a WHIP LASH for the monster Fink (a fast clawed critter whose Lab ability lashes out at extra targets around it). The background of the WHOLE image is flat PURE BLACK (#000000), no gradient, no stars, no texture. The pieces are painted in bright WHITE and silver-grey only (no colour at all): the game tints them in code and lays each over a dark ink copy of itself, and black means fully see-through. Match the attached reference sheet (b-light-sheet.png): the same aggressive, sharp, menacing painterly brushwork, torn edges, no smooth geometric lines, no vector outlines, no cartoon icons.
+
+Every lash lies HORIZONTALLY across its cell (left end to right end, using about 90% of the cell width), because the game stretches it from Fink to its target. It must read as a BOLD whip even when shrunk to 50-60 px long and 10 px tall: the attached reference whip (the first piece on the reference sheet) is far too thin, a hairline thread; these must be 2 to 3 times THICKER in the spine, with a solid bright core.
+
+1. An S-curved tapered barbed LASH: thick bright spine in the middle, tapering to a razor point at the right end and a frayed grip at the left, 4 to 5 chunky backward-HOOKED barbs along its edges.
+2. The same S-curved lash caught mid-CRACK: the right end snaps into a small torn burst of light, the spine thick and bright, 4 hooked barbs.
+3. A shallow C-curved lash, thick and heavy like a rope of light, with 5 jagged hooked barbs alternating on both edges and a needle-sharp tip.
+4. A straighter, almost flat lash with a slight wave, very thick spine, 4 large hooked thorn barbs, ragged speed streaks trailing off its top edge.
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.
