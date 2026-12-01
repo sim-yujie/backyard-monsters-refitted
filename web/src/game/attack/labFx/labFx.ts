@@ -72,6 +72,8 @@ export interface LabFxOptions {
   /** Over the creeps, and on the ground under them. */
   readonly air: Container;
   readonly ground: () => Container;
+  /** Over the smoke, under the damage numbers (`top` pieces); the air when absent. */
+  readonly top?: () => Container;
   readonly host: LabFxHost;
   readonly load?: (url: string) => Promise<Texture>;
   readonly now?: () => number;
@@ -100,6 +102,7 @@ export class LabFx {
   /** Flat pieces go in containers squashed 2:1, so a turning piece lies on the ground. */
   private readonly flatAir = new Container();
   private flatGround: Container | null = null;
+  private flatTop: Container | null = null;
   private pending: Pending | null = null;
   /** This tick's hurts since the last splash: a defender's splash follows its hurts with no hit before them. */
   private tickHurts: { tick: number; list: LabFxHurt[] } = { tick: -1, list: [] };
@@ -144,8 +147,15 @@ export class LabFx {
         throw caught;
       });
     const { classic, low } = this.options;
-    const upright = new AbilityBits({ air: this.options.air, ground: this.options.ground }, classic, low, load, atlas);
-    const flat = new AbilityBits({ air: this.flatAir, ground: () => this.groundFlat() }, classic, low, load, atlas);
+    const top = this.options.top;
+    const upright = new AbilityBits({ air: this.options.air, ground: this.options.ground, ...(top ? { top } : {}) }, classic, low, load, atlas);
+    const flat = new AbilityBits(
+      { air: this.flatAir, ground: () => this.groundFlat(), ...(top ? { top: () => this.topFlat(top) } : {}) },
+      classic,
+      low,
+      load,
+      atlas,
+    );
     const context: LabFxContext = {
       take: this.take,
       classic,
@@ -259,6 +269,9 @@ export class LabFx {
     this.flatGround?.parent?.removeChild(this.flatGround);
     this.flatGround?.destroy();
     this.flatGround = null;
+    this.flatTop?.parent?.removeChild(this.flatTop);
+    this.flatTop?.destroy();
+    this.flatTop = null;
   }
 
   /** Its sheet is in and none failed: it may draw. */
@@ -327,5 +340,16 @@ export class LabFx {
     const ground = this.options.ground();
     if (this.flatGround.parent !== ground) ground.addChild(this.flatGround);
     return this.flatGround;
+  }
+
+  private topFlat(layer: () => Container): Container {
+    if (!this.flatTop) {
+      this.flatTop = new Container();
+      this.flatTop.eventMode = "none";
+      this.flatTop.scale.set(1, GROUND_SQUASH);
+    }
+    const top = layer();
+    if (this.flatTop.parent !== top) top.addChild(this.flatTop);
+    return this.flatTop;
   }
 }

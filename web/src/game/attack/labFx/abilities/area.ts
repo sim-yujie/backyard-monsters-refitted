@@ -58,6 +58,8 @@ export interface AreaPiece extends LabFxPaint {
   readonly thin?: number;
   /** Under the creeps and buildings (flat pieces and bursts). */
   readonly ground?: boolean;
+  /** Over the walls, death splats and smoke, under the damage numbers. */
+  readonly top?: boolean;
   /** Copies (spread round the circle; a `crack` or `fling` aims the first ones at struck targets). */
   readonly copies?: number;
   /** Copies kept on low effects and in a crowd (1 when absent; one each from six neighbours). */
@@ -339,6 +341,7 @@ export const planArea = (kit: AreaKit, plan: AreaPlan): AreaSpecs => {
           rotation: turn,
           easeOut: true,
           ...(piece.ground ? { ground: true } : {}),
+          ...(piece.top ? { top: true } : {}),
         });
       } else if (piece.plane === "pool") {
         // How far it reaches from its middle, turned any way: its outline's farthest point when measured.
@@ -354,6 +357,7 @@ export const planArea = (kit: AreaKit, plan: AreaPlan): AreaSpecs => {
           spin: piece.spin ? radians(piece.spin) / life : 0,
           easeOut: true,
           ...(piece.ground ? { ground: true } : {}),
+          ...(piece.top ? { top: true } : {}),
         });
       } else if (piece.plane === "crack") {
         const { left, right } = spanOf(hull);
@@ -383,6 +387,7 @@ export const planArea = (kit: AreaKit, plan: AreaPlan): AreaSpecs => {
           rotation: angle,
           easeOut: false,
           ...(piece.ground ? { ground: true } : {}),
+          ...(piece.top ? { top: true } : {}),
         });
       } else if (piece.plane === "burst") {
         // Sized by the reach (a quake's split as wide as its true reach), or in px grown with the level.
@@ -393,6 +398,7 @@ export const planArea = (kit: AreaKit, plan: AreaPlan): AreaSpecs => {
           size0: piece.size[0] * unit,
           size1: piece.size[1] * unit,
           ...(piece.ground ? { ground: true } : {}),
+          ...(piece.top ? { top: true } : {}),
           rotation: wander,
           spin: piece.spin ? radians(piece.spin) / life : 0,
           easeOut: true,

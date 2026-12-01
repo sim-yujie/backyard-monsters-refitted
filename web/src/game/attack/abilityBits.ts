@@ -140,6 +140,8 @@ export interface AbilityBitSpec {
   readonly add?: boolean;
   /** Laid on the ground, under every creep and building (cracks, splats). */
   readonly ground?: boolean;
+  /** Over the smoke and shots, under the damage numbers (the air when the host has no such layer). */
+  readonly top?: boolean;
   /** Rides along with a moving point: `at` is then an offset from it. */
   readonly follow?: () => Point | null;
   /** Flies to this point over its life (a spit, a blood drop), `arc` px high at its top. */
@@ -171,6 +173,7 @@ export interface AbilitySpot {
   readonly squash?: number;
   readonly add?: boolean;
   readonly ground?: boolean;
+  readonly top?: boolean;
 }
 
 export interface AbilityBitLayers {
@@ -178,6 +181,8 @@ export interface AbilityBitLayers {
   readonly air: Container;
   /** On the ground, under them; fetched when first wanted. */
   readonly ground: () => Container;
+  /** Over the smoke, under the damage numbers; fetched when first wanted (pieces go to `air` without it). */
+  readonly top?: () => Container;
 }
 
 export class AbilityBits {
@@ -244,7 +249,7 @@ export class AbilityBits {
     sprite.texture = texture;
     sprite.blendMode = spec.add ? "add" : "normal";
     sprite.visible = false;
-    (spec.ground ? this.layers.ground() : this.layers.air).addChild(sprite);
+    this.layerFor(spec).addChild(sprite);
     this.bits.push({
       sprite,
       born: tick + (spec.delay ?? 0),
@@ -300,7 +305,7 @@ export class AbilityBits {
     sprite.position.set(spec.at.x, spec.at.y);
     sprite.width = spec.size;
     sprite.height = spec.size * (spec.squash ?? 1);
-    (spec.ground ? this.layers.ground() : this.layers.air).addChild(sprite);
+    this.layerFor(spec).addChild(sprite);
     this.drawn.push(sprite);
     return true;
   }
@@ -343,6 +348,11 @@ export class AbilityBits {
     this.pool.length = 0;
     for (const texture of this.cells.values()) texture.destroy(false);
     this.cells.clear();
+  }
+
+  private layerFor(spec: { readonly ground?: boolean; readonly top?: boolean }): Container {
+    if (spec.top && this.layers.top) return this.layers.top();
+    return spec.ground ? this.layers.ground() : this.layers.air;
   }
 
   private cell(cell: string): Texture | null {

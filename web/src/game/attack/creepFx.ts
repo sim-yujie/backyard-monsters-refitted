@@ -495,6 +495,8 @@ export class CreepFx {
   private readonly rockets = new Container();
   private readonly smoke = new Container();
   private readonly labels = new Container();
+  /** Effects that must read over the smoke but stay under the numbers (Project X's acid ring); made when first asked. */
+  private overSmokeLayer: Container | null = null;
 
   private readonly projectiles: Projectile[] = [];
   private readonly rocketSprites: Sprite[] = [];
@@ -525,6 +527,16 @@ export class CreepFx {
       layer.eventMode = "none";
     }
     this.root.addChild(this.fire, this.rockets, this.smoke, this.labels);
+  }
+
+  /** A layer over the projectiles and smoke, under the damage numbers. */
+  overSmoke(): Container {
+    if (!this.overSmokeLayer) {
+      this.overSmokeLayer = new Container();
+      this.overSmokeLayer.eventMode = "none";
+      this.root.addChildAt(this.overSmokeLayer, this.root.getChildIndex(this.labels));
+    }
+    return this.overSmokeLayer;
   }
 
   /* ── Adding ─────────────────────────────────────────────────────────── */

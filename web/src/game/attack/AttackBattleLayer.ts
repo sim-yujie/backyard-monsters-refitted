@@ -1140,6 +1140,7 @@ export class AttackBattleLayer {
           flashes: this.juice === "full",
           air: this.abilityAir,
           ground: () => this.debrisLayer(),
+          top: () => this.fx.overSmoke(),
           host: {
             creepAt: (id) => {
               const view = this.views.get(id);
