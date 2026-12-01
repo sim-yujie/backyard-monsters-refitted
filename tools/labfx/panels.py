@@ -2,7 +2,7 @@
 
     python3 -I tools/labfx/panels.py <out.mp4> "<title>" <run>=<label> <run>=<label> [<run>=<label>] [--secs 5]
         [--box W,H] [--full]
-    python3 -I tools/labfx/panels.py --tile <clip.mp4> <out.png> [--fps 3] [--frames 12]
+    python3 -I tools/labfx/panels.py --tile <clip.mp4> <out.png> [--fps 3] [--frames 12] [--across 2] [--scale 0.5]
 
 <run> is a film.mjs --out name in $LABFX_SHOTS/raw (its .webm and .json). Every panel is cropped to the same
 window round the filmed monsters (the median of their screen points over all the runs), or the whole screen
@@ -80,9 +80,10 @@ def panels(out, title, pairs, secs, box, full):
     print(out, {"window": (w, h, x, y)})
 
 
-def tile(clip, out, fps, frames):
+def tile(clip, out, fps, frames, across, scale):
     subprocess.run(
-        ["ffmpeg", "-y", "-loglevel", "error", "-i", clip, "-vf", f"fps={fps},scale=iw/2:-1,tile=2x{(frames + 1) // 2}",
+        ["ffmpeg", "-y", "-loglevel", "error", "-i", clip, "-vf",
+         f"fps={fps},scale=iw*{scale}:-1,tile={across}x{(frames + across - 1) // across}",
          "-frames:v", "1", out],
         check=True,
     )
@@ -93,8 +94,10 @@ if __name__ == "__main__":
     if "--tile" in sys.argv:
         fps = opt("--fps", "3")
         frames = int(opt("--frames", "12"))
+        across = int(opt("--across", "2"))
+        scale = float(opt("--scale", "0.5"))
         sys.argv.remove("--tile")
-        tile(sys.argv[1], sys.argv[2], fps, frames)
+        tile(sys.argv[1], sys.argv[2], fps, frames, across, scale)
     else:
         secs = float(opt("--secs", "5"))
         box = opt("--box")

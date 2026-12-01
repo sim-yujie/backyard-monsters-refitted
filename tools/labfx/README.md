@@ -90,7 +90,7 @@ Everything lands in `$LABFX_SHOTS/raw/<out>`:
 - **On-death moves** (Octo-ooze, Project X, Slimeattikus). These need the monster to die. Drop it by the bunkers with `--at -480,40` (the Pokeys come out and kill it) and film for `--secs 10`.
 - **Statuses on towers** (Octo-ooze's weaken, Ichi's thorns). Drop the monster where a tower shoots it.
 - **Defender-side abilities** (a defending Fink, for example). These need the monster in the target's bunkers. Edit the bunker's `m` in `rig.sh yard` (for example `{"C4":4}`) and the target's academy rank (`academy` is copied from yardtester, so `setrank.sh` before `rig.sh yard` sets both).
-- **Inferno monsters** (IC1 to IC8). `setrank.sh` puts them in yardtester's surface army the same way. If the attack refuses them (`exceeds the 0 left` in the error), the surface attack does not take Inferno monsters from that save. Film them from a Descent attack instead, and say so.
+- **Inferno monsters** (IC1 to IC8). These film the same way. `setrank.sh` puts them in yardtester's army, and the surface attack takes them: 8 rank-3 Sabnox were flung and fought on 1 Dec.
 
 ### The standard set for one ability
 

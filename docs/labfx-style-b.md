@@ -166,6 +166,8 @@ Keep each piece fully inside its own cell, centred, with clear empty space aroun
   - Say how a piece lies (horizontal for anything stretched between two points).
   - Say how thick it must be at game size. The first whip was a hairline that vanished at 100% zoom.
   - Ask for no colour in light pieces.
+  - A piece stretched between two points needs a floor on its drawn length (`minSpan`, 56 px for Fink's whip), or close targets shrink it into the impact burst.
+  - Hold a stroke at full strength, then fade it fast (Fink's whip: 145 ms full, then gone in 85 ms). A long half-strength fade reads as a muddy smear.
 - **Cutting the sheet:**
   - `art-samples/labfx/b/<id>/cut.json` says which painting cell becomes which game cell.
   - `python3 -I tools/labfx/build_sheet.py art-samples/labfx/b/<id>/cut.json --preview /tmp/x.png` writes `server/public/assets/fx/labfx/b/<id>.webp` and prints the `sheet` block (cells, columns, reach) to paste into the ability's kit.
