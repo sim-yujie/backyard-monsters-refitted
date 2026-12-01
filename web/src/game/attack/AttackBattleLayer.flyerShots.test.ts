@@ -137,11 +137,12 @@ describe("a champion's shot at a flyer", () => {
     const swings = swingsAt("G4");
     expect(swings.length).toBeGreaterThanOrEqual(1);
     const swing = swings[0]!;
-    // The magma placeholder, at a creep (no building), lobbed from his head, flying FLYER_SHOT_TICKS.
+    // The magma placeholder, at a creep (no building), straight from his head (no arc), flying FLYER_SHOT_TICKS.
     const thrown = shots.mock.calls.find((args) => args[0] === swing.tick && args[3] === -1);
     expect(thrown).toBeDefined();
     expect(thrown![7]).toBe("fireball");
     expect(thrown![6]).toBe(FLYER_SHOT_TICKS);
+    expect(thrown![9]).toBe(0);
     // No lunge on that swing.
     expect(view(swing.creepId)?.lungeTick).not.toBe(swing.tick);
     // Fomor's loss shows when the ball lands, not on the swing.

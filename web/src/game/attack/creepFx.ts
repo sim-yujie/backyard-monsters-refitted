@@ -413,7 +413,7 @@ export interface FlyerShotLook {
 
 /**
  * Ticks a flyer shot is in the air: 300 ms at 1x, half as long again as a
- * monster's shot ({@link PROJECTILE_TICKS}), so a short lob is seen to fly.
+ * monster's shot ({@link PROJECTILE_TICKS}), so a short throw is seen to fly.
  */
 export const FLYER_SHOT_TICKS = 24;
 
@@ -431,26 +431,25 @@ export const FLYER_SHOT_LOOKS: Readonly<Record<FlyerShotKind, FlyerShotLook>> = 
  */
 export const BREATH_JET_LOOK: FlyerShotLook = { form: "jet", lands: 10, lasts: 32, placeholder: "fireball" };
 
-/** World px from head to flyer at which a flyer shot is thrown as drawn: full size, its own arc. */
+/** World px from head to flyer at which a flyer shot is thrown at full size. */
 export const FULL_THROW_GAP = 120;
-/** World px from head to flyer at and under which it is thrown smallest and lobbed highest. */
+/** World px from head to flyer at and under which it is thrown smallest. */
 export const SHORT_THROW_GAP = 30;
-/** At the shortest gaps: drawn at this share of its size... */
+/** At the shortest gaps it is drawn at this share of its size. */
 export const SHORT_THROW_SCALE = 0.5;
-/** ...and lobbed this many world px above the line. */
-export const SHORT_THROW_ARC = 44;
 
 /**
  * How a flyer shot is thrown across `gap` world px from the champion's head
- * to the flyer. At today's reach (65) the flyer hovers over him and the gap
- * is 20 to 30 px (measured, 1 Dec 2026), less than neon's 48 to 56 px ice
- * spear, so a shot drawn straight at full size never leaves him: it is
- * drawn smaller and lobbed over the gap, so it is seen to leave and land.
- * The longer the gap, the closer to the shot as drawn.
+ * to the flyer: always straight, from his head to the flyer, no arc (owner,
+ * 1 Dec 2026: "direct rather than in an arc shape"). At today's reach (65)
+ * the flyer hovers over him and the gap is 20 to 30 px (measured, 1 Dec
+ * 2026), less than neon's 48 to 56 px ice spear, so the shot is drawn
+ * smaller there and is seen to leave and land; the longer the gap, the
+ * closer to full size.
  */
 export const throwShape = (gap: number): { readonly scale: number; readonly arc: number } => {
   const t = Math.max(0, Math.min(1, (gap - SHORT_THROW_GAP) / (FULL_THROW_GAP - SHORT_THROW_GAP)));
-  return { scale: SHORT_THROW_SCALE + (1 - SHORT_THROW_SCALE) * t, arc: SHORT_THROW_ARC * (1 - t) };
+  return { scale: SHORT_THROW_SCALE + (1 - SHORT_THROW_SCALE) * t, arc: 0 };
 };
 
 /** One flyer shot, as the hook gets it. */
@@ -600,7 +599,7 @@ interface Projectile {
   /** Ticks it is in the air. */
   readonly flight: number;
   readonly style: ProjectileStyle;
-  /** World px it rises at its middle; {@link ARC_HEIGHT} when left out (a flyer shot lobs higher). */
+  /** World px it rises at its middle; {@link ARC_HEIGHT} when left out (0 for a flyer shot, thrown straight). */
   readonly arc?: number;
   landed: boolean;
 }

@@ -357,9 +357,10 @@ export class FrostBakeFx {
    * Krampus threw an ice shard at a flyer (`target` its creep id, -1 for none).
    * `throwing` stretches the flying pieces' flight to `flight` ticks, and
    * `shape` (the battle layer's `throwShape`), told the px from his head to
-   * the flyer, scales them and lobs them at least that high over the line:
-   * at today's reach the flyer hovers right over him, closer than the spear
-   * is long. The plan's pieces are not changed.
+   * the flyer, scales them and sets how high they rise over the line (0:
+   * straight from his head to the flyer, owner 1 Dec 2026); at today's reach
+   * the flyer hovers right over him, closer than the spear is long. The
+   * plan's pieces are not changed.
    */
   shard(
     tick: number,
@@ -419,7 +420,7 @@ export class FrostBakeFx {
     }
   }
 
-  /** The flying pieces of a plan thrown over `flight` ticks, scaled and lobbed; the rest as they are. */
+  /** The flying pieces of a plan thrown over `flight` ticks, scaled, rising `arc` px (neon's own rise replaced); the rest as they are. */
   static thrown(
     pieces: readonly PlanPiece[] | undefined,
     throwing: { readonly flight: number; readonly scale: number; readonly arc: number },
@@ -432,7 +433,7 @@ export class FrostBakeFx {
       const out: PlanPiece = {
         ...piece,
         life_ms: (piece.life_ms ?? 300) * stretch,
-        arc_px: Math.max(piece.arc_px ?? 0, throwing.arc),
+        arc_px: throwing.arc,
       };
       const size = piece.size;
       return {
