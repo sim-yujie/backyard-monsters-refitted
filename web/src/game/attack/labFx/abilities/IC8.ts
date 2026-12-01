@@ -14,6 +14,9 @@ import { playArea, type AreaKit } from "./area";
  * towering eruption crown over its feet. Over before its next blow. Today's
  * yellow rings go.
  *
+ * After the lead's round (1 Dec, owner rule: effects follow the real reach):
+ * the rupture's widest frame and the arcs' pale stroke out to the true edge.
+ *
  * Kept apart from Wormzer (C13), which often fights beside it: molten brass
  * and amber over near-black umber, not clay and plum; a flipbook split and
  * broken arcs (shared arc take d), not one ring; slag, not earth.
@@ -34,11 +37,13 @@ export const KING_WORMZER_B: AreaKit = {
   },
   pieces: [
     // The magma rupture at its feet, on the ground, nearly as wide as the true reach: crack, split, eruption, collapse.
-    { cell: "rupture1", frames: ["rupture1", "rupture2", "rupture3", "rupture4"], light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: true, plane: "burst", ground: true, ofReach: true, size: [0.88, 0.95], squash: 1.14, z: 2, delay: 0, life: 380, hold: 0.7 },
-    { cell: "rupture1", frames: ["rupture1", "rupture2", "rupture3", "rupture4"], light: true, tint: "main", blend: "normal", alpha: 0.88, from: 1, low: true, plane: "burst", ground: true, ofReach: true, size: [0.8, 0.86], z: 2, delay: 0, life: 380, hold: 0.7 },
-    // Two broken quake-arcs, opposite each other on one outer band, out to the true edge.
-    { cell: "arc", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: true, plane: "ring", copies: 2, scale: 1.12, squash: 1.14, size: [1, 1], radial: [0.7, 1], delay: 0, life: 320, hold: 0.6 },
-    { cell: "arc", light: true, tint: "core", blend: "normal", alpha: 0.92, from: 1, low: true, plane: "ring", copies: 2, size: [1, 1], radial: [0.7, 1], delay: 0, life: 320, hold: 0.6 },
+    // Its widest frame's farthest paint on the true edge (`checkInsideReach` keeps it there, not past).
+    { cell: "rupture1", frames: ["rupture1", "rupture2", "rupture3", "rupture4"], light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: true, plane: "burst", ground: true, ofReach: true, size: [0.97, 1.04], squash: 1.14, z: 2, delay: 0, life: 380, hold: 0.7 },
+    { cell: "rupture1", frames: ["rupture1", "rupture2", "rupture3", "rupture4"], light: true, tint: "main", blend: "normal", alpha: 0.92, from: 1, low: true, plane: "burst", ground: true, ofReach: true, size: [0.91, 0.98], z: 2, delay: 0, life: 380, hold: 0.7 },
+    // Two broken quake-arcs, opposite each other on one outer band, born near the true edge and held there: a thin
+    // ink (6% over), so the pale stroke itself, not only its ink, reaches the edge.
+    { cell: "arc", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: true, plane: "ring", copies: 2, scale: 1.06, squash: 1.1, size: [1, 1], radial: [0.88, 1], delay: 0, life: 320, hold: 0.75 },
+    { cell: "arc", light: true, tint: "core", blend: "normal", alpha: 0.95, from: 1, low: true, plane: "ring", copies: 2, size: [1, 1], radial: [0.88, 1], delay: 0, life: 320, hold: 0.75 },
     // Slag thrown out (level 2, two chunks), the eruption crown towering over its feet (level 3).
     { cell: "slag", light: false, tint: "solid", from: 2, low: false, plane: "toss", copies: 2, size: [16, 16], radial: [0, 0.85], z: 32, delay: 30, life: 340, hold: 0.7, spin: 300 },
     { cell: "crown", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 3, low: false, plane: "burst", size: [84, 98], squash: 1.08, z: 40, delay: 10, life: 360, hold: 0.5 },
