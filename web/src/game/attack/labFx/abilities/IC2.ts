@@ -1,7 +1,7 @@
 import { TICKS_PER_SECOND, ZAGNOID_ID } from "@/game/combat/rules";
 import type { Point } from "@/game/yard/YardGrid";
 import { TPS, defineLabFx, type LabFxContext, type LabFxPlayer } from "../kit";
-import { FirstSeen, Recent, Throttle, momentLength, planBurst, playBurst, stagger, type BurstKit } from "./lastingKit";
+import { FirstSeen, zoomOf, Recent, Throttle, momentLength, planBurst, playBurst, stagger, type BurstKit } from "./lastingKit";
 
 /**
  * IC2 Zagnoid, "Regeneration": once a second a ranked Zagnoid heals 1, 1.5
@@ -35,8 +35,8 @@ export const ZAGNOID_B: RegenKit = {
   },
   pieces: [
     // A pulse while it heals: the ribbon knitting up, a glint beside it (level 2).
-    { moment: "pulse", cell: "ribbon", light: true, tint: "ink", blend: "normal", alpha: 0.9, from: 1, low: true, place: "up", size: [44, 48], squash: 1.12, z: 22, rise: 18, delay: 0, life: 340, fadeIn: 50, hold: 0.5 },
-    { moment: "pulse", cell: "ribbon", light: true, tint: "core", blend: "normal", alpha: 0.9, from: 1, low: true, place: "up", size: [38, 42], z: 22, rise: 18, delay: 0, life: 340, fadeIn: 50, hold: 0.5 },
+    { moment: "pulse", cell: "ribbon", light: true, tint: "ink", blend: "normal", alpha: 0.9, from: 1, low: true, place: "up", size: [44, 48], floor: 68, squash: 1.12, z: 22, rise: 18, delay: 0, life: 340, fadeIn: 50, hold: 0.5 },
+    { moment: "pulse", cell: "ribbon", light: true, tint: "core", blend: "normal", alpha: 0.9, from: 1, low: true, place: "up", size: [38, 42], floor: 60, z: 22, rise: 18, delay: 0, life: 340, fadeIn: 50, hold: 0.5 },
     { moment: "pulse", cell: "glint", look: "modern", light: true, tint: "main", alpha: 0.35, crowd: 2, thin: 0.3, from: 2, low: false, place: "up", forward: 10, size: [22, 24], z: 42, jitter: 25, delay: 90, life: 220, hold: 0.35 },
     { moment: "pulse", cell: "glint", light: true, tint: "ink", blend: "normal", alpha: 0.9, from: 2, low: false, place: "up", forward: 10, size: [26, 28], squash: 1.1, z: 42, jitter: 25, delay: 90, life: 260, hold: 0.4 },
     { moment: "pulse", cell: "glint", light: true, tint: "core", blend: "normal", alpha: 1, from: 2, low: false, place: "up", forward: 10, size: [22, 24], z: 42, jitter: 25, delay: 90, life: 260, hold: 0.4 },
@@ -87,7 +87,7 @@ export const playZagnoid = (kit: RegenKit, context: LabFxContext): LabFxPlayer =
         const seed = tick * 31 + creep.id;
         let pieces = 0;
         for (const moment of [...(pulse ? ["pulse"] : []), ...(crossed ? ["mend"] : [])]) {
-          const specs = planBurst(kit, { moment, rank: creep.rank, classic: context.classic, low: context.low, seed });
+          const specs = planBurst(kit, { zoom: zoomOf(context), moment, rank: creep.rank, classic: context.classic, low: context.low, seed });
           pieces += playBurst(context, tick, specs, creep.at, follow(creep.id));
         }
         if (pieces === 0) continue;

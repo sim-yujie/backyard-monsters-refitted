@@ -1,7 +1,7 @@
 import { SABNOX_BURN_SECONDS, SABNOX_ID, TICKS_PER_SECOND } from "@/game/combat/rules";
 import type { Point } from "@/game/yard/YardGrid";
 import { TPS, defineLabFx, noise, type LabFxContext, type LabFxPlayer } from "../kit";
-import { FirstSeen, Recent, Throttle, momentLength, planBurst, playBurst, stagger, type BurstKit } from "./lastingKit";
+import { FirstSeen, zoomOf, Recent, Throttle, momentLength, planBurst, playBurst, stagger, type BurstKit } from "./lastingKit";
 
 /**
  * IC7 Sabnox, "Burn": what a ranked Sabnox hits, a building or a monster,
@@ -43,9 +43,9 @@ export const SABNOX_B: BurnKit = {
     // At each hit: the flame lash curling onto it (level 2), the fire-star, cinders.
     { moment: "ignite", cell: "lash", mirror: "lashL", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 2, low: false, place: "span", minSpan: 38, maxSpan: 46, size: [1.15, 1.25], squash: 1.12, z: 10, delay: 0, life: 280, fadeIn: 15, hold: 0.5 },
     { moment: "ignite", cell: "lash", mirror: "lashL", light: true, tint: "accent", blend: "normal", alpha: 0.9, from: 2, low: false, place: "span", minSpan: 38, maxSpan: 46, size: [1.0, 1.08], squash: 0.95, z: 10, delay: 0, life: 280, fadeIn: 15, hold: 0.5 },
-    { moment: "ignite", cell: "ignite", look: "modern", light: true, tint: "main", alpha: 0.35, crowd: 2, thin: 0.3, from: 1, low: false, place: "up", size: [44, 50], z: 24, jitter: 30, delay: 20, life: 220, hold: 0.35 },
-    { moment: "ignite", cell: "ignite", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: true, place: "up", size: [52, 59], squash: 1.1, z: 24, jitter: 30, delay: 20, life: 260, hold: 0.38 },
-    { moment: "ignite", cell: "ignite", light: true, tint: "core", blend: "normal", alpha: 1, from: 1, low: true, place: "up", size: [44, 50], z: 24, jitter: 30, delay: 20, life: 260, hold: 0.38 },
+    { moment: "ignite", cell: "ignite", look: "modern", light: true, tint: "main", alpha: 0.35, crowd: 2, thin: 0.3, from: 1, low: false, place: "up", size: [44, 50], floor: 64, z: 24, jitter: 30, delay: 20, life: 220, hold: 0.35 },
+    { moment: "ignite", cell: "ignite", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: true, place: "up", size: [52, 59], floor: 74, squash: 1.1, z: 24, jitter: 30, delay: 20, life: 260, hold: 0.38 },
+    { moment: "ignite", cell: "ignite", light: true, tint: "core", blend: "normal", alpha: 1, from: 1, low: true, place: "up", size: [44, 50], floor: 64, z: 24, jitter: 30, delay: 20, life: 260, hold: 0.38 },
     { moment: "ignite", cell: "cinder", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 2, low: false, place: "up", copies: 2, spread: 20, size: [21, 23], squash: 1.12, z: 30, rise: 22, drift: 6, delay: 50, life: 350, hold: 0.4 },
     { moment: "ignite", cell: "cinder", light: true, tint: "core", blend: "normal", alpha: 1, from: 2, low: false, place: "up", copies: 2, spread: 20, size: [17, 19], z: 30, rise: 22, drift: 6, delay: 50, life: 350, hold: 0.4 },
     // A burning building: flames licking up off it, embers at level 3.
@@ -117,7 +117,7 @@ export const playSabnox = (kit: BurnKit, context: LabFxContext): LabFxPlayer => 
       if (!ignites.allow(key, event.tick)) return false;
       const crowd = recent.near(at, event.tick, 60);
       recent.add(at, event.tick + igniteLength);
-      const specs = planBurst(kit, {
+      const specs = planBurst(kit, { zoom: zoomOf(context),
         moment: "ignite",
         rank: sabnox.rank,
         crowd,
@@ -150,7 +150,7 @@ export const playSabnox = (kit: BurnKit, context: LabFxContext): LabFxPlayer => 
         const building = host.building(id)!;
         // The flame licks up from a different spot on the roof each time.
         const spot = { x: building.at.x + (noise(id, tick) - 0.5) * 28, y: building.at.y - 10 - noise(tick, id) * 14 };
-        const specs = planBurst(kit, { moment: "blaze", rank: burn.rank, crowd: burning.length >= BLAZE_CROWD ? 3 : 0, classic: context.classic, low: context.low, seed: tick * 13 + id });
+        const specs = planBurst(kit, { zoom: zoomOf(context), moment: "blaze", rank: burn.rank, crowd: burning.length >= BLAZE_CROWD ? 3 : 0, classic: context.classic, low: context.low, seed: tick * 13 + id });
         playBurst(context, tick, specs, spot);
       }
       // Burning monsters: one small cinder every 2 s while the flag says so.
@@ -162,7 +162,7 @@ export const playSabnox = (kit: BurnKit, context: LabFxContext): LabFxPlayer => 
           continue;
         }
         if (!smoulder.allow(creep.id, tick)) continue;
-        const specs = planBurst(kit, { moment: "smoulder", rank: burn.rank, classic: context.classic, low: context.low, seed: tick * 7 + creep.id });
+        const specs = planBurst(kit, { zoom: zoomOf(context), moment: "smoulder", rank: burn.rank, classic: context.classic, low: context.low, seed: tick * 7 + creep.id });
         playBurst(context, tick, specs, creep.at, follow(creep.id));
       }
     },

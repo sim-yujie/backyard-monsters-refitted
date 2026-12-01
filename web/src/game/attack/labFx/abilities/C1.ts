@@ -1,7 +1,7 @@
 import { POKEY_ID } from "@/game/combat/rules";
 import type { Point } from "@/game/yard/YardGrid";
 import { TPS, defineLabFx, type LabFxContext, type LabFxPlayer } from "../kit";
-import { FirstSeen, Recent, Throttle, momentLength, planBurst, playBurst, stagger, type BurstKit } from "./lastingKit";
+import { FirstSeen, zoomOf, Recent, Throttle, momentLength, planBurst, playBurst, stagger, type BurstKit } from "./lastingKit";
 
 /**
  * C1 Pokey, "Swarm": while 5 or more Pokeys of its side swing at one target,
@@ -39,14 +39,14 @@ export const POKEY_B: SwarmKit = {
   },
   pieces: [
     // The swarm snaps on: a star burst over the hit sparks and two quill swipes whipping round it (one in a crowd).
-    { moment: "snap", cell: "star", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: false, place: "up", size: [34, 40], squash: 1.1, z: 24, jitter: 40, delay: 0, life: 190, hold: 0.45 },
-    { moment: "snap", cell: "star", light: true, tint: "accent", blend: "normal", alpha: 1, from: 1, low: false, place: "up", size: [28, 34], z: 24, jitter: 40, delay: 0, life: 190, hold: 0.45 },
-    { moment: "snap", cell: "quill", look: "modern", light: true, tint: "main", alpha: 0.35, crowd: 2, thin: 0.3, from: 1, low: false, place: "flat", copies: 2, size: [36, 42], delay: 20, life: 170, hold: 0.4, spin: 160 },
-    { moment: "snap", cell: "quill", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: true, place: "flat", copies: 2, size: [42, 48], delay: 20, life: 190, hold: 0.5, spin: 160 },
-    { moment: "snap", cell: "quill", light: true, tint: "core", blend: "normal", alpha: 1, from: 1, low: true, place: "flat", copies: 2, size: [36, 42], delay: 20, life: 190, hold: 0.5, spin: 160 },
+    { moment: "snap", cell: "star", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: false, place: "up", size: [34, 40], floor: 56, squash: 1.1, z: 24, jitter: 40, delay: 0, life: 190, hold: 0.45 },
+    { moment: "snap", cell: "star", light: true, tint: "accent", blend: "normal", alpha: 1, from: 1, low: false, place: "up", size: [28, 34], floor: 48, z: 24, jitter: 40, delay: 0, life: 190, hold: 0.45 },
+    { moment: "snap", cell: "quill", look: "modern", light: true, tint: "main", alpha: 0.35, crowd: 2, thin: 0.3, from: 1, low: false, place: "flat", copies: 2, size: [36, 42], floor: 52, delay: 20, life: 170, hold: 0.4, spin: 160 },
+    { moment: "snap", cell: "quill", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: true, place: "flat", copies: 2, size: [42, 48], floor: 58, delay: 20, life: 190, hold: 0.5, spin: 160 },
+    { moment: "snap", cell: "quill", light: true, tint: "core", blend: "normal", alpha: 1, from: 1, low: true, place: "flat", copies: 2, size: [36, 42], floor: 52, delay: 20, life: 190, hold: 0.5, spin: 160 },
     // While it lasts: a speed cue a little on along its swing (level 2 a chevron, level 3 a quill dart too).
-    { moment: "rush", cell: "chevron", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 2, low: true, place: "up", face: true, forward: 10, size: [30, 33], squash: 1.12, z: 16, delay: 0, life: 200, hold: 0.45 },
-    { moment: "rush", cell: "chevron", light: true, tint: "core", blend: "normal", alpha: 0.95, from: 2, low: true, place: "up", face: true, forward: 10, size: [24, 28], z: 16, delay: 0, life: 200, hold: 0.45 },
+    { moment: "rush", cell: "chevron", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 2, low: true, place: "up", face: true, forward: 10, size: [30, 33], floor: 42, squash: 1.12, z: 16, delay: 0, life: 200, hold: 0.45 },
+    { moment: "rush", cell: "chevron", light: true, tint: "core", blend: "normal", alpha: 0.95, from: 2, low: true, place: "up", face: true, forward: 10, size: [24, 28], floor: 36, z: 16, delay: 0, life: 200, hold: 0.45 },
     { moment: "rush", cell: "needle", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 3, low: false, place: "up", face: true, forward: 10, aim: 18, size: [34, 40], squash: 1.12, z: 24, delay: 50, life: 200, hold: 0.4 },
     { moment: "rush", cell: "needle", light: true, tint: "accent", blend: "normal", alpha: 0.95, from: 3, low: false, place: "up", face: true, forward: 10, aim: 18, size: [28, 34], z: 24, delay: 50, life: 200, hold: 0.4 },
   ],
@@ -115,7 +115,7 @@ export const playPokey = (kit: SwarmKit, context: LabFxContext): LabFxPlayer => 
           if (target.cuers.size < CUERS_MOST) target.cuers.add(creep.id);
           const crowd = Math.max(recent.near(creep.at, tick, 50), target.snaps > SNAPS_FULL ? 3 : 0);
           recent.add(creep.at, tick + snapLength);
-          const specs = planBurst(kit, { moment: "snap", rank: creep.rank, crowd, facing: toward(), classic: context.classic, low: context.low, seed: tick * 31 + creep.id });
+          const specs = planBurst(kit, { zoom: zoomOf(context), moment: "snap", rank: creep.rank, crowd, facing: toward(), classic: context.classic, low: context.low, seed: tick * 31 + creep.id });
           const pieces = playBurst(context, tick, specs, creep.at, follow(creep.id));
           // The next cue waits its gap, staggered by Pokey.
           rush.allow(creep.id, tick, RUSH_GAP + stagger(creep.id, RUSH_SPREAD));
@@ -126,7 +126,7 @@ export const playPokey = (kit: SwarmKit, context: LabFxContext): LabFxPlayer => 
         if (creep.rank < 2 || !target.cuers.has(creep.id)) continue;
         if (!rush.allow(creep.id, tick)) continue;
         if (!perTarget.allow(key, tick)) continue;
-        const specs = planBurst(kit, { moment: "rush", rank: creep.rank, facing: toward(), classic: context.classic, low: context.low, seed: tick * 7 + creep.id });
+        const specs = planBurst(kit, { zoom: zoomOf(context), moment: "rush", rank: creep.rank, facing: toward(), classic: context.classic, low: context.low, seed: tick * 7 + creep.id });
         playBurst(context, tick, specs, creep.at, follow(creep.id));
       }
       // Pokeys that left the swarm free their place as a cuer.

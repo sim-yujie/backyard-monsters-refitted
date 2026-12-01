@@ -1,7 +1,7 @@
 import { SLIMEATTIKUS_ID, splitCopyCount } from "@/game/combat/rules";
 import type { Point } from "@/game/yard/YardGrid";
 import { GROUND_SQUASH, defineLabFx, type LabFxContext, type LabFxPlayer } from "../kit";
-import { FirstSeen, Recent, momentLength, planBurst, playBurst, type BurstKit } from "./lastingKit";
+import { FirstSeen, zoomOf, Recent, momentLength, planBurst, playBurst, type BurstKit } from "./lastingKit";
 
 /**
  * C17 Slimeattikus, "Split": a ranked Slimeattikus that dies leaves 2/2/3
@@ -44,8 +44,8 @@ export const SLIME_B: SplitKit = {
     // Where it fell: the splat (level 2) under the tear's flipbook, beads and (level 3) a needle thrown off.
     { moment: "death", cell: "ring", light: true, tint: "ink", blend: "normal", alpha: 0.9, crowd: 2, from: 2, low: false, place: "flat", size: [56, 62], delay: 0, life: 300, hold: 0.3 },
     { moment: "death", cell: "ring", light: true, tint: "accent", blend: "normal", alpha: 0.95, crowd: 2, from: 2, low: false, place: "flat", size: [48, 54], delay: 0, life: 300, hold: 0.3 },
-    { moment: "death", cell: "split0", frames: FRAMES, light: true, tint: "ink", blend: "normal", alpha: 0.9, from: 1, low: true, place: "up", size: [60, 66], squash: 1.1, z: 10, delay: 0, life: 240, hold: 0.7 },
-    { moment: "death", cell: "split0", frames: FRAMES, light: true, tint: "core", blend: "normal", alpha: 0.95, from: 1, low: true, place: "up", size: [52, 58], z: 10, delay: 0, life: 240, hold: 0.7 },
+    { moment: "death", cell: "split0", frames: FRAMES, light: true, tint: "ink", blend: "normal", alpha: 0.9, from: 1, low: true, place: "up", size: [60, 66], floor: 72, squash: 1.1, z: 10, delay: 0, life: 240, hold: 0.7 },
+    { moment: "death", cell: "split0", frames: FRAMES, light: true, tint: "core", blend: "normal", alpha: 0.95, from: 1, low: true, place: "up", size: [52, 58], floor: 64, z: 10, delay: 0, life: 240, hold: 0.7 },
     { moment: "death", cell: "bead", light: true, tint: "ink", blend: "normal", alpha: 0.9, from: 2, low: false, place: "fling", copies: 2, size: [20, 18], squash: 1.1, radial: [8, 40], z: 10, arc: 16, delay: 100, life: 280, hold: 0.6 },
     { moment: "death", cell: "bead", light: true, tint: "core", blend: "normal", alpha: 0.95, from: 2, low: false, place: "fling", copies: 2, size: [17, 15], radial: [8, 40], z: 10, arc: 16, delay: 100, life: 280, hold: 0.6 },
     { moment: "death", cell: "needle", light: true, tint: "ink", blend: "normal", alpha: 0.9, from: 3, low: false, place: "fling", size: [34, 38], radial: [12, 52], z: 22, delay: 130, life: 220, hold: 0.4 },
@@ -93,7 +93,7 @@ export const playSlime = (kit: SplitKit, context: LabFxContext): LabFxPlayer => 
       const at = context.host.ground(event.ix, event.iy);
       const crowd = recent.near(at, event.tick, 80);
       recent.add(at, event.tick + deathLength);
-      const specs = planBurst(kit, { moment: "death", rank, crowd, classic: context.classic, low: context.low, seed: event.tick * 31 + event.creepId });
+      const specs = planBurst(kit, { zoom: zoomOf(context), moment: "death", rank, crowd, classic: context.classic, low: context.low, seed: event.tick * 31 + event.creepId });
       const pieces = playBurst(context, event.tick, specs, at);
       splits.push({ at, rank, tick: event.tick, friendly: event.friendly, left: splitCopyCount(rank) });
       context.record({ move: SLIMEATTIKUS_ID, rank, hits: splitCopyCount(rank), strikes: 0, placed: 0, creeps: 0, pieces, tick: event.tick, at });
@@ -123,7 +123,7 @@ export const playSlime = (kit: SplitKit, context: LabFxContext): LabFxPlayer => 
           .sort((one, other) => far(one) - far(other))[0];
         if (!split) continue;
         split.left -= 1;
-        const specs = planBurst(kit, {
+        const specs = planBurst(kit, { zoom: zoomOf(context),
           moment: "tether",
           rank: split.rank,
           from: { x: split.at.x - copy.at.x, y: split.at.y - copy.at.y + 10 },

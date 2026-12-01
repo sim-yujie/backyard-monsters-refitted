@@ -1,7 +1,7 @@
 import { SPURTZ_ID, TICKS_PER_SECOND } from "@/game/combat/rules";
 import type { Point } from "@/game/yard/YardGrid";
 import { TPS, defineLabFx, type LabFxContext, type LabFxPlayer } from "../kit";
-import { FirstSeen, Recent, Throttle, momentLength, planBurst, playBurst, stagger, type BurstKit } from "./lastingKit";
+import { FirstSeen, zoomOf, Recent, Throttle, momentLength, planBurst, playBurst, stagger, type BurstKit } from "./lastingKit";
 
 /**
  * IC1 Spurtz, "Fury": for each whole second on the field a ranked Spurtz
@@ -40,9 +40,9 @@ export const SPURTZ_B: FuryKit = {
     { moment: "step", cell: "arc", light: true, tint: "accent", blend: "normal", alpha: 0.9, from: 2, low: false, place: "up", size: [48, 54], z: 22, jitter: 20, delay: 30, life: 260, hold: 0.45 },
     { moment: "step", cell: "flare", light: true, tint: "ink", blend: "normal", alpha: 0.9, from: 1, low: true, place: "up", size: [40, 44], squash: 1.12, z: 6, delay: 0, life: 200, hold: 0.4 },
     { moment: "step", cell: "flare", light: true, tint: "core", blend: "normal", alpha: 0.95, from: 1, low: true, place: "up", size: [34, 38], z: 6, delay: 0, life: 200, hold: 0.4 },
-    { moment: "step", cell: "flare", look: "modern", light: true, tint: "main", alpha: 0.35, crowd: 2, thin: 0.3, from: 1, low: false, place: "up", size: [52, 58], z: 40, rise: 22, delay: 40, life: 300, fadeIn: 30, hold: 0.33 },
-    { moment: "step", cell: "flare", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: true, place: "up", size: [62, 68], squash: 1.12, z: 40, rise: 22, delay: 40, life: 360, fadeIn: 30, hold: 0.33 },
-    { moment: "step", cell: "flare", light: true, tint: "core", blend: "normal", alpha: 0.95, from: 1, low: true, place: "up", size: [52, 58], z: 40, rise: 22, delay: 40, life: 360, fadeIn: 30, hold: 0.33 },
+    { moment: "step", cell: "flare", look: "modern", light: true, tint: "main", alpha: 0.35, crowd: 2, thin: 0.3, from: 1, low: false, place: "up", size: [52, 58], floor: 64, z: 40, rise: 22, delay: 40, life: 300, fadeIn: 30, hold: 0.33 },
+    { moment: "step", cell: "flare", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: true, place: "up", size: [62, 68], floor: 74, squash: 1.12, z: 40, rise: 22, delay: 40, life: 360, fadeIn: 30, hold: 0.33 },
+    { moment: "step", cell: "flare", light: true, tint: "core", blend: "normal", alpha: 0.95, from: 1, low: true, place: "up", size: [52, 58], floor: 64, z: 40, rise: 22, delay: 40, life: 360, fadeIn: 30, hold: 0.33 },
     // The 20 s peak, level 3: a ring of flame on the ground round it.
     { moment: "peak", cell: "crown", light: true, tint: "ink", blend: "normal", alpha: 0.95, crowd: 3, from: 3, low: false, place: "flat", size: [56, 70], delay: 40, life: 340, hold: 0.4 },
     { moment: "peak", cell: "crown", light: true, tint: "accent", blend: "normal", alpha: 0.95, crowd: 3, from: 3, low: false, place: "flat", size: [48, 62], delay: 40, life: 340, hold: 0.4 },
@@ -105,7 +105,7 @@ export const playSpurtz = (kit: FuryKit, context: LabFxContext): LabFxPlayer => 
           const seed = tick * 31 + creep.id;
           let pieces = 0;
           for (const moment of peak ? ["step", "peak"] : ["step"]) {
-            const specs = planBurst(kit, { moment, rank: creep.rank, crowd, classic: context.classic, low: context.low, seed });
+            const specs = planBurst(kit, { zoom: zoomOf(context), moment, rank: creep.rank, crowd, classic: context.classic, low: context.low, seed });
             pieces += playBurst(context, tick, specs, creep.at, follow(creep.id));
           }
           context.record({ move: SPURTZ_ID, rank: creep.rank, hits: one.shown, strikes: 0, placed: peak ? 1 : 0, creeps: 1, pieces, tick, at: creep.at });
@@ -114,7 +114,7 @@ export const playSpurtz = (kit: FuryKit, context: LabFxContext): LabFxPlayer => 
         if (creep.rank >= 3 && seconds >= RAGE_FROM_SECONDS && recentRage.count(tick) < RAGE_MOST) {
           if (rage.allow(creep.id, tick, stagger(creep.id, RAGE_SPREAD))) {
             recentRage.add(creep.at, tick + rageLength);
-            const specs = planBurst(kit, { moment: "rage", rank: creep.rank, classic: context.classic, low: context.low, seed: tick * 7 + creep.id });
+            const specs = planBurst(kit, { zoom: zoomOf(context), moment: "rage", rank: creep.rank, classic: context.classic, low: context.low, seed: tick * 7 + creep.id });
             playBurst(context, tick, specs, creep.at, follow(creep.id));
           }
         }
