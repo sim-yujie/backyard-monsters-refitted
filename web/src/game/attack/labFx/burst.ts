@@ -58,6 +58,8 @@ export interface BurstPiece extends LabFxPaint {
   readonly spin?: number;
   /** Px it flies on over its life, the way it faces. */
   readonly push?: number;
+  /** Px it drifts over its life along and across the aim (whichever way it faces), in place of `push`. */
+  readonly drift?: readonly [number, number];
   /** Flies from where it starts to the struck point over its life (at most `maxSpan` px when set), the way it faces. */
   readonly fly?: boolean;
   /** Copies, fanned `spread` degrees apart round its aim. */
@@ -192,6 +194,13 @@ export const planBurst = (kit: BurstKit, plan: BurstPlan): BurstSpecs => {
         ? Math.min(piece.maxSpan ?? Number.POSITIVE_INFINITY, Math.hypot(plan.hit.x - at.x, plan.hit.y - at.y))
         : (piece.push ?? 0);
       const speed = flight > 0 ? speedFor(flight, life) : 0;
+      const drift = piece.drift
+        ? {
+            x: Math.cos(angle) * piece.drift[0] - Math.sin(angle) * (piece.mirror && mirrored ? -piece.drift[1] : piece.drift[1]),
+            y: Math.sin(angle) * piece.drift[0] + Math.cos(angle) * (piece.mirror && mirrored ? -piece.drift[1] : piece.drift[1]),
+          }
+        : null;
+      const driftSpeed = drift ? speedFor(1, life) : 0;
       const spec: AbilityBitSpec = {
         cell: piece.cell,
         at: piece.flat ? { x: at.x, y: at.y / GROUND_SQUASH } : at,
@@ -209,7 +218,11 @@ export const planBurst = (kit: BurstKit, plan: BurstPlan): BurstSpecs => {
         spin: piece.spin ? radians(piece.spin) / life : 0,
         easeOut: true,
         add: addsLight(piece),
-        ...(speed > 0 ? { vx: Math.cos(facing) * speed, vy: Math.sin(facing) * speed, drag: DRAG } : {}),
+        ...(drift
+          ? { vx: drift.x * driftSpeed, vy: drift.y * driftSpeed, drag: DRAG }
+          : speed > 0
+            ? { vx: Math.cos(facing) * speed, vy: Math.sin(facing) * speed, drag: DRAG }
+            : {}),
         ...(piece.flat && piece.ground ? { ground: true } : {}),
       };
       (piece.flat ? flat : upright).push(spec);
@@ -227,7 +240,8 @@ export const burstExtent = (specs: BurstSpecs, hit: Point, reach: (cell: string)
   let most = 0;
   for (const spec of specs.upright) {
     const size = Math.max(spec.size0 ?? 0, spec.size1 ?? 0) * reach(spec.cell);
-    const flight = spec.vx || spec.vy ? Math.hypot(spec.vx ?? 0, spec.vy ?? 0) / DRAG : 0;
+    const life = spec.life ?? 1;
+    const flight = spec.vx || spec.vy ? (Math.hypot(spec.vx ?? 0, spec.vy ?? 0) * (1 - Math.pow(1 - DRAG, life))) / DRAG : 0;
     most = Math.max(most, Math.hypot(spec.at.x - hit.x, spec.at.y - hit.y) + flight + size / 2);
   }
   return most;
