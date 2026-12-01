@@ -146,6 +146,8 @@ export class BaseWindow {
   private readonly sideBody: HTMLElement;
   private readonly sideNote: HTMLElement;
   private readonly mainRow: HTMLElement;
+  /** Over the plates: why a greyed one cannot be pressed, always in sight (neon r1). */
+  private readonly footNote: HTMLElement;
   private readonly secondRow: HTMLElement;
   private readonly observer: MutationObserver | null;
   /** Chips that say where a player's yard stands (protected, truce, an outpost's one chance): the right column's. */
@@ -201,7 +203,8 @@ export class BaseWindow {
     this.sideBody = make("div", "base-window__side-body");
     this.sideNote = make("div", "base-window__side-note");
     const side = make("section", "yard-card__housed base-window__side");
-    side.append(sideHead, this.bar, this.barCaption, this.sideBody, this.sideNote);
+    // The camp's damage first, on its own (neon r1: under "Repeat plan" it read as the plan's damage).
+    side.append(this.bar, this.barCaption, sideHead, this.sideBody, this.sideNote);
     for (const extra of parts.extras) this.sideNote.append(extra.detail);
 
     const columns = make("div", "yard-card__columns base-window__columns");
@@ -212,7 +215,9 @@ export class BaseWindow {
     this.mainRow = make("div", "yard-card__row yard-card__row--main base-window__row");
     this.secondRow = make("div", "yard-card__row yard-card__row--second base-window__row");
     const foot = make("footer", "yard-card__foot base-window__foot");
-    foot.append(this.mainRow, this.secondRow);
+    this.footNote = make("p", "base-window__foot-note");
+    this.footNote.setAttribute("role", "status");
+    foot.append(this.footNote, this.mainRow, this.secondRow);
     this.popup.element.append(foot);
 
     // The plates' own classes, so the phone layout can tell them apart.
@@ -220,6 +225,11 @@ export class BaseWindow {
     parts.viewYardButton.classList.add("base-window__look");
     this.repeat?.button.classList.add("base-window__repeat");
     this.takeover?.button.classList.add("base-window__takeover");
+    // Take over wears a picture like the plates beside it (neon r1).
+    if (this.takeover && !this.takeover.button.querySelector(".map-icon")) {
+      const words = make("span", "", this.takeover.button.textContent ?? "Take over");
+      this.takeover.button.replaceChildren(lineIcon("home", 18, "map-icon"), words);
+    }
     // "Invite to my outpost" is one of four small plates here: "Invite", the rest in its tooltip.
     const invite = parts.inviteRow.querySelector<HTMLElement>(".mr2-cell__invite-other");
     const inviteWords = invite?.querySelector("span:last-child");
@@ -355,6 +365,8 @@ export class BaseWindow {
       if (kind !== "player" && (cls.contains("mr2-chip--danger") || cls.contains("mr2-chip--open"))) continue;
       visible.push(chip);
     }
+    // The long range chip first, so the short ones (neighbours, height) share a line (neon r1).
+    visible.sort((a, b) => Number(b === this.rangeChip) - Number(a === this.rangeChip));
     this.chips.append(...visible);
     // Chips not shown stay alive off screen (the panel and Repeat attack still read and toggle them).
     for (const chip of drawn) if (!this.chips.contains(chip) && !this.statusChips.includes(chip)) parts.chips.append(chip);
@@ -375,6 +387,17 @@ export class BaseWindow {
     // A long word in the name (a player's, "Legionnaire") a size down, so it is not split.
     const longest = Math.max(0, ...(parts.title.textContent ?? "").split(/\s+/).map((word) => word.length));
     el.classList.toggle("base-window--long-name", longest >= 10);
+
+    // "Wild monsters" and "241, 210" on lines of their own, as on the outpost window (neon r1: a
+    // wrapped line left a dangling "·").
+    const subtitle = parts.subtitle.textContent ?? "";
+    const split = subtitle.lastIndexOf(" · ");
+    if (split > 0 && !parts.subtitle.querySelector(".base-window__where")) {
+      parts.subtitle.replaceChildren(
+        make("span", "base-window__what", subtitle.slice(0, split)),
+        make("span", "base-window__where", subtitle.slice(split + 3)),
+      );
+    }
 
     const look = parts.viewYardLabel.textContent ?? "";
     this.lookShort.textContent = look === "Look inside" ? "Look" : look === "View yard" ? "View" : look;
@@ -434,13 +457,14 @@ export class BaseWindow {
     const where = plan.recordedOn.baseid === baseid ? "From this camp" : `From ${plan.recordedOn.x}, ${plan.recordedOn.y}`;
     this.sideTag.textContent = `${where} · ${agoText(Date.now() / 1000 - plan.recordedAt)}`;
     this.sideTag.title = `Your attack on ${plan.tribe} level ${plan.level} at ${plan.recordedOn.x}, ${plan.recordedOn.y}`;
-    this.sideBody.append(this.armyGrid(plan, answer.missing));
-    // The putty fee is burned before the attack starts (owner, 20 Nov 2026): shown here, since no sheet asks first.
+    // The putty fee is burned before the attack starts (owner, 20 Nov 2026): shown first, since no
+    // sheet asks (neon r1: under the army it fell out of sight on a phone on its side).
     const fee = answer.fee ?? 0;
     if (fee > 0) {
       const short = answer.missing.find((item) => item.kind === "fee");
       this.sideBody.append(feeLine({ fee, short: short ? short.need - short.have : 0 }));
     }
+    this.sideBody.append(this.armyGrid(plan, answer.missing));
     if (this.repeat && this.repeat.button.disabled) {
       // Anything in the way (monsters, housing, putty, range, someone attacking): its own words under the army.
       this.sideNote.hidden = false;
@@ -524,11 +548,10 @@ export class BaseWindow {
     }
     const quote = state.quote;
     const blocked = this.blockedReason(quote);
-    const pill = make("span", `base-window__pill base-window__pill--${blocked ? "blocked" : "ready"}`, blocked ? "Blocked" : "Ready");
+    const cost = blocked !== null && quote.eligible;
+    const pill = make("span", `base-window__pill base-window__pill--${blocked ? "blocked" : "ready"}`, blocked ? (cost ? "Can't afford" : "Blocked") : "Ready");
     this.sideTag.prepend(pill);
     if (!blocked) this.barCaption.textContent = `Destroyed ${shown}% · yours to take`;
-    // Green when it can be taken, red when it cannot (neon r2).
-    this.bar.classList.toggle("base-window__bar--ready", !blocked);
 
     const costs = make("div", "yard-card__stats base-window__costs");
     if (quote.resources !== undefined) {
@@ -553,7 +576,9 @@ export class BaseWindow {
       costs.append(tile);
     }
     if (costs.childElementCount > 0) this.sideBody.append(costs);
-    if (blocked) this.sideBody.append(make("p", "base-window__reason", blocked));
+    // Both ticked: the next step asks which to spend (neon r1: it read as if Shiny went at once).
+    const both = quote.resources !== undefined && quote.shiny !== undefined && !quote.shinyLocked && (quote.affordable?.resources ?? true) && (quote.affordable?.shiny ?? true);
+    if (!blocked && both) this.sideBody.append(make("p", "base-window__pay-hint", "You pick how to pay next."));
   }
 
   private tickMark(ok: boolean): HTMLElement {
@@ -593,6 +618,26 @@ export class BaseWindow {
   }
 
   /** The action bar: one orange plate, the others brass ({@link baseActions}). */
+  /**
+   * Over the plates, why each greyed one cannot be pressed (neon r1: in the
+   * columns it scrolled out of sight on a phone on its side, and Attack's at
+   * 100% sat far from its plate). One reason alone; several by plate.
+   */
+  private arrangeFootNote(plates: readonly (readonly [string, HTMLElement | null])[]): void {
+    const reasons: [string, string][] = [];
+    for (const [name, button] of plates) {
+      if (!button || button.hidden || !(button instanceof HTMLButtonElement) || !button.disabled) continue;
+      const why = (button.title ?? "").trim();
+      if (why && !reasons.some(([, said]) => said === why)) reasons.push([name, why]);
+    }
+    this.footNote.replaceChildren(
+      ...reasons.map(([name, why]) => make("span", "base-window__foot-reason", reasons.length > 1 ? `${name}: ${why}` : why)),
+    );
+    this.footNote.hidden = reasons.length === 0;
+    // Attack's own line in the left column says the same: the note over the plates says it once.
+    this.panel.parts.attackNote.hidden = true;
+  }
+
   private arrangeFoot(kind: BaseKind): void {
     const parts = this.panel.parts;
     const repeat = this.repeat?.button ?? null;
@@ -638,8 +683,16 @@ export class BaseWindow {
       }
     }
 
+    this.arrangeFootNote([
+      ["Take over", takeover],
+      ["Attack", parts.attackButton],
+      ["Repeat attack", repeat],
+    ]);
+
     if (kind === "player") {
-      this.secondRow.replaceChildren(parts.social, parts.friendRow, parts.inviteRow);
+      // "Friends" is already the badge by the name: only a button (Add friend, Accept) joins the plates.
+      const friendShown = parts.friendRow.querySelector("button") !== null;
+      this.secondRow.replaceChildren(parts.social, ...(friendShown ? [parts.friendRow] : []), parts.inviteRow);
       this.secondRow.hidden = false;
     } else {
       this.secondRow.replaceChildren();

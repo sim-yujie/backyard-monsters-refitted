@@ -213,6 +213,7 @@ describe("a camp's plates by its damage (owner, 1 Dec 2026)", () => {
     ]);
     expect(side()).toContain("Destroyed 90% · yours to take");
     expect(side()).toContain("Ready");
+    expect(side()).toContain("You pick how to pay next.");
   });
 
   it("99%: Take over and Attack both usable", async () => {
@@ -235,7 +236,9 @@ describe("a camp's plates by its damage (owner, 1 Dec 2026)", () => {
     expect(attack?.title).toBe(WIPED_OUT);
     attack?.click();
     expect(onAttack).not.toHaveBeenCalled();
-    expect(root.querySelector(".base-window__about")?.textContent).toContain(WIPED_OUT);
+    // Said once, right over the plates.
+    expect(root.querySelector(".base-window__foot-note")?.textContent).toBe(WIPED_OUT);
+    expect(root.querySelector<HTMLElement>(".mr2-cell__note")?.hidden).toBe(true);
   });
 
   it("Take over the player cannot pay for: greyed, a Blocked pill and the price it needs", async () => {
@@ -244,8 +247,8 @@ describe("a camp's plates by its damage (owner, 1 Dec 2026)", () => {
       price: quote({ affordable: { resources: false, shiny: false } }),
     });
     expect(plates()[0]).toEqual({ words: "Take over", on: false, primary: true });
-    expect(side()).toContain("Blocked");
-    expect(side()).toContain("Need 6.0M of each resource or 974 Shiny");
+    expect(side()).toContain("Can't afford");
+    expect(root.querySelector(".base-window__foot-note")?.textContent).toBe("Need 6.0M of each resource or 974 Shiny");
     expect(root.querySelector(".base-window__takeover")?.getAttribute("title")).toBe("Need 6.0M of each resource or 974 Shiny");
     expect(root.querySelector(".base-window__bar--ready")).toBeNull();
   });
@@ -330,6 +333,24 @@ describe("another player's yard", () => {
     const second = root.querySelector<HTMLElement>(".yard-card__row--second");
     expect(second?.hidden).toBe(false);
     expect(second?.textContent).toContain("Message");
+  });
+
+  it("a friend: no Friends pill among the plates (the badge by the name says it); Add friend is a plate", async () => {
+    const chip = () => {
+      const one = document.createElement("span");
+      one.className = "chip";
+      one.textContent = "Friends";
+      return one;
+    };
+    const friend = await show(player({ fr: 1 }), { options: { addFriend: chip } });
+    expect(friend.root.querySelector(".yard-card__row--second")?.textContent).not.toContain("Friends");
+    const add = () => {
+      const one = document.createElement("button");
+      one.textContent = "Add friend";
+      return one;
+    };
+    const stranger = await show(player(), { options: { addFriend: add } });
+    expect(stranger.root.querySelector(".yard-card__row--second")?.textContent).toContain("Add friend");
   });
 
   it("protected: Attack greyed, the shield in the status column", async () => {
