@@ -47,7 +47,6 @@ import { BombFx, type BombArt } from "./bombFx";
 import { bombCandidatesOf, bombHits, type BombCandidate } from "./bombTargets";
 import { BAR_OFFSET, BAR_WIDTH, BuildingBars } from "./buildingBars";
 import {
-  ARC_HEIGHT,
   BUILDING_NUMBER_LIFT,
   CreepFx,
   FLYER_SHOT_LOOKS,
@@ -2981,7 +2980,7 @@ export class AttackBattleLayer {
       });
       return;
     }
-    // At today's reach the flyer hovers just over his head: lobbed, so it is seen to fly.
+    // Straight from his head to the flyer, no arc (owner, 1 Dec 2026).
     const shape = throwShape(Math.hypot(cue.to.x - cue.from.x, cue.to.y - cue.from.y));
     // Flash's ball appears a fifth of the way from his head (`Korath.as:111`).
     this.fx.projectile(
@@ -2994,7 +2993,7 @@ export class AttackBattleLayer {
       cue.look.lands,
       cue.look.placeholder,
       undefined,
-      Math.max(ARC_HEIGHT, shape.arc),
+      shape.arc,
     );
   }
 

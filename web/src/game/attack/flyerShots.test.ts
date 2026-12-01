@@ -8,7 +8,6 @@ import {
   FULL_THROW_GAP,
   HEAD_SPOTS,
   PROJECTILE_TICKS,
-  SHORT_THROW_ARC,
   SHORT_THROW_GAP,
   SHORT_THROW_SCALE,
   throwShape,
@@ -72,23 +71,25 @@ describe("the flyer shot looks", () => {
 });
 
 describe("throwShape", () => {
-  it("lobs a small shot over today's short gap (20 to 30 px from head to flyer) and throws a long one as drawn", () => {
-    expect(throwShape(20)).toEqual({ scale: SHORT_THROW_SCALE, arc: SHORT_THROW_ARC });
-    expect(throwShape(SHORT_THROW_GAP)).toEqual({ scale: SHORT_THROW_SCALE, arc: SHORT_THROW_ARC });
+  it("throws straight at every gap: small over today's short gap (20 to 30 px from head to flyer), full size over a long one", () => {
+    expect(throwShape(20)).toEqual({ scale: SHORT_THROW_SCALE, arc: 0 });
+    expect(throwShape(SHORT_THROW_GAP)).toEqual({ scale: SHORT_THROW_SCALE, arc: 0 });
     expect(throwShape(FULL_THROW_GAP)).toEqual({ scale: 1, arc: 0 });
     expect(throwShape(400)).toEqual({ scale: 1, arc: 0 });
     const middle = throwShape((SHORT_THROW_GAP + FULL_THROW_GAP) / 2);
     expect(middle.scale).toBeCloseTo((SHORT_THROW_SCALE + 1) / 2);
-    expect(middle.arc).toBeCloseTo(SHORT_THROW_ARC / 2);
+    expect(middle.arc).toBe(0);
   });
 });
 
 describe("FrostBakeFx.thrown", () => {
   const pieces = KRAMPUS_ABILITY_SET.plan.iceShards!.pieces!;
 
-  it("stretches, scales and lobs only the flying pieces of neon's shard, leaving the plan alone", () => {
+  it("stretches, scales and straightens only the flying pieces of neon's shard, leaving the plan alone", () => {
     const before = JSON.stringify(pieces);
-    const out = FrostBakeFx.thrown(pieces, { flight: 24, scale: 0.5, arc: 44 })!;
+    // neon's plan has its own rise on the flying pieces (10 and 16 px); a straight throw drops it.
+    expect(pieces.some((piece) => piece.fly_to && (piece.arc_px ?? 0) > 0)).toBe(true);
+    const out = FrostBakeFx.thrown(pieces, { flight: 24, scale: 0.5, arc: throwShape(25).arc })!;
     expect(JSON.stringify(pieces)).toBe(before);
     expect(out).toHaveLength(pieces.length);
     pieces.forEach((piece, index) => {
@@ -98,7 +99,7 @@ describe("FrostBakeFx.thrown", () => {
         return;
       }
       expect(thrown.life_ms).toBeCloseTo((piece.life_ms ?? 300) * (24 / SHARD_FLIGHT));
-      expect(thrown.arc_px).toBe(Math.max(piece.arc_px ?? 0, 44));
+      expect(thrown.arc_px).toBe(0);
       const [w] = Array.isArray(piece.size) ? piece.size : [piece.size];
       const [tw] = Array.isArray(thrown.size) ? thrown.size : [thrown.size];
       if (typeof w === "number") expect(tw).toBeCloseTo(w * 0.5);
