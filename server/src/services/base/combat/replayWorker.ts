@@ -20,9 +20,12 @@ declare const self: Worker;
 /**
  * Battles at a lower CPU priority than the server's requests (nice +10,
  * `REPLAY_WORKER_NICE`): on Linux the priority is per thread and pid 0 is
- * the calling thread, so this lowers only this worker (and the collector
- * threads it starts after), never the main thread. Needs no capability in
- * Docker. Elsewhere, or if refused, the worker runs at normal priority.
+ * the calling thread, so this lowers only this worker (and the JIT threads
+ * it starts after), never the main thread. Not the garbage collector's
+ * helper threads: they are the process's, started before any worker, and
+ * stay at normal priority (Bun 1.4.4, checked with `ps -L` 1 Dec 2026).
+ * Needs no capability in Docker. Elsewhere, or if refused, the worker runs
+ * at normal priority.
  */
 const nice = Number(process.env.REPLAY_WORKER_NICE ?? 10);
 if (Number.isFinite(nice) && nice > 0) {

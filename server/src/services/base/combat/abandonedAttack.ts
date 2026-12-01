@@ -11,12 +11,16 @@ import {
   derivedDestroyed,
   felledCount,
   healthOf,
+  isWall,
+  MUSHROOM_TYPE,
   toCombatYard,
   type Battle,
   type BattleState,
   type BuildingClass,
   type BuildingHealthMap,
   type CombatYard,
+  type EngineBuilding,
+  type EngineYard,
   type ChampionLesson,
   type CombatBuildingDataMap,
   type CombatTargetKind,
@@ -276,18 +280,107 @@ const campFallen = (yard: CombatYard, state: BattleState): boolean => {
 };
 
 /**
- * Whether a hand-played attack would have ended here (bug #77): the ends of
- * `AttackSession.checkEnd` once the player has acted.
- *
- * @param battle - The battle.
- * @param yard - The yard as loaded.
- * @param allIn - Whether every event has been applied.
+ * Asked after every step and every event once the first is in, while a
+ * Repeat attack fights on (bug #77): whether a hand-played attack would have
+ * ended here. `allIn` says whether every event has been applied.
  */
-const handEnded = (battle: Battle, yard: CombatYard, allIn: boolean): boolean => {
-  if (battle.over()) return true;
-  const state = battle.state();
-  return campFallen(yard, state) || (allIn && state.creepsAlive === 0);
+export type HandEndWatch = (allIn: boolean) => boolean;
+
+/**
+ * Makes a battle's {@link HandEndWatch}, given the battle, the yard as loaded
+ * and the engine's own yard, whose buildings the battle changes in place.
+ */
+export type HandEndWatchMaker = (battle: Battle, yard: CombatYard, engineYard: EngineYard) => HandEndWatch;
+
+/**
+ * Whether a hand-played attack would have ended here (bug #77): the ends of
+ * `AttackSession.checkEnd` once the player has acted. Patch 9.5's watch: the
+ * same answer as patch 9.4's on every call (the battle over, or
+ * {@link campFallen} on the whole state, or every event in and
+ * `state().creepsAlive` 0, asked every tick; kept frozen in
+ * `testing/repeatBattles.ts` as the reference), for a fraction of the cost.
+ * Patch 9.4 built the whole battle state
+ * (`battle.state()`: every report, copied and sorted) and summed the damage
+ * on every tick of the fight, which doubled a Repeat attack's server time
+ * (1 Dec 2026: 151 ms per 1,000 ticks against 13-19 on 9.3). This asks only
+ * what can have changed:
+ *
+ * - **The camp falls** ({@link campFallen}) only when the set of buildings
+ *   whose health reads 0 changes (walls and mushrooms aside, which it never
+ *   reads). Both of its tests read health only as
+ *   "0 or not": 100% damage means every building in the sum reads 0 (the
+ *   sum's other side, at most a few million, is far too small for a
+ *   rounding to reach 100 with any health left), and "nothing standing" is
+ *   that set again; which traps count is that set too (a fired trap reads 0).
+ *   A building reads 0 in `state().health` exactly when it has fired, or is
+ *   below its full health with a whole part of 0 (`healthMap` in the
+ *   engine), so this reads that off the engine's own buildings, which the
+ *   battle changes in place, and runs the whole check only on a step where
+ *   that set moved. Between such steps its answer cannot change.
+ * - **The army is gone** is counted only once every event is in, as 9.4 asks
+ *   it: off `battle.creeps()` with `state().creepsAlive`'s own rule (an
+ *   attacker, not friendly, with health above 0; both list the same creeps,
+ *   one marked gone but not yet cleared off the field included), or off
+ *   `state().creepsAlive` itself on a crowded field.
+ * - **The engine is over** is asked every time, as before; it is one read.
+ *
+ * Nothing here changes the battle: every read is a copy.
+ */
+export const cheapWatch: HandEndWatchMaker = (battle, yard, engineYard) => {
+  // Only the buildings either test reads: a wall or a mushroom is in neither
+  // (not in the sum, not one a creep attacks), and the yard's walls fall all
+  // through a fight.
+  const read = new Set<number>();
+  for (const building of yard.buildings) {
+    const inSum = building.type !== MUSHROOM_TYPE && !isWall(building.type);
+    if (inSum || !UNTARGETED_CLASSES.has(buildingClass(building.type))) read.add(building.id);
+  }
+  const buildings = engineYard.buildings.filter((building) => read.has(building.id));
+  /** 1 for each engine building whose `state().health` entry reads 0 now. */
+  const readsZero = new Uint8Array(buildings.length);
+  /** {@link campFallen} as last worked out; null before the first ask. */
+  let fallen: boolean | null = null;
+  /** Creeps on the field at the last count of the army. */
+  let field = 0;
+  const zeroSetMoved = (): boolean => {
+    let moved = false;
+    for (let at = 0; at < buildings.length; at += 1) {
+      const building = buildings[at] as EngineBuilding;
+      const zero = building.fired || (building.hp < building.maxHp && Math.trunc(building.hp) <= 0) ? 1 : 0;
+      if (zero !== readsZero[at]) {
+        readsZero[at] = zero;
+        moved = true;
+      }
+    }
+    return moved;
+  };
+  return (allIn) => {
+    if (battle.over()) return true;
+    if (zeroSetMoved() || fallen === null) fallen = campFallen(yard, battle.state());
+    if (fallen) return true;
+    if (!allIn) return false;
+    // Two exact counts, the cheaper for the field's size: a copy of each
+    // creep costs more than the whole state once there are many.
+    if (field > CREEPS_FOR_STATE) {
+      field = battle.state().creepsAlive;
+      return field === 0;
+    }
+    const creeps = battle.creeps();
+    field = creeps.length;
+    for (const creep of creeps) {
+      if (!creep.friendly && creep.hp > 0) return false;
+    }
+    return true;
+  };
 };
+
+/**
+ * Past this many creeps on the field, {@link cheapWatch} counts the army off
+ * `battle.state()` rather than `battle.creeps()`: a creep's copy costs about
+ * 0.3-0.4 µs and the state 5-30 µs (measured 1 Dec 2026). Speed only: both
+ * counts are `state().creepsAlive`'s.
+ */
+const CREEPS_FOR_STATE = 40;
 
 /**
  * Replays an abandoned attack to the tick its attacker was last seen at.
@@ -295,7 +388,10 @@ const handEnded = (battle: Battle, yard: CombatYard, allIn: boolean): boolean =>
  * @param input - The rows as stored, the checkpointed log and its tick.
  * @returns What the attack save would have written.
  */
-export const replayAbandonedAttack = (input: AbandonedInput): AbandonedOutcome => {
+export const replayAbandonedAttack = (
+  input: AbandonedInput,
+  watchMaker: HandEndWatchMaker = cheapWatch
+): AbandonedOutcome => {
   const { defender, attacker, log, declareWar } = input;
   const kind = defender.kind ?? combatKindOf(defender.type);
   const buildingdata = defender.buildingdata ?? {};
@@ -305,14 +401,15 @@ export const replayAbandonedAttack = (input: AbandonedInput): AbandonedOutcome =
   const lastEvent = events.reduce((last, event) => Math.max(last, Math.floor(event.t)), 0);
   const end = Math.max(Math.floor(input.tick), lastEvent);
 
+  const engineYard = buildEngineYard({
+    buildingdata,
+    buildinghealthdata: defender.buildinghealthdata ?? null,
+    resources: defender.resources ?? null,
+    kind,
+    height: defender.height ?? null,
+  });
   const battle = createBattle(
-    buildEngineYard({
-      buildingdata,
-      buildinghealthdata: defender.buildinghealthdata ?? null,
-      resources: defender.resources ?? null,
-      kind,
-      height: defender.height ?? null,
-    }),
+    engineYard,
     {
       seed: log.seed,
       levels: academyLevels(attacker.academy),
@@ -341,6 +438,7 @@ export const replayAbandonedAttack = (input: AbandonedInput): AbandonedOutcome =
   // (bug #77): tick by tick, checked after every step and every event once
   // the first is in, as the watched attack checks it; never past `end`.
   const fightOn = input.fightOn === true;
+  const watch: HandEndWatch = fightOn ? watchMaker(battle, combatYard, engineYard) : () => false;
   let ended = false;
   const runTo = (target: number, allIn: boolean): void => {
     if (!fightOn) {
@@ -349,7 +447,7 @@ export const replayAbandonedAttack = (input: AbandonedInput): AbandonedOutcome =
     }
     while (!ended && battle.tick < target && !battle.over()) {
       battle.step();
-      ended = handEnded(battle, combatYard, allIn);
+      ended = watch(allIn);
     }
   };
 
@@ -367,7 +465,7 @@ export const replayAbandonedAttack = (input: AbandonedInput): AbandonedOutcome =
     if (!fightOn) continue;
     // A Retreat ends the attack at its own tick, as the watched one ends.
     if (event.kind === "retreat") ended = true;
-    else ended = handEnded(battle, combatYard, index === events.length - 1);
+    else ended = watch(index === events.length - 1);
     if (ended) break;
   }
   // With no event at all nothing ends it but the engine, as with no drop by hand.
