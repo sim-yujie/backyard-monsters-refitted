@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FANG_ID } from "@/game/combat/rules";
-import { BITE_GAP, FANG_B, FUME_GAP, FUME_MOST, playFang } from "./C8";
+import { BITE_GAP, BITE_PAINTED, FANG_B, FUME_GAP, FUME_MOST, playFang } from "./C8";
 import { planBurst } from "./lastingKit";
 import { fakeContext } from "./lastingKit.testing";
 
@@ -59,6 +59,20 @@ describe("in a fight", () => {
     expect(fake.drawn).toEqual([{ move: FANG_ID, rank: 2, hits: 1, strikes: 1, placed: 0, creeps: 1, pieces: fake.emitted.length, tick: 12, at: { x: 20, y: 0 } }]);
   });
 
+  it("a bite that kills its victim stays where it fell (its view goes at once)", () => {
+    const fake = fakeContext();
+    const player = playFang(FANG_B, fake.context);
+    fake.creeps.set(1, { monsterId: FANG_ID, rank: 3, at: { x: 0, y: 0 }, snapshot: null });
+    fake.creeps.set(9, { monsterId: "C1", rank: 0, friendly: true, at: { x: 20, y: 0 }, snapshot: null });
+    player.event!(hit(12, 1, 9));
+    const bites = fake.emitted.filter((spec) => spec.cell === "bite");
+    expect(bites.length).toBeGreaterThan(0);
+    fake.creeps.set(9, { monsterId: "C1", rank: 0, friendly: true, at: { x: 26, y: 2 }, snapshot: null });
+    expect(bites[0]!.follow!()).toEqual({ x: 26, y: 2 });
+    fake.creeps.delete(9);
+    for (const bite of bites) expect(bite.follow!()).toEqual({ x: 26, y: 2 });
+  });
+
   it("many Fangs on one monster burst at most every 0.3 s", () => {
     const fake = fakeContext();
     const player = playFang(FANG_B, fake.context);
@@ -93,9 +107,14 @@ describe("in a fight", () => {
 });
 
 describe("the bite keeps its size on screen at 100% zoom", () => {
-  it("at least 64 px across at 100% (half that in world px at 200%), and still grows with the level", () => {
+  it("its painted jaws at least 64 px across from their first frame at 100% (half that in world px at 200%), and still grow with the level", () => {
+    // The jaws' own stroke (not the ink under them), at birth, times the share of the cell its painting spans.
     const jaws = (rank: number, zoom: number) =>
-      Math.max(...planBurst(FANG_B, { moment: "bite", rank, classic: false, low: false, seed: 1, zoom }).up.filter((spec) => spec.cell === "bite" && !spec.add).map((spec) => spec.size1 ?? 0));
+      Math.min(
+        ...planBurst(FANG_B, { moment: "bite", rank, classic: false, low: false, seed: 1, zoom })
+          .up.filter((spec) => spec.cell === "bite" && !spec.add && spec.colours === FANG_B.modern.core)
+          .map((spec) => (spec.size0 ?? 0) * BITE_PAINTED),
+      );
     expect(jaws(1, 1)).toBeGreaterThanOrEqual(64);
     expect(jaws(3, 1)).toBeGreaterThan(jaws(1, 1) * 1.1);
     expect(jaws(1, 2)).toBeLessThan(jaws(1, 1));

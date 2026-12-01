@@ -31,7 +31,16 @@ export type VenomKit = BurstKit;
  * bite so they never merge, the glow behind the ink in the accent green, and
  * a poisoned monster's fume every 1.2 s (still never on the venom's own
  * one-second beat, and at most 10 on screen).
+ * Fix round (labfx-b2-r2): the jaws sat on the victim's head, right under
+ * the damage number every Fang bite throws up there, so they read small or
+ * not at all; they now bite on its body (z 14, the spit and drop with them),
+ * and the painted jaws (92% of their cell) span at least 64 px on screen
+ * from their first frame at 100% zoom. A bite that kills its victim (most
+ * Pokeys die to one or two) stays where it fell: the pieces followed the
+ * victim's view, which goes the moment it dies, so they vanished at once.
  */
+/** The share of the bite's cell its painted jaws span across (the sheet's `bite` cell, 176 of 192 px). */
+export const BITE_PAINTED = 176 / 192;
 export const FANG_B: VenomKit = {
   sheet: {
     cells: ["bite", "spit", "wisp", "drop"],
@@ -41,13 +50,13 @@ export const FANG_B: VenomKit = {
   },
   pieces: [
     // The bite on the victim: the glow behind it all (Modern), the spit (level 2) a beat later and further on, the jaws, a drop falling off.
-    { moment: "bite", cell: "bite", look: "modern", light: true, tint: "main", alpha: 0.3, crowd: 2, thin: 0.3, from: 1, low: false, place: "up", size: [52, 58], floor: 64, z: 38, jitter: 12, delay: 0, life: 240, fadeIn: 15, hold: 0.33 },
-    { moment: "bite", cell: "spit", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 2, low: false, place: "up", face: true, forward: 12, size: [64, 74], squash: 1.12, z: 34, delay: 45, life: 260, hold: 0.4 },
-    { moment: "bite", cell: "spit", light: true, tint: "accent", blend: "normal", alpha: 1, from: 2, low: false, place: "up", face: true, forward: 12, size: [54, 62], z: 34, delay: 45, life: 260, hold: 0.4 },
-    { moment: "bite", cell: "bite", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: true, place: "up", size: [62, 70], floor: 74, squash: 1.12, z: 38, jitter: 12, delay: 0, life: 300, fadeIn: 15, hold: 0.33 },
-    { moment: "bite", cell: "bite", light: true, tint: "core", blend: "normal", alpha: 1, from: 1, low: true, place: "up", size: [52, 58], floor: 64, z: 38, jitter: 12, delay: 0, life: 300, fadeIn: 15, hold: 0.33 },
-    { moment: "bite", cell: "drop", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: false, place: "up", size: [22, 24], squash: 1.12, z: 30, rise: -34, drift: 16, delay: 40, life: 380, hold: 0.6 },
-    { moment: "bite", cell: "drop", light: true, tint: "accent", blend: "normal", alpha: 1, from: 1, low: false, place: "up", size: [18, 20], z: 30, rise: -34, drift: 16, delay: 40, life: 380, hold: 0.6 },
+    { moment: "bite", cell: "bite", look: "modern", light: true, tint: "main", alpha: 0.3, crowd: 2, thin: 0.3, from: 1, low: false, place: "up", size: [62, 66], floor: 84, z: 14, jitter: 12, delay: 0, life: 240, fadeIn: 15, hold: 0.33 },
+    { moment: "bite", cell: "spit", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 2, low: false, place: "up", face: true, forward: 12, size: [64, 74], squash: 1.12, z: 10, delay: 45, life: 260, hold: 0.4 },
+    { moment: "bite", cell: "spit", light: true, tint: "accent", blend: "normal", alpha: 1, from: 2, low: false, place: "up", face: true, forward: 12, size: [54, 62], z: 10, delay: 45, life: 260, hold: 0.4 },
+    { moment: "bite", cell: "bite", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: true, place: "up", size: [66, 70], floor: 84, squash: 1.12, z: 14, jitter: 12, delay: 0, life: 300, fadeIn: 15, hold: 0.33 },
+    { moment: "bite", cell: "bite", light: true, tint: "core", blend: "normal", alpha: 1, from: 1, low: true, place: "up", size: [60, 62], floor: 74, z: 14, jitter: 12, delay: 0, life: 300, fadeIn: 15, hold: 0.33 },
+    { moment: "bite", cell: "drop", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: false, place: "up", size: [22, 24], squash: 1.12, z: 8, rise: -24, drift: 16, delay: 40, life: 380, hold: 0.6 },
+    { moment: "bite", cell: "drop", light: true, tint: "accent", blend: "normal", alpha: 1, from: 1, low: false, place: "up", size: [18, 20], z: 8, rise: -24, drift: 16, delay: 40, life: 380, hold: 0.6 },
     { moment: "bite", cell: "wisp", light: true, tint: "ink", blend: "normal", alpha: 0.8, from: 3, low: false, place: "up", size: [47, 50], squash: 1.1, z: 40, rise: 32, drift: 4, delay: 90, life: 600, hold: 0.4 },
     { moment: "bite", cell: "wisp", light: true, tint: "core", blend: "normal", alpha: 0.9, from: 3, low: false, place: "up", size: [40, 42], z: 40, rise: 32, drift: 4, delay: 90, life: 600, hold: 0.4 },
     // While poisoned: one small fume rising off it, now and then.
@@ -75,7 +84,14 @@ export const playFang = (kit: VenomKit, context: LabFxContext): LabFxPlayer => {
   const recentFumes = new Recent();
   const biteLength = momentLength(kit, "bite");
   const fumeLength = momentLength(kit, "fume");
-  const follow = (id: number) => (): Point | null => context.host.creepAt(id);
+  /** A victim's feet while it lives, then where it fell: a bite that kills still shows (its view goes at once). */
+  const follow = (id: number, at: Point) => {
+    let last = at;
+    return (): Point | null => {
+      last = context.host.creepAt(id) ?? last;
+      return last;
+    };
+  };
 
   const first = new FirstSeen();
   return {
@@ -92,7 +108,7 @@ export const playFang = (kit: VenomKit, context: LabFxContext): LabFxPlayer => {
       const crowd = recentBites.near(at, event.tick, 60);
       recentBites.add(at, event.tick + biteLength);
       const specs = planBurst(kit, { zoom: zoomOf(context), moment: "bite", rank: fang.rank, crowd, facing: Math.atan2(at.y - fang.at.y, at.x - fang.at.x), classic: context.classic, low: context.low, seed: event.tick * 31 + victim });
-      const pieces = playBurst(context, event.tick, specs, at, follow(victim));
+      const pieces = playBurst(context, event.tick, specs, at, follow(victim, at));
       // A first quiet fume no sooner than its gap after the bite, staggered by monster.
       fumes.allow(victim, event.tick, FUME_GAP + stagger(victim, TICKS_PER_SECOND));
       context.record({ move: FANG_ID, rank: fang.rank, hits: 1, strikes: 1, placed: 0, creeps: 1, pieces, tick: event.tick, at });
@@ -112,7 +128,7 @@ export const playFang = (kit: VenomKit, context: LabFxContext): LabFxPlayer => {
         recentFumes.add(creep.at, tick + fumeLength);
         const rank = venomOf.get(creep.id) ?? 1;
         const specs = planBurst(kit, { zoom: zoomOf(context), moment: "fume", rank, classic: context.classic, low: context.low, seed: tick * 17 + creep.id });
-        playBurst(context, tick, specs, creep.at, follow(creep.id));
+        playBurst(context, tick, specs, creep.at, follow(creep.id, creep.at));
       }
     },
     clear() {
