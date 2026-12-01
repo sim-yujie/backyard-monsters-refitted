@@ -427,7 +427,7 @@ export interface FlyerShotCue {
   readonly targetId: number;
   /** The champion's level, 4 to 6: a painted look may grow with it. */
   readonly level: number;
-  /** World px: where it leaves the champion ({@link headShotStart}). */
+  /** World px: the champion's head ({@link headPoint}), where a jet starts; the placeholder ball starts a fifth of the way on. */
   readonly from: Point;
   /** World px: the flyer in the air, where it is drawn. */
   readonly to: Point;
@@ -446,22 +446,22 @@ export const HEAD_LEAD = 0.35;
 export const FLASH_SHOT_LEAD = 0.2;
 
 /**
- * Where a walking champion's shot leaves him: his head, high on his body
- * and leaning toward the target, and Flash's fifth of the way on from it.
- * `feet` is his ground point and `top` the world y of the top of his body.
- * Placeholder geometry; a painted jet may pick its own mouth point.
+ * A walking champion's head, where a shot at a flyer leaves him: high on his
+ * body and leaning toward the target. `feet` is his ground point and `top`
+ * the world y of the top of his body. A painted jet starts here.
  */
-export const headShotStart = (feet: Point, top: number, target: Point): Point => {
+export const headPoint = (feet: Point, top: number, target: Point): Point => {
   const tall = Math.max(1, feet.y - top);
-  const headY = top + tall * HEAD_DROP;
   const dx = target.x - feet.x;
   const side = dx === 0 ? 0 : Math.sign(dx) * Math.min(Math.abs(dx), tall * HEAD_LEAD);
-  const head = { x: feet.x + side, y: headY };
-  return {
-    x: head.x + (target.x - head.x) * FLASH_SHOT_LEAD,
-    y: head.y + (target.y - head.y) * FLASH_SHOT_LEAD,
-  };
+  return { x: feet.x + side, y: top + tall * HEAD_DROP };
 };
+
+/** Where Flash's fireball appears: a fifth of the way from the head to the target ({@link FLASH_SHOT_LEAD}). */
+export const flashShotStart = (head: Point, target: Point): Point => ({
+  x: head.x + (target.x - head.x) * FLASH_SHOT_LEAD,
+  y: head.y + (target.y - head.y) * FLASH_SHOT_LEAD,
+});
 
 /**
  * Where a big flyer's shot leaves its body: the mouth, low on the cell and

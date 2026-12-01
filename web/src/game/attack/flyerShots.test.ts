@@ -6,7 +6,8 @@ import {
   PROJECTILE_TICKS,
   drawsProjectile,
   flyerShotOf,
-  headShotStart,
+  flashShotStart,
+  headPoint,
 } from "./creepFx";
 import { swingsFirst } from "./shotLedger";
 
@@ -61,23 +62,24 @@ describe("the flyer shot looks", () => {
   });
 });
 
-describe("headShotStart", () => {
+describe("headPoint and flashShotStart", () => {
   const feet = { x: 100, y: 200 };
   const top = 100; // a body 100 px tall
 
-  it("leaves from high on the body, leaning toward the target, a fifth of the way on (Korath.as:111)", () => {
-    const target = { x: 300, y: 50 };
-    const from = headShotStart(feet, top, target);
-    const head = { x: 100 + 35, y: 130 };
-    expect(from.x).toBeCloseTo(head.x + (target.x - head.x) * FLASH_SHOT_LEAD);
-    expect(from.y).toBeCloseTo(head.y + (target.y - head.y) * FLASH_SHOT_LEAD);
+  it("puts the head high on the body, leaning toward the target", () => {
+    expect(headPoint(feet, top, { x: 300, y: 50 })).toEqual({ x: 135, y: 130 });
+    expect(headPoint(feet, top, { x: -300, y: 50 })).toEqual({ x: 65, y: 130 });
+    // It leans no further than the target is to the side.
+    expect(headPoint(feet, top, { x: 110, y: 40 }).x).toBeCloseTo(110);
   });
 
-  it("leans no further than the target is to the side", () => {
-    const from = headShotStart(feet, top, { x: 110, y: 40 });
-    const headX = 110;
-    expect(from.x).toBeCloseTo(headX);
-    expect(headShotStart(feet, top, { x: 60, y: 40 }).x).toBeLessThan(100);
+  it("starts Flash's ball a fifth of the way from the head to the target (Korath.as:111)", () => {
+    const head = { x: 135, y: 130 };
+    const target = { x: 300, y: 50 };
+    const from = flashShotStart(head, target);
+    expect(FLASH_SHOT_LEAD).toBe(0.2);
+    expect(from.x).toBeCloseTo(135 + 165 * 0.2);
+    expect(from.y).toBeCloseTo(130 - 80 * 0.2);
   });
 });
 

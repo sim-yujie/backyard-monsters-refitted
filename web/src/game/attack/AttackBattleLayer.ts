@@ -54,7 +54,8 @@ import {
   PROJECTILE_TICKS,
   drawsProjectile,
   flyerShotOf,
-  headShotStart,
+  flashShotStart,
+  headPoint,
   jumpTicks,
   lossOf,
   lungeOffset,
@@ -1381,7 +1382,8 @@ export class AttackBattleLayer {
       this.settleGone(seen, tick);
 
       this.towerFx.update(tick, (id) => this.views.get(id)?.snapshot ?? undefined, live);
-      this.landFlyerShots(tick);
+      // On the shown clock: a killing shot that ended the attack still lands (the battle's clock stops).
+      this.landFlyerShots(shown, tick);
       this.showReleased(this.ledger.expire(tick), tick);
       this.paintCreeps(tick);
       this.raiseFx.update(tick, (at, reach) => this.creepNear(at, reach), this.zombies());
@@ -2943,7 +2945,7 @@ export class AttackBattleLayer {
       casterId: event.creepId,
       targetId: event.creepTargetId,
       level: view.snapshot?.level ?? 0,
-      from: headShotStart({ x: view.lastX, y: view.lastY }, view.top, target),
+      from: headPoint({ x: view.lastX, y: view.lastY }, view.top, target),
       to: target,
       look,
     });
@@ -2963,15 +2965,22 @@ export class AttackBattleLayer {
       this.frostBake.shard(cue.tick, cue.casterId, cue.from, cue.targetId, cue.to);
       return;
     }
-    this.fx.projectile(cue.tick, cue.from, cue.to, -1, true, 0, cue.look.lands, cue.look.placeholder);
+    // Flash's ball appears a fifth of the way from his head (`Korath.as:111`).
+    this.fx.projectile(cue.tick, flashShotStart(cue.from, cue.to), cue.to, -1, true, 0, cue.look.lands, cue.look.placeholder);
   }
 
-  /** Lets go of the wounds held by flyer shots that have landed. */
-  private landFlyerShots(tick: number): void {
+  /**
+   * Lets go of the wounds held by flyer shots that have landed by `shown`,
+   * the tick the shots are drawn at. Once the attack has ended the battle's
+   * clock stands still and only the shown one goes on, so a shot that
+   * killed the last attacker still lands; what it lets go of is stamped
+   * with the battle's `tick`, as the creeps are drawn on it.
+   */
+  private landFlyerShots(shown: number, tick: number): void {
     if (this.flyerShots.length === 0) return;
     let keep = 0;
     for (const shot of this.flyerShots) {
-      if (shot.lands <= tick) this.showReleased(this.ledger.land(shot.key), tick);
+      if (shot.lands <= shown) this.showReleased(this.ledger.land(shot.key), tick);
       else this.flyerShots[keep++] = shot;
     }
     this.flyerShots.length = keep;
