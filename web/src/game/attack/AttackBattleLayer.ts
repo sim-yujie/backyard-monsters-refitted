@@ -2940,12 +2940,16 @@ export class AttackBattleLayer {
     this.fx.number(event.tick, key, -1, event.amount, over, "defenderLoss", { thorns: true });
   }
 
-  /** A ranked Malphus dodged a hit (Lab "Dodge", beta 9): "Dodge" over it, where a number would be. */
+  /**
+   * A ranked Malphus dodged a hit (Lab "Dodge", beta 9): a plain "0" over it,
+   * as its damage number would be (owner, 1 Dec 2026: no word, every look).
+   */
   private onDodge(event: Extract<BattleVisualEvent, { kind: "dodge" }>): void {
     const view = this.views.get(event.creepId);
     const ground = view ? { x: view.lastX, y: view.lastY } : groundWorld(event.ix, event.iy, this.origin);
     const at = { x: ground.x, y: (view?.top ?? ground.y - BODY_HEIGHT) - 6 };
-    this.fx.word(event.tick, `creep:${event.creepId}`, event.creepId, "Dodge", at);
+    const defends = view?.snapshot?.friendly ?? false;
+    this.fx.zero(event.tick, `creep:${event.creepId}`, event.creepId, at, lossOf(defends ? "defender" : "attacker"));
   }
 
   /** A champion shrugged an effect off (the champion pentagon): the slashed pop beside its health bar. */
