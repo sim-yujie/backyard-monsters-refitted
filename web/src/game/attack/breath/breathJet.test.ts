@@ -12,6 +12,8 @@ import {
   korathMouth,
 } from "./breathJet";
 import atlas from "./breathAtlas.json";
+import { BREATH_JET_LOOK } from "../creepFx";
+import { JET_LANDS_TICKS, JET_LASTS_TICKS } from "./breathJet";
 
 const TAKES: BreathTake[] = ["a", "b"];
 const LOOKS: BreathLook[] = ["modern", "classic"];
@@ -19,6 +21,14 @@ const cellOf = (take: BreathTake, look: BreathLook, cell: string): number[] =>
   (atlas as unknown as Record<string, Record<string, { cells: Record<string, number[]> }>>)[take]![look]!.cells[cell]!;
 const isCone = (cell: string): boolean => cell.startsWith("cone");
 const held = JET_LANDS_MS + 50;
+
+describe("the flyer-shot look", () => {
+  it("lands and lasts as the jet is drawn", () => {
+    expect(BREATH_JET_LOOK.form).toBe("jet");
+    expect(BREATH_JET_LOOK.lands).toBe(JET_LANDS_TICKS);
+    expect(BREATH_JET_LOOK.lasts).toBe(JET_LASTS_TICKS);
+  });
+});
 
 describe("the address switch", () => {
   it("reads ?breath=a and ?breath=b, nothing else", () => {
@@ -77,7 +87,7 @@ describe("the jet's geometry", () => {
               const splash = pieces.find((p) => p.cell.startsWith("splash") && p.blend === "normal")!;
               const back = Math.hypot(target.x - splash.x, target.y - splash.y);
               expect(back).toBeGreaterThan(0);
-              expect(back).toBeLessThan(25);
+              expect(back).toBeLessThan(35);
             }
           });
         }
@@ -110,7 +120,7 @@ describe("the jet's geometry", () => {
         };
         expect(width(5)).toBeGreaterThan(width(4) * 1.3);
         expect(width(6)).toBeGreaterThan(width(5) * 1.25);
-        expect(width(6)).toBeCloseTo(52, 0);
+        expect(width(6)).toBeCloseTo(take === "a" ? 62 : 44, 0);
       }
     }
   });

@@ -34,8 +34,8 @@ export const breathTake = (search: string = pageSearch()): BreathTake | null => 
 export const JET_LANDS_MS = 120;
 /** Everything holds at full strength until here, then thins and fades. */
 export const JET_HOLD_MS = 300;
-/** Gone. */
-export const JET_DIES_MS = 450;
+/** Gone (neon, in-game footage: a fade over 100 ms, not 150, so the jet does not outlast the breath pose). */
+export const JET_DIES_MS = 400;
 const MS_PER_TICK = 1000 / 80;
 /** The same in battle ticks, for `FLYER_SHOT_LOOKS`-style looks. */
 export const JET_LANDS_TICKS = Math.round(JET_LANDS_MS / MS_PER_TICK);
@@ -69,8 +69,9 @@ interface Tune {
 
 const TUNES: Readonly<Record<BreathTake, Tune>> = {
   a: {
-    far: { 4: 26, 5: 38, 6: 52 },
-    cagedCap: 0.88,
+    // neon, in-game footage (neon/c1): thicker, it read as a thin torch beam; thinner again at short spans
+    far: { 4: 32, 5: 46, 6: 62 },
+    cagedCap: 0.7,
     cone: { 4: "cone4", 5: "cone6", 6: "cone6" },
     billows: { 4: 0, 5: 0, 6: 0 },
     smoke: { 4: 0, 5: 2, 6: 3 },
@@ -78,26 +79,28 @@ const TUNES: Readonly<Record<BreathTake, Tune>> = {
     smokeAlpha: 0.48,
     embers: { 4: 1, 5: 1, 6: 2 },
     splashes: ["splash-a"],
-    splashXY: [1, 1],
-    splashAlpha: 1,
+    splashXY: [0.75, 0.75],
+    splashAlpha: 0.72,
     splashBack: 10,
     mouthIn: 6,
     mouthSize: 0.85,
     squashShort: 1.6,
   },
   b: {
-    far: { 4: 26, 5: 38, 6: 52 },
+    // neon, in-game footage: a little narrower, and a smaller, fainter burst set further back, so a side-on
+    // defending shot no longer buries Fomor's face
+    far: { 4: 24, 5: 33, 6: 44 },
     cagedCap: 0.72,
     cone: { 4: "cone", 5: "cone", 6: "cone" },
     billows: { 4: 0, 5: 1, 6: 2 },
     smoke: { 4: 0, 5: 2, 6: 3 },
     smokeSize: 0.72,
-    smokeAlpha: 0.5,
+    smokeAlpha: 0.22,
     embers: { 4: 1, 5: 2, 6: 2 },
     splashes: ["splash-a", "splash-b"],
-    splashXY: [0.82, 0.98],
-    splashAlpha: 0.88,
-    splashBack: 12,
+    splashXY: [0.66, 0.76],
+    splashAlpha: 0.65,
+    splashBack: 20,
     mouthIn: 2,
     mouthSize: 1,
     squashShort: 1.4,
@@ -301,7 +304,8 @@ export function jetPieces(moment: JetMoment): JetPiece[] {
       for (let i = 0; i < U.embers[level]!; i += 1) {
         const ke = ((16 + 4 * i) * EMBER_BY_LEVEL[level]!) / size("embers");
         const side = (6 + 6 * i) * (i % 2 === 0 ? 1 : -1) * (0.6 + fly);
-        piece("embers", at(span + 4 + 26 * fly, side), ang + (i % 2 === 0 ? 0.3 : -0.3), ke, ke, 1 - smooth((t - JET_LANDS_MS - 160) / 160));
+        const emberAlpha = take === "b" ? 0.75 : 1;
+        piece("embers", at(span + 4 + 26 * fly, side), ang + (i % 2 === 0 ? 0.3 : -0.3), ke * (take === "b" ? 0.7 : 1), ke, emberAlpha * (1 - smooth((t - JET_LANDS_MS - 160) / 160)));
       }
     }
   }
@@ -406,7 +410,8 @@ export class BreathJetFx {
       if (ageMs < 0) continue;
       const caster = this.host.caster(jet.caster);
       let body: Container | null = null;
-      if (caster) {
+      if (caster && (ageMs <= JET_HOLD_MS || !jet.lastMouth)) {
+        // The root follows his drawn mouth while he breathes; once the jet fades it stays put.
         const m = korathMouth(caster.level, this.look, caster.column, caster.frame);
         jet.lastMouth = { x: caster.feet.x + m.x, y: caster.feet.y + m.y };
         jet.hidden = m.hidden;
