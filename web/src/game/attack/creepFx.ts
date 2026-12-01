@@ -424,6 +424,13 @@ export const FLYER_SHOT_LOOKS: Readonly<Record<FlyerShotKind, FlyerShotLook>> = 
   iceShards: { form: "travel", lands: FLYER_SHOT_TICKS, placeholder: "frostball" },
 };
 
+/**
+ * Korath's painted Breath of Fire (`breath/breathJet.ts`), on trial behind `?breath=a|b`: a jet that reaches
+ * the flyer 120 ms after the swing (the number waits for it) and is gone by 450 ms. Without the switch, or
+ * until its art is in, the `breathOfFire` look above (the placeholder ball) is used.
+ */
+export const BREATH_JET_LOOK: FlyerShotLook = { form: "jet", lands: 10, lasts: 36, placeholder: "fireball" };
+
 /** World px from head to flyer at which a flyer shot is thrown as drawn: full size, its own arc. */
 export const FULL_THROW_GAP = 120;
 /** World px from head to flyer at and under which it is thrown smallest and lobbed highest. */
