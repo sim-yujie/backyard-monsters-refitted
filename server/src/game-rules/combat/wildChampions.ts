@@ -57,13 +57,15 @@ export const WILD_CHAMPION_PROPS: Readonly<Record<string, WildChampionStat>> = {
       // Between Fomor and Korath (owner, 27 Nov 2026: "closer to Fomor and
       // Korath, more hybrid-ish"). Retuned 28 Nov 2026 with the aura's sight
       // cut (`champions.ts`, `krampusSightCut`): towers near him see less far,
-      // so he takes far fewer shots than his health suggests. Alone on the
-      // sandbox test yard he wrecks about 11/17/23% at levels 1/3/6 (Fomor
-      // 6/9/12%, Korath 17/24/29%; `art-samples/frost-tribe/abilities/specs/
-      // krampus-tune.mjs`). Korath's melee reach.
+      // so he takes far fewer shots than his health suggests. Korath's melee
+      // reach.
+      // Health and damage x2.75 at every level (owner, 1 Dec 2026, the
+      // champion pentagon: a raid boss who beats a fed level 6 Gorgo and
+      // Fomor with all unlocks). Was 17,000-62,000 health and 800-1,700
+      // damage; the two halves, 2,612.5 and 3,162.5, round up to whole.
       speed: [1.3, 1.5, 1.9, 2, 2.2, 2.4],
-      health: [17000, 30000, 42000, 50000, 56000, 62000],
-      damage: [800, 950, 1150, 1400, 1600, 1700],
+      health: [46750, 82500, 115500, 137500, 154000, 170500],
+      damage: [2200, 2613, 3163, 3850, 4400, 4675],
       range: [35, 45, 55, 60, 65, 65],
       // The frost aura's slow on defending monsters, as a share (0.15 = 15% slower),
       // and its radius in the engine's range space (Fomor's enrage reaches 250 in it), per level.

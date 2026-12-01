@@ -1,6 +1,6 @@
 import { TICKS_PER_SECOND, championStat } from "./stats.js";
 import { CHAMPION_PROPS } from "./combatStatsData.js";
-import { championBasePower, championMaxPower } from "./championAbilities.js";
+import { championBasePower, championMaxPower, hasAbility } from "./championAbilities.js";
 
 /**
  * The champions' own abilities, as the Flash champions use them (issue #222).
@@ -403,3 +403,45 @@ export const krampusFreezeTicks = (level: number): number =>
 /** The slow in whole percent, 0-90, for the towers' tick count (integers: same everywhere). */
 export const krampusSlowPercent = (level: number): number =>
   Math.max(0, Math.min(90, Math.round(krampusAuraSlow(level) * 100)));
+
+/* ── Counters: what a champion shrugs off (beta 10) ──────────────────────── */
+
+/**
+ * The champion pentagon (owner, 1 Dec 2026: "I dont want there to be a
+ * popular champion simply based on how strong it is"): at level 6 with every
+ * unlock each champion beats two and loses to two, through counters a player
+ * can see.
+ *
+ * - Drull's Obsidian Hide (`championAbilities.ts`), once unlocked, also keeps
+ *   off every burn (Korath's flame, a ranked Sabnox's burn, the Descent's yard
+ *   burn), every chill (Krampus's frost aura, his Ice Shards, a frostball)
+ *   and every frostbite (Krampus's, a frost Fang's).
+ * - Korath's Inner fire comes with his Burn power ({@link KORATH_POWER_BURN}):
+ *   frost can't chill or frostbite him.
+ * - Krampus is Unstoppable: nothing stuns him. Gorgo's Ground Slam is the
+ *   only stun on a monster or champion.
+ *
+ * A blocked effect is dropped whole, and the drawing pops an "immune" mark
+ * over the champion (`BattleVisualEvent` `immune`).
+ */
+export type ImmuneTo = "burn" | "chill" | "frostbite" | "stun";
+
+/** What {@link immuneTo} reads off a fighter: the engine's creep has all four. */
+export interface ImmuneFighter {
+  readonly monsterId: string;
+  readonly champion: boolean;
+  /** Gorgo's, Drull's and Fomor's unlocked abilities, 0 to 3. */
+  readonly abilities: number;
+  /** The champion's power level as its class reads it (`championPower`). */
+  readonly power: number;
+}
+
+/** Whether `fighter` shrugs off `what` (see {@link ImmuneTo}). */
+export const immuneTo = (what: ImmuneTo, fighter: ImmuneFighter): boolean => {
+  if (!fighter.champion) return false;
+  const id = fighter.monsterId;
+  if (what === "stun") return id === KRAMPUS_ID;
+  const hide = id === DRULL_ID && hasAbility(id, fighter.abilities, "obsidianHide");
+  if (what === "burn") return hide;
+  return hide || hasFlame(id, fighter.power);
+};

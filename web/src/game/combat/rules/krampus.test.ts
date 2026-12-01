@@ -92,10 +92,10 @@ describe("Krampus's numbers (proposed, wildChampions.ts)", () => {
   it("grows from level 1 to 6", () => {
     expect(
       [1, 6].map((level) => championStat(KRAMPUS_ID, "health", level)),
-    ).toEqual([17_000, 62_000]);
+    ).toEqual([46_750, 170_500]);
     expect(
       [1, 6].map((level) => championStat(KRAMPUS_ID, "damage", level)),
-    ).toEqual([800, 1_700]);
+    ).toEqual([2_200, 4_675]);
     expect(
       [1, 6].map((level) => championStat(KRAMPUS_ID, "speed", level)),
     ).toEqual([1.3, 2.4]);
@@ -254,7 +254,7 @@ describe("Krampus in a fight", () => {
   });
 
   it("thaws everything when it falls", () => {
-    // Six level 10 Cannon Towers round a harvester: a level 1 Krampus (20,000 health) falls.
+    // Six level 10 Cannon Towers round a harvester: a level 1 Krampus (46,750 health) falls.
     const yard = yardOf({
       "1": { id: 1, t: 1, l: 1, X: 0, Y: 0, st: 1_000_000 },
       ...Object.fromEntries(
@@ -274,7 +274,7 @@ describe("Krampus in a fight", () => {
     const battle = createBattle(yard, { seed: 3, wildChampions: true });
     fling(battle, -20, {}, { t: 6, l: 1 });
     let heldWhileAlive = 0;
-    watch(battle, 8000, () => {
+    watch(battle, 16000, () => {
       if ((krampusOf(battle)?.hp ?? 0) > 0)
         heldWhileAlive = Math.max(heldWhileAlive, battle.blindedTowers().length);
     });

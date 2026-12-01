@@ -111,7 +111,7 @@ describe("an arena fighter", () => {
     expect(gorgo).toMatchObject({ t: 1, l: 6, pl: 4, fb: 3, status: 0 });
     expect(gorgo.hp).toBe(250_000);
     expect(arenaEntry(fighter(1, 3, 5)).fb).toBe(0);
-    expect(arenaEntry(fighter(6, 0))).toMatchObject({ t: 6, l: 6, pl: 0, fb: 0, hp: 62_000 });
+    expect(arenaEntry(fighter(6, 0))).toMatchObject({ t: 6, l: 6, pl: 0, fb: 0, hp: 170_500 });
   });
 });
 
