@@ -56,8 +56,10 @@ export const HELP_EDGE_SHARE = 0.25;
 export const HELP_GROUP_MIN_SIZE = 3;
 /** ... giving at least this many helps ... */
 export const HELP_GROUP_MIN_HELPS = 10;
-/** ... with at least this share of them to each other. */
+/** ... with at least this share of them to each other ... */
 export const HELP_GROUP_INSIDE_SHARE = 0.7;
+/** ... and at most this many accounts: a bigger cluster is friends of friends chained together, not one feeder. */
+export const HELP_GROUP_MAX_SIZE = 15;
 /** An account made this recently is "new". */
 export const NEW_ACCOUNT_DAYS = 14;
 
@@ -234,8 +236,8 @@ interface RunState {
   last: number;
   /** The newest gaps, at most {@link EVEN_RUN_GAPS}. */
   window: number[];
-  /** The run under way, or null. */
-  run: { startAt: number; gaps: number[] } | null;
+  /** The run under way, as running sums (never every gap: a steady script's run can last all day), or null. */
+  run: { startAt: number; gaps: number; sum: number; min: number; max: number } | null;
 }
 
 /**
@@ -271,15 +273,19 @@ export class EvenRunTracker {
     let started = false;
     if (state.run === null) {
       started = true;
-      const startAt = atMs - state.window.reduce((sum, g) => sum + g, 0);
-      state.run = { startAt, gaps: [...state.window] };
+      const sum = state.window.reduce((total, g) => total + g, 0);
+      state.run = { startAt: atMs - sum, gaps: state.window.length, sum, min: Math.min(...state.window), max: Math.max(...state.window) };
     } else {
-      state.run.gaps.push(gap);
+      const run = state.run;
+      run.gaps++;
+      run.sum += gap;
+      run.min = Math.min(run.min, gap);
+      run.max = Math.max(run.max, gap);
     }
-    const { gaps, startAt } = state.run;
-    const meanMs = gaps.reduce((sum, g) => sum + g, 0) / gaps.length;
-    const spread = Math.max(...gaps.map((g) => Math.abs(g - meanMs))) / meanMs;
-    return { run: { gaps: gaps.length, meanMs: Math.round(meanMs), spread, startAt, endAt: atMs, route }, started };
+    const { gaps, sum, min, max, startAt } = state.run;
+    const meanMs = sum / gaps;
+    const spread = Math.max(max - meanMs, meanMs - min) / meanMs;
+    return { run: { gaps, meanMs: Math.round(meanMs), spread, startAt, endAt: atMs, route }, started };
   }
 
   /** Forgets accounts with no action since `beforeMs`. */
@@ -608,7 +614,7 @@ export const helpGroups = (edges: readonly HelpEdge[]): HelpGroup[] => {
   }
   const groups: HelpGroup[] = [];
   for (const userids of members.values()) {
-    if (userids.length < HELP_GROUP_MIN_SIZE) continue;
+    if (userids.length < HELP_GROUP_MIN_SIZE || userids.length > HELP_GROUP_MAX_SIZE) continue;
     const inGroup = new Set(userids);
     let total = 0;
     let inside = 0;
@@ -623,6 +629,15 @@ export const helpGroups = (edges: readonly HelpEdge[]): HelpGroup[] => {
   }
   return groups.sort((a, b) => b.inside / b.given - a.inside / a.given || b.userids.length - a.userids.length);
 };
+
+/**
+ * Whether a closed help group looks like feeding rather than a circle of
+ * friends (who also help mostly each other): at least half its accounts new
+ * ({@link NEW_ACCOUNT_DAYS} days), or two or more of them signing in on one
+ * network that day, as the hand-run scan found its groups (shared keys first).
+ */
+export const isFeedingGroup = (size: number, newAccounts: number, onOneNetwork: number): boolean =>
+  newAccounts * 2 >= size || onOneNetwork >= 2;
 
 // ---- Empire growth ------------------------------------------------------------
 

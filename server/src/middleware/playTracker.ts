@@ -10,7 +10,9 @@ import { isStaticPath } from "../utils/staticPaths.js";
  * Mounted just inside `trackResponseTimes` and outside `ErrorInterceptor`
  * (`server.ts`), so it sees the status the client got (a 401 included) and
  * reads the account `verifyUserAuth` set, after the route has run. The
- * `/connection` heartbeat and static files are skipped. It only adds to
+ * `/connection` heartbeat (also the health check Caddy and the uptime check
+ * call), static files and CORS preflights (`OPTIONS`, which carry no sign-in
+ * and are answered before this anyway) are skipped. It only adds to
  * counts in memory, never waits on a store, and never throws.
  *
  * @param recorder - The recorder; the process's own by default.
@@ -18,7 +20,7 @@ import { isStaticPath } from "../utils/staticPaths.js";
 export const playTracker =
   (recorder: () => PlayRecorder | null = playRecorder) =>
   async (ctx: Context, next: Next): Promise<void> => {
-    if (ctx.path === "/connection" || isStaticPath(ctx.path)) return next();
+    if (ctx.method === "OPTIONS" || ctx.path === "/connection" || isStaticPath(ctx.path)) return next();
     const started = performance.now();
     try {
       await next();

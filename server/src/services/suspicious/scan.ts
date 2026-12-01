@@ -21,6 +21,7 @@ import {
   evenTimingFlags,
   heaviestAccounts,
   helpGroups,
+  isFeedingGroup,
   lockstepPairs,
   longHoursFlags,
   newInTop,
@@ -579,11 +580,12 @@ export const scanDay = async (em: EntityManager, options: ScanOptions): Promise<
   }));
   const netsOf = new Map<number, Set<string>>();
   for (const link of links) netsOf.set(link.userid, (netsOf.get(link.userid) ?? new Set<string>()).add(link.net));
-  const help: ScanGroup[] = helps.map((group) => {
+  const help: ScanGroup[] = helps.flatMap((group) => {
     const fresh = group.userids.filter(isNew).length;
     const shared = new Map<string, number>();
     for (const userid of group.userids) for (const net of netsOf.get(userid) ?? []) shared.set(net, (shared.get(net) ?? 0) + 1);
     const sameNet = [...shared].filter(([, k]) => k >= 2).sort((a, b) => b[1] - a[1])[0];
+    if (!isFeedingGroup(group.userids.length, fresh, sameNet?.[1] ?? 0)) return [];
     return {
       label: `Help group ${helpLabel(group.userids.join(","))}`,
       kind: "help",
@@ -593,7 +595,7 @@ export const scanDay = async (em: EntityManager, options: ScanOptions): Promise<
         `${group.inside} of the ${group.given} helps they gave in ${HELP_WINDOW_DAYS} days went to each other ` +
         `(${Math.round((group.inside / group.given) * 100)}%); ${fresh} of ${group.userids.length} accounts made in the last ${NEW_ACCOUNT_DAYS} days` +
         (sameNet ? `; ${sameNet[1]} of them signed in on Network ${netLabel(sameNet[0])}` : ""),
-    };
+    } satisfies ScanGroup;
   });
   const loopsOut: ScanLoop[] = loops.map((loop) => ({
     label: `Device ${devLabel(loop.client)}`,

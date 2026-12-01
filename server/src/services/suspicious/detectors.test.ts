@@ -13,6 +13,7 @@ import {
   hourRanges,
   hoursIn,
   isEven,
+  isFeedingGroup,
   isScriptAgent,
   lockstepPairs,
   longHoursFlags,
@@ -106,6 +107,13 @@ describe("even timing (section 1)", () => {
     const run = longestRun([...Array.from({ length: 30 }, () => 6_000), 120_000, ...Array.from({ length: 5 }, () => 6_000)]);
     expect(run!.gaps).toBe(30);
     expect(run!.endAt - run!.startAt).toBe(30 * 6_000);
+  });
+
+  test("a script steady all day keeps one run in constant memory", () => {
+    const run = longestRun(Array.from({ length: 200_000 }, (_, i) => 10_000 + (i % 5) * 100));
+    expect(run!.gaps).toBe(200_000);
+    expect(run!.meanMs).toBe(10_200);
+    expect(run!.spread).toBeCloseTo(200 / 10_200, 6);
   });
 
   test("isEven wants every gap within 10% of the mean", () => {
@@ -250,6 +258,27 @@ describe("help-feeding groups (section 3)", () => {
     expect(groups[0]!.userids).toEqual(ring);
     expect(groups[0]!.given).toBe(41);
     expect(groups[0]!.inside).toBe(40);
+  });
+
+  test("a chain of 30 accounts each helping the next is not a group (friends of friends)", () => {
+    const edges = range(1, 29).map((i) => ({ helper: 100 + i, owner: 101 + i, helps: 4 }));
+    edges.push(...range(1, 29).map((i) => ({ helper: 101 + i, owner: 100 + i, helps: 4 })));
+    expect(helpGroups(edges)).toHaveLength(0);
+  });
+
+  test("two circles of old friends joined by one bridge are closed, but not feeding", () => {
+    const circle = (ids: number[]) =>
+      ids.flatMap((helper) => ids.filter((owner) => owner !== helper).map((owner) => ({ helper, owner, helps: 3 })));
+    const a = [1, 2, 3, 4, 5];
+    const b = [6, 7, 8, 9, 10];
+    const groups = helpGroups([...circle(a), ...circle(b), { helper: 5, owner: 6, helps: 6 }]);
+    expect(groups).toHaveLength(1);
+    expect(groups[0]!.userids).toHaveLength(10);
+    // No new accounts and no shared network: listed nowhere.
+    expect(isFeedingGroup(10, 0, 0)).toBe(false);
+    // Half new, or two on one network: feeding.
+    expect(isFeedingGroup(4, 2, 0)).toBe(true);
+    expect(isFeedingGroup(6, 0, 2)).toBe(true);
   });
 
   test("friends who help widely are not a group", () => {
