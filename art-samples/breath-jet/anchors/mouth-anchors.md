@@ -85,3 +85,9 @@ and on the beat frame and moves the beat mark by the grin's shift. Classic takes
 (15+ px, at most 7 px of change; L5 c12/c13 and L6 c12/c13 kept the old marks); Modern takes the halfway point
 (the 3D sheets' bright lava cracks pull the yellow centroid inward on side views, the old marks sat at the jaw's
 front edge). Checked by eye at 3x around the head, every visible heading, L4-L6.
+
+Then, after neon's in-game review (L4 jet off his face): on the side headings (c4-c6, c13-c15) the L4 and L5
+Modern marks and the L4 Classic marks sat behind the face (up to ~15 px; the L6 marks scaled down do not fit the
+smaller bodies, whose heads poke further forward). `front.py` finds the silhouette's front at head height; each
+side-heading mark on frame 0 and the beat frame was set by eye to the old mark, or halfway to that front where the
+face is (the front itself is often a fist). L6 and L5 Classic were already on the face.
