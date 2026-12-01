@@ -1192,7 +1192,9 @@ export class AttackBattleLayer {
       this.effectsLow || this.juice === "reduced",
       options.abilitySheet,
     );
-    this.overlay.addChild(this.immunePops.root);
+    // Over the bars, under the numbers and ability words: a neighbour's number
+    // rising through a pop beside a bar stays readable.
+    this.overlay.addChildAt(this.immunePops.root, this.overlay.getChildIndex(this.fx.root));
     const frostHost: FrostBakeHost = {
       air: () => this.airLayer(),
       ground: () => this.debrisLayer(),
@@ -1671,6 +1673,11 @@ export class AttackBattleLayer {
   /** The projectiles, smoke and damage numbers, for a test or the dev hook to read. */
   get creepEffects(): CreepFx {
     return this.fx;
+  }
+
+  /** The champions' immune pops, for a test or the dev hook to read. */
+  get immuneEffects(): ImmunePops {
+    return this.immunePops;
   }
 
   /** The towers' guns and bullets, for a test or the dev hook to read. */
