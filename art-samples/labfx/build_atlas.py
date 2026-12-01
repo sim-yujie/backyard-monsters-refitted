@@ -1,4 +1,4 @@
-"""Builds the Lab-ability effect sheets (pilot: Fink and Bandito) from the Codex sol sheets.
+"""Builds the pilot's take A and C sheets (Fink and Bandito) from the Codex sol sheets; take B is per ability.
 
 python3 -I art-samples/labfx/build_atlas.py <worktree>   (the Codex sheets beside it, one folder per job)
 Writes server/public/assets/fx/labfx/<take>.<look>.webp: cells of 192 px, 6 across, in the order of
@@ -69,11 +69,8 @@ def save(tiles, name):
 a_light = lights("a-light", 2, 2, 4)
 save(a_light + solids("a-solid-m", 2, 2, (3,)), "a.modern.webp")
 save(a_light + solids("a-solid-c", 2, 2, (3,)), "a.classic.webp")
-# Take B, Vicious Kinetic: whip, fang, needles, glint, blade, vortex (all light, one sheet for both looks).
-# Tuned (1 Dec): laid on as paint over a dark ink copy, so its strokes are cut denser (gamma 0.6).
-b_light = lights("b-light", 3, 2, 6, gamma=0.6)
-save(b_light, "b.modern.webp")
-save(b_light, "b.classic.webp")
+# Take B, Vicious Kinetic (the owner's pick) is cut per ability since 1 Dec: b/<id>/cut.json, by
+# tools/labfx/build_sheet.py, into server/public/assets/fx/labfx/b/<id>.webp. Its pilot painting is b-light.
 # Take C, Savage Sculpted: pincers, starburst, spike, sabre, dust, rocks (solid) + core, comet, swirl (light).
 c_light = lights("c-light", 2, 2, 3)
 save(solids("c-solid-m", 3, 2, (4, 5)) + c_light, "c.modern.webp")

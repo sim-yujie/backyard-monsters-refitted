@@ -66,8 +66,8 @@ import { DAVE_ID } from "@/game/combat/rules/specialMoves";
 import { BlastFx, type PunchyStrength } from "./blastFx";
 import { RingFx } from "./ringFx";
 import { AbilityBits } from "./abilityBits";
-import { LAB_FX_MOVES, LabFx, labFxTake } from "./labFx/labFx";
-import type { LabFxTakeId } from "./labFx/labFxTakes";
+import { LabFx, labFxTake } from "./labFx/labFx";
+import type { LabFxCreep, LabFxTakeId } from "./labFx/kit";
 import {
   type Anchors,
   type BodyPulse,
@@ -730,11 +730,11 @@ export interface AttackBattleLayerOptions {
   /** The champion abilities' painted sheet (`abilityBits.ts`); a test hands in its own. */
   readonly abilitySheet?: (url: string) => Promise<Texture>;
   /**
-   * The Lab abilities' painted effects pilot (`labFx/labFx.ts`): a take, or
-   * null for today's rings; the address's `?labfx=` when left out.
+   * The Lab abilities' painted effects (`labFx/labFx.ts`): a take, or null
+   * for today's look; the address's `?labfx=` when left out.
    */
   readonly labFx?: LabFxTakeId | null;
-  /** The pilot's sheet; a test hands in its own. */
+  /** Their sheets; a test hands in its own. */
   readonly labFxSheet?: (url: string) => Promise<Texture>;
   /** The bomb rain's randomness; `Math.random` unless a test fixes it. */
   readonly random?: () => number;
@@ -808,6 +808,17 @@ interface CreepView {
   /** Gorgo's stone surface over his body while Stone Skin lasts, masked to his shape. */
   stoneCoat: { readonly root: Container; readonly tiles: TilingSprite; readonly mask: Sprite } | null;
 }
+
+/** A creep as the Lab effects see it (`labFx/kit.ts`). */
+const labCreep = (view: CreepView): LabFxCreep => ({
+  id: view.id,
+  monsterId: view.monsterId,
+  rank: view.snapshot?.rank ?? 0,
+  friendly: view.snapshot?.friendly ?? false,
+  swingGap: view.swingGap,
+  at: { x: view.lastX, y: view.lastY },
+  snapshot: view.snapshot,
+});
 
 type DeathEvent = Extract<BattleVisualEvent, { kind: "death" }>;
 
@@ -1134,14 +1145,23 @@ export class AttackBattleLayer {
               const view = this.views.get(id);
               return view ? { x: view.lastX, y: view.lastY } : null;
             },
+            creep: (id) => {
+              const view = this.views.get(id);
+              return view ? labCreep(view) : null;
+            },
+            creeps: () => [...this.views.values()].map(labCreep),
             ground: (ix, iy) => groundWorld(ix, iy, this.origin),
             buildingsNear: (at, reach, skip) => this.buildingsNear(at, reach, skip),
             flashBuilding: (id, tick) => this.fx.flash(id, tick),
+            battle: () => this.session.battle(),
           },
           ...(options.labFxSheet ? { load: options.labFxSheet } : {}),
           now: this.now,
         })
       : null;
+    // The army's ranked monsters' sheets now, so they are in by the first swing;
+    // a defender's when it first shows (`syncCreeps`).
+    for (const [monsterId, rank] of Object.entries(this.session.ranks)) this.labFx?.prepare(monsterId, rank ?? 0);
     // Fetched at once (one small sheet): a Gorgo can pound soon after he lands.
     this.planBits.preload();
 
@@ -1969,6 +1989,7 @@ export class AttackBattleLayer {
       if (!view) {
         view = this.acquire(creep, tick);
         this.views.set(creep.id, view);
+        this.labFx?.prepare(creep.monsterId, creep.rank ?? 0);
       }
       this.place(view, creep, tick);
     }
@@ -3244,14 +3265,15 @@ export class AttackBattleLayer {
   /* ── Shots and deaths ───────────────────────────────────────────────── */
 
   private onEvent(event: BattleVisualEvent): void {
+    // The Lab effects (`?labfx=`) see every event; one they drew in place of
+    // today's look skips only its rings (a splash's, a blink's) below.
+    const labDrawn = this.labFx?.event(event) ?? false;
     if (event.kind === "hit") {
       this.ledger.interrupt();
-      this.labFx?.noteHit(event.tick, event.creepId, this.views.get(event.creepId)?.monsterId ?? "", event.buildingId);
       this.onHit(event);
       return;
     }
     if (event.kind === "hurt") {
-      this.labFx?.noteHurt(event.tick, event.creepId, event.ix, event.iy, event.thorns === true);
       if (!this.ledger.hurt(event)) this.showWound(event, event.tick);
       return;
     }
@@ -3324,18 +3346,9 @@ export class AttackBattleLayer {
     if (event.kind === "splash") {
       // Eye-ra's blast is a fireball (feat/eyera-explosion); a Bandito's
       // rings come with a flash (feat/punchy-trial); the rest keep the rings.
-      // The Lab effects pilot (`?labfx=`): Fink's strikes and Bandito's whirl
-      // in place of the rings and the flash, once their sheet is in.
-      if (this.labFx && LAB_FX_MOVES.includes(event.moveId)) {
-        const striker = this.views.get(event.creepId);
-        const drawn = this.labFx.splash(
-          event,
-          striker?.snapshot?.rank ?? 1,
-          striker?.swingGap ?? SPLAT_TICKS,
-          striker?.snapshot?.friendly ?? false,
-        );
-        if (drawn) return;
-      }
+      // A Lab ability's painted effect (`?labfx=`) in place of the rings and
+      // the flash, once its sheet is in.
+      if (labDrawn) return;
       const at = groundWorld(event.ix, event.iy, this.origin);
       const look = splashLook(event.moveId, this.classic);
       if (look === "fiery") {
@@ -3347,6 +3360,7 @@ export class AttackBattleLayer {
       return;
     }
     if (event.kind === "blink") {
+      if (labDrawn) return;
       this.spawnRing(event.tick, groundWorld(event.ix, event.iy, this.origin), 16, BLINK_COLOUR);
       return;
     }
@@ -3670,8 +3684,8 @@ export class AttackBattleLayer {
    * `skip`: where a Fink's extra strikes land on buildings (`?labfx=`), as the
    * engine sends no event per building a splash reaches.
    */
-  private buildingsNear(at: Point, reach: number, skip: number): { id: number; at: Point }[] {
-    const found: { id: number; at: Point; far: number }[] = [];
+  private buildingsNear(at: Point, reach: number, skip: number): { id: number; at: Point; wall: boolean }[] {
+    const found: { id: number; at: Point; wall: boolean; far: number }[] = [];
     for (const building of this.yardBuildings) {
       if (building.id === skip || !this.maxHpById.has(building.id)) continue;
       // What a splash can reach (the engine's `splashable`): never a trap, which
@@ -3682,7 +3696,9 @@ export class AttackBattleLayer {
         Math.hypot(building.worldX - at.x, building.worldY - at.y),
         Math.hypot(building.centreX - at.x, building.centreY - at.y),
       );
-      if (far < reach) found.push({ id: building.id, at: { x: building.centreX, y: building.centreY }, far });
+      if (far < reach) {
+        found.push({ id: building.id, at: { x: building.centreX, y: building.centreY }, wall: buildingClass(building.type) === "wall", far });
+      }
     }
     return found.sort((one, other) => one.far - other.far || one.id - other.id);
   }
@@ -3709,7 +3725,7 @@ export class AttackBattleLayer {
     return this.blastFx;
   }
 
-  /** The Lab effects pilot (`?labfx=`), or null with the switch off; for tests and the dev hook. */
+  /** The Lab effects (`?labfx=`), or null with the switch off; for tests and the dev hook. */
   get labEffects(): LabFx | null {
     return this.labFx;
   }

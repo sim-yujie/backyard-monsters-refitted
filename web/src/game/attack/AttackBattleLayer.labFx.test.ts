@@ -8,8 +8,8 @@ import { AttackSession, type FlingInput } from "./AttackSession";
 import type { AttackTarget } from "./attackTarget";
 import { MONSTER_SPRITES } from "./monsterSpriteData";
 import { sheetUrl } from "./monsterSprites";
-import { LAB_FX_TAKE_SETS, type LabFxTakeId } from "./labFx/labFxTakes";
-import { FLASH_UNIT_GAP_MS, whirlPieces } from "./labFx/labFx";
+import { FLASH_UNIT_GAP_MS, type LabFxTakeId } from "./labFx/kit";
+import { BANDITO_B, whirlPieces } from "./labFx/abilities/C7";
 
 /**
  * The Lab effects pilot (`?labfx=`) over the real engine: Fink's strikes are
@@ -210,7 +210,7 @@ describe("the Lab effects pilot over a real battle (?labfx=)", () => {
       await settled();
       const splashes = run(setup, 12).filter((event) => event.moveId === "C7");
       const drawn = setup.layer.labEffects!.drawn.filter((entry) => entry.move === "C7");
-      const full = whirlPieces(LAB_FX_TAKE_SETS.b, rank, false).reduce((sum, { copies }) => sum + copies, 0);
+      const full = whirlPieces(BANDITO_B, rank, false).reduce((sum, { copies }) => sum + copies, 0);
       expect(splashes.length).toBeGreaterThan(3);
       expect(drawn.length).toBe(Math.min(200, splashes.length));
       for (const entry of drawn) {
@@ -237,7 +237,11 @@ describe("the Lab effects pilot over a real battle (?labfx=)", () => {
       },
       "a",
     );
-    // The defence's own Lab ranks (`defenderforces.defenderRanks`).
+    // The defence's own Lab ranks (`defenderforces.defenderRanks`): a defender's
+    // sheet is fetched when it first shows, so the fight settles once it has.
+    await settled();
+    for (let step = 0; step < TICKS_PER_SECOND * 12 && !setup.layer.labEffects!.abilities.includes("C4"); step += 1) frame(setup);
+    expect(setup.layer.labEffects!.abilities).toEqual(["C4"]);
     await settled();
     run(setup, 12);
     const finks = setup.layer.labEffects!.drawn.filter((entry) => entry.move === "C4");

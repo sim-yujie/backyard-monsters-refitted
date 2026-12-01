@@ -1,0 +1,3 @@
+# Per-ability cuts and the sol prompts are kept (tools/labfx/build_sheet.py reads cut.json); the paintings are not.
+!cut.json
+!prompt.txt
