@@ -107,15 +107,35 @@ describe("the jet's geometry", () => {
     expect(coneCrop("modern", "cone6-a", 10, MAX_SQUASH).cell).toBe("cone6-a@100");
   });
 
-  it("grows clearly from level 4 to level 6", () => {
+  /** The cone's drawn far-end width (world px) at `level`, `span` px and `ageMs` (the jet's full width when held). */
+  const coneWidth = (look: BreathLook, level: number, span: number, ageMs = held): number => {
+    // The jet ends min(10, a fifth) short of the flyer: aim that much further so the drawn span is `span`.
+    const cone = jetPieces({ look, level, mouth, target: towards(span + Math.min(10, span / 4), -1), ageMs }).find((p) => isCone(p.cell))!;
+    return cone.scaleY * cellOf(look, cone.cell)[3]!;
+  };
+
+  it("grows from level 4 to level 6", () => {
     for (const look of LOOKS) {
-      const width = (level: number): number => {
-        const cone = jetPieces({ look, level, mouth, target: towards(150, -1), ageMs: held }).find((p) => isCone(p.cell))!;
-        return cone.scaleY * cellOf(look, cone.cell)[3]!;
-      };
-      expect(width(5)).toBeGreaterThan(width(4) * 1.3);
+      const width = (level: number): number => coneWidth(look, level, 150);
+      expect(width(5)).toBeGreaterThan(width(4) * 1.1);
       expect(width(6)).toBeGreaterThan(width(5) * 1.25);
       expect(width(6)).toBeCloseTo(62, 0);
+    }
+  });
+
+  it("keeps level 4 a wedge at a long span (neon): wider with the span up to 40 px, and only a third thinner as it fades", () => {
+    for (const look of LOOKS) {
+      expect(coneWidth(look, 4, 40)).toBeCloseTo(32 * 0.7, 3);
+      expect(coneWidth(look, 4, 100)).toBeCloseTo(32, 3);
+      expect(coneWidth(look, 4, 130)).toBeCloseTo(130 * 0.28, 3);
+      expect(coneWidth(look, 4, 160)).toBeCloseTo(40, 3);
+      expect(coneWidth(look, 4, 260)).toBeCloseTo(40, 3);
+      // it thins toward 65% of its width over the fade at level 4, 40% at levels 5 and 6 (380 ms: 0.896 of the way)
+      expect(coneWidth(look, 4, 160, 380) / coneWidth(look, 4, 160)).toBeCloseTo(1 - 0.35 * 0.896, 3);
+      expect(coneWidth(look, 6, 160, 380) / coneWidth(look, 6, 160)).toBeCloseTo(1 - 0.6 * 0.896, 3);
+      // on the wedge's own straight-flaring painting, as levels 5 and 6
+      const cell = jetPieces({ look, level: 4, mouth, target: towards(160, -1), ageMs: held }).find((p) => isCone(p.cell))!.cell;
+      expect(cell.startsWith("cone6-")).toBe(true);
     }
   });
 

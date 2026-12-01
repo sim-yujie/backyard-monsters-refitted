@@ -39,7 +39,7 @@ interface Tune {
   readonly far: Readonly<Record<number, number>>;
   /** The far width at a short (caged) span, as a share of `far`. */
   readonly cagedCap: number;
-  /** Cone painting by level (a smaller one for level 4). */
+  /** Cone painting by level. */
   readonly cone: Readonly<Record<number, string>>;
   readonly smoke: Readonly<Record<number, number>>;
   readonly smokeSize: number;
@@ -61,7 +61,8 @@ const U: Tune = {
   // neon, in-game footage (neon/c1): thicker, it read as a thin torch beam; thinner again at short spans
   far: { 4: 32, 5: 46, 6: 62 },
   cagedCap: 0.7,
-  cone: { 4: "cone4", 5: "cone6", 6: "cone6" },
+  // neon (neon/l4): level 4 on the wedge's own straight-flaring painting too; its smaller one read as a braided rope
+  cone: { 4: "cone6", 5: "cone6", 6: "cone6" },
   smoke: { 4: 0, 5: 2, 6: 3 },
   smokeSize: 0.62,
   smokeAlpha: 0.48,
@@ -77,6 +78,14 @@ const U: Tune = {
 const MOUTH_BY_LEVEL: Readonly<Record<number, number>> = { 4: 0.9, 5: 1, 6: 1.2 };
 const SPLASH_BY_LEVEL: Readonly<Record<number, number>> = { 4: 0.85, 5: 1, 6: 1.18 };
 const EMBER_BY_LEVEL: Readonly<Record<number, number>> = { 4: 0.8, 5: 1, 6: 1.2 };
+/**
+ * Level 4 at a long span (neon, neon/l4: at 130-170 px a 32 px far end stretched the wedge into a rope): its far
+ * end widens with the span, this share of it, up to {@link L4_FAR_CAP}, and it thins less as it fades.
+ */
+const L4_FAR_PER_SPAN = 0.28;
+const L4_FAR_CAP = 40;
+/** How much of its width the cone loses over the fade, by level. */
+const FADE_THIN: Readonly<Record<number, number>> = { 4: 0.35, 5: 0.6, 6: 0.6 };
 /** Below this span (world px) the jet is a short one: a thinner cone, a smaller burst, a bigger mouth flare. */
 export const SHORT_SPAN = 65;
 /** The most a cone is squashed along its length at a longer span. */
@@ -198,11 +207,16 @@ export function jetPieces(moment: JetMoment): JetPiece[] {
   const uy = dy / span;
   const at = (along: number, side = 0): Point => ({ x: mouth.x + ux * along - uy * side, y: mouth.y + uy * along + ux * side });
   const short = span < SHORT_SPAN;
-  const far = U.far[level]! * (short ? U.cagedCap : 1);
+  const far =
+    short
+      ? U.far[level]! * U.cagedCap
+      : level === 4
+        ? Math.min(L4_FAR_CAP, Math.max(U.far[4]!, span * L4_FAR_PER_SPAN))
+        : U.far[level]!;
   const front = smooth(t / JET_LANDS_MS);
   const grow = 0.65 + 0.35 * smooth(t / 130);
   const death = 1 - smooth((t - JET_HOLD_MS) / (JET_DIES_MS - JET_HOLD_MS));
-  const thin = 1 - 0.6 * smooth((t - JET_HOLD_MS) / (JET_DIES_MS - JET_HOLD_MS));
+  const thin = 1 - FADE_THIN[level]! * smooth((t - JET_HOLD_MS) / (JET_DIES_MS - JET_HOLD_MS));
   const flick = Math.floor(t / 60) % 2;
   const piece = (cell: string, p: Point, rotation: number, sx: number, sy: number, alpha: number, extra: Partial<JetPiece> = {}): void => {
     const pv = atlas.pivots[cell];
