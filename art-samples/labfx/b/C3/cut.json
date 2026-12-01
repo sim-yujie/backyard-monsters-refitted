@@ -1,0 +1,51 @@
+{
+  "id": "C3",
+  "take": "b",
+  "oneLook": true,
+  "cells": [
+    {
+      "name": "tear",
+      "job": "tear",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 0,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "claw",
+      "job": "claw",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 3,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "spike",
+      "job": "spike",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 1,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "knot",
+      "job": "knot",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 0,
+      "kind": "light",
+      "gamma": 0.6
+    }
+  ]
+}
