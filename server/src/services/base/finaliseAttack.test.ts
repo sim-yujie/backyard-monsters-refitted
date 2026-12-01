@@ -1012,16 +1012,32 @@ describe("a landing that ran past its deadline is not retried on every load (pat
 
     // Reload after reload: no new 20 s replay, the checkpoint stays for later.
     await finaliseBeforeLoad(ATTACKER, "build", "0", false);
-    expect(await finaliseAttacksFor(ATTACKER, "build")).toBe(0);
+    expect(await finaliseAttacksFor(ATTACKER, "build", false)).toBe(0);
     expect(replayAsks).toBe(1);
     expect(store.has(attackCheckpointKey(BASESAVEID))).toBe(true);
     expect(defender.attackid).toBe(ATTACK_ID);
 
     // The wait over, the next load lands it, as the finaliser always did.
     store.set(landingRetryKey(BASESAVEID), `${ATTACK_ID}:1:${now() - 1}`);
-    expect(await finaliseAttacksFor(ATTACKER, "build")).toBe(1);
+    expect(await finaliseAttacksFor(ATTACKER, "build", false)).toBe(1);
     expect(replayAsks).toBe(2);
     expect(defender.attackid).toBe(0);
+  }, REPLAY_TIMEOUT_MS);
+
+  test("an attack about to start still tries it first, so its monsters are spent before they are counted", async () => {
+    await arm();
+    replayFails = "timeout";
+    try {
+      await finaliseBeforeLoad(ATTACKER, "build", "0", false);
+    } finally {
+      replayFails = null;
+    }
+    expect(replayAsks).toBe(1);
+    // An attack load (and a Repeat, `autoAttack.ts`) does not wait.
+    await finaliseBeforeLoad(ATTACKER, "attack", "0", true);
+    expect(replayAsks).toBe(2);
+    expect(defender.attackid).toBe(0);
+    expect(userSave.monsters.housed.C1).toBeLessThan(200);
   }, REPLAY_TIMEOUT_MS);
 
   test("the sweep waits too, and each deadline in a row doubles the wait up to 30 minutes", async () => {
@@ -1056,7 +1072,7 @@ describe("a landing that ran past its deadline is not retried on every load (pat
     expect(store.has(landingRetryKey(BASESAVEID))).toBe(false);
     // A wait marked for an older attack on the row does not hold this one.
     store.set(landingRetryKey(BASESAVEID), `${ATTACK_ID - 1}:3:${now() + 600}`);
-    expect(await finaliseAttacksFor(ATTACKER, "build")).toBe(1);
+    expect(await finaliseAttacksFor(ATTACKER, "build", false)).toBe(1);
     expect(replayAsks).toBe(2);
   }, REPLAY_TIMEOUT_MS);
 });

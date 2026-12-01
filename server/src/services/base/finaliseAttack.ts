@@ -226,6 +226,9 @@ const parseDeferredMark = (marked: string | null): { attackid: number; timeouts:
  * each holding a battle worker), and the sweep did the same each minute. It
  * holds `attackid:timeouts:notBefore` (unix seconds) for the attack it
  * names; a new attack on the row has a new `attackid` and is not held back.
+ * Yard loads and the sweep wait; a load that starts an attack, and a Repeat,
+ * still try it first, as before, so the last attack's monsters are spent
+ * before the next one counts them.
  * Only a deadline sets it: a worker that failed to load says nothing about
  * the battle, and a replay that fails on its own is cheap.
  */
@@ -741,17 +744,24 @@ export const landCheckpointedAttack = (
 /**
  * Finishes every abandoned attack `choose` picks, one at a time, logging and
  * carrying on past a failure so one bad checkpoint cannot block a load.
+ *
+ * @param mayWait - Whether a landing that just ran past its deadline may be
+ *   left for later ({@link landingBackedOff}): true for a yard load and the
+ *   sweep; false before an attack starts, which must spend the last
+ *   attack's monsters before it counts what the player has, so it tries
+ *   once more as it always did.
  */
 const finaliseWhere = async (
   choose: (checkpoint: AttackCheckpoint) => boolean,
-  trigger: string
+  trigger: string,
+  mayWait: boolean
 ): Promise<number> => {
   let finalised = 0;
   const now = getCurrentDateTime();
   for (const { basesaveid, checkpoint } of await listCheckpoints()) {
     if (!choose(checkpoint)) continue;
     // A landing that just ran past its deadline waits its turn (patch 9.5).
-    if (await landingBackedOff(basesaveid, checkpoint.attackid, now)) continue;
+    if (mayWait && (await landingBackedOff(basesaveid, checkpoint.attackid, now))) continue;
     try {
       if ((await finaliseAbandonedAttack(basesaveid, trigger)) === "finalised") finalised++;
     } catch (err) {
@@ -767,14 +777,18 @@ const finaliseWhere = async (
  *
  * @param userid - The player loading.
  * @param trigger - What asked, for the log line.
+ * @param startingAttack - An attack is about to start (an attack load, a
+ *   Repeat): a landing that just ran past its deadline is tried again now
+ *   rather than left to wait (`finaliseWhere`). False for a yard load.
  */
-export const finaliseAttacksFor = (userid: number, trigger: string): Promise<number> => {
+export const finaliseAttacksFor = (userid: number, trigger: string, startingAttack = true): Promise<number> => {
   const now = getCurrentDateTime();
   return finaliseWhere(
     (checkpoint) =>
       checkpoint.attackerid === userid ||
       (checkpoint.defenderid === userid && checkpointExpired(checkpoint, now)),
-    trigger
+    trigger,
+    !startingAttack
   );
 };
 
@@ -869,7 +883,7 @@ export const finaliseBeforeLoad = async (
     // A save of this player's attack still landing (one sent as they left by
     // a reload or Back, say) lands first, so the yard never shows it undone.
     await awaitOwnLanding(userid);
-    await finaliseAttacksFor(userid, mode);
+    await finaliseAttacksFor(userid, mode, attacking);
     // So is one on a Map Room 1 tribe, a Descent yard or a Moloch tribe
     // (`finaliseRowlessAttack.ts`), which have no row of their own.
     await finaliseRowlessAttacksOf(userid, mode);
@@ -883,7 +897,7 @@ export const finaliseBeforeLoad = async (
 /** Every attack whose window has closed without a save. */
 export const finaliseExpiredAttacks = (): Promise<number> => {
   const now = getCurrentDateTime();
-  return finaliseWhere((checkpoint) => checkpointExpired(checkpoint, now), "expired");
+  return finaliseWhere((checkpoint) => checkpointExpired(checkpoint, now), "expired", true);
 };
 
 /**

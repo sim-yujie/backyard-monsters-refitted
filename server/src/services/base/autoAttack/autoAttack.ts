@@ -562,7 +562,8 @@ export const runAutoAttack = async (
       landed = await landCheckpointedAttack(save.basesaveid, "auto-attack", { left: false, recordPlan: false, repeat: true });
     } catch (err) {
       // Past its deadline the replay wrote nothing; the checkpoint stays and
-      // the attack lands on the player's next load or the sweep (issue #138).
+      // the attack lands on the player's next attack, a yard load once its
+      // retry wait is over (`landingRetryKey`, patch 9.5), or the sweep (issue #138).
       if (err instanceof ReplayTimeoutError) throw attackResultPendingErr();
       throw err;
     }
