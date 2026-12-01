@@ -1185,7 +1185,8 @@ export class AttackBattleLayer {
     this.overlay.addChild(this.fx.root);
     this.immunePops = new ImmunePops((id) => {
       const view = this.views.get(id);
-      return view ? { x: view.lastX, top: view.top } : null;
+      if (!view) return null;
+      return { x: view.barBack.x, y: view.barBack.y + view.barBack.height / 2 };
     }, this.classic);
     this.overlay.addChild(this.immunePops.root);
     const frostHost: FrostBakeHost = {
@@ -2869,7 +2870,7 @@ export class AttackBattleLayer {
   /** A champion shrugged an effect off (the champion pentagon): the struck-through pop over it. */
   private onImmune(event: Extract<BattleVisualEvent, { kind: "immune" }>): void {
     const ground = groundWorld(event.ix, event.iy, this.origin);
-    this.immunePops.pop(event.tick, event.creepId, event.what, { x: ground.x, top: ground.y - BODY_HEIGHT });
+    this.immunePops.pop(event.tick, event.creepId, event.what, { x: ground.x, y: ground.y - BODY_HEIGHT });
   }
 
   /**

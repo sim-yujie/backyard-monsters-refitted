@@ -7,14 +7,15 @@
  *
  * PLACEHOLDER look, the same in Classic and Modern, until the painted pops
  * come (art helper champ-immune-art): the effect's own status sticker
- * (`public/status-icons/`) struck through with a red bar, rising a little over
- * the champion's head as it fades. `ImmunePopArt` is where the painted
+ * (`public/status-icons/`) struck through with a red bar, at the left end of
+ * the champion's health bar (clear of the damage numbers, which rise from its
+ * middle), drifting up a little as it fades. `ImmunePopArt` is where the painted
  * pictures plug in, one per effect and look.
  *
  * The engine sends one event every time something is blocked (a frost aura
  * looks round every 30 ticks), so the pops keep their own pace: one per
  * champion per effect every {@link IMMUNE_POP_GAP} ticks. Two different
- * effects blocked together sit side by side. Drawing only; nothing here
+ * effects blocked together sit side by side, the second further left. Drawing only; nothing here
  * reaches the battle.
  */
 
@@ -36,11 +37,11 @@ export const IMMUNE_POP_GAP = 2 * TICKS_PER_SECOND;
 /** How long a pop shows: 0.9 s. */
 export const IMMUNE_POP_LIFE = Math.round(0.9 * TICKS_PER_SECOND);
 /** The sticker's size in world px (a creep's status icons are 12). */
-export const IMMUNE_POP_SIZE = 18;
+export const IMMUNE_POP_SIZE = 22;
 /** How far a pop rises over its life, world px. */
-const RISE = 12;
-/** Its first place over the champion's head, world px. */
-const LIFT = 16;
+const RISE = 8;
+/** The gap between a pop and the bar's end, or the pop beside it, world px. */
+const GAP = 3;
 
 /** Whether a pop is due: none yet for this champion and effect, or the last one {@link IMMUNE_POP_GAP} ago. */
 export const immunePopDue = (last: number | undefined, tick: number): boolean =>
@@ -55,10 +56,10 @@ export const immunePopAlpha = (age: number): number => {
   return 1 - (age - fadeFrom) / (IMMUNE_POP_LIFE - fadeFrom);
 };
 
-/** Where a champion is drawn: its feet and the top of its body, world px. */
+/** Where a champion's health bar is drawn: its left end and its middle line, world px. */
 export interface PopAnchor {
   readonly x: number;
-  readonly top: number;
+  readonly y: number;
 }
 
 /** The painted pop for an effect in a look, or null for the placeholder. */
@@ -153,12 +154,11 @@ export class ImmunePops {
           pop.sticker.height = IMMUNE_POP_SIZE;
         }
       }
-      // Side by side when two effects pop together: 0 in the middle, then right, left, ...
-      const side = pop.slot === 0 ? 0 : (pop.slot % 2 === 1 ? 1 : -1) * Math.ceil(pop.slot / 2);
+      // Left of the bar, a second effect further left.
       const rise = Math.min(1, Math.max(0, age / IMMUNE_POP_LIFE)) * RISE;
       pop.root.position.set(
-        Math.round(pop.at.x + side * (IMMUNE_POP_SIZE + 2)),
-        Math.round(pop.at.top - LIFT - IMMUNE_POP_SIZE / 2 - rise),
+        Math.round(pop.at.x - GAP - IMMUNE_POP_SIZE / 2 - pop.slot * (IMMUNE_POP_SIZE + GAP)),
+        Math.round(pop.at.y - rise),
       );
       pop.root.alpha = alpha;
     }
