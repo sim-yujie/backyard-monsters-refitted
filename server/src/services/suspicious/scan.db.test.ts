@@ -180,6 +180,9 @@ describe.skipIf(!dbName)("the Suspicious play scan on a real database", () => {
     expect(result.totals.signedOutUnauth).toBe(6_000 + SIGNED_OUT_FLOOR);
 
     expect(name(CLICKER)).toBe(`sustest_${CLICKER}`);
+    expect(result.listTotals).toEqual({});
+    // Only players a list names are kept: every kept one is in some list.
+    expect(Object.keys(result.players).length).toBeLessThanOrEqual(USERS.length + 100);
     // Never a hash or an address in what is stored.
     const stored = JSON.stringify(result);
     expect(stored).not.toContain("203.0.113");

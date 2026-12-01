@@ -44,8 +44,6 @@ export const FLUSH_INTERVAL_MS = 60_000;
 export const SIGNED_OUT_FLOOR = 500;
 /** Signed-out clients counted in memory per day; past this, new ones go only into the totals. */
 export const SIGNED_OUT_MAX_CLIENTS = 100_000;
-/** The paths kept per signed-out client to name the one it sends most. */
-const PATHS_PER_CLIENT = 4;
 /** Sign-in times kept per account, network and device per day. */
 export const LOGIN_SECS_KEPT = 50;
 /** The signed-out totals' client name. */
@@ -68,7 +66,6 @@ const secondOfDay = (atMs: number): number => Math.floor((atMs % DAY_MS) / 1000)
 export class PlayHasher {
   private day = "";
   private key = Buffer.alloc(0);
-  private readonly cache = new Map<string, string>();
 
   constructor(private readonly secret: string) {}
 
@@ -76,16 +73,8 @@ export class PlayHasher {
     if (day !== this.day) {
       this.day = day;
       this.key = createHmac("sha256", this.secret).update(`suspicious-play:${day}`).digest();
-      this.cache.clear();
     }
-    const cacheKey = `${kind}|${value}`;
-    let out = this.cache.get(cacheKey);
-    if (out === undefined) {
-      if (this.cache.size > 200_000) this.cache.clear();
-      out = createHmac("sha256", this.key).update(cacheKey).digest("hex").slice(0, 12);
-      this.cache.set(cacheKey, out);
-    }
-    return out;
+    return createHmac("sha256", this.key).update(`${kind}|${value}`).digest("hex").slice(0, 12);
   }
 }
 
@@ -127,7 +116,9 @@ interface ClientDay {
   hourAt: number;
   hourCount: number;
   peakHour: number;
-  paths: Map<string, number>;
+  /** The path it sends most, by a running majority vote (one path and a count, not a map per client). */
+  path: string;
+  pathVotes: number;
   writtenRequests: number;
   writtenUnauth: number;
 }
@@ -193,7 +184,8 @@ export class PlayRecorder {
       hourAt: -1,
       hourCount: 0,
       peakHour: 0,
-      paths: new Map(),
+      path: "",
+      pathVotes: 0,
       writtenRequests: 0,
       writtenUnauth: 0,
     };
@@ -270,9 +262,9 @@ export class PlayRecorder {
     entry.hourCount++;
     if (entry.hourCount > entry.peakHour) entry.peakHour = entry.hourCount;
     if (path !== null) {
-      const seen = entry.paths.get(path);
-      if (seen !== undefined) entry.paths.set(path, seen + 1);
-      else if (entry.paths.size < PATHS_PER_CLIENT) entry.paths.set(path, 1);
+      if (entry.path === path) entry.pathVotes++;
+      else if (entry.pathVotes === 0) [entry.path, entry.pathVotes] = [path, 1];
+      else entry.pathVotes--;
     }
   }
 
@@ -311,9 +303,7 @@ export class PlayRecorder {
       const requests = entry.requests - entry.writtenRequests;
       const unauth = entry.unauth - entry.writtenUnauth;
       if (requests <= 0 && unauth <= 0) return;
-      let topPath = "";
-      let top = 0;
-      for (const [path, n] of entry.paths) if (n > top) [topPath, top] = [path, n];
+      const topPath = entry.path;
       out.push({
         day: this.clientsDay,
         client,

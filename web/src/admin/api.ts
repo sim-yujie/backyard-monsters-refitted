@@ -615,6 +615,8 @@ export interface SuspiciousGroup {
   kind: "device" | "network" | "help";
   device: string | null;
   userids: number[];
+  /** Accounts in the group when the server kept only the first 50 in `userids`. */
+  size?: number;
   why: string;
 }
 
@@ -653,6 +655,8 @@ export interface SuspiciousResult {
     newInTop: SuspiciousFlag[];
   };
   load: { loops: SuspiciousLoop[]; heaviest: SuspiciousFlag[] };
+  /** For a list the server cut to its first 100 rows, how many it had ("hours.tabOpen": 2345). */
+  listTotals?: Record<string, number>;
   notes: string[];
 }
 

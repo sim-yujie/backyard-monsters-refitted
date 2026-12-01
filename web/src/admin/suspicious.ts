@@ -199,20 +199,20 @@ export class SuspiciousSection {
         "Scripts and autoclickers",
         "Even timing, clients that never do the browser's housekeeping, and non-browser clients.",
         [
-          this.flagList(r, "Even timing", "20+ actions in a row, every gap at least 2 s and within 10% of the others.", r.scripts.even),
-          this.flagList(r, "No housekeeping", "Over 2,000 yard, hatch and transfer calls with under 1% browser polls.", r.scripts.noHousekeeping),
-          this.flagList(r, "Non-browser client", "20+ requests from a script, a headless browser or no agent.", r.scripts.agents),
-          this.flagList(r, "In-game checks raised", "The game's own bot check (even timing, 200 of one action an hour, Stay protected only).", r.scripts.botChecks, true),
+          this.flagList(r, "Even timing", "20+ actions in a row, every gap at least 2 s and within 10% of the others.", r.scripts.even, false, "scripts.even"),
+          this.flagList(r, "No housekeeping", "Over 2,000 yard, hatch and transfer calls with under 1% browser polls.", r.scripts.noHousekeeping, false, "scripts.noHousekeeping"),
+          this.flagList(r, "Non-browser client", "20+ requests from a script, a headless browser or no agent.", r.scripts.agents, false, "scripts.agents"),
+          this.flagList(r, "In-game checks raised", "The game's own bot check (even timing, 200 of one action an hour, Stay protected only).", r.scripts.botChecks, true, "scripts.botChecks"),
         ],
       ),
       this.part("2", "Long hours", "Hours with real actions, and tabs left open without play.", [
-        this.flagList(r, "Long play", r.partial ? "Real actions in 3 of every 4 hours so far." : "Real actions in 18+ of 24 hours.", r.hours.long),
-        this.flagList(r, "Tab left open", "The game open 20+ hours with 6+ of them idle. Usually harmless.", r.hours.tabOpen, true),
+        this.flagList(r, "Long play", r.partial ? "Real actions in 3 of every 4 hours so far." : "Real actions in 18+ of 24 hours.", r.hours.long, false, "hours.long"),
+        this.flagList(r, "Tab left open", "The game open 20+ hours with 6+ of them idle. Usually harmless.", r.hours.tabOpen, true, "hours.tabOpen"),
       ]),
       this.part("3", "Shared and extra accounts", "Accounts on one device or network, signing in together, or feeding each other helps.", [
-        this.groupList(r, "One device or network", "2+ accounts on one device (network and browser), or 3+ on one network.", r.shared.groups),
+        this.groupList(r, "One device or network", "2+ accounts on one device (network and browser), or 3+ on one network.", r.shared.groups, "shared.groups"),
         this.pairList(r, r.shared.lockstep),
-        this.groupList(r, "Help-feeding groups", "3+ accounts giving 70%+ of 10+ helps to each other over 7 days.", r.shared.help),
+        this.groupList(r, "Help-feeding groups", "3+ accounts giving 70%+ of 10+ helps to each other over 7 days.", r.shared.help, "shared.help"),
       ]),
       this.part(
         "4",
@@ -221,8 +221,8 @@ export class SuspiciousSection {
         [
           this.flagList(r, r.partial ? "Biggest gains today" : "Biggest gains in the day", baseHint(r.empire.dayBase), r.empire.dayGains, true),
           this.flagList(r, "Biggest gains in a week", baseHint(r.empire.weekBase), r.empire.weekGains, true),
-          this.flagList(r, "Big climbs", "Up 20+ places into the top 50.", r.empire.climbs),
-          this.flagList(r, "New accounts in the top 100", "Made in the last 14 days.", r.empire.newInTop),
+          this.flagList(r, "Big climbs", "Up 20+ places into the top 50.", r.empire.climbs, false, "empire.climbs"),
+          this.flagList(r, "New accounts in the top 100", "Made in the last 14 days.", r.empire.newInTop, false, "empire.newInTop"),
         ],
       ),
       this.part("5", "Server load", "Looping tabs, 401 storms and the heaviest clients.", [
@@ -253,7 +253,7 @@ export class SuspiciousSection {
   }
 
   /** A list's heading, hint and rows, with "Show all" past {@link SHOWN}. */
-  private list(title: string, hint: string, rows: HTMLElement[], informational = false): HTMLElement {
+  private list(title: string, hint: string, rows: HTMLElement[], informational = false, total = rows.length): HTMLElement {
     const shown = rows.slice(0, SHOWN);
     const more = rows.length - shown.length;
     const ul = h("ul", { class: "rows sus-rows" }, ...shown);
@@ -271,24 +271,33 @@ export class SuspiciousSection {
         "h3",
         { class: "sus-list-title" },
         title,
-        h("span", { class: `chip ${rows.length && !informational ? "chip-warn" : "chip-quiet"}` }, count(rows.length)),
+        h("span", { class: `chip ${rows.length && !informational ? "chip-warn" : "chip-quiet"}` }, count(total)),
       ),
       h("p", { class: "hint" }, hint),
+      total > rows.length ? h("p", { class: "hint sus-cut" }, `The scan keeps the first ${count(rows.length)} of ${count(total)}.`) : null,
       rows.length ? ul : h("p", { class: "note sus-none" }, "Nobody."),
       showAll,
     );
   }
 
-  private flagList(r: SuspiciousResult, title: string, hint: string, flags: SuspiciousFlag[], informational = false): HTMLElement {
+  private flagList(
+    r: SuspiciousResult,
+    title: string,
+    hint: string,
+    flags: SuspiciousFlag[],
+    informational = false,
+    key?: string,
+  ): HTMLElement {
     return this.list(
       title,
       hint,
       flags.map((f) => this.playerRow(r, f.userid, f.why, `${title}: ${f.why}`, f.flagged)),
       informational,
+      (key && r.listTotals?.[key]) || flags.length,
     );
   }
 
-  private groupList(r: SuspiciousResult, title: string, hint: string, groups: SuspiciousGroup[]): HTMLElement {
+  private groupList(r: SuspiciousResult, title: string, hint: string, groups: SuspiciousGroup[], key: string): HTMLElement {
     return this.list(
       title,
       hint,
@@ -301,7 +310,7 @@ export class SuspiciousSection {
             { class: "row-top" },
             h("span", { class: "chip chip-quiet sus-label" }, icon(group.kind === "help" ? "gift" : "server", 14), ` ${group.label}`),
             group.device ? h("span", { class: "chip chip-quiet" }, deviceWord(group.device)) : null,
-            h("span", { class: "row-title" }, `${group.userids.length} accounts`),
+            h("span", { class: "row-title" }, `${count(group.size ?? group.userids.length)} accounts`),
           ),
           h("p", { class: "row-meta" }, group.why),
           h(
@@ -309,8 +318,13 @@ export class SuspiciousSection {
             { class: "sus-members" },
             ...group.userids.map((userid) => this.memberRow(r, userid, `${title} (${group.label}): ${group.why}`)),
           ),
+          (group.size ?? 0) > group.userids.length
+            ? h("p", { class: "hint" }, `The first ${count(group.userids.length)} of ${count(group.size!)} are listed.`)
+            : null,
         ),
       ),
+      false,
+      r.listTotals?.[key] || groups.length,
     );
   }
 
@@ -337,6 +351,8 @@ export class SuspiciousSection {
           ),
         ),
       ),
+      false,
+      r.listTotals?.["shared.lockstep"] || pairs.length,
     );
   }
 
@@ -366,6 +382,8 @@ export class SuspiciousSection {
             : h("p", { class: "hint" }, "No account signed in on this device that day."),
         ),
       ),
+      false,
+      r.listTotals?.["load.loops"] || loops.length,
     );
   }
 

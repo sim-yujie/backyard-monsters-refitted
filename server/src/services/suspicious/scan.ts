@@ -69,6 +69,10 @@ export const HELP_WINDOW_DAYS = 7;
 export const DAILY_AFTER_MS = 2 * 60_000;
 /** How often the daily check runs. */
 export const DAILY_CHECK_MS = 5 * 60_000;
+/** A list keeps this many rows in a stored scan ... */
+export const LIST_CAP = 100;
+/** ... and a group this many members (its size stays in its words). */
+export const GROUP_CAP = 50;
 
 const DAY_MS = 86_400_000;
 
@@ -97,6 +101,8 @@ export interface ScanGroup {
   /** For a device: phone, tablet, PC... */
   readonly device: string | null;
   readonly userids: number[];
+  /** Accounts in the group; more than `userids` holds when the group was cut to {@link GROUP_CAP}. */
+  readonly size?: number;
   readonly why: string;
 }
 
@@ -149,6 +155,8 @@ export interface ScanResult {
     readonly newInTop: ScanFlag[];
   };
   readonly load: { readonly loops: ScanLoop[]; readonly heaviest: ScanFlag[] };
+  /** For a list cut to {@link LIST_CAP} rows, how many it had ("hours.tabOpen": 2345). */
+  readonly listTotals: Record<string, number>;
   /** Plain notes on what this scan could not see. */
   readonly notes: string[];
 }
@@ -374,11 +382,14 @@ export const scanDay = async (em: EntityManager, options: ScanOptions): Promise<
   // Section 3: sign-ins on networks with two or more accounts.
   const links: LinkRow[] = (
     await em.execute<{ userid: Num; net: string; dev: string; device: string; logins: Num; login_secs: number[] | string }[]>(
-      `SELECT l.userid, l.net, l.dev, l.device, l.logins, l.login_secs
-         FROM bym.play_link l
-        WHERE l.day = ?
-          AND l.net IN (SELECT net FROM bym.play_link WHERE day = ? GROUP BY net HAVING count(DISTINCT userid) >= 2)`,
-      [day, day],
+      // One pass (min and max account per network differ = two or more accounts), so a planner
+      // working from stale row counts after a busy day can never turn it into a nested loop.
+      `SELECT userid, net, dev, device, logins, login_secs FROM (
+         SELECT l.userid, l.net, l.dev, l.device, l.logins, l.login_secs,
+                min(l.userid) OVER (PARTITION BY l.net) AS lo, max(l.userid) OVER (PARTITION BY l.net) AS hi
+           FROM bym.play_link l WHERE l.day = ?
+       ) x WHERE lo <> hi`,
+      [day],
     )
   ).map((row) => ({
     userid: n(row.userid),
@@ -615,6 +626,61 @@ export const scanDay = async (em: EntityManager, options: ScanOptions): Promise<
   };
 
   if (partial) notes.push(`Today so far: ${coveredHours} of 24 hours; the hour checks are scaled to that.`);
+
+  // Each list keeps its first LIST_CAP rows and a group its first GROUP_CAP members, so a scan
+  // stays a few hundred kB at any size; `listTotals` says how many there were.
+  const listTotals: Record<string, number> = {};
+  const cap = <T>(key: string, rows: T[]): T[] => {
+    if (rows.length <= LIST_CAP) return rows;
+    listTotals[key] = rows.length;
+    return rows.slice(0, LIST_CAP);
+  };
+  const capGroup = <T extends { userids: number[] }>(group: T): T =>
+    group.userids.length <= GROUP_CAP ? group : { ...group, size: group.userids.length, userids: group.userids.slice(0, GROUP_CAP) };
+  const lists = {
+    scripts: {
+      even: cap("scripts.even", evenTimingFlags(candidates).map(flag)),
+      noHousekeeping: cap("scripts.noHousekeeping", noHousekeepingFlags(candidates).map(flag)),
+      agents: cap("scripts.agents", scriptedAgentFlags(candidates).map(flag)),
+      botChecks: cap("scripts.botChecks", botChecks),
+    },
+    hours: { long: cap("hours.long", long.map(flag)), tabOpen: cap("hours.tabOpen", tabOpen.map(flag)) },
+    shared: {
+      groups: cap("shared.groups", sharedOut).map(capGroup),
+      lockstep: cap("shared.lockstep", lockstep),
+      help: cap("shared.help", help).map(capGroup),
+    },
+    empire: {
+      ...empire,
+      climbs: cap("empire.climbs", empire.climbs),
+      newInTop: cap("empire.newInTop", empire.newInTop),
+    },
+    load: {
+      loops: cap("load.loops", loopsOut).map((loop) => ({ ...loop, signedInAs: loop.signedInAs.slice(0, GROUP_CAP) })),
+      heaviest: heaviestAccounts(heavyRows, allRequests).map(flag),
+    },
+  };
+
+  // Only the players a list names are kept with the scan.
+  const named = new Set<number>();
+  const flagsIn = (rows: readonly { userid: number }[]) => rows.forEach((row) => named.add(row.userid));
+  for (const rows of [
+    ...Object.values(lists.scripts),
+    ...Object.values(lists.hours),
+    lists.empire.dayGains,
+    lists.empire.weekGains,
+    lists.empire.climbs,
+    lists.empire.newInTop,
+    lists.load.heaviest,
+  ]) {
+    flagsIn(rows);
+  }
+  for (const group of [...lists.shared.groups, ...lists.shared.help]) group.userids.forEach((id) => named.add(id));
+  for (const pair of lists.shared.lockstep) named.add(pair.a).add(pair.b);
+  for (const loop of lists.load.loops) loop.signedInAs.forEach((id) => named.add(id));
+  const keptPlayers: Record<string, ScanPlayer> = {};
+  for (const id of named) if (players[String(id)]) keptPlayers[String(id)] = players[String(id)]!;
+
   return {
     version: 1,
     day,
@@ -627,17 +693,9 @@ export const scanDay = async (em: EntityManager, options: ScanOptions): Promise<
       signedOutRequests: all?.requests ?? 0,
       signedOutUnauth: all?.unauth ?? 0,
     },
-    players,
-    scripts: {
-      even: evenTimingFlags(candidates).map(flag),
-      noHousekeeping: noHousekeepingFlags(candidates).map(flag),
-      agents: scriptedAgentFlags(candidates).map(flag),
-      botChecks,
-    },
-    hours: { long: long.map(flag), tabOpen: tabOpen.map(flag) },
-    shared: { groups: sharedOut, lockstep, help },
-    empire,
-    load: { loops: loopsOut, heaviest: heaviestAccounts(heavyRows, allRequests).map(flag) },
+    players: keptPlayers,
+    ...lists,
+    listTotals,
     notes,
   };
 };
