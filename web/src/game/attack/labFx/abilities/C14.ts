@@ -107,8 +107,8 @@ export const TERATORN_B: RicochetKit = {
     { cell: "glint", light: true, tint: "ink", blend: "normal", alpha: 1, from: 3, low: false, crowd: 1, at: "trail", size: [60, 68], squash: 1.06, floor: 84, delay: 20, life: 440, hold: 0.4, aim: 0, push: 16 },
     { cell: "glint", light: true, tint: "accent", blend: "normal", alpha: 1, from: 3, low: false, crowd: 1, at: "trail", size: [52, 58], floor: 72, delay: 20, life: 440, hold: 0.4, aim: 0, push: 16 },
   ],
-  modern: { main: [0xffe9a0, 0xffb020], core: [0xfffbe0, 0xffe066], ink: [0x3d2200, 0x6a3e04], accent: [0x38d4ff, 0x14addf], hit: 0xffd24a },
-  classic: { main: [0xe3d4a0, 0xc29a48], core: [0xebe4be, 0xd9ca86], ink: [0x422a0d, 0x5e3e18], accent: [0x5faac2, 0x498fa6], hit: 0xc9a85a },
+  modern: { main: [0xffe9a0, 0xffb020], core: [0xffd27a, 0xff9a24], ink: [0x3d2200, 0x6a3e04], accent: [0x38d4ff, 0x14addf], hit: 0xffd24a },
+  classic: { main: [0xe3d4a0, 0xc29a48], core: [0xe6c48c, 0xcf9450], ink: [0x422a0d, 0x5e3e18], accent: [0x5faac2, 0x498fa6], hit: 0xc9a85a },
 };
 
 /** The landing star's size on the first, second and third jump: the damage halves each time. */
