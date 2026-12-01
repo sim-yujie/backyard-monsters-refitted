@@ -30,7 +30,7 @@ export const fakeCreep = (id: number, monsterId: string, rank: number, at: Point
 
 export const fakeScreen = (
   sheet: LabFxSheet,
-  options: { classic?: boolean; low?: boolean; flashes?: boolean } = {},
+  options: { classic?: boolean; low?: boolean; flashes?: boolean; zoom?: number } = {},
 ): FakeScreen => {
   const upright: FakeScreen["upright"] = [];
   const flat: FakeScreen["flat"] = [];
@@ -56,6 +56,7 @@ export const fakeScreen = (
       building: (id) => buildings.get(id) ?? null,
       flashBuilding: () => {},
       battle: () => null,
+      zoom: () => options.zoom ?? 1,
     },
     emit: (tick, spec) => {
       upright.push({ tick, spec });

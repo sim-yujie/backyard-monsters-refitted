@@ -82,6 +82,13 @@ export interface BurstPiece extends LabFxPaint {
 export interface BurstKit {
   readonly sheet: LabFxSheet;
   readonly pieces: readonly BurstPiece[];
+  /**
+   * A floor on the burst's size on screen (the lead, 1 Dec 2026: it must read
+   * at 100% zoom without growing at 200%): the widest piece painted in `cell`
+   * is never under `px` screen px; every piece's size, offset and flight
+   * scales with it, so the burst keeps its shape.
+   */
+  readonly floor?: { readonly cell: string; readonly px: number };
   readonly modern: LabFxPalette;
   readonly classic: LabFxPalette;
 }
@@ -99,7 +106,27 @@ export interface BurstPlan {
   readonly crowd?: number;
   /** The aim in radians, in place of the line from `from` to `hit` (when they are one point). */
   readonly angle?: number;
+  /** The camera's zoom (`LabFxHost.zoom`), for the kit's `floor`; 1 when absent. */
+  readonly zoom?: number;
 }
+
+/**
+ * How much the burst grows so its `floor` piece is at least `floor.px` wide
+ * on screen at this zoom (1 when it already is, or the kit has no floor).
+ */
+export const floorScale = (kit: BurstKit, pieces: readonly BurstPiece[], rank: number, zoom = 1): number => {
+  if (!kit.floor) return 1;
+  const grow = RANK_SIZE[rankIndex(rank)];
+  const widest = Math.max(
+    0,
+    // The paint both looks share (not a look's own glow), so Modern and Classic grow alike.
+    ...pieces
+      .filter((piece) => piece.cell === kit.floor!.cell && !piece.span && piece.look === undefined)
+      .map((piece) => Math.max(...piece.size) * grow),
+  );
+  if (widest <= 0) return 1;
+  return Math.max(1, kit.floor.px / Math.max(0.1, zoom) / widest);
+};
 
 /**
  * How a burst gives way to others close by (as Bandito's whirl does, C7.ts):
@@ -161,7 +188,9 @@ export const planBurst = (kit: BurstKit, plan: BurstPlan): BurstSpecs => {
   const mirrored = noise(plan.seed, 5) < 0.5;
   const upright: AbilityBitSpec[] = [];
   const flat: AbilityBitSpec[] = [];
-  for (const piece of burstPieces(kit, plan.rank, plan.low || damp.low, plan.classic, crowd)) {
+  const chosen = burstPieces(kit, plan.rank, plan.low || damp.low, plan.classic, crowd);
+  const scale = floorScale(kit, chosen, plan.rank, plan.zoom);
+  for (const piece of chosen) {
     const copies = plan.low || damp.single ? 1 : (piece.copies ?? 1);
     const thin = piece.thin !== undefined && crowd >= 2 ? piece.thin : 1;
     const peak =
@@ -171,8 +200,8 @@ export const planBurst = (kit: BurstKit, plan: BurstPlan): BurstSpecs => {
       piece.at === "hit" ? plan.hit : piece.at === "from" ? plan.from : { x: plan.from.x + dx / 2, y: plan.from.y + dy / 2 };
     const spanned = (share: number): number =>
       Math.min(piece.maxSpan ?? Number.POSITIVE_INFINITY, Math.max(share * far, piece.minSpan ?? 0));
-    const size0 = piece.span ? spanned(piece.size[0]) : piece.size[0] * grow;
-    const size1 = piece.span ? spanned(piece.size[1]) : piece.size[1] * grow;
+    const size0 = piece.span ? spanned(piece.size[0]) : piece.size[0] * grow * scale;
+    const size1 = piece.span ? spanned(piece.size[1]) : piece.size[1] * grow * scale;
     for (let copy = 0; copy < copies; copy += 1) {
       const key = upright.length + flat.length;
       const wander = piece.jitter ? (noise(plan.seed, key + 11) * 2 - 1) * radians(piece.jitter) : 0;
@@ -184,7 +213,7 @@ export const planBurst = (kit: BurstKit, plan: BurstPlan): BurstSpecs => {
           : piece.turn !== undefined
             ? radians(piece.turn) + fan + wander
             : noise(plan.seed, key + 17) * Math.PI * 2;
-      const [along, across] = piece.offset ?? [0, 0];
+      const [along, across] = (piece.offset ?? [0, 0]).map((value) => value * scale) as [number, number];
       const side = piece.mirror && mirrored ? -across : across;
       const at = {
         x: base.x + Math.cos(angle) * along - Math.sin(angle) * side,
@@ -192,12 +221,12 @@ export const planBurst = (kit: BurstKit, plan: BurstPlan): BurstSpecs => {
       };
       const flight = piece.fly
         ? Math.min(piece.maxSpan ?? Number.POSITIVE_INFINITY, Math.hypot(plan.hit.x - at.x, plan.hit.y - at.y))
-        : (piece.push ?? 0);
+        : (piece.push ?? 0) * scale;
       const speed = flight > 0 ? speedFor(flight, life) : 0;
       const drift = piece.drift
         ? {
-            x: Math.cos(angle) * piece.drift[0] - Math.sin(angle) * (piece.mirror && mirrored ? -piece.drift[1] : piece.drift[1]),
-            y: Math.sin(angle) * piece.drift[0] + Math.cos(angle) * (piece.mirror && mirrored ? -piece.drift[1] : piece.drift[1]),
+            x: (Math.cos(angle) * piece.drift[0] - Math.sin(angle) * (piece.mirror && mirrored ? -piece.drift[1] : piece.drift[1])) * scale,
+            y: (Math.sin(angle) * piece.drift[0] + Math.cos(angle) * (piece.mirror && mirrored ? -piece.drift[1] : piece.drift[1])) * scale,
           }
         : null;
       const driftSpeed = drift ? speedFor(1, life) : 0;
@@ -209,7 +238,7 @@ export const planBurst = (kit: BurstKit, plan: BurstPlan): BurstSpecs => {
         size0,
         size1,
         ...(piece.squash ? { squash: piece.squash } : {}),
-        ...(piece.lift ? { z: piece.lift } : {}),
+        ...(piece.lift ? { z: piece.lift * scale } : {}),
         fadeIn: piece.fadeIn ? ticks(piece.fadeIn) : 0,
         hold: piece.hold ?? 0.4,
         peak,

@@ -85,5 +85,24 @@ describe("an instant ability's burst", () => {
     expect((mark!.vx ?? 0) * travel(mark)).toBeCloseTo(-10, 6);
     expect(mark!.vy ?? 0).toBeCloseTo(0, 9);
   });
+  it("keeps a floor on its size on screen: floorPx / zoom, at zoom 1 and zoom 2, its shape kept", () => {
+    const kit: BurstKit = { ...KIT, floor: { cell: "mark", px: 44 } };
+    const at = (zoom: number) => planBurst(kit, { from: { x: 0, y: 0 }, hit: { x: 40, y: 0 }, rank: 2, classic: false, low: false, seed: 7, zoom }).upright;
+    const widest = (specs: ReturnType<typeof at>) =>
+      Math.max(...specs.filter((spec) => spec.cell === "mark").map((spec) => Math.max(spec.size0 ?? 0, spec.size1 ?? 0)));
+    // Natively 33 x 1.08 = 35.6 px at level 2: lifted to 44 on screen at 100%...
+    expect(widest(at(1)) * 1).toBeCloseTo(44, 6);
+    // ... and at 200% it is already 71 px on screen, so nothing changes.
+    expect(widest(at(2)) * 2).toBeCloseTo(33 * 1.08 * 2, 6);
+    expect(at(2)).toEqual(planBurst(KIT, { from: { x: 0, y: 0 }, hit: { x: 40, y: 0 }, rank: 2, classic: false, low: false, seed: 7 }).upright);
+    // At 150% the floor still holds on screen.
+    expect(widest(at(1.2)) * 1.2).toBeCloseTo(44, 6);
+    // Every piece grows with it: the darts too, and how far they fly.
+    const scale = 44 / (33 * 1.08);
+    const dart1 = at(1).find((spec) => spec.cell === "dart")!;
+    const dart2 = at(2).find((spec) => spec.cell === "dart")!;
+    expect(dart1.size1).toBeCloseTo((dart2.size1 ?? 0) * scale, 6);
+    expect(dart1.vx).toBeCloseTo((dart2.vx ?? 0) * scale, 6);
+  });
 });
 
