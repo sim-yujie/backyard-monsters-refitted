@@ -3,8 +3,38 @@
   "take": "b",
   "oneLook": true,
   "cells": [
-    {"name": "whip", "job": "../../b-light", "grid": [3, 2], "index": 0, "kind": "light", "gamma": 0.6},
-    {"name": "fang", "job": "../../b-light", "grid": [3, 2], "index": 1, "kind": "light", "gamma": 0.6},
-    {"name": "needles", "job": "../../b-light", "grid": [3, 2], "index": 2, "kind": "light", "gamma": 0.6}
+    {
+      "name": "whip",
+      "job": "whip-1",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 0,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "fang",
+      "job": "../../b-light",
+      "grid": [
+        3,
+        2
+      ],
+      "index": 1,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "needles",
+      "job": "../../b-light",
+      "grid": [
+        3,
+        2
+      ],
+      "index": 2,
+      "kind": "light",
+      "gamma": 0.6
+    }
   ]
 }

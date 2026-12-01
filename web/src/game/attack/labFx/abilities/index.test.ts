@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { INFERNO_LAB_ABILITIES, LAB_ABILITIES, monsterEntry } from "@/game/monsters/monsterCatalogue";
-import { LAB_FX_TAKES, addsLight, labFxSheetPath } from "../kit";
+import { LAB_FX_TAKES, addsLight, labFxSheetFile } from "../kit";
 import { LAB_FX_ABILITIES } from ".";
 
 /**
@@ -11,7 +11,7 @@ import { LAB_FX_ABILITIES } from ".";
  * uses, and take B's style rules (`docs/labfx-style-b.md`) hold.
  */
 
-const PUBLIC = resolve(__dirname, "../../../../../../server/public");
+const SHEETS = resolve(__dirname, "../../../../../../server/public/assets/fx/labfx");
 
 describe("the Lab effects table", () => {
   it("lists all 23 Lab abilities once, by their monster's id, with the catalogue's names", () => {
@@ -44,8 +44,8 @@ describe("every ability's kit", () => {
     expect(kits.length).toBeGreaterThanOrEqual(6);
     for (const { entry, take, kit } of kits) {
       for (const classic of [false, true]) {
-        const path = labFxSheetPath(take, entry.id, kit.sheet, classic);
-        expect(existsSync(resolve(PUBLIC, `.${path}`)), path).toBe(true);
+        const file = labFxSheetFile(take, entry.id, kit.sheet, classic);
+        expect(existsSync(resolve(SHEETS, file)), file).toBe(true);
       }
     }
   });

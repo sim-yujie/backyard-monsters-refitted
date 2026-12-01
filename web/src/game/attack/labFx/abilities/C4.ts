@@ -44,6 +44,8 @@ export interface FinkPiece extends LabFxPaint {
   readonly size: readonly [number, number];
   /** Sized to the distance Fink-target (a whip or streak between them). */
   readonly span?: boolean;
+  /** With `span`: never drawn shorter than this, px, so a close target's whip still reads as a lash. */
+  readonly minSpan?: number;
   /** Height over width. */
   readonly squash?: number;
   readonly delay: number;
@@ -75,26 +77,33 @@ export interface FinkKit {
  * stroke over a dark ink copy of itself, Modern alone adding a soft glow;
  * Classic the same paint in dusty colours, at full strength. The whip on top
  * of the needles; a teal spray joins the pink needles at level 2.
+ *
+ * The bolder whip (owner, 1 Dec: "repaint Fink's whip bolder"): sol's take 1a
+ * (`art-samples/labfx/b/C4/whip-1`), an S-curved lash with a thick spine and
+ * hooked barbs, neon's pick; laid on taller (0.88 of its share, from 0.7) over
+ * a heavier ink copy (about 1.18x as tall, full strength), never shorter than
+ * 56 px however close the target, held full for 145 ms then gone in 85 ms;
+ * the fang snap under it 17% smaller (neon's round on the in-game footage).
  */
 export const FINK_B: FinkKit = {
   sheet: {
     cells: ["whip", "fang", "needles"],
     columns: 3,
     oneLook: true,
-    reach: { whip: 0.942, fang: 1.076, needles: 0.956 },
+    reach: { whip: 0.924, fang: 1.189, needles: 0.982 },
   },
   pieces: [
     // The fang snap on the target, then the needles (from level 2), then the whip on top of them.
-    { cell: "fang", light: true, tint: "ink", blend: "normal", alpha: 0.8, from: 1, low: true, at: "target", size: [30, 52], delay: 20, life: 230, hold: 0.4, aim: 0 },
-    { cell: "fang", light: true, tint: "core", blend: "normal", alpha: 0.95, from: 1, low: true, at: "target", size: [26, 46], delay: 20, life: 230, hold: 0.4, aim: 0 },
-    { cell: "fang", look: "modern", light: true, tint: "main", alpha: 0.4, from: 1, low: false, at: "target", size: [26, 46], delay: 20, life: 180, hold: 0.3, aim: 0 },
+    { cell: "fang", light: true, tint: "ink", blend: "normal", alpha: 0.8, from: 1, low: true, at: "target", size: [25, 43], delay: 20, life: 230, hold: 0.4, aim: 0 },
+    { cell: "fang", light: true, tint: "core", blend: "normal", alpha: 0.95, from: 1, low: true, at: "target", size: [22, 38], delay: 20, life: 230, hold: 0.4, aim: 0 },
+    { cell: "fang", look: "modern", light: true, tint: "main", alpha: 0.4, from: 1, low: false, at: "target", size: [22, 38], delay: 20, life: 180, hold: 0.3, aim: 0 },
     { cell: "needles", light: true, tint: "ink", blend: "normal", alpha: 0.8, from: 2, low: false, at: "target", size: [26, 40], delay: 30, life: 200, hold: 0.35, aim: 0, push: 14 },
     { cell: "needles", light: true, tint: "accent", blend: "normal", alpha: 0.95, from: 2, low: false, at: "target", size: [22, 36], delay: 30, life: 200, hold: 0.35, aim: 0, push: 14 },
     { cell: "needles", light: true, tint: "main", blend: "normal", alpha: 0.85, from: 2, low: false, at: "target", size: [24, 34], delay: 70, life: 180, hold: 0.3, aim: -30, jitter: 20, push: 10 },
     { cell: "needles", light: true, tint: "accent", blend: "normal", alpha: 0.9, from: 3, low: false, at: "target", size: [18, 30], delay: 45, life: 170, hold: 0.3, aim: 35, jitter: 20, push: 10 },
-    { cell: "whip", light: true, tint: "ink", blend: "normal", alpha: 0.85, from: 1, low: true, at: "mid", span: true, size: [0.92, 1.06], squash: 0.85, delay: 0, life: 250, fadeIn: 20, hold: 0.44, aim: 0 },
-    { cell: "whip", light: true, tint: "core", blend: "normal", alpha: 0.95, from: 1, low: true, at: "mid", span: true, size: [0.85, 1], squash: 0.7, delay: 0, life: 250, fadeIn: 20, hold: 0.44, aim: 0 },
-    { cell: "whip", look: "modern", light: true, tint: "main", alpha: 0.45, from: 1, low: false, at: "mid", span: true, size: [0.85, 1], squash: 0.7, delay: 0, life: 190, fadeIn: 20, hold: 0.35, aim: 0 },
+    { cell: "whip", light: true, tint: "ink", blend: "normal", alpha: 1, from: 1, low: true, at: "mid", span: true, minSpan: 62, size: [0.94, 1.1], squash: 1.04, delay: 0, life: 230, fadeIn: 20, hold: 0.63, aim: 0 },
+    { cell: "whip", light: true, tint: "core", blend: "normal", alpha: 1, from: 1, low: true, at: "mid", span: true, minSpan: 56, size: [0.85, 1], squash: 0.88, delay: 0, life: 230, fadeIn: 20, hold: 0.63, aim: 0 },
+    { cell: "whip", look: "modern", light: true, tint: "main", alpha: 0.45, from: 1, low: false, at: "mid", span: true, minSpan: 56, size: [0.85, 1], squash: 0.88, delay: 0, life: 180, fadeIn: 20, hold: 0.45, aim: 0 },
   ],
   modern: { main: [0xe9fffb, 0x1cf2d8], core: [0xcffafe, 0x8ff5ea], ink: [0x063c44, 0x0a6670], accent: [0xff8ec4, 0xff77b7], hit: 0x30f0d8 },
   classic: { main: [0xb4e4dc, 0x5ea89e], core: [0xb8ece6, 0x9ee6df], ink: [0x134e4a, 0x1d6660], accent: [0xe07aa0, 0xd95b8a], hit: 0x5da69b },
@@ -132,8 +141,9 @@ export const planFink = (kit: FinkKit, plan: FinkPlan): AbilityBitSpec[] => {
     // The strikes land one after the other, a few ticks apart, as a chain.
     const stagger = number * 2;
     for (const piece of pieces) {
-      const size0 = piece.span ? piece.size[0] * far : piece.size[0] * grow;
-      const size1 = piece.span ? piece.size[1] * far : piece.size[1] * grow;
+      const spanned = (share: number): number => Math.max(share * far, piece.minSpan ?? 0);
+      const size0 = piece.span ? spanned(piece.size[0]) : piece.size[0] * grow;
+      const size1 = piece.span ? spanned(piece.size[1]) : piece.size[1] * grow;
       const start =
         piece.at === "target"
           ? target

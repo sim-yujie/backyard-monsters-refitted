@@ -43,7 +43,9 @@ def window(datas, box):
             for x, y in shot["at"] or []:
                 xs.append(x)
                 ys.append(y)
-    cx, cy = (sorted(xs)[len(xs) // 2], sorted(ys)[len(ys) // 2] + 20) if xs else (520, 420)
+    # The points are the monsters' health bars: the fight is a little below them.
+    below = 35 if zoom < 150 else 70
+    cx, cy = (sorted(xs)[len(xs) // 2], sorted(ys)[len(ys) // 2] + below) if xs else (520, 420)
     x = max(0, min(1280 - w, cx - w // 2))
     y = max(64, min(800 - h, cy - h // 2))
     return w, h, x, y

@@ -25,7 +25,7 @@ const SHEET_A: LabFxSheet = {
   cells: ["scythe", "tear", "wind", "sparks", "ichor", "gore", "rake", "grit"],
   columns: 6,
   reach: { scythe: 1.002, tear: 1.223, wind: 0.991, sparks: 0.943, ichor: 1.179, gore: 1.194, rake: 1.095, grit: 1.157 },
-  path: (classic) => `/assets/fx/labfx/a.${classic ? "classic" : "modern"}.webp`,
+  file: (classic) => `a.${classic ? "classic" : "modern"}.webp`,
 };
 
 export const FINK_A: FinkKit = {
@@ -56,7 +56,7 @@ const SHEET_C: LabFxSheet = {
   cells: ["pincers", "starburst", "spike", "sabre", "dust", "rocks", "core", "comet", "swirl"],
   columns: 6,
   reach: { pincers: 0.928, starburst: 1.034, spike: 1.209, sabre: 1.253, dust: 1.122, rocks: 1.078, core: 0.948, comet: 0.886, swirl: 0.94 },
-  path: (classic) => `/assets/fx/labfx/c.${classic ? "classic" : "modern"}.webp`,
+  file: (classic) => `c.${classic ? "classic" : "modern"}.webp`,
 };
 
 export const FINK_C: FinkKit = {

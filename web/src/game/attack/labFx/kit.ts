@@ -44,18 +44,16 @@ export interface LabFxSheet {
   readonly reach: Readonly<Record<string, number>>;
   /** One painting serves both looks (all light pieces): `<id>.webp`; else `<id>.modern.webp` and `<id>.classic.webp`. */
   readonly oneLook?: boolean;
-  /** A sheet elsewhere (the pilot's combined sheets for takes A and C), public path by look. */
-  readonly path?: (classic: boolean) => string;
+  /** A sheet elsewhere in the folder (the pilot's combined sheets for takes A and C), by look. */
+  readonly file?: (classic: boolean) => string;
 }
 
-/** The sheet's public path: `/assets/fx/labfx/<take>/<id>[.<look>].webp`. */
-export const labFxSheetPath = (take: LabFxTakeId, id: string, sheet: LabFxSheet, classic: boolean): string =>
-  sheet.path
-    ? sheet.path(classic)
-    : `/assets/fx/labfx/${take}/${id}${sheet.oneLook ? "" : classic ? ".classic" : ".modern"}.webp`;
+/** The sheet's file in `server/public/assets/fx/labfx/`: `<take>/<id>[.<look>].webp`. */
+export const labFxSheetFile = (take: LabFxTakeId, id: string, sheet: LabFxSheet, classic: boolean): string =>
+  sheet.file ? sheet.file(classic) : `${take}/${id}${sheet.oneLook ? "" : classic ? ".classic" : ".modern"}.webp`;
 
 export const labFxAtlas = (take: LabFxTakeId, id: string, sheet: LabFxSheet): AbilityAtlas => ({
-  url: (classic) => artUrl(labFxSheetPath(take, id, sheet, classic)),
+  url: (classic) => artUrl(`/assets/fx/labfx/${labFxSheetFile(take, id, sheet, classic)}`),
   cells: sheet.cells,
   columns: sheet.columns,
 });
