@@ -1,0 +1,51 @@
+{
+  "id": "IC5",
+  "take": "b",
+  "oneLook": true,
+  "cells": [
+    {
+      "name": "rend",
+      "job": "rend",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 0,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "bite",
+      "job": "bite",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 2,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "cross",
+      "job": "cross",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 2,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "needle",
+      "job": "../shared/shared-needle",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 0,
+      "kind": "light",
+      "gamma": 0.6
+    }
+  ]
+}
