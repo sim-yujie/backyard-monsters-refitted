@@ -44,6 +44,24 @@ describe("Teratorn's ricochet, take B", () => {
     expect(landing(2) / landing(0)).toBeCloseTo(JUMP_SHRINK[2], 5);
   });
 
+  it("keeps a floor on screen at 100% that never flattens the levels, and is its own size at 200%", () => {
+    const landing = (rank: number, zoom: number, crowd = 0) =>
+      Math.max(...planJump(TERATORN_B, { ...base, jump: 0, rank, zoom, crowd }).filter((spec) => spec.cell === "star" && spec.at === base.to).map((spec) => spec.size1 ?? 0));
+    const ribbon = (zoom: number, crowd = 0) => {
+      // A short jump, where the ribbon is at its shortest.
+      const spec = planJump(TERATORN_B, { ...base, to: { x: 130, y: 105 }, jump: 0, rank: 1, zoom, crowd }).find((one) => one.cell === "ribbon")!;
+      return (spec.size1 ?? 0) * (spec.squash ?? 1);
+    };
+    const own = (rank: number) => Math.max(...TERATORN_B.pieces.filter((piece) => piece.at === "land").map((piece) => piece.size[1])) * [1, 1.08, 1.18][rank - 1]!;
+    for (const rank of [1, 2, 3]) expect(landing(rank, 2)).toBeCloseTo(own(rank), 5);
+    expect(landing(1, 1)).toBeGreaterThan(landing(1, 2));
+    expect(landing(1, 1)).toBeLessThan(landing(2, 1));
+    expect(landing(2, 1)).toBeLessThan(landing(3, 1));
+    // The ribbon is thicker at 100% than its own size, never in a crowd.
+    expect(ribbon(1)).toBeGreaterThan(ribbon(2));
+    expect(ribbon(1, 4)).toBeCloseTo(ribbon(2, 4), 5);
+  });
+
   it("Classic is paint at full strength: no added light", () => {
     for (const rank of [1, 2, 3]) {
       const specs = planJump(TERATORN_B, { ...base, jump: 0, rank, classic: true });

@@ -53,6 +53,11 @@ export interface RicochetPiece extends LabFxPaint {
   readonly size: readonly [number, number];
   readonly minSpan?: number;
   readonly squash?: number;
+  /**
+   * Px on screen it never draws smaller than, whatever the zoom (`floor / zoom` in the yard):
+   * path: its height (the ribbon's thickness); else its last width. Off in a crowd.
+   */
+  readonly floor?: number;
   /** Ms after it leaves (`land` and `trail`: after it lands). */
   readonly delay: number;
   readonly life: number;
@@ -86,20 +91,21 @@ export const TERATORN_B: RicochetKit = {
   },
   pieces: [
     // The flame ribbon along the jump, laid as the fireball flies it, thick over a heavy ink, held a moment after it lands.
-    { cell: "ribbon", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: true, at: "path", size: [0.95, 1.08], minSpan: 46, squash: 2.5, delay: 0, life: 420, fadeIn: 30, hold: 0.55 },
-    { cell: "ribbon", light: true, tint: "core", blend: "normal", alpha: 1, from: 1, low: true, at: "path", size: [0.88, 0.98], minSpan: 42, squash: 2.1, delay: 0, life: 420, fadeIn: 30, hold: 0.55 },
+    // Never thinner on screen than `floor` px (sprite height) at 100%, so each jump reads; at 200% it is its own size.
+    { cell: "ribbon", light: true, tint: "ink", blend: "normal", alpha: 1, from: 1, low: true, at: "path", size: [0.98, 1.1], minSpan: 52, squash: 3.3, floor: 200, delay: 0, life: 600, fadeIn: 30, hold: 0.6 },
+    { cell: "ribbon", light: true, tint: "core", blend: "normal", alpha: 1, from: 1, low: true, at: "path", size: [0.9, 1], minSpan: 48, squash: 2.8, floor: 165, delay: 0, life: 600, fadeIn: 30, hold: 0.6 },
     // The kick where it leaves.
-    { cell: "star", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: false, at: "leave", size: [36, 49], squash: 1.04, delay: 0, life: 300, hold: 0.3 },
-    { cell: "star", light: true, tint: "core", blend: "normal", alpha: 1, from: 1, low: false, at: "leave", size: [32, 40], delay: 0, life: 300, hold: 0.3 },
+    { cell: "star", light: true, tint: "ink", blend: "normal", alpha: 1, from: 1, low: false, at: "leave", size: [40, 54], squash: 1.04, floor: 66, delay: 0, life: 440, hold: 0.4 },
+    { cell: "star", light: true, tint: "core", blend: "normal", alpha: 1, from: 1, low: false, at: "leave", size: [35, 44], floor: 54, delay: 0, life: 440, hold: 0.4 },
     // The landing, a little smaller each jump.
-    { cell: "star", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: true, at: "land", size: [50, 68], squash: 1.04, delay: 0, life: 300, hold: 0.3, shrinks: true },
-    { cell: "star", light: true, tint: "core", blend: "normal", alpha: 1, from: 1, low: true, at: "land", size: [45, 56], delay: 0, life: 300, hold: 0.3, shrinks: true },
+    { cell: "star", light: true, tint: "ink", blend: "normal", alpha: 1, from: 1, low: true, at: "land", size: [56, 76], squash: 1.04, floor: 92, delay: 0, life: 480, hold: 0.4, shrinks: true },
+    { cell: "star", light: true, tint: "core", blend: "normal", alpha: 1, from: 1, low: true, at: "land", size: [50, 62], floor: 76, delay: 0, life: 480, hold: 0.4, shrinks: true },
     // An ember lance shooting on past each landing (level 2).
-    { cell: "lance", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 2, low: false, crowd: 3, at: "trail", size: [44, 46], squash: 1.3, delay: 10, life: 220, hold: 0.45, aim: 0, push: 65 },
-    { cell: "lance", light: true, tint: "main", blend: "normal", alpha: 1, from: 2, low: false, crowd: 3, at: "trail", size: [40, 42], squash: 1.1, delay: 10, life: 220, hold: 0.45, aim: 0, push: 65 },
+    { cell: "lance", light: true, tint: "ink", blend: "normal", alpha: 1, from: 2, low: false, crowd: 1, at: "trail", size: [48, 50], squash: 1.4, floor: 60, delay: 10, life: 300, hold: 0.45, aim: 0, push: 70 },
+    { cell: "lance", light: true, tint: "main", blend: "normal", alpha: 1, from: 2, low: false, crowd: 1, at: "trail", size: [44, 46], squash: 1.15, floor: 55, delay: 10, life: 300, hold: 0.45, aim: 0, push: 70 },
     // The crest-blue glint just past each landing (level 3).
-    { cell: "glint", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 3, low: false, crowd: 3, at: "trail", size: [52, 58], squash: 1.06, delay: 20, life: 340, hold: 0.35, aim: 0, push: 14 },
-    { cell: "glint", light: true, tint: "accent", blend: "normal", alpha: 1, from: 3, low: false, crowd: 3, at: "trail", size: [44, 48], delay: 20, life: 340, hold: 0.35, aim: 0, push: 14 },
+    { cell: "glint", light: true, tint: "ink", blend: "normal", alpha: 1, from: 3, low: false, crowd: 1, at: "trail", size: [60, 68], squash: 1.06, floor: 84, delay: 20, life: 440, hold: 0.4, aim: 0, push: 16 },
+    { cell: "glint", light: true, tint: "accent", blend: "normal", alpha: 1, from: 3, low: false, crowd: 1, at: "trail", size: [52, 58], floor: 72, delay: 20, life: 440, hold: 0.4, aim: 0, push: 16 },
   ],
   modern: { main: [0xffe9a0, 0xffb020], core: [0xfffbe0, 0xffe066], ink: [0x3d2200, 0x6a3e04], accent: [0x38d4ff, 0x14addf], hit: 0xffd24a },
   classic: { main: [0xe3d4a0, 0xc29a48], core: [0xebe4be, 0xd9ca86], ink: [0x422a0d, 0x5e3e18], accent: [0x5faac2, 0x498fa6], hit: 0xc9a85a },
@@ -121,12 +127,18 @@ export interface JumpPlan {
   readonly low: boolean;
   readonly seed: number;
   readonly crowd?: number;
+  /** The camera's zoom (1 at 100%), for the size floors. */
+  readonly zoom?: number;
 }
+
+/** Other Teratorns' jumps round one from which it draws only its light set, without size floors. */
+export const CROWD_LOW = 2;
 
 /** The pieces of one jump at this rank, quality, look and crowd. */
 export const jumpPieces = (kit: RicochetKit, rank: number, low: boolean, classic = false, crowd = 0): { piece: RicochetPiece; copies: number }[] => {
   const damp = crowdDamping(crowd);
-  const lowSet = low || damp.low;
+  // Thicker strokes than the other area moves: the light set from 2 jumps round it, not 3, so a crowd stays as light as today.
+  const lowSet = low || damp.low || crowd >= CROWD_LOW;
   return kit.pieces
     .filter((piece) => piece.from <= rank && (!lowSet || piece.low) && inLook(piece, classic) && (piece.crowd === undefined || crowd <= piece.crowd))
     .map((piece) => ({ piece, copies: lowSet || damp.single ? 1 : (piece.copies ?? 1) }));
@@ -144,6 +156,9 @@ export const planJump = (kit: RicochetKit, plan: JumpPlan): AbilityBitSpec[] => 
   const far = Math.max(1, Math.hypot(dx, dy));
   const angle = Math.atan2(dy, dx);
   const shrink = JUMP_SHRINK[Math.min(2, Math.max(0, plan.jump))]!;
+  const zoom = Math.max(0.1, plan.zoom ?? 1);
+  /** The share to grow a piece by so its `size` reaches its floor on screen (1 in a crowd). */
+  const lift = (piece: RicochetPiece, size: number): number => (piece.floor && crowd < CROWD_LOW ? Math.max(1, piece.floor / zoom / Math.max(1, size)) : 1);
   const specs: AbilityBitSpec[] = [];
   for (const { piece, copies } of jumpPieces(kit, plan.rank, plan.low, plan.classic, crowd)) {
     // A ribbon is there while the fireball flies it, and a little after.
@@ -165,8 +180,11 @@ export const planJump = (kit: RicochetKit, plan: JumpPlan): AbilityBitSpec[] => 
       };
       if (piece.at === "path") {
         const span = (share: number): number => Math.max(share * far, piece.minSpan ?? 0);
+        // The floor thickens the ribbon (its height), never lengthens it past the jump.
+        const squash = (piece.squash ?? 1) * lift(piece, span(piece.size[1]) * (piece.squash ?? 1));
         specs.push({
           ...base,
+          squash,
           at: { x: plan.from.x + dx / 2, y: plan.from.y + dy / 2 },
           size0: span(piece.size[0]),
           size1: span(piece.size[1]),
@@ -177,18 +195,21 @@ export const planJump = (kit: RicochetKit, plan: JumpPlan): AbilityBitSpec[] => 
         const heading = angle + radians(piece.aim ?? 0) + fan;
         const push = piece.push ?? 16;
         const to = { x: plan.to.x + Math.cos(heading) * push, y: plan.to.y + Math.sin(heading) * push * 0.5 };
+        // Floored before the level's growth, so it still grows 1 -> 2 -> 3 at any zoom.
+        const up = lift(piece, piece.size[1]);
         specs.push({
           ...base,
           at: plan.to,
-          size0: piece.size[0] * grow,
-          size1: piece.size[1] * grow,
+          size0: piece.size[0] * grow * up,
+          size1: piece.size[1] * grow * up,
           // The flight turns it along its way (`to`).
           rotation: 0,
           to: () => to,
           arc: 0,
         });
       } else {
-        const scale = grow * (piece.shrinks ? shrink : 1);
+        // Floored before the level's growth and the jump's shrink, so it still grows with the level and halves with the damage.
+        const scale = lift(piece, piece.size[1]) * grow * (piece.shrinks ? shrink : 1);
         specs.push({
           ...base,
           at: piece.at === "leave" ? plan.from : plan.to,
@@ -207,7 +228,8 @@ export const planJump = (kit: RicochetKit, plan: JumpPlan): AbilityBitSpec[] => 
 export const playTeratorn = (kit: RicochetKit, context: LabFxContext): LabFxPlayer => {
   /** Each fireball's last jump this tick: where and when it lands, for the next. */
   const chains = new Map<number, { tick: number; toBuildingId: number; landsAt: number; jump: number }>();
-  let recent: { x: number; y: number; until: number }[] = [];
+  /** Jumps still showing: where they land, until when, and whose fireball. */
+  let recent: { x: number; y: number; until: number; creepId: number }[] = [];
   return {
     event(event) {
       if (event.kind !== "bounce") return false;
@@ -227,8 +249,9 @@ export const playTeratorn = (kit: RicochetKit, context: LabFxContext): LabFxPlay
       if (chains.size > 64) for (const [id, one] of chains) if (one.tick < event.tick - 400) chains.delete(id);
       recent = recent.filter((one) => one.until > event.tick);
       const near = BOUNCE_RADIUS ** 2;
-      const crowd = recent.filter((one) => (one.x - to.x) ** 2 + ((one.y - to.y) * 2) ** 2 < near).length;
-      recent.push({ x: to.x, y: to.y, until: event.tick + leaves + flight + 16 });
+      // Other Teratorns' fireballs landing round it (its own earlier jumps are one chain, not a crowd).
+      const crowd = new Set(recent.filter((one) => one.creepId !== event.creepId && (one.x - to.x) ** 2 + ((one.y - to.y) * 2) ** 2 < near).map((one) => one.creepId)).size;
+      recent.push({ x: to.x, y: to.y, until: event.tick + leaves + flight + 16, creepId: event.creepId });
       const specs = planJump(kit, {
         from,
         to,
@@ -240,6 +263,7 @@ export const playTeratorn = (kit: RicochetKit, context: LabFxContext): LabFxPlay
         low: context.low,
         seed: event.tick * 31 + event.creepId * 7 + jump,
         crowd,
+        zoom: host.zoom?.() ?? 1,
       });
       for (const spec of specs) context.emit(event.tick, spec);
       context.record({ move: TERATORN_ID, rank, hits: jump + 1, strikes: 1, placed: 1, creeps: 0, pieces: specs.length });
