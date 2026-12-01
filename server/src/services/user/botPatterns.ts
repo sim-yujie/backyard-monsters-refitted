@@ -55,8 +55,11 @@ export const STAY_STREAK_TTL_SECONDS = 60 * 60;
 /** The "Stay protected?" tap's route, as `app.routes.ts` writes it. */
 export const STAY_ROUTE = "/api/:apiVersion/bm/presence/stay";
 
-/** Which rule fired; `dev` is the DEV-only forced check. */
-export type BotRule = "regular" | "repeat" | "stay" | "dev";
+/**
+ * Which rule fired; `dev` is the DEV-only forced check, `admin` a check the
+ * owner sent from the dashboard's Suspicious play tab (`suspicious/botCheckAdmin.ts`).
+ */
+export type BotRule = "regular" | "repeat" | "stay" | "dev" | "admin";
 
 export interface BotTrigger {
   readonly rule: BotRule;

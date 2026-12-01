@@ -20,6 +20,9 @@ import {
 } from "../../services/admin/bugReportsAdmin.js";
 import { parseAttackLogQuery, playerAttackLog } from "../../services/admin/attackLogAdmin.js";
 import { flaggedPlayer, listFlaggedPlayers } from "../../services/admin/flaggedPlayers.js";
+import { pendingChecks, sendBotCheck } from "../../services/suspicious/botCheckAdmin.js";
+import { flushPlayCounters } from "../../services/suspicious/playStore.js";
+import { listScans, nextDailyAt, readScan, runScanNow, scanNowRunning, type ScanDeps } from "../../services/suspicious/scan.js";
 import { giveShiny, listShinyAwards, parseShinyAward, searchPlayers } from "../../services/admin/shinyAwards.js";
 import { parseTeamText, replyToReport } from "../../services/admin/supportMail.js";
 import { errorTotals, listErrors } from "../../services/errors/errorStore.js";
@@ -104,6 +107,9 @@ const statsDeps = (): StatsDeps => ({
   logDir: process.env.ENV === Env.LOCAL ? null : LOG_DIR,
   logBase: LOG_BASE,
 });
+
+/** What the Suspicious play scans read with (`services/suspicious/scan.ts`); the server's daily scan uses the same. */
+export const suspiciousDeps = (): ScanDeps => ({ em: () => postgres.em.fork(), flush: flushPlayCounters });
 
 const ok = (ctx: Context, body: Record<string, unknown>): void => {
   ctx.status = Status.OK;
@@ -465,6 +471,38 @@ export const mountAdminRoutes = (router: Router): void => {
     const detail = await flaggedPlayer(postgres.em.fork(), id);
     if (!detail) return refuse(ctx, Status.NOT_FOUND, "That player has not been flagged.", "notFlagged");
     ok(ctx, { ...detail });
+  });
+
+  // Suspicious play (services/suspicious/): the newest scan (or one by id)
+  // with the recent scans; Scan now (today so far); and Send bot check on one
+  // player. Report only: nothing here acts on a player by itself.
+  router.get(`${admin}/suspicious`, apiVersion, adminOnly, async (ctx) => {
+    const id = intOf(ctx.query.scan);
+    const em = postgres.em.fork();
+    const scan = await readScan(em, id !== undefined && id > 0 ? id : null);
+    const pending = scan ? await pendingChecks(redis, Object.keys(scan.result.players).map(Number)) : [];
+    ok(ctx, { scan, scans: await listScans(em), pending, running: scanNowRunning(), nextDailyAt: new Date(nextDailyAt()).toISOString() });
+  });
+
+  router.post(`${admin}/suspicious/scan`, apiVersion, adminOnly, async (ctx) => {
+    const ran = await runScanNow(suspiciousDeps(), ctx.authUser.userid);
+    if (ran.busy) return refuse(ctx, Status.CONFLICT, "A scan is already running. Try again in a moment.", "busy");
+    const em = postgres.em.fork();
+    const scan = await readScan(em, ran.row.id);
+    const pending = scan ? await pendingChecks(redis, Object.keys(scan.result.players).map(Number)) : [];
+    ok(ctx, { scan, scans: await listScans(em), pending, running: false, nextDailyAt: new Date(nextDailyAt()).toISOString() });
+  });
+
+  router.post(`${admin}/suspicious/botcheck/:id`, apiVersion, adminOnly, async (ctx) => {
+    const id = playerId(ctx);
+    if (id === null) return;
+    const why = (ctx.request.body as { why?: unknown } | undefined)?.why;
+    const sent = await sendBotCheck(postgres.em.fork(), redis, id, ctx.authUser.userid, typeof why === "string" ? why : "");
+    if (sent.outcome === "noPlayer") return refuse(ctx, Status.NOT_FOUND, "There is no such player.", "noPlayer");
+    if (sent.outcome === "alreadyPending") {
+      return refuse(ctx, Status.CONFLICT, `${sent.username} already has a bot check waiting.`, "alreadyPending");
+    }
+    ok(ctx, { sent: true, username: sent.username });
   });
 
   router.post(`${admin}/players/:id/:kind`, apiVersion, adminOnly, async (ctx) => {
