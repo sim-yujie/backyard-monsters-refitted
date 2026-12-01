@@ -210,3 +210,57 @@ export class ShotLedger<D extends { readonly creepId: number }> {
     }
   }
 }
+
+/** The parts of a creep's swing at another creep that {@link swingsFirst} reads. */
+interface SwingLike {
+  readonly kind: "hit";
+  readonly tick: number;
+  readonly creepTargetId: number;
+  readonly amount: number;
+}
+
+/** The parts of a wound that {@link swingsFirst} reads. */
+interface HurtLike {
+  readonly kind: "hurt";
+  readonly tick: number;
+  readonly creepId: number;
+  readonly amount: number;
+}
+
+/**
+ * The events with each held creep swing moved ahead of the wound it dealt,
+ * so the ledger can take that wound for its shot.
+ *
+ * A tower's shot comes before its wounds, but a creep's blow at another
+ * creep comes after: the engine deals it (`strikeCreep`, which pushes the
+ * `hurt`) and then records the swing (`recordHit`). A champion's shot at a
+ * flyer (`creepFx.ts` `flyerShotOf`) holds its wound like a
+ * bullet's, so its `hit` must open the hold first. The wound it dealt is
+ * the nearest `hurt` before it on the same tick, on its target, of the
+ * same amount (`recordHit` carries what `damageCreep` applied), with no
+ * other swing in between; a swing that dealt nothing, or whose wound is not
+ * found, stays where it is. Nothing else moves.
+ */
+export const swingsFirst = <E extends { readonly kind: string }>(
+  events: readonly E[],
+  held: (hit: E & SwingLike) => boolean,
+): E[] => {
+  const out = [...events];
+  for (let index = 0; index < out.length; index += 1) {
+    const event = out[index]!;
+    if (event.kind !== "hit") continue;
+    const hit = event as E & SwingLike;
+    if (hit.creepTargetId < 0 || !(hit.amount > 0) || !held(hit)) continue;
+    for (let back = index - 1; back >= 0; back -= 1) {
+      const before = out[back]!;
+      if (before.kind === "hit" || (before as unknown as { tick: number }).tick !== hit.tick) break;
+      if (before.kind !== "hurt") continue;
+      const hurt = before as unknown as HurtLike;
+      if (hurt.creepId !== hit.creepTargetId || hurt.amount !== hit.amount) continue;
+      out.splice(index, 1);
+      out.splice(back, 0, event);
+      break;
+    }
+  }
+  return out;
+};

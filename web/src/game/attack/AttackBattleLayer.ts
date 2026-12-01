@@ -3,7 +3,7 @@ import type {
 import { creepSkin } from "./monsterSkins";
 import { FrostAreaFx, auraEllipse } from "./frostAuraFx";
 import { FrostBakeFx, type FrostBakeHost, KRAMPUS_ABILITY_SET, KRAMPUS_AURA_SET } from "./frostBake/frostBakeFx";
-import { KRAMPUS_ID, QUAKE_STRIKE_FRAME, hasFireball, krampusAuraRadius } from "@/game/combat/rules/champions";
+import { KORATH_ID, KRAMPUS_ID, QUAKE_STRIKE_FRAME, championPower, krampusAuraRadius } from "@/game/combat/rules/champions";
 import {
   ColorMatrixFilter,
   Container,
@@ -47,16 +47,24 @@ import { BombFx, type BombArt } from "./bombFx";
 import { bombCandidatesOf, bombHits, type BombCandidate } from "./bombTargets";
 import { BAR_OFFSET, BAR_WIDTH, BuildingBars } from "./buildingBars";
 import {
+  ARC_HEIGHT,
   BUILDING_NUMBER_LIFT,
   CreepFx,
+  FLYER_SHOT_LOOKS,
   HURT_TICKS,
   PROJECTILE_TICKS,
   drawsProjectile,
+  flyerShotOf,
+  flashShotStart,
+  headPoint,
+  throwShape,
   jumpTicks,
   lossOf,
   lungeOffset,
   mouthPoint,
   projectileStyle,
+  type FlyerShotCue,
+  type FlyerShotKind,
   type NumberMods,
   type Side,
 } from "./creepFx";
@@ -105,7 +113,7 @@ import { deviceTextureLimit, sheetResolution } from "@/game/quality";
 import { errorWords, pictureName, reportGraphicsProblem } from "@/game/graphicsLog";
 import { copyCell, gpuTextureLimit, reportCutFailed } from "@/game/textureLimit";
 import { MONSTER_SPRITES, type MonsterAnimation, type MonsterSheet } from "./monsterSpriteData";
-import { ShotLedger, type Released, type WoundLike } from "./shotLedger";
+import { ShotLedger, swingsFirst, type Released, type WoundLike } from "./shotLedger";
 import { ImmunePops } from "./immunePop";
 import { StatusIconRow, TowerStatusIcons, statusesOf } from "./statusIcons";
 import { aimLift, BODY_HEIGHT, TowerFx, towersOf } from "./towerFx";
@@ -1000,6 +1008,15 @@ export class AttackBattleLayer {
   private readonly scorches: Graphics[] = [];
   /** Tower wounds and deaths waiting for their bullet to land (#77). */
   private readonly ledger = new ShotLedger<DeathEvent>();
+  /**
+   * Flyer shots in the air (Korath's Breath of Fire, Krampus's Ice Shards):
+   * the ledger key each holds the flyer's wound under, and the tick it lands.
+   */
+  private readonly flyerShots: { key: number; lands: number }[] = [];
+  /** Keys for flyer shots: below zero, clear of the towers' (`TowerFx`, from 1). */
+  private nextFlyerShotKey = -1;
+  /** Each champion's power level once read ({@link championPowerOf}), by side and id. */
+  private readonly championPowers = new Map<string, number>();
   /** Building health a ranged creep's projectile has taken but not yet landed. */
   private readonly heldBuildingHp = new Map<number, number>();
   /** Each Teratorn's latest fireball jump (#352), so the next jump leaves when it lands. */
@@ -1358,7 +1375,9 @@ export class AttackBattleLayer {
       // A stand-in battle (tests) may not draw frost areas.
       this.syncFrostAreas(battle.frostAreas?.() ?? [], tick);
       if (import.meta.env.DEV && sightRingsAsked()) this.drawSightRings(battle.towerSights?.() ?? []);
-      for (const event of battle.recentEvents(this.lastEventTick)) {
+      // A champion's shot at a flyer opens its hold before the wound it dealt ({@link swingsFirst}).
+      const events = swingsFirst(battle.recentEvents(this.lastEventTick), (hit) => this.flyerShotFor(hit) !== null);
+      for (const event of events) {
         this.sounds.onEvent(event);
         this.lootFx.onEvent(event);
         this.onEvent(event);
@@ -1367,6 +1386,8 @@ export class AttackBattleLayer {
       this.settleGone(seen, tick);
 
       this.towerFx.update(tick, (id) => this.views.get(id)?.snapshot ?? undefined, live);
+      // On the shown clock: a killing shot that ended the attack still lands (the battle's clock stops).
+      this.landFlyerShots(shown, tick);
       this.showReleased(this.ledger.expire(tick), tick);
       this.paintCreeps(tick);
       this.raiseFx.update(tick, (at, reach) => this.creepNear(at, reach), this.zombies());
@@ -1486,6 +1507,7 @@ export class AttackBattleLayer {
     for (const view of this.felled.values()) this.release(view);
     this.felled.clear();
     this.ledger.clear();
+    this.flyerShots.length = 0;
     this.heldBuildingHp.clear();
     this.lastJump.clear();
     this.towerFx.standDown();
@@ -1561,6 +1583,7 @@ export class AttackBattleLayer {
     this.felled.clear();
     this.died.clear();
     this.ledger.clear();
+    this.flyerShots.length = 0;
     this.heldBuildingHp.clear();
     this.lastJump.clear();
     this.fx.dropProjectiles();
@@ -1797,6 +1820,7 @@ export class AttackBattleLayer {
     this.zombieFilters.clear();
     this.risen.clear();
     this.ledger.clear();
+    this.flyerShots.length = 0;
     this.heldBuildingHp.clear();
     this.lastJump.clear();
     this.fx.destroy();
@@ -2767,13 +2791,9 @@ export class AttackBattleLayer {
       view.swingTick = event.tick;
     }
     let target: Point | null = null;
-    // Krampus punches; only his Ice Shards at a flyer, from level 4, fly (B10-11).
-    const quarry = event.creepTargetId >= 0 ? this.views.get(event.creepTargetId) : undefined;
-    const iceShard =
-      monsterId === KRAMPUS_ID &&
-      quarry?.snapshot?.flying === true &&
-      hasFireball(KRAMPUS_ID, view?.snapshot?.level ?? 0, 0);
-    const projectile = iceShard || drawsProjectile(monsterId, event.ranged);
+    // Korath and Krampus stamp and punch; only their shots at a flyer fly ({@link flyerShotOf}).
+    const flyerShot = this.flyerShotFor(event);
+    const projectile = drawsProjectile(monsterId, event.ranged);
     if (event.buildingId >= 0) {
       // A shot or a blow lands on the footprint's middle, under the picture, as
       // Flash's FIREBALL did (`FIREBALL.as:107`). The footprint point nearest
@@ -2800,6 +2820,10 @@ export class AttackBattleLayer {
       this.painter.bloodthirst(event.tick, target, () => this.placeOf(id), event.tick * 31 + id);
     }
 
+    if (flyerShot && view) {
+      this.flyerShot(event, flyerShot, view, target);
+      return;
+    }
     if (projectile) {
       const altitude = event.flying ? flyerAltitude(monsterId) : 0;
       // Fomor, a tall flying champion, fires from its drawn mouth, not from a point above its ground spot.
@@ -2819,8 +2843,6 @@ export class AttackBattleLayer {
           (this.heldBuildingHp.get(event.buildingId) ?? 0) + event.amount,
         );
       }
-      // neon's Ice Shards, or the plain frostball should its atlas have failed to load.
-      const baked = this.frostBake !== null && !this.frostBake.failed && monsterId === KRAMPUS_ID;
       this.fx.projectile(
         event.tick,
         from,
@@ -2829,10 +2851,9 @@ export class AttackBattleLayer {
         champion,
         event.amount,
         PROJECTILE_TICKS,
-        baked ? "none" : projectileStyle(monsterId, view?.snapshot?.frost === true),
+        projectileStyle(monsterId, view?.snapshot?.frost === true),
         modsOf(event),
       );
-      if (baked) this.frostBake?.shard(event.tick, event.creepId, from, event.creepTargetId, target);
       return;
     }
     if (view) {
@@ -2858,6 +2879,140 @@ export class AttackBattleLayer {
       const key = `building:${event.buildingId}`;
       this.fx.number(event.tick, key, -1, event.amount, over, "defenderLoss", modsOf(event));
     }
+  }
+
+  /* ── Champion shots at flyers ─────────────────────────────────────────── */
+
+  /** Which shot a swing is: Korath's Breath of Fire or Krampus's Ice Shards at a flyer, or null for a blow. */
+  private flyerShotFor(event: Extract<BattleVisualEvent, { kind: "hit" }>): FlyerShotKind | null {
+    if (event.creepTargetId < 0) return null;
+    const caster = this.views.get(event.creepId)?.snapshot;
+    if (!caster?.champion) return null;
+    const flying = this.views.get(event.creepTargetId)?.snapshot?.flying === true;
+    if (!flying) return null;
+    const power = caster.monsterId === KORATH_ID ? this.championPowerOf(caster) : undefined;
+    return flyerShotOf(caster.monsterId, caster.level, flying, power);
+  }
+
+  /**
+   * A champion's power level as the engine reads it: the caged one's from
+   * the defence, an attacker's from its last fling; undefined when neither
+   * names it (then its level decides, {@link flyerShotOf}).
+   */
+  private championPowerOf(champion: CreepSnapshot): number | undefined {
+    const key = `${champion.friendly ? "d" : "a"}${champion.monsterId}`;
+    const known = this.championPowers.get(key);
+    if (known !== undefined) return known;
+    const t = Number(champion.monsterId.slice(1));
+    let power: number | undefined;
+    if (champion.friendly) {
+      const caged = parseDefenderForces(this.session.attackLoad()?.defenderforces)?.defenderChampions.find(
+        (one) => one.t === t,
+      );
+      if (caged) power = championPower(champion.monsterId, caged.pl);
+    } else {
+      const events = this.session.flingLog().events;
+      for (let index = events.length - 1; index >= 0 && power === undefined; index -= 1) {
+        const event = events[index];
+        const flung = event && "champion" in event ? event.champion : undefined;
+        if (flung?.t === t) power = championPower(champion.monsterId, flung.pl);
+      }
+    }
+    // A battle's champions keep their power: asked once, on their first shot.
+    if (power !== undefined) this.championPowers.set(key, power);
+    return power;
+  }
+
+  /**
+   * A champion's shot at a flyer (Flash: Korath's magma `FIREBALL`,
+   * `Korath.as:110-115`; Krampus's Ice Shards, B10-11): no lunge, a shot from
+   * his head, and the flyer's wound held until it lands, as a bullet's (#77).
+   * The engine dealt it on the swing; {@link swingsFirst} put this swing
+   * ahead of that wound, so the ledger takes it for this shot.
+   */
+  private flyerShot(
+    event: Extract<BattleVisualEvent, { kind: "hit" }>,
+    kind: FlyerShotKind,
+    view: CreepView,
+    target: Point,
+  ): void {
+    const look = FLYER_SHOT_LOOKS[kind];
+    if (event.amount > 0) {
+      const key = this.nextFlyerShotKey;
+      this.nextFlyerShotKey -= 1;
+      this.ledger.shot({
+        key,
+        tick: event.tick,
+        creepId: event.creepTargetId,
+        splash: 0,
+        ix: event.targetIx,
+        iy: event.targetIy,
+      });
+      this.flyerShots.push({ key, lands: event.tick + look.lands });
+    }
+    this.paintFlyerShot({
+      kind,
+      tick: event.tick,
+      casterId: event.creepId,
+      targetId: event.creepTargetId,
+      level: view.snapshot?.level ?? 0,
+      from: headPoint({ x: view.lastX, y: view.lastY }, view.top, target, view.monsterId),
+      to: target,
+      look,
+    });
+  }
+
+  /**
+   * THE hook a flyer shot's art plugs into (owner, 1 Dec 2026): a painted
+   * Breath of Fire jet goes here, beside Krampus's shard. A painted look sets
+   * its `form`, `lands` and `lasts` in `FLYER_SHOT_LOOKS` (`creepFx.ts`) and
+   * draws the cue from `cue.from` to `cue.to` at `cue.tick`, at `cue.level`;
+   * the flyer's number already waits for `cue.look.lands`. Until then, or
+   * while its art is not in, CreepFx draws `cue.look.placeholder`.
+   */
+  private paintFlyerShot(cue: FlyerShotCue): void {
+    if (cue.kind === "iceShards" && this.frostBake?.ready) {
+      // neon's Ice Shards once its atlas is in, landing `lands` after the swing, as the hold does,
+      // thrown from his drawn head and shaped by the gap from it.
+      this.frostBake.shard(cue.tick, cue.casterId, cue.from, cue.targetId, cue.to, {
+        flight: cue.look.lands,
+        shape: throwShape,
+        head: cue.from,
+      });
+      return;
+    }
+    // At today's reach the flyer hovers just over his head: lobbed, so it is seen to fly.
+    const shape = throwShape(Math.hypot(cue.to.x - cue.from.x, cue.to.y - cue.from.y));
+    // Flash's ball appears a fifth of the way from his head (`Korath.as:111`).
+    this.fx.projectile(
+      cue.tick,
+      flashShotStart(cue.from, cue.to),
+      cue.to,
+      -1,
+      true,
+      0,
+      cue.look.lands,
+      cue.look.placeholder,
+      undefined,
+      Math.max(ARC_HEIGHT, shape.arc),
+    );
+  }
+
+  /**
+   * Lets go of the wounds held by flyer shots that have landed by `shown`,
+   * the tick the shots are drawn at. Once the attack has ended the battle's
+   * clock stands still and only the shown one goes on, so a shot that
+   * killed the last attacker still lands; what it lets go of is stamped
+   * with the battle's `tick`, as the creeps are drawn on it.
+   */
+  private landFlyerShots(shown: number, tick: number): void {
+    if (this.flyerShots.length === 0) return;
+    let keep = 0;
+    for (const shot of this.flyerShots) {
+      if (shot.lands <= shown) this.showReleased(this.ledger.land(shot.key), tick);
+      else this.flyerShots[keep++] = shot;
+    }
+    this.flyerShots.length = keep;
   }
 
   /** An Ichi's thorns struck a tower: the number over it, with the thorn mark (owner, beta 6). */

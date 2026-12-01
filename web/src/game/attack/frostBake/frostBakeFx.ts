@@ -269,6 +269,9 @@ interface Pulse {
 
 const HELD_FADE_OUT = ticks(200);
 
+/** Ticks neon's shard flies as planned (its pieces' 200 ms), unless the thrower stretches it. */
+export const SHARD_FLIGHT = 16;
+
 export class FrostBakeFx {
   private readonly live: Live[] = [];
   private readonly pool: Sprite[] = [];
@@ -294,6 +297,17 @@ export class FrostBakeFx {
 
   /** The atlas failed to load: the battle layer draws its plain effects instead (a frostball, Korath's rings). */
   failed = false;
+
+  /**
+   * Whether the atlas is in, so pieces played now are seen; asking starts
+   * its load. Until then a piece is drawn as nothing, so the battle layer
+   * draws its plain effect instead (a Krampus shard thrown before the
+   * atlas came was not seen at all).
+   */
+  get ready(): boolean {
+    this.load();
+    return this.sheet !== null;
+  }
 
   /** Loads the set's atlas once (a failed load is not retried; {@link failed} says so). */
   private load(): void {
@@ -339,8 +353,27 @@ export class FrostBakeFx {
 
   /* ── Events from the battle layer ─────────────────────────────────────── */
 
-  /** Krampus threw an ice shard at a flyer (`target` its creep id, -1 for none). */
-  shard(tick: number, krampusId: number, from: Point, targetId: number, targetAt: Point): void {
+  /**
+   * Krampus threw an ice shard at a flyer (`target` its creep id, -1 for none).
+   * `throwing` stretches the flying pieces' flight to `flight` ticks, and
+   * `shape` (the battle layer's `throwShape`), told the px from his head to
+   * the flyer, scales them and lobs them at least that high over the line:
+   * at today's reach the flyer hovers right over him, closer than the spear
+   * is long. The plan's pieces are not changed.
+   */
+  shard(
+    tick: number,
+    krampusId: number,
+    from: Point,
+    targetId: number,
+    targetAt: Point,
+    throwing?: {
+      readonly flight: number;
+      readonly shape: (gap: number) => { readonly scale: number; readonly arc: number };
+      /** Where his head is drawn: the launch and the throw leave from here, not neon's guess, which leans into a flyer over him. */
+      readonly head?: Point;
+    },
+  ): void {
     const plan = this.plan.iceShards;
     if (!plan) return;
     const k = this.host.krampus().find((one) => one.id === krampusId);
@@ -355,15 +388,24 @@ export class FrostBakeFx {
         },
       };
     };
+    const head = throwing?.head;
     const all: Record<string, Anchor> = {
       ...anchors,
+      ...(head ? { caster_head: { now: () => head } } : {}),
       target: flyer((c) => ({ x: c.feet.x, y: c.feet.y - c.lift }), targetAt),
       target_ground: flyer((c) => c.feet, targetAt),
     };
     const seed = this.seed++;
     this.play(tick, plan.launch, all, 0, seed);
-    this.play(tick, plan.pieces, all, 0, seed + 1);
-    const land = tick + 16;
+    let pieces = plan.pieces;
+    if (throwing) {
+      const head = all.caster_head?.now() ?? from;
+      const at = all.target?.now() ?? targetAt;
+      const shape = throwing.shape(Math.hypot(at.x - head.x, at.y - head.y));
+      pieces = FrostBakeFx.thrown(pieces, { flight: throwing.flight, scale: shape.scale, arc: shape.arc });
+    }
+    this.play(tick, pieces, all, 0, seed + 1);
+    const land = tick + (throwing?.flight ?? SHARD_FLIGHT);
     this.play(land, plan.impact, all, 0, seed + 2);
     if (plan.body_target && targetId >= 0) this.pulse(targetId, land, plan.body_target);
     if (plan.body) this.pulse(krampusId, tick, plan.body);
@@ -375,6 +417,33 @@ export class FrostBakeFx {
       if (old && old.ended < 0) old.until = until;
       else this.held.set(key, { key, pieces: plan.held, anchors: all, since: land, ended: -1, until, reach: 0 });
     }
+  }
+
+  /** The flying pieces of a plan thrown over `flight` ticks, scaled and lobbed; the rest as they are. */
+  static thrown(
+    pieces: readonly PlanPiece[] | undefined,
+    throwing: { readonly flight: number; readonly scale: number; readonly arc: number },
+  ): PlanPiece[] | undefined {
+    if (!pieces) return pieces;
+    const stretch = throwing.flight / SHARD_FLIGHT;
+    const scaled = (size: Size): Size => (typeof size === "number" ? size * throwing.scale : size);
+    return pieces.map((piece): PlanPiece => {
+      if (!piece.fly_to) return piece;
+      const out: PlanPiece = {
+        ...piece,
+        life_ms: (piece.life_ms ?? 300) * stretch,
+        arc_px: Math.max(piece.arc_px ?? 0, throwing.arc),
+      };
+      const size = piece.size;
+      return {
+        ...out,
+        ...(piece.start_ms !== undefined ? { start_ms: piece.start_ms * stretch } : {}),
+        ...(piece.stagger_ms !== undefined ? { stagger_ms: piece.stagger_ms * stretch } : {}),
+        ...(size === undefined
+          ? {}
+          : { size: Array.isArray(size) ? ([scaled(size[0]), scaled(size[1] ?? size[0])] as const) : scaled(size as Size) }),
+      };
+    });
   }
 
   /** Krampus began his stomp (rearing up): the stomp's pieces before the slam start now. */

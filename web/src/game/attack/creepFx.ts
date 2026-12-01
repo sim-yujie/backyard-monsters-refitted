@@ -12,6 +12,12 @@ import {
   bigLabelSpread,
   bigLabelWidth,
 } from "./juice";
+import {
+  KORATH_ID,
+  KORATH_POWER_FIREBALL,
+  KRAMPUS_ID,
+  hasFireball,
+} from "@/game/combat/rules/champions";
 import { directionColumn } from "./monsterSprites";
 import { StatusIconTextures, type StatusIcon } from "./statusIcons";
 
@@ -76,7 +82,7 @@ export const ROCKET_BURST_TICKS = 8;
 export const burstTicks = (style: ProjectileStyle): number =>
   HEALER_STYLES.has(style) ? HEAL_BURST_TICKS : style === "rocket" ? ROCKET_BURST_TICKS : BURST_TICKS;
 /** World px the arc rises at its middle. */
-const ARC_HEIGHT = 12;
+export const ARC_HEIGHT = 12;
 
 /**
  * A ranked Teratorn's fireball jumping on to the next building (#352) flies
@@ -196,8 +202,8 @@ export const modText = (mods: NumberMods | undefined): { text: string; colour: n
 
 /**
  * The champions that stomp: a long reach in the stats, no projectile in Flash.
- * Krampus (G6) punches too; his Ice Shards at a flyer are drawn on their own
- * (`AttackBattleLayer.onHit`, B10-11).
+ * Krampus (G6) punches too. Korath's Breath of Fire and Krampus's Ice Shards
+ * at a flyer are shots, drawn on their own ({@link flyerShotOf}).
  */
 const STOMPING_CHAMPIONS: ReadonlySet<string> = new Set(["G1", "G2", "G4", "G5", "G6"]);
 
@@ -346,6 +352,155 @@ export const labelShift = (index: number, digits: number): number => {
 export const drawsProjectile = (monsterId: string, ranged: boolean): boolean =>
   ranged && !STOMPING_CHAMPIONS.has(monsterId);
 
+/* ── Champion shots at flyers ───────────────────────────────────────────── */
+
+/**
+ * The two champion blows at a flyer that are shots, not blows: Korath's
+ * Breath of Fire (power 2 from level 4, `Korath.as:72-75`, `:110-115`) and
+ * Krampus's Ice Shards (from level 4, B10-11). Flash's Korath spawns his
+ * magma `FIREBALL` at a flyer and lands no blow (`Korath.as:110-115`). The
+ * engine deals both on the swing (`engine.ts` `strikeCreep`); the drawing
+ * throws them from the champion's head, plays no lunge, and shows the
+ * flyer's loss when the shot lands, as a building's (#77). At anything on
+ * the ground both stamp and punch ({@link drawsProjectile}). Drawing only.
+ */
+export type FlyerShotKind = "breathOfFire" | "iceShards";
+
+/**
+ * Which shot a champion's blow at a creep is, or null for a blow. `power` is
+ * Korath's power level when the drawing knows it; left out, his level
+ * decides, as the engine lets him reach a flyer only with his fireball
+ * (`championReach`). Krampus's shards come with his level alone.
+ */
+export const flyerShotOf = (
+  monsterId: string,
+  level: number,
+  quarryFlying: boolean,
+  power?: number,
+): FlyerShotKind | null => {
+  if (!quarryFlying) return null;
+  if (monsterId === KORATH_ID) {
+    return hasFireball(KORATH_ID, level, power ?? KORATH_POWER_FIREBALL) ? "breathOfFire" : null;
+  }
+  if (monsterId === KRAMPUS_ID) return hasFireball(KRAMPUS_ID, level, 0) ? "iceShards" : null;
+  return null;
+};
+
+/**
+ * How a flyer shot is drawn: THE hook its painted art plugs into (owner,
+ * 1 Dec 2026: a painted Breath of Fire, a short jet of flame from Korath's
+ * mouth to the flyer on each swing, will replace the placeholder ball).
+ *
+ * - `travel`: something flies from the head to the flyer and lands at `lands`.
+ * - `jet`: a jet stretches from the mouth to the flyer, reaching it at
+ *   `lands` and drawn for `lasts` ticks in all.
+ *
+ * `lands` is all the rest of the layer reads: the flyer's number, tint and
+ * health bar wait until then. A painted look sets its own `form`, `lands`
+ * and `lasts` here and draws itself in `AttackBattleLayer.paintFlyerShot`,
+ * which gets a {@link FlyerShotCue}; `placeholder` is what CreepFx draws while
+ * there is no painted art (or it is not loaded).
+ */
+export interface FlyerShotLook {
+  readonly form: "travel" | "jet";
+  /** Ticks from the swing to the hit landing on the flyer. */
+  readonly lands: number;
+  /** Ticks a jet is drawn in all; a `travel` shot's burst follows its landing. */
+  readonly lasts?: number;
+  /** The plain shot CreepFx draws in its place. */
+  readonly placeholder: ProjectileStyle;
+}
+
+/**
+ * Ticks a flyer shot is in the air: 300 ms at 1x, half as long again as a
+ * monster's shot ({@link PROJECTILE_TICKS}), so a short lob is seen to fly.
+ */
+export const FLYER_SHOT_TICKS = 24;
+
+export const FLYER_SHOT_LOOKS: Readonly<Record<FlyerShotKind, FlyerShotLook>> = {
+  // Until the painted jet: Flash's magma FIREBALL (`FIREBALLS.TYPE_MAGMA`), the Teratorn's fireball here.
+  breathOfFire: { form: "travel", lands: FLYER_SHOT_TICKS, placeholder: "fireball" },
+  // neon's baked shard (`FrostBakeFx.shard`, its flight stretched to this); the plain frostball until its atlas is in.
+  iceShards: { form: "travel", lands: FLYER_SHOT_TICKS, placeholder: "frostball" },
+};
+
+/** World px from head to flyer at which a flyer shot is thrown as drawn: full size, its own arc. */
+export const FULL_THROW_GAP = 120;
+/** World px from head to flyer at and under which it is thrown smallest and lobbed highest. */
+export const SHORT_THROW_GAP = 30;
+/** At the shortest gaps: drawn at this share of its size... */
+export const SHORT_THROW_SCALE = 0.5;
+/** ...and lobbed this many world px above the line. */
+export const SHORT_THROW_ARC = 44;
+
+/**
+ * How a flyer shot is thrown across `gap` world px from the champion's head
+ * to the flyer. At today's reach (65) the flyer hovers over him and the gap
+ * is 20 to 30 px (measured, 1 Dec 2026), less than neon's 48 to 56 px ice
+ * spear, so a shot drawn straight at full size never leaves him: it is
+ * drawn smaller and lobbed over the gap, so it is seen to leave and land.
+ * The longer the gap, the closer to the shot as drawn.
+ */
+export const throwShape = (gap: number): { readonly scale: number; readonly arc: number } => {
+  const t = Math.max(0, Math.min(1, (gap - SHORT_THROW_GAP) / (FULL_THROW_GAP - SHORT_THROW_GAP)));
+  return { scale: SHORT_THROW_SCALE + (1 - SHORT_THROW_SCALE) * t, arc: SHORT_THROW_ARC * (1 - t) };
+};
+
+/** One flyer shot, as the hook gets it. */
+export interface FlyerShotCue {
+  readonly kind: FlyerShotKind;
+  /** The swing's tick. */
+  readonly tick: number;
+  readonly casterId: number;
+  readonly targetId: number;
+  /** The champion's level, 4 to 6: a painted look may grow with it. */
+  readonly level: number;
+  /** World px: the champion's head ({@link headPoint}), where a jet starts; the placeholder ball starts a fifth of the way on. */
+  readonly from: Point;
+  /** World px: the flyer in the air, where it is drawn. */
+  readonly to: Point;
+  readonly look: FlyerShotLook;
+}
+
+/**
+ * Where a walking champion's head is in its cell, as shares of the height
+ * from the cell's top to its feet: how far down, and how far it leans
+ * toward the target. Measured on the Level 6 sheets at 208% (1 Dec 2026):
+ * Korath's cell has a lot of room over him, his face is low at its front.
+ */
+export const HEAD_SPOTS: Readonly<Record<string, { readonly drop: number; readonly lead: number }>> = {
+  G4: { drop: 0.63, lead: 0.18 },
+  G6: { drop: 0.42, lead: 0.29 },
+};
+/** Any other walker's head: high on the body. */
+export const HEAD_SPOT = { drop: 0.3, lead: 0.35 } as const;
+
+/**
+ * Flash's fireball starts a fifth of the way from Korath's head to the flyer:
+ * `Point.interpolate(head, target, 0.8)` is eight tenths head
+ * (`Korath.as:111`).
+ */
+export const FLASH_SHOT_LEAD = 0.2;
+
+/**
+ * A walking champion's head, where a shot at a flyer leaves him, leaning
+ * toward the target ({@link HEAD_SPOTS}). `feet` is his ground point and
+ * `top` the world y of the top of his cell. A painted jet starts here.
+ */
+export const headPoint = (feet: Point, top: number, target: Point, monsterId = ""): Point => {
+  const spot = HEAD_SPOTS[monsterId] ?? HEAD_SPOT;
+  const tall = Math.max(1, feet.y - top);
+  const dx = target.x - feet.x;
+  const side = dx === 0 ? 0 : Math.sign(dx) * Math.min(Math.abs(dx), tall * spot.lead);
+  return { x: feet.x + side, y: top + tall * spot.drop };
+};
+
+/** Where Flash's fireball appears: a fifth of the way from the head to the target ({@link FLASH_SHOT_LEAD}). */
+export const flashShotStart = (head: Point, target: Point): Point => ({
+  x: head.x + (target.x - head.x) * FLASH_SHOT_LEAD,
+  y: head.y + (target.y - head.y) * FLASH_SHOT_LEAD,
+});
+
 /**
  * Where a big flyer's shot leaves its body: the mouth, low on the cell and
  * toward the target. The old start (ground point lifted by a fixed height)
@@ -438,6 +593,8 @@ interface Projectile {
   /** Ticks it is in the air. */
   readonly flight: number;
   readonly style: ProjectileStyle;
+  /** World px it rises at its middle; {@link ARC_HEIGHT} when left out (a flyer shot lobs higher). */
+  readonly arc?: number;
   landed: boolean;
 }
 
@@ -547,6 +704,7 @@ export class CreepFx {
     flight = PROJECTILE_TICKS,
     style: ProjectileStyle = "fireball",
     mods?: NumberMods,
+    arc?: number,
   ): void {
     if (style !== "rocket") {
       this.projectiles.push({
@@ -560,6 +718,7 @@ export class CreepFx {
         style,
         landed: false,
         ...(hasMods(mods) ? { mods } : {}),
+        ...(arc !== undefined ? { arc } : {}),
       });
       return;
     }
@@ -969,11 +1128,11 @@ export class CreepFx {
     const fire = this.fire;
     const radius = shot.big ? 6 : 4.5;
     if (age < shot.flight) {
-      const at = flightPoint(shot.from, shot.to, age, shot.flight);
+      const at = flightPoint(shot.from, shot.to, age, shot.flight, shot.arc ?? ARC_HEIGHT);
       if (!this.reducedMotion) {
         // Three tail beads along the path just flown, fading back.
         for (let back = 1; back <= 3; back += 1) {
-          const trail = flightPoint(shot.from, shot.to, age - back * 1.5, shot.flight);
+          const trail = flightPoint(shot.from, shot.to, age - back * 1.5, shot.flight, shot.arc ?? ARC_HEIGHT);
           fire
             .circle(trail.x, trail.y, radius * (1 - back * 0.22))
             .fill({ color: FIREBALL_TAIL, alpha: 0.5 - back * 0.13 });
@@ -1083,10 +1242,10 @@ export class CreepFx {
       fire.circle(shot.to.x, shot.to.y, radius * fade).fill({ color: FROST_CORE, alpha: fade });
       return;
     }
-    const at = flightPoint(shot.from, shot.to, age, shot.flight);
+    const at = flightPoint(shot.from, shot.to, age, shot.flight, shot.arc ?? ARC_HEIGHT);
     if (!this.reducedMotion) {
       for (let back = 1; back <= 4; back += 1) {
-        const trail = flightPoint(shot.from, shot.to, age - back * 1.3, shot.flight);
+        const trail = flightPoint(shot.from, shot.to, age - back * 1.3, shot.flight, shot.arc ?? ARC_HEIGHT);
         fire
           .circle(trail.x, trail.y, radius * (0.6 - back * 0.1))
           .fill({ color: FROST_TAIL, alpha: 0.8 - back * 0.16 });
@@ -1115,14 +1274,14 @@ export class CreepFx {
         .fill({ color: FOMOR_CORE, alpha: 1 - burst });
       return;
     }
-    const at = flightPoint(shot.from, shot.to, age, shot.flight);
+    const at = flightPoint(shot.from, shot.to, age, shot.flight, shot.arc ?? ARC_HEIGHT);
     if (!this.reducedMotion) {
       const dx = shot.to.x - shot.from.x;
       const dy = shot.to.y - shot.from.y;
       const length = Math.hypot(dx, dy) || 1;
       const across = { x: -dy / length, y: dx / length };
       for (let back = 1; back <= 4; back += 1) {
-        const trail = flightPoint(shot.from, shot.to, age - back * 1.2, shot.flight);
+        const trail = flightPoint(shot.from, shot.to, age - back * 1.2, shot.flight, shot.arc ?? ARC_HEIGHT);
         // Sparks weave side to side behind the bolt.
         const weave = Math.sin((age - back * 1.2) * 1.4) * 3.5;
         fire
@@ -1161,12 +1320,12 @@ export class CreepFx {
       this.drawPlus(shot.to.x, shot.to.y - radius - rise, arm, tint.body, fade);
       return;
     }
-    const at = flightPoint(shot.from, shot.to, age, shot.flight);
+    const at = flightPoint(shot.from, shot.to, age, shot.flight, shot.arc ?? ARC_HEIGHT);
     if (!this.reducedMotion) {
       if (zafreeti) {
         // A mist of fading beads behind, wider than the fireball's.
         for (let back = 1; back <= 3; back += 1) {
-          const trail = flightPoint(shot.from, shot.to, age - back * 1.8, shot.flight);
+          const trail = flightPoint(shot.from, shot.to, age - back * 1.8, shot.flight, shot.arc ?? ARC_HEIGHT);
           fire
             .circle(trail.x, trail.y, radius * (1.1 - back * 0.2))
             .fill({ color: tint.glow, alpha: 0.32 - back * 0.08 });
@@ -1174,7 +1333,7 @@ export class CreepFx {
       } else {
         // Twinkles left behind on alternate sides of the path.
         for (let back = 1; back <= 4; back += 1) {
-          const trail = flightPoint(shot.from, shot.to, age - back * 1.4, shot.flight);
+          const trail = flightPoint(shot.from, shot.to, age - back * 1.4, shot.flight, shot.arc ?? ARC_HEIGHT);
           const side = (back % 2 === 0 ? 1 : -1) * 2.5;
           this.drawTwinkle(trail.x + side, trail.y - side * 0.5, 2.6 - back * 0.4, tint.glow, 0.9 - back * 0.18);
         }
