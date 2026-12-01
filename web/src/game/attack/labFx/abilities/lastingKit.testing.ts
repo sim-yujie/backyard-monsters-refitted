@@ -23,6 +23,7 @@ export const fakeContext = (options: { classic?: boolean; low?: boolean; weakene
   const emitted: AbilityBitSpec[] = [];
   const flat: AbilityBitSpec[] = [];
   const drawn: LabFxDrawn[] = [];
+  const marks: LabFxDrawn[] = [];
   const flashes: number[] = [];
   const view = (id: number, creep: FakeCreep): LabFxCreep => ({
     id,
@@ -68,9 +69,11 @@ export const fakeContext = (options: { classic?: boolean; low?: boolean; weakene
     flashBuilding: (id) => {
       flashes.push(-id);
     },
+    // A first-seen note (no pieces, nothing hit) goes apart from what was drawn.
     record: (entry) => {
-      drawn.push(entry);
+      if (entry.pieces === 0 && entry.hits === 0 && entry.strikes === 0) marks.push(entry);
+      else drawn.push(entry);
     },
   };
-  return { context, creeps, buildings, emitted, flat, drawn, flashes };
+  return { context, creeps, buildings, emitted, flat, drawn, marks, flashes };
 };

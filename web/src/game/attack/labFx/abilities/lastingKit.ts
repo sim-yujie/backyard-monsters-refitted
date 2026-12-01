@@ -364,3 +364,21 @@ export const stagger = (id: number, span: number): number => Math.floor(noise(id
 /** How long a moment's pieces last, ticks, from its first's delay to its last's end. */
 export const momentLength = (kit: BurstKit, moment: string): number =>
   Math.max(0, ...kit.pieces.filter((piece) => piece.moment === moment).map((piece) => ticks(piece.delay + piece.life)));
+
+/**
+ * Notes, once a fight, the tick and the place its ability's ranked monster
+ * first showed (a record with no pieces), so a film can line the battle's
+ * ticks and world points up with its own frames: the monsters show on the
+ * fling, which film.mjs marks in the video. Drawing only.
+ */
+export class FirstSeen {
+  private seen = false;
+  note(context: LabFxContext, move: string, rank: number, tick: number, at: Point): void {
+    if (this.seen) return;
+    this.seen = true;
+    context.record({ move, rank, hits: 0, strikes: 0, placed: 0, creeps: 0, pieces: 0, tick, at });
+  }
+  clear(): void {
+    this.seen = false;
+  }
+}
