@@ -62,6 +62,10 @@ export interface AreaPiece extends LabFxPaint {
   readonly copies?: number;
   /** Copies kept on low effects and in a crowd (1 when absent; one each from six neighbours). */
   readonly lowCopies?: number;
+  /** crack: always runs out to `radial[1]` of the reach (the true edge), toward its target, not just to it. */
+  readonly edge?: boolean;
+  /** crack: never drawn shorter than this many px on screen, whatever the zoom (`floor / zoom` px in the yard). */
+  readonly floor?: number;
   /** crack, fling: the struck target its first copy goes at (0, the first, when absent); later copies the next ones. */
   readonly target?: number;
   /** From this many other moves round it, one copy only (six when absent). */
@@ -131,6 +135,8 @@ export interface AreaPlan {
   readonly seed: number;
   /** Other area moves going off round it: the more, the fewer and fainter the pieces. */
   readonly crowd?: number;
+  /** The camera's zoom (1 at 100%), for pieces with a size floor on screen. */
+  readonly zoom?: number;
 }
 
 /** A move's pieces: `flat` ones in the ground's plane (unsquashed px: `emitFlat`), the rest upright (`emit`). */
@@ -335,8 +341,10 @@ export const planArea = (kit: AreaKit, plan: AreaPlan): AreaSpecs => {
           ...(piece.ground ? { ground: true } : {}),
         });
       } else if (piece.plane === "pool") {
-        const size0 = (piece.size[0] * 2 * reach) / reachOf(kit.sheet, piece.cell);
-        const size1 = (piece.size[1] * 2 * reach) / reachOf(kit.sheet, piece.cell);
+        // How far it reaches from its middle, turned any way: its outline's farthest point when measured.
+        const span = kit.hull[piece.cell] ? Math.max(...hull.map(([x, y]) => Math.hypot(x, y * (piece.squash ?? 1)))) : reachOf(kit.sheet, piece.cell);
+        const size0 = (piece.size[0] * 2 * reach) / span;
+        const size1 = (piece.size[1] * 2 * reach) / span;
         flat.push({
           ...base,
           at: feetFlat,
@@ -351,9 +359,11 @@ export const planArea = (kit: AreaKit, plan: AreaPlan): AreaSpecs => {
         const { left, right } = spanOf(hull);
         const [rootShare, freeShare] = piece.radial ?? [0.1, 0.85];
         const root = rootShare * reach;
-        const tip = Math.min(reach, aimed ? Math.max(aimed.far, root + 0.3 * reach) : freeShare * reach);
+        const tip = Math.min(reach, aimed && !piece.edge ? Math.max(aimed.far, root + 0.3 * reach) : freeShare * reach);
         // Its full width puts its tip at `tip` with its root's end at `root`.
         let full = (2 * (tip - root)) / Math.max(0.1, right - left);
+        // A floor on its length on screen, so a short crack still reads at 100% (never past the reach).
+        if (piece.floor) full = Math.max(full, Math.min(piece.floor / (plan.zoom ?? 1), (2 * (reach - root)) / Math.max(0.1, right - left)));
         const centreAt = (size: number): number => root - (left * size) / 2;
         const most = biggest.get(groupOf(piece)) ?? 1;
         const out = flatReach(hull, full * most, centreAt(full), 0, tallest.get(groupOf(piece)) ?? 1);
@@ -589,6 +599,7 @@ const drawArea = (
     low: context.low,
     seed: event.tick * 31 + event.creepId,
     crowd,
+    zoom: host.zoom?.() ?? 1,
   });
   for (const spec of specs.flat) context.emitFlat(event.tick, spec);
   for (const spec of specs.upright) context.emit(event.tick, spec);

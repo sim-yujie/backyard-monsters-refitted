@@ -88,7 +88,7 @@ def main():
                         for dx in (0, 1):
                             for dy in (0, 1):
                                 pts.append((x + dx - HALF, y + dy - HALF))
-        poly = simplify(hull(pts), 12)
+        poly = simplify(hull(pts), int(sys.argv[sys.argv.index("--points") + 1]) if "--points" in sys.argv else 12)
         # One pixel out from the middle, so rounding never under-reports.
         poly = [(x + (1 if x > 0 else -1), y + (1 if y > 0 else -1)) for x, y in poly]
         text = ", ".join(f"[{x / HALF:.3f}, {y / HALF:.3f}]" for x, y in poly)
