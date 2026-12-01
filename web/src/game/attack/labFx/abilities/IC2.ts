@@ -25,6 +25,11 @@ export type RegenKit = BurstKit;
  * neon's round on the footage: one bold S ribbon repainted (`ribbon2`), a
  * dark umber ink and deeper honey so it shows on the yellow Zagnoid, the
  * mote citrine (not mint), the glint clear of the health bar.
+ * Fix round (labfx-b2-r2): the pulse was faint beside today's green "+30"
+ * heal numbers, which rise off its head: the ribbon now knits up its body
+ * (z 8, clear of the numbers), bigger on screen at 100% (78 px, its ink 88),
+ * at full strength over a fuller ink margin, a little longer, with a soft
+ * Modern glow behind that gives way in a crowd. Hexes unchanged.
  */
 export const ZAGNOID_B: RegenKit = {
   sheet: {
@@ -35,8 +40,9 @@ export const ZAGNOID_B: RegenKit = {
   },
   pieces: [
     // A pulse while it heals: the ribbon knitting up, a glint beside it (level 2).
-    { moment: "pulse", cell: "ribbon", light: true, tint: "ink", blend: "normal", alpha: 0.9, from: 1, low: true, place: "up", size: [44, 48], floor: 68, squash: 1.12, z: 22, rise: 18, delay: 0, life: 340, fadeIn: 50, hold: 0.5 },
-    { moment: "pulse", cell: "ribbon", light: true, tint: "core", blend: "normal", alpha: 0.9, from: 1, low: true, place: "up", size: [38, 42], floor: 60, z: 22, rise: 18, delay: 0, life: 340, fadeIn: 50, hold: 0.5 },
+    { moment: "pulse", cell: "ribbon", look: "modern", light: true, tint: "main", alpha: 0.3, crowd: 2, thin: 0.3, from: 1, low: false, place: "up", size: [50, 54], floor: 96, z: 8, rise: 22, delay: 0, life: 420, fadeIn: 50, hold: 0.5 },
+    { moment: "pulse", cell: "ribbon", light: true, tint: "ink", blend: "normal", alpha: 1, from: 1, low: true, place: "up", size: [46, 50], floor: 88, squash: 1.14, z: 8, rise: 22, delay: 0, life: 420, fadeIn: 50, hold: 0.55 },
+    { moment: "pulse", cell: "ribbon", light: true, tint: "core", blend: "normal", alpha: 1, from: 1, low: true, place: "up", size: [38, 42], floor: 78, z: 8, rise: 22, delay: 0, life: 420, fadeIn: 50, hold: 0.55 },
     { moment: "pulse", cell: "glint", look: "modern", light: true, tint: "main", alpha: 0.35, crowd: 2, thin: 0.3, from: 2, low: false, place: "up", forward: 10, size: [22, 24], z: 42, jitter: 25, delay: 90, life: 220, hold: 0.35 },
     { moment: "pulse", cell: "glint", light: true, tint: "ink", blend: "normal", alpha: 0.9, from: 2, low: false, place: "up", forward: 10, size: [26, 28], squash: 1.1, z: 42, jitter: 25, delay: 90, life: 260, hold: 0.4 },
     { moment: "pulse", cell: "glint", light: true, tint: "core", blend: "normal", alpha: 1, from: 2, low: false, place: "up", forward: 10, size: [22, 24], z: 42, jitter: 25, delay: 90, life: 260, hold: 0.4 },
