@@ -61,6 +61,9 @@ URL (`URL.createObjectURL`), since an `<img src>` cannot send the header.
 | `GET /api/:apiVersion/admin/chatcases?status=&offset=&limit=` | `{ cases: ChatCaseView[], nextOffset: number \| null, open: number, award: { each, first } }`; `status` `open` (default, newest report first) or `closed` (newest closed first); `limit` default 30 (see "Chat cases") |
 | `POST /api/:apiVersion/admin/chatcases/:id/act` | body `{ action: "warn", reason }`, `{ action: "mute", reason, hours }` (1 to 720) or `{ action: "dismiss", note? }`; closes the case and answers `{ case: ChatCaseView }`; `400 badRequest`, `404 notFound`, `409 closed` / `noPlayer` / `gameTeam` |
 | `POST /api/:apiVersion/admin/chatcases/:id/award` | body `{ awards: [{ userid, amount }], reason? }`; answers `{ case, given: [{ userid, amount }], already: number[], failed: [{ userid, reason }] }`; `400 badAward`, `404 notFound` |
+| `GET /api/:apiVersion/admin/suspicious?scan=` | `{ scan: (ScanRow & { result: ScanResult }) \| null, scans: ScanRow[], pending: number[], running, nextDailyAt }`: the newest Suspicious play scan (or scan `id`), the last 30 scans, and which of its players have a bot check waiting (see "Suspicious play") |
+| `POST /api/:apiVersion/admin/suspicious/scan` | Scan now: today so far, stored and answered as above; `409 busy` while one runs on this server |
+| `POST /api/:apiVersion/admin/suspicious/botcheck/:id` | body `{ why? }`; asks the player for the in-game bot check and writes a `botcheck` step in their moderation log; answers `{ sent: true, username }`; `404 noPlayer`, `409 alreadyPending` |
 
 Bug report list: `filter` is `all` (default), `open` (new or working),
 `closed` (fixed or won't fix), or one status; `limit` 1 to 100 (default 50);
@@ -439,3 +442,30 @@ The "sudden jump in errors" alert reads a 10-minute counter in
 `noteServerErrors(occurrences)` every time, an empty flush too, so the check
 runs from the first flush after a start (until then it reports as unchecked).
 The "usual" rate is learnt afresh after each restart.
+
+## Suspicious play
+
+The Moderation page's Suspicious play tab (`services/suspicious/`, owner 1 Dec
+2026). Report only: nothing acts on a player except Send bot check, pressed by
+the owner.
+
+- **Counters** (`recorder.ts`, `middleware/playTracker.ts`, `login.ts`): every
+  request, real action and sign-in, summed in the server's memory and added to
+  Postgres every minute: `play_day` (per account per UTC day: requests, real
+  actions, work calls, housekeeping polls, non-browser requests, server time,
+  request and action hour masks, the longest even-timing run; kept 14 days),
+  `play_link` (sign-ins per account, network and device, with their times;
+  networks and devices are HMAC hashes under a key that changes each UTC day,
+  no address or agent kept; 7 days) and `play_signedout` (signed-out clients
+  past 500 requests a day, plus an `(all)` row; 7 days).
+- **Empire snapshot** (`empire_snapshot`): the board at the end of each UTC
+  day, the top 1,000 and every player seen in 8 days; 15 days.
+- **Scan** (`scan.ts`): daily just after 00:00 UTC for the day before, claimed
+  in `job_run` (`suspicious-scan`, period = the day scanned); Scan now for
+  today so far, never claimed. The result is one JSON row of `suspicious_scan`
+  (30 days): five parts, each row with the player's name and why in numbers,
+  networks and devices as labels (`Network N3`, `Device D2`) made for that
+  scan only. Lists keep 100 rows and groups 50 members (`listTotals` holds
+  the full counts). Thresholds are the constants at the top of `detectors.ts`.
+- `SUSPICIOUS_PLAY=off` turns the counters and the scan off on a server;
+  `SUSPICIOUS_SCAN=off` only the daily scan.

@@ -27,7 +27,7 @@ import type { IconName } from "./icons";
 
 export const PAGES = [
   ["home", "Home", "home", ""],
-  ["moderation", "Moderation", "shield", "Review flagged chat, read the player’s history, then choose an action."],
+  ["moderation", "Moderation", "shield", "Review reports, read a player’s history, and spot suspicious play."],
   ["support", "Player support", "support", "Help players with bugs, gifts and conversations."],
   ["announcements", "Announcements", "announce", "Write a message for players and see how it will look in the game."],
   ["events", "Events", "calendar", "Every event in one schedule. All times are Singapore time."],
@@ -45,6 +45,7 @@ export const VIEWS = [
   ["find", "Find a player", "moderation"],
   ["attacks", "Attack log", "moderation"],
   ["flagged", "Flagged", "moderation"],
+  ["suspicious", "Suspicious play", "moderation"],
   ["moderators", "Moderators", "moderation"],
   ["chatfilter", "Chat filter", "moderation"],
   ["modmail", "Moderator mail", "moderation"],
@@ -60,6 +61,15 @@ export const VIEWS = [
 ] as const satisfies readonly (readonly [string, string, PageId])[];
 
 export type ViewId = (typeof VIEWS)[number][0];
+
+/**
+ * Tabs kept under "More" at the end of a page's tab row, so Moderation's nine
+ * fit on one line (neon, 1 Dec 2026): the lookups and settings used less
+ * often. {@link PHONE_MORE_VIEWS} join them on a phone, where the row holds
+ * three tabs and More.
+ */
+export const MORE_VIEWS: ReadonlySet<ViewId> = new Set<ViewId>(["attacks", "moderators", "chatfilter", "modmail"]);
+export const PHONE_MORE_VIEWS: ReadonlySet<ViewId> = new Set<ViewId>(["photos", "find"]);
 
 /** Older addresses, and page names that are not a view themselves. */
 const ALIASES: Readonly<Record<string, ViewId>> = {

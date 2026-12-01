@@ -20,6 +20,7 @@ import {
 import { AnnouncementsView } from "./announcements";
 import { AttackLogSection } from "./attacks";
 import { FlaggedSection } from "./flagged";
+import { SuspiciousSection } from "./suspicious";
 import { BugsView } from "./bugs";
 import { ChatPanel } from "./chat";
 import { h, replace, type Child } from "./dom";
@@ -60,6 +61,8 @@ import {
   pageLede,
   pageOf,
   pageViews,
+  MORE_VIEWS,
+  PHONE_MORE_VIEWS,
   readRoute,
   viewElementId,
   viewHash,
@@ -97,7 +100,7 @@ import {
 const HEALTH_SECTIONS = ["health", "backups", "errors"] as const;
 
 /** Views with a list and an opened item side by side: they get a wider page. */
-const WIDE_VIEWS: ReadonlySet<ViewId> = new Set<ViewId>(["moderation", "bugs"]);
+const WIDE_VIEWS: ReadonlySet<ViewId> = new Set<ViewId>(["moderation", "bugs", "suspicious"]);
 
 const RANGES = [
   [30, "30 days"],
@@ -218,6 +221,11 @@ class Dashboard {
     openAttacks: (userid) => {
       location.hash = viewHash("attacks", { player: userid });
     },
+  });
+  /** Likely bots, scripts and extra accounts, from the daily scan (`server/src/services/suspicious/`). */
+  private readonly suspicious = new SuspiciousSection({
+    say: (message) => this.say(message),
+    openPlayer: (userid) => this.openPlayer(userid),
   });
   private readonly modMail = new ModMailSection({
     say: (message) => this.say(message),
@@ -372,26 +380,51 @@ class Dashboard {
       const views = pageViews(page);
       const body = h("div", { class: "section-body", attrs: { id: `${id}-body` } }, skeleton());
       const state = h("span", { class: "section-state" });
+      const tabLink = (view: ViewId, extra = ""): HTMLElement => {
+        const link = h(
+          "a",
+          {
+            class: `subnav-link${extra}`,
+            attrs: { href: viewHash(view), "data-view": view, ...(view === id ? { "aria-current": "page" } : {}) },
+          },
+          h("span", {}, viewLabel(view)),
+          h("span", { class: "nav-state" }),
+        );
+        const list = this.links.get(view) ?? [];
+        list.push(link);
+        this.links.set(view, list);
+        return link;
+      };
+      // The row's tabs, then "More" with the rest (and on a phone, the PHONE_MORE_VIEWS too).
+      const later = views.filter((view) => MORE_VIEWS.has(view) || PHONE_MORE_VIEWS.has(view));
+      const more = later.length
+        ? h(
+            "details",
+            {
+              class: `subnav-more${MORE_VIEWS.has(id) ? " is-current" : ""}${later.includes(id) ? " is-phone-current" : ""}`,
+            },
+            h(
+              "summary",
+              { class: "subnav-link subnav-more-button" },
+              h("span", { class: "more-wide" }, MORE_VIEWS.has(id) ? viewLabel(id) : "More"),
+              h("span", { class: "more-phone" }, later.includes(id) ? viewLabel(id) : "More"),
+              h("span", { class: "more-dot", attrs: { "aria-hidden": "true" } }),
+              icon("chevron", 14),
+            ),
+            h(
+              "div",
+              { class: "subnav-menu" },
+              ...later.map((view) => tabLink(view, MORE_VIEWS.has(view) ? "" : " is-phone-only")),
+            ),
+          )
+        : null;
       const subnav =
         views.length > 1
           ? h(
               "nav",
               { class: "subnav", attrs: { "aria-label": `${pageLabel(page)} parts` } },
-              ...views.map((view) => {
-                const link = h(
-                  "a",
-                  {
-                    class: "subnav-link",
-                    attrs: { href: viewHash(view), "data-view": view, ...(view === id ? { "aria-current": "page" } : {}) },
-                  },
-                  h("span", {}, viewLabel(view)),
-                  h("span", { class: "nav-state" }),
-                );
-                const list = this.links.get(view) ?? [];
-                list.push(link);
-                this.links.set(view, list);
-                return link;
-              }),
+              ...views.filter((view) => !MORE_VIEWS.has(view)).map((view) => tabLink(view, PHONE_MORE_VIEWS.has(view) ? " is-wide-only" : "")),
+              more,
             )
           : null;
       const element = h(
@@ -417,6 +450,7 @@ class Dashboard {
       find: section("find"),
       attacks: section("attacks"),
       flagged: section("flagged"),
+      suspicious: section("suspicious"),
       moderators: section("moderators"),
       chatfilter: section("chatfilter"),
       modmail: section("modmail"),
@@ -436,6 +470,7 @@ class Dashboard {
     replace(this.sections.bugs.body, this.bugs.element);
     replace(this.sections.attacks.body, this.attacks.element);
     replace(this.sections.flagged.body, this.flagged.element);
+    replace(this.sections.suspicious.body, this.suspicious.element);
     replace(this.sections.moderators.body, this.moderators.element, this.modSteps.element);
     replace(this.sections.chatfilter.body, this.chatFilter.element);
     replace(this.sections.modmail.body, this.modMail.element);
@@ -524,7 +559,15 @@ class Dashboard {
     window.addEventListener("hashchange", () => this.route());
     window.addEventListener("popstate", () => this.route());
     document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") this.setMenu(false);
+      if (event.key === "Escape") {
+        this.setMenu(false);
+        this.closeMore(null);
+      }
+    });
+    // A tab row's More closes on a press outside it, or on one of its tabs.
+    document.addEventListener("click", (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      this.closeMore(target?.closest(".subnav-menu a") ? null : (target?.closest(".subnav-more") ?? null));
     });
     window.setInterval(() => {
       if (document.visibilityState !== "visible") return;
@@ -555,6 +598,7 @@ class Dashboard {
       route.view === "attacks" ? this.attacks.show(route.params) : Promise.resolve(),
       route.view === "monsters" ? this.monsters.show() : Promise.resolve(),
       this.flagged.refresh(),
+      this.suspicious.refresh(),
       this.moderators.refresh(),
       this.modSteps.refresh(),
       this.chatFilter.refresh(),
@@ -644,6 +688,11 @@ class Dashboard {
     if (changed) window.scrollTo?.(0, this.scrolls.restore(view));
   }
 
+  /** Closes every open tab-row More but `keep`. */
+  private closeMore(keep: Element | null): void {
+    for (const more of document.querySelectorAll<HTMLDetailsElement>(".subnav-more[open]")) if (more !== keep) more.open = false;
+  }
+
   /** Opens or closes the phone's menu of the six pages. */
   private setMenu(open: boolean): void {
     this.menuButton.setAttribute("aria-expanded", String(open));
@@ -680,6 +729,7 @@ class Dashboard {
       this.moderation.refresh(),
       this.attacks.refresh(),
       this.flagged.refresh(),
+      this.suspicious.refresh(),
       this.moderators.refresh(),
       this.modSteps.refresh(),
       this.chatFilter.refresh(),

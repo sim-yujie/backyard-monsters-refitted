@@ -19,6 +19,7 @@ import { onAppError } from "./middleware/appErrors.js";
 import { bodyParsers } from "./middleware/bodyLimits.js";
 import { jsonBodyCompat } from "./middleware/jsonBody.js";
 import { realActionTracker } from "./middleware/realAction.js";
+import { playTracker } from "./middleware/playTracker.js";
 import { processLanguagesFile } from "./middleware/processLanguageFile.js";
 import { logMissingAssets, requestLogging } from "./middleware/requestLogging.js";
 import { corsCacheControl } from "./middleware/corsCacheControlSetup.js";
@@ -44,6 +45,8 @@ import { startReplayWorkerWatch } from "./services/base/combat/replayWorkerWatch
 import { warmReplayPool } from "./services/base/combat/replayRunner.js";
 import { startInfernoPlayerFinaliser } from "./services/inferno/infernoPlayerFinalise.js";
 import { startRetentionSweep } from "./services/privacy/retention.js";
+import { flushPlayCounters, startPlayRecorder } from "./services/suspicious/playStore.js";
+import { startSuspiciousScan } from "./services/suspicious/scan.js";
 import { startAllianceProgress } from "./services/alliance/progressFeed.js";
 import { startAlertSweep } from "./services/alerts/alertSweep.js";
 import { startDailySummary } from "./services/alerts/dailySummary.js";
@@ -145,6 +148,8 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
 
   // How fast requests are answered, for the owner's dashboard (`services/health/`).
   app.use(trackResponseTimes);
+  // The Suspicious play tab's counters (`services/suspicious/recorder.ts`): every request and real action, in memory.
+  app.use(playTracker());
 
   app.use(ErrorInterceptor);
   // What Koa sees outside the routes, a client that closed mid-download above all (#274).
@@ -197,6 +202,18 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // servers sharing a database run it once between them; `RETENTION_SWEEP=off`
   // turns it off on this one.
   if (process.env.RETENTION_SWEEP !== "off") sweeps.push(["retention sweep", startRetentionSweep(postgres.em)]);
+
+  // The dashboard's Suspicious play tab (`services/suspicious/`): the counters,
+  // added to the database every minute, and the daily scan just after 00:00
+  // UTC, which two servers sharing a database run once between them.
+  // `SUSPICIOUS_PLAY=off` turns both off on this server; `SUSPICIOUS_SCAN=off`
+  // only the daily scan.
+  if (process.env.SUSPICIOUS_PLAY !== "off") {
+    sweeps.push(["suspicious play counters", startPlayRecorder(() => postgres.em.fork(), process.env.SECRET_KEY ?? "")]);
+    if (process.env.SUSPICIOUS_SCAN !== "off") {
+      sweeps.push(["suspicious play scan", startSuspiciousScan({ em: () => postgres.em.fork(), flush: flushPlayCounters })]);
+    }
+  }
 
   // Alliance weekly goals fed by quest events, and the daily territory tally
   // (`services/alliance/progressFeed.ts`); `ALLIANCE_PROGRESS=off` turns it off.

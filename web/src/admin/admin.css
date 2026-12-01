@@ -4417,11 +4417,106 @@ tbody th {
 
 .subnav {
   display: flex;
-  gap: 24px;
+  flex-wrap: wrap;
+  gap: 0 24px;
   margin-top: 16px;
-  overflow-x: auto;
   border-bottom: 1px solid var(--line);
-  scrollbar-width: none;
+}
+
+/* The tab row's "More" (main.ts, MORE_VIEWS): the rarer tabs in a small menu,
+   so the row fits on one line at every size and Review stays in view. */
+.subnav-more {
+  position: relative;
+  flex: none;
+}
+
+.subnav-more > summary {
+  list-style: none;
+}
+
+.subnav-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.subnav-more-button .icon {
+  transform: rotate(90deg);
+  transition: transform 150ms var(--ease);
+}
+
+.subnav-more[open] .subnav-more-button .icon {
+  transform: rotate(-90deg);
+}
+
+.subnav-more.is-current > .subnav-more-button {
+  border-bottom-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.subnav-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: var(--z-sticky);
+  display: grid;
+  min-width: 200px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.subnav-menu .subnav-link {
+  padding: 0 12px;
+  border-bottom: 0;
+  border-radius: var(--radius-sm);
+}
+
+.subnav-menu .subnav-link:hover {
+  background: var(--surface-2);
+}
+
+.subnav-menu .subnav-link[aria-current] {
+  background: var(--accent-soft);
+}
+
+.subnav .more-phone,
+.subnav .more-dot,
+.subnav-menu .is-phone-only {
+  display: none;
+}
+
+@media (max-width: 899px) {
+  .subnav {
+    gap: 0 18px;
+  }
+
+  .subnav .is-wide-only,
+  .subnav .more-wide {
+    display: none;
+  }
+
+  .subnav .more-phone {
+    display: inline;
+  }
+
+  .subnav-menu .is-phone-only {
+    display: inline-flex;
+  }
+
+  .subnav-more.is-phone-current > .subnav-more-button {
+    border-bottom-color: var(--accent);
+    color: var(--accent-text);
+  }
+
+  /* A count inside More (Photo reports) shows as a dot on it. */
+  .subnav-more:has(.is-phone-only .count) .more-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--warn, var(--accent));
+  }
 }
 
 .subnav-link,
@@ -6201,3 +6296,369 @@ tbody th {
   }
 }
 
+
+
+/* ---- Suspicious play (suspicious.ts) ---- */
+
+.suspicious,
+.sus-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.sus-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 16px 20px;
+}
+
+.sus-status-text {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sus-status-text p {
+  margin: 0;
+}
+
+.sus-status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sus-picker {
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.sus-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sus-status-actions .button .icon,
+.sus-figures .figure-label .icon,
+.sus-label .icon,
+.sus-pending .icon {
+  vertical-align: -2px;
+}
+
+@media (min-width: 900px) {
+  .sus-figures {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .sus-figures .figure:nth-child(n + 3) {
+    border-top: 0;
+  }
+
+  .sus-figures .figure + .figure {
+    border-left: 1px solid var(--line);
+  }
+}
+
+.sus-notes {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.sus-part {
+  display: grid;
+  gap: 12px;
+}
+
+.sus-part .section-title,
+.sus-part-lede {
+  margin: 0;
+}
+
+.sus-list {
+  display: grid;
+  gap: 6px;
+}
+
+.sus-list > .hint,
+.sus-none {
+  margin: 0;
+}
+
+.sus-list-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  font-size: 0.9375rem;
+}
+
+.sus-row,
+.sus-group {
+  padding: 12px 16px;
+}
+
+.sus-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.sus-row.is-flagged {
+  box-shadow: inset 3px 0 0 var(--bad);
+}
+
+.sus-row-main {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sus-row .row-top,
+.sus-group .row-top,
+.sus-member .row-top {
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  min-width: 0;
+}
+
+.sus-row p,
+.sus-group p {
+  margin: 0;
+}
+
+.sus-group {
+  display: grid;
+  gap: 6px;
+}
+
+.sus-name {
+  font-weight: 600;
+}
+
+.sus-members {
+  display: grid;
+  gap: 0;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.sus-member {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.sus-member:last-child {
+  border-bottom: 0;
+}
+
+.sus-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+/* Send bot check: a quiet outline until armed, then the accent colour, the
+   same width either way so the row does not move. */
+.sus-check {
+  min-width: 11.5rem;
+  background: transparent;
+  font-size: 0.875rem;
+}
+
+.sus-check.is-armed {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.sus-name.link-button {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.sus-name.link-button:hover {
+  text-decoration: underline;
+}
+
+.sus-row:hover,
+.sus-member:hover {
+  background: color-mix(in oklch, var(--surface-2) 45%, var(--surface));
+}
+
+.sus-group-top .row-title {
+  font-weight: 700;
+}
+
+.sus-members {
+  margin-left: 4px;
+  padding-left: 12px;
+  border-left: 2px solid var(--line);
+}
+
+.sus-more {
+  justify-self: start;
+  min-height: var(--tap);
+}
+
+/* The rail: the five parts with their counts, and who more than one check found.
+   Above the parts below 1440 px; a sticky column beside them from there. */
+.sus-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.sus-rail,
+.sus-parts {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.sus-jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sus-jump-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: var(--tap);
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sus-jump-link:hover {
+  border-color: var(--line-strong);
+}
+
+.sus-repeat {
+  display: grid;
+  gap: 8px;
+  padding: 16px 20px;
+}
+
+.sus-repeat .sus-list-title {
+  margin: 0;
+}
+
+.sus-repeat-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sus-repeat-list li {
+  display: grid;
+  gap: 2px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.sus-repeat-list .row-top {
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
+.sus-repeat-list p {
+  margin: 0;
+}
+
+.sus-repeat-count {
+  margin-left: auto;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@media (min-width: 1024px) {
+  .sus-repeat-list {
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    column-gap: 24px;
+  }
+}
+
+@media (min-width: 1440px) {
+  .sus-layout {
+    grid-template-columns: 300px minmax(0, 1fr);
+  }
+
+  .sus-rail {
+    position: sticky;
+    top: 16px;
+    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+  }
+
+  .sus-jump {
+    display: grid;
+  }
+
+  .sus-repeat-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 599px) {
+  .sus-status-actions,
+  .sus-picker {
+    width: 100%;
+  }
+
+  .sus-part.panel,
+  .sus-repeat {
+    padding: 16px 12px;
+  }
+
+  .sus-row,
+  .sus-group {
+    padding: 12px;
+  }
+
+  .sus-more {
+    justify-self: stretch;
+  }
+
+  .sus-jump-link {
+    flex: 1 1 40%;
+  }
+
+  .sus-row,
+  .sus-member {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sus-actions {
+    justify-content: flex-start;
+  }
+}
