@@ -13,6 +13,12 @@
  * Half a second in all ({@link IMMUNE_POP_LIFE}). Every piece is laid again
  * each frame on {@link AbilityBits} from {@link popPieces}' timeline.
  *
+ * Where: beside the champion's health bar, left of it, the glyph on the bar's
+ * middle line, every champion and both looks alike. All its paint, over its
+ * whole life, stays {@link IMMUNE_POP_CLEAR} px short of the bar's left end
+ * ({@link popReach}), so it never covers the bar; the status icons, the
+ * ability words and the damage numbers start from the bar's middle and go up.
+ *
  * The engine sends an event every time something is blocked (a frost aura
  * looks round every 30 ticks), so the pops keep their own pace: one per
  * champion per kind a second, one at a time over a champion (a newer one
@@ -94,13 +100,30 @@ export const IMMUNE_PALETTE: Readonly<Record<"modern" | "classic", Readonly<Reco
   },
 };
 
-/** The glyph's centre over the top of the champion's sprite cell, world px (its health bar is at 8, its stickers up to 21). */
-export const IMMUNE_POP_LIFT = 30;
 /**
- * Champions whose sprite cell starts well above the body they paint: the pop
- * comes this much lower. Korath's cell top is about 50 px over his crown.
+ * The paint inside each 192 px cell, `[left, top, right, bottom]` in cell px:
+ * measured from both looks' sheets (alpha over 24), the larger of the two.
  */
-export const IMMUNE_POP_LOWER: Readonly<Record<string, number>> = { G4: 12 };
+const PAINTED: Readonly<Record<ImmuneCell, readonly [number, number, number, number]>> = {
+  fire: [19, 8, 173, 184],
+  "fire-a": [19, 8, 136, 166],
+  "fire-b": [47, 62, 173, 184],
+  frost: [16, 8, 175, 184],
+  "frost-a": [16, 8, 171, 144],
+  "frost-b": [28, 64, 174, 184],
+  stun: [9, 8, 183, 184],
+  "stun-a": [9, 8, 159, 155],
+  "stun-b": [32, 40, 183, 184],
+  ward: [8, 49, 184, 144],
+  slash: [8, 22, 183, 171],
+  spray: [8, 36, 183, 155],
+};
+const CELL_PX = 192;
+
+/** World px between the pop's paint and the left end of the health bar, at its widest. */
+export const IMMUNE_POP_CLEAR = 3;
+/** How far the glyph rises as it grows in: its settled centre is on the bar's middle line. */
+const GLYPH_RISE = 4;
 
 /** The slash and the halves' crack run lower-left to upper-right; the sprays fly along it both ways. */
 const ALONG = { x: Math.SQRT1_2, y: -Math.SQRT1_2 };
@@ -108,11 +131,10 @@ const ALONG = { x: Math.SQRT1_2, y: -Math.SQRT1_2 };
 const ACROSS = { x: -Math.SQRT1_2, y: -Math.SQRT1_2 };
 const DEG = Math.PI / 180;
 
-/** Where a champion is drawn: its feet and the top of its sprite cell, world px, and who it is. */
+/** Where a champion's health bar is drawn: its left end and its middle line, world px. */
 export interface PopAnchor {
   readonly x: number;
-  readonly top: number;
-  readonly monsterId?: string;
+  readonly y: number;
 }
 
 const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
@@ -145,7 +167,7 @@ export const popPieces = (kind: ImmuneKind, age: number, low = false): PopPiece[
     const scale = lerp(0.7, 1, span(age, 0, 5));
     pieces.push({ cell: "ward", dx: 0, dy: 10, scale, rotation: 0, alpha: 1 - span(age, 18, 27), light: "stroke" });
   }
-  const rise = -4 * span(age, 0, 5);
+  const rise = -GLYPH_RISE * span(age, 0, 5);
   if (age < 14) {
     // The whole glyph: grows 0.75 -> 1.08 and rises 4 px by tick 5, settles to 1, gone at 14.
     const scale = age <= 5 ? lerp(0.75, 1.08, span(age, 0, 5)) : lerp(1.08, 1, span(age, 5, 9));
@@ -180,6 +202,71 @@ export const popPieces = (kind: ImmuneKind, age: number, low = false): PopPiece[
 const sizeOf = (kind: ImmuneKind, cell: ImmuneCell): number =>
   cell === "ward" || cell === "slash" || cell === "spray" ? LIGHT_SIZE[cell] : GLYPH_SIZE[kind];
 
+/** How far a pop's paint reaches from the glyph's first centre, world px. */
+export interface PopReach {
+  readonly left: number;
+  readonly right: number;
+  readonly up: number;
+  readonly down: number;
+}
+
+/**
+ * The box round a piece's paint, ink copy and all, turned with it: offsets
+ * from the glyph's first centre.
+ */
+export const pieceBox = (kind: ImmuneKind, piece: PopPiece): { left: number; right: number; top: number; bottom: number } => {
+  const size = sizeOf(kind, piece.cell) * piece.scale * (piece.light ? INK_GROW : 1);
+  const [x0, y0, x1, y1] = PAINTED[piece.cell];
+  const share = size / CELL_PX;
+  // The painted box's corners about the cell's middle, turned.
+  const cos = Math.cos(piece.rotation);
+  const sin = Math.sin(piece.rotation);
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (const [cx, cy] of [
+    [x0, y0],
+    [x1, y0],
+    [x0, y1],
+    [x1, y1],
+  ] as const) {
+    const x = (cx - CELL_PX / 2) * share;
+    const y = (cy - CELL_PX / 2) * share;
+    xs.push(piece.dx + x * cos - y * sin);
+    ys.push(piece.dy + x * sin + y * cos);
+  }
+  return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+};
+
+const reaches = new Map<string, PopReach>();
+/** The furthest a `kind` pop's paint goes each way over its whole life. */
+export const popReach = (kind: ImmuneKind, low = false): PopReach => {
+  const key = `${kind}:${low}`;
+  const known = reaches.get(key);
+  if (known) return known;
+  let left = 0;
+  let right = 0;
+  let up = 0;
+  let down = 0;
+  for (let age = 0; age < IMMUNE_POP_LIFE; age += 1) {
+    for (const piece of popPieces(kind, age, low)) {
+      const box = pieceBox(kind, piece);
+      left = Math.max(left, -box.left);
+      right = Math.max(right, box.right);
+      up = Math.max(up, -box.top);
+      down = Math.max(down, box.bottom);
+    }
+  }
+  const reach = { left, right, up, down };
+  reaches.set(key, reach);
+  return reach;
+};
+
+/** The glyph's first centre for a pop beside the bar at `anchor`: its paint clear of the bar, the settled glyph on its middle line. */
+export const popCentre = (anchor: PopAnchor, kind: ImmuneKind, low = false): { x: number; y: number } => ({
+  x: anchor.x - IMMUNE_POP_CLEAR - popReach(kind, low).right,
+  y: anchor.y + GLYPH_RISE,
+});
+
 interface Pop {
   readonly creepId: number;
   readonly kind: ImmuneKind;
@@ -213,9 +300,9 @@ export class ImmunePops {
   }
 
   /**
-   * A champion shrugged `what` off on `tick`: a pop over it, unless it popped
-   * for the same kind under a second ago. `fallback` is where to put it when
-   * the champion is not drawn. True when it shows.
+   * A champion shrugged `what` off on `tick`: a pop beside its bar, unless it
+   * popped for the same kind under a second ago. `fallback` is where its bar
+   * would be when the champion is not drawn. True when it shows.
    */
   pop(tick: number, creepId: number, what: ImmuneTo, fallback: PopAnchor): boolean {
     const kind = IMMUNE_KIND[what];
@@ -237,10 +324,7 @@ export class ImmunePops {
     const palette = IMMUNE_PALETTE[this.classic ? "classic" : "modern"];
     for (const pop of this.pops) {
       pop.at = this.anchor(pop.creepId) ?? pop.at;
-      const centre = {
-        x: pop.at.x,
-        y: pop.at.top - IMMUNE_POP_LIFT + (IMMUNE_POP_LOWER[pop.at.monsterId ?? ""] ?? 0),
-      };
+      const centre = popCentre(pop.at, pop.kind, this.low);
       const colours = palette[pop.kind];
       for (const piece of popPieces(pop.kind, tick - pop.born, this.low)) {
         const size = sizeOf(pop.kind, piece.cell) * piece.scale;

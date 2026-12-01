@@ -1186,7 +1186,7 @@ export class AttackBattleLayer {
     this.immunePops = new ImmunePops(
       (id) => {
         const view = this.views.get(id);
-        return view ? { x: view.lastX, top: view.top, monsterId: view.monsterId } : null;
+        return view ? { x: view.barBack.x, y: view.barBack.y + view.barBack.height / 2 } : null;
       },
       this.classic,
       this.effectsLow || this.juice === "reduced",
@@ -2871,10 +2871,15 @@ export class AttackBattleLayer {
     this.fx.word(event.tick, `creep:${event.creepId}`, event.creepId, "Dodge", at);
   }
 
-  /** A champion shrugged an effect off (the champion pentagon): the struck-through pop over it. */
+  /** A champion shrugged an effect off (the champion pentagon): the slashed pop beside its health bar. */
   private onImmune(event: Extract<BattleVisualEvent, { kind: "immune" }>): void {
     const ground = groundWorld(event.ix, event.iy, this.origin);
-    this.immunePops.pop(event.tick, event.creepId, event.what, { x: ground.x, top: ground.y - BODY_HEIGHT });
+    // Where its bar would be, should the champion not be drawn.
+    const bar = {
+      x: ground.x - CHAMPION_BAR.width / 2,
+      y: ground.y - BODY_HEIGHT - CHAMPION_BAR.gap + CHAMPION_BAR.height / 2,
+    };
+    this.immunePops.pop(event.tick, event.creepId, event.what, bar);
   }
 
   /**
