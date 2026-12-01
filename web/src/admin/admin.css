@@ -6201,3 +6201,181 @@ tbody th {
   }
 }
 
+
+
+/* ---- Suspicious play (suspicious.ts) ---- */
+
+.suspicious {
+  display: grid;
+  gap: 16px;
+}
+
+.sus-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 16px 20px;
+}
+
+.sus-status-text {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sus-status-text p {
+  margin: 0;
+}
+
+.sus-status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sus-picker {
+  width: auto;
+  max-width: 100%;
+}
+
+.sus-status-actions .button .icon,
+.sus-figures .figure-label .icon,
+.sus-label .icon,
+.sus-pending .icon {
+  vertical-align: -2px;
+}
+
+@media (min-width: 900px) {
+  .sus-figures {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .sus-figures .figure:nth-child(n + 3) {
+    border-top: 0;
+  }
+
+  .sus-figures .figure + .figure {
+    border-left: 1px solid var(--line);
+  }
+}
+
+.sus-notes {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.sus-part {
+  display: grid;
+  gap: 12px;
+}
+
+.sus-part .section-title,
+.sus-part-lede {
+  margin: 0;
+}
+
+.sus-list {
+  display: grid;
+  gap: 6px;
+}
+
+.sus-list > .hint,
+.sus-none {
+  margin: 0;
+}
+
+.sus-list-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  font-size: 0.9375rem;
+}
+
+.sus-row,
+.sus-group {
+  padding: 12px 16px;
+}
+
+.sus-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.sus-row.is-flagged {
+  box-shadow: inset 3px 0 0 var(--bad);
+}
+
+.sus-row-main {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sus-row .row-top,
+.sus-group .row-top,
+.sus-member .row-top {
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  min-width: 0;
+}
+
+.sus-row p,
+.sus-group p {
+  margin: 0;
+}
+
+.sus-group {
+  display: grid;
+  gap: 6px;
+}
+
+.sus-name {
+  font-weight: 600;
+}
+
+.sus-members {
+  display: grid;
+  gap: 0;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.sus-member {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.sus-member:last-child {
+  border-bottom: 0;
+}
+
+.sus-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+@media (max-width: 599px) {
+  .sus-row,
+  .sus-member {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sus-actions {
+    justify-content: flex-start;
+  }
+}

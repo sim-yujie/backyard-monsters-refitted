@@ -225,7 +225,7 @@ describe("the owner's first look", () => {
     await settle();
     const tabs = (view: string) =>
       [...document.querySelectorAll(`#view-${view} .subnav a .nav-state`)].map((s) => s.previousElementSibling?.textContent);
-    expect(tabs("photos")).toEqual(["Review", "Photo reports", "Find a player", "Attack log", "Flagged", "Moderators", "Chat filter", "Moderator mail"]);
+    expect(tabs("photos")).toEqual(["Review", "Photo reports", "Find a player", "Attack log", "Flagged", "Suspicious play", "Moderators", "Chat filter", "Moderator mail"]);
     // Announcements keeps only announcements: no tab row; Events has its own menu link.
     expect(tabs("announcements")).toEqual([]);
     expect(tabs("events")).toEqual([]);

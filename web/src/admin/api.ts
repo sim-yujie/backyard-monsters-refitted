@@ -589,6 +589,100 @@ export const fetchCheatPlayer = (
   userid: number,
 ): Promise<Envelope<{ player: CheatPlayer; history: CheatEntry[] }>> => adminGet(`${ADMIN}/flagged/${userid}`);
 
+// ---- Suspicious play (server: services/suspicious/scan.ts) ----
+
+export interface SuspiciousPlayer {
+  userid: number;
+  username: string;
+  banned: boolean;
+  level: number | null;
+  /** When their main yard was made, ISO. */
+  madeAt: string | null;
+}
+
+/** One account a check flagged, and why in words with the numbers. */
+export interface SuspiciousFlag {
+  userid: number;
+  check: string;
+  why: string;
+  /** The heaviest list: past the line, not only listed. */
+  flagged?: boolean;
+}
+
+/** Accounts on one device or network, or a help-feeding group. Labels only, never addresses. */
+export interface SuspiciousGroup {
+  label: string;
+  kind: "device" | "network" | "help";
+  device: string | null;
+  userids: number[];
+  why: string;
+}
+
+export interface SuspiciousPair {
+  a: number;
+  b: number;
+  label: string;
+  why: string;
+}
+
+export interface SuspiciousLoop {
+  label: string;
+  device: string;
+  kind: "loop" | "storm";
+  why: string;
+  signedInAs: number[];
+}
+
+export interface SuspiciousResult {
+  version: 1;
+  day: string;
+  partial: boolean;
+  coveredHours: number;
+  totals: { accounts: number; requests: number; actions: number; signedOutRequests: number; signedOutUnauth: number };
+  players: Record<string, SuspiciousPlayer>;
+  scripts: { even: SuspiciousFlag[]; noHousekeeping: SuspiciousFlag[]; agents: SuspiciousFlag[]; botChecks: SuspiciousFlag[] };
+  hours: { long: SuspiciousFlag[]; tabOpen: SuspiciousFlag[] };
+  shared: { groups: SuspiciousGroup[]; lockstep: SuspiciousPair[]; help: SuspiciousGroup[] };
+  empire: {
+    dayBase: string | null;
+    weekBase: string | null;
+    now: "snapshot" | "live";
+    dayGains: SuspiciousFlag[];
+    weekGains: SuspiciousFlag[];
+    climbs: SuspiciousFlag[];
+    newInTop: SuspiciousFlag[];
+  };
+  load: { loops: SuspiciousLoop[]; heaviest: SuspiciousFlag[] };
+  notes: string[];
+}
+
+export interface SuspiciousScanRow {
+  id: number;
+  day: string;
+  partial: boolean;
+  kind: "daily" | "manual";
+  ranAt: string;
+  byUser: number | null;
+  tookMs: number;
+}
+
+export interface SuspiciousAnswer {
+  scan: (SuspiciousScanRow & { result: SuspiciousResult }) | null;
+  scans: SuspiciousScanRow[];
+  /** Players in the scan with a bot check waiting now. */
+  pending: number[];
+  running: boolean;
+  nextDailyAt: string;
+}
+
+export const fetchSuspicious = (scan?: number): Promise<Envelope<SuspiciousAnswer>> =>
+  adminGet(`${ADMIN}/suspicious`, scan ? { scan } : undefined);
+
+export const scanSuspiciousNow = (): Promise<Envelope<SuspiciousAnswer>> => adminPost(`${ADMIN}/suspicious/scan`, {});
+
+export const sendBotCheck = (userid: number, why: string): Promise<Envelope<{ sent: true; username: string }>> =>
+  adminPost(`${ADMIN}/suspicious/botcheck/${userid}`, { why });
+
 export const fetchShinyAwards = (
   before?: number,
 ): Promise<

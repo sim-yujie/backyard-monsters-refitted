@@ -20,6 +20,7 @@ import {
 import { AnnouncementsView } from "./announcements";
 import { AttackLogSection } from "./attacks";
 import { FlaggedSection } from "./flagged";
+import { SuspiciousSection } from "./suspicious";
 import { BugsView } from "./bugs";
 import { ChatPanel } from "./chat";
 import { h, replace, type Child } from "./dom";
@@ -219,6 +220,11 @@ class Dashboard {
       location.hash = viewHash("attacks", { player: userid });
     },
   });
+  /** Likely bots, scripts and extra accounts, from the daily scan (`server/src/services/suspicious/`). */
+  private readonly suspicious = new SuspiciousSection({
+    say: (message) => this.say(message),
+    openPlayer: (userid) => this.openPlayer(userid),
+  });
   private readonly modMail = new ModMailSection({
     say: (message) => this.say(message),
     onViewChange: () => undefined,
@@ -417,6 +423,7 @@ class Dashboard {
       find: section("find"),
       attacks: section("attacks"),
       flagged: section("flagged"),
+      suspicious: section("suspicious"),
       moderators: section("moderators"),
       chatfilter: section("chatfilter"),
       modmail: section("modmail"),
@@ -436,6 +443,7 @@ class Dashboard {
     replace(this.sections.bugs.body, this.bugs.element);
     replace(this.sections.attacks.body, this.attacks.element);
     replace(this.sections.flagged.body, this.flagged.element);
+    replace(this.sections.suspicious.body, this.suspicious.element);
     replace(this.sections.moderators.body, this.moderators.element, this.modSteps.element);
     replace(this.sections.chatfilter.body, this.chatFilter.element);
     replace(this.sections.modmail.body, this.modMail.element);
@@ -555,6 +563,7 @@ class Dashboard {
       route.view === "attacks" ? this.attacks.show(route.params) : Promise.resolve(),
       route.view === "monsters" ? this.monsters.show() : Promise.resolve(),
       this.flagged.refresh(),
+      this.suspicious.refresh(),
       this.moderators.refresh(),
       this.modSteps.refresh(),
       this.chatFilter.refresh(),
@@ -680,6 +689,7 @@ class Dashboard {
       this.moderation.refresh(),
       this.attacks.refresh(),
       this.flagged.refresh(),
+      this.suspicious.refresh(),
       this.moderators.refresh(),
       this.modSteps.refresh(),
       this.chatFilter.refresh(),

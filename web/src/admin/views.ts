@@ -45,6 +45,7 @@ export const VIEWS = [
   ["find", "Find a player", "moderation"],
   ["attacks", "Attack log", "moderation"],
   ["flagged", "Flagged", "moderation"],
+  ["suspicious", "Suspicious play", "moderation"],
   ["moderators", "Moderators", "moderation"],
   ["chatfilter", "Chat filter", "moderation"],
   ["modmail", "Moderator mail", "moderation"],
