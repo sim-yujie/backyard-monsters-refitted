@@ -1,0 +1,8 @@
+Generate an image using your image generation tool (one image only, 1024x1024, square). Save the final PNG as sheet.png in the current working directory.
+
+Repaint the attached effect sheet (2x2 grid on flat magenta) for the browser game Backyard Monsters Revamped, Modern look, keeping the same layout on flat pure magenta (#FF00FF), no gradient, no texture, no shadow on it.
+
+Row 1: keep the two ROOF FLAMES exactly as they are (same shapes, colours and sizes): upright curling fire tongues, dark plum-soot base rising through crimson and orange to a hot pale amber tip.
+Row 2: repaint the two EMBER FLAKES so they read on a dark roof at 11 px: a sharp angular glowing coal shard, mostly bright burning orange (#FF5E1A) with a hot pale cream-amber centre (#FFE8D1), only a THIN dark plum char rim (#4F0A2B) at its edges; a little bigger than now, filling about a third of its cell. Two slightly different shard shapes.
+
+Crisp stylised painted 3D pieces, hard painterly facets, menacing and premium; no outlines, no white borders, no sticker look, no ground and no cast shadow. No yellow-green, no blue, no magenta in the pieces. Keep each piece fully inside its own cell, centred, never touching another piece. No text, no labels, no numbers, no grid lines, no frames.

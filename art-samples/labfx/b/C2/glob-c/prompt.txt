@@ -1,0 +1,7 @@
+Generate an image using your image generation tool (one image only, 1024x1024, square). Save the final PNG as sheet.png in the current working directory.
+
+Repaint the attached Modern effect sheet (4 ooze globs in a 2 columns x 2 rows grid on magenta) for the CLASSIC look of Backyard Monsters (the 2009 Flash game). Keep the exact same layout, the same 4 pieces in the same cells, the same silhouettes and sizes, on flat pure magenta (#FF00FF), no gradient, no texture, no shadow on it.
+
+Style: the original Flash game's effects: small PRE-RENDERED 3D pieces like a late-2000s 3ds Max render shrunk to sprite size; soft grainy matte shading, one soft key light from the upper left, deep shadow sides, dusty desaturated colours, small soft highlights only. The slime becomes a dusty SLATE-BLUE ooze: shadows deep navy-slate (#1E3554), body muted slate blue (#547BA6), small soft pale highlights (#C6D8EB). No outlines, no cel shading, no cartoon gloss, no glow halos, no ground and no cast shadow under the pieces. No green, no purple, no magenta in the pieces.
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames.

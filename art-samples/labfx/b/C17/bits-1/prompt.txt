@@ -1,0 +1,8 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 6 separate LIGHT effect pieces for the browser game Backyard Monsters Revamped, in a grid of 3 columns x 2 rows, for the monster Slimeattikus's Lab ability "Split" (when it dies, its slime tears apart into 2 or 3 smaller copies of itself). The background of the WHOLE image is flat PURE BLACK (#000000), no gradient, no stars, no texture. The pieces are painted in bright WHITE and silver-grey only (no colour at all): the game tints them in code and lays each over a dark ink copy of itself, and black means fully see-through. Match the attached reference sheet: aggressive, torn, wet painterly brushwork, flat brush strokes, no 3D shading, no specular highlights, no outlines.
+
+Row 1: (1) an OOZE TETHER: an elastic strand of slime stretched HORIZONTALLY across the cell (about 90% of its width), thick blobby ends (6-8 px at 60 px long) thinning to a stringy sagging middle with drips; (2) a second take of the tether, more torn, a strand about to snap; (3) a SLIME BEAD: a chunky round glob of slime with a short torn drip, solid bright body, reads at 10-14 px.
+Row 2: (4) a third take of the tether, two parallel stringy strands; (5) a second take of the bead, a lumpy blob; (6) a third take of the bead, a splattered bead with a tail.
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.

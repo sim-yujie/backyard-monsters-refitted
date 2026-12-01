@@ -1,0 +1,10 @@
+Generate an image using your image generation tool (one image only, 1024x1024, square). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 4 separate game effect pieces for the browser game Backyard Monsters Revamped (Modern look), in a grid of 2 columns x 2 rows, for the Inferno monster Sabnox's "Burn" (see the attached portrait): buildings it hits keep burning for 4 seconds. The background of the WHOLE image is flat pure magenta (#FF00FF), no gradient, no texture, no shadow on it.
+
+Style: the game's MODERN look: crisp stylised painted 3D pieces, rich saturation, hard painterly brush facets, menacing and premium; no outlines, no white borders, no sticker look, no cute shapes, no ground and no cast shadow under the pieces.
+
+Row 1 (two takes): a ROOF FLAME: one curling tongue of fire standing upright, taller than wide, a dark charred plum-soot base (#4F0A2B) rising through crimson and orange (#FF5E1A) to a hot pale amber tip (#FFAD61), torn flickering edges, like a flame licking up off a burning roof. Must read at 26-34 px tall.
+Row 2 (two takes): an EMBER FLAKE: a jagged charred coal fleck, black-plum crust with glowing orange-amber cracks, sharp angular shape. Must read at 8-12 px.
+
+No yellow-green, no blue, no magenta in the pieces. Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.

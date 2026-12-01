@@ -258,6 +258,9 @@ export interface LabFxDrawn {
   /** Monsters it caught by their own hurts. */
   readonly creeps: number;
   readonly pieces: number;
+  /** The battle tick it drew at, and where (world px): for framing films on the moment. */
+  readonly tick?: number;
+  readonly at?: Point;
 }
 
 /** What one ability's effect is handed for one fight. */

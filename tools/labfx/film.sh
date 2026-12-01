@@ -7,6 +7,8 @@ cd "$LABFX_HERE"
 OUT=$1; ID=$2; RANK=$3; shift 3
 COUNT=$(echo "$@" | grep -oP '(?<=--count )\d+' || echo 8)
 for try in 1 2 3; do
+  # At most three test browsers on the PC (owner, 15 Nov): wait for a free place.
+  while [ "$(pgrep -af chrome-headless-shell | grep -vc -- '--type=')" -ge 3 ]; do sleep 5; done
   ./setrank.sh "$ID" "$RANK" $((COUNT + 10)) > /dev/null
   line=$(timeout 300 node film.mjs --out "$OUT" --monster "$ID" "$@" 2>&1 | tail -1 | cut -c1-300)
   echo "$line"
