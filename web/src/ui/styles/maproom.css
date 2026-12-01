@@ -335,6 +335,11 @@
   list-style: none;
   max-height: 168px;
   overflow-y: auto;
+  /* The Find panel's body is a flex column with a height cap, and a scroll box
+     may shrink to nothing in one: with many outposts above it the list was
+     squeezed to 0 px and no bookmark showed. Keep its own height (up to the
+     cap above); the panel body scrolls instead. */
+  flex-shrink: 0;
 }
 
 .bookmark {

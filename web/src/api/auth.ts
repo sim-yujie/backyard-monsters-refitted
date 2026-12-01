@@ -60,6 +60,18 @@ export const getSession = (): Session | null => current;
 /** The raw bookmark blob the server last sent. Decode it with api/bookmarks.ts. */
 export const getStoredBookmarks = (): unknown => lastBookmarks;
 
+/**
+ * Replaces the held blob after the list changed in this tab.
+ *
+ * The login response is the only read, so without this every new Map Room 2
+ * screen (one is made on each visit) would start from the list as it was at
+ * sign-in: bookmarks added since would vanish until a reload, and the next
+ * save would overwrite them on the server (game/maproom/Bookmarks.ts).
+ */
+export const setStoredBookmarks = (blob: unknown): void => {
+  lastBookmarks = blob;
+};
+
 const remember = (session: Session): Session => {
   current = session;
   setAuthToken(session.token);

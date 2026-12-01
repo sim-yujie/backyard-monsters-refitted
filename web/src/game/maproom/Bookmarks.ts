@@ -1,11 +1,12 @@
 import {
   MAX_BOOKMARKS,
   decodeBookmarks,
+  encodeBookmarks,
   normaliseBookmarkName,
   saveBookmarks,
   type Bookmark,
 } from "@/api/bookmarks";
-import { getStoredBookmarks } from "@/api/auth";
+import { getStoredBookmarks, setStoredBookmarks } from "@/api/auth";
 
 /**
  * The player's bookmark list, with the save behaviour around it.
@@ -18,6 +19,12 @@ import { getStoredBookmarks } from "@/api/auth";
  * The rules the Flash client enforced are kept, because the same account can
  * still be used from it: at most 8, names trimmed to 20 characters, and no two
  * bookmarks on one cell (MapRoom.as:442-478).
+ *
+ * The screen is made anew on every visit to the map, and the only read of the
+ * list is the login response, so each change is also written back to the blob
+ * auth.ts holds, at once rather than when the save returns (the player can
+ * leave the map while it is in flight). Otherwise the next visit would start
+ * from the list as it was at sign-in, and its next save would wipe the rest.
  */
 export interface BookmarksOptions {
   onError: (message: string) => void;
@@ -57,7 +64,7 @@ export class Bookmarks {
 
     const trimmed = normaliseBookmarkName(name) || `${x}, ${y}`;
     const previous = this.list;
-    this.list = [...this.list, { x, y, name: trimmed }];
+    this.setList([...this.list, { x, y, name: trimmed }]);
     void this.persist(previous);
     return null;
   }
@@ -65,8 +72,14 @@ export class Bookmarks {
   remove(index: number): void {
     if (index < 0 || index >= this.list.length) return;
     const previous = this.list;
-    this.list = this.list.filter((_, at) => at !== index);
+    this.setList(this.list.filter((_, at) => at !== index));
     void this.persist(previous);
+  }
+
+  /** The local list and the blob the next visit to the map starts from. */
+  private setList(list: Bookmark[]): void {
+    this.list = list;
+    setStoredBookmarks(encodeBookmarks(list));
   }
 
   private async persist(previous: Bookmark[]): Promise<void> {
@@ -74,7 +87,7 @@ export class Bookmarks {
       await saveBookmarks(this.list);
     } catch {
       // The server has the old list, so the screen must show the old list too.
-      this.list = previous;
+      this.setList(previous);
       this.options.onError("Bookmarks could not be saved. The change was undone.");
       this.options.onChange();
     }
