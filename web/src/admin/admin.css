@@ -6205,8 +6205,10 @@ tbody th {
 
 /* ---- Suspicious play (suspicious.ts) ---- */
 
-.suspicious {
+.suspicious,
+.sus-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
@@ -6239,7 +6241,14 @@ tbody th {
 
 .sus-picker {
   width: auto;
+  min-width: 0;
   max-width: 100%;
+}
+
+.sus-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .sus-status-actions .button .icon,
@@ -6370,6 +6379,11 @@ tbody th {
 }
 
 @media (max-width: 599px) {
+  .sus-status-actions,
+  .sus-picker {
+    width: 100%;
+  }
+
   .sus-row,
   .sus-member {
     grid-template-columns: minmax(0, 1fr);

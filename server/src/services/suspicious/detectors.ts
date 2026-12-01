@@ -340,8 +340,8 @@ export const evenTimingFlags = (days: readonly PlayDay[]): AccountFlag[] =>
         userid: day.userid,
         check: "even",
         why:
-          `${run.gaps + 1} actions in a row ${(run.meanMs / 1000).toFixed(1)} s apart, every gap within ` +
-          `${pct(run.spread)} of that, ${clock(run.startAt)}-${clock(run.endAt)} UTC, last on ${shortPath(run.route.replace(/^\w+ /, ""))}${runs}`,
+          `${run.gaps + 1} actions in a row ${(run.meanMs / 1000).toFixed(1)} s apart (widest gap ` +
+          `${pct(run.spread)} off that), ${clock(run.startAt)}-${clock(run.endAt)} UTC, last on ${shortPath(run.route.replace(/^\w+ /, ""))}${runs}`,
         score: run.gaps * 10 + day.evenRuns,
       };
     })

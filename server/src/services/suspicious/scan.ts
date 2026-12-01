@@ -2,7 +2,7 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 
 import { BOARD_SQL, OUTPOSTS_SQL, rankRows } from "../leaderboard/empireBoard.js";
 import { tallyOutposts } from "../maproom/v2/outpostPoints.js";
-import { readBotCheckLog, type BotCheckLogRow } from "../user/botCheckLog.js";
+import type { BotCheckLogRow } from "../user/botCheckLog.js";
 import { logger } from "../../utils/logger.js";
 import {
   HEAVY_TOP,
@@ -461,9 +461,12 @@ export const scanDay = async (em: EntityManager, options: ScanOptions): Promise<
   const dayGains = nowBoard && dayBefore ? biggestGains(nowBoard, dayBefore, newSince(dayBase)) : [];
   const weekGains = nowBoard && weekBefore ? biggestGains(nowBoard, weekBefore, newSince(weekBase)) : [];
   const climbs = nowBoard
-    ? [...(dayBefore ? bigClimbs(nowBoard, dayBefore) : []), ...(weekBefore ? bigClimbs(nowBoard, weekBefore) : [])]
+    ? [
+        ...(dayBefore ? bigClimbs(nowBoard, dayBefore).map((move) => ({ move, since: partial ? "since yesterday" : "in the day" })) : []),
+        ...(weekBefore ? bigClimbs(nowBoard, weekBefore).map((move) => ({ move, since: `since ${weekBase}` })) : []),
+      ]
     : [];
-  for (const move of [...dayGains, ...weekGains, ...climbs]) boardIds.add(move.userid);
+  for (const move of [...dayGains, ...weekGains, ...climbs.map((c) => c.move)]) boardIds.add(move.userid);
   const top100 = (nowBoard ?? []).filter((row) => row.rank <= 100);
   for (const row of top100) boardIds.add(row.userid);
 
@@ -491,7 +494,9 @@ export const scanDay = async (em: EntityManager, options: ScanOptions): Promise<
     ...boardIds,
     ...[...loopOwners.values()].flat(),
   ]);
-  const log = await (options.botCheckLog ?? (() => readBotCheckLog(5_000)))().catch((err) => {
+  // Loaded when needed: the log module reaches the server's Redis client, which a script importing this file must not start.
+  const readLog = options.botCheckLog ?? (async () => (await import("../user/botCheckLog.js")).readBotCheckLog(5_000));
+  const log = await readLog().catch((err) => {
     notes.push("The in-game check's log could not be read.");
     logger.warn(`Suspicious play scan: bot check log not read: ${err}`);
     return [] as BotCheckLogRow[];
@@ -595,10 +600,10 @@ export const scanDay = async (em: EntityManager, options: ScanOptions): Promise<
     now: partial ? ("live" as const) : ("snapshot" as const),
     dayGains: dayGains.map((m) => ({ userid: m.userid, check: "gain", why: moveWhy(m, span) })),
     weekGains: weekGains.map((m) => ({ userid: m.userid, check: "gain", why: moveWhy(m, `since ${weekBase}`) })),
-    climbs: climbs.map((m) => ({
+    climbs: climbs.map(({ move: m, since }) => ({
       userid: m.userid,
       check: "climb",
-      why: `up ${m.rankBefore! - m.rank} places, rank ${m.rankBefore} -> ${m.rank} (+${points(m.gain)} empire points)`,
+      why: `up ${m.rankBefore! - m.rank} places ${since}, rank ${m.rankBefore} -> ${m.rank} (+${points(m.gain)} empire points)`,
     })),
     newInTop: nowBoard
       ? newInTop(nowBoard, isNew).map((row) => ({

@@ -36,7 +36,7 @@ const result = (over: Partial<SuspiciousResult> = {}): SuspiciousResult => ({
     "77": player(77, "ward14"),
   },
   scripts: {
-    even: [{ userid: 3159, check: "even", why: "36 actions in a row 10.0 s apart, every gap within 4.7% of that, 11:18-11:24 UTC, last on /bm/yard/bank" }],
+    even: [{ userid: 3159, check: "even", why: "36 actions in a row 10.0 s apart (widest gap 4.7% off that), 11:18-11:24 UTC, last on /bm/yard/bank" }],
     noHousekeeping: [],
     agents: [],
     botChecks: [{ userid: 2404, check: "botcheck", why: "13 in-game checks raised (one action 200 times an hour x13), 13 solved, 2 wrong answers" }],
@@ -137,6 +137,7 @@ describe("the Suspicious play tab", () => {
     await flush();
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(0);
     expect(button.textContent).toBe("Press again to send");
+    expect(button.classList.contains("danger") && !button.classList.contains("quiet")).toBe(true);
     button.click();
     await flush();
     await flush();

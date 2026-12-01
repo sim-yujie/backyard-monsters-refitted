@@ -131,7 +131,7 @@ export class SuspiciousSection {
         h(
           "option",
           { attrs: { value: String(row.id), ...(scan && row.id === scan.id ? { selected: "" } : {}) } },
-          `${row.partial ? "Today so far" : "Full day"} ${row.day} · ${row.kind === "daily" ? "daily" : "Scan now"} ${dateTime(row.ranAt)}`,
+          `${row.day} · ${row.partial ? "part day" : "full day"} · ${row.kind === "daily" ? "daily scan" : "Scan now"} ${dateTime(row.ranAt)}`,
         ),
       ),
     );
@@ -430,11 +430,11 @@ export class SuspiciousSection {
     button.addEventListener("click", async () => {
       if (!armed) {
         armed = true;
-        button.classList.add("danger");
+        button.classList.replace("quiet", "danger");
         button.textContent = "Press again to send";
         timer = setTimeout(() => {
           armed = false;
-          button.classList.remove("danger");
+          button.classList.replace("danger", "quiet");
           button.textContent = "Send bot check";
         }, ARM_MS);
         return;
@@ -454,7 +454,7 @@ export class SuspiciousSection {
           this.options.say(`Bot check not sent: ${errorWords(err)}`);
           button.disabled = false;
           armed = false;
-          button.classList.remove("danger");
+          button.classList.replace("danger", "quiet");
           button.textContent = "Send bot check";
           return;
         }
