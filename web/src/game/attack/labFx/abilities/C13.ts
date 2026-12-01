@@ -6,48 +6,51 @@ import { playArea, type AreaKit } from "./area";
  * C13 Wormzer, "Splash Damage": each swing (once per target in a row)
  * splashes 1x, 2x or 3x its blow on what stands within 100 px of it,
  * falling to a fifth at the edge (`specialMoves.ts`). The engine sends the
- * hurts, then `splash{moveId C13, radius 100, hits}`. Drawn (`area.ts`): torn
- * shock-arcs, each laid on its own ring round its feet at a staggered
- * radius, sweeping out to the true rim: two light ones at level 1, three at
- * level 2 with a bone horn bursting up at its feet, three doubled (an echo
- * inside each) at level 3. Its targets flash softly (Modern). Today's
- * yellow rings go; the small dirt blast every Wormzer makes as it comes up
- * stays.
+ * hurts, then `splash{moveId C13, radius 100, hits}`. Drawn (`area.ts`) as a
+ * ground impact: one shock-front ring on the ground, its hard outer front
+ * snapping out to the true 100 px edge and holding there before it fades,
+ * torn streaks trailing in behind it, never turning; clay grit shooting out
+ * to the edge; a crack in the ground running out to the edge toward the
+ * first thing it hit; from level 2 an earth clod thrown out to land near the
+ * edge, at level 3 a second. Its targets flash softly
+ * (Modern). Today's yellow rings go; the small dirt blast every Wormzer
+ * makes as it comes up stays.
  *
- * Colours: Plum Terracotta (neon's plan; the inks a shade darker than the
- * plan's, Modern #3B0727 and Classic #3A132D, after neon's footage rounds),
- * kept apart from King Wormzer's volcanic umber; the horn in the bone-ivory
- * accent. Pieces: the shared shock-arc (single take a, echo take c) and
- * sol's horn (take b, neon's pick). neon's round 1 dropped the ground crack
- * and the clod (hidden under buildings, too small) for more arc; round 2
- * made level 1 lighter, so the levels climb.
+ * Colours: earth with plum (the lead's call, 1 Dec, after neon's rounds: the
+ * plan's pink-plum swirl read as Bandito's whirlwind): pale clay strokes over
+ * a plum-black ink, plum the accent; a light warm-plum ink (Modern #4A1D2E,
+ * Classic #47202D, at 45%) so a crowd never digs dark holes (neon round 3). Pieces: sol's shock-front ring (take 2 of `C13/front-1`, its
+ * outer edge hard and nothing past it, so the front is the true edge), the
+ * shared fissure (take b) and needle, sol's clod (take 1, a two-look solid
+ * painting). Shock-arcs laid round the ring were tried first and read as a
+ * vortex; the shared splat ring's body sat well inside its torn wisps.
  */
 export const WORMZER_B: AreaKit = {
   sheet: {
-    cells: ["tremor", "echo", "horn"],
-    columns: 3,
-    oneLook: true,
-    reach: { tremor: 1.052, echo: 1.063, horn: 1.15 },
+    cells: ["front", "fissure", "grit", "clod"],
+    columns: 4,
+    reach: { front: 0.926, fissure: 0.959, grit: 0.914, clod: 1.076 },
   },
   hull: {
-    tremor: [[-0.898, 0.177], [-0.844, -0.062], [-0.625, -0.323], [-0.292, -0.533], [0.146, -0.554], [0.323, -0.479], [0.627, -0.314], [0.784, -0.148], [0.868, 0.051], [0.93, 0.5], [0.927, 0.531], [-0.93, 0.541]],
-    echo: [[-0.927, 0.208], [-0.835, -0.127], [-0.731, -0.252], [-0.531, -0.396], [-0.312, -0.521], [0.015, -0.579], [0.472, -0.447], [0.698, -0.24], [0.827, -0.096], [0.892, 0.082], [0.93, 0.552], [-0.927, 0.563]],
+    front: [[-0.913, -0.224], [-0.784, -0.517], [-0.681, -0.629], [-0.494, -0.788], [-0.21, -0.925], [0.136, -0.934], [0.295, -0.903], [0.557, -0.778], [0.673, -0.672], [0.807, -0.482], [0.912, -0.251], [0.939, -0.021], [0.924, 0.188], [0.846, 0.397], [0.755, 0.556], [0.608, 0.713], [0.399, 0.841], [0.21, 0.902], [0.052, 0.92], [-0.2, 0.915], [-0.472, 0.809], [-0.609, 0.713], [-0.794, 0.518], [-0.931, 0.17]],
+    fissure: [[-0.927, 0.031], [-0.906, -0.01], [-0.781, -0.073], [-0.448, -0.229], [0.698, -0.323], [0.719, -0.323], [0.927, -0.312], [0.927, -0.302], [0.917, 0.312], [0.885, 0.312], [-0.573, 0.292], [-0.927, 0.042]],
   },
   pieces: [
-    // Shock-arcs, each on its own circle round its feet, torn shards at staggered radii sweeping out to the rim:
-    // two light ones at level 1, three at level 2, three doubled (an echo inside each) at level 3 (neon's round 2).
-    { cell: "tremor", light: true, tint: "ink", blend: "normal", alpha: 0.76, from: 1, upTo: 1, low: true, plane: "ring", copies: 2, alone: 4, thin: 0.7, scale: 1.1, squash: 1.45, size: [1, 1], radial: [0.45, 1], spread: 0.12, delay: 0, life: 280, hold: 0.25, jitter: 12 },
-    { cell: "tremor", light: true, tint: "core", blend: "normal", alpha: 0.76, from: 1, upTo: 1, low: true, plane: "ring", copies: 2, alone: 4, thin: 0.7, squash: 1.3, size: [1, 1], radial: [0.45, 1], spread: 0.12, delay: 0, life: 280, hold: 0.25, jitter: 12 },
-    { cell: "tremor", light: true, tint: "ink", blend: "normal", alpha: 0.86, from: 2, upTo: 2, low: true, plane: "ring", copies: 3, lowCopies: 2, alone: 4, thin: 0.7, scale: 1.1, squash: 1.45, size: [1, 1], radial: [0.45, 1], spread: 0.12, delay: 0, life: 280, hold: 0.25, jitter: 12 },
-    { cell: "tremor", light: true, tint: "core", blend: "normal", alpha: 0.86, from: 2, upTo: 2, low: true, plane: "ring", copies: 3, lowCopies: 2, alone: 4, thin: 0.7, squash: 1.3, size: [1, 1], radial: [0.45, 1], spread: 0.12, delay: 0, life: 280, hold: 0.25, jitter: 12 },
-    { cell: "echo", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 3, low: true, plane: "ring", copies: 3, lowCopies: 2, alone: 4, thin: 0.7, scale: 1.1, squash: 1.45, size: [1, 1], radial: [0.45, 1], spread: 0.12, delay: 0, life: 280, hold: 0.25, jitter: 12 },
-    { cell: "echo", light: true, tint: "core", blend: "normal", alpha: 0.85, from: 3, low: true, plane: "ring", copies: 3, lowCopies: 2, alone: 4, thin: 0.7, squash: 1.3, size: [1, 1], radial: [0.45, 1], spread: 0.12, delay: 0, life: 280, hold: 0.25, jitter: 12 },
-    // The bone horn bursting up at its feet (level 2), bone-ivory (the accent) over a dark ink, first to go in a crowd.
-    { cell: "horn", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 2, low: false, crowd: 2, plane: "burst", size: [48, 57], squash: 1.08, z: 0, delay: 10, life: 280, hold: 0.55, jitter: 10 },
-    { cell: "horn", light: true, tint: "accent", blend: "normal", alpha: 1, from: 2, low: false, crowd: 2, plane: "burst", size: [42, 50], z: 0, delay: 10, life: 280, hold: 0.55, jitter: 10 },
+    // The crack in the ground, out to the edge toward the first target, never under 70 px on screen.
+    { cell: "fissure", light: true, tint: "ink", blend: "normal", alpha: 0.85, from: 1, low: false, plane: "crack", edge: true, floor: 70, scale: 1.12, squash: 2.2, size: [0.55, 1], radial: [0.08, 0.95], delay: 20, life: 420, fadeIn: 25, hold: 0.6 },
+    { cell: "fissure", light: true, tint: "core", blend: "normal", alpha: 0.85, from: 1, low: false, plane: "crack", edge: true, floor: 70, squash: 1.95, size: [0.55, 1], radial: [0.08, 0.95], delay: 20, life: 420, fadeIn: 25, hold: 0.6 },
+    // The shock-front: one ring on the ground, its hard front snapping out to the true edge and holding there,
+    // torn streaks trailing in behind it; never turning. A light ink, so a crowd never digs dark holes (neon's round 3).
+    { cell: "front", light: true, tint: "ink", blend: "normal", alpha: 0.45, from: 1, low: true, thin: 0.55, plane: "pool", squash: 1.06, size: [0.8, 1], delay: 0, life: 380, hold: 0.62 },
+    { cell: "front", light: true, tint: "core", blend: "normal", alpha: 0.9, from: 1, low: true, thin: 0.55, plane: "pool", size: [0.76, 0.95], delay: 0, life: 380, hold: 0.62 },
+    // Clay grit shooting out to the edge.
+    { cell: "grit", light: true, tint: "main", blend: "normal", alpha: 0.9, from: 1, low: true, lowCopies: 2, crowd: 3, plane: "fling", copies: 4, size: [27, 30], radial: [0.35, 0.97], delay: 10, life: 200, hold: 0.5 },
+    // Earth thrown out to land near the edge.
+    { cell: "clod", light: false, tint: "solid", from: 2, low: false, crowd: 3, plane: "toss", size: [16, 16], radial: [0, 1], z: 30, delay: 15, life: 320, hold: 0.75, spin: 300 },
+    { cell: "clod", light: false, tint: "solid", from: 3, low: false, crowd: 3, plane: "toss", size: [14, 14], radial: [0, 1], z: 36, delay: 35, life: 320, hold: 0.75, spin: -260 },
   ],
-  modern: { main: [0xffd0e8, 0xd070a8], core: [0xffe3f0, 0xe8a0c8], ink: [0x3b0727, 0x6e1749], accent: [0xffe3a3, 0xf0c060], hit: 0xd65a9c },
-  classic: { main: [0xd9b8c9, 0x9a6a84], core: [0xe3c7d5, 0xcca6b9], ink: [0x3a132d, 0x5a2348], accent: [0xcfb986, 0xb59e69], hit: 0x9a5a7c },
+  modern: { main: [0xf3e2c6, 0xd8b48a], core: [0xf3e2c6, 0xd8b48a], ink: [0x4a1d2e, 0x5e2438], accent: [0xc2508e, 0x8e2e66], hit: 0xc2508e },
+  classic: { main: [0xd6c6aa, 0x9c8462], core: [0xe0d2ba, 0xbfa483], ink: [0x47202d, 0x5a2a3a], accent: [0xa8657f, 0x7e4560], hit: 0x8e5070 },
 };
 
 export const LAB_FX = defineLabFx<AreaKit>({

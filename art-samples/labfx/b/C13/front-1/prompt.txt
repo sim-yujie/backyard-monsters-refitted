@@ -1,0 +1,9 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 4 separate LIGHT effect pieces for the browser game Backyard Monsters Revamped, in a grid of 2 columns x 2 rows: four different takes on ONE piece, a GROUND SHOCK-FRONT RING for Wormzer (a burrowing worm whose blow slams the ground; the shock races outward through the dirt to the exact edge of its reach). The background of the WHOLE image is flat PURE BLACK (#000000), no gradient, no stars, no texture. The pieces are painted in bright WHITE and silver-grey only (no colour at all): the game tints them in code and lays each over a dark ink copy of itself, and black means fully see-through. Match the attached reference sheet (style-ref.png): aggressive, sharp, menacing painterly brushwork, torn edges; no smooth geometric rings, no cartoon icons, no vector outlines.
+
+The piece: a ring seen from straight above (a circle, filling about 90% of its cell), its OUTER edge a hard, bright, unbroken leading front (the shock front, the brightest part, about one fifteenth of the ring's diameter thick), its INNER side torn and ragged: clods, grit and churned streaks trailing INWARD behind the front, toward the empty dark middle. Nothing at all outside the outer edge: no sparks, no specks, no wisps beyond it. No spiral, no swirl: every torn streak points straight in toward the middle.
+
+Four takes: (1) a clean bright front with short torn inner streaks; (2) a front with longer gouged inner streaks like a crater rim; (3) a front broken into four or five long segments with small gaps; (4) a heavier double front (a thin second line just inside the first).
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.
