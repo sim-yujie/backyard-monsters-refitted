@@ -161,8 +161,12 @@ export class BaseWindow {
   /** Take over greyed by this window (the price), so it can be given back when the price is met. */
   private takeoverGreyed = false;
 
+  private readonly options: BaseWindowOptions;
+
   constructor(options: BaseWindowOptions) {
-    this.panel = new CellPanel(options);
+    this.options = options;
+    // The panel tells after every redraw, its guard timer's too, so the window never goes stale.
+    this.panel = new CellPanel({ ...options, onUpdated: () => this.relayout() });
     const parts = this.panel.parts;
     this.repeat = (parts.extras.find((one) => one instanceof AutoAttackControl) as AutoAttackControl | undefined) ?? null;
     this.takeover = (parts.extras.find((one) => one instanceof TakeoverControl) as unknown as TakeoverControl | undefined) ?? null;
@@ -315,13 +319,14 @@ export class BaseWindow {
 
   show(cell: OffsetCell, payload: MapCell | undefined): void {
     this.panel.show(cell, payload);
-    this.arrangeBadge();
-    this.arrangeChips();
-    this.arrange();
   }
 
   update(payload: MapCell | undefined, live = false): void {
     this.panel.update(payload, live);
+  }
+
+  /** After the panel drew: its parts into this window's places. */
+  private relayout(): void {
     this.arrangeBadge();
     this.arrangeChips();
     this.arrange();
@@ -653,11 +658,10 @@ export class BaseWindow {
    * columns it scrolled out of sight on a phone on its side, and Attack's at
    * 100% sat far from its plate). One reason alone; several by plate.
    */
-  private arrangeFootNote(plates: readonly (readonly [string, HTMLElement | null])[]): void {
+  private arrangeFootNote(plates: readonly (readonly [string, string | null])[]): void {
     const reasons: [string, string][] = [];
-    for (const [name, button] of plates) {
-      if (!button || button.hidden || !(button instanceof HTMLButtonElement) || !button.disabled) continue;
-      const why = (button.title ?? "").trim();
+    for (const [name, reason] of plates) {
+      const why = (reason ?? "").trim();
       if (why && !reasons.some(([, said]) => said === why)) reasons.push([name, why]);
     }
     this.footNote.replaceChildren(
@@ -666,6 +670,26 @@ export class BaseWindow {
     this.footNote.hidden = reasons.length === 0;
     // Attack's own line in the left column says the same: the note over the plates says it once.
     this.panel.parts.attackNote.hidden = true;
+  }
+
+  /**
+   * Why Attack is greyed, when the game refuses it (or someone is attacking the
+   * yard): not the live map's moment of guard after a change, which greys it
+   * for a breath with nothing to say.
+   */
+  private attackReason(): string | null {
+    const attack = this.panel.parts.attackButton;
+    if (attack.hidden || !attack.disabled) return null;
+    if (attack.classList.contains("mr2-cell__primary--busy")) return attack.title;
+    return this.options.attackRefusal(this.panel.shownPayload);
+  }
+
+  /** Why Take over is greyed, once the price is known (not while it is asked). */
+  private takeoverReason(): string | null {
+    const button = this.takeover?.button;
+    const view = this.takeover?.view;
+    if (!button || button.hidden || !button.disabled || view?.status !== "quoted") return null;
+    return this.blockedReason(view.quote) ?? button.title;
   }
 
   private arrangeFoot(kind: BaseKind): void {
@@ -679,7 +703,7 @@ export class BaseWindow {
     // Greyed below for the price; given back first, so a price now met frees it.
     if (takeover && this.takeoverGreyed) {
       this.takeoverGreyed = false;
-      takeover.disabled = false;
+      if (this.takeover?.view.status === "quoted" && this.takeover.view.quote.eligible) takeover.disabled = false;
     }
 
     const { order, primary } = baseActions({
@@ -716,9 +740,9 @@ export class BaseWindow {
     // A player's shield or truce is already said in the status column, big: Attack's reason is not repeated.
     const statusSaid = kind === "player" && this.statusChips.some((chip) => !chip.hidden && !chip.classList.contains("takeover-action__chip"));
     this.arrangeFootNote([
-      ["Take over", takeover],
-      ["Attack", statusSaid ? null : parts.attackButton],
-      ["Repeat attack", repeat],
+      ["Take over", this.takeoverReason()],
+      ["Attack", statusSaid ? null : this.attackReason()],
+      ["Repeat attack", repeat && !repeat.hidden && repeat.disabled && this.repeat?.view.status === "answered" ? repeat.title : null],
     ]);
 
     if (kind === "player") {

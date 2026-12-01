@@ -108,6 +108,8 @@ interface Setup {
   readonly answer?: AutoAttackPlanResponse;
   readonly price?: TakeoverQuoteResponse | (() => TakeoverQuoteResponse);
   readonly options?: Partial<BaseWindowOptions>;
+  /** The quote call itself (one that never answers: the price still being asked). */
+  readonly quoteCall?: () => Promise<TakeoverQuoteResponse>;
 }
 
 const show = async (payload: MapCell, setup: Setup = {}) => {
@@ -115,7 +117,7 @@ const show = async (payload: MapCell, setup: Setup = {}) => {
   const onAttack = vi.fn();
   const repeat = new AutoAttackControl({ plan: () => Promise.resolve(setup.answer ?? plan()), onRepeat });
   const takeover = new TakeoverControl({
-    quote: () => Promise.resolve(typeof setup.price === "function" ? setup.price() : (setup.price ?? quote())),
+    quote: setup.quoteCall ?? (() => Promise.resolve(typeof setup.price === "function" ? setup.price() : (setup.price ?? quote()))),
     takeOver: () => Promise.reject(new Error("not in a test")),
     onTaken: vi.fn(),
     modal: () => document.body,
@@ -400,5 +402,36 @@ describe("windows opened over it", () => {
     other.remove();
     await settle();
     expect(backdrop.classList.contains("base-window__backdrop--under")).toBe(false);
+  });
+});
+
+describe("the live map's changes", () => {
+  it("a shield going: Attack held a moment with no reason shown, then back; one friend badge throughout", async () => {
+    const { base, root, plates } = await show(player({ fr: 1, p: 1, pe: NOW + 3600 }), { options: { attackRefusal: (cell) => attackRefusal(cell, ARMED, NOW) } });
+    expect(root.querySelectorAll(".base-window__badge")).toHaveLength(1);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    try {
+      base.update(player({ fr: 1, p: 0 }), true);
+      // The guard holds Attack: greyed, but nothing to say over the plates.
+      expect(plates().find((one) => one.words === "Attack")?.on).toBe(false);
+      expect(root.querySelector<HTMLElement>(".base-window__foot-note")?.hidden).toBe(true);
+      vi.advanceTimersByTime(5_000);
+      // The panel's own timer redrew it: the window laid out again.
+      expect(plates().find((one) => one.words === "Attack")?.on).toBe(true);
+      expect(root.querySelectorAll(".base-window__badge")).toHaveLength(1);
+      expect(root.querySelector(".mr2-cell__title")?.querySelector(".mr2-cell__friend")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("Take over's price still being asked: no reason over the plates", async () => {
+    const { root, plates, side } = await show(camp(95), {
+      answer: plan({ damage: 95 }),
+      quoteCall: () => new Promise<TakeoverQuoteResponse>(() => undefined),
+    });
+    expect(plates()[0]).toMatchObject({ words: "Take over", on: false });
+    expect(side()).toContain("Checking the price…");
+    expect(root.querySelector<HTMLElement>(".base-window__foot-note")?.hidden).toBe(true);
   });
 });

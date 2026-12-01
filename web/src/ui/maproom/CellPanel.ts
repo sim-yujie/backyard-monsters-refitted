@@ -126,6 +126,11 @@ export interface CellPanelOptions {
   allianceOf?: (allianceId: number) => MapAlliance | undefined;
   /** The player's own alliance id, so a mate's chip reads as theirs; null for none. */
   myAlliance?: () => number | null;
+  /**
+   * Told after every redraw, its own timer's included (the live map's guard):
+   * the base window (`BaseWindow.ts`) lays its parts out again.
+   */
+  onUpdated?: () => void;
 }
 
 /** How far one of the player's own cells flings. */
@@ -449,6 +454,7 @@ export class CellPanel {
     this.render(cell, payload);
     for (const action of this.extras) if (action.chip) this.chips.append(action.chip);
     this.applyLive(payload);
+    this.options.onUpdated?.();
   }
 
   /** Attack ignores taps for {@link LIVE_GUARD_MS} after a live change, and comes back by itself. */
