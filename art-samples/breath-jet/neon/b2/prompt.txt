@@ -1,0 +1,20 @@
+Do NOT run any shell or terminal commands. Answer in Markdown only; do not edit or create any files.
+
+You are the ART DIRECTOR. Last round you gave three directions for Korath's Breath of Fire against the lead's bar (a HEAVY MOLTEN dragon-breath cone that widens toward the target, white-yellow core, orange body, crimson edges, dark soot curls and embers, a fiery bloom on the near side of the flyer that keeps Fomor's face readable, level growth obvious at a glance; menacing and premium like the Krampus ice shard; never lightning, never a sticker). The painter painted FOUR Modern takes with colour baked in, on magenta, which I keyed out and laid over real game sprites as code would build them:
+- torrent = your Direction 1 Magma Furnace Torrent (painted cone + billows + smoke puffs + C splash + embers),
+- lava = a second take of Direction 1 closer to liquid lava (molten globs, black-red smoke),
+- belch = your Direction 2 Pyroclastic Belch (a chain of billows that grow toward the flyer),
+- wedge = your Direction 3 Cinder-Wedge (a medium cone for L4, a massive cone for L5/L6).
+A cone painting is never squashed more than 1.6x along its length: a short jet shows only its wide front part, the cut end hidden under the mouth flare.
+
+Open and study these pictures in this folder (names given; do not wait for a listing):
+krampus-ice-shard-modern.png (the WEIGHT bar, real game frames);
+for each take T in torrent, lava, belch, wedge: T-sheet.png (the raw painting), T-levels-modern.png (rows: caged ~45 world px = today's cage fight, defending ~90 px = today, medium ~150 px = only if the reach grows; columns L4, L5, L6; 200% zoom), T-timeline-modern.png (one L6 swing at 15, 60, 120 = lands, 220, 340, 420 ms), T-stills-modern.png (over a real in-game screenshot at 208%). All are COMPOSITES of real game pieces with the painted jet laid on.
+
+Answer in under 800 words:
+1. Rank the four takes against the bar, and say which TWO go forward (each will get a Classic repaint of its sheet). Quote one sentence per take for the owner.
+2. For the two picks: at most 5 remaining problems each, ranked, each with a CODE-ONLY fix (numbers: px, scale, alpha, ms, which piece, how many) or, only if truly needed, an exact repaint instruction for the painter.
+3. Fomor's face at the caged span: readable or not, per pick; fix.
+4. Level growth L4 -> L6: obvious at a glance? Numbers you want (far-end width in world px per level, pieces per level).
+5. Anything that would read as a sticker, a blob or a smudge at the owner's usual 100% zoom (where Korath is ~80 px tall).
+6. The Classic repaint prompt for each pick (it gets the Modern sheet as its reference and must keep the exact layout; Classic = the 2009 Flash look: dusty, darker, less saturated pre-rendered 3D; the fire must still clearly read as fire over dark brown-olive grass).
