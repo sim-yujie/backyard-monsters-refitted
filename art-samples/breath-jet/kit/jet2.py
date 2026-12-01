@@ -14,28 +14,36 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from compose import (BJ, ANCHORS, Canvas, place, centre_row, hexc, grass, korath_cell, fomor_cell,  # noqa: E402
                      heading_col, AIMS, STILL_SCENES, STILLS, grid)
 
-# Classic ramps from neon round 2 (Q3): fire at full strength, vermilion outside, cream-gold core.
-CLASSIC = dict(classic=True, ink=['#2A0805'] * 3, core=['#FFF6C8', '#FFD24A', '#FF9424'],
-               main=['#D92B11', '#F25416', '#9E220E'])
+# Classic ramps from neon round 3: fire at full strength, vermilion outside, gold core (round 2's cream core
+# stop at 0.62 bleached it to parchment; the core stop is back at 0.84).
+CLASSIC = dict(classic=True, ink=['#2A0805'] * 3, core=['#FFF0A8', '#FFBC2E', '#FF6A14'],
+               main=['#C8220A', '#F55A10', '#FF8C1A'])
 KITS = {
     'B-whip': dict(
         name='B  Blister Whip', bands=[('t2-whip', 'body-b'), ('t2-whip', 'body-c')], body=22 * 1.22,
         taper=(1.05, 1.15), mouth=[('t5-whip-r2', 'mouth-a'), ('t5-whip-r2', 'mouth-b'), ('t5-whip-r2', 'mouth-c')],
-        mouth_size=(40, 34), mouth_xy=(1.0, 0.76), tuck=6, body_in=10,
+        mouth_size=(40, 34), mouth_xy=(0.82, 0.62), tuck=4, body_in=14, mouth_feather=(0.32, 0.35),
         tip=('t2-whip', 'tip'), tip_size=(54, 30),
         impact=[('t5-whip-r2', 'impact-a'), ('t5-whip-r2', 'impact-b')], impact_size=34,
-        embers=('t5-whip-r2', 'embers'), ribbon=False,
+        impact_l={4: 0.72, 5: 0.88, 6: 1.05}, impact_near=(0.55, 0.90), impact_cap=0.78,
+        embers=('t5-whip-r2', 'embers'), ember_k=1.35, ember_op=0.85,
+        ribbon=dict(k=0.55, modern=('core', 0.30), classic=('#FF7A18', 0.55)),
+        core_stop={'modern': 0.76, 'classic': 0.84}, ink={'modern': 0.55, 'classic': 0.58},
         modern=dict(ink=['#240804'] * 3, core=['#FFF3B8', '#FFCC33', '#F0640A'], main=['#FFA21A', '#E84B0C', '#A81B08']),
-        classic=CLASSIC, lands=130, hold_to=365, dies=490),
+        classic=CLASSIC, lands=120, hold_to=330, dies=465),
     'A-lance': dict(
         name='A  Furnace Lance', bands=[('t1-lance', 'body-a'), ('t1-lance', 'body-b')], body=18 * 1.25,
-        taper=(1.0, 1.0), mouth=[('t1-lance', 'mouth'), ('t6-lance-r2', 'mouth-b')],
-        mouth_size=(36, 28), mouth_xy=(0.80, 0.70), tuck=4, body_in=12,
+        taper=(0.95, 1.10), mouth=[('t1-lance', 'mouth'), ('t6-lance-r2', 'mouth-b')],
+        mouth_size=(36, 28), mouth_xy=(0.92, 0.78), tuck=4, body_in=14, mouth_feather=(0.22, 0.0),
         tip=('t1-lance', 'tip'), tip_size=(48, 24),
         impact=[('t6-lance-r2', 'impact-a'), ('t6-lance-r2', 'impact-b')], impact_size=34,
-        embers=('t6-lance-r2', 'embers'), ribbon=True,
+        impact_l={4: 0.85, 5: 1.05, 6: 1.28}, impact_near=(0.75, 1.0), impact_cap=0.88,
+        impact_underlay=('#F55A10', 1.08, 0.70),
+        embers=('t6-lance-r2', 'embers'), ember_k=1.0, ember_op=1.0,
+        ribbon=dict(k=0.62, modern=('core', 0.35), classic=('#FF9424', 0.65)),
+        core_stop={'modern': 0.84, 'classic': 0.84}, ink={'modern': 0.55, 'classic': 0.68},
         modern=dict(ink=['#240804'] * 3, core=['#FFFBE0', '#FFE270', '#FF9B1A'], main=['#FFC130', '#FF730A', '#C72A06']),
-        classic=CLASSIC, lands=115, hold_to=345, dies=450),
+        classic=CLASSIC, lands=115, hold_to=310, dies=450),
 }
 # neon round 2 (Q4): growth L4 -> L6; the Modern glow is capped at take B's 0.55
 BODY_L = {4: 0.85, 5: 1.10, 6: 1.40}
@@ -50,12 +58,12 @@ _cache = {}
 def pc(ref):
     if ref not in _cache:
         path = BJ + f'pieces/{ref[0]}/{ref[1]}.png'
-        _cache[ref] = Image.open(path) if os.path.exists(path) else None
+        im = Image.open(path) if os.path.exists(path) else None
+        _cache[ref] = im
     return _cache[ref]
 
 
-def fire_map(a, pal, hot, classic):
-    core_at = 0.62 if classic else 0.84
+def fire_map(a, pal, hot, core_at):
     stops = [(0.0, hexc(pal['main'][2])), (min(0.5, core_at - 0.12), hexc(pal['main'][1])), (core_at, hexc(pal['core'][1])),
              (1.0, hexc(pal['core'][0]))]
     x = np.clip(a * (1.0 + 0.25 * hot), 0, 1)
@@ -67,20 +75,42 @@ def fire_map(a, pal, hot, classic):
     return out
 
 
-def lay(cv, pim, pivot, P, ang, sx, sy, pal, look, glow, hot=0.0, op=1.0, ink=True):
+def lay(cv, pim, pivot, P, ang, sx, sy, pal, look, glow, hot=0.0, op=1.0, ink=True, kit=None):
     """Take B: a dark ink copy a little larger under the stroke (normal blend), the stroke in fire colours
     (normal blend), and in Modern a soft additive glow of the same painting."""
     if op <= 0.003:
         return
     if ink:
         a = place(cv, pim, pivot, P, ang, sx * 1.04, sy * 1.08)
-        cv.paint(a, hexc(pal['ink'][1]), INK[look] * op)
+        cv.paint(a, hexc(pal['ink'][1]), (KITS[kit]['ink'][look] if kit else INK[look]) * op)
     core = place(cv, pim, pivot, P, ang, sx, sy)
-    col = fire_map(core, pal, hot, look == 'classic')
+    col = fire_map(core, pal, hot, KITS[kit]['core_stop'][look] if kit else 0.84)
     al = np.clip(core * 1.3, 0, 1) * op
     cv.a = cv.a * (1 - al[..., None]) + col * al[..., None]
     if look == 'modern':
         cv.paint(core * core, hexc(pal['main'][0]), glow * op, 'add')
+
+
+_feathered = {}
+
+
+def feathered(im, inner, outer):
+    """The mouth flare with its root (inner) and its far end (outer) faded, so it melts into jaw and body."""
+    key = (id(im), inner, outer)
+    if key not in _feathered:
+        al = np.asarray(im.getchannel('A')).astype(np.float32)
+        n = al.shape[1]
+        x = np.linspace(0, 1, n)
+        r = np.ones(n, np.float32)
+        if inner > 0:
+            r *= np.clip(x / inner, 0, 1) ** 0.7
+        if outer > 0:
+            q = np.clip((1 - x) / outer, 0, 1)
+            r *= q * q * (3 - 2 * q)
+        out = im.copy()
+        out.putalpha(Image.fromarray((al * r[None, :]).astype(np.uint8)))
+        _feathered[key] = out
+    return _feathered[key]
 
 
 def smooth(x):
@@ -111,13 +141,14 @@ def jet(cv, kit, M, T, scale, level, look, t_ms=None, frame=0, behind=None, hidd
     near_t = min(1.0, max(0.0, (L - 28) / 62))
     mouth_k = 0.55 + 0.45 * near_t
     mouth_op = 0.45 if L < 45 else 1.0
-    imp_k = 0.75 + 0.25 * near_t
-    imp_cap = 0.88 if L < 90 else 1.0
+    lo, hi = K['impact_near']
+    imp_k = lo + (hi - lo) * near_t if L < 90 else 1.0
+    imp_cap = K['impact_cap'] if L < 90 else 1.0
 
     Lm = K['mouth_size'][0] * MOUTH_L[level] * K['mouth_xy'][0] * mouth_k * (1.15 if hidden else 1.0)
     Hm = K['mouth_size'][1] * MOUTH_L[level] * K['mouth_xy'][1] * mouth_k * (1.15 if hidden else 1.0)
     Lt, Ht = K['tip_size'][0] * MOUTH_L[level] * mouth_k, K['tip_size'][1] * MOUTH_L[level]
-    Di = K['impact_size'] * IMPACT_L[level] * imp_k
+    Di = K['impact_size'] * K['impact_l'][level] * imp_k
     Hb = K['body'] * BODY_L[level]
 
     def at(w):
@@ -133,12 +164,13 @@ def jet(cv, kit, M, T, scale, level, look, t_ms=None, frame=0, behind=None, hidd
 
     def draw_root():
         if mouth_op > 0:
-            mp = pc(K['mouth'][frame % len(K['mouth'])]) or pc(K['mouth'][0])
+            mp = feathered(pc(K['mouth'][frame % len(K['mouth'])]) or pc(K['mouth'][0]), *K['mouth_feather'])
             mw, mh = mp.size
             piv = (mw * 0.06, centre_row(mp, 0.0, 0.2))
-            lay(cv, mp, piv, at(-K['tuck']), ang, Lm * scale / mw, Hm * scale / mh, pal, look, glow, hot=1, op=mouth_op)
+            lay(cv, mp, piv, at(-K['tuck']), ang, Lm * scale / mw, Hm * scale / mh, pal, look, glow, hot=1, op=mouth_op, kit=kit)
         b0 = max(tail, Lm * 0.45 - K['body_in'])
-        b1 = min(front, L - Lt * 0.5) if front < L else L - Lt * 0.5
+        travel = front < L
+        b1 = (front - Lt * 0.5) if travel else L - Lt * 0.5
         if b1 - b0 > 3:
             band = pc(K['bands'][frame % len(K['bands'])])
             bw, bh = band.size
@@ -165,19 +197,22 @@ def jet(cv, kit, M, T, scale, level, look, t_ms=None, frame=0, behind=None, hidd
                 if i == 0:
                     ramp[:f] = np.linspace(0, 1, f)
                 if i == parts - 1:
-                    ramp[-f:] = np.linspace(1, 0.2, f)
+                    lead = max(f, int(n * 0.18 * parts)) if travel else f
+                    lead = min(lead, n)
+                    ramp[-lead:] = np.linspace(1, 0.0 if travel else 0.2, lead)
                 crop.putalpha(Image.fromarray((al * ramp[None, :]).clip(0, 255).astype(np.uint8)))
                 piv = (0, centre_row(crop, 0, 1))
                 sx = ((b1 - b0) * scale * (fb - fa)) / max(1, n - 2)
                 sy = sy0 * taper * squash
                 P = at(b0 + (b1 - b0) * fa)
-                if K['ribbon']:  # Furnace Lance: a hot under-strip of the same painting, half as thick
-                    sub = place(cv, crop, piv, P, ang, sx, sy * 0.5)
+                if K['ribbon']:  # a hot under-strip of the same painting, thinner, under the stroke
+                    rb = K['ribbon']
+                    sub = place(cv, crop, piv, P, ang, sx, sy * rb['k'])
                     if look == 'modern':
-                        cv.paint(sub, hexc(pal['core'][1]), 0.35 * death, 'add')
+                        cv.paint(sub, hexc(pal['core'][1]), rb['modern'][1] * death, 'add')
                     else:
-                        cv.paint(sub, hexc('#FF9424'), 0.5 * death)
-                lay(cv, crop, piv, P, ang, sx, sy, pal, look, glow, op=death)
+                        cv.paint(sub, hexc(rb['classic'][0]), rb['classic'][1] * death)
+                lay(cv, crop, piv, P, ang, sx, sy, pal, look, glow, op=death, kit=kit)
 
     def draw_front():
         if front <= 2 or t > dies:
@@ -185,14 +220,17 @@ def jet(cv, kit, M, T, scale, level, look, t_ms=None, frame=0, behind=None, hidd
         tp = pc(K['tip'])
         tw, th = tp.size
         pv = (tw * 0.98, centre_row(tp, 0.85, 1.0))
-        lay(cv, tp, pv, at(min(front, L) - Di * 0.1), ang, Lt * scale / tw, Ht * scale / th * squash, pal, look, glow, op=death)
+        lay(cv, tp, pv, at(min(front, L) - Di * 0.1), ang, Lt * scale / tw, Ht * scale / th * squash, pal, look, glow, op=death, kit=kit)
         if t >= lands:
             ip = pc(K['impact'][frame % len(K['impact'])])
             iw, ih = ip.size
             iop = imp_cap * (1 - smooth((t - hold_to - 20) / 90))
             pop = 1.12 - 0.12 * smooth((t - lands) / 40)
             s_ = Di * scale * pop / max(iw, ih)
-            lay(cv, ip, (iw * 0.4, ih / 2), at(L), ang, s_, s_, pal, look, glow, hot=1, op=iop)
+            if look == 'classic' and K.get('impact_underlay'):  # Classic: an inkless vermilion underlay
+                hx, k_, a_ = K['impact_underlay']
+                cv.paint(place(cv, ip, (iw * 0.4, ih / 2), at(L), ang, s_ * k_, s_ * k_), hexc(hx), a_ * iop)
+            lay(cv, ip, (iw * 0.4, ih / 2), at(L), ang, s_, s_, pal, look, glow, hot=1, op=iop, kit=kit)
             # embers (level 5 and 6): the painted streaks, inkless, flung past the flyer
             if level >= 5 and pc(K['embers']) is not None:
                 ep = pc(K['embers'])
@@ -203,10 +241,11 @@ def jet(cv, kit, M, T, scale, level, look, t_ms=None, frame=0, behind=None, hidd
                     side = (-u[1], u[0])
                     sgn = 1 if k == 0 else -1
                     w = L + (10 + 30 * fly) * (1 + 0.3 * k)
-                    P = (M[0] + u[0] * w * scale + side[0] * sgn * 8 * scale, M[1] + u[1] * w * scale + side[1] * sgn * 8 * scale)
-                    s_ = 22 * scale / ew
+                    off = 8 + 8 * k
+                    P = (M[0] + u[0] * w * scale + side[0] * sgn * off * scale, M[1] + u[1] * w * scale + side[1] * sgn * off * scale)
+                    s_ = 22 * K['ember_k'] * scale / ew
                     lay(cv, ep, (ew / 2, eh / 2), P, ang + sgn * 0.25, s_, s_, pal, look, glow, hot=1,
-                        op=(1 - smooth((t - lands - 150) / 150)), ink=False)
+                        op=K['ember_op'] * (1 - smooth((t - lands - 150) / 150)), ink=False, kit=kit)
 
     if behind:
         draw_root()
