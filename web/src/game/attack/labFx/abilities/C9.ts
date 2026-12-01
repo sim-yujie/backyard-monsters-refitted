@@ -34,7 +34,7 @@ export interface CloakKit extends BurstKit {
  * thinnest, airiest broken ring).
  */
 export const BRAIN_B: CloakKit = {
-  floor: { cell: "veil", px: 40 },
+  floor: { cell: "veil", px: 72 },
   sheet: {
     cells: ["veil", "crescent", "shard", "hush"],
     columns: 4,
@@ -44,19 +44,19 @@ export const BRAIN_B: CloakKit = {
   pieces: [
     // Cloaking: two cloak folds, concave toward the body ( . ), canted and staggered, whipping in from 20 px out
     // (220 ms); the crescent's shimmer with them from level 2.
-    { moment: "cloak", cell: "veil", light: true, tint: "ink", blend: "normal", alpha: 0.48, from: 1, low: false, at: "hit", offset: [-20, -2], size: [32, 22], squash: 1.12, delay: 0, life: 210, fadeIn: 40, hold: 0.68, turn: -100, drift: [18, 0] },
-    { moment: "cloak", cell: "veil", light: true, tint: "ink", blend: "normal", alpha: 0.48, from: 1, low: false, at: "hit", offset: [20, 2], size: [29, 20], squash: 1.12, delay: 25, life: 210, fadeIn: 40, hold: 0.68, turn: 103, drift: [-18, 0] },
-    { moment: "cloak", cell: "veil", light: true, tint: "accent", blend: "normal", alpha: 0.72, from: 1, low: false, at: "hit", offset: [-20, -2], size: [30, 20], squash: 1.08, delay: 0, life: 260, fadeIn: 50, hold: 0.6, turn: -100, drift: [18, 0] },
-    { moment: "cloak", cell: "veil", light: true, tint: "accent", blend: "normal", alpha: 0.72, from: 1, low: false, at: "hit", offset: [20, 2], size: [27, 18], squash: 1.08, delay: 25, life: 260, fadeIn: 50, hold: 0.6, turn: 103, drift: [-18, 0] },
+    { moment: "cloak", cell: "veil", light: true, tint: "ink", blend: "normal", alpha: 0.9, from: 1, low: false, at: "hit", offset: [-20, -2], size: [35, 24], squash: 1.2, delay: 0, life: 210, fadeIn: 40, hold: 0.68, turn: -100, drift: [18, 0] },
+    { moment: "cloak", cell: "veil", light: true, tint: "ink", blend: "normal", alpha: 0.9, from: 1, low: false, at: "hit", offset: [20, 2], size: [31, 22], squash: 1.2, delay: 25, life: 210, fadeIn: 40, hold: 0.68, turn: 103, drift: [-18, 0] },
+    { moment: "cloak", cell: "veil", light: true, tint: "core", blend: "normal", alpha: 0.95, from: 1, low: false, at: "hit", offset: [-20, -2], size: [30, 20], squash: 1.08, delay: 0, life: 260, fadeIn: 50, hold: 0.6, turn: -100, drift: [18, 0] },
+    { moment: "cloak", cell: "veil", light: true, tint: "core", blend: "normal", alpha: 0.95, from: 1, low: false, at: "hit", offset: [20, 2], size: [27, 18], squash: 1.08, delay: 25, life: 260, fadeIn: 50, hold: 0.6, turn: 103, drift: [-18, 0] },
     { moment: "cloak", cell: "crescent", light: true, tint: "ink", blend: "normal", alpha: 0.85, from: 2, low: true, at: "hit", size: [42, 36], squash: 1.1, delay: 40, life: 220, hold: 0.4, turn: 180 },
     { moment: "cloak", cell: "crescent", light: true, tint: "core", blend: "normal", alpha: 0.95, from: 2, low: true, at: "hit", size: [38, 32], delay: 40, life: 220, hold: 0.4, turn: 180 },
     { moment: "cloak", cell: "crescent", look: "modern", light: true, tint: "main", alpha: 0.45, from: 2, low: false, at: "hit", size: [38, 32], delay: 40, life: 180, hold: 0.3, turn: 180 },
     // Uncloaking: the folds flung open from the body, 2 -> 22 px out (190 ms; levels 1 and 2), the crescent
     // snapping out (level 2), shards flung off (level 3).
-    { moment: "uncloak", cell: "veil", light: true, tint: "ink", blend: "normal", alpha: 0.45, upTo: 2, from: 1, low: false, at: "hit", offset: [-2, -2], size: [26, 34], squash: 1.12, delay: 0, life: 140, hold: 0.4, turn: -100, drift: [-20, 0] },
-    { moment: "uncloak", cell: "veil", light: true, tint: "ink", blend: "normal", alpha: 0.45, upTo: 2, from: 1, low: false, at: "hit", offset: [2, 2], size: [24, 31], squash: 1.12, delay: 0, life: 140, hold: 0.4, turn: 103, drift: [20, 0] },
-    { moment: "uncloak", cell: "veil", light: true, tint: "accent", blend: "normal", alpha: 0.78, upTo: 2, from: 1, low: false, at: "hit", offset: [-2, -2], size: [24, 32], delay: 0, life: 190, hold: 0.45, turn: -100, drift: [-20, 0] },
-    { moment: "uncloak", cell: "veil", light: true, tint: "accent", blend: "normal", alpha: 0.78, upTo: 2, from: 1, low: false, at: "hit", offset: [2, 2], size: [22, 29], delay: 0, life: 190, hold: 0.45, turn: 103, drift: [20, 0] },
+    { moment: "uncloak", cell: "veil", light: true, tint: "ink", blend: "normal", alpha: 0.9, upTo: 2, from: 1, low: false, at: "hit", offset: [-2, -2], size: [28, 37], squash: 1.2, delay: 0, life: 140, hold: 0.4, turn: -100, drift: [-20, 0] },
+    { moment: "uncloak", cell: "veil", light: true, tint: "ink", blend: "normal", alpha: 0.9, upTo: 2, from: 1, low: false, at: "hit", offset: [2, 2], size: [26, 33], squash: 1.2, delay: 0, life: 140, hold: 0.4, turn: 103, drift: [20, 0] },
+    { moment: "uncloak", cell: "veil", light: true, tint: "core", blend: "normal", alpha: 0.95, upTo: 2, from: 1, low: false, at: "hit", offset: [-2, -2], size: [24, 32], delay: 0, life: 190, hold: 0.45, turn: -100, drift: [-20, 0] },
+    { moment: "uncloak", cell: "veil", light: true, tint: "core", blend: "normal", alpha: 0.95, upTo: 2, from: 1, low: false, at: "hit", offset: [2, 2], size: [22, 29], delay: 0, life: 190, hold: 0.45, turn: 103, drift: [20, 0] },
     { moment: "uncloak", cell: "crescent", light: true, tint: "ink", blend: "normal", alpha: 0.9, from: 2, low: true, at: "hit", size: [38, 53], squash: 1.1, delay: 0, life: 200, hold: 0.45, turn: 180 },
     { moment: "uncloak", cell: "crescent", light: true, tint: "core", blend: "normal", alpha: 1, from: 2, low: true, at: "hit", size: [34, 48], delay: 0, life: 200, hold: 0.45, turn: 180 },
     { moment: "uncloak", cell: "crescent", look: "modern", light: true, tint: "main", alpha: 0.45, from: 2, low: false, at: "hit", size: [34, 48], delay: 0, life: 160, hold: 0.3, turn: 180 },
