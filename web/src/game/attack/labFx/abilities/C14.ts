@@ -92,8 +92,9 @@ export const TERATORN_B: RicochetKit = {
   pieces: [
     // The flame ribbon along the jump, laid as the fireball flies it, thick over a heavy ink, held a moment after it lands.
     // Never thinner on screen than `floor` px (sprite height) at 100%, so each jump reads; at 200% it is its own size.
-    { cell: "ribbon", light: true, tint: "ink", blend: "normal", alpha: 1, from: 1, low: true, at: "path", size: [0.98, 1.1], minSpan: 52, squash: 3.3, floor: 200, delay: 0, life: 600, fadeIn: 30, hold: 0.6 },
-    { cell: "ribbon", light: true, tint: "core", blend: "normal", alpha: 1, from: 1, low: true, at: "path", size: [0.9, 1], minSpan: 48, squash: 2.8, floor: 165, delay: 0, life: 600, fadeIn: 30, hold: 0.6 },
+    // neon's last round: floors 200/165 -> 250/205 and life 600 -> 680 ms (its full hold ~50 ms longer), so the bounces link up.
+    { cell: "ribbon", light: true, tint: "ink", blend: "normal", alpha: 1, from: 1, low: true, at: "path", size: [0.98, 1.1], minSpan: 52, squash: 3.3, floor: 250, delay: 0, life: 680, fadeIn: 30, hold: 0.6 },
+    { cell: "ribbon", light: true, tint: "core", blend: "normal", alpha: 1, from: 1, low: true, at: "path", size: [0.9, 1], minSpan: 48, squash: 2.8, floor: 205, delay: 0, life: 680, fadeIn: 30, hold: 0.6 },
     // The kick where it leaves.
     { cell: "star", light: true, tint: "ink", blend: "normal", alpha: 1, from: 1, low: false, at: "leave", size: [40, 54], squash: 1.04, floor: 66, delay: 0, life: 440, hold: 0.4 },
     { cell: "star", light: true, tint: "core", blend: "normal", alpha: 1, from: 1, low: false, at: "leave", size: [35, 44], floor: 54, delay: 0, life: 440, hold: 0.4 },
