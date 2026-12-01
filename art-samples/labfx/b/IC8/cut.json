@@ -1,0 +1,90 @@
+{
+  "id": "IC8",
+  "take": "b",
+  "cells": [
+    {
+      "name": "rupture1",
+      "job": "rupture-1",
+      "grid": [
+        4,
+        2
+      ],
+      "index": 4,
+      "kind": "light",
+      "gamma": 0.6,
+      "fit": 123
+    },
+    {
+      "name": "rupture2",
+      "job": "rupture-1",
+      "grid": [
+        4,
+        2
+      ],
+      "index": 5,
+      "kind": "light",
+      "gamma": 0.6,
+      "fit": 175
+    },
+    {
+      "name": "rupture3",
+      "job": "rupture-1",
+      "grid": [
+        4,
+        2
+      ],
+      "index": 6,
+      "kind": "light",
+      "gamma": 0.6,
+      "fit": 176
+    },
+    {
+      "name": "rupture4",
+      "job": "rupture-1",
+      "grid": [
+        4,
+        2
+      ],
+      "index": 7,
+      "kind": "light",
+      "gamma": 0.6,
+      "fit": 161
+    },
+    {
+      "name": "arc",
+      "job": "../shared/shared-shock-arc",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 3,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "crown",
+      "job": "crown-1",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 0,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "slag",
+      "job": {
+        "modern": "slag-m",
+        "classic": "slag-c"
+      },
+      "grid": [
+        2,
+        2
+      ],
+      "index": 0,
+      "kind": "solid",
+      "despill": true
+    }
+  ]
+}
