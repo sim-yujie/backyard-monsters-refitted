@@ -84,6 +84,12 @@ export interface BurstPiece extends LabFxPaint {
   readonly thin?: number;
   /** Its size at Lab level 1, 2, 3 (`RANK_SIZE` when absent). */
   readonly grow?: readonly [number, number, number];
+  /**
+   * On-screen px its level-1 size never drops under, whatever the camera's
+   * zoom (the owner sees 100% first): the piece is scaled up to it, and the
+   * levels still grow on top (up, fling and flat pieces).
+   */
+  readonly floor?: number;
   /** A flipbook: these cells over its life, `cell` first. */
   readonly frames?: readonly string[];
   /** span: the cell to use when the line points left, a mirror of `cell` (so a dripping stroke still drips down). */
@@ -109,6 +115,8 @@ export interface BurstPlan {
   readonly from?: Point;
   /** Radians: the way the blow went (from the striker to the point), for pieces that `face` it. */
   readonly facing?: number;
+  /** The camera's zoom (1 at 100%), for pieces with a `floor`. */
+  readonly zoom?: number;
   /** Px over the point upright pieces stand at, on top of their own `z` (a tower's top, a monster's head). */
   readonly lift?: number;
 }
@@ -168,7 +176,9 @@ export const planBurst = (kit: BurstKit, plan: BurstPlan): BurstSpecs => {
   for (const piece of burstPieces(kit, plan.moment, plan.rank, plan.low || damp.low, plan.classic, crowd)) {
     if (piece.place === "span" && !plan.from) continue;
     const copies = plan.low || damp.low || damp.single ? 1 : (piece.copies ?? 1);
-    const grow = piece.grow ? piece.grow[index] : RANK_SIZE[index];
+    // A floor on its size on screen at this zoom, the level's growth on top.
+    const floor = piece.floor && piece.place !== "span" ? Math.max(1, piece.floor / (plan.zoom ?? 1) / piece.size[1]) : 1;
+    const grow = (piece.grow ? piece.grow[index] : RANK_SIZE[index]) * floor;
     const life = ticks(piece.life);
     const delay = Math.max(0, ticks(piece.delay) - 1);
     const thin = piece.thin !== undefined && crowd >= 2 ? piece.thin : 1;
@@ -317,6 +327,9 @@ export const burstExtent = (kit: BurstKit, specs: BurstSpecs): number => {
   }
   return most;
 };
+
+/** The camera's zoom for a plan's `zoom` (1 when the screen does not say). */
+export const zoomOf = (context: LabFxContext): number => context.host.zoom?.() ?? 1;
 
 /** At most one cue per key every `gap` ticks: a lasting status's quiet tick. */
 export class Throttle {
