@@ -1,95 +1,143 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { Texture } from "pixi.js";
+import { Sprite, Texture } from "pixi.js";
 import {
+  IMMUNE_CELLS,
+  IMMUNE_KIND,
+  IMMUNE_POPS_SHOWN,
   IMMUNE_POP_GAP,
-  IMMUNE_POP_ICON,
   IMMUNE_POP_LIFE,
-  IMMUNE_POP_SIZE,
+  IMMUNE_POP_LIFT,
+  IMMUNE_POP_LOWER,
   ImmunePops,
-  immunePopAlpha,
-  immunePopDue,
+  immuneAtlas,
+  popPieces,
 } from "./immunePop";
-import { StatusIconTextures } from "./statusIcons";
 
 /**
- * The placeholder "immune" pop (the champion pentagon, owner 1 Dec 2026):
- * its pace, its place over the champion, and that it fades and goes.
+ * The immune pop (the champion pentagon, owner 1 Dec 2026; art helper
+ * champ-immune-art's sheet and timeline): its sheet, its pieces over its
+ * half second, its pace, and where it sits.
  */
 
-const PUBLIC_ICONS = path.resolve(__dirname, "../../../public/status-icons");
+const FX = path.resolve(__dirname, "../../../../server/public/assets/fx");
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-/** Pops whose stickers are in already, by a champion whose health bar starts at 100, 20. */
-const popsAt = async (where: { x: number; y: number } | null = { x: 100, y: 20 }) => {
-  const textures = new StatusIconTextures(() => Promise.resolve(Texture.WHITE));
-  for (const icon of Object.values(IMMUNE_POP_ICON)) textures.get(icon);
+/** Pops whose sheet is in, by a champion at 100 (its sprite cell's top at 20). */
+const popsAt = async (where: { x: number; top: number; monsterId?: string } | null = { x: 100, top: 20 }, low = false) => {
+  const pops = new ImmunePops(() => where, false, low, () => Promise.resolve(Texture.WHITE));
   await flush();
-  return new ImmunePops(() => where, false, () => null, textures);
+  return pops;
 };
 
-describe("an immune pop", () => {
-  it("shows an effect's own sticker, each of which ships", () => {
-    for (const icon of Object.values(IMMUNE_POP_ICON)) {
-      expect(existsSync(path.join(PUBLIC_ICONS, `${icon.id}.webp`))).toBe(true);
-    }
+const sprites = (pops: ImmunePops): Sprite[] => pops.root.children.filter((child): child is Sprite => child instanceof Sprite && child.visible);
+
+describe("the immune pop's sheet", () => {
+  it("ships in both looks, 12 cells six across", () => {
+    for (const look of ["modern", "classic"]) expect(existsSync(path.join(FX, `immune.${look}.webp`))).toBe(true);
+    expect(IMMUNE_CELLS).toHaveLength(12);
+    expect(immuneAtlas().columns).toBe(6);
+    expect(immuneAtlas().url(true)).toContain("immune.classic.webp");
+    expect(immuneAtlas().url(false)).toContain("immune.modern.webp");
   });
 
-  it("comes once per champion and effect every 2 s, however often the engine blocks it", async () => {
-    const pops = await popsAt();
-    expect(pops.pop(100, 7, "chill", { x: 0, y: 0 })).toBe(true);
-    // A frost aura looks round every 30 ticks.
-    for (let tick = 130; tick < 100 + IMMUNE_POP_GAP; tick += 30) {
-      expect(pops.pop(tick, 7, "chill", { x: 0, y: 0 })).toBe(false);
-    }
-    expect(pops.pop(100 + IMMUNE_POP_GAP, 7, "chill", { x: 0, y: 0 })).toBe(true);
-    // Another effect, or another champion, has its own pace.
-    expect(pops.pop(110, 7, "frostbite", { x: 0, y: 0 })).toBe(true);
-    expect(pops.pop(110, 8, "chill", { x: 0, y: 0 })).toBe(true);
-    expect(immunePopDue(undefined, 0)).toBe(true);
-    expect(immunePopDue(0, IMMUNE_POP_GAP - 1)).toBe(false);
+  it("shows a flame for a burn, an ice shard for a chill or frostbite, a swirl for a stun", () => {
+    expect(IMMUNE_KIND).toEqual({ burn: "fire", chill: "frost", frostbite: "frost", stun: "stun" });
+  });
+});
+
+describe("a pop's half second", () => {
+  const cells = (age: number, low = false) => popPieces("frost", age, low).map((piece) => piece.cell);
+
+  it("grows the whole glyph in over its ward, then the slash cleaves it", () => {
+    expect(cells(0)).toEqual(["ward", "frost"]);
+    expect(cells(8)).toEqual(["ward", "frost", "slash"]);
+    const grown = popPieces("frost", 5).find((piece) => piece.cell === "frost")!;
+    expect(grown.scale).toBeCloseTo(1.08);
+    expect(grown.dy).toBeCloseTo(-4);
   });
 
-  it("sits left of the champion's health bar, a second effect further left, then fades and goes", async () => {
+  it("splits it into halves that drift apart across the crack while the sprays fly", () => {
+    expect(cells(14)).toEqual(["ward", "frost-a", "frost-b", "spray", "spray"]);
+    const [a, b] = popPieces("frost", 30).filter((piece) => piece.cell.includes("-"));
+    expect(a!.dx).toBeLessThan(0);
+    expect(a!.dy).toBeLessThan(b!.dy);
+    expect(a!.scale).toBeLessThan(1);
+    expect(cells(30)).toEqual(["frost-a", "frost-b"]);
+  });
+
+  it("is gone after half a second", () => {
+    expect(IMMUNE_POP_LIFE).toBe(40);
+    expect(cells(39)).toEqual(["frost-a", "frost-b"]);
+    expect(cells(IMMUNE_POP_LIFE)).toEqual([]);
+  });
+
+  it("keeps only the glyph, its halves and the slash on low effects", () => {
+    expect(cells(8, true)).toEqual(["frost", "slash"]);
+    expect(cells(16, true)).toEqual(["frost-a", "frost-b"]);
+  });
+});
+
+describe("the pops over a fight", () => {
+  it("come once per champion and kind a second, however often the engine blocks", async () => {
     const pops = await popsAt();
-    pops.pop(0, 7, "chill", { x: 0, y: 0 });
-    pops.pop(0, 7, "frostbite", { x: 0, y: 0 });
-    pops.update(10);
-    const [chill, frostbite] = pops.root.children;
-    expect(chill!.x + IMMUNE_POP_SIZE / 2).toBeLessThan(100);
-    expect(Math.abs(chill!.y - 20)).toBeLessThanOrEqual(2);
-    expect(frostbite!.x).toBeLessThan(chill!.x - IMMUNE_POP_SIZE);
-    expect(chill!.alpha).toBe(1);
-    pops.update(IMMUNE_POP_LIFE - 1);
-    expect(chill!.alpha).toBeGreaterThan(0);
-    expect(chill!.alpha).toBeLessThan(0.2);
+    expect(pops.pop(100, 7, "chill", { x: 0, top: 0 })).toBe(true);
+    // Frostbite is frost too; a frost aura looks round every 30 ticks.
+    expect(pops.pop(110, 7, "frostbite", { x: 0, top: 0 })).toBe(false);
+    for (let tick = 130; tick < 100 + IMMUNE_POP_GAP; tick += 30) expect(pops.pop(tick, 7, "chill", { x: 0, top: 0 })).toBe(false);
+    expect(pops.pop(100 + IMMUNE_POP_GAP, 7, "chill", { x: 0, top: 0 })).toBe(true);
+  });
+
+  it("shows one at a time over a champion, the newest, and a few on screen", async () => {
+    const pops = await popsAt();
+    pops.pop(0, 7, "chill", { x: 0, top: 0 });
+    pops.pop(1, 7, "burn", { x: 0, top: 0 });
+    expect(pops.shown).toEqual([{ creepId: 7, kind: "fire" }]);
+    for (let id = 8; id < 8 + IMMUNE_POPS_SHOWN; id += 1) pops.pop(2, id, "stun", { x: 0, top: 0 });
+    expect(pops.shown).toHaveLength(IMMUNE_POPS_SHOWN);
+    expect(pops.shown[0]!.creepId).toBe(8);
+  });
+
+  it("sits over the champion's head and goes after half a second", async () => {
+    const pops = await popsAt();
+    pops.pop(0, 7, "stun", { x: 0, top: 0 });
+    pops.update(3);
+    const glyph = sprites(pops).at(-1)!;
+    expect(glyph.x).toBe(100);
+    expect(glyph.y).toBeLessThan(20 - IMMUNE_POP_LIFT + 1);
     pops.update(IMMUNE_POP_LIFE);
     expect(pops.shown).toEqual([]);
-    expect(pops.root.children).toHaveLength(0);
+    expect(sprites(pops)).toHaveLength(0);
+  });
+
+  it("comes lower over Korath, whose sprite starts well above his crown", async () => {
+    const korath = await popsAt({ x: 100, top: 20, monsterId: "G4" });
+    korath.pop(0, 7, "chill", { x: 0, top: 0 });
+    korath.update(0);
+    const drull = await popsAt({ x: 100, top: 20, monsterId: "G2" });
+    drull.pop(0, 7, "chill", { x: 0, top: 0 });
+    drull.update(0);
+    expect(sprites(korath).at(-1)!.y - sprites(drull).at(-1)!.y).toBe(IMMUNE_POP_LOWER["G4"]);
   });
 
   it("stays where it was made when the champion is no longer drawn", async () => {
     const pops = await popsAt(null);
-    pops.pop(0, 7, "stun", { x: 40, y: 10 });
-    pops.update(1);
-    expect(pops.root.children[0]!.x).toBe(40 - 3 - IMMUNE_POP_SIZE / 2);
+    pops.pop(0, 7, "burn", { x: 40, top: 10 });
+    pops.update(0);
+    expect(sprites(pops).at(-1)!.x).toBe(40);
   });
 
-  it("strikes the placeholder through, and leaves a painted pop as painted", async () => {
-    const placeholder = await popsAt();
-    placeholder.pop(0, 7, "burn", { x: 0, y: 0 });
-    expect(placeholder.root.children[0]!.children).toHaveLength(2);
-    const painted = new ImmunePops(() => null, true, () => Texture.WHITE);
-    painted.pop(0, 7, "burn", { x: 0, y: 0 });
-    expect(painted.root.children[0]!.children).toHaveLength(1);
-  });
-
-  it("fades in, holds, and fades out over its life", () => {
-    expect(immunePopAlpha(-1)).toBe(0);
-    expect(immunePopAlpha(0)).toBe(0);
-    expect(immunePopAlpha(20)).toBe(1);
-    expect(immunePopAlpha(IMMUNE_POP_LIFE)).toBe(0);
+  it("draws a light piece over its ink copy, tinted", async () => {
+    const pops = await popsAt();
+    pops.pop(0, 7, "burn", { x: 0, top: 0 });
+    pops.update(0);
+    // The ward's ink, the ward, the glyph.
+    const [ink, ward, glyph] = sprites(pops);
+    expect(ink!.width).toBeGreaterThan(ward!.width);
+    expect(ink!.tint).toBe(0x1c0d0a);
+    expect(ward!.tint).toBe(0xe6eef5);
+    expect(glyph!.tint).toBe(0xffffff);
   });
 });
