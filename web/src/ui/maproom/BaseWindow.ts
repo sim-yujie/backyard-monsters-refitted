@@ -3,8 +3,7 @@ import { CellType, isFogCell, isPlayerCell, isWaterCell, type MapCell, type Take
 import { BOMBS, championByType, monsterName } from "@/game/combat/rules";
 import type { OffsetCell } from "@/game/HexGrid";
 import { championPortrait, monsterPortrait, showPortrait, type Portrait } from "@/game/portraits";
-import { agoText, catapultLabel, movesLineText } from "@/ui/attack/autoAttackText";
-import { feeLine } from "@/ui/attack/repeatPrompt";
+import { agoText, catapultLabel, feeLabel, movesLineText, puttyAmount } from "@/ui/attack/autoAttackText";
 import { icon as lineIcon } from "@/ui/maproom1/icons";
 import { championName } from "@/ui/attack/ArmyPanel";
 import { formatAmount, formatCompact } from "@/ui/format";
@@ -140,6 +139,8 @@ export class BaseWindow {
   private readonly chips: HTMLElement;
   private readonly sideTitle: HTMLElement;
   private readonly sideTag: HTMLElement;
+  /** Under the plan's head: which attack it repeats, and when it was played. */
+  private readonly planFrom: HTMLElement;
   private readonly bar: HTMLElement;
   private readonly barFill: HTMLElement;
   private readonly barCaption: HTMLElement;
@@ -193,6 +194,7 @@ export class BaseWindow {
     this.sideTag = make("span", "yard-card__housed-count base-window__side-tag");
     const sideHead = make("div", "yard-card__housed-head");
     sideHead.append(this.sideTitle, this.sideTag);
+    this.planFrom = make("p", "base-window__plan-from");
     this.bar = make("div", "yard-card__bar base-window__bar");
     this.barFill = make("span", "yard-card__bar-fill");
     const marker = make("span", "base-window__bar-marker");
@@ -204,7 +206,7 @@ export class BaseWindow {
     this.sideNote = make("div", "base-window__side-note");
     const side = make("section", "yard-card__housed base-window__side");
     // The camp's damage first, on its own (neon r1: under "Repeat plan" it read as the plan's damage).
-    side.append(this.bar, this.barCaption, sideHead, this.sideBody, this.sideNote);
+    side.append(this.bar, this.barCaption, sideHead, this.planFrom, this.sideBody, this.sideNote);
     for (const extra of parts.extras) this.sideNote.append(extra.detail);
 
     const columns = make("div", "yard-card__columns base-window__columns");
@@ -217,8 +219,8 @@ export class BaseWindow {
     const foot = make("footer", "yard-card__foot base-window__foot");
     this.footNote = make("p", "base-window__foot-note");
     this.footNote.setAttribute("role", "status");
-    foot.append(this.footNote, this.mainRow, this.secondRow);
-    this.popup.element.append(foot);
+    foot.append(this.mainRow, this.secondRow);
+    this.popup.element.append(this.footNote, foot);
 
     // The plates' own classes, so the phone layout can tell them apart.
     parts.attackButton.classList.add("base-window__attack");
@@ -312,12 +314,14 @@ export class BaseWindow {
 
   show(cell: OffsetCell, payload: MapCell | undefined): void {
     this.panel.show(cell, payload);
+    this.arrangeBadge();
     this.arrangeChips();
     this.arrange();
   }
 
   update(payload: MapCell | undefined, live = false): void {
     this.panel.update(payload, live);
+    this.arrangeBadge();
     this.arrangeChips();
     this.arrange();
   }
@@ -340,6 +344,21 @@ export class BaseWindow {
   }
 
   /* ── Layout ──────────────────────────────────────────────────────────── */
+
+  /**
+   * A friend's badge, which the panel just drew before the name, beside the
+   * level instead, so the name has the whole line (neon r1: it wrapped above a
+   * long name, or pushed it into the Bookmark tool).
+   */
+  private arrangeBadge(): void {
+    const parts = this.panel.parts;
+    parts.level.parentElement?.querySelector(":scope > .base-window__badge")?.remove();
+    const badge = parts.title.querySelector(".mr2-cell__friend");
+    if (!badge) return;
+    badge.classList.add("base-window__badge");
+    parts.level.after(badge);
+    parts.title.textContent = (parts.title.textContent ?? "").trim();
+  }
 
   /** Moves the chips the panel just drew into this window's places. */
   private arrangeChips(): void {
@@ -388,6 +407,7 @@ export class BaseWindow {
     const longest = Math.max(0, ...(parts.title.textContent ?? "").split(/\s+/).map((word) => word.length));
     el.classList.toggle("base-window--long-name", longest >= 10);
 
+
     // "Wild monsters" and "241, 210" on lines of their own, as on the outpost window (neon r1: a
     // wrapped line left a dangling "·").
     const subtitle = parts.subtitle.textContent ?? "";
@@ -395,6 +415,7 @@ export class BaseWindow {
     if (split > 0 && !parts.subtitle.querySelector(".base-window__where")) {
       parts.subtitle.replaceChildren(
         make("span", "base-window__what", subtitle.slice(0, split)),
+        " ",
         make("span", "base-window__where", subtitle.slice(split + 3)),
       );
     }
@@ -416,6 +437,7 @@ export class BaseWindow {
     this.sideBody.replaceChildren();
     this.sideTag.replaceChildren();
     this.sideTag.removeAttribute("title");
+    this.planFrom.hidden = true;
     this.barCaption.hidden = true;
     this.bar.hidden = true;
     this.bar.classList.remove("base-window__bar--full", "base-window__bar--ready");
@@ -455,14 +477,21 @@ export class BaseWindow {
       return;
     }
     const where = plan.recordedOn.baseid === baseid ? "From this camp" : `From ${plan.recordedOn.x}, ${plan.recordedOn.y}`;
-    this.sideTag.textContent = `${where} · ${agoText(Date.now() / 1000 - plan.recordedAt)}`;
-    this.sideTag.title = `Your attack on ${plan.tribe} level ${plan.level} at ${plan.recordedOn.x}, ${plan.recordedOn.y}`;
-    // The putty fee is burned before the attack starts (owner, 20 Nov 2026): shown first, since no
-    // sheet asks (neon r1: under the army it fell out of sight on a phone on its side).
+    this.planFrom.hidden = false;
+    this.planFrom.textContent = `${where} · ${agoText(Date.now() / 1000 - plan.recordedAt)}`;
+    this.planFrom.title = `Your attack on ${plan.tribe} level ${plan.level} at ${plan.recordedOn.x}, ${plan.recordedOn.y}`;
+    // The putty fee is burned before the attack starts (owner, 20 Nov 2026): in the plan's head, since
+    // no sheet asks (neon r1: under the army it fell out of sight on a phone on its side).
     const fee = answer.fee ?? 0;
     if (fee > 0) {
-      const short = answer.missing.find((item) => item.kind === "fee");
-      this.sideBody.append(feeLine({ fee, short: short ? short.need - short.have : 0 }));
+      const lack = answer.missing.find((item) => item.kind === "fee");
+      const short = lack ? lack.need - lack.have : 0;
+      const pill = make("span", `base-window__fee${short > 0 ? " base-window__fee--short" : ""}`);
+      const said = short > 0 ? `${feeLabel(fee)}. Putty: ${puttyAmount(short, "up")} short` : feeLabel(fee);
+      pill.title = said;
+      pill.setAttribute("aria-label", said);
+      pill.append(make("span", "base-window__fee-word", "Fee"), resourceIcon("r3", { decorative: true, realm: "surface" }), make("span", "", puttyAmount(fee)));
+      this.sideTag.append(pill);
     }
     this.sideBody.append(this.armyGrid(plan, answer.missing));
     if (this.repeat && this.repeat.button.disabled) {
@@ -559,9 +588,9 @@ export class BaseWindow {
       const tile = make("div", `yard-card__stat base-window__cost${ok ? "" : " base-window__cost--short"}`);
       const piles = make("span", "base-window__piles");
       for (const key of ["r1", "r2", "r3", "r4"] as const) piles.append(resourceIcon(key, { decorative: true, realm: "surface" }));
-      const words = make("span", "yard-card__stat-words");
-      words.append(make("span", "yard-card__stat-label", "Resources"), make("span", "yard-card__stat-value", `${formatCompact(quote.resources)} each`));
-      tile.append(piles, words, this.tickMark(ok));
+      const head = make("span", "base-window__cost-head");
+      head.append(piles, make("span", "yard-card__stat-label", "Resources"));
+      tile.append(head, make("span", "yard-card__stat-value", `${formatCompact(quote.resources)} each`), this.tickMark(ok));
       tile.title = `${formatAmount(quote.resources)} of each resource`;
       costs.append(tile);
     }
@@ -570,9 +599,9 @@ export class BaseWindow {
       const tile = make("div", `yard-card__stat base-window__cost${ok ? "" : " base-window__cost--short"}`);
       const piles = make("span", "base-window__piles");
       piles.append(resourceIcon("shiny", { decorative: true }));
-      const words = make("span", "yard-card__stat-words");
-      words.append(make("span", "yard-card__stat-label", "or Shiny"), make("span", "yard-card__stat-value", formatAmount(quote.shiny)));
-      tile.append(piles, words, this.tickMark(ok));
+      const head = make("span", "base-window__cost-head");
+      head.append(piles, make("span", "yard-card__stat-label", "or Shiny"));
+      tile.append(head, make("span", "yard-card__stat-value", formatAmount(quote.shiny)), this.tickMark(ok));
       costs.append(tile);
     }
     if (costs.childElementCount > 0) this.sideBody.append(costs);
@@ -683,9 +712,11 @@ export class BaseWindow {
       }
     }
 
+    // A player's shield or truce is already said in the status column, big: Attack's reason is not repeated.
+    const statusSaid = kind === "player" && this.statusChips.some((chip) => !chip.hidden && !chip.classList.contains("takeover-action__chip"));
     this.arrangeFootNote([
       ["Take over", takeover],
-      ["Attack", parts.attackButton],
+      ["Attack", statusSaid ? null : parts.attackButton],
       ["Repeat attack", repeat],
     ]);
 

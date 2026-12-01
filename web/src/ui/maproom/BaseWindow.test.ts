@@ -183,14 +183,15 @@ describe("the button table (baseActions)", () => {
 
 describe("a camp's plates by its damage (owner, 1 Dec 2026)", () => {
   it("0%: Attack, Repeat attack and Look inside, all usable, Attack orange", async () => {
-    const { plates, side } = await show(camp(0), { answer: plan({ damage: 0 }) });
+    const { plates, side, root } = await show(camp(0), { answer: plan({ damage: 0 }) });
     expect(plates()).toEqual([
       { words: "Attack", on: true, primary: true },
       { words: "Repeat attack", on: true, primary: false },
       { words: "Look inside", on: true, primary: false },
     ]);
     expect(side()).toContain("0% damaged · take over at 90%");
-    expect(side()).toContain("Repeat fee");
+    // The fee in the plan's head, before anything is spent.
+    expect(root.querySelector(".base-window__fee")?.getAttribute("aria-label")).toBe("Repeat fee: 2,000,000 putty");
   });
 
   it("45%: the same plates, the bar at 45%", async () => {
@@ -354,9 +355,11 @@ describe("another player's yard", () => {
   });
 
   it("protected: Attack greyed, the shield in the status column", async () => {
-    const { plates, side } = await show(player({ p: 1, pe: NOW + 3600 }));
+    const { plates, side, root } = await show(player({ p: 1, pe: NOW + 3600 }));
     expect(plates().find((one) => one.words === "Attack")?.on).toBe(false);
     expect(side()).toContain("Protected");
+    // Said big in the status column: not again over the plates.
+    expect(root.querySelector<HTMLElement>(".base-window__foot-note")?.hidden).toBe(true);
   });
 
   it("an outpost's one chance: Take over first and orange, its countdown in the status", async () => {
