@@ -199,6 +199,13 @@
  * `immuneTo`). Every frost raid (Krampus leads it) and every battle with
  * Gorgo's third ability, Drull's third or a Korath with Burn near frost
  * moves, so the golden replays are re-recorded. The list stays empty.
+ *
+ * The flyer reach (owner, 1 Dec 2026): Korath's Breath of Fire and Krampus's
+ * Ice Shards reach a flyer from 165/175/185 at levels 4/5/6, attacking and
+ * defending alike, and a defending Korath's double reach at a flyer is gone
+ * (`champions.ts` `FLYER_SHOT_REACH`). Every battle with such a champion near
+ * a flyer moves, every frost raid with flyers among them. The list stays
+ * empty.
  */
 export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [];
 

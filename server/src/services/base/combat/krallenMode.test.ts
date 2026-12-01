@@ -241,6 +241,13 @@ describe("an attack started under older rules replays exactly as it was fought",
     expect(input.wholeZombieHealth).toBe(true);
   });
 
+  test("an attack started on beta 10's rules before the longer flyer reach keeps both and whole zombie health", () => {
+    const input = inputOf(sent, sessionOf("82b85d011f8e0b63"));
+    expect(input.flashKrallen).toBe(true);
+    expect(input.wholeHealth).toBe(true);
+    expect(input.wholeZombieHealth).toBe(true);
+  });
+
   test("raises a Rezghul's zombie on a whole full health only when the session's rules are these", () => {
     expect(inputOf(sent, sessionOf(RULES_VERSION)).wholeZombieHealth).toBe(true);
     for (const old of [OLD_RULES, "cf287596a22ae2e0", "92ea2dbbfe06531c", "90eed38ba0369a60", undefined]) {

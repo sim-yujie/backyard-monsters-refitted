@@ -142,10 +142,24 @@ export const hasQuake = (id: string, level: number, power: number): boolean =>
 export const KORATH_FIREBALL_DIVISOR = 4;
 
 /**
- * A defending Korath fires at a flyer from twice his range
- * (`ChampionBase.as:876`); attacking, his reach is his range (`Korath.as:136`).
+ * How far Korath's Breath of Fire and Krampus's Ice Shards reach a FLYER, in
+ * screen pixels, at levels 4, 5 and 6 (owner, 1 Dec 2026, "Near Fomor" on the
+ * Review Desk): about 0.87 of Fomor's 190/200/210, so they read as real ranged
+ * shots and Fomor still fires first. Attacking and defending alike: Flash's
+ * defending Korath fired at a flyer from twice his range (`ChampionBase.as:876`),
+ * and the owner dropped that double with this reach. Ground monsters and
+ * buildings are still struck from the champion's `range`, and the quake and the
+ * frost aura keep theirs.
  */
-export const KORATH_DEFEND_FLYER_REACH = 2;
+export const FLYER_SHOT_REACH: readonly number[] = [165, 175, 185];
+
+/**
+ * A champion's reach to a flyer it shoots ({@link hasFireball}) at `level`:
+ * {@link FLYER_SHOT_REACH} from level 4, where the shots start; below that it
+ * has none, so its stat `range` stands.
+ */
+export const flyerReachOf = (level: number, range: number): number =>
+  FLYER_SHOT_REACH[level - 4] ?? range;
 
 /**
  * The flame each hit leaves, once he has Burn ({@link hasFlame}): a tenth of

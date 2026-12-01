@@ -231,7 +231,9 @@ describe("golden replays", () => {
     ["bunker-defence", "8cea16eaaceec698"],
     ["burrow-rush", "24b82e0031b0d48a"],
     ["caged-champion", "b76041bdbbecf6b3"],
-    ["caged-korath", "d1e91a9108ee0eb7"],
+    // Its 8.6 digest at today's reach went with the longer flyer reach (owner,
+    // 1 Dec 2026): Korath's fireballs at the Teratorns reach further.
+    ["caged-korath", "d5856f93797d4179"],
     ["champion-and-bunkers", "3c13becac3023818"],
     ["champion-brain", "1380f0c9edcb5603"],
     ["champion-defensive", "fb4f893d5708a583"],
