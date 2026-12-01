@@ -134,7 +134,7 @@ export const playBolt = (kit: BlinkKit, context: LabFxContext): LabFxPlayer => {
         pieces += throwPieces(kits.land, event.tick, launch, at, rank, crowd, seed);
         blinks.delete(event.creepId);
       }
-      context.record({ move: BOLT_ID, rank, hits: event.hop, strikes: 0, placed: 0, creeps: 0, pieces });
+      context.record({ move: BOLT_ID, rank, hits: event.hop, strikes: 0, placed: 0, creeps: 0, pieces, tick: event.tick, at });
       return true;
     },
     clear() {
