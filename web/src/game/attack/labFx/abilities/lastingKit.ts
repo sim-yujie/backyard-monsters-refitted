@@ -67,6 +67,8 @@ export interface BurstPiece extends LabFxPaint {
   readonly spin?: number;
   /** Degrees added to its facing (span: along the line; up and flat: from upright). */
   readonly aim?: number;
+  /** up, flat: turned to the plan's `facing` (the way the blow went), plus `aim`. */
+  readonly face?: boolean;
   /** Degrees its facing may wander either way. */
   readonly jitter?: number;
   /** span: never shorter or longer than these, px. */
@@ -103,6 +105,8 @@ export interface BurstPlan {
   readonly crowd?: number;
   /** span: where the line starts, as an offset from the point (world px); none: no span pieces. */
   readonly from?: Point;
+  /** Radians: the way the blow went (from the striker to the point), for pieces that `face` it. */
+  readonly facing?: number;
   /** Px over the point upright pieces stand at, on top of their own `z` (a tower's top, a monster's head). */
   readonly lift?: number;
 }
@@ -142,6 +146,13 @@ export interface BurstSpecs {
   readonly up: AbilityBitSpec[];
 }
 
+/** A steady number for a cell's name, so its ink and its stroke share their randomness. */
+const cellKey = (cell: string): number => {
+  let sum = 0;
+  for (let index = 0; index < cell.length; index += 1) sum = (sum * 31 + cell.charCodeAt(index)) % 9973;
+  return sum;
+};
+
 /** One moment's burst round a point (offsets from it), every piece as the kit says. */
 export const planBurst = (kit: BurstKit, plan: BurstPlan): BurstSpecs => {
   const index = rankIndex(plan.rank);
@@ -151,7 +162,7 @@ export const planBurst = (kit: BurstKit, plan: BurstPlan): BurstSpecs => {
   const flat: AbilityBitSpec[] = [];
   const up: AbilityBitSpec[] = [];
   const lift = plan.lift ?? 0;
-  let key = 0;
+  let key: number;
   for (const piece of burstPieces(kit, plan.moment, plan.rank, plan.low || damp.low, plan.classic, crowd)) {
     if (piece.place === "span" && !plan.from) continue;
     const copies = plan.low || damp.single ? 1 : (piece.copies ?? 1);
@@ -175,7 +186,8 @@ export const planBurst = (kit: BurstKit, plan: BurstPlan): BurstSpecs => {
     };
     const spin = piece.spin ? radians(piece.spin) / life : 0;
     for (let copy = 0; copy < copies; copy += 1) {
-      key += 1;
+      // The same throw for every piece of one painting (its ink and its stroke fly together).
+      key = cellKey(piece.cell) * 16 + copy;
       const wander = piece.jitter ? (noise(plan.seed, key) * 2 - 1) * radians(piece.jitter) : 0;
       const around = noise(plan.seed, 50 + key) * Math.PI * 2 + (copy * Math.PI * 2) / copies;
       if (piece.place === "flat") {
@@ -187,7 +199,7 @@ export const planBurst = (kit: BurstKit, plan: BurstPlan): BurstSpecs => {
           at: { x: 0, y: 0 },
           size0: (piece.size[0] * grow) / reach,
           size1: (piece.size[1] * grow) / reach,
-          rotation: around + radians(piece.aim ?? 0),
+          rotation: (piece.face ? (plan.facing ?? 0) : around) + radians(piece.aim ?? 0) + wander,
           spin,
           ...(piece.ground ? { ground: true } : {}),
         });
@@ -237,7 +249,7 @@ export const planBurst = (kit: BurstKit, plan: BurstPlan): BurstSpecs => {
           at: { x: side, y: y0 },
           size0: piece.size[0] * grow,
           size1: piece.size[1] * grow,
-          rotation: radians(piece.aim ?? 0) + wander,
+          rotation: (piece.face ? (plan.facing ?? 0) : 0) + radians(piece.aim ?? 0) + wander,
           spin,
           // A steady drift, never a flight (a flight would turn it along its way).
           ...(piece.rise || piece.drift ? { vx: drift / life, vy: (-(piece.rise ?? 0) * grow) / life } : {}),
