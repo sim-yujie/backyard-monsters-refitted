@@ -73,7 +73,8 @@ def window(datas, box):
 
 
 def esc(text):
-    return text.replace("\\", "\\\\").replace(":", r"\:").replace("'", r"\'").replace("%", r"\%")
+    # A straight quote would end ffmpeg's quoting: a typographic one reads the same.
+    return text.replace("\\", "\\\\").replace(":", r"\:").replace("'", "\u2019").replace("%", r"\%")
 
 
 def panels(out, title, pairs, secs, box, full):
