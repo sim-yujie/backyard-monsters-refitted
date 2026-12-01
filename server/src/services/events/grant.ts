@@ -11,9 +11,7 @@ import type { JsonObject } from "../../types/JsonObject.js";
 import { addAmounts, noAmounts, RESOURCE_KEYS } from "../base/economy/resourceBudget.js";
 import { fitCredit, type CreditSave } from "../yard/credit.js";
 import type { ResourceAmounts } from "../yardplanner/costs.js";
-import { KORATH_MAX_POWER } from "../../game-data/events/monsterMadness.js";
 import { grantCrystals } from "./championCrystals.js";
-import { grantKorathPower } from "./korathPower.js";
 import { grantKrallenAura, raiseKrallen } from "./krallenReward.js";
 
 /**
@@ -25,8 +23,7 @@ import { grantKrallenAura, raiseKrallen } from "./krallenReward.js";
  * wrapper clamps to the storage cap as every credit is; Shiny as
  * `grantShiny`; store buffs and free speed-ups as a new `storedata`;
  * decorations as a new `researchdata`; Krallen as a new `champion` list
- * (`krallenReward.ts`); a Korath power as new `rewards` and, when he is in
- * the yard, a new `champion` list (`korathPower.ts`). So a grant always runs inside a yard
+ * (`krallenReward.ts`); crystals as new `rewards`. So a grant always runs inside a yard
  * action, under the main yard's row lock, and lands or rolls back with the
  * claim that paid it (`controllers/yard/events.ts`).
  */
@@ -110,9 +107,9 @@ export const rewardProblem = (reward: EventReward): string | null => {
     case "krallenAura":
       return Number.isInteger(reward.until) && reward.until > 0 ? null : "no end time";
     case "korath":
-      return Number.isInteger(reward.power) && reward.power >= 1 && reward.power <= KORATH_MAX_POWER
-        ? null
-        : "not a Korath power";
+      // Abilities unlock only with crystals, event gems (owner, 1 Dec 2026):
+      // no prize hands Korath a power any more.
+      return "Korath's abilities unlock with crystals only";
     case "eventCoins":
       return whole(reward.amount) > 0 ? null : "no amount";
     case "crystal":
@@ -136,8 +133,8 @@ export const rewardProblem = (reward: EventReward): string | null => {
  *   decorations drawer places from.
  * - Krallen joins the `champion` list at level 1, or goes up one level, at
  *   most to the top (`krallenReward.ts`).
- * - A Korath power lifts the one kept in `rewards` and every Korath in the
- *   yard to it, never lower (`korathPower.ts`).
+ * - A Korath power is never paid: his abilities unlock with crystals only
+ *   (owner, 1 Dec 2026), so {@link rewardProblem} refuses one.
  *
  * @throws Error on a reward {@link rewardProblem} refuses: a config mistake.
  */
@@ -219,13 +216,9 @@ export const planGrant = (save: GrantSave, rewards: readonly EventReward[], now:
         granted.push({ kind: "krallenAura", until: aura.until, level: aura.level, hasKrallen: aura.hasKrallen });
         break;
       }
-      case "korath": {
-        const won = grantKorathPower({ rewards: rewardsSlice ?? save.rewards }, reward.power, champion ?? save.champion);
-        rewardsSlice = won.rewards;
-        if (won.champions) champion = won.champions;
-        granted.push({ kind: "korath", power: won.power, raised: won.raised, hasKorath: won.hasKorath });
-        break;
-      }
+      case "korath":
+        // Refused above ({@link rewardProblem}): never paid.
+        throw new Error("A Korath power is not paid: his abilities unlock with crystals only");
       case "crystal": {
         const paid = grantCrystals(rewardsSlice ?? save.rewards, reward.count);
         rewardsSlice = paid.rewards;
