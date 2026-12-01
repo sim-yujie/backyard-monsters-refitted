@@ -1,0 +1,10 @@
+{
+  "id": "C13",
+  "take": "b",
+  "oneLook": true,
+  "cells": [
+    {"name": "tremor", "job": "../shared/shared-shock-arc", "grid": [2, 2], "index": 0, "kind": "light", "gamma": 0.6},
+    {"name": "echo", "job": "../shared/shared-shock-arc", "grid": [2, 2], "index": 2, "kind": "light", "gamma": 0.6},
+    {"name": "horn", "job": "horn-1", "grid": [2, 2], "index": 1, "kind": "light", "gamma": 0.6}
+  ]
+}
