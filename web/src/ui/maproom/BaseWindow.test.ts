@@ -5,7 +5,7 @@ import type { MapCell, PlayerCell, TakeoverQuoteResponse, WildMonsterCell } from
 import { attackRefusal, WIPED_OUT } from "@/game/attack/attackEntry";
 import type { AttackRoster } from "@/game/attack/attackTarget";
 import { AutoAttackControl } from "./AutoAttackControl";
-import { BaseWindow, baseActions, baseKindOf, takeoverBlockedReason, type BaseWindowOptions } from "./BaseWindow";
+import { BaseWindow, baseActions, baseKindOf, campHealth, healthTone, takeoverBlockedReason, type BaseWindowOptions } from "./BaseWindow";
 import { TakeoverControl } from "./TakeoverControl";
 
 /**
@@ -185,26 +185,31 @@ describe("the button table (baseActions)", () => {
 
 describe("a camp's plates by its damage (owner, 1 Dec 2026)", () => {
   it("0%: Attack, Repeat attack and Look inside, all usable, Attack orange", async () => {
-    const { plates, side, root } = await show(camp(0), { answer: plan({ damage: 0 }) });
+    const { plates, root } = await show(camp(0), { answer: plan({ damage: 0 }) });
     expect(plates()).toEqual([
       { words: "Attack", on: true, primary: true },
       { words: "Repeat attack", on: true, primary: false },
       { words: "Look inside", on: true, primary: false },
     ]);
-    expect(side()).toContain("0% damaged · take over at 90%");
+    // A health bar (owner, 2 Dec 2026): full at 0% damage, green.
+    expect(root.querySelector(".base-window__bar-caption")?.textContent).toBe("100%·Take over ≤10%");
+    expect(root.querySelector<HTMLElement>(".base-window__bar .yard-card__bar-fill")?.style.width).toBe("100%");
+    expect(root.querySelector(".base-window__bar")?.classList.contains("base-window__bar--good")).toBe(true);
+    expect(root.querySelector(".base-window__bar")?.getAttribute("aria-valuenow")).toBe("100");
     // The fee in the plan's head, before anything is spent.
     expect(root.querySelector(".base-window__fee")?.getAttribute("aria-label")).toBe("Repeat fee: 2,000,000 putty");
   });
 
-  it("45%: the same plates, the bar at 45%", async () => {
+  it("45%: the same plates, the health bar drained to 55%", async () => {
     const { plates, root } = await show(camp(45));
     expect(plates().map((one) => [one.words, one.on])).toEqual([
       ["Attack", true],
       ["Repeat attack", true],
       ["Look inside", true],
     ]);
-    expect(root.querySelector<HTMLElement>(".base-window__bar .yard-card__bar-fill")?.style.width).toBe("45%");
-    expect(root.querySelector(".base-window__bar-caption")?.textContent).toBe("45% damaged · take over at 90%");
+    expect(root.querySelector<HTMLElement>(".base-window__bar .yard-card__bar-fill")?.style.width).toBe("55%");
+    expect(root.querySelector(".base-window__bar-caption")?.textContent).toBe("55%·Take over ≤10%");
+    expect(root.querySelector(".base-window__bar")?.classList.contains("base-window__bar--good")).toBe(true);
   });
 
   it("90%: Repeat attack goes, Take over comes orange, Attack still usable", async () => {
@@ -214,7 +219,8 @@ describe("a camp's plates by its damage (owner, 1 Dec 2026)", () => {
       { words: "Attack", on: true, primary: false },
       { words: "Look inside", on: true, primary: false },
     ]);
-    expect(side()).toContain("Destroyed 90% · yours to take");
+    // 10% health, red; "Ready" right below says it can be taken.
+    expect(side()).toContain("10%");
     expect(side()).toContain("Ready");
     expect(side()).toContain("You pick how to pay next.");
   });
@@ -230,6 +236,10 @@ describe("a camp's plates by its damage (owner, 1 Dec 2026)", () => {
 
   it("100%: Attack still shows but cannot be pressed, and says why", async () => {
     const { plates, root, onAttack } = await show(camp(100), { answer: plan({ damage: 100 }) });
+    // An empty health bar, hatched, "0% · Destroyed".
+    expect(root.querySelector<HTMLElement>(".base-window__bar .yard-card__bar-fill")?.style.width).toBe("0%");
+    expect(root.querySelector(".base-window__bar")?.classList.contains("base-window__bar--empty")).toBe(true);
+    expect(root.querySelector(".base-window__bar-caption")?.textContent).toBe("0%·Destroyed");
     expect(plates().map((one) => [one.words, one.on])).toEqual([
       ["Take over", true],
       ["Attack", false],
@@ -253,7 +263,8 @@ describe("a camp's plates by its damage (owner, 1 Dec 2026)", () => {
     expect(side()).toContain("Can't afford");
     expect(root.querySelector(".base-window__foot-note")?.textContent).toBe("Need 6.0M each or 974 Shiny");
     expect(root.querySelector(".base-window__takeover")?.getAttribute("title")).toBe("Need 6.0M each or 974 Shiny");
-    expect(root.querySelector(".base-window__bar--ready")).toBeNull();
+    expect(root.querySelector(".base-window__bar")?.classList.contains("base-window__bar--low")).toBe(true);
+    expect(root.querySelector(".base-window__bar-caption")?.textContent).toBe("5%");
   });
 
   it("Take over given back once the price is met", async () => {
@@ -321,9 +332,9 @@ describe("Repeat attack in the window", () => {
     expect(side()).toContain("1 move needed first");
   });
 
-  it("a camp scratched below 1% reads as damaged, not 0%", async () => {
+  it("a camp scratched below 1% reads under full health, not 100%", async () => {
     const { root } = await show(camp(0), { answer: plan({ damage: 0, fresh: false }) });
-    expect(root.querySelector(".base-window__bar-caption")?.textContent).toBe("Damaged below 1% · take over at 90%");
+    expect(root.querySelector(".base-window__bar-caption")?.textContent).toBe("<100%·Take over ≤10%");
   });
 });
 
@@ -433,5 +444,21 @@ describe("the live map's changes", () => {
     expect(plates()[0]).toMatchObject({ words: "Take over", on: false });
     expect(side()).toContain("Checking the price…");
     expect(root.querySelector<HTMLElement>(".base-window__foot-note")?.hidden).toBe(true);
+  });
+});
+
+describe("the camp's health (owner, 2 Dec 2026)", () => {
+  it("health is 100 minus damage, clamped", () => {
+    expect([0, 45, 90, 100, 120, -5].map(campHealth)).toEqual([100, 55, 10, 0, 0, 100]);
+  });
+
+  it("the map's own colours: green over half, amber to a quarter, red below", () => {
+    expect([100, 51, 50, 26, 25, 10, 0].map(healthTone)).toEqual(["good", "good", "hurt", "hurt", "low", "low", "low"]);
+  });
+
+  it("the take-over mark and zone at 10% health", async () => {
+    const { root } = await show(camp(45));
+    expect(root.querySelector<HTMLElement>(".base-window__bar-marker")?.style.left).toBe("10%");
+    expect(root.querySelector<HTMLElement>(".base-window__bar-zone")?.style.width).toBe("10%");
   });
 });

@@ -27,8 +27,9 @@ import "@/ui/styles/base-window.css";
  * nothing.
  *
  * Left: the base (picture, name, level, where, its chips). Right: on a live
- * camp the Repeat plan's army under the camp's damage bar (a 90% mark where
- * Take over starts); on a destroyed camp the Take over price, ticked or
+ * camp the Repeat plan's army under the camp's health bar (owner, 2 Dec 2026:
+ * it drains to 0 as damage rises, a mark at 10% health where Take over
+ * starts); on a destroyed camp the Take over price, ticked or
  * crossed by what the player holds; on a player's yard whether it can be hit.
  *
  * All of `CellPanel`'s logic stays where it was: this window builds one,
@@ -58,6 +59,12 @@ const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, 
 
 /** The game's "destroyed" (`VICTORY_THRESHOLD`): Take over from here. */
 export const TAKEOVER_AT = 90;
+
+/** The health a camp has left at `damage` percent (owner, 2 Dec 2026: the bar drains to 0). */
+export const campHealth = (damage: number): number => Math.max(0, Math.min(100, 100 - Math.max(0, damage)));
+
+/** The bar's fill by health, as the map's own camp health bars (`campHealthColour`): over half, to a quarter, below. */
+export const healthTone = (health: number): "good" | "hurt" | "low" => (health > 50 ? "good" : health > 25 ? "hurt" : "low");
 
 /** What the window shows: a live camp, a destroyed one, another player's yard, or nothing. */
 export type BaseKind = "camp" | "destroyed" | "player" | "none";
@@ -200,12 +207,18 @@ export class BaseWindow {
     const sideHead = make("div", "yard-card__housed-head");
     sideHead.append(this.sideTitle, this.sideTag);
     this.planFrom = make("p", "base-window__plan-from");
+    // The camp's health: full when fresh, draining to 0; the zone below 10% is where Take over starts.
     this.bar = make("div", "yard-card__bar base-window__bar");
+    this.bar.setAttribute("role", "meter");
+    this.bar.setAttribute("aria-valuemin", "0");
+    this.bar.setAttribute("aria-valuemax", "100");
     this.barFill = make("span", "yard-card__bar-fill");
+    const zone = make("span", "base-window__bar-zone");
+    zone.style.width = `${100 - TAKEOVER_AT}%`;
     const marker = make("span", "base-window__bar-marker");
-    marker.style.left = `${TAKEOVER_AT}%`;
-    marker.title = `Take over from ${TAKEOVER_AT}%`;
-    this.bar.append(this.barFill, marker);
+    marker.style.left = `${100 - TAKEOVER_AT}%`;
+    marker.title = `Take over from ${100 - TAKEOVER_AT}% health`;
+    this.bar.append(zone, this.barFill, marker);
     this.barCaption = make("p", "base-window__bar-caption");
     this.sideBody = make("div", "base-window__side-body");
     this.sideNote = make("div", "base-window__side-note");
@@ -446,7 +459,7 @@ export class BaseWindow {
     this.planFrom.hidden = true;
     this.barCaption.hidden = true;
     this.bar.hidden = true;
-    this.bar.classList.remove("base-window__bar--full", "base-window__bar--ready");
+    this.bar.classList.remove("base-window__bar--good", "base-window__bar--hurt", "base-window__bar--low", "base-window__bar--empty");
     this.sideNote.hidden = true;
     for (const extra of this.panel.parts.extras) extra.detail.classList.add("base-window__detail-hidden");
 
@@ -455,19 +468,36 @@ export class BaseWindow {
     else if (kind === "player") this.playerSide();
   }
 
-  /** A live camp: the Repeat plan's army under the camp's damage bar. */
+  /**
+   * The health bar at `damage` percent, and its line: a heart and the health
+   * left, then (neon, 2 Dec) the flag and where Take over starts, or `after`.
+   * `said` replaces the number (a scratched camp reads "<100%").
+   */
+  private showHealth(damage: number, after: { take: boolean; words?: string | undefined }, said?: string): void {
+    const health = campHealth(damage);
+    this.bar.hidden = false;
+    this.bar.classList.add(`base-window__bar--${healthTone(health)}`);
+    this.bar.classList.toggle("base-window__bar--empty", health <= 0);
+    this.bar.setAttribute("aria-valuenow", String(health));
+    this.bar.setAttribute("aria-label", `Camp health ${health}%`);
+    this.barFill.style.width = `${health}%`;
+    this.barCaption.hidden = false;
+    const shown = said ?? `${health}%`;
+    const line: (Node | string)[] = [gameIcon("health", { size: 16, decorative: true }), make("span", "base-window__health", shown)];
+    if (after.take) line.push(make("span", "base-window__dot", "·"), gameIcon("outpost", { size: 16, decorative: true }), make("span", "", `Take over ≤${100 - TAKEOVER_AT}%`));
+    else if (after.words) line.push(make("span", "base-window__dot", "·"), make("span", "", after.words));
+    this.barCaption.replaceChildren(...line);
+  }
+
+  /** A live camp: the Repeat plan's army under the camp's health bar. */
   private campSide(damage: number, baseid: string): void {
     const state = this.repeat?.view ?? { status: "none" as const };
     this.title("lastarmy", "Repeat plan");
-    this.bar.hidden = false;
-    this.barFill.style.width = `${Math.max(0, Math.min(100, damage))}%`;
-    this.barCaption.hidden = false;
     const answer = state.status === "answered" ? state.answer : null;
     // A camp scratched below 1% reads 0% but will not save a plan (patch 8.3): say it is damaged.
     const scratched = !!answer && answer.fresh === false && damage <= 0;
-    this.barCaption.textContent = scratched
-      ? `Damaged below 1% · take over at ${TAKEOVER_AT}%`
-      : `${Math.max(0, damage)}% damaged · take over at ${TAKEOVER_AT}%`;
+    // A scratch below 1% never reads 100%: the camp is not full health, so no plan saves (neon, 2 Dec).
+    this.showHealth(damage, { take: true }, scratched ? "<100%" : undefined);
 
     if (!answer) {
       if (!this.repeat) return;
@@ -568,12 +598,10 @@ export class BaseWindow {
   /** A destroyed camp: Take over's price, ticked or crossed by what the player holds. */
   private takeoverSide(damage: number): void {
     const shown = Math.max(TAKEOVER_AT, Math.min(100, damage));
+    const health = campHealth(shown);
     this.title("outpost", "Take over");
-    this.bar.hidden = false;
-    this.bar.classList.add("base-window__bar--full");
-    this.barFill.style.width = `${shown}%`;
-    this.barCaption.hidden = false;
-    this.barCaption.textContent = `Destroyed ${shown}%`;
+    // Take over's "Ready" or "Can't afford" is right below: the line says only the health (neon, 2 Dec).
+    this.showHealth(shown, { take: false, words: health <= 0 ? "Destroyed" : undefined });
     for (const chip of this.statusChips) this.sideTag.append(chip);
 
     const state = this.takeover?.view;
@@ -586,7 +614,6 @@ export class BaseWindow {
     const cost = blocked !== null && quote.eligible;
     const pill = make("span", `base-window__pill base-window__pill--${blocked ? "blocked" : "ready"}`, blocked ? (cost ? "Can't afford" : "Blocked") : "Ready");
     this.sideTag.prepend(pill);
-    if (!blocked) this.barCaption.textContent = `Destroyed ${shown}% · yours to take`;
 
     const costs = make("div", "yard-card__stats base-window__costs");
     if (quote.resources !== undefined) {

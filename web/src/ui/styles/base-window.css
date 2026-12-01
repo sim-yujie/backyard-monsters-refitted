@@ -152,40 +152,112 @@
   font-weight: 700;
 }
 
-/* The camp's damage, with a mark where Take over starts. It never collapses. */
+/* The camp's health (owner, 2 Dec 2026): full when fresh, draining to 0, in
+   the map's own camp-bar colours (cellVisuals.ts campHealthColour): green over
+   half, amber to a quarter, red below. A tinted zone and a mark at 10% health
+   where Take over starts. It never collapses. */
 .base-window .base-window__bar {
+  --health-fill: #5fcf4f;
+  --health-fill-top: #8be27a;
+
   position: relative;
   overflow: visible;
   flex: none;
   height: 10px;
   min-height: 10px;
+  border: 1px solid rgb(255 255 255 / 14%);
+  border-radius: 5px;
+  background: #18202a;
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 50%);
+}
+
+/* Classic: a dark espresso track in the cream window, so green and amber keep their contrast. */
+:root[data-skin="flash"] .base-window .base-window__bar {
+  border: 1.5px solid #8f6f47;
+  background: #3a2616;
+}
+
+.base-window .base-window__bar--hurt {
+  --health-fill: #f2b230;
+  --health-fill-top: #f8cd6a;
+}
+
+.base-window .base-window__bar--low {
+  --health-fill: #e05252;
+  --health-fill-top: #ec7f7f;
 }
 
 .base-window__bar .yard-card__bar-fill {
-  background: linear-gradient(90deg, #d8572a, #f08a3c);
+  position: relative;
+  z-index: 1;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(180deg, var(--health-fill-top), var(--health-fill) 60%);
+}
+
+/* The take-over zone: the last 10% of health, a gold tint like Take over's flag. */
+.base-window__bar-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 4px 0 0 4px;
+  background: rgb(242 178 48 / 22%);
 }
 
 .base-window__bar-marker {
   position: absolute;
-  top: -4px;
-  bottom: -4px;
-  width: 3px;
+  z-index: 2;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
   margin-left: -1px;
-  border-radius: 2px;
-  background: var(--colour-text-primary, #fff);
-  opacity: 0.85;
+  border-radius: 1px;
+  background: #ffd166;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 45%);
 }
 
-/* Classic's cream bar: a dark marker. */
-:root[data-skin="flash"] .base-window__bar-marker {
-  background: #4a2a10;
+/* Empty: a hatched track with a muted red edge, so it reads as razed rather than broken. */
+.base-window .base-window__bar--empty {
+  border-color: rgb(224 82 82 / 55%);
+  background: repeating-linear-gradient(135deg, rgb(224 82 82 / 18%) 0 4px, transparent 4px 8px), #18202a;
+}
+
+:root[data-skin="flash"] .base-window .base-window__bar--empty {
+  border-color: rgb(224 82 82 / 55%);
+  background: repeating-linear-gradient(135deg, rgb(224 82 82 / 22%) 0 4px, transparent 4px 8px), #3a2616;
+}
+
+.base-window__bar--empty .base-window__bar-marker {
+  opacity: 0.4;
+}
+
+.base-window__bar--empty + .base-window__bar-caption .game-icon--health {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
+.base-window__health {
+  color: var(--colour-text-primary);
+  font-weight: 800;
+}
+
+.base-window__dot {
+  margin-inline: 2px;
+  opacity: 0.7;
 }
 
 .base-window__bar-caption {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   margin: -2px 0 0;
   color: var(--colour-text-muted);
   font-size: var(--text-sm);
   font-weight: 600;
+}
+
+.base-window__bar-caption .game-icon {
+  flex: none;
 }
 
 .base-window__side-body {
