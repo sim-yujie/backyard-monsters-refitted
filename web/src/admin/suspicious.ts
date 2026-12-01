@@ -212,7 +212,7 @@ export class SuspiciousSection {
       this.part("3", "Shared and extra accounts", "Accounts on one device or network, signing in together, or feeding each other helps.", [
         this.groupList(r, "One device or network", "2+ accounts on one device (network and browser), or 3+ on one network.", r.shared.groups, "shared.groups"),
         this.pairList(r, r.shared.lockstep),
-        this.groupList(r, "Help-feeding groups", "3+ accounts giving 70%+ of 10+ helps to each other over 7 days.", r.shared.help, "shared.help"),
+        this.groupList(r, "Help-feeding groups", "3-15 accounts giving 70%+ of 10+ helps to each other over 7 days, with half of them new or two on one network.", r.shared.help, "shared.help"),
       ]),
       this.part(
         "4",
