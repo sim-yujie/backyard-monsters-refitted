@@ -178,7 +178,9 @@ export const arenaTarget = (save: BaseLoadResponse, setup: ArenaSetup): AttackTa
 export const arenaAbilities = (fighter: ArenaFighter): string[] => {
   const { t, l } = fighter;
   if (t === KRAMPUS) {
+    // Unstoppable: nothing stuns him (the champion pentagon, owner 1 Dec 2026).
     return [
+      "Unstoppable",
       "Frostbite",
       ...(l >= KRAMPUS_ICE_SHARDS_LEVEL ? ["Ice Shards"] : []),
       ...(l >= KRAMPUS_BLIZZARD_LEVEL ? ["Blizzard Stomp"] : []),

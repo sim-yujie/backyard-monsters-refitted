@@ -693,11 +693,21 @@ describe("AttackBattleLayer over a session", () => {
   it("adds its own containers after what the overlay already holds", () => {
     const { overlay, marker, layer } = setUp();
     expect(overlay.children[0]).toBe(marker);
-    // Effects, tower fire, Spurtz shells, the towers' glow and painted sparks, bars, and the
-    // creep effects (projectiles, smoke, numbers).
-    expect(overlay.children).toHaveLength(8);
+    // Effects, tower fire, Spurtz shells, the towers' glow and painted sparks, bars, the
+    // champions' immune pops and the creep effects (projectiles, smoke, numbers).
+    expect(overlay.children).toHaveLength(9);
     layer.destroy();
     expect(overlay.children).toEqual([marker]);
+  });
+
+  it("draws the champions' immune pops over the bars and under the numbers and ability words", () => {
+    const { overlay, layer } = setUp();
+    const bars = overlay.children[6]!;
+    const pops = overlay.getChildIndex(layer.immuneEffects.root);
+    const numbers = overlay.getChildIndex(layer.creepEffects.root);
+    expect(pops).toBe(overlay.getChildIndex(bars) + 1);
+    expect(numbers).toBe(pops + 1);
+    layer.destroy();
   });
 
   it("gives every flung creep a body in the sorted container and a bar in the overlay", async () => {

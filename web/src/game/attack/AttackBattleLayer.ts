@@ -106,6 +106,7 @@ import { errorWords, pictureName, reportGraphicsProblem } from "@/game/graphicsL
 import { copyCell, gpuTextureLimit, reportCutFailed } from "@/game/textureLimit";
 import { MONSTER_SPRITES, type MonsterAnimation, type MonsterSheet } from "./monsterSpriteData";
 import { ShotLedger, type Released, type WoundLike } from "./shotLedger";
+import { ImmunePops } from "./immunePop";
 import { StatusIconRow, TowerStatusIcons, statusesOf } from "./statusIcons";
 import { aimLift, BODY_HEIGHT, TowerFx, towersOf } from "./towerFx";
 import { LootFx } from "./lootFx";
@@ -968,6 +969,8 @@ export class AttackBattleLayer {
   private readonly stoneFx = new StoneFx();
   private readonly tauntFx = new TauntFx();
   private readonly trailFx = new TrailFx();
+  /** A champion's "immune" pops (the champion pentagon; placeholder look, `immunePop.ts`). */
+  private readonly immunePops: ImmunePops;
   /** The abilities' painted pieces (owner, desk card mm-abilities2): over the creeps, and the ground's under them. */
   private readonly abilityAir = new Container();
   private readonly abilityBits: AbilityBits;
@@ -1180,6 +1183,18 @@ export class AttackBattleLayer {
       this.classic,
     );
     this.overlay.addChild(this.fx.root);
+    this.immunePops = new ImmunePops(
+      (id) => {
+        const view = this.views.get(id);
+        return view ? { x: view.barBack.x, y: view.barBack.y + view.barBack.height / 2 } : null;
+      },
+      this.classic,
+      this.effectsLow || this.juice === "reduced",
+      options.abilitySheet,
+    );
+    // Over the bars, under the numbers and ability words: a neighbour's number
+    // rising through a pop beside a bar stays readable.
+    this.overlay.addChildAt(this.immunePops.root, this.overlay.getChildIndex(this.fx.root));
     const frostHost: FrostBakeHost = {
       air: () => this.airLayer(),
       ground: () => this.debrisLayer(),
@@ -1366,6 +1381,7 @@ export class AttackBattleLayer {
     // settles rather than standing still with the battle.
     this.blastFx.update(shown);
     this.fx.update(shown);
+    this.immunePops.update(shown);
     this.bombFx.update(shown);
     const siege = battle.siege();
     if (!this.settled) this.sounds.onSiege(siege, tick);
@@ -1659,6 +1675,11 @@ export class AttackBattleLayer {
     return this.fx;
   }
 
+  /** The champions' immune pops, for a test or the dev hook to read. */
+  get immuneEffects(): ImmunePops {
+    return this.immunePops;
+  }
+
   /** The towers' guns and bullets, for a test or the dev hook to read. */
   get towerEffects(): TowerFx {
     return this.towerFx;
@@ -1779,6 +1800,9 @@ export class AttackBattleLayer {
     this.heldBuildingHp.clear();
     this.lastJump.clear();
     this.fx.destroy();
+    this.immunePops.destroy();
+    this.overlay.removeChild(this.immunePops.root);
+    this.immunePops.root.destroy({ children: true });
     this.bombFx.destroy();
     this.siegeFx.destroy();
     this.lootFx.destroy();
@@ -2854,6 +2878,17 @@ export class AttackBattleLayer {
     this.fx.word(event.tick, `creep:${event.creepId}`, event.creepId, "Dodge", at);
   }
 
+  /** A champion shrugged an effect off (the champion pentagon): the slashed pop beside its health bar. */
+  private onImmune(event: Extract<BattleVisualEvent, { kind: "immune" }>): void {
+    const ground = groundWorld(event.ix, event.iy, this.origin);
+    // Where its bar would be, should the champion not be drawn.
+    const bar = {
+      x: ground.x - CHAMPION_BAR.width / 2,
+      y: ground.y - BODY_HEIGHT - CHAMPION_BAR.gap + CHAMPION_BAR.height / 2,
+    };
+    this.immunePops.pop(event.tick, event.creepId, event.what, bar);
+  }
+
   /**
    * A creep lost health, shown on `tick`: tint it and float the number over
    * it. `tick` is the wound's own for one shown as it comes, and the landing's
@@ -3212,6 +3247,10 @@ export class AttackBattleLayer {
     }
     if (event.kind === "dodge") {
       this.onDodge(event);
+      return;
+    }
+    if (event.kind === "immune") {
+      this.onImmune(event);
       return;
     }
     if (event.kind === "shot") {
