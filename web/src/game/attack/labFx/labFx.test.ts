@@ -83,6 +83,7 @@ describe("the player loads an ability's sheet only when it is wanted", () => {
         creeps: () => [],
         ground: (ix, iy) => ({ x: ix - iy, y: (ix + iy) / 2 }),
         buildingsNear: () => [],
+        building: () => null,
         flashBuilding: () => {},
         battle: () => null,
       },
@@ -102,6 +103,17 @@ describe("the player loads an ability's sheet only when it is wanted", () => {
     expect(new Set(load.mock.calls.map(([url]) => url))).toEqual(new Set([expect.stringMatching(/\/assets\/fx\/labfx\/b\/C4\.webp$/)]));
     await new Promise((done) => setTimeout(done, 0));
     expect(lab.ready).toBe(true);
+  });
+
+  it("a sheet that fails keeps today's look for that ability alone", async () => {
+    const lab = player((url) => (url.includes("C4") ? Promise.reject(new Error("gone")) : Promise.resolve(Texture.EMPTY)));
+    lab.prepare("C4", 3);
+    lab.prepare("C7", 3);
+    await new Promise((done) => setTimeout(done, 0));
+    expect(lab.failed).toBe(true);
+    const splash = (moveId: string) => ({ kind: "splash" as const, tick: 9, creepId: 1, moveId, ix: 0, iy: 0, radius: 60, hits: 0 });
+    expect(lab.event(splash("C4"))).toBe(false);
+    expect(lab.event(splash("C7"))).toBe(true);
   });
 
   it("a splash of a move with no effect yet is left to today's rings", () => {

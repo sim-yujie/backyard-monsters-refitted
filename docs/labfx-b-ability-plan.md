@@ -16,6 +16,36 @@ Fink (C4) and Bandito (C7) are already built: see `web/src/game/attack/labFx/abi
 4. Let neon critique the footage. Its numbers (px, ms, hexes) are first guesses to tune on footage.
 5. Where neon and the code disagree, the code wins. Re-check every number in `web/src/game/combat/rules/specialMoves.ts` before you build.
 
+## The 21 as the code has them (confirmed 1 Dec 2026)
+
+Units: the battle runs 80 ticks a second. Radii are screen px at 100% zoom (the yard's ground is drawn squashed 2:1, so a 60 px reach is a 120 x 60 ellipse on screen). "Today" is what the battle screen draws now; the yellow rings (three fading ellipses, 0.4 s) were invented and go away as each ability gets its effect. Status stickers (small icons over the health bar) stay. The engine's "visual events" are what an effect can react to; where there is none, the effect must read the monster's state each frame.
+
+| Id | Monster | Ability | Real behaviour (Lab levels 1/2/3) | Events the screen gets | Today |
+|---|---|---|---|---|---|
+| C1 | Pokey | Swarm | While 5+ Pokeys of its side swing at the same target, each ranked one swings 10/20/30% faster. Re-checked every tick. | none; the monster's flag `swarming` | "swarming" sticker |
+| C2 | Octo-ooze | Weakening Ooze | When it dies, whatever killed it (a tower or a monster) deals 5/10/15% less for 5 s; a new kill restarts the time, never stacks. | its `death`; later hits carry `reduced`; flags `weakened` (monster) / weakened towers list | "weakened" sticker on the monster or tower; "(-X)" in pale blue on numbers |
+| C3 | Bolt | Teleportation | When the end of its route is within 150/300/450 px (and 5/10/15 waypoints), it blinks there in 10 hops (about 11 ticks, ~0.14 s), untargetable. | `blink{hop 1..10, x, y}` every hop | a 16 px blue ring per hop; body see-through and flickering |
+| C5 | Eye-ra | Airburst | Its suicide blast does 120/130/140% and reaches every building within 102/110/119 px (and ground monsters within 108/117/126 px), falling off with distance. | one `hit` per building, then `splash{radius 102/110/119, hits}`, then `death` | Modern: a fireball explosion (keep its spirit); Classic: yellow rings |
+| C6 | Ichi | Thorns | Each blow that hurts it sends 7/10/13% of the health lost back at the tower or monster that hit it. | tower: `thorns{tower, amount}`; monster: its `hurt` marked thorns | a damage number with a thorn mark |
+| C8 | Fang | Venom | Each bite on a monster adds a venom stack; every 1 s it loses stacks x 10/20/30% of the first Fang's damage, for good. Buildings never. | plain `hurt` ticks; flag `poisonStacks` | "poisoned" sticker, growing with stacks; no tint |
+| C9 | Brain | Invisibility | Cloaked while walking to its target and 0/4/8 s after arriving: towers and defenders skip it. | none; flag `invisible` | body at 30% alpha |
+| C10 | Crabatron | Critical Hits | Each blow has a 10/15/20% chance of double damage. | `hit`/`hurt` marked `bonus` | "(+X)" in orange, number pops 1.45x |
+| C11 | Project X | Acid Spores | When it dies, acid of 1x/2x/3x its damage within 60 px, falling to a fifth at the edge: enemy ground monsters, and buildings if it attacked. | `death`, then `splash{radius 60, hits}` | death splat + 60 px yellow rings |
+| C12 | D.A.V.E. | Rockets | Range 140/180/220 (none at rank 0): it fires rockets, and can hit flyers. | its hits are `ranged` | two rockets with smoke and a pop (already a real effect) |
+| C13 | Wormzer | Splash Damage | Each swing (once per target in a row) splashes 1x/2x/3x its swing within 100 px, falling to a fifth at the edge. | `splash{radius 100, hits}` | 100 px yellow rings (plus a small dirt blast when it pops up, every Wormzer) |
+| C14 | Teratorn | Ricochet | After its fireball hits a building it jumps 1/2/3 times to the nearest building within 100 px, half as hard each jump. | `bounce{from, to, amount}` per jump | the fireball flies on building to building (a real effect) |
+| C17 | Slimeattikus | Split | When it dies it leaves 2/2/3 copies at 25/35/35% health and half damage, within 60 px; copies never split. | only its `death`; copies appear with flag `splitCopy` | copies drawn at 0.7 size with a "split" sticker |
+| IC1 | Spurtz | Fury | Each second on the field it gains speed, swing rate and damage, up to +5/8/20% at 20 s. | none | nothing |
+| IC2 | Zagnoid | Regeneration | Heals 1/1.5/2% of its full health every second. | none; health rises | nothing (health bar fills) |
+| IC3 | Malphus | Dodge | 10/20/30% chance to dodge any hit (tower, blow, trap, splash, thorns); damage-over-time always lands. | `dodge{monster, x, y}` | the word "Dodge" in pale gold |
+| IC4 | Valgos | Wall Crusher | A blow on a wall also hits the 1/2/3 nearest standing walls within 60 px of it. | only the first wall's `hit`; the others just lose health | nothing for the extra walls |
+| IC5 | Balthazar | Monster Hunter | Its blows on monsters do 2x/3x/3x; on buildings unchanged. | none (bigger `hurt`s) | nothing |
+| IC6 | Grokus | Shockwave | Each blow also deals 30/45/60% of it, in full, to every other building within 60/70/80 px of Grokus. | `splash{radius 60/70/80, hits}` | yellow rings |
+| IC7 | Sabnox | Burn | What it hits burns for 4 s, losing 10/20/30% of the blow a second; a new hit restarts it, never stacks. | monsters: plain `hurt` ticks + flag `burning`; buildings: nothing | monster: "burning" sticker + orange tint; building: nothing |
+| IC8 | King Wormzer | Quake Splash | Each blow (once per target in a row) splashes buildings 1x/2x/4x within 60/80/100 px, falling to a fifth at the edge. | `splash{radius 60/80/100, hits}` | yellow rings |
+
+Already done in take B: C4 Fink "Claws" (teal + pink: a barbed whip to each extra target, fang snap, needles) and C7 Bandito "Whirlwind" (lilac + violet: torn wind vortex on the ground, two orbiting tornado blades, needles). Korath's orange quake rings are real Flash and stay.
+
 ## Notes from the code (checked by the lead helper)
 
 ### Area moves: the hook
@@ -42,7 +72,7 @@ Read the monsters each frame in `update(tick)` with `host.creeps()`:
 | Ability | What to read |
 |---|---|
 | C1 | `snapshot.swarming` |
-| C2 | `snapshot.weakened`, and `host.battle()?.weakenedTowers()` for towers |
+| C2 | `snapshot.weakened`, and `host.battle()?.weakenedTowers()` for towers (ids; `host.building(id)` places them) |
 | C8 | `snapshot.poisonStacks` going up |
 | C9 | `snapshot.invisible` |
 | C17 | a new creep with `snapshot.splitCopy` |
@@ -56,9 +86,10 @@ Read the monsters each frame in `update(tick)` with `host.creeps()`:
 
 - **Sabnox (IC7)** has no burn event for buildings.
   - Start a 4 s timer per building on a ranked Sabnox's `hit` with `buildingId >= 0`, and restart it on the next hit.
+  - `host.building(id)` gives the building's middle and whether it still stands; stop the flames when it falls.
   - A defending Sabnox burns monsters only.
 - **Valgos (IC4):** the extra walls get no event.
-  - On a ranked attacking Valgos's `hit` on a wall, find the walls with `host.buildingsNear(...)` (`wall: true`).
+  - On a ranked attacking Valgos's `hit` on a wall, look up the struck wall with `host.building(event.buildingId)`, then find its neighbours with `host.buildingsNear(...)` (`wall: true`).
   - The engine picks the nearest standing walls within `VALGOS_WALL_RADIUS` (60), measured between wall centres in yard units, not screen px. Convert before comparing, or the effect lands on the wrong walls.
 
 ### Flipbooks
@@ -69,7 +100,8 @@ Read the monsters each frame in `update(tick)` with `host.creeps()`:
 ### Shared pieces (section 2 below)
 
 - Each ability has its own sheet, so a shared painting is cut into each sheet that uses it.
-- List it in that ability's `cut.json`, pointing at the shared sol job folder. It costs no extra sol calls.
+- Paint it once into `art-samples/labfx/b/shared/<name>/`, where its `sheet.png` is kept in git. Point each ability's `cut.json` at it (`"job": "../shared/<name>"`); it costs no extra sol calls.
+- Batches run in parallel, so agree with the lead on which batch paints which shared piece first.
 
 ### Colour clashes to watch
 

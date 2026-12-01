@@ -223,6 +223,8 @@ export interface LabFxHost {
   ground(ix: number, iy: number): Point;
   /** The standing buildings a splash can reach near `at`, nearest first, within `reach` (their middles, world px); never `skip`. */
   buildingsNear(at: Point, reach: number, skip: number): readonly LabFxBuilding[];
+  /** A building by id (a `hit`'s `buildingId`, a weakened tower's): its middle, a wall or not, still standing; null for none. */
+  building(id: number): (LabFxBuilding & { readonly standing: boolean }) | null;
   /** Flashes a building (the hit flash the yard already has). */
   flashBuilding(id: number, tick: number): void;
   /** The engine, read only (`weakenedTowers()` and the like); null before the fight. */

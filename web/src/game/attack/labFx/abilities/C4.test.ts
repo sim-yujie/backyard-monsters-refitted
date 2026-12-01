@@ -88,3 +88,16 @@ describe("Fink, take B tuned: paint that never adds up to white", () => {
     expect(FINK_B.pieces.some((piece) => piece.cell === "glint")).toBe(false);
   });
 });
+
+describe("Fink's whip on a close target", () => {
+  it("is never drawn shorter than its floor, so it still reads as a lash", () => {
+    const from = { x: 500, y: 400 };
+    const specs = planFink(FINK_B, { from, targets: [{ x: 508, y: 404 }], rank: 1, reach: FINK_RADIUS, classic: false, low: false, seed: 2 });
+    const whips = specs.filter((spec) => spec.cell === "whip");
+    expect(whips.length).toBeGreaterThan(0);
+    for (const spec of whips) expect(Math.min(spec.size0 ?? 0, spec.size1 ?? 0)).toBeGreaterThanOrEqual(56);
+    // Far targets still stretch it to their distance.
+    const far = planFink(FINK_B, { from, targets: [{ x: 555, y: 400 }], rank: 1, reach: FINK_RADIUS, classic: false, low: false, seed: 2 });
+    expect(Math.max(...far.filter((spec) => spec.cell === "whip").map((spec) => spec.size1 ?? 0))).toBeGreaterThan(56);
+  });
+});

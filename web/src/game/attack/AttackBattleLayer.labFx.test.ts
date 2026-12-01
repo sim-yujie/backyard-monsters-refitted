@@ -298,6 +298,14 @@ describe("the Lab effects pilot over a real battle (?labfx=)", () => {
     expect(lab.flashCount.buildings + lab.flashCount.creeps).toBe(0);
   });
 
+  it("fetches the sheets of the ranked monsters in the army only, never one left at home", async () => {
+    labSheet.mockClear();
+    const setup = setUp({ ...finkScene(3), ranks: { C4: 3, C7: 3, C13: 3 } }, "b");
+    await settled();
+    expect(setup.layer.labEffects!.abilities).toEqual(["C4"]);
+    expect(new Set(labSheet.mock.calls.map(([url]) => url.replace(/^.*\/labfx\//, "")))).toEqual(new Set(["b/C4.webp"]));
+  });
+
   it("switch off: nothing made or fetched, the rings as before", async () => {
     labSheet.mockClear();
     const setup = setUp(finkScene(2), null);

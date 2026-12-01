@@ -1152,6 +1152,7 @@ export class AttackBattleLayer {
             creeps: () => [...this.views.values()].map(labCreep),
             ground: (ix, iy) => groundWorld(ix, iy, this.origin),
             buildingsNear: (at, reach, skip) => this.buildingsNear(at, reach, skip),
+            building: (id) => this.labBuilding(id),
             flashBuilding: (id, tick) => this.fx.flash(id, tick),
             battle: () => this.session.battle(),
           },
@@ -1159,9 +1160,15 @@ export class AttackBattleLayer {
           now: this.now,
         })
       : null;
-    // The army's ranked monsters' sheets now, so they are in by the first swing;
-    // a defender's when it first shows (`syncCreeps`).
-    for (const [monsterId, rank] of Object.entries(this.session.ranks)) this.labFx?.prepare(monsterId, rank ?? 0);
+    // The sheets of the ranked monsters in the army now, so they are in by the
+    // first swing (a ranked monster left at home fetches nothing); a
+    // defender's when it first shows (`syncCreeps`).
+    if (this.labFx) {
+      const army = this.session.remaining();
+      for (const [monsterId, rank] of Object.entries(this.session.ranks)) {
+        if ((army[monsterId] ?? 0) > 0) this.labFx.prepare(monsterId, rank ?? 0);
+      }
+    }
     // Fetched at once (one small sheet): a Gorgo can pound soon after he lands.
     this.planBits.preload();
 
@@ -3701,6 +3708,18 @@ export class AttackBattleLayer {
       }
     }
     return found.sort((one, other) => one.far - other.far || one.id - other.id);
+  }
+
+  /** A building as the Lab effects see it: its middle, whether a wall, whether still standing. */
+  private labBuilding(id: number): { id: number; at: Point; wall: boolean; standing: boolean } | null {
+    const building = this.yardBuildings.find((one) => one.id === id);
+    if (!building) return null;
+    return {
+      id,
+      at: { x: building.centreX, y: building.centreY },
+      wall: buildingClass(building.type) === "wall",
+      standing: this.maxHpById.has(id) && this.damageApplied.get(id) !== 0,
+    };
   }
 
   /** Three fading rings on the ground, radius wide: a quake, or a special move's burst. */

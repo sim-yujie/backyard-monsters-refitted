@@ -87,6 +87,8 @@ interface Pending {
 /** One ability in this fight: its pieces (upright, and laid flat on the ground) and its player. */
 interface Loaded {
   readonly entry: LabFxEntry;
+  /** Its sheet failed to load: this ability keeps today's look. */
+  failed: boolean;
   readonly upright: AbilityBits;
   readonly flat: AbilityBits;
   readonly player: LabFxPlayer;
@@ -98,7 +100,6 @@ export class LabFx {
   /** Flat pieces go in containers squashed 2:1, so a turning piece lies on the ground. */
   private readonly flatAir = new Container();
   private flatGround: Container | null = null;
-  private loadFailed = false;
   private pending: Pending | null = null;
   /** This tick's hurts since the last splash: a defender's splash follows its hurts with no hit before them. */
   private tickHurts: { tick: number; list: LabFxHurt[] } = { tick: -1, list: [] };
@@ -134,9 +135,12 @@ export class LabFx {
     if (!entry || !sheet) return;
     const atlas = labFxAtlas(this.take, entry.id, sheet);
     const base = this.options.load ?? ((url: string) => Assets.load<Texture>(url));
+    let loaded: Loaded | null = null;
+    let failedEarly = false;
     const load = (url: string): Promise<Texture> =>
       base(url).catch((caught: unknown) => {
-        this.loadFailed = true;
+        if (loaded) loaded.failed = true;
+        else failedEarly = true;
         throw caught;
       });
     const { classic, low } = this.options;
@@ -159,7 +163,8 @@ export class LabFx {
     };
     const player = entry.play(this.take, context);
     if (!player) return;
-    this.loaded.set(monsterId, { entry, upright, flat, player });
+    loaded = { entry, upright, flat, player, failed: failedEarly };
+    this.loaded.set(monsterId, loaded);
     upright.preload();
     flat.preload();
   }
@@ -171,9 +176,10 @@ export class LabFx {
     return true;
   }
 
-  /** A sheet failed to load: that ability keeps today's look. */
+  /** A sheet failed to load: that ability keeps today's look (the others draw on). */
   get failed(): boolean {
-    return this.loadFailed;
+    for (const one of this.loaded.values()) if (one.failed) return true;
+    return false;
   }
 
   /** The abilities whose sheets were asked for, by id. */
@@ -257,7 +263,7 @@ export class LabFx {
 
   /** Its sheet is in and none failed: it may draw. */
   private live(one: Loaded): boolean {
-    return one.upright.ready && one.flat.ready && !this.loadFailed;
+    return one.upright.ready && one.flat.ready && !one.failed;
   }
 
   /** A creep was hurt: between a hit and its splash, one of the splash's. */

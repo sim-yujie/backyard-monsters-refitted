@@ -145,8 +145,9 @@ Every colour is a ramp over the piece's life (first entry at birth, last at deat
 Paint one sheet per ability, light pieces on black. Run several takes, as separate jobs or 4 takes of one piece on a sheet.
 
 - **Folder:** `art-samples/labfx/b/<id>/<job>/prompt.txt`.
-- **Run:** `bash labfx-neon/run_sol.sh art-samples/labfx/b/<id>/<job> <reference images...>`. It calls `codex exec -m gpt-6.1-sol`.
-- **References:** attach the pilot's light sheet (`art-samples/labfx/b-light/sheet.png`, for the style) and the monster's portrait.
+- **Run:** `tools/labfx/sol.sh art-samples/labfx/b/<id>/<job> <reference images...>`. It calls `codex exec -m gpt-6.1-sol` and writes `<job>/sheet.png`; that painting is not kept in git.
+- **References:** attach `art-samples/labfx/b/style-ref.png` (the pilot's light pieces, for the style) and the monster's portrait (`server/public/assets/monsters/<id>-portrait.jpg`).
+- **Shared paintings:** a painting that several abilities cut pieces from goes in `art-samples/labfx/b/shared/<name>/`. Its `sheet.png` is kept in git there, so every worktree can cut it.
 - **The prompt that produced B's pieces** (the slots to fill in are in capitals):
 
 ```
@@ -206,5 +207,5 @@ Always start the prompt with "Do NOT run any shell or terminal commands. Answer 
 6. **What the context gives you** (`kit.ts`):
    - drawing: `emit` (upright pieces, or `ground: true` under the monsters) and `emitFlat` (laid in the ground's plane)
    - events: `splashHurts` and `host.creep(id)` (rank, friendly, swingGap, feet, snapshot)
-   - other helpers: `host.creeps()`, `host.buildingsNear(at, reach, skip)` (with `wall`), `host.battle()` (read-only engine), `flashCreep`, `flashBuilding` and `record`
+   - other helpers: `host.creeps()`, `host.buildingsNear(at, reach, skip)` (with `wall`), `host.building(id)` (middle, wall, standing), `host.battle()` (read-only engine), `flashCreep`, `flashBuilding` and `record`
    - If you need something else from the battle screen, ask the lead before touching `AttackBattleLayer.ts`, so the three batches don't collide there.
