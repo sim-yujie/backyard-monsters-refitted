@@ -1,0 +1,8 @@
+Generate an image using your image generation tool (one image only, 1024x1024, square). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 4 separate LIGHT effect pieces for the browser game Backyard Monsters Revamped, in a grid of 2 columns x 2 rows. The background of the WHOLE image is flat PURE BLACK (#000000), no gradient, no stars, no texture. The pieces are painted in bright WHITE and silver-grey only (no colour at all): the game tints them in code and lays each over a dark ink copy of itself, and black means fully see-through. Match the attached reference sheet's aggressive, sharp, torn painterly brushwork.
+
+Row 1 (two takes): a FANG BITE for the monster Fang's venomous bite: an upper and a lower jaw snapping shut, painted as two OPPOSED thick crescents of slashing light (the upper one curving down, the lower one curving up) with a HOLLOW dark centre between them and two sharp canine fang tips meeting in the middle; bold strokes (8-10 px at 58 px wide), torn edges. It must read as a vicious bite at 50-60 px.
+Row 2 (two takes): a VENOM DROP: a lean falling drop of venom, a solid bright teardrop body with a sharp torn tail pointing UP, a little irregular as if flung, NO 3D shading, flat painterly; it must stay bold at 18 px.
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.
