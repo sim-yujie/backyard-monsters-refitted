@@ -1,0 +1,7 @@
+Generate an image using your image generation tool (one image only, 1024x1024, square). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 4 separate LIGHT effect pieces for the browser game Backyard Monsters Revamped, in a grid of 2 columns x 2 rows: four takes on ONE piece, a VITAL MOTE for the Inferno monster Zagnoid's Lab ability "Regeneration". The background of the WHOLE image is flat PURE BLACK (#000000), no gradient, no stars, no texture. The pieces are painted in bright WHITE and silver-grey only (no colour at all): the game tints them in code and lays each over a dark ink copy of itself, and black means fully see-through. Match the attached reference sheet's sharp, torn painterly brushwork (the bottom-right piece is the one to redo).
+
+Each take: a rising droplet of glowing ooze standing perfectly UPRIGHT (vertical, no tilt): a FAT, heavy teardrop bulb with a bright solid core, a SHORT torn tail pointing straight up (the drop rises, so the point is on top, the round bulb below), torn frothy edges. It must hold its mass and read as a rising drop at 18 px tall. Vary it slightly across the four takes.
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.
