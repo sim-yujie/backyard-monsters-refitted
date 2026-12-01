@@ -13,6 +13,8 @@ import {
   animationFor,
   creepColour,
   creepZIndex,
+  FACE_FOE_MIN_PX,
+  facingFoe,
   groundWorld,
   headingBetween,
   layoutCreep,
@@ -235,6 +237,26 @@ describe("headings and cells", () => {
     expect(headingBetween({ x: 0, y: 0 }, { x: 5, y: 0 })).toBe(0);
     expect(headingBetween({ x: 0, y: 0 }, { x: 0, y: 5 })).toBeCloseTo(Math.PI / 2);
     expect(headingBetween({ x: 0, y: 0 }, { x: 0, y: 0 })).toBeNull();
+  });
+
+  it("turns a creep standing and swinging at a monster to face it, as the caged Korath and the Fomor did not (1 Dec)", () => {
+    const degrees = (d: number): number => (d * Math.PI) / 180;
+    // Korath faced down (84°) at a Fomor up-left of him (159°): he turns to it.
+    expect(facingFoe(degrees(84), { x: 0, y: 0 }, { x: -100, y: 38 })).toBeCloseTo(Math.atan2(38, -100));
+    // The Fomor faced the Town Hall (54°) with Korath up-right (-21°): he turns too.
+    expect(facingFoe(degrees(54), { x: 0, y: 0 }, { x: 100, y: -38 })).toBeCloseTo(Math.atan2(-38, 100));
+    // Across the ±180° seam the gap is measured the short way: 175° to -175° is 10°, inside the dead zone.
+    expect(facingFoe(degrees(175), { x: 0, y: 0 }, { x: -100, y: -17.6 })).toBe(degrees(175));
+  });
+
+  it("holds the heading while the foe drifts inside the dead zone or is right on top of it", () => {
+    const degrees = (d: number): number => (d * Math.PI) / 180;
+    const at = (d: number, r = 100) => ({ x: Math.cos(degrees(d)) * r, y: Math.sin(degrees(d)) * r });
+    expect(facingFoe(degrees(30), { x: 0, y: 0 }, at(40))).toBe(degrees(30));
+    expect(facingFoe(degrees(30), { x: 0, y: 0 }, at(16))).toBe(degrees(30));
+    expect(facingFoe(degrees(30), { x: 0, y: 0 }, at(50))).toBeCloseTo(degrees(50));
+    // Nearer than the minimum distance, even straight behind: no turn.
+    expect(facingFoe(degrees(30), { x: 0, y: 0 }, at(210, FACE_FOE_MIN_PX - 1))).toBe(degrees(30));
   });
 });
 

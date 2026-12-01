@@ -383,6 +383,36 @@ export const headingBetween = (from: Point, to: Point): number | null => {
 };
 
 /**
+ * How far a standing fighter's foe may drift round it, in radians, before it
+ * turns to follow: 15°, two-thirds of one column of a 16-heading sheet. Inside
+ * it the heading holds, so a foe weaving on a column's edge does not flick the
+ * sprite between two columns every tick.
+ */
+export const FACE_FOE_DEAD_ZONE = (15 * Math.PI) / 180;
+
+/**
+ * World px under which a foe is too close to take a heading from: two ground
+ * points almost on top of each other (a flyer right over its target, two
+ * Pokeys in a scrum) swing the angle wildly for a pixel's move.
+ */
+export const FACE_FOE_MIN_PX = 6;
+
+/**
+ * The heading a creep standing still and swinging at another creep shows
+ * (owner, 1 Dec 2026: fighters hit a foe while facing away). The engine says
+ * nothing about facing; this only turns the drawing. It looks at the foe's
+ * ground point, a flyer's included (where its shadow is), and keeps `current`
+ * while the foe is within {@link FACE_FOE_DEAD_ZONE} of it or nearer than
+ * {@link FACE_FOE_MIN_PX}.
+ */
+export const facingFoe = (current: number, from: Point, foe: Point): number => {
+  if (Math.hypot(foe.x - from.x, foe.y - from.y) < FACE_FOE_MIN_PX) return current;
+  const toward = Math.atan2(foe.y - from.y, foe.x - from.x);
+  const off = Math.abs(((toward - current + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
+  return off > FACE_FOE_DEAD_ZONE ? toward : current;
+};
+
+/**
  * Which row cycle a creep shows: Korath's stomp while he quakes
  * (`Korath.getNextSprite`, `Korath.as:146-149`), else attacking, walking, or
  * standing.
@@ -2609,7 +2639,16 @@ export class AttackBattleLayer {
       } else {
         if (view.stillSince < 0) view.stillSince = tick;
         view.moving = tick - view.stillSince < STILL_LATCH_TICKS;
-        if (creep.state === "attacking" && creep.targetBuilding !== view.facedBuilding) {
+        const foe =
+          creep.state === "attacking" && creep.targetCreep >= 0 ? this.views.get(creep.targetCreep) : undefined;
+        if (foe) {
+          // Standing and swinging at a monster: keep turning to it as it moves,
+          // caged champions and bunker defenders included, which never take a
+          // step toward it and kept the heading they had (owner, 1 Dec 2026).
+          view.heading = facingFoe(view.heading, ground, { x: foe.lastX, y: foe.lastY });
+          // Back on a building later, turn to it even if it is the one faced before.
+          view.facedBuilding = -1;
+        } else if (creep.state === "attacking" && creep.targetBuilding !== view.facedBuilding) {
           // Standing and swinging: turn to face what it is hitting.
           const centre = this.host.centreOf(creep.targetBuilding);
           const facing = centre ? headingBetween(ground, centre) : null;
