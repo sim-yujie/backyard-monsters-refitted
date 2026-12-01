@@ -125,14 +125,19 @@ describe("take b, the Glacier Volley", () => {
       const last = (n - 1) * VOLLEY_STAGGER[level]!;
       const flying = Array.from({ length: n }, (_, i) => last + 5 - i * VOLLEY_STAGGER[level]!).filter((age) => age < VOLLEY_FLIGHT_MS);
       expect(harpoons(at("b", last + 5, level)).length).toBe(flying.length);
+      // one shatter on the flyer at a time: the last stalactite's
       const shatters = at("b", last + VOLLEY_FLIGHT_MS + 5, level).filter((p) => p.cell.startsWith("shatter"));
-      expect(shatters.length).toBe(n);
+      expect(shatters.length).toBe(1);
+      expect(at("b", last + VOLLEY_FLIGHT_MS + 5, level).filter((p) => p.cell === "chips").length).toBe(
+        Array.from({ length: n }, (_, j) => 5 + (n - 1 - j) * VOLLEY_STAGGER[level]!).filter((age) => age < SHATTER_MS - 2).length,
+      );
     }
   });
 
   it("flies each one straight from his head to the flyer, its tip landing there", () => {
     const first = harpoons(at("b", 2))[0]!;
-    expect(Math.hypot(first.x - head.x, first.y - head.y)).toBeLessThan(5);
+    expect(Math.hypot(first.x - head.x, first.y - head.y)).toBeLessThan(20);
+    expect(first.x).toBeGreaterThan(head.x);
     const landing = harpoons(at("b", VOLLEY_FLIGHT_MS - 2))[0]!;
     expect(Math.hypot(landing.x - far.x, landing.y - far.y)).toBeLessThan(5);
     expect(Math.abs(landing.rotation)).toBeLessThan(0.1);

@@ -52,7 +52,7 @@ export const VOLLEY_STAGGER: Readonly<Record<number, number>> = { 4: 70, 5: 62, 
 /** Take b: stalactites in a volley, by level. */
 export const VOLLEY_COUNT: Readonly<Record<number, number>> = { 4: 3, 5: 4, 6: 5 };
 /** Take b: a shatter's flipbook. */
-export const SHATTER_MS = 300;
+export const SHATTER_MS = 170;
 const volleyDies = (level: number): number => (VOLLEY_COUNT[level]! - 1) * VOLLEY_STAGGER[level]! + VOLLEY_FLIGHT_MS + SHATTER_MS + 20;
 
 /**
@@ -88,11 +88,15 @@ const LANCE = {
 
 const VOLLEY = {
   /** World px along a stalactite, by level. */
-  length: { 4: 56, 5: 62, 6: 70 } as Readonly<Record<number, number>>,
+  length: { 4: 44, 5: 48, 6: 52 } as Readonly<Record<number, number>>,
   /** World px either side of the line the stalactites spread over at the flyer. */
-  lane: 16,
+  lane: 22,
+  /** World px the stalactites leave from, in front of his head (they spawned over it). */
+  launch: 14,
+  /** Level 4's stalactites are drawn this much thicker across (neon: three thin ones read weak). */
+  l4Thick: 1.25,
   muzzle: 34,
-  shatter: 62,
+  shatter: 42,
   puffSize: 0.45,
   puffAlpha: 0.55,
   chips: 26,
@@ -231,7 +235,8 @@ function lancePieces(moment: ShardMoment): ShardPiece[] {
   // the cone, head to flyer: thins and fades as it breaks up
   const reach = Math.max(4, (span - 2) * front);
   const crop = coneCrop(look, `cone${frame}`, reach / far, LANCE.squash);
-  paint.put(crop.cell, head, ang, reach / crop.w, (far / crop.h) * grow * (1 - 0.45 * fade), 1 - fade);
+  // fades on a curve (neon, round 2: the last mist frame dulled over dirt)
+  paint.put(crop.cell, head, ang, reach / crop.w, (far / crop.h) * grow * (1 - 0.45 * fade), (1 - fade) ** 1.6);
   // the ice collar on his head
   if (t < LANCE_HOLD_MS + 60) {
     const s = LANCE.muzzle * k * (t < LANCE_LANDS_MS ? 1.1 : 1) * (short ? 0.8 : 1);
@@ -294,10 +299,8 @@ function volleyPieces(moment: ShardMoment): ShardPiece[] {
     if (t < s) continue;
     // each stalactite on its own lane: it leaves his head a little apart and hits the flyer a little apart
     const lane = (i === 0 ? 0 : (noise(seed * 7 + i) * 2 - 1)) * VOLLEY.lane * near;
-    const at = (f: number): Point => {
-      const p = line(head, moment.target).at(span * f, lane * (0.4 + 0.6 * f));
-      return p;
-    };
+    const launch = Math.min(VOLLEY.launch, span * 0.2);
+    const at = (f: number): Point => line(head, moment.target).at(launch + (span - launch) * f, lane * (0.4 + 0.6 * f));
     const f = (t - s) / VOLLEY_FLIGHT_MS;
     const tilt = (noise(seed * 3 + i) - 0.5) * 0.2;
     if (f < 1) {
@@ -311,22 +314,28 @@ function volleyPieces(moment: ShardMoment): ShardPiece[] {
           paint.sized(drop < 0.5 ? "puff-a" : "puff-b", { x: p.x, y: p.y - 6 * age }, ang + tilt, len * VOLLEY.puffSize * (0.8 + 0.5 * age), VOLLEY.puffAlpha * (1 - age), i % 2 === 1);
         }
       }
-      const grow = 0.6 + 0.4 * smooth((t - s) / 40);
+      const grow = 0.4 + 0.6 * smooth((t - s) / 50);
       // the point reaches the flyer at f = 1: the stalactite's pivot is its tip
-      paint.sized(`harpoon${1 + (i % 3)}`, at(f), ang + tilt * (1 - 0.5 * f), len * grow, smooth((t - s) / 25));
+      const cell = `harpoon${1 + (i % 3)}`;
+      const kx = (len * grow) / paint.size(cell);
+      paint.put(cell, at(f), ang + tilt * (1 - 0.5 * f), kx, kx * (level === 4 ? VOLLEY.l4Thick : 1), smooth((t - s) / 25));
     } else {
       // the shatter on the flyer, a four-frame flipbook, and chips flung past
       const age = t - s - VOLLEY_FLIGHT_MS;
       if (age > SHATTER_MS) continue;
+      // one shatter on the flyer at a time (neon: stacked ones buried it): the next stalactite's replaces it
+      const replaced = i + 1 < n && t >= s + stagger + VOLLEY_FLIGHT_MS;
       const frame = 1 + Math.min(3, Math.floor((age / SHATTER_MS) * 4));
       const p = at(1);
       const size = VOLLEY.shatter * k * near * (0.9 + 0.2 * noise(seed + 11 * i));
       // upright: the crown of spikes erupts up from where it struck
-      paint.sized(`shatter${frame}`, p, (noise(seed * 5 + i) - 0.5) * 0.4, size, frame < 4 ? 1 : 1 - smooth((age - SHATTER_MS * 0.75) / (SHATTER_MS * 0.25)));
+      if (!replaced) {
+        paint.sized(`shatter${frame}`, p, (noise(seed * 5 + i) - 0.5) * 0.4, size, frame < 4 ? 1 : 1 - smooth((age - SHATTER_MS * 0.75) / (SHATTER_MS * 0.25)));
+      }
       if (!low) {
-        const fly = smooth(age / SHATTER_MS);
+        const fly = smooth(age / 250);
         const q = line(head, moment.target).at(span + 6 + 22 * fly, lane + (i % 2 === 0 ? 6 : -6) * fly);
-        paint.sized("chips", q, ang + (i % 2 === 0 ? 1 : -1) * 1.5 * fly, VOLLEY.chips * k * near, 1 - smooth((age - 150) / 150));
+        paint.sized("chips", q, ang + (i % 2 === 0 ? 1 : -1) * 1.5 * fly, VOLLEY.chips * k * near, 1 - smooth((age - 100) / 70));
       }
     }
   }
