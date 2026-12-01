@@ -960,6 +960,12 @@ export class AttackBattleLayer {
   private readonly bars = new Container();
 
   private readonly views = new Map<number, CreepView>();
+  /**
+   * This frame's engine snapshots by id, filled before any is placed. A creep placed early in the list reads
+   * another's state here, not off its view: a creep new this frame (a champion just out of its cage) has no
+   * view yet when one before it in the list is placed.
+   */
+  private readonly frameCreeps = new Map<number, CreepSnapshot>();
   private readonly pool: CreepView[] = [];
   /** Creeps walking off the field: out of `views`, not yet back in `pool`. */
   private readonly leavers = new Map<number, Leaver>();
@@ -2011,6 +2017,8 @@ export class AttackBattleLayer {
   /** Places every creep the engine has; returns their ids. */
   private syncCreeps(creeps: readonly CreepSnapshot[], tick: number): Set<number> {
     const seen = new Set<number>();
+    this.frameCreeps.clear();
+    for (const creep of creeps) this.frameCreeps.set(creep.id, creep);
     for (const creep of creeps) {
       // An ended battle still lists the attackers it froze; theirs walk off.
       if (this.departed.has(creep.id)) continue;
@@ -2643,7 +2651,9 @@ export class AttackBattleLayer {
       ...(swing ? { swing } : {}),
       ...(creep.quaking ? { quakeAge: tick - view.quakeTick } : {}),
       // Korath breathing at a flyer keeps his arms down (owner, 1 Dec 2026): no punch frames.
-      ...(holdsBreathPose(creep, creep.targetCreep >= 0 ? this.views.get(creep.targetCreep)?.snapshot : null, tick - view.breathTick)
+      // The flyer's state from this frame's list: one that left its cage this very frame has no view yet, and
+      // reading its view there drew one punch frame, arms raised, on his first breath (jet-final, 1 Dec 2026).
+      ...(holdsBreathPose(creep, this.creepNow(creep.targetCreep), tick - view.breathTick)
         ? { attackFrame: breathFrame(this.classic ? "classic" : "modern", tick - view.breathTick) }
         : {}),
     };
@@ -2738,6 +2748,12 @@ export class AttackBattleLayer {
     const barY = Math.round(top - bar.gap);
     view.barBack.position.set(barX, barY);
     view.barFront.position.set(barX, barY);
+  }
+
+  /** Creep `id` as this frame's engine list has it, else as its view last saw it; null for none (-1). */
+  private creepNow(id: number): CreepSnapshot | null {
+    if (id < 0) return null;
+    return this.frameCreeps.get(id) ?? this.views.get(id)?.snapshot ?? null;
   }
 
   /**
