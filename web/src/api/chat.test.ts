@@ -19,6 +19,32 @@ describe("chatSocketUrl", () => {
   it("keeps a scheme the server already gave", () => {
     expect(chatSocketUrl("wss://chat.example.com/ws", false)).toBe("wss://chat.example.com/ws");
   });
+
+  it("keeps a localhost server on a page opened on this device", () => {
+    expect(chatSocketUrl("localhost:3010", false, "localhost")).toBe("ws://localhost:3010");
+    expect(chatSocketUrl("localhost:3010", false, "127.0.0.1")).toBe("ws://localhost:3010");
+    expect(chatSocketUrl("127.0.0.1:3010", false, "[::1]")).toBe("ws://127.0.0.1:3010");
+  });
+
+  it("points a localhost server at the page's host when the page came over the network (phone on the dev game)", () => {
+    expect(chatSocketUrl("localhost:3010", false, "192.168.0.204")).toBe("ws://192.168.0.204:3010");
+    expect(chatSocketUrl("127.0.0.1:3010", false, "192.168.0.204")).toBe("ws://192.168.0.204:3010");
+    expect(chatSocketUrl("ws://localhost:3010/ws", false, "192.168.0.204")).toBe("ws://192.168.0.204:3010/ws");
+    expect(chatSocketUrl("LOCALHOST:3010", false, "192.168.0.204")).toBe("ws://192.168.0.204:3010");
+  });
+
+  it("never changes a real host name", () => {
+    expect(chatSocketUrl("chat.example.com:3010", true, "bymrevamped.com")).toBe("wss://chat.example.com:3010");
+    expect(chatSocketUrl("localhost.example.com:3010", false, "192.168.0.204")).toBe("ws://localhost.example.com:3010");
+    expect(chatSocketUrl("wss://chat.example.com/ws", false, "192.168.0.204")).toBe("wss://chat.example.com/ws");
+  });
+
+  it("reads the page's own host when none is given", () => {
+    vi.stubGlobal("location", { hostname: "192.168.0.204", protocol: "http:" });
+    expect(chatSocketUrl("localhost:3010", false)).toBe("ws://192.168.0.204:3010");
+    vi.stubGlobal("location", { hostname: "localhost", protocol: "http:" });
+    expect(chatSocketUrl("localhost:3010", false)).toBe("ws://localhost:3010");
+  });
 });
 
 describe("chatConfigFrom", () => {

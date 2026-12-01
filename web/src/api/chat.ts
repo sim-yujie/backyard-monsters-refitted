@@ -135,13 +135,29 @@ export const chatAllianceOf = (data: unknown): ChatAlliance | null => {
   return { id, name: String(row.name ?? ""), image: Number(row.image) || 1 };
 };
 
+/** A page host that is this device itself: there, a `localhost` chat server is right as it is. */
+const LOOPBACK_PAGE = /^(localhost|127\.0\.0\.1|\[::1\])$/i;
+
+/** The page's host name; empty outside a browser (tests). */
+const pageHostname = (): string => (typeof location === "undefined" ? "" : location.hostname);
+
 /**
- * The socket's address for a `chatservers` entry. The server names it as
- * `host:port`; a page served over https needs `wss:`. An entry that already
- * carries a scheme is taken as it is.
+ * The socket's address for a `chatservers` entry (world chat, and Map Room 2's
+ * live socket on the same server). The server names it as `host:port`; a page
+ * served over https needs `wss:`. An entry that already carries a scheme is
+ * taken as it is.
+ *
+ * A local server names its chat `localhost` (`CHAT_WS_HOST`). A phone that
+ * opened the dev game by the PC's network address would then knock on its own
+ * door, so on a page that is not on this device a `localhost` or `127.0.0.1`
+ * server becomes the page's own host (same port). A real host name, as on the
+ * live game, is never changed.
  */
-export const chatSocketUrl = (server: string, secure: boolean): string =>
-  /^wss?:\/\//.test(server) ? server : `${secure ? "wss" : "ws"}://${server}`;
+export const chatSocketUrl = (server: string, secure: boolean, pageHost: string = pageHostname()): string => {
+  const url = /^wss?:\/\//.test(server) ? server : `${secure ? "wss" : "ws"}://${server}`;
+  if (!pageHost || LOOPBACK_PAGE.test(pageHost)) return url;
+  return url.replace(/^(wss?:\/\/)(localhost|127\.0\.0\.1)(?=[:/]|$)/i, `$1${pageHost}`);
+};
 
 /**
  * Reads the chat fields off an own-yard load; null when the load carries none
