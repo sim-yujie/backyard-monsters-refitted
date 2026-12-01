@@ -55,7 +55,7 @@ describe("Crabatron's crit burst", () => {
   it("stays on the impact: the needles end about 70 px out, nothing past 90 px", () => {
     const at = { x: 300, y: 200 };
     for (const rank of RANKS) {
-      const specs = planBurst(CRABATRON_B, { from: { x: 260, y: 210 }, hit: at, rank, classic: false, low: false, seed: 3 });
+      const specs = planBurst(CRABATRON_B, { from: { x: 260, y: 210 }, hit: at, rank, classic: false, low: false, seed: 3, zoom: 2 });
       expect(burstExtent(specs, at, (cell) => reachOf(CRABATRON_B.sheet, cell))).toBeLessThanOrEqual(90);
     }
   });

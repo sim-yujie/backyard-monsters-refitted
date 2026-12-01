@@ -29,6 +29,7 @@ import { defineLabFx, ticks, type LabFxContext, type LabFxPlayer } from "../kit"
  * (L3, Modern).
  */
 export const CRABATRON_B: BurstKit = {
+  floor: { cell: "pincer", px: 76 },
   sheet: {
     cells: ["pincer", "lance", "star", "needle"],
     columns: 4,
@@ -80,7 +81,7 @@ export const playCrabatron = (kit: BurstKit, context: LabFxContext): LabFxPlayer
 
   const draw = (tick: number, from: Point, hit: Point, rank: number, victim: number): void => {
     const crowd = recent.add(hit, tick, length, CROWD_NEAR);
-    const specs = planBurst(kit, {
+    const specs = planBurst(kit, { zoom: context.host.zoom?.() ?? 1,
       from,
       hit,
       rank: Math.max(1, rank),
