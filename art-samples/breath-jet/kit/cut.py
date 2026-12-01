@@ -36,18 +36,25 @@ def cut_light(take):
     out = BJ + f'pieces/{take}/'
     os.makedirs(out, exist_ok=True)
     info = {}
-    # bands: split the top half at the emptiest rows between strokes
-    top = alpha[:H // 2]
-    rows = (top > 0.05).sum(axis=1)
+    # bands: split the sheet at the empty rows between strokes; the three bands are the first three runs, and the
+    # bottom row of cells starts below the third (a band may reach a little past the middle line)
+    rows = (alpha > 0.05).sum(axis=1)
     lab, n = ndimage.label(rows > 3)
-    spans = sorted([(sl[0].stop - sl[0].start, sl[0]) for sl in ndimage.find_objects(lab)], reverse=True)[:3]
-    spans = sorted([s for _, s in spans], key=lambda s: s.start)
+    runs = sorted([sl[0] for sl in ndimage.find_objects(lab) if sl[0].stop - sl[0].start > 20], key=lambda s: s.start)
+    spans = runs[:3]
     for name, s in zip('abc', spans):
-        band = top[max(0, s.start - 4):s.stop + 4]
+        band = alpha[max(0, s.start - 4):s.stop + 4]
         info[f'body-{name}'] = save_light(band, out + f'body-{name}.png')
+    y0 = spans[2].stop + 2
     for name, i in zip(('mouth', 'tip', 'impact'), range(3)):
         cellw = W // 3
-        cell = alpha[H // 2:, i * cellw:(i + 1) * cellw]
+        cell = alpha[y0:, i * cellw:(i + 1) * cellw].copy()
+        # keep the piece itself: drop specks that are not joined to the biggest stroke mass
+        lab2, n2 = ndimage.label(ndimage.binary_dilation(cell > 0.05, iterations=6))
+        if n2 > 1:
+            sizes = ndimage.sum(cell, lab2, range(1, n2 + 1))
+            keep = np.isin(lab2, 1 + np.nonzero(sizes > 0.02 * sizes.max())[0])
+            cell = cell * keep
         info[name] = save_light(cell, out + f'{name}.png')
     json.dump(info, open(out + 'sizes.json', 'w'))
     print(take, info)
@@ -81,5 +88,35 @@ def cut_solid(take):
     print(take, 'solid cut')
 
 
+CELL_NAMES = {
+    # repaint sheets: 3 x 2 cells of 512, light pieces
+    't5-whip-r2': ['impact-a', 'impact-b', 'embers', 'mouth-a', 'mouth-b', 'mouth-c'],
+    't6-lance-r2': ['impact-a', 'impact-b', 'embers', 'mouth-b', 'tip-b', 'lance-seg'],
+}
+
+
+def cut_cells(take):
+    a = np.asarray(Image.open(BJ + f'sol/{take}/sheet.png').convert('RGB')).astype(np.float32)
+    H, W = a.shape[:2]
+    alpha = light(a)
+    out = BJ + f'pieces/{take}/'
+    os.makedirs(out, exist_ok=True)
+    info = {}
+    for i, name in enumerate(CELL_NAMES[take]):
+        cw, ch = W // 3, H // 2
+        cell = alpha[(i // 3) * ch:(i // 3 + 1) * ch, (i % 3) * cw:(i % 3 + 1) * cw].copy()
+        if name != 'embers':  # embers are meant to be loose bits; elsewhere drop stray specks
+            lab2, n2 = ndimage.label(ndimage.binary_dilation(cell > 0.05, iterations=6))
+            if n2 > 1:
+                sizes = ndimage.sum(cell, lab2, range(1, n2 + 1))
+                cell = cell * np.isin(lab2, 1 + np.nonzero(sizes > 0.02 * sizes.max())[0])
+        info[name] = save_light(cell, out + f'{name}.png')
+    json.dump(info, open(out + 'sizes.json', 'w'))
+    print(take, info)
+
+
 for take in sys.argv[1:]:
-    (cut_solid if 'slag' in take else cut_light)(take)
+    if take in CELL_NAMES:
+        cut_cells(take)
+    else:
+        (cut_solid if 'slag' in take else cut_light)(take)

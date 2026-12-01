@@ -1,0 +1,10 @@
+These pieces join the "FURNACE LANCE" jet: a barbed, pressurised spear of forge fire with backward-swept thorn barbs.
+
+Row 1:
+1. Cell 1, the IMPACT SPLASH, frame A: an ASYMMETRIC DEFLECTED FIRE SPLASH, about 70% of the cell: the jet arrives from the LEFT and hits a flying monster's body in the middle of the cell: a bright hot contact pad flattened against the target (a thick, dense, white-hot vertical-ish smear in the middle), with flame tongues sweeping BACK and OUTWARD from it, up and down and to the right around the target's body, like a blowtorch flame splashing off a shield. NOT a round starburst, NOT symmetric spikes all around, no ring.
+2. Cell 2, the IMPACT SPLASH, frame B: the same deflected splash a moment later, for flicker: same size and direction, the tongues in different places.
+3. Cell 3, EMBER STREAKS: a loose spray of 5 short glowing ember streaks flying to the RIGHT, each a thick tapered dash (about 4 times as long as it is wide, at least 14 px wide), a bright head on the right and a torn tail on the left, spread over the cell with clear gaps between them. Not dots, not stars.
+Row 2:
+4. Cell 4, the MOUTH FLARE, frame B (a flicker of the jet's bellows collar): a violent flame cone from a tight glowing throat at the LEFT side of the cell (about 15% in), flaring RIGHT to about 85% of the cell width and about 40% of the cell tall, with 5-6 forward-pointing flame fangs hugging the cone.
+5. Cell 5, the SPEARHEAD, frame B (a flicker of the jet's tip): lying horizontally and pointing RIGHT, from about 15% to 90% of the cell width, about 40% tall: thick jagged flame shoulders on the left tapering into a sharp needle apex on the right with two swept-back side licks; the licks placed unevenly.
+6. Cell 6, a long horizontal FLAME LANCE body segment flowing RIGHT across the whole cell width (from about 5% to 95%), about 25% of the cell tall, its thickness wavering and its edges torn and barbed, with a gentle S-curve so it never looks like a straight beam.
