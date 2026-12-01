@@ -17,7 +17,9 @@ import { playArea, type AreaKit } from "./area";
  *
  * Colours: Solar Scarlet (neon's plan, made redder after its footage
  * round: rims and ray in the scarlet accent, ink #470604 / Classic #4A140E,
- * so the fireball no longer washes it out). Pieces: sol's ray, star and scorch
+ * so the fireball no longer washes it out). Lighter after the lead's round
+ * (1 Dec): a dusty Classic (main #C8644A, accent #E0785A, ink #5A2016), a
+ * lighter scorch ink and level 1 as strong as level 2. Pieces: sol's ray, star and scorch
  * (job 1, take A each, neon's picks), the shared shock-arc (takes a and b)
  * and needle.
  */
@@ -34,13 +36,18 @@ export const EYE_RA_B: AreaKit = {
     scorch: [[-0.894, -0.318], [-0.39, -0.868], [-0.124, -0.898], [0.342, -0.856], [0.93, -0.353], [0.955, 0.27], [0.733, 0.552], [0.396, 0.863], [0.072, 0.882], [-0.458, 0.821], [-0.866, 0.404], [-0.966, 0.162]],
   },
   pieces: [
-    // The scorched footprint, under everything, nearly to the true edge: dark char with an ember paint.
-    { cell: "scorch", light: true, tint: "ink", blend: "normal", alpha: 0.88, from: 1, low: false, crowd: 3, plane: "pool", ground: true, squash: 1.08, size: [0.7, 0.96], delay: 0, life: 560, hold: 0.55 },
-    { cell: "scorch", light: true, tint: "main", blend: "normal", alpha: 0.72, from: 1, low: false, crowd: 3, plane: "pool", ground: true, size: [0.66, 0.9], delay: 0, life: 560, hold: 0.55 },
-    // The blast-rims, opposite each other, out to the true edge: torn to level 2, flung with sparks at level 3.
-    { cell: "rim", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, upTo: 2, low: true, plane: "ring", copies: 2, scale: 1.1, squash: 1.4, size: [1, 1], radial: [0.35, 1], delay: 0, life: 420, hold: 0.45 },
-    { cell: "rim", light: true, tint: "accent", blend: "normal", alpha: 1, from: 1, upTo: 2, low: true, plane: "ring", copies: 2, squash: 1.25, size: [1, 1], radial: [0.35, 1], delay: 0, life: 420, hold: 0.45 },
-    { cell: "rim2", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 3, low: true, plane: "ring", copies: 2, scale: 1.1, squash: 1.4, size: [1, 1], radial: [0.35, 1], delay: 0, life: 420, hold: 0.45 },
+    // The scorched footprint, under everything, nearly to the true edge: a dusty char under an ember paint, never a dark hole
+    // (a light ink, the ember strong); level 1 as strong as level 2 (`RANK_ALPHA` 0.85 x 1.12).
+    { cell: "scorch", light: true, tint: "ink", blend: "normal", alpha: 0.6 * 1.12, from: 1, upTo: 1, low: false, crowd: 3, plane: "pool", ground: true, squash: 1.08, size: [0.7, 0.96], delay: 0, life: 560, hold: 0.55 },
+    { cell: "scorch", light: true, tint: "main", blend: "normal", alpha: 0.85 * 1.12, from: 1, upTo: 1, low: false, crowd: 3, plane: "pool", ground: true, size: [0.66, 0.9], delay: 0, life: 560, hold: 0.55 },
+    { cell: "scorch", light: true, tint: "ink", blend: "normal", alpha: 0.6, from: 2, low: false, crowd: 3, plane: "pool", ground: true, squash: 1.08, size: [0.7, 0.96], delay: 0, life: 560, hold: 0.55 },
+    { cell: "scorch", light: true, tint: "main", blend: "normal", alpha: 0.85, from: 2, low: false, crowd: 3, plane: "pool", ground: true, size: [0.66, 0.9], delay: 0, life: 560, hold: 0.55 },
+    // The blast-rims, opposite each other, out to the true edge: torn to level 2, flung with sparks at level 3; level 1 at level 2's strength.
+    { cell: "rim", light: true, tint: "ink", blend: "normal", alpha: 0.9 * 1.12, from: 1, upTo: 1, low: true, plane: "ring", copies: 2, scale: 1.1, squash: 1.4, size: [1, 1], radial: [0.35, 1], delay: 0, life: 420, hold: 0.45 },
+    { cell: "rim", light: true, tint: "accent", blend: "normal", alpha: 1.12, from: 1, upTo: 1, low: true, plane: "ring", copies: 2, squash: 1.25, size: [1, 1], radial: [0.35, 1], delay: 0, life: 420, hold: 0.45 },
+    { cell: "rim", light: true, tint: "ink", blend: "normal", alpha: 0.9, from: 2, upTo: 2, low: true, plane: "ring", copies: 2, scale: 1.1, squash: 1.4, size: [1, 1], radial: [0.35, 1], delay: 0, life: 420, hold: 0.45 },
+    { cell: "rim", light: true, tint: "accent", blend: "normal", alpha: 1, from: 2, upTo: 2, low: true, plane: "ring", copies: 2, squash: 1.25, size: [1, 1], radial: [0.35, 1], delay: 0, life: 420, hold: 0.45 },
+    { cell: "rim2", light: true, tint: "ink", blend: "normal", alpha: 0.9, from: 3, low: true, plane: "ring", copies: 2, scale: 1.1, squash: 1.4, size: [1, 1], radial: [0.35, 1], delay: 0, life: 420, hold: 0.45 },
     { cell: "rim2", light: true, tint: "accent", blend: "normal", alpha: 1, from: 3, low: true, plane: "ring", copies: 2, squash: 1.25, size: [1, 1], radial: [0.35, 1], delay: 0, life: 420, hold: 0.45 },
     // The detonation star at the heart, a beat after the blast so Modern's fireball frames it.
     { cell: "star", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: true, plane: "burst", size: [70, 82], squash: 1.04, z: 14, delay: 30, life: 240, hold: 0.4 },
@@ -50,7 +57,7 @@ export const EYE_RA_B: AreaKit = {
     { cell: "ray", light: true, tint: "accent", blend: "normal", alpha: 1, from: 2, low: false, plane: "fling", size: [61, 68], radial: [0.1, 0.95], delay: 15, life: 320, hold: 0.4 },
   ],
   modern: { main: [0xc9361c, 0x9e2a16], core: [0xffd0b3, 0xffa070], ink: [0x470604, 0x7a120a], accent: [0xff5230, 0xe03a1c], hit: 0xff6a3a },
-  classic: { main: [0x9e3e2b, 0x7e3020], core: [0xe0a382, 0xc88262], ink: [0x4a140e, 0x62201a], accent: [0xc94832, 0xa83a28], hit: 0xb35a3a },
+  classic: { main: [0xc8644a, 0xa84e38], core: [0xe0a382, 0xc88262], ink: [0x5a2016, 0x742c20], accent: [0xe0785a, 0xc45e42], hit: 0xb35a3a },
 };
 
 export const LAB_FX = defineLabFx<AreaKit>({
