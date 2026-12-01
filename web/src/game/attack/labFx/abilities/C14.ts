@@ -55,7 +55,7 @@ export interface RicochetPiece extends LabFxPaint {
   readonly squash?: number;
   /**
    * Px on screen it never draws smaller than, whatever the zoom (`floor / zoom` in the yard):
-   * path: its height (the ribbon's thickness); else its last width. Off in a crowd.
+   * path: its height (the ribbon's thickness); else its last width. Off beside another Teratorn's jump.
    */
   readonly floor?: number;
   /** Ms after it leaves (`land` and `trail`: after it lands). */
@@ -133,6 +133,9 @@ export interface JumpPlan {
 
 /** Other Teratorns' jumps round one from which it draws only its light set, without size floors. */
 export const CROWD_LOW = 2;
+/** In such a crowd: the share of each piece's life and strength kept. */
+export const CROWD_LIFE = 0.65;
+export const CROWD_PEAK = 0.85;
 
 /** The pieces of one jump at this rank, quality, look and crowd. */
 export const jumpPieces = (kit: RicochetKit, rank: number, low: boolean, classic = false, crowd = 0): { piece: RicochetPiece; copies: number }[] => {
@@ -157,14 +160,16 @@ export const planJump = (kit: RicochetKit, plan: JumpPlan): AbilityBitSpec[] => 
   const angle = Math.atan2(dy, dx);
   const shrink = JUMP_SHRINK[Math.min(2, Math.max(0, plan.jump))]!;
   const zoom = Math.max(0.1, plan.zoom ?? 1);
-  /** The share to grow a piece by so its `size` reaches its floor on screen (1 in a crowd). */
-  const lift = (piece: RicochetPiece, size: number): number => (piece.floor && crowd < CROWD_LOW ? Math.max(1, piece.floor / zoom / Math.max(1, size)) : 1);
+  /** The share to grow a piece by so its `size` reaches its floor on screen: only for a fireball alone, not beside another. */
+  const lift = (piece: RicochetPiece, size: number): number => (piece.floor && crowd === 0 ? Math.max(1, piece.floor / zoom / Math.max(1, size)) : 1);
   const specs: AbilityBitSpec[] = [];
   for (const { piece, copies } of jumpPieces(kit, plan.rank, plan.low, plan.classic, crowd)) {
     // A ribbon is there while the fireball flies it, and a little after.
-    const life = piece.at === "path" ? Math.max(ticks(piece.life), plan.flight + 6) : ticks(piece.life);
+    // In a crowd (the light set) each piece is quicker and a little fainter, so many fireballs stay as light as today.
+    const own = crowd >= CROWD_LOW ? Math.round(ticks(piece.life) * CROWD_LIFE) : ticks(piece.life);
+    const life = piece.at === "path" ? Math.max(own, plan.flight + 6) : own;
     const start = piece.at === "leave" || piece.at === "path" ? plan.leaves : plan.leaves + plan.flight;
-    const peak = RANK_ALPHA[index] * (piece.alpha ?? 1) * damp.peak;
+    const peak = RANK_ALPHA[index] * (piece.alpha ?? 1) * damp.peak * (crowd >= CROWD_LOW ? CROWD_PEAK : 1);
     for (let copy = 0; copy < copies; copy += 1) {
       const base = {
         cell: piece.cell,
