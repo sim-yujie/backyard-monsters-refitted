@@ -3,7 +3,7 @@ import type {
 import { creepSkin } from "./monsterSkins";
 import { FrostAreaFx, auraEllipse } from "./frostAuraFx";
 import { FrostBakeFx, type FrostBakeHost, KRAMPUS_ABILITY_SET, KRAMPUS_AURA_SET } from "./frostBake/frostBakeFx";
-import { BreathJetFx, breathTake } from "./breath/breathJet";
+import { BreathJetFx } from "./breath/breathJet";
 import { breathFrame, holdsBreathPose } from "./breath/breathPose";
 import { KORATH_ID, KRAMPUS_ID, QUAKE_STRIKE_FRAME, championPower, krampusAuraRadius } from "@/game/combat/rules/champions";
 import {
@@ -1071,7 +1071,7 @@ export class AttackBattleLayer {
   private readonly fx: CreepFx;
   /** Krampus's Ice Shards and Blizzard Stomp, neon's design ({@link FrostBakeFx}). */
   private frostBake: FrostBakeFx | null = null;
-  /** Korath's painted Breath of Fire, when the address asks for a take (`?breath=a|b`). */
+  /** Korath's painted Breath of Fire, the Cinder-Wedge jet (`breath/breathJet.ts`). */
   private breathJet: BreathJetFx | null = null;
   /** Krampus's Frost aura, the mist (owner's pick, 28 Nov 2026; {@link FrostBakeFx}). */
   private frostAura: FrostBakeFx | null = null;
@@ -1255,29 +1255,26 @@ export class AttackBattleLayer {
       low: this.effectsLow || this.juice === "reduced",
     };
     this.frostBake = new FrostBakeFx(KRAMPUS_ABILITY_SET, frostHost);
-    const breath = breathTake();
-    if (breath) {
-      this.breathJet = new BreathJetFx(breath, {
-        air: () => this.airLayer(),
-        caster: (id) => {
-          const view = this.views.get(id);
-          if (!view?.snapshot) return null;
-          // The drawn cell (`sheet:column:row`) says which way he faces and which attack frame shows.
-          const parts = view.cellKey.split(":");
-          const column = Number(parts[1] ?? 0);
-          const row = Number(parts[2] ?? -1);
-          const attack = view.sheet?.animations.attack;
-          const frame = attack && row >= attack.first && row < attack.first + attack.count ? row - attack.first : -1;
-          return { feet: { x: view.lastX, y: view.lastY }, column, frame, level: view.snapshot.level, body: view.body };
-        },
-        target: (id) => {
-          const view = this.views.get(id);
-          return view ? { x: view.lastX, y: view.lastY - aimLift(view.snapshot ?? undefined) } : null;
-        },
-        classic: this.classic,
-        low: this.effectsLow || this.juice === "reduced",
-      });
-    }
+    this.breathJet = new BreathJetFx({
+      air: () => this.airLayer(),
+      caster: (id) => {
+        const view = this.views.get(id);
+        if (!view?.snapshot) return null;
+        // The drawn cell (`sheet:column:row`) says which way he faces and which attack frame shows.
+        const parts = view.cellKey.split(":");
+        const column = Number(parts[1] ?? 0);
+        const row = Number(parts[2] ?? -1);
+        const attack = view.sheet?.animations.attack;
+        const frame = attack && row >= attack.first && row < attack.first + attack.count ? row - attack.first : -1;
+        return { feet: { x: view.lastX, y: view.lastY }, column, frame, level: view.snapshot.level, body: view.body };
+      },
+      target: (id) => {
+        const view = this.views.get(id);
+        return view ? { x: view.lastX, y: view.lastY - aimLift(view.snapshot ?? undefined) } : null;
+      },
+      classic: this.classic,
+      low: this.effectsLow || this.juice === "reduced",
+    });
     this.frostAura = new FrostBakeFx(KRAMPUS_AURA_SET, frostHost);
 
     // The building side (issues #64, #66, #67). The towers draw into the same
@@ -3000,7 +2997,7 @@ export class AttackBattleLayer {
     view: CreepView,
     target: Point,
   ): void {
-    // Korath's painted jet, when the address asks for it and its art has not failed.
+    // Korath's painted jet, unless its art failed to load (then the placeholder ball's timing).
     const look =
       kind === "breathOfFire" && this.breathJet && !this.breathJet.failed ? BREATH_JET_LOOK : FLYER_SHOT_LOOKS[kind];
     // Korath turns to face the flyer he breathes at (drawing only: the engine has no facing). He stands to swing,

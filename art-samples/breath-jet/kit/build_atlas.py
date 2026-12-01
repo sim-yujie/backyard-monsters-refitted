@@ -1,7 +1,8 @@
-"""Game atlases for the two breath takes (a = Cinder-Wedge, b = Magma Furnace Torrent), one per look.
+"""Game atlases for the Breath of Fire jet (the Cinder-Wedge, take a: owner's pick 1 Dec 2026), one per look.
+Take b (Magma Furnace Torrent, jobs m7-torrent/c7-torrent) was dropped then; its pieces stay under pieces/.
 
-Writes server/public/assets/fx/breath/<take>.<look>.webp and web/src/game/attack/breath/breathAtlas.json
-({take: {look: {cells: {name: [x, y, w, h]}, pivots: {name: [px, py]}}}}), and the mouth table
+Writes server/public/assets/fx/breath.<look>.webp and web/src/game/attack/breath/breathAtlas.json
+({look: {size, cells: {name: [x, y, w, h]}, pivots: {name: [px, py]}}}), and the mouth table
 web/src/game/attack/breath/korathMouth.json from anchors/anchors.json.
 
 Cones are stored as 4 crops of their wide front (keep 30/45/65/100% of the length), each with its cut end faded,
@@ -15,14 +16,10 @@ from PIL import Image
 
 BJ = '/home/yujiesim/Coding/backyard-monsters-refitted/worktrees/breath-jet/art-samples/breath-jet/'
 WT = '/home/yujiesim/Coding/backyard-monsters-refitted/worktrees/breath-jet/'
-OUT_IMG = WT + 'server/public/assets/fx/breath/'
+OUT_IMG = WT + 'server/public/assets/fx/'
 OUT_JSON = WT + 'web/src/game/attack/breath/'
-TAKES = {
-    'a': dict(jobs={'modern': 'm9-wedge', 'classic': 'c9-wedge'}, cones=['cone4-a', 'cone4-b', 'cone6-a', 'cone6-b'],
-              mouth_crop=0.18, rest=['splash-a', 'smoke-a', 'smoke-b', 'embers']),
-    'b': dict(jobs={'modern': 'm7-torrent', 'classic': 'c7-torrent'}, cones=['cone-a', 'cone-b'], mouth_crop=0.0,
-              rest=['splash-a', 'splash-b', 'smoke-a', 'smoke-b', 'billow-a', 'billow-b', 'embers']),
-}
+T = dict(jobs={'modern': 'm9-wedge', 'classic': 'c9-wedge'}, cones=['cone4-a', 'cone4-b', 'cone6-a', 'cone6-b'],
+         mouth_crop=0.18, rest=['splash-a', 'smoke-a', 'smoke-b', 'embers'])
 KEEPS = (0.3, 0.45, 0.65, 1.0)
 CONE_H = 150
 PIECE = 150
@@ -69,38 +66,36 @@ def build():
     os.makedirs(OUT_IMG, exist_ok=True)
     os.makedirs(OUT_JSON, exist_ok=True)
     data = {}
-    for take, T in TAKES.items():
-        data[take] = {}
-        for look, job in T['jobs'].items():
-            src = lambda n: Image.open(BJ + f'pieces/{job}/{n}.png').convert('RGBA')  # noqa: E731
-            items, pivots = {}, {}
-            for cone in T['cones']:
-                full = fit(src(cone), h=CONE_H)
-                for keep in KEEPS:
-                    w = int(full.width * keep)
-                    c = full.crop((full.width - w, 0, full.width, full.height))
-                    c = fade_left(c, 0.18 if keep < 1 else 0.04)
-                    name = f'{cone}@{int(keep * 100)}'
-                    items[name] = c
-                    pivots[name] = [0, round(mid_row(c, 0, 0.15), 1)]
-            m = src('mouth')
-            if T['mouth_crop']:
-                m = m.crop((int(m.width * T['mouth_crop']), 0, m.width, m.height))
-            m = fade_left(fit(m, side=PIECE), 0.15)
-            items['mouth'] = m
-            pivots['mouth'] = [round(m.width * 0.05, 1), round(mid_row(m, 0, 0.3), 1)]
-            for n in T['rest']:
-                p = fit(src(n), side=PIECE)
-                items[n] = p
-                pivots[n] = [round(p.width * (0.42 if n.startswith('splash') else 0.5), 1), round(p.height / 2, 1)]
-            place, size = pack(items)
-            atlas = Image.new('RGBA', size, (0, 0, 0, 0))
-            for n, (x, y, w, h) in place.items():
-                atlas.paste(items[n], (x, y))
-            atlas.save(OUT_IMG + f'{take}.{look}.webp', 'WEBP', quality=88, method=6)
-            data[take][look] = {'size': list(size), 'cells': {n: list(v) for n, v in sorted(place.items())},
-                                'pivots': dict(sorted(pivots.items()))}
-            print(take, look, size, os.path.getsize(OUT_IMG + f'{take}.{look}.webp') // 1024, 'KB')
+    for look, job in T['jobs'].items():
+        src = lambda n: Image.open(BJ + f'pieces/{job}/{n}.png').convert('RGBA')  # noqa: E731
+        items, pivots = {}, {}
+        for cone in T['cones']:
+            full = fit(src(cone), h=CONE_H)
+            for keep in KEEPS:
+                w = int(full.width * keep)
+                c = full.crop((full.width - w, 0, full.width, full.height))
+                c = fade_left(c, 0.18 if keep < 1 else 0.04)
+                name = f'{cone}@{int(keep * 100)}'
+                items[name] = c
+                pivots[name] = [0, round(mid_row(c, 0, 0.15), 1)]
+        m = src('mouth')
+        if T['mouth_crop']:
+            m = m.crop((int(m.width * T['mouth_crop']), 0, m.width, m.height))
+        m = fade_left(fit(m, side=PIECE), 0.15)
+        items['mouth'] = m
+        pivots['mouth'] = [round(m.width * 0.05, 1), round(mid_row(m, 0, 0.3), 1)]
+        for n in T['rest']:
+            p = fit(src(n), side=PIECE)
+            items[n] = p
+            pivots[n] = [round(p.width * (0.42 if n.startswith('splash') else 0.5), 1), round(p.height / 2, 1)]
+        place, size = pack(items)
+        atlas = Image.new('RGBA', size, (0, 0, 0, 0))
+        for n, (x, y, w, h) in place.items():
+            atlas.paste(items[n], (x, y))
+        atlas.save(OUT_IMG + f'breath.{look}.webp', 'WEBP', quality=88, method=6)
+        data[look] = {'size': list(size), 'cells': {n: list(v) for n, v in sorted(place.items())},
+                      'pivots': dict(sorted(pivots.items()))}
+        print(look, size, os.path.getsize(OUT_IMG + f'breath.{look}.webp') // 1024, 'KB')
     json.dump(data, open(OUT_JSON + 'breathAtlas.json', 'w'), indent=1)
 
     a = json.load(open(BJ + 'anchors/anchors.json'))

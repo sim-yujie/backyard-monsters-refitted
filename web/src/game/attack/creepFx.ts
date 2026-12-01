@@ -425,9 +425,9 @@ export const FLYER_SHOT_LOOKS: Readonly<Record<FlyerShotKind, FlyerShotLook>> = 
 };
 
 /**
- * Korath's painted Breath of Fire (`breath/breathJet.ts`), on trial behind `?breath=a|b`: a jet that reaches
- * the flyer 120 ms after the swing (the number waits for it) and is gone by 400 ms. Without the switch, or
- * until its art is in, the `breathOfFire` look above (the placeholder ball) is used.
+ * Korath's painted Breath of Fire (`breath/breathJet.ts`, the Cinder-Wedge): a jet that reaches the flyer
+ * 120 ms after the swing (the number waits for it) and is gone by 400 ms. If its art fails to load, the
+ * `breathOfFire` look above (the placeholder ball) is used.
  */
 export const BREATH_JET_LOOK: FlyerShotLook = { form: "jet", lands: 10, lasts: 32, placeholder: "fireball" };
 

@@ -6,27 +6,18 @@ import mouthData from "./korathMouth.json";
 
 /**
  * Korath's Breath of Fire as a painted jet (owner, 1 Dec 2026: a breath jet, not a spat fireball): a heavy cone
- * of molten fire from his mouth to the flyer he swings at, one per swing. Two painted takes are on trial behind
- * the address switch `?breath=a|b` (a = Cinder-Wedge, b = Magma Furnace Torrent); without it the flyer-shot
- * placeholder ball is drawn as before.
+ * of molten fire from his mouth to the flyer he swings at, one per swing. The look is the Cinder-Wedge (owner's
+ * pick on the desk, 1 Dec 2026, over the Magma Furnace Torrent); until its atlas is in, or if it fails to load,
+ * the flyer-shot placeholder ball is drawn.
  *
- * The pieces are colour paintings, one atlas per take and look (`/assets/fx/breath/<take>.<look>.webp`, cut by
+ * The pieces are colour paintings, one atlas per look (`/assets/fx/breath.<look>.webp`, cut by
  * `art-samples/breath-jet/kit/build_atlas.py`), drawn as they are: this code only places, turns, scales and fades
  * them, so they do not go through the Lab effects' tint system. The jet is rooted at Korath's mouth, measured per
  * level, look, heading and attack frame (`korathMouth.json`, art-samples/breath-jet/anchors/mouth-anchors.md),
  * and follows the frame he is drawn on. Drawing only: the hit, its timing and its damage are the engine's.
  */
 
-export type BreathTake = "a" | "b";
 export type BreathLook = "modern" | "classic";
-
-const pageSearch = (): string => (typeof location === "undefined" ? "" : location.search);
-
-/** The painted take the address asks for (`?breath=a` or `?breath=b`), or null for the placeholder. */
-export const breathTake = (search: string = pageSearch()): BreathTake | null => {
-  const value = new URLSearchParams(search).get("breath");
-  return value === "a" || value === "b" ? value : null;
-};
 
 /* ── Timing (ms after the swing) ───────────────────────────────────────── */
 
@@ -41,21 +32,20 @@ const MS_PER_TICK = 1000 / 80;
 export const JET_LANDS_TICKS = Math.round(JET_LANDS_MS / MS_PER_TICK);
 export const JET_LASTS_TICKS = Math.round(JET_DIES_MS / MS_PER_TICK);
 
-/* ── Each take's numbers (neon's rounds b2 and b3, art-samples/breath-jet/neon) ── */
+/* ── The wedge's numbers (neon's rounds b2, b3 and c1, art-samples/breath-jet/neon) ── */
 
 interface Tune {
   /** World px across the cone's far end, by level. */
   readonly far: Readonly<Record<number, number>>;
   /** The far width at a short (caged) span, as a share of `far`. */
   readonly cagedCap: number;
-  /** Cone painting by level (the wedge has a smaller one for level 4). */
+  /** Cone painting by level (a smaller one for level 4). */
   readonly cone: Readonly<Record<number, string>>;
-  readonly billows: Readonly<Record<number, number>>;
   readonly smoke: Readonly<Record<number, number>>;
   readonly smokeSize: number;
   readonly smokeAlpha: number;
   readonly embers: Readonly<Record<number, number>>;
-  readonly splashes: readonly string[];
+  readonly splash: string;
   readonly splashXY: readonly [number, number];
   readonly splashAlpha: number;
   /** World px the burst sits back from the flyer toward Korath. */
@@ -67,44 +57,22 @@ interface Tune {
   readonly squashShort: number;
 }
 
-const TUNES: Readonly<Record<BreathTake, Tune>> = {
-  a: {
-    // neon, in-game footage (neon/c1): thicker, it read as a thin torch beam; thinner again at short spans
-    far: { 4: 32, 5: 46, 6: 62 },
-    cagedCap: 0.7,
-    cone: { 4: "cone4", 5: "cone6", 6: "cone6" },
-    billows: { 4: 0, 5: 0, 6: 0 },
-    smoke: { 4: 0, 5: 2, 6: 3 },
-    smokeSize: 0.62,
-    smokeAlpha: 0.48,
-    embers: { 4: 1, 5: 1, 6: 2 },
-    splashes: ["splash-a"],
-    splashXY: [0.75, 0.75],
-    splashAlpha: 0.72,
-    splashBack: 10,
-    mouthIn: 6,
-    mouthSize: 0.85,
-    squashShort: 1.6,
-  },
-  b: {
-    // neon, in-game footage: a little narrower, and a smaller, fainter burst set further back, so a side-on
-    // defending shot no longer buries Fomor's face
-    far: { 4: 24, 5: 33, 6: 44 },
-    cagedCap: 0.72,
-    cone: { 4: "cone", 5: "cone", 6: "cone" },
-    billows: { 4: 0, 5: 1, 6: 2 },
-    smoke: { 4: 0, 5: 2, 6: 3 },
-    smokeSize: 0.72,
-    smokeAlpha: 0.22,
-    embers: { 4: 1, 5: 2, 6: 2 },
-    splashes: ["splash-a", "splash-b"],
-    splashXY: [0.66, 0.76],
-    splashAlpha: 0.65,
-    splashBack: 20,
-    mouthIn: 2,
-    mouthSize: 1,
-    squashShort: 1.4,
-  },
+const U: Tune = {
+  // neon, in-game footage (neon/c1): thicker, it read as a thin torch beam; thinner again at short spans
+  far: { 4: 32, 5: 46, 6: 62 },
+  cagedCap: 0.7,
+  cone: { 4: "cone4", 5: "cone6", 6: "cone6" },
+  smoke: { 4: 0, 5: 2, 6: 3 },
+  smokeSize: 0.62,
+  smokeAlpha: 0.48,
+  embers: { 4: 1, 5: 1, 6: 2 },
+  splash: "splash-a",
+  splashXY: [0.75, 0.75],
+  splashAlpha: 0.72,
+  splashBack: 10,
+  mouthIn: 6,
+  mouthSize: 0.85,
+  squashShort: 1.6,
 };
 const MOUTH_BY_LEVEL: Readonly<Record<number, number>> = { 4: 0.9, 5: 1, 6: 1.2 };
 const SPLASH_BY_LEVEL: Readonly<Record<number, number>> = { 4: 0.85, 5: 1, 6: 1.18 };
@@ -124,7 +92,7 @@ interface AtlasLook {
   readonly cells: Cells;
   readonly pivots: Cells;
 }
-const ATLAS = atlasData as unknown as Readonly<Record<BreathTake, Readonly<Record<BreathLook, AtlasLook>>>>;
+const ATLAS = atlasData as unknown as Readonly<Record<BreathLook, AtlasLook>>;
 
 /* ── Korath's mouth ─────────────────────────────────────────────────────── */
 
@@ -177,7 +145,6 @@ const noise = (seed: number): number => {
 };
 
 export interface JetMoment {
-  readonly take: BreathTake;
   readonly look: BreathLook;
   readonly level: number;
   readonly mouth: Point;
@@ -191,8 +158,8 @@ export interface JetMoment {
 }
 
 /** The cone crop to draw for a drawn length : far width of `want`, squashed no more than `squash`. */
-export function coneCrop(take: BreathTake, look: BreathLook, base: string, want: number, squash: number): { cell: string; w: number; h: number } {
-  const cells = ATLAS[take][look].cells;
+export function coneCrop(look: BreathLook, base: string, want: number, squash: number): { cell: string; w: number; h: number } {
+  const cells = ATLAS[look].cells;
   const full = cells[`${base}@100`]!;
   const fullW = full[2]!;
   const h = full[3]!;
@@ -213,10 +180,9 @@ export function coneCrop(take: BreathTake, look: BreathLook, base: string, want:
 
 /** Every piece of the jet at `moment`, in draw order. */
 export function jetPieces(moment: JetMoment): JetPiece[] {
-  const { take, look, mouth, ageMs: t, hidden = false, low = false } = moment;
+  const { look, mouth, ageMs: t, hidden = false, low = false } = moment;
   const level = Math.min(6, Math.max(4, Math.round(moment.level)));
-  const U = TUNES[take];
-  const atlas = ATLAS[take][look];
+  const atlas = ATLAS[look];
   const out: JetPiece[] = [];
   if (t < 0 || t > JET_DIES_MS) return out;
   let dx = moment.target.x - mouth.x;
@@ -248,20 +214,9 @@ export function jetPieces(moment: JetMoment): JetPiece[] {
     return c ? Math.max(c[2]!, c[3]!) : 1;
   };
 
-  // billows behind the cone (the torrent)
-  if (!low) {
-    const n = U.billows[level]!;
-    for (let i = 0; i < n; i += 1) {
-      const f = 0.5 + (0.4 * (i + 0.5)) / n;
-      if (f > front) break;
-      const cell = i % 2 === (flick ? 1 : 0) ? "billow-a" : "billow-b";
-      const k = (far * (0.45 + 0.3 * f)) / size(cell);
-      piece(cell, at(span * f, i % 2 === 0 ? 8 : -8), ang, k, k, 0.65 * death);
-    }
-  }
-  // the cone, from the mouth to the front: never squashed more than the take allows
+  // the cone, from the mouth to the front: never squashed more than allowed
   const reach = Math.max(4, span * front);
-  const crop = coneCrop(take, look, `${U.cone[level]}-${flick ? "b" : "a"}`, reach / far, short ? U.squashShort : MAX_SQUASH);
+  const crop = coneCrop(look, `${U.cone[level]}-${flick ? "b" : "a"}`, reach / far, short ? U.squashShort : MAX_SQUASH);
   const coneScaleY = (far / crop.h) * thin * grow;
   piece(crop.cell, mouth, ang, reach / crop.w, coneScaleY, death, { under: hidden });
   if (level >= 6 && look === "modern" && !low) {
@@ -291,7 +246,7 @@ export function jetPieces(moment: JetMoment): JetPiece[] {
   }
   // the burst on the flyer's near side, and the embers flung past it
   if (t >= JET_LANDS_MS - 10) {
-    const cell = U.splashes[flick % U.splashes.length]!;
+    const cell = U.splash;
     const pop = 1.1 - 0.1 * smooth((t - JET_LANDS_MS) / 40);
     const k = (30 * SPLASH_BY_LEVEL[level]! * (short ? 0.75 : 1) * pop) / size(cell);
     const p = at(span - U.splashBack * (short ? 0.6 : 1));
@@ -304,8 +259,7 @@ export function jetPieces(moment: JetMoment): JetPiece[] {
       for (let i = 0; i < U.embers[level]!; i += 1) {
         const ke = ((16 + 4 * i) * EMBER_BY_LEVEL[level]!) / size("embers");
         const side = (6 + 6 * i) * (i % 2 === 0 ? 1 : -1) * (0.6 + fly);
-        const emberAlpha = take === "b" ? 0.75 : 1;
-        piece("embers", at(span + 4 + 26 * fly, side), ang + (i % 2 === 0 ? 0.3 : -0.3), ke * (take === "b" ? 0.7 : 1), ke, emberAlpha * (1 - smooth((t - JET_LANDS_MS - 160) / 160)));
+        piece("embers", at(span + 4 + 26 * fly, side), ang + (i % 2 === 0 ? 0.3 : -0.3), ke, ke, 1 - smooth((t - JET_LANDS_MS - 160) / 160));
       }
     }
   }
@@ -353,10 +307,7 @@ export class BreathJetFx {
   private used = 0;
   private readonly look: BreathLook;
 
-  constructor(
-    private readonly take: BreathTake,
-    private readonly host: BreathHost,
-  ) {
+  constructor(private readonly host: BreathHost) {
     this.look = host.classic ? "classic" : "modern";
     // Load at once, so his first breath is already painted (a load started on the first swing missed it).
     this.load();
@@ -371,7 +322,7 @@ export class BreathJetFx {
   private load(): void {
     if (this.sheet || this.loading) return;
     this.loading = true;
-    Assets.load<Texture>(artUrl(`/assets/fx/breath/${this.take}.${this.look}.webp`)).then(
+    Assets.load<Texture>(artUrl(`/assets/fx/breath.${this.look}.webp`)).then(
       (texture) => {
         this.sheet = texture;
       },
@@ -386,7 +337,7 @@ export class BreathJetFx {
     if (!this.sheet) return null;
     let texture = this.textures.get(cell);
     if (!texture) {
-      const c = ATLAS[this.take][this.look].cells[cell];
+      const c = ATLAS[this.look].cells[cell];
       if (!c) return null;
       texture = new Texture({ source: this.sheet.source, frame: new Rectangle(c[0]!, c[1]!, c[2]!, c[3]!) });
       this.textures.set(cell, texture);
@@ -421,7 +372,6 @@ export class BreathJetFx {
       if (to) jet.lastTarget = to;
       if (!jet.lastMouth) continue;
       const pieces = jetPieces({
-        take: this.take,
         look: this.look,
         level: jet.level,
         mouth: jet.lastMouth,

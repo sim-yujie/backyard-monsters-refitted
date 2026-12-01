@@ -132,6 +132,8 @@ describe("a champion's shot at a flyer", () => {
   it("Korath throws his Breath of Fire at a caged Fomor from his head: no lunge, the number when it lands", async () => {
     const { layer, shots, numbers, play, swingsAt, view } = await fight({ t: 4, l: 6, pl: 3 }, { t: 3, l: 6, pl: 0 });
     play(40, () => swingsAt("G4").length >= 2);
+    // The painted jet's atlas cannot load in a test, so its placeholder ball is what is drawn (`breath/breathJet.ts`).
+    expect((layer as unknown as { breathJet: { failed: boolean } }).breathJet.failed).toBe(true);
     const swings = swingsAt("G4");
     expect(swings.length).toBeGreaterThanOrEqual(1);
     const swing = swings[0]!;
