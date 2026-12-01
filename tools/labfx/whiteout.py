@@ -14,7 +14,7 @@ import sys
 from PIL import Image, ImageChops
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from panels import RAW, load, window  # noqa: E402
+from panels import RAW, load, start, window  # noqa: E402
 
 
 def white(im):
@@ -29,7 +29,7 @@ def share(mask):
 
 
 def frames(run, d, w, h, x, y):
-    cmd = ["ffmpeg", "-loglevel", "error", "-ss", f"{d['filmStart'] / 1000:.2f}", "-t", "5", "-i",
+    cmd = ["ffmpeg", "-loglevel", "error", "-ss", f"{start(run, d):.3f}", "-t", "5", "-i",
            os.path.join(RAW, run + ".webm"), "-vf", f"crop={w}:{h}:{x}:{y},fps=12", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
     raw = subprocess.run(cmd, capture_output=True, check=True).stdout
     n = w * h * 3

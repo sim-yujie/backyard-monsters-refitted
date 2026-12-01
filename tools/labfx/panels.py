@@ -34,6 +34,27 @@ def load(run):
     return json.load(open(path))
 
 
+def start(run, d):
+    """Seconds into the run's video where its fling happened: the first frame showing film.mjs's magenta
+    sync mark (top-left corner), so separate fights line up to the frame. Runs filmed before the mark
+    fall back to the wall-clock guess `filmStart`, which can be a second out."""
+    guess = d["filmStart"] / 1000
+    if not d.get("sync"):
+        return guess
+    ss = max(0.0, guess - 6)
+    cmd = ["ffmpeg", "-loglevel", "error", "-ss", f"{ss:.2f}", "-t", "10", "-i", os.path.join(RAW, run + ".webm"),
+           "-vf", "crop=8:8:3:3,fps=50", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
+    raw = subprocess.run(cmd, capture_output=True, check=True).stdout
+    n = 8 * 8 * 3
+    for i in range(len(raw) // n):
+        px = raw[i * n : (i + 1) * n]
+        r, g, b = (sum(px[c::3]) / 64 for c in range(3))
+        if r > 200 and g < 90 and b > 200:
+            return ss + i / 50
+    print(f"warning: no sync mark in {run}; using its wall-clock start", file=sys.stderr)
+    return guess
+
+
 def window(datas, box):
     zoom = datas[0].get("zoomSet") or float(datas[0].get("zoom", 200))
     w, h = box or ((640, 400) if zoom < 150 else (480, 300))
@@ -62,7 +83,7 @@ def panels(out, title, pairs, secs, box, full):
     ph = round(pw * h / w)
     args = ["ffmpeg", "-y", "-loglevel", "error"]
     for (run, _), d in zip(pairs, datas):
-        args += ["-ss", f"{d['filmStart'] / 1000:.2f}", "-t", str(secs), "-i", os.path.join(RAW, run + ".webm")]
+        args += ["-ss", f"{start(run, d):.3f}", "-t", str(secs), "-i", os.path.join(RAW, run + ".webm")]
     parts = []
     for i, (_, label) in enumerate(pairs):
         parts.append(

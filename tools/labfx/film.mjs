@@ -5,8 +5,9 @@
 //                 [--labfx off|b] [--zoom 200] [--quality full|low] [--secs 6] [--video 1] [--map 858,345]
 //
 // Set the rank first: setrank.sh <monster> <rank> [count]. Writes into $LABFX_SHOTS/raw/: <out>.webm (the
-// whole page, from login), <out>.json (the fight's start in the video, the camera's zoom, the monsters'
-// screen points every 350 ms, what the Lab effects drew, frame times) and <out>-N.png stills.
+// whole page, from login, with a magenta sync mark in its top-left corner for half a second from the
+// fling), <out>.json (the camera's zoom, the monsters' screen points every 350 ms, what the Lab effects
+// drew, frame times) and <out>-N.png stills.
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
@@ -109,9 +110,16 @@ try {
     requestAnimationFrame(tick);
   });
   const [ax, ay] = arg.at.split(",").map(Number);
+  // The sync mark: a magenta square in the top-left corner (under the HUD bar, outside every crop) for
+  // the half second from the fling, so panels.py lines separate fights up on the drop to the frame.
   await page.evaluate(([id, count, x, y]) => {
+    const mark = document.createElement("div");
+    mark.style.cssText = "position:fixed;left:0;top:0;width:14px;height:14px;background:#ff00ff;z-index:2147483647;pointer-events:none";
+    document.body.appendChild(mark);
     window.__attackBattle.fling({ [id]: count }, { at: { x, y } });
+    setTimeout(() => mark.remove(), 500);
   }, [arg.monster, Number(arg.count), ax, ay]);
+  result.sync = true;
   // Bring the fight to the middle of the free screen (left of the army panel).
   await page.waitForTimeout(250);
   const mid = await page.evaluate((want) => {

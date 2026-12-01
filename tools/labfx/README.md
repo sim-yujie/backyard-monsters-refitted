@@ -120,6 +120,7 @@ python3 -I whiteout.py today-crowd-r3 new-crowd-r3
 ```
 
 Real fights vary from run to run. The panels are separate fights, synced at the drop: say so in the clip's title.
+The sync is exact to the frame: `film.mjs` shows a magenta mark in the page's top-left corner for half a second from the fling, and `panels.py` starts each panel on the first frame that shows it. Runs filmed before 1 Dec have no mark; they fall back to a wall-clock guess that can be a second out, so film them again.
 
 ## Cutting a sheet
 

@@ -100,8 +100,35 @@ Read the monsters each frame in `update(tick)` with `host.creeps()`:
 ### Shared pieces (section 2 below)
 
 - Each ability has its own sheet, so a shared painting is cut into each sheet that uses it.
-- Paint it once into `art-samples/labfx/b/shared/<name>/`, where its `sheet.png` is kept in git. Point each ability's `cut.json` at it (`"job": "../shared/<name>"`); it costs no extra sol calls.
-- Batches run in parallel, so agree with the lead on which batch paints which shared piece first.
+- **The five shared pieces in section 2 are painted** (1 Dec 2026, sol, 4 takes each, neon's pick). Do not paint them again.
+  - Each painting is `art-samples/labfx/b/shared/<name>/sheet.png`, kept in git with its `prompt.txt`.
+  - Each painting is a 2 x 2 grid of takes: index 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right.
+
+| Shared piece | Folder | Pick (`index`) | A second variant, if wanted |
+|---|---|---|---|
+| Kinetic dart / needle | `shared/shared-needle` | 0 (a) | none |
+| Torn shock-arc | `shared/shared-shock-arc` | 0 (a) | 2 (c): an echo wave, 50 px and up |
+| Ground fissure | `shared/shared-fissure` | 1 (b) | 0 (a): a crack with no direction |
+| Impact starburst | `shared/shared-star` | 0 (a) | 2 (c): grittier, for multi-hits |
+| Splat ring | `shared/shared-splat-ring` | 0 (a) | 3 (d): a bigger double pulse |
+
+- **The cell to add** to an ability's `art-samples/labfx/b/<id>/cut.json` (rename `name` to what the ability's pieces call it):
+
+```json
+{"name": "needle", "job": "../shared/shared-needle", "grid": [2, 2], "index": 0, "kind": "light", "gamma": 0.6}
+```
+
+- **neon's cutting notes:**
+  - Pivot the needle on its tail's middle, and the fissure on its left (unbranched) root, so radial cracks fork outward.
+  - The star and the ring carry a few stray specks at their edge, which makes their size read slightly small. Size them by `reach` (printed by `build_sheet.py`), not by the cell.
+- **The sol runner,** for an ability's own pieces. Run it from the worktree root; run several jobs at once for several takes:
+
+```bash
+tools/labfx/sol.sh art-samples/labfx/b/<id>/<job> art-samples/labfx/b/style-ref.png server/public/assets/monsters/<id>-portrait.jpg
+```
+
+  - The job folder holds your `prompt.txt` (template in `docs/labfx-style-b.md`). sol writes `sheet.png` beside it, which is not kept in git; the prompt is.
+  - Then cut the sheet: `python3 -I tools/labfx/build_sheet.py art-samples/labfx/b/<id>/cut.json --preview /tmp/<id>.png`.
 
 ### Colour clashes to watch
 
