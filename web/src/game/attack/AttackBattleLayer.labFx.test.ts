@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { Container, Texture, TextureSource } from "pixi.js";
+import { Container, Sprite, Texture, TextureSource } from "pixi.js";
 import type { BaseLoadResponse } from "@/api/types";
 import { TICKS_PER_SECOND, type BattleVisualEvent, type MonsterRanks } from "@/game/combat/rules";
 import { readYard } from "@/game/yard/yardModel";
@@ -9,6 +9,8 @@ import type { AttackTarget } from "./attackTarget";
 import { MONSTER_SPRITES } from "./monsterSpriteData";
 import { sheetUrl } from "./monsterSprites";
 import { FLASH_UNIT_GAP_MS, type LabFxTakeId } from "./labFx/kit";
+import { LAB_FX_ABILITIES } from "./labFx/abilities";
+import { LOW_ABILITY_BITS, MAX_ABILITY_BITS } from "./abilityBits";
 import { BANDITO_B, whirlPieces } from "./labFx/abilities/C7";
 
 /**
@@ -88,7 +90,11 @@ interface Scene {
   readonly bunkers?: Record<number, Record<string, number>>;
 }
 
-const setUp = (scene: Scene, labFx: LabFxTakeId | null, more: { classic?: boolean; low?: boolean } = {}) => {
+const setUp = (
+  scene: Scene,
+  labFx: LabFxTakeId | null,
+  more: { classic?: boolean; low?: boolean; sheet?: (url: string) => Promise<Texture>; depth?: Container } = {},
+) => {
   const session = new AttackSession({ target: targetOf(scene.monsters, scene.ranks), seed: 1 });
   const response = {
     ...yardOf(scene.buildings),
@@ -103,7 +109,7 @@ const setUp = (scene: Scene, labFx: LabFxTakeId | null, more: { classic?: boolea
   const layer = new AttackBattleLayer({
     session,
     yard: readYard(response),
-    host: hostOf(flashes),
+    host: more.depth ? { ...hostOf(flashes), depthSortedLayer: () => more.depth! } : hostOf(flashes),
     overlay,
     reducedMotion: false,
     textures: new MonsterSheetTextures(blankSheet),
@@ -112,10 +118,10 @@ const setUp = (scene: Scene, labFx: LabFxTakeId | null, more: { classic?: boolea
     classic: more.classic ?? false,
     effectsQuality: more.low ? "low" : "full",
     labFx,
-    labFxSheet: labSheet,
+    labFxSheet: more.sheet ?? labSheet,
   });
   session.appendFling(scene.fling);
-  return { session, layer, flashes, tickWall: (ms: number) => (wall += ms) };
+  return { session, layer, overlay, flashes, tickWall: (ms: number) => (wall += ms) };
 };
 
 /** One frame of one battle tick, the wall clock at 1x; that tick's events. */
@@ -354,4 +360,67 @@ describe("the Lab effects pilot over a real battle (?labfx=)", () => {
     run(on, 10);
     expect(on.session.battle()!.state()).toEqual(off.session.battle()!.state());
   });
+});
+
+describe("every kept take-B ability at once (labfx-join, 1 Dec 2026)", () => {
+  /** The owner's picks: 11 batch abilities plus the pilot's Fink and Bandito. */
+  const KEPT = LAB_FX_ABILITIES.filter((entry) => entry.kit("b")).map((entry) => entry.id);
+
+  /** Lab-effect sprites on screen: those cut from the lab sheets' own source, wherever they are laid. */
+  const shownFrom = (source: TextureSource, roots: readonly Container[]): number => {
+    let shown = 0;
+    const walk = (node: Container, visible: boolean): void => {
+      const on = visible && node.visible && node.alpha > 0;
+      if (on && node instanceof Sprite && node.texture.source === source) shown += 1;
+      for (const child of node.children) walk(child, on);
+    };
+    for (const root of roots) walk(root, true);
+    return shown;
+  };
+
+  it.each([
+    ["full effects, Modern", false, false],
+    ["low effects, Modern", true, false],
+    ["full effects, Classic", false, true],
+  ] as const)("never shows more lab pieces than the cap: %s", async (_name, low, classic) => {
+    expect(KEPT).toHaveLength(13);
+    const army = Object.fromEntries(KEPT.map((id) => [id, 6]));
+    const ranks = Object.fromEntries(KEPT.map((id) => [id, 3]));
+    const walls = Array.from({ length: 8 }, (_, k): BuildingRow => ({ id: 40 + k, t: 17, l: 1, X: 60 + k * 10, Y: 60 }));
+    // More harvesters round about, so the fight lasts.
+    const more = Array.from({ length: 24 }, (_, k): BuildingRow => block(60 + k, Math.round(Math.cos(k / 3.8) * (90 + k * 6)), Math.round(Math.sin(k / 3.8) * (90 + k * 6))));
+    const source = new TextureSource({ width: 2304, height: 2304 });
+    const depth = new Container();
+    depth.sortableChildren = true;
+    const setup = setUp(
+      {
+        buildings: [...BLOCK, ...walls, ...more, { id: 20, t: 22, l: 1, X: 120, Y: -120 }, { id: 21, t: 22, l: 1, X: -120, Y: 120 }],
+        monsters: army,
+        ranks,
+        fling: { x: 30, y: 30, monsters: army },
+        bunkers: { 20: { C1: 20 }, 21: { C1: 20 } },
+      },
+      "b",
+      { low, classic, depth, sheet: () => Promise.resolve(new Texture({ source })) },
+    );
+    await settled();
+    const cap = low ? LOW_ABILITY_BITS : MAX_ABILITY_BITS;
+    let most = 0;
+    let mostAlive = 0;
+    const moves = new Set<string>();
+    for (let step = 0; step < TICKS_PER_SECOND * 12 && !setup.session.ended; step += 1) {
+      frame(setup);
+      most = Math.max(most, shownFrom(source, [setup.overlay, depth]));
+      mostAlive = Math.max(mostAlive, setup.layer.labEffects!.pieceCount);
+      for (const entry of setup.layer.labEffects!.drawn) moves.add(entry.move);
+    }
+    // Many abilities drew in the one fight, not one alone.
+    expect(moves.size, `${low ? "low" : "full"} ${classic ? "Classic" : "Modern"}`).toBeGreaterThanOrEqual(8);
+    expect(most).toBeGreaterThan(0);
+    expect(most).toBeLessThanOrEqual(cap);
+    // The crowd really leans on the budget, so the cap is what holds it.
+    expect(mostAlive).toBeGreaterThan(cap / 2);
+    expect(mostAlive).toBeLessThanOrEqual(cap);
+    setup.layer.destroy();
+  }, 30_000);
 });
