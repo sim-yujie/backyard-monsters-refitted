@@ -9,7 +9,7 @@ import { FirstSeen, zoomOf, Recent, Throttle, momentLength, planBurst, playBurst
  * (`specialMoves.ts` `SWARM_SIZE`, `swarmSpeedShare`) and sends nothing for
  * it, only the snapshot's `swarming`. Drawn: when a Pokey's swarm starts, a
  * snap of quills round it (a star burst and quill swipes); while it lasts, a
- * quiet speed cue now and then (level 2 a rush chevron, level 3 a quill
+ * quiet speed cue now and then, trailing behind it (level 2 a rush chevron, level 3 a quill
  * dart too), staggered by Pokey. A swarm is five or more Pokeys on one
  * target, so the cues are held per target: the first two Pokeys to join
  * show their full snap, the next ones only its low set, and the lasting cue
@@ -29,6 +29,12 @@ export type SwarmKit = BurstKit;
  * neon's round on the footage: a deeper raspberry over a near-black ink (clear
  * of Fink's pink), a short sharp snap, one swipe in a crowd, the cues a
  * little on along the swing.
+ * Fix round (labfx-b2-r2): the cues were small at 100% zoom; every piece now
+ * has an on-screen floor (the snap's star 56 px, its swipes 58, the rush
+ * chevron 46 and quill dart 44, each ink copy by the same share), 200% as
+ * before; and the lasting cues trail just behind the Pokey, low on its body,
+ * since on along its swing they sat under the damage numbers its target
+ * throws up.
  */
 export const POKEY_B: SwarmKit = {
   sheet: {
@@ -39,16 +45,16 @@ export const POKEY_B: SwarmKit = {
   },
   pieces: [
     // The swarm snaps on: a star burst over the hit sparks and two quill swipes whipping round it (one in a crowd).
-    { moment: "snap", cell: "star", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: false, place: "up", size: [34, 40], floor: 56, squash: 1.1, z: 24, jitter: 40, delay: 0, life: 190, hold: 0.45 },
-    { moment: "snap", cell: "star", light: true, tint: "accent", blend: "normal", alpha: 1, from: 1, low: false, place: "up", size: [28, 34], floor: 48, z: 24, jitter: 40, delay: 0, life: 190, hold: 0.45 },
-    { moment: "snap", cell: "quill", look: "modern", light: true, tint: "main", alpha: 0.35, crowd: 2, thin: 0.3, from: 1, low: false, place: "flat", copies: 2, size: [36, 42], floor: 52, delay: 20, life: 170, hold: 0.4, spin: 160 },
-    { moment: "snap", cell: "quill", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: true, place: "flat", copies: 2, size: [42, 48], floor: 58, delay: 20, life: 190, hold: 0.5, spin: 160 },
-    { moment: "snap", cell: "quill", light: true, tint: "core", blend: "normal", alpha: 1, from: 1, low: true, place: "flat", copies: 2, size: [36, 42], floor: 52, delay: 20, life: 190, hold: 0.5, spin: 160 },
-    // While it lasts: a speed cue a little on along its swing (level 2 a chevron, level 3 a quill dart too).
-    { moment: "rush", cell: "chevron", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 2, low: true, place: "up", face: true, forward: 10, size: [30, 33], floor: 42, squash: 1.12, z: 16, delay: 0, life: 200, hold: 0.45 },
-    { moment: "rush", cell: "chevron", light: true, tint: "core", blend: "normal", alpha: 0.95, from: 2, low: true, place: "up", face: true, forward: 10, size: [24, 28], floor: 36, z: 16, delay: 0, life: 200, hold: 0.45 },
-    { moment: "rush", cell: "needle", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 3, low: false, place: "up", face: true, forward: 10, aim: 18, size: [34, 40], squash: 1.12, z: 24, delay: 50, life: 200, hold: 0.4 },
-    { moment: "rush", cell: "needle", light: true, tint: "accent", blend: "normal", alpha: 0.95, from: 3, low: false, place: "up", face: true, forward: 10, aim: 18, size: [28, 34], z: 24, delay: 50, life: 200, hold: 0.4 },
+    { moment: "snap", cell: "star", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: false, place: "up", size: [34, 40], floor: 64, squash: 1.1, z: 24, jitter: 40, delay: 0, life: 190, hold: 0.45 },
+    { moment: "snap", cell: "star", light: true, tint: "accent", blend: "normal", alpha: 1, from: 1, low: false, place: "up", size: [28, 34], floor: 56, z: 24, jitter: 40, delay: 0, life: 190, hold: 0.45 },
+    { moment: "snap", cell: "quill", look: "modern", light: true, tint: "main", alpha: 0.35, crowd: 2, thin: 0.3, from: 1, low: false, place: "flat", copies: 2, size: [36, 42], floor: 58, delay: 20, life: 170, hold: 0.4, spin: 160 },
+    { moment: "snap", cell: "quill", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: true, place: "flat", copies: 2, size: [42, 48], floor: 66, delay: 20, life: 190, hold: 0.5, spin: 160 },
+    { moment: "snap", cell: "quill", light: true, tint: "core", blend: "normal", alpha: 1, from: 1, low: true, place: "flat", copies: 2, size: [36, 42], floor: 58, delay: 20, life: 190, hold: 0.5, spin: 160 },
+    // While it lasts: a speed cue trailing just behind it, low on its body (level 2 a chevron, level 3 a quill dart too).
+    { moment: "rush", cell: "chevron", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 2, low: true, place: "up", face: true, forward: -14, size: [30, 33], floor: 54, squash: 1.12, z: 6, delay: 0, life: 200, hold: 0.45 },
+    { moment: "rush", cell: "chevron", light: true, tint: "core", blend: "normal", alpha: 0.95, from: 2, low: true, place: "up", face: true, forward: -14, size: [24, 28], floor: 46, z: 6, delay: 0, life: 200, hold: 0.45 },
+    { moment: "rush", cell: "needle", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 3, low: false, place: "up", face: true, forward: -6, aim: 18, size: [34, 40], floor: 52, squash: 1.12, z: 10, delay: 50, life: 200, hold: 0.4 },
+    { moment: "rush", cell: "needle", light: true, tint: "accent", blend: "normal", alpha: 0.95, from: 3, low: false, place: "up", face: true, forward: -6, aim: 18, size: [28, 34], floor: 44, z: 10, delay: 50, life: 200, hold: 0.4 },
   ],
   modern: { main: [0xffd6e0, 0xc9184a], core: [0xffd6e0, 0xf27a9c], ink: [0x380518, 0x5c0a26], accent: [0xc9184a, 0xa3123b], hit: 0xc9184a },
   classic: { main: [0xe8c4d4, 0xa8395e], core: [0xecc8d6, 0xd08aa4], ink: [0x3a0d1f, 0x5c1b36], accent: [0xb83a62, 0x9a2c50], hit: 0xb83a62 },

@@ -76,3 +76,16 @@ describe("thirty Pokeys on a few targets", () => {
     expect(fake.emitted).toEqual([]);
   });
 });
+
+describe("the swarm's cues keep their size on screen at 100% zoom", () => {
+  const smallest = (moment: string, rank: number, zoom: number) => {
+    const specs = planBurst(POKEY_B, { moment, rank, classic: false, low: false, seed: 5, facing: 0.3, zoom });
+    return Math.min(...[...specs.up, ...specs.flat].filter((spec) => !spec.add).map((spec) => spec.size1 ?? 0));
+  };
+  it("every snap and rush piece at least 44 px at 100%, and 200% as without a floor", () => {
+    expect(smallest("snap", 1, 1)).toBeGreaterThanOrEqual(44);
+    expect(smallest("rush", 2, 1)).toBeGreaterThanOrEqual(44);
+    expect(smallest("rush", 3, 1)).toBeGreaterThanOrEqual(44);
+    for (const moment of ["snap", "rush"]) expect(smallest(moment, 3, 2)).toBe(smallest(moment, 3, 1000));
+  });
+});
