@@ -88,9 +88,9 @@ TUNE = {
                   smoke={4: 0, 5: 2, 6: 3}, smoke_k=0.62, smoke_a=0.48, embers={4: 1, 5: 1, 6: 2},
                   splash_xy=(1.0, 1.0), splash_back=10, splash_flash=0.45, mouth_crop=0.18, mouth_in=6, mouth_k=0.85,
                   squash_short=1.6, core_add={6: 0.25}),
-    'torrent': dict(far={4: 26, 5: 38, 6: 52}, caged_cap=0.80, billows={4: 0, 5: 1, 6: 2}, billow_behind=True,
+    'torrent': dict(far={4: 26, 5: 38, 6: 52}, caged_cap=0.72, splash_a=0.88, billows={4: 0, 5: 1, 6: 2}, billow_behind=True,
                     smoke={4: 0, 5: 2, 6: 3}, smoke_k=0.72, smoke_a=0.50, embers={4: 1, 5: 2, 6: 2},
-                    splash_xy=(0.9, 1.35), splash_back=12, splash_flash=0.45, mouth_crop=0.0, mouth_in=2, mouth_k=1.0,
+                    splash_xy=(0.82, 0.98), splash_back=12, splash_flash=0.45, mouth_crop=0.0, mouth_in=2, mouth_k=1.0,
                     squash_short=1.4, core_add={6: 0.25}),
 }
 TUNE['lava'] = dict(TUNE['torrent'])
@@ -208,7 +208,7 @@ def jet(cv, take, look, M, T, scale, level, t_ms=None, frame=0, behind=None):
                 size = 30 * EXTRA[level]['splash'] * (0.75 if caged else 1.0)
                 pop = 1.1 - 0.1 * smooth((t - LANDS) / 40)
                 k = size * pop / max(sp_.size) * scale
-                sop = smooth((t - LANDS + 10) / 25) * (1 - smooth((t - HOLD_TO) / 100))
+                sop = U.get('splash_a', 1.0) * smooth((t - LANDS + 10) / 25) * (1 - smooth((t - HOLD_TO) / 100))
                 kx, ky = U['splash_xy']
                 P = at(L - U['splash_back'] * (0.6 if caged else 1.0))
                 put(cv, sp_, (sp_.width * 0.42, sp_.height / 2), P, ang, k * kx, k * ky, sop)
