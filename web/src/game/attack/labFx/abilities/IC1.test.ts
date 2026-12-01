@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SPURTZ_ID, TICKS_PER_SECOND, spurtzFury, spurtzFuryMost } from "@/game/combat/rules";
-import { FURY_PEAK_SECONDS, FURY_STEPS, RAGE_MOST, SPURTZ_B, playSpurtz } from "./IC1";
+import { FURY_PEAK_SECONDS, FURY_STEPS, RAGE_MOST, SPURTZ_B, STACK_ACROSS, STACK_UP, STEP_MOST, STEP_WINDOW, playSpurtz } from "./IC1";
+import { momentLength } from "./lastingKit";
 import { planBurst } from "./lastingKit";
 import { fakeContext } from "./lastingKit.testing";
 
@@ -56,6 +57,36 @@ describe("in a fight", () => {
       expect(fake.drawn.length).toBe(FURY_STEPS[rank - 1]!.length);
       expect(fake.drawn.at(-1)!.placed).toBe(1);
     }
+  });
+
+  it("thirty level 3 Spurtz flung together: at most 6 step bursts start in any 0.6 s, the rest skip that step", () => {
+    const fake = fakeContext();
+    const player = playSpurtz(SPURTZ_B, fake.context);
+    // Flung on one spot, as a crowd is: a step's bursts would stack into one flame tower.
+    for (let id = 1; id <= 30; id += 1) fake.creeps.set(id, { monsterId: SPURTZ_ID, rank: 3, at: { x: (id % 5) * 6, y: 0 }, snapshot: {} });
+    for (let tick = 0; tick < 21 * TICKS_PER_SECOND; tick += 1) player.update!(tick);
+    const ticks = fake.drawn.map((one) => one.tick!).filter((tick) => tick !== undefined);
+    expect(ticks.length).toBeGreaterThan(0);
+    expect(ticks.length).toBeLessThan(30 * 3);
+    for (const start of ticks) expect(ticks.filter((tick) => tick >= start && tick < start + STEP_WINDOW).length).toBeLessThanOrEqual(STEP_MOST);
+  });
+
+  it("a crest never shows over or beside another still showing (no flame towers), a crowd spread out still shows several", () => {
+    const fake = fakeContext();
+    const player = playSpurtz(SPURTZ_B, fake.context);
+    // A crowd round one spot, some a little above others, plus a few well apart.
+    for (let id = 1; id <= 30; id += 1) fake.creeps.set(id, { monsterId: SPURTZ_ID, rank: 3, at: id <= 24 ? { x: (id % 4) * 12, y: (id % 6) * 14 } : { x: 300 + id * 80, y: 0 }, snapshot: {} });
+    for (let tick = 0; tick < 21 * TICKS_PER_SECOND; tick += 1) player.update!(tick);
+    const length = momentLength(SPURTZ_B, "step");
+    const shown = fake.drawn.filter((one) => one.tick !== undefined);
+    for (const one of shown)
+      for (const other of shown) {
+        if (other === one || other.tick! < one.tick! || other.tick! >= one.tick! + length) continue;
+        const apart = Math.abs(other.at!.x - one.at!.x) >= STACK_ACROSS || Math.abs(other.at!.y - one.at!.y) >= STACK_UP;
+        expect(apart).toBe(true);
+      }
+    // The spread-out ones still climb at every step.
+    expect(shown.filter((one) => one.at!.x >= 300).length).toBeGreaterThanOrEqual(12);
   });
 
   it("thirty level 3 Spurtz: at most 6 rage sparks showing at once", () => {

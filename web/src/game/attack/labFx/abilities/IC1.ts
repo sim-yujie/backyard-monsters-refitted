@@ -14,7 +14,11 @@ import { FirstSeen, zoomOf, Recent, Throttle, momentLength, planBurst, playBurst
  * on the ground at the peak and, from 12 s on, one small rage spark now and
  * then (every 1.4-2 s, at most 6 across the screen). A crowd of Spurtz flung
  * together climbs together: their bursts are staggered by monster and give
- * way to each other. Today drew nothing for it.
+ * way to each other, at most 6 step bursts starting in any 0.6 s across the
+ * screen and never one crest over or beside another still showing (a crest
+ * stands tall, so one a little above another stacks into a tower too); the
+ * rest of the crowd skips that step, so twenty crests never stack into one
+ * flame tower. Today drew nothing for it.
  */
 
 export type FuryKit = BurstKit;
@@ -67,6 +71,15 @@ const RAGE_SPREAD = Math.round(0.6 * TPS);
 export const RAGE_MOST = 6;
 /** A step's burst is staggered by monster across this many ticks, so a crowd flung together never fires on one beat. */
 const STEP_SPREAD = Math.round(0.6 * TPS);
+/** Step bursts starting in any `STEP_WINDOW` across the whole screen; a Spurtz over it skips that step. */
+export const STEP_MOST = 6;
+export const STEP_WINDOW = Math.round(0.6 * TPS);
+/**
+ * A crest still showing this close (world px across, and up or down: it
+ * stands tall) makes a Spurtz skip its step, so crests never stack.
+ */
+export const STACK_ACROSS = 56;
+export const STACK_UP = 100;
 
 /** Spurtz's fury in one fight. */
 export const playSpurtz = (kit: FuryKit, context: LabFxContext): LabFxPlayer => {
@@ -74,6 +87,14 @@ export const playSpurtz = (kit: FuryKit, context: LabFxContext): LabFxPlayer => 
   const spurtz = new Map<number, { born: number; shown: number; rank: number }>();
   const rage = new Throttle(RAGE_GAP);
   const recentSteps = new Recent();
+  /** Step bursts started lately, each kept for `STEP_WINDOW`: the screen-wide cap. */
+  const startedSteps = new Recent();
+  /** Crests showing now, where they stand (their monster's feet when thrown). */
+  let crests: { x: number; y: number; until: number }[] = [];
+  const stacks = (at: Point, tick: number): boolean => {
+    crests = crests.filter((one) => one.until > tick);
+    return crests.some((one) => Math.abs(one.x - at.x) < STACK_ACROSS && Math.abs(one.y - at.y) < STACK_UP);
+  };
   const recentRage = new Recent();
   const stepLength = momentLength(kit, "step");
   const rageLength = momentLength(kit, "rage");
@@ -101,6 +122,10 @@ export const playSpurtz = (kit: FuryKit, context: LabFxContext): LabFxPlayer => 
           const peak = one.shown === steps.length - 1;
           one.shown += 1;
           const crowd = recentSteps.near(creep.at, tick, 70);
+          // A crowd: past the caps it skips this step (never shown later as a train).
+          if (startedSteps.count(tick) >= STEP_MOST || stacks(creep.at, tick)) continue;
+          startedSteps.add(creep.at, tick + STEP_WINDOW);
+          crests.push({ x: creep.at.x, y: creep.at.y, until: tick + stepLength });
           recentSteps.add(creep.at, tick + stepLength);
           const seed = tick * 31 + creep.id;
           let pieces = 0;
@@ -131,6 +156,8 @@ export const playSpurtz = (kit: FuryKit, context: LabFxContext): LabFxPlayer => 
       spurtz.clear();
       rage.clear();
       recentSteps.clear();
+      startedSteps.clear();
+      crests = [];
       recentRage.clear();
     },
   };
