@@ -3,6 +3,7 @@ import type {
 import { creepSkin } from "./monsterSkins";
 import { FrostAreaFx, auraEllipse } from "./frostAuraFx";
 import { FrostBakeFx, type FrostBakeHost, KRAMPUS_ABILITY_SET, KRAMPUS_AURA_SET } from "./frostBake/frostBakeFx";
+import { IceShardFx, pageShardTake } from "./iceShard/iceShardFx";
 import { KORATH_ID, KRAMPUS_ID, QUAKE_STRIKE_FRAME, championPower, krampusAuraRadius } from "@/game/combat/rules/champions";
 import {
   ColorMatrixFilter,
@@ -1052,6 +1053,8 @@ export class AttackBattleLayer {
   private readonly fx: CreepFx;
   /** Krampus's Ice Shards and Blizzard Stomp, neon's design ({@link FrostBakeFx}). */
   private frostBake: FrostBakeFx | null = null;
+  /** Krampus's painted Ice Shards take, under `?shard=a|b` (`iceShard/iceShardFx.ts`); null draws today's. */
+  private iceShard: IceShardFx | null = null;
   /** Krampus's Frost aura, the mist (owner's pick, 28 Nov 2026; {@link FrostBakeFx}). */
   private frostAura: FrostBakeFx | null = null;
   /** Loot orbs and loot numbers (`ParticleLoot`, `ParticleText`). */
@@ -1234,6 +1237,18 @@ export class AttackBattleLayer {
       low: this.effectsLow || this.juice === "reduced",
     };
     this.frostBake = new FrostBakeFx(KRAMPUS_ABILITY_SET, frostHost);
+    const shardTake = pageShardTake();
+    if (shardTake) {
+      this.iceShard = new IceShardFx(shardTake, {
+        air: () => this.airLayer(),
+        target: (id) => {
+          const view = this.views.get(id);
+          return view ? { x: view.lastX, y: view.lastY - aimLift(view.snapshot ?? undefined) } : null;
+        },
+        classic: this.classic,
+        low: this.effectsLow || this.juice === "reduced",
+      });
+    }
     this.frostAura = new FrostBakeFx(KRAMPUS_AURA_SET, frostHost);
 
     // The building side (issues #64, #66, #67). The towers draw into the same
@@ -1429,6 +1444,7 @@ export class AttackBattleLayer {
       }
       this.frostBake.update(shown);
     }
+    this.iceShard?.update(shown);
     this.frostAura?.update(shown);
     this.drawTaunts(marks?.taunted ?? [], shown);
     this.drawTowerMarks(marks?.stunned ?? [], marks?.marked ?? [], shown);
@@ -1507,6 +1523,7 @@ export class AttackBattleLayer {
     this.felled.clear();
     this.ledger.clear();
     this.flyerShots.length = 0;
+    this.iceShard?.clear();
     this.heldBuildingHp.clear();
     this.lastJump.clear();
     this.towerFx.standDown();
@@ -1583,6 +1600,7 @@ export class AttackBattleLayer {
     this.died.clear();
     this.ledger.clear();
     this.flyerShots.length = 0;
+    this.iceShard?.clear();
     this.heldBuildingHp.clear();
     this.lastJump.clear();
     this.fx.dropProjectiles();
@@ -1813,6 +1831,7 @@ export class AttackBattleLayer {
     this.scorches.length = 0;
     this.blastFx.destroy();
     this.frostBake?.destroy();
+    this.iceShard?.destroy();
     this.frostAura?.destroy();
     this.raiseFx.destroy();
     for (const filter of this.zombieFilters.values()) filter.destroy();
@@ -1820,6 +1839,7 @@ export class AttackBattleLayer {
     this.risen.clear();
     this.ledger.clear();
     this.flyerShots.length = 0;
+    this.iceShard?.clear();
     this.heldBuildingHp.clear();
     this.lastJump.clear();
     this.fx.destroy();
@@ -2935,7 +2955,8 @@ export class AttackBattleLayer {
     view: CreepView,
     target: Point,
   ): void {
-    const look = FLYER_SHOT_LOOKS[kind];
+    // A painted Ice Shards take (`?shard=`), unless its art failed to load (then today's shard's timing).
+    const look = kind === "iceShards" && this.iceShard && !this.iceShard.failed ? this.iceShard.shotLook : FLYER_SHOT_LOOKS[kind];
     if (event.amount > 0) {
       const key = this.nextFlyerShotKey;
       this.nextFlyerShotKey -= 1;
@@ -2970,6 +2991,19 @@ export class AttackBattleLayer {
    * while its art is not in, CreepFx draws `cue.look.placeholder`.
    */
   private paintFlyerShot(cue: FlyerShotCue): void {
+    if (cue.kind === "iceShards" && this.iceShard?.ready) {
+      // The painted take draws the shot; neon's chill crystals still land on the flyer with it.
+      this.iceShard.shoot(cue.tick, cue.from, cue.targetId, cue.level, cue.to);
+      if (this.frostBake?.ready) {
+        this.frostBake.shard(cue.tick, cue.casterId, cue.from, cue.targetId, cue.to, {
+          flight: cue.look.lands,
+          shape: throwShape,
+          head: cue.from,
+          marksOnly: true,
+        });
+      }
+      return;
+    }
     if (cue.kind === "iceShards" && this.frostBake?.ready) {
       // neon's Ice Shards once its atlas is in, landing `lands` after the swing, as the hold does,
       // thrown from his drawn head and shaped by the gap from it.
