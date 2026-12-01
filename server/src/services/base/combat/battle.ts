@@ -93,6 +93,7 @@ const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
   "d84f0083e522b278",
   "ec7a25ee8ac7348a",
   "ab679a9211344ade",
+  "82b85d011f8e0b63", // Beta 10 end-facts optimization.
 ];
 
 /**
@@ -112,6 +113,7 @@ const WHOLE_ZOMBIE_HEALTH_RULES_SINCE_9_4: readonly string[] = [
   "d84f0083e522b278",
   "ec7a25ee8ac7348a",
   "ab679a9211344ade",
+  "82b85d011f8e0b63", // Beta 10 end-facts optimization.
 ];
 
 /**

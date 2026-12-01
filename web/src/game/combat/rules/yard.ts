@@ -457,6 +457,8 @@ export interface EngineBuilding {
   /** `_middle`, half the footprint height (`BFOUNDATION.as:678`). */
   readonly middle: number;
   readonly maxHp: number;
+  /** Ceiling of the save/readout projection, including an unfinished level 0. */
+  readonly reportedMaxHp?: number;
   readonly fortification: number;
   /** Building, upgrading or fortifying: a busy tower cannot fire (`BTOWER.as:159-161`). */
   readonly busy: boolean;
@@ -612,6 +614,8 @@ export const buildEngineYard = (input: EngineYardInput): EngineYard => {
       h: footprint.h,
       middle: footprint.h * 0.5,
       maxHp: ceiling,
+      reportedMaxHp: maxHp(type, rawLevel > 0 ? rawLevel
+        : data.l === undefined && data.cB === undefined ? 1 : Math.max(0, rawLevel), yardKind),
       fortification: Math.max(0, Math.floor(numberOf(data.fort))),
       busy: numberOf(data.cB) > 0 || numberOf(data.cU) > 0 || numberOf(data.cF) > 0,
       tower: isTower(type),

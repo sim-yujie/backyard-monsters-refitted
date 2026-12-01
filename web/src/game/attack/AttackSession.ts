@@ -1,3 +1,4 @@
+import { sessionEnd } from "../combat/rules/sessionEnd.js";
 import type { BattleSkins } from "./monsterSkins";
 import type { BaseLoadResponse } from "@/api/types";
 import {
@@ -9,7 +10,6 @@ import {
   RETREAT_GRACE_SECONDS,
   TICKS_PER_SECOND,
   buildEngineYard,
-  buildingClass,
   championByType,
   createBattle,
   damagePercent,
@@ -19,7 +19,6 @@ import {
   flingCost,
   flungMind,
   flungStance,
-  healthOf,
   isChampionStance,
   isZeroBrain,
   parseBrain,
@@ -27,7 +26,6 @@ import {
   toCombatYard,
   type BrainWeights,
   type FlungMind,
-  type BuildingClass,
   type AttackEvent,
   type Battle,
   type BattleState,
@@ -467,20 +465,6 @@ const subtractRoster = (housed: Roster, flung: Roster): Roster => {
   }
   return left;
 };
-
-/**
- * The building classes a creep never attacks on purpose, which is what Flash's
- * end-of-attack check left out of "something is still standing"
- * (`client/scripts/ATTACK.as:278`).
- */
-const UNTARGETED_CLASSES: ReadonlySet<BuildingClass> = new Set<BuildingClass>([
-  "mushroom",
-  "wall",
-  "trap",
-  "enemy",
-  "decoration",
-  "cage",
-]);
 
 const rosterEmpty = (roster: Roster): boolean =>
   Object.values(roster).every((count) => count <= 0);
@@ -1426,69 +1410,17 @@ export class AttackSession {
     return damagePercent(yard, health, new Set(firedTraps));
   }
 
-  /**
-   * Whether anything a creep could still attack is standing.
-   *
-   * Flash's `ATTACK.Tick` ended the attack the moment no building outside
-   * these six classes had health left (`client/scripts/ATTACK.as:276-291`,
-   * `_loc10_`), whatever was still alive on the field or housed at home. A
-   * trap, a wall, a decoration, a cage, a mushroom and an enemy are the things
-   * `findTarget` never chooses on purpose (`MonsterBase.as:1074`), so a yard
-   * with only those left has nothing an attacker can change.
-   */
-  private targetStanding(battleState: BattleState): boolean {
-    const yard = this.combatYard;
-    if (!yard) return false;
-    for (const building of yard.buildings) {
-      if (UNTARGETED_CLASSES.has(buildingClass(building.type))) continue;
-      if (healthOf(building, battleState.health) > 0) return true;
-    }
-    return false;
-  }
-
-  /**
-   * §F6's rule, in the order the design lists it, once the player has acted.
-   * Before that only the countdown running out ends the attack (#79).
-   */
+  /** Session policy runs only after complete engine steps/events. */
   private checkEnd(battle: Battle): void {
     if (this.phase !== "running") return;
-    const battleState = battle.state();
-
-    if (!this.acted) {
-      if (battleState.over) this.end("expired");
-      return;
-    }
-    // A raid plays on to where the server's fight ended: no Town Hall or
-    // empty yard ends it early, as none ended the server's (#226).
-    if (this.raid) {
-      if (
-        battleState.over ||
-        ((this.script?.length ?? 0) === 0 && battleState.tick >= this.scriptEnd)
-      ) {
-        this.end("expired");
-      }
-      return;
-    }
-
-    if (this.damageOf(battleState) >= 100 || !this.targetStanding(battleState)) {
-      this.end("destroyed");
-      return;
-    }
-    // A playback has nothing to send but what is still to come in its script.
     const nothingToSend = this.script
       ? this.script.length === 0
       : rosterEmpty(this.remaining()) && !this.championAvailable() && this.unusedTools === 0;
-    if (battleState.creepsAlive === 0 && nothingToSend) {
-      this.end("exhausted");
-      return;
-    }
-    // A playback stops where the server stopped the battle.
-    if (
-      battleState.over ||
-      (this.script && this.script.length === 0 && battleState.tick >= this.scriptEnd)
-    ) {
-      this.end("expired");
-    }
+    const playbackEnded = (this.raid || !!this.script) &&
+      (this.script?.length ?? 0) === 0 && battle.tick >= this.scriptEnd;
+    const reason = sessionEnd(battle.endFacts(), battle.over(), this.acted,
+      nothingToSend, !!this.raid, playbackEnded);
+    if (reason) this.end(reason);
   }
 
   private end(reason: AttackEndReason): void {

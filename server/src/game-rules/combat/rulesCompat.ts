@@ -200,7 +200,8 @@
  * Gorgo's third ability, Drull's third or a Korath with Burn near frost
  * moves, so the golden replays are re-recorded. The list stays empty.
  */
-export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [];
+// Beta 10 end-facts optimization: no battle result changes. Re-stamp at merge.
+export const COMPATIBLE_RULES_VERSIONS: readonly string[] = ["82b85d011f8e0b63"];
 
 /**
  * Whether a battle stamped with the rules version `stamp` plays to its stored

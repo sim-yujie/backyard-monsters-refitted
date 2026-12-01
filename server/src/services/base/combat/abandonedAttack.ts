@@ -1,5 +1,6 @@
 import {
   RESOURCE_KEYS,
+  sessionEnd,
   academyRanks,
   attackReport,
   battleDefence,
@@ -7,16 +8,10 @@ import {
   championByType,
   createBattle,
   damagePercent,
-  buildingClass,
   derivedDestroyed,
   felledCount,
-  healthOf,
   toCombatYard,
-  type Battle,
-  type BattleState,
-  type BuildingClass,
   type BuildingHealthMap,
-  type CombatYard,
   type ChampionLesson,
   type CombatBuildingDataMap,
   type CombatTargetKind,
@@ -245,49 +240,7 @@ export const siegeAfter = (
   return out;
 };
 
-/**
- * The building classes a creep never attacks on purpose, left out of "is
- * anything still standing" when an attack ends. A copy of the web's
- * `UNTARGETED_CLASSES` (`web/src/game/attack/AttackSession.ts`, from Flash's
- * `ATTACK.as:278`), kept here rather than in the shared rules so the rules
- * version does not move; a test pins the two together.
- */
-export const UNTARGETED_CLASSES: ReadonlySet<BuildingClass> = new Set<BuildingClass>([
-  "mushroom",
-  "wall",
-  "trap",
-  "enemy",
-  "decoration",
-  "cage",
-]);
-
-/**
- * Whether the camp has fallen as the watched attack reads it
- * (`AttackSession.checkEnd`): 100% damage, or no building a creep attacks
- * left standing.
- */
-const campFallen = (yard: CombatYard, state: BattleState): boolean => {
-  if (damagePercent(yard, state.health, new Set(state.firedTraps)) >= 100) return true;
-  for (const building of yard.buildings) {
-    if (UNTARGETED_CLASSES.has(buildingClass(building.type))) continue;
-    if (healthOf(building, state.health) > 0) return false;
-  }
-  return true;
-};
-
-/**
- * Whether a hand-played attack would have ended here (bug #77): the ends of
- * `AttackSession.checkEnd` once the player has acted.
- *
- * @param battle - The battle.
- * @param yard - The yard as loaded.
- * @param allIn - Whether every event has been applied.
- */
-const handEnded = (battle: Battle, yard: CombatYard, allIn: boolean): boolean => {
-  if (battle.over()) return true;
-  const state = battle.state();
-  return campFallen(yard, state) || (allIn && state.creepsAlive === 0);
-};
+export { UNTARGETED_CLASSES } from "../../../game-rules/combat/index.js";
 
 /**
  * Replays an abandoned attack to the tick its attacker was last seen at.
@@ -349,7 +302,7 @@ export const replayAbandonedAttack = (input: AbandonedInput): AbandonedOutcome =
     }
     while (!ended && battle.tick < target && !battle.over()) {
       battle.step();
-      ended = handEnded(battle, combatYard, allIn);
+      ended = sessionEnd(battle.endFacts(), battle.over(), true, allIn) !== undefined;
     }
   };
 
@@ -367,7 +320,7 @@ export const replayAbandonedAttack = (input: AbandonedInput): AbandonedOutcome =
     if (!fightOn) continue;
     // A Retreat ends the attack at its own tick, as the watched one ends.
     if (event.kind === "retreat") ended = true;
-    else ended = handEnded(battle, combatYard, index === events.length - 1);
+    else ended = sessionEnd(battle.endFacts(), battle.over(), true, index === events.length - 1) !== undefined;
     if (ended) break;
   }
   // With no event at all nothing ends it but the engine, as with no drop by hand.
