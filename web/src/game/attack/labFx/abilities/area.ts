@@ -56,19 +56,27 @@ export interface AreaPiece extends LabFxPaint {
   readonly crowd?: number;
   /** The share of its strength it keeps once two or more others go off round it. */
   readonly thin?: number;
-  /** Under the creeps and buildings (flat pieces only). */
+  /** Under the creeps and buildings (flat pieces and bursts). */
   readonly ground?: boolean;
   /** Copies (spread round the circle; a `crack` or `fling` aims the first ones at struck targets). */
   readonly copies?: number;
+  /** Copies kept on low effects and in a crowd (1 when absent; one each from six neighbours). */
+  readonly lowCopies?: number;
+  /** crack, fling: the struck target its first copy goes at (0, the first, when absent); later copies the next ones. */
+  readonly target?: number;
+  /** From this many other moves round it, one copy only (six when absent). */
+  readonly alone?: number;
+  /** ring: each copy's ring this share nearer or farther at random, so the arcs read as torn shards, not a sealed ring. */
+  readonly spread?: number;
   /**
-   * ring: its width at birth and death, shares of the reach.
+   * ring: its width at birth and death, as shares of the width that lays its painted curve on the ring (1: on it).
    * pool: how far its farthest pixel reaches at birth and death, shares of the reach.
    * crack: its length at birth and death, shares of its full length (out to its target, or `radial[1]` of the reach).
    * burst, fling, toss: width, px, grown with the Lab level.
    */
   readonly size: readonly [number, number];
   /**
-   * ring: its middle's distance from the feet at birth and death, shares of the reach.
+   * ring: the ring it lies on at birth and death, shares of the reach.
    * crack: its root's distance, and how far out it reaches with no target, shares of the reach.
    * fling: where it starts and ends, shares of the reach (ending short of a nearer target).
    * toss: where it lands, a share of the reach (the second number; the first is ignored).
@@ -89,6 +97,8 @@ export interface AreaPiece extends LabFxPaint {
    * are fitted into the reach together, by the biggest of them.
    */
   readonly scale?: number;
+  /** burst: `size` is shares of the reach's diameter, not px (it grows with the true reach). */
+  readonly ofReach?: boolean;
   /** burst: px over the feet. toss: px high at the top of its arc. */
   readonly z?: number;
   /** Degrees its aim (or a burst's tilt) wanders either way, so repeated moves never stamp the same. */
@@ -148,7 +158,10 @@ export const areaPieces = (
         inLook(piece, classic) &&
         (piece.crowd === undefined || crowd <= piece.crowd),
     )
-    .map((piece) => ({ piece, copies: lowSet || damp.single ? 1 : (piece.copies ?? 1) }));
+    .map((piece) => ({
+      piece,
+      copies: damp.single || crowd >= (piece.alone ?? 6) ? 1 : lowSet ? (piece.lowCopies ?? 1) : (piece.copies ?? 1),
+    }));
 };
 
 /** How many sprites the move throws: every copy of every piece. */
@@ -190,6 +203,22 @@ export const flatReach = (
   return most;
 };
 
+/**
+ * The circle a painted arc lies on (convex side up, its tips down), from its
+ * outline: its radius, and how far its middle sits above the cell's middle,
+ * as shares of half the cell, at `squash`. A ring piece is sized and placed
+ * so that circle is the move's ring round the feet.
+ */
+export const arcOf = (hull: readonly (readonly [number, number])[], squash = 1): { radius: number; centre: number } => {
+  const top = Math.min(...hull.map(([, y]) => y)) * squash;
+  const left = hull.reduce((a, b) => (b[0] < a[0] ? b : a));
+  const right = hull.reduce((a, b) => (b[0] > a[0] ? b : a));
+  const half = (right[0] - left[0]) / 2;
+  const tips = ((left[1] + right[1]) / 2) * squash;
+  const centre = (half * half + tips * tips - top * top) / (2 * Math.max(1e-6, tips - top));
+  return { radius: Math.max(0.1, centre - top), centre };
+};
+
 /** Leftmost and rightmost of a painting's outline, as shares of half the cell. */
 const spanOf = (hull: readonly (readonly [number, number])[]): { left: number; right: number } => ({
   left: Math.min(...hull.map(([x]) => x)),
@@ -202,6 +231,12 @@ const headingTo = (from: Point, to: Point): { angle: number; far: number } => {
   const dy = (to.y - from.y) / GROUND_SQUASH;
   return { angle: Math.atan2(dy, dx), far: Math.hypot(dx, dy) };
 };
+
+/** A ring's share of its sweep still to go at the end of its life (it eases out). */
+const RING_LEFT = 0.04;
+
+/** A steady number per cell, so a stroke and its ink copy draw the same wander. */
+const cellKey = (cell: string): number => [...cell].reduce((sum, char) => sum + char.charCodeAt(0), 0);
 
 /** The pieces laid as one (a pale stroke and its ink): same cell, plane and levels. */
 const groupOf = (piece: AreaPiece): string => `${piece.plane}|${piece.cell}|${piece.from}|${piece.upTo ?? 3}`;
@@ -224,8 +259,10 @@ export const planArea = (kit: AreaKit, plan: AreaPlan): AreaSpecs => {
   // Each group is fitted by its biggest piece, so an ink copy stays centred under its stroke.
   const biggest = new Map<string, number>();
   const tallest = new Map<string, number>();
+  const flattest = new Map<string, number>();
   for (const piece of kit.pieces) {
     tallest.set(groupOf(piece), Math.max(tallest.get(groupOf(piece)) ?? 1, piece.squash ?? 1));
+    flattest.set(groupOf(piece), Math.min(flattest.get(groupOf(piece)) ?? Infinity, piece.squash ?? 1));
     const key = groupOf(piece);
     const size = Math.max(piece.size[0], piece.size[1]) * (piece.scale ?? 1);
     biggest.set(key, Math.max(biggest.get(key) ?? 0, piece.plane === "ring" || piece.plane === "crack" ? piece.scale ?? 1 : size));
@@ -249,40 +286,52 @@ export const planArea = (kit: AreaKit, plan: AreaPlan): AreaSpecs => {
     };
     const hull = hullOf(kit, piece.cell);
     for (let copy = 0; copy < copies; copy += 1) {
-      const key = flat.length + upright.length + copy * 13;
+      // The same for a stroke and its ink (one cell), so the ink stays under it.
+      const key = copy * 13 + cellKey(piece.cell);
       const wander = piece.jitter ? (noise(plan.seed, key + 5) * 2 - 1) * radians(piece.jitter) : 0;
-      const round = turn0 + (copy * Math.PI * 2) / copies + wander;
+      // A piece aimed at a later target, with none to aim at, goes the other way round from the first.
+      const round = turn0 + (copy * Math.PI * 2) / copies + wander + (piece.target ?? 0) * 2.8;
       // A crack or a fling goes at a struck target first, round the circle after.
-      const aimed = (piece.plane === "crack" || piece.plane === "fling") && copy < aims.length ? aims[copy]! : null;
+      const which = copy + (piece.target ?? 0);
+      const aimed = (piece.plane === "crack" || piece.plane === "fling") && which < aims.length ? aims[which]! : null;
       const angle = aimed ? aimed.angle + wander * 0.3 : round;
       const dir = { x: Math.cos(angle), y: Math.sin(angle) };
       if (piece.plane === "ring") {
         // Convex side out: the painting's "up" turned to point along the heading.
         const turn = angle + Math.PI / 2;
-        const [d0, d1] = piece.radial ?? [0.3, 0.7];
+        const near = 1 + (piece.spread ?? 0) * (noise(plan.seed, key + 21) * 2 - 1);
+        const [d0, d1] = (piece.radial ?? [0.3, 0.7]).map((share) => share * near) as [number, number];
         const most = biggest.get(groupOf(piece)) ?? 1;
         const tall = tallest.get(groupOf(piece)) ?? 1;
         const own = piece.scale ?? 1;
-        let size0 = piece.size[0] * reach;
-        let size1 = piece.size[1] * reach;
-        let c0 = d0 * reach;
-        let c1 = d1 * reach;
+        // Laid on its own circle round the feet: the painted arc's curve (`arcOf`) is the move's ring.
+        const arc = arcOf(hull, flattest.get(groupOf(piece)) ?? 1);
+        let size0 = (piece.size[0] * 2 * d0 * reach) / arc.radius;
+        let size1 = (piece.size[1] * 2 * d1 * reach) / arc.radius;
+        let c0 = (arc.centre * size0) / 2;
+        let c1 = (arc.centre * size1) / 2;
         // Too big for the reach (its biggest copy): scaled down about the feet until its outline is just inside.
         const out = Math.max(flatReach(hull, size0 * most, c0, Math.PI / 2, tall), flatReach(hull, size1 * most, c1, Math.PI / 2, tall));
-        const shrink = out > reach ? reach / out : 1;
+        // A hair inside: its drift and its growth ease a little differently on the way out.
+        const room = reach * 0.99;
+        const shrink = out > room ? room / out : 1;
         size0 *= shrink * own;
         size1 *= shrink * own;
         c0 *= shrink;
         c1 *= shrink;
+        // Out fast, then slowing (drag), growing the same way: a shock front, not a slide.
+        const drag = 1 - Math.pow(RING_LEFT, 1 / life);
+        const travel = (1 - Math.pow(1 - drag, life)) / drag;
         flat.push({
           ...base,
           at: { x: feetFlat.x + dir.x * c0, y: feetFlat.y + dir.y * c0 },
-          vx: (dir.x * (c1 - c0)) / life,
-          vy: (dir.y * (c1 - c0)) / life,
+          vx: (dir.x * (c1 - c0)) / travel,
+          vy: (dir.y * (c1 - c0)) / travel,
+          drag,
           size0,
           size1,
           rotation: turn,
-          easeOut: false,
+          easeOut: true,
           ...(piece.ground ? { ground: true } : {}),
         });
       } else if (piece.plane === "pool") {
@@ -326,11 +375,14 @@ export const planArea = (kit: AreaKit, plan: AreaPlan): AreaSpecs => {
           ...(piece.ground ? { ground: true } : {}),
         });
       } else if (piece.plane === "burst") {
+        // Sized by the reach (a quake's split as wide as its true reach), or in px grown with the level.
+        const unit = piece.ofReach ? 2 * reach : grow;
         upright.push({
           ...base,
           at: { x: plan.at.x, y: plan.at.y - (piece.z ?? 0) },
-          size0: piece.size[0] * grow,
-          size1: piece.size[1] * grow,
+          size0: piece.size[0] * unit,
+          size1: piece.size[1] * unit,
+          ...(piece.ground ? { ground: true } : {}),
           rotation: wander,
           spin: piece.spin ? radians(piece.spin) / life : 0,
           easeOut: true,
@@ -399,12 +451,16 @@ export const areaExtent = (kit: AreaKit, specs: AreaSpecs, at: Point, radius: nu
   for (const spec of specs.flat) {
     const hull = hullOf(kit, spec.cell);
     const life = spec.life ?? 24;
-    for (const [t, size] of [
-      [0, spec.size0 ?? 0],
-      [1, spec.size1 ?? spec.size0 ?? 0],
-    ] as const) {
-      const x = spec.at.x + (spec.vx ?? 0) * life * t - feetFlat.x;
-      const y = spec.at.y + (spec.vy ?? 0) * life * t - feetFlat.y;
+    // Through its life as `AbilityBits` draws it: drift slowed by drag, size eased out or straight.
+    for (let step = 0; step <= 10; step += 1) {
+      const t = step / 10;
+      const age = t * life;
+      const drag = spec.drag ?? 0;
+      const travel = drag > 0 ? (1 - Math.pow(1 - drag, age)) / drag : age;
+      const grow = spec.easeOut && !spec.to ? 1 - (1 - t) ** 3 : t;
+      const size = (spec.size0 ?? 0) + ((spec.size1 ?? spec.size0 ?? 0) - (spec.size0 ?? 0)) * grow;
+      const x = spec.at.x + (spec.vx ?? 0) * travel - feetFlat.x;
+      const y = spec.at.y + (spec.vy ?? 0) * travel - feetFlat.y;
       const centre = Math.hypot(x, y);
       const heading = Math.atan2(y, x);
       const turns = spec.spin ? [0, 0.25, 0.5, 0.75, 1].map((s) => (spec.rotation ?? 0) + (spec.spin ?? 0) * life * s) : [spec.rotation ?? 0];
@@ -412,7 +468,9 @@ export const areaExtent = (kit: AreaKit, specs: AreaSpecs, at: Point, radius: nu
     }
   }
   for (const spec of specs.upright) {
-    const size = Math.max(spec.size0 ?? 0, spec.size1 ?? 0) * reachOf(kit.sheet, spec.cell);
+    // A flipbook reaches as far as its widest frame.
+    const reach = Math.max(...(spec.frames ?? [spec.cell]).map((cell) => reachOf(kit.sheet, cell)));
+    const size = Math.max(spec.size0 ?? 0, spec.size1 ?? 0) * reach;
     const ends: Point[] = [spec.at];
     const to = spec.to?.();
     if (to) ends.push(to);
@@ -443,6 +501,8 @@ export interface AreaMove {
   readonly replaces?: (context: LabFxContext) => boolean;
   /** No swing to fit into: a death blast (Project X, Eye-ra). */
   readonly once?: boolean;
+  /** The most buildings one splash flashes (all it struck when absent): a move that strikes a ring of them every blow. */
+  readonly flashMost?: number;
 }
 
 /**
@@ -469,6 +529,16 @@ export const playArea = (kit: AreaKit, move: AreaMove, context: LabFxContext): L
         moves = next;
       });
     },
+    // A death blast's striker may be gone by its splash: its level is read while it lives.
+    ...(move.once
+      ? {
+          update() {
+            for (const creep of context.host.creeps()) {
+              if (creep.monsterId === move.id && creep.rank > 0 && !ranks.has(creep.id)) ranks.set(creep.id, creep.rank);
+            }
+          },
+        }
+      : {}),
     clear() {
       moves = [];
       ranks.clear();
@@ -523,7 +593,7 @@ const drawArea = (
   for (const spec of specs.flat) context.emitFlat(event.tick, spec);
   for (const spec of specs.upright) context.emit(event.tick, spec);
   for (const hurt of hurts) context.flashCreep(hurt.creepId, event.tick, kit.modern.hit);
-  for (const id of struck) context.flashBuilding(id, event.tick);
+  for (const id of struck.slice(0, move.flashMost ?? struck.length)) context.flashBuilding(id, event.tick);
   context.record({
     move: move.id,
     rank,
