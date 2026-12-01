@@ -47,10 +47,12 @@ import {
   hasFlame,
   hasLootAura,
   hasQuake,
+  immuneTo,
   krallenAuraRadius,
   linearAreaDamage,
   lootAuraBonus,
 } from "./champions.js";
+import type { ImmuneTo } from "./champions.js";
 import {
   FROSTBALL_RADIUS,
   FROSTBALL_TICKS,
@@ -1449,6 +1451,22 @@ export type BattleVisualEvent =
       readonly toIy?: number;
       /** What it caught: towers stunned or taunted, creeps healed, turned or stunned. */
       readonly count?: number;
+    }
+  | {
+      /**
+       * A champion shrugged off `what` (the champion pentagon, owner, 1 Dec
+       * 2026; `champions.ts` `immuneTo`): a burn, chill or frostbite on Drull
+       * with Obsidian Hide, a chill or frostbite on Korath with his Burn
+       * power, a stun on Krampus. Nothing landed. At its yard point. It comes
+       * every time one is blocked (a frost aura's every look), so the
+       * drawing keeps its own pace. Drawing only.
+       */
+      readonly kind: "immune";
+      readonly tick: number;
+      readonly creepId: number;
+      readonly what: ImmuneTo;
+      readonly ix: number;
+      readonly iy: number;
     }
   | {
       /** Korath's quake landed (issue #222): a ring on the ground, `radius` screen px. */
@@ -5574,12 +5592,24 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   };
 
   /**
+   * Whether `creep` shrugs off `what` (`champions.ts` `immuneTo`, the
+   * champion pentagon); when it does, the drawing pops an "immune" mark over
+   * it. Call it where the effect would otherwise land.
+   */
+  const shrugsOff = (creep: Creep, what: ImmuneTo): boolean => {
+    if (!immuneTo(what, creep)) return false;
+    visual.push({ kind: "immune", tick, creepId: creep.id, what, ix: creep.ix, iy: creep.iy });
+    return true;
+  };
+
+  /**
    * `addFlameDOT`: a flame of a tenth of Korath's damage, unless one burns
    * already. Only a Korath with the Burn power lights one (owner, 11 Nov 2026).
    */
   const burn = (foe: Creep, korath: Creep): void => {
     if (!hasFlame(korath.monsterId, korath.power)) return;
     if (foe.hp <= 0 || foe.burnDps > 0) return;
+    if (shrugsOff(foe, "burn")) return;
     foe.burnDps = korath.damage * FLAME_SHARE;
     foe.burnTick = 0;
     foe.burnBy = korath;
@@ -5598,9 +5628,16 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     return creep.hp <= 0;
   };
 
-  /** Whether the Descent's burn is on this creep (Inferno WP 1.21). */
-  const descentBurning = (creep: Creep): boolean =>
+  /** Whether the Descent's yard is on fire under this creep (Inferno WP 1.21). */
+  const inDescentFire = (creep: Creep): boolean =>
     descentBurn > 0 && burnsInDescent(creep.monsterId);
+
+  /**
+   * Whether the Descent's burn is on this creep: in its fire and not a Drull
+   * whose Obsidian Hide keeps it off (`immuneTo`).
+   */
+  const descentBurning = (creep: Creep): boolean =>
+    inDescentFire(creep) && !immuneTo("burn", creep);
 
   /**
    * The Descent burn's tick (Inferno WP 1.21), beside the flame's: every
@@ -5611,6 +5648,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   const tickDescentBurn = (creep: Creep): boolean => {
     const age = tick - creep.born;
     if (age <= 0 || age % DESCENT_BURN_INTERVAL !== 0) return false;
+    if (shrugsOff(creep, "burn")) return false;
     damageCreep(creep, creep.maxHp * descentBurn, null, null, "dot");
     return creep.hp <= 0;
   };
@@ -5676,6 +5714,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     if (dps <= 0) return;
     if (foe) {
       if (foe.hp <= 0 || foe.gone) return;
+      if (shrugsOff(foe, "burn")) return;
       if (foe.sabnoxLeft <= 0) foe.sabnoxTick = 0;
       foe.sabnoxDps = dps;
       foe.sabnoxLeft = SABNOX_BURN_SECONDS;
@@ -5744,6 +5783,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     if (dps <= 0) return;
     if (foe) {
       if (foe.hp <= 0 || foe.gone) return;
+      if (shrugsOff(foe, "frostbite")) return;
       if (foe.frostbiteLeft <= 0) foe.frostbiteTick = 0;
       foe.frostbiteDps = dps;
       foe.frostbiteLeft = FROSTBITE_SECONDS;
@@ -5856,6 +5896,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   /** The same on a creep, as a speed and swing-rate multiplier. */
   const chillCreep = (creep: Creep, percent: number, ticksLong: number): void => {
     if (creep.hp <= 0 || creep.gone) return;
+    if (shrugsOff(creep, "chill")) return;
     // The multiplier back to its whole percent (every chill is a whole percent).
     const held = { percent: Math.round((1 - creep.frostSlow) * 100), until: creep.frostSlowUntil };
     const chill = mergeChill(held, { percent, until: tick + ticksLong }, tick);
@@ -7069,7 +7110,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
 
   /**
    * Ground Slam: the towers (attacking) and ground creeps of the other side
-   * near Gorgo are stunned. Flyers are not on the ground to be shaken.
+   * near Gorgo are stunned, 1 s at every level. Flyers are not on the ground
+   * to be shaken, and Krampus is never stunned.
    */
   const groundSlam = (gorgo: Creep): void => {
     const radius = groundSlamRadius(gorgo.level);
@@ -7086,6 +7128,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     const flags = (gorgo.friendly ? TARGETS_ATTACKERS : TARGETS_DEFENDERS) | TARGETS_GROUND;
     for (const { creep: other } of index.inRange(radius, gorgo.x, gorgo.y, flags)) {
       if (other.gone || other.hp <= 0 || other.flying) continue;
+      // Krampus is Unstoppable (`immuneTo`).
+      if (shrugsOff(other, "stun")) continue;
       other.stunUntil = Math.max(other.stunUntil, until);
       count += 1;
     }
@@ -7385,6 +7429,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       )) {
         if (other.gone || other.friendly === krampus.friendly) continue;
         if (other.chilledBy >= 0 && other.chilledBy !== krampus.id) continue;
+        // Drull's Obsidian Hide and Korath's Inner fire keep the frost off (`immuneTo`).
+        if (shrugsOff(other, "chill")) continue;
         kept.add(other);
         if (other.chilledBy === krampus.id) continue;
         other.chill = (100 - percent) / 100;
@@ -8011,7 +8057,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     // The flame and the auras tick before their creep acts, and a champion's
     // frame counts up in `tickState` before its behaviour reads it (issue #222).
     if (creep.burnDps > 0 && tickBurn(creep)) return;
-    if (descentBurning(creep) && tickDescentBurn(creep)) return;
+    if (inDescentFire(creep) && tickDescentBurn(creep)) return;
     if (creep.venomStacks > 0 && tickVenom(creep)) return;
     if (creep.sabnoxLeft > 0 && tickSabnoxBurn(creep)) return;
     if (creep.frostbiteLeft > 0 && tickFrostbite(creep)) return;

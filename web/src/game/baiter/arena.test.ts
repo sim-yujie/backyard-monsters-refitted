@@ -87,9 +87,9 @@ describe("an arena fighter", () => {
     expect(clampFighter(fighter(6, 3), DEFAULT_ARENA.attacker)).toEqual({ t: 6, l: 6, unlocks: 0 });
     expect(arenaPower(fighter(6, 3))).toBe(0);
     expect(clampFighter(fighter(5, 2, 6), DEFAULT_ARENA.attacker)).toEqual({ t: 5, l: 5, unlocks: 0 });
-    expect(arenaAbilities(fighter(6, 0, 3))).toEqual(["Frostbite"]);
-    expect(arenaAbilities(fighter(6, 0, 4))).toEqual(["Frostbite", "Ice Shards"]);
-    expect(arenaAbilities(fighter(6, 0, 6))).toEqual(["Frostbite", "Ice Shards", "Blizzard Stomp"]);
+    expect(arenaAbilities(fighter(6, 0, 3))).toEqual(["Unstoppable", "Frostbite"]);
+    expect(arenaAbilities(fighter(6, 0, 4))).toEqual(["Unstoppable", "Frostbite", "Ice Shards"]);
+    expect(arenaAbilities(fighter(6, 0, 6))).toEqual(["Unstoppable", "Frostbite", "Ice Shards", "Blizzard Stomp"]);
     expect(arenaAbilities(fighter(5, 0, 5))).toEqual([]);
   });
 
@@ -111,7 +111,7 @@ describe("an arena fighter", () => {
     expect(gorgo).toMatchObject({ t: 1, l: 6, pl: 4, fb: 3, status: 0 });
     expect(gorgo.hp).toBe(250_000);
     expect(arenaEntry(fighter(1, 3, 5)).fb).toBe(0);
-    expect(arenaEntry(fighter(6, 0))).toMatchObject({ t: 6, l: 6, pl: 0, fb: 0, hp: 62_000 });
+    expect(arenaEntry(fighter(6, 0))).toMatchObject({ t: 6, l: 6, pl: 0, fb: 0, hp: 170_500 });
   });
 });
 

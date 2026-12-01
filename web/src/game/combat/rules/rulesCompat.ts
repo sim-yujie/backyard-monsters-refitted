@@ -191,6 +191,14 @@
  * or Fomor with all three crystal unlocks (power 4) now defends with all
  * three. It moves only battles with such a champion in the cage, which only
  * beta 10's crystals can give. The list stays empty.
+ *
+ * The champion pentagon (owner, 1 Dec 2026): Ground Slam stuns 1 s at every
+ * level and never stuns Krampus, Krampus has 2.75 times the health and damage,
+ * Drull with Obsidian Hide shrugs off burn, chill and frostbite, and Korath
+ * with his Burn power shrugs off chill and frostbite (`champions.ts`
+ * `immuneTo`). Every frost raid (Krampus leads it) and every battle with
+ * Gorgo's third ability, Drull's third or a Korath with Burn near frost
+ * moves, so the golden replays are re-recorded. The list stays empty.
  */
 export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [];
 

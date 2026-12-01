@@ -134,10 +134,15 @@ export const chestPoundTicks = (level: number): number =>
  * the ground. Towers within {@link groundSlamRadius} (attacking) or attackers
  * within it (defending) are stunned for {@link groundSlamTicks}: a tower holds
  * its fire, a monster stands still and does not swing.
+ *
+ * One second on every target at every level (owner, 1 Dec 2026, the champion
+ * pentagon: "1s for all or normal monsters are perma stunned and he is
+ * indestructible"; was 1.5-3 s by level). Krampus is never stunned
+ * (`champions.ts` `immuneTo`).
  */
 export const GROUND_SLAM_BLOWS = 4;
 export const GROUND_SLAM_RADIUS: readonly number[] = [120, 130, 140, 150, 160, 170];
-export const GROUND_SLAM_SECONDS: readonly number[] = [1.5, 1.5, 2, 2, 2.5, 3];
+export const GROUND_SLAM_SECONDS: readonly number[] = [1, 1, 1, 1, 1, 1];
 export const groundSlamRadius = (level: number): number => atLevel(GROUND_SLAM_RADIUS, level);
 export const groundSlamTicks = (level: number): number =>
   ticks(atLevel(GROUND_SLAM_SECONDS, level));
@@ -166,6 +171,8 @@ export const twinBiteShare = (level: number): number => atLevel(TWIN_BITE_SHARE,
  * {@link OBSIDIAN_HIDE_LAYERS}. Each layer takes a fifth of
  * {@link obsidianHideCut} off every blow on him, so a full hide takes 10-15%.
  * The layers all fall away {@link OBSIDIAN_HIDE_TICKS} after his last blow.
+ * Once unlocked it also keeps off every burn, chill and frostbite, layers or
+ * none (owner, 1 Dec 2026, the champion pentagon; `champions.ts` `immuneTo`).
  */
 export const OBSIDIAN_HIDE_LAYERS = 5;
 export const OBSIDIAN_HIDE_TICKS = ticks(3);
