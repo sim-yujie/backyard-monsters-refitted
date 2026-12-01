@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import {
   openAchievements,
   openBaiterPreview,
+  openBaseWindow,
   openChampionAbilities,
   openChampionChamber,
   openClearPick,
@@ -446,6 +447,41 @@ export const WINDOWS: readonly WindowCase[] = [
     tabs: false,
     inSight: ".yard-card__foot button",
     open: openYardCard,
+  },
+  {
+    // The map's base window (owner, 1 Dec 2026), the side panel's successor,
+    // at its busiest: a camp's refused Repeat plan (two champions, eight
+    // kinds, four bombs, the fee short, five kinds short). Every plate and
+    // the Bookmark tool in sight; the army scrolls on its own on a phone on
+    // its side.
+    id: "base-window",
+    label: "Base window, a camp's Repeat plan",
+    panel: ".base-window",
+    items: ".yard-card__monster",
+    tabs: false,
+    inSight: ".base-window__foot button, .base-window__bookmark",
+    open: (page) => openBaseWindow(page, "camp"),
+  },
+  {
+    // A camp at 100% the player cannot afford to take over: Take over and
+    // Attack greyed, the price tiles and the reason in sight.
+    id: "base-window-destroyed",
+    label: "Base window, a destroyed camp",
+    panel: ".base-window",
+    items: null,
+    tabs: false,
+    inSight: ".base-window__foot button, .base-window__cost",
+    open: (page) => openBaseWindow(page, "destroyed"),
+  },
+  {
+    // Another player's protected outpost: Attack, View yard and the social row.
+    id: "base-window-player",
+    label: "Base window, another player's outpost",
+    panel: ".base-window",
+    items: null,
+    tabs: false,
+    inSight: ".base-window__foot button",
+    open: (page) => openBaseWindow(page, "player"),
   },
   {
     // "Graphics stopped" (patch 9.3): the graphics were lost and not back, the

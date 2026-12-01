@@ -182,9 +182,12 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       return modal ? previewYardCard(modal, kind) : null;
     };
   });
-  // Base window prototype (try/base-window): `__baseWindow("a" | "b" | "c" | "off")` switches the map's base window.
-  void import("@/ui/maproom/BaseWindow").then(({ setBaseWindowVariant }) => {
-    (globalThis as Record<string, unknown>)["__baseWindow"] = setBaseWindowVariant;
+  // The map's base window at its busiest (owner, 1 Dec 2026): `__baseWindowPreview("camp" | "destroyed" | "player")`.
+  void import("@/ui/maproom/baseWindowPreview").then(({ previewBaseWindow }) => {
+    (globalThis as Record<string, unknown>)["__baseWindowPreview"] = (state?: Parameters<typeof previewBaseWindow>[1]) => {
+      const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+      return modal ? previewBaseWindow(modal, state) : null;
+    };
   });
   // The attack screen's dock (owner, 18 Nov 2026): the real attack scene on the own yard.
   void import("@/game/attack/attackDockPreview").then(({ previewAttackDock }) => {

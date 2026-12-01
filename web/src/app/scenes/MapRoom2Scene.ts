@@ -98,7 +98,6 @@ import {
   type MapFocus,
   type MapView,
 } from "@/game/maproom/mapFocus";
-import { panClearOfPanel } from "@/game/maproom/keepClear";
 import { housedOf, relocateAffordable } from "@/game/maproom/moveYards";
 import type { ArmyYard } from "@/game/maproom/transferPlan";
 import { academyLevel } from "@/game/monsters/housing";
@@ -580,9 +579,6 @@ export class MapRoom2Scene implements Scene {
         // Repeat attack on a wild camp (#221).
         autoAttackPlan: (baseid) => this.repeatPlanFor(baseid),
         onRepeatAttack: (cell, baseid, answer) => this.openAutoAttack(cell, baseid, answer),
-        // Base window prototype, direction c (try/base-window): the camps in range, for its ‹ › stepper.
-        campsInRange: (around) => this.campsInRange(around),
-        openCell: (cell) => this.jumpTo(cell),
       },
       SceneName.MAP_ROOM_2,
       [
@@ -717,20 +713,6 @@ export class MapRoom2Scene implements Scene {
         freezeRings: (fraction: number | null) => this.renderer.rings.freeze(fraction),
         rings: () => this.renderer.rings.active,
         up: () => this.live?.up ?? false,
-        // Base window prototype: camps on screen (not fog) that no Flinger reaches.
-        outOfRange: () => {
-          const out: string[] = [];
-          const home = this.home;
-          if (!home) return out;
-          for (let row = home.row - 30; row <= home.row + 30; row++) {
-            for (let col = home.col - 30; col <= home.col + 30; col++) {
-              const payload = this.store.getCell(col, row);
-              if (!payload || !("b" in payload) || payload.b !== CellType.WILD_MONSTER) continue;
-              if (!reachTo({ col, row }, this.rangeSources).inRange) out.push(`${col},${row}`);
-            }
-          }
-          return out;
-        },
       };
     }
 
@@ -1454,67 +1436,12 @@ export class MapRoom2Scene implements Scene {
     ui.showHover(content, { left: centre.x - half, right: centre.x + half, middle: centre.y });
   }
 
-  /**
-   * Base window prototype (try/base-window), direction c's stepper: the live camps in range within
-   * a dozen cells of the main yard, nearest to the player's yards first, then by place.
-   */
-  private campsInRange(near: OffsetCell): OffsetCell[] {
-    // Around the main yard, so the list stays the same while the player steps through it.
-    const around = this.home ?? near;
-    // The same tribe and level as the camp on show: the camps one Repeat plan farms.
-    const shown = this.store.getCell(near.col, near.row);
-    const kin = shown && "b" in shown && shown.b === CellType.WILD_MONSTER ? { n: shown.n, l: shown.l } : null;
-    const found: { cell: OffsetCell; steps: number }[] = [];
-    const span = 12;
-    for (let row = around.row - span; row <= around.row + span; row++) {
-      for (let col = around.col - span; col <= around.col + span; col++) {
-        const payload = this.store.getCell(col, row);
-        if (!payload || !("b" in payload) || payload.b !== CellType.WILD_MONSTER || ("d" in payload && payload.d === 1)) continue;
-        if (kin && (payload.n !== kin.n || payload.l !== kin.l)) continue;
-        const answer = reachTo({ col, row }, this.rangeSources);
-        if (answer.inRange) found.push({ cell: { col, row }, steps: answer.steps });
-      }
-    }
-    found.sort((a, b) => a.steps - b.steps || a.cell.row - b.cell.row || a.cell.col - b.cell.col);
-    return found.map((one) => one.cell);
-  }
-
   private selectCell(cell: OffsetCell): void {
     this.selected = cell;
     this.cluster?.setSelected(cellKey(cell.col, cell.row));
     this.renderer.setSelected(cell);
     this.updateBookmarkTarget();
     this.ui?.showCell(cell, this.store.getCell(cell.col, cell.row));
-    this.keepClearOfPanel(cell);
-  }
-
-  /** Pans a selected cell out from under its own cell panel (`keepClear.ts`, #153). */
-  private keepClearOfPanel(cell: OffsetCell): void {
-    const ui = this.ui;
-    const panel = ui?.cellPanelRect();
-    if (!ui || !panel) return;
-    const point = this.worldToCanvas(this.cellPoint(cell));
-    // A cell is drawn smaller towards the top of the tilted screen.
-    const scale = this.camera.zoom * (this.tilt ? this.tilt.scaleAt(point.y) : 1);
-    const pan = panClearOfPanel({
-      point,
-      halfWidth: (mapRoomGrid.cellWidth / 2) * scale,
-      halfHeight: (mapRoomGrid.cellHeight / 2) * scale,
-      panel,
-      viewportWidth: this.viewportWidth,
-      hudBottom: ui.hudBottom(),
-    });
-    if (!pan) return;
-    this.camera.settle();
-    if (this.tilt) {
-      // The pan is in canvas pixels; move the flat camera so the cell lands there.
-      const now = this.worldToCanvas(this.cellPoint(cell));
-      const from = this.tilt.toFlat(now);
-      const to = this.tilt.toFlat({ x: now.x + pan.dx, y: now.y + pan.dy });
-      this.camera.panByScreen(to.x - from.x, to.y - from.y);
-      return;
-    }
-    this.camera.panByScreen(pan.dx, pan.dy);
   }
 
   private clearSelection(): void {
@@ -1802,7 +1729,9 @@ export class MapRoom2Scene implements Scene {
   /* ── Auto-attack (#221) ─────────────────────────────────────────────── */
 
   /**
-   * Repeat attack's confirm sheet and result, over the map. A landed attack
+   * Repeat attack from the base window, over the map: straight to the working
+   * bar and the result (owner, 1 Dec 2026: no "Attack now" sheet), or the sheet
+   * when monsters must move first or the plan was refused. A landed attack
    * spent monsters and banked loot, so the zones and the player's own yard
    * are read again, and the camp's panel asks what a repeat would do now.
    */
@@ -1843,7 +1772,7 @@ export class MapRoom2Scene implements Scene {
         });
         context.goTo(SceneName.YARD);
       },
-    }).start(answer);
+    }).start(answer, { direct: true });
   }
 
   /** Reads the player's own yard again: its pool and its army moved. */

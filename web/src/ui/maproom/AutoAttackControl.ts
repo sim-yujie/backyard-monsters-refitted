@@ -14,9 +14,10 @@ import "@/ui/styles/autoattack.css";
  * which attack it repeats, or why it cannot run and exactly what is missing.
  *
  * It asks the server (`POST /worldmapv2/autoattackplan`) whenever the cell or
- * its damage changes and shows only what the answer says. The button opens
- * the confirm sheet ({@link AutoAttackControlOptions.onRepeat}); nothing runs
- * from the panel itself. A camp the player has no plan for shows nothing but
+ * its damage changes and shows only what the answer says. The button hands
+ * the answer to the map ({@link AutoAttackControlOptions.onRepeat}), which
+ * starts the attack at once (the base window shows the army) or opens the
+ * sheet for "Move and attack"; nothing runs from the control itself. A camp the player has no plan for shows nothing but
  * a hint on how to get one, or, when the server says the camp is not fresh,
  * a warning that attacking it would not save a plan, with a "Damaged" chip
  * when the camp's damage reads 0% (patch 8.3).
@@ -29,7 +30,7 @@ export const SCRATCH_CHIP_TITLE = "Damaged below 1%";
 export interface AutoAttackControlOptions {
   /** `getAutoAttackPlan`. */
   readonly plan: (baseid: string) => Promise<AutoAttackPlanResponse>;
-  /** Opens the confirm sheet for the camp, with the answer already in hand. */
+  /** Starts Repeat attack on the camp (`AutoAttackFlow`, direct), with the answer already in hand. */
   readonly onRepeat: (cell: OffsetCell, baseid: string, answer: AutoAttackPlanResponse) => void;
   /** Local unix seconds; `Date.now` by default. */
   readonly now?: () => number;

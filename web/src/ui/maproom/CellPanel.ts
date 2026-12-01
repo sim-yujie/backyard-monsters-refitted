@@ -27,7 +27,11 @@ export const CELL_ALLIANCE_TEXT = {
 } as const;
 
 /**
- * The map's cell panel, slimmed to what a player decides with (issue #174,
+ * The map's cell panel's logic and parts. Since 1 Dec 2026 it is never
+ * mounted as a side panel on Map Room 2: the centred base window
+ * (`BaseWindow.ts`) builds one and re-hosts its parts.
+ *
+ * The cell panel, slimmed to what a player decides with (issue #174,
  * the approved R-MR2-Panel board).
  *
  * A picture, a name and level, what the cell is and where, whether it is in
@@ -517,9 +521,9 @@ export class CellPanel {
   }
 
   /**
-   * The panel's parts, for the base window prototype (`BaseWindow.ts`,
-   * try/base-window): it re-hosts them in a centred window and keeps this
-   * class's logic. Not for anything else.
+   * The panel's parts, for the map's base window (`BaseWindow.ts`, owner
+   * 1 Dec 2026): it re-hosts them in a centred window and keeps this class's
+   * logic. Not for anything else.
    */
   get parts() {
     return {
