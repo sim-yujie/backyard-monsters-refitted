@@ -29,9 +29,12 @@ export const PROJECT_X_B: AreaKit = {
     pool: [[-0.846, -0.28], [-0.694, -0.612], [-0.51, -0.74], [0.142, -0.796], [0.633, -0.672], [0.807, -0.388], [0.93, -0.043], [0.688, 0.594], [0.47, 0.681], [0.011, 0.775], [-0.656, 0.615], [-0.934, 0.228]],
   },
   pieces: [
-    // The acid splat ring on the ground, popping out to the true 60 px edge (120 x 60 on screen) and holding.
-    { cell: "pool", light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: true, crowd: 3, plane: "pool", ground: true, squash: 1.08, size: [0.8, 1], delay: 0, life: 500, hold: 0.54 },
-    { cell: "pool", light: true, tint: "core", blend: "normal", alpha: 0.9, from: 1, low: true, crowd: 3, plane: "pool", ground: true, size: [0.76, 0.94], delay: 0, life: 500, hold: 0.54 },
+    // The acid splat ring on the ground, popping out to the true 60 px edge (120 x 60 on screen) and holding there at full
+    // strength over a heavy ink, born nearly full size (neon's last round); level 1 as strong as the others (`RANK_ALPHA` 0.85).
+    { cell: "pool", light: true, tint: "ink", blend: "normal", alpha: 1 / 0.85, from: 1, upTo: 1, low: true, crowd: 3, plane: "pool", ground: true, squash: 1.08, size: [0.9, 1], delay: 0, life: 600, hold: 0.7 },
+    { cell: "pool", light: true, tint: "core", blend: "normal", alpha: 1 / 0.85, from: 1, upTo: 1, low: true, crowd: 3, plane: "pool", ground: true, size: [0.85, 0.94], delay: 0, life: 600, hold: 0.7 },
+    { cell: "pool", light: true, tint: "ink", blend: "normal", alpha: 1, from: 2, low: true, crowd: 3, plane: "pool", ground: true, squash: 1.08, size: [0.9, 1], delay: 0, life: 600, hold: 0.7 },
+    { cell: "pool", light: true, tint: "core", blend: "normal", alpha: 1, from: 2, low: true, crowd: 3, plane: "pool", ground: true, size: [0.85, 0.94], delay: 0, life: 600, hold: 0.7 },
     // A soft burst of light behind the rupture (Modern only), then the spore pod rupturing: swell, burst, froth, wisps.
     { cell: "spore2", look: "modern", light: true, tint: "main", alpha: 0.25, from: 1, low: false, crowd: 2, thin: 0.3, plane: "burst", size: [56, 60], z: 14, delay: 30, life: 160, hold: 0.4 },
     { cell: "spore1", frames: ["spore1", "spore2", "spore3", "spore4"], light: true, tint: "ink", blend: "normal", alpha: 0.95, from: 1, low: true, plane: "burst", size: [50, 78], squash: 0.86, z: 14, delay: 0, life: 400, hold: 0.62 },
