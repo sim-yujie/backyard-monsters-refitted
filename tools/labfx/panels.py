@@ -1,0 +1,104 @@
+"""Side-by-side clips of separate fights, synced at the drop: "Today | New" (2 panels) or "Today | Before | New" (3).
+
+    python3 -I tools/labfx/panels.py <out.mp4> "<title>" <run>=<label> <run>=<label> [<run>=<label>] [--secs 5]
+        [--box W,H] [--full]
+    python3 -I tools/labfx/panels.py --tile <clip.mp4> <out.png> [--fps 3] [--frames 12]
+
+<run> is a film.mjs --out name in $LABFX_SHOTS/raw (its .webm and .json). Every panel is cropped to the same
+window round the filmed monsters (the median of their screen points over all the runs), or the whole screen
+with --full; at zoom 200 a 480x300 window, at 100 a 640x400 one, unless --box says otherwise.
+--tile lays a clip's frames out 2 across (each frame a whole row of panels), for a quick look or a critique.
+"""
+import json
+import os
+import subprocess
+import sys
+
+RAW = os.path.join(os.environ.get("LABFX_SHOTS", os.path.join(os.getcwd(), "shots/labfx")), "raw")
+FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+
+
+def opt(name, default=None):
+    if name in sys.argv:
+        i = sys.argv.index(name)
+        value = sys.argv[i + 1] if i + 1 < len(sys.argv) and not sys.argv[i + 1].startswith("--") else True
+        del sys.argv[i : i + (2 if value is not True else 1)]
+        return value
+    return default
+
+
+def load(run):
+    path = os.path.join(RAW, run + ".json")
+    if not os.path.exists(path) or not os.path.exists(os.path.join(RAW, run + ".webm")):
+        sys.exit(f"missing {run} (.json and .webm in {RAW})")
+    return json.load(open(path))
+
+
+def window(datas, box):
+    zoom = datas[0].get("zoomSet") or float(datas[0].get("zoom", 200))
+    w, h = box or ((640, 400) if zoom < 150 else (480, 300))
+    xs, ys = [], []
+    for d in datas:
+        for shot in d["shots"]:
+            for x, y in shot["at"] or []:
+                xs.append(x)
+                ys.append(y)
+    cx, cy = (sorted(xs)[len(xs) // 2], sorted(ys)[len(ys) // 2] + 20) if xs else (520, 420)
+    x = max(0, min(1280 - w, cx - w // 2))
+    y = max(64, min(800 - h, cy - h // 2))
+    return w, h, x, y
+
+
+def esc(text):
+    return text.replace("\\", "\\\\").replace(":", r"\:").replace("'", r"\'").replace("%", r"\%")
+
+
+def panels(out, title, pairs, secs, box, full):
+    datas = [load(run) for run, _ in pairs]
+    w, h, x, y = (1280, 800, 0, 0) if full else window(datas, box)
+    pw = 640 if full else 720
+    ph = round(pw * h / w)
+    args = ["ffmpeg", "-y", "-loglevel", "error"]
+    for (run, _), d in zip(pairs, datas):
+        args += ["-ss", f"{d['filmStart'] / 1000:.2f}", "-t", str(secs), "-i", os.path.join(RAW, run + ".webm")]
+    parts = []
+    for i, (_, label) in enumerate(pairs):
+        parts.append(
+            f"[{i}:v]crop={w}:{h}:{x}:{y},scale={pw}:{ph}:flags=lanczos,setpts=PTS-STARTPTS,"
+            f"pad={pw}:{ph + 40}:0:40:color=0x18191d,"
+            f"drawtext=fontfile={FONT}:text='{esc(label)}':x=12:y=9:fontsize=22:fontcolor=white:expansion=none[p{i}]"
+        )
+    joined = "".join(f"[p{i}]" for i in range(len(pairs)))
+    parts.append(
+        f"{joined}hstack=inputs={len(pairs)},pad=iw:ih+44:0:44:color=0x0e0f12,"
+        f"drawtext=fontfile={FONT}:text='{esc(title)}':x=12:y=10:fontsize=24:fontcolor=white:expansion=none[v]"
+    )
+    args += ["-filter_complex", ";".join(parts), "-map", "[v]", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", "-an", out]
+    subprocess.run(args, check=True)
+    print(out, {"window": (w, h, x, y)})
+
+
+def tile(clip, out, fps, frames):
+    subprocess.run(
+        ["ffmpeg", "-y", "-loglevel", "error", "-i", clip, "-vf", f"fps={fps},scale=iw/2:-1,tile=2x{(frames + 1) // 2}",
+         "-frames:v", "1", out],
+        check=True,
+    )
+    print(out)
+
+
+if __name__ == "__main__":
+    if "--tile" in sys.argv:
+        fps = opt("--fps", "3")
+        frames = int(opt("--frames", "12"))
+        sys.argv.remove("--tile")
+        tile(sys.argv[1], sys.argv[2], fps, frames)
+    else:
+        secs = float(opt("--secs", "5"))
+        box = opt("--box")
+        full = opt("--full", False) is True
+        out, title, *rest = sys.argv[1:]
+        pairs = [tuple(item.split("=", 1)) for item in rest]
+        if not 2 <= len(pairs) <= 3:
+            sys.exit("give 2 or 3 <run>=<label>")
+        panels(out, title, pairs, secs, tuple(int(v) for v in box.split(",")) if box else None, full)
