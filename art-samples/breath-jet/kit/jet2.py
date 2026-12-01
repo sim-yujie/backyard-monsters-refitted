@@ -25,7 +25,7 @@ KITS = {
         mouth_size=(40, 34), mouth_xy=(0.82, 0.62), tuck=4, body_in=14, mouth_feather=(0.32, 0.35),
         tip=('t2-whip', 'tip'), tip_size=(54, 30),
         impact=[('t5-whip-r2', 'impact-a'), ('t5-whip-r2', 'impact-b')], impact_size=34,
-        impact_l={4: 0.72, 5: 0.88, 6: 1.05}, impact_near=(0.55, 0.90), impact_cap=0.78,
+        impact_l={4: 0.72, 5: 0.88, 6: 1.05}, impact_near=(0.55, 0.90), impact_cap=0.58, impact_op=0.55,
         embers=('t5-whip-r2', 'embers'), ember_k=1.35, ember_op=0.85,
         ribbon=dict(k=0.55, modern=('core', 0.30), classic=('#FF7A18', 0.55)),
         core_stop={'modern': 0.76, 'classic': 0.84}, ink={'modern': 0.55, 'classic': 0.58},
@@ -34,7 +34,7 @@ KITS = {
     'A-lance': dict(
         name='A  Furnace Lance', bands=[('t1-lance', 'body-a'), ('t1-lance', 'body-b')], body=18 * 1.25,
         taper=(0.95, 1.10), mouth=[('t1-lance', 'mouth'), ('t6-lance-r2', 'mouth-b')],
-        mouth_size=(36, 28), mouth_xy=(0.92, 0.78), tuck=4, body_in=14, mouth_feather=(0.22, 0.0),
+        mouth_size=(36, 28), mouth_xy=(0.92, 0.66), tuck=4, body_in=14, mouth_feather=(0.22, 0.30),
         tip=('t1-lance', 'tip'), tip_size=(48, 24),
         impact=[('t6-lance-r2', 'impact-a'), ('t6-lance-r2', 'impact-b')], impact_size=34,
         impact_l={4: 0.85, 5: 1.05, 6: 1.28}, impact_near=(0.75, 1.0), impact_cap=0.88,
@@ -224,7 +224,7 @@ def jet(cv, kit, M, T, scale, level, look, t_ms=None, frame=0, behind=None, hidd
         if t >= lands:
             ip = pc(K['impact'][frame % len(K['impact'])])
             iw, ih = ip.size
-            iop = imp_cap * (1 - smooth((t - hold_to - 20) / 90))
+            iop = min(imp_cap, K.get('impact_op', 1.0)) * (1 - smooth((t - hold_to - 20) / 90))
             pop = 1.12 - 0.12 * smooth((t - lands) / 40)
             s_ = Di * scale * pop / max(iw, ih)
             if look == 'classic' and K.get('impact_underlay'):  # Classic: an inkless vermilion underlay
