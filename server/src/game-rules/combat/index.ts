@@ -53,3 +53,5 @@ export * from "./defence.js";
 export * from "./landFeatures.js";
 export * from "./descentBurn.js";
 export * from "./dropZone.js";
+
+export { sessionEnd, UNTARGETED_CLASSES, type EndFacts } from "./sessionEnd.js";

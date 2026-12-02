@@ -1,3 +1,4 @@
+import { createEndFacts, type EndFacts } from "./sessionEnd.js";
 import {
   CHAMPION_RETARGET_FRAMES,
   DRULL_ID,
@@ -1571,6 +1572,8 @@ export const VISUAL_MEMORY_TICKS = 160;
 export interface Battle {
   /** Ticks elapsed since the attack started. */
   readonly tick: number;
+  /** Borrowed read-only facts, current after a complete step or event; no allocation. */
+  endFacts(): EndFacts;
   /** Apply one event; its `t` must not be in the past. */
   apply(event: AttackEvent): void;
   /** Advance one tick. */
@@ -2666,6 +2669,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   const grid: PathGrid = buildPathGrid(yard);
   const index: CreepIndex<Creep> = createCreepIndex<Creep>();
 
+  const end = createEndFacts(yard);
   const creeps: Creep[] = [];
   const byCreepId = new Map<number, Creep>();
   const towers: Tower[] = [];
@@ -3073,6 +3077,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
    */
   const destroy = (building: EngineBuilding, byAttacker: boolean): void => {
     building.hp = 0;
+    end.changed(building);
     destroyedIds.push(building.id);
     const fallen = towerReports.get(building.id) ?? bunkerReports.get(building.id);
     if (fallen) fallen.destroyedTick = tick;
@@ -3185,6 +3190,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     // Whole health, as Flash's `SecNum` keeps it (`BattleOptions.wholeHealth`):
     // a building left on 0.4 falls, one left on 0.5 stands on 1.
     building.hp = healthAfter(building.hp - dealt);
+    end.changed(building);
     if (building.hp > 0) {
       if (byAttacker) {
         // Flash's `Loot` runs on the hit and marks an empty harvester looted
@@ -9102,6 +9108,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     if (touched === 0) return;
     building.fired = true;
     building.hp = 0;
+    end.changed(building);
     firedTraps.push(building.id);
     trapReports.push({ id: building.id, type: building.type, tick, damageDealt: dealt, kills });
     grid.removeBuilding(building);
@@ -9575,6 +9582,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     tickTowerShells();
     if (wildChampionsLeave.length > 0) tickWildChampions();
 
+    end.facts.attackers = 0;
     if (creeps.length > 0) {
       let write = 0;
       for (let read = 0; read < creeps.length; read += 1) {
@@ -9615,12 +9623,18 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
           championHp = creep.hp;
           championsHp[creep.monsterId] = creep.hp;
         }
+        if (!creep.friendly && creep.hp > 0) end.facts.attackers += 1;
         creeps[write] = creep;
         write += 1;
       }
       creeps.length = write;
     }
+    const beforeBirths = creeps.length;
     bornAtStepEnd();
+    for (let i = beforeBirths; i < creeps.length; i += 1) {
+      const creep = creeps[i]!;
+      if (!creep.friendly && creep.hp > 0) end.facts.attackers += 1;
+    }
 
     if (tick >= countdown && !retreated) retreated = true;
     if (creepsFlung > 0 && !anyAttackerLeft() && (retreated || (raid && tick > raidSpawnsUntil))) {
@@ -9942,7 +9956,15 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     get tick() {
       return tick;
     },
-    apply,
+    endFacts: () => end.facts,
+    apply: (event) => {
+      apply(event);
+      // Event boundaries include living `gone` attackers until compaction.
+      end.facts.attackers = 0;
+      for (const creep of creeps) {
+        if (!creep.friendly && creep.hp > 0) end.facts.attackers += 1;
+      }
+    },
     step,
     runTo: (target: number) => {
       while (tick < target && !finished) step();

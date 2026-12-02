@@ -206,6 +206,12 @@
  * (`champions.ts` `FLYER_SHOT_REACH`). Every battle with such a champion near
  * a flyer moves, every frost raid with flyers among them. The list stays
  * empty.
+ *
+ * The engine's end counts (2 Dec 2026, `sessionEnd.ts`): the engine keeps
+ * running counts of building health, standing buildings and attackers, and
+ * the attack screen and a Repeat end by one rule read off them. No battle
+ * ends elsewhere, but they went in with the flyer reach above, so the list
+ * stays empty.
  */
 export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [];
 

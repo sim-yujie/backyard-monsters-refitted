@@ -81,7 +81,8 @@ export interface BattleAttacker extends LootAttacker {
  * So does beta 10 with the cap lifted, `ab679a9211344ade`: an attack started
  * on it and landed after the champion pentagon (1 Dec 2026) went in. And so
  * does beta 10 with the pentagon, `82b85d011f8e0b63`: an attack started on it
- * and landed after the longer flyer reach (1 Dec 2026) went in.
+ * and landed after the longer flyer reach (1 Dec 2026) and the engine's end
+ * counts (2 Dec 2026) went in.
  */
 const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
   "92ea2dbbfe06531c",
@@ -107,7 +108,8 @@ const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
  * `ec7a25ee8ac7348a`, which a caged champion's lifted power cap replaced,
  * and beta 10's with the cap lifted, `ab679a9211344ade`, which the champion
  * pentagon (1 Dec 2026) replaced, and beta 10's with the pentagon,
- * `82b85d011f8e0b63`, which the longer flyer reach (1 Dec 2026) replaced. Every older version raises on the fraction, beta 10's before main's 9.4
+ * `82b85d011f8e0b63`, which the longer flyer reach (1 Dec 2026) and the
+ * engine's end counts replaced. Every older version raises on the fraction, beta 10's before main's 9.4
  * was merged back (`1fcca3d9e14dafab`) too. When a later change moves the
  * version again, list the one it replaces here (and in
  * {@link WHOLE_HEALTH_RULES_SINCE_8_7}).
