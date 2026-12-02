@@ -67,7 +67,7 @@ export interface Design {
   readonly cluster: ByLevel;
   /** Ground: the cluster's height against the flyer's height over its ground point. */
   readonly reach: number;
-  /** Ground: the cluster stands BEHIND the flyer (a cradle framing it) rather than in front (a skewer through it). */
+  /** The cluster is drawn BEHIND the flyer (framing it) rather than in front (a skewer through it, or over it in the air). */
   readonly behind: boolean;
   /** Air: ms before the hit the cluster starts to open, and the flash flares. */
   readonly lead: number;
@@ -171,15 +171,16 @@ export const DESIGNS: Readonly<Record<SpikeDesign, Design>> = {
     rise: 0,
     cluster: { 4: 76, 5: 92, 6: 108 },
     reach: 0,
-    behind: false,
-    // neon r2: the nova and its flash 50 ms earlier, full as the hit lands
+    behind: true,
+    // neon r2: the nova and its flash 50 ms earlier, full as the hit lands; r3: drawn BEHIND Fomor
     lead: 75,
     spin: 0,
     shatterAt: 180,
     shatterMs: 150,
     meltAt: 50,
     meltMs: 200,
-    tail: 450,
+    // neon r3: frost held 30 ms longer
+    tail: 480,
     charge: 36,
     crack: 92,
     flash: 64,
@@ -211,7 +212,8 @@ export const DESIGNS: Readonly<Record<SpikeDesign, Design>> = {
     shatterMs: 160,
     meltAt: 50,
     meltMs: 210,
-    tail: 460,
+    // neon r3: frost held 30 ms longer
+    tail: 490,
     charge: 34,
     crack: 96,
     flash: 60,
@@ -494,12 +496,16 @@ export function spikePieces(moment: SpikeMoment): SpikePiece[] {
     const spin = d.spin * Math.max(0, t - C) * 0.001 + (noise(seed * 5) - 0.5) * 0.6;
     const shatter = win(t, C + d.shatterAt, d.shatterMs);
     const open = C - d.lead;
+    // behind the flyer: sorted just under its body (falling back to the ground under it once it is gone)
+    const behindFlyer = d.behind ? { ground: moment.ground, flyer: -1 as const } : {};
     if (t >= open && shatter < 0) {
       const frame = t < open + 30 ? 1 : t < open + 60 ? 2 : 3;
-      paint.put(`cluster${frame}`, "air", moment.target, spin, s * flip, s, 1);
+      paint.put(`cluster${frame}`, d.behind ? "depth" : "air", moment.target, spin, s * flip, s, 1, behindFlyer);
     } else if (shatter >= 0 && shatter < 1) {
       const frame = 1 + Math.min(2, Math.floor(shatter * 3));
-      paint.put(`shatter${frame}`, "air", moment.target, spin, s * flip * (1 + 0.15 * shatter), s * (1 + 0.15 * shatter), frame < 3 ? 1 : 1 - smooth((shatter - 0.67) / 0.33));
+      const grow = 1 + 0.15 * shatter;
+      const fade = frame < 3 ? 1 : 1 - smooth((shatter - 0.67) / 0.33);
+      paint.put(`shatter${frame}`, d.behind ? "depth" : "air", moment.target, spin, s * flip * grow, s * grow, fade, behindFlyer);
     }
   }
 
@@ -547,13 +553,14 @@ export function spikePieces(moment: SpikeMoment): SpikePiece[] {
       const at = d.kind === "ground" ? moment.ground : moment.target;
       const q = { x: at.x + side * (10 + 16 * smooth(m)), y: at.y - (d.kind === "ground" ? 4 + 8 * m : -6 + 6 * m) };
       const s = ((d.mist * k) / paint.w("mist")) * (0.65 + 0.5 * smooth(m));
-      const a = (look === "modern" ? 0.75 : 0.65) * smooth(m * 8) * (1 - smooth((m - 0.72) / 0.28));
+      // neon r3: Classic's mist +0.15 so it reads through the dust
+      const a = (look === "modern" ? 0.75 : 0.8) * smooth(m * 8) * (1 - smooth((m - 0.8) / 0.2));
       paint.put("mist", d.kind === "ground" ? "depth" : "air", q, 0, s * side, s, a, d.kind === "ground" ? { ground: q } : {});
     }
     const sn = win(t, C + 90, end - C - 90);
     if (sn >= 0 && sn < 1) {
       const s = (d.sparkle * k) / paint.w("sparkle");
-      paint.put("sparkle", "air", { x: moment.target.x, y: moment.target.y + 18 * sn }, 0, s * flip, s, smooth(sn * 6) * (1 - smooth((sn - 0.75) / 0.25)), {
+      paint.put("sparkle", "air", { x: moment.target.x, y: moment.target.y + 18 * sn }, 0, s * flip, s, smooth(sn * 6) * (1 - smooth((sn - 0.8) / 0.2)), {
         add: true,
       });
     }
