@@ -536,6 +536,10 @@ export class Save {
   @Property({ type: "json", columnType: "jsonb", nullable: true, lazy: true })
   incomedata?: OutpostIncomeData | null;
 
+  /** Trigger-maintained Flinger clock snapshot; explicitly selected only. */
+  @Property({ type: "json", columnType: "jsonb", nullable: true, lazy: true })
+  flingerdata?: import("../../services/yard/flingerData.js").FlingerData | null;
+
   /**
    * Empire points (`points` + `basevalue`, the Flash score from
    * `client/scripts/BASE.as:4835-4877`), whole, so the leaderboard can order
