@@ -116,10 +116,18 @@ try {
   result.abs = true;
   result.loggedAt = Date.now() - pageStart;
   if (arg.centre) {
+    // Drag the camera until Krampus stands at the asked screen point (a drag that starts on a building can miss).
     await page.waitForTimeout(1500);
     const [cx, cy] = arg.centre.split(",").map(Number);
-    const mid = await page.evaluate(() => { for (const v of window.__attackBattle.layer.views.values()) if (v.monsterId === "G6") { const g = v.body.getGlobalPosition(); return [g.x, g.y]; } return null; });
-    if (mid) { await page.mouse.move(700, 560); await page.mouse.down(); await page.mouse.move(700 + cx - mid[0], 560 + cy - mid[1], { steps: 6 }); await page.mouse.up(); }
+    const where = () => page.evaluate(() => { for (const v of window.__attackBattle.layer.views.values()) if (v.monsterId === "G6") { const g = v.body.getGlobalPosition(); return [g.x, g.y]; } return null; });
+    for (const [sx, sy] of [[700, 560], [300, 420], [620, 300], [820, 640]]) {
+      const mid = await where();
+      if (!mid || Math.hypot(cx - mid[0], cy - mid[1]) < 60) break;
+      await page.mouse.move(sx, sy); await page.mouse.down();
+      await page.mouse.move(sx + cx - mid[0], sy + cy - mid[1], { steps: 8 }); await page.mouse.up();
+      await page.waitForTimeout(250);
+    }
+    result.centred = await where();
   }
   const stills = Number(arg.stills);
   if (stills > 0) {
