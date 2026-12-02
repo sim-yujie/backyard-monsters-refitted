@@ -715,9 +715,9 @@ describe("AttackBattleLayer over a session", () => {
   it("adds its own containers after what the overlay already holds", () => {
     const { overlay, marker, layer } = setUp();
     expect(overlay.children[0]).toBe(marker);
-    // Effects, tower fire, Spurtz shells, the towers' glow and painted sparks, bars, the
-    // champions' immune pops and the creep effects (projectiles, smoke, numbers).
-    expect(overlay.children).toHaveLength(9);
+    // Effects, tower fire, Spurtz shells, the towers' glow and painted sparks, bars, Fomor's
+    // painted bolt, the champions' immune pops and the creep effects (projectiles, smoke, numbers).
+    expect(overlay.children).toHaveLength(10);
     layer.destroy();
     expect(overlay.children).toEqual([marker]);
   });
@@ -727,7 +727,8 @@ describe("AttackBattleLayer over a session", () => {
     const bars = overlay.children[6]!;
     const pops = overlay.getChildIndex(layer.immuneEffects.root);
     const numbers = overlay.getChildIndex(layer.creepEffects.root);
-    expect(pops).toBe(overlay.getChildIndex(bars) + 1);
+    // Fomor's painted bolt sits between the bars and the pops, where today's orb is drawn.
+    expect(pops).toBe(overlay.getChildIndex(bars) + 2);
     expect(numbers).toBe(pops + 1);
     layer.destroy();
   });
