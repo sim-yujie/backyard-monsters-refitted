@@ -6,6 +6,7 @@ import { FrostBakeFx, type FrostBakeHost, KRAMPUS_ABILITY_SET, KRAMPUS_AURA_SET 
 import { BreathJetFx } from "./breath/breathJet";
 import { breathFrame, holdsBreathPose } from "./breath/breathPose";
 import { IceShardFx } from "./iceShard/iceShardFx";
+import type { KrampusSpikesFx } from "./krampusSpikes/spikesFx";
 import {
   KORATH_ID,
   KRAMPUS_ICE_SHARDS_LEVEL,
@@ -1139,6 +1140,11 @@ export class AttackBattleLayer {
   private readonly yardBuildings: readonly YardBuilding[];
   /** Krampus's painted Ice Shards, the Glacier Volley (`iceShard/iceShardFx.ts`); today's shard until its atlas is in. */
   private iceShard: IceShardFx | null = null;
+  /**
+   * LOCAL TEST GAME ONLY: the four "juicy ice spikes" trials for his Ice Shards (owner, 2 Dec 2026), picked in the
+   * dev Arena (`krampusSpikes/`). Loaded only by a dev build; null until then, and "today" draws the volley above.
+   */
+  private krampusSpikes: KrampusSpikesFx | null = null;
   /** Krampus's Frost aura, the mist (owner's pick, 28 Nov 2026; {@link FrostBakeFx}). */
   private frostAura: FrostBakeFx | null = null;
   /** Loot orbs and loot numbers (`ParticleLoot`, `ParticleText`). */
@@ -1398,6 +1404,33 @@ export class AttackBattleLayer {
       low: this.effectsLow || this.juice === "reduced",
     });
     this.frostAura = new FrostBakeFx(KRAMPUS_AURA_SET, frostHost);
+    if (import.meta.env.DEV) {
+      const low = this.effectsLow || this.juice === "reduced";
+      void import("./krampusSpikes/spikesFx").then(({ KrampusSpikesFx }) => {
+        if (this.destroyed) return;
+        this.krampusSpikes = new KrampusSpikesFx({
+          air: () => this.airLayer(),
+          ground: () => this.debrisLayer(),
+          depth: () => this.depth,
+          feet: (id) => {
+            const view = this.views.get(id);
+            return view ? { x: view.lastX, y: view.lastY } : null;
+          },
+          target: (id) => {
+            const view = this.views.get(id);
+            return view ? { x: view.lastX, y: view.lastY - aimLift(view.snapshot ?? undefined) } : null;
+          },
+          zAt: (x, y) => creepZIndex(x, y, 0),
+          zOver: (id) => {
+            const body = this.views.get(id)?.body;
+            return body ? body.zIndex + 0.5 : null;
+          },
+          wanted: () => this.bakeKrampus().some((one) => one.level >= KRAMPUS_ICE_SHARDS_LEVEL),
+          classic: this.classic,
+          low,
+        });
+      });
+    }
 
     // The building side (issues #64, #66, #67). The towers draw into the same
     // `fire` graphics the tracers used; the building bars go under the splats,
@@ -1594,6 +1627,7 @@ export class AttackBattleLayer {
     }
     this.breathJet?.update(shown);
     this.iceShard?.update(shown);
+    this.krampusSpikes?.update(shown);
     this.frostAura?.update(shown);
     this.drawTaunts(marks?.taunted ?? [], shown);
     this.drawTowerMarks(marks?.stunned ?? [], marks?.marked ?? [], shown);
@@ -1675,6 +1709,7 @@ export class AttackBattleLayer {
     this.flyerShots.length = 0;
     this.breathJet?.clear();
     this.iceShard?.clear();
+    this.krampusSpikes?.clear();
     this.heldBuildingHp.clear();
     this.lastJump.clear();
     this.towerFx.standDown();
@@ -1753,6 +1788,7 @@ export class AttackBattleLayer {
     this.flyerShots.length = 0;
     this.breathJet?.clear();
     this.iceShard?.clear();
+    this.krampusSpikes?.clear();
     this.heldBuildingHp.clear();
     this.lastJump.clear();
     this.fx.dropProjectiles();
@@ -1986,6 +2022,7 @@ export class AttackBattleLayer {
     this.frostBake?.destroy();
     this.breathJet?.destroy();
     this.iceShard?.destroy();
+    this.krampusSpikes?.destroy();
     this.frostAura?.destroy();
     this.raiseFx.destroy();
     for (const filter of this.zombieFilters.values()) filter.destroy();
@@ -1995,6 +2032,7 @@ export class AttackBattleLayer {
     this.flyerShots.length = 0;
     this.breathJet?.clear();
     this.iceShard?.clear();
+    this.krampusSpikes?.clear();
     this.heldBuildingHp.clear();
     this.lastJump.clear();
     this.fx.destroy();
@@ -3194,6 +3232,22 @@ export class AttackBattleLayer {
     if (cue.kind === "breathOfFire" && this.breathJet?.ready) {
       // The painted jet, rooted at his mouth and following his drawn frame (`breath/breathJet.ts`).
       this.breathJet.breathe(cue.tick, cue.casterId, cue.targetId, cue.level, cue.to);
+      return;
+    }
+    if (
+      import.meta.env.DEV &&
+      cue.kind === "iceShards" &&
+      this.krampusSpikes?.shoot(cue.tick, cue.casterId, cue.from, cue.targetId, cue.level, cue.to)
+    ) {
+      // A dev trial's spikes (`krampusSpikes/`), landing as today's volley does; the chill crystals as ever.
+      if (this.frostBake?.ready) {
+        this.frostBake.shard(cue.tick, cue.casterId, cue.from, cue.targetId, cue.to, {
+          flight: cue.look.lands,
+          shape: throwShape,
+          head: cue.from,
+          marksOnly: true,
+        });
+      }
       return;
     }
     if (cue.kind === "iceShards" && this.iceShard?.ready) {

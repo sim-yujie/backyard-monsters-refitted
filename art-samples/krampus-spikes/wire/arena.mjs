@@ -82,20 +82,34 @@ try {
   const [dx, dy] = arg.drop.split(",").map(Number);
   result.flungAt = Date.now() - pageStart;
   await page.mouse.click(dx, dy);
+  await page.locator(".notice__close, [aria-label='Dismiss'], [aria-label='Close notice']").first().click({ timeout: 1500 }).catch(() => {});
   if (arg.extra) {
     await page.waitForTimeout(Number(process.env.KS_EXTRA_DELAY ?? 1200));
     const [ex, ey] = (process.env.KS_EXTRA_AT ?? "").split(",").map(Number);
     await page.evaluate(([extra, ex, ey]) => window.__attackBattle.fling(JSON.parse(extra), Number.isFinite(ex) ? { at: { x: ex, y: ey } } : {}), [arg.extra, ex, ey]);
   }
   // Log each shot's swing (video-relative ms).
-  await page.evaluate(() => {
+  await page.evaluate((pageStart) => {
     const L = window.__attackBattle.layer;
     window.__ksShots = [];
-    const t0 = performance.now();
-    const spikes = L.krampusSpikes;
     const orig = L.paintFlyerShot.bind(L);
-    L.paintFlyerShot = (cue) => { window.__ksShots.push([Math.round(performance.now() - t0), cue.kind, cue.level, spikes ? spikes.option : null]); return orig(cue); };
-  }).catch(() => {});
+    const at = (id) => { const v = L.views.get(id); if (!v) return null; const g = v.body.getGlobalPosition(); return [Math.round(g.x), Math.round(g.y)]; };
+    // A sync mark in the film: a magenta square in the top-left corner for 200 ms from each swing.
+    const mark = document.createElement("div");
+    mark.style.cssText = "position:fixed;left:0;top:0;width:8px;height:8px;z-index:2147483647;background:#000;pointer-events:none";
+    document.body.append(mark);
+    let off = 0;
+    L.paintFlyerShot = (cue) => {
+      const r = orig(cue);
+      mark.style.background = "#ff00ff";
+      clearTimeout(off);
+      off = setTimeout(() => { mark.style.background = "#000"; }, 200);
+      const s = L.krampusSpikes;
+      window.__ksShots.push([Date.now() - pageStart, cue.kind, cue.level, s ? s.option : null, s ? s.live : null, at(cue.casterId), at(cue.targetId)]);
+      return r;
+    };
+  }, pageStart).catch(() => {});
+  result.abs = true;
   result.loggedAt = Date.now() - pageStart;
   if (arg.centre) {
     await page.waitForTimeout(1500);

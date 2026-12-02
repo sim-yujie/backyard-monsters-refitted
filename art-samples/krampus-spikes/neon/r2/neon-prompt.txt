@@ -1,0 +1,16 @@
+Do NOT run any shell or terminal commands. Answer in Markdown only; do not edit or create any files.
+
+You are the ART DIRECTOR. Round 2 of Krampus's "juicy ice spikes" Ice Shards, now IN THE GAME (real in-game footage, Modern look). Your round-1 direction is in your-round-1-direction.md. Codex painted TWO takes of each of your four options; both are wired exactly to your beats (hit at 170 ms at level 6, gone by ~620-650 ms).
+
+Each strip is one shot in the game's dev Champion Arena: Krampus (green furry champion, bottom left; he flashes pink when hit) at level 6 against a level-6 Fomor (winged flyer) hovering over its golden cage, 100% zoom, cropped and enlarged 1.5x, 8 frames: +0, 60, 120, 170 (the hit), 230, 320, 440, 560 ms after his swing. White/red numbers, pink orbs, the spiky ice crown on Fomor (the existing chill mark) are the game's.
+Open these pictures in this folder (names given; do not wait for a listing):
+today-strip.png (today's Glacier Volley, the bar to beat);
+take1-a-strip.png, take2-a-strip.png (A Rime Skewer, ground); take1-b-strip.png, take2-b-strip.png (B Glacier Fang, ground); take1-c-strip.png, take2-c-strip.png (C Frost Lance, mid-air); take1-d-strip.png, take2-d-strip.png (D Blizzard Scythe, mid-air);
+pieces-a-take1-left-take2-right.png ... pieces-d-...png (the cut pieces of both takes, on grey).
+Notes: here Fomor hovers near the cage, so the head-to-flyer gap is short (~150 px); the ground clusters sort among buildings (the cage in front hides their base, by design); the ground cluster is drawn in front of Fomor (it skewers him).
+
+Answer in under 450 words:
+1. For each option A-D: which take is better (1 or 2) and why in one line; does it follow the 8 TikTok steps (charge, spikes, grow, fan out, crack, big finish, shatter, frost)? which steps are weak?
+2. For each option: does it read clearly better and more "juicy" than today's Glacier Volley at 100%? Yes / No + one line. If No, say what a REPAINT must change (one line).
+3. Code-only fixes per option (sizes in px, timings in ms, alpha, draw order), ranked HIGH / MEDIUM / LOW, only what would really hurt the owner's first impression. In particular: B's jaws hide Fomor fully for ~250 ms: keep, shrink, or draw behind him?
+4. Your ranking of the four, best first.
