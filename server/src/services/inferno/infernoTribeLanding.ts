@@ -34,7 +34,8 @@ import { fundPurse } from "../yard/surfaceInferno.js";
 import { descentFightableLog, purseAmounts } from "./descent.js";
 import { requireInfernoEnabled } from "./infernoGate.js";
 import { syncInfernoCap } from "./infernoLoad.js";
-import { infernoTribeOf } from "./infernoTribeMap.js";
+import { infernoTribeOf, servedInfernoTribeYard } from "./infernoTribeMap.js";
+import { defendersAfterBattle } from "./infernoPvp.js";
 import {
   currentInfernoTribes,
   infernoTribeRespawnAt,
@@ -119,14 +120,6 @@ export const landInfernoTribeAttack = async (
   }
 };
 
-/** The tribe yard as the start served it: the data file's, with the health it kept. */
-const tribeYard = (template: SaveData, baseid: string, kept: TribeData | undefined): Save =>
-  Object.assign(new Save(), {
-    ...structuredClone(template),
-    baseid,
-    buildinghealthdata: { ...(kept?.tribeHealthData ?? {}) },
-  });
-
 /** The tribe as the start served it, and the player's stored copy of it. */
 interface ServedInfernoTribe {
   readonly baseid: string;
@@ -139,7 +132,7 @@ const servedInfernoTribe = async (user: User, baseid: string): Promise<ServedInf
   const template = infernoTribeYardOf(baseid)!;
   const stored = await postgres.em.findOne(InfernoMaproom, { userid: user.userid });
   const kept = stored ? infernoTribeOf(stored, baseid) : undefined;
-  return { baseid, template, kept, yard: tribeYard(template, baseid, kept) };
+  return { baseid, template, kept, yard: servedInfernoTribeYard(template, baseid, kept) };
 };
 
 const land = async (ctx: Context, user: User, saveData: BaseSaveData, finalises: boolean) => {
@@ -220,6 +213,9 @@ const writeInfernoTribeLanding = async (
       if (battle) {
         state.tribeHealthData = battle.buildinghealthdata;
         state.damage = Math.max(0, Math.min(100, Math.floor(battle.damage)));
+        // The defenders the battle killed stay dead, and a fallen Housing
+        // Bunker's with it, until the tribe respawns (patch 9.7, as Flash).
+        state.monsters = defendersAfterBattle(yard, battle);
       }
       if (won) {
         state.destroyed = 1;
@@ -258,7 +254,10 @@ const writeInfernoTribeLanding = async (
   // the attack's checkpoint goes with it, so the finaliser does not land it again.
   await endRowlessAttack(ref, tribe.session.attackid);
 
-  if (battle) yard.buildinghealthdata = battle.buildinghealthdata;
+  if (battle) {
+    yard.buildinghealthdata = battle.buildinghealthdata;
+    yard.monsters = { ...landed.state.monsters };
+  }
   return {
     save: yard,
     tribe: {

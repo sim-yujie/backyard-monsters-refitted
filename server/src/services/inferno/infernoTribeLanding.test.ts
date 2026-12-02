@@ -178,7 +178,7 @@ const outcome = (part: Partial<AbandonedOutcome>): AbandonedOutcome => ({
 const now = () => Math.floor(Date.now() / 1000);
 
 /** The tribe attack the start mints, on `baseid`. */
-const startSession = (baseid = "214", capacity = 780) =>
+const startSession = (baseid = "214", capacity = 780, forces: unknown = FORCES, attackid = ATTACK_ID) =>
   store.set(
     infernoTribeSessionKey(ATTACKER),
     JSON.stringify({
@@ -186,10 +186,10 @@ const startSession = (baseid = "214", capacity = 780) =>
       flingerCapacity: capacity,
       session: serialiseAttackSession({
         attackerid: ATTACKER,
-        attackid: ATTACK_ID,
+        attackid,
         startedat: now(),
         entryHoused: { [INFERNO_BASEID]: { ...ARMY } },
-        defenderForces: FORCES as never,
+        defenderForces: forces as never,
         attackerAcademy: {},
       }),
     })
@@ -577,5 +577,134 @@ describe("the dashboard's monster counts (owner, 23 Nov 2026)", () => {
 
     expect(usage).toHaveLength(1);
     expect(usage[0]).toMatchObject({ tribe: "moloch", replayed: true });
+  });
+});
+
+const { servedInfernoTribeYard } = await import("./infernoTribeMap.js");
+const { respawnInfernoTribe } = await import("./infernoTribes.js");
+const { servedDefenderForces } = await import("../base/combat/defenderForces.js");
+
+/**
+ * Patch 9.7 (owner's fix A, 2 Dec 2026): the defenders a Moloch tribe's
+ * Housing Bunker loses stay lost until the tribe respawns, as in Flash; a
+ * fallen Housing Bunker's monsters die with it.
+ */
+describe("killed defenders stay dead until the tribe respawns (patch 9.7)", () => {
+  const TRIBE = "220";
+  const BUNKER = 123;
+
+  /** The tribe as an attack start serves it now, from the stored state. */
+  const served = () => servedInfernoTribeYard(infernoTribeYardOf(TRIBE)!, TRIBE, tribeState(TRIBE) as never);
+
+  test("the data file has one Housing Bunker holding ten Spurtz on this tribe", () => {
+    const rows = infernoTribeYardOf(TRIBE)!.buildingdata as Record<string, { t: number; id: number }>;
+    expect(Object.values(rows).filter((row) => row.t === 128).map((row) => row.id)).toEqual([BUNKER]);
+    expect(infernoTribeYardOf(TRIBE)!.monsters).toEqual({ IC1: 10 });
+  });
+
+  test("the ones the battle killed stay dead: the next attack serves only the survivors", async () => {
+    startSession(TRIBE);
+    canned = { damage: 20, bunkerGarrisons: { [BUNKER]: { IC1: 4 } } };
+    expect(await run(finalSave(TRIBE))).toBeNull();
+    expect(tribeState(TRIBE)!.monsters).toEqual({ IC1: 4 });
+
+    // The next start serves four, and its landing fights from the same four.
+    const second = served();
+    expect(second.monsters).toEqual({ IC1: 4 });
+    const forces = await servedDefenderForces(second);
+    startSession(TRIBE, 780, forces, ATTACK_ID + 1);
+    canned = { damage: 25, bunkerGarrisons: { [BUNKER]: { IC1: 1 } } };
+    expect(await run(finalSave(TRIBE, { attackid: String(ATTACK_ID + 1) }))).toBeNull();
+    expect(inputs[1]!.defence).toEqual(forces);
+    expect(tribeState(TRIBE)!.monsters).toEqual({ IC1: 1 });
+  });
+
+  test("a Housing Bunker that falls takes its monsters with it, the ones out of it too", async () => {
+    startSession(TRIBE);
+    canned = { damage: 30, buildinghealthdata: { [BUNKER]: 0 }, bunkerGarrisons: { [BUNKER]: { IC1: 7 } } };
+    expect(await run(finalSave(TRIBE))).toBeNull();
+    expect(tribeState(TRIBE)!.monsters).toEqual({});
+    // A kept {} is none at all, never the data file's ten again.
+    expect(served().monsters).toEqual({});
+    expect((await servedDefenderForces(served())).bunkers).toEqual({});
+  });
+
+  test("the respawn brings the data file's defenders back", async () => {
+    startSession(TRIBE);
+    canned = { damage: 20, bunkerGarrisons: { [BUNKER]: { IC1: 2 } } };
+    expect(await run(finalSave(TRIBE))).toBeNull();
+    expect(served().monsters).toEqual({ IC1: 2 });
+
+    respawnInfernoTribe(tribeState(TRIBE) as never);
+    expect(tribeState(TRIBE)!.monsters).toBeUndefined();
+    expect(served().monsters).toEqual({ IC1: 10 });
+  });
+
+  test("an attack left without a save stores the survivors from its checkpoint's battle", async () => {
+    startSession(TRIBE);
+    sets.clear();
+    canned = { damage: 10, bunkerGarrisons: { [BUNKER]: { IC1: 6 } } };
+    expect(await sendCheckpoint(TRIBE, SCRATCH, 1_200, [INFERNO_BASEID])).toMatchObject({ stored: true });
+    expect(await finaliseRowlessAttacksOf(ATTACKER, "load")).toBe(1);
+    expect(tribeState(TRIBE)!.monsters).toEqual({ IC1: 6 });
+  });
+
+  test("with no battle to replay the tribe keeps the defenders it had", async () => {
+    maproom = { userid: ATTACKER, tribedata: [{ baseid: TRIBE, tribeHealthData: {}, monsters: { IC1: 3 } }] };
+    startSession(TRIBE);
+    const ctx = finalSave(TRIBE, { flinglog: "" });
+    expect(await run(ctx)).toBeNull();
+    expect(inputs).toHaveLength(0);
+    expect(tribeState(TRIBE)!.monsters).toEqual({ IC1: 3 });
+  });
+
+  test("two real battles: the survivors of the first are all the second fights, and fewer come out of it", async () => {
+    const fling = (attackid: number, count: number) =>
+      finalSave(TRIBE, {
+        attackid: String(attackid),
+        // Spurtz at the Housing Bunker's corner of the yard: the bunker stands, some defenders die.
+        flinglog: JSON.stringify({
+          v: 1,
+          seed: 7,
+          events: [{ kind: "fling", t: 40, x: 420, y: -160, r: 60, monsters: { IC1: count } }],
+        }),
+      });
+
+    startSession(TRIBE, 780, await servedDefenderForces(served()));
+    expect(await run(fling(ATTACK_ID, 15))).toBeNull();
+    const first = (tribeState(TRIBE)!.monsters as Record<string, number>).IC1 ?? 0;
+    expect(Number(tribeState(TRIBE)!.tribeHealthData[BUNKER])).toBeGreaterThan(0);
+    expect(first).toBeGreaterThan(0);
+    expect(first).toBeLessThan(10);
+
+    // The second start deals exactly the survivors into the Housing Bunker.
+    const forces = await servedDefenderForces(served());
+    const garrison = Object.values(forces.bunkers).flatMap((bunker) => Object.values(bunker as Record<string, number>));
+    expect(garrison.reduce((sum, count) => sum + count, 0)).toBe(first);
+    startSession(TRIBE, 780, forces, ATTACK_ID + 1);
+    expect(await run(fling(ATTACK_ID + 1, 6))).toBeNull();
+    expect(inputs[1]!.defence).toEqual(forces);
+    expect((tribeState(TRIBE)!.monsters as Record<string, number>).IC1 ?? 0).toBeLessThanOrEqual(first);
+  });
+
+  test("a real battle left mid-fight keeps the defenders still out and alive, not only the ones home", async () => {
+    startSession(TRIBE, 780, await servedDefenderForces(served()));
+    sets.clear();
+    const log = { v: 1, seed: 7, events: [{ kind: "fling", t: 40, x: 420, y: -160, r: 60, monsters: { IC1: 15 } }] };
+    // Its last checkpoint while the Spurtz are still out fighting.
+    expect(await sendCheckpoint(TRIBE, log, 550, [INFERNO_BASEID])).toMatchObject({ stored: true });
+    expect(await finaliseRowlessAttacksOf(ATTACKER, "load")).toBe(1);
+    const kept = (tribeState(TRIBE)!.monsters as Record<string, number>).IC1 ?? 0;
+    expect(Number(tribeState(TRIBE)!.tribeHealthData[BUNKER])).toBeGreaterThan(0);
+    expect(kept).toBeGreaterThan(0);
+    expect(kept).toBeLessThan(10);
+  });
+
+  test("a real battle that brings the Housing Bunker down leaves the tribe no defenders", async () => {
+    startSession(TRIBE, 780, await servedDefenderForces(served()));
+    const log = { v: 1, seed: 7, events: [{ kind: "fling", t: 40, x: 300, y: 150, r: 60, monsters: { IC1: 30, IC2: 5 } }] };
+    expect(await run(finalSave(TRIBE, { flinglog: JSON.stringify(log) }))).toBeNull();
+    expect(tribeState(TRIBE)!.tribeHealthData[BUNKER]).toBe(0);
+    expect(tribeState(TRIBE)!.monsters).toEqual({});
   });
 });

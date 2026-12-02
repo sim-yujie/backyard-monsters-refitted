@@ -264,4 +264,25 @@ describe("starting a Descent attack", () => {
     await infernoAttackStart(ctx, async () => {});
     expect(ctx.body.base.buildinghealthdata).toEqual({ "3": 0 });
   });
+
+  test("the defenders earlier attacks killed stay dead: only the survivors defend (patch 9.7)", async () => {
+    const looted = { r1: 0, r2: 0, r3: 0, r4: 0 };
+    row = { ...progressRow(5), descent_yards: { "206": { health: {}, looted, monsters: { IC1: 3 } } } };
+    const ctx = contextFor({ kind: "descent", baseid: "206" });
+    await infernoAttackStart(ctx, async () => {});
+    const bunker = Object.values(descentYardOf(5).buildingdata as Record<string, { t: number; id: number }>).find(
+      (building) => building.t === 128
+    )!;
+    expect(ctx.body.base.monsters).toEqual({ IC1: 3 });
+    expect(ctx.body.defenderforces.bunkers).toEqual({ [bunker.id]: { IC1: 3 } });
+  });
+
+  test("a yard whose defenders all died defends with none, not the data file's (patch 9.7)", async () => {
+    const looted = { r1: 0, r2: 0, r3: 0, r4: 0 };
+    row = { ...progressRow(5), descent_yards: { "206": { health: {}, looted, monsters: {} } } };
+    const ctx = contextFor({ kind: "descent", baseid: "206" });
+    await infernoAttackStart(ctx, async () => {});
+    expect(ctx.body.base.monsters).toEqual({});
+    expect(ctx.body.defenderforces.bunkers).toEqual({});
+  });
 });

@@ -47,10 +47,13 @@ export class InfernoProgress {
 
   /**
    * What each Descent yard not yet beaten kept from the attacks on it, by base
-   * id: `{ health, looted }` (migration `20261026_AddDescentYardsToInfernoProgress.ts`).
+   * id: `{ health, looted }` (migration `20261026_AddDescentYardsToInfernoProgress.ts`),
+   * and since patch 9.7 the `monsters` it still defends with.
    */
   @Property({ type: "json", columnType: "jsonb", defaultRaw: "'{}'::jsonb" })
-  descent_yards: Opt<Record<string, { health: Record<string, number>; looted: Record<string, number> }>> = {};
+  descent_yards: Opt<
+    Record<string, { health: Record<string, number>; looted: Record<string, number>; monsters?: Record<string, number> }>
+  > = {};
 
   /** When the 13th Descent yard fell; null until then. */
   @Property({ type: Date, nullable: true })

@@ -1,3 +1,4 @@
+import { Save } from "../../database/models/save.model.js";
 import { molochTribes } from "../../game-data/tribes/inferno/molochTribes.js";
 import {
   bucketCost,
@@ -98,6 +99,21 @@ export const descentRefusal = (progress: InfernoProgressRecord, baseid: unknown)
   return index === next ? null : "notNextBase";
 };
 
+/**
+ * The Descent yard an attack fights, as both its start and its landing build
+ * it: the data file's, with the health and the defenders the last attack on
+ * it left (`kept`). The defenders it lost stay lost until the yard is beaten
+ * (patch 9.7, as Flash); a yard with none kept has the data file's. A kept
+ * `{}` is a yard whose defenders all died.
+ */
+export const servedDescentYard = (template: SaveData, baseid: string, kept: DescentYardState | undefined): Save =>
+  Object.assign(new Save(), {
+    ...structuredClone(template),
+    baseid,
+    buildinghealthdata: { ...(kept?.health ?? {}) },
+    monsters: structuredClone(kept?.monsters ?? template.monsters),
+  });
+
 /** A Descent yard as the data file has it (`game-data/tribes/inferno/molochTribes.ts`). */
 export const descentYardOf = (index: number): SaveData => {
   const baseid = descentBaseidOf(index);
@@ -168,6 +184,11 @@ export interface DescentYardState {
   readonly health: Readonly<Record<string, number>>;
   /** What it has given up so far. */
   readonly looted: Readonly<ResourceAmounts>;
+  /**
+   * The defenders its last attack left (patch 9.7); absent while none is kept
+   * (a yard last attacked before then), when it has the data file's.
+   */
+  readonly monsters?: Readonly<Record<string, number>>;
 }
 
 /** The fight's result on one Descent yard, as the landing writes it. */
@@ -177,6 +198,8 @@ export interface DescentResult {
   readonly health: Readonly<Record<string, number>>;
   /** The loot credited this attack. */
   readonly loot: ResourceAmounts;
+  /** The defenders the yard is left with, or undefined to keep what it had. */
+  readonly monsters?: Readonly<Record<string, number>>;
 }
 
 /** The progress after a landed Descent attack, and what it changed. */
@@ -194,8 +217,8 @@ export interface DescentProgressUpdate {
 /**
  * The progress a landed Descent attack leaves (WP 1.12): a win at 90% damage
  * or more beats the yard (and forgets what it kept); a loss keeps the yard as
- * the fight left it, its health and what it has given up, so the next attack
- * goes on from there. The best damage only goes up.
+ * the fight left it, its health, its defenders and what it has given up, so
+ * the next attack goes on from there. The best damage only goes up.
  */
 export const descentProgressAfter = (
   progress: InfernoProgressRecord,
@@ -215,7 +238,8 @@ export const descentProgressAfter = (
   } else {
     const looted = { ...(yards[baseid]?.looted ?? { r1: 0, r2: 0, r3: 0, r4: 0 }) };
     for (const key of RESOURCE_KEYS) looted[key] = (looted[key] ?? 0) + result.loot[key];
-    yards[baseid] = { health: { ...result.health }, looted };
+    const monsters = result.monsters ?? yards[baseid]?.monsters;
+    yards[baseid] = { health: { ...result.health }, looted, ...(monsters && { monsters: { ...monsters } }) };
   }
 
   const captured = won && destroyed.every((flag) => flag === 1);

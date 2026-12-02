@@ -5,6 +5,7 @@ import { Save } from "../../database/models/save.model.js";
 import type { User } from "../../database/models/user.model.js";
 import { BaseType } from "../../enums/Base.js";
 import { noInfernoYardErr } from "../../errors/errors.js";
+import type { SaveData } from "../../types/EntityData.js";
 import type { TribeData } from "../../types/TribeData.js";
 import {
   currentInfernoTribes,
@@ -98,6 +99,22 @@ export const loadInfernoTribes = async (
 /** The stored state of one tribe, or undefined while nothing has attacked it this life. */
 export const infernoTribeOf = (row: InfernoMaproom, baseid: string): TribeData | undefined =>
   (row.tribedata ?? []).find((tribe) => String(tribe.baseid) === baseid);
+
+/**
+ * The tribe yard an attack fights, as both its start and its landing build
+ * it: the data file's, with the health and the defenders its last landed
+ * attack left (`kept`). The defenders the Housing Bunkers lost stay lost
+ * until the tribe respawns (`respawnInfernoTribe`), as in Flash (patch 9.7);
+ * a tribe with none kept yet (never attacked since, or just respawned) has
+ * the data file's. A kept `{}` is a tribe whose defenders all died.
+ */
+export const servedInfernoTribeYard = (template: SaveData, baseid: string, kept: TribeData | undefined): Save =>
+  Object.assign(new Save(), {
+    ...structuredClone(template),
+    baseid,
+    buildinghealthdata: { ...(kept?.tribeHealthData ?? {}) },
+    monsters: structuredClone(kept?.monsters ?? template.monsters),
+  });
 
 /** The seven tribes as the map shows them. */
 export const infernoTribeViews = ({ row, slots }: Pick<InfernoTribes, "row" | "slots">): InfernoTribeView[] =>
