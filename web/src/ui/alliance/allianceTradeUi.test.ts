@@ -250,8 +250,8 @@ describe("Trade tab", () => {
     expect(why.querySelector<HTMLElement>(".game-icon")?.dataset["icon"]).toBe(icon);
   });
 
-  it("says the trade is over 10% of your storage, with the most you could give (owner, 2 Dec)", () => {
-    expect(TRADE_TEXT.block.overCap("25.3M")).toBe("Trade is over 10% of your storage (max 25.3M)");
+  it("says the trade is over 10% of storage, with the most you could give (owner, 2 Dec)", () => {
+    expect(TRADE_TEXT.block.overCap("25.3M")).toBe("Over 10% of storage (max 25.3M)");
   });
 
   it("a taken request leaves Mates' requests at once (owner, 19 Nov)", async () => {

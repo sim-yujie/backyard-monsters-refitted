@@ -83,7 +83,7 @@ export const TRADE_TEXT = {
     mineWaits: (time: string) => `Mates can accept it in ${time}`,
     short: (need: string, what: string, held: string) => `Need ${need} ${what} · you have ${held}`,
     // Owner (2 Dec): the trade itself is too big; the amount says what would fit.
-    overCap: (amount: string) => `Trade is over 10% of your storage (max ${amount})`,
+    overCap: (amount: string) => `Over 10% of storage (max ${amount})`,
     mateOverCap: (name: string) => `Over 10% of ${name}'s storage`,
     full: "Your storage is full",
     mateFull: (name: string) => `${name}'s storage is full`,
