@@ -90,7 +90,7 @@ const ATLAS = atlasData as unknown as Atlas;
 
 /** The sheet for a Quality: High as built, Medium half and Low a quarter of it (Pixi reads `@0.5x` as its resolution). */
 export const ridgeSheetUrl = (level: Quality): string =>
-  `/assets/fx/krampusspikes/ridge.modern${level === "high" ? "" : level === "medium" ? "@0.5x" : "@0.25x"}.webp`; // art path
+  `/assets/fx/krampusspikes/ridge.modern${level === "high" ? "" : level === "medium" ? "@0.5x" : "@0.25x"}.webp`; // art path, not fetched here: the load wraps it in artUrl()
 
 /* ── The pieces at one moment (pure: tests read this) ─────────────────── */
 
