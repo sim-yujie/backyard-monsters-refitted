@@ -10,7 +10,14 @@ import { settings } from "./settings";
  * (the `android-chromium` project in playwright.config.ts), on the screens
  * where it failed, with both of the build's preview cards: a plain outpost
  * with one kind housed, and the busiest one. No sign-in: the cards open from
- * the build's preview over the first screen.
+ * the build's preview over the sign-in screen.
+ *
+ * The preview hook is there before the sign-in screen is (it loads with the
+ * page, the game's first screen still says "Starting…"), and the switch to the
+ * sign-in screen clears every window on the page, so a card opened that early
+ * vanished and the check timed out waiting for it (CI, 2 Dec 2026: a busy
+ * runner's late frames widened that moment). The cards open once the sign-in
+ * screen shows.
  *
  * Every foot button must be the top element at its centre, and a real tap
  * there must reach it.
@@ -98,6 +105,8 @@ for (const [width, height] of SCREENS) {
       await page.waitForFunction(() => typeof (globalThis as Record<string, unknown>)["__yardCardPreview"] === "function", null, {
         timeout: 60_000,
       });
+      // The first screen settled: the sign-in screen is up, so no screen switch clears the card.
+      await page.locator(".scene-centre--login").waitFor({ timeout: 60_000 });
       const problems: string[] = [];
       for (const kind of KINDS) {
         await openCard(page, kind);

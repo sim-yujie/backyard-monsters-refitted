@@ -22,9 +22,10 @@ import type { AbilityAtlas, AbilityBitSpec } from "../abilityBits";
 /* ── Takes ───────────────────────────────────────────────────────────────── */
 
 /**
- * The takes `?labfx=` picks. `b` is the owner's pick and every ability's
- * home; `a` and `c` are the pilot's other two (Fink and Bandito only),
- * frozen in `abilities/pilotTakes.ts`.
+ * The takes `?labfx=` picks. `b` is the owner's pick, every ability's home
+ * and every player's look from beta 10 (`LAB_FX_DEFAULT`, `?labfx=off` for
+ * today's look); `a` and `c` are the pilot's other two (Fink and Bandito
+ * only), frozen in `abilities/pilotTakes.ts`.
  */
 export type LabFxTakeId = "a" | "b" | "c";
 export const LAB_FX_TAKES: readonly LabFxTakeId[] = ["a", "b", "c"];

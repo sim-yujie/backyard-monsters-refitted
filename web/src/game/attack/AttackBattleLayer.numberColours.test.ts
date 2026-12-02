@@ -188,8 +188,14 @@ describe("whose side the player watching is on", () => {
 });
 
 describe("a ranked Malphus's dodge over a real fight (owner, 1 Dec 2026)", () => {
-  for (const classic of [false, true]) {
-    it(`${classic ? "Classic" : "Modern"}: shows a plain red 0 over the Malphus, never the word "Dodge"`, async () => {
+  // Take B is every player's look from beta 10; `?labfx=off` (null) is today's.
+  for (const [classic, labFx] of [
+    [false, "b"],
+    [true, "b"],
+    [false, null],
+    [true, null],
+  ] as const) {
+    it(`${classic ? "Classic" : "Modern"}, ${labFx ? "take B" : "labfx off"}: shows a plain red 0 over the Malphus, never the word "Dodge"`, async () => {
       const malphus: AttackTarget = { ...target, roster: { ...target.roster, monsters: { IC3: 6 }, ranks: { IC3: 3 } } };
       const session = new AttackSession({ target: malphus, seed: 3 });
       session.load(yardOf());
@@ -202,7 +208,8 @@ describe("a ranked Malphus's dodge over a real fight (owner, 1 Dec 2026)", () =>
         juice: classic ? "off" : "full",
         classic,
         effectsQuality: "full",
-        labFx: null,
+        labFx,
+        labFxSheet: blankSheet,
         textures: new MonsterSheetTextures(blankSheet),
         shotSheet: () => Promise.resolve(new Texture({ source: new TextureSource({ width: 768, height: 1728 }) })),
       });
