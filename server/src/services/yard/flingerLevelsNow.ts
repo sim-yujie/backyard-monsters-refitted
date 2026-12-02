@@ -1,3 +1,4 @@
+import { flingerDataSave } from "./flingerData.js";
 import { Save } from "../../database/models/save.model.js";
 import { postgres } from "../../server.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
@@ -49,19 +50,27 @@ export const flingerLevelsWithNextChange = async (
     Save,
     { baseid: { $in: unique } },
     {
-      fields: ["baseid", "flinger", "buildingdata", "buildinghealthdata", "savetime"],
+      fields: ["baseid", "flingerdata", "savetime", "flinger"],
       disableIdentityMap: true,
     },
   );
 
+  const missing = rows.filter((row) => !flingerDataSave(row.flingerdata, row)).map((row) => row.baseid);
+  const fallback = missing.length ? await postgres.em.find(Save, { baseid: { $in: missing } }, {
+    fields: ["baseid", "flinger", "buildingdata", "buildinghealthdata", "savetime"],
+    disableIdentityMap: true,
+  }) : [];
+  const whole = new Map(fallback.map((row) => [row.baseid, row]));
   const now = getCurrentDateTime();
   const levels = new Map<string, number | undefined>();
   let nextChangeIn: number | undefined;
   for (const row of rows) {
-    const level = flingerLevelAt(row, now);
+    const input = flingerDataSave(row.flingerdata, row) ?? whole.get(row.baseid);
+    if (!input) continue;
+    const level = flingerLevelAt(input, now);
     levels.set(row.baseid, level);
     if (horizon > 0) {
-      const changeIn = secondsUntilFlingerLevelChanges(row, now, level, horizon);
+      const changeIn = secondsUntilFlingerLevelChanges(input, now, level, horizon);
       if (changeIn !== undefined && (nextChangeIn === undefined || changeIn < nextChangeIn)) nextChangeIn = changeIn;
     }
   }
