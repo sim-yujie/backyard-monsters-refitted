@@ -301,6 +301,9 @@ export const hasAnythingToSend = (roster: AttackRoster): boolean =>
  */
 export const NOTHING_IN_RANGE = "You have no monsters or healthy champion in range.";
 
+/** Attack's refusal on a tribe camp at 100% damage: nothing is left standing to attack. */
+export const WIPED_OUT = "Destroyed 100%: nothing left to attack.";
+
 /**
  * Why Attack is not offered on this cell, or null when it is.
  *
@@ -323,6 +326,9 @@ export const attackRefusal = (
       return outpost ? "This outpost is under damage protection." : "This yard is under damage protection.";
     }
     if (payload.t !== undefined && payload.t > nowSeconds) return "You have a truce with this player.";
+  } else if (payload.b === CellType.WILD_MONSTER && payload.dm >= 100) {
+    // A camp wrecked to the last building (owner, 1 Dec 2026): Attack shows, greyed.
+    return WIPED_OUT;
   }
   if (roster.flingerLevel === 0) return "None of your flingers can reach this cell.";
   if (!hasAnythingToSend(roster)) return NOTHING_IN_RANGE;

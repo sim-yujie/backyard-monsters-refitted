@@ -696,3 +696,67 @@ describe("Repeat attack's putty fee (owner, 20 Nov 2026)", () => {
     expect(shortfallText({ kind: "fee", need: 2_500_000, have: 2_499_999 })).toBe("Putty: 1 short");
   });
 });
+
+describe("Repeat attack from the base window: no Attack now sheet (owner, 1 Dec 2026)", () => {
+  it("a plan that can run starts at once and lands on the result, with no confirm sheet", async () => {
+    const modal = document.createElement("div");
+    const api = calls();
+    const shown: string[] = [];
+    const observer = new MutationObserver(() => {
+      for (const sheet of modal.querySelectorAll(".auto-attack--confirm")) shown.push(sheet.className);
+    });
+    observer.observe(modal, { childList: true, subtree: true });
+    const onAttacked = vi.fn();
+    const flow = new AutoAttackFlow({ baseid: BASEID, cell: CELL, modal, onWatch: vi.fn(), onAttacked, calls: api });
+    await flow.start(answer(), { direct: true });
+    await settle();
+    observer.disconnect();
+
+    expect(shown).toEqual([]);
+    expect(api.run).toHaveBeenCalledTimes(1);
+    expect(api.run).toHaveBeenCalledWith(BASEID, null);
+    expect(onAttacked).toHaveBeenCalledWith(RESULT);
+    expect(text(modal)).toContain("Attack result");
+    expect(button(modal, "Attack now")).toBeUndefined();
+  });
+
+  it("a refused plan still shows its sheet with the reason, and nothing runs", async () => {
+    const modal = document.createElement("div");
+    const api = calls();
+    const flow = new AutoAttackFlow({ baseid: BASEID, modal, onWatch: vi.fn(), calls: api });
+    await flow.start(answer({ missing: [{ kind: "monster", id: "C1", need: 300, have: 120 }] }), { direct: true });
+    await settle();
+
+    expect(api.run).not.toHaveBeenCalled();
+    expect(modal.querySelector(".auto-attack--refused")).not.toBeNull();
+    expect(button(modal, "Attack now")?.disabled).toBe(true);
+  });
+
+  it("monsters that must move first get the Move and attack sheet: nothing moves unseen", async () => {
+    const modal = document.createElement("div");
+    const api = calls();
+    const flow = new AutoAttackFlow({ baseid: BASEID, modal, onWatch: vi.fn(), calls: api });
+    const moves = {
+      moves: [{ from: "1000230215", to: "1000242208", monsters: { C1: 120 } }],
+      movesKey: "the-key",
+      yards: { "1000230215": { main: false, x: 230, y: 215 }, "1000242208": { main: false, x: 242, y: 208 } },
+    };
+    await flow.start(answer(moves), { direct: true });
+    await settle();
+
+    expect(api.run).not.toHaveBeenCalled();
+    expect(button(modal, "Move and attack")?.disabled).toBe(false);
+  });
+
+  it("someone else attacking the camp, or out of range: the sheet says so, nothing runs", async () => {
+    for (const refusal of [{ underAttack: true }, { outOfRange: true }]) {
+      const modal = document.createElement("div");
+      const api = calls();
+      const flow = new AutoAttackFlow({ baseid: BASEID, modal, onWatch: vi.fn(), calls: api });
+      await flow.start(answer(refusal), { direct: true });
+      await settle();
+      expect(api.run).not.toHaveBeenCalled();
+      expect(text(modal)).toMatch(/attacking this camp right now|out of your Flingers' range/);
+    }
+  });
+});

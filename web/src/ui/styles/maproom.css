@@ -875,10 +875,7 @@
 }
 
 /* ── The slim cell panel (#174, R-MR2-Panel) ────────────────────────────── */
-
-.map-dock--right.mr2-cell-dock {
-  width: 372px;
-}
+/* Since 1 Dec 2026 its parts live in the centred base window (base-window.css). */
 
 .mr2-cell {
   display: flex;
@@ -1316,10 +1313,6 @@
 }
 
 @media (max-width: 620px) {
-  .map-dock--right.mr2-cell-dock {
-    width: auto;
-  }
-
   .mr2-cell {
     gap: var(--space-3);
     padding: var(--space-2) var(--space-4) 18px;

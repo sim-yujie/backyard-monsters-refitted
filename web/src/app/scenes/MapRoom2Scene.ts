@@ -98,7 +98,6 @@ import {
   type MapFocus,
   type MapView,
 } from "@/game/maproom/mapFocus";
-import { panClearOfPanel } from "@/game/maproom/keepClear";
 import { housedOf, relocateAffordable } from "@/game/maproom/moveYards";
 import type { ArmyYard } from "@/game/maproom/transferPlan";
 import { academyLevel } from "@/game/monsters/housing";
@@ -1443,36 +1442,6 @@ export class MapRoom2Scene implements Scene {
     this.renderer.setSelected(cell);
     this.updateBookmarkTarget();
     this.ui?.showCell(cell, this.store.getCell(cell.col, cell.row));
-    this.keepClearOfPanel(cell);
-  }
-
-  /** Pans a selected cell out from under its own cell panel (`keepClear.ts`, #153). */
-  private keepClearOfPanel(cell: OffsetCell): void {
-    const ui = this.ui;
-    const panel = ui?.cellPanelRect();
-    if (!ui || !panel) return;
-    const point = this.worldToCanvas(this.cellPoint(cell));
-    // A cell is drawn smaller towards the top of the tilted screen.
-    const scale = this.camera.zoom * (this.tilt ? this.tilt.scaleAt(point.y) : 1);
-    const pan = panClearOfPanel({
-      point,
-      halfWidth: (mapRoomGrid.cellWidth / 2) * scale,
-      halfHeight: (mapRoomGrid.cellHeight / 2) * scale,
-      panel,
-      viewportWidth: this.viewportWidth,
-      hudBottom: ui.hudBottom(),
-    });
-    if (!pan) return;
-    this.camera.settle();
-    if (this.tilt) {
-      // The pan is in canvas pixels; move the flat camera so the cell lands there.
-      const now = this.worldToCanvas(this.cellPoint(cell));
-      const from = this.tilt.toFlat(now);
-      const to = this.tilt.toFlat({ x: now.x + pan.dx, y: now.y + pan.dy });
-      this.camera.panByScreen(to.x - from.x, to.y - from.y);
-      return;
-    }
-    this.camera.panByScreen(pan.dx, pan.dy);
   }
 
   private clearSelection(): void {
@@ -1760,7 +1729,9 @@ export class MapRoom2Scene implements Scene {
   /* ── Auto-attack (#221) ─────────────────────────────────────────────── */
 
   /**
-   * Repeat attack's confirm sheet and result, over the map. A landed attack
+   * Repeat attack from the base window, over the map: straight to the working
+   * bar and the result (owner, 1 Dec 2026: no "Attack now" sheet), or the sheet
+   * when monsters must move first or the plan was refused. A landed attack
    * spent monsters and banked loot, so the zones and the player's own yard
    * are read again, and the camp's panel asks what a repeat would do now.
    */
@@ -1801,7 +1772,7 @@ export class MapRoom2Scene implements Scene {
         });
         context.goTo(SceneName.YARD);
       },
-    }).start(answer);
+    }).start(answer, { direct: true });
   }
 
   /** Reads the player's own yard again: its pool and its army moved. */

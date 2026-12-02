@@ -16,7 +16,8 @@ import type { AchievementsDoor } from "@/ui/achievements/AchievementsDoor";
 import { addFriendButton } from "@/ui/friends/AddFriendButton";
 import { Hud } from "@/ui/Hud";
 import { ZoomControl } from "@/ui/ZoomControl";
-import { CellPanel, type OwnFlinger, type OwnMoves } from "./CellPanel";
+import type { CellPanelOptions, OwnFlinger, OwnMoves } from "./CellPanel";
+import { BaseWindow, isBaseCell } from "./BaseWindow";
 import { FindControl } from "./FindControl";
 import { HoverCard, type HoverCardContent } from "./HoverCard";
 import { Minimap } from "./Minimap";
@@ -176,7 +177,10 @@ export class MapRoomUi {
   /** The tool row, bottom right: Range and the zoom, and what `placeTool` puts first. */
   private tools: HTMLElement | null = null;
 
-  private cellPanel: CellPanel | null = null;
+  /** The centred base window (owner, 1 Dec 2026) on a camp or another player's yard. */
+  private cellPanel: BaseWindow | null = null;
+  /** The cell picked while its zone loads, to open once it is known to be a base. */
+  private pendingBase: OffsetCell | null = null;
   /** The own yard's info card, open in the middle instead of the cell panel. */
   private yardCard: YardCard | null = null;
   /** Set while the map swaps the cell panel for the card, so its close is not the player's. */
@@ -259,6 +263,7 @@ export class MapRoomUi {
     });
     this.modal = modal ?? null;
     container.append(this.hud.element);
+    this.hud.element.addEventListener("pointerdown", this.makeWayForControl, true);
     this.notices.mount(container);
 
     this.hover.mount(container);
@@ -422,8 +427,16 @@ export class MapRoomUi {
 
   showCell(cell: OffsetCell, payload: MapCell | undefined): void {
     this.minimap.setSelected(cell);
+    this.pendingBase = null;
     if (this.showYardCard(cell, payload)) return;
     this.closeYardCard();
+
+    // The base window for camps and other players' yards; water, fog and empty land open nothing.
+    if (!isBaseCell(payload)) {
+      this.closeCellPanelQuietly();
+      if (payload === undefined) this.pendingBase = cell;
+      return;
+    }
 
     if (!this.cellPanel) {
       if (!this.container) return;
@@ -440,7 +453,7 @@ export class MapRoomUi {
         autoAttackPlan && onRepeatAttack
           ? new AutoAttackControl({ plan: autoAttackPlan, onRepeat: onRepeatAttack })
           : null;
-      this.cellPanel = new CellPanel({
+      const options: CellPanelOptions = {
         onClose: () => {
           if (!this.swappingPanel) this.handlers.onCellPanelClose();
         },
@@ -471,7 +484,8 @@ export class MapRoomUi {
             friend: payload.fr === 1,
             className: "btn btn--outline mr2-cell__secondary",
           }),
-      }).mount(this.dock("map-dock map-dock--right mr2-cell-dock"));
+      };
+      this.cellPanel = new BaseWindow(options).mount(this.modal ?? this.container);
       this.cellPanel.setRangeOn(this.rangeOn);
     }
     this.cellPanel.show(cell, payload);
@@ -486,6 +500,11 @@ export class MapRoomUi {
       if (isOwnYard(payload)) card.update(card.cell, payload);
       // No longer the player's (moved away, taken): back to the side panel.
       else this.showCell(card.cell, payload);
+      return;
+    }
+    // The picked cell's zone came in, and it is a base.
+    if (!this.cellPanel && this.pendingBase && isBaseCell(payload)) {
+      this.showCell(this.pendingBase, payload);
       return;
     }
     const shown = this.cellPanel?.shownCell;
@@ -596,11 +615,6 @@ export class MapRoomUi {
     if (container) showTakenOver(container, kind, name);
   }
 
-  /** Where the open cell panel sits on screen, or null when none is open. */
-  cellPanelRect(): DOMRect | null {
-    return this.cellPanel?.element.getBoundingClientRect() ?? null;
-  }
-
   /** The achievements screen behind the HUD's Account menu (#204). */
   get achievements(): AchievementsDoor | null {
     return this.hud.achievements;
@@ -628,6 +642,7 @@ export class MapRoomUi {
   }
 
   closeCell(): void {
+    this.pendingBase = null;
     this.closeYardCard();
     this.cellPanel?.close();
     this.cellPanel = null;
@@ -644,9 +659,24 @@ export class MapRoomUi {
     this.handlers.onRangeToggle(on);
   }
 
+  /**
+   * A press on one of the map's own controls (the top bar, Find, Mail, Filter, Key, the
+   * minimap…) closes the base window first, as the player's X would: what it opens never
+   * stacks with the window, under or over it. Zoom and the tilt switch only change the
+   * view, so the window stays for them.
+   */
+  private readonly makeWayForControl = (event: Event): void => {
+    if (!this.cellPanel) return;
+    const target = event.target instanceof Element ? event.target : null;
+    const control = target?.closest("button, input, select, a, [role='button'], [role='switch'], [role='tab']");
+    if (!control || control.closest(".zoom-controls, .mr2-tilt-toggle")) return;
+    this.cellPanel.close();
+  };
+
   private dock(className: string): HTMLElement {
     const element = document.createElement("div");
     element.className = className;
+    element.addEventListener("pointerdown", this.makeWayForControl, true);
     this.container?.append(element);
     this.docks.push(element);
     return element;

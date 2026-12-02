@@ -46,10 +46,11 @@ import "@/ui/styles/autoattack.css";
  * panel (Repeat attack). The end-of-attack panel's Attack again that also
  * opened it is gone (owner, 18 Nov 2026).
  *
- * The owner's rules, as the screens carry them: the sheet is always shown,
- * since monsters are spent, and lists the champion and bombs the attack
- * brings ("Includes Gorgo L5 and 3 bombs"); anything missing greys Attack now
- * out and is listed; one attack per press; the result shows the loot, the
+ * The owner's rules, as the screens carry them: from the map's base window
+ * a plan that can run starts at once (owner, 1 Dec 2026: the window shows the
+ * army, the champion, the bombs and the fee, so no "Attack now" sheet asks
+ * again); the confirm sheet still shows for a refusal (what is missing, listed)
+ * and for "Move and attack", so monsters never move unseen; one attack per press; the result shows the loot, the
  * losses, the damage this attack added and the camp's total, and
  * "Conquered!" at the takeover threshold, with the takeover offer an attack
  * by hand gets.
@@ -296,11 +297,23 @@ export class AutoAttackFlow {
 
   /**
    * Opens the confirm sheet, asking the server for the plan first unless the
-   * caller already has its answer.
+   * caller already has its answer. `direct`: an answer that can run as it is
+   * runs straight away, with no confirm sheet.
    */
-  async start(answer?: AutoAttackPlanResponse): Promise<void> {
+  async start(answer?: AutoAttackPlanResponse, options: { readonly direct?: boolean } = {}): Promise<void> {
     this.closed = false;
     if (answer) {
+      // From the map's base window (owner, 1 Dec 2026): it showed the army and the fee, so a
+      // plan that can run starts at once. A refusal still gets its sheet, and so do moves:
+      // monsters never move between yards the player has not seen ("Move and attack").
+      if (options.direct && answer.plan && repeatRefusal(answer) === null && (answer.moves?.length ?? 0) === 0) {
+        this.plan = answer.plan;
+        this.damage = answer.damage;
+        this.fee = answer.fee ?? 0;
+        this.movesKey = null;
+        await this.run();
+        return;
+      }
       this.confirm(answer);
       return;
     }

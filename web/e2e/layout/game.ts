@@ -235,6 +235,7 @@ const WINDOW_CLASSES = [
   ".auto-attack--result",
   ".xfer-tray",
   ".attack-window",
+  ".base-window",
   // A wave event's arrival pop-up (beta 10): it opens by itself on a yard
   // while a wave event is on, so it is closed with the rest.
   ".wave-intro",
@@ -289,6 +290,10 @@ export const closeAll = async (page: Page): Promise<void> => {
       const tray = (globalThis as Record<string, unknown>)["__transferPreviewClose"];
       (globalThis as Record<string, unknown>)["__transferPreviewClose"] = null;
       if (typeof tray === "function") (tray as () => void)();
+      // The map's base window's preview (owner, 1 Dec 2026) likewise.
+      const base = (globalThis as Record<string, unknown>)["__baseWindowClose"];
+      (globalThis as Record<string, unknown>)["__baseWindowClose"] = null;
+      if (typeof base === "function") (base as () => void)();
       // "Graphics stopped" (patch 9.3) has no close: it goes when the graphics come back.
       const stopped = (globalThis as Record<string, unknown>)["__graphicsStoppedClose"];
       (globalThis as Record<string, unknown>)["__graphicsStoppedClose"] = null;
@@ -747,6 +752,37 @@ export const openYardCard = async (page: Page): Promise<boolean> => {
   await page.locator(".overlay__layer .yard-card").first().waitFor({ timeout: 10_000 });
   await page
     .waitForFunction(() => [...document.querySelectorAll(".overlay__layer .yard-card img")].every((image) => (image as HTMLImageElement).complete), null, {
+      timeout: 10_000,
+    })
+    .catch(() => undefined);
+  return true;
+};
+
+/**
+ * The map's base window (owner, 1 Dec 2026) at its busiest, from the build's
+ * preview (`__baseWindowPreview`): the sandbox yard is not on the map. `state`
+ * is "camp" (a refused Repeat plan, eight kinds, two champions, four bombs),
+ * "destroyed" (100%, Take over unaffordable) or "player" (another player's
+ * protected outpost with its social row).
+ */
+export const openBaseWindow = async (page: Page, state: "camp" | "destroyed" | "player"): Promise<boolean> => {
+  const opened = await page.evaluate((which) => {
+    const open = (globalThis as Record<string, unknown>)["__baseWindowPreview"];
+    if (typeof open !== "function") return false;
+    const shut = (open as (state: string) => unknown)(which);
+    (globalThis as Record<string, unknown>)["__baseWindowClose"] = shut;
+    return typeof shut === "function";
+  }, state);
+  if (!opened) return false;
+  await page.locator(".overlay__layer .base-window").first().waitFor({ timeout: 10_000 });
+  // The plan's and the price's answers come a tick later; the portraits size the tiles.
+  await page
+    .locator(state === "player" ? ".overlay__layer .base-window__status" : ".overlay__layer .base-window :is(.base-window__army, .base-window__costs)")
+    .first()
+    .waitFor({ timeout: 10_000 })
+    .catch(() => undefined);
+  await page
+    .waitForFunction(() => [...document.querySelectorAll(".overlay__layer .base-window img")].every((image) => (image as HTMLImageElement).complete), null, {
       timeout: 10_000,
     })
     .catch(() => undefined);
