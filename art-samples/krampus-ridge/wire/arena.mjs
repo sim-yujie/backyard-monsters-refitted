@@ -31,13 +31,14 @@ const context = await browser.newContext({
   viewport: { width: W, height: H }, deviceScaleFactor: 1, ...(phone ? { isMobile: true, hasTouch: true } : {}),
   ...(arg.video === "1" ? { recordVideo: { dir, size: { width: W, height: H } } } : {}),
 });
-await context.addInitScript(([look, low]) => {
+await context.addInitScript(([look, low, quality]) => {
   try {
     if (look === "classic") localStorage.setItem("bymr.look", "classic"); else localStorage.removeItem("bymr.look");
     localStorage.setItem("bymr.effectsQuality", low === "1" ? "low" : "full");
     localStorage.removeItem("bymr.dev.krampusSpikes");
+    if (quality) localStorage.setItem("bymr.quality", quality); else localStorage.removeItem("bymr.quality");
   } catch {}
-}, [arg.look, arg.low]);
+}, [arg.look, arg.low, process.env.KS_QUALITY ?? ""]);
 const pageStart = Date.now();
 const page = await context.newPage();
 const result = { ...arg, shots: [], stillsAt: [] };
@@ -117,7 +118,9 @@ try {
       clearTimeout(off);
       off = setTimeout(() => { mark.style.background = "#000"; }, 200);
       const s = L.krampusSpikes;
-      window.__ksShots.push([Date.now() - pageStart, cue.kind, cue.level, s ? s.option : null, s ? s.live : null, at(cue.casterId), at(cue.targetId), cue.targetId]);
+      const k = L.views.get(cue.casterId), f = L.views.get(cue.targetId);
+      const span = k && f ? Math.round(Math.hypot(f.lastX - k.lastX, f.lastY - k.lastY)) : null;
+      window.__ksShots.push([Date.now() - pageStart, cue.kind, cue.level, s ? s.option : null, s ? s.live : null, at(cue.casterId), at(cue.targetId), cue.targetId, span]);
       return r;
     };
   }, pageStart).catch(() => {});
