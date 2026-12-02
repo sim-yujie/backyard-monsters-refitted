@@ -64,6 +64,12 @@ describe("Fomor's painted bolt", () => {
     expect(BOLT_PALETTES.classic.main).toBeUndefined();
   });
 
+  it("keeps Classic's launch flash off his face (neon, in-game round 1)", () => {
+    const launch = (look: BoltLook) => at(0, look).find((p) => p.part === "launch" && p.layer === "core")!;
+    expect(launch("classic").x - from.x).toBeGreaterThan(launch("modern").x - from.x);
+    expect(at(0, "classic").find((p) => p.part === "launch" && p.layer === "ink")!.alpha).toBeLessThan(1);
+  });
+
   it("draws the bolt 28 world px long at every zoom's scale 1", () => {
     const core = at(8).find((p) => p.part === "bolt" && p.layer === "core")!;
     expect(core.scaleX * 176).toBeCloseTo(28, 5);

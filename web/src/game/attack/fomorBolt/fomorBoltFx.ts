@@ -51,8 +51,6 @@ const BOLT_FRAMES = 6;
 export const LAUNCH_FRAMES: readonly number[] = [1, 2, 3, 4];
 export const LAUNCH_FRAME_TICKS = 2;
 export const LAUNCH_TICKS = LAUNCH_FRAMES.length * LAUNCH_FRAME_TICKS;
-/** The launch is drawn this share of its size ahead of the mouth, so its back half does not cover his face. */
-const LAUNCH_LEAD = 0.2;
 
 /** The impact burst: all six frames at 30 a second (200 ms, 16 ticks) from the tick the shot lands. */
 export const IMPACT_FRAME_MS = 1000 / 30;
@@ -70,20 +68,39 @@ interface Palette {
   readonly core: readonly number[];
   /** The added glow's tint (Modern only). */
   readonly main?: readonly number[];
+  /** The ink copy is this much larger than the stroke: along the piece, across it. */
+  readonly inkScale: { readonly along: number; readonly across: number };
+  /** World px the launch flash is drawn ahead of the mouth along the path, so it does not cover his face. */
+  readonly launchLead: number;
+  /** The launch flash's ink strength. */
+  readonly launchInk: number;
 }
 
 /**
- * Colour ramps over each piece's life (the bolt over its flight, the launch and impact over their frames):
- * Fomor's own hot magenta, kept off Bandito's lilac (neon, round 1); Classic a dusty plum with no glow (round 2,
- * then brightened).
+ * Colour ramps over each piece's life (the bolt over its flight, the launch and impact over their frames).
+ * Modern: Fomor's own hot magenta, kept off Bandito's lilac (neon, art rounds 1-2), the launch 0.2 of its size
+ * ahead of the mouth. Classic, no glow (neon, in-game round 1, 2 Dec 2026): a chalky blush-rose core warmed toward
+ * berry so it parts from Fomor's purple body, a thinner ink so it frames the stroke instead of choking it, and the
+ * launch pushed off his face with a softer ink.
  */
 export const BOLT_PALETTES: Readonly<Record<BoltLook, Palette>> = {
-  modern: { ink: [0x220220, 0x3e063b], core: [0xf064d0, 0xc428b4], main: [0xd926b8, 0x8f1fe6] },
-  classic: { ink: [0x22051f, 0x3c0d36], core: [0xe28ad0, 0xba5ea8] },
+  modern: {
+    ink: [0x220220, 0x3e063b],
+    core: [0xf064d0, 0xc428b4],
+    main: [0xd926b8, 0x8f1fe6],
+    inkScale: { along: 1.12, across: 1.25 },
+    launchLead: 3.6,
+    launchInk: 1,
+  },
+  classic: {
+    ink: [0x2e091e, 0x4a1432],
+    core: [0xf5c4da, 0xcf6b9a],
+    inkScale: { along: 1.08, across: 1.15 },
+    launchLead: 9,
+    launchInk: 0.6,
+  },
 };
 
-/** The ink copy is this much larger than the stroke: along the piece, across it. */
-const INK_SCALE = { along: 1.12, across: 1.25 };
 /** The Modern glow's strength (added light). */
 const GLOW_ALPHA = 0.25;
 
@@ -134,8 +151,9 @@ const lay = (
   out.push({
     ...base,
     layer: "ink",
-    scaleX: k * INK_SCALE.along,
-    scaleY: k * INK_SCALE.across,
+    alpha: part === "launch" ? palette.launchInk : 1,
+    scaleX: k * palette.inkScale.along,
+    scaleY: k * palette.inkScale.across,
     tint: tintAt(palette.ink, t),
     add: false,
   });
@@ -156,7 +174,7 @@ export const boltPieces = (moment: BoltMoment): BoltPiece[] => {
   // The launch flash at his mouth, pointing along the path.
   const launch = Math.floor(age / LAUNCH_FRAME_TICKS);
   if (launch < LAUNCH_FRAMES.length) {
-    const lead = DRAWN_PX.launch * LAUNCH_LEAD;
+    const lead = BOLT_PALETTES[look].launchLead;
     const at = { x: from.x + Math.cos(path) * lead, y: from.y + Math.sin(path) * lead };
     lay(out, look, low, "launch", LAUNCH_FRAMES[launch]!, at, path, launch / (LAUNCH_FRAMES.length - 1));
   }
