@@ -1,0 +1,2 @@
+
+Rules for every frame: the same scale in every frame of a row; each frame centred in its own cell, fully inside it with clear black space around it, never touching another cell. No text, no labels, no numbers, no grid lines, no frames, no borders, no outlines around pieces, no colour.

@@ -1,0 +1,20 @@
+Do NOT run any shell or terminal commands. Answer in Markdown only; do not edit or create any files.
+
+You are the art director for Backyard Monsters Revamped. Task: pick the painted art for champion FOMOR's normal ranged attack (G3_L6-250.png is Fomor). Today the game draws a code-made magenta orb (seen as "Today (real still)" in the in-situ boards). The owner wants it painted in the Lab-effects "take B" style (style-ref.png: aggressive, sharp, menacing painterly light strokes; laid in code as SOLID PAINT over a DARK INK copy, never glowing white; Modern may add a soft magenta glow, Classic gets no added light at all and is dusty, Flash-2009-like). It must keep Fomor's own magenta/violet identity, look menacing and premium (never goofy, cartoon or sticker-like), read at 100% zoom, and be the same at every level.
+
+Three painted parts, each a flipbook: the BOLT in flight (6-frame loop; code rotates it along its path, nose first), a LAUNCH flash at Fomor's mouth (6 frames), an IMPACT burst on the building it hits (6 frames). Fomor fires very fast (a shot every ~110 ms, flight 200 ms), so 2-3 shots are on screen at once and bursts overlap on the same target.
+
+Pictures (open them all):
+- modern-insitu.png: Today (real game still at 100%) vs Modern takes m1-m5 laid over the same real still with the game's own shot layer hidden: launch at the mouth, a bolt mid-flight, an impact on the target. Left of each is 100%, right is 2x enlarged.
+- l1-modern-insitu.png: the same at Fomor level 1 (tiny body, short gap).
+- classic-insitu.png: Today (Classic still) vs Classic takes c1-c5 (painted softer, airbrushed, Flash-like), plus m1 and m2 (the Modern paintings) in the Classic palette as extra candidates.
+- modern-strips.png and classic-strips.png: every frame of every take, tinted as the game will, at 2x game size, on dirt.
+- raw-m1.png ... raw-c5.png: the raw paintings (white on black; row 1 bolt loop, row 2 launch, row 3 impact).
+These are still mock-ups composited for review, not in-game video.
+
+Answer:
+1. Modern: your pick (one take; or a named mix such as "bolt of m2 + impact of m1") and why, in 3 lines. Rank the rest in one line.
+2. Classic: your pick (a c-take, or a Modern painting in the Classic palette) and why, in 3 lines.
+3. For each pick, at most 4 problems ranked, each with either an exact REPAINT instruction for the image model (what to change in which row/frames) or a code-only fix (size in px at 100%, hex colours for ink/core/glow, frames per second, alpha). The current sizes at 100% are bolt 38 px long, launch 30 px, impact 42 px across. Current palette Modern ink #33042F->#55094F, core #FFA8E8->#FF70D8, glow #FF4FD0->#C93CFF at 0.45 additive; Classic ink #40103A->#561C4F, core #E0A0CF->#C97DB8.
+4. Anything that reads as goofy, sticker-like, or too white, by picture and take.
+Keep the whole answer under 450 words.

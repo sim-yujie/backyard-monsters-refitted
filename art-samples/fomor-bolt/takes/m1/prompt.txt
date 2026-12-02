@@ -1,0 +1,14 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is an ANIMATION SPRITE SHEET of LIGHT effect frames for the browser game Backyard Monsters Revamped: the normal ranged attack of the champion FOMOR (the purple winged spiked beast in the attached portrait), a magic BOLT he spits at buildings. The grid is exactly 6 columns x 3 rows of equal cells (18 frames). The background of the WHOLE image is flat PURE BLACK (#000000), no gradient, no stars, no texture. Every frame is painted in bright WHITE and silver-grey only (no colour at all): the game tints the frames magenta/violet in code and lays each over a dark ink copy of itself, and black means fully see-through.
+
+GAME SIZE (important): in the game the flying bolt is only about 30-40 px long and 12-16 px tall, the launch flash about 24 px and the impact burst about 36 px across. So every frame needs a SOLID, BRIGHT, CHUNKY core mass and a few BOLD strokes, never fine hairlines or thin wisps that would vanish when shrunk.
+
+Rows (read each row left to right as an animation):
+Row 1 — THE BOLT IN FLIGHT, a 6-frame seamless LOOP: a menacing spiked COMET of magic. It lies HORIZONTALLY, NOSE pointing to the RIGHT, tail streaming to the LEFT, its middle at the cell's centre, about 80% of the cell's width long and a third as tall. A dense bright teardrop head at the right end with a few hooked thorn-barbs, and a torn, ragged flame tail behind it to the left. Across the 6 frames the tail flickers and the barbs shift slightly (same size and position every frame) so it loops.
+Row 2 — THE LAUNCH FLASH at Fomor's mouth, 6 frames: a short muzzle burst pointing RIGHT (the direction the bolt leaves), from a small bright spark (frame 1) to a full jagged forward-flaring flash with 3-5 sharp spikes (frames 2-3) to ragged fading shreds (frames 5-6). Centred on the cell; the flash's root at the cell's centre.
+Row 3 — THE IMPACT BURST where the bolt lands, 6 frames: a round jagged starburst seen from the front, centred on the cell: frame 1 a tight blinding bright knot, frames 2-3 bursting out into sharp torn spikes and a broken ragged ring, frames 4-6 the spikes thinning and breaking into scattered torn shards, ending small and faint.
+
+Match the attached reference sheets (style-ref.png and the whip cells): the same aggressive, sharp, menacing painterly brushwork, torn edges, kinetic speed; no smooth geometric circles, no cartoon icons, no vector outlines, no glow halo blur.
+
+Rules for every frame: the same scale in every frame of a row; each frame centred in its own cell, fully inside it with clear black space around it, never touching another cell. No text, no labels, no numbers, no grid lines, no frames, no borders, no outlines around pieces, no colour.
