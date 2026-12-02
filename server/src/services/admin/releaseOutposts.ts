@@ -1,3 +1,4 @@
+import { allianceSightInvalidationKeys } from "../maproom/sight/sightCacheKeys.js";
 import type { EntityManager } from "@mikro-orm/postgresql";
 
 import { BaseType } from "../../enums/Base.js";
@@ -6,7 +7,7 @@ import { MessageType } from "../../enums/MessageType.js";
 import { generateBaseId } from "../../utils/generateBaseId.js";
 import { isAttackActive } from "../base/isAttackActive.js";
 import { coveringZones, LiveZoneWriter, type CellRow, type LiveRedis } from "../maproom/live/liveZones.js";
-import { allianceSightKey, LEADERBOARD_PATTERN, saveKeys } from "../privacy/accountRedisKeys.js";
+import { LEADERBOARD_PATTERN, saveKeys } from "../privacy/accountRedisKeys.js";
 
 /**
  * Gives a banned player's Map Room 2 outposts back to the wild monsters
@@ -61,8 +62,8 @@ export const WORLDS_CACHE_KEY = "availableWorlds";
 export const landingDeferredKey = (basesaveid: number): string => `attack-landing-deferred:${basesaveid}`;
 
 /** The alliance sight's rebuild keys (`services/maproom/sight/sightService.ts`). */
-export const allianceSightBuildKey = (allianceId: number): string => `sight:ally:${allianceId}:build`;
-export const allianceSightLockKey = (allianceId: number): string => `sight:ally:${allianceId}:lock`;
+export { allianceSightBuildKey } from "../maproom/sight/sightCacheKeys.js";
+export { allianceSightLockKey } from "../maproom/sight/sightCacheKeys.js";
 
 /** The part of Bun's `RedisClient` this needs. */
 export type ReleaseRedis = LiveRedis;
@@ -338,7 +339,7 @@ const redisKeysFor = async (redis: ReleaseRedis, account: BannedAccount, release
     ...released.flatMap((ref) => (ref.basesaveid === null ? [] : [...saveKeys(ref.basesaveid), landingDeferredKey(ref.basesaveid)])),
     `sight:${account.userid}`,
     ...(account.allianceId !== null
-      ? [allianceSightKey(account.allianceId), allianceSightBuildKey(account.allianceId), allianceSightLockKey(account.allianceId)]
+      ? allianceSightInvalidationKeys(account.allianceId)
       : []),
     ...(renamed ? [WORLDS_CACHE_KEY] : []),
   ];
@@ -492,6 +493,7 @@ export const applyRelease = async (
 
   // Redis, once the database has let go of them.
   const redisKeys = await redisKeysFor(redis, account, found.released, worldRenames.length > 0);
+  if (account.allianceId !== null) redisKeys.push(...allianceSightInvalidationKeys(account.allianceId));
   if (redisKeys.length) await redis.send("DEL", redisKeys);
 
   // The live map: open maps ask for those zones again, and the player's and their alliance's sight.

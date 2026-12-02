@@ -1,3 +1,4 @@
+import { allianceSightInvalidationKeys } from "../maproom/sight/sightCacheKeys.js";
 import type { EntityManager } from "@mikro-orm/postgresql";
 
 import { BaseType } from "../../enums/Base.js";
@@ -9,7 +10,6 @@ import { WorldMapCell } from "../../database/models/worldmapcell.model.js";
 import { markCellRows, type CellRowLike } from "../maproom/live/liveMarks.js";
 import { getDefenderCoords } from "../maproom/v3/getDefenderCoords.js";
 import {
-  allianceSightKey,
   attackLogCachePattern,
   BOT_CHECK_LOG_KEY,
   CHAT_HISTORY_PATTERN,
@@ -436,7 +436,7 @@ const redisFootprint = async (redis: CommandRedis, account: AccountRow, basesave
   const exact = [
     ...playerKeys(account.userid, account.email),
     ...basesaveids.flatMap(saveKeys),
-    ...(account.alliance_id !== null ? [allianceSightKey(account.alliance_id)] : []),
+    ...(account.alliance_id !== null ? allianceSightInvalidationKeys(account.alliance_id) : []),
     // Players they fought: their battle log cache shows the name, and their sight reveals the bases.
     ...others.map((other) => `sight:${other}`),
   ];
@@ -616,6 +616,7 @@ export const deleteAccount = async (
 
   // Redis, once the database has let go of the account.
   const footprint = await redisFootprint(redis, account, basesaveids, others);
+  if (account.alliance_id !== null) footprint.keys.push(...allianceSightInvalidationKeys(account.alliance_id));
   if (footprint.keys.length) await redis.send("DEL", footprint.keys);
   for (const { key, lines } of footprint.chat) {
     for (const line of new Set(lines)) await redis.send("LREM", [key, "0", line]);

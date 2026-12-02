@@ -180,6 +180,9 @@ describe.skipIf(!dbName)("releasing a banned player's outposts (releaseOutposts.
     store.strings.set(`attack-checkpoint:${saveIds.named}`, "{}");
     store.strings.set(`sight:${B}`, "{}");
     store.strings.set(`sight:ally:${ALLIANCE}`, "{}");
+    store.strings.set(`sight:ally:${ALLIANCE}:old`, "revoked");
+    store.strings.set(`sight:ally:${ALLIANCE}:build`, "cancel");
+    store.strings.set(`sight:ally:${ALLIANCE}:lock`, "keep");
     store.strings.set("leaderboards_x_v2_nodiscord", "[]");
     store.strings.set(`sight:${K}`, "{}");
     return { centre, named, busy, kept };
@@ -244,14 +247,14 @@ describe.skipIf(!dbName)("releasing a banned player's outposts (releaseOutposts.
     });
     expect(plan.notes.join("\n")).toContain("1,1 (base 999)");
     expect(plan.redisKeys.sort()).toEqual(
-      [`attack-checkpoint:${saveIds.named}`, `sight:${B}`, `sight:ally:${ALLIANCE}`, "leaderboards_x_v2_nodiscord"].sort()
+      [`attack-checkpoint:${saveIds.named}`, `sight:${B}`, `sight:ally:${ALLIANCE}`, `sight:ally:${ALLIANCE}:old`, `sight:ally:${ALLIANCE}:build`, "leaderboards_x_v2_nodiscord"].sort()
     );
 
     expect(await n(`bym.save WHERE userid = ? AND type = 'outpost'`, [B])).toBe(5);
     expect(await n(`bym.world_map_cell WHERE uid = ? AND base_type = 3`, [B])).toBe(4);
     expect(await n(`bym.outpost_label WHERE userid = ?`, [B])).toBe(1);
     expect(await untouched()).toEqual(before);
-    expect(store.strings.size).toBe(6);
+    expect(store.strings.size).toBe(9);
     expect(store.hashes.size).toBe(0);
   });
 
@@ -286,7 +289,7 @@ describe.skipIf(!dbName)("releasing a banned player's outposts (releaseOutposts.
     expect(await untouched()).toEqual(before);
 
     // Redis: B's caches and the released saves' keys go; the busy outpost's attack and K's sight stay.
-    expect([...store.strings.keys()].sort()).toEqual([`attack-session:${saveIds.busy}`, `sight:${K}`].sort());
+    expect([...store.strings.keys()].sort()).toEqual([`attack-session:${saveIds.busy}`, `sight:${K}`, `sight:ally:${ALLIANCE}:lock`].sort());
     // The live map: the zones around the released cells moved on, and open maps were told.
     expect(store.hashes.get(`livemap:zv:${WORLD}`)?.size).toBeGreaterThan(0);
     expect(store.published.some(({ message }) => message.includes(WORLD))).toBe(true);

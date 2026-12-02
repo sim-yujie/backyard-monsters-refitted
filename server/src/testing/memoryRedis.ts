@@ -127,6 +127,23 @@ export const memoryRedis = (strings: Map<string, string> = new Map(), { ages = t
       return [...(sets.get(key) ?? [])];
     },
     send: async (command: string, args: string[]): Promise<unknown> => {
+      if (command.toUpperCase() === "EVAL" && args[0]?.startsWith("-- bymr:sight-")) {
+        const count = Number(args[1]);
+        const keys = args.slice(2, 2 + count);
+        const [token, value, ttl] = args.slice(2 + count);
+        keys.forEach(age);
+        if (args[0].startsWith("-- bymr:sight-acquire")) {
+          if (exists(keys[0]!)) return 0;
+          setString(keys[0]!, token!, Number(value));
+          setString(keys[1]!, token!, Number(ttl));
+          return 1;
+        }
+        if (strings.get(keys[0]!) !== token) return 0;
+        if (args[0].startsWith("-- bymr:sight-release")) return Number(drop(keys[0]!));
+        if (strings.get(keys[1]!) !== token) return 0;
+        setString(keys[2]!, value!, Number(ttl));
+        return 1;
+      }
       // Friends-list help copy: publish only over the value read before the SQL, with the same expiry.
       if (command.toUpperCase() === "EVAL" && args[0]?.startsWith("-- bymr:update-friends-help")) {
         const [, , key = "", before, after = ""] = args;

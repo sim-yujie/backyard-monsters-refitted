@@ -27,8 +27,8 @@ const OWNERS: [file: string, text: string][] = [
   ["services/maproom/v2/joinOrCreateWorld.ts", `world.name = "${NEW_WORLD_NAME}"`],
   ["services/maproom/knownWorlds.ts", `WORLDS_CACHE_KEY = "${WORLDS_CACHE_KEY}"`],
   ["services/base/finaliseAttack.ts", "`attack-landing-deferred:${basesaveid}`"],
-  ["services/maproom/sight/sightService.ts", "`sight:ally:${allianceId}:build`"],
-  ["services/maproom/sight/sightService.ts", "`sight:ally:${allianceId}:lock`"],
+  ["services/maproom/sight/sightCacheKeys.ts", "`${allianceSightKey(id)}:build`"],
+  ["services/maproom/sight/sightCacheKeys.ts", "`${allianceSightKey(id)}:lock`"],
   // The name a world takes from whoever holds its centre cell, which the release gives back.
   ["controllers/maproom/v2/takeoverCell.ts", "`${currentUser.username} Server`"],
 ];
