@@ -1699,6 +1699,45 @@ select option {
   max-width: 360px;
 }
 
+.login-password {
+  position: relative;
+}
+
+.login-password .field__input {
+  width: 100%;
+  padding-inline-end: calc(var(--control-height-compact) + var(--space-2));
+}
+
+.login-password .field__input::-ms-reveal {
+  display: none;
+}
+
+.login-password__toggle {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: grid;
+  place-items: center;
+  min-width: var(--control-height-compact);
+  padding: 0;
+}
+
+.login-password__toggle:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--colour-accent);
+}
+
+.login-form__activity {
+  margin: 0;
+  color: var(--colour-text-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.login-form__activity strong {
+  color: var(--colour-warning);
+  font-size: var(--text-md);
+}
+
 /* "New here? Create account" and back: set apart from the form above it. */
 .login-form__switch {
   display: flex;

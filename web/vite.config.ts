@@ -23,6 +23,7 @@ const SERVER_PATHS = [
   "/alliance",
   "/init",
   "/connection",
+  "/public/player-count",
   "/assets",
   "/gamestage",
   "/templates",

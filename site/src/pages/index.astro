@@ -7,10 +7,20 @@ import { getCollection } from "astro:content";
 import { faq } from "../data/faq";
 import { faqPage, raidVideo, videoGame } from "../data/schema";
 import { tiers } from "../data/patreon";
+import { getWeeklyPlayerCount } from "../data/playerCount";
 
-const changelog = (await getCollection("changelog", ({ data }) => !data.draft)).sort(
-  (a, b) => b.data.date.getTime() - a.data.date.getTime(),
+export const prerender = false;
+
+const [active7, entries] = await Promise.all([
+  getWeeklyPlayerCount(),
+  getCollection("changelog", ({ data }) => !data.draft),
+]);
+Astro.response.headers.set(
+  "Cache-Control",
+  active7 === undefined ? "public, s-maxage=30" : "public, s-maxage=300, stale-while-revalidate=60",
 );
+
+const changelog = entries.sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
 const latest = changelog.slice(0, 2);
 // The beta 9 changelog entry, for the "full list" link in its section.
 const beta9Log = changelog.find((entry) => entry.id.includes("beta-9"));
@@ -224,6 +234,11 @@ const motes = Array.from({ length: 18 }, (_, i) => ({
           <a class="btn btn--primary btn--big btn--glow" href={SITE.gameUrl}>Play free now</a>
           <a class="btn btn--ghost" href="/guides/getting-started/">How to start</a>
         </div>
+        {active7 !== undefined && (
+          <p class="hero__players">
+            <strong>{active7.toLocaleString("en-GB")}</strong> {active7 === 1 ? "player" : "players"} in the last 7 days
+          </p>
+        )}
         <p class="hero__small">Sign up with a username, email and password. Free to play, nothing to install.</p>
         <a class="hero__trailer" href="#trailer" hidden>
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
@@ -848,10 +863,23 @@ const motes = Array.from({ length: 18 }, (_, i) => ({
     margin-bottom: 28px;
   }
 
+  .hero__players {
+    margin: 16px 0 0;
+    color: var(--text-secondary);
+  }
+
+  .hero__players strong {
+    color: var(--accent);
+  }
+
   .hero__small {
     margin: 22px 0 0;
     font-size: 0.95rem;
     color: var(--text-muted);
+  }
+
+  .hero__players + .hero__small {
+    margin-top: 6px;
   }
 
   .hero__trailer {

@@ -57,6 +57,7 @@ import {
 import { Status } from "./enums/StatusCodes.js";
 
 import { supportedLangs } from "./controllers/supportedLangs.js";
+import { publicPlayerCount } from "./controllers/publicPlayerCount.js";
 
 import { login } from "./controllers/auth/login.js";
 import { maintenanceStatus } from "./controllers/auth/maintenanceStatus.js";
@@ -205,6 +206,7 @@ const router = new Router();
 * 📦 General
 * ──────────────────────────────────────────────── */
 router.get("/connection", (ctx) => (ctx.status = Status.OK));
+router.get("/public/player-count", publicPlayerCount);
 
 /**  ────────────────────────────────────────────────
 * 📦 Auth

@@ -10,7 +10,7 @@ import { acceptClientErrors } from "../errors/clientErrors.js";
 import { errorTotals, listErrors, recordErrors, USERIDS_KEPT } from "../errors/errorStore.js";
 import { REPORTERS_KEPT } from "../../utils/errorCapture.js";
 import type { ActivityRedis } from "./activity.js";
-import { computeDays, fillDailyStats, getDailySummary, readDailyStats, statsOverview, TRACKING_JOB } from "./dailyStats.js";
+import { computeDays, fillDailyStats, getDailySummary, playerTotals, readDailyStats, statsOverview, TRACKING_JOB } from "./dailyStats.js";
 
 /**
  * The owner's dashboard against a real Postgres: tickets on bug reports, the
@@ -301,6 +301,18 @@ describe.skipIf(!dbName)("the owner's dashboard on a real database", () => {
         browserErrors: 5,
         serverErrors: 0,
       });
+    });
+
+    test("the rolling 24-hour count crosses midnight and excludes older activity and bots", async () => {
+      await seed();
+      for (const [userid, seen] of [
+        [P1, "2026-01-11T10:00:00Z"],
+        [P2, "2026-01-11T09:59:59Z"],
+        [BOT, "2026-01-12T09:00:00Z"],
+      ] as const) {
+        await sql(`UPDATE bym."user" SET last_seen_at = ? WHERE userid = ?`, [at(seen), userid]);
+      }
+      expect(await playerTotals({ em: orm.em.fork(), redis }, NOW)).toMatchObject({ activeToday: 1, active24h: 2 });
     });
 
     test("finished days are stored once; the summary and the front page read them", async () => {

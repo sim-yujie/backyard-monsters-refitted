@@ -91,6 +91,41 @@ beforeEach(() => {
   auth.fetchSignUpOptions.mockReset().mockResolvedValue({ sandboxStart: false });
 });
 
+describe("LoginScene sign-in", () => {
+  it("reveals and masks the same password without submitting the form", () => {
+    open();
+    const password = $<HTMLInputElement>("#password");
+    const toggle = $<HTMLButtonElement>('[aria-label="Show password"]');
+    expect(password.type).toBe("password");
+    expect(toggle.getAttribute("aria-controls")).toBe(password.id);
+    type("#password", "preview-only!");
+    toggle.click();
+    expect(password.type).toBe("text");
+    expect(toggle.getAttribute("aria-label")).toBe("Hide password");
+    toggle.click();
+    expect(password.type).toBe("password");
+    expect(password.value).toBe("preview-only!");
+    expect(auth.login).not.toHaveBeenCalled();
+  });
+
+  it("shows the server's 24-hour count only on sign-in", async () => {
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) =>
+      String(url).includes("/public/player-count")
+        ? Response.json({ active24h: 476, active7: 1016 })
+        : Response.json({ on: false }),
+    );
+    try {
+      open();
+      await settle();
+      expect($(".login-form__activity").textContent).toBe("476 players in the last 24 hours");
+      button("Create account").click();
+      expect(root.querySelector(".login-form__activity")).toBeNull();
+    } finally {
+      fetch.mockRestore();
+    }
+  });
+});
+
 describe("LoginScene sign-up", () => {
   it("opens on sign-in, offers Create account, and carries the email across", () => {
     open();

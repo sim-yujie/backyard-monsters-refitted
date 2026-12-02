@@ -8,6 +8,7 @@ export const SITE = {
   description:
     "A free, fan-made revamp of Backyard Monsters. Build your yard, hatch monsters and raid wild tribes and other players in your browser. No Flash, no download.",
   gameUrl: "https://play.bymrevamped.com",
+  playerCountUrl: "https://api.bymrevamped.com/public/player-count",
   privacyUrl: "https://play.bymrevamped.com/privacy",
   termsUrl: "https://play.bymrevamped.com/terms",
   patreonUrl: "https://www.patreon.com/c/TheMonsterLab",

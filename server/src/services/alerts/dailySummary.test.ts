@@ -33,7 +33,7 @@ const summary = (overrides: Partial<DailySummary> = {}): DailySummary => ({
     browserErrors: 12,
     serverErrors: 3,
   },
-  players: { total: 1234, activeToday: 30, active7: 300, active30: 800 },
+  players: { total: 1234, activeToday: 30, active24h: 120, active7: 300, active30: 800 },
   newErrors: [{ id: 9, source: "browser", count: 7 }],
   bugReports: [
     { id: 41, text: "The tower won't fire" },
