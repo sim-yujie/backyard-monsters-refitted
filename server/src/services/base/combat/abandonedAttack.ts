@@ -1,5 +1,6 @@
 import {
   RESOURCE_KEYS,
+  sessionEnd,
   academyRanks,
   attackReport,
   battleDefence,
@@ -7,19 +8,12 @@ import {
   championByType,
   createBattle,
   damagePercent,
-  buildingClass,
   derivedDestroyed,
   felledCount,
-  healthOf,
-  isWall,
-  MUSHROOM_TYPE,
   toCombatYard,
   type Battle,
-  type BattleState,
-  type BuildingClass,
   type BuildingHealthMap,
   type CombatYard,
-  type EngineBuilding,
   type EngineYard,
   type ChampionLesson,
   type CombatBuildingDataMap,
@@ -257,36 +251,6 @@ export const siegeAfter = (
 };
 
 /**
- * The building classes a creep never attacks on purpose, left out of "is
- * anything still standing" when an attack ends. A copy of the web's
- * `UNTARGETED_CLASSES` (`web/src/game/attack/AttackSession.ts`, from Flash's
- * `ATTACK.as:278`), kept here rather than in the shared rules so the rules
- * version does not move; a test pins the two together.
- */
-export const UNTARGETED_CLASSES: ReadonlySet<BuildingClass> = new Set<BuildingClass>([
-  "mushroom",
-  "wall",
-  "trap",
-  "enemy",
-  "decoration",
-  "cage",
-]);
-
-/**
- * Whether the camp has fallen as the watched attack reads it
- * (`AttackSession.checkEnd`): 100% damage, or no building a creep attacks
- * left standing.
- */
-const campFallen = (yard: CombatYard, state: BattleState): boolean => {
-  if (damagePercent(yard, state.health, new Set(state.firedTraps)) >= 100) return true;
-  for (const building of yard.buildings) {
-    if (UNTARGETED_CLASSES.has(buildingClass(building.type))) continue;
-    if (healthOf(building, state.health) > 0) return false;
-  }
-  return true;
-};
-
-/**
  * Asked after every step and every event once the first is in, while a
  * Repeat attack fights on (bug #77): whether a hand-played attack would have
  * ended here. `allIn` says whether every event has been applied.
@@ -301,93 +265,17 @@ export type HandEndWatchMaker = (battle: Battle, yard: CombatYard, engineYard: E
 
 /**
  * Whether a hand-played attack would have ended here (bug #77): the ends of
- * `AttackSession.checkEnd` once the player has acted. Patch 9.5's watch: the
- * same answer as patch 9.4's on every call (the battle over, or
- * {@link campFallen} on the whole state, or every event in and
- * `state().creepsAlive` 0, asked every tick; kept frozen in
- * `testing/repeatBattles.ts` as the reference), for a fraction of the cost.
- * Patch 9.4 built the whole battle state
- * (`battle.state()`: every report, copied and sorted) and summed the damage
- * on every tick of the fight, which doubled a Repeat attack's server time
- * (1 Dec 2026: 151 ms per 1,000 ticks against 13-19 on 9.3). This asks only
- * what can have changed:
- *
- * - **The camp falls** ({@link campFallen}) only when the set of buildings
- *   whose health reads 0 changes (walls and mushrooms aside, which it never
- *   reads). Both of its tests read health only as
- *   "0 or not": 100% damage means every building in the sum reads 0 (the
- *   sum's other side, at most a few million, is far too small for a
- *   rounding to reach 100 with any health left), and "nothing standing" is
- *   that set again; which traps count is that set too (a fired trap reads 0).
- *   A building reads 0 in `state().health` exactly when it has fired, or is
- *   below its full health with a whole part of 0 (`healthMap` in the
- *   engine), so this reads that off the engine's own buildings, which the
- *   battle changes in place, and runs the whole check only on a step where
- *   that set moved. Between such steps its answer cannot change.
- * - **The army is gone** is counted only once every event is in, as 9.4 asks
- *   it: off `battle.creeps()` with `state().creepsAlive`'s own rule (an
- *   attacker, not friendly, with health above 0; both list the same creeps,
- *   one marked gone but not yet cleared off the field included), or off
- *   `state().creepsAlive` itself on a crowded field.
- * - **The engine is over** is asked every time, as before; it is one read.
- *
- * Nothing here changes the battle: every read is a copy.
+ * `AttackSession.checkEnd` once the player has acted, read off the counts the
+ * engine keeps as it fights (`Battle.endFacts`, `sessionEnd.ts`), the same
+ * rule the attack screen ends a hand-played attack by. It replaces patch
+ * 9.5's `cheapWatch` (and 9.4's whole `battle.state()` on every tick, kept
+ * frozen in `testing/repeatBattles.ts` as the reference the Repeat parity
+ * test asks it against on every call): no copy, no sum, nothing allocated.
  */
-export const cheapWatch: HandEndWatchMaker = (battle, yard, engineYard) => {
-  // Only the buildings either test reads: a wall or a mushroom is in neither
-  // (not in the sum, not one a creep attacks), and the yard's walls fall all
-  // through a fight.
-  const read = new Set<number>();
-  for (const building of yard.buildings) {
-    const inSum = building.type !== MUSHROOM_TYPE && !isWall(building.type);
-    if (inSum || !UNTARGETED_CLASSES.has(buildingClass(building.type))) read.add(building.id);
-  }
-  const buildings = engineYard.buildings.filter((building) => read.has(building.id));
-  /** 1 for each engine building whose `state().health` entry reads 0 now. */
-  const readsZero = new Uint8Array(buildings.length);
-  /** {@link campFallen} as last worked out; null before the first ask. */
-  let fallen: boolean | null = null;
-  /** Creeps on the field at the last count of the army. */
-  let field = 0;
-  const zeroSetMoved = (): boolean => {
-    let moved = false;
-    for (let at = 0; at < buildings.length; at += 1) {
-      const building = buildings[at] as EngineBuilding;
-      const zero = building.fired || (building.hp < building.maxHp && Math.trunc(building.hp) <= 0) ? 1 : 0;
-      if (zero !== readsZero[at]) {
-        readsZero[at] = zero;
-        moved = true;
-      }
-    }
-    return moved;
-  };
-  return (allIn) => {
-    if (battle.over()) return true;
-    if (zeroSetMoved() || fallen === null) fallen = campFallen(yard, battle.state());
-    if (fallen) return true;
-    if (!allIn) return false;
-    // Two exact counts, the cheaper for the field's size: a copy of each
-    // creep costs more than the whole state once there are many.
-    if (field > CREEPS_FOR_STATE) {
-      field = battle.state().creepsAlive;
-      return field === 0;
-    }
-    const creeps = battle.creeps();
-    field = creeps.length;
-    for (const creep of creeps) {
-      if (!creep.friendly && creep.hp > 0) return false;
-    }
-    return true;
-  };
-};
+export const engineWatch: HandEndWatchMaker = (battle) => (allIn) =>
+  sessionEnd(battle.endFacts(), battle.over(), true, allIn) !== undefined;
 
-/**
- * Past this many creeps on the field, {@link cheapWatch} counts the army off
- * `battle.state()` rather than `battle.creeps()`: a creep's copy costs about
- * 0.3-0.4 µs and the state 5-30 µs (measured 1 Dec 2026). Speed only: both
- * counts are `state().creepsAlive`'s.
- */
-const CREEPS_FOR_STATE = 40;
+export { UNTARGETED_CLASSES } from "../../../game-rules/combat/index.js";
 
 /**
  * Replays an abandoned attack to the tick its attacker was last seen at.
@@ -397,7 +285,7 @@ const CREEPS_FOR_STATE = 40;
  */
 export const replayAbandonedAttack = (
   input: AbandonedInput,
-  watchMaker: HandEndWatchMaker = cheapWatch
+  watchMaker: HandEndWatchMaker = engineWatch
 ): AbandonedOutcome => {
   const { defender, attacker, log, declareWar } = input;
   const kind = defender.kind ?? combatKindOf(defender.type);

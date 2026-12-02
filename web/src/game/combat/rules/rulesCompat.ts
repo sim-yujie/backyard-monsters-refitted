@@ -214,6 +214,19 @@
  * `immuneTo`). Every frost raid (Krampus leads it) and every battle with
  * Gorgo's third ability, Drull's third or a Korath with Burn near frost
  * moves, so the golden replays are re-recorded. The list stays empty.
+ *
+ * The flyer reach (owner, 1 Dec 2026): Korath's Breath of Fire and Krampus's
+ * Ice Shards reach a flyer from 165/175/185 at levels 4/5/6, attacking and
+ * defending alike, and a defending Korath's double reach at a flyer is gone
+ * (`champions.ts` `FLYER_SHOT_REACH`). Every battle with such a champion near
+ * a flyer moves, every frost raid with flyers among them. The list stays
+ * empty.
+ *
+ * The engine's end counts (2 Dec 2026, `sessionEnd.ts`): the engine keeps
+ * running counts of building health, standing buildings and attackers, and
+ * the attack screen and a Repeat end by one rule read off them. No battle
+ * ends elsewhere, but they went in with the flyer reach above, so the list
+ * stays empty.
  */
 export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [];
 

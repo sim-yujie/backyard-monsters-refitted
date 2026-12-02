@@ -1,3 +1,4 @@
+import { createEndFacts, type EndFacts } from "./sessionEnd.js";
 import {
   CHAMPION_RETARGET_FRAMES,
   DRULL_ID,
@@ -13,7 +14,6 @@ import {
   FOMOR_IDLE_FRAMES,
   GORGO_ID,
   FOMOR_LOOK_FRAMES,
-  KORATH_DEFEND_FLYER_REACH,
   KORATH_FIREBALL_DIVISOR,
   KORATH_ID,
   KRALLEN_ID,
@@ -42,6 +42,7 @@ import {
   championPower,
   enrageArmour,
   enrageMultiplier,
+  flyerReachOf,
   fomorBuff,
   hasFireball,
   hasFlame,
@@ -1582,6 +1583,8 @@ export const VISUAL_MEMORY_TICKS = 160;
 export interface Battle {
   /** Ticks elapsed since the attack started. */
   readonly tick: number;
+  /** Borrowed read-only facts, current after a complete step or event; no allocation. */
+  endFacts(): EndFacts;
   /** Apply one event; its `t` must not be in the past. */
   apply(event: AttackEvent): void;
   /** Advance one tick. */
@@ -2677,6 +2680,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   const grid: PathGrid = buildPathGrid(yard);
   const index: CreepIndex<Creep> = createCreepIndex<Creep>();
 
+  const end = createEndFacts(yard);
   const creeps: Creep[] = [];
   const byCreepId = new Map<number, Creep>();
   const towers: Tower[] = [];
@@ -2804,6 +2808,15 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     wholeHealthRules ? Math.sign(hp) * Math.round(Math.abs(hp)) : hp;
   /** A Rezghul's zombie rises on a whole full health (`BattleOptions.wholeZombieHealth`). */
   const wholeZombieRules = options.wholeZombieHealth !== false;
+  /**
+   * A champion's reach to `foe` when `foe` is a flyer it shoots (Breath of
+   * Fire, Ice Shards; `champions.ts` {@link flyerReachOf}, owner 1 Dec 2026),
+   * else null: its stat range stays its reach to everything else.
+   */
+  const flyerShotReach = (creep: Creep, foe: Creep): number | null =>
+    creep.champion && foe.flying && hasFireball(creep.monsterId, creep.level, creep.power)
+      ? flyerReachOf(creep.level, creep.range)
+      : null;
   /**
    * A champion's power level as the fight reads it: its class's
    * (`championPower`), but none for Korath under patch 9.6's rule
@@ -3084,6 +3097,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
    */
   const destroy = (building: EngineBuilding, byAttacker: boolean): void => {
     building.hp = 0;
+    end.changed(building);
     destroyedIds.push(building.id);
     const fallen = towerReports.get(building.id) ?? bunkerReports.get(building.id);
     if (fallen) fallen.destroyedTick = tick;
@@ -3196,6 +3210,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     // Whole health, as Flash's `SecNum` keeps it (`BattleOptions.wholeHealth`):
     // a building left on 0.4 falls, one left on 0.5 stands on 1.
     building.hp = healthAfter(building.hp - dealt);
+    end.changed(building);
     if (building.hp > 0) {
       if (byAttacker) {
         // Flash's `Loot` runs on the hit and marks an empty harvester looted
@@ -6708,11 +6723,10 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
 
   const fight = (creep: Creep, foe: Creep): void => {
     const squared = screenPxCreepsSquared(creep, foe);
-    // A defending Korath reaches a flyer from twice his range (`ChampionBase.as:876`).
-    const range =
-      creep.friendly && foe.flying && creep.champion && creep.monsterId === KORATH_ID
-        ? creep.range * KORATH_DEFEND_FLYER_REACH
-        : creep.range;
+    // An attacking champion shoots a flyer from its flyer reach. (A defending
+    // one runs `tickCageChampion`, never this, so Flash's defending Korath's
+    // double, `ChampionBase.as:876`, had no path here; the owner dropped it.)
+    const range = flyerShotReach(creep, foe) ?? creep.range;
     creep.atTarget =
       (squared < creepReach(range) && (creep.friendly || seesFoe(creep, foe, squared))) ||
       creep.heldBy === foe.id;
@@ -6827,12 +6841,18 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     // her, or hit beside her ({@link pullKrallen}); one merely in her reach
     // leaves her on her building (`CreepBase.as:1106-1110`, `:1176-1203`).
     if (!usable(foe) && defendersOut > 0 && !fightsAsFlashKrallen(creep)) {
-      const reach = creepReach(creep.range);
+      const ground = creepReach(creep.range);
+      // A flyer it shoots is picked from its flyer reach (`champions.ts` `flyerReachOf`).
+      const flyerShot =
+        creep.champion && hasFireball(creep.monsterId, creep.level, creep.power)
+          ? creepReach(flyerReachOf(creep.level, creep.range))
+          : 0;
+      const reach = Math.max(ground, flyerShot);
       foe = index
         .inRange(2 * Math.sqrt(reach), creep.x, creep.y, creep.hitFlags)
         .find(({ creep: other }) => {
           const squared = screenPxCreepsSquared(creep, other);
-          return squared < reach;
+          return squared < (flyerShot > 0 && other.flying ? flyerShot : ground);
         })
         ?.creep;
     }
@@ -9108,6 +9128,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     if (touched === 0) return;
     building.fired = true;
     building.hp = 0;
+    end.changed(building);
     firedTraps.push(building.id);
     trapReports.push({ id: building.id, type: building.type, tick, damageDealt: dealt, kills });
     grid.removeBuilding(building);
@@ -9384,7 +9405,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   const takeFoe = (creep: Creep, foe: Creep): void => {
     creep.targetCreep = foe.id;
     const squared = screenPxCreepsSquared(creep, foe);
-    if (squared < creep.range * creep.range) creep.atTarget = true;
+    const reach = flyerShotReach(creep, foe) ?? creep.range;
+    if (squared < reach * reach) creep.atTarget = true;
   };
 
   /**
@@ -9463,11 +9485,12 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     } else {
       const squared = screenPxCreepsSquared(creep, foe);
       const range = creep.range;
-      const reach = range * KORATH_DEFEND_FLYER_REACH;
+      const flyerReach = flyerShotReach(creep, foe);
       if (squared < range * range) {
         creep.atTarget = true;
-      } else if (creep.monsterId === KORATH_ID && foe.flying && squared < reach * reach) {
-        // Korath reaches a flyer from twice his range (`:876-877`).
+      } else if (flyerReach !== null && squared < flyerReach * flyerReach) {
+        // A flyer it shoots, from its flyer reach. Flash's Korath doubled his
+        // range here (`:876-877`); the owner dropped that (1 Dec 2026).
         creep.atTarget = true;
       } else if (!creep.attacking && creep.frame % CHASE_LOOK_FRAMES === 0) {
         lookForFoe(creep);
@@ -9579,6 +9602,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     tickTowerShells();
     if (wildChampionsLeave.length > 0) tickWildChampions();
 
+    end.facts.attackers = 0;
     if (creeps.length > 0) {
       let write = 0;
       for (let read = 0; read < creeps.length; read += 1) {
@@ -9619,12 +9643,18 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
           championHp = creep.hp;
           championsHp[creep.monsterId] = creep.hp;
         }
+        if (!creep.friendly && creep.hp > 0) end.facts.attackers += 1;
         creeps[write] = creep;
         write += 1;
       }
       creeps.length = write;
     }
+    const beforeBirths = creeps.length;
     bornAtStepEnd();
+    for (let i = beforeBirths; i < creeps.length; i += 1) {
+      const creep = creeps[i]!;
+      if (!creep.friendly && creep.hp > 0) end.facts.attackers += 1;
+    }
 
     if (tick >= countdown && !retreated) retreated = true;
     if (creepsFlung > 0 && !anyAttackerLeft() && (retreated || (raid && tick > raidSpawnsUntil))) {
@@ -9946,7 +9976,15 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     get tick() {
       return tick;
     },
-    apply,
+    endFacts: () => end.facts,
+    apply: (event) => {
+      apply(event);
+      // Event boundaries include living `gone` attackers until compaction.
+      end.facts.attackers = 0;
+      for (const creep of creeps) {
+        if (!creep.friendly && creep.hp > 0) end.facts.attackers += 1;
+      }
+    },
     step,
     runTo: (target: number) => {
       while (tick < target && !finished) step();

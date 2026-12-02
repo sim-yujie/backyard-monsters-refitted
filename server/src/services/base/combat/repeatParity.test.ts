@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { FlingEvent } from "../../../game-rules/combat/index.js";
 import { MAX_CHECKPOINT_TICK } from "../attackCheckpoint.js";
-import { cheapWatch, replayAbandonedAttack, type AbandonedInput } from "./abandonedAttack.js";
+import { engineWatch, replayAbandonedAttack, type AbandonedInput } from "./abandonedAttack.js";
 import {
   checkedWatch,
   frozen94Watch,
@@ -13,26 +13,28 @@ import {
 } from "../../../testing/repeatBattles.js";
 
 /**
- * Patch 9.5: a Repeat attack's "is the fight over?" check (bug #77) got cheap
- * (`cheapWatch`), and must end every battle where patch 9.4's check, asked in
- * full on every tick, ended it. Each battle here is fought twice: once with
- * the new watch, asked alongside the frozen 9.4 check on every call (any
- * call where the two disagree is a failure, not only a different outcome),
- * and once with the frozen 9.4 check alone. The two outcomes must be equal
- * in full: end tick, damage, health, loot, traps, champions, lessons, report.
+ * Patch 9.5 made a Repeat attack's "is the fight over?" check (bug #77)
+ * cheap; beta 10 reads it off the counts the engine keeps (`engineWatch`,
+ * `sessionEnd.ts`). It must end every battle where patch 9.4's check, asked
+ * in full on every tick, ended it. Each battle here is fought twice: once
+ * with the engine's watch, asked alongside the frozen 9.4 check on every call
+ * (any call where the two disagree is a failure, not only a different
+ * outcome), and once with the frozen 9.4 check alone. The two outcomes must
+ * be equal in full: end tick, damage, health, loot, traps, champions,
+ * lessons, report.
  */
 
 /** Every battle here runs the combat engine twice, which is slow under a loaded machine. */
 const REPLAY_TIMEOUT_MS = 120_000;
 
 const sameAsPatch94 = ({ input }: RepeatBattle) => {
-  const { maker, disagreements } = checkedWatch(cheapWatch);
-  const cheap = replayAbandonedAttack(input, maker);
+  const { maker, disagreements } = checkedWatch(engineWatch);
+  const engine = replayAbandonedAttack(input, maker);
   expect(disagreements).toEqual([]);
-  expect(cheap).toEqual(replayAbandonedAttack(input, frozen94Watch));
-  // The watch a Repeat lands with by default is the cheap one.
-  expect(replayAbandonedAttack(input)).toEqual(cheap);
-  return cheap;
+  expect(engine).toEqual(replayAbandonedAttack(input, frozen94Watch));
+  // The watch a Repeat lands with by default is the engine's.
+  expect(replayAbandonedAttack(input)).toEqual(engine);
+  return engine;
 };
 
 describe("the golden replays, fought on as a Repeat (patch 9.5)", () => {
@@ -186,7 +188,7 @@ describe("every way a Repeat ends, as patch 9.4 ended it (patch 9.5)", () => {
     // One Pokey's blow on the hall, read off the yard the engine changes.
     const seen: number[] = [];
     replayAbandonedAttack(camp("probe", one, { buildingdata: hall, buildinghealthdata: { "3": 500 }, extra: oldRules }).input, (battle, yard, engineYard) => {
-      const watch = cheapWatch(battle, yard, engineYard);
+      const watch = engineWatch(battle, yard, engineYard);
       return (allIn) => {
         const hp = engineYard.buildings[0]!.hp;
         if (seen.at(-1) !== hp) seen.push(hp);

@@ -1,0 +1,32 @@
+Do NOT run any shell or terminal commands. Answer in Markdown only; do not edit or create any files.
+
+You are the ART DIRECTOR for a painted battle effect in Backyard Monsters Revamped (isometric 2D monster raids, remake of the 2009 Flash game). Open and study these nine pictures in this folder (all names are given here; do not wait for a listing):
+- game-modern-korath-attacks-fomor.png, game-classic-korath-attacks-fomor.png, game-modern-korath-defends-vs-fomor.png, game-classic-korath-defends-vs-fomor.png: REAL in-game shots (208% zoom) of the champion KORATH (a hunched lava-rock golem, orange magma cracks, steel armour) fighting FOMOR (a red/purple winged flyer). korath-faces.png: his glowing jagged lava grin.
+- krampus-ice-shard-modern.png / -classic.png: REAL in-game frames of the other champion Krampus's Ice Shards hitting Fomor. This is the WEIGHT bar: big, saturated, chunky, premium painted effects.
+- rejected-A-lance.png, rejected-B-whip.png: the previous Breath of Fire takes, REJECTED by the lead for the owner's bar. Rows: Modern caged (~45 world px), Modern defending (~90 px). Why rejected: too thin and wispy for a champion; A reads as a yellow lightning bolt / electric arc (jagged white-yellow scribble, white spikes), B's burst is a pale beige blurry disc, a smudge over Fomor. They were white light paintings tinted in code; that flat tint is what made them read as lightning.
+
+THE ABILITY: Korath's "Breath of Fire" (champion levels 4, 5, 6). Every swing at a FLYING monster (about once a second) he breathes ONE short jet of flame from his mouth to the flyer; one jet = one hit; the damage number shows when the jet reaches the flyer.
+
+THE NEW BAR (from the lead, for the owner: "menacing, premium", never lightning, never a sticker):
+- A HEAVY MOLTEN DRAGON-BREATH JET that matches Korath's lava body: a THICK body that WIDENS from the mouth toward the target (a cone, clearly wider at the far end), a white-yellow hot core, an orange body, deep red/crimson edges; dark smoke/soot curls at the edges and trailing behind, flying embers. Turbulent rolling flame, NOT zig-zag lines.
+- The burst on the flyer: a fiery bloom/splash wrapping the NEAR side of the target (orange-red, embers, a puff of dark smoke), never a pale flat disc; Fomor's face must stay readable.
+- Level growth obvious at a glance: L4 narrower and orange; L6 thicker, hotter core, more embers and smoke.
+- Classic look (the Flash look: dusty, darker, less saturated pre-rendered 3D): the SAME shapes in a dusty palette, still clearly readable.
+- Colour is BAKED into every painted piece per look (the painter paints a Modern sheet and a Classic sheet); code only moves, rotates, scales and fades pieces. No flat tint.
+
+HARD CONSTRAINTS:
+1. Span: today the jet is about 45 world px (caged fight) to 90 px (defending), possibly up to 260 px if the reach is lengthened; any angle, mostly up toward a flyer 60-120 px above the ground. The owner plays near 100% zoom, where Korath is ~80 px tall and a 45 px jet is small: it must read at that size.
+2. Painted by an image model (one 1536x1024 sheet per call, pieces on a flat pure MAGENTA #FF00FF background that code keys out; so no soft glow haze bleeding into the background, crisp painted edges; smoke must be opaque-ish painted smoke, not transparent fog). About 8 calls in all for this round.
+3. Code builds the jet from the pieces: it may (a) stretch ONE long painted cone along its length, (b) emit flame-billow/smoke-puff particles from the mouth that grow and cool as they fly (a flamethrower), or (c) a mix (a painted cone body plus a few billows and smoke puffs). About 10-14 pieces alive per jet on full effects, 4 on low.
+4. Timing: lands about 120 ms after the swing, holds, gone by about 450 ms.
+5. Korath faces away from the flyer on some swings: the jet's root then sits behind his head.
+
+WHAT I NEED: 2 or 3 clearly different DIRECTIONS that meet this bar. For EACH:
+- name and a one-sentence read (what a player sees in 0.4 s);
+- the build: (a) cone, (b) billows, or (c) mix, and exactly how code assembles it at 45 px and at 150 px;
+- the piece list with, for each piece, its shape, orientation in its cell (the jet axis lying HORIZONTAL pointing RIGHT), size at game scale in world px, frames;
+- the Modern palette and the Classic palette in words and hexes;
+- L4 / L5 / L6 growth in numbers;
+- the exact painter prompt for the MODERN sheet (1536x1024, magenta ground, say exactly what goes where: e.g. a top band with the long cone in two flicker frames, a bottom row of cells for mouth flare, near-side burst, loose bits like billows, smoke puffs, embers), written so the painter paints menacing premium fire like the Krampus bar, not cartoon flames, not lightning;
+- the exact painter prompt for the CLASSIC repaint of that sheet (it gets the Modern sheet as its reference and must keep the layout).
+Then say which direction you bet on, and the 3 biggest risks at 100% zoom. Under 1500 words.

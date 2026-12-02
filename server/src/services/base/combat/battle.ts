@@ -84,7 +84,11 @@ export interface BattleAttacker extends LootAttacker {
  * patch 9.6 as it went live, `8021e5803bbdf2e4` (powerless Korath): an attack
  * started on it and landed after beta 10 went live. So does beta 10 with the
  * champion pentagon, `82b85d011f8e0b63`: an attack started on it and landed
- * after main's 9.6 was merged back.
+ * after main's 9.6 was merged back, or after the longer flyer reach (1 Dec
+ * 2026) and the engine's end counts (2 Dec 2026) went in. And so does beta 10
+ * after main's 9.6 was merged back, `3f7ffb103a0aa6d9`: an attack started on
+ * it and landed after the longer flyer reach and the engine's end counts went
+ * in.
  */
 const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
   "92ea2dbbfe06531c",
@@ -100,6 +104,7 @@ const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
   "ab679a9211344ade",
   "8021e5803bbdf2e4",
   "82b85d011f8e0b63",
+  "3f7ffb103a0aa6d9",
 ];
 
 /**
@@ -113,10 +118,14 @@ const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
  * pentagon (1 Dec 2026) replaced. Patch 9.6's as it went live,
  * `8021e5803bbdf2e4`, keeps it too (an attack started on it and landed after
  * beta 10 went live), and so does beta 10's with the champion pentagon,
- * `82b85d011f8e0b63`, which main's 9.6 merged back replaced. Every older
- * version raises on the fraction, beta 10's before main's 9.4 was merged back
- * (`1fcca3d9e14dafab`) too. When a later change moves the version again, list
- * the one it replaces here (and in {@link WHOLE_HEALTH_RULES_SINCE_8_7}).
+ * `82b85d011f8e0b63`, which main's 9.6 merged back (and, on its own branch,
+ * the longer flyer reach and the engine's end counts) replaced, and beta 10's
+ * after main's 9.6 was merged back, `3f7ffb103a0aa6d9`, which the longer
+ * flyer reach (1 Dec 2026) and the engine's end counts (2 Dec 2026) replaced.
+ * Every older version raises on the fraction, beta 10's before main's 9.4 was
+ * merged back (`1fcca3d9e14dafab`) too. When a later change moves the version
+ * again, list the one it replaces here (and in
+ * {@link WHOLE_HEALTH_RULES_SINCE_8_7}).
  */
 const WHOLE_ZOMBIE_HEALTH_RULES_SINCE_9_4: readonly string[] = [
   "d84f0083e522b278",
@@ -124,6 +133,7 @@ const WHOLE_ZOMBIE_HEALTH_RULES_SINCE_9_4: readonly string[] = [
   "ab679a9211344ade",
   "8021e5803bbdf2e4",
   "82b85d011f8e0b63",
+  "3f7ffb103a0aa6d9",
 ];
 
 /**

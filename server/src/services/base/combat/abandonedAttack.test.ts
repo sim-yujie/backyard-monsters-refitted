@@ -369,7 +369,7 @@ describe("a Repeat attack fights on past its plan's end (bug #77, owner's pick A
 
   test("the classes nobody attacks are the web's, so both end the attack on the same yard", () => {
     const web = readFileSync(
-      fileURLToPath(new URL("../../../../../web/src/game/attack/AttackSession.ts", import.meta.url)),
+      fileURLToPath(new URL("../../../../../web/src/game/combat/rules/sessionEnd.ts", import.meta.url)),
       "utf8"
     );
     const block = /const UNTARGETED_CLASSES[^=]*=\s*new Set<BuildingClass>\(\[([^\]]*)\]\)/.exec(web)?.[1] ?? "";

@@ -1,0 +1,17 @@
+Do NOT run any shell or terminal commands. Answer in Markdown only; do not edit or create any files.
+
+You are the ART DIRECTOR. Korath's Breath of Fire is now IN THE GAME (real in-game footage, not composites). Two takes side by side in every picture: LEFT "a Cinder-Wedge", RIGHT "b Magma Torrent" (the same fight filmed twice, one take each). Each picture is a strip of 6 frames from top to bottom, 0.1 s apart, through one breath (the first frames may be before it starts). Korath now turns to face the flyer he breathes at. The torrent's burst was changed after your last verdict (0.82 x 0.98 at 0.88 alpha, short-span width cap 0.72) and has not been reviewed.
+
+Open these pictures in this folder (names given; do not wait for a listing):
+modern-att-L4-strip.png, modern-att-L6-strip.png (Modern, Korath level 4 / 6 attacking a caged Fomor, 208% zoom);
+modern-def-L6-strip.png (Modern, Korath level 6 in the cage defending against an attacking Fomor, 208%);
+modern-att-L6-100-strip.png (Modern, level 6 attacking, REAL 100% zoom, where the owner plays);
+classic-att-L4-strip.png, classic-att-L6-strip.png, classic-def-L6-strip.png, classic-att-L6-100-strip.png (the same in the Classic look);
+krampus-ice-shard-modern.png (the weight bar).
+Note the pink orbs are Fomor's own shots, the yellow bars and numbers are the game's health bars and damage numbers.
+
+Answer in under 450 words:
+1. Per take, Modern and Classic: does it read in game as a heavy molten breath jet from Korath's mouth to the flyer? Is Fomor's face readable? Final ranking.
+2. One quotable sentence per take for the owner.
+3. At most 4 problems per take you can see in this footage, ranked, each with a CODE-ONLY fix (numbers: px, scale, alpha, ms, piece count).
+4. Show the owner as is: yes or no per take.
