@@ -10,9 +10,8 @@ import {
 // The picker's look, loaded only by the local test game (see `ArenaView.ts`).
 if (import.meta.env.DEV) void import("@/ui/styles/arena.css");
 
-/** A button's words: "Today", or the letter and the short name ("A Skewer"). */
-const label = (option: SpikeOption): string =>
-  option === "today" ? SPIKE_NAMES.today : `${option.toUpperCase()} ${SPIKE_NAMES[option]}`;
+/** A button's words: "Today" or "Spikes". */
+const label = (option: SpikeOption): string => SPIKE_NAMES[option];
 
 export interface SpikePickerOptions {
   /** Floats over a battle (a small chip in the corner) rather than sitting in the Arena tab. */
@@ -20,8 +19,8 @@ export interface SpikePickerOptions {
 }
 
 /**
- * LOCAL TEST GAME ONLY: **Today | A | B | C | D**, which look Krampus's Ice Shards wear (owner, 2 Dec 2026: four
- * "juicy ice spikes" trials, `game/attack/krampusSpikes/`). In the Arena tab, and as a small chip over an arena
+ * LOCAL TEST GAME ONLY: **Today | Spikes**, which look Krampus's Ice Shards wear (owner, 2 Dec 2026: the "juicy ice
+ * spikes", `game/attack/krampusSpikes/`, Modern look only). In the Arena tab, and as a small chip over an arena
  * fight, so a pick can be changed mid-fight: it takes effect on his next shot, no reload. Only dev-only code
  * builds one (`ArenaView.ts`, `baiterPlugin.ts`'s arena branch), so a production build drops it.
  */
@@ -51,14 +50,8 @@ export class SpikePicker {
       button.setAttribute("aria-label", label(option));
       const letter = document.createElement("span");
       letter.className = "spike-picker__letter";
-      letter.textContent = option === "today" ? "Today" : option.toUpperCase();
+      letter.textContent = SPIKE_NAMES[option];
       button.append(letter);
-      if (option !== "today") {
-        const name = document.createElement("span");
-        name.className = "spike-picker__name";
-        name.textContent = SPIKE_NAMES[option];
-        button.append(name);
-      }
       button.addEventListener("click", (event) => {
         // A tap on the chip must not reach the yard under it (a drop).
         event.stopPropagation();

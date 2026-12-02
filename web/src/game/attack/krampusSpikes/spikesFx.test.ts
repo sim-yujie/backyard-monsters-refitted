@@ -1,222 +1,236 @@
 import { Container, Texture } from "pixi.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { VOLLEY_FLIGHT_MS, iceShardLook } from "../iceShard/iceShardFx";
 import atlas from "./spikesAtlas.json";
 import { resetSpikeOption, setSpikeOption } from "./spikeChoice";
 import {
-  DESIGNS,
   KrampusSpikesFx,
-  spikeContactMs,
-  spikeLastsMs,
-  spikePieces,
-  spikeSheetUrl,
-  type SpikeDesign,
-  type SpikeLook,
-  type SpikePiece,
+  RIDGE_HIT_MS,
+  RIDGE_HIT_TICKS,
+  RIDGE_LASTS_MS,
+  RIDGE_STEPS,
+  fanAzimuth,
+  ridgePieces,
+  ridgeSheetUrl,
+  type RidgePiece,
+  type TrackPoint,
 } from "./spikesFx";
 
-const DESIGN_IDS: SpikeDesign[] = ["a", "b", "c", "d"];
-const LOOKS: SpikeLook[] = ["modern", "classic"];
 const LEVELS = [4, 5, 6];
-/** Krampus at the left, the flyer up and to the right ~165 px from his head, hovering ~100 px over its ground. */
+/** Krampus at the left; Fomor up and to the right, its ground point ~185 px from his feet, hovering ~110 px up. */
 const feet = { x: 100, y: 300 };
-const head = { x: 100, y: 255 };
-const target = { x: 250, y: 190 };
-const ground = { x: 250, y: 290 };
-const at = (design: SpikeDesign, ageMs: number, level = 6, look: SpikeLook = "modern", low = false): SpikePiece[] =>
-  spikePieces({ design, look, level, head, feet, target, ground, ageMs, seed: 4, low });
-const cells = (pieces: SpikePiece[], prefix: string): SpikePiece[] => pieces.filter((p) => p.cell.startsWith(prefix));
+const head = { x: 100, y: 240 };
+const ground = { x: 250, y: 190 };
+const air = { x: 250, y: 80 };
+const still: TrackPoint[] = [{ ms: 0, ground, air }];
+const at = (ageMs: number, level = 6, track = still, low = false, from = feet): RidgePiece[] =>
+  ridgePieces({ level, head: { x: from.x, y: from.y - 60 }, feet: from, track, ageMs, seed: 3, low });
+const step = (pieces: RidgePiece[], n: number): RidgePiece[] => pieces.filter((p) => p.step === n);
+const mid = (window: readonly [number, number]): number => (window[0] + window[1]) / 2;
+/** A piece's drawn height in game px (its cell's height times its scale). */
+const drawnTall = (p: RidgePiece): number => {
+  const cell = (atlas as unknown as { cells: Record<string, number[]> }).cells[p.cell]!;
+  return cell[3]! * Math.abs(p.scaleY);
+};
 
-describe("the four Krampus spike designs", () => {
-  it("every design and look has every piece in its atlas", () => {
-    const names = ["charge1", "charge2", "spike1", "spike2", "spike3", "spike4", "cluster1", "cluster2", "cluster3"];
-    names.push("shatter1", "shatter2", "shatter3", "crack1", "crack2", "flash", "mist", "sparkle", "chips");
-    for (const design of DESIGN_IDS) {
-      for (const look of LOOKS) {
-        const entry = (atlas as unknown as Record<string, Record<string, { cells: Record<string, number[]> }>>)[design]![look]!;
-        for (const name of names) expect(entry.cells[name], `${design} ${look} ${name}`).toBeDefined();
-      }
-    }
-  });
-
-  it("lands when today's volley lands, so the flyer's number and the death hold are unchanged", () => {
+describe("Krampus's ice spikes (owner's pick A, ground line)", () => {
+  it("lands 40 ticks (0.5 s) after the swing and is gone before his next shard 1.4 s later", () => {
+    expect(RIDGE_HIT_TICKS).toBe(40);
+    expect(RIDGE_HIT_MS).toBe(500);
+    expect(RIDGE_LASTS_MS).toBeLessThan(1400);
     for (const level of LEVELS) {
-      expect(spikeContactMs(level)).toBe(VOLLEY_FLIGHT_MS[level]);
-      expect(Math.round(spikeContactMs(level) / 12.5)).toBe(iceShardLook(level).lands);
+      expect(at(RIDGE_LASTS_MS + 1, level)).toEqual([]);
+      expect(at(1399, level)).toEqual([]);
+      expect(at(RIDGE_LASTS_MS - 1, level).every((p) => p.alpha < 0.15), `L${level} fades out`).toBe(true);
     }
   });
 
-  it("is gone before his next shot 0.7 s later, at every level, so shots never pile up", () => {
-    for (const design of DESIGN_IDS) {
-      for (const level of LEVELS) {
-        const lasts = spikeLastsMs(design, level);
-        expect(lasts, `${design} L${level}`).toBeLessThan(700);
-        expect(at(design, lasts + 1, level)).toEqual([]);
-        expect(at(design, 699, level)).toEqual([]);
-        // and nothing is left lying about (a crack, a mist) in its last moment
-        expect(at(design, lasts - 1, level).every((p) => p.alpha < 0.1), `${design} L${level} fades out`).toBe(true);
+  it("has every cell it draws in its atlas", () => {
+    const cells = (atlas as unknown as { cells: Record<string, unknown> }).cells;
+    const seen = new Set<string>();
+    for (const level of LEVELS) {
+      for (let t = 0; t <= RIDGE_LASTS_MS; t += 10) for (const p of at(t, level)) seen.add(p.cell);
+      for (let a = 0; a < 8; a += 1) {
+        const far = { x: ground.x + Math.cos(a) * 185, y: ground.y + Math.sin(a) * 92 };
+        for (let t = 0; t <= RIDGE_LASTS_MS; t += 25) for (const p of at(t, level, still, false, far)) seen.add(p.cell);
       }
     }
+    expect(seen.size).toBeGreaterThan(40);
+    for (const cell of seen) expect(cells[cell], cell).toBeDefined();
   });
 
-  it("charges up on his horns first", () => {
-    for (const design of DESIGN_IDS) {
-      const early = at(design, 20);
-      expect(early.map((p) => p.cell)).toEqual(["charge1"]);
-      expect(early[0]!.x).toBe(head.x);
-      expect(early[0]!.y).toBe(head.y);
+  it("shows each of the eight steps in its own window, in order", () => {
+    // 1. charge up, alone
+    expect(new Set(at(mid(RIDGE_STEPS.charge) - 40).map((p) => p.step))).toEqual(new Set([1]));
+    // 2. spikes popping out of the ground along the line, dozens by the end of the line
+    expect(step(at(mid(RIDGE_STEPS.spikes)), 2).length).toBeGreaterThanOrEqual(10);
+    expect(step(at(RIDGE_STEPS.spikes[1] + 20), 2).length).toBeGreaterThanOrEqual(30);
+    // 3. each bigger toward the flyer
+    const ridge = step(at(RIDGE_STEPS.fan[1]), 2);
+    const near = ridge.filter((p) => Math.hypot(p.x - feet.x, p.y - feet.y) < 40);
+    const far = ridge.filter((p) => Math.hypot(p.x - ground.x, p.y - ground.y) < 40);
+    const tallest = (ps: RidgePiece[]): number => Math.max(...ps.map(drawnTall));
+    expect(tallest(far)).toBeGreaterThan(2.5 * tallest(near));
+    // 4. side spikes fanned out
+    expect(step(at(RIDGE_STEPS.fan[1]), 4).length).toBeGreaterThanOrEqual(10);
+    expect(step(at(RIDGE_STEPS.fan[0] - 5), 4)).toEqual([]);
+    // 5. the floor cracks under the flyer, chunks flying
+    const cracks = step(at(RIDGE_STEPS.crack[1]), 5);
+    expect(cracks.some((p) => p.cell.startsWith("crack") && p.layer === "ground" && p.x === ground.x)).toBe(true);
+    expect(cracks.some((p) => p.cell.startsWith("chunk"))).toBe(true);
+    // 7. melting from the top, then shards
+    expect(at(mid(RIDGE_STEPS.melt)).some((p) => /_(1|2|3)$/.test(p.cell) && (p.cell.startsWith("spire") || p.cell.startsWith("ridge")))).toBe(true);
+    expect(step(at(mid(RIDGE_STEPS.shatter)), 7).length).toBeGreaterThanOrEqual(20);
+    // 8. mist, snow and sparkles
+    const frost = step(at(RIDGE_HIT_MS + 450), 8);
+    for (const kind of ["mist", "snow", "sparkle"]) expect(frost.some((p) => p.cell.startsWith(kind)), kind).toBe(true);
+  });
+
+  it("closes the cluster round the flyer as the hit lands: spires behind and in front of it, reaching past its middle", () => {
+    for (const level of LEVELS) {
+      const before = step(at(RIDGE_STEPS.cluster[0] - 5, level), 6).filter((p) => p.cell.startsWith("spire"));
+      expect(before, `L${level} not before`).toEqual([]);
+      const spires = step(at(RIDGE_HIT_MS, level), 6).filter((p) => p.cell.startsWith("spire"));
+      expect(spires.length).toBeGreaterThanOrEqual(6);
+      expect(spires.some((p) => p.byFlyer === -1)).toBe(true);
+      expect(spires.some((p) => p.byFlyer === 1)).toBe(true);
+      // the tallest reaches from the ground past the flyer's middle
+      const top = Math.max(...spires.map(drawnTall));
+      expect(top).toBeGreaterThan(ground.y - air.y);
+      // about the flyer's width: every spire foot within ~40 px of the ground under it
+      for (const p of spires) expect(Math.abs(p.x - ground.x)).toBeLessThan(40);
     }
   });
 
-  it("the spikes reach the flyer as the hit lands: the ground cluster's top is past it, the mid-air line's tip at it", () => {
-    for (const design of DESIGN_IDS) {
-      for (const level of LEVELS) {
-        const C = spikeContactMs(level);
-        const pieces = at(design, C, level);
-        if (DESIGNS[design].kind === "ground") {
-          const cluster = cells(pieces, "cluster3")[0]!;
-          expect(cluster, `${design} L${level}`).toBeDefined();
-          expect(cluster.layer).toBe("depth");
-          expect(cluster.byFlyer).toBe(DESIGNS[design].behind ? -1 : 1);
-          expect(cluster.y).toBe(ground.y);
-          // its painted top, pivot at the bottom: above the flyer
-          expect(cluster.y - cluster.pivotY * cluster.scaleY).toBeLessThan(target.y);
-        } else {
-          const spikes = cells(pieces, "spike").filter((p) => p.layer === "air");
-          const span = Math.hypot(target.x - head.x, target.y - head.y);
-          const tips = spikes.map((p) => {
-            const w = (atlas as unknown as Record<string, Record<string, { cells: Record<string, number[]> }>>)[design]!.modern!.cells[p.cell]![2]!;
-            const len = Math.abs(p.scaleX) * (w - p.pivotX);
-            return Math.hypot(p.x + Math.cos(p.rotation) * len - head.x, p.y + Math.sin(p.rotation) * len - head.y);
-          });
-          expect(Math.max(...tips), `${design} L${level}`).toBeGreaterThan(span - 20);
-          expect(cells(pieces, "cluster")).toHaveLength(1);
+  it("draws a line at any distance and in any direction, even with the flyer right over him", () => {
+    for (const distance of [0, 15, 60, 120, 185]) {
+      for (let a = 0; a < 8; a += 1) {
+        const from = { x: ground.x - Math.cos(a) * distance, y: ground.y - Math.sin(a) * distance * 0.5 };
+        const pieces = at(RIDGE_STEPS.fan[1], 6, still, false, from);
+        expect(step(pieces, 2).length, `${distance} px, way ${a}`).toBeGreaterThanOrEqual(12);
+        for (const p of pieces) {
+          expect(Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.scaleX)).toBe(true);
         }
-        // the flash on the flyer, the ground cracking under it
-        expect(cells(pieces, "flash")[0]?.x).toBe(target.x);
-        expect(cells(pieces, "crack").every((p) => p.layer === "ground" && p.x === ground.x && p.y === ground.y)).toBe(true);
       }
     }
   });
 
-  it("grows with his level: more spikes on the line", () => {
-    for (const design of DESIGN_IDS) {
-      const counts = LEVELS.map((level) => cells(at(design, spikeContactMs(level) - 1, level), "spike").length);
-      expect(counts[0]!, design).toBeLessThan(counts[2]!);
-    }
+  it("steers spikes not yet out toward a moving flyer, and leaves those out where they are", () => {
+    const moved = { x: ground.x + 40, y: ground.y + 10 };
+    const track: TrackPoint[] = [
+      { ms: 0, ground, air },
+      { ms: 200, ground: moved, air: { x: moved.x, y: moved.y - 110 } },
+    ];
+    const before = step(at(190, 6, track), 2);
+    const after = step(at(190, 6, track.slice(0, 1)), 2);
+    expect(before).toEqual(after);
+    // the last spike, born after the flyer moved, ends by its new ground point
+    const end = step(at(RIDGE_STEPS.spikes[1] + 5, 6, track), 2);
+    const last = end.reduce((best, p) => (Math.hypot(p.x - moved.x, p.y - moved.y) < Math.hypot(best.x - moved.x, best.y - moved.y) ? p : best));
+    expect(Math.hypot(last.x - moved.x, last.y - moved.y)).toBeLessThan(20);
   });
 
-  it("ground spikes sort among the buildings at their own ground point, never rotated off upright but the fanned ones", () => {
-    for (const design of ["a", "b"] as const) {
-      const line = cells(at(design, spikeContactMs(6) - 1), "spike");
-      expect(line.length).toBeGreaterThan(3);
-      for (const p of line) {
-        expect(p.layer).toBe("depth");
-        expect(p.groundX).toBe(p.x);
-        expect(p.groundY).toBe(p.y);
-        expect(Math.abs(p.rotation)).toBeLessThanOrEqual(DESIGNS[design].fanTilt[6]! + 1e-9);
-      }
-    }
+  it("reduce effects drops the chunks, mist and snow", () => {
+    const pieces: RidgePiece[] = [];
+    for (let t = 0; t <= RIDGE_LASTS_MS; t += 20) pieces.push(...at(t, 6, still, true));
+    expect(pieces.some((p) => /^(chunk|mist|snow)/.test(p.cell))).toBe(false);
   });
 
-  it("shatters and frosts after the hit", () => {
-    for (const design of DESIGN_IDS) {
-      const C = spikeContactMs(6);
-      const late = at(design, C + DESIGNS[design].shatterAt + 10);
-      expect(cells(late, "shatter1")).toHaveLength(1);
-      expect(cells(late, "chips").length).toBeGreaterThan(0);
-      expect(cells(at(design, C + 200), "mist").length).toBe(2);
-      expect(cells(at(design, C + 200), "sparkle").length).toBe(1);
-    }
+  it("fans lean outwards from the line on both sides", () => {
+    expect(fanAzimuth({ x: -1, y: 0 })).toEqual({ a: 0, mirror: false });
+    expect(fanAzimuth({ x: 1, y: 0 })).toEqual({ a: 0, mirror: true });
+    expect(fanAzimuth({ x: 0, y: -1 }).a).toBe(3);
+    expect(fanAzimuth({ x: 0, y: 1 }).a).toBe(4);
+    expect(fanAzimuth({ x: -0.7, y: -0.35 })).toEqual({ a: 1, mirror: false });
+    expect(fanAzimuth({ x: 0.7, y: 0.35 })).toEqual({ a: 2, mirror: true });
   });
 
-  it("reduced effects drop the chips, mist and snow but keep the spikes, crack and cluster", () => {
-    for (const design of DESIGN_IDS) {
-      const C = spikeContactMs(6);
-      for (const t of [C - 1, C, C + 100, C + DESIGNS[design].shatterAt + 10, C + 250]) {
-        const low = at(design, t, 6, "modern", true);
-        expect(low.some((p) => ["chips", "mist", "sparkle"].includes(p.cell)), `${design} +${t}`).toBe(false);
-      }
-      expect(cells(at(design, C - 1, 6, "modern", true), "spike").length).toBeGreaterThan(0);
-      expect(cells(at(design, C + 30, 6, "modern", true), "crack").length).toBeGreaterThan(0);
-      expect(cells(at(design, C + 30, 6, "modern", true), "cluster").length).toBe(1);
-    }
-  });
-
-  it("Classic never adds light", () => {
-    for (const design of DESIGN_IDS) {
-      for (let t = 0; t < 700; t += 20) expect(at(design, t, 6, "classic").some((p) => p.add)).toBe(false);
-    }
-    expect(at("a", 20, 6, "modern").some((p) => p.add)).toBe(true);
-  });
-
-  it("names each sheet by design and look", () => {
-    expect(spikeSheetUrl("c", "classic")).toBe("/assets/fx/krampusspikes/c.classic.webp");
+  it("loads a half and a quarter copy on Medium and Low", () => {
+    expect(ridgeSheetUrl("high")).toBe("/assets/fx/krampusspikes/ridge.modern.webp");
+    expect(ridgeSheetUrl("medium")).toBe("/assets/fx/krampusspikes/ridge.modern@0.5x.webp");
+    expect(ridgeSheetUrl("low")).toBe("/assets/fx/krampusspikes/ridge.modern@0.25x.webp");
   });
 });
 
 describe("KrampusSpikesFx", () => {
-  afterEach(() => resetSpikeOption());
+  afterEach(() => {
+    resetSpikeOption();
+    vi.unstubAllEnvs();
+  });
 
-  const host = (load: (url: string) => Promise<Texture>) => {
-    const air = new Container();
-    const ground = new Container();
+  const host = (load: (url: string) => Promise<Texture>, classic = false) => {
+    const airLayer = new Container();
+    const groundLayer = new Container();
     const depth = new Container();
     return {
-      air,
-      ground,
       depth,
       fx: new KrampusSpikesFx({
-        air: () => air,
-        ground: () => ground,
+        air: () => airLayer,
+        ground: () => groundLayer,
         depth: () => depth,
-        feet: (id) => (id === 1 ? feet : ground_),
-        target: () => target,
+        feet: (id) => (id === 1 ? feet : ground),
+        target: () => air,
         zAt: (_x, y) => y,
         zFlyer: () => 998.5,
         wanted: () => true,
-        classic: false,
+        classic,
         low: false,
+        quality: "medium",
         load,
       }),
     };
   };
-  const ground_ = ground;
 
-  it("leaves today's volley alone, draws a picked design once its sheet is in, and loads only that sheet", async () => {
-    const texture = Texture.WHITE;
-    const load = vi.fn((_url: string) => Promise.resolve(texture));
-    const { fx, depth, air } = host(load);
-    expect(fx.shoot(0, 1, head, 2, 6, target)).toBe(false);
+  it("leaves today's volley alone, draws the spikes once picked and loaded, the flyer inside the cluster", async () => {
+    const load = vi.fn((_url: string) => Promise.resolve(Texture.WHITE));
+    const { fx, depth } = host(load);
+    expect(fx.shoot(0, 1, head, 2, 6, air)).toBe(false);
     expect(load).not.toHaveBeenCalled();
-    setSpikeOption("a");
-    // the pick starts the load; until it is in, today's volley is drawn
-    expect(fx.shoot(0, 1, head, 2, 6, target)).toBe(false);
+    setSpikeOption("spikes");
+    expect(fx.shoot(0, 1, head, 2, 6, air)).toBe(false);
     await Promise.resolve();
     await Promise.resolve();
     expect(load).toHaveBeenCalledTimes(1);
-    expect(load.mock.calls[0]![0]).toContain("/assets/fx/krampusspikes/a.modern.webp");
-    expect(fx.shoot(0, 1, head, 2, 6, target)).toBe(true);
-    // at the hit (170 ms = 13.6 ticks): line spikes and the cluster in the depth layer, sorted
-    fx.update(14);
+    expect(load.mock.calls[0]![0]).toContain("/assets/fx/krampusspikes/ridge.modern@0.5x.webp");
+    expect(fx.shoot(0, 1, head, 2, 6, air)).toBe(true);
+    fx.update(RIDGE_HIT_TICKS);
     const shown = depth.children.filter((child) => child.visible);
-    expect(shown.length).toBeGreaterThan(3);
     expect(shown.some((child) => child.zIndex === 999)).toBe(true);
-    expect(air.children.length).toBe(1);
-    // gone before the next shot
-    fx.update(Math.ceil(spikeLastsMs("a", 6) / 12.5) + 1);
+    expect(shown.some((child) => child.zIndex === 998)).toBe(true);
+    // the old 0.7 s pace: a swing while this one plays is drawn by neither
+    expect(fx.shoot(56, 1, head, 2, 6, air)).toBe(true);
+    fx.update(Math.ceil(RIDGE_LASTS_MS / 12.5) + 1);
     expect(fx.live).toBe(0);
     expect(depth.children.filter((child) => child.visible)).toHaveLength(0);
     fx.destroy();
   });
 
-  it("falls back to today's volley when a sheet fails", async () => {
+  it("keeps the Glacier Volley in the Classic look", async () => {
+    const load = vi.fn((_url: string) => Promise.resolve(Texture.WHITE));
+    const { fx } = host(load, true);
+    setSpikeOption("spikes");
+    await Promise.resolve();
+    expect(fx.shoot(0, 1, head, 2, 6, air)).toBe(false);
+    expect(load).not.toHaveBeenCalled();
+    fx.destroy();
+  });
+
+  it("falls back to today's volley when the sheet fails", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const { fx } = host(() => Promise.reject(new Error("404")));
-    setSpikeOption("c");
+    setSpikeOption("spikes");
     await Promise.resolve();
     await Promise.resolve();
-    expect(fx.shoot(0, 1, head, 2, 6, target)).toBe(false);
+    expect(fx.shoot(0, 1, head, 2, 6, air)).toBe(false);
+    fx.destroy();
+  });
+
+  it("a production build always draws the Glacier Volley, whatever the address or a pick says", () => {
+    vi.stubEnv("DEV", false);
+    const load = vi.fn((_url: string) => Promise.resolve(Texture.WHITE));
+    const { fx } = host(load);
+    setSpikeOption("spikes");
+    expect(fx.shoot(0, 1, head, 2, 6, air)).toBe(false);
+    expect(load).not.toHaveBeenCalled();
     fx.destroy();
   });
 });
