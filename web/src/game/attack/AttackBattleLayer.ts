@@ -72,6 +72,7 @@ import {
   jumpTicks,
   lossOf,
   lungeOffset,
+  facingMouthPoint,
   mouthPoint,
   projectileStyle,
   type FlyerShotCue,
@@ -3077,7 +3078,19 @@ export class AttackBattleLayer {
       let style = projectileStyle(monsterId, view?.snapshot?.frost === true);
       // Fomor's painted bolt draws itself; CreepFx still lands the shot (number, flash, damage) on the same tick.
       if (style === "fomor" && this.fomorBolt?.ready) {
-        this.fomorBolt.shoot(event.tick, from, target, PROJECTILE_TICKS);
+        // The painted bolt leaves his drawn mouth: reached along the way his sheet column faces, so the launch
+        // flash sits in front of his mouth, not on his jaw (today's orb keeps `from`).
+        const mouth =
+          view?.sheet && event.flying && view.sheet.family === FOMOR_ID
+            ? facingMouthPoint(
+                { x: view.body.x, y: view.body.y, width: view.sheet.frameWidth, height: view.sheet.frameHeight },
+                (((sheetColumn(view.sheet, view.heading) + 0.5) * 360) / Math.max(1, view.sheet.directions) +
+                  view.sheet.directionOffset) *
+                  (Math.PI / 180),
+                this.classic,
+              )
+            : from;
+        this.fomorBolt.shoot(event.tick, mouth, target, PROJECTILE_TICKS);
         style = "none";
       }
       this.fx.projectile(

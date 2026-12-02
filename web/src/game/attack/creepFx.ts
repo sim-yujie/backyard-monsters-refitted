@@ -538,6 +538,31 @@ export const mouthPoint = (
   };
 };
 
+/**
+ * Fomor's drawn mouth for his painted bolt: like {@link mouthPoint}, but reached along the way his drawing faces
+ * (`facing`, radians, the heading his sheet column shows) instead of toward the target. He spits steeply down
+ * while drawn side-on, so the target's way put the shot under his chin, and the launch flash on his jaw
+ * (owner, desk 2 Dec 2026). The reach and drop were set on the open jaws at 200% (marker films, 2 Dec 2026).
+ * Drawing only: the shot still lands where and when it did.
+ */
+export const FACING_MOUTH_REACH = 0.36;
+export const FACING_MOUTH_DROP = 0.69;
+/** Classic's Flash Fomor has a longer, lower snout than the Modern repaint. */
+export const FACING_MOUTH_REACH_CLASSIC = 0.45;
+export const FACING_MOUTH_DROP_CLASSIC = 0.77;
+
+export const facingMouthPoint = (
+  cell: { readonly x: number; readonly y: number; readonly width: number; readonly height: number },
+  facing: number,
+  classic = false,
+): Point => ({
+  x: cell.x + cell.width / 2 + Math.cos(facing) * cell.width * (classic ? FACING_MOUTH_REACH_CLASSIC : FACING_MOUTH_REACH),
+  y:
+    cell.y +
+    cell.height * (classic ? FACING_MOUTH_DROP_CLASSIC : FACING_MOUTH_DROP) +
+    Math.sin(facing) * cell.height * MOUTH_AIM,
+});
+
 /* ── The effects ────────────────────────────────────────────────────────── */
 
 /** What the effects ask the layer for each frame. */

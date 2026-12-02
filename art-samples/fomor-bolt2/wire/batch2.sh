@@ -5,7 +5,7 @@
 cd "$(dirname "$0")"
 F="./film2.sh --map 858,305"
 designs=${*:-old streak lance void shard maw}
-for look in modern classic; do
+for look in ${LOOKS:-modern classic}; do
   for d in $designs; do
     [[ " $FIGHTS " == *" bld "* || -z "$FIGHTS" ]] && $F --out bld-$look-$d --bolt $d --look $look --secs 11 | tail -1
     [[ " $FIGHTS " == *" def "* || -z "$FIGHTS" ]] && FW_BUNKER='{"IC5":3}' $F --out def-$look-$d --bolt $d --look $look --secs 11 --at=-560,150 | tail -1

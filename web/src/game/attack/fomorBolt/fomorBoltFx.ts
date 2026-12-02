@@ -144,35 +144,39 @@ interface SolidDesign {
  */
 export const DESIGNS: Readonly<Record<Exclude<BoltDesign, "streak">, SolidDesign>> = {
   lance: {
-    drawn: { bolt: 58, launch: 30, impact: 60 },
+    // neon r2 + r3 (2 Dec 2026): bolt ~17% shorter so quick spits do not chain tail to tip; burst ~10% smaller.
+    drawn: { bolt: 48, launch: 30, impact: 54 },
     launchFrames: [1, 2, 3, 4],
     looks: {
-      modern: { ink: 0x1a0420, inkAlpha: 0.7, inkScale: { along: 1.06, across: 1.2 }, glow: { tint: 0xff4fd8, alpha: 0.22 }, launchLead: 6 },
-      classic: { ink: 0x2a0c24, inkAlpha: 0.55, inkScale: { along: 1.05, across: 1.15 }, launchLead: 6 },
+      modern: { ink: 0x1a0420, inkAlpha: 0.7, inkScale: { along: 1.06, across: 1.2 }, glow: { tint: 0xff4fd8, alpha: 0.22 }, launchLead: 9 },
+      classic: { ink: 0x2a0c24, inkAlpha: 0.55, inkScale: { along: 1.05, across: 1.15 }, launchLead: 9 },
     },
   },
   void: {
-    drawn: { bolt: 52, launch: 30, impact: 64 },
+    // neon r2 (2 Dec 2026): orb and burst ~15% smaller so quick spits breathe and the burst does not swallow the roof.
+    drawn: { bolt: 44, launch: 30, impact: 54 },
     launchFrames: [1, 2, 3, 4],
     looks: {
-      modern: { ink: 0x14031c, inkAlpha: 0.6, inkScale: { along: 1.06, across: 1.12 }, glow: { tint: 0xd94cff, alpha: 0.2 }, launchLead: 6 },
-      classic: { ink: 0x24102a, inkAlpha: 0.5, inkScale: { along: 1.05, across: 1.1 }, launchLead: 6 },
+      modern: { ink: 0x14031c, inkAlpha: 0.6, inkScale: { along: 1.06, across: 1.12 }, glow: { tint: 0xd94cff, alpha: 0.2 }, launchLead: 9 },
+      classic: { ink: 0x24102a, inkAlpha: 0.5, inkScale: { along: 1.05, across: 1.1 }, launchLead: 9 },
     },
   },
   shard: {
-    drawn: { bolt: 58, launch: 30, impact: 60 },
+    // neon r3 (2 Dec 2026): bolt and burst ~10% smaller so quick spits separate.
+    drawn: { bolt: 52, launch: 30, impact: 54 },
     launchFrames: [1, 2, 3, 4],
     looks: {
-      modern: { ink: 0x1a0420, inkAlpha: 0.65, inkScale: { along: 1.06, across: 1.18 }, glow: { tint: 0xc060ff, alpha: 0.22 }, launchLead: 6 },
-      classic: { ink: 0x2a0c24, inkAlpha: 0.5, inkScale: { along: 1.05, across: 1.12 }, launchLead: 6 },
+      modern: { ink: 0x1a0420, inkAlpha: 0.65, inkScale: { along: 1.06, across: 1.18 }, glow: { tint: 0xc060ff, alpha: 0.22 }, launchLead: 9 },
+      classic: { ink: 0x2a0c24, inkAlpha: 0.5, inkScale: { along: 1.05, across: 1.12 }, launchLead: 9 },
     },
   },
   maw: {
-    drawn: { bolt: 58, launch: 30, impact: 62 },
+    // neon r3 (2 Dec 2026): bite burst and launch crescent ~17% smaller so the bite does not swallow the roof.
+    drawn: { bolt: 54, launch: 25, impact: 52 },
     launchFrames: [1, 2, 3, 4],
     looks: {
-      modern: { ink: 0x1a0420, inkAlpha: 0.65, inkScale: { along: 1.05, across: 1.12 }, glow: { tint: 0xff4fd8, alpha: 0.2 }, launchLead: 6 },
-      classic: { ink: 0x2a0c24, inkAlpha: 0.5, inkScale: { along: 1.04, across: 1.1 }, launchLead: 6 },
+      modern: { ink: 0x1a0420, inkAlpha: 0.65, inkScale: { along: 1.05, across: 1.12 }, glow: { tint: 0xff4fd8, alpha: 0.2 }, launchLead: 9 },
+      classic: { ink: 0x2a0c24, inkAlpha: 0.5, inkScale: { along: 1.04, across: 1.1 }, launchLead: 9 },
     },
   },
 };

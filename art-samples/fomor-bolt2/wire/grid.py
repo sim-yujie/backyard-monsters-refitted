@@ -21,7 +21,7 @@ def opt(name, default):
 
 CROPS = {"bld": tuple(int(v) for v in opt("--crop-bld", "400,340").split(",")),
          "def": tuple(int(v) for v in opt("--crop-def", "400,250").split(","))}
-TILES = [("old", "Today (orb)"), ("streak", "Round 1 (streak)"), ("lance", "Plasma lance"),
+TILES = [("old", "Today (orb)"), ("streak", "Round 1 (rejected)"), ("lance", "Plasma lance"),
          ("void", "Void eclipse orb"), ("shard", "Amethyst shards"), ("maw", "Phantom maw")]
 
 

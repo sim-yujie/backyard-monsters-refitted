@@ -125,10 +125,11 @@ describe("Fomor's round-2 bolts (lance, void, shard, maw)", () => {
     }
   });
 
-  it("is twice round 1's size, a launch in front of his mouth, and an impact where it lands", () => {
+  it("is well over round 1's size, a launch in front of his mouth, and an impact where it lands", () => {
+    // Round 1's streak was ~28 px; neon r2 trimmed the lance and void (quick spits must not chain), not below 40.
     for (const d of designs) {
-      expect(DESIGNS[d].drawn.bolt).toBeGreaterThanOrEqual(50);
-      expect(DESIGNS[d].drawn.impact).toBeGreaterThanOrEqual(56);
+      expect(DESIGNS[d].drawn.bolt).toBeGreaterThanOrEqual(40);
+      expect(DESIGNS[d].drawn.impact).toBeGreaterThanOrEqual(50);
       expect(DESIGNS[d].launchFrames.length * 2).toBeLessThan(SWING_GAP_TICKS);
       for (const look of looks) {
         const launch = pieceAt(d, look, 0).find((p) => p.part === "launch" && p.layer === "core")!;
