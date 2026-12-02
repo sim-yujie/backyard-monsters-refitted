@@ -10,7 +10,7 @@ import { academyLevels } from "../../services/base/combat/abandonedAttack.js";
 import { servedDefenderForces } from "../../services/base/combat/defenderForces.js";
 import { mapSaveData } from "../../services/base/mapSaveData.js";
 import { syncInfernoCap } from "../../services/inferno/infernoLoad.js";
-import { infernoTribeOf, loadInfernoTribes } from "../../services/inferno/infernoTribeMap.js";
+import { infernoTribeOf, loadInfernoTribes, servedInfernoTribeYard } from "../../services/inferno/infernoTribeMap.js";
 import {
   infernoTribeFlingCapacity,
   infernoTribeRespawnAt,
@@ -115,10 +115,8 @@ export const startInfernoTribeAttack = async (
   const flingerCapacity = infernoTribeFlingCapacity(inferno.buildingdata);
   if (Object.keys(army).length === 0 || flingerCapacity <= 0) throw infernoAttackRefusedErr("noMonsters");
 
-  const yard = Object.assign(new Save(), {
-    ...structuredClone(infernoTribeYardOf(baseid)!),
-    baseid,
-    buildinghealthdata: { ...(kept?.tribeHealthData ?? {}) },
+  // The defenders its last landed attack left, as the landing rebuilds it (patch 9.7).
+  const yard = Object.assign(servedInfernoTribeYard(infernoTribeYardOf(baseid)!, baseid, kept), {
     attackid: Math.floor(Math.random() * 99999) + 1,
   });
 

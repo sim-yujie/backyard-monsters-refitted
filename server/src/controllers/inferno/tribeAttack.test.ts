@@ -250,4 +250,37 @@ describe("starting a tribe attack", () => {
     const body = await start({ kind: "tribe", baseid: "214" });
     expect(body.base.buildinghealthdata).toEqual({ "1": 50 });
   });
+
+  /** All the monsters a served defence deals into its bunkers. */
+  const dealt = (forces: { bunkers: Record<string, Record<string, number>> }): Record<string, number> => {
+    const total: Record<string, number> = {};
+    for (const bunker of Object.values(forces.bunkers)) {
+      for (const [id, count] of Object.entries(bunker)) total[id] = (total[id] ?? 0) + count;
+    }
+    return total;
+  };
+
+  test("a tribe never attacked since patch 9.7 defends with the data file's monsters", async () => {
+    const { infernoTribeYardOf } = await import("../../services/inferno/infernoTribes.js");
+    const body = await start({ kind: "tribe", baseid: "217" });
+    expect(body.base.monsters).toEqual(infernoTribeYardOf("217")!.monsters);
+    expect(dealt(body.defenderforces)).toEqual(infernoTribeYardOf("217")!.monsters as Record<string, number>);
+  });
+
+  test("the defenders earlier attacks killed stay dead: only the survivors defend (patch 9.7)", async () => {
+    maproom = { userid: ATTACKER, tribedata: [{ baseid: "217", tribeHealthData: {}, damage: 20, monsters: { IC1: 2 } }] };
+    const body = await start({ kind: "tribe", baseid: "217" });
+    expect(body.base.monsters).toEqual({ IC1: 2 });
+    expect(dealt(body.defenderforces)).toEqual({ IC1: 2 });
+    // The session keeps that same defence: the landing's replay fights it.
+    const session = parseDescentSession(store.get(infernoTribeSessionKey(ATTACKER)));
+    expect(session?.session.defenderForces).toEqual(body.defenderforces);
+  });
+
+  test("a tribe whose defenders all died defends with none, not the data file's", async () => {
+    maproom = { userid: ATTACKER, tribedata: [{ baseid: "217", tribeHealthData: {}, damage: 40, monsters: {} }] };
+    const body = await start({ kind: "tribe", baseid: "217" });
+    expect(body.base.monsters).toEqual({});
+    expect(dealt(body.defenderforces)).toEqual({});
+  });
 });

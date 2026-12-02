@@ -77,17 +77,23 @@ const wholeValues = (raw: unknown): Record<string, number> =>
     ? Object.fromEntries(Object.entries(raw).map(([key, value]) => [key, Math.max(0, Math.floor(Number(value)) || 0)]))
     : {};
 
+/** A stored defender roster: an object of counts, `{}` included (all dead). */
+const isKeptRoster = (raw: unknown): boolean => Boolean(raw) && typeof raw === "object" && !Array.isArray(raw);
+
 /** The stored Descent yards, each read safely; anything unreadable is left out. */
 const descentYards = (raw: unknown): Record<string, DescentYardState> => {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
   const yards: Record<string, DescentYardState> = {};
   for (const [baseid, value] of Object.entries(raw)) {
     if (!value || typeof value !== "object" || Array.isArray(value)) continue;
-    const { health, looted } = value as { health?: unknown; looted?: unknown };
+    const { health, looted, monsters } = value as { health?: unknown; looted?: unknown; monsters?: unknown };
     const amounts = wholeValues(looted);
     yards[baseid] = {
       health: wholeValues(health),
       looted: Object.fromEntries(RESOURCE_KEYS.map((key) => [key, amounts[key] ?? 0])) as DescentYardState["looted"],
+      // None kept (a yard last attacked before patch 9.7) stays none: the
+      // yard then has the data file's defenders, never none at all.
+      ...(isKeptRoster(monsters) ? { monsters: wholeValues(monsters) } : {}),
     };
   }
   return yards;

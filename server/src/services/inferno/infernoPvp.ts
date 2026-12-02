@@ -187,3 +187,34 @@ export const housedAfterBattle = (input: {
   }
   return { housed, lost };
 };
+
+/**
+ * The defenders a Moloch tribe or Descent yard keeps once an attack on it has
+ * landed (patch 9.7): its housed monsters as `housedAfterBattle` leaves an
+ * attacked Inferno yard's, so the ones the battle killed stay dead and a
+ * fallen Housing Bunker's die with it. A tribe yard lists its monsters flat
+ * (`{ IC1: 10 }`), as the start served them (`servedInfernoTribeYard`,
+ * `servedDescentYard`).
+ *
+ * @param yard - The yard as the start served it: its buildings, the health
+ *   and the monsters the battle began with.
+ * @param battle - The replay's health and garrisons.
+ */
+export const defendersAfterBattle = (
+  yard: {
+    readonly buildingdata?: unknown;
+    readonly buildinghealthdata?: unknown;
+    readonly monsters?: unknown;
+  },
+  battle: {
+    readonly buildinghealthdata: Readonly<Record<string, unknown>>;
+    readonly bunkerGarrisons: Readonly<Record<number, Readonly<Record<string, number>>>>;
+  }
+): Counts =>
+  housedAfterBattle({
+    buildingdata: yard.buildingdata as BuildingDataMap | null | undefined,
+    housed: yard.monsters,
+    before: (yard.buildinghealthdata ?? {}) as Readonly<Record<string, unknown>>,
+    after: battle.buildinghealthdata,
+    garrisons: battle.bunkerGarrisons,
+  }).housed;

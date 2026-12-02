@@ -36,6 +36,7 @@ import {
   descentYardOf,
   purseAfterDescentLoot,
   purseAmounts,
+  servedDescentYard,
   type DescentYardState,
 } from "./descent.js";
 import {
@@ -46,6 +47,7 @@ import {
 } from "./descentSession.js";
 import { requireInfernoEnabled } from "./infernoGate.js";
 import { readInfernoProgress } from "./infernoProgress.js";
+import { defendersAfterBattle } from "./infernoPvp.js";
 import { createInfernoYard } from "./infernoYard.js";
 
 type BaseSaveData = TypeOf<typeof BaseSaveSchema>;
@@ -128,14 +130,6 @@ export const landDescentAttack = async (
   }
 };
 
-/** The Descent yard as the start served it: the data file's, with the health it kept. */
-const descentYard = (template: SaveData, baseid: string, kept: DescentYardState | undefined): Save =>
-  Object.assign(new Save(), {
-    ...structuredClone(template),
-    baseid,
-    buildinghealthdata: { ...(kept?.health ?? {}) },
-  });
-
 /** The Descent yard as the start served it, with the player's progress through the Descent. */
 interface ServedDescent {
   readonly baseid: string;
@@ -151,7 +145,7 @@ const servedDescent = async (user: User, baseid: string): Promise<ServedDescent>
   const template = descentYardOf(index);
   const progress = await readInfernoProgress(postgres.em, user.userid);
   const kept = progress.descentYards[baseid];
-  return { baseid, index, template, progress, kept, yard: descentYard(template, baseid, kept) };
+  return { baseid, index, template, progress, kept, yard: servedDescentYard(template, baseid, kept) };
 };
 
 const land = async (ctx: Context, user: User, saveData: BaseSaveData, finalises: boolean) => {
@@ -254,6 +248,10 @@ const writeDescentLanding = async (
       damage: battle?.damage ?? 0,
       health: battle?.buildinghealthdata ?? kept?.health ?? {},
       loot,
+      // The defenders the battle killed stay dead, and a fallen Housing
+      // Bunker's with it, until the yard is beaten (patch 9.7, as Flash).
+      // With no battle the yard keeps the ones it had.
+      ...(battle && { monsters: defendersAfterBattle(yard, battle) }),
     });
 
     let row = await em.findOne(InfernoProgress, { userid: user.userid });
@@ -325,7 +323,11 @@ const writeDescentLanding = async (
   // the attack's checkpoint goes with it, so the finaliser does not land it again.
   await endRowlessAttack(ref, descent.session.attackid);
 
-  if (battle) yard.buildinghealthdata = battle.buildinghealthdata;
+  if (battle) {
+    yard.buildinghealthdata = battle.buildinghealthdata;
+    const left = update.descentYards[baseid]?.monsters;
+    if (left) yard.monsters = { ...left };
+  }
   return {
     save: yard,
     descent: {
