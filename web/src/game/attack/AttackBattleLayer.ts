@@ -6,7 +6,7 @@ import { FrostBakeFx, type FrostBakeHost, KRAMPUS_ABILITY_SET, KRAMPUS_AURA_SET 
 import { BreathJetFx } from "./breath/breathJet";
 import { breathFrame, holdsBreathPose } from "./breath/breathPose";
 import { IceShardFx } from "./iceShard/iceShardFx";
-import { FomorBoltFx, paintedFomorBolt } from "./fomorBolt/fomorBoltFx";
+import { FomorBoltFx, boltSize, paintedFomorBolt } from "./fomorBolt/fomorBoltFx";
 import {
   KORATH_ID,
   KRAMPUS_ICE_SHARDS_LEVEL,
@@ -3089,7 +3089,9 @@ export class AttackBattleLayer {
                 this.classic,
               )
             : from;
-        this.fomorBolt.shoot(event.tick, mouth, target, PROJECTILE_TICKS);
+        // Smaller on his smaller levels, in step with his drawing (L6 the full size).
+        const size = view?.sheet?.family === FOMOR_ID ? boltSize(view.sheet) : 1;
+        this.fomorBolt.shoot(event.tick, mouth, target, PROJECTILE_TICKS, size);
         style = "none";
       }
       this.fx.projectile(

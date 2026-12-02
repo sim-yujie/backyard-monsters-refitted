@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { Texture, TextureSource } from "pixi.js";
 import { describe, expect, it } from "vitest";
 import { PROJECTILE_TICKS } from "../creepFx";
+import { spriteFor } from "../monsterSprites";
 import {
   CELL,
   DRAWN_PX,
@@ -11,8 +12,10 @@ import {
   IMPACT_TICKS,
   LAUNCH_FRAMES,
   LAUNCH_TICKS,
+  MIN_BOLT_SIZE,
   type BoltLook,
   boltLasts,
+  boltSize,
   boltPieces,
   paintedFomorBoltFrom,
   sheetUrl,
@@ -96,6 +99,28 @@ describe("Fomor's painted bolt, the Void eclipse orb (owner's pick, 2 Dec 2026)"
     const core = at(PROJECTILE_TICKS / 2, "modern", from, shot).find((p) => p.part === "bolt" && p.layer === "core")!;
     expect(core.scaleX * FIT).toBeCloseTo(DRAWN_PX.bolt, 5);
     expect(DRAWN_PX).toEqual({ bolt: 44, launch: 30, impact: 54 });
+  });
+
+  it("is smaller on his smaller levels, in step with his drawing (level 6 the full size)", () => {
+    const sizes = [1, 2, 3, 4, 5, 6].map((level) => boltSize(spriteFor("G3", level)!));
+    expect(sizes[0]).toBe(MIN_BOLT_SIZE);
+    expect(sizes[2]).toBeCloseTo(0.78, 2);
+    expect(sizes[4]).toBe(1);
+    expect(sizes[5]).toBe(1);
+    for (let i = 1; i < 5; i += 1) expect(sizes[i]).toBeGreaterThanOrEqual(sizes[i - 1]!);
+    // Every part shrinks by the share; the launch still starts in front of his mouth.
+    const shot = { x: 400, y: 100 };
+    const pieces = (size?: number) => boltPieces({ look: "modern", from, to: shot, age: 4, ...(size === undefined ? {} : { size }) });
+    const full = pieces().filter((p) => p.layer === "core");
+    const small = pieces(0.5).filter((p) => p.layer === "core");
+    for (const part of ["launch", "bolt"] as const) {
+      const a = full.find((p) => p.part === part)!;
+      const b = small.find((p) => p.part === part)!;
+      expect(Math.abs(b.scaleY) / Math.abs(a.scaleY)).toBeCloseTo(0.5, 5);
+    }
+    expect(small.find((p) => p.part === "launch")!.x).toBeGreaterThan(from.x + (DRAWN_PX.launch * 0.5) / 2);
+    const impact = boltPieces({ look: "classic", from, to, age: PROJECTILE_TICKS, size: 0.5 }).find((p) => p.layer === "core")!;
+    expect(impact.scaleX * FIT).toBeCloseTo(DRAWN_PX.impact * 0.5, 5);
   });
 
   it("paints each look untinted over a dark copy, with added light in Modern only (not on low effects)", () => {

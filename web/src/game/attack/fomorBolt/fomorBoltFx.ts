@@ -6,7 +6,8 @@ import { ARC_HEIGHT, PROJECTILE_TICKS, flightPoint } from "../creepFx";
 /**
  * Fomor's bolt, painted: the Void eclipse orb (owner's pick on the Review Desk, 2 Dec 2026, from round 2's four
  * champion designs). A black orb ringed in magenta fire flies the shot's arc, a flash opens in front of his mouth as
- * he spits it and a burst opens where it lands. The same at every level; one full-colour painting per look.
+ * he spits it and a burst opens where it lands. One full-colour painting per look, smaller on his smaller levels
+ * ({@link boltSize}).
  *
  * Codex sol painted it (art-samples/fomor-bolt2, takes `m-void-2` and `c-void-2`, neon's picks), cut by
  * `art-samples/fomor-bolt2/tools/cut2.py` into one 6 x 3 sheet of 192 px cells per look
@@ -68,6 +69,24 @@ export const boltLasts = (flight = PROJECTILE_TICKS): number => flight + IMPACT_
  */
 export const DRAWN_PX: Readonly<Record<BoltPart, number>> = { bolt: 44, launch: 30, impact: 54 };
 
+/**
+ * The sizes above are for his level-6 drawing (the one the owner picked the orb on). Smaller Fomors spit a smaller
+ * orb, in step with the size of the drawing (owner asked how it looks on a level-1 Fomor, 2 Dec 2026: at full size
+ * the orb hid the 53 px level-1 Fomor behind it). {@link boltSize} is the share of these sizes a level draws.
+ */
+export const FULL_SIZE_CELL = { width: 124, height: 105 } as const;
+/** No smaller than this share, so the orb still reads as the void orb on the smallest Fomor. */
+export const MIN_BOLT_SIZE = 0.45;
+
+/**
+ * The share of {@link DRAWN_PX} a Fomor drawn in `cell` spits: his sheet cell's size (the square root of its area)
+ * over his level-6 cell's, from {@link MIN_BOLT_SIZE} up to 1. Level 1 0.45, level 3 0.78, levels 5 and 6 1.
+ */
+export const boltSize = (cell: { readonly frameWidth: number; readonly frameHeight: number }): number => {
+  const share = Math.sqrt((cell.frameWidth * cell.frameHeight) / (FULL_SIZE_CELL.width * FULL_SIZE_CELL.height));
+  return Number.isFinite(share) ? Math.max(MIN_BOLT_SIZE, Math.min(1, share)) : 1;
+};
+
 /** How one look is laid: its own painting, untinted, over a dark copy of itself. */
 interface LookStyle {
   /** The dark under-copy's tint and strength, so the piece reads on bright sand and stone roofs. */
@@ -115,6 +134,8 @@ export interface BoltMoment {
   readonly flight?: number;
   /** Low effects: no glow. */
   readonly low?: boolean;
+  /** The share of the full sizes drawn ({@link boltSize}); 1, his level-6 size, when left out. */
+  readonly size?: number;
 }
 
 /**
@@ -160,21 +181,23 @@ export const boltPieces = (moment: BoltMoment): BoltPiece[] => {
   const flight = moment.flight ?? PROJECTILE_TICKS;
   const low = moment.low === true;
   const style = LOOKS[look];
+  const size = moment.size ?? 1;
+  const drawn = { bolt: DRAWN_PX.bolt * size, launch: DRAWN_PX.launch * size, impact: DRAWN_PX.impact * size };
   const out: BoltPiece[] = [];
   if (age < 0 || age >= boltLasts(flight)) return out;
   const path = Math.atan2(to.y - from.y, to.x - from.x);
   const launch = Math.floor(age / LAUNCH_FRAME_TICKS);
   if (launch < LAUNCH_FRAMES.length) {
     // Root at the lead in front of his mouth, the flash reaching on along the path.
-    const reach = style.launchLead + DRAWN_PX.launch / 2;
+    const reach = style.launchLead * size + drawn.launch / 2;
     const at = { x: from.x + Math.cos(path) * reach, y: from.y + Math.sin(path) * reach };
-    lay(out, style, low, "launch", LAUNCH_FRAMES[launch]!, at, path, DRAWN_PX.launch / FIT);
+    lay(out, style, low, "launch", LAUNCH_FRAMES[launch]!, at, path, drawn.launch / FIT);
   }
   if (age < flight) {
     // The nose flies the shot's arc from a little in front of his mouth (so the tail starts at the mouth, never
     // behind it) and lands on the target on the landing tick; the body trails it, squashed until it is clear
     // of the mouth.
-    const length = DRAWN_PX.bolt;
+    const length = drawn.bolt;
     const lead = Math.min(length * 0.6, Math.hypot(to.x - from.x, to.y - from.y) * 0.4);
     const start = { x: from.x + Math.cos(path) * lead, y: from.y + Math.sin(path) * lead };
     const nose = flightPoint(start, to, age, flight, ARC_HEIGHT);
@@ -190,7 +213,7 @@ export const boltPieces = (moment: BoltMoment): BoltPiece[] => {
   }
   // The burst where it landed, upright.
   const impact = Math.floor(((age - flight) * MS_PER_TICK) / IMPACT_FRAME_MS);
-  if (impact < IMPACT_FRAMES) lay(out, style, low, "impact", impact, to, 0, DRAWN_PX.impact / FIT);
+  if (impact < IMPACT_FRAMES) lay(out, style, low, "impact", impact, to, 0, drawn.impact / FIT);
   return out;
 };
 
@@ -228,6 +251,7 @@ interface Live {
   readonly from: Point;
   readonly to: Point;
   readonly flight: number;
+  readonly size: number;
 }
 
 export class FomorBoltFx {
@@ -271,9 +295,12 @@ export class FomorBoltFx {
     );
   }
 
-  /** A spit at battle tick `tick`, from his mouth to where it lands, `flight` ticks in the air. */
-  shoot(tick: number, from: Point, to: Point, flight = PROJECTILE_TICKS): void {
-    this.shots.push({ tick, from, to, flight });
+  /**
+   * A spit at battle tick `tick`, from his mouth to where it lands, `flight` ticks in the air, drawn at `size` of the
+   * full sizes ({@link boltSize}).
+   */
+  shoot(tick: number, from: Point, to: Point, flight = PROJECTILE_TICKS, size = 1): void {
+    this.shots.push({ tick, from, to, flight, size });
   }
 
   /** Draws every live shot at tick `shown` (the clock CreepFx lands them on). */
@@ -293,6 +320,7 @@ export class FomorBoltFx {
         age,
         flight: shot.flight,
         low: this.host.low,
+        size: shot.size,
       });
       for (const piece of pieces) this.draw(piece);
     }
