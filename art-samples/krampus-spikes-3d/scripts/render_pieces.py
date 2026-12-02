@@ -475,11 +475,30 @@ def make_ice_crystal_material():
     L(s3.outputs['Value'], em_base.inputs[0])
     L(tp_em.outputs['Value'], em_base.inputs[1])
 
-    # ---- Top-Down Melt Dissolve (cut threshold in R, active flag in G, seed offset in B) ----
-    # Offset object coords by seed B so each spike has a unique organic jagged melt line
+    # ---- Top-Down Melt Dissolve (dissolve_thresh in R, active flag in G, seed offset in B) ----
+    # Uses MeltUV.y (1.0 at jagged eroded tooth tips, 0.90 at valley edges, <=0.0 on untouched body)
+    # so the dissolving rim stays razor-thin, slightly translucent, and organically eroded while
+    # the faceted crystal body below stays 100% identical to Frame 0.
+    uv.uv_map = "UVMap"
+    uv_melt = nt.nodes.new('ShaderNodeUVMap')
+    uv_melt.uv_map = "MeltUV"
+    sep_muv = nt.nodes.new('ShaderNodeSeparateXYZ')
+    L(uv_melt.outputs['UV'], sep_muv.inputs['Vector'])
+
+    seed_y = nt.nodes.new('ShaderNodeMath')
+    seed_y.operation = 'MULTIPLY'
+    seed_y.inputs[1].default_value = 1.37
+    L(sep_col.outputs['Blue'], seed_y.inputs[0])
+
+    seed_z = nt.nodes.new('ShaderNodeMath')
+    seed_z.operation = 'MULTIPLY'
+    seed_z.inputs[1].default_value = 0.73
+    L(sep_col.outputs['Blue'], seed_z.inputs[0])
+
     seed_vec = nt.nodes.new('ShaderNodeCombineXYZ')
     L(sep_col.outputs['Blue'], seed_vec.inputs['X'])
-    L(sep_col.outputs['Blue'], seed_vec.inputs['Y'])
+    L(seed_y.outputs['Value'], seed_vec.inputs['Y'])
+    L(seed_z.outputs['Value'], seed_vec.inputs['Z'])
 
     melt_coord = nt.nodes.new('ShaderNodeVectorMath')
     melt_coord.operation = 'ADD'
@@ -487,8 +506,9 @@ def make_ice_crystal_material():
     L(seed_vec.outputs['Vector'], melt_coord.inputs[1])
 
     noise_melt = nt.nodes.new('ShaderNodeTexNoise')
-    noise_melt.inputs['Scale'].default_value = 4.5
-    noise_melt.inputs['Detail'].default_value = 4.0
+    noise_melt.inputs['Scale'].default_value = 9.0
+    noise_melt.inputs['Detail'].default_value = 5.0
+    noise_melt.inputs['Roughness'].default_value = 0.60
     L(melt_coord.outputs['Vector'], noise_melt.inputs['Vector'])
 
     n_sub = nt.nodes.new('ShaderNodeMath')
@@ -496,52 +516,111 @@ def make_ice_crystal_material():
     n_sub.inputs[1].default_value = 0.5
     L(noise_melt.outputs['Fac'], n_sub.inputs[0])
 
-    # Taper noise amplitude to 0 right at the base (UV.y < 0.08) so 90%-melted stub never vanishes!
-    base_guard = nt.nodes.new('ShaderNodeMapRange')
-    base_guard.clamp = True
-    base_guard.inputs['From Min'].default_value = 0.0
-    base_guard.inputs['From Max'].default_value = 0.16
-    base_guard.inputs['To Min'].default_value = 0.0
-    base_guard.inputs['To Max'].default_value = 0.22
-    L(sep_uv.outputs['Y'], base_guard.inputs['Value'])
+    # Only apply fine edge-dissolve noise near the jagged crown (MeltUV.y > 0.15)
+    muv_guard = nt.nodes.new('ShaderNodeMapRange')
+    muv_guard.clamp = True
+    muv_guard.inputs['From Min'].default_value = 0.15
+    muv_guard.inputs['From Max'].default_value = 0.70
+    muv_guard.inputs['To Min'].default_value = 0.0
+    muv_guard.inputs['To Max'].default_value = 0.68
+    L(sep_muv.outputs['Y'], muv_guard.inputs['Value'])
 
     n_amp = nt.nodes.new('ShaderNodeMath')
     n_amp.operation = 'MULTIPLY'
     L(n_sub.outputs['Value'], n_amp.inputs[0])
-    L(base_guard.outputs['Result'], n_amp.inputs[1])
+    L(muv_guard.outputs['Result'], n_amp.inputs[1])
 
-    h_eff = nt.nodes.new('ShaderNodeMath')
-    h_eff.operation = 'ADD'
-    L(sep_uv.outputs['Y'], h_eff.inputs[0])
-    L(n_amp.outputs['Value'], h_eff.inputs[1])
+    m_eff = nt.nodes.new('ShaderNodeMath')
+    m_eff.operation = 'ADD'
+    L(sep_muv.outputs['Y'], m_eff.inputs[0])
+    L(n_amp.outputs['Value'], m_eff.inputs[1])
 
-    # R = cut height (e.g. 1.25 whole, 0.65 -> 35% gone, 0.35 -> 65% gone, 0.15 -> 90% gone)
-    is_melted = nt.nodes.new('ShaderNodeMath')
-    is_melted.operation = 'GREATER_THAN'
-    L(h_eff.outputs['Value'], is_melted.inputs[0])
-    L(sep_col.outputs['Red'], is_melted.inputs[1])
-
+    # R = dissolve threshold (~2.0 for whole Frame 0, ~0.92 for melt frames)
     diff = nt.nodes.new('ShaderNodeMath')
     diff.operation = 'SUBTRACT'
     L(sep_col.outputs['Red'], diff.inputs[0])
-    L(h_eff.outputs['Value'], diff.inputs[1])
+    L(m_eff.outputs['Value'], diff.inputs[1])
 
+    # Thin translucent dissolve edge: 0 at eroded boundary -> 1.0 solid body just below
+    alpha_raw = nt.nodes.new('ShaderNodeMapRange')
+    alpha_raw.interpolation_type = 'SMOOTHSTEP'
+    alpha_raw.clamp = True
+    alpha_raw.inputs['From Min'].default_value = 0.0
+    alpha_raw.inputs['From Max'].default_value = 0.28
+    alpha_raw.inputs['To Min'].default_value = 0.0
+    alpha_raw.inputs['To Max'].default_value = 1.0
+    L(diff.outputs['Value'], alpha_raw.inputs['Value'])
+
+    # On melt frames, make interior backfaces transparent ONLY inside the upper dissolving rim
+    # zone (MeltUV.y > 0.20) so the translucent rim stays genuinely semi-transparent without
+    # ever punching brown background pinholes through the solid lower crystal body!
+    bf_zone = nt.nodes.new('ShaderNodeMapRange')
+    bf_zone.clamp = True
+    bf_zone.inputs['From Min'].default_value = 0.20
+    bf_zone.inputs['From Max'].default_value = 0.55
+    bf_zone.inputs['To Min'].default_value = 0.0
+    bf_zone.inputs['To Max'].default_value = 1.0
+    L(sep_muv.outputs['Y'], bf_zone.inputs['Value'])
+
+    bf_melt0 = nt.nodes.new('ShaderNodeMath')
+    bf_melt0.operation = 'MULTIPLY'
+    L(geom.outputs['Backfacing'], bf_melt0.inputs[0])
+    L(sep_col.outputs['Green'], bf_melt0.inputs[1])
+
+    bf_melt = nt.nodes.new('ShaderNodeMath')
+    bf_melt.operation = 'MULTIPLY'
+    L(bf_melt0.outputs['Value'], bf_melt.inputs[0])
+    L(bf_zone.outputs['Result'], bf_melt.inputs[1])
+
+    front_mask = nt.nodes.new('ShaderNodeMath')
+    front_mask.operation = 'SUBTRACT'
+    front_mask.inputs[0].default_value = 1.0
+    L(bf_melt.outputs['Value'], front_mask.inputs[1])
+
+    # When melt_active == 0 (Frame 0), force alpha_remain = 1.0 unconditionally
+    not_melt = nt.nodes.new('ShaderNodeMath')
+    not_melt.operation = 'SUBTRACT'
+    not_melt.inputs[0].default_value = 1.0
+    L(sep_col.outputs['Green'], not_melt.inputs[1])
+
+    alpha_masked = nt.nodes.new('ShaderNodeMath')
+    alpha_masked.operation = 'MULTIPLY'
+    L(alpha_raw.outputs['Result'], alpha_masked.inputs[0])
+    L(front_mask.outputs['Value'], alpha_masked.inputs[1])
+
+    alpha_remain = nt.nodes.new('ShaderNodeMath')
+    alpha_remain.operation = 'MAXIMUM'
+    L(alpha_masked.outputs['Value'], alpha_remain.inputs[0])
+    L(not_melt.outputs['Value'], alpha_remain.inputs[1])
+
+    transp_fac = nt.nodes.new('ShaderNodeMath')
+    transp_fac.operation = 'SUBTRACT'
+    transp_fac.inputs[0].default_value = 1.0
+    L(alpha_remain.outputs['Value'], transp_fac.inputs[1])
+
+    # Thin glowing rim concentrated sharply right along the dissolving edge (NOT a thick white cap!)
+    # Slightly wider than alpha fade-out so the luminous frost rim reads clearly over mid-brown ground.
     rim_map = nt.nodes.new('ShaderNodeMapRange')
     rim_map.clamp = True
     rim_map.inputs['From Min'].default_value = 0.0
-    rim_map.inputs['From Max'].default_value = 0.15
+    rim_map.inputs['From Max'].default_value = 0.44
     rim_map.inputs['To Min'].default_value = 1.0
     rim_map.inputs['To Max'].default_value = 0.0
     L(diff.outputs['Value'], rim_map.inputs['Value'])
 
+    rim_pow = nt.nodes.new('ShaderNodeMath')
+    rim_pow.operation = 'POWER'
+    rim_pow.inputs[1].default_value = 1.45
+    L(rim_map.outputs['Result'], rim_pow.inputs[0])
+
     melt_rim = nt.nodes.new('ShaderNodeMath')
     melt_rim.operation = 'MULTIPLY'
-    L(rim_map.outputs['Result'], melt_rim.inputs[0])
+    L(rim_pow.outputs['Value'], melt_rim.inputs[0])
     L(sep_col.outputs['Green'], melt_rim.inputs[1])
 
     melt_rim_em = nt.nodes.new('ShaderNodeMath')
     melt_rim_em.operation = 'MULTIPLY'
-    melt_rim_em.inputs[1].default_value = 8.5
+    melt_rim_em.inputs[1].default_value = 4.0
     L(melt_rim.outputs['Value'], melt_rim_em.inputs[0])
 
     em_total = nt.nodes.new('ShaderNodeMath')
@@ -551,7 +630,7 @@ def make_ice_crystal_material():
 
     em_col_final = nt.nodes.new('ShaderNodeMix')
     em_col_final.data_type = 'RGBA'
-    em_col_final.inputs['B'].default_value = (0.95, 0.995, 1.0, 1.0)
+    em_col_final.inputs['B'].default_value = (0.84, 0.98, 1.0, 1.0)
     L(melt_rim.outputs['Value'], em_col_final.inputs['Factor'])
     L(edge_col_mix.outputs['Result'], em_col_final.inputs['A'])
 
@@ -576,7 +655,7 @@ def make_ice_crystal_material():
     transp_gone.inputs['Color'].default_value = (1.0, 1.0, 1.0, 1.0)
 
     mix_melt = nt.nodes.new('ShaderNodeMixShader')
-    L(is_melted.outputs['Value'], mix_melt.inputs['Fac'])
+    L(transp_fac.outputs['Value'], mix_melt.inputs['Fac'])
     L(add_em.outputs['Shader'], mix_melt.inputs[1])
     L(transp_gone.outputs['BSDF'], mix_melt.inputs[2])
 
@@ -1005,6 +1084,20 @@ def make_glow_halo_material(name):
 # ======================================================================================
 # PROCEDURAL MESH BUILDERS (SEEDED, GROUND-SEATED AT Z=0, WITH UV.y = SHAFT HEIGHT)
 # ======================================================================================
+def _interp_orig_r_scale(t):
+    """Exact piecewise-linear radius profile matching Frame 0 spike shafts."""
+    pts = ((0.0, 0.88), (0.12, 1.0), (0.40, 0.78), (0.74, 0.35), (1.0, 0.0))
+    if t <= 0.0:
+        return pts[0][1]
+    if t >= 1.0:
+        return 0.0
+    for (t0, r0), (t1, r1) in zip(pts[:-1], pts[1:]):
+        if t <= t1:
+            u = (t - t0) / (t1 - t0)
+            return r0 + (r1 - r0) * u
+    return 0.0
+
+
 def build_seated_spike_mesh(
     name,
     rng,
@@ -1016,18 +1109,28 @@ def build_seated_spike_mesh(
     twist_amt=None,
     spurs=None,
     tip_offset_xy=(0.0, 0.0),
+    melt_cut=None,
+    melt_seed=0,
+    shaft_params_out=None,
+    shaft_params_in=None,
 ):
     """
     Faceted asymmetric 3D ice crystal spike with base seated FLAT at z=0 around (0,0,0)
     (no buried root below z=0!), razor-sharp tip, and UV.y = exact shaft progress [0..1]
     for clean tip glow and top-down melt dissolve.
 
-    If `lean_dir` is provided (unit Vector leaning outward from vertical), the shaft grows
-    along `lean_dir * height` while ring 0 stays seated cleanly on the ground plane z=0!
+    When `melt_cut` is None (Frame 0), builds the exact unmodified intact spike and optionally
+    records each shaft's random parameters into `shaft_params_out` so melt frames share the
+    exact same lower-body geometry and facet creases.
+
+    When `melt_cut` is provided (e.g. 0.65, 0.50, 0.35, 0.18, 0.14), keeps the lower body
+    identical and sculpts a closed, tapering, multi-tooth jagged eroded crystal crown with
+    uneven facet heights and a `MeltUV` layer driving the thin translucent dissolving rim.
     """
     mesh = bpy.data.meshes.new(name)
     bm = bmesh.new()
     uv_layer = bm.loops.layers.uv.new("UVMap")
+    melt_uv_layer = bm.loops.layers.uv.new("MeltUV")
 
     if lean_dir is None:
         axis = Vector((0.0, 0.0, 1.0))
@@ -1039,89 +1142,330 @@ def build_seated_spike_mesh(
     u_ax = ref.cross(axis).normalized()
     v_ax = axis.cross(u_ax).normalized()
 
+    shaft_counter = [0]
+
+    def get_shaft_randoms(s_base_r, s_sides):
+        idx = shaft_counter[0]
+        shaft_counter[0] += 1
+        if shaft_params_in is not None:
+            return shaft_params_in[idx]
+        side_r = [s_base_r * rng.uniform(0.78, 1.22) for _ in range(s_sides)]
+        kink_dir_u = rng.uniform(-1.0, 1.0)
+        kink_dir_v = rng.uniform(-1.0, 1.0)
+        prm = (side_r, kink_dir_u, kink_dir_v)
+        if shaft_params_out is not None:
+            shaft_params_out.append(prm)
+        return prm
+
     def add_shaft(s_base_r, s_height, s_offset_xy, s_axis, s_sides, s_kink, s_twist, s_tip_xy, uv_y_scale=1.0):
+        s_idx = shaft_counter[0]
+        side_r, kink_dir_u, kink_dir_v = get_shaft_randoms(s_base_r, s_sides)
+
         ax = s_axis.normalized()
         rf = Vector((0.0, 1.0, 0.0)) if abs(ax.y) < 0.9 else Vector((1.0, 0.0, 0.0))
         ua = rf.cross(ax).normalized()
         va = ax.cross(ua).normalized()
 
+        def shaft_center(t):
+            k_amt = s_kink * s_height * math.sin(t * math.pi)
+            return (
+                Vector((s_offset_xy[0], s_offset_xy[1], 0.0))
+                + ax * (t * s_height)
+                + ua * (k_amt * kink_dir_u + s_tip_xy[0] * t)
+                + va * (k_amt * kink_dir_v + s_tip_xy[1] * t)
+            )
+
+        def make_point(t, ang, rr):
+            if t <= 1e-6:
+                return Vector((s_offset_xy[0] + rr * math.cos(ang), s_offset_xy[1] + rr * math.sin(ang), 0.0))
+            c = shaft_center(t)
+            a_eff = ang + s_twist * t
+            pt = c + ua * (rr * math.cos(a_eff)) + va * (rr * math.sin(a_eff))
+            if pt.z < 0.0:
+                pt.z = 0.0
+            return pt
+
         t_levels = [0.0, 0.12, 0.40, 0.74]
         r_scales = [0.88, 1.0, 0.78, 0.35]
-        side_r = [s_base_r * rng.uniform(0.78, 1.22) for _ in range(s_sides)]
-        kink_dir_u = rng.uniform(-1.0, 1.0)
-        kink_dir_v = rng.uniform(-1.0, 1.0)
 
-        ring_verts = []
-        ring_uvs = []
-        for lvl_i, (t, rs) in enumerate(zip(t_levels, r_scales)):
-            if lvl_i == 0:
-                # Base ring seated flat on ground plane z=0 around offset_xy!
+        # Decide if this shaft is intact (Frame 0, or short spur below melt level)
+        t_cut = None
+        if melt_cut is not None:
+            t_cut_cand = melt_cut / max(1e-4, uv_y_scale)
+            if t_cut_cand < 0.96:
+                t_cut = t_cut_cand
+
+        if t_cut is None:
+            # Exact intact Frame 0 shaft
+            ring_verts = []
+            ring_uvs = []
+            for lvl_i, (t, rs) in enumerate(zip(t_levels, r_scales)):
                 verts = []
                 for s in range(s_sides):
                     ang = 2.0 * math.pi * s / s_sides
                     rr = side_r[s] * rs
-                    # Project cross-section onto z=0 plane around base center
-                    pt = Vector((s_offset_xy[0] + rr * math.cos(ang), s_offset_xy[1] + rr * math.sin(ang), 0.0))
-                    verts.append(bm.verts.new(pt))
-                ring_verts.append(verts)
-                ring_uvs.append(0.0)
-            else:
-                k_amt = s_kink * s_height * math.sin(t * math.pi)
-                center = (
-                    Vector((s_offset_xy[0], s_offset_xy[1], 0.0))
-                    + ax * (t * s_height)
-                    + ua * (k_amt * kink_dir_u + s_tip_xy[0] * t)
-                    + va * (k_amt * kink_dir_v + s_tip_xy[1] * t)
-                )
-                ang_off = s_twist * t
-                verts = []
-                for s in range(s_sides):
-                    ang = (2.0 * math.pi * s / s_sides) + ang_off
-                    rr = side_r[s] * rs
-                    pt = center + ua * (rr * math.cos(ang)) + va * (rr * math.sin(ang))
-                    if pt.z < 0.0:
-                        pt.z = 0.0
-                    verts.append(bm.verts.new(pt))
+                    verts.append(bm.verts.new(make_point(t, ang, rr)))
                 ring_verts.append(verts)
                 ring_uvs.append(t * uv_y_scale)
+
+            f_bot = bm.faces.new(list(reversed(ring_verts[0])))
+            for loop in f_bot.loops:
+                loop[uv_layer].uv = (0.5, 0.0)
+                loop[melt_uv_layer].uv = (0.5, -1.0)
+
+            for r_i in range(len(ring_verts) - 1):
+                r0 = ring_verts[r_i]
+                r1 = ring_verts[r_i + 1]
+                y0 = ring_uvs[r_i]
+                y1 = ring_uvs[r_i + 1]
+                for s in range(s_sides):
+                    sn = (s + 1) % s_sides
+                    f = bm.faces.new((r0[s], r0[sn], r1[sn], r1[s]))
+                    u0 = s / s_sides
+                    u1 = (s + 1) / s_sides
+                    for loop, uv_co in zip(f.loops, [(u0, y0), (u1, y0), (u1, y1), (u0, y1)]):
+                        loop[uv_layer].uv = uv_co
+                        loop[melt_uv_layer].uv = (uv_co[0], -1.0)
+
+            tip_pt = (
+                Vector((s_offset_xy[0], s_offset_xy[1], 0.0))
+                + ax * s_height
+                + ua * s_tip_xy[0]
+                + va * s_tip_xy[1]
+            )
+            tip = bm.verts.new(tip_pt)
+            top_ring = ring_verts[-1]
+            y_top = ring_uvs[-1]
+            y_tip = uv_y_scale
+            for s in range(s_sides):
+                sn = (s + 1) % s_sides
+                f = bm.faces.new((top_ring[s], top_ring[sn], tip))
+                u0 = s / s_sides
+                u1 = (s + 1) / s_sides
+                for loop, uv_co in zip(f.loops, [(u0, y_top), (u1, y_top), (0.5 * (u0 + u1), y_tip)]):
+                    loop[uv_layer].uv = uv_co
+                    loop[melt_uv_layer].uv = (uv_co[0], -1.0)
+            return
+
+        # ---- Eroded, Jagged, Tapering Melt Shaft ----
+        # Deterministic per-piece/per-shaft melt profile so frames 1->2->3 erode smoothly downward!
+        mrng = random.Random(int(melt_seed * 1009) + s_idx * 97 + s_sides * 13)
+
+        # Asymmetric high-low jagged corner multipliers so EVERY viewing angle sees sharp uneven facets
+        # while keeping visual height tightly aligned with the nominal melt cut (~35/65/90% or ~50/85% gone)
+        if s_sides == 6:
+            base_pat = [1.14, 0.78, 1.06, 0.74, 0.98, 0.82]
+        elif s_sides == 5:
+            base_pat = [1.14, 0.78, 1.04, 0.74, 0.94]
+        else:
+            base_pat = [1.12, 0.76, 1.02, 0.74]
+        rot_k = mrng.randrange(s_sides)
+        pat = base_pat[rot_k:] + base_pat[:rot_k]
+        if mrng.random() < 0.5:
+            pat = list(reversed(pat))
+
+        t_peak = []
+        for s in range(s_sides):
+            j = pat[s] * mrng.uniform(0.95, 1.05)
+            tp = max(0.055, min(0.95, t_cut * j))
+            t_peak.append(tp)
+
+        # Eroded V-valleys between adjacent jagged teeth
+        t_val = []
+        for s in range(s_sides):
+            sn = (s + 1) % s_sides
+            v_drop = mrng.uniform(0.76, 0.88)
+            tv = max(0.036, min(t_peak[s], t_peak[sn]) * v_drop)
+            t_val.append(tv)
+
+        # Taper ring strictly below both adjacent valleys so no face ever folds downward,
+        # while keeping the intact crystal body fuller below the eroded melt zone
+        t_tap = []
+        t_sh = []
+        for s in range(s_sides):
+            t_adj = min(t_val[s], t_val[(s - 1) % s_sides])
+            tt = max(0.026, t_adj * 0.88)
+            ts = max(0.014, min(tt * 0.72, t_cut * 0.56))
+            t_tap.append(tt)
+            t_sh.append(ts)
+
+        # Physical rim band thickness in shaft-t units so thin glowing rim looks consistent
+        # across 1.0 BU ridge/fan pieces AND 3.0 BU towering spires!
+        rim_band_t = min(0.32 * t_cut, 0.12 / max(1.0, s_height * 0.58))
+        rim_band_t = max(0.024, rim_band_t)
+
+        def calc_melt_uv_y(t_here, t_crown):
+            return 1.0 - (t_crown - t_here) / rim_band_t
+
+        # Base ring (stay anchored on z=0; subtle 0.92x trim only at very lowest 90%-gone stub)
+        base_r_mult = 1.0 if t_cut >= 0.24 else (0.90 + 0.10 * (t_cut / 0.24))
+
+        ring_verts = []
+        ring_uv_y = []   # per-ring list of len s_sides
+        ring_muv_y = []  # per-ring list of len s_sides
+
+        # Ring 0: ground base
+        v0 = []
+        u0_list = []
+        m0_list = []
+        for s in range(s_sides):
+            ang = 2.0 * math.pi * s / s_sides
+            rr = side_r[s] * r_scales[0] * base_r_mult
+            v0.append(bm.verts.new(make_point(0.0, ang, rr)))
+            u0_list.append(0.0)
+            m0_list.append(min(-0.25, calc_melt_uv_y(0.0, t_peak[s])))
+        ring_verts.append(v0)
+        ring_uv_y.append(u0_list)
+        ring_muv_y.append(m0_list)
+
+        # Intact Frame 0 lower-body rings strictly below the shoulder ring
+        min_sh = min(t_sh)
+        for t_lvl, r_sc in zip(t_levels[1:], r_scales[1:]):
+            if t_lvl < min_sh - 0.025:
+                vl, ul, ml = [], [], []
+                for s in range(s_sides):
+                    ang = 2.0 * math.pi * s / s_sides
+                    rr = side_r[s] * r_sc
+                    vl.append(bm.verts.new(make_point(t_lvl, ang, rr)))
+                    ul.append(t_lvl * uv_y_scale)
+                    ml.append(min(-0.20, calc_melt_uv_y(t_lvl, t_peak[s])))
+                ring_verts.append(vl)
+                ring_uv_y.append(ul)
+                ring_muv_y.append(ml)
+
+        # Shoulder ring (gentle start of erosion taper)
+        v_sh, u_sh, m_sh = [], [], []
+        for s in range(s_sides):
+            ang = 2.0 * math.pi * s / s_sides
+            ts = t_sh[s]
+            rr = side_r[s] * _interp_orig_r_scale(ts) * 0.96
+            v_sh.append(bm.verts.new(make_point(ts, ang, rr)))
+            u_sh.append(ts * uv_y_scale)
+            m_sh.append(calc_melt_uv_y(ts, t_peak[s]))
+        ring_verts.append(v_sh)
+        ring_uv_y.append(u_sh)
+        ring_muv_y.append(m_sh)
+
+        # Erosion taper ring (noticeable inward narrowing so silhouette tapers instead of blocky cylinder)
+        v_tap, u_tap, m_tap = [], [], []
+        for s in range(s_sides):
+            ang = 2.0 * math.pi * s / s_sides + mrng.uniform(-0.06, 0.06)
+            tt = t_tap[s]
+            tap_mul = mrng.uniform(0.74, 0.84)
+            rr = side_r[s] * _interp_orig_r_scale(tt) * tap_mul
+            v_tap.append(bm.verts.new(make_point(tt, ang, rr)))
+            u_tap.append(tt * uv_y_scale)
+            m_tap.append(calc_melt_uv_y(tt, t_peak[s]))
+        ring_verts.append(v_tap)
+        ring_uv_y.append(u_tap)
+        ring_muv_y.append(m_tap)
 
         # Bottom cap at z=0
         f_bot = bm.faces.new(list(reversed(ring_verts[0])))
         for loop in f_bot.loops:
             loop[uv_layer].uv = (0.5, 0.0)
+            loop[melt_uv_layer].uv = (0.5, -1.0)
 
-        # Side quads
+        # Side quads up to taper ring
         for r_i in range(len(ring_verts) - 1):
-            r0 = ring_verts[r_i]
-            r1 = ring_verts[r_i + 1]
-            y0 = ring_uvs[r_i]
-            y1 = ring_uvs[r_i + 1]
+            r0, r1 = ring_verts[r_i], ring_verts[r_i + 1]
+            uy0, uy1 = ring_uv_y[r_i], ring_uv_y[r_i + 1]
+            my0, my1 = ring_muv_y[r_i], ring_muv_y[r_i + 1]
             for s in range(s_sides):
                 sn = (s + 1) % s_sides
                 f = bm.faces.new((r0[s], r0[sn], r1[sn], r1[s]))
                 u0 = s / s_sides
                 u1 = (s + 1) / s_sides
-                for loop, uv_co in zip(f.loops, [(u0, y0), (u1, y0), (u1, y1), (u0, y1)]):
+                uvs = [(u0, uy0[s]), (u1, uy0[sn]), (u1, uy1[sn]), (u0, uy1[s])]
+                muvs = [(u0, my0[s]), (u1, my0[sn]), (u1, my1[sn]), (u0, my1[s])]
+                for loop, uv_co, muv_co in zip(f.loops, uvs, muvs):
                     loop[uv_layer].uv = uv_co
+                    loop[melt_uv_layer].uv = muv_co
 
-        # Tip vertex
-        tip_pt = (
-            Vector((s_offset_xy[0], s_offset_xy[1], 0.0))
-            + ax * s_height
-            + ua * s_tip_xy[0]
-            + va * s_tip_xy[1]
-        )
-        tip = bm.verts.new(tip_pt)
-        top_ring = ring_verts[-1]
-        y_top = ring_uvs[-1]
-        y_tip = uv_y_scale
+        # Jagged crown: sharp inward-tapered tooth peaks P[s], eroded V-valleys V[s], and recessed inner cleft C_inner
+        p_verts = []
+        p_uv_y = []
+        p_muv_y = []
+        max_tp = max(t_peak)
+        min_tp = min(t_peak)
+        for s in range(s_sides):
+            ang = 2.0 * math.pi * s / s_sides + mrng.uniform(-0.09, 0.09)
+            tp = t_peak[s]
+            # Taller teeth pinch sharper toward the center axis; shorter teeth stay slightly wider
+            rel_h = (tp - min_tp) / max(1e-4, max_tp - min_tp)
+            peak_r_mul = (0.46 - 0.20 * rel_h) * mrng.uniform(0.88, 1.12)
+            rr = side_r[s] * _interp_orig_r_scale(tp) * peak_r_mul
+            p_verts.append(bm.verts.new(make_point(tp, ang, rr)))
+            p_uv_y.append(tp * uv_y_scale)
+            p_muv_y.append(1.0)
+
+        v_verts = []
+        v_uv_y = []
+        v_muv_y = []
         for s in range(s_sides):
             sn = (s + 1) % s_sides
-            f = bm.faces.new((top_ring[s], top_ring[sn], tip))
+            ang = 2.0 * math.pi * (s + 0.5) / s_sides + mrng.uniform(-0.07, 0.07)
+            tv = t_val[s]
+            avg_sr = 0.5 * (side_r[s] + side_r[sn])
+            rr = avg_sr * _interp_orig_r_scale(tv) * mrng.uniform(0.46, 0.56)
+            v_verts.append(bm.verts.new(make_point(tv, ang, rr)))
+            v_uv_y.append(tv * uv_y_scale)
+            v_muv_y.append(0.80)
+
+        # Recessed inner eroded cleft (solid blue-cyan facets sloping down from the jagged teeth, NO flat white cap!)
+        sorted_tv = sorted(t_val)
+        t_core = max(0.025, 0.35 * sorted_tv[0] + 0.65 * sorted_tv[len(sorted_tv) // 2])
+        # Slightly offset core away from tallest tooth so the inner cleft reads organically asymmetric
+        core_off_ang = mrng.uniform(0.0, 2.0 * math.pi)
+        core_off_r = s_base_r * _interp_orig_r_scale(t_core) * 0.10
+        c_inner = bm.verts.new(make_point(t_core, core_off_ang, core_off_r))
+        c_uv_y = t_core * uv_y_scale
+        c_muv_y = -0.35
+
+        # Outer jagged teeth & valley triangles + inner bevel triangles closing to C_inner
+        for s in range(s_sides):
+            sn = (s + 1) % s_sides
             u0 = s / s_sides
             u1 = (s + 1) / s_sides
-            for loop, uv_co in zip(f.loops, [(u0, y_top), (u1, y_top), (0.5 * (u0 + u1), y_tip)]):
-                loop[uv_layer].uv = uv_co
+            um = 0.5 * (u0 + u1)
+
+            tris = [
+                # Outer left tooth flank
+                (
+                    (v_tap[s], v_verts[s], p_verts[s]),
+                    [(u0, u_tap[s]), (um, v_uv_y[s]), (u0, p_uv_y[s])],
+                    [(u0, m_tap[s]), (um, v_muv_y[s]), (u0, p_muv_y[s])],
+                ),
+                # Outer lower valley facet
+                (
+                    (v_tap[s], v_tap[sn], v_verts[s]),
+                    [(u0, u_tap[s]), (u1, u_tap[sn]), (um, v_uv_y[s])],
+                    [(u0, m_tap[s]), (u1, m_tap[sn]), (um, v_muv_y[s])],
+                ),
+                # Outer right tooth flank
+                (
+                    (v_tap[sn], p_verts[sn], v_verts[s]),
+                    [(u1, u_tap[sn]), (u1, p_uv_y[sn]), (um, v_uv_y[s])],
+                    [(u1, m_tap[sn]), (u1, p_muv_y[sn]), (um, v_muv_y[s])],
+                ),
+                # Inner bevel from tooth s & valley s down to core
+                (
+                    (p_verts[s], v_verts[s], c_inner),
+                    [(u0, p_uv_y[s]), (um, v_uv_y[s]), (0.5, c_uv_y)],
+                    [(u0, p_muv_y[s]), (um, v_muv_y[s]), (0.5, c_muv_y)],
+                ),
+                # Inner bevel from valley s & tooth sn down to core
+                (
+                    (v_verts[s], p_verts[sn], c_inner),
+                    [(um, v_uv_y[s]), (u1, p_uv_y[sn]), (0.5, c_uv_y)],
+                    [(um, v_muv_y[s]), (u1, p_muv_y[sn]), (0.5, c_muv_y)],
+                ),
+            ]
+            for f_verts, f_uvs, f_muvs in tris:
+                f = bm.faces.new(f_verts)
+                for loop, uv_co, muv_co in zip(f.loops, f_uvs, f_muvs):
+                    loop[uv_layer].uv = uv_co
+                    loop[melt_uv_layer].uv = muv_co
 
     tw = twist_amt if twist_amt is not None else rng.uniform(-0.24, 0.24)
     add_shaft(base_r, height, (0.0, 0.0), axis, sides, kink, tw, tip_offset_xy, uv_y_scale=1.0)
@@ -1366,10 +1710,68 @@ def render_to_file(filepath):
     bpy.ops.render.render(write_still=True)
 
 
-def render_ridge_group(cam, out_root, manifest_pieces, mat_ice, seed=101):
+def _render_spike_piece_frames(
+    cam, out_root, manifest_pieces, mat_ice, name,
+    base_mesh, build_melt_fn, melt_steps, seed_off,
+    melt_only=False, piece_filter=None,
+):
+    col = bpy.context.scene.collection
+    base_mesh.materials.append(mat_ice)
+    ob = bpy.data.objects.new(name, base_mesh)
+    col.objects.link(ob)
+    set_only_visible([ob])
+
+    w, h, target, px, py = compute_tight_frame([ob], view_mode='std', pad_px=10, center_pivot=False)
+
+    if piece_filter is not None and name not in piece_filter:
+        bpy.data.objects.remove(ob, do_unlink=True)
+        bpy.data.meshes.remove(base_mesh)
+        return
+
+    if melt_only and name in manifest_pieces:
+        exp_sz = manifest_pieces[name]["size"]
+        exp_pv = manifest_pieces[name]["pivot"]
+        if [w, h] != exp_sz or [px, py] != exp_pv:
+            raise RuntimeError(
+                f"{name}: framing mismatch vs manifest! computed ({w}x{h}, pivot={px},{py}) "
+                f"!= manifest ({exp_sz}, pivot={exp_pv})"
+            )
+
+    set_camera_pose(cam, view_mode='std', target=target, res_x=w, res_y=h)
+
+    for f_i, (cut, active) in enumerate(melt_steps):
+        if melt_only and f_i == 0:
+            continue
+        if f_i == 0:
+            ob.data = base_mesh
+            ob.color = (2.0, 0.0, seed_off, 1.0)
+            render_to_file(out_root / "rgba" / f"{name}_{f_i}.png")
+        else:
+            m_mesh = build_melt_fn(f_i, cut)
+            m_mesh.materials.append(mat_ice)
+            ob.data = m_mesh
+            # R = dissolve threshold on MeltUV.y (~0.92), G = melt_active (1.0), B = noise seed
+            ob.color = (0.92, active, seed_off + f_i * 0.23, 1.0)
+            render_to_file(out_root / "rgba" / f"{name}_{f_i}.png")
+            ob.data = base_mesh
+            bpy.data.meshes.remove(m_mesh)
+
+    if not melt_only:
+        manifest_pieces[name] = {
+            "frames": len(melt_steps),
+            "copies": ["rgba"],
+            "size": [w, h],
+            "pivot": [px, py],
+        }
+    bpy.data.objects.remove(ob, do_unlink=True)
+    bpy.data.meshes.remove(base_mesh)
+    mode_tag = " [melt-only]" if melt_only else ""
+    print(f"[pieces] {name}{mode_tag}: {w}x{h}, pivot=({px},{py})")
+
+
+def render_ridge_group(cam, out_root, manifest_pieces, mat_ice, seed=101, melt_only=False, piece_filter=None):
     """8 upright faceted ice spike shapes x 4 melt frames (rgba)."""
     rng = random.Random(seed)
-    col = bpy.context.scene.collection
     setup_compositor('rgba')
 
     specs = [
@@ -1397,38 +1799,32 @@ def render_ridge_group(cam, out_root, manifest_pieces, mat_ice, seed=101):
     melt_steps = [(1.30, 0.0), (0.65, 1.0), (0.35, 1.0), (0.14, 1.0)]
 
     for idx, (name, base_r, sides, kink, twist, tip_xy, spurs) in enumerate(specs):
-        mesh = build_seated_spike_mesh(
+        shaft_params = []
+        base_mesh = build_seated_spike_mesh(
             f"{name}_mesh", rng, height=1.0, base_r=base_r, sides=sides,
             kink=kink, twist_amt=twist, tip_offset_xy=tip_xy, spurs=spurs,
+            shaft_params_out=shaft_params,
         )
-        mesh.materials.append(mat_ice)
-        ob = bpy.data.objects.new(name, mesh)
-        col.objects.link(ob)
-        set_only_visible([ob])
-
-        w, h, target, px, py = compute_tight_frame([ob], view_mode='std', pad_px=10, center_pivot=False)
-        set_camera_pose(cam, view_mode='std', target=target, res_x=w, res_y=h)
-
         seed_off = (idx + 1) * 1.37
-        for f_i, (cut, active) in enumerate(melt_steps):
-            ob.color = (cut, active, seed_off, 1.0)
-            render_to_file(out_root / "rgba" / f"{name}_{f_i}.png")
 
-        manifest_pieces[name] = {
-            "frames": len(melt_steps),
-            "copies": ["rgba"],
-            "size": [w, h],
-            "pivot": [px, py],
-        }
-        bpy.data.objects.remove(ob, do_unlink=True)
-        bpy.data.meshes.remove(mesh)
-        print(f"[pieces] {name}: {w}x{h}, pivot=({px},{py})")
+        def make_melt(f_i, cut, _name=name, _br=base_r, _s=sides, _k=kink, _tw=twist,
+                      _txy=tip_xy, _sp=spurs, _sp_in=shaft_params, _ms=100 + idx):
+            return build_seated_spike_mesh(
+                f"{_name}_m{f_i}_mesh", None, height=1.0, base_r=_br, sides=_s,
+                kink=_k, twist_amt=_tw, tip_offset_xy=_txy, spurs=_sp,
+                melt_cut=cut, melt_seed=_ms, shaft_params_in=_sp_in,
+            )
+
+        _render_spike_piece_frames(
+            cam, out_root, manifest_pieces, mat_ice, name,
+            base_mesh, make_melt, melt_steps, seed_off,
+            melt_only=melt_only, piece_filter=piece_filter,
+        )
 
 
-def render_fan_group(cam, out_root, manifest_pieces, mat_ice, seed=202):
+def render_fan_group(cam, out_root, manifest_pieces, mat_ice, seed=202, melt_only=False, piece_filter=None):
     """2 shapes x 5 azimuths (45 deg outward lean) x 3 melt frames (rgba)."""
     rng = random.Random(seed)
-    col = bpy.context.scene.collection
     setup_compositor('rgba')
 
     azimuths = [
@@ -1457,38 +1853,32 @@ def render_fan_group(cam, out_root, manifest_pieces, mat_ice, seed=202):
             lean_dir = (V_UP + h_dir).normalized()  # exact 45 deg outward from vertical
             eff_r = base_r * (0.78 if a_tag == "a4" else 1.0)
 
-            mesh = build_seated_spike_mesh(
+            shaft_params = []
+            base_mesh = build_seated_spike_mesh(
                 f"{name}_mesh", rng, height=1.0, base_r=eff_r, sides=sides,
                 kink=kink, lean_dir=lean_dir, twist_amt=twist, spurs=spurs,
+                shaft_params_out=shaft_params,
             )
-            mesh.materials.append(mat_ice)
-            ob = bpy.data.objects.new(name, mesh)
-            col.objects.link(ob)
-            set_only_visible([ob])
-
-            w, h, target, px, py = compute_tight_frame([ob], view_mode='std', pad_px=10, center_pivot=False)
-            set_camera_pose(cam, view_mode='std', target=target, res_x=w, res_y=h)
-
             seed_off = counter * 1.73
-            for f_i, (cut, active) in enumerate(melt_steps):
-                ob.color = (cut, active, seed_off, 1.0)
-                render_to_file(out_root / "rgba" / f"{name}_{f_i}.png")
 
-            manifest_pieces[name] = {
-                "frames": len(melt_steps),
-                "copies": ["rgba"],
-                "size": [w, h],
-                "pivot": [px, py],
-            }
-            bpy.data.objects.remove(ob, do_unlink=True)
-            bpy.data.meshes.remove(mesh)
-            print(f"[pieces] {name}: {w}x{h}, pivot=({px},{py})")
+            def make_melt(f_i, cut, _name=name, _er=eff_r, _s=sides, _k=kink, _ld=lean_dir,
+                          _tw=twist, _sp=spurs, _sp_in=shaft_params, _ms=200 + counter):
+                return build_seated_spike_mesh(
+                    f"{_name}_m{f_i}_mesh", None, height=1.0, base_r=_er, sides=_s,
+                    kink=_k, lean_dir=_ld, twist_amt=_tw, spurs=_sp,
+                    melt_cut=cut, melt_seed=_ms, shaft_params_in=_sp_in,
+                )
+
+            _render_spike_piece_frames(
+                cam, out_root, manifest_pieces, mat_ice, name,
+                base_mesh, make_melt, melt_steps, seed_off,
+                melt_only=melt_only, piece_filter=piece_filter,
+            )
 
 
-def render_spire_group(cam, out_root, manifest_pieces, mat_ice, seed=303):
+def render_spire_group(cam, out_root, manifest_pieces, mat_ice, seed=303, melt_only=False, piece_filter=None):
     """3 towering hero spires (3.0 BU tall, base ~0.6 BU wide) x 4 melt frames (rgba)."""
     rng = random.Random(seed)
-    col = bpy.context.scene.collection
     setup_compositor('rgba')
 
     specs = [
@@ -1504,32 +1894,27 @@ def render_spire_group(cam, out_root, manifest_pieces, mat_ice, seed=303):
     melt_steps = [(1.30, 0.0), (0.65, 1.0), (0.35, 1.0), (0.14, 1.0)]
 
     for idx, (name, base_r, sides, kink, twist, tip_xy, spurs) in enumerate(specs):
-        mesh = build_seated_spike_mesh(
+        shaft_params = []
+        base_mesh = build_seated_spike_mesh(
             f"{name}_mesh", rng, height=3.0, base_r=base_r, sides=sides,
             kink=kink, twist_amt=twist, tip_offset_xy=tip_xy, spurs=spurs,
+            shaft_params_out=shaft_params,
         )
-        mesh.materials.append(mat_ice)
-        ob = bpy.data.objects.new(name, mesh)
-        col.objects.link(ob)
-        set_only_visible([ob])
-
-        w, h, target, px, py = compute_tight_frame([ob], view_mode='std', pad_px=10, center_pivot=False)
-        set_camera_pose(cam, view_mode='std', target=target, res_x=w, res_y=h)
-
         seed_off = (idx + 10) * 1.91
-        for f_i, (cut, active) in enumerate(melt_steps):
-            ob.color = (cut, active, seed_off, 1.0)
-            render_to_file(out_root / "rgba" / f"{name}_{f_i}.png")
 
-        manifest_pieces[name] = {
-            "frames": len(melt_steps),
-            "copies": ["rgba"],
-            "size": [w, h],
-            "pivot": [px, py],
-        }
-        bpy.data.objects.remove(ob, do_unlink=True)
-        bpy.data.meshes.remove(mesh)
-        print(f"[pieces] {name}: {w}x{h}, pivot=({px},{py})")
+        def make_melt(f_i, cut, _name=name, _br=base_r, _s=sides, _k=kink, _tw=twist,
+                      _txy=tip_xy, _sp=spurs, _sp_in=shaft_params, _ms=300 + idx):
+            return build_seated_spike_mesh(
+                f"{_name}_m{f_i}_mesh", None, height=3.0, base_r=_br, sides=_s,
+                kink=_k, twist_amt=_tw, tip_offset_xy=_txy, spurs=_sp,
+                melt_cut=cut, melt_seed=_ms, shaft_params_in=_sp_in,
+            )
+
+        _render_spike_piece_frames(
+            cam, out_root, manifest_pieces, mat_ice, name,
+            base_mesh, make_melt, melt_steps, seed_off,
+            melt_only=melt_only, piece_filter=piece_filter,
+        )
 
 
 def render_crack_group(cam, out_root, manifest_pieces, seed=404):
@@ -1917,6 +2302,8 @@ def parse_args():
     p.add_argument("--groups", default="all", help="'all' or comma-separated group names")
     p.add_argument("--samples", type=int, default=24)
     p.add_argument("--out-root", default=None)
+    p.add_argument("--melt-only", action="store_true", help="Render only melt frames (f_i >= 1), skip frame 0 and keep manifest unchanged")
+    p.add_argument("--pieces", default=None, help="Optional comma-separated piece names to render (for quick test renders)")
     return p.parse_args(argv)
 
 
@@ -1931,8 +2318,12 @@ def main():
     else:
         groups = [g.strip() for g in args.groups.split(",") if g.strip()]
 
+    piece_filter = None
+    if args.pieces:
+        piece_filter = {p.strip() for p in args.pieces.split(",") if p.strip()}
+
     manifest_path = out_root / "manifest.json"
-    if manifest_path.exists() and args.groups != "all":
+    if manifest_path.exists() and (args.groups != "all" or args.melt_only):
         manifest = json.loads(manifest_path.read_text())
         manifest_pieces = manifest.get("pieces", {})
     else:
@@ -1943,14 +2334,14 @@ def main():
     cam = setup_camera_and_lights()
     mat_ice = make_ice_crystal_material()
 
-    print(f"[render_pieces] Groups={groups} Samples={args.samples} Out={out_root}")
+    print(f"[render_pieces] Groups={groups} Samples={args.samples} MeltOnly={args.melt_only} Filter={piece_filter} Out={out_root}")
     for g in groups:
         if g == "ridge":
-            render_ridge_group(cam, out_root, manifest_pieces, mat_ice)
+            render_ridge_group(cam, out_root, manifest_pieces, mat_ice, melt_only=args.melt_only, piece_filter=piece_filter)
         elif g == "fan":
-            render_fan_group(cam, out_root, manifest_pieces, mat_ice)
+            render_fan_group(cam, out_root, manifest_pieces, mat_ice, melt_only=args.melt_only, piece_filter=piece_filter)
         elif g == "spire":
-            render_spire_group(cam, out_root, manifest_pieces, mat_ice)
+            render_spire_group(cam, out_root, manifest_pieces, mat_ice, melt_only=args.melt_only, piece_filter=piece_filter)
         elif g == "crack":
             render_crack_group(cam, out_root, manifest_pieces)
         elif g == "chunk":
@@ -1970,12 +2361,15 @@ def main():
         else:
             raise ValueError(f"Unknown group: {g}")
 
-    manifest_data = {
-        "render_px_per_game_px": RENDER_PX_PER_GAME_PX,
-        "pieces": manifest_pieces,
-    }
-    manifest_path.write_text(json.dumps(manifest_data, indent=2) + "\n")
-    print(f"[render_pieces] Wrote manifest with {len(manifest_pieces)} pieces -> {manifest_path}")
+    if not args.melt_only and piece_filter is None:
+        manifest_data = {
+            "render_px_per_game_px": RENDER_PX_PER_GAME_PX,
+            "pieces": manifest_pieces,
+        }
+        manifest_path.write_text(json.dumps(manifest_data, indent=2) + "\n")
+        print(f"[render_pieces] Wrote manifest with {len(manifest_pieces)} pieces -> {manifest_path}")
+    else:
+        print(f"[render_pieces] Manifest left unchanged ({manifest_path})")
 
 
 if __name__ == "__main__":

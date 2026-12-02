@@ -59,7 +59,8 @@ def pick(run: Path) -> list:
         where = stills[best][3]
         k = where.get("G6", [480, 400])
         f = where.get("G3", [600, 320])
-        box = [int(min(k[0], f[0]) - 30), int(f[1] - 95), int(max(k[0], f[0]) + 150), int(k[1] + 140)]
+        # Krampus's body and the flyer's (their sprites' corners), down to the ground under the flyer
+        box = [int(min(k[0], f[0]) - 30), int(min(k[1], f[1]) - 95), int(max(k[0], f[0]) + 170), int(max(k[1] + 140, f[1] + 200))]
         lo, hi = stills[best][1][0], stills[best][2][0]
         rows.append({"label": label, "tik": tik, "still": str(out_dir / f"{name}-{best}.png"), "age": f"{lo}-{hi}", "box": box, "note": f"aimed at {want} ms"})
     return rows

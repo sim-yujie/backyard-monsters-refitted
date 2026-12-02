@@ -65,7 +65,7 @@ const SIZE = {
   /** The shortest line drawn: a flyer right over him still gets a line sweeping into the cluster. */
   minLine: 48,
   /** The cluster's ring round the ground under the flyer, and how far its spires reach above the flyer's middle. */
-  ring: 16,
+  ring: 20,
   above: 42,
   spires: { 4: 6, 5: 7, 6: 8 } as Readonly<Record<number, number>>,
   skirt: { 4: 8, 5: 9, 6: 10 } as Readonly<Record<number, number>>,
@@ -76,6 +76,9 @@ const SIZE = {
   sparkles: 26,
   snow: 24,
 } as const;
+
+/** The bloom's colour: electric cyan, so added light reads as glowing ice and not white fog on the light yard. */
+const GLOW_TINT = 0x7fdcff;
 
 /* ── Atlas ──────────────────────────────────────────────────────────────── */
 
@@ -413,9 +416,9 @@ function piecesAt(moment: RidgeMoment): RidgePiece[] {
         const s = len / paint.w("glow_long_0.b");
         const thick = (a.tall * 1.8) / paint.h("glow_long_0.b");
         const turn = Math.atan2(b.p.y - a.p.y, b.p.x - a.p.x);
-        paint.put(3, "glow_long_0.b", "ground", mid, turn, s, thick, 0.35 * glow, { add: true });
+        paint.put(3, "glow_long_0.b", "ground", mid, turn, s, thick, 0.35 * glow, { add: true, tint: GLOW_TINT });
         // and over the spikes, so the ridge itself glows
-        paint.put(3, "glow_long_0.b", "air", { x: mid.x, y: mid.y - a.tall * 0.1 }, turn, s, thick * 0.8, 0.42 * glow, { add: true });
+        paint.put(3, "glow_long_0.b", "air", { x: mid.x, y: mid.y - a.tall * 0.1 }, turn, s, thick * 0.8, 0.42 * glow, { add: true, tint: GLOW_TINT });
       }
     }
   }
@@ -467,12 +470,14 @@ function piecesAt(moment: RidgeMoment): RidgePiece[] {
   const ringX = SIZE.ring * k;
   for (let j = 0; j < spires; j += 1) {
     // round the ring, leaving the front open so the flyer shows: angles from just right of front, round the back
-    const phi = Math.PI / 2 + 0.42 + (j / Math.max(1, spires - 1)) * (2 * Math.PI - 0.84) + (r(j + 400) - 0.5) * 0.2;
+    const phi = Math.PI / 2 + 0.6 + (j / Math.max(1, spires - 1)) * (2 * Math.PI - 1.2) + (r(j + 400) - 0.5) * 0.2;
     const cx = Math.cos(phi);
     const cy = Math.sin(phi);
     const q = { x: G.x + cx * ringX * (0.8 + 0.4 * r(j + 410)), y: G.y + cy * ringX * 0.5 };
     const hero = j % 2 === 0;
-    const tall = reach * (hero ? 0.95 + 0.12 * r(j + 420) : 0.78 + 0.14 * r(j + 430));
+    // behind the flyer they reach past it; in front only to its belly, so it shows inside the crown
+    const front = cy > 0.2;
+    const tall = front ? lift * (0.55 + 0.2 * r(j + 425)) : reach * (hero ? 0.95 + 0.12 * r(j + 420) : 0.78 + 0.14 * r(j + 430));
     const born = T.cluster[0] + 10 + r(j + 440) * 15;
     if (t < born) continue;
     const rise = backOut(win(t, born, H - born), 1.2);
@@ -513,16 +518,16 @@ function piecesAt(moment: RidgeMoment): RidgePiece[] {
     const b = pulse(t, T.cluster[0], H + 420, 60, 320);
     if (b > 0) {
       const sg = (ringX * 4.2) / paint.w("glow_round_0.b");
-      paint.put(6, "glow_round_0.b", "ground", G, 0, sg, sg * 0.5, 0.4 * b, { add: true });
+      paint.put(6, "glow_round_0.b", "ground", G, 0, sg, sg * 0.5, 0.4 * b, { add: true, tint: GLOW_TINT });
       const sa = (ringX * 3.2) / paint.w("glow_round_0.b");
-      paint.put(6, "glow_round_0.b", "air", { x: A.x, y: lerp(G.y, A.y, 0.6) }, 0, sa * 0.8, sa * 1.3, 0.45 * b, { add: true });
+      paint.put(6, "glow_round_0.b", "air", { x: A.x, y: lerp(G.y, A.y, 0.6) }, 0, sa * 0.8, sa * 1.3, 0.45 * b, { add: true, tint: GLOW_TINT });
     }
     const f = win(t, H - 10, 170);
     if (f >= 0 && f < 1) {
-      const s = ((70 * k) / paint.w("sparkle_2.b")) * (0.6 + 0.5 * smooth(f * 3));
+      const s = ((55 * k) / paint.w("sparkle_2.b")) * (0.6 + 0.5 * smooth(f * 3));
       paint.put(6, "sparkle_2.b", "air", A, r(5) * 0.5, s, s, smooth(f * 8) * (1 - smooth((f - 0.3) / 0.7)), { add: true });
-      const g = ((90 * k) / paint.w("glow_round_0.b")) * (0.7 + 0.4 * f);
-      paint.put(6, "glow_round_0.b", "air", A, 0, g, g, 0.45 * (1 - smooth(f)), { add: true });
+      const g = ((70 * k) / paint.w("glow_round_0.b")) * (0.7 + 0.4 * f);
+      paint.put(6, "glow_round_0.b", "air", A, 0, g, g, 0.4 * (1 - smooth(f)), { add: true, tint: GLOW_TINT });
     }
   }
 
