@@ -956,7 +956,11 @@ export class Hud {
     // The Inferno yard's own level in the Inferno (beta 10), else the player's.
     const level = store?.yardLevel ?? null;
     const points = store?.yardPoints ?? null;
-    this.accountMenu?.setLevel(level, level !== null && points !== null ? levelProgress(level, points) : null);
+    this.accountMenu?.setLevel(
+      level,
+      level !== null && points !== null ? levelProgress(level, points) : null,
+      store?.kind === "inferno",
+    );
 
     this.workers.hidden = store === null;
     if (store) {
