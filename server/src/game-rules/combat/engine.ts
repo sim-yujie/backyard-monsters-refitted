@@ -5650,10 +5650,14 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       return dealt;
     }
     if (foe.flying && hasFireball(creep.monsterId, creep.level, creep.power)) {
-      // Krampus's Ice Shards land later ({@link landIceShards}); his fights
-      // fire them on their own timer ({@link shardsAt}), never here.
+      // Krampus's Ice Shards land later ({@link landIceShards}), on their own
+      // timer: his fights fire them through {@link shardsAt}; a swing that
+      // gets here otherwise throws one only when that timer is ready too.
       if (krampus) {
-        fireShard(creep, foe, by);
+        if (creep.shardCooldown <= 0) {
+          creep.shardCooldown += shardDelay(creep);
+          fireShard(creep, foe, by);
+        }
         return 0;
       }
       // The flame catches as the fireball lands, before its damage (`FIREBALL.as:138-149`).

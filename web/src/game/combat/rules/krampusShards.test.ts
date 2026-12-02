@@ -42,7 +42,7 @@ const yardOf = (buildings: CombatBuildingDataMap = ARENA) =>
 const caged = (t: number, level: number, pl = 0, extra: Partial<BattleOptions> = {}): Battle =>
   createBattle(yardOf(), {
     seed: 7,
-    levels: { C8: 6, C14: 6, C19: 6 },
+    levels: { C8: 6, C14: 6, C16: 6, C19: 6 },
     defenderLevels: {},
     defenderChampions: cagedChampions([
       { t, l: level, pl, fb: 0, hp: championStat(`G${t}`, "health", level), status: 0, ft: 0, fd: 0 },
@@ -294,6 +294,17 @@ describe("his blows keep their own timer", () => {
     expect(order[after]!.tick - order[after - 1]!.tick).toBeLessThan(CHAMPION_ATTACK_DELAY_DEFAULT);
     // And the shards still keep their 112 between them.
     expect(new Set(gaps(order.filter((hit) => hit.shard).map((hit) => hit.tick)))).toEqual(new Set([112]));
+  });
+
+  it("neither waits for the other: a blow lands sooner after a shard than a swing's wait", () => {
+    // A lone flyer his first shard kills, among Bandos: he turns on them with his swing already wound down.
+    const battle = caged(6, 6);
+    battle.apply({ kind: "fling", t: 0, x: 100, y: 100, r: 40, monsters: { C16: 1, C8: 6 } });
+    const order = play(battle, true, 30).hits.map((hit) => ({ tick: hit.tick, shard: hit.flyer }));
+    const after = order.findIndex((hit, at) => at > 0 && !hit.shard && order[at - 1]!.shard);
+    expect(after).toBeGreaterThan(0);
+    // A shared timer, or a shard that set his swing going again, would hold the blow back 57 ticks or more.
+    expect(order[after]!.tick - order[after - 1]!.tick).toBeLessThan(CHAMPION_ATTACK_DELAY_DEFAULT + 1);
   });
 });
 
