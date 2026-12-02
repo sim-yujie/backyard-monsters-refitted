@@ -79,7 +79,12 @@ export interface BattleAttacker extends LootAttacker {
  * main's 9.4 was merged back, `ec7a25ee8ac7348a`, keeps both too: an attack
  * started on it and landed after a caged champion's power cap was lifted.
  * So does beta 10 with the cap lifted, `ab679a9211344ade`: an attack started
- * on it and landed after the champion pentagon (1 Dec 2026) went in.
+ * on it and landed after the champion pentagon (1 Dec 2026) went in. Patch
+ * 9.4's and 9.5's, `d84f0083e522b278`, keep both on main too, and so does
+ * patch 9.6 as it went live, `8021e5803bbdf2e4` (powerless Korath): an attack
+ * started on it and landed after beta 10 went live. So does beta 10 with the
+ * champion pentagon, `82b85d011f8e0b63`: an attack started on it and landed
+ * after main's 9.6 was merged back.
  */
 const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
   "92ea2dbbfe06531c",
@@ -93,6 +98,8 @@ const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
   "d84f0083e522b278",
   "ec7a25ee8ac7348a",
   "ab679a9211344ade",
+  "8021e5803bbdf2e4",
+  "82b85d011f8e0b63",
 ];
 
 /**
@@ -103,16 +110,34 @@ const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
  * went live keeps it, and so does beta 10's after main's 9.4 was merged back,
  * `ec7a25ee8ac7348a`, which a caged champion's lifted power cap replaced,
  * and beta 10's with the cap lifted, `ab679a9211344ade`, which the champion
- * pentagon (1 Dec 2026) replaced. Every older version raises on the fraction, beta 10's before main's 9.4
- * was merged back (`1fcca3d9e14dafab`) too. When a later change moves the
- * version again, list the one it replaces here (and in
- * {@link WHOLE_HEALTH_RULES_SINCE_8_7}).
+ * pentagon (1 Dec 2026) replaced. Patch 9.6's as it went live,
+ * `8021e5803bbdf2e4`, keeps it too (an attack started on it and landed after
+ * beta 10 went live), and so does beta 10's with the champion pentagon,
+ * `82b85d011f8e0b63`, which main's 9.6 merged back replaced. Every older
+ * version raises on the fraction, beta 10's before main's 9.4 was merged back
+ * (`1fcca3d9e14dafab`) too. When a later change moves the version again, list
+ * the one it replaces here (and in {@link WHOLE_HEALTH_RULES_SINCE_8_7}).
  */
 const WHOLE_ZOMBIE_HEALTH_RULES_SINCE_9_4: readonly string[] = [
   "d84f0083e522b278",
   "ec7a25ee8ac7348a",
   "ab679a9211344ade",
+  "8021e5803bbdf2e4",
+  "82b85d011f8e0b63",
 ];
+
+/**
+ * The rules versions that fight Korath with no powers: patch 9.6's own,
+ * `8021e5803bbdf2e4` (owner, 1 Dec 2026: "remove all abilities for korath in
+ * BETA 9"; `BattleOptions.powerlessKorath`), and no other. Beta 10 gives his
+ * powers back, unlocked with event gems, so its own rules fight him with the
+ * powers his power level gives, as every version before 9.6 did; only an
+ * attack started on 9.6 and landed after beta 10 went live replays him
+ * powerless, as it was fought. Unlike the lists above, this one does not
+ * grow when a later change moves the version: beta 10's own rules never
+ * take his powers away.
+ */
+const POWERLESS_KORATH_RULES_9_6: readonly string[] = ["8021e5803bbdf2e4"];
 
 /**
  * The older rules versions that already fight Krallen by patch 8.6's rules
@@ -176,6 +201,7 @@ export const battleReplayInput = ({
   const modelessKrallen = rulesNow || stampIn(KRALLEN_RULES_SINCE_8_6);
   const wholeHealth = rulesNow || stampIn(WHOLE_HEALTH_RULES_SINCE_8_7);
   const wholeZombieHealth = rulesNow || stampIn(WHOLE_ZOMBIE_HEALTH_RULES_SINCE_9_4);
+  const powerlessKorath = stampIn(POWERLESS_KORATH_RULES_9_6);
   const fighter: LootAttacker = {
     academy,
     champion: attacker.champion ?? null,
@@ -230,6 +256,10 @@ export const battleReplayInput = ({
     // attack started under these rules; one started under older rules raises
     // it on the fraction, as it was fought.
     wholeZombieHealth,
+    // Korath fights with no powers only in an attack started under patch
+    // 9.6's rules, as it was fought; beta 10's own rules and every older
+    // version fight him with the powers his power level gives.
+    powerlessKorath,
   };
 };
 
