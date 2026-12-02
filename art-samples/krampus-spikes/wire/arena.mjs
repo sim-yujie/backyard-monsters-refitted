@@ -84,7 +84,7 @@ try {
   if (process.env.KS_PEEK) await shot(`${arg.out}-peek.png`);
   const [dx, dy] = arg.drop.split(",").map(Number);
   result.flungAt = Date.now() - pageStart;
-  if (process.env.KS_HOOKDROP) await page.evaluate((l) => window.__attackBattle.fling({}, { champion: { t: 6, l } }), Number(arg.level));
+  if (process.env.KS_HOOKDROP) await page.evaluate(([l, at]) => window.__attackBattle.fling({}, { champion: { t: 6, l }, ...(at ? { at: { x: at[0], y: at[1] } } : {}) }), [Number(arg.level), process.env.KS_HOOKAT ? process.env.KS_HOOKAT.split(",").map(Number) : null]);
   else await page.mouse.click(dx, dy);
   await page.locator(".notice__close, [aria-label='Dismiss'], [aria-label='Close notice']").first().click({ timeout: 1500 }).catch(() => {});
   if (arg.extra) {
