@@ -1,3 +1,6 @@
+import { Save } from "../../../database/models/save.model.js";
+import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
+import { incomeProjectionStandIn } from "../../../testing/incomeProjection.js";
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 import type { Context } from "koa";
 
@@ -48,12 +51,19 @@ const outpostCell = (
 
 const matches = (row: Row, where: Row) =>
   Object.entries(where).every(([key, value]) =>
-    key === "world" ? (row.world as Row).uuid === value : row[key] === value
+    key === "world" ? (row.world as Row).uuid === value
+      : value && typeof value === "object" && "$in" in value ? (value.$in as unknown[]).includes(row[key])
+      : row[key] === value
   );
 
 let lockedRows: number[];
 
 const txEm = {
+  ...incomeProjectionStandIn(async (entity, where) => {
+    if (entity === Save) return cells.map((cell) => cell.save as Row).filter((row) => matches(row, where));
+    if (entity === WorldMapCell) return cells.filter((cell) => matches(cell, where));
+    return [];
+  }),
   findOne: async (_entity: unknown, where: Row) => {
     if ("basesaveid" in where) {
       lockedRows.push(where.basesaveid as number);

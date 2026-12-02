@@ -1,3 +1,4 @@
+import { incomeProjectionStandIn } from "../../../testing/incomeProjection.js";
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 import type { Context } from "koa";
 
@@ -52,6 +53,7 @@ const table = (entity: { name: string }): Row[] => {
 };
 
 const em = {
+  ...incomeProjectionStandIn(async (entity, where) => table(entity as { name: string }).filter((row) => matches(row, where))),
   findOne: async (entity: { name: string }, where: Row) => table(entity).find((row) => matches(row, where)) ?? null,
   find: async (entity: { name: string }, where: Row) => table(entity).filter((row) => matches(row, where)),
   nativeDelete: async (entity: { name: string }, where: Row) => {
