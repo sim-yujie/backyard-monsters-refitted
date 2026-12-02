@@ -857,6 +857,17 @@ export interface BattleOptions {
    * plays as it was fought.
    */
   readonly wholeZombieHealth?: boolean;
+  /**
+   * Whether Korath fights with no powers whatever his power level (patch 9.6,
+   * owner, 1 Dec 2026: "remove all abilities for korath in BETA 9"): no Burn
+   * flame, no Breath of Fire at a flyer, no Fists of Doom quake, attacking or
+   * caged. Beta 10 gives his powers back, unlocked with event gems, so here
+   * only true takes them away: the server's replay of an attack whose session
+   * was minted under 9.6's rules (`8021e5803bbdf2e4`), which plays as it was
+   * fought. Absent or false, he fights with the powers his power level gives,
+   * as every page and the server fight a new attack.
+   */
+  readonly powerlessKorath?: boolean;
 }
 
 /**
@@ -2807,6 +2818,15 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       ? flyerReachOf(creep.level, creep.range)
       : null;
   /**
+   * A champion's power level as the fight reads it: its class's
+   * (`championPower`), but none for Korath under patch 9.6's rule
+   * (`BattleOptions.powerlessKorath`), which only a replay of a 9.6 attack
+   * turns on.
+   */
+  const powerlessKorathRules = options.powerlessKorath === true;
+  const fightPower = (id: string, power: number | undefined): number =>
+    powerlessKorathRules && id === KORATH_ID ? 0 : championPower(id, power);
+  /**
    * An attacking Krallen fought by Flash's rules of patch 8.6
    * ({@link BattleOptions.flashKrallen}). She has no Mode under them
    * (`hasMode`), so this is Flash's Krallen; every other champion, and her
@@ -3859,7 +3879,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     lootAura = false,
   ): void => {
     const id = creep.monsterId;
-    creep.power = championPower(id, power);
+    creep.power = fightPower(id, power);
     // Gorgo's, Drull's and Fomor's abilities, each ready from the start.
     if (id !== KORATH_ID) creep.abilities = championAbilities(id, creep.power);
     creep.frame = frame ?? startFrame(creep.flying);
@@ -4102,7 +4122,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       hitFlags: championReach(
         id,
         level,
-        championPower(id, caged.pl ?? 0),
+        fightPower(id, caged.pl ?? 0),
         fightFlags(true, flying, range),
       ),
     };

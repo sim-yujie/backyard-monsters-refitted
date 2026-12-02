@@ -259,6 +259,22 @@ describe("golden replays", () => {
     expect(old.digest).toBe(digest);
   }, REPLAY_TIMEOUT_MS);
 
+  // Patch 9.6 (main, merged back 2 Dec 2026) fought Korath with no powers;
+  // beta 10 gives them back with event gems. Both Korath fixtures fight him
+  // powered by default, and only a replay of an attack started on 9.6's rules
+  // (`powerlessKorath: true`) fights him without them, to another battle.
+  it.each(["caged-korath", "korath-and-krallen"])(
+    "%s fights Korath with his powers by default and without them only with powerlessKorath on",
+    (name) => {
+      const fixture = read<Fixture>(`${FIXTURE_DIR}${name}.json`);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const input = inputOf(fixture) as any;
+      expect(replayAttack({ ...input, powerlessKorath: false }).digest).toBe(fixture.expected.digest);
+      expect(replayAttack({ ...input, powerlessKorath: true }).digest).not.toBe(fixture.expected.digest);
+    },
+    REPLAY_TIMEOUT_MS,
+  );
+
   it("does not mutate the yard it was handed", () => {
     const fixture = read<Fixture>(`${FIXTURE_DIR}empty-yard.json`);
     const input = inputOf(fixture);

@@ -262,6 +262,78 @@ describe("Korath (issue #222)", () => {
     expect(walls.some((wall) => wall.hp < wall.maxHp)).toBe(true);
   });
 
+  describe("powerless only for a 9.6 replay (main's 9.6 merged back, 2 Dec 2026)", () => {
+    // Beta 9 took Korath's powers away (patch 9.6); beta 10 gives them back
+    // with event gems, so only `powerlessKorath: true` (the server's replay of
+    // an attack started on 9.6's rules) fights him without them.
+    const POWERLESS = { powerlessKorath: true } as const;
+
+    it("a caged Korath at power level 3 quakes, burns and fireballs by default; a 9.6 replay does none", () => {
+      const quakesOf = (options: { powerlessKorath?: boolean }) => {
+        const battle = createBattle(cageYard(), {
+          seed: 5,
+          levels: { C6: 10 },
+          defenderChampions: [{ t: 4, l: 6, hp: 500_000, pl: 3 }],
+          ...options,
+        });
+        fling(battle, 140, { C6: 30 });
+        return korathHits(battle, 1500).quakes;
+      };
+      expect(quakesOf({}).length).toBeGreaterThan(0);
+      expect(quakesOf({ powerlessKorath: false }).length).toBeGreaterThan(0);
+      expect(quakesOf(POWERLESS)).toEqual([]);
+
+      const flyerHits = (options: { powerlessKorath?: boolean }) => {
+        const battle = createBattle(cageYard(), {
+          seed: 5,
+          defenderChampions: [{ t: 4, l: 6, hp: 200_000, pl: 3, fb: 2 }],
+          ...options,
+        });
+        fling(battle, 140, { C14: 3 });
+        return korathHits(battle, 1200).hits;
+      };
+      expect(flyerHits({}).length).toBeGreaterThan(0);
+      expect(flyerHits(POWERLESS)).toEqual([]);
+
+      const burns = (options: { powerlessKorath?: boolean }) => {
+        const battle = createBattle(cageYard(), {
+          seed: 5,
+          defenderChampions: [{ t: 4, l: 3, hp: 500_000, pl: 3 }],
+          ...options,
+        });
+        fling(battle, 140, {}, { t: 1, l: 6, pl: 0 });
+        return flamesOf(battle, 1500, true).burning;
+      };
+      expect(burns({})).toBe(true);
+      expect(burns(POWERLESS)).toBe(false);
+    });
+
+    it("an attacking Korath at power level 3 quakes and burns by default; a 9.6 replay does neither", () => {
+      const quakesOf = (options: { powerlessKorath?: boolean }) => {
+        const buildings: Record<string, CombatBuildingDataMap[string]> = {
+          "1": { id: 1, t: 14, l: 10, X: 0, Y: 0 },
+        };
+        const battle = createBattle(yardOf(buildings), { seed: 9, ...options });
+        fling(battle, 160, {}, { t: 4, l: 6, pl: 3 });
+        return korathHits(battle, 1200).quakes;
+      };
+      expect(quakesOf({}).length).toBeGreaterThan(0);
+      expect(quakesOf(POWERLESS)).toEqual([]);
+
+      const burns = (options: { powerlessKorath?: boolean }) => {
+        const battle = createBattle(cageYard(), {
+          seed: 5,
+          defenderChampions: [{ t: 1, l: 6, hp: 500_000, pl: 0 }],
+          ...options,
+        });
+        fling(battle, 140, {}, { t: 4, l: 3, pl: 3 });
+        return flamesOf(battle, 1500, false).burning;
+      };
+      expect(burns({})).toBe(true);
+      expect(burns(POWERLESS)).toBe(false);
+    });
+  });
+
   it("deals the linear blast of `DealLinearAEDamage`", () => {
     // Radius 162.5, full inside 97.5, a fifth at least.
     expect(linearAreaDamage(6000, 162.5, 97.5, 50)).toBe(6000);
