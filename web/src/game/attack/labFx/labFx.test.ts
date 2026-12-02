@@ -10,16 +10,41 @@ import {
   labFlash,
 } from "./kit";
 import { LAB_FX_ABILITIES } from "./abilities";
-import { LabFx, labFxAbilitiesIn, labFxTakeFrom } from "./labFx";
+import { LAB_FX_DEFAULT, LabFx, labFxAbilitiesIn, labFxTake, labFxTakeFrom } from "./labFx";
 
-describe("the ?labfx= test switch", () => {
-  it("picks a take by letter, and is off for anything else", () => {
+describe("the ?labfx= switch (take B on for everyone from beta 10)", () => {
+  it("is take B without the switch, or with a value it does not know", () => {
+    expect(LAB_FX_DEFAULT).toBe("b");
+    expect(labFxTakeFrom("")).toBe("b");
+    expect(labFxTakeFrom("?skin=auto")).toBe("b");
+    expect(labFxTakeFrom("?labfx=")).toBe("b");
+    expect(labFxTakeFrom("?labfx=d")).toBe("b");
+  });
+
+  it("picks a take by letter, for comparisons", () => {
     expect(labFxTakeFrom("?labfx=a")).toBe("a");
     expect(labFxTakeFrom("?skin=auto&labfx=B")).toBe("b");
     expect(labFxTakeFrom("?labfx=c")).toBe("c");
-    expect(labFxTakeFrom("?labfx=d")).toBeNull();
-    expect(labFxTakeFrom("?labfx=")).toBeNull();
-    expect(labFxTakeFrom("")).toBeNull();
+  });
+
+  it("is off (null, today's look) for ?labfx=off", () => {
+    expect(labFxTakeFrom("?labfx=off")).toBeNull();
+    expect(labFxTakeFrom("?skin=auto&labfx=OFF")).toBeNull();
+  });
+
+  it("reads the page's own address", () => {
+    try {
+      for (const [search, take] of [
+        ["", "b"],
+        ["?labfx=off", null],
+        ["?labfx=a", "a"],
+      ] as const) {
+        vi.stubGlobal("window", { location: { search } });
+        expect(labFxTake()).toBe(take);
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

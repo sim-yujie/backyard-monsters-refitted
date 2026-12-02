@@ -75,7 +75,7 @@ const result = { ...arg, shots: [] };
 const also = Object.fromEntries(arg.also ? arg.also.split(",").map((one) => { const [m, n] = one.split(":"); return [m, Number(n)]; }) : []);
 const ids = [arg.monster, ...Object.keys(also)];
 try {
-  await page.goto(`http://localhost:${port}/?skin=auto${arg.labfx === "off" ? "" : `&labfx=${arg.labfx}`}`);
+  await page.goto(`http://localhost:${port}/?skin=auto&labfx=${arg.labfx}`);
   await page.getByRole("textbox", { name: "Email" }).fill(email);
   await page.getByRole("textbox", { name: "Password" }).fill(password);
   await page.getByRole("button", { name: "Play", exact: true }).click();

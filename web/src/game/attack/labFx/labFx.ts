@@ -20,9 +20,11 @@ import {
 } from "./kit";
 
 /**
- * The Lab abilities' painted effects (owner's grilling, 30 Nov 2026), behind
- * the test switch `?labfx=a|b|c`. Without the switch nothing here is made and
- * nothing is fetched: the battle draws as before.
+ * The Lab abilities' painted effects (owner's grilling, 30 Nov 2026). Take B
+ * is on for every player from beta 10 (owner, 2 Dec 2026); the address's
+ * `?labfx=a|c` shows the pilot's other takes beside it, and `?labfx=off`
+ * makes nothing here and fetches nothing: the battle draws as before (for
+ * before-and-after films).
  *
  * Each ability is its own file in `abilities/` (see `kit.ts`). This player
  * loads an ability's sheet once its monster, ranked, first shows in the
@@ -38,22 +40,30 @@ import {
 
 /* ── The switch ──────────────────────────────────────────────────────────── */
 
-/** The take `?labfx=` asks for in `search`, or null (off). */
+/** The take every player sees: the owner's pick, on for everyone from beta 10 (2 Dec 2026). */
+export const LAB_FX_DEFAULT: LabFxTakeId = "b";
+
+/**
+ * The take the address's `search` asks for: `?labfx=a|b|c`, null (today's
+ * look) for `?labfx=off`, and {@link LAB_FX_DEFAULT} without the switch or
+ * with a value it does not know.
+ */
 export const labFxTakeFrom = (search: string): LabFxTakeId | null => {
   try {
     const value = new URLSearchParams(search).get("labfx")?.toLowerCase();
-    return LAB_FX_TAKES.find((take) => take === value) ?? null;
+    if (value === "off") return null;
+    return LAB_FX_TAKES.find((take) => take === value) ?? LAB_FX_DEFAULT;
   } catch {
-    return null;
+    return LAB_FX_DEFAULT;
   }
 };
 
-/** The take the address asks for, or null: today's look. */
+/** The take the address asks for (take B without the switch), or null for `?labfx=off`: today's look. */
 export const labFxTake = (): LabFxTakeId | null => {
   try {
     return labFxTakeFrom(window.location.search);
   } catch {
-    return null;
+    return LAB_FX_DEFAULT;
   }
 };
 
