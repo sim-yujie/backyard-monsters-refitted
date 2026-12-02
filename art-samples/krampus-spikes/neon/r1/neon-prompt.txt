@@ -1,0 +1,31 @@
+Do NOT run any shell or terminal commands. Answer in Markdown only; do not edit or create any files.
+
+You are the ART DIRECTOR for painted battle effects in the browser game Backyard Monsters Revamped (isometric, 2.5D, painted). Champion KRAMPUS (krampus-L6-portrait.png: horned shaggy frost goat-demon in iron armour, icy blue horns) has a ranged shot at FLYING monsters, "Ice Shards". Today it is the "Glacier Volley": 3/4/5 broad ice stalactites (level 4/5/6) fly straight from his head to the flyer and shatter on it (today-volley-sheet.png = its painted pieces; today-modern-L6-208pct-strip.png, today-modern-L6-100pct-strip.png, today-classic-L6-strip.png = in-game strips, 8 frames 0.1 s apart; Krampus is the green furry one, Fomor the winged flyer).
+
+The owner wants it redone after a TikTok tutorial "How to make ice spikes juicy" (tiktok-reference.png, frames left-to-right, top-to-bottom). Its 8 steps: (1) CHARGE UP, (2) SPIKES burst out instead of one icicle, (3) each spike GROWS bigger toward the enemy, (4) smaller spikes FAN OUT at the sides tilted outward, (5) the ground CRACKS round the enemy, (6) BIG FINISH: a huge spike cluster at/around the enemy with a flash, (7) SHATTER: the spikes melt from the top and break into shards, (8) FROST: snow, mist, tiny sparkles.
+
+We will build FOUR options the owner picks between in his game, all following the 8 steps, clearly different:
+- Two GROUND-LINE designs: a thin line of spikes races along the ground from Krampus's feet to the spot UNDER the flyer, then a big cluster shoots UP and skewers the flyer. Keep the line thin/low so only the cluster reads as the hit. The flyer is drawn about 100-130 world px above its ground spot, so the cluster must be TALL (about 110-140 px). Ground spikes sort among buildings (a building in front hides them).
+- Two MID-AIR designs: the spike line forms IN THE AIR on a slant from his head up to the flyer (like the video's diagonal), spikes growing bigger toward the flyer, side spikes fanning outward, then the cluster engulfs the flyer.
+Vary them meaningfully, e.g. jagged crystal vs heavy glacier slabs vs thin needle fan vs something else you think is stronger.
+
+HARD CONSTRAINTS (code cannot change them):
+- Distance head-to-flyer: 120-185 world px (100% zoom ~ 1 world px = 1 screen px). Krampus's head is ~45 px above his feet.
+- The damage number pops when the FIRST spikes reach the flyer: 193 / 180 / 170 ms after the swing (level 4/5/6). So charge + line must reach the flyer by then.
+- He shoots every 0.7 s at the same flyer: the cluster, shatter and mist must be gone by ~650 ms (one option may run to ~680 ms). No pile-up across shots.
+- Count/size grows with level (today 3/4/5 stalactites).
+- "Charge up" = a short frost flare on his horns (he has no hands; the shot leaves 14 px in front of his head).
+- Low-effects players: shards, mist, sparkles trimmed; spikes, crack, cluster kept.
+- Two looks: MODERN (crisp "kinetic" painted VFX, like today's Modern) and CLASSIC (dusty 2009 Flash airbrushed, muted, no additive glow; see today-classic-L6-strip.png).
+
+HOW THE ART IS MADE: Codex image model paints each option as ONE sprite sheet on flat magenta (#FF00FF), 1536x1024, 6 columns x 3 rows of 256x341 cells; code cuts the cells and only places, rotates, scales, stretches, fades and times them (no frame drawn by code). Planned layout for every option (tell me if you would change it):
+Row 1: charge flare frame 1, charge flare frame 2, line spike variants a, b, c, d (ground options: upright spike clumps; mid-air options: spikes pointing RIGHT).
+Row 2: big cluster frames 1, 2, 3 (erupting -> full with flash), shatter frames 1, 2, 3 (melting/breaking into shards).
+Row 3: ground crack small, ground crack full (flat isometric ellipse decal), hit flash/starburst, mist puff, snow+sparkle cluster, ice shard chips.
+Palette lessons: never purple/violet/pink (magenta cut eats it); dark navy blue-grey instead; today's first pass was too dark and fused into a lump at 100%, the fix was bright ice-white / pale cyan faces with cobalt only in the deepest facets.
+
+Answer in under 700 words:
+1. The four options: a short evocative NAME each (2 words), ground or mid-air, the player-visible beat-by-beat with ms numbers (charge, line, contact at 170-193 ms, cluster, shatter, frost, gone by), what makes each clearly different from the others, and how level 4/5/6 scale.
+2. For each option, what each of the 18 cells should contain (shape, aspect, direction, size in game px), so I can write the painting prompt; plus a palette of 5-6 hex colours Modern and Classic.
+3. The biggest risk per option (reading as lightning, a jumble, a dashed line, too small at 100%...) and a one-line painting guardrail against it.
+4. Which you expect to beat today's Glacier Volley most clearly, and why, in two lines.

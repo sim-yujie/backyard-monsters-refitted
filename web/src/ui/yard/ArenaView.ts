@@ -13,6 +13,7 @@ import {
   type ArenaSetup,
 } from "@/game/baiter/arena";
 import { championPortrait, showPortrait } from "@/game/portraits";
+import { SpikePicker } from "@/ui/attack/SpikePicker";
 
 /**
  * LOCAL TEST GAME ONLY: the Monster Baiter's **Arena** tab (`?arena=1`,
@@ -74,6 +75,7 @@ export class ArenaView {
   private readonly start: HTMLButtonElement;
   private readonly gate: HTMLElement;
   private readonly cage: boolean;
+  private readonly spikes: SpikePicker;
 
   constructor(options: ArenaViewOptions) {
     this.options = options;
@@ -131,7 +133,11 @@ export class ArenaView {
     foot.className = "arena__foot";
     foot.append(empty, actions);
 
-    this.element.append(lead, sides, foot);
+    // Krampus's Ice Shards trials (owner, 2 Dec 2026): Today | A | B | C | D, also on a chip over the fight.
+    this.spikes = new SpikePicker();
+    this.spikes.element.classList.add("arena__spikes");
+
+    this.element.append(lead, sides, this.spikes.element, foot);
     this.render();
   }
 

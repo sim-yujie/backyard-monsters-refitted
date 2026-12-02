@@ -1,0 +1,17 @@
+This option is "GLACIER FANG": a line of HEAVY glacier slab fangs heaves up along the ground from Krampus to the spot under the flyer, climaxing in a TOWERING crown of curved monolith ice jaws bursting UP around the flyer. GROUND pieces stand UPRIGHT and point UP; the bottom of each ground piece is at the bottom middle of its cell. Thick, blocky, chunky glacial ice with flat chisel faces and real weight (not thin needles).
+Palette: ice white #F2FCFF, pale cyan #9EE9FF, glacier cyan #3BBBF2, cobalt #146BC4, deep navy #0F233B (deepest facets only).
+
+Row 1 (left to right):
+- Cell 1: CHARGE: a compact knot of rime frost bursting, centred (game size ~22 px).
+- Cell 2: CHARGE blast: a wider frost blast with chunky ice crystals, 4:3, centred (~34 px).
+- Cells 3-6: four heavy UPRIGHT glacier slab fangs rising out of the ground: cell 3 one low tooth, cell 4 twin slabs, cell 5 a splayed triple (the outer slabs tilted OUTWARD), cell 6 one hooked fang. Each about 45% of the cell width and 50% of the cell height, sharply tapered tops, a little frost rubble at the base (game size 18-34 px tall).
+Row 2 (the BIG FINISH and its SHATTER; the same base point, bottom middle, in all six):
+- Cells 1-3: a towering crown of massive curved glacier fangs bursting UP from the ground like jaws: cell 1 the ground heaving, first slab tips (~35% of the cell height), cell 2 rising (~70%), cell 3 FULL: a towering crown of curved monolith slabs filling ~95% of the cell height, curving inward near the top like jaws closing around a point there (game size 125-140 px tall).
+- Cells 4-6: the same crown breaking: cell 4 cracked through the top, chunks starting to fall off (~90%), cell 5 split into big falling boulders (~65%), cell 6 a low heap of ice rubble at the base (~30%).
+Row 3:
+- Cell 1: a small deep CREVICE crack seen from above in isometric view: a flat 2:1 ellipse lying on the ground plane in the lower half of the cell (~60% of the cell width); only the cracks and frost (pale frost-white edges, dark navy inside), no dirt.
+- Cell 2: the full CRATER crack: a wide flat 2:1 isometric ellipse of radiating cracks with a raised frost-rubble rim (the cell's full width), same rules.
+- Cell 3: a DIAMOND FLASH: a four-point diamond-shaped white-cyan flash (~62 px).
+- Cell 4: dense frost VAPOUR: an opaque slate-blue painterly cloud (#3D6080 with #8FB8D8 rim light).
+- Cell 5: SNOW and glinting little ice chunks, a loose cluster.
+- Cell 6: CHIPS: 4-6 chunky broken ice blocks.

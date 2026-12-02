@@ -1,0 +1,17 @@
+This option is "RIME SKEWER": a line of slender razor ice needles zips LOW along the ground from Krampus to the spot under the flyer, then a TALL spire of needles spears UP through the flyer. GROUND pieces stand UPRIGHT and point UP; the bottom of each ground piece is at the bottom middle of its cell.
+Palette: ice white #F7FEFF, pale cyan #B8F4FF, glacier cyan #5AD8FF, cobalt #1882E0, deep navy #112B4A (deepest facets only).
+
+Row 1 (left to right):
+- Cell 1: CHARGE spark: a small four-point frost spark bursting off a horn tip, compact, centred (game size ~18 px).
+- Cell 2: CHARGE burst: a bigger burst of short radiating ice needles and frost, centred (~28 px).
+- Cells 3-6: four small UPRIGHT clumps of slender ice needles shooting up out of the ground, each with a tiny frost cuff at its base: cell 3 twin needles, cell 4 triple, cell 5 triple with two small side needles tilted OUTWARD, cell 6 quad. Each clump about 40% of the cell width and 55% of the cell height; every needle's base at least a quarter as wide as it is tall, bright white-cyan bevels (game size 14-28 px tall).
+Row 2 (the BIG FINISH and its SHATTER; the same base point, bottom middle, in all six):
+- Cells 1-3: a TALL spire of crystal needles erupting UP out of the ground: cell 1 the burst starting (needles ~40% of the cell height, base cracked open), cell 2 rising (~75%), cell 3 FULL: a tall bundle of spear-like needles filling ~95% of the cell height, spreading slightly at the top like a crown of spears, a few side needles fanning outward (game size 110-140 px tall).
+- Cells 4-6: the same spire shattering: cell 4 the tips melting and breaking off from the TOP (~85% height, the top dissolving into frost), cell 5 snapped shafts with broken jagged tops (~60%), cell 6 low slivers crumbling at the base (~30%).
+Row 3:
+- Cell 1: a small hairline GROUND CRACK seen from above in isometric view: a flat 2:1 ellipse of thin cracks with a frosty rim (~60% of the cell width), lying flat on the ground plane in the lower half of the cell; only the cracks and frost (pale frost-white edges, dark navy inside), no dirt.
+- Cell 2: the full FROST FISSURE: a wide flat 2:1 isometric ellipse of radiating cracks with frost dust (the cell's full width), same rules.
+- Cell 3: an 8-ray ice STARBURST flash: white-cyan core with sharp rays (~56 px).
+- Cell 4: a frost MIST puff: opaque pale slate-blue painterly cloud (#3D6080 with #8FB8D8 rim light).
+- Cell 5: SNOW and SPARKLES: a loose cluster of separate small bright snowflakes and four-point glints.
+- Cell 6: CHIPS: 5-7 broken needle splinters.
