@@ -1,3 +1,5 @@
+import { allianceSightKey, allianceSightBuildKey, allianceSightLockKey, allianceSightInvalidationKeys } from "./sightCacheKeys.js";
+export { allianceSightKey, allianceSightBuildKey, allianceSightLockKey, allianceSightOldKey } from "./sightCacheKeys.js";
 import { BaseType } from "../../../enums/Base.js";
 import { AttackLogs } from "../../../database/models/attacklogs.model.js";
 import { Save } from "../../../database/models/save.model.js";
@@ -37,9 +39,6 @@ import { markSightAlliances, markSightUsers } from "../live/liveMarks.js";
 /** Per-player sight: `sight:<uid>`. Own sources and revealed cells only — the alliance union is cached separately. */
 export const playerSightKey = (userid: number): string => `sight:${userid}`;
 
-/** Per-alliance sight: `sight:ally:<allianceId>`. Every member's own sources and own cells, unioned. */
-export const allianceSightKey = (allianceId: number): string => `sight:ally:${allianceId}`;
-
 /** The cache's normal life (`fog-of-war.md` §9): never longer than this, and never past Declare War's end. */
 export const SIGHT_CACHE_TTL_SECONDS = 30;
 
@@ -67,7 +66,6 @@ export const ALLIANCE_SIGHT_CACHE_TTL_SECONDS = 300;
  * members as they were) does not store its stale answer for the union's long
  * life ({@link cachedAllianceSight}).
  */
-export const allianceSightBuildKey = (allianceId: number): string => `sight:ally:${allianceId}:build`;
 
 /** How long a rebuild's mark lasts: well past any rebuild. */
 const BUILD_MARK_TTL_SECONDS = 60;
@@ -184,14 +182,14 @@ const loadAllianceSight = async (
   allianceId: number,
   worldid: string,
 ): Promise<{ half: CachedHalf; nextChangeIn: number | undefined }> => {
-  const members = await postgres.em.find(User, { alliance_id: allianceId }, { fields: ["userid"] });
+  const members = await postgres.em.find(User, { alliance_id: allianceId }, { fields: ["userid"], disableIdentityMap: true });
   const memberIds = members.map(({ userid }) => userid);
   if (!memberIds.length) return { half: EMPTY_HALF, nextChangeIn: undefined };
 
   const saves = await postgres.em.find(
     Save,
     { type: BaseType.MAIN, userid: { $in: memberIds }, worldid },
-    { fields: SIGHT_SAVE_FIELDS },
+    { fields: SIGHT_SAVE_FIELDS, disableIdentityMap: true },
   );
 
   const { levels: flingerLevels, nextChangeIn } = await flingerLevelsWithNextChange(
@@ -233,16 +231,6 @@ const cachedOwnSight = async (user: User): Promise<CachedHalf> => {
   return fresh;
 };
 
-/**
- * A copy of the alliance union kept past its life, to serve while one process rebuilds it (beta 9
- * live map, stage 2: a full alliance's rebuild costs ~45 ms, and before this every reader that
- * found the union gone rebuilt it at once, in parallel, each overwriting the others).
- */
-export const allianceSightOldKey = (allianceId: number): string => `sight:ally:${allianceId}:old`;
-/** The rebuild lock: only its holder rebuilds the union (SET NX). */
-export const allianceSightLockKey = (allianceId: number): string => `sight:ally:${allianceId}:lock`;
-/** The old copy is never served when older than this. */
-export const ALLIANCE_SIGHT_OLD_TTL_SECONDS = 600;
 /** A rebuild lock left by a process that died runs out after this. */
 const REBUILD_LOCK_TTL_SECONDS = 10;
 /**
@@ -251,72 +239,68 @@ const REBUILD_LOCK_TTL_SECONDS = 10;
  * this late on the map.
  */
 export const ALLIANCE_SIGHT_MIN_TTL_SECONDS = 15;
-/** How long a reader with no old copy waits for the lock holder's rebuild before building its own. */
-const REBUILD_WAIT_MS = 2_000;
-const REBUILD_POLL_MS = 20;
 
-/** How a caller takes a union being rebuilt elsewhere. */
-export interface SightReadOptions {
-  /**
-   * Wait for the rebuild rather than take the old copy (the live map's socket, which cuts every
-   * push to the sight it reads: an old union there would show cells a mate's leaving just hid).
-   */
-  waitForRebuild?: boolean;
-}
 
+/** Local waiters share work. Foreign-process lock contenders fail closed without polling. */
+const allianceBuilds = new Map<string, Promise<CachedHalf>>();
 /**
- * The alliance union, cached for {@link ALLIANCE_SIGHT_CACHE_TTL_SECONDS}, or
- * only until the first member's Flinger upgrade runs out, when sooner (but at
- * least {@link ALLIANCE_SIGHT_MIN_TTL_SECONDS}). A rebuild that overlapped a
- * drop (its mark was dropped while it read) is kept for the short
- * {@link SIGHT_CACHE_TTL_SECONDS} only, as before the long life, and never
- * over a newer rebuild's copy.
- *
- * One process rebuilds at a time (a Redis SET NX lock); while it does, the
- * others serve the old copy ({@link allianceSightOldKey}), or wait for the
- * rebuild when they have none (or `waitForRebuild`), and rebuild themselves
- * only if it never comes.
+ * Reads the union or shares one local rebuild, including its cancellation retries.
+ * A foreign lock gets one cache re-read, then own sight only if still missing;
+ * no polling or competing load. A crashed holder's lock expires after 10 seconds.
  */
-const cachedAllianceSight = async (allianceId: number, worldid: string, options: SightReadOptions = {}): Promise<CachedHalf> => {
+const cachedAllianceSight = async (allianceId: number, worldid: string): Promise<CachedHalf> => {
   const key = allianceSightKey(allianceId);
   const cached = await readCached(key);
   if (cached) return cached;
+  const pending = allianceBuilds.get(key);
+  if (pending) return pending;
+  const build = rebuildAllianceSight(allianceId, worldid);
+  allianceBuilds.set(key, build);
+  try { return await build; }
+  finally { if (allianceBuilds.get(key) === build) allianceBuilds.delete(key); }
+};
 
-  const lockKey = allianceSightLockKey(allianceId);
-  const token = `${process.pid}:${Date.now()}:${Math.random()}`;
-  const locked = (await redis.set(lockKey, token, "EX", String(REBUILD_LOCK_TTL_SECONDS), "NX")) !== null;
-  if (!locked) {
-    if (!options.waitForRebuild) {
-      const old = await readCached(allianceSightOldKey(allianceId));
-      if (old) return old;
-    }
-    for (let waited = 0; waited < REBUILD_WAIT_MS; waited += REBUILD_POLL_MS) {
-      await Bun.sleep(REBUILD_POLL_MS);
-      const built = await readCached(key);
-      if (built) return built;
-    }
+/**
+ * Re-reads membership and yards after cancellation, at most three times in total.
+ * All local waiters share these attempts. Repeated cancellation fails closed.
+ */
+const rebuildAllianceSight = async (allianceId: number, worldid: string): Promise<CachedHalf> => {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const cached = await readCached(allianceSightKey(allianceId));
+    if (cached) return cached;
+    const half = await tryRebuildAllianceSight(allianceId, worldid);
+    if (half) return half;
   }
+  return EMPTY_HALF;
+};
 
+/** One token-owned load; undefined means invalidation or lock expiry cancelled it. */
+const tryRebuildAllianceSight = async (allianceId: number, worldid: string): Promise<CachedHalf | undefined> => {
+  const key = allianceSightKey(allianceId);
+  const lock = allianceSightLockKey(allianceId);
+  const mark = allianceSightBuildKey(allianceId);
+  const token = crypto.randomUUID();
+  // Acquisition and the cancellation mark must be atomic with invalidation.
+  const acquired = await redis.send("EVAL", [`-- bymr:sight-acquire
+    if redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[2], 'NX') then
+      redis.call('SET', KEYS[2], ARGV[1], 'EX', ARGV[3]); return 1
+    end
+    return 0`, "2", lock, mark, token, String(REBUILD_LOCK_TTL_SECONDS), String(BUILD_MARK_TTL_SECONDS)]);
+  if (!Number(acquired)) return (await readCached(key)) ?? EMPTY_HALF;
   try {
-    const buildKey = allianceSightBuildKey(allianceId);
-    const mark = `${process.pid}:${Date.now()}:${Math.random()}`;
-    await redis.set(buildKey, mark, "EX", BUILD_MARK_TTL_SECONDS);
     const { half, nextChangeIn } = await loadAllianceSight(allianceId, worldid);
-    const overlapped = (await redis.get(buildKey)) !== mark;
-
-    const text = JSON.stringify(half);
-    if (overlapped) {
-      // Read across a drop: short, and only where no newer rebuild has written already.
-      await redis.set(key, text, "EX", String(SIGHT_CACHE_TTL_SECONDS), "NX");
-    } else {
-      const life = Math.min(ALLIANCE_SIGHT_CACHE_TTL_SECONDS, nextChangeIn ?? ALLIANCE_SIGHT_CACHE_TTL_SECONDS);
-      await redis.setex(key, Math.max(ALLIANCE_SIGHT_MIN_TTL_SECONDS, Math.ceil(life)), text);
-      await redis.setex(allianceSightOldKey(allianceId), ALLIANCE_SIGHT_OLD_TTL_SECONDS, text);
-    }
-    return half;
+    const life = Math.max(ALLIANCE_SIGHT_MIN_TTL_SECONDS,
+      Math.ceil(Math.min(ALLIANCE_SIGHT_CACHE_TTL_SECONDS, nextChangeIn ?? ALLIANCE_SIGHT_CACHE_TTL_SECONDS)));
+    const published = await redis.send("EVAL", [`-- bymr:sight-publish
+      if redis.call('GET', KEYS[1]) ~= ARGV[1] or redis.call('GET', KEYS[2]) ~= ARGV[1] then return 0 end
+      redis.call('SET', KEYS[3], ARGV[2], 'EX', ARGV[3]); return 1`,
+      "3", lock, mark, key, token, JSON.stringify(half), String(life)]);
+    // An invalidation during the read cancels both publication and this response.
+    return Number(published) ? half : undefined;
   } finally {
-    // Released only if still ours (it may have run out and been taken; a drop also frees it).
-    if (locked && (await redis.get(lockKey)) === token) await redis.del(lockKey);
+    await redis.send("EVAL", [`-- bymr:sight-release
+      if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) end
+      return 0`, "1", lock, token]);
   }
 };
 
@@ -333,7 +317,7 @@ const cachedAllianceSight = async (allianceId: number, worldid: string, options:
  * @param user - The player. `user.save` is populated here if it is not
  *   already (`user.alliance_id` is a plain column, always loaded).
  */
-export const getPlayerSight = async (user: User, options: SightReadOptions = {}): Promise<PlayerSight> => {
+export const getPlayerSight = async (user: User): Promise<PlayerSight> => {
   await postgres.em.populate(user, ["save"], {
     fields: ["save.basesaveid", ...SIGHT_SAVE_FIELDS.map((field) => `save.${field}` as const)],
   });
@@ -343,7 +327,7 @@ export const getPlayerSight = async (user: User, options: SightReadOptions = {})
 
   const own = await cachedOwnSight(user);
   const ally = user.alliance_id
-    ? await cachedAllianceSight(user.alliance_id, save.worldid, options)
+    ? await cachedAllianceSight(user.alliance_id, save.worldid)
     : EMPTY_HALF;
 
   // Conquest's full Teratorn (+1 attack reach) widens every circle by the
@@ -389,9 +373,7 @@ export const invalidatePlayerSight = (userid: number): Promise<number> => {
  */
 export const invalidateAllianceSight = (allianceId: number): Promise<number> => {
   markSightAlliances([allianceId]);
-  // The old copy stays (served while the next rebuild runs); a running rebuild's lock goes, so the
-  // next reader rebuilds from the new membership at once instead of waiting for the old one.
-  return redis.del(allianceSightKey(allianceId), allianceSightBuildKey(allianceId), allianceSightLockKey(allianceId));
+  return redis.del(...allianceSightInvalidationKeys(allianceId));
 };
 
 /** A player's alliance, read fresh for a caller holding only their id. */

@@ -63,7 +63,7 @@ export const playerKeyPatterns = (userid: number): string[] => [
 export const attackLogCachePattern = (userid: number): string => `attackLogs:${userid}:*`;
 
 /** An alliance's fog of war sight cache. */
-export const allianceSightKey = (allianceId: number): string => `sight:ally:${allianceId}`;
+export { allianceSightKey } from "../maproom/sight/sightCacheKeys.js";
 
 /** Every world chat room's last lines (`chat/chatHistory.ts`): JSON entries with `userId`. */
 export const CHAT_HISTORY_PATTERN = "history:*";

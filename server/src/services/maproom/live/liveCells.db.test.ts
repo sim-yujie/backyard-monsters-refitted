@@ -76,7 +76,7 @@ describe.skipIf(!dbName)("live map pushes equal getarea, per viewer (stage 2)", 
       for (let cx = x; cx <= x + 10; cx++) for (let cy = y; cy <= y + 10; cy++) coords.push([cx, cy]);
       const pub = await buildPublicCells(world, coords);
       const own = new Map((await buildOwnerCells(viewer, world, coords)).map(([cx, cy, cell]) => [`${cx},${cy}`, cell]));
-      const sight = await getPlayerSight(user, { waitForRebuild: true });
+      const sight = await getPlayerSight(user);
       const mask = zoneMask(sight, zoneId(x, y), mr2HexShape());
 
       for (const [cx, cy, payload] of pub.cells) {

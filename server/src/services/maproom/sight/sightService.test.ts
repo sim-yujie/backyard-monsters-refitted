@@ -44,7 +44,6 @@ mock.module("../../../server.js", () => ({ postgres: { em }, redis }));
 const {
   ALLIANCE_SIGHT_CACHE_TTL_SECONDS,
   ALLIANCE_SIGHT_MIN_TTL_SECONDS,
-  ALLIANCE_SIGHT_OLD_TTL_SECONDS,
   SIGHT_CACHE_TTL_SECONDS,
   allianceSightBuildKey,
   allianceSightKey,
@@ -552,21 +551,24 @@ describe("the alliance union's long life (map-lag fix, 25 Nov 2026)", () => {
     expect(ttl).toBeLessThanOrEqual(121);
   });
 
-  test("a rebuild that overlapped a drop is kept for the short TTL only", async () => {
+  test("three cancelled attempts return own sight only", async () => {
     allianceOf(mainSaveRow(2, { baseid: "home-2" }));
     const find = em.find;
-    // A mate takes an outpost while the union is being read.
+    let loads = 0;
+    // A mate takes an outpost during every attempt.
     em.find = async (entity: unknown, where: Row) => {
-      if (entity === User) await invalidateAllianceSight(9);
+      if (entity === User) { loads++; await invalidateAllianceSight(9); }
       return find(entity, where);
     };
     try {
-      await getPlayerSight(user(1, { alliance_id: 9 }));
+      const result = await getPlayerSight(user(1, { alliance_id: 9 }));
+      expect(result.sources.filter((source) => source.kind === "ally")).toEqual([]);
+      expect(loads).toBe(3);
     } finally {
       em.find = find;
     }
 
-    expect(await redis.ttl(allianceSightKey(9))).toBe(SIGHT_CACHE_TTL_SECONDS);
+    expect(await redis.get(allianceSightKey(9))).toBeNull();
   });
 
   test("invalidateAllianceSight drops a running rebuild's mark with the union", async () => {
@@ -601,11 +603,11 @@ describe("the alliance union's rebuild lock (live map stage 2, 26 Nov 2026)", ()
     };
   };
 
-  test("readers that find the union gone while one rebuilds it serve the old copy; one rebuild runs", async () => {
+  test("invalidation removes revoked old sight; concurrent readers share one rebuild", async () => {
     alliance();
     await getPlayerSight(user(1, { alliance_id: 9 }));
-    expect(await redis.ttl(allianceSightOldKey(9))).toBe(ALLIANCE_SIGHT_OLD_TTL_SECONDS);
-    // A mate's yard moves: the union is dropped, the old copy stays.
+    await redis.setex(allianceSightOldKey(9), 600, strings.get(allianceSightKey(9))!);
+    // A mate's yard moves: invalidation must revoke both copies.
     tables.set(Save, [mainSaveRow(2, { baseid: "home-2", homebase: ["150", "150"] })]);
     await invalidateAllianceSight(9);
     findCalls = [];
@@ -616,15 +618,44 @@ describe("the alliance union's rebuild lock (live map stage 2, 26 Nov 2026)", ()
         Array.from({ length: 5 }, (_, i) => getPlayerSight(user(10 + i, { alliance_id: 9 }))),
       );
       expect(rebuilds()).toBe(1);
-      // Four got the old union (yard still at 102), and nobody waited for the new one.
+      // Every local waiter receives the new union; nobody sees the revoked yard.
       const old = readers.filter((sight) => sight.revealed.some((cell) => cell.x === 102 && cell.y === 102));
-      expect(old.length).toBe(4);
+      expect(old.length).toBe(0);
+      for (const sight of readers) expect(sight.revealed).toContainEqual({ x: 150, y: 150 });
     } finally {
       restore();
     }
     // The new union is in place, and the lock is gone.
     expect(JSON.parse(strings.get(allianceSightKey(9))!).revealed).toContainEqual({ x: 150, y: 150 });
     expect(await redis.get(allianceSightLockKey(9))).toBeNull();
+  });
+
+  test("a cancelled build retries fresh state for all waiters with exactly two loads", async () => {
+    alliance();
+    const find = em.find;
+    let loads = 0;
+    em.find = async (entity: unknown, where: Row) => {
+      const rows = await find(entity, where);
+      if (entity === Save && where.type === BaseType.MAIN) {
+        loads++;
+        if (loads === 1) {
+          await Bun.sleep(30);
+          tables.set(Save, [mainSaveRow(2, { baseid: "home-2", homebase: ["150", "150"] })]);
+          await invalidateAllianceSight(9);
+        }
+      }
+      return rows;
+    };
+    try {
+      const readers = await Promise.all(Array.from({ length: 8 }, (_, i) =>
+        getPlayerSight(user(10 + i, { alliance_id: 9 }))));
+      expect(loads).toBe(2);
+      expect(rebuilds()).toBe(2);
+      for (const sight of readers) {
+        expect(sight.revealed).toContainEqual({ x: 150, y: 150 });
+        expect(sight.revealed).not.toContainEqual({ x: 102, y: 102 });
+      }
+    } finally { em.find = find; }
   });
 
   test("with no old copy, the other readers wait for the one rebuild instead of running their own", async () => {
@@ -639,7 +670,7 @@ describe("the alliance union's rebuild lock (live map stage 2, 26 Nov 2026)", ()
     }
   });
 
-  test("waitForRebuild (the live socket) never takes the old copy", async () => {
+  test("a later local reader never takes the old copy", async () => {
     alliance();
     await getPlayerSight(user(1, { alliance_id: 9 }));
     tables.set(Save, [mainSaveRow(2, { baseid: "home-2", homebase: ["150", "150"] })]);
@@ -648,7 +679,7 @@ describe("the alliance union's rebuild lock (live map stage 2, 26 Nov 2026)", ()
     try {
       const [first, waiting] = await Promise.all([
         getPlayerSight(user(10, { alliance_id: 9 })),
-        Bun.sleep(5).then(() => getPlayerSight(user(11, { alliance_id: 9 }), { waitForRebuild: true })),
+        Bun.sleep(5).then(() => getPlayerSight(user(11, { alliance_id: 9 }))),
       ]);
       expect(first.revealed).toContainEqual({ x: 150, y: 150 });
       expect(waiting.revealed).toContainEqual({ x: 150, y: 150 });
@@ -662,8 +693,9 @@ describe("the alliance union's rebuild lock (live map stage 2, 26 Nov 2026)", ()
     alliance();
     await redis.set(allianceSightLockKey(9), "someone else", "EX", 10);
     const sight = await getPlayerSight(user(1, { alliance_id: 9 }));
-    // No old copy: waited for a rebuild that never came, then built it itself.
-    expect(sight.revealed).toContainEqual({ x: 102, y: 102 });
+    // A foreign lock never permits a competing rebuild; return only own sight.
+    expect(sight.sources.filter((source) => source.kind === "ally")).toEqual([]);
+    expect(rebuilds()).toBe(0);
     // Somebody else's lock is not released by this reader.
     expect(await redis.get(allianceSightLockKey(9))).toBe("someone else");
   });
@@ -682,9 +714,26 @@ describe("the alliance union's rebuild lock (live map stage 2, 26 Nov 2026)", ()
     expect(await redis.ttl(allianceSightKey(9))).toBe(ALLIANCE_SIGHT_MIN_TTL_SECONDS);
   });
 
-  test("a drop frees a running rebuild's lock, so the next reader rebuilds from the new members", async () => {
+  test("a drop preserves mutual exclusion while cancelling publication", async () => {
     await redis.set(allianceSightLockKey(9), "a rebuild", "EX", 10);
     await invalidateAllianceSight(9);
-    expect(await redis.get(allianceSightLockKey(9))).toBeNull();
+    expect(await redis.get(allianceSightLockKey(9))).toBe("a rebuild");
   });
+});
+
+
+test("a cancelled or expired builder cannot publish or release a replacement lock", async () => {
+  tables.set(User, [{ userid: 2, alliance_id: 9 }]);
+  tables.set(Save, [mainSaveRow(2, { baseid: "home-2" })]);
+  const find = em.find;
+  em.find = async (entity: unknown, where: Row) => {
+    if (entity === User) await redis.set(allianceSightLockKey(9), "replacement", "EX", 10);
+    return find(entity, where);
+  };
+  try {
+    const result = await getPlayerSight(user(1, { alliance_id: 9 }));
+    expect(result.sources.filter((source) => source.kind === "ally")).toEqual([]);
+    expect(await redis.get(allianceSightKey(9))).toBeNull();
+    expect(await redis.get(allianceSightLockKey(9))).toBe("replacement");
+  } finally { em.find = find; }
 });

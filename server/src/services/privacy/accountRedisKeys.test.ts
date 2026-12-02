@@ -28,7 +28,7 @@ const OWNERS: [file: string, template: string][] = [
   ["chat/chatChannels.ts", "`chat-token:${userId}`"],
   ["chat/chatChannels.ts", "`chat-ignore:${userId}`"],
   ["services/maproom/sight/sightService.ts", "`sight:${userid}`"],
-  ["services/maproom/sight/sightService.ts", "`sight:ally:${allianceId}`"],
+  ["services/maproom/sight/sightCacheKeys.ts", "`sight:ally:${id}`"],
   ["services/user/online.ts", "`last-action:${userid}`"],
   ["services/user/online.ts", "`presence-challenge:${userid}`"],
   ["services/user/online.ts", "`last-seen:${BaseType.MAIN}:${userid}`"],

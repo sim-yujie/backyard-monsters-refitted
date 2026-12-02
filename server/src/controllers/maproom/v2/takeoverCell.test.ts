@@ -119,9 +119,9 @@ mock.module("../../../server.js", () => ({
       store.set(key, value);
       return "OK";
     },
-    del: async (key: string) => {
-      delCalls.push(key);
-      return store.delete(key) ? 1 : 0;
+    del: async (...keys: string[]) => {
+      delCalls.push(...keys);
+      return keys.filter((key) => store.delete(key)).length;
     },
   },
 }));
@@ -453,11 +453,24 @@ describe("takeoverCell achievements (#204)", () => {
  * issue #329, #330 WP1's named gaps; a wild camp has no previous owner).
  */
 describe("sight cache invalidation (#329, #330 WP1)", () => {
+  test("one takeover revokes both owners' current, old and in-flight alliance sight", async () => {
+    allianceOf.set(OWNER, 99);
+    expect((await run({ baseid: OUTPOST }, 42)).ok).toBe(true);
+    for (const id of [42, 99]) {
+      for (const suffix of ["", ":old", ":build"]) expect(delCalls).toContain(`sight:ally:${id}${suffix}`);
+      expect(delCalls).not.toContain(`sight:ally:${id}:lock`);
+    }
+    for (const id of [TAKER, OWNER]) expect(delCalls).toContain(`sight:${id}`);
+  });
+
   test("the taker's own cache drops; their alliance's too, if they have one", async () => {
     expect((await run({ baseid: OUTPOST }, 42)).ok).toBe(true);
 
     expect(delCalls).toContain(`sight:${TAKER}`);
     expect(delCalls).toContain("sight:ally:42");
+    expect(delCalls).toContain("sight:ally:42:old");
+    expect(delCalls).toContain("sight:ally:42:build");
+    expect(delCalls).not.toContain("sight:ally:42:lock");
   });
 
   test("a taker with no alliance drops only their own cache", async () => {
@@ -474,6 +487,8 @@ describe("sight cache invalidation (#329, #330 WP1)", () => {
 
     expect(delCalls).toContain(`sight:${OWNER}`);
     expect(delCalls).toContain("sight:ally:99");
+    expect(delCalls).toContain("sight:ally:99:old");
+    expect(delCalls).toContain("sight:ally:99:build");
   });
 
   test("taking an unowned wild camp drops only the taker's cache", async () => {
