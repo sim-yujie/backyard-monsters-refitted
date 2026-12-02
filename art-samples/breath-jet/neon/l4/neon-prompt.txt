@@ -1,0 +1,21 @@
+Do NOT run any shell or terminal commands. Answer in Markdown only; do not edit or create any files. Open the pictures named below with your file viewing tool.
+
+You are the art director for effects in Backyard Monsters Revamped (an isometric browser game, PixiJS). Advice only; I make the changes.
+
+The owner picked "take a, Cinder-Wedge" for Korath's Breath of Fire: a painted cone of molten fire from Korath's mouth to a flyer. It must stay take a's look. Levels 5 and 6 must NOT change at all. Only level 4 may get a small change inside take a's own look.
+
+Problem (owner's note): at level 4, at the real reach (about 130-170 world px from mouth to flyer, flyer up in the air above/beside him), take a reads as a thin rope: the wedge shape (narrow at the mouth, widening to the flyer) is lost.
+
+Pictures (in this folder, neon-l4/):
+- l4-modern-strip.png: Modern look, level 4, every video frame from just before one breath (frames 0-11, ~37 ms apart, game at 200% zoom).
+- l4-classic-strip.png: Classic look (dusty Flash colours), level 4, same.
+- l4-modern-fade.png: a level 4 frame in the fade: the thinnest it gets.
+- l6-modern-reference.png: level 6 Modern for reference (frames 4-12 show the jet): that is the look the owner liked.
+
+How the jet is drawn now (web/src/game/attack/breath/breathJet.ts, function jetPieces):
+- The cone painting is stretched along its length to the span and scaled across to a far-end width "far": level 4 = 32 world px, level 5 = 46, level 6 = 62. Level 4 uses its own smaller painting "cone4" (two flicker frames); 5 and 6 use "cone6".
+- Spans under 65 px count as short: far x0.7. The painting is never squashed lengthwise more than 1.6x (a shorter crop of its wide front is used instead).
+- Timing: the front grows to the flyer by 120 ms, width grows from 65% to 100% by 130 ms, holds to 300 ms, then over 300-400 ms fades out and thins to 40% width.
+- Mouth flare 22 px x0.9 at L4; burst at the flyer 30 px x0.85 at L4; 1 ember at L4; no smoke at L4.
+
+My question: does a small change inside take a's look fix the rope at level 4? For example a minimum far width at long or steep spans (e.g. far grows with span, capped), less thinning in the fade at L4, a bigger burst, or using the cone6 painting at L4 with a lower width. Give ONE concrete recommendation with exact numbers I can code (and which of the parameters above change, at level 4 only), and say what to look for in the before/after film. If you think no change is needed, say so and why.

@@ -1,0 +1,11 @@
+Direction "FURNACE LANCE": a razor-barbed, pressurised spear of white-hot forge fire rips straight out of Korath's jagged grin, impales the flyer with a clawed flame burst, and snaps shut like a cut blowtorch.
+
+Top half, the JET BODY in three flicker frames (the game crops and scrolls these along the jet, so each must look good cut anywhere along its length):
+1. Band 1 (top): a fierce horizontal FLAME LANCE flowing RIGHT along the whole band: a braided white-hot jagged core rib about 40-55 px tall with aggressive backward-swept thorn barbs and torn silver-grey flame filaments shearing off its top and bottom edges (the whole stream about 110 px tall with the barbs), black rips inside the white; both ends taper into frayed needles. Its thickness wavers along its length, never an even tube.
+2. Band 2: a flicker variation of band 1: same length and height, shifted wave crests, a split double-rib tear near the middle, reversed barb rhythm.
+3. Band 3: a third flicker variation: tight knotted white-hot pinches flaring into jagged claw-like trailing streaks.
+
+Bottom row:
+4. Cell 1, the MOUTH FLARE (bellows collar): a violent flame-cone blast from a tight glowing throat at the LEFT side of the cell (about 18% in), flaring RIGHT to about 88% of the cell width and about 50% of the cell tall: a searing white core at the throat ripping outward into 6-7 razor-sharp forward-pointing flame fangs and torn silver-grey shreds.
+5. Cell 2, the SPEARHEAD (tip of the jet): lying horizontally and pointing RIGHT, from about 15% to 90% of the cell width, about 45% tall: thick jagged flame shoulders on the left with black tears inside, tapering into a vicious whip-sharp white needle apex on the right with two swept-back side-licks.
+6. Cell 3, the IMPACT BURST on the flyer: about 72% of the cell, slightly toward the right: an explosive jagged flame shatter, a blinding torn star-cavity centre throwing sharp uneven flame claws and needle shards outward and to the right; no round ring, no soft halo.

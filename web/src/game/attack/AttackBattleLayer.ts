@@ -3,6 +3,8 @@ import type {
 import { creepSkin } from "./monsterSkins";
 import { FrostAreaFx, auraEllipse } from "./frostAuraFx";
 import { FrostBakeFx, type FrostBakeHost, KRAMPUS_ABILITY_SET, KRAMPUS_AURA_SET } from "./frostBake/frostBakeFx";
+import { BreathJetFx } from "./breath/breathJet";
+import { breathFrame, holdsBreathPose } from "./breath/breathPose";
 import { KORATH_ID, KRAMPUS_ID, QUAKE_STRIKE_FRAME, championPower, krampusAuraRadius } from "@/game/combat/rules/champions";
 import {
   ColorMatrixFilter,
@@ -49,6 +51,7 @@ import { BAR_OFFSET, BAR_WIDTH, BuildingBars } from "./buildingBars";
 import {
   BUILDING_NUMBER_LIFT,
   CreepFx,
+  BREATH_JET_LOOK,
   FLYER_SHOT_LOOKS,
   HURT_TICKS,
   PROJECTILE_TICKS,
@@ -332,6 +335,11 @@ export interface CreepPose {
    * quake. Absent when he is not quaking.
    */
   readonly quakeAge?: number;
+  /**
+   * An attack frame (0-based) to hold instead of playing the swing: Korath breathing fire at a flyer, arms down
+   * (`breath/breathPose.ts`). Absent plays the attack cycle as before.
+   */
+  readonly attackFrame?: number;
 }
 
 export interface LayoutOptions {
@@ -461,8 +469,10 @@ export const layoutCreep = (
   const ground = groundWorld(creep.ix, creep.iy, origin);
   const column = sheetColumn(sheet, pose.heading);
   const animation = animationFor(creep, pose.moving);
-  const row =
-    animation === "attack"
+  const held = animation === "attack" && pose.attackFrame !== undefined ? sheet.animations.attack : undefined;
+  const row = held
+    ? held.first + Math.min(Math.max(0, Math.floor(pose.attackFrame ?? 0)), held.count - 1)
+    : animation === "attack"
       ? attackRow(sheet, pose.swingAge, pose.age, pose.swing)
       : frameRow(sheet, animation, animation === "stomp" ? (pose.quakeAge ?? pose.age) : pose.age);
   const anchor = anchorOffset(sheet);
@@ -814,6 +824,8 @@ interface CreepView {
   swingGap: number;
   /** The tick Korath was first seen quaking, the stomp's clock; -Infinity while he is not. */
   quakeTick: number;
+  /** The tick of Korath's last Breath of Fire, the breath pose's clock (`breath/breathPose.ts`); -Infinity before. */
+  breathTick: number;
   lungeX: number;
   lungeY: number;
   /** The tick the creep was last hurt, for the red tint (#68). */
@@ -1000,6 +1012,12 @@ export class AttackBattleLayer {
   private readonly bars = new Container();
 
   private readonly views = new Map<number, CreepView>();
+  /**
+   * This frame's engine snapshots by id, filled before any is placed. A creep placed early in the list reads
+   * another's state here, not off its view: a creep new this frame (a champion just out of its cage) has no
+   * view yet when one before it in the list is placed.
+   */
+  private readonly frameCreeps = new Map<number, CreepSnapshot>();
   private readonly pool: CreepView[] = [];
   /** Creeps walking off the field: out of `views`, not yet back in `pool`. */
   private readonly leavers = new Map<number, Leaver>();
@@ -1105,6 +1123,8 @@ export class AttackBattleLayer {
   private readonly fx: CreepFx;
   /** Krampus's Ice Shards and Blizzard Stomp, neon's design ({@link FrostBakeFx}). */
   private frostBake: FrostBakeFx | null = null;
+  /** Korath's painted Breath of Fire, the Cinder-Wedge jet (`breath/breathJet.ts`). */
+  private breathJet: BreathJetFx | null = null;
   /** Fink's and Bandito's painted Lab effects behind `?labfx=` (pilot); null draws the rings. */
   private readonly labFx: LabFx | null;
   private readonly yardBuildings: readonly YardBuilding[];
@@ -1331,6 +1351,26 @@ export class AttackBattleLayer {
       low: this.effectsLow || this.juice === "reduced",
     };
     this.frostBake = new FrostBakeFx(KRAMPUS_ABILITY_SET, frostHost);
+    this.breathJet = new BreathJetFx({
+      air: () => this.airLayer(),
+      caster: (id) => {
+        const view = this.views.get(id);
+        if (!view?.snapshot) return null;
+        // The drawn cell (`sheet:column:row`) says which way he faces and which attack frame shows.
+        const parts = view.cellKey.split(":");
+        const column = Number(parts[1] ?? 0);
+        const row = Number(parts[2] ?? -1);
+        const attack = view.sheet?.animations.attack;
+        const frame = attack && row >= attack.first && row < attack.first + attack.count ? row - attack.first : -1;
+        return { feet: { x: view.lastX, y: view.lastY }, column, frame, level: view.snapshot.level, body: view.body };
+      },
+      target: (id) => {
+        const view = this.views.get(id);
+        return view ? { x: view.lastX, y: view.lastY - aimLift(view.snapshot ?? undefined) } : null;
+      },
+      classic: this.classic,
+      low: this.effectsLow || this.juice === "reduced",
+    });
     this.frostAura = new FrostBakeFx(KRAMPUS_AURA_SET, frostHost);
 
     // The building side (issues #64, #66, #67). The towers draw into the same
@@ -1526,6 +1566,7 @@ export class AttackBattleLayer {
       }
       this.frostBake.update(shown);
     }
+    this.breathJet?.update(shown);
     this.frostAura?.update(shown);
     this.drawTaunts(marks?.taunted ?? [], shown);
     this.drawTowerMarks(marks?.stunned ?? [], marks?.marked ?? [], shown);
@@ -1605,6 +1646,7 @@ export class AttackBattleLayer {
     this.felled.clear();
     this.ledger.clear();
     this.flyerShots.length = 0;
+    this.breathJet?.clear();
     this.heldBuildingHp.clear();
     this.lastJump.clear();
     this.towerFx.standDown();
@@ -1681,6 +1723,7 @@ export class AttackBattleLayer {
     this.died.clear();
     this.ledger.clear();
     this.flyerShots.length = 0;
+    this.breathJet?.clear();
     this.heldBuildingHp.clear();
     this.lastJump.clear();
     this.fx.dropProjectiles();
@@ -1912,6 +1955,7 @@ export class AttackBattleLayer {
     this.scorches.length = 0;
     this.blastFx.destroy();
     this.frostBake?.destroy();
+    this.breathJet?.destroy();
     this.frostAura?.destroy();
     this.raiseFx.destroy();
     for (const filter of this.zombieFilters.values()) filter.destroy();
@@ -1919,6 +1963,7 @@ export class AttackBattleLayer {
     this.risen.clear();
     this.ledger.clear();
     this.flyerShots.length = 0;
+    this.breathJet?.clear();
     this.heldBuildingHp.clear();
     this.lastJump.clear();
     this.fx.destroy();
@@ -1990,6 +2035,8 @@ export class AttackBattleLayer {
     for (const champion of roster.champions) {
       const sheet = spriteFor(`G${champion.t}`, champion.l);
       if (sheet) this.textures.preload(sheet);
+      // Korath's Breath of Fire jet, so his first breath is painted.
+      if (`G${champion.t}` === KORATH_ID) this.breathJet?.preload();
     }
     // And the defence's, so a bunker's monsters and the caged champions come
     // out drawn rather than as markers while their sheets arrive (#195, #310).
@@ -2011,6 +2058,7 @@ export class AttackBattleLayer {
     for (const caged of defence.defenderChampions) {
       const sheet = spriteFor(`G${caged.t}`, caged.l);
       if (sheet) this.textures.preload(sheet);
+      if (`G${caged.t}` === KORATH_ID) this.breathJet?.preload();
     }
   }
 
@@ -2067,6 +2115,8 @@ export class AttackBattleLayer {
   /** Places every creep the engine has; returns their ids. */
   private syncCreeps(creeps: readonly CreepSnapshot[], tick: number): Set<number> {
     const seen = new Set<number>();
+    this.frameCreeps.clear();
+    for (const creep of creeps) this.frameCreeps.set(creep.id, creep);
     for (const creep of creeps) {
       // An ended battle still lists the attackers it froze; theirs walk off.
       if (this.departed.has(creep.id)) continue;
@@ -2489,6 +2539,8 @@ export class AttackBattleLayer {
     view.id = creep.id;
     view.monsterId = creep.monsterId;
     view.sheet = spriteFor(creep.monsterId, creep.level, creepSkin(this.session.skins, creep.monsterId, creep.friendly, creep.frost)) ?? null;
+    // Any other Korath (a replay's, a script's): his jet's atlas from when he first shows.
+    if (creep.monsterId === KORATH_ID) this.breathJet?.preload();
     view.lastX = ground.x;
     view.lastY = ground.y;
     view.lastTick = tick;
@@ -2507,6 +2559,7 @@ export class AttackBattleLayer {
     view.swingTick = Number.NEGATIVE_INFINITY;
     view.swingGap = expectedSwingGap(creep.monsterId, creep.level, creep.champion);
     view.quakeTick = Number.NEGATIVE_INFINITY;
+    view.breathTick = Number.NEGATIVE_INFINITY;
     view.lungeX = 0;
     view.lungeY = 0;
     view.hurtTick = Number.NEGATIVE_INFINITY;
@@ -2567,6 +2620,7 @@ export class AttackBattleLayer {
       swingTick: Number.NEGATIVE_INFINITY,
       swingGap: 60,
       quakeTick: Number.NEGATIVE_INFINITY,
+      breathTick: Number.NEGATIVE_INFINITY,
       lungeX: 0,
       lungeY: 0,
       hurtTick: Number.NEGATIVE_INFINITY,
@@ -2706,6 +2760,12 @@ export class AttackBattleLayer {
       swingAge: tick - view.swingTick,
       ...(swing ? { swing } : {}),
       ...(creep.quaking ? { quakeAge: tick - view.quakeTick } : {}),
+      // Korath breathing at a flyer keeps his arms down (owner, 1 Dec 2026): no punch frames.
+      // The flyer's state from this frame's list: one that left its cage this very frame has no view yet, and
+      // reading its view there drew one punch frame, arms raised, on his first breath (jet-final, 1 Dec 2026).
+      ...(holdsBreathPose(creep, this.creepNow(creep.targetCreep), tick - view.breathTick)
+        ? { attackFrame: breathFrame(this.classic ? "classic" : "modern", tick - view.breathTick) }
+        : {}),
     };
     const body = view.body;
 
@@ -2798,6 +2858,12 @@ export class AttackBattleLayer {
     const barY = Math.round(top - bar.gap);
     view.barBack.position.set(barX, barY);
     view.barFront.position.set(barX, barY);
+  }
+
+  /** Creep `id` as this frame's engine list has it, else as its view last saw it; null for none (-1). */
+  private creepNow(id: number): CreepSnapshot | null {
+    if (id < 0) return null;
+    return this.frameCreeps.get(id) ?? this.views.get(id)?.snapshot ?? null;
   }
 
   /**
@@ -3044,7 +3110,17 @@ export class AttackBattleLayer {
     view: CreepView,
     target: Point,
   ): void {
-    const look = FLYER_SHOT_LOOKS[kind];
+    // Korath's painted jet, unless its art failed to load (then the placeholder ball's timing).
+    const look =
+      kind === "breathOfFire" && this.breathJet && !this.breathJet.failed ? BREATH_JET_LOOK : FLYER_SHOT_LOOKS[kind];
+    // Korath turns to face the flyer he breathes at (drawing only: the engine has no facing). He stands to swing,
+    // so `place` keeps this heading until he walks again.
+    if (view.monsterId === KORATH_ID) {
+      if (kind === "breathOfFire") view.breathTick = event.tick;
+      const other = this.views.get(event.creepTargetId);
+      const facing = other ? headingBetween({ x: view.lastX, y: view.lastY }, { x: other.lastX, y: other.lastY }) : null;
+      if (facing !== null) view.heading = facing;
+    }
     if (event.amount > 0) {
       const key = this.nextFlyerShotKey;
       this.nextFlyerShotKey -= 1;
@@ -3079,6 +3155,11 @@ export class AttackBattleLayer {
    * while its art is not in, CreepFx draws `cue.look.placeholder`.
    */
   private paintFlyerShot(cue: FlyerShotCue): void {
+    if (cue.kind === "breathOfFire" && this.breathJet?.ready) {
+      // The painted jet, rooted at his mouth and following his drawn frame (`breath/breathJet.ts`).
+      this.breathJet.breathe(cue.tick, cue.casterId, cue.targetId, cue.level, cue.to);
+      return;
+    }
     if (cue.kind === "iceShards" && this.frostBake?.ready) {
       // neon's Ice Shards once its atlas is in, landing `lands` after the swing, as the hold does,
       // thrown from his drawn head and shaped by the gap from it.

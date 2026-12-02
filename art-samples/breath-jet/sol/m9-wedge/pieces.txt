@@ -1,0 +1,7 @@
+Direction "CINDER-WEDGE DRAGON BLAST": a single brutal, sculptural wedge of roaring crimson-gold dragon-fire and baked black smoke slams into the flyer like a molten battering ram. Palette: sun-white #FFFBE0, saffron #FFB30F, scarlet-orange #F24405, ruby #9E0F0F, pitch soot #221818 and #4E3935.
+
+LAYOUT (the game cuts the sheet by these areas):
+- TOP PART (y 0 to 580): a 2 x 2 grid of four wide cells (each about 760 x 280), one fire WEDGE in each, lying horizontal, narrow blazing throat at the LEFT (about 50 px tall) widening to the RIGHT (about 200-240 px tall at the right end), filling about 90% of the cell width:
+  Top-left and top-right: two flicker frames of a MEDIUM wedge (the weaker level): orange-crimson rolling flame body, a modest yellow throat, dark soot curls along its rim, about 200 px tall at the right end.
+  Bottom-left and bottom-right: two flicker frames of a MASSIVE wedge (the strongest level): a ferocious flared dragon-breath wedge with a blazing white-yellow core running down 60% of its length, thick churning crimson crests, heavy black smoke curls and glowing embers in it, about 250 px tall at the right end.
+- BOTTOM ROW (y 600 to 1024): 5 cells (each about 300 x 420), one piece centred in each: [1] a thick fiery MOUTH COLLAR blasting right; [2] a chunky IMPACT SPLASH: a C-shaped crescent of fire wrapping around a target on its RIGHT, open to the right with its inside EMPTY magenta, a soot wrap; [3] and [4] two opaque curling black SOOT PUFFS with red rim light; [5] a swept fan of crisp orange-yellow EMBERS pointing right.

@@ -1,0 +1,10 @@
+These pieces join the "BLISTER WHIP" jet: an undulating river of jagged dragon-fire tongues with claw-like crests tearing backward.
+
+Row 1:
+1. Cell 1, the IMPACT SPLASH, frame A: fire slamming into a flying monster from the LEFT and wrapping around it to the right, in a C-shaped arc open to the right, about 70% of the cell. Its centre is NOT hollow: the inside of the arc is a DENSE, solid white-hot splash core with rolling flame billows, the brightest part of the piece. Around it, short, blunt, ragged flame licks, about a third shorter than claws would be, NO long hooked claws, nothing that looks like fingers or a hand.
+2. Cell 2, the IMPACT SPLASH, frame B: the same splash a moment later, for flicker: same size, same C-arc open to the right, same dense white-hot core, the billows and licks in different places.
+3. Cell 3, EMBER STREAKS: a loose spray of 5 short glowing ember streaks flying to the RIGHT, each a thick tapered dash (about 4 times as long as it is wide, at least 14 px wide), a bright head on the right and a torn tail on the left, spread over the cell with clear gaps between them. Not dots, not stars.
+Row 2:
+4. Cell 4, the MOUTH FLARE, frame A: a solid glowing THROAT CONE: a bright dense cone of flame starting from a thick, solid white root on the LEFT side of the cell (about 12% in, the root itself about 25% of the cell tall, not a pinpoint) and opening to the RIGHT to about 85% of the cell width and about 45% of the cell tall, with tight side licks that hug the cone (no separate prongs, no wide jaws).
+5. Cell 5, the MOUTH FLARE, frame B: the same throat cone for flicker: same root, size and direction, the licks in different places.
+6. Cell 6, the MOUTH FLARE, frame C: a third flicker of the same throat cone, a little longer and narrower, as if the breath is pushing harder.

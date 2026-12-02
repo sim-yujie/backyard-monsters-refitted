@@ -1,0 +1,16 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of painted effect pieces for the browser game Backyard Monsters Revamped (MODERN look): the champion Korath's "Breath of Fire", a short, HEAVY jet of molten dragon-fire he breathes from his mouth at a flying monster. The attached korath-portrait.png is Korath: a hunched lava-rock golem with glowing orange magma cracks; the fire must look like it comes out of that lava body. The attached krampus-ice-shard-modern.png shows real in-game frames of another champion's ice attack: match that WEIGHT and polish (big, chunky, saturated, sculpted, premium painted VFX), but in FIRE.
+
+The background of the WHOLE image is flat pure magenta (#FF00FF): no gradient, no texture, no shadow, no glow, no haze or semi-transparent fog bleeding into it; every piece has crisp opaque painted edges (the game cuts the magenta away). The fire is menacing and premium: turbulent ROLLING flame with real volume, a white-yellow hot core, an orange body, deep red/crimson outer tongues, and OPAQUE dark charcoal smoke/soot curls painted on its edges. NOT lightning, NOT zig-zag lines, NOT thin wisps, NOT flat cartoon flames, NOT a sticker, no white outline, no text.
+
+Every directional piece lies HORIZONTAL and points/flows to the RIGHT (the mouth is on the left, the target on the right).
+
+Direction "ROLLING PYROCLASTIC BELCH": Korath belches an expanding chain of heavy, tumbling volcanic fire-clouds and black soot that swells into a wide blistering wave against the flyer (the game chains these billows from his mouth to the target, growing as they go, so they form a widening cone). Palette: white-gold #FFF9D6, tangerine #FF7700, vermilion #DC2808, blood-ember #8C0E0E, volcanic soot #241A1A and #473634.
+
+LAYOUT: a clean grid of 3 rows x 4 columns of equal cells (each 384 x 341), one piece centred in each cell, about 70% of its cell:
+  Row 1: [1] a dense white-gold pressurised MOUTH FLAME PLUG blasting right; [2] and [3] two sculpted HOT FIREBALL CLOUDS: chunky yellow-orange molten fire clouds with crimson ridges, swept right; [4] a cluster of chunky glowing slag EMBERS and sparks spraying right.
+  Row 2: [1] and [2] two larger ROLLING FLAME BILLOWS: crimson-orange volcanic fire clouds with dark charcoal soot curling off their outer edges, swept right; [3] and [4] two frames of a heavy IMPACT SPLASH: a C-shaped crescent of fire that wraps around a target on its RIGHT, open to the right with its inside EMPTY magenta (the target shows there), lava splashes and a soot back-curl.
+  Row 3: [1] and [2] two dense opaque swirling black-charcoal SMOKE BOLUSES with red ember under-lighting, trailing right; [3] and [4] two smaller hot FIRE TONGUES with soot tips pointing right.
+
+Keep every piece fully inside its own area with clear magenta space around it, never touching another piece or the image edge. No text, no labels, no numbers, no grid lines, no frames, no borders.

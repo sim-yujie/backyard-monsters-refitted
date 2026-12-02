@@ -426,6 +426,13 @@ export const FLYER_SHOT_LOOKS: Readonly<Record<FlyerShotKind, FlyerShotLook>> = 
   iceShards: { form: "travel", lands: FLYER_SHOT_TICKS, placeholder: "frostball" },
 };
 
+/**
+ * Korath's painted Breath of Fire (`breath/breathJet.ts`, the Cinder-Wedge): a jet that reaches the flyer
+ * 120 ms after the swing (the number waits for it) and is gone by 400 ms. If its art fails to load, the
+ * `breathOfFire` look above (the placeholder ball) is used.
+ */
+export const BREATH_JET_LOOK: FlyerShotLook = { form: "jet", lands: 10, lasts: 32, placeholder: "fireball" };
+
 /** World px from head to flyer at which a flyer shot is thrown at full size. */
 export const FULL_THROW_GAP = 120;
 /** World px from head to flyer at and under which it is thrown smallest. */

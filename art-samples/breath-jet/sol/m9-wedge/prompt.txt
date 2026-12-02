@@ -1,0 +1,17 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of painted effect pieces for the browser game Backyard Monsters Revamped (MODERN look): the champion Korath's "Breath of Fire", a short, HEAVY jet of molten dragon-fire he breathes from his mouth at a flying monster. The attached korath-portrait.png is Korath: a hunched lava-rock golem with glowing orange magma cracks; the fire must look like it comes out of that lava body. The attached krampus-ice-shard-modern.png shows real in-game frames of another champion's ice attack: match that WEIGHT and polish (big, chunky, saturated, sculpted, premium painted VFX), but in FIRE.
+
+The background of the WHOLE image is flat pure magenta (#FF00FF): no gradient, no texture, no shadow, no glow, no haze or semi-transparent fog bleeding into it; every piece has crisp opaque painted edges (the game cuts the magenta away). The fire is menacing and premium: turbulent ROLLING flame with real volume, a white-yellow hot core, an orange body, deep red/crimson outer tongues, and OPAQUE dark charcoal smoke/soot curls painted on its edges. NOT lightning, NOT zig-zag lines, NOT thin wisps, NOT flat cartoon flames, NOT a sticker, no white outline, no text.
+
+Every directional piece lies HORIZONTAL and points/flows to the RIGHT (the mouth is on the left, the target on the right).
+
+Direction "CINDER-WEDGE DRAGON BLAST": a single brutal, sculptural wedge of roaring crimson-gold dragon-fire and baked black smoke slams into the flyer like a molten battering ram. Palette: sun-white #FFFBE0, saffron #FFB30F, scarlet-orange #F24405, ruby #9E0F0F, pitch soot #221818 and #4E3935.
+
+LAYOUT (the game cuts the sheet by these areas):
+- TOP PART (y 0 to 580): a 2 x 2 grid of four wide cells (each about 760 x 280), one fire WEDGE in each, lying horizontal, narrow blazing throat at the LEFT (about 50 px tall) widening to the RIGHT (about 200-240 px tall at the right end), filling about 90% of the cell width:
+  Top-left and top-right: two flicker frames of a MEDIUM wedge (the weaker level): orange-crimson rolling flame body, a modest yellow throat, dark soot curls along its rim, about 200 px tall at the right end.
+  Bottom-left and bottom-right: two flicker frames of a MASSIVE wedge (the strongest level): a ferocious flared dragon-breath wedge with a blazing white-yellow core running down 60% of its length, thick churning crimson crests, heavy black smoke curls and glowing embers in it, about 250 px tall at the right end.
+- BOTTOM ROW (y 600 to 1024): 5 cells (each about 300 x 420), one piece centred in each: [1] a thick fiery MOUTH COLLAR blasting right; [2] a chunky IMPACT SPLASH: a C-shaped crescent of fire wrapping around a target on its RIGHT, open to the right with its inside EMPTY magenta, a soot wrap; [3] and [4] two opaque curling black SOOT PUFFS with red rim light; [5] a swept fan of crisp orange-yellow EMBERS pointing right.
+
+Keep every piece fully inside its own area with clear magenta space around it, never touching another piece or the image edge. No text, no labels, no numbers, no grid lines, no frames, no borders.
