@@ -397,6 +397,8 @@ describe("the yard's corner layout (#171)", () => {
       caps: null,
       workers: { total: 5, busy: 0 },
       playerLevel: 42,
+      // The level the top bar shows for the bound yard (beta 10): the player's on the main yard.
+      yardLevel: 42,
       jobs: () => [],
       save: {},
       yard: { kind: "main" },
@@ -409,6 +411,16 @@ describe("the yard's corner layout (#171)", () => {
     expect(line.textContent).toBe("Level 42");
     hud.bindYard(null);
     expect(line.hidden).toBe(true);
+
+    // The Inferno yard: its own level, plain, with the main one never shown there.
+    const button = hud.element.querySelector<HTMLElement>(".account-menu__pill, button[aria-label^='Your account']");
+    hud.bindYard({
+      store: { ...store, kind: "inferno", playerLevel: 42, yardLevel: 7 } as unknown as YardStore,
+      scene: { selectBuilding: () => {} },
+      notices: new Notices(),
+    });
+    expect(line.textContent).toBe("Level 7");
+    expect(button?.getAttribute("aria-label")).toContain("Inferno Level 7");
     hud.destroy();
   });
 

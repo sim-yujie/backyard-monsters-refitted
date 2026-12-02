@@ -258,6 +258,9 @@ export const catchUpInferno = (save: CatchUpSave, now: number): CompletedJob[] =
   catchUpHarvesters(save, from, now, completed, "inferno");
   completed.push(...catchUpTraining(save, from, now));
   catchUpDamage(save);
+  // The Inferno level's high-water mark (beta 10): before any action below
+  // recycles a building, and on the first load after the update.
+  syncBaseValue(save);
 
   save.savetime = now;
 

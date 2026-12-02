@@ -4,13 +4,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AvatarId } from "@/game/avatars";
 import {
   AccountMenu,
+  INFERNO_LEVEL_NOTE,
   SOUND_SAVE_FAILED,
+  barPercent,
   accountName,
   levelText,
   xpLeftText,
   xpTitle,
 } from "./AccountMenu";
-import { levelProgress } from "@/game/yard/experience";
+import { EXPERIENCE_POINTS, levelProgress } from "@/game/yard/experience";
+
+const experienceAt = (level: number): number => EXPERIENCE_POINTS[level - 1]!;
 import { formatCompact } from "@/ui/format";
 import {
   loadSoundSwitches,
@@ -226,6 +230,23 @@ describe("AccountMenu", () => {
       expect(bar.hidden).toBe(true);
       expect(next.hidden).toBe(true);
       expect(button.title).toBe("Your account");
+    });
+
+    it("in the Inferno shows the plain level; only the tooltip and spoken name say it is the Inferno's (beta 10)", () => {
+      const { menu, button, line } = pill();
+      const xp = levelProgress(21, 2_000_000);
+      menu.setLevel(21, xp, true);
+      expect(line.textContent).toBe("Level 21");
+      expect(button.getAttribute("aria-label")).toBe("Your account: agenttester, Inferno Level 21");
+      expect(button.title).toBe(`${INFERNO_LEVEL_NOTE} ${xpTitle(xp)}`);
+    });
+
+    it("never draws the bar full short of the next level", () => {
+      const { menu, fill } = pill();
+      const xp = levelProgress(21, experienceAt(22) - 1);
+      expect(barPercent(xp)).toBe(97);
+      menu.setLevel(21, xp);
+      expect(fill.style.width).toBe("97%");
     });
 
     it("words the tooltip and the top level", () => {

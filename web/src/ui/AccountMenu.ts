@@ -104,6 +104,16 @@ export const xpTitle = (xp: LevelProgress): string =>
     ? `Level ${xp.level}, the top level. ${formatAmount(xp.points)} points.`
     : `Level ${xp.level}. ${formatAmount(xp.points)} points, ${formatAmount(Math.max(0, xp.next - xp.points))} more for level ${xp.level + 1}.`;
 
+/** The pill's tooltip lead in the Inferno (beta 10): the level shown is the Inferno's own. */
+export const INFERNO_LEVEL_NOTE = "Your Inferno's own level; your main yard has its own.";
+
+/**
+ * How full the pill's bar is drawn, in percent: never quite full short of the
+ * next level, so a level a few points away does not look stuck at the top.
+ */
+export const barPercent = (xp: LevelProgress): number =>
+  xp.next === null ? 100 : Math.min(97, Math.round(xp.fraction * 100));
+
 /** The menu's line under the level: what is left to the next one. */
 export const xpLeftText = (xp: LevelProgress): string =>
   xp.next === null
@@ -449,9 +459,11 @@ export class AccountMenu {
   /**
    * The level on the pill, or none with null (a yard that has not sent it, or
    * no yard). `xp` adds the bar, the tooltip and the menu's points to the next
-   * level; a server that sends no points leaves them out.
+   * level; a server that sends no points leaves them out. In the Inferno
+   * (`inferno`, beta 10) the pill shows the Inferno yard's own level, plain as
+   * the owner chose; only its tooltip and spoken label say whose level it is.
    */
-  setLevel(level: number | null, xp: LevelProgress | null = null): void {
+  setLevel(level: number | null, xp: LevelProgress | null = null, inferno = false): void {
     this.whoNext.textContent = xp ? xpLeftText(xp) : "";
     this.whoNext.hidden = xp === null;
     if (!this.level || !this.levelBar || !this.ringLevel) return;
@@ -461,12 +473,13 @@ export class AccountMenu {
     this.level.textContent = text;
     this.level.hidden = level === null;
     this.levelBar.track.hidden = xp === null;
-    this.levelBar.fill.style.width = xp ? `${Math.round(xp.fraction * 100)}%` : "0%";
+    this.levelBar.fill.style.width = xp ? `${barPercent(xp)}%` : "0%";
     this.button.setAttribute(
       "aria-label",
-      level === null ? `Your account: ${this.name}` : `Your account: ${this.name}, ${text}`,
+      level === null ? `Your account: ${this.name}` : `Your account: ${this.name}, ${inferno ? "Inferno " : ""}${text}`,
     );
-    this.button.title = xp ? xpTitle(xp) : "Your account";
+    const title = xp ? xpTitle(xp) : "Your account";
+    this.button.title = inferno && xp ? `${INFERNO_LEVEL_NOTE} ${title}` : title;
   }
 
   /** The requests and gifts waiting, on the Friends item and the button; none shows at 0. */

@@ -600,6 +600,35 @@ export class YardStore implements YardStoreReader, YardStoreActions {
     return typeof points === "number" && points >= 0 ? points : null;
   }
 
+  /** The Inferno yard's own level (beta 10), or null off the Inferno or from a server that does not send it. */
+  get infernoLevel(): number | null {
+    const level = this.current.infernolevel;
+    return typeof level === "number" && level > 0 ? level : null;
+  }
+
+  /** The points behind {@link infernoLevel}, or null. */
+  get infernoPoints(): number | null {
+    const points = this.current.infernopoints;
+    return typeof points === "number" && points >= 0 ? points : null;
+  }
+
+  /**
+   * The level the top bar shows for this yard: the Inferno yard's own in the
+   * Inferno (beta 10, owner 2 Dec 2026), the player's everywhere else. Picked
+   * by the yard's kind only: in the Inferno it never falls back on
+   * `playerlevel`, which Inferno answers carry too (the main level), so the
+   * bar never shows the main level there and the level-up box never fires
+   * for it.
+   */
+  get yardLevel(): number | null {
+    return this.kind === "inferno" ? this.infernoLevel : this.playerLevel;
+  }
+
+  /** The points behind {@link yardLevel}, for the XP bar. */
+  get yardPoints(): number | null {
+    return this.kind === "inferno" ? this.infernoPoints : this.playerPoints;
+  }
+
   /**
    * Derived from the buildings rather than read off the last answer's
    * `workers`, so a predicted finish frees its worker at once. The rule is
@@ -965,6 +994,8 @@ export class YardStore implements YardStoreReader, YardStoreActions {
     // Not a YardState field (that shape is frozen), but it rides every answer.
     if (typeof response.playerlevel === "number") slices.playerlevel = response.playerlevel;
     if (typeof response.playerpoints === "number") slices.playerpoints = response.playerpoints;
+    if (typeof response.infernolevel === "number") slices.infernolevel = response.infernolevel;
+    if (typeof response.infernopoints === "number") slices.infernopoints = response.infernopoints;
     if (typeof response.notifications === "number") slices.notifications = response.notifications;
     if (typeof response.questsClaimable === "number") slices.questsClaimable = response.questsClaimable;
     // The HCC's presets (beta 9): the player's, on every answer once saved.

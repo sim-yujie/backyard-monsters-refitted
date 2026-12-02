@@ -7,7 +7,8 @@ import { INFERNO_REPAIR_TIMES, REPAIR_TIMES } from "../../game-data/repairTimes.
 import { footprintOf } from "../../game-data/buildingFootprints.js";
 import { storeBuffs } from "../../game-rules/combat/defence.js";
 import { maxHp } from "../../game-rules/combat/stats.js";
-import { refundOf, storageCap } from "../../services/base/economy/resourceBudget.js";
+import { baseValueOf, refundOf, storageCap } from "../../services/base/economy/resourceBudget.js";
+import { calculateBaseLevel } from "../../services/base/calculateBaseLevel.js";
 import { infernoStartBuildingData } from "../../services/inferno/infernoYard.js";
 import { currentExpansion } from "../../services/yardplanner/layoutGeometry.js";
 import { levelOf, pointsForBuild, pointsForUpgrade } from "../../services/yardplanner/costs.js";
@@ -356,6 +357,42 @@ describe("building in the Inferno", () => {
     expect(buildings(infernoSave())["6"]!.cB).toBeUndefined();
     expect(Number(infernoSave().points)).toBeGreaterThan(0);
     expect(mainSave().points).toBe("100");
+  });
+});
+
+describe("the Inferno yard's own level (beta 10)", () => {
+  test("an Inferno answer carries the Inferno level beside the main one, which stays the account's", async () => {
+    db.rows.set(MAIN, mainRow({ points: "900000000", basevalue: "0" }));
+    const answer = await inInferno(yardStateAction);
+    expect(answer.status).toBe(200);
+    const worth = baseValueOf(buildings(infernoSave()) as never, "inferno");
+    // The stored 0 started from what is built, on the Inferno row only.
+    expect(infernoSave().basevalue).toBe(String(worth));
+    expect(mainSave().basevalue).toBe("0");
+    expect(body(answer).infernopoints).toBe(worth);
+    expect(body(answer).infernolevel).toBe(calculateBaseLevel("0", String(worth)));
+    // The main level, for chat, the profile and the map, is unchanged.
+    expect(body(answer).playerlevel).toBe(calculateBaseLevel("900000000", "0"));
+    expect(body(answer).infernolevel).not.toBe(body(answer).playerlevel);
+  });
+
+  test("a main-yard answer carries no Inferno level", async () => {
+    const answer = await call(yardStateAction);
+    expect(answer.status).toBe(200);
+    expect(body(answer).infernolevel).toBeUndefined();
+    expect(body(answer).infernopoints).toBeUndefined();
+  });
+
+  test("recycling never takes the Inferno level down", async () => {
+    await inInferno(yardStateAction);
+    const peak = infernoSave().basevalue;
+    const before = body(await inInferno(yardStateAction)).infernolevel;
+    const answer = await inInferno(yardRecycleAction, { id: 4 });
+    expect(answer.status).toBe(200);
+    // The buildings are worth less now; the stored value is not.
+    expect(baseValueOf(buildings(infernoSave()) as never, "inferno")).toBeLessThan(Number(peak));
+    expect(infernoSave().basevalue).toBe(peak);
+    expect(body(answer).infernolevel).toBe(before);
   });
 });
 

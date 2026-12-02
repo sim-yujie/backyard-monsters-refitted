@@ -879,6 +879,14 @@ export interface BaseLoadResponse extends ApiEnvelope {
   /** The empire points behind `playerlevel`, for the yard HUD's XP bar. */
   playerpoints?: number;
   /**
+   * The own Inferno yard's loads and actions (beta 10): the Inferno yard's
+   * own level, from its own points and buildings, which the top bar shows
+   * there. `playerlevel` stays the account's (chat, profile, map).
+   */
+  infernolevel?: number;
+  /** The points behind `infernolevel`, for the XP bar in the Inferno. */
+  infernopoints?: number;
+  /**
    * The owner's build-mode loads of their own yard: how many of their
    * notifications are unread, for the yard's bell (#257). The yard routes
    * send it too, after the action. Absent when the server could not count.
@@ -1589,6 +1597,10 @@ export type YardResponse<Report> = ApiEnvelope &
     playerlevel?: number;
     /** The empire points behind it, for the XP bar. */
     playerpoints?: number;
+    /** In the Inferno, the Inferno yard's own level after the action (beta 10). */
+    infernolevel?: number;
+    /** The points behind `infernolevel`. */
+    infernopoints?: number;
     /** The unread notifications after the action, as `/base/load` sends it (#257). */
     notifications?: number;
     /** Paid unlocks not yet shown, as `/base/load` sends them (#204). */
