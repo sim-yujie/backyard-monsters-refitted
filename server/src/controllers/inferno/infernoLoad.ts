@@ -15,6 +15,7 @@ import {
   syncInfernoCap,
   type InfernoPurse,
 } from "../../services/inferno/infernoLoad.js";
+import { infernoYardLevel, infernoYardPoints } from "../../services/inferno/infernoTribes.js";
 import { catchUpYard } from "../../services/yard/catchUp.js";
 import { visibleCredits } from "../../services/user/shinyLock.js";
 import { FilterFrontendKeys } from "../../utils/FrontendKey.js";
@@ -31,6 +32,13 @@ export type InfernoLoadBody = Record<string, unknown> & {
   currenttime: number;
   credits: number;
   resources: InfernoPurse;
+  /**
+   * The Inferno yard's own level and the points behind it (beta 10): what the
+   * top bar shows in the Inferno. The main level (`playerlevel`) is not sent:
+   * chat, the profile and the map keep that one.
+   */
+  infernolevel: number;
+  infernopoints: number;
 };
 
 /**
@@ -90,6 +98,8 @@ export const loadInfernoYard = async (em: EntityManager, user: User, now: number
     // Shiny is the player's, shared with the main yard.
     credits: visibleCredits(user, Number(main.credits) || 0),
     resources: infernoPurse(purse, cap),
+    infernolevel: infernoYardLevel(yard),
+    infernopoints: infernoYardPoints(yard),
   };
 };
 

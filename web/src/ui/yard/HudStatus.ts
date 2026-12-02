@@ -17,7 +17,8 @@ import "@/ui/styles/yard-status.css";
  *
  * The level and its bar are on the account pill (`AccountMenu.setLevel`). A
  * level gained while the yard is open also opens a small "Level N" box
- * (`BASE.as:4895-4912`). While Bob's guided start runs the box waits, since
+ * (`BASE.as:4895-4912`); in the Inferno the level is the Inferno yard's own
+ * and the box says so (beta 10, `YardStore.yardLevel`). While Bob's guided start runs the box waits, since
  * its scrim would cover the button Bob points at and his pane its OK; it
  * opens for the level reached once the guide is over or skipped.
  */
@@ -54,8 +55,12 @@ export const hudStatusModel = (store: YardStore): HudStatusModel => {
   };
 };
 
-/** The level-up box's line. */
-export const levelUpText = (level: number): string => `You reached level ${level}!`;
+/** The level-up box's line: the Inferno's own wording in the Inferno (beta 10). */
+export const levelUpText = (level: number, inferno = false): string =>
+  inferno ? `Your Inferno reached level ${level}!` : `You reached level ${level}!`;
+
+/** The level-up box's title. */
+export const levelUpTitle = (inferno = false): string => (inferno ? "Inferno level up!" : "Level up!");
 
 /** "3d 4h" → "3d": the countdown's first unit, for the strip. */
 export const shortTime = (seconds: number): string => formatCountdown(seconds).split(" ")[0] ?? "";
@@ -120,7 +125,11 @@ export class HudStatus {
   constructor(binding: YardUiBinding) {
     this.store = binding.store;
     this.modal = binding.modal;
-    this.shownLevel = this.store.playerLevel;
+    // This yard's level only: a new strip (and so a new shown level) comes
+    // with every yard the HUD is bound to, so the main yard's level and the
+    // Inferno's are never compared, and the level a yard opens with is
+    // never announced (beta 10).
+    this.shownLevel = this.store.yardLevel;
     const listId = `hud-status-list-${++nextId}`;
 
     this.element = document.createElement("div");
@@ -179,7 +188,7 @@ export class HudStatus {
   /** Re-reads the store: after any change. */
   private refresh(): void {
     this.model = hudStatusModel(this.store);
-    const level = this.store.playerLevel;
+    const level = this.store.yardLevel;
     if (level !== null) {
       if (this.shownLevel !== null && level > this.shownLevel) this.heldLevel = level;
       this.shownLevel = level;
@@ -317,12 +326,13 @@ export class HudStatus {
     });
   }
 
-  /** The level-up box: one line and an OK. */
+  /** The level-up box: one line and an OK, worded for the Inferno there. */
   private announce(level: number): void {
-    const popup = new Popup({ title: "Level up!", className: "level-up" });
+    const inferno = this.store.kind === "inferno";
+    const popup = new Popup({ title: levelUpTitle(inferno), className: inferno ? "level-up level-up--inferno" : "level-up" });
     const text = document.createElement("p");
     text.className = "level-up__text";
-    text.textContent = levelUpText(level);
+    text.textContent = levelUpText(level, inferno);
     const ok = document.createElement("button");
     ok.type = "button";
     ok.className = "btn btn--primary";

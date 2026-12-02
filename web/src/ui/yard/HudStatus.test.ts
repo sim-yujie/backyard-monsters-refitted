@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BaseLoadResponse, YardResponse } from "@/api/types";
 import type { YardApi } from "@/api/yard";
 import { levelProgress } from "@/game/yard/experience";
+import { infernoTarget, type OwnYardTarget } from "@/game/yard/ownYards";
 import { YardStore } from "@/game/yard/YardStore";
 import type { Notices } from "@/ui/maproom/Notices";
 import { HudStatus, boostIcon, hudStatusModel, shortTime } from "./HudStatus";
@@ -10,8 +11,9 @@ import { HudStatus, boostIcon, hudStatusModel, shortTime } from "./HudStatus";
 const T0 = 2_000_000;
 const never = <R>() => new Promise<R>(() => undefined);
 
-const storeWith = (extra: Partial<BaseLoadResponse> = {}) =>
+const storeWith = (extra: Partial<BaseLoadResponse> = {}, target?: OwnYardTarget) =>
   new YardStore({
+    ...(target ? { target } : {}),
     save: {
       error: 0,
       currenttime: T0,
@@ -128,6 +130,68 @@ describe("HudStatus", () => {
     const status = new HudStatus({ store, scene: { selectBuilding: vi.fn() }, notices: {} as Notices });
     expect(document.body.querySelector(".level-up")).toBeNull();
     status.destroy();
+  });
+
+  describe("in the Inferno (beta 10)", () => {
+    const binding = (store: YardStore) => ({ store, scene: { selectBuilding: vi.fn() }, notices: {} as Notices });
+    const inferno = (extra: Record<string, unknown>) =>
+      storeWith(extra as Partial<BaseLoadResponse>, infernoTarget("3000000001"));
+
+    it("reads the Inferno yard's own level, never the main level its answers also carry", () => {
+      const store = inferno({ infernolevel: 7, infernopoints: 30_000 });
+      expect(store.yardLevel).toBe(7);
+      expect(store.yardPoints).toBe(30_000);
+      // An Inferno action answers the main level too: the top bar keeps the Inferno's.
+      store.mergeWrite({ playerlevel: 30, playerpoints: 9_000_000 } as Partial<BaseLoadResponse>);
+      expect(store.yardLevel).toBe(7);
+      expect(store.playerLevel).toBe(30);
+      // And a main yard store never shows an Inferno level.
+      const main = storeWith({ playerlevel: 30, infernolevel: 7 } as Partial<BaseLoadResponse>);
+      expect(main.yardLevel).toBe(30);
+    });
+
+    it("an Inferno level gained opens one box, worded for the Inferno", () => {
+      const store = inferno({ infernolevel: 7, infernopoints: 30_000 });
+      const status = new HudStatus(binding(store));
+      store.mergeWrite({ infernolevel: 8, infernopoints: 40_000 } as Partial<BaseLoadResponse>);
+      const boxes = document.body.querySelectorAll(".level-up");
+      expect(boxes).toHaveLength(1);
+      expect(boxes[0]?.textContent).toContain("Inferno level up!");
+      expect(boxes[0]?.textContent).toContain("Your Inferno reached level 8!");
+      status.destroy();
+    });
+
+    it("no box for the main level an Inferno answer carries, nor for the first level a load brings", () => {
+      // The first visit after the update: nothing known, then the load's level.
+      const store = inferno({});
+      const status = new HudStatus(binding(store));
+      expect(store.yardLevel).toBeNull();
+      store.mergeWrite({ infernolevel: 7, infernopoints: 30_000, playerlevel: 30 } as Partial<BaseLoadResponse>);
+      store.mergeWrite({ playerlevel: 31 } as Partial<BaseLoadResponse>);
+      expect(document.body.querySelector(".level-up")).toBeNull();
+      status.destroy();
+    });
+
+    it("switching main 30 -> Inferno 7 -> main 30 opens no box", () => {
+      const main = storeWith({ playerlevel: 30, playerpoints: 9_000_000 } as Partial<BaseLoadResponse>);
+      let status = new HudStatus(binding(main));
+      status.destroy();
+      status = new HudStatus(binding(inferno({ infernolevel: 7, infernopoints: 30_000, playerlevel: 30 })));
+      status.destroy();
+      status = new HudStatus(binding(storeWith({ playerlevel: 30, playerpoints: 9_000_000 } as Partial<BaseLoadResponse>)));
+      expect(document.body.querySelector(".level-up")).toBeNull();
+      status.destroy();
+    });
+
+    it("holds the Inferno box while Bob's guided start runs", () => {
+      const store = inferno({ infernolevel: 7, onboarding: { guide: { state: "active", step: "build-housing" } } });
+      const status = new HudStatus(binding(store));
+      store.mergeWrite({ infernolevel: 8 } as Partial<BaseLoadResponse>);
+      expect(document.body.querySelector(".level-up")).toBeNull();
+      store.mergeWrite({ onboarding: { guide: { state: "done", step: "build-housing" } } } as unknown as Partial<BaseLoadResponse>);
+      expect(document.body.querySelector(".level-up")?.textContent).toContain("Your Inferno reached level 8!");
+      status.destroy();
+    });
   });
 
   it("folds every boost into one button with a count; a tap lists their names and times", () => {

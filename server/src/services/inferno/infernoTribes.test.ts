@@ -11,6 +11,7 @@ import {
   infernoTribeRespawned,
   infernoTribeYardOf,
   infernoYardLevel,
+  infernoYardPoints,
   isInfernoTribeBaseid,
   respawnInfernoTribe,
   underHallFallen,
@@ -85,6 +86,15 @@ describe("the Inferno yard's level", () => {
   test("a stored value above the buildings' is kept, as Flash keeps the high-water mark", () => {
     const buildingdata = infernoStartBuildingData();
     expect(infernoYardLevel({ points: "0", basevalue: "50000000", buildingdata })).toBe(calculateBaseLevel("0", "50000000"));
+  });
+
+  test("its points are the yard's own points plus that value, so the XP bar and the level agree", () => {
+    const buildingdata = infernoStartBuildingData();
+    const value = baseValueOf(buildingdata, "inferno");
+    const yard = { points: "1234", basevalue: "0", buildingdata };
+    expect(infernoYardPoints(yard)).toBe(1234 + value);
+    expect(calculateBaseLevel("0", String(infernoYardPoints(yard)))).toBe(infernoYardLevel(yard));
+    expect(infernoYardPoints({ ...yard, basevalue: "50000000" })).toBe(1234 + 50000000);
   });
 
   test("points raise it", () => {

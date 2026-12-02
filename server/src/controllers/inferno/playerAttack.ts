@@ -8,7 +8,6 @@ import { AttackPermission } from "../../enums/MapRoom.js";
 import { infernoAttackRefusedErr, noInfernoYardErr } from "../../errors/errors.js";
 import { academyRanks, type DefenderForces } from "../../game-rules/combat/index.js";
 import { newAttackSession } from "../../services/base/attackSession.js";
-import { playerLevelOf } from "../../services/base/calculateBaseLevel.js";
 import { academyLevels } from "../../services/base/combat/abandonedAttack.js";
 import { servedDefenderForces } from "../../services/base/combat/defenderForces.js";
 import { mapSaveData } from "../../services/base/mapSaveData.js";
@@ -73,6 +72,7 @@ export interface InfernoPlayerAttackStart {
   attackeracademy: Record<string, number>;
   /** The Inferno yard's Infernal Lab ranks (beta 9), frozen with the levels; absent when none. */
   attackerranks?: ReturnType<typeof academyRanks>;
+  /** The attacker's Inferno yard level, for the low-level loot bonus (`ATTACK.Loot`, beta 10). */
   attackerlevel: number;
   flingercapacity: number;
 }
@@ -159,7 +159,9 @@ export const startInfernoPlayerAttack = async (
   const attackerAcademy = academyLevels(inferno.academy);
   // The Infernal Lab's ranks (beta 9), frozen with the levels: every replay fights at these.
   const attackerRanks = academyRanks(inferno.academy);
-  const attackerLevel = playerLevelOf(main);
+  // The low-level loot bonus reads the Inferno yard's own level, as Flash's
+  // did in the Inferno (beta 10, owner 2 Dec 2026), not the main yard's.
+  const attackerLevel = mine;
   const purse = purseAmounts(target.main.iresources);
 
   // The session is minted under the yard's lock, never over another attack's

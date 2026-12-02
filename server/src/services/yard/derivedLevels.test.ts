@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { COSTS } from "../../game-data/buildingCosts.js";
+import { baseValueOf } from "../base/economy/resourceBudget.js";
+import { infernoStartBuildingData } from "../inferno/infernoYard.js";
 import type { BuildingData, BuildingDataMap } from "../../types/BuildingData.js";
 import {
   CATAPULT_TYPE,
@@ -167,13 +169,43 @@ describe("syncBaseValue (#209)", () => {
     expect(save.basevalue).toBe(String(Math.ceil(0.1 * (time + r1 + r2 + r3 + r4))));
   });
 
-  test("main yards only: an outpost, a wild monster yard or an Inferno yard is left alone", () => {
-    for (const type of ["outpost", "tribe", "inferno", undefined]) {
+  test("main and Inferno yards only: an outpost or a wild monster yard is left alone", () => {
+    for (const type of ["outpost", "tribe", undefined]) {
       const save: BaseValueSave = { type, buildingdata: yard(), basevalue: "0" };
 
       expect(syncBaseValue(save)).toBe(false);
       expect(save.basevalue).toBe("0");
     }
+  });
+});
+
+describe("syncBaseValue on the Inferno yard (beta 10)", () => {
+  const infernoYard = (): BuildingDataMap =>
+    ({
+      ...infernoStartBuildingData(),
+      // A Housing Bunker is priced only in the Inferno table.
+      "90": building(90, 128, { l: 2 }),
+    }) as BuildingDataMap;
+
+  test("the stored 0 every player had starts from what is built, at the Inferno prices", () => {
+    const save: BaseValueSave = { type: "inferno", buildingdata: infernoYard(), basevalue: "0" };
+    const worth = baseValueOf(save.buildingdata, "inferno");
+    expect(worth).toBeGreaterThan(baseValueOf(save.buildingdata));
+
+    expect(syncBaseValue(save)).toBe(true);
+    expect(save.basevalue).toBe(String(worth));
+  });
+
+  test("never lowered: a recycled building leaves the Inferno value where it was", () => {
+    const save: BaseValueSave = { type: "inferno", buildingdata: infernoYard(), basevalue: "0" };
+    syncBaseValue(save);
+    const peak = save.basevalue;
+
+    const { "90": _gone, ...rest } = save.buildingdata!;
+    save.buildingdata = rest as BuildingDataMap;
+
+    expect(syncBaseValue(save)).toBe(false);
+    expect(save.basevalue).toBe(peak);
   });
 });
 
