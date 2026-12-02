@@ -5447,17 +5447,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
    * The ticks to the next swing: `int(attackDelay)`, with an enraged creep's
    * delay divided by its multiplier (`Enrage.as:23`, `DivisionModifier`).
    */
-  const swingDelay = (creep: Creep): number => delayOf(creep, creep.attackDelay);
-
-  /**
-   * The ticks to Krampus's next Ice Shard: {@link KRAMPUS_SHARD_DELAY_MULTIPLIER}
-   * times his swing delay, with every speed-up and slow-down his swing has.
-   */
-  const shardDelay = (creep: Creep): number =>
-    delayOf(creep, creep.attackDelay * KRAMPUS_SHARD_DELAY_MULTIPLIER);
-
-  /** {@link swingDelay} from a `base` delay. */
-  const delayOf = (creep: Creep, base: number): number => {
+  const swingDelay = (creep: Creep): number => {
     let boost = creep.enrage * creep.puttySpeed;
     // Krampus's frost aura (beta 10): a chilled creep swings slower; a frostball's too.
     const chill = chillOf(creep);
@@ -5472,8 +5462,19 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     if (creep.swarming) boost *= 1 + swarmSpeedShare(creep.rank);
     // A ranked Spurtz's fury: faster the longer it fights (Lab "Fury", beta 9).
     boost *= furyOf(creep);
-    return Math.trunc(boost === 1 ? base : base / boost);
+    return Math.trunc(boost === 1 ? creep.attackDelay : creep.attackDelay / boost);
   };
+
+  /**
+   * The ticks from one of Krampus's Ice Shards to the next:
+   * {@link KRAMPUS_SHARD_DELAY_MULTIPLIER} times the real gap between his
+   * blows, which come every {@link swingDelay} ticks plus the tick that
+   * swings (57 plain, 38 with the Monster Speed Buff). So a shard of twice
+   * the damage keeps his damage a second at a flyer what it was, whatever
+   * speeds or slows his swing.
+   */
+  const shardDelay = (creep: Creep): number =>
+    KRAMPUS_SHARD_DELAY_MULTIPLIER * (swingDelay(creep) + 1);
 
   /** One swing, with the specialist multipliers of `CreepBase.as:884-894`. */
   const swing = (creep: Creep): void => {

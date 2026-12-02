@@ -19,7 +19,7 @@ import type { CombatBuildingDataMap } from "./types.js";
  * Krampus's Ice Shards' pace (owner, 2 Dec 2026, Review Desk: "can we make
  * krampus ice shard attack slow, but increase damage? so overall DPS remains
  * the same, but with enough time to animate"; pace=x2, timer=own,
- * hit=cluster): a shard every 112 ticks (1.4 s) on its own timer, twice the
+ * hit=cluster): a shard every 114 ticks (twice his real 57-tick blow gap) on its own timer, twice the
  * damage, landing 40 ticks (0.5 s) after the shot on the flyer wherever it
  * is. His blows at the ground keep their swing timer; Korath's fireball is
  * untouched.
@@ -113,9 +113,17 @@ describe("the Ice Shards' numbers (champions.ts)", () => {
     ]);
   });
 
-  it("fire every 112 ticks (1.4 s) and hit 40 ticks (0.5 s) after the shot", () => {
-    expect(CHAMPION_ATTACK_DELAY_DEFAULT * KRAMPUS_SHARD_DELAY_MULTIPLIER).toBe(112);
+  it("fire every 114 ticks (twice his 57-tick blow gap) and hit 40 ticks (0.5 s) after the shot", () => {
+    expect(KRAMPUS_SHARD_DELAY_MULTIPLIER * (CHAMPION_ATTACK_DELAY_DEFAULT + 1)).toBe(114);
     expect(KRAMPUS_SHARD_HIT_TICKS).toBe(40);
+  });
+
+  it("keep his damage a second at a flyer what it was: twice the damage, half as often", () => {
+    for (const level of [4, 5, 6]) {
+      const damage = championStat(KRAMPUS_ID, "damage", level);
+      const before = Math.trunc(damage / KORATH_FIREBALL_DIVISOR) / (CHAMPION_ATTACK_DELAY_DEFAULT + 1);
+      expect(krampusShardDamage(damage) / 114).toBeCloseTo(before, 10);
+    }
   });
 
   it("leave Korath's fireball a quarter of his damage", () => {
@@ -128,13 +136,13 @@ describe("a caged Krampus's Ice Shards at an attacking Fomor", () => {
     [4, 1924],
     [5, 2200],
     [6, 2336],
-  ])("level %i: a shard every 112 ticks, each hitting for %i 40 ticks after the shot, none on the shot", (level, shard) => {
+  ])("level %i: a shard every 114 ticks, each hitting for %i 40 ticks after the shot, none on the shot", (level, shard) => {
     const battle = caged(6, level);
     flingFomor(battle);
     const log = play(battle, true, 15);
     const shots = log.hits.filter((hit) => hit.flyer);
     expect(shots.length).toBeGreaterThanOrEqual(8);
-    expect(new Set(gaps(shots.map((shot) => shot.tick)))).toEqual(new Set([112]));
+    expect(new Set(gaps(shots.map((shot) => shot.tick)))).toEqual(new Set([114]));
     for (const shot of shots) {
       // The shot deals nothing on its own tick: no hit amount, no shard-sized wound.
       expect(shot.amount).toBe(0);
@@ -146,17 +154,23 @@ describe("a caged Krampus's Ice Shards at an attacking Fomor", () => {
     }
   });
 
-  it("speeds up with whatever speeds up his swing: 74 ticks with the Monster Speed Buff (112 / 1.5)", () => {
-    const battle = caged(6, 6, 0, { buffs: { defender: { monsterSpeed: true } } });
+  it("speeds up with his swing: twice his buffed blow gap (2 x 38 = 76) with the Monster Speed Buff", () => {
+    const speed: Partial<BattleOptions> = { buffs: { defender: { monsterSpeed: true } } };
+    // His blows with the buff, at ground monsters: every trunc(56 / 1.5) + 1 = 38 ticks.
+    const ground = caged(6, 6, 0, speed);
+    ground.apply({ kind: "fling", t: 0, x: 150, y: 150, r: 40, monsters: { C19: 4 } });
+    const blowGaps = gaps(play(ground, true, 30).hits.filter((hit) => !hit.flyer).map((hit) => hit.tick));
+    expect(Math.min(...blowGaps)).toBe(38);
+    const battle = caged(6, 6, 0, speed);
     flingFomor(battle);
     const shots = play(battle, true, 15).hits.filter((hit) => hit.flyer);
     expect(shots.length).toBeGreaterThanOrEqual(8);
-    expect(new Set(gaps(shots.map((shot) => shot.tick)))).toEqual(new Set([Math.trunc(112 / 1.5)]));
+    expect(new Set(gaps(shots.map((shot) => shot.tick)))).toEqual(new Set([2 * 38]));
   });
 
   it("is wasted on a flyer that dies before it lands", () => {
     // 2500 health: the first shard (2336) leaves 164, its frostbite (701 a second) kills it 80 ticks after
-    // it landed, between the second shot (112 after the first) and that shot's hit (40 later).
+    // it landed, between the second shot (114 after the first) and that shot's hit (40 later).
     const battle = caged(6, 6);
     flingFomor(battle, 2500);
     const log = play(battle, true, 15);
@@ -292,8 +306,8 @@ describe("his blows keep their own timer", () => {
     expect(after).toBeGreaterThan(0);
     // A shared timer would hold the shard back a whole swing (57 ticks) after the blow.
     expect(order[after]!.tick - order[after - 1]!.tick).toBeLessThan(CHAMPION_ATTACK_DELAY_DEFAULT);
-    // And the shards still keep their 112 between them.
-    expect(new Set(gaps(order.filter((hit) => hit.shard).map((hit) => hit.tick)))).toEqual(new Set([112]));
+    // And the shards still keep their 114 between them.
+    expect(new Set(gaps(order.filter((hit) => hit.shard).map((hit) => hit.tick)))).toEqual(new Set([114]));
   });
 
   it("neither waits for the other: a blow lands sooner after a shard than a swing's wait", () => {
@@ -305,6 +319,35 @@ describe("his blows keep their own timer", () => {
     expect(after).toBeGreaterThan(0);
     // A shared timer, or a shard that set his swing going again, would hold the blow back 57 ticks or more.
     expect(order[after]!.tick - order[after - 1]!.tick).toBeLessThan(CHAMPION_ATTACK_DELAY_DEFAULT + 1);
+  });
+});
+
+describe("his swing winds on while he shoots flyers", () => {
+  it("turned back on the ground after a blow and some shards, he strikes as soon as he is on his foe", () => {
+    // A blow at a Bando, then shards at the Teratorn till it falls, then the Bandos again.
+    const battle = caged(6, 6, 0, { seed: 1 });
+    battle.apply({ kind: "fling", t: 0, x: 200, y: 200, r: 40, monsters: { C14: 1, C8: 6 } });
+    const flyers = new Set<number>();
+    /** The ticks he stood swinging at a ground foe, from his snapshot. */
+    const atGround: number[] = [];
+    const log = play(battle, true, 30, (_seen, champion) => {
+      for (const creep of battle.creeps()) if (creep.flying) flyers.add(creep.id);
+      const krampus = battle.creeps().find((creep) => creep.id === champion);
+      if (krampus?.state === "attacking" && krampus.targetCreep >= 0 && !flyers.has(krampus.targetCreep)) {
+        atGround.push(battle.tick);
+      }
+    });
+    const order = log.hits.map((hit) => ({ tick: hit.tick, shard: hit.flyer }));
+    // Blow, shard(s), blow.
+    const back = order.findIndex((hit, at) => at > 1 && !hit.shard && order[at - 1]!.shard);
+    expect(back).toBeGreaterThan(1);
+    const shardsFrom = order.findIndex((hit) => hit.shard);
+    expect(order[shardsFrom - 1]!.shard).toBe(false);
+    // The shards outlasted a swing's wait, so his swing is wound down by the time he is back.
+    expect(order[back - 1]!.tick - order[shardsFrom - 1]!.tick).toBeGreaterThan(CHAMPION_ATTACK_DELAY_DEFAULT + 1);
+    // He strikes on the first tick he stands at his ground foe again: no 56 ticks of swing left over.
+    const arrived = atGround.find((tick) => tick > order[back - 1]!.tick)!;
+    expect(order[back]!.tick).toBe(arrived);
   });
 });
 

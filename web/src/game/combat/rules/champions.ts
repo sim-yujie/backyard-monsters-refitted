@@ -409,10 +409,11 @@ export const KRAMPUS_SHARD_SECONDS = 2;
  * same, but with enough time to animate"; answers pace=x2, timer=own,
  * hit=cluster). Korath's fireball is untouched.
  *
- * - Pace: a shard every {@link KRAMPUS_SHARD_DELAY_MULTIPLIER} times his
- *   swing delay (56 ticks, so 112: 1.4 s), shortened and stretched by
- *   whatever shortens and stretches his swing (enrage, the Monster Speed
- *   Buff, a chill).
+ * - Pace: a shard every {@link KRAMPUS_SHARD_DELAY_MULTIPLIER} times the
+ *   real gap between his blows (a 56-tick delay plus the tick that swings:
+ *   57, so 114 ticks, about 1.43 s), shortened and stretched with it by
+ *   whatever speeds or slows his swing (enrage, the Monster Speed Buff, a
+ *   chill), so his damage a second at a flyer stays what it was.
  * - Timer: the shards' own. His blows at ground monsters and buildings keep
  *   their swing timer, as before; neither waits for the other.
  * - Hit: {@link KRAMPUS_SHARD_HIT_TICKS} after the shot, as the ice closes
@@ -421,7 +422,7 @@ export const KRAMPUS_SHARD_SECONDS = 2;
  *   since. The chill and the frostbite land with it.
  */
 
-/** The shards fire this many times slower than his swing. */
+/** A shard comes once in this many of his blow gaps. */
 export const KRAMPUS_SHARD_DELAY_MULTIPLIER = 2;
 
 /** A shard deals this many times Korath's fireball share ({@link KORATH_FIREBALL_DIVISOR}). */

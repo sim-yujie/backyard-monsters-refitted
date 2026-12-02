@@ -27,7 +27,7 @@ import { onSpikeOption, spikeOption, type SpikeOption } from "./spikeChoice";
  * Look only: the hit, its timing and its damage are the engine's. Every option is drawn so its spikes touch the
  * flyer when today's volley does (193/180/170 ms at level 4/5/6), and is gone before his next shot. Since 2 Dec 2026
  * the engine's hit, and so the flyer's number (`iceShardLook(level).lands`), comes 0.5 s after the shot
- * (`KRAMPUS_SHARD_HIT_TICKS`), every 1.4 s.
+ * (`KRAMPUS_SHARD_HIT_TICKS`), every 114 ticks (about 1.43 s).
  */
 
 export type SpikeLook = "modern" | "classic";
