@@ -234,18 +234,24 @@ describe("Trade tab", () => {
   });
 
   it.each([
-    ["traded", { today: { ...today, swapsLeft: 0 } }, TRADE_TEXT.block.traded("6h")],
-    ["mateTraded", { requests: [request({ ready: false })] }, TRADE_TEXT.block.mateTraded("PebbleKing")],
-    ["short", { me: storage(400_000) }, TRADE_TEXT.block.short("1M", resourceName("r3"), "400K")],
-    ["overCap", { me: storage(5_000_000, 5_000_000) }, TRADE_TEXT.block.overCap("500K")],
-    ["mateOverCap", { requests: [request({ storage: storage(0, 5_000_000) })] }, TRADE_TEXT.block.mateOverCap("PebbleKing")],
-    ["mateFull", { requests: [request({ storage: { held: { r1: 0, r2: 0, r3: 19_500_000, r4: 0 }, cap: 20_000_000 } })] }, TRADE_TEXT.block.mateFull("PebbleKing")],
-  ] as const)("Accept is off with a reason: %s", async (block, extra, words) => {
+    ["traded", { today: { ...today, swapsLeft: 0 } }, TRADE_TEXT.block.traded("6h"), "time"],
+    ["mateTraded", { requests: [request({ ready: false })] }, TRADE_TEXT.block.mateTraded("PebbleKing"), "time"],
+    ["short", { me: storage(400_000) }, TRADE_TEXT.block.short("1M", resourceName("r3"), "400K"), undefined],
+    ["overCap", { me: storage(5_000_000, 5_000_000) }, TRADE_TEXT.block.overCap("500K"), undefined],
+    ["mateOverCap", { requests: [request({ storage: storage(0, 5_000_000) })] }, TRADE_TEXT.block.mateOverCap("PebbleKing"), undefined],
+    ["mateFull", { requests: [request({ storage: { held: { r1: 0, r2: 0, r3: 19_500_000, r4: 0 }, cap: 20_000_000 } })] }, TRADE_TEXT.block.mateFull("PebbleKing"), "storagefull"],
+  ] as const)("Accept is off with a reason: %s", async (block, extra, words, icon) => {
     await mount(withView(extra as Partial<TradeView>));
     expect(acceptButton()!.disabled).toBe(true);
     const why = document.querySelector<HTMLElement>(".trade-request__why")!;
     expect(why.dataset["block"]).toBe(block);
     expect(why.textContent).toBe(words);
+    // Owner (2 Dec): no tombstone; an icon only where it means something.
+    expect(why.querySelector<HTMLElement>(".game-icon")?.dataset["icon"]).toBe(icon);
+  });
+
+  it("says the trade is over 10% of storage, with the most you could give (owner, 2 Dec)", () => {
+    expect(TRADE_TEXT.block.overCap("25.3M")).toBe("Over 10% of storage (max 25.3M)");
   });
 
   it("a taken request leaves Mates' requests at once (owner, 19 Nov)", async () => {
