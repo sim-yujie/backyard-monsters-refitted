@@ -23,6 +23,14 @@ import { ARC_HEIGHT, PROJECTILE_TICKS, flightPoint } from "../creepFx";
 
 export type BoltLook = "modern" | "classic";
 
+/**
+ * Which painted bolt: `streak` is round 1 (the light painting above, the default); the others are round 2's
+ * champion designs (2 Dec 2026), each a full-colour painting per look, chosen with `?fomorbolt=<design>` while the
+ * owner picks one. See {@link DESIGNS}.
+ */
+export const BOLT_DESIGNS = ["streak", "lance", "void", "shard", "maw"] as const;
+export type BoltDesign = (typeof BOLT_DESIGNS)[number];
+
 const MS_PER_TICK = 1000 / 80;
 
 /* ── The sheet ─────────────────────────────────────────────────────────── */
@@ -105,6 +113,74 @@ export const BOLT_PALETTES: Readonly<Record<BoltLook, Palette>> = {
 /** The Modern glow's strength (added light). */
 const GLOW_ALPHA = 0.25;
 
+/* ── Round 2: full-colour designs ──────────────────────────────────────── */
+
+/** How one look of a round-2 design is laid: its own painting, untinted, over a dark copy of itself. */
+interface SolidLook {
+  /** The dark under-copy's tint and strength, so the piece reads on bright sand and stone roofs. */
+  readonly ink: number;
+  readonly inkAlpha: number;
+  /** The under-copy is this much larger than the painting: along the piece, across it. */
+  readonly inkScale: { readonly along: number; readonly across: number };
+  /** Modern only: the painting again as added light, this tint and strength (off on low effects). */
+  readonly glow?: { readonly tint: number; readonly alpha: number };
+  /** World px between his mouth and the launch flash's root, so the flash sits in front of his mouth. */
+  readonly launchLead: number;
+}
+
+interface SolidDesign {
+  /** World px at 100% zoom the painting's fitted extent spans (the cut fits each part's widest side to FIT). */
+  readonly drawn: Readonly<Record<BoltPart, number>>;
+  /** Painted launch columns played, two ticks each (over before his next spit). */
+  readonly launchFrames: readonly number[];
+  readonly looks: Readonly<Record<BoltLook, SolidLook>>;
+}
+
+/**
+ * Round 2's designs. The cut (`art-samples/fomor-bolt2/tools/cut2.py`) lays every painting the same way: the bolt
+ * nose to the right with its nose at the fitted extent's right edge, the launch with its root (where it leaves the
+ * mouth) at the extent's left edge, the impact centred. So the code anchors the bolt at its nose and the launch at
+ * its root, and nothing is drawn behind his mouth.
+ */
+export const DESIGNS: Readonly<Record<Exclude<BoltDesign, "streak">, SolidDesign>> = {
+  lance: {
+    drawn: { bolt: 58, launch: 30, impact: 60 },
+    launchFrames: [1, 2, 3, 4],
+    looks: {
+      modern: { ink: 0x1a0420, inkAlpha: 0.7, inkScale: { along: 1.06, across: 1.2 }, glow: { tint: 0xff4fd8, alpha: 0.22 }, launchLead: 6 },
+      classic: { ink: 0x2a0c24, inkAlpha: 0.55, inkScale: { along: 1.05, across: 1.15 }, launchLead: 6 },
+    },
+  },
+  void: {
+    drawn: { bolt: 52, launch: 30, impact: 64 },
+    launchFrames: [1, 2, 3, 4],
+    looks: {
+      modern: { ink: 0x14031c, inkAlpha: 0.6, inkScale: { along: 1.06, across: 1.12 }, glow: { tint: 0xd94cff, alpha: 0.2 }, launchLead: 6 },
+      classic: { ink: 0x24102a, inkAlpha: 0.5, inkScale: { along: 1.05, across: 1.1 }, launchLead: 6 },
+    },
+  },
+  shard: {
+    drawn: { bolt: 58, launch: 30, impact: 60 },
+    launchFrames: [1, 2, 3, 4],
+    looks: {
+      modern: { ink: 0x1a0420, inkAlpha: 0.65, inkScale: { along: 1.06, across: 1.18 }, glow: { tint: 0xc060ff, alpha: 0.22 }, launchLead: 6 },
+      classic: { ink: 0x2a0c24, inkAlpha: 0.5, inkScale: { along: 1.05, across: 1.12 }, launchLead: 6 },
+    },
+  },
+  maw: {
+    drawn: { bolt: 58, launch: 30, impact: 62 },
+    launchFrames: [1, 2, 3, 4],
+    looks: {
+      modern: { ink: 0x1a0420, inkAlpha: 0.65, inkScale: { along: 1.05, across: 1.12 }, glow: { tint: 0xff4fd8, alpha: 0.2 }, launchLead: 6 },
+      classic: { ink: 0x2a0c24, inkAlpha: 0.5, inkScale: { along: 1.04, across: 1.1 }, launchLead: 6 },
+    },
+  },
+};
+
+/** The sheet a design draws in a look. */
+export const sheetUrl = (design: BoltDesign, look: BoltLook): string =>
+  design === "streak" ? "/assets/fx/fomorbolt.webp" : `/assets/fx/fomorbolt-${design}-${look}.webp`;
+
 /* ── The pieces at one moment (pure: tests read this) ─────────────────── */
 
 export interface BoltPiece {
@@ -134,6 +210,8 @@ export interface BoltMoment {
   readonly flight?: number;
   /** Low effects: no glow. */
   readonly low?: boolean;
+  /** Which painting (round 1's streak when left out). */
+  readonly design?: BoltDesign;
 }
 
 const lay = (
@@ -166,6 +244,7 @@ const lay = (
 
 /** Every piece one shot draws `age` ticks after the swing, bottom first. */
 export const boltPieces = (moment: BoltMoment): BoltPiece[] => {
+  if (moment.design && moment.design !== "streak") return solidPieces(moment, DESIGNS[moment.design]);
   const { look, from, to, age } = moment;
   const flight = moment.flight ?? PROJECTILE_TICKS;
   const low = moment.low === true;
@@ -195,16 +274,102 @@ export const boltPieces = (moment: BoltMoment): BoltPiece[] => {
   return out;
 };
 
-/* ── The switch for filming ────────────────────────────────────────────── */
-
-/** `?fomorbolt=old` draws today's orb instead (filming the before and after; the painted bolt otherwise). */
-export const paintedFomorBoltFrom = (search: string): boolean => {
-  try {
-    return new URLSearchParams(search).get("fomorbolt")?.toLowerCase() !== "old";
-  } catch {
-    return true;
+/**
+ * One round-2 piece: the dark under-copy, the painting itself (untinted), and in Modern the added glow. `at` is
+ * the sprite's centre. A piece heading left is mirrored top to bottom, so its lit side and a maw's fangs stay
+ * the right way up.
+ */
+const laySolid = (
+  out: BoltPiece[],
+  style: SolidLook,
+  low: boolean,
+  part: BoltPart,
+  frame: number,
+  at: Point,
+  rotation: number,
+  k: number,
+  along = 1,
+): void => {
+  const flip = Math.cos(rotation) < 0 ? -1 : 1;
+  const base = { part, frame, x: at.x, y: at.y, rotation };
+  out.push({
+    ...base,
+    layer: "ink",
+    scaleX: k * along * style.inkScale.along,
+    scaleY: k * style.inkScale.across * flip,
+    tint: style.ink,
+    alpha: style.inkAlpha,
+    add: false,
+  });
+  out.push({ ...base, layer: "core", scaleX: k * along, scaleY: k * flip, tint: 0xffffff, alpha: 1, add: false });
+  if (style.glow && !low) {
+    out.push({ ...base, layer: "glow", scaleX: k * along, scaleY: k * flip, tint: style.glow.tint, alpha: style.glow.alpha, add: true });
   }
 };
+
+const solidPieces = (moment: BoltMoment, design: SolidDesign): BoltPiece[] => {
+  const { look, from, to, age } = moment;
+  const flight = moment.flight ?? PROJECTILE_TICKS;
+  const low = moment.low === true;
+  const style = design.looks[look];
+  const out: BoltPiece[] = [];
+  if (age < 0 || age >= boltLasts(flight)) return out;
+  const path = Math.atan2(to.y - from.y, to.x - from.x);
+  const launch = Math.floor(age / LAUNCH_FRAME_TICKS);
+  if (launch < design.launchFrames.length) {
+    // Root at the lead in front of his mouth, the flash reaching on along the path.
+    const reach = style.launchLead + design.drawn.launch / 2;
+    const at = { x: from.x + Math.cos(path) * reach, y: from.y + Math.sin(path) * reach };
+    laySolid(out, style, low, "launch", design.launchFrames[launch]!, at, path, design.drawn.launch / FIT);
+  }
+  if (age < flight) {
+    // The nose flies the shot's arc from a little in front of his mouth (so the tail starts at the mouth, never
+    // behind it) and lands on the target on the landing tick; the body trails it, squashed until it is clear
+    // of the mouth.
+    const length = design.drawn.bolt;
+    const lead = Math.min(length * 0.6, Math.hypot(to.x - from.x, to.y - from.y) * 0.4);
+    const start = { x: from.x + Math.cos(path) * lead, y: from.y + Math.sin(path) * lead };
+    const nose = flightPoint(start, to, age, flight, ARC_HEIGHT);
+    const back = flightPoint(start, to, age - 0.25, flight, ARC_HEIGHT);
+    const ahead = flightPoint(start, to, age + 0.25, flight, ARC_HEIGHT);
+    const heading = Math.atan2(ahead.y - back.y, ahead.x - back.x);
+    const along = Math.max(0.05, Math.min(1, Math.hypot(nose.x - from.x, nose.y - from.y) / length));
+    const half = (length * along) / 2;
+    const at = { x: nose.x - Math.cos(heading) * half, y: nose.y - Math.sin(heading) * half };
+    const frame = Math.floor((age * MS_PER_TICK) / BOLT_FRAME_MS) % BOLT_FRAMES;
+    laySolid(out, style, low, "bolt", frame, at, heading, length / FIT, along);
+    return out;
+  }
+  const impact = Math.floor(((age - flight) * MS_PER_TICK) / IMPACT_FRAME_MS);
+  if (impact < IMPACT_FRAMES) laySolid(out, style, low, "impact", impact, to, 0, design.drawn.impact / FIT);
+  return out;
+};
+
+/* ── The switch for filming ────────────────────────────────────────────── */
+
+/**
+ * `?fomorbolt=old` draws today's orb instead (filming the before and after); `?fomorbolt=lance|void|shard|maw` one
+ * of round 2's designs; anything else round 1's streak.
+ */
+export const fomorBoltDesignFrom = (search: string): BoltDesign | null => {
+  try {
+    const asked = new URLSearchParams(search).get("fomorbolt")?.toLowerCase();
+    if (asked === "old") return null;
+    return BOLT_DESIGNS.find((design) => design === asked) ?? "streak";
+  } catch {
+    return "streak";
+  }
+};
+
+export const fomorBoltDesign = (): BoltDesign | null => {
+  try {
+    return fomorBoltDesignFrom(window.location.search);
+  } catch {
+    return "streak";
+  }
+};
+
+export const paintedFomorBoltFrom = (search: string): boolean => fomorBoltDesignFrom(search) !== null;
 
 export const paintedFomorBolt = (): boolean => {
   try {
@@ -220,6 +385,8 @@ export interface FomorBoltHost {
   readonly classic: boolean;
   /** Low effects or reduced juice: no glow. */
   readonly low: boolean;
+  /** Which painting (round 1's streak when left out). */
+  readonly design?: BoltDesign;
   /** The sheet; a test hands in its own. */
   readonly load?: (url: string) => Promise<Texture>;
 }
@@ -242,9 +409,11 @@ export class FomorBoltFx {
   readonly root = new Container();
   private used = 0;
   private readonly look: BoltLook;
+  private readonly design: BoltDesign;
 
   constructor(private readonly host: FomorBoltHost) {
     this.look = host.classic ? "classic" : "modern";
+    this.design = host.design ?? "streak";
     this.root.eventMode = "none";
   }
 
@@ -261,7 +430,7 @@ export class FomorBoltFx {
     // the thin spikes break up and shimmer.
     const load =
       this.host.load ?? ((url: string) => Assets.load<Texture>({ src: url, data: { autoGenerateMipmaps: true } }));
-    load(artUrl("/assets/fx/fomorbolt.webp")).then(
+    load(artUrl(sheetUrl(this.design, this.look))).then(
       (texture) => {
         this.sheet = texture;
       },
@@ -287,7 +456,15 @@ export class FomorBoltFx {
       if (age >= boltLasts(shot.flight)) continue;
       this.shots[keep++] = shot;
       if (age < 0) continue;
-      const pieces = boltPieces({ look: this.look, from: shot.from, to: shot.to, age, flight: shot.flight, low: this.host.low });
+      const pieces = boltPieces({
+        look: this.look,
+        from: shot.from,
+        to: shot.to,
+        age,
+        flight: shot.flight,
+        low: this.host.low,
+        design: this.design,
+      });
       for (const piece of pieces) this.draw(piece);
     }
     this.shots.length = keep;

@@ -3,14 +3,18 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { PROJECTILE_TICKS } from "../creepFx";
 import {
+  BOLT_DESIGNS,
   BOLT_PALETTES,
+  DESIGNS,
   IMPACT_TICKS,
   LAUNCH_FRAMES,
   LAUNCH_TICKS,
   type BoltLook,
   boltLasts,
   boltPieces,
+  fomorBoltDesignFrom,
   paintedFomorBoltFrom,
+  sheetUrl,
 } from "./fomorBoltFx";
 
 const from = { x: 100, y: 100 };
@@ -82,5 +86,90 @@ describe("Fomor's painted bolt", () => {
 
   it("has its sheet on disk", () => {
     expect(existsSync(resolve(__dirname, "../../../../../server/public/assets/fx/fomorbolt.webp"))).toBe(true);
+  });
+});
+
+describe("Fomor's round-2 bolts (lance, void, shard, maw)", () => {
+  const designs = BOLT_DESIGNS.filter((d) => d !== "streak");
+  const looks: BoltLook[] = ["modern", "classic"];
+  const pieceAt = (design: (typeof designs)[number], look: BoltLook, age: number, a = from, b = to, low = false) =>
+    boltPieces({ look, from: a, to: b, age, low, design });
+
+  it("is picked by the address; old is today's orb and anything else round 1", () => {
+    expect(fomorBoltDesignFrom("?fomorbolt=old")).toBeNull();
+    for (const d of designs) expect(fomorBoltDesignFrom(`?fomorbolt=${d.toUpperCase()}`)).toBe(d);
+    expect(fomorBoltDesignFrom("")).toBe("streak");
+    expect(fomorBoltDesignFrom("?fomorbolt=new")).toBe("streak");
+  });
+
+  it("draws nothing behind his mouth, whichever way he spits", () => {
+    const FIT = 176;
+    for (const d of designs) {
+      for (const look of looks) {
+        for (const angle of [0, 0.7, 1.6, 2.5, 3.14, -2.2, -1.2]) {
+          const b = { x: from.x + Math.cos(angle) * 110, y: from.y + Math.sin(angle) * 110 };
+          const ux = Math.cos(angle), uy = Math.sin(angle);
+          for (let age = 0; age < PROJECTILE_TICKS; age += 0.5) {
+            for (const p of pieceAt(d, look, age, from, b)) {
+              if (p.part === "impact") continue;
+              // The piece's back end: the launch's root, the bolt's tail (both laid along +x in the cell).
+              const half = (Math.abs(p.scaleX) * FIT) / 2;
+              const backX = p.x - Math.cos(p.rotation) * half;
+              const backY = p.y - Math.sin(p.rotation) * half;
+              const behind = (backX - from.x) * ux + (backY - from.y) * uy;
+              expect(behind, `${d} ${look} ${p.part} ${p.layer} angle ${angle} age ${age}`).toBeGreaterThan(-4);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it("is twice round 1's size, a launch in front of his mouth, and an impact where it lands", () => {
+    for (const d of designs) {
+      expect(DESIGNS[d].drawn.bolt).toBeGreaterThanOrEqual(50);
+      expect(DESIGNS[d].drawn.impact).toBeGreaterThanOrEqual(56);
+      expect(DESIGNS[d].launchFrames.length * 2).toBeLessThan(SWING_GAP_TICKS);
+      for (const look of looks) {
+        const launch = pieceAt(d, look, 0).find((p) => p.part === "launch" && p.layer === "core")!;
+        expect(launch.x).toBeGreaterThan(from.x + DESIGNS[d].drawn.launch / 2);
+        const impact = pieceAt(d, look, PROJECTILE_TICKS).find((p) => p.layer === "core")!;
+        expect([impact.part, impact.x, impact.y]).toEqual(["impact", to.x, to.y]);
+        expect(pieceAt(d, look, PROJECTILE_TICKS + IMPACT_TICKS)).toEqual([]);
+      }
+    }
+  });
+
+  it("lands its nose on the target and keeps the painting the right way up when it flies left", () => {
+    for (const d of designs) {
+      const late = pieceAt(d, "modern", PROJECTILE_TICKS - 0.01).find((p) => p.part === "bolt" && p.layer === "core")!;
+      const nose = late.x + Math.cos(late.rotation) * ((late.scaleX * 176) / 2);
+      expect(nose).toBeCloseTo(to.x, 0);
+      const left = { x: from.x - 110, y: from.y };
+      const flying = pieceAt(d, "modern", 8, from, left).find((p) => p.part === "bolt" && p.layer === "core")!;
+      expect(flying.scaleY).toBeLessThan(0);
+      const right = pieceAt(d, "modern", 8).find((p) => p.part === "bolt" && p.layer === "core")!;
+      expect(right.scaleY).toBeGreaterThan(0);
+    }
+  });
+
+  it("paints each look untinted over a dark copy, with added light in Modern only (not on low effects)", () => {
+    for (const d of designs) {
+      const layers = (look: BoltLook, low = false) =>
+        pieceAt(d, look, 8, from, to, low).filter((p) => p.part === "bolt").map((p) => p.layer);
+      expect(layers("modern")).toEqual(["ink", "core", "glow"]);
+      expect(layers("modern", true)).toEqual(["ink", "core"]);
+      expect(layers("classic")).toEqual(["ink", "core"]);
+      const core = pieceAt(d, "classic", 8).find((p) => p.layer === "core")!;
+      expect(core.tint).toBe(0xffffff);
+    }
+  });
+
+  it("has a sheet per look on disk", () => {
+    for (const d of designs) {
+      for (const look of looks) {
+        expect(existsSync(resolve(__dirname, `../../../../../server/public${sheetUrl(d, look)}`)), `${d} ${look}`).toBe(true);
+      }
+    }
   });
 });

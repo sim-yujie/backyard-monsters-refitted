@@ -6,7 +6,7 @@ import { FrostBakeFx, type FrostBakeHost, KRAMPUS_ABILITY_SET, KRAMPUS_AURA_SET 
 import { BreathJetFx } from "./breath/breathJet";
 import { breathFrame, holdsBreathPose } from "./breath/breathPose";
 import { IceShardFx } from "./iceShard/iceShardFx";
-import { FomorBoltFx, paintedFomorBolt } from "./fomorBolt/fomorBoltFx";
+import { FomorBoltFx, fomorBoltDesign, paintedFomorBolt } from "./fomorBolt/fomorBoltFx";
 import {
   KORATH_ID,
   KRAMPUS_ICE_SHARDS_LEVEL,
@@ -1345,6 +1345,7 @@ export class AttackBattleLayer {
     if (options.fomorBolt ?? paintedFomorBolt()) {
       this.fomorBolt = new FomorBoltFx({
         classic: this.classic,
+        design: fomorBoltDesign() ?? "streak",
         low: this.effectsLow || this.juice === "reduced",
         ...(options.fomorBoltSheet ? { load: options.fomorBoltSheet } : {}),
       });
