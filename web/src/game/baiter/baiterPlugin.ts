@@ -8,6 +8,7 @@ import { testDropPlugin } from "@/game/attack/plugins/drop";
 import { maxHp, ticks } from "@/game/combat/rules";
 import { championEntry } from "@/game/yard/championCatalogue";
 import { ArenaEndBar } from "@/ui/attack/ArenaEndBar";
+import { SpikePicker } from "@/ui/attack/SpikePicker";
 import { BaiterDock, baiterNote } from "@/ui/attack/BaiterSummary";
 import { TestReportPanel } from "@/ui/attack/TestReport";
 import { baiterRecorder, type BaiterRecorder } from "./baiterRecord";
@@ -98,6 +99,12 @@ export const createBaiterPlugin = (
   if (arena && !replay) bucketFor(session, bucketOptionsOf({ test: true })).pickChampion(arena.attacker.t);
   // No monsters in an arena fight: its dock shows the champion alone (`arena.css`).
   if (arena) mounts.dock.classList.add("arena-fight");
+  // Krampus's Ice Shards trials (owner, 2 Dec 2026): a chip over a fight he is in, to switch looks mid-fight.
+  const KRAMPUS = 6;
+  const spikes =
+    arena && (arena.attacker.t === KRAMPUS || arena.defender.t === KRAMPUS)
+      ? new SpikePicker({ floating: true }).mount(mounts.hudLayer ?? document.body)
+      : null;
   // The test starts with the player's first drop, and so does its Goals
   // record: a test stopped before anything was dropped asks for nothing.
   let started = false;
@@ -289,6 +296,7 @@ export const createBaiterPlugin = (
     dock.destroy();
     report?.close();
     arenaEnd?.destroy();
+    spikes?.destroy();
   };
 };
 
