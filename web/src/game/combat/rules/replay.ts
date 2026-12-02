@@ -112,6 +112,11 @@ export interface ReplayInput {
    * before 9.4 did (`BattleOptions.wholeZombieHealth`).
    */
   readonly wholeZombieHealth?: boolean;
+  /**
+   * False lets Korath fight with the powers his power level gives, as the
+   * rules before 9.6 did (`BattleOptions.powerlessKorath`).
+   */
+  readonly powerlessKorath?: boolean;
 }
 
 /** What {@link replayRaid} is handed: the defender's side only (issue #226). */
@@ -232,6 +237,7 @@ export const replayAttack = (input: ReplayInput): ReplayOutcome => {
     ...(input.flashKrallen === false ? { flashKrallen: false } : {}),
     ...(input.wholeHealth === false ? { wholeHealth: false } : {}),
     ...(input.wholeZombieHealth === false ? { wholeZombieHealth: false } : {}),
+    ...(input.powerlessKorath === false ? { powerlessKorath: false } : {}),
   };
 
   const battle = createBattle(yard, options);

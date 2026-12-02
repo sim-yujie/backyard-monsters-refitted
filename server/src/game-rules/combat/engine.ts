@@ -755,6 +755,16 @@ export interface BattleOptions {
    * plays as it was fought.
    */
   readonly wholeZombieHealth?: boolean;
+  /**
+   * Whether Korath fights with no powers whatever his power level (patch 9.6,
+   * owner, 1 Dec 2026: "remove all abilities for korath in BETA 9"; they
+   * unlock with event gems in beta 10): no Burn flame, no Breath of Fire at
+   * a flyer, no Fists of Doom quake, attacking or caged. Absent or true, he
+   * has none, whatever a log, a cage, a Baiter test or a Monster Madness prize
+   * says; false is the rule before, for an attack started under older rules
+   * (the server's replay of its session), which plays as it was fought.
+   */
+  readonly powerlessKorath?: boolean;
 }
 
 /**
@@ -2473,6 +2483,14 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   /** A Rezghul's zombie rises on a whole full health (`BattleOptions.wholeZombieHealth`). */
   const wholeZombieRules = options.wholeZombieHealth !== false;
   /**
+   * A champion's power level as the fight reads it: its class's
+   * (`championPower`), but none for Korath under patch 9.6's rule
+   * (`BattleOptions.powerlessKorath`).
+   */
+  const powerlessKorathRules = options.powerlessKorath !== false;
+  const fightPower = (id: string, power: number | undefined): number =>
+    powerlessKorathRules && id === KORATH_ID ? 0 : championPower(id, power);
+  /**
    * An attacking Krallen fought by Flash's rules of patch 8.6
    * ({@link BattleOptions.flashKrallen}). She has no Mode under them
    * (`hasMode`), so this is Flash's Krallen; every other champion, and her
@@ -3454,7 +3472,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     lootAura = false,
   ): void => {
     const id = creep.monsterId;
-    creep.power = championPower(id, power);
+    creep.power = fightPower(id, power);
     creep.frame = frame ?? startFrame(creep.flying);
     const screen = screenPointOf(at.x, at.y);
     const spawnSx = Math.trunc(screen.x / 100) * 100;
@@ -3694,7 +3712,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       hitFlags: championReach(
         id,
         level,
-        championPower(id, caged.pl ?? 0),
+        fightPower(id, caged.pl ?? 0),
         fightFlags(true, flying, range),
       ),
     };

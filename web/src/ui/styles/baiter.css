@@ -329,6 +329,11 @@
   min-width: 0;
 }
 
+/* No Power picker for Korath: no powers in beta 9 (patch 9.6). */
+.baiter-champion__field[hidden] {
+  display: none;
+}
+
 .baiter-champion__caption {
   font-size: var(--text-xs);
   color: var(--colour-text-muted);

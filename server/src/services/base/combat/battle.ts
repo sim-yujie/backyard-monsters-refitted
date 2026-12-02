@@ -70,7 +70,9 @@ export interface BattleAttacker extends LootAttacker {
  * and 9.2's, `90eed38ba0369a60`, keep both too: an attack started on them and
  * landed after patch 9.3's Korath habits moved the version. 9.3's,
  * `01545754b36f7e91`, keeps both too: an attack started on it and landed
- * after patch 9.4's whole zombie health moved the version.
+ * after patch 9.4's whole zombie health moved the version. 9.4's and 9.5's,
+ * `d84f0083e522b278`, keep both too: an attack started on them and landed
+ * after patch 9.6's powerless Korath moved the version.
  */
 const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
   "92ea2dbbfe06531c",
@@ -78,17 +80,29 @@ const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
   "15bf255b01aafabc",
   "90eed38ba0369a60",
   "01545754b36f7e91",
+  "d84f0083e522b278",
 ];
 
 /**
  * The older rules versions that already raise a Rezghul's zombie on a whole
  * full health (patch 9.4, owner's option 1, 30 Nov 2026;
- * `BattleOptions.wholeZombieHealth`). None yet: patch 9.4 brought it, so
- * every older version raises on the fraction. When a later change moves the
- * version again, list 9.4's here (and in {@link WHOLE_HEALTH_RULES_SINCE_8_7}),
- * so an attack started on 9.4 and landed after keeps it.
+ * `BattleOptions.wholeZombieHealth`): 9.4's and 9.5's own,
+ * `d84f0083e522b278`, so an attack started on them and landed after patch
+ * 9.6's powerless Korath moved the version keeps it. Every older version
+ * raises on the fraction.
  */
-const WHOLE_ZOMBIE_HEALTH_RULES_SINCE_9_4: readonly string[] = [];
+const WHOLE_ZOMBIE_HEALTH_RULES_SINCE_9_4: readonly string[] = ["d84f0083e522b278"];
+
+/**
+ * The older rules versions that already fight Korath with no powers (patch
+ * 9.6, owner, 1 Dec 2026; `BattleOptions.powerlessKorath`). None yet: patch
+ * 9.6 brought it, so every older version fights him with the powers his power
+ * level gives. When a later change moves the version again, list 9.6's here
+ * (and in {@link WHOLE_HEALTH_RULES_SINCE_8_7} and
+ * {@link WHOLE_ZOMBIE_HEALTH_RULES_SINCE_9_4}), so an attack started on 9.6
+ * and landed after keeps it.
+ */
+const POWERLESS_KORATH_RULES_SINCE_9_6: readonly string[] = [];
 
 /**
  * The older rules versions that already fight Krallen by patch 8.6's rules
@@ -152,6 +166,7 @@ export const battleReplayInput = ({
   const modelessKrallen = rulesNow || stampIn(KRALLEN_RULES_SINCE_8_6);
   const wholeHealth = rulesNow || stampIn(WHOLE_HEALTH_RULES_SINCE_8_7);
   const wholeZombieHealth = rulesNow || stampIn(WHOLE_ZOMBIE_HEALTH_RULES_SINCE_9_4);
+  const powerlessKorath = rulesNow || stampIn(POWERLESS_KORATH_RULES_SINCE_9_6);
   const fighter: LootAttacker = {
     academy,
     champion: attacker.champion ?? null,
@@ -206,6 +221,10 @@ export const battleReplayInput = ({
     // attack started under these rules; one started under older rules raises
     // it on the fraction, as it was fought.
     wholeZombieHealth,
+    // Korath fights with no powers (patch 9.6) only in an attack started under
+    // these rules; one started under older rules keeps the powers its power
+    // level gave, as it was fought.
+    powerlessKorath,
   };
 };
 

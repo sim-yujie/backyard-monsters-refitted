@@ -171,9 +171,17 @@ export const maxOf = (army: TestArmy, id: string, cap: number): number => {
 /** The highest evolution level of champion type `t`: 6, Krallen 5; 0 for an unknown type. */
 export const championLevels = (t: number): number => championEntry(t)?.levels ?? 0;
 
-/** The highest power level of champion type `t`: 3, Krallen 2. */
+/** Korath's champion type (`championModel.ts` `KORATH_TYPE`). */
+const KORATH_TYPE = 4;
+
+/**
+ * The highest power level of champion type `t`: 3, Krallen 2, Korath 0 (patch
+ * 9.6, owner, 1 Dec 2026: no Korath abilities in beta 9; they unlock with
+ * event gems in beta 10), so his test pick has no Power picker and a
+ * remembered one with powers is cut to none.
+ */
 export const championPowerLevels = (t: number): number =>
-  t === KRALLEN_TYPE ? KRALLEN_MAX_POWER_LEVEL : CHAMPION_MAX_POWER_LEVEL;
+  t === KORATH_TYPE ? 0 : t === KRALLEN_TYPE ? KRALLEN_MAX_POWER_LEVEL : CHAMPION_MAX_POWER_LEVEL;
 
 /**
  * A champion pick made whole: its level and power level in range, and its

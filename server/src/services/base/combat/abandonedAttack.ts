@@ -134,6 +134,12 @@ export interface AbandonedInput {
    */
   wholeZombieHealth?: boolean;
   /**
+   * Whether Korath fights with no powers (patch 9.6,
+   * `BattleOptions.powerlessKorath`): false for an attack whose session was
+   * minted under older rules. Absent is true.
+   */
+  powerlessKorath?: boolean;
+  /**
    * Whether the battle fights on to where a hand-played attack would have
    * ended, instead of stopping at {@link tick} (bug #77, owner's pick A,
    * patch 9.4): a Repeat attack (`autoAttack.ts`), whose checkpoint says so
@@ -423,6 +429,7 @@ export const replayAbandonedAttack = (
       ...(input.flashKrallen === false && { flashKrallen: false }),
       ...(input.wholeHealth === false && { wholeHealth: false }),
       ...(input.wholeZombieHealth === false && { wholeZombieHealth: false }),
+      ...(input.powerlessKorath === false && { powerlessKorath: false }),
       // Each attacking champion's lesson for its brain (issue #219); reads only.
       learn: true,
     }

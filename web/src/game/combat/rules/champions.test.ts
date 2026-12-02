@@ -118,6 +118,11 @@ describe("a champion's building (`ChampionBase.findTarget`)", () => {
 });
 
 describe("Korath (issue #222)", () => {
+  /**
+   * His powers as the rules before patch 9.6 fought them: beta 9 has none
+   * (`BattleOptions.powerlessKorath`, below), so these play by the old rules.
+   */
+  const POWERED = { powerlessKorath: false } as const;
   /** A Champion Cage with a Town Hall beside it for the attackers to go for. */
   const cageYard = () =>
     yardOf({
@@ -144,6 +149,7 @@ describe("Korath (issue #222)", () => {
 
   it("fireballs a flyer for a quarter of his damage from power level 2 at level 4, and it burns", () => {
     const battle = createBattle(cageYard(), {
+      ...POWERED,
       seed: 5,
       defenderChampions: [{ t: 4, l: 4, hp: 200_000, pl: 2, fb: 2 }],
     });
@@ -182,6 +188,7 @@ describe("Korath (issue #222)", () => {
     it(`${burns ? "leaves" : "leaves no"} flame on what he hits defending at power level ${pl} (Burn, owner 11 Nov 2026)`, () => {
       // An attacking Gorgo, tough enough to outlive his blows and burn.
       const battle = createBattle(cageYard(), {
+      ...POWERED,
         seed: 5,
         defenderChampions: [{ t: 4, l: 3, hp: 500_000, pl }],
       });
@@ -200,6 +207,7 @@ describe("Korath (issue #222)", () => {
     it(`${burns ? "burns" : "does not burn"} a defending champion when he attacks at power level ${pl}`, () => {
       // Korath flung at a yard whose cage holds a Gorgo, who comes out to fight him.
       const battle = createBattle(cageYard(), {
+      ...POWERED,
         seed: 5,
         defenderChampions: [{ t: 1, l: 6, hp: 500_000, pl: 0 }],
       });
@@ -210,6 +218,7 @@ describe("Korath (issue #222)", () => {
 
   it("cannot touch a flyer without the fireball", () => {
     const battle = createBattle(cageYard(), {
+      ...POWERED,
       seed: 5,
       defenderChampions: [{ t: 4, l: 4, hp: 200_000, pl: 1 }],
     });
@@ -219,6 +228,7 @@ describe("Korath (issue #222)", () => {
 
   it("quakes after three blows, 48 frames after he stops, from power level 3 at level 5", () => {
     const battle = createBattle(cageYard(), {
+      ...POWERED,
       seed: 5,
       levels: { C6: 10 },
       defenderChampions: [{ t: 4, l: 5, hp: 500_000, pl: 3 }],
@@ -236,6 +246,7 @@ describe("Korath (issue #222)", () => {
 
   it("never quakes a power level short", () => {
     const battle = createBattle(cageYard(), {
+      ...POWERED,
       seed: 5,
       levels: { C6: 10 },
       defenderChampions: [{ t: 4, l: 5, hp: 500_000, pl: 2 }],
@@ -254,12 +265,79 @@ describe("Korath (issue #222)", () => {
       buildings[String(id)] = { id, t: 17, l: 1, X: -40 + index * 20, Y: 140 };
     }
     const yard = yardOf(buildings);
-    const battle = createBattle(yard, { seed: 9 });
+    const battle = createBattle(yard, { seed: 9, ...POWERED });
     fling(battle, 160, {}, { t: 4, l: 6, pl: 3 });
     const { quakes } = korathHits(battle, 1200);
     expect(quakes.length).toBeGreaterThan(0);
     const walls = yard.buildings.filter((building) => building.type === 17);
     expect(walls.some((wall) => wall.hp < wall.maxHp)).toBe(true);
+  });
+
+  describe("no powers in beta 9 (patch 9.6, owner 1 Dec 2026)", () => {
+    it("a caged Korath at power level 3 neither quakes, burns nor fireballs; the old rules still do all three", () => {
+      const quakesOf = (options: { powerlessKorath?: boolean }) => {
+        const battle = createBattle(cageYard(), {
+          seed: 5,
+          levels: { C6: 10 },
+          defenderChampions: [{ t: 4, l: 6, hp: 500_000, pl: 3 }],
+          ...options,
+        });
+        fling(battle, 140, { C6: 30 });
+        return korathHits(battle, 1500).quakes;
+      };
+      expect(quakesOf({})).toEqual([]);
+      expect(quakesOf({ powerlessKorath: true })).toEqual([]);
+      expect(quakesOf(POWERED).length).toBeGreaterThan(0);
+
+      const flyerHits = (options: { powerlessKorath?: boolean }) => {
+        const battle = createBattle(cageYard(), {
+          seed: 5,
+          defenderChampions: [{ t: 4, l: 6, hp: 200_000, pl: 3, fb: 2 }],
+          ...options,
+        });
+        fling(battle, 140, { C14: 3 });
+        return korathHits(battle, 1200).hits;
+      };
+      expect(flyerHits({})).toEqual([]);
+      expect(flyerHits(POWERED).length).toBeGreaterThan(0);
+
+      const burns = (options: { powerlessKorath?: boolean }) => {
+        const battle = createBattle(cageYard(), {
+          seed: 5,
+          defenderChampions: [{ t: 4, l: 3, hp: 500_000, pl: 3 }],
+          ...options,
+        });
+        fling(battle, 140, {}, { t: 1, l: 6, pl: 0 });
+        return flamesOf(battle, 1500, true).burning;
+      };
+      expect(burns({})).toBe(false);
+      expect(burns(POWERED)).toBe(true);
+    });
+
+    it("an attacking Korath at power level 3 neither quakes nor burns; the old rules still do", () => {
+      const quakesOf = (options: { powerlessKorath?: boolean }) => {
+        const buildings: Record<string, CombatBuildingDataMap[string]> = {
+          "1": { id: 1, t: 14, l: 10, X: 0, Y: 0 },
+        };
+        const battle = createBattle(yardOf(buildings), { seed: 9, ...options });
+        fling(battle, 160, {}, { t: 4, l: 6, pl: 3 });
+        return korathHits(battle, 1200).quakes;
+      };
+      expect(quakesOf({})).toEqual([]);
+      expect(quakesOf(POWERED).length).toBeGreaterThan(0);
+
+      const burns = (options: { powerlessKorath?: boolean }) => {
+        const battle = createBattle(cageYard(), {
+          seed: 5,
+          defenderChampions: [{ t: 1, l: 6, hp: 500_000, pl: 0 }],
+          ...options,
+        });
+        fling(battle, 140, {}, { t: 4, l: 3, pl: 3 });
+        return flamesOf(battle, 1500, false).burning;
+      };
+      expect(burns({})).toBe(false);
+      expect(burns(POWERED)).toBe(true);
+    });
   });
 
   it("deals the linear blast of `DealLinearAEDamage`", () => {

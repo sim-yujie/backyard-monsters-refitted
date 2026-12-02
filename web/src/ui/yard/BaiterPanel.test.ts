@@ -181,6 +181,26 @@ describe("BaiterPanel", () => {
     expect(panel.army.monsters.C2!.count).toBe(0);
   });
 
+  it("offers Korath no power level: he has no powers in beta 9 (patch 9.6)", () => {
+    const { panel } = open();
+    const powerField = (): HTMLElement =>
+      host.querySelector<HTMLSelectElement>(".baiter-champion__power")!.closest<HTMLElement>(".baiter-champion__field")!;
+    // Hidden on screen too: the field's own display must not override it.
+    const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../styles/baiter.css"), "utf8");
+    expect(css).toMatch(/\.baiter-champion__field\[hidden\]\s*\{\s*display:\s*none;/);
+    choose(".baiter-champion__type", "1");
+    choose(".baiter-champion__power", "3");
+    expect(powerField().hidden).toBe(false);
+    expect(panel.army.champions).toEqual([{ t: 1, l: 1, pl: 3 }]);
+    // Korath takes the slot: his power level is cut to none, and no picker shows.
+    choose(".baiter-champion__type", "4");
+    expect(panel.army.champions).toEqual([{ t: 4, l: 1, pl: 0 }]);
+    expect(powerField().hidden).toBe(true);
+    // Back to Gorgo: his Power picker is back.
+    choose(".baiter-champion__type", "1");
+    expect(powerField().hidden).toBe(false);
+  });
+
   it("picks an ordinary champion at a level, power level and Mode, and Krallen besides", () => {
     const { panel } = open();
     const details = (): HTMLElement[] => [...host.querySelectorAll<HTMLElement>(".baiter-champion__details")];
@@ -194,14 +214,15 @@ describe("BaiterPanel", () => {
     expect(details()[0]!.hidden).toBe(false);
     expect(host.querySelector<HTMLSelectElement>(".baiter-champion__mode")!.value).toBe("hybrid");
     choose(".baiter-champion__level", "4");
-    choose(".baiter-champion__power", "3");
     choose(".baiter-champion__mode", "defensive");
-    expect(panel.army.champions).toEqual([{ t: 4, l: 4, pl: 3, s: "defensive" }]);
+    expect(panel.army.champions).toEqual([{ t: 4, l: 4, pl: 0, s: "defensive" }]);
     // A champion alone is a test.
     expect(run().disabled).toBe(false);
 
     // Another ordinary champion takes the slot, keeping what fits.
     choose(".baiter-champion__type", "1");
+    expect(panel.army.champions).toEqual([{ t: 1, l: 4, pl: 0, s: "defensive" }]);
+    choose(".baiter-champion__power", "3");
     expect(panel.army.champions).toEqual([{ t: 1, l: 4, pl: 3, s: "defensive" }]);
 
     // Krallen as well, with her own ranges: levels 1-5, power 0-2.
