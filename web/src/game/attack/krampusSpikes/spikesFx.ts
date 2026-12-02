@@ -56,8 +56,8 @@ const BY_LEVEL: Readonly<Record<number, number>> = { 4: 0.9, 5: 1, 6: 1.08 };
 const levelOf = (level: number): number => Math.min(6, Math.max(4, Math.round(level)));
 const SIZE = {
   /** Spikes on the line: the first (by his feet) and the last (under the flyer), tall. */
-  first: 14,
-  last: 50,
+  first: 8,
+  last: 56,
   /** Spikes along the line, one per this many px (more toward the flyer). */
   spacing: 5,
   minSpikes: 7,
@@ -69,11 +69,11 @@ const SIZE = {
   above: 42,
   spires: { 4: 6, 5: 7, 6: 8 } as Readonly<Record<number, number>>,
   skirt: { 4: 8, 5: 9, 6: 10 } as Readonly<Record<number, number>>,
-  charge: 38,
+  charge: 58,
   crack: 128,
   chunks: 10,
   shards: 60,
-  sparkles: 26,
+  sparkles: 34,
   snow: 24,
 } as const;
 
@@ -322,8 +322,8 @@ function piecesAt(moment: RidgeMoment): RidgePiece[] {
     const u = win(t, T.charge[0], T.charge[1] - T.charge[0]);
     if (u >= 0 && u < 1) {
       const hand = {
-        x: lerp(moment.feet.x, moment.head.x, 0.55) + first.ux * 18,
-        y: lerp(moment.feet.y, moment.head.y, 0.55) + first.uy * 10,
+        x: lerp(moment.feet.x, moment.head.x, 0.6) + first.ux * 28,
+        y: lerp(moment.feet.y, moment.head.y, 0.6) + first.uy * 14,
       };
       const frame = 1 + Math.min(5, Math.floor(u * 6));
       const cell = `charge_${frame - 1}.b`;
@@ -331,8 +331,19 @@ function piecesAt(moment: RidgeMoment): RidgePiece[] {
       const s = size / paint.w(cell);
       const a = smooth(u * 6) * (1 - smooth((u - 0.85) / 0.15));
       // drawn once plainly (so it reads on the light yard) and once as added light
-      paint.put(1, cell, "air", hand, t * 0.002, s, s, 0.2 * a);
+      paint.put(1, cell, "air", hand, t * 0.002, s, s, 0.08 * a, { tint: GLOW_TINT });
       paint.put(1, cell, "air", hand, t * 0.002, s, s, 0.95 * a, { add: true });
+      // fine sparks pulled in to his hand, then a crisp glint as it bursts
+      for (let c = 0; c < 6; c += 1) {
+        const pull = smooth(u / 0.75);
+        if (u >= 0.75) break;
+        const ang = r(c + 1000) * Math.PI * 2;
+        const far = 26 * k * (1 - pull) + 3;
+        const q = { x: hand.x + Math.cos(ang) * far, y: hand.y + Math.sin(ang) * far * 0.8 };
+        paint.tall(1, `sparkle_${c % 2}.b`, "air", q, 0, (7 + 3 * r(c + 1010)) * k, smooth(u * 5), { add: true });
+      }
+      const glint = win(u, 0.7, 0.3);
+      if (glint >= 0 && glint < 1) paint.tall(1, "sparkle_2.b", "air", hand, 0, 28 * k, Math.sin(glint * Math.PI), { add: true });
     }
   }
 
@@ -348,10 +359,12 @@ function piecesAt(moment: RidgeMoment): RidgePiece[] {
     const px = -2 * at.uy;
     const py = at.ux / 2;
     const pl = Math.hypot(px, py) || 1;
+    // the perpendicular's length on the ground itself (the yard's 2:1 diamond), so offsets stay foreshortened
+    const gl = Math.hypot(2 * at.uy, at.ux) || 1;
     const along = (at.span - stop) * (0.12 + 0.88 * f);
     const lane = (r(i) - 0.5) * 5;
     const p = { x: at.from.x + at.ux * along + (px / pl) * lane, y: at.from.y + at.uy * along + (py / pl) * lane };
-    const tall = lerp(SIZE.first, SIZE.last, f ** 1.2) * k * (0.88 + 0.24 * r(i + 50));
+    const tall = lerp(SIZE.first, SIZE.last, f ** 1.55) * k * (0.88 + 0.24 * r(i + 50));
     spots.push({ p, f, tall });
     const grow = backOut(win(t, born, 50)) * (0.78 + 0.22 * smooth(win(t, born + 50, 140)));
     const melt = win(t, T.melt[0] + (1 - f) * 40, 200);
@@ -359,7 +372,7 @@ function piecesAt(moment: RidgeMoment): RidgePiece[] {
     if (frame !== null) {
       const v = 1 + Math.floor(r(i + 7) * 8);
       // leaning a little toward the flyer, jagged
-      const turn = at.ux * 0.14 + (r(i + 9) - 0.5) * 0.24;
+      const turn = at.ux * 0.34 + (r(i + 9) - 0.5) * 0.22;
       const thin = 1 - 0.35 * clamp01(melt);
       const fadeMelt = 1 - 0.55 * smooth(melt);
       paint.tall(2, `ridge_v${v}_${frame}`, "depth", p, turn, tall * grow, fadeMelt, {
@@ -368,13 +381,14 @@ function piecesAt(moment: RidgeMoment): RidgePiece[] {
         girth: thin,
       });
       // white-hot: the whole spike again as added light
-      if (frame === 0) paint.tall(2, `ridge_v${v}_0`, "depth", p, turn, tall * grow, 0.38, { ground: p, mirror: r(i + 3) < 0.5, add: true });
+      const hot = 0.22 * (1 - 0.8 * clamp01(melt));
+      if (hot > 0.02) paint.tall(2, `ridge_v${v}_${frame}`, "depth", p, turn, tall * grow, hot, { ground: p, mirror: r(i + 3) < 0.5, girth: thin, add: true });
       // a smaller filler beside it, so the ridge reads dense
       if (i > 0) {
         const fp = { x: p.x - at.ux * SIZE.spacing * 0.5 + (px / pl) * -lane * 0.8, y: p.y - at.uy * SIZE.spacing * 0.5 - (py / pl) * lane * 0.8 };
         const fgrow = backOut(win(t, born + 25, 50));
         const fv = 1 + Math.floor(r(i + 17) * 8);
-        paint.tall(2, `ridge_v${fv}_${frame}`, "depth", fp, at.ux * 0.1 + (r(i + 19) - 0.5) * 0.3, tall * 0.65 * fgrow, fadeMelt, {
+        paint.tall(2, `ridge_v${fv}_${frame}`, "depth", fp, at.ux * 0.28 + (r(i + 19) - 0.5) * 0.3, tall * 0.65 * fgrow, fadeMelt, {
           ground: fp,
           mirror: r(i + 13) < 0.5,
           girth: thin,
@@ -389,14 +403,15 @@ function piecesAt(moment: RidgeMoment): RidgePiece[] {
         const fframe = meltFrame(fmelt, 3);
         if (fframe !== null) {
           for (const side of [-1, 1]) {
-            const d = { x: (px / pl) * side, y: (py / pl) * side };
-            const gap = 6 + tall * 0.38;
+            const d = { x: (px / gl) * side, y: (py / gl) * side };
+            const gap = 4 + tall * 0.22;
             const q = { x: p.x + d.x * gap, y: p.y + d.y * gap };
             const { a, mirror } = fanAzimuth(d);
             const g = backOut(win(t, fborn + (side > 0 ? 0 : 18), 50));
             const fv = 1 + Math.floor(r(i * 3 + side + 200) * 2);
-            const out = Math.sign(d.x || side) * 0.2;
-            paint.tall(4, `fan_v${fv}_a${a}_${fframe}`, "depth", q, out, tall * (i % 2 === 0 ? 0.85 : 0.7) * g, 1, { ground: q, mirror });
+            // every lean sized against the upright one, so a lean toward the camera is not blown up
+            const fs = (tall * (i % 2 === 0 ? 0.72 : 0.58) * g) / paint.h("fan_v1_a3_0");
+            paint.put(4, `fan_v${fv}_a${a}_${fframe}`, "depth", q, 0, fs * (mirror ? -1 : 1), fs, 1 - 0.5 * smooth(fmelt), { ground: q });
           }
         }
       }
@@ -412,13 +427,13 @@ function piecesAt(moment: RidgeMoment): RidgePiece[] {
         const a = spots[j]!;
         const b = spots[Math.min(spots.length - 1, j + step)]!;
         const mid = { x: (a.p.x + b.p.x) / 2, y: (a.p.y + b.p.y) / 2 - a.tall * 0.35 };
-        const len = Math.hypot(b.p.x - a.p.x, b.p.y - a.p.y) + 18;
+        const len = Math.hypot(b.p.x - a.p.x, b.p.y - a.p.y) + 6;
         const s = len / paint.w("glow_long_0.b");
-        const thick = (a.tall * 1.8) / paint.h("glow_long_0.b");
+        const thick = (a.tall * 1.35) / paint.h("glow_long_0.b");
         const turn = Math.atan2(b.p.y - a.p.y, b.p.x - a.p.x);
-        paint.put(3, "glow_long_0.b", "ground", mid, turn, s, thick, 0.35 * glow, { add: true, tint: GLOW_TINT });
+        paint.put(3, "glow_long_0.b", "ground", mid, turn, s, thick, 0.32 * glow, { add: true, tint: GLOW_TINT });
         // and over the spikes, so the ridge itself glows
-        paint.put(3, "glow_long_0.b", "air", { x: mid.x, y: mid.y - a.tall * 0.1 }, turn, s, thick * 0.8, 0.42 * glow, { add: true, tint: GLOW_TINT });
+        paint.put(3, "glow_long_0.b", "air", { x: mid.x, y: mid.y - a.tall * 0.1 }, turn, s, thick * 0.8, 0.18 * glow, { add: true, tint: GLOW_TINT });
       }
     }
   }
@@ -485,14 +500,15 @@ function piecesAt(moment: RidgeMoment): RidgePiece[] {
     const frame = meltFrame(melt, 4);
     if (frame === null) continue;
     // splayed outwards as they shoot up, closing in to a crown as they land
-    const lean = Math.sign(cx || 1) * (0.04 + 0.06 * Math.abs(cx)) + Math.sign(cx || 1) * 0.2 * (1 - smooth(win(t, born, H - born)));
+    const lean = Math.sign(cx || 1) * (0.14 + 0.18 * Math.abs(cx)) + Math.sign(cx || 1) * 0.14 * (1 - smooth(win(t, born, H - born)));
     const v = 1 + Math.floor(r(j + 460) * 3);
     const flyer = cy < 0 ? -1 : 1;
-    const girth = (0.85 + 0.3 * smooth(win(t, born, 60))) * (1 - 0.35 * clamp01(melt));
+    const girth = (1.1 + 0.35 * smooth(win(t, born, 60))) * (1 - 0.35 * clamp01(melt));
     const mirror = r(j + 470) < 0.5;
     paint.tall(6, `spire_v${v}_${frame}`, "depth", q, lean, tall * rise, 1 - 0.55 * smooth(melt), { ground: q, flyer, mirror, girth });
     // white-hot while whole
-    if (frame === 0) paint.tall(6, `spire_v${v}_0`, "depth", q, lean, tall * rise, 0.35, { ground: q, flyer, mirror, girth, add: true });
+    const hot = 0.22 * (1 - 0.8 * clamp01(melt));
+    if (hot > 0.02) paint.tall(6, `spire_v${v}_${frame}`, "depth", q, lean, tall * rise, hot, { ground: q, flyer, mirror, girth, add: true });
   }
   {
     const skirt = SIZE.skirt[level]!;
@@ -506,11 +522,8 @@ function piecesAt(moment: RidgeMoment): RidgePiece[] {
       const frame = meltFrame(win(t, T.melt[0] + 30 + r(j + 520) * 40, 160), 3);
       if (frame === null) continue;
       const { a, mirror } = fanAzimuth(d);
-      paint.tall(6, `fan_v${1 + (j % 2)}_a${a}_${frame}`, "depth", q, 0, reach * 0.22 * (0.8 + 0.4 * r(j + 530)) * g, 1, {
-        ground: q,
-        flyer: d.y < 0 ? -1 : 1,
-        mirror,
-      });
+      const ss = (reach * 0.28 * (0.8 + 0.4 * r(j + 530)) * g) / paint.h("fan_v1_a3_0");
+      paint.put(6, `fan_v${1 + (j % 2)}_a${a}_${frame}`, "depth", q, 0, ss * (mirror ? -1 : 1), ss, 1, { ground: q, flyer: d.y < 0 ? -1 : 1 });
     }
   }
   // the cluster's bloom, round the flyer and on the ground, and the flash as it closes
@@ -520,7 +533,7 @@ function piecesAt(moment: RidgeMoment): RidgePiece[] {
       const sg = (ringX * 4.2) / paint.w("glow_round_0.b");
       paint.put(6, "glow_round_0.b", "ground", G, 0, sg, sg * 0.5, 0.4 * b, { add: true, tint: GLOW_TINT });
       const sa = (ringX * 3.2) / paint.w("glow_round_0.b");
-      paint.put(6, "glow_round_0.b", "air", { x: A.x, y: lerp(G.y, A.y, 0.6) }, 0, sa * 0.8, sa * 1.3, 0.45 * b, { add: true, tint: GLOW_TINT });
+      paint.put(6, "glow_round_0.b", "air", { x: A.x, y: lerp(G.y, A.y, 0.6) }, 0, sa * 0.8, sa * 1.3, 0.25 * b, { add: true, tint: GLOW_TINT });
     }
     const f = win(t, H - 10, 170);
     if (f >= 0 && f < 1) {
@@ -538,7 +551,7 @@ function piecesAt(moment: RidgeMoment): RidgePiece[] {
       const onCluster = s < shards * 0.45;
       const born = T.shatter[0] + r(s + 600) * 100;
       const age = (t - born) / 1000;
-      if (age < 0 || age > 0.24) continue;
+      if (age < 0 || age > 0.3) continue;
       let from: Point;
       if (onCluster) {
         const phi = r(s + 610) * Math.PI * 2;
@@ -559,10 +572,10 @@ function piecesAt(moment: RidgeMoment): RidgePiece[] {
       const base = `shard_v${v}_0`;
       const size = (onCluster ? 8 : 6) * k * (0.75 + 0.5 * r(s + 670));
       const sc = size / Math.max(paint.w(base), paint.h(base));
-      const a = 1 - smooth((age - 0.15) / 0.09);
+      const a = 1 - smooth((age - 0.18) / 0.12);
       const spin = age * (10 + 10 * r(s + 680)) * (s % 2 === 0 ? 1 : -1);
-      paint.put(7, base, "air", q, spin, sc, sc, a);
-      paint.put(7, `${base}.b`, "air", q, spin, sc, sc, 0.55 * a, { add: true });
+      paint.put(7, base, "air", q, spin, sc, sc, 0.85 * a, { tint: 0xa6e8ff });
+      paint.put(7, `${base}.b`, "air", q, spin, sc * 1.15, sc * 1.15, 0.85 * a, { add: true, tint: GLOW_TINT });
     }
   }
 
@@ -574,15 +587,20 @@ function piecesAt(moment: RidgeMoment): RidgePiece[] {
       { x: G.x, y: G.y - reach * 0.45 },
       { x: G.x + ringX * 0.5, y: G.y - reach * 0.85 },
     ];
-    const mid = spots[Math.floor(spots.length / 2)];
-    if (mid) wisps.push({ x: mid.p.x, y: mid.p.y - 8 });
+    for (const at of [0.3, 0.7]) {
+      const spot = spots[Math.floor(spots.length * at)];
+      if (spot) wisps.push({ x: spot.p.x, y: spot.p.y - 8 });
+    }
     wisps.forEach((w, i) => {
       const a = pulse(t, T.frost[0] + i * 40, RIDGE_LASTS_MS, 160, 260);
       if (a <= 0) return;
       const m = win(t, T.frost[0], RIDGE_LASTS_MS - T.frost[0]);
       const cell = `mist_v${1 + (i % 2)}_0`;
       const s = ((70 * k * (0.8 + 0.5 * m)) / paint.w(cell)) * (0.9 + 0.2 * r(i + 700));
-      paint.put(8, cell, "air", { x: w.x + (r(i + 710) - 0.5) * 20 * m, y: w.y - 14 * m }, 0, s * (i % 2 === 0 ? 1 : -1), s, 0.42 * a);
+      const q = { x: w.x + (r(i + 710) - 0.5) * 20 * m, y: w.y - 14 * m };
+      const sx = s * (i % 2 === 0 ? 1 : -1);
+      paint.put(8, cell, "air", q, 0, sx, s, 0.85 * a, { tint: 0xd0f2ff });
+      paint.put(8, cell, "air", q, 0, sx, s, 0.45 * a, { add: true, tint: GLOW_TINT });
     });
     for (let s = 0; s < SIZE.snow; s += 1) {
       const born = T.frost[0] + r(s + 800) * 300;
@@ -604,14 +622,14 @@ function piecesAt(moment: RidgeMoment): RidgePiece[] {
       const born = T.frost[0] - 20 + r(s + 900) * (RIDGE_LASTS_MS - 240 - T.frost[0]);
       const u = win(t, born, 220);
       if (u < 0 || u >= 1) continue;
-      const onLine = s % 3 === 2 && spots.length > 0;
+      const onLine = s % 2 === 1 && spots.length > 0;
       const spot = onLine ? spots[Math.floor(r(s + 910) * spots.length)]! : null;
       const q = spot
         ? { x: spot.p.x + (r(s + 920) - 0.5) * 16, y: spot.p.y - spot.tall * (0.3 + r(s + 930)) }
         : { x: G.x + (r(s + 940) - 0.5) * ringX * 4, y: G.y - reach * (0.1 + 0.95 * r(s + 950)) };
       const frame = u < 0.25 ? 1 : u < 0.55 ? 2 : u < 0.8 ? 3 : 1;
       const cell = `sparkle_${frame - 1}.b`;
-      const size = (6 + 6 * r(s + 960)) * k;
+      const size = (5 + 5 * r(s + 960)) * k;
       const a = 1 - smooth((u - 0.75) / 0.25);
       paint.tall(8, cell, "air", q, 0, size, 0.25 * a);
       paint.tall(8, cell, "air", q, 0, size, 0.95 * a, { add: true });
