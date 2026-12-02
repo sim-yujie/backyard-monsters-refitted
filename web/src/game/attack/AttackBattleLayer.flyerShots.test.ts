@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { Container, Texture, TextureSource } from "pixi.js";
+import { Assets, Container, Texture, TextureSource } from "pixi.js";
 import type { BaseLoadResponse } from "@/api/types";
 import type { BattleVisualEvent } from "@/game/combat/rules";
 import { readYard } from "@/game/yard/yardModel";
@@ -18,8 +18,10 @@ import { sheetUrl } from "./monsterSprites";
  * Korath at a caged Fomor throws his Breath of Fire from his head with no
  * lunge, and Fomor's number shows when it lands, not on the swing; at a
  * walker he lunges as ever; without the fireball he never swings at the
- * flyer; Krampus's Ice Shards go to the painted Glacier Volley, today's shard (or
- * its plain frostball) while its art loads or if it fails.
+ * flyer; Krampus's Ice Shards are the ice spikes in the Modern look and the
+ * painted Glacier Volley in the Classic look (the volley also stands in for the
+ * spikes, and today's shard or its plain frostball for the volley, while art
+ * loads or if it fails).
  */
 
 /** A sheet the size the table says, with nothing behind it; any other picture (a 3D sheet) a small blank. */
@@ -51,7 +53,13 @@ interface Fighter {
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 /** An attacking champion dropped beside a cage holding `caged`; every event the layer was shown. */
-const fight = async (attacker: Fighter, caged: Fighter, attackerHp?: number, extra: Record<string, unknown> = {}) => {
+const fight = async (
+  attacker: Fighter,
+  caged: Fighter,
+  attackerHp?: number,
+  extra: Record<string, unknown> = {},
+  classic = false,
+) => {
   const target: AttackTarget = {
     baseid: "3502",
     kind: "wild",
@@ -102,6 +110,7 @@ const fight = async (attacker: Fighter, caged: Fighter, attackerHp?: number, ext
     reducedMotion: false,
     textures: new MonsterSheetTextures(blankSheet),
     now: () => wall,
+    classic,
   });
   const shots = vi.spyOn(layer.creepEffects, "projectile");
   const numbers = vi.spyOn(layer.creepEffects, "number");
@@ -208,6 +217,49 @@ describe("a champion's shot at a flyer", () => {
       expect(shown?.[0]).toBeGreaterThanOrEqual(swing!.tick + lands);
       expect(shown?.[0]).toBeLessThan(swing!.tick + lands + 2);
       layer.destroy();
+    });
+  }
+
+  // Krampus's Ice Shards in each look (owner, 3 Dec 2026: the spikes ship in beta 10 for the Modern look).
+  for (const classic of [false, true]) {
+    it(`Krampus's Ice Shards in the ${classic ? "Classic look stay the Glacier Volley" : "Modern look are the ice spikes, their sheet asked for before his first shot"}`, async () => {
+      const asked: string[] = [];
+      const load = vi.spyOn(Assets, "load").mockImplementation(((what: string | { src: string }) => {
+        const url = typeof what === "string" ? what : what.src;
+        asked.push(url);
+        return url.includes("/fx/krampusspikes/") ? Promise.resolve(Texture.WHITE) : Promise.reject(new Error("no art in a test"));
+      }) as unknown as typeof Assets.load);
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      try {
+        const { layer, play, swingsAt } = await fight({ t: 6, l: 6, pl: 0 }, { t: 3, l: 6, pl: 0 }, undefined, {}, classic);
+        const spikes = (layer as unknown as { krampusSpikes: { live: number } }).krampusSpikes;
+        const volley = (layer as unknown as { iceShard: { shoot: (...args: unknown[]) => void } }).iceShard;
+        const volleyShots = vi.spyOn(volley, "shoot");
+        // Asked for as the battle opened (he is in the roster), before any swing.
+        const ridge = asked.filter((url) => url.includes("/fx/krampusspikes/ridge.modern"));
+        expect(ridge).toHaveLength(classic ? 0 : 1);
+        let drawn = 0;
+        play(40, () => {
+          drawn = Math.max(drawn, spikes.live);
+          return swingsAt("G6").length >= 1;
+        });
+        play(0.1, () => {
+          drawn = Math.max(drawn, spikes.live);
+          return false;
+        });
+        expect(swingsAt("G6").length).toBeGreaterThanOrEqual(1);
+        if (classic) {
+          expect(drawn).toBe(0);
+        } else {
+          // The very first shot is the spikes, not the volley standing in.
+          expect(drawn).toBeGreaterThanOrEqual(1);
+          expect(volleyShots).not.toHaveBeenCalled();
+        }
+        layer.destroy();
+      } finally {
+        load.mockRestore();
+        vi.restoreAllMocks();
+      }
     });
   }
 

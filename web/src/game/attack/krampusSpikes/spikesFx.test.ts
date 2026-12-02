@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { KRAMPUS_SHARD_HIT_TICKS } from "@/game/combat/rules/champions";
 import { iceShardLook } from "../iceShard/iceShardFx";
 import atlas from "./spikesAtlas.json";
-import { resetSpikeOption, setSpikeOption } from "./spikeChoice";
 import {
   KrampusSpikesFx,
   RIDGE_HIT_MS,
@@ -158,8 +157,7 @@ describe("Krampus's ice spikes (owner's pick A, ground line)", () => {
 
 describe("KrampusSpikesFx", () => {
   afterEach(() => {
-    resetSpikeOption();
-    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
   });
 
   const host = (load: (url: string) => Promise<Texture>, classic = false) => {
@@ -185,12 +183,12 @@ describe("KrampusSpikesFx", () => {
     };
   };
 
-  it("leaves today's volley alone, draws the spikes once picked and loaded, the flyer inside the cluster", async () => {
+  it("in the Modern look draws the spikes once the sheet is in, the flyer inside the cluster", async () => {
     const load = vi.fn((_url: string) => Promise.resolve(Texture.WHITE));
     const { fx, depth } = host(load);
-    expect(fx.shoot(0, 1, head, 2, 6, air)).toBe(false);
+    expect(fx.on).toBe(true);
     expect(load).not.toHaveBeenCalled();
-    setSpikeOption("spikes");
+    // A shot before the sheet is in starts its load and leaves the Glacier Volley to stand in.
     expect(fx.shoot(0, 1, head, 2, 6, air)).toBe(false);
     await Promise.resolve();
     await Promise.resolve();
@@ -210,7 +208,6 @@ describe("KrampusSpikesFx", () => {
   it("with Monster Speed (a shard every 76 ticks) the last shot's tail fades out as the next one starts", async () => {
     const load = vi.fn((_url: string) => Promise.resolve(Texture.WHITE));
     const { fx } = host(load);
-    setSpikeOption("spikes");
     fx.update(0);
     await Promise.resolve();
     await Promise.resolve();
@@ -237,7 +234,9 @@ describe("KrampusSpikesFx", () => {
   it("keeps the Glacier Volley in the Classic look", async () => {
     const load = vi.fn((_url: string) => Promise.resolve(Texture.WHITE));
     const { fx } = host(load, true);
-    setSpikeOption("spikes");
+    expect(fx.on).toBe(false);
+    fx.preload();
+    fx.update(0);
     await Promise.resolve();
     expect(fx.shoot(0, 1, head, 2, 6, air)).toBe(false);
     expect(load).not.toHaveBeenCalled();
@@ -247,20 +246,23 @@ describe("KrampusSpikesFx", () => {
   it("falls back to today's volley when the sheet fails", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const { fx } = host(() => Promise.reject(new Error("404")));
-    setSpikeOption("spikes");
+    fx.preload();
     await Promise.resolve();
     await Promise.resolve();
     expect(fx.shoot(0, 1, head, 2, 6, air)).toBe(false);
     fx.destroy();
   });
 
-  it("a production build always draws the Glacier Volley, whatever the address or a pick says", () => {
-    vi.stubEnv("DEV", false);
+  it("preload fetches the sheet before his first shot, once, so the first shot is spikes", async () => {
     const load = vi.fn((_url: string) => Promise.resolve(Texture.WHITE));
     const { fx } = host(load);
-    setSpikeOption("spikes");
-    expect(fx.shoot(0, 1, head, 2, 6, air)).toBe(false);
-    expect(load).not.toHaveBeenCalled();
+    fx.preload();
+    fx.preload();
+    expect(load).toHaveBeenCalledTimes(1);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(fx.shoot(0, 1, head, 2, 6, air)).toBe(true);
+    expect(load).toHaveBeenCalledTimes(1);
     fx.destroy();
   });
 });
