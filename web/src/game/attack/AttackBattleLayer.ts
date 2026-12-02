@@ -6,7 +6,7 @@ import { FrostBakeFx, type FrostBakeHost, KRAMPUS_ABILITY_SET, KRAMPUS_AURA_SET 
 import { BreathJetFx } from "./breath/breathJet";
 import { breathFrame, holdsBreathPose } from "./breath/breathPose";
 import { IceShardFx } from "./iceShard/iceShardFx";
-import type { KrampusSpikesFx } from "./krampusSpikes/spikesFx";
+import { KrampusSpikesFx } from "./krampusSpikes/spikesFx";
 import { FomorBoltFx, boltSize, paintedFomorBolt } from "./fomorBolt/fomorBoltFx";
 import {
   KORATH_ID,
@@ -1147,12 +1147,12 @@ export class AttackBattleLayer {
   /** The Lab abilities' painted effects (take B unless `?labfx=` says otherwise); null (`?labfx=off`) draws the rings. */
   private readonly labFx: LabFx | null;
   private readonly yardBuildings: readonly YardBuilding[];
-  /** Krampus's painted Ice Shards, the Glacier Volley (`iceShard/iceShardFx.ts`); today's shard until its atlas is in. */
-  private iceShard: IceShardFx | null = null;
   /**
-   * LOCAL TEST GAME ONLY: the four "juicy ice spikes" trials for his Ice Shards (owner, 2 Dec 2026), picked in the
-   * dev Arena (`krampusSpikes/`). Loaded only by a dev build; null until then, and "today" draws the volley above.
+   * Krampus's painted Ice Shards in the Classic look, the Glacier Volley (`iceShard/iceShardFx.ts`); in the Modern
+   * look it stands in while the spikes below are not in. Today's shard until its atlas is in.
    */
+  private iceShard: IceShardFx | null = null;
+  /** Krampus's Ice Shards in the Modern look, the "juicy ice spikes" (`krampusSpikes/`, owner 2 Dec 2026). */
   private krampusSpikes: KrampusSpikesFx | null = null;
   /** Fomor's painted bolt (`fomorBolt/fomorBoltFx.ts`); null, or its sheet not in yet, draws today's orb. */
   private fomorBolt: FomorBoltFx | null = null;
@@ -1424,30 +1424,24 @@ export class AttackBattleLayer {
       low: this.effectsLow || this.juice === "reduced",
     });
     this.frostAura = new FrostBakeFx(KRAMPUS_AURA_SET, frostHost);
-    if (import.meta.env.DEV) {
-      const low = this.effectsLow || this.juice === "reduced";
-      void import("./krampusSpikes/spikesFx").then(({ KrampusSpikesFx }) => {
-        if (this.destroyed) return;
-        this.krampusSpikes = new KrampusSpikesFx({
-          air: () => this.airLayer(),
-          ground: () => this.debrisLayer(),
-          depth: () => this.depth,
-          feet: (id) => {
-            const view = this.views.get(id);
-            return view ? { x: view.lastX, y: view.lastY } : null;
-          },
-          target: (id) => {
-            const view = this.views.get(id);
-            return view ? { x: view.lastX, y: view.lastY - aimLift(view.snapshot ?? undefined) } : null;
-          },
-          zAt: (x, y) => creepZIndex(x, y, 0),
-          zFlyer: (id) => this.views.get(id)?.body.zIndex ?? null,
-          wanted: () => this.bakeKrampus().some((one) => one.level >= KRAMPUS_ICE_SHARDS_LEVEL),
-          classic: this.classic,
-          low,
-        });
-      });
-    }
+    this.krampusSpikes = new KrampusSpikesFx({
+      air: () => this.airLayer(),
+      ground: () => this.debrisLayer(),
+      depth: () => this.depth,
+      feet: (id) => {
+        const view = this.views.get(id);
+        return view ? { x: view.lastX, y: view.lastY } : null;
+      },
+      target: (id) => {
+        const view = this.views.get(id);
+        return view ? { x: view.lastX, y: view.lastY - aimLift(view.snapshot ?? undefined) } : null;
+      },
+      zAt: (x, y) => creepZIndex(x, y, 0),
+      zFlyer: (id) => this.views.get(id)?.body.zIndex ?? null,
+      wanted: () => this.bakeKrampus().some((one) => one.level >= KRAMPUS_ICE_SHARDS_LEVEL),
+      classic: this.classic,
+      low: this.effectsLow || this.juice === "reduced",
+    });
 
     // The building side (issues #64, #66, #67). The towers draw into the same
     // `fire` graphics the tracers used; the building bars go under the splats,
@@ -2126,8 +2120,9 @@ export class AttackBattleLayer {
     for (const champion of roster.champions) {
       const sheet = spriteFor(`G${champion.t}`, champion.l);
       if (sheet) this.textures.preload(sheet);
-      // Korath's Breath of Fire jet, so his first breath is painted.
+      // Korath's Breath of Fire jet, so his first breath is painted; Krampus's ice spikes, so his first shard is.
       if (`G${champion.t}` === KORATH_ID) this.breathJet?.preload();
+      if (`G${champion.t}` === KRAMPUS_ID && champion.l >= KRAMPUS_ICE_SHARDS_LEVEL) this.krampusSpikes?.preload();
     }
     // And the defence's, so a bunker's monsters and the caged champions come
     // out drawn rather than as markers while their sheets arrive (#195, #310).
@@ -2150,6 +2145,7 @@ export class AttackBattleLayer {
       const sheet = spriteFor(`G${caged.t}`, caged.l);
       if (sheet) this.textures.preload(sheet);
       if (`G${caged.t}` === KORATH_ID) this.breathJet?.preload();
+      if (`G${caged.t}` === KRAMPUS_ID && caged.l >= KRAMPUS_ICE_SHARDS_LEVEL) this.krampusSpikes?.preload();
     }
   }
 
@@ -3281,11 +3277,10 @@ export class AttackBattleLayer {
       return;
     }
     if (
-      import.meta.env.DEV &&
       cue.kind === "iceShards" &&
       this.krampusSpikes?.shoot(cue.tick, cue.casterId, cue.from, cue.targetId, cue.level, cue.to)
     ) {
-      // A dev trial's spikes (`krampusSpikes/`), landing as today's volley does; the chill crystals as ever.
+      // The Modern look's ice spikes (`krampusSpikes/`), landing as the volley does; the chill crystals as ever.
       if (this.frostBake?.ready) {
         this.frostBake.shard(cue.tick, cue.casterId, cue.from, cue.targetId, cue.to, {
           flight: cue.look.lands,

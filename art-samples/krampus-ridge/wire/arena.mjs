@@ -1,24 +1,28 @@
-// Films Krampus's Ice Shards in the dev Champion Arena (Krampus L6 attacker vs a caged Fomor L6 by default).
+// Films Krampus's Ice Shards in the dev Champion Arena (Krampus L6 attacker vs a caged Fomor L6 by default):
+// the Modern look draws the ice spikes, the Classic look the Glacier Volley.
 // One muted headless browser, closed at the end. Run from <worktree>/web (playwright lives there):
-//   node ../art-samples/krampus-spikes/wire/arena.mjs --out NAME --spikes today|a|b|c|d [--look modern|classic]
+//   node ../art-samples/krampus-ridge/wire/arena.mjs --out NAME [--look modern|classic]
 //        [--zoom 100] [--secs 14] [--video 1] [--stills 0] [--every 100] [--level 6] [--defender 3] [--low 0]
 //        [--drop 450,470] [--extra ''] (extra flyers: JSON roster flung with him, e.g. '{"C14":4}')
-// Writes art-samples/krampus-ridge/out/NAME.webm, NAME.json (when shots fired, video-relative ms) and NAME-N.png stills.
+// Writes art-samples/krampus-ridge/out/NAME.webm, NAME.json (when shots fired, video-relative ms, and the spikes sheet
+// requests) and NAME-N.png stills. KS_QUALITY=high|medium|low sets the Quality setting.
 import { createRequire } from "node:module";
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-const WT = "/home/yujiesim/Coding/backyard-monsters-refitted/worktrees/krampus-ridge";
+// This worktree (the script sits in art-samples/krampus-ridge/wire/).
+const WT = fileURLToPath(new URL("../../../", import.meta.url)).replace(/\/$/, "");
 const require = createRequire(`${WT}/web/package.json`);
 const { chromium } = require("playwright");
 const { values: arg } = parseArgs({
   options: {
-    out: { type: "string" }, spikes: { type: "string", default: "today" }, look: { type: "string", default: "modern" },
+    out: { type: "string" }, look: { type: "string", default: "modern" },
     zoom: { type: "string", default: "100" }, secs: { type: "string", default: "14" }, video: { type: "string", default: "1" },
     stills: { type: "string", default: "0" }, every: { type: "string", default: "100" }, level: { type: "string", default: "6" },
     defender: { type: "string", default: "Fomor" }, attacker: { type: "string", default: "Krampus" }, low: { type: "string", default: "0" }, drop: { type: "string", default: "450,470" },
     extra: { type: "string", default: "" }, centre: { type: "string", default: "" }, port: { type: "string", default: "5391" },
-    phone: { type: "string", default: "0" }, slow: { type: "string", default: "1" }, vw: { type: "string", default: "1280" }, vh: { type: "string", default: "720" }, full: { type: "string", default: "0" }, picker: { type: "string", default: "" },
+    phone: { type: "string", default: "0" }, slow: { type: "string", default: "1" }, vw: { type: "string", default: "1280" }, vh: { type: "string", default: "720" }, full: { type: "string", default: "0" },
   },
 });
 if (!arg.out) throw new Error("--out is needed");
@@ -35,16 +39,19 @@ await context.addInitScript(([look, low, quality]) => {
   try {
     if (look === "classic") localStorage.setItem("bymr.look", "classic"); else localStorage.removeItem("bymr.look");
     localStorage.setItem("bymr.effectsQuality", low === "1" ? "low" : "full");
-    localStorage.removeItem("bymr.dev.krampusSpikes");
     if (quality) localStorage.setItem("bymr.quality", quality); else localStorage.removeItem("bymr.quality");
   } catch {}
 }, [arg.look, arg.low, process.env.KS_QUALITY ?? ""]);
 const pageStart = Date.now();
 const page = await context.newPage();
-const result = { ...arg, shots: [], stillsAt: [] };
+const result = { ...arg, shots: [], stillsAt: [], ridge: [] };
+// Every request for the spikes sheet, with when it was asked for (ms from the page's start).
+page.on("request", (request) => {
+  if (request.url().includes("/fx/krampusspikes/")) result.ridge.push([Date.now() - pageStart, request.url().replace(/^.*\/fx\//, "")]);
+});
 const shot = (name) => page.screenshot({ path: `${dir}/${name}` });
 try {
-  await page.goto(`http://localhost:${arg.port}/?arena=1&skin=auto${arg.spikes ? `&krampusspikes=${arg.spikes}` : ""}`);
+  await page.goto(`http://localhost:${arg.port}/?arena=1&skin=auto`);
   await page.getByRole("textbox", { name: "Email" }).fill("yardtester@test.com");
   await page.getByRole("textbox", { name: "Password" }).fill("Dev12345!");
   await page.getByRole("button", { name: "Play", exact: true }).click();
@@ -63,15 +70,7 @@ try {
   await page.locator(".arena-side--defender [aria-label='Defender: level'] button", { hasText: "6" }).click().catch(() => {});
   await page.locator(".arena-side--defender .arena-chip", { hasText: arg.defender }).click();
   if (arg.full === "1") await page.locator(".arena__empty-box").uncheck().catch(() => {});
-  if (process.env.KS_TABPICK) {
-    // The Arena tab's own picker row (scrolled into view on a phone), tapped as a player would.
-    const b = page.locator(`.arena__spikes [data-option="${process.env.KS_TABPICK}"]`);
-    await b.scrollIntoViewIfNeeded();
-    if (phone) await b.tap(); else await b.click();
-    result.tabPicked = await page.locator(".arena__spikes [aria-checked=true]").getAttribute("data-option");
-    await shot(`${arg.out}-tabpick.png`);
-  }
-  if (arg.picker) { await shot(`${arg.out}-arena-tab.png`); }
+  if (process.env.KS_TABSHOT) await shot(`${arg.out}-arena-tab.png`);
   await page.getByRole("button", { name: "Start fight" }).click();
   await page.waitForFunction(() => window.__attackBattle && window.__attackBattle.layer, null, { timeout: 60000 });
   await page.waitForTimeout(2500);
@@ -120,7 +119,7 @@ try {
       const s = L.krampusSpikes;
       const k = L.views.get(cue.casterId), f = L.views.get(cue.targetId);
       const span = k && f ? Math.round(Math.hypot(f.lastX - k.lastX, f.lastY - k.lastY)) : null;
-      window.__ksShots.push([Date.now() - pageStart, cue.kind, cue.level, s ? s.option : null, s ? s.live : null, at(cue.casterId), at(cue.targetId), cue.targetId, span]);
+      window.__ksShots.push([Date.now() - pageStart, cue.kind, cue.level, s ? s.on : null, s ? s.live : null, at(cue.casterId), at(cue.targetId), cue.targetId, span]);
       return r;
     };
   }, pageStart).catch(() => {});
@@ -140,18 +139,6 @@ try {
       await page.waitForTimeout(250);
     }
     result.centred = await where();
-  }
-  if (process.env.KS_CHIPPICK) {
-    // The chip over the fight, tapped mid-fight: the next shot must wear the new pick, with no drop and no pan.
-    await page.waitForFunction(() => window.__ksShots.length >= 2, null, { timeout: 30000 });
-    const before = await page.evaluate(() => { for (const v of window.__attackBattle.layer.views.values()) if (v.monsterId === "G6") { const g = v.body.getGlobalPosition(); return [Math.round(g.x), Math.round(g.y)]; } return null; });
-    const c = page.locator(`.spike-picker--floating [data-option="${process.env.KS_CHIPPICK}"]`);
-    if (phone) await c.tap(); else await c.click();
-    result.chipPickedAt = Date.now() - pageStart;
-    result.chipBefore = before;
-    result.chipAfter = await page.evaluate(() => { for (const v of window.__attackBattle.layer.views.values()) if (v.monsterId === "G6") { const g = v.body.getGlobalPosition(); return [Math.round(g.x), Math.round(g.y)]; } return null; });
-    result.flungAfterChip = await page.evaluate(() => window.__attackBattle.session.flingLog().events.filter((e) => e.kind === "fling").length);
-    await shot(`${arg.out}-chip.png`);
   }
   if (process.env.KS_PROBE) {
     await page.waitForFunction(() => window.__ksShots.length >= 1, null, { timeout: 30000 }).catch(() => {});

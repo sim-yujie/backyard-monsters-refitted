@@ -4,13 +4,11 @@ import { KRAMPUS_SHARD_HIT_TICKS } from "@/game/combat/rules/champions";
 import { monsterSheetLevel, type Quality } from "@/game/quality";
 import { artUrl } from "../../../artUrl";
 import atlasData from "./spikesAtlas.json";
-import { onSpikeOption, spikeOption } from "./spikeChoice";
 
 /**
- * LOCAL TEST GAME ONLY: the "juicy ice spikes" look for Krampus's Ice Shards, Modern look (owner, 2 Dec 2026: round 2,
- * neon's Blender variant A "ground line", toned). Picked with the dev buttons or `?krampusspikes=spikes`
- * (`spikeChoice.ts`); "today" keeps the Glacier Volley (`iceShard/iceShardFx.ts`), and the Classic look always does.
- * The battle layer loads this module only in a dev build.
+ * The "juicy ice spikes" look of Krampus's Ice Shards in the Modern look (owner, 2 Dec 2026: neon's Blender variant A
+ * "Spikes"; shipped to every player in beta 10, 3 Dec). The Classic look keeps the Glacier Volley
+ * (`iceShard/iceShardFx.ts`), which also stands in while this sheet is not in or if it fails to load.
  *
  * The TikTok "How to make ice spikes juicy", step by step, at the shot's hit `H` (40 ticks, 500 ms):
  * 1. charge up at his hand; 2. dozens of spikes pop out of the ground along the line from his feet to the ground under
@@ -688,22 +686,25 @@ export class KrampusSpikesFx {
   private readonly depthSprites: Sprite[] = [];
   private used = { air: 0, ground: 0, depth: 0 };
   private seed = 1;
-  private readonly stop: () => void;
   /** Ages (ms) of the live shots at the last draw: films label their stills with these. */
   ages: number[] = [];
 
   constructor(private readonly host: SpikesHost) {
     this.airRoot.eventMode = "none";
     this.groundRoot.eventMode = "none";
-    // A pick starts the sheet's load at once, so it is in for his next shot.
-    this.stop = onSpikeOption((option) => {
-      if (option !== "today" && !this.host.classic && this.host.wanted()) this.load();
-    });
   }
 
-  /** Whether the spikes are the look in use (dev pick, Modern only). */
+  /** Whether the spikes are the look in use: the Modern look; Classic keeps the Glacier Volley. */
   get on(): boolean {
-    return spikeOption() === "spikes" && !this.host.classic;
+    return !this.host.classic;
+  }
+
+  /**
+   * Starts loading the sheet (Modern only). The layer calls it when a Krampus who throws shards can be in the battle
+   * (in the attacker's roster or a cage), so the sheet is in before his first shot.
+   */
+  preload(): void {
+    if (this.on) this.load();
   }
 
   private load(): void {
@@ -718,14 +719,14 @@ export class KrampusSpikesFx {
       (error: unknown) => {
         this.failedLoad = true;
         this.loading = false;
-        console.warn("Krampus spikes did not load; today's volley is drawn.", error);
+        console.warn("Krampus spikes did not load; the Glacier Volley is drawn.", error);
       },
     );
   }
 
   /**
-   * A swing at a flyer: drawn here when the spikes are picked and the sheet is in (true); otherwise false, and the
-   * battle draws today's volley. A swing while his last shot still plays (Monster Speed) fades that one's tail out.
+   * A swing at a flyer: drawn here in the Modern look once the sheet is in (true); otherwise false, and the
+   * battle draws the Glacier Volley. A swing while his last shot still plays (Monster Speed) fades that one's tail out.
    */
   shoot(tick: number, caster: number, head: Point, target: number, level: number, to: Point): boolean {
     if (!this.on) return false;
@@ -842,7 +843,6 @@ export class KrampusSpikesFx {
   }
 
   destroy(): void {
-    this.stop();
     for (const sprite of [...this.airSprites, ...this.groundSprites, ...this.depthSprites]) sprite.destroy();
     this.airSprites.length = 0;
     this.groundSprites.length = 0;
