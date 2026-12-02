@@ -152,6 +152,21 @@
  * the same any more. The server replays an attack whose session was minted
  * under older rules with it off.
  *
+ * Patch 9.6's powerless Korath (owner, 1 Dec 2026,
+ * `BattleOptions.powerlessKorath`) keeps it empty and moves battles: Korath
+ * fights with no Burn, Breath of Fire or Fists of Doom whatever his power
+ * level, so a Baiter test or a Monster Madness prize with a powered Korath no
+ * longer plays as on 9.4's d84f0083e522b278, and a page on those rules
+ * would still fling his powers: it must reload instead. The server replays an
+ * attack whose session was minted under older rules with them on.
+ *
+ * On beta 10 (main's 9.6 merged back, 2 Dec 2026) the same option is off by
+ * default: Korath's powers unlock with event gems, so every page and the
+ * server fight a new attack with the powers his power level gives, and only
+ * the server's replay of an attack started on 9.6's 8021e5803bbdf2e4 turns it
+ * on. The merge-back moves no beta 10 battle, but 9.6's version moves battles
+ * against beta 10's (a powered Korath), so it is not listed either.
+ *
  * Add the version a change replaces only when that change moves no battle.
  * A change that moves any battle result must empty this list.
  *

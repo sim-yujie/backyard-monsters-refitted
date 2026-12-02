@@ -127,6 +127,12 @@ export interface ReplayInput {
    * before 9.4 did (`BattleOptions.wholeZombieHealth`).
    */
   readonly wholeZombieHealth?: boolean;
+  /**
+   * True fights Korath with no powers, as patch 9.6's rules did, for a
+   * replay of an attack started on them (`BattleOptions.powerlessKorath`).
+   * Absent or false, he has the powers his power level gives.
+   */
+  readonly powerlessKorath?: boolean;
 }
 
 /**
@@ -281,6 +287,7 @@ export const replayAttack = (input: ReplayInput): ReplayOutcome => {
     ...(input.spurtzHatch ? { spurtzHatch: input.spurtzHatch } : {}),
     ...(input.spurtzReload !== undefined ? { spurtzReload: input.spurtzReload } : {}),
     ...(input.wholeZombieHealth === false ? { wholeZombieHealth: false } : {}),
+    ...(input.powerlessKorath === true ? { powerlessKorath: true } : {}),
   };
 
   const battle = createBattle(yard, options);
