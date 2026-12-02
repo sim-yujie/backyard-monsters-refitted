@@ -1,5 +1,7 @@
 import { Container, Texture } from "pixi.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { KRAMPUS_SHARD_HIT_TICKS } from "@/game/combat/rules/champions";
+import { iceShardLook } from "../iceShard/iceShardFx";
 import atlas from "./spikesAtlas.json";
 import { resetSpikeOption, setSpikeOption } from "./spikeChoice";
 import {
@@ -8,6 +10,7 @@ import {
   RIDGE_HIT_TICKS,
   RIDGE_LASTS_MS,
   RIDGE_STEPS,
+  CUT_MS,
   fanAzimuth,
   ridgePieces,
   ridgeSheetUrl,
@@ -34,8 +37,10 @@ const drawnTall = (p: RidgePiece): number => {
 
 describe("Krampus's ice spikes (owner's pick A, ground line)", () => {
   it("lands 40 ticks (0.5 s) after the swing and is gone before his next shard 1.4 s later", () => {
-    expect(RIDGE_HIT_TICKS).toBe(40);
+    expect(RIDGE_HIT_TICKS).toBe(KRAMPUS_SHARD_HIT_TICKS);
     expect(RIDGE_HIT_MS).toBe(500);
+    // the flyer's number pops as the cluster closes
+    for (const level of LEVELS) expect(iceShardLook(level).lands).toBe(RIDGE_HIT_TICKS);
     expect(RIDGE_LASTS_MS).toBeLessThan(1400);
     for (const level of LEVELS) {
       expect(at(RIDGE_LASTS_MS + 1, level)).toEqual([]);
@@ -196,12 +201,37 @@ describe("KrampusSpikesFx", () => {
     const shown = depth.children.filter((child) => child.visible);
     expect(shown.some((child) => child.zIndex === 999)).toBe(true);
     expect(shown.some((child) => child.zIndex === 998)).toBe(true);
-    // the old 0.7 s pace: a swing while this one plays is drawn by neither
-    expect(fx.shoot(56, 1, head, 2, 6, air)).toBe(true);
     fx.update(Math.ceil(RIDGE_LASTS_MS / 12.5) + 1);
     expect(fx.live).toBe(0);
     expect(depth.children.filter((child) => child.visible)).toHaveLength(0);
     fx.destroy();
+  });
+
+  it("with Monster Speed (a shard every 76 ticks) the last shot's tail fades out as the next one starts", async () => {
+    const load = vi.fn((_url: string) => Promise.resolve(Texture.WHITE));
+    const { fx } = host(load);
+    setSpikeOption("spikes");
+    fx.update(0);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(fx.shoot(0, 1, head, 2, 6, air)).toBe(true);
+    fx.update(75);
+    expect(fx.shoot(76, 1, head, 2, 6, air)).toBe(true);
+    fx.update(76);
+    expect(fx.live).toBe(2);
+    // the old one gone CUT_MS later, the new one still playing
+    fx.update(76 + Math.ceil(CUT_MS / 12.5) + 1);
+    expect(fx.live).toBe(1);
+    fx.destroy();
+  });
+
+  it("fades a cut shot's pieces out over CUT_MS", () => {
+    const cutAt = 950;
+    const whole = at(cutAt + 10);
+    const cutPieces = ridgePieces({ level: 6, head: { x: feet.x, y: feet.y - 60 }, feet, track: still, ageMs: cutAt + 75, seed: 3, cutMs: cutAt });
+    expect(whole.length).toBeGreaterThan(0);
+    expect(Math.max(...cutPieces.map((p) => p.alpha))).toBeLessThan(0.75);
+    expect(ridgePieces({ level: 6, head, feet, track: still, ageMs: cutAt + CUT_MS + 1, seed: 3, cutMs: cutAt })).toEqual([]);
   });
 
   it("keeps the Glacier Volley in the Classic look", async () => {

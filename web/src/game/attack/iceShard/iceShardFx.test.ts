@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { KRAMPUS_SHARD_HIT_TICKS } from "@/game/combat/rules/champions";
 import {
   SHATTER_MS,
   VOLLEY_COUNT,
@@ -9,6 +10,7 @@ import {
   iceShardLook,
   shardLastsMs,
   shardPieces,
+  volleyHoldMs,
 } from "./iceShardFx";
 import atlas from "./iceShardAtlas.json";
 
@@ -18,21 +20,29 @@ const cellsOf = (look: ShardLook): Record<string, number[]> =>
 const head = { x: 100, y: 200 };
 /** Level 6's reach to a flyer (165/175/185), straight right of his head. */
 const far = { x: 285, y: 200 };
+/** The volley `ageMs` after its first stalactite leaves his head (after the hold, `volleyHoldMs`). */
 const at = (ageMs: number, level = 6, target = far, look: ShardLook = "modern", low = false, seed = 3) =>
-  shardPieces({ look, level, head, target, ageMs, seed, low });
+  shardPieces({ look, level, head, target, ageMs: ageMs + volleyHoldMs(level), seed, low });
 
 describe("the flyer-shot look", () => {
-  it("lands when the first stalactite reaches the flyer, by level", () => {
+  it("lands when the engine's hit does, 40 ticks (0.5 s) after the shot, at every level", () => {
+    expect(KRAMPUS_SHARD_HIT_TICKS).toBe(40);
     for (let level = 4; level <= 6; level += 1) {
-      expect(iceShardLook(level).lands).toBe(Math.round(VOLLEY_FLIGHT_MS[level]! / 12.5));
+      expect(iceShardLook(level).lands).toBe(KRAMPUS_SHARD_HIT_TICKS);
       expect(iceShardLook(level).placeholder).toBe("frostball");
     }
     // level 4's three fly slower (neon, round 3)
     expect(VOLLEY_FLIGHT_MS[4]!).toBeGreaterThan(VOLLEY_FLIGHT_MS[6]!);
   });
 
-  it("is gone by his next swing (about 712 ms at level 6)", () => {
-    for (let level = 4; level <= 6; level += 1) expect(shardLastsMs(level)).toBeLessThanOrEqual(712);
+  it("waits on his head so the first stalactite lands with the hit, and is gone by his next shard (114 ticks)", () => {
+    for (let level = 4; level <= 6; level += 1) {
+      expect(volleyHoldMs(level) + VOLLEY_FLIGHT_MS[level]!).toBe(KRAMPUS_SHARD_HIT_TICKS * 12.5);
+      expect(shardLastsMs(level)).toBeLessThan(114 * 12.5);
+      // charging on his head through the hold, nothing flying yet
+      const held = shardPieces({ look: "modern", level, head, target: far, ageMs: volleyHoldMs(level) - 5, seed: 1 });
+      expect(held.map((p) => p.cell.replace(/\d$/, ""))).toEqual(["muzzle"]);
+    }
   });
 });
 

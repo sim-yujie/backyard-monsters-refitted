@@ -1,5 +1,6 @@
 import { Assets, Container, Rectangle, Sprite, Texture } from "pixi.js";
 import type { Point } from "@/game/yard/YardGrid";
+import { KRAMPUS_SHARD_HIT_TICKS } from "@/game/combat/rules/champions";
 import { monsterSheetLevel, type Quality } from "@/game/quality";
 import { artUrl } from "../../../artUrl";
 import atlasData from "./spikesAtlas.json";
@@ -28,8 +29,8 @@ import { onSpikeOption, spikeOption } from "./spikeChoice";
 
 const MS_PER_TICK = 1000 / 80;
 
-/** Ticks from the swing to the hit, the moment the cluster closes round the flyer (Krampus's new pace, 2 Dec 2026). */
-export const RIDGE_HIT_TICKS = 40;
+/** Ticks from the swing to the engine's hit, the moment the cluster closes round the flyer (Krampus's new pace, 2 Dec 2026). */
+export const RIDGE_HIT_TICKS = KRAMPUS_SHARD_HIT_TICKS;
 /** ms from the swing to the hit. */
 export const RIDGE_HIT_MS = RIDGE_HIT_TICKS * MS_PER_TICK;
 /** ms after the hit everything is gone. */
@@ -134,7 +135,15 @@ export interface RidgeMoment {
   readonly seed?: number;
   /** Reduce effects: no chunks, mist or snow, fewer shards and sparkles. */
   readonly low?: boolean;
+  /**
+   * ms after the swing his next shard was thrown, if it came while this one still plays (Monster Speed: 76 ticks,
+   * 0.95 s): this one's tail (shatter, frost) fades out over {@link CUT_MS} from then.
+   */
+  readonly cutMs?: number;
 }
+
+/** How fast a shot's tail fades when his next shard comes early. */
+export const CUT_MS = 150;
 
 const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
 const smooth = (x: number): number => {
@@ -262,6 +271,16 @@ export const fanAzimuth = (d: Point): { readonly a: number; readonly mirror: boo
 
 /** Every piece of a shot at `moment`. */
 export function ridgePieces(moment: RidgeMoment): RidgePiece[] {
+  const cut = moment.cutMs;
+  if (cut === undefined) return piecesAt(moment);
+  const fade = 1 - smooth(win(moment.ageMs, cut, CUT_MS));
+  if (fade <= 0) return [];
+  return piecesAt(moment)
+    .map((p) => ({ ...p, alpha: p.alpha * fade }))
+    .filter((p) => p.alpha > 0.004);
+}
+
+function piecesAt(moment: RidgeMoment): RidgePiece[] {
   const { ageMs: t, low = false, seed = 1 } = moment;
   const paint = new Painter();
   if (t < 0 || t > RIDGE_LASTS_MS || moment.track.length === 0) return paint.out;
@@ -613,6 +632,7 @@ interface Live {
   readonly feet: Point;
   readonly seed: number;
   readonly track: TrackPoint[];
+  cutMs?: number;
 }
 
 export class KrampusSpikesFx {
@@ -665,15 +685,15 @@ export class KrampusSpikesFx {
 
   /**
    * A swing at a flyer: drawn here when the spikes are picked and the sheet is in (true); otherwise false, and the
-   * battle draws today's volley. A swing while his last shot is still drawn (the old 0.7 s pace) is skipped, drawn by
-   * neither, so one shot always plays out whole.
+   * battle draws today's volley. A swing while his last shot still plays (Monster Speed) fades that one's tail out.
    */
   shoot(tick: number, caster: number, head: Point, target: number, level: number, to: Point): boolean {
     if (!this.on) return false;
     this.load();
     if (!this.sheet) return false;
-    const busy = this.shots.some((shot) => shot.caster === caster && (tick - shot.tick) * MS_PER_TICK < RIDGE_LASTS_MS);
-    if (busy) return true;
+    for (const shot of this.shots) {
+      if (shot.caster === caster && shot.cutMs === undefined && tick > shot.tick) shot.cutMs = (tick - shot.tick) * MS_PER_TICK;
+    }
     const feet = this.host.feet(caster) ?? { x: head.x, y: head.y + 45 };
     const ground = this.host.feet(target) ?? { x: to.x, y: to.y + 100 };
     this.shots.push({ tick, caster, target, level, head, feet, seed: this.seed++, track: [{ ms: 0, ground, air: to }] });
@@ -699,7 +719,7 @@ export class KrampusSpikesFx {
     let keep = 0;
     for (const shot of this.shots) {
       const ageMs = (shown - shot.tick) * MS_PER_TICK;
-      if (ageMs > RIDGE_LASTS_MS) continue;
+      if (ageMs > RIDGE_LASTS_MS || (shot.cutMs !== undefined && ageMs > shot.cutMs + CUT_MS)) continue;
       this.shots[keep++] = shot;
       if (ageMs < 0) continue;
       // The flyer is followed until the hit; the cluster then stays planted where it struck.
@@ -718,6 +738,7 @@ export class KrampusSpikesFx {
         ageMs,
         seed: shot.seed,
         low: this.host.low,
+        ...(shot.cutMs !== undefined ? { cutMs: shot.cutMs } : {}),
       });
       for (const p of pieces) this.draw(shot, p);
     }

@@ -227,6 +227,12 @@
  * the attack screen and a Repeat end by one rule read off them. No battle
  * ends elsewhere, but they went in with the flyer reach above, so the list
  * stays empty.
+ *
+ * Krampus's Ice Shards' pace (owner, 2 Dec 2026, `champions.ts`
+ * `KRAMPUS_SHARD_HIT_TICKS`): a shard every 114 ticks on its own timer, at
+ * twice the damage, landing 40 ticks after the shot. Every battle where
+ * Krampus (level 4 and up) shoots a flyer moves, every frost raid with
+ * flyers among them. The list stays empty.
  */
 export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [];
 
