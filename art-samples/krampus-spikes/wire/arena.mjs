@@ -119,7 +119,7 @@ try {
     await page.waitForTimeout(1500);
     const [cx, cy] = arg.centre.split(",").map(Number);
     const mid = await page.evaluate(() => { for (const v of window.__attackBattle.layer.views.values()) if (v.monsterId === "G6") { const g = v.body.getGlobalPosition(); return [g.x, g.y]; } return null; });
-    if (mid) { await page.mouse.move(200, 650); await page.mouse.down(); await page.mouse.move(200 + cx - mid[0], 650 + cy - mid[1], { steps: 6 }); await page.mouse.up(); }
+    if (mid) { await page.mouse.move(700, 560); await page.mouse.down(); await page.mouse.move(700 + cx - mid[0], 560 + cy - mid[1], { steps: 6 }); await page.mouse.up(); }
   }
   const stills = Number(arg.stills);
   if (stills > 0) {
