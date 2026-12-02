@@ -2,7 +2,7 @@
 // of its own yard, see rig.sh). One muted headless browser, closed at the end. See README.md.
 //
 //   node film.mjs --out fink-r3 --monster C4 [--count 8] [--at -770,20] [--look modern|classic]
-//                 [--labfx off|b] [--zoom 200] [--quality full|low] [--secs 6] [--video 1] [--map 858,345]
+//                 [--labfx off|b|none] [--zoom 200] [--quality full|low] [--secs 6] [--video 1] [--map 858,345]
 //
 // Set the rank first: setrank.sh <monster> <rank> [count]. Writes into $LABFX_SHOTS/raw/: <out>.webm (the
 // whole page, from login, with a magenta sync mark in its top-left corner for half a second from the
@@ -75,7 +75,7 @@ const result = { ...arg, shots: [] };
 const also = Object.fromEntries(arg.also ? arg.also.split(",").map((one) => { const [m, n] = one.split(":"); return [m, Number(n)]; }) : []);
 const ids = [arg.monster, ...Object.keys(also)];
 try {
-  await page.goto(`http://localhost:${port}/?skin=auto&labfx=${arg.labfx}`);
+  await page.goto(`http://localhost:${port}/?skin=auto${arg.labfx === "none" ? "" : `&labfx=${arg.labfx}`}`);
   await page.getByRole("textbox", { name: "Email" }).fill(email);
   await page.getByRole("textbox", { name: "Password" }).fill(password);
   await page.getByRole("button", { name: "Play", exact: true }).click();
