@@ -101,7 +101,8 @@ export const dockButtonsFor = (
   collect: binding !== null && binding.store.kind !== "outpost",
   kits: binding !== null && binding.store.kind === "outpost" && options.onKits !== undefined,
   monsters: binding?.scene.openMonsters !== undefined,
-  switcher: binding !== null && options.onYardSelect !== undefined,
+  // Not in the Inferno (owner 2 Dec): it has no outposts to switch to.
+  switcher: binding !== null && binding.store.kind !== "inferno" && options.onYardSelect !== undefined,
   home: options.onHome !== undefined,
   attack: options.onAttack !== undefined,
 });

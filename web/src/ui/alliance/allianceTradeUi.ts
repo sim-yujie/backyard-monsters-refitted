@@ -82,8 +82,8 @@ export const TRADE_TEXT = {
     // astra (20 Nov): say what waits, not that you swapped (the card above says so).
     mineWaits: (time: string) => `Mates can accept it in ${time}`,
     short: (need: string, what: string, held: string) => `Need ${need} ${what} · you have ${held}`,
-    // Round 2 (astra): say it limits what you GIVE, so "max" is not read against Accept's "+".
-    overCap: (amount: string) => `You give max ${amount} (10% of your storage)`,
+    // Owner (2 Dec): the trade itself is too big; the amount says what would fit.
+    overCap: (amount: string) => `Trade is over 10% of your storage (max ${amount})`,
     mateOverCap: (name: string) => `Over 10% of ${name}'s storage`,
     full: "Your storage is full",
     mateFull: (name: string) => `${name}'s storage is full`,
@@ -200,9 +200,15 @@ const doneLine = (done: TradeSwapToday, tail: string | null): HTMLElement => {
   return line;
 };
 
-/** Why Accept is off: an icon and a few words. */
+/**
+ * Why Accept is off: a few words, with an icon only where one means something
+ * (the clock for a wait, the full store for no room). Owner (2 Dec): the
+ * "Monsters lost" tombstone made no sense on Need / over 10% lines, so they
+ * have none.
+ */
 const blockLine = (block: AcceptBlock, request: TradeRequest, view: TradeView, newDay: string, mine = false): HTMLElement => {
-  const icon: GameIconName = block === "traded" || block === "mateTraded" ? "time" : block === "full" || block === "mateFull" ? "storagefull" : "lost";
+  const icon: GameIconName | null =
+    block === "traded" || block === "mateTraded" ? "time" : block === "full" || block === "mateFull" ? "storagefull" : null;
   let text: string;
   switch (block) {
     case "traded":
@@ -229,7 +235,8 @@ const blockLine = (block: AcceptBlock, request: TradeRequest, view: TradeView, n
   }
   const line = make("span", "trade-request__why");
   line.dataset["block"] = block;
-  line.append(gameIcon(icon, { size: 16, decorative: true }), make("span", "", text));
+  if (icon) line.append(gameIcon(icon, { size: 16, decorative: true }));
+  line.append(make("span", "", text));
   return line;
 };
 
