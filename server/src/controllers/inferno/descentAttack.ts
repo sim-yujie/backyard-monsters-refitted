@@ -22,6 +22,7 @@ import {
   flingerLevelOf,
   nextDescentIndex,
   purseAmounts,
+  servedDescentYard,
 } from "../../services/inferno/descent.js";
 import { startDescentSession } from "../../services/inferno/descentSession.js";
 import { requireInfernoEnabled } from "../../services/inferno/infernoGate.js";
@@ -114,10 +115,8 @@ export const startDescentAttack = async (
   const index = descentIndexOf(baseid)!;
   const template = descentYardOf(index);
   const kept = progress.descentYards[descentBaseidOf(index)];
-  const yard = Object.assign(new Save(), {
-    ...structuredClone(template),
-    baseid: descentBaseidOf(index),
-    buildinghealthdata: { ...(kept?.health ?? {}) },
+  // The defenders the last attack on it left, as the landing rebuilds it (patch 9.7).
+  const yard = Object.assign(servedDescentYard(template, descentBaseidOf(index), kept), {
     attackid: Math.floor(Math.random() * 99999) + 1,
   });
 

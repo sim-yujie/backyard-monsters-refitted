@@ -195,7 +195,13 @@ const now = () => Math.floor(Date.now() / 1000);
 
 /** The Descent attack the start mints, on `baseid`. */
 /** `rules`: the session's battle rules; null for one minted before sessions carried any (an 8.3 page). */
-const startSession = (baseid = "201", attackerid = ATTACKER, rules: string | null = RULES_VERSION) =>
+const startSession = (
+  baseid = "201",
+  attackerid = ATTACKER,
+  rules: string | null = RULES_VERSION,
+  forces: unknown = FORCES,
+  attackid = ATTACK_ID
+) =>
   store.set(
     descentSessionKey(ATTACKER),
     JSON.stringify({
@@ -203,11 +209,11 @@ const startSession = (baseid = "201", attackerid = ATTACKER, rules: string | nul
       flingerCapacity: 2500,
       session: serialiseAttackSession({
         attackerid,
-        attackid: ATTACK_ID,
+        attackid,
         startedat: now(),
         ...(rules !== null && { rules }),
         entryHoused: { [MAIN_BASEID]: ARMY },
-        defenderForces: FORCES as never,
+        defenderForces: forces as never,
         attackerAcademy: {},
       }),
     })
@@ -467,7 +473,8 @@ describe("the save that ends a Descent attack", () => {
     expect(row!.descent_destroyed![0]).toBe(0);
     expect(row!.descent_best![0]).toBe(89);
     expect(row!.descent_yards).toEqual({
-      "201": { health: { "1": 0, "2": 120 }, looted: { r1: 40, r2: 30, r3: 0, r4: 0 } },
+      // The first yard has no defenders to lose (patch 9.7 keeps what is left).
+      "201": { health: { "1": 0, "2": 120 }, looted: { r1: 40, r2: 30, r3: 0, r4: 0 }, monsters: {} },
     });
     expect(userSave.iresources).toEqual({ r1: 3040, r2: 2030, r3: 1000, r4: 500 });
     // A loss gives points for what it took too.
@@ -491,6 +498,7 @@ describe("the save that ends a Descent attack", () => {
     expect(row!.descent_yards!["201"]).toEqual({
       health: { "1": 0, "3": 0 },
       looted: { r1: cap, r2: 0, r3: 0, r4: 0 },
+      monsters: {},
     });
   });
 
@@ -816,7 +824,7 @@ describe("a Descent save the server's battle overrules (reject mode)", () => {
     expect(ctx.body.descent).toMatchObject({ won: false, damage: 61, level: 1, loot, overruled: true });
     expect(row!.descent_destroyed![0]).toBe(0);
     expect(row!.descent_best![0]).toBe(61);
-    expect(row!.descent_yards).toEqual({ "201": { health: { "1": 0, "2": 120 }, looted: loot } });
+    expect(row!.descent_yards).toEqual({ "201": { health: { "1": 0, "2": 120 }, looted: loot, monsters: {} } });
     expect(userSave.iresources).toEqual({ ...PURSE, r1: PURSE.r1 + 40, r2: PURSE.r2 + 30 });
     expect(reports).toHaveLength(1);
     expect(reports[0]).toContain("rejected (reject)");
@@ -975,5 +983,115 @@ describe("the dashboard's monster counts (owner, 23 Nov 2026)", () => {
       replayed: true,
     });
     expect(usage[0]!.monsters.C1.f).toBeGreaterThan(0);
+  });
+});
+
+const { servedDescentYard } = await import("./descent.js");
+const { readInfernoProgress } = await import("./infernoProgress.js");
+const { servedDefenderForces } = await import("../base/combat/defenderForces.js");
+
+/**
+ * Patch 9.7 (owner's fix A, 2 Dec 2026): the defenders a Descent yard's
+ * Housing Bunker loses stay lost until the yard is beaten, as in Flash; a
+ * fallen Housing Bunker's monsters die with it.
+ */
+describe("killed Descent defenders stay dead (patch 9.7)", () => {
+  const YARD = "206";
+  const INDEX = 5;
+  const BUNKER = 353;
+
+  /** The yard as an attack start serves it now, from the stored progress. */
+  const served = async () =>
+    servedDescentYard(descentYardOf(INDEX), YARD, (await readInfernoProgress({ findOne: async () => row } as never, ATTACKER)).descentYards[YARD]);
+
+  beforeEach(() => {
+    row = progressRow(INDEX);
+  });
+
+  test("the data file has one Housing Bunker holding ten Spurtz on this yard", () => {
+    const rows = descentYardOf(INDEX).buildingdata as Record<string, { t: number; id: number }>;
+    expect(Object.values(rows).filter((one) => one.t === 128).map((one) => one.id)).toEqual([BUNKER]);
+    expect(descentYardOf(INDEX).monsters).toEqual({ IC1: 10 });
+  });
+
+  test("the ones the battle killed stay dead: the next attack serves only the survivors", async () => {
+    startSession(YARD);
+    canned = { damage: 30, bunkerGarrisons: { [BUNKER]: { IC1: 4 } } };
+    expect(await run(finalSave(YARD))).toBeNull();
+    expect(row!.descent_yards![YARD]!.monsters).toEqual({ IC1: 4 });
+
+    const second = await served();
+    expect(second.monsters).toEqual({ IC1: 4 });
+    const forces = await servedDefenderForces(second);
+    startSession(YARD, ATTACKER, RULES_VERSION, forces, ATTACK_ID + 1);
+    canned = { damage: 40, bunkerGarrisons: { [BUNKER]: { IC1: 1 } } };
+    expect(await run(finalSave(YARD, { attackid: String(ATTACK_ID + 1) }))).toBeNull();
+    expect(inputs[1]!.defence).toEqual(forces);
+    expect(row!.descent_yards![YARD]!.monsters).toEqual({ IC1: 1 });
+  });
+
+  test("a Housing Bunker that falls takes its monsters with it", async () => {
+    startSession(YARD);
+    canned = { damage: 40, buildinghealthdata: { [BUNKER]: 0 }, bunkerGarrisons: { [BUNKER]: { IC1: 7 } } };
+    expect(await run(finalSave(YARD))).toBeNull();
+    expect(row!.descent_yards![YARD]!.monsters).toEqual({});
+    expect((await served()).monsters).toEqual({});
+    expect((await servedDefenderForces(await served())).bunkers).toEqual({});
+  });
+
+  test("a yard kept from before patch 9.7, with no defenders stored, defends with the data file's", async () => {
+    row!.descent_yards = { [YARD]: { health: { "1": 0 }, looted: { r1: 0, r2: 0, r3: 0, r4: 0 } } };
+    expect((await served()).monsters).toEqual({ IC1: 10 });
+    expect((await served()).buildinghealthdata).toEqual({ "1": 0 });
+  });
+
+  test("with no battle to replay the yard keeps the defenders it had", async () => {
+    row!.descent_yards = { [YARD]: { health: {}, looted: { r1: 0, r2: 0, r3: 0, r4: 0 }, monsters: { IC1: 3 } } };
+    startSession(YARD);
+    expect(await run(finalSave(YARD, { flinglog: "" }))).toBeNull();
+    expect(inputs).toHaveLength(0);
+    expect(row!.descent_yards![YARD]!.monsters).toEqual({ IC1: 3 });
+  });
+
+  test("an attack left without a save stores the survivors from its checkpoint's battle", async () => {
+    startSession(YARD);
+    canned = { damage: 20, bunkerGarrisons: { [BUNKER]: { IC1: 6 } } };
+    expect(await sendCheckpoint(YARD, SCRATCH, 1_200, [MAIN_BASEID])).toMatchObject({ stored: true });
+    expect(await finaliseRowlessAttacksOf(ATTACKER, "load")).toBe(1);
+    expect(row!.descent_yards![YARD]!.monsters).toEqual({ IC1: 6 });
+  });
+
+  test("beating the yard forgets what it kept, as before", async () => {
+    row!.descent_yards = { [YARD]: { health: {}, looted: { r1: 0, r2: 0, r3: 0, r4: 0 }, monsters: { IC1: 3 } } };
+    startSession(YARD);
+    canned = { damage: 95, bunkerGarrisons: { [BUNKER]: { IC1: 1 } } };
+    expect(await run(finalSave(YARD))).toBeNull();
+    expect(row!.descent_yards![YARD]).toBeUndefined();
+  });
+
+  test("two real battles: the survivors of the first are all the second fights", async () => {
+    // Pokeys at the Housing Bunker's corner of the yard: some defenders die, the bunker stands.
+    const fling = (attackid: number) =>
+      finalSave(YARD, {
+        attackid: String(attackid),
+        flinglog: JSON.stringify({
+          v: 1,
+          seed: 7,
+          events: [{ kind: "fling", t: 40, x: -1010, y: -170, r: 60, monsters: { C1: 25 } }],
+        }),
+      });
+    startSession(YARD, ATTACKER, RULES_VERSION, await servedDefenderForces(await served()));
+    expect(await run(fling(ATTACK_ID))).toBeNull();
+    const first = row!.descent_yards![YARD]!.monsters!.IC1 ?? 0;
+    expect(first).toBeGreaterThan(0);
+    expect(first).toBeLessThan(10);
+
+    const forces = await servedDefenderForces(await served());
+    const garrison = Object.values(forces.bunkers).flatMap((bunker) => Object.values(bunker as Record<string, number>));
+    expect(garrison.reduce((sum, count) => sum + count, 0)).toBe(first);
+    startSession(YARD, ATTACKER, RULES_VERSION, forces, ATTACK_ID + 1);
+    expect(await run(fling(ATTACK_ID + 1))).toBeNull();
+    expect(inputs[1]!.defence).toEqual(forces);
+    expect(row!.descent_yards![YARD]!.monsters!.IC1 ?? 0).toBeLessThan(first);
   });
 });
