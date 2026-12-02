@@ -1,3 +1,4 @@
+import { incomeProjectionStandIn } from "../../../../testing/incomeProjection.js";
 import { beforeEach, describe, expect, mock, test } from "bun:test";
 import { Save } from "../../../../database/models/save.model.js";
 import { Truce } from "../../../../database/models/truce.model.js";
@@ -29,7 +30,7 @@ let tables: Map<unknown, Row[]>;
 const store = new Map<string, string>();
 const sessions = new Map<number, AttackSession>();
 
-interface StandIn {
+interface StandIn extends ReturnType<typeof incomeProjectionStandIn> {
   findOne: (entity: unknown, where: Row) => Promise<Row | null>;
   find: (entity: unknown, where: Row) => Promise<Row[]>;
   transactional: (run: (tx: StandIn) => Promise<unknown>) => Promise<unknown>;
@@ -40,6 +41,7 @@ interface StandIn {
 }
 
 const em: StandIn = {
+  ...incomeProjectionStandIn(async (entity, where) => (tables.get(entity) ?? []).filter((row) => matchesWhere(row, where))),
   findOne: async (entity, where) => (tables.get(entity) ?? []).find((row) => matchesWhere(row, where)) ?? null,
   find: async (entity, where) => (tables.get(entity) ?? []).filter((row) => matchesWhere(row, where)),
   transactional: async (run) => run(em),

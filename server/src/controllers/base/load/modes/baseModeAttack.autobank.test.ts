@@ -1,3 +1,4 @@
+import { incomeProjectionStandIn } from "../../../../testing/incomeProjection.js";
 import { afterEach, beforeEach, describe, expect, mock, setSystemTime, test } from "bun:test";
 import { Save } from "../../../../database/models/save.model.js";
 import { User } from "../../../../database/models/user.model.js";
@@ -38,7 +39,7 @@ const matches = (row: Row, where: Row): boolean =>
           : row[key] === value
   );
 
-interface StandIn {
+interface StandIn extends ReturnType<typeof incomeProjectionStandIn> {
   findOne: (entity: unknown, where: Row) => Promise<Row | null>;
   find: (entity: unknown, where: Row) => Promise<Row[]>;
   transactional: (run: (tx: StandIn) => Promise<unknown>) => Promise<unknown>;
@@ -50,6 +51,7 @@ interface StandIn {
 }
 
 const em: StandIn = {
+  ...incomeProjectionStandIn((entity, where) => em.find(entity, where)),
   findOne: async (entity: unknown, where: Row) =>
     (tables.get(entity) ?? []).find((row) => matches(row, where)) ?? null,
   find: async (entity: unknown, where: Row) => (tables.get(entity) ?? []).filter((row) => matches(row, where)),

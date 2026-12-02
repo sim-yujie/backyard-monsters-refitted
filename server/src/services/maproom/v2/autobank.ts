@@ -1,3 +1,4 @@
+import type { EntityManager as SqlEntityManager } from "@mikro-orm/postgresql";
 import { LockMode, type EntityManager } from "@mikro-orm/core";
 import {
   productionScheduleOfUser,
@@ -11,6 +12,7 @@ import { AUTOBANK_TICK, autobankTicks } from "../../../game-rules/maproom/autoba
 import { MapRoomVersion } from "../../../enums/MapRoom.js";
 import { LandFeature, landIncome } from "../../../game-rules/combat/index.js";
 import { activeLandFeature } from "./landFeature.js";
+import { mr2LandFeaturesEnabled } from "../../../config/MapRoom2Config.js";
 import { productionOf } from "../../../game-data/buildingCosts.js";
 import type { BuildingData, BuildingDataMap, BuildingHealthData } from "../../../types/BuildingData.js";
 import type { JsonObject } from "../../../types/JsonObject.js";
@@ -428,28 +430,50 @@ export const sliceBuildings = (incomedata: unknown): BuildingDataMap | null | un
   return b as BuildingDataMap | null;
 };
 
-/** One outpost row the payout counts, and the slice of it the rate reads. */
+/** Disposable read inputs, never entities to persist or merge. */
+type IncomeInput = Pick<Save, (typeof OUTPOST_SLICE_FIELDS)[number]> & Partial<OutpostIncomeSave>;
 interface IncomeRow {
-  row: Save;
+  row: IncomeInput;
   income: OutpostIncomeSave;
 }
 
 /**
- * The listed outposts' rows (other than the one in hand), each with what its
- * rate reads. Most come from their income slices; the whole row is read, with
- * the same query as before the slices, for a row with no slice it can trust
- * and for a row this entity manager already holds with its `buildingdata`
- * (changed and not yet written, it may be: such a row answers as it always
- * did, from the entity). The slice never goes onto the entity.
+ * execute() maps column names, but does not hydrate/register entities. Unlike
+ * find(), it does not tryFlush: preserve that check explicitly, including
+ * COMMIT/ALWAYS modes and queued inserts/deletes. The EM's query builder uses
+ * its current transaction connection. Never fork or detach a write target.
  */
-const listedRows = async (em: EntityManager, others: string[], saveuserid: number): Promise<IncomeRow[]> => {
-  const where = (baseids: string[]) => ({ baseid: { $in: baseids }, saveuserid, type: BaseType.OUTPOST });
-  const found = (await em.find(Save, where(others), { fields: OUTPOST_SLICE_FIELDS })) as unknown as Save[];
+const incomeProjection = async (
+  em: EntityManager,
+  baseids: string[],
+  saveuserid: number,
+  fields: typeof OUTPOST_FIELDS | typeof OUTPOST_SLICE_FIELDS
+): Promise<IncomeInput[]> => {
+  await em.tryFlush(Save, {});
+  const found = await (em as SqlEntityManager).createQueryBuilder(Save)
+    .select([...fields])
+    .where({ baseid: { $in: baseids }, saveuserid, type: BaseType.OUTPOST })
+    .execute<IncomeInput[]>("all", true);
+  return found.map((plain) => {
+    const managed = em.getUnitOfWork().getById(Save, plain.basesaveid);
+    if (!managed) return plain;
+    // Keep pending values, including null, and use a loaded full layout in
+    // preference to its possibly stale trigger-maintained slice. A partial
+    // managed row still gets missing inputs from this transaction's projection.
+    const row = { ...plain };
+    for (const key of [...OUTPOST_SLICE_FIELDS, "buildingdata"] as const) {
+      if (managed[key] !== undefined) Object.assign(row, { [key]: managed[key] });
+    }
+    return row;
+  });
+};
 
+const listedRows = async (em: EntityManager, others: string[], saveuserid: number): Promise<IncomeRow[]> => {
+  const found = await incomeProjection(em, others, saveuserid, OUTPOST_SLICE_FIELDS);
   const rows: IncomeRow[] = [];
   const whole: string[] = [];
   for (const row of found) {
-    const buildingdata = row.buildingdata === undefined ? sliceBuildings(row.incomedata) : undefined;
+    const buildingdata = row.buildingdata === undefined ? sliceBuildings(row.incomedata) : row.buildingdata;
     if (buildingdata === undefined) {
       whole.push(row.baseid);
       continue;
@@ -457,7 +481,7 @@ const listedRows = async (em: EntityManager, others: string[], saveuserid: numbe
     rows.push({ row, income: { buildingdata, buildinghealthdata: row.buildinghealthdata, savetime: row.savetime } });
   }
   if (whole.length > 0) {
-    const full = (await em.find(Save, where(whole), { fields: OUTPOST_FIELDS })) as unknown as Save[];
+    const full = await incomeProjection(em, whole, saveuserid, OUTPOST_FIELDS);
     for (const row of full) rows.push({ row, income: row });
   }
   return rows;
@@ -512,17 +536,30 @@ export const outpostIncomes = async (
   );
   if (outposts.length === 0) return none;
 
-  const cells = await em.find(
-    WorldMapCell,
-    { baseid: { $in: outposts.map(({ row }) => row.baseid) }, map_version: MapRoomVersion.V2 },
-    { fields: ["baseid", "terrainHeight", "x", "y", "world"] }
-  );
+  // Heights affect payout even with land features disabled. Keep the read,
+  // but avoid hydrating cells (and World references) for every owned outpost.
+  await em.tryFlush(WorldMapCell, {});
+  type IncomeCell = Pick<WorldMapCell, "cellid" | "baseid" | "terrainHeight" | "x" | "y"> & { world: string | WorldMapCell["world"] };
+  const landEnabled = mr2LandFeaturesEnabled();
+  const projected = await (em as SqlEntityManager).createQueryBuilder(WorldMapCell)
+    .select(landEnabled ? ["cellid", "baseid", "terrainHeight", "x", "y", "world"] : ["cellid", "baseid", "terrainHeight"])
+    .where({ baseid: { $in: outposts.map(({ row }) => row.baseid) }, map_version: MapRoomVersion.V2 })
+    .execute<IncomeCell[]>("all", true);
+  const cells = projected.map((plain) => {
+    const managed = em.getUnitOfWork().getById(WorldMapCell, plain.cellid as never);
+    if (!managed) return plain;
+    const cell = { ...plain };
+    for (const key of ["baseid", "terrainHeight", "x", "y", "world"] as const) {
+      if (managed[key] !== undefined) Object.assign(cell, { [key]: managed[key] });
+    }
+    return cell;
+  });
   const heights = new Map(cells.map((cell) => [String(cell.baseid), cell.terrainHeight]));
   // Each cell's land feature (`landFeature.ts`), open with the switch off.
   const lands = new Map(
     cells.map((cell) => [
       String(cell.baseid),
-      cell.world?.uuid ? activeLandFeature(cell.world.uuid, cell.x, cell.y, cell.terrainHeight) : 0,
+      landEnabled && cell.world ? activeLandFeature(typeof cell.world === "string" ? cell.world : cell.world.uuid, cell.x, cell.y, cell.terrainHeight) : 0,
     ])
   );
 

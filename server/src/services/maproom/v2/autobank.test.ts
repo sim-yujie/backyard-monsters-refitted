@@ -1,3 +1,4 @@
+import { incomeProjectionStandIn } from "../../../testing/incomeProjection.js";
 import { beforeEach, describe, expect, test } from "bun:test";
 import { LockMode, type EntityManager } from "@mikro-orm/core";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
@@ -290,6 +291,7 @@ const em = {
     const releases: (() => void)[] = [];
     const read = new Map<number, Row>();
     const fork = {
+      ...incomeProjectionStandIn((entity, where): Promise<Row[]> => fork.find(entity, where), (_entity, id) => read.get(id)),
       async findOne(_entity: unknown, where: Row, options?: { lockMode?: LockMode }) {
         const found = [...db.rows.values()].find((row) => matches(row, where));
         if (!found) return null;

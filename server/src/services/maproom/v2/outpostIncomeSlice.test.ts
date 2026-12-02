@@ -1,3 +1,4 @@
+import { incomeProjectionStandIn } from "../../../testing/incomeProjection.js";
 import { beforeEach, describe, expect, test } from "bun:test";
 import type { EntityManager } from "@mikro-orm/core";
 
@@ -132,6 +133,7 @@ const stand = () => {
   const held = new Map<number, Row>();
   const reads: { baseids: unknown[]; fields: readonly string[] }[] = [];
   const em = {
+    ...incomeProjectionStandIn((entity, where, options) => em.find(entity as never, where, options as never), (_entity, id) => held.get(id)),
     async find(entity: unknown, where: Row, options?: { fields?: readonly string[] }) {
       if (entity === WorldMapCell) {
         const wanted = (where.baseid as { $in: string[] }).$in;
@@ -142,12 +144,8 @@ const stand = () => {
       return [...rows.values()]
         .filter((row) => wanted.includes(row.baseid as string) && row.saveuserid === where.saveuserid && row.type === where.type)
         .map((row) => {
-          const id = row.basesaveid as number;
-          const entity = held.get(id) ?? {};
-          for (const field of options?.fields ?? Object.keys(row)) {
-            if (!(field in entity) || entity[field] === undefined) entity[field] = structuredClone(row[field]);
-          }
-          held.set(id, entity);
+          const entity: Row = {};
+          for (const field of options?.fields ?? Object.keys(row)) entity[field] = structuredClone(row[field]);
           return entity;
         });
     },
@@ -210,7 +208,7 @@ describe("outpostIncomes reads slices, and whole rows only where it must", () =>
     expect(db.reads[1]!.fields).toContain("buildingdata");
     expect([...db.reads[1]!.baseids].sort()).toEqual(["902", "903"]);
     expect(sortChanges(answer)).toEqual(sortChanges(wholeAnswer([...db.rows.values()], heights)));
-    expect(db.held.get(901)!.buildingdata).toBeUndefined();
+    expect(db.held.size).toBe(0);
   });
 
   test("a row already held with its buildingdata answers from it, changes not yet written included", async () => {
@@ -219,7 +217,7 @@ describe("outpostIncomes reads slices, and whole rows only where it must", () =>
     (changed.buildingdata as Row)["9021"] = harvester(9021, 2, 9);
     db.held.set(902, changed);
     const answer = await outpostIncomes(db.em, main([901, 902, 903]) as never, NOW);
-    expect([...db.reads[1]!.baseids]).toEqual(["902"]);
+    expect(db.reads).toHaveLength(1);
     const expected = wholeAnswer([db.rows.get(901)!, changed, db.rows.get(903)!], heights);
     expect(sortChanges(answer)).toEqual(sortChanges(expected));
   });
