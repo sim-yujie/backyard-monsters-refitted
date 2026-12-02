@@ -102,7 +102,7 @@ export interface ChampionSave extends JuiceSave {
   buildinghealthdata?: BuildingHealthData | null;
   monsters?: JsonObject | null;
   champion?: unknown;
-  /** Read for the Korath power won in Monster Madness (`Reward.KORATH_POWER`). */
+  /** Read for the abilities crystals unlocked (`Reward.CHAMPION_ABILITIES`). */
   rewards?: unknown;
 }
 
@@ -298,9 +298,10 @@ export const planChampionRaise = (
     ft: now + entry.feedTime,
     fd: 0,
     fb: 0,
-    // A champion hatches with the abilities its Monster Madness crystals
-    // unlocked, if any (`services/events/championCrystals.ts`; Korath's are
-    // his powers, `korathPower.ts`); Krallen at the catalogue's.
+    // A champion hatches with the abilities its crystals unlocked, if any
+    // (`services/events/championCrystals.ts`; Korath's are his powers, and
+    // crystals are the only way to them, owner 1 Dec 2026); Krallen at the
+    // catalogue's.
     pl: powerLevelFor(save.rewards, entry.t, entry.powerLevel),
     status: CHAMPION_STATUS.ACTIVE,
   };

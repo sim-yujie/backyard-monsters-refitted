@@ -118,9 +118,12 @@ const whole = (raw: unknown, top: number): number => {
 /** Crystals the yard's `rewards` hold, not yet spent. */
 export const crystalsHeld = (rewards: unknown): number => whole(valueOf(rewards, "mmCrystals"), 999);
 
-/** How many abilities champion type `t` has unlocked, 0 to 3. */
+/**
+ * How many abilities champion type `t` has unlocked with crystals, 0 to 3
+ * (the server's `abilitiesOf`). Crystals are the only way (owner, 1 Dec
+ * 2026): beta 9's Monster Madness `korathPower` counts for nothing.
+ */
 export const abilitiesUnlocked = (rewards: unknown, t: number): number => {
-  if (t === KORATH_TYPE) return whole(valueOf(rewards, "korathPower"), ABILITIES_PER_CHAMPION);
   if (!CRYSTAL_CHAMPION_TYPES.includes(t)) return 0;
   const counts = valueOf(rewards, "championAbilities");
   return whole(counts && typeof counts === "object" ? (counts as Record<string, unknown>)[String(t)] : 0, 3);

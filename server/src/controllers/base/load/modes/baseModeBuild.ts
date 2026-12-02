@@ -31,7 +31,7 @@ export const baseModeBuild = async (user: User, baseid: string) => {
 
     // The Town Hall 7 Korath gift (`balancedReward`) is gone: it wrote a
     // `KorathReward` nothing read. Korath comes from an Inferno yard and his
-    // powers from Monster Madness (`services/events/korathPower.ts`).
+    // powers from crystals (`services/events/championCrystals.ts`).
 
     postgres.em.persist(userSave);
     await postgres.em.flush();

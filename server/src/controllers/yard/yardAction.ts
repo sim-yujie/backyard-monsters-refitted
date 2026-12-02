@@ -158,7 +158,7 @@ export type YardSlices = Partial<
     | "lockerdata"
     | "academy"
     | "champion"
-    // Event prizes kept in the yard (a Korath power, `services/events/korathPower.ts`).
+    // Event prizes kept in the yard (crystals, `services/events/championCrystals.ts`).
     | "rewards"
     | "mushrooms"
     | "researchdata"

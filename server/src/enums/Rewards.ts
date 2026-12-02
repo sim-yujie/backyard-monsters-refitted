@@ -8,10 +8,11 @@ export enum Reward {
   REZGHUL = "unlockRezghul",
   KORATH = "KorathReward",
   /**
-   * The Korath power a player has won (Monster Madness,
-   * `services/events/korathPower.ts`). Not {@link KORATH}: old saves carry a
-   * `KorathReward` of 3 that the Town Hall 7 gift used to write, which never
-   * meant anything in this game.
+   * The Korath power Monster Madness used to pay (beta 9). Kept in the saves
+   * that hold it, but read by nothing: his abilities unlock with crystals only
+   * (owner, 1 Dec 2026; `services/events/championCrystals.ts`). Not
+   * {@link KORATH}: old saves carry a `KorathReward` of 3 that the Town Hall 7
+   * gift used to write, which never meant anything in this game.
    */
   KORATH_POWER = "korathPower",
   /**

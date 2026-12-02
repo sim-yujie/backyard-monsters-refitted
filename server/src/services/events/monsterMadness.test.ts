@@ -6,13 +6,11 @@ import {
   MONSTER_MADNESS_GOALS,
   MONSTER_MADNESS_ID,
   MONSTER_MADNESS_LADDER,
-  korathPowerOf,
   monsterMadnessRun,
 } from "../../game-data/events/monsterMadness.js";
-import { CHAMPION_STATUS, planChampionRaise, type ChampionSave } from "../yard/champion.js";
+import { planChampionRaise, type ChampionSave } from "../yard/champion.js";
 import { eventPlayerOf, lockedReason } from "./eventPlayer.js";
 import { planGrant } from "./grant.js";
-import { grantKorathPower } from "./korathPower.js";
 import { liveEvents, calendarEvents } from "./liveEvents.js";
 import {
   monsterMadnessEvents,
@@ -193,21 +191,6 @@ describe("Korath's powers", () => {
   });
 
   const korath = { t: 4, hp: 28_000, l: 5, ft: START, fd: 0, fb: 0, pl: 0, status: 0 };
-  const gorgo = { t: 1, hp: 4_000, l: 2, ft: START, fd: 0, fb: 0, pl: 1, status: 0 };
-
-  test("lifts Korath in the yard, frozen ones too, and never lowers a power", () => {
-    const won = grantKorathPower({ rewards: { other: 1 }, champion: [gorgo, korath] }, 2);
-    expect(won).toMatchObject({ power: 2, raised: true, hasKorath: true });
-    expect(won.champions).toEqual([gorgo, { ...korath, pl: 2 }]);
-    expect(won.rewards).toEqual({ other: 1, [Reward.KORATH_POWER]: { id: Reward.KORATH_POWER, value: 2 } });
-
-    const frozen = grantKorathPower({ champion: [{ ...korath, status: CHAMPION_STATUS.FROZEN }] }, 3);
-    expect(frozen.champions?.[0]).toMatchObject({ pl: 3, status: CHAMPION_STATUS.FROZEN });
-
-    const lower = grantKorathPower({ rewards: won.rewards, champion: won.champions }, 1);
-    expect(lower).toMatchObject({ power: 2, raised: false });
-    expect(lower.champions).toBeUndefined();
-  });
 
   test("a Gorgo, Drull or Fomor raised later hatches with the abilities his crystals unlocked", () => {
     const rewards = { [Reward.CHAMPION_ABILITIES]: { id: Reward.CHAMPION_ABILITIES, value: { "1": 2, "3": 3 } } };
@@ -218,30 +201,28 @@ describe("Korath's powers", () => {
     expect(raise(3)).toBe(4);
   });
 
-  test("ignores the old Town Hall 7 KorathReward of 3", () => {
-    expect(korathPowerOf({ [Reward.KORATH]: { id: Reward.KORATH, value: 3 } })).toBe(0);
+  // Crystals are the only way to an ability (owner, 1 Dec 2026): beta 9's
+  // Korath power prize unlocks nothing any more, kept in a save or paid.
+  test("a Korath raised later hatches with the abilities his crystals unlocked, and nothing else", () => {
+    const crystals = { [Reward.CHAMPION_ABILITIES]: { id: Reward.CHAMPION_ABILITIES, value: { "4": 2 } } };
+    const raise = (rewards: ChampionSave["rewards"]) =>
+      planChampionRaise({ buildingdata: { ...CAGE }, champion: [], rewards }, 4, START, { korath: true }).slices
+        .champion?.[0]?.pl;
+    expect(raise(crystals)).toBe(2);
+    // An old Monster Madness power, or the Town Hall 7 KorathReward, unlocks nothing.
+    expect(raise({ [Reward.KORATH_POWER]: { id: Reward.KORATH_POWER, value: 3 } })).toBe(0);
+    expect(raise({ [Reward.KORATH]: { id: Reward.KORATH, value: 3 } })).toBe(0);
+    expect(raise(undefined)).toBe(0);
   });
 
-  test("a power won before Korath waits for him, and he hatches with it", () => {
-    const won = grantKorathPower({ rewards: {}, champion: [gorgo] }, 3);
-    expect(won).toMatchObject({ power: 3, raised: true, hasKorath: false });
-    expect(won.champions).toBeUndefined();
-
-    const save: ChampionSave = { buildingdata: { ...CAGE }, champion: [], rewards: won.rewards };
-    const raised = planChampionRaise(save, 4, START, { korath: true });
-    expect(raised.slices.champion).toEqual([expect.objectContaining({ t: 4, l: 1, pl: 3 })]);
-
-    const without = planChampionRaise({ buildingdata: { ...CAGE }, champion: [] }, 4, START, { korath: true });
-    expect(without.slices.champion).toEqual([expect.objectContaining({ t: 4, pl: 0 })]);
-    // Other champions keep the catalogue's power.
-    const drull = planChampionRaise({ buildingdata: { ...CAGE }, champion: [], rewards: won.rewards }, 2, START);
-    expect(drull.slices.champion?.[0]?.pl).not.toBe(3);
-  });
-
-  test("a Korath power reward pays into rewards and the yard's Korath", () => {
-    const plan = planGrant({ resources: {}, champion: [korath], rewards: {} } as never, [{ kind: "korath", power: 2 }], START);
-    expect(plan.granted).toEqual([{ kind: "korath", power: 2, raised: true, hasKorath: true }]);
-    expect(plan.slices.champion).toEqual([{ ...korath, pl: 2 }]);
-    expect(korathPowerOf(plan.slices.rewards)).toBe(2);
+  test("a Korath power prize is refused: no event pays one", () => {
+    expect(() =>
+      planGrant({ resources: {}, champion: [korath], rewards: {} } as never, [{ kind: "korath", power: 2 }], START),
+    ).toThrow("Korath's abilities unlock with crystals only");
+    for (const event of EVENTS) {
+      const rewards = [...(event.calendar ?? []), ...(event.ladder?.tiers ?? [])].flatMap((one) => one.rewards);
+      expect(rewards.some((reward) => reward.kind === "korath")).toBe(false);
+    }
+    expect(MONSTER_MADNESS_LADDER.flatMap((tier) => tier.rewards).some((reward) => reward.kind === "korath")).toBe(false);
   });
 });
