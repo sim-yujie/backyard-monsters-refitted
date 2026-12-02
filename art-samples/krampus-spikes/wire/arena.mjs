@@ -62,6 +62,14 @@ try {
   await page.locator(".arena-side--defender [aria-label='Defender: level'] button", { hasText: "6" }).click().catch(() => {});
   await page.locator(".arena-side--defender .arena-chip", { hasText: arg.defender }).click();
   if (arg.full === "1") await page.locator(".arena__empty-box").uncheck().catch(() => {});
+  if (process.env.KS_TABPICK) {
+    // The Arena tab's own picker row (scrolled into view on a phone), tapped as a player would.
+    const b = page.locator(`.arena__spikes [data-option="${process.env.KS_TABPICK}"]`);
+    await b.scrollIntoViewIfNeeded();
+    if (phone) await b.tap(); else await b.click();
+    result.tabPicked = await page.locator(".arena__spikes [aria-checked=true]").getAttribute("data-option");
+    await shot(`${arg.out}-tabpick.png`);
+  }
   if (arg.picker) { await shot(`${arg.out}-arena-tab.png`); }
   await page.getByRole("button", { name: "Start fight" }).click();
   await page.waitForFunction(() => window.__attackBattle && window.__attackBattle.layer, null, { timeout: 60000 });
@@ -128,6 +136,18 @@ try {
       await page.waitForTimeout(250);
     }
     result.centred = await where();
+  }
+  if (process.env.KS_CHIPPICK) {
+    // The chip over the fight, tapped mid-fight: the next shot must wear the new pick, with no drop and no pan.
+    await page.waitForFunction(() => window.__ksShots.length >= 2, null, { timeout: 30000 });
+    const before = await page.evaluate(() => { for (const v of window.__attackBattle.layer.views.values()) if (v.monsterId === "G6") { const g = v.body.getGlobalPosition(); return [Math.round(g.x), Math.round(g.y)]; } return null; });
+    const c = page.locator(`.spike-picker--floating [data-option="${process.env.KS_CHIPPICK}"]`);
+    if (phone) await c.tap(); else await c.click();
+    result.chipPickedAt = Date.now() - pageStart;
+    result.chipBefore = before;
+    result.chipAfter = await page.evaluate(() => { for (const v of window.__attackBattle.layer.views.values()) if (v.monsterId === "G6") { const g = v.body.getGlobalPosition(); return [Math.round(g.x), Math.round(g.y)]; } return null; });
+    result.flungAfterChip = await page.evaluate(() => window.__attackBattle.session.flingLog().events.filter((e) => e.kind === "fling").length);
+    await shot(`${arg.out}-chip.png`);
   }
   const stills = Number(arg.stills);
   if (stills > 0) {

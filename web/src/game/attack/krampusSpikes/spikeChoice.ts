@@ -5,7 +5,8 @@
  * "today", so no player sees or downloads a trial.
  *
  * Picked with the dev buttons (`ui/attack/SpikePicker.ts`) or `?krampusspikes=a|b|c|d|today` (films). A pick takes
- * effect on Krampus's next shot, no reload; it is kept in this browser for the next visit.
+ * effect on Krampus's next shot, no reload. It lasts for the page only (as the Arena's own picks do), so a reload
+ * is back on Today unless the address asks for a trial: a trial never lingers in the dev game's raids unseen.
  */
 
 export type SpikeOption = "today" | "a" | "b" | "c" | "d";
@@ -21,8 +22,6 @@ export const SPIKE_NAMES: Readonly<Record<SpikeOption, string>> = {
   d: "Scythe",
 };
 
-const STORE_KEY = "bymr.dev.krampusSpikes";
-
 const isOption = (value: string | null | undefined): value is SpikeOption =>
   value !== null && value !== undefined && (SPIKE_OPTIONS as readonly string[]).includes(value);
 
@@ -35,21 +34,12 @@ export const spikeOptionFrom = (search: string): SpikeOption | null => {
 let chosen: SpikeOption | null = null;
 const listeners = new Set<(option: SpikeOption) => void>();
 
-const stored = (): SpikeOption | null => {
-  try {
-    const value = window.localStorage.getItem(STORE_KEY);
-    return isOption(value) ? value : null;
-  } catch {
-    return null;
-  }
-};
-
 /** The look Krampus's next Ice Shards shot wears: "today" in a production build. */
 export function spikeOption(): SpikeOption {
   if (!import.meta.env.DEV) return "today";
   if (chosen === null) {
     const search = typeof window === "undefined" ? "" : window.location.search;
-    chosen = spikeOptionFrom(search) ?? (typeof window === "undefined" ? null : stored()) ?? "today";
+    chosen = spikeOptionFrom(search) ?? "today";
   }
   return chosen;
 }
@@ -58,11 +48,6 @@ export function spikeOption(): SpikeOption {
 export function setSpikeOption(option: SpikeOption): void {
   if (!import.meta.env.DEV || !isOption(option)) return;
   chosen = option;
-  try {
-    window.localStorage.setItem(STORE_KEY, option);
-  } catch {
-    // a private window: the pick lasts this page only
-  }
   for (const listener of listeners) listener(option);
 }
 
@@ -72,7 +57,7 @@ export function onSpikeOption(listener: (option: SpikeOption) => void): () => vo
   return () => listeners.delete(listener);
 }
 
-/** For tests: forget the pick (the address and store are read again). */
+/** For tests: forget the pick (the address is read again). */
 export function resetSpikeOption(): void {
   chosen = null;
   listeners.clear();

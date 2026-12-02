@@ -2,14 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { SPIKE_NAMES, SPIKE_OPTIONS, onSpikeOption, resetSpikeOption, setSpikeOption, spikeOption, spikeOptionFrom } from "./spikeChoice";
 
 describe("the dev pick of Krampus's ice shards look", () => {
-  afterEach(() => {
-    resetSpikeOption();
-    try {
-      window.localStorage.removeItem("bymr.dev.krampusSpikes");
-    } catch {
-      // no store
-    }
-  });
+  afterEach(() => resetSpikeOption());
 
   it("offers Today and the four trials, each with a short name", () => {
     expect(SPIKE_OPTIONS).toEqual(["today", "a", "b", "c", "d"]);

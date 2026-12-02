@@ -118,7 +118,8 @@ export const DESIGNS: Readonly<Record<SpikeDesign, Design>> = {
     tail: 450,
     // neon r2: a bigger charge on his horns (32-40 px)
     charge: 38,
-    crack: 90,
+    // wider than the spire's foot, so the cracked ground shows round it (the lead's check, 2 Dec)
+    crack: 125,
     flash: 56,
     mist: 52,
     sparkle: 60,
@@ -149,7 +150,8 @@ export const DESIGNS: Readonly<Record<SpikeDesign, Design>> = {
     meltMs: 220,
     tail: 480,
     charge: 34,
-    crack: 105,
+    // wider than the jaws' foot, so the crater shows round it (the lead's check, 2 Dec)
+    crack: 140,
     flash: 62,
     mist: 60,
     sparkle: 64,
