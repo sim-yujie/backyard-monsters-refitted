@@ -7,6 +7,7 @@ import { AttackBattleLayer, MonsterSheetTextures, type BattleYardHost } from "./
 import { AttackSession } from "./AttackSession";
 import type { AttackTarget } from "./attackTarget";
 import { FLYER_SHOT_TICKS } from "./creepFx";
+import { iceShardLook } from "./iceShard/iceShardFx";
 import { MONSTER_SPRITES } from "./monsterSpriteData";
 import { sheetUrl } from "./monsterSprites";
 
@@ -15,7 +16,8 @@ import { sheetUrl } from "./monsterSprites";
  * Korath at a caged Fomor throws his Breath of Fire from his head with no
  * lunge, and Fomor's number shows when it lands, not on the swing; at a
  * walker he lunges as ever; without the fireball he never swings at the
- * flyer; Krampus's Ice Shards go to neon's shard (or its plain frostball).
+ * flyer; Krampus's Ice Shards go to the painted Glacier Volley, today's shard (or
+ * its plain frostball) while its art loads or if it fails.
  */
 
 /** A sheet the size the table says, with nothing behind it; any other picture (a 3D sheet) a small blank. */
@@ -177,23 +179,30 @@ describe("a champion's shot at a flyer", () => {
     layer.destroy();
   });
 
-  it("Krampus's Ice Shards at a caged Fomor: neon's shard or its frostball, no lunge, the number when it lands", async () => {
-    const { layer, shots, numbers, play, swingsAt, view } = await fight({ t: 6, l: 6, pl: 0 }, { t: 3, l: 6, pl: 0 });
-    const frost = (layer as unknown as { frostBake: { shard: (...args: unknown[]) => void; failed: boolean } }).frostBake;
-    const baked = vi.spyOn(frost, "shard");
-    play(40, () => swingsAt("G6").length >= 2);
-    const swing = swingsAt("G6")[0];
-    expect(swing).toBeDefined();
-    const plain = shots.mock.calls.find((args) => args[0] === swing!.tick && args[3] === -1 && args[7] === "frostball");
-    const neon = baked.mock.calls.find((args) => args[0] === swing!.tick);
-    // One or the other, by whether the atlas loaded (in a test it does not).
-    expect(Boolean(plain) || Boolean(neon)).toBe(true);
-    expect(view(swing!.creepId)?.lungeTick).not.toBe(swing!.tick);
-    const shown = numbers.mock.calls.find((args) => args[1] === `creep:${swing!.creepTargetId}` && Math.round(args[3]) === Math.round(swing!.amount));
-    expect(shown?.[0]).toBeGreaterThanOrEqual(swing!.tick + FLYER_SHOT_TICKS);
-    expect(shown?.[0]).toBeLessThan(swing!.tick + FLYER_SHOT_TICKS + 2);
-    layer.destroy();
-  });
+  // The painted volley's art: failed to load (today's shard and its timing), or on its way (the volley's timing).
+  for (const art of ["failed", "loading"] as const) {
+    it(`Krampus's Ice Shards at a caged Fomor, the volley's art ${art}: today's shard or its frostball, no lunge, the number when it lands`, async () => {
+      const { layer, shots, numbers, play, swingsAt, view } = await fight({ t: 6, l: 6, pl: 0 }, { t: 3, l: 6, pl: 0 });
+      const frost = (layer as unknown as { frostBake: { shard: (...args: unknown[]) => void; failed: boolean } }).frostBake;
+      const volley = (layer as unknown as { iceShard: { failed: boolean } }).iceShard;
+      Object.defineProperty(volley, "failed", { get: () => art === "failed", set: () => {} });
+      const lands = art === "failed" ? FLYER_SHOT_TICKS : iceShardLook(6).lands;
+      const baked = vi.spyOn(frost, "shard");
+      play(40, () => swingsAt("G6").length >= 2);
+      const swing = swingsAt("G6")[0];
+      expect(swing).toBeDefined();
+      const plain = shots.mock.calls.find((args) => args[0] === swing!.tick && args[3] === -1 && args[7] === "frostball");
+      const neon = baked.mock.calls.find((args) => args[0] === swing!.tick);
+      // One or the other, by whether today's atlas loaded (in a test it does not), flying as long as the look says.
+      expect(Boolean(plain) || Boolean(neon)).toBe(true);
+      if (plain) expect(plain[6]).toBe(lands);
+      expect(view(swing!.creepId)?.lungeTick).not.toBe(swing!.tick);
+      const shown = numbers.mock.calls.find((args) => args[1] === `creep:${swing!.creepTargetId}` && Math.round(args[3]) === Math.round(swing!.amount));
+      expect(shown?.[0]).toBeGreaterThanOrEqual(swing!.tick + lands);
+      expect(shown?.[0]).toBeLessThan(swing!.tick + lands + 2);
+      layer.destroy();
+    });
+  }
 
   it("a killing shot that ends the attack still lands: the flyer falls and nothing stays held", async () => {
     // A worn-out Fomor at a caged Korath: his second Breath of Fire kills it, and with it the attack ends.

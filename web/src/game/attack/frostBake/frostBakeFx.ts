@@ -373,6 +373,11 @@ export class FrostBakeFx {
       readonly shape: (gap: number) => { readonly scale: number; readonly arc: number };
       /** Where his head is drawn: the launch and the throw leave from here, not neon's guess, which leans into a flyer over him. */
       readonly head?: Point;
+      /**
+       * Only what the shard leaves on the flyer (its chill crystals and its jolt), landing at `flight`: a painted
+       * volley (`iceShard/iceShardFx.ts`) draws the launch, the flight and the impact itself.
+       */
+      readonly marksOnly?: boolean;
     },
   ): void {
     const plan = this.plan.iceShards;
@@ -397,17 +402,19 @@ export class FrostBakeFx {
       target_ground: flyer((c) => c.feet, targetAt),
     };
     const seed = this.seed++;
-    this.play(tick, plan.launch, all, 0, seed);
-    let pieces = plan.pieces;
-    if (throwing) {
-      const head = all.caster_head?.now() ?? from;
-      const at = all.target?.now() ?? targetAt;
-      const shape = throwing.shape(Math.hypot(at.x - head.x, at.y - head.y));
-      pieces = FrostBakeFx.thrown(pieces, { flight: throwing.flight, scale: shape.scale, arc: shape.arc });
-    }
-    this.play(tick, pieces, all, 0, seed + 1);
     const land = tick + (throwing?.flight ?? SHARD_FLIGHT);
-    this.play(land, plan.impact, all, 0, seed + 2);
+    if (!throwing?.marksOnly) {
+      this.play(tick, plan.launch, all, 0, seed);
+      let pieces = plan.pieces;
+      if (throwing) {
+        const head = all.caster_head?.now() ?? from;
+        const at = all.target?.now() ?? targetAt;
+        const shape = throwing.shape(Math.hypot(at.x - head.x, at.y - head.y));
+        pieces = FrostBakeFx.thrown(pieces, { flight: throwing.flight, scale: shape.scale, arc: shape.arc });
+      }
+      this.play(tick, pieces, all, 0, seed + 1);
+      this.play(land, plan.impact, all, 0, seed + 2);
+    }
     if (plan.body_target && targetId >= 0) this.pulse(targetId, land, plan.body_target);
     if (plan.body) this.pulse(krampusId, tick, plan.body);
     if (plan.shake) this.shake(tick, plan.shake);

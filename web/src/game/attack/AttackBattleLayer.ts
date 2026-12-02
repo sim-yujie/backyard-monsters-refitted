@@ -5,7 +5,15 @@ import { FrostAreaFx, auraEllipse } from "./frostAuraFx";
 import { FrostBakeFx, type FrostBakeHost, KRAMPUS_ABILITY_SET, KRAMPUS_AURA_SET } from "./frostBake/frostBakeFx";
 import { BreathJetFx } from "./breath/breathJet";
 import { breathFrame, holdsBreathPose } from "./breath/breathPose";
-import { KORATH_ID, KRAMPUS_ID, QUAKE_STRIKE_FRAME, championPower, krampusAuraRadius } from "@/game/combat/rules/champions";
+import { IceShardFx } from "./iceShard/iceShardFx";
+import {
+  KORATH_ID,
+  KRAMPUS_ICE_SHARDS_LEVEL,
+  KRAMPUS_ID,
+  QUAKE_STRIKE_FRAME,
+  championPower,
+  krampusAuraRadius,
+} from "@/game/combat/rules/champions";
 import {
   ColorMatrixFilter,
   Container,
@@ -1128,6 +1136,8 @@ export class AttackBattleLayer {
   /** Fink's and Bandito's painted Lab effects behind `?labfx=` (pilot); null draws the rings. */
   private readonly labFx: LabFx | null;
   private readonly yardBuildings: readonly YardBuilding[];
+  /** Krampus's painted Ice Shards, the Glacier Volley (`iceShard/iceShardFx.ts`); today's shard until its atlas is in. */
+  private iceShard: IceShardFx | null = null;
   /** Krampus's Frost aura, the mist (owner's pick, 28 Nov 2026; {@link FrostBakeFx}). */
   private frostAura: FrostBakeFx | null = null;
   /** Loot orbs and loot numbers (`ParticleLoot`, `ParticleText`). */
@@ -1371,6 +1381,16 @@ export class AttackBattleLayer {
       classic: this.classic,
       low: this.effectsLow || this.juice === "reduced",
     });
+    this.iceShard = new IceShardFx({
+      air: () => this.airLayer(),
+      target: (id) => {
+        const view = this.views.get(id);
+        return view ? { x: view.lastX, y: view.lastY - aimLift(view.snapshot ?? undefined) } : null;
+      },
+      wanted: () => this.bakeKrampus().some((one) => one.level >= KRAMPUS_ICE_SHARDS_LEVEL),
+      classic: this.classic,
+      low: this.effectsLow || this.juice === "reduced",
+    });
     this.frostAura = new FrostBakeFx(KRAMPUS_AURA_SET, frostHost);
 
     // The building side (issues #64, #66, #67). The towers draw into the same
@@ -1567,6 +1587,7 @@ export class AttackBattleLayer {
       this.frostBake.update(shown);
     }
     this.breathJet?.update(shown);
+    this.iceShard?.update(shown);
     this.frostAura?.update(shown);
     this.drawTaunts(marks?.taunted ?? [], shown);
     this.drawTowerMarks(marks?.stunned ?? [], marks?.marked ?? [], shown);
@@ -1647,6 +1668,7 @@ export class AttackBattleLayer {
     this.ledger.clear();
     this.flyerShots.length = 0;
     this.breathJet?.clear();
+    this.iceShard?.clear();
     this.heldBuildingHp.clear();
     this.lastJump.clear();
     this.towerFx.standDown();
@@ -1724,6 +1746,7 @@ export class AttackBattleLayer {
     this.ledger.clear();
     this.flyerShots.length = 0;
     this.breathJet?.clear();
+    this.iceShard?.clear();
     this.heldBuildingHp.clear();
     this.lastJump.clear();
     this.fx.dropProjectiles();
@@ -1956,6 +1979,7 @@ export class AttackBattleLayer {
     this.blastFx.destroy();
     this.frostBake?.destroy();
     this.breathJet?.destroy();
+    this.iceShard?.destroy();
     this.frostAura?.destroy();
     this.raiseFx.destroy();
     for (const filter of this.zombieFilters.values()) filter.destroy();
@@ -1964,6 +1988,7 @@ export class AttackBattleLayer {
     this.ledger.clear();
     this.flyerShots.length = 0;
     this.breathJet?.clear();
+    this.iceShard?.clear();
     this.heldBuildingHp.clear();
     this.lastJump.clear();
     this.fx.destroy();
@@ -3110,9 +3135,14 @@ export class AttackBattleLayer {
     view: CreepView,
     target: Point,
   ): void {
-    // Korath's painted jet, unless its art failed to load (then the placeholder ball's timing).
+    // Korath's painted jet or Krampus's painted volley, unless its art failed to load
+    // (then the placeholder's timing).
     const look =
-      kind === "breathOfFire" && this.breathJet && !this.breathJet.failed ? BREATH_JET_LOOK : FLYER_SHOT_LOOKS[kind];
+      kind === "breathOfFire" && this.breathJet && !this.breathJet.failed
+        ? BREATH_JET_LOOK
+        : kind === "iceShards" && this.iceShard && !this.iceShard.failed
+          ? this.iceShard.shotLook(view.snapshot?.level ?? 0)
+          : FLYER_SHOT_LOOKS[kind];
     // Korath turns to face the flyer he breathes at (drawing only: the engine has no facing). He stands to swing,
     // so `place` keeps this heading until he walks again.
     if (view.monsterId === KORATH_ID) {
@@ -3158,6 +3188,19 @@ export class AttackBattleLayer {
     if (cue.kind === "breathOfFire" && this.breathJet?.ready) {
       // The painted jet, rooted at his mouth and following his drawn frame (`breath/breathJet.ts`).
       this.breathJet.breathe(cue.tick, cue.casterId, cue.targetId, cue.level, cue.to);
+      return;
+    }
+    if (cue.kind === "iceShards" && this.iceShard?.ready) {
+      // The painted volley draws the shot; neon's chill crystals still land on the flyer with it.
+      this.iceShard.shoot(cue.tick, cue.from, cue.targetId, cue.level, cue.to);
+      if (this.frostBake?.ready) {
+        this.frostBake.shard(cue.tick, cue.casterId, cue.from, cue.targetId, cue.to, {
+          flight: cue.look.lands,
+          shape: throwShape,
+          head: cue.from,
+          marksOnly: true,
+        });
+      }
       return;
     }
     if (cue.kind === "iceShards" && this.frostBake?.ready) {

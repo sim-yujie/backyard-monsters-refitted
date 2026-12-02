@@ -422,7 +422,8 @@ export const FLYER_SHOT_TICKS = 24;
 export const FLYER_SHOT_LOOKS: Readonly<Record<FlyerShotKind, FlyerShotLook>> = {
   // Until the painted jet: Flash's magma FIREBALL (`FIREBALLS.TYPE_MAGMA`), the Teratorn's fireball here.
   breathOfFire: { form: "travel", lands: FLYER_SHOT_TICKS, placeholder: "fireball" },
-  // neon's baked shard (`FrostBakeFx.shard`, its flight stretched to this); the plain frostball until its atlas is in.
+  // Today's shard, neon's baked one (`FrostBakeFx.shard`, its flight stretched to this), the plain frostball until its
+  // atlas is in: drawn only if the painted volley's art (`iceShard/iceShardFx.ts`, `iceShardLook`) fails to load.
   iceShards: { form: "travel", lands: FLYER_SHOT_TICKS, placeholder: "frostball" },
 };
 
