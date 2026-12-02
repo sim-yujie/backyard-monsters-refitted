@@ -181,9 +181,11 @@ export const DESIGNS: Readonly<Record<Exclude<BoltDesign, "streak">, SolidDesign
   },
 };
 
-/** The sheet a design draws in a look. */
+/** The sheet a design draws in a look: an art path, fetched through `artUrl` where the sheet loads. */
 export const sheetUrl = (design: BoltDesign, look: BoltLook): string =>
-  design === "streak" ? "/assets/fx/fomorbolt.webp" : `/assets/fx/fomorbolt-${design}-${look}.webp`;
+  design === "streak"
+    ? "/assets/fx/fomorbolt.webp" // art path, not fetched
+    : `/assets/fx/fomorbolt-${design}-${look}.webp`; // art path, not fetched
 
 /* ── The pieces at one moment (pure: tests read this) ─────────────────── */
 
