@@ -10,9 +10,11 @@ import { ARC_HEIGHT, PROJECTILE_TICKS, flightPoint } from "../creepFx";
  *
  * Codex sol painted the pieces in white light on transparency (art-samples/fomor-bolt, `takes/r2`), cut into one
  * 6 x 3 sheet of 192 px cells (`/assets/fx/fomorbolt.webp`): row 0 the bolt's flight loop, row 1 the launch flash,
- * row 2 the impact burst. Each piece is laid as `sheet.json` and the take-B light pieces say
- * (`docs/labfx-style-b.md`): a dark ink copy a little larger under it, the stroke tinted on top, and in Modern only
- * a faint added glow. This code only places, turns, tints and fades them.
+ * row 2 the impact burst. Each piece is laid as the take-B light pieces are (`docs/labfx-style-b.md`): a dark ink
+ * copy a little larger under it, the stroke tinted on top, and in Modern only a faint added glow. Modern follows the
+ * art branch's `sheet.json`; Classic's colours, ink and launch were retuned in game by neon ({@link BOLT_PALETTES}),
+ * so `art-samples/fomor-bolt/classic/sheet.json` no longer matches it. This code only places, turns, tints and fades
+ * them.
  *
  * Drawing only: the shot still flies {@link PROJECTILE_TICKS} and lands its number, flash and building damage in
  * `CreepFx` (the battle layer hands it the shot as style `none`). Until the sheet is in (or if it fails), CreepFx
@@ -25,7 +27,6 @@ const MS_PER_TICK = 1000 / 80;
 
 /* ── The sheet ─────────────────────────────────────────────────────────── */
 
-export const BOLT_SHEET = "/assets/fx/fomorbolt.webp";
 /** px of one cell. */
 export const CELL = 192;
 /** px of a cell the painted extent fills; the drawn sizes below are this extent. */
@@ -256,8 +257,11 @@ export class FomorBoltFx {
   prepare(): void {
     if (this.sheet || this.loading || this.failed) return;
     this.loading = true;
-    const load = this.host.load ?? ((url: string) => Assets.load<Texture>(url));
-    load(artUrl(BOLT_SHEET)).then(
+    // Mipmaps: the 192 px cells are drawn at 18-32 px at 100% zoom (a sixth of their size), and without them
+    // the thin spikes break up and shimmer.
+    const load =
+      this.host.load ?? ((url: string) => Assets.load<Texture>({ src: url, data: { autoGenerateMipmaps: true } }));
+    load(artUrl("/assets/fx/fomorbolt.webp")).then(
       (texture) => {
         this.sheet = texture;
       },

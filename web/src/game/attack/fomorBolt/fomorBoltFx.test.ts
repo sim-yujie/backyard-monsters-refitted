@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import { PROJECTILE_TICKS } from "../creepFx";
 import {
   BOLT_PALETTES,
-  BOLT_SHEET,
   IMPACT_TICKS,
   LAUNCH_FRAMES,
   LAUNCH_TICKS,
@@ -82,6 +81,6 @@ describe("Fomor's painted bolt", () => {
   });
 
   it("has its sheet on disk", () => {
-    expect(existsSync(resolve(__dirname, "../../../../../server/public", `.${BOLT_SHEET}`))).toBe(true);
+    expect(existsSync(resolve(__dirname, "../../../../../server/public/assets/fx/fomorbolt.webp"))).toBe(true);
   });
 });

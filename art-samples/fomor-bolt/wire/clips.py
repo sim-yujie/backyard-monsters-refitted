@@ -30,7 +30,8 @@ def label(text):
 
 
 def pair(a, b, out, ta, tb):
-    top = 220 if a.startswith("def-") else 330
+    # Classic's Fomor hovers higher over his target than Modern's, so its building fights are framed lower.
+    top = 220 if a.startswith("def-") else 365 if "classic" in a else 345 if "classic" in b else 330
     fa, fb = os.path.join(D, f"{a}.mp4"), os.path.join(D, f"{b}.mp4")
     # The fight's corner of the 100% screen (480x270 round Fomor and his targets), shown at 2x so the
     # shot can be seen in a side-by-side; the full 1280x720 clips are the single ones.
