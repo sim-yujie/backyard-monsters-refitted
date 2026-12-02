@@ -18,8 +18,10 @@ import { sheetUrl } from "./monsterSprites";
  * Korath at a caged Fomor throws his Breath of Fire from his head with no
  * lunge, and Fomor's number shows when it lands, not on the swing; at a
  * walker he lunges as ever; without the fireball he never swings at the
- * flyer; Krampus's Ice Shards go to the painted Glacier Volley, today's shard (or
- * its plain frostball) while its art loads or if it fails.
+ * flyer; Krampus's Ice Shards are the ice spikes in the Modern look and the
+ * painted Glacier Volley in the Classic look (the volley also stands in for the
+ * spikes, and today's shard or its plain frostball for the volley, while art
+ * loads or if it fails).
  */
 
 /** A sheet the size the table says, with nothing behind it; any other picture (a 3D sheet) a small blank. */
