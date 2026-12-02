@@ -1,0 +1,17 @@
+This option is "FROST LANCE": a ridge of faceted ice prisms bursts out IN THE AIR along a slant from Krampus's head up to the flyer, each prism bigger than the last, smaller prisms fanning outward at the sides, then a radial crystal NOVA engulfs the flyer. The flying pieces (row 1, cells 3-6) lie HORIZONTAL and point to the RIGHT (base on the left, tip on the right).
+Palette: white #FFFFFF, pale cyan #A8F0FF, glacier cyan #47D0FF, cobalt #1678DB, deep navy #102845 (deepest facets only).
+
+Row 1 (left to right):
+- Cell 1: CHARGE spark: a small four-point cyan-white frost spark, centred (game size ~20 px).
+- Cell 2: CHARGE cross-flare: a bigger frost cross-flare with small ice crystals, centred (~32 px).
+- Cells 3-6: four clusters of overlapping faceted ice PRISMS bursting from a common base on the LEFT and pointing RIGHT, like the spikes in the tiktok frames: cell 3 a dart (one prism with a small companion), cell 4 a chisel (two prisms), cell 5 a flanked trio (a big centre prism with two smaller prisms tilted OUTWARD above and below), cell 6 a wide spearhead cluster. Each about 80% of the cell width, about twice as long as it is tall, with WIDE overlapping left bases so a line of them bridges into one ridge; at least 70% ice-white / pale-cyan faces (game size 22-46 px long).
+Row 2 (the BIG FINISH and its SHATTER, all centred on the same point in the middle of the cell):
+- Cells 1-3: a crystal NOVA engulfing a point: cell 1 budding (a small knot of spikes, ~40% of the cell width), cell 2 spiking (~70%), cell 3 FULL: a spiky star of crystal spikes radiating outward all around (~95% of the cell width), its centre a bright open core (game size 76-108 px).
+- Cells 4-6: the nova shattering: cell 4 the spikes melting from their tips, cell 5 a hollow ring of broken spike stubs, cell 6 separate shards flying outward (smaller, fading).
+Row 3:
+- Cell 1: a small frost-ring GROUND CRACK seen from above in isometric view: a flat 2:1 ellipse lying on the ground plane in the lower half of the cell (~60% of the cell width); only the cracks and frost (pale frost-white edges, dark navy inside), no dirt.
+- Cell 2: a full SPOKED crack: a wide flat 2:1 isometric ellipse of radiating cracks with frost dust (the cell's full width), same rules.
+- Cell 3: a six-point STARBURST flash (white-cyan, ~64 px).
+- Cell 4: a frost MIST curl: opaque pale slate-blue painterly cloud (#3D6080 with #8FB8D8 rim light).
+- Cell 5: diamond SPARKLES and snowflakes, a loose cluster of separate bright bits.
+- Cell 6: CHIPS: 5-7 small faceted prism chips.

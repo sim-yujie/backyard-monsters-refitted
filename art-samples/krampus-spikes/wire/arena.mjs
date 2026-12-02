@@ -1,0 +1,133 @@
+// Films Krampus's Ice Shards in the dev Champion Arena (Krampus L6 attacker vs a caged Fomor L6 by default).
+// One muted headless browser, closed at the end. Run from <worktree>/web (playwright lives there):
+//   node ../art-samples/krampus-spikes/wire/arena.mjs --out NAME --spikes today|a|b|c|d [--look modern|classic]
+//        [--zoom 100] [--secs 14] [--video 1] [--stills 0] [--every 100] [--level 6] [--defender 3] [--low 0]
+//        [--drop 450,470] [--extra ''] (extra flyers: JSON roster flung with him, e.g. '{"C14":4}')
+// Writes .scratch/krampus-spikes/NAME.webm, NAME.json (when shots fired, video-relative ms) and NAME-N.png stills.
+import { createRequire } from "node:module";
+import { mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { parseArgs } from "node:util";
+
+const WT = "/home/yujiesim/Coding/backyard-monsters-refitted/worktrees/krampus-spikes";
+const require = createRequire(`${WT}/web/package.json`);
+const { chromium } = require("playwright");
+const { values: arg } = parseArgs({
+  options: {
+    out: { type: "string" }, spikes: { type: "string", default: "today" }, look: { type: "string", default: "modern" },
+    zoom: { type: "string", default: "100" }, secs: { type: "string", default: "14" }, video: { type: "string", default: "1" },
+    stills: { type: "string", default: "0" }, every: { type: "string", default: "100" }, level: { type: "string", default: "6" },
+    defender: { type: "string", default: "Fomor" }, low: { type: "string", default: "0" }, drop: { type: "string", default: "450,470" },
+    extra: { type: "string", default: "" }, centre: { type: "string", default: "" }, port: { type: "string", default: "5371" },
+    phone: { type: "string", default: "0" }, picker: { type: "string", default: "" },
+  },
+});
+if (!arg.out) throw new Error("--out is needed");
+const dir = process.env.KS_OUT ?? `${WT}/.scratch/krampus-spikes`;
+mkdirSync(dir, { recursive: true });
+const phone = arg.phone === "1";
+const W = phone ? 390 : 1280, H = phone ? 844 : 720;
+const browser = await chromium.launch({ args: ["--mute-audio"] });
+const context = await browser.newContext({
+  viewport: { width: W, height: H }, deviceScaleFactor: 1, ...(phone ? { isMobile: true, hasTouch: true } : {}),
+  ...(arg.video === "1" ? { recordVideo: { dir, size: { width: W, height: H } } } : {}),
+});
+await context.addInitScript(([look, low]) => {
+  try {
+    if (look === "classic") localStorage.setItem("bymr.look", "classic"); else localStorage.removeItem("bymr.look");
+    localStorage.setItem("bymr.effectsQuality", low === "1" ? "low" : "full");
+    localStorage.removeItem("bymr.dev.krampusSpikes");
+  } catch {}
+}, [arg.look, arg.low]);
+const pageStart = Date.now();
+const page = await context.newPage();
+const result = { ...arg, shots: [], stillsAt: [] };
+const shot = (name) => page.screenshot({ path: `${dir}/${name}` });
+try {
+  await page.goto(`http://localhost:${arg.port}/?arena=1&skin=auto${arg.spikes ? `&krampusspikes=${arg.spikes}` : ""}`);
+  await page.getByRole("textbox", { name: "Email" }).fill("yardtester@test.com");
+  await page.getByRole("textbox", { name: "Password" }).fill("Dev12345!");
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("button", { name: "Map", exact: true }).waitFor({ timeout: 90000 });
+  await page.waitForTimeout(4000);
+  const prep = page.getByRole("button", { name: "Prepare defences" });
+  if (await prep.isVisible().catch(() => false)) await prep.click();
+  await page.evaluate(() => window.__yardSelect(592));
+  await page.waitForTimeout(800);
+  await page.getByRole("button", { name: "Test attack" }).click();
+  await page.waitForTimeout(1200);
+  await page.getByRole("tab", { name: "Arena" }).click();
+  await page.waitForTimeout(600);
+  await page.locator(".arena-side--attacker .arena-chip", { hasText: "Krampus" }).click();
+  await page.locator(".arena-side--attacker [aria-label='Attacker: level'] button", { hasText: arg.level }).click().catch(() => {});
+  await page.locator(".arena-side--defender .arena-chip", { hasText: arg.defender }).click();
+  if (arg.picker) { await shot(`${arg.out}-arena-tab.png`); }
+  await page.getByRole("button", { name: "Start fight" }).click();
+  await page.waitForFunction(() => window.__attackBattle && window.__attackBattle.layer, null, { timeout: 60000 });
+  await page.waitForTimeout(2500);
+  const want = Number(arg.zoom);
+  result.zoomSet = await page.evaluate((want) => {
+    const el = document.querySelector('[aria-valuetext$=" percent"]');
+    if (!el) return null;
+    const read = () => parseFloat(el.getAttribute("aria-valuetext"));
+    let best = Number(el.min), bestD = Infinity;
+    for (let v = Number(el.min); v <= Number(el.max); v += 1) {
+      el.value = String(v); el.dispatchEvent(new Event("input", { bubbles: true }));
+      const d = Math.abs(read() - want); if (d < bestD) { bestD = d; best = v; }
+    }
+    el.value = String(best); el.dispatchEvent(new Event("input", { bubbles: true }));
+    return parseFloat(el.getAttribute("aria-valuetext"));
+  }, want);
+  await page.waitForTimeout(500);
+  // Drop him: the dev hook (pulled onto the grid) at the drop spot's world point under the screen point.
+  const [dx, dy] = arg.drop.split(",").map(Number);
+  result.flungAt = Date.now() - pageStart;
+  await page.mouse.click(dx, dy);
+  if (arg.extra) {
+    await page.waitForTimeout(Number(process.env.KS_EXTRA_DELAY ?? 1200));
+    const [ex, ey] = (process.env.KS_EXTRA_AT ?? "").split(",").map(Number);
+    await page.evaluate(([extra, ex, ey]) => window.__attackBattle.fling(JSON.parse(extra), Number.isFinite(ex) ? { at: { x: ex, y: ey } } : {}), [arg.extra, ex, ey]);
+  }
+  // Log each shot's swing (video-relative ms).
+  await page.evaluate(() => {
+    const L = window.__attackBattle.layer;
+    window.__ksShots = [];
+    const t0 = performance.now();
+    const spikes = L.krampusSpikes;
+    const orig = L.paintFlyerShot.bind(L);
+    L.paintFlyerShot = (cue) => { window.__ksShots.push([Math.round(performance.now() - t0), cue.kind, cue.level, spikes ? spikes.option : null]); return orig(cue); };
+  }).catch(() => {});
+  result.loggedAt = Date.now() - pageStart;
+  if (arg.centre) {
+    await page.waitForTimeout(1500);
+    const [cx, cy] = arg.centre.split(",").map(Number);
+    const mid = await page.evaluate(() => { for (const v of window.__attackBattle.layer.views.values()) if (v.monsterId === "G6") { const g = v.body.getGlobalPosition(); return [g.x, g.y]; } return null; });
+    if (mid) { await page.mouse.move(200, 650); await page.mouse.down(); await page.mouse.move(200 + cx - mid[0], 650 + cy - mid[1], { steps: 6 }); await page.mouse.up(); }
+  }
+  const stills = Number(arg.stills);
+  if (stills > 0) {
+    // wait for the first shard, then a burst of stills
+    await page.waitForFunction(() => window.__ksShots.length > 0, null, { timeout: 30000 }).catch(() => {});
+    for (let n = 0; n < stills; n += 1) {
+      const t = Date.now();
+      await shot(`${arg.out}-${n}.png`);
+      result.stillsAt.push(Date.now() - pageStart);
+      const wait = Number(arg.every) - (Date.now() - t);
+      if (wait > 0) await page.waitForTimeout(wait);
+    }
+  }
+  const rest = Number(arg.secs) * 1000 - (Date.now() - result.flungAt - pageStart);
+  if (rest > 0) await page.waitForTimeout(rest);
+  result.shots = await page.evaluate(() => window.__ksShots).catch(() => []);
+  result.endAt = Date.now() - pageStart;
+} catch (e) {
+  await shot(`${arg.out}-error.png`).catch(() => {});
+  result.error = String(e).slice(0, 400);
+  console.error("FAILED", result.error);
+}
+await page.goto("about:blank").catch(() => {});
+const video = page.video();
+await context.close();
+await browser.close();
+if (video) renameSync(await video.path(), `${dir}/${arg.out}.webm`);
+writeFileSync(`${dir}/${arg.out}.json`, JSON.stringify(result, null, 1));
+console.log(arg.out, JSON.stringify({ zoom: result.zoomSet, shots: result.shots.length, first: result.shots[0], error: result.error }));
