@@ -6,7 +6,7 @@ import { FrostBakeFx, type FrostBakeHost, KRAMPUS_ABILITY_SET, KRAMPUS_AURA_SET 
 import { BreathJetFx } from "./breath/breathJet";
 import { breathFrame, holdsBreathPose } from "./breath/breathPose";
 import { IceShardFx } from "./iceShard/iceShardFx";
-import { FomorBoltFx, fomorBoltDesign, paintedFomorBolt } from "./fomorBolt/fomorBoltFx";
+import { FomorBoltFx, paintedFomorBolt } from "./fomorBolt/fomorBoltFx";
 import {
   KORATH_ID,
   KRAMPUS_ICE_SHARDS_LEVEL,
@@ -796,8 +796,8 @@ export interface AttackBattleLayerOptions {
   /** Their sheets; a test hands in its own. */
   readonly labFxSheet?: (url: string) => Promise<Texture>;
   /**
-   * Fomor's painted bolt (`fomorBolt/fomorBoltFx.ts`), or false for today's orb; the painted one unless the
-   * address says `?fomorbolt=old` (filming the before and after).
+   * Fomor's painted bolt, the Void eclipse orb (`fomorBolt/fomorBoltFx.ts`, owner's pick 2 Dec 2026), or false for
+   * today's orb; the painted one unless the address says `?fomorbolt=old` (filming the before and after).
    */
   readonly fomorBolt?: boolean;
   /** Its sheet; a test hands in its own. */
@@ -1346,7 +1346,6 @@ export class AttackBattleLayer {
     if (options.fomorBolt ?? paintedFomorBolt()) {
       this.fomorBolt = new FomorBoltFx({
         classic: this.classic,
-        design: fomorBoltDesign() ?? "streak",
         low: this.effectsLow || this.juice === "reduced",
         ...(options.fomorBoltSheet ? { load: options.fomorBoltSheet } : {}),
       });
