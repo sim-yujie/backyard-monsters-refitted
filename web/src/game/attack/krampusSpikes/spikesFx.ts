@@ -24,9 +24,10 @@ import { onSpikeOption, spikeOption, type SpikeOption } from "./spikeChoice";
  * magenta (art-samples/krampus-spikes/takes), cut and packed by `tools/build_atlas.py` into one sheet per option and
  * look (`/assets/fx/krampusspikes/<option>.<look>.webp`). This code only places, turns, scales and fades them.
  *
- * Look only: the hit, its timing and its damage are the engine's. The flyer's number still waits for today's
- * `iceShardLook(level).lands` (193/180/170 ms at level 4/5/6), the moment the first spikes reach it; every option
- * is drawn so its spikes touch the flyer then, and is gone before his next shot 0.7 s later.
+ * Look only: the hit, its timing and its damage are the engine's. Every option is drawn so its spikes touch the
+ * flyer when today's volley does (193/180/170 ms at level 4/5/6), and is gone before his next shot. Since 2 Dec 2026
+ * the engine's hit, and so the flyer's number (`iceShardLook(level).lands`), comes 0.5 s after the shot
+ * (`KRAMPUS_SHARD_HIT_TICKS`), every 1.4 s.
  */
 
 export type SpikeLook = "modern" | "classic";

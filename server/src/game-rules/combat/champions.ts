@@ -386,9 +386,12 @@ export const krampusSightCut = (level: number): number => krampusRung(KRAMPUS_SI
  *    firing)") to freeze it solid for {@link krampusFreezeTicks}: it does
  *    nothing at all till it thaws (no shots, no reload).
  * 2. Ice Shards (level {@link KRAMPUS_ICE_SHARDS_LEVEL} and up): he hits
- *    flyers, a shard of a quarter of his damage, as Korath's fireball, that
- *    chills the flyer {@link KRAMPUS_SHARD_SLOW}% for
- *    {@link KRAMPUS_SHARD_SECONDS} s. Korath's Breath of Fire.
+ *    flyers with a shard ({@link krampusShardDamage}, twice Korath's
+ *    quarter-damage fireball) on its own, slower timer
+ *    ({@link KRAMPUS_SHARD_DELAY_MULTIPLIER}), that lands
+ *    {@link KRAMPUS_SHARD_HIT_TICKS} later and chills the flyer
+ *    {@link KRAMPUS_SHARD_SLOW}% for {@link KRAMPUS_SHARD_SECONDS} s.
+ *    Korath's Breath of Fire.
  * 3. Blizzard Stomp (level {@link KRAMPUS_BLIZZARD_LEVEL} and up): after
  *    three blows, Korath's quake (same reach and fall-off), and every tower
  *    whose middle is inside it acts {@link KRAMPUS_BLIZZARD_SLOW}% slower for
@@ -399,6 +402,44 @@ export const KRAMPUS_FROSTBITE_SHARE = 0.15;
 export const KRAMPUS_ICE_SHARDS_LEVEL = 4;
 export const KRAMPUS_SHARD_SLOW = 30;
 export const KRAMPUS_SHARD_SECONDS = 2;
+
+/*
+ * The Ice Shards' pace (owner, 2 Dec 2026, Review Desk: "can we make krampus
+ * ice shard attack slow, but increase damage? so overall DPS remains the
+ * same, but with enough time to animate"; answers pace=x2, timer=own,
+ * hit=cluster). Korath's fireball is untouched.
+ *
+ * - Pace: a shard every {@link KRAMPUS_SHARD_DELAY_MULTIPLIER} times his
+ *   swing delay (56 ticks, so 112: 1.4 s), shortened and stretched by
+ *   whatever shortens and stretches his swing (enrage, the Monster Speed
+ *   Buff, a chill).
+ * - Timer: the shards' own. His blows at ground monsters and buildings keep
+ *   their swing timer, as before; neither waits for the other.
+ * - Hit: {@link KRAMPUS_SHARD_HIT_TICKS} after the shot, as the ice closes
+ *   round the flyer, on that flyer wherever it has gone (it cannot miss);
+ *   wasted if it is dead or gone by then; landed even if he has fallen
+ *   since. The chill and the frostbite land with it.
+ */
+
+/** The shards fire this many times slower than his swing. */
+export const KRAMPUS_SHARD_DELAY_MULTIPLIER = 2;
+
+/** A shard deals this many times Korath's fireball share ({@link KORATH_FIREBALL_DIVISOR}). */
+export const KRAMPUS_SHARD_DAMAGE_MULTIPLIER = 2;
+
+/**
+ * Ticks from the shot to the hit (0.5 s at 80 ticks a second): the damage,
+ * chill and frostbite land then, and the drawing's number pops then
+ * (`attack/iceShard/iceShardFx.ts` `iceShardLook`).
+ */
+export const KRAMPUS_SHARD_HIT_TICKS = 40;
+
+/**
+ * A shard's damage from his `damage`: twice the fireball's whole quarter,
+ * 1924 / 2200 / 2336 at levels 4 / 5 / 6.
+ */
+export const krampusShardDamage = (damage: number): number =>
+  Math.trunc(damage / KORATH_FIREBALL_DIVISOR) * KRAMPUS_SHARD_DAMAGE_MULTIPLIER;
 export const KRAMPUS_BLIZZARD_LEVEL = 5;
 export const KRAMPUS_BLIZZARD_SLOW = 30;
 export const KRAMPUS_BLIZZARD_SECONDS = 3;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { KRAMPUS_SHARD_HIT_TICKS } from "@/game/combat/rules/champions";
 import {
   SHATTER_MS,
   VOLLEY_COUNT,
@@ -22,9 +23,10 @@ const at = (ageMs: number, level = 6, target = far, look: ShardLook = "modern", 
   shardPieces({ look, level, head, target, ageMs, seed, low });
 
 describe("the flyer-shot look", () => {
-  it("lands when the first stalactite reaches the flyer, by level", () => {
+  it("lands when the engine's hit does, 40 ticks (0.5 s) after the shot, at every level", () => {
+    expect(KRAMPUS_SHARD_HIT_TICKS).toBe(40);
     for (let level = 4; level <= 6; level += 1) {
-      expect(iceShardLook(level).lands).toBe(Math.round(VOLLEY_FLIGHT_MS[level]! / 12.5));
+      expect(iceShardLook(level).lands).toBe(KRAMPUS_SHARD_HIT_TICKS);
       expect(iceShardLook(level).placeholder).toBe("frostball");
     }
     // level 4's three fly slower (neon, round 3)

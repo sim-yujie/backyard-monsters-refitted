@@ -21,9 +21,12 @@ import {
   KRAMPUS_BLIZZARD_SECONDS,
   KRAMPUS_BLIZZARD_SLOW,
   KRAMPUS_FROSTBITE_SHARE,
+  KRAMPUS_SHARD_DELAY_MULTIPLIER,
+  KRAMPUS_SHARD_HIT_TICKS,
   KRAMPUS_SHARD_SECONDS,
   KRAMPUS_SHARD_SLOW,
   KRAMPUS_ID,
+  krampusShardDamage,
   krampusAuraRadius,
   krampusFreezeChance,
   krampusFreezeTicks,
@@ -1719,6 +1722,11 @@ interface Creep {
   targetable: boolean;
   behaviour: Behaviour;
   attackCooldown: number;
+  /**
+   * Krampus's Ice Shards' own timer (owner, 2 Dec 2026): ticks till the next
+   * shard, counting down every tick he is on the field; 0 for everyone else.
+   */
+  shardCooldown: number;
   atTarget: boolean;
   attacking: boolean;
   targetBuilding: number;
@@ -2488,6 +2496,23 @@ interface RaiseOrb {
   readonly landY: number;
 }
 
+/**
+ * One of Krampus's Ice Shards on its way (owner, 2 Dec 2026, `champions.ts`
+ * {@link KRAMPUS_SHARD_HIT_TICKS}): what it deals is fixed on the shot.
+ */
+interface IceShardHit {
+  /** Krampus, alive or not when it lands. */
+  readonly shooter: Creep;
+  /** The flyer it was fired at: it lands on that one, wherever it is. */
+  readonly foe: Creep;
+  /** Who the hit turns ({@link strikeCreep}'s `by`), while he still stands. */
+  readonly by: Creep | null;
+  readonly landTick: number;
+  readonly damage: number;
+  /** The frostbite it leaves, a second. */
+  readonly frostbite: number;
+}
+
 /** How far Rezghul throws its raise, and how wide it lands (`creeps/Rezghul.as:49`). */
 const RAISE_RANGE = 300;
 const RAISE_AREA = 50;
@@ -2702,6 +2727,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   const pendingZombies: Array<{ readonly corpse: Corpse; readonly raiser: Creep }> = [];
   /** Rezghul's raises in the air, in the order thrown (`GLOBAL.fastTickables`). */
   const raiseOrbs: RaiseOrb[] = [];
+  /** Krampus's Ice Shards on their way, in the order fired. */
+  const iceShards: IceShardHit[] = [];
   /** Spurtz Cannon shells in the air, in the order fired (issue #313, `FIREBALLS`). */
   const spurtzShells: SpurtzShell[] = [];
   /** The other towers' shells in the air, in the order fired (fidelity note 1). */
@@ -3824,6 +3851,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       targetable: true,
       behaviour: mode,
       attackCooldown: 0,
+      shardCooldown: 0,
       atTarget: false,
       attacking: false,
       targetBuilding: -1,
@@ -3959,6 +3987,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       targetable: true,
       behaviour: "attack",
       attackCooldown: 0,
+      shardCooldown: 0,
       atTarget: false,
       attacking: false,
       targetBuilding: -1,
@@ -4061,6 +4090,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       targetable: true,
       behaviour: "defend",
       attackCooldown: 0,
+      shardCooldown: 0,
       atTarget: false,
       attacking: false,
       targetBuilding: -1,
@@ -5417,7 +5447,17 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
    * The ticks to the next swing: `int(attackDelay)`, with an enraged creep's
    * delay divided by its multiplier (`Enrage.as:23`, `DivisionModifier`).
    */
-  const swingDelay = (creep: Creep): number => {
+  const swingDelay = (creep: Creep): number => delayOf(creep, creep.attackDelay);
+
+  /**
+   * The ticks to Krampus's next Ice Shard: {@link KRAMPUS_SHARD_DELAY_MULTIPLIER}
+   * times his swing delay, with every speed-up and slow-down his swing has.
+   */
+  const shardDelay = (creep: Creep): number =>
+    delayOf(creep, creep.attackDelay * KRAMPUS_SHARD_DELAY_MULTIPLIER);
+
+  /** {@link swingDelay} from a `base` delay. */
+  const delayOf = (creep: Creep, base: number): number => {
     let boost = creep.enrage * creep.puttySpeed;
     // Krampus's frost aura (beta 10): a chilled creep swings slower; a frostball's too.
     const chill = chillOf(creep);
@@ -5432,7 +5472,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     if (creep.swarming) boost *= 1 + swarmSpeedShare(creep.rank);
     // A ranked Spurtz's fury: faster the longer it fights (Lab "Fury", beta 9).
     boost *= furyOf(creep);
-    return Math.trunc(boost === 1 ? creep.attackDelay : creep.attackDelay / boost);
+    return Math.trunc(boost === 1 ? base : base / boost);
   };
 
   /** One swing, with the specialist multipliers of `CreepBase.as:884-894`. */
@@ -5610,13 +5650,14 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       return dealt;
     }
     if (foe.flying && hasFireball(creep.monsterId, creep.level, creep.power)) {
+      // Krampus's Ice Shards land later ({@link landIceShards}); his fights
+      // fire them on their own timer ({@link shardsAt}), never here.
+      if (krampus) {
+        fireShard(creep, foe, by);
+        return 0;
+      }
       // The flame catches as the fireball lands, before its damage (`FIREBALL.as:138-149`).
       burn(foe, creep);
-      if (krampus) {
-        // Krampus's Ice Shards (beta 10): the shard chills the flyer and leaves frostbite.
-        chillCreep(foe, KRAMPUS_SHARD_SLOW, KRAMPUS_SHARD_SECONDS * TICKS_PER_SECOND);
-        frostbite(creep, creep.damage * KRAMPUS_FROSTBITE_SHARE, foe, null);
-      }
       return damageCreep(foe, Math.trunc(creep.damage / KORATH_FIREBALL_DIVISOR), by, creep);
     }
     creep.hits += 1;
@@ -5624,6 +5665,68 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     burn(foe, creep);
     if (krampus) frostbite(creep, creep.damage * KRAMPUS_FROSTBITE_SHARE, foe, null);
     return dealt;
+  };
+
+  /** Whether `creep` is Krampus with his Ice Shards and `foe` a flyer he shoots at. */
+  const throwsShards = (creep: Creep, foe: Creep): boolean =>
+    creep.champion &&
+    creep.monsterId === KRAMPUS_ID &&
+    foe.flying &&
+    hasFireball(creep.monsterId, creep.level, creep.power);
+
+  /**
+   * Krampus's tick at a flyer in his reach (owner, 2 Dec 2026): the shard
+   * fires on its own timer ({@link shardDelay}), and his swing's timer winds
+   * on towards his next blow at the ground, as at any target. True when a
+   * shard flew.
+   */
+  const shardsAt = (creep: Creep, foe: Creep, by: Creep | null): boolean => {
+    if (creep.attackCooldown > 0) creep.attackCooldown -= 1;
+    if (creep.shardCooldown > 0) return false;
+    creep.shardCooldown += shardDelay(creep);
+    fireShard(creep, foe, by);
+    return true;
+  };
+
+  /** An Ice Shard fired at `foe`: it lands {@link KRAMPUS_SHARD_HIT_TICKS} from now. */
+  const fireShard = (creep: Creep, foe: Creep, by: Creep | null): void => {
+    iceShards.push({
+      shooter: creep,
+      foe,
+      by,
+      landTick: tick + KRAMPUS_SHARD_HIT_TICKS,
+      damage: krampusShardDamage(creep.damage),
+      frostbite: creep.damage * KRAMPUS_FROSTBITE_SHARE,
+    });
+  };
+
+  /**
+   * The Ice Shards that land this tick, in the order fired, after every
+   * creep has acted. Each lands on the flyer it was fired at wherever it has
+   * gone: it chills it and leaves frostbite, then deals its damage, as the
+   * shard did on the swing before. A flyer dead or gone by then wastes it.
+   * One fired by a Krampus who has fallen or left since still lands; it
+   * turns no one on him then.
+   */
+  const landIceShards = (): void => {
+    if (iceShards.length === 0) return;
+    let write = 0;
+    for (let read = 0; read < iceShards.length; read += 1) {
+      const shard = iceShards[read] as IceShardHit;
+      if (shard.landTick > tick) {
+        iceShards[write] = shard;
+        write += 1;
+        continue;
+      }
+      const foe = shard.foe;
+      if (foe.hp <= 0 || foe.gone || byCreepId.get(foe.id) !== foe) continue;
+      const shooter = shard.shooter;
+      const standing = shooter.hp > 0 && !shooter.gone;
+      chillCreep(foe, KRAMPUS_SHARD_SLOW, KRAMPUS_SHARD_SECONDS * TICKS_PER_SECOND);
+      frostbite(shooter, shard.frostbite, foe, null);
+      damageCreep(foe, shard.damage, standing ? shard.by : null, shooter);
+    }
+    iceShards.length = write;
   };
 
   /**
@@ -6737,6 +6840,14 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       creep.attacking = true;
       // A defender at Flash's Krallen turns her on it (`CreepBase.as:1106-1110`).
       if (creep.friendly && !creep.explode && fightsAsFlashKrallen(foe)) foe.provokedBy = creep.id;
+      if (throwsShards(creep, foe)) {
+        // Krampus's Ice Shards, on their own timer; the hit lands later.
+        if (shardsAt(creep, foe, creep)) {
+          if (defended) recordHit(creep, foe.ix, foe.iy, 0);
+          if (creep.friendly) pullKrallen(creep);
+        }
+        return;
+      }
       if (creep.attackCooldown <= 0) {
         creep.attackCooldown += swingDelay(creep);
         // A defending Eye-ra's swing is its blast (`CreepBase.as:1122-1163`).
@@ -8094,6 +8205,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       creep.gone = true;
       return;
     }
+    // Krampus's Ice Shards' own timer runs every tick he is on the field.
+    if (creep.shardCooldown > 0) creep.shardCooldown -= 1;
     // The flame and the auras tick before their creep acts, and a champion's
     // frame counts up in `tickState` before its behaviour reads it (issue #222).
     if (creep.burnDps > 0 && tickBurn(creep)) return;
@@ -9510,6 +9623,14 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     if (creep.atTarget) {
       creep.attacking = true;
       holdChampion(creep, foe);
+      if (throwsShards(creep, foe)) {
+        // Krampus's Ice Shards, on their own timer; the hit lands later.
+        if (shardsAt(creep, foe, creep)) {
+          recordHit(creep, foe.ix, foe.iy, 0);
+          pullKrallen(creep);
+        }
+        return;
+      }
       if (creep.attackCooldown <= 0) {
         creep.attackCooldown += swingDelay(creep);
         recordHit(creep, foe.ix, foe.iy, strikeCreep(creep, foe, creep));
@@ -9599,6 +9720,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     }
     tickLeaving();
     landRaiseOrbs();
+    landIceShards();
     tickTowerShells();
     if (wildChampionsLeave.length > 0) tickWildChampions();
 

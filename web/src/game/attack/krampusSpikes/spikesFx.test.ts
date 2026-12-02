@@ -1,5 +1,6 @@
 import { Container, Texture } from "pixi.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { KRAMPUS_SHARD_HIT_TICKS } from "@/game/combat/rules/champions";
 import { VOLLEY_FLIGHT_MS, iceShardLook } from "../iceShard/iceShardFx";
 import atlas from "./spikesAtlas.json";
 import { resetSpikeOption, setSpikeOption } from "./spikeChoice";
@@ -39,10 +40,10 @@ describe("the four Krampus spike designs", () => {
     }
   });
 
-  it("lands when today's volley lands, so the flyer's number and the death hold are unchanged", () => {
+  it("touches the flyer when today's volley does; the number waits for the engine's hit (40 ticks, 2 Dec 2026)", () => {
     for (const level of LEVELS) {
       expect(spikeContactMs(level)).toBe(VOLLEY_FLIGHT_MS[level]);
-      expect(Math.round(spikeContactMs(level) / 12.5)).toBe(iceShardLook(level).lands);
+      expect(iceShardLook(level).lands).toBe(KRAMPUS_SHARD_HIT_TICKS);
     }
   });
 

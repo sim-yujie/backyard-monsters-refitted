@@ -1,5 +1,6 @@
 import { Assets, Container, Rectangle, Sprite, Texture } from "pixi.js";
 import type { Point } from "@/game/yard/YardGrid";
+import { KRAMPUS_SHARD_HIT_TICKS } from "@/game/combat/rules/champions";
 import { artUrl } from "../../../artUrl";
 import type { FlyerShotLook } from "../creepFx";
 import atlasData from "./iceShardAtlas.json";
@@ -12,7 +13,8 @@ import atlasData from "./iceShardAtlas.json";
  * Codex sol painted the pieces on magenta (art-samples/ice-shard/sol), cut and packed by
  * `art-samples/ice-shard/kit/build_atlas.py` into one atlas per look (`/assets/fx/iceshard.<look>.webp`). This code
  * only places, turns, stretches and fades them. Drawing only: the hit, its timing and its damage are the engine's;
- * the flyer's number waits for {@link iceShardLook}`(level).lands`. Until the atlas is in (or if it fails), the
+ * the engine lands the hit {@link KRAMPUS_SHARD_HIT_TICKS} after the shot (owner, 2 Dec 2026), and
+ * {@link iceShardLook}`(level).lands` is that delay, so the flyer's number pops as it lands. Until the atlas is in (or if it fails), the
  * battle draws today's shard (`FrostBakeFx.shard`); its chill crystals land on the flyer either way.
  */
 
@@ -43,12 +45,12 @@ const levelOf = (level: number): number => Math.min(6, Math.max(4, Math.round(le
 export const shardLastsMs = (level: number): number => volleyDies(levelOf(level));
 
 /**
- * How a volley at `level` is drawn as a flyer shot (`creepFx.ts` `FlyerShotLook`): the flyer's number, tint and bar
- * wait for `lands`, the first stalactite reaching it.
+ * How a volley at `level` is drawn as a flyer shot (`creepFx.ts` `FlyerShotLook`): `lands` is the engine's hit,
+ * {@link KRAMPUS_SHARD_HIT_TICKS} after the shot (owner, 2 Dec 2026), when the flyer's number, tint and bar show.
  */
 export const iceShardLook = (level: number): FlyerShotLook => {
   const l = levelOf(level);
-  return { form: "travel", lands: ticksOf(VOLLEY_FLIGHT_MS[l]!), lasts: ticksOf(volleyDies(l)), placeholder: "frostball" };
+  return { form: "travel", lands: KRAMPUS_SHARD_HIT_TICKS, lasts: ticksOf(volleyDies(l)), placeholder: "frostball" };
 };
 
 /* ── The tuned numbers ─────────────────────────────────────────────────── */

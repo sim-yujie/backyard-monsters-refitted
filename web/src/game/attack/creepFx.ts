@@ -16,6 +16,7 @@ import {
   KORATH_ID,
   KORATH_POWER_FIREBALL,
   KRAMPUS_ID,
+  KRAMPUS_SHARD_HIT_TICKS,
   hasFireball,
 } from "@/game/combat/rules/champions";
 import { directionColumn } from "./monsterSprites";
@@ -361,7 +362,8 @@ export const drawsProjectile = (monsterId: string, ranged: boolean): boolean =>
  * Breath of Fire (power 2 from level 4, `Korath.as:72-75`, `:110-115`) and
  * Krampus's Ice Shards (from level 4, B10-11). Flash's Korath spawns his
  * magma `FIREBALL` at a flyer and lands no blow (`Korath.as:110-115`). The
- * engine deals both on the swing (`engine.ts` `strikeCreep`); the drawing
+ * engine deals Korath's on the swing (`engine.ts` `strikeCreep`) and
+ * Krampus's {@link KRAMPUS_SHARD_HIT_TICKS} after it (`landIceShards`); the drawing
  * throws them from the champion's head, plays no lunge, and shows the
  * flyer's loss when the shot lands, as a building's (#77). At anything on
  * the ground both stamp and punch ({@link drawsProjectile}). Drawing only.
@@ -424,7 +426,8 @@ export const FLYER_SHOT_LOOKS: Readonly<Record<FlyerShotKind, FlyerShotLook>> = 
   breathOfFire: { form: "travel", lands: FLYER_SHOT_TICKS, placeholder: "fireball" },
   // Today's shard, neon's baked one (`FrostBakeFx.shard`, its flight stretched to this), the plain frostball until its
   // atlas is in: drawn only if the painted volley's art (`iceShard/iceShardFx.ts`, `iceShardLook`) fails to load.
-  iceShards: { form: "travel", lands: FLYER_SHOT_TICKS, placeholder: "frostball" },
+  // It lands as the engine's hit does (owner, 2 Dec 2026: the shard's damage lands 0.5 s after the shot).
+  iceShards: { form: "travel", lands: KRAMPUS_SHARD_HIT_TICKS, placeholder: "frostball" },
 };
 
 /**
