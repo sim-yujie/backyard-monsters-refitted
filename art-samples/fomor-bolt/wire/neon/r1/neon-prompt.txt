@@ -1,0 +1,20 @@
+You are the art director reviewing an in-game effect for Backyard Monsters Revamped. ADVICE ONLY: do not edit any files, do not write code.
+
+Fomor (a flying dragon champion) spits a bolt at buildings and defenders. Today it is a pink glowing orb. The new painted bolt is a light painting (white light pieces) tinted per look in the game: a dark ink copy under it (12% longer, 25% wider), the tinted stroke on top, and in Modern only a faint added glow (alpha 0.25). Pieces: a spiky streak in flight (28 world px long), a launch flash at his mouth (18 px, 4 frames, 100 ms), an impact burst at the target (32 px, 6 frames, 200 ms). Same at every level.
+
+Please review the CLASSIC look only (the Flash-style look, dusty, never neon). Its colours were brightened after your last review and are unreviewed:
+- ink ramp: #22051F -> #3C0D36 (birth -> death)
+- core ramp: #E28AD0 -> #BA5EA8
+- no glow in Classic
+
+Real in-game frames (all from a real local attack), in .scratch/fomor-wire/neon/r1/:
+- still-classic-200pct.png: game zoom 200%; left = today's orb, middle = painted bolt in flight, right = painted impact
+- classic-buildings-pair-2x.png and classic-defenders-pair-2x.png: 100% game zoom, a 480x270 corner enlarged 2x; left today, right painted
+- classic-full-100pct.png: the whole 1280x720 screen at 100% zoom, painted bolt
+- still-modern-200pct.png: the Modern look for reference only (not under review)
+
+Answer briefly:
+1. Does the Classic bolt read at 100% zoom on this ground and over buildings and Fomor's own purple body? Verdict: OK as is / needs colour tweak.
+2. If a tweak: give exact hex values for the ink and core ramps (birth -> death) and, if needed, a core alpha or ink scale. Keep it dusty Flash-style, not neon; keep it off Bandito's lilac.
+3. Anything about the launch flash over Fomor's face in Classic (drawn 3.6 px ahead of the mouth along the path).
+Keep the answer under 250 words.

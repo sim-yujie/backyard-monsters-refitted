@@ -1,0 +1,7 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is an ANIMATION SPRITE SHEET of LIGHT effect frames for the browser game Backyard Monsters Revamped: the normal ranged attack of the champion FOMOR (the purple winged spiked beast in the attached portrait), a magic BOLT he spits at buildings. The grid is exactly 6 columns x 3 rows of equal cells (18 frames). The background of the WHOLE image is flat PURE BLACK (#000000), no gradient, no stars, no texture. Every frame is painted in bright WHITE and silver-grey only (no colour at all): the game tints the frames magenta/violet in code and lays each over a dark ink copy of itself, and black means fully see-through.
+
+GAME SIZE (important): in the game the flying bolt is only about 30-40 px long and 12-16 px tall, the launch flash about 24 px and the impact burst about 36 px across. So every frame needs a SOLID, BRIGHT, CHUNKY core mass and a few BOLD strokes, never fine hairlines or thin wisps that would vanish when shrunk.
+
+Rows (read each row left to right as an animation):

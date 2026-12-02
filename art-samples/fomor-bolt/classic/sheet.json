@@ -1,0 +1,133 @@
+{
+ "source": {
+  "bolt": "../takes/r2/sheet.png",
+  "launch": "../takes/r2/sheet.png",
+  "impact": "../takes/r2/sheet.png"
+ },
+ "cell": 192,
+ "columns": 6,
+ "rows": 3,
+ "parts": {
+  "bolt": {
+   "row": 0,
+   "frames": 6,
+   "paintedColumns": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "extent": [
+    -88.0,
+    -40.1,
+    88.0,
+    40.1
+   ],
+   "reach": 0.913
+  },
+  "launch": {
+   "row": 1,
+   "frames": 6,
+   "paintedColumns": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "extent": [
+    -78.7,
+    -75.3,
+    88.0,
+    62.9
+   ],
+   "reach": 0.975
+  },
+  "impact": {
+   "row": 2,
+   "frames": 6,
+   "paintedColumns": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "extent": [
+    -74.8,
+    -88.0,
+    74.8,
+    68.1
+   ],
+   "reach": 1.042
+  }
+ },
+ "look": "classic",
+ "file": "fomor-bolt.webp",
+ "oneLook": "the same light-piece sheet in both looks; only the palette differs (neon r2: Classic shares the Modern painting)",
+ "layers": {
+  "ink": {
+   "tint": "ink",
+   "blend": "normal",
+   "scale": [
+    1.12,
+    1.25
+   ],
+   "note": "drawn first, same frame/rotation, x along the path, y across it"
+  },
+  "core": {
+   "tint": "core",
+   "blend": "normal",
+   "alpha": 1.0
+  }
+ },
+ "palette": {
+  "ink": [
+   "#22051F",
+   "#3C0D36"
+  ],
+  "core": [
+   "#E28AD0",
+   "#BA5EA8"
+  ]
+ },
+ "paletteNote": "ramps over each piece's life: bolt over its flight, launch and impact over their frames",
+ "drawnSizePx": {
+  "bolt": 28,
+  "launch": 18,
+  "impact": 32
+ },
+ "drawnSizeNote": "world px at 100% zoom (scale 1) that the painted extent (176 px of the 192 px cell) is drawn across: the bolt's length, the launch's and impact's widest side. Same at every level.",
+ "fps": {
+  "bolt": 30,
+  "launch": 42,
+  "impact": 30
+ },
+ "timing": {
+  "tickMs": 12.5,
+  "flightTicks": 16,
+  "boltLoops": true,
+  "launchStartsAt": "the swing",
+  "impactStartsAt": "landing (age = flight)",
+  "impactMs": 200,
+  "launchMs": 143,
+  "measuredSwingGapTicksL6": 9,
+  "openDecision": "Fomor swings every ~9 ticks (112 ms, measured at L1 and L6), so the launch (143 ms) and impact (200 ms) flipbooks overlap the next shot's (neon's fps). The style doc wants an effect over before the next swing: either play 6 frames in <=9 ticks (~54 fps), drop to 3-4 frames, or accept the overlap (white-out mock: 0.00% added either way). The wiring lead decides."
+ },
+ "anchors": {
+  "bolt": "cell centre = middle of the bolt (registered on its bright core); nose points +x; rotate to the flight tangent (flightPoint with its 12 px arc)",
+  "launch": "cell centre = root of the flash, pointing +x; rotate to the from->to angle; draw 0.2 of its drawn size ahead of the mouth along the path",
+  "impact": "cell centre = the hit point (shot.to); not rotated"
+ },
+ "cellScale": {
+  "bolt": 0.159,
+  "launch": 0.102,
+  "impact": 0.182
+ },
+ "cellScaleNote": "sprite scale at 100% zoom for a 192 px cell: drawnSizePx / 176 (the painted extent fills 176 px of the cell)",
+ "boltNoseSpreadCellPx": 10
+}
