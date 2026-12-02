@@ -6,6 +6,7 @@ import { FrostBakeFx, type FrostBakeHost, KRAMPUS_ABILITY_SET, KRAMPUS_AURA_SET 
 import { BreathJetFx } from "./breath/breathJet";
 import { breathFrame, holdsBreathPose } from "./breath/breathPose";
 import { IceShardFx } from "./iceShard/iceShardFx";
+import { FomorBoltFx, boltSize, paintedFomorBolt } from "./fomorBolt/fomorBoltFx";
 import {
   KORATH_ID,
   KRAMPUS_ICE_SHARDS_LEVEL,
@@ -71,6 +72,7 @@ import {
   jumpTicks,
   lossOf,
   lungeOffset,
+  facingMouthPoint,
   mouthPoint,
   projectileStyle,
   type FlyerShotCue,
@@ -793,6 +795,13 @@ export interface AttackBattleLayerOptions {
   readonly labFx?: LabFxTakeId | null;
   /** Their sheets; a test hands in its own. */
   readonly labFxSheet?: (url: string) => Promise<Texture>;
+  /**
+   * Fomor's painted bolt, the Void eclipse orb (`fomorBolt/fomorBoltFx.ts`, owner's pick 2 Dec 2026), or false for
+   * today's orb; the painted one unless the address says `?fomorbolt=old` (filming the before and after).
+   */
+  readonly fomorBolt?: boolean;
+  /** Its sheet; a test hands in its own. */
+  readonly fomorBoltSheet?: (url: string) => Promise<Texture>;
   /** The bomb rain's randomness; `Math.random` unless a test fixes it. */
   readonly random?: () => number;
   /** Wall-clock milliseconds, for the rain after the end; `performance.now` unless a test fixes it. */
@@ -1139,6 +1148,8 @@ export class AttackBattleLayer {
   private readonly yardBuildings: readonly YardBuilding[];
   /** Krampus's painted Ice Shards, the Glacier Volley (`iceShard/iceShardFx.ts`); today's shard until its atlas is in. */
   private iceShard: IceShardFx | null = null;
+  /** Fomor's painted bolt (`fomorBolt/fomorBoltFx.ts`); null, or its sheet not in yet, draws today's orb. */
+  private fomorBolt: FomorBoltFx | null = null;
   /** Krampus's Frost aura, the mist (owner's pick, 28 Nov 2026; {@link FrostBakeFx}). */
   private frostAura: FrostBakeFx | null = null;
   /** Loot orbs and loot numbers (`ParticleLoot`, `ParticleText`). */
@@ -1332,6 +1343,15 @@ export class AttackBattleLayer {
       this.classic,
     );
     this.overlay.addChild(this.fx.root);
+    if (options.fomorBolt ?? paintedFomorBolt()) {
+      this.fomorBolt = new FomorBoltFx({
+        classic: this.classic,
+        low: this.effectsLow || this.juice === "reduced",
+        ...(options.fomorBoltSheet ? { load: options.fomorBoltSheet } : {}),
+      });
+      // Where today's orb is drawn: over the buildings, bars and tower shots, under the smoke and numbers.
+      this.overlay.addChildAt(this.fomorBolt.root, this.overlay.getChildIndex(this.fx.root));
+    }
     this.immunePops = new ImmunePops(
       (id) => {
         const view = this.views.get(id);
@@ -1564,6 +1584,7 @@ export class AttackBattleLayer {
     // settles rather than standing still with the battle.
     this.blastFx.update(shown);
     this.fx.update(shown);
+    this.fomorBolt?.update(shown);
     this.immunePops.update(shown);
     this.bombFx.update(shown);
     const siege = battle.siege();
@@ -1675,6 +1696,7 @@ export class AttackBattleLayer {
     this.flyerShots.length = 0;
     this.breathJet?.clear();
     this.iceShard?.clear();
+    this.fomorBolt?.clear();
     this.heldBuildingHp.clear();
     this.lastJump.clear();
     this.towerFx.standDown();
@@ -1753,6 +1775,7 @@ export class AttackBattleLayer {
     this.flyerShots.length = 0;
     this.breathJet?.clear();
     this.iceShard?.clear();
+    this.fomorBolt?.clear();
     this.heldBuildingHp.clear();
     this.lastJump.clear();
     this.fx.dropProjectiles();
@@ -1986,6 +2009,7 @@ export class AttackBattleLayer {
     this.frostBake?.destroy();
     this.breathJet?.destroy();
     this.iceShard?.destroy();
+    this.fomorBolt?.destroy();
     this.frostAura?.destroy();
     this.raiseFx.destroy();
     for (const filter of this.zombieFilters.values()) filter.destroy();
@@ -1995,6 +2019,7 @@ export class AttackBattleLayer {
     this.flyerShots.length = 0;
     this.breathJet?.clear();
     this.iceShard?.clear();
+    this.fomorBolt?.clear();
     this.heldBuildingHp.clear();
     this.lastJump.clear();
     this.fx.destroy();
@@ -2157,6 +2182,7 @@ export class AttackBattleLayer {
         view = this.acquire(creep, tick);
         this.views.set(creep.id, view);
         this.labFx?.prepare(creep.monsterId, creep.rank ?? 0);
+        if (creep.monsterId === FOMOR_ID) this.fomorBolt?.prepare();
       }
       this.place(view, creep, tick);
     }
@@ -3048,6 +3074,26 @@ export class AttackBattleLayer {
           (this.heldBuildingHp.get(event.buildingId) ?? 0) + event.amount,
         );
       }
+      let style = projectileStyle(monsterId, view?.snapshot?.frost === true);
+      // Fomor's painted bolt draws itself; CreepFx still lands the shot (number, flash, damage) on the same tick.
+      if (style === "fomor" && this.fomorBolt?.ready) {
+        // The painted bolt leaves his drawn mouth: reached along the way his sheet column faces, so the launch
+        // flash sits in front of his mouth, not on his jaw (today's orb keeps `from`).
+        const mouth =
+          view?.sheet && event.flying && view.sheet.family === FOMOR_ID
+            ? facingMouthPoint(
+                { x: view.body.x, y: view.body.y, width: view.sheet.frameWidth, height: view.sheet.frameHeight },
+                (((sheetColumn(view.sheet, view.heading) + 0.5) * 360) / Math.max(1, view.sheet.directions) +
+                  view.sheet.directionOffset) *
+                  (Math.PI / 180),
+                this.classic,
+              )
+            : from;
+        // Smaller on his smaller levels, in step with his drawing (L6 the full size).
+        const size = view?.sheet?.family === FOMOR_ID ? boltSize(view.sheet) : 1;
+        this.fomorBolt.shoot(event.tick, mouth, target, PROJECTILE_TICKS, size);
+        style = "none";
+      }
       this.fx.projectile(
         event.tick,
         from,
@@ -3056,7 +3102,7 @@ export class AttackBattleLayer {
         champion,
         event.amount,
         PROJECTILE_TICKS,
-        projectileStyle(monsterId, view?.snapshot?.frost === true),
+        style,
         modsOf(event),
       );
       return;

@@ -17,6 +17,9 @@ import {
   LABEL_PER_TARGET,
   LABEL_RISE,
   mouthPoint,
+  facingMouthPoint,
+  FACING_MOUTH_REACH,
+  FACING_MOUTH_DROP,
   LABEL_TICKS,
   LABEL_WINDOW_TICKS,
   LUNGE_PX,
@@ -386,6 +389,23 @@ describe("mouthPoint", () => {
   it("stays in the cell's middle when the target is straight on", () => {
     const mouth = mouthPoint(cell, { x: 150, y: -144 + 80 * 0.62 });
     expect(mouth).toEqual({ x: 150, y: -144 + 80 * 0.62 });
+  });
+});
+
+describe("facingMouthPoint", () => {
+  const cell = { x: 100, y: -144, width: 100, height: 80 };
+
+  it("reaches the way his drawing faces, whatever the target's way", () => {
+    // Drawn facing right while spitting straight down: the mouth is out on his right, not under his chin.
+    const right = facingMouthPoint(cell, 0);
+    expect(right.x).toBeCloseTo(150 + 100 * FACING_MOUTH_REACH, 6);
+    expect(right.y).toBeCloseTo(-144 + 80 * FACING_MOUTH_DROP, 6);
+    expect(facingMouthPoint(cell, Math.PI).x).toBeCloseTo(150 - 100 * FACING_MOUTH_REACH, 6);
+    expect(right.x).toBeGreaterThan(mouthPoint(cell, { x: 150, y: 400 }).x);
+    // Classic's Flash Fomor: further out and lower.
+    const classic = facingMouthPoint(cell, 0, true);
+    expect(classic.x).toBeGreaterThan(right.x);
+    expect(classic.y).toBeGreaterThan(right.y);
   });
 });
 

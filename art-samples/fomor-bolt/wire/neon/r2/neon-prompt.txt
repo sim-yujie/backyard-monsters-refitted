@@ -1,0 +1,18 @@
+You are the art director for Backyard Monsters Revamped. ADVICE ONLY: do not edit files, do not write code. Round 2 of 2 (last round).
+
+Fomor's painted bolt, CLASSIC look only (dusty Flash style, never neon). In round 1 (your notes in .scratch/fomor-wire/neon/r1/neon-out-r1.md) you asked for, and the game now uses exactly:
+- core ramp #F5C4DA -> #CF6B9A (alpha 1), ink ramp #2E091E -> #4A1432
+- ink copy +8% along / +15% across (was +12% / +25%)
+- launch flash drawn 9 px ahead of the mouth (was 3.6 px), its ink at alpha 0.6
+- no glow in Classic
+
+New real in-game frames in .scratch/fomor-wire/neon/r2/:
+- still-classic-200pct.png: game zoom 200%; left today's orb, middle painted bolt in flight, right painted launch + impact
+- classic-buildings-pair-2x.png, classic-defenders-pair-2x.png: 100% zoom, a 480x270 corner enlarged 2x; left today, right painted
+- classic-full-100pct.png: the whole screen at 100% zoom
+Round-1 frames for comparison are in .scratch/fomor-wire/neon/r1/.
+
+Answer briefly (under 200 words):
+1. Verdict for Classic now: OK to show the owner / still needs a tweak.
+2. Only if a tweak is still needed: exact hex or number changes (same knobs: core and ink ramps, ink scale, launch lead, launch ink alpha). No new art, no new layers.
+3. One line: compared with today's orb, does the painted bolt read weaker, the same, or stronger at 100% zoom?
