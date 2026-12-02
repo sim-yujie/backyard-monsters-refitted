@@ -1,5 +1,6 @@
 import { Assets, Container, Rectangle, Sprite, Texture } from "pixi.js";
 import type { Point } from "@/game/yard/YardGrid";
+import { KRAMPUS_SHARD_HIT_TICKS } from "@/game/combat/rules/champions";
 import { artUrl } from "../../../artUrl";
 import type { FlyerShotLook } from "../creepFx";
 import atlasData from "./iceShardAtlas.json";
@@ -12,7 +13,8 @@ import atlasData from "./iceShardAtlas.json";
  * Codex sol painted the pieces on magenta (art-samples/ice-shard/sol), cut and packed by
  * `art-samples/ice-shard/kit/build_atlas.py` into one atlas per look (`/assets/fx/iceshard.<look>.webp`). This code
  * only places, turns, stretches and fades them. Drawing only: the hit, its timing and its damage are the engine's;
- * the flyer's number waits for {@link iceShardLook}`(level).lands`. Until the atlas is in (or if it fails), the
+ * the engine lands the hit {@link KRAMPUS_SHARD_HIT_TICKS} after the shot (owner, 2 Dec 2026), and
+ * {@link iceShardLook}`(level).lands` is that delay, so the flyer's number pops as it lands. Until the atlas is in (or if it fails), the
  * battle draws today's shard (`FrostBakeFx.shard`); its chill crystals land on the flyer either way.
  */
 
@@ -34,8 +36,15 @@ export const VOLLEY_STAGGER: Readonly<Record<number, number>> = { 4: 85, 5: 72, 
 export const VOLLEY_COUNT: Readonly<Record<number, number>> = { 4: 3, 5: 4, 6: 5 };
 /** A shatter's flipbook. */
 export const SHATTER_MS = 170;
+/**
+ * ms the volley waits on his head before the first stalactite flies, by level: it lands with the engine's hit,
+ * {@link KRAMPUS_SHARD_HIT_TICKS} after the shot (owner, 2 Dec 2026), not on today's quick flight alone. The frost-burst
+ * on his head charges meanwhile.
+ */
+export const volleyHoldMs = (level: number): number =>
+  Math.max(0, KRAMPUS_SHARD_HIT_TICKS * MS_PER_TICK - VOLLEY_FLIGHT_MS[levelOf(level)]!);
 const volleyDies = (level: number): number =>
-  (VOLLEY_COUNT[level]! - 1) * VOLLEY_STAGGER[level]! + VOLLEY_FLIGHT_MS[level]! + SHATTER_MS + 20;
+  volleyHoldMs(level) + (VOLLEY_COUNT[level]! - 1) * VOLLEY_STAGGER[level]! + VOLLEY_FLIGHT_MS[level]! + SHATTER_MS + 20;
 
 const levelOf = (level: number): number => Math.min(6, Math.max(4, Math.round(level)));
 
@@ -43,12 +52,12 @@ const levelOf = (level: number): number => Math.min(6, Math.max(4, Math.round(le
 export const shardLastsMs = (level: number): number => volleyDies(levelOf(level));
 
 /**
- * How a volley at `level` is drawn as a flyer shot (`creepFx.ts` `FlyerShotLook`): the flyer's number, tint and bar
- * wait for `lands`, the first stalactite reaching it.
+ * How a volley at `level` is drawn as a flyer shot (`creepFx.ts` `FlyerShotLook`): `lands` is the engine's hit,
+ * {@link KRAMPUS_SHARD_HIT_TICKS} after the shot (owner, 2 Dec 2026), when the flyer's number, tint and bar show.
  */
 export const iceShardLook = (level: number): FlyerShotLook => {
   const l = levelOf(level);
-  return { form: "travel", lands: ticksOf(VOLLEY_FLIGHT_MS[l]!), lasts: ticksOf(volleyDies(l)), placeholder: "frostball" };
+  return { form: "travel", lands: KRAMPUS_SHARD_HIT_TICKS, lasts: ticksOf(volleyDies(l)), placeholder: "frostball" };
 };
 
 /* ── The tuned numbers ─────────────────────────────────────────────────── */
@@ -163,10 +172,13 @@ function line(head: Point, target: Point): { span: number; ang: number; at: (alo
 
 /** Every piece of the volley at `moment`, in draw order. */
 export function shardPieces(moment: ShardMoment): ShardPiece[] {
-  const { look, head, ageMs: t, low = false, seed = 1 } = moment;
+  const { look, head, ageMs: age, low = false, seed = 1 } = moment;
   const level = levelOf(moment.level);
   const paint = new Painter(ATLAS[look]);
-  if (t < 0 || t > volleyDies(level)) return paint.out;
+  if (age < 0 || age > volleyDies(level)) return paint.out;
+  // the stalactites' own clock: the first leaves his head after the hold, so it lands with the engine's hit
+  const hold = volleyHoldMs(level);
+  const t = age - hold;
   const { span, ang, at: along } = line(head, moment.target);
   if (span < 4) return paint.out;
   const k = BY_LEVEL[level]!;
@@ -181,10 +193,11 @@ export function shardPieces(moment: ShardMoment): ShardPiece[] {
   const side = seed % 2 === 0 ? 1 : -1;
 
   // the frost-burst on his head: three frames, held a little longer for a longer volley
+  // (charging through the hold, then as before)
   const muzzleEnd = 150 + (n - 3) * stagger;
   if (t < muzzleEnd + 60) {
-    const frame = 1 + Math.min(2, Math.floor((t / muzzleEnd) * 3));
-    paint.sized(`muzzle${frame}`, head, ang, VOLLEY.muzzle * k * near, smooth(t / 20) * (1 - smooth((t - muzzleEnd) / 60)));
+    const frame = 1 + Math.min(2, Math.floor(((t + hold) / (muzzleEnd + hold)) * 3));
+    paint.sized(`muzzle${frame}`, head, ang, VOLLEY.muzzle * k * near, smooth(age / 20) * (1 - smooth((t - muzzleEnd) / 60)));
   }
   for (let i = 0; i < n; i += 1) {
     const s = i * stagger;

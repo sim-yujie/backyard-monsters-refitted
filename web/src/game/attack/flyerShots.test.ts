@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BattleVisualEvent } from "@/game/combat/rules";
+import { KRAMPUS_SHARD_HIT_TICKS } from "@/game/combat/rules/champions";
 import { FrostBakeFx, KRAMPUS_ABILITY_SET, SHARD_FLIGHT } from "./frostBake/frostBakeFx";
 import {
   FLASH_SHOT_LEAD,
@@ -64,7 +65,8 @@ describe("the flyer shot looks", () => {
     expect(FLYER_SHOT_TICKS).toBe(24);
     expect(FLYER_SHOT_TICKS).toBeGreaterThan(PROJECTILE_TICKS);
     expect(FLYER_SHOT_LOOKS.breathOfFire.lands).toBe(FLYER_SHOT_TICKS);
-    expect(FLYER_SHOT_LOOKS.iceShards.lands).toBe(FLYER_SHOT_TICKS);
+    // Krampus's shard lands as the engine's hit does, 40 ticks after the shot (owner, 2 Dec 2026).
+    expect(FLYER_SHOT_LOOKS.iceShards.lands).toBe(KRAMPUS_SHARD_HIT_TICKS);
     expect(FLYER_SHOT_LOOKS.breathOfFire.placeholder).toBe("fireball");
     expect(FLYER_SHOT_LOOKS.iceShards.placeholder).toBe("frostball");
   });

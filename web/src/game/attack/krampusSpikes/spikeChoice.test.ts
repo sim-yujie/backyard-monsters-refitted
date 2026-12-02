@@ -4,15 +4,15 @@ import { SPIKE_NAMES, SPIKE_OPTIONS, onSpikeOption, resetSpikeOption, setSpikeOp
 describe("the dev pick of Krampus's ice shards look", () => {
   afterEach(() => resetSpikeOption());
 
-  it("offers Today and the four trials, each with a short name", () => {
-    expect(SPIKE_OPTIONS).toEqual(["today", "a", "b", "c", "d"]);
+  it("offers Today and the spikes, each with a short name", () => {
+    expect(SPIKE_OPTIONS).toEqual(["today", "spikes"]);
     for (const option of SPIKE_OPTIONS) expect(SPIKE_NAMES[option].length).toBeLessThanOrEqual(8);
   });
 
   it("reads ?krampusspikes= from an address, any case, ignoring anything else", () => {
-    expect(spikeOptionFrom("?krampusspikes=c")).toBe("c");
+    expect(spikeOptionFrom("?krampusspikes=Spikes")).toBe("spikes");
     expect(spikeOptionFrom("?arena=1&krampusspikes=TODAY")).toBe("today");
-    expect(spikeOptionFrom("?krampusspikes=e")).toBeNull();
+    expect(spikeOptionFrom("?krampusspikes=a")).toBeNull();
     expect(spikeOptionFrom("")).toBeNull();
   });
 
@@ -20,11 +20,11 @@ describe("the dev pick of Krampus's ice shards look", () => {
     expect(spikeOption()).toBe("today");
     const heard = vi.fn();
     const stop = onSpikeOption(heard);
-    setSpikeOption("b");
-    expect(spikeOption()).toBe("b");
-    expect(heard).toHaveBeenCalledWith("b");
+    setSpikeOption("spikes");
+    expect(spikeOption()).toBe("spikes");
+    expect(heard).toHaveBeenCalledWith("spikes");
     stop();
-    setSpikeOption("d");
+    setSpikeOption("today");
     expect(heard).toHaveBeenCalledTimes(1);
   });
 });

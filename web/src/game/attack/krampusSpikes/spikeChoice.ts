@@ -1,25 +1,22 @@
 /**
- * LOCAL TEST GAME ONLY: which look Krampus's Ice Shards wear (owner, 2 Dec 2026 grilling: four "juicy ice
- * spikes" trials, picked between in the dev Champion Arena). "today" is the Glacier Volley every player has; A to D
- * are the trials (`spikesFx.ts`). A production build never reads the address or the store: it always answers
- * "today", so no player sees or downloads a trial.
+ * LOCAL TEST GAME ONLY: which look Krampus's Ice Shards wear (owner, 2 Dec 2026: the "juicy ice spikes", neon's
+ * Blender variant A "ground line", picked in the dev Champion Arena). "today" is the Glacier Volley every player has;
+ * "spikes" is the trial (`spikesFx.ts`, Modern look only). A production build never reads the address or the store:
+ * it always answers "today", so no player sees or downloads the trial.
  *
- * Picked with the dev buttons (`ui/attack/SpikePicker.ts`) or `?krampusspikes=a|b|c|d|today` (films). A pick takes
+ * Picked with the dev buttons (`ui/attack/SpikePicker.ts`) or `?krampusspikes=spikes|today` (films). A pick takes
  * effect on Krampus's next shot, no reload. It lasts for the page only (as the Arena's own picks do), so a reload
  * is back on Today unless the address asks for a trial: a trial never lingers in the dev game's raids unseen.
  */
 
-export type SpikeOption = "today" | "a" | "b" | "c" | "d";
+export type SpikeOption = "today" | "spikes";
 
-export const SPIKE_OPTIONS: readonly SpikeOption[] = ["today", "a", "b", "c", "d"];
+export const SPIKE_OPTIONS: readonly SpikeOption[] = ["today", "spikes"];
 
 /** Each trial's short name, as the picker shows it. */
 export const SPIKE_NAMES: Readonly<Record<SpikeOption, string>> = {
   today: "Today",
-  a: "Skewer",
-  b: "Fang",
-  c: "Lance",
-  d: "Scythe",
+  spikes: "Spikes",
 };
 
 const isOption = (value: string | null | undefined): value is SpikeOption =>

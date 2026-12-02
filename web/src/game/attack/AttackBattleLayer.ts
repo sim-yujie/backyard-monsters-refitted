@@ -3213,8 +3213,11 @@ export class AttackBattleLayer {
    * A champion's shot at a flyer (Flash: Korath's magma `FIREBALL`,
    * `Korath.as:110-115`; Krampus's Ice Shards, B10-11): no lunge, a shot from
    * his head, and the flyer's wound held until it lands, as a bullet's (#77).
-   * The engine dealt it on the swing; {@link swingsFirst} put this swing
-   * ahead of that wound, so the ledger takes it for this shot.
+   * The engine dealt Korath's on the swing; {@link swingsFirst} put this swing
+   * ahead of that wound, so the ledger takes it for this shot. Krampus's shard
+   * is dealt by the engine itself `KRAMPUS_SHARD_HIT_TICKS` later (owner,
+   * 2 Dec 2026): its swing carries no amount, so nothing is held and the
+   * wound shows as it comes.
    */
   private flyerShot(
     event: Extract<BattleVisualEvent, { kind: "hit" }>,

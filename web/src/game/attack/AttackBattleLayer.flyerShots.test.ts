@@ -6,7 +6,9 @@ import { readYard } from "@/game/yard/yardModel";
 import { AttackBattleLayer, MonsterSheetTextures, type BattleYardHost } from "./AttackBattleLayer";
 import { AttackSession } from "./AttackSession";
 import type { AttackTarget } from "./attackTarget";
-import { FLYER_SHOT_TICKS } from "./creepFx";
+import { KRAMPUS_SHARD_HIT_TICKS, krampusShardDamage } from "@/game/combat/rules/champions";
+import { championStat } from "@/game/combat/rules/stats";
+import { FLYER_SHOT_LOOKS, FLYER_SHOT_TICKS } from "./creepFx";
 import { iceShardLook } from "./iceShard/iceShardFx";
 import { MONSTER_SPRITES } from "./monsterSpriteData";
 import { sheetUrl } from "./monsterSprites";
@@ -186,7 +188,9 @@ describe("a champion's shot at a flyer", () => {
       const frost = (layer as unknown as { frostBake: { shard: (...args: unknown[]) => void; failed: boolean } }).frostBake;
       const volley = (layer as unknown as { iceShard: { failed: boolean } }).iceShard;
       Object.defineProperty(volley, "failed", { get: () => art === "failed", set: () => {} });
-      const lands = art === "failed" ? FLYER_SHOT_TICKS : iceShardLook(6).lands;
+      // The engine lands the hit 40 ticks after the shot (owner, 2 Dec 2026); both looks land with it.
+      const lands = art === "failed" ? FLYER_SHOT_LOOKS.iceShards.lands : iceShardLook(6).lands;
+      expect(lands).toBe(KRAMPUS_SHARD_HIT_TICKS);
       const baked = vi.spyOn(frost, "shard");
       play(40, () => swingsAt("G6").length >= 2);
       const swing = swingsAt("G6")[0];
@@ -197,7 +201,10 @@ describe("a champion's shot at a flyer", () => {
       expect(Boolean(plain) || Boolean(neon)).toBe(true);
       if (plain) expect(plain[6]).toBe(lands);
       expect(view(swing!.creepId)?.lungeTick).not.toBe(swing!.tick);
-      const shown = numbers.mock.calls.find((args) => args[1] === `creep:${swing!.creepTargetId}` && Math.round(args[3]) === Math.round(swing!.amount));
+      // The shot itself deals nothing: its shard (2336 at level 6) lands later.
+      expect(swing!.amount).toBe(0);
+      const shard = krampusShardDamage(championStat("G6", "damage", 6));
+      const shown = numbers.mock.calls.find((args) => args[1] === `creep:${swing!.creepTargetId}` && Math.round(args[3]) === shard);
       expect(shown?.[0]).toBeGreaterThanOrEqual(swing!.tick + lands);
       expect(shown?.[0]).toBeLessThan(swing!.tick + lands + 2);
       layer.destroy();
