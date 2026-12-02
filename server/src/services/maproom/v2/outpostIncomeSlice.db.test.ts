@@ -1,4 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { activeLandFeature } from "./landFeature.js";
+import { LockMode, FlushMode } from "@mikro-orm/core";
+import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
+import { World } from "../../../database/models/world.model.js";
+import { catchUpLockedOutpost } from "../../../controllers/yard/yardAction.js";
+import type { User } from "../../../database/models/user.model.js";
+import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
+import { readAchievements } from "../../achievements/state.js";
 import { type EntityManager, MikroORM } from "@mikro-orm/postgresql";
 
 import ormConfig from "../../../mikro-orm.config.js";
@@ -6,7 +14,7 @@ import { Save } from "../../../database/models/save.model.js";
 import { Migration20261211_AddOutpostIncomeData } from "../../../database/migrations/20261211_AddOutpostIncomeData.js";
 import { realShapedOutpost, SAVED_AT, seeded, sliceLikeSql } from "../../../testing/outpostIncome.js";
 import type { BuildingDataMap } from "../../../types/BuildingData.js";
-import { INCOME_DATA_VERSION, outpostIncomes, outpostTimeline } from "./autobank.js";
+import { INCOME_DATA_VERSION, outpostIncomes, outpostTimeline, autobankYard, payAutobank, sliceBuildings } from "./autobank.js";
 
 /**
  * The outpost income slice on a real Postgres (server fix 4, beta 10): the
@@ -25,6 +33,7 @@ const dbName = process.env.OUTPOST_INCOME_TEST_DB;
 
 const OWNER = 994_601;
 const MAIN_BASEID = "99460100";
+const WORLD = "99460100-0000-4000-8000-000000000001";
 
 /** Every column the payout and these tests set; the rest take their defaults. */
 const insertSave = (
@@ -56,7 +65,12 @@ describe.skipIf(!dbName)("the outpost income slice on a real database", () => {
   const sliceOf = async (basesaveid: number) =>
     (await sql<{ incomedata: unknown }>(`SELECT incomedata FROM bym.save WHERE basesaveid = ?`, [basesaveid]))[0]!.incomedata;
   const expected = (buildingdata: unknown) => ({ v: INCOME_DATA_VERSION, b: sliceLikeSql(buildingdata) ?? null });
-  const clear = () => sql(`DELETE FROM bym.save WHERE saveuserid = ?`, [OWNER]);
+  const clear = async () => {
+    await sql(`DELETE FROM bym.notification WHERE userid = ?`, [OWNER]);
+    await sql(`DELETE FROM bym.save WHERE saveuserid = ?`, [OWNER]);
+    await sql(`DELETE FROM bym.world_map_cell WHERE world_id = ?`, [WORLD]);
+    await sql(`DELETE FROM bym.world WHERE uuid = ?`, [WORLD]);
+  };
 
   beforeAll(async () => {
     if (dbName === "bym") throw new Error("OUTPOST_INCOME_TEST_DB must be a throwaway database, not bym");
@@ -195,6 +209,16 @@ describe.skipIf(!dbName)("the outpost income slice on a real database", () => {
       baseids.push(baseid);
       await insertSave(em(), { baseid, type: "outpost", ...outpost });
     }
+    const seedCells = em();
+    const world = new World();
+    world.uuid = WORLD;
+    seedCells.persist(world);
+    for (const [i, baseid] of baseids.entries()) {
+      const cell = new WorldMapCell(world, i, 0, 100);
+      Object.assign(cell, { baseid, uid: OWNER, base_type: 3, map_version: 2 });
+      seedCells.persist(cell);
+    }
+    await seedCells.flush();
     const outposts = baseids.map((baseid, i) => [100 + i, 100, baseid]);
     await insertSave(em(), { baseid: MAIN_BASEID, type: "main", buildingdata: {}, outposts });
     const main = await em().findOneOrFail(Save, { saveuserid: OWNER, type: "main" });
@@ -212,10 +236,15 @@ describe.skipIf(!dbName)("the outpost income slice on a real database", () => {
       const fork = em();
       const recording = new Proxy(fork, {
         get(target, property) {
-          if (property === "find") {
-            return (entity: unknown, where: unknown, options?: { fields?: unknown }) => {
-              if (entity === Save) fields.push(options?.fields);
-              return target.find(entity as never, where as never, options as never);
+          if (property === "createQueryBuilder") {
+            return (entity: typeof Save) => {
+              const qb = target.createQueryBuilder(entity);
+              const select = qb.select.bind(qb);
+              qb.select = ((columns: never) => {
+                if (entity === Save) fields.push(columns);
+                return select(columns);
+              }) as typeof qb.select;
+              return qb;
             };
           }
           const value = Reflect.get(target, property);
@@ -224,13 +253,15 @@ describe.skipIf(!dbName)("the outpost income slice on a real database", () => {
       });
       const answer = await outpostIncomes(recording as EntityManager, main, now);
 
+      expect(fork.getUnitOfWork().getIdentityMap().values()).toHaveLength(0);
       expect(fields).toHaveLength(1);
       expect(fields[0]).not.toContain("buildingdata");
       const rates: typeof answer.rates = {};
       const changes: unknown[] = [];
       for (const row of whole) {
-        // No cells here: every outpost reads as height 100 on open land.
-        const timeline = outpostTimeline(row, 100, 0, now);
+        // The same 80 cells, read without hydrating them in the payout EM.
+        const i = baseids.indexOf(row.baseid);
+        const timeline = outpostTimeline(row, 100, activeLandFeature(WORLD, i, 0, 100), now);
         rates[row.baseid] = timeline.rate;
         changes.push(...timeline.changes);
       }
@@ -239,4 +270,203 @@ describe.skipIf(!dbName)("the outpost income slice on a real database", () => {
       expect(order(answer.changes)).toEqual(order(changes));
     }
   });
+
+  const fixture = async () => {
+    const baseids = ["994601801", "994601802", "994601803"];
+    for (const baseid of baseids) await insertSave(em(), {
+      baseid, type: "outpost", buildingdata: { "1": { id: 1, t: 1, l: 3, X: 0, Y: 0 } }, buildinghealthdata: {},
+    });
+    await insertSave(em(), { baseid: MAIN_BASEID, type: "main", buildingdata: {}, outposts: baseids.map((id, i) => [i, 0, id]) });
+    await sql(`UPDATE bym.save SET resources = '{"r1":0,"r2":0,"r3":0,"r4":0}',
+      buildingresources = ?::jsonb, storedata = '{}', worldid = ?, achievements = ?::jsonb WHERE saveuserid = ?`,
+    [JSON.stringify({ t: SAVED_AT }), WORLD, JSON.stringify({ v: 1, s: {}, c: {}, backfilledAt: 1 }), OWNER]);
+    const fork = em();
+    const world = new World();
+    world.uuid = WORLD;
+    fork.persist(world);
+    for (const [i, baseid] of baseids.entries()) {
+      const cell = new WorldMapCell(world, i, 0, [100, 125, 250][i]);
+      Object.assign(cell, { baseid, uid: OWNER, base_type: 3, map_version: 2 });
+      fork.persist(cell);
+    }
+    await fork.flush();
+    return baseids;
+  };
+
+  // Frozen pre-projection reader: managed slice rows, managed full fallback,
+  // and managed cells. Used as an independent payout/stored-state oracle.
+  const legacy = async (tx: EntityManager, main: Save, now: number) => {
+    const rows = await tx.find(Save, { baseid: { $in: main.outposts.map((p) => String(p[2])) }, saveuserid: OWNER, type: "outpost" },
+      { fields: ["baseid", "mapversion", "incomedata", "buildinghealthdata", "savetime"] });
+    const cells = await tx.find(WorldMapCell, { baseid: { $in: rows.map((r) => r.baseid) }, map_version: 2 });
+    const rates: Record<string, ReturnType<typeof outpostTimeline>["rate"]> = {};
+    const changes: ReturnType<typeof outpostTimeline>["changes"] = [];
+    for (const row of rows) {
+      if (row.mapversion === 3) continue;
+      const buildings = (row as Save).buildingdata === undefined ? sliceBuildings(row.incomedata) : undefined;
+      const income = buildings === undefined
+        ? await tx.findOneOrFail(Save, row.basesaveid, { fields: ["buildingdata", "buildinghealthdata", "savetime"] })
+        : { buildingdata: buildings, buildinghealthdata: row.buildinghealthdata, savetime: row.savetime };
+      const cell = cells.find((c) => c.baseid === row.baseid);
+      const timeline = outpostTimeline(income, cell?.terrainHeight ?? 100,
+        cell ? activeLandFeature(cell.world.uuid, cell.x, cell.y, cell.terrainHeight) : 0, now);
+      rates[row.baseid] = timeline.rate;
+      changes.push(...timeline.changes);
+    }
+    return payAutobank(main, rates, now, [], changes);
+  };
+  // Compare every persisted column except the wall-clock update timestamp.
+  const stored = async (tx = em()): Promise<Record<string, any>[]> => {
+    const rows = await tx.execute<{ state: Record<string, any> }[]>(
+      `SELECT to_jsonb(s) - 'lastupdate_at' AS state FROM bym.save s WHERE saveuserid = ? ORDER BY baseid`, [OWNER]);
+    return rows.map(({ state }) => state);
+  };
+
+  test("valid, missing and invalid slices: payout and all stored state equal the managed reader", async () => {
+    const ids = await fixture();
+    await em().transactional(async (tx) => {
+      await tx.execute(`ALTER TABLE bym.save DISABLE TRIGGER save_sync_incomedata`);
+      await tx.execute(`UPDATE bym.save SET incomedata = NULL WHERE baseid = ?`, [ids[1]]);
+      await tx.execute(`UPDATE bym.save SET incomedata = '{"v":999,"b":{}}' WHERE baseid = ?`, [ids[2]]);
+      await tx.execute(`ALTER TABLE bym.save ENABLE TRIGGER save_sync_incomedata`);
+    });
+    let expected: Record<string, any>[] = [];
+    let report: Awaited<ReturnType<typeof autobankYard>> = null;
+    const rollback = new Error("oracle rollback");
+    await expect(em().transactional(async (tx) => {
+      const main = await tx.findOneOrFail(Save, { baseid: MAIN_BASEID });
+      report = await legacy(tx, main, SAVED_AT + 3600);
+      await tx.flush();
+      expected = await stored(tx);
+      throw rollback;
+    })).rejects.toBe(rollback);
+    await em().transactional(async (tx) => {
+      const main = await tx.findOneOrFail(Save, { baseid: MAIN_BASEID });
+      const size = tx.getUnitOfWork().getIdentityMap().values().length;
+      expect(await autobankYard(tx, main, SAVED_AT + 3600)).toEqual(report);
+      expect(tx.getUnitOfWork().getIdentityMap().values()).toHaveLength(size);
+    });
+    expect(await stored()).toEqual(expected);
+  });
+
+  test("cell projection keeps world coordinates for enabled land features without tracking cells", async () => {
+    const ids = await fixture();
+    const previous = process.env.MR2_LAND_FEATURES;
+    process.env.MR2_LAND_FEATURES = "on";
+    try {
+      const fork = em();
+      const main = await fork.findOneOrFail(Save, { baseid: MAIN_BASEID });
+      const answer = await outpostIncomes(fork, main, SAVED_AT);
+      for (const [i, id] of ids.entries()) {
+        const row = await em().findOneOrFail(Save, { baseid: id });
+        const height = [100, 125, 250][i]!;
+        expect(answer.rates[id]).toEqual(outpostTimeline(row, height, activeLandFeature(WORLD, i, 0, height), SAVED_AT).rate);
+      }
+      expect(fork.getUnitOfWork().getIdentityMap().values()).toEqual([main]);
+    } finally {
+      if (previous === undefined) delete process.env.MR2_LAND_FEATURES;
+      else process.env.MR2_LAND_FEATURES = previous;
+    }
+  });
+
+  test("pending full/partial managed overrides and cells stay tracked; a later attack-target write persists", async () => {
+    const ids = await fixture();
+    await em().transactional(async (tx) => {
+      tx.setFlushMode(FlushMode.COMMIT);
+      const main = await tx.findOneOrFail(Save, { baseid: MAIN_BASEID });
+      const target = await tx.findOneOrFail(Save, { baseid: ids[0] });
+      target.buildingdata!["1"]!.l = 8;
+      const partial = await tx.findOneOrFail(Save, { baseid: ids[1] }, { fields: ["buildinghealthdata"] });
+      (partial as Save).buildinghealthdata = { "1": 0 };
+      const cell = await tx.findOneOrFail(WorldMapCell, { baseid: ids[0] });
+      cell.terrainHeight = 250;
+      const before = tx.getUnitOfWork().getIdentityMap().values();
+      const result = await outpostIncomes(tx, main, SAVED_AT);
+      expect(result.rates[ids[0]!]).toEqual(outpostTimeline(target, 250, activeLandFeature(WORLD, 0, 0, 250), SAVED_AT).rate);
+      expect(result.rates[ids[1]!]!.r1).toBe(0);
+      expect(tx.getUnitOfWork().getIdentityMap().values()).toEqual(before);
+      expect(await tx.findOneOrFail(Save, { baseid: ids[0] })).toBe(target);
+      target.attackid = 12345;
+      const later = await tx.findOneOrFail(Save, { baseid: ids[2] });
+      later.attackid = 67890;
+    });
+    const rows = await stored();
+    expect(rows.find((r) => r.baseid === ids[0])!.attackid).toBe(12345);
+    expect(rows.find((r) => r.baseid === ids[0])!.buildingdata["1"].l).toBe(8);
+    expect(rows.find((r) => r.baseid === ids[2])!.attackid).toBe(67890);
+  });
+
+  test("AUTO flushes queued deletes before projection; rollback leaves payout and targets unchanged", async () => {
+    const ids = await fixture();
+    const before = await stored();
+    const rollback = new Error("rollback");
+    await expect(em().transactional(async (tx) => {
+      const main = await tx.findOneOrFail(Save, { baseid: MAIN_BASEID });
+      const target = await tx.findOneOrFail(Save, { baseid: ids[0] });
+      tx.remove(target);
+      const answer = await outpostIncomes(tx, main, SAVED_AT + 60);
+      expect(answer.rates[ids[0]!]).toBeUndefined();
+      await autobankYard(tx, main, SAVED_AT + 3600);
+      await tx.flush();
+      throw rollback;
+    })).rejects.toBe(rollback);
+    expect(await stored()).toEqual(before);
+  });
+
+  test("concurrent owner actions serialize on the main lock and pay once", async () => {
+    await fixture();
+    let release!: () => void;
+    let locked!: () => void;
+    const held = new Promise<void>((r) => { locked = r; });
+    const gate = new Promise<void>((r) => { release = r; });
+    const run = (first: boolean) => em().transactional(async (tx) => {
+      const main = await tx.findOneOrFail(Save, { baseid: MAIN_BASEID }, { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true });
+      if (first) { locked(); await gate; }
+      return autobankYard(tx, main, SAVED_AT + 60);
+    });
+    const first = run(true);
+    await held;
+    const second = run(false);
+    release();
+    const reports = await Promise.all([first, second]);
+    expect(reports[0]!.paid.r1).toBeGreaterThan(0);
+    expect(reports[1]!.paid.r1).toBe(0);
+    expect((await stored()).find((r) => r.baseid === MAIN_BASEID)!.resources.r1).toBe(reports[0]!.paid.r1);
+  });
+
+  test("plain inputs see transaction-local writes, including a new untracked outpost", async () => {
+    await fixture();
+    const rollback = new Error("rollback new outpost");
+    await expect(em().transactional(async (tx) => {
+      const main = await tx.findOneOrFail(Save, { baseid: MAIN_BASEID });
+      const baseid = "994601899";
+      await insertSave(tx, { baseid, type: "outpost", buildingdata: { "1": { id: 1, t: 2, l: 5, X: 0, Y: 0 } } });
+      main.outposts.push([9, 9, baseid]);
+      const size = tx.getUnitOfWork().getIdentityMap().values().length;
+      const answer = await outpostIncomes(tx, main, SAVED_AT);
+      expect(answer.rates[baseid]!.r2).toBeGreaterThan(0);
+      expect(tx.getUnitOfWork().getIdentityMap().values()).toHaveLength(size);
+      throw rollback;
+    })).rejects.toBe(rollback);
+    expect(await em().findOne(Save, { baseid: "994601899" })).toBeNull();
+  });
+
+  test("own outpost catch-up persists its completion and the main achievement", async () => {
+    const ids = await fixture();
+    const now = getCurrentDateTime();
+    await sql(`UPDATE bym.save SET savetime = ?, buildingdata = ?::jsonb WHERE baseid = ?`,
+      [now - 100, JSON.stringify({ "1": { id: 1, t: 17, l: 1, X: 0, Y: 0, cB: 10 } }), ids[0]]);
+    const fork = em();
+    const main = await fork.findOneOrFail(Save, { baseid: MAIN_BASEID });
+    const target = await fork.findOneOrFail(Save, { baseid: ids[0] });
+    const answer = await catchUpLockedOutpost(fork, { userid: OWNER, save: main } as User, target);
+    expect(answer.completed.length).toBeGreaterThan(0);
+    const fresh = em();
+    const saved = await fresh.findOneOrFail(Save, { baseid: ids[0] });
+    expect(saved.buildingdata!["1"]!.cB ?? 0).toBe(0);
+    expect(saved.savetime).toBeGreaterThanOrEqual(now);
+    const owner = await fresh.findOneOrFail(Save, { baseid: MAIN_BASEID });
+    expect(readAchievements(owner).s.blocksbuilt).toBeGreaterThan(0);
+  });
+
 });

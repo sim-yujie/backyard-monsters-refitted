@@ -1,3 +1,4 @@
+import { incomeProjectionStandIn } from "../../testing/incomeProjection.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import type { Server } from "node:http";
 import Koa from "koa";
@@ -84,6 +85,7 @@ const em = {
     const read = new Map<number, Row>();
 
     const fork = {
+      ...incomeProjectionStandIn((entity, where): Promise<Row[]> => fork.find(entity, where), (_entity, id) => read.get(id)),
       async findOne(_entity: unknown, where: Row, options?: { lockMode?: LockMode }) {
         const found = [...db.rows.values()].find((row) => matches(row, where));
         if (!found) return null;
