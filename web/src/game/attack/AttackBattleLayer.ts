@@ -167,6 +167,7 @@ import {
   felledOffset,
   juiceLevel,
   nextSwingGap,
+  reduceEffects,
   screenShakeOn,
   slowMoSeconds,
   squashScale,
@@ -787,7 +788,7 @@ export interface AttackBattleLayerOptions {
   readonly abilitySheet?: (url: string) => Promise<Texture>;
   /**
    * The Lab abilities' painted effects (`labFx/labFx.ts`): a take, or null
-   * for today's look; the address's `?labfx=` when left out.
+   * for today's look; when left out, the address's `?labfx=` (take B without it).
    */
   readonly labFx?: LabFxTakeId | null;
   /** Their sheets; a test hands in its own. */
@@ -1133,7 +1134,7 @@ export class AttackBattleLayer {
   private frostBake: FrostBakeFx | null = null;
   /** Korath's painted Breath of Fire, the Cinder-Wedge jet (`breath/breathJet.ts`). */
   private breathJet: BreathJetFx | null = null;
-  /** Fink's and Bandito's painted Lab effects behind `?labfx=` (pilot); null draws the rings. */
+  /** The Lab abilities' painted effects (take B unless `?labfx=` says otherwise); null (`?labfx=off`) draws the rings. */
   private readonly labFx: LabFx | null;
   private readonly yardBuildings: readonly YardBuilding[];
   /** Krampus's painted Ice Shards, the Glacier Volley (`iceShard/iceShardFx.ts`); today's shard until its atlas is in. */
@@ -1210,11 +1211,16 @@ export class AttackBattleLayer {
     );
     this.planPlayer = new PlanPlayer(CHEST_POUND_SET, this.planBits, this.classic);
     this.yardBuildings = options.yard.buildings;
-    const labTake = options.labFx !== undefined ? options.labFx : labFxTake();
+    // Take B for every player (beta 10), or the address's `?labfx=`. The
+    // battle screen's own tests pin today's look unless they ask for a take,
+    // as `juiceLevel` pins theirs.
+    const labTake = options.labFx !== undefined ? options.labFx : import.meta.env.MODE === "test" ? null : labFxTake();
     this.labFx = labTake
       ? new LabFx(labTake, {
           classic: this.classic,
-          low: this.effectsLow || this.juice === "reduced",
+          // Fewer pieces on low effects or "Reduce effects", in either look:
+          // Classic draws no juice (`juice` is off there), but these are new to it too.
+          low: this.effectsLow || this.juice === "reduced" || reduceEffects(),
           // The soft hit flash is juice: the Modern look with full effects only.
           flashes: this.juice === "full",
           air: this.abilityAir,

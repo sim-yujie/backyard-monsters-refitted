@@ -11,6 +11,7 @@ import { sheetUrl } from "./monsterSprites";
 import { FLASH_UNIT_GAP_MS, type LabFxTakeId } from "./labFx/kit";
 import { LAB_FX_ABILITIES } from "./labFx/abilities";
 import { LOW_ABILITY_BITS, MAX_ABILITY_BITS } from "./abilityBits";
+import { REDUCE_EFFECTS_KEY, type JuiceLevel } from "./juice";
 import { BANDITO_B, whirlPieces } from "./labFx/abilities/C7";
 
 /**
@@ -93,7 +94,13 @@ interface Scene {
 const setUp = (
   scene: Scene,
   labFx: LabFxTakeId | null,
-  more: { classic?: boolean; low?: boolean; sheet?: (url: string) => Promise<Texture>; depth?: Container } = {},
+  more: {
+    classic?: boolean;
+    low?: boolean;
+    juice?: JuiceLevel;
+    sheet?: (url: string) => Promise<Texture>;
+    depth?: Container;
+  } = {},
 ) => {
   const session = new AttackSession({ target: targetOf(scene.monsters, scene.ranks), seed: 1 });
   const response = {
@@ -114,7 +121,7 @@ const setUp = (
     reducedMotion: false,
     textures: new MonsterSheetTextures(blankSheet),
     now: () => wall,
-    juice: "full",
+    juice: more.juice ?? "full",
     classic: more.classic ?? false,
     effectsQuality: more.low ? "low" : "full",
     labFx,
@@ -292,6 +299,26 @@ describe("the Lab effects pilot over a real battle (?labfx=)", () => {
       expect(setup.layer.labEffects!.drawn.length).toBeGreaterThan(30);
       expect(most).toBeGreaterThan(0);
       expect(most).toBeLessThan(low ? 70 : 160);
+    }
+  });
+
+  it('"Reduce effects" and low effects draw the low set in either look (Classic draws no juice, so it reads the switch itself)', () => {
+    const lowOf = (classic: boolean, reduce: boolean, low: boolean): boolean => {
+      if (reduce) {
+        vi.stubGlobal("window", { localStorage: { getItem: (key: string) => (key === REDUCE_EFFECTS_KEY ? "1" : null) } });
+      }
+      try {
+        const setup = setUp(finkScene(3), "b", { classic, low, juice: reduce ? "reduced" : "full" });
+        return setup.layer.labEffects!["options"].low;
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    };
+    for (const classic of [false, true]) {
+      const look = classic ? "Classic" : "Modern";
+      expect(lowOf(classic, false, false), look).toBe(false);
+      expect(lowOf(classic, true, false), look).toBe(true);
+      expect(lowOf(classic, false, true), look).toBe(true);
     }
   });
 

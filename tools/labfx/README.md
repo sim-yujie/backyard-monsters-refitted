@@ -66,7 +66,7 @@ tools/labfx/film.sh new-fang-r3 C8 3 --labfx b --look classic --zoom 100 --count
 
 | Flag | Default | What it does |
 |---|---|---|
-| `--labfx off\|b` | off | `off` is today's look; `b` is take B (`?labfx=b`). `a` and `c` are the pilot's other takes, Fink and Bandito only. |
+| `--labfx off\|b\|none` | off | `off` is today's look (`?labfx=off`); `b` is take B (`?labfx=b`); `none` sends no `?labfx=` at all, so it films what every player sees (take B from beta 10). `a` and `c` are the pilot's other takes, Fink and Bandito only. |
 | `--look modern\|classic` | modern | which look the game uses |
 | `--zoom 100\|200` | 200 | in-game zoom |
 | `--quality full\|low` | full | effects quality |
