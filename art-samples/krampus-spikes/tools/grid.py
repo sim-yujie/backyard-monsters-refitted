@@ -18,7 +18,7 @@ def opt(name, default):
 out = sys.argv[1]
 tiles = [a for a in sys.argv[2:] if ':' in a and not a.startswith('--')]
 shot_n, secs = int(opt('--shot', '2')), float(opt('--secs', '4'))
-bw, bh = (int(v) for v in opt('--box', '420,300').split(','))
+bw, bh = (int(v) for v in opt('--box', '480,380').split(','))
 inputs, parts = [], []
 for i, tile in enumerate(tiles):
     name, text = tile.split(':', 1)
@@ -26,7 +26,7 @@ for i, tile in enumerate(tiles):
     shots = [s for s in meta['shots'] if s[1] == 'iceShards']
     s = shots[min(shot_n, len(shots) - 1)]
     k, f = s[5], s[6]
-    cx, cy = (k[0] + f[0]) / 2, (k[1] + f[1]) / 2 + 15
+    cx, cy = (k[0] + f[0]) / 2, (k[1] + f[1]) / 2 + 40
     x, y = max(0, int(cx - bw / 2)), max(0, int(cy - bh / 2))
     t0 = s[0] / 1000 - 0.3
     inputs += ['-ss', f'{t0:.3f}', '-t', f'{secs}', '-i', f'{DIR}/{name}.webm']

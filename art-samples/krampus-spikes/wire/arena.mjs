@@ -18,14 +18,14 @@ const { values: arg } = parseArgs({
     stills: { type: "string", default: "0" }, every: { type: "string", default: "100" }, level: { type: "string", default: "6" },
     defender: { type: "string", default: "Fomor" }, attacker: { type: "string", default: "Krampus" }, low: { type: "string", default: "0" }, drop: { type: "string", default: "450,470" },
     extra: { type: "string", default: "" }, centre: { type: "string", default: "" }, port: { type: "string", default: "5371" },
-    phone: { type: "string", default: "0" }, full: { type: "string", default: "0" }, picker: { type: "string", default: "" },
+    phone: { type: "string", default: "0" }, vw: { type: "string", default: "1280" }, vh: { type: "string", default: "720" }, full: { type: "string", default: "0" }, picker: { type: "string", default: "" },
   },
 });
 if (!arg.out) throw new Error("--out is needed");
 const dir = process.env.KS_OUT ?? `${WT}/.scratch/krampus-spikes`;
 mkdirSync(dir, { recursive: true });
 const phone = arg.phone === "1";
-const W = phone ? 390 : 1280, H = phone ? 844 : 720;
+const W = phone ? 390 : Number(arg.vw), H = phone ? 844 : Number(arg.vh);
 const browser = await chromium.launch({ args: ["--mute-audio"] });
 const context = await browser.newContext({
   viewport: { width: W, height: H }, deviceScaleFactor: 1, ...(phone ? { isMobile: true, hasTouch: true } : {}),
