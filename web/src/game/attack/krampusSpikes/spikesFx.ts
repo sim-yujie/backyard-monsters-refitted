@@ -54,6 +54,10 @@ export interface Design {
   /** A fanned spike's tilt off the line, radians, by level, and its size against the spike it flanks. */
   readonly fanTilt: ByLevel;
   readonly fanScale: number;
+  /** px a fanned spike stands off the line (before its own size is added). */
+  readonly fanGap: number;
+  /** Ground: the line's spikes drawn this much wider than painted. */
+  readonly girth: number;
   /** Ground: ms the cluster takes to shoot up to the flyer, ending as the hit lands. */
   readonly rise: number;
   /**
@@ -63,6 +67,10 @@ export interface Design {
   readonly cluster: ByLevel;
   /** Ground: the cluster's height against the flyer's height over its ground point. */
   readonly reach: number;
+  /** Ground: the cluster stands BEHIND the flyer (a cradle framing it) rather than in front (a skewer through it). */
+  readonly behind: boolean;
+  /** Air: ms before the hit the cluster starts to open, and the flash flares. */
+  readonly lead: number;
   /** Air: the cluster's turn, radians a second (the Scythe's vortex). */
   readonly spin: number;
   /** ms after the hit the shatter starts, and its length. */
@@ -91,18 +99,25 @@ export const DESIGNS: Readonly<Record<SpikeDesign, Design>> = {
     last: 34,
     lineStart: 40,
     pop: 45,
-    fanTilt: { 4: 0.38, 5: 0.38, 6: 0.38 },
-    fanScale: 0.6,
+    fanTilt: { 4: 0.42, 5: 0.42, 6: 0.42 },
+    // neon r2: the trail's spikes 1.3 times wider, ~24 px flanks standing well off it
+    fanScale: 0.75,
+    fanGap: 10,
+    girth: 1.3,
     rise: 55,
-    cluster: { 4: 110, 5: 125, 6: 140 },
-    reach: 1.3,
+    // neon r2: the spire trimmed to 125 px at level 6
+    cluster: { 4: 105, 5: 115, 6: 125 },
+    reach: 1.2,
+    behind: false,
+    lead: 0,
     spin: 0,
     shatterAt: 190,
     shatterMs: 150,
     meltAt: 40,
     meltMs: 200,
     tail: 450,
-    charge: 28,
+    // neon r2: a bigger charge on his horns (32-40 px)
+    charge: 38,
     crack: 90,
     flash: 56,
     mist: 52,
@@ -119,11 +134,16 @@ export const DESIGNS: Readonly<Record<SpikeDesign, Design>> = {
     pop: 55,
     fanTilt: { 4: 0.3, 5: 0.3, 6: 0.3 },
     fanScale: 0.65,
+    fanGap: 8,
+    girth: 1,
     rise: 65,
-    cluster: { 4: 115, 5: 128, 6: 140 },
-    reach: 1.25,
+    // neon r2: the jaws 15% smaller, BEHIND Fomor (a cradle framing him), the peak held ~150 ms
+    cluster: { 4: 98, 5: 109, 6: 120 },
+    reach: 1.1,
+    behind: true,
+    lead: 0,
     spin: 0,
-    shatterAt: 210,
+    shatterAt: 110,
     shatterMs: 170,
     meltAt: 60,
     meltMs: 220,
@@ -143,18 +163,24 @@ export const DESIGNS: Readonly<Record<SpikeDesign, Design>> = {
     last: 46,
     lineStart: 35,
     pop: 50,
-    fanTilt: { 4: 0.42, 5: 0.42, 6: 0.42 },
+    // neon r2: the upper fan spread wider
+    fanTilt: { 4: 0.55, 5: 0.55, 6: 0.55 },
     fanScale: 0.62,
+    fanGap: 9,
+    girth: 1,
     rise: 0,
     cluster: { 4: 76, 5: 92, 6: 108 },
     reach: 0,
+    behind: false,
+    // neon r2: the nova and its flash 50 ms earlier, full as the hit lands
+    lead: 75,
     spin: 0,
     shatterAt: 180,
     shatterMs: 150,
     meltAt: 50,
     meltMs: 200,
     tail: 450,
-    charge: 32,
+    charge: 36,
     crack: 92,
     flash: 64,
     mist: 54,
@@ -172,9 +198,14 @@ export const DESIGNS: Readonly<Record<SpikeDesign, Design>> = {
     // neon: the fan opens 22, 30, 38 degrees by level
     fanTilt: { 4: 0.38, 5: 0.52, 6: 0.66 },
     fanScale: 0.62,
+    fanGap: 4,
+    girth: 1,
     rise: 0,
-    cluster: { 4: 80, 5: 96, 6: 112 },
+    // neon r2: the vortex 10% smaller, so Fomor reads through it
+    cluster: { 4: 72, 5: 86, 6: 100 },
     reach: 0,
+    behind: false,
+    lead: 25,
     spin: 3,
     shatterAt: 190,
     shatterMs: 160,
@@ -232,8 +263,8 @@ export interface SpikePiece {
   /** A `depth` piece: the ground point it sorts by among the buildings and creeps. */
   readonly groundX?: number;
   readonly groundY?: number;
-  /** A `depth` piece drawn just in front of the flyer (the cluster that skewers it). */
-  readonly overFlyer?: boolean;
+  /** A `depth` piece sorted against the flyer: just in front of it (1, a skewer) or just behind it (-1, a cradle). */
+  readonly byFlyer?: 1 | -1;
   /** Added light (Modern only). */
   readonly add?: boolean;
 }
@@ -295,7 +326,7 @@ class Painter {
     sx: number,
     sy: number,
     alpha: number,
-    extra: { ground?: Point; over?: boolean; add?: boolean } = {},
+    extra: { ground?: Point; flyer?: 1 | -1; add?: boolean } = {},
   ): void {
     const pv = this.atlas.pivots[cell];
     if (!pv || alpha <= 0.003 || sx === 0 || sy === 0) return;
@@ -311,7 +342,7 @@ class Painter {
       pivotX: pv[0]!,
       pivotY: pv[1]!,
       ...(extra.ground ? { groundX: extra.ground.x, groundY: extra.ground.y } : {}),
-      ...(extra.over ? { overFlyer: true } : {}),
+      ...(extra.flyer ? { byFlyer: extra.flyer } : {}),
       ...(extra.add && this.modern ? { add: true } : {}),
     });
   }
@@ -336,12 +367,12 @@ export function spikePieces(moment: SpikeMoment): SpikePiece[] {
 
   // 1. Charge: a frost flare on his horns, two frames.
   {
-    const a1 = win(t, 0, 55);
+    const a1 = win(t, 0, 60);
     if (a1 >= 0 && a1 < 1) {
-      const s = (d.charge * 0.6 * k * (0.6 + 0.6 * smooth(a1 * 2))) / paint.w("charge1");
+      const s = (d.charge * 0.75 * k * (0.6 + 0.6 * smooth(a1 * 2))) / paint.w("charge1");
       paint.put("charge1", "air", moment.head, t * 0.004, s, s, smooth(a1 * 4) * (1 - smooth((a1 - 0.7) / 0.3)), { add: true });
     }
-    const a2 = win(t, 40, 90);
+    const a2 = win(t, 40, 105);
     if (a2 >= 0 && a2 < 1) {
       const s = (d.charge * k * (0.7 + 0.45 * smooth(a2 * 1.5))) / paint.w("charge2");
       paint.put("charge2", "air", moment.head, -t * 0.003, s, s, smooth(a2 * 5) * (1 - smooth((a2 - 0.55) / 0.45)), { add: true });
@@ -386,15 +417,15 @@ export function spikePieces(moment: SpikeMoment): SpikePiece[] {
         const cell = spikeCell(i);
         const s = tall / paint.h(cell);
         const mirror = noise(seed * 17 + i) < 0.5 ? -1 : 1;
-        paint.put(cell, "depth", spot, 0, s * mirror * (0.5 + 0.5 * grow), s * grow * (1 - 0.8 * m), 1 - m, { ground: spot });
+        paint.put(cell, "depth", spot, 0, s * d.girth * mirror * (0.5 + 0.5 * grow), s * grow * (1 - 0.8 * m), 1 - m, { ground: spot });
         if (i >= n - fans) {
           for (const side of [-1, 1]) {
-            const off = (6 + tall * 0.28) * side;
+            const off = (d.fanGap + tall * 0.4) * side;
             const q = { x: spot.x + px * off, y: spot.y + py * off };
             const g = backOut(win(t, born + 15, d.pop));
             const fs = (tall * d.fanScale) / paint.h(cell);
             const lean = (q.x >= spot.x ? 1 : -1) * tilt;
-            paint.put(cell, "depth", q, lean, fs * side * (0.5 + 0.5 * g), fs * g * (1 - 0.8 * m), 1 - m, { ground: q });
+            paint.put(cell, "depth", q, lean, fs * d.girth * side * (0.5 + 0.5 * g), fs * g * (1 - 0.8 * m), 1 - m, { ground: q });
           }
         }
       }
@@ -409,12 +440,12 @@ export function spikePieces(moment: SpikeMoment): SpikePiece[] {
     if (r >= 0 && shatter < 0) {
       const frame = r < 0.34 ? 1 : r < 0.67 ? 2 : 3;
       const squash = frame === 3 ? 1 + 0.06 * (1 - smooth(win(t, C, 80))) : 1;
-      paint.put(`cluster${frame}`, "depth", moment.ground, 0, s * flip / squash, s * squash, 1, { ground: moment.ground, over: true });
+      paint.put(`cluster${frame}`, "depth", moment.ground, 0, (s * flip) / squash, s * squash, 1, { ground: moment.ground, flyer: d.behind ? -1 : 1 });
     } else if (shatter >= 0 && shatter < 1) {
       const frame = 1 + Math.min(2, Math.floor(shatter * 3));
       paint.put(`shatter${frame}`, "depth", moment.ground, 0, s * flip, s, frame < 3 ? 1 : 1 - smooth((shatter - 0.67) / 0.33), {
         ground: moment.ground,
-        over: true,
+        flyer: d.behind ? -1 : 1,
       });
     }
   } else {
@@ -450,7 +481,7 @@ export function spikePieces(moment: SpikeMoment): SpikePiece[] {
           for (const side of [-1, 1]) {
             const g = backOut(win(t, born + 20, d.pop));
             const fs = (len * d.fanScale) / paint.w(cell);
-            const q = { x: base.x - uy * side * 4 * k, y: base.y + ux * side * 4 * k };
+            const q = { x: base.x - uy * side * d.fanGap * k, y: base.y + ux * side * d.fanGap * k };
             // the lower one mirrored, so a curved blade curves away from the line
             paint.put(cell, "air", q, ang + side * tilt, fs * g * (1 - 0.85 * m), fs * (0.6 + 0.4 * g) * (side > 0 ? -1 : 1), 1 - 0.9 * m);
           }
@@ -462,8 +493,9 @@ export function spikePieces(moment: SpikeMoment): SpikePiece[] {
     const s = width / paint.w("cluster3");
     const spin = d.spin * Math.max(0, t - C) * 0.001 + (noise(seed * 5) - 0.5) * 0.6;
     const shatter = win(t, C + d.shatterAt, d.shatterMs);
-    if (t >= C - 25 && shatter < 0) {
-      const frame = t < C + 10 ? 1 : t < C + 45 ? 2 : 3;
+    const open = C - d.lead;
+    if (t >= open && shatter < 0) {
+      const frame = t < open + 30 ? 1 : t < open + 60 ? 2 : 3;
       paint.put(`cluster${frame}`, "air", moment.target, spin, s * flip, s, 1);
     } else if (shatter >= 0 && shatter < 1) {
       const frame = 1 + Math.min(2, Math.floor(shatter * 3));
@@ -487,7 +519,7 @@ export function spikePieces(moment: SpikeMoment): SpikePiece[] {
 
   // The flash on the flyer as the spikes reach it.
   {
-    const f = win(t, C - 15, 150);
+    const f = win(t, C - Math.max(15, d.lead - 10), 150);
     if (f >= 0 && f < 1) {
       const s = ((d.flash * k) / paint.w("flash")) * (0.6 + 0.55 * smooth(f * 2.5));
       paint.put("flash", "air", moment.target, (noise(seed * 9) - 0.5) * 0.5, s, s, smooth(f * 7) * (1 - smooth((f - 0.35) / 0.65)), { add: true });
@@ -515,13 +547,13 @@ export function spikePieces(moment: SpikeMoment): SpikePiece[] {
       const at = d.kind === "ground" ? moment.ground : moment.target;
       const q = { x: at.x + side * (10 + 16 * smooth(m)), y: at.y - (d.kind === "ground" ? 4 + 8 * m : -6 + 6 * m) };
       const s = ((d.mist * k) / paint.w("mist")) * (0.65 + 0.5 * smooth(m));
-      const a = (look === "modern" ? 0.7 : 0.6) * smooth(m * 8) * (1 - smooth((m - 0.45) / 0.55));
+      const a = (look === "modern" ? 0.75 : 0.65) * smooth(m * 8) * (1 - smooth((m - 0.72) / 0.28));
       paint.put("mist", d.kind === "ground" ? "depth" : "air", q, 0, s * side, s, a, d.kind === "ground" ? { ground: q } : {});
     }
     const sn = win(t, C + 90, end - C - 90);
     if (sn >= 0 && sn < 1) {
       const s = (d.sparkle * k) / paint.w("sparkle");
-      paint.put("sparkle", "air", { x: moment.target.x, y: moment.target.y + 18 * sn }, 0, s * flip, s, smooth(sn * 6) * (1 - smooth((sn - 0.55) / 0.45)), {
+      paint.put("sparkle", "air", { x: moment.target.x, y: moment.target.y + 18 * sn }, 0, s * flip, s, smooth(sn * 6) * (1 - smooth((sn - 0.75) / 0.25)), {
         add: true,
       });
     }
@@ -542,8 +574,8 @@ export interface SpikesHost {
   target(id: number): Point | null;
   /** The depth key of a ground point. */
   zAt(x: number, y: number): number;
-  /** The depth key just in front of a creep's body, or null. */
-  zOver(id: number): number | null;
+  /** The depth key of a creep's body, or null once it is gone. */
+  zFlyer(id: number): number | null;
   /** Whether a Krampus who throws shards is in the fight: only then is a sheet loaded. */
   wanted(): boolean;
   readonly classic: boolean;
@@ -742,8 +774,8 @@ export class KrampusSpikesFx {
     sprite.alpha = p.alpha;
     sprite.blendMode = p.add && !this.host.classic ? "add" : "normal";
     if (p.layer === "depth") {
-      const over = p.overFlyer ? this.host.zOver(shot.target) : null;
-      const z = over ?? this.host.zAt(p.groundX ?? p.x, p.groundY ?? p.y);
+      const body = p.byFlyer ? this.host.zFlyer(shot.target) : null;
+      const z = body !== null ? body + p.byFlyer! * 0.5 : this.host.zAt(p.groundX ?? p.x, p.groundY ?? p.y);
       if (sprite.zIndex !== z) sprite.zIndex = z;
     }
     sprite.visible = true;

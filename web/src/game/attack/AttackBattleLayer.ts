@@ -1421,10 +1421,7 @@ export class AttackBattleLayer {
             return view ? { x: view.lastX, y: view.lastY - aimLift(view.snapshot ?? undefined) } : null;
           },
           zAt: (x, y) => creepZIndex(x, y, 0),
-          zOver: (id) => {
-            const body = this.views.get(id)?.body;
-            return body ? body.zIndex + 0.5 : null;
-          },
+          zFlyer: (id) => this.views.get(id)?.body.zIndex ?? null,
           wanted: () => this.bakeKrampus().some((one) => one.level >= KRAMPUS_ICE_SHARDS_LEVEL),
           classic: this.classic,
           low,

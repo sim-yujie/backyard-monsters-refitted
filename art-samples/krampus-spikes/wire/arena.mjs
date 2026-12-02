@@ -16,9 +16,9 @@ const { values: arg } = parseArgs({
     out: { type: "string" }, spikes: { type: "string", default: "today" }, look: { type: "string", default: "modern" },
     zoom: { type: "string", default: "100" }, secs: { type: "string", default: "14" }, video: { type: "string", default: "1" },
     stills: { type: "string", default: "0" }, every: { type: "string", default: "100" }, level: { type: "string", default: "6" },
-    defender: { type: "string", default: "Fomor" }, low: { type: "string", default: "0" }, drop: { type: "string", default: "450,470" },
+    defender: { type: "string", default: "Fomor" }, attacker: { type: "string", default: "Krampus" }, low: { type: "string", default: "0" }, drop: { type: "string", default: "450,470" },
     extra: { type: "string", default: "" }, centre: { type: "string", default: "" }, port: { type: "string", default: "5371" },
-    phone: { type: "string", default: "0" }, picker: { type: "string", default: "" },
+    phone: { type: "string", default: "0" }, full: { type: "string", default: "0" }, picker: { type: "string", default: "" },
   },
 });
 if (!arg.out) throw new Error("--out is needed");
@@ -57,9 +57,11 @@ try {
   await page.waitForTimeout(1200);
   await page.getByRole("tab", { name: "Arena" }).click();
   await page.waitForTimeout(600);
-  await page.locator(".arena-side--attacker .arena-chip", { hasText: "Krampus" }).click();
+  await page.locator(".arena-side--attacker .arena-chip", { hasText: arg.attacker }).click();
   await page.locator(".arena-side--attacker [aria-label='Attacker: level'] button", { hasText: arg.level }).click().catch(() => {});
+  await page.locator(".arena-side--defender [aria-label='Defender: level'] button", { hasText: "6" }).click().catch(() => {});
   await page.locator(".arena-side--defender .arena-chip", { hasText: arg.defender }).click();
+  if (arg.full === "1") await page.locator(".arena__empty-box").uncheck().catch(() => {});
   if (arg.picker) { await shot(`${arg.out}-arena-tab.png`); }
   await page.getByRole("button", { name: "Start fight" }).click();
   await page.waitForFunction(() => window.__attackBattle && window.__attackBattle.layer, null, { timeout: 60000 });
@@ -79,9 +81,11 @@ try {
   }, want);
   await page.waitForTimeout(500);
   // Drop him: the dev hook (pulled onto the grid) at the drop spot's world point under the screen point.
+  if (process.env.KS_PEEK) await shot(`${arg.out}-peek.png`);
   const [dx, dy] = arg.drop.split(",").map(Number);
   result.flungAt = Date.now() - pageStart;
-  await page.mouse.click(dx, dy);
+  if (process.env.KS_HOOKDROP) await page.evaluate((l) => window.__attackBattle.fling({}, { champion: { t: 6, l } }), Number(arg.level));
+  else await page.mouse.click(dx, dy);
   await page.locator(".notice__close, [aria-label='Dismiss'], [aria-label='Close notice']").first().click({ timeout: 1500 }).catch(() => {});
   if (arg.extra) {
     await page.waitForTimeout(Number(process.env.KS_EXTRA_DELAY ?? 1200));
@@ -105,7 +109,7 @@ try {
       clearTimeout(off);
       off = setTimeout(() => { mark.style.background = "#000"; }, 200);
       const s = L.krampusSpikes;
-      window.__ksShots.push([Date.now() - pageStart, cue.kind, cue.level, s ? s.option : null, s ? s.live : null, at(cue.casterId), at(cue.targetId)]);
+      window.__ksShots.push([Date.now() - pageStart, cue.kind, cue.level, s ? s.option : null, s ? s.live : null, at(cue.casterId), at(cue.targetId), cue.targetId]);
       return r;
     };
   }, pageStart).catch(() => {});

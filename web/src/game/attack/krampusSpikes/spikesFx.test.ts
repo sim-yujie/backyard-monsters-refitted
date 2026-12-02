@@ -77,7 +77,7 @@ describe("the four Krampus spike designs", () => {
           const cluster = cells(pieces, "cluster3")[0]!;
           expect(cluster, `${design} L${level}`).toBeDefined();
           expect(cluster.layer).toBe("depth");
-          expect(cluster.overFlyer).toBe(true);
+          expect(cluster.byFlyer).toBe(DESIGNS[design].behind ? -1 : 1);
           expect(cluster.y).toBe(ground.y);
           // its painted top, pivot at the bottom: above the flyer
           expect(cluster.y - cluster.pivotY * cluster.scaleY).toBeLessThan(target.y);
@@ -90,7 +90,7 @@ describe("the four Krampus spike designs", () => {
             return Math.hypot(p.x + Math.cos(p.rotation) * len - head.x, p.y + Math.sin(p.rotation) * len - head.y);
           });
           expect(Math.max(...tips), `${design} L${level}`).toBeGreaterThan(span - 20);
-          expect(cells(pieces, "cluster1")).toHaveLength(1);
+          expect(cells(pieces, "cluster")).toHaveLength(1);
         }
         // the flash on the flyer, the ground cracking under it
         expect(cells(pieces, "flash")[0]?.x).toBe(target.x);
@@ -173,7 +173,7 @@ describe("KrampusSpikesFx", () => {
         feet: (id) => (id === 1 ? feet : ground_),
         target: () => target,
         zAt: (_x, y) => y,
-        zOver: () => 999,
+        zFlyer: () => 998.5,
         wanted: () => true,
         classic: false,
         low: false,
