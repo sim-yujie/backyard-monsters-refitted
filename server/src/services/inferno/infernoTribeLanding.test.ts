@@ -687,6 +687,19 @@ describe("killed defenders stay dead until the tribe respawns (patch 9.7)", () =
     expect((tribeState(TRIBE)!.monsters as Record<string, number>).IC1 ?? 0).toBeLessThanOrEqual(first);
   });
 
+  test("a real battle left mid-fight keeps the defenders still out and alive, not only the ones home", async () => {
+    startSession(TRIBE, 780, await servedDefenderForces(served()));
+    sets.clear();
+    const log = { v: 1, seed: 7, events: [{ kind: "fling", t: 40, x: 420, y: -160, r: 60, monsters: { IC1: 15 } }] };
+    // Its last checkpoint while the Spurtz are still out fighting.
+    expect(await sendCheckpoint(TRIBE, log, 550, [INFERNO_BASEID])).toMatchObject({ stored: true });
+    expect(await finaliseRowlessAttacksOf(ATTACKER, "load")).toBe(1);
+    const kept = (tribeState(TRIBE)!.monsters as Record<string, number>).IC1 ?? 0;
+    expect(Number(tribeState(TRIBE)!.tribeHealthData[BUNKER])).toBeGreaterThan(0);
+    expect(kept).toBeGreaterThan(0);
+    expect(kept).toBeLessThan(10);
+  });
+
   test("a real battle that brings the Housing Bunker down leaves the tribe no defenders", async () => {
     startSession(TRIBE, 780, await servedDefenderForces(served()));
     const log = { v: 1, seed: 7, events: [{ kind: "fling", t: 40, x: 300, y: 150, r: 60, monsters: { IC1: 30, IC2: 5 } }] };
