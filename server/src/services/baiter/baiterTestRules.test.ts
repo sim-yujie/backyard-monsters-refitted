@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import type { FlingEvent } from "../../game-rules/combat/index.js";
 import {
   BAITER_CAP,
+  KORATH_TYPE,
   KRALLEN_TYPE,
   TEST_ROSTER,
   armySpace,
@@ -85,6 +86,15 @@ describe("friend tests: the army a tester may send", () => {
       true
     );
     expect(parseTestArmy("nonsense", 600)).toEqual({ refusal: "badArmy" });
+  });
+
+  test("a Korath with any power level is refused: his abilities unlock only with event gems (owner, 1 Dec 2026)", () => {
+    for (const pl of [1, 2, 3]) {
+      expect(parseTestArmy({ monsters: {}, champions: [{ t: KORATH_TYPE, l: 6, pl }] }, 4800)).toEqual({ refusal: "badArmy" });
+    }
+    expect("army" in parseTestArmy({ monsters: {}, champions: [{ t: KORATH_TYPE, l: 6, pl: 0 }] }, 4800)).toBe(true);
+    // Fomor keeps his crystal unlocks: base 1 plus three.
+    expect("army" in parseTestArmy({ monsters: {}, champions: [{ t: 3, l: 6, pl: 4 }] }, 4800)).toBe(true);
   });
 });
 

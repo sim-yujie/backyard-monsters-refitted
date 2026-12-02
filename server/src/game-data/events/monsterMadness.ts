@@ -1,4 +1,3 @@
-import { Reward } from "../../enums/Rewards.js";
 import type { EventDefinition, LadderTier } from "./events.js";
 
 /**
@@ -21,11 +20,13 @@ import type { EventDefinition, LadderTier } from "./events.js";
  * (`services/events/eventClears.ts`), in place of the fixed crystal. The tier
  * is claimed by itself when the points reach it (`monsterMadnessClears.ts`).
  * A crystal is spent on Gorgo, Drull, Fomor or Korath to unlock that
- * champion's next ability (`services/events/championCrystals.ts`). Korath's three are Flash's powers:
+ * champion's next ability (`services/events/championCrystals.ts`); crystals
+ * are the only way to unlock one (owner, 1 Dec 2026). Korath's three are Flash's powers:
  * 1 Burn, 2 Breath of Fire, 3 Fists of Doom (`MonsterMadness.as:50-63`,
  * `KorathReward.as`); Gorgo's, Drull's and Fomor's are new
  * (`game-rules/combat/championAbilities.ts`). Flash's three goals (42M,
- * 94.5M, 160.125M) each paid the next Korath power. Burn is the flame his
+ * 94.5M, 160.125M) each paid the next Korath power; no prize pays one now,
+ * and an old `Reward.KORATH_POWER` in a save unlocks nothing. Burn is the flame his
  * hits leave; here only a Korath with power 1 or more burns (`hasFlame`,
  * owner 11 Nov 2026). An ability is kept for good, and one unlocked before
  * the player has the champion waits for him. Korath himself still comes
@@ -55,19 +56,6 @@ export const MONSTER_MADNESS_CLAIM_DAYS = 7;
 
 /** The id every run's id starts with, and the one `EVENTS_FORCE_ON` names. */
 export const MONSTER_MADNESS_ID = "monster-madness";
-
-/** The highest power an event gives (`CHAMPION_MAX_POWER_LEVEL` in the fight rules). */
-export const KORATH_MAX_POWER = 3;
-
-/**
- * The Korath power a yard's `rewards` hold (`Reward.KORATH_POWER`), 0 to
- * {@link KORATH_MAX_POWER}; 0 for none or anything unreadable.
- */
-export const korathPowerOf = (rewards: unknown): number => {
-  const held = rewards && typeof rewards === "object" ? (rewards as Record<string, unknown>)[Reward.KORATH_POWER] : null;
-  const value = Number(held && typeof held === "object" ? (held as Record<string, unknown>).value : 0);
-  return Number.isFinite(value) ? Math.min(Math.max(Math.floor(value), 0), KORATH_MAX_POWER) : 0;
-};
 
 /** One tier per goal: the run's clear, its prize picked by the player. One clear per run. */
 export const monsterMadnessLadder = (goals: readonly number[] = MONSTER_MADNESS_GOALS): LadderTier[] =>

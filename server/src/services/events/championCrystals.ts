@@ -1,5 +1,4 @@
 import { championEntry } from "../../game-data/championCatalogue.js";
-import { KORATH_MAX_POWER, korathPowerOf } from "../../game-data/events/monsterMadness.js";
 import { Reward } from "../../enums/Rewards.js";
 import {
   MAX_CHAMPION_ABILITIES,
@@ -9,7 +8,6 @@ import {
 import type { ChampionData } from "../../schemas/ChampionSchema.js";
 import type { JsonObject } from "../../types/JsonObject.js";
 import { yardRefusedErr } from "../yard/yardErrors.js";
-import { grantKorathPower } from "./korathPower.js";
 import {
   CHAMPION_CAGE_TYPE,
   CHAMPION_CHAMBER_TYPE,
@@ -36,10 +34,14 @@ const KORATH_TYPE = 4;
  *
  * Kept in the main yard's `rewards`:
  * - `Reward.MM_CRYSTALS` `{ value: n }`, the crystals not yet spent;
- * - `Reward.CHAMPION_ABILITIES` `{ value: { "1": n, "2": n, "3": n } }`,
- *   Gorgo's, Drull's and Fomor's unlocked counts;
- * - Korath's count stays `Reward.KORATH_POWER`, his power level, as before
- *   (`korathPower.ts`): his abilities are his three Flash powers.
+ * - `Reward.CHAMPION_ABILITIES` `{ value: { "1": n, "2": n, "3": n, "4": n } }`,
+ *   Gorgo's, Drull's, Fomor's and Korath's unlocked counts. Korath's
+ *   abilities are his three Flash powers.
+ *
+ * Crystals (event gems) are the ONLY way to unlock an ability (owner, 1 Dec
+ * 2026: "Abilities can only be unlocked via the gems (through events)").
+ * `Reward.KORATH_POWER`, Monster Madness's old Korath prize, is kept in any
+ * save that holds it but read by nothing here: it unlocks nothing.
  *
  * Every champion of that type in the `champion` list (frozen ones too) is
  * lifted to the power level that holds its count (`powerForAbilities`: 1 + n
@@ -72,7 +74,6 @@ export const crystalsOf = (rewards: unknown): number => wholeIn(rewardValue(rewa
 
 /** How many abilities champion type `t` has unlocked, 0 to 3; 0 for Krallen or an unknown type. */
 export const abilitiesOf = (rewards: unknown, t: number): number => {
-  if (t === KORATH_TYPE) return korathPowerOf(rewards);
   if (!CRYSTAL_CHAMPION_TYPES.includes(t)) return 0;
   const counts = rewardValue(rewards, Reward.CHAMPION_ABILITIES);
   const raw = counts && typeof counts === "object" ? (counts as Record<string, unknown>)[String(t)] : 0;
@@ -85,10 +86,9 @@ export const abilityCountsOf = (rewards: unknown): Record<string, number> =>
 
 /**
  * The power level a champion of type `t` hatches or is lifted to: the
- * catalogue's `base` plus its unlocked abilities (Korath: his power).
+ * catalogue's `base` plus its crystal-unlocked abilities (Korath's base is 0).
  */
 export const powerLevelFor = (rewards: unknown, t: number, base: number): number => {
-  if (t === KORATH_TYPE) return Math.max(base, korathPowerOf(rewards));
   const id = championByType(t);
   if (!id || !CRYSTAL_CHAMPION_TYPES.includes(t)) return base;
   return Math.max(base, powerForAbilities(id, abilitiesOf(rewards, t)));
@@ -195,20 +195,7 @@ export const spendCrystal = (
     [Reward.MM_CRYSTALS]: { id: Reward.MM_CRYSTALS, value: crystals - 1 },
   };
 
-  if (t === KORATH_TYPE) {
-    const won = grantKorathPower({ rewards }, Math.min(abilities, KORATH_MAX_POWER), save.champion);
-    return {
-      rewards: won.rewards,
-      ...(won.champions && { champions: won.champions }),
-      type: t,
-      abilities,
-      crystals: crystals - 1,
-      hasChampion: won.hasKorath,
-    };
-  }
-
   const counts = abilityCountsOf(save.rewards);
-  delete counts[String(KORATH_TYPE)];
   counts[String(t)] = abilities;
   rewards = { ...rewards, [Reward.CHAMPION_ABILITIES]: { id: Reward.CHAMPION_ABILITIES, value: counts } };
 

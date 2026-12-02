@@ -620,7 +620,7 @@ describe("Monster Madness: a clear's crystal, spent on a champion (owner, 27 Nov
     expect(db.row!.champion).toEqual([{ ...gorgo, pl: 3 }, { ...frozenDrull, pl: 2 }]);
     expect(db.row!.rewards).toEqual({
       mmCrystals: { id: "mmCrystals", value: 0 },
-      championAbilities: { id: "championAbilities", value: { "1": 2, "2": 1, "3": 0 } },
+      championAbilities: { id: "championAbilities", value: { "1": 2, "2": 1, "3": 0, "4": 0 } },
     });
     expect(await spend(1)).toMatchObject({ status: 409, body: { reason: "noCrystal" } });
   });
@@ -648,7 +648,20 @@ describe("Monster Madness: a clear's crystal, spent on a champion (owner, 27 Nov
     db.row = rowOf({ ...CAGED, champion: [korath], rewards: { mmCrystals: { id: "mmCrystals", value: 2 } } });
     expect((await spend(4)).body.report).toMatchObject({ type: 4, abilities: 1, hasChampion: true });
     expect(db.row!.champion).toEqual([{ ...korath, pl: 1 }]);
-    expect(db.row!.rewards).toMatchObject({ korathPower: { id: "korathPower", value: 1 } });
+    // Kept with the others' counts (owner, 1 Dec 2026: crystals are the only
+    // way to an ability); the old Monster Madness `korathPower` is not written.
+    expect(db.row!.rewards).toMatchObject({ championAbilities: { value: { "4": 1 } } });
+    expect(db.row!.rewards).not.toHaveProperty("korathPower");
+
+    // A beta 9 Monster Madness power in the save counts for nothing: the first
+    // crystal still unlocks Burn, his first.
+    db.row = rowOf({
+      ...CAGED,
+      champion: [korath],
+      rewards: { mmCrystals: { id: "mmCrystals", value: 1 }, korathPower: { id: "korathPower", value: 3 } },
+    });
+    expect((await spend(4)).body.report).toMatchObject({ type: 4, abilities: 1 });
+    expect(db.row!.rewards).toMatchObject({ korathPower: { id: "korathPower", value: 3 } });
 
     // None for a champion not owned (owner, 29 Nov 2026): the crystal stays banked.
     db.row = rowOf({ ...CAGED, champion: [], rewards: { mmCrystals: { id: "mmCrystals", value: 1 } } });

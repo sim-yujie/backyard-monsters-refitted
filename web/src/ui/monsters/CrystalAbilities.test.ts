@@ -17,10 +17,15 @@ import { CrystalAbilities, abilityIconUrl, ownedChampion, showCrystalEarned, unl
  * the counts it reads, each row's states, and Unlock through a confirm.
  */
 
+/**
+ * Korath's count sits with the others' (owner, 1 Dec 2026: crystals are the
+ * only way to an ability); beta 9's Monster Madness `korathPower`, a 3 here,
+ * counts for nothing.
+ */
 const rewards = (crystals: number, counts: Record<string, number>, korath = 0) => ({
   mmCrystals: { id: "mmCrystals", value: crystals },
-  championAbilities: { id: "championAbilities", value: counts },
-  korathPower: { id: "korathPower", value: korath },
+  championAbilities: { id: "championAbilities", value: { "4": korath, ...counts } },
+  korathPower: { id: "korathPower", value: 3 },
 });
 
 const gorgo: ChampionSaveEntry = { t: 1, l: 6, hp: 1, pl: 3, status: 0 } as ChampionSaveEntry;

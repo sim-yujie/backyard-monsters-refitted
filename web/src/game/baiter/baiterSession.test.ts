@@ -183,7 +183,9 @@ describe("champions", () => {
     expect(championLevels(1)).toBe(6);
     expect(championLevels(5)).toBe(5);
     expect(championPowerLevels(1)).toBe(4);
-    expect(championPowerLevels(4)).toBe(3);
+    // Korath none: his abilities unlock only with event gems (owner, 1 Dec 2026).
+    expect(championPowerLevels(4)).toBe(0);
+    expect(withChampion(armyOf({}), { t: 4, l: 6, pl: 3 }).champions).toEqual([{ t: 4, l: 6, pl: 0 }]);
     expect(championPowerLevels(5)).toBe(2);
     const army = withChampion(armyOf({}), { t: 5, l: 9, pl: 9 });
     expect(army.champions).toEqual([{ t: 5, l: 5, pl: 2 }]);
