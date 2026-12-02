@@ -42,7 +42,7 @@ export const RIDGE_LASTS_MS = RIDGE_HIT_MS + TAIL_MS;
 export const RIDGE_STEPS = {
   charge: [0, 0.32 * RIDGE_HIT_MS],
   spikes: [0.16 * RIDGE_HIT_MS, 0.56 * RIDGE_HIT_MS],
-  fan: [0.46 * RIDGE_HIT_MS, 0.72 * RIDGE_HIT_MS],
+  fan: [0.54 * RIDGE_HIT_MS, 0.78 * RIDGE_HIT_MS],
   crack: [0.78 * RIDGE_HIT_MS, 0.92 * RIDGE_HIT_MS],
   cluster: [RIDGE_HIT_MS - 55, RIDGE_HIT_MS],
   melt: [RIDGE_HIT_MS + 80, RIDGE_HIT_MS + 320],
@@ -404,7 +404,7 @@ function piecesAt(moment: RidgeMoment): RidgePiece[] {
         if (fframe !== null) {
           for (const side of [-1, 1]) {
             const d = { x: (px / gl) * side, y: (py / gl) * side };
-            const gap = 4 + tall * 0.22;
+            const gap = 8 + tall * 0.34;
             const q = { x: p.x + d.x * gap, y: p.y + d.y * gap };
             const { a, mirror } = fanAzimuth(d);
             const g = backOut(win(t, fborn + (side > 0 ? 0 : 18), 50));
@@ -600,7 +600,7 @@ function piecesAt(moment: RidgeMoment): RidgePiece[] {
       const q = { x: w.x + (r(i + 710) - 0.5) * 20 * m, y: w.y - 14 * m };
       const sx = s * (i % 2 === 0 ? 1 : -1);
       paint.put(8, cell, "air", q, 0, sx, s, 0.85 * a, { tint: 0xd0f2ff });
-      paint.put(8, cell, "air", q, 0, sx, s, 0.45 * a, { add: true, tint: GLOW_TINT });
+      paint.put(8, cell, "air", q, 0, sx, s, 0.9 * a, { add: true, tint: GLOW_TINT });
     });
     for (let s = 0; s < SIZE.snow; s += 1) {
       const born = T.frost[0] + r(s + 800) * 300;

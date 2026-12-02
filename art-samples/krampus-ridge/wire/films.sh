@@ -12,6 +12,7 @@ run KS_HOOKAT=-330,-150 node $A --out film-classic-desk --spikes spikes --look c
 run KS_HOOKAT=-330,-150 node $A --out film-classic-desk-half --spikes spikes --look classic --vw 1366 --vh 768 --video 1 --secs 9 --slow 0.5 --centre 520,400
 run KS_HOOKAT=-330,-150 node $A --out film-modern-phone --spikes spikes --phone 1 --video 1 --secs 7 --centre 30,520
 run KS_HOOKAT=-330,-150 node $A --out film-classic-phone --spikes spikes --look classic --phone 1 --video 1 --secs 7 --centre 30,520
+run KS_HOOKAT=-330,-150 node $A --out s-main --spikes spikes --video 0 --stills 48 --every 150 --slow 0.08 --secs 3 --centre 470,380
 # step-sheet stills: a second direction (he shoots left), and level 4
 run KS_HOOKAT=150,-250 node $A --out s-dir2 --spikes spikes --video 0 --stills 48 --every 150 --slow 0.08 --secs 3 --centre 600,420
 run KS_HOOKAT=-330,-150 node $A --out s-l4 --spikes spikes --level 4 --video 0 --stills 48 --every 150 --slow 0.08 --secs 3 --centre 470,380
