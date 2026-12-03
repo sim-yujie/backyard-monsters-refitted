@@ -24,6 +24,8 @@ Tap **Monsters**, then the **Champion** tab, then **Abilities**. Pick a champion
 
 ## The abilities
 
+Where a number is a range, it grows with the champion's level.
+
 ### Gorgo
 
 1. **Stone Skin** (level 3): under half health, he takes 40% to 60% less damage for 5 seconds.
@@ -51,6 +53,6 @@ Tap **Monsters**, then the **Champion** tab, then **Abilities**. Pick a champion
 ## Good to know
 
 - Abilities work on **attack** and on **defence**: a caged champion defends with every ability it has unlocked.
-- **Korath's** abilities now come only from crystals.
+- **Korath's** abilities come only from crystals.
 - When an effect (such as Burn) fails on a champion, an **immune** mark shows by its health bar.
 - In the **Wild Monster Baiter**, you can set a test Gorgo, Drull or Fomor to **0 to 3** unlocked abilities for free.

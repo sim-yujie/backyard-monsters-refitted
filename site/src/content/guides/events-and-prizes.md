@@ -23,7 +23,7 @@ Open **Events** and tap **Start wave N** on the event's card. Waves come only wh
 - **A wave fight costs only repairs.** Fired traps stay armed, bunkers keep their defenders, your champion keeps its health and no housed monster is lost.
 - Each wave pays **Glimmers**.
 - **Wild Monster Invasion:** your **Victory Totem** grows at waves 1, 10, 20, 30, 31 and 32. **Wild Monster Invasion 2** gives the **Inferno Totem**.
-- **Brukkarg War:** every 5 waves you hold open the next **Brukkarg yard**, with an **Attack** button on the event card. Yards 1 to 4 pay Glimmers; yard 5 clears the event.
+- **Brukkarg War:** every 5 waves held opens the next **Brukkarg yard**, with an **Attack** button on the event card. Yards 1 to 4 pay Glimmers; yard 5 clears the event.
 
 ## Monster Madness
 
@@ -64,4 +64,4 @@ Spurtz Cannons have **no levels**. Each tier has one strength:
 | Gold Spurtz Cannon | 63,000 | 500 | 53 |
 | Black Spurtz Cannon | 66,000 | 500 | 55 |
 
-On your **main yard**, a Spurtz Cannon fires and reloads at **half Flash's pace**: a Black Spurtz Cannon rests about 5 seconds after its burst (under 1 second in Flash). Its damage and the Spurtz it hatches stay as in Flash. Other yards keep Flash's pace. The tower's info card shows it.
+On your **main yard**, a Spurtz Cannon fires and reloads at **half Flash's pace**: a Black Spurtz Cannon rests about 5 seconds after its burst (under 1 second in Flash). Its damage and the Spurtz it hatches stay as in Flash. Other yards keep Flash's pace. The tower's info card shows its pace.
