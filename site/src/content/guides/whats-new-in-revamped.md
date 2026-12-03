@@ -3,10 +3,10 @@ title: What's new in Revamped
 description: The features you won't find in the original Backyard Monsters, and where to find them.
 order: 6
 icon: /images/guides/new-card.webp
-updated: 2026-11-27
+updated: 2026-12-04
 ---
 
-The first sections are new in **beta 6**. Everything from "New in beta 5" down, except the last section, came with beta 5. For beta 7, 8 and 9, see the [changelog](/changelog/) and the guides to the [Hatchery Control Centre](/guides/hatchery-control-centre/), [moving monsters](/guides/move-monsters/) and the [Infernal Lab](/guides/infernal-lab/).
+The first sections are new in **beta 6**. Everything from "New in beta 5" down, except the last section, came with beta 5. For beta 7 to 10, see the [changelog](/changelog/) and the guides to the [Hatchery Control Centre](/guides/hatchery-control-centre/), [moving monsters](/guides/move-monsters/), the [Infernal Lab](/guides/infernal-lab/), [events and the event prize](/guides/events-and-prizes/), [champion abilities](/guides/champion-abilities/) and [Threat raids](/guides/threat-raids/).
 
 ## A new Map Room 2
 

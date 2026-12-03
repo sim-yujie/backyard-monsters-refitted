@@ -3,12 +3,14 @@ title: Defending your yard
 description: Towers, walls, traps and protection, and how to test your defences before anyone else does.
 order: 4
 icon: /images/monsters/C10.webp
-updated: 2026-11-27
+updated: 2026-12-04
 ---
 
 ## Why defence matters
 
 Wild monster tribes and other players can raid your yard and carry off your resources. Good defences make them pay for every step.
+
+Wild raids grow stronger each time you hold one off well: see [Threat raids](/guides/threat-raids/).
 
 ## Towers
 
@@ -16,6 +18,7 @@ Towers fire at any monster that comes into range. Find them on the **Defensive**
 
 - **Sniper Tower:** your first tower, and the one Bob helps you build.
 - **Cannon Tower**, **Tesla Tower**, **Laser Tower**, **Railgun** and the **Aerial Defense Tower** unlock as your Town Hall grows.
+- **Spurtz Cannons** are won as an event prize, up to two in your main yard: see [Events and the event prize](/guides/events-and-prizes/).
 
 Upgrade towers to make them stronger.
 
