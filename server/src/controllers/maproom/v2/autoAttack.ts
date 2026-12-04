@@ -18,7 +18,7 @@ const AutoAttackSchema = z.object({
   baseid: z.string().regex(/^\d{1,20}$/),
 });
 
-const RunAutoAttackSchema = AutoAttackSchema.extend({
+export const RunAutoAttackSchema = AutoAttackSchema.extend({
   /**
    * Smart Repeat attack: the `movesKey` of the moves the player agreed to.
    * Only compared with the server's own plan, never moved from.
@@ -27,10 +27,10 @@ const RunAutoAttackSchema = AutoAttackSchema.extend({
   /**
    * The plan the window showed (patch 10.1): when it was recorded, and the
    * fee. A run on any other refuses with `planChanged`. Absent from an older
-   * page: not checked.
+   * page: not checked. The web posts a form, so both come as text.
    */
-  recordedAt: z.number().int().nonnegative().optional(),
-  fee: z.number().nonnegative().optional(),
+  recordedAt: z.coerce.number().int().nonnegative().optional(),
+  fee: z.coerce.number().nonnegative().optional(),
 });
 
 /**
