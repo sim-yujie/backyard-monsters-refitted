@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { ARM_WINDOW_MS, ShinyButton, type ShinyButtonTimers } from "./ShinyButton";
 
 /**
- * The tap-again control (§3.1): one tap never spends; a second within three
- * seconds does; waiting, leaving or being disabled disarms.
+ * The tap-again control (§3.1): one tap never spends; a second within fifteen
+ * seconds does; waiting, tapping elsewhere, leaving or being disabled disarms.
  */
 
 /** Timers the test runs by hand. */
@@ -73,7 +73,8 @@ describe("ShinyButton", () => {
   it("disarms after the window, so a late tap only arms again", () => {
     const { button, onSpend, clock } = make();
     button.element.click();
-    expect(ARM_WINDOW_MS).toBe(3_000);
+    // 15 s, not 3: a slow second tap on Finish now did nothing (p102-lab).
+    expect(ARM_WINDOW_MS).toBe(15_000);
     clock.fire();
     expect(button.armed).toBe(false);
     expect(button.element.textContent).not.toContain("Tap again");
@@ -92,6 +93,22 @@ describe("ShinyButton", () => {
     button.element.click();
     button.element.dispatchEvent(new Event("blur"));
     expect(button.element.style.minWidth).toBe("");
+  });
+
+  it("a tap anywhere else disarms at once; a tap on the button itself does not (p102-lab)", () => {
+    const { button, onSpend } = make();
+    const label = button.element.querySelector(".shiny-button__label")!;
+    button.element.click();
+    label.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    expect(button.armed).toBe(true);
+    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    expect(button.armed).toBe(false);
+    expect(button.element.textContent).not.toContain("Tap again");
+    // Disarmed for good: a later tap elsewhere changes nothing, a tap on it arms again.
+    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    button.element.click();
+    expect(button.armed).toBe(true);
+    expect(onSpend).not.toHaveBeenCalled();
   });
 
   it("blur and Escape disarm", () => {

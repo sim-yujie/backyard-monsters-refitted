@@ -111,7 +111,7 @@ export const AUTO_BANKING = "Auto-banking: what it makes goes straight to your m
  * ## Shiny and Cancel
  *
  * Shiny spends are irreversible, so each is a {@link ShinyButton}: tap, then
- * tap again within three seconds. Cancel loses the progress, so it opens one
+ * tap again. Cancel loses the progress, so it opens one
  * inline confirmation that states the refund, capped by storage as the server
  * caps it. Neither is a modal: the yard stays visible and clickable behind.
  *
