@@ -15,7 +15,7 @@ import {
   type YardStoreReader,
 } from "@/game/yard/YardStore";
 import { post } from "./http";
-import type { ShopBuyReport, YardResponse } from "./types";
+import type { ApiEnvelope, ShopBuyReport, YardResponse, YardState } from "./types";
 import { yardBody, type YardRefusal } from "./yard";
 
 /**
@@ -220,6 +220,34 @@ export const hccPresetSend = (
 /** The main yard's outposts as its level 3 HCC runs them (beta 9). Refusal: `hccLevel`. */
 export const hccOutposts = (): Promise<YardResponse<HccOutpostsReport>> =>
   post<YardResponse<HccOutpostsReport>>(`${HATCHERY_PATH}/outposts`, yardBody({}));
+
+/**
+ * One outpost as the level 3 HCC's look sends it (patch 10.1): the yard state
+ * of `yard/state`, caught up to the answer's `now` but not written, without
+ * the player's pool (resources, Shiny, caps, Locker, Academy, tutorial),
+ * which the main yard holds newer.
+ */
+export type HccPeekYard = Omit<YardState, "resources" | "credits" | "caps" | "onboarding" | "lockerdata" | "academy">;
+
+/** The answer of {@link hccPeek}. Outposts that are not the player's own are left out. */
+export type HccPeekResponse = ApiEnvelope & {
+  error: 0;
+  /** The server's clock, unix seconds: every outpost is caught up to it. */
+  now: number;
+  yards: Record<string, HccPeekYard>;
+};
+
+/** At most this many outposts per look (the server's `HCC_PEEK_MAX`). */
+export const HCC_PEEK_MAX = 4;
+
+/**
+ * Looks at a few of the player's outposts for the level 3 HCC's yard
+ * switcher (patch 10.1): a read, no locks, nothing written, so the switcher
+ * can hold the outposts next to the one shown and switch to them at once.
+ * Not through a store: it changes no yard. Refusals: `hccLevel`, `badRequest`.
+ */
+export const hccPeek = (baseids: readonly string[]): Promise<HccPeekResponse> =>
+  post<HccPeekResponse>("/api/:apiVersion/bm/hcc/peek", { baseids: baseids.join(",") });
 
 
 /** Every call above, so the actions can be handed a stand-in under test. */

@@ -180,6 +180,31 @@ export const YardHccPresetSendSchema = z.object({
 export const YardHccOutpostsSchema = z.object({});
 
 /**
+ * `POST /bm/hcc/peek` (patch 10.1): `baseids`, the outposts to look at,
+ * comma-separated (a JSON body's array arrives stringified, so a JSON array
+ * is read too); at most `HCC_PEEK_MAX` (4), repeats dropped.
+ */
+export const HccPeekSchema = z.object({
+  baseids: z
+    .string()
+    .transform((raw, ctx) => {
+      const text = raw.trim();
+      let items: unknown[];
+      try {
+        items = text.startsWith("[") ? (JSON.parse(text) as unknown[]) : text.split(",");
+      } catch {
+        items = [];
+      }
+      const ids = Array.isArray(items) ? [...new Set(items.map((item) => String(item).trim()))] : [];
+      if (ids.length === 0 || ids.length > 4 || ids.some((id) => !/^\d{1,20}$/.test(id))) {
+        ctx.addIssue({ code: "custom", message: "baseids: 1 to 4 outpost ids" });
+        return z.NEVER;
+      }
+      return ids;
+    }),
+});
+
+/**
  * `POST /bm/yard/bank`: `ids`, a JSON array of harvester building ids (a JSON
  * body's array arrives stringified, `middleware/jsonBody.ts`), or `all=1` for
  * every eligible harvester (the HUD's Collect all). Exactly one of the two.
