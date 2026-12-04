@@ -2460,8 +2460,32 @@ export const flingCost = (
   return id ? monsters + championStat(id, "bucket", drop.champion.l) : monsters;
 };
 
-/** The Map Room 2 flinger payload, which is pinned to level 4 (`GLOBAL.as:863`). */
+/**
+ * The most one fling of a normal attack carries: the Flinger's payload at
+ * level 4 (`GLOBAL.as:863`), 2,250. Every normal attack was pinned to it until
+ * patch 10.1; now it is the top of {@link flingRoomAt}, and still the room of
+ * an attack whose start set none (a page or session from before 10.1, the
+ * Wild Monster Baiter, Watch).
+ */
 export const flingerPayload = (): number => capacity(5, MR2_FLINGER_LEVEL);
+
+/**
+ * What one fling of a normal attack carries with the attacker's Flinger at
+ * `level` (owner, 4 Dec 2026, patch 10.1): 500, 1,000, 1,750 and 2,250 for
+ * levels 1 to 4, the Map Room 2 ladder (`MR2_CAPACITY[5]`, the outposts' is
+ * the same), never more than {@link flingerPayload}. 0 for level 0, a Flinger
+ * on its first build, which flings nothing.
+ *
+ * The server works it out from the highest Flinger among the attacker's
+ * yards that reach the target when it mints the attack (`flingRoomAtStart`)
+ * and sends it with the attack load as `flingroom`; the Inferno keeps its
+ * own Flinger.
+ */
+export const flingRoomAt = (level: number): number => {
+  const whole = Math.floor(Number(level));
+  if (!(whole >= 1)) return 0;
+  return capacity(5, Math.min(whole, MR2_FLINGER_LEVEL));
+};
 
 /** A creep that died where Rezghul can find it (`Targeting.CreepCellAdd`). */
 interface Corpse {

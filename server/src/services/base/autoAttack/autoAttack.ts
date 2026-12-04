@@ -48,6 +48,7 @@ import {
 } from "./attackPlan.js";
 import { findAttackPlan, isUntouchedCamp, type StoredPlan } from "./attackPlanStore.js";
 import { planFlingOnBuilding } from "./planCheck.js";
+import { planOverRoom, requirePlanInRoom, type PlanOverRoom } from "./planFlingRoom.js";
 import { surfaceAcademy } from "../../inferno/surfaceLevels.js";
 import { isInfernoMonster } from "../../../game-data/monsterCatalogue.js";
 import { repeatFeeFor } from "./repeatFee.js";
@@ -293,6 +294,12 @@ export interface PlanAnswer {
   readonly fresh: boolean;
   /** Repeat attack's putty fee for this camp (`repeatFee.ts`), burned before it starts. */
   readonly fee: number;
+  /**
+   * The plan's biggest fling is more than the Flinger in range holds now
+   * (patch 10.1, `planFlingRoom.ts`): refused, play the camp once by hand.
+   * Null when it fits or the camp is out of range.
+   */
+  readonly overRoom: PlanOverRoom | null;
 }
 
 /**
@@ -314,10 +321,11 @@ export const autoAttackPlanFor = async (user: User, baseid: string): Promise<Pla
   const fresh = !camp.row || camp.expired || isUntouchedCamp(camp.row.buildinghealthdata);
   const fee = feeOf(camp);
   const none = { moves: [], movesKey: null, noRoom: null, yards: {} };
-  if (!stored) return { baseid, plan: null, missing: [], ...none, outOfRange: false, underAttack, damage, fresh, fee };
+  if (!stored) return { baseid, plan: null, missing: [], ...none, outOfRange: false, underAttack, damage, fresh, fee, overRoom: null };
 
   const { verdict } = await rangeCheckV2(user, { baseid, cell: camp.cell });
   const assessed = await assess(user, camp, stored, now, fee);
+  const overRoom = verdict.ok ? await planOverRoom(userSave, stored.plan, assessed.reaching) : null;
   return {
     baseid,
     plan: summaryOf(camp.key, stored, userSave.champion as OwnedChampion[] | null),
@@ -328,6 +336,7 @@ export const autoAttackPlanFor = async (user: User, baseid: string): Promise<Pla
     damage,
     fresh,
     fee,
+    overRoom,
   };
 };
 
@@ -431,6 +440,7 @@ export const runAutoAttack = async (
     if (!verdict.ok) throw autoAttackRefusedErr("outOfRange");
 
     const assessed = await assess(user, camp, stored, now, fee);
+    await requirePlanInRoom(userSave, stored.plan, assessed.reaching);
     if (assessed.missing.length > 0) throw autoAttackRefusedErr("missing", { missing: assessed.missing });
     const part = movesPart(assessed);
     if (part.noRoom) throw autoAttackRefusedErr("noRoom", { noRoom: part.noRoom, yards: part.yards });

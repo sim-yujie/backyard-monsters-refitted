@@ -233,8 +233,17 @@
  * twice the damage, landing 40 ticks after the shot. Every battle where
  * Krampus (level 4 and up) shoots a flyer moves, every frost raid with
  * flyers among them. The list stays empty.
+ *
+ * Patch 10.1 (owner, 4 Dec 2026): a normal attack's fling room grows with the
+ * attacker's Flinger level (`flingRoomAt`). No battle reads it: the room only
+ * caps what a page lets into one fling, and the server refuses a fuller one
+ * before any battle is fought. So beta 10's 340b93ee964833b5 still plays the
+ * same, and its defence replays stay watchable. A page on beta 10 rules does
+ * not know its room and fills 2,250, so it must still reload before it starts
+ * an attack: the server refuses its start (`rulesStamp.ts`,
+ * `RELOAD_PAGE_RULES_VERSIONS`) though its battles play.
  */
-export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [];
+export const COMPATIBLE_RULES_VERSIONS: readonly string[] = ["340b93ee964833b5"];
 
 /**
  * Whether a battle stamped with the rules version `stamp` plays to its stored

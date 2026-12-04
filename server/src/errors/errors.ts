@@ -1174,7 +1174,8 @@ export type AutoAttackRefusal =
   | "noRoom"
   | "movesChanged"
   | "planOnBuilding"
-  | "smartMoveOff";
+  | "smartMoveOff"
+  | "flingRoom";
 
 const AUTO_ATTACK_REFUSAL_MESSAGES: Record<AutoAttackRefusal, string> = {
   notMapRoom2: "Auto-attack is for Map Room 2 only.",
@@ -1189,6 +1190,7 @@ const AUTO_ATTACK_REFUSAL_MESSAGES: Record<AutoAttackRefusal, string> = {
   movesChanged: "Your yards changed since you looked. Check the moves again.",
   planOnBuilding: "Attack once by hand on a fresh camp to record a new plan.",
   smartMoveOff: "Smart moving is off in Settings.",
+  flingRoom: "This plan flings more than your Flinger holds. Attack a fresh camp once by hand to record a new plan.",
 };
 
 /**
@@ -1202,6 +1204,9 @@ const AUTO_ATTACK_REFUSAL_MESSAGES: Record<AutoAttackRefusal, string> = {
  * of the camp's fresh layout (`autoAttack/planCheck.ts`); nothing is spent.
  * `smartMoveOff` (smart moving, beta 9): a hand attack asked for moves while
  * the account's "Smart moving" setting is off (`autoAttack/smartMove.ts`).
+ * `flingRoom` (patch 10.1): the plan's biggest fling is more than the
+ * Flinger in range holds now (`autoAttack/planFlingRoom.ts`; carries
+ * `biggest` and `room`); refused before the fee, never trimmed.
  *
  * @param {AutoAttackRefusal} reason - Which rule refused it.
  * @param {object} [details] - Anything the refusal carries, such as `missing`.

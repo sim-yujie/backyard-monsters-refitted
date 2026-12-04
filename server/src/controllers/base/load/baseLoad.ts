@@ -178,6 +178,8 @@ export const baseLoad: KoaController = async (ctx) => {
   let attackerAcademy: AcademyLevels | undefined;
   /** The attacker's Monster Lab ranks, frozen with it (issue #352), served to the client. */
   let attackerRanks: AcademyRanks | undefined;
+  // What one fling of the attack may carry (patch 10.1), served as `flingroom`.
+  let flingRoom: number | undefined;
   /** No presence mark before this load: the game had been closed (#226, `raidStore.ts`). */
   let gameWasClosed = false;
   /** Smart moving (beta 9): the moves made before this attack started. */
@@ -215,7 +217,7 @@ export const baseLoad: KoaController = async (ctx) => {
       if (!ctx.meetsDiscordAgeCheck) throw discordAgeErr();
 
       await validateAttack(user, attackData, mapversion, oldPageLog);
-      ({ save: baseSave, defenderForces, championBrains, championHealth, attackerAcademy, attackerRanks } =
+      ({ save: baseSave, defenderForces, championBrains, championHealth, attackerAcademy, attackerRanks, flingRoom } =
         await baseModeAttack({
         user,
         baseid,
@@ -238,7 +240,8 @@ export const baseLoad: KoaController = async (ctx) => {
       // range first, in this same request, and goes back should the attack
       // not start (`smartMove.ts`).
       const started = smartmoves === undefined ? await start() : await startWithSmartMoves(user, baseid, smartmoves, start);
-      ({ save: baseSave, defenderForces, championBrains, championHealth, attackerAcademy, attackerRanks } = started);
+      ({ save: baseSave, defenderForces, championBrains, championHealth, attackerAcademy, attackerRanks, flingRoom } =
+        started);
       smartMoved = (started as { smartMoved?: SmartMoved }).smartMoved;
       break;
     }
@@ -662,6 +665,9 @@ export const baseLoad: KoaController = async (ctx) => {
     ...(championHealth && { attackerhealth: championHealth }),
     ...(attackerAcademy && { attackeracademy: attackerAcademy }),
     ...(attackerRanks && Object.keys(attackerRanks).length > 0 && { attackerranks: attackerRanks }),
+    // The fling room the session holds (patch 10.1): the attack meter's "of",
+    // and what the server judges every fling by. Absent: 2,250.
+    ...(flingRoom !== undefined && { flingroom: flingRoom }),
     ...(completed && { completed }),
     ...(notifications !== undefined && { notifications }),
     // The Trojan Horse was just placed on this load (issue #324): the

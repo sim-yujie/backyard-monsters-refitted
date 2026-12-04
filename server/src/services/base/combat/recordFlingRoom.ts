@@ -2,12 +2,12 @@ import type { Context } from "koa";
 import type { CombatValidationMode } from "../../../config/CombatConfig.js";
 import type { User } from "../../../database/models/user.model.js";
 import { attackFlingOverRoomErr } from "../../../errors/errors.js";
-import type { MonsterLevels } from "../../../game-rules/combat/index.js";
+import type { AttackSession } from "../attackSession.js";
 import { redis } from "../../../server.js";
 import { logger } from "../../../utils/logger.js";
 import { parseFlingLog } from "../attackCheckpoint.js";
 import { logReport } from "../reportManager.js";
-import { NORMAL_FLINGER_ROOM, championTakesRoom, flingsOverRoom, type FlingOverRoom } from "./flingRoom.js";
+import { championTakesRoom, flingRoomOf, flingsOverRoom, type FlingOverRoom } from "./flingRoom.js";
 import { yardTag, type SavedBase } from "./saveBattle.js";
 
 /**
@@ -74,9 +74,10 @@ const firstReport = async (userid: number, attackid: number | undefined): Promis
  * @param user - The attacker.
  * @param base - The yard attacked, for the log line and the report's yard tag.
  * @param flinglog - The log as sent; an unreadable one is the replay's business, not this check's.
- * @param levels - The academy levels the attack is fought at (the session's).
+ * @param session - The attack's session: the academy levels it is fought at,
+ *   its fling room (`flingRoomOf`: 2,250 for a session minted before patch
+ *   10.1, or none) and its attack id, so its report row is written once.
  * @param mode - The active `COMBAT_SAVE_VALIDATION` mode.
- * @param attackid - The attack, so its report row is written once.
  * @param step - Whether this is the final save or a checkpoint.
  * @throws {ClientSafeError} `attackFlingOverRoomErr` in `reject` mode, when a fling is over the room.
  */
@@ -85,22 +86,24 @@ export const requireFlingsInRoom = async (
   user: User,
   base: SavedBase,
   flinglog: unknown,
-  levels: MonsterLevels | undefined,
+  session: Pick<AttackSession, "attackerAcademy" | "flingRoom" | "attackid"> | null | undefined,
   mode: CombatValidationMode,
-  attackid: number | undefined,
   step: FlingRoomStep
 ): Promise<void> => {
   if (mode === "off") return;
   const log = parseFlingLog(flinglog);
   if (!log) return;
 
-  const over = flingsOverRoom(log, NORMAL_FLINGER_ROOM, levels);
+  const levels = session?.attackerAcademy;
+  const attackid = session?.attackid;
+  const room = flingRoomOf(session);
+  const over = flingsOverRoom(log, room, levels);
   if (over.length === 0) {
     // An older page's log, let through on the older rule although its
     // champion rode on top of a full Flinger: logged, so it is plain when the
     // last of those pages is gone and the older rule can go.
     if (!championTakesRoom(log)) {
-      const underNewRule = flingsOverRoom({ ...log, championRoom: 1 }, NORMAL_FLINGER_ROOM, levels);
+      const underNewRule = flingsOverRoom({ ...log, championRoom: 1 }, room, levels);
       if (underNewRule.length > 0) {
         logger.info("Attack {step} for {username} on base {baseid} let through on the old Flinger rule", {
           event: "attack-fling-old-rule",

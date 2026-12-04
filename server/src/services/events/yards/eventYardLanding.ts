@@ -157,9 +157,8 @@ const saveYardAttack = async (ctx: Context, user: User, saveData: BaseSaveData, 
     user,
     { baseid, rowless: "event-yard" },
     saveData.flinglog,
-    session.attackerAcademy,
+    session,
     combatConfig.mode,
-    session.attackid,
     "save"
   );
 

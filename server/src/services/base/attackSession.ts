@@ -175,6 +175,16 @@ export interface AttackSession {
    * release, and skips the private anticheat (`baseSave.ts`).
    */
   stats?: string;
+  /**
+   * What one fling of this attack may carry (patch 10.1, owner 4 Dec 2026):
+   * the room of the highest Flinger among the attacker's yards that reach the
+   * target, as it stood when the attack started (`flingRoomAtStart`). The
+   * attack load serves it as `flingroom`, and the server judges every fling
+   * by it (`recordFlingRoom.ts`), whatever the Flinger does meanwhile.
+   * Absent on a session minted before 10.1, or when no Flinger level could
+   * be read: 2,250 then, as before (`flingRoomOf`).
+   */
+  flingRoom?: number;
 }
 
 /** Monster id → academy level, as {@link AttackSession.attackerAcademy} keeps it. */
@@ -328,7 +338,8 @@ export const serialiseAttackSession = (session: AttackSession): string =>
   session.declareWar !== undefined ||
   session.attackerlevel !== undefined ||
   session.rules !== undefined ||
-  session.stats !== undefined
+  session.stats !== undefined ||
+  session.flingRoom !== undefined
     ? JSON.stringify(session)
     : `${session.attackerid}:${session.attackid}:${session.startedat}`;
 
@@ -388,6 +399,7 @@ export type AttackSessionFacts = Pick<
   | "declareWar"
   | "rules"
   | "stats"
+  | "flingRoom"
 >;
 
 /**
@@ -408,7 +420,7 @@ export const sessionFactsOf = (parsed: Record<string, unknown>): AttackSessionFa
     : undefined;
   const attackerAcademy = academyLevelsOf(parsed.attackerAcademy);
   const attackerRanks = academyRanksOf(parsed.attackerRanks);
-  const { attackerlevel, declareWar, rules, stats } = parsed;
+  const { attackerlevel, declareWar, rules, stats, flingRoom } = parsed;
   return {
     ...(entryHoused && { entryHoused }),
     ...(defenderForces && { defenderForces }),
@@ -423,6 +435,7 @@ export const sessionFactsOf = (parsed: Record<string, unknown>): AttackSessionFa
     ...(typeof declareWar === "boolean" && { declareWar }),
     ...(typeof rules === "string" && /^[0-9a-f]{16}$/.test(rules) && { rules }),
     ...(typeof stats === "string" && /^[0-9a-f]{16}$/.test(stats) && { stats }),
+    ...(Number.isSafeInteger(flingRoom) && (flingRoom as number) >= 0 && { flingRoom: flingRoom as number }),
   };
 };
 
@@ -543,6 +556,7 @@ const academyRanksOf = (raw: unknown): AcademyRanks | undefined => {
  * @param {AcademyLevels} [attackerAcademy] - The attacker's academy levels, which the attack load serves too (#201).
  * @param {AcademyRanks} [attackerRanks] - The attacker's Monster Lab ranks, frozen (#352).
  * @param {ChampionHealth} [championHealth] - The attacker's champions' health, frozen.
+ * @param {number} [flingRoom] - What one fling may carry (`flingRoomAtStart`, patch 10.1).
  */
 export const newAttackSession = (
   attackerid: number,
@@ -555,7 +569,8 @@ export const newAttackSession = (
   championBrains?: ChampionBrains,
   attackerAcademy?: AcademyLevels,
   attackerRanks?: AcademyRanks,
-  championHealth?: ChampionHealth
+  championHealth?: ChampionHealth,
+  flingRoom?: number
 ): AttackSession => ({
   attackerid,
   attackid,
@@ -571,4 +586,5 @@ export const newAttackSession = (
   ...(championHealth && { championHealth }),
   ...(attackerAcademy && { attackerAcademy }),
   ...(attackerRanks && Object.keys(attackerRanks).length > 0 && { attackerRanks }),
+  ...(flingRoom !== undefined && { flingRoom }),
 });

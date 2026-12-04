@@ -324,6 +324,58 @@ describe("attackCheckpoint and the Flinger's room", () => {
     expect(reports).toHaveLength(1);
   });
 
+  /** The attack's session as patch 10.1 mints it: with the room of the attacker's Flinger. */
+  const sessionWithRoom = (flingRoom: number) =>
+    store.set(
+      attackSessionKey(BASESAVEID),
+      serialiseAttackSession({
+        attackerid: ATTACKER,
+        attackid: ATTACK_ID,
+        startedat: Math.floor(Date.now() / 1000) - 20,
+        flingRoom,
+      })
+    );
+
+  test("holds a fling to the room its session was minted with: a level 2 Flinger's 1,000 (patch 10.1)", async () => {
+    sessionWithRoom(1000);
+    // 50 C4 (20 each) is 1,000: a full level 2 Flinger.
+    expect(await run(ctxFor(ATTACKER, [full(400, { C4: 50 })], 900, MARK))).toBeNull();
+    expect(stored().flingRoom).toBe(1000);
+    const caught = (await run(ctxFor(ATTACKER, [full(400, { C4: 50 }), full(800, { C4: 51 })], 1000, MARK))) as {
+      data?: { reason?: string };
+    };
+    expect(caught?.data?.reason).toBe("flingOverRoom");
+    expect(stored().flinglog.events).toHaveLength(1);
+    expect(reports).toEqual([
+      "Attack save on base 1234 rejected (reject): fling over Flinger room, 1020 of 1000 in fling 2 [save 77]",
+    ]);
+  });
+
+  test("counts the champion in the session's room as in the old one", async () => {
+    sessionWithRoom(1000);
+    // Gorgo's 240 and 38 C4 (760) fill 1,000; one C4 more is over.
+    expect(await run(ctxFor(ATTACKER, [full(400, { C4: 38 }, GORGO)], 900, MARK))).toBeNull();
+    const over = [full(400, { C4: 38 }, GORGO), full(800, { C4: 39 }, GORGO)];
+    const caught = (await run(ctxFor(ATTACKER, over, 1000, MARK))) as {
+      data?: { reason?: string };
+    };
+    expect(caught?.data?.reason).toBe("flingOverRoom");
+  });
+
+  test("lets a level 4 Flinger's session fling 2,250", async () => {
+    sessionWithRoom(2250);
+    expect(await run(ctxFor(ATTACKER, [full(400, { C3: 150 })], 900, MARK))).toBeNull();
+    expect(reports).toEqual([]);
+  });
+
+  test("an old tab's attack, started before patch 10.1, is held to 2,250 and never refused for it", async () => {
+    // The session the beforeEach stores is a pre-10.1 one: no room in it.
+    expect(await run(ctxFor(ATTACKER, [full(400, { C3: 150 }), full(800, { C3: 150 })], 900, MARK))).toBeNull();
+    expect(stored().flinglog.events).toHaveLength(2);
+    expect(stored().flingRoom).toBeUndefined();
+    expect(reports).toEqual([]);
+  });
+
   test("refuses one on a Map Room 1 tribe too", async () => {
     store.set(
       mr1TribeSessionKey(ATTACKER, "2"),

@@ -58,12 +58,41 @@ export const stampOf = (body: unknown): unknown =>
   typeof body === "object" && body !== null ? (body as Record<string, unknown>)[RULES_FIELD] : undefined;
 
 /**
+ * Rules versions whose battles still play (they are in
+ * {@link COMPATIBLE_RULES_VERSIONS}, so their defence replays stay
+ * watchable) but whose pages must reload before they start an attack: what
+ * changed is how the page builds an attack, not how a battle is fought.
+ *
+ * - `340b93ee964833b5` (v2.0.0-beta.10): its page fills every normal fling to
+ *   2,250, and from patch 10.1 the room follows the attacker's Flinger level
+ *   (`flingRoomAt`, owner 4 Dec 2026). Refused at its start, it reloads into
+ *   a page that reads the room from the attack load; an attack it started
+ *   before the release has a session with no room, held to 2,250 as before
+ *   (`flingRoomOf`), so a page left open across the release is never refused
+ *   for it, nor reported.
+ */
+export const RELOAD_PAGE_RULES_VERSIONS: readonly string[] = ["340b93ee964833b5"];
+
+/**
+ * Whether a page stamped `stamp` may start an attack: its rules play
+ * ({@link stampPlays}) and are not ones a page must reload from
+ * ({@link RELOAD_PAGE_RULES_VERSIONS}).
+ */
+export const pageMayAttack = (
+  stamp: unknown,
+  ours: string = RULES_VERSION,
+  compatible: readonly string[] = COMPATIBLE_RULES_VERSIONS,
+  reload: readonly string[] = RELOAD_PAGE_RULES_VERSIONS
+): boolean => stampPlays(stamp, ours, compatible) && (stamp === ours || !reload.includes(stamp as string));
+
+/**
  * Refuses an attack start from a page whose battle rules are not the
  * server's. Call it first on every attack-start route, before anything is
  * read for the attack or written: the refusal costs the player nothing.
  *
  * @param route - Which start, for the log line ("base/load", "inferno:descent"...).
- * @throws {ClientSafeError} `newVersionErr` when the stamp does not play.
+ * @throws {ClientSafeError} `newVersionErr` when the stamp does not play, or
+ *   is one a page must reload from ({@link RELOAD_PAGE_RULES_VERSIONS}).
  */
 export const requirePageRules = (
   ctx: Context,
@@ -71,7 +100,7 @@ export const requirePageRules = (
   stamp: unknown,
   route: string
 ): void => {
-  if (stampPlays(stamp)) return;
+  if (pageMayAttack(stamp)) return;
   logger.info("Attack start refused for {username}: the page plays older battle rules ({sent})", {
     event: "attack-start-old-page",
     route,

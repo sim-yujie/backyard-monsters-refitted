@@ -178,9 +178,8 @@ const saveTribeAttack = async (ctx: Context, user: User, saveData: BaseSaveData,
     user,
     { baseid: saveData.baseid, rowless: "mr1-tribe" },
     saveData.flinglog,
-    session?.attackerAcademy,
+    session,
     combatConfig.mode,
-    session?.attackid,
     "save"
   );
 

@@ -13,7 +13,7 @@ mock.module("../../../utils/logger.js", () => ({
   logger: { info, warn: mock(() => {}), error: mock(() => {}), debug: mock(() => {}) },
 }));
 
-const { requirePageRules, stampPlays, stampOf, startedOnOldPage, stampForLog, RULES_FIELD } = await import(
+const { requirePageRules, pageMayAttack, stampPlays, stampOf, startedOnOldPage, stampForLog, RULES_FIELD } = await import(
   "./rulesStamp.js"
 );
 const { RULES_VERSION } = await import("../../defences/rulesVersion.js");
@@ -73,6 +73,30 @@ describe("an attack start", () => {
     expect(stampOf({ baseid: "1" })).toBeUndefined();
     expect(stampOf(undefined)).toBeUndefined();
     expect(stampForLog("a".repeat(100))).toHaveLength(32);
+  });
+});
+
+describe("a beta 10 page after patch 10.1 (fling room by Flinger level)", () => {
+  const BETA10 = "340b93ee964833b5";
+
+  test("is refused at its next attack start with New version, never as an edited game", () => {
+    expect(RULES_VERSION).not.toBe(BETA10);
+    expect(refusalOf(BETA10)).toEqual({ reason: "newVersion", status: 409, message: "New version — reload the page." });
+    expect(info.mock.calls[0]![1]).toMatchObject({ event: "attack-start-old-page", sent: BETA10 });
+  });
+
+  test("its battles still play: its defence replays stay, its sessions are not an old page's", () => {
+    expect(stampPlays(BETA10)).toBe(true);
+    expect(startedOnOldPage(BETA10)).toBe(false);
+    expect(pageMayAttack(BETA10)).toBe(false);
+    expect(pageMayAttack(RULES_VERSION)).toBe(true);
+  });
+
+  test("a version both compatible and to reload from is refused only at the start", () => {
+    expect(pageMayAttack(KEPT, RULES_VERSION, [KEPT], [KEPT])).toBe(false);
+    expect(pageMayAttack(KEPT, RULES_VERSION, [KEPT], [])).toBe(true);
+    expect(pageMayAttack(RULES_VERSION, RULES_VERSION, [], [RULES_VERSION])).toBe(true);
+    expect(stampPlays(KEPT, RULES_VERSION, [KEPT])).toBe(true);
   });
 });
 
