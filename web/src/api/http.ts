@@ -396,7 +396,8 @@ export const send = async <T extends ApiEnvelope>(
   if (answered) return (await answered) as T;
 
   const search = [options.query ? encodeForm(options.query) : "", pageBuildParam()].filter(Boolean).join("&");
-  const url = `${apiUrl(path)}${search ? `?${search}` : ""}`;
+  // A path that already carries a query string (`territory?type=...`) takes the extra search after `&`.
+  const url = `${apiUrl(path)}${search ? `${path.includes("?") ? "&" : "?"}${search}` : ""}`;
   // The away screen: nothing goes out until Reconnect (patch 9.4).
   if (holds > 0) throw new NetworkError(NO_REACH_TEXT, new Error("requests held: away screen"), url);
 
