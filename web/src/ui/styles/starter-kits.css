@@ -19,6 +19,10 @@
    phone or once the confirmation opens under the cards. */
 .kit-picker .panel__body {
   display: grid;
+  /* One column exactly the body's width. Left implicit (auto), the column
+     grew to the widest line's narrowest width, and one line too wide for a
+     phone dragged the cards and the help with it past the edge (p102). */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   max-height: calc(100vh - 140px);
   max-height: calc(100dvh - 140px);
@@ -124,7 +128,7 @@
   gap: var(--space-1) var(--space-3);
 }
 
-.kit-card__price .res-list > .res-amount + .res-amount {
+.kit-card__price .res-list > .res-amount ~ .res-amount {
   margin-left: 0;
 }
 
