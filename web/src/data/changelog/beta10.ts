@@ -13,14 +13,13 @@ import type { ChangelogRelease } from "./types";
  * snowy yard). Frostmaw's frost raids and Krampus are hidden (owner,
  * desk b10-posts-scope): no card names them.
  *
- * moreUrl: PATREON-LINK-TBD. The beta 10 post's link is given after it is
- * published; until then the button opens the Patreon page itself, so it
- * never leads nowhere. Swap it for the post's link before the release.
+ * moreUrl: the beta 10 Patreon post (draft 177195135, published with the
+ * release).
  */
 export const BETA_10: ChangelogRelease = {
   version: "2.0.0-beta.10",
   title: "Beta 10",
-  moreUrl: "https://www.patreon.com/TheMonsterLab", // PATREON-LINK-TBD: the beta 10 post
+  moreUrl: "https://www.patreon.com/posts/beta-10-is-live-177195135",
   moreLabel: "Full details on Patreon",
   cards: [
     {
