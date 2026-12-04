@@ -201,6 +201,16 @@ export const hccLevel = (save: HatcherySave): number => {
   return Math.max(1, Math.min(HCC_MAX_LEVEL, Math.floor(numberOf(hcc[1].l)) || 1));
 };
 
+/**
+ * True while the yard's HCC still has a build countdown (`cB`) as last
+ * saved. An outpost's countdown only moves when its row is caught up, so a
+ * row not opened since may hold one that has already ended.
+ */
+export const hccStillBuilding = (save: HatcherySave): boolean => {
+  const hcc = hccOf(save);
+  return !!hcc && underConstruction(hcc[1]);
+};
+
 /** True once an HCC has finished building: it has replaced the hatchery queues (`BUILDING16.as:287-294`). */
 export const hccPresent = (save: HatcherySave): boolean => {
   const hcc = hccOf(save);

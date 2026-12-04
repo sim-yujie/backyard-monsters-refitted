@@ -72,6 +72,26 @@ export const plainCopy = (row: object): Save => {
   return copy as unknown as Save;
 };
 
+/**
+ * An outpost caught up to `now` on a copy, as `yard/state` would catch it up
+ * (`runYardAction`'s steps on an outpost): `catchUpYard` through the pool
+ * view, then the mushroom and damage steps. The row is not changed; the
+ * answer is a view over its copy and `pool`.
+ *
+ * @param row - The outpost row (not changed).
+ * @param pool - A {@link plainCopy} of its owner's main yard row, the caller's
+ *   own: the catch-up may change its pool fields (`POOL_FIELDS`).
+ * @param now - Unix seconds to catch it up to.
+ */
+export const caughtUpCopy = (row: Save, pool: Save, now: number): Save => {
+  const view = poolView(plainCopy(row), pool);
+  catchUpYard(view, now);
+  moveMushroomsOffBuildings(view);
+  catchUpDamage(view);
+  view.savetime = now;
+  return view;
+};
+
 /** The same ownership checks `lockOwnYard` makes of an outpost, without the lock. */
 const ownOutpost = (row: Save, main: Save): boolean =>
   row.type === BaseType.OUTPOST &&
@@ -110,12 +130,7 @@ export const peekOutposts = (
   for (const baseid of baseids) {
     const row = byId.get(baseid);
     if (!row || !listed.has(baseid) || !ownOutpost(row, main)) continue;
-    // `yard/state`'s steps on an outpost, on copies (`runYardAction`).
-    const view = poolView(plainCopy(row), plainCopy(main));
-    catchUpYard(view, now);
-    moveMushroomsOffBuildings(view);
-    catchUpDamage(view);
-    view.savetime = now;
+    const view = caughtUpCopy(row, plainCopy(main), now);
     // The pool's own figures are dropped below, so the summary is never read.
     const {
       resources: _resources,
