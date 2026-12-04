@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { sheetCopies } from "@/game/quality";
 import { MONSTER_SPRITES } from "./monsterSpriteData";
 import { GORGO_3D_SHEETS } from "./gorgo3dTrial";
-import { frameRect, modernSheet, REPAINTED_SHEETS, sheetStandInUrl, sheetUrl, spriteFor } from "./monsterSprites";
+import { anchorOffset, frameRect, modernSheet, REPAINTED_SHEETS, sheetStandInUrl, sheetUrl, spriteFor } from "./monsterSprites";
 
 const look = vi.hoisted(() => ({ classic: false }));
 vi.mock("@/game/classicLook", () => ({ classicLook: () => look.classic }));
@@ -37,29 +37,34 @@ describe("Gorgo in 3D (Modern look; ?champ3d=0 for the paintings)", () => {
       const gorgo = MONSTER_SPRITES[`G1_${n}`]!;
       const sheet = new RegExp(`/assets/monsters/ape_${n}-3d(@[\\d.]+x)?\\.png$`);
       expect(bare(sheetUrl(gorgo)), `level ${n}`).toMatch(sheet);
+      expect(sheetUrl(gorgo)).toMatch(/\?v=[0-9a-z]+$/);
       expect(bare(sheetUrl(gorgo.file)), `level ${n}`).toMatch(sheet);
       const standIn = sheetStandInUrl(gorgo);
-      if (standIn !== null) expect(bare(standIn)).toMatch(new RegExp(`/assets/monsters/ape_${n}-3d\\.png$`));
+      if (standIn !== null) expect(standIn).toMatch(new RegExp(`/assets/monsters/ape_${n}-3d\\.png\\?v=[0-9a-z]+$`));
     }
   });
 
   it("leaves the Classic look alone", () => {
     at("");
     look.classic = true;
-    const gorgo = MONSTER_SPRITES["G1_1"]!;
+    const gorgo = spriteFor("G1", 6)!;
     expect(modernSheet(gorgo.file)).toBeUndefined();
-    expect(sheetUrl(gorgo)).toMatch(/\/assets\/monsters\/ape_1\.png$/);
+    expect(anchorOffset(gorgo)).toEqual({ x: -46, y: -80 });
+    expect(sheetUrl(gorgo)).toMatch(/\/assets\/monsters\/ape_6\.png$/);
     expect(sheetStandInUrl(gorgo)).toBeNull();
   });
 
-  it("keeps the painting's rows, cells, anchor and timing: idle, 7 walk and 7 or 8 attack frames, the same sheet object", () => {
+  it("keeps the painting's cells and timing and offsets the enlarged 3D level 6 render", () => {
     for (const level of LEVELS) {
       at("?champ3d=0");
       const painted = spriteFor("G1", level)!;
       const paintedCell = frameRect(painted, 15, painted.rows - 1);
       at("");
       const sheet = spriteFor("G1", level)!;
-      expect(sheet, `level ${level}`).toBe(painted);
+      expect(anchorOffset(sheet), `level ${level}`).toEqual({
+        x: -painted.anchorX - (level === 6 ? 7 : 0),
+        y: -painted.anchorY + (level === 6 ? 1 : 0),
+      });
       const attack = level >= 4 ? 8 : 7;
       expect(sheet.rows).toBe(1 + 7 + attack);
       expect(sheet.animations.idle).toEqual({ first: 0, count: 1, ticksPerFrame: 8 });
