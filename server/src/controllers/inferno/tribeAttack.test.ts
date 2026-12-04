@@ -245,6 +245,19 @@ describe("starting a tribe attack", () => {
     expect(Object.keys(body.defenderforces.bunkers).length).toBeGreaterThan(0);
   });
 
+  test("the low-level loot bonus reads the Inferno yard's level, not the main yard's (beta 10)", async () => {
+    // A level 45 main yard; the Inferno yard is far lower.
+    const { experiencePoints } = await import("../../game-data/stats/experiencePoints.js");
+    userSave.points = String(experiencePoints[44]);
+    const own = infernoYardLevel(inferno as never);
+    expect(own).toBeLessThan(20);
+
+    const body = await start({ kind: "tribe", baseid: "217" });
+    expect(body.attackerlevel).toBe(own);
+    const session = parseDescentSession(store.get(infernoTribeSessionKey(ATTACKER)));
+    expect(session?.session.attackerlevel).toBe(own);
+  });
+
   test("the tribe keeps the health earlier attacks left it", async () => {
     maproom = { userid: ATTACKER, tribedata: [{ baseid: "214", tribeHealthData: { "1": 50 }, destroyed: 0, damage: 20 }] };
     const body = await start({ kind: "tribe", baseid: "214" });

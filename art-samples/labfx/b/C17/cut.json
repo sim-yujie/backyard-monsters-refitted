@@ -1,0 +1,95 @@
+{
+  "id": "C17",
+  "take": "b",
+  "oneLook": true,
+  "cells": [
+    {
+      "name": "split0",
+      "job": "split-1b",
+      "grid": [
+        4,
+        1
+      ],
+      "index": 0,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "split1",
+      "job": "split-1b",
+      "grid": [
+        4,
+        1
+      ],
+      "index": 1,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "split2",
+      "job": "split-1b",
+      "grid": [
+        4,
+        1
+      ],
+      "index": 2,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "split3",
+      "job": "split-1b",
+      "grid": [
+        4,
+        1
+      ],
+      "index": 3,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "tether",
+      "job": "tether2",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 2,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "bead",
+      "job": "bits-2",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 2,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "ring",
+      "job": "../shared/shared-splat-ring",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 3,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "needle",
+      "job": "../shared/shared-needle",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 0,
+      "kind": "light",
+      "gamma": 0.6
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 4 separate LIGHT effect pieces for the browser game Backyard Monsters Revamped, in a grid of 2 columns x 2 rows: four different takes on ONE piece, a SHIMMER-CRESCENT: the phase-shift as it cloaks or uncloaks, for Brain (a sneaky psychic brain creature)'s Lab ability "Invisibility" (it walks cloaked, so towers and defenders cannot see it). The background of the WHOLE image is flat PURE BLACK (#000000), no gradient, no stars, no texture. The pieces are painted in bright WHITE and silver-grey only (no colour at all): the game tints them in code and lays each over a dark ink copy of itself, and black means fully see-through. Match the attached reference sheet (style-ref.png): aggressive, sharp, menacing painterly brushwork, torn edges; no smooth geometric rings, no cartoon icons, no vector outlines. The attached monster portrait is only for mood; do not paint the monster.
+
+The piece: a sharp HOLLOW C-ARC (about 220 degrees of a circle, open to the right), thin and razor-edged, brightest in the middle of the arc and tapering to needle tips, with a faint shimmering torn outer edge. It must read when shrunk to 38-48 px: about 6 px thick at that size. Fill about 80% of the cell.
+
+Four takes: (1) a clean sharp C-arc; (2) a C-arc with a thinner echo arc inside it; (3) a C-arc breaking into fragments at one end; (4) a C-arc with tiny glinting sparks along it.
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.

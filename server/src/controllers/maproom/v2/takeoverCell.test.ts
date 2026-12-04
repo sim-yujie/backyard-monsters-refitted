@@ -119,9 +119,9 @@ mock.module("../../../server.js", () => ({
       store.set(key, value);
       return "OK";
     },
-    del: async (key: string) => {
-      delCalls.push(key);
-      return store.delete(key) ? 1 : 0;
+    del: async (...keys: string[]) => {
+      delCalls.push(...keys);
+      return keys.filter((key) => store.delete(key)).length;
     },
   },
 }));
@@ -453,11 +453,24 @@ describe("takeoverCell achievements (#204)", () => {
  * issue #329, #330 WP1's named gaps; a wild camp has no previous owner).
  */
 describe("sight cache invalidation (#329, #330 WP1)", () => {
+  test("one takeover revokes both owners' current, old and in-flight alliance sight", async () => {
+    allianceOf.set(OWNER, 99);
+    expect((await run({ baseid: OUTPOST }, 42)).ok).toBe(true);
+    for (const id of [42, 99]) {
+      for (const suffix of ["", ":old", ":build"]) expect(delCalls).toContain(`sight:ally:${id}${suffix}`);
+      expect(delCalls).not.toContain(`sight:ally:${id}:lock`);
+    }
+    for (const id of [TAKER, OWNER]) expect(delCalls).toContain(`sight:${id}`);
+  });
+
   test("the taker's own cache drops; their alliance's too, if they have one", async () => {
     expect((await run({ baseid: OUTPOST }, 42)).ok).toBe(true);
 
     expect(delCalls).toContain(`sight:${TAKER}`);
     expect(delCalls).toContain("sight:ally:42");
+    expect(delCalls).toContain("sight:ally:42:old");
+    expect(delCalls).toContain("sight:ally:42:build");
+    expect(delCalls).not.toContain("sight:ally:42:lock");
   });
 
   test("a taker with no alliance drops only their own cache", async () => {
@@ -474,6 +487,8 @@ describe("sight cache invalidation (#329, #330 WP1)", () => {
 
     expect(delCalls).toContain(`sight:${OWNER}`);
     expect(delCalls).toContain("sight:ally:99");
+    expect(delCalls).toContain("sight:ally:99:old");
+    expect(delCalls).toContain("sight:ally:99:build");
   });
 
   test("taking an unowned wild camp drops only the taker's cache", async () => {
@@ -593,6 +608,8 @@ describe("takeoverCell: Monster Madness points", () => {
     progress = memoryProgressStore();
     useTakeoverStore(progress);
     takerSave.tutorialstage = 205;
+    // Only a player on Map Room 2 takes part (`requires.mapRoom2`).
+    takerSave.mapversion = 2;
   });
 
   afterEach(() => {
@@ -602,7 +619,7 @@ describe("takeoverCell: Monster Madness points", () => {
 
   const startRun = () => {
     const startsAt = now() - 60;
-    setMonsterMadnessRuns([{ startsAt, endsAt: startsAt + 4 * 86_400 }]);
+    setMonsterMadnessRuns([{ startsAt, endsAt: startsAt + 7 * 86_400 }]);
     return `monster-madness-${startsAt}`;
   };
 
@@ -612,11 +629,12 @@ describe("takeoverCell: Monster Madness points", () => {
     expect(progress.rows.size).toBe(0);
   });
 
-  test("a player's outpost scores its empire value, and the answer says so", async () => {
+  test("a player's outpost scores its empire value, at most 3.2M, and the answer says so", async () => {
     const event = startRun();
     const result = await run({ baseid: OUTPOST });
-    // The Regular Starter Kit's value (outpostValue.test.ts).
-    expect(result.body).toEqual({ error: 0, eventPoints: [{ event, points: 3_222_316, total: 3_222_316 }] });
+    // The Regular Starter Kit's value (outpostValue.test.ts), 3,222,316, capped
+    // at a top camp's 3.2M (owner, 27 Nov 2026).
+    expect(result.body).toEqual({ error: 0, eventPoints: [{ event, points: 3_200_000, total: 3_200_000 }] });
   });
 
   test("a wild camp scores by its level; the total grows across takeovers", async () => {
@@ -625,7 +643,7 @@ describe("takeoverCell: Monster Madness points", () => {
     const result = await run({ baseid: CAMP, shiny: "1" });
     const points = (result.body!.eventPoints as { points: number }[])[0]!.points;
     expect(points).toBeGreaterThan(0);
-    expect(result.body!.eventPoints).toEqual([{ event, points, total: 3_222_316 + points }]);
+    expect(result.body!.eventPoints).toEqual([{ event, points, total: 3_200_000 + points }]);
   });
 
   test("a player still in the guided start scores nothing", async () => {

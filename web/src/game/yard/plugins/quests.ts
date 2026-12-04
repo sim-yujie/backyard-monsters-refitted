@@ -12,6 +12,7 @@ import { dockButton } from "@/ui/yard/YardDock";
 import { YARD_PLUGINS, type YardMounts, type YardPlugin } from "../yardPlugins";
 import { screenBusy } from "./announcements";
 import { artUrl } from "../../../artUrl";
+import { ReadBackoff } from "@/game/readBackoff";
 
 /**
  * Own-yard plugin for the daily login card, daily quests and weekly quests
@@ -103,6 +104,8 @@ export class QuestsDoor {
   private popupTimer: number | null = null;
   private popupFreeTicks = 0;
   private popupChecked = false;
+  /** Holds back the stale re-read after one that failed or did not help (`readBackoff.ts`). */
+  private readonly backoff = new ReadBackoff();
   private readonly unsubscribe: () => void;
   private destroyed = false;
 
@@ -142,11 +145,20 @@ export class QuestsDoor {
     if (result.ok) {
       this.view = result.report.quests;
       this.loadFailed = null;
+      if (this.stale(this.view)) this.backoff.missed();
+      else this.backoff.helped();
     } else {
       this.loadFailed = result.refusal.message;
+      this.backoff.missed();
     }
     this.render();
     if (result.ok) this.schedulePopup();
+  }
+
+  /** Whether the day or the week has turned since `view` was read. */
+  private stale(view: QuestsView): boolean {
+    const now = this.now;
+    return now >= view.nextDayAt || now >= view.nextWeekAt;
   }
 
   /** Opens or closes the window; `tab` brings that tab forward. */
@@ -208,15 +220,19 @@ export class QuestsDoor {
     this.button.title = count > 0 ? `Quests: ${words}` : "Quests: daily login, daily and weekly quests";
   }
 
-  /** Every second: the countdowns, and a fresh read once the day or the week has turned. */
+  /**
+   * Every second: the countdowns, and a fresh read once the day or the week
+   * has turned; after a read that failed or came back still stale, the next
+   * waits longer (`readBackoff.ts`), so a tab that cannot reach the server
+   * does not ask every second.
+   */
   private tick(): void {
     if (!this.view || this.loading) return;
-    const now = this.now;
-    if (now >= this.view.nextDayAt || now >= this.view.nextWeekAt) {
-      void this.load();
+    if (this.stale(this.view)) {
+      if (this.backoff.ready()) void this.load();
       return;
     }
-    this.panel?.tick(now);
+    this.panel?.tick(this.now);
   }
 
   /* ── Claims ──────────────────────────────────────────────────────────── */

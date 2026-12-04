@@ -1,0 +1,2 @@
+
+Keep every piece fully inside its own area with clear magenta space around it, never touching another piece or the image edge. No text, no labels, no numbers, no grid lines, no frames, no borders.

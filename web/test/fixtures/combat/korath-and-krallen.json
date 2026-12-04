@@ -1,6 +1,6 @@
 {
   "name": "korath-and-krallen",
-  "description": "A level 6 Korath at power level 3 (fireball, flame and quake) and a level 5 Krallen at power level 2 (loot first, loot aura) with Pokeys; Krallen is called back with the Retreat champion button and her aura lasts until she has walked off (issue #222). Under patch 9.6's rules Korath has no powers whatever his power level; with powerlessKorath off he fights as before, digest 3bc91aa3557c5b89.",
+  "description": "A level 6 Korath at power level 3 (fireball, flame and quake) and a level 5 Krallen at power level 2 (loot first, loot aura) with Pokeys; Krallen is called back with the Retreat champion button and her aura lasts until she has walked off (issue #222).",
   "yard": "sandbox",
   "kind": "main",
   "levels": {
@@ -62,97 +62,97 @@
   },
   "expected": {
     "ticks": 14000,
-    "damage": 2.2343413768746814,
+    "damage": 31.13161620821866,
     "destroyed": null,
     "attackloot": {
-      "r1": 8640,
-      "r2": 10800,
-      "r3": 4320,
-      "r4": 8640
+      "r1": 10246960,
+      "r2": 10224550,
+      "r3": 10238320,
+      "r4": 5247230
     },
     "defenderLoss": {
-      "r1": 9600,
-      "r2": 12000,
-      "r3": 4800,
-      "r4": 9600
+      "r1": 10274080,
+      "r2": 10249180,
+      "r3": 10264480,
+      "r4": 5274380
     },
     "firedTraps": 0,
-    "destroyedBuildings": 7,
+    "destroyedBuildings": 43,
     "creepsFlung": 100,
-    "creepsKilled": 101,
-    "championHp": 0,
-    "damagedBuildings": 11,
-    "rngDraws": 9527,
+    "creepsKilled": 100,
+    "championHp": 126074,
+    "damagedBuildings": 44,
+    "rngDraws": 8384,
     "checkpoints": [
       {
         "tick": 800,
-        "digest": "4bb950622ebf815c"
+        "digest": "4fac0916a432b628"
       },
       {
         "tick": 1600,
-        "digest": "987d9636e6b01664"
+        "digest": "c374d03a8f192968"
       },
       {
         "tick": 2400,
-        "digest": "79e2844def90b3ef"
+        "digest": "6b5e6a8969efe05f"
       },
       {
         "tick": 3200,
-        "digest": "e8361800d0adf872"
+        "digest": "c974ebab8117b1dd"
       },
       {
         "tick": 4000,
-        "digest": "39f12e8d6d7a7e57"
+        "digest": "989f6294fd77b432"
       },
       {
         "tick": 4800,
-        "digest": "de37841a8e02a158"
+        "digest": "b76aebed94617107"
       },
       {
         "tick": 5600,
-        "digest": "69ba47ca38848d64"
+        "digest": "ccd3f6247d54047e"
       },
       {
         "tick": 6400,
-        "digest": "7aecaaee51c2a8e0"
+        "digest": "f08e86aac12374f4"
       },
       {
         "tick": 7200,
-        "digest": "eeeb1ff7e0faac39"
+        "digest": "e56950fcede1a50a"
       },
       {
         "tick": 8000,
-        "digest": "ae462294648ff056"
+        "digest": "f8863a5ff9548105"
       },
       {
         "tick": 8800,
-        "digest": "5f550aa687ad49f8"
+        "digest": "35250301738a2a2f"
       },
       {
         "tick": 9600,
-        "digest": "7f04386de119fd3f"
+        "digest": "582d4829c7ed7cb3"
       },
       {
         "tick": 10400,
-        "digest": "f93d152f8be0bb91"
+        "digest": "58c6cf86fc7e994c"
       },
       {
         "tick": 11200,
-        "digest": "e6ac8d1aa119b574"
+        "digest": "0a3f3f9626843b64"
       },
       {
         "tick": 12000,
-        "digest": "c49bd76cf8054b6e"
+        "digest": "4518c77f533511f5"
       },
       {
         "tick": 12800,
-        "digest": "58bf9b3ecdae0970"
+        "digest": "0d25bfe18b27ebbb"
       },
       {
         "tick": 13600,
-        "digest": "0069b325b9ffe277"
+        "digest": "ba7e05be019cbc20"
       }
     ],
-    "digest": "f8f7e32837537e22"
+    "digest": "44bf69e4afb0ac06"
   }
 }

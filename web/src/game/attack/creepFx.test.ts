@@ -17,6 +17,9 @@ import {
   LABEL_PER_TARGET,
   LABEL_RISE,
   mouthPoint,
+  facingMouthPoint,
+  FACING_MOUTH_REACH,
+  FACING_MOUTH_DROP,
   LABEL_TICKS,
   LABEL_WINDOW_TICKS,
   LUNGE_PX,
@@ -97,6 +100,8 @@ describe("arithmetic", () => {
     // Gorgo's reach of 35 is a stomp, not a shot.
     expect(drawsProjectile("G1", true)).toBe(false);
     expect(drawsProjectile("G4", true)).toBe(false);
+    // Krampus punches: no shard on a blow (his Ice Shards at a flyer are drawn apart, B10-11).
+    expect(drawsProjectile("G6", true)).toBe(false);
   });
 });
 
@@ -387,6 +392,23 @@ describe("mouthPoint", () => {
   });
 });
 
+describe("facingMouthPoint", () => {
+  const cell = { x: 100, y: -144, width: 100, height: 80 };
+
+  it("reaches the way his drawing faces, whatever the target's way", () => {
+    // Drawn facing right while spitting straight down: the mouth is out on his right, not under his chin.
+    const right = facingMouthPoint(cell, 0);
+    expect(right.x).toBeCloseTo(150 + 100 * FACING_MOUTH_REACH, 6);
+    expect(right.y).toBeCloseTo(-144 + 80 * FACING_MOUTH_DROP, 6);
+    expect(facingMouthPoint(cell, Math.PI).x).toBeCloseTo(150 - 100 * FACING_MOUTH_REACH, 6);
+    expect(right.x).toBeGreaterThan(mouthPoint(cell, { x: 150, y: 400 }).x);
+    // Classic's Flash Fomor: further out and lower.
+    const classic = facingMouthPoint(cell, 0, true);
+    expect(classic.x).toBeGreaterThan(right.x);
+    expect(classic.y).toBeGreaterThan(right.y);
+  });
+});
+
 /* ── Whose shot looks like what ─────────────────────────────────────────── */
 
 /** The colours the shots' graphics fill and stroke with this frame. */
@@ -407,6 +429,8 @@ describe("projectile styles", () => {
     expect(projectileStyle("C12")).toBe("rocket");
     expect(projectileStyle("G3")).toBe("fomor");
     expect(projectileStyle("C15")).toBe("zafreeti");
+    // Krampus's Ice Shards fly as ice (beta 10).
+    expect(projectileStyle("G6")).toBe("frostball");
     expect(projectileStyle("C16")).toBe("vorg");
     for (const id of ["C14", "C19", "IC7", "C1", ""]) expect(projectileStyle(id)).toBe("fireball");
   });

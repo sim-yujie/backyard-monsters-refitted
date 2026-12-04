@@ -188,17 +188,72 @@ describe("an attack started under older rules replays exactly as it was fought",
     expect(input.wholeHealth).toBe(true);
   });
 
-  test("an attack started on 9.1 or 9.2, landed after patch 9.3, keeps both too", () => {
+  test("an attack started on 9.1 or 9.2, landed after patch 9.3 or beta 10, keeps both too", () => {
     const input = inputOf(sent, sessionOf("90eed38ba0369a60"));
     expect(input.flashKrallen).toBe(true);
     expect(input.wholeHealth).toBe(true);
   });
 
-  test("an attack started on 9.3, landed after patch 9.4, keeps both too, without whole zombie health", () => {
+  test("an attack started on beta 10's rules before 9.1 was merged back keeps both too", () => {
+    const input = inputOf(sent, sessionOf("a332754d0da35501"));
+    expect(input.flashKrallen).toBe(true);
+    expect(input.wholeHealth).toBe(true);
+  });
+
+  test("an attack started on 9.3, landed after patch 9.4 or beta 10, keeps both too, without whole zombie health", () => {
     const input = inputOf(sent, sessionOf("01545754b36f7e91"));
     expect(input.flashKrallen).toBe(true);
     expect(input.wholeHealth).toBe(true);
     expect(input.wholeZombieHealth).toBe(false);
+  });
+
+  test("an attack started on beta 10's rules before 9.3 was merged back keeps both too", () => {
+    const input = inputOf(sent, sessionOf("0ef5e733bb9791ac"));
+    expect(input.flashKrallen).toBe(true);
+    expect(input.wholeHealth).toBe(true);
+  });
+
+  test("an attack started on beta 10's rules before 9.4 was merged back keeps both, without whole zombie health", () => {
+    const input = inputOf(sent, sessionOf("1fcca3d9e14dafab"));
+    expect(input.flashKrallen).toBe(true);
+    expect(input.wholeHealth).toBe(true);
+    expect(input.wholeZombieHealth).toBe(false);
+  });
+
+  test("an attack started on patch 9.4 as it went live, landed after beta 10, keeps both and whole zombie health", () => {
+    const input = inputOf(sent, sessionOf("d84f0083e522b278"));
+    expect(input.flashKrallen).toBe(true);
+    expect(input.wholeHealth).toBe(true);
+    expect(input.wholeZombieHealth).toBe(true);
+  });
+
+  test("an attack started on beta 10's rules after 9.4 was merged back keeps both and whole zombie health", () => {
+    const input = inputOf(sent, sessionOf("ec7a25ee8ac7348a"));
+    expect(input.flashKrallen).toBe(true);
+    expect(input.wholeHealth).toBe(true);
+    expect(input.wholeZombieHealth).toBe(true);
+  });
+
+  test("an attack started on beta 10's rules before the champion pentagon keeps both and whole zombie health", () => {
+    const input = inputOf(sent, sessionOf("ab679a9211344ade"));
+    expect(input.flashKrallen).toBe(true);
+    expect(input.wholeHealth).toBe(true);
+    expect(input.wholeZombieHealth).toBe(true);
+  });
+
+  test("an attack started on beta 10's rules before the longer flyer reach keeps both and whole zombie health", () => {
+    const input = inputOf(sent, sessionOf("82b85d011f8e0b63"));
+    expect(input.flashKrallen).toBe(true);
+    expect(input.wholeHealth).toBe(true);
+    expect(input.wholeZombieHealth).toBe(true);
+  });
+
+  test("an attack started on beta 10's rules after 9.6 was merged back keeps both and whole zombie health", () => {
+    const input = inputOf(sent, sessionOf("3f7ffb103a0aa6d9"));
+    expect(input.flashKrallen).toBe(true);
+    expect(input.wholeHealth).toBe(true);
+    expect(input.wholeZombieHealth).toBe(true);
+    expect(input.powerlessKorath).toBe(false);
   });
 
   test("raises a Rezghul's zombie on a whole full health only when the session's rules are these", () => {
@@ -275,13 +330,15 @@ describe("a Rezghul zombie's whole full health follows the session's rules (patc
 });
 
 /**
- * Korath has no powers in beta 9 (patch 9.6, owner, 1 Dec 2026: his abilities
- * unlock with event gems in beta 10). The server fights an attack started on
- * these rules with none, whatever his power level, and one started on 9.4's or
- * 9.5's rules (or older) with the powers his power level gave, as it was
- * fought, keeping every rule those versions already had.
+ * Korath had no powers in beta 9 (patch 9.6, owner, 1 Dec 2026), and beta 10
+ * gives them back, unlocked with event gems. The server fights an attack
+ * started on 9.6's rules, `8021e5803bbdf2e4`, with none, whatever his power
+ * level, as it was fought; one started on beta 10's rules (or on 9.5's and
+ * older) with the powers his power level gives. A 9.6 attack keeps every
+ * other rule 9.6 had.
  */
-describe("Korath's powers follow the session's rules (patch 9.6)", () => {
+describe("Korath's powers follow the session's rules (main's 9.6 merged back)", () => {
+  const RULES_9_6 = "8021e5803bbdf2e4";
   const RULES_9_4 = "d84f0083e522b278";
   const korathAttacker = {
     academy: {},
@@ -305,29 +362,28 @@ describe("Korath's powers follow the session's rules (patch 9.6)", () => {
       tick: 6_000,
     })!;
 
-  test("an attack started on 9.4 or 9.5, landed after patch 9.6, keeps every rule they had, Korath's powers too", () => {
-    const input = inputOn(RULES_9_4);
+  test("an attack started on 9.6, landed after beta 10 went live, keeps every rule 9.6 had, Korath powerless too", () => {
+    const input = inputOn(RULES_9_6);
     expect(input.flashKrallen).toBe(true);
     expect(input.wholeHealth).toBe(true);
     expect(input.wholeZombieHealth).toBe(true);
-    expect(input.powerlessKorath).toBe(false);
+    expect(input.powerlessKorath).toBe(true);
   });
 
-  test("fights Korath with no powers only when the session's rules are these", () => {
-    expect(inputOn(RULES_VERSION).powerlessKorath).toBe(true);
-    for (const old of [RULES_9_4, "01545754b36f7e91", OLD_RULES, undefined]) {
-      expect(inputOn(old).powerlessKorath).toBe(false);
+  test("fights Korath with no powers only when the session's rules are 9.6's", () => {
+    for (const other of [RULES_VERSION, "3f7ffb103a0aa6d9", "82b85d011f8e0b63", RULES_9_4, "01545754b36f7e91", OLD_RULES, undefined]) {
+      expect(inputOn(other).powerlessKorath).toBe(false);
     }
   });
 
   test(
-    "a power level 3 Korath on 9.4's rules replays as fought, powers on; one on these rules fights without them",
+    "a power level 3 Korath on 9.6's rules replays as fought, powerless; one on these rules fights with his powers",
     () => {
       const now = replayAbandonedAttack(inputOn(RULES_VERSION));
-      const old = inputOn(RULES_9_4);
+      const old = inputOn(RULES_9_6);
       const fought = replayAbandonedAttack(old);
-      expect(replayAbandonedAttack({ ...inputOn(RULES_VERSION), powerlessKorath: false })).toEqual(fought);
-      expect(replayAbandonedAttack({ ...old, powerlessKorath: true })).toEqual(now);
+      expect(replayAbandonedAttack({ ...inputOn(RULES_VERSION), powerlessKorath: true })).toEqual(fought);
+      expect(replayAbandonedAttack({ ...old, powerlessKorath: false })).toEqual(now);
       expect(now).not.toEqual(fought);
     },
     REPLAY_TIMEOUT_MS

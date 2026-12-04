@@ -1,5 +1,5 @@
 import { KRALLEN_MAX_LEVEL, type EventReward } from "../../game-data/events/eventRewards.js";
-import { krallenHuntMinimum, tierNeed, type LadderTier } from "../../game-data/events/events.js";
+import { huntGoalsOf, krallenHuntMinimum, tierNeed, type LadderTier } from "../../game-data/events/events.js";
 import { krallenStartLevel } from "./krallenPenalty.js";
 import { lockedReason, type EventPlayer } from "./eventPlayer.js";
 import { NO_PROGRESS, type EventProgress } from "./progressStore.js";
@@ -33,6 +33,8 @@ export interface EventView {
   text: string;
   kind: string;
   banner: string | null;
+  /** The Classic look's banner, or null to use `banner` there too. */
+  bannerClassic: string | null;
   /** "ended": over, with a ladder tier the player can still claim until `claimUntil`. */
   status: "active" | "upcoming" | "ended";
   /** Unix seconds. */
@@ -73,7 +75,7 @@ const penaltyOf = (progress: EventProgress): { from: number; to: number } | null
 };
 
 /** A player with nothing known: may take part, no Krallen. */
-const ANYONE: EventPlayer = { townHall: Number.POSITIVE_INFINITY, tutorialDone: true, krallenLevel: 0 };
+const ANYONE: EventPlayer = { townHall: Number.POSITIVE_INFINITY, tutorialDone: true, krallenLevel: 0, mapRoom2: true };
 
 /** The calendar as the player stands in it at `now`. */
 export const calendarView = (
@@ -115,6 +117,7 @@ export const eventView = (
     text: firstTier ? text.replaceAll("{goal}", amountWords(needOf(firstTier))) : text,
     kind: event.kind,
     banner: event.banner ?? null,
+    bannerClassic: event.bannerClassic ?? null,
     status,
     startsAt: window.startsAt,
     endsAt: window.endsAt,
@@ -138,7 +141,7 @@ export const eventView = (
           maxLevel: KRALLEN_MAX_LEVEL,
           auraUntil: player.krallenAuraUntil ?? 0,
           startLevel,
-          minimum: krallenHuntMinimum(startLevel),
+          minimum: krallenHuntMinimum(startLevel, huntGoalsOf(event)),
           penalty: penaltyOf(progress),
         }
       : null,

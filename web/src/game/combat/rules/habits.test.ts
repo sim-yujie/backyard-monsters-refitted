@@ -69,12 +69,7 @@ interface Fight {
 /** The buildings a champion walks to in turn, the first four. */
 const picks = (buildings: CombatBuildingDataMap, fight: Fight): number[] => {
   const yard = buildEngineYard({ buildingdata: buildings, buildinghealthdata: {}, resources: RESOURCES });
-  // A log stamped `hv` 1 was fought before patch 9.6, with Korath's powers.
-  const battle = createBattle(yard, {
-    seed: 22001,
-    levels: {},
-    ...(fight.hv === 1 ? { powerlessKorath: false } : {}),
-  });
+  const battle = createBattle(yard, { seed: 22001, levels: {} });
   const wait = fight.wait ?? 0;
   if (fight.army) battle.apply({ kind: "fling", t: 0, r: 50, ...fight.army });
   for (let frame = 0; frame < wait; frame += 1) battle.step();

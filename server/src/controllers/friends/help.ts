@@ -12,6 +12,7 @@ import { isAttackActive } from "../../services/base/isAttackActive.js";
 import { notifyFriend, type FriendNotice } from "../../services/friends/friendNotifications.js";
 import { LEGACY_HELPS_LEFT } from "../../services/friends/helpConfig.js";
 import { markHelped } from "../../services/friends/helpedMark.js";
+import { dropFriendsHelp } from "../../services/friends/friendsHelpCache.js";
 import {
   friendsSince,
   helpsToday,
@@ -298,6 +299,7 @@ export const helpAnswer = async (em: EntityManager, user: User, body: unknown, n
     };
   }));
 
+  await dropFriendsHelp(helper, now);
   await dropOwnerSight(owner, done.ownerFlingerBefore, done.ownerFlingerAfter);
   await notifyFriend(em, owner, helpNoticeOf(helper, done.helperName, done.landed), new Date(now * 1000));
   // The owner's open yard reads itself again on their next presence ping (#374).

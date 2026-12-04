@@ -1,5 +1,6 @@
 import type { RaidApi, RaidPreference, RaidResult } from "@/api/raid";
 import { TROJAN_TRIBE } from "@/game/trojan/trojanHorse";
+import { isFrostRaid, showsReveal } from "./frostRaid";
 
 /**
  * After a raid has landed (issue #226 WP4, `docs/design/wild-raids.md` §4.3):
@@ -10,6 +11,10 @@ import { TROJAN_TRIBE } from "@/game/trojan/trojanHorse";
  * Closing the frequency popup without an answer keeps the last choice, as
  * Flash's close button did.
  *
+ * Frostmaw's frost raid (beta 10, `frostRaid.ts`): the player's first shows
+ * the reveal before the result; every one thaws the yard once the frequency
+ * popup is closed (`frostSnow.ts`).
+ *
  * A landed Trojan Horse fight (`tribe: "wild"`, issue #327,
  * `docs/design/trojan-horse.md` §6) skips the frequency popup entirely:
  * Flash never asked after it (`_isAI` false), and it is not a recurring raid
@@ -17,8 +22,14 @@ import { TROJAN_TRIBE } from "@/game/trojan/trojanHorse";
  */
 
 export interface RaidAftermathView {
+  /** Frostmaw revealed (beta 10): after the player's first frost raid, before the result; resolves once closed. */
+  reveal?(result: RaidResult): Promise<void>;
+  /** A frost raid's snowfield thaws (beta 10): once its last pop-up is closed. */
+  thaw?(): void;
   /** Shows the result; resolves once the player has closed it. */
   result(result: RaidResult): Promise<void>;
+  /** A wave event's wave (`result.wave`): its own result in place of the raid's; resolves once closed. */
+  wave(result: RaidResult): Promise<void>;
   /** Asks more, same or less; resolves with the answer, or null when closed without one. */
   frequency(tribe: string, defended: boolean): Promise<RaidPreference | null>;
   /** A short line when the answer could not be saved. */
@@ -33,9 +44,25 @@ export interface RaidAftermathOptions {
 /** Runs the two popups for one landed raid; resolves when both are done. */
 export const runRaidAftermath = async (options: RaidAftermathOptions, result: RaidResult): Promise<void> => {
   const { api, view } = options;
-  await view.result(result);
-  if (result.tribe === TROJAN_TRIBE) return;
-  const preference = await view.frequency(result.tribe, result.defended);
+  // A wave event's wave has its own result and is no recurring raid to tune.
+  // A late answer kept without its wave part (`landedResult`) shows nothing;
+  // the Events card has the new count.
+  if (result.wave || result.tribe === "wave") {
+    if (result.wave) await view.wave(result);
+    return;
+  }
+  // Frostmaw's frost raid (beta 10): the reveal first, once; the snow thaws
+  // when the last pop-up is closed, however it is closed.
+  const frost = isFrostRaid(result);
+  let preference: RaidPreference | null;
+  try {
+    if (showsReveal(result)) await view.reveal?.(result);
+    await view.result(result);
+    if (result.tribe === TROJAN_TRIBE) return;
+    preference = await view.frequency(result.tribe, result.defended);
+  } finally {
+    if (frost) view.thaw?.();
+  }
   if (preference === null) return;
   try {
     await api.frequency(preference);

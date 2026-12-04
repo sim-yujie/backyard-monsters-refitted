@@ -4,8 +4,8 @@ import type { Save } from "../../database/models/save.model.js";
 import { monsterStats } from "../../game-data/stats/monsterStats.js";
 import {
   CHAMPION_MAX_FOOD_BONUS,
-  CHAMPION_MAX_POWER_LEVEL,
   KRALLEN_MAX_POWER_LEVEL,
+  championMaxPower,
   championByType,
   championStatWithFood,
   isChampionStance,
@@ -115,17 +115,21 @@ export const championLevelsOf = (t: number): number => {
   return t === KRALLEN_TYPE ? 5 : t >= 1 && t <= 4 ? 6 : 0;
 };
 
-/** Korath's champion type: no power levels in a test (patch 9.6). */
+/** Korath's champion type: no abilities in a test (owner, 1 Dec 2026). */
 export const KORATH_TYPE = 4;
 
 /**
- * The highest power level champion type `t` can have: Korath none (patch
- * 9.6, owner, 1 Dec 2026: his abilities unlock with event gems in beta 10,
- * and the fight rules give him none), so a test army with a powered Korath
- * is refused.
+ * The highest power level champion type `t` can have in a test: Korath none
+ * (owner, 1 Dec 2026: his abilities unlock only with event gems, so a made-up
+ * test army cannot hand him any), so a test army with a powered Korath is
+ * refused; Krallen 2; Gorgo, Drull and Fomor their base plus three.
  */
 export const championPowerOf = (t: number): number =>
-  t === KORATH_TYPE ? 0 : t === KRALLEN_TYPE ? KRALLEN_MAX_POWER_LEVEL : CHAMPION_MAX_POWER_LEVEL;
+  t === KORATH_TYPE
+    ? 0
+    : t === KRALLEN_TYPE
+      ? KRALLEN_MAX_POWER_LEVEL
+      : championMaxPower(championByType(t) ?? "");
 
 /** One row of a test army. */
 export interface TestRow {

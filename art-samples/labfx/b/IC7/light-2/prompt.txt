@@ -1,0 +1,10 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 6 separate LIGHT effect pieces for the browser game Backyard Monsters Revamped, in a grid of 3 columns x 2 rows, for the Inferno monster Sabnox's Lab ability "Burn" (whatever Sabnox hits, a building or a monster, catches fire and burns for 4 seconds). The background of the WHOLE image is flat PURE BLACK (#000000), no gradient, no stars, no texture. The pieces are painted in bright WHITE and silver-grey only (no colour at all): the game tints them in code and lays each over a dark ink copy of itself, and black means fully see-through. Match the attached reference sheet: aggressive, sharp, menacing painterly brushwork, torn edges; no smooth geometric rings, no cartoon icons, no vector outlines.
+
+Each column is one piece; row 1 and row 2 are two different takes of it.
+Column 1, a SCORCH LASH: a brutal S-curved whip of fire cracking HORIZONTALLY across the cell (left to right, about 90% of the cell width), a thick burning spine 7-9 px thick at 55 px long, ragged flame tongues licking off its top edge, a hooked burning tip at the right.
+Column 2, an IGNITE BURST: an explosive ignition flare, a burst of hooked jagged flame tongues bursting out from a hot middle, limbs 7 px thick at 38 px, torn and flickering, not a neat star.
+Column 3, a CINDER DART: a jagged rising cinder with a flickering tail lying VERTICALLY (point up), a hot ember head trailing a torn streak below it, 4 px thick at 24 px tall.
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.

@@ -5,6 +5,7 @@ import { postgres } from "../../server.js";
 import { invalidateSightIfFlingerClockChanged } from "../../services/maproom/sight/sightService.js";
 import { isAttackActive } from "../../services/base/isAttackActive.js";
 import { settleKrallenHunts } from "../../services/events/krallenPenalty.js";
+import { settleMonsterMadnessClears } from "../../services/events/monsterMadnessClears.js";
 import { sqlProgressStore, type KrallenPenaltyNotice } from "../../services/events/progressStore.js";
 import { notifyAndCount } from "../../services/notifications/notifications.js";
 import { countRaidSession } from "../../services/raids/raidSchedule.js";
@@ -65,7 +66,12 @@ export const yardRoute =
 export const catchUpOwnerYard = async (
   save: Save,
   keepFight?: string
-): Promise<{ save: Save; completed: CompletedJob[]; trojanPlaced: boolean; krallenPenalties: KrallenPenaltyNotice[] }> => {
+): Promise<{
+  save: Save;
+  completed: CompletedJob[];
+  trojanPlaced: boolean;
+  krallenPenalties: KrallenPenaltyNotice[];
+}> => {
   // An alliance trade request that ran out, or whose alliance the player
   // left, gives back what it holds first, so the yard loads with it (one
   // indexed look when there is none; never throws). Loaded lazily: the load
@@ -82,6 +88,10 @@ export const catchUpOwnerYard = async (
     krallenPenalties = await settleKrallenHunts(tx, sqlProgressStore, locked, now, {
       underAttack: isAttackActive(locked),
     });
+    // A Monster Madness clear the takeover failed to record, once its run's
+    // claims closed: recorded now, its prize waiting for the pick, never lost
+    // (owner, 29 + 30 Nov 2026; `monsterMadnessClears.ts`).
+    await settleMonsterMadnessClears(tx, sqlProgressStore, locked, now);
   }).then((result) => ({ ...result, trojanPlaced, krallenPenalties }));
 };
 

@@ -1,4 +1,4 @@
-import { Container, Graphics, Rectangle, Sprite, type Renderer, type Texture } from "pixi.js";
+import { Container, Graphics, Rectangle, Sprite, Texture, type Renderer } from "pixi.js";
 import { YardBuildings } from "./YardBuildings";
 import { NO_WORK, readWork, type WorkSource } from "./buildingWork";
 import { flightEnds, flightTotals, planFlights, TOWN_HALL_TYPE, type BankSource, type Flight } from "./collectFx";
@@ -25,11 +25,29 @@ import { MonsterSheetTextures, prefersReducedMotion } from "@/game/attack/Attack
 import { loadYardSheet } from "@/game/attack/sheetQueue";
 import { yardArtGate } from "./yardArtGate";
 import { currentSeason, onSeasonChange, type Season } from "@/game/season";
+import {
+  SWEEP_FADE_SECONDS,
+  SWEEP_HOLD_SECONDS,
+  SWEEP_SECONDS,
+  SWEEP_WAIT_SECONDS,
+  THAW_HOLD_SECONDS,
+  THAW_SECONDS,
+  beyondFront,
+  easeInOutCubic,
+  easeInOutSine,
+  easeOutQuad,
+  frostSnowOn,
+  onFrostSnowChange,
+} from "@/game/raid/frostSnow";
 import { onGroundChange } from "./groundChoice";
 import { classicLook } from "@/game/classicLook";
 import { thanksgivingSkin } from "./thanksgivingSkin";
 import { YardTurkeys } from "./YardTurkeys";
-import { YardDressUp } from "./YardDressUp";
+import { thanksgivingDressUp, YardDressUp } from "./YardDressUp";
+import { winterDressUp } from "./winterSkin";
+import { flakeCount, YardSnowfall } from "./YardSnowfall";
+import { PresentGlows } from "./presentGlow";
+import { onQualityChange, quality } from "@/game/quality";
 import { UpgradePreview } from "./UpgradePreview";
 import { upgradeLook } from "./upgradeLook";
 import { BlueprintLayer } from "./planner/BlueprintLayer";
@@ -58,6 +76,7 @@ import {
   rangeHoverFrame,
 } from "./towerRangeHover";
 import { artUrl } from "../../artUrl";
+import { PRESENT_SCALE, presentArtUrl, presentPicture } from "./presentArt";
 
 /**
  * The yard's scene graph: ground, mushrooms, buildings and the selection
@@ -103,8 +122,18 @@ export class YardRenderer {
   private readonly buildings = new YardBuildings();
   /** Thanksgiving: turkeys roam in place of the mushrooms (`YardTurkeys.ts`). */
   private readonly turkeys = new YardTurkeys(this.buildings);
-  /** Thanksgiving: the props round the plot (`YardDressUp.ts`). */
+  /** Thanksgiving and Christmas: the props round the plot (`YardDressUp.ts`). */
   private readonly dressUp = new YardDressUp(this.buildings);
+  /** Christmas: the falling snow (`YardSnowfall.ts`), sized for the screen and the Quality. */
+  private readonly snowfall = new YardSnowfall();
+  /** Christmas: the gold glow on the ground under each hunt present (`presentGlow.ts`). */
+  private readonly presentGlows = new PresentGlows();
+  /** The screen size the snow was counted for. */
+  private snowScreen = "";
+  /** A new Quality pick counts the snow again (Low stops it, Medium halves it) without waiting for a resize. */
+  private readonly unwatchSnowQuality = onQualityChange(() => {
+    this.snowScreen = "";
+  });
   /** The ghost of a building's next look while its window offers the upgrade (beta 8); see `setUpgradePreview`. */
   private readonly upgradePreview = new UpgradePreview();
   /** Holds the ghost, so the blueprint view can hide it while the ghost keeps its own visibility. */
@@ -215,6 +244,10 @@ export class YardRenderer {
   private pumpkin: Texture | null = null;
   /** Whether the pumpkin is being asked for, so a second Halloween does not ask twice. */
   private pumpkinLoading = false;
+  /** The Christmas present that stands in for a mushroom (`presentArt.ts`), once it has loaded. */
+  private present: Texture | null = null;
+  /** Whether the present is being asked for. */
+  private presentLoading = false;
   /**
    * The painted mushrooms of this page's look, one per art variant
    * (`mushroomArt.ts`), once they have loaded; a missing one is null and its
@@ -224,6 +257,13 @@ export class YardRenderer {
   /** Whether `destroy` has run: a pumpkin still being retried then gives up. */
   private destroyed = false;
   private unwatchSeason: (() => void) | null = null;
+  /** A frost raid's snowfield (beta 10, `game/raid/frostSnow.ts`): the yard snowed over. */
+  private frostOn = false;
+  private unwatchFrost: (() => void) | null = null;
+  /** The snow sweeping in, or thawing away, while it does. */
+  private frostFx: FrostSweep | null = null;
+  /** How the ground was last laid, for the sweep's veil to be laid the same. */
+  private groundLaid: Parameters<YardGround["layout"]> | null = null;
   /** Follows the ground the player picks in Settings (`groundChoice.ts`). */
   private unwatchGround: (() => void) | null = null;
   private yard: Yard | null = null;
@@ -270,8 +310,10 @@ export class YardRenderer {
       this.rangeOval,
       this.helpMarks.ground,
       this.buildings.shadows,
+      this.presentGlows.root,
       this.buildings.tops,
       this.giblets.root,
+      this.snowfall.root,
       this.collect.root,
       this.blueprint.root,
       this.chrome,
@@ -298,8 +340,17 @@ export class YardRenderer {
       this.setSeason(currentSeason());
       this.unwatchSeason = onSeasonChange((season) => this.setSeason(season));
     }
+    // A frost raid's snowfield, as the fight left it (beta 10): the yard after
+    // the fight opens snowed over; the aftermath thaws it.
+    if (!this.unwatchFrost) {
+      if (frostSnowOn()) this.setFrostSnow(true, "now");
+      this.unwatchFrost = onFrostSnowChange((on) => this.setFrostSnow(on, on ? "now" : "thaw"));
+    }
     // And the ground the player picks, at once (owner, 12 Nov 2026).
-    this.unwatchGround ??= onGroundChange((ground) => this.ground.setGround(ground));
+    this.unwatchGround ??= onGroundChange((ground) => {
+      this.ground.setGround(ground);
+      this.refreshSnowContact();
+    });
   }
 
   /**
@@ -329,6 +380,22 @@ export class YardRenderer {
           this.pumpkinLoading = false;
         });
     }
+    if (season === "christmas" && !this.present && !this.presentLoading) {
+      this.presentLoading = true;
+      void loadWithRetries(presentArtUrl(), () => this.destroyed)
+        .then(
+          (texture) => {
+            if (this.destroyed) return;
+            this.present = texture;
+            this.redrawMushrooms();
+          },
+          (caught: unknown) =>
+            console.warn(`The Christmas present did not load in ${LOAD_TRIES} tries; mushrooms stay.`, caught),
+        )
+        .finally(() => {
+          this.presentLoading = false;
+        });
+    }
     if (season === "thanksgiving") {
       // The mushrooms stay until the turkeys arrive, and for good if they never do.
       // Behind the buildings' pictures, like the monsters (beta 9).
@@ -341,6 +408,150 @@ export class YardRenderer {
     }
     this.dressYard();
     this.redrawMushrooms();
+    this.refreshSnowContact();
+  }
+
+  /**
+   * A frost raid's snowfield on or off (beta 10, owner 29 Nov 2026; neon's
+   * direction A): the Christmas snow over the whole ground, falling snow by
+   * the Quality, no props and no presents. `sweep` brings it in behind a
+   * diagonal front that crosses the screen in about 2 s, a mist band riding
+   * the front on the ground (a fade on Low); `thaw` fades it away in about 1.4 s; `now`
+   * (and reduced motion) at once. Call it with `sweep` before the yard is
+   * shown, so the snow's contact patches are laid with the buildings rather
+   * than by showing the yard again mid-fight.
+   */
+  setFrostSnow(on: boolean, how: "now" | "sweep" | "thaw" = "now"): void {
+    if (on === this.frostOn) return;
+    this.frostOn = on;
+    this.endFrostFx();
+    const animate = how !== "now" && !prefersReducedMotion() && this.yard?.kind !== "inferno";
+    // The veil is the yard as it looked before: laid over the new ground and taken away.
+    if (animate) this.startFrostFx(on ? "in" : "thaw");
+    this.ground.setFrost(on);
+    this.snowScreen = "";
+    this.refreshSnowContact();
+  }
+
+  /** Whether the yard is snowed over for a frost raid. */
+  get frostSnow(): boolean {
+    return this.frostOn;
+  }
+
+  private startFrostFx(kind: "in" | "thaw"): void {
+    const veil = new YardGround();
+    veil.setSeason(this.season);
+    // The thaw's veil is the snow; the sweep's is the yard as it was.
+    veil.setFrost(kind === "thaw");
+    veil.root.eventMode = "none";
+    this.root.addChildAt(veil.root, this.root.getChildIndex(this.ground.root) + 1);
+    const fade = kind === "thaw" || quality() === "low";
+    let mask: Graphics | null = null;
+    let mist: Sprite | null = null;
+    if (!fade) {
+      mask = new Graphics();
+      this.root.addChildAt(mask, this.root.getChildIndex(veil.root) + 1);
+      veil.root.mask = mask;
+      mist = new Sprite(frostMistTexture());
+      mist.anchor.set(0.5);
+      mist.alpha = 0;
+      // On the ground, under the buildings and the monsters: a cold fog riding
+      // the front, never a white flash over the fight (neon's sweep check).
+      mist.tint = 0xdff3ff;
+      mist.eventMode = "none";
+      this.root.addChildAt(mist, this.root.getChildIndex(mask) + 1);
+    }
+    this.frostFx = { kind, veil, mask, mist, fade, since: frostClock(), started: false };
+    this.layVeil();
+  }
+
+  /** Lays the veil as the ground is laid, and fetches its pictures. */
+  private layVeil(): void {
+    const fx = this.frostFx;
+    if (!fx || !this.groundLaid) return;
+    fx.veil.layout(...this.groundLaid);
+    void fx.veil.loadTiles();
+  }
+
+  private endFrostFx(): void {
+    const fx = this.frostFx;
+    if (!fx) return;
+    this.frostFx = null;
+    fx.veil.root.mask = null;
+    fx.mask?.destroy();
+    fx.mist?.destroy();
+    fx.veil.destroy();
+    this.snowfall.root.alpha = 1;
+  }
+
+  /**
+   * One frame of the sweep or the thaw. Timed by the clock, not by adding up
+   * frame times, so it takes its 2 s (or 1.4 s) however many frames draw it.
+   */
+  private stepFrostFx(visible: Rect): void {
+    const fx = this.frostFx;
+    if (!fx) return;
+    const elapsed = frostClock() - fx.since;
+    const snowing = fx.kind === "in";
+    // Christmas's own snow already falls (25 Dec to 2 Jan): it neither fades in nor out with the raid's.
+    const fadeFlakes = this.season !== "christmas";
+    if (!fx.started) {
+      // The veil covers all until both grounds have their pictures, or the wait is up.
+      const ready = (fx.veil.tilesReady && this.ground.tilesReady) || elapsed >= SWEEP_WAIT_SECONDS;
+      if (fx.mask) fx.mask.clear().rect(visible.x - 4_000, visible.y - 4_000, 10_000, 10_000).fill(0xffffff);
+      if (fadeFlakes) this.snowfall.root.alpha = snowing ? 0 : 1;
+      if (!ready) return;
+      fx.started = true;
+      fx.since = frostClock();
+      return;
+    }
+    const hold = snowing ? SWEEP_HOLD_SECONDS : THAW_HOLD_SECONDS;
+    const length = !snowing ? THAW_SECONDS : fx.fade ? SWEEP_FADE_SECONDS : SWEEP_SECONDS;
+    const t = (elapsed - hold) / length;
+    if (t >= 1) {
+      this.endFrostFx();
+      return;
+    }
+    if (t < 0) return;
+    const p = snowing ? (fx.fade ? easeInOutCubic(t) : easeInOutSine(t)) : easeOutQuad(t);
+    if (fadeFlakes) this.snowfall.root.alpha = snowing ? p : 1 - p;
+    if (fx.fade || !fx.mask || !fx.mist) {
+      fx.veil.root.alpha = 1 - p;
+      return;
+    }
+    // The front: the line x + y = c, from the screen's top left corner to its bottom right.
+    // Just past the screen's corners, so the front is in sight from its first frame to its last.
+    const pad = Math.max(visible.width, visible.height) * 0.04;
+    const [left, top] = [visible.x - pad, visible.y - pad];
+    const [right, bottom] = [visible.x + visible.width + pad, visible.y + visible.height + pad];
+    const c = left + top + (right + bottom - left - top) * p;
+    const far = 4_000;
+    fx.mask.clear().poly(beyondFront(left - far, top - far, right + far, bottom + far, c)).fill(0xffffff);
+    // The mist rides the front, brightest halfway across.
+    const cx = visible.x + visible.width / 2;
+    const cy = visible.y + visible.height / 2;
+    const d = (c - (cx + cy)) / 2;
+    fx.mist.position.set(cx + d, cy + d);
+    fx.mist.rotation = -Math.PI / 4;
+    fx.mist.width = Math.hypot(visible.width, visible.height) * 1.4;
+    fx.mist.height = Math.max(visible.width, visible.height) * 0.16;
+    fx.mist.alpha = Math.sin(Math.PI * p) * 0.8;
+  }
+
+  /**
+   * The snow's contact patches (`snowContact.ts`) are laid when buildings are
+   * shown: when the snow comes or goes under a yard already on screen (the
+   * season, or the player's ground), the yard is shown again, once, keeping
+   * what the planner stored and what the scene conceals (an enemy's traps).
+   */
+  private refreshSnowContact(): void {
+    const yard = this.yard;
+    if (!yard || this.buildings.snowContact === this.ground.seasonSnow) return;
+    const stored = [...this.stored];
+    const concealed = [...this.concealed];
+    this.show(yard);
+    for (const id of stored) this.setBuildingStored(id, true);
+    for (const id of concealed) this.setConcealed(id, true);
   }
 
   /**
@@ -369,11 +580,43 @@ export class YardRenderer {
     this.placeFinds(yard, []);
   }
 
-  /** Lays (or takes away) the Thanksgiving props round the plot, for the yard on screen. */
+  /**
+   * The Christmas snowfall, one frame: counted again when the screen's size
+   * changes (`flakeCount`), then moved. Off outside Christmas, on Low, in an
+   * Inferno yard, with reduced motion asked for, and with `?snow=0` on the
+   * page's address (for frame-time checks).
+   */
+  private fallSnow(visible: Rect, deltaSeconds: number): void {
+    const screen = this.pixi?.screen;
+    if (!screen) return;
+    const on =
+      (this.season === "christmas" || this.frostOn || this.frostFx?.kind === "thaw") &&
+      this.yard !== null &&
+      this.yard.kind !== "inferno" &&
+      !prefersReducedMotion() &&
+      !snowSwitchedOff();
+    const key = on ? `${screen.width}x${screen.height}` : "";
+    if (key !== this.snowScreen) {
+      this.snowScreen = key;
+      this.snowfall.setFlakes(on ? flakeCount(screen.width, screen.height, quality()) : 0, screen.width < 600);
+    }
+    if (this.snowfall.count === 0) return;
+    this.snowfall.root.visible = true;
+    this.snowfall.update(visible, screen.width, screen.height, deltaSeconds);
+  }
+
+  /** Lays (or takes away) the season's props round the plot (Thanksgiving, Christmas), for the yard on screen. */
   private dressYard(): void {
     const yard = this.yard;
-    const on = this.season === "thanksgiving" && yard !== null && yard.kind !== "inferno";
-    void this.dressUp.layout(on ? yard.bounds : null, yard?.savedAt || 1, on ? thanksgivingSkin() : null, classicLook());
+    const surface = yard !== null && yard.kind !== "inferno";
+    const set =
+      !surface ? null
+      : this.season === "thanksgiving" ? thanksgivingDressUp(thanksgivingSkin())
+      : this.season === "christmas" ? winterDressUp()
+      : null;
+    const keepClear =
+      set && yard ? yard.buildings.map((one) => yardToWorld(yard.bounds, one.x + one.footprint[0] / 2, one.y + one.footprint[1] / 2)) : [];
+    void this.dressUp.layout(set ? yard!.bounds : null, yard?.savedAt || 1, set, classicLook(), keepClear);
   }
 
   /** Buildings still waiting on, or missing, their picture. */
@@ -411,18 +654,17 @@ export class YardRenderer {
     // The base seed keeps one yard's grass the same between visits. Somebody
     // else's yard sits on open grass with no plot edge (see `Yard.foreign`).
     // An Inferno yard stands on lava (`BASE.as:1493-1495`).
-    this.ground.layout(
-      yard.bounds,
-      yard.savedAt || 1,
-      yard.foreign ? "open" : "plot",
-      yard.kind === "inferno" ? "lava" : "grass",
-    );
+    this.groundLaid = [yard.bounds, yard.savedAt || 1, yard.foreign ? "open" : "plot", yard.kind === "inferno" ? "lava" : "grass"];
+    this.ground.layout(...this.groundLaid);
     void this.ground.loadTiles();
+    this.layVeil();
     this.holdSheets();
 
     // The creatures outlive a redraw: out of the containers the yard is about
     // to empty, and back in once it has refilled them.
     this.life.detach();
+    // Christmas: a dark patch on the snow under each building (`snowContact.ts`, neon 28 Nov 2026).
+    this.buildings.snowContact = this.ground.seasonSnow;
     this.buildings.show(yard, atlas, this.work ? readWork(this.work.save()) : undefined);
     this.mountLife();
     this.jobBars.show(yard);
@@ -437,7 +679,8 @@ export class YardRenderer {
 
   /**
    * Stands the yard's finds: a turkey per mushroom at Thanksgiving (once the
-   * turkeys are in), else a sprite per mushroom (a pumpkin at Halloween).
+   * turkeys are in), else a sprite per mushroom (a pumpkin at Halloween, a
+   * present at Christmas).
    * `fresh` keys pop up out of the ground (#263).
    */
   private placeFinds(yard: Yard, fresh: readonly string[]): void {
@@ -459,6 +702,8 @@ export class YardRenderer {
       sprite.zIndex = mushroomZIndex(mushroom);
       this.buildings.addGuest(sprite);
       this.mushroomSprites.set(key, sprite);
+      // A hunt present glows gold on the snow, so it reads at full-yard zoom (neon, 28 Nov 2026).
+      if (this.season === "christmas") this.presentGlows.add(key, mushroom.worldX, mushroom.worldY);
       keys.add(key);
     }
     for (const key of this.popping.keys()) if (!keys.has(key)) this.popping.delete(key);
@@ -495,7 +740,12 @@ export class YardRenderer {
       this.buildings.setHelpLit(this.helpMarks.active ? this.helpMarks.lit : NO_HELP_LIT);
       this.shakeMushrooms();
       this.popMushrooms(deltaSeconds);
+      if (this.presentGlows.count > 0) this.presentGlows.update(deltaSeconds, prefersReducedMotion());
       if (this.turkeysOn) this.turkeys.update(deltaSeconds);
+      this.stepFrostFx(visible);
+      this.fallSnow(visible, deltaSeconds);
+    } else if (this.snowfall.count > 0) {
+      this.snowfall.root.visible = false;
     }
 
     if (this.chromeDirty) {
@@ -1416,6 +1666,9 @@ export class YardRenderer {
     this.openSheets();
     this.unwatchSeason?.();
     this.unwatchSeason = null;
+    this.unwatchFrost?.();
+    this.unwatchFrost = null;
+    this.endFrostFx();
     this.unwatchGround?.();
     this.unwatchGround = null;
     this.collect.destroy();
@@ -1427,6 +1680,9 @@ export class YardRenderer {
     this.popping.clear();
     this.turkeys.destroy();
     this.dressUp.destroy();
+    this.unwatchSnowQuality();
+    this.snowfall.destroy();
+    this.presentGlows.destroy();
     this.planner.destroy();
     this.jobBars.destroy();
     this.hatchMarks.destroy();
@@ -1521,15 +1777,19 @@ export class YardRenderer {
 
   /**
    * Gives a mushroom's sprite its picture, standing on its spot: the Halloween
-   * pumpkin in season, else its painted mushroom (`mushroomArt.ts`), else,
+   * pumpkin or the Christmas present in season, else its painted mushroom (`mushroomArt.ts`), else,
    * until that arrives or if it never does, the drawn glyph.
    */
   private dressMushroom(sprite: Sprite, variant: number, atlas: YardArtAtlas): void {
     const pumpkin = this.season === "halloween" ? this.pumpkin : null;
+    const present = this.season === "christmas" ? this.present : null;
     const painted = this.mushroomArt?.[mushroomArtIndex(variant)] ?? null;
     if (pumpkin) {
       sprite.texture = pumpkin;
       sprite.anchor.set(0.5, PUMPKIN_BASE);
+    } else if (present) {
+      sprite.texture = present;
+      sprite.anchor.set(0.5, presentPicture().base);
     } else if (painted) {
       sprite.texture = painted;
       const anchor = mushroomAnchor(mushroomPictureFor(variant), painted.width, painted.height);
@@ -1544,6 +1804,7 @@ export class YardRenderer {
 
   /** How big a mushroom sprite stands at rest: the Halloween pumpkin a bit bigger. */
   private mushroomSize(): number {
+    if (this.season === "christmas" && this.present) return PRESENT_SCALE;
     return this.season === "halloween" && this.pumpkin ? PUMPKIN_SCALE : 1;
   }
 
@@ -1553,6 +1814,7 @@ export class YardRenderer {
       sprite.destroy();
     }
     this.mushroomSprites.clear();
+    this.presentGlows.clear();
   }
 
   /** Moves every pop on by `deltaSeconds` and scales its mushroom (`mushroomPop.ts`). */
@@ -1560,6 +1822,7 @@ export class YardRenderer {
     for (const [key, elapsed] of this.popping) {
       const now = elapsed + deltaSeconds;
       this.mushroomSprites.get(key)?.scale.set(mushroomPopScale(now) * this.mushroomSize());
+      this.presentGlows.scale(key, mushroomPopScale(now));
       if (now >= MUSHROOM_POP_SECONDS) this.popping.delete(key);
       else this.popping.set(key, now);
     }
@@ -1646,6 +1909,11 @@ export class YardRenderer {
     this.buildings.setFlash(id, on);
   }
 
+  /** Draws a tower frozen solid by Krampus (beta 10), or puts it back; see `YardBuildings.setFrozen`. */
+  frostBuilding(id: number, on: boolean): void {
+    this.buildings.setFrozen(id, on);
+  }
+
   /**
    * Lights a building up, or puts it back, for the drop an armed bomb or the
    * bucket would make (#88); see `YardBuildings.setHighlight`. The isometric
@@ -1692,3 +1960,58 @@ const JOB_BAR_CLEARANCE = BAR_HEIGHT + 22;
 
 /** Corners as the flat point list `Graphics.poly` wants. */
 const flatten = (corners: Corners): number[] => corners.flatMap(([x, y]) => [x, y]);
+
+/** `?snow=0` (or `off`) on the page's address: no falling snow, to time frames with and without it. Read once. */
+let snowOff: boolean | null = null;
+const snowSwitchedOff = (): boolean => {
+  if (snowOff === null) {
+    const asked = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("snow");
+    snowOff = asked === "0" || asked === "off";
+  }
+  return snowOff;
+};
+
+/** A frost raid's snow sweeping in, or thawing away (`YardRenderer.setFrostSnow`). */
+interface FrostSweep {
+  readonly kind: "in" | "thaw";
+  /** The ground as it was (the sweep) or the snow (the thaw), over the new ground. */
+  readonly veil: YardGround;
+  /** The sweep's front: the veil is masked to what it has not crossed yet. */
+  readonly mask: Graphics | null;
+  /** The mist band riding the front, on the ground under the buildings. */
+  readonly mist: Sprite | null;
+  /** A fade, not a front: the thaw, and the sweep on Low. */
+  readonly fade: boolean;
+  /** Seconds ({@link frostClock}) the wait began, then the sweep or thaw. */
+  since: number;
+  started: boolean;
+}
+
+/** Seconds on the page's clock, for the sweep and the thaw. */
+const frostClock = (): number => performance.now() / 1000;
+
+let frostMist: Texture | null = null;
+
+/**
+ * The sweep's mist band: a soft white stripe, clear at both edges, drawn
+ * once on a small canvas (nothing downloaded) and stretched along the front.
+ */
+const frostMistTexture = (): Texture => {
+  if (frostMist && !frostMist.destroyed) return frostMist;
+  const canvas = document.createElement("canvas");
+  canvas.width = 8;
+  canvas.height = 128;
+  const context = canvas.getContext("2d");
+  if (context) {
+    const gradient = context.createLinearGradient(0, 0, 0, canvas.height);
+    gradient.addColorStop(0, "rgba(220, 240, 255, 0)");
+    gradient.addColorStop(0.35, "rgba(225, 242, 255, 0.55)");
+    gradient.addColorStop(0.5, "rgba(240, 250, 255, 0.9)");
+    gradient.addColorStop(0.65, "rgba(225, 242, 255, 0.55)");
+    gradient.addColorStop(1, "rgba(220, 240, 255, 0)");
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  frostMist = Texture.from(canvas);
+  return frostMist;
+};

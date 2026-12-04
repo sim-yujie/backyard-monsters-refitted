@@ -1,0 +1,17 @@
+This option is "BLIZZARD SCYTHE": curved ice blades shaped like Krampus's own curved horns sweep out IN THE AIR along a slant from his head up to the flyer, each bigger than the last, fanning outward, then a clawed vortex CROWN of curved horn-blades clamps around the flyer. The flying pieces (row 1, cells 3-6) lie HORIZONTAL and point to the RIGHT (base on the left, curved sharp tip on the right).
+Palette: ice white #F5FEFF, pale cyan #B0F2FF, glacier cyan #52D4F8, cobalt #1B7ED6, deep navy #122E4D (crisp inner bevels).
+
+Row 1 (left to right):
+- Cell 1: CHARGE: a small curved frost arc flare, centred (game size ~22 px).
+- Cell 2: CHARGE sweep: a crescent-shaped horn-sweep frost flare, 4:3, centred (~34 px).
+- Cells 3-6: four curved ice SICKLE BLADES, solid faceted ice like curved horns: cell 3 a hook, cell 4 a fin, cell 5 twin crescents (one above the other, curving OUTWARD), cell 6 a big barbed scythe. Each about 80% of the cell width, about twice as long as it is tall, every crescent with crisp dark-navy inner bevels so blades never blur together (game size 24-48 px long).
+Row 2 (the BIG FINISH and its SHATTER, all centred on the same point in the middle of the cell):
+- Cells 1-3: a CROWN of curved ice horn-blades around a point: cell 1 unfolding (~40% of the cell width), cell 2 clamping in (~70%), cell 3 FULL: a vortex crown of curved claws swirling around the centre (~95% of the cell width), the centre left open (game size 80-112 px).
+- Cells 4-6: the crown breaking: cell 4 eroding blades with melting tips, cell 5 thin broken crescent ribbons, cell 6 scattering crescent slivers flying outward (smaller, fading).
+Row 3:
+- Cell 1: a small swirled GROUND CRACK seen from above in isometric view: a flat 2:1 ellipse lying on the ground plane in the lower half of the cell (~60% of the cell width); only the cracks and frost (pale frost-white edges, dark navy inside), no dirt.
+- Cell 2: a full frost-ring sweep crack: a wide flat 2:1 isometric ellipse of curving cracks and frost (the cell's full width), same rules.
+- Cell 3: a swirling spiral STARBURST flash (white-cyan, ~60 px).
+- Cell 4: WIND-MIST: a curling opaque slate-blue painterly cloud (#3D6080 with #8FB8D8 rim light).
+- Cell 5: swirling SNOW and twinkles, a loose cluster of separate bright bits.
+- Cell 6: CHIPS: 5-7 small curved ice slivers.

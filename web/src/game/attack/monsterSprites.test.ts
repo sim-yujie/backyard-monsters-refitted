@@ -28,6 +28,11 @@ const sheet = (key: string) => {
   return found;
 };
 
+// These are the painted sheets' tests: the 3D champions are switched off
+// (`champ3dSwitch.ts`; theirs are in the `*3dTrial.test.ts` files).
+beforeEach(() => vi.stubGlobal("location", { search: "?champ3d=0" }));
+afterEach(() => vi.unstubAllGlobals());
+
 const degrees = (value: number) => (value * Math.PI) / 180;
 
 /** A sheet URL without its `?v=` version. */

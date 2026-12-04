@@ -324,3 +324,95 @@ describe("goal D1, First Blood: a real raid with a raider killed (Flash's kills:
     }
   });
 });
+
+/** Beta 10: the threat moves with a wild raid's landing, and only a wild raid's. */
+describe("landRaid: the threat", () => {
+  const at = (threat: number) => saveOf({ aiattacks: { ...(saveOf().aiattacks as object), threat } as never });
+
+  test("a good defence raises the next threat, a poor one lowers it; the result says both", () => {
+    const good = at(5);
+    const won = landRaid(good, { id: "r_one", tribe: "Kozu", startedAt: STARTED, outcome: outcomeOf({ healthShare: 0.95 }), threat: 5 }, NOW);
+    expect(won.threat).toBe(5);
+    expect(won.nextThreat).toBe(6);
+    expect(readSchedule(good.aiattacks).threat).toBe(6);
+    expect(readSchedule(good.aiattacks).recent[0]!.threat).toBe(5);
+
+    const poor = at(5);
+    const lost = landRaid(poor, { id: "r_one", tribe: "Kozu", startedAt: STARTED, outcome: outcomeOf({ healthShare: 0.5 }), threat: 5 }, NOW);
+    expect(lost.nextThreat).toBe(4);
+    expect(readSchedule(poor.aiattacks).threat).toBe(4);
+  });
+
+  test("the Trojan Horse and Moloch leave it, and say nothing of it", () => {
+    for (const tribe of [TROJAN_TRIBE, "moloch"]) {
+      const save = at(5);
+      const result = landRaid(save, { id: "r_one", tribe, startedAt: STARTED, outcome: outcomeOf({ healthShare: 1 }) }, NOW);
+      expect(readSchedule(save.aiattacks).threat).toBe(5);
+      expect(result.threat).toBeUndefined();
+      expect(result.nextThreat).toBeUndefined();
+    }
+  });
+});
+
+/** Beta 10: Frostmaw's frost raids land as wild raids, never move the threat, and reveal him once. */
+describe("landRaid: a frost raid", () => {
+  const at = (threat: number, extra: Record<string, unknown> = {}) =>
+    saveOf({ aiattacks: { ...(saveOf().aiattacks as object), threat, ...extra } as never });
+  const frost = (save: LandingSave, healthShare: number, id = "r_one") =>
+    landRaid(save, { id, tribe: "Frost", startedAt: STARTED, outcome: outcomeOf({ healthShare }), threat: 5 }, NOW);
+
+  test("pays a wild raid's prize: 10 Shiny for a 90%+ defence, none for less", () => {
+    const won = at(5);
+    expect(frost(won, 0.95).shiny).toBe(GOOD_DEFENCE_SHINY);
+    expect(won.credits).toBe(100 + GOOD_DEFENCE_SHINY);
+    expect(readOnboarding(won).counters.raidsSurvived).toBe(1);
+    const lost = at(5);
+    expect(frost(lost, 0.5).shiny).toBe(0);
+    expect(lost.credits).toBe(100);
+  });
+
+  test("never moves the threat, won or lost; the result says it stays", () => {
+    for (const share of [1, 0.95, 0.5, 0]) {
+      const save = at(5);
+      const result = frost(save, share);
+      expect(readSchedule(save.aiattacks).threat).toBe(5);
+      expect(result.threat).toBe(5);
+      expect(result.nextThreat).toBe(5);
+    }
+  });
+
+  test("starts the wild raids' wait again, as a wild raid does", () => {
+    const save = at(5);
+    frost(save, 0.95);
+    const schedule = readSchedule(save.aiattacks);
+    expect(schedule.lastattack).toBe(STARTED);
+    expect(schedule.nextAttack).toBe(STARTED + RAID_PREFERENCES[0].waitSeconds);
+    expect(schedule.recent[0]).toMatchObject({ id: "r_one", tribe: "Frost", shiny: 10, defended: true });
+  });
+
+  test("the first one reveals Frostmaw, won or lost, and the player is marked as having met him", () => {
+    for (const share of [1, 0.2]) {
+      const save = at(5);
+      const result = frost(save, share);
+      expect(result.reveal).toBe(true);
+      expect(readSchedule(save.aiattacks).frostmaw).toEqual({ at: NOW, raidId: "r_one" });
+      // A late finish, answered from `recent`, reveals him too.
+      expect(landedResult(save.aiattacks, "r_one")?.reveal).toBe(true);
+    }
+  });
+
+  test("a later one reveals nothing, and the first meeting is kept", () => {
+    const save = at(5, { frostmaw: { at: 123, raidId: "r_first" } });
+    const result = frost(save, 0.95, "r_two");
+    expect(result.reveal).toBeUndefined();
+    expect(readSchedule(save.aiattacks).frostmaw).toEqual({ at: 123, raidId: "r_first" });
+    expect(landedResult(save.aiattacks, "r_two")?.reveal).toBeUndefined();
+  });
+
+  test("a wild raid of another tribe reveals nothing", () => {
+    const save = at(5);
+    const result = landRaid(save, { id: "r_one", tribe: "Kozu", startedAt: STARTED, outcome: outcomeOf({ healthShare: 1 }), threat: 5 }, NOW);
+    expect(result.reveal).toBeUndefined();
+    expect(readSchedule(save.aiattacks).frostmaw).toBeUndefined();
+  });
+});

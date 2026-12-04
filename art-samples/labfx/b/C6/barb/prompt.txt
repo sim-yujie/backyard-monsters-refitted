@@ -1,0 +1,9 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 4 separate LIGHT effect pieces for the browser game Backyard Monsters Revamped, in a grid of 2 columns x 2 rows: four different takes on ONE piece, a SPLINTER-BARB: a tiny broken thorn shard flicked off the hit, for Ichi (a horned, spiky desert creature)'s Lab ability "Thorns" (each blow that hurts it sends part of the damage back at whoever hit it). The background of the WHOLE image is flat PURE BLACK (#000000), no gradient, no stars, no texture. The pieces are painted in bright WHITE and silver-grey only (no colour at all): the game tints them in code and lays each over a dark ink copy of itself, and black means fully see-through. Match the attached reference sheet (style-ref.png): aggressive, sharp, menacing painterly brushwork, torn edges; no smooth geometric rings, no cartoon icons, no vector outlines. The attached monster portrait is only for mood; do not paint the monster.
+
+Every barb lies HORIZONTALLY across its cell (about 75% of the cell width), point at the RIGHT. It is a crooked thorn shard: a short tapered spike with one kink or hooked barb, broken off jaggedly at its left end. It must read when shrunk to 24 px long: about 4 px thick at that size with a solid bright core.
+
+Four takes: (1) a crooked shard with one kink; (2) a shard with a single hooked barb; (3) a shard splintering into two slivers at its tail; (4) a curved, claw-like shard.
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.

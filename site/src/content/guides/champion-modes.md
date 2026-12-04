@@ -3,7 +3,7 @@ title: Champion Modes
 description: "Offensive, Hybrid or Defensive: choose what your champion goes for when it attacks."
 order: 8
 icon: /images/guides/champion-modes-card.webp
-updated: 2026-11-27
+updated: 2026-12-04
 ---
 
 ## Pick a Mode before you attack
@@ -45,4 +45,5 @@ In the attack screen, every champion in your army list has a **Mode** box. Pick 
 - <img class="icon icon--small" src="/images/guides/icon-health.webp" alt="Health"> <img class="icon icon--small" src="/images/guides/icon-damage.webp" alt="Damage"> <img class="icon icon--small" src="/images/guides/icon-speed.webp" alt="Speed"> A Mode never changes health, damage or speed. Only **what** it attacks.
 - Your champion **learns** from its own attacks, and leans toward what worked in its Mode.
 - Modes are for attacking. A champion defending your yard fights as always.
+- Abilities are unlocked with crystals: see [Champion abilities and crystals](/guides/champion-abilities/).
 - **Krallen has no Mode:** she always fights as in Flash.

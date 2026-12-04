@@ -49,6 +49,21 @@ const PATHS = {
   /** An attack made (out, up-right) and an attack received (in, down-left). */
   out: ["M7 17 17 7", "M8 7h9v9"],
   in: ["M17 7 7 17", "M16 17H7V8"],
+  /** The Events page (owner, 30 Nov 2026: mock-up A, the Agenda). */
+  calendar: ["M4 6h16v15H4z", "M4 10h16", "M8 3v5", "M16 3v5"],
+  lock: ["M6 11h12v10H6z", "M8 11V7a4 4 0 0 1 8 0v4", "M12 15v2"],
+  plus: ["M12 5v14", "M5 12h14"],
+  minus: ["M5 12h14"],
+  edit: ["M4 20h4L19 9l-4-4L4 16z", "m13 7 4 4"],
+  up: ["m6 15 6-6 6 6"],
+  waves: ["M3 8c3-3 6 3 9 0s6 3 9 0", "M3 13c3-3 6 3 9 0s6 3 9 0", "M3 18c3-3 6 3 9 0s6 3 9 0"],
+  trophy: ["M8 4h8v5a4 4 0 0 1-8 0z", "M8 6H4v1a3 3 0 0 0 4 3", "M16 6h4v1a3 3 0 0 1-4 3", "M12 13v4", "M8 21h8", "M9 17h6v4H9z"],
+  bolt: ["M13 2 4 14h7l-1 8 9-12h-7z"],
+  target: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z", "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z", "M12 12h.01"],
+  snow: ["M12 2v20", "M4 7l16 10", "M20 7 4 17", "m9 4 3 2 3-2", "m9 20 3-2 3 2"],
+  repeat: ["M17 2l4 4-4 4", "M3 11V9a3 3 0 0 1 3-3h15", "M7 22l-4-4 4-4", "M21 13v2a3 3 0 0 1-3 3H3"],
+  skip: ["M5 5l10 7-10 7z", "M19 5v14"],
+  swap: ["M7 4 3 8l4 4", "M3 8h14", "M17 20l4-4-4-4", "M21 16H7"],
 } as const;
 
 export type IconName = keyof typeof PATHS;

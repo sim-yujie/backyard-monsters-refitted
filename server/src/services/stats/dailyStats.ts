@@ -404,8 +404,9 @@ export const startDailyStats = (deps: StatsDeps): (() => void) => {
 export interface PlayerTotals {
   /** Real players with a join day. */
   readonly total: number;
-  /** Seen today (UTC), in the last 7 days, in the last 30 days, up to now. */
+  /** Seen today (UTC) or in a rolling window ending now. */
   readonly activeToday: number;
+  readonly active24h: number;
   readonly active7: number;
   readonly active30: number;
 }
@@ -422,12 +423,15 @@ export const playerTotals = async (deps: StatsDeps, now: number = Date.now()): P
     `SELECT
        (SELECT count(*) FROM (${JOINED_SQL}) j WHERE j.joined IS NOT NULL) AS total,
        count(*) FILTER (WHERE u.last_seen_at >= ? OR u.userid = ANY(?::int[])) AS today,
+       count(*) FILTER (WHERE u.last_seen_at >= ? OR u.userid = ANY(?::int[])) AS last24h,
        count(*) FILTER (WHERE u.last_seen_at >= ? OR u.userid = ANY(?::int[])) AS week,
        count(*) FILTER (WHERE u.last_seen_at >= ? OR u.userid = ANY(?::int[])) AS month
      FROM bym."user" u
      WHERE (u.last_seen_at >= ? OR u.userid = ANY(?::int[])) AND ${realPlayerSql("u")}`,
     [
       dayStart(today),
+      ids,
+      new Date(now - DAY_MS),
       ids,
       new Date(now - 7 * DAY_MS),
       ids,
@@ -440,6 +444,7 @@ export const playerTotals = async (deps: StatsDeps, now: number = Date.now()): P
   return {
     total: Number(row?.total ?? 0),
     activeToday: Number(row?.today ?? 0),
+    active24h: Number(row?.last24h ?? 0),
     active7: Number(row?.week ?? 0),
     active30: Number(row?.month ?? 0),
   };

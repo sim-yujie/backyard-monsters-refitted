@@ -806,18 +806,10 @@ export const BUILDING_COST_ROWS: readonly CostRow[] = [
   // 136 bi_spurtzcannon (tower) — YARD_PROPS.as:7602
   [136, "bi_spurtzcannon", "tower", 3, [
     [0,0,0,0,0,[]],
-    [500000,375000,250000,0,432000,[[999,1,1],[14,1,7]]],
-    [1000000,750000,500000,0,604800,[[999,1,1],[14,1,8]]],
-    [3000000,2250000,1500000,0,864000,[[999,1,1],[14,1,9]]],
-    [12000000,9000000,6000000,0,1209600,[[999,1,1],[14,1,10]]],
   ], [0,2]],
   // 137 bi_blackspurtzcannon (tower) — YARD_PROPS.as:7714
   [137, "bi_blackspurtzcannon", "tower", 3, [
     [0,0,0,0,0,[]],
-    [500000,375000,250000,0,432000,[[999,1,1],[14,1,7]]],
-    [1000000,750000,500000,0,604800,[[999,1,1],[14,1,8]]],
-    [3000000,2250000,1500000,0,864000,[[999,1,1],[14,1,9]]],
-    [12000000,9000000,6000000,0,1209600,[[999,1,1],[14,1,10]]],
   ], [0,2]],
   // 138 b_stronghold (tower) — YARD_PROPS.as:7804
   [138, "b_stronghold", "tower", 3, [
@@ -841,6 +833,10 @@ export const BUILDING_COST_ROWS: readonly CostRow[] = [
   [150, "Observatory", "special", 2, [
     [4000000,4000000,4000000,0,129600,[[11,1,2]]],
   ], [0,1,1,1,1,1,1,1,1,1,1]],
+  // 151 bi_goldspurtzcannon (tower) — this project's own building, the Spurtz Cannon's copy (gen-building-costs.mjs)
+  [151, "bi_goldspurtzcannon", "tower", 3, [
+    [0,0,0,0,0,[]],
+  ], [0,2]],
   // 201 bdg_leafpilerake (decoration) — this project's own decoration (gen-building-costs.mjs)
   [201, "bdg_leafpilerake", "decoration", 4, [
     [0,0,0,0,0,[]],
@@ -967,6 +963,22 @@ export const BUILDING_COST_ROWS: readonly CostRow[] = [
   ], [0]],
   // 232 bdg_rosebush (decoration) — this project's own decoration (gen-building-costs.mjs)
   [232, "bdg_rosebush", "decoration", 4, [
+    [0,0,0,0,0,[]],
+  ], [0]],
+  // 233 bdg_snowman (decoration) — this project's own decoration (gen-building-costs.mjs)
+  [233, "bdg_snowman", "decoration", 4, [
+    [0,0,0,0,0,[]],
+  ], [0]],
+  // 234 bdg_presentpile (decoration) — this project's own decoration (gen-building-costs.mjs)
+  [234, "bdg_presentpile", "decoration", 4, [
+    [0,0,0,0,0,[]],
+  ], [0]],
+  // 235 bdg_lamppostlights (decoration) — this project's own decoration (gen-building-costs.mjs)
+  [235, "bdg_lamppostlights", "decoration", 4, [
+    [0,0,0,0,0,[]],
+  ], [0]],
+  // 236 bdg_christmastree (decoration) — this project's own decoration (gen-building-costs.mjs)
+  [236, "bdg_christmastree", "decoration", 4, [
     [0,0,0,0,0,[]],
   ], [0]],
 ];

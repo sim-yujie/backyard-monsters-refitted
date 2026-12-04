@@ -77,11 +77,13 @@ const setup = (
     thaw: vi.fn(actions.thaw ?? (() => never())),
     healSpecial: vi.fn(actions.healSpecial ?? (() => never())),
     freezeSpecial: vi.fn(actions.freezeSpecial ?? (() => never())),
+    crystal: vi.fn(actions.crystal ?? (() => never())),
   };
-  const panel = new ChampionPanel({ store, actions: spies as ChampionActions });
+  const openChamber = vi.fn();
+  const panel = new ChampionPanel({ store, actions: spies as ChampionActions, openChamber });
   document.body.replaceChildren(panel.element);
   panel.show();
-  return { panel, store, spies, element: panel.element };
+  return { panel, store, spies, element: panel.element, openChamber };
 };
 
 afterEach(() => {
@@ -126,10 +128,37 @@ describe("ChampionPanel: no champion", () => {
     expect(buttonNamed(element, "Cancel egg")).toBeUndefined();
   });
 
-  it("says a frozen champion must be thawed instead", () => {
-    const { element } = setup([gorgo({ status: 1, ft: HOUR })]);
+  it("leaves a frozen champion out of the raise cards, and says it waits in the Chamber (owner, 30 Nov 2026)", () => {
+    const CHAMBER = { id: 4, t: 119, l: 1, X: 400, Y: 0 };
+    const { element, openChamber } = setup([gorgo({ status: 1, ft: HOUR })], [CAGE, CHAMBER]);
     expect(buttonNamed(element, "Raise Gorgo")).toBeUndefined();
-    expect(textOf(element, ".champion-card .champion__gate")).toContain("frozen in the Champion Chamber");
+    expect([...element.querySelectorAll<HTMLElement>(".champion-card")].map((card) => card.dataset["champion"])).toEqual([
+      "G2",
+      "G3",
+    ]);
+    expect(element.querySelector(".champion__gate")).toBeNull();
+    const strip = element.querySelector<HTMLElement>(".champion__chamber-strip")!;
+    expect(strip.querySelector<HTMLImageElement>(".champion__chamber-face")!.alt).toBe("Gorgo");
+    strip.querySelector<HTMLButtonElement>(".champion__chamber-open")!.click();
+    expect(openChamber).toHaveBeenCalledTimes(1);
+  });
+
+  it("with every champion frozen, shows one card: the cage is empty, thaw one from the Chamber", () => {
+    const CHAMBER = { id: 4, t: 119, l: 1, X: 400, Y: 0 };
+    const frozen = [gorgo({ status: 1 }), gorgo({ t: 2, status: 1 }), gorgo({ t: 3, status: 1 }), gorgo({ t: 5, l: 1, status: 1 })];
+    const { element, openChamber } = setup(frozen, [CAGE, CHAMBER]);
+    expect(element.querySelector(".champion-card")).toBeNull();
+    expect(element.textContent).not.toContain("Raise a champion");
+    const card = element.querySelector<HTMLElement>(".champion__thaw-instead")!;
+    expect(card.textContent).toContain("The cage is empty");
+    expect(card.textContent).toContain("Your 4 champions are frozen in the Chamber");
+    expect(card.querySelectorAll(".champion__chamber-face")).toHaveLength(4);
+    buttonNamed(card, "Open Chamber")!.click();
+    expect(openChamber).toHaveBeenCalledTimes(1);
+    // Without a Chamber there is nowhere to go: no button, and what to build.
+    const none = setup(frozen);
+    expect(none.element.querySelector(".champion__thaw-instead button")).toBeNull();
+    expect(none.element.textContent).toContain("Build a Champion Chamber to thaw one");
   });
 
   it("says so while the cage is being built", () => {
@@ -567,9 +596,9 @@ describe("ChampionPanel: stats and Krallen", () => {
     expect(healed.spies.freezeSpecial).toHaveBeenCalled();
   });
 
-  it("says a frozen Krallen waits in the Chamber", () => {
-    const { element } = setup([krallen({ status: 1 })]);
-    expect(element.querySelector(".champion__part--special")!.textContent).toMatch(/asleep in the Champion Chamber/);
+  it("shows no Krallen card in the cage view while she is frozen: the Chamber view has hers", () => {
+    const { element } = setup([gorgo(), krallen({ status: 1 })]);
+    expect(element.querySelector(".champion__part--special")).toBeNull();
   });
 
   it("shows no Krallen card before he is granted", () => {

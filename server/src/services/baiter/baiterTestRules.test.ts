@@ -88,15 +88,13 @@ describe("friend tests: the army a tester may send", () => {
     expect(parseTestArmy("nonsense", 600)).toEqual({ refusal: "badArmy" });
   });
 
-  test("a Korath with any power level is refused: he has no powers in beta 9 (patch 9.6)", () => {
+  test("a Korath with any power level is refused: his abilities unlock only with event gems (owner, 1 Dec 2026)", () => {
     for (const pl of [1, 2, 3]) {
       expect(parseTestArmy({ monsters: {}, champions: [{ t: KORATH_TYPE, l: 6, pl }] }, 4800)).toEqual({ refusal: "badArmy" });
     }
-    expect(parseTestArmy({ monsters: {}, champions: [{ t: KORATH_TYPE, l: 6, pl: 0 }] }, 4800)).toEqual({
-      army: { monsters: {}, champions: [{ t: KORATH_TYPE, l: 6, pl: 0 }] },
-    });
-    // The other champions keep their power levels.
-    expect("army" in parseTestArmy({ monsters: {}, champions: [{ t: 3, l: 6, pl: 3 }] }, 4800)).toBe(true);
+    expect("army" in parseTestArmy({ monsters: {}, champions: [{ t: KORATH_TYPE, l: 6, pl: 0 }] }, 4800)).toBe(true);
+    // Fomor keeps his crystal unlocks: base 1 plus three.
+    expect("army" in parseTestArmy({ monsters: {}, champions: [{ t: 3, l: 6, pl: 4 }] }, 4800)).toBe(true);
   });
 });
 

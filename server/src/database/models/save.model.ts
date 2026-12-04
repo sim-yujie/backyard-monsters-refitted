@@ -7,10 +7,10 @@ import { BaseType } from "../../enums/Base.js";
 import { WorldMapCell } from "./worldmapcell.model.js";
 import { BigIntType, type Opt, PrimaryKeyProp, UniqueConstraintViolationException } from "@mikro-orm/core";
 import type { AttackDetails } from "../../controllers/base/load/modes/baseModeAttack.js";
-import type { Stats } from "../../services/events/wmi/invasionUtils.js";
+import type { Stats } from "../../types/Stats.js";
 import type { ChampionData } from "../../schemas/ChampionSchema.js";
 import type { JsonObject } from "../../types/JsonObject.js";
-import type { BuildingDataMap, BuildingHealthData, FiredTrap } from "../../types/BuildingData.js";
+import type { BuildingDataMap, BuildingHealthData, FiredTrap, OutpostIncomeData } from "../../types/BuildingData.js";
 import { MapRoomVersion } from "../../enums/MapRoom.js";
 import { townHallColumnValue } from "../../services/yard/townHallColumn.js";
 import { empirePointsColumnValue } from "../../services/base/calculateEmpirePoints.js";
@@ -523,6 +523,22 @@ export class Save {
     if (payload && !("buildingdata" in payload)) return;
     this.thlevel = townHallColumnValue(this.buildingdata);
   }
+
+  /**
+   * An outpost's income slice, `{ v, b }`: its `buildingdata` without the
+   * entries the outpost income can never count, which the payout reads instead
+   * of the whole layout (`services/maproom/v2/autobank.ts`, `outpostIncomes`).
+   * NULL on every other row. Written only by the database: the trigger from
+   * migration `20261211_AddOutpostIncomeData` works it out on every insert and
+   * every update that sets `buildingdata` or `type`, so the code never sets
+   * it. Lazy, so only a query that names it reads it; never sent to the client.
+   */
+  @Property({ type: "json", columnType: "jsonb", nullable: true, lazy: true })
+  incomedata?: OutpostIncomeData | null;
+
+  /** Trigger-maintained Flinger clock snapshot; explicitly selected only. */
+  @Property({ type: "json", columnType: "jsonb", nullable: true, lazy: true })
+  flingerdata?: import("../../services/yard/flingerData.js").FlingerData | null;
 
   /**
    * Empire points (`points` + `basevalue`, the Flash score from

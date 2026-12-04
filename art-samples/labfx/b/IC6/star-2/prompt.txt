@@ -1,0 +1,9 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 4 separate LIGHT effect pieces for the browser game Backyard Monsters Revamped, in a grid of 2 columns x 2 rows: four different takes on ONE piece, a SLAM STAR for Grokus (a huge sea-kraken brute whose blow sends a crushing shockwave through the buildings around it). The background of the WHOLE image is flat PURE BLACK (#000000), no gradient, no stars, no texture. The pieces are painted in bright WHITE and silver-grey only (no colour at all): the game tints them in code and lays each over a dark ink copy of itself, and black means fully see-through. Match the attached reference sheet (style-ref.png): aggressive, sharp, menacing painterly brushwork, torn edges; no smooth geometric shapes, no cartoon icons, no vector outlines. Each piece must read boldly when shrunk to 30 px.
+
+The piece: a crushing IMPACT seen at a low angle (flattened, about twice as wide as tall), made of 5 or 6 CHUNKY, flat-perspective impact WEDGES radiating out around a HOLLOW, dark centre, like a hammer blow cracking stone outward. No thin needles, no snowflake spikes, no sparkle; each wedge thick (about one fifth of its length), blunt and torn at its outer end.
+
+Four takes: (1) five even wedges; (2) six wedges, the two side ones longest; (3) five wedges with torn chips flying off their tips; (4) a lopsided ring of six broken wedges.
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.

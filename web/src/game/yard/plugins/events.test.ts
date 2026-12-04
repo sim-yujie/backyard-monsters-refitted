@@ -4,10 +4,12 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventReward, EventsActions, EventsApi, EventView, Mr2WelcomeStatus } from "@/api/events";
-import { notePumpkins } from "@/game/events/pumpkinHunt";
+import { noteHuntCount, notePumpkins, PRESENT_HUNT_KIND, TURKEY_HUNT_KIND } from "@/game/events/pumpkinHunt";
 import { resetWeekend, setWeekend, setWeekendCheckin, type WeekendCheckin, type WeekendRun } from "@/game/weekend";
 import { Notices } from "@/ui/maproom/Notices";
 import type { YardMounts } from "../yardPlugins";
+import type { WaveStatus } from "@/api/waves";
+import { resetWaveFeed, setWaveFeed } from "@/game/waves/waveFeed";
 import { EventsDoor } from "./events";
 
 // The "What's new" pop-up is another test's business; keep it quiet here.
@@ -88,6 +90,12 @@ beforeEach(() => {
 afterEach(() => {
   for (const door of doors) door.destroy();
   resetWeekend();
+  resetWaveFeed();
+  try {
+    window.localStorage.removeItem("bymr.waveMarkSnooze");
+  } catch {
+    /* none */
+  }
   // jsdom has no scrollIntoView; the tests that spy on it add their own.
   delete (Element.prototype as Partial<Element>).scrollIntoView;
 });
@@ -132,6 +140,54 @@ describe("Events: a pumpkin that reaches a ladder tier", () => {
   });
 });
 
+/** The Christmas presents' and Thanksgiving turkeys' ladders, as the pumpkins' (B10-12). */
+const huntOf = (kind: "christmas" | "thanksgiving", counter: number): EventView => ({
+  ...hunt(counter),
+  id: `${kind}-2026`,
+  title: kind === "christmas" ? "Christmas" : "Thanksgiving",
+  kind,
+  ladder: { ...hunt(counter).ladder!, label: kind === "christmas" ? "Presents found" : "Turkeys caught" },
+});
+
+describe("Events: a present or a turkey picked in its yard hunt (B10-12)", () => {
+  it("a present raises the badge and the open window's count at once", async () => {
+    const { door, mounts, content } = await setup([huntOf("christmas", 8)]);
+    const badge = mounts.dock.element.querySelector<HTMLElement>(".events-badge")!;
+    expect(badge.hidden).toBe(true);
+    door.toggle();
+    expect(content.querySelector("button[data-claim]")).toBeNull();
+
+    noteHuntCount(PRESENT_HUNT_KIND, 10);
+    expect(badge.hidden).toBe(false);
+    expect(badge.textContent).toBe("1");
+    expect(content.querySelector(".events-calendar__count")?.textContent).toBe("10 / 25");
+    expect(content.querySelector("button[data-claim]")).not.toBeNull();
+  });
+
+  it("a present that reaches a tier shows its Claim notice, with the present", async () => {
+    const { notices } = await setup([huntOf("christmas", 9)]);
+    noteHuntCount(PRESENT_HUNT_KIND, 10);
+    const line = readyNotice(notices);
+    expect(line?.getAttribute("aria-label")).toBe("10 presents: 10 Shiny to claim in Events");
+    expect(line?.querySelector(".events-ready__present")).not.toBeNull();
+    expect(line?.querySelector(".events-reward--shiny")).not.toBeNull();
+    expect(claimButton(notices)).toBeDefined();
+  });
+
+  it("a turkey moves the turkey ladder alone, never the pumpkins'", async () => {
+    const { mounts, notices } = await setup([hunt(9), huntOf("thanksgiving", 9)]);
+    noteHuntCount(TURKEY_HUNT_KIND, 10);
+    expect(readyNotice(notices)?.getAttribute("aria-label")).toBe("10 turkeys: 10 Shiny to claim in Events");
+    expect(mounts.dock.element.querySelector(".events-badge")?.textContent).toBe("1");
+
+    // The pumpkin ladder still stands at 9: a pumpkin's own count opens its tier.
+    notices.clear("events-ready");
+    notePumpkins(10);
+    expect(readyNotice(notices)?.getAttribute("aria-label")).toBe("10 pumpkins: 10 Shiny to claim in Events");
+    expect(mounts.dock.element.querySelector(".events-badge")?.textContent).toBe("2");
+  });
+});
+
 describe("Events: opening the page", () => {
   it("scrolls to the first Claim when a reward waits", async () => {
     const scrolled: Element[] = [];
@@ -163,6 +219,61 @@ describe("Events: opening the page", () => {
     const { door } = await setup([hunt(3)]);
     door.toggle();
     expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+});
+
+/** No wave bar on the yard (owner, 27 Nov 2026): the Events button says a wave is ready. */
+describe("Events: a wave event's wave ready", () => {
+  const invasion: EventView = { ...hunt(0), id: "wmi1-1", title: "Wild Monster Invasion", kind: "wave", ladder: null };
+  const wave = (extra: Partial<WaveStatus> = {}): WaveStatus => ({
+    event: "wmi1",
+    title: "Wild Monster Invasion",
+    run: "wmi1-1",
+    endsAt: 2_000_000_000,
+    waves: 32,
+    firstBonusWave: 31,
+    beaten: 9,
+    lost: 0,
+    next: 10,
+    preview: [],
+    size: 60,
+    prize: { glimmers: 20, totemLevel: 2 },
+    totemType: 121,
+    totemLevel: 1,
+    banner: { modern: "", classic: "" },
+    ...extra,
+  });
+  const mark = (door: EventsDoor) => door.button.querySelector<HTMLElement>(".events-door__wave")!;
+
+  it("shows crossed swords apart from the reward count while a wave can be started", async () => {
+    const { door } = await setup([invasion]);
+    expect(mark(door).hidden).toBe(true);
+    setWaveFeed(wave());
+    expect(mark(door).hidden).toBe(false);
+    expect(door.button.querySelector<HTMLElement>(".events-badge")!.hidden).toBe(true);
+    expect(door.button.getAttribute("aria-label")).toBe("Events. a wave is ready");
+    setWaveFeed(wave(), false, true);
+    expect(mark(door).hidden).toBe(true);
+    setWaveFeed(wave({ beaten: 32, next: null }));
+    expect(mark(door).hidden).toBe(true);
+  });
+
+  it("opening the page for it rests the mark, opens on the invasion's card, and the card starts the wave", async () => {
+    const scrolled: Element[] = [];
+    Element.prototype.scrollIntoView = vi.fn(function (this: Element) {
+      scrolled.push(this);
+    });
+    const { door, content } = await setup([invasion, hunt(12)]);
+    setWaveFeed(wave());
+    door.toggle();
+    expect(scrolled).toEqual([content.querySelector(".events-card--wave")]);
+    expect(content.querySelector(".wave-card__start")?.textContent).toContain("Start wave 10");
+    door.toggle();
+    expect(mark(door).hidden).toBe(true);
+    // Opened again, nothing due: the old way (a phone scrolls to the first Claim).
+    scrolled.length = 0;
+    door.toggle();
+    expect(scrolled).toEqual([content.querySelector("button[data-claim]")]);
   });
 });
 
@@ -447,5 +558,43 @@ describe("Events: claims raise no toast for what the bar shows (owner, 13 Nov 20
     });
     await claimsOf(door).claimTier(event, 1);
     expect(notices.element.textContent).toContain("Krallen joined your yard!");
+  });
+});
+
+describe("Events: a list gone stale that a read does not fix (server fix 1, 29 Nov 2026)", () => {
+  const ending = (): EventView => ({ ...hunt(0), endsAt: 3_605 });
+
+  const run = async (answer: "fail" | "stillStale") => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    try {
+      vi.setSystemTime(0);
+      const { door } = await setup([ending()]);
+      const list = vi.mocked((door as unknown as { api: EventsApi }).api.list);
+      list.mockImplementation(() =>
+        answer === "fail"
+          ? Promise.reject(new Error("Could not reach the server."))
+          : // The server still lists the event that just ended (its claims stay open).
+            Promise.resolve({ error: 0, now: 3_700, events: [ending()], whatsNewSeen: null, mr2Welcome: null } as never),
+      );
+      const before = list.mock.calls.length;
+      // Two minutes, the event over after the first 5 s.
+      for (let second = 0; second < 120; second++) await vi.advanceTimersByTimeAsync(1_000);
+      return list.mock.calls.length - before;
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+
+  it("a failing read waits longer each time instead of asking every second", async () => {
+    const reads = await run("fail");
+    // Before: about 115 (every second once the event ended). Now: at 5 s, then 5, 10, 20, 40 s apart.
+    expect(reads).toBeGreaterThanOrEqual(3);
+    expect(reads).toBeLessThanOrEqual(6);
+  });
+
+  it("a read that comes back still stale backs off the same way", async () => {
+    const reads = await run("stillStale");
+    expect(reads).toBeGreaterThanOrEqual(3);
+    expect(reads).toBeLessThanOrEqual(6);
   });
 });

@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BaseLoadResponse, CompletedJob } from "@/api/types";
 import { FinishedMonstersJobs } from "@/game/monsters/finishedJobs";
-import { MAIN_YARD, outpostTarget, type OwnYardTarget } from "@/game/yard/ownYards";
+import { INFERNO_YARD, MAIN_YARD, outpostTarget, type OwnYardTarget } from "@/game/yard/ownYards";
 import type { YardChange, YardListener, YardStore, YardUiBinding } from "@/game/yard/YardStore";
 import { Notices } from "@/ui/maproom/Notices";
 import { dockButton, dockButtonsFor, waitingText, YardDock, type YardDockOptions } from "./YardDock";
@@ -98,6 +98,11 @@ describe("dockButtonsFor", () => {
       monsters: true,
       switcher: true,
     });
+  });
+
+  it("hides the switcher in the Inferno, which has no outposts (owner, 2 Dec)", () => {
+    const { binding } = fakeBinding(INFERNO_YARD, vi.fn());
+    expect(dockButtonsFor(own, binding)).toMatchObject({ build: true, collect: true, monsters: true, switcher: false });
   });
 
   it("shows only the ways out and the attack on a visit", () => {
@@ -218,6 +223,15 @@ describe("YardDock", () => {
     expect(button("monsters").hidden).toBe(false);
     expect(dock.element.querySelector<HTMLElement>(".yard-switcher")!.hidden).toBe(false);
     expect(dock.shown.collect).toBe(false);
+  });
+
+  it("hides the switcher in the Inferno and keeps it hidden until the main yard binds", () => {
+    dock = new YardDock(options).mount(document.body);
+    dock.bind(fakeBinding(INFERNO_YARD, vi.fn()).binding);
+    expect(dock.element.querySelector<HTMLElement>(".yard-switcher")!.hidden).toBe(true);
+    expect(button("monsters").hidden).toBe(false);
+    dock.bind(fakeBinding(MAIN_YARD, vi.fn()).binding);
+    expect(dock.element.querySelector<HTMLElement>(".yard-switcher")!.hidden).toBe(false);
   });
 
   it("offers Home and Attack on a visit, and no Build or Layout", () => {

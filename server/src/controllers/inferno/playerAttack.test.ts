@@ -234,6 +234,19 @@ describe("a started attack", () => {
     expect(nativeUpdates).toEqual([{ where: { basesaveid: 60 }, data: { protected: 0 } }]);
   });
 
+  test("the low-level loot bonus reads the attacker's Inferno yard level, not the main yard's (beta 10)", async () => {
+    const { infernoYardLevel } = await import("../../services/inferno/infernoTribes.js");
+    // A level 45 main yard; the Inferno yard is far lower.
+    userSave.points = pointsFor(45);
+    const own = infernoYardLevel(inferno as never);
+    expect(own).toBeLessThan(20);
+
+    const body = await start({ kind: "player", baseid: TARGET_BASEID });
+    expect(body.attackerlevel).toBe(own);
+    const session = parseDescentSession(store.get(infernoPlayerSessionKey(70)));
+    expect(session?.session.attackerlevel).toBe(own);
+  });
+
   test("a second attack while the first runs is refused", async () => {
     await start({ kind: "player", baseid: TARGET_BASEID });
     expect(await refusalOf()).toEqual({ reason: "targetUnderAttack", attacker: "attacker" });

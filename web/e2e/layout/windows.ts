@@ -2,13 +2,21 @@ import type { Page } from "@playwright/test";
 import {
   openAchievements,
   openBaiterPreview,
+  openBaseWindow,
+  openChampionAbilities,
+  openChampionChamber,
+  openClearPick,
   openFriendsScreen,
+  openFrostAlert,
+  openFrostReveal,
   openGraphicsStopped,
   openMoveTray,
+  openRaidAlert,
   openRepeatResult,
   openRepeatSheet,
   openShop,
   openSmartMove,
+  openWaveIntro,
   openYardCard,
   pressDock,
 } from "./game";
@@ -80,6 +88,16 @@ export const WINDOWS: readonly WindowCase[] = [
     open: dock("events"),
   },
   {
+    id: "wave-intro",
+    optional: true,
+    why: "no wave event is on",
+    label: "Wave event arrival",
+    panel: ".wave-intro",
+    items: null,
+    tabs: false,
+    open: openWaveIntro,
+  },
+  {
     id: "quests",
     label: "Quests",
     panel: ".quests-panel",
@@ -137,6 +155,33 @@ export const WINDOWS: readonly WindowCase[] = [
     allTabs: true,
     inSight: ".locker-detail__action",
     open: dock("monsters"),
+  },
+  {
+    // The Champion tab's Abilities view (Monster Madness crystals, 27 Nov
+    // 2026): four champion rows and Unlock, the first row's Unlock in sight.
+    id: "champion-abilities",
+    optional: true,
+    why: "the yard has no Champion Cage or Chamber, so no Champion tab",
+    label: "Champion abilities",
+    panel: ".monsters-screen",
+    items: ".crystal-row",
+    tabs: false,
+    inSight: ".crystal-abilities__held",
+    open: openChampionAbilities,
+  },
+  {
+    // The Champion tab's Chamber view (owner, 30 Nov 2026): one sideways row
+    // of cards, the first card's Freeze or Thaw (or the empty line) in sight
+    // at every size, a phone on its side too.
+    id: "champion-chamber",
+    optional: true,
+    why: "the yard has no Champion Chamber, so no Chamber view",
+    label: "Champion chamber",
+    panel: ".monsters-screen",
+    items: null,
+    tabs: false,
+    inSight: ".chamber__empty .champion__note, .chamber-card:first-child .chamber-card__act",
+    open: openChampionChamber,
   },
   {
     // The round Friends button opens this popup (FriendsWindow.ts) in the modal layer.
@@ -238,27 +283,53 @@ export const WINDOWS: readonly WindowCase[] = [
     open: (page) => openSmartMove(page, "short-note"),
   },
   {
-    // The Attacking bar with every kind marching (owner, 20 Nov 2026).
+    // Repeat attack's working window, the battlefield scene (owner, 28 Nov
+    // 2026, look A), at its busiest: ten marchers in two ranks. Every
+    // marcher, the camp, the army's size and the camp's name in sight.
     id: "repeat-bar",
-    label: "Repeat attack, Attacking bar",
+    label: "Repeat attack, march (10 marchers)",
     panel: ".auto-attack--bar",
-    items: ".repeat-bar",
+    items: ".repeat-bar__unit",
     tabs: false,
     closeButton: null,
+    inSight: ".repeat-bar__unit, .repeat-bar__goal-pic, .repeat-bar__total, .repeat-bar__camp",
     open: (page) => openRepeatSheet(page, "working"),
   },
   {
+    // A small army: a champion and one kind, one rank.
+    id: "repeat-bar-small",
+    label: "Repeat attack, march (2 marchers)",
+    panel: ".auto-attack--bar",
+    items: ".repeat-bar__unit",
+    tabs: false,
+    closeButton: null,
+    inSight: ".repeat-bar__unit, .repeat-bar__goal-pic, .repeat-bar__total, .repeat-bar__camp",
+    open: (page) => openRepeatSheet(page, "working2"),
+  },
+  {
+    // More kinds than the block holds: nine marchers and a "+9".
+    id: "repeat-bar-many",
+    label: "Repeat attack, march (18 marchers)",
+    panel: ".auto-attack--bar",
+    items: ".repeat-bar__unit",
+    tabs: false,
+    closeButton: null,
+    inSight: ".repeat-bar__unit, .repeat-bar__goal-pic, .repeat-bar__total, .repeat-bar__camp",
+    open: (page) => openRepeatSheet(page, "working-many"),
+  },
+  {
     // Waiting in the server's battle line (patch 9.1) at its busiest: the
-    // marching army halted, the hourglass and "#20 in line" under it.
+    // halted army dimmed under the badge with the hourglass and "#20".
     id: "repeat-queue",
     label: "Repeat attack, in the battle line",
     panel: ".auto-attack--bar",
-    items: ".auto-attack__working--line",
+    items: ".repeat-bar__wait",
     tabs: false,
     closeButton: null,
+    inSight: ".repeat-bar__wait, .repeat-bar__total, .repeat-bar__camp",
     open: async (page) => {
       if (!(await openRepeatSheet(page, "queued"))) return false;
-      await page.locator(".overlay__layer .auto-attack__working--line").waitFor({ timeout: 10_000 });
+      await page.locator(".overlay__layer .repeat-bar--waiting").waitFor({ timeout: 10_000 });
       return true;
     },
   },
@@ -304,6 +375,68 @@ export const WINDOWS: readonly WindowCase[] = [
     open: (page) => openMoveTray(page, "out"),
   },
   {
+    // The wild monster alert (beta 10) at its busiest: Threat 14, 4 sides and
+    // the clock, a champion card leading three monster cards, "+N more". It
+    // has no close (the player must answer): Prepare defences is its way
+    // out. The pills, the champion and both answers in sight at every size.
+    id: "raid-alert",
+    label: "Wild monster alert, threat 14 with a champion",
+    panel: ".raid-alert",
+    items: ".raid-alert__monster",
+    tabs: false,
+    closeButton: ".raid-alert__prepare",
+    inSight: ".raid-alert__stats, .raid-alert__champion, .raid-alert__actions > .btn",
+    open: openRaidAlert,
+  },
+  {
+    // Frostmaw's frost raid (beta 10) as a mystery at its busiest: Krampus's
+    // card and three monster cards as silhouettes, "+??? more". The pills,
+    // the champion and both answers in sight at every size.
+    id: "raid-alert-frost",
+    label: "Frost raid alert, a mystery",
+    panel: ".raid-alert--mystery",
+    items: ".raid-alert__monster",
+    tabs: false,
+    closeButton: ".raid-alert__prepare",
+    inSight: ".raid-alert__stats, .raid-alert__champion, .raid-alert__actions > .btn",
+    open: openFrostAlert,
+  },
+  {
+    // A battle event clear's prize (beta 10, owner 30 Nov 2026): 2 waiting,
+    // three cards (cannon 1's tier up, another cannon, a crystal), the
+    // readout and Claim, all in sight at every size.
+    id: "clear-pick",
+    label: "Event clear prize, three cards",
+    panel: ".clear-pick",
+    items: ".clear-pick__tile",
+    tabs: false,
+    inSight: ".clear-pick__head, .clear-pick__tile, .clear-pick__later, .clear-pick__take",
+    open: (page) => openClearPick(page, "pick"),
+  },
+  {
+    // Two Black cannons: both cannon cards shown but off, the crystal to claim.
+    id: "clear-pick-crystal",
+    label: "Event clear prize, two Black cannons",
+    panel: ".clear-pick",
+    items: ".clear-pick__tile",
+    tabs: false,
+    inSight: ".clear-pick__tile, .clear-pick__later, .clear-pick__take",
+    open: (page) => openClearPick(page, "crystal"),
+  },
+  {
+    // Frostmaw revealed (beta 10): the Frost Shaman, his name, a lore line,
+    // Krampus, and the button on to the results, all in sight.
+    id: "frostmaw-reveal",
+    label: "Frostmaw revealed",
+    panel: ".frostmaw-reveal",
+    items: null,
+    tabs: false,
+    // No X (neon r1): "See battle results" is its one way on.
+    closeButton: ".frostmaw-reveal__ok",
+    inSight: ".frostmaw-reveal__name, .frostmaw-reveal__champion, .frostmaw-reveal__ok",
+    open: openFrostReveal,
+  },
+  {
     // The world map's "Your outpost" card (bug 73, 27 Nov 2026): a stray } in
     // another sheet dropped its width and height cap in the build, and it ran
     // off every screen under about 850 px tall. Every action in sight.
@@ -314,6 +447,41 @@ export const WINDOWS: readonly WindowCase[] = [
     tabs: false,
     inSight: ".yard-card__foot button",
     open: openYardCard,
+  },
+  {
+    // The map's base window (owner, 1 Dec 2026), the side panel's successor,
+    // at its busiest: a camp's refused Repeat plan (two champions, eight
+    // kinds, four bombs, the fee short, five kinds short). Every plate and
+    // the Bookmark tool in sight; the army scrolls on its own on a phone on
+    // its side.
+    id: "base-window",
+    label: "Base window, a camp's Repeat plan",
+    panel: ".base-window",
+    items: ".yard-card__monster",
+    tabs: false,
+    inSight: ".base-window__foot button, .base-window__bookmark",
+    open: (page) => openBaseWindow(page, "camp"),
+  },
+  {
+    // A camp at 100% the player cannot afford to take over: Take over and
+    // Attack greyed, the price tiles and the reason in sight.
+    id: "base-window-destroyed",
+    label: "Base window, a destroyed camp",
+    panel: ".base-window",
+    items: null,
+    tabs: false,
+    inSight: ".base-window__foot button, .base-window__cost",
+    open: (page) => openBaseWindow(page, "destroyed"),
+  },
+  {
+    // Another player's protected outpost: Attack, View yard and the social row.
+    id: "base-window-player",
+    label: "Base window, another player's outpost",
+    panel: ".base-window",
+    items: null,
+    tabs: false,
+    inSight: ".base-window__foot button",
+    open: (page) => openBaseWindow(page, "player"),
   },
   {
     // "Graphics stopped" (patch 9.3): the graphics were lost and not back, the

@@ -85,26 +85,39 @@ describe("Champion tab", () => {
     expect(element.querySelector(".chamber")).toBeNull();
   });
 
-  it("shows the Chamber's champions under the cage's when the yard has both", () => {
+  it("puts the Chamber in its own view, Cage | Chamber | Abilities, counting the frozen (owner, 30 Nov 2026)", () => {
     const { element } = setup([HALL, CAGE, CHAMBER]);
-    expect(element.querySelector(".champion-tab__cage .champion")).not.toBeNull();
-    expect(element.querySelector<HTMLElement>(".champion-tab__chamber")!.hidden).toBe(false);
+    const pills = [...element.querySelectorAll<HTMLButtonElement>(".champion-tab__view")];
+    expect(pills.map((pill) => pill.textContent!.replace(/\s+/g, " ").trim())).toEqual([
+      "Cage",
+      expect.stringMatching(/^Chamber\s*\u2744\uFE0E?0$/),
+      "Abilities0",
+    ]);
+    expect(pills[1]!.getAttribute("aria-label")).toBe("Chamber, 0 frozen");
+    // The cage shows first; the Chamber is a tap away, not under the cage.
+    expect(element.querySelector<HTMLElement>(".champion-tab__cage-view")!.hidden).toBe(false);
+    expect(element.querySelector<HTMLElement>(".champion-tab__chamber-view")!.hidden).toBe(true);
+    pills[1]!.click();
+    expect(element.querySelector<HTMLElement>(".champion-tab__cage-view")!.hidden).toBe(true);
+    expect(element.querySelector<HTMLElement>(".champion-tab__chamber-view")!.hidden).toBe(false);
     expect(element.querySelector(".champion-tab__chamber .chamber")).not.toBeNull();
+    expect(pills[1]!.getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("brings the Chamber's part into view when opened from the Chamber, and starts at the top otherwise", () => {
-    const scrolled: string[] = [];
-    const original = HTMLElement.prototype.scrollIntoView;
-    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
-      scrolled.push(this.className);
-    };
-    try {
-      setup([HALL, CAGE, CHAMBER], { buildingId: 3 });
-      setup([HALL, CAGE, CHAMBER], { buildingId: 2 });
-    } finally {
-      HTMLElement.prototype.scrollIntoView = original;
-    }
-    expect(scrolled).toEqual(["housing-section champion-tab__section champion-tab__chamber"]);
+  it("opens on the Chamber view from the Chamber's Open button, and on the Cage from the Cage's", () => {
+    const fromChamber = setup([HALL, CAGE, CHAMBER], { buildingId: 3 });
+    expect(fromChamber.element.querySelector<HTMLElement>(".champion-tab__chamber-view")!.hidden).toBe(false);
+    fromChamber.tab.show({ buildingId: 2 });
+    expect(fromChamber.element.querySelector<HTMLElement>(".champion-tab__cage-view")!.hidden).toBe(false);
+    expect(fromChamber.element.querySelector<HTMLElement>(".champion-tab__chamber-view")!.hidden).toBe(true);
+  });
+
+  it("has no Chamber pill without a Chamber, and opens on the Chamber when there is no Cage", () => {
+    const cageOnly = setup([HALL, CAGE]);
+    expect(cageOnly.element.querySelector<HTMLElement>(".champion-tab__view--chamber")!.hidden).toBe(true);
+    const chamberOnly = setup([HALL, CHAMBER]);
+    expect(chamberOnly.element.querySelector<HTMLElement>(".champion-tab__view--cage")!.hidden).toBe(true);
+    expect(chamberOnly.element.querySelector<HTMLElement>(".champion-tab__chamber-view")!.hidden).toBe(false);
   });
 
   it("destroys its panels with it", () => {

@@ -3,7 +3,7 @@ title: Monsters and the Hatchery
 description: How to unlock, hatch, house and train the monsters in your army.
 order: 3
 icon: /images/monsters/C1.webp
-updated: 2026-11-27
+updated: 2026-12-04
 ---
 
 ## Your first monster: the Pokey
@@ -43,6 +43,8 @@ Need space? The **Monster Juicer** turns monsters you no longer want back into g
 Build a **Champion Cage** to raise a champion: one big, powerful monster that fights alongside your army. It is ready at once. Feed your champion every day to keep it growing.
 
 When it attacks, you choose what it goes for: see [Champion Modes](/guides/champion-modes/).
+
+Gorgo, Drull, Fomor and Korath each learn **3 abilities**, unlocked with champion crystals from events: see [Champion abilities and crystals](/guides/champion-abilities/).
 
 ## A few early monsters
 

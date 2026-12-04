@@ -5,7 +5,6 @@ import type { User } from "../../database/models/user.model.js";
 import { infernoAttackRefusedErr, noInfernoYardErr } from "../../errors/errors.js";
 import { academyRanks, type DefenderForces } from "../../game-rules/combat/index.js";
 import { newAttackSession } from "../../services/base/attackSession.js";
-import { playerLevelOf } from "../../services/base/calculateBaseLevel.js";
 import { academyLevels } from "../../services/base/combat/abandonedAttack.js";
 import { servedDefenderForces } from "../../services/base/combat/defenderForces.js";
 import { mapSaveData } from "../../services/base/mapSaveData.js";
@@ -63,7 +62,7 @@ export interface InfernoTribeAttackStart {
   attackeracademy: Record<string, number>;
   /** The Inferno yard's Infernal Lab ranks (beta 9), frozen with the levels; absent when none. */
   attackerranks?: ReturnType<typeof academyRanks>;
-  /** The player's level, for the low-level loot bonus (`ATTACK.Loot`). */
+  /** The player's Inferno yard level, for the low-level loot bonus (`ATTACK.Loot`, beta 10). */
   attackerlevel: number;
   /** What one fling may carry. */
   flingercapacity: number;
@@ -124,7 +123,9 @@ export const startInfernoTribeAttack = async (
   const attackerAcademy = academyLevels(inferno.academy);
   // The Infernal Lab's ranks (beta 9), frozen with the levels: every replay fights at these.
   const attackerRanks = academyRanks(inferno.academy);
-  const attackerLevel = playerLevelOf(main);
+  // The low-level loot bonus reads the Inferno yard's own level (beta 10,
+  // owner 2 Dec 2026), not the main yard's.
+  const attackerLevel = infernoYardLevel(inferno);
 
   await startInfernoTribeSession(user.userid, {
     baseid,

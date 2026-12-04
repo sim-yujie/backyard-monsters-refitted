@@ -109,6 +109,7 @@ jobs:
       NEIGHBOURS_TEST_DB: bym_ci
       NOTICES_TEST_DB: bym_ci
       NOTIF_TEST_DB: bym_ci
+      OUTPOST_INCOME_TEST_DB: bym_ci
       PRIVACY_TEST_DB: bym_ci
       SAVE_TEST_DB: bym_ci
       HEALTH_TEST_REDIS: redis://localhost:6379/1

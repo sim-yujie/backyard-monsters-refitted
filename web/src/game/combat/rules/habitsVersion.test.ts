@@ -130,8 +130,6 @@ const fingerprint = (fight: Case): string => {
     log: logOf(fight),
     tailTicks: 6000,
     learn: true,
-    // Fought on 9.2's rules, before patch 9.6 took Korath's powers away.
-    powerlessKorath: false,
   });
   return createHash("sha256").update(JSON.stringify(outcome)).digest("hex").slice(0, 16);
 };

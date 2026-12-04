@@ -2,8 +2,8 @@ import type { IconName } from "./icons";
 
 /**
  * The dashboard's pages (owner, 8 Nov 2026: rebuilt on Codex astra's
- * mock-up). Six destinations in the menu: Home, Moderation, Player support,
- * Announcements, Game activity, Server health. A page with more than one
+ * mock-up). Seven destinations in the menu: Home, Moderation, Player support,
+ * Announcements, Events (30 Nov 2026), Game activity, Server health. A page with more than one
  * part shows its parts as tabs under its title; each part is a view, and the
  * address names the view, so a view can be linked and the browser's Back goes
  * to the view before:
@@ -19,15 +19,18 @@ import type { IconName } from "./icons";
  * one is still there on coming back; the scroll position is kept per view
  * ({@link ScrollMemory}).
  *
- * Beta 7's two extra views: Photo reports (player profile photos) is a tab
- * of Moderation, after the list; Events (Monster Madness, weekend events) is a tab of Announcements.
+ * Beta 7's extra view Photo reports (player profile photos) is a tab of
+ * Moderation, after the list. Events is its own page since 30 Nov 2026 (the
+ * owner's "A Agenda" mock-up: one schedule for every event), no longer a tab
+ * of Announcements.
  */
 
 export const PAGES = [
   ["home", "Home", "home", ""],
-  ["moderation", "Moderation", "shield", "Review flagged chat, read the player’s history, then choose an action."],
+  ["moderation", "Moderation", "shield", "Review reports, read a player’s history, and spot suspicious play."],
   ["support", "Player support", "support", "Help players with bugs, gifts and conversations."],
   ["announcements", "Announcements", "announce", "Write a message for players and see how it will look in the game."],
+  ["events", "Events", "calendar", "Every event in one schedule. All times are Singapore time."],
   ["activity", "Game activity", "chart", "Player numbers and gameplay in one place."],
   ["server", "Server health", "server", "Game server, database, disk, backups and errors, each with when it was last checked."],
 ] as const satisfies readonly (readonly [string, string, IconName, string])[];
@@ -42,6 +45,7 @@ export const VIEWS = [
   ["find", "Find a player", "moderation"],
   ["attacks", "Attack log", "moderation"],
   ["flagged", "Flagged", "moderation"],
+  ["suspicious", "Suspicious play", "moderation"],
   ["moderators", "Moderators", "moderation"],
   ["chatfilter", "Chat filter", "moderation"],
   ["modmail", "Moderator mail", "moderation"],
@@ -49,7 +53,7 @@ export const VIEWS = [
   ["shiny", "Give Shiny", "support"],
   ["chat", "Game chat", "support"],
   ["announcements", "Announcements", "announcements"],
-  ["events", "Events", "announcements"],
+  ["events", "Events", "events"],
   ["players", "Players", "activity"],
   ["activity", "Gameplay", "activity"],
   ["monsters", "Monsters", "activity"],
@@ -57,6 +61,15 @@ export const VIEWS = [
 ] as const satisfies readonly (readonly [string, string, PageId])[];
 
 export type ViewId = (typeof VIEWS)[number][0];
+
+/**
+ * Tabs kept under "More" at the end of a page's tab row, so Moderation's nine
+ * fit on one line (neon, 1 Dec 2026): the lookups and settings used less
+ * often. {@link PHONE_MORE_VIEWS} join them on a phone, where the row holds
+ * three tabs and More.
+ */
+export const MORE_VIEWS: ReadonlySet<ViewId> = new Set<ViewId>(["attacks", "moderators", "chatfilter", "modmail"]);
+export const PHONE_MORE_VIEWS: ReadonlySet<ViewId> = new Set<ViewId>(["photos", "find"]);
 
 /** Older addresses, and page names that are not a view themselves. */
 const ALIASES: Readonly<Record<string, ViewId>> = {
@@ -68,8 +81,8 @@ const ALIASES: Readonly<Record<string, ViewId>> = {
   // addresses (Telegram alerts, the problems box) land on it.
   errors: "health",
   backups: "health",
-  // Beta 7's Weekend events view was `#weekend` before it became a tab of
-  // Announcements (merge of v2.0.0-beta.6.12).
+  // Beta 7's Weekend events view was `#weekend`; weekends are on the Events
+  // page since 30 Nov 2026.
   weekend: "events",
 };
 

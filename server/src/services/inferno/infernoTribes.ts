@@ -53,14 +53,29 @@ export const infernoTribeYardOf = (baseid: string): SaveData | undefined =>
  * Inferno yard, `BASE.as:4830-4861`, `:4867`; Flash keeps the higher of the
  * stored value and what the buildings are worth).
  */
-export const infernoYardLevel = (yard: {
+export const infernoYardLevel = (yard: InfernoLevelYard): number =>
+  calculateBaseLevel(yard.points ?? "0", String(infernoBaseValue(yard)));
+
+/** The slice of an Inferno yard its level reads. */
+export interface InfernoLevelYard {
   points?: string | null;
   basevalue?: string | null;
   buildingdata?: BuildingDataMap | null;
-}): number => {
+}
+
+/** The higher of the stored value and what the buildings are worth at the Inferno prices. */
+const infernoBaseValue = (yard: InfernoLevelYard): number => {
   const stored = Number(yard.basevalue);
-  const value = Math.max(Number.isFinite(stored) ? stored : 0, baseValueOf(yard.buildingdata, "inferno"));
-  return calculateBaseLevel(yard.points ?? "0", String(value));
+  return Math.max(Number.isFinite(stored) ? stored : 0, baseValueOf(yard.buildingdata, "inferno"));
+};
+
+/**
+ * The points behind {@link infernoYardLevel}: the Inferno yard's own points
+ * and its value, for the XP bar the top bar shows in the Inferno (beta 10).
+ */
+export const infernoYardPoints = (yard: InfernoLevelYard): number => {
+  const points = Number(yard.points ?? "0");
+  return (Number.isFinite(points) ? points : 0) + infernoBaseValue(yard);
 };
 
 /** The tier's first base id for an Inferno yard level: up to 10, 214; up to 20, 221; then 228. */

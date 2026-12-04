@@ -9,7 +9,7 @@ import { mailApi } from "@/api/mail";
 import { INVITE_SUBJECT, INVITE_WITHDRAW_TEXT } from "@/game/mail/invite";
 import {
   declineTakeover,
-  getArea,
+  getAreas,
   getOwnArmies,
   getTakeoverQuote,
   moveMainYard,
@@ -98,7 +98,6 @@ import {
   type MapFocus,
   type MapView,
 } from "@/game/maproom/mapFocus";
-import { panClearOfPanel } from "@/game/maproom/keepClear";
 import { housedOf, relocateAffordable } from "@/game/maproom/moveYards";
 import type { ArmyYard } from "@/game/maproom/transferPlan";
 import { academyLevel } from "@/game/monsters/housing";
@@ -150,6 +149,8 @@ import { devStats } from "../devDetails";
 import { connectMr2TimingReport } from "../mr2TimingReport";
 import type { Scene, SceneContext } from "../SceneManager";
 import { SceneName } from "../sceneName";
+import { MapSnowfall } from "@/game/maproom/MapSnowfall";
+import { currentSeason, onSeasonChange } from "@/game/season";
 
 /**
  * Map Room 2.
@@ -249,8 +250,8 @@ export class MapRoom2Scene implements Scene {
   });
 
   private readonly store = new ZoneStore({
-    // Each getarea call is timed for the open's summary (`openMarks.ts`).
-    fetcher: (x, y, options) => timeArea(() => getArea(x, y, options)),
+    // Each getareas call is timed for the open's summary (`openMarks.ts`).
+    areasFetcher: (zones, options) => timeArea(async () => (await getAreas(zones, options)).areas),
     onZone: (zone, previous, live) => {
       this.renderer.applyZone(zone, previous);
       this.checkZoneMarks();
@@ -401,6 +402,9 @@ export class MapRoom2Scene implements Scene {
   /** Something this frame changed what the stage shows in a way its change lists miss. */
   private stageMustDraw = true;
   private stageDrawnAt = 0;
+  /** Christmas: snow falling over the map (`MapSnowfall.ts`), on its own canvas under the HUD. */
+  private readonly snowfall = new MapSnowfall();
+  private unwatchSnowSeason: (() => void) | null = null;
   /**
    * Whether the stage needs drawing this frame (App asks after `update`, `setRenderGate`): only
    * when something changed (the camera, the tilted picture, a painted animation step, anything
@@ -588,6 +592,14 @@ export class MapRoom2Scene implements Scene {
       if (this.prepareDemoFrom === null) this.ui?.setPreparing(state);
     };
 
+    // Christmas: snow over the map (owner, 28 Nov 2026), as on the yard.
+    const snowFor = (season: string): void => {
+      if (season === "christmas") this.snowfall.start(context.overlay.content);
+      else this.snowfall.stop();
+    };
+    snowFor(currentSeason());
+    this.unwatchSnowSeason = onSeasonChange(snowFor);
+
     // Mail (#193): the tool row's first button, and the mailbox behind it.
     this.mail = new MailDoor({
       style: "tool",
@@ -764,6 +776,9 @@ export class MapRoom2Scene implements Scene {
     this.mail = null;
     this.ui?.destroy();
     this.ui = null;
+    this.unwatchSnowSeason?.();
+    this.unwatchSnowSeason = null;
+    this.snowfall.stop();
     this.renderer.destroy();
     // Nothing new is fetched for a map nobody is looking at.
     this.store.stop();
@@ -1427,36 +1442,6 @@ export class MapRoom2Scene implements Scene {
     this.renderer.setSelected(cell);
     this.updateBookmarkTarget();
     this.ui?.showCell(cell, this.store.getCell(cell.col, cell.row));
-    this.keepClearOfPanel(cell);
-  }
-
-  /** Pans a selected cell out from under its own cell panel (`keepClear.ts`, #153). */
-  private keepClearOfPanel(cell: OffsetCell): void {
-    const ui = this.ui;
-    const panel = ui?.cellPanelRect();
-    if (!ui || !panel) return;
-    const point = this.worldToCanvas(this.cellPoint(cell));
-    // A cell is drawn smaller towards the top of the tilted screen.
-    const scale = this.camera.zoom * (this.tilt ? this.tilt.scaleAt(point.y) : 1);
-    const pan = panClearOfPanel({
-      point,
-      halfWidth: (mapRoomGrid.cellWidth / 2) * scale,
-      halfHeight: (mapRoomGrid.cellHeight / 2) * scale,
-      panel,
-      viewportWidth: this.viewportWidth,
-      hudBottom: ui.hudBottom(),
-    });
-    if (!pan) return;
-    this.camera.settle();
-    if (this.tilt) {
-      // The pan is in canvas pixels; move the flat camera so the cell lands there.
-      const now = this.worldToCanvas(this.cellPoint(cell));
-      const from = this.tilt.toFlat(now);
-      const to = this.tilt.toFlat({ x: now.x + pan.dx, y: now.y + pan.dy });
-      this.camera.panByScreen(to.x - from.x, to.y - from.y);
-      return;
-    }
-    this.camera.panByScreen(pan.dx, pan.dy);
   }
 
   private clearSelection(): void {
@@ -1744,7 +1729,9 @@ export class MapRoom2Scene implements Scene {
   /* ── Auto-attack (#221) ─────────────────────────────────────────────── */
 
   /**
-   * Repeat attack's confirm sheet and result, over the map. A landed attack
+   * Repeat attack from the base window, over the map: straight to the working
+   * bar and the result (owner, 1 Dec 2026: no "Attack now" sheet), or the sheet
+   * when monsters must move first or the plan was refused. A landed attack
    * spent monsters and banked loot, so the zones and the player's own yard
    * are read again, and the camp's panel asks what a repeat would do now.
    */
@@ -1785,7 +1772,7 @@ export class MapRoom2Scene implements Scene {
         });
         context.goTo(SceneName.YARD);
       },
-    }).start(answer);
+    }).start(answer, { direct: true });
   }
 
   /** Reads the player's own yard again: its pool and its army moved. */

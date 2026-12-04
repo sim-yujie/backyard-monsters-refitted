@@ -42,7 +42,7 @@ const settle = (store: ReturnType<typeof memoryProgressStore>, save: PenaltySave
 
 describe("the hunt's minimum", () => {
   test("half the goal by her level when the hunt began; none without her", () => {
-    expect([0, 1, 2, 3, 4, 5].map(krallenHuntMinimum)).toEqual([0, 45e6, 75e6, 125e6, 150e6, 150e6]);
+    expect([0, 1, 2, 3, 4, 5].map((level) => krallenHuntMinimum(level))).toEqual([0, 45e6, 75e6, 125e6, 150e6, 150e6]);
   });
 });
 
@@ -173,7 +173,7 @@ describe("lowerKrallen", () => {
 
 describe("the hunt card's minimum", () => {
   const scheduled = { event: MARCH, window: { startsAt: MARCH_START, endsAt: MARCH_END }, status: "active" as const };
-  const player = (krallenLevel: number) => ({ townHall: 9, tutorialDone: true, krallenLevel });
+  const player = (krallenLevel: number) => ({ townHall: 9, tutorialDone: true, krallenLevel, mapRoom2: true });
 
   test("half her start goal with a Krallen at the start, none without", () => {
     expect(eventView(scheduled, NO_PROGRESS, MARCH_START, player(2)).krallen).toMatchObject({ startLevel: 2, minimum: 75e6 });

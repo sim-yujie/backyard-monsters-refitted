@@ -1,0 +1,35 @@
+Do NOT run any shell or terminal commands. Answer in Markdown only; do not edit or create any files.
+
+You are the ART DIRECTOR for a painted battle effect in the browser game Backyard Monsters Revamped (an isometric 2D monster-raid game, a remake of the 2009 Flash game Backyard Monsters). Open and study these pictures in this folder before answering:
+
+- game-modern-korath-attacks-fomor.png, game-classic-korath-attacks-fomor.png: REAL in-game screenshots (208% zoom) of the champion KORATH (a hunched lava-rock golem with steel armour, level 6) attacking a caged FOMOR (a red winged flying monster). Modern look and Classic look of the same moment. The small orange-yellow blob near Fomor is today's placeholder shot.
+- game-modern-korath-defends-vs-fomor.png, game-classic-korath-defends-vs-fomor.png: Korath (right, in the cage) defending against a Fomor flying to his left. The pink orbs are Fomor's own shots, not ours.
+- korath-faces.png: Korath's face close up: a glowing jagged lava GRIN low in the face, glowing eye slits.
+- labfx-style-ref.png and labfx-shared-*.png: the house style the owner already chose for monster ability effects, called "take B, Vicious Kinetic": white and silver-grey LIGHT paintings on pure black (black = see-through), aggressive sharp painterly brushwork, torn edges, needles and barbs; no smooth geometric rings, no cartoon icons, no vector outlines.
+
+THE ABILITY. Korath's "Breath of Fire" (levels 4, 5, 6 of the champion). Every time Korath swings at a FLYING monster (about once a second, 81 battle ticks at 80 ticks per second), he breathes ONE short JET OF FLAME from his mouth to that flyer. One jet = one hit = one damage number, shown when the jet reaches the flyer. The owner chose a breath JET (a stream of flame mouth-to-target), NOT a spat fireball (the old Flash game spat a magma ball from above his head). The jet must look MENACING and PREMIUM, never goofy, never a white-bordered sticker, never a cartoon icon.
+
+HARD CONSTRAINTS (the code side):
+1. Length: the jet must stretch from about 30 to 260+ world px (about 65 to 540 screen px at 208% zoom) and point at ANY angle, mostly UP or up-sideways (the flyer hovers 60-120 px above the ground; Korath's mouth is 50-90 px above his feet). So the jet is a KIT of painted pieces that code places, rotates, stretches and fades, not one fixed picture:
+   a) MOUTH FLARE at Korath's mouth,
+   b) a stretchable JET BODY (tileable along its length, or a 3-slice start/middle/end, so code can stretch it without visible repeats or smearing),
+   c) a TIP / leading lick at the front of the jet,
+   d) an IMPACT BURST on the flyer when it lands,
+   e) optional: a few loose embers/sparks, a heat-shimmer streak.
+   Where flicker matters (the body, the mouth), 3-4 frames of the same piece so it does not look frozen.
+2. Take B rules ("paint over ink"): every pale light stroke is drawn over a slightly larger DARK INK copy of itself with NORMAL blend (paint, not light), so nothing ever adds up to pure white, even when several overlap or over bright ground; Modern only may add a soft additive glow copy on top (alpha 0.4-0.55), thinned in crowds. Classic look: NO added light at all, the SAME pieces in a dusty, darker, less saturated palette, at full strength (Classic must still be clearly visible, never faint). Physical matter (e.g. molten globs, slag droplets) may be SOLID painted pieces (magenta-keyed, one Modern and one Classic painting), but keep those few: B's identity is the kinetic light strokes.
+3. Palette per look as ramps over the piece's life: ink (dark saturated under-paint), core (pale stroke), main (glow and secondary strokes), accent (sparks), hit (the soft flash on the target, Modern only). It must read as FIRE and stay distinct from Korath's own orange lava body and from Fomor's red/magenta body and pink shots.
+4. Growth with level: L4 < L5 < L6, clearly visible: thicker, longer licks, hotter core, more pieces at L5 and L6. (L4 is the first level that has the power.)
+5. Timing: the jet must be over well before the next swing (under ~0.6 s total). It reaches the flyer at "lands" ticks after the swing (the damage number waits for that), then holds briefly and dies fast. Lesson from the earlier kits: hold a stroke at full strength, then fade it fast; a long half-strength fade reads as a muddy smear.
+6. Budget: about 10 pieces alive per jet on full effects, 4 or fewer on low effects.
+7. Korath has 16 facings; when he faces AWAY from the flyer his mouth is hidden behind his body.
+
+WHAT I NEED FROM YOU: 2 or 3 clearly different DIRECTIONS for this jet, each within take B. For EACH direction give:
+- a name and a one-sentence read (what a player sees in 0.5 s),
+- the piece list (3-6 painted pieces, plus flicker frames): for each piece its shape, how it lies in its cell (lying HORIZONTALLY, pointing RIGHT, for anything stretched mouth-to-target), how thick it must be at game size in px, light (white on black) or solid (magenta), and how many frames,
+- the motion: the timeline in ms (mouth flare, jet growth from mouth to target, "lands" moment, hold, death), how the body stretches (tile scroll? 3-slice?), wobble/flicker, embers,
+- L4 / L5 / L6 growth in numbers (width multiplier, extra pieces, alpha),
+- Modern and Classic palettes as hex ramps (ink, core, main, accent, hit),
+- what to do when the mouth is hidden (Korath facing away),
+- the exact English text I should paste to the image painter (a 1536x1024 sprite sheet, 3 columns x 2 rows, flat PURE BLACK background, pieces in white and silver-grey only for light pieces) for that direction's light-piece sheet. Be concrete about each cell: shape, orientation, thickness, edges.
+Then say which direction you would bet on and why, and the 3 biggest risks (e.g. reads as a laser/beam, smears when stretched, invisible over bright ground, white-out in crowds, looks like Korath's own lava).

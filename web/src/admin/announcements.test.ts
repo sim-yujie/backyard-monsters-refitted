@@ -201,7 +201,7 @@ describe("AnnouncementsView", () => {
     expect(rows[1]!.textContent).toContain("Draft");
     expect(rows[1]!.textContent).not.toContain("pressed Got it");
     // The mock-up's panel and badges: Live in green, a draft plain.
-    expect(view.element.querySelector(".ann-panel h2")?.textContent).toBe("Announcements");
+    expect(view.element.querySelector(".ann-panel h2")?.textContent).toBe("All announcements");
     expect(rows[0]!.querySelector(".badge")?.className).toBe("badge green");
     expect(rows[1]!.querySelector(".badge")?.className).toBe("badge");
   });

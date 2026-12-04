@@ -8,8 +8,9 @@ import { devBigFriends, withBigList } from "./friendsDev";
  *
  * Refreshed when the Friends screen opens, when a `friend` notification
  * arrives ({@link FriendsStore.nudge}), and every few minutes while a screen
- * with the HUD runs ({@link FriendsStore.start}). Two refreshes at once share
- * one request. A failed refresh keeps what was there.
+ * with the HUD runs and the tab is in view ({@link FriendsStore.start}); a
+ * tab brought back into view after that long refreshes at once. Two
+ * refreshes at once share one request. A failed refresh keeps what was there.
  *
  * One per tab (`friendsStore`), outside any scene, so the yard and the maps
  * read the same list; a test makes its own with a fake API.
@@ -38,7 +39,22 @@ export interface FriendsStoreOptions {
   /** The timer, for a test. */
   readonly setInterval?: (run: () => void, ms: number) => unknown;
   readonly clearInterval?: (handle: unknown) => void;
+  /** Whether the tab is out of view, for a test (`document.hidden`). */
+  readonly hidden?: () => boolean;
+  /** Hears the tab come back into view; returns the unsubscribe. For a test (`visibilitychange`). */
+  readonly onVisible?: (listener: () => void) => () => void;
 }
+
+const documentHidden = (): boolean => typeof document !== "undefined" && document.hidden;
+
+const onDocumentVisible = (listener: () => void): (() => void) => {
+  if (typeof document === "undefined") return () => {};
+  const heard = () => {
+    if (!document.hidden) listener();
+  };
+  document.addEventListener("visibilitychange", heard);
+  return () => document.removeEventListener("visibilitychange", heard);
+};
 
 const EMPTY: FriendsSnapshot = { friends: [], max: FRIEND_MAX, maxPinned: PIN_MAX, requestsIn: 0, giftsWaiting: 0, loaded: false };
 
@@ -47,6 +63,9 @@ export class FriendsStore {
   private readonly now: () => number;
   private readonly setTimer: (run: () => void, ms: number) => unknown;
   private readonly clearTimer: (handle: unknown) => void;
+  private readonly hidden: () => boolean;
+  private readonly onVisible: (listener: () => void) => () => void;
+  private stopVisible: (() => void) | null = null;
   private state: FriendsSnapshot = EMPTY;
   private ids = new Set<number>();
   private pinnedIds = new Set<number>();
@@ -64,6 +83,8 @@ export class FriendsStore {
     this.now = options.now ?? (() => Date.now());
     this.setTimer = options.setInterval ?? ((run, ms) => window.setInterval(run, ms));
     this.clearTimer = options.clearInterval ?? ((handle) => window.clearInterval(handle as number));
+    this.hidden = options.hidden ?? documentHidden;
+    this.onVisible = options.onVisible ?? onDocumentVisible;
   }
 
   get snapshot(): FriendsSnapshot {
@@ -120,11 +141,18 @@ export class FriendsStore {
   /**
    * Keeps the list fresh every {@link REFRESH_MS} and fetches it now, until
    * the returned stop runs. Several screens may ask; it runs while any does.
+   * A hidden tab skips its turns (owner's call; nobody sees the badges
+   * there), and catches up once it is back in view, if a turn went by.
    */
   start(): () => void {
     this.starts++;
     if (this.starts === 1) {
-      this.timer = this.setTimer(() => void this.refresh(), REFRESH_MS);
+      this.timer = this.setTimer(() => {
+        if (!this.hidden()) void this.refresh();
+      }, REFRESH_MS);
+      this.stopVisible = this.onVisible(() => {
+        if (this.now() - this.lastRefresh >= REFRESH_MS) void this.refresh();
+      });
       void this.refresh();
     }
     let stopped = false;
@@ -132,9 +160,11 @@ export class FriendsStore {
       if (stopped) return;
       stopped = true;
       this.starts--;
-      if (this.starts === 0 && this.timer !== null) {
-        this.clearTimer(this.timer);
+      if (this.starts === 0) {
+        if (this.timer !== null) this.clearTimer(this.timer);
         this.timer = null;
+        this.stopVisible?.();
+        this.stopVisible = null;
       }
     };
   }

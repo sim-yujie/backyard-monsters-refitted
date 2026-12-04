@@ -16,8 +16,10 @@ import {
   TOWER_STATS,
   TRAP_STATS,
 } from "./combatStatsData.js";
+import { WILD_CHAMPION_PROPS } from "./wildChampions.js";
 import type {
   ChampionCombatProps,
+  ChampionCombatStat,
   GridCostRect,
   MonsterCombatProps,
   TowerLevelStats,
@@ -262,12 +264,25 @@ export const specialistMultiplier = (targetGroup: number, kind: string): number 
 
 /* ── Champions ────────────────────────────────────────────────────────────── */
 
+/**
+ * Every champion the engine can field: the ownable ones (`CHAMPION_PROPS`)
+ * and the wild ones only the game's own armies bring (`wildChampions.ts`).
+ */
+const ANY_CHAMPION: Readonly<Record<string, ChampionCombatStat>> = {
+  ...CHAMPION_PROPS,
+  ...WILD_CHAMPION_PROPS,
+};
+
+/** Whether a champion id is a wild one (Krampus): never a player's, never in a fling. */
+export const isWildChampion = (id: string | undefined): boolean =>
+  id !== undefined && Object.prototype.hasOwnProperty.call(WILD_CHAMPION_PROPS, id);
+
 /** The keys of {@link ChampionCombatProps} that hold a ladder. */
 export type ChampionStatKey = keyof ChampionCombatProps;
 
 /** One champion number stat at one level, 0 when the champion has none. */
 export const championStat = (id: string, key: ChampionStatKey, level: number): number => {
-  const values = CHAMPION_PROPS[id]?.props[key];
+  const values = ANY_CHAMPION[id]?.props[key];
   if (!values) return 0;
   const value = atLevel(values as readonly (number | string)[], level, 0);
   return typeof value === "number" ? value : 0;
@@ -287,7 +302,7 @@ export const championMode = (
   key: "movement" | "attack",
   level: number,
 ): string | undefined =>
-  atLevel<string | undefined>(CHAMPION_PROPS[id]?.props[key], level, undefined);
+  atLevel<string | undefined>(ANY_CHAMPION[id]?.props[key], level, undefined);
 
 /**
  * The champion id an `attackerchampion` entry's `t` names, or undefined.
@@ -296,9 +311,19 @@ export const championMode = (
  * (`docs/design/server-combat.md` §2.5), and the stat table is keyed by id.
  */
 export const championByType = (t: number): string | undefined =>
-  Object.keys(CHAMPION_PROPS).find((id) => CHAMPION_PROPS[id]?.t === t);
+  Object.keys(ANY_CHAMPION).find((id) => ANY_CHAMPION[id]?.t === t);
 
-/** Every champion id the table holds, in table order. */
+/**
+ * A champion's display name by its `t`, ownable or wild ("Krampus", whom
+ * `CHAMPION_PROPS` leaves out, B10-29), or `G<t>` for a type the table has
+ * not.
+ */
+export const championNameOfType = (t: number): string => {
+  const id = championByType(t);
+  return (id && ANY_CHAMPION[id]?.name) || `G${t}`;
+};
+
+/** Every ownable champion id the table holds, in table order (the wild ones are not listed). */
 export const championIds = (): readonly string[] => Object.keys(CHAMPION_PROPS);
 
 /**
@@ -360,7 +385,7 @@ export const championStatWithFood = (
   const base = championStat(id, key, level);
   const rank = Math.max(Math.floor(foodBonus), 0);
   if (!rank) return base;
-  const ladder = CHAMPION_PROPS[id]?.props[CHAMPION_BONUS_KEY[key]];
+  const ladder = ANY_CHAMPION[id]?.props[CHAMPION_BONUS_KEY[key]];
   if (!ladder || ladder.length === 0) return base;
   const bonus = ladder[Math.min(rank, ladder.length) - 1];
   return base + (typeof bonus === "number" ? bonus : 0);
@@ -949,7 +974,9 @@ export const laserPulse = (damage: number, splash: number, distance: number): nu
 
 /**
  * The Spurtz Cannon and the Black Spurtz Cannon (issue #313), which spray
- * shells that may hatch Spurtz.
+ * shells that may hatch Spurtz, and between them the Gold Spurtz Cannon (151,
+ * beta 10, owner 30 Nov 2026), this project's own: the same `SpurtzCannon`
+ * with its own damage, shots and health (`combatStatsData.ts`).
  *
  * `BTOWER.TickAttack` re-arms the cannon by `rate * 2` and calls `Fire` on
  * each target it holds; `SpurtzCannon.Fire` (`client/scripts/SpurtzCannon.as:
@@ -978,7 +1005,7 @@ export const laserPulse = (damage: number, splash: number, distance: number): nu
  * second loop, once past {@link SPURTZ_CULL_FRAMES} frames: at once with
  * nothing to fight, else one time in ten (`:98-107`).
  */
-export const SPURTZ_CANNON_TYPES: ReadonlySet<number> = new Set([136, 137]);
+export const SPURTZ_CANNON_TYPES: ReadonlySet<number> = new Set([136, 137, 151]);
 export const isSpurtzCannon = (type: number): boolean => SPURTZ_CANNON_TYPES.has(type);
 /** `_maxTargets` (`SpurtzCannon.as:53`). */
 export const SPURTZ_MAX_TARGETS = 10;
@@ -999,6 +1026,60 @@ export const SPURTZ_SCALE_MIN = 0.4;
 export const SPURTZ_SCALE_SPREAD = 0.6;
 /** `Math.random() > 0.5`: a landing hatches a Spurtz (`:35`, `:232`). */
 export const SPURTZ_HATCH_CHANCE = 0.5;
+
+/** How a Spurtz Cannon's landings hatch Spurtz on one kind of yard. */
+export interface SpurtzHatchRule {
+  /** The share of landings that hatch one; Flash's is {@link SPURTZ_HATCH_CHANCE}. */
+  readonly chance: number;
+  /**
+   * The most hatched Spurtz one cannon keeps on the field at once, waiting
+   * hatchlings counted; a landing past it hatches none. Flash has no limit.
+   */
+  readonly most: number;
+  /** A hatchling's health and damage, as a share of a Spurtz's at its level; Flash's is 1. */
+  readonly strength: number;
+}
+
+/**
+ * Flash's hatching (`SpurtzCannon.as:226-235`), on every yard: one landing in
+ * two hatches a full-strength Spurtz, with no limit. Beta 10 first capped a
+ * player's main yard at 2 a cannon (desk b10-numbers, 27 Nov 2026); the owner
+ * dropped the cap for a slower reload instead (desk spurtz6, pick B, 28 Nov
+ * 2026, {@link MAIN_YARD_SPURTZ_RELOAD}). A battle may still hatch by another
+ * rule on a main yard with `BattleOptions.spurtzHatch` (tests and balance runs).
+ */
+export const FLASH_SPURTZ_HATCH: SpurtzHatchRule = {
+  chance: SPURTZ_HATCH_CHANCE,
+  most: Infinity,
+  strength: 1,
+};
+
+/**
+ * How many times Flash's reload a Spurtz Cannon (136, 151 the Gold, and 137 the Black
+ * Diamond) takes on a player's main yard (beta 10, owner's pick B, desk
+ * spurtz6, 28 Nov 2026: "keep the original spurtz tower ... just increase the
+ * reload time so it cant continuously fire"). Its `rate` counts this many
+ * times over, for its first load and every reload after, as in the test the
+ * owner chose from (`archive/spurtz-test/reload`, r2). The burst itself is
+ * unchanged, so a level 5 Black Diamond's cycle goes from 340 to 680 fast
+ * ticks and its pause after the 55-shot burst from about 0.8 s to about 5 s.
+ * Its damage and hatching stay Flash's. Raids on a main yard reload by it too.
+ * This is the one place the owner's pick lives; a battle may override it with
+ * `BattleOptions.spurtzReload`. Tribe, event, Inferno and outpost yards keep
+ * Flash's reload.
+ */
+export const MAIN_YARD_SPURTZ_RELOAD = 2;
+
+/**
+ * How many times over a tower of `type` counts its `rate` on a yard of
+ * `kind`: `mainYardSpurtzReload` for a Spurtz Cannon on a player's main yard
+ * ({@link MAIN_YARD_SPURTZ_RELOAD}), 1 for every other tower and yard.
+ */
+export const towerRateScale = (
+  type: number,
+  kind: CombatTargetKind,
+  mainYardSpurtzReload: number = MAIN_YARD_SPURTZ_RELOAD,
+): number => (kind === "main" && isSpurtzCannon(type) ? mainYardSpurtzReload : 1);
 export const SPURTZ_ID = "IC1";
 /** How far a hatched Spurtz looks for an attacker (`CreepBase.as:663`). */
 export const SPURTZ_LOOK = 200;

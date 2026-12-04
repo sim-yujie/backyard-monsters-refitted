@@ -1,3 +1,4 @@
+import { incomeProjectionStandIn } from "../../testing/incomeProjection.js";
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { LockMode, type EntityManager } from "@mikro-orm/core";
 import type z from "zod";
@@ -36,6 +37,7 @@ const em = {
   async transactional<T>(cb: (fork: unknown) => Promise<T>): Promise<T> {
     const read = new Map<number, Row>();
     const fork = {
+      ...incomeProjectionStandIn((entity, where): Promise<Row[]> => fork.find(entity, where), (_entity, id) => read.get(id)),
       async findOne(_entity: unknown, where: Row, _options?: { lockMode?: LockMode }) {
         const found = [...db.rows.values()].find((row) => matches(row, where));
         if (!found) return null;

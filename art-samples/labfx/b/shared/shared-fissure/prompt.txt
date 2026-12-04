@@ -1,0 +1,9 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 4 separate LIGHT effect pieces for the browser game Backyard Monsters Revamped, in a grid of 2 columns x 2 rows: four different takes on ONE shared piece that several monsters' Lab-ability effects will reuse (the game tints it a different colour for each monster). The background of the WHOLE image is flat PURE BLACK (#000000), no gradient, no stars, no texture. The pieces are painted in bright WHITE and silver-grey only (no colour at all): the game tints them in code and lays each over a dark ink copy of itself, and black means fully see-through. Match the attached reference sheet (style-ref.png): aggressive, sharp, menacing painterly brushwork, torn edges; no smooth geometric shapes, no cartoon icons, no vector outlines. Each piece must read boldly when shrunk to 25-60 px.
+
+The piece: a JAGGED GROUND FISSURE: a branching crack of light lying HORIZONTALLY across the cell (about 85% of its width), seen from straight above, a thick bright main crack (about one twelfth of its length thick) zig-zagging with 3-5 short forked side branches, sharp angular kinks, torn edges, glowing like light escaping from the crack.
+
+Four takes: (1) a single zig-zag crack with forked branches; (2) a crack that splits into two at its right end; (3) a crack with chips of light flaking off its edges; (4) a heavier, wider rift with a few smaller parallel cracks beside it.
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.

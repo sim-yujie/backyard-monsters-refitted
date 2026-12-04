@@ -92,6 +92,13 @@ const fmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", ye
     box-shadow: 0 0 0 3px var(--accent-soft);
   }
 
+  /* On narrow screens the sticky header wraps onto two rows (Base.astro, 760px). */
+  @media (max-width: 760px) {
+    .log__entry {
+      scroll-margin-top: 124px;
+    }
+  }
+
   @media (max-width: 720px) {
     .log__entry {
       grid-template-columns: 1fr;

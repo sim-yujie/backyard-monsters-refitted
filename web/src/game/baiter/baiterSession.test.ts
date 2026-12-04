@@ -26,6 +26,9 @@ import {
   setBaiterRun,
   spaceOf,
   testChampionEntry,
+  hasCrystalUnlocks,
+  powerOfUnlocks,
+  unlocksOf,
   withChampion,
   withoutChampion,
   type TestArmy,
@@ -170,7 +173,8 @@ describe("My army", () => {
     const army = myArmy(withChampion(armyOf({ C4: 7 }), { t: 2, l: 3, pl: 0 }), save);
     expect(picksOf(army)).toEqual({ C1: 40, C12: 2 });
     expect(army.monsters.C1?.level).toBe(6);
-    expect(army.champions).toEqual([{ t: 2, l: 3, pl: 0 }]);
+    // Drull hatches at power 1: a pick below it is raised to it.
+    expect(army.champions).toEqual([{ t: 2, l: 3, pl: 1 }]);
   });
 });
 
@@ -178,7 +182,10 @@ describe("champions", () => {
   it("take any type at any level and power level in range", () => {
     expect(championLevels(1)).toBe(6);
     expect(championLevels(5)).toBe(5);
-    expect(championPowerLevels(1)).toBe(3);
+    expect(championPowerLevels(1)).toBe(4);
+    // Korath none: his abilities unlock only with event gems (owner, 1 Dec 2026).
+    expect(championPowerLevels(4)).toBe(0);
+    expect(withChampion(armyOf({}), { t: 4, l: 6, pl: 3 }).champions).toEqual([{ t: 4, l: 6, pl: 0 }]);
     expect(championPowerLevels(5)).toBe(2);
     const army = withChampion(armyOf({}), { t: 5, l: 9, pl: 9 });
     expect(army.champions).toEqual([{ t: 5, l: 5, pl: 2 }]);
@@ -196,20 +203,35 @@ describe("champions", () => {
     expect(clamped.champions.map((one) => one.t)).toEqual([2]);
   });
 
+  it("maps crystal unlocks 0-3 to power 1-4 for Gorgo, Drull and Fomor, 0-3 for Korath; Krallen has none", () => {
+    for (const t of [1, 2, 3]) {
+      expect([0, 1, 2, 3].map((unlocks) => powerOfUnlocks(t, unlocks))).toEqual([1, 2, 3, 4]);
+      expect([1, 2, 3, 4].map((pl) => unlocksOf({ t, pl }))).toEqual([0, 1, 2, 3]);
+      expect(hasCrystalUnlocks(t)).toBe(true);
+    }
+    expect([0, 1, 2, 3].map((unlocks) => powerOfUnlocks(4, unlocks))).toEqual([0, 1, 2, 3]);
+    expect(unlocksOf({ t: 4, pl: 3 })).toBe(3);
+    expect(hasCrystalUnlocks(4)).toBe(true);
+    expect(hasCrystalUnlocks(5)).toBe(false);
+    // A remembered pick below the power a champion hatches with is raised to it.
+    expect(withChampion(armyOf({}), { t: 3, l: 2, pl: 0 }).champions).toEqual([{ t: 3, l: 2, pl: 1 }]);
+    expect(withChampion(armyOf({}), { t: 1, l: 6, pl: 9 }).champions).toEqual([{ t: 1, l: 6, pl: 4 }]);
+  });
+
   it("Krallen has no Mode: her pick, her roster entry and her drop carry none; Drull keeps his (patch 8.7)", () => {
-    const picked = withChampion(withChampion(armyOf({ C1: 5 }), { t: 2, l: 5, pl: 0, s: "offensive" }), {
+    const picked = withChampion(withChampion(armyOf({ C1: 5 }), { t: 2, l: 5, pl: 1, s: "offensive" }), {
       t: 5,
       l: 5,
       pl: 0,
       s: "offensive",
     });
     expect(picked.champions).toEqual([
-      { t: 2, l: 5, pl: 0, s: "offensive" },
+      { t: 2, l: 5, pl: 1, s: "offensive" },
       { t: 5, l: 5, pl: 0 },
     ]);
     // An army remembered from before this patch, her Mode still on it, loses it too.
     const remembered = armyOf({ C1: 5 }, {}, [
-      { t: 2, l: 5, pl: 0, s: "offensive" },
+      { t: 2, l: 5, pl: 1, s: "offensive" },
       { t: 5, l: 5, pl: 0, s: "defensive" },
     ]);
     expect(clampArmy(remembered, 600).champions).toEqual(picked.champions);

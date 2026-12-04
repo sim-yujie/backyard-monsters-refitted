@@ -64,7 +64,9 @@ export const MUTE_LENGTHS: readonly (readonly [number, string])[] = [
   [72, "3 days"],
 ];
 
-const ACTION_WORDS: Record<ModerationKind, string> = {
+/** Words for each step; `botcheck` is a bot check sent from the Suspicious play tab. */
+const ACTION_WORDS: Record<string, string> = {
+  botcheck: "Bot check sent",
   warn: "Warning",
   mute: "Chat paused",
   unmute: "Pause lifted",

@@ -1,10 +1,11 @@
-import { afterEach, beforeEach, describe, expect, mock, setSystemTime, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, mock, setSystemTime, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { attackWindowSeconds } from "./attackWindow.js";
 import { withTribeGooBonus } from "./tribeGooBonus.js";
 import { RULES_VERSION } from "../defences/rulesVersion.js";
+import type { TowerLevelStats } from "../../game-rules/combat/combatStatsData.js";
 
 /**
  * Finishing an attack its attacker left without a save (issue #138).
@@ -206,6 +207,11 @@ const REAL_RUNNER = "./combat/replayRunner.ts?real";
 const realRunner = (await import(REAL_RUNNER)) as typeof import("./combat/replayRunner.js");
 /** A replay worker that fails to load (22 Nov 2026), or a replay that fails on its own. */
 let replayFails: "load" | "timeout" | "replay" | null = null;
+/**
+ * The replay on this thread, exactly as the worker runs it (`replayWorker.ts`),
+ * for a test that pins combat numbers: a worker has its own copy of the tables.
+ */
+let replayInThread = false;
 /** Replays asked of the runner, failed ones included (patch 9.5's retry wait). */
 let replayAsks = 0;
 mock.module("./combat/replayRunner.js", () => ({
@@ -215,6 +221,7 @@ mock.module("./combat/replayRunner.js", () => ({
     if (replayFails === "load") throw new realRunner.ReplayWorkerLoadError("SyntaxError: Unexpected keyword 'else'");
     if (replayFails === "timeout") throw new realRunner.ReplayTimeoutError(20_000);
     if (replayFails === "replay") throw new Error("Battle replay failed: a bad log");
+    if (replayInThread) return replayAbandonedAttack(args[0]);
     return realRunner.replayAbandonedInWorker(...args);
   },
 }));
@@ -233,6 +240,7 @@ const {
   finaliseAbandonedAttack,
   finaliseAttacksFor,
   finaliseBeforeLoad,
+  finaliseExpiredAttacks,
   finaliseExpiredOnBase,
   landCheckpointedAttack,
   landingRetryDelaySeconds,
@@ -247,6 +255,7 @@ const { attackLootOf } = await import("./combat/attackLoot.js");
 const { foughtLoot } = await import("./combat/battle.js");
 const { lootPoints } = await import("./combat/lootPoints.js");
 const { championStatWithFood } = await import("../../game-rules/combat/stats.js");
+const { BUILDING_HP, TOWER_STATS } = await import("../../game-rules/combat/combatStatsData.js");
 const { housingLossOf, housingLossLine } = await import("./combat/housingLoss.js");
 const { defenceReplayLoadKey, defenceReplayLoadOf, keepDefenceReplayLoad } = await import(
   "../defences/defenceReplayLoad.js"
@@ -605,6 +614,25 @@ describe("finaliseAbandonedAttack", () => {
   describe("a fallen bunker's garrison (issue #130)", () => {
     // Three hundred Pokeys dropped among the sandbox's four Monster Bunkers, where
     // enough get past the Railguns' beams (issue #261) to bring both stocked ones down.
+    // The sandbox's two Black Spurtz Cannons fight on Flash's level 1 numbers,
+    // pinned here: since beta 10 each has one level at a fixed strength (owner,
+    // 30 Nov 2026), whose range reaches the drop. The replay runs on this thread
+    // so it reads the pinned tables.
+    const BLACK_SPURTZ = 137;
+    const towers = TOWER_STATS as Record<number, readonly TowerLevelStats[]>;
+    const health = BUILDING_HP as Record<number, readonly number[]>;
+    const saved = { towers: towers[BLACK_SPURTZ], health: health[BLACK_SPURTZ] };
+    beforeAll(() => {
+      replayInThread = true;
+      towers[BLACK_SPURTZ] = [{ range: 300, damage: 330, rate: 72, speed: 11, splash: 35, shots: 15 }];
+      health[BLACK_SPURTZ] = [16_500];
+    });
+    afterAll(() => {
+      replayInThread = false;
+      if (saved.towers) towers[BLACK_SPURTZ] = saved.towers;
+      if (saved.health) health[BLACK_SPURTZ] = saved.health;
+    });
+
     const RAID = {
       v: 1 as const,
       seed: 1834027731,
@@ -885,6 +913,37 @@ describe("the Kozu Town Hall an abandoned attack brings down (issue #204)", () =
 });
 
 describe("when finalisation runs", () => {
+  test("the sweep recovers the last checkpoint after ten-second progress updates stop", async () => {
+    setSystemTime(new Date("2026-11-29T04:00:00Z"));
+    try {
+      const startedat = now();
+      for (const [elapsed, tick] of [[10, 800], [20, 1600], [37, TICK]] as const) {
+        setSystemTime(new Date((startedat + elapsed) * 1000));
+        await arm({ startedat, at: now(), tick });
+      }
+      const expected = replayed(TICK);
+
+      // Silence does not expire a live attack. Recovery waits for the full
+      // window and lands the last received tick, never the later wall time.
+      setSystemTime(new Date((startedat + attackWindowSeconds() - 1) * 1000));
+      expect(await finaliseExpiredAttacks()).toBe(0);
+      expect(defender.attackid).toBe(ATTACK_ID);
+      setSystemTime(new Date((startedat + attackWindowSeconds()) * 1000));
+      expect(await finaliseExpiredAttacks()).toBe(1);
+      expect(defender.damage).toBe(Math.trunc(expected.damage));
+      expect(defender.buildinghealthdata).toEqual(expected.buildinghealthdata);
+      expect(defender.attackreport).toContain("0:30 Left the attack");
+      expect(userSave.monsters.housed).toEqual({ C1: 0 });
+      expect(outpost.monsters.housed).toEqual({ C1: 50 });
+      expect(userSave.resources.r2).toBe(1_000_000 - 100_000);
+      expect(defender.attackid).toBe(0);
+      expect(store.has(attackCheckpointKey(BASESAVEID))).toBe(false);
+      expect(await finaliseExpiredAttacks()).toBe(0);
+    } finally {
+      setSystemTime();
+    }
+  }, REPLAY_TIMEOUT_MS);
+
   test("the attacker's own load finishes their attack, window or not", async () => {
     await arm();
     expect(await finaliseAttacksFor(ATTACKER, "build")).toBe(1);

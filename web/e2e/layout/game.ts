@@ -220,6 +220,7 @@ const WINDOW_CLASSES = [
   ".build-menu",
   ".goals-panel",
   ".events-panel",
+  ".clear-pick",
   ".quests-panel",
   ".notif-screen",
   ".defences-screen",
@@ -234,7 +235,41 @@ const WINDOW_CLASSES = [
   ".auto-attack--result",
   ".xfer-tray",
   ".attack-window",
+  ".base-window",
+  // A wave event's arrival pop-up (beta 10): it opens by itself on a yard
+  // while a wave event is on, so it is closed with the rest.
+  ".wave-intro",
 ];
+
+/**
+ * Shows a wave event's arrival pop-up again (beta 10): forgets that this
+ * device saw it and reloads; it opens on its own while a wave event is on.
+ * False when no wave event is on (the sandbox yard outside one).
+ *
+ * Not `waitForYard`: its quiet-start check presses Escape on any pop-up at
+ * boot, which closed this one and marked it seen, so the case was always
+ * skipped, even with a wave event on (wmi-events, 27 Nov 2026).
+ */
+export const openWaveIntro = async (page: Page): Promise<boolean> => {
+  await page.evaluate(() => {
+    try {
+      window.localStorage.removeItem("bymr.waveIntroSeen");
+    } catch {
+      /* no storage: no pop-up either */
+    }
+  });
+  await page.reload();
+  await page
+    .locator('.yard-dock__button[data-dock="build"]:not([disabled])')
+    .first()
+    .waitFor({ state: "visible", timeout: settings.bootTimeout });
+  return page
+    .locator(".overlay__layer .wave-intro")
+    .first()
+    .waitFor({ state: "visible", timeout: 10_000 })
+    .then(() => true)
+    .catch(() => false);
+};
 
 const openWindows = (page: Page) =>
   page.locator(`.overlay__layer :is(${WINDOW_CLASSES.join(", ")})`);
@@ -255,6 +290,10 @@ export const closeAll = async (page: Page): Promise<void> => {
       const tray = (globalThis as Record<string, unknown>)["__transferPreviewClose"];
       (globalThis as Record<string, unknown>)["__transferPreviewClose"] = null;
       if (typeof tray === "function") (tray as () => void)();
+      // The map's base window's preview (owner, 1 Dec 2026) likewise.
+      const base = (globalThis as Record<string, unknown>)["__baseWindowClose"];
+      (globalThis as Record<string, unknown>)["__baseWindowClose"] = null;
+      if (typeof base === "function") (base as () => void)();
       // "Graphics stopped" (patch 9.3) has no close: it goes when the graphics come back.
       const stopped = (globalThis as Record<string, unknown>)["__graphicsStoppedClose"];
       (globalThis as Record<string, unknown>)["__graphicsStoppedClose"] = null;
@@ -558,6 +597,92 @@ export const openBaiterPreview = async (page: Page, view: string): Promise<boole
  * build's preview (`__transferPreview`, VITE_LAYOUT_CHECK): the sandbox yard
  * has no outposts. `closeAll` closes it with its close button.
  */
+/**
+ * The wild monster alert (beta 10) at its busiest, from the build's preview
+ * (`__raidAlert`, VITE_LAYOUT_CHECK): Threat 14, 4 sides, a level 3 Fomor.
+ * It has no close button (the player must answer); `closeAll` closes it the
+ * way it opened.
+ */
+export const openRaidAlert = async (page: Page): Promise<boolean> => {
+  const opened = await page.evaluate(() => {
+    const open = (globalThis as Record<string, unknown>)["__raidAlert"];
+    if (typeof open !== "function") return false;
+    const shut = (open as (champion: number, level: number) => unknown)(3, 3);
+    (globalThis as Record<string, unknown>)["__repeatSheetClose"] = shut;
+    return typeof shut === "function";
+  });
+  if (!opened) return false;
+  await page.locator(".overlay__layer .raid-alert").first().waitFor({ timeout: 10_000 });
+  await page
+    .waitForFunction(() => [...document.querySelectorAll(".overlay__layer .raid-alert img")].every((image) => (image as HTMLImageElement).complete), null, {
+      timeout: 10_000,
+    })
+    .catch(() => undefined);
+  return true;
+};
+
+/**
+ * Frostmaw's frost raid alert (beta 10) as a mystery at its busiest, from the
+ * build's preview (`__raidAlert(0, 0, "mystery")`): Threat 14, 4 sides,
+ * Krampus's card and three monster cards as silhouettes, "+??? more". Closed
+ * by `closeAll` the way it opened.
+ */
+export const openFrostAlert = async (page: Page): Promise<boolean> => {
+  const opened = await page.evaluate(() => {
+    const open = (globalThis as Record<string, unknown>)["__raidAlert"];
+    if (typeof open !== "function") return false;
+    const shut = (open as (champion: number, level: number, frost: string) => unknown)(0, 0, "mystery");
+    (globalThis as Record<string, unknown>)["__repeatSheetClose"] = shut;
+    return typeof shut === "function";
+  });
+  if (!opened) return false;
+  await page.locator(".overlay__layer .raid-alert--mystery").first().waitFor({ timeout: 10_000 });
+  await page
+    .waitForFunction(() => [...document.querySelectorAll(".overlay__layer .raid-alert img")].every((image) => (image as HTMLImageElement).complete), null, {
+      timeout: 10_000,
+    })
+    .catch(() => undefined);
+  return true;
+};
+
+/** Frostmaw revealed (beta 10), from the build's preview (`__frostReveal`); it has its own close button. */
+export const openFrostReveal = async (page: Page): Promise<boolean> => {
+  const opened = await page.evaluate(() => {
+    const open = (globalThis as Record<string, unknown>)["__frostReveal"];
+    if (typeof open !== "function") return false;
+    const shut = (open as () => unknown)();
+    (globalThis as Record<string, unknown>)["__repeatSheetClose"] = shut;
+    return typeof shut === "function";
+  });
+  if (!opened) return false;
+  await page.locator(".overlay__layer .frostmaw-reveal").first().waitFor({ timeout: 10_000 });
+  await page
+    .waitForFunction(() => [...document.querySelectorAll(".overlay__layer .frostmaw-reveal img")].every((image) => (image as HTMLImageElement).complete), null, {
+      timeout: 10_000,
+    })
+    .catch(() => undefined);
+  return true;
+};
+
+/** A battle event clear's pick pop-up (beta 10), from the build's preview (`__clearPick`). */
+export const openClearPick = async (page: Page, state: "pick" | "crystal" = "pick"): Promise<boolean> => {
+  const opened = await page.evaluate((which) => {
+    const open = (globalThis as Record<string, unknown>)["__clearPick"];
+    if (typeof open !== "function") return false;
+    const shut = (open as (state: string) => unknown)(which);
+    (globalThis as Record<string, unknown>)["__repeatSheetClose"] = shut;
+    return typeof shut === "function";
+  }, state);
+  if (!opened) return false;
+  await page.locator(".overlay__layer .clear-pick").first().waitFor({ timeout: 10_000 });
+  await page
+    .waitForFunction(() => [...document.querySelectorAll(".overlay__layer .clear-pick img")].every((image) => (image as HTMLImageElement).complete), null, {
+      timeout: 10_000,
+    })
+    .catch(() => undefined);
+  return true;
+};
+
 export const openMoveTray = async (page: Page, state: "in" | "out"): Promise<boolean> => {
   const opened = await page.evaluate(async (which) => {
     const open = (globalThis as Record<string, unknown>)["__transferPreview"];
@@ -577,6 +702,41 @@ export const openMoveTray = async (page: Page, state: "in" | "out"): Promise<boo
 };
 
 /**
+ * The Champion tab's Abilities view (Monster Madness crystals, 27 Nov 2026):
+ * Monsters, then Champion, then Abilities. False without a Champion tab.
+ */
+export const openChampionAbilities = async (page: Page): Promise<boolean> => {
+  if (!(await pressDock(page, "monsters"))) return false;
+  const tab = page.locator(".monsters-screen").getByRole("tab", { name: "Champion" });
+  const shown = await tab
+    .waitFor({ state: "visible", timeout: BUSY_PAGE_TIMEOUT })
+    .then(() => true)
+    .catch(() => false);
+  if (!shown) return false;
+  await tab.click();
+  const abilities = page.locator(".champion-tab__view--abilities");
+  if (!(await abilities.isVisible())) return false;
+  await abilities.click();
+  return true;
+};
+
+/** The Champion tab's Chamber view (owner, 30 Nov 2026): the row of champions on ice, or its empty line. */
+export const openChampionChamber = async (page: Page): Promise<boolean> => {
+  if (!(await pressDock(page, "monsters"))) return false;
+  const tab = page.locator(".monsters-screen").getByRole("tab", { name: "Champion" });
+  const shown = await tab
+    .waitFor({ state: "visible", timeout: BUSY_PAGE_TIMEOUT })
+    .then(() => true)
+    .catch(() => false);
+  if (!shown) return false;
+  await tab.click();
+  const chamber = page.locator(".champion-tab__view--chamber");
+  if (!(await chamber.isVisible())) return false;
+  await chamber.click();
+  return true;
+};
+
+/**
  * Opens the "Your outpost" card (bug 73) from the build's preview: a busy
  * outpost, seven kinds housed, every button (no outposts in a sandbox).
  */
@@ -592,6 +752,37 @@ export const openYardCard = async (page: Page): Promise<boolean> => {
   await page.locator(".overlay__layer .yard-card").first().waitFor({ timeout: 10_000 });
   await page
     .waitForFunction(() => [...document.querySelectorAll(".overlay__layer .yard-card img")].every((image) => (image as HTMLImageElement).complete), null, {
+      timeout: 10_000,
+    })
+    .catch(() => undefined);
+  return true;
+};
+
+/**
+ * The map's base window (owner, 1 Dec 2026) at its busiest, from the build's
+ * preview (`__baseWindowPreview`): the sandbox yard is not on the map. `state`
+ * is "camp" (a refused Repeat plan, eight kinds, two champions, four bombs),
+ * "destroyed" (100%, Take over unaffordable) or "player" (another player's
+ * protected outpost with its social row).
+ */
+export const openBaseWindow = async (page: Page, state: "camp" | "destroyed" | "player"): Promise<boolean> => {
+  const opened = await page.evaluate((which) => {
+    const open = (globalThis as Record<string, unknown>)["__baseWindowPreview"];
+    if (typeof open !== "function") return false;
+    const shut = (open as (state: string) => unknown)(which);
+    (globalThis as Record<string, unknown>)["__baseWindowClose"] = shut;
+    return typeof shut === "function";
+  }, state);
+  if (!opened) return false;
+  await page.locator(".overlay__layer .base-window").first().waitFor({ timeout: 10_000 });
+  // The plan's and the price's answers come a tick later; the portraits size the tiles.
+  await page
+    .locator(state === "player" ? ".overlay__layer .base-window__status" : ".overlay__layer .base-window :is(.base-window__army, .base-window__costs)")
+    .first()
+    .waitFor({ timeout: 10_000 })
+    .catch(() => undefined);
+  await page
+    .waitForFunction(() => [...document.querySelectorAll(".overlay__layer .base-window img")].every((image) => (image as HTMLImageElement).complete), null, {
       timeout: 10_000,
     })
     .catch(() => undefined);

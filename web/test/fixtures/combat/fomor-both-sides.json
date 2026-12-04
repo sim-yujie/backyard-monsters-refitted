@@ -1,6 +1,6 @@
 {
   "name": "fomor-both-sides",
-  "description": "A level 6 Fomor at power level 3 enraging and following its wounded Pokeys, against a caged level 5 Fomor enraging the bunkers' garrisons (issue #222).",
+  "description": "A level 6 Fomor at power level 1, every live Fomor's, enraging and following its wounded Pokeys, against a caged level 5 Fomor enraging the bunkers' garrisons (issue #222). Power levels 3 and 2 until the Monster Madness abilities (27 Nov 2026).",
   "yard": "sandbox",
   "kind": "main",
   "levels": {
@@ -35,7 +35,7 @@
         "t": 3,
         "l": 5,
         "hp": 25000,
-        "pl": 2
+        "pl": 1
       }
     ]
   },
@@ -56,7 +56,7 @@
         "champion": {
           "t": 3,
           "l": 6,
-          "pl": 3,
+          "pl": 1,
           "fb": 2
         }
       }
@@ -64,7 +64,7 @@
   },
   "expected": {
     "ticks": 12200,
-    "damage": 3.426220083118423,
+    "damage": 4.322128004836372,
     "destroyed": null,
     "attackloot": {
       "r1": 0,
@@ -79,75 +79,75 @@
       "r4": 0
     },
     "firedTraps": 0,
-    "destroyedBuildings": 13,
+    "destroyedBuildings": 15,
     "creepsFlung": 90,
     "creepsKilled": 91,
     "championHp": 0,
-    "damagedBuildings": 16,
-    "rngDraws": 6980,
+    "damagedBuildings": 20,
+    "rngDraws": 5677,
     "checkpoints": [
       {
         "tick": 800,
-        "digest": "2325513c05ed2fe6"
+        "digest": "47caf8f3838dc9b9"
       },
       {
         "tick": 1600,
-        "digest": "1f81cd92d29760a8"
+        "digest": "fe415ad7551864f1"
       },
       {
         "tick": 2400,
-        "digest": "bd9c3b1bce3236a9"
+        "digest": "4e11a47c268eb9ba"
       },
       {
         "tick": 3200,
-        "digest": "0b177a8f30f04731"
+        "digest": "8585bc0674635560"
       },
       {
         "tick": 4000,
-        "digest": "515fb83afc73026c"
+        "digest": "cd0fc0cb0d5f943d"
       },
       {
         "tick": 4800,
-        "digest": "20c2ccd7896e0361"
+        "digest": "2973017692cf7b60"
       },
       {
         "tick": 5600,
-        "digest": "ccba1f90cc2bdb7a"
+        "digest": "f3b23c6110871e4b"
       },
       {
         "tick": 6400,
-        "digest": "cb31b364aeaac7a6"
+        "digest": "b9d9b10518ffbe77"
       },
       {
         "tick": 7200,
-        "digest": "126af3b9fad41093"
+        "digest": "7fdadde8d76cc4a2"
       },
       {
         "tick": 8000,
-        "digest": "1edafb0a03edf7bc"
+        "digest": "99d9bbfb03eba32d"
       },
       {
         "tick": 8800,
-        "digest": "4651764c07c948ce"
+        "digest": "a9636d5d05aced8f"
       },
       {
         "tick": 9600,
-        "digest": "502aafa752f6d2b1"
+        "digest": "5968a16620739190"
       },
       {
         "tick": 10400,
-        "digest": "360e9fe1e699fbfb"
+        "digest": "8b98a1603337551a"
       },
       {
         "tick": 11200,
-        "digest": "7cbf85e02192d98a"
+        "digest": "cc1221d1114d687b"
       },
       {
         "tick": 12000,
-        "digest": "1615ff32a081dc84"
+        "digest": "ba3c84d339f7e4e5"
       }
     ],
-    "digest": "c21ddf26eb3b6e30",
+    "digest": "729307970c0090e1",
     "bunkerLosses": {
       "83": {
         "C1": 8

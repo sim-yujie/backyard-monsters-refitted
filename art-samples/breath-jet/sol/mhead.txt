@@ -1,0 +1,8 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of painted effect pieces for the browser game Backyard Monsters Revamped (MODERN look): the champion Korath's "Breath of Fire", a short, HEAVY jet of molten dragon-fire he breathes from his mouth at a flying monster. The attached korath-portrait.png is Korath: a hunched lava-rock golem with glowing orange magma cracks; the fire must look like it comes out of that lava body. The attached krampus-ice-shard-modern.png shows real in-game frames of another champion's ice attack: match that WEIGHT and polish (big, chunky, saturated, sculpted, premium painted VFX), but in FIRE.
+
+The background of the WHOLE image is flat pure magenta (#FF00FF): no gradient, no texture, no shadow, no glow, no haze or semi-transparent fog bleeding into it; every piece has crisp opaque painted edges (the game cuts the magenta away). The fire is menacing and premium: turbulent ROLLING flame with real volume, a white-yellow hot core, an orange body, deep red/crimson outer tongues, and OPAQUE dark charcoal smoke/soot curls painted on its edges. NOT lightning, NOT zig-zag lines, NOT thin wisps, NOT flat cartoon flames, NOT a sticker, no white outline, no text.
+
+Every directional piece lies HORIZONTAL and points/flows to the RIGHT (the mouth is on the left, the target on the right).
+

@@ -1,3 +1,21 @@
+import type {
+  TilingSprite} from "pixi.js";
+import { creepSkin } from "./monsterSkins";
+import { FrostAreaFx, auraEllipse } from "./frostAuraFx";
+import { FrostBakeFx, type FrostBakeHost, KRAMPUS_ABILITY_SET, KRAMPUS_AURA_SET } from "./frostBake/frostBakeFx";
+import { BreathJetFx } from "./breath/breathJet";
+import { breathFrame, holdsBreathPose } from "./breath/breathPose";
+import { IceShardFx } from "./iceShard/iceShardFx";
+import { KrampusSpikesFx } from "./krampusSpikes/spikesFx";
+import { FomorBoltFx, boltSize, paintedFomorBolt } from "./fomorBolt/fomorBoltFx";
+import {
+  KORATH_ID,
+  KRAMPUS_ICE_SHARDS_LEVEL,
+  KRAMPUS_ID,
+  QUAKE_STRIKE_FRAME,
+  championPower,
+  krampusAuraRadius,
+} from "@/game/combat/rules/champions";
 import {
   ColorMatrixFilter,
   Container,
@@ -12,6 +30,7 @@ import {
   BOMBS,
   SPLIT_COPY_SCALE,
   TICKS_PER_SECOND,
+  VISUAL_MEMORY_TICKS,
   battleDefence,
   isSpurtzCannon,
   parseDefenderForces,
@@ -20,11 +39,12 @@ import {
   type Battle,
   type BattleVisualEvent,
   type CreepSnapshot,
+  type FrostArea,
 } from "@/game/combat/rules";
 import { playEffect, preloadEffects } from "@/game/sound/sound";
 import { damageStep } from "@/game/yard/YardBuildings";
 import { depthKey, type Point } from "@/game/yard/YardGrid";
-import type { Yard } from "@/game/yard/yardModel";
+import type { Yard, YardBuilding } from "@/game/yard/yardModel";
 import { combatKind, type AttackSession } from "./AttackSession";
 import { loadSheet, raidSheetQueue, SheetDropped, type SheetLoader, type SheetQueue } from "./sheetQueue";
 import {
@@ -41,21 +61,59 @@ import { BAR_OFFSET, BAR_WIDTH, BuildingBars } from "./buildingBars";
 import {
   BUILDING_NUMBER_LIFT,
   CreepFx,
+  BREATH_JET_LOOK,
+  FLYER_SHOT_LOOKS,
   HURT_TICKS,
   PROJECTILE_TICKS,
   drawsProjectile,
+  flyerShotOf,
+  flashShotStart,
+  headPoint,
+  throwShape,
   jumpTicks,
   lossOf,
   lungeOffset,
+  facingMouthPoint,
   mouthPoint,
   projectileStyle,
+  type FlyerShotCue,
+  type FlyerShotKind,
   type NumberMods,
   type Side,
 } from "./creepFx";
-import { FOMOR_ID } from "@/game/combat/rules/champions";
+import { DRULL_ID, FOMOR_ID, UNTARGETABLE_TYPES } from "@/game/combat/rules/champions";
+import { buildingClass, type BuildingClass } from "@/game/combat/rules/yard";
 import { DAVE_ID } from "@/game/combat/rules/specialMoves";
 import { BlastFx, type PunchyStrength } from "./blastFx";
 import { RingFx } from "./ringFx";
+import { AbilityBits } from "./abilityBits";
+import { LabFx, labFxTake } from "./labFx/labFx";
+import type { LabFxCreep, LabFxTakeId } from "./labFx/kit";
+import {
+  type Anchors,
+  type BodyPulse,
+  type HeldAt,
+  CHEST_POUND_SET,
+  PLANNED_ABILITIES,
+  PlanPlayer,
+  bodyPulseOf,
+  casterAnchors,
+  chestPoundAtlas,
+  pulseScale,
+} from "./chestPoundFx";
+import {
+  ABILITY_LOOKS,
+  AbilityPainter,
+  BubbleFx,
+  StoneFx,
+  TauntFx,
+  TrailFx,
+  abilityStateTint,
+  type BubbleAt,
+  type CreepPlace,
+  type StoneAt,
+  type TauntAt,
+} from "./abilityFx";
 import {
   BANDITO_PUNCHY,
   QUAKE_PUNCHY,
@@ -71,7 +129,8 @@ import { deviceTextureLimit, sheetResolution } from "@/game/quality";
 import { errorWords, pictureName, reportGraphicsProblem } from "@/game/graphicsLog";
 import { copyCell, gpuTextureLimit, reportCutFailed } from "@/game/textureLimit";
 import { MONSTER_SPRITES, type MonsterAnimation, type MonsterSheet } from "./monsterSpriteData";
-import { ShotLedger, type Released, type WoundLike } from "./shotLedger";
+import { ShotLedger, swingsFirst, type Released, type WoundLike } from "./shotLedger";
+import { ImmunePops } from "./immunePop";
 import { StatusIconRow, TowerStatusIcons, statusesOf } from "./statusIcons";
 import { aimLift, BODY_HEIGHT, TowerFx, towersOf } from "./towerFx";
 import { LootFx } from "./lootFx";
@@ -111,6 +170,7 @@ import {
   felledOffset,
   juiceLevel,
   nextSwingGap,
+  reduceEffects,
   screenShakeOn,
   slowMoSeconds,
   squashScale,
@@ -216,6 +276,13 @@ const CREEP_Z_OFFSET = 4;
 /** Ticks a death splat takes to fade: 400 ms at 1x. */
 export const SPLAT_TICKS = 32;
 
+/**
+ * The longest a raid's playback draws nothing while it catches up a gap (a
+ * frozen tab, `AttackBattleLayer.raidCatchingUp`), in wall-clock ms; after it
+ * the picture follows the catch-up as it goes.
+ */
+export const RAID_QUIET_MAX_MS = 3_000;
+
 /** The walking hop of a single-pose creep, in px, and its period in ticks. */
 const HOP_HEIGHT = 2;
 const HOP_PERIOD_TICKS = 12;
@@ -280,6 +347,11 @@ export interface CreepPose {
    * quake. Absent when he is not quaking.
    */
   readonly quakeAge?: number;
+  /**
+   * An attack frame (0-based) to hold instead of playing the swing: Korath breathing fire at a flyer, arms down
+   * (`breath/breathPose.ts`). Absent plays the attack cycle as before.
+   */
+  readonly attackFrame?: number;
 }
 
 export interface LayoutOptions {
@@ -295,6 +367,15 @@ export interface LayoutOptions {
  * through `GRID.as`; a creep is drawn wherever the engine has it, so its
  * motion is smooth rather than stepping a pixel at a time.
  */
+/** DEV only: `?sightRings=1` in the address draws the towers' sight rings. */
+const sightRingsAsked = (): boolean => {
+  try {
+    return new URLSearchParams(window.location.search).get("sightRings") === "1";
+  } catch {
+    return false;
+  }
+};
+
 export const groundWorld = (ix: number, iy: number, origin: Point): Point => ({
   x: ix - iy + origin.x,
   y: (ix + iy) / 2 + origin.y,
@@ -309,9 +390,14 @@ export const groundWorld = (ix: number, iy: number, origin: Point): Point => ({
  */
 export const abilityTint = (creep: CreepSnapshot | null): number => {
   if (!creep) return 0xffffff;
+  // Gorgo's stone, Acid Spit's green, a stun's daze (Monster Madness abilities).
+  const state = abilityStateTint(creep);
+  if (state !== null) return state;
   if (creep.burning) return 0xffb070;
   if (creep.enraged || creep.puttied) return 0xff9cff;
   if (creep.lootBoosted) return 0xa8ff80;
+  // Krampus's frost aura, a frostball or a frost Fang's bite (beta 10): an icy blue.
+  if (creep.chilled || creep.frostbitten) return 0x9fd8ff;
   return 0xffffff;
 };
 
@@ -321,6 +407,36 @@ export const headingBetween = (from: Point, to: Point): number | null => {
   const dy = to.y - from.y;
   if (dx === 0 && dy === 0) return null;
   return Math.atan2(dy, dx);
+};
+
+/**
+ * How far a standing fighter's foe may drift round it, in radians, before it
+ * turns to follow: 15°, two-thirds of one column of a 16-heading sheet. Inside
+ * it the heading holds, so a foe weaving on a column's edge does not flick the
+ * sprite between two columns every tick.
+ */
+export const FACE_FOE_DEAD_ZONE = (15 * Math.PI) / 180;
+
+/**
+ * World px under which a foe is too close to take a heading from: two ground
+ * points almost on top of each other (a flyer right over its target, two
+ * Pokeys in a scrum) swing the angle wildly for a pixel's move.
+ */
+export const FACE_FOE_MIN_PX = 6;
+
+/**
+ * The heading a creep standing still and swinging at another creep shows
+ * (owner, 1 Dec 2026: fighters hit a foe while facing away). The engine says
+ * nothing about facing; this only turns the drawing. It looks at the foe's
+ * ground point, a flyer's included (where its shadow is), and keeps `current`
+ * while the foe is within {@link FACE_FOE_DEAD_ZONE} of it or nearer than
+ * {@link FACE_FOE_MIN_PX}.
+ */
+export const facingFoe = (current: number, from: Point, foe: Point): number => {
+  if (Math.hypot(foe.x - from.x, foe.y - from.y) < FACE_FOE_MIN_PX) return current;
+  const toward = Math.atan2(foe.y - from.y, foe.x - from.x);
+  const off = Math.abs(((toward - current + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
+  return off > FACE_FOE_DEAD_ZONE ? toward : current;
 };
 
 /**
@@ -365,8 +481,10 @@ export const layoutCreep = (
   const ground = groundWorld(creep.ix, creep.iy, origin);
   const column = sheetColumn(sheet, pose.heading);
   const animation = animationFor(creep, pose.moving);
-  const row =
-    animation === "attack"
+  const held = animation === "attack" && pose.attackFrame !== undefined ? sheet.animations.attack : undefined;
+  const row = held
+    ? held.first + Math.min(Math.max(0, Math.floor(pose.attackFrame ?? 0)), held.count - 1)
+    : animation === "attack"
       ? attackRow(sheet, pose.swingAge, pose.age, pose.swing)
       : frameRow(sheet, animation, animation === "stomp" ? (pose.quakeAge ?? pose.age) : pose.age);
   const anchor = anchorOffset(sheet);
@@ -625,6 +743,8 @@ export interface BattleYardHost {
   setConcealed(id: number, concealed: boolean): void;
   /** Puts one of a building's animation layers on a cell: a tower's facing. */
   setAnimFrame(id: number, layer: number, frame: number): void;
+  /** Draws a tower frozen solid (icy tint) or puts it back (beta 10); a host without one shows none. */
+  frostBuilding?(id: number, on: boolean): void;
   /** Switches a building's hit flash on or off (#63); a host without one shows no flash. */
   flashBuilding?(id: number, on: boolean): void;
   /** The camera's zoom, so damage numbers keep their size on screen (#68); 1 when absent. */
@@ -667,6 +787,22 @@ export interface AttackBattleLayerOptions {
   readonly siegeArt?: SiegeArt;
   /** The towers' shot sheet; a test hands in its own. */
   readonly shotSheet?: (url: string) => Promise<Texture>;
+  /** The champion abilities' painted sheet (`abilityBits.ts`); a test hands in its own. */
+  readonly abilitySheet?: (url: string) => Promise<Texture>;
+  /**
+   * The Lab abilities' painted effects (`labFx/labFx.ts`): a take, or null
+   * for today's look; when left out, the address's `?labfx=` (take B without it).
+   */
+  readonly labFx?: LabFxTakeId | null;
+  /** Their sheets; a test hands in its own. */
+  readonly labFxSheet?: (url: string) => Promise<Texture>;
+  /**
+   * Fomor's painted bolt, the Void eclipse orb (`fomorBolt/fomorBoltFx.ts`, owner's pick 2 Dec 2026), or false for
+   * today's orb; the painted one unless the address says `?fomorbolt=old` (filming the before and after).
+   */
+  readonly fomorBolt?: boolean;
+  /** Its sheet; a test hands in its own. */
+  readonly fomorBoltSheet?: (url: string) => Promise<Texture>;
   /** The bomb rain's randomness; `Math.random` unless a test fixes it. */
   readonly random?: () => number;
   /** Wall-clock milliseconds, for the rain after the end; `performance.now` unless a test fixes it. */
@@ -707,6 +843,8 @@ interface CreepView {
   swingGap: number;
   /** The tick Korath was first seen quaking, the stomp's clock; -Infinity while he is not. */
   quakeTick: number;
+  /** The tick of Korath's last Breath of Fire, the breath pose's clock (`breath/breathPose.ts`); -Infinity before. */
+  breathTick: number;
   lungeX: number;
   lungeY: number;
   /** The tick the creep was last hurt, for the red tint (#68). */
@@ -734,7 +872,22 @@ interface CreepView {
   dirtTick: number;
   /** Its dig/arise sound, which waits for the state to hold (`settleBurrow`). */
   burrowSound: BurrowSound;
+  /** The tick its health last rose (Drull's Bloodthirst draws its blood off it). */
+  healTick: number;
+  /** Gorgo's stone surface over his body while Stone Skin lasts, masked to his shape. */
+  stoneCoat: { readonly root: Container; readonly tiles: TilingSprite; readonly mask: Sprite } | null;
 }
+
+/** A creep as the Lab effects see it (`labFx/kit.ts`). */
+const labCreep = (view: CreepView): LabFxCreep => ({
+  id: view.id,
+  monsterId: view.monsterId,
+  rank: view.snapshot?.rank ?? 0,
+  friendly: view.snapshot?.friendly ?? false,
+  swingGap: view.swingGap,
+  at: { x: view.lastX, y: view.lastY },
+  snapshot: view.snapshot,
+});
 
 type DeathEvent = Extract<BattleVisualEvent, { kind: "death" }>;
 
@@ -785,6 +938,8 @@ const QUAKE_COLOUR = 0xf28500;
 const TOWER_QUAKE_COLOUR = 0x6666cc;
 /** The special moves' bursts (issue #352): a splash, a Bolt's hop. */
 const SPLASH_COLOUR = 0xe8d44d;
+/** The building classes no splash reaches (`engine.ts` `splashable`): scenery, traps, the enemy's. */
+const UNSPLASHED_CLASSES: ReadonlySet<BuildingClass> = new Set<BuildingClass>(["decoration", "immovable", "enemy", "trap"]);
 const BLINK_COLOUR = 0x9fd4ff;
 /** A Rezghul raise's `Dig` and `GIBLETS` lie 20 px below the risen monster's feet (`RezghulResurrectAttack.as:79, 86`). */
 const RISE_DIG_BELOW = 20;
@@ -854,6 +1009,10 @@ export class AttackBattleLayer {
   private readonly shadows: Container;
   /** In the overlay, in this order. */
   private readonly effects = new Container();
+  /** Frost Eye-ras' frost areas on the ground (beta 10). */
+  private frostAreas: FrostAreaFx | null = null;
+  /** DEV only (`?sightRings=1`): each tower's reach and its sight, to film Krampus's invisible aura. */
+  private sightRings: Graphics | null = null;
   /** Drawn explosions, Eye-ra's fiery one (feat/eyera-explosion); inside `effects`. */
   private readonly blastAir = new Container();
   private readonly blastFx: BlastFx;
@@ -872,6 +1031,12 @@ export class AttackBattleLayer {
   private readonly bars = new Container();
 
   private readonly views = new Map<number, CreepView>();
+  /**
+   * This frame's engine snapshots by id, filled before any is placed. A creep placed early in the list reads
+   * another's state here, not off its view: a creep new this frame (a champion just out of its cage) has no
+   * view yet when one before it in the list is placed.
+   */
+  private readonly frameCreeps = new Map<number, CreepSnapshot>();
   private readonly pool: CreepView[] = [];
   /** Creeps walking off the field: out of `views`, not yet back in `pool`. */
   private readonly leavers = new Map<number, Leaver>();
@@ -896,11 +1061,51 @@ export class AttackBattleLayer {
   private readonly buildingBars: BuildingBars;
   /** The towers' stickers over their bars: "weakened" by an Octo-ooze (owner, beta 6). */
   private readonly towerStatus: TowerStatusIcons;
+  /** Fomor's Bubbles round the creeps that have one (Monster Madness abilities). */
+  private readonly bubbleFx = new BubbleFx();
+  private readonly stoneFx = new StoneFx();
+  private readonly tauntFx = new TauntFx();
+  private readonly trailFx = new TrailFx();
+  /** A champion's "immune" pops (the champion pentagon; placeholder look, `immunePop.ts`). */
+  private readonly immunePops: ImmunePops;
+  /** The abilities' painted pieces (owner, desk card mm-abilities2): over the creeps, and the ground's under them. */
+  private readonly abilityAir = new Container();
+  private readonly abilityBits: AbilityBits;
+  private readonly painter: AbilityPainter;
+  /** Codex's Chest Pound (`chestPoundFx.ts`): its own sheet and its plan's player. */
+  private readonly planBits: AbilityBits;
+  private readonly planPlayer: PlanPlayer;
+  /** Gorgo's squash from the plan's `body`, by creep. */
+  private readonly bodyPulses = new Map<number, BodyPulse>();
+  /** The towers Chest Pound holds, by tower, for the plan's `on_each` and `held`. */
+  private readonly planHolds = new Map<number, { since: number; by: number; ended: number; seen: boolean }>();
+  /** Chest Pound's reach (the circle's drawn width) by Gorgo, for the plan's "reach" sizes. */
+  private readonly planReach = new Map<number, number>();
+  /** Plan shakes that start a moment after the pound. */
+  private readonly pendingShakes: { tick: number; amp: number; life: number }[] = [];
+  /** Who was in Stone Skin or a Bubble last frame, to crumble or pop it when it ends. */
+  private readonly wasStone = new Set<number>();
+  private readonly wasBubbled = new Set<number>();
+  /** Gorgo's Stone Skin greys his body: a colour-matrix filter per creep, while it lasts. */
+  private readonly stoneFilters = new Map<number, ColorMatrixFilter>();
+  /** The tick of each champion's last ability word and how many went off on it. */
+  private readonly abilityWords = new Map<number, { tick: number; count: number }>();
+  /** A tower's top middle in world px, for a Chest Pound's line; null for one not drawn. */
+  private readonly towerTop: (id: number) => Point | null;
   private readonly traps = new TrapReveal();
   private readonly bursts: Burst[] = [];
   private readonly scorches: Graphics[] = [];
   /** Tower wounds and deaths waiting for their bullet to land (#77). */
   private readonly ledger = new ShotLedger<DeathEvent>();
+  /**
+   * Flyer shots in the air (Korath's Breath of Fire, Krampus's Ice Shards):
+   * the ledger key each holds the flyer's wound under, and the tick it lands.
+   */
+  private readonly flyerShots: { key: number; lands: number }[] = [];
+  /** Keys for flyer shots: below zero, clear of the towers' (`TowerFx`, from 1). */
+  private nextFlyerShotKey = -1;
+  /** Each champion's power level once read ({@link championPowerOf}), by side and id. */
+  private readonly championPowers = new Map<string, number>();
   /** Building health a ranged creep's projectile has taken but not yet landed. */
   private readonly heldBuildingHp = new Map<number, number>();
   /** Each Teratorn's latest fireball jump (#352), so the next jump leaves when it lands. */
@@ -935,6 +1140,24 @@ export class AttackBattleLayer {
 
   /** Projectiles, smoke and damage numbers (#63, #68); its root sits last in the overlay. */
   private readonly fx: CreepFx;
+  /** Krampus's Ice Shards and Blizzard Stomp, neon's design ({@link FrostBakeFx}). */
+  private frostBake: FrostBakeFx | null = null;
+  /** Korath's painted Breath of Fire, the Cinder-Wedge jet (`breath/breathJet.ts`). */
+  private breathJet: BreathJetFx | null = null;
+  /** The Lab abilities' painted effects (take B unless `?labfx=` says otherwise); null (`?labfx=off`) draws the rings. */
+  private readonly labFx: LabFx | null;
+  private readonly yardBuildings: readonly YardBuilding[];
+  /**
+   * Krampus's painted Ice Shards in the Classic look, the Glacier Volley (`iceShard/iceShardFx.ts`); in the Modern
+   * look it stands in while the spikes below are not in. Today's shard until its atlas is in.
+   */
+  private iceShard: IceShardFx | null = null;
+  /** Krampus's Ice Shards in the Modern look, the "juicy ice spikes" (`krampusSpikes/`, owner 2 Dec 2026). */
+  private krampusSpikes: KrampusSpikesFx | null = null;
+  /** Fomor's painted bolt (`fomorBolt/fomorBoltFx.ts`); null, or its sheet not in yet, draws today's orb. */
+  private fomorBolt: FomorBoltFx | null = null;
+  /** Krampus's Frost aura, the mist (owner's pick, 28 Nov 2026; {@link FrostBakeFx}). */
+  private frostAura: FrostBakeFx | null = null;
   /** Loot orbs and loot numbers (`ParticleLoot`, `ParticleText`). */
   private readonly lootFx: LootFx;
   /** The damage step each building was last seen at, for the smoke on a crossing. */
@@ -942,6 +1165,11 @@ export class AttackBattleLayer {
   private smokePrimed = false;
 
   private lastEventTick = 0;
+  /**
+   * When a raid's playback began catching up a gap undrawn (a frozen tab,
+   * {@link raidCatchingUp}), wall-clock ms; null when it is not.
+   */
+  private raidQuietSince: number | null = null;
   /** The tick and wall-clock time the layer first saw the attack over, for the rain after it (#148). */
   private endedAt: { tick: number; ms: number } | null = null;
   private readonly now: () => number;
@@ -983,6 +1211,70 @@ export class AttackBattleLayer {
     this.classic = options.classic ?? classicLook();
     this.juice = this.classic ? "off" : (options.juice ?? juiceLevel());
     this.effectsLow = (options.effectsQuality ?? effectsQuality()) === "low";
+    this.abilityAir.eventMode = "none";
+    this.abilityBits = new AbilityBits(
+      { air: this.abilityAir, ground: () => this.debrisLayer() },
+      this.classic,
+      this.effectsLow || this.juice === "reduced",
+      ...(options.abilitySheet ? [options.abilitySheet] : []),
+    );
+    this.painter = new AbilityPainter(this.abilityBits, this.classic);
+    this.planBits = new AbilityBits(
+      { air: this.abilityAir, ground: () => this.debrisLayer() },
+      this.classic,
+      this.effectsLow || this.juice === "reduced",
+      options.abilitySheet,
+      chestPoundAtlas(),
+    );
+    this.planPlayer = new PlanPlayer(CHEST_POUND_SET, this.planBits, this.classic);
+    this.yardBuildings = options.yard.buildings;
+    // Take B for every player (beta 10), or the address's `?labfx=`. The
+    // battle screen's own tests pin today's look unless they ask for a take,
+    // as `juiceLevel` pins theirs.
+    const labTake = options.labFx !== undefined ? options.labFx : import.meta.env.MODE === "test" ? null : labFxTake();
+    this.labFx = labTake
+      ? new LabFx(labTake, {
+          classic: this.classic,
+          // Fewer pieces on low effects or "Reduce effects", in either look:
+          // Classic draws no juice (`juice` is off there), but these are new to it too.
+          low: this.effectsLow || this.juice === "reduced" || reduceEffects(),
+          // The soft hit flash is juice: the Modern look with full effects only.
+          flashes: this.juice === "full",
+          air: this.abilityAir,
+          ground: () => this.debrisLayer(),
+          top: () => this.fx.overSmoke(),
+          host: {
+            creepAt: (id) => {
+              const view = this.views.get(id);
+              return view ? { x: view.lastX, y: view.lastY } : null;
+            },
+            creep: (id) => {
+              const view = this.views.get(id);
+              return view ? labCreep(view) : null;
+            },
+            creeps: () => [...this.views.values()].map(labCreep),
+            ground: (ix, iy) => groundWorld(ix, iy, this.origin),
+            buildingsNear: (at, reach, skip) => this.buildingsNear(at, reach, skip),
+            building: (id) => this.labBuilding(id),
+            flashBuilding: (id, tick) => this.fx.flash(id, tick),
+            battle: () => this.session.battle(),
+            zoom: () => this.host.zoom ?? 1,
+          },
+          ...(options.labFxSheet ? { load: options.labFxSheet } : {}),
+          now: this.now,
+        })
+      : null;
+    // The sheets of the ranked monsters in the army now, so they are in by the
+    // first swing (a ranked monster left at home fetches nothing); a
+    // defender's when it first shows (`syncCreeps`).
+    if (this.labFx) {
+      const army = this.session.remaining();
+      for (const [monsterId, rank] of Object.entries(this.session.ranks)) {
+        if ((army[monsterId] ?? 0) > 0) this.labFx.prepare(monsterId, rank ?? 0);
+      }
+    }
+    // Fetched at once (one small sheet): a Gorgo can pound soon after he lands.
+    this.planBits.preload();
 
     for (const building of options.yard.buildings) {
       if (building.maxHp !== null && building.maxHp > 0) {
@@ -1057,6 +1349,99 @@ export class AttackBattleLayer {
       this.classic,
     );
     this.overlay.addChild(this.fx.root);
+    if (options.fomorBolt ?? paintedFomorBolt()) {
+      this.fomorBolt = new FomorBoltFx({
+        classic: this.classic,
+        low: this.effectsLow || this.juice === "reduced",
+        ...(options.fomorBoltSheet ? { load: options.fomorBoltSheet } : {}),
+      });
+      // Where today's orb is drawn: over the buildings, bars and tower shots, under the smoke and numbers.
+      this.overlay.addChildAt(this.fomorBolt.root, this.overlay.getChildIndex(this.fx.root));
+    }
+    this.immunePops = new ImmunePops(
+      (id) => {
+        const view = this.views.get(id);
+        return view ? { x: view.barBack.x, y: view.barBack.y + view.barBack.height / 2 } : null;
+      },
+      this.classic,
+      this.effectsLow || this.juice === "reduced",
+      options.abilitySheet,
+    );
+    // Over the bars, under the numbers and ability words: a neighbour's number
+    // rising through a pop beside a bar stays readable.
+    this.overlay.addChildAt(this.immunePops.root, this.overlay.getChildIndex(this.fx.root));
+    const frostHost: FrostBakeHost = {
+      air: () => this.airLayer(),
+      ground: () => this.debrisLayer(),
+      krampus: () => this.bakeKrampus(),
+      creep: (id) => {
+        const view = this.views.get(id);
+        return view ? { feet: { x: view.lastX, y: view.lastY }, top: view.top, lift: aimLift(view.snapshot ?? undefined) } : null;
+      },
+      tower: (id) => {
+        const base = this.host.centreOf(id);
+        const building = options.yard.buildings.find((each) => each.id === id);
+        if (!base || !building) return null;
+        return { base, top: { x: base.x, y: Math.min(building.worldY + BAR_OFFSET.y - 6, base.y - 50) } };
+      },
+      blinded: () => this.session.battle()?.blindedTowers?.() ?? [],
+      towerPoints: () => (this.session.battle()?.towerSights?.() ?? []).map((one) => ({ id: one.id, x: one.x, y: one.y })),
+      jolt: (tick, strength, life) => this.blastFx.jolt(tick, strength, life),
+      auraRadius: (level) => krampusAuraRadius(level),
+      classic: this.classic,
+      // "Reduce effects" draws fewer bits, as the towers' effects do.
+      low: this.effectsLow || this.juice === "reduced",
+    };
+    this.frostBake = new FrostBakeFx(KRAMPUS_ABILITY_SET, frostHost);
+    this.breathJet = new BreathJetFx({
+      air: () => this.airLayer(),
+      caster: (id) => {
+        const view = this.views.get(id);
+        if (!view?.snapshot) return null;
+        // The drawn cell (`sheet:column:row`) says which way he faces and which attack frame shows.
+        const parts = view.cellKey.split(":");
+        const column = Number(parts[1] ?? 0);
+        const row = Number(parts[2] ?? -1);
+        const attack = view.sheet?.animations.attack;
+        const frame = attack && row >= attack.first && row < attack.first + attack.count ? row - attack.first : -1;
+        return { feet: { x: view.lastX, y: view.lastY }, column, frame, level: view.snapshot.level, body: view.body };
+      },
+      target: (id) => {
+        const view = this.views.get(id);
+        return view ? { x: view.lastX, y: view.lastY - aimLift(view.snapshot ?? undefined) } : null;
+      },
+      classic: this.classic,
+      low: this.effectsLow || this.juice === "reduced",
+    });
+    this.iceShard = new IceShardFx({
+      air: () => this.airLayer(),
+      target: (id) => {
+        const view = this.views.get(id);
+        return view ? { x: view.lastX, y: view.lastY - aimLift(view.snapshot ?? undefined) } : null;
+      },
+      wanted: () => this.bakeKrampus().some((one) => one.level >= KRAMPUS_ICE_SHARDS_LEVEL),
+      classic: this.classic,
+      low: this.effectsLow || this.juice === "reduced",
+    });
+    this.frostAura = new FrostBakeFx(KRAMPUS_AURA_SET, frostHost);
+    this.krampusSpikes = new KrampusSpikesFx({
+      air: () => this.airLayer(),
+      ground: () => this.debrisLayer(),
+      depth: () => this.depth,
+      feet: (id) => {
+        const view = this.views.get(id);
+        return view ? { x: view.lastX, y: view.lastY } : null;
+      },
+      target: (id) => {
+        const view = this.views.get(id);
+        return view ? { x: view.lastX, y: view.lastY - aimLift(view.snapshot ?? undefined) } : null;
+      },
+      zAt: (x, y) => creepZIndex(x, y, 0),
+      zFlyer: (id) => this.views.get(id)?.body.zIndex ?? null,
+      wanted: () => this.bakeKrampus().some((one) => one.level >= KRAMPUS_ICE_SHARDS_LEVEL),
+      classic: this.classic,
+      low: this.effectsLow || this.juice === "reduced",
+    });
 
     // The building side (issues #64, #66, #67). The towers draw into the same
     // `fire` graphics the tracers used; the building bars go under the splats,
@@ -1103,7 +1488,16 @@ export class AttackBattleLayer {
         ? { x: origin.x + BAR_OFFSET.x + BAR_WIDTH / 2, y: origin.y + BAR_OFFSET.y }
         : null;
     });
+    this.towerTop = (id) => {
+      const origin = this.host.centreOf(id) ? originOf.get(id) : undefined;
+      return origin ? { x: origin.x + BAR_OFFSET.x + BAR_WIDTH / 2, y: origin.y + BAR_OFFSET.y + 18 } : null;
+    };
     this.effects.addChild(this.towerStatus.root);
+    this.effects.addChild(this.trailFx.root);
+    this.effects.addChild(this.tauntFx.root);
+    this.effects.addChild(this.bubbleFx.root);
+    this.effects.addChild(this.stoneFx.root);
+    this.effects.addChild(this.abilityAir);
     // The blast over the bars; the splats it leaves come after, over it.
     this.effects.addChild(this.blastAir);
 
@@ -1167,12 +1561,16 @@ export class AttackBattleLayer {
     // then only the yard as it was left: none of what happened on the way.
     if (this.session.skipping) return;
     if (this.session.skipped && !this.settled) this.restAfterSkip(battle);
+    if (this.session.raiding && !this.settled && this.raidCatchingUp(battle)) return;
     // A hit-stop holds the picture still; the battle runs on, and the next
     // frame after it catches up with everything it did meanwhile.
     if (this.now() < this.holdUntil) return;
     const tick = battle.tick;
     // The effects' clock: the battle's, and after the end the wall's.
     const shown = this.shownTick(tick);
+    // The abilities' held pieces (a bubble, a target mark) are laid again each frame.
+    this.abilityBits.begin();
+    this.planBits.begin();
 
     if (!this.settled) {
       // Creeps the engine still has first, then this frame's events, and only
@@ -1180,7 +1578,12 @@ export class AttackBattleLayer {
       // its view when its death is read, to stay on screen until the bullet lands.
       const live = battle.creeps();
       const seen = this.syncCreeps(live, tick);
-      for (const event of battle.recentEvents(this.lastEventTick)) {
+      // A stand-in battle (tests) may not draw frost areas.
+      this.syncFrostAreas(battle.frostAreas?.() ?? [], tick);
+      if (import.meta.env.DEV && sightRingsAsked()) this.drawSightRings(battle.towerSights?.() ?? []);
+      // A champion's shot at a flyer opens its hold before the wound it dealt ({@link swingsFirst}).
+      const events = swingsFirst(battle.recentEvents(this.lastEventTick), (hit) => this.flyerShotFor(hit) !== null);
+      for (const event of events) {
         this.sounds.onEvent(event);
         this.lootFx.onEvent(event);
         this.onEvent(event);
@@ -1189,6 +1592,8 @@ export class AttackBattleLayer {
       this.settleGone(seen, tick);
 
       this.towerFx.update(tick, (id) => this.views.get(id)?.snapshot ?? undefined, live);
+      // On the shown clock: a killing shot that ended the attack still lands (the battle's clock stops).
+      this.landFlyerShots(shown, tick);
       this.showReleased(this.ledger.expire(tick), tick);
       this.paintCreeps(tick);
       this.raiseFx.update(tick, (at, reach) => this.creepNear(at, reach), this.zombies());
@@ -1203,13 +1608,51 @@ export class AttackBattleLayer {
     // settles rather than standing still with the battle.
     this.blastFx.update(shown);
     this.fx.update(shown);
+    this.fomorBolt?.update(shown);
+    this.immunePops.update(shown);
     this.bombFx.update(shown);
     const siege = battle.siege();
     if (!this.settled) this.sounds.onSiege(siege, tick);
     this.siegeFx.update(siege, shown);
     this.lootFx.update(shown);
     this.showBombNumbers(shown);
-    this.towerStatus.sync(battle.weakenedTowers());
+    const marks = battle.abilityMarks?.();
+    // Krampus's aura is a faint mist round him (frostAura below; owner, 28 Nov 2026:
+    // "similar to Fomor's 'mist'"), with no mark on the towers it blinds;
+    // a tower his blow froze wears the ice cube and an icy tint till it thaws.
+    const frozen = battle.frozenTowers?.() ?? [];
+    this.towerStatus.sync({
+      weakened: battle.weakenedTowers(),
+      slowed: battle.chilledTowers?.() ?? [],
+      frozen,
+      stunned: marks?.stunned ?? [],
+      marked: marks?.marked ?? [],
+    });
+    this.syncFrozenTowers(frozen);
+    if (this.frostBake) {
+      for (const view of this.views.values()) {
+        if (view.monsterId === KRAMPUS_ID && view.quakeTick !== Number.NEGATIVE_INFINITY) {
+          this.frostBake.stompStart(tick, view.id, view.quakeTick + QUAKE_STRIKE_FRAME);
+        }
+      }
+      this.frostBake.update(shown);
+    }
+    this.breathJet?.update(shown);
+    this.iceShard?.update(shown);
+    this.krampusSpikes?.update(shown);
+    this.frostAura?.update(shown);
+    this.drawTaunts(marks?.taunted ?? [], shown);
+    this.drawTowerMarks(marks?.stunned ?? [], marks?.marked ?? [], shown);
+    this.trailFx.update(shown);
+    this.abilityBits.update(shown);
+    this.planBits.update(shown);
+    this.labFx?.update(shown);
+    for (let index = this.pendingShakes.length - 1; index >= 0; index -= 1) {
+      const shake = this.pendingShakes[index]!;
+      if (shake.tick > shown) continue;
+      this.blastFx.jolt(shake.tick, shake.amp, shake.life);
+      this.pendingShakes.splice(index, 1);
+    }
 
     if (this.damageDirty) {
       this.damageDirty = false;
@@ -1275,6 +1718,11 @@ export class AttackBattleLayer {
     for (const view of this.felled.values()) this.release(view);
     this.felled.clear();
     this.ledger.clear();
+    this.flyerShots.length = 0;
+    this.breathJet?.clear();
+    this.iceShard?.clear();
+    this.krampusSpikes?.clear();
+    this.fomorBolt?.clear();
     this.heldBuildingHp.clear();
     this.lastJump.clear();
     this.towerFx.standDown();
@@ -1288,6 +1736,88 @@ export class AttackBattleLayer {
    * and the battle is put to rest ({@link settle}), with each building at the
    * engine's own health. Nobody walks off: the yard is shown as it was left.
    */
+  /**
+   * A raid's playback back from a hidden tab (owner, 30 Nov 2026): the
+   * battle ran on without a frame (`battleWallClock.ts`), so the layer last
+   * drew it seconds or minutes ago, and the engine has let go of all but the
+   * last {@link VISUAL_MEMORY_TICKS} of what happened meanwhile. Replayed,
+   * that tail would come as one burst of shots, numbers and sounds, and the
+   * raiders that died unseen would get up and walk off (`settleGone` takes a
+   * creep gone with no death read for one that left alive).
+   *
+   * So while the session is still running a gap it was handed at once (a
+   * frozen tab, `AttackSession.catchingUp`) the layer draws nothing, for at
+   * most {@link RAID_QUIET_MAX_MS}; and whenever more than that many ticks
+   * went undrawn it picks the battle up as it stands ({@link pickUpRaid}),
+   * or, if the raid ended meanwhile, shows it at rest as a skip to its end
+   * does. A frame-by-frame raid never comes near either.
+   *
+   * Returns whether this frame draws nothing.
+   */
+  private raidCatchingUp(battle: Battle): boolean {
+    if (this.session.catchingUp) {
+      this.raidQuietSince ??= this.now();
+      if (this.now() - this.raidQuietSince < RAID_QUIET_MAX_MS) return true;
+    } else {
+      this.raidQuietSince = null;
+    }
+    if (battle.tick - this.lastEventTick <= VISUAL_MEMORY_TICKS) return false;
+    if (this.session.ended) {
+      // No puff, blast or trap going off for what nobody saw.
+      this.quietTraps(battle);
+      this.smokePrimed = false;
+      this.restAfterSkip(battle);
+    } else {
+      this.pickUpRaid(battle);
+    }
+    return false;
+  }
+
+  /**
+   * Picks a raid's battle up where it now stands, with nothing of the way
+   * there played: the raiders the engine no longer has go without a splat or
+   * a walk, the rest are drawn where they are now, shots in the air and held
+   * damage go, every event so far counts as seen, and the buildings take
+   * their health as it is now without a puff or a sound for a fall nobody saw.
+   */
+  private pickUpRaid(battle: Battle): void {
+    const live = new Map(battle.creeps().map((creep) => [creep.id, creep] as const));
+    for (const [id, view] of this.views) {
+      const creep = live.get(id);
+      // Health it got back unseen is no heal to show.
+      if (creep) {
+        view.lastHp = creep.hp;
+        continue;
+      }
+      this.views.delete(id);
+      this.release(view);
+    }
+    for (const leaver of this.leavers.values()) this.release(leaver.view);
+    this.leavers.clear();
+    for (const view of this.felled.values()) this.release(view);
+    this.felled.clear();
+    this.died.clear();
+    this.ledger.clear();
+    this.flyerShots.length = 0;
+    this.breathJet?.clear();
+    this.iceShard?.clear();
+    this.krampusSpikes?.clear();
+    this.fomorBolt?.clear();
+    this.heldBuildingHp.clear();
+    this.lastJump.clear();
+    this.fx.dropProjectiles();
+    this.eventsSeen = this.session.flingLog().events.length;
+    this.lastEventTick = battle.tick;
+    this.quietTraps(battle);
+    this.smokePrimed = false;
+    this.damageDirty = true;
+  }
+
+  /** The traps that went off unseen, shown gone off without a blast or a sound ({@link revealTraps}). */
+  private quietTraps(battle: Battle): void {
+    this.revealTraps(battle.state().firedTraps, battle.tick, true);
+  }
+
   private restAfterSkip(battle: Battle): void {
     this.eventsSeen = this.session.flingLog().events.length;
     this.lastEventTick = battle.tick;
@@ -1387,6 +1917,11 @@ export class AttackBattleLayer {
     return this.fx;
   }
 
+  /** The champions' immune pops, for a test or the dev hook to read. */
+  get immuneEffects(): ImmunePops {
+    return this.immunePops;
+  }
+
   /** The towers' guns and bullets, for a test or the dev hook to read. */
   get towerEffects(): TowerFx {
     return this.towerFx;
@@ -1456,6 +1991,9 @@ export class AttackBattleLayer {
     this.destroyed = true;
     this.unsubscribe();
     this.effects.onRender = null;
+    // A tower Krampus froze thaws with the fight, so the yard never keeps it icy blue (B10-29).
+    for (const id of this.frozenShown) this.host.frostBuilding?.(id, false);
+    this.frozenShown.clear();
 
     for (const view of [...this.views.values(), ...this.pool]) this.dispose(view);
     for (const leaver of this.leavers.values()) this.dispose(leaver.view);
@@ -1471,25 +2009,52 @@ export class AttackBattleLayer {
     }
     this.splats.length = 0;
     this.ringFx.destroy();
+    this.frostAreas?.destroy();
+    this.sightRings?.destroy();
+    this.sightRings = null;
+    this.frostAreas = null;
     for (const sprite of this.gibPool) sprite.destroy();
     this.gibPool.length = 0;
 
     this.towerFx.destroy();
     this.buildingBars.destroy();
     this.towerStatus.destroy();
+    this.bubbleFx.destroy();
+    this.stoneFx.destroy();
+    this.tauntFx.destroy();
+    this.trailFx.destroy();
+    this.abilityBits.destroy();
+    this.planBits.destroy();
+    this.labFx?.destroy();
+    for (const filter of this.stoneFilters.values()) filter.destroy();
+    this.stoneFilters.clear();
     for (const burst of this.bursts) burst.ring.destroy();
     this.bursts.length = 0;
     for (const scorch of this.scorches) scorch.destroy();
     this.scorches.length = 0;
     this.blastFx.destroy();
+    this.frostBake?.destroy();
+    this.breathJet?.destroy();
+    this.iceShard?.destroy();
+    this.krampusSpikes?.destroy();
+    this.fomorBolt?.destroy();
+    this.frostAura?.destroy();
     this.raiseFx.destroy();
     for (const filter of this.zombieFilters.values()) filter.destroy();
     this.zombieFilters.clear();
     this.risen.clear();
     this.ledger.clear();
+    this.flyerShots.length = 0;
+    this.breathJet?.clear();
+    this.iceShard?.clear();
+    this.krampusSpikes?.clear();
+    this.fomorBolt?.clear();
     this.heldBuildingHp.clear();
     this.lastJump.clear();
     this.fx.destroy();
+    this.immunePops.destroy();
+    this.overlay.removeChild(this.immunePops.root);
+    this.immunePops.root.destroy({ children: true });
     this.bombFx.destroy();
     this.siegeFx.destroy();
     this.lootFx.destroy();
@@ -1536,7 +2101,8 @@ export class AttackBattleLayer {
     if (stamp === this.scriptSeen) return;
     this.scriptSeen = stamp;
     for (const id of this.session.scriptedMonsters()) {
-      const sheet = spriteFor(id, this.session.levels[id] ?? 1);
+      // A script brings on the attacking side (a raid's waves, a replay's flings).
+      const sheet = spriteFor(id, this.session.levels[id] ?? 1, creepSkin(this.session.skins, id, false));
       if (sheet) this.textures.preload(sheet, true);
       if (id === DAVE_ID) this.textures.preload(ROCKET_SHEET);
     }
@@ -1554,6 +2120,9 @@ export class AttackBattleLayer {
     for (const champion of roster.champions) {
       const sheet = spriteFor(`G${champion.t}`, champion.l);
       if (sheet) this.textures.preload(sheet);
+      // Korath's Breath of Fire jet, so his first breath is painted; Krampus's ice spikes, so his first shard is.
+      if (`G${champion.t}` === KORATH_ID) this.breathJet?.preload();
+      if (`G${champion.t}` === KRAMPUS_ID && champion.l >= KRAMPUS_ICE_SHARDS_LEVEL) this.krampusSpikes?.preload();
     }
     // And the defence's, so a bunker's monsters and the caged champions come
     // out drawn rather than as markers while their sheets arrive (#195, #310).
@@ -1567,7 +2136,7 @@ export class AttackBattleLayer {
     if (!defence) return;
     for (const garrison of Object.values(defence.bunkers)) {
       for (const id of Object.keys(garrison)) {
-        const sheet = spriteFor(id, defence.defenderLevels[id] ?? 1);
+        const sheet = spriteFor(id, defence.defenderLevels[id] ?? 1, creepSkin(this.session.skins, id, true));
         if (sheet) this.textures.preload(sheet);
         if (id === DAVE_ID) this.textures.preload(ROCKET_SHEET);
       }
@@ -1575,14 +2144,66 @@ export class AttackBattleLayer {
     for (const caged of defence.defenderChampions) {
       const sheet = spriteFor(`G${caged.t}`, caged.l);
       if (sheet) this.textures.preload(sheet);
+      if (`G${caged.t}` === KORATH_ID) this.breathJet?.preload();
+      if (`G${caged.t}` === KRAMPUS_ID && caged.l >= KRAMPUS_ICE_SHARDS_LEVEL) this.krampusSpikes?.preload();
     }
   }
 
   /* ── Creeps ─────────────────────────────────────────────────────────── */
 
+  /** DEV only: a white ring at each tower's reach, and a cyan one at its sight when Krampus's aura cuts it. */
+  private drawSightRings(sights: readonly { x: number; y: number; range: number; sight: number }[]): void {
+    if (!this.sightRings) {
+      this.sightRings = new Graphics();
+      this.sightRings.eventMode = "none";
+      (this.host.groundShadowLayer?.() ?? this.effects).addChild(this.sightRings);
+    }
+    const rings = this.sightRings.clear();
+    for (const one of sights) {
+      const at = groundWorld(one.x, one.y, this.origin);
+      const reach = auraEllipse(one.range);
+      rings.ellipse(at.x, at.y, reach.rx, reach.ry).stroke({ width: 2, color: 0xffffff, alpha: 0.55 });
+      if (one.sight < one.range) {
+        const seen = auraEllipse(one.sight);
+        rings.ellipse(at.x, at.y, seen.rx, seen.ry).stroke({ width: 3, color: 0x7fe8ff, alpha: 0.95 });
+      }
+    }
+  }
+
+  /** The towers drawn frozen now, so a thaw puts exactly those back. */
+  private readonly frozenShown = new Set<number>();
+
+  /** Tints each tower Krampus froze icy blue, and puts back each that thawed or fell. */
+  private syncFrozenTowers(frozen: readonly number[]): void {
+    if (frozen.length === 0 && this.frozenShown.size === 0) return;
+    const now = new Set(frozen);
+    for (const id of this.frozenShown) {
+      if (now.has(id)) continue;
+      this.frozenShown.delete(id);
+      this.host.frostBuilding?.(id, false);
+    }
+    for (const id of now) {
+      if (this.frozenShown.has(id)) continue;
+      this.frozenShown.add(id);
+      this.host.frostBuilding?.(id, true);
+    }
+  }
+
+  /** Frost Eye-ras' frost areas on the ground, made the first time one bursts. */
+  private syncFrostAreas(areas: readonly FrostArea[], tick: number): void {
+    if (!this.frostAreas) {
+      if (areas.length === 0) return;
+      this.frostAreas = new FrostAreaFx((ix, iy) => groundWorld(ix, iy, this.origin));
+      (this.host.groundShadowLayer?.() ?? this.effects).addChild(this.frostAreas.root);
+    }
+    this.frostAreas.update(areas, tick);
+  }
+
   /** Places every creep the engine has; returns their ids. */
   private syncCreeps(creeps: readonly CreepSnapshot[], tick: number): Set<number> {
     const seen = new Set<number>();
+    this.frameCreeps.clear();
+    for (const creep of creeps) this.frameCreeps.set(creep.id, creep);
     for (const creep of creeps) {
       // An ended battle still lists the attackers it froze; theirs walk off.
       if (this.departed.has(creep.id)) continue;
@@ -1591,6 +2212,8 @@ export class AttackBattleLayer {
       if (!view) {
         view = this.acquire(creep, tick);
         this.views.set(creep.id, view);
+        this.labFx?.prepare(creep.monsterId, creep.rank ?? 0);
+        if (creep.monsterId === FOMOR_ID) this.fomorBolt?.prepare();
       }
       this.place(view, creep, tick);
     }
@@ -1656,6 +2279,8 @@ export class AttackBattleLayer {
       bounds.yardHeight / 2,
     );
     this.departed.add(view.id);
+    // Walking off, it is only walking: the stone surface (painted per frame for live views) goes.
+    if (view.stoneCoat) view.stoneCoat.root.visible = false;
     this.leavers.set(view.id, { view, plan });
     this.walkOffUntil = Math.max(this.walkOffUntil, shown + WALK_OFF_TICKS + WALK_OFF_PAUSE_TICKS);
     // Whatever it was doing, it is only walking now: no hurt tint, no badges.
@@ -1705,7 +2330,22 @@ export class AttackBattleLayer {
 
   /** Bars and hurt tints, once this frame's bullets have landed. */
   private paintCreeps(tick: number): void {
+    const bubbles: BubbleAt[] = [];
+    const stones: StoneAt[] = [];
+    const painted = this.painter.ready;
     for (const view of this.views.values()) {
+      const shield = view.snapshot?.shield ?? 0;
+      const alive = !this.died.has(view.id);
+      const stone = view.snapshot?.stone === true && alive;
+      if (painted) {
+        this.paintAbilityStates(view, tick, shield > 0 && alive, stone);
+        // Low effects draw no stone surface: the cracks over the grey stand in for it.
+        if (stone && this.abilityBits.lowEffects) stones.push({ id: view.id, x: view.lastX, y: view.lastY, top: view.top });
+      } else {
+        if (shield > 0 && alive) bubbles.push({ x: view.lastX, y: view.lastY, top: view.top, shield });
+        if (stone) stones.push({ id: view.id, x: view.lastX, y: view.lastY, top: view.top });
+      }
+      this.paintStone(view, stone);
       const bar = view.snapshot?.champion ? CHAMPION_BAR : BAR;
       view.barFront.width = Math.max(0, bar.width * this.shownFraction(view));
       view.body.tint =
@@ -1718,6 +2358,201 @@ export class AttackBattleLayer {
       this.paintGlint(view, tick);
       this.paintZombie(view, tick);
     }
+    this.bubbleFx.draw(bubbles);
+    this.stoneFx.draw(stones);
+  }
+
+  /**
+   * The states the abilities leave on a creep, painted (owner, desk card
+   * mm-abilities2): Gorgo's stone surface and its crumbling, a Bubble and its
+   * pop, a stunned creep's stars, an acid-marked one's drips.
+   */
+  private paintAbilityStates(view: CreepView, tick: number, bubbled: boolean, stone: boolean): void {
+    const id = view.id;
+    const snapshot = view.snapshot;
+    const marked = snapshot?.stunned || snapshot?.marked;
+    if (!bubbled && !stone && !marked && !this.wasStone.has(id) && !this.wasBubbled.has(id)) {
+      if (view.stoneCoat) view.stoneCoat.root.visible = false;
+      return;
+    }
+    const place = this.placeOf(id);
+    this.paintStoneCoat(view, stone && place !== null);
+    if (stone) this.wasStone.add(id);
+    else if (this.wasStone.delete(id) && place) this.painter.stoneCrumble(tick, place, tick * 13 + id);
+    if (!place) return;
+    if (bubbled) {
+      this.wasBubbled.add(id);
+      this.painter.bubbleOn(tick, place, id);
+    } else if (this.wasBubbled.delete(id)) {
+      this.painter.bubblePop(tick, place);
+    }
+    if (snapshot?.stunned) this.painter.dizzy(tick, { x: place.x, y: place.top - 4 }, id);
+    if (snapshot?.marked) this.painter.acidOn(tick, { x: place.mid.x, y: place.mid.y - 6 }, id);
+  }
+
+  /**
+   * Gorgo's stone surface while Stone Skin lasts: the painted stone repeated
+   * over his body, cut to his shape by his own picture as a mask, over the
+   * grey. Low effects keep just the grey.
+   */
+  private paintStoneCoat(view: CreepView, on: boolean): void {
+    if (!on || this.abilityBits.lowEffects || !view.sheet) {
+      if (view.stoneCoat) view.stoneCoat.root.visible = false;
+      return;
+    }
+    let coat = view.stoneCoat;
+    if (!coat) {
+      const tiles = this.abilityBits.stoneTiles();
+      if (!tiles) return;
+      const mask = new Sprite(view.body.texture);
+      mask.eventMode = "none";
+      const root = new Container();
+      root.eventMode = "none";
+      root.addChild(mask, tiles);
+      tiles.mask = mask;
+      tiles.alpha = this.classic ? 0.55 : 0.65;
+      this.depth.addChild(root);
+      coat = { root, tiles, mask };
+      view.stoneCoat = coat;
+    }
+    const body = view.body;
+    coat.mask.texture = body.texture;
+    coat.mask.anchor.copyFrom(body.anchor);
+    coat.mask.position.copyFrom(body.position);
+    coat.mask.scale.copyFrom(body.scale);
+    const width = body.texture.width * Math.abs(body.scale.x);
+    const height = body.texture.height * Math.abs(body.scale.y);
+    coat.tiles.position.set(Math.min(body.x, body.x + body.texture.width * body.scale.x), body.y);
+    coat.tiles.width = width;
+    coat.tiles.height = height;
+    // The stone stays put on him as he moves: its repeat follows his body.
+    coat.tiles.tileScale.set(0.32);
+    coat.root.zIndex = body.zIndex + 0.4;
+    coat.root.alpha = body.alpha;
+    coat.root.visible = body.visible;
+  }
+
+  /**
+   * Gorgo's Stone Skin (lead's vet, 27 Nov 2026): his body goes grey while it
+   * lasts, a colour-matrix filter as a zombie's, and back to colour after.
+   */
+  private paintStone(view: CreepView, stone: boolean): void {
+    const filter = this.stoneFilters.get(view.id);
+    if (stone && !filter && !this.zombieFilters.has(view.id)) {
+      const grey = new ColorMatrixFilter();
+      grey.matrix = saturationMatrix(0.08);
+      this.stoneFilters.set(view.id, grey);
+      view.body.filters = [grey];
+    } else if (!stone && filter) {
+      view.body.filters = null;
+      filter.destroy();
+      this.stoneFilters.delete(view.id);
+    }
+  }
+
+  /**
+   * Chest Pound's holds: Codex's mark over each held tower once its sheet is
+   * in; until then (or if it never loads), today's painted beads, or a line
+   * from each tower to its Gorgo.
+   */
+  private drawTaunts(taunted: readonly { readonly tower: number; readonly by: number }[], tick: number): void {
+    if (this.planPlayer.ready) {
+      this.drawPlanHolds(taunted, tick);
+      this.tauntFx.draw([], tick);
+      return;
+    }
+    const lines: TauntAt[] = [];
+    const painted = this.painter.ready;
+    for (const { tower, by } of taunted) {
+      const from = this.towerTop(tower);
+      const gorgo = this.views.get(by);
+      if (!from || !gorgo || this.died.has(by)) continue;
+      const to = { x: gorgo.lastX, y: (gorgo.lastY + gorgo.top) / 2 };
+      if (painted) this.painter.taunt(tick, { x: from.x, y: from.y - 10 }, to, tower);
+      else lines.push({ from, to });
+    }
+    this.tauntFx.draw(lines, tick);
+  }
+
+  /** Codex's Chest Pound holds: `on_each` as a tower is caught, `held` while it is. */
+  private drawPlanHolds(taunted: readonly { readonly tower: number; readonly by: number }[], tick: number): void {
+    const player = this.planPlayer;
+    const plan = player.plan("chestPound");
+    for (const hold of this.planHolds.values()) hold.seen = false;
+    for (const { tower, by } of taunted) {
+      // A fallen Gorgo holds nothing: his marks fade as a hold that ended (B10-16).
+      if (this.died.has(by)) continue;
+      const known = this.planHolds.get(tower);
+      if (known && known.ended < 0) {
+        known.seen = true;
+        continue;
+      }
+      this.planHolds.set(tower, { since: tick, by, ended: -1, seen: true });
+      const anchors = this.towerAnchors(tower, by);
+      if (anchors && plan) player.play(tick, plan.on_each, anchors, this.planReach.get(by) ?? 500, tick * 13 + tower);
+    }
+    const holds: HeldAt[] = [];
+    for (const [tower, hold] of this.planHolds) {
+      if (!hold.seen && hold.ended < 0) hold.ended = tick;
+      const ended = hold.ended < 0 ? -1 : tick - hold.ended;
+      if (ended > 40) {
+        this.planHolds.delete(tower);
+        continue;
+      }
+      const anchors = this.towerAnchors(tower, hold.by);
+      if (anchors) holds.push({ key: tower, since: hold.since, ended, anchors });
+    }
+    if (plan) player.held(tick, plan.held, holds, 500);
+  }
+
+  /** A held tower's anchors for the plan: its middle and top, and its Gorgo. */
+  private towerAnchors(tower: number, by: number): Anchors | null {
+    const top = this.towerTop(tower);
+    const middle = this.host.centreOf(tower);
+    if (!top || !middle) return null;
+    const gorgo = () => this.placeOf(by);
+    const place = gorgo();
+    const caster = place ? casterAnchors(place, gorgo) : {};
+    return {
+      ...caster,
+      tower: { at: { x: middle.x, y: middle.y - 20 }, follow: null },
+      tower_top: { at: { x: top.x, y: top.y - 10 }, follow: null },
+    };
+  }
+
+  /** Chest Pound went off: Codex's pieces, shake and squash (the word stays). */
+  private playPlan(event: Extract<BattleVisualEvent, { kind: "ability" }>, ground: Point): void {
+    const player = this.planPlayer;
+    const plan = player.plan(event.ability);
+    if (!plan) return;
+    const id = event.creepId;
+    const follow = () => this.placeOf(id);
+    const place = follow() ?? { ...ground, top: ground.y - BODY_HEIGHT, mid: { x: ground.x, y: ground.y - BODY_HEIGHT / 2 } };
+    // "reach" in a plan: the circle's diameter, as a piece's visible width (`PlanPlayer.fitted`).
+    const reach = event.radius > 0 ? event.radius * 2 : 500;
+    this.planReach.set(id, reach);
+    player.play(event.tick, plan.pieces, casterAnchors(place, follow), reach, event.tick * 31 + id);
+    if (plan.shake && !this.classic) {
+      const start = Math.round(((plan.shake.start_ms ?? 0) * 80) / 1000);
+      const life = Math.max(1, Math.round(((plan.shake.duration_ms ?? 200) * 80) / 1000));
+      const amp = Math.min(6, plan.shake.strength_px ?? 3);
+      if (start <= 0) this.blastFx.jolt(event.tick, amp, life);
+      else this.pendingShakes.push({ tick: event.tick + start, amp, life });
+    }
+    const pulse = bodyPulseOf(event.tick, plan.body);
+    if (pulse) this.bodyPulses.set(id, pulse);
+  }
+
+  /** The plan's squash on a creep's body at `tick`, or none. */
+  private pulseOn(id: number, tick: number): { x: number; y: number } {
+    const pulse = this.bodyPulses.get(id);
+    if (!pulse || this.reducedMotion) return { x: 1, y: 1 };
+    const scale = pulseScale(pulse, tick);
+    if (!scale) {
+      this.bodyPulses.delete(id);
+      return { x: 1, y: 1 };
+    }
+    return scale;
   }
 
   /**
@@ -1791,7 +2626,9 @@ export class AttackBattleLayer {
     const view = this.pool.pop() ?? this.makeView();
     view.id = creep.id;
     view.monsterId = creep.monsterId;
-    view.sheet = spriteFor(creep.monsterId, creep.level) ?? null;
+    view.sheet = spriteFor(creep.monsterId, creep.level, creepSkin(this.session.skins, creep.monsterId, creep.friendly, creep.frost)) ?? null;
+    // Any other Korath (a replay's, a script's): his jet's atlas from when he first shows.
+    if (creep.monsterId === KORATH_ID) this.breathJet?.preload();
     view.lastX = ground.x;
     view.lastY = ground.y;
     view.lastTick = tick;
@@ -1810,6 +2647,7 @@ export class AttackBattleLayer {
     view.swingTick = Number.NEGATIVE_INFINITY;
     view.swingGap = expectedSwingGap(creep.monsterId, creep.level, creep.champion);
     view.quakeTick = Number.NEGATIVE_INFINITY;
+    view.breathTick = Number.NEGATIVE_INFINITY;
     view.lungeX = 0;
     view.lungeY = 0;
     view.hurtTick = Number.NEGATIVE_INFINITY;
@@ -1870,6 +2708,7 @@ export class AttackBattleLayer {
       swingTick: Number.NEGATIVE_INFINITY,
       swingGap: 60,
       quakeTick: Number.NEGATIVE_INFINITY,
+      breathTick: Number.NEGATIVE_INFINITY,
       lungeX: 0,
       lungeY: 0,
       hurtTick: Number.NEGATIVE_INFINITY,
@@ -1885,6 +2724,8 @@ export class AttackBattleLayer {
       burrowed: false,
       surfaceTick: Number.NEGATIVE_INFINITY,
       dirtTick: 0,
+      healTick: Number.NEGATIVE_INFINITY,
+      stoneCoat: null,
       burrowSound: freshBurrowSound(),
     };
   }
@@ -1899,6 +2740,16 @@ export class AttackBattleLayer {
       this.zombieFilters.delete(view.id);
     }
     this.risen.delete(view.id);
+    const stone = this.stoneFilters.get(view.id);
+    if (stone) {
+      view.body.filters = null;
+      stone.destroy();
+      this.stoneFilters.delete(view.id);
+    }
+    if (view.stoneCoat) view.stoneCoat.root.visible = false;
+    this.wasStone.delete(view.id);
+    this.wasBubbled.delete(view.id);
+    view.healTick = Number.NEGATIVE_INFINITY;
     view.barBack.visible = false;
     view.barFront.visible = false;
     view.status.hide();
@@ -1918,6 +2769,11 @@ export class AttackBattleLayer {
   private dispose(view: CreepView): void {
     this.depth.removeChild(view.body);
     view.body.destroy();
+    if (view.stoneCoat) {
+      this.depth.removeChild(view.stoneCoat.root);
+      view.stoneCoat.root.destroy({ children: true });
+      view.stoneCoat = null;
+    }
     if (view.glint) {
       this.depth.removeChild(view.glint);
       view.glint.destroy();
@@ -1948,7 +2804,16 @@ export class AttackBattleLayer {
       } else {
         if (view.stillSince < 0) view.stillSince = tick;
         view.moving = tick - view.stillSince < STILL_LATCH_TICKS;
-        if (creep.state === "attacking" && creep.targetBuilding !== view.facedBuilding) {
+        const foe =
+          creep.state === "attacking" && creep.targetCreep >= 0 ? this.views.get(creep.targetCreep) : undefined;
+        if (foe) {
+          // Standing and swinging at a monster: keep turning to it as it moves,
+          // caged champions and bunker defenders included, which never take a
+          // step toward it and kept the heading they had (owner, 1 Dec 2026).
+          view.heading = facingFoe(view.heading, ground, { x: foe.lastX, y: foe.lastY });
+          // Back on a building later, turn to it even if it is the one faced before.
+          view.facedBuilding = -1;
+        } else if (creep.state === "attacking" && creep.targetBuilding !== view.facedBuilding) {
           // Standing and swinging: turn to face what it is hitting.
           const centre = this.host.centreOf(creep.targetBuilding);
           const facing = centre ? headingBetween(ground, centre) : null;
@@ -1963,6 +2828,7 @@ export class AttackBattleLayer {
         const gained = creep.hp - view.lastHp;
         const over = { x: ground.x, y: view.top - 6 };
         this.fx.number(tick, `creep:${creep.id}`, creep.id, gained, over, "heal");
+        view.healTick = tick;
       }
       view.lastHp = creep.hp;
       this.tunnel(view, creep, ground, tick);
@@ -1982,6 +2848,12 @@ export class AttackBattleLayer {
       swingAge: tick - view.swingTick,
       ...(swing ? { swing } : {}),
       ...(creep.quaking ? { quakeAge: tick - view.quakeTick } : {}),
+      // Korath breathing at a flyer keeps his arms down (owner, 1 Dec 2026): no punch frames.
+      // The flyer's state from this frame's list: one that left its cage this very frame has no view yet, and
+      // reading its view there drew one punch frame, arms raised, on his first breath (jet-final, 1 Dec 2026).
+      ...(holdsBreathPose(creep, this.creepNow(creep.targetCreep), tick - view.breathTick)
+        ? { attackFrame: breathFrame(this.classic ? "classic" : "modern", tick - view.breathTick) }
+        : {}),
     };
     const body = view.body;
 
@@ -2041,8 +2913,10 @@ export class AttackBattleLayer {
         }
         // A Slimeattikus's Lab "Split" copy is drawn smaller, about its feet.
         const shrink = creep.splitCopy ? SPLIT_COPY_SCALE : 1;
-        const scaleX = squash.x * flat.x * shrink;
-        const scaleY = squash.y * flat.y * shrink;
+        const pulse = this.bodyPulses.size > 0 ? this.pulseOn(creep.id, tick) : { x: 1, y: 1 };
+        const baked = this.frostBake?.bodyAt(view.id, tick);
+        const scaleX = squash.x * flat.x * shrink * pulse.x * (baked?.x ?? 1);
+        const scaleY = squash.y * flat.y * shrink * pulse.y * (baked?.y ?? 1);
         body.scale.set(scaleX, scaleY);
         view.baseTint = 0xffffff;
         // Whole pixels, as Flash drew them (`MonsterBase.as:613-616`): a cell
@@ -2072,6 +2946,12 @@ export class AttackBattleLayer {
     const barY = Math.round(top - bar.gap);
     view.barBack.position.set(barX, barY);
     view.barFront.position.set(barX, barY);
+  }
+
+  /** Creep `id` as this frame's engine list has it, else as its view last saw it; null for none (-1). */
+  private creepNow(id: number): CreepSnapshot | null {
+    if (id < 0) return null;
+    return this.frameCreeps.get(id) ?? this.views.get(id)?.snapshot ?? null;
   }
 
   /**
@@ -2137,6 +3017,17 @@ export class AttackBattleLayer {
 
   /* ── Creep hits and wounds (#63, #68) ───────────────────────────────── */
 
+  /** Every Krampus standing, for the krampus-fx bake-off ({@link FrostBakeFx}). */
+  private bakeKrampus(): { id: number; level: number; feet: Point; top: number; heading: number }[] {
+    const out: { id: number; level: number; feet: Point; top: number; heading: number }[] = [];
+    for (const view of this.views.values()) {
+      if (view.monsterId !== KRAMPUS_ID || view.felledTick !== Number.NEGATIVE_INFINITY || !view.snapshot) continue;
+      if (view.snapshot.hp <= 0) continue;
+      out.push({ id: view.id, level: view.snapshot.level, feet: { x: view.lastX, y: view.lastY }, top: view.top, heading: view.heading });
+    }
+    return out;
+  }
+
   /** Where a creep is drawn right now, for the numbers over it; null once gone. */
   private creepAnchor(id: number): { ground: Point; top: number } | null {
     const view = this.views.get(id);
@@ -2162,6 +3053,8 @@ export class AttackBattleLayer {
       view.swingTick = event.tick;
     }
     let target: Point | null = null;
+    // Korath and Krampus stamp and punch; only their shots at a flyer fly ({@link flyerShotOf}).
+    const flyerShot = this.flyerShotFor(event);
     const projectile = drawsProjectile(monsterId, event.ranged);
     if (event.buildingId >= 0) {
       // A shot or a blow lands on the footprint's middle, under the picture, as
@@ -2176,7 +3069,23 @@ export class AttackBattleLayer {
       target = { x: at.x, y: at.y - aimLift(other?.snapshot) };
     }
     if (!target) target = groundWorld(event.targetIx, event.targetIy, this.origin);
+    // Drull's Bloodthirst: the blow healed him, so blood flies off what he bit into him.
+    if (
+      view &&
+      monsterId === DRULL_ID &&
+      view.snapshot?.champion &&
+      view.healTick >= event.tick &&
+      view.healTick - event.tick <= 4 &&
+      this.painter.ready
+    ) {
+      const id = event.creepId;
+      this.painter.bloodthirst(event.tick, target, () => this.placeOf(id), event.tick * 31 + id);
+    }
 
+    if (flyerShot && view) {
+      this.flyerShot(event, flyerShot, view, target);
+      return;
+    }
     if (projectile) {
       const altitude = event.flying ? flyerAltitude(monsterId) : 0;
       // Fomor, a tall flying champion, fires from its drawn mouth, not from a point above its ground spot.
@@ -2196,6 +3105,26 @@ export class AttackBattleLayer {
           (this.heldBuildingHp.get(event.buildingId) ?? 0) + event.amount,
         );
       }
+      let style = projectileStyle(monsterId, view?.snapshot?.frost === true);
+      // Fomor's painted bolt draws itself; CreepFx still lands the shot (number, flash, damage) on the same tick.
+      if (style === "fomor" && this.fomorBolt?.ready) {
+        // The painted bolt leaves his drawn mouth: reached along the way his sheet column faces, so the launch
+        // flash sits in front of his mouth, not on his jaw (today's orb keeps `from`).
+        const mouth =
+          view?.sheet && event.flying && view.sheet.family === FOMOR_ID
+            ? facingMouthPoint(
+                { x: view.body.x, y: view.body.y, width: view.sheet.frameWidth, height: view.sheet.frameHeight },
+                (((sheetColumn(view.sheet, view.heading) + 0.5) * 360) / Math.max(1, view.sheet.directions) +
+                  view.sheet.directionOffset) *
+                  (Math.PI / 180),
+                this.classic,
+              )
+            : from;
+        // Smaller on his smaller levels, in step with his drawing (L6 the full size).
+        const size = view?.sheet?.family === FOMOR_ID ? boltSize(view.sheet) : 1;
+        this.fomorBolt.shoot(event.tick, mouth, target, PROJECTILE_TICKS, size);
+        style = "none";
+      }
       this.fx.projectile(
         event.tick,
         from,
@@ -2204,7 +3133,7 @@ export class AttackBattleLayer {
         champion,
         event.amount,
         PROJECTILE_TICKS,
-        projectileStyle(monsterId),
+        style,
         modsOf(event),
       );
       return;
@@ -2234,6 +3163,191 @@ export class AttackBattleLayer {
     }
   }
 
+  /* ── Champion shots at flyers ─────────────────────────────────────────── */
+
+  /** Which shot a swing is: Korath's Breath of Fire or Krampus's Ice Shards at a flyer, or null for a blow. */
+  private flyerShotFor(event: Extract<BattleVisualEvent, { kind: "hit" }>): FlyerShotKind | null {
+    if (event.creepTargetId < 0) return null;
+    const caster = this.views.get(event.creepId)?.snapshot;
+    if (!caster?.champion) return null;
+    const flying = this.views.get(event.creepTargetId)?.snapshot?.flying === true;
+    if (!flying) return null;
+    const power = caster.monsterId === KORATH_ID ? this.championPowerOf(caster) : undefined;
+    return flyerShotOf(caster.monsterId, caster.level, flying, power);
+  }
+
+  /**
+   * A champion's power level as the engine reads it: the caged one's from
+   * the defence, an attacker's from its last fling; undefined when neither
+   * names it (then its level decides, {@link flyerShotOf}).
+   */
+  private championPowerOf(champion: CreepSnapshot): number | undefined {
+    const key = `${champion.friendly ? "d" : "a"}${champion.monsterId}`;
+    const known = this.championPowers.get(key);
+    if (known !== undefined) return known;
+    const t = Number(champion.monsterId.slice(1));
+    let power: number | undefined;
+    if (champion.friendly) {
+      const caged = parseDefenderForces(this.session.attackLoad()?.defenderforces)?.defenderChampions.find(
+        (one) => one.t === t,
+      );
+      if (caged) power = championPower(champion.monsterId, caged.pl);
+    } else {
+      const events = this.session.flingLog().events;
+      for (let index = events.length - 1; index >= 0 && power === undefined; index -= 1) {
+        const event = events[index];
+        const flung = event && "champion" in event ? event.champion : undefined;
+        if (flung?.t === t) power = championPower(champion.monsterId, flung.pl);
+      }
+    }
+    // A battle's champions keep their power: asked once, on their first shot.
+    if (power !== undefined) this.championPowers.set(key, power);
+    return power;
+  }
+
+  /**
+   * A champion's shot at a flyer (Flash: Korath's magma `FIREBALL`,
+   * `Korath.as:110-115`; Krampus's Ice Shards, B10-11): no lunge, a shot from
+   * his head, and the flyer's wound held until it lands, as a bullet's (#77).
+   * The engine dealt Korath's on the swing; {@link swingsFirst} put this swing
+   * ahead of that wound, so the ledger takes it for this shot. Krampus's shard
+   * is dealt by the engine itself `KRAMPUS_SHARD_HIT_TICKS` later (owner,
+   * 2 Dec 2026): its swing carries no amount, so nothing is held and the
+   * wound shows as it comes.
+   */
+  private flyerShot(
+    event: Extract<BattleVisualEvent, { kind: "hit" }>,
+    kind: FlyerShotKind,
+    view: CreepView,
+    target: Point,
+  ): void {
+    // Korath's painted jet or Krampus's painted volley, unless its art failed to load
+    // (then the placeholder's timing).
+    const look =
+      kind === "breathOfFire" && this.breathJet && !this.breathJet.failed
+        ? BREATH_JET_LOOK
+        : kind === "iceShards" && this.iceShard && !this.iceShard.failed
+          ? this.iceShard.shotLook(view.snapshot?.level ?? 0)
+          : FLYER_SHOT_LOOKS[kind];
+    // Korath turns to face the flyer he breathes at (drawing only: the engine has no facing). He stands to swing,
+    // so `place` keeps this heading until he walks again.
+    if (view.monsterId === KORATH_ID) {
+      if (kind === "breathOfFire") view.breathTick = event.tick;
+      const other = this.views.get(event.creepTargetId);
+      const facing = other ? headingBetween({ x: view.lastX, y: view.lastY }, { x: other.lastX, y: other.lastY }) : null;
+      if (facing !== null) view.heading = facing;
+    }
+    if (event.amount > 0) {
+      const key = this.nextFlyerShotKey;
+      this.nextFlyerShotKey -= 1;
+      this.ledger.shot({
+        key,
+        tick: event.tick,
+        creepId: event.creepTargetId,
+        splash: 0,
+        ix: event.targetIx,
+        iy: event.targetIy,
+      });
+      this.flyerShots.push({ key, lands: event.tick + look.lands });
+    }
+    this.paintFlyerShot({
+      kind,
+      tick: event.tick,
+      casterId: event.creepId,
+      targetId: event.creepTargetId,
+      level: view.snapshot?.level ?? 0,
+      from: headPoint({ x: view.lastX, y: view.lastY }, view.top, target, view.monsterId),
+      to: target,
+      look,
+    });
+  }
+
+  /**
+   * THE hook a flyer shot's art plugs into (owner, 1 Dec 2026): a painted
+   * Breath of Fire jet goes here, beside Krampus's shard. A painted look sets
+   * its `form`, `lands` and `lasts` in `FLYER_SHOT_LOOKS` (`creepFx.ts`) and
+   * draws the cue from `cue.from` to `cue.to` at `cue.tick`, at `cue.level`;
+   * the flyer's number already waits for `cue.look.lands`. Until then, or
+   * while its art is not in, CreepFx draws `cue.look.placeholder`.
+   */
+  private paintFlyerShot(cue: FlyerShotCue): void {
+    if (cue.kind === "breathOfFire" && this.breathJet?.ready) {
+      // The painted jet, rooted at his mouth and following his drawn frame (`breath/breathJet.ts`).
+      this.breathJet.breathe(cue.tick, cue.casterId, cue.targetId, cue.level, cue.to);
+      return;
+    }
+    if (
+      cue.kind === "iceShards" &&
+      this.krampusSpikes?.shoot(cue.tick, cue.casterId, cue.from, cue.targetId, cue.level, cue.to)
+    ) {
+      // The Modern look's ice spikes (`krampusSpikes/`), landing as the volley does; the chill crystals as ever.
+      if (this.frostBake?.ready) {
+        this.frostBake.shard(cue.tick, cue.casterId, cue.from, cue.targetId, cue.to, {
+          flight: cue.look.lands,
+          shape: throwShape,
+          head: cue.from,
+          marksOnly: true,
+        });
+      }
+      return;
+    }
+    if (cue.kind === "iceShards" && this.iceShard?.ready) {
+      // The painted volley draws the shot; neon's chill crystals still land on the flyer with it.
+      this.iceShard.shoot(cue.tick, cue.from, cue.targetId, cue.level, cue.to);
+      if (this.frostBake?.ready) {
+        this.frostBake.shard(cue.tick, cue.casterId, cue.from, cue.targetId, cue.to, {
+          flight: cue.look.lands,
+          shape: throwShape,
+          head: cue.from,
+          marksOnly: true,
+        });
+      }
+      return;
+    }
+    if (cue.kind === "iceShards" && this.frostBake?.ready) {
+      // neon's Ice Shards once its atlas is in, landing `lands` after the swing, as the hold does,
+      // thrown from his drawn head and shaped by the gap from it.
+      this.frostBake.shard(cue.tick, cue.casterId, cue.from, cue.targetId, cue.to, {
+        flight: cue.look.lands,
+        shape: throwShape,
+        head: cue.from,
+      });
+      return;
+    }
+    // Straight from his head to the flyer, no arc (owner, 1 Dec 2026).
+    const shape = throwShape(Math.hypot(cue.to.x - cue.from.x, cue.to.y - cue.from.y));
+    // Flash's ball appears a fifth of the way from his head (`Korath.as:111`).
+    this.fx.projectile(
+      cue.tick,
+      flashShotStart(cue.from, cue.to),
+      cue.to,
+      -1,
+      true,
+      0,
+      cue.look.lands,
+      cue.look.placeholder,
+      undefined,
+      shape.arc,
+    );
+  }
+
+  /**
+   * Lets go of the wounds held by flyer shots that have landed by `shown`,
+   * the tick the shots are drawn at. Once the attack has ended the battle's
+   * clock stands still and only the shown one goes on, so a shot that
+   * killed the last attacker still lands; what it lets go of is stamped
+   * with the battle's `tick`, as the creeps are drawn on it.
+   */
+  private landFlyerShots(shown: number, tick: number): void {
+    if (this.flyerShots.length === 0) return;
+    let keep = 0;
+    for (const shot of this.flyerShots) {
+      if (shot.lands <= shown) this.showReleased(this.ledger.land(shot.key), tick);
+      else this.flyerShots[keep++] = shot;
+    }
+    this.flyerShots.length = keep;
+  }
+
   /** An Ichi's thorns struck a tower: the number over it, with the thorn mark (owner, beta 6). */
   private onThorns(event: Extract<BattleVisualEvent, { kind: "thorns" }>): void {
     if (event.amount <= 0) return;
@@ -2244,12 +3358,27 @@ export class AttackBattleLayer {
     this.fx.number(event.tick, key, -1, event.amount, over, "defenderLoss", { thorns: true });
   }
 
-  /** A ranked Malphus dodged a hit (Lab "Dodge", beta 9): "Dodge" over it, where a number would be. */
+  /**
+   * A ranked Malphus dodged a hit (Lab "Dodge", beta 9): a plain "0" over it,
+   * as its damage number would be (owner, 1 Dec 2026: no word, every look).
+   */
   private onDodge(event: Extract<BattleVisualEvent, { kind: "dodge" }>): void {
     const view = this.views.get(event.creepId);
     const ground = view ? { x: view.lastX, y: view.lastY } : groundWorld(event.ix, event.iy, this.origin);
     const at = { x: ground.x, y: (view?.top ?? ground.y - BODY_HEIGHT) - 6 };
-    this.fx.word(event.tick, `creep:${event.creepId}`, event.creepId, "Dodge", at);
+    const defends = view?.snapshot?.friendly ?? false;
+    this.fx.zero(event.tick, `creep:${event.creepId}`, event.creepId, at, lossOf(defends ? "defender" : "attacker"));
+  }
+
+  /** A champion shrugged an effect off (the champion pentagon): the slashed pop beside its health bar. */
+  private onImmune(event: Extract<BattleVisualEvent, { kind: "immune" }>): void {
+    const ground = groundWorld(event.ix, event.iy, this.origin);
+    // Where its bar would be, should the champion not be drawn.
+    const bar = {
+      x: ground.x - CHAMPION_BAR.width / 2,
+      y: ground.y - BODY_HEIGHT - CHAMPION_BAR.gap + CHAMPION_BAR.height / 2,
+    };
+    this.immunePops.pop(event.tick, event.creepId, event.what, bar);
   }
 
   /**
@@ -2292,6 +3421,7 @@ export class AttackBattleLayer {
   private letGo(view: CreepView, tick: number): void {
     if (tick - view.struckTick <= FELLED_AFTER_TICKS && view.snapshot) {
       view.felledTick = view.struckTick;
+      if (view.stoneCoat) view.stoneCoat.root.visible = false;
       this.felled.set(view.id, view);
       return;
     }
@@ -2324,7 +3454,11 @@ export class AttackBattleLayer {
 
   /** The strike's flash: the body drawn again over itself in added light, fading. */
   private paintGlint(view: CreepView, tick: number): void {
-    const flash = struckFlash(tick - view.struckTick);
+    const struck = struckFlash(tick - view.struckTick);
+    const baked = this.frostBake?.bodyAt(view.id, tick);
+    // A Lab splash's soft flash (`?labfx=`), its own clock, not the strike's knock-back.
+    const lab = this.labFx?.bodyFlash(view.id, tick) ?? null;
+    const flash = Math.max(struck, baked?.flash ?? 0, lab?.flash ?? 0);
     if (flash <= 0 || !view.body.visible || view.burrowed) {
       if (view.glint) view.glint.visible = false;
       return;
@@ -2344,6 +3478,12 @@ export class AttackBattleLayer {
     glint.position.copyFrom(body.position);
     glint.scale.copyFrom(body.scale);
     glint.zIndex = body.zIndex + 0.5;
+    glint.tint =
+      lab && lab.flash >= flash && lab.flash > struck
+        ? lab.colour
+        : baked && baked.flash > struck
+          ? baked.colour
+          : STRUCK_TINT;
     glint.alpha = flash * body.alpha;
     glint.visible = true;
   }
@@ -2591,6 +3731,9 @@ export class AttackBattleLayer {
   /* ── Shots and deaths ───────────────────────────────────────────────── */
 
   private onEvent(event: BattleVisualEvent): void {
+    // The Lab effects (`?labfx=`) see every event; one they drew in place of
+    // today's look skips only its rings (a splash's, a blink's) below.
+    const labDrawn = this.labFx?.event(event) ?? false;
     if (event.kind === "hit") {
       this.ledger.interrupt();
       this.onHit(event);
@@ -2606,6 +3749,10 @@ export class AttackBattleLayer {
     }
     if (event.kind === "dodge") {
       this.onDodge(event);
+      return;
+    }
+    if (event.kind === "immune") {
+      this.onImmune(event);
       return;
     }
     if (event.kind === "shot") {
@@ -2628,8 +3775,18 @@ export class AttackBattleLayer {
       );
       return;
     }
+    if (event.kind === "ability") {
+      this.onAbility(event);
+      return;
+    }
     if (event.kind === "quake") {
-      this.spawnQuake(event.tick, groundWorld(event.ix, event.iy, this.origin), event.radius);
+      const at = groundWorld(event.ix, event.iy, this.origin);
+      if (this.frostBake && !this.frostBake.failed && this.views.get(event.creepId)?.monsterId === KRAMPUS_ID) {
+        // Krampus's Blizzard Stomp (neon's) in place of Korath's rings (the rings should its atlas have failed).
+        this.frostBake.slam(event.tick, event.creepId, event.ix, event.iy, event.radius);
+        return;
+      }
+      this.spawnQuake(event.tick, at, event.radius);
       return;
     }
     if (event.kind === "charge") {
@@ -2659,6 +3816,9 @@ export class AttackBattleLayer {
     if (event.kind === "splash") {
       // Eye-ra's blast is a fireball (feat/eyera-explosion); a Bandito's
       // rings come with a flash (feat/punchy-trial); the rest keep the rings.
+      // A Lab ability's painted effect (`?labfx=`) in place of the rings and
+      // the flash, once its sheet is in.
+      if (labDrawn) return;
       const at = groundWorld(event.ix, event.iy, this.origin);
       const look = splashLook(event.moveId, this.classic);
       if (look === "fiery") {
@@ -2670,6 +3830,7 @@ export class AttackBattleLayer {
       return;
     }
     if (event.kind === "blink") {
+      if (labDrawn) return;
       this.spawnRing(event.tick, groundWorld(event.ix, event.iy, this.origin), 16, BLINK_COLOUR);
       return;
     }
@@ -2823,6 +3984,155 @@ export class AttackBattleLayer {
   }
 
   /**
+   * One of Gorgo's, Drull's or Fomor's abilities went off (Monster Madness,
+   * `abilityFx.ts`): rings in its colour round the champion to its reach and
+   * where it landed, its word over the champion, and a punchy blast for the
+   * heavy ones.
+   */
+  private onAbility(event: Extract<BattleVisualEvent, { kind: "ability" }>): void {
+    const look = ABILITY_LOOKS[event.ability];
+    const view = this.views.get(event.creepId);
+    const ground = view ? { x: view.lastX, y: view.lastY } : groundWorld(event.ix, event.iy, this.origin);
+    const to =
+      event.toIx !== undefined && event.toIy !== undefined
+        ? groundWorld(event.toIx, event.toIy, this.origin)
+        : null;
+    const planned = PLANNED_ABILITIES.includes(event.ability) && this.planPlayer.ready;
+    if (planned) {
+      // Codex's Chest Pound (owner, 28 Nov 2026, after the mm-anim bake-off).
+      this.playPlan(event, ground);
+    } else if (this.painter.ready) {
+      // The painted look (owner, desk card mm-abilities2, 28 Nov 2026).
+      const id = event.creepId;
+      const place = this.placeOf(id) ?? { ...ground, top: ground.y - BODY_HEIGHT, mid: { x: ground.x, y: ground.y - BODY_HEIGHT / 2 } };
+      const landing = to ? this.landingOf(event, to) : null;
+      this.painter.cast(event.tick, event.ability, place, () => this.placeOf(id), event.radius, landing, event.tick * 31 + id);
+      if (event.ability === "healingMist") this.healedBy(event, ground);
+    } else {
+      if (event.radius > 0) this.spawnRing(event.tick, ground, event.radius, look.colour);
+      if (to && look.landRing > 0) this.spawnRing(event.tick, to, look.landRing, look.colour);
+      if (look.castRing > 0) this.spawnRing(event.tick, ground, look.castRing, look.colour);
+      const middle = { x: ground.x, y: ((view?.top ?? ground.y - BODY_HEIGHT) + ground.y) / 2 };
+      if (to && look.beam) this.trailFx.beam(event.tick, middle, { x: to.x, y: to.y - 14 }, look.colour);
+      if (event.ability === "healingMist") this.mistOver(event, ground, look.colour);
+    }
+    if (look.punchy && !planned) {
+      // The painted dust and shockwave stand in for the blast's own ring: its flash stays, and the shake.
+      const painted = this.painter.ready;
+      this.punchy(event.tick, ground, Math.max(40, event.radius * 0.6), painted ? "flash" : look.punchy);
+      if (painted && look.punchy === "full" && !this.classic) this.blastFx.jolt(event.tick, 5, 24);
+    }
+    if (!look.word) return;
+    // Two going off on one tick (Fomor's mist and spit) stack, not overlap.
+    const last = this.abilityWords.get(event.creepId);
+    const stacked = last && last.tick === event.tick ? last.count : 0;
+    this.abilityWords.set(event.creepId, { tick: event.tick, count: stacked + 1 });
+    const at = { x: ground.x, y: (view?.top ?? ground.y - BODY_HEIGHT) - 14 - stacked * 16 };
+    this.fx.word(event.tick, `ability:${event.creepId}:${stacked}`, event.creepId, look.word, at);
+  }
+
+  /** Where creep `id` is drawn now (feet, top, body's middle), or null once it is gone. */
+  private placeOf(id: number): CreepPlace | null {
+    const view = this.views.get(id);
+    if (!view || this.died.has(id) || !view.body.visible) return null;
+    const body = view.body;
+    const width = body.texture.width * body.scale.x;
+    const height = body.texture.height * body.scale.y;
+    const mid = view.sheet
+      ? { x: body.x + width / 2, y: body.y + height / 2 }
+      : { x: view.lastX, y: (view.top + view.lastY) / 2 };
+    return { x: view.lastX, y: view.lastY, top: view.top, mid };
+  }
+
+  /**
+   * Where a Bubble, an Acid Spit or a Twin Bite lands: the creep standing
+   * there, followed as it moves, or the building's middle.
+   */
+  private landingOf(
+    event: Extract<BattleVisualEvent, { kind: "ability" }>,
+    to: Point,
+  ): { readonly at: Point; readonly follow: (() => Point | null) | null } {
+    let best: CreepView | null = null;
+    let near = 30 * 30;
+    // A Bubble lands on Fomor's side, a spit or a bite on the other.
+    const ownSide = event.ability === "bubble";
+    for (const view of this.views.values()) {
+      if (view.id === event.creepId || this.died.has(view.id) || !view.body.visible) continue;
+      if (!view.snapshot || (view.snapshot.friendly === event.friendly) !== ownSide) continue;
+      const dx = view.lastX - to.x;
+      const dy = view.lastY - to.y;
+      if (dx * dx + dy * dy < near) {
+        near = dx * dx + dy * dy;
+        best = view;
+      }
+    }
+    if (best) {
+      const id = best.id;
+      const at = this.placeOf(id)?.mid ?? to;
+      return { at, follow: () => this.placeOf(id)?.mid ?? null };
+    }
+    // A building: the middle of the nearest one, a little up its picture.
+    let centre: Point | null = null;
+    let closest = 90 * 90;
+    for (const building of this.yard.buildings) {
+      const middle = this.host.centreOf(building.id);
+      if (!middle) continue;
+      const dx = middle.x - to.x;
+      const dy = middle.y - to.y;
+      if (dx * dx + dy * dy < closest) {
+        closest = dx * dx + dy * dy;
+        centre = middle;
+      }
+    }
+    return { at: centre ? { x: centre.x, y: centre.y - 20 } : { x: to.x, y: to.y - 20 }, follow: null };
+  }
+
+  /** Healing Mist: green crosses rise off each of Fomor's side inside its ring. */
+  private healedBy(event: Extract<BattleVisualEvent, { kind: "ability" }>, ground: Point): void {
+    if (event.radius <= 0) return;
+    for (const view of this.views.values()) {
+      const snapshot = view.snapshot;
+      if (!snapshot || view.id === event.creepId || this.died.has(view.id)) continue;
+      if (snapshot.friendly !== event.friendly || snapshot.hp >= snapshot.maxHp) continue;
+      const dx = (view.lastX - ground.x) / event.radius;
+      const dy = (view.lastY - ground.y) / (event.radius / 2);
+      if (dx * dx + dy * dy > 1) continue;
+      const id = view.id;
+      this.painter.healOn(event.tick, () => this.placeOf(id), event.tick * 17 + id);
+    }
+  }
+
+  /** The towers Ground Slam stuns and the buildings Acid Spit marks: dizzy stars, dripping acid. */
+  private drawTowerMarks(stunned: readonly number[], marked: readonly number[], tick: number): void {
+    if (!this.painter.ready) return;
+    for (const id of stunned) {
+      const top = this.towerTop(id);
+      if (top) this.painter.dizzy(tick, { x: top.x, y: top.y - 8 }, id);
+    }
+    for (const id of marked) {
+      const centre = this.host.centreOf(id);
+      if (centre) this.painter.acidOn(tick, { x: centre.x, y: centre.y - 24 }, id);
+    }
+  }
+
+  /**
+   * Healing Mist (lead's vet, 27 Nov 2026): a green haze over its ring, and a
+   * small green ring at the feet of each of Fomor's side inside it.
+   */
+  private mistOver(event: Extract<BattleVisualEvent, { kind: "ability" }>, ground: Point, colour: number): void {
+    this.trailFx.mist(event.tick, ground, event.radius, colour);
+    if (event.radius <= 0) return;
+    for (const view of this.views.values()) {
+      const snapshot = view.snapshot;
+      if (!snapshot || view.id === event.creepId || this.died.has(view.id)) continue;
+      if (snapshot.friendly !== event.friendly) continue;
+      const dx = (view.lastX - ground.x) / event.radius;
+      const dy = (view.lastY - ground.y) / (event.radius / 2);
+      if (dx * dx + dy * dy <= 1) this.spawnRing(event.tick, { x: view.lastX, y: view.lastY }, 16, colour);
+    }
+  }
+
+  /**
    * Korath's quake (issue #222): three orange rings on the ground, as
    * `G4QuakeGraphic` draws them (`champions/Korath.as:221-244`), the outer one
    * the quake's reach, fading like a splat. Drawing only.
@@ -2836,6 +4146,43 @@ export class AttackBattleLayer {
   /** A punchy blast (feat/punchy-trial), new with the revamp, so never in the Classic look. */
   private punchy(tick: number, at: Point, radius: number, strength: PunchyStrength): void {
     if (!this.classic) this.blastFx.punchy(tick, at, radius, strength);
+  }
+
+  /**
+   * The standing buildings with health within `reach` of `at` (world px), by
+   * the nearer of their anchor corner and their middle, nearest first, but
+   * `skip`: where a Fink's extra strikes land on buildings (`?labfx=`), as the
+   * engine sends no event per building a splash reaches.
+   */
+  private buildingsNear(at: Point, reach: number, skip: number): { id: number; at: Point; wall: boolean }[] {
+    const found: { id: number; at: Point; wall: boolean; far: number }[] = [];
+    for (const building of this.yardBuildings) {
+      if (building.id === skip || !this.maxHpById.has(building.id)) continue;
+      // What a splash can reach (the engine's `splashable`): never a trap, which
+      // a strike would give away, nor scenery.
+      if (UNSPLASHED_CLASSES.has(buildingClass(building.type)) || UNTARGETABLE_TYPES.includes(building.type)) continue;
+      if (this.damageApplied.get(building.id) === 0) continue;
+      const far = Math.min(
+        Math.hypot(building.worldX - at.x, building.worldY - at.y),
+        Math.hypot(building.centreX - at.x, building.centreY - at.y),
+      );
+      if (far < reach) {
+        found.push({ id: building.id, at: { x: building.centreX, y: building.centreY }, wall: buildingClass(building.type) === "wall", far });
+      }
+    }
+    return found.sort((one, other) => one.far - other.far || one.id - other.id);
+  }
+
+  /** A building as the Lab effects see it: its middle, whether a wall, whether still standing. */
+  private labBuilding(id: number): { id: number; at: Point; wall: boolean; standing: boolean } | null {
+    const building = this.yardBuildings.find((one) => one.id === id);
+    if (!building) return null;
+    return {
+      id,
+      at: { x: building.centreX, y: building.centreY },
+      wall: buildingClass(building.type) === "wall",
+      standing: this.maxHpById.has(id) && this.damageApplied.get(id) !== 0,
+    };
   }
 
   /** Three fading rings on the ground, radius wide: a quake, or a special move's burst. */
@@ -2858,6 +4205,11 @@ export class AttackBattleLayer {
   /** The drawn explosions, for tests and the dev hook. */
   get blasts(): BlastFx {
     return this.blastFx;
+  }
+
+  /** The Lab effects (`?labfx=`), or null with the switch off; for tests and the dev hook. */
+  get labEffects(): LabFx | null {
+    return this.labFx;
   }
 
   /** The pooled ground rings and their shared drawings, for tests. */
@@ -2925,7 +4277,12 @@ export class AttackBattleLayer {
    * ring goes with it; the Modern look draws the trap explosion instead
    * (`BlastFx.trap`, a sample for the owner, beta 6) with Flash's trap sound.
    */
-  private revealTraps(fired: readonly number[], tick: number): void {
+  /**
+   * Shows the traps the engine says fired. `quiet`: ones that went off
+   * unseen (a raid picked up after a hidden tab, {@link pickUpRaid}) show
+   * only gone off and scorched, with no sound, blast or ring.
+   */
+  private revealTraps(fired: readonly number[], tick: number, quiet = false): void {
     for (const id of this.traps.sync(fired)) {
       this.host.setConcealed(id, false);
       const building = this.yard.buildings.find((candidate) => candidate.id === id);
@@ -2933,12 +4290,13 @@ export class AttackBattleLayer {
       // `EFFECTS.Scorch(_mc.x, _mc.y + 5)`: just below the origin.
       const at = { x: building.worldX, y: building.worldY + 5 };
       // Flash's trap sound, in both looks; the Modern look's Heavy Trap adds a building's fall (owner's sample).
-      this.sounds.onTrap(this.juice !== "off" && building.type === HEAVY_TRAP);
+      if (!quiet) this.sounds.onTrap(this.juice !== "off" && building.type === HEAVY_TRAP);
       const scorch = new Graphics();
       scorch.ellipse(0, 0, 26, 13).fill({ color: SCORCH_COLOUR, alpha: 0.55 });
       scorch.position.set(at.x, at.y);
       this.effects.addChild(scorch);
       this.scorches.push(scorch);
+      if (quiet) continue;
       // Modern: the trap explosion (a sample for the owner, beta 6), its fireball as big as the blast; the
       // blast is a circle round the footprint's middle, on screen root two times its radius across.
       const blast = trapStats(building.type)?.size;

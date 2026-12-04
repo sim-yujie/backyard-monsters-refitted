@@ -6,10 +6,12 @@ The public website for Backyard Monsters Revamped: landing page, changelog, guid
 cd site
 bun install
 bun run dev      # local preview at http://localhost:4321
-bun run build    # static site in site/dist/
+bun run build    # Vercel deployment output in .vercel/output/
 ```
 
-Vercel: root directory `site`, build command `bun run build`, output directory `dist` (Astro preset).
+Vercel uses the Astro preset with `site` as the root directory and `bun run build` as the build command. Leave the Output Directory setting on its default so the Astro adapter can deploy the homepage function alongside the static pages.
+
+The homepage fetches the weekly player count from the game API when it renders. Set `PLAYER_COUNT_URL` to a different endpoint for local testing. The endpoint returns JSON with an `active7` count.
 
 ## Adding content
 

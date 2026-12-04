@@ -66,43 +66,88 @@ export interface BattleAttacker extends LootAttacker {
  * rules too. An attack started on 8.7 and landed after beta 9 went live, or
  * on beta 9 before main's 8.7 was merged back, keeps both. Beta 9 as it went
  * live, `15bf255b01aafabc`, keeps both too: an attack started on it and
- * landed after patch 9.1's twig and pebble blast moved the version. 9.1's
- * and 9.2's, `90eed38ba0369a60`, keep both too: an attack started on them and
- * landed after patch 9.3's Korath habits moved the version. 9.3's,
- * `01545754b36f7e91`, keeps both too: an attack started on it and landed
- * after patch 9.4's whole zombie health moved the version. 9.4's and 9.5's,
- * `d84f0083e522b278`, keep both too: an attack started on them and landed
- * after patch 9.6's powerless Korath moved the version.
+ * landed after patch 9.1's twig and pebble blast or beta 10's rebalance moved
+ * the version. 9.1's and 9.2's, `90eed38ba0369a60`, keep both: an attack
+ * started on them and landed after patch 9.3 or beta 10 went live. Beta 10
+ * before main's 9.1 was merged back, `a332754d0da35501`, keeps both too, and so
+ * does patch 9.3 as it went live, `01545754b36f7e91` (Korath's habits): an
+ * attack started on it and landed after patch 9.4 or beta 10 went live. Beta 10
+ * before main's 9.3 was merged back, `0ef5e733bb9791ac`, keeps both too, and so
+ * does beta 10 before main's 9.4 was merged back, `1fcca3d9e14dafab`. Patch 9.4
+ * as it went live, `d84f0083e522b278` (whole zombie health), keeps both too: an
+ * attack started on it and landed after beta 10 went live. Beta 10 after
+ * main's 9.4 was merged back, `ec7a25ee8ac7348a`, keeps both too: an attack
+ * started on it and landed after a caged champion's power cap was lifted.
+ * So does beta 10 with the cap lifted, `ab679a9211344ade`: an attack started
+ * on it and landed after the champion pentagon (1 Dec 2026) went in. Patch
+ * 9.4's and 9.5's, `d84f0083e522b278`, keep both on main too, and so does
+ * patch 9.6 as it went live, `8021e5803bbdf2e4` (powerless Korath): an attack
+ * started on it and landed after beta 10 went live. So does beta 10 with the
+ * champion pentagon, `82b85d011f8e0b63`: an attack started on it and landed
+ * after main's 9.6 was merged back, or after the longer flyer reach (1 Dec
+ * 2026) and the engine's end counts (2 Dec 2026) went in. And so does beta 10
+ * after main's 9.6 was merged back, `3f7ffb103a0aa6d9`: an attack started on
+ * it and landed after the longer flyer reach and the engine's end counts went
+ * in.
  */
 const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
   "92ea2dbbfe06531c",
   "723a6cab98c42278",
   "15bf255b01aafabc",
   "90eed38ba0369a60",
+  "a332754d0da35501",
   "01545754b36f7e91",
+  "0ef5e733bb9791ac",
+  "1fcca3d9e14dafab",
   "d84f0083e522b278",
+  "ec7a25ee8ac7348a",
+  "ab679a9211344ade",
+  "8021e5803bbdf2e4",
+  "82b85d011f8e0b63",
+  "3f7ffb103a0aa6d9",
 ];
 
 /**
  * The older rules versions that already raise a Rezghul's zombie on a whole
  * full health (patch 9.4, owner's option 1, 30 Nov 2026;
- * `BattleOptions.wholeZombieHealth`): 9.4's and 9.5's own,
- * `d84f0083e522b278`, so an attack started on them and landed after patch
- * 9.6's powerless Korath moved the version keeps it. Every older version
- * raises on the fraction.
+ * `BattleOptions.wholeZombieHealth`): patch 9.4's as it went live,
+ * `d84f0083e522b278`, so an attack started on it and landed after beta 10
+ * went live keeps it, and so does beta 10's after main's 9.4 was merged back,
+ * `ec7a25ee8ac7348a`, which a caged champion's lifted power cap replaced,
+ * and beta 10's with the cap lifted, `ab679a9211344ade`, which the champion
+ * pentagon (1 Dec 2026) replaced. Patch 9.6's as it went live,
+ * `8021e5803bbdf2e4`, keeps it too (an attack started on it and landed after
+ * beta 10 went live), and so does beta 10's with the champion pentagon,
+ * `82b85d011f8e0b63`, which main's 9.6 merged back (and, on its own branch,
+ * the longer flyer reach and the engine's end counts) replaced, and beta 10's
+ * after main's 9.6 was merged back, `3f7ffb103a0aa6d9`, which the longer
+ * flyer reach (1 Dec 2026) and the engine's end counts (2 Dec 2026) replaced.
+ * Every older version raises on the fraction, beta 10's before main's 9.4 was
+ * merged back (`1fcca3d9e14dafab`) too. When a later change moves the version
+ * again, list the one it replaces here (and in
+ * {@link WHOLE_HEALTH_RULES_SINCE_8_7}).
  */
-const WHOLE_ZOMBIE_HEALTH_RULES_SINCE_9_4: readonly string[] = ["d84f0083e522b278"];
+const WHOLE_ZOMBIE_HEALTH_RULES_SINCE_9_4: readonly string[] = [
+  "d84f0083e522b278",
+  "ec7a25ee8ac7348a",
+  "ab679a9211344ade",
+  "8021e5803bbdf2e4",
+  "82b85d011f8e0b63",
+  "3f7ffb103a0aa6d9",
+];
 
 /**
- * The older rules versions that already fight Korath with no powers (patch
- * 9.6, owner, 1 Dec 2026; `BattleOptions.powerlessKorath`). None yet: patch
- * 9.6 brought it, so every older version fights him with the powers his power
- * level gives. When a later change moves the version again, list 9.6's here
- * (and in {@link WHOLE_HEALTH_RULES_SINCE_8_7} and
- * {@link WHOLE_ZOMBIE_HEALTH_RULES_SINCE_9_4}), so an attack started on 9.6
- * and landed after keeps it.
+ * The rules versions that fight Korath with no powers: patch 9.6's own,
+ * `8021e5803bbdf2e4` (owner, 1 Dec 2026: "remove all abilities for korath in
+ * BETA 9"; `BattleOptions.powerlessKorath`), and no other. Beta 10 gives his
+ * powers back, unlocked with event gems, so its own rules fight him with the
+ * powers his power level gives, as every version before 9.6 did; only an
+ * attack started on 9.6 and landed after beta 10 went live replays him
+ * powerless, as it was fought. Unlike the lists above, this one does not
+ * grow when a later change moves the version: beta 10's own rules never
+ * take his powers away.
  */
-const POWERLESS_KORATH_RULES_SINCE_9_6: readonly string[] = [];
+const POWERLESS_KORATH_RULES_9_6: readonly string[] = ["8021e5803bbdf2e4"];
 
 /**
  * The older rules versions that already fight Krallen by patch 8.6's rules
@@ -166,7 +211,7 @@ export const battleReplayInput = ({
   const modelessKrallen = rulesNow || stampIn(KRALLEN_RULES_SINCE_8_6);
   const wholeHealth = rulesNow || stampIn(WHOLE_HEALTH_RULES_SINCE_8_7);
   const wholeZombieHealth = rulesNow || stampIn(WHOLE_ZOMBIE_HEALTH_RULES_SINCE_9_4);
-  const powerlessKorath = rulesNow || stampIn(POWERLESS_KORATH_RULES_SINCE_9_6);
+  const powerlessKorath = stampIn(POWERLESS_KORATH_RULES_9_6);
   const fighter: LootAttacker = {
     academy,
     champion: attacker.champion ?? null,
@@ -221,9 +266,9 @@ export const battleReplayInput = ({
     // attack started under these rules; one started under older rules raises
     // it on the fraction, as it was fought.
     wholeZombieHealth,
-    // Korath fights with no powers (patch 9.6) only in an attack started under
-    // these rules; one started under older rules keeps the powers its power
-    // level gave, as it was fought.
+    // Korath fights with no powers only in an attack started under patch
+    // 9.6's rules, as it was fought; beta 10's own rules and every older
+    // version fight him with the powers his power level gives.
     powerlessKorath,
   };
 };

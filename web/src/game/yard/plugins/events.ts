@@ -1,3 +1,14 @@
+import { canTakeCrystal, crystalsHeld } from "@/game/events/crystals";
+import { showCrystalEarned } from "@/ui/monsters/CrystalAbilities";
+import { pickClearPrizeIn } from "@/api/eventClears";
+import {
+  cannonOffer,
+  onClearPickRequest,
+  setClears,
+  takeClearPickRequest,
+  waitingClears,
+} from "@/game/events/clearPicks";
+import { openClearPick } from "@/ui/events/ClearPrizePopup";
 import { quietLogin } from "@/game/quietLogin";
 import {
   eventsActions,
@@ -18,7 +29,8 @@ import {
   type ServerClock,
 } from "@/game/events/eventsModel";
 import { setEventsFeed } from "@/game/events/eventsFeed";
-import { onPumpkins, PUMPKIN_HUNT_KIND, withPumpkinCount } from "@/game/events/pumpkinHunt";
+import { onWaveFeed, snoozeWaveMark, waveMarkDue } from "@/game/waves/waveFeed";
+import { onHuntCount, withHuntCount } from "@/game/events/pumpkinHunt";
 import { currentSeason, seasonFor, setSeason } from "@/game/season";
 import {
   announcedWeekend,
@@ -44,8 +56,11 @@ import {
 import { openWeekendPopup } from "@/ui/events/weekendUi";
 import { modalLayer, openWhatsNew } from "@/ui/events/WhatsNewDialog";
 import "@/ui/events/pumpkinHuntHint";
+import "@/ui/events/presentHuntHint";
+import "@/ui/waves/waveEventCard";
 import { dockButton } from "@/ui/yard/YardDock";
 import { YARD_PLUGINS, type YardMounts, type YardPlugin } from "../yardPlugins";
+import { ReadBackoff } from "@/game/readBackoff";
 
 /**
  * Own-yard plugin for events (server `game-data/events/events.ts`): the
@@ -53,7 +68,11 @@ import { YARD_PLUGINS, type YardMounts, type YardPlugin } from "../yardPlugins";
  * page, and the "What's new" cards' one pop-up after an update.
  *
  * - **Button.** Shown only while an event is on or coming up. The badge
- *   counts today's calendar treat and any ladder tier reached.
+ *   counts today's calendar treat and any ladder tier reached. A wave event
+ *   adds a crossed-swords mark on the other corner while a wave can be
+ *   started (`game/waves/waveFeed.ts`); opening the page rests it until the
+ *   next day, and a page opened for a wave starts at the top, where the
+ *   invasion's card is (neon, 27 Nov 2026).
  * - **Clock.** Countdowns run on the server's clock (`serverClock`); the list
  *   is read again when an event starts or ends, or the next day's treat
  *   opens, and whenever the page opens.
@@ -69,6 +88,12 @@ import { YARD_PLUGINS, type YardMounts, type YardPlugin } from "../yardPlugins";
  *   a banner on the yard): its card while it runs, else the next one under
  *   Coming up. The button shows while one runs or is announced, so its card
  *   can always be reached. The weekend plugin keeps its pop-up and refresh.
+ *
+ * - **Event clear prizes** (owner, 30 Nov 2026, `game/events/clearPicks.ts`):
+ *   a battle event clear's prize waits for the player's pick, the Spurtz
+ *   Cannon's next tier or a crystal. It counts on the badge, keeps the button
+ *   shown, sits in a strip on top of the page, and its pick pop-up opens each
+ *   time the page opens, and once a battle that cleared a run asks for it.
  *
  * Main yard only: the claims refuse on an outpost.
  */
@@ -110,15 +135,23 @@ export class EventsDoor {
   private claiming: string | null = null;
   private refusal: { key: string; message: string } | null = null;
   private loading: Promise<void> | null = null;
+  /** Holds back the stale re-read after one that failed or did not help (`readBackoff.ts`). */
+  private readonly backoff = new ReadBackoff();
   private timer: number | null = null;
   private destroyed = false;
   private whatsNewChecked = false;
   /** The page was just opened: scroll it to the first Claim once the list shows. */
   private scrollToClaim = false;
-  /** Stops following the pumpkin hunt's count (`game/events/pumpkinHunt.ts`). */
-  private readonly unwatchPumpkins: () => void;
+  /** The page was opened for a wave (the swords mark): scroll it to the invasion's card once the list shows. */
+  private scrollToWave = false;
+  /** Stops following the yard hunts' counts: pumpkins, turkeys, presents (`game/events/pumpkinHunt.ts`). */
+  private readonly unwatchHunts: () => void;
   /** Stops following the weekend event. */
   private readonly unwatchWeekend: () => void;
+  /** Stops following the wave event (its card and the swords mark). */
+  private readonly unwatchWaves: () => void;
+  /** The swords mark: a wave can be started. */
+  private readonly waveMark: HTMLElement;
   /** The weekend runs the page last drew, so a start or end at midnight redraws it. */
   private weekendDrawn = "";
   /** The weekend pop-up opened from its card, one at a time. */
@@ -129,6 +162,10 @@ export class EventsDoor {
   private checkinError: string | null = null;
   /** Checks in for today's weekend Glimmers (`api/weekend.ts`). */
   private readonly checkIn: () => Promise<string | null>;
+  /** The clear pick pop-up, one at a time. */
+  private clearPopup: { close(): void } | null = null;
+  /** Stops following the battles' pick requests. */
+  private readonly unwatchClearRequests: () => void;
 
   constructor(
     mounts: YardMounts,
@@ -145,19 +182,27 @@ export class EventsDoor {
     this.button.classList.add("events-door");
     this.button.hidden = true;
     this.button.setAttribute("aria-expanded", "false");
-    // A pumpkin picked: the ladder and the badge move at once, not at the next read.
-    this.unwatchPumpkins = onPumpkins((count) => {
+    // A find picked in any yard hunt (a pumpkin, a turkey, a present): its
+    // ladder and the badge move at once, not at the next read (B10-12).
+    this.unwatchHunts = onHuntCount((count, kind) => {
       if (!this.events) return;
       const before = this.events;
-      this.events = withPumpkinCount(this.events, count);
+      this.events = withHuntCount(this.events, kind, count);
       this.refresh();
-      this.noteTierReady(before, this.events);
+      this.noteTierReady(before, this.events, kind);
     });
     this.unwatchWeekend = onWeekendChange(() => this.refresh());
     this.badge = document.createElement("span");
     this.badge.className = "yard-dock__badge events-badge";
     this.badge.hidden = true;
-    disc.append(this.badge);
+    this.waveMark = document.createElement("span");
+    this.waveMark.className = "events-door__wave";
+    this.waveMark.hidden = true;
+    this.waveMark.append(gameIcon("swords", { size: 16, decorative: true }));
+    disc.append(this.badge, this.waveMark);
+    this.unwatchWaves = onWaveFeed(() => this.refresh());
+    // A battle that cleared a run: read the list again, which then opens the pick.
+    this.unwatchClearRequests = onClearPickRequest(() => void this.load());
     mounts.dock.element.append(element);
     this.timer = window.setInterval(() => this.tick(), TICK_MS);
   }
@@ -177,6 +222,7 @@ export class EventsDoor {
       this.events = body.events;
       setEventsFeed(body.events, this.clock);
       this.welcome = body.mr2Welcome ?? null;
+      setClears(body.clears);
       this.welcomeAhead = this.welcome !== null && body.now < this.welcome.startsAt;
       // An event that started since the yard loaded dresses it now. The yard's
       // own load already chose among overlapping events (a forced one first),
@@ -186,12 +232,57 @@ export class EventsDoor {
       if (!activeKinds.includes(currentSeason())) setSeason(seasonFor(activeKinds));
       this.loadFailed = null;
       serverSeen = body.whatsNewSeen;
+      if (this.stale(this.now)) this.backoff.missed();
+      else this.backoff.helped();
     } catch {
       if (this.destroyed) return;
       this.loadFailed = "Could not load the events. Check your connection and try again.";
+      this.backoff.missed();
     }
     this.refresh();
     this.checkWhatsNew(serverSeen);
+    // A battle just cleared a run: its pick, now the list has it.
+    if (takeClearPickRequest()) this.openClearPick();
+  }
+
+  /**
+   * The oldest waiting clear's pick pop-up (`ui/events/ClearPrizePopup.ts`),
+   * if one waits and none is open. Its Next prize opens the next one.
+   */
+  openClearPick(): void {
+    if (this.clearPopup || this.destroyed) return;
+    const waiting = waitingClears();
+    const clear = waiting[0];
+    if (!clear) return;
+    const store = this.mounts.store;
+    this.clearPopup = openClearPick({
+      container: this.mounts.overlay.modal,
+      clear,
+      waiting: waiting.length,
+      offer: cannonOffer(store.save.rewards, store.yard.buildings),
+      crystals: crystalsHeld(store.save.rewards),
+      canSpend: canTakeCrystal(store.save),
+      onPick: async (prize, target) => {
+        const result = await pickClearPrizeIn(store, clear.run, prize, target);
+        // Two tabs, or a yard that changed under the page: read the list again.
+        if (!result.ok) {
+          if (result.refusal.reason === "noClear") void this.load();
+          return { ok: false, message: result.refusal.message };
+        }
+        setClears(result.report.clears);
+        this.refresh();
+        return { ok: true, report: result.report };
+      },
+      onBuild: (type) => {
+        this.panel?.close();
+        this.mounts.scene.openBuildMenu(type);
+      },
+      onSpend: () => this.openAbilities(),
+      onNext: () => this.openClearPick(),
+      onClose: () => {
+        this.clearPopup = null;
+      },
+    });
   }
 
   /** The "What's new" pop-up, once per visit at most. */
@@ -227,18 +318,33 @@ export class EventsDoor {
         this.mounts.scene.openMap();
       },
       onOpenWeekend: (run) => this.openWeekend(run),
+      crystals: () => crystalsHeld(this.mounts.store.save.rewards),
+      onSpendCrystals: () => this.openAbilities(),
+      canSpendCrystals: () => canTakeCrystal(this.mounts.store.save),
+      onOpenClearPick: () => this.openClearPick(),
       onCheckInWeekend: () => void this.checkInWeekend(),
       onClose: () => {
         this.panel = null;
         this.refusal = null;
         this.scrollToClaim = false;
+        this.scrollToWave = false;
         this.button.setAttribute("aria-expanded", "false");
       },
     }).mount(this.mounts.overlay.content);
     this.button.setAttribute("aria-expanded", "true");
-    this.scrollToClaim = atClaim || window.matchMedia?.(COMPUTER_QUERY).matches !== true;
-    this.render();
-    void this.load();
+    // Opened for a wave (the swords mark): the page opens on the invasion's card.
+    const forWave = !atClaim && waveMarkDue(this.now);
+    if (forWave) snoozeWaveMark(this.now);
+    this.scrollToWave = forWave;
+    // A clear's prize waiting: the page stays at the top, where its strip is.
+    const pickWaits = waitingClears().length > 0;
+    this.scrollToClaim = atClaim || (!forWave && !pickWaits && window.matchMedia?.(COMPUTER_QUERY).matches !== true);
+    // refresh, not only render: the swords mark goes once the page is open.
+    this.refresh();
+    // A clear's prize waiting: its pick, each time the page opens (owner, 30 Nov 2026).
+    void this.load().then(() => {
+      if (this.panel) this.openClearPick();
+    });
   }
 
   /** The Events page open (opened if shut), scrolled to the first Claim. */
@@ -251,16 +357,16 @@ export class EventsDoor {
     this.toggle(true);
   }
 
-  /** A pumpkin that reached a ladder tier: a notice with the tier's rewards and a Claim button. */
-  private noteTierReady(before: readonly EventView[], after: readonly EventView[]): void {
+  /** A find of the `kind` hunt that reached a ladder tier: a notice with the tier's rewards and a Claim button. */
+  private noteTierReady(before: readonly EventView[], after: readonly EventView[], kind: string): void {
     for (const event of after) {
-      if (event.kind !== PUMPKIN_HUNT_KIND || !event.ladder) continue;
+      if (event.kind !== kind || !event.ladder) continue;
       const old = before.find((other) => other.id === event.id)?.ladder;
       const was = new Set(old ? claimableTiers(old) : []);
       const fresh = claimableTiers(event.ladder).filter((index) => !was.has(index));
       const tier = fresh.length > 0 ? event.ladder.tiers[fresh[fresh.length - 1]!] : undefined;
       if (!tier) continue;
-      this.mounts.notices.show(READY_NOTICE, readyLine(tier.need, tier.rewards), {
+      this.mounts.notices.show(READY_NOTICE, readyLine(tier.need, tier.rewards, kind), {
         level: "info",
         timeoutMs: 10_000,
         actionLabel: "Claim",
@@ -336,6 +442,7 @@ export class EventsDoor {
         refusal: this.refusal,
         mr2Welcome: this.welcome,
         weekend: this.weekend(this.now),
+        clearsWaiting: waitingClears().length,
       };
     }
     if (this.loadFailed) return { kind: "error", message: this.loadFailed };
@@ -346,6 +453,11 @@ export class EventsDoor {
     this.weekendDrawn = this.weekendKey(this.now);
     const view = this.view();
     this.panel?.render(view);
+    if (this.scrollToWave && view.kind === "list") {
+      this.scrollToWave = false;
+      // Brukkarg War's waves start from its yard card.
+      if (!this.panel?.showCard("wave")) this.panel?.showCard("yards");
+    }
     if (this.scrollToClaim && view.kind === "list") {
       this.scrollToClaim = false;
       this.panel?.showFirstClaim();
@@ -356,14 +468,21 @@ export class EventsDoor {
     const events = this.events ?? [];
     const now = this.now;
     const weekendOut = runningWeekend(now) !== null || announcedWeekend(now) !== null;
-    this.button.hidden = events.length === 0 && this.welcome === null && !weekendOut;
-    // A weekend check-in waiting counts as one more thing to claim.
-    const count = claimableCount(events) + (checkinWaiting(now) ? 1 : 0);
+    const picks = waitingClears().length;
+    this.button.hidden = events.length === 0 && this.welcome === null && !weekendOut && picks === 0;
+    // A weekend check-in waiting counts as one more thing to claim; so does each clear's prize to pick.
+    const count = claimableCount(events) + (checkinWaiting(now) ? 1 : 0) + picks;
     this.badge.hidden = count === 0;
     this.badge.textContent = count > 99 ? "99+" : String(count);
-    const words = count === 1 ? "1 reward to claim" : `${count} rewards to claim`;
-    this.button.setAttribute("aria-label", count > 0 ? `Events. ${words}` : "Events");
-    this.button.title = count > 0 ? `Events: ${words}` : "Events: what is on and coming up";
+    const wave = waveMarkDue(now);
+    this.waveMark.hidden = !wave;
+    const parts = [
+      ...(count > 0 ? [count === 1 ? "1 reward to claim" : `${count} rewards to claim`] : []),
+      ...(wave ? ["a wave is ready"] : []),
+    ];
+    const words = parts.join(", ");
+    this.button.setAttribute("aria-label", words ? `Events. ${words}` : "Events");
+    this.button.title = words ? `Events: ${words}` : "Events: what is on and coming up";
     this.render();
   }
 
@@ -378,16 +497,24 @@ export class EventsDoor {
       return;
     }
     if (!this.events) return;
-    const stale =
-      (this.welcome !== null && (now >= this.welcome.endsAt || (this.welcomeAhead && now >= this.welcome.startsAt))) ||
-      this.events.some(
-        (event) => isOver(event, now) || (event.calendar?.nextAt != null && now >= event.calendar.nextAt),
-      );
-    if (stale) {
-      void this.load();
+    // After a read that failed or came back still stale, the next waits
+    // longer (`readBackoff.ts`): a tab that cannot reach the server does not
+    // ask every second.
+    if (this.stale(now)) {
+      if (this.backoff.ready()) void this.load();
       return;
     }
     this.panel?.tick(now);
+  }
+
+  /** Whether the list has gone stale: an event or the welcome over or begun, or a calendar day turned. */
+  private stale(now: number): boolean {
+    const events = this.events;
+    if (!events) return false;
+    return (
+      (this.welcome !== null && (now >= this.welcome.endsAt || (this.welcomeAhead && now >= this.welcome.startsAt))) ||
+      events.some((event) => isOver(event, now) || (event.calendar?.nextAt != null && now >= event.calendar.nextAt))
+    );
   }
 
   private async claimCalendar(event: EventView): Promise<void> {
@@ -415,6 +542,12 @@ export class EventsDoor {
     await this.load();
   }
 
+  /** The Champion tab's Abilities view, where crystals are spent. */
+  private openAbilities(): void {
+    this.panel?.close();
+    this.mounts.scene.openMonsters("champion", { view: "abilities" });
+  }
+
   private async claimTier(event: EventView, tier: number): Promise<void> {
     if (this.claiming !== null) return;
     const key = tierKey(event.id, tier);
@@ -425,6 +558,23 @@ export class EventsDoor {
     if (this.destroyed) return;
     this.claiming = null;
     if (result.ok) {
+      // A crystal or a Korath power lands in the yard's prizes, which the
+      // page keeps itself (no yard answer carries them).
+      if (result.report.rewards) this.mounts.store.mergeWrite({ rewards: result.report.rewards });
+      // A clear's crystal: the proper pop-up, with Spend now (owner, 27 Nov 2026).
+      const crystal = result.report.granted.find((one) => one.kind === "crystal");
+      if (crystal && crystal.kind === "crystal") {
+        showCrystalEarned(
+          this.mounts.overlay.content,
+          crystal.held,
+          () => this.openAbilities(),
+          1,
+          canTakeCrystal(this.mounts.store.save),
+        );
+        this.render();
+        await this.load();
+        return;
+      }
       // Champions' news stays; resources and Glimmers float on the bar, and
       // the tier flips to claimed (owner, 13 Nov 2026).
       const rewards = offBarRewards(event.ladder?.tiers[tier]?.rewards ?? []);
@@ -447,8 +597,11 @@ export class EventsDoor {
 
   destroy(): void {
     this.destroyed = true;
-    this.unwatchPumpkins();
+    this.unwatchHunts();
     this.unwatchWeekend();
+    this.unwatchWaves();
+    this.unwatchClearRequests();
+    this.clearPopup?.close();
     if (this.timer !== null) window.clearInterval(this.timer);
     this.panel?.close();
     this.button.remove();

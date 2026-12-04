@@ -1,6 +1,6 @@
 {
   "name": "caged-korath",
-  "description": "The sandbox yard's Champion Cage holding a level 6 Korath at power level 3: he fireballs the Teratorns, burns what he hits and quakes the ground monsters (issue #222). Under patch 9.6's rules he has no powers whatever his power level; with powerlessKorath off he fights as before, digest d2e32fb103b3d28f.",
+  "description": "The sandbox yard's Champion Cage holding a level 6 Korath at power level 3: he fireballs the Teratorns, burns what he hits and quakes the ground monsters (issue #222).",
   "yard": "sandbox",
   "kind": "main",
   "levels": {
@@ -57,106 +57,106 @@
   },
   "expected": {
     "ticks": 14400,
-    "damage": 5.000246398475625,
+    "damage": 1.8122086641105994,
     "destroyed": null,
     "attackloot": {
-      "r1": 6002,
-      "r2": 6632,
-      "r3": 7744,
-      "r4": 6484
+      "r1": 925,
+      "r2": 1110,
+      "r3": 777,
+      "r4": 999
     },
     "defenderLoss": {
-      "r1": 6692,
-      "r2": 7392,
-      "r3": 8624,
-      "r4": 7224
+      "r1": 1050,
+      "r2": 1260,
+      "r3": 882,
+      "r4": 1134
     },
     "firedTraps": 0,
-    "destroyedBuildings": 8,
+    "destroyedBuildings": 2,
     "creepsFlung": 112,
     "creepsKilled": 112,
     "championHp": null,
-    "damagedBuildings": 9,
-    "rngDraws": 4708,
+    "damagedBuildings": 5,
+    "rngDraws": 4595,
     "checkpoints": [
       {
         "tick": 800,
-        "digest": "9724c52d3e7db6e7"
+        "digest": "4717668fe2a15229"
       },
       {
         "tick": 1600,
-        "digest": "2aa1266df1a53227"
+        "digest": "0e7cd1d3dcf52ae5"
       },
       {
         "tick": 2400,
-        "digest": "f1492f32711f627c"
+        "digest": "580746d04f3602e2"
       },
       {
         "tick": 3200,
-        "digest": "781a19be371c6dc4"
+        "digest": "83f2f80e9fe6a3ac"
       },
       {
         "tick": 4000,
-        "digest": "4bd8b3467b4a0a48"
+        "digest": "2a44806c3d8dd4f2"
       },
       {
         "tick": 4800,
-        "digest": "967c88a6b1582528"
+        "digest": "56642321dfabc1ef"
       },
       {
         "tick": 5600,
-        "digest": "78d4803835e0770e"
+        "digest": "56ed848aa2b868e0"
       },
       {
         "tick": 6400,
-        "digest": "dac2a1a6a55834a8"
+        "digest": "ed41807e988c7fdc"
       },
       {
         "tick": 7200,
-        "digest": "681b210b9e38f759"
+        "digest": "f41308e3c0e39889"
       },
       {
         "tick": 8000,
-        "digest": "67fb19ed96cbc157"
+        "digest": "3e27dddc6eab8ae2"
       },
       {
         "tick": 8800,
-        "digest": "7c80644b5eb08475"
+        "digest": "9e6eb4568c597374"
       },
       {
         "tick": 9600,
-        "digest": "5985777433e40e1e"
+        "digest": "25083ed1518b5a5f"
       },
       {
         "tick": 10400,
-        "digest": "bd4f166a40707b54"
+        "digest": "f676be1bf3aad2a1"
       },
       {
         "tick": 11200,
-        "digest": "4ccaa81f7ab82941"
+        "digest": "f0790fba79c5c6d0"
       },
       {
         "tick": 12000,
-        "digest": "2c4cf2a54452b42f"
+        "digest": "4e47a7d4dcc6a77a"
       },
       {
         "tick": 12800,
-        "digest": "d6b4b46375b36e0d"
+        "digest": "0f8ff06e8b7a8e8c"
       },
       {
         "tick": 13600,
-        "digest": "155dd8ec149e0496"
+        "digest": "9530fc69773aaa37"
       },
       {
         "tick": 14400,
-        "digest": "185eee0283c16cec"
+        "digest": "d5856f93797d4179"
       }
     ],
-    "digest": "185eee0283c16cec",
+    "digest": "d5856f93797d4179",
     "bunkerLosses": {},
     "bunkerGarrisons": {},
     "defenderChampionsHp": [
-      155970
+      170410
     ]
   }
 }

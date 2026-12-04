@@ -145,6 +145,29 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       return layer ? previewTransferMode(layer, state) : null;
     };
   });
+  // The wild monster alert at its busiest (beta 10): Threat 14, 4 sides, a champion.
+  // Frostmaw's frost raid (beta 10): `__raidAlert(0, 0, "mystery" | "open")` and `__frostReveal()`.
+  void import("@/ui/raid/raidAlertPreview").then(({ previewFrostReveal, previewRaidAlert }) => {
+    (globalThis as Record<string, unknown>)["__raidAlert"] = (
+      champion?: number,
+      level?: number,
+      frost?: "mystery" | "open",
+    ) => {
+      const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+      return modal ? previewRaidAlert(modal, champion, level, frost) : null;
+    };
+    (globalThis as Record<string, unknown>)["__frostReveal"] = () => {
+      const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+      return modal ? previewFrostReveal(modal) : null;
+    };
+  });
+  // A battle event clear's pick pop-up at its busiest (beta 10): `__clearPick("pick" | "crystal")`.
+  void import("@/ui/events/clearPrizePreview").then(({ previewClearPick }) => {
+    (globalThis as Record<string, unknown>)["__clearPick"] = (state?: "pick" | "crystal") => {
+      const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+      return modal ? previewClearPick(modal, state) : null;
+    };
+  });
   // "Graphics stopped" (patch 9.3) as it shows when the graphics are lost; Reload does nothing here.
   void import("@/ui/GraphicsStoppedNotice").then(({ previewGraphicsStopped }) => {
     (globalThis as Record<string, unknown>)["__graphicsStopped"] = () => {
@@ -157,6 +180,13 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
     (globalThis as Record<string, unknown>)["__yardCardPreview"] = (kind?: Parameters<typeof previewYardCard>[1]) => {
       const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
       return modal ? previewYardCard(modal, kind) : null;
+    };
+  });
+  // The map's base window at its busiest (owner, 1 Dec 2026): `__baseWindowPreview("camp" | "destroyed" | "player")`.
+  void import("@/ui/maproom/baseWindowPreview").then(({ previewBaseWindow }) => {
+    (globalThis as Record<string, unknown>)["__baseWindowPreview"] = (state?: Parameters<typeof previewBaseWindow>[1]) => {
+      const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+      return modal ? previewBaseWindow(modal, state) : null;
     };
   });
   // The attack screen's dock (owner, 18 Nov 2026): the real attack scene on the own yard.

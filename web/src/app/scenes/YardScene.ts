@@ -1,3 +1,4 @@
+import { mailRoleForSession } from "@/api/mail";
 import type { DecorKind } from "@/game/yard/decorShop";
 import { getSession, logout } from "@/api/auth";
 import { setCurrentAllianceBonuses } from "@/game/alliance/allianceBonuses";
@@ -96,6 +97,7 @@ import {
   plannerEntryTooltip,
 } from "@/game/yard/planner/access";
 import { BuildCategory, buildOffer, buildsAtOnce, categoryOf } from "@/game/yard/buildCatalogue";
+import { spurtzAllowed } from "@/game/yard/spurtzReward";
 import { topUpPrice } from "@/game/yard/resourcePacks";
 import { WALL_TYPES } from "@/game/yard/buildingCosts";
 import { lineBudgetOf, readLineModePreference, writeLineModePreference } from "@/game/yard/wallLine";
@@ -851,6 +853,7 @@ export class YardScene implements Scene {
       this.defences.button.element.after(this.alliance.button);
       // Reports (owner, 12 Nov 2026): last in the More fan, shown only to moderators (the server says who).
       this.reports = new ReportsDoor({
+        role: mailRoleForSession(),
         container: context.overlay.modal,
         onOpen: () => {
           this.mail?.close();
@@ -1253,10 +1256,13 @@ export class YardScene implements Scene {
       this.tellPresence();
       // What the screen the player came from asked for, on the own yard only.
       if (store) this.applyIntent(consumeYardIntent());
-      // Dev only: `?baiterView=invite` opens the Baiter window on a friend tab, for pictures and checks.
+      // Dev only: `?baiterView=invite` opens the Baiter window on a friend tab, for pictures and checks
+      // (`?arena=1&baiterView=arena`: on the local test game's Champion Arena).
       if (import.meta.env.DEV && store?.kind === "main") {
         const view = new URLSearchParams(window.location.search).get("baiterView");
-        if (view === "army" || view === "invite" || view === "invitedMe" || view === "results") this.openBaiterView(view);
+        if (view === "army" || view === "invite" || view === "invitedMe" || view === "results" || view === "arena") {
+          this.openBaiterView(view);
+        }
       }
       if (store?.kind === "outpost") this.arriveAtOutpost(store, context);
       // A friend's help landing while the player is here refreshes the yard (#374).
@@ -1967,7 +1973,10 @@ export class YardScene implements Scene {
         guideBus.emit("buildMenu", { open: false });
       },
     }).mount(context.overlay.content);
-    const category = type === undefined ? null : categoryOf(type, binding.store.kind);
+    // A Spurtz Cannon won from an event clear is on no tab's list: the
+    // Defensive tab adds it (`buildCatalogue.ts`), so that is where it opens.
+    const won = type !== undefined && binding.store.kind === "main" && spurtzAllowed(type, binding.store.save.rewards) > 0;
+    const category = type === undefined ? null : (categoryOf(type, binding.store.kind) ?? (won ? BuildCategory.DEFENSIVE : null));
     if (category) {
       this.buildMenu.open(category);
       this.buildMenu.pick(type!);
@@ -2881,7 +2890,7 @@ export class YardScene implements Scene {
       },
       onExit: () => this.closePlanner(),
       // The yard picture's caption (owner, 2026-11-11): who, and how far along.
-      snapshotCaption: () => ({ name: getSession()?.username ?? null, level: this.store?.playerLevel ?? null }),
+      snapshotCaption: () => ({ name: getSession()?.username ?? null, level: this.store?.yardLevel ?? null }),
       // Compare (#9): the main yard's layouts beside the plan.
       ...(this.store && this.store.kind === "main"
         ? {

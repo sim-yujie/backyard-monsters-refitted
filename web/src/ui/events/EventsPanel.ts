@@ -1,3 +1,7 @@
+import { classicLook } from "@/game/classicLook";
+import { CRYSTAL_ICON } from "@/game/events/crystals";
+import { crystalArt } from "@/ui/events/crystalArt";
+import { PRESENT_HUNT_KIND, PUMPKIN_HUNT_KIND, TURKEY_HUNT_KIND } from "@/game/events/pumpkinHunt";
 import type { EventReward, EventView, LadderView, Mr2WelcomeStatus } from "@/api/events";
 import {
   calendarDays,
@@ -5,6 +9,7 @@ import {
   countdownText,
   krallenPenaltyText,
   krallenPrizeText,
+  leadsPage,
   rewardText,
   shortAmount,
   shortDate,
@@ -76,6 +81,8 @@ export type EventsPanelView =
       readonly mr2Welcome?: Mr2WelcomeStatus | null;
       /** The weekend event (`game/weekend.ts`): its card while it runs, else the next one under "Coming up". */
       readonly weekend?: EventsWeekend | null;
+      /** Battle event clears whose prize waits for the pick (`game/events/clearPicks.ts`): the strip on top. */
+      readonly clearsWaiting?: number;
     };
 
 /**
@@ -104,6 +111,20 @@ export interface EventsPanelOptions {
   onOpenWeekend?(run: WeekendRun): void;
   /** The weekend card's Check in. */
   onCheckInWeekend?(): void;
+  /**
+   * Monster Madness crystals the player holds (`game/events/crystals.ts`),
+   * and Spend: the card shows a line with both when given.
+   */
+  crystals?(): number;
+  onSpendCrystals?(): void;
+  /**
+   * Whether an owned champion can take a crystal now (`canTakeCrystal`);
+   * without one the line says the crystals are saved, with an Abilities
+   * button in place of Spend (owner, 29 Nov 2026). Spend when not given.
+   */
+  canSpendCrystals?(): boolean;
+  /** The "prize waiting" strip's Pick: the clear's pick pop-up (`ClearPrizePopup.ts`). */
+  onOpenClearPick?(): void;
 }
 
 /** A decoration's name, as the yard names it. */
@@ -151,20 +172,36 @@ export const claimedLine = (title: string, rewards: readonly EventReward[]): HTM
 };
 
 /**
- * The notice when a picked pumpkin reaches a ladder tier (bug report #10:
- * a player picked pumpkins and never found the claim): the pumpkin count as
- * the panel's pumpkin and a figure, "[pumpkin] 10", then the tier's rewards
+ * Each yard hunt's find as its Claim notice names and shows it: the pumpkin
+ * line icon, and the present the Christmas card's track and Claim already
+ * show (`events.css`). The turkey hunt has no small picture: its count alone.
+ */
+const HUNT_FINDS: Readonly<Record<string, { readonly plural: string; readonly picture: () => Element | null }>> = {
+  [PUMPKIN_HUNT_KIND]: { plural: "pumpkins", picture: () => eventsArt("pumpkin", 18) },
+  [TURKEY_HUNT_KIND]: { plural: "turkeys", picture: () => null },
+  [PRESENT_HUNT_KIND]: { plural: "presents", picture: () => el("span", "events-ready__present") },
+};
+
+/**
+ * The notice when a find picked in a yard hunt reaches a ladder tier (bug
+ * report #10: a player picked pumpkins and never found the claim): the count
+ * as the hunt's picture and a figure, "[pumpkin] 10", then the tier's rewards
  * waiting; the full words on hover and for a screen reader. The notice's own
  * button opens the Events page.
+ *
+ * @param kind - The hunt's event kind; the pumpkin hunt's when not given.
  */
-export const readyLine = (need: number, rewards: readonly EventReward[]): HTMLElement => {
-  const words = `${formatAmount(need)} pumpkins: ${rewardsText(rewards)} to claim in Events`;
+export const readyLine = (need: number, rewards: readonly EventReward[], kind: string = PUMPKIN_HUNT_KIND): HTMLElement => {
+  const find = HUNT_FINDS[kind] ?? HUNT_FINDS[PUMPKIN_HUNT_KIND]!;
+  const words = `${formatAmount(need)} ${find.plural}: ${rewardsText(rewards)} to claim in Events`;
   const line = el("span", "events-claimed events-ready");
   line.setAttribute("role", "img");
   line.setAttribute("aria-label", words);
   line.title = words;
   const count = el("span", "events-reward");
-  count.append(eventsArt("pumpkin", 18), el("span", "events-reward__figure", shortAmount(need)));
+  const picture = find.picture();
+  if (picture) count.append(picture);
+  count.append(el("span", "events-reward__figure", shortAmount(need)));
   line.append(count, ...rewards.map((reward) => rewardBadge(reward)));
   return line;
 };
@@ -222,6 +259,26 @@ export const rewardBadge = (reward: EventReward, gained = false): HTMLElement =>
       figure = KORATH_POWER_SHORT[power - 1]!;
       break;
     }
+    case "crystal": {
+      // A Monster Madness crystal: it unlocks a champion's next ability.
+      const image = el("img", "events-reward__image events-reward__image--crystal");
+      image.src = `${import.meta.env.BASE_URL}${CRYSTAL_ICON.slice(1)}`;
+      image.alt = "";
+      image.decoding = "async";
+      pictures.append(image);
+      figure = reward.count > 1 ? `Crystal x${reward.count}` : "Crystal";
+      break;
+    }
+    case "eventClear": {
+      // The clear's pick: the cannon's next tier or a crystal (owner, 30 Nov 2026).
+      const image = el("img", "events-reward__image events-reward__image--crystal");
+      image.src = `${import.meta.env.BASE_URL}${CRYSTAL_ICON.slice(1)}`;
+      image.alt = "";
+      image.decoding = "async";
+      pictures.append(gameIcon("gift", { size: 24, decorative: true, className: "events-reward__icon" }), image);
+      figure = "Pick";
+      break;
+    }
     case "eventCoins":
       pictures.append(rewardIcon("eventcoin"));
       figure = shortAmount(reward.amount);
@@ -262,6 +319,54 @@ const KORATH_POWER_SHORT = ["Burn", "Fire", "Fists"] as const;
 
 /** Ladders drawn with one bar across every goal (Monster Madness: points in the millions, three far-apart goals). */
 const GOAL_BAR_KINDS: ReadonlySet<string> = new Set(["monster-madness"]);
+
+/**
+ * Ladders drawn as one prize track and one dock (owner, 28 Nov 2026, on
+ * Christmas's presents: "each row is too chunky and a lot of empty space";
+ * neon's direction A, as the Wild Monster Invasion card): the goals evenly
+ * spaced along one bar with each goal's main prize over it, then one row for
+ * the chosen goal with all its prizes and its Claim. Christmas only for now;
+ * the live Thanksgiving card keeps its rows.
+ */
+const TRACK_KINDS: ReadonlySet<string> = new Set(["christmas"]);
+
+/**
+ * Where the track's fill ends for `counter`, in percent: the goals stand
+ * evenly spaced (goal i of n at (i + 1) / n), and the fill runs straight
+ * between them, so 25 / 50 / 150 / 200 do not crowd into the bar's first
+ * quarter.
+ */
+export const trackShare = (counter: number, needs: readonly number[]): number => {
+  const count = needs.length;
+  if (count === 0) return 0;
+  let below = 0;
+  for (let index = 0; index < count; index++) {
+    const need = needs[index]!;
+    const at = ((index + 1) / count) * 100;
+    if (counter < need) {
+      const from = index === 0 ? 0 : (index / count) * 100;
+      const share = need > below ? Math.max(0, counter - below) / (need - below) : 1;
+      return from + (at - from) * share;
+    }
+    below = need;
+  }
+  return 100;
+};
+
+/** The goal the dock opens on: the first ready to claim, else the next to reach, else the last. */
+export const trackFocus = (ladder: LadderView): number => {
+  const ready = claimableTiers(ladder);
+  if (ready.length > 0) return ready[0]!;
+  const next = ladder.tiers.findIndex((tier) => !tier.claimed && ladder.counter < tier.need);
+  return next >= 0 ? next : ladder.tiers.length - 1;
+};
+
+/** The prize a goal shows on the track: a decoration first, then Shiny, then Glimmers, else its first. */
+export const heroReward = (rewards: readonly EventReward[]): EventReward | undefined =>
+  rewards.find((reward) => reward.kind === "decoration") ??
+  rewards.find((reward) => reward.kind === "shiny") ??
+  rewards.find((reward) => reward.kind === "eventCoins") ??
+  rewards[0];
 
 /**
  * One bar from 0 to the top goal, filled to the player's points, with a tick
@@ -350,9 +455,10 @@ const krallenPicture = (level: number, size: "card" | "icon", className: string)
 /** The event's banner picture; nothing when it has none or the file is missing. */
 const banner = (event: EventView): HTMLElement[] => {
   if (!event.banner) return [];
-  const band = el("div", `events-card__banner events-card__banner--${event.kind}`);
+  const classic = classicLook() && Boolean(event.bannerClassic);
+  const band = el("div", `events-card__banner events-card__banner--${event.kind}${classic ? " events-card__banner--classic" : ""}`);
   const image = el("img", "events-card__banner-image");
-  image.src = event.banner;
+  image.src = classic ? event.bannerClassic! : event.banner;
   image.alt = "";
   image.decoding = "async";
   image.addEventListener("error", () => band.remove(), { once: true });
@@ -419,6 +525,7 @@ const weekendCard = (
       onCheckIn,
       busy: weekend.checkingIn === true,
       error: weekend.checkinError ?? null,
+      amount: run.checkinCoins,
     }),
   );
   return card;
@@ -449,6 +556,8 @@ export class EventsPanel {
   readonly element: HTMLElement;
   private readonly panel: Panel;
   private readonly options: EventsPanelOptions;
+  /** A prize track's goal the player tapped, by event id (`trackLadder`); kept across redraws until claimed. */
+  private readonly trackChoice = new Map<string, number>();
 
   /** Its place in the middle of the screen, one window at a time (`ui/centreWindow.ts`). */
   private readonly centre: CentreWindow;
@@ -520,6 +629,14 @@ export class EventsPanel {
     return true;
   }
 
+  /** Scrolls the first card of kind `kind` into view, if it is not already (the wave event's, opened for a wave). */
+  showCard(kind: string): boolean {
+    const card = this.element.querySelector<HTMLElement>(`.events-card--${kind}`);
+    if (!card) return false;
+    card.scrollIntoView?.({ block: "nearest" });
+    return true;
+  }
+
   render(view: EventsPanelView): void {
     if (view.kind === "loading") {
       this.panel.setContent(el("p", "events-status", "Loading events…"));
@@ -541,6 +658,8 @@ export class EventsPanel {
     // phone, or a narrow window, one under the other in that order.
     const { active, upcoming } = sortEvents(view.events);
     const page = el("div", "events-page");
+    // A battle event clear's prize waiting: first, above everything (owner, 30 Nov 2026).
+    if ((view.clearsWaiting ?? 0) > 0 && this.options.onOpenClearPick) page.append(this.clearStrip(view.clearsWaiting!));
     const welcome = view.mr2Welcome ?? null;
     if (welcome) page.append(mr2WelcomeCard(welcome, view.now, () => this.options.onGoToMapRoom2?.()));
     // The weekend event first while it runs: short, and over in two days.
@@ -548,6 +667,9 @@ export class EventsPanel {
     const weekendOn = view.weekend?.on ?? null;
     const weekendNext = weekendOn ? null : (view.weekend?.next ?? null);
     const main = el("div", "events-page__main");
+    // Christmas leads even the weekend event while it is on (owner, 28 Nov 2026: "First, while Christmas is on").
+    const leading = active.filter(leadsPage);
+    for (const event of leading) main.append(this.activeCard(event, view));
     if (weekendOn && view.weekend) {
       const onCheckIn = this.options.onCheckInWeekend;
       main.append(
@@ -559,7 +681,7 @@ export class EventsPanel {
         ),
       );
     }
-    for (const event of active) main.append(this.activeCard(event, view));
+    for (const event of active) if (!leading.includes(event)) main.append(this.activeCard(event, view));
     if (main.childElementCount === 0 && !welcome) main.append(el("p", "events-status", "No event is on right now."));
     if (main.childElementCount > 0) page.append(main);
     if (upcoming.length > 0 || weekendNext) {
@@ -607,7 +729,10 @@ export class EventsPanel {
     extra.dataset["event"] = event.id;
     const own = EVENT_EXTRAS.get(event.kind)?.(event);
     if (own) extra.append(own);
-    card.append(extra);
+    // A prize track's hint (where the presents come from) under its title, above its bar (neon round 1).
+    const trackHead = card.querySelector(".events-ladder--track > .events-calendar__head");
+    if (trackHead) trackHead.after(extra);
+    else card.append(extra);
     return card;
   }
 
@@ -680,6 +805,7 @@ export class EventsPanel {
   }
 
   private ladder(event: EventView, ladder: LadderView, view: Extract<EventsPanelView, { kind: "list" }>): HTMLElement {
+    if (TRACK_KINDS.has(event.kind) && ladder.tiers.length > 0) return this.trackLadder(event, ladder, view);
     const goalBar = GOAL_BAR_KINDS.has(event.kind);
     const section = el("section", `events-ladder${goalBar ? ` events-ladder--goals events-ladder--${event.kind}` : ""}`);
     const head = el("div", "events-calendar__head");
@@ -720,9 +846,185 @@ export class EventsPanel {
       list.append(row);
       if (view.refusal?.key === key) list.append(refusalNote(view.refusal.message));
     });
+    // Why the player cannot take part ("Upgrade your Map Room to level 2 to take part."),
+    // first, before a counter they cannot raise (neon, 27 Nov).
+    if (event.locked !== null) {
+      const note = el("p", "events-ladder__locked");
+      note.append(eventsArt("lock", 18, "events-ladder__lock"), el("span", "", event.locked));
+      section.append(note);
+    }
     section.append(head);
     if (goalBar) section.append(goalsBar(ladder));
     section.append(list);
+    if (event.kind === "monster-madness" && this.options.crystals) section.append(this.crystalLine());
+    return section;
+  }
+
+  /** The prizes of battle event clears waiting for the pick, and Pick. */
+  private clearStrip(waiting: number): HTMLElement {
+    const strip = el("div", "events-clear-strip");
+    const art = el("span", "events-clear-strip__art");
+    const crystal = el("img", "events-clear-strip__crystal");
+    crystal.src = `${import.meta.env.BASE_URL}${CRYSTAL_ICON.slice(1)}`;
+    crystal.alt = "";
+    art.append(gameIcon("gift", { size: 32, decorative: true, className: "events-clear-strip__gift" }), crystal);
+    const words = el("span", "events-clear-strip__words");
+    // "Event prize ×2" on one line, what it is under it on a phone (neon r2).
+    const line = el("span", "events-clear-strip__line");
+    line.append(el("strong", "events-clear-strip__title", "Event prize"));
+    if (waiting > 1) line.append(el("span", "events-clear-strip__count", `×${waiting}`));
+    words.append(line, el("span", "events-clear-strip__sub", "Cannon or crystal"));
+    const pick = el("button", "btn btn--primary events-clear-strip__pick", "Pick ›");
+    pick.type = "button";
+    pick.addEventListener("click", () => this.options.onOpenClearPick?.());
+    strip.append(art, words, pick);
+    return strip;
+  }
+
+  /** Monster Madness's crystals: how many are held, and Spend (the Champion tab's Abilities). */
+  private crystalLine(): HTMLElement {
+    const held = this.options.crystals?.() ?? 0;
+    const line = el("div", "events-crystals");
+    // The moving crystal (still on Low Quality or with less motion).
+    const icon = crystalArt("events-crystals__icon");
+    const words = el("span", "events-crystals__words");
+    const spendable = held > 0 && (this.options.canSpendCrystals?.() ?? true);
+    const named = held === 1 ? "crystal" : "crystals";
+    words.append(
+      el("strong", "events-crystals__count", String(held)),
+      document.createTextNode(
+        held === 0 ? " crystals: pick one when you clear" : spendable ? ` ${named} ready to spend` : ` ${named} saved`,
+      ),
+    );
+    const spend = el(
+      "button",
+      `btn ${spendable ? "btn--primary" : "btn--outline"} events-crystals__spend`,
+      spendable ? "Spend ›" : "Abilities ›",
+    );
+    spend.type = "button";
+    spend.addEventListener("click", () => this.options.onSpendCrystals?.());
+    line.append(icon, words, spend);
+    return line;
+  }
+
+  /**
+   * A ladder as one track and one dock ({@link TRACK_KINDS}): the goals along
+   * the bar, each with its main prize over it (grey until reached, lit gold
+   * when ready, ticked once claimed); tapping one shows it in the dock under
+   * the bar with all its prizes and its Claim, or how many are still to find.
+   * The dock opens on {@link trackFocus}; after a claim it moves on to the
+   * next one ready, so several are claimed with taps in one place.
+   */
+  private trackLadder(event: EventView, ladder: LadderView, view: Extract<EventsPanelView, { kind: "list" }>): HTMLElement {
+    const section = el("section", `events-ladder events-ladder--track events-ladder--${event.kind}`);
+    const needs = ladder.tiers.map((tier) => tier.need);
+    const top = Math.max(...needs);
+    const head = el("div", "events-calendar__head");
+    head.append(
+      el("h4", "events-section__title", ladder.label),
+      el("span", "events-calendar__count", `${shortAmount(Math.min(ladder.counter, top))} / ${shortAmount(top)}`),
+    );
+    const ready = claimableTiers(ladder);
+    const readySet = new Set(ready);
+    const chosen = this.trackChoice.get(event.id);
+    // A goal picked by a tap stays picked until it is claimed; then the dock moves on.
+    let focus = chosen !== undefined && chosen < ladder.tiers.length && !ladder.tiers[chosen]!.claimed ? chosen : trackFocus(ladder);
+
+    const track = el("div", "events-track");
+    track.setAttribute("role", "group");
+    track.setAttribute("aria-label", ladder.label);
+    const bar = el("div", "events-track__bar");
+    bar.setAttribute("role", "progressbar");
+    bar.setAttribute("aria-label", ladder.label);
+    bar.setAttribute("aria-valuemin", "0");
+    bar.setAttribute("aria-valuemax", String(top));
+    bar.setAttribute("aria-valuenow", String(Math.min(ladder.counter, top)));
+    bar.setAttribute("aria-valuetext", `${formatAmount(ladder.counter)} of ${formatAmount(top)}`);
+    const fill = el("span", "events-track__fill");
+    fill.style.width = `${Math.round(trackShare(ladder.counter, needs) * 10) / 10}%`;
+    bar.append(fill);
+    track.append(bar);
+
+    const nodes: HTMLButtonElement[] = [];
+    ladder.tiers.forEach((tier, index) => {
+      const state = tier.claimed ? "claimed" : readySet.has(index) ? "ready" : "locked";
+      const node = el("button", `events-track__node events-track__node--${state}`);
+      node.type = "button";
+      node.dataset["tier"] = String(index);
+      node.style.left = `${((index + 1) / ladder.tiers.length) * 100}%`;
+      const status = tier.claimed ? "claimed" : readySet.has(index) ? "ready to claim" : "locked";
+      node.setAttribute("aria-label", `${formatAmount(tier.need)}: ${rewardsText(tier.rewards)}, ${status}`);
+      node.title = rewardsText(tier.rewards);
+      const prize = el("span", "events-track__prize");
+      const hero = heroReward(tier.rewards);
+      if (hero) prize.append(rewardBadge(hero));
+      // The prize's state on its tile's corner too (neon round 1): "!" when ready, a lock until reached.
+      if (state === "ready") prize.append(el("span", "events-track__badge events-track__badge--ready", "!"));
+      if (state === "locked") {
+        const badge = el("span", "events-track__badge events-track__badge--locked");
+        badge.append(eventsArt("lock", 10, "events-track__lock"));
+        prize.append(badge);
+      }
+      const pip = el("span", "events-track__pip");
+      if (tier.claimed) pip.append(eventsArt("tick", 14, "events-track__tick"));
+      node.append(prize, pip, el("span", "events-track__need", shortAmount(tier.need)));
+      node.addEventListener("click", () => {
+        this.trackChoice.set(event.id, index);
+        focus = index;
+        paint();
+      });
+      nodes.push(node);
+      track.append(node);
+    });
+
+    const dock = el("div", "events-track__dock");
+    const refusal = el("div", "events-track__refusal");
+    const paint = (): void => {
+      const tier = ladder.tiers[focus]!;
+      const key = tierKey(event.id, focus);
+      const isReady = readySet.has(focus);
+      for (const node of nodes) {
+        const on = Number(node.dataset["tier"]) === focus;
+        node.classList.toggle("events-track__node--focus", on);
+        node.setAttribute("aria-pressed", String(on));
+      }
+      dock.className = `events-track__dock events-track__dock--${tier.claimed ? "claimed" : isReady ? "ready" : "locked"}`;
+      dock.dataset["tier"] = String(focus);
+      // Where the dock's pointer stands: under the goal it shows (neon round 1).
+      dock.style.setProperty("--at", String((focus + 1) / ladder.tiers.length));
+      const goal = el("span", "events-track__goal");
+      goal.append(el("span", "events-track__goal-need", shortAmount(tier.need)));
+      goal.setAttribute("aria-label", `${formatAmount(tier.need)} ${ladder.label.toLowerCase()}`);
+      const chips = el("span", "events-track__chips");
+      chips.title = rewardsText(tier.rewards);
+      for (const reward of tier.rewards) chips.append(rewardBadge(reward));
+      const end = el("span", "events-track__end");
+      if (tier.claimed) {
+        end.append(eventsArt("tick", 18, "events-tier__mark"), el("span", "events-track__state", "Claimed"));
+      } else if (isReady) {
+        // "Claim 50": it takes this goal only, even with more ready (neon round 2).
+        // "Claim [present] 50": the present beside the number, as in the dock's pill (neon round 3).
+        const button = el("button", "btn btn--primary events-track__claim", "Claim ");
+        button.append(el("span", "events-track__claim-need", shortAmount(tier.need)));
+        button.type = "button";
+        button.dataset["claim"] = key;
+        button.disabled = view.claiming !== null;
+        button.setAttribute("aria-label", `Claim ${formatAmount(tier.need)}: ${rewardsText(tier.rewards)}`);
+        button.addEventListener("click", () => this.options.onClaimTier(event, focus));
+        // More than one waiting: how many, beside the button, so the player knows Claim takes one and to tap again.
+        if (ready.length > 1) end.append(el("span", "events-track__more", `${ready.length} ready`));
+        end.append(button);
+      } else {
+        end.append(
+          eventsArt("lock", 16, "events-tier__mark"),
+          el("span", "events-track__state", `${shortAmount(Math.max(0, tier.need - ladder.counter))} left`),
+        );
+      }
+      dock.replaceChildren(goal, chips, end);
+      refusal.replaceChildren(...(view.refusal?.key === key ? [refusalNote(view.refusal.message)] : []));
+    };
+    paint();
+    section.append(head, track, dock, refusal);
     return section;
   }
 

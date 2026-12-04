@@ -1,3 +1,4 @@
+import type { ModerationNotice } from "./moderation";
 /**
  * Wire types for the routes this client calls.
  *
@@ -8,6 +9,7 @@
 
 import type { InfernoLoadState } from "./inferno";
 import type { RaidResult } from "./raid";
+import type { WaveStatus } from "./waves";
 
 /** Every successful game response carries `error: 0`. See ApiError for why. */
 export interface ApiEnvelope {
@@ -191,6 +193,12 @@ export interface BaseLoadRequest {
    * the server refuses an attack from a page with other rules.
    */
   rules?: string;
+  /**
+   * This page's attack-stat table version, on an attack load
+   * (`game/attack/attackStatsVersion.ts`): the server refuses an attack from a
+   * page holding another release's monster numbers with "New version".
+   */
+  stats?: string;
   /**
    * Smart moving (beta 9): on a `wmattack`, the key of the moves the player
    * agreed to ("Move & attack"). The server makes exactly those moves before
@@ -697,6 +705,12 @@ export interface BaseLoadResponse extends ApiEnvelope {
    * is (`server/src/services/yard/season.ts`). The yard dresses for them.
    */
   activeevents?: string[];
+  /** Own main yard wave status; absent on an older server. */
+  wave?: WaveStatus | null;
+  /** Own main yard's current announcement list version; absent on an older server. */
+  announcementMarker?: string;
+  /** Oldest waiting team notice, or null; absent on an older server. */
+  moderationNotice?: ModerationNotice | null;
   /**
    * The weekend event on now and the next one (`{ active, next }`,
    * `server/src/services/events/weekendSchedule.ts`), read by `game/weekend.ts`.
@@ -785,6 +799,14 @@ export interface BaseLoadResponse extends ApiEnvelope {
   monsters?: MonstersSave | null;
   /** The base's champions. On the own-yard load, the attacker's own. */
   champion?: ChampionSaveEntry[] | null;
+  /**
+   * The yard's event prizes (`rewards`, `server/src/enums/Rewards.ts` ids):
+   * Korath's power, Brukkarg War's Spurtz Cannons, Monster Madness crystals
+   * and Gorgo's, Drull's and Fomor's unlocked abilities
+   * (`game/events/crystals.ts`). Not a yard-answer slice: the crystal and
+   * ladder routes hand it back in their reports and the page merges it.
+   */
+  rewards?: Record<string, unknown> | null;
   /** Academy levels by roster id, `{ C1: { level: 6 } }`; absent means level 1. */
   academy?: AcademyData | null;
   /** Monster unlocks. Carried by `/base/load` and by every yard action. */
@@ -856,6 +878,14 @@ export interface BaseLoadResponse extends ApiEnvelope {
   playerlevel?: number;
   /** The empire points behind `playerlevel`, for the yard HUD's XP bar. */
   playerpoints?: number;
+  /**
+   * The own Inferno yard's loads and actions (beta 10): the Inferno yard's
+   * own level, from its own points and buildings, which the top bar shows
+   * there. `playerlevel` stays the account's (chat, profile, map).
+   */
+  infernolevel?: number;
+  /** The points behind `infernolevel`, for the XP bar in the Inferno. */
+  infernopoints?: number;
   /**
    * The owner's build-mode loads of their own yard: how many of their
    * notifications are unread, for the yard's bell (#257). The yard routes
@@ -1567,6 +1597,10 @@ export type YardResponse<Report> = ApiEnvelope &
     playerlevel?: number;
     /** The empire points behind it, for the XP bar. */
     playerpoints?: number;
+    /** In the Inferno, the Inferno yard's own level after the action (beta 10). */
+    infernolevel?: number;
+    /** The points behind `infernolevel`. */
+    infernopoints?: number;
     /** The unread notifications after the action, as `/base/load` sends it (#257). */
     notifications?: number;
     /** Paid unlocks not yet shown, as `/base/load` sends them (#204). */
@@ -1684,7 +1718,7 @@ export interface MushroomPickReport {
   /** Where it stood, yard units. */
   x: number;
   y: number;
-  /** Golden: one in four (one in ten for a turkey in the turkey hunt), rolled by the server at pick time. */
+  /** Golden: one in four (one in ten for a turkey or a present in their hunts), rolled by the server at pick time. */
   golden: boolean;
   /** Shiny it gave: 0, 3 or 8. */
   shiny: number;
@@ -1692,6 +1726,8 @@ export interface MushroomPickReport {
   pumpkins?: number;
   /** The same during the Thanksgiving turkey hunt: the player's turkey count. */
   turkeys?: number;
+  /** The same during the Christmas present hunt: the player's present count. */
+  presents?: number;
 }
 
 /** `POST /bm/yard/shop/buy`. */

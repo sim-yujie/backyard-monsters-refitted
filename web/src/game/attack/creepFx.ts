@@ -12,6 +12,13 @@ import {
   bigLabelSpread,
   bigLabelWidth,
 } from "./juice";
+import {
+  KORATH_ID,
+  KORATH_POWER_FIREBALL,
+  KRAMPUS_ID,
+  KRAMPUS_SHARD_HIT_TICKS,
+  hasFireball,
+} from "@/game/combat/rules/champions";
 import { directionColumn } from "./monsterSprites";
 import { StatusIconTextures, type StatusIcon } from "./statusIcons";
 
@@ -76,7 +83,7 @@ export const ROCKET_BURST_TICKS = 8;
 export const burstTicks = (style: ProjectileStyle): number =>
   HEALER_STYLES.has(style) ? HEAL_BURST_TICKS : style === "rocket" ? ROCKET_BURST_TICKS : BURST_TICKS;
 /** World px the arc rises at its middle. */
-const ARC_HEIGHT = 12;
+export const ARC_HEIGHT = 12;
 
 /**
  * A ranked Teratorn's fireball jumping on to the next building (#352) flies
@@ -147,8 +154,10 @@ export const LABEL_FOE_STROKE_WIDTH = 4;
 export const LABEL_BONUS_COLOUR = 0xff9a1f;
 /** "(-X)": damage taken off, an Octo-ooze's weakening or Fomor's armour (owner, beta 6). */
 export const LABEL_REDUCED_COLOUR = 0xa8dcff;
-/** A word in place of a number ("Dodge", Lab "Dodge", beta 9): pale gold, read on lava and grass. */
+/** A word over a creep (a champion ability's name): pale gold, read on lava and grass. */
 export const LABEL_WORD_COLOUR = 0xffe7a3;
+/** No modifier, but a number kept apart: never summed into another, nor another into it ("0", a dodge). */
+const UNMERGED: NumberMods = {};
 /** The modifier's size beside its number. */
 const LABEL_EXTRA_SHARE = 0.8;
 /** A crit's number pops this much larger, then settles over {@link CRIT_POP_TICKS}. */
@@ -194,25 +203,43 @@ export const modText = (mods: NumberMods | undefined): { text: string; colour: n
   return null;
 };
 
-/** The champions that stomp: a long reach in the stats, no projectile in Flash. */
-const STOMPING_CHAMPIONS: ReadonlySet<string> = new Set(["G1", "G2", "G4", "G5"]);
+/**
+ * The champions that stomp: a long reach in the stats, no projectile in Flash.
+ * Krampus (G6) punches too. Korath's Breath of Fire and Krampus's Ice Shards
+ * at a flyer are shots, drawn on their own ({@link flyerShotOf}).
+ */
+const STOMPING_CHAMPIONS: ReadonlySet<string> = new Set(["G1", "G2", "G4", "G5", "G6"]);
 
 /**
  * How a shot is drawn. `fireball` is everyone's but these four: D.A.V.E.'s
  * rockets, Fomor's magenta bolt, and the two healers' green shots.
  */
-export type ProjectileStyle = "fireball" | "rocket" | "fomor" | "zafreeti" | "vorg";
+/** `none`: lands as a shot does (numbers, flash) but draws nothing in flight (the krampus-fx bake-off draws it). */
+export type ProjectileStyle = "fireball" | "rocket" | "fomor" | "zafreeti" | "vorg" | "frostball" | "none";
 
 const STYLE_BY_MONSTER: Readonly<Record<string, ProjectileStyle>> = {
   C12: "rocket", // D.A.V.E.
   G3: "fomor",
   C15: "zafreeti",
   C16: "vorg",
+  // Krampus's Ice Shards (beta 10): ice, not Korath's fire.
+  G6: "frostball",
 };
 
-/** The style a monster's ranged swing is drawn in. */
-export const projectileStyle = (monsterId: string): ProjectileStyle =>
-  STYLE_BY_MONSTER[monsterId] ?? "fireball";
+/**
+ * The style a monster's ranged swing is drawn in. A frost monster's fireball
+ * is a frostball (beta 10, `frost.ts`: a frost Teratorn's chills towers).
+ */
+export const projectileStyle = (monsterId: string, frost = false): ProjectileStyle => {
+  const style = STYLE_BY_MONSTER[monsterId] ?? "fireball";
+  return frost && style === "fireball" ? "frostball" : style;
+};
+
+/** The frostball's ice: a pale blue haze, an icy body, a white core and sparkles. */
+const FROST_GLOW = 0x7fd4ff;
+const FROST_BODY = 0xb8ecff;
+const FROST_CORE = 0xffffff;
+const FROST_TAIL = 0x9fe4ff;
 
 /**
  * The healers' styles: Zafreeti and Vorg, the only monsters that heal
@@ -328,6 +355,164 @@ export const labelShift = (index: number, digits: number): number => {
 export const drawsProjectile = (monsterId: string, ranged: boolean): boolean =>
   ranged && !STOMPING_CHAMPIONS.has(monsterId);
 
+/* ── Champion shots at flyers ───────────────────────────────────────────── */
+
+/**
+ * The two champion blows at a flyer that are shots, not blows: Korath's
+ * Breath of Fire (power 2 from level 4, `Korath.as:72-75`, `:110-115`) and
+ * Krampus's Ice Shards (from level 4, B10-11). Flash's Korath spawns his
+ * magma `FIREBALL` at a flyer and lands no blow (`Korath.as:110-115`). The
+ * engine deals Korath's on the swing (`engine.ts` `strikeCreep`) and
+ * Krampus's {@link KRAMPUS_SHARD_HIT_TICKS} after it (`landIceShards`); the drawing
+ * throws them from the champion's head, plays no lunge, and shows the
+ * flyer's loss when the shot lands, as a building's (#77). At anything on
+ * the ground both stamp and punch ({@link drawsProjectile}). Drawing only.
+ */
+export type FlyerShotKind = "breathOfFire" | "iceShards";
+
+/**
+ * Which shot a champion's blow at a creep is, or null for a blow. `power` is
+ * Korath's power level when the drawing knows it; left out, his level
+ * decides, as the engine lets him reach a flyer only with his fireball
+ * (`championReach`). Krampus's shards come with his level alone.
+ */
+export const flyerShotOf = (
+  monsterId: string,
+  level: number,
+  quarryFlying: boolean,
+  power?: number,
+): FlyerShotKind | null => {
+  if (!quarryFlying) return null;
+  if (monsterId === KORATH_ID) {
+    return hasFireball(KORATH_ID, level, power ?? KORATH_POWER_FIREBALL) ? "breathOfFire" : null;
+  }
+  if (monsterId === KRAMPUS_ID) return hasFireball(KRAMPUS_ID, level, 0) ? "iceShards" : null;
+  return null;
+};
+
+/**
+ * How a flyer shot is drawn: THE hook its painted art plugs into (owner,
+ * 1 Dec 2026: a painted Breath of Fire, a short jet of flame from Korath's
+ * mouth to the flyer on each swing, will replace the placeholder ball).
+ *
+ * - `travel`: something flies from the head to the flyer and lands at `lands`.
+ * - `jet`: a jet stretches from the mouth to the flyer, reaching it at
+ *   `lands` and drawn for `lasts` ticks in all.
+ *
+ * `lands` is all the rest of the layer reads: the flyer's number, tint and
+ * health bar wait until then. A painted look sets its own `form`, `lands`
+ * and `lasts` here and draws itself in `AttackBattleLayer.paintFlyerShot`,
+ * which gets a {@link FlyerShotCue}; `placeholder` is what CreepFx draws while
+ * there is no painted art (or it is not loaded).
+ */
+export interface FlyerShotLook {
+  readonly form: "travel" | "jet";
+  /** Ticks from the swing to the hit landing on the flyer. */
+  readonly lands: number;
+  /** Ticks a jet is drawn in all; a `travel` shot's burst follows its landing. */
+  readonly lasts?: number;
+  /** The plain shot CreepFx draws in its place. */
+  readonly placeholder: ProjectileStyle;
+}
+
+/**
+ * Ticks a flyer shot is in the air: 300 ms at 1x, half as long again as a
+ * monster's shot ({@link PROJECTILE_TICKS}), so a short throw is seen to fly.
+ */
+export const FLYER_SHOT_TICKS = 24;
+
+export const FLYER_SHOT_LOOKS: Readonly<Record<FlyerShotKind, FlyerShotLook>> = {
+  // Until the painted jet: Flash's magma FIREBALL (`FIREBALLS.TYPE_MAGMA`), the Teratorn's fireball here.
+  breathOfFire: { form: "travel", lands: FLYER_SHOT_TICKS, placeholder: "fireball" },
+  // Today's shard, neon's baked one (`FrostBakeFx.shard`, its flight stretched to this), the plain frostball until its
+  // atlas is in: drawn only if the painted volley's art (`iceShard/iceShardFx.ts`, `iceShardLook`) fails to load.
+  // It lands as the engine's hit does (owner, 2 Dec 2026: the shard's damage lands 0.5 s after the shot).
+  iceShards: { form: "travel", lands: KRAMPUS_SHARD_HIT_TICKS, placeholder: "frostball" },
+};
+
+/**
+ * Korath's painted Breath of Fire (`breath/breathJet.ts`, the Cinder-Wedge): a jet that reaches the flyer
+ * 120 ms after the swing (the number waits for it) and is gone by 400 ms. If its art fails to load, the
+ * `breathOfFire` look above (the placeholder ball) is used.
+ */
+export const BREATH_JET_LOOK: FlyerShotLook = { form: "jet", lands: 10, lasts: 32, placeholder: "fireball" };
+
+/** World px from head to flyer at which a flyer shot is thrown at full size. */
+export const FULL_THROW_GAP = 120;
+/** World px from head to flyer at and under which it is thrown smallest. */
+export const SHORT_THROW_GAP = 30;
+/** At the shortest gaps it is drawn at this share of its size. */
+export const SHORT_THROW_SCALE = 0.5;
+
+/**
+ * How a flyer shot is thrown across `gap` world px from the champion's head
+ * to the flyer: always straight, from his head to the flyer, no arc (owner,
+ * 1 Dec 2026: "direct rather than in an arc shape"). At today's reach (65)
+ * the flyer hovers over him and the gap is 20 to 30 px (measured, 1 Dec
+ * 2026), less than neon's 48 to 56 px ice spear, so the shot is drawn
+ * smaller there and is seen to leave and land; the longer the gap, the
+ * closer to full size.
+ */
+export const throwShape = (gap: number): { readonly scale: number; readonly arc: number } => {
+  const t = Math.max(0, Math.min(1, (gap - SHORT_THROW_GAP) / (FULL_THROW_GAP - SHORT_THROW_GAP)));
+  return { scale: SHORT_THROW_SCALE + (1 - SHORT_THROW_SCALE) * t, arc: 0 };
+};
+
+/** One flyer shot, as the hook gets it. */
+export interface FlyerShotCue {
+  readonly kind: FlyerShotKind;
+  /** The swing's tick. */
+  readonly tick: number;
+  readonly casterId: number;
+  readonly targetId: number;
+  /** The champion's level, 4 to 6: a painted look may grow with it. */
+  readonly level: number;
+  /** World px: the champion's head ({@link headPoint}), where a jet starts; the placeholder ball starts a fifth of the way on. */
+  readonly from: Point;
+  /** World px: the flyer in the air, where it is drawn. */
+  readonly to: Point;
+  readonly look: FlyerShotLook;
+}
+
+/**
+ * Where a walking champion's head is in its cell, as shares of the height
+ * from the cell's top to its feet: how far down, and how far it leans
+ * toward the target. Measured on the Level 6 sheets at 208% (1 Dec 2026):
+ * Korath's cell has a lot of room over him, his face is low at its front.
+ */
+export const HEAD_SPOTS: Readonly<Record<string, { readonly drop: number; readonly lead: number }>> = {
+  G4: { drop: 0.63, lead: 0.18 },
+  G6: { drop: 0.42, lead: 0.29 },
+};
+/** Any other walker's head: high on the body. */
+export const HEAD_SPOT = { drop: 0.3, lead: 0.35 } as const;
+
+/**
+ * Flash's fireball starts a fifth of the way from Korath's head to the flyer:
+ * `Point.interpolate(head, target, 0.8)` is eight tenths head
+ * (`Korath.as:111`).
+ */
+export const FLASH_SHOT_LEAD = 0.2;
+
+/**
+ * A walking champion's head, where a shot at a flyer leaves him, leaning
+ * toward the target ({@link HEAD_SPOTS}). `feet` is his ground point and
+ * `top` the world y of the top of his cell. A painted jet starts here.
+ */
+export const headPoint = (feet: Point, top: number, target: Point, monsterId = ""): Point => {
+  const spot = HEAD_SPOTS[monsterId] ?? HEAD_SPOT;
+  const tall = Math.max(1, feet.y - top);
+  const dx = target.x - feet.x;
+  const side = dx === 0 ? 0 : Math.sign(dx) * Math.min(Math.abs(dx), tall * spot.lead);
+  return { x: feet.x + side, y: top + tall * spot.drop };
+};
+
+/** Where Flash's fireball appears: a fifth of the way from the head to the target ({@link FLASH_SHOT_LEAD}). */
+export const flashShotStart = (head: Point, target: Point): Point => ({
+  x: head.x + (target.x - head.x) * FLASH_SHOT_LEAD,
+  y: head.y + (target.y - head.y) * FLASH_SHOT_LEAD,
+});
+
 /**
  * Where a big flyer's shot leaves its body: the mouth, low on the cell and
  * toward the target. The old start (ground point lifted by a fixed height)
@@ -355,6 +540,31 @@ export const mouthPoint = (
     y: cy + (dy / length) * cell.height * MOUTH_AIM,
   };
 };
+
+/**
+ * Fomor's drawn mouth for his painted bolt: like {@link mouthPoint}, but reached along the way his drawing faces
+ * (`facing`, radians, the heading his sheet column shows) instead of toward the target. He spits steeply down
+ * while drawn side-on, so the target's way put the shot under his chin, and the launch flash on his jaw
+ * (owner, desk 2 Dec 2026). The reach and drop were set on the open jaws at 200% (marker films, 2 Dec 2026).
+ * Drawing only: the shot still lands where and when it did.
+ */
+export const FACING_MOUTH_REACH = 0.36;
+export const FACING_MOUTH_DROP = 0.69;
+/** Classic's Flash Fomor has a longer, lower snout than the Modern repaint. */
+export const FACING_MOUTH_REACH_CLASSIC = 0.45;
+export const FACING_MOUTH_DROP_CLASSIC = 0.77;
+
+export const facingMouthPoint = (
+  cell: { readonly x: number; readonly y: number; readonly width: number; readonly height: number },
+  facing: number,
+  classic = false,
+): Point => ({
+  x: cell.x + cell.width / 2 + Math.cos(facing) * cell.width * (classic ? FACING_MOUTH_REACH_CLASSIC : FACING_MOUTH_REACH),
+  y:
+    cell.y +
+    cell.height * (classic ? FACING_MOUTH_DROP_CLASSIC : FACING_MOUTH_DROP) +
+    Math.sin(facing) * cell.height * MOUTH_AIM,
+});
 
 /* ── The effects ────────────────────────────────────────────────────────── */
 
@@ -420,6 +630,8 @@ interface Projectile {
   /** Ticks it is in the air. */
   readonly flight: number;
   readonly style: ProjectileStyle;
+  /** World px it rises at its middle; {@link ARC_HEIGHT} when left out (0 for a flyer shot, thrown straight). */
+  readonly arc?: number;
   landed: boolean;
 }
 
@@ -477,6 +689,8 @@ export class CreepFx {
   private readonly rockets = new Container();
   private readonly smoke = new Container();
   private readonly labels = new Container();
+  /** Effects that must read over the smoke but stay under the numbers (Project X's acid ring); made when first asked. */
+  private overSmokeLayer: Container | null = null;
 
   private readonly projectiles: Projectile[] = [];
   private readonly rocketSprites: Sprite[] = [];
@@ -509,6 +723,16 @@ export class CreepFx {
     this.root.addChild(this.fire, this.rockets, this.smoke, this.labels);
   }
 
+  /** A layer over the projectiles and smoke, under the damage numbers. */
+  overSmoke(): Container {
+    if (!this.overSmokeLayer) {
+      this.overSmokeLayer = new Container();
+      this.overSmokeLayer.eventMode = "none";
+      this.root.addChildAt(this.overSmokeLayer, this.root.getChildIndex(this.labels));
+    }
+    return this.overSmokeLayer;
+  }
+
   /* ── Adding ─────────────────────────────────────────────────────────── */
 
   /**
@@ -529,6 +753,7 @@ export class CreepFx {
     flight = PROJECTILE_TICKS,
     style: ProjectileStyle = "fireball",
     mods?: NumberMods,
+    arc?: number,
   ): void {
     if (style !== "rocket") {
       this.projectiles.push({
@@ -542,6 +767,7 @@ export class CreepFx {
         style,
         landed: false,
         ...(hasMods(mods) ? { mods } : {}),
+        ...(arc !== undefined ? { arc } : {}),
       });
       return;
     }
@@ -611,7 +837,29 @@ export class CreepFx {
   ): void {
     if (!this.numbers) return;
     const shown = Math.max(1, Math.round(Math.abs(amount)));
-    const modded = hasMods(mods) ? mods : undefined;
+    this.show(tick, key, follow, shown, at, kind, hasMods(mods) ? mods : undefined);
+  }
+
+  /**
+   * A plain "0" over a creep, in the damage numbers' own style and colour: a
+   * hit a ranked Malphus dodged (Lab "Dodge"; owner, 1 Dec 2026: only the 0,
+   * no word, in every look). It is never summed into another number, nor
+   * another into it.
+   */
+  zero(tick: number, key: string, follow: number, at: Point, kind: NumberKind): void {
+    if (!this.numbers) return;
+    this.show(tick, key, follow, 0, at, kind, UNMERGED);
+  }
+
+  private show(
+    tick: number,
+    key: string,
+    follow: number,
+    shown: number,
+    at: Point,
+    kind: NumberKind,
+    modded: NumberMods | undefined,
+  ): void {
     if (this.juiced) {
       this.bigNumber(tick, key, follow, shown, at, kind, modded);
       return;
@@ -631,9 +879,9 @@ export class CreepFx {
   }
 
   /**
-   * A word over a creep in place of a number: "Dodge" when a ranked Malphus
-   * dodges a hit (Lab "Dodge", beta 9). It counts towards the target's
-   * number cap like a number and is never summed into one.
+   * A word over a creep in place of a number (a champion ability's name). It
+   * counts towards the target's number cap like a number and is never summed
+   * into one.
    */
   word(tick: number, key: string, follow: number, word: string, at: Point): void {
     if (!this.numbers) return;
@@ -927,6 +1175,11 @@ export class CreepFx {
         case "fomor":
           this.drawFomorBolt(shot, age);
           break;
+        case "frostball":
+          this.drawFrostball(shot, age);
+          break;
+        case "none":
+          break;
         case "zafreeti":
         case "vorg":
           this.drawHeal(shot, age, shot.style);
@@ -946,11 +1199,11 @@ export class CreepFx {
     const fire = this.fire;
     const radius = shot.big ? 6 : 4.5;
     if (age < shot.flight) {
-      const at = flightPoint(shot.from, shot.to, age, shot.flight);
+      const at = flightPoint(shot.from, shot.to, age, shot.flight, shot.arc ?? ARC_HEIGHT);
       if (!this.reducedMotion) {
         // Three tail beads along the path just flown, fading back.
         for (let back = 1; back <= 3; back += 1) {
-          const trail = flightPoint(shot.from, shot.to, age - back * 1.5, shot.flight);
+          const trail = flightPoint(shot.from, shot.to, age - back * 1.5, shot.flight, shot.arc ?? ARC_HEIGHT);
           fire
             .circle(trail.x, trail.y, radius * (1 - back * 0.22))
             .fill({ color: FIREBALL_TAIL, alpha: 0.5 - back * 0.13 });
@@ -1034,6 +1287,47 @@ export class CreepFx {
   }
 
   /**
+   * A frost Teratorn's frostball (beta 10): an icy orb in a pale blue haze
+   * with a white core, trailing ice sparkles, and a six-point frost star that
+   * opens where it lands (it chills the towers round it, `frost.ts`).
+   */
+  private drawFrostball(shot: Projectile, age: number): void {
+    const fire = this.fire;
+    const radius = shot.big ? 6 : 5;
+    if (age >= shot.flight) {
+      const burst = (age - shot.flight) / burstTicks("frostball");
+      const fade = 1 - burst;
+      const reach = radius * (1.4 + burst * 3);
+      for (let arm = 0; arm < 6; arm += 1) {
+        const angle = (arm / 6) * Math.PI * 2 + Math.PI / 12;
+        const x = Math.cos(angle) * reach;
+        const y = Math.sin(angle) * reach * 0.6;
+        fire
+          .moveTo(shot.to.x, shot.to.y)
+          .lineTo(shot.to.x + x, shot.to.y + y)
+          .stroke({ color: FROST_BODY, width: 2.2 * fade + 0.4, alpha: 0.95 * fade });
+      }
+      fire
+        .ellipse(shot.to.x, shot.to.y, reach, reach * 0.6)
+        .stroke({ color: FROST_GLOW, width: 2, alpha: 0.7 * fade });
+      fire.circle(shot.to.x, shot.to.y, radius * fade).fill({ color: FROST_CORE, alpha: fade });
+      return;
+    }
+    const at = flightPoint(shot.from, shot.to, age, shot.flight, shot.arc ?? ARC_HEIGHT);
+    if (!this.reducedMotion) {
+      for (let back = 1; back <= 4; back += 1) {
+        const trail = flightPoint(shot.from, shot.to, age - back * 1.3, shot.flight, shot.arc ?? ARC_HEIGHT);
+        fire
+          .circle(trail.x, trail.y, radius * (0.6 - back * 0.1))
+          .fill({ color: FROST_TAIL, alpha: 0.8 - back * 0.16 });
+      }
+    }
+    fire.circle(at.x, at.y, radius * 1.9).fill({ color: FROST_GLOW, alpha: 0.3 });
+    fire.circle(at.x, at.y, radius).fill({ color: FROST_BODY, alpha: 0.95 });
+    fire.circle(at.x, at.y, radius * 0.45).fill({ color: FROST_CORE, alpha: 1 });
+  }
+
+  /**
    * Fomor's bolt (Flash gave it a frame of its own, `Fomor.as:155`): a magenta
    * orb in a violet haze with a pale core, trailing sparks that weave either
    * side of its path, and a ring that opens where it lands.
@@ -1051,14 +1345,14 @@ export class CreepFx {
         .fill({ color: FOMOR_CORE, alpha: 1 - burst });
       return;
     }
-    const at = flightPoint(shot.from, shot.to, age, shot.flight);
+    const at = flightPoint(shot.from, shot.to, age, shot.flight, shot.arc ?? ARC_HEIGHT);
     if (!this.reducedMotion) {
       const dx = shot.to.x - shot.from.x;
       const dy = shot.to.y - shot.from.y;
       const length = Math.hypot(dx, dy) || 1;
       const across = { x: -dy / length, y: dx / length };
       for (let back = 1; back <= 4; back += 1) {
-        const trail = flightPoint(shot.from, shot.to, age - back * 1.2, shot.flight);
+        const trail = flightPoint(shot.from, shot.to, age - back * 1.2, shot.flight, shot.arc ?? ARC_HEIGHT);
         // Sparks weave side to side behind the bolt.
         const weave = Math.sin((age - back * 1.2) * 1.4) * 3.5;
         fire
@@ -1097,12 +1391,12 @@ export class CreepFx {
       this.drawPlus(shot.to.x, shot.to.y - radius - rise, arm, tint.body, fade);
       return;
     }
-    const at = flightPoint(shot.from, shot.to, age, shot.flight);
+    const at = flightPoint(shot.from, shot.to, age, shot.flight, shot.arc ?? ARC_HEIGHT);
     if (!this.reducedMotion) {
       if (zafreeti) {
         // A mist of fading beads behind, wider than the fireball's.
         for (let back = 1; back <= 3; back += 1) {
-          const trail = flightPoint(shot.from, shot.to, age - back * 1.8, shot.flight);
+          const trail = flightPoint(shot.from, shot.to, age - back * 1.8, shot.flight, shot.arc ?? ARC_HEIGHT);
           fire
             .circle(trail.x, trail.y, radius * (1.1 - back * 0.2))
             .fill({ color: tint.glow, alpha: 0.32 - back * 0.08 });
@@ -1110,7 +1404,7 @@ export class CreepFx {
       } else {
         // Twinkles left behind on alternate sides of the path.
         for (let back = 1; back <= 4; back += 1) {
-          const trail = flightPoint(shot.from, shot.to, age - back * 1.4, shot.flight);
+          const trail = flightPoint(shot.from, shot.to, age - back * 1.4, shot.flight, shot.arc ?? ARC_HEIGHT);
           const side = (back % 2 === 0 ? 1 : -1) * 2.5;
           this.drawTwinkle(trail.x + side, trail.y - side * 0.5, 2.6 - back * 0.4, tint.glow, 0.9 - back * 0.18);
         }

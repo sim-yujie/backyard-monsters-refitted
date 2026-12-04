@@ -1,3 +1,4 @@
+import { incomeProjectionStandIn } from "../../../../testing/incomeProjection.js";
 import { afterEach, beforeEach, describe, expect, mock, setSystemTime, test } from "bun:test";
 import { Save } from "../../../../database/models/save.model.js";
 import { User } from "../../../../database/models/user.model.js";
@@ -38,7 +39,7 @@ const matches = (row: Row, where: Row): boolean =>
           : row[key] === value
   );
 
-interface StandIn {
+interface StandIn extends ReturnType<typeof incomeProjectionStandIn> {
   findOne: (entity: unknown, where: Row) => Promise<Row | null>;
   find: (entity: unknown, where: Row) => Promise<Row[]>;
   transactional: (run: (tx: StandIn) => Promise<unknown>) => Promise<unknown>;
@@ -50,6 +51,7 @@ interface StandIn {
 }
 
 const em: StandIn = {
+  ...incomeProjectionStandIn((entity, where) => em.find(entity, where)),
   findOne: async (entity: unknown, where: Row) =>
     (tables.get(entity) ?? []).find((row) => matches(row, where)) ?? null,
   find: async (entity: unknown, where: Row) => (tables.get(entity) ?? []).filter((row) => matches(row, where)),
@@ -409,5 +411,29 @@ describe("the hatch quest at the attack load (patch 7.8)", () => {
     expect(hatchHave()).toBe(4);
     // Written with the attack, so the next catch-up of the outpost finds none of them.
     expect(jobQuestEvents(catchUpArmyRow(outpost as never, defenderMain() as never, now()).jobs)).toEqual({});
+  });
+});
+
+describe("the attack load's levels for Inferno monsters (beta 10)", () => {
+  test("an Inferno monster brought up through the Cavern fights at its Inferno Academy level", async () => {
+    const attackerSave = tables.get(Save)!.find((row) => row.basesaveid === 2526)!;
+    attackerSave.baseid_inferno = 7001;
+    attackerSave.academy = { C1: { level: 4 } };
+    attackerSave.monsters = { housed: { C1: 5, IC2: 4 } };
+    // Housing to keep them and a Flinger to send them.
+    attackerSave.buildingdata = {
+      ...(attackerSave.buildingdata as Row),
+      "2": { id: 2, t: 15, X: 400, Y: 0, l: 3 },
+      "3": { id: 3, t: 5, X: 0, Y: 400, l: 3 },
+    };
+    tables.get(Save)!.push({ basesaveid: 7002, baseid: "7001", userid: ATTACKER, type: "inferno", academy: { IC2: { level: 3 } } });
+    attackerSave.homebase = ["241", "207"];
+    attackerSave.flinger = 3;
+
+    const session = await attack(OUTPOST_BASEID);
+
+    expect(session?.entryHoused).toEqual({ "2000241207": { C1: 5, IC2: 4 } });
+    // Before beta 10 the surface read the main Academy only, so IC2 fought at level 1.
+    expect(session?.attackerAcademy).toEqual({ C1: 4, IC2: 3 });
   });
 });

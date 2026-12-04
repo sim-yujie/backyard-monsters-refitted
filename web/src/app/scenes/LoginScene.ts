@@ -12,7 +12,7 @@ import {
 import { fetchMaintenance, maintenanceRefusal, type MaintenanceNotice, type MaintenanceRefusal } from "@/api/maintenance";
 import { maintenanceBlock, onMaintenanceBlock, setMaintenanceBlock } from "@/app/maintenanceBlock";
 import { MaintenanceCard } from "@/ui/MaintenanceCard";
-import { ApiError, NetworkError } from "@/api/http";
+import { ApiError, get, NetworkError } from "@/api/http";
 import { unlockInbox } from "@/game/achievements/unlockInbox";
 import { clearTestHistory } from "@/game/baiter/testHistory";
 import { worldChat } from "@/game/chat/chatSession";
@@ -21,6 +21,8 @@ import { takeSignInNotice } from "@/app/signInNotice";
 import { CREDITS_URL, DISCORD_URL, PATREON_URL, PRIVACY_URL, TERMS_URL, TURNSTILE_SITE_KEY } from "@/config";
 import { openBugReport } from "@/ui/bugReport/BugReportDialog";
 import { modalLayer } from "@/ui/events/WhatsNewDialog";
+import { formatAmount } from "@/ui/format";
+import { icon } from "@/ui/icons";
 import { Panel } from "@/ui/Panel";
 import type { Scene, SceneContext } from "../SceneManager";
 import { SceneName } from "../sceneName";
@@ -104,6 +106,27 @@ const plainText = (input: HTMLInputElement): void => {
   input.autocapitalize = "none";
   input.spellcheck = false;
   input.setAttribute("autocorrect", "off");
+};
+
+const addPasswordToggle = (input: HTMLInputElement): void => {
+  const control = document.createElement("div");
+  control.className = "login-password";
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "btn btn--ghost login-password__toggle";
+  toggle.setAttribute("aria-controls", input.id);
+
+  const setVisible = (visible: boolean): void => {
+    input.type = visible ? "text" : "password";
+    const action = visible ? "Hide password" : "Show password";
+    toggle.setAttribute("aria-label", action);
+    toggle.title = action;
+    toggle.replaceChildren(icon(visible ? "eyeOff" : "eye", 18));
+  };
+  setVisible(false);
+  toggle.addEventListener("click", () => setVisible(input.type === "password"));
+  input.before(control);
+  control.append(input, toggle);
 };
 
 /** The line under the form that swaps between signing in and signing up. */
@@ -418,6 +441,8 @@ export class LoginScene implements Scene {
       autocomplete: "current-password",
     });
     plainText(email.input);
+    plainText(password.input);
+    addPasswordToggle(password.input);
     email.input.value = carried.email ?? "";
 
     const error = document.createElement("p");
@@ -455,6 +480,18 @@ export class LoginScene implements Scene {
     this.muteSignIn(maintenanceBlock() !== null);
     // During maintenance the card's Try again is the way on, not the form.
     if (!maintenanceBlock()) (email.input.value ? password.input : email.input).focus();
+
+    void get("/public/player-count", {}, { token: null }).then(({ active24h }) => {
+      if (!form.isConnected || typeof active24h !== "number" || !Number.isSafeInteger(active24h) || active24h < 0) return;
+      const activity = document.createElement("p");
+      activity.className = "login-form__activity";
+      const count = document.createElement("strong");
+      count.textContent = formatAmount(active24h);
+      activity.append(count, ` ${active24h === 1 ? "player" : "players"} in the last 24 hours`);
+      form.append(activity);
+    }).catch(() => {
+      // The count is optional and the form is already ready to use.
+    });
   }
 
   /** Asks for the email and has the server send a reset link. */

@@ -1,0 +1,13 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 6 small SOLID effect pieces for the browser game Backyard Monsters Revamped: molten slag thrown off by the champion Korath's "Breath of Fire" (a jet of flame he breathes at a flying monster; the attached korath-portrait.png shows Korath, a lava-rock golem). Grid of 3 columns x 2 rows of equal 512x512 cells. The background of the WHOLE image is flat pure magenta (#FF00FF), no gradient, no texture, no shadow on it.
+
+Row 1 is the MODERN look: crisp stylised 3D-rendered painted pieces, rich saturation, warm key light from the upper left, glossy molten highlights, readable shadows, like Korath's own rock in the portrait.
+Row 2 is the CLASSIC look (the original 2009 Flash game): the SAME three pieces in the same cells, same silhouettes and sizes, but as a soft grainy late-2000s pre-rendered 3D sprite: matte, dusty, darker and less saturated, deep near-black shadow sides, dull ember orange instead of bright gold.
+
+The three pieces (the same in both rows):
+1. Column 1: a MOLTEN SLAG GLOB, a ragged teardrop of dark basalt rock pointing RIGHT, its nose cracked open with glowing yellow-orange molten fissures, a short torn molten drip trailing to the left.
+2. Column 2: a craggy jagged SLAG SHARD pointing RIGHT, dark volcanic rock with blazing molten fissures, sharp broken edges.
+3. Column 3: a small CLUSTER of three burning cinder chunks of different sizes flying to the right, each a dark rock bit with a hot glowing core.
+
+Each piece about 45% of its cell, centred, chunky, readable when shrunk to 8-16 pixels. Menacing and premium: no outlines, no white borders, no sticker look, no cute shapes, no faces, no ground and no cast shadow under the pieces, no glow halo on the magenta. Keep each piece fully inside its own cell, never touching another piece. No text, no labels, no numbers, no grid lines, no frames.

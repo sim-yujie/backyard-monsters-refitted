@@ -37,8 +37,7 @@ import { armyParts, campHead, movesPart, roomParts, shortageList, watchMoreRows 
 import { resultView } from "./autoAttackResultView";
 import { RepeatBar } from "./RepeatBar";
 import { REAL_TIMERS, type BarTimers } from "./repeatBarTiming";
-import { watchQueuePlace } from "./repeatQueue";
-import { artUrl } from "@/artUrl";
+import { QUEUE_NOTE, queueWords, watchQueuePlace } from "./repeatQueue";
 import "@/ui/styles/autoattack.css";
 
 /**
@@ -47,10 +46,11 @@ import "@/ui/styles/autoattack.css";
  * panel (Repeat attack). The end-of-attack panel's Attack again that also
  * opened it is gone (owner, 18 Nov 2026).
  *
- * The owner's rules, as the screens carry them: the sheet is always shown,
- * since monsters are spent, and lists the champion and bombs the attack
- * brings ("Includes Gorgo L5 and 3 bombs"); anything missing greys Attack now
- * out and is listed; one attack per press; the result shows the loot, the
+ * The owner's rules, as the screens carry them: from the map's base window
+ * a plan that can run starts at once (owner, 1 Dec 2026: the window shows the
+ * army, the champion, the bombs and the fee, so no "Attack now" sheet asks
+ * again); the confirm sheet still shows for a refusal (what is missing, listed)
+ * and for "Move and attack", so monsters never move unseen; one attack per press; the result shows the loot, the
  * losses, the damage this attack added and the camp's total, and
  * "Conquered!" at the takeover threshold, with the takeover offer an attack
  * by hand gets.
@@ -112,7 +112,10 @@ const sheet = (title: string, className: string): { backdrop: HTMLElement; panel
   // The working bar's sheet, and the confirm and refusal sheets, are compact
   // cards on a phone upright, not the whole screen (attack.css, autoattack.css;
   // the confirm and refusal ones since the lead's vetting, 16 Nov 2026).
-  backdrop.className = `popup-backdrop attack-end__backdrop${
+  // Every sheet of the flow (confirm, march, refusal, result) sits in the
+  // same place, so nothing jumps sideways between them; beside the camp's
+  // drawer where a centred one would cover it (autoattack.css).
+  backdrop.className = `popup-backdrop attack-end__backdrop auto-attack__backdrop${
     className.includes("auto-attack--bar") ? " auto-attack__backdrop--bar" : ""
   }${/auto-attack--(confirm|failed|result)/.test(className) ? " auto-attack__backdrop--card" : ""}`;
   const panel = new Panel({ title, closable: false, className: `map-panel attack-end auto-attack ${className}` });
@@ -236,48 +239,28 @@ const columnsOf = (army: HTMLElement, side: HTMLElement, banner: HTMLElement | n
   return columns;
 };
 
-/** The hourglass beside the place in the battle line: painted, as the game's icons are (patch 9.1). */
-export const QUEUE_ICON = artUrl("/assets/popups/hourglass.png");
-
-/** The words under the working bar: "Attacking…", or the place in line (neon round 1, 26 Nov 2026). */
-export const queueWords = (place: number | null): string => (place === null ? "Attacking…" : `Waiting in line · #${place}`);
-
-/** Under the place: that nothing is taken yet and the attack needs no tap. */
-export const QUEUE_NOTE = "Nothing spent yet · starts by itself";
-
 /**
- * The line under the working bar, which swaps to the place in line and back.
- * It always keeps room for two rows, so the sheet never moves.
+ * The working sheet's words for a screen reader: "Attacking…", or the place
+ * in the server's battle line. The march scene shows the same words on its
+ * own badge (RepeatBar), so this line is not drawn.
  */
 const workingLine = (): { element: HTMLElement; show: (place: number | null) => void } => {
   const element = document.createElement("div");
-  element.className = "auto-attack__working";
+  element.className = "auto-attack__working u-visually-hidden";
   element.setAttribute("aria-live", "polite");
-  const row = document.createElement("p");
-  row.className = "auto-attack__line u-muted";
-  const glass = document.createElement("img");
-  glass.className = "auto-attack__line-icon";
-  glass.alt = "";
-  glass.draggable = false;
-  glass.src = QUEUE_ICON;
-  glass.hidden = true;
-  const words = document.createElement("span");
+  const words = document.createElement("p");
   words.className = "auto-attack__line-words";
   words.textContent = queueWords(null);
-  row.append(glass, words);
   const note = document.createElement("p");
   note.className = "auto-attack__line-note";
   note.textContent = QUEUE_NOTE;
   note.hidden = true;
-  element.append(row, note);
+  element.append(words, note);
   return {
     element,
     show: (place) => {
-      const waiting = place !== null;
-      glass.hidden = !waiting;
-      note.hidden = !waiting;
-      row.classList.toggle("u-muted", !waiting);
-      element.classList.toggle("auto-attack__working--line", waiting);
+      note.hidden = place === null;
+      element.classList.toggle("auto-attack__working--line", place !== null);
       words.textContent = queueWords(place);
     },
   };
@@ -314,11 +297,23 @@ export class AutoAttackFlow {
 
   /**
    * Opens the confirm sheet, asking the server for the plan first unless the
-   * caller already has its answer.
+   * caller already has its answer. `direct`: an answer that can run as it is
+   * runs straight away, with no confirm sheet.
    */
-  async start(answer?: AutoAttackPlanResponse): Promise<void> {
+  async start(answer?: AutoAttackPlanResponse, options: { readonly direct?: boolean } = {}): Promise<void> {
     this.closed = false;
     if (answer) {
+      // From the map's base window (owner, 1 Dec 2026): it showed the army and the fee, so a
+      // plan that can run starts at once. A refusal still gets its sheet, and so do moves:
+      // monsters never move between yards the player has not seen ("Move and attack").
+      if (options.direct && answer.plan && repeatRefusal(answer) === null && (answer.moves?.length ?? 0) === 0) {
+        this.plan = answer.plan;
+        this.damage = answer.damage;
+        this.fee = answer.fee ?? 0;
+        this.movesKey = null;
+        await this.run();
+        return;
+      }
       this.confirm(answer);
       return;
     }
@@ -514,10 +509,10 @@ export class AutoAttackFlow {
    * at once. The map hears of the landed attack when the bar lands, so the
    * camp behind the sheet does not change before the bar is done.
    *
-   * While the Repeat waits in the server's battle line (patch 9.1), the army
-   * halts and the line under the bar shows an hourglass and the place
-   * ("#3 in line"); when the turn comes it marches on (neon's direction A,
-   * 26 Nov 2026). There is no Leave button: a wait is short and bounded, and
+   * While the Repeat waits in the server's battle line (patch 9.1), the
+   * scene shows the hourglass and the place ("Waiting in line · #3") over a
+   * darkened field, and a hidden line tells a screen reader; when the turn
+   * comes the army marches on (RepeatBar). There is no Leave button: a wait is short and bounded, and
    * a leave that crossed the turn could not stop the attack.
    */
   private async runWithBar(): Promise<void> {
@@ -538,6 +533,7 @@ export class AutoAttackFlow {
           if (place === null) bar.resume();
           else bar.hold();
           line.show(place);
+          bar.showPlace(place);
         }, timers)
       : () => {};
     try {
@@ -546,6 +542,7 @@ export class AutoAttackFlow {
       // The answer came before the next ask saw the turn: march on now.
       bar.resume();
       line.show(null);
+      bar.showPlace(null);
       for (let left = bar.remainingMs(); left > 0; left = bar.remainingMs()) await timers.wait(left);
       // Before the closed check: a landed attack is always reported.
       this.options.onAttacked?.(result);

@@ -294,7 +294,7 @@ export interface AdminHealthReport {
   telegram: boolean;
 }
 
-type Envelope<T> = ApiEnvelope & T;
+export type Envelope<T> = ApiEnvelope & T;
 
 /** Whether a failed request was the owner-only check saying no (or no such route). */
 export const isNotFound = (err: unknown): boolean =>
@@ -341,10 +341,10 @@ const signedIn = async <T>(request: () => Promise<T>): Promise<T> => {
   }
 };
 
-const adminGet = <T extends ApiEnvelope>(path: string, query?: FormBody): Promise<T> =>
+export const adminGet = <T extends ApiEnvelope>(path: string, query?: FormBody): Promise<T> =>
   signedIn(() => get<T>(path, query));
 
-const adminPost = <T extends ApiEnvelope>(path: string, body: JsonBody): Promise<T> =>
+export const adminPost = <T extends ApiEnvelope>(path: string, body: JsonBody): Promise<T> =>
   signedIn(() => postJson<T>(path, body));
 
 export const fetchMe = (): Promise<Envelope<AdminMe>> => adminGet(`${ADMIN}/me`);
@@ -588,6 +588,104 @@ export const fetchCheatPlayers = (): Promise<Envelope<{ players: CheatPlayer[] }
 export const fetchCheatPlayer = (
   userid: number,
 ): Promise<Envelope<{ player: CheatPlayer; history: CheatEntry[] }>> => adminGet(`${ADMIN}/flagged/${userid}`);
+
+// ---- Suspicious play (server: services/suspicious/scan.ts) ----
+
+export interface SuspiciousPlayer {
+  userid: number;
+  username: string;
+  banned: boolean;
+  level: number | null;
+  /** When their main yard was made, ISO. */
+  madeAt: string | null;
+}
+
+/** One account a check flagged, and why in words with the numbers. */
+export interface SuspiciousFlag {
+  userid: number;
+  check: string;
+  why: string;
+  /** The heaviest list: past the line, not only listed. */
+  flagged?: boolean;
+}
+
+/** Accounts on one device or network, or a help-feeding group. Labels only, never addresses. */
+export interface SuspiciousGroup {
+  label: string;
+  kind: "device" | "network" | "help";
+  device: string | null;
+  userids: number[];
+  /** Accounts in the group when the server kept only the first 50 in `userids`. */
+  size?: number;
+  why: string;
+}
+
+export interface SuspiciousPair {
+  a: number;
+  b: number;
+  label: string;
+  why: string;
+}
+
+export interface SuspiciousLoop {
+  label: string;
+  device: string;
+  kind: "loop" | "storm";
+  why: string;
+  signedInAs: number[];
+}
+
+export interface SuspiciousResult {
+  version: 1;
+  day: string;
+  partial: boolean;
+  coveredHours: number;
+  totals: { accounts: number; requests: number; actions: number; signedOutRequests: number; signedOutUnauth: number };
+  players: Record<string, SuspiciousPlayer>;
+  scripts: { even: SuspiciousFlag[]; noHousekeeping: SuspiciousFlag[]; agents: SuspiciousFlag[]; botChecks: SuspiciousFlag[] };
+  hours: { long: SuspiciousFlag[]; tabOpen: SuspiciousFlag[] };
+  shared: { groups: SuspiciousGroup[]; lockstep: SuspiciousPair[]; help: SuspiciousGroup[] };
+  empire: {
+    dayBase: string | null;
+    weekBase: string | null;
+    now: "snapshot" | "live";
+    dayGains: SuspiciousFlag[];
+    weekGains: SuspiciousFlag[];
+    climbs: SuspiciousFlag[];
+    newInTop: SuspiciousFlag[];
+  };
+  load: { loops: SuspiciousLoop[]; heaviest: SuspiciousFlag[] };
+  /** For a list the server cut to its first 100 rows, how many it had ("hours.tabOpen": 2345). */
+  listTotals?: Record<string, number>;
+  notes: string[];
+}
+
+export interface SuspiciousScanRow {
+  id: number;
+  day: string;
+  partial: boolean;
+  kind: "daily" | "manual";
+  ranAt: string;
+  byUser: number | null;
+  tookMs: number;
+}
+
+export interface SuspiciousAnswer {
+  scan: (SuspiciousScanRow & { result: SuspiciousResult }) | null;
+  scans: SuspiciousScanRow[];
+  /** Players in the scan with a bot check waiting now. */
+  pending: number[];
+  running: boolean;
+  nextDailyAt: string;
+}
+
+export const fetchSuspicious = (scan?: number): Promise<Envelope<SuspiciousAnswer>> =>
+  adminGet(`${ADMIN}/suspicious`, scan ? { scan } : undefined);
+
+export const scanSuspiciousNow = (): Promise<Envelope<SuspiciousAnswer>> => adminPost(`${ADMIN}/suspicious/scan`, {});
+
+export const sendBotCheck = (userid: number, why: string): Promise<Envelope<{ sent: true; username: string }>> =>
+  adminPost(`${ADMIN}/suspicious/botcheck/${userid}`, { why });
 
 export const fetchShinyAwards = (
   before?: number,
@@ -1171,87 +1269,6 @@ export const fetchPhotoCases = (status: "open" | "closed", offset?: number): Pro
 export const actOnPhoto = (userid: number, action: PhotoAction): Promise<Envelope<{ case: PhotoCaseView }>> =>
   adminPost(`${ADMIN}/photoreports/${userid}/act`, { action });
 
-/* ── Weekend events (`server/src/controllers/admin/weekend.ts`) ─────────── */
-
-export type WeekendEventId = "builders" | "plunder" | "study" | "hatch";
-
-export interface WeekendSettingsView {
-  enabled: boolean;
-  rotation: WeekendEventId[];
-  percent: Record<WeekendEventId, number>;
-  /** `YYYY-MM-DD`, a Saturday. */
-  firstWeekend: string;
-  utcOffsetMinutes: number;
-  lengthHours: number;
-  announceHours: number;
-  overrides: Record<string, WeekendEventId | "skip">;
-  forced: { id: WeekendEventId; since: number; until: number } | null;
-}
-
-export interface WeekendRunView {
-  id: WeekendEventId;
-  title: string;
-  line: string;
-  percent: number;
-  key: string;
-  startsAt: number;
-  endsAt: number;
-  announceAt: number;
-  forced: boolean;
-}
-
-export interface WeekendPlanRowView {
-  key: string;
-  startsAt: number;
-  rotation: WeekendEventId | null;
-  override: WeekendEventId | "skip" | null;
-  runs: WeekendEventId | null;
-}
-
-export interface WeekendPanelView {
-  now: number;
-  settings: WeekendSettingsView;
-  updatedAt: number | null;
-  updatedBy: number | null;
-  state: { active: WeekendRunView | null; next: WeekendRunView | null };
-  plan: WeekendPlanRowView[];
-  /** A local `WEEKEND_FORCE` the server was started with (never in production). */
-  envForced: WeekendEventId | null;
-  events: { id: WeekendEventId; title: string; line: string }[];
-  limits: {
-    minPercent: number;
-    maxPercent: number;
-    minOffsetMinutes: number;
-    maxOffsetMinutes: number;
-    minLengthHours: number;
-    maxLengthHours: number;
-    maxAnnounceHours: number;
-    maxForceHours: number;
-  };
-}
-
-/** One change from the dashboard; the server checks every value again. */
-export type WeekendChange =
-  | {
-      action: "settings";
-      enabled?: boolean;
-      rotation?: WeekendEventId[];
-      percent?: Partial<Record<WeekendEventId, number>>;
-      firstWeekend?: string;
-      utcOffsetMinutes?: number;
-      lengthHours?: number;
-      announceHours?: number;
-    }
-  | { action: "weekend"; weekend: string; event: WeekendEventId | "skip" | null }
-  | { action: "force"; event: WeekendEventId; hours: number }
-  | { action: "stopForce" }
-  | { action: "reset" };
-
-export const fetchWeekend = (): Promise<Envelope<WeekendPanelView>> => adminGet(`${ADMIN}/weekend`);
-
-export const changeWeekend = (change: WeekendChange): Promise<Envelope<WeekendPanelView>> =>
-  adminPost(`${ADMIN}/weekend`, change as unknown as JsonBody);
-
 /* ── Maintenance switch (`server/src/controllers/admin/maintenance.ts`) ── */
 
 export interface MaintenancePanelView {
@@ -1279,35 +1296,6 @@ export const fetchMaintenancePanel = (): Promise<Envelope<MaintenancePanelView>>
 
 export const changeMaintenance = (change: MaintenanceChange): Promise<Envelope<MaintenancePanelView>> =>
   adminPost(`${ADMIN}/maintenance`, change as unknown as JsonBody);
-
-/* ── Monster Madness (`server/src/controllers/admin/monsterMadness.ts`) ── */
-
-/** One run, unix seconds; a stopped run ends when it was stopped. */
-export interface MonsterMadnessRunView {
-  startsAt: number;
-  endsAt: number;
-}
-
-export interface MonsterMadnessPanelView {
-  now: number;
-  /** The run on now, or null: the event is off. */
-  running: MonsterMadnessRunView | null;
-  /** The latest run, on or over. */
-  last: MonsterMadnessRunView | null;
-  /** How long a started run lasts. */
-  days: number;
-  /** The three goals, in points; each pays one of Korath's powers. */
-  goals: number[];
-  updatedAt: string | null;
-  updatedBy: number | null;
-}
-
-export const fetchMonsterMadness = (): Promise<Envelope<MonsterMadnessPanelView>> =>
-  adminGet(`${ADMIN}/monster-madness`);
-
-/** Starts a run from now, or stops the one on now. 409 `alreadyRunning` / `notRunning`. */
-export const changeMonsterMadness = (action: "start" | "stop"): Promise<Envelope<MonsterMadnessPanelView>> =>
-  adminPost(`${ADMIN}/monster-madness`, { action });
 
 /**
  * Chat moderators (server `services/admin/chatModerators.ts`): players whose

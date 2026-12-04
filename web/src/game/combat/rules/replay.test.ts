@@ -206,20 +206,17 @@ describe("golden replays", () => {
   // look and turns only on a defender that reaches or hits her, as in Flash.
   // An attack started under older rules is replayed with `flashKrallen` off
   // and plays as it was fought: these are both Krallen fixtures' digests
-  // under 8.6's rules before that change (mixed-waves moved with patch 9.1's
-  // ground-circle pebble blast, which is not versioned).
+  // under 8.6's rules before that change, on beta 10's monster numbers and
+  // main-yard Spurtz reload (neither is versioned, so they moved with them;
+  // mixed-waves moved again with beta 10's ground-circle pebble blast, and
+  // every fixture on the sandbox yard with beta 10's one-level Spurtz Cannons).
   it.each([
-    ["mixed-waves", "613d14a54e3264a7"],
-    ["korath-and-krallen", "ba2e64367ed6247c"],
+    ["mixed-waves", "632be82792fce72d"],
+    ["korath-and-krallen", "76512061dad7b1bb"],
   ])("%s replays to its old digest under older rules (flashKrallen off)", (name, digest) => {
     const fixture = read<Fixture>(`${FIXTURE_DIR}${name}.json`);
-    const old = replayAttack({
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ...(inputOf(fixture) as any),
-      flashKrallen: false,
-      wholeHealth: false,
-      powerlessKorath: false,
-    });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const old = replayAttack({ ...(inputOf(fixture) as any), flashKrallen: false, wholeHealth: false });
     expect(old.digest).toBe(digest);
     expect(fixture.expected.digest).not.toBe(digest);
   }, REPLAY_TIMEOUT_MS);
@@ -227,50 +224,56 @@ describe("golden replays", () => {
   // Whole health (player report, Reii, 25 Nov 2026): Flash keeps a monster's
   // health whole (`SecNum.Set` rounds it). An attack started under older rules
   // is replayed with `wholeHealth` off and plays as it was fought: these are
-  // every fixture's digests under patch 8.6's rules (mixed-waves moved with
-  // patch 9.1's ground-circle pebble blast).
+  // every fixture's digests under patch 8.6's rules, on beta 10's numbers,
+  // main-yard Spurtz reload and one-level Spurtz Cannons (plain level 1, Gold and Black level 5).
   it.each([
-    ["both-caged-champions", "c07e954543467057"],
-    ["bunker-defence", "2de3cd0499385cea"],
-    ["burrow-rush", "53831507368691ad"],
-    ["caged-champion", "3ed24369a24d4933"],
-    ["caged-korath", "d2e32fb103b3d28f"],
-    ["champion-and-bunkers", "4219b7c8ebcf4bf2"],
+    ["both-caged-champions", "be420e4ad2fbb948"],
+    ["bunker-defence", "8cea16eaaceec698"],
+    ["burrow-rush", "24b82e0031b0d48a"],
+    ["caged-champion", "b76041bdbbecf6b3"],
+    // Its 8.6 digest at today's reach went with the longer flyer reach (owner,
+    // 1 Dec 2026): Korath's fireballs at the Teratorns reach further.
+    ["caged-korath", "d5856f93797d4179"],
+    ["champion-and-bunkers", "3c13becac3023818"],
     ["champion-brain", "1380f0c9edcb5603"],
     ["champion-defensive", "fb4f893d5708a583"],
     ["champion-offensive", "6599382b177c1975"],
     ["champion-power", "603879c541246e9f"],
     ["empty-yard", "0541193f927361a1"],
-    ["fomor-both-sides", "6ce49ed9d17d7a57"],
-    ["korath-and-krallen", "6f9a4e725bdd0bf4"],
-    ["lab-abilities", "51688836711f72f8"],
-    ["lab-split", "b5eda6f428b9952a"],
-    ["maze", "fa958d6ef25e02d4"],
-    ["mixed-waves", "d6f153d8924ee18e"],
-    ["outpost-core", "6713db87c1fb3e35"],
-    ["pokey-rush", "08c500fd34fe817f"],
-    ["raid-east", "5bad54817e80c9c3"],
+    // Its Fomors at power level 1 since the Monster Madness abilities (27 Nov
+    // 2026): the rage of power levels 2 and 3 went with them, so its 8.6
+    // digest at 3 and 2 is no longer reachable.
+    ["fomor-both-sides", "9ca72284a13f9b92"],
+    ["korath-and-krallen", "6b9d46a528ed806b"],
+    ["lab-abilities", "90425a53cf0b182d"],
+    ["lab-split", "57b13209bc3006fb"],
+    ["maze", "5634c44b8acf8061"],
+    ["mixed-waves", "520c96865a665910"],
+    ["outpost-core", "8e506eda7be82a60"],
+    ["pokey-rush", "733203ce515d328c"],
+    ["raid-east", "167e904d37a2542f"],
   ])("%s replays to its 8.6 digest with wholeHealth off", (name, digest) => {
     const fixture = read<Fixture>(`${FIXTURE_DIR}${name}.json`);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const old = replayAttack({ ...(inputOf(fixture) as any), wholeHealth: false, powerlessKorath: false });
+    const old = replayAttack({ ...(inputOf(fixture) as any), wholeHealth: false });
     expect(old.digest).toBe(digest);
   }, REPLAY_TIMEOUT_MS);
 
-  // Patch 9.6 (owner, 1 Dec 2026): Korath has no powers in beta 9, whatever
-  // his power level. An attack started under older rules is replayed with
-  // `powerlessKorath` off and plays as it was fought: these are both Korath
-  // fixtures' digests on 9.4's rules, his fireball, flame and quake included.
-  it.each([
-    ["caged-korath", "d2e32fb103b3d28f"],
-    ["korath-and-krallen", "3bc91aa3557c5b89"],
-  ])("%s replays to its 9.4 digest, Korath's powers on, with powerlessKorath off", (name, digest) => {
-    const fixture = read<Fixture>(`${FIXTURE_DIR}${name}.json`);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const old = replayAttack({ ...(inputOf(fixture) as any), powerlessKorath: false });
-    expect(old.digest).toBe(digest);
-    expect(fixture.expected.digest).not.toBe(digest);
-  }, REPLAY_TIMEOUT_MS);
+  // Patch 9.6 (main, merged back 2 Dec 2026) fought Korath with no powers;
+  // beta 10 gives them back with event gems. Both Korath fixtures fight him
+  // powered by default, and only a replay of an attack started on 9.6's rules
+  // (`powerlessKorath: true`) fights him without them, to another battle.
+  it.each(["caged-korath", "korath-and-krallen"])(
+    "%s fights Korath with his powers by default and without them only with powerlessKorath on",
+    (name) => {
+      const fixture = read<Fixture>(`${FIXTURE_DIR}${name}.json`);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const input = inputOf(fixture) as any;
+      expect(replayAttack({ ...input, powerlessKorath: false }).digest).toBe(fixture.expected.digest);
+      expect(replayAttack({ ...input, powerlessKorath: true }).digest).not.toBe(fixture.expected.digest);
+    },
+    REPLAY_TIMEOUT_MS,
+  );
 
   it("does not mutate the yard it was handed", () => {
     const fixture = read<Fixture>(`${FIXTURE_DIR}empty-yard.json`);

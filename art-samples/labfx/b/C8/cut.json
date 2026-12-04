@@ -1,0 +1,51 @@
+{
+  "id": "C8",
+  "take": "b",
+  "oneLook": true,
+  "cells": [
+    {
+      "name": "bite",
+      "job": "bite-2",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 0,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "spit",
+      "job": "light-2",
+      "grid": [
+        3,
+        2
+      ],
+      "index": 1,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "wisp",
+      "job": "light-2",
+      "grid": [
+        3,
+        2
+      ],
+      "index": 2,
+      "kind": "light",
+      "gamma": 0.6
+    },
+    {
+      "name": "drop",
+      "job": "bite-2",
+      "grid": [
+        2,
+        2
+      ],
+      "index": 2,
+      "kind": "light",
+      "gamma": 0.6
+    }
+  ]
+}

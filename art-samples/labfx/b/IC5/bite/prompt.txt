@@ -1,0 +1,9 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 4 separate LIGHT effect pieces for the browser game Backyard Monsters Revamped, in a grid of 2 columns x 2 rows: four different takes on ONE piece, a FANG-BITE: predator jaws clamping on the struck monster, for Balthazar (a winged infernal predator with fangs)'s Lab ability "Monster Hunter" (its blows on monsters do double or triple damage). The background of the WHOLE image is flat PURE BLACK (#000000), no gradient, no stars, no texture. The pieces are painted in bright WHITE and silver-grey only (no colour at all): the game tints them in code and lays each over a dark ink copy of itself, and black means fully see-through. Match the attached reference sheet (style-ref.png): aggressive, sharp, menacing painterly brushwork, torn edges; no smooth geometric rings, no cartoon icons, no vector outlines. The attached monster portrait is only for mood; do not paint the monster.
+
+The piece: two OPPOSING CURVED JAW-ARCS, one above and one below, curving toward each other like a closing bite, each arc lined with 3 to 4 sharp fangs pointing inward; torn painterly edges. It must read when shrunk to 38 px: arcs 6 to 7 px thick at that size. Fill about 80% of the cell.
+
+Four takes: (1) two jaw-arcs nearly closed; (2) wide-open jaws; (3) jaws with long curved front fangs; (4) jagged, broken jaw-arcs.
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.

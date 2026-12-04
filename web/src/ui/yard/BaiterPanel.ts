@@ -12,19 +12,24 @@ import {
   clampArmy,
   clampLevel,
   emptyArmy,
+  hasCrystalUnlocks,
   isUnlocked,
   maxOf,
   myArmy,
   myLevels,
+  powerOfUnlocks,
   spaceOf,
+  unlocksOf,
   withChampion,
   withoutChampion,
   type BaiterRun,
   type TestArmy,
   type TestChampion,
 } from "@/game/baiter/baiterSession";
+import { arenaRequested, type ArenaSetup } from "@/game/baiter/arena";
 import { recentTests, replayOf, type RecordedTest } from "@/game/baiter/testHistory";
 import { CHAMPION_STANCES, isChampionStance } from "@/game/combat/rules";
+import { ABILITIES_PER_CHAMPION, abilitiesInFight } from "@/game/events/crystals";
 import { maxTrainingLevel, monsterEntry } from "@/game/monsters/monsterCatalogue";
 import { CHAMPION_CATALOGUE } from "@/game/yard/championCatalogue";
 import { STANCE_TEXT, championName, monsterName } from "@/ui/attack/ArmyPanel";
@@ -35,6 +40,7 @@ import { gameIcon } from "@/ui/gameIcon";
 import type { BaiterView } from "@/game/yard/yardIntent";
 import { BaiterFriends, leftText, type BaiterFriendsOptions, type FriendsView } from "./BaiterFriends";
 import { QuantityStepper } from "@/ui/QuantityStepper";
+import { ArenaView } from "./ArenaView";
 import "@/ui/styles/baiter.css";
 import "@/ui/styles/baiterFriends.css";
 
@@ -49,8 +55,10 @@ import "@/ui/styles/baiterFriends.css";
  * then a grid of cards, one per test monster (the 18 surface monsters,
  * unlocked ones first, locked ones tagged), each with its own level picker
  * and a stepper whose Fill takes as many as still fit; then the champions
- * (one ordinary champion at any level, power level and Mode, plus Krallen at
- * any level and power level: she has no Mode, owner 25 Nov 2026), Clear and
+ * (one ordinary champion at any level, number of crystal unlocks (0 to 3,
+ * with the abilities they bring named under it, owner 30 Nov 2026) and Mode,
+ * plus Krallen at any level and her own power level: she has no Mode, owner
+ * 25 Nov 2026, and no crystal abilities), Clear and
  * **Start test**. Start hands the test to the Baiter scene;
  * nothing here talks to the server, and a test is free. On a phone the
  * window is a full-screen sheet and the grid scrolls.
@@ -91,6 +99,12 @@ export interface BaiterPanelOptions {
    * army is capped by THEIR Baiter, and Start asks the server for their yard.
    */
   readonly host?: BaiterHost;
+  /**
+   * LOCAL TEST GAME ONLY: the Champion Arena tab (owner, 30 Nov 2026,
+   * `ArenaView.ts`); by default the address's `?arena=1`. A production
+   * build never shows it, and a friend's test never does.
+   */
+  readonly arena?: boolean;
 }
 
 /** Whose yard a friend's test army is for. */
@@ -129,11 +143,17 @@ interface ChampionSlot {
   readonly pick: HTMLSelectElement | HTMLInputElement;
   readonly details: HTMLElement;
   readonly level: HTMLSelectElement;
+  /**
+   * The ordinary champion's Crystal unlocks, 0 to 3 (owner, 30 Nov 2026), or
+   * Krallen's own power level, 0 to 2: the pick's `pl` either way.
+   */
   readonly power: HTMLSelectElement;
-  /** The Power picker's field, hidden for a champion with no power levels (Korath, patch 9.6). */
+  /** The power picker's field, hidden for a champion with no power levels in a test (Korath). */
   readonly powerField: HTMLElement;
   /** The Mode picker; none on Krallen's, who has no Mode (patch 8.7). */
   readonly mode: HTMLSelectElement | null;
+  /** The abilities the ordinary champion fights with; none on Krallen's, who has none. */
+  readonly abilities: HTMLElement | null;
 }
 
 export class BaiterPanel {
@@ -163,6 +183,8 @@ export class BaiterPanel {
   /** A friend's test is being started: the server is asked for their yard. */
   private starting = false;
   private readonly gate: HTMLElement;
+  /** The Arena tab's control (local test game only), or null. */
+  private arenaTab: HTMLButtonElement | null = null;
 
   constructor(options: BaiterPanelOptions) {
     this.options = options;
@@ -273,6 +295,13 @@ export class BaiterPanel {
     army.className = "baiter__view baiter__view--army";
     army.append(lead, top, list, foot);
 
+    // LOCAL TEST GAME ONLY: the Champion Arena, a tab after the others (`?arena=1`).
+    const arena =
+      import.meta.env.DEV && !options.host && (options.arena ?? arenaRequested(window.location.search))
+        ? new ArenaView({ save: options.save, blocked: options.blocked, onStart: (setup) => this.runArena(setup) })
+        : null;
+    const extra: [string, HTMLElement][] = arena ? [["Arena", arena.element]] : [];
+
     // The player's own tests: never a test they ran of a friend's yard.
     const recent = (options.recent ?? recentTests()).filter((test) => !test.run.friend);
     if (options.friends && !options.host) {
@@ -303,8 +332,9 @@ export class BaiterPanel {
         ["Invite", friends.invite],
         ["Invited me", friends.invitedMe],
         ["Results", friends.results],
+        ...extra,
       ];
-      const order: readonly BaiterView[] = ["army", "invite", "invitedMe", "results"];
+      const order: readonly BaiterView[] = ["army", "invite", "invitedMe", "results", ...(arena ? ["arena" as const] : [])];
       // The tabs in the window's fixed head, so they never scroll away on a phone.
       this.popup.setHead(
         this.tabs(views, Math.max(0, order.indexOf(options.view ?? "army")), (index) => {
@@ -321,15 +351,27 @@ export class BaiterPanel {
         this.recentList(recent),
       );
       this.body.append(
-        this.tabs([
-          ["Army", army],
-          [`Recent tests (${recent.length})`, history],
-        ]),
+        this.tabs(
+          [["Army", army], [`Recent tests (${recent.length})`, history], ...extra],
+          arena && options.view === "arena" ? 2 : 0,
+        ),
         army,
         history,
+        ...extra.map(([, view]) => view),
+      );
+    } else if (arena) {
+      this.body.append(
+        this.tabs([["Army", army], ...extra], options.view === "arena" ? 1 : 0),
+        army,
+        arena.element,
       );
     } else {
       this.body.append(army);
+    }
+    if (arena) {
+      this.arenaTab = this.tabControls[this.tabControls.length - 1] ?? null;
+      // Five tabs on a phone: the arena's own style (dev only) makes them fit.
+      this.arenaTab?.parentElement?.classList.add("baiter__tabs--arena");
     }
     this.popup.setContent(this.body);
     this.render();
@@ -342,7 +384,11 @@ export class BaiterPanel {
   }
 
   /** Shows the friend tab `view` (beta 9 #4). */
-  show(view: FriendsView | "army"): void {
+  show(view: FriendsView | "army" | "arena"): void {
+    if (view === "arena") {
+      this.arenaTab?.click();
+      return;
+    }
     const index = (["army", "invite", "invitedMe", "results"] as const).indexOf(view);
     this.tabControls[index]?.click();
   }
@@ -533,11 +579,13 @@ export class BaiterPanel {
       for (const t of ORDINARY_CHAMPIONS) type.append(option(String(t), championName(t)));
       type.addEventListener("change", () => {
         const current = this.champion(false);
+        const t = Number(type.value);
         this.testArmy = type.value
           ? withChampion(this.testArmy, {
-              t: Number(type.value),
+              t,
               l: current?.l ?? 1,
-              pl: current?.pl ?? 0,
+              // Another champion keeps the number of crystal unlocks picked.
+              pl: hasCrystalUnlocks(t) ? powerOfUnlocks(t, current ? unlocksOf(current) : 0) : (current?.pl ?? 0),
               ...(current?.s ? { s: current.s } : {}),
             })
           : current
@@ -554,7 +602,12 @@ export class BaiterPanel {
 
     const who = krallen ? championName(KRALLEN_TYPE) : "Champion";
     const level = select("baiter-champion__level", `${who}'s level`);
-    const power = select("baiter-champion__power", `${who}'s power level`);
+    // Crystal unlocks for Gorgo, Drull, Fomor and Korath (owner, 30 Nov 2026);
+    // Krallen is no crystal champion and keeps her own power level.
+    const power = select("baiter-champion__power", krallen ? `${who}'s power level` : `${who}'s crystal unlocks`);
+    power.title = krallen
+      ? "Krallen's own power level, 0 to 2. She has no crystal abilities."
+      : "How many of the champion's three crystal abilities are unlocked";
     // Krallen has no Mode (owner, 25 Nov 2026, patch 8.7): no picker on hers.
     const mode = krallen ? null : select("baiter-champion__mode", `${who}'s Mode`);
     for (const one of mode ? CHAMPION_STANCES : []) {
@@ -569,7 +622,12 @@ export class BaiterPanel {
       this.render();
     };
     level.addEventListener("change", () => change((one) => ({ ...one, l: Number(level.value) })));
-    power.addEventListener("change", () => change((one) => ({ ...one, pl: Number(power.value) })));
+    power.addEventListener("change", () =>
+      change((one) => ({
+        ...one,
+        pl: hasCrystalUnlocks(one.t) ? powerOfUnlocks(one.t, Number(power.value)) : Number(power.value),
+      })),
+    );
     mode?.addEventListener("change", () => {
       const stance = mode.value;
       if (isChampionStance(stance)) change((one) => ({ ...one, s: stance }));
@@ -577,11 +635,16 @@ export class BaiterPanel {
 
     const details = document.createElement("div");
     details.className = "baiter-champion__details";
-    const powerField = field("Power", power);
+    const powerField = field(krallen ? "Power level" : "Crystal unlocks", power);
     details.append(field("Level", level), powerField, ...(mode ? [field("Mode", mode)] : []));
     element.append(details);
+    const abilities = krallen ? null : text("p", "baiter-champion__abilities", "");
+    if (abilities) {
+      abilities.setAttribute("aria-live", "polite");
+      element.append(abilities);
+    }
 
-    this.slots.push({ krallen, pick, details, level, power, powerField, mode });
+    this.slots.push({ krallen, pick, details, level, power, powerField, mode, abilities });
     return element;
   }
 
@@ -643,15 +706,36 @@ export class BaiterPanel {
     if (slot.pick instanceof HTMLInputElement) slot.pick.checked = champion !== undefined;
     else slot.pick.value = champion ? String(champion.t) : "";
     slot.details.hidden = !champion;
+    if (slot.abilities) slot.abilities.hidden = !champion;
     if (!champion) return;
     fillNumbers(slot.level, 1, championLevels(champion.t));
-    const powers = championPowerLevels(champion.t);
-    fillNumbers(slot.power, 0, powers);
-    // Korath has no powers in beta 9 (patch 9.6): no Power picker on his pick.
-    slot.powerField.hidden = powers === 0;
     slot.level.value = String(champion.l);
-    slot.power.value = String(champion.pl);
+    // Korath's abilities unlock only with event gems (owner, 1 Dec 2026): a
+    // test gives him none, so no picker and no ability line.
+    const powered = championPowerLevels(champion.t) > 0;
+    slot.powerField.hidden = !powered;
+    if (slot.abilities) slot.abilities.hidden = !powered;
+    if (!powered) {
+      fillNumbers(slot.power, 0, 0);
+      slot.power.value = "0";
+    } else if (hasCrystalUnlocks(champion.t)) {
+      const unlocks = unlocksOf(champion);
+      fillNumbers(slot.power, 0, ABILITIES_PER_CHAMPION);
+      slot.power.value = String(unlocks);
+      const names = abilitiesInFight(champion.t, champion.l, unlocks);
+      if (slot.abilities) slot.abilities.textContent = `Abilities: ${names.length > 0 ? names.join(" · ") : "none unlocked"}`;
+    } else {
+      fillNumbers(slot.power, 0, championPowerLevels(champion.t));
+      slot.power.value = String(champion.pl);
+    }
     if (slot.mode) slot.mode.value = champion.s ?? DEFAULT_STANCE;
+  }
+
+  /** Starts a Champion Arena fight (local test game only): the own yard, as it stands now, copied. */
+  private runArena(setup: ArenaSetup): void {
+    if (this.options.blocked) return;
+    const save = this.options.save();
+    this.options.onRun({ save, army: emptyArmy(save), baiterLevel: this.options.level, arena: setup });
   }
 
   private run(): void {

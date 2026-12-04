@@ -1,3 +1,4 @@
+import { devFrostOf, devSkins } from "@/game/attack/monsterSkins";
 import { guideBus, GuideScreen } from "@/game/guide/guideBus";
 import { tutTarget, TutTarget } from "@/game/guide/targets";
 import { Container } from "pixi.js";
@@ -24,7 +25,12 @@ import {
 } from "@/game/attack/AttackSession";
 import { consumeAttackTarget, fromInfernoYard, type AttackTarget } from "@/game/attack/attackTarget";
 import { targetLabel } from "@/game/attack/attackSave";
-import { BattleWallClock } from "@/game/attack/battleWallClock";
+import {
+  BattleWallClock,
+  FRAME_BUDGET_MS,
+  QUIET_FRAME_BUDGET_MS,
+  drivenByWallClock,
+} from "@/game/attack/battleWallClock";
 import { baiterTarget, consumeBaiterRun, setBaiterRun, type BaiterRun } from "@/game/baiter/baiterSession";
 import { friendTarget, friendTitle, testerRunOf } from "@/game/baiter/friendTest";
 import { baiterRefusalOf, baiterTestsApi, BAITER_REFUSAL_TEXT } from "@/api/baiterTests";
@@ -42,7 +48,8 @@ import { consumeRaidRun, raidSpawnsUntil, raidTarget, type RaidRun } from "@/gam
 import { MOLOCH_RAID_TITLE, MOLOCH_RAIDERS } from "@/game/inferno/emergenceText";
 import { isMolochRaid } from "@/game/inferno/molochRaid";
 import { backToInferno } from "@/game/inferno/tribeReturn";
-import { tribeTitle } from "@/game/raid/raidText";
+import { raidTribeTitle } from "@/game/raid/frostRaid";
+import { setFrostSnow } from "@/game/raid/frostSnow";
 import { Camera } from "@/game/Camera";
 import { fixedWorkSource } from "@/game/yard/buildingWork";
 import { setOwnYardTarget, type OwnYardTarget } from "@/game/yard/ownYards";
@@ -449,11 +456,13 @@ export class AttackScene implements Scene {
     this.minimap?.draw();
 
     // The clock runs in battle time; the session rate-limits what listeners hear.
-    // A battle the player fights is owed the wall time since it last ran, so
-    // it neither pauses in a hidden tab nor crawls on slow frames
-    // (`battleWallClock.ts`); a playback goes at the frames' pace.
+    // A battle the player fights, and a raid's playback, is owed the wall
+    // time since it last ran, so it neither pauses in a hidden tab nor crawls
+    // on slow frames (`battleWallClock.ts`); a replay goes at the frames' pace.
     const session = this.session;
-    if (session && !session.playback && this.wallClock) this.wallClock.frame();
+    // A raid catching up a gap draws nothing meanwhile, so its frames run it longer.
+    if (session && drivenByWallClock(session) && this.wallClock)
+      this.wallClock.frame(session.raiding && session.catchingUp ? QUIET_FRAME_BUDGET_MS : FRAME_BUDGET_MS);
     else session?.advance(deltaSeconds);
     // Every frame, so the caged champion hands over to the battle layer on
     // the frame it comes out, rather than at the strip's slower beat.
@@ -512,6 +521,12 @@ export class AttackScene implements Scene {
     // The defender's harvesters, hatcheries and the rest animate only while
     // working (#255).
     this.renderer.setWork(fixedWorkSource(response));
+    // Frostmaw's frost raid (beta 10): the snow sweeps in over the yard as
+    // the fight opens, and stays for the yard after it (`frostSnow.ts`).
+    if (this.raidRun?.raid.frost) {
+      this.renderer.setFrostSnow(true, "sweep");
+      setFrostSnow(true);
+    }
     this.renderer.show(yard);
     // An attacker never sees a trap until it fires (`BTRAP.as:33-43`, #66);
     // the battle layer reveals each one as the engine reports it going off.
@@ -551,6 +566,12 @@ export class AttackScene implements Scene {
       // Dev only: `?descentYard=13` fights a practice under the Descent burn,
       // to see it before the Descent's own attacks exist (Inferno WP 1.21).
       ...(import.meta.env.DEV && this.practice ? devDescentYard(window.location.search) : {}),
+      // Dev only: `?monsterSkin=frost` draws the attacking side as the frost tribe (beta 10).
+      ...(import.meta.env.DEV ? devSkins(window.location.search) : {}),
+      // Dev only, a practice fight: the frost skins fight with frost too (beta 10).
+      ...(import.meta.env.DEV && this.practice ? devFrostOf(window.location.search) : {}),
+      // Dev only, the local test game's Champion Arena (`?arena=1`): Krampus may attack.
+      ...(import.meta.env.DEV && this.run?.arena ? { devWildChampions: true } : {}),
     });
     this.session = session;
     this.unsubscribe = session.subscribe((state) => this.onSessionChange(state));
@@ -567,9 +588,9 @@ export class AttackScene implements Scene {
     this.mountPlugins(session, target, yard, context);
     session.start();
 
-    // Runs the battle while frames are stopped (a hidden tab); idle on a playback.
+    // Runs the battle while frames are stopped (a hidden tab); idle on a replay.
     const wallClock = new BattleWallClock((seconds, budgetMs) => {
-      if (!session.playback) session.advance(seconds, budgetMs);
+      if (drivenByWallClock(session)) session.advance(seconds, budgetMs);
     });
     wallClock.start();
     this.wallClock = wallClock;
@@ -597,6 +618,7 @@ export class AttackScene implements Scene {
       dock,
       dockTabs,
       hudSlot,
+      hudLayer: context.overlay.content,
       modal: context.overlay.modal,
       guide: context.overlay.guide,
       battleLayer: this.battleLayer,
@@ -642,7 +664,10 @@ export class AttackScene implements Scene {
             changeArmy: () => {
               const friend = this.run?.friend;
               setYardIntent(
-                friend?.role === "tester" ? { kind: "baiterFriend", inviter: friend.inviter.userid } : { kind: "baiter" },
+                friend?.role === "tester"
+                  ? { kind: "baiterFriend", inviter: friend.inviter.userid }
+                  : // The Champion Arena (dev only) reopens on its own tab, the picks kept.
+                    { kind: "baiter", ...(import.meta.env.DEV && this.run?.arena ? { view: "arena" as const } : {}) },
               );
               context.goTo(SceneName.YARD);
             },
@@ -782,7 +807,9 @@ export class AttackScene implements Scene {
         ? this.raidRun
           ? isMolochRaid(this.raidRun.raid)
             ? MOLOCH_RAID_TITLE
-            : `${tribeTitle(this.raidRun.raid.tribe)} raid`
+            : this.raidRun.wave
+              ? this.raidRun.wave.title
+              : `${raidTribeTitle(this.raidRun.raid)} raid`
           : "Wild monster raid"
         : isDefenceWatch(this.watchRun)
           ? `Defence replay: ${this.watchRun.defence.attacker.name}`
@@ -1214,6 +1241,11 @@ export class AttackScene implements Scene {
       status.textContent =
         `Your yard · ${this.buildingCount} buildings · ${state.buildingsDestroyed} destroyed · ` +
         (state.phase === "ended" ? "over" : `${state.creepsAlive} attacking`);
+      return;
+    }
+    // A wave event's wave: its status pill says it all (neon's direction A).
+    if (this.raiding && this.raidRun?.wave) {
+      status.hidden = true;
       return;
     }
     if (this.raiding) {

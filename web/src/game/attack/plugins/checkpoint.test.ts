@@ -10,7 +10,6 @@ import { Notices } from "@/ui/maproom/Notices";
 import {
   CHECKPOINT_INTERVAL_MS,
   DROP_HOLD_AFTER_MS,
-  REQUEST_TIMEOUT_MS,
   RETRY_MS,
   createCheckpointPlugin,
 } from "./checkpoint";
@@ -171,17 +170,25 @@ describe("the checkpoint plugin", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("sends at once on a drop, then every few seconds while the battle runs", async () => {
+  it("sends at once on a drop, then every ten seconds while the battle runs", async () => {
     mount();
     session.appendFling({ x: -200, y: -200, monsters: { C1: 1 } });
     expect(send).toHaveBeenCalledTimes(1);
     await flush();
 
     session.advance(2);
-    vi.advanceTimersByTime(CHECKPOINT_INTERVAL_MS);
+    await vi.advanceTimersByTimeAsync(9999);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(session.dropsHeld()).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
     await flush();
     expect(send).toHaveBeenCalledTimes(2);
     expect(sent[1]!.tick).toBe(160);
+
+    await vi.advanceTimersByTimeAsync(9999);
+    expect(send).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(send).toHaveBeenCalledTimes(3);
   });
 
   it("keeps one in flight and sends the newest state when it returns", async () => {
@@ -274,7 +281,9 @@ describe("the checkpoint plugin", () => {
     session.appendFling({ x: -200, y: -200, monsters: { C1: 1 } });
     await flush();
     expect(send).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(RETRY_MS);
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(send).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
     expect(send).toHaveBeenCalledTimes(2);
     expect(sent).toHaveLength(1);
   });
@@ -296,6 +305,35 @@ describe("the checkpoint plugin", () => {
         return { error: 0, stored: true };
       });
     };
+
+    it("starts the ten-second pause from an unconfirmed drop between timer checkpoints", async () => {
+      offline();
+      mount();
+      await vi.advanceTimersByTimeAsync(2500);
+      fling();
+      expect(send).toHaveBeenCalledTimes(1);
+
+      // The quiet timer fires at ten seconds, only 7.5 seconds after the drop.
+      await vi.advanceTimersByTimeAsync(7500);
+      expect(session.dropsHeld()).toBe(false);
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(session.dropsHeld()).toBe(false);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(session.dropsHeld()).toBe(true);
+      expect(() => fling()).toThrow(DropsHeldError);
+    });
+
+    it("does not pause for quiet progress checkpoints failing after all drops were confirmed", async () => {
+      mount();
+      fling();
+      await flush();
+      offline();
+
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(send.mock.calls.length).toBeGreaterThan(1);
+      expect(session.dropsHeld()).toBe(false);
+      expect(reconnecting()).toBe(false);
+    });
 
     it("pauses new drops once a drop has gone ten seconds unconfirmed, and resumes once one is confirmed", async () => {
       offline();
@@ -355,9 +393,17 @@ describe("the checkpoint plugin", () => {
       );
       mount();
       fling();
-      await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS + RETRY_MS);
-      expect(send.mock.calls.length).toBeGreaterThanOrEqual(2);
-      expect(sent.length).toBeGreaterThanOrEqual(1);
+      const signal = send.mock.calls[0]![1]!.signal!;
+      await vi.advanceTimersByTimeAsync(6999);
+      expect(signal.aborted).toBe(false);
+      expect(send).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(signal.aborted).toBe(true);
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(send).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(send).toHaveBeenCalledTimes(2);
+      expect(sent).toHaveLength(1);
       expect(session.dropsHeld()).toBe(false);
       await vi.advanceTimersByTimeAsync(DROP_HOLD_AFTER_MS);
       expect(session.dropsHeld()).toBe(false);

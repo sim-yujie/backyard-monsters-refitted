@@ -1,7 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { Container, Texture, TextureSource } from "pixi.js";
 import type { BaseLoadResponse } from "@/api/types";
-import type * as Rules from "@/game/combat/rules";
 import { TICKS_PER_SECOND, type BattleVisualEvent, type MonsterRanks } from "@/game/combat/rules";
 import { readYard } from "@/game/yard/yardModel";
 import {
@@ -22,21 +21,7 @@ import { splashLook } from "./punchyMoments";
  * whirlwind (the flash alone, over its rings) and a Wormzer popping up to
  * bite (light); Project X's death blast and the Town Hall falling keep their
  * old look; and the battle comes out the same as one nobody draws.
- *
- * Korath has no powers in beta 9 (patch 9.6, `BattleOptions.powerlessKorath`),
- * so no quake goes off in a live fight; the quake's look is still drawn for
- * the rules before and for beta 10's gems, so these sessions fight by the
- * rules that still give him his quake.
  */
-
-vi.mock("@/game/combat/rules", async (importOriginal) => {
-  const rules = await importOriginal<typeof Rules>();
-  return {
-    ...rules,
-    createBattle: (...[yard, options]: Parameters<typeof rules.createBattle>) =>
-      rules.createBattle(yard, { ...options, powerlessKorath: false }),
-  };
-});
 
 type BuildingRow = { id: number; t: number; l: number; X: number; Y: number };
 

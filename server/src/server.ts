@@ -1,6 +1,6 @@
-import { startWeekendSettingsRefresh } from "./services/events/weekendSettings.js";
+import { startScheduleRefresh } from "./services/events/eventSchedule/scheduleCache.js";
+import { freezeIfDue, syncCatalogue } from "./services/events/eventSchedule/scheduleSave.js";
 import { startMaintenanceRefresh } from "./services/admin/maintenance.js";
-import { startMonsterMadnessRefresh } from "./services/events/monsterMadnessRuns.js";
 import { getCurrentDateTime } from "./utils/getCurrentDateTime.js";
 import { ensureWelcomeLaunch } from "./services/events/mr2Welcome.js";
 import Koa, { type Next } from "koa";
@@ -19,6 +19,7 @@ import { onAppError } from "./middleware/appErrors.js";
 import { bodyParsers } from "./middleware/bodyLimits.js";
 import { jsonBodyCompat } from "./middleware/jsonBody.js";
 import { realActionTracker } from "./middleware/realAction.js";
+import { playTracker } from "./middleware/playTracker.js";
 import { processLanguagesFile } from "./middleware/processLanguageFile.js";
 import { logMissingAssets, requestLogging } from "./middleware/requestLogging.js";
 import { corsCacheControl } from "./middleware/corsCacheControlSetup.js";
@@ -29,6 +30,9 @@ import { Env } from "./enums/Env.js";
 import { initAnticheat } from "./scripts/anticheat/anticheat.js";
 import { initialize as initVersionManifest } from "./config/VersionManifestConfig.js";
 import { startChatServer } from "./chat/chatServer.js";
+import { pageBuildContext } from "./middleware/pageBuild.js";
+import { closeConnectionsWhileStopping, keepCaddyConnections, stopGracefullyOnSigterm } from "./utils/gracefulShutdown.js";
+import { dispose as disposeLogs } from "@logtape/logtape";
 import { startLiveMap } from "./services/maproom/live/startLiveMap.js";
 import { publishMailNudge } from "./chat/chatControl.js";
 import { setMailNudge } from "./services/mail/mailNudge.js";
@@ -41,6 +45,8 @@ import { startReplayWorkerWatch } from "./services/base/combat/replayWorkerWatch
 import { warmReplayPool } from "./services/base/combat/replayRunner.js";
 import { startInfernoPlayerFinaliser } from "./services/inferno/infernoPlayerFinalise.js";
 import { startRetentionSweep } from "./services/privacy/retention.js";
+import { flushPlayCounters, startPlayRecorder } from "./services/suspicious/playStore.js";
+import { startSuspiciousScan } from "./services/suspicious/scan.js";
 import { startAllianceProgress } from "./services/alliance/progressFeed.js";
 import { startAlertSweep } from "./services/alerts/alertSweep.js";
 import { startDailySummary } from "./services/alerts/dailySummary.js";
@@ -52,7 +58,7 @@ import { trustedProxies } from "./config/ProxyConfig.js";
 import { startupRefusals } from "./config/StartupSafety.js";
 import { redisActivityRecorder, setActivityRecorder } from "./services/stats/activity.js";
 import { getDailySummary, startDailyStats } from "./services/stats/dailyStats.js";
-import { startServerErrorFlush } from "./services/errors/errorStore.js";
+import { flushServerErrors, startServerErrorFlush } from "./services/errors/errorStore.js";
 
 // `ctx.ip` comes from the clientIp middleware, which believes CF-Connecting-IP
 // only from a trusted proxy (issue #214), so Koa's own proxy trust stays off.
@@ -100,11 +106,13 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // lets anyone in; then every few seconds.
   await startMaintenanceRefresh(() => postgres.em.fork());
 
-  startChatServer();
+  const chatServer = startChatServer();
   // The live map (beta 9): zone versions bumped by every write a map cell shows, published once a
   // second (`services/maproom/live/liveZones.ts`), and the online flag's check every 15 s.
   startLiveMap();
 
+  // While a release stops this server, every answer closes its connection (B10-24, `gracefulShutdown.ts`).
+  app.use(closeConnectionsWhileStopping);
   app.use(clientIp());
   // A server error logged during a request keeps who sent it (`utils/errorCapture.ts`).
   app.use((ctx, next) => errorRequestScope(ctx, next));
@@ -120,6 +128,8 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
 
   // Logs
   app.use(logMissingAssets);
+  // The page's build id (`pb`) into the log context, before the request logger writes its record (beta 10).
+  app.use(pageBuildContext);
   if (process.env.ENV !== Env.LOCAL) app.use(requestLogging);
 
   // Serve static files
@@ -138,6 +148,8 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
 
   // How fast requests are answered, for the owner's dashboard (`services/health/`).
   app.use(trackResponseTimes);
+  // The Suspicious play tab's counters (`services/suspicious/recorder.ts`): every request and real action, in memory.
+  app.use(playTracker());
 
   app.use(ErrorInterceptor);
   // What Koa sees outside the routes, a client that closed mid-download above all (#274).
@@ -153,10 +165,13 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   await initVersionManifest();
   await initAnticheat();
 
-  // The weekend events' live settings, read now and every minute
-  // (`services/events/weekendSettings.ts`); the dashboard changes them.
-  startWeekendSettingsRefresh(() => postgres.em.fork());
-  startMonsterMadnessRefresh(() => postgres.em.fork());
+  // The stored events schedule (every event's dates and numbers, the weekend
+  // boosts, Monster Madness and the wave events), read now and every minute
+  // and seeded on the first start (`services/events/eventSchedule/scheduleCache.ts`);
+  // the owner's Events page changes it.
+  // On start it also adds events newly built in code; every refresh copies
+  // runs that have started for good ("copied at start", `scheduleSave.ts`).
+  startScheduleRefresh(() => postgres.em.fork(), { onStart: syncCatalogue, afterLoad: freezeIfDue });
 
   // "New to Map Room 2": players already on Map Room 2 get their 10 days from
   // the first start of a server with this feature (`services/events/mr2Welcome.ts`).
@@ -173,21 +188,36 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // Finishes attacks whose window closed without a save (issue #138).
   // `ATTACK_FINALISER_SWEEP=off` leaves the sweep to another server sharing
   // the same database, such as a second development server.
+  // The background sweeps' stops, run first when a release stops the server
+  // (`gracefulShutdown.ts`), so none starts new database work meanwhile.
+  const sweeps: (readonly [string, () => unknown])[] = [];
   if (process.env.ATTACK_FINALISER_SWEEP !== "off") {
-    startAttackFinaliser();
+    sweeps.push(["attack finaliser", startAttackFinaliser()]);
     // Inferno player attacks left without a save (`infernoPlayerFinalise.ts`).
-    startInfernoPlayerFinaliser();
+    sweeps.push(["Inferno attack finaliser", startInfernoPlayerFinaliser()]);
   }
 
   // Deletes mail, battle records and chat reports past their retention limits,
   // once a UTC day (`config/RetentionConfig.ts`, the Privacy Policy). Two
   // servers sharing a database run it once between them; `RETENTION_SWEEP=off`
   // turns it off on this one.
-  if (process.env.RETENTION_SWEEP !== "off") startRetentionSweep(postgres.em);
+  if (process.env.RETENTION_SWEEP !== "off") sweeps.push(["retention sweep", startRetentionSweep(postgres.em)]);
+
+  // The dashboard's Suspicious play tab (`services/suspicious/`): the counters,
+  // added to the database every minute, and the daily scan just after 00:00
+  // UTC, which two servers sharing a database run once between them.
+  // `SUSPICIOUS_PLAY=off` turns both off on this server; `SUSPICIOUS_SCAN=off`
+  // only the daily scan.
+  if (process.env.SUSPICIOUS_PLAY !== "off") {
+    sweeps.push(["suspicious play counters", startPlayRecorder(() => postgres.em.fork(), process.env.SECRET_KEY ?? "")]);
+    if (process.env.SUSPICIOUS_SCAN !== "off") {
+      sweeps.push(["suspicious play scan", startSuspiciousScan({ em: () => postgres.em.fork(), flush: flushPlayCounters })]);
+    }
+  }
 
   // Alliance weekly goals fed by quest events, and the daily territory tally
   // (`services/alliance/progressFeed.ts`); `ALLIANCE_PROGRESS=off` turns it off.
-  if (process.env.ALLIANCE_PROGRESS !== "off") startAllianceProgress(postgres.em);
+  if (process.env.ALLIANCE_PROGRESS !== "off") sweeps.push(["alliance progress", startAllianceProgress(postgres.em)]);
 
   // The owner's dashboard (`docs/design/admin-dashboard-api.md`): who played
   // and what they did each UTC day, kept in Redis for 8 days; the server's
@@ -197,22 +227,24 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   setActivityRecorder(redisActivityRecorder(redis), (err) => logger.warn(`Dashboard activity not recorded: ${err}`));
   // New mail tells the player's game over the chat gateway (`services/mail/mailNudge.ts`).
   setMailNudge(publishMailNudge);
-  startServerErrorFlush(postgres.em);
+  sweeps.push(["server error flush", startServerErrorFlush(postgres.em)]);
   if (process.env.DASHBOARD_STATS !== "off") {
-    startDailyStats({
+    const stopStats = startDailyStats({
       em: postgres.em,
       redis,
       logDir: process.env.ENV === Env.LOCAL ? null : LOG_DIR,
       logBase: LOG_BASE,
     });
+    sweeps.push(["daily stats", stopStats]);
   }
 
   // Telegram alerts to the owner (docs/alerts.md): full disk, missed backup,
   // error jumps, the database or Redis gone. Off unless TELEGRAM_BOT_TOKEN and
   // TELEGRAM_CHAT_ID are set.
-  startAlertSweep({ redis, sql: (query) => postgres.em.fork().execute(query) });
+  const stopAlerts = startAlertSweep({ redis, sql: (query) => postgres.em.fork().execute(query) });
+  if (stopAlerts) sweeps.push(["alert sweep", stopAlerts]);
   // And yesterday's numbers every morning, just after 00:00 UTC (08:00 SGT).
-  startDailySummary({
+  const stopSummary = startDailySummary({
     redis,
     summary: (day) =>
       getDailySummary(day, {
@@ -222,6 +254,7 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
         logBase: LOG_BASE,
       }),
   });
+  if (stopSummary) sweeps.push(["daily summary", stopSummary]);
 
   // The Map Room 1 bot sweep (grow, repair, revenge) was removed in beta 9:
   // bots are decommissioned (owner, 12 + 13 Nov 2026). Their accounts stay,
@@ -290,11 +323,26 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
     }`
   );
 
-  app.listen(PORT, () => {
+  const httpServer = app.listen(PORT, () => {
     console.log(`
 ${ascii_node}
 Server running on: ${BASE_URL}:${PORT}
     `);
+  });
+  // Caddy, not this server, closes an idle connection between them (B10-24, `gracefulShutdown.ts`).
+  keepCaddyConnections(httpServer);
+
+  // A release's restart lets open requests finish instead of cutting them off
+  // (beta 10, `utils/gracefulShutdown.ts`); Caddy holds new ones meanwhile.
+  stopGracefullyOnSigterm({
+    http: httpServer,
+    stoppers: [["chat sockets", () => chatServer.stop(true)], ...sweeps],
+    closers: [
+      ["server error buffer", () => flushServerErrors(postgres.em.fork())],
+      ["database", () => postgres.orm.close()],
+      ["Redis", () => redis.close()],
+      ["log files", () => disposeLogs()],
+    ],
   });
 })().catch((e) => {
   logger.error(`Startup failed: ${e}`);

@@ -73,7 +73,7 @@
   },
   "expected": {
     "ticks": 9260,
-    "damage": 0.5678335003367465,
+    "damage": 0.21884595192261713,
     "destroyed": null,
     "attackloot": {
       "r1": 0,
@@ -88,69 +88,69 @@
       "r4": 0
     },
     "firedTraps": 0,
-    "destroyedBuildings": 2,
+    "destroyedBuildings": 1,
     "creepsFlung": 46,
     "creepsKilled": 46,
     "championHp": null,
-    "damagedBuildings": 13,
-    "rngDraws": 2408,
+    "damagedBuildings": 14,
+    "rngDraws": 3370,
     "checkpoints": [
       {
         "tick": 800,
-        "digest": "2a2c6bfd86e80fcb"
+        "digest": "9a6692e76c6a8905"
       },
       {
         "tick": 1600,
-        "digest": "13038056b2caf078"
+        "digest": "2e4f8f6b1f7c1b0d"
       },
       {
         "tick": 2400,
-        "digest": "6edd3ddc2de4de56"
+        "digest": "74e1cc43fc9c42f5"
       },
       {
         "tick": 3200,
-        "digest": "271e0d4bf7317cdd"
+        "digest": "fd53b2c8c54cc3d2"
       },
       {
         "tick": 4000,
-        "digest": "e163775d75f68e5f"
+        "digest": "eb7f98e2367da5cc"
       },
       {
         "tick": 4800,
-        "digest": "b82c12cc300ce946"
+        "digest": "a11502d3d47a9905"
       },
       {
         "tick": 5600,
-        "digest": "e9c7d0d78a859591"
+        "digest": "8499dfc4c189abc6"
       },
       {
         "tick": 6400,
-        "digest": "e8725ffbab1ff48d"
+        "digest": "be526a981b9529e2"
       },
       {
         "tick": 7200,
-        "digest": "24bb590a4670df64"
+        "digest": "4e8ffd796b81e69b"
       },
       {
         "tick": 8000,
-        "digest": "47831e0d84dc6e8f"
+        "digest": "06ddc672fbfa935c"
       },
       {
         "tick": 8800,
-        "digest": "36f187c3930cb9f5"
+        "digest": "a9576d70cb8c0afa"
       }
     ],
-    "digest": "257d6122c1eec08c",
+    "digest": "7f2a4241474ae9d3",
     "bunkerLosses": {
       "83": {
-        "C1": 5,
-        "C2": 2
+        "C1": 2,
+        "C2": 1
       }
     },
     "bunkerGarrisons": {
       "83": {
-        "C1": 5,
-        "C2": 2
+        "C1": 8,
+        "C2": 3
       },
       "84": {
         "C6": 2

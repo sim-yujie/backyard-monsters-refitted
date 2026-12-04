@@ -4,6 +4,7 @@ import {
   directionColumn,
   frameRow,
   MIRRORED_HEADINGS,
+  modernSheet,
   REPAINT_LAYOUTS,
   REPAINTED_SHEETS,
   sheetColumn,
@@ -106,7 +107,8 @@ describe("monsters and champions", () => {
 
   it("draw the repaint and its layout with Classic art off", () => {
     for (const sheet of REPAINTED)
-      expect(sheetUrl(sheet).replace(/\?v=.*$/, "")).toBe(`/assets/${REPAINTED_SHEETS[sheet.file]}`);
+      // its painting, or its 3D render where the champion has one (`champ3dSwitch.ts`)
+      expect(sheetUrl(sheet).replace(/\?v=.*$/, "")).toBe(`/assets/${modernSheet(sheet.file)}`);
     for (const sheet of RELAID) {
       const drawn = spriteFor(sheet.key);
       const layout = REPAINT_LAYOUTS[sheet.file];

@@ -106,13 +106,13 @@ import { CLASSIC_OWN_ART, OBSERVATORY_MODERN_ART } from "./revampBuildings";
 /**
  * The towers whose new art players see with the Modern look: the 3D Cannon
  * (20), Sniper (21), Laser (23), Aerial Defense (115), Railgun (118), Magma
- * Tower (132), Spurtz Cannons (136, 137), Monster Bunker (22), Tesla (25)
+ * Tower (132), Spurtz Cannons (136, the Gold 151, 137), Monster Bunker (22), Tesla (25)
  * and Quake Tower (129, in both yards), and in an Inferno yard the 3D Blast Tower (20 and 130) and
  * Sharpshooter (21, `INFERNO_TOWER_TIER_ART`). A tower in `TOWER_TIER_ART`
  * but not here keeps its Flash look. The server's `TOWER_TIER_ART_LEVELS`
  * names the same.
  */
-export const MODERN_TOWERS: readonly number[] = [20, 21, 22, 23, 25, 115, 118, 129, 130, 132, 136, 137];
+export const MODERN_TOWERS: readonly number[] = [20, 21, 22, 23, 25, 115, 118, 129, 130, 132, 136, 137, 151];
 
 /** Where a browser kept the old hidden tower switch (`?towers=new`, "1" on); cleared when the game loads. */
 export const OLD_NEW_TOWER_ART_KEY = "bymr.newTowerArt";
@@ -377,6 +377,13 @@ export const TOWER_TIER_ART: Readonly<Record<number, readonly TierArt[]>> = {
     { from: 1, top: ["top.t1@2x.webp", -38, -48], shadow: ["normal_damaged_shadow.jpg", -31, 10], lift: 0,
       turret: { body: ["body.t1@2x.webp", -38, -34], strip: ["turret.t1@2x.webp", -30, -60, 57, 46, 32], pivot: [-1.5, -28.7],
         aim: TURRET_AIM["136.t1"] } },
+  ],
+  // 151 Gold Spurtz Cannon (GOLD_SPURTZ_TYPE, owner 30 Nov 2026): the same 3D model in gold
+  // (art-samples/gold-spurtz/make.sh), one look for its five levels
+  151: [
+    { from: 1, top: ["top.t1@2x.webp", -38, -47], shadow: ["normal_damaged_shadow.jpg", -31, 10], lift: 0,
+      turret: { body: ["body.t1@2x.webp", -38, -32], strip: ["turret.t1@2x.webp", -29, -58, 55, 43, 32], pivot: [-1.5, -28.7],
+        aim: TURRET_AIM["151.t1"] } },
   ],
   // 137 Black Spurtz Cannon: 3D, one look for its five levels
   137: [

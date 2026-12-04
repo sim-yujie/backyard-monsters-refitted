@@ -1,0 +1,16 @@
+Do NOT run any shell or terminal commands. Answer in Markdown only; do not edit or create any files.
+
+You are the ART DIRECTOR. This is the FINAL review round (round 3) of Korath's Breath of Fire jet before the owner sees it. Last round you ranked B Blister Whip first, A Furnace Lance second, and cut C. I applied your round-2 fixes:
+- Both: ink alpha 0.55 Modern / 0.68 Classic, ink copy only 4% longer and 8% thicker, ink #240804 / #2A0805; your Classic ramps (main #D92B11 / #F25416 / #9E220E, core #FFF6C8 / #FFD24A / #FF9424) with the gradient core stop at 0.62; growth body 0.85 / 1.10 / 1.40, mouth 0.80 / 1.00 / 1.25, impact 0.85 / 1.05 / 1.28; Modern glow 0.38 / 0.50 / 0.55 (capped at the house style's 0.55, not your 0.65); point blank below 90 px: the body band is cropped not squashed, mouth lerp(0.55, 1), impact lerp(0.75, 1) and alpha <= 0.88; hidden mouth: root 5 px lower and the flare 1.15x; the slag is cut, replaced by painted ember streaks (inkless) at level 5 and 6.
+- B: bands 2 and 3 only (alternating, odd frames flipped), body 1.22x with a 1.05 -> 1.15 taper, body 10 px deeper into the mouth, the mouth X 1.0 / Y 0.76 tucked 6 px into the jaw. The painter repainted B's impact (dense filled splash, blunt licks), three new solid throat-cone mouth frames and ember streaks: B-repaint-sheet.png.
+- A: bands 1 and 2 only (odd frames flipped), body 1.25x, mouth X 0.80 / Y 0.70, body 12 px inside the muzzle, a hot under-strip of the same band at half thickness (Modern additive gold 0.35, Classic #FF9424 at 0.5). The painter repainted A's impact as an asymmetric deflected splash, plus ember streaks, a second mouth and tip frame: A-repaint-sheet.png.
+- New: timeline strips (B-/A-timeline-L6-*-2x.png): one swing at level 6, 200% zoom, at 20, 70, 140 (lands), 250, 400 and 470 ms: the mouth snaps open, the front races out, lands, holds at full strength, the mouth cuts off first and the rest shreds into the flyer.
+
+Open and study EVERY picture in this folder (prefix B = Blister Whip, A = Furnace Lance; levels-* = game at 100%, rows L4/L5/L6, columns short / medium / long / steep-up with the mouth hidden; *-2x = 200%; stills-* = over real in-game screenshots at 208%). All are COMPOSITES of real game sprites or real screenshots with the painted jet laid on.
+
+Answer, under 700 words:
+1. Your final ranking (Modern and Classic) and ONE quotable sentence per take for the owner.
+2. Did each round-2 fix land? Name any that made things worse.
+3. At most 4 remaining problems per take, ranked, each with a CODE-ONLY fix (numbers). No more repaints unless something is unusable; if so, say exactly which piece.
+4. Classic: clearly visible fire at full strength now? Yes/no and why.
+5. The timing: are lands = 130 ms (B) / 115 ms (A) and the whole jet 490 / 450 ms right for a swing every ~1 s? Any change.

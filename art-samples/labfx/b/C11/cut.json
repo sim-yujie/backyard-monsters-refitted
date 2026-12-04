@@ -1,0 +1,14 @@
+{
+  "id": "C11",
+  "take": "b",
+  "cells": [
+    {"name": "spore1", "job": "rupture-1", "grid": [4, 2], "index": 4, "kind": "light", "gamma": 0.6, "fit": 74},
+    {"name": "spore2", "job": "rupture-1", "grid": [4, 2], "index": 5, "kind": "light", "gamma": 0.6, "fit": 176},
+    {"name": "spore3", "job": "rupture-1", "grid": [4, 2], "index": 6, "kind": "light", "gamma": 0.6, "fit": 173},
+    {"name": "spore4", "job": "rupture-1", "grid": [4, 2], "index": 7, "kind": "light", "gamma": 0.6, "fit": 156},
+    {"name": "pool", "job": "../shared/shared-splat-ring", "grid": [2, 2], "index": 0, "kind": "light", "gamma": 0.6},
+    {"name": "dart", "job": "../shared/shared-needle", "grid": [2, 2], "index": 0, "kind": "light", "gamma": 0.6},
+    {"name": "slime", "job": {"modern": "solid-m", "classic": "solid-c"}, "grid": [2, 2], "index": 1, "kind": "solid", "despill": false},
+    {"name": "pod", "job": {"modern": "solid-m", "classic": "solid-c"}, "grid": [2, 2], "index": 2, "kind": "solid", "despill": false}
+  ]
+}

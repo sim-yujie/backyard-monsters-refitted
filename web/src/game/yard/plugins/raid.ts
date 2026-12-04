@@ -2,6 +2,9 @@ import { raidApi } from "@/api/raid";
 import { repairActions } from "@/api/yardRepair";
 import { isMolochRaid } from "@/game/inferno/molochRaid";
 import { runRaidAftermath } from "@/game/raid/raidAftermath";
+import { isFrostRaid } from "@/game/raid/frostRaid";
+import { frostSnowOn, setFrostSnow } from "@/game/raid/frostSnow";
+import { preloadSnowGround } from "../YardGround";
 import {
   adoptLoadedRaidResult,
   consumeRaidNote,
@@ -18,6 +21,7 @@ import { RaidYardFlow } from "@/game/raid/raidYardFlow";
 import { repairAllOffer } from "@/game/yard/shop";
 import { RaidYardUi, raidAftermathView, type RaidRepairOffer } from "@/ui/raid/RaidScreens";
 import { YARD_PLUGINS, type YardMounts, type YardPlugin } from "../yardPlugins";
+import { callNextWave } from "./waves";
 
 /**
  * Own-yard plugin for wild monster raids (issue #226 WP4,
@@ -63,6 +67,12 @@ export const raidYardPlugin: YardPlugin = (mounts) => {
   // sheets now, so a slow line has them by the first wave.
   warmRaidSheets(raidWatch.current);
   const stopWarming = raidWatch.subscribe(warmRaidSheets);
+  // A frost raid's snow too, so it sweeps in as soon as the fight opens (beta 10).
+  const warmSnow = (raid: typeof raidWatch.current): void => {
+    if (raid?.frost && raid.phase === "warning") preloadSnowGround();
+  };
+  warmSnow(raidWatch.current);
+  const stopSnow = raidWatch.subscribe(warmSnow);
 
   let flow: RaidYardFlow | null = null;
   const ui = new RaidYardUi({
@@ -94,9 +104,13 @@ export const raidYardPlugin: YardPlugin = (mounts) => {
   adoptLoadedRaidResult(store.save.raidresult);
   const behind = raidResultAheadOfYard(store.save);
   const result = behind ? null : consumeRaidResult((landed) => !isMolochRaid(landed));
+  // A frost raid's yard stays snowed over through its pop-ups (beta 10); a
+  // fight that landed nothing here leaves no snow behind.
+  if (result && isFrostRaid(result)) setFrostSnow(true);
+  else if (!behind && frostSnowOn()) setFrostSnow(false);
   if (result) {
     void runRaidAftermath(
-      { api: raidApi, view: raidAftermathView(overlay.modal, () => repairOffer(mounts), notice) },
+      { api: raidApi, view: raidAftermathView(overlay.modal, () => repairOffer(mounts), notice, callNextWave, (type) => mounts.scene.openBuildMenu(type)) },
       result,
     );
   }
@@ -144,6 +158,7 @@ export const raidYardPlugin: YardPlugin = (mounts) => {
     stopNews();
     stopReloadTimer();
     stopWarming();
+    stopSnow();
     flow?.stop();
     ui.destroy();
   };

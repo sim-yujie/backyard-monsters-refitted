@@ -23,6 +23,7 @@ import { coinNotes, coinStore } from "../../services/events/eventCoins.js";
 import { catchUpYard, type CompletedJob } from "../../services/yard/catchUp.js";
 import { catchUpDamage } from "../../services/yard/catchUpDamage.js";
 import { creditResources } from "../../services/yard/credit.js";
+import { infernoYardLevel, infernoYardPoints } from "../../services/inferno/infernoTribes.js";
 import { flingerClockOf, syncBaseValue, syncDerivedLevels, type FlingerClock } from "../../services/yard/derivedLevels.js";
 import { joinMapRoom2 } from "../../services/yard/mapRoom.js";
 import { moveMushroomsOffBuildings } from "../../services/yard/mushrooms.js";
@@ -158,7 +159,7 @@ export type YardSlices = Partial<
     | "lockerdata"
     | "academy"
     | "champion"
-    // Event prizes kept in the yard (a Korath power, `services/events/korathPower.ts`).
+    // Event prizes kept in the yard (crystals, `services/events/championCrystals.ts`).
     | "rewards"
     | "mushrooms"
     | "researchdata"
@@ -812,6 +813,11 @@ export const runYardAction = async <Schema extends z.ZodType, Report>(
         report,
         playerlevel: playerLevelOf(yard.main),
         playerpoints: playerPointsOf(yard.main),
+        // The Inferno yard's own level (beta 10), for the top bar there; the
+        // main level above stays the account's (chat, profile, map).
+        inferno: yard.inferno
+          ? { level: infernoYardLevel(yard.inferno), points: infernoYardPoints(yard.inferno) }
+          : null,
         // The HCC's presets (beta 9): the player's, from the main row.
         hccpresets: yard.main.hccpresets ?? null,
         // The account's, so from the main row on an outpost's answer too. On
@@ -840,6 +846,7 @@ export const runYardAction = async <Schema extends z.ZodType, Report>(
         report: answer.report,
         playerlevel: answer.playerlevel,
         playerpoints: answer.playerpoints,
+        ...(answer.inferno && { infernolevel: answer.inferno.level, infernopoints: answer.inferno.points }),
         // Once the player has saved one (the column starts NULL).
         ...(answer.hccpresets != null && { hccpresets: answer.hccpresets }),
         ...(answer.achievements.length > 0 && { achievements: answer.achievements }),

@@ -13,6 +13,8 @@ import {
   animationFor,
   creepColour,
   creepZIndex,
+  FACE_FOE_MIN_PX,
+  facingFoe,
   groundWorld,
   headingBetween,
   layoutCreep,
@@ -204,7 +206,7 @@ describe("headings and cells", () => {
       const sheet = sheetOf("G4", level);
       expect(sheet.key).toBe(`G4_${level}`);
       expect(sheet.rows).toBe(30);
-      expect(sheetUrl(sheet).replace(/\?v=.*$/, "")).toBe(`/assets/monsters/korath_${level}-repaint@2x.png`);
+      expect(sheetUrl(sheet).replace(/\?v=.*$/, "")).toBe(`/assets/monsters/korath_${level}-3d@2x.png`);
       const rowAt = (quakeAge: number): number =>
         layoutCreep(korath, sheet, { heading: 0, moving: false, age: 1003, quakeAge }, ORIGIN, STILL).row;
       expect([0, 8, 47, 48, 55, 72].map(rowAt)).toEqual([20, 21, 25, 26, 26, 29]);
@@ -235,6 +237,26 @@ describe("headings and cells", () => {
     expect(headingBetween({ x: 0, y: 0 }, { x: 5, y: 0 })).toBe(0);
     expect(headingBetween({ x: 0, y: 0 }, { x: 0, y: 5 })).toBeCloseTo(Math.PI / 2);
     expect(headingBetween({ x: 0, y: 0 }, { x: 0, y: 0 })).toBeNull();
+  });
+
+  it("turns a creep standing and swinging at a monster to face it, as the caged Korath and the Fomor did not (1 Dec)", () => {
+    const degrees = (d: number): number => (d * Math.PI) / 180;
+    // Korath faced down (84°) at a Fomor up-left of him (159°): he turns to it.
+    expect(facingFoe(degrees(84), { x: 0, y: 0 }, { x: -100, y: 38 })).toBeCloseTo(Math.atan2(38, -100));
+    // The Fomor faced the Town Hall (54°) with Korath up-right (-21°): he turns too.
+    expect(facingFoe(degrees(54), { x: 0, y: 0 }, { x: 100, y: -38 })).toBeCloseTo(Math.atan2(-38, 100));
+    // Across the ±180° seam the gap is measured the short way: 175° to -175° is 10°, inside the dead zone.
+    expect(facingFoe(degrees(175), { x: 0, y: 0 }, { x: -100, y: -17.6 })).toBe(degrees(175));
+  });
+
+  it("holds the heading while the foe drifts inside the dead zone or is right on top of it", () => {
+    const degrees = (d: number): number => (d * Math.PI) / 180;
+    const at = (d: number, r = 100) => ({ x: Math.cos(degrees(d)) * r, y: Math.sin(degrees(d)) * r });
+    expect(facingFoe(degrees(30), { x: 0, y: 0 }, at(40))).toBe(degrees(30));
+    expect(facingFoe(degrees(30), { x: 0, y: 0 }, at(16))).toBe(degrees(30));
+    expect(facingFoe(degrees(30), { x: 0, y: 0 }, at(50))).toBeCloseTo(degrees(50));
+    // Nearer than the minimum distance, even straight behind: no turn.
+    expect(facingFoe(degrees(30), { x: 0, y: 0 }, at(210, FACE_FOE_MIN_PX - 1))).toBe(degrees(30));
   });
 });
 
@@ -693,11 +715,22 @@ describe("AttackBattleLayer over a session", () => {
   it("adds its own containers after what the overlay already holds", () => {
     const { overlay, marker, layer } = setUp();
     expect(overlay.children[0]).toBe(marker);
-    // Effects, tower fire, Spurtz shells, the towers' glow and painted sparks, bars, and the
-    // creep effects (projectiles, smoke, numbers).
-    expect(overlay.children).toHaveLength(8);
+    // Effects, tower fire, Spurtz shells, the towers' glow and painted sparks, bars, Fomor's
+    // painted bolt, the champions' immune pops and the creep effects (projectiles, smoke, numbers).
+    expect(overlay.children).toHaveLength(10);
     layer.destroy();
     expect(overlay.children).toEqual([marker]);
+  });
+
+  it("draws the champions' immune pops over the bars and under the numbers and ability words", () => {
+    const { overlay, layer } = setUp();
+    const bars = overlay.children[6]!;
+    const pops = overlay.getChildIndex(layer.immuneEffects.root);
+    const numbers = overlay.getChildIndex(layer.creepEffects.root);
+    // Fomor's painted bolt sits between the bars and the pops, where today's orb is drawn.
+    expect(pops).toBe(overlay.getChildIndex(bars) + 2);
+    expect(numbers).toBe(pops + 1);
+    layer.destroy();
   });
 
   it("gives every flung creep a body in the sorted container and a bar in the overlay", async () => {

@@ -1,0 +1,9 @@
+Generate an image using your image generation tool (one image only, 1024x1024, square). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 4 separate game effect pieces for the browser game Backyard Monsters Revamped (Modern look), in a grid of 2 columns x 2 rows: four takes on ONE piece, RUBBLE CHIPS knocked off a stone wall by Valgos (an infernal brute whose Lab ability "Wall Crusher" cracks the walls next to the one it hits). The background of the WHOLE image is flat pure magenta (#FF00FF), no gradient, no texture, no shadow on it.
+
+Style: the game's MODERN look (see the attached reference effect sheet): crisp stylised 3D-rendered painted pieces, rich saturation, warm key light from the upper left, readable shadows. Menacing, premium; no outlines, no white borders, no sticker look, no cute shapes, no ground and no cast shadow under the pieces. Every piece must read clearly when shrunk to 20-30 pixels.
+
+The piece: a small burst of 3 to 5 chunky ANGULAR WALL CHIPS flying apart: broken blocks of pale sandstone and blue-grey slate masonry with sharp fractured faces, a few tiny grit specks between them. Four takes: (1) three big chips and grit; (2) five smaller chips in a spray; (3) two large slabs and a few splinters; (4) chips with a puff of pale stone dust behind them.
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.

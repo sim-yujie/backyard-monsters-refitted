@@ -24,11 +24,18 @@ import type { ResourceAmounts } from "../../services/yardplanner/costs.js";
  *   her `champion` entry as `la` (`services/events/krallenReward.ts`). A
  *   Krallen of any level carries it in a fight (levels 1-2 added 15 Nov
  *   2026); a player without a Krallen gets nothing. The Krallen Hunt's 3x mark pays it (`events.ts`).
- * - `korath`: one of Korath's powers, `power` 1 Burn, 2 Breath of Fire, 3
- *   Fists of Doom (Monster Madness, `monsterMadness.ts`). It sets his power
- *   level to at least `power`, never lower, and is kept in the yard's
- *   `rewards` so a Korath raised later hatches with it
- *   (`services/events/korathPower.ts`).
+ * - `korath`: one of Korath's powers, as beta 9's Monster Madness paid it.
+ *   Refused since beta 10 (`grant.ts`, `rewardProblem`): his abilities
+ *   unlock with crystals only (owner, 1 Dec 2026). Kept in the type so an
+ *   old claim still reads.
+ * - `crystal`: Monster Madness crystals, `count` of them, kept in the
+ *   yard's `rewards` until the player spends each on a champion's next
+ *   ability (`services/events/championCrystals.ts`).
+ * - `eventClear`: the run's clear (Monster Madness's goal, owner 30 Nov
+ *   2026): no prize of its own, but one the player picks, the Spurtz
+ *   Cannon's next tier or a crystal (`services/events/eventClears.ts`). The
+ *   tier is claimed by itself the moment the counter reaches it
+ *   (`monsterMadnessClears.ts`); a Claim records it too.
  * - `eventCoins`: event coins (`services/events/eventCoins.ts`), the
  *   currency the decorations shop takes. They live in `bym.event_coins`,
  *   not in the yard, and never expire. Only big events pay them, through
@@ -44,6 +51,8 @@ export type EventReward =
   | { readonly kind: "krallen" }
   | { readonly kind: "krallenAura"; readonly until: number }
   | { readonly kind: "korath"; readonly power: number }
+  | { readonly kind: "crystal"; readonly count: number }
+  | { readonly kind: "eventClear" }
   | { readonly kind: "eventCoins"; readonly amount: number };
 
 /**

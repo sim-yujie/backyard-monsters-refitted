@@ -131,7 +131,7 @@ const CLASS_MEMBERS: Readonly<Record<BuildingClass, readonly number[]>> = {
   ],
   mushroom: [7],
   wall: [17, 18],
-  tower: [20, 21, 22, 23, 25, 115, 118, 128, 129, 130, 132, 136, 137, 138],
+  tower: [20, 21, 22, 23, 25, 115, 118, 128, 129, 130, 132, 136, 137, 138, 151],
   trap: [24, 117],
   enemy: [27, 127],
   taunt: [52],
@@ -251,6 +251,7 @@ const FOOTPRINTS: Readonly<Record<number, Footprint>> = {
   139: { w: 130, h: 130 },
   140: { w: 130, h: 130 },
   150: { w: 100, h: 100 },
+  151: { w: 70, h: 70 },
 };
 
 /** The 40 x 40 `DEFAULT_FOOTPRINT` of `server/src/game-data/buildingFootprints.ts`. */
@@ -456,6 +457,8 @@ export interface EngineBuilding {
   /** `_middle`, half the footprint height (`BFOUNDATION.as:678`). */
   readonly middle: number;
   readonly maxHp: number;
+  /** Ceiling of the save/readout projection, including an unfinished level 0. */
+  readonly reportedMaxHp?: number;
   readonly fortification: number;
   /** Building, upgrading or fortifying: a busy tower cannot fire (`BTOWER.as:159-161`). */
   readonly busy: boolean;
@@ -611,6 +614,8 @@ export const buildEngineYard = (input: EngineYardInput): EngineYard => {
       h: footprint.h,
       middle: footprint.h * 0.5,
       maxHp: ceiling,
+      reportedMaxHp: maxHp(type, rawLevel > 0 ? rawLevel
+        : data.l === undefined && data.cB === undefined ? 1 : Math.max(0, rawLevel), yardKind),
       fortification: Math.max(0, Math.floor(numberOf(data.fort))),
       busy: numberOf(data.cB) > 0 || numberOf(data.cU) > 0 || numberOf(data.cF) > 0,
       tower: isTower(type),

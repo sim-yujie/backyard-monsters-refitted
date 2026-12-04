@@ -1,0 +1,12 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 8 LIGHT effect frames for the browser game Backyard Monsters Revamped, in a grid of 4 columns x 2 rows, for Project X's Lab ability "Acid Spores" (Project X is a lumpy lime-green mutant with purple tentacles; when it dies it bursts in a blast of acid spores that burns everything around it). The background of the WHOLE image is flat PURE BLACK (#000000), no gradient, no stars, no texture. The pieces are painted in bright WHITE and silver-grey only (no colour at all): the game tints them in code and lays each over a dark ink copy of itself, and black means fully see-through. Match the attached reference sheet (style-ref.png): aggressive, sharp, menacing painterly brushwork, torn edges; no smooth geometric shapes, no cartoon icons, no vector outlines.
+
+Each ROW is one 4-frame FLIPBOOK of a SPORE RUPTURE seen front-on, the frames left to right in time order, all frames the SAME scale and centred on the same point so they play as one animation:
+Frame 1: a tight bubbling pod: a small lumpy sac swelling, a few bubbles on its skin (small, about one third of the cell).
+Frame 2: the pod splits: a violent jagged outward burst of acid, torn spiky splashes flying out in every direction (the biggest, brightest frame, filling most of the cell).
+Frame 3: torn radial froth: ragged foamy streaks and droplets thrown further out, the middle hollowing.
+Frame 4: dissolving wisps: a thin broken ring of fading drips and spore specks drifting apart.
+Row 1 and row 2 are two different takes of the same sequence (row 2 spikier and more torn). Strokes 8 to 10 px thick at 60 px across, reading boldly at 70-80 px.
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.

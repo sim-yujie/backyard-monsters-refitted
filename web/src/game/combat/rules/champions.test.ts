@@ -118,11 +118,6 @@ describe("a champion's building (`ChampionBase.findTarget`)", () => {
 });
 
 describe("Korath (issue #222)", () => {
-  /**
-   * His powers as the rules before patch 9.6 fought them: beta 9 has none
-   * (`BattleOptions.powerlessKorath`, below), so these play by the old rules.
-   */
-  const POWERED = { powerlessKorath: false } as const;
   /** A Champion Cage with a Town Hall beside it for the attackers to go for. */
   const cageYard = () =>
     yardOf({
@@ -149,7 +144,6 @@ describe("Korath (issue #222)", () => {
 
   it("fireballs a flyer for a quarter of his damage from power level 2 at level 4, and it burns", () => {
     const battle = createBattle(cageYard(), {
-      ...POWERED,
       seed: 5,
       defenderChampions: [{ t: 4, l: 4, hp: 200_000, pl: 2, fb: 2 }],
     });
@@ -188,7 +182,6 @@ describe("Korath (issue #222)", () => {
     it(`${burns ? "leaves" : "leaves no"} flame on what he hits defending at power level ${pl} (Burn, owner 11 Nov 2026)`, () => {
       // An attacking Gorgo, tough enough to outlive his blows and burn.
       const battle = createBattle(cageYard(), {
-      ...POWERED,
         seed: 5,
         defenderChampions: [{ t: 4, l: 3, hp: 500_000, pl }],
       });
@@ -207,7 +200,6 @@ describe("Korath (issue #222)", () => {
     it(`${burns ? "burns" : "does not burn"} a defending champion when he attacks at power level ${pl}`, () => {
       // Korath flung at a yard whose cage holds a Gorgo, who comes out to fight him.
       const battle = createBattle(cageYard(), {
-      ...POWERED,
         seed: 5,
         defenderChampions: [{ t: 1, l: 6, hp: 500_000, pl: 0 }],
       });
@@ -218,7 +210,6 @@ describe("Korath (issue #222)", () => {
 
   it("cannot touch a flyer without the fireball", () => {
     const battle = createBattle(cageYard(), {
-      ...POWERED,
       seed: 5,
       defenderChampions: [{ t: 4, l: 4, hp: 200_000, pl: 1 }],
     });
@@ -228,7 +219,6 @@ describe("Korath (issue #222)", () => {
 
   it("quakes after three blows, 48 frames after he stops, from power level 3 at level 5", () => {
     const battle = createBattle(cageYard(), {
-      ...POWERED,
       seed: 5,
       levels: { C6: 10 },
       defenderChampions: [{ t: 4, l: 5, hp: 500_000, pl: 3 }],
@@ -246,7 +236,6 @@ describe("Korath (issue #222)", () => {
 
   it("never quakes a power level short", () => {
     const battle = createBattle(cageYard(), {
-      ...POWERED,
       seed: 5,
       levels: { C6: 10 },
       defenderChampions: [{ t: 4, l: 5, hp: 500_000, pl: 2 }],
@@ -265,7 +254,7 @@ describe("Korath (issue #222)", () => {
       buildings[String(id)] = { id, t: 17, l: 1, X: -40 + index * 20, Y: 140 };
     }
     const yard = yardOf(buildings);
-    const battle = createBattle(yard, { seed: 9, ...POWERED });
+    const battle = createBattle(yard, { seed: 9 });
     fling(battle, 160, {}, { t: 4, l: 6, pl: 3 });
     const { quakes } = korathHits(battle, 1200);
     expect(quakes.length).toBeGreaterThan(0);
@@ -273,8 +262,13 @@ describe("Korath (issue #222)", () => {
     expect(walls.some((wall) => wall.hp < wall.maxHp)).toBe(true);
   });
 
-  describe("no powers in beta 9 (patch 9.6, owner 1 Dec 2026)", () => {
-    it("a caged Korath at power level 3 neither quakes, burns nor fireballs; the old rules still do all three", () => {
+  describe("powerless only for a 9.6 replay (main's 9.6 merged back, 2 Dec 2026)", () => {
+    // Beta 9 took Korath's powers away (patch 9.6); beta 10 gives them back
+    // with event gems, so only `powerlessKorath: true` (the server's replay of
+    // an attack started on 9.6's rules) fights him without them.
+    const POWERLESS = { powerlessKorath: true } as const;
+
+    it("a caged Korath at power level 3 quakes, burns and fireballs by default; a 9.6 replay does none", () => {
       const quakesOf = (options: { powerlessKorath?: boolean }) => {
         const battle = createBattle(cageYard(), {
           seed: 5,
@@ -285,9 +279,9 @@ describe("Korath (issue #222)", () => {
         fling(battle, 140, { C6: 30 });
         return korathHits(battle, 1500).quakes;
       };
-      expect(quakesOf({})).toEqual([]);
-      expect(quakesOf({ powerlessKorath: true })).toEqual([]);
-      expect(quakesOf(POWERED).length).toBeGreaterThan(0);
+      expect(quakesOf({}).length).toBeGreaterThan(0);
+      expect(quakesOf({ powerlessKorath: false }).length).toBeGreaterThan(0);
+      expect(quakesOf(POWERLESS)).toEqual([]);
 
       const flyerHits = (options: { powerlessKorath?: boolean }) => {
         const battle = createBattle(cageYard(), {
@@ -298,8 +292,8 @@ describe("Korath (issue #222)", () => {
         fling(battle, 140, { C14: 3 });
         return korathHits(battle, 1200).hits;
       };
-      expect(flyerHits({})).toEqual([]);
-      expect(flyerHits(POWERED).length).toBeGreaterThan(0);
+      expect(flyerHits({}).length).toBeGreaterThan(0);
+      expect(flyerHits(POWERLESS)).toEqual([]);
 
       const burns = (options: { powerlessKorath?: boolean }) => {
         const battle = createBattle(cageYard(), {
@@ -310,11 +304,11 @@ describe("Korath (issue #222)", () => {
         fling(battle, 140, {}, { t: 1, l: 6, pl: 0 });
         return flamesOf(battle, 1500, true).burning;
       };
-      expect(burns({})).toBe(false);
-      expect(burns(POWERED)).toBe(true);
+      expect(burns({})).toBe(true);
+      expect(burns(POWERLESS)).toBe(false);
     });
 
-    it("an attacking Korath at power level 3 neither quakes nor burns; the old rules still do", () => {
+    it("an attacking Korath at power level 3 quakes and burns by default; a 9.6 replay does neither", () => {
       const quakesOf = (options: { powerlessKorath?: boolean }) => {
         const buildings: Record<string, CombatBuildingDataMap[string]> = {
           "1": { id: 1, t: 14, l: 10, X: 0, Y: 0 },
@@ -323,8 +317,8 @@ describe("Korath (issue #222)", () => {
         fling(battle, 160, {}, { t: 4, l: 6, pl: 3 });
         return korathHits(battle, 1200).quakes;
       };
-      expect(quakesOf({})).toEqual([]);
-      expect(quakesOf(POWERED).length).toBeGreaterThan(0);
+      expect(quakesOf({}).length).toBeGreaterThan(0);
+      expect(quakesOf(POWERLESS)).toEqual([]);
 
       const burns = (options: { powerlessKorath?: boolean }) => {
         const battle = createBattle(cageYard(), {
@@ -335,8 +329,8 @@ describe("Korath (issue #222)", () => {
         fling(battle, 140, {}, { t: 4, l: 3, pl: 3 });
         return flamesOf(battle, 1500, false).burning;
       };
-      expect(burns({})).toBe(false);
-      expect(burns(POWERED)).toBe(true);
+      expect(burns({})).toBe(true);
+      expect(burns(POWERLESS)).toBe(false);
     });
   });
 
@@ -350,15 +344,18 @@ describe("Korath (issue #222)", () => {
 });
 
 describe("Fomor (issue #222)", () => {
-  it("enrages its own side within 250: faster, and a hit costs them a quarter at buff 0.75", () => {
+  it("enrages its own side within 250: faster, and a hit costs them 37% at buff 0.63", () => {
     // A Cannon Tower (20 a shot, 30 splash) beside a harvester.
     const yard = yardOf({
       "1": { id: 1, t: 1, l: 1, X: 0, Y: 0, st: 100_000 },
       "2": { id: 2, t: 20, l: 1, X: 100, Y: 0 },
     });
     const battle = createBattle(yard, { seed: 4 });
-    fling(battle, -60, { C1: 6 }, { t: 3, l: 6, pl: 3 });
-    expect(fomorBuff(6, 3)).toBeCloseTo(0.75, 12);
+    // Power level 1, every live Fomor's: buff 0.6 + 0.03. The power levels
+    // above it are his Monster Madness abilities now, not a bigger rage.
+    fling(battle, -60, { C1: 6 }, { t: 3, l: 6, pl: 1 });
+    expect(fomorBuff(6, 1)).toBeCloseTo(0.63, 12);
+    expect(fomorBuff(6, 3)).toBeCloseTo(0.63, 12);
     const fomorId = championOf(battle, false)!.id;
     const shotsOnEnraged: number[] = [];
     watch(battle, 600, (event, current) => {
@@ -367,8 +364,8 @@ describe("Fomor (issue #222)", () => {
       if (creep?.enraged) shotsOnEnraged.push(event.amount);
     });
     expect(shotsOnEnraged.length).toBeGreaterThan(0);
-    // 20 a shot, 6 of splash at least, each cut to a quarter.
-    for (const amount of shotsOnEnraged) expect(amount).toBeLessThanOrEqual(5);
+    // 20 a shot, 6 of splash at least, each cut to 37%.
+    for (const amount of shotsOnEnraged) expect(amount).toBeLessThanOrEqual(7.4);
   });
 
   it("enrages nothing before its aura first looks, 30 ticks in", () => {

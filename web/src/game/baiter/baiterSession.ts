@@ -5,7 +5,10 @@ import { ownYardTarget } from "@/game/attack/ownYardTarget";
 import { academyRanks } from "@/game/combat/rules/defence";
 import {
   CHAMPION_MAX_FOOD_BONUS,
-  CHAMPION_MAX_POWER_LEVEL,
+  championAbilities,
+  championBasePower,
+  championMaxPower,
+  powerForAbilities,
   KRALLEN_MAX_POWER_LEVEL,
   championByType,
   championStatWithFood,
@@ -16,7 +19,9 @@ import {
 } from "@/game/combat/rules";
 import { academyLevel, housedCount } from "@/game/monsters/housing";
 import { LISTED_MONSTERS, housingSpace, maxTrainingLevel } from "@/game/monsters/monsterCatalogue";
+import { CRYSTAL_CHAMPION_TYPES } from "@/game/events/crystals";
 import { championEntry } from "@/game/yard/championCatalogue";
+import { arenaTarget, type ArenaSetup } from "./arena";
 import type { FriendRun } from "./friendTest";
 import type { TestReport } from "./testReport";
 
@@ -175,16 +180,42 @@ export const championLevels = (t: number): number => championEntry(t)?.levels ??
 const KORATH_TYPE = 4;
 
 /**
- * The highest power level of champion type `t`: 3, Krallen 2, Korath 0 (patch
- * 9.6, owner, 1 Dec 2026: no Korath abilities in beta 9; they unlock with
- * event gems in beta 10), so his test pick has no Power picker and a
- * remembered one with powers is cut to none.
+ * The highest power level of champion type `t` in a test
+ * (`championMaxPower`): Krallen 2, and 4 for Gorgo, Drull and Fomor, who hatch
+ * at 1 and gain one per ability (Monster Madness, `championAbilities.ts`).
+ * Korath none (owner, 1 Dec 2026: his abilities unlock only with event gems),
+ * so his pick has no Crystal unlocks picker and a remembered one is cut to 0;
+ * the server refuses more (`baiterTestRules.ts`).
  */
 export const championPowerLevels = (t: number): number =>
-  t === KORATH_TYPE ? 0 : t === KRALLEN_TYPE ? KRALLEN_MAX_POWER_LEVEL : CHAMPION_MAX_POWER_LEVEL;
+  t === KORATH_TYPE
+    ? 0
+    : t === KRALLEN_TYPE
+      ? KRALLEN_MAX_POWER_LEVEL
+      : championMaxPower(championByType(t) ?? "");
 
 /**
- * A champion pick made whole: its level and power level in range, and its
+ * Whether champion type `t` is picked by its crystal unlocks, 0 to 3:
+ * Gorgo, Drull, Fomor and Korath (owner, 30 Nov 2026). Krallen keeps her own
+ * power level, 0 to 2.
+ */
+export const hasCrystalUnlocks = (t: number): boolean => CRYSTAL_CHAMPION_TYPES.includes(t);
+
+/** How many crystal unlocks a pick's power level means, 0 to 3 (`championAbilities`). */
+export const unlocksOf = (champion: Pick<TestChampion, "t" | "pl">): number =>
+  championAbilities(championByType(champion.t) ?? "", champion.pl);
+
+/**
+ * The power level `unlocks` crystal unlocks mean for champion type `t`
+ * (`powerForAbilities`): Gorgo, Drull and Fomor hatch at 1, so 0/1/2/3
+ * unlocks are power 1/2/3/4; Korath's are 0/1/2/3.
+ */
+export const powerOfUnlocks = (t: number, unlocks: number): number =>
+  powerForAbilities(championByType(t) ?? "", unlocks);
+
+/**
+ * A champion pick made whole: its level and power level in range (never
+ * below the power it hatches with: 1 for Gorgo, Drull and Fomor), and its
  * Mode only for a champion that has Modes (`flungStance`: not Krallen, so a
  * remembered or sent army drops one picked for her); null for an unknown type.
  */
@@ -194,7 +225,10 @@ const clampChampion = (champion: TestChampion): TestChampion | null => {
   return {
     t: champion.t,
     l: Math.min(Math.max(Math.floor(champion.l) || 1, 1), levels),
-    pl: Math.min(Math.max(Math.floor(champion.pl) || 0, 0), championPowerLevels(champion.t)),
+    pl: Math.min(
+      Math.max(Math.floor(champion.pl) || 0, championBasePower(championByType(champion.t) ?? "")),
+      championPowerLevels(champion.t),
+    ),
     ...withStance(champion.t, champion.s),
   };
 };
@@ -338,6 +372,12 @@ export interface BaiterRun {
    * owner watching one; absent for a test of the player's own yard.
    */
   readonly friend?: FriendRun;
+  /**
+   * LOCAL TEST GAME ONLY (`?arena=1`, `arena.ts`): a Champion Arena fight,
+   * one champion dropped against the one the cage is given. Read only behind
+   * `import.meta.env.DEV`, so a production build ignores it.
+   */
+  readonly arena?: ArenaSetup;
 }
 
 /**
@@ -366,6 +406,12 @@ export const consumeBaiterRun = (): BaiterRun | null => {
   return run;
 };
 
-/** The attack scene's target for a test: the own yard against the test army. */
+/**
+ * The attack scene's target for a test: the own yard against the test army,
+ * or, in the local test game's Champion Arena, a copy of it against the
+ * arena's attacker (`arena.ts`).
+ */
 export const baiterTarget = (run: BaiterRun): AttackTarget =>
-  ownYardTarget(run.save, testRoster(run.army, run.save));
+  import.meta.env.DEV && run.arena
+    ? arenaTarget(run.save, run.arena)
+    : ownYardTarget(run.save, testRoster(run.army, run.save));

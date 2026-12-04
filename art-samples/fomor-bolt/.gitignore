@@ -1,0 +1,8 @@
+# Fomor's bolt art samples: everything here is kept except Codex logs and the paintings that were not picked.
+!*
+takes/*/codex.log
+takes/*/sheet.png
+!takes/m1/sheet.png
+!takes/m2/sheet.png
+!takes/r2/sheet.png
+__pycache__/

@@ -1,5 +1,5 @@
 /** A Baiter window tab to open on (beta 9 #4). */
-export type BaiterView = "army" | "invite" | "invitedMe" | "results";
+export type BaiterView = "army" | "invite" | "invitedMe" | "results" | "arena";
 
 /**
  * What the yard should open on arrival, asked for by another screen: the

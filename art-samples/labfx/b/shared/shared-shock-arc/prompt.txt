@@ -1,0 +1,9 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of 4 separate LIGHT effect pieces for the browser game Backyard Monsters Revamped, in a grid of 2 columns x 2 rows: four different takes on ONE shared piece that several monsters' Lab-ability effects will reuse (the game tints it a different colour for each monster). The background of the WHOLE image is flat PURE BLACK (#000000), no gradient, no stars, no texture. The pieces are painted in bright WHITE and silver-grey only (no colour at all): the game tints them in code and lays each over a dark ink copy of itself, and black means fully see-through. Match the attached reference sheet (style-ref.png): aggressive, sharp, menacing painterly brushwork, torn edges; no smooth geometric shapes, no cartoon icons, no vector outlines. Each piece must read boldly when shrunk to 25-60 px.
+
+The piece: a TORN SHOCK-ARC: one aggressive arc of force about 130 degrees of a circle, opening downward like a crescent, thick and bright in the middle (about one eighth of the arc's width thick) tapering to sharp points at both ends, its trailing (outer) edge torn into ragged wisps.
+
+Four takes: (1) a single torn crescent arc; (2) the arc with a few needle sparks flung off its outer edge; (3) a doubled arc (a thick main arc and a thin echo arc inside it); (4) a jagged, broken arc made of three overlapping slash segments.
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames, no borders around pieces.

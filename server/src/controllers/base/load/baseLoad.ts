@@ -1,3 +1,6 @@
+import { announcementMarker } from "../../../services/announcements/announcementMarker.js";
+import { pendingNotice } from "../../../services/admin/moderation.js";
+import { readWaveStatus } from "../../../services/events/waves/waveFight.js";
 import { weekendState } from "../../../services/events/weekendSchedule.js";
 import { weekendSettings } from "../../../services/events/weekendSettings.js";
 import { coinStore } from "../../../services/events/eventCoins.js";
@@ -40,6 +43,7 @@ import { mr1AttackVerdict } from "../../../services/maproom/v1/mr1AttackCheck.js
 import { createMR1Tribes } from "../../../services/maproom/v1/createMR1Tribes.js";
 import { MR1_TRIBES } from "../../../enums/Tribes.js";
 import { MR1_TRIBE_IDS } from "../../../game-data/tribes/v1/index.js";
+import { isEventYardId } from "../../../game-data/tribes/events/index.js";
 import { calculateBaseLevel, playerLevelOf, playerPointsOf } from "../../../services/base/calculateBaseLevel.js";
 import { RESOURCE_KEYS } from "../../../services/base/updateResources.js";
 import { mapSaveData } from "../../../services/base/mapSaveData.js";
@@ -59,7 +63,7 @@ import { getAllianceData } from "../../../services/alliance/allianceData.js";
 import { cellRelationship, findRelationships } from "../../../services/alliance/relationships.js";
 import { INFERNO_CHAT_CHANNEL, countryChannelFor } from "../../../config/ChatConfig.js";
 import { finaliseBeforeLoad } from "../../../services/base/finaliseAttack.js";
-import { requirePageRules, stampOf } from "../../../services/base/combat/rulesStamp.js";
+import { requirePageRules, requirePageStats, stampForLog, stampOf, statsStampOf } from "../../../services/base/combat/rulesStamp.js";
 import { infernoConfig } from "../../../config/InfernoConfig.js";
 import { quietLoginOn } from "../../../config/QuietLoginConfig.js";
 import { loginPromptFields } from "./loginPrompts.js";
@@ -127,7 +131,18 @@ export const baseLoad: KoaController = async (ctx) => {
   // An attack from a page with older battle rules is refused before anything
   // below runs (owner's fix 1, 23 Nov 2026, `rulesStamp.ts`).
   const attacking = type === BaseMode.ATTACK || type === BaseMode.WMATTACK;
-  if (attacking) requirePageRules(ctx, user, stampOf(ctx.request.body), `base/load:${type}`);
+  if (attacking) {
+    requirePageRules(ctx, user, stampOf(ctx.request.body), `base/load:${type}`);
+    // And one whose monster and champion stats are another release's, the
+    // training and hatching ladders the rules leave out above all (beta 10).
+    requirePageStats(ctx, user, statsStampOf(ctx.request.body), `base/load:${type}`);
+  }
+  /** What the "old page" line of `validateAttack` says besides the player. */
+  const oldPageLog = {
+    route: `base/load:${type}`,
+    sent: stampForLog(statsStampOf(ctx.request.body)),
+    ip: ctx.ip,
+  };
 
   // An attack the player left without saving is finished before anything
   // below reads a row it writes — the player's own save above all — so their
@@ -199,7 +214,7 @@ export const baseLoad: KoaController = async (ctx) => {
     case BaseMode.ATTACK:
       if (!ctx.meetsDiscordAgeCheck) throw discordAgeErr();
 
-      await validateAttack(user, attackData, mapversion);
+      await validateAttack(user, attackData, mapversion, oldPageLog);
       ({ save: baseSave, defenderForces, championBrains, championHealth, attackerAcademy, attackerRanks } =
         await baseModeAttack({
         user,
@@ -214,9 +229,10 @@ export const baseLoad: KoaController = async (ctx) => {
       break;
 
     case BaseMode.WMATTACK: {
-      if (!ctx.meetsDiscordAgeCheck && !MR1_TRIBE_IDS.has(baseid)) throw discordAgeErr();
+      // Not for a Map Room 1 tribe or a Brukkarg event yard: no other player is touched.
+      if (!ctx.meetsDiscordAgeCheck && !MR1_TRIBE_IDS.has(baseid) && !isEventYardId(baseid)) throw discordAgeErr();
       
-      await validateAttack(user, attackData, mapversion);
+      await validateAttack(user, attackData, mapversion, oldPageLog);
       const start = () => baseModeAttack({ user, baseid, mapversion, attackerLevel });
       // Smart moving (beta 9): the saved plan's army moves into the yards in
       // range first, in this same request, and goes back should the attack
@@ -602,6 +618,13 @@ export const baseLoad: KoaController = async (ctx) => {
     // web client dresses every yard for them (Halloween: dusky ground,
     // pumpkins). Left out when none is on.
     ...(activeKinds.length > 0 && { activeevents: activeKinds }),
+    // Own main yard only: the yard's wave plugin reads this instead of asking; null with none on.
+    ...(isOwner && type === BaseMode.BUILD && baseSave.type === BaseType.MAIN && {
+      wave: await readWaveStatus(postgres.em, user.userid, getCurrentDateTime()),
+      // Publication metadata is shared; the notice is one indexed lookup for this player.
+      announcementMarker: await announcementMarker(postgres.em, new Date(getCurrentDateTime() * 1000)),
+      moderationNotice: await pendingNotice(postgres.em, user.userid),
+    }),
     // The weekend event on now and the next (`services/events/weekendSchedule.ts`):
     // the web client's banner, Friday pop-up and boosted prices and times.
     weekend: weekendState(weekendSettings(), getCurrentDateTime()),
@@ -646,6 +669,7 @@ export const baseLoad: KoaController = async (ctx) => {
     ...(trojanNew && { trojanNew: true }),
     // The Krallen Hunt's penalties not told yet: the yard's one-time notice.
     ...(krallenPenalties.length > 0 && { krallenpenalty: krallenPenalties.map(({ from, to }) => ({ from, to })) }),
+    // Monster Madness clears paid on this load: the yard's "Crystal earned" pop-up.
     // The cave and Moloch's emergence (docs/design/inferno.md §3.2), with
     // `raised` when this load set its next raid going.
     ...(raidLanded && { raidresult: raidLanded }),

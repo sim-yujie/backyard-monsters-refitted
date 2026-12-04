@@ -15,6 +15,7 @@ import type { SessionType } from "../enums/SessionType.js";
 import { logger } from "../utils/logger.js";
 import { sessionTokenKey } from "../services/auth/sessions.js";
 import { maintenanceNotice, maintenanceState, requestBlocked } from "../services/admin/maintenance.js";
+import { withinAccountRateCap } from "./accountRateCap.js";
 
 export interface JwtClaims {
   user: {
@@ -88,6 +89,8 @@ export const verifyUserAuth = async (ctx: Context, next: Next) => {
   ctx.meetsDiscordAgeCheck = signedIn.meetsDiscordAgeCheck;
 
   if (!ctx.authUser) throw signedOutErr();
+  // One budget for all of an account's requests (`accountRateCap.ts`): past it, a 429 and no route work.
+  if (!withinAccountRateCap(ctx, signedIn.user.userid)) return;
   await next();
 };
 

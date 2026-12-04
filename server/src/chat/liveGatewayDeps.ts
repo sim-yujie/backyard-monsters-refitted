@@ -74,7 +74,7 @@ export const liveGatewayDeps = (): LiveGatewayDeps => ({
       if (devConfig.disableFogOfWar) return null;
       const user = await postgres.em.findOne(User, { userid: userId });
       if (!user) return { sv: "", sources: [], revealed: [] };
-      const { sv, sources, revealed } = await getPlayerSight(user, { waitForRebuild: true });
+      const { sv, sources, revealed } = await getPlayerSight(user);
       return { sv, sources, revealed };
     }),
   shape: () => mr2HexShape(),

@@ -28,6 +28,12 @@ export interface WeekendRun {
   /** When the Friday pop-up starts announcing it. */
   readonly announceAt: number;
   readonly forced: boolean;
+  /**
+   * What a daily check-in pays during it (the owner's events schedule sets it
+   * per run, `server/src/services/events/eventSchedule/`); absent from an
+   * older server: `WEEKEND_CHECKIN_GLIMMERS`.
+   */
+  readonly checkinCoins?: number;
 }
 
 export interface WeekendState {
@@ -61,6 +67,9 @@ export const readRun = (raw: unknown): WeekendRun | null => {
     endsAt,
     announceAt: num(run.announceAt) || startsAt,
     forced: run.forced === true,
+    ...(typeof run.checkinCoins === "number" && Number.isFinite(run.checkinCoins) && run.checkinCoins >= 0
+      ? { checkinCoins: run.checkinCoins }
+      : {}),
   };
 };
 

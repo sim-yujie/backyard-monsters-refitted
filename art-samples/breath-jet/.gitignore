@@ -1,0 +1,15 @@
+# Breath of Fire jet kit (art/breath-jet). The parent art-samples/.gitignore drops every image; keep the kit,
+# the paintings it is cut from, the composites shown for review and the mouth-anchor table.
+!*.png
+!*.webp
+!*.jpg
+!*.json
+!*.txt
+!*.md
+# Copies from other branches and scratch work stay out.
+ref/
+work/
+anchors/*.png
+neon/*/*.png
+!anchors/check-*.jpg
+sol/refs/

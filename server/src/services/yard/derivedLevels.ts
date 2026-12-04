@@ -222,20 +222,27 @@ export interface BaseValueSave {
  * refreshed it, and the level rose only with job points.
  *
  * The value is {@link baseValueOf}, the rule the economy audit already derives
- * the same high-water mark with (`auditEconomySave.ts`, §2.9). Main yards only,
- * as in Flash: an outpost's value never reached the level, and an outpost seen
- * through its main yard (`poolView.ts`) keeps its own `type`, so it is skipped
- * here and `basevalue` stays on neither row.
+ * the same high-water mark with (`auditEconomySave.ts`, §2.9). Main yards and
+ * the Inferno yard: an outpost's value never reached the level, and an outpost
+ * seen through its main yard (`poolView.ts`) keeps its own `type`, so it is
+ * skipped here and `basevalue` stays on neither row.
+ *
+ * The Inferno yard has its own level, from its own points and its buildings
+ * at the Inferno prices (`infernoYardLevel`, beta 10, owner 2 Dec 2026), kept
+ * the same way: it never goes down. Its `basevalue` was 0 for every player
+ * until then, so the first catch-up after the update raises it to what is
+ * built (`catchUpInferno`). The Inferno view (`infernoView`) keeps the
+ * Inferno row's own `basevalue`, so an Inferno action writes that row.
  *
  * Call it after `buildingdata` is final and before the flush, wherever the
- * server changes a main yard's buildings.
+ * server changes a main or Inferno yard's buildings.
  *
  * @returns Whether `basevalue` changed.
  */
 export const syncBaseValue = (save: BaseValueSave): boolean => {
-  if (save.type !== BaseType.MAIN) return false;
+  if (save.type !== BaseType.MAIN && save.type !== BaseType.INFERNO) return false;
 
-  const computed = baseValueOf(save.buildingdata);
+  const computed = baseValueOf(save.buildingdata, save.type === BaseType.INFERNO ? "inferno" : "main");
   const stored = Number(save.basevalue);
   if (Number.isFinite(stored) && stored >= computed) return false;
 

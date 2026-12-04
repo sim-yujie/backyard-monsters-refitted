@@ -1,0 +1,17 @@
+Do NOT run any shell or terminal commands. Answer in Markdown only; do not edit or create any files.
+
+You are the ART DIRECTOR. FINAL round (verdict) for Korath's Breath of Fire before the owner sees it. Last round you picked wedge (Cinder-Wedge) and torrent (Magma Furnace Torrent). I applied your code fixes: far-end width 26 / 38 / 52 world px; caged cone cap 0.88 (wedge) / 0.80 (torrent); cone thickens 0.65 -> 1.0 by 130 ms; smoke 0 / 2 / 3 puffs, smaller, alpha 0.48-0.50, staggered from the landing, turned, drifting up 18 px, gone by 390 ms; torrent billows 0 / 1 / 2 behind the cone at 0.65; splash pulled back 10 / 12 px, torrent splash X 0.9 Y 1.35; Modern-only additive flash on the splash (0.45 -> 0 over 70 ms) and an L6 additive core pass 0.25; wedge mouth flare with its rocky left 18% cropped, 0.85x, 6 px into the jaw; torrent caged slice biased toward the hot middle. The painter also repainted both sheets for the CLASSIC look (same layout).
+
+Open these pictures in this folder (names given; do not wait for a listing):
+krampus-ice-shard-modern.png, krampus-ice-shard-classic.png (the weight bar, real game frames);
+wedge-pick-sheet.png, torrent-pick-sheet.png (rows 1-3 Modern at 200%: caged ~45 world px and defending ~90 px are today's spans, medium ~150 px only if the reach grows; rows 4-6 the same in Classic; the last two rows are REAL 100% zoom, not enlarged, which is where the owner plays);
+wedge-timeline-modern.png, wedge-timeline-classic.png, torrent-timeline-modern.png, torrent-timeline-classic.png (one L6 swing, defending span, at 15, 60, 120 = lands, 220, 340, 420 ms);
+wedge-stills-modern.png, wedge-stills-classic.png, torrent-stills-modern.png, torrent-stills-classic.png (over real in-game screenshots at 208%).
+All are COMPOSITES of real game sprites or screenshots with the painted jet laid on.
+
+Answer in under 450 words:
+1. Final ranking, Modern and Classic.
+2. One quotable sentence per take for the owner.
+3. Per take: "show the owner as is" yes or no; if no, the ONE blocker and its code-only fix (numbers).
+4. At real 100%: does each read as a heavy molten breath jet, with Fomor's face readable at the caged span?
+5. Classic: clearly fire, clearly readable? Yes/no per take.

@@ -33,6 +33,7 @@ import {
 } from "../../services/auth/loginBackoff.js";
 import { banAtSignIn, banText } from "../../services/admin/moderation.js";
 import { maintenanceNotice, maintenanceState, signInBlocked } from "../../services/admin/maintenance.js";
+import { notePlayLogin } from "../../services/suspicious/recorder.js";
 
 type SessionLifetime = NonNullable<SignOptions["expiresIn"]>;
 
@@ -163,6 +164,9 @@ export const login: KoaController = async (ctx) => {
 
   const filteredUser = FilterFrontendKeys(user);
   const userAgent = ctx.get("user-agent") || "none";
+
+  // Who signs in where and when, for the Suspicious play tab's shared-network check (`services/suspicious/recorder.ts`).
+  notePlayLogin(user.userid, ctx.ip, userAgent === "none" ? undefined : userAgent);
 
   logger.info("User {username} logged in | ID: {userid} | IP: {ip}", {
     event: "login",

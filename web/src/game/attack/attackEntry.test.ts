@@ -12,6 +12,7 @@ import {
   ownCellsIn,
   rosterInRange,
   targetKind,
+  WIPED_OUT,
 } from "./attackEntry";
 
 /** A real area response around the first seeded player's home cell. */
@@ -311,6 +312,12 @@ describe("attackRefusal", () => {
 
   it("allows a wild monster camp in range with monsters to send", () => {
     expect(attackRefusal(camp, armed, NOW)).toBeNull();
+  });
+
+  it("still allows a camp from 90% to 99% damage, and refuses one at 100% (owner, 1 Dec 2026)", () => {
+    expect(attackRefusal({ ...camp, dm: 90, d: 1 }, armed, NOW)).toBeNull();
+    expect(attackRefusal({ ...camp, dm: 99, d: 1 }, armed, NOW)).toBeNull();
+    expect(attackRefusal({ ...camp, dm: 100, d: 1 }, armed, NOW)).toBe(WIPED_OUT);
   });
 
   it("allows another player's unprotected yard", () => {

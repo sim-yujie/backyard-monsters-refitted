@@ -1,9 +1,11 @@
+import { KRAMPUS_SPRITES } from "./krampusSprites";
 import { describe, expect, it } from "vitest";
 import { closeSync, existsSync, openSync, readSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { MONSTER_SPRITES, type MonsterSheet } from "./monsterSpriteData";
 import { applyLayout, REPAINTED_SHEETS } from "./monsterSprites";
 import { SHEET_VERSIONS } from "./sheetVersions";
+import { GORGO_3D_SHEETS } from "./gorgo3dTrial";
 import { sheetCopies } from "@/game/quality";
 
 /**
@@ -235,7 +237,8 @@ describe("MONSTER_SPRITES", () => {
 
   it("has every repaint on disk at its scale times the original's size", () => {
     for (const [original, repaint] of Object.entries(REPAINTED_SHEETS)) {
-      const sheet = sheets.find((one) => one.file === original);
+      // Krampus (G6) has no Flash row: its sheets are in `krampusSprites.ts`.
+      const sheet = [...sheets, ...Object.values(KRAMPUS_SPRITES)].find((one) => one.file === original);
       expect(sheet, original).toBeDefined();
       if (!sheet) continue;
       const scale = Number(/@(\d+)x\./.exec(repaint)?.[1] ?? 1);
@@ -270,10 +273,12 @@ describe("MONSTER_SPRITES", () => {
     }
   });
 
-  it("asks for every painting and copy with its current version (sheetVersions.ts)", () => {
+  it("asks for paintings, 3D Gorgo and their copies with the current version (sheetVersions.ts)", () => {
     const want: Record<string, string> = {};
-    for (const { file, half, one } of paintings) {
-      for (const path of [file, half, one]) want[path] = statSync(`${ASSETS}${path}`).size.toString(36);
+    for (const file of [...Object.values(REPAINTED_SHEETS), ...Object.values(GORGO_3D_SHEETS)]) {
+      const copies = sheetCopies(file);
+      if (!copies) continue;
+      for (const path of [file, copies.medium, copies.low]) want[path] = statSync(`${ASSETS}${path}`).size.toString(36);
     }
     expect(SHEET_VERSIONS, "out of date: run python web/tools/sheet_copies.py").toEqual(want);
   });

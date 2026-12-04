@@ -27,7 +27,11 @@ export const CELL_ALLIANCE_TEXT = {
 } as const;
 
 /**
- * The map's cell panel, slimmed to what a player decides with (issue #174,
+ * The map's cell panel's logic and parts. Since 1 Dec 2026 it is never
+ * mounted as a side panel on Map Room 2: the centred base window
+ * (`BaseWindow.ts`) builds one and re-hosts its parts.
+ *
+ * The cell panel, slimmed to what a player decides with (issue #174,
  * the approved R-MR2-Panel board).
  *
  * A picture, a name and level, what the cell is and where, whether it is in
@@ -122,6 +126,11 @@ export interface CellPanelOptions {
   allianceOf?: (allianceId: number) => MapAlliance | undefined;
   /** The player's own alliance id, so a mate's chip reads as theirs; null for none. */
   myAlliance?: () => number | null;
+  /**
+   * Told after every redraw, its own timer's included (the live map's guard):
+   * the base window (`BaseWindow.ts`) lays its parts out again.
+   */
+  onUpdated?: () => void;
 }
 
 /** How far one of the player's own cells flings. */
@@ -445,6 +454,7 @@ export class CellPanel {
     this.render(cell, payload);
     for (const action of this.extras) if (action.chip) this.chips.append(action.chip);
     this.applyLive(payload);
+    this.options.onUpdated?.();
   }
 
   /** Attack ignores taps for {@link LIVE_GUARD_MS} after a live change, and comes back by itself. */
@@ -509,6 +519,41 @@ export class CellPanel {
 
   get shownCell(): OffsetCell | null {
     return this.cell;
+  }
+
+  /** The payload on show (the held one while the live bar shows). */
+  get shownPayload(): MapCell | undefined {
+    return this.payload;
+  }
+
+  /**
+   * The panel's parts, for the map's base window (`BaseWindow.ts`, owner
+   * 1 Dec 2026): it re-hosts them in a centred window and keeps this class's
+   * logic. Not for anything else.
+   */
+  get parts() {
+    return {
+      picture: this.picture,
+      title: this.title,
+      level: this.level,
+      subtitle: this.subtitle,
+      chips: this.chips,
+      flinger: this.flinger,
+      attackButton: this.attackButton,
+      attackNote: this.attackNote,
+      liveBar: this.liveBar,
+      openButton: this.openButton,
+      secondary: this.secondary,
+      viewYardButton: this.viewYardButton,
+      viewYardLabel: this.viewYardLabel,
+      bookmarkButton: this.bookmarkButton,
+      social: this.social,
+      friendRow: this.friendRow,
+      inviteRow: this.inviteRow,
+      moves: this.moves,
+      more: this.more,
+      extras: this.extras,
+    };
   }
 
   /** Advances the countdowns. Called once a second by the scene. */

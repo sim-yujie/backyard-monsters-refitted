@@ -1,14 +1,15 @@
+import { sessionEnd } from "../combat/rules/sessionEnd.js";
+import type { BattleSkins } from "./monsterSkins";
 import type { BaseLoadResponse } from "@/api/types";
 import {
   ATTACK_COUNTDOWN_SECONDS,
   CHAMPION_MAX_FOOD_BONUS,
-  CHAMPION_MAX_POWER_LEVEL,
+  championMaxPower,
   DECLARE_WAR_COUNTDOWN_SECONDS,
   DESCENT_YARDS,
   RETREAT_GRACE_SECONDS,
   TICKS_PER_SECOND,
   buildEngineYard,
-  buildingClass,
   championByType,
   createBattle,
   damagePercent,
@@ -18,7 +19,6 @@ import {
   flingCost,
   flungMind,
   flungStance,
-  healthOf,
   isChampionStance,
   isZeroBrain,
   parseBrain,
@@ -26,7 +26,6 @@ import {
   toCombatYard,
   type BrainWeights,
   type FlungMind,
-  type BuildingClass,
   type AttackEvent,
   type Battle,
   type BattleState,
@@ -136,6 +135,13 @@ export const SKIP_FRAME_BUDGET_MS = 12;
  * {@link AttackSession.advance} can be spread over several calls.
  */
 export const CATCH_UP_SLICE_TICKS = 40;
+
+/**
+ * A single hand-over of at least this much real time is a gap, not a frame:
+ * the tab was hidden or frozen. The session reports itself catching up
+ * ({@link AttackSession.catchingUp}) until it has run it.
+ */
+export const CATCH_UP_GAP_SECONDS = 1;
 
 /** A fling before the session stamps its tick and radius. */
 export interface FlingInput {
@@ -288,6 +294,30 @@ export interface AttackSessionOptions {
    * absent outside the Descent.
    */
   readonly descentYard?: number;
+  /**
+   * Which side is drawn in a skin (`monsterSkins.ts`): a frost raid's or
+   * winter wave's raiders (`attackers`), a frost camp's defenders. Looks
+   * only; the battle is the same. Absent, everyone is drawn as themselves.
+   */
+  readonly skins?: BattleSkins;
+  /**
+   * DEV ONLY (`?krampus=6`, `monsterSkins.ts` `devSkins`): a Krampus of this
+   * level lands with the first drop, so the frost champion can be seen before
+   * the raids that bring it exist. Never recorded in the log the server gets.
+   */
+  readonly devKrampus?: number;
+  /**
+   * DEV ONLY, a practice fight (`?monsterSkin=frost`, `?defenderSkin=frost`):
+   * that side fights with the frost tribe's abilities (`frost.ts`), not only
+   * its look. A real attack never sets it: the server replays it without.
+   */
+  readonly devFrost?: { readonly attackers?: boolean; readonly defenders?: boolean };
+  /**
+   * DEV ONLY, the local test game's Champion Arena (`?arena=1`,
+   * `game/baiter/arena.ts`): the battle obeys a wild champion (Krampus) in
+   * the attacker's fling, so he can be the arena's attacker.
+   */
+  readonly devWildChampions?: boolean;
   /** The clock {@link AttackSession.skipToEnd} budgets a frame by, in ms; `performance.now` by default. */
   readonly now?: () => number;
 }
@@ -436,20 +466,6 @@ const subtractRoster = (housed: Roster, flung: Roster): Roster => {
   return left;
 };
 
-/**
- * The building classes a creep never attacks on purpose, which is what Flash's
- * end-of-attack check left out of "something is still standing"
- * (`client/scripts/ATTACK.as:278`).
- */
-const UNTARGETED_CLASSES: ReadonlySet<BuildingClass> = new Set<BuildingClass>([
-  "mushroom",
-  "wall",
-  "trap",
-  "enemy",
-  "decoration",
-  "cage",
-]);
-
 const rosterEmpty = (roster: Roster): boolean =>
   Object.values(roster).every((count) => count <= 0);
 
@@ -484,6 +500,8 @@ export class AttackSession {
   private speed_: AttackSpeed = 1;
   /** Fractional target tick; the battle runs to its floor. */
   private targetTick = 0;
+  /** Handed a gap of {@link CATCH_UP_GAP_SECONDS} or more that is not yet run ({@link catchingUp}). */
+  private catchingUp_ = false;
   private readonly events: FlingEvent[] = [];
   private flung: Record<string, number> = {};
   /** Champion types flung so far this attack. */
@@ -512,6 +530,10 @@ export class AttackSession {
   private readonly playerLevel: number | undefined;
   private readonly clockFromFirstDrop: boolean;
   private readonly raid: boolean;
+  private skins_: BattleSkins | null;
+  private devKrampus: number;
+  private readonly devFrost: { readonly attackers?: boolean; readonly defenders?: boolean };
+  private readonly devWildChampions: boolean;
   /** {@link AttackSessionOptions.raidSpawnsUntil}, 0 when absent. */
   private readonly raidSpawnsUntil: number;
   private readonly descentYard: number | undefined;
@@ -523,6 +545,10 @@ export class AttackSession {
   constructor(options: AttackSessionOptions) {
     this.target = options.target;
     this.raid = options.raid ?? false;
+    this.skins_ = options.skins ?? null;
+    this.devKrampus = options.devKrampus ?? 0;
+    this.devFrost = options.devFrost ?? {};
+    this.devWildChampions = options.devWildChampions ?? false;
     this.raidSpawnsUntil = Math.max(0, Math.floor(options.raidSpawnsUntil ?? 0));
     // The option (the dev practice's `?descentYard`), else the Descent target's own yard.
     this.descentYard = options.descentYard ?? descentYardOf(options.target).descentYard;
@@ -607,6 +633,9 @@ export class AttackSession {
       declareWar: this.declareWar_,
       ...(playerLevel === undefined ? {} : { playerLevel }),
       ...(this.descentYard === undefined ? {} : { descentYard: this.descentYard }),
+      ...(this.devKrampus > 0 || this.devWildChampions ? { wildChampions: true } : {}),
+      ...(this.devFrost.attackers ? { frostAttackers: true } : {}),
+      ...(this.devFrost.defenders ? { frostDefenders: true } : {}),
       // The defence the server replays the battle against (issue #195).
       ...defence,
     });
@@ -645,9 +674,15 @@ export class AttackSession {
       return;
     }
     this.targetTick += Math.max(0, deltaSeconds) * TICKS_PER_SECOND * this.speed_;
-    if (this.script) this.runToTarget(battle);
+    if (deltaSeconds >= CATCH_UP_GAP_SECONDS) this.catchingUp_ = true;
+    // A replay runs each frame's delta whole, as it always has; a raid's
+    // playback is driven by the wall clock (`battleWallClock.ts`) and so is
+    // budgeted like a fought battle: a tab hidden for minutes hands it the
+    // lot on its return (owner, 30 Nov 2026).
+    if (this.script && !(this.raid && Number.isFinite(budgetMs))) this.runToTarget(battle);
     else this.catchUp(battle, budgetMs);
 
+    if (this.catchingUp_ && this.owedTicks <= CATCH_UP_SLICE_TICKS) this.catchingUp_ = false;
     if (this.phase !== "running") return;
     const quarter = Math.floor((battle.tick / TICKS_PER_SECOND) * 4);
     if (quarter !== this.lastNotifiedQuarter) {
@@ -665,7 +700,11 @@ export class AttackSession {
   private runToTarget(battle: Battle): void {
     // Sixty frames of 1/60 s sum to 79.999…, not 80; the nudge keeps a whole
     // second of frames worth a whole second of ticks.
-    const target = Math.floor(this.targetTick + 1e-6);
+    this.runScriptTo(battle, Math.floor(this.targetTick + 1e-6));
+  }
+
+  /** {@link runToTarget} to a given tick: the script's events due by then, the battle, the end. */
+  private runScriptTo(battle: Battle, target: number): void {
     this.playScriptTo(battle, target);
     if (this.phase !== "running") return;
     battle.runTo(
@@ -682,16 +721,48 @@ export class AttackSession {
    * the next call carries on, as Flash's banked loops did (`GLOBAL.as:1229-1238`).
    * A scene that drives the clock from the wall can so hand it a long gap — a
    * tab that was hidden — without freezing the page.
+   *
+   * A raid's playback goes the same way, each slice through the script
+   * ({@link runScriptTo}): its waves still go in at their own ticks and it
+   * still stops where the server's fight did, so slicing changes when the
+   * battle is computed, never what it is.
    */
   private catchUp(battle: Battle, budgetMs: number): void {
     const target = Math.floor(this.targetTick + 1e-6);
     const until = this.now() + budgetMs;
     while (this.phase === "running" && battle.tick < target) {
       const from = battle.tick;
-      battle.runTo(Math.min(target, from + CATCH_UP_SLICE_TICKS));
-      this.checkEnd(battle);
+      const to = Math.min(target, from + CATCH_UP_SLICE_TICKS);
+      if (this.script) {
+        this.runScriptTo(battle, to);
+      } else {
+        battle.runTo(to);
+        this.checkEnd(battle);
+      }
       if (battle.tick <= from || this.now() >= until) break;
     }
+  }
+
+  /**
+   * How many ticks the battle is behind the time it has been handed: what a
+   * budget left for the next calls ({@link catchUp}). 0 once caught up, and
+   * whenever the battle is not running.
+   */
+  get owedTicks(): number {
+    const battle = this.battle_;
+    if (this.phase !== "running" || !battle) return 0;
+    return Math.max(0, Math.floor(this.targetTick + 1e-6) - battle.tick);
+  }
+
+  /**
+   * Whether the session is still running a gap it was handed at once (at
+   * least {@link CATCH_UP_GAP_SECONDS}: a tab back from hidden or frozen),
+   * a budget at a time. A raid's battle layer draws nothing meanwhile
+   * (`AttackBattleLayer.raidCatchingUp`). False once within a slice of the
+   * wall clock, and whenever the battle is not running.
+   */
+  get catchingUp(): boolean {
+    return this.catchingUp_ && this.phase === "running";
   }
 
   /**
@@ -828,6 +899,20 @@ export class AttackSession {
     return [...ids];
   }
 
+  /** Which side is drawn in a skin ({@link AttackSessionOptions.skins}); null for none. */
+  get skins(): BattleSkins | null {
+    return this.skins_;
+  }
+
+  /**
+   * Draws a side in a skin from now on, for a caller that learns it after the
+   * session is made (a raid's tribe arrives with its waves). Creeps already on
+   * the field keep the look they came out with.
+   */
+  setSkins(skins: BattleSkins | null): void {
+    this.skins_ = skins;
+  }
+
   /** Whether this session plays a wild monster raid on the player's own yard (#226). */
   get raiding(): boolean {
     return this.raid;
@@ -924,6 +1009,11 @@ export class AttackSession {
     };
     battle.apply(event);
     this.events.push(event);
+    if (this.devKrampus > 0) {
+      // Dev only: Krampus lands with the first drop, kept out of the log.
+      battle.apply({ ...event, monsters: {}, champion: { t: 6, l: this.devKrampus } });
+      this.devKrampus = 0;
+    }
     for (const [id, count] of Object.entries(input.monsters)) {
       if (count > 0) this.flung[id] = (this.flung[id] ?? 0) + count;
     }
@@ -962,7 +1052,9 @@ export class AttackSession {
     return {
       t: champion.t,
       l: champion.l,
-      ...(Number.isInteger(pl) && pl > 0 ? { pl: Math.min(pl, CHAMPION_MAX_POWER_LEVEL) } : {}),
+      ...(Number.isInteger(pl) && pl > 0
+        ? { pl: Math.min(pl, championMaxPower(championByType(champion.t) ?? "")) }
+        : {}),
       ...(Number.isInteger(fb) && fb > 0 ? { fb: Math.min(fb, CHAMPION_MAX_FOOD_BONUS) } : {}),
       ...(stance ? { s: stance } : {}),
       ...mind,
@@ -1318,69 +1410,17 @@ export class AttackSession {
     return damagePercent(yard, health, new Set(firedTraps));
   }
 
-  /**
-   * Whether anything a creep could still attack is standing.
-   *
-   * Flash's `ATTACK.Tick` ended the attack the moment no building outside
-   * these six classes had health left (`client/scripts/ATTACK.as:276-291`,
-   * `_loc10_`), whatever was still alive on the field or housed at home. A
-   * trap, a wall, a decoration, a cage, a mushroom and an enemy are the things
-   * `findTarget` never chooses on purpose (`MonsterBase.as:1074`), so a yard
-   * with only those left has nothing an attacker can change.
-   */
-  private targetStanding(battleState: BattleState): boolean {
-    const yard = this.combatYard;
-    if (!yard) return false;
-    for (const building of yard.buildings) {
-      if (UNTARGETED_CLASSES.has(buildingClass(building.type))) continue;
-      if (healthOf(building, battleState.health) > 0) return true;
-    }
-    return false;
-  }
-
-  /**
-   * §F6's rule, in the order the design lists it, once the player has acted.
-   * Before that only the countdown running out ends the attack (#79).
-   */
+  /** Session policy runs only after complete engine steps/events. */
   private checkEnd(battle: Battle): void {
     if (this.phase !== "running") return;
-    const battleState = battle.state();
-
-    if (!this.acted) {
-      if (battleState.over) this.end("expired");
-      return;
-    }
-    // A raid plays on to where the server's fight ended: no Town Hall or
-    // empty yard ends it early, as none ended the server's (#226).
-    if (this.raid) {
-      if (
-        battleState.over ||
-        ((this.script?.length ?? 0) === 0 && battleState.tick >= this.scriptEnd)
-      ) {
-        this.end("expired");
-      }
-      return;
-    }
-
-    if (this.damageOf(battleState) >= 100 || !this.targetStanding(battleState)) {
-      this.end("destroyed");
-      return;
-    }
-    // A playback has nothing to send but what is still to come in its script.
     const nothingToSend = this.script
       ? this.script.length === 0
       : rosterEmpty(this.remaining()) && !this.championAvailable() && this.unusedTools === 0;
-    if (battleState.creepsAlive === 0 && nothingToSend) {
-      this.end("exhausted");
-      return;
-    }
-    // A playback stops where the server stopped the battle.
-    if (
-      battleState.over ||
-      (this.script && this.script.length === 0 && battleState.tick >= this.scriptEnd)
-    ) {
-      this.end("expired");
-    }
+    const playbackEnded = (this.raid || !!this.script) &&
+      (this.script?.length ?? 0) === 0 && battle.tick >= this.scriptEnd;
+    const reason = sessionEnd(battle.endFacts(), battle.over(), this.acted,
+      nothingToSend, !!this.raid, playbackEnded);
+    if (reason) this.end(reason);
   }
 
   private end(reason: AttackEndReason): void {

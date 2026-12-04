@@ -44,6 +44,7 @@
  */
 
 import { readFileSync, writeFileSync } from "node:fs";
+import { SPURTZ_ONE_LEVEL_TYPES } from "./lib/spurtz.mjs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { lineCounter, matchBrace, readIntArray, readPropsSource } from "./lib/props.mjs";
@@ -454,6 +455,11 @@ const REVAMP_DECORATIONS = [
   [230, "bdg_bougainvillea"],
   [231, "bdg_trimmedhedge"],
   [232, "bdg_rosebush"],
+  // Christmas 2026's winter decorations (owner, 27 Nov 2026): event prizes, not for sale.
+  [233, "bdg_snowman"],
+  [234, "bdg_presentpile"],
+  [235, "bdg_lamppostlights"],
+  [236, "bdg_christmastree"],
 ];
 for (const [id, name] of REVAMP_DECORATIONS) {
   if (entries.some((one) => one.id === id)) throw new Error(`YARD_PROPS.as already has a type ${id}`);
@@ -508,6 +514,31 @@ for (const building of REVAMP_BUILDINGS) {
     capacity: [],
     stats: undefined,
   });
+}
+
+/*
+ * 151, the Gold Spurtz Cannon (beta 10, owner 30 Nov 2026): the middle tier
+ * of the Spurtz Cannons a battle event clear pays and upgrades (two at most),
+ * plain (136) -> Gold -> Black (137) (`server/src/config/SpurtzConfig.ts`). Flash never had it, so
+ * it is the plain cannon's entry under a new id: the same five levels, costs,
+ * times, Under Hall rule and quota, and the same `block` that keeps it off the
+ * build menu unless the player's tier opens it. Plain and Black cost the same
+ * in Flash; so does Gold. Its fight is the combat table's
+ * (`gen-combat-stats.mjs`, GOLD_SPURTZ).
+ */
+const PLAIN_SPURTZ = entries.find((one) => one.id === 136);
+if (!PLAIN_SPURTZ) throw new Error("YARD_PROPS.as has no Spurtz Cannon (136) for the Gold one to copy");
+if (entries.some((one) => one.id === 151)) throw new Error("YARD_PROPS.as already has a type 151");
+entries.push({
+  ...structuredClone(PLAIN_SPURTZ),
+  id: 151,
+  name: "bi_goldspurtzcannon",
+  line: 0,
+  source: "this project's own building, the Spurtz Cannon's copy (gen-building-costs.mjs)",
+});
+// The Spurtz Cannons have one level, built free (`lib/spurtz.mjs`): no upgrades.
+for (const entry of entries) {
+  if (SPURTZ_ONE_LEVEL_TYPES.includes(entry.id)) entry.steps = entry.steps.slice(0, 1);
 }
 entries.sort((a, b) => a.id - b.id);
 

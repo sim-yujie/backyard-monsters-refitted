@@ -1,5 +1,6 @@
-import { CHAMPION_MAX_POWER_LEVEL, championStat } from "./stats.js";
+import { TICKS_PER_SECOND, championStat } from "./stats.js";
 import { CHAMPION_PROPS } from "./combatStatsData.js";
+import { championBasePower, championMaxPower, hasAbility } from "./championAbilities.js";
 
 /**
  * The champions' own abilities, as the Flash champions use them (issue #222).
@@ -24,14 +25,20 @@ export const DRULL_ID = "G2";
 export const FOMOR_ID = "G3";
 export const KORATH_ID = "G4";
 export const KRALLEN_ID = "G5";
+/** Krampus, the frost tribe's champion: wild (`wildChampions.ts`), an enemy this Christmas. */
+export const KRAMPUS_ID = "G6";
 
 /** Krallen clamps her power level to 2 before anything reads it (`Krallen.as:15`, `:25`). */
 export const KRALLEN_MAX_POWER_LEVEL = 2;
 
-/** A champion's power level as its own class reads it: whole, 0 to 3, Krallen's at most 2. */
+/**
+ * A champion's power level as its own class reads it: whole, 0 to its most
+ * (`championMaxPower`): Korath's 3, Krallen's 2, and 4 for Gorgo, Drull and
+ * Fomor, who hatch at 1 and gain one per ability (`championAbilities.ts`).
+ */
 export const championPower = (id: string, powerLevel: number | undefined): number => {
-  const whole = Math.min(Math.max(Math.floor(powerLevel ?? 0), 0), CHAMPION_MAX_POWER_LEVEL);
-  return id === KRALLEN_ID ? Math.min(whole, KRALLEN_MAX_POWER_LEVEL) : whole;
+  const whole = Math.max(Math.floor(powerLevel ?? 0), 0);
+  return Math.min(whole, id === KRALLEN_ID ? KRALLEN_MAX_POWER_LEVEL : championMaxPower(id));
 };
 
 /* ── Frames ───────────────────────────────────────────────────────────────── */
@@ -63,10 +70,18 @@ export const MELEE_BUILDING_REACH = 10;
  * The melee champions, which hit a building from beside it rather than from
  * their stat `range` (patch 7.10, owner 19 Nov 2026, after player arC's
  * report that Gorgo hit his Town Hall from about four tiles off): Gorgo,
- * Drull, Korath and Krallen. Their range stays theirs against monsters
- * (`fight`, the cage) and for Korath's quake. Fomor, ranged, keeps his.
+ * Drull, Korath and Krallen, and Krampus (beta 10, B10-11), who punches and
+ * stomps as Korath does. Their range stays theirs against monsters (`fight`,
+ * the cage), for Korath's quake and Krampus's Ice Shards and Blizzard Stomp.
+ * Fomor, ranged, keeps his.
  */
-export const MELEE_REACH_CHAMPIONS: readonly string[] = [GORGO_ID, DRULL_ID, KORATH_ID, KRALLEN_ID];
+export const MELEE_REACH_CHAMPIONS: readonly string[] = [
+  GORGO_ID,
+  DRULL_ID,
+  KORATH_ID,
+  KRALLEN_ID,
+  KRAMPUS_ID,
+];
 
 /**
  * The share of its stat range from which a ranged monster or Fomor reaches a
@@ -115,20 +130,36 @@ export const hasFlame = (id: string, power: number): boolean =>
  * (`Korath.as:72`, `:99`, `:118`, `:131`); without it he cannot hit one.
  */
 export const hasFireball = (id: string, level: number, power: number): boolean =>
-  id === KORATH_ID && power >= KORATH_POWER_FIREBALL && level > 3;
+  (id === KORATH_ID && power >= KORATH_POWER_FIREBALL && level > 3) ||
+  (id === KRAMPUS_ID && level >= KRAMPUS_ICE_SHARDS_LEVEL);
 
 /** The quake, from power level 3 at level 5 and up (`Korath.as:184`). */
 export const hasQuake = (id: string, level: number, power: number): boolean =>
-  id === KORATH_ID && power >= KORATH_POWER_STOMP && level > 4;
+  (id === KORATH_ID && power >= KORATH_POWER_STOMP && level > 4) ||
+  (id === KRAMPUS_ID && level >= KRAMPUS_BLIZZARD_LEVEL);
 
 /** The fireball deals a quarter of his damage, as an `int` (`Korath.as:114`). */
 export const KORATH_FIREBALL_DIVISOR = 4;
 
 /**
- * A defending Korath fires at a flyer from twice his range
- * (`ChampionBase.as:876`); attacking, his reach is his range (`Korath.as:136`).
+ * How far Korath's Breath of Fire and Krampus's Ice Shards reach a FLYER, in
+ * screen pixels, at levels 4, 5 and 6 (owner, 1 Dec 2026, "Near Fomor" on the
+ * Review Desk): about 0.87 of Fomor's 190/200/210, so they read as real ranged
+ * shots and Fomor still fires first. Attacking and defending alike: Flash's
+ * defending Korath fired at a flyer from twice his range (`ChampionBase.as:876`),
+ * and the owner dropped that double with this reach. Ground monsters and
+ * buildings are still struck from the champion's `range`, and the quake and the
+ * frost aura keep theirs.
  */
-export const KORATH_DEFEND_FLYER_REACH = 2;
+export const FLYER_SHOT_REACH: readonly number[] = [165, 175, 185];
+
+/**
+ * A champion's reach to a flyer it shoots ({@link hasFireball}) at `level`:
+ * {@link FLYER_SHOT_REACH} from level 4, where the shots start; below that it
+ * has none, so its stat `range` stands.
+ */
+export const flyerReachOf = (level: number, range: number): number =>
+  FLYER_SHOT_REACH[level - 4] ?? range;
 
 /**
  * The flame each hit leaves, once he has Burn ({@link hasFlame}): a tenth of
@@ -195,11 +226,16 @@ export const UNTARGETABLE_TYPES: readonly number[] = [27, 127, 139];
 /**
  * Fomor's `_buff`: its `buffs` rung plus the power level's `bonusBuffs`
  * (`ChampionBase.as:154-159`), which its enrage aura is built from.
+ *
+ * Only the first rung is still added, at the power level every Fomor hatches
+ * with (1, `CHAMPION_BASE_POWER`): the power levels above it are his new
+ * abilities now (Monster Madness redesign, 27 Nov 2026), not Flash's bigger
+ * rage, so a Fomor with abilities rages exactly as every live Fomor does.
  */
 export const fomorBuff = (level: number, power: number): number => {
   const base = championStat(FOMOR_ID, "buffs", level);
-  if (power <= 0) return base;
-  const bonus = CHAMPION_PROPS[FOMOR_ID]?.props.bonusBuffs?.[power - 1];
+  if (power < championBasePower(FOMOR_ID) || power <= 0) return base;
+  const bonus = CHAMPION_PROPS[FOMOR_ID]?.props.bonusBuffs?.[0];
   return base + (typeof bonus === "number" ? bonus : 0);
 };
 
@@ -292,3 +328,176 @@ export const lootAuraBonus = (level: number): number => {
 
 /** The aura looks around every 50 of her frames (`ProximityLootBuff.as:42`). */
 export const LOOT_AURA_FRAMES = 50;
+
+/* ── Krampus's frost aura (beta 10, frost tribe) ─────────────────────────── */
+
+
+/**
+ * The frost aura looks around every 30 ticks, as Fomor's enrage does
+ * (`ENRAGE_INTERVAL`): everything of the other side inside its radius is
+ * chilled, and everything it chilled that is no longer inside is let go.
+ */
+export const KRAMPUS_AURA_INTERVAL = 30;
+
+/**
+ * Owner, 27 Nov 2026: "frost aura slows nearby towers AND monsters"; 28 Nov
+ * (desk frost-abil): "The aura should be invisible like fomor ... change aura
+ * to reduce 'visibility range' of tower". The slow at Krampus's level, as a
+ * share, now on the other side's MONSTERS only: a chilled monster moves and
+ * swings that much slower. Towers are no longer slowed by it; they see less
+ * far instead ({@link krampusSightCut}). Its `buffs` ladder
+ * (`wildChampions.ts`): PROPOSED 15% at level 1 up to 40% at level 6.
+ */
+export const krampusAuraSlow = (level: number): number => championStat(KRAMPUS_ID, "buffs", level);
+
+/** The aura's radius, in the engine's range space (`buffRadius`): PROPOSED 200 to 300. */
+export const krampusAuraRadius = (level: number): number =>
+  championStat(KRAMPUS_ID, "buffRadius", level);
+
+/**
+ * How much shorter a tower's sight is while its middle is inside Krampus's
+ * aura, whole percent of its range, by level (owner, 28 Nov 2026: "reduce
+ * 'visibility range' of tower? So they cant detect as far"). PROPOSED. Only
+ * what the tower finds and keeps in its sights shrinks; a Quake Tower's blast
+ * still reaches its full range once it fires.
+ */
+export const KRAMPUS_SIGHT_CUT = [10, 12, 14, 16, 18, 20] as const;
+
+/** A level's entry of a six-level ladder, the top one past it. */
+const krampusRung = (ladder: readonly number[], level: number): number =>
+  ladder[Math.max(0, Math.min(ladder.length - 1, Math.floor(level) - 1))] ?? 0;
+
+/** The sight cut at Krampus's level, whole percent. */
+export const krampusSightCut = (level: number): number => krampusRung(KRAMPUS_SIGHT_CUT, level);
+
+/*
+ * Krampus's three active abilities (owner, 27 Nov 2026: "3 'active' abilities
+ * similar to Korath"), beside his frost aura. He is the frost tribe's and
+ * never a player's, so no power level unlocks them (the raids bring him at
+ * power 0): his level does, as Korath's level gates his fireball and quake.
+ * PROPOSED for the owner's desk.
+ *
+ * 1. Frostbite (every level): each blow and ice shard leaves
+ *    frostbite on the monster or building it hit (`frost.ts`, the frost
+ *    Fang's): {@link KRAMPUS_FROSTBITE_SHARE} of his damage a second for
+ *    `FROSTBITE_SECONDS`, refreshed, never stacked. Korath's Burn. A blow on
+ *    a tower also has a {@link krampusFreezeChance} chance (owner, 28 Nov
+ *    2026: "Frostbite grants a chance to completely freeze buildings (prevent
+ *    firing)") to freeze it solid for {@link krampusFreezeTicks}: it does
+ *    nothing at all till it thaws (no shots, no reload).
+ * 2. Ice Shards (level {@link KRAMPUS_ICE_SHARDS_LEVEL} and up): he hits
+ *    flyers with a shard ({@link krampusShardDamage}, twice Korath's
+ *    quarter-damage fireball) on its own, slower timer
+ *    ({@link KRAMPUS_SHARD_DELAY_MULTIPLIER}), that lands
+ *    {@link KRAMPUS_SHARD_HIT_TICKS} later and chills the flyer
+ *    {@link KRAMPUS_SHARD_SLOW}% for {@link KRAMPUS_SHARD_SECONDS} s.
+ *    Korath's Breath of Fire.
+ * 3. Blizzard Stomp (level {@link KRAMPUS_BLIZZARD_LEVEL} and up): after
+ *    three blows, Korath's quake (same reach and fall-off), and every tower
+ *    whose middle is inside it acts {@link KRAMPUS_BLIZZARD_SLOW}% slower for
+ *    {@link KRAMPUS_BLIZZARD_SECONDS} s (owner, 28 Nov 2026: "reduce to 30%").
+ *    Korath's Fists of Doom.
+ */
+export const KRAMPUS_FROSTBITE_SHARE = 0.15;
+export const KRAMPUS_ICE_SHARDS_LEVEL = 4;
+export const KRAMPUS_SHARD_SLOW = 30;
+export const KRAMPUS_SHARD_SECONDS = 2;
+
+/*
+ * The Ice Shards' pace (owner, 2 Dec 2026, Review Desk: "can we make krampus
+ * ice shard attack slow, but increase damage? so overall DPS remains the
+ * same, but with enough time to animate"; answers pace=x2, timer=own,
+ * hit=cluster). Korath's fireball is untouched.
+ *
+ * - Pace: a shard every {@link KRAMPUS_SHARD_DELAY_MULTIPLIER} times the
+ *   real gap between his blows (a 56-tick delay plus the tick that swings:
+ *   57, so 114 ticks, about 1.43 s), shortened and stretched with it by
+ *   whatever speeds or slows his swing (enrage, the Monster Speed Buff, a
+ *   chill), so his damage a second at a flyer stays what it was.
+ * - Timer: the shards' own. His blows at ground monsters and buildings keep
+ *   their swing timer, as before; neither waits for the other.
+ * - Hit: {@link KRAMPUS_SHARD_HIT_TICKS} after the shot, as the ice closes
+ *   round the flyer, on that flyer wherever it has gone (it cannot miss);
+ *   wasted if it is dead or gone by then; landed even if he has fallen
+ *   since. The chill and the frostbite land with it.
+ */
+
+/** A shard comes once in this many of his blow gaps. */
+export const KRAMPUS_SHARD_DELAY_MULTIPLIER = 2;
+
+/** A shard deals this many times Korath's fireball share ({@link KORATH_FIREBALL_DIVISOR}). */
+export const KRAMPUS_SHARD_DAMAGE_MULTIPLIER = 2;
+
+/**
+ * Ticks from the shot to the hit (0.5 s at 80 ticks a second): the damage,
+ * chill and frostbite land then, and the drawing's number pops then
+ * (`attack/iceShard/iceShardFx.ts` `iceShardLook`).
+ */
+export const KRAMPUS_SHARD_HIT_TICKS = 40;
+
+/**
+ * A shard's damage from his `damage`: twice the fireball's whole quarter,
+ * 1924 / 2200 / 2336 at levels 4 / 5 / 6.
+ */
+export const krampusShardDamage = (damage: number): number =>
+  Math.trunc(damage / KORATH_FIREBALL_DIVISOR) * KRAMPUS_SHARD_DAMAGE_MULTIPLIER;
+export const KRAMPUS_BLIZZARD_LEVEL = 5;
+export const KRAMPUS_BLIZZARD_SLOW = 30;
+export const KRAMPUS_BLIZZARD_SECONDS = 3;
+
+/** The chance a blow freezes the tower it hit, whole percent, by level. PROPOSED. */
+export const KRAMPUS_FREEZE_CHANCE = [10, 12, 14, 16, 18, 20] as const;
+
+/** How long a frozen tower stays frozen, seconds, by level. PROPOSED. */
+export const KRAMPUS_FREEZE_SECONDS = [1.5, 1.5, 2, 2, 2.5, 2.5] as const;
+
+export const krampusFreezeChance = (level: number): number =>
+  krampusRung(KRAMPUS_FREEZE_CHANCE, level);
+export const krampusFreezeTicks = (level: number): number =>
+  Math.round(krampusRung(KRAMPUS_FREEZE_SECONDS, level) * TICKS_PER_SECOND);
+
+/** The slow in whole percent, 0-90, for the towers' tick count (integers: same everywhere). */
+export const krampusSlowPercent = (level: number): number =>
+  Math.max(0, Math.min(90, Math.round(krampusAuraSlow(level) * 100)));
+
+/* ── Counters: what a champion shrugs off (beta 10) ──────────────────────── */
+
+/**
+ * The champion pentagon (owner, 1 Dec 2026: "I dont want there to be a
+ * popular champion simply based on how strong it is"): at level 6 with every
+ * unlock each champion beats two and loses to two, through counters a player
+ * can see.
+ *
+ * - Drull's Obsidian Hide (`championAbilities.ts`), once unlocked, also keeps
+ *   off every burn (Korath's flame, a ranked Sabnox's burn, the Descent's yard
+ *   burn), every chill (Krampus's frost aura, his Ice Shards, a frostball)
+ *   and every frostbite (Krampus's, a frost Fang's).
+ * - Korath's Inner fire comes with his Burn power ({@link KORATH_POWER_BURN}):
+ *   frost can't chill or frostbite him.
+ * - Krampus is Unstoppable: nothing stuns him. Gorgo's Ground Slam is the
+ *   only stun on a monster or champion.
+ *
+ * A blocked effect is dropped whole, and the drawing pops an "immune" mark
+ * over the champion (`BattleVisualEvent` `immune`).
+ */
+export type ImmuneTo = "burn" | "chill" | "frostbite" | "stun";
+
+/** What {@link immuneTo} reads off a fighter: the engine's creep has all four. */
+export interface ImmuneFighter {
+  readonly monsterId: string;
+  readonly champion: boolean;
+  /** Gorgo's, Drull's and Fomor's unlocked abilities, 0 to 3. */
+  readonly abilities: number;
+  /** The champion's power level as its class reads it (`championPower`). */
+  readonly power: number;
+}
+
+/** Whether `fighter` shrugs off `what` (see {@link ImmuneTo}). */
+export const immuneTo = (what: ImmuneTo, fighter: ImmuneFighter): boolean => {
+  if (!fighter.champion) return false;
+  const id = fighter.monsterId;
+  if (what === "stun") return id === KRAMPUS_ID;
+  const hide = id === DRULL_ID && hasAbility(id, fighter.abilities, "obsidianHide");
+  if (what === "burn") return hide;
+  return hide || hasFlame(id, fighter.power);
+};

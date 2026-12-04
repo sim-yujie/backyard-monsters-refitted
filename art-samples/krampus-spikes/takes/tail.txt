@@ -1,0 +1,1 @@
+Rules for every piece: each piece fully inside its own cell with clear magenta space around it, never touching or crossing into another cell; frames of one animation at the same scale and position. No text, no labels, no numbers, no grid lines, no frames, no borders, no ground, no cast shadow, no monster drawn (only the effect).

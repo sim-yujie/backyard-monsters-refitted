@@ -4,7 +4,16 @@ import { SESSION_STORAGE_KEY } from "@/config";
 import fixture from "../../test/fixtures/admin-dashboard.json";
 import { boot, sectionLevels } from "./main";
 import type { TopItem } from "./problems";
+import { busySchedule, NOW } from "./eventsFixture";
 import { routeNames } from "./views";
+
+/** The events running now, as `GET /admin/events/live` answers (contract §4.2). */
+const liveEvents = {
+  error: 0,
+  now: NOW,
+  count: 4,
+  running: busySchedule().running.map((r) => ({ ref: r.ref, name: r.name, kind: r.kind, endsAt: r.endsAt, playersToday: r.live?.playersToday ?? null })),
+};
 
 /**
  * Who sees the dashboard: only the owner. Without a session, or when the
@@ -174,7 +183,7 @@ describe("the owner's first look", () => {
     expect(row.textContent).toContain("Auto-filter");
   });
 
-  it("has the six pages in the menu, each part a tab under its title, and the light or dark switch on top", async () => {
+  it("has the seven pages in the menu, each part a tab under its title, and the light or dark switch on top", async () => {
     await boot();
     await settle();
     expect([...document.querySelectorAll(".nav a .nav-label")].map((l) => l.textContent)).toEqual([
@@ -182,6 +191,7 @@ describe("the owner's first look", () => {
       "Moderation",
       "Player support",
       "Announcements",
+      "Events",
       "Game activity",
       "Server health",
     ]);
@@ -197,13 +207,16 @@ describe("the owner's first look", () => {
     expect(select.value).toBe("auto");
   });
 
-  it("shows beta 7's Photo reports as a Moderation tab and Weekend events as an Announcements tab", async () => {
+  it("shows beta 7's Photo reports as a Moderation tab, and Events as its own page with a live count", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
-        if (new URL(url, "http://localhost").pathname.endsWith("/admin/photoreports")) {
+        const path = new URL(url, "http://localhost").pathname;
+        if (path.endsWith("/admin/photoreports")) {
           return Response.json({ ok: true, cases: [], open: 2, nextOffset: null, hideAt: 3 });
         }
+        if (path.endsWith("/admin/events/live")) return Response.json(liveEvents);
+        if (path.endsWith("/admin/events/schedule")) return Response.json({ error: 0, ...busySchedule() });
         const body = answer(url);
         return body === null ? notFoundResponse() : Response.json(body);
       }),
@@ -212,8 +225,38 @@ describe("the owner's first look", () => {
     await settle();
     const tabs = (view: string) =>
       [...document.querySelectorAll(`#view-${view} .subnav a .nav-state`)].map((s) => s.previousElementSibling?.textContent);
-    expect(tabs("photos")).toEqual(["Review", "Photo reports", "Find a player", "Attack log", "Flagged", "Moderators", "Chat filter", "Moderator mail"]);
-    expect(tabs("events")).toEqual(["Announcements", "Events"]);
+    // Five on the row, then More: on a phone Photo reports and Find a player move into it too (neon, 1 Dec 2026).
+    expect(tabs("photos")).toEqual([
+      "Review",
+      "Photo reports",
+      "Find a player",
+      "Flagged",
+      "Suspicious play",
+      "Photo reports",
+      "Find a player",
+      "Attack log",
+      "Moderators",
+      "Chat filter",
+      "Moderator mail",
+    ]);
+    expect([...document.querySelectorAll("#view-photos .subnav > a")].map((a) => a.getAttribute("data-view"))).toEqual([
+      "moderation",
+      "photos",
+      "find",
+      "flagged",
+      "suspicious",
+    ]);
+    expect(document.querySelector("#view-attacks .subnav-more")?.classList.contains("is-current")).toBe(true);
+    expect(document.querySelector("#view-attacks .subnav-more .more-wide")?.textContent).toBe("Attack log");
+    // Announcements keeps only announcements: no tab row; Events has its own menu link.
+    expect(tabs("announcements")).toEqual([]);
+    expect(tabs("events")).toEqual([]);
+    expect([...document.querySelectorAll(".nav .nav-label")].map((l) => l.textContent)).toContain("Events");
+    // The Events link counts the live events, and Home names them.
+    expect(document.querySelector(".nav a[data-page='events'] .count")?.textContent).toBe("4 live events");
+    const around = document.getElementById("home-around")?.textContent ?? "";
+    expect(around).toContain("4 live events");
+    expect(around).toContain("Krallen Hunt (ends tomorrow, 08:00), Thanksgiving, Monster Madness, Wild Monster Invasion.");
     // The tab and the heading count the players with open photo reports.
     expect(document.querySelector("#view-moderation .subnav a[href='#photos'] .count")?.textContent).toContain("2");
     expect(document.querySelector("#view-photos h1")?.textContent).toContain("2 photo reports");
@@ -227,12 +270,16 @@ describe("the owner's first look", () => {
     expect(shown()).toEqual(["photos"]);
     expect(current()).toBe("moderation");
     expect(document.getElementById("view-photos")?.querySelector(".photos")).not.toBeNull();
-    // `#weekend` was the Weekend events view's address before it became a tab.
+    // `#weekend` was the Weekend events view's address; it opens the Events page.
     location.hash = "#weekend";
     window.dispatchEvent(new HashChangeEvent("hashchange"));
+    await settle();
     expect(shown()).toEqual(["events"]);
-    expect(current()).toBe("announcements");
-    expect(document.getElementById("view-events")?.querySelector(".weekend-admin")).not.toBeNull();
+    expect(current()).toBe("events");
+    const page = document.getElementById("view-events")!;
+    expect(page.querySelector(".ev-head-row h1")?.textContent).toBe("Events");
+    expect(page.querySelectorAll(".ev-live-card")).toHaveLength(4);
+    expect(page.querySelector(".weekend-admin")).toBeNull();
     location.hash = "";
   });
 

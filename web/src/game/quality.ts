@@ -372,7 +372,8 @@ const fittedCopy = (
  * heaviest `@2x` sheets (pick "merge-plus4"), each a quarter of the memory as
  * its 1x copy (sizes without mipmaps): Korath 3 (4096 x 3672, 57 MB), Korath 2
  * (3808 x 2754, 40 MB), Drull 3 (3648 x 2550, 36 MB) and Gorgo 3
- * (3296 x 2640, 33 MB). By the painted file's name.
+ * (3296 x 2640, 33 MB). By the painted file's name, and the name of its 3D
+ * sheet where the champion is drawn in 3D.
  */
 export const SMALL_DEVICE_1X_SHEETS: ReadonlySet<string> = new Set([
   "monsters/fly_6-repaint@4x.png",
@@ -380,6 +381,19 @@ export const SMALL_DEVICE_1X_SHEETS: ReadonlySet<string> = new Set([
   "monsters/korath_2-repaint@4x.png",
   "monsters/dragon_3-repaint@4x.png",
   "monsters/ape_3-repaint@4x.png",
+  // The 3D champion sheets (`attack/champ3dSwitch.ts`, beta 10) are treated as
+  // their paintings are: the five whose paintings are above, and Fomor 3, 4
+  // and 5, whose added attack row makes the `@2x` copy 1.7-1.9 times the
+  // painting's pixels and heavier than the painted Fomor 6's 3968 x 1470. By
+  // the top copy's name; `attack/champ3dSwitch.test.ts` checks the rule.
+  "monsters/fly_6-3d@4x.png",
+  "monsters/ape_3-3d@4x.png",
+  "monsters/korath_3-3d@4x.png",
+  "monsters/korath_2-3d@4x.png",
+  "monsters/dragon_3-3d@4x.png",
+  "monsters/fly_3-3d@4x.png",
+  "monsters/fly_4-3d@4x.png",
+  "monsters/fly_5-3d@4x.png",
 ]);
 
 /** Whether the yard tune is the lighter copy (Medium and Low). */

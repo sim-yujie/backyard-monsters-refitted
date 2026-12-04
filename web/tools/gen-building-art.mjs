@@ -21,6 +21,7 @@
  */
 
 import { closeSync, existsSync, openSync, readFileSync, readSync, writeFileSync } from "node:fs";
+import { spurtzLadder } from "./lib/spurtz.mjs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -330,7 +331,8 @@ for (const block of blocks) {
     kind: block.kind,
     size: block.size,
     baseurl,
-    hp: block.hp,
+    // A Spurtz Cannon's one level has its fixed health (`lib/spurtz.mjs`).
+    hp: spurtzLadder(block.id, block.hp),
     levels,
     line: block.line,
     file: block.file,

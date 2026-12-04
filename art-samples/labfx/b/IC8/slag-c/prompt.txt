@@ -1,0 +1,7 @@
+Generate an image using your image generation tool (one image only, 1024x1024, square). Save the final PNG as sheet.png in the current working directory.
+
+Repaint the attached Modern effect sheet (sheet.png from slag-m: 4 molten slag chunks, in a 2 columns x 2 rows grid on magenta) for the CLASSIC look of Backyard Monsters (the 2009 Flash game). Keep the exact same layout, the same 4 pieces in the same cells, the same silhouettes and sizes, on flat pure magenta (#FF00FF), no gradient, no texture, no shadow on it.
+
+Style: the original Flash game's effects, see the attached Classic reference sheet (real Classic effect pieces): small PRE-RENDERED 3D pieces like a late-2000s 3ds Max render shrunk to sprite size; soft grainy matte shading, one soft key light from the upper left, deep near-black shadow sides, dusty desaturated colours, small soft highlights only on wet surfaces. No outlines, no cel shading, no cartoon gloss, no glow halos, no ground and no cast shadow under the pieces. Dusty charcoal-grey rock with dull, smouldering burnt-orange veins (not bright neon).
+
+Keep each piece fully inside its own cell, centred, with clear empty space around it and never touching another piece. No text, no labels, no numbers, no grid lines, no frames.

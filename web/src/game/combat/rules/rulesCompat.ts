@@ -103,10 +103,36 @@
  * but beta 9's other changes move its battles, so 8.7's 92ea2dbbfe06531c is
  * not listed.
  *
- * Patch 9.1's twig and pebble blast (owner, option C, 28 Nov 2026) keeps it
+ * Beta 10's monster rebalance keeps it empty (owner, desk b10-numbers,
+ * 27 Nov 2026): Crabatron, Wormzer, Project X and Fang health, Wormzer's
+ * housing, Zafreeti's speed, Ichi's Thorns (7/10/13%) and the main yard's
+ * slower Spurtz Cannon reload (2x between bursts, desk spurtz6 pick B, 28 Nov
+ * 2026, which replaced beta 10's first pick, at most 2 hatched Spurtz a
+ * cannon, before it went live) move battles, so no replay stamped with
+ * beta 9's 15bf255b01aafabc plays the same any more; the Defences list says
+ * "Recorded before beta 10" instead (`defenceWatch.ts`). Beta 10's wave
+ * events (Wild Monster Invasion) add `level`, `rank` and `rage` to a raid
+ * wave (`RaidEvent`); a wave without them spawns as before.
+ * Beta 10's twig and pebble blast (owner, option C, 28 Nov 2026) keeps it
  * empty: the blast is now a ground circle of the old area (`bombBlast`), so a
- * battle with a twig or pebble bomb hits other buildings than before, and no
- * replay stamped with beta 9's 15bf255b01aafabc plays the same any more.
+ * battle with a twig or pebble bomb hits other buildings than before.
+ *
+ * Patch 9.1 (main, merged back 28 Nov 2026) brings the same twig and pebble
+ * blast (and the wild tribe Goo bonus step, outside the rules), but beta 10's
+ * other changes move its battles, so 9.1's 90eed38ba0369a60 is not listed.
+ *
+ * Its champion abilities (Monster Madness, `championAbilities.ts`,
+ * 27 Nov 2026) keep it empty too, though they move no stored battle: every live
+ * Gorgo, Drull and Fomor holds power level 1, which unlocks none of them, and
+ * the rage Fomor's power levels 2 and 3 gave, which they replace, was never
+ * held. But a page on the older rules would fling a champion with abilities
+ * without them while the server's replay used them, so such a page must
+ * reload, as in patch 8.7 above.
+ *
+ * The owner's balance picks (desk mm-balance, 28 Nov 2026: Bloodthirst 3-5%,
+ * Obsidian Hide in place of Pounce, Healing Mist a tenth on a champion) keep
+ * it empty for the same reason: they change only abilities no live champion
+ * holds yet.
  *
  * Patch 9.3's Korath habits (owner, 29 Nov 2026) keep it empty, though they
  * move no stored battle: his quake habit, which could never wake, gives way
@@ -134,8 +160,79 @@
  * would still fling his powers: it must reload instead. The server replays an
  * attack whose session was minted under older rules with them on.
  *
+ * On beta 10 (main's 9.6 merged back, 2 Dec 2026) the same option is off by
+ * default: Korath's powers unlock with event gems, so every page and the
+ * server fight a new attack with the powers his power level gives, and only
+ * the server's replay of an attack started on 9.6's 8021e5803bbdf2e4 turns it
+ * on. The merge-back moves no beta 10 battle, but 9.6's version moves battles
+ * against beta 10's (a powered Korath), so it is not listed either.
+ *
  * Add the version a change replaces only when that change moves no battle.
  * A change that moves any battle result must empty this list.
+ *
+ * Beta 10's frost tribe (Krampus, a wild champion, and its frost aura,
+ * `wildChampions.ts`) changes no battle without Krampus in it: a chill of 1
+ * and an unchilled tower leave every number as it was, and no log could
+ * bring a Krampus on before.
+ *
+ * Beta 10's frost monsters (`frost.ts`: the frost Eye-ra's area, the frost
+ * Teratorn's frostballs, the frost Fang's frostbite) fight only when a fight
+ * says its side is frost (`BattleOptions.frostAttackers`/`frostDefenders`, a
+ * raid wave's `frost`), which no log or attack before could; every other
+ * monster fights as before (the golden replays are unchanged). Neither
+ * adds a version here: the rebalance above already empties the list.
+ *
+ * Krampus's fixes for the frost raids (B10-10, B10-11, B10-26: his frost
+ * thaws however he leaves, he punches a building from beside it, and a
+ * stronger shorter chill no longer cuts a longer one short) move only
+ * battles with Krampus or frost monsters in them, which no live battle has
+ * had; the frost-raid golden is re-recorded.
+ *
+ * Beta 10's Gold Spurtz Cannon (151, the event clear prize, owner 30 Nov
+ * 2026: `SPURTZ_CANNON_TYPES`, its rows in `combatStatsData.ts`) fights only
+ * in a yard that holds one, which no yard could before; every other battle
+ * plays as before. It adds no version either: a page on older rules would
+ * draw a Gold cannon as a building that never fires, so such a page must
+ * reload, and the list is empty already.
+ *
+ * The Spurtz Cannons' one level (owner, 30 Nov 2026: one fixed strength per
+ * tier, plain at its level 1, Gold and Black at their level 5) moves every
+ * battle a Spurtz Cannon fights in; the golden replays are re-recorded. The
+ * list stays empty.
+ *
+ * A caged champion's power level is no longer capped at 3 (owner, 30 Nov
+ * 2026: "Defending champions can use every unlocked ability that they
+ * currently own, same as attacking", `defence.ts` `atHome`): a Gorgo, Drull
+ * or Fomor with all three crystal unlocks (power 4) now defends with all
+ * three. It moves only battles with such a champion in the cage, which only
+ * beta 10's crystals can give. The list stays empty.
+ *
+ * The champion pentagon (owner, 1 Dec 2026): Ground Slam stuns 1 s at every
+ * level and never stuns Krampus, Krampus has 2.75 times the health and damage,
+ * Drull with Obsidian Hide shrugs off burn, chill and frostbite, and Korath
+ * with his Burn power shrugs off chill and frostbite (`champions.ts`
+ * `immuneTo`). Every frost raid (Krampus leads it) and every battle with
+ * Gorgo's third ability, Drull's third or a Korath with Burn near frost
+ * moves, so the golden replays are re-recorded. The list stays empty.
+ *
+ * The flyer reach (owner, 1 Dec 2026): Korath's Breath of Fire and Krampus's
+ * Ice Shards reach a flyer from 165/175/185 at levels 4/5/6, attacking and
+ * defending alike, and a defending Korath's double reach at a flyer is gone
+ * (`champions.ts` `FLYER_SHOT_REACH`). Every battle with such a champion near
+ * a flyer moves, every frost raid with flyers among them. The list stays
+ * empty.
+ *
+ * The engine's end counts (2 Dec 2026, `sessionEnd.ts`): the engine keeps
+ * running counts of building health, standing buildings and attackers, and
+ * the attack screen and a Repeat end by one rule read off them. No battle
+ * ends elsewhere, but they went in with the flyer reach above, so the list
+ * stays empty.
+ *
+ * Krampus's Ice Shards' pace (owner, 2 Dec 2026, `champions.ts`
+ * `KRAMPUS_SHARD_HIT_TICKS`): a shard every 114 ticks on its own timer, at
+ * twice the damage, landing 40 ticks after the shot. Every battle where
+ * Krampus (level 4 and up) shoots a flyer moves, every frost raid with
+ * flyers among them. The list stays empty.
  */
 export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [];
 

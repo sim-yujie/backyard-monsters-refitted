@@ -109,6 +109,19 @@ services:
       resources:
         limits:
           memory: 2G
+    # A restart lets open requests finish (beta 10, src/utils/gracefulShutdown.ts):
+    # on SIGTERM the server stops taking connections and gives open requests
+    # 10 s, then closes the database, Redis and the logs, and exits by 24 s
+    # whatever is left (SHUTDOWN_DEADLINE_MS); Docker kills it only after this,
+    # so 6 s are always to spare (ticket B10-24; a test keeps the two apart).
+    stop_grace_period: 30s
+    # Healthy once the API answers. Bun is in the image; curl is not.
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://localhost:3001/connection').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      start_period: 60s
+      interval: 15s
+      timeout: 5s
+      retries: 3
     depends_on:
       redis:
         condition: service_healthy

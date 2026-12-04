@@ -34,6 +34,8 @@ import { fightSecondsOf, type RaidFightInput, type RaidFightOutcome } from "./ra
 import { landRaid, landedResult, type RaidResult } from "./raidLanding.js";
 import { raidFighting, readFightLock } from "./raidLock.js";
 import { planRaid, type RaidPlan } from "./raidPlan.js";
+import { frostChanceAt, frostRollFor } from "./frostRaid.js";
+import { clampThreat } from "./raidThreat.js";
 import {
   RAID_MIN_GAP_SECONDS,
   SESSIONS_BETWEEN_RAIDS,
@@ -67,6 +69,8 @@ import {
   type RaidScreen,
 } from "./raidStore.js";
 import { countAfterCommit } from "../alliance/allianceProgress.js";
+import { isWaveTribe } from "../events/waves/waveTribe.js";
+import { landWave } from "../events/waves/waveLanding.js";
 
 /**
  * The server's side of a wild monster raid, end to end (#226 WP3,
@@ -95,6 +99,16 @@ export interface RaidView {
   /** In the fight: when it started, and the earliest finish the server takes. */
   readonly startedAt?: number;
   readonly finishFrom?: number;
+  /** The threat it comes at (beta 10); absent for a raid that has none (Trojan, Moloch, older). */
+  readonly threat?: number;
+  /** How many sides it lands from (beta 10); absent 1. */
+  readonly sides?: number;
+  /** The wild champion it brings (beta 10): type 1-6 and level (Krampus, 6, leads a frost raid). */
+  readonly champion?: { readonly t: number; readonly l: number };
+  /** One of Frostmaw's frost raids (beta 10, `frostRaid.ts`): `tribe` is "Frost". */
+  readonly frost?: true;
+  /** A frost raid the player has not met Frostmaw in yet: the alert is a mystery ("???", silhouettes). */
+  readonly mystery?: true;
 }
 
 /** What `/raid/start` answers: everything the client needs to play the fight the server fought. */
@@ -121,17 +135,25 @@ export interface RaidStart {
 /** The open raid's plan, as the warning stored it. */
 const planOf = (raid: OpenRaid): RaidPlan => raid.plan as RaidPlan;
 
-export const raidView = (raid: OpenRaid): RaidView => ({
-  id: raid.id,
-  phase: raid.phase,
-  tribe: raid.tribe,
-  monsters: planOf(raid).army,
-  attackAt: raid.attackAt,
-  warned: raid.warned,
-  ...(raid.phase === "fighting" && raid.startedAt !== undefined
-    ? { startedAt: raid.startedAt, finishFrom: earliestFinish(raid.startedAt, raid.fightSeconds ?? 0) }
-    : {}),
-});
+export const raidView = (raid: OpenRaid): RaidView => {
+  // An open raid from before beta 10 has none of the threat's fields.
+  const plan = planOf(raid) as Partial<RaidPlan>;
+  return {
+    id: raid.id,
+    phase: raid.phase,
+    tribe: raid.tribe,
+    monsters: plan.army ?? {},
+    attackAt: raid.attackAt,
+    warned: raid.warned,
+    ...(raid.phase === "fighting" && raid.startedAt !== undefined
+      ? { startedAt: raid.startedAt, finishFrom: earliestFinish(raid.startedAt, raid.fightSeconds ?? 0) }
+      : {}),
+    ...(typeof plan.threat === "number" ? { threat: plan.threat } : {}),
+    ...(Array.isArray(plan.sides) && plan.sides.length > 1 ? { sides: plan.sides.length } : {}),
+    ...(plan.champion ? { champion: { t: plan.champion.t, l: plan.champion.l } } : {}),
+    ...(plan.frost ? { frost: true as const, ...(plan.mystery ? { mystery: true as const } : {}) } : {}),
+  };
+};
 
 /**
  * Columns the due rule's gates read before the yard's buildings: the
@@ -265,22 +287,31 @@ export const raidOnPing = async (
   if ((await raidDueNow(user.userid, save, now)) !== null) return undefined;
 
   const seed = newSeed();
+  const schedule = readSchedule(save.aiattacks);
+  const level = playerLevelOf(save);
+  // Frostmaw's frost raids (beta 10): in their window, or forced by the test hook.
+  const frost = frostRollFor(level, now, schedule.frostForce === true);
   const plan = planRaid({
     buildingdata: save.buildingdata ?? {},
     buildinghealthdata: save.buildinghealthdata ?? null,
     resources: (save.resources ?? null) as RaidFightInput["resources"],
-    level: playerLevelOf(save),
-    preference: readSchedule(save.aiattacks).attackPreference,
+    level,
+    preference: schedule.attackPreference,
     seed,
     camps: await raidCampsOf(em, save, now),
+    threat: schedule.threat,
+    ...(frost ? { frost, frostmawMet: schedule.frostmaw !== undefined, frostPercent: frostChanceAt(now) } : {}),
   });
   if (!plan) return undefined;
 
   // The minimum gap to the next raid starts now, kept in the save before the
-  // raid opens: a reload or a lost Redis that cancels it cannot undo it.
+  // raid opens: a reload or a lost Redis that cancels it cannot undo it. A
+  // forced frost raid uses the test hook's flag up.
   await em.transactional(async (tx) => {
     const locked = await lockMain(tx, user);
-    locked.aiattacks = scheduleColumn(withRaidOpened(readSchedule(locked.aiattacks), now));
+    const opened = withRaidOpened(readSchedule(locked.aiattacks), now);
+    const { frostForce: _used, ...withoutForce } = opened;
+    locked.aiattacks = scheduleColumn(plan.frost ? withoutForce : opened);
     await tx.flush();
   });
 
@@ -305,6 +336,10 @@ export const raidOnPing = async (
     seed,
     bearing: plan.bearing,
     army: JSON.stringify(plan.army),
+    threat: plan.threat,
+    sides: JSON.stringify(plan.sides ?? [plan.bearing]),
+    champion: plan.champion ? JSON.stringify(plan.champion) : undefined,
+    frost: plan.frost ? (plan.mystery ? "mystery" : "open") : undefined,
   });
   return raidView(raid);
 };
@@ -679,11 +714,23 @@ const settleRaid = async (
 
       const outcome = raid.outcome as RaidFightOutcome;
       completed = await catchUpLockedRow(tx, locked, now);
-      const landed = landRaid(locked, { id: raid.id, tribe: raid.tribe, startedAt: raid.startedAt ?? now, outcome }, now);
+      let landed = landRaid(
+        locked,
+        {
+          id: raid.id,
+          tribe: raid.tribe,
+          startedAt: raid.startedAt ?? now,
+          outcome,
+          ...(typeof (planOf(raid) as Partial<RaidPlan>).threat === "number" ? { threat: planOf(raid).threat } : {}),
+        },
+        now
+      );
+      // A wave event's wave: counted, and its prizes paid, with the landing (`events/waves/waveLanding.ts`).
+      if (isWaveTribe(raid.tribe)) landed = { ...landed, wave: await landWave(tx, locked, user.userid, raid.plan, outcome) };
       // Quests: a wild monster raid held off (the raid's own good defence, the
       // one that pays Shiny; not the Trojan Horse or Moloch) is a held defence
       // for the weekly Fighting quest, on the locked main row.
-      if (landed.defended && raid.tribe !== TROJAN_TRIBE && raid.tribe !== MOLOCH_TRIBE) {
+      if (landed.defended && raid.tribe !== TROJAN_TRIBE && raid.tribe !== MOLOCH_TRIBE && !isWaveTribe(raid.tribe)) {
         recordQuests(locked, now, { defenceWin: 1 });
       }
       // Moloch's stage is played once its raid lands: the next load stops
@@ -736,6 +783,8 @@ const settleRaid = async (
     stolen: JSON.stringify(result.stolen),
     shiny: result.shiny,
     damaged: result.damaged.length,
+    threat: result.threat,
+    nextThreat: result.nextThreat,
   });
   return settled;
 };
@@ -816,7 +865,12 @@ export const setRaidPreference = (
  * player level 9 or more and the ping must say "yard, Planner closed". The
  * minimum gap since the last raid is waived too.
  */
-export const makeRaidDue = (em: EntityManager, user: User, now: number): Promise<{ nextAttack: number }> =>
+export const makeRaidDue = (
+  em: EntityManager,
+  user: User,
+  now: number,
+  threat?: number
+): Promise<{ nextAttack: number }> =>
   em.transactional(async (tx) => {
     const locked = await lockMain(tx, user);
     const { lastOpenedAt: _lastOpenedAt, ...schedule } = readSchedule(locked.aiattacks);
@@ -825,7 +879,53 @@ export const makeRaidDue = (em: EntityManager, user: User, now: number): Promise
       lastattack: Math.min(schedule.lastattack, now - RAID_MIN_GAP_SECONDS),
       sessionsSinceLastAttack: Math.max(schedule.sessionsSinceLastAttack, SESSIONS_BETWEEN_RAIDS),
       nextAttack: now,
+      ...(threat !== undefined ? { threat: clampThreat(threat) } : {}),
     });
     await tx.flush();
     return { nextAttack: now };
+  });
+
+/** What {@link forceFrostRaid} does besides setting the flag. */
+export interface FrostRaidForce {
+  /** Forgets that the player met Frostmaw: the next frost raid is a mystery again, and reveals him. */
+  readonly forget?: boolean;
+  /** Makes the next raid due now, as {@link makeRaidDue}. */
+  readonly due?: boolean;
+}
+
+/**
+ * The frost raid test hook (beta 10, `frostRaid.ts` `frostForceAllowed`:
+ * off on live): the next raid planned for this player is a frost raid,
+ * whatever the date and the 5% (the level gate stays). `forget` clears
+ * "met Frostmaw"; `due` brings the raid on now. Null when the player has no
+ * main yard. The admin route and the local dev route call it; neither may
+ * on live without `FROST_RAID_TEST=1`.
+ */
+export const forceFrostRaid = (
+  em: EntityManager,
+  userid: number,
+  now: number,
+  options: FrostRaidForce = {}
+): Promise<{ frostForce: true; met: boolean; nextAttack: number | null } | null> =>
+  em.transactional(async (tx) => {
+    const locked = await tx.findOne(
+      Save,
+      { userid, type: BaseType.MAIN },
+      { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true }
+    );
+    if (!locked) return null;
+    const { lastOpenedAt, frostmaw, ...rest } = readSchedule(locked.aiattacks);
+    const kept = options.forget ? rest : { ...rest, ...(frostmaw ? { frostmaw } : {}) };
+    const schedule = options.due
+      ? {
+          ...kept,
+          lastattack: Math.min(kept.lastattack, now - RAID_MIN_GAP_SECONDS),
+          sessionsSinceLastAttack: Math.max(kept.sessionsSinceLastAttack, SESSIONS_BETWEEN_RAIDS),
+          nextAttack: now,
+        }
+      : { ...kept, ...(lastOpenedAt !== undefined ? { lastOpenedAt } : {}) };
+    locked.aiattacks = scheduleColumn({ ...schedule, frostForce: true });
+    await tx.flush();
+    const met = !options.forget && frostmaw !== undefined;
+    return { frostForce: true as const, met, nextAttack: schedule.nextAttack ?? null };
   });

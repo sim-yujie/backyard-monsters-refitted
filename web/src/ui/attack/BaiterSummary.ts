@@ -1,4 +1,5 @@
 import type { AttackSessionState } from "@/game/attack/AttackSession";
+import { arenaNote } from "@/game/baiter/arena";
 import type { BaiterRun } from "@/game/baiter/baiterSession";
 import { formatAmount } from "@/ui/format";
 import "@/ui/styles/baiter.css";
@@ -14,6 +15,8 @@ import "@/ui/styles/baiter.css";
  * (`baiterPlugin.ts`), not in the dock, where it took the army's room.
  */
 export const baiterNote = (run: BaiterRun, replay = false): string => {
+  // The local test game's Champion Arena (`?arena=1`): who fights whom.
+  if (import.meta.env.DEV && run.arena) return arenaNote(run.arena);
   const friend = run.friend;
   return friend?.role === "tester"
     ? replay

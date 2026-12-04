@@ -1,5 +1,7 @@
+import { createEndFacts, type EndFacts } from "./sessionEnd.js";
 import {
   CHAMPION_RETARGET_FRAMES,
+  DRULL_ID,
   ENRAGE_INTERVAL,
   ENRAGE_RADIUS,
   FLAME_INTERVAL,
@@ -10,11 +12,26 @@ import {
   FOMOR_HEALED_FRAMES,
   FOMOR_ID,
   FOMOR_IDLE_FRAMES,
+  GORGO_ID,
   FOMOR_LOOK_FRAMES,
-  KORATH_DEFEND_FLYER_REACH,
   KORATH_FIREBALL_DIVISOR,
   KORATH_ID,
   KRALLEN_ID,
+  KRAMPUS_AURA_INTERVAL,
+  KRAMPUS_BLIZZARD_SECONDS,
+  KRAMPUS_BLIZZARD_SLOW,
+  KRAMPUS_FROSTBITE_SHARE,
+  KRAMPUS_SHARD_DELAY_MULTIPLIER,
+  KRAMPUS_SHARD_HIT_TICKS,
+  KRAMPUS_SHARD_SECONDS,
+  KRAMPUS_SHARD_SLOW,
+  KRAMPUS_ID,
+  krampusShardDamage,
+  krampusAuraRadius,
+  krampusFreezeChance,
+  krampusFreezeTicks,
+  krampusSightCut,
+  krampusSlowPercent,
   LOOT_AURA_FRAMES,
   QUAKE_END_FRAME,
   QUAKE_FRAME_CYCLE,
@@ -28,16 +45,62 @@ import {
   championPower,
   enrageArmour,
   enrageMultiplier,
+  flyerReachOf,
   fomorBuff,
   hasFireball,
   hasFlame,
   hasLootAura,
   hasQuake,
+  immuneTo,
   krallenAuraRadius,
   linearAreaDamage,
   lootAuraBonus,
 } from "./champions.js";
+import type { ImmuneTo } from "./champions.js";
+import {
+  FROSTBALL_RADIUS,
+  FROSTBALL_TICKS,
+  FROSTBITE_SECONDS,
+  frostAreaRadius,
+  frostAreaSlow,
+  frostAreaTicks,
+  frostballSlow,
+  frostbiteShare,
+  mergeChill,
+} from "./frost.js";
 import { brainBase } from "./brain.js";
+import {
+  ACID_SPIT_EVERY,
+  ACID_SPIT_TICKS,
+  BUBBLE_EVERY,
+  BUBBLE_TICKS,
+  CHEST_POUND_EVERY,
+  CHEST_POUND_RETRY,
+  FOMOR_ABILITY_RADIUS,
+  GROUND_SLAM_BLOWS,
+  HEALING_MIST_CHAMPION_SHARE,
+  HEALING_MIST_EVERY,
+  OBSIDIAN_HIDE_LAYERS,
+  OBSIDIAN_HIDE_TICKS,
+  STONE_SKIN_BELOW,
+  STONE_SKIN_COOLDOWN,
+  STONE_SKIN_TICKS,
+  TWIN_BITE_BLOWS,
+  acidSpitShare,
+  bloodthirstShare,
+  bubbleHealth,
+  championAbilities,
+  chestPoundRadius,
+  chestPoundTicks,
+  groundSlamRadius,
+  groundSlamTicks,
+  hasAbility,
+  healingMistShare,
+  obsidianHideShare,
+  stoneSkinCut,
+  twinBiteShare,
+  type ChampionAbilityId,
+} from "./championAbilities.js";
 import {
   DECOY_BUILDING_REACH,
   DECOY_FRAME_TICKS,
@@ -122,6 +185,7 @@ import {
   capacity,
   championAttackDelay,
   championByType,
+  isWildChampion,
   championMode,
   championStat,
   championStatWithFood,
@@ -172,9 +236,12 @@ import {
   TESLA_WIND_END,
   TESLA_ZAP_FRAMES,
   SPURTZ_CULL_FRAMES,
+  FLASH_SPURTZ_HATCH,
+  MAIN_YARD_SPURTZ_RELOAD,
+  towerRateScale,
+  type SpurtzHatchRule,
   SPURTZ_CULL_ROLL,
   SPURTZ_CULL_TICKS,
-  SPURTZ_HATCH_CHANCE,
   SPURTZ_ID,
   SPURTZ_LOOK,
   SPURTZ_MAX_TARGETS,
@@ -247,6 +314,7 @@ import {
   screenPxToCornerSquared,
   towerHolds,
   yardToAnchorSquared,
+  yardToCentreSquared,
 } from "./reach.js";
 import type { PathGrid } from "./grid.js";
 import type { Rng } from "./rng.js";
@@ -553,7 +621,11 @@ const ownCellMiddle = (value: number, anchor: number, size: number): number => {
  *    hunting; a raider with nothing left to attack retreats and is gone (note
  *    7), so the two agree. A spawn off the pathing grid has no route, so the
  *    raider walks straight at its target until a look from on the grid
- *    routes it.
+ *    routes it. Beta 10 (owner 27 Nov 2026, `wild-raids.md` §11): a
+ *    threat-raised wild raid lands in timed groups from up to four sides,
+ *    held open the same way (`raidSpawnsUntilOf`); a wave may bring a wild
+ *    champion ({@link RaidEvent.champion}, which may leave after a set time)
+ *    and a last wave with `retreat` sends every raider still here home.
  * 18. **The Spurtz Cannon (issue #313, `SpurtzCannon.as`).** Its burst, the
  *    shells' flight and the hatching are Flash's, and its shells, unlike
  *    note 1, are in the air until they land. Where it is not Flash: a shell
@@ -718,8 +790,41 @@ export interface BattleOptions {
    * any fight outside the Descent, which then burns nothing.
    */
   readonly descentYard?: number;
+  /**
+   * Obey a fling log's wild champion (Krampus, `wildChampions.ts`). Only a
+   * test or a dev practice fight sets it: no player owns one, the server's
+   * audit refuses one, and without this the engine does not bring one on.
+   * The game's own armies bring theirs through a raid wave instead.
+   */
+  readonly wildChampions?: boolean;
+  /**
+   * The attacking side is the frost tribe (`frost.ts`): its Eye-ras, Teratorns
+   * and Fangs fight with frost. Only a test or a dev practice fight sets it:
+   * no player owns a frost monster, and the server never sets it for an
+   * attack. A frost raid says so on its waves instead ({@link RaidEvent.frost}).
+   */
+  readonly frostAttackers?: boolean;
+  /**
+   * The yard's own monsters are the frost tribe's (a frost camp's defenders,
+   * `frost.ts`). The server sets it from the target it handed out, never from
+   * the page; absent, they fight as themselves.
+   */
+  readonly frostDefenders?: boolean;
   /** Overrides {@link SHELL_BLASTS_WHERE_IT_LANDS} for this battle; absent, it holds. */
   readonly shellBlastsWhereItLands?: boolean;
+  /**
+   * Overrides {@link FLASH_SPURTZ_HATCH}, how a Spurtz Cannon hatches Spurtz
+   * on a player's main yard, for this battle (tests and balance runs); absent,
+   * it holds. Other yards hatch as Flash's whatever this says.
+   */
+  readonly spurtzHatch?: SpurtzHatchRule;
+  /**
+   * Overrides {@link MAIN_YARD_SPURTZ_RELOAD}, how many times Flash's load and
+   * reload a Spurtz Cannon takes on a player's main yard, for this battle
+   * (tests and balance runs); absent, it holds. Other yards reload as Flash's
+   * whatever this says.
+   */
+  readonly spurtzReload?: number;
   /**
    * Whether an attacking Krallen fights by Flash's two rules of patch 8.6
    * (owner, 25 Nov 2026; fidelity note 9): she keeps her route on her walking
@@ -757,12 +862,13 @@ export interface BattleOptions {
   readonly wholeZombieHealth?: boolean;
   /**
    * Whether Korath fights with no powers whatever his power level (patch 9.6,
-   * owner, 1 Dec 2026: "remove all abilities for korath in BETA 9"; they
-   * unlock with event gems in beta 10): no Burn flame, no Breath of Fire at
-   * a flyer, no Fists of Doom quake, attacking or caged. Absent or true, he
-   * has none, whatever a log, a cage, a Baiter test or a Monster Madness prize
-   * says; false is the rule before, for an attack started under older rules
-   * (the server's replay of its session), which plays as it was fought.
+   * owner, 1 Dec 2026: "remove all abilities for korath in BETA 9"): no Burn
+   * flame, no Breath of Fire at a flyer, no Fists of Doom quake, attacking or
+   * caged. Beta 10 gives his powers back, unlocked with event gems, so here
+   * only true takes them away: the server's replay of an attack whose session
+   * was minted under 9.6's rules (`8021e5803bbdf2e4`), which plays as it was
+   * fought. Absent or false, he fights with the powers his power level gives,
+   * as every page and the server fight a new attack.
    */
   readonly powerlessKorath?: boolean;
 }
@@ -1032,6 +1138,18 @@ export interface CagedChampionSnapshot {
  * `buildingdata.X/Y` and a fling's `x`/`y` are in; the renderer draws them
  * through `toIso` like a building.
  */
+/** A frost Eye-ra's frost area on the ground ({@link Battle.frostAreas}). */
+export interface FrostArea {
+  /** The burst's yard point. */
+  readonly ix: number;
+  readonly iy: number;
+  /** Radius in yard units (cartesian, as a tower's range). */
+  readonly radius: number;
+  /** The tick it burst on and the tick it melts on. */
+  readonly from: number;
+  readonly until: number;
+}
+
 export interface CreepSnapshot {
   readonly id: number;
   /** The creature id: `C1`, `G1`. */
@@ -1059,6 +1177,12 @@ export interface CreepSnapshot {
   readonly puttied?: boolean;
   /** Inside Krallen's loot aura. */
   readonly lootBoosted?: boolean;
+  /** Inside Krampus's frost aura: slower (beta 10). Absent when not. */
+  readonly chilled?: boolean;
+  /** One of the frost tribe's (`frost.ts`): drawn in its frost skin. Absent when not. */
+  readonly frost?: boolean;
+  /** Frostbitten by a frost Fang (`frost.ts`). Absent when not. */
+  readonly frostbitten?: boolean;
   /** Korath standing in his quake. */
   readonly quaking?: boolean;
   /** Its Monster Lab rank, 1 to 3; absent at rank 0 (issue #352). */
@@ -1081,6 +1205,16 @@ export interface CreepSnapshot {
   readonly splitCopy?: boolean;
   /** Raised by a Rezghul (`Zombiefy.as:26-34`): drawn grey, with green sparks. */
   readonly zombie?: boolean;
+  /** Gorgo under his Stone Skin (`championAbilities.ts`). */
+  readonly stone?: boolean;
+  /** Stunned by Gorgo's Ground Slam: it neither moves nor swings. */
+  readonly stunned?: boolean;
+  /** Inside a Fomor's Bubble: the damage it still soaks up. */
+  readonly shield?: number;
+  /** Marked by a Fomor's Acid Spit: every blow on it does more. */
+  readonly marked?: boolean;
+  /** Drull's Obsidian Hide: the scale layers he wears, 1 to 5. */
+  readonly scales?: number;
 }
 
 /**
@@ -1314,6 +1448,42 @@ export type BattleVisualEvent =
       readonly iy: number;
     }
   | {
+      /**
+       * One of Gorgo's, Drull's or Fomor's abilities went off
+       * (`championAbilities.ts`), at the champion's yard point. `radius` is
+       * its reach in screen px for a ring, 0 for none; `toIx`, `toIy` where it
+       * lands (a Bubble's or Acid Spit's target).
+       */
+      readonly kind: "ability";
+      readonly tick: number;
+      readonly creepId: number;
+      readonly ability: ChampionAbilityId;
+      readonly friendly: boolean;
+      readonly ix: number;
+      readonly iy: number;
+      readonly radius: number;
+      readonly toIx?: number;
+      readonly toIy?: number;
+      /** What it caught: towers stunned or taunted, creeps healed, turned or stunned. */
+      readonly count?: number;
+    }
+  | {
+      /**
+       * A champion shrugged off `what` (the champion pentagon, owner, 1 Dec
+       * 2026; `champions.ts` `immuneTo`): a burn, chill or frostbite on Drull
+       * with Obsidian Hide, a chill or frostbite on Korath with his Burn
+       * power, a stun on Krampus. Nothing landed. At its yard point. It comes
+       * every time one is blocked (a frost aura's every look), so the
+       * drawing keeps its own pace. Drawing only.
+       */
+      readonly kind: "immune";
+      readonly tick: number;
+      readonly creepId: number;
+      readonly what: ImmuneTo;
+      readonly ix: number;
+      readonly iy: number;
+    }
+  | {
       /** Korath's quake landed (issue #222): a ring on the ground, `radius` screen px. */
       readonly kind: "quake";
       readonly tick: number;
@@ -1416,6 +1586,8 @@ export const VISUAL_MEMORY_TICKS = 160;
 export interface Battle {
   /** Ticks elapsed since the attack started. */
   readonly tick: number;
+  /** Borrowed read-only facts, current after a complete step or event; no allocation. */
+  endFacts(): EndFacts;
   /** Apply one event; its `t` must not be in the past. */
   apply(event: AttackEvent): void;
   /** Advance one tick. */
@@ -1453,6 +1625,38 @@ export interface Battle {
    * Ooze"), by building id, ascending. Drawing only. A fresh copy per call.
    */
   weakenedTowers(): readonly number[];
+  /**
+   * The towers Gorgo's Ground Slam holds and the buildings a Fomor's Acid
+   * Spit marks right now, ascending building id (`championAbilities.ts`).
+   * Drawing only.
+   */
+  abilityMarks?(): {
+    readonly stunned: readonly number[];
+    readonly marked: readonly number[];
+    /** Towers a Chest Pound holds: the tower's building id, its Gorgo's creep id. */
+    readonly taunted?: readonly { readonly tower: number; readonly by: number }[];
+  };
+  /**
+   * Ids of the towers frost is slowing now, ascending (beta 10): a frost
+   * Eye-ra's area, a frostball, Krampus's Blizzard Stomp.
+   */
+  chilledTowers(): readonly number[];
+  /** Ids of the towers Krampus's blows froze solid, ascending (beta 10). */
+  frozenTowers(): readonly number[];
+  /** Ids of the towers Krampus's aura holds, seeing less far, ascending (beta 10). */
+  blindedTowers(): readonly number[];
+  /**
+   * Every standing tower's reach and how far it sees now (shorter inside
+   * Krampus's aura), yard units, round its scan point. Drawing only, for the
+   * dev sight rings (`?sightRings=1`). A fresh copy per call.
+   */
+  towerSights(): readonly TowerSight[];
+  /**
+   * The frost areas frost Eye-ras left where they burst (`frost.ts`), still
+   * on the ground: yard point, radius in yard units, the tick they melt on.
+   * Drawing only; the towers inside were slowed when it burst. A fresh copy.
+   */
+  frostAreas(): readonly FrostArea[];
   /**
    * The defender's champions in their cage right now (issues #260, #310), in
    * the order {@link BattleOptions.defenderChampions} gave them: before they
@@ -1518,6 +1722,11 @@ interface Creep {
   targetable: boolean;
   behaviour: Behaviour;
   attackCooldown: number;
+  /**
+   * Krampus's Ice Shards' own timer (owner, 2 Dec 2026): ticks till the next
+   * shard, counting down every tick he is on the field; 0 for everyone else.
+   */
+  shardCooldown: number;
   atTarget: boolean;
   attacking: boolean;
   targetBuilding: number;
@@ -1606,6 +1815,20 @@ interface Creep {
   sabnoxTick: number;
   /** The Sabnox that lit it, or null; read only by the report. */
   sabnoxBy: Creep | null;
+  /** One of the frost tribe's (`frost.ts`); only its Eye-ra, Teratorn and Fang fight otherwise. */
+  frost: boolean;
+  /** A frostball's chill (`frost.ts`): speed and swing multiplier until {@link frostSlowUntil}. */
+  frostSlow: number;
+  /** The tick a frostball's chill melts on; 0 when there is none. */
+  frostSlowUntil: number;
+  /** A frost Fang's frostbite on it: damage a second, 0 when there is none. */
+  frostbiteDps: number;
+  /** Its seconds left. */
+  frostbiteLeft: number;
+  /** Ticks into its current second. */
+  frostbiteTick: number;
+  /** The Fang that bit last. */
+  frostbiteBy: Creep | null;
   /** An enraged creep's speed and swing-rate multiplier; 1 when it is not enraged. */
   enrage: number;
   /** Its armour: what share of each hit it shrugs off; 0 for all but the enraged. */
@@ -1618,6 +1841,10 @@ interface Creep {
   puttyArmour: number;
   /** The tick the putty boost ends on; 0 when there is none. */
   puttyUntil: number;
+  /** Krampus's frost aura: speed and swing-rate multiplier, 1 when it is not in it (beta 10). */
+  chill: number;
+  /** The Krampus whose aura chills it, by creep id, or -1. */
+  chilledBy: number;
   /** What Krallen's aura adds to its looting property; 0 when it is not in it. */
   lootBonus: number;
   /** The Krallen whose aura it is in, by creep id, or -1. */
@@ -1698,6 +1925,39 @@ interface Creep {
    * goes back in its cage ({@link holdChampion}).
    */
   heldBy: number;
+  /* Gorgo's, Drull's and Fomor's abilities (`championAbilities.ts`). */
+  /** How many of its champion's abilities it has unlocked, 0 to 3; 0 for every other creep. */
+  abilities: number;
+  /** Gorgo's and Drull's blows since the battle began, which time Ground Slam and Twin Bite. */
+  blows: number;
+  /** Gorgo's Stone Skin: the tick it wears off, and the tick it is ready again. */
+  stoneUntil: number;
+  stoneReady: number;
+  /** The tick of a champion's next Chest Pound, Healing Mist, Bubble or Acid Spit. */
+  nextPound: number;
+  /**
+   * An attacker a defending Gorgo's Chest Pound turned on him: that Gorgo, or
+   * -1; the tick the hold ends; and the creep and building it was on before,
+   * which it goes back to then ({@link releasePound}).
+   */
+  poundBy: number;
+  poundUntil: number;
+  poundCreep: number;
+  poundBuilding: number;
+  nextMist: number;
+  nextBubble: number;
+  nextSpit: number;
+  /** Drull's Obsidian Hide: the scale layers he wears, and the tick they fall away. */
+  scales: number;
+  scalesUntil: number;
+  /** Stunned by Gorgo's Ground Slam until this tick: it neither moves nor swings. */
+  stunUntil: number;
+  /** A Fomor's Bubble on it: the damage it still soaks up, and the tick it pops. */
+  shield: number;
+  shieldUntil: number;
+  /** A Fomor's Acid Spit on it: the tick it wears off, and the share every blow adds. */
+  markedUntil: number;
+  markShare: number;
 }
 
 /** What a lesson credits: the old brain's features and the habits' own. */
@@ -1756,6 +2016,8 @@ interface Aura {
   counter: number;
   /** The creeps it holds, in the order it took them. */
   members: Creep[];
+  /** The towers Krampus's frost aura holds (beta 10); absent for every other aura. */
+  towers?: Tower[];
 }
 
 /** What every creep starts with for issue #222's abilities. */
@@ -1781,12 +2043,21 @@ const NO_ABILITIES = {
   sabnoxLeft: 0,
   sabnoxTick: 0,
   sabnoxBy: null,
+  frost: false,
+  frostSlow: 1,
+  frostSlowUntil: 0,
+  frostbiteDps: 0,
+  frostbiteLeft: 0,
+  frostbiteTick: 0,
+  frostbiteBy: null,
   enrage: 1,
   armour: 0,
   enragedBy: -1,
   puttySpeed: 1,
   puttyArmour: 0,
   puttyUntil: 0,
+  chill: 1,
+  chilledBy: -1,
   lootBonus: 0,
   lootBuffedBy: -1,
   aura: null,
@@ -1812,6 +2083,25 @@ const NO_ABILITIES = {
   weakShare: 0,
   splitCopy: false,
   heldBy: -1,
+  abilities: 0,
+  blows: 0,
+  stoneUntil: 0,
+  stoneReady: 0,
+  nextPound: 0,
+  poundBy: -1,
+  poundUntil: 0,
+  poundCreep: -1,
+  poundBuilding: -1,
+  nextMist: 0,
+  nextBubble: 0,
+  nextSpit: 0,
+  scales: 0,
+  scalesUntil: 0,
+  stunUntil: 0,
+  shield: 0,
+  shieldUntil: 0,
+  markedUntil: 0,
+  markShare: 0,
 } as const;
 
 interface DefenderHome {
@@ -1858,6 +2148,21 @@ interface Tower {
   /** Its `_frameNumber`, counted every tick from the start of the battle. */
   frame: number;
   /**
+   * Krampus's frost aura: how much shorter it sees, whole percent of
+   * {@link range}; 0 when no aura holds it (`krampusSightCut`).
+   */
+  sightCut: number;
+  /** Frozen solid by Krampus's blow: the tick it thaws on; 0 when it is not frozen. */
+  frozenUntil: number;
+  /** Its chilled ticks' count, in percent: it acts once this reaches 100. */
+  chillCount: number;
+  /** A frost Eye-ra's area or a frostball (`frost.ts`): whole percent until {@link frostUntil}. */
+  frostChill: number;
+  /** The tick that chill melts on; 0 when there is none. */
+  frostUntil: number;
+  /** The Krampus whose aura chills it, by creep id, or -1. */
+  chilledBy: number;
+  /**
    * Its `_fireStage`. The Aerial Defense's: 1 while it reloads, 2 while it
    * fires a salvo. The Tesla's: 0 idle, 1 charging, 2 zapping, 3 winding down.
    * The Quake Tower's: 0 idle, 1 winding up.
@@ -1883,6 +2188,22 @@ interface Tower {
   weakUntil: number;
   /** The share of its damage the ooze takes off while it lasts. */
   weakShare: number;
+  /** Stunned by Gorgo's Ground Slam until this tick: it holds its fire. */
+  stunUntil: number;
+  /** Gorgo's Chest Pound on it: the Gorgo it shoots only, by creep id, or -1, and till when. */
+  tauntBy: number;
+  tauntUntil: number;
+  /** What it shot when the pound caught it, to go back to after ({@link tauntTarget}). */
+  tauntPrev: number[];
+}
+
+/** A tower's reach and sight round its scan point, yard units (`Battle.towerSights`). */
+export interface TowerSight {
+  readonly id: number;
+  readonly x: number;
+  readonly y: number;
+  readonly range: number;
+  readonly sight: number;
 }
 
 /**
@@ -2175,6 +2496,23 @@ interface RaiseOrb {
   readonly landY: number;
 }
 
+/**
+ * One of Krampus's Ice Shards on its way (owner, 2 Dec 2026, `champions.ts`
+ * {@link KRAMPUS_SHARD_HIT_TICKS}): what it deals is fixed on the shot.
+ */
+interface IceShardHit {
+  /** Krampus, alive or not when it lands. */
+  readonly shooter: Creep;
+  /** The flyer it was fired at: it lands on that one, wherever it is. */
+  readonly foe: Creep;
+  /** Who the hit turns ({@link strikeCreep}'s `by`), while he still stands. */
+  readonly by: Creep | null;
+  readonly landTick: number;
+  readonly damage: number;
+  /** The frostbite it leaves, a second. */
+  readonly frostbite: number;
+}
+
 /** How far Rezghul throws its raise, and how wide it lands (`creeps/Rezghul.as:49`). */
 const RAISE_RANGE = 300;
 const RAISE_AREA = 50;
@@ -2367,6 +2705,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   const grid: PathGrid = buildPathGrid(yard);
   const index: CreepIndex<Creep> = createCreepIndex<Creep>();
 
+  const end = createEndFacts(yard);
   const creeps: Creep[] = [];
   const byCreepId = new Map<number, Creep>();
   const towers: Tower[] = [];
@@ -2388,11 +2727,25 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   const pendingZombies: Array<{ readonly corpse: Corpse; readonly raiser: Creep }> = [];
   /** Rezghul's raises in the air, in the order thrown (`GLOBAL.fastTickables`). */
   const raiseOrbs: RaiseOrb[] = [];
+  /** Krampus's Ice Shards on their way, in the order fired. */
+  const iceShards: IceShardHit[] = [];
   /** Spurtz Cannon shells in the air, in the order fired (issue #313, `FIREBALLS`). */
   const spurtzShells: SpurtzShell[] = [];
   /** The other towers' shells in the air, in the order fired (fidelity note 1). */
   const towerShells: TowerShell[] = [];
   const blastWhereItLands = options.shellBlastsWhereItLands ?? SHELL_BLASTS_WHERE_IT_LANDS;
+  // How the Spurtz Cannons hatch here: Flash's on every yard, unless a test or
+  // balance run hands a player's main yard another rule.
+  const spurtzHatch: SpurtzHatchRule =
+    yard.kind === "main" ? (options.spurtzHatch ?? FLASH_SPURTZ_HATCH) : FLASH_SPURTZ_HATCH;
+  const spurtzReload = options.spurtzReload ?? MAIN_YARD_SPURTZ_RELOAD;
+  /**
+   * A tower's `rate` as it fights here: a Spurtz Cannon on a player's main
+   * yard loads and reloads slower (beta 10, {@link MAIN_YARD_SPURTZ_RELOAD});
+   * every other tower as Flash's.
+   */
+  const rateOf = (type: number, rate: number | undefined): number =>
+    (rate ?? 0) * towerRateScale(type, yard.kind, spurtzReload);
   /** Spurtz hatched this step, on their feet at its end: screen points, whole. */
   const pendingSpurtz: Array<{ readonly tower: Tower; readonly x: number; readonly y: number }> =
     [];
@@ -2483,11 +2836,21 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   /** A Rezghul's zombie rises on a whole full health (`BattleOptions.wholeZombieHealth`). */
   const wholeZombieRules = options.wholeZombieHealth !== false;
   /**
+   * A champion's reach to `foe` when `foe` is a flyer it shoots (Breath of
+   * Fire, Ice Shards; `champions.ts` {@link flyerReachOf}, owner 1 Dec 2026),
+   * else null: its stat range stays its reach to everything else.
+   */
+  const flyerShotReach = (creep: Creep, foe: Creep): number | null =>
+    creep.champion && foe.flying && hasFireball(creep.monsterId, creep.level, creep.power)
+      ? flyerReachOf(creep.level, creep.range)
+      : null;
+  /**
    * A champion's power level as the fight reads it: its class's
    * (`championPower`), but none for Korath under patch 9.6's rule
-   * (`BattleOptions.powerlessKorath`).
+   * (`BattleOptions.powerlessKorath`), which only a replay of a 9.6 attack
+   * turns on.
    */
-  const powerlessKorathRules = options.powerlessKorath !== false;
+  const powerlessKorathRules = options.powerlessKorath === true;
   const fightPower = (id: string, power: number | undefined): number =>
     powerlessKorathRules && id === KORATH_ID ? 0 : championPower(id, power);
   /**
@@ -2559,10 +2922,17 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
         firstShotTick: null,
         destroyedTick: null,
       },
-      // `Props()` seeds the fire tick with `rate`, not `rate * 2` (`BTOWER.as:112`).
-      fireTick: stats.rate ?? 0,
+      // `Props()` seeds the fire tick with `rate`, not `rate * 2` (`BTOWER.as:112`);
+      // a main yard's Spurtz Cannon with its slower rate (beta 10).
+      fireTick: rateOf(building.type, stats.rate),
       targets: [],
       frame: 0,
+      sightCut: 0,
+      frozenUntil: 0,
+      chillCount: 0,
+      chilledBy: -1,
+      frostChill: 0,
+      frostUntil: 0,
       // `BUILDING115.as:34`, `BUILDING25.as:32`.
       stage: building.type === AERIAL_DEFENSE_TYPE ? 1 : 0,
       shotsFired: 0,
@@ -2575,6 +2945,10 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       onHose: false,
       weakUntil: 0,
       weakShare: 0,
+      stunUntil: 0,
+      tauntBy: -1,
+      tauntUntil: 0,
+      tauntPrev: [],
     });
   }
 
@@ -2582,6 +2956,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   /** Each tower by its report, for the blows that reach a creep with only the report in hand. */
   const towerOfReport = new Map<TowerReport, Tower>();
   for (const tower of towers) towerOfReport.set(tower.report, tower);
+  const towerOfBuilding = new Map<number, Tower>();
+  for (const tower of towers) towerOfBuilding.set(tower.building.id, tower);
 
   /** Laser beams still sweeping, oldest first; each outlives its tower (`LASERS.as`). */
   const laserBeams: LaserBeam[] = [];
@@ -2748,6 +3124,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
    */
   const destroy = (building: EngineBuilding, byAttacker: boolean): void => {
     building.hp = 0;
+    end.changed(building);
     destroyedIds.push(building.id);
     const fallen = towerReports.get(building.id) ?? bunkerReports.get(building.id);
     if (fallen) fallen.destroyedTick = tick;
@@ -2770,12 +3147,28 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
    */
   let towerSource: Tower | null = null;
   let lastBlowMods: { readonly bonus: number; readonly reduced: number } | null = null;
+  /** Buildings a Fomor's Acid Spit marked, by id: till when, and the share every blow adds. */
+  const buildingMarks = new Map<number, { until: number; share: number }>();
   /** The share an Octo-ooze's ooze takes off a creep's blows now; 0 when it is not oozed. */
   const weakShareOf = (creep: Creep): number => (creep.weakUntil > tick ? creep.weakShare : 0);
   /** The same for a tower's shots. */
   const towerWeakShare = (tower: Tower): number =>
     tower.weakUntil > tick ? tower.weakShare : 0;
   /** Whether a Crabatron's blow is a critical hit: one draw, for a ranked Crabatron only. */
+  /**
+   * Krampus's blow may freeze the tower it hit solid (beta 10, owner 28 Nov
+   * 2026, `krampusFreezeChance`): one draw per blow on a standing tower, and
+   * none on anything else, so no other battle's draws move. A frozen tower
+   * stays frozen to the later of its two thaws.
+   */
+  const freezeRoll = (krampus: Creep, building: EngineBuilding): void => {
+    if (krampus.friendly || building.hp <= 0 || building.kind !== "tower") return;
+    const tower = towerOfBuilding.get(building.id);
+    if (!tower) return;
+    if (rng.int(100) >= krampusFreezeChance(krampus.level)) return;
+    tower.frozenUntil = Math.max(tower.frozenUntil, tick + krampusFreezeTicks(krampus.level));
+  };
+
   const critRoll = (creep: Creep): boolean =>
     creep.rank > 0 && creep.monsterId === CRABATRON_ID && rng.float() < critChance(creep.rank);
   /** Whether Pokeys can swarm at all this battle: a side has them ranked. */
@@ -2813,6 +3206,11 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   ): number => {
     lastBlowMods = null;
     if (building.hp <= 0 || raw <= 0) return 0;
+    // A Fomor's Acid Spit on it: every attacker's blow does more (`championAbilities.ts`).
+    if (creep && !creep.friendly && buildingMarks.size > 0 && struck(blow)) {
+      const mark = buildingMarks.get(building.id);
+      if (mark && mark.until > tick) raw *= 1 + mark.share;
+    }
     // An Octo-ooze's ooze on the striker takes its share off (Lab "Weakening Ooze").
     const weak = creep && struck(blow) ? weakShareOf(creep) : 0;
     const reduced = raw * weak;
@@ -2839,6 +3237,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     // Whole health, as Flash's `SecNum` keeps it (`BattleOptions.wholeHealth`):
     // a building left on 0.4 falls, one left on 0.5 stands on 1.
     building.hp = healthAfter(building.hp - dealt);
+    end.changed(building);
     if (building.hp > 0) {
       if (byAttacker) {
         // Flash's `Loot` runs on the hit and marks an empty harvester looted
@@ -2949,10 +3348,36 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       visual.push({ kind: "dodge", tick, creepId: creep.id, ix: creep.ix, iy: creep.iy });
       return 0;
     }
+    // A Fomor's Acid Spit on it adds to every blow; Gorgo's Stone Skin takes
+    // its share off, and a Fomor's Bubble soaks up what is left, before any
+    // armour (`championAbilities.ts`). Both cuts show as "(-X)".
+    let abilityCut = 0;
+    if (creep.markedUntil > tick && struck(blow)) raw *= 1 + creep.markShare;
+    if (creep.stoneUntil > tick && raw > 0) {
+      const cut = raw * stoneSkinCut(creep.level);
+      abilityCut += cut;
+      raw -= cut;
+    }
+    // Drull's Obsidian Hide: a fifth of its cut for each scale layer he wears.
+    if (creep.scales > 0 && creep.scalesUntil > tick && raw > 0) {
+      const cut = raw * obsidianHideShare(creep.level, creep.scales);
+      abilityCut += cut;
+      raw -= cut;
+    }
+    if (creep.shield > 0) {
+      if (creep.shieldUntil > tick) {
+        const soak = Math.min(creep.shield, raw);
+        creep.shield -= soak;
+        abilityCut += soak;
+        raw -= soak;
+      } else {
+        creep.shield = 0;
+      }
+    }
     // An enraged creep's armour, `1 - armor` off every hit (issue #222).
     // A putty boost is its own armour; the two combine as 1-(1-a)(1-b).
     // Only Fomor's enrage sets `armour`: its cut shows as "(-X)" too (owner).
-    const fomorCut = raw * creep.armour;
+    const fomorCut = raw * creep.armour + abilityCut;
     if (creep.armour > 0) raw *= 1 - creep.armour;
     if (creep.puttyArmour > 0) raw *= 1 - creep.puttyArmour;
     // The Monster Defensive Buff is armour of its own too (`BeastMode.as`).
@@ -2992,6 +3417,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       if (creep.friendly && creep.explode && !creep.champion) deathBlast(creep);
     }
     if (striker && striker.friendly && !creep.friendly) creditDefender(striker, applied, killed);
+    if (!killed && applied > 0 && creep.abilities > 0) stoneSkin(creep);
     // Ichi's thorns: a share of the health it actually lost, back at the striker.
     if (applied > 0 && creep.rank > 0 && creep.monsterId === ICHI_ID && struck(blow)) {
       thorns(creep, applied * thornsShare(creep.rank), tower, striker);
@@ -3063,6 +3489,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
    * splits into nothing.
    */
   const onDeath = (creep: Creep): void => {
+    // Krampus's frost thaws the moment it falls (beta 10).
+    if (creep.monsterId === KRAMPUS_ID && creep.aura) releaseFrost(creep, creep.aura);
     // `dieFinish` files every dead creep but a champion or a disposable one as
     // a corpse where it fell (`MonsterBase.as:1206-1217`).
     if (!creep.champion && !creep.disposable) {
@@ -3176,6 +3604,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       { x: screenX / 2 + screenY, y: screenY - screenX / 2 },
       true,
       "defend",
+      -1,
+      spurtzHatch.strength,
     );
     spurtz.disposable = true;
     spurtz.hatchedBy = tower.building.id;
@@ -3421,6 +3851,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       targetable: true,
       behaviour: mode,
       attackCooldown: 0,
+      shardCooldown: 0,
       atTarget: false,
       attacking: false,
       targetBuilding: -1,
@@ -3451,6 +3882,10 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     creeps.push(creep);
     byCreepId.set(creep.id, creep);
     boostDamage(creep);
+    // The frost tribe's side (`frost.ts`); a frost raid wave marks its own.
+    if (friendly ? options.frostDefenders === true : options.frostAttackers === true) {
+      creep.frost = true;
+    }
     return creep;
   };
 
@@ -3473,6 +3908,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   ): void => {
     const id = creep.monsterId;
     creep.power = fightPower(id, power);
+    // Gorgo's, Drull's and Fomor's abilities, each ready from the start.
+    if (id !== KORATH_ID) creep.abilities = championAbilities(id, creep.power);
     creep.frame = frame ?? startFrame(creep.flying);
     const screen = screenPointOf(at.x, at.y);
     const spawnSx = Math.trunc(screen.x / 100) * 100;
@@ -3483,6 +3920,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     if (id === FOMOR_ID || hasLootAura(id, creep.level, creep.friendly, lootAura)) {
       creep.aura = { counter: 0, members: [] };
     }
+    if (id === KRAMPUS_ID) creep.aura = { counter: 0, members: [], towers: [] };
     creep.hitFlags = championReach(id, creep.level, creep.power, creep.hitFlags);
   };
 
@@ -3549,6 +3987,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       targetable: true,
       behaviour: "attack",
       attackCooldown: 0,
+      shardCooldown: 0,
       atTarget: false,
       attacking: false,
       targetBuilding: -1,
@@ -3651,6 +4090,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       targetable: true,
       behaviour: "defend",
       attackCooldown: 0,
+      shardCooldown: 0,
       atTarget: false,
       attacking: false,
       targetBuilding: -1,
@@ -3746,7 +4186,11 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
         creepsFlung += 1;
       }
     }
-    if (event.champion) {
+    // A wild champion (Krampus) is never a player's: a fling log naming one is not obeyed.
+    if (
+      event.champion &&
+      (options.wildChampions === true || !isWildChampion(championByType(event.champion.t)))
+    ) {
       // Its level plus its food bonus's `bonus*` ladders; its power level
       // gates its abilities (issue #202).
       spawnChampion(
@@ -3774,19 +4218,74 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
    * ({@link RaidEvent.strength}, absent 1).
    */
   const raidWave = (event: RaidEvent): void => {
+    if (event.retreat === true) {
+      // The raid's time is up (beta 10): every raider still here leaves.
+      retreated = true;
+      for (const creep of creeps) {
+        if (!creep.friendly) creep.gone = true;
+      }
+    }
     const radius = Math.max(0, event.r);
     const strength = event.strength ?? 1;
+    const rage = Math.max(0, Math.round((event.rage ?? 0) * TICKS_PER_SECOND));
     for (const monsterId of Object.keys(event.monsters).sort()) {
       const count = Math.max(0, Math.floor(event.monsters[monsterId] ?? 0));
-      const level = clampLevel(options.defenderLevels, monsterId);
+      const level =
+        event.level !== undefined && event.level > 0
+          ? Math.floor(event.level)
+          : clampLevel(options.defenderLevels, monsterId);
       const at = (): Cart => dropPoint(event.x, event.y, radius);
       // Moloch's raiders keep the strength they had before the Infernal Lab
       // (owner, 21 Nov 2026): Balthazar at rank 2, King Wormzer at rank 3.
-      const rank = rankOf(MOLOCH_RAID_RANKS, monsterId);
+      const rank =
+        event.rank !== undefined
+          ? Math.max(0, Math.min(3, Math.floor(event.rank)))
+          : rankOf(MOLOCH_RAID_RANKS, monsterId);
       for (let spawned = 0; spawned < count; spawned += 1) {
-        spawnCreep(monsterId, level, at(), false, "attack", -1, strength, rank);
+        const creep = spawnCreep(monsterId, level, at(), false, "attack", -1, strength, rank);
+        if (event.frost === true) creep.frost = true;
         creepsFlung += 1;
+        if (rage > 0) {
+          // Flash's `Enrage(2, 0)` on a timer, as a putty boost lands one.
+          creep.puttySpeed = 2;
+          creep.puttyArmour = 0;
+          creep.puttyUntil = tick + rage;
+          puttied += 1;
+        }
       }
+    }
+    // A wild champion (beta 10): after the monsters, so a wave without one
+    // draws as before; Hybrid with no brain, full health unless `hp`. It counts
+    // as flung, so a wave of only a champion still ends the raid when it goes.
+    if (event.champion) {
+      const champion = spawnChampion(
+        event.champion.t,
+        Math.max(1, Math.min(6, Math.floor(event.champion.l) || 1)),
+        dropPoint(event.x, event.y, radius),
+        Math.max(0, Math.min(3, Math.floor(event.champion.pl ?? 0))),
+        Math.max(0, Math.min(3, Math.floor(event.champion.fb ?? 0))),
+        undefined,
+        undefined,
+        event.champion.hp,
+      );
+      if (champion) {
+        creepsFlung += 1;
+        const leave = event.champion.leave;
+        if (leave !== undefined && Number.isFinite(leave) && leave >= 0) {
+          wildChampionsLeave.push({ creep: champion, at: tick + Math.floor(leave) });
+        }
+      }
+    }
+  };
+
+  /** Wild champions that leave at a tick (`RaidChampion.leave`). */
+  const wildChampionsLeave: { readonly creep: Creep; readonly at: number }[] = [];
+
+  /** A wild champion whose time is up leaves, as one called back does. */
+  const tickWildChampions = (): void => {
+    for (const leaving of wildChampionsLeave) {
+      const creep = leaving.creep;
+      if (tick >= leaving.at && !creep.gone && creep.hp > 0) creep.gone = true;
     }
   };
 
@@ -4251,7 +4750,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     if (!hose || !shootsHose(building.type)) return false;
     const x = hose.target.sx - building.sx;
     const y = vacuumHoseY(hose.target.sy, tick - hose.droppedAt) - building.sy;
-    return Math.sqrt(x * x + y * y) <= tower.range;
+    return Math.sqrt(x * x + y * y) <= sightOf(tower);
   };
 
   /**
@@ -4681,7 +5180,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
           gun.type,
           gun.level,
           stats?.damage ?? 0,
-          stats?.rate ?? 0,
+          rateOf(gun.type, stats?.rate),
           TOWER_REARM_MULTIPLIER,
           gun.hp,
           gun.maxHp,
@@ -4751,7 +5250,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
         building.type,
         building.level,
         stats?.damage ?? 0,
-        stats?.rate ?? 0,
+        rateOf(building.type, stats?.rate),
         TOWER_REARM_MULTIPLIER,
         building.hp,
         building.maxHp,
@@ -4950,6 +5449,9 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
    */
   const swingDelay = (creep: Creep): number => {
     let boost = creep.enrage * creep.puttySpeed;
+    // Krampus's frost aura (beta 10): a chilled creep swings slower; a frostball's too.
+    const chill = chillOf(creep);
+    if (chill !== 1) boost *= chill;
     // The Monster Speed Buff divides the delay too (`HyperSpeed.as`, `DivisionModifier`).
     if (boosted(creep, "monsterSpeed")) boost *= MONSTER_SPEED_BUFF;
     // A ranked Bandito spins faster: 1, 1.5, 2 x (`BanditoAOEDamageSpin.as:23`, issue #352).
@@ -4963,6 +5465,17 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     return Math.trunc(boost === 1 ? creep.attackDelay : creep.attackDelay / boost);
   };
 
+  /**
+   * The ticks from one of Krampus's Ice Shards to the next:
+   * {@link KRAMPUS_SHARD_DELAY_MULTIPLIER} times the real gap between his
+   * blows, which come every {@link swingDelay} ticks plus the tick that
+   * swings (57 plain, 38 with the Monster Speed Buff). So a shard of twice
+   * the damage keeps his damage a second at a flyer what it was, whatever
+   * speeds or slows his swing.
+   */
+  const shardDelay = (creep: Creep): number =>
+    KRAMPUS_SHARD_DELAY_MULTIPLIER * (swingDelay(creep) + 1);
+
   /** One swing, with the specialist multipliers of `CreepBase.as:884-894`. */
   const swing = (creep: Creep): void => {
     const target = creep.targetBuilding >= 0 ? buildingOf(creep.targetBuilding) : null;
@@ -4975,6 +5488,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       if (other && other.hp > 0) {
         recordHit(creep, other.ix, other.iy, strikeCreep(creep, other, null));
         if (creep.rank > 0) onAttack(creep, creep.damage, other, null);
+        if (creep.frost) frostHit(creep, creep.damage, other, null);
         if (creep.monsterId === KING_WORMZER_ID) {
           kingWormzerSplash(creep, creep.damage, other, null);
         }
@@ -4983,7 +5497,9 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     }
     if (!target || target.hp <= 0) return;
     // Korath counts every swing towards his quake (`Korath.as:78`).
-    if (creep.monsterId === KORATH_ID && creep.champion) creep.hits += 1;
+    if (creep.champion && (creep.monsterId === KORATH_ID || creep.monsterId === KRAMPUS_ID)) {
+      creep.hits += 1;
+    }
     // A monster's shot is `rangedAttack`'s plain `damage`, outside the specialist
     // multipliers (`CreepBase.as:886-894`, `:919-920`); Sabnox doubles its own at
     // a tower (`Sabnox.as:12-17`).
@@ -5009,7 +5525,14 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     // where its reach is measured (`sightPointOf`); a blow, at the stored X/Y.
     const aim = fireball ? sightPointOf(creep.ix, creep.iy, target) : target;
     recordHit(creep, aim.x, aim.y, dealt, lastBlowMods);
+    if (creep.abilities > 0) championBlow(creep, dealt, null, target, null);
     if (creep.rank > 0) onAttack(creep, creep.damage * multiplier, null, target);
+    if (creep.frost) frostHit(creep, creep.damage * multiplier, null, target);
+    // Krampus's Frostbite (beta 10, `champions.ts`).
+    if (creep.champion && creep.monsterId === KRAMPUS_ID) {
+      frostbite(creep, creep.damage * KRAMPUS_FROSTBITE_SHARE, null, target);
+      freezeRoll(creep, target);
+    }
     if (creep.monsterId === KING_WORMZER_ID) {
       kingWormzerSplash(creep, creep.damage * multiplier, null, target);
     }
@@ -5118,13 +5641,26 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
    * is who the blow turns, for issue #195.
    */
   const strikeCreep = (creep: Creep, foe: Creep, by: Creep | null): number => {
-    if (!(creep.champion && creep.monsterId === KORATH_ID)) {
+    const krampus = creep.champion && creep.monsterId === KRAMPUS_ID;
+    if (!(creep.champion && creep.monsterId === KORATH_ID) && !krampus) {
       // A ranked Crabatron's critical hit doubles the blow (Lab "Critical Hits").
       const crit = critRoll(creep);
       const blow = crit ? huntBlow(creep) * CRIT_MULTIPLIER : huntBlow(creep);
-      return damageCreep(foe, blow, by, creep, crit ? "crit" : "hit");
+      const dealt = damageCreep(foe, blow, by, creep, crit ? "crit" : "hit");
+      if (creep.abilities > 0) championBlow(creep, dealt, foe, null, by);
+      return dealt;
     }
-    if (foe.flying && hasFireball(KORATH_ID, creep.level, creep.power)) {
+    if (foe.flying && hasFireball(creep.monsterId, creep.level, creep.power)) {
+      // Krampus's Ice Shards land later ({@link landIceShards}), on their own
+      // timer: his fights fire them through {@link shardsAt}; a swing that
+      // gets here otherwise throws one only when that timer is ready too.
+      if (krampus) {
+        if (creep.shardCooldown <= 0) {
+          creep.shardCooldown += shardDelay(creep);
+          fireShard(creep, foe, by);
+        }
+        return 0;
+      }
       // The flame catches as the fireball lands, before its damage (`FIREBALL.as:138-149`).
       burn(foe, creep);
       return damageCreep(foe, Math.trunc(creep.damage / KORATH_FIREBALL_DIVISOR), by, creep);
@@ -5132,7 +5668,81 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     creep.hits += 1;
     const dealt = damageCreep(foe, creep.damage, by, creep);
     burn(foe, creep);
+    if (krampus) frostbite(creep, creep.damage * KRAMPUS_FROSTBITE_SHARE, foe, null);
     return dealt;
+  };
+
+  /** Whether `creep` is Krampus with his Ice Shards and `foe` a flyer he shoots at. */
+  const throwsShards = (creep: Creep, foe: Creep): boolean =>
+    creep.champion &&
+    creep.monsterId === KRAMPUS_ID &&
+    foe.flying &&
+    hasFireball(creep.monsterId, creep.level, creep.power);
+
+  /**
+   * Krampus's tick at a flyer in his reach (owner, 2 Dec 2026): the shard
+   * fires on its own timer ({@link shardDelay}), and his swing's timer winds
+   * on towards his next blow at the ground, as at any target. True when a
+   * shard flew.
+   */
+  const shardsAt = (creep: Creep, foe: Creep, by: Creep | null): boolean => {
+    if (creep.attackCooldown > 0) creep.attackCooldown -= 1;
+    if (creep.shardCooldown > 0) return false;
+    creep.shardCooldown += shardDelay(creep);
+    fireShard(creep, foe, by);
+    return true;
+  };
+
+  /** An Ice Shard fired at `foe`: it lands {@link KRAMPUS_SHARD_HIT_TICKS} from now. */
+  const fireShard = (creep: Creep, foe: Creep, by: Creep | null): void => {
+    iceShards.push({
+      shooter: creep,
+      foe,
+      by,
+      landTick: tick + KRAMPUS_SHARD_HIT_TICKS,
+      damage: krampusShardDamage(creep.damage),
+      frostbite: creep.damage * KRAMPUS_FROSTBITE_SHARE,
+    });
+  };
+
+  /**
+   * The Ice Shards that land this tick, in the order fired, after every
+   * creep has acted. Each lands on the flyer it was fired at wherever it has
+   * gone: it chills it and leaves frostbite, then deals its damage, as the
+   * shard did on the swing before. A flyer dead or gone by then wastes it.
+   * One fired by a Krampus who has fallen or left since still lands; it
+   * turns no one on him then.
+   */
+  const landIceShards = (): void => {
+    if (iceShards.length === 0) return;
+    let write = 0;
+    for (let read = 0; read < iceShards.length; read += 1) {
+      const shard = iceShards[read] as IceShardHit;
+      if (shard.landTick > tick) {
+        iceShards[write] = shard;
+        write += 1;
+        continue;
+      }
+      const foe = shard.foe;
+      if (foe.hp <= 0 || foe.gone || byCreepId.get(foe.id) !== foe) continue;
+      const shooter = shard.shooter;
+      const standing = shooter.hp > 0 && !shooter.gone;
+      chillCreep(foe, KRAMPUS_SHARD_SLOW, KRAMPUS_SHARD_SECONDS * TICKS_PER_SECOND);
+      frostbite(shooter, shard.frostbite, foe, null);
+      damageCreep(foe, shard.damage, standing ? shard.by : null, shooter);
+    }
+    iceShards.length = write;
+  };
+
+  /**
+   * Whether `creep` shrugs off `what` (`champions.ts` `immuneTo`, the
+   * champion pentagon); when it does, the drawing pops an "immune" mark over
+   * it. Call it where the effect would otherwise land.
+   */
+  const shrugsOff = (creep: Creep, what: ImmuneTo): boolean => {
+    if (!immuneTo(what, creep)) return false;
+    visual.push({ kind: "immune", tick, creepId: creep.id, what, ix: creep.ix, iy: creep.iy });
+    return true;
   };
 
   /**
@@ -5142,6 +5752,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   const burn = (foe: Creep, korath: Creep): void => {
     if (!hasFlame(korath.monsterId, korath.power)) return;
     if (foe.hp <= 0 || foe.burnDps > 0) return;
+    if (shrugsOff(foe, "burn")) return;
     foe.burnDps = korath.damage * FLAME_SHARE;
     foe.burnTick = 0;
     foe.burnBy = korath;
@@ -5160,9 +5771,16 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     return creep.hp <= 0;
   };
 
-  /** Whether the Descent's burn is on this creep (Inferno WP 1.21). */
-  const descentBurning = (creep: Creep): boolean =>
+  /** Whether the Descent's yard is on fire under this creep (Inferno WP 1.21). */
+  const inDescentFire = (creep: Creep): boolean =>
     descentBurn > 0 && burnsInDescent(creep.monsterId);
+
+  /**
+   * Whether the Descent's burn is on this creep: in its fire and not a Drull
+   * whose Obsidian Hide keeps it off (`immuneTo`).
+   */
+  const descentBurning = (creep: Creep): boolean =>
+    inDescentFire(creep) && !immuneTo("burn", creep);
 
   /**
    * The Descent burn's tick (Inferno WP 1.21), beside the flame's: every
@@ -5173,6 +5791,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   const tickDescentBurn = (creep: Creep): boolean => {
     const age = tick - creep.born;
     if (age <= 0 || age % DESCENT_BURN_INTERVAL !== 0) return false;
+    if (shrugsOff(creep, "burn")) return false;
     damageCreep(creep, creep.maxHp * descentBurn, null, null, "dot");
     return creep.hp <= 0;
   };
@@ -5238,6 +5857,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     if (dps <= 0) return;
     if (foe) {
       if (foe.hp <= 0 || foe.gone) return;
+      if (shrugsOff(foe, "burn")) return;
       if (foe.sabnoxLeft <= 0) foe.sabnoxTick = 0;
       foe.sabnoxDps = dps;
       foe.sabnoxLeft = SABNOX_BURN_SECONDS;
@@ -5271,6 +5891,182 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       if (burn.left <= 0) buildingBurns.delete(id);
       damageBuilding(burn.building, burn.dps, burn.by, 1, true, "dot");
     }
+  };
+
+  /**
+   * A frost monster's hit (`frost.ts`), beside its own abilities: a Fang's
+   * bite leaves frostbite, a Teratorn's frostball chills what it hit. Every
+   * other frost monster hits as itself.
+   */
+  const frostHit = (
+    creep: Creep,
+    damage: number,
+    foe: Creep | null,
+    building: EngineBuilding | null,
+  ): void => {
+    if (creep.monsterId === FANG_ID) {
+      frostbite(creep, damage * frostbiteShare(creep.level), foe, building);
+    }
+    else if (creep.monsterId === TERATORN_ID) frostball(creep, foe, building);
+  };
+
+  /**
+   * A frost Fang's frostbite (`frost.ts`): its level's share of the bite,
+   * once a second for {@link FROSTBITE_SECONDS}, through armour, on a
+   * monster or a building. One per target: a new bite sets the strength and
+   * the seconds again on the beat it already keeps. A defender's Fang bites
+   * monsters only.
+   */
+  const frostbite = (
+    fang: Creep,
+    dps: number,
+    foe: Creep | null,
+    building: EngineBuilding | null,
+  ): void => {
+    if (dps <= 0) return;
+    if (foe) {
+      if (foe.hp <= 0 || foe.gone) return;
+      if (shrugsOff(foe, "frostbite")) return;
+      if (foe.frostbiteLeft <= 0) foe.frostbiteTick = 0;
+      foe.frostbiteDps = dps;
+      foe.frostbiteLeft = FROSTBITE_SECONDS;
+      foe.frostbiteBy = fang;
+      return;
+    }
+    if (!building || building.hp <= 0 || fang.friendly) return;
+    const bitten = buildingFrostbites.get(building.id);
+    if (bitten) {
+      bitten.dps = dps;
+      bitten.left = FROSTBITE_SECONDS;
+      bitten.by = fang;
+    } else {
+      const left = FROSTBITE_SECONDS;
+      buildingFrostbites.set(building.id, { building, dps, left, beat: 0, by: fang });
+    }
+  };
+
+  /** Frostbitten buildings, keyed by building id, in the order they were bitten. */
+  const buildingFrostbites = new Map<number, BuildingBurn>();
+
+  /** A frostbitten creep's second (see {@link frostbite}). True when it killed. */
+  const tickFrostbite = (creep: Creep): boolean => {
+    creep.frostbiteTick += 1;
+    if (creep.frostbiteTick < TICKS_PER_SECOND) return false;
+    creep.frostbiteTick -= TICKS_PER_SECOND;
+    creep.frostbiteLeft -= 1;
+    const dps = creep.frostbiteDps;
+    const by = creep.frostbiteBy;
+    if (creep.frostbiteLeft <= 0) {
+      creep.frostbiteDps = 0;
+      creep.frostbiteBy = null;
+    }
+    damageCreep(creep, dps, null, by, "dot");
+    return creep.hp <= 0;
+  };
+
+  /** Every frostbitten building's second (see {@link frostbite}). */
+  const tickBuildingFrostbites = (): void => {
+    if (buildingFrostbites.size === 0) return;
+    for (const [id, bite] of buildingFrostbites) {
+      if (bite.building.hp <= 0) {
+        buildingFrostbites.delete(id);
+        continue;
+      }
+      bite.beat += 1;
+      if (bite.beat < TICKS_PER_SECOND) continue;
+      bite.beat -= TICKS_PER_SECOND;
+      bite.left -= 1;
+      if (bite.left <= 0) buildingFrostbites.delete(id);
+      damageBuilding(bite.building, bite.dps, bite.by, 1, true, "dot");
+    }
+  };
+
+  /**
+   * A frost Teratorn's frostball (`frost.ts`): it bursts where it lands, and
+   * for {@link FROSTBALL_TICKS} every tower within {@link FROSTBALL_RADIUS}
+   * of the building it hit acts, or the monster it hit moves and swings, its
+   * level's share slower. A fireball's bounces are not chilled.
+   */
+  const frostball = (
+    teratorn: Creep,
+    foe: Creep | null,
+    building: EngineBuilding | null,
+  ): void => {
+    const percent = frostballSlow(teratorn.level);
+    if (percent <= 0) return;
+    if (foe) {
+      chillCreep(foe, percent, FROSTBALL_TICKS);
+      return;
+    }
+    if (!building || teratorn.friendly) return;
+    const at = towerScanPoint(building);
+    chillTowersNear(at.x, at.y, FROSTBALL_RADIUS, percent, FROSTBALL_TICKS);
+  };
+
+  /** Chills every standing tower whose scan point is within `radius` of a yard point. */
+  const chillTowersNear = (
+    x: number,
+    y: number,
+    radius: number,
+    percent: number,
+    ticksLong: number,
+  ): void => {
+    const reach = radius * radius;
+    for (const tower of towers) {
+      if (tower.building.hp <= 0) continue;
+      const at = towerScanPoint(tower.building);
+      const dx = at.x - x;
+      const dy = at.y - y;
+      if (dx * dx + dy * dy > reach) continue;
+      chillTower(tower, percent, ticksLong);
+    }
+  };
+
+  /**
+   * A timed frost chill on a tower (`frost.ts`), apart from Krampus's aura:
+   * the stronger chill holds, to the later of the two ends, and a weaker one
+   * is dropped while the stronger lasts (`mergeChill`, B10-26). Never more
+   * than one.
+   */
+  const chillTower = (tower: Tower, percent: number, ticksLong: number): void => {
+    if (tower.building.hp <= 0) return;
+    const held = { percent: tower.frostChill, until: tower.frostUntil };
+    const chill = mergeChill(held, { percent, until: tick + ticksLong }, tick);
+    tower.frostChill = chill.percent;
+    tower.frostUntil = chill.until;
+  };
+
+  /** The same on a creep, as a speed and swing-rate multiplier. */
+  const chillCreep = (creep: Creep, percent: number, ticksLong: number): void => {
+    if (creep.hp <= 0 || creep.gone) return;
+    if (shrugsOff(creep, "chill")) return;
+    // The multiplier back to its whole percent (every chill is a whole percent).
+    const held = { percent: Math.round((1 - creep.frostSlow) * 100), until: creep.frostSlowUntil };
+    const chill = mergeChill(held, { percent, until: tick + ticksLong }, tick);
+    if (chill === held) return;
+    creep.frostSlow = (100 - chill.percent) / 100;
+    creep.frostSlowUntil = chill.until;
+  };
+
+  /** A creep's frost multiplier on speed and swings: Krampus's or a frostball's, the stronger. */
+  const chillOf = (creep: Creep): number =>
+    creep.frostSlowUntil > tick ? Math.min(creep.chill, creep.frostSlow) : creep.chill;
+
+  /** Frost areas still on the ground, for drawing ({@link Battle.frostAreas}). */
+  const frostAreaList: FrostArea[] = [];
+
+  /**
+   * A frost Eye-ra's burst (`frost.ts`): every standing tower whose scan
+   * point is inside its level's radius acts its level's share slower until
+   * the area melts. Towers never move, so the area is applied once.
+   * Attacking only: the yard's towers are the defenders'.
+   */
+  const frostArea = (eyeRa: Creep, originX: number, originY: number): void => {
+    if (eyeRa.friendly) return;
+    const radius = frostAreaRadius(eyeRa.level);
+    const ticksLong = frostAreaTicks(eyeRa.level);
+    chillTowersNear(originX, originY, radius, frostAreaSlow(eyeRa.level), ticksLong);
+    frostAreaList.push({ ix: originX, iy: originY, radius, from: tick, until: tick + ticksLong });
   };
 
   /**
@@ -5682,6 +6478,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     const originY = creep.y - 5;
     if (creep.rank > 0 && creep.monsterId === EYE_RA_ID) {
       airburst(creep, originX, originY);
+      if (creep.frost) frostArea(creep, originX, originY);
       creep.hp = 0;
       creep.gone = true;
       countLost(creep);
@@ -5711,6 +6508,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       struck.push([building, dealt]);
     }
     const hurt = blastDefenders(creep);
+    if (creep.frost) frostArea(creep, originX, originY);
     noteBlast(creep, originX, originY, 60, struck, hurt);
     creep.hp = 0;
     creep.gone = true;
@@ -5829,6 +6627,9 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     if (creep.enrage !== 1) speed *= creep.enrage;
     // A putty bomb's boost, on top of Fomor's (`ResourceBomb.as:170-185`).
     if (creep.puttySpeed !== 1) speed *= creep.puttySpeed;
+    // Krampus's frost aura (beta 10), or a frostball's chill.
+    const chill = chillOf(creep);
+    if (chill !== 1) speed *= chill;
     // The Monster Speed Buff (`HyperSpeed.k_moveSpeedModifier`).
     if (boosted(creep, "monsterSpeed")) speed *= MONSTER_SPEED_BUFF;
     // A ranked Spurtz's fury (Lab "Fury", beta 9).
@@ -6030,11 +6831,10 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
 
   const fight = (creep: Creep, foe: Creep): void => {
     const squared = screenPxCreepsSquared(creep, foe);
-    // A defending Korath reaches a flyer from twice his range (`ChampionBase.as:876`).
-    const range =
-      creep.friendly && foe.flying && creep.champion && creep.monsterId === KORATH_ID
-        ? creep.range * KORATH_DEFEND_FLYER_REACH
-        : creep.range;
+    // An attacking champion shoots a flyer from its flyer reach. (A defending
+    // one runs `tickCageChampion`, never this, so Flash's defending Korath's
+    // double, `ChampionBase.as:876`, had no path here; the owner dropped it.)
+    const range = flyerShotReach(creep, foe) ?? creep.range;
     creep.atTarget =
       (squared < creepReach(range) && (creep.friendly || seesFoe(creep, foe, squared))) ||
       creep.heldBy === foe.id;
@@ -6045,6 +6845,14 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       creep.attacking = true;
       // A defender at Flash's Krallen turns her on it (`CreepBase.as:1106-1110`).
       if (creep.friendly && !creep.explode && fightsAsFlashKrallen(foe)) foe.provokedBy = creep.id;
+      if (throwsShards(creep, foe)) {
+        // Krampus's Ice Shards, on their own timer; the hit lands later.
+        if (shardsAt(creep, foe, creep)) {
+          if (defended) recordHit(creep, foe.ix, foe.iy, 0);
+          if (creep.friendly) pullKrallen(creep);
+        }
+        return;
+      }
       if (creep.attackCooldown <= 0) {
         creep.attackCooldown += swingDelay(creep);
         // A defending Eye-ra's swing is its blast (`CreepBase.as:1122-1163`).
@@ -6056,6 +6864,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
         if (defended) recordHit(creep, foe.ix, foe.iy, dealt);
         if (creep.friendly) pullKrallen(creep);
         if (creep.rank > 0) onAttack(creep, creep.damage, foe, null);
+        if (creep.frost) frostHit(creep, creep.damage, foe, null);
       } else {
         creep.attackCooldown -= 1;
       }
@@ -6148,12 +6957,18 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     // her, or hit beside her ({@link pullKrallen}); one merely in her reach
     // leaves her on her building (`CreepBase.as:1106-1110`, `:1176-1203`).
     if (!usable(foe) && defendersOut > 0 && !fightsAsFlashKrallen(creep)) {
-      const reach = creepReach(creep.range);
+      const ground = creepReach(creep.range);
+      // A flyer it shoots is picked from its flyer reach (`champions.ts` `flyerReachOf`).
+      const flyerShot =
+        creep.champion && hasFireball(creep.monsterId, creep.level, creep.power)
+          ? creepReach(flyerReachOf(creep.level, creep.range))
+          : 0;
+      const reach = Math.max(ground, flyerShot);
       foe = index
         .inRange(2 * Math.sqrt(reach), creep.x, creep.y, creep.hitFlags)
         .find(({ creep: other }) => {
           const squared = screenPxCreepsSquared(creep, other);
-          return squared < reach;
+          return squared < (flyerShot > 0 && other.flying ? flyerShot : ground);
         })
         ?.creep;
     }
@@ -6275,6 +7090,354 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     recordHit(healer, target.ix, target.iy, -healed);
   };
 
+
+  /* ── Gorgo's, Drull's and Fomor's abilities (`championAbilities.ts`) ───── */
+
+  /** Whether `creep` is a champion with `ability` unlocked. */
+  const abilityOn = (creep: Creep, ability: ChampionAbilityId): boolean =>
+    creep.abilities > 0 &&
+    creep.champion &&
+    hasAbility(creep.monsterId, creep.abilities, ability);
+
+  /** The `ability` visual event at `creep`; `radius` in yard units, drawn in screen px. */
+  const showAbility = (
+    creep: Creep,
+    ability: ChampionAbilityId,
+    radius: number,
+    extra: { toIx?: number; toIy?: number; count?: number } = {},
+  ): void => {
+    visual.push({
+      kind: "ability",
+      tick,
+      creepId: creep.id,
+      ability,
+      friendly: creep.friendly,
+      ix: creep.ix,
+      iy: creep.iy,
+      radius: radius * Math.SQRT2,
+      ...extra,
+    });
+  };
+
+  /** Health an ability gives back, never past full; what it gave. */
+  const restore = (target: Creep, amount: number): number => {
+    if (target.hp <= 0 || target.gone) return 0;
+    const healed = Math.min(amount, target.maxHp - target.hp);
+    if (!(healed > 0)) return 0;
+    target.hp = healthAfter(target.hp + healed);
+    return healed;
+  };
+
+  /** The flags of everything on the other side of `creep`, on the ground or in the air. */
+  const foesOf = (creep: Creep): number =>
+    (creep.friendly ? TARGETS_ATTACKERS : TARGETS_DEFENDERS) | TARGETS_GROUND | TARGETS_FLYING;
+
+  /** The flags of everything on `creep`'s own side, hidden ones too. */
+  const alliesOf = (creep: Creep): number =>
+    (creep.friendly ? TARGETS_DEFENDERS : TARGETS_ATTACKERS) |
+    TARGETS_GROUND |
+    TARGETS_FLYING |
+    TARGETS_INVISIBLE;
+
+  /**
+   * Stone Skin: a blow that leaves Gorgo under half health, with the skin
+   * ready, turns it to stone ({@link damageCreep} takes the cut off).
+   */
+  const stoneSkin = (gorgo: Creep): void => {
+    if (!abilityOn(gorgo, "stoneSkin") || tick < gorgo.stoneReady) return;
+    if (gorgo.hp >= gorgo.maxHp * STONE_SKIN_BELOW) return;
+    gorgo.stoneUntil = tick + STONE_SKIN_TICKS;
+    gorgo.stoneReady = tick + STONE_SKIN_COOLDOWN;
+    showAbility(gorgo, "stoneSkin", 0);
+  };
+
+  /**
+   * Chest Pound: attacking, the towers near Gorgo that can hit him shoot
+   * only him for a while ({@link tauntTarget}); defending, the attackers near
+   * him that can fight turn on him for as long ({@link releasePound}). Each
+   * remembers what it was on, to go back to when the hold ends. Nothing near:
+   * he tries again in a second.
+   */
+  const chestPound = (gorgo: Creep): void => {
+    if (tick < gorgo.nextPound) return;
+    const radius = chestPoundRadius(gorgo.level);
+    const until = tick + chestPoundTicks(gorgo.level);
+    let count = 0;
+    if (gorgo.friendly) {
+      for (const { creep: other } of index.inRange(radius, gorgo.x, gorgo.y, foesOf(gorgo))) {
+        if (other.gone || other.hp <= 0 || other.support || !fightsBack(other)) continue;
+        if (!canHit(other.hitFlags, gorgo.flags) || other.targetCreep === gorgo.id) continue;
+        if (other.poundBy < 0) {
+          other.poundCreep = other.targetCreep;
+          other.poundBuilding = other.targetBuilding;
+        }
+        other.poundBy = gorgo.id;
+        other.poundUntil = until;
+        loseTarget(other);
+        other.targetCreep = gorgo.id;
+        count += 1;
+      }
+    } else {
+      for (const tower of towers) {
+        const building = tower.building;
+        // A tower on the Vacuum's hose shoots nothing else, so it cannot turn on him.
+        if (building.hp <= 0 || tower.gun || tower.onHose) continue;
+        if (!canHit(towerTargets(building.type), gorgo.flags)) continue;
+        if (yardToCentreSquared(gorgo.x, gorgo.y, building) >= radius * radius) continue;
+        // Only a tower that can reach him (B10-16): one out of its sight would
+        // spend the pound, and wear its mark, while it shot on at others.
+        if (!towerHolds(gorgo, building, sightOf(tower))) continue;
+        if (tower.tauntBy < 0) tower.tauntPrev = tower.targets.slice();
+        tower.tauntBy = gorgo.id;
+        tower.tauntUntil = until;
+        count += 1;
+      }
+    }
+    if (count === 0) {
+      gorgo.nextPound = tick + CHEST_POUND_RETRY;
+      return;
+    }
+    gorgo.nextPound = tick + CHEST_POUND_EVERY;
+    showAbility(gorgo, "chestPound", radius, { count });
+  };
+
+  /**
+   * A taunted tower's aim: the Gorgo that pounded at it, while the hold
+   * lasts and he lives, can be hit and stands in its sight ({@link sightOf},
+   * cut inside Krampus's aura, as {@link liveTargets} keeps it). Otherwise it
+   * goes back to what it was shooting before the pound, and aims as it would if
+   * that is gone or out of reach; a tower would keep him to the end of its
+   * range else, a tower holding on to what it shoots (`BTOWER.as:171-229`).
+   * The hold is over once its time is up, or once he falls.
+   */
+  const tauntTarget = (tower: Tower, scan: TowerScan): void => {
+    const gorgo = byCreepId.get(tower.tauntBy);
+    // A dead Gorgo's hold is over at once, not when its time is up (B10-16).
+    const alive = gorgo !== undefined && gorgo.hp > 0 && !gorgo.gone;
+    const held = alive && tower.tauntUntil > tick;
+    if (
+      !held ||
+      !gorgo.targetable ||
+      !canHit(scan.flags, gorgo.flags) ||
+      !towerHolds(gorgo, tower.building, sightOf(tower))
+    ) {
+      if (tower.targets.length === 1 && tower.targets[0] === tower.tauntBy) {
+        tower.targets = tower.tauntPrev.slice();
+      }
+      if (!held) {
+        tower.tauntBy = -1;
+        tower.tauntPrev = [];
+      }
+      return;
+    }
+    tower.targets = [gorgo.id];
+  };
+
+  /**
+   * A defending Gorgo's Chest Pound has held `creep` its time: if it is
+   * still on him, it goes back to the creep it fought before, else the
+   * building it was going for, else it looks as it would. A Gorgo still in
+   * its reach, or one that hits it, it may then turn on again the usual way
+   * ({@link engage}).
+   */
+  const releasePound = (creep: Creep): void => {
+    const by = creep.poundBy;
+    const before = creep.poundCreep;
+    const building = creep.poundBuilding >= 0 ? buildingOf(creep.poundBuilding) : null;
+    creep.poundBy = -1;
+    creep.poundCreep = -1;
+    creep.poundBuilding = -1;
+    if (creep.targetCreep !== by) return;
+    loseTarget(creep);
+    const foe = before >= 0 ? byCreepId.get(before) : undefined;
+    if (
+      foe &&
+      foe.friendly &&
+      foe.hp > 0 &&
+      !foe.gone &&
+      foe.targetable &&
+      canHit(creep.hitFlags, foe.flags)
+    ) {
+      creep.targetCreep = foe.id;
+    } else if (building && isAttackableBuilding(building)) {
+      routeTo(creep, building);
+    }
+  };
+
+  /**
+   * Ground Slam: the towers (attacking) and ground creeps of the other side
+   * near Gorgo are stunned, 1 s at every level. Flyers are not on the ground
+   * to be shaken, and Krampus is never stunned.
+   */
+  const groundSlam = (gorgo: Creep): void => {
+    const radius = groundSlamRadius(gorgo.level);
+    const until = tick + groundSlamTicks(gorgo.level);
+    let count = 0;
+    if (!gorgo.friendly) {
+      for (const tower of towers) {
+        if (tower.building.hp <= 0) continue;
+        if (yardToCentreSquared(gorgo.x, gorgo.y, tower.building) >= radius * radius) continue;
+        tower.stunUntil = Math.max(tower.stunUntil, until);
+        count += 1;
+      }
+    }
+    const flags = (gorgo.friendly ? TARGETS_ATTACKERS : TARGETS_DEFENDERS) | TARGETS_GROUND;
+    for (const { creep: other } of index.inRange(radius, gorgo.x, gorgo.y, flags)) {
+      if (other.gone || other.hp <= 0 || other.flying) continue;
+      // Krampus is Unstoppable (`immuneTo`).
+      if (shrugsOff(other, "stun")) continue;
+      other.stunUntil = Math.max(other.stunUntil, until);
+      count += 1;
+    }
+    showAbility(gorgo, "groundSlam", radius, { count });
+  };
+
+  /**
+   * What follows a champion's blow that took `dealt` off `foe` or
+   * `building`: Gorgo's Ground Slam, and Drull's Twin Bite, Bloodthirst and
+   * Obsidian Hide. `by` is who the blow turns, as {@link strikeCreep} has it.
+   */
+  const championBlow = (
+    creep: Creep,
+    dealt: number,
+    foe: Creep | null,
+    building: EngineBuilding | null,
+    by: Creep | null,
+  ): void => {
+    // An Ichi's thorns may have killed him with this very blow (B10-17): a
+    // fallen champion casts nothing.
+    if (creep.hp <= 0 || creep.gone) return;
+    if (creep.monsterId === GORGO_ID) {
+      creep.blows += 1;
+      if (abilityOn(creep, "groundSlam") && creep.blows % GROUND_SLAM_BLOWS === 0) {
+        groundSlam(creep);
+      }
+      return;
+    }
+    if (creep.monsterId !== DRULL_ID) return;
+    creep.blows += 1;
+    let total = dealt;
+    /** Another blow at the same target, its number shown as a hit. */
+    const again = (raw: number): number => {
+      let more = 0;
+      if (foe && foe.hp > 0 && !foe.gone) {
+        more = damageCreep(foe, raw, by, creep);
+        recordHit(creep, foe.ix, foe.iy, more);
+      } else if (building && building.hp > 0) {
+        more = damageBuilding(building, raw, creep, lootOf(creep));
+        recordHit(creep, building.x, building.y, more, lastBlowMods);
+      }
+      return more;
+    };
+    if (abilityOn(creep, "twinBite") && creep.blows % TWIN_BITE_BLOWS === 0) {
+      const at = foe ?? building;
+      const bite = again(creep.damage * twinBiteShare(creep.level));
+      total += bite;
+      // Its target fell to the first head: the second has nothing to bite.
+      if (bite > 0) showAbility(creep, "twinBite", 0, {
+        ...(at ? { toIx: "ix" in at ? at.ix : at.x, toIy: "iy" in at ? at.iy : at.y } : {}),
+        count: Math.round(bite),
+      });
+    }
+    // The second head's bite can meet thorns of its own.
+    if (creep.hp <= 0 || creep.gone) return;
+    if (abilityOn(creep, "bloodthirst")) restore(creep, total * bloodthirstShare(creep.level));
+    if (abilityOn(creep, "obsidianHide")) {
+      // A layer more for this blow; all fall away once he stops biting.
+      const worn = creep.scalesUntil > tick ? creep.scales : 0;
+      creep.scales = Math.min(OBSIDIAN_HIDE_LAYERS, worn + 1);
+      creep.scalesUntil = tick + OBSIDIAN_HIDE_TICKS;
+      // Its word once, as the first layer forms.
+      if (worn === 0) showAbility(creep, "obsidianHide", 0);
+    }
+  };
+
+  /**
+   * Healing Mist: every hurt ally in Fomor's ring, not himself, heals a share
+   * of its full health. Nobody hurt: he tries again in a second.
+   */
+  const healingMist = (fomor: Creep): void => {
+    if (tick < fomor.nextMist) return;
+    const share = healingMistShare(fomor.level);
+    let count = 0;
+    const near = index.inRange(FOMOR_ABILITY_RADIUS, fomor.x, fomor.y, alliesOf(fomor), fomor.id);
+    for (const { creep: other } of near) {
+      const heal = other.maxHp * share * (other.champion ? HEALING_MIST_CHAMPION_SHARE : 1);
+      if (restore(other, heal) > 0) count += 1;
+    }
+    if (count === 0) {
+      fomor.nextMist = tick + CHEST_POUND_RETRY;
+      return;
+    }
+    fomor.nextMist = tick + HEALING_MIST_EVERY;
+    showAbility(fomor, "healingMist", FOMOR_ABILITY_RADIUS, { count });
+  };
+
+  /**
+   * Bubble: the ally in Fomor's ring, not himself, that has lost the most of
+   * its health and has no bubble yet gets one. Nobody hurt: again in a second.
+   */
+  const bubble = (fomor: Creep): void => {
+    if (tick < fomor.nextBubble) return;
+    let best: Creep | null = null;
+    let left = 1;
+    const near = index.inRange(FOMOR_ABILITY_RADIUS, fomor.x, fomor.y, alliesOf(fomor), fomor.id);
+    for (const { creep: other } of near) {
+      if (other.gone || other.hp <= 0 || other.maxHp <= 0) continue;
+      if (other.shield > 0 && other.shieldUntil > tick) continue;
+      const share = other.hp / other.maxHp;
+      if (share < left) {
+        best = other;
+        left = share;
+      }
+    }
+    if (!best) {
+      fomor.nextBubble = tick + CHEST_POUND_RETRY;
+      return;
+    }
+    best.shield = bubbleHealth(fomor.level);
+    best.shieldUntil = tick + BUBBLE_TICKS;
+    fomor.nextBubble = tick + BUBBLE_EVERY;
+    showAbility(fomor, "bubble", 0, { toIx: best.ix, toIy: best.iy });
+  };
+
+  /**
+   * Acid Spit: what Fomor is shooting, a creep or a building, is marked;
+   * every blow on it does more for a while. Shooting nothing: again in a second.
+   */
+  const acidSpit = (fomor: Creep): void => {
+    if (tick < fomor.nextSpit) return;
+    const share = acidSpitShare(fomor.level);
+    const until = tick + ACID_SPIT_TICKS;
+    const foe = fomor.targetCreep >= 0 ? byCreepId.get(fomor.targetCreep) : undefined;
+    const building = fomor.targetBuilding >= 0 ? buildingOf(fomor.targetBuilding) : null;
+    if (fomor.attacking && foe && foe.hp > 0 && !foe.gone) {
+      foe.markedUntil = until;
+      foe.markShare = share;
+      showAbility(fomor, "acidSpit", 0, { toIx: foe.ix, toIy: foe.iy });
+    } else if (fomor.attacking && building && building.hp > 0 && !fomor.friendly) {
+      buildingMarks.set(building.id, { until, share });
+      showAbility(fomor, "acidSpit", 0, { toIx: building.x, toIy: building.y });
+    } else {
+      fomor.nextSpit = tick + CHEST_POUND_RETRY;
+      return;
+    }
+    fomor.nextSpit = tick + ACID_SPIT_EVERY;
+  };
+
+  /** A champion's abilities that go off on their own clock, while it fights. */
+  const tickAbilities = (creep: Creep): void => {
+    if (!inBattle(creep)) return;
+    if (creep.monsterId === GORGO_ID) {
+      if (abilityOn(creep, "chestPound")) chestPound(creep);
+      return;
+    }
+    if (creep.monsterId !== FOMOR_ID) return;
+    if (abilityOn(creep, "healingMist")) healingMist(creep);
+    if (abilityOn(creep, "bubble")) bubble(creep);
+    if (abilityOn(creep, "acidSpit")) acidSpit(creep);
+  };
+
   /* ── Champion abilities (issue #222) ───────────────────────────────────── */
 
   /**
@@ -6347,7 +7510,12 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   };
 
   /** Lets go of every creep an aura holds that `kept` does not name. */
-  const letGo = (owner: Creep, aura: Aura, kept: ReadonlySet<Creep>): void => {
+  const letGo = (
+    owner: Creep,
+    aura: Aura,
+    kept: ReadonlySet<Creep>,
+    keptTowers: ReadonlySet<Tower> = new Set(),
+  ): void => {
     aura.members = aura.members.filter((member) => {
       if (kept.has(member)) return true;
       if (member.enragedBy === owner.id) {
@@ -6359,8 +7527,91 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
         member.lootBonus = 0;
         member.lootBuffedBy = -1;
       }
+      if (member.chilledBy === owner.id) {
+        member.chill = 1;
+        member.chilledBy = -1;
+      }
       return false;
     });
+    if (aura.towers) letGoTowers(owner, aura, keptTowers);
+  };
+
+  /** Krampus off the field: everything its aura holds goes free, once. */
+  const releaseFrost = (krampus: Creep, aura: Aura): void => {
+    if (aura.members.length > 0 || (aura.towers?.length ?? 0) > 0) letGo(krampus, aura, new Set());
+  };
+
+  /** Lets go of every tower Krampus's aura holds that `kept` does not name. */
+  const letGoTowers = (owner: Creep, aura: Aura, kept: ReadonlySet<Tower>): void => {
+    aura.towers = (aura.towers ?? []).filter((tower) => {
+      if (kept.has(tower)) return true;
+      if (tower.chilledBy === owner.id) {
+        tower.sightCut = 0;
+        tower.chilledBy = -1;
+      }
+      return false;
+    });
+  };
+
+  /**
+   * Krampus's frost aura (beta 10, owner 27 Nov 2026: "frost aura slows
+   * nearby towers AND monsters"). Every {@link KRAMPUS_AURA_INTERVAL} ticks,
+   * while Krampus fights, every creep of the OTHER side within its radius is
+   * chilled (moves and swings {@link krampusSlowPercent} slower) and, when
+   * Krampus attacks a yard, so is every standing tower whose scan point is
+   * inside it (acts on that share fewer ticks); whatever it chilled that is no
+   * longer inside is let go, and all of it when Krampus falls or leaves. One
+   * chill at a time: a creep or tower already chilled by another Krampus is
+   * left as it is. Deterministic: whole ticks, no random draws.
+   */
+  const tickFrostAura = (krampus: Creep, aura: Aura): void => {
+    aura.counter += 1;
+    if (aura.counter < KRAMPUS_AURA_INTERVAL) return;
+    aura.counter = 0;
+    const kept = new Set<Creep>();
+    const keptTowers = new Set<Tower>();
+    if (inBattle(krampus)) {
+      const radius = krampusAuraRadius(krampus.level);
+      const percent = krampusSlowPercent(krampus.level);
+      const cut = krampusSightCut(krampus.level);
+      const side = krampus.friendly ? TARGETS_ATTACKERS : TARGETS_DEFENDERS;
+      const flags = side | TARGETS_GROUND | TARGETS_FLYING | TARGETS_INVISIBLE;
+      for (const { creep: other } of index.inRange(
+        radius,
+        krampus.x,
+        krampus.y,
+        flags,
+        krampus.id,
+      )) {
+        if (other.gone || other.friendly === krampus.friendly) continue;
+        if (other.chilledBy >= 0 && other.chilledBy !== krampus.id) continue;
+        // Drull's Obsidian Hide and Korath's Inner fire keep the frost off (`immuneTo`).
+        if (shrugsOff(other, "chill")) continue;
+        kept.add(other);
+        if (other.chilledBy === krampus.id) continue;
+        other.chill = (100 - percent) / 100;
+        other.chilledBy = krampus.id;
+        aura.members.push(other);
+      }
+      // The yard's towers are the defenders': only an attacking Krampus chills them.
+      if (!krampus.friendly) {
+        const reach = radius * radius;
+        for (const tower of towers) {
+          if (tower.building.hp <= 0) continue;
+          if (tower.chilledBy >= 0 && tower.chilledBy !== krampus.id) continue;
+          const at = towerScanPoint(tower.building);
+          const dx = at.x - krampus.x;
+          const dy = at.y - krampus.y;
+          if (dx * dx + dy * dy > reach) continue;
+          keptTowers.add(tower);
+          if (tower.chilledBy === krampus.id) continue;
+          tower.sightCut = cut;
+          tower.chilledBy = krampus.id;
+          (aura.towers ??= []).push(tower);
+        }
+      }
+    }
+    letGo(krampus, aura, kept, keptTowers);
   };
 
   /**
@@ -6390,6 +7641,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     const aura = creep.aura;
     if (!aura) return;
     if (creep.monsterId === FOMOR_ID) tickEnrage(creep, aura);
+    else if (creep.monsterId === KRAMPUS_ID) tickFrostAura(creep, aura);
     else tickLootAura(creep, aura);
   };
 
@@ -6443,6 +7695,11 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
         const dealt = linearAreaDamage(creep.damage, radius, inner, dist);
         if (dealt !== undefined) damageBuilding(building, dealt, creep, 1);
       }
+    }
+    // Krampus's Blizzard Stomp (beta 10): the towers inside it freeze up.
+    if (creep.monsterId === KRAMPUS_ID && !creep.friendly) {
+      const ticksLong = KRAMPUS_BLIZZARD_SECONDS * TICKS_PER_SECOND;
+      chillTowersNear(creep.x, creep.y, radius, KRAMPUS_BLIZZARD_SLOW, ticksLong);
     }
     visual.push({ kind: "quake", tick, creepId: creep.id, ix: creep.ix, iy: creep.iy, radius });
   };
@@ -6943,26 +8200,40 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   };
 
   const tickCreep = (creep: Creep): void => {
-    if (creep.hp <= 0 || creep.gone) return;
+    if (creep.hp <= 0 || creep.gone) {
+      // Krampus's frost thaws as soon as it falls or leaves (beta 10); Flash's
+      // own auras keep their old behaviour.
+      if (creep.monsterId === KRAMPUS_ID && creep.aura) releaseFrost(creep, creep.aura);
+      return;
+    }
     if (creep.behaviour === "retreat") {
       creep.gone = true;
       return;
     }
+    // Krampus's Ice Shards' own timer runs every tick he is on the field.
+    if (creep.shardCooldown > 0) creep.shardCooldown -= 1;
     // The flame and the auras tick before their creep acts, and a champion's
     // frame counts up in `tickState` before its behaviour reads it (issue #222).
     if (creep.burnDps > 0 && tickBurn(creep)) return;
-    if (descentBurning(creep) && tickDescentBurn(creep)) return;
+    if (inDescentFire(creep) && tickDescentBurn(creep)) return;
     if (creep.venomStacks > 0 && tickVenom(creep)) return;
     if (creep.sabnoxLeft > 0 && tickSabnoxBurn(creep)) return;
+    if (creep.frostbiteLeft > 0 && tickFrostbite(creep)) return;
     if (creep.rank > 0 && creep.monsterId === ZAGNOID_ID) tickRegeneration(creep);
     if (creep.rank > 0 && creep.monsterId === BRAIN_ID) tickCloak(creep);
+    // Stunned by Gorgo's Ground Slam: it stands, and swings at nothing.
+    if (creep.stunUntil > tick) {
+      creep.attacking = false;
+      return;
+    }
     if (creep.champion) {
       tickAura(creep);
       creep.frame += 1;
-      if (creep.monsterId === KORATH_ID && quakeCheck(creep)) {
+      if ((creep.monsterId === KORATH_ID || creep.monsterId === KRAMPUS_ID) && quakeCheck(creep)) {
         moveCreep(creep);
         return;
       }
+      if (creep.abilities > 0) tickAbilities(creep);
     }
     if (creep.monsterId === REZGHUL_ID) tickRaise(creep);
     if (creep.friendly) {
@@ -6977,6 +8248,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       return;
     }
     if (creep.huntPen >= 0 && huntPenned(creep)) return;
+    // A defending Gorgo's Chest Pound has held it its time.
+    if (creep.poundBy >= 0 && tick >= creep.poundUntil) releasePound(creep);
     if (defended && fightsBack(creep) && engage(creep)) return;
     if (creep.support) {
       // `move()`, then `tickBBuff` (`MonsterBase.tick`, `Fomor.as:22-32`).
@@ -7066,13 +8339,21 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     readonly reach: number;
   }
 
+  /**
+   * How far a tower sees: its range, cut while Krampus's frost aura holds it
+   * (`krampusSightCut`), a whole number. What it finds and keeps in its
+   * sights; a Quake Tower's blast still reaches its full {@link Tower.range}.
+   */
+  const sightOf = (tower: Tower): number =>
+    tower.sightCut > 0 ? Math.trunc((tower.range * (100 - tower.sightCut)) / 100) : tower.range;
+
   const scanOf = (tower: Tower): TowerScan => {
     const scan = towerScanPoint(tower.building);
     return {
       flags: towerTargets(tower.building.type),
       x: scan.x,
       y: scan.y,
-      reach: tower.range * tower.range,
+      reach: sightOf(tower) * sightOf(tower),
     };
   };
 
@@ -7087,7 +8368,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       const creep = byCreepId.get(id);
       if (!creep || creep.hp <= 0 || !creep.targetable) continue;
       if (!canHit(scan.flags, creep.flags)) continue;
-      if (!towerHolds(creep, tower.building, tower.range)) continue;
+      if (!towerHolds(creep, tower.building, sightOf(tower))) continue;
       live.push(creep);
     }
     return live;
@@ -7095,7 +8376,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
 
   /** `FindTargets(count, 1)`: the nearest `count` in range (`BTOWER.as:382-427`). */
   const findTowerTargets = (tower: Tower, scan: TowerScan, count: number): void => {
-    const found = index.inRange(tower.range, scan.x, scan.y, scan.flags);
+    const found = index.inRange(sightOf(tower), scan.x, scan.y, scan.flags);
     tower.targets = found.slice(0, count).map((hit) => hit.creep.id);
   };
 
@@ -7107,6 +8388,21 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
 
   const tickTower = (tower: Tower): void => {
     const building = tower.building;
+    // Frozen solid by Krampus's blow (beta 10): nothing at all till it thaws.
+    if (tower.frozenUntil > tick) return;
+    // A frost Eye-ra's area, a frostball or Krampus's Blizzard Stomp: a chilled
+    // tower sits out its share of ticks; the stronger chill holds.
+    const chill = tower.frostUntil > tick ? tower.frostChill : 0;
+    if (chill > 0) {
+      tower.chillCount += 100 - chill;
+      if (tower.chillCount < 100) return;
+      tower.chillCount -= 100;
+    } else if (tower.frostUntil > 0) {
+      // A frost chill melted: the next one starts its count afresh, as the aura's does.
+      tower.frostUntil = 0;
+      tower.frostChill = 0;
+      tower.chillCount = 0;
+    }
     tower.frame += 1;
     // A Spurtz Cannon culls and finishes its burst even once it has fallen (issue #313).
     if (tower.gun) {
@@ -7114,6 +8410,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       return;
     }
     if (building.hp <= 0) return;
+    // Stunned by Gorgo's Ground Slam: it holds its fire, its clock standing still.
+    if (tower.stunUntil > tick) return;
     const stats = towerStats(building.type, building.level, yard.kind);
     const base = stats?.damage;
     if (stats?.range === undefined || base === undefined) return;
@@ -7147,6 +8445,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       return;
     }
     const scan = scanOf(tower);
+    // Gorgo's Chest Pound: a taunted tower shoots only him.
+    if (tower.tauntBy >= 0) tauntTarget(tower, scan);
     const live = liveTargets(tower, scan);
     if (live.length === 0) {
       // With nobody to shoot, the hose if it can reach it (`:181-185`).
@@ -7408,6 +8708,9 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     const building = tower.building;
     cullSpurtz(tower, gun);
     if (building.hp <= 0) return;
+    // Stunned by Gorgo's Ground Slam: as every tower, it holds its fire, its
+    // reload, its barrel and its jar standing still (B10-15).
+    if (tower.stunUntil > tick) return;
     const stats = towerStats(building.type, building.level, yard.kind);
     const base = stats?.damage;
     if (stats?.range === undefined || base === undefined) return;
@@ -7416,11 +8719,11 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
 
     tower.fireTick -= 1;
     if (tower.fireTick <= 0) {
-      tower.fireTick += (stats.rate ?? 0) * TOWER_REARM_MULTIPLIER;
+      tower.fireTick += rateOf(building.type, stats.rate) * TOWER_REARM_MULTIPLIER;
       const scan = scanOf(tower);
       const live = liveTargets(tower, scan).length > 0;
       // `FindTargets` keeps the list it had when it finds nobody (`BTOWER.as:395-426`).
-      const found = index.inRange(tower.range, scan.x, scan.y, scan.flags);
+      const found = index.inRange(sightOf(tower), scan.x, scan.y, scan.flags);
       if (found.length > 0) {
         gun.targets = found.slice(0, SPURTZ_MAX_TARGETS).map((hit) => hit.creep);
         tower.targets = gun.targets.map((creep) => creep.id);
@@ -7593,9 +8896,19 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       report.damageDealt += towerHurt(report, hit.creep, dealt);
       if (before > 0 && hit.creep.hp <= 0) report.kills += 1;
     }
-    if (rng.float() > SPURTZ_HATCH_CHANCE) {
+    // Flash rolls `Math.random() > 0.5`; a chance c hatches above 1 - c, so
+    // Flash's own chance draws and decides exactly as before.
+    if (rng.float() > 1 - spurtzHatch.chance && broodRoom(tower)) {
       pendingSpurtz.push({ tower, x: Math.trunc(shell.x), y: Math.trunc(shell.y) });
     }
+  };
+
+  /** Whether this cannon may hatch another Spurtz under {@link spurtzHatch}'s `most`. */
+  const broodRoom = (tower: Tower): boolean => {
+    if (!Number.isFinite(spurtzHatch.most)) return true;
+    const alive = tower.gun?.hatched.filter((one) => one.hp > 0 && !one.gone).length ?? 0;
+    const waiting = pendingSpurtz.filter((one) => one.tower === tower).length;
+    return alive + waiting < spurtzHatch.most;
   };
 
   /**
@@ -7933,6 +9246,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     if (touched === 0) return;
     building.fired = true;
     building.hp = 0;
+    end.changed(building);
     firedTraps.push(building.id);
     trapReports.push({ id: building.id, type: building.type, tick, damageDealt: dealt, kills });
     grid.removeBuilding(building);
@@ -8209,7 +9523,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   const takeFoe = (creep: Creep, foe: Creep): void => {
     creep.targetCreep = foe.id;
     const squared = screenPxCreepsSquared(creep, foe);
-    if (squared < creep.range * creep.range) creep.atTarget = true;
+    const reach = flyerShotReach(creep, foe) ?? creep.range;
+    if (squared < reach * reach) creep.atTarget = true;
   };
 
   /**
@@ -8288,11 +9603,12 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     } else {
       const squared = screenPxCreepsSquared(creep, foe);
       const range = creep.range;
-      const reach = range * KORATH_DEFEND_FLYER_REACH;
+      const flyerReach = flyerShotReach(creep, foe);
       if (squared < range * range) {
         creep.atTarget = true;
-      } else if (creep.monsterId === KORATH_ID && foe.flying && squared < reach * reach) {
-        // Korath reaches a flyer from twice his range (`:876-877`).
+      } else if (flyerReach !== null && squared < flyerReach * flyerReach) {
+        // A flyer it shoots, from its flyer reach. Flash's Korath doubled his
+        // range here (`:876-877`); the owner dropped that (1 Dec 2026).
         creep.atTarget = true;
       } else if (!creep.attacking && creep.frame % CHASE_LOOK_FRAMES === 0) {
         lookForFoe(creep);
@@ -8312,6 +9628,14 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     if (creep.atTarget) {
       creep.attacking = true;
       holdChampion(creep, foe);
+      if (throwsShards(creep, foe)) {
+        // Krampus's Ice Shards, on their own timer; the hit lands later.
+        if (shardsAt(creep, foe, creep)) {
+          recordHit(creep, foe.ix, foe.iy, 0);
+          pullKrallen(creep);
+        }
+        return;
+      }
       if (creep.attackCooldown <= 0) {
         creep.attackCooldown += swingDelay(creep);
         recordHit(creep, foe.ix, foe.iy, strikeCreep(creep, foe, creep));
@@ -8393,6 +9717,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     tickBunkerDoors();
     tickVacuum();
     tickBuildingBurns();
+    tickBuildingFrostbites();
     if (swarmsPossible) markSwarms();
     for (const creep of creeps) {
       tickCreep(creep);
@@ -8400,14 +9725,22 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     }
     tickLeaving();
     landRaiseOrbs();
+    landIceShards();
     tickTowerShells();
+    if (wildChampionsLeave.length > 0) tickWildChampions();
 
+    end.facts.attackers = 0;
     if (creeps.length > 0) {
       let write = 0;
       for (let read = 0; read < creeps.length; read += 1) {
         const creep = creeps[read] as Creep;
         if (creep.gone || creep.hp <= 0) {
           byCreepId.delete(creep.id);
+          // Krampus's frost thaws as he goes, however he goes (B10-10): a wild
+          // one whose time is up (`tickWildChampions`) or one that retreated
+          // is pruned here before `tickCreep` sees it again, and the walk-off
+          // below starts only for an aura that holds creeps, not towers.
+          if (creep.monsterId === KRAMPUS_ID && creep.aura) releaseFrost(creep, creep.aura);
           // A champion whose aura still holds creeps walks off first (issue #222).
           if (creep.champion) startLeaving(creep);
           if (creep.homeBunker >= 0 && creep.hp <= 0) {
@@ -8437,12 +9770,18 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
           championHp = creep.hp;
           championsHp[creep.monsterId] = creep.hp;
         }
+        if (!creep.friendly && creep.hp > 0) end.facts.attackers += 1;
         creeps[write] = creep;
         write += 1;
       }
       creeps.length = write;
     }
+    const beforeBirths = creeps.length;
     bornAtStepEnd();
+    for (let i = beforeBirths; i < creeps.length; i += 1) {
+      const creep = creeps[i]!;
+      if (!creep.friendly && creep.hp > 0) end.facts.attackers += 1;
+    }
 
     if (tick >= countdown && !retreated) retreated = true;
     if (creepsFlung > 0 && !anyAttackerLeft() && (retreated || (raid && tick > raidSpawnsUntil))) {
@@ -8508,6 +9847,9 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       enraged: creep.enragedBy >= 0,
       puttied: creep.puttyUntil > 0,
       lootBoosted: creep.lootBuffedBy >= 0,
+      ...(creep.chilledBy >= 0 || creep.frostSlowUntil > tick ? { chilled: true } : {}),
+      ...(creep.frost ? { frost: true } : {}),
+      ...(creep.frostbiteLeft > 0 ? { frostbitten: true } : {}),
       quaking: creep.quaking,
       ...(creep.rank > 0 ? { rank: creep.rank } : {}),
       ...(creep.invisible && !creep.burrows ? { invisible: true } : {}),
@@ -8521,7 +9863,55 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       ...(creep.weakUntil > tick ? { weakened: true } : {}),
       ...(creep.splitCopy ? { splitCopy: true } : {}),
       ...(creep.zombie ? { zombie: true } : {}),
+      ...(creep.stoneUntil > tick ? { stone: true } : {}),
+      ...(creep.stunUntil > tick ? { stunned: true } : {}),
+      ...(creep.shield > 0 && creep.shieldUntil > tick ? { shield: creep.shield } : {}),
+      ...(creep.markedUntil > tick ? { marked: true } : {}),
+      ...(creep.scales > 0 && creep.scalesUntil > tick ? { scales: creep.scales } : {}),
     }));
+
+  const abilityMarks = (): {
+    stunned: number[];
+    marked: number[];
+    taunted: { tower: number; by: number }[];
+  } => ({
+    stunned: towers
+      .filter((tower) => tower.stunUntil > tick && tower.building.hp > 0)
+      .map((tower) => tower.building.id)
+      .sort((one, other) => one - other),
+    marked: [...buildingMarks.entries()]
+      .filter(([id, mark]) => mark.until > tick && (buildingOf(id)?.hp ?? 0) > 0)
+      .map(([id]) => id)
+      .sort((one, other) => one - other),
+    // Only a live Gorgo's holds: a tower lets go of a dead one at its next
+    // rearm, and a stunned tower may not rearm before the hold's time is up.
+    taunted: towers
+      .filter((tower) => tower.tauntBy >= 0 && tower.tauntUntil > tick && tower.building.hp > 0)
+      .filter((tower) => {
+        const gorgo = byCreepId.get(tower.tauntBy);
+        return gorgo !== undefined && gorgo.hp > 0 && !gorgo.gone;
+      })
+      .map((tower) => ({ tower: tower.building.id, by: tower.tauntBy }))
+      .sort((one, other) => one.tower - other.tower),
+  });
+
+  const chilledTowers = (): number[] =>
+    towers
+      .filter((tower) => tower.frostUntil > tick && tower.building.hp > 0)
+      .map((tower) => tower.building.id)
+      .sort((one, other) => one - other);
+
+  const frozenTowers = (): number[] =>
+    towers
+      .filter((tower) => tower.frozenUntil > tick && tower.building.hp > 0)
+      .map((tower) => tower.building.id)
+      .sort((one, other) => one - other);
+
+  const blindedTowers = (): number[] =>
+    towers
+      .filter((tower) => tower.sightCut > 0 && tower.building.hp > 0)
+      .map((tower) => tower.building.id)
+      .sort((one, other) => one - other);
 
   const weakenedTowers = (): number[] =>
     towers
@@ -8713,7 +10103,15 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     get tick() {
       return tick;
     },
-    apply,
+    endFacts: () => end.facts,
+    apply: (event) => {
+      apply(event);
+      // Event boundaries include living `gone` attackers until compaction.
+      end.facts.attackers = 0;
+      for (const creep of creeps) {
+        if (!creep.friendly && creep.hp > 0) end.facts.attackers += 1;
+      }
+    },
     step,
     runTo: (target: number) => {
       while (tick < target && !finished) step();
@@ -8726,6 +10124,25 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     siege: siegeSnapshot,
     bunkerPools,
     weakenedTowers,
+    abilityMarks,
+    chilledTowers,
+    frozenTowers,
+    blindedTowers,
+    towerSights: () =>
+      towers
+        .filter((tower) => tower.building.hp > 0)
+        .map((tower) => {
+          const at = towerScanPoint(tower.building);
+          const { id } = tower.building;
+          return { id, x: at.x, y: at.y, range: tower.range, sight: sightOf(tower) };
+        }),
+    frostAreas: (): FrostArea[] => {
+      // Melted areas leave the list as they are read; drawing only.
+      for (let at = frostAreaList.length - 1; at >= 0; at -= 1) {
+        if ((frostAreaList[at] as FrostArea).until <= tick) frostAreaList.splice(at, 1);
+      }
+      return frostAreaList.slice();
+    },
     cagedChampions,
   };
 };

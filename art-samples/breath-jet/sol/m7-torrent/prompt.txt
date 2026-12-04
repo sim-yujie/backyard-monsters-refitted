@@ -1,0 +1,17 @@
+Generate an image using your image generation tool (one image only, 1536x1024, landscape). Save the final PNG as sheet.png in the current working directory.
+
+It is a SPRITE SHEET of painted effect pieces for the browser game Backyard Monsters Revamped (MODERN look): the champion Korath's "Breath of Fire", a short, HEAVY jet of molten dragon-fire he breathes from his mouth at a flying monster. The attached korath-portrait.png is Korath: a hunched lava-rock golem with glowing orange magma cracks; the fire must look like it comes out of that lava body. The attached krampus-ice-shard-modern.png shows real in-game frames of another champion's ice attack: match that WEIGHT and polish (big, chunky, saturated, sculpted, premium painted VFX), but in FIRE.
+
+The background of the WHOLE image is flat pure magenta (#FF00FF): no gradient, no texture, no shadow, no glow, no haze or semi-transparent fog bleeding into it; every piece has crisp opaque painted edges (the game cuts the magenta away). The fire is menacing and premium: turbulent ROLLING flame with real volume, a white-yellow hot core, an orange body, deep red/crimson outer tongues, and OPAQUE dark charcoal smoke/soot curls painted on its edges. NOT lightning, NOT zig-zag lines, NOT thin wisps, NOT flat cartoon flames, NOT a sticker, no white outline, no text.
+
+Every directional piece lies HORIZONTAL and points/flows to the RIGHT (the mouth is on the left, the target on the right).
+
+Direction "MAGMA FURNACE TORRENT": a thick, widening cone of churning molten dragon-fire pours from Korath's jaws, shedding dark charcoal smoke curls and embers as it splashes across the flyer's near side. Palette: cream-white core #FFF6C8, molten gold #FFC41F, furnace orange #FF5508, deep crimson #B3140A, dark soot #2B1C19, warm ash #5A3E36.
+
+LAYOUT (the game cuts the sheet by these areas):
+- TOP HALF (y 0 to 512): TWO long horizontal strips stacked one above the other, each about 1470 px long and 240 px tall, with a magenta gap between them. Each strip is one flicker frame of the FIRE CONE: a blunt blazing white-gold throat at the LEFT end (about 70 px tall) widening steadily to the RIGHT into a wide front of rolling, wave-crested lava flame (about 220 px tall at the right end), hot white-yellow core running down the middle, orange body, crimson outer tongues, dark soot curls along its upper and lower edges. The two frames have the same outline size but different flame shapes.
+- BOTTOM HALF (y 512 to 1024): 2 rows x 4 cells (each about 384 x 256), one piece centred in each:
+  Row 1: [1] a dense incandescent MOUTH FLARE: a furnace-bloom cap blasting right, about 60% of the cell tall; [2] and [3] two frames of the IMPACT SPLASH: an asymmetric C-shaped fiery crescent that curves around a target on its RIGHT, its open side to the right and its inside EMPTY magenta (the target shows there), flames splashing up, down and back, a few embers and one dark soot curl; [4] a cluster of 5 crisp orange-gold flying EMBER streaks pointing right.
+  Row 2: [1] and [2] two chunky ROLLING FLAME BILLOWS: sculpted orange-crimson fire clouds with dark soot undersides, swept right; [3] and [4] two opaque curling dark charcoal SMOKE PUFFS with glowing crimson under-rims, drifting right.
+
+Keep every piece fully inside its own area with clear magenta space around it, never touching another piece or the image edge. No text, no labels, no numbers, no grid lines, no frames, no borders.

@@ -49,6 +49,7 @@ const {
   finishRaid,
   prepareRaid,
   raidOnPing,
+  raidView,
   setRaidPreference,
   settleRaidOnYardLoad,
   startRaid,
@@ -60,6 +61,7 @@ const { planRaid } = await import("./raidPlan.js");
 const {
   WARNING_SECONDS,
   cancelRaidOnYardLoad,
+  dropOpenRaid,
   openFightingRaid,
   presenceLapsed,
   raidKey,
@@ -426,6 +428,36 @@ describe("the warning", () => {
     expect((await raidOnPing(em, user, null, NOW + 30))!.id).toBe(view.id);
   });
 
+  test("a forced frost raid (the test hook) on a yard above level 40 warns as a mystery led by Krampus, and uses the flag up", async () => {
+    const aiattacks = { ...(rowOf().aiattacks as object), frostForce: true };
+    db.row = rowOf({ points: String(experiencePoints[44]), aiattacks });
+    await present(NOW);
+    const view = (await raidOnPing(em, user, YARD, NOW))!;
+    expect(view).toMatchObject({ phase: "warning", tribe: "Frost", frost: true, mystery: true, champion: { t: 6, l: 6 } });
+    expect(readSchedule(db.row!.aiattacks).frostForce).toBeUndefined();
+  });
+
+  test("a player who has met Frostmaw is warned of a frost raid openly", async () => {
+    const aiattacks = { ...(rowOf().aiattacks as object), frostForce: true, frostmaw: { at: 1, raidId: "r_first" } };
+    db.row = rowOf({ points: String(experiencePoints[44]), aiattacks });
+    await present(NOW);
+    const view = (await raidOnPing(em, user, YARD, NOW))!;
+    expect(view.frost).toBe(true);
+    expect(view.mystery).toBeUndefined();
+    expect(readSchedule(db.row!.aiattacks).frostmaw).toEqual({ at: 1, raidId: "r_first" });
+  });
+
+  test("outside the window, or at level 40 or below even forced, a raid is no frost raid", async () => {
+    db.row = rowOf({ points: String(experiencePoints[44]) });
+    await present(NOW);
+    expect((await raidOnPing(em, user, YARD, NOW))!.frost).toBeUndefined();
+    await dropOpenRaid(USER, (await readOpenRaid(USER))!.id);
+    db.row = rowOf({ aiattacks: { ...(rowOf().aiattacks as object), frostForce: true } });
+    expect((await raidOnPing(em, user, YARD, NOW))!.frost).toBeUndefined();
+    // The flag waits for a yard that may have one.
+    expect(readSchedule(db.row!.aiattacks).frostForce).toBe(true);
+  });
+
   test("'Prepare defences' starts the countdown; the fight is refused until it runs out", async () => {
     await present(NOW);
     const view = (await raidOnPing(em, user, YARD, NOW))!;
@@ -704,6 +736,43 @@ describe("the finish", () => {
       expect(damaged.length).toBeGreaterThan(0);
       expect(damaged.every((damage) => damage.repairing)).toBe(true);
       expect(result.damaged).toEqual(damaged.map((damage) => damage.id));
+    },
+    FIGHT_TIMEOUT_MS
+  );
+});
+
+describe("a frost raid landed by a yard load (beta 10)", () => {
+  test(
+    "the player's first still reveals Frostmaw, on the load's result and the late finish's",
+    async () => {
+      db.row = rowOf({
+        points: String(experiencePoints[44]),
+        buildingdata: structuredClone(OPEN_YARD),
+        resources: { r1: 500, r2: 500, r3: 500, r4: 500 },
+      });
+      await present(NOW);
+      const warning = (await raidOnPing(em, user, YARD, NOW))!;
+      const open = (await readOpenRaid(USER))!;
+      // A forced frost raid of a fixed seed, so the fight is the same on every run.
+      const plan = planRaid({
+        buildingdata: db.row!.buildingdata as never,
+        resources: db.row!.resources as never,
+        level: 45,
+        preference: 0,
+        seed: OPEN_YARD_FALLS,
+        frost: "force",
+      })!;
+      expect(plan.frost).toBe(true);
+      await updateOpenRaid(USER, { ...open, plan, seed: OPEN_YARD_FALLS, tribe: plan.tribe }, NOW, "warning");
+      await engageRaid(USER, warning.id, NOW);
+      const start = await startRaid(em, user, warning.id, NOW);
+      const finishFrom = start.raid.finishFrom!;
+      // The page reloaded mid-fight: the yard's load lands it.
+      await present(finishFrom);
+      const landed = await yardLoad(finishFrom + 3);
+      expect(landed).toMatchObject({ id: warning.id, tribe: "Frost", reveal: true });
+      expect(readSchedule(db.row!.aiattacks).frostmaw?.raidId).toBe(warning.id);
+      expect((await finishRaid(em, user, warning.id, finishFrom + 6)).reveal).toBe(true);
     },
     FIGHT_TIMEOUT_MS
   );
@@ -1247,4 +1316,29 @@ describe("Moloch's emergence raid (docs/design/inferno.md §2.3, owner I14/R5)",
     },
     FIGHT_TIMEOUT_MS
   );
+});
+
+/** Beta 10: what the alert is told of a threat-raised raid. */
+describe("raidView: the threat's fields", () => {
+  const open = (plan: Record<string, unknown>) =>
+    ({ id: "r_t", phase: "warning", tribe: "Kozu", plan, seed: 1, attackAt: 100, warned: 0 }) as never;
+
+  test("threat, sides (two or more) and the champion's type and level", () => {
+    const view = raidView(
+      open({ army: { C1: 3 }, threat: 9, sides: [0, 90, 180], champion: { t: 2, l: 2, pl: 0, leave: 9600 }, log: { v: 1, seed: 1, events: [] } }),
+    );
+    expect(view.threat).toBe(9);
+    expect(view.sides).toBe(3);
+    expect(view.champion).toEqual({ t: 2, l: 2 });
+  });
+
+  test("one side, no champion and a raid from before beta 10 say nothing of them", () => {
+    const one = raidView(open({ army: { C1: 3 }, threat: 0, sides: [45], log: { v: 1, seed: 1, events: [] } }));
+    expect(one.threat).toBe(0);
+    expect(one.sides).toBeUndefined();
+    expect(one.champion).toBeUndefined();
+    const old = raidView(open({ army: { C1: 3 }, log: { v: 1, seed: 1, events: [] } }));
+    expect(old.threat).toBeUndefined();
+    expect(old.monsters).toEqual({ C1: 3 });
+  });
 });

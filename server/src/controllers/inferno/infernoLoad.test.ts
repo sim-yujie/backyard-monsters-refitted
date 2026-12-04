@@ -236,6 +236,30 @@ describe("loading the Inferno yard", () => {
     expect((mainRow.iresources as Record<string, number>).r4max).toBe(100_000);
   });
 
+  test("answers the Inferno yard's own level and points; the stored 0 starts from what is built (beta 10)", async () => {
+    const { baseValueOf } = await import("../../services/base/economy/resourceBudget.js");
+    const { calculateBaseLevel } = await import("../../services/base/calculateBaseLevel.js");
+    // The main yard is far ahead; its level is not the one answered here.
+    mainRow.points = "900000000";
+    mainRow.basevalue = "0";
+    yardRow = freshYard({ points: "500", basevalue: "0" });
+    const worth = baseValueOf(yardRow.buildingdata as BuildingDataMap, "inferno");
+    expect(worth).toBeGreaterThan(0);
+
+    const body = await loadInfernoYard(em as never, user(), NOW);
+    // Written on the row, so the level never drops below what was built.
+    expect(yardRow!.basevalue).toBe(String(worth));
+    expect(body.infernopoints).toBe(500 + worth);
+    expect(body.infernolevel).toBe(calculateBaseLevel("500", String(worth)));
+    expect(body.playerlevel).toBeUndefined();
+
+    // A building gone since (recycled, wrecked): the level stays.
+    yardRow = freshYard({ points: "500", basevalue: String(worth), buildingdata: {} });
+    const again = await loadInfernoYard(em as never, user(), NOW);
+    expect(again.infernolevel).toBe(body.infernolevel);
+    expect(yardRow!.basevalue).toBe(String(worth));
+  });
+
   test("a yard under attack is answered as it is, not caught up", async () => {
     yardRow = freshYard({ attackid: 5, attacks: [{ starttime: Math.floor(Date.now() / 1000) }] });
     const body = await loadInfernoYard(em as never, user(), NOW);

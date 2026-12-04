@@ -12,6 +12,8 @@ import { landHousingLoss, lostCount } from "../base/combat/housingLoss.js";
 import { storedDamage } from "../base/storedDamage.js";
 import { damagedBuildings } from "../yard/repair.js";
 import { MOLOCH_TRIBE } from "../inferno/emergenceRaid.js";
+import { FROST_TRIBE } from "./frostRaid.js";
+import { isWaveTribe, type WaveResult } from "../events/waves/waveTribe.js";
 import type { RaidFightOutcome } from "./raidFight.js";
 import {
   readSchedule,
@@ -116,6 +118,17 @@ export interface RaidResult {
   readonly damaged: readonly number[];
   /** Housed monsters lost with fallen Housings. */
   readonly housedLost: number;
+  /** A wave event's wave: its own result (`events/waves/waveLanding.ts`). */
+  readonly wave?: WaveResult;
+  /** The threat this raid came at, and the next raid's (beta 10); wild raids only. */
+  readonly threat?: number;
+  readonly nextThreat?: number;
+  /**
+   * The player's first frost raid (beta 10, `frostRaid.ts`): Frostmaw is
+   * revealed before the result. Set on every answer for that raid, a late
+   * finish's and the yard load's too.
+   */
+  readonly reveal?: true;
 }
 
 /** The raid being landed. */
@@ -125,6 +138,8 @@ export interface RaidLandingInput {
   /** Unix seconds the fight started. */
   readonly startedAt: number;
   readonly outcome: RaidFightOutcome;
+  /** The threat it was planned at (beta 10); absent for a raid planned before, or not a wild one. */
+  readonly threat?: number;
 }
 
 const RESOURCES = ["r1", "r2", "r3", "r4"] as const;
@@ -169,18 +184,27 @@ export const landRaid = (save: RaidLandingSave, raid: RaidLandingInput, now: num
   const { outcome } = raid;
   const isTrojan = raid.tribe === TROJAN_TRIBE;
   const isMoloch = raid.tribe === MOLOCH_TRIBE;
+  // A wave event's wave lands as Moloch's does, and steals nothing (owner, 27 Nov 2026).
+  const isWave = isWaveTribe(raid.tribe);
   const healthBefore = save.buildinghealthdata;
 
-  buildingDataHandler(buildingDataWithout(save.buildingdata as JsonObject, outcome.firedTraps), save as Save);
+  // A wave costs only repairs (owner, 27 Nov 2026): its fired traps stay armed, its
+  // bunkers keep their defenders, the caged champion its health, and no housed
+  // monster is lost with a fallen Housing.
+  const firedTraps = isWave ? [] : outcome.firedTraps;
+  buildingDataHandler(buildingDataWithout(save.buildingdata as JsonObject, firedTraps), save as Save);
   const health: BuildingHealthData = { ...outcome.health };
+  if (isWave) for (const id of outcome.firedTraps) delete health[String(id)];
   save.buildingdata = withHealth(
-    garrisonsAfterBattle(save.buildingdata, { buildinghealthdata: health, bunkerGarrisons: outcome.bunkerGarrisons }),
+    isWave
+      ? ((save.buildingdata ?? {}) as BuildingDataMap)
+      : garrisonsAfterBattle(save.buildingdata, { buildinghealthdata: health, bunkerGarrisons: outcome.bunkerGarrisons }),
     health
   );
   save.buildinghealthdata = health;
-  save.champion = championsAfterDefence(save.champion, outcome.defenderChampions) ?? save.champion;
+  if (!isWave) save.champion = championsAfterDefence(save.champion, outcome.defenderChampions) ?? save.champion;
   save.damage = storedDamage(outcome.damage) ?? save.damage;
-  const housing = landHousingLoss(save, { before: healthBefore, after: health }, save, now);
+  const housing = isWave ? null : landHousingLoss(save, { before: healthBefore, after: health }, save, now);
 
   const buildingdata: BuildingDataMap = { ...save.buildingdata };
   const damaged: number[] = [];
@@ -191,7 +215,7 @@ export const landRaid = (save: RaidLandingSave, raid: RaidLandingInput, now: num
 
   const keyOfId = new Map(Object.entries(buildingdata).map(([key, building]) => [String(building?.id ?? key), key]));
   const stolen: Record<ResourceKey, number> = { r1: 0, r2: 0, r3: 0, r4: 0 };
-  for (const [id, gave] of Object.entries(outcome.harvesterLoss)) {
+  for (const [id, gave] of Object.entries(isWave ? {} : outcome.harvesterLoss)) {
     const key = keyOfId.get(id);
     const building = key === undefined ? undefined : buildingdata[key];
     const resource = building ? HARVESTER_RESOURCE[Number(building.t)] : undefined;
@@ -205,7 +229,7 @@ export const landRaid = (save: RaidLandingSave, raid: RaidLandingInput, now: num
   save.buildingdata = buildingdata;
 
   const resources: JsonObject = { ...(save.resources ?? {}) };
-  for (const key of RESOURCES) {
+  for (const key of isWave ? [] : RESOURCES) {
     const held = Math.max(0, amount(resources[key]));
     const taken = Math.min(held, Math.max(0, Math.trunc(outcome.bankLoss[key])));
     if (taken <= 0) continue;
@@ -216,14 +240,14 @@ export const landRaid = (save: RaidLandingSave, raid: RaidLandingInput, now: num
   if (isTrojan) save.buildingdata = withoutTrojanHorse(save.buildingdata as BuildingDataMap);
 
   const defended = outcome.healthShare >= GOOD_DEFENCE_SHARE;
-  const rewarded = defended && !isTrojan && !isMoloch;
+  const rewarded = defended && !isTrojan && !isMoloch && !isWave;
   const shiny = rewarded ? GOOD_DEFENCE_SHINY : 0;
   if (shiny > 0) save.credits = amount(save.credits) + shiny;
   if (rewarded) save.onboarding = countRaidSurvived(save);
   // Goal D1, "First Blood": one raider killed, as Flash's `kills: 1`
   // (`markRaidSeen`). Not for the Trojan Horse or Moloch, which earn no goal
   // credit (above).
-  if (!isTrojan && !isMoloch && outcome.creepsKilled > 0) {
+  if (!isTrojan && !isMoloch && !isWave && outcome.creepsKilled > 0) {
     const seen = markRaidSeen(save, now);
     if (seen) save.onboarding = seen;
   }
@@ -239,15 +263,21 @@ export const landRaid = (save: RaidLandingSave, raid: RaidLandingInput, now: num
     stolen: { ...stolen },
     shiny,
     defended,
+    ...(raid.threat !== undefined ? { threat: raid.threat } : {}),
   };
   const schedule = readSchedule(save.aiattacks);
-  save.aiattacks = scheduleColumn(
-    isTrojan
-      ? recordTrojanFinished(schedule, record, now)
-      : isMoloch
-        ? recordEmergenceFinished(schedule, record)
-        : recordRaidFinished(schedule, record)
-  );
+  const finished = isTrojan
+    ? recordTrojanFinished(schedule, record, now)
+    : isMoloch || isWave
+      ? recordEmergenceFinished(schedule, record)
+      : recordRaidFinished(schedule, record);
+  // A frost raid lands as a wild raid (its prize, its loss, no threat step);
+  // the first one to land on the player reveals Frostmaw, once (beta 10).
+  const reveal = raid.tribe === FROST_TRIBE && schedule.frostmaw === undefined;
+  const next = reveal ? { ...finished, frostmaw: { at: now, raidId: raid.id } } : finished;
+  save.aiattacks = scheduleColumn(next);
+  // A wave event's wave is no wild raid: no threat on it.
+  const wild = !isTrojan && !isMoloch && !isWave;
 
   return {
     id: raid.id,
@@ -259,12 +289,15 @@ export const landRaid = (save: RaidLandingSave, raid: RaidLandingInput, now: num
     shiny,
     damaged,
     housedLost: housing ? lostCount(housing) : 0,
+    ...(wild ? { threat: raid.threat ?? schedule.threat, nextThreat: next.threat } : {}),
+    ...(reveal ? { reveal: true as const } : {}),
   };
 };
 
 /** A raid already landed, as `recent` kept it, for a finish sent twice. */
 export const landedResult = (aiattacks: unknown, raidId: string): RaidResult | null => {
-  const record = readSchedule(aiattacks).recent.find((entry) => entry.id === raidId);
+  const schedule = readSchedule(aiattacks);
+  const record = schedule.recent.find((entry) => entry.id === raidId);
   if (!record) return null;
   return {
     id: record.id,
@@ -276,5 +309,7 @@ export const landedResult = (aiattacks: unknown, raidId: string): RaidResult | n
     shiny: record.shiny,
     damaged: [],
     housedLost: 0,
+    // The frost raid that showed Frostmaw still reveals him to a late finish.
+    ...(schedule.frostmaw?.raidId === raidId ? { reveal: true as const } : {}),
   };
 };

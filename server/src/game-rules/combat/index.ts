@@ -31,6 +31,9 @@
 export * from "./combatStatsData.js";
 export * from "./stats.js";
 export * from "./champions.js";
+export * from "./championAbilities.js";
+export * from "./wildChampions.js";
+export * from "./frost.js";
 export * from "./stance.js";
 export * from "./brain.js";
 export * from "./habits.js";
@@ -50,3 +53,5 @@ export * from "./defence.js";
 export * from "./landFeatures.js";
 export * from "./descentBurn.js";
 export * from "./dropZone.js";
+
+export { sessionEnd, UNTARGETED_CLASSES, type EndFacts } from "./sessionEnd.js";
