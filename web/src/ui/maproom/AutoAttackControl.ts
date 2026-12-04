@@ -81,8 +81,14 @@ export const sameRunnablePlan = (shown: AutoAttackPlanResponse, fresh: AutoAttac
   fresh.plan.recordedOn.baseid === shown.plan.recordedOn.baseid &&
   fresh.plan.recordedAt === shown.plan.recordedAt &&
   (fresh.fee ?? 0) === (shown.fee ?? 0) &&
-  repeatRefusal(fresh) === null &&
-  (fresh.moves?.length ?? 0) === 0;
+  runsFromWindow(fresh);
+
+/**
+ * An answer the window's button runs at once: a plan, nothing refusing it
+ * (`repeatRefusal`, so every refusal kind it knows), nothing to move first.
+ */
+export const runsFromWindow = (answer: AutoAttackPlanResponse): boolean =>
+  !!answer.plan && repeatRefusal(answer) === null && (answer.moves?.length ?? 0) === 0;
 
 /** A Map Room 2 wild camp's base id and tribe, or null for anything else. */
 const campOf = (payload: MapCell | undefined): { baseid: string; tribe: string; level: number } | null => {
@@ -210,7 +216,7 @@ export class AutoAttackControl implements CellPanelAction {
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
         const answer = await this.options.plan(camp.baseid);
-        this.memory.remember(camp, answer);
+        this.memory.remember(camp, answer, runsFromWindow(answer));
         return answer;
       } catch {
         // Once more, at once (no timer): a dropped request should not hide the button for good.

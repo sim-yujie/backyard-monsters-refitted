@@ -177,10 +177,18 @@ describe("the Repeat button from the session's memory (patch 10.1)", () => {
     expect(other.control.button.hidden).toBe(true);
   });
 
+  it("a refusal the window knows but the memory does not (a new kind) is not shown for another camp either", () => {
+    const memory = new RepeatPlanMemory();
+    // As the control remembers it: runnable only if the window's own refusal check passes.
+    memory.remember({ baseid: "2000241208", tribe: "Abunakki", level: 35 }, answerOf(), false);
+    expect(memory.recall({ baseid: "2000243210", tribe: "Abunakki", level: 35 }, 0)).toBeNull();
+    expect(memory.recall({ baseid: "2000241208", tribe: "Abunakki", level: 35 }, 0)?.sameCamp).toBe(true);
+  });
+
   it("forgotten when a Repeat lands for the tribe and level, or a hand attack starts", async () => {
     const memory = new RepeatPlanMemory();
-    memory.remember({ baseid: "2000241208", tribe: "Abunakki", level: 35 }, answerOf());
-    memory.remember({ baseid: "2000250208", tribe: "Kozu", level: 30 }, answerOf({ baseid: "2000250208" }));
+    memory.remember({ baseid: "2000241208", tribe: "Abunakki", level: 35 }, answerOf(), true);
+    memory.remember({ baseid: "2000250208", tribe: "Kozu", level: 30 }, answerOf({ baseid: "2000250208" }), true);
     memory.forgetKind("Abunakki", 35);
     expect(memory.recall({ baseid: "2000241208", tribe: "Abunakki", level: 35 }, 0)).toBeNull();
     expect(memory.recall({ baseid: "2000250208", tribe: "Kozu", level: 30 }, 0)?.sameCamp).toBe(true);
@@ -193,7 +201,7 @@ describe("a tap before the fresh answer (patch 10.1)", () => {
   /** A control showing a remembered answer, its fresh one still out. */
   const remembered = (shown = answerOf()) => {
     const memory = new RepeatPlanMemory();
-    memory.remember({ baseid: "2000241208", tribe: "Abunakki", level: 35 }, shown);
+    memory.remember({ baseid: "2000241208", tribe: "Abunakki", level: 35 }, shown, true);
     const made = controlWith(memory);
     made.control.setCell(CELL, camp());
     return made;

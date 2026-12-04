@@ -38,24 +38,22 @@ export interface RecalledPlan {
 /** Tribe and level, as both the map cell and the plan name them. */
 const kindOf = (tribe: string, level: number): string => `${tribe.trim().toLowerCase()}:${level}`;
 
-/** An answer that runs at once from the window: a plan, nothing refusing it, nothing to move. */
-const runsAsItIs = (answer: AutoAttackPlanResponse): boolean =>
-  answer.plan !== null &&
-  answer.missing.length === 0 &&
-  !answer.outOfRange &&
-  !answer.underAttack &&
-  !answer.noRoom &&
-  (answer.moves?.length ?? 0) === 0;
-
 export class RepeatPlanMemory {
   private readonly byCamp = new Map<string, { kind: string; answer: AutoAttackPlanResponse }>();
   private readonly byKind = new Map<string, AutoAttackPlanResponse>();
 
-  /** Keeps the server's answer for a camp. */
-  remember(camp: RememberedCamp, answer: AutoAttackPlanResponse): void {
+  /**
+   * Keeps the server's answer for a camp.
+   *
+   * @param runnable - It runs at once from the window as it is: a plan,
+   *   nothing refusing it (whatever refusal kinds the window knows), nothing
+   *   to move (`runsFromWindow`). Only such an answer is shown for other
+   *   camps of the tribe and level.
+   */
+  remember(camp: RememberedCamp, answer: AutoAttackPlanResponse, runnable: boolean): void {
     const kind = kindOf(camp.tribe, camp.level);
     this.byCamp.set(camp.baseid, { kind, answer });
-    if (answer.plan && runsAsItIs(answer)) this.byKind.set(kind, answer);
+    if (answer.plan && runnable) this.byKind.set(kind, answer);
     // The plan is gone, or now refused: no other camp of the kind should show it as ready.
     else this.byKind.delete(kind);
   }

@@ -25,6 +25,7 @@ import { chatSocketUrl } from "@/api/chat";
 import { getAuthToken } from "@/api/http";
 import { getAutoAttackPlan, type AutoAttackPlanResponse } from "@/api/autoAttack";
 import { repeatPlanMemory } from "@/game/autoAttack/repeatPlanMemory";
+import { runsFromWindow } from "@/ui/maproom/AutoAttackControl";
 import { setWatchRun } from "@/game/autoAttack/watchRun";
 import { openDefence } from "@/game/defences/openDefence";
 import { setYardIntent } from "@/game/yard/yardIntent";
@@ -1784,7 +1785,8 @@ export class MapRoom2Scene implements Scene {
   /** Asks a camp's Repeat answer once, for the session's memory only (after a Repeat landed on it). */
   private async rememberRepeatPlan(baseid: string, tribe: string, level: number): Promise<void> {
     try {
-      repeatPlanMemory.remember({ baseid, tribe, level }, await this.repeatPlanFor(baseid));
+      const answer = await this.repeatPlanFor(baseid);
+      repeatPlanMemory.remember({ baseid, tribe, level }, answer, runsFromWindow(answer));
     } catch {
       // The window asks for itself when it opens.
     }
