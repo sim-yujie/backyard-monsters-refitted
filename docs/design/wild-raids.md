@@ -958,8 +958,9 @@ raid the player's own Inferno yard. Until now only real players attacked an Infe
 - Stakes as on the surface: 10 Shiny for a 90%+ defence; the raiders take Bone, Coal, Sulfur and
   Magma from the harvesters' unbanked buffers and the purse (never more than held); damaged
   buildings repair afterwards. The Housing Bunkers' monsters defend and can be lost, as against a
-  player's attack on the yard.
-- The alert: the surface alert, Moloch-flavoured (§13.4).
+  player's attack on the yard. Not counted (helper's call, for the owner to confirm): the weekly
+  Fighting quest's held defences and the onboarding raid goals stay surface-only.
+- The alert: the surface alert, Moloch-flavoured (§13.3).
 
 ### 13.2 Where it lives
 
@@ -977,7 +978,17 @@ raid the player's own Inferno yard. Until now only real players attacked an Infe
 | Test hook: `POST /api/:v/admin/inferno-raid { userid, level? }` (owner-only; 404 unless local or `INFERNO_RAID_TEST=1`; `level` sizes the next raid for that Inferno level, once), `raid/dev/due { inferno: true, level? }` locally, and in the dev console `__ownYard("inferno")`, `__raid.due({ inferno: true, level: 40 })` | `controllers/admin/infernoRaid.ts`, `controllers/raid/raid.ts`, `web/src/app/App.ts` |
 | The client: the Inferno yard's ping, the raid plugin on both yards (each its own raids and results), the raid scene on the Inferno's tables, back to the Inferno yard | `web/src/app/scenes/YardScene.ts`, `game/yard/plugins/raid.ts`, `game/raid/raidYardFlow.ts`, `game/raid/raidSession.ts`, `app/scenes/AttackScene.ts` |
 
-### 13.3 Server cost
+### 13.3 On the page (neon's direction 1, "ember-tinted alert", and one critique round, 4 Dec)
+
+| What | Where |
+|---|---|
+| Words and picture: "INFERNO MONSTER ALERT", "Moloch", "N Inferno monsters are coming!", "MOLOCH'S ARMY SPOTTED!", the lock, the result ("You held off Moloch's raid!" / "Moloch broke through!", "Moloch took"), the frequency pop-up (Moloch's taunt, "Come back sooner.", hints "Every 2 / 3 / 4 days": the choice times the raids but never sizes Moloch's) | `web/src/game/raid/infernoRaid.ts`, `raidText.ts` (`Inferno`: Moloch's portrait `portrait_moloch.png`) |
+| The alert, top bar, lock, result and frequency pop-up | `web/src/ui/raid/RaidScreens.ts` |
+| Molten amber name, charred wells and pills (toasted ochre on Classic), framed monster pictures (painted on Modern, Flash's on Classic), Moloch's magma rim, a slower crimson-and-magma alarm (1.6 s), ember glows round the skinned bar, lock and poor result | `web/src/ui/styles/inferno-raid.css` |
+| Shared fixes from the critique: the top bar's own width, and on portrait phones full width below the corner buttons; the stolen amounts wrap flush | `web/src/ui/styles/raid.css` |
+| Layout check case `raid-alert-inferno` (Korath Lv 6, 4 sides), from `__raidAlert(0, 0, "inferno")` | `web/e2e/layout/windows.ts`, `game.ts`, `web/src/ui/raid/raidAlertPreview.ts` |
+
+### 13.4 Server cost
 
 One fight per raid at `/raid/start`, as on the surface. Measured 4 Dec 2026 on yardtester's Inferno
 yard (35 buildings) with the placeholder ladder, 3 seeds per row, Bun on the development PC (a VPS
