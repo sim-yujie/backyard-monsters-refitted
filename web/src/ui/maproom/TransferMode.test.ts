@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ArmyYard, MovePair } from "@/game/maproom/transferPlan";
-import { TransferMode, type TransferModeOptions } from "./TransferMode";
+import { TransferMode, typedDigits, type TransferModeOptions } from "./TransferMode";
 
 /**
  * Move mode on the world map (beta 9 #7, the owner's "B1 steel plates", made
@@ -65,10 +65,11 @@ const click = (root: ParentNode, selector: string, nth = 0): void => {
 };
 
 const go = (layer: HTMLElement) => layer.querySelector<HTMLButtonElement>(".xfer-go")!;
-/** The chips' "picked/most", in tray order. */
+/** The chips' "picked/most", in tray order (an open stepper's count is in its field). */
 const counts = (layer: HTMLElement): string[] =>
   [...layer.querySelectorAll<HTMLElement>(".xfer-chip")].map((chip) =>
-    (chip.querySelector(".xfer-chip__count, .xfer-step__n")?.textContent ?? "").replace(/\s/g, ""),
+    ((chip.querySelector<HTMLInputElement>(".xfer-step__field")?.value ?? "") +
+      (chip.querySelector(".xfer-chip__count, .xfer-step__n")?.textContent ?? "")).replace(/\s/g, ""),
   );
 /** Opens a chip's stepper and presses one of its buttons. */
 const step = (layer: HTMLElement, nth: number, which: "less" | "more" | "max" | "ok"): void => {
@@ -394,5 +395,276 @@ describe("TransferMode", () => {
       expect(picked(layer)).toBe("1/1,818");
       expect(document.activeElement).toBe(more);
     });
+  });
+});
+
+/** Patch 10.1 #4 (owner: "Possible to make it typable?"): the open stepper's count takes typing. */
+describe("typing a count", () => {
+  const field = (layer: HTMLElement) => layer.querySelector<HTMLInputElement>(".xfer-chip.is-stepping .xfer-step__field")!;
+  const type = (input: HTMLInputElement, text: string): void => {
+    input.value = text;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  const key = (input: HTMLInputElement, name: string): void => {
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
+  };
+  /** Move from main to b (505 free), Pokeys' stepper open and its field tapped. */
+  const openOn = async (nth = 0) => {
+    const made = make();
+    await mode!.start("main", "out");
+    mode!.tapCell(12, 10);
+    click(made.layer, ".xfer-chip", nth);
+    const input = field(made.layer);
+    input.focus();
+    return { ...made, input };
+  };
+
+  it("is a number field: number pad on phones, the count in it, the most beside it", async () => {
+    const { layer, input } = await openOn();
+    expect(input.inputMode).toBe("numeric");
+    expect(input.type).toBe("text");
+    expect(input.getAttribute("aria-label")).toBe("How many Pokey");
+    expect(counts(layer)[0]).toBe("0/60");
+  });
+
+  it("each digit sets the count at once, keeps the same field with the keyboard, and Go sends what was typed", async () => {
+    const { layer, input, sent } = await openOn();
+    type(input, "4");
+    type(input, "42");
+    expect(field(layer)).toBe(input);
+    expect(input.isConnected).toBe(true);
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe("42");
+    expect(go(layer).textContent).toBe("Move 42" + "12, 10");
+    // The plates follow: b's tag says what it gets.
+    expect(layer.querySelector(".xfer-tag")?.textContent).toBe("+42");
+    // Go straight from the field: the press lands, no extra tap.
+    click(layer, ".xfer-go");
+    await flush();
+    expect(sent).toEqual([[{ from: "main", to: "b", moved: { C1: 42 } }]]);
+  });
+
+  it("past what there is: stops at the most there is, and says so on the /most", async () => {
+    const { layer, input } = await openOn(1);
+    type(input, "999");
+    expect(input.value).toBe("10");
+    expect(counts(layer)[1]).toBe("10/10");
+    expect(input.classList.contains("is-capped")).toBe(true);
+    expect(layer.querySelector(".xfer-step__most")?.classList.contains("is-capped")).toBe(true);
+  });
+
+  it("past the target's free room: stops at the most that fits, and the room left flashes", async () => {
+    const { layer, input } = await openOn(1);
+    // Octo-ooze is 10 a head; b has 505 free, 420 of it taken by the 60 Pokeys typed first.
+    type(input, "");
+    click(layer, ".xfer-step--ok");
+    click(layer, ".xfer-chip", 0);
+    const pokey = field(layer);
+    pokey.focus();
+    type(pokey, "60");
+    click(layer, ".xfer-step--ok");
+    click(layer, ".xfer-chip", 1);
+    const octo = field(layer);
+    octo.focus();
+    type(octo, "50");
+    // 505 - 420 = 85 left: 8 Octo-oozes, not 10 or 50, and the 60 Pokeys stay.
+    expect(octo.value).toBe("8");
+    expect(counts(layer)).toEqual(["60/60", "8/10"]);
+    expect(layer.querySelector(".xfer-status__item")?.classList.contains("is-capped")).toBe(true);
+  });
+
+  it("letters do nothing, a paste of 1,2 or -5 keeps its digits, leading zeros go", async () => {
+    const { layer, input } = await openOn();
+    type(input, "1x2");
+    expect(input.value).toBe("12");
+    type(input, "1,5");
+    expect(input.value).toBe("15");
+    type(input, "-5");
+    expect(input.value).toBe("5");
+    type(input, "007");
+    expect(input.value).toBe("7");
+    type(input, "abc");
+    expect(input.value).toBe("");
+    expect(go(layer).textContent).toBe("Pick monsters");
+  });
+
+  it("empty or 0 is none picked; leaving the field shows 0", async () => {
+    const { layer, input } = await openOn();
+    type(input, "12");
+    type(input, "");
+    expect(go(layer).textContent).toBe("Pick monsters");
+    expect(input.value).toBe("");
+    input.blur();
+    expect(input.value).toBe("0");
+    input.focus();
+    type(input, "0");
+    expect(go(layer).disabled).toBe(true);
+  });
+
+  it("Enter keeps the count and closes the stepper", async () => {
+    const { layer, input, options } = await openOn();
+    type(input, "25");
+    key(input, "Enter");
+    expect(layer.querySelector(".xfer-chip.is-stepping")).toBeNull();
+    expect(counts(layer)[0]).toBe("25/60");
+    expect(options.onEnd).not.toHaveBeenCalled();
+  });
+
+  it("Escape puts back the count from before the typing and closes only the stepper, not move mode", async () => {
+    const { layer, input, options } = await openOn();
+    type(input, "8");
+    key(input, "Enter");
+    click(layer, ".xfer-chip", 0);
+    const again = field(layer);
+    again.focus();
+    type(again, "55");
+    key(again, "Escape");
+    expect(layer.querySelector(".xfer-chip.is-stepping")).toBeNull();
+    expect(counts(layer)[0]).toBe("8/60");
+    expect(layer.querySelector(".xfer-tray")).not.toBeNull();
+    expect(options.onEnd).not.toHaveBeenCalled();
+  });
+
+  it("− + and Max still work next to the field, and the field shows their count", async () => {
+    const { layer, input } = await openOn();
+    input.blur();
+    click(layer, ".xfer-chip.is-stepping .xfer-step", 1);
+    expect(input.value).toBe("1");
+    click(layer, ".xfer-chip.is-stepping .xfer-step--max");
+    expect(input.value).toBe("60");
+    expect(field(layer)).toBe(input);
+  });
+
+  it("a slow frame after the first digit does not select it again (the second digit would replace it)", async () => {
+    const made = make();
+    await mode!.start("main", "out");
+    mode!.tapCell(12, 10);
+    click(made.layer, ".xfer-chip", 0);
+    const input = field(made.layer);
+    const select = vi.spyOn(input, "select");
+    input.focus();
+    expect(select).toHaveBeenCalledTimes(1);
+    type(input, "3");
+    await new Promise((done) => setTimeout(done, 60));
+    expect(select).toHaveBeenCalledTimes(1);
+  });
+
+  it("arrow keys step one", async () => {
+    const { layer, input } = await openOn();
+    key(input, "ArrowUp");
+    key(input, "ArrowUp");
+    key(input, "ArrowDown");
+    expect(counts(layer)[0]).toBe("1/60");
+  });
+});
+
+/**
+ * Patch 10.1 #3 (owner: "a toggle rather than a single action"; option B, 4 Dec):
+ * move mode stays on after Go, the target clears and every count goes back to 0.
+ */
+describe("after Go", () => {
+  /** A server that really moves: the source gives, the target gets. */
+  const real = () => {
+    const roster = new Map(yards().map((yard) => [yard.baseid, { ...yard, housed: { ...yard.housed } }]));
+    const sent: MovePair[][] = [];
+    const made = make({
+      load: async () => [...roster.values()].map((yard) => ({ ...yard, housed: { ...yard.housed } })),
+      send: vi.fn(async (pairs: readonly MovePair[]) => {
+        sent.push([...pairs]);
+        for (const pair of pairs) {
+          const from = roster.get(pair.from)!;
+          const to = roster.get(pair.to)!;
+          for (const [id, n] of Object.entries(pair.moved)) {
+            from.housed = { ...from.housed, [id]: (from.housed[id] ?? 0) - n };
+            to.housed = { ...to.housed, [id]: (to.housed[id] ?? 0) + n };
+          }
+        }
+        const touched = new Set(pairs.flatMap((pair) => [pair.from, pair.to]));
+        return {
+          yards: [...touched].map((id) => ({ baseid: id, housed: { ...roster.get(id)!.housed }, capacity: roster.get(id)!.capacity })),
+        };
+      }),
+    });
+    return { ...made, sent };
+  };
+  const typeCount = (layer: HTMLElement, nth: number, n: number): void => {
+    click(layer, ".xfer-chip", nth);
+    const input = layer.querySelector<HTMLInputElement>(".xfer-chip.is-stepping .xfer-step__field")!;
+    input.focus();
+    input.value = String(n);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  };
+  const target = (layer: HTMLElement) => layer.querySelector<HTMLElement>(".xfer-plate.is-on")?.dataset["baseid"] ?? null;
+
+  afterEach(() => vi.useRealTimers());
+
+  it("stays on: the target clears, the counts go back to 0 and Go reads Tap a yard, long after the result", async () => {
+    vi.useFakeTimers();
+    const { layer, sent, options } = real();
+    await mode!.start("main", "out");
+    mode!.tapCell(11, 10);
+    typeCount(layer, 0, 5);
+    click(layer, ".xfer-go");
+    await flush();
+    expect(sent.map((pairs) => pairs[0])).toEqual([{ from: "main", to: "a", moved: { C1: 5 } }]);
+    expect(target(layer)).toBeNull();
+    expect(counts(layer)[0]).toBe("0/55");
+    expect(go(layer).textContent).toBe("Tap a yard");
+    // The toast says what moved, and nothing waits: the next pick works at once.
+    expect(layer.querySelector<HTMLElement>(".xfer-toast")!.hidden).toBe(false);
+    expect(layer.querySelector<HTMLButtonElement>("button.xfer-chip")!.disabled).toBe(false);
+    vi.advanceTimersByTime(10_000);
+    expect(options.onEnd).not.toHaveBeenCalled();
+    expect(layer.querySelector(".xfer-tray")).not.toBeNull();
+    expect(go(layer).textContent).toBe("Tap a yard");
+    // The next move has begun: the last one's toast steps aside.
+    mode!.tapCell(12, 10);
+    expect(layer.querySelector<HTMLElement>(".xfer-toast")!.hidden).toBe(true);
+    expect(target(layer)).toBe("b");
+    expect(go(layer).textContent).toBe("Pick monsters");
+  });
+
+  it("three moves in a row to three yards, each one tapped fresh", async () => {
+    const { layer, sent, options } = real();
+    await mode!.start("main", "out");
+    for (const [col, n] of [[11, 4], [12, 3], [40, 2]] as const) {
+      mode!.tapCell(col, col === 40 ? 40 : 10);
+      typeCount(layer, 1, n);
+      click(layer, ".xfer-go");
+      await flush();
+      expect(target(layer)).toBeNull();
+      expect(counts(layer)[1]?.startsWith("0/")).toBe(true);
+      mode!.tapCell(13, 13); // an empty hex: nothing happens, the move stays on
+    }
+    expect(sent.map((pairs) => [pairs[0]!.to, pairs[0]!.moved])).toEqual([
+      ["a", { C2: 4 }],
+      ["b", { C2: 3 }],
+      ["far", { C2: 2 }],
+    ]);
+    expect(counts(layer)[1]).toBe("0/1");
+    expect(options.onEnd).not.toHaveBeenCalled();
+  });
+
+  it("Bring to keeps its ticked yards and resets the counts", async () => {
+    const { layer, sent } = real();
+    await mode!.start("a", "in");
+    const ticked = () => [...layer.querySelectorAll<HTMLElement>(".xfer-plate.is-on")].map((plate) => plate.dataset["baseid"]).sort();
+    const before = ticked();
+    typeCount(layer, 0, 3);
+    click(layer, ".xfer-go");
+    await flush();
+    expect(sent.length).toBe(1);
+    expect(ticked()).toEqual(before);
+    expect(counts(layer)[0]?.startsWith("0/")).toBe(true);
+  });
+});
+
+describe("typedDigits", () => {
+  it("keeps digits only, without leading zeros, at most 7", () => {
+    expect(typedDigits("1,818")).toBe("1818");
+    expect(typedDigits("00")).toBe("0");
+    expect(typedDigits("12345678")).toBe("1234567");
+    expect(typedDigits("e5")).toBe("5");
   });
 });
