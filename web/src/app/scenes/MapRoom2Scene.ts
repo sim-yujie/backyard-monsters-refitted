@@ -24,6 +24,8 @@ import { DOWN_REFRESH_SECONDS, LiveUpdates, ringTier } from "@/game/maproom/live
 import { chatSocketUrl } from "@/api/chat";
 import { getAuthToken } from "@/api/http";
 import { getAutoAttackPlan, type AutoAttackPlanResponse } from "@/api/autoAttack";
+import { repeatPlanMemory } from "@/game/autoAttack/repeatPlanMemory";
+import { runsFromWindow } from "@/ui/maproom/AutoAttackControl";
 import { setWatchRun } from "@/game/autoAttack/watchRun";
 import { openDefence } from "@/game/defences/openDefence";
 import { setYardIntent } from "@/game/yard/yardIntent";
@@ -578,7 +580,7 @@ export class MapRoom2Scene implements Scene {
         myAlliance: () => this.renderer.myAllianceId,
         // Repeat attack on a wild camp (#221).
         autoAttackPlan: (baseid) => this.repeatPlanFor(baseid),
-        onRepeatAttack: (cell, baseid, answer) => this.openAutoAttack(cell, baseid, answer),
+        onRepeatAttack: (cell, baseid, answer, options) => this.openAutoAttack(cell, baseid, answer, options?.confirm === true),
       },
       SceneName.MAP_ROOM_2,
       [
@@ -1735,7 +1737,7 @@ export class MapRoom2Scene implements Scene {
    * spent monsters and banked loot, so the zones and the player's own yard
    * are read again, and the camp's panel asks what a repeat would do now.
    */
-  private openAutoAttack(cell: OffsetCell, baseid: string, answer: AutoAttackPlanResponse): void {
+  private openAutoAttack(cell: OffsetCell, baseid: string, answer: AutoAttackPlanResponse | null, confirm = false): void {
     const context = this.context;
     const modal = this.ui?.modalLayer();
     if (!context || !modal) return;
@@ -1760,6 +1762,11 @@ export class MapRoom2Scene implements Scene {
         }
         this.store.refreshVisible();
         void this.refreshOwnSave();
+        // The army and the pool are spent: what the session remembers for the tribe and level goes,
+        // and this camp is asked again now (the attack landing is the event), so its window shows
+        // the Repeat button at once when it next opens (patch 10.1).
+        repeatPlanMemory.forgetKind(result.tribe, result.level);
+        void this.rememberRepeatPlan(baseid, result.tribe, result.level);
         this.ui?.refreshAutoAttack();
         this.ui?.refreshTakeover();
       },
@@ -1768,11 +1775,21 @@ export class MapRoom2Scene implements Scene {
         this.store.invalidateCell(cell.col, cell.row);
         setOwnYardTarget({
           ...outpostTarget(baseid, cell),
-          takenOver: { kind: "camp", name: answer.plan?.tribe ?? "Wild monster" },
+          takenOver: { kind: "camp", name: answer?.plan?.tribe ?? "Wild monster" },
         });
         context.goTo(SceneName.YARD);
       },
-    }).start(answer, { direct: true });
+    }).start(answer ?? undefined, { direct: !confirm });
+  }
+
+  /** Asks a camp's Repeat answer once, for the session's memory only (after a Repeat landed on it). */
+  private async rememberRepeatPlan(baseid: string, tribe: string, level: number): Promise<void> {
+    try {
+      const answer = await this.repeatPlanFor(baseid);
+      repeatPlanMemory.remember({ baseid, tribe, level }, answer, runsFromWindow(answer));
+    } catch {
+      // The window asks for itself when it opens.
+    }
   }
 
   /** Reads the player's own yard again: its pool and its army moved. */

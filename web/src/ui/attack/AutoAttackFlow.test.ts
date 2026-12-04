@@ -264,7 +264,8 @@ describe("Smart Repeat attack's prompt (owner, 16 Nov 2026)", () => {
     await flow.start(answer(MOVES));
     button(modal, "Move and attack")!.click();
     await settle();
-    expect(api.run).toHaveBeenCalledWith(BASEID, "the-key");
+    // With the plan the sheet showed (patch 10.1); this answer carried no fee.
+    expect(api.run).toHaveBeenCalledWith(BASEID, "the-key", { recordedAt: PLAN.recordedAt });
   });
 
   it("no moves: Attack now sends no key, as before", async () => {
@@ -274,7 +275,7 @@ describe("Smart Repeat attack's prompt (owner, 16 Nov 2026)", () => {
     await flow.start(answer({ moves: [], movesKey: null }));
     button(modal, "Attack now")!.click();
     await settle();
-    expect(api.run).toHaveBeenCalledWith(BASEID, null);
+    expect(api.run).toHaveBeenCalledWith(BASEID, null, { recordedAt: PLAN.recordedAt });
   });
 
   it("the moves changed since the prompt: the new plan is shown, with a note, and nothing runs", async () => {
@@ -298,7 +299,26 @@ describe("Smart Repeat attack's prompt (owner, 16 Nov 2026)", () => {
     expect(text(modal.querySelector(".repeat-prompt__move .attack-window__tile"))).toBe("×119");
     button(modal, "Move and attack")!.click();
     await settle();
-    expect(api.run).toHaveBeenLastCalledWith(BASEID, "new-key");
+    expect(api.run).toHaveBeenLastCalledWith(BASEID, "new-key", { recordedAt: PLAN.recordedAt });
+  });
+
+  it("the plan changed since the window showed it (patch 10.1): the new plan is shown, with a note, and nothing runs", async () => {
+    const modal = document.createElement("div");
+    const changed = new ApiError("Your plan changed — check it again.", {
+      status: 409,
+      details: { data: { reason: "planChanged" } } as never,
+    });
+    const newer = { ...PLAN, recordedAt: PLAN.recordedAt + 600 };
+    const api = calls({ run: vi.fn(async () => Promise.reject(changed)), plan: vi.fn(async () => answer({ plan: newer, fee: 2_000_000 })) });
+    const flow = new AutoAttackFlow({ baseid: BASEID, modal, onWatch: vi.fn(), calls: api });
+    await flow.start(answer({ fee: 2_000_000 }), { direct: true });
+    await settle();
+    await settle();
+    expect(api.plan).toHaveBeenCalledTimes(1);
+    expect(text(modal)).toContain("Your plan changed. Check it again.");
+    button(modal, "Attack now")!.click();
+    await settle();
+    expect(api.run).toHaveBeenLastCalledWith(BASEID, null, { recordedAt: newer.recordedAt, fee: 2_000_000 });
   });
 
   it("not enough monsters even from every yard: refused, each short kind with its portrait, no name", async () => {
@@ -708,13 +728,14 @@ describe("Repeat attack from the base window: no Attack now sheet (owner, 1 Dec 
     observer.observe(modal, { childList: true, subtree: true });
     const onAttacked = vi.fn();
     const flow = new AutoAttackFlow({ baseid: BASEID, cell: CELL, modal, onWatch: vi.fn(), onAttacked, calls: api });
-    await flow.start(answer(), { direct: true });
+    await flow.start(answer({ fee: 2_000_000 }), { direct: true });
     await settle();
     observer.disconnect();
 
     expect(shown).toEqual([]);
     expect(api.run).toHaveBeenCalledTimes(1);
-    expect(api.run).toHaveBeenCalledWith(BASEID, null);
+    // The plan and fee the window showed go with it (patch 10.1).
+    expect(api.run).toHaveBeenCalledWith(BASEID, null, { recordedAt: PLAN.recordedAt, fee: 2_000_000 });
     expect(onAttacked).toHaveBeenCalledWith(RESULT);
     expect(text(modal)).toContain("Attack result");
     expect(button(modal, "Attack now")).toBeUndefined();

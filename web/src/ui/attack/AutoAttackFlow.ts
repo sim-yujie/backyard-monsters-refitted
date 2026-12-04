@@ -9,6 +9,7 @@ import {
   type AutoAttackResponse,
   type PlanShortfall,
   type PlanSummary,
+  type ShownPlan,
   type YardLabel,
 } from "@/api/autoAttack";
 import { ApiError } from "@/api/http";
@@ -24,6 +25,7 @@ import { Panel } from "@/ui/Panel";
 import { resourceIcon } from "@/ui/resourceIcon";
 import {
   MOVES_CHANGED,
+  PLAN_CHANGED,
   MOVE_AND_ATTACK,
   NO_ROOM_TEXT,
   ROOM_NEED_TEXT,
@@ -59,8 +61,12 @@ import "@/ui/styles/autoattack.css";
 /** The routes the flow calls; the real ones by default. */
 export interface AutoAttackCalls {
   readonly plan: (baseid: string) => Promise<AutoAttackPlanResponse>;
-  /** `movesKey`: the moves the player agreed to (Smart Repeat attack). */
-  readonly run: (baseid: string, movesKey?: string | null) => Promise<AutoAttackResponse>;
+  /**
+   * `movesKey`: the moves the player agreed to (Smart Repeat attack). `shown`:
+   * the plan and fee the player saw, which the server holds the run to
+   * (patch 10.1).
+   */
+  readonly run: (baseid: string, movesKey?: string | null, shown?: ShownPlan | null) => Promise<AutoAttackResponse>;
   readonly replay: () => Promise<AutoAttackReplayResponse>;
   /** The player's place in the server's battle line while a Repeat is out (patch 9.1). */
   readonly queue?: () => Promise<AutoAttackQueueResponse>;
@@ -267,6 +273,10 @@ const workingLine = (): { element: HTMLElement; show: (place: number | null) => 
 };
 
 /** The `reason` of the server's refusal, if it is one. */
+/** The plan and fee an answer shows, as the run sends them back (patch 10.1). */
+const shownOf = (answer: AutoAttackPlanResponse): ShownPlan | null =>
+  answer.plan ? { recordedAt: answer.plan.recordedAt, ...(answer.fee === undefined ? {} : { fee: answer.fee }) } : null;
+
 const refusalReason = (caught: unknown): string | null => {
   if (!(caught instanceof ApiError)) return null;
   const reason = (caught.details?.data as { reason?: unknown } | undefined)?.reason;
@@ -286,6 +296,8 @@ export class AutoAttackFlow {
   private damage = 0;
   /** Repeat attack's putty fee for this camp, as the plan answer gave it (owner, 20 Nov 2026). */
   private fee = 0;
+  /** The plan and fee the player saw, sent with the run (patch 10.1); null before an answer. */
+  private shown: ShownPlan | null = null;
   /** The key of the moves the confirm sheet showed, sent with "Move and attack". */
   private movesKey: string | null = null;
   private bar: RepeatBar | null = null;
@@ -310,6 +322,7 @@ export class AutoAttackFlow {
         this.plan = answer.plan;
         this.damage = answer.damage;
         this.fee = answer.fee ?? 0;
+        this.shown = shownOf(answer);
         this.movesKey = null;
         await this.run();
         return;
@@ -420,11 +433,12 @@ export class AutoAttackFlow {
     (actions.find((one) => one.classList.contains("btn--primary") && !one.disabled) ?? actions[0])?.focus();
   }
 
-  private confirm(answer: AutoAttackPlanResponse, changed = false): void {
+  private confirm(answer: AutoAttackPlanResponse, changed: string | null = null): void {
     const plan = answer.plan;
     this.plan = plan;
     this.damage = answer.damage;
     this.fee = answer.fee ?? 0;
+    this.shown = shownOf(answer);
     this.movesKey = null;
     if (!plan) {
       this.show("Repeat attack", "auto-attack--confirm", [paragraph("You have no attack to repeat on this camp yet.")], [
@@ -438,7 +452,7 @@ export class AutoAttackFlow {
     const refusal = repeatRefusal(answer);
     const moves = refusal === null ? (answer.moves ?? []) : [];
     const body: HTMLElement[] = [];
-    const banner = changed ? paragraph(MOVES_CHANGED, "auto-attack__changed") : null;
+    const banner = changed ? paragraph(changed, "auto-attack__changed") : null;
     const army = this.armyColumn(plan, answer.damage, answer.missing);
     let side: HTMLElement | null = null;
     if (refusal) {
@@ -489,7 +503,7 @@ export class AutoAttackFlow {
     if (!this.options.progressBar) {
       this.show("Repeat attack", "auto-attack--running", [paragraph("Your monsters are attacking…", "u-muted")], []);
       try {
-        const result = await this.calls.run(this.options.baseid, this.movesKey);
+        const result = await this.calls.run(this.options.baseid, this.movesKey, this.shown);
         this.options.onAttacked?.(result);
         if (!this.closed) this.result(result);
       } catch (caught) {
@@ -537,7 +551,7 @@ export class AutoAttackFlow {
         }, timers)
       : () => {};
     try {
-      const result = await this.calls.run(this.options.baseid, this.movesKey);
+      const result = await this.calls.run(this.options.baseid, this.movesKey, this.shown);
       stopWatching();
       // The answer came before the next ask saw the turn: march on now.
       bar.resume();
@@ -567,7 +581,12 @@ export class AutoAttackFlow {
     // and show the new plan, never move what the player did not see.
     const reason = refusalReason(caught);
     if (reason === "movesChanged") {
-      void this.replan();
+      void this.replan(MOVES_CHANGED);
+      return;
+    }
+    // The plan (or its fee) is not the one the window showed (patch 10.1): show the new one.
+    if (reason === "planChanged") {
+      void this.replan(PLAN_CHANGED);
       return;
     }
     const { message, missing } = autoAttackErrorText(caught);
@@ -599,12 +618,12 @@ export class AutoAttackFlow {
     ]);
   }
 
-  /** The plan again, after the server said the moves changed. */
-  private async replan(): Promise<void> {
+  /** The plan again, after the server said the moves (or the plan) changed; `banner` says which. */
+  private async replan(banner: string): Promise<void> {
     this.show("Repeat attack", "auto-attack--confirm", [paragraph("Checking your army…", "u-muted")], []);
     try {
       const fresh = await this.calls.plan(this.options.baseid);
-      if (!this.closed) this.confirm(fresh, true);
+      if (!this.closed) this.confirm(fresh, banner);
     } catch (caught) {
       if (!this.closed) this.failed(caught);
     }

@@ -155,18 +155,32 @@ export const getAutoAttackPlan = (baseid: string): Promise<AutoAttackPlanRespons
   post<AutoAttackPlanResponse>("/worldmapv2/autoattackplan", { baseid });
 
 /**
+ * What the window showed of the plan a Repeat runs on (patch 10.1): the
+ * server refuses with `planChanged`, before anything is spent, when its plan
+ * was recorded at another time or its fee is another.
+ */
+export interface ShownPlan {
+  readonly recordedAt: number;
+  /** Absent when the answer carried none (an older server). */
+  readonly fee?: number;
+}
+
+/**
  * `POST /worldmapv2/autoattack`: one auto-attack, resolved at once. A refusal
  * is an `ApiError` whose `details.data` carries `reason` and, for `missing`,
  * the list. `movesKey` is the key of the moves the player agreed to (Smart
  * Repeat attack); the server makes them only when its own plan has the same
- * key, and otherwise refuses with `movesChanged`.
+ * key, and otherwise refuses with `movesChanged`. `shown` is the plan the
+ * player saw (`planChanged` when it is not the server's).
  */
-export const runAutoAttack = (baseid: string, movesKey?: string | null): Promise<AutoAttackResponse> =>
+export const runAutoAttack = (baseid: string, movesKey?: string | null, shown?: ShownPlan | null): Promise<AutoAttackResponse> =>
   startStamped(
-    post<AutoAttackResponse>(
-      "/worldmapv2/autoattack",
-      movesKey ? { baseid, moves: movesKey, rules: RULES_STAMP } : { baseid, rules: RULES_STAMP },
-    ),
+    post<AutoAttackResponse>("/worldmapv2/autoattack", {
+      baseid,
+      ...(movesKey ? { moves: movesKey } : {}),
+      ...(shown ? { recordedAt: shown.recordedAt, ...(shown.fee === undefined ? {} : { fee: shown.fee }) } : {}),
+      rules: RULES_STAMP,
+    }),
   );
 
 /** The player's place in the battle line (patch 9.1). */

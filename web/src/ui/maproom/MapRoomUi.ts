@@ -29,7 +29,7 @@ import { MapLegend } from "./MapLegend";
 import { NavPanel } from "./NavPanel";
 import { Notices } from "./Notices";
 import { RangeControl } from "./RangeControl";
-import { AutoAttackControl } from "./AutoAttackControl";
+import { AutoAttackControl, type AutoAttackControlOptions } from "./AutoAttackControl";
 import { TakeoverControl } from "./TakeoverControl";
 import { showTakenOver } from "./TakeoverDialog";
 import { YardCard } from "./YardCard";
@@ -134,7 +134,7 @@ export interface MapRoomUiHandlers {
    * `AutoAttackControlOptions`. Absent: no Repeat attack.
    */
   autoAttackPlan?: (baseid: string) => Promise<AutoAttackPlanResponse>;
-  onRepeatAttack?: (cell: OffsetCell, baseid: string, answer: AutoAttackPlanResponse) => void;
+  onRepeatAttack?: AutoAttackControlOptions["onRepeat"];
   /**
    * The yard info card (beta 7, owner's design B): clicking one of the
    * player's own yards opens `YardCard` in the middle instead of the side

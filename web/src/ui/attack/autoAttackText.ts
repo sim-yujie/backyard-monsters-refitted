@@ -134,6 +134,9 @@ export const MOVE_AND_ATTACK = "Move and attack";
 /** Over the confirm sheet again, when the server's plan changed since the player looked. */
 export const MOVES_CHANGED = "Your yards changed. Here is the new plan.";
 
+/** Over the confirm sheet again, when the plan itself (or its fee) changed since the window showed it (patch 10.1). */
+export const PLAN_CHANGED = "Your plan changed. Check it again.";
+
 /** "Main yard" or "Outpost". */
 export const yardName = (label: YardLabel | undefined): string => (label?.main ? "Main yard" : "Outpost");
 
