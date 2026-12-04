@@ -8,7 +8,14 @@ import { setCurrentAllianceBonuses } from "@/game/alliance/allianceBonuses";
 import { readYard } from "@/game/yard/yardModel";
 import type { YardListener, YardStore, YardUiBinding } from "@/game/yard/YardStore";
 import { Notices } from "@/ui/maproom/Notices";
-import { contentLines, KIT_WARNING, kitBoughtText, shortfallText, StarterKitPicker } from "./StarterKitPicker";
+import {
+  contentLines,
+  KIT_WARNING,
+  kitBoughtText,
+  shortfallText,
+  shortKitName,
+  StarterKitPicker,
+} from "./StarterKitPicker";
 
 /**
  * The Starter Kit picker (outposts WP9, #188): three cards, a confirmation
@@ -275,5 +282,97 @@ describe("kitBoughtText (owner, 13 Nov 2026)", () => {
     expect(kitBoughtText({ pay: "resources", placed: 12 }, { name: "Regular" })).toBe(
       "Regular placed: 12 buildings are building up, without your worker.",
     );
+  });
+});
+
+describe("the phone's row of kits (owner, 4 Dec 2026)", () => {
+  let picker: StarterKitPicker | null = null;
+  const actions = { buy: vi.fn() } as unknown as StarterKitActions;
+  const phone = (matches: boolean) =>
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches, media: query, addEventListener() {}, removeEventListener() {} }));
+
+  beforeEach(() => {
+    document.body.replaceChildren();
+    phone(true);
+  });
+
+  afterEach(() => {
+    picker?.close();
+    picker = null;
+    vi.unstubAllGlobals();
+  });
+
+  const open = (freeKit = async () => false) => {
+    picker = new StarterKitPicker({ binding: bindingWith(RICH, 5_000), actions, freeKit }).mount(document.body);
+    return picker;
+  };
+  const switches = () => [...document.querySelectorAll<HTMLButtonElement>(".kit-picker__switch")];
+  const lit = () => switches().find((one) => one.getAttribute("aria-current") === "true")?.textContent;
+  const card = (id: number) => document.querySelector<HTMLElement>(`.kit-card[data-kit="${id}"]`)!;
+  const windowElement = () => document.querySelector<HTMLElement>(".kit-picker")!;
+
+  it("names the kits in one word each", () => {
+    expect(["Regular Kit", "Mega Kit", "Ultra Kit"].map(shortKitName)).toEqual(["Regular", "Mega", "Ultra"]);
+    expect(shortKitName("Kit")).toBe("Kit");
+  });
+
+  it("puts Regular, Mega and Ultra over the body, the first one lit", () => {
+    open();
+    const head = document.querySelector(".kit-picker > .panel__head")!;
+    expect(head.querySelector(".kit-picker__switcher")).not.toBeNull();
+    expect(switches().map((one) => one.textContent)).toEqual(["Regular", "Mega", "Ultra"]);
+    expect(switches().map((one) => one.getAttribute("aria-label"))).toEqual(["Regular Kit", "Mega Kit", "Ultra Kit"]);
+    expect(lit()).toBe("Regular");
+  });
+
+  it("marks Regular Free while the Frontier Pass has one ready", async () => {
+    open(async () => true);
+    await vi.waitFor(() => expect(picker!.showsFreeKit).toBe(true));
+    expect(switches()[0]!.querySelector(".kit-picker__switch-free")).not.toBeNull();
+    expect(switches()[0]!.getAttribute("aria-label")).toBe("Regular Kit, free");
+    expect(switches()[0]!.textContent).toBe("Regular");
+    expect(switches()[1]!.querySelector(".kit-picker__switch-free")).toBeNull();
+  });
+
+  it("a press shows the confirmation in the cards' place, with that kit's picture, and lights that kit", () => {
+    open();
+    picker!.choose(3, "shiny");
+    expect(windowElement().classList.contains("kit-picker--confirming")).toBe(true);
+    expect(lit()).toBe("Ultra");
+    const thumb = document.querySelector<HTMLImageElement>(".kit-picker__confirm-picture")!;
+    expect(thumb.getAttribute("src")).toBe(card(3).querySelector(".kit-card__picture")!.getAttribute("src"));
+    expect(document.querySelector(".kit-picker__confirm-title")!.textContent).toBe("Ultra Kit, paid with Shiny");
+  });
+
+  it("Back goes back to the same card, which keeps its element and picture across redraws", () => {
+    open();
+    const before = card(2);
+    const picture = before.querySelector(".kit-card__picture");
+    picker!.choose(2, "resources");
+    document.querySelector<HTMLButtonElement>(".kit-picker__back")!.click();
+    expect(windowElement().classList.contains("kit-picker--confirming")).toBe(false);
+    expect(picker!.kitInView).toBe(2);
+    expect(lit()).toBe("Mega");
+    expect(card(2)).toBe(before);
+    expect(card(2).querySelector(".kit-card__picture")).toBe(picture);
+    expect(document.activeElement).toBe(card(2).querySelector(".kit-card__resources"));
+  });
+
+  it("the switcher closes an open confirmation and shows the kit asked for", () => {
+    open();
+    picker!.choose(1, "resources");
+    switches()[2]!.click();
+    expect(windowElement().classList.contains("kit-picker--confirming")).toBe(false);
+    expect(document.querySelector<HTMLElement>(".kit-picker__confirm")!.hidden).toBe(true);
+    expect(picker!.kitInView).toBe(3);
+    expect(lit()).toBe("Ultra");
+  });
+
+  it("focuses the confirmation's heading when its button cannot spend (too little Shiny)", () => {
+    picker = new StarterKitPicker({ binding: bindingWith(RICH, 0), actions, freeKit: async () => false }).mount(
+      document.body,
+    );
+    picker.choose(3, "shiny");
+    expect(document.activeElement).toBe(document.querySelector(".kit-picker__confirm-title"));
   });
 });

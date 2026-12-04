@@ -191,9 +191,11 @@
   color: var(--colour-success);
 }
 
+/* The warning's own ink, not --colour-warning-text: that is for a solid amber
+   fill, and on this faint tint it was dark on dark steel (neon, p102). */
 .kit-card__alliance-tag--dearer {
   background: var(--colour-warning-soft);
-  color: var(--colour-warning-text);
+  color: var(--colour-warning);
 }
 
 .kit-card__buttons {
@@ -229,7 +231,8 @@
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
   background: var(--colour-warning-soft);
-  color: var(--colour-warning-text);
+  /* As the alliance tag above: readable on the steel and the parchment. */
+  color: var(--colour-warning);
   font-weight: 700;
 }
 
@@ -252,19 +255,348 @@
   font-size: var(--text-sm);
 }
 
+/* Nothing to say: no empty line (and grid gap) under the cards. */
+.kit-picker__status:empty {
+  display: none;
+}
+
 .kit-picker__status--error {
   color: var(--colour-danger);
   font-weight: 700;
 }
 
-/* A phone: one card to a row. */
-@media (max-width: 720px) {
+/* The phone's switcher, the confirmation's picture: a phone's only. */
+.kit-picker > .panel__head,
+.kit-picker__confirm-picture {
+  display: none;
+}
+
+.kit-picker__confirm-top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* ── A phone, upright or on its side (owner, 4 Dec 2026; neon direction A) ──
+   The cards are a row that swipes sideways, one at a time with the next one
+   peeking in, under a fixed Regular / Mega / Ultra switcher. A press shows
+   the confirmation in the cards' place. Must match PHONE_KITS_QUERY
+   (yard/kitRail.ts). */
+@media (max-width: 720px), (max-height: 500px) {
+  /* The window takes the screen less the backdrop's gaps and the title sign
+     above the frame; the switcher stays, only the body scrolls. */
+  .kit-picker {
+    /* A set height, not a cap: the window stays put when the confirmation
+       (shorter than a card) takes the cards' place. */
+    height: calc(100vh - 2 * var(--space-4) - var(--skin-title-lift, 0px));
+    height: calc(100dvh - 2 * var(--space-4) - var(--skin-title-lift, 0px));
+    margin-top: var(--skin-title-lift, 0px);
+  }
+
+  .kit-picker > .panel__head {
+    display: flex;
+    padding: var(--space-3) var(--space-3) 0;
+  }
+
+  .kit-picker .panel__body {
+    --kit-gutter: var(--space-3);
+    /* Rows as tall as their content: the row of cards scrolls sideways, so
+       left to auto it could be squeezed to fit and lose its buttons. */
+    grid-auto-rows: max-content;
+    max-height: none;
+    padding: var(--space-3) var(--kit-gutter);
+    overscroll-behavior-y: contain;
+  }
+
+  /* The game's tab plates (.tabs), the word in the middle; never under a
+     40px touch target, the lit one a step taller as on every tab row. */
+  .kit-picker .kit-picker__switch,
+  :root[data-skin] .kit-picker .kit-picker__switch {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+  }
+
+  :root[data-skin] .kit-picker .kit-picker__switch[aria-current="true"] {
+    min-height: 46px;
+  }
+
+  /* Free on Regular while the Frontier Pass has one ready: a lit dot on the
+     plate's corner, over it, so "Regular" keeps the middle. */
+  .kit-picker__switch-free {
+    position: absolute;
+    top: 7px;
+    right: -2px;
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--colour-surface-base);
+    border-radius: 50%;
+    background: var(--colour-accent);
+    pointer-events: none;
+  }
+
+  /* The row: edge to edge inside the frame, snapping a card to the middle;
+     the next card peeks in by ~30px so the row says there is more. */
   .kit-picker__cards {
-    grid-template-columns: minmax(0, 1fr);
+    --kit-gap: 10px;
+    display: flex;
+    /* One card at a time, so each is its own height. */
+    align-items: flex-start;
+    gap: var(--kit-gap);
+    margin-inline: calc(-1 * var(--kit-gutter));
+    padding: 2px var(--kit-gutter) 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--kit-gutter);
+    scrollbar-width: none;
+  }
+
+  .kit-picker__cards::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* What to do comes first: the price and the buttons straight under the
+     name, the list of buildings last, so the buttons show without scrolling. */
+  .kit-card {
+    flex: 0 0 calc(100% - 30px);
+    grid-template-rows: none;
+    scroll-snap-align: center;
+    scroll-snap-stop: always;
+  }
+
+  .kit-card__price {
+    order: 1;
+  }
+
+  .kit-card__buttons {
+    order: 2;
+  }
+
+  .kit-card__contents {
+    order: 3;
+    padding-top: var(--space-1);
+    border-top: 1px solid var(--colour-border-subtle);
+  }
+
+  /* A phone's picture gives up height so a whole card, buttons included,
+     fits the screen upright. */
+  .kit-picker__help {
+    font-size: var(--text-xs);
+    line-height: var(--leading-tight);
   }
 
   .kit-card__picture {
-    height: auto;
+    height: clamp(88px, calc(15vh), 132px);
+    height: clamp(88px, calc(15dvh), 132px);
+  }
+
+  /* A step smaller, so each price row keeps its three amounts on one line. */
+  .kit-card__price {
+    font-size: var(--text-sm);
+  }
+
+  .kit-card__price .res-list {
+    gap: var(--space-1) 6px;
+  }
+
+  .kit-card__price .res-amount > .res-icon {
+    margin-right: 0.2em;
+  }
+
+  /* The cost line wraps between amounts with no indent on the next line:
+     the space sits after each amount, where a line end swallows it. */
+  .kit-picker__cost .res-list > .res-amount ~ .res-amount {
+    margin-left: 0;
+  }
+
+  .kit-picker__cost .res-list > .res-amount:not(:last-child) {
+    margin-right: 0.8em;
+  }
+
+  /* The confirmation takes the cards' place, the kit's picture beside its name. */
+  .kit-picker--confirming :is(.kit-picker__help, .kit-picker__cards) {
+    display: none;
+  }
+
+  .kit-picker__confirm-picture {
+    display: block;
+    flex: none;
+    width: 96px;
     aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-radius: var(--radius-md);
+    background: var(--colour-surface-control);
+  }
+
+  .kit-picker__actions {
+    flex-wrap: nowrap;
+  }
+
+  .kit-picker__actions > .btn {
+    justify-content: center;
+    min-height: 44px;
+  }
+
+  /* Back reads as a button beside the big one, not loose words. */
+  .kit-picker__actions > .kit-picker__back {
+    flex: 0 0 auto;
+    min-width: 96px;
+    border: 1px solid var(--colour-border);
+    background: var(--colour-surface-control);
+  }
+
+  .kit-picker__actions > .kit-picker__go {
+    flex: 1 1 auto;
+  }
+}
+
+/* On its side: no help line, and each card laid out sideways, its picture,
+   price and buttons on the left and the list on the right, so a whole card
+   fits the short body. */
+@media (max-height: 500px) and (min-width: 560px) {
+  /* The short screen has no room for the help; the confirmation still says
+     the buildings go up without the worker. */
+  .kit-picker__help {
+    display: none;
+  }
+
+  /* Every pixel of height counts: a slimmer switcher and body edge. */
+  .kit-picker > .panel__head {
+    padding-top: var(--space-1);
+  }
+
+  :root[data-skin] .kit-picker .kit-picker__switch[aria-current="true"] {
+    min-height: 44px;
+  }
+
+  .kit-picker .panel__body {
+    padding-block: var(--space-1);
+  }
+
+  .kit-card__name {
+    font-size: var(--text-md);
+  }
+
+  .kit-card__contents > li {
+    padding-bottom: 1px;
+  }
+
+  /* The confirmation, tighter, so all of it fits the short body. */
+  .kit-picker__confirm {
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .kit-picker__confirm-picture {
+    width: 64px;
+  }
+
+  :is(.kit-picker__warning, .kit-picker__line) {
+    font-size: var(--text-sm);
+    line-height: var(--leading-tight);
+  }
+
+  .kit-picker__warning {
+    padding: var(--space-1) var(--space-2);
+  }
+
+  .kit-picker__actions > .btn {
+    min-height: 40px;
+  }
+
+  .kit-card__price {
+    font-size: var(--text-sm);
+  }
+
+  .kit-card {
+    flex-basis: min(680px, calc(100% - 64px));
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    /* Picture, price and buttons stacked at the top of the left column (the
+       last row takes what is spare); the list beside them, as tall as it is. */
+    grid-template-rows: auto auto auto auto minmax(0, 1fr);
+    align-content: start;
+    column-gap: var(--space-3);
+    row-gap: var(--space-1);
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .kit-card > * {
+    grid-column: auto;
+  }
+
+  .kit-card__picture {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    height: 64px;
+    aspect-ratio: auto;
+  }
+
+  .kit-card__price {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  .kit-card__buttons {
+    grid-column: 1;
+    grid-row: 4;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  /* The Free kit's one button takes the whole row. */
+  .kit-card--free .kit-card__buttons {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The confirmation's button keeps a button's width, not the whole row. */
+  .kit-picker__actions {
+    justify-content: flex-end;
+  }
+
+  .kit-picker__actions > .kit-picker__go {
+    flex: 0 1 280px;
+  }
+
+  /* Narrower plate ends on the Shiny button, so its coin and number fit. */
+  :root[data-skin] .kit-picker .kit-card__buttons .btn--primary {
+    --skin-button-cap: 16px;
+    padding-inline: 2px;
+  }
+
+  /* The Shiny button as its coin and number: "Use 1,500 Shiny" ran past
+     Classic's pill at this width (its aria-label still says it all). */
+  .kit-card__shiny .kit-card__shiny-word {
+    display: none;
+  }
+
+  /* Side by side, each on one line. */
+  .kit-card__buttons .btn {
+    min-height: 40px;
+    padding-inline: var(--space-2);
+    font-size: var(--text-sm);
+    white-space: nowrap;
+  }
+
+  .kit-card__name {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .kit-card__count {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  .kit-card__contents {
+    grid-column: 2;
+    grid-row: 2 / 6;
+    align-self: start;
+    padding-top: 0;
+    border-top: 0;
   }
 }

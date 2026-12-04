@@ -22,6 +22,7 @@ import { showKitPicture } from "@/game/yard/kitPictures";
 import { gameIcon } from "@/ui/gameIcon";
 import { formatAmount, formatCompact } from "@/ui/format";
 import { Popup } from "@/ui/Popup";
+import { PHONE_KITS_QUERY } from "@/ui/yard/kitRail";
 import { costAmounts, resourceAmount, RESOURCE_NAMES } from "@/ui/resourceIcon";
 import "@/ui/styles/starter-kits.css";
 
@@ -63,6 +64,14 @@ const allianceKitTag = (percent: number): HTMLElement => {
  * Events answer's `mr2Welcome.kit`), the Regular card says Free and offers one
  * Free button; the server charges nothing and builds it as the resource path
  * does (prefabs, no worker).
+ *
+ * On a phone, upright or on its side (owner, 4 Dec 2026: "Can outpost kits be
+ * side scrolling on mobile?"; neon's direction A): the cards are a row that
+ * swipes sideways, one card at a time with the next one peeking in, under a
+ * fixed Regular / Mega / Ultra switcher that shows which card is in view and
+ * jumps to one; a press opens the confirmation in the cards' place, with the
+ * kit's picture and name on it, and Back returns to that card. A computer and
+ * an iPad keep the three cards side by side.
  */
 
 export interface StarterKitPickerOptions {
@@ -97,6 +106,9 @@ export const KITS_HELP =
 /** `kit_warning`, in the revamp's words. */
 export const KIT_WARNING =
   "A Starter Kit replaces every building on this outpost except its core. Buildings you have here now are removed without a refund.";
+
+/** "Regular Kit" -> "Regular": the phone switcher's word for a kit. */
+export const shortKitName = (name: string): string => name.replace(/\s+Kit$/i, "") || name;
 
 /** "4× Sniper Tower L6": one line of a card's list, same types merged. */
 /**
@@ -157,6 +169,16 @@ export class StarterKitPicker {
   private closed = false;
   /** The free Regular kit is ready (known once the Events answer is in). */
   private freeKit = false;
+  /** Each kit's card, kept across redraws so the row keeps its place while it swipes. */
+  private readonly cardElements = new Map<number, HTMLElement>();
+  /** Each kit's picture, made once (no reload and flicker on every redraw). */
+  private readonly pictures = new Map<number, HTMLImageElement>();
+  /** The phone's Regular / Mega / Ultra switcher over the body. */
+  private readonly switcher: HTMLElement;
+  private readonly switchButtons = new Map<number, HTMLButtonElement>();
+  /** The kit whose card is in the middle of the row (the switcher's lit one). */
+  private inView: number | null = null;
+  private scrollFrame = 0;
 
   constructor(options: StarterKitPickerOptions) {
     this.options = options;
@@ -187,6 +209,27 @@ export class StarterKitPicker {
     this.status.className = "kit-picker__status";
     this.status.setAttribute("role", "status");
 
+    this.switcher = document.createElement("div");
+    this.switcher.className = "tabs tab-row kit-picker__switcher";
+    this.switcher.setAttribute("role", "group");
+    this.switcher.setAttribute("aria-label", "Kits");
+    for (const kit of kitsAtPrice()) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "tabs__tab kit-picker__switch";
+      button.dataset["kit"] = String(kit.id);
+      const label = document.createElement("span");
+      label.className = "kit-picker__switch-label";
+      label.textContent = shortKitName(kit.name);
+      button.append(label);
+      button.setAttribute("aria-label", kit.name);
+      button.addEventListener("click", () => this.showKit(kit.id));
+      this.switchButtons.set(kit.id, button);
+      this.switcher.append(button);
+    }
+    this.cards.addEventListener("scroll", () => this.onRowScroll(), { passive: true });
+
+    this.popup.setHead(this.switcher);
     this.popup.setContent(help, this.cards, this.confirm, this.status);
     this.unsubscribe = this.binding.store.subscribe(() => this.render());
     this.render();
@@ -220,14 +263,110 @@ export class StarterKitPicker {
     const kit = kitsAtPrice().find((one) => one.id === kitId);
     if (!kit || this.sending) return;
     this.pending = { kit, pay, free: this.isFree(kit) };
+    this.inView = kit.id;
     this.status.textContent = "";
     this.render();
-    this.confirm.querySelector<HTMLButtonElement>(".kit-picker__go:not([disabled])")?.focus();
+    // On a phone the confirmation takes the cards' place: start it at the top.
+    if (this.onPhone()) this.popup.body.scrollTop = 0;
+    // The button that spends, or, when it cannot (not enough Shiny), the
+    // heading, so the focus still lands on the confirmation.
+    const target =
+      this.confirm.querySelector<HTMLElement>(".kit-picker__go:not([disabled])") ??
+      this.confirm.querySelector<HTMLElement>(".kit-picker__confirm-title");
+    // On a phone without scrolling the body: the confirmation opens at its top.
+    target?.focus(this.onPhone() ? { preventScroll: true } : undefined);
+  }
+
+  /** The kit whose card is in view in the phone's row, for the tests. */
+  get kitInView(): number | null {
+    return this.inView;
+  }
+
+  /**
+   * Brings a kit's card into the row's middle, as the switcher does. A
+   * confirmation that is open closes first (Back), so the cards are there.
+   */
+  showKit(kitId: number, smooth = true): void {
+    if (this.sending) return;
+    if (this.pending) {
+      this.pending = null;
+      this.render();
+    }
+    this.inView = kitId;
+    this.markSwitcher();
+    const card = this.cardElements.get(kitId);
+    if (!card || !this.onPhone()) return;
+    // The card from its top: its name and picture, not where a taller card was scrolled to.
+    this.popup.body.scrollTop = 0;
+    const row = this.cards.getBoundingClientRect();
+    const box = card.getBoundingClientRect();
+    const left = this.cards.scrollLeft + box.left - row.left - (row.width - box.width) / 2;
+    const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (typeof this.cards.scrollTo === "function") {
+      this.cards.scrollTo({ left: Math.max(0, left), behavior: smooth && !reduced ? "smooth" : "auto" });
+    } else {
+      this.cards.scrollLeft = Math.max(0, left);
+    }
+  }
+
+  private onPhone(): boolean {
+    return typeof matchMedia === "function" && matchMedia(PHONE_KITS_QUERY).matches;
+  }
+
+  /** The row moved: light the kit whose card is nearest its middle (once a frame). */
+  private onRowScroll(): void {
+    if (this.scrollFrame || typeof requestAnimationFrame !== "function") return;
+    this.scrollFrame = requestAnimationFrame(() => {
+      this.scrollFrame = 0;
+      if (this.closed || this.pending) return;
+      const row = this.cards.getBoundingClientRect();
+      const middle = row.left + row.width / 2;
+      let nearest: number | null = null;
+      let distance = Infinity;
+      for (const [id, card] of this.cardElements) {
+        const box = card.getBoundingClientRect();
+        const away = Math.abs(box.left + box.width / 2 - middle);
+        if (away < distance) {
+          distance = away;
+          nearest = id;
+        }
+      }
+      if (nearest !== null && nearest !== this.inView) {
+        this.inView = nearest;
+        this.markSwitcher();
+      }
+    });
+  }
+
+  /** The switcher lights the kit in view (or the one being confirmed); Regular wears Free while free. */
+  private markSwitcher(): void {
+    const lit = this.pending?.kit.id ?? this.inView ?? kitsAtPrice()[0]?.id ?? null;
+    for (const [id, button] of this.switchButtons) {
+      const on = id === lit;
+      button.classList.toggle("tabs__tab--active", on);
+      if (on) button.setAttribute("aria-current", "true");
+      else button.removeAttribute("aria-current");
+      // Free: a lit dot on the plate's corner (over it, so the word keeps the
+      // middle), and the name says so to a screen reader.
+      const free = this.freeKit && id === FREE_KIT_ID;
+      let tag = button.querySelector<HTMLElement>(".kit-picker__switch-free");
+      if (free && !tag) {
+        tag = document.createElement("span");
+        tag.className = "kit-picker__switch-free";
+        tag.setAttribute("aria-hidden", "true");
+        button.append(tag);
+      } else if (!free) {
+        tag?.remove();
+      }
+      const name = kitsAtPrice().find((kit) => kit.id === id)?.name ?? "";
+      button.setAttribute("aria-label", free ? `${name}, free` : name);
+    }
   }
 
   private onClosed(): void {
     if (this.closed) return;
     this.closed = true;
+    if (this.scrollFrame && typeof cancelAnimationFrame === "function") cancelAnimationFrame(this.scrollFrame);
     this.unsubscribe();
     this.options.onClose?.();
   }
@@ -243,7 +382,25 @@ export class StarterKitPicker {
 
   private render(): void {
     if (this.closed) return;
-    this.cards.replaceChildren(...kitsAtPrice().map((kit) => this.card(kit)));
+    // Each kit keeps its card element: its insides are redrawn, so a row
+    // being swiped keeps its place and its pictures (neon, p102).
+    const cards = kitsAtPrice().map((kit) => {
+      const fresh = this.card(kit);
+      const kept = this.cardElements.get(kit.id);
+      if (!kept) {
+        this.cardElements.set(kit.id, fresh);
+        return fresh;
+      }
+      kept.className = fresh.className;
+      kept.replaceChildren(...fresh.childNodes);
+      return kept;
+    });
+    const order = [...this.cards.children];
+    if (order.length !== cards.length || cards.some((card, index) => order[index] !== card)) {
+      this.cards.replaceChildren(...cards);
+    }
+    this.popup.element.classList.toggle("kit-picker--confirming", this.pending !== null);
+    this.markSwitcher();
     this.renderConfirm();
   }
 
@@ -256,11 +413,15 @@ export class StarterKitPicker {
     card.dataset["kit"] = String(kit.id);
     if (this.pending?.kit.id === kit.id) card.classList.add("kit-card--chosen");
 
-    const picture = document.createElement("img");
-    picture.className = "kit-card__picture";
-    showKitPicture(picture, kit);
-    picture.alt = `${kit.name}: the outpost it builds`;
-    picture.decoding = "async";
+    let picture = this.pictures.get(kit.id);
+    if (!picture) {
+      picture = document.createElement("img");
+      picture.className = "kit-card__picture";
+      showKitPicture(picture, kit);
+      picture.alt = `${kit.name}: the outpost it builds`;
+      picture.decoding = "async";
+      this.pictures.set(kit.id, picture);
+    }
 
     const name = document.createElement("h3");
     name.className = "kit-card__name";
@@ -324,7 +485,14 @@ export class StarterKitPicker {
     const useShiny = document.createElement("button");
     useShiny.type = "button";
     useShiny.className = "btn btn--primary kit-card__shiny";
-    useShiny.append("Use ", resourceAmount("shiny", formatAmount(kit.shiny)), " Shiny");
+    // The words in their own spans: a phone on its side keeps the coin and the number only (css).
+    const word = (text: string): HTMLElement => {
+      const span = document.createElement("span");
+      span.className = "kit-card__shiny-word";
+      span.textContent = text;
+      return span;
+    };
+    useShiny.append(word("Use "), resourceAmount("shiny", formatAmount(kit.shiny)), word(" Shiny"));
     useShiny.setAttribute("aria-label", `Use ${formatAmount(kit.shiny)} Shiny`);
     useShiny.title = offer.shinyAffordable
       ? "Every building is finished at once."
@@ -371,9 +539,21 @@ export class StarterKitPicker {
 
     const heading = document.createElement("h3");
     heading.className = "kit-picker__confirm-title";
+    heading.tabIndex = -1;
     heading.textContent = free
       ? `${kit.name}, free`
       : `${kit.name}, paid with ${pay === "shiny" ? "Shiny" : "resources"}`;
+
+    // The kit's picture beside the heading, so the confirmation that takes
+    // the cards' place on a phone says which kit at a glance (phone only, css).
+    const thumb = document.createElement("img");
+    thumb.className = "kit-picker__confirm-picture";
+    showKitPicture(thumb, kit);
+    thumb.alt = "";
+    thumb.decoding = "async";
+    const top = document.createElement("div");
+    top.className = "kit-picker__confirm-top";
+    top.append(thumb, heading);
 
     if (kitReplacesBuildings(this.binding.store.yard)) line(KIT_WARNING, "kit-picker__warning");
 
@@ -402,7 +582,11 @@ export class StarterKitPicker {
       }
     } else {
       const cost = document.createElement("span");
-      cost.append("Costs ", costAmounts(kit.resources) ?? "", ".");
+      cost.className = "kit-picker__cost";
+      // The full stop rides the last amount (nowrap), so it never wraps alone.
+      const amounts = costAmounts(kit.resources);
+      amounts?.lastElementChild?.append(".");
+      cost.append("Costs ", amounts ?? "");
       line(cost);
       line(`The ${kit.buildingCount} buildings build up over time, without your worker.`);
       label = "Build the kit";
@@ -422,14 +606,19 @@ export class StarterKitPicker {
     back.textContent = "Back";
     back.disabled = this.sending;
     back.addEventListener("click", () => {
+      const id = this.pending?.kit.id ?? null;
       this.pending = null;
       this.render();
+      if (id === null) return;
+      // Back to the card it came from, in view, with the focus on it.
+      this.showKit(id, false);
+      this.cardElements.get(id)?.querySelector<HTMLButtonElement>("button:not([disabled])")?.focus({ preventScroll: true });
     });
 
     const actions = document.createElement("div");
     actions.className = "kit-picker__actions";
     actions.append(back, go);
-    this.confirm.replaceChildren(heading, ...lines, actions);
+    this.confirm.replaceChildren(top, ...lines, actions);
   }
 
   private async buy(kit: StarterKitSummary, pay: KitPayment, topUp: number | undefined, free = false): Promise<void> {
