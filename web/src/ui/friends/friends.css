@@ -68,7 +68,11 @@
   gap: var(--space-2);
 }
 
-.friends-tabs__count {
+/* The count, and its unseen twin on the other side of the name (owner,
+   4 Dec 2026: a count pushed the word to the left; `data-count` is set with
+   the count, FriendsScreen.setCount), so the name stays at 0 px off centre. */
+.friends-tabs__count,
+.friends-tabs__tab[data-count]::before {
   min-width: 20px;
   padding: 0 6px;
   border-radius: var(--radius-pill);
@@ -83,6 +87,11 @@
 .friends-tabs__count:empty,
 .friends-tabs__count[hidden] {
   display: none;
+}
+
+.friends-tabs__tab[data-count]::before {
+  content: attr(data-count);
+  visibility: hidden;
 }
 
 .friends-body {
@@ -468,10 +477,13 @@
 
 /* ── The Account menu's Friends item and count ────────────────────────── */
 
+/* The count sits on the plate's right end, over it rather than beside the
+   word, so "Friends" stays at 0 px off centre with or without it (owner,
+   4 Dec 2026: the count pushed the word to the left). */
 .account-menu__friends {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
 }
 
 .account-menu__count,
@@ -489,7 +501,11 @@
 }
 
 .account-menu__count {
-  margin-left: auto;
+  position: absolute;
+  top: 50%;
+  right: var(--space-1);
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 
 .account-menu__count[hidden],
