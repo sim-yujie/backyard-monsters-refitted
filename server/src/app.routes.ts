@@ -91,6 +91,7 @@ import { infernoMap } from "./controllers/inferno/infernoMap.js";
 import { infernoNeighbours } from "./controllers/inferno/infernoNeighbours.js";
 import { infernoView } from "./controllers/inferno/infernoView.js";
 import { yardRoute } from "./controllers/yard/yardRoute.js";
+import { hccPeek } from "./controllers/yard/hccPeek.js";
 import { getNeighbours } from "./controllers/maproom/getNeighbours.js";
 import { getMapRoom1 } from "./controllers/maproom/getMapRoom1.js";
 import { presence, stayProtected } from "./controllers/maproom/presence.js";
@@ -370,6 +371,8 @@ for (const { path, controller, limiter } of yardRoutes) {
     router.post(`/api/:apiVersion/bm/yard/${path}`, apiVersion, verifyUserAuth, logRequest, controller);
   }
 }
+// The level 3 HCC's read-only look at a few outposts for its yard switcher (patch 10.1, `services/yard/hccPeek.ts`).
+router.post("/api/:apiVersion/bm/hcc/peek", apiVersion, verifyUserAuth, logRequest, hccPeek);
 
 /**  ────────────────────────────────────────────────
 * 🛠️ Tribe yard editor (LOCAL servers only: `TRIBE_EDITOR=on` with `ENV=local`

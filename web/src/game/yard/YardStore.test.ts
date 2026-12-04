@@ -344,6 +344,21 @@ describe("finishing jobs", () => {
     await flush();
     expect(api.state).not.toHaveBeenCalled();
   });
+
+  it("a copy kept a while (caughtUpAt) still checks what ended after it was caught up (patch 10.1)", async () => {
+    // The level 3 HCC opens an outpost from a look the server caught up at
+    // T0 - 200, with the clock at now: the buff that ran out since is the
+    // server's still to finish.
+    const save = loadWith({ storedata: { XYZ: { e: T0 - 100 } } });
+    const api = stubApi();
+    const time = manualTime();
+    const store = new YardStore({ save, api, clock: time.clock, timers: time.timers, caughtUpAt: T0 - 200 });
+    time.advance(1);
+    store.tick();
+    time.advance(2);
+    await flush();
+    expect(api.state).toHaveBeenCalledOnce();
+  });
 });
 
 describe("the action queue", () => {

@@ -3,8 +3,11 @@ import {
   HatcheryKey,
   hatcheryActions,
   hatcheryApi,
+  HCC_PEEK_MAX,
   hccOutposts,
+  hccPeek,
   type HatcheryActions,
+  type HccPeekYard,
   type HccOutpostRow,
   type HccPresetSendReport,
   type HccPresetStack,
@@ -223,6 +226,37 @@ interface Taking {
 }
 
 /** The waiting stacks of a hatchery, or the HCC's shared queue. */
+/**
+ * How many outposts the level 3 switcher holds at most (patch 10.1): the ones
+ * either side of the shown one and the last few seen, about 10 KB each.
+ */
+const LOOKS_HELD = 16;
+
+/** An outpost's own slices of the yard state, the ones a look sends (`HccPeekYard`). */
+const OWN_SLICES = [
+  "savetime",
+  "currenttime",
+  "workers",
+  "protected",
+  "buildingdata",
+  "buildinghealthdata",
+  "storedata",
+  "monsters",
+  "champion",
+  "mushrooms",
+  "researchdata",
+] as const satisfies readonly (keyof HccPeekYard)[];
+
+/** The outpost's own slices of a save, without the player's pool, for the switcher to hold. */
+const ownSlices = (save: BaseLoadResponse): HccPeekYard => {
+  const own: Record<string, unknown> = {};
+  for (const key of OWN_SLICES) {
+    const value = (save as unknown as Record<string, unknown>)[key];
+    if (value !== undefined) own[key] = value;
+  }
+  return own as unknown as HccPeekYard;
+};
+
 const queueOf = (yard: HatchYard, target: HatchTarget): readonly QueueStack[] =>
   target === "hcc" ? yard.shared : (yard.hatcheries.find((one) => one.id === target)?.queue ?? []);
 
@@ -325,6 +359,19 @@ export class HatchTab implements MonstersTab {
   private remote: { baseid: string; store: YardStore; actions: HatcheryActions; unsubscribe: () => void } | null = null;
   /** An outpost being opened from home: its `baseid`, until its state comes. */
   private opening: string | null = null;
+  /**
+   * Outposts the level 3 switcher holds, so a tap shows one at once (patch
+   * 10.1): what the server's look (`hccPeek`) sent, or the outpost's own
+   * slices as its last answer left them while it was shown. Never the
+   * player's pool, which comes from the main yard when one opens.
+   */
+  private readonly looks = new Map<string, HccPeekYard>();
+  /** Outposts being looked at, each with the look that brings it. */
+  private readonly lookingAt = new Map<string, Promise<void>>();
+  /** The neighbours wanted while a look for others was out; asked for when it lands. */
+  private nearWanted: readonly string[] = [];
+  /** A look failed (an older server, no network): the switcher opens outposts as it did before. */
+  private lookFailed = false;
   /** The level 3 HCC's list of outposts, once asked for; null before. */
   private outpostRows: readonly HccOutpostRow[] | null = null;
   private askingOutposts = false;
@@ -576,6 +623,7 @@ export class HatchTab implements MonstersTab {
       kind: () => this.store.kind,
       remote: () => this.remote?.baseid ?? null,
       goRemote: (baseid) => void this.goRemote(baseid),
+      near: (baseids) => this.near(baseids),
       outposts: () => this.outpostRows,
       refreshOutposts: () => void this.askOutposts(true),
       chosen: () => this.selected,
@@ -606,8 +654,10 @@ export class HatchTab implements MonstersTab {
 
   /**
    * Runs an outpost from home (level 3), or with null comes back to the main
-   * yard. The outpost's state comes from the server first; the tab then shows
-   * its hatcheries and queue, and every request names it with `remote`.
+   * yard. An outpost the switcher holds (`looks`) opens at once; any other is
+   * looked at first, the tab showing what it showed until it comes. Every
+   * request on it then names it with `remote`, and the server catches the
+   * outpost up and writes it on the first of them, as on any yard action.
    */
   private async goRemote(baseid: string | null): Promise<void> {
     if (baseid === null) {
@@ -616,6 +666,41 @@ export class HatchTab implements MonstersTab {
       return;
     }
     if (this.remote?.baseid === baseid || this.opening === baseid) return;
+    const held = this.looks.get(baseid);
+    if (held) {
+      this.openRemote(baseid, held);
+      return;
+    }
+    this.opening = baseid;
+    if (!this.lookFailed) await (this.lookingAt.get(baseid) ?? this.lookAt([baseid]));
+    if (this.opening !== baseid) return;
+    const look = this.looks.get(baseid);
+    if (look) {
+      this.opening = null;
+      this.openRemote(baseid, look);
+      return;
+    }
+    await this.openByState(baseid);
+  }
+
+  /**
+   * Opens an outpost from a look: its own slices over the main yard's save,
+   * which holds the pool, with the clock at the main yard's now. The look's
+   * own `currenttime` is when the server caught it up, so what ended since
+   * is predicted and checked as the store's tick does (`caughtUpAt`).
+   */
+  private openRemote(baseid: string, look: HccPeekYard): void {
+    const home = this.context.binding.store;
+    const save = { ...home.save, ...look, currenttime: home.now(), type: "outpost", baseid } as unknown as BaseLoadResponse;
+    this.adoptRemote(baseid, new YardStore({ save, target: withCell(outpostTarget(baseid), home.save), caughtUpAt: look.currenttime }));
+  }
+
+  /**
+   * Opens an outpost with `yard/state`, as every tap did before patch 10.1:
+   * when the look failed (an older server, the network) or left it out (not
+   * one of the player's own, which this call then refuses).
+   */
+  private async openByState(baseid: string): Promise<void> {
     const home = this.context.binding.store;
     this.opening = baseid;
     let state: Awaited<ReturnType<typeof yardApi.state>> | null = null;
@@ -631,7 +716,12 @@ export class HatchTab implements MonstersTab {
       return;
     }
     const save = { ...home.save, ...state, type: "outpost", baseid } as unknown as BaseLoadResponse;
-    const store = new YardStore({ save, target: withCell(outpostTarget(baseid), home.save) });
+    this.adoptRemote(baseid, new YardStore({ save, target: withCell(outpostTarget(baseid), home.save) }));
+  }
+
+  /** Shows `store`, an outpost run from home, in place of whatever the tab showed. */
+  private adoptRemote(baseid: string, store: YardStore): void {
+    const home = this.context.binding.store;
     const unsubscribe = store.subscribe((change) => {
       // The pool is the main yard's: what a request here spent shows there too.
       if (change.reason === YardChangeReason.ACTION) {
@@ -642,9 +732,14 @@ export class HatchTab implements MonstersTab {
           ...(now.hccpresets ? { hccpresets: now.hccpresets } : {}),
         });
       }
+      // The server's answer is the newest copy of the outpost: held for the next time it is shown.
+      if (change.reason === YardChangeReason.ACTION || change.reason === YardChangeReason.REFRESH) {
+        this.hold(baseid, ownSlices(store.save));
+      }
       this.update(change);
     });
     this.dropRemote();
+    this.opening = null;
     this.remote = { baseid, store, actions: hatcheryActions(store, hatcheryApi, { remote: true }), unsubscribe };
     this.target = "hcc";
     // The outpost's name stands in the strip while it is run from home (neon round 2: a floating note covered the switcher).
@@ -652,9 +747,67 @@ export class HatchTab implements MonstersTab {
     this.render();
   }
 
+  /**
+   * Looks ahead at the outposts next to the one shown (`HccBench`), those
+   * not held or on their way. One look at a time: the ones wanted while it is
+   * out go in the next, once it lands, so a run of fast taps asks for the
+   * outposts it stops by, not every one it passed.
+   */
+  private near(baseids: readonly string[]): void {
+    if (this.lookFailed) return;
+    const wanted = baseids.filter((id) => !this.looks.has(id) && !this.lookingAt.has(id) && this.remote?.baseid !== id);
+    if (this.nearOut) {
+      this.nearWanted = wanted;
+      return;
+    }
+    if (wanted.length === 0) return;
+    this.nearOut = true;
+    void this.lookAt(wanted).then(() => {
+      this.nearOut = false;
+      const next = this.nearWanted;
+      this.nearWanted = [];
+      if (next.length > 0) this.near(next);
+    });
+  }
+
+  /** A look for neighbours is out (`near`). */
+  private nearOut = false;
+
+  /** Asks the server for a look at `baseids` and holds what it sends. */
+  private lookAt(baseids: readonly string[]): Promise<void> {
+    const ids = baseids.slice(0, HCC_PEEK_MAX);
+    const done = (async () => {
+      try {
+        const answer = await hccPeek(ids);
+        for (const [id, yard] of Object.entries(answer.yards)) {
+          // The outpost shown keeps what its own store holds.
+          if (this.remote?.baseid !== id) this.hold(id, yard);
+        }
+      } catch {
+        this.lookFailed = true;
+      } finally {
+        for (const id of ids) this.lookingAt.delete(id);
+      }
+    })();
+    for (const id of ids) this.lookingAt.set(id, done);
+    return done;
+  }
+
+  /** Holds an outpost's look, the newest last; the oldest go past {@link LOOKS_HELD}. */
+  private hold(baseid: string, look: HccPeekYard): void {
+    this.looks.delete(baseid);
+    this.looks.set(baseid, look);
+    for (const id of this.looks.keys()) {
+      if (this.looks.size <= LOOKS_HELD) break;
+      if (id !== this.remote?.baseid) this.looks.delete(id);
+    }
+  }
+
   private dropRemote(): void {
     this.opening = null;
     if (!this.remote) return;
+    // A request still out or waiting: its answer will not be seen, so what is held is not the outpost now.
+    if (!this.remote.store.settled) this.looks.delete(this.remote.baseid);
     this.remote.unsubscribe();
     this.remote.store.destroy();
     this.remote = null;
