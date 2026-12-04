@@ -6,7 +6,7 @@ import { monsterSheetLevel, sheetAtQuality, sheetCopies, sheetForDevice } from "
 import { artUrl } from "../../artUrl";
 import { hasSkin, sheetSkin, skinFile, skinnedSheet, type MonsterSkin } from "./monsterSkins";
 import { KRAMPUS_LAYOUTS, KRAMPUS_SPRITES } from "./krampusSprites";
-import { gorgo3dSheet } from "./gorgo3dTrial";
+import { gorgo3dLayouts, gorgo3dSheet } from "./gorgo3dTrial";
 import { fomor3dLayouts, fomor3dSheet } from "./fomor3dTrial";
 import { korath3dSheet } from "./korath3dTrial";
 import { krallen3dSheet } from "./krallen3dTrial";
@@ -689,12 +689,12 @@ const champion3dLayoutCache = new Map<MonsterSheet, AnimatedSheet>();
 
 /**
  * A 3D champion sheet's own layout, where it differs from the painting's
- * (Fomor's added attack row, Drull's packed levels 4 and 6) and the 3D
+ * (Gorgo level 6's anchor, Fomor's added attack row, Drull's packed levels 4 and 6) and the 3D
  * champions are on (`champ3dSwitch.ts`); the same object each time. Else
  * undefined.
  */
 const champion3dLayout = (sheet: MonsterSheet): AnimatedSheet | undefined => {
-  const layouts = fomor3dLayouts(sheet.file) ?? drull3dLayouts(sheet.file);
+  const layouts = gorgo3dLayouts(sheet.file) ?? fomor3dLayouts(sheet.file) ?? drull3dLayouts(sheet.file);
   if (!layouts) return undefined;
   let laid = champion3dLayoutCache.get(sheet);
   if (!laid) champion3dLayoutCache.set(sheet, (laid = applyLayout(sheet, layouts)));

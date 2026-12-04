@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { MONSTER_SPRITES, type MonsterSheet } from "./monsterSpriteData";
 import { applyLayout, REPAINTED_SHEETS } from "./monsterSprites";
 import { SHEET_VERSIONS } from "./sheetVersions";
+import { GORGO_3D_SHEETS } from "./gorgo3dTrial";
 import { sheetCopies } from "@/game/quality";
 
 /**
@@ -272,10 +273,12 @@ describe("MONSTER_SPRITES", () => {
     }
   });
 
-  it("asks for every painting and copy with its current version (sheetVersions.ts)", () => {
+  it("asks for paintings, 3D Gorgo and their copies with the current version (sheetVersions.ts)", () => {
     const want: Record<string, string> = {};
-    for (const { file, half, one } of paintings) {
-      for (const path of [file, half, one]) want[path] = statSync(`${ASSETS}${path}`).size.toString(36);
+    for (const file of [...Object.values(REPAINTED_SHEETS), ...Object.values(GORGO_3D_SHEETS)]) {
+      const copies = sheetCopies(file);
+      if (!copies) continue;
+      for (const path of [file, copies.medium, copies.low]) want[path] = statSync(`${ASSETS}${path}`).size.toString(36);
     }
     expect(SHEET_VERSIONS, "out of date: run python web/tools/sheet_copies.py").toEqual(want);
   });
