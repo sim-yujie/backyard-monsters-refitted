@@ -1236,7 +1236,7 @@ button.xfer-chip:disabled {
 }
 
 /* Classic: − + Max greyed at the most still read on the cream. */
-:root[data-skin="flash"] .xfer-step {
+:root[data-skin="flash"] .xfer-step:not(.xfer-step--ok) {
   border-color: #8a5a2a;
 }
 
@@ -1283,6 +1283,11 @@ button.xfer-chip:disabled {
 }
 
 /* A phone's keyboard is up under the tray: the title steps aside so more map shows. */
+.panel.xfer-tray.is-keyboard > .panel__titlebar {
+  min-height: 0;
+  padding: 0;
+}
+
 .panel.xfer-tray.is-keyboard > .panel__titlebar > .panel__title {
   clip-path: inset(50%);
   width: 1px;
