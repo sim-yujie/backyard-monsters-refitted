@@ -2,6 +2,7 @@
 title: Events and the event prize
 description: "Four events coming in the weeks ahead. Clear one and pick a Spurtz Cannon or a champion crystal."
 order: 12
+icon: /images/guides/events-card.webp
 updated: 2026-12-04
 ---
 
@@ -19,6 +20,8 @@ Four events come in the weeks ahead, **one at a time**. Once an event is schedul
 ## Start each wave yourself
 
 Open **Events** and tap **Start wave N** on the event's card. Waves come only when you start them, so you can repair and rebuild in between.
+
+<img class="narrow" src="/images/guides/events-wmi.webp" alt="The Wild Monster Invasion card on the Events page: 30 waves plus 2 bonus, call each when ready, beat wave 30 for a Spurtz Cannon, a better cannon or a crystal" width="547" height="263" loading="lazy">
 
 - **A wave fight costs only repairs.** Fired traps stay armed, bunkers keep their defenders, your champion keeps its health and no housed monster is lost.
 - Each wave pays **Glimmers**.
@@ -57,6 +60,8 @@ Each clear gives **one pick**:
 ## The Spurtz Cannons
 
 Spurtz Cannons have **no levels**. Each tier has one strength:
+
+![A Gold Spurtz Cannon on a main yard, with its info card: 63,000 health and range 500](/images/guides/events-gold-cannon.webp)
 
 | Cannon | Health | Range | Shots a burst |
 | --- | --- | --- | --- |

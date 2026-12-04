@@ -2,6 +2,7 @@
 title: Threat raids
 description: Wild monster raids grow stronger the better you defend. What each Threat level brings.
 order: 14
+icon: /images/guides/threat-card.webp
 updated: 2026-12-04
 ---
 
@@ -15,6 +16,8 @@ Wild monster raids have a **Threat** level, from **0** to **20**. The better you
 - New yards start at Threat 0. Yards from before beta 10 start from their recent 90%+ defences, at most **6**.
 
 The raid alert shows a **Threat N** badge and the sides the raid comes from. Tap the badge for a reminder of the rule.
+
+<img class="narrow" src="/images/guides/threat-alert.webp" alt="A Wild Monster Alert at Threat 12: 289 monsters from 4 sides, led by a level 2 wild Fomor" width="720" height="710" loading="lazy">
 
 ## What each Threat brings
 
