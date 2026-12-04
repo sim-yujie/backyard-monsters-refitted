@@ -50,6 +50,13 @@ export const INFERNO_FREQUENCY_QUESTION = "How often should raids come back?";
  * are sized by the Inferno level alone (owner, 4 Dec 2026), so "Bigger
  * raids" would be wrong here.
  */
+/**
+ * "Bring more monsters next time." would promise a bigger army too: on the
+ * Inferno the first answer only asks for them sooner (neon r2; the owner may
+ * reword it on the desk).
+ */
+export const INFERNO_MORE_LABEL = "“Come back sooner.”";
+
 export const INFERNO_FREQUENCY_HINTS: Readonly<Record<"more" | "same" | "less", string>> = {
   more: "Every 2 days",
   same: "Every 3 days",

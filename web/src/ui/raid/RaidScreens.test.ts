@@ -424,5 +424,7 @@ describe("Moloch's raid on the Inferno yard (beta 11)", () => {
     expect(popup.element.textContent).toContain("How often should raids come back?");
     expect(popup.element.textContent).toContain("Every 2 days");
     expect(popup.element.textContent).not.toContain("Bigger raids");
+    expect(popup.element.textContent).toContain("Come back sooner.");
+    expect(popup.element.textContent).not.toContain("Bring more monsters");
   });
 });

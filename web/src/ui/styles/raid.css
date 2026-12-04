@@ -332,6 +332,8 @@ button.raid-alert__threat {
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  /* Its own width, up to the cap: shrink-to-fit beside `left: 50%` gave it half the screen (neon, beta 11 r2). */
+  width: max-content;
   max-width: min(92vw, 30rem);
   padding: var(--space-2) var(--space-3);
   border: 2px solid var(--colour-warning-line);
@@ -369,6 +371,38 @@ button.raid-alert__threat {
   display: none;
 }
 
+/*
+ * A portrait phone (neon, beta 11 r2): the bar runs the screen's width below
+ * the corner buttons ("?", the reset clock and World chat), so its words stay
+ * on two or three lines and nothing of the yard's corner is covered.
+ */
+@media (max-width: 620px) and (orientation: portrait) {
+  .raid-bar {
+    top: calc(var(--hud-height) + var(--space-2) + var(--reset-help-size, 40px) + var(--space-2) + 36px);
+    right: var(--space-3);
+    left: var(--space-3);
+    justify-content: space-between;
+    gap: var(--space-2);
+    width: auto;
+    max-width: none;
+    padding: var(--space-1) var(--space-2);
+    transform: none;
+  }
+
+  .raid-bar__title {
+    font-size: var(--text-sm);
+  }
+
+  .raid-bar__line {
+    font-size: var(--text-xs);
+  }
+
+  .raid-bar__ready {
+    padding-inline: var(--space-2);
+    font-size: var(--text-sm);
+  }
+}
+
 /* ── After the fight ───────────────────────────────────────────────────── */
 
 .raid-result--good {
@@ -404,6 +438,18 @@ button.raid-alert__threat {
   border-radius: var(--radius-md);
   background: var(--colour-surface-sunken);
   font-variant-numeric: tabular-nums;
+}
+
+/* The amounts wrap as a row with gaps, so a second line starts flush with the first (neon, beta 11 r2). */
+.raid-result__stolen .res-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.raid-result__stolen .res-list > .res-amount + .res-amount {
+  margin-left: 0;
 }
 
 .raid-result__label {

@@ -67,6 +67,6 @@ export const runRaidAftermath = async (options: RaidAftermathOptions, result: Ra
   try {
     await api.frequency(preference);
   } catch {
-    view.notice("Your choice could not be saved. The wild monsters will come as before.");
+    view.notice("Your choice could not be saved. Raids will come as before.");
   }
 };

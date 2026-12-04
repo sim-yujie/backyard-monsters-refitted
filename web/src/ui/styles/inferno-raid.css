@@ -22,10 +22,11 @@
 [data-skin="flash"] .raid-result--inferno,
 [data-skin="flash"] .raid-frequency--inferno {
   --inferno-ember-text: #9e1c0e;
-  --inferno-well-top: #f6dfd0;
-  --inferno-well-bottom: #ebd0be;
-  --inferno-well-edge: rgb(176 52 24 / 45%);
-  --inferno-pill-bg: #f4d9c6;
+  /* Toasted ochre on cream, not blush (neon r2). */
+  --inferno-well-top: #f5dfc4;
+  --inferno-well-bottom: #e8c6a0;
+  --inferno-well-edge: rgb(184 74 20 / 50%);
+  --inferno-pill-bg: #f1d2ae;
 }
 
 /* ── The alert's glow: crimson and magma, a slower, heavier throb than the siren ── */
@@ -67,7 +68,11 @@
 .raid-alert--inferno .raid-alert__splash,
 .raid-result--inferno .raid-result__splash,
 .raid-frequency--inferno .raid-result__splash {
-  filter: drop-shadow(0 2px 0 var(--colour-art-shadow)) drop-shadow(0 0 10px rgb(255 96 24 / 48%));
+  /* A tight inner rim and a wider glow, so his dark wings and horns lift off the steel (neon r2). */
+  filter:
+    drop-shadow(0 2px 0 var(--colour-art-shadow))
+    drop-shadow(0 0 4px rgb(255 120 36 / 65%))
+    drop-shadow(0 0 12px rgb(255 72 16 / 45%));
 }
 
 [data-skin="flash"] .raid-alert--inferno .raid-alert__splash,
@@ -80,6 +85,24 @@
 .raid-alert--inferno .raid-alert__monster:not(.raid-alert__champion) {
   border-color: var(--inferno-well-edge);
   background: linear-gradient(180deg, var(--inferno-well-top), var(--inferno-well-bottom));
+}
+
+/* The monsters' pictures framed as inset cards, as Korath's is (neon r2). */
+.raid-alert--inferno .raid-alert__monster:not(.raid-alert__champion) .raid-alert__portrait {
+  border: 1px solid rgb(255 140 66 / 45%);
+  box-shadow: 0 2px 5px rgb(0 0 0 / 55%);
+  filter: brightness(0.94) contrast(1.04);
+}
+
+[data-skin="flash"] .raid-alert--inferno .raid-alert__monster:not(.raid-alert__champion) .raid-alert__portrait {
+  border: 1px solid rgb(184 74 20 / 35%);
+  box-shadow: none;
+  filter: none;
+}
+
+/* An even two-line break, never "coming!" alone (neon r2). */
+.raid-alert--inferno .raid-alert__lead {
+  text-wrap: balance;
 }
 
 [data-skin="flash"] .raid-alert--inferno .raid-alert__monster:not(.raid-alert__champion) .raid-alert__name {
@@ -105,28 +128,70 @@
   white-space: nowrap;
 }
 
-/* Classic's ribbon caps leave too little room for "INFERNO MONSTER ALERT" on a phone (neon r1). */
-@media (max-width: 480px) {
-  :root[data-skin="flash"] .raid-alert--inferno .panel__title {
-    --skin-title-cap: 44px;
-    font-size: 18px;
-  }
-}
-
 /* ── The top bar, the lock and the result ───────────────────────────────── */
 
 .raid-bar.raid-bar--inferno {
   border-color: rgb(255 118 56 / 65%);
 }
 
+/* The skin's frame hides a border colour: an ember glow round it instead (neon r2). */
+:root[data-skin] .raid-bar.raid-bar--inferno {
+  filter:
+    drop-shadow(0 0 6px rgb(255 104 28 / 65%))
+    drop-shadow(0 4px 6px rgb(0 0 0 / 50%));
+}
+
 .raid-bar--inferno .raid-bar__title {
-  color: #ffac52;
+  color: #ff9c3d;
+  text-shadow:
+    0 0 8px rgb(255 88 20 / 45%),
+    0 1px 2px rgb(0 0 0 / 75%);
 }
 
 .raid-lock--inferno .yard-attack-lock__title {
   color: #ffac52;
 }
 
+:root[data-skin] .raid-lock--inferno .yard-attack-lock__banner {
+  filter:
+    drop-shadow(0 0 8px rgb(255 104 28 / 55%))
+    drop-shadow(0 4px 6px rgb(0 0 0 / 50%));
+}
+
 .raid-result--inferno.raid-result--poor {
   border-color: rgb(255 126 46);
+}
+
+:root[data-skin] .raid-result--inferno.raid-result--poor {
+  filter:
+    drop-shadow(0 0 12px rgb(255 96 24 / 45%))
+    drop-shadow(0 10px 14px rgb(0 0 0 / 45%));
+}
+
+/* "Moloch took" on the charred well (toasted on cream). */
+.raid-result--inferno .raid-result__stolen {
+  border-color: var(--inferno-well-edge);
+  background: var(--inferno-pill-bg);
+}
+
+/* Coal is dark: a faint rim so it does not sink into the charred well on Modern. */
+:root[data-skin="scrap"] .raid-result--inferno .raid-result__stolen .res-icon {
+  filter: drop-shadow(0 0 2px rgb(255 255 255 / 22%));
+}
+
+/* The three answers as charred cards, their hints on one line (neon r2). */
+.raid-frequency--inferno .raid-frequency__choice {
+  grid-template-rows: 1fr auto;
+  align-items: center;
+  border: 1.5px solid var(--inferno-well-edge);
+  background: linear-gradient(180deg, var(--inferno-well-top), var(--inferno-well-bottom));
+  box-shadow: 0 2px 0 var(--colour-art-shadow);
+}
+
+[data-skin="flash"] .raid-frequency--inferno .raid-frequency__label {
+  color: #4a140c;
+}
+
+[data-skin="flash"] .raid-frequency--inferno .raid-frequency__hint {
+  color: #6b3120;
 }
