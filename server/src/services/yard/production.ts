@@ -148,6 +148,14 @@ export interface ProductionResult {
 /** The legacy id the original rewrote on sight (`BUILDING13.as:225-227`). */
 const LEGACY_IDS: Readonly<Record<string, string>> = { C100: "C12" };
 
+/** Every name a stored `monsters` blob may give monster `id` by: its own, and any legacy one read as it. */
+export const storedNamesOf = (id: string): string[] => [
+  id,
+  ...Object.entries(LEGACY_IDS)
+    .filter(([, to]) => to === id)
+    .map(([from]) => from),
+];
+
 /** A step cap far above anything a yard can reach, so a bad input cannot hang the walk. */
 const MAX_STEPS = 100_000;
 

@@ -51,12 +51,10 @@ import { planFlingOnBuilding } from "./planCheck.js";
 import { surfaceAcademy } from "../../inferno/surfaceLevels.js";
 import { isInfernoMonster } from "../../../game-data/monsterCatalogue.js";
 import { repeatFeeFor } from "./repeatFee.js";
-import { movesKey, planMoves, type MovePlan, type YardMove } from "./movePlan.js";
+import { movesKey, type MovePlan, type YardMove } from "./movePlan.js";
 import {
-  labelsOf,
   makeRepeatMoves,
-  repeatYardsFor,
-  sizeOfFor,
+  repeatPlanFor,
   undoRepeatMoves,
   type YardLabel,
 } from "./repeatMoves.js";
@@ -187,20 +185,20 @@ interface Assessment {
 const assess = async (user: User, camp: Camp, stored: StoredPlan, now: number, fee: number): Promise<Assessment> => {
   const userSave = user.save!;
   const reaching = await ownYardsInReach(user, camp.cell);
-  const yards = await repeatYardsFor(user, reaching, now);
   const needs = planNeeds(stored.plan);
-  const housed = Object.fromEntries(yards.filter((yard) => yard.reaches).map((yard) => [yard.baseid, { ...yard.housed }]));
+  // Read only what the verdict needs (patch 10.1): the yards in range, the others only when monsters must move in.
+  const { move, labels } = await repeatPlanFor(user, needs.monsters, reaching, now);
+  // Monsters are the planner's to count; the shortfall here is champions, bombs and the fee.
   const others = planShortfall(needs, {
-    housed,
+    housed: {},
     champions: userSave.champion as OwnedChampion[] | null,
     catapultLevel: catapultLevelOf(userSave),
     resources: userSave.resources as Record<string, number> | null,
     fee,
   }).filter((item) => item.kind !== "monster");
-  const move = planMoves(needs.monsters, yards, sizeOfFor(userSave));
   const monsters: PlanShortfall[] =
     move.kind === "short" ? move.short.map((item) => ({ kind: "monster", id: item.id, need: item.need, have: item.have })) : [];
-  return { missing: [...monsters, ...others], move, reaching, yards: labelsOf(yards, move) };
+  return { missing: [...monsters, ...others], move, reaching, yards: labels };
 };
 
 /** No room in range for the monsters that would have to move in. */
