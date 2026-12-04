@@ -367,6 +367,18 @@ export interface AutoAttackResult {
  */
 export const PLAN_CHECK_DEADLINE_MS = 10_000;
 
+/** What the window showed of the plan a Repeat runs on (patch 10.1); each part optional for an older page. */
+export interface ShownPlan {
+  /** The plan's `recordedAt`, unix seconds. */
+  readonly recordedAt?: number;
+  /** The fee the window showed. */
+  readonly fee?: number;
+}
+
+/** Whether the plan or the fee is not the one the window showed; what it left out is not compared. */
+export const planChangedSince = (shown: ShownPlan, stored: StoredPlan, fee: number): boolean =>
+  (shown.recordedAt !== undefined && shown.recordedAt !== stored.recordedAt) || (shown.fee !== undefined && shown.fee !== fee);
+
 /** A 32-bit seed for the new battle; a plan's is never reused. */
 const mintSeed = (): number => crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
 
@@ -387,6 +399,10 @@ const mintSeed = (): number => crypto.getRandomValues(new Uint32Array(1))[0] ?? 
  * @param acceptedMoves - The `movesKey` of the moves the player agreed to, if any.
  * @param signal - Aborted when the player has gone (the request closed): a
  *   place in the battle line is given up.
+ * @param shown - The plan the window showed (patch 10.1): when it was
+ *   recorded and its fee. Either one that is not the server's refuses
+ *   `planChanged` before anything is spent; one left out is not checked (an
+ *   older page).
  * @throws {ClientSafeError} `autoAttackRefusedErr` for every refusal, before
  *   anything is written (`movesChanged` when the moves needed are not the
  *   ones agreed to); `baseUnderAttackErr` when someone else is attacking
@@ -397,7 +413,8 @@ export const runAutoAttack = async (
   user: User,
   baseid: string,
   acceptedMoves?: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  shown: ShownPlan = {}
 ): Promise<AutoAttackResult> => {
   const userid = user.userid;
   const locked = await redis.set(autoAttackLockKey(userid), "1", "EX", String(AUTO_ATTACK_LOCK_SECONDS), "NX");
@@ -422,6 +439,8 @@ export const runAutoAttack = async (
     const stored = await findAttackPlan(userid, camp.key);
     if (!stored) throw autoAttackRefusedErr("noPlan");
     const fee = feeOf(camp);
+    // The window showed another plan, or another fee: the player looks again (patch 10.1).
+    if (planChangedSince(shown, stored, fee)) throw autoAttackRefusedErr("planChanged");
 
     // The range rule a hand-played attack meets (`validateRange`), refused in
     // words the confirm sheet shows rather than the hand path's bare error.

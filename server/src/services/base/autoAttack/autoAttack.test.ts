@@ -444,6 +444,15 @@ describe("runAutoAttack lands the plan", () => {
     });
   }, REPLAY_TIMEOUT_MS);
 
+  test("runs when the window showed this plan and fee, and when an older page sends neither (patch 10.1)", async () => {
+    const recordedAt = Math.floor(planRow!.recorded_at.getTime() / 1000);
+    const shown = await runAutoAttack(user() as never, CAMP, undefined, undefined, { recordedAt, fee: 2_000_000 });
+    expect(shown.fee).toBe(2_000_000);
+    reset();
+    const older = await runAutoAttack(user() as never, CAMP);
+    expect(older.fee).toBe(2_000_000);
+  });
+
   test("keeps the battle for Watch: the plan under a fresh seed, retreat included, to where the battle ended", async () => {
     await runAutoAttack(user() as never, CAMP);
     const replay = (await lastAutoAttackReplay(ATTACKER))!;
@@ -602,6 +611,20 @@ describe("runAutoAttack refuses, writing nothing", () => {
     reset();
     camp.level = 36;
     expect((await refusal(runAutoAttack(user() as never, CAMP))).reason).toBe("noPlan");
+    nothingWritten();
+  });
+
+  test("a plan or fee other than the window showed (patch 10.1): planChanged, nothing spent", async () => {
+    const recordedAt = Math.floor(planRow!.recorded_at.getTime() / 1000);
+    const changed = await refusal(runAutoAttack(user() as never, CAMP, undefined, undefined, { recordedAt: recordedAt - 60, fee: 2_000_000 }));
+    expect(changed.reason).toBe("planChanged");
+    expect(changed.message).toBe("Your plan changed — check it again.");
+    expect((await refusal(runAutoAttack(user() as never, CAMP, undefined, undefined, { recordedAt, fee: 1_500_000 }))).reason).toBe(
+      "planChanged",
+    );
+    expect(userSave.monsters.housed).toEqual({ C1: 200 });
+    expect(userSave.resources.r3).toBe(5_000_000);
+    expect(store.has(autoAttackLockKey(ATTACKER))).toBe(false);
     nothingWritten();
   });
 
