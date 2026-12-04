@@ -173,13 +173,12 @@ describe("research in the Infernal Lab", () => {
 
 /**
  * p102-lab (owner report 4 Dec 2026, beta 10.1): an Infernal Lab research
- * whose time has run out stays on the Lab, and the monster keeps its old rank,
- * until the player presses Finish now. `catchUpInferno` (`catchUp.ts`) never
- * calls `catchUpResearch`, which the main yard's `catchUpYard` does. Marked
- * `.failing` until the fix is picked (diagnose first, owner rule).
+ * whose time had run out stayed on the Lab, and the monster kept its old rank,
+ * until the player pressed Finish now, because `catchUpInferno` never called
+ * `catchUpResearch`. Fixed in patch 10.2 (owner's fix A).
  */
 describe("the Inferno yard's catch-up and the Infernal Lab (p102-lab)", () => {
-  test.failing("a research whose time has passed is finished on load, as on the surface", async () => {
+  test("a research whose time has passed is finished on load, as on the surface", async () => {
     const { catchUpYard } = await import("./catchUp.js");
     const save = infernoOf();
     save.buildingdata![String(LAB)] = { id: LAB, t: 116, x: 0, y: 0, l: 3, upg: "IC1", upt: NOW - 60, upl: 1, upd: 86_400 };
