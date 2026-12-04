@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ArmyYard, MovePair } from "@/game/maproom/transferPlan";
-import { afterGoFrom, TransferMode, typedDigits, type AfterGo, type TransferModeOptions } from "./TransferMode";
+import { TransferMode, typedDigits, type TransferModeOptions } from "./TransferMode";
 
 /**
  * Move mode on the world map (beta 9 #7, the owner's "B1 steel plates", made
@@ -558,14 +558,16 @@ describe("typing a count", () => {
   });
 });
 
-/** Patch 10.1 #3 (owner: "a toggle rather than a single action"): move mode can stay on after Go. */
+/**
+ * Patch 10.1 #3 (owner: "a toggle rather than a single action"; option B, 4 Dec):
+ * move mode stays on after Go, the target clears and every count goes back to 0.
+ */
 describe("after Go", () => {
   /** A server that really moves: the source gives, the target gets. */
-  const real = (after: AfterGo) => {
+  const real = () => {
     const roster = new Map(yards().map((yard) => [yard.baseid, { ...yard, housed: { ...yard.housed } }]));
     const sent: MovePair[][] = [];
     const made = make({
-      after,
       load: async () => [...roster.values()].map((yard) => ({ ...yard, housed: { ...yard.housed } })),
       send: vi.fn(async (pairs: readonly MovePair[]) => {
         sent.push([...pairs]);
@@ -597,63 +599,34 @@ describe("after Go", () => {
 
   afterEach(() => vi.useRealTimers());
 
-  it("end (today's): the result shows, then move mode ends", async () => {
+  it("stays on: the target clears, the counts go back to 0 and Go reads Tap a yard, long after the result", async () => {
     vi.useFakeTimers();
-    const { layer, options } = real("end");
+    const { layer, sent, options } = real();
     await mode!.start("main", "out");
     mode!.tapCell(11, 10);
     typeCount(layer, 0, 5);
     click(layer, ".xfer-go");
     await flush();
-    expect(go(layer).textContent).toBe("Moved 5");
-    // Locked while the result shows.
-    expect(layer.querySelector<HTMLButtonElement>("button.xfer-chip")!.disabled).toBe(true);
-    vi.advanceTimersByTime(3000);
-    expect(options.onEnd).toHaveBeenCalledTimes(1);
-    expect(layer.querySelector(".xfer-tray")).toBeNull();
-  });
-
-  it("same (a): stays on with the same target, counts back to 0; three moves in a row", async () => {
-    vi.useFakeTimers();
-    const { layer, sent, options } = real("same");
-    await mode!.start("main", "out");
-    mode!.tapCell(11, 10);
-    for (const n of [5, 6, 7]) {
-      typeCount(layer, 0, n);
-      click(layer, ".xfer-go");
-      await flush();
-      expect(target(layer)).toBe("a");
-      expect(counts(layer)[0]).toBe(`0/${60 - (n === 5 ? 5 : n === 6 ? 11 : 18)}`);
-      // Go says the next step at once (the toast says what moved), and nothing waits: the next pick works.
-      expect(go(layer).textContent).toBe("Pick monsters");
-      expect(layer.querySelector<HTMLElement>(".xfer-toast")!.hidden).toBe(false);
-      expect(layer.querySelector<HTMLButtonElement>("button.xfer-chip")!.disabled).toBe(false);
-    }
-    expect(sent.map((pairs) => pairs[0])).toEqual([
-      { from: "main", to: "a", moved: { C1: 5 } },
-      { from: "main", to: "a", moved: { C1: 6 } },
-      { from: "main", to: "a", moved: { C1: 7 } },
-    ]);
+    expect(sent.map((pairs) => pairs[0])).toEqual([{ from: "main", to: "a", moved: { C1: 5 } }]);
+    expect(target(layer)).toBeNull();
+    expect(counts(layer)[0]).toBe("0/55");
+    expect(go(layer).textContent).toBe("Tap a yard");
+    // The toast says what moved, and nothing waits: the next pick works at once.
+    expect(layer.querySelector<HTMLElement>(".xfer-toast")!.hidden).toBe(false);
+    expect(layer.querySelector<HTMLButtonElement>("button.xfer-chip")!.disabled).toBe(false);
     vi.advanceTimersByTime(10_000);
     expect(options.onEnd).not.toHaveBeenCalled();
     expect(layer.querySelector(".xfer-tray")).not.toBeNull();
+    expect(go(layer).textContent).toBe("Tap a yard");
+    // The next move has begun: the last one's toast steps aside.
+    mode!.tapCell(12, 10);
+    expect(layer.querySelector<HTMLElement>(".xfer-toast")!.hidden).toBe(true);
+    expect(target(layer)).toBe("b");
     expect(go(layer).textContent).toBe("Pick monsters");
   });
 
-  it("same (a): a target that filled up drops out", async () => {
-    const { layer } = real("same");
-    await mode!.start("main", "out");
-    // far has 355 free: 50 Pokeys (350) leaves 5, less than one Pokey.
-    mode!.tapCell(40, 40);
-    typeCount(layer, 0, 50);
-    click(layer, ".xfer-go");
-    await flush();
-    expect(target(layer)).toBeNull();
-    expect(go(layer).textContent).toBe("Tap a yard");
-  });
-
-  it("next (b): stays on, the target is cleared and the counts are 0: tap the next yard", async () => {
-    const { layer, sent, options } = real("next");
+  it("three moves in a row to three yards, each one tapped fresh", async () => {
+    const { layer, sent, options } = real();
     await mode!.start("main", "out");
     for (const [col, n] of [[11, 4], [12, 3], [40, 2]] as const) {
       mode!.tapCell(col, col === 40 ? 40 : 10);
@@ -673,37 +646,8 @@ describe("after Go", () => {
     expect(options.onEnd).not.toHaveBeenCalled();
   });
 
-  it("repeat (c): the target is cleared but the counts stay, so the next yard gets the same", async () => {
-    const { layer, sent } = real("repeat");
-    await mode!.start("main", "out");
-    mode!.tapCell(11, 10);
-    typeCount(layer, 1, 4);
-    click(layer, ".xfer-go");
-    await flush();
-    expect(target(layer)).toBeNull();
-    expect(counts(layer)[1]).toBe("4/6");
-    expect(go(layer).textContent).toBe("Tap a yard");
-    expect(layer.querySelector<HTMLElement>(".xfer-toast")!.hidden).toBe(false);
-    mode!.tapCell(12, 10);
-    // The next move has begun: the last one's toast steps aside.
-    expect(layer.querySelector<HTMLElement>(".xfer-toast")!.hidden).toBe(true);
-    expect(go(layer).textContent).toBe("Move 4" + "12, 10");
-    click(layer, ".xfer-go");
-    await flush();
-    // Only 2 Octo-oozes left: the third time the count is cut to them.
-    expect(counts(layer)[1]).toBe("2/2");
-    mode!.tapCell(11, 10);
-    click(layer, ".xfer-go");
-    await flush();
-    expect(sent.map((pairs) => [pairs[0]!.to, pairs[0]!.moved])).toEqual([
-      ["a", { C2: 4 }],
-      ["b", { C2: 4 }],
-      ["a", { C2: 2 }],
-    ]);
-  });
-
-  it("Bring to keeps its ticked yards; next resets the counts", async () => {
-    const { layer, sent } = real("next");
+  it("Bring to keeps its ticked yards and resets the counts", async () => {
+    const { layer, sent } = real();
     await mode!.start("a", "in");
     const ticked = () => [...layer.querySelectorAll<HTMLElement>(".xfer-plate.is-on")].map((plate) => plate.dataset["baseid"]).sort();
     const before = ticked();
@@ -716,15 +660,7 @@ describe("after Go", () => {
   });
 });
 
-describe("afterGoFrom and typedDigits", () => {
-  it("reads ?xferMode=a|b|c and nothing else", () => {
-    expect(afterGoFrom("?xferMode=a")).toBe("same");
-    expect(afterGoFrom("?skin=auto&xferMode=b")).toBe("next");
-    expect(afterGoFrom("?xferMode=c")).toBe("repeat");
-    expect(afterGoFrom("?xferMode=z")).toBeNull();
-    expect(afterGoFrom("")).toBeNull();
-  });
-
+describe("typedDigits", () => {
   it("keeps digits only, without leading zeros, at most 7", () => {
     expect(typedDigits("1,818")).toBe("1818");
     expect(typedDigits("00")).toBe("0");

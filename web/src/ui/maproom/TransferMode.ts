@@ -56,9 +56,11 @@ import "@/ui/styles/transfer.css";
  * what fits in the target's free room, and "All" fills every type in roster
  * order until the room is full. The plates preview what each yard will get.
  * Hover (touch: press and hold) a plate to see the yard's whole army. Go sends
- * one move to the server (free and instant, every pair checked there), shows
- * what happened, and the plates go; or, with `after` (patch 10.1, `AfterGo`),
- * move mode stays on for the next move until the tray is closed.
+ * one move to the server (free and instant, every pair checked there) and a
+ * toast and the plates show what moved. Move mode then stays on for the next
+ * move (patch 10.1, the owner's option B, 4 Dec): the source stays, every
+ * count goes back to 0 and, moving out, the target clears so Go reads "Tap a
+ * yard"; bringing keeps its ticked yards. The close button or Escape ends it.
  *
  * The scene owns the map: it says where each yard is on screen (`place`),
  * passes taps and hovers on the map's hexes in (`tapCell`, `hoverCell`), and
@@ -95,7 +97,6 @@ export const MOVE_TEXT = {
   fromMany: (n: number) => `from ${n} yards`,
   fromOne: (name: string) => `from ${name}`,
   home: "home",
-  moved: (n: number) => `Moved ${formatAmount(n)}`,
   close: "Close move",
 } as const;
 
@@ -123,29 +124,9 @@ export interface TransferModeOptions {
   readonly onMoved: (baseids: readonly string[]) => void;
   /** Outlines the yard the move started from and the yards ticked, on the map itself. */
   readonly mark: (marks: readonly { col: number; row: number; kind: "anchor" | "on" }[] | null) => void;
-  /** Move mode ended (Go, the close button, Escape). */
+  /** Move mode ended (the close button, Escape). */
   readonly onEnd: () => void;
-  /** What happens after Go (patch 10.1, owner: "a toggle rather than a single action"). Default `end`. */
-  readonly after?: AfterGo;
 }
-
-/**
- * After a move went through (patch 10.1 #3, three behaviours for the owner to
- * pick from; `?xferMode=a|b|c` in a dev build):
- * - `end`: today's: the result shows, then move mode ends.
- * - `same` (a): move mode stays on; the source and the target stay, every count back to 0.
- * - `next` (b): stays on; the source stays, the target is cleared ("Tap a yard"), counts back to 0.
- * - `repeat` (c): stays on; the source stays, the target is cleared, the counts stay
- *   (cut to what is left), so a tap on the next yard and Go sends the same again.
- * Bringing (`in`) keeps its ticked yards in every one; only the counts differ.
- */
-export type AfterGo = "end" | "same" | "next" | "repeat";
-
-/** The dev switch `?xferMode=a|b|c` (patch 10.1 #3): a, b or c, or null when absent. */
-export const afterGoFrom = (search: string): AfterGo | null => {
-  const asked = new URLSearchParams(search).get("xferMode");
-  return asked === "a" ? "same" : asked === "b" ? "next" : asked === "c" ? "repeat" : null;
-};
 
 /** Digits only, no leading zeros, at most 7 of them: what the count field keeps of what was typed or pasted. */
 export const typedDigits = (text: string): string => text.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 7);
@@ -155,7 +136,7 @@ const FULL_PLATE_HEX = 84;
 const SLIM_PLATE_HEX = 44;
 /** A full plate's width (transfer.css): it shrinks a little where hexes are drawn narrower than it. */
 const PLATE_WIDTH = 98;
-/** How long the result stays on the plates before move mode ends. */
+/** How long a move's result stays on the plates (or until the next tap). */
 const RESULT_MS = 2_600;
 /** Press and hold on a touch screen to see a yard's army. */
 const HOLD_MS = 420;
@@ -510,8 +491,8 @@ export class TransferMode {
     const state = this.state;
     const anchor = this.anchor;
     if (!state || !anchor) return;
-    // Staying on after Go: the last move's result shows until the next change.
-    if (this.result && this.stays) {
+    // After Go: the last move's result shows until the next change.
+    if (this.result) {
       this.clearResult();
       // The next move has begun: the last one's toast steps out of the way (not a refusal).
       if (!this.toast.classList.contains("is-bad")) this.toast.hidden = true;
@@ -536,7 +517,7 @@ export class TransferMode {
     const state = this.state;
     const anchor = this.anchor;
     const yard = this.byId.get(baseid);
-    if (!state || !anchor || !yard || this.busy || this.locked) return;
+    if (!state || !anchor || !yard || this.busy) return;
     this.stepping = null;
     if (!state.ticks.includes(baseid) && !canTick(yard, anchor, state.mode, this.options.sizeOf, this.smallest())) {
       this.flashPlate(baseid);
@@ -547,16 +528,6 @@ export class TransferMode {
 
   private plan() {
     return this.memo()?.plan ?? null;
-  }
-
-  /** Whether move mode stays on after Go (patch 10.1 #3). */
-  private get stays(): boolean {
-    return (this.options.after ?? "end") !== "end";
-  }
-
-  /** The tray takes no taps: a move is showing its result before move mode ends (`after: "end"` only). */
-  private get locked(): boolean {
-    return this.result !== null && !this.stays;
   }
 
   private clearResult(): void {
@@ -947,7 +918,7 @@ export class TransferMode {
     const filled = fillAll(types, held, room, sizeOf);
     const same = Object.keys(filled).length === Object.keys(state.picks).length &&
       Object.entries(filled).every(([id, n]) => state.picks[id] === n);
-    all.disabled = types.length === 0 || same || this.busy || this.locked;
+    all.disabled = types.length === 0 || same || this.busy;
     all.addEventListener("click", () => {
       this.stepping = null;
       const latest = this.plan();
@@ -973,14 +944,10 @@ export class TransferMode {
       status.append(left);
     }
 
-    // Go says the next step until there is something to move.
+    // Go says the next step until there is something to move, right after a
+    // move too (the toast and the plates say what moved).
     const go = button("btn btn--primary xfer-go");
-    if (this.result && this.locked) {
-      // Done: what moved, until move mode ends a moment later. Staying on, Go
-      // says the next step at once; the toast and the plates say what moved.
-      go.classList.add("is-done");
-      go.append(el("i", "xfer-chip__check"), el("span", "", MOVE_TEXT.moved(this.result.total)));
-    } else if (plan.total > 0 && target) {
+    if (plan.total > 0 && target) {
       if (out) {
         go.append(
           el("span", "", MOVE_TEXT.move(plan.total)),
@@ -995,7 +962,7 @@ export class TransferMode {
       const words = state.ticks.length === 0 ? (out ? MOVE_TEXT.tickOut : MOVE_TEXT.tickIn) : MOVE_TEXT.pickFirst;
       go.append(el("span", "", words));
     }
-    go.disabled = plan.total <= 0 || this.busy || this.locked;
+    go.disabled = plan.total <= 0 || this.busy;
     go.addEventListener("click", () => void this.go());
     actRow.replaceChildren(status, go);
 
@@ -1077,7 +1044,7 @@ export class TransferMode {
     const chip = button("xfer-chip", `${name}: ${formatAmount(now)} of ${formatAmount(most)}, tap to set how many`);
     chip.dataset["id"] = id;
     if (now > 0) chip.classList.add("is-on");
-    chip.disabled = most <= 0 || this.busy || this.locked;
+    chip.disabled = most <= 0 || this.busy;
     const face = el("span", "xfer-chip__face");
     face.append(portrait(id, "xfer-chip__pic"));
     const count = el("span", "xfer-chip__count");
@@ -1200,7 +1167,7 @@ export class TransferMode {
       this.watchKeyboard();
     };
     const onInput = (): void => {
-      if (!this.state || this.busy || this.locked) return;
+      if (!this.state || this.busy) return;
       const digits = typedDigits(field.value);
       const cap = this.capOf(id);
       const typed = digits === "" ? 0 : Number(digits);
@@ -1335,7 +1302,7 @@ export class TransferMode {
   private holdStep(id: string, dir: 1 | -1, heldMs: number): boolean {
     const state = this.state;
     const current = this.plan();
-    if (!state || !current || this.stepping !== id || this.busy || this.locked) return false;
+    if (!state || !current || this.stepping !== id || this.busy) return false;
     const now = Math.min(state.picks[id] ?? 0, current.held(id));
     const cap = maxFor(id, state.picks, current.held, current.room, this.options.sizeOf);
     if (dir > 0 ? now >= cap : now <= 0) return false;
@@ -1370,30 +1337,19 @@ export class TransferMode {
       this.busy = false;
       const result = { add: plan.add, sub: plan.sub, total: plan.total };
       this.showResult(plan, src, dst);
-      if (this.stays) {
-        // Move mode stays on (patch 10.1 #3): the next move starts at once.
-        // Bringing keeps its ticked yards; moving out keeps its target only in
-        // `same`. A yard that filled up or emptied drops out, and the counts
-        // `repeat` keeps are cut to what is left.
-        const after = this.options.after;
-        this.update({
-          ticks: state.mode === "in" || after === "same" ? state.ticks : [],
-          picks: after === "repeat" ? state.picks : {},
-        });
-        // What moved shows on the plates and Go until the next tap.
-        this.result = result;
-        this.render();
-        this.resultTimer = setTimeout(() => {
-          this.resultTimer = null;
-          if (!this.result || !this.state) return;
-          this.result = null;
-          this.render();
-        }, RESULT_MS);
-        return;
-      }
+      // Move mode stays on (patch 10.1 #3, option B): the next move starts at
+      // once. Moving out clears the target ("Tap a yard"); bringing keeps its
+      // ticked yards, less any that emptied. Every count goes back to 0.
+      this.update({ ticks: state.mode === "in" ? state.ticks : [], picks: {} });
+      // What moved shows on the plates until the next tap.
       this.result = result;
       this.render();
-      this.resultTimer = setTimeout(() => this.end(), RESULT_MS);
+      this.resultTimer = setTimeout(() => {
+        this.resultTimer = null;
+        if (!this.result || !this.state) return;
+        this.result = null;
+        this.render();
+      }, RESULT_MS);
     } catch (caught) {
       if (this.state !== state) return;
       this.busy = false;

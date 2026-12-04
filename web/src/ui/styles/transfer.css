@@ -1399,18 +1399,6 @@ button.xfer-chip:disabled {
   height: 26px;
 }
 
-.xfer-go.is-done:disabled {
-  opacity: 1;
-  filter: none;
-}
-
-.xfer-go .xfer-chip__check {
-  width: 24px;
-  height: 24px;
-  background-color: var(--xfer-good);
-  background-size: 16px 16px;
-}
-
 /* Waiting for a pick or a tick: Go says the next step, greyed. */
 .xfer-go.is-waiting {
   font-size: 15px;

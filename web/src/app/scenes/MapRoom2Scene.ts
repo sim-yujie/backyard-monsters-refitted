@@ -141,7 +141,7 @@ import {
 import { hoverContentFor } from "@/ui/maproom/HoverCard";
 import { MapRoomUi } from "@/ui/maproom/MapRoomUi";
 import { RelocateDialog } from "@/ui/maproom/RelocateDialog";
-import { afterGoFrom, TransferMode } from "@/ui/maproom/TransferMode";
+import { TransferMode } from "@/ui/maproom/TransferMode";
 import { outpostName } from "@/game/yard/outpostLabels";
 import { formatSpan } from "@/ui/attack/EndAttackPanel";
 import { previewEndTakeover, type EndTakeoverPreviewOptions } from "@/ui/attack/endTakeoverPreview";
@@ -1842,8 +1842,6 @@ export class MapRoom2Scene implements Scene {
         this.renderer.setMarks(null);
         this.showHoverCard();
       },
-      // Patch 10.1 #3: what Go does next, three ways for the owner to try (`?xferMode=a|b|c`, dev only).
-      after: (import.meta.env.DEV ? afterGoFrom(window.location.search) : null) ?? "end",
     });
     void this.transfer.start(anchor, mode).then(() => {
       if (anchorCell && this.transfer?.active) this.centreForMove(anchorCell);
