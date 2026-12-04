@@ -93,7 +93,8 @@ import type { ProductionFactor } from "../alliance/productionHistory.js";
  * hatching into the Housing Bunkers (WP 2.3, the `HODI`.. overdrives and
  * `EXHI` from the Inferno row's own store data), then its Bone, Coal, Sulfur
  * and Magma harvesters at the Inferno rates, each filling its own buffer until
- * full, as in Flash, the Inferno Academy's training (WP 2.2), and last the
+ * full, as in Flash, the Inferno Academy's training (WP 2.2), the Infernal
+ * Lab's research (`catchUpResearch`, patch 10.2), and last the
  * damage figure. The Inferno roster only (`IC…`, `locker.ts`
  * `monsterRealmOf`). Run it on the
  * yard seen through its owner's main yard (`poolView.ts`, `infernoView`); the
@@ -236,8 +237,8 @@ export const catchUpOutpostBuildings = (
 
 /**
  * The Inferno yard's catch-up (the file comment): the Locker, repairs,
- * building countdowns, the Incubators, the harvesters, the Academy and
- * damage, in the main yard's order, from the last
+ * building countdowns, the Incubators, the harvesters, the Academy, the
+ * Infernal Lab and damage, in the main yard's order, from the last
  * catch-up (`savetime`, else the moment the yard was made, `createtime`) to
  * `now`, with the same guarantees. A yard with neither starts its clock now.
  *
@@ -257,6 +258,7 @@ export const catchUpInferno = (save: CatchUpSave, now: number): CompletedJob[] =
   completed.push(...catchUpMonsters(save, from, now, completed));
   catchUpHarvesters(save, from, now, completed, "inferno");
   completed.push(...catchUpTraining(save, from, now));
+  completed.push(...catchUpResearch(save, now));
   catchUpDamage(save);
   // The Inferno level's high-water mark (beta 10): before any action below
   // recycles a building, and on the first load after the update.
