@@ -52,6 +52,15 @@ import { monsterWords, type MonsterRealm } from "@/game/monsters/realm";
 
 const duration = (seconds: number): string => formatCountdown(seconds);
 
+/**
+ * The detail card's note on a running research, kept live with the countdown:
+ * "Researching rank 1: ready in 2h 5m.", and "Rank 1 is ready." once the time
+ * is up (it read "ready in Done.", p102-lab) while the server's answer that
+ * finishes it is on its way.
+ */
+const researchNote = (rank: number, seconds: number): string =>
+  seconds > 0 ? `Researching rank ${rank}: ready in ${duration(seconds)}.` : `Rank ${rank} is ready.`;
+
 type Status = { readonly tone: "good" | "bad"; readonly content: (Node | string)[] };
 
 /** The running research's live parts, refreshed every second without a redraw. */
@@ -77,8 +86,8 @@ export class LabTab implements MonstersTab {
   /** Whether Cancel is asking for confirmation. */
   private confirmingCancel = false;
   private clock: ResearchClock | null = null;
-  /** Row countdowns, refreshed once a second. */
-  private rowClocks: { node: HTMLElement; endsAt: number }[] = [];
+  /** Row countdowns and the detail note, refreshed once a second. */
+  private rowClocks: { node: HTMLElement; endsAt: number; text: (seconds: number) => string }[] = [];
   /** Long-lived Shiny buttons, so an armed one survives the redraws. */
   private readonly shiny = new Map<string, ShinyButton>();
   /** Plain buttons disabled while any Lab request runs. */
@@ -144,7 +153,7 @@ export class LabTab implements MonstersTab {
 
   tick(): void {
     const now = this.store.now();
-    for (const clock of this.rowClocks) clock.node.textContent = duration(clock.endsAt - now);
+    for (const clock of this.rowClocks) clock.node.textContent = clock.text(clock.endsAt - now);
     if (this.clock) {
       this.drawClock(this.clock);
       this.shiny.get("finish")?.setPrice(finishPrice(this.clock.research, now));
@@ -379,7 +388,7 @@ export class LabTab implements MonstersTab {
         const clock = document.createElement("span");
         clock.className = "locker-row__clock";
         clock.textContent = duration(row.research.endsAt - store.now());
-        this.rowClocks.push({ node: clock, endsAt: row.research.endsAt });
+        this.rowClocks.push({ node: clock, endsAt: row.research.endsAt, text: duration });
         state.append(`Researching rank ${row.research.rank} · `, clock);
       } else if (row.step) {
         state.append(`Rank ${row.rank + 1}: `, resourceAmount("r3", row.step[0]), ` · ${duration(studySeconds(row.step[1]))}`);
@@ -435,7 +444,10 @@ export class LabTab implements MonstersTab {
     if (research) {
       const note = document.createElement("p");
       note.className = "locker-detail__note";
-      note.textContent = `Researching rank ${research.rank}: ready in ${duration(research.endsAt - store.now())}.`;
+      const { rank: next, endsAt } = research;
+      const text = (seconds: number): string => researchNote(next, seconds);
+      note.textContent = text(endsAt - store.now());
+      this.rowClocks.push({ node: note, endsAt, text });
       action.append(note);
     } else if (!step) {
       const note = document.createElement("p");

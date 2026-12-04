@@ -4,12 +4,13 @@ import { iconAmount } from "@/ui/gameIcon";
 /**
  * A button that spends Shiny, pressed twice
  * (`docs/design/yard-buildings.md` §3.1: "A Shiny button needs a second tap
- * within 3 seconds instead of a dialog").
+ * instead of a dialog").
  *
  * Shiny spends cannot be undone, so one click must not spend. The first click
  * arms the button: it turns amber and reads "Tap again · [shiny] 58". A second
  * click within {@link ARM_WINDOW_MS} spends; otherwise it quietly disarms.
- * Leaving the button (blur) or pressing Escape disarms at once. The armed
+ * Tapping anywhere else, leaving the button (blur) or pressing Escape disarms
+ * at once. The armed
  * text is also announced, so a keyboard or screen-reader player hears what
  * the second press will cost before making it.
  *
@@ -18,8 +19,12 @@ import { iconAmount } from "@/ui/gameIcon";
  * panel's once-a-second countdown refresh and keeps focus.
  */
 
-/** How long an armed button waits for the second tap. */
-export const ARM_WINDOW_MS = 3_000;
+/**
+ * How long an armed button waits for the second tap. It was 3 s, and a slow
+ * second tap on the Lab's Finish now did nothing (owner, p102-lab, 4 Dec
+ * 2026): a tap anywhere else disarms at once, so the wait can be long.
+ */
+export const ARM_WINDOW_MS = 15_000;
 
 export interface ShinyButtonTimers {
   set(fn: () => void, ms: number): unknown;
@@ -171,12 +176,10 @@ export class ShinyButton {
       // (the cage's Evolve now slid under "Feed with Shiny", 30 Oct).
       const width = this.element.getBoundingClientRect().width;
       if (width > 0) this.element.style.minWidth = `${width}px`;
-      this.armTimer = this.timers.set(() => {
-        this.armTimer = null;
-        this.element.style.minWidth = "";
-        this.live.textContent = "";
-        this.draw();
-      }, ARM_WINDOW_MS);
+      this.armTimer = this.timers.set(this.disarm, ARM_WINDOW_MS);
+      // Capture, so a tap elsewhere disarms even where the button never had
+      // focus to lose (Safari does not focus a tapped button).
+      document.addEventListener("pointerdown", this.onPointerElsewhere, true);
       const spend = this.free > 0 ? "use a free one" : `spend ${this.spell(this.price)} ${this.unit}`;
       this.live.textContent = `Tap again to ${spend}${this.note ? ` (${this.note.join(", ")})` : ""}.`;
       this.draw();
@@ -186,10 +189,15 @@ export class ShinyButton {
     this.onSpend();
   };
 
+  private readonly onPointerElsewhere = (event: PointerEvent): void => {
+    if (!(event.target instanceof Node && this.element.contains(event.target))) this.disarm();
+  };
+
   private readonly disarm = (): void => {
     if (this.armTimer === null) return;
     this.timers.clear(this.armTimer);
     this.armTimer = null;
+    document.removeEventListener("pointerdown", this.onPointerElsewhere, true);
     this.element.style.minWidth = "";
     this.live.textContent = "";
     this.draw();

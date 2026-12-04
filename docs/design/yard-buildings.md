@@ -305,7 +305,8 @@ While upgrading:
   costs more than your storage holds" (BB §4 "What happens when full"), "All 5 workers are busy",
   "Repair first", "Max level".
 - **Instant / Finish now / SP2 / SP3** show the server-formula price. A Shiny button needs a
-  second tap within 3 seconds ("Tap again to spend 58 shiny") instead of a dialog.
+  second tap within 15 seconds ("Tap again to spend 58 shiny") instead of a dialog; a tap anywhere
+  else cancels it at once (was 3 seconds, too short for a slow second tap, p102-lab, Dec 2026).
 - **Cancel upgrade** opens one confirmation ("Cancel and get back 120,000 twigs, 120,000 pebbles?
   Progress is lost.") because progress is lost (BB §5 "Cancel and refund").
 - **Per-type info rows** (all read from generated tables, nothing typed by hand): towers — range

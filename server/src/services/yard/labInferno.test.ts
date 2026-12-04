@@ -170,3 +170,22 @@ describe("research in the Infernal Lab", () => {
     expect(save.buildingdata![String(LAB)]).not.toHaveProperty("upg");
   });
 });
+
+/**
+ * p102-lab (owner report 4 Dec 2026, beta 10.1): an Infernal Lab research
+ * whose time had run out stayed on the Lab, and the monster kept its old rank,
+ * until the player pressed Finish now, because `catchUpInferno` never called
+ * `catchUpResearch`. Fixed in patch 10.2 (owner's fix A).
+ */
+describe("the Inferno yard's catch-up and the Infernal Lab (p102-lab)", () => {
+  test("a research whose time has passed is finished on load, as on the surface", async () => {
+    const { catchUpYard } = await import("./catchUp.js");
+    const save = infernoOf();
+    save.buildingdata![String(LAB)] = { id: LAB, t: 116, x: 0, y: 0, l: 3, upg: "IC1", upt: NOW - 60, upl: 1, upd: 86_400 };
+    (save as { savetime?: number }).savetime = NOW - 3_600;
+    const jobs = catchUpYard(save as Parameters<typeof catchUpYard>[0], NOW);
+    expect(jobs.some((job) => job.kind === "research")).toBe(true);
+    expect(powerupRank(save.academy, "IC1")).toBe(1);
+    expect(save.buildingdata![String(LAB)]).not.toHaveProperty("upg");
+  });
+});
