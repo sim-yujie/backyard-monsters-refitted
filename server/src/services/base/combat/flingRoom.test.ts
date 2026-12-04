@@ -4,6 +4,7 @@ import {
   NORMAL_FLINGER_ROOM,
   championRoomOf,
   championTakesRoom,
+  flingRoomOf,
   flingsOverRoom,
   type MarkedFlingLog,
 } from "./flingRoom.js";
@@ -96,5 +97,23 @@ describe("flingsOverRoom", () => {
       const over = log([fling(10, { C3: 151 }, GORGO)], true);
       expect(flingsOverRoom(over, 2250, undefined)).toEqual([{ fling: 1, t: 10, used: 2265, room: 2250 }]);
     });
+  });
+});
+
+describe("flingRoomOf (patch 10.1)", () => {
+  test("is the room the session was minted with, by the attacker's Flinger level", () => {
+    for (const room of [0, 500, 1000, 1750, 2250]) expect(flingRoomOf({ flingRoom: room })).toBe(room);
+  });
+
+  test("is 2,250 for a session from before 10.1, or none", () => {
+    expect(flingRoomOf({})).toBe(2250);
+    expect(flingRoomOf(undefined)).toBe(NORMAL_FLINGER_ROOM);
+    expect(flingRoomOf(null)).toBe(NORMAL_FLINGER_ROOM);
+  });
+
+  test("a level 2 Flinger's 1,000 refuses what level 4's 2,250 lets through", () => {
+    const one = log([fling(0, { C3: 67 })]);
+    expect(flingsOverRoom(one, flingRoomOf({ flingRoom: 1000 }), {})).toEqual([{ fling: 1, t: 0, used: 1005, room: 1000 }]);
+    expect(flingsOverRoom(one, flingRoomOf({ flingRoom: 2250 }), {})).toEqual([]);
   });
 });

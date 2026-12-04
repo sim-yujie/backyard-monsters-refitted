@@ -657,6 +657,19 @@ describe("runAutoAttack refuses, writing nothing", () => {
     nothingWritten();
   });
 
+  test("a plan whose biggest fling is more than the Flinger holds now, before the fee (patch 10.1)", async () => {
+    // The plan flung 150 Pokeys (1,050) with a champion; a level 1 Flinger holds 500.
+    userSave.flinger = 1;
+    const refused = await refusal(runAutoAttack(user() as never, CAMP));
+    expect(refused.reason).toBe("flingRoom");
+    expect(refused.room).toBe(500);
+    expect(refused.biggest).toBeGreaterThan(1050);
+    expect(refused.message).toBe(
+      "This plan flings more than your Flinger holds. Attack a fresh camp once by hand to record a new plan."
+    );
+    nothingWritten();
+  });
+
   test("no replay worker free", async () => {
     slotFree = false;
     const refused = await refusal(runAutoAttack(user() as never, CAMP));
@@ -715,6 +728,18 @@ describe("autoAttackPlanFor", () => {
     const answer = await autoAttackPlanFor(user() as never, CAMP);
     expect(answer.plan).not.toBeNull();
     expect(answer.outOfRange).toBe(true);
+  });
+
+  test("a plan over the room the Flinger has now is refused in the plan check, with the numbers (patch 10.1)", async () => {
+    userSave.flinger = 2;
+    const answer = await autoAttackPlanFor(user() as never, CAMP);
+    expect(answer.overRoom).toMatchObject({ room: 1000 });
+    expect(answer.overRoom!.biggest).toBeGreaterThan(1050);
+    expect(flush).not.toHaveBeenCalled();
+    expect(mint).not.toHaveBeenCalled();
+    // A level 4 Flinger's 2,250 holds it.
+    userSave.flinger = 4;
+    expect((await autoAttackPlanFor(user() as never, CAMP)).overRoom).toBeNull();
   });
 
   test("no plan for the camp's tribe and level", async () => {

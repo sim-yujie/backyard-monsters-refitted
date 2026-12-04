@@ -11,6 +11,7 @@ import {
   dropRadius,
   flingCost,
   flingerPayload,
+  flingRoomAt,
   scatterRadius,
   type Battle,
   type BattleOptions,
@@ -1935,6 +1936,17 @@ describe("the flinger", () => {
   it("carries 2,250 units a fling in Map Room 2", () => {
     // `GLOBAL` pins the flinger to level 4 outside Map Room 3 (`GLOBAL.as:863`).
     expect(flingerPayload()).toBe(2250);
+  });
+
+  it("gives a normal fling the room of the attacker's Flinger level (patch 10.1)", () => {
+    expect([1, 2, 3, 4].map(flingRoomAt)).toEqual([500, 1000, 1750, 2250]);
+    // A Flinger on its first build flings nothing; nothing passes level 4's room.
+    expect(flingRoomAt(0)).toBe(0);
+    expect(flingRoomAt(-1)).toBe(0);
+    expect(flingRoomAt(Number.NaN)).toBe(0);
+    expect(flingRoomAt(5)).toBe(flingerPayload());
+    expect(flingRoomAt(6)).toBe(flingerPayload());
+    expect(flingRoomAt(2.7)).toBe(1000);
   });
 
   it("sizes the drop circle from the payload, with a floor of 200", () => {

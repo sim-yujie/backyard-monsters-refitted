@@ -94,6 +94,21 @@ const sessionWith = (roster: Partial<AttackRoster>): AttackSession => {
   return session;
 };
 
+/** {@link sessionWith}, its attack load carrying `flingroom` (patch 10.1). */
+const sessionWithRoom = (roster: Partial<AttackRoster>, flingroom: unknown): AttackSession => {
+  const target: AttackTarget = {
+    baseid: "3502",
+    kind: "wild",
+    cell: { col: 241, row: 208 },
+    name: "Kozu",
+    roster: rosterOf(roster),
+  };
+  const session = new AttackSession({ target, seed: 1 });
+  session.load({ ...towerYard(), flingroom });
+  session.start();
+  return session;
+};
+
 /** A `Storage` over a Map, enough for get/set/remove. */
 const fakeStorage = (): Storage & { readonly map: Map<string, string> } => {
   const map = new Map<string, string>();
@@ -172,6 +187,27 @@ describe("Bucket rows", () => {
     bucket.setCount("C19", 20);
     expect(bucket.count("C19")).toBe(Math.floor(CAPACITY / unit));
     expect(bucket.cost()).toBeLessThanOrEqual(CAPACITY);
+  });
+
+  it("carries the room the attack load served: the attacker's Flinger level (patch 10.1)", () => {
+    // A level 2 Flinger holds 1,000: four Rezghuls (250 each), and the meter reads "of 1,000".
+    const level2 = new Bucket(sessionWithRoom({ monsters: { C19: 20 }, flingerLevel: 2 }, 1000), { storage: null });
+    expect(level2.capacity()).toBe(1000);
+    level2.setCount("C19", 20);
+    expect(level2.count("C19")).toBe(4);
+    expect(level2.cost()).toBe(1000);
+    const level4 = new Bucket(sessionWithRoom({ monsters: { C19: 20 }, flingerLevel: 4 }, 2250), { storage: null });
+    expect(level4.capacity()).toBe(2250);
+    // Level 1's 500 and a first build's 0.
+    expect(new Bucket(sessionWithRoom({}, 500), { storage: null }).capacity()).toBe(500);
+    expect(new Bucket(sessionWithRoom({}, 0), { storage: null }).capacity()).toBe(0);
+  });
+
+  it("fills 2,250 when the load sets no room: an older server, the Baiter's and Watch's level 0 stubs", () => {
+    for (const flingroom of [undefined, null, "1000", -5, 1.5, {}]) {
+      expect(new Bucket(sessionWithRoom({ flingerLevel: 0 }, flingroom), { storage: null }).capacity()).toBe(CAPACITY);
+    }
+    expect(new Bucket(sessionWith({ flingerLevel: 0 }), { storage: null }).capacity()).toBe(CAPACITY);
   });
 
   it("carries what the server set for the attack instead, a tribe's Housing Bunker load (Inferno WP 2.10)", () => {

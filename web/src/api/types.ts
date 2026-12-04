@@ -871,6 +871,12 @@ export interface BaseLoadResponse extends ApiEnvelope {
    */
   attackerranks?: unknown;
   /**
+   * Attack modes only (patch 10.1): what one fling may carry, from the
+   * attacker's Flinger level when the attack started (500 / 1,000 / 1,750 /
+   * 2,250). Absent from an older server: 2,250.
+   */
+  flingroom?: unknown;
+  /**
    * The own yard's loads (not Inferno): the player's level from their main
    * save's empire points, the level the map shows (#192). The yard routes
    * send it too, read after the action.

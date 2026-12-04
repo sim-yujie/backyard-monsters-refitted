@@ -91,6 +91,15 @@ export const shortfallText = (item: PlanShortfall): string => {
 };
 
 /**
+ * The refusal when the plan's biggest fling is more than the Flinger in range
+ * holds now (patch 10.1, owner 4 Dec 2026): the room grows with the Flinger's
+ * level, and a plan recorded under a bigger room is never trimmed.
+ */
+export const overRoomText = (over: { readonly biggest: number; readonly room: number }): string =>
+  `This plan flings ${over.biggest.toLocaleString("en-US")} but your Flinger holds ${over.room.toLocaleString("en-US")}. ` +
+  "Attack a fresh camp once by hand to record a new plan.";
+
+/**
  * Why Repeat attack is greyed out, or null when it can run. The missing
  * things are listed in full by {@link shortfallText}; this is the one line.
  */
@@ -98,6 +107,7 @@ export const repeatRefusal = (answer: AutoAttackPlanResponse, context: "sheet" |
   if (!answer.plan) return null;
   if (answer.underAttack) return "Someone else is attacking this camp right now.";
   if (answer.outOfRange) return "This camp is out of your Flingers' range.";
+  if (answer.overRoom) return overRoomText(answer.overRoom);
   if (answer.missing.length > 0) return missingHeadline(answer.missing, context);
   if (answer.noRoom) return NO_ROOM_TEXT;
   return null;

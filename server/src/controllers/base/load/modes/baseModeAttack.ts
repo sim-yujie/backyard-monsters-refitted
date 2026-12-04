@@ -27,6 +27,7 @@ import { isTruceActive } from "../../../../services/mail/isTruceActive.js";
 import { MR1_TRIBE_IDS } from "../../../../game-data/tribes/v1/index.js";
 import { isEventYardId } from "../../../../game-data/tribes/events/index.js";
 import { startEventYardAttack } from "../../../../services/events/yards/eventYardAttack.js";
+import { flingRoomAtStart } from "../../../../services/base/combat/flingRoomAtStart.js";
 import { registerAttacker } from "../../../../services/maproom/v1/registerAttacker.js";
 import { requireMr1Attack } from "../../../../services/maproom/v1/mr1AttackCheck.js";
 import { requireAttackableMR1Tribe } from "../../../../services/maproom/v1/mr1TribeAttack.js";
@@ -254,6 +255,10 @@ export const baseModeAttack = async ({
   const armies = await catchUpArmiesForAttack({ user, defender: save, cell: cellCoords, mapversion });
   save = armies.defender;
 
+  // What one fling may carry (patch 10.1): the highest Flinger among the
+  // yards the roster flings from, as of now, fixed for the whole attack.
+  const flingRoom = await flingRoomAtStart(userSave, Object.keys(armies.entryHoused ?? {}));
+
   // Repeat attack's fee: refused here, or charged in the commit's flush below.
   beforeCommit?.(userSave);
 
@@ -402,7 +407,8 @@ export const baseModeAttack = async ({
         championBrains,
         attackerAcademy,
         attackerRanks,
-        championHealth
+        championHealth,
+        flingRoom
       )
     );
   } else if (save.basesaveid) {
@@ -424,7 +430,8 @@ export const baseModeAttack = async ({
         championBrains,
         attackerAcademy,
         attackerRanks,
-        championHealth
+        championHealth,
+        flingRoom
       )
     );
   }
@@ -458,5 +465,5 @@ export const baseModeAttack = async ({
     if (alert) await announceShout(alert);
   }
 
-  return { save, defenderForces, championBrains, championHealth, attackerAcademy, attackerRanks };
+  return { save, defenderForces, championBrains, championHealth, attackerAcademy, attackerRanks, flingRoom };
 };

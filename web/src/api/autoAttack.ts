@@ -90,6 +90,12 @@ export interface AutoAttackPlanResponse extends ApiEnvelope {
    * (owner, 20 Nov 2026). Absent from an older server.
    */
   readonly fee?: number;
+  /**
+   * The plan's biggest fling (champion included) is more than the Flinger in
+   * range holds now (patch 10.1): the plan cannot run; play the camp once by
+   * hand to record a new one. Null or absent when it fits.
+   */
+  readonly overRoom?: { readonly biggest: number; readonly room: number } | null;
 }
 
 export interface ResourceAmounts {

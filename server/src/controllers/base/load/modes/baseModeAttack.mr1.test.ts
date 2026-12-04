@@ -348,3 +348,28 @@ describe("a Map Room 1 tribe whose last attack could not land yet (22 Nov 2026)"
     expect(sessions.size).toBe(0);
   });
 });
+
+describe("the fling room a Map Room 1 attack starts with (patch 10.1)", () => {
+  test("is the attacker's main yard Flinger's, fixed into the session and served with the load", async () => {
+    const rooms: (number | undefined)[] = [];
+    for (const level of [1, 2, 3, 4]) {
+      setup({ attacker: 20, owner: 20 });
+      Object.assign(saveOf(ATTACKER), {
+        flinger: level,
+        buildingdata: { ...(saveOf(ATTACKER).buildingdata as object), "2": { id: 2, t: 5, X: -200, Y: 0, l: level } },
+      });
+      const { flingRoom } = await attack(ATTACKER);
+      expect(sessions.get(700)?.flingRoom).toBe(flingRoom);
+      rooms.push(flingRoom);
+    }
+    expect(rooms).toEqual([500, 1000, 1750, 2250]);
+  });
+
+  test("an upgrading Flinger counts at the level it has", async () => {
+    Object.assign(saveOf(ATTACKER), {
+      flinger: 2,
+      buildingdata: { ...(saveOf(ATTACKER).buildingdata as object), "2": { id: 2, t: 5, X: -200, Y: 0, l: 2, cU: 9000 } },
+    });
+    expect((await attack(ATTACKER)).flingRoom).toBe(1000);
+  });
+});

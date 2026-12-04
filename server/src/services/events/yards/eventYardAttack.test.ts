@@ -64,6 +64,7 @@ const REAL = {
   gate: "./yardEventGate.ts?real",
   armies: "../../yard/armies.ts?real",
   defence: "../../base/combat/defenderForces.ts?real",
+  room: "../../base/combat/flingRoomAtStart.ts?real",
 };
 
 const realGate = (await import(REAL.gate)) as typeof import("./yardEventGate.js");
@@ -90,6 +91,18 @@ mock.module("../../base/combat/defenderForces.js", () => ({
   ...realDefence,
   servedDefenderForces: async (...args: Parameters<typeof realDefence.servedDefenderForces>) =>
     standIn ? ({ bunkers: {}, defenderLevels: {}, defenderChampions: [] } as never) : realDefence.servedDefenderForces(...args),
+}));
+
+// The main yard's Flinger (patch 10.1): level 2 here, 1,000 a fling.
+const roomAsked: string[][] = [];
+const realRoom = (await import(REAL.room)) as typeof import("../../base/combat/flingRoomAtStart.js");
+mock.module("../../base/combat/flingRoomAtStart.js", () => ({
+  ...realRoom,
+  flingRoomAtStart: async (...args: Parameters<typeof realRoom.flingRoomAtStart>) => {
+    if (!standIn) return realRoom.flingRoomAtStart(...args);
+    roomAsked.push([...args[1]]);
+    return 1000;
+  },
 }));
 
 const { startEventYardAttack } = await import("./eventYardAttack.js");
@@ -136,6 +149,13 @@ describe("an event yard attack's start", () => {
     // The session the landing replays the battle with holds the same levels.
     const session = await readEventYardSession(ATTACKER, YARD);
     expect(session?.attackerAcademy).toMatchObject({ C1: 3, IC1: 4 });
+  });
+
+  test("fixes the main yard's Flinger room into the session and the load (patch 10.1)", async () => {
+    const started = await startEventYardAttack({ user: user() as never, baseid: YARD });
+    expect(started.flingRoom).toBe(1000);
+    expect(roomAsked.at(-1)).toEqual([MAIN_BASEID]);
+    expect((await readEventYardSession(ATTACKER, YARD))?.flingRoom).toBe(1000);
   });
 
   test("an army with no Inferno monster reads the main Academy alone", async () => {
