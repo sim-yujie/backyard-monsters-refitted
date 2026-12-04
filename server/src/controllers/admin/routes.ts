@@ -227,7 +227,7 @@ export const mountAdminRoutes = (router: Router): void => {
   // Maintenance switch: only the owner signs in, countdown for the rest (`maintenance.ts`).
   mountAdminMaintenanceRoutes(router, admin, adminOnly, () => postgres.em.fork());
 
-  // The in-game constellation star editor (`starFigures.ts`).
+  // The in-game constellation star editor (`starFigures.ts`): local test game only, 404 on live.
   mountAdminStarFigureRoutes(router, admin, adminOnly, () => postgres.em.fork());
   // The Events page: every built event's dates and numbers in one schedule (`eventSchedule.ts`).
   mountAdminEventScheduleRoutes(router, admin, adminOnly, () => postgres.em.fork(), () => ({ em: postgres.em.fork(), redis }));

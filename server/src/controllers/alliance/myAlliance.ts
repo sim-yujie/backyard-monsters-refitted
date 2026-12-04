@@ -20,7 +20,7 @@ import {
   territoryRankOf,
 } from "../../services/alliance/allianceProgress.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
-import { isAdminUser } from "../../config/AdminConfig.js";
+import { canEditStars } from "../../config/StarEditorConfig.js";
 import { loadStarFigures } from "../../services/alliance/starFigures.js";
 
 /**
@@ -100,8 +100,8 @@ export const myAlliance: KoaController = async (ctx) => {
       constellations: constellationView(alliance.type, stars, suggestions),
       // The owner's drawn star figures (`starFigures.ts`); the web has built-in ones for the rest.
       star_figures: await loadStarFigures(postgres.em),
-      // The owner (ADMIN_USER_IDS) sees the star editor button.
-      can_edit_stars: isAdminUser(user.userid),
+      // The owner (ADMIN_USER_IDS) sees the star editor button, on the local test game only (`StarEditorConfig.ts`).
+      can_edit_stars: canEditStars(user.userid),
       my_suggestion: suggestions[String(user.userid)] ?? null,
       last_lit: await lastLit(postgres.em, alliance.id),
       territory: await territoryRankOf(postgres.em, alliance.id, alliance.type, nowSeconds),
