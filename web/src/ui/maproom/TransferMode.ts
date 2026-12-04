@@ -785,6 +785,8 @@ export class TransferMode {
       return;
     }
     this.peek = baseid;
+    // The army card and a move's toast would sit on each other: the card wins (a refusal stays).
+    if (!this.toast.hidden && !this.toast.classList.contains("is-bad") && this.state && !this.busy) this.toast.hidden = true;
     this.renderPeek();
     if (ms > 0) this.peekTimer = setTimeout(() => this.hidePeek(), ms);
   }

@@ -813,6 +813,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  width: max-content;
   max-width: calc(100vw - 24px);
   box-sizing: border-box;
   padding: 8px 16px 8px 10px;
@@ -1214,15 +1215,33 @@ button.xfer-chip:disabled {
 
 /* Touch: a taller slot to tap (the whole column takes the tap too). */
 @media (pointer: coarse) {
+  .xfer-step__n {
+    gap: 1px;
+  }
+
   .xfer-step__field {
-    height: 36px;
+    height: 34px;
+  }
+
+  .xfer-step__n small {
+    line-height: 1;
   }
 }
 
+/* A phone on its side: the chip is 46px, so the slot stays inside its frame. */
 @media (pointer: coarse) and (max-height: 500px) {
   .xfer-step__field {
-    height: 32px;
+    height: 28px;
   }
+}
+
+/* Classic: − + Max greyed at the most still read on the cream. */
+:root[data-skin="flash"] .xfer-step {
+  border-color: #8a5a2a;
+}
+
+:root[data-skin="flash"] .xfer-step:disabled {
+  opacity: 0.65;
 }
 
 .xfer-step__field::selection {
@@ -1249,11 +1268,27 @@ button.xfer-chip:disabled {
   }
 }
 
-/* A phone on its side: the toast is one line, clear of the yards. */
+/* A phone on its side: the toast is one slim line under the top bar, and a
+   tap goes through it to the yard below (the next tap clears it anyway). */
 @media (max-height: 500px) {
   .xfer-toast__sub {
     display: none;
   }
+
+  .xfer-toast {
+    top: calc(var(--hud-height, 60px) + 2px);
+    padding: 4px 10px 4px 6px;
+    pointer-events: none;
+  }
+}
+
+/* A phone's keyboard is up under the tray: the title steps aside so more map shows. */
+.panel.xfer-tray.is-keyboard > .panel__titlebar > .panel__title {
+  clip-path: inset(50%);
+  width: 1px;
+  min-width: 0;
+  height: 1px;
+  overflow: hidden;
 }
 
 @keyframes xfer-capped {
