@@ -77,6 +77,12 @@ describe("resource icons", () => {
     expect(spokenText(costAmounts({ r1: 1_234_567 }, formatCompact)!)).toBe("Twigs 1.2M");
   });
 
+  it("lets a cost row wrap between its pairs, not inside one", () => {
+    const cost = costAmounts({ r1: 13_200_000, r2: 13_200_000, r3: 6_600_000 })!;
+    expect([...cost.children].map((child) => child.tagName)).toEqual(["SPAN", "WBR", "SPAN", "WBR", "SPAN"]);
+    expect(cost.textContent).toBe("13,200,00013,200,0006,600,000");
+  });
+
   it("maps a bomb's resource number onto its key", () => {
     expect([1, 2, 3].map(resourceKeyOf)).toEqual(["r1", "r2", "r3"]);
   });

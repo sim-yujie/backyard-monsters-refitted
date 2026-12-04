@@ -49,8 +49,11 @@ describe("FriendsScreen", () => {
     const count = tabButton(screen, "requests").querySelector(".friends-tabs__count") as HTMLElement;
     expect(count.textContent).toBe("3");
     expect(count.hidden).toBe(false);
+    // The unseen twin before the name, which keeps the name in the middle.
+    expect(tabButton(screen, "requests").dataset["count"]).toBe("3");
     store.setRequestsIn(0);
     expect(count.hidden).toBe(true);
+    expect(tabButton(screen, "requests").dataset["count"]).toBeUndefined();
   });
 
   it("shows the gifts waiting on the Gifts tab (#375)", () => {

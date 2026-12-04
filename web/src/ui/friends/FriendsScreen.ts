@@ -192,13 +192,17 @@ export class FriendsScreen {
     this.element.remove();
   }
 
-  /** A tab's count beside its name; none at 0. */
+  /** A tab's count beside its name, the name kept in the middle; none at 0. */
   private setCount(id: FriendsTabId, count: number): void {
     const button = this.tabButtons.get(id);
     const badge = button?.querySelector<HTMLElement>(".friends-tabs__count");
     if (!button || !badge) return;
     badge.textContent = count > 0 ? String(count > 99 ? "99+" : count) : "";
     badge.hidden = count === 0;
+    // The same number, unseen, before the name (friends.css), so the name
+    // stays in the tab's middle with the count beside it.
+    if (count > 0) button.dataset["count"] = badge.textContent;
+    else delete button.dataset["count"];
     const label = FRIENDS_TABS.find((one) => one.id === id)?.label ?? id;
     button.setAttribute("aria-label", count > 0 ? `${label}, ${count} waiting` : label);
   }
