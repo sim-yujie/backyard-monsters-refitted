@@ -97,6 +97,25 @@ const WORKER_DEPTH_ID = 900;
 export const hoversInCage = (walker: Walker, sheet: MonsterSheet | null): boolean =>
   walker.champion && sheet?.movement === "fly";
 
+/**
+ * The row cycle a walker shows and the clock it reads it on.
+ *
+ * A champion standing in its cage holds one pose: Flash draws it with
+ * `GetSprite(..., "idle", rotation)` and no frame number (`ChampionBase.as:1537-1539`),
+ * so its idle row's first frame. Most champions' idle is one row anyway, but
+ * Krallen's shares her ten run rows (`SPRITES.as:314-317`), and on the clock
+ * she ran in place in her cage. Battle reads the idle on its own clock, untouched.
+ */
+export const walkerPose = (
+  walker: Walker,
+  hovers: boolean,
+  reducedMotion: boolean,
+): { readonly animation: "walk" | "idle"; readonly tick: number } => {
+  const animation = walker.moving || hovers ? "walk" : "idle";
+  const still = reducedMotion || (walker.champion && animation === "idle");
+  return { animation, tick: still ? 0 : walker.age };
+};
+
 interface Body {
   readonly body: Sprite;
   readonly shadow: Sprite | null;
@@ -451,9 +470,8 @@ export class YardLifeLayer {
         this.show(body, false);
         continue;
       }
-      const tick = this.reducedMotion ? 0 : walker.age;
       const hovers = hoversInCage(walker, body.sheet);
-      const animation = walker.moving || hovers ? "walk" : "idle";
+      const { animation, tick } = walkerPose(walker, hovers, this.reducedMotion);
       const sortFloor = walker.champion && !walker.trip && cageY !== null ? cageY : -Infinity;
       this.place(body, x, y, walker.heading, animation, tick, depthId, hovers, sortFloor, walker.juice?.altitude ?? 0);
     }
