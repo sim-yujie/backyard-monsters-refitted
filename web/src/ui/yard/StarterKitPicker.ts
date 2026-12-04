@@ -583,8 +583,9 @@ export class StarterKitPicker {
     } else {
       const cost = document.createElement("span");
       cost.className = "kit-picker__cost";
+      // Short amounts, as on the cards: 13.2M, not 13,200,000 (owner, desk, p102).
       // The full stop rides the last amount (nowrap), so it never wraps alone.
-      const amounts = costAmounts(kit.resources);
+      const amounts = costAmounts(kit.resources, formatCompact);
       amounts?.lastElementChild?.append(".");
       cost.append("Costs ", amounts ?? "");
       line(cost);

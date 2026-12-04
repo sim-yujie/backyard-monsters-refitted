@@ -7,6 +7,7 @@ import { setClassicLook } from "@/game/classicLook";
 import { setCurrentAllianceBonuses } from "@/game/alliance/allianceBonuses";
 import { readYard } from "@/game/yard/yardModel";
 import type { YardListener, YardStore, YardUiBinding } from "@/game/yard/YardStore";
+import { formatCompact } from "@/ui/format";
 import { Notices } from "@/ui/maproom/Notices";
 import {
   contentLines,
@@ -174,6 +175,19 @@ describe("StarterKitPicker", () => {
     await vi.waitFor(() => expect(onBought).toHaveBeenCalled());
     expect(buy).toHaveBeenCalledWith(1, "resources", undefined);
     expect(picker!.isOpen).toBe(false);
+  });
+
+  it("the confirmation's price is short, as on the cards: 13.2M, not 13,200,000 (owner, p102)", () => {
+    open(bindingWith(RICH, 5_000));
+    for (const id of [1, 2, 3]) {
+      picker!.choose(id, "resources");
+      const { r1, r2, r3 } = kitSummary(id)!.resources;
+      const cost = confirm().querySelector<HTMLElement>(".kit-picker__cost")!;
+      expect(cost.textContent).toBe(`Costs ${formatCompact(r1)}${formatCompact(r2)}${formatCompact(r3)}.`);
+      expect(cost.textContent).not.toContain(",");
+      expect(cost.querySelectorAll("wbr")).toHaveLength(2);
+      document.querySelector<HTMLButtonElement>(".kit-picker__back")!.click();
+    }
   });
 
   it("warns that the kit replaces the buildings when the yard holds more than its core", () => {
