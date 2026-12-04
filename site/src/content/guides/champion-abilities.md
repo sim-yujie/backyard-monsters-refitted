@@ -16,7 +16,7 @@ The first crystals come with the first of these events. Spare crystals are kept,
 
 ## 2. Spend it
 
-Tap **Monsters**, then the **Champion** tab, then **Abilities**. Pick a champion and spend a crystal.
+Tap **Monsters**, then the **Champion** tab, then **Abilities**. Tap **Unlock** on a champion's row to spend a crystal.
 
 ![The Abilities view of the Champion tab: 3 crystals, each champion's three abilities with the level they need, and an Unlock button per champion](/images/guides/abilities-window.webp)
 

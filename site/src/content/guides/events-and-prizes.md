@@ -21,8 +21,6 @@ Four events come in the weeks ahead, **one at a time**. Once an event is schedul
 
 Open **Events** and tap **Start wave N** on the event's card. Waves come only when you start them, so you can repair and rebuild in between.
 
-<img class="narrow" src="/images/guides/events-wmi.webp" alt="The Wild Monster Invasion card on the Events page: 30 waves plus 2 bonus, call each when ready, beat wave 30 for a Spurtz Cannon, a better cannon or a crystal" width="547" height="263" loading="lazy">
-
 - **A wave fight costs only repairs.** Fired traps stay armed, bunkers keep their defenders, your champion keeps its health and no housed monster is lost.
 - Each wave pays **Glimmers**.
 - **Wild Monster Invasion:** your **Victory Totem** grows at waves 1, 10, 20, 30, 31 and 32. **Wild Monster Invasion 2** gives the **Inferno Totem**.
@@ -61,7 +59,7 @@ Each clear gives **one pick**:
 
 Spurtz Cannons have **no levels**. Each tier has one strength:
 
-![A Gold Spurtz Cannon on a main yard, with its info card: 63,000 health and range 500](/images/guides/events-gold-cannon.webp)
+<img src="/images/guides/events-gold-cannon.webp" alt="A Gold Spurtz Cannon on a main yard, with its info card: 63,000 health, range 500 and 2,400 damage a second" width="1000" height="543" loading="lazy">
 
 | Cannon | Health | Range | Shots a burst |
 | --- | --- | --- | --- |
@@ -69,4 +67,4 @@ Spurtz Cannons have **no levels**. Each tier has one strength:
 | Gold Spurtz Cannon | 63,000 | 500 | 53 |
 | Black Spurtz Cannon | 66,000 | 500 | 55 |
 
-On your **main yard**, a Spurtz Cannon fires and reloads at **half Flash's pace**: a Black Spurtz Cannon rests about 5 seconds after its burst (under 1 second in Flash). Its damage and the Spurtz it hatches stay as in Flash. Other yards keep Flash's pace. The tower's info card shows its pace.
+On your **main yard**, a Spurtz Cannon fires and reloads at **half Flash's pace**: a Black Spurtz Cannon rests about 5 seconds after its burst (under 1 second in Flash). Its damage and the Spurtz it hatches stay as in Flash. Other yards keep Flash's pace. The tower's info card shows its damage per second at this pace.
