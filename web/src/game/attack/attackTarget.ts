@@ -2,6 +2,7 @@ import type { BaseLoadResponse, ChampionSaveEntry, PlayerCell, Resources } from 
 import type { MonsterLevels, MonsterRanks, Roster } from "@/game/combat/rules/types";
 import type { OffsetCell } from "@/game/HexGrid";
 import type { EventYardTarget } from "@/game/eventYards/eventYardAttack";
+import { repeatPlanMemory } from "@/game/autoAttack/repeatPlanMemory";
 
 /**
  * The one-shot handoff between the screen that chose a target and the screen
@@ -251,9 +252,13 @@ export interface ViewTarget {
 let attackTarget: AttackTarget | null = null;
 let viewTarget: ViewTarget | null = null;
 
-/** Records the cell the attack scene should open next. */
+/**
+ * Records the cell the attack scene should open next. A hand attack may
+ * record a new Repeat plan, so the session's remembered plans go (patch 10.1).
+ */
 export const setAttackTarget = (target: AttackTarget): void => {
   attackTarget = target;
+  repeatPlanMemory.forgetAll();
 };
 
 /** Takes the pending attack target, clearing it. Null when nothing was set. */

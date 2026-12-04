@@ -8,6 +8,7 @@ import { logger } from "../../../utils/logger.js";
 import { monsterStorage, planMonsterTransfer } from "../../monsters/transferRules.js";
 import { catchUpArmyRow, catchUpTransferYards } from "../../yard/armies.js";
 import { academyLevels } from "../../yard/catchUpMonsters.js";
+import { storedNamesOf } from "../../yard/production.js";
 import { highestAcademyLevels, housingCapacityNow, housingExpansionActive } from "../../yard/housing.js";
 import { countsOf } from "../../yard/attackRoster.js";
 import { readAttackSession } from "../attackSessionStore.js";
@@ -45,9 +46,19 @@ const isBusy = async (row: Save): Promise<boolean> =>
 
 /**
  * One yard as the planner reads it: caught up in memory (nothing written),
- * with its housing and whether an attack is running on it.
+ * with its housing. Whether an attack is running on it is a Redis read
+ * ({@link isBusy}), made by the caller only where it can matter; `busy`
+ * here is the value it takes until then. `measureHousing` false leaves
+ * `capacity` 0, for a yard out of range the planner only takes from.
  */
-const repeatYardOf = async (row: Save, mainSave: Save, reaching: readonly string[], now: number): Promise<RepeatYard> => {
+const repeatYardOf = (
+  row: Save,
+  mainSave: Save,
+  reaching: readonly string[],
+  now: number,
+  busy: boolean,
+  measureHousing = true,
+): RepeatYard => {
   const main = row.baseid === mainSave.baseid;
   const at = main
     ? { x: Number(mainSave.homebase?.[0] ?? 0), y: Number(mainSave.homebase?.[1] ?? 0) }
@@ -63,8 +74,9 @@ const repeatYardOf = async (row: Save, mainSave: Save, reaching: readonly string
     reaches: reaching.includes(row.baseid),
     housed: countsOf(catchUpArmyRow(row, mainSave, now).monsters?.housed),
     // Housing that finished while the yard was closed counts (patch, 24 Nov 2026).
-    capacity: housingCapacityNow(row, expansion, now),
-    busy: await isBusy(row),
+    // Left at 0 where nothing reads it: the planner sends monsters only into yards in range.
+    capacity: measureHousing ? housingCapacityNow(row, expansion, now) : 0,
+    busy,
   };
 };
 
@@ -78,17 +90,156 @@ const outpostRows = async (em: EntityManager, user: User): Promise<Save[]> => {
 };
 
 /**
- * Every yard of the player's, main yard first, as the planner sees it now.
+ * The columns the planner reads off an outpost row: what `repeatYardOf`
+ * (the army catch-up, the housing, the attack state) and the row checks of
+ * `outpostRows` read. The rest of a row (quests, stats, locker, ...) is a
+ * third of its size and never read here.
+ */
+const PLAN_FIELDS = [
+  "basesaveid",
+  "baseid",
+  "saveuserid",
+  "type",
+  "worldid",
+  "savetime",
+  "points",
+  "buildingdata",
+  "buildinghealthdata",
+  "storedata",
+  "monsters",
+  "academy",
+  "resources",
+  "mapversion",
+  "outposts",
+  "attackid",
+  "attacks",
+] as const;
+
+/** The columns that say whether a yard can hold a monster at all: its `monsters` blob. */
+const MONSTER_FIELDS = ["basesaveid", "baseid", "saveuserid", "type", "worldid", "monsters"] as const;
+
+/**
+ * Whether a yard's stored `monsters` blob names any of `ids` anywhere: housed,
+ * hatching, or queued in a hatchery. The army catch-up only ever adds monsters
+ * a hatchery there is making or has queued (`production.ts`), each named in
+ * the blob by its id or a legacy name, so a yard whose blob names none of
+ * them holds none of them now either. Reads the blob as text: a mention
+ * anywhere counts, so it never says no to a yard that could hold one.
+ */
+const mayHold = (monsters: unknown, ids: readonly string[]): boolean => {
+  if (!monsters) return false;
+  const text = JSON.stringify(monsters);
+  return ids.some((id) => storedNamesOf(id).some((name) => text.includes(`"${name}"`)));
+};
+
+/**
+ * Some of the player's outposts on their main yard's world, with only the
+ * columns the planner reads. Loaded outside the identity map: the rows are
+ * read, never written, and a later full load of the same row (the attack
+ * load, the moves' locks) must not find a part-loaded entity there.
+ */
+const planRows = async (user: User, ids: readonly string[], fields: readonly string[] = PLAN_FIELDS): Promise<Save[]> => {
+  if (ids.length === 0) return [];
+  const mainSave = user.save!;
+  const rows = await postgres.em.find(
+    Save,
+    { baseid: { $in: [...ids] }, saveuserid: user.userid },
+    { fields: [...fields] as never, disableIdentityMap: true },
+  );
+  return (rows as Save[]).filter(
+    (row) => row.type === BaseType.OUTPOST && (!mainSave.worldid || !row.worldid || row.worldid === mainSave.worldid),
+  );
+};
+
+/** The planner's verdict, and where the yards it names sit. */
+export interface RepeatPlan {
+  readonly move: MovePlan;
+  readonly labels: Record<string, YardLabel>;
+}
+
+/**
+ * The planner's verdict for a plan's monsters (`planMoves`) from the player's
+ * yards as they are now, reading only what the verdict depends on (patch
+ * 10.1, the Repeat button's speed):
+ *
+ * 1. The main yard and the outposts whose own Flinger reaches the camp,
+ *    caught up. When they already hold the army the verdict is `ready`,
+ *    whatever the other yards hold or whether any yard is under attack, so
+ *    nothing else is read: no other outpost row, no attack session.
+ * 2. Only when monsters must move in are the other outposts read: first
+ *    their `monsters` blob alone, then in full only those whose blob names
+ *    a monster the army lacks ({@link mayHold}). A yard holding none of it
+ *    is never picked as a source, so it cannot change the verdict. The
+ *    attack sessions read are those of the yards the planner can use: the
+ *    yards in range (where monsters go) and the ones out of range holding
+ *    something the army lacks (where they come from).
+ *
+ * The verdict is the one `planMoves` gives over every yard read in full
+ * (`repeatMoves.test.ts` holds the two side by side).
  *
  * @param user - The player, with their main save populated.
+ * @param needs - Monsters the plan flings, per id.
  * @param reaching - The yards whose own Flinger reaches the camp (`ownYardsInReach`).
  * @param now - Server seconds.
  */
-export const repeatYardsFor = async (user: User, reaching: readonly string[], now: number): Promise<RepeatYard[]> => {
+export const repeatPlanFor = async (
+  user: User,
+  needs: Readonly<Counts>,
+  reaching: readonly string[],
+  now: number,
+): Promise<RepeatPlan> => {
   const mainSave = user.save!;
-  const rows = [mainSave, ...(await outpostRows(postgres.em, user))];
-  return Promise.all(rows.map((row) => repeatYardOf(row, mainSave, reaching, now)));
+  const sizeOf = sizeOfFor(mainSave);
+  const outposts = outpostIdsOf(mainSave);
+  const inReach = new Set(reaching);
+  const near = await planRows(
+    user,
+    outposts.filter((baseid) => inReach.has(baseid)),
+  );
+  const nearRows = [mainSave, ...near];
+  const nearYards = nearRows.map((row) => repeatYardOf(row, mainSave, reaching, now, false));
+  const first = planMoves(needs, nearYards, sizeOf);
+  if (first.kind === "ready") return { move: first, labels: {} };
+
+  // What the yards in range lack (the planner's gap): only a yard holding some of it can send any.
+  const inRange: Counts = {};
+  for (const yard of nearYards) {
+    if (!yard.reaches) continue;
+    for (const [id, count] of Object.entries(yard.housed)) inRange[id] = (inRange[id] ?? 0) + count;
+  }
+  const lacking = Object.keys(needs).filter((id) => (needs[id] ?? 0) > (inRange[id] ?? 0));
+
+  // The other outposts: first only their `monsters` blob, then in full only those that may hold
+  // something lacking. One that cannot is never a source, so it cannot change the verdict.
+  const others = outposts.filter((baseid) => !inReach.has(baseid));
+  const named = (await planRows(user, others, MONSTER_FIELDS)).filter((row) => mayHold(row.monsters, lacking));
+  const far = await planRows(
+    user,
+    named.map((row) => row.baseid),
+  );
+  const unread = [
+    ...nearRows.map((row, index) => ({ row, yard: nearYards[index]! })),
+    ...far.map((row) => ({ row, yard: repeatYardOf(row, mainSave, reaching, now, false, false) })),
+  ];
+  const usable = (yard: RepeatYard) => yard.reaches || lacking.some((id) => (yard.housed[id] ?? 0) > 0);
+  const yards = await Promise.all(
+    unread.map(async ({ row, yard }) => (usable(yard) ? { ...yard, busy: await isBusy(row) } : yard)),
+  );
+  const move = planMoves(needs, yards, sizeOf);
+  return { move, labels: labelsOf(yards, move) };
 };
+
+/**
+ * Yards as the planner sees them, each with its attack state read: what the
+ * moves are made from, under their locks (`makeRepeatMoves`).
+ *
+ * @param rows - The yards, main yard first.
+ * @param mainSave - The player's main yard.
+ * @param reaching - The yards whose own Flinger reaches the camp (`ownYardsInReach`).
+ * @param now - Server seconds.
+ */
+export const fullRepeatYards = (rows: readonly Save[], mainSave: Save, reaching: readonly string[], now: number): Promise<RepeatYard[]> =>
+  Promise.all(rows.map(async (row) => ({ ...repeatYardOf(row, mainSave, reaching, now, false), busy: await isBusy(row) })));
 
 /** The labels of the yards a plan names. */
 export const labelsOf = (yards: readonly RepeatYard[], plan: MovePlan): Record<string, YardLabel> => {
@@ -147,7 +298,7 @@ export const makeRepeatMoves = async (
     const mainSave = rows[0];
     if (!mainSave || mainSave.basesaveid !== user.save!.basesaveid) throw autoAttackRefusedErr("movesChanged");
 
-    const yards = await Promise.all(rows.map((row) => repeatYardOf(row, mainSave, reaching, now)));
+    const yards = await fullRepeatYards(rows, mainSave, reaching, now);
     const plan = planMoves(needs, yards, sizeOfFor(mainSave));
     if (plan.kind !== "moves" || movesKey(plan.moves) !== expected) throw autoAttackRefusedErr("movesChanged");
 

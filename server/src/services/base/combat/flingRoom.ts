@@ -24,17 +24,27 @@ import {
  */
 
 /**
- * The room one fling of a normal attack has: the Flinger pinned to level 4
- * whatever the attacker has built (`GLOBAL.as:863`, `flingerPayload`), 2,250.
- * It is what the web client's `Bucket.capacity` fills to on every normal
- * attack, so nothing the attacker builds, upgrades or loses while the attack
- * runs (a Flinger upgrade, a Map Room 2 bonus, an outpost) moves it.
+ * The most one fling of a normal attack may carry: the Flinger's payload at
+ * level 4 (`GLOBAL.as:863`, `flingerPayload`), 2,250. Every normal attack was
+ * pinned to it until patch 10.1; it is still the room of an attack whose
+ * session holds none ({@link flingRoomOf}).
  *
  * Flash added a quarter under Declare War (`ATTACK.as:593-595`). The web
  * client does not, so neither does this: a page that started to would need
  * the session's `declareWar` here too.
  */
 export const NORMAL_FLINGER_ROOM = flingerPayload();
+
+/**
+ * The room one fling of this attack has (patch 10.1, owner 4 Dec 2026): the
+ * room its session was minted with, from the attacker's Flinger level when
+ * it started (`flingRoomAtStart`), which the attack load served the page as
+ * `flingroom`. Nothing the attacker builds, upgrades or loses while the
+ * attack runs moves it. A session minted before 10.1 holds none: its page
+ * filled 2,250, and is held to that ({@link NORMAL_FLINGER_ROOM}).
+ */
+export const flingRoomOf = (session: { readonly flingRoom?: number } | null | undefined): number =>
+  session?.flingRoom ?? NORMAL_FLINGER_ROOM;
 
 /** The room a flung champion takes ahead of the monsters: its own `bucket` at its level, 0 for an unknown type. */
 export const championRoomOf = (champion: { readonly t: number; readonly l: number } | undefined): number => {
@@ -82,7 +92,7 @@ export const championTakesRoom = (log: Pick<MarkedFlingLog, "championRoom">): bo
  * never below the level it fights at.
  *
  * @param log - The fling log, parsed.
- * @param room - What one fling may carry ({@link NORMAL_FLINGER_ROOM}).
+ * @param room - What one fling may carry ({@link flingRoomOf}).
  * @param levels - The academy levels the attack is fought at.
  */
 export const flingsOverRoom = (log: MarkedFlingLog, room: number, levels: MonsterLevels | undefined): FlingOverRoom[] => {

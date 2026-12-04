@@ -11,6 +11,7 @@ import {
   yardHccPresetSaveAction,
   yardHccPresetSendAction,
 } from "./hatchery.js";
+import { yardStateAction } from "./state.js";
 import { runYardAction, type YardAction, type YardAnswer } from "./yardAction.js";
 import { memoryWelcomeStore, useWelcomeStore } from "../../services/events/mr2Welcome.js";
 
@@ -46,8 +47,14 @@ const em = {
         read.set(id, entity);
         return entity;
       },
-      async find(_entity: unknown, where: Row) {
-        return [...db.rows.values()].filter((row) => matches(row, where)).map((row) => structuredClone(row));
+      async find(_entity: unknown, where: Row, options?: { disableIdentityMap?: boolean }) {
+        const found = [...db.rows.values()].filter((row) => matches(row, where));
+        // Rows read outside the identity map are handed out as stored, so a change to one would show.
+        if (options?.disableIdentityMap) {
+          unmanaged.push(...found.map((row) => String(row.baseid)));
+          return found;
+        }
+        return found.map((row) => structuredClone(row));
       },
       async flush() {},
     };
@@ -56,6 +63,9 @@ const em = {
     return result;
   },
 };
+
+/** The baseids read outside the identity map, in order. */
+const unmanaged: string[] = [];
 
 const USERID = 2503;
 const MAIN = 7;
@@ -152,7 +162,10 @@ const setUp = (home: number, outpost = 1) => {
 const realWelcome = useWelcomeStore(memoryWelcomeStore(0));
 afterAll(() => useWelcomeStore(realWelcome));
 
-beforeEach(() => setUp(3));
+beforeEach(() => {
+  setUp(3);
+  unmanaged.length = 0;
+});
 
 describe("presets on the main row", () => {
   test("the main yard's and the outposts' lists are both written to the main row, never to the outpost", async () => {
@@ -235,5 +248,60 @@ describe("level 3 runs outposts from home", () => {
     expect(reason(await call(yardHccOutpostsAction, { baseid: OUTPOST_BASEID }))).toBe("notInOutpost");
     setUp(2);
     expect(reason(await call(yardHccOutpostsAction))).toBe("hccLevel");
+  });
+
+  // Patch 10.1 (owner pick A): an outpost's build countdown only moves when its
+  // row is caught up, so a finished HCC read "No HCC" until the player went there.
+  describe("an outpost HCC built while away", () => {
+    const building = (seconds: number) => ({ id: 6, t: 16, X: 300, Y: 0, cB: seconds, cL: 3600 });
+    const stale = () =>
+      outpostRow(OUTPOST, OUTPOST_BASEID, 0, {
+        buildingdata: { ...(outpostRow(OUTPOST, OUTPOST_BASEID, 0).buildingdata as Row), "6": building(100) },
+        savetime: now() - 1000,
+      });
+    const still = () =>
+      outpostRow(BARE, BARE_BASEID, 0, {
+        buildingdata: { ...(outpostRow(BARE, BARE_BASEID, 0).buildingdata as Row), "6": building(3000) },
+        savetime: now() - 10,
+      });
+
+    test("is listed with its level once its countdown has ended; one still building is not", async () => {
+      db.rows.set(OUTPOST, stale());
+      db.rows.set(BARE, still());
+      const list = await call(yardHccOutpostsAction);
+      expect(list.status).toBe(200);
+      expect(list.body.report).toEqual({
+        yards: [
+          { baseid: OUTPOST_BASEID, hcc: 1, queued: 0 },
+          { baseid: BARE_BASEID, hcc: 0, queued: 0 },
+        ],
+      });
+      // Only the rows with a countdown are read again, outside the identity map.
+      expect(unmanaged.sort()).toEqual([OUTPOST_BASEID, BARE_BASEID].sort());
+    });
+
+    test("writes nothing to the outposts and reads none again when no HCC is building", async () => {
+      db.rows.set(OUTPOST, stale());
+      db.rows.set(BARE, still());
+      const before = [structuredClone(db.rows.get(OUTPOST)), structuredClone(db.rows.get(BARE))];
+      expect((await call(yardHccOutpostsAction)).status).toBe(200);
+      expect([db.rows.get(OUTPOST), db.rows.get(BARE)]).toEqual(before);
+
+      setUp(3);
+      unmanaged.length = 0;
+      expect((await call(yardHccOutpostsAction)).status).toBe(200);
+      expect(unmanaged).toEqual([]);
+    });
+
+    test("lists what the outpost holds once it is opened", async () => {
+      db.rows.set(OUTPOST, stale());
+      const listed = (await call(yardHccOutpostsAction)).body.report;
+      expect((await call(yardStateAction, { baseid: OUTPOST_BASEID })).status).toBe(200);
+      // The open caught the row up and wrote it: no countdown left, nothing read again.
+      expect((db.rows.get(OUTPOST)!.buildingdata as Record<string, Row>)["6"].cB).toBeUndefined();
+      unmanaged.length = 0;
+      expect((await call(yardHccOutpostsAction)).body.report).toEqual(listed);
+      expect(unmanaged).toEqual([]);
+    });
   });
 });

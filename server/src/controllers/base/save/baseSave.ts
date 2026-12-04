@@ -314,9 +314,8 @@ const saveBase = async (
       user,
       baseSave,
       saveData.flinglog,
-      session?.attackerAcademy,
+      session,
       combatConfig.mode,
-      session?.attackid,
       "save"
     );
   }

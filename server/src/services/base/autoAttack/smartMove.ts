@@ -14,8 +14,8 @@ import { isAttackActive } from "../isAttackActive.js";
 import { TRIBE_NAMES, planNeeds, type PlanShortfall } from "./attackPlan.js";
 import { findAttackPlan, type StoredPlan } from "./attackPlanStore.js";
 import { AUTO_ATTACK_LOCK_SECONDS, autoAttackLockKey, campOf, type Camp, type NoRoom } from "./autoAttack.js";
-import { movesKey, planMoves, type MovePlan, type YardMove } from "./movePlan.js";
-import { labelsOf, makeRepeatMoves, repeatYardsFor, sizeOfFor, undoRepeatMoves, type YardLabel } from "./repeatMoves.js";
+import { movesKey, type MovePlan, type YardMove } from "./movePlan.js";
+import { makeRepeatMoves, repeatPlanFor, undoRepeatMoves, type YardLabel } from "./repeatMoves.js";
 
 /**
  * Smart moving for hand attacks (beta 9, owner's grilling of 24 Nov 2026).
@@ -89,9 +89,8 @@ const handMoves = async (
   now: number,
 ): Promise<{ move: MovePlan; reaching: string[]; yards: Record<string, YardLabel> }> => {
   const reaching = await ownYardsInReach(user, camp.cell);
-  const yards = await repeatYardsFor(user, reaching, now);
-  const move = planMoves(planNeeds(stored.plan).monsters, yards, sizeOfFor(user.save!));
-  return { move, reaching, yards: labelsOf(yards, move) };
+  const { move, labels } = await repeatPlanFor(user, planNeeds(stored.plan).monsters, reaching, now);
+  return { move, reaching, yards: labels };
 };
 
 /**

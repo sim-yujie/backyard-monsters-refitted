@@ -291,6 +291,8 @@ export const newCheckpoint = (
   ...(session.rules !== undefined && { rules: session.rules }),
   // And the attack-stat table it started under (beta 10, `baseSave.ts`).
   ...(session.stats !== undefined && { stats: session.stats }),
+  // And its fling room (patch 10.1), so the record says what it was held to.
+  ...(session.flingRoom !== undefined && { flingRoom: session.flingRoom }),
 });
 
 export const serialiseCheckpoint = (checkpoint: AttackCheckpoint): string =>

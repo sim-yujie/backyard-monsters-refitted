@@ -108,9 +108,8 @@ export const attackCheckpoint: KoaController = async (ctx) => {
       user,
       baseSave,
       input.flinglog,
-      session.attackerAcademy,
+      session,
       combatConfig.mode,
-      session.attackid,
       "checkpoint"
     );
   }
@@ -164,9 +163,8 @@ const rowlessCheckpoint = async (
       user,
       { baseid, rowless: kind === "mr1" ? "mr1-tribe" : "event-yard" },
       input.flinglog,
-      session.attackerAcademy,
+      session,
       combatConfig.mode,
-      session.attackid,
       "checkpoint"
     );
   }

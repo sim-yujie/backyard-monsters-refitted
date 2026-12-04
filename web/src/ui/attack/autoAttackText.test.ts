@@ -67,6 +67,17 @@ describe("autoAttackText", () => {
     expect(repeatRefusal(answer({ missing, underAttack: true }), "panel")).toContain("attacking this camp");
   });
 
+  it("refuses a plan whose biggest fling is more than the Flinger holds now (patch 10.1)", () => {
+    const overRoom = { biggest: 1750, room: 1000 };
+    const text = "This plan flings 1,750 but your Flinger holds 1,000. Attack a fresh camp once by hand to record a new plan.";
+    expect(repeatRefusal(answer({ overRoom }))).toBe(text);
+    expect(repeatRefusal(answer({ overRoom }), "panel")).toBe(text);
+    // Ahead of what is missing; behind someone attacking and out of range.
+    expect(repeatRefusal(answer({ overRoom, missing: [{ kind: "monster", id: "C1", need: 2, have: 1 }] }))).toBe(text);
+    expect(repeatRefusal(answer({ overRoom, outOfRange: true }))).toContain("out of your Flingers' range");
+    expect(repeatRefusal(answer({ overRoom: null }))).toBeNull();
+  });
+
   it("Smart Repeat attack: no room in range is its own refusal, and moves alone refuse nothing", () => {
     expect(repeatRefusal(answer({ noRoom: { need: 900, free: [{ baseid: "1", free: 40 }] } }))).toBe(
       "Not enough Monster Housing in range.",

@@ -184,7 +184,7 @@ export const threatTier = (threat: number): "warn" | "danger" | "extreme" =>
   threat >= 15 ? "extreme" : threat >= 8 ? "danger" : "warn";
 
 /** What the threat pill's hint says (beta 10, `docs/design/wild-raids.md` "Beta 10 threat"). */
-export const THREAT_HINT = "+1 Threat after a 90%+ defence, −1 after a loss.";
+export const THREAT_HINT = "+1 Threat after a 90%+ defence, −1 below 90%.";
 
 /** A champion's name from the stat table (Krampus too, B10-29), or `G<t>`. */
 const championName = (t: number): string => championNameOfType(t);

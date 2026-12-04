@@ -18,12 +18,19 @@ const AutoAttackSchema = z.object({
   baseid: z.string().regex(/^\d{1,20}$/),
 });
 
-const RunAutoAttackSchema = AutoAttackSchema.extend({
+export const RunAutoAttackSchema = AutoAttackSchema.extend({
   /**
    * Smart Repeat attack: the `movesKey` of the moves the player agreed to.
    * Only compared with the server's own plan, never moved from.
    */
   moves: z.string().max(4_000).optional(),
+  /**
+   * The plan the window showed (patch 10.1): when it was recorded, and the
+   * fee. A run on any other refuses with `planChanged`. Absent from an older
+   * page: not checked. The web posts a form, so both come as text.
+   */
+  recordedAt: z.coerce.number().int().nonnegative().optional(),
+  fee: z.coerce.number().nonnegative().optional(),
 });
 
 /**
@@ -63,7 +70,7 @@ export const smartMove: KoaController = async (ctx) => {
  */
 export const autoAttack: KoaController = async (ctx) => {
   if (!ctx.meetsDiscordAgeCheck) throw discordAgeErr();
-  const { baseid, moves } = RunAutoAttackSchema.parse(ctx.request.body);
+  const { baseid, moves, recordedAt, fee } = RunAutoAttackSchema.parse(ctx.request.body);
   // The server fights a Repeat attack itself, so an old page cannot change its
   // result; it is refused all the same, as every attack start is, so Watch
   // never plays the server's battle on older rules (owner's fix 1, 23 Nov 2026).
@@ -78,7 +85,8 @@ export const autoAttack: KoaController = async (ctx) => {
   const res = ctx.res as typeof ctx.res | undefined;
   res?.once?.("close", onClose);
   try {
-    const result = await runAutoAttack(ctx.authUser, baseid, moves, gone.signal);
+    const shown = { ...(recordedAt !== undefined && { recordedAt }), ...(fee !== undefined && { fee }) };
+    const result = await runAutoAttack(ctx.authUser, baseid, moves, gone.signal, shown);
     ctx.status = Status.OK;
     ctx.body = { error: 0, ...result };
   } finally {

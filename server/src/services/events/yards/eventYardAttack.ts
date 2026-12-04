@@ -1,4 +1,5 @@
 import { LockMode } from "@mikro-orm/core";
+import { flingRoomAtStart } from "../../base/combat/flingRoomAtStart.js";
 import { Save } from "../../../database/models/save.model.js";
 import type { User } from "../../../database/models/user.model.js";
 import { MapRoomVersion } from "../../../enums/MapRoom.js";
@@ -84,6 +85,8 @@ export const startEventYardAttack = async ({
   // Academy level, as on a camp or a Descent yard (`surfaceArmyLevels`, B10-08).
   const attackerAcademy = await surfaceArmyLevels(userSave, armies.entryHoused);
   const attackerRanks = academyRanks(userSave.academy);
+  // What one fling may carry (patch 10.1): the main yard's Flinger, as on Map Room 1.
+  const flingRoom = await flingRoomAtStart(userSave, Object.keys(armies.entryHoused ?? {}));
 
   await startEventYardSession(
     user.userid,
@@ -99,9 +102,10 @@ export const startEventYardAttack = async ({
       championBrains,
       attackerAcademy,
       attackerRanks,
-      championHealth
+      championHealth,
+      flingRoom
     )
   );
 
-  return { save, defenderForces, championBrains, championHealth, attackerAcademy, attackerRanks };
+  return { save, defenderForces, championBrains, championHealth, attackerAcademy, attackerRanks, flingRoom };
 };

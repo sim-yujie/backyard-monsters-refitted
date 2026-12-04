@@ -47,6 +47,12 @@ export interface HccBenchHost {
   remote(): string | null;
   /** Runs an outpost from home (level 3), or goes back to the main yard with null. */
   goRemote(baseid: string | null): void;
+  /**
+   * The outposts near the yard shown, nearest first (patch 10.1): the tab looks at them
+   * ahead, so the switcher's next tap shows one at once. Called on every
+   * draw of the strip; outposts the tab already holds cost nothing.
+   */
+  near(baseids: readonly string[]): void;
   /** The outposts as the level 3 HCC lists them; null before the list has come. */
   outposts(): readonly HccOutpostRow[] | null;
   /** Asks the server for that list again. */
@@ -404,6 +410,15 @@ export class HccBench {
     }
     stepper.append(prev, middle, next);
     this.strip.replaceChildren(stepper, this.housing());
+    // The two outposts either side of this one, nearest first, held ahead so
+    // the next taps are instant, quick ones too (patch 10.1).
+    if (!locked) {
+      this.host.near(
+        [yards[at + 1], yards[at - 1], yards[at + 2], yards[at - 2]].flatMap((row) =>
+          row && row.kind === "outpost" ? [row.baseid] : [],
+        ),
+      );
+    }
   }
 
   /**

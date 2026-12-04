@@ -182,6 +182,12 @@ describe("Flinger", () => {
       now: { text: "10 cells" },
     });
   });
+
+  it("fling capacity is what one fling carries at each level, 4 the top (patch 10.1)", () => {
+    const rooms = [1, 2, 3, 4].map((l) => row({ t: 5, l }, "Fling capacity"));
+    expect(rooms.map((entry) => entry?.now)).toEqual([{ text: "500" }, { text: "1,000" }, { text: "1,750" }, { text: "2,250" }]);
+    expect(rooms.map((entry) => entry?.next)).toEqual([{ text: "1,000" }, { text: "1,750" }, { text: "2,250" }, undefined]);
+  });
 });
 
 describe("Catapult", () => {
@@ -345,6 +351,12 @@ describe("on an outpost (#191)", () => {
     return buildingInfo(readYard(save).buildings[0]!, "outpost").rows;
   };
   const label = (rows: ReturnType<typeof onOutpost>, name: string) => rows.find((entry) => entry.label === name);
+
+  it("an outpost's Flinger carries the same fling room as the main yard's, 4 the top (patch 10.1)", () => {
+    const rooms = [1, 2, 3, 4].map((l) => label(onOutpost({ t: 5, l }), "Fling capacity"));
+    expect(rooms.map((entry) => entry?.now)).toEqual([{ text: "500" }, { text: "1,000" }, { text: "1,750" }, { text: "2,250" }]);
+    expect(rooms[3]?.next).toBeUndefined();
+  });
 
   it("stops at the outpost's level cap: a level 6 Laser has no next level there", () => {
     expect(label(onOutpost({ t: 23, l: 6 }), "Damage")?.next).toBeUndefined();

@@ -381,6 +381,15 @@ export interface YardStoreOptions {
   api?: YardApi;
   /** The browser's clock, unix seconds. The store corrects it by the server's `currenttime`. */
   clock?: () => number;
+  /**
+   * The server time `save` was caught up to, when that is earlier than its
+   * `currenttime`: a copy kept a while (the level 3 HCC's outposts, patch
+   * 10.1) is opened with `currenttime` at about now, so the clock is right,
+   * and its jobs that ended since this moment are still predicted and
+   * checked with the server as {@link YardStore.tick} does. `currenttime`
+   * when absent.
+   */
+  caughtUpAt?: number;
   timers?: YardStoreTimers;
   /** How long after a job ends the `state` call goes out. 1 s (§2.4). */
   refreshDelayMs?: number;
@@ -530,7 +539,7 @@ export class YardStore implements YardStoreReader, YardStoreActions {
     this.away = options.away ?? [];
     this.income = new IncomePrediction(options.save.buildingresources, options.save.resources);
     this.syncClock(options.save.currenttime);
-    this.markOverdue(options.save.currenttime);
+    this.markOverdue(options.caughtUpAt ?? options.save.currenttime);
   }
 
   /* ── Reading ────────────────────────────────────────────────────────── */

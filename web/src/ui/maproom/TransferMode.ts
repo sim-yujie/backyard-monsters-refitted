@@ -51,12 +51,16 @@ import "@/ui/styles/transfer.css";
  *   then the outposts nearest.
  * - Move from: tapping a yard makes it the one target; tapping another moves
  *   the target there, tapping it again clears it.
- * Tapping a chip opens its stepper (− n/max + Max ✓); a count never goes past
+ * Tapping a chip opens its stepper (− [n]/max + Max ✓; the count takes typing,
+ * patch 10.1); a count never goes past
  * what fits in the target's free room, and "All" fills every type in roster
  * order until the room is full. The plates preview what each yard will get.
  * Hover (touch: press and hold) a plate to see the yard's whole army. Go sends
- * one move to the server (free and instant, every pair checked there), shows
- * what happened, and the plates go.
+ * one move to the server (free and instant, every pair checked there) and a
+ * toast and the plates show what moved. Move mode then stays on for the next
+ * move (patch 10.1, the owner's option B, 4 Dec): the source stays, every
+ * count goes back to 0 and, moving out, the target clears so Go reads "Tap a
+ * yard"; bringing keeps its ticked yards. The close button or Escape ends it.
  *
  * The scene owns the map: it says where each yard is on screen (`place`),
  * passes taps and hovers on the map's hexes in (`tapCell`, `hoverCell`), and
@@ -93,7 +97,6 @@ export const MOVE_TEXT = {
   fromMany: (n: number) => `from ${n} yards`,
   fromOne: (name: string) => `from ${name}`,
   home: "home",
-  moved: (n: number) => `Moved ${formatAmount(n)}`,
   close: "Close move",
 } as const;
 
@@ -121,16 +124,19 @@ export interface TransferModeOptions {
   readonly onMoved: (baseids: readonly string[]) => void;
   /** Outlines the yard the move started from and the yards ticked, on the map itself. */
   readonly mark: (marks: readonly { col: number; row: number; kind: "anchor" | "on" }[] | null) => void;
-  /** Move mode ended (Go, the close button, Escape). */
+  /** Move mode ended (the close button, Escape). */
   readonly onEnd: () => void;
 }
+
+/** Digits only, no leading zeros, at most 7 of them: what the count field keeps of what was typed or pasted. */
+export const typedDigits = (text: string): string => text.replace(/\D/g, "").replace(/^0+(?=\d)/, "").slice(0, 7);
 
 /** Below this hex width the plates shrink to one line; below the next, to a dot. */
 const FULL_PLATE_HEX = 84;
 const SLIM_PLATE_HEX = 44;
 /** A full plate's width (transfer.css): it shrinks a little where hexes are drawn narrower than it. */
 const PLATE_WIDTH = 98;
-/** How long the result stays on the plates before move mode ends. */
+/** How long a move's result stays on the plates (or until the next tap). */
 const RESULT_MS = 2_600;
 /** Press and hold on a touch screen to see a yard's army. */
 const HOLD_MS = 420;
@@ -218,6 +224,44 @@ const roomBar = (yard: ArmyYard, sizeOf: SizeOf, delta: number, className = "xfe
 
 type Place = { x: number; y: number; hexWidth: number };
 
+/**
+ * Makes `parent`'s children exactly `kids`, in order, without taking out a
+ * child that stays: one that has the keyboard (the count being typed) or the
+ * finger (a held −) keeps it.
+ */
+const keepChildren = (parent: HTMLElement, kids: readonly HTMLElement[]): void => {
+  const keep = new Set<Node>(kids);
+  for (const child of [...parent.childNodes]) if (!keep.has(child)) child.remove();
+  let at: ChildNode | null = parent.firstChild;
+  for (const kid of kids) {
+    if (kid === at) {
+      at = at.nextSibling;
+      continue;
+    }
+    parent.insertBefore(kid, at);
+  }
+};
+
+/** A mouse (or trackpad): no on-screen keyboard to pop up. */
+const finePointer = (): boolean =>
+  typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+
+/** The open stepper's parts: − [count] /most + Max ✓. */
+interface Stepper {
+  readonly id: string;
+  readonly chip: HTMLElement;
+  readonly less: HTMLButtonElement;
+  /** The count, typed into (patch 10.1 #4). */
+  readonly field: HTMLInputElement;
+  /** "/150": the most there is. */
+  readonly most: HTMLElement;
+  readonly more: HTMLButtonElement;
+  readonly max: HTMLButtonElement;
+  /** The count when the field was last tapped into: Escape puts it back. */
+  before: number;
+  readonly drop: () => void;
+}
+
 export class TransferMode {
   private readonly options: TransferModeOptions;
   private yards: ArmyYard[] = [];
@@ -232,12 +276,18 @@ export class TransferMode {
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
   private held = false;
   /**
-   * The open stepper's − and +. Every step redraws the tray, so these two are
-   * kept and put back each time: a held button stays the one under the
-   * finger, and its hold (and keyboard focus) lives on. Dropped, with any
-   * hold in progress, when the stepper closes or move mode ends.
+   * The open stepper: its chip and everything in it, made once when it opens
+   * and kept, never taken out of the page, while it stays open. Every step
+   * redraws the tray around it, so a held − or + stays the one under the
+   * finger and its hold lives on, and the count field keeps the keyboard
+   * (and a phone's number pad) while the player types. Dropped, with any hold
+   * in progress, when the stepper closes or move mode ends.
    */
-  private stepper: { id: string; less: HTMLButtonElement; more: HTMLButtonElement; drop: () => void } | null = null;
+  private stepper: Stepper | null = null;
+  /** The tray's two rows and the chip strip, made once per tray: a redraw changes what is in them. */
+  private trayParts: { chipsRow: HTMLElement; chips: HTMLElement; actRow: HTMLElement; fade: () => void } | null = null;
+  /** A phone's on-screen keyboard: what lifts the tray over it while the count field is typed in. */
+  private keyboardWatch: (() => void) | null = null;
   private busy = false;
   /** What the last move did, shown on the plates until move mode ends. */
   private result: { add: MovePlan["add"]; sub: MovePlan["sub"]; total: number } | null = null;
@@ -343,6 +393,7 @@ export class TransferMode {
     this.peekTimer = this.holdTimer = this.resultTimer = null;
     const tray = this.tray;
     this.tray = null;
+    this.trayParts = null;
     tray?.close();
     this.plates.replaceChildren();
     this.plateOf.clear();
@@ -440,6 +491,12 @@ export class TransferMode {
     const state = this.state;
     const anchor = this.anchor;
     if (!state || !anchor) return;
+    // After Go: the last move's result shows until the next change.
+    if (this.result) {
+      this.clearResult();
+      // The next move has begun: the last one's toast steps out of the way (not a refusal).
+      if (!this.toast.classList.contains("is-bad")) this.toast.hidden = true;
+    }
     const sizeOf = this.options.sizeOf;
     const smallest = this.smallest();
     const next = { ...state, ...change };
@@ -460,7 +517,7 @@ export class TransferMode {
     const state = this.state;
     const anchor = this.anchor;
     const yard = this.byId.get(baseid);
-    if (!state || !anchor || !yard || this.busy || this.result) return;
+    if (!state || !anchor || !yard || this.busy) return;
     this.stepping = null;
     if (!state.ticks.includes(baseid) && !canTick(yard, anchor, state.mode, this.options.sizeOf, this.smallest())) {
       this.flashPlate(baseid);
@@ -471,6 +528,12 @@ export class TransferMode {
 
   private plan() {
     return this.memo()?.plan ?? null;
+  }
+
+  private clearResult(): void {
+    this.result = null;
+    if (this.resultTimer) clearTimeout(this.resultTimer);
+    this.resultTimer = null;
   }
 
   /* ── Rendering ────────────────────────────────────────────────────── */
@@ -693,6 +756,8 @@ export class TransferMode {
       return;
     }
     this.peek = baseid;
+    // The army card and a move's toast would sit on each other: the card wins (a refusal stays).
+    if (!this.toast.hidden && !this.toast.classList.contains("is-bad") && this.state && !this.busy) this.toast.hidden = true;
     this.renderPeek();
     if (ms > 0) this.peekTimer = setTimeout(() => this.hidePeek(), ms);
   }
@@ -833,19 +898,18 @@ export class TransferMode {
     const out = state.mode === "out";
     const sizeOf = this.options.sizeOf;
 
-    // − or + has the keyboard: it is moved into the new chip below, which drops focus; put it back after.
-    const active = document.activeElement;
-    const focused = [this.stepper?.less, this.stepper?.more].find((node) => node !== undefined && node === active) ?? null;
-
-    // Keep the chips' scroll where it was.
-    const oldStrip = tray.body.querySelector<HTMLElement>(".xfer-chips");
-    const scrollLeft = oldStrip?.scrollLeft ?? 0;
+    // The rows and the strip stay; what is in them changes. The open stepper's
+    // chip is put back where it was, never taken out: a held − or + and the
+    // count being typed keep the finger and the keyboard.
+    const parts = this.trayParts ?? this.makeTrayParts(tray);
+    const { chips, chipsRow, actRow } = parts;
+    const scrollLeft = chips.scrollLeft;
 
     const types = this.types();
-    const chips = el("div", "xfer-chips");
-    chips.setAttribute("role", "group");
-    if (types.length === 0) chips.append(el("span", "xfer-tray__none", out ? MOVE_TEXT.noneHere : MOVE_TEXT.noneOut));
-    for (const id of types) chips.append(this.chip(id, state, held, room));
+    const nodes: HTMLElement[] = [];
+    if (types.length === 0) nodes.push(el("span", "xfer-tray__none", out ? MOVE_TEXT.noneHere : MOVE_TEXT.noneOut));
+    for (const id of types) nodes.push(this.chip(id, state, held, room));
+    keepChildren(chips, nodes);
 
     // "All": as many of every type as fit, in roster order.
     const all = button("btn btn--outline xfer-all", "Pick as many as fit, every monster");
@@ -854,16 +918,14 @@ export class TransferMode {
     const filled = fillAll(types, held, room, sizeOf);
     const same = Object.keys(filled).length === Object.keys(state.picks).length &&
       Object.entries(filled).every(([id, n]) => state.picks[id] === n);
-    all.disabled = types.length === 0 || same || this.busy || this.result !== null;
+    all.disabled = types.length === 0 || same || this.busy;
     all.addEventListener("click", () => {
       this.stepping = null;
       const latest = this.plan();
       if (!latest) return;
       this.update({ picks: fillAll(this.types(), latest.held, latest.room, sizeOf) });
     });
-
-    const rowA = el("div", "xfer-tray__row xfer-tray__row--chips");
-    rowA.append(chips, all);
+    keepChildren(chipsRow, [chips, all]);
 
     // Status: the room left at the target, counting down as monsters are picked.
     const status = el("div", "xfer-status");
@@ -882,13 +944,10 @@ export class TransferMode {
       status.append(left);
     }
 
-    // Go says the next step until there is something to move.
+    // Go says the next step until there is something to move, right after a
+    // move too (the toast and the plates say what moved).
     const go = button("btn btn--primary xfer-go");
-    if (this.result) {
-      // Done: what moved, until move mode ends a moment later.
-      go.classList.add("is-done");
-      go.append(el("i", "xfer-chip__check"), el("span", "", MOVE_TEXT.moved(this.result.total)));
-    } else if (plan.total > 0 && target) {
+    if (plan.total > 0 && target) {
       if (out) {
         go.append(
           el("span", "", MOVE_TEXT.move(plan.total)),
@@ -903,13 +962,10 @@ export class TransferMode {
       const words = state.ticks.length === 0 ? (out ? MOVE_TEXT.tickOut : MOVE_TEXT.tickIn) : MOVE_TEXT.pickFirst;
       go.append(el("span", "", words));
     }
-    go.disabled = plan.total <= 0 || this.busy || this.result !== null;
+    go.disabled = plan.total <= 0 || this.busy;
     go.addEventListener("click", () => void this.go());
+    actRow.replaceChildren(status, go);
 
-    const rowB = el("div", "xfer-tray__row xfer-tray__row--act");
-    rowB.append(status, go);
-    tray.setContent(rowA, rowB);
-    if (focused?.isConnected && !focused.disabled) focused.focus({ preventScroll: true });
     chips.scrollLeft = scrollLeft;
     // A stepper just opened: bring all of it into sight.
     const open = this.revealStep ? chips.querySelector<HTMLElement>(".xfer-chip.is-stepping") : null;
@@ -920,6 +976,21 @@ export class TransferMode {
       if (box.right > strip.right) chips.scrollLeft += box.right - strip.right + 4;
       else if (box.left < strip.left) chips.scrollLeft -= strip.left - box.left + 4;
     }
+    requestAnimationFrame(parts.fade);
+    tray.element.classList.toggle("is-busy", this.busy);
+    // The map's tools sit above the tray while it is up.
+    requestAnimationFrame(() => {
+      if (this.tray !== tray) return;
+      this.options.layer.style.setProperty("--xfer-tray-height", `${Math.round(tray.element.offsetHeight)}px`);
+    });
+  }
+
+  /** The tray's rows and its chip strip, once per tray. */
+  private makeTrayParts(tray: Panel): NonNullable<TransferMode["trayParts"]> {
+    const chips = el("div", "xfer-chips");
+    chips.setAttribute("role", "group");
+    const chipsRow = el("div", "xfer-tray__row xfer-tray__row--chips");
+    const actRow = el("div", "xfer-tray__row xfer-tray__row--act");
     // More chips than fit: the strip fades at its right edge until scrolled to the end.
     const fade = (): void => {
       chips.classList.toggle("is-more-right", chips.scrollLeft + chips.clientWidth < chips.scrollWidth - 4);
@@ -936,65 +1007,44 @@ export class TransferMode {
       },
       { passive: false },
     );
-    requestAnimationFrame(fade);
-    tray.element.classList.toggle("is-busy", this.busy);
-    // The map's tools sit above the tray while it is up.
-    requestAnimationFrame(() => {
-      if (this.tray !== tray) return;
-      this.options.layer.style.setProperty("--xfer-tray-height", `${Math.round(tray.element.offsetHeight)}px`);
-    });
+    tray.setContent(chipsRow, actRow);
+    const parts = { chips, chipsRow, actRow, fade };
+    this.trayParts = parts;
+    return parts;
   }
 
   /**
    * One monster type in the tray: its picture and "picked/most". A tap
-   * anywhere on it opens its stepper: − n/most + Max ✓. The most is what the
-   * ticked yards hold; + and Max stop where the next one would not fit.
+   * anywhere on it opens its stepper: − [n] /most + Max ✓. The most is what
+   * the ticked yards hold; + and Max stop where the next one would not fit,
+   * and so does a typed count (patch 10.1 #4).
    */
   private chip(id: string, state: MoveState, held: (id: string) => number, room: number | null): HTMLElement {
     const name = monsterName(id);
     const most = held(id);
     const now = Math.min(state.picks[id] ?? 0, most);
-    const set = (n: number): void => {
-      const latest = this.state;
-      if (!latest) return;
-      this.update({ picks: { ...latest.picks, [id]: Math.max(0, n) } });
-    };
 
     if (this.stepping === id && most > 0) {
-      const chip = el("div", "xfer-chip is-stepping");
-      chip.dataset["id"] = id;
-      if (now > 0) chip.classList.add("is-on");
+      const stepper = this.stepperFor(id, name);
       const cap = maxFor(id, state.picks, held, room, this.options.sizeOf);
-      const face = el("span", "xfer-chip__face");
-      face.title = name;
-      face.append(portrait(id, "xfer-chip__pic"));
-      const { less, more } = this.stepperFor(id, name);
-      less.disabled = now <= 0;
-      const value = el("output", "xfer-step__n");
-      value.append(el("b", "", formatAmount(now)), el("small", "", `/${formatAmount(most)}`));
-      more.disabled = now >= cap;
+      stepper.chip.classList.toggle("is-on", now > 0);
+      stepper.less.disabled = now <= 0;
+      stepper.more.disabled = now >= cap;
       // Stopped by the room, not by the count: say so.
-      if (now >= cap && cap < most) more.title = MOVE_TEXT.full;
-      else more.removeAttribute("title");
-      const max = button("xfer-step xfer-step--max", `As many ${name} as fit`);
-      max.textContent = MOVE_TEXT.max;
-      max.disabled = now >= cap;
-      max.addEventListener("click", () => set(cap));
-      const ok = button("xfer-step xfer-step--ok", "Done");
-      ok.append(el("i", "xfer-chip__check"));
-      ok.addEventListener("click", () => {
-        this.stepping = null;
-        this.render();
-      });
-      chip.append(face, less, value, more, max, ok);
-      return chip;
+      if (now >= cap && cap < most) stepper.more.title = MOVE_TEXT.full;
+      else stepper.more.removeAttribute("title");
+      stepper.max.disabled = now >= cap;
+      stepper.most.textContent = `/${formatAmount(most)}`;
+      // Not under the player's typing: the field shows what is picked.
+      if (document.activeElement !== stepper.field) stepper.field.value = formatAmount(now);
+      return stepper.chip;
     }
 
     // Closed: the whole chip is one button.
     const chip = button("xfer-chip", `${name}: ${formatAmount(now)} of ${formatAmount(most)}, tap to set how many`);
     chip.dataset["id"] = id;
     if (now > 0) chip.classList.add("is-on");
-    chip.disabled = most <= 0 || this.busy || this.result !== null;
+    chip.disabled = most <= 0 || this.busy;
     const face = el("span", "xfer-chip__face");
     face.append(portrait(id, "xfer-chip__pic"));
     const count = el("span", "xfer-chip__count");
@@ -1008,16 +1058,21 @@ export class TransferMode {
       this.stepping = id;
       this.revealStep = true;
       this.render();
+      // With a mouse, the count is ready to type into at once; a phone keeps
+      // its keyboard down until the number itself is tapped.
+      if (finePointer()) this.stepper?.field.focus({ preventScroll: true });
     });
     return chip;
   }
 
   /**
-   * The − and + of the stepper open on `id`, made once and kept across
-   * redraws. A tap steps one; held, they repeat and speed up (owner, 29 Nov
-   * 2026, "Speeds up": ones, then tens, then hundreds; see `speedUpSize`).
+   * The stepper open on `id`, made once and kept across redraws. A tap on −
+   * or + steps one; held, they repeat and speed up (owner, 29 Nov 2026,
+   * "Speeds up": ones, then tens, then hundreds; see `speedUpSize`). The
+   * count between them takes typing (patch 10.1 #4, owner: "Possible to make
+   * it typable?").
    */
-  private stepperFor(id: string, name: string): { less: HTMLButtonElement; more: HTMLButtonElement } {
+  private stepperFor(id: string, name: string): Stepper {
     if (this.stepper?.id === id) return this.stepper;
     this.dropStepper();
     const make = (dir: 1 | -1, label: string, text: string) => {
@@ -1035,22 +1090,208 @@ export class TransferMode {
     };
     const less = make(-1, `Fewer ${name}`, "−");
     const more = make(1, `More ${name}`, "+");
+
+    const chip = el("div", "xfer-chip is-stepping");
+    chip.dataset["id"] = id;
+    const face = el("span", "xfer-chip__face");
+    face.title = name;
+    face.append(portrait(id, "xfer-chip__pic"));
+
+    // The count: tap it and type. A phone shows its number pad.
+    const value = el("label", "xfer-step__n");
+    const field = el("input", "xfer-step__field");
+    field.type = "text";
+    field.inputMode = "numeric";
+    field.pattern = "[0-9]*";
+    field.autocomplete = "off";
+    field.spellcheck = false;
+    field.enterKeyHint = "done";
+    field.maxLength = 9;
+    field.setAttribute("aria-label", `How many ${name}`);
+    const mostNode = el("small", "xfer-step__most");
+    value.append(field, mostNode);
+
+    const max = button("xfer-step xfer-step--max", `As many ${name} as fit`);
+    max.textContent = MOVE_TEXT.max;
+    max.addEventListener("click", () => this.setPick(id, this.capOf(id)));
+    const ok = button("xfer-step xfer-step--ok", "Done");
+    ok.append(el("i", "xfer-chip__check"));
+    ok.addEventListener("click", () => this.closeStepper());
+    chip.append(face, less.node, value, more.node, max, ok);
+
+    const unhook = this.wireField(id, field);
     this.stepper = {
       id,
+      chip,
       less: less.node,
+      field,
+      most: mostNode,
       more: more.node,
+      max,
+      before: 0,
       drop: () => {
         less.drop();
         more.drop();
+        unhook();
+        this.stopKeyboardWatch();
       },
     };
     return this.stepper;
+  }
+
+  /**
+   * Typing a count (patch 10.1 #4). Every keystroke sets the count at once
+   * (no server call: the plates and the room left follow it), digits only, so
+   * a paste of "1,818" is 1818 and letters do nothing; empty is 0. Past what
+   * fits it stops at the most that fits and says which limit with a pulse:
+   * the "/150" (that is all there is) or the room left (the target is full).
+   * Enter or ✓ closes the stepper with the count; Escape puts back the count
+   * from before the typing and closes the stepper only (a second Escape
+   * closes move mode).
+   */
+  private wireField(id: string, field: HTMLInputElement): () => void {
+    const onFocus = (): void => {
+      const stepper = this.stepper;
+      if (stepper?.field !== field) return;
+      stepper.before = this.pickOf(id);
+      field.value = String(stepper.before);
+      // Typing replaces the count: select it all, and again after the tap's
+      // own caret, but never once a digit is in (a slow frame on a busy phone
+      // came after the first digit and the second replaced it).
+      let typed = false;
+      field.addEventListener("input", () => (typed = true), { once: true });
+      field.select();
+      requestAnimationFrame(() => {
+        if (document.activeElement === field && !typed) field.select();
+      });
+      this.watchKeyboard();
+    };
+    const onInput = (): void => {
+      if (!this.state || this.busy) return;
+      const digits = typedDigits(field.value);
+      const cap = this.capOf(id);
+      const typed = digits === "" ? 0 : Number(digits);
+      const n = Math.min(typed, cap);
+      const shown = typed > cap ? String(cap) : digits;
+      if (field.value !== shown) field.value = shown;
+      if (n !== this.pickOf(id)) this.setPick(id, n);
+      if (typed > cap) this.flashCap(id);
+    };
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        event.stopPropagation();
+        this.closeStepper();
+      } else if (event.key === "Escape") {
+        // Not the tray's Escape (that closes move mode): this one undoes the typing.
+        event.preventDefault();
+        event.stopPropagation();
+        const back = this.stepper?.field === field ? this.stepper.before : this.pickOf(id);
+        this.stepping = null;
+        const state = this.state;
+        if (state) this.update({ picks: { ...state.picks, [id]: Math.min(back, this.capOf(id)) } });
+      } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+        event.preventDefault();
+        const n = Math.min(this.capOf(id), Math.max(0, this.pickOf(id) + (event.key === "ArrowUp" ? 1 : -1)));
+        this.setPick(id, n);
+        field.value = String(n);
+      }
+    };
+    const onBlur = (): void => {
+      this.stopKeyboardWatch();
+      // Left empty, or with what was typed: the field shows the count as the chip does.
+      if (this.stepper?.field === field && this.state) field.value = formatAmount(this.pickOf(id));
+    };
+    field.addEventListener("focus", onFocus);
+    field.addEventListener("input", onInput);
+    field.addEventListener("keydown", onKey);
+    field.addEventListener("blur", onBlur);
+    return () => {
+      field.removeEventListener("focus", onFocus);
+      field.removeEventListener("input", onInput);
+      field.removeEventListener("keydown", onKey);
+      field.removeEventListener("blur", onBlur);
+    };
+  }
+
+  /** A short pulse on what stopped a typed count: the "/most" (all there is) or the room left (the target is full). */
+  private flashCap(id: string): void {
+    const stepper = this.stepper;
+    const current = this.plan();
+    if (!stepper || !current) return;
+    const byRoom = this.capOf(id) < current.held(id);
+    const limit = byRoom ? this.tray?.body.querySelector<HTMLElement>(".xfer-status__item") : stepper.most;
+    for (const node of [stepper.field, limit]) {
+      if (!node) continue;
+      node.classList.remove("is-capped");
+      void node.offsetWidth;
+      node.classList.add("is-capped");
+    }
+  }
+
+  /**
+   * A phone's keyboard covers the bottom of the screen, where the tray is:
+   * while the count is typed in, the tray rides on top of it.
+   */
+  private watchKeyboard(): void {
+    this.stopKeyboardWatch();
+    const view = typeof window === "undefined" ? undefined : window.visualViewport;
+    if (!view) return;
+    const layer = this.options.layer;
+    const lift = (): void => {
+      const covered = Math.round(window.innerHeight - view.height - view.offsetTop);
+      // A few dozen pixels is a browser bar coming and going, not a keyboard.
+      const keyboard = covered > 80 ? covered : 0;
+      if (keyboard > 0) layer.style.setProperty("--xfer-kb", `${keyboard}px`);
+      else layer.style.removeProperty("--xfer-kb");
+      this.tray?.element.classList.toggle("is-keyboard", keyboard > 0);
+    };
+    view.addEventListener("resize", lift);
+    view.addEventListener("scroll", lift);
+    lift();
+    this.keyboardWatch = () => {
+      view.removeEventListener("resize", lift);
+      view.removeEventListener("scroll", lift);
+      layer.style.removeProperty("--xfer-kb");
+      this.tray?.element.classList.remove("is-keyboard");
+    };
+  }
+
+  private stopKeyboardWatch(): void {
+    const stop = this.keyboardWatch;
+    this.keyboardWatch = null;
+    stop?.();
   }
 
   private dropStepper(): void {
     const stepper = this.stepper;
     this.stepper = null;
     stepper?.drop();
+  }
+
+  private closeStepper(): void {
+    this.stepping = null;
+    this.render();
+  }
+
+  /** How many of `id` are picked now. */
+  private pickOf(id: string): number {
+    const state = this.state;
+    const current = this.plan();
+    return state && current ? Math.min(state.picks[id] ?? 0, current.held(id)) : 0;
+  }
+
+  /** The most of `id` that can be picked now, with the other picks as they are. */
+  private capOf(id: string): number {
+    const state = this.state;
+    const current = this.plan();
+    return state && current ? maxFor(id, state.picks, current.held, current.room, this.options.sizeOf) : 0;
+  }
+
+  private setPick(id: string, n: number): void {
+    const state = this.state;
+    if (!state) return;
+    this.update({ picks: { ...state.picks, [id]: Math.max(0, n) } });
   }
 
   /**
@@ -1061,7 +1302,7 @@ export class TransferMode {
   private holdStep(id: string, dir: 1 | -1, heldMs: number): boolean {
     const state = this.state;
     const current = this.plan();
-    if (!state || !current || this.stepping !== id || this.busy || this.result) return false;
+    if (!state || !current || this.stepping !== id || this.busy) return false;
     const now = Math.min(state.picks[id] ?? 0, current.held(id));
     const cap = maxFor(id, state.picks, current.held, current.room, this.options.sizeOf);
     if (dir > 0 ? now >= cap : now <= 0) return false;
@@ -1094,10 +1335,21 @@ export class TransferMode {
       this.yards = this.yards.map((yard) => this.byId.get(yard.baseid) ?? yard);
       this.options.onMoved(pairs.flatMap((pair) => [pair.from, pair.to]));
       this.busy = false;
-      this.result = { add: plan.add, sub: plan.sub, total: plan.total };
+      const result = { add: plan.add, sub: plan.sub, total: plan.total };
       this.showResult(plan, src, dst);
+      // Move mode stays on (patch 10.1 #3, option B): the next move starts at
+      // once. Moving out clears the target ("Tap a yard"); bringing keeps its
+      // ticked yards, less any that emptied. Every count goes back to 0.
+      this.update({ ticks: state.mode === "in" ? state.ticks : [], picks: {} });
+      // What moved shows on the plates until the next tap.
+      this.result = result;
       this.render();
-      this.resultTimer = setTimeout(() => this.end(), RESULT_MS);
+      this.resultTimer = setTimeout(() => {
+        this.resultTimer = null;
+        if (!this.result || !this.state) return;
+        this.result = null;
+        this.render();
+      }, RESULT_MS);
     } catch (caught) {
       if (this.state !== state) return;
       this.busy = false;

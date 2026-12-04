@@ -10,6 +10,7 @@ import {
   RETREAT_GRACE_SECONDS,
   TICKS_PER_SECOND,
   buildEngineYard,
+  flingerPayload,
   championByType,
   createBattle,
   damagePercent,
@@ -422,6 +423,14 @@ export const servedRanks = (raw: unknown): MonsterRanks => {
   }
   return ranks;
 };
+
+/**
+ * The load's `flingroom` (patch 10.1): what one fling of a normal attack may
+ * carry, from the attacker's Flinger level when the server minted the attack.
+ * Undefined unless it is a whole number of 0 or more.
+ */
+export const servedFlingRoom = (raw: unknown): number | undefined =>
+  typeof raw === "number" && Number.isSafeInteger(raw) && raw >= 0 ? raw : undefined;
 
 /** The load's `attackerlevel`, when it is a whole level of 1 or more. */
 export const servedLevel = (raw: unknown): number | undefined =>
@@ -1150,6 +1159,18 @@ export class AttackSession {
   /** The Monster Lab ranks the battle is fought at (issue #352), {@link servedRanks} once loaded. */
   get ranks(): MonsterRanks {
     return this.ranks_;
+  }
+
+  /**
+   * What one fling may carry: the room the attack load served
+   * (`flingroom`, patch 10.1: the attacker's Flinger level), else the one
+   * the target's roster set (a Descent's or Moloch tribe's Flinger), else
+   * 2,250 (`flingerPayload`: the Wild Monster Baiter, Watch, an older server).
+   */
+  get flingRoom(): number {
+    return (
+      servedFlingRoom(this.response?.flingroom) ?? this.target.roster.flingCapacity ?? flingerPayload()
+    );
   }
 
   /* ── Reading ────────────────────────────────────────────────────────── */

@@ -4,7 +4,6 @@ import {
   bucketCost,
   dropRadius,
   flingCost,
-  flingerPayload,
   isChampionStance,
   type ChampionStance,
   type Roster,
@@ -258,9 +257,9 @@ export class Bucket {
     return champion ? flingCost({ monsters: {}, champion }, this.session.levels) : 0;
   }
 
-  /** The flinger's payload: what one drop may cost at most; the server's, when it set one. */
+  /** The flinger's payload: what one drop may cost at most (`AttackSession.flingRoom`). */
   capacity(): number {
-    return this.session.target.roster.flingCapacity ?? flingerPayload();
+    return this.session.flingRoom;
   }
 
   /**

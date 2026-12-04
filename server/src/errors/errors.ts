@@ -1173,8 +1173,10 @@ export type AutoAttackRefusal =
   | "failed"
   | "noRoom"
   | "movesChanged"
+  | "planChanged"
   | "planOnBuilding"
-  | "smartMoveOff";
+  | "smartMoveOff"
+  | "flingRoom";
 
 const AUTO_ATTACK_REFUSAL_MESSAGES: Record<AutoAttackRefusal, string> = {
   notMapRoom2: "Auto-attack is for Map Room 2 only.",
@@ -1187,8 +1189,10 @@ const AUTO_ATTACK_REFUSAL_MESSAGES: Record<AutoAttackRefusal, string> = {
   failed: "The auto-attack could not be worked out. Nothing was spent.",
   noRoom: "Not enough Monster Housing in range.",
   movesChanged: "Your yards changed since you looked. Check the moves again.",
+  planChanged: "Your plan changed — check it again.",
   planOnBuilding: "Attack once by hand on a fresh camp to record a new plan.",
   smartMoveOff: "Smart moving is off in Settings.",
+  flingRoom: "This plan flings more than your Flinger holds. Attack a fresh camp once by hand to record a new plan.",
 };
 
 /**
@@ -1197,11 +1201,16 @@ const AUTO_ATTACK_REFUSAL_MESSAGES: Record<AutoAttackRefusal, string> = {
  * can list it. Smart Repeat attack (16 Nov 2026) adds `noRoom` (the monsters
  * could be gathered but the yards in range cannot house them; carries
  * `noRoom` and `yards`) and `movesChanged` (the moves needed are not the ones
- * the player agreed to; the client asks for the plan again). `busy` is a 503: the server's replay workers are full.
+ * the player agreed to; the client asks for the plan again). `planChanged`
+ * (patch 10.1): the plan or the fee is not the one the window showed (the
+ * run sends both back); nothing is spent and the web shows the new plan. `busy` is a 503: the server's replay workers are full.
  * `planOnBuilding` (beta 9): a fling of the saved plan would land on a building
  * of the camp's fresh layout (`autoAttack/planCheck.ts`); nothing is spent.
  * `smartMoveOff` (smart moving, beta 9): a hand attack asked for moves while
  * the account's "Smart moving" setting is off (`autoAttack/smartMove.ts`).
+ * `flingRoom` (patch 10.1): the plan's biggest fling is more than the
+ * Flinger in range holds now (`autoAttack/planFlingRoom.ts`; carries
+ * `biggest` and `room`); refused before the fee, never trimmed.
  *
  * @param {AutoAttackRefusal} reason - Which rule refused it.
  * @param {object} [details] - Anything the refusal carries, such as `missing`.

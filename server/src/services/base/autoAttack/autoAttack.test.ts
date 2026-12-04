@@ -444,6 +444,15 @@ describe("runAutoAttack lands the plan", () => {
     });
   }, REPLAY_TIMEOUT_MS);
 
+  test("runs when the window showed this plan and fee, and when an older page sends neither (patch 10.1)", async () => {
+    const recordedAt = Math.floor(planRow!.recorded_at.getTime() / 1000);
+    const shown = await runAutoAttack(user() as never, CAMP, undefined, undefined, { recordedAt, fee: 2_000_000 });
+    expect(shown.fee).toBe(2_000_000);
+    reset();
+    const older = await runAutoAttack(user() as never, CAMP);
+    expect(older.fee).toBe(2_000_000);
+  });
+
   test("keeps the battle for Watch: the plan under a fresh seed, retreat included, to where the battle ended", async () => {
     await runAutoAttack(user() as never, CAMP);
     const replay = (await lastAutoAttackReplay(ATTACKER))!;
@@ -605,6 +614,20 @@ describe("runAutoAttack refuses, writing nothing", () => {
     nothingWritten();
   });
 
+  test("a plan or fee other than the window showed (patch 10.1): planChanged, nothing spent", async () => {
+    const recordedAt = Math.floor(planRow!.recorded_at.getTime() / 1000);
+    const changed = await refusal(runAutoAttack(user() as never, CAMP, undefined, undefined, { recordedAt: recordedAt - 60, fee: 2_000_000 }));
+    expect(changed.reason).toBe("planChanged");
+    expect(changed.message).toBe("Your plan changed — check it again.");
+    expect((await refusal(runAutoAttack(user() as never, CAMP, undefined, undefined, { recordedAt, fee: 1_500_000 }))).reason).toBe(
+      "planChanged",
+    );
+    expect(userSave.monsters.housed).toEqual({ C1: 200 });
+    expect(userSave.resources.r3).toBe(5_000_000);
+    expect(store.has(autoAttackLockKey(ATTACKER))).toBe(false);
+    nothingWritten();
+  });
+
   test("one already in progress", async () => {
     store.set(autoAttackLockKey(ATTACKER), "1");
     expect((await refusal(runAutoAttack(user() as never, CAMP))).reason).toBe("inFlight");
@@ -654,6 +677,19 @@ describe("runAutoAttack refuses, writing nothing", () => {
     const refused = await refusal(runAutoAttack(user() as never, CAMP));
     expect(refused.reason).toBe("outOfRange");
     expect(refused.message).toBe("This camp is out of your Flingers' range.");
+    nothingWritten();
+  });
+
+  test("a plan whose biggest fling is more than the Flinger holds now, before the fee (patch 10.1)", async () => {
+    // The plan flung 150 Pokeys (1,050) with a champion; a level 1 Flinger holds 500.
+    userSave.flinger = 1;
+    const refused = await refusal(runAutoAttack(user() as never, CAMP));
+    expect(refused.reason).toBe("flingRoom");
+    expect(refused.room).toBe(500);
+    expect(refused.biggest).toBeGreaterThan(1050);
+    expect(refused.message).toBe(
+      "This plan flings more than your Flinger holds. Attack a fresh camp once by hand to record a new plan."
+    );
     nothingWritten();
   });
 
@@ -715,6 +751,18 @@ describe("autoAttackPlanFor", () => {
     const answer = await autoAttackPlanFor(user() as never, CAMP);
     expect(answer.plan).not.toBeNull();
     expect(answer.outOfRange).toBe(true);
+  });
+
+  test("a plan over the room the Flinger has now is refused in the plan check, with the numbers (patch 10.1)", async () => {
+    userSave.flinger = 2;
+    const answer = await autoAttackPlanFor(user() as never, CAMP);
+    expect(answer.overRoom).toMatchObject({ room: 1000 });
+    expect(answer.overRoom!.biggest).toBeGreaterThan(1050);
+    expect(flush).not.toHaveBeenCalled();
+    expect(mint).not.toHaveBeenCalled();
+    // A level 4 Flinger's 2,250 holds it.
+    userSave.flinger = 4;
+    expect((await autoAttackPlanFor(user() as never, CAMP)).overRoom).toBeNull();
   });
 
   test("no plan for the camp's tribe and level", async () => {

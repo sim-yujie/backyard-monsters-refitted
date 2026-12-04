@@ -302,6 +302,9 @@ export const NOT_REAL_ACTION_ROUTES: readonly string[] = [
   "POST /api/:apiVersion/bm/neighbours/get",
   "POST /api/:apiVersion/bm/inferno/load",
   "POST /api/:apiVersion/bm/inferno/view",
+  // The level 3 HCC's look-ahead at nearby outposts (patch 10.1): the Hatch tab
+  // sends it by itself, locks and writes nothing, so it is a read, as hatchery/outposts.
+  "POST /api/:apiVersion/bm/hcc/peek",
   "POST /api/:apiVersion/bm/presence",
   "POST /api/:apiVersion/bm/presence/check",
   "POST /api/:apiVersion/player/getmessagethread",
