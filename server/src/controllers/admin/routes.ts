@@ -33,6 +33,7 @@ import { mountAdminMonsterMadnessRoutes } from "./monsterMadness.js";
 import { mountAdminWaveEventRoutes } from "./waveEvents.js";
 import { mountAdminWeekendRoutes } from "./weekend.js";
 import { mountAdminFrostRaidRoutes } from "./frostRaid.js";
+import { mountAdminInfernoRaidRoutes } from "./infernoRaid.js";
 import { mountAdminMaintenanceRoutes } from "./maintenance.js";
 import { mountAdminStarFigureRoutes } from "./starFigures.js";
 import { daysBetween, readDailyStats, statsOverview, type StatsDeps } from "../../services/stats/dailyStats.js";
@@ -234,6 +235,7 @@ export const mountAdminRoutes = (router: Router): void => {
   mountAdminMonsterMadnessRoutes(router, admin, adminOnly, () => postgres.em.fork());
   // Frostmaw's frost raid test hook, off on live (`frostRaid.ts`).
   mountAdminFrostRaidRoutes(router, admin, adminOnly, () => postgres.em.fork());
+  mountAdminInfernoRaidRoutes(router, admin, adminOnly, () => postgres.em.fork());
   // Wave events' old panel: read-only since the events schedule (`waveEvents.ts`).
   mountAdminWaveEventRoutes(router, admin, adminOnly, () => postgres.em.fork());
 

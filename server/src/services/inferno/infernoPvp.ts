@@ -218,3 +218,16 @@ export const defendersAfterBattle = (
     after: battle.buildinghealthdata,
     garrisons: battle.bunkerGarrisons,
   }).housed;
+
+/** The garrisons of the Monster Bunkers alone: a Housing Bunker's monsters are the yard's housed ones. */
+export const monsterBunkersOnly = (
+  buildingdata: BuildingDataMap | null | undefined,
+  garrisons: Readonly<Record<number, Readonly<Record<string, number>>>>
+): Record<number, Readonly<Record<string, number>>> => {
+  const housing = new Set(
+    Object.entries(buildingdata ?? {})
+      .filter(([, entry]) => Number(entry?.t) === HOUSING_BUNKER_TYPE)
+      .map(([key, entry]) => Math.floor(Number(entry?.id ?? key)))
+  );
+  return Object.fromEntries(Object.entries(garrisons).filter(([id]) => !housing.has(Number(id))));
+};

@@ -6,6 +6,7 @@ import {
   engageRaid,
   finishRaid,
   forceFrostRaid,
+  forceInfernoRaid,
   makeRaidDue,
   prepareRaid,
   setRaidPreference,
@@ -89,7 +90,15 @@ export const raidFrequency: KoaController = async (ctx) => {
 export const raidDevDue: KoaController = async (ctx) => {
   if (!devCheckEnabled()) throw raidRefusedErr("badRequest");
   const user: User = ctx.authUser;
-  const body = ctx.request.body as { threat?: unknown; frost?: unknown; forget?: unknown } | undefined;
+  const body = ctx.request.body as { threat?: unknown; frost?: unknown; forget?: unknown; inferno?: unknown } | undefined;
+  // Beta 11: Moloch's raid on the Inferno yard now (`forceInfernoRaid`).
+  if (body?.inferno === true) {
+    const forced = await forceInfernoRaid(postgres.em, user.userid, getCurrentDateTime());
+    if (!forced) throw raidRefusedErr("noRaid");
+    ctx.status = Status.OK;
+    ctx.body = { error: 0, ...forced };
+    return;
+  }
   // Beta 10: Frostmaw's frost raid now, as the admin hook makes one (`forceFrostRaid`).
   if (body?.frost === true) {
     const forced = await forceFrostRaid(postgres.em, user.userid, getCurrentDateTime(), {

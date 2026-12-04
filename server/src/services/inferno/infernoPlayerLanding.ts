@@ -10,7 +10,6 @@ import { User } from "../../database/models/user.model.js";
 import { BaseType } from "../../enums/Base.js";
 import { attackNotBoundErr, noInfernoYardErr } from "../../errors/errors.js";
 import {
-  HOUSING_BUNKER_TYPE,
   LOW_LEVEL_LOOT_CEILING,
   RESOURCE_KEYS,
   lowLevelLootBonus,
@@ -52,7 +51,7 @@ import {
   releaseInfernoPlayerFinalLock,
   type InfernoPlayerSession,
 } from "./infernoPlayerSession.js";
-import { housedAfterBattle, inInfernoRange, withAttackFrom, withAttackOn } from "./infernoPvp.js";
+import { housedAfterBattle, inInfernoRange, monsterBunkersOnly, withAttackFrom, withAttackOn } from "./infernoPvp.js";
 import { infernoYardLevel } from "./infernoTribes.js";
 
 type BaseSaveData = TypeOf<typeof BaseSaveSchema>;
@@ -418,18 +417,6 @@ const committedArmy = (attack: InfernoPlayerSession): Counts => {
   return army;
 };
 
-/** The garrisons of the Monster Bunkers alone: a Housing Bunker's monsters are the yard's housed ones. */
-const monsterBunkersOnly = (
-  buildingdata: Save["buildingdata"],
-  garrisons: Readonly<Record<number, Readonly<Record<string, number>>>>
-): Record<number, Readonly<Record<string, number>>> => {
-  const housing = new Set(
-    Object.entries(buildingdata ?? {})
-      .filter(([, entry]) => Number(entry?.t) === HOUSING_BUNKER_TYPE)
-      .map(([key, entry]) => Math.floor(Number(entry?.id ?? key)))
-  );
-  return Object.fromEntries(Object.entries(garrisons).filter(([id]) => !housing.has(Number(id))));
-};
 
 /**
  * The revenge counters (`maproom_inferno.neighbors`): one more attack from
