@@ -22,8 +22,8 @@ Astro.response.headers.set(
 
 const changelog = entries.sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
 const latest = changelog.slice(0, 2);
-// The beta 9 changelog entry, for the "full list" link in its section.
-const beta9Log = changelog.find((entry) => entry.id.includes("beta-9"));
+// The beta 10 changelog entry, for the "full list" link in its section.
+const beta10Log = changelog.find((entry) => entry.id.includes("beta-10"));
 
 const fmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
@@ -96,40 +96,40 @@ const whatsNew = [
   },
 ];
 
-// "New in beta 9": the three features with their own guide. Pictures are
+// "New in beta 10": the three features with their own guide. Pictures are
 // real in-game screenshots (yardtester), the same crops as the guide cards
-// in public/images/guides/ (720 x 360).
-const beta9 = [
+// in public/images/guides/ (720 x 360). A card without `img` shows text only.
+const beta10: { title: string; text: string; img?: string; alt: string; guide: string }[] = [
   {
-    title: "Hatchery Control Centre 2 and 3",
-    text: "A longer queue, presets you send with one tap, and at level 3, your outposts' hatcheries run from home.",
-    img: "/images/guides/hcc-card.webp",
-    alt: "The Hatch tab running the outpost North Gate from home, with two presets and a Send button",
-    guide: "/guides/hatchery-control-centre/",
+    title: "Events and the event prize",
+    text: "Wild Monster Invasion, Wild Monster Invasion 2, Brukkarg War and Monster Madness come in the weeks ahead. Clear one and pick a Spurtz Cannon or a champion crystal.",
+    img: "/images/guides/events-card.webp",
+    alt: "A Gold Spurtz Cannon on a main yard",
+    guide: "/guides/events-and-prizes/",
   },
   {
-    title: "Move monsters on the map",
-    text: "Bring monsters to a yard or send them out, right on Map Room 2. Free and instant.",
-    img: "/images/guides/move-card.webp",
-    alt: "Map Room 2: your yards with their monster plates while monsters are brought to one outpost",
-    guide: "/guides/move-monsters/",
+    title: "Champion abilities",
+    text: "Gorgo, Drull, Fomor and Korath learn 3 abilities each, unlocked with champion crystals.",
+    img: "/images/guides/abilities-card.webp",
+    alt: "The Abilities view: Gorgo's and Drull's three abilities and their Unlock buttons",
+    guide: "/guides/champion-abilities/",
   },
   {
-    title: "Infernal Lab",
-    text: "A new Inferno building: one ability for each of the 8 Inferno monsters, paid in Sulfur.",
-    img: "/images/guides/lab-card.webp",
-    alt: "The Infernal Lab's list of Inferno monsters with their ranks, and Balthazar's Research rank 1 button",
-    guide: "/guides/infernal-lab/",
+    title: "Threat raids",
+    text: "Wild raids grow stronger the better you defend, up to wild champions from Threat 10.",
+    img: "/images/guides/threat-card.webp",
+    alt: "A raid alert at Threat 12 from 4 sides, led by a wild Fomor",
+    guide: "/guides/threat-raids/",
   },
 ];
 
-const beta9More = [
-  "Map Room 2 updates live, and zoomed out, yards merge into plaques you tap to zoom in.",
-  "Your Wild Monster Baiter can invite friends and alliance mates to test your yard.",
-  "Last seen on the friends list and the alliance Members tab.",
-  "Yard arrows step through your main yard and outposts.",
-  "Classic towers show I, II or III tier plates.",
-  "26 new decorations, and faster sign-in.",
+const beta10More = [
+  "Ichi hatches slower; Crabatron, Wormzer, D.A.V.E. and more hatch faster or cost less.",
+  "The Inferno has its own level.",
+  "Map Room 2: tap a camp or yard for its base window; Repeat attack marches to the gate.",
+  "Painted effects for 13 Monster Lab abilities.",
+  "In the Modern look, champions fight in 3D.",
+  "Christmas comes on 25 December.",
 ];
 
 const roster = [
@@ -334,20 +334,22 @@ const motes = Array.from({ length: 18 }, (_, i) => ({
     </div>
   </section>
 
-  <section id="beta-9" class="section update" aria-labelledby="update-title">
+  <section id="beta-10" class="section update" aria-labelledby="update-title">
     <div class="wrap">
       <div class="section__head reveal">
-        <span class="eyebrow">Beta 9 update</span>
-        <h2 id="update-title">New in beta 9</h2>
-        <p>A bigger Hatchery Control Centre, monsters you move on the map, and a lab for the Inferno.</p>
+        <span class="eyebrow">Beta 10 update</span>
+        <h2 id="update-title">New in beta 10</h2>
+        <p>Four events coming in the weeks ahead, abilities for your champions, and wild raids that grow stronger.</p>
       </div>
       <div class="update__grid">
         {
-          beta9.map((b, i) => (
+          beta10.map((b, i) => (
             <a class="change update__card reveal reveal--pop" href={b.guide} style={`--i:${i}`}>
-              <div class="change__art update__art">
-                <img src={b.img} alt={b.alt} width="720" height="360" loading="lazy" decoding="async" />
-              </div>
+              {b.img && (
+                <div class="change__art update__art">
+                  <img src={b.img} alt={b.alt} width="720" height="360" loading="lazy" decoding="async" />
+                </div>
+              )}
               <div class="change__body">
                 <h3>{b.title}</h3>
                 <p>{b.text}</p>
@@ -359,9 +361,9 @@ const motes = Array.from({ length: 18 }, (_, i) => ({
         <div class="update__more reveal" style="--i:1">
           <h3>Also in this update</h3>
           <ul>
-            {beta9More.map((item) => <li>{item}</li>)}
+            {beta10More.map((item) => <li>{item}</li>)}
           </ul>
-          {beta9Log && <a href={`/changelog/#${beta9Log.id}`}>See every change in beta 9</a>}
+          {beta10Log && <a href={`/changelog/#${beta10Log.id}`}>See every change in beta 10</a>}
         </div>
       </div>
     </div>
@@ -1269,7 +1271,7 @@ const motes = Array.from({ length: 18 }, (_, i) => ({
     }
   }
 
-  /* ── New in beta 9 ───────────────────────────────────────────────────── */
+  /* ── New in beta 10 ───────────────────────────────────────────────────── */
 
   .update__grid {
     display: grid;

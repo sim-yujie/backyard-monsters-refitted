@@ -3,7 +3,7 @@ title: Attacking and the Map Room
 description: Find a target, fling your monsters in and bring home the loot.
 order: 5
 icon: /images/monsters/C7.webp
-updated: 2026-11-27
+updated: 2026-12-04
 ---
 
 ## What you need
@@ -48,7 +48,8 @@ Once your Town Hall reaches **level 6**, you can upgrade your Map Room to **Map 
 
 - The blue area around you is your Flinger's reach. Attacking further away costs resources.
 - Forests, rocks and marsh change a cell's defence and income. A cell next to your own cells defends a little better.
-- Beat a wild camp or a player's outpost and you can **take it over** as your own outpost.
+- Tap a tribe camp or another player's yard to open its **base window**: a health bar, your Repeat plan's army and the **Take over** price.
+- Beat a wild camp or a player's outpost and you can **take it over** as your own outpost. From **90%** destroyed, **Take over** is the main button.
 - **Find** jumps to your yard, your outposts or any spot on the map.
 - **Repeat attack** on a wild camp repeats your last attack played yourself on a camp of the same tribe and level, for a Putty fee.
 - Move monsters between your yards on the map: see [Move monsters between your yards](/guides/move-monsters/).
