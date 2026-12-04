@@ -34,6 +34,10 @@
   --xfer-tag-sub: linear-gradient(180deg, #ffd25e 0%, #e6a521 100%);
   --xfer-tag-sub-ink: #2c1a04;
   --xfer-good: #3fbf55;
+  /* The count field (patch 10.1 #4): a dark slot in the steel. */
+  --xfer-field-bg: rgb(10 16 22 / 78%);
+  --xfer-field-ink: #f4f7fa;
+  --xfer-field-edge: #7d8b99;
 }
 
 :root[data-skin="flash"] {
@@ -55,6 +59,10 @@
   --xfer-in: repeating-linear-gradient(-45deg, #ffa71a 0 3px, #ffd15c 3px 6px);
   --xfer-attack: repeating-linear-gradient(-45deg, #a31d17 0 6px, #7e1410 6px 12px);
   --xfer-attack-edge: #ff5247;
+  /* Classic's count field: a parchment well with brown ink. */
+  --xfer-field-bg: linear-gradient(180deg, #fffaf0 0%, #f0e2c4 100%);
+  --xfer-field-ink: #2c180a;
+  --xfer-field-edge: #8a5a2a;
 }
 
 /* ── Move mode on the map: what steps aside ─────────────────────────────── */
@@ -907,7 +915,8 @@
 .panel.xfer-tray {
   position: absolute;
   left: 50%;
-  bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
+  /* --xfer-kb: a phone's keyboard is up while the count is typed in; the tray rides on it. */
+  bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px) + var(--xfer-kb, 0px));
   /* Over everything else in the map's layer (its own layer: windows and
      pop-ups still open above it). */
   z-index: 40;
@@ -1161,6 +1170,64 @@ button.xfer-chip:disabled {
   color: var(--colour-text-muted);
   font-size: 12px;
   font-weight: 700;
+}
+
+/* The count takes typing (patch 10.1 #4): a slot to tap, the whole column a
+   finger wide. 17px: iPhone zooms the page into a field under 16px. */
+.xfer-step__n {
+  gap: 2px;
+  cursor: text;
+}
+
+.xfer-step__field {
+  box-sizing: border-box;
+  width: 64px;
+  height: 30px;
+  margin: 0;
+  padding: 0 4px;
+  border: 1.5px solid var(--xfer-field-edge);
+  border-radius: 6px;
+  background: var(--xfer-field-bg);
+  box-shadow: inset 0 2px 3px rgb(0 0 0 / 45%);
+  color: var(--xfer-field-ink);
+  caret-color: var(--xfer-on);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  cursor: text;
+}
+
+.xfer-step__field:focus {
+  outline: none;
+  border-color: var(--xfer-on);
+  box-shadow: inset 0 2px 3px rgb(0 0 0 / 45%), 0 0 0 2px var(--xfer-on-glow);
+}
+
+.xfer-step__field::selection {
+  background: var(--xfer-on);
+  color: #fff;
+}
+
+/* A typed count past what fits stops at the most: the field shakes and the
+   limit that stopped it (the "/150", or the room left) flashes. */
+.xfer-step__field.is-capped {
+  animation: xfer-nope 0.28s ease;
+}
+
+.xfer-step__most.is-capped,
+.xfer-status__item.is-capped b {
+  animation: xfer-capped 0.7s ease;
+}
+
+@keyframes xfer-capped {
+  0%,
+  60% {
+    color: var(--xfer-on);
+    text-shadow: 0 0 6px var(--xfer-on-glow);
+  }
 }
 
 /* The room left and Go. */
@@ -1423,7 +1490,8 @@ button.xfer-chip:disabled {
   .xfer-plate,
   .xfer-tag.is-done,
   .xfer-toast,
-  .xfer-plate.is-nope {
+  .xfer-plate.is-nope,
+  .xfer-step__field.is-capped {
     animation: none;
     transition: none;
   }
