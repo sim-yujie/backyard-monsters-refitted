@@ -98,11 +98,15 @@ const refreshed: string[] = [];
  * was loading, sol's second review), so the popup would sit on a yard
  * without its damage, theft or Shiny. Then the yard is opened afresh first
  * ({@link markRaidYardRefreshed}), once per result. A server that does not
- * say (`lastraid` absent) is taken at its word.
+ * say (`lastraid` absent) is taken at its word. `which`: only a result this
+ * yard shows counts (beta 11: the Inferno yard's `lastraid` is its own).
  */
-export const raidResultAheadOfYard = (load: { readonly lastraid?: unknown }): boolean => {
+export const raidResultAheadOfYard = (
+  load: { readonly lastraid?: unknown },
+  which: (result: RaidResult) => boolean = () => true,
+): boolean => {
   const result = pendingResult;
-  if (result === null || typeof load.lastraid !== "string") return false;
+  if (result === null || typeof load.lastraid !== "string" || !which(result)) return false;
   return load.lastraid !== result.id && !refreshed.includes(result.id);
 };
 
@@ -197,6 +201,8 @@ export const raidSpawnsUntil = (run: RaidRun): number => raidSpawnsUntilOf(raidE
 export const raidTarget = (run: RaidRun): AttackTarget => ({
   baseid: String(run.save.baseid ?? ""),
   kind: "main",
+  // Moloch's raid on the Inferno yard (beta 11): fought on the Inferno's tables, in its realm.
+  ...(run.raid.inferno ? { infernoRaid: true } : {}),
   name: `${run.raid.tribe} raid`,
   load: {
     ...run.save,

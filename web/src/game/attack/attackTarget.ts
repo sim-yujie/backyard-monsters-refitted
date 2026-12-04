@@ -193,6 +193,11 @@ export interface AttackTarget {
    */
   readonly infernoPlayer?: boolean;
   /**
+   * Moloch's raid on the player's own Inferno yard (beta 11): played in the
+   * raid scene on the Inferno's tables, and left for the Inferno yard.
+   */
+  readonly infernoRaid?: boolean;
+  /**
    * A Brukkarg event yard from its Events card (beta 10): fought as a Map
    * Room 1 tribe, its way out leads home, and its end panel says what the
    * attack did for the event (`game/eventYards/eventYardAttack.ts`).
@@ -206,8 +211,8 @@ export interface AttackTarget {
  * Inferno purse and its ways out lead back to the Inferno yard.
  */
 export const fromInfernoYard = (
-  target: Pick<AttackTarget, "infernoTribe" | "infernoPlayer"> | null | undefined,
-): boolean => target?.infernoTribe === true || target?.infernoPlayer === true;
+  target: Pick<AttackTarget, "infernoTribe" | "infernoPlayer" | "infernoRaid"> | null | undefined,
+): boolean => target?.infernoTribe === true || target?.infernoPlayer === true || target?.infernoRaid === true;
 
 /** A foreign cell the yard scene is about to show read-only. */
 export interface ViewTarget {

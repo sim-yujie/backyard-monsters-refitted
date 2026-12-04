@@ -8,6 +8,7 @@ import {
   openClearPick,
   openFriendsScreen,
   openFrostAlert,
+  openInfernoAlert,
   openFrostReveal,
   openGraphicsStopped,
   openMoveTray,
@@ -400,6 +401,19 @@ export const WINDOWS: readonly WindowCase[] = [
     closeButton: ".raid-alert__prepare",
     inSight: ".raid-alert__stats, .raid-alert__champion, .raid-alert__actions > .btn",
     open: openFrostAlert,
+  },
+  {
+    // Moloch's raid on the Inferno yard (beta 11) at its busiest: the
+    // Inferno title, Korath's card, three Inferno monster cards, 4 sides.
+    // The pills, the champion and both answers in sight at every size.
+    id: "raid-alert-inferno",
+    label: "Moloch's Inferno raid alert",
+    panel: ".raid-alert--inferno",
+    items: ".raid-alert__monster",
+    tabs: false,
+    closeButton: ".raid-alert__prepare",
+    inSight: ".raid-alert__stats, .raid-alert__champion, .raid-alert__actions > .btn",
+    open: openInfernoAlert,
   },
   {
     // A battle event clear's prize (beta 10, owner 30 Nov 2026): 2 waiting,

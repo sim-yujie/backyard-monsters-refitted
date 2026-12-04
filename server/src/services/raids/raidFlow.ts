@@ -64,11 +64,25 @@ import {
   openRaid,
   readLandedResult,
   readOpenRaid,
+  readRaidScreen,
   updateOpenRaid,
   type OpenRaid,
   type RaidScreen,
 } from "./raidStore.js";
 import { countAfterCommit } from "../alliance/allianceProgress.js";
+import { infernoConfig } from "../../config/InfernoConfig.js";
+import { syncInfernoCap } from "../inferno/infernoLoad.js";
+import { infernoYardLevel } from "../inferno/infernoTribes.js";
+import { catchUpYard } from "../yard/catchUp.js";
+import {
+  INFERNO_RAID_TRIBE,
+  infernoRaidDueCheck,
+  infernoRaidForceAllowed,
+  planInfernoRaid,
+  raidOnInferno,
+} from "./infernoRaid.js";
+import { redis } from "../../server.js";
+import { landInfernoRaid } from "./infernoRaidLanding.js";
 import { isWaveTribe } from "../events/waves/waveTribe.js";
 import { landWave } from "../events/waves/waveLanding.js";
 
@@ -109,6 +123,11 @@ export interface RaidView {
   readonly frost?: true;
   /** A frost raid the player has not met Frostmaw in yet: the alert is a mystery ("???", silhouettes). */
   readonly mystery?: true;
+  /**
+   * Moloch's raid on the Inferno yard (beta 11, `infernoRaid.ts`): shown and
+   * fought on the Inferno yard only; `tribe` is "Inferno".
+   */
+  readonly inferno?: true;
 }
 
 /** What `/raid/start` answers: everything the client needs to play the fight the server fought. */
@@ -152,6 +171,7 @@ export const raidView = (raid: OpenRaid): RaidView => {
     ...(Array.isArray(plan.sides) && plan.sides.length > 1 ? { sides: plan.sides.length } : {}),
     ...(plan.champion ? { champion: { t: plan.champion.t, l: plan.champion.l } } : {}),
     ...(plan.frost ? { frost: true as const, ...(plan.mystery ? { mystery: true as const } : {}) } : {}),
+    ...(raidOnInferno(raid) ? { inferno: true as const } : {}),
   };
 };
 
@@ -200,8 +220,15 @@ const cancelWarningUnderProtection = async (em: EntityManager, user: User, raid:
   if (raid.phase !== "warning" || isEmergenceRaid(raid)) return false;
   const basesaveid = user.save?.basesaveid;
   if (basesaveid == null) return false;
-  const save = await em.findOne(Save, { basesaveid }, { fields: ["basesaveid", "protected", "storedata"], refresh: true });
-  if (!save || !boughtProtection(save, now)) return false;
+  const fields = ["basesaveid", "userid", "protected", "storedata", "baseid_inferno"] as const;
+  type Slice = Pick<Save, (typeof fields)[number]>;
+  let save: Slice | null = await em.findOne(Save, { basesaveid }, { fields: [...fields], refresh: true });
+  // An Inferno raid (beta 11) is paused by protection bought on the Inferno yard.
+  if (save && raidYardKind(raid) === "inferno") {
+    const baseid = Number(save.baseid_inferno);
+    save = baseid > 0 ? await em.findOne(Save, { baseid: String(baseid) }, { fields: [...fields], refresh: true }) : null;
+  }
+  if (!save || save.userid !== user.userid || !boughtProtection(save, now)) return false;
   if (!(await dropOpenRaid(user.userid, raid.id))) return false;
   logger.info("Wild monster raid {id} called off for userid {userid}: protection bought", {
     event: "wild-raid-protected",
@@ -247,6 +274,8 @@ export const raidOnPing = async (
 ): Promise<RaidView | undefined> => {
   const open = await readOpenRaid(user.userid);
   if (open) return (await cancelWarningUnderProtection(em, user, open, now)) ? undefined : raidView(open);
+  // Moloch's raids on the Inferno yard (beta 11), from the Inferno yard's pings.
+  if (screen?.where === "inferno" && !screen.planner) return infernoRaidOnPing(em, user, screen, now);
   if (screen?.where !== "yard" || screen.planner) return undefined;
   const basesaveid = user.save?.basesaveid;
   if (basesaveid == null) return undefined;
@@ -344,6 +373,155 @@ export const raidOnPing = async (
   return raidView(raid);
 };
 
+/** The Inferno row's columns its due rule's early gates read. */
+const INFERNO_SCHEDULE_FIELDS = [
+  "basesaveid",
+  "userid",
+  "type",
+  "aiattacks",
+  "attackid",
+  "attacks",
+  "protected",
+  "storedata",
+] as const;
+
+/** The test hook's Inferno level for the player's next Inferno raid (`forceInfernoRaid`), kept 10 minutes. */
+export const infernoLevelForceKey = (userid: number): string => `inferno-raid-level:${userid}`;
+
+/**
+ * The Inferno level the test hook set for this player's next raid, used up;
+ * null when none, and always on live (`infernoRaidForceAllowed`).
+ */
+const takeForcedInfernoLevel = async (userid: number): Promise<number | null> => {
+  if (!infernoRaidForceAllowed()) return null;
+  const raw = await redis.get(infernoLevelForceKey(userid));
+  if (raw === null) return null;
+  await redis.del(infernoLevelForceKey(userid));
+  const level = Math.floor(Number(raw));
+  return Number.isFinite(level) && level >= 0 ? level : null;
+};
+
+/**
+ * {@link raidOnPing} on the Inferno yard (beta 11, `infernoRaid.ts`): with
+ * no raid open, the ping says "Inferno yard, Planner closed" and Moloch's
+ * raid is due by the Inferno row's own schedule, a new one opens in its
+ * warning. As cheap as the surface's on most pings: a few columns of the
+ * main and Inferno rows and the presence marks; only a raid otherwise due
+ * reads the whole yard and catches it up under both rows' locks.
+ */
+const infernoRaidOnPing = async (
+  em: EntityManager,
+  user: User,
+  screen: RaidScreen,
+  now: number
+): Promise<RaidView | undefined> => {
+  if (!infernoConfig.enabled) return undefined;
+  const basesaveid = user.save?.basesaveid;
+  if (basesaveid == null) return undefined;
+  const main = await em.findOne(Save, { basesaveid }, { fields: [...SCHEDULE_FIELDS, "baseid_inferno"], refresh: true });
+  const baseid = Number(main?.baseid_inferno);
+  if (!main || main.userid !== user.userid || !(baseid > 0)) return undefined;
+  const [scheduled, marks] = await Promise.all([
+    em.findOne(Save, { baseid: String(baseid) }, { fields: [...INFERNO_SCHEDULE_FIELDS], refresh: true }),
+    readPresenceMarks(user.userid, now),
+  ]);
+  if (!scheduled || scheduled.userid !== user.userid) return undefined;
+  // No buildings in this slice, so the damage gate waits for the full read.
+  const early = infernoRaidDueCheck({
+    save: {
+      type: scheduled.type,
+      aiattacks: scheduled.aiattacks,
+      protected: scheduled.protected,
+      storedata: scheduled.storedata,
+    },
+    now,
+    marks,
+    screen,
+    underAttack: isAttackActive(scheduled),
+    raidOpen: false,
+  });
+  if (early !== null) return undefined;
+  // A surface fight still holding the main yard, or Moloch's cave emergence
+  // still to be played there: the Inferno raid waits (owner, 4 Dec 2026).
+  if (raidFighting(main, now)) return undefined;
+  if (await emergenceHoldsRaids(em, user.userid, main)) return undefined;
+
+  const stored = await em.findOne(Save, { basesaveid: scheduled.basesaveid }, { refresh: true });
+  if (!stored) return undefined;
+  if (!repairsDoneBy(stored, Number(stored.savetime), now)) return undefined;
+
+  // Caught up as the Inferno load catches it up: both rows locked, main first.
+  const { yard, purse } = await em.transactional(async (tx) => {
+    const lockedMain = await lockMain(tx, user);
+    const locked = await lockInferno(tx, user, lockedMain);
+    if (!isAttackActive(locked)) {
+      catchUpYard(locked, now);
+      syncInfernoCap(lockedMain, locked);
+      await tx.flush();
+    }
+    return { yard: locked, purse: infernoPurseOf(lockedMain) };
+  });
+  const [lastScreen, open] = await Promise.all([readRaidScreen(user.userid), readOpenRaid(user.userid)]);
+  const due = infernoRaidDueCheck({
+    save: yard,
+    now,
+    marks,
+    screen: lastScreen,
+    underAttack: isAttackActive(yard),
+    raidOpen: open !== null,
+  });
+  if (due !== null) return undefined;
+
+  const seed = newSeed();
+  const plan = planInfernoRaid({
+    buildingdata: yard.buildingdata ?? {},
+    buildinghealthdata: yard.buildinghealthdata ?? null,
+    resources: purse as RaidFightInput["resources"],
+    infernoLevel: (await takeForcedInfernoLevel(user.userid)) ?? infernoYardLevel(yard),
+    seed,
+  });
+  if (!plan) return undefined;
+
+  // The minimum gap starts now, on the Inferno row's own schedule.
+  await em.transactional(async (tx) => {
+    const locked = await tx.findOne(
+      Save,
+      { basesaveid: yard.basesaveid },
+      { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true }
+    );
+    if (!locked) return;
+    locked.aiattacks = scheduleColumn(withRaidOpened(readSchedule(locked.aiattacks), now));
+    await tx.flush();
+  });
+
+  const raid: OpenRaid = {
+    id: newRaidId(),
+    phase: "warning",
+    tribe: INFERNO_RAID_TRIBE,
+    plan,
+    seed,
+    attackAt: now + WARNING_SECONDS,
+    warned: 0,
+  };
+  if (!(await openRaid(user.userid, raid, now))) {
+    const other = await readOpenRaid(user.userid);
+    return other ? raidView(other) : undefined;
+  }
+  logger.info("Inferno raid {id} warned for userid {userid}: Inferno level {level}", {
+    event: "inferno-raid-warning",
+    userid: user.userid,
+    id: raid.id,
+    level: plan.infernoLevel,
+    step: plan.step,
+    seed,
+    bearing: plan.bearing,
+    army: JSON.stringify(plan.army),
+    sides: JSON.stringify(plan.sides),
+    champion: plan.champion ? JSON.stringify(plan.champion) : undefined,
+  });
+  return raidView(raid);
+};
+
 /** The open raid with this id, in its warning; refused otherwise. */
 const openWarning = async (userid: number, raidId: unknown): Promise<OpenRaid> => {
   if (typeof raidId !== "string") throw raidRefusedErr("badRequest");
@@ -391,6 +569,49 @@ export const lockMain = async (tx: EntityManager, user: User): Promise<Save> => 
   return locked;
 };
 
+/** Which of the player's yards a raid is fought on: Moloch's Inferno raids on the Inferno yard (beta 11). */
+export type RaidYardKind = "main" | "inferno";
+
+/** The yard an open raid is fought on. */
+export const raidYardKind = (raid: Pick<OpenRaid, "tribe" | "plan">): RaidYardKind =>
+  raidOnInferno(raid) ? "inferno" : "main";
+
+/**
+ * The caller's Inferno yard, locked after their main row (`main`, locked by
+ * the caller: the order the Inferno load and yard actions take), or refused
+ * `noRaid`: with no Inferno yard there is no Inferno raid.
+ */
+export const lockInferno = async (tx: EntityManager, user: User, main: Save): Promise<Save> => {
+  const baseid = Number(main.baseid_inferno);
+  if (!(baseid > 0)) throw raidRefusedErr("noRaid");
+  const yard = await tx.findOne(
+    Save,
+    { baseid: String(baseid) },
+    { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true }
+  );
+  if (!yard || yard.type !== BaseType.INFERNO || yard.userid !== user.userid) throw raidRefusedErr("noRaid");
+  return yard;
+};
+
+/** The rows a raid touches, locked: the main row, and the yard it is fought on (the same row on the surface). */
+interface RaidRows {
+  readonly main: Save;
+  readonly yard: Save;
+}
+
+/** {@link RaidRows} for a raid on `kind`: the main row first, then the Inferno row. */
+const lockRaidRows = async (tx: EntityManager, user: User, kind: RaidYardKind): Promise<RaidRows> => {
+  const main = await lockMain(tx, user);
+  return { main, yard: kind === "inferno" ? await lockInferno(tx, user, main) : main };
+};
+
+/** The purse the Inferno raiders may take from: the main row's `iresources`, `r1`-`r4` only. */
+const infernoPurseOf = (main: Save): JsonObject => {
+  const purse = (main.iresources ?? {}) as Record<string, unknown>;
+  const amount = (value: unknown): number => Math.max(0, Math.floor(Number(value) || 0));
+  return { r1: amount(purse.r1), r2: amount(purse.r2), r3: amount(purse.r3), r4: amount(purse.r4) };
+};
+
 /** What the start fights over: the yard as it stood, and its defence. */
 interface FrozenYard {
   readonly yard: RaidStart["fight"]["yard"];
@@ -410,8 +631,11 @@ export const START_LOCK_SECONDS = Math.ceil(FINALISE_REPLAY_DEADLINE_MS / 1000) 
  */
 const freezeYard = async (em: EntityManager, user: User, raid: OpenRaid, now: number): Promise<FrozenYard | null> => {
   let completed: CompletedJob[] = [];
+  const kind = raidYardKind(raid);
   const frozen = await countAfterCommit(() => em.transactional(async (tx) => {
-    const locked = await lockMain(tx, user);
+    // An Inferno raid (beta 11) is fought on the Inferno row; the purse it
+    // can take from is the main row's.
+    const { main, yard: locked } = await lockRaidRows(tx, user, kind);
     if (isAttackActive(locked)) throw raidRefusedErr("underAttack");
     // Protection bought during the warning: the raid is called off (`startRaid`),
     // but not Moloch's (`cancelWarningUnderProtection`).
@@ -426,20 +650,29 @@ const freezeYard = async (em: EntityManager, user: User, raid: OpenRaid, now: nu
     // over, which would leave that fight on an unlocked yard (sol's fifth
     // review). Tried again later, the start finds its warning gone.
     if (raidFighting(locked, now)) throw raidRefusedErr("busy");
-    completed = await catchUpLockedRow(tx, locked, now);
+    if (kind === "inferno") {
+      // As the Inferno load catches it up (`controllers/inferno/infernoLoad.ts`).
+      catchUpYard(locked, now);
+      syncInfernoCap(main, locked);
+    } else {
+      completed = await catchUpLockedRow(tx, locked, now);
+    }
 
     const yard = structuredClone({
       buildingdata: locked.buildingdata ?? {},
       buildinghealthdata: locked.buildinghealthdata ?? {},
-      resources: locked.resources ?? {},
+      resources: kind === "inferno" ? infernoPurseOf(main) : (locked.resources ?? {}),
     });
     // The player's own shop boosts defend too (beta.4); the raiders have none.
+    // The Inferno yard's housed monsters defend from its Housing Bunkers, as
+    // against a player's attack on it; it has no champion.
     const defence = defenderForcesOf({
       buildingdata: yard.buildingdata,
       academy: locked.academy,
-      champion: locked.champion,
+      champion: kind === "inferno" ? null : locked.champion,
       storedata: locked.storedata,
       now,
+      ...(kind === "inferno" ? { monsters: locked.monsters, buildinghealthdata: yard.buildinghealthdata } : {}),
     });
     locked.aiattacks = scheduleColumn(
       withFightLock(readSchedule(locked.aiattacks), { id: raid.id, until: now + START_LOCK_SECONDS })
@@ -471,7 +704,7 @@ export const lockForFight = (
   claim: (userid: number, raid: OpenRaid, now: number) => Promise<boolean> = claimWarning
 ): Promise<FightLocked> =>
   em.transactional(async (tx) => {
-    const locked = await lockMain(tx, user);
+    const { yard: locked } = await lockRaidRows(tx, user, raidYardKind(fighting));
     const schedule = readSchedule(locked.aiattacks);
     if (readFightLock(schedule.fight)?.id !== fighting.id) return "lifted";
 
@@ -538,10 +771,11 @@ export const startRaid = async (em: EntityManager, user: User, raidId: unknown, 
         resources: yard.resources as RaidFightInput["resources"],
         log: plan.log,
         defence,
+        ...(raidYardKind(raid) === "inferno" ? { kind: "inferno" as const } : {}),
       });
     } catch (err) {
       // Left alone, the lock would lapse by itself; the fight's error is the answer.
-      await unlockYard(em, user, raid.id).catch((unlockErr: unknown) =>
+      await unlockYard(em, user, raid.id, raidYardKind(raid)).catch((unlockErr: unknown) =>
         logger.warn(`Wild monster raid ${raid.id} could not unlock its yard: ${(unlockErr as Error).message}`)
       );
       if (err instanceof ReplayTimeoutError) throw raidRefusedErr("busy");
@@ -588,9 +822,9 @@ export const startRaid = async (em: EntityManager, user: User, raidId: unknown, 
 };
 
 /** Lifts the yard's fight lock for a raid that will not land. Shared with `trojanFight.ts`. */
-export const unlockYard = (em: EntityManager, user: User, raidId: string): Promise<void> =>
+export const unlockYard = (em: EntityManager, user: User, raidId: string, kind: RaidYardKind = "main"): Promise<void> =>
   em.transactional(async (tx) => {
-    const locked = await lockMain(tx, user);
+    const { yard: locked } = await lockRaidRows(tx, user, kind);
     const schedule = readSchedule(locked.aiattacks);
     if (readFightLock(schedule.fight)?.id !== raidId) return;
     locked.aiattacks = scheduleColumn(withoutFightLock(schedule));
@@ -624,7 +858,7 @@ export const finishRaid = async (em: EntityManager, user: User, raidId: unknown,
     case "tooEarly":
       throw raidRefusedErr("tooEarly", { readyAt: checked.readyAt });
     case "cancelled": {
-      const settled = await settleRaid(em, user, raidId, now, "cancel", "finish");
+      const settled = await settleRaid(em, user, raidId, now, "cancel", "finish", raidYardKind(checked.raid));
       if (settled.kind === "landed") return settled.result;
       if (settled.kind === "gone") throw raidRefusedErr("noRaid");
       logger.info("Wild monster raid {id} cancelled for userid {userid}: presence lost", {
@@ -635,7 +869,7 @@ export const finishRaid = async (em: EntityManager, user: User, raidId: unknown,
       throw raidRefusedErr("cancelled");
     }
     case "finished": {
-      const settled = await settleRaid(em, user, raidId, now, "land", "finish");
+      const settled = await settleRaid(em, user, raidId, now, "land", "finish", raidYardKind(checked.raid));
       if (settled.kind === "landed") return settled.result;
       if (settled.kind === "cancelled") throw raidRefusedErr("cancelled");
       throw raidRefusedErr("noRaid");
@@ -650,7 +884,13 @@ export const finishRaid = async (em: EntityManager, user: User, raidId: unknown,
  */
 const alreadyLanded = async (em: EntityManager, user: User, raidId: string): Promise<RaidResult | null> => {
   if (user.save?.basesaveid == null) return null;
-  const record = await em.transactional(async (tx) => landedResult((await lockMain(tx, user)).aiattacks, raidId));
+  const record = await em.transactional(async (tx) => {
+    const main = await lockMain(tx, user);
+    const landed = landedResult(main.aiattacks, raidId);
+    // Or an Inferno raid (beta 11), kept on the Inferno row's own schedule.
+    if (landed || !(Number(main.baseid_inferno) > 0)) return landed;
+    return landedResult((await lockInferno(tx, user, main)).aiattacks, raidId);
+  });
   if (!record) return null;
   return (await readLandedResult(user.userid, raidId)) ?? record;
 };
@@ -685,13 +925,15 @@ const settleRaid = async (
   raidId: string,
   now: number,
   how: "land" | "cancel",
-  via: "finish" | "load"
+  via: "finish" | "load",
+  kind: RaidYardKind = "main"
 ): Promise<RaidSettlement> => {
   let completed: CompletedJob[] = [];
   let landedNow: { raid: OpenRaid; outcome: RaidFightOutcome } | null = null;
   const settled = await countAfterCommit(() =>
     em.transactional(async (tx): Promise<RaidSettlement> => {
-      const locked = await lockMain(tx, user);
+      // An Inferno raid (beta 11) is kept on the Inferno row and lands there.
+      const { main, yard: locked } = await lockRaidRows(tx, user, kind);
       const schedule = readSchedule(locked.aiattacks);
       if (raidAlreadyApplied(schedule, raidId)) {
         const landed = landedResult(locked.aiattacks, raidId);
@@ -713,6 +955,22 @@ const settleRaid = async (
       }
 
       const outcome = raid.outcome as RaidFightOutcome;
+      if (kind === "inferno") {
+        catchUpYard(locked, now);
+        syncInfernoCap(main, locked);
+        const landed = landInfernoRaid(
+          main,
+          locked,
+          { id: raid.id, tribe: raid.tribe, startedAt: raid.startedAt ?? now, outcome },
+          now
+        );
+        await keepLandedResult(user.userid, landed).catch((err: unknown) =>
+          logger.warn(`Inferno raid ${raid.id}'s result not kept for a late finish: ${(err as Error).message}`)
+        );
+        await tx.flush();
+        landedNow = { raid, outcome };
+        return { kind: "landed", result: landed };
+      }
       completed = await catchUpLockedRow(tx, locked, now);
       let landed = landRaid(
         locked,
@@ -834,7 +1092,7 @@ export const settleRaidOnYardLoad = async (
   if (!open || open.phase !== "fighting" || open.startedAt === undefined) return { landed: null };
   if (now < earliestFinish(open.startedAt, open.fightSeconds ?? 0)) return { landed: null };
   try {
-    const settled = await settleRaid(em, user, open.id, now, "land", "load");
+    const settled = await settleRaid(em, user, open.id, now, "land", "load", raidYardKind(open));
     return { landed: settled.kind === "landed" ? settled.result : null };
   } catch (err) {
     logger.warn(`Wild monster raid ${open.id} not landed on load for user ${user.userid}: ${(err as Error).message}`);
@@ -855,6 +1113,11 @@ export const setRaidPreference = (
     const locked = await lockMain(tx, user);
     const schedule = setRaidFrequency(readSchedule(locked.aiattacks), preference);
     locked.aiattacks = scheduleColumn(schedule);
+    // The one choice times Moloch's Inferno raids too (beta 11), on the Inferno row's own clock.
+    if (Number(locked.baseid_inferno) > 0) {
+      const inferno = await lockInferno(tx, user, locked).catch(() => null);
+      if (inferno) inferno.aiattacks = scheduleColumn(setRaidFrequency(readSchedule(inferno.aiattacks), preference));
+    }
     await tx.flush();
     return { preference: schedule.attackPreference, nextAttack: schedule.nextAttack ?? null };
   });
@@ -928,4 +1191,58 @@ export const forceFrostRaid = (
     await tx.flush();
     const met = !options.forget && frostmaw !== undefined;
     return { frostForce: true as const, met, nextAttack: schedule.nextAttack ?? null };
+  });
+
+/**
+ * The Inferno raid test hook (beta 11, `infernoRaid.ts`
+ * `infernoRaidForceAllowed`: off on live): Moloch's next Inferno raid is due
+ * now, as {@link makeRaidDue} makes a surface raid due, on the Inferno row's
+ * own schedule. It still opens only on a ping from the Inferno yard with the
+ * Planner closed and the yard whole. Null when the player has no Inferno yard.
+ */
+export const forceInfernoRaid = async (
+  em: EntityManager,
+  userid: number,
+  now: number,
+  level?: number
+): Promise<{ nextAttack: number; infernoLevel: number } | null> => {
+  const forced = await forceInfernoRaidDue(em, userid, now);
+  if (!forced) return null;
+  // The hook may size the raid for another Inferno level, for testing the ladder's rows.
+  if (level !== undefined && Number.isFinite(level) && level >= 0) {
+    await redis.setex(infernoLevelForceKey(userid), 10 * 60, String(Math.floor(level)));
+    return { ...forced, infernoLevel: Math.floor(level) };
+  }
+  return forced;
+};
+
+const forceInfernoRaidDue = (
+  em: EntityManager,
+  userid: number,
+  now: number
+): Promise<{ nextAttack: number; infernoLevel: number } | null> =>
+  em.transactional(async (tx) => {
+    const main = await tx.findOne(
+      Save,
+      { userid, type: BaseType.MAIN },
+      { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true }
+    );
+    const baseid = Number(main?.baseid_inferno);
+    if (!main || !(baseid > 0)) return null;
+    const locked = await tx.findOne(
+      Save,
+      { baseid: String(baseid) },
+      { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true }
+    );
+    if (!locked || locked.type !== BaseType.INFERNO || locked.userid !== userid) return null;
+    const { lastOpenedAt: _lastOpenedAt, ...schedule } = readSchedule(locked.aiattacks);
+    locked.aiattacks = scheduleColumn({
+      ...schedule,
+      attackPreference: readSchedule(main.aiattacks).attackPreference,
+      lastattack: Math.min(schedule.lastattack, now - RAID_MIN_GAP_SECONDS),
+      sessionsSinceLastAttack: Math.max(schedule.sessionsSinceLastAttack, SESSIONS_BETWEEN_RAIDS),
+      nextAttack: now,
+    });
+    await tx.flush();
+    return { nextAttack: now, infernoLevel: infernoYardLevel(locked) };
   });

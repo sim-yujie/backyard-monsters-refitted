@@ -437,7 +437,7 @@ export const boughtProtection = (save: Pick<RaidDueSave, "protected" | "storedat
  * stored save can still show damage a repair has healed since, which only
  * holds the raid back until the next catch-up.
  */
-const yardDamaged = (save: RaidDueSave): boolean =>
+export const yardDamaged = (save: RaidDueSave): boolean =>
   damagedBuildings({ type: save.type, buildingdata: save.buildingdata, buildinghealthdata: save.buildinghealthdata })
     .length > 0 || Object.values(save.buildingdata ?? {}).some((building) => Boolean(building?.rE));
 

@@ -17,7 +17,7 @@ import {
 } from "@/game/raid/raidSession";
 import { raidSheetWarmer } from "@/game/raid/raidSheets";
 import { raidWatch } from "@/game/raid/raidWatch";
-import { RaidYardFlow } from "@/game/raid/raidYardFlow";
+import { RaidYardFlow, raidOnYard, type RaidYard } from "@/game/raid/raidYardFlow";
 import { repairAllOffer } from "@/game/yard/shop";
 import { RaidYardUi, raidAftermathView, type RaidRepairOffer } from "@/ui/raid/RaidScreens";
 import { YARD_PLUGINS, type YardMounts, type YardPlugin } from "../yardPlugins";
@@ -25,7 +25,8 @@ import { callNextWave } from "./waves";
 
 /**
  * Own-yard plugin for wild monster raids (issue #226 WP4,
- * `docs/design/wild-raids.md` §4.3), on the main yard only: the alert, the
+ * `docs/design/wild-raids.md` §4.3), on the main yard, and for Moloch's
+ * raids on the Inferno yard (beta 11, §13), each yard showing only its own: the alert, the
  * top bar's countdown and the lock (`RaidYardFlow`, drawn by `RaidYardUi`),
  * the hand-over to the raid scene when the fight is due, and, when the yard
  * opens after a fight, the result and frequency popups. Not after Moloch's
@@ -55,7 +56,10 @@ const warmRaidSheets = raidSheetWarmer();
 
 export const raidYardPlugin: YardPlugin = (mounts) => {
   const { store, overlay, notices, scene } = mounts;
-  if (store.kind !== "main") return;
+  // The main yard's wild raids, and Moloch's raids on the Inferno yard (beta 11): each yard its own.
+  if (store.kind !== "main" && store.kind !== "inferno") return;
+  const yard: RaidYard = store.kind === "inferno" ? "inferno" : "main";
+  const ours = (raid: { readonly inferno?: true }): boolean => raidOnYard(raid, yard);
   const notice = (message: string): void => notices.show("raid", message, { level: "info", timeoutMs: 6_000 });
 
   // A fight this yard's load landed (patch 7.5) is over, though its finish
@@ -84,6 +88,7 @@ export const raidYardPlugin: YardPlugin = (mounts) => {
     notice,
   });
   flow = new RaidYardFlow({
+    yard,
     watch: raidWatch,
     api: raidApi,
     plannerOpen: () => scene.plannerOpen(),
@@ -102,8 +107,8 @@ export const raidYardPlugin: YardPlugin = (mounts) => {
   // while it loaded, sol's second review) is not shown on it: the yard opens
   // afresh first, below, and the new yard shows it.
   adoptLoadedRaidResult(store.save.raidresult);
-  const behind = raidResultAheadOfYard(store.save);
-  const result = behind ? null : consumeRaidResult((landed) => !isMolochRaid(landed));
+  const behind = raidResultAheadOfYard(store.save, ours);
+  const result = behind ? null : consumeRaidResult((landed) => !isMolochRaid(landed) && ours(landed));
   // A frost raid's yard stays snowed over through its pop-ups (beta 10); a
   // fight that landed nothing here leaves no snow behind.
   if (result && isFrostRaid(result)) setFrostSnow(true);

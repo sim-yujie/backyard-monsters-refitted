@@ -52,9 +52,13 @@ export const RAID_PRESENCE_SECONDS = 120;
 
 export type RaidPhase = "warning" | "fighting";
 
-/** What the last presence ping said the player was looking at (design §7.3). */
+/**
+ * What the last presence ping said the player was looking at (design §7.3):
+ * their own main yard, their own Inferno yard (beta 11, Moloch's raids,
+ * `infernoRaid.ts`), or anything else.
+ */
 export interface RaidScreen {
-  readonly where: "yard" | "other";
+  readonly where: "yard" | "inferno" | "other";
   readonly planner: boolean;
 }
 
@@ -281,14 +285,14 @@ export const dropOpenRaid = async (userid: number, raidId: string): Promise<bool
   Number(await redis.send("EVAL", [DROP_IF_RAID_SCRIPT, "1", raidKey(userid), raidId])) > 0;
 
 /**
- * The screen from a presence ping's body: `{ where: "yard" | "other",
- * planner: boolean }`. Anything else, an empty body above all (older clients,
+ * The screen from a presence ping's body: `{ where: "yard" | "inferno" |
+ * "other", planner: boolean }`. Anything else, an empty body above all (older clients,
  * Flash), is null and never gets a raid.
  */
 export const parseRaidScreen = (body: unknown): RaidScreen | null => {
   if (typeof body !== "object" || body === null) return null;
   const { where, planner } = body as Record<string, unknown>;
-  if ((where !== "yard" && where !== "other") || typeof planner !== "boolean") return null;
+  if ((where !== "yard" && where !== "inferno" && where !== "other") || typeof planner !== "boolean") return null;
   return { where, planner };
 };
 

@@ -22,6 +22,12 @@ import { FilterFrontendKeys } from "../../utils/FrontendKey.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import type { KoaController } from "../../utils/KoaController.js";
 import { awaitOwnLanding } from "../../services/base/awaitOwnLanding.js";
+import { countInfernoRaidSession } from "../../services/raids/infernoRaid.js";
+import { settleRaidOnYardLoad, type YardLoadRaid } from "../../services/raids/raidFlow.js";
+import { logger } from "../../utils/logger.js";
+import type { RaidResult } from "../../services/raids/raidLanding.js";
+import { readSchedule } from "../../services/raids/raidSchedule.js";
+import { cancelRaidOnYardLoad, presenceLapsed } from "../../services/raids/raidStore.js";
 import { finaliseRowlessAttacksOf } from "../../services/base/finaliseRowlessAttack.js";
 
 /** What `POST /bm/inferno/load` answers: the yard, caught up, with the purse. */
@@ -39,6 +45,10 @@ export type InfernoLoadBody = Record<string, unknown> & {
    */
   infernolevel: number;
   infernopoints: number;
+  /** Moloch's Inferno raid this load landed (beta 11, patch 7.5's rule), for the yard's result popup. */
+  raidresult?: RaidResult;
+  /** The last Inferno raid landed on this yard ("" for none), as the main yard's load answers its own. */
+  lastraid: string;
 };
 
 /**
@@ -65,7 +75,12 @@ const lockInfernoYard = async (em: EntityManager, main: Save, user: User): Promi
  * and the answer carries the purse, the main save's `iresources`, with the
  * Inferno cap. Own yard only: no base id is read from the request.
  */
-export const loadInfernoYard = async (em: EntityManager, user: User, now: number): Promise<InfernoLoadBody> => {
+export const loadInfernoYard = async (
+  em: EntityManager,
+  user: User,
+  now: number,
+  keepFight?: string
+): Promise<InfernoLoadBody> => {
   await em.populate(user, ["save"]);
   const main = user.save;
   if (!main || !(Number(main.baseid_inferno) > 0)) throw noInfernoYardErr();
@@ -81,6 +96,10 @@ export const loadInfernoYard = async (em: EntityManager, user: User, now: number
       )) ?? main;
     const locked = await lockInfernoYard(tx, lockedMain, user);
     if (!isAttackActive(locked)) {
+      // One more session towards Moloch's next Inferno raid (beta 11), on the
+      // player's one more / same / less choice; lifts a raid's fight lock
+      // this load left (`cancelRaidOnYardLoad` below), but not `keepFight`'s.
+      countInfernoRaidSession(locked, readSchedule(lockedMain.aiattacks).attackPreference, now, keepFight);
       catchUpYard(locked, now);
       syncInfernoCap(lockedMain, locked);
       await tx.flush();
@@ -100,6 +119,7 @@ export const loadInfernoYard = async (em: EntityManager, user: User, now: number
     resources: infernoPurse(purse, cap),
     infernolevel: infernoYardLevel(yard),
     infernopoints: infernoYardPoints(yard),
+    lastraid: readSchedule(yard.aiattacks).lastRaidId ?? "",
   };
 };
 
@@ -113,6 +133,25 @@ export const infernoLoad: KoaController = async (ctx) => {
   await closeBeforeInfernoLoad(ctx.authUser.userid);
   // And a Descent or Moloch tribe attack they left (`finaliseRowlessAttack.ts`).
   await finaliseRowlessAttacksOf(ctx.authUser.userid, "inferno-load");
+  // Moloch's Inferno raids (beta 11), as the main yard's load treats wild
+  // raids (patch 7.5): a fight whose finish could already land is landed
+  // before the yard is read; one left sooner, or any with the game closed,
+  // is called off after (quitting is a cancel).
+  // A raid step that fails never fails the load: the raid is left to its finish.
+  const user = ctx.authUser as User;
+  let gameWasClosed = false;
+  let settled: YardLoadRaid = { landed: null };
+  try {
+    await postgres.em.populate(user, ["save"]);
+    gameWasClosed = await presenceLapsed(user.userid);
+    settled = await settleRaidOnYardLoad(postgres.em, user, gameWasClosed, getCurrentDateTime());
+  } catch (err) {
+    logger.warn(`Inferno load: the raid step failed for userid ${user.userid}: ${(err as Error).message}`);
+  }
+  const body = await loadInfernoYard(postgres.em, user, getCurrentDateTime(), settled.keep);
+  await cancelRaidOnYardLoad(user.userid, gameWasClosed, settled.keep).catch((err: unknown) =>
+    logger.warn(`Inferno load: the raid cancel failed for userid ${user.userid}: ${(err as Error).message}`)
+  );
   ctx.status = Status.OK;
-  ctx.body = await loadInfernoYard(postgres.em, ctx.authUser, getCurrentDateTime());
+  ctx.body = { ...body, ...(settled.landed ? { raidresult: settled.landed } : {}) };
 };

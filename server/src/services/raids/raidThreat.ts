@@ -22,9 +22,10 @@ import { RAID_THREAT_MAX, RAID_THREAT_START_CAP, RAID_THREAT_STEPS, type RaidThr
 /**
  * `recent` tribes that never move the threat: the ones that are not wild
  * tribe raids (`TROJAN_TRIBE`, `MOLOCH_TRIBE`), and Frostmaw's frost raids
- * (`FROST_TRIBE`, owner 29 Nov 2026: no +1, no -1).
+ * (`FROST_TRIBE`, owner 29 Nov 2026: no +1, no -1), and Moloch's raids on
+ * the Inferno yard (`INFERNO_RAID_TRIBE`, beta 11: no threat on the Inferno).
  */
-export const THREAT_FREE_TRIBES: ReadonlySet<string> = new Set(["wild", "moloch", "Frost"]);
+export const THREAT_FREE_TRIBES: ReadonlySet<string> = new Set(["wild", "moloch", "Frost", "Inferno"]);
 
 /** A threat held to 0..{@link RAID_THREAT_MAX}, whole. */
 export const clampThreat = (threat: number): number =>

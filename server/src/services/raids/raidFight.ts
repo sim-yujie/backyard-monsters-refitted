@@ -91,6 +91,12 @@ export interface RaidFightInput {
    * the fight runs to its end.
    */
   readonly stopAt?: number;
+  /**
+   * The yard's kind: "inferno" for Moloch's raid on the Inferno yard (beta
+   * 11, `infernoRaid.ts`), whose buildings read the Inferno tables. Absent,
+   * the main yard.
+   */
+  readonly kind?: "main" | "inferno";
 }
 
 /** What the landing needs of the fight, kept with the open raid until finish. */
@@ -129,7 +135,7 @@ export const fightRaid = (input: RaidFightInput): RaidFightOutcome => {
     buildingdata: input.buildingdata,
     buildinghealthdata: input.buildinghealthdata ?? null,
     resources: input.resources ?? null,
-    kind: "main",
+    kind: input.kind ?? "main",
   });
   const bankBefore = { ...yard.resources };
   const storedBefore = new Map(yard.buildings.map((building) => [building.id, building.stored]));
@@ -162,7 +168,7 @@ export const fightRaid = (input: RaidFightInput): RaidFightOutcome => {
   const state = battle.state();
   const fired = new Set(state.firedTraps);
   const combatYard = toCombatYard({
-    kind: "main",
+    kind: input.kind ?? "main",
     buildingdata: input.buildingdata,
     buildinghealthdata: state.health,
     spent: fired,

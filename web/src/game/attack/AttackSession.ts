@@ -454,12 +454,13 @@ export const servedHeight = (raw: unknown): number =>
 export const combatKind = (
   target: Pick<
     AttackTarget,
-    "kind" | "mapversion" | "descentYard" | "infernoTribe" | "infernoPlayer"
+    "kind" | "mapversion" | "descentYard" | "infernoTribe" | "infernoPlayer" | "infernoRaid"
   >,
 ): CombatTargetKind =>
   target.descentYard !== undefined ||
   target.infernoTribe === true ||
-  target.infernoPlayer === true
+  target.infernoPlayer === true ||
+  target.infernoRaid === true
     ? "inferno"
     : target.kind === "wild" && target.mapversion === 1
       ? "tribe"
@@ -593,7 +594,8 @@ export class AttackSession {
       : ATTACK_COUNTDOWN_SECONDS;
 
     // A raid is fought on the player's own yard as a main yard (#226).
-    const kind = this.raid ? "main" : combatKind(this.target);
+    // Moloch's raid on the Inferno yard (beta 11) on the Inferno's tables, as the server fought it.
+    const kind = this.raid ? (this.target.infernoRaid ? "inferno" : "main") : combatKind(this.target);
     const buildingdata = response.buildingdata ?? {};
     const yard = buildEngineYard({
       buildingdata,

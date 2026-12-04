@@ -364,3 +364,67 @@ describe("a frost raid's screens", () => {
     expect(modal.textContent).toContain("You held off Frostmaw's frost raid!");
   });
 });
+
+describe("Moloch's raid on the Inferno yard (beta 11)", () => {
+  const ui = () => {
+    const { modal, content } = layers();
+    const actions = { onEngage: vi.fn(), onPrepare: vi.fn(), onMap: vi.fn(), notice: vi.fn() };
+    return { modal, content, view: new RaidYardUi({ modal, content, ...actions }) };
+  };
+  const inferno = (over: Partial<RaidView> = {}): RaidView =>
+    raid({ tribe: "Inferno", inferno: true, monsters: { IC2: 60, IC6: 32, IC7: 22, IC5: 20 }, sides: 4, champion: { t: 4, l: 6 }, ...over });
+
+  it("the alert: the Inferno title, Moloch's name and portrait, Inferno monsters, Korath, no threat", () => {
+    const t = ui();
+    t.view.render({ kind: "alert", raid: inferno(), secondsLeft: 265 }, null);
+    const alert = t.modal.querySelector(".raid-alert")!;
+    expect(alert.classList.contains("raid-alert--inferno")).toBe(true);
+    expect(t.modal.textContent).toContain("INFERNO MONSTER ALERT");
+    expect(t.modal.textContent).not.toContain("WILD MONSTER ALERT");
+    expect(alert.querySelector(".raid-alert__tribe")!.textContent).toBe("Moloch");
+    expect(alert.querySelector(".raid-alert__lead")!.textContent).toBe("135 Inferno monsters are coming!");
+    expect(alert.querySelector<HTMLImageElement>(".raid-alert__splash")!.src).toContain("portrait_moloch");
+    expect(alert.querySelector(".raid-alert__champion")!.textContent).toBe("ChampionKorathLv 6");
+    expect(alert.querySelector(".raid-alert__threat")).toBeNull();
+    expect(alert.querySelector(".raid-alert__sides")!.textContent).toBe("4 sides");
+    expect(alert.textContent).not.toContain("wild");
+    t.view.destroy();
+  });
+
+  it("the top bar and the lock name Moloch and the Inferno yard", () => {
+    const t = ui();
+    t.view.render({ kind: "spotted", raid: inferno({ warned: 1 }), secondsLeft: 120 }, null);
+    const bar = t.content.querySelector(".raid-bar")!;
+    expect(bar.classList.contains("raid-bar--inferno")).toBe(true);
+    expect(bar.querySelector(".raid-bar__title")!.textContent).toBe("MOLOCH'S ARMY SPOTTED!");
+    t.view.render({ kind: "locked", raid: inferno({ phase: "fighting" }) }, null);
+    expect(t.modal.querySelector(".raid-lock--inferno .yard-attack-lock__title")!.textContent).toBe(
+      "Moloch is raiding your Inferno yard!",
+    );
+    t.view.destroy();
+  });
+
+  it("the result: Moloch's words, the Inferno's resources", () => {
+    const won = raidResultPopup({ ...result(true), tribe: "Inferno", inferno: true }, null, () => undefined);
+    expect(won.element.classList.contains("raid-result--inferno")).toBe(true);
+    expect(won.element.textContent).toContain("You held off Moloch's raid!");
+    expect(won.element.textContent).toContain("+10");
+    const lost = raidResultPopup({ ...result(false), tribe: "Inferno", inferno: true }, null, () => undefined);
+    expect(lost.element.textContent).toContain("Moloch broke through!");
+    expect(lost.element.textContent).toContain("Moloch took");
+    expect(lost.element.textContent).not.toContain("Wild Monsters");
+    const said = spokenText(lost.element.querySelector(".raid-result__stolen")!);
+    expect(said).toContain("Bone");
+    expect(said).toContain("Sulfur");
+  });
+
+  it("the frequency pop-up: Moloch's taunt, and only how often", () => {
+    const popup = raidFrequencyPopup("Inferno", true, () => undefined);
+    expect(popup.element.textContent).toContain("I'm simply testing your defences.");
+    expect(popup.element.textContent).toContain("How often should raids come back?");
+    expect(popup.element.textContent).toContain("Every 2 days");
+    expect(popup.element.textContent).not.toContain("Bigger raids");
+    expect(popup.element.textContent).toContain("Come back sooner.");
+    expect(popup.element.textContent).not.toContain("Bring more monsters");
+  });
+});

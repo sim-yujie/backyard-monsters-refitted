@@ -50,6 +50,7 @@ import { setSignInNotice } from "./signInNotice";
 import { LoginScene } from "./scenes/LoginScene";
 import { AwayScene, awayText } from "./scenes/AwayScene";
 import { SceneName } from "./sceneName";
+import { INFERNO_YARD, MAIN_YARD, setOwnYardTarget } from "@/game/yard/ownYards";
 import { guardTick } from "./guardedTick";
 import type { GameScenes } from "./gameScenes";
 import { gameScenesSource } from "./gameLoader";
@@ -309,6 +310,11 @@ export class App {
       dev["__botCheck"] = { watch: botCheck, force: forceBotCheck };
       // `__raid.watch.simulate({...})` pins a raid by hand; `__raid.due()` asks a local server for one now (#226).
       dev["__raid"] = { watch: raidWatch, due: makeRaidDue };
+      // `__ownYard("inferno")` opens the own Inferno yard (beta 11, Moloch's raids), `__ownYard("main")` the main.
+      dev["__ownYard"] = (kind: "main" | "inferno") => {
+        setOwnYardTarget(kind === "inferno" ? INFERNO_YARD : MAIN_YARD);
+        scenes.goTo(SceneName.YARD);
+      };
       // `__defenceReplay.watch()` plays the stored defence fixture on the watch scene (#362).
       dev["__defenceReplay"] = {
         watch: async (options?: DevDefenceOptions) => {
@@ -468,6 +474,7 @@ export class App {
       delete dev["__yardAttack"];
       delete dev["__botCheck"];
       delete dev["__raid"];
+      delete dev["__ownYard"];
       delete dev["__defenceReplay"];
     }
     this.idleWarning?.hide();

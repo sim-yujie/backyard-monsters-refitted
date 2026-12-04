@@ -40,7 +40,8 @@ export interface PresenceAnswer extends ApiEnvelope {
  * Planner closed.
  */
 export interface PresenceScreen {
-  readonly where: "yard" | "other";
+  /** "inferno": the own Inferno yard, where Moloch's raids come (beta 11). */
+  readonly where: "yard" | "inferno" | "other";
   readonly planner: boolean;
 }
 

@@ -278,3 +278,68 @@ describe("RaidYardFlow", () => {
     expect(t.fight).not.toHaveBeenCalled();
   });
 });
+
+describe("Moloch's raids on the Inferno yard (beta 11)", () => {
+  it("an Inferno raid shows only on the Inferno yard, any other raid only on the main", () => {
+    const inferno = raid({ tribe: "Inferno", inferno: true });
+    expect(raidStage(inferno, NOW, false, "inferno").kind).toBe("alert");
+    expect(raidStage(inferno, NOW, false, "main").kind).toBe("none");
+    expect(raidStage(inferno, NOW, false).kind).toBe("none");
+    expect(raidStage(raid(), NOW, false, "inferno").kind).toBe("none");
+    expect(raidStage(raid(), NOW, false, "main").kind).toBe("alert");
+    expect(raidStage({ ...inferno, phase: "fighting" }, NOW, false, "main").kind).toBe("none");
+    expect(raidStage({ ...inferno, phase: "fighting" }, NOW, false, "inferno").kind).toBe("locked");
+  });
+
+  it("the main yard's flow never starts or answers an Inferno raid", async () => {
+    const watch = new RaidWatch(() => NOW * 1000);
+    watch.set(raid({ tribe: "Inferno", inferno: true, attackAt: NOW - 1 }));
+    const api = { engage: vi.fn(), prepare: vi.fn(), start: vi.fn() };
+    const flow = new RaidYardFlow({
+      watch,
+      api: api as never,
+      plannerOpen: () => false,
+      view: { render: () => {}, notice: () => {} },
+      fight: vi.fn(),
+      reload: vi.fn(),
+      now: () => 0,
+    }).start();
+    await flow.engage();
+    await flow.prepare();
+    flow.stop();
+    expect(api.engage).not.toHaveBeenCalled();
+    expect(api.prepare).not.toHaveBeenCalled();
+    expect(api.start).not.toHaveBeenCalled();
+  });
+
+  it("the Inferno yard's flow starts its own raid when due", async () => {
+    const watch = new RaidWatch(() => NOW * 1000);
+    const inferno = raid({ tribe: "Inferno", inferno: true, attackAt: NOW - 1 });
+    watch.set(inferno);
+    const fight = vi.fn();
+    const api = { engage: vi.fn(), prepare: vi.fn(), start: vi.fn(async () => startAnswer(inferno)) };
+    const flow = new RaidYardFlow({
+      yard: "inferno",
+      watch,
+      api: api as never,
+      plannerOpen: () => false,
+      view: { render: () => {}, notice: () => {} },
+      fight,
+      reload: vi.fn(),
+      now: () => 0,
+    }).start();
+    await vi.waitFor(() => expect(fight).toHaveBeenCalledTimes(1));
+    flow.stop();
+    expect(api.start).toHaveBeenCalledWith("r1");
+  });
+});
+
+describe("the Inferno raid's view (beta 11)", () => {
+  it("keeps the server's inferno flag, and nothing else makes one", async () => {
+    const { parseRaidView } = await import("@/api/raid");
+    const base = { id: "r1", phase: "warning", tribe: "Inferno", monsters: { IC1: 3 }, attackAt: NOW, warned: 0 };
+    expect(parseRaidView({ ...base, inferno: true })?.inferno).toBe(true);
+    expect(parseRaidView(base)?.inferno).toBeUndefined();
+    expect(parseRaidView({ ...base, inferno: "yes" })?.inferno).toBeUndefined();
+  });
+});

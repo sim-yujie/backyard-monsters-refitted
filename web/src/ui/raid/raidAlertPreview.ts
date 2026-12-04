@@ -35,18 +35,34 @@ const FROST_RAID: Omit<RaidAlertRaid, "champion"> = {
 };
 
 /**
+ * Moloch's raid on the Inferno yard at its busiest (beta 11): the top ladder
+ * row's 153 Inferno monsters from 4 sides, Korath at level 6 leading.
+ */
+const INFERNO_RAID: Omit<RaidAlertRaid, "champion"> = {
+  id: "preview-inferno-raid",
+  tribe: "Inferno",
+  monsters: { IC2: 60, IC6: 32, IC7: 22, IC5: 20, IC8: 18 },
+  sides: 4,
+  inferno: true,
+};
+
+/**
  * `frost`: "mystery" for a frost raid the player has not met Frostmaw in
- * (silhouettes, "???"), "open" for a later one; absent, the Abunakki raid.
+ * (silhouettes, "???"), "open" for a later one, "inferno" for Moloch's raid
+ * on the Inferno yard (beta 11); absent, the Abunakki raid.
  */
 export const previewRaidAlert = (
   modal: HTMLElement,
   champion = 3,
   level = 3,
-  frost?: "mystery" | "open",
+  frost?: "mystery" | "open" | "inferno",
 ): (() => void) => {
-  const raid: RaidAlertRaid = frost
-    ? { ...FROST_RAID, champion: { t: 6, l: 6 }, ...(frost === "mystery" ? { mystery: true as const } : {}) }
-    : { ...BUSY_RAID, champion: { t: champion, l: level } };
+  const raid: RaidAlertRaid =
+    frost === "inferno"
+      ? { ...INFERNO_RAID, champion: { t: 4, l: 6 } }
+      : frost
+        ? { ...FROST_RAID, champion: { t: 6, l: 6 }, ...(frost === "mystery" ? { mystery: true as const } : {}) }
+        : { ...BUSY_RAID, champion: { t: champion, l: level } };
   const alert = new RaidAlert(raid, { onEngage: () => undefined, onPrepare: () => undefined }).mount(modal);
   alert.update(SECONDS_LEFT, null);
   return () => alert.close();

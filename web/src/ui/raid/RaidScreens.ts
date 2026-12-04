@@ -49,6 +49,24 @@ import { Popup } from "@/ui/Popup";
 import { RESOURCE_KEYS, resourceAmount } from "@/ui/resourceIcon";
 import "@/ui/styles/raid.css";
 import "@/ui/styles/frost-raid.css";
+import "@/ui/styles/inferno-raid.css";
+import { classicLook } from "@/game/classicLook";
+import {
+  INFERNO_ALERT_TITLE,
+  INFERNO_FREQUENCY_HINTS,
+  INFERNO_FREQUENCY_QUESTION,
+  INFERNO_GOOD_DEFENCE,
+  INFERNO_LOCK_LINE,
+  INFERNO_LOCK_TITLE,
+  INFERNO_MORE_LABEL,
+  INFERNO_POOR_DEFENCE,
+  INFERNO_RAID_TRIBE,
+  INFERNO_SPOTTED_TITLE,
+  INFERNO_STOLEN_LABEL,
+  MOLOCH,
+  infernoLead,
+  isInfernoRaid,
+} from "@/game/raid/infernoRaid";
 import { showWaveResult } from "@/ui/waves/WaveScreens";
 import { artUrl } from "../../artUrl";
 
@@ -83,7 +101,7 @@ const splash = (tribe: string, className: string): HTMLImageElement => {
   const image = element("img", className);
   // The Frost Shaman in the look's own painting, as the reveal shows him (neon r1).
   image.src = tribe === FROST_TRIBE ? frostmawPicture() : raidTribe(tribe).splash;
-  image.alt = tribe === FROST_TRIBE ? FROSTMAW : tribeTitle(tribe);
+  image.alt = tribe === FROST_TRIBE ? FROSTMAW : tribe === INFERNO_RAID_TRIBE ? MOLOCH : tribeTitle(tribe);
   image.decoding = "async";
   return image;
 };
@@ -177,6 +195,8 @@ export interface RaidAlertRaid {
   readonly frost?: true;
   /** A frost raid the player has not met Frostmaw in yet: names, counts and pictures hidden. */
   readonly mystery?: true;
+  /** Moloch's raid on the Inferno yard (beta 11): the ember-tinted alert. */
+  readonly inferno?: true;
 }
 
 /** The threat pill's tier: amber up to 7, red from 8 (3 sides and Zafreetis; the champion from 10), pulsing red from 15. */
@@ -238,25 +258,33 @@ export class RaidAlert {
     // Frostmaw's frost raid (beta 10): an icy alert; the mystery hides every name and count.
     const frost = isFrostRaid(raid);
     const mystery = isMystery(raid);
+    // Moloch's raid on the Inferno yard (beta 11, neon's direction 1): the same alert, ember-tinted.
+    const inferno = isInfernoRaid(raid);
     this.popup = new Popup({
-      title: ALERT_TITLE,
+      title: inferno ? INFERNO_ALERT_TITLE : ALERT_TITLE,
       className: [
         "raid-alert",
         ...(raid.champion ? ["raid-alert--champion"] : []),
         ...(frost ? ["raid-alert--frost"] : []),
         ...(mystery ? ["raid-alert--mystery"] : []),
+        ...(inferno ? ["raid-alert--inferno"] : []),
       ].join(" "),
       dismissable: false,
     });
     const glow = alarmPulse(this.popup);
     if (frost) glow.classList.add("alarm-pulse--frost");
+    if (inferno) glow.classList.add("alarm-pulse--inferno");
 
     const head = element("div", "raid-alert__head");
     const words = element("div", "raid-alert__words");
     const coming = raiderCount(raid.monsters) + (raid.champion ? 1 : 0);
     words.append(
       element("p", "raid-alert__tribe", raidTribeTitle(raid)),
-      element("p", "raid-alert__lead", mystery ? MYSTERY_LEAD : `${coming} wild monsters are coming for your yard!`),
+      element(
+        "p",
+        "raid-alert__lead",
+        mystery ? MYSTERY_LEAD : inferno ? infernoLead(coming) : `${coming} wild monsters are coming for your yard!`,
+      ),
     );
 
     head.append(mystery ? shamanSilhouette() : splash(raid.tribe, "raid-alert__splash"), words);
@@ -338,6 +366,9 @@ export class RaidAlert {
       if (frost) {
         // An open frost raid: each monster's card in the look in use, in its frost look where it has one.
         showPortrait(picture, monsterPortrait(monster.id, "icon", hasSkin(monster.id, "frost") ? "frost" : undefined));
+      } else if (inferno) {
+        // Moloch's monsters in the look in use: the painted card on Modern, Flash's portrait on Classic (neon r1).
+        showPortrait(picture, monsterPortrait(monster.id, classicLook() ? "card" : "icon"));
       } else {
         picture.src = monster.picture;
         picture.addEventListener("error", () => (picture.src = monster.fallback), { once: true });
@@ -396,12 +427,12 @@ export class RaidBar {
   private readonly line: HTMLElement;
   private readonly ready: HTMLButtonElement;
 
-  constructor(onReady: () => void) {
-    this.element = element("section", "raid-bar");
+  constructor(onReady: () => void, inferno = false) {
+    this.element = element("section", inferno ? "raid-bar raid-bar--inferno" : "raid-bar");
     this.element.setAttribute("role", "status");
     const words = element("div", "raid-bar__words");
     this.line = element("p", "raid-bar__line");
-    words.append(element("p", "raid-bar__title", SPOTTED_TITLE), this.line);
+    words.append(element("p", "raid-bar__title", inferno ? INFERNO_SPOTTED_TITLE : SPOTTED_TITLE), this.line);
     this.ready = button(READY_NOW, "btn btn--primary raid-bar__ready", onReady);
     this.element.append(words, this.ready);
   }
@@ -424,7 +455,8 @@ export class RaidLock {
   readonly element: HTMLElement;
 
   constructor(raid: FrostAware, onMap: () => void) {
-    this.element = element("div", "yard-attack-lock raid-lock");
+    const inferno = isInfernoRaid(raid);
+    this.element = element("div", inferno ? "yard-attack-lock raid-lock raid-lock--inferno" : "yard-attack-lock raid-lock");
     const banner = element("section", "yard-attack-lock__banner");
     banner.setAttribute("role", "alert");
     const actions = element("div", "yard-attack-lock__actions");
@@ -433,9 +465,13 @@ export class RaidLock {
       element(
         "h2",
         "yard-attack-lock__title",
-        raid.tribe === "wave" ? "An invasion wave is attacking your yard!" : `The ${raidTribeTitle(raid)} is raiding your yard!`,
+        inferno
+          ? INFERNO_LOCK_TITLE
+          : raid.tribe === "wave"
+            ? "An invasion wave is attacking your yard!"
+            : `The ${raidTribeTitle(raid)} is raiding your yard!`,
       ),
-      element("p", "", "Your yard opens again when the raid is over."),
+      element("p", "", inferno ? INFERNO_LOCK_LINE : "Your yard opens again when the raid is over."),
       actions,
     );
     this.element.append(banner);
@@ -478,7 +514,7 @@ export class RaidYardUi implements RaidYardView {
 
     if (stage.kind === "spotted" || stage.kind === "due") {
       if (!this.bar) {
-        this.bar = new RaidBar(this.options.onEngage);
+        this.bar = new RaidBar(this.options.onEngage, isInfernoRaid(stage.raid));
         this.options.content.append(this.bar.element);
       }
       this.bar.update(stage, busy);
@@ -529,18 +565,27 @@ export interface RaidRepairOffer {
  * now. Every damaged building is repairing already (D3).
  */
 export const raidResultPopup = (result: RaidResult, repair: RaidRepairOffer | null, onClose: () => void): Popup => {
+  // Moloch's raid on the Inferno yard (beta 11): his words and the Inferno's resources.
+  const inferno = isInfernoRaid(result);
+  const poor = inferno ? INFERNO_POOR_DEFENCE : POOR_DEFENCE;
   const popup = new Popup({
-    title: result.defended ? "Yard defended!" : POOR_DEFENCE.title,
-    className: `raid-result raid-result--${result.defended ? "good" : "poor"}`,
+    title: result.defended ? "Yard defended!" : poor.title,
+    className: `raid-result raid-result--${result.defended ? "good" : "poor"}${inferno ? " raid-result--inferno" : ""}`,
     onClose,
   });
 
   const head = element("div", "raid-result__head");
   const words = element("div", "raid-result__words");
   if (result.defended) {
-    words.append(element("p", "raid-result__lead", isFrostRaid(result) ? FROST_GOOD_DEFENCE : goodDefenceText(result.tribe)));
+    words.append(
+      element(
+        "p",
+        "raid-result__lead",
+        inferno ? INFERNO_GOOD_DEFENCE : isFrostRaid(result) ? FROST_GOOD_DEFENCE : goodDefenceText(result.tribe),
+      ),
+    );
   } else {
-    words.append(element("p", "raid-result__lead", POOR_DEFENCE.line), element("p", "raid-result__advice", POOR_DEFENCE.advice));
+    words.append(element("p", "raid-result__lead", poor.line), element("p", "raid-result__advice", poor.advice));
   }
   words.append(element("p", "raid-result__health", `Your yard held at ${healthText(result.health)}.`));
   head.append(resultPicture(result.tribe, "raid-result__splash"), words);
@@ -556,9 +601,11 @@ export const raidResultPopup = (result: RaidResult, repair: RaidRepairOffer | nu
     const stolen = element("div", "raid-result__stolen");
     const list = element("span", "res-list");
     for (const key of RESOURCE_KEYS) {
-      if (result.stolen[key] > 0) list.append(resourceAmount(key, result.stolen[key], { change: "loss" }));
+      if (result.stolen[key] > 0) {
+        list.append(resourceAmount(key, result.stolen[key], { change: "loss", ...(inferno ? { realm: "inferno" as const } : {}) }));
+      }
     }
-    stolen.append(element("span", "raid-result__label", "The raiders took"), list);
+    stolen.append(element("span", "raid-result__label", inferno ? INFERNO_STOLEN_LABEL : "The raiders took"), list);
     parts.push(stolen);
   }
   const damaged = result.damaged.length;
@@ -666,9 +713,10 @@ export const raidFrequencyPopup = (
   onAnswer: (preference: RaidPreference | null) => void,
 ): Popup => {
   let answered = false;
+  const inferno = tribe === INFERNO_RAID_TRIBE;
   const popup = new Popup({
     title: frequencyTitle(defended),
-    className: "raid-frequency",
+    className: inferno ? "raid-frequency raid-frequency--inferno" : "raid-frequency",
     onClose: () => {
       if (!answered) onAnswer(null);
     },
@@ -677,14 +725,17 @@ export const raidFrequencyPopup = (
   const words = element("div", "raid-result__words");
   words.append(
     element("p", "raid-frequency__taunt", `“${raidTribe(tribe).taunt}”`),
-    element("p", "raid-result__advice", "How often should the wild monsters come back?"),
+    element("p", "raid-result__advice", inferno ? INFERNO_FREQUENCY_QUESTION : "How often should the wild monsters come back?"),
   );
   head.append(splash(tribe, "raid-result__splash"), words);
   const choices = element("div", "raid-frequency__choices");
   for (const choice of FREQUENCY_CHOICES) {
     const option = element("button", `btn raid-frequency__choice raid-frequency__choice--${choice.preference}`);
     option.type = "button";
-    option.append(element("span", "raid-frequency__label", choice.label), element("span", "raid-frequency__hint", choice.hint));
+    option.append(
+      element("span", "raid-frequency__label", inferno && choice.preference === "more" ? INFERNO_MORE_LABEL : choice.label),
+      element("span", "raid-frequency__hint", inferno ? INFERNO_FREQUENCY_HINTS[choice.preference] : choice.hint),
+    );
     option.addEventListener("click", () => {
       answered = true;
       onAnswer(choice.preference);
