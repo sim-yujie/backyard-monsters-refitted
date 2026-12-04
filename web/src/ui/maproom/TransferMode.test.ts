@@ -624,8 +624,9 @@ describe("after Go", () => {
       await flush();
       expect(target(layer)).toBe("a");
       expect(counts(layer)[0]).toBe(`0/${60 - (n === 5 ? 5 : n === 6 ? 11 : 18)}`);
-      // The result shows on Go, and nothing waits for it: the next pick works at once.
-      expect(go(layer).textContent).toBe(`Moved ${n}`);
+      // Go says the next step at once (the toast says what moved), and nothing waits: the next pick works.
+      expect(go(layer).textContent).toBe("Pick monsters");
+      expect(layer.querySelector<HTMLElement>(".xfer-toast")!.hidden).toBe(false);
       expect(layer.querySelector<HTMLButtonElement>("button.xfer-chip")!.disabled).toBe(false);
     }
     expect(sent.map((pairs) => pairs[0])).toEqual([
@@ -636,7 +637,6 @@ describe("after Go", () => {
     vi.advanceTimersByTime(10_000);
     expect(options.onEnd).not.toHaveBeenCalled();
     expect(layer.querySelector(".xfer-tray")).not.toBeNull();
-    // The result goes after a moment: Go says the next step.
     expect(go(layer).textContent).toBe("Pick monsters");
   });
 
@@ -649,7 +649,7 @@ describe("after Go", () => {
     click(layer, ".xfer-go");
     await flush();
     expect(target(layer)).toBeNull();
-    expect(go(layer).textContent).toContain("Moved 50");
+    expect(go(layer).textContent).toBe("Tap a yard");
   });
 
   it("next (b): stays on, the target is cleared and the counts are 0: tap the next yard", async () => {
@@ -682,8 +682,11 @@ describe("after Go", () => {
     await flush();
     expect(target(layer)).toBeNull();
     expect(counts(layer)[1]).toBe("4/6");
-    expect(go(layer).textContent).toBe("Moved 4");
+    expect(go(layer).textContent).toBe("Tap a yard");
+    expect(layer.querySelector<HTMLElement>(".xfer-toast")!.hidden).toBe(false);
     mode!.tapCell(12, 10);
+    // The next move has begun: the last one's toast steps aside.
+    expect(layer.querySelector<HTMLElement>(".xfer-toast")!.hidden).toBe(true);
     expect(go(layer).textContent).toBe("Move 4" + "12, 10");
     click(layer, ".xfer-go");
     await flush();

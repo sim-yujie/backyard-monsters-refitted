@@ -511,7 +511,11 @@ export class TransferMode {
     const anchor = this.anchor;
     if (!state || !anchor) return;
     // Staying on after Go: the last move's result shows until the next change.
-    if (this.result && this.stays) this.clearResult();
+    if (this.result && this.stays) {
+      this.clearResult();
+      // The next move has begun: the last one's toast steps out of the way (not a refusal).
+      if (!this.toast.classList.contains("is-bad")) this.toast.hidden = true;
+    }
     const sizeOf = this.options.sizeOf;
     const smallest = this.smallest();
     const next = { ...state, ...change };
@@ -969,8 +973,9 @@ export class TransferMode {
 
     // Go says the next step until there is something to move.
     const go = button("btn btn--primary xfer-go");
-    if (this.result && (this.locked || plan.total <= 0)) {
-      // Done: what moved, until move mode ends a moment later (or, staying on, until the next tap).
+    if (this.result && this.locked) {
+      // Done: what moved, until move mode ends a moment later. Staying on, Go
+      // says the next step at once; the toast and the plates say what moved.
       go.classList.add("is-done");
       go.append(el("i", "xfer-chip__check"), el("span", "", MOVE_TEXT.moved(this.result.total)));
     } else if (plan.total > 0 && target) {

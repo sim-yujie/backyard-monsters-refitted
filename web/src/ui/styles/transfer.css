@@ -38,6 +38,9 @@
   --xfer-field-bg: rgb(10 16 22 / 78%);
   --xfer-field-ink: #f4f7fa;
   --xfer-field-edge: #7d8b99;
+  --xfer-field-focus: var(--xfer-on);
+  /* What stopped a typed count flashes in this. */
+  --xfer-capped: var(--xfer-on);
 }
 
 :root[data-skin="flash"] {
@@ -63,6 +66,9 @@
   --xfer-field-bg: linear-gradient(180deg, #fffaf0 0%, #f0e2c4 100%);
   --xfer-field-ink: #2c180a;
   --xfer-field-edge: #8a5a2a;
+  /* Darker than Classic's orange: it must read on the cream tray. */
+  --xfer-field-focus: #c85a00;
+  --xfer-capped: #b3261a;
 }
 
 /* ── Move mode on the map: what steps aside ─────────────────────────────── */
@@ -1202,8 +1208,21 @@ button.xfer-chip:disabled {
 
 .xfer-step__field:focus {
   outline: none;
-  border-color: var(--xfer-on);
-  box-shadow: inset 0 2px 3px rgb(0 0 0 / 45%), 0 0 0 2px var(--xfer-on-glow);
+  border-color: var(--xfer-field-focus);
+  box-shadow: inset 0 2px 3px rgb(0 0 0 / 45%), 0 0 0 2px var(--xfer-field-focus);
+}
+
+/* Touch: a taller slot to tap (the whole column takes the tap too). */
+@media (pointer: coarse) {
+  .xfer-step__field {
+    height: 36px;
+  }
+}
+
+@media (pointer: coarse) and (max-height: 500px) {
+  .xfer-step__field {
+    height: 32px;
+  }
 }
 
 .xfer-step__field::selection {
@@ -1222,10 +1241,25 @@ button.xfer-chip:disabled {
   animation: xfer-capped 0.7s ease;
 }
 
+/* A phone upright: the room left is the house and its number ("330"), as
+   on the plates, so Go keeps room for the target's name. */
+@media (max-width: 620px) {
+  .xfer-status__item small {
+    display: none;
+  }
+}
+
+/* A phone on its side: the toast is one line, clear of the yards. */
+@media (max-height: 500px) {
+  .xfer-toast__sub {
+    display: none;
+  }
+}
+
 @keyframes xfer-capped {
   0%,
   60% {
-    color: var(--xfer-on);
+    color: var(--xfer-capped);
     text-shadow: 0 0 6px var(--xfer-on-glow);
   }
 }
