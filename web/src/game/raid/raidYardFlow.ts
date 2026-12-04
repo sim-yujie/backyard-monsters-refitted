@@ -39,9 +39,24 @@ export type RaidStage =
 /** Which of the player's answers, or the start, is on its way. */
 export type RaidBusy = "engage" | "prepare" | "start" | null;
 
-/** The stage for a raid at a moment, server unix seconds. */
-export const raidStage = (raid: RaidView | null, now: number, plannerOpen: boolean): RaidStage => {
-  if (!raid) return { kind: "none" };
+/** Which of the player's yards a raid shows on: Moloch's Inferno raids on the Inferno yard (beta 11). */
+export type RaidYard = "main" | "inferno";
+
+/** Whether `raid` is shown and fought on `yard`: an Inferno raid only on the Inferno yard, any other only on the main. */
+export const raidOnYard = (raid: Pick<RaidView, "inferno">, yard: RaidYard): boolean =>
+  (raid.inferno === true) === (yard === "inferno");
+
+/**
+ * The stage for a raid at a moment, server unix seconds, on `yard`: a raid
+ * for the player's other yard is nothing here (beta 11).
+ */
+export const raidStage = (
+  raid: RaidView | null,
+  now: number,
+  plannerOpen: boolean,
+  yard: RaidYard = "main",
+): RaidStage => {
+  if (!raid || !raidOnYard(raid, yard)) return { kind: "none" };
   if (raid.phase === "warning" && isMolochRaid(raid)) return { kind: "none" };
   if (raid.phase === "fighting") return { kind: "locked", raid };
   const secondsLeft = Math.ceil(raid.attackAt - now);
@@ -84,6 +99,8 @@ export interface RaidYardFlowOptions {
    * the yard again, which cancels it on the server (§7.1).
    */
   readonly reload: () => void;
+  /** The yard this flow runs on; "main" by default (beta 11: the Inferno yard runs one too). */
+  readonly yard?: RaidYard;
   /** Milliseconds; `Date.now` by default. */
   readonly now?: () => number;
   readonly retryMs?: number;
@@ -122,8 +139,8 @@ export class RaidYardFlow {
 
   /** The stage now. */
   stage(): RaidStage {
-    const { watch, plannerOpen } = this.options;
-    return raidStage(watch.current, watch.serverNow(), plannerOpen());
+    const { watch, plannerOpen, yard } = this.options;
+    return raidStage(watch.current, watch.serverNow(), plannerOpen(), yard ?? "main");
   }
 
   /** Draws the stage, and starts the fight when it is due with the Planner closed. */
@@ -149,6 +166,7 @@ export class RaidYardFlow {
   private async answer(kind: "engage" | "prepare"): Promise<void> {
     const raid = this.options.watch.current;
     if (!raid || raid.phase !== "warning" || this.busy !== null) return;
+    if (!raidOnYard(raid, this.options.yard ?? "main")) return;
     this.setBusy(kind);
     try {
       const answer = await this.options.api[kind](raid.id);
@@ -198,14 +216,20 @@ export class RaidYardFlow {
         return;
       case "underAttack":
         this.holdUntil = this.now() + (this.options.retryMs ?? RAID_RETRY_MS);
-        view.notice("Another attack is on your yard. The wild monsters wait until it is over.");
+        view.notice(
+          this.options.yard === "inferno"
+            ? "Another attack is on your yard. Moloch's monsters wait until it is over."
+            : "Another attack is on your yard. The wild monsters wait until it is over.",
+        );
         return;
       case "busy":
         this.holdUntil = this.now() + (this.options.retryMs ?? RAID_RETRY_MS);
         return;
       default:
         this.holdUntil = this.now() + (this.options.retryMs ?? RAID_RETRY_MS);
-        view.notice("Could not reach the server about the wild monsters. Trying again…");
+        view.notice(
+          `Could not reach the server about ${this.options.yard === "inferno" ? "Moloch's" : "the wild"} monsters. Trying again…`,
+        );
     }
   }
 

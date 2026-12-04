@@ -3372,13 +3372,22 @@ export class YardScene implements Scene {
   }
 
   /**
-   * Where the presence ping says the player is (#226): the own main yard, and
-   * whether its Yard Planner is open, so the server knows when a wild monster
-   * raid may come. A visit and an outpost are "elsewhere".
+   * Where the presence ping says the player is (#226): the own main yard or
+   * the own Inferno yard (beta 11, Moloch's raids), and whether its Yard
+   * Planner is open, so the server knows when a raid may come. A visit and an
+   * outpost are "elsewhere".
    */
   private tellPresence(): void {
-    const ownMain = !this.target && this.own.kind === "main" && this.store !== null;
-    presence.setScreen(ownMain ? { where: "yard", planner: this.planner !== null } : ELSEWHERE);
+    const own = !this.target && this.store !== null;
+    const planner = this.planner !== null;
+    // The own Inferno yard says so: Moloch's raids come there (beta 11).
+    presence.setScreen(
+      own && this.own.kind === "main"
+        ? { where: "yard", planner }
+        : own && this.own.kind === "inferno"
+          ? { where: "inferno", planner }
+          : ELSEWHERE,
+    );
   }
 
   /**

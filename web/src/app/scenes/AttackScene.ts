@@ -687,7 +687,16 @@ export class AttackScene implements Scene {
             },
           }
         : {}),
-      ...(this.raidRun ? { raid: this.raidRun, goToYard: () => context.goTo(SceneName.YARD) } : {}),
+      ...(this.raidRun
+        ? {
+            raid: this.raidRun,
+            goToYard: () => {
+              // Moloch's raid on the Inferno yard (beta 11) goes back to the Inferno yard.
+              if (target.infernoRaid) backToInferno(false);
+              context.goTo(SceneName.YARD);
+            },
+          }
+        : {}),
       openWatch: (run: WatchRun) => {
         setWatchRun(run);
         context.goTo(SceneName.WATCH);
@@ -805,7 +814,7 @@ export class AttackScene implements Scene {
           : "Test attack"
       : this.raiding
         ? this.raidRun
-          ? isMolochRaid(this.raidRun.raid)
+          ? isMolochRaid(this.raidRun.raid) || this.raidRun.raid.inferno
             ? MOLOCH_RAID_TITLE
             : this.raidRun.wave
               ? this.raidRun.wave.title
@@ -1249,7 +1258,7 @@ export class AttackScene implements Scene {
       return;
     }
     if (this.raiding) {
-      const raiders = isMolochRaid(this.raidRun?.raid) ? MOLOCH_RAIDERS : "Wild monsters";
+      const raiders = isMolochRaid(this.raidRun?.raid) || this.raidRun?.raid.inferno ? MOLOCH_RAIDERS : "Wild monsters";
       status.textContent =
         state.phase === "ended"
           ? "The raid is over."

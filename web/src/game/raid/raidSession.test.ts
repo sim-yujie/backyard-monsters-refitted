@@ -51,3 +51,34 @@ describe("raidSpawnsUntil", () => {
     expect(raidSpawnsUntil(run([]))).toBe(0);
   });
 });
+
+describe("Moloch's raids on the Inferno yard (beta 11)", () => {
+  it("each yard takes only its own result, and only its own counts as ahead of the yard", async () => {
+    const { adoptLoadedRaidResult, raidResultAheadOfYard } = await import("./raidSession");
+    adoptLoadedRaidResult({ ...landed("Inferno"), id: "r_inf", inferno: true });
+    const mainYard = (result: RaidResult) => !result.inferno;
+    const infernoYard = (result: RaidResult) => result.inferno === true;
+    expect(raidResultAheadOfYard({ lastraid: "r_old" }, mainYard)).toBe(false);
+    expect(raidResultAheadOfYard({ lastraid: "r_old" }, infernoYard)).toBe(true);
+    expect(raidResultAheadOfYard({ lastraid: "r_inf" }, infernoYard)).toBe(false);
+    expect(consumeRaidResult(mainYard)).toBeNull();
+    expect(consumeRaidResult(infernoYard)?.id).toBe("r_inf");
+  });
+
+  it("an Inferno raid's fight is played on the Inferno's tables", async () => {
+    const { raidTarget } = await import("./raidSession");
+    const { combatKind } = await import("@/game/attack/AttackSession");
+    const { fromInfernoYard } = await import("@/game/attack/attackTarget");
+    const run = (inferno: boolean) =>
+      ({
+        raid: { id: "r1", phase: "fighting", tribe: inferno ? "Inferno" : "Kozu", monsters: {}, attackAt: 1, warned: 0, ...(inferno ? { inferno: true } : {}) },
+        fight: { seed: 1, events: [], tick: 1, seconds: 1, yard: { buildingdata: {}, buildinghealthdata: {}, resources: {} }, defence: null },
+        save: { baseid: "4163" },
+      }) as unknown as RaidRun;
+    expect(raidTarget(run(true)).infernoRaid).toBe(true);
+    expect(combatKind(raidTarget(run(true)))).toBe("inferno");
+    expect(fromInfernoYard(raidTarget(run(true)))).toBe(true);
+    expect(raidTarget(run(false)).infernoRaid).toBeUndefined();
+    expect(combatKind(raidTarget(run(false)))).toBe("main");
+  });
+});
