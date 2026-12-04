@@ -1181,10 +1181,14 @@ export class TransferMode {
       if (stepper?.field !== field) return;
       stepper.before = this.pickOf(id);
       field.value = String(stepper.before);
-      // Typing replaces the count: select it all (again after the tap's own caret).
+      // Typing replaces the count: select it all, and again after the tap's
+      // own caret, but never once a digit is in (a slow frame on a busy phone
+      // came after the first digit and the second replaced it).
+      let typed = false;
+      field.addEventListener("input", () => (typed = true), { once: true });
       field.select();
       requestAnimationFrame(() => {
-        if (document.activeElement === field) field.select();
+        if (document.activeElement === field && !typed) field.select();
       });
       this.watchKeyboard();
     };

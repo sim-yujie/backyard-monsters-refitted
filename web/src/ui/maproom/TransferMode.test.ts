@@ -535,6 +535,20 @@ describe("typing a count", () => {
     expect(field(layer)).toBe(input);
   });
 
+  it("a slow frame after the first digit does not select it again (the second digit would replace it)", async () => {
+    const made = make();
+    await mode!.start("main", "out");
+    mode!.tapCell(12, 10);
+    click(made.layer, ".xfer-chip", 0);
+    const input = field(made.layer);
+    const select = vi.spyOn(input, "select");
+    input.focus();
+    expect(select).toHaveBeenCalledTimes(1);
+    type(input, "3");
+    await new Promise((done) => setTimeout(done, 60));
+    expect(select).toHaveBeenCalledTimes(1);
+  });
+
   it("arrow keys step one", async () => {
     const { layer, input } = await openOn();
     key(input, "ArrowUp");
