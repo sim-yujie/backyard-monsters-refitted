@@ -67,4 +67,4 @@ Spurtz Cannons have **no levels**. Each tier has one strength:
 | Gold Spurtz Cannon | 63,000 | 500 | 53 |
 | Black Spurtz Cannon | 66,000 | 500 | 55 |
 
-On your **main yard**, a Spurtz Cannon fires and reloads at **half Flash's pace**: a Black Spurtz Cannon rests about 5 seconds after its burst (under 1 second in Flash). Its damage and the Spurtz it hatches stay as in Flash. Other yards keep Flash's pace. The tower's info card shows its damage per second at this pace.
+On your **main yard**, a Spurtz Cannon's full fire-and-reload cycle takes **twice as long** as in Flash. The burst is the same, so a Black Spurtz Cannon now rests about 5 seconds after it (under 1 second in Flash). Its damage and the Spurtz it hatches stay as in Flash. Other yards keep Flash's timing. The tower's info card shows its damage per second on this yard.

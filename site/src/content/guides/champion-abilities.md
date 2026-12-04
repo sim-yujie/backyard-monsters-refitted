@@ -31,7 +31,7 @@ Where a number is a range, it grows with the champion's level.
 
 ### Gorgo
 
-1. **Stone Skin** (level 3): under half health, he takes 40% to 60% less damage for 5 seconds.
+1. **Stone Skin** (level 3): under half health, he takes 45% to 60% less damage for 5 seconds.
 2. **Chest Pound** (level 4): towers near him shoot only him.
 3. **Ground Slam** (level 5): every 4th blow stuns nearby ground monsters for 1 second, and towers too when he attacks.
 
@@ -45,7 +45,7 @@ Where a number is a range, it grows with the champion's level.
 
 1. **Healing Mist** (level 3): heals hurt monsters around him.
 2. **Bubble** (level 4): shields the most hurt monster near him.
-3. **Acid Spit** (level 5): every hit on his target deals 25% to 40% more damage.
+3. **Acid Spit** (level 5): every hit on his target deals 35% to 40% more damage.
 
 ### Korath
 
