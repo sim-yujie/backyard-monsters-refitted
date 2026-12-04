@@ -933,3 +933,75 @@ Frost Shaman) is revealed with Krampus at level 6.
 - The reveal has no X: "See battle results" is its one way on. Its lore line, the owner's pick of
   three drafts (30 Nov): "Old as the first snowfall, he sends his frozen tribe to any yard that burns
   too warm."
+
+## 13. Moloch's raids on the Inferno yard (owner, 2026-12-04)
+
+The Inferno version of the wild monster raid, for beta 11: Moloch's Inferno monsters (IC1-IC8)
+raid the player's own Inferno yard. Until now only real players attacked an Inferno yard
+(`inferno.md` §1, §2.3); the surface raids hit only the main yard.
+
+### 13.1 Decisions (owner grilling, 4 Dec)
+
+- The same raid as on the surface: the alert with "Engage now" / "Prepare defences" and the
+  5-minute countdown, a live fight on the yard, quitting the game during the fight cancels it.
+- Every Inferno yard, from the day it appears: no player level or Map Room gate.
+- No threat (no counter, no pill). The size is a ladder keyed to the player's Inferno level (beta
+  10's own level, `infernoYardLevel`): more IC monsters and higher tiers, more sides and timed
+  drop groups, and a wild Korath at the top levels. One table, placeholder numbers until the
+  owner's desk card: `server/src/config/InfernoRaidConfig.ts`.
+- When: the player's one more / same / less choice (2 / 3 / 4 days), on the Inferno's own clock (a
+  separate due time from the surface raid). It lands only while the player is online and on the
+  Inferno yard with the Planner closed (the surface gates, applied to the Inferno yard: 4 Inferno
+  yard loads since the last raid, a real action in the last 10 minutes, no in-game check pending,
+  nothing damaged or repairing, no protection bought on the Inferno yard), never while a surface
+  raid or Moloch's cave emergence raid is open, and no surface raid opens while it is.
+- Stakes as on the surface: 10 Shiny for a 90%+ defence; the raiders take Bone, Coal, Sulfur and
+  Magma from the harvesters' unbanked buffers and the purse (never more than held); damaged
+  buildings repair afterwards. The Housing Bunkers' monsters defend and can be lost, as against a
+  player's attack on the yard.
+- The alert: the surface alert, Moloch-flavoured (§13.4).
+
+### 13.2 Where it lives
+
+| What | Where |
+|---|---|
+| The ladder (PLACEHOLDER rows) | `server/src/config/InfernoRaidConfig.ts` |
+| Tribe `"Inferno"`, the plan (IC army, tier as `RaidEvent.level`, sides from the surface's ways in, timed drops, Korath type 4), the due rule, the session count, the test hook switch | `server/src/services/raids/infernoRaid.ts` |
+| The landing on both rows: Inferno row (health, repairs, harvesters, housed, its schedule), main row (`iresources` purse, Shiny) | `server/src/services/raids/infernoRaidLanding.ts` |
+| The schedule: the Inferno row's own `aiattacks`, in the surface's shape; the choice is copied from the main row at each Inferno load and on `/raid/frequency` | `raidSchedule.ts` shapes, `raidFlow.ts` `setRaidPreference` |
+| Opening it: a ping with `where: "inferno"`; start, fight lock, finish and cancel on the Inferno row (main row locked first) | `raidFlow.ts` `infernoRaidOnPing`, `lockRaidRows`, `raidYardKind` |
+| One open raid per player in Redis keeps it apart from the surface and emergence raids | `raidStore.ts` (unchanged) |
+| The Inferno load: counts the session, lands a finished fight or cancels a left one, answers `raidresult` / `lastraid` | `controllers/inferno/infernoLoad.ts` |
+| A player's attack on the Inferno yard is refused while Moloch's fight holds it | `controllers/inferno/playerAttack.ts` |
+| No threat step (`"Inferno"` in `THREAT_FREE_TRIBES`) | `raidThreat.ts` |
+| Test hook: `POST /api/:v/admin/inferno-raid { userid, level? }` (owner-only; 404 unless local or `INFERNO_RAID_TEST=1`; `level` sizes the next raid for that Inferno level, once), `raid/dev/due { inferno: true, level? }` locally, and in the dev console `__ownYard("inferno")`, `__raid.due({ inferno: true, level: 40 })` | `controllers/admin/infernoRaid.ts`, `controllers/raid/raid.ts`, `web/src/app/App.ts` |
+| The client: the Inferno yard's ping, the raid plugin on both yards (each its own raids and results), the raid scene on the Inferno's tables, back to the Inferno yard | `web/src/app/scenes/YardScene.ts`, `game/yard/plugins/raid.ts`, `game/raid/raidYardFlow.ts`, `game/raid/raidSession.ts`, `app/scenes/AttackScene.ts` |
+
+### 13.3 Server cost
+
+One fight per raid at `/raid/start`, as on the surface. Measured 4 Dec 2026 on yardtester's Inferno
+yard (35 buildings) with the placeholder ladder, 3 seeds per row, Bun on the development PC (a VPS
+core may be about 2x slower):
+
+| Inferno level row | Raiders | Fight at 1x | CPU per fight | Plan in Redis |
+|---|---|---|---|---|
+| 1 | 12 | 280-310 s | 35-65 ms | ~0.4 KB |
+| 10 | 49 | 205-220 s | 75-160 ms | ~1.5 KB |
+| 20 | 68 | ~97 s | ~180 ms | ~2.6 KB |
+| 30 (Korath) | 97 | ~84 s | ~260 ms | ~2.8 KB |
+| 50 (Korath 6) | 153 | ~143 s | 245-290 ms | ~8.4 KB |
+
+At most one Inferno raid per Inferno player every two days (the "more" choice). Worst case, every
+daily player has an Inferno yard and takes every raid at the top row (~0.3 s CPU, 0.6 s on a VPS):
+
+| Daily players | Raids a day | CPU a day | Busiest hour (10% of a day) |
+|---|---|---|---|
+| 400 | 200 | ~2 min | 20 raids, ~12 s |
+| 4,000 | 2,000 | ~20 min | 200 raids, ~2 min (3% of a core) |
+| 40,000 | 20,000 | ~3.3 h (0.14 core all day) | 2,000 raids, ~20 min (a third of a core, inside the two-worker pool) |
+
+No polling: it rides the existing 30-second presence ping. A ping from the Inferno yard with no raid
+open costs one Redis read, the presence marks and two small indexed column reads (main row by key,
+Inferno row by `baseid`); only a raid otherwise due reads and catches up the whole yard. At 40,000
+daily players with ~1,000 on their Inferno yards at the busiest moment that is ~33 pings/s, ~66
+small reads/s.

@@ -74,7 +74,14 @@ import { infernoConfig } from "../../config/InfernoConfig.js";
 import { syncInfernoCap } from "../inferno/infernoLoad.js";
 import { infernoYardLevel } from "../inferno/infernoTribes.js";
 import { catchUpYard } from "../yard/catchUp.js";
-import { INFERNO_RAID_TRIBE, infernoRaidDueCheck, planInfernoRaid, raidOnInferno } from "./infernoRaid.js";
+import {
+  INFERNO_RAID_TRIBE,
+  infernoRaidDueCheck,
+  infernoRaidForceAllowed,
+  planInfernoRaid,
+  raidOnInferno,
+} from "./infernoRaid.js";
+import { redis } from "../../server.js";
 import { landInfernoRaid } from "./infernoRaidLanding.js";
 import { isWaveTribe } from "../events/waves/waveTribe.js";
 import { landWave } from "../events/waves/waveLanding.js";
@@ -378,6 +385,22 @@ const INFERNO_SCHEDULE_FIELDS = [
   "storedata",
 ] as const;
 
+/** The test hook's Inferno level for the player's next Inferno raid (`forceInfernoRaid`), kept 10 minutes. */
+export const infernoLevelForceKey = (userid: number): string => `inferno-raid-level:${userid}`;
+
+/**
+ * The Inferno level the test hook set for this player's next raid, used up;
+ * null when none, and always on live (`infernoRaidForceAllowed`).
+ */
+const takeForcedInfernoLevel = async (userid: number): Promise<number | null> => {
+  if (!infernoRaidForceAllowed()) return null;
+  const raw = await redis.get(infernoLevelForceKey(userid));
+  if (raw === null) return null;
+  await redis.del(infernoLevelForceKey(userid));
+  const level = Math.floor(Number(raw));
+  return Number.isFinite(level) && level >= 0 ? level : null;
+};
+
 /**
  * {@link raidOnPing} on the Inferno yard (beta 11, `infernoRaid.ts`): with
  * no raid open, the ping says "Inferno yard, Planner closed" and Moloch's
@@ -454,7 +477,7 @@ const infernoRaidOnPing = async (
     buildingdata: yard.buildingdata ?? {},
     buildinghealthdata: yard.buildinghealthdata ?? null,
     resources: purse as RaidFightInput["resources"],
-    infernoLevel: infernoYardLevel(yard),
+    infernoLevel: (await takeForcedInfernoLevel(user.userid)) ?? infernoYardLevel(yard),
     seed,
   });
   if (!plan) return undefined;
@@ -1177,7 +1200,23 @@ export const forceFrostRaid = (
  * own schedule. It still opens only on a ping from the Inferno yard with the
  * Planner closed and the yard whole. Null when the player has no Inferno yard.
  */
-export const forceInfernoRaid = (
+export const forceInfernoRaid = async (
+  em: EntityManager,
+  userid: number,
+  now: number,
+  level?: number
+): Promise<{ nextAttack: number; infernoLevel: number } | null> => {
+  const forced = await forceInfernoRaidDue(em, userid, now);
+  if (!forced) return null;
+  // The hook may size the raid for another Inferno level, for testing the ladder's rows.
+  if (level !== undefined && Number.isFinite(level) && level >= 0) {
+    await redis.setex(infernoLevelForceKey(userid), 10 * 60, String(Math.floor(level)));
+    return { ...forced, infernoLevel: Math.floor(level) };
+  }
+  return forced;
+};
+
+const forceInfernoRaidDue = (
   em: EntityManager,
   userid: number,
   now: number

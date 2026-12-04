@@ -591,4 +591,19 @@ describe("an Inferno raid end to end", () => {
     db.rows = [mainRow({ baseid_inferno: 0 })];
     expect(await forceInfernoRaid(em, USER, NOW)).toBeNull();
   });
+
+  test("the test hook may size the next raid for another Inferno level, locally only, once", async () => {
+    const saved = process.env.ENV;
+    process.env.ENV = "local";
+    try {
+      expect((await forceInfernoRaid(em, USER, NOW, 99))?.infernoLevel).toBe(99);
+      await present(NOW);
+      const view = (await raidOnPing(em, user, INFERNO, NOW))!;
+      expect(view.champion?.t).toBe(KORATH_TYPE);
+      expect(view.sides).toBe(INFERNO_RAID_STEPS.at(-1)!.sides);
+      expect(await redis.get(`inferno-raid-level:${USER}`)).toBeNull();
+    } finally {
+      process.env.ENV = saved;
+    }
+  });
 });

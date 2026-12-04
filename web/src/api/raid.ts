@@ -139,12 +139,16 @@ export const setRaidFrequency = (preference: RaidPreference): Promise<RaidFreque
 
 /**
  * DEV only: a local server makes the next raid due now; `{ inferno: true }`
- * Moloch's next raid on the Inferno yard (beta 11).
+ * Moloch's next raid on the Inferno yard (beta 11), sized for Inferno level
+ * `level` when given.
  */
 export const makeRaidDue = (
-  options?: { readonly inferno?: boolean },
+  options?: { readonly inferno?: boolean; readonly level?: number },
 ): Promise<ApiEnvelope & { readonly nextAttack: number }> =>
-  postJson<ApiEnvelope & { readonly nextAttack: number }>(`${RAID_PATH}/dev/due`, options?.inferno ? { inferno: true } : undefined);
+  postJson<ApiEnvelope & { readonly nextAttack: number }>(
+    `${RAID_PATH}/dev/due`,
+    options?.inferno ? { inferno: true, ...(options.level !== undefined ? { level: options.level } : {}) } : undefined,
+  );
 
 /** The calls the raid screens make, as one object a test can replace. */
 export interface RaidApi {

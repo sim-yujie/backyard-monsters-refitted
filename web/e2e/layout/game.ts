@@ -645,6 +645,30 @@ export const openFrostAlert = async (page: Page): Promise<boolean> => {
   return true;
 };
 
+/**
+ * Moloch's raid alert on the Inferno yard (beta 11) at its busiest, from the
+ * build's preview (`__raidAlert(0, 0, "inferno")`): 4 sides, Korath level 6
+ * and three Inferno monster cards, "+N more", the Inferno title. Closed by
+ * `closeAll` the way it opened.
+ */
+export const openInfernoAlert = async (page: Page): Promise<boolean> => {
+  const opened = await page.evaluate(() => {
+    const open = (globalThis as Record<string, unknown>)["__raidAlert"];
+    if (typeof open !== "function") return false;
+    const shut = (open as (champion: number, level: number, frost: string) => unknown)(0, 0, "inferno");
+    (globalThis as Record<string, unknown>)["__repeatSheetClose"] = shut;
+    return typeof shut === "function";
+  });
+  if (!opened) return false;
+  await page.locator(".overlay__layer .raid-alert--inferno").first().waitFor({ timeout: 10_000 });
+  await page
+    .waitForFunction(() => [...document.querySelectorAll(".overlay__layer .raid-alert img")].every((image) => (image as HTMLImageElement).complete), null, {
+      timeout: 10_000,
+    })
+    .catch(() => undefined);
+  return true;
+};
+
 /** Frostmaw revealed (beta 10), from the build's preview (`__frostReveal`); it has its own close button. */
 export const openFrostReveal = async (page: Page): Promise<boolean> => {
   const opened = await page.evaluate(() => {

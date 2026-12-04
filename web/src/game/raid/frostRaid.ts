@@ -2,6 +2,7 @@ import type { RaidResult, RaidView } from "@/api/raid";
 import { artUrl } from "../../artUrl";
 import { classicLook } from "@/game/classicLook";
 import { PAINTED_MONSTERS } from "@/game/portraits";
+import { MOLOCH, isInfernoRaid } from "./infernoRaid";
 import { tribeTitle } from "./raidText";
 
 /**
@@ -30,6 +31,8 @@ export interface FrostAware {
   readonly tribe: string;
   readonly frost?: true;
   readonly mystery?: true;
+  /** Moloch's raid on the Inferno yard (beta 11, `infernoRaid.ts`): named "Moloch", no "Tribe". */
+  readonly inferno?: true;
 }
 
 /** Whether a raid (or a landed result) is one of Frostmaw's. */
@@ -45,7 +48,13 @@ export const isMystery = (raid: FrostAware): boolean => isFrostRaid(raid) && rai
  * tribe's own ("Kozu Tribe").
  */
 export const raidTribeTitle = (raid: FrostAware): string =>
-  isMystery(raid) ? `${MYSTERY} Tribe` : isFrostRaid(raid) ? `${FROSTMAW} Tribe` : tribeTitle(raid.tribe);
+  isInfernoRaid(raid)
+    ? MOLOCH
+    : isMystery(raid)
+      ? `${MYSTERY} Tribe`
+      : isFrostRaid(raid)
+        ? `${FROSTMAW} Tribe`
+        : tribeTitle(raid.tribe);
 
 /**
  * The alert's line under the tribe for the mystery (neon: never a count the

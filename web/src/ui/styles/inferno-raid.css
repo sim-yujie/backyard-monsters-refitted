@@ -1,0 +1,132 @@
+/*
+ * Moloch's raids on the Inferno yard (beta 11, owner 4 Dec 2026,
+ * `ui/raid/RaidScreens.ts`, `docs/design/wild-raids.md` §13; neon's direction
+ * 1, "ember-tinted alert"): the surface raid's alert, top bar, lock and
+ * result, with Moloch's portrait, molten amber words, charred wells and a
+ * slower crimson-and-magma alarm. The Classic look (`data-skin` "flash")
+ * keeps its cream cards, in scorched reds that read on cream.
+ */
+
+.raid-alert--inferno,
+.raid-result--inferno,
+.raid-frequency--inferno {
+  --inferno-ember: #ff7e2e;
+  --inferno-ember-text: #ffac52;
+  --inferno-well-top: #301b19;
+  --inferno-well-bottom: #1c0f10;
+  --inferno-well-edge: rgb(255 118 56 / 40%);
+  --inferno-pill-bg: #281615;
+}
+
+[data-skin="flash"] .raid-alert--inferno,
+[data-skin="flash"] .raid-result--inferno,
+[data-skin="flash"] .raid-frequency--inferno {
+  --inferno-ember-text: #9e1c0e;
+  --inferno-well-top: #f6dfd0;
+  --inferno-well-bottom: #ebd0be;
+  --inferno-well-edge: rgb(176 52 24 / 45%);
+  --inferno-pill-bg: #f4d9c6;
+}
+
+/* ── The alert's glow: crimson and magma, a slower, heavier throb than the siren ── */
+
+.alarm-pulse.alarm-pulse--inferno {
+  border-color: rgb(255 140 42);
+  box-shadow:
+    0 0 10px 2px rgb(255 92 20 / 92%),
+    0 0 34px 9px rgb(196 20 12 / 68%),
+    0 0 68px 18px rgb(255 148 36 / 32%),
+    inset 0 0 16px 2px rgb(220 44 16 / 52%);
+  animation-duration: 1.6s;
+}
+
+.alarm-pulse--inferno.alarm-pulse--low {
+  box-shadow:
+    0 0 8px 1px rgb(255 92 20 / 75%),
+    0 0 22px 4px rgb(196 20 12 / 50%),
+    inset 0 0 8px 1px rgb(220 44 16 / 35%);
+}
+
+.raid-alert.raid-alert--inferno {
+  border-color: rgb(255 126 46);
+}
+
+/* Moloch's name, molten amber (scorched crimson on cream). */
+.raid-alert--inferno .raid-alert__tribe {
+  color: var(--inferno-ember-text);
+  text-shadow:
+    0 0 8px rgb(255 88 20 / 50%),
+    0 1px 2px rgb(0 0 0 / 70%);
+}
+
+[data-skin="flash"] .raid-alert--inferno .raid-alert__tribe {
+  text-shadow: none;
+}
+
+/* His portrait, uncropped, with a magma rim on steel (never a box). */
+.raid-alert--inferno .raid-alert__splash,
+.raid-result--inferno .raid-result__splash,
+.raid-frequency--inferno .raid-result__splash {
+  filter: drop-shadow(0 2px 0 var(--colour-art-shadow)) drop-shadow(0 0 10px rgb(255 96 24 / 48%));
+}
+
+[data-skin="flash"] .raid-alert--inferno .raid-alert__splash,
+[data-skin="flash"] .raid-result--inferno .raid-result__splash,
+[data-skin="flash"] .raid-frequency--inferno .raid-result__splash {
+  filter: drop-shadow(0 2px 0 var(--colour-art-shadow));
+}
+
+/* The cards' wells, charred basalt (toasted ember on Classic's cream). */
+.raid-alert--inferno .raid-alert__monster:not(.raid-alert__champion) {
+  border-color: var(--inferno-well-edge);
+  background: linear-gradient(180deg, var(--inferno-well-top), var(--inferno-well-bottom));
+}
+
+[data-skin="flash"] .raid-alert--inferno .raid-alert__monster:not(.raid-alert__champion) .raid-alert__name {
+  color: #4a140c;
+}
+
+[data-skin="flash"] .raid-alert--inferno .raid-alert__monster:not(.raid-alert__champion) .raid-alert__count {
+  color: #6b3120;
+}
+
+/* The pills on the same charred tint. */
+.raid-alert--inferno .raid-alert__pill {
+  border-color: var(--inferno-well-edge);
+  background: var(--inferno-pill-bg);
+}
+
+[data-skin="flash"] .raid-alert--inferno .raid-alert__eta-time {
+  color: #6b3f00;
+}
+
+/* "+13 more" on one line beside the buttons on a landscape phone. */
+.raid-alert--inferno .raid-alert__more {
+  white-space: nowrap;
+}
+
+/* Classic's ribbon caps leave too little room for "INFERNO MONSTER ALERT" on a phone (neon r1). */
+@media (max-width: 480px) {
+  :root[data-skin="flash"] .raid-alert--inferno .panel__title {
+    --skin-title-cap: 44px;
+    font-size: 18px;
+  }
+}
+
+/* ── The top bar, the lock and the result ───────────────────────────────── */
+
+.raid-bar.raid-bar--inferno {
+  border-color: rgb(255 118 56 / 65%);
+}
+
+.raid-bar--inferno .raid-bar__title {
+  color: #ffac52;
+}
+
+.raid-lock--inferno .yard-attack-lock__title {
+  color: #ffac52;
+}
+
+.raid-result--inferno.raid-result--poor {
+  border-color: rgb(255 126 46);
+}
