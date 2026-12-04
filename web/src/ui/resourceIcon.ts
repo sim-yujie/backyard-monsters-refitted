@@ -264,6 +264,8 @@ export interface ResourceCost {
  * A cost as a row of "icon amount" pairs, leaving out whatever costs nothing,
  * or null when it all costs nothing so the caller can say so in its own words.
  *
+ * The row may wrap between pairs, never inside one.
+ *
  * Amounts are in full by default; pass `formatCompact` where the row has no
  * room for them. `options.realm` draws a realm's icons whatever the screen's
  * is: a main-yard Inferno building's price in Bone, Coal, Sulfur and Magma.
@@ -279,7 +281,14 @@ export const costAmounts = (
   if (parts.length === 0) return null;
   const list = document.createElement("span");
   list.className = "res-list";
-  list.append(...parts);
+  // A <wbr> between pairs: each pair is nowrap and there is no space between
+  // them, so Firefox found nowhere to break the row and it ran out of a narrow
+  // box (the Starter Kit confirmation on a phone, p102: a sideways scrollbar).
+  // Chrome and Safari already broke there; now all three do.
+  parts.forEach((part, index) => {
+    if (index > 0) list.append(document.createElement("wbr"));
+    list.append(part);
+  });
   return list;
 };
 

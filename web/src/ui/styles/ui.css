@@ -537,7 +537,8 @@ select option {
   margin-right: 0.3em;
 }
 
-.res-list > .res-amount + .res-amount {
+/* `~`, not `+`: `costAmounts` puts a <wbr> (a place to wrap) between pairs. */
+.res-list > .res-amount ~ .res-amount {
   margin-left: 0.8em;
 }
 
