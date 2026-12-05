@@ -40,11 +40,11 @@ export const BREATH_POSES: Readonly<Record<BreathLook, BreathPose>> = {
  * The attack frame Korath shows `sinceBreath` battle ticks after his last breath (-Infinity before the first),
  * while he swings at a flyer.
  */
-export const breathFrame = (look: BreathLook, sinceBreath: number): number => {
+export const breathFrame = (look: BreathLook, sinceBreath: number, beatTicks: number = BREATH_BEAT_TICKS): number => {
   const pose = BREATH_POSES[look];
   if (!(sinceBreath >= 0)) return pose.rest;
-  if (sinceBreath < BREATH_BEAT_TICKS) return pose.beat;
-  const step = Math.floor((sinceBreath - BREATH_BEAT_TICKS) / BREATH_RECOVER_TICKS);
+  if (sinceBreath < beatTicks) return pose.beat;
+  const step = Math.floor((sinceBreath - beatTicks) / BREATH_RECOVER_TICKS);
   return pose.recover[step] ?? pose.rest;
 };
 
@@ -73,10 +73,11 @@ export const holdsBreathPose = (
   creep: Pick<CreepSnapshot, "monsterId" | "state" | "quaking" | "targetCreep">,
   quarry: Pick<CreepSnapshot, "flying"> | null | undefined,
   sinceBreath: number,
+  beatTicks: number = BREATH_BEAT_TICKS,
 ): boolean =>
   breathesAt(creep, quarry) ||
   (creep.monsterId === KORATH_ID &&
     creep.state === "attacking" &&
     !creep.quaking &&
     sinceBreath >= 0 &&
-    sinceBreath < BREATH_BEAT_TICKS);
+    sinceBreath < beatTicks);

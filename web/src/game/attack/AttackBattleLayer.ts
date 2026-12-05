@@ -2906,8 +2906,19 @@ export class AttackBattleLayer {
       // Korath breathing at a flyer keeps his arms down (owner, 1 Dec 2026): no punch frames.
       // The flyer's state from this frame's list: one that left its cage this very frame has no view yet, and
       // reading its view there drew one punch frame, arms raised, on his first breath (jet-final, 1 Dec 2026).
-      ...(holdsBreathPose(creep, this.creepNow(creep.targetCreep), tick - view.breathTick)
-        ? { attackFrame: breathFrame(this.classic ? "classic" : "modern", tick - view.breathTick) }
+      ...(holdsBreathPose(
+        creep,
+        this.creepNow(creep.targetCreep),
+        tick - view.breathTick,
+        import.meta.env.DEV && this.breath3d?.ready ? this.breath3d.beatTicks : undefined,
+      )
+        ? {
+            attackFrame: breathFrame(
+              this.classic ? "classic" : "modern",
+              tick - view.breathTick,
+              import.meta.env.DEV && this.breath3d?.ready ? this.breath3d.beatTicks : undefined,
+            ),
+          }
         : {}),
     };
     const body = view.body;
@@ -3279,11 +3290,13 @@ export class AttackBattleLayer {
     // Korath's painted jet or Krampus's painted volley, unless its art failed to load
     // (then the placeholder's timing).
     const look =
-      kind === "breathOfFire" && this.breathJet && !this.breathJet.failed
-        ? BREATH_JET_LOOK
-        : kind === "iceShards" && this.iceShard && !this.iceShard.failed
-          ? this.iceShard.shotLook(view.snapshot?.level ?? 0)
-          : FLYER_SHOT_LOOKS[kind];
+      import.meta.env.DEV && kind === "breathOfFire" && this.breath3d?.ready && this.breath3d.take === "c"
+        ? { ...BREATH_JET_LOOK, lands: this.breath3d.hitTicks }
+        : kind === "breathOfFire" && this.breathJet && !this.breathJet.failed
+          ? BREATH_JET_LOOK
+          : kind === "iceShards" && this.iceShard && !this.iceShard.failed
+            ? this.iceShard.shotLook(view.snapshot?.level ?? 0)
+            : FLYER_SHOT_LOOKS[kind];
     // Korath turns to face the flyer he breathes at (drawing only: the engine has no facing). He stands to swing,
     // so `place` keeps this heading until he walks again.
     if (view.monsterId === KORATH_ID) {

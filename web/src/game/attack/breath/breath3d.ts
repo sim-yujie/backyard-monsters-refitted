@@ -21,12 +21,35 @@ import atlasD from "./breath3d_d_atlas.json";
  */
 
 const MS_PER_TICK = 1000 / 80;
+const TAKE_C_BASE_LASTS_MS = 580;
 
-/** Total visual lifetime per take at today's combat pace (all clear before Korath's next breath). */
+/**
+ * Round 2 (owner: Take C, slower pace now): stretches Take C's dragon plume 2.3x so the leading
+ * billow wall engulfs the flyer at ~275 ms (`BREATH3D_C_HIT_TICKS = 22` ticks) and the full
+ * cloud bloom + volcanic ash dissipation plays out over ~1.33 s (`1334 ms`), designed for a
+ * ~1.6 s cadence. Takes A, B, and D stay at today's 1.0x pace.
+ */
+export const BREATH3D_C_PACE = 2.3;
+/** Battle ticks until Take C's slowed plume reaches the flyer (22 ticks = 275 ms at 80 ticks/s). */
+export const BREATH3D_C_HIT_TICKS = 22;
+/** Battle ticks Korath holds his braced breath pose while Take C's throat flare pours out (700 ms). */
+export const BREATH3D_C_BEAT_TICKS = 56;
+/** Once Take C's throat flare has gone out (759 ms), only rising ash/soot remains — let it finish fading naturally. */
+const BREATH3D_C_TAIL_START_MS = 760;
+
+/** Visual pace multiplier per take (1.0 = today's 120 ms hit; 2.3 = Take C's ~275 ms hit / ~1.33 s bloom). */
+export const BREATH3D_PACE: Readonly<Record<Breath3dTakeId, number>> = {
+  a: 1,
+  b: 1,
+  c: BREATH3D_C_PACE,
+  d: 1,
+};
+
+/** Total visual lifetime per take in real ms (A/B/D at today's pace; C at its 2.3x slow pace = 1334 ms). */
 export const BREATH3D_LASTS_MS: Readonly<Record<Breath3dTakeId, number>> = {
   a: 520,
   b: 580,
-  c: 580,
+  c: Math.round(TAKE_C_BASE_LASTS_MS * BREATH3D_C_PACE),
   d: 620,
 };
 
@@ -475,9 +498,9 @@ function takeBPieces(moment: Breath3dMoment): Breath3dPiece[] {
 
 function takeCPieces(moment: Breath3dMoment): Breath3dPiece[] {
   const paint = new Painter(ATLASES.c);
-  const pace = moment.pace ?? 1;
+  const pace = moment.pace ?? BREATH3D_C_PACE;
   const t = moment.ageMs / pace;
-  if (t < 0 || t > BREATH3D_LASTS_MS.c) return paint.out;
+  if (t < 0 || t > TAKE_C_BASE_LASTS_MS) return paint.out;
   const g = spanGeometry(moment.mouth, moment.target, 2);
   if (!g) return paint.out;
 
@@ -531,11 +554,13 @@ function takeCPieces(moment: Breath3dMoment): Breath3dPiece[] {
     const riseY = -22 * (u ** 1.35) * (0.5 + 0.5 * f);
     const pos = { x: p0.x, y: p0.y + riseY };
 
-    // 4 heat-to-ash stages: 0 incandescent heart -> 1 roaring flame -> 2 ember-cracked ash -> 3 dark soot
+    // 4 heat-to-ash stages: 0 incandescent heart -> 1 roaring flame -> 2 ember-cracked ash -> 3 dark soot.
+    // Smoothly crossfade adjacent stages across a narrow band so the 2.3x slower bloom (and 0.5x review)
+    // cools fluidly without abrupt frame pops.
     const stage = u < 0.22 ? 0 : u < 0.48 ? 1 : u < 0.78 ? 2 : 3;
     const v = 1 + (i % 3);
     const size = lerp(22, 48 + (level - 4) * 7, f ** 0.8) * shortFactor * backOut(u * 4.5, 1.0) * (0.85 + 0.45 * u);
-    const alpha = smooth(u * 7) * (1 - smooth((u - 0.65) / 0.35)) * (stage === 3 ? 0.78 : 0.96);
+    const baseAlpha = smooth(u * 7) * (1 - smooth((u - 0.65) / 0.35));
     const rot = (r(i + 40) - 0.5) * 2.2 + (i % 2 === 0 ? 1 : -1) * 0.45 * u;
 
     // Depth wrap around the flyer: billows near the flyer alternate behind and in front of it!
@@ -543,12 +568,35 @@ function takeCPieces(moment: Breath3dMoment): Breath3dPiece[] {
     if (f < 0.22) layer = rootLayer;
     else if (f > 0.74) layer = i % 2 === 0 ? "behindFlyer" : "frontFlyer";
 
-    paint.sized(`billow_v${v}_${stage}`, layer, pos, rot, size, alpha, { flipY: i % 2 === 1 });
-    if (!moment.low && stage <= 1) {
-      paint.sized(`billow_glow_v${v}_${stage}.b`, layer, pos, rot, size * 1.12, (stage === 0 ? 0.56 : 0.34) * alpha, {
-        add: true,
-        flipY: i % 2 === 1,
-      });
+    const drawStage = (st: number, weight: number): void => {
+      const a = baseAlpha * (st === 3 ? 0.78 : 0.96) * weight;
+      if (a <= 0.005) return;
+      paint.sized(`billow_v${v}_${st}`, layer, pos, rot, size, a, { flipY: i % 2 === 1 });
+      if (!moment.low && st <= 1) {
+        paint.sized(`billow_glow_v${v}_${st}.b`, layer, pos, rot, size * 1.12, (st === 0 ? 0.56 : 0.34) * a, {
+          add: true,
+          flipY: i % 2 === 1,
+        });
+      }
+    };
+
+    if (moment.low) {
+      drawStage(stage, 1);
+    } else {
+      const cuts = [0.22, 0.48, 0.78] as const;
+      const band = 0.055;
+      let blended = false;
+      for (let c = 0; c < cuts.length; c += 1) {
+        const edge = cuts[c]!;
+        if (Math.abs(u - edge) < band) {
+          const blend = smooth((u - (edge - band)) / (2 * band));
+          drawStage(c, 1 - blend);
+          drawStage(c + 1, blend);
+          blended = true;
+          break;
+        }
+      }
+      if (!blended) drawStage(stage, 1);
     }
   }
 
@@ -866,6 +914,16 @@ export class Breath3dFx {
     return this.sheet !== null;
   }
 
+  /** Battle ticks from swing until this take's visual impact reaches the flyer (used to time the damage pop). */
+  get hitTicks(): number {
+    return this.take === "c" ? BREATH3D_C_HIT_TICKS : Math.round(JET_LANDS_MS / MS_PER_TICK);
+  }
+
+  /** Optional longer pose-hold ticks while active flame pours out of Korath's jaws (Take C slow pace). */
+  get beatTicks(): number | undefined {
+    return this.take === "c" ? BREATH3D_C_BEAT_TICKS : undefined;
+  }
+
   private load(): void {
     if (this.sheet || this.loading || this.failed) return;
     this.loading = true;
@@ -898,7 +956,13 @@ export class Breath3dFx {
   breathe(tick: number, caster: number, target: number, level: number, to: Point): void {
     for (const shot of this.shots) {
       if (shot.caster === caster && shot.cutMs === undefined && tick > shot.tick) {
-        shot.cutMs = (tick - shot.tick) * MS_PER_TICK;
+        const elapsedMs = (tick - shot.tick) * MS_PER_TICK;
+        // For Take C's slow plume, once the throat flare has ended (>760 ms) only rising cooling ash
+        // remains over the flyer; let that smoke tail finish dissipating naturally instead of clipping it
+        // when today's 1.01 s engine cadence triggers the next breath.
+        if (this.take !== "c" || elapsedMs < BREATH3D_C_TAIL_START_MS) {
+          shot.cutMs = elapsedMs;
+        }
       }
     }
     this.shots.push({
@@ -923,6 +987,9 @@ export class Breath3dFx {
       if (this.groundRoot.parent !== ground) ground.addChild(this.groundRoot);
     }
     const maxMs = BREATH3D_LASTS_MS[this.take];
+    const pace = BREATH3D_PACE[this.take];
+    const mouthHoldMs = JET_HOLD_MS * pace;
+    const targetTrackMs = (JET_LANDS_MS + 40) * pace;
     let keep = 0;
     for (const shot of this.shots) {
       const ageMs = (shown - shot.tick) * MS_PER_TICK;
@@ -932,13 +999,13 @@ export class Breath3dFx {
 
       const caster = this.host.caster(shot.caster);
       let body: Container | null = null;
-      if (caster && (ageMs <= JET_HOLD_MS || !shot.lastMouth)) {
+      if (caster && (ageMs <= mouthHoldMs || !shot.lastMouth)) {
         const m = korathMouth(caster.level, "modern", caster.column, caster.frame);
         shot.lastMouth = { x: caster.feet.x + m.x, y: caster.feet.y + m.y };
         shot.hidden = m.hidden;
         body = caster.body;
       }
-      if (ageMs <= JET_LANDS_MS + 40) {
+      if (ageMs <= targetTrackMs) {
         const to = this.host.target(shot.target);
         if (to) shot.lastTarget = to;
         const tg = this.host.targetGround(shot.target);
