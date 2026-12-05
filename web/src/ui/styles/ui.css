@@ -2831,6 +2831,21 @@ select option {
   height: min(calc(100dvh - 32px), 640px);
 }
 
+/* Off a phone the window opens under the top bar and never grows past the
+   screen below it (layout rules; it was a fixed 640px from 6 Nov and covered
+   the bar on a 1180x690 iPad with Safari's bars). Shorter, only its tab
+   content scrolls (the body rule below). A phone keeps its own sheet. */
+@media (min-width: 620.02px) and (min-height: 500.02px) {
+  .popup-backdrop:has(> .account-settings-popup) {
+    padding-top: calc(var(--hud-height) + var(--space-4));
+  }
+
+  .account-settings-popup {
+    height: min(calc(100vh - var(--hud-height) - 3 * var(--space-4)), 640px);
+    height: min(calc(100dvh - var(--hud-height) - 3 * var(--space-4)), 640px);
+  }
+}
+
 /* Only the tab content scrolls (owner, 6 Nov 2026): the body holds the tab
    strip and the scroll box, and the strip never scrolls out of sight. */
 .account-settings-popup > .panel__body {

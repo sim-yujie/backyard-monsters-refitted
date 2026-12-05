@@ -58,6 +58,8 @@ export interface WindowCase {
   readonly allTabs?: boolean;
   /** Parts wholly in sight on every tab, without scrolling (measure.ts `inSight`). */
   readonly inSight?: string;
+  /** The window's own scroll box, when a bigger box scrolls inside it (measure.ts `listSelector`). */
+  readonly list?: string;
   readonly open: (page: Page) => Promise<boolean>;
 }
 
@@ -212,13 +214,14 @@ export const WINDOWS: readonly WindowCase[] = [
     open: openAchievements,
   },
   {
-    // Settings, its Look and sound tab (5 Dec 2026: the living yard's Weather rows).
-    // Its other tabs are left out: Social's closed country list reads as an empty list.
+    // Settings and each tab (5 Dec 2026: the living yard's Weather rows on Look and sound).
+    // Its list is the tab's scroll box: Social's country list, further down, scrolls on its own.
     id: "settings",
-    label: "Settings, Look and sound",
+    label: "Settings",
     panel: ".account-settings-popup",
     items: null,
-    tabs: false,
+    tabs: true,
+    list: ".account-settings__scroll",
     open: openSettings,
   },
   {

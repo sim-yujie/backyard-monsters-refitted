@@ -53,6 +53,13 @@ export interface CheckArgs {
    * the fold; old-layout fix, beta 9).
    */
   readonly inSight?: string | null;
+  /**
+   * The window's own scroll box, when the biggest box that scrolls is not it:
+   * Settings' Social tab has a country list (a box of its own, 240px, every
+   * country in it) further down the tab, which the plain rule took for the
+   * window's list and found out of sight.
+   */
+  readonly listSelector?: string | null;
 }
 
 export interface CheckReport {
@@ -275,7 +282,9 @@ export const checkWindow = (args: CheckArgs): CheckReport => {
   const scrollers = [...panel.querySelectorAll("*")].filter(
     (element) => scrolls(element) && shown(element),
   );
+  const named = args.listSelector ? ([...panel.querySelectorAll(args.listSelector)].find(shown) ?? null) : null;
   const list =
+    named ??
     scrollers.reduce<Element | null>(
       (best, element) =>
         best === null || element.scrollHeight > best.scrollHeight ? element : best,

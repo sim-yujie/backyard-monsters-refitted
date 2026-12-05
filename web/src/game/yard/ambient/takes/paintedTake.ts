@@ -1,3 +1,4 @@
+import { artUrl } from "@/artUrl";
 import type { LightBuilding, LightSpot, YardLookTake } from "../lookTake";
 import { PLACEHOLDER_TAKE } from "./placeholder";
 
@@ -16,11 +17,11 @@ import { PLACEHOLDER_TAKE } from "./placeholder";
  * cloud's softness.
  */
 
-/** A take's picture: `/assets/yard-ambient/<take>/<name>@2x.webp`. */
+/** A take's picture: `/assets/yard-ambient/<take>/<name>@2x.webp`, through `artUrl()` (the CDN). */
 export const art =
   (take: string) =>
   (name: string): string =>
-    `/assets/yard-ambient/${take}/${name}@2x.webp`;
+    artUrl(`/assets/yard-ambient/${take}/${name}@2x.webp`);
 
 /** How a take's night lights read. */
 export interface LightStyle {
