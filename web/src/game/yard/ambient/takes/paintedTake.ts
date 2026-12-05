@@ -32,9 +32,9 @@ export interface LightStyle {
   readonly fire: number;
   /** x the light's size: bigger for a soft bloom, smaller for a crisp lantern. */
   readonly spread: number;
-  /** 0-1: how bright the window/lamp cores are at full night. */
+  /** x the engine's usual brightness of window and lamp cores at full night. */
   readonly core: number;
-  /** 0-1: how bright the ground pool is. */
+  /** x the usual brightness of the ground pool. */
   readonly poolAlpha: number;
   /**
    * The ground pool drawn as this many glows side by side across, so it lies
@@ -53,7 +53,7 @@ const pool = (
   count: number,
 ): LightSpot[] => {
   if (count <= 1) return [{ x, y, colour, scale, alpha }];
-  const step = scale * 34;
+  const step = scale * 30;
   const out: LightSpot[] = [];
   for (let index = 0; index < count; index++) {
     const offset = (index - (count - 1) / 2) * step;
@@ -74,90 +74,32 @@ export const spotsBy =
   (building: LightBuilding): LightSpot[] => {
     const { box, centreX, centreY } = building;
     const midX = box.x + box.width / 2;
-    const across = (box.width / 64) * style.spread;
+    // A building's size, 1 for a small tower's footprint (as the placeholder sizes its lights).
+    const size = Math.max(0.6, Math.min(2.2, building.footprint[0] / 70)) * style.spread;
+    const ground = (scale: number, alpha: number, extra = 0): LightSpot[] =>
+      pool(centreX, centreY, style.pool, scale * size, alpha * style.poolAlpha, style.poolWidth + extra);
     switch (building.kind) {
       case "harvester":
         return [
-          {
-            x: midX,
-            y: box.y + box.height * 0.55,
-            colour: style.harvester,
-            scale: across * 0.85,
-            alpha: style.core * 0.75,
-          },
-          ...pool(
-            centreX,
-            centreY + 4,
-            style.pool,
-            across * 0.8,
-            style.poolAlpha * 0.8,
-            style.poolWidth,
-          ),
+          { x: midX, y: box.y + box.height * 0.5, colour: style.harvester, scale: 0.8 * size, alpha: 0.45 * style.core },
+          ...ground(0.9, 0.3),
         ];
       case "townHall":
         return [
-          {
-            x: midX,
-            y: box.y + box.height * 0.6,
-            colour: style.window,
-            scale: across * 1.05,
-            alpha: style.core,
-          },
-          ...pool(
-            centreX,
-            centreY + 8,
-            style.pool,
-            across * 1.2,
-            style.poolAlpha,
-            style.poolWidth + 1,
-          ),
+          { x: midX, y: box.y + box.height * 0.6, colour: style.window, scale: 0.7 * size, alpha: 0.7 * style.core },
+          ...ground(1.3, 0.4, 1),
         ];
       case "house":
         return [
-          {
-            x: midX,
-            y: box.y + box.height * 0.6,
-            colour: style.window,
-            scale: across * 0.7,
-            alpha: style.core * 0.9,
-          },
-          ...pool(
-            centreX,
-            centreY + 4,
-            style.pool,
-            across * 0.85,
-            style.poolAlpha,
-            style.poolWidth,
-          ),
+          { x: midX, y: box.y + box.height * 0.62, colour: style.window, scale: 0.45 * size, alpha: 0.75 * style.core },
+          ...ground(1.0, 0.3),
         ];
       case "tower":
-        return [
-          {
-            x: midX,
-            y: box.y + box.height * 0.22,
-            colour: style.lamp,
-            scale: across * 0.5,
-            alpha: style.core * 0.95,
-          },
-        ];
+        return [{ x: midX, y: box.y + box.height * 0.25, colour: style.lamp, scale: 0.35 * style.spread, alpha: 0.8 * style.core }];
       case "torch":
         return [
-          {
-            x: midX,
-            y: box.y + box.height * 0.18,
-            colour: style.fire,
-            scale: 0.9 * style.spread,
-            alpha: 0.85,
-            flicker: true,
-          },
-          ...pool(
-            midX,
-            box.y + box.height,
-            style.pool,
-            0.9 * style.spread,
-            style.poolAlpha,
-            style.poolWidth,
-          ),
+          { x: midX, y: box.y + box.height * 0.18, colour: style.fire, scale: 0.6 * style.spread, alpha: 0.85, flicker: true },
+          ...pool(midX, box.y + box.height, style.pool, 0.8 * style.spread, 0.35 * style.poolAlpha, style.poolWidth),
         ];
       default:
         return [];
