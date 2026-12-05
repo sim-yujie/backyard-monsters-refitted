@@ -240,6 +240,6 @@ export class ShinyButton {
       ? `Tap again to ${freeText ? "use" : "spend"} ${cost} on ${this.what ?? this.label}${noted}`
       : `${this.what ? `${this.label} ${this.what}` : this.label}${noted}, ${cost}`;
     this.element.setAttribute("aria-label", this.reason ? `${name}. ${this.reason}` : name);
-    this.element.title = this.reason ?? (armed ? "Tap again within 3 seconds to spend" : "");
+    this.element.title = this.reason ?? (armed ? `Tap again within ${ARM_WINDOW_MS / 1000} seconds to spend` : "");
   }
 }
