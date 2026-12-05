@@ -1,5 +1,5 @@
 /**
- * Yard view (owner, 5 Dec 2026): a hands-free screen to leave on while
+ * Daydream (owner, 5 Dec 2026): a hands-free screen to leave on while
  * working. Modern look, own main yard only.
  *
  * Opening it goes offline as the Away screen does (`App.ts`: every request
@@ -15,9 +15,13 @@
  *
  * Two sides meet here: the yard screen, which can show it
  * ({@link offerYardView}, only while the own Modern main yard is up), and the
- * app, which takes the game offline ({@link setYardViewDisconnect}). The menu
- * button and the idle warning's offer ask {@link yardViewAvailable} and call
- * {@link enterYardView}.
+ * app, which takes the game offline ({@link setYardViewDisconnect}). The More
+ * fan's Daydream bubble (`ui/yard/DaydreamButton.ts`; owner, 5 Dec 2026: it
+ * left the account menu) and the idle warning's offer ask
+ * {@link yardViewAvailable} and call {@link enterYardView}.
+ *
+ * (The code keeps its first name, Yard view, in `yardView*`; players read
+ * "Daydream".)
  */
 
 import { livingYardOn } from "./ship";
@@ -39,7 +43,7 @@ const tell = (): void => {
   for (const listener of listeners) listener(available);
 };
 
-/** The yard screen offers Yard view (null: it no longer can). Returns the withdrawal. */
+/** The yard screen offers Daydream (null: it no longer can). Returns the withdrawal. */
 export const offerYardView = (next: YardViewHost | null): (() => void) => {
   host = next;
   tell();
@@ -57,22 +61,29 @@ export const setYardViewDisconnect = (run: (() => void) | null): void => {
 };
 
 /**
- * Whether Yard view can open now (the own Modern main yard is up, not already
+ * Whether Daydream can open now (the own Modern main yard is up, not already
  * in it). Never in a production build until the living yard ships (`ship.ts`).
  */
 export const yardViewAvailable = (): boolean =>
   livingYardOn() && host !== null && disconnect !== null && !active && (host.ready?.() ?? true);
 
-/** Whether Yard view is open. */
+/**
+ * The yard screen's state changed in a way {@link YardViewHost.ready} reads
+ * (its yard loaded, the planner opened or closed, the attack lock came or
+ * went): tells the listeners whether Daydream can open now.
+ */
+export const yardViewChanged = (): void => tell();
+
+/** Whether Daydream is open. */
 export const yardViewActive = (): boolean => active;
 
-/** Hears when Yard view comes and goes as an option; returns the unsubscribe. */
+/** Hears when Daydream comes and goes as an option; returns the unsubscribe. */
 export const onYardViewAvailable = (listener: (available: boolean) => void): (() => void) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
 };
 
-/** Opens Yard view. False (and nothing done) when it is not available. */
+/** Opens Daydream. False (and nothing done) when it is not available. */
 export const enterYardView = (): boolean => {
   if (!yardViewAvailable()) return false;
   const yard = host!;

@@ -278,7 +278,7 @@ export class App {
       () => {
         if (protection.due) protection.stay().catch(() => {});
       },
-      // "Switch to Yard view" (owner, 5 Dec 2026), shown when the own Modern main yard is up.
+      // "Switch to Daydream" (owner, 5 Dec 2026), shown when the own Modern main yard is up.
       // None in production until the living yard ships (`game/yard/ambient/ship.ts`).
       livingYardOn() ? { available: yardViewAvailable, enter: () => void enterYardView() } : undefined,
     );
@@ -312,7 +312,7 @@ export class App {
     this.idle = idle;
     this.idleWarning = warning;
 
-    // Yard view (owner, 5 Dec 2026, `game/yard/ambient/yardView.ts`): offline
+    // Daydream (owner, 5 Dec 2026, `game/yard/ambient/yardView.ts`): offline
     // as the away screen is, but the yard stays on screen and alive. Nothing
     // goes to the server from here on; its Back to game reloads the page.
     setYardViewDisconnect(() => {

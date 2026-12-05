@@ -20,7 +20,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("Yard view: entry and gating", () => {
+describe("Daydream: entry and gating", () => {
   it("is offered only while the yard screen offers it and the app can go offline", () => {
     expect(yardViewAvailable()).toBe(false);
     const withdraw = offerYardView({ enter: () => {} });
@@ -41,7 +41,7 @@ describe("Yard view: entry and gating", () => {
     expect(enterYardView()).toBe(true);
     expect(order).toEqual(["offline", "yard"]);
     expect(yardViewActive()).toBe(true);
-    // Already open: no second entry, and the menu button hides.
+    // Already open: no second entry, and the More bubble hides.
     expect(yardViewAvailable()).toBe(false);
     expect(enterYardView()).toBe(false);
     expect(heard).toEqual([false]);
@@ -66,7 +66,7 @@ describe("Yard view: entry and gating", () => {
   });
 });
 
-describe("Yard view: wake lock", () => {
+describe("Daydream: wake lock", () => {
   const fakeDoc = () => {
     const listeners = new Set<() => void>();
     return {
@@ -114,7 +114,7 @@ describe("Yard view: wake lock", () => {
   });
 });
 
-describe("Yard view: camera drift", () => {
+describe("Daydream: camera drift", () => {
   const area = { centreX: 1000, centreY: 500, halfWidth: 800, halfHeight: 400 };
 
   it("loops round the middle, within the area", () => {
@@ -135,15 +135,18 @@ describe("Yard view: camera drift", () => {
   });
 });
 
-describe("Yard view: the Back to game bar", () => {
+describe("Daydream: the Back to game bar", () => {
   beforeEach(() => vi.useFakeTimers());
 
-  it("shows on a tap, hides after a while, and reloads on Back to game", () => {
+  it("is hidden until a tap, shows on a tap, hides after a while, and reloads on Back to game", () => {
     const host = document.createElement("div");
     document.body.append(host);
     const reload = vi.fn();
     const bar = new YardViewBar(host, reload);
     bar.mount();
+    // Nothing on screen until a tap (owner: like a screensaver).
+    expect(bar.shown).toBe(false);
+    window.dispatchEvent(new Event("pointerdown"));
     expect(bar.shown).toBe(true);
     expect(host.textContent).toContain(YARD_VIEW_TEXT.back);
     vi.advanceTimersByTime(BAR_SHOW_MS + 1);
@@ -159,8 +162,8 @@ describe("Yard view: the Back to game bar", () => {
   });
 });
 
-describe("Yard view: the idle warning's offer", () => {
-  it("offers Switch to Yard view only while it can open, and opens it on the press", () => {
+describe("Daydream: the idle warning's offer", () => {
+  it("offers Switch to Daydream only while it can open, and opens it on the press", () => {
     const host = document.createElement("div");
     document.body.append(host);
     let available = false;

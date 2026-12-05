@@ -1,5 +1,5 @@
 /**
- * Yard view's slow camera drift, like a screensaver: a long, never-quite-
+ * Daydream's slow camera drift, like a screensaver: a long, never-quite-
  * repeating loop over the plot (two slow waves, about 3 and 4.6 minutes a
  * lap), the camera easing toward it. The player can still pan and zoom; the
  * drift lets go while they do and takes up again {@link DRIFT_RESUME_SECONDS}

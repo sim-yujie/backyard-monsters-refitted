@@ -1918,7 +1918,7 @@ select option {
   max-width: 26rem;
 }
 
-/* Yard view (5 Dec 2026, `ui/YardViewBar.ts`): the HUD and every window hidden,
+/* Daydream (5 Dec 2026, `ui/YardViewBar.ts`): the HUD and every window hidden,
    only the living yard; a tap brings up the small Back to game bar. */
 .is-yard-view .overlay {
   display: none;

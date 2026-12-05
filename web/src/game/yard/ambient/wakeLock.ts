@@ -1,5 +1,5 @@
 /**
- * Keeps the screen awake while Yard view is open (Screen Wake Lock API):
+ * Keeps the screen awake while Daydream is open (Screen Wake Lock API):
  * asked for on open, asked for again whenever the page is shown again (the
  * browser lets go of it when the tab is hidden), and failing silently where
  * the browser has none (older Safari, Firefox before 126) or says no (low
