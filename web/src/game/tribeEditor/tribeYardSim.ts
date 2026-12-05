@@ -9,7 +9,8 @@ import {
   type TrapPlacement,
   type YardResponse,
 } from "@/api/types";
-import { maxLevel } from "@/game/yard/buildingCosts";
+import { maxLevel, yardKindOf } from "@/game/yard/buildingCosts";
+import type { YardKind } from "@/game/yard/buildingCostData";
 
 /**
  * The tribe yard editor's stand-in for the server's yard routes
@@ -24,6 +25,10 @@ import { maxLevel } from "@/game/yard/buildingCosts";
  * Wild monster tribes do not follow the player's rules (owner, 2 Nov 2026):
  * building is free and instant, with no count limits, any level up to the
  * type's maximum, and bunkers hold whatever the editor puts in them.
+ *
+ * The same holds for an Inferno yard in the editor's Inferno mode (owner,
+ * 5 Dec 2026): its yard says `type: "inferno"`, so levels and the build
+ * menu come from the Inferno's own building table ({@link TribeYardSim.kind}).
  */
 
 const ZERO_COST = { r1: 0, r2: 0, r3: 0, r4: 0 } as const;
@@ -62,10 +67,13 @@ const bmRoute = (path: string): string | null => {
 export class TribeYardSim {
   private readonly save: BaseLoadResponse;
   private readonly clock: () => number;
+  /** Which building table the yard reads: the Inferno's for an Inferno yard. */
+  readonly kind: YardKind;
 
   constructor(yard: BaseLoadResponse, clock: () => number = () => Math.floor(Date.now() / 1000)) {
     this.save = structuredClone(yard);
     this.clock = clock;
+    this.kind = yardKindOf(yard);
     const buildings = (this.save.buildingdata ?? {}) as BuildingDataMap;
     // A camp yard has no jobs: anything mid-countdown is shown finished.
     for (const building of Object.values(buildings)) {
@@ -95,7 +103,7 @@ export class TribeYardSim {
   setLevel(id: number, level: number): number {
     const building = this.building(id);
     if (!building) throw refuse("That building is not in this yard.", 400);
-    const top = Math.max(1, maxLevel(building.t));
+    const top = Math.max(1, maxLevel(building.t, this.kind));
     const next = Math.min(Math.max(1, Math.round(level)), top);
     if (next === 1) delete building.l;
     else building.l = next;
@@ -139,6 +147,22 @@ export class TribeYardSim {
     monsters[monster] = Math.max(0, Math.round(count));
   }
 
+  /** A monster's academy level in this yard (1 when it has none). */
+  academyLevel(monster: string): number {
+    const entry = (this.save.academy as Record<string, { level?: unknown }> | undefined)?.[monster];
+    return Math.max(1, num(entry?.level, 1));
+  }
+
+  /** Sets a monster's academy level (1 takes the entry out). */
+  setAcademyLevel(monster: string, level: number): number {
+    const academy = { ...((this.save.academy as Record<string, Record<string, unknown>> | undefined) ?? {}) };
+    const next = Math.max(1, Math.round(level));
+    if (next > 1) academy[monster] = { ...(academy[monster] ?? {}), level: next };
+    else delete academy[monster];
+    this.save.academy = academy as NonNullable<BaseLoadResponse["academy"]>;
+    return next;
+  }
+
   /** The slices "Save as <Tribe> level <N>" sends. */
   saveBody(): {
     buildingdata: BuildingDataMap;
@@ -162,6 +186,8 @@ export class TribeYardSim {
     if (/\/base\/(save|updatesaved)$/.test(path)) return Promise.reject(refuse("Not in the tribe editor."));
     const route = bmRoute(path);
     if (route === null) return undefined;
+    // The player's own Inferno rows (transfers, attacks, Korath seen): never from the editor's yard.
+    if (method === "POST" && route.startsWith("inferno/")) return Promise.reject(refuse("Not in the tribe editor."));
     if (!route.startsWith("yard/") && route !== "yard" && !route.startsWith("yardplanner/")) {
       return undefined;
     }
@@ -245,7 +271,7 @@ export class TribeYardSim {
     const t = num(body.type);
     const x = num(body.x);
     const y = num(body.y);
-    if (t <= 0 || maxLevel(t) === 0) throw refuse("That cannot be built.", 400);
+    if (t <= 0 || maxLevel(t, this.kind) === 0) throw refuse("That cannot be built.", 400);
     const id = this.nextId();
     this.buildings()[String(id)] = { X: x, Y: y, t, id };
     return this.state({ id, t, x, y, seconds: 0, finished: true, cost: { ...ZERO_COST }, points: 0, credits: 0 });
@@ -269,7 +295,7 @@ export class TribeYardSim {
     const building = this.building(id);
     if (!building) throw refuse("That building is not in this yard.", 400);
     const from = levelOf(building);
-    if (from >= maxLevel(building.t)) throw refuse("That building is at its top level.");
+    if (from >= maxLevel(building.t, this.kind)) throw refuse("That building is at its top level.");
     const to = this.setLevel(id, from + 1);
     return this.state({ id, from, to, seconds: 0, cost: { ...ZERO_COST }, credits: 0, points: 0 });
   }

@@ -115,6 +115,7 @@ import { MushroomPicker, type MushroomPickView } from "@/game/yard/mushroomPick"
 import {
   consumeOwnYardTarget,
   isEmptyOutpost,
+  INFERNO_YARD,
   MAIN_YARD,
   outpostBaseid,
   sameYard,
@@ -144,15 +145,29 @@ import { CompareView, pointerInPlanPane } from "@/game/yard/CompareView";
 import { YardInput } from "@/game/yard/YardInput";
 import { formatCountdown } from "@/ui/format";
 import { Hud } from "@/ui/Hud";
-import { loadTribeYard, resetTribeCamps, saveTribeYard, tribeEditorStatus, type TribeId } from "@/api/tribeEditor";
+import {
+  infernoEditorStatus,
+  loadInfernoEditYard,
+  loadTribeYard,
+  resetTribeCamps,
+  saveInfernoYard,
+  saveTribeYard,
+  tribeEditorStatus,
+  type TribeId,
+} from "@/api/tribeEditor";
 import {
   consumeTribeEditTarget,
   endTribeEdit,
+  isInfernoEdit,
+  setInfernoEditTarget,
   setTribeEditTarget,
   startTribeEdit,
+  type InfernoEdit,
   type TribeEdit,
+  type YardEdit,
 } from "@/game/tribeEditor/tribeEditSession";
-import { TribeEditBar, TribePicker } from "@/ui/tribeEditor/TribeEditorPanel";
+import { InfernoEditBar } from "@/ui/tribeEditor/InfernoEditorPanel";
+import { TribeEditBar, TribePicker, type EditorMode } from "@/ui/tribeEditor/TribeEditorPanel";
 import { Notices } from "@/ui/maproom/Notices";
 import { krallenPenaltyNotice } from "@/game/events/eventsModel";
 import { showTakenOver } from "@/ui/maproom/TakeoverDialog";
@@ -586,8 +601,8 @@ export class YardScene implements Scene {
    * place of the player's own, whose yard routes the browser answers
    * (`game/tribeEditor`). Taken once, in `enter`; ended in `exit`.
    */
-  private tribe: TribeEdit | null = null;
-  private tribeBar: TribeEditBar | null = null;
+  private tribe: YardEdit | null = null;
+  private tribeBar: TribeEditBar | InfernoEditBar | null = null;
   private tribePicker: TribePicker | null = null;
   private tribeOpenButton: HTMLButtonElement | null = null;
   /** True while the attack load is in flight, so a second click does nothing. */
@@ -692,7 +707,9 @@ export class YardScene implements Scene {
     const tribeTarget = this.target ? null : consumeTribeEditTarget();
     this.tribe = tribeTarget ? startTribeEdit(tribeTarget) : null;
     if (this.tribe) {
-      this.own = MAIN_YARD;
+      // An Inferno yard in the editor's Inferno mode opens as the Inferno yard does:
+      // its buildings, look, purse and tune (owner, 5 Dec 2026).
+      this.own = isInfernoEdit(this.tribe) ? INFERNO_YARD : MAIN_YARD;
       this.takenOver = null;
     }
     // The living yard (owner, 5 Dec 2026): the player's own Modern main yard only.
@@ -3560,6 +3577,7 @@ export class YardScene implements Scene {
 
   /** Whose yard this is ({@link whoseYard}), for the loading lines and the status line. */
   private whose(): string {
+    if (isInfernoEdit(this.tribe)) return `the Inferno editor's yard (${this.tribe.name})`;
     if (this.tribe) return `the ${this.tribe.name} level ${this.tribe.level} yard`;
     return whoseYard(this.target, this.own);
   }
@@ -3585,10 +3603,17 @@ export class YardScene implements Scene {
   }
 
   /** The tribe and level picker; Open re-opens the yard screen on that camp's yard. */
-  private async openTribePicker(initial?: { tribe: TribeId; level: number }): Promise<void> {
+  private async openTribePicker(
+    initial?: { tribe: TribeId; level: number },
+    mode: EditorMode = "tribe",
+    initialInferno?: string,
+  ): Promise<void> {
     const context = this.context;
     if (!context || this.tribePicker) return;
-    const status = await tribeEditorStatus().catch(() => null);
+    const [status, inferno] = await Promise.all([
+      tribeEditorStatus().catch(() => null),
+      infernoEditorStatus().catch(() => null),
+    ]);
     if (!status || this.context !== context) {
       this.notices.show("tribe-editor", "The tribe editor is not on for this server.", {
         level: "info",
@@ -3599,6 +3624,16 @@ export class YardScene implements Scene {
     this.tribePicker = new TribePicker({
       status,
       ...(initial && { initial }),
+      inferno,
+      initialMode: mode,
+      ...(initialInferno && { initialInferno }),
+      onOpenInferno: async (from) => {
+        const response = await loadInfernoEditYard(from);
+        if (this.context !== context || !inferno) return;
+        setInfernoEditTarget(response, inferno);
+        this.tribePicker?.close();
+        context.goTo(SceneName.YARD);
+      },
       onClose: () => {
         this.tribePicker = null;
       },
@@ -3614,8 +3649,13 @@ export class YardScene implements Scene {
   }
 
   /** The edit bar on the left while a tribe yard is open. */
-  private startTribeBar(tribe: TribeEdit, context: SceneContext): void {
+  private startTribeBar(edit: YardEdit, context: SceneContext): void {
     this.tribeBar?.close();
+    if (isInfernoEdit(edit)) {
+      this.startInfernoBar(edit, context);
+      return;
+    }
+    const tribe: TribeEdit = edit;
     this.tribeBar = new TribeEditBar({
       edit: tribe,
       onChanged: () => void this.store?.refresh(),
@@ -3630,6 +3670,21 @@ export class YardScene implements Scene {
           : `Reset ${removed} attacked camp${removed === 1 ? "" : "s"}: they use the saved yard now.`;
       },
       onPick: () => void this.openTribePicker({ tribe: tribe.tribe, level: tribe.level }),
+      onExit: () => context.goTo(SceneName.YARD),
+    }).mount(context.overlay.content);
+  }
+
+  /** The Inferno mode's bar: Save as Gauntlet / Moloch tier yard N, levels, the Compound's defenders. */
+  private startInfernoBar(edit: InfernoEdit, context: SceneContext): void {
+    this.tribeBar = new InfernoEditBar({
+      edit,
+      onChanged: () => void this.store?.refresh(),
+      onSave: async (request) => {
+        const saved = await saveInfernoYard({ ...request, from: edit.from, ...edit.sim.saveBody() });
+        return { status: saved, message: `Saved ${saved.buildings} buildings to ${saved.file}.` };
+      },
+      onPick: () =>
+        void this.openTribePicker(undefined, "inferno", edit.slot ? `${edit.slot.slot}:${edit.slot.n}` : edit.from),
       onExit: () => context.goTo(SceneName.YARD),
     }).mount(context.overlay.content);
   }
