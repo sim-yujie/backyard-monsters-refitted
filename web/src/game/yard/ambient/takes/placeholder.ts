@@ -218,23 +218,25 @@ const LAMP = 0xfff0c0;
 export const placeholderSpots = (building: LightBuilding): LightSpot[] => {
   const { box, centreX, centreY } = building;
   const midX = box.x + box.width / 2;
+  // A building's size, 1 for a small tower's footprint.
+  const size = Math.max(0.6, Math.min(2.2, building.footprint[0] / 70));
   switch (building.kind) {
     case "harvester":
-      return [{ x: midX, y: box.y + box.height * 0.55, colour: HARVEST, scale: (box.width / 64) * 0.9, alpha: 0.55 }];
+      return [{ x: midX, y: box.y + box.height * 0.5, colour: HARVEST, scale: 0.8 * size, alpha: 0.32 }];
     case "townHall":
       return [
-        { x: midX, y: box.y + box.height * 0.62, colour: WINDOW, scale: (box.width / 64) * 1.1, alpha: 0.7 },
-        { x: centreX, y: centreY + 6, colour: WINDOW, scale: (box.width / 64) * 1.4, alpha: 0.35 },
+        { x: midX, y: box.y + box.height * 0.6, colour: WINDOW, scale: 0.7 * size, alpha: 0.55 },
+        { x: centreX, y: centreY, colour: WINDOW, scale: 1.4 * size, alpha: 0.16 },
       ];
     case "house":
       return [
-        { x: midX, y: box.y + box.height * 0.6, colour: WINDOW, scale: (box.width / 64) * 0.75, alpha: 0.6 },
-        { x: centreX, y: centreY + 4, colour: WINDOW, scale: (box.width / 64) * 0.9, alpha: 0.25 },
+        { x: midX, y: box.y + box.height * 0.62, colour: WINDOW, scale: 0.45 * size, alpha: 0.6 },
+        { x: centreX, y: centreY, colour: WINDOW, scale: 1.1 * size, alpha: 0.12 },
       ];
     case "tower":
-      return [{ x: midX, y: box.y + box.height * 0.22, colour: LAMP, scale: (box.width / 64) * 0.55, alpha: 0.65 }];
+      return [{ x: midX, y: box.y + box.height * 0.25, colour: LAMP, scale: 0.35, alpha: 0.7 }];
     case "torch":
-      return [{ x: midX, y: box.y + box.height * 0.18, colour: FIRE, scale: 0.9, alpha: 0.85, flicker: true }];
+      return [{ x: midX, y: box.y + box.height * 0.18, colour: FIRE, scale: 0.6, alpha: 0.85, flicker: true }];
     default:
       return [];
   }
@@ -244,16 +246,16 @@ export const PLACEHOLDER_TAKE: YardLookTake = {
   id: "placeholder",
   name: "Placeholder (code-drawn)",
   grade: {
-    night: 0x4a5a9a,
+    night: 0x3c4c88,
     dusk: 0xffb88a,
     duskStrength: 0.55,
     cloudy: 0xc8ccd8,
     rain: 0xa8b0c4,
   },
-  lights: { glow: GLOW, size: 96, spots: placeholderSpots },
+  lights: { glow: GLOW, size: 90, spots: placeholderSpots },
   rain: {
     streak: STREAK,
-    length: 22,
+    length: 30,
     width: 2,
     pixelsPerDrop: 4_500,
     maxDrops: 260,
@@ -268,10 +270,10 @@ export const PLACEHOLDER_TAKE: YardLookTake = {
   grass: {
     tufts: [tuft(-3, 18), tuft(2, 22), tuft(5, 16)],
     flowers: [flower("#f5f5ff"), flower("#ff9ad0"), flower("#c79bff")],
-    size: 18,
+    size: 24,
     flowerShare: 0.18,
     perPatch: 1.4,
-    max: 420,
+    max: 900,
     sway: 0.28,
     swaySpeed: 1.3,
   },

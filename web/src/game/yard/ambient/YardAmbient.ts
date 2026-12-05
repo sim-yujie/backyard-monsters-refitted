@@ -1,0 +1,863 @@
+import { Assets, Container, Sprite, Texture } from "pixi.js";
+import { artUrl } from "@/artUrl";
+import type { Quality } from "@/game/quality";
+import type { Season } from "@/game/season";
+import type { AmbientLevels } from "@/game/sound/ambientSound";
+import { seeded } from "../YardSnowfall";
+import type { Rect } from "../YardGrid";
+import type { Yard } from "../yardModel";
+import {
+  ambientDetail,
+  countAt,
+  gradeColour,
+  lifeFor,
+  lightsLevel,
+  type AmbientDetail,
+  type Life,
+} from "./ambientRules";
+import { daylightAt, yardMinutes, type Daylight } from "./dayClock";
+import { lightKind, type LightSpot, type TakeArt, type YardLookTake } from "./lookTake";
+import { easeMix, snowyGround, WEATHER_MIX, weatherFor, type Weather, type WeatherChoice, type WeatherMix } from "./weather";
+
+/**
+ * The living Modern main yard, drawn (owner, 5 Dec 2026; rules in
+ * `ambientRules.ts`, looks from the take, `lookTake.ts`).
+ *
+ * Four layers, placed by `YardRenderer`:
+ * - {@link ground}: puddles, the wind's light band and grass tufts, on the
+ *   ground under the buildings and monsters.
+ * - {@link air}: cloud shadows, butterflies, leaves, rain and birds, over
+ *   the buildings, under the yard's badges.
+ * - {@link grade}: one multiply sprite over the whole yard, the colour of
+ *   the hour and the weather (night blue, dusk warm, rain grey). One quad a
+ *   frame: it costs about nothing, so it shows on Low too.
+ * - {@link rain}: the falling rain and its splashes, over the grade, so the
+ *   drops catch the light at night rather than vanish into it.
+ * - {@link glow}: night lights and fireflies, added on top of the grade so
+ *   they shine through the dark.
+ *
+ * Built for old phones as `YardSnowfall` is: a fixed set of plain sprites per
+ * yard and screen size, made once, then only moved; screen-space pieces (rain,
+ * leaves, birds) keep their screen size at any zoom; nothing is made or freed
+ * per frame. Off (every layer hidden, nothing updated) unless `setActive(true)`.
+ */
+
+/** World px across a yard patch tufts and puddles are scattered over. */
+const PATCH = 40;
+/** World px of clear ground kept round a building's footprint. */
+const TUFT_CLEARANCE = 12;
+const PUDDLE_CLEARANCE = 40;
+/** World area a take's cloud count is per. */
+const CLOUD_AREA = 2_000 * 1_000;
+const MAX_CLOUDS = 16;
+/** Seconds between weather checks (the clock and the pick move slowly). */
+const WEATHER_CHECK = 1;
+/** Puddles fill in about this many seconds of rain, and dry in the second. */
+const PUDDLE_FILL = 60;
+const PUDDLE_DRY = 300;
+
+export interface AmbientSituation {
+  readonly choice: () => WeatherChoice;
+  readonly quality: () => Quality;
+  readonly reducedMotion: () => boolean;
+  readonly reduceEffects: () => boolean;
+  readonly groundIsSnow: () => boolean;
+  readonly groundIsGrassy: () => boolean;
+  readonly now?: () => number;
+  /** The weather sounds' sink (`game/sound/ambientSound.ts`). */
+  readonly sound?: (take: YardLookTake, levels: AmbientLevels) => void;
+  readonly silence?: () => void;
+}
+
+interface Tuft {
+  readonly sprite: Sprite;
+  readonly phase: number;
+  readonly lean: number;
+}
+
+interface Puddle {
+  readonly root: Container;
+  readonly water: Sprite;
+  readonly shine: Sprite;
+  readonly rings: readonly Sprite[];
+  readonly ringAt: number[];
+  readonly scale: number;
+}
+
+interface Flier {
+  readonly sprite: Sprite;
+  x: number;
+  y: number;
+  heading: number;
+  phase: number;
+  readonly speed: number;
+  readonly turn: number;
+}
+
+interface Drop {
+  readonly sprite: Sprite;
+  u: number;
+  v: number;
+  readonly speed: number;
+}
+
+interface Leaf {
+  readonly sprite: Sprite;
+  u: number;
+  v: number;
+  spin: number;
+  phase: number;
+  readonly speed: number;
+}
+
+interface Light {
+  readonly sprite: Sprite;
+  readonly alpha: number;
+  readonly flicker: boolean;
+  readonly phase: number;
+}
+
+interface Cloud {
+  readonly sprite: Sprite;
+  x: number;
+  y: number;
+}
+
+interface Bird {
+  readonly sprite: Sprite;
+  x: number;
+  y: number;
+  dir: number;
+  age: number;
+}
+
+/** A take's picture as a texture: drawn now, or fetched (`Assets`, through `artUrl`). */
+const textures = new Map<TakeArt, Promise<Texture>>();
+
+const loadArt = (art: TakeArt): Promise<Texture> => {
+  let made = textures.get(art);
+  if (!made) {
+    made =
+      typeof art === "function"
+        ? Promise.resolve(((canvas) => (canvas ? Texture.from(canvas) : Texture.WHITE))(art()))
+        : Assets.load<Texture>(artUrl(art)).catch(() => Texture.EMPTY);
+    textures.set(art, made);
+  }
+  return made;
+};
+
+/** Every picture a take has, ready. */
+interface TakeTextures {
+  readonly glow: Texture;
+  readonly streak: Texture;
+  readonly splash: Texture | null;
+  readonly cloud: Texture;
+  readonly tufts: readonly Texture[];
+  readonly flowers: readonly Texture[];
+  readonly ripple: Texture;
+  readonly butterfly: readonly Texture[];
+  readonly firefly: Texture;
+  readonly bird: readonly Texture[];
+  readonly leaves: readonly Texture[];
+  readonly puddle: Texture;
+  readonly shine: Texture;
+  readonly ring: Texture;
+}
+
+const loadTake = async (take: YardLookTake): Promise<TakeTextures> => {
+  const all = (list: readonly TakeArt[]): Promise<Texture[]> => Promise.all(list.map(loadArt));
+  const [glow, streak, splash, cloud, tufts, flowers, ripple, butterfly, firefly, bird, leaves, puddle, shine, ring] =
+    await Promise.all([
+      loadArt(take.lights.glow),
+      loadArt(take.rain.streak),
+      take.rain.splash ? loadArt(take.rain.splash) : Promise.resolve(null),
+      loadArt(take.clouds.shadow),
+      all(take.grass.tufts),
+      all(take.grass.flowers),
+      loadArt(take.wind.ripple),
+      all(take.critters.butterfly.frames),
+      loadArt(take.critters.firefly.glow),
+      all(take.critters.bird.frames),
+      all(take.critters.leaf.art),
+      loadArt(take.puddles.art),
+      loadArt(take.puddles.shine),
+      loadArt(take.puddles.ring),
+    ]);
+  return { glow, streak, splash, cloud, tufts, flowers, ripple, butterfly, firefly, bird, leaves, puddle, shine, ring };
+};
+
+/** A sprite sized so its texture is `height` px tall (or `width` across), anchored at `ax`, `ay`. */
+const sized = (texture: Texture, size: number, ax = 0.5, ay = 0.5, by: "height" | "width" = "height"): Sprite => {
+  const sprite = new Sprite(texture);
+  sprite.anchor.set(ax, ay);
+  const along = by === "height" ? texture.height : texture.width;
+  sprite.scale.set(along > 0 ? size / along : 1);
+  sprite.eventMode = "none";
+  return sprite;
+};
+
+const layer = (): Container => {
+  const container = new Container();
+  container.eventMode = "none";
+  container.interactiveChildren = false;
+  container.visible = false;
+  return container;
+};
+
+const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
+
+/** Open spots on the plot, `clearance` world px clear of every footprint, one per patch, shuffled. */
+export const openSpots = (yard: Yard, clearance: number, random: () => number): { x: number; y: number }[] => {
+  const { yardWidth, yardHeight } = yard.bounds;
+  const boxes = yard.buildings.map((one) => ({
+    left: one.x - clearance,
+    top: one.y - clearance,
+    right: one.x + one.footprint[0] + clearance,
+    bottom: one.y + one.footprint[1] + clearance,
+  }));
+  const spots: { x: number; y: number }[] = [];
+  for (let gx = -yardWidth / 2; gx < yardWidth / 2; gx += PATCH) {
+    for (let gy = -yardHeight / 2; gy < yardHeight / 2; gy += PATCH) {
+      const x = gx + random() * PATCH;
+      const y = gy + random() * PATCH;
+      if (boxes.some((box) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom)) continue;
+      spots.push({ x, y });
+    }
+  }
+  for (let index = spots.length - 1; index > 0; index--) {
+    const other = Math.floor(random() * (index + 1));
+    [spots[index], spots[other]] = [spots[other]!, spots[index]!];
+  }
+  return spots;
+};
+
+export class YardAmbient {
+  readonly ground = layer();
+  readonly air = layer();
+  readonly grade = layer();
+  readonly rain = layer();
+  readonly glow = layer();
+
+  private readonly take: YardLookTake;
+  private readonly situation: AmbientSituation;
+  private art: TakeTextures | null = null;
+  private loading: Promise<void> | null = null;
+  private active = false;
+  private yard: Yard | null = null;
+  private season: Season = "normal";
+  private frost = false;
+  private detail: AmbientDetail = "full";
+  /** What the yard is laid out for: the yard, the detail and the screen. */
+  private laidFor = "";
+  private screenFor = "";
+
+  private readonly tint: Sprite;
+  private tufts: Tuft[] = [];
+  private puddles: Puddle[] = [];
+  private ripples: Sprite[] = [];
+  private clouds: Cloud[] = [];
+  private butterflies: Flier[] = [];
+  private fireflies: Flier[] = [];
+  private drops: Drop[] = [];
+  private splashes: { sprite: Sprite; u: number; v: number; age: number }[] = [];
+  private leaves: Leaf[] = [];
+  private lights: Light[] = [];
+  private bird: Bird | null = null;
+  private birdWait = 8;
+
+  private clock = 0;
+  private sinceWeather = WEATHER_CHECK;
+  private weather: Weather = "clear";
+  private mix: WeatherMix = WEATHER_MIX.clear;
+  private light: Daylight = { night: 0, warmth: 0 };
+  private life: Life = { tufts: 0, butterflies: 0, fireflies: 0, birds: 0, leaves: 0, puddles: false, ripple: 0 };
+  private wet = 0;
+  private random = seeded(20261205);
+  private first = true;
+  /** The puddles start full in rain, dry otherwise, rather than filling from nothing. */
+  private primeWet = true;
+
+  constructor(take: YardLookTake, situation: AmbientSituation) {
+    this.take = take;
+    this.situation = situation;
+    this.tint = new Sprite(Texture.WHITE);
+    this.tint.blendMode = "multiply";
+    this.tint.eventMode = "none";
+    this.grade.addChild(this.tint);
+  }
+
+  /** The weather on show (after Christmas, frost and the pick). */
+  get weatherNow(): Weather {
+    return this.weather;
+  }
+
+  /** How much of each weather part shows now, eased. */
+  get mixNow(): WeatherMix {
+    return this.mix;
+  }
+
+  get daylight(): Daylight {
+    return this.light;
+  }
+
+  get isActive(): boolean {
+    return this.active;
+  }
+
+  /** How many sprites each piece has now, for the Quality tests and the frame-time notes. */
+  get counts(): Readonly<Record<string, number>> {
+    return {
+      tufts: this.tufts.length,
+      puddles: this.puddles.length,
+      clouds: this.clouds.length,
+      butterflies: this.butterflies.length,
+      fireflies: this.fireflies.length,
+      drops: this.drops.length,
+      leaves: this.leaves.length,
+      lights: this.lights.length,
+    };
+  }
+
+  /**
+   * Whether falling snow shows (the yard's `YardSnowfall`), and how strongly
+   * (0-1): the weather's snow, eased.
+   */
+  get snow(): number {
+    return this.active ? this.mix.snow : 0;
+  }
+
+  /** The living yard on (the player's own Modern main yard on show) or off. */
+  setActive(on: boolean): void {
+    if (on === this.active) return;
+    this.active = on;
+    for (const container of [this.ground, this.air, this.grade, this.rain, this.glow]) container.visible = on;
+    if (!on) {
+      this.situation.silence?.();
+      return;
+    }
+    this.first = true;
+    this.primeWet = true;
+    this.sinceWeather = WEATHER_CHECK;
+    this.loading ??= loadTake(this.take).then((art) => {
+      this.art = art;
+      this.laidFor = "";
+      this.screenFor = "";
+    });
+  }
+
+  setSeason(season: Season): void {
+    if (season === this.season) return;
+    this.season = season;
+    this.laidFor = "";
+    this.sinceWeather = WEATHER_CHECK;
+  }
+
+  setFrost(on: boolean): void {
+    if (on === this.frost) return;
+    this.frost = on;
+    this.laidFor = "";
+    this.sinceWeather = WEATHER_CHECK;
+  }
+
+  /** The yard on show changed (shown again after a build, a move): the tufts, puddles and lights are laid again. */
+  setYard(yard: Yard | null): void {
+    this.yard = yard;
+    this.laidFor = "";
+  }
+
+  /** Lays everything out again on the next frame (Quality, ground or weather pick changed). */
+  refresh(): void {
+    this.laidFor = "";
+    this.screenFor = "";
+    this.sinceWeather = WEATHER_CHECK;
+  }
+
+  /**
+   * One frame: `visible` is the world rectangle on screen, `screenWidth` and
+   * `screenHeight` its size in screen px.
+   */
+  update(visible: Rect, screenWidth: number, screenHeight: number, deltaSeconds: number): void {
+    if (!this.active) return;
+    const step = Math.min(Math.max(deltaSeconds, 0), 0.1);
+    this.clock += step;
+    this.checkWeather(step);
+    // The grade shows at once, before any picture has arrived.
+    this.drawGrade(visible);
+    const art = this.art;
+    const yard = this.yard;
+    if (!art || !yard || visible.width <= 0 || screenWidth <= 0 || screenHeight <= 0) return;
+
+    const detail = ambientDetail(this.situation.quality(), this.situation.reducedMotion(), this.situation.reduceEffects());
+    const snowy = this.snowyGround();
+    const layoutKey = `${yard.savedAt}:${yard.buildings.length}:${detail}:${snowy}:${this.situation.groundIsGrassy()}`;
+    if (layoutKey !== this.laidFor) {
+      this.laidFor = layoutKey;
+      this.detail = detail;
+      this.layYard(art, yard);
+    }
+    const screenKey = `${Math.round(screenWidth)}x${Math.round(screenHeight)}:${detail}`;
+    if (screenKey !== this.screenFor) {
+      this.screenFor = screenKey;
+      this.layScreen(art, screenWidth, screenHeight);
+    }
+
+    const worldPerPixel = visible.width / screenWidth;
+    this.drawLights();
+    if (detail === "still") return;
+    this.drawTufts();
+    this.drawRipples(visible, step);
+    this.drawPuddles(step);
+    this.drawClouds(yard, step);
+    this.drawFliers(this.butterflies, this.life.butterflies, visible, step, worldPerPixel, false);
+    this.drawFliers(this.fireflies, this.life.fireflies, visible, step, worldPerPixel, true);
+    this.drawRain(visible, screenWidth, screenHeight, step, worldPerPixel);
+    this.drawLeaves(visible, screenWidth, screenHeight, step, worldPerPixel);
+    this.drawBird(art, visible, screenWidth, screenHeight, step, worldPerPixel);
+  }
+
+  destroy(): void {
+    this.situation.silence?.();
+    this.clearAll();
+    for (const container of [this.ground, this.air, this.grade, this.rain, this.glow]) container.destroy({ children: true });
+  }
+
+  /* ── Weather and light ─────────────────────────────────────────────── */
+
+  private snowyGround(): boolean {
+    return snowyGround(this.season === "christmas", this.frost, this.situation.groundIsSnow());
+  }
+
+  private checkWeather(step: number): void {
+    this.sinceWeather += step;
+    if (this.sinceWeather >= WEATHER_CHECK) {
+      this.sinceWeather = 0;
+      const now = this.situation.now?.() ?? Date.now();
+      this.light = daylightAt(yardMinutes(now));
+      this.weather = weatherFor({
+        choice: this.situation.choice(),
+        now: new Date(now),
+        christmas: this.season === "christmas",
+        frost: this.frost,
+      });
+    }
+    const target = WEATHER_MIX[this.weather];
+    // The first frame shows the weather as it is, not easing in from clear.
+    this.mix = this.first ? target : easeMix(this.mix, target, step);
+    this.first = false;
+    this.life = lifeFor(this.light, this.mix, this.snowyGround(), this.situation.groundIsGrassy());
+    const fine = clamp01(1 - Math.max(this.mix.rain, this.mix.snow) * 2);
+    this.situation.sound?.(this.take, {
+      rain: this.mix.rain,
+      wind: clamp01((this.mix.wind - 0.2) / 0.8) * (1 - this.mix.rain * 0.4),
+      night: this.snowyGround() ? 0 : clamp01((this.light.night - 0.4) * 2.5) * fine,
+    });
+  }
+
+  private drawGrade(visible: Rect): void {
+    const colour = gradeColour(this.take.grade, this.light, this.mix);
+    this.tint.visible = colour !== 0xffffff;
+    if (!this.tint.visible) return;
+    this.tint.tint = colour;
+    // A little over the edges, so a zoom or pan between frames never shows a seam.
+    const padX = visible.width * 0.1;
+    const padY = visible.height * 0.1;
+    this.tint.position.set(visible.x - padX, visible.y - padY);
+    this.tint.width = visible.width + padX * 2;
+    this.tint.height = visible.height + padY * 2;
+  }
+
+  /* ── Laying out ────────────────────────────────────────────────────── */
+
+  private clearAll(): void {
+    for (const container of [this.ground, this.air, this.rain, this.glow]) {
+      for (const child of container.removeChildren()) child.destroy({ children: true });
+    }
+    this.tufts = [];
+    this.puddles = [];
+    this.ripples = [];
+    this.clouds = [];
+    this.butterflies = [];
+    this.fireflies = [];
+    this.lights = [];
+    this.drops = [];
+    this.splashes = [];
+    this.leaves = [];
+    this.bird = null;
+    this.screenFor = "";
+  }
+
+  /** The world-space pieces: tufts, puddles, the ripple, clouds, lights, butterflies, fireflies. */
+  private layYard(art: TakeTextures, yard: Yard): void {
+    this.clearAll();
+    this.random = seeded(yard.savedAt || 1);
+    const take = this.take;
+    const detail = this.detail;
+    const { bounds } = yard;
+    const toWorld = (x: number, y: number): { x: number; y: number } => ({
+      x: x - y + bounds.originX,
+      y: (x + y) * 0.5 + bounds.originY,
+    });
+
+    if (detail !== "still") {
+      const snowy = this.snowyGround();
+      // Puddles first, under the tufts.
+      if (!snowy) {
+        const spots = openSpots(yard, PUDDLE_CLEARANCE, this.random).slice(0, countAt(take.puddles.count, detail));
+        for (const spot of spots) {
+          const at = toWorld(spot.x, spot.y);
+          const root = new Container();
+          root.position.set(at.x, at.y);
+          const scale = 0.7 + this.random() * 0.6;
+          const water = sized(art.puddle, take.puddles.size * scale, 0.5, 0.5, "width");
+          const shine = sized(art.shine, take.puddles.size * scale, 0.5, 0.5, "width");
+          shine.blendMode = "add";
+          const rings = [0, 1].map(() => {
+            const ring = sized(art.ring, take.puddles.size * scale * 0.5, 0.5, 0.5, "width");
+            ring.blendMode = "add";
+            ring.position.set((this.random() - 0.5) * take.puddles.size * scale * 0.4, (this.random() - 0.5) * take.puddles.size * scale * 0.15);
+            return ring;
+          });
+          root.addChild(water, shine, ...rings);
+          root.alpha = 0;
+          this.ground.addChild(root);
+          this.puddles.push({ root, water, shine, rings, ringAt: [this.random(), this.random() + 0.5], scale });
+        }
+      }
+      // The wind's band of light, two of them a way apart.
+      if (!snowy && this.situation.groundIsGrassy()) {
+        for (let index = 0; index < 2; index++) {
+          const band = sized(art.ripple, take.wind.length, 0.5, 0.5);
+          band.width = take.wind.width;
+          band.height = take.wind.length;
+          band.rotation = -1.05;
+          band.blendMode = "add";
+          band.position.set(bounds.width * (index === 0 ? 0.2 : 0.7), bounds.height * 0.5);
+          this.ground.addChild(band);
+          this.ripples.push(band);
+        }
+      }
+      // Tufts and flowers on open grass.
+      if (!snowy && this.situation.groundIsGrassy() && art.tufts.length > 0) {
+        const wanted = Math.min(take.grass.max, Math.round(((bounds.yardWidth * bounds.yardHeight) / (PATCH * PATCH)) * take.grass.perPatch));
+        const spots = openSpots(yard, TUFT_CLEARANCE, this.random).slice(0, countAt(wanted, detail));
+        // Back to front, so a nearer tuft overlaps a farther one.
+        const placed = spots.map((spot) => toWorld(spot.x, spot.y)).sort((a, b) => a.y - b.y);
+        for (const at of placed) {
+          const flower = art.flowers.length > 0 && this.random() < take.grass.flowerShare;
+          const list = flower ? art.flowers : art.tufts;
+          const texture = list[Math.floor(this.random() * list.length)]!;
+          const sprite = sized(texture, take.grass.size * (0.75 + this.random() * 0.5), 0.5, 1);
+          if (this.random() < 0.5) sprite.scale.x *= -1;
+          sprite.position.set(at.x, at.y);
+          this.ground.addChild(sprite);
+          this.tufts.push({ sprite, phase: at.x * 0.006 + at.y * 0.011, lean: 0.7 + this.random() * 0.6 });
+        }
+      }
+      // Cloud shadows, over the whole yard.
+      const clouds = Math.min(MAX_CLOUDS, countAt((take.clouds.count * bounds.width * bounds.height) / CLOUD_AREA, detail));
+      for (let index = 0; index < clouds; index++) {
+        const sprite = sized(art.cloud, take.clouds.size * (0.7 + this.random() * 0.6), 0.5, 0.5, "width");
+        sprite.alpha = 0;
+        this.air.addChild(sprite);
+        this.clouds.push({ sprite, x: this.random() * bounds.width, y: this.random() * bounds.height });
+      }
+      // Butterflies and fireflies wander near the view.
+      const bug = take.critters.butterfly;
+      for (let index = 0; index < countAt(bug.count, detail); index++) {
+        const sprite = sized(art.butterfly[0]!, bug.size);
+        sprite.tint = bug.tints[index % Math.max(1, bug.tints.length)] ?? 0xffffff;
+        sprite.visible = false;
+        this.air.addChild(sprite);
+        this.butterflies.push(this.newFlier(sprite, bug.speed, 2.2));
+      }
+      const fly = take.critters.firefly;
+      for (let index = 0; index < countAt(fly.count, detail); index++) {
+        const sprite = sized(art.firefly, fly.size);
+        sprite.tint = fly.colour;
+        sprite.blendMode = "add";
+        sprite.visible = false;
+        this.glow.addChild(sprite);
+        this.fireflies.push(this.newFlier(sprite, 9 + this.random() * 8, 1.2));
+      }
+    }
+
+    // Night lights, on every detail.
+    for (const building of yard.buildings) {
+      const kind = lightKind(building.type);
+      if (kind === "dark") continue;
+      const spots: readonly LightSpot[] = take.lights.spots({
+        type: building.type,
+        level: building.level,
+        footprint: building.footprint,
+        box: building.box,
+        centreX: building.centreX,
+        centreY: building.centreY,
+        kind,
+      });
+      for (const spot of spots) {
+        const sprite = sized(art.glow, take.lights.size * spot.scale, 0.5, 0.5, "width");
+        sprite.tint = spot.colour;
+        sprite.blendMode = "add";
+        sprite.position.set(spot.x, spot.y);
+        sprite.alpha = 0;
+        this.glow.addChild(sprite);
+        this.lights.push({ sprite, alpha: spot.alpha, flicker: spot.flicker === true, phase: this.random() * 10 });
+      }
+    }
+  }
+
+  private newFlier(sprite: Sprite, speed: number, turn: number): Flier {
+    return { sprite, x: Number.NaN, y: Number.NaN, heading: this.random() * Math.PI * 2, phase: this.random() * 10, speed: speed * (0.7 + this.random() * 0.6), turn };
+  }
+
+  /** The screen-space pieces: rain, splashes, leaves; counted for the screen's size. */
+  private layScreen(art: TakeTextures, width: number, height: number): void {
+    for (const drop of this.drops) drop.sprite.destroy();
+    for (const splash of this.splashes) splash.sprite.destroy();
+    for (const leaf of this.leaves) leaf.sprite.destroy();
+    this.drops = [];
+    this.splashes = [];
+    this.leaves = [];
+    if (this.detail === "still") return;
+    const rain = this.take.rain;
+    const drops = countAt(Math.round(Math.min(rain.maxDrops, (width * height) / rain.pixelsPerDrop)), this.detail);
+    for (let index = 0; index < drops; index++) {
+      const sprite = sized(art.streak, rain.length);
+      sprite.alpha = rain.alpha * (0.6 + this.random() * 0.4);
+      sprite.visible = false;
+      this.rain.addChild(sprite);
+      this.drops.push({ sprite, u: this.random(), v: this.random(), speed: rain.speed * (0.8 + this.random() * 0.4) });
+    }
+    if (art.splash) {
+      for (let index = 0; index < Math.round(drops / 10); index++) {
+        const sprite = sized(art.splash, rain.splashSize, 0.5, 0.5, "width");
+        sprite.visible = false;
+        this.rain.addChild(sprite);
+        this.splashes.push({ sprite, u: this.random(), v: this.random(), age: this.random() });
+      }
+    }
+    const leaf = this.take.critters.leaf;
+    for (let index = 0; index < countAt(leaf.count, this.detail); index++) {
+      const texture = art.leaves[index % Math.max(1, art.leaves.length)];
+      if (!texture) break;
+      const sprite = sized(texture, leaf.size);
+      sprite.visible = false;
+      this.air.addChild(sprite);
+      this.leaves.push({ sprite, u: this.random(), v: this.random(), spin: this.random() * 6, phase: this.random() * 6, speed: leaf.speed * (0.7 + this.random() * 0.6) });
+    }
+  }
+
+  /* ── Per frame ─────────────────────────────────────────────────────── */
+
+  private drawLights(): void {
+    const level = lightsLevel(this.light, this.mix);
+    const still = this.detail === "still";
+    for (const light of this.lights) {
+      if (level <= 0.001) {
+        light.sprite.visible = false;
+        continue;
+      }
+      light.sprite.visible = true;
+      let alpha = light.alpha * level;
+      if (!still) {
+        const t = this.clock + light.phase;
+        alpha *= light.flicker ? 0.78 + 0.12 * Math.sin(t * 13) + 0.1 * Math.sin(t * 7.3) : 0.92 + 0.08 * Math.sin(t * 0.9);
+      }
+      light.sprite.alpha = alpha;
+    }
+  }
+
+  private drawTufts(): void {
+    const grass = this.take.grass;
+    const wind = this.mix.wind;
+    const t = this.clock * grass.swaySpeed;
+    for (const tuft of this.tufts) {
+      // A slow lean with the wind, and a quicker wave rolling over the yard.
+      const wave = Math.sin(t * 2 + tuft.phase) * 0.6 + Math.sin(t * 3.7 + tuft.phase * 1.7) * 0.25;
+      tuft.sprite.skew.x = -grass.sway * tuft.lean * (wind * 0.55 + wind * wave * 0.6);
+    }
+  }
+
+  private drawRipples(visible: Rect, step: number): void {
+    const strength = this.life.ripple;
+    const wind = this.take.wind;
+    for (const band of this.ripples) {
+      band.visible = strength > 0.02;
+      if (!band.visible) continue;
+      band.alpha = wind.alpha * strength;
+      band.x += wind.speed * (0.4 + this.mix.wind) * step;
+      band.y += wind.speed * 0.3 * (0.4 + this.mix.wind) * step;
+      // Past the view's right or bottom: back in on the left, somewhere new.
+      if (band.x - wind.length * 0.4 > visible.x + visible.width || band.y - wind.length * 0.4 > visible.y + visible.height) {
+        band.x = visible.x - wind.length * 0.4;
+        band.y = visible.y + this.random() * visible.height;
+      } else if (band.x < visible.x - wind.length * 1.5) {
+        band.x = visible.x - wind.length * 0.4;
+      }
+    }
+  }
+
+  private drawPuddles(step: number): void {
+    const raining = this.mix.rain > 0.4;
+    this.wet = this.primeWet ? (raining ? 1 : 0) : clamp01(this.wet + (raining ? step / PUDDLE_FILL : -step / PUDDLE_DRY));
+    this.primeWet = false;
+    const show = this.life.puddles ? this.wet : 0;
+    for (const puddle of this.puddles) {
+      puddle.root.visible = show > 0.01;
+      if (!puddle.root.visible) continue;
+      puddle.root.alpha = Math.min(1, show * 1.3);
+      // Grows as it fills, shrinks as it dries.
+      const grow = 0.55 + 0.45 * show;
+      puddle.root.scale.set(grow);
+      puddle.shine.alpha = 0.6 * (1 - this.light.night * 0.5) * (1 - this.mix.cloud * 0.4);
+      for (let index = 0; index < puddle.rings.length; index++) {
+        const ring = puddle.rings[index]!;
+        ring.visible = this.mix.rain > 0.1;
+        if (!ring.visible) continue;
+        const at = (puddle.ringAt[index]! + step / 1.1) % 1;
+        puddle.ringAt[index] = at;
+        ring.scale.set(((this.take.puddles.size * puddle.scale * 0.5) / Math.max(1, ring.texture.width)) * (0.2 + at * 0.9));
+        ring.alpha = (1 - at) * this.mix.rain;
+      }
+    }
+  }
+
+  private drawClouds(yard: Yard, step: number): void {
+    const cloud = this.take.clouds;
+    const strength = this.mix.cloud;
+    const { width, height } = yard.bounds;
+    for (const one of this.clouds) {
+      one.sprite.visible = strength > 0.02;
+      if (!one.sprite.visible) continue;
+      one.x += cloud.speed * (0.3 + this.mix.wind) * step;
+      one.y += cloud.speed * 0.35 * (0.3 + this.mix.wind) * step;
+      const span = cloud.size;
+      if (one.x > width + span) one.x -= width + span * 2;
+      if (one.y > height + span) one.y -= height + span * 2;
+      one.sprite.position.set(one.x, one.y);
+      one.sprite.alpha = cloud.alpha * strength * (1 - this.light.night * 0.7);
+    }
+  }
+
+  private drawFliers(fliers: Flier[], presence: number, visible: Rect, step: number, worldPerPixel: number, firefly: boolean): void {
+    const bug = this.take.critters.butterfly;
+    const margin = visible.width * 0.08;
+    for (const flier of fliers) {
+      const sprite = flier.sprite;
+      sprite.visible = presence > 0.02;
+      if (!sprite.visible) continue;
+      const outside =
+        !Number.isFinite(flier.x) ||
+        flier.x < visible.x - margin ||
+        flier.x > visible.x + visible.width + margin ||
+        flier.y < visible.y - margin ||
+        flier.y > visible.y + visible.height + margin;
+      if (outside) {
+        flier.x = visible.x + this.random() * visible.width;
+        flier.y = visible.y + this.random() * visible.height;
+      }
+      flier.phase += step;
+      flier.heading += (Math.sin(flier.phase * flier.turn) + (this.random() - 0.5)) * step * flier.turn;
+      // Speeds are screen-ish px a second, so a critter looks the same pace at any zoom; it keeps its world size.
+      const pace = flier.speed * Math.min(2, Math.max(0.5, worldPerPixel));
+      flier.x += Math.cos(flier.heading) * pace * step;
+      flier.y += Math.sin(flier.heading) * pace * 0.6 * step;
+      if (firefly) {
+        sprite.position.set(flier.x, flier.y + Math.sin(flier.phase * 1.3) * 6);
+        sprite.alpha = presence * clamp01(0.35 + 0.65 * Math.sin(flier.phase * 2.1 + flier.speed));
+      } else {
+        const frames = this.art?.butterfly ?? [];
+        if (frames.length > 0) sprite.texture = frames[Math.floor(flier.phase * bug.fps) % frames.length]!;
+        sprite.position.set(flier.x, flier.y + Math.sin(flier.phase * 4) * 5);
+        sprite.alpha = presence;
+        sprite.scale.x = Math.abs(sprite.scale.x) * (Math.cos(flier.heading) < 0 ? -1 : 1);
+      }
+    }
+  }
+
+  private drawRain(visible: Rect, width: number, height: number, step: number, worldPerPixel: number): void {
+    const rain = this.take.rain;
+    const strength = this.mix.rain;
+    const on = strength > 0.02;
+    const slant = rain.slant * this.mix.wind;
+    const angle = -Math.atan(slant);
+    for (const drop of this.drops) {
+      drop.sprite.visible = on;
+      if (!on) continue;
+      drop.v += (drop.speed * step) / height;
+      drop.u += (drop.speed * slant * step) / width;
+      if (drop.v > 1.05) {
+        drop.v -= 1.1;
+        drop.u = this.random();
+      }
+      drop.u = ((drop.u % 1) + 1) % 1;
+      drop.sprite.position.set(visible.x + drop.u * visible.width, visible.y + drop.v * visible.height);
+      drop.sprite.rotation = angle;
+      drop.sprite.scale.set((rain.length / Math.max(1, drop.sprite.texture.height)) * worldPerPixel);
+      // Over the grade: softer at night, but still catching the light.
+      drop.sprite.alpha = rain.alpha * Math.min(1, strength * 1.2) * (1 - this.light.night * 0.45);
+    }
+    for (const splash of this.splashes) {
+      splash.sprite.visible = on;
+      if (!on) continue;
+      splash.age += step / 0.45;
+      if (splash.age >= 1) {
+        splash.age -= 1;
+        splash.u = this.random();
+        splash.v = 0.1 + this.random() * 0.9;
+      }
+      splash.sprite.position.set(visible.x + splash.u * visible.width, visible.y + splash.v * visible.height);
+      splash.sprite.scale.set(((rain.splashSize / Math.max(1, splash.sprite.texture.width)) * (0.3 + splash.age)) * worldPerPixel);
+      splash.sprite.alpha = (1 - splash.age) * strength * 0.8;
+    }
+  }
+
+  private drawLeaves(visible: Rect, width: number, height: number, step: number, worldPerPixel: number): void {
+    const leafArt = this.take.critters.leaf;
+    const presence = this.life.leaves;
+    for (const leaf of this.leaves) {
+      leaf.sprite.visible = presence > 0.02;
+      if (!leaf.sprite.visible) continue;
+      leaf.phase += step;
+      leaf.u += (leaf.speed * (0.5 + this.mix.wind) * step) / width;
+      leaf.v += ((Math.sin(leaf.phase * 1.7) * 40 + 25) * step) / height;
+      if (leaf.u > 1.05 || leaf.v > 1.05) {
+        leaf.u = -0.05;
+        leaf.v = this.random() * 0.8;
+      }
+      leaf.spin += step * 4;
+      leaf.sprite.position.set(visible.x + leaf.u * visible.width, visible.y + leaf.v * visible.height);
+      leaf.sprite.rotation = leaf.spin;
+      const size = (leafArt.size / Math.max(1, leaf.sprite.texture.height)) * worldPerPixel;
+      leaf.sprite.scale.set(size * Math.cos(leaf.phase * 3), size);
+      leaf.sprite.alpha = presence;
+    }
+  }
+
+  private drawBird(art: TakeTextures, visible: Rect, width: number, height: number, step: number, worldPerPixel: number): void {
+    const spec = this.take.critters.bird;
+    if (!this.bird) {
+      this.birdWait -= step;
+      if (this.birdWait > 0 || this.life.birds < 0.3 || art.bird.length === 0) return;
+      const sprite = sized(art.bird[0]!, spec.size, 0.5, 0.5, "width");
+      this.air.addChild(sprite);
+      const dir = this.random() < 0.5 ? 1 : -1;
+      this.bird = { sprite, x: dir > 0 ? -0.1 : 1.1, y: 0.1 + this.random() * 0.35, dir, age: 0 };
+    }
+    const bird = this.bird;
+    bird.age += step;
+    bird.x += (bird.dir * spec.speed * step) / width;
+    bird.y -= (spec.speed * 0.12 * step) / height;
+    const frame = art.bird[Math.floor(bird.age * spec.fps) % art.bird.length]!;
+    bird.sprite.texture = frame;
+    const scale = (spec.size / Math.max(1, frame.width)) * worldPerPixel;
+    bird.sprite.scale.set(scale * bird.dir, scale);
+    bird.sprite.position.set(visible.x + bird.x * visible.width, visible.y + bird.y * visible.height);
+    bird.sprite.alpha = this.life.birds;
+    if (bird.x < -0.15 || bird.x > 1.15) {
+      bird.sprite.destroy();
+      this.bird = null;
+      this.birdWait = spec.every * (0.6 + this.random() * 0.8);
+    }
+  }
+}
