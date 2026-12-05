@@ -6,7 +6,8 @@ import { monsterUpdateHandler } from "../../controllers/base/save/handlers/monst
 import { InfernoProgress } from "../../database/models/infernoprogress.model.js";
 import { Save } from "../../database/models/save.model.js";
 import type { User } from "../../database/models/user.model.js";
-import { attackNotBoundErr } from "../../errors/errors.js";
+import { attackResultPendingErr, attackNotBoundErr } from "../../errors/errors.js";
+import type { ClientSafeError } from "../../middleware/clientSafeError.js";
 import type { FlingLog, ResourceAmounts } from "../../game-rules/combat/index.js";
 import { BaseSaveSchema } from "../../schemas/BaseSaveSchema.js";
 import { postgres } from "../../server.js";
@@ -16,11 +17,12 @@ import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { logger } from "../../utils/logger.js";
 import { recordAchievementEvents } from "../achievements/events.js";
 import { awardLootPoints } from "../base/combat/lootPoints.js";
-import { checkpointSession, parseFlingLog } from "../base/attackCheckpoint.js";
+import { MAX_CHECKPOINT_TICK, checkpointSession, parseFlingLog } from "../base/attackCheckpoint.js";
 import type { AbandonedOutcome } from "../base/combat/abandonedAttack.js";
 import { flungInLog, recordMonsterUsage } from "../stats/monsterUsage.js";
 import { replayAbandonedInWorker } from "../base/combat/replayRunner.js";
 import { endRowlessAttack, landRowlessOnce, type RowlessCheckpoint } from "../base/rowlessCheckpoint.js";
+import { isLateRefusal, lateRowlessAnswer, recordLandedResult, submittedAttackId } from "../base/landedResult.js";
 import { recordQuestEvents } from "../quests/record.js";
 import { checkAttackBinding } from "../base/attackSession.js";
 import { battleReplayInput, battleTick } from "../base/combat/battle.js";
@@ -87,7 +89,11 @@ type BaseSaveData = TypeOf<typeof BaseSaveSchema>;
  * `attackResultPendingErr` and the session is kept for a resent save, as for
  * a Map Room 1 tribe. An attack left without a final save lands from its last
  * checkpoint, through this same landing (`landDescentFromCheckpoint`,
- * `finaliseRowlessAttack.ts`; owner, 2 Nov 2026).
+ * `finaliseRowlessAttack.ts`; owner, 2 Nov 2026), its battle fought on to its
+ * natural end (owner's fix A, patch 10.2). A final save that comes after its
+ * attack has landed (a phone that slept through the fight, or a copy of a
+ * save that landed) is told it is saved, with that landing's `descent`
+ * (`alreadySaved`, `landedResult.ts`), not refused.
  */
 
 /** What the landing answers about the Descent, for the report and the map. */
@@ -116,18 +122,34 @@ export const landDescentAttack = async (
   ctx: Context,
   user: User,
   saveData: BaseSaveData
-): Promise<{ save: Save; descent: DescentLanded | null }> => {
+): Promise<{ save: Save; descent: DescentLanded | null; alreadySaved?: true }> => {
   requireInfernoEnabled();
   const finalises = Boolean(saveData.over);
   const { userid } = user;
 
-  if (finalises && !(await acquireDescentFinalLock(userid))) throw attackNotBoundErr("finalising");
+  // Another copy of this save, or the finaliser, is landing it right now: the
+  // web client sends its save again in a few seconds (`replayTimeout`), and
+  // that copy is told it is saved.
+  if (finalises && !(await acquireDescentFinalLock(userid))) throw attackResultPendingErr();
 
+  let refused: ClientSafeError;
   try {
     return await land(ctx, user, saveData, finalises);
+  } catch (err) {
+    if (!finalises || !isLateRefusal(err)) throw err;
+    refused = err;
   } finally {
     if (finalises) await releaseDescentFinalLock(userid);
   }
+  // Outside the lock: landing it now takes the lock itself.
+  const baseid = String(saveData.baseid);
+  const descent = await lateRowlessAnswer<DescentLanded>(
+    user,
+    { kind: "descent", userid, baseid },
+    submittedAttackId(saveData.attackid),
+    refused
+  );
+  return { save: (await servedDescent(user, baseid)).yard, descent, alreadySaved: true };
 };
 
 /** The Descent yard as the start served it, with the player's progress through the Descent. */
@@ -281,6 +303,19 @@ const writeDescentLanding = async (
     return { loot, update, infernobaseid, hatched };
   });
 
+  const landed: DescentLanded = {
+    won: update.won,
+    damage: Math.max(0, Math.min(100, Math.floor(battle?.damage ?? 0))),
+    level: update.level,
+    loot,
+    total: purseAmounts(userSave.iresources),
+    captured: update.captured,
+    infernobaseid: infernobaseid ?? null,
+    ...(battle?.overruled ? { overruled: true as const } : {}),
+  };
+  // What a late final save of this attack is answered with (`landDescentAttack`).
+  await recordLandedResult("descent", user.userid, baseid, descent.session.attackid, landed);
+
   // The dashboard's monster counts, after the landing and not waited on
   // (`monsterUsage.ts`): the replay's, or with none the log's flings.
   void recordMonsterUsage({
@@ -328,25 +363,14 @@ const writeDescentLanding = async (
     const left = update.descentYards[baseid]?.monsters;
     if (left) yard.monsters = { ...left };
   }
-  return {
-    save: yard,
-    descent: {
-      won: update.won,
-      damage: Math.max(0, Math.min(100, Math.floor(battle?.damage ?? 0))),
-      level: update.level,
-      loot,
-      total: purseAmounts(userSave.iresources),
-      captured: update.captured,
-      infernobaseid: infernobaseid ?? null,
-      ...(battle?.overruled ? { overruled: true as const } : {}),
-    },
-  };
+  return { save: yard, descent: landed };
 };
 
 /**
  * The replay input for a Descent attack: the log cut to what the attack can
- * do (`descentFightableLog`), over the yard as an Inferno yard, to `tick`.
- * Shared by the save and the finaliser.
+ * do (`descentFightableLog`), over the yard as an Inferno yard, to `tick`, or
+ * with `fightOn` on to the battle's natural end. Shared by the save and the
+ * finaliser.
  */
 const descentReplayInput = (
   user: User,
@@ -354,7 +378,8 @@ const descentReplayInput = (
   yard: Save,
   log: FlingLog,
   tick: number,
-  left: boolean | undefined
+  left: boolean | undefined,
+  fightOn = false
 ) => {
   const { session } = descent;
   return battleReplayInput({
@@ -372,6 +397,7 @@ const descentReplayInput = (
     attacker: { ...user.save!, catapult: 0, siege: null } as never,
     tick,
     left,
+    ...(fightOn && { fightOn }),
     // From yard 7 the fight burns surface monsters (WP 1.21), as the client's does.
     descentYard: descentIndexOf(String(yard.baseid))! + 1,
   });
@@ -427,11 +453,19 @@ const descentBattle = async (
 
 /**
  * Lands a Descent attack its attacker left without the final save, from the
- * attack's last checkpoint (`finaliseRowlessAttack.ts`; owner, 2 Nov 2026):
- * the battle replayed to the moment the attacker was last seen, then landed
- * exactly as the final save lands it: the monsters flung by then spent, the
- * yard beaten only if that battle beat it, its damage and loot of that
- * moment, and the Descent's counter. With `replay` false (a replay that keeps
+ * attack's last checkpoint (`finaliseRowlessAttack.ts`; owner, 2 Nov 2026),
+ * exactly as the final save lands it: the monsters flung spent, the yard
+ * beaten only if the battle beat it, its damage and loot, and the Descent's
+ * counter.
+ *
+ * The battle is fought on to its natural end (owner's fix A, patch 10.2, as
+ * `landMR1TribeFromCheckpoint`): only what the checkpoint's log flung, never
+ * a new drop, until the yard falls, every flung monster is dead or home, or
+ * the countdown runs out (`AbandonedInput.fightOn`). It used to stop at the
+ * moment the attacker was last seen, which for a phone put to sleep mid-fight
+ * is the moment it slept, while the woken phone plays the same battle on.
+ *
+ * With `replay` false (a replay that keeps
  * failing) there is no battle: the flung monsters are spent all the same and
  * the yard keeps what it had. The caller holds the Descent's final lock.
  */
@@ -451,7 +485,8 @@ export const landDescentFromCheckpoint = async (
 
   let battle: DescentBattle | null = null;
   if (replay && descent.session.entryHoused) {
-    const input = descentReplayInput(user, descent, served.yard, checkpoint.flinglog, checkpoint.tick, true);
+    // The checkpoint's tick is no cap: the battle is the log's, fought to its end.
+    const input = descentReplayInput(user, descent, served.yard, checkpoint.flinglog, MAX_CHECKPOINT_TICK, true, true);
     if (input) battle = { ...(await replayAbandonedInWorker(input)), log: input.log };
   }
 

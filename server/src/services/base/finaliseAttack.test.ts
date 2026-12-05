@@ -325,17 +325,22 @@ const arm = async (overrides: Record<string, unknown> = {}) => {
   );
 };
 
-/** The battle as the client fought it: over the served pool, at the served level. */
 type Log = Parameters<typeof replayAbandonedAttack>[0]["log"];
 
-const replayed = (tick: number, log: Log = LOG, resources: Record<string, number> = SERVED) =>
+/**
+ * The battle the finaliser lands, as the client fought it: over the served
+ * pool, at the served level, the checkpoint's log fought on to its natural
+ * end whatever its tick (owner's fix A, patch 10.2).
+ */
+const landedBattle = (log: Log = LOG, resources: Record<string, number> = SERVED) =>
   replayAbandonedAttack({
     defender: { type: "tribe", buildingdata: sandbox.buildingdata, buildinghealthdata: {}, resources },
     attacker: { academy: userSave.academy, champion: userSave.champion, siege: null },
     log,
-    tick,
+    tick: MAX_CHECKPOINT_TICK,
     declareWar: false,
     playerLevel: LEVEL,
+    fightOn: true,
   });
 
 beforeEach(reset);
@@ -343,7 +348,9 @@ beforeEach(reset);
 describe("finaliseAbandonedAttack", () => {
   test("writes the attack as its save would have: monsters spent, bomb charged, damage kept", async () => {
     await arm();
-    const expected = replayed(TICK);
+    // The checkpoint's log fought on to the battle's end, not cut at its tick (patch 10.2).
+    const expected = landedBattle();
+    expect(expected.tick).toBeGreaterThan(TICK);
 
     expect(await finaliseAbandonedAttack(BASESAVEID, "test")).toBe("finalised");
 
@@ -471,7 +478,7 @@ describe("finaliseAbandonedAttack", () => {
     await arm({ tick });
     // No silos: a cap of 10,000, raised to 13,000 by the level 5 Krallen the log flings.
     userSave.resources = { r1: 0, r2: 1_000_000, r3: 12_000, r4: 13_000 };
-    const expected = replayed(tick);
+    const expected = landedBattle();
     expect(expected.attackloot.r1).toBeGreaterThan(13_000);
 
     expect(await finaliseAbandonedAttack(BASESAVEID, "test")).toBe("finalised");
@@ -486,11 +493,11 @@ describe("finaliseAbandonedAttack", () => {
     expect(-expected.defenderDelta.r1).toBeGreaterThanOrEqual(expected.attackloot.r1);
   }, REPLAY_TIMEOUT_MS);
 
-  test("credits what the attack's own final save would have, at the same moment (#163, #165)", async () => {
+  test("credits what the attack's own final save would have, at the battle's end (#163, #165)", async () => {
     await arm({ tick: LATE });
-    // An honest client that saved at this tick reports its engine's figures,
-    // which are this replay's; the save's loot rule lands them.
-    const client = replayed(LATE);
+    // An honest client that played the battle out reports its engine's
+    // figures, which are this replay's; the save's loot rule lands them.
+    const client = landedBattle();
     const save = attackLootOf({
       sent: client.attackloot,
       reported: client.defenderDelta,
@@ -499,7 +506,7 @@ describe("finaliseAbandonedAttack", () => {
       defender: { type: "tribe", buildingdata: sandbox.buildingdata, buildinghealthdata: {}, resources: defender.resources },
       attacker: structuredClone(userSave),
       mapRoom3: false,
-      // The save's own battle, to the same tick: the client's engine's figures.
+      // The save's own battle, to the same end: the client's engine's figures.
       fought: foughtLoot(client),
     });
     userSave.resources = { r1: 0, r2: 0, r3: 0, r4: 0 };
@@ -552,8 +559,8 @@ describe("finaliseAbandonedAttack", () => {
     userSave.buildingdata = { "1": { id: 1, t: 6, l: 10 }, "2": { id: 2, t: 6, l: 10 } };
     // The stored pool is far larger than the one the attack was served, and
     // would have given far more.
-    const fromStored = replayed(LATE, LOG, defender.resources).attackloot.r1;
-    const fromServed = replayed(LATE, LOG, served).attackloot.r1;
+    const fromStored = landedBattle(LOG, defender.resources).attackloot.r1;
+    const fromServed = landedBattle(LOG, served).attackloot.r1;
     expect(fromStored).toBeGreaterThan(fromServed);
 
     expect(await finaliseAbandonedAttack(BASESAVEID, "test")).toBe("finalised");
@@ -575,14 +582,14 @@ describe("finaliseAbandonedAttack", () => {
       ],
     };
     const total = (log?: Log) => {
-      const loot = replayed(LATE, log).attackloot;
+      const loot = landedBattle(log).attackloot;
       return loot.r1 + loot.r2 + loot.r3 + loot.r4;
     };
     expect(total()).toBeGreaterThan(total(fightable));
 
     expect(await finaliseAbandonedAttack(BASESAVEID, "test")).toBe("finalised");
 
-    expect(userSave.resources.r1).toBe(replayed(LATE, fightable).attackloot.r1);
+    expect(userSave.resources.r1).toBe(landedBattle(fightable).attackloot.r1);
   }, REPLAY_TIMEOUT_MS);
 
   test("its record of the attack load outlives the session (#163)", async () => {
@@ -595,7 +602,7 @@ describe("finaliseAbandonedAttack", () => {
 
     expect(await finaliseAbandonedAttack(BASESAVEID, "test")).toBe("finalised");
 
-    expect(userSave.resources.r1).toBe(replayed(LATE).attackloot.r1);
+    expect(userSave.resources.r1).toBe(landedBattle().attackloot.r1);
     expect(userSave.resources.r1).toBeGreaterThan(0);
   }, REPLAY_TIMEOUT_MS);
 
@@ -656,9 +663,10 @@ describe("finaliseAbandonedAttack", () => {
       expect(defender.buildingdata["83"]).toMatchObject({ id: 83, t: 22 });
     }, REPLAY_TIMEOUT_MS);
 
-    test("stays with a bunker still standing when the attacker left", async () => {
+    test("stays with a bunker still standing when the attacker retreated", async () => {
       stock();
-      await arm({ tick: 500, flinglog: RAID });
+      // A Retreat ends the battle at its own tick, fought on or not.
+      await arm({ tick: 500, flinglog: { ...RAID, events: [...RAID.events, { kind: "retreat" as const, t: 500 }] } });
 
       expect(await finaliseAbandonedAttack(BASESAVEID, "test")).toBe("finalised");
 
@@ -704,9 +712,10 @@ describe("finaliseAbandonedAttack", () => {
       expect(defender.attackreport).toContain(housingLossLine(expected)!);
     }, REPLAY_TIMEOUT_MS);
 
-    test("stay when every Housing still stands as the attacker left", async () => {
+    test("stay when every Housing still stands as the attacker retreated", async () => {
       asMainYard();
-      await arm({ tick: 500, flinglog: RAID });
+      // A Retreat ends the battle at its own tick, fought on or not.
+      await arm({ tick: 500, flinglog: { ...RAID, events: [...RAID.events, { kind: "retreat" as const, t: 500 }] } });
 
       expect(await finaliseAbandonedAttack(BASESAVEID, "test")).toBe("finalised");
 
@@ -730,7 +739,7 @@ describe("finaliseAbandonedAttack", () => {
     };
     await arm({ flinglog: vorgLog, sources: [HOME], entryHoused: { [HOME]: { C16: 6 } }, championHealth: { "3": low } });
     // The same battle, the champion sent out at its frozen health.
-    const healed = replayed(TICK, {
+    const healed = landedBattle({
       ...vorgLog,
       events: [{ ...vorgLog.events[0]!, champion: { t: 3, l: 4, hp: low } }],
     }).attackerchampion![0]!.hp;
@@ -790,7 +799,7 @@ describe("the Krallen Hunt's loot when the server finishes the attack", () => {
 
   test("counts the credit before the cap, once", async () => {
     await arm({ tick: LATE });
-    const client = replayed(LATE);
+    const client = landedBattle();
     const save = attackLootOf({
       sent: client.attackloot,
       reported: client.defenderDelta,
@@ -825,7 +834,7 @@ describe("the Krallen Hunt's loot when the server finishes the attack", () => {
 describe("the plan an abandoned camp attack leaves (issue #221)", () => {
   const asKozuCamp = () => Object.assign(defender, { wmid: 11, level: 35 });
 
-  test("an attack played by hand on a Map Room 2 camp becomes the plan, to the tick it was left at", async () => {
+  test("an attack played by hand on a Map Room 2 camp becomes the plan, to the tick its battle ended at", async () => {
     asKozuCamp();
     await arm();
 
@@ -834,7 +843,8 @@ describe("the plan an abandoned camp attack leaves (issue #221)", () => {
     expect(upsert).toHaveBeenCalledTimes(1);
     const row = upsert.mock.calls[0]![1];
     expect(row).toMatchObject({ userid: ATTACKER, wmid: 11, level: 35, slot: "last", baseid: defender.baseid });
-    expect(row.plan).toEqual({ v: 1, tick: TICK, events: LOG.events });
+    // Where the battle fought on from the checkpoint ended (patch 10.2), as a hand-played save's own tick.
+    expect(row.plan).toEqual({ v: 1, tick: landedBattle().tick, events: LOG.events });
   }, REPLAY_TIMEOUT_MS);
 
   test("an auto-attack's landing never does, and its report does not say the attacker left", async () => {
@@ -921,10 +931,11 @@ describe("when finalisation runs", () => {
         setSystemTime(new Date((startedat + elapsed) * 1000));
         await arm({ startedat, at: now(), tick });
       }
-      const expected = replayed(TICK);
+      const expected = landedBattle();
 
       // Silence does not expire a live attack. Recovery waits for the full
-      // window and lands the last received tick, never the later wall time.
+      // window and lands the last received log, fought on to its own end
+      // (patch 10.2): never a drop the wall time might have added.
       setSystemTime(new Date((startedat + attackWindowSeconds() - 1) * 1000));
       expect(await finaliseExpiredAttacks()).toBe(0);
       expect(defender.attackid).toBe(ATTACK_ID);
@@ -932,7 +943,8 @@ describe("when finalisation runs", () => {
       expect(await finaliseExpiredAttacks()).toBe(1);
       expect(defender.damage).toBe(Math.trunc(expected.damage));
       expect(defender.buildinghealthdata).toEqual(expected.buildinghealthdata);
-      expect(defender.attackreport).toContain("0:30 Left the attack");
+      const seconds = Math.floor(expected.tick / 80);
+      expect(defender.attackreport).toContain(`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")} Left the attack`);
       expect(userSave.monsters.housed).toEqual({ C1: 0 });
       expect(outpost.monsters.housed).toEqual({ C1: 50 });
       expect(userSave.resources.r2).toBe(1_000_000 - 100_000);
@@ -1219,7 +1231,7 @@ describe("the champion's learning brain (issue #219)", () => {
     const { learnHabits } = await import("../../game-rules/combat/index.js");
     userSave.champion = [gorgo({ b: FROZEN["1"], bs: { n: 4, hyb: 0.2 } })];
     await arm({ tick: LATE, championBrains: FROZEN, flinglog: gorgoLog() });
-    const expected = replayed(LATE, gorgoLog(FROZEN["1"]));
+    const expected = landedBattle(gorgoLog(FROZEN["1"]));
     const lesson = expected.lessons!.find((one) => one.t === 1)!;
     expect(lesson.picks).toBeGreaterThan(0);
     // Gorgo has habits (champion modes round 2): its old brain goes, its count stays.
@@ -1241,8 +1253,8 @@ describe("the champion's learning brain (issue #219)", () => {
     // The live brain moved on since launch, and the log claims another.
     userSave.champion = [gorgo({ b: { tower: -200, loot: -200, finish: 0, focus: 0, threat: 0 } })];
     await arm({ tick: LATE, championBrains: FROZEN, flinglog: gorgoLog(FORGED) });
-    const frozen = replayed(LATE, gorgoLog(FROZEN["1"]));
-    const forged = replayed(LATE, gorgoLog(FORGED));
+    const frozen = landedBattle(gorgoLog(FROZEN["1"]));
+    const forged = landedBattle(gorgoLog(FORGED));
     // The test means something only if the brains fight differently.
     expect(forged.buildinghealthdata).not.toEqual(frozen.buildinghealthdata);
 
@@ -1253,7 +1265,7 @@ describe("the champion's learning brain (issue #219)", () => {
   test("an attack launched before brains existed replays with none and still counts", async () => {
     userSave.champion = [gorgo()];
     await arm({ tick: LATE, flinglog: gorgoLog(FORGED) });
-    const plain = replayed(LATE, gorgoLog());
+    const plain = landedBattle(gorgoLog());
 
     expect(await finaliseAbandonedAttack(BASESAVEID, "test")).toBe("finalised");
     expect(defender.buildinghealthdata).toEqual(plain.buildinghealthdata);
@@ -1270,7 +1282,7 @@ describe("the defence replay an abandoned attack lands (issue #359)", () => {
     if (keepLoad) await keepDefenceReplayLoad(BASESAVEID, ATTACK_ID, defenceReplayLoadOf(sandbox));
   };
 
-  test("is recorded once, as left, ending where the attacker left", async () => {
+  test("is recorded once, as left, the whole battle to where it ended (patch 10.2)", async () => {
     await asPlayerYard();
     await arm();
 
@@ -1289,7 +1301,10 @@ describe("the defence replay an abandoned attack lands (issue #359)", () => {
       attacker_left: true,
     });
     const payload = decodeReplay(row.replay);
-    expect(payload).toMatchObject({ seed: LOG.seed, tick: TICK, levels: { C1: 3 } });
+    expect(payload).toMatchObject({ seed: LOG.seed, levels: { C1: 3 } });
+    // Past the moment the attacker was last seen, short of the countdown's cap.
+    expect(payload.tick).toBeGreaterThan(TICK);
+    expect(payload.tick).toBeLessThan(MAX_CHECKPOINT_TICK);
     expect(payload.load.attackerlevel).toBe(LEVEL);
     expect(payload.load.basename).toBe(sandbox.basename);
     expect(payload.load).not.toHaveProperty("credits");
@@ -1456,7 +1471,7 @@ describe("the dashboard's monster counts (owner, 23 Nov 2026)", () => {
     asKozuCamp();
     userSave.mapversion = 2;
     await arm();
-    const expected = replayed(TICK);
+    const expected = landedBattle();
 
     expect(await finaliseAbandonedAttack(BASESAVEID, "test")).toBe("finalised");
     expect(await finaliseAbandonedAttack(BASESAVEID, "test")).toBe("none");
@@ -1530,5 +1545,85 @@ describe("the dashboard's monster counts (owner, 23 Nov 2026)", () => {
     await settle();
 
     expect(usage[0]).toMatchObject({ mode: "player", arena: "mr1", defenderUserid: DEFENDER_OWNER, baseType: "main" });
+  }, REPLAY_TIMEOUT_MS);
+});
+
+const { lateYardAnswer } = await import("./lateYardSave.js");
+const { landedResultKey } = await import("./landedResult.js");
+const { attackNotBoundErr } = await import("../../errors/errors.js");
+
+describe("a phone put to sleep mid-fight (owner's fix A, patch 10.2)", () => {
+  const lateSave = (attackid = ATTACK_ID) => ({ baseid: defender.baseid, basesaveid: BASESAVEID, over: 1, attackid: String(attackid) });
+  /** The woken phone's late save, as `baseSave.ts` hands it over after the binding refused it. */
+  const answer = (reason: string, attackid = ATTACK_ID) =>
+    lateYardAnswer(attacker() as never, lateSave(attackid) as never, BASESAVEID, attackNotBoundErr(reason));
+  const pastWindow = (startedat: number) => setSystemTime(new Date((startedat + attackWindowSeconds() + 1) * 1000));
+  const landedState = () => structuredClone({ attacker: userSave, outpost, defender });
+
+  test("the sweep lands the whole battle and keeps what a late save is told; the late save lands nothing more", async () => {
+    try {
+      const startedat = now();
+      await arm({ startedat, tick: 100 });
+      pastWindow(startedat);
+      expect(await finaliseExpiredAttacks()).toBe(1);
+      const whole = landedBattle();
+      expect(defender.buildinghealthdata).toEqual(whole.buildinghealthdata);
+
+      const kept = JSON.parse(store.get(landedResultKey("yard", ATTACKER, BASESAVEID))!);
+      expect(kept.attackid).toBe(ATTACK_ID);
+      expect(kept.answer.lootcredited.r1).toBeGreaterThanOrEqual(0);
+      const landed = landedState();
+      const flushes = flush.mock.calls.length;
+
+      const body = await answer("no-session");
+      expect(body).toMatchObject({
+        error: 0,
+        alreadysaved: 1,
+        basesaveid: BASESAVEID,
+        lootcredited: kept.answer.lootcredited,
+        destroyed: defender.destroyed,
+      });
+      expect(landedState()).toEqual(landed);
+      expect(flush.mock.calls.length).toBe(flushes);
+    } finally {
+      setSystemTime();
+    }
+  }, REPLAY_TIMEOUT_MS);
+
+  test("a late save that beats the sweep lands the whole battle itself, then is told it is saved", async () => {
+    try {
+      const startedat = now();
+      await arm({ startedat, tick: 100 });
+      pastWindow(startedat);
+
+      const body = await answer("expired");
+      expect(body).toMatchObject({ alreadysaved: 1 });
+      expect(defender.attackid).toBe(0);
+      expect(defender.buildinghealthdata).toEqual(landedBattle().buildinghealthdata);
+      expect(store.has(attackCheckpointKey(BASESAVEID))).toBe(false);
+      expect(await finaliseExpiredAttacks()).toBe(0);
+    } finally {
+      setSystemTime();
+    }
+  }, REPLAY_TIMEOUT_MS);
+
+  test("a late save inside the window, naming another attack, or another player's, keeps its refusal", async () => {
+    await arm();
+    // The attack is still live: only the sweep or its own save lands it.
+    await expect(answer("stale-attack")).rejects.toMatchObject({ data: { reason: "stale-attack" } });
+    expect(defender.attackid).toBe(ATTACK_ID);
+
+    await finaliseAbandonedAttack(BASESAVEID, "load");
+    await expect(answer("no-session", ATTACK_ID + 1)).rejects.toMatchObject({ data: { reason: "no-session" } });
+    await expect(
+      lateYardAnswer({ ...attacker(), userid: ATTACKER + 1 } as never, lateSave() as never, BASESAVEID, attackNotBoundErr("wrong-attacker"))
+    ).rejects.toMatchObject({ data: { reason: "wrong-attacker" } });
+  }, REPLAY_TIMEOUT_MS);
+
+  test("a Repeat attack's landing keeps nothing for a late save: nobody saves it", async () => {
+    await arm({ fightOn: true, tick: MAX_CHECKPOINT_TICK });
+    const landed = await landCheckpointedAttack(BASESAVEID, "auto-attack", { left: false, recordPlan: false, repeat: true });
+    expect(landed.status).toBe("finalised");
+    expect(store.has(landedResultKey("yard", ATTACKER, BASESAVEID))).toBe(false);
   }, REPLAY_TIMEOUT_MS);
 });

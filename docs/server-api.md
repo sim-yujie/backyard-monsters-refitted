@@ -481,8 +481,10 @@ out.
 30 seconds), and releases it when it is done (issue #138). The server finishing an abandoned attack
 takes the same lock (below), and each ends the session before letting go, so of two that race —
 the web client's final save and the copy of it sent as the page closes, or a save and the server's
-finalisation — exactly one lands. The loser is refused with `attackNotBoundErr("finalising")` if it
-arrives while the lock is held, or by the binding check / `permissionErr` once the row is free.
+finalisation — exactly one lands. The loser is answered `replayTimeout` if it arrives while the
+lock is held (patch 10.2; was `attackNotBoundErr("finalising")`), and once the row is free it is
+answered with the landing (`alreadysaved`, see "A late final save" below) or refused by the
+binding check / `permissionErr` as before.
 
 **Replays run in a worker** (issue #23, C5, `services/base/combat/replayRunner.ts`): the save's loot
 replay and the finaliser's replay each run in a Bun worker of their own, so the event loop stays
@@ -553,8 +555,13 @@ Each checkpoint also keeps a copy of what the attack load recorded in the sessio
 and an attack is often finalised later than that.
 
 **Finalisation** (`services/base/finaliseAttack.ts`) finishes an attack from its checkpoint: the
-log is replayed with the shared engine to the checkpoint's tick (`combat/abandonedAttack.ts`) and
-the result written as an `over` save would write it — flung monsters taken out of the listed cells
+log is replayed with the shared engine (`combat/abandonedAttack.ts`) and fought on to the battle's
+natural end with only the log's own flings, bombs and abilities, never a new drop: the yard falls,
+every flung monster is dead or home, a Retreat in the log, or the countdown, capped at
+`MAX_CHECKPOINT_TICK` (`fightOn`, the Repeat attack's rule; owner's fix A for every attack, patch
+10.2: the checkpoint's tick is only when the attacker was last seen, and a phone put to sleep
+mid-fight was last seen as it slept, while the woken phone plays the same battle on). The result is
+written as an `over` save would write it — flung monsters taken out of the listed cells
 (each caught up to now first, monsters only, so production during the attack stays; first cell
 first, the same subtraction the attack save uses, `services/yard/attackRoster.ts`), bombs charged against the pool the attack began with (`combat/bombSpend.ts`), loot credited (by the final save's own rule, below), the
 attacker's champion health and siege stock, the defender's health, damage, `destroyed`, fired traps,
@@ -571,6 +578,24 @@ same final lock:
 
 The final save and the finalisation discard the checkpoint, so each attack is written once.
 
+**A late final save** (patch 10.2, `services/base/landedResult.ts`, `lateYardSave.ts`). A final
+save that comes after its attack has landed (a phone that slept through the fight and woke to play
+it on, or a copy of a save whose answer was lost) is answered `200` as saved, `alreadysaved: 1`,
+with what the landing answered, never refused "no longer yours to save". Every landing keeps its
+answer under `attack-landed-result:<kind>:<attackerid>:<yard>` (one key per attacker and yard, the
+next landing replacing it; `yard` for a row's `basesaveid`, `inferno-player` likewise, `descent`,
+`inferno-tribe`, `event` for a yard's `baseid`; Map Room 1 keeps its own, above): a day for a
+landing from a checkpoint or on a yard with no row, 15 minutes for a Map Room 2 save landed by hand
+(only its own copy needs it). On a row the answer is `lootcredited`, `destroyed` and a destroyed
+player outpost's `takeovergrant`, with the yard as any visitor sees it now; the Inferno player
+yard's is its `player` block; a Descent's `descent`, a Moloch tribe's `tribe`, an event yard's
+`eventyard` and `lootcredited`. The save must name the attack that landed (`attackid`; on a row
+always), and is checked only once its binding refused it (`no-session`, `expired`, a row's
+`wrong-attacker`/`stale-attack`, a rowless `landed`) or its row's `attackid` is already 0. One whose
+window has closed with its checkpoint not yet landed lands it first, exactly as the sweep would. A
+final save while another copy or the finaliser holds the attack's final lock is answered
+`replayTimeout` (was `finalising`).
+
 **Yards with no row** (owner, 2 Nov 2026: leaving a battle must never undo it). A Map Room 1
 tribe, a Descent yard (201-213) and a Moloch tribe of the Inferno map have no defender row: every
 player fights their own copy, and the attack's session is keyed by attacker and yard
@@ -584,10 +609,11 @@ the save landed the attack (its session gone when read back) is dropped again an
 `no-session`, so it cannot land the attack a second time. The finaliser
 (`services/base/finaliseRowlessAttack.ts`) lands such an attack through the kind's own landing
 (`scaledMR1Tribes.ts`, `descentLanding.ts`, `infernoTribeLanding.ts`), the same code the final
-save runs: the battle replayed to the checkpoint's tick (a Map Room 1 tribe's fought on instead to
-its natural end with only the log's flings, owner's fix A, patch 10.2), the monsters flung by
-then spent, that moment's damage and loot, the Descent's or the tribe's progress, a yard won only if that battle
-won it. It runs at the top of the attacker's `/base/load` (`build` and every attack mode),
+save runs: the battle fought on from the checkpoint's log to its natural end with only the log's
+flings (owner's fix A, patch 10.2, as on a row above; it used to stop at the checkpoint's tick),
+the monsters flung spent, the damage and loot, the Descent's or the tribe's progress, a yard won
+only if that battle won it. An Inferno player attack is closed the same way
+(`infernoPlayerFinalise.ts`). It runs at the top of the attacker's `/base/load` (`build` and every attack mode),
 `/bm/inferno/load` and `/bm/inferno/attack/start`, window or not, and from the 60-second sweep once
 the window has closed; under the kind's final lock (`attack-final:mr1:<userid>:<baseid>`,
 `attack-final:descent:<userid>`, `attack-final:inferno-tribe:<userid>`). A replay that fails 3
@@ -599,7 +625,8 @@ These yards have no row whose `attackid` could clear in the landing's own databa
 ending the session and dropping the checkpoint are Redis steps after that write. So every landing
 (final save or finaliser) first sets `attack-landed:<kind>:<userid>:<baseid>:<attackid>:<startedat>`
 with NX (kept 8 days; `landRowlessOnce`). A mark already set means the attack has landed: its
-leftover session and checkpoint are cleared, a resent final save is refused `landed`, and the
+leftover session and checkpoint are cleared, a resent final save is answered with the landing
+(`alreadysaved`, above) or refused `landed` when none is kept, and the
 finaliser logs `attack-finalise-already-landed` and lands nothing. The mark is removed again if the
 database write itself fails, so the attack can still land; a crash between the mark and the
 write's commit lands nothing (never twice).
@@ -893,7 +920,8 @@ can be attacked, once the cave is at level 5.
 - **Landing** is the ordinary `/base/save` naming the Descent yard (`baseid` 201-213, no
   `basesaveid`). It must be bound to that session as an attack save is (`attackNotBoundErr`:
   `no-session` also for a session on another yard, `wrong-attacker`, `expired`, `stale-attack`,
-  `finalising` for a second copy while the first lands). A save without `over` writes nothing.
+  and `replayTimeout` for a second copy while the first lands; a late copy of a landed attack is
+  answered with its landing, see "A late final save"). A save without `over` writes nothing.
   The save with `over` lands once, under the lock `attack-final:descent:<userid>`, and ends the
   session. The server replays the fling log, cut to what a Descent attack can do (no catapult
   bombs, no siege, each fling within `flingercapacity`), over the yard as an Inferno yard with

@@ -8,7 +8,8 @@ import { InfernoMaproom } from "../../database/models/infernomaproom.model.js";
 import { Save } from "../../database/models/save.model.js";
 import type { User } from "../../database/models/user.model.js";
 import { BaseType } from "../../enums/Base.js";
-import { attackNotBoundErr, noInfernoYardErr } from "../../errors/errors.js";
+import { attackNotBoundErr, attackResultPendingErr, noInfernoYardErr } from "../../errors/errors.js";
+import type { ClientSafeError } from "../../middleware/clientSafeError.js";
 import { RESOURCE_KEYS, type FlingLog, type ResourceAmounts } from "../../game-rules/combat/index.js";
 import { BaseSaveSchema } from "../../schemas/BaseSaveSchema.js";
 import { postgres } from "../../server.js";
@@ -18,10 +19,11 @@ import type { TribeData } from "../../types/TribeData.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { logger } from "../../utils/logger.js";
 import { awardLootPoints } from "../base/combat/lootPoints.js";
-import { checkpointSession, parseFlingLog } from "../base/attackCheckpoint.js";
+import { MAX_CHECKPOINT_TICK, checkpointSession, parseFlingLog } from "../base/attackCheckpoint.js";
 import { flungOf, type AbandonedOutcome } from "../base/combat/abandonedAttack.js";
 import { replayAbandonedInWorker } from "../base/combat/replayRunner.js";
 import { endRowlessAttack, landRowlessOnce, type RowlessCheckpoint } from "../base/rowlessCheckpoint.js";
+import { isLateRefusal, lateRowlessAnswer, recordLandedResult, submittedAttackId } from "../base/landedResult.js";
 import { checkAttackBinding } from "../base/attackSession.js";
 import { battleReplayInput, battleTick } from "../base/combat/battle.js";
 import { recordBattleMismatches, replayBattleForSave } from "../base/combat/saveBattle.js";
@@ -83,7 +85,10 @@ type BaseSaveData = TypeOf<typeof BaseSaveSchema>;
  * the session is kept for a resent save). An attack left without a final
  * save lands from its last checkpoint, through this same landing
  * (`landInfernoTribeFromCheckpoint`, `finaliseRowlessAttack.ts`; owner,
- * 2 Nov 2026).
+ * 2 Nov 2026), its battle fought on to its natural end (owner's fix A, patch
+ * 10.2). A final save that comes after its attack has landed (a phone that
+ * slept through the fight, or a copy of a save that landed) is told it is
+ * saved, with that landing's `tribe` (`alreadySaved`, `landedResult.ts`).
  */
 
 /** What the landing answers about the tribe, for the report and the map. */
@@ -106,18 +111,34 @@ export const landInfernoTribeAttack = async (
   ctx: Context,
   user: User,
   saveData: BaseSaveData
-): Promise<{ save: Save; tribe: InfernoTribeLanded | null }> => {
+): Promise<{ save: Save; tribe: InfernoTribeLanded | null; alreadySaved?: true }> => {
   requireInfernoEnabled();
   const finalises = Boolean(saveData.over);
   const { userid } = user;
 
-  if (finalises && !(await acquireInfernoTribeFinalLock(userid))) throw attackNotBoundErr("finalising");
+  // Another copy of this save, or the finaliser, is landing it right now: the
+  // web client sends its save again in a few seconds (`replayTimeout`), and
+  // that copy is told it is saved.
+  if (finalises && !(await acquireInfernoTribeFinalLock(userid))) throw attackResultPendingErr();
 
+  let refused: ClientSafeError;
   try {
     return await land(ctx, user, saveData, finalises);
+  } catch (err) {
+    if (!finalises || !isLateRefusal(err)) throw err;
+    refused = err;
   } finally {
     if (finalises) await releaseInfernoTribeFinalLock(userid);
   }
+  // Outside the lock: landing it now takes the lock itself.
+  const baseid = String(saveData.baseid);
+  const tribe = await lateRowlessAnswer<InfernoTribeLanded>(
+    user,
+    { kind: "inferno-tribe", userid, baseid },
+    submittedAttackId(saveData.attackid),
+    refused
+  );
+  return { save: (await servedInfernoTribe(user, baseid)).yard, tribe, alreadySaved: true };
 };
 
 /** The tribe as the start served it, and the player's stored copy of it. */
@@ -232,6 +253,17 @@ const writeInfernoTribeLanding = async (
     })
   );
 
+  const answer: InfernoTribeLanded = {
+    won,
+    damage: Math.max(0, Math.min(100, Math.floor(battle?.damage ?? 0))),
+    loot,
+    lootcredited: landed.credited,
+    total: landed.total,
+    respawnat: infernoTribeRespawnAt(landed.state),
+  };
+  // What a late final save of this attack is answered with (`landInfernoTribeAttack`).
+  await recordLandedResult("inferno-tribe", user.userid, baseid, tribe.session.attackid, answer);
+
   // The dashboard's monster counts, after the commit and not waited on
   // (`monsterUsage.ts`): the replay's, or with none what the log spent.
   if (battle || flung) {
@@ -258,26 +290,24 @@ const writeInfernoTribeLanding = async (
     yard.buildinghealthdata = battle.buildinghealthdata;
     yard.monsters = { ...landed.state.monsters };
   }
-  return {
-    save: yard,
-    tribe: {
-      won,
-      damage: Math.max(0, Math.min(100, Math.floor(battle?.damage ?? 0))),
-      loot,
-      lootcredited: landed.credited,
-      total: landed.total,
-      respawnat: infernoTribeRespawnAt(landed.state),
-    },
-  };
+  return { save: yard, tribe: answer };
 };
 
 /**
  * Lands a Moloch tribe attack its attacker left without the final save, from
  * the attack's last checkpoint (`finaliseRowlessAttack.ts`; owner, 2 Nov
- * 2026): the battle replayed to the moment the attacker was last seen, then
- * landed exactly as the final save lands it: the monsters that fought by then
- * leave the Housing Bunkers, the tribe is won only if that battle brought its
- * Under Hall down, and its damage and loot of that moment land. With `replay`
+ * 2026), exactly as the final save lands it: the monsters that fought leave
+ * the Housing Bunkers, the tribe is won only if the battle brought its Under
+ * Hall down, and its damage and loot land.
+ *
+ * The battle is fought on to its natural end (owner's fix A, patch 10.2, as
+ * `landMR1TribeFromCheckpoint`): only what the checkpoint's log flung, never
+ * a new drop, until the tribe falls, every flung monster is dead or home, or
+ * the countdown runs out (`AbandonedInput.fightOn`). It used to stop at the
+ * moment the attacker was last seen, which for a phone put to sleep mid-fight
+ * is the moment it slept, while the woken phone plays the same battle on.
+ *
+ * With `replay`
  * false (a replay that keeps failing) there is no battle: every monster the
  * fightable log flung is spent all the same, and nothing is won.
  * The caller holds the tribe's final lock.
@@ -299,7 +329,8 @@ export const landInfernoTribeFromCheckpoint = async (
 
   let battle: AbandonedOutcome | null = null;
   if (replay && tribe.session.entryHoused) {
-    const input = tribeReplayInput(tribe, served.yard, checkpoint.flinglog, checkpoint.tick, true);
+    // The checkpoint's tick is no cap: the battle is the log's, fought to its end.
+    const input = tribeReplayInput(tribe, served.yard, checkpoint.flinglog, MAX_CHECKPOINT_TICK, true, true);
     if (input) battle = await replayAbandonedInWorker(input);
   }
 
@@ -342,14 +373,16 @@ const lockArmyYard = async (tx: EntityManager, user: User, main: Save): Promise<
 /**
  * The replay input for a Moloch tribe attack: the log cut to what the attack
  * can do (`descentFightableLog`), over the tribe as an Inferno yard with the
- * defence the start served, to `tick`. Shared by the save and the finaliser.
+ * defence the start served, to `tick`, or with `fightOn` on to the battle's
+ * natural end. Shared by the save and the finaliser.
  */
 const tribeReplayInput = (
   tribe: InfernoTribeSession,
   yard: Save,
   log: FlingLog,
   tick: number,
-  left: boolean | undefined
+  left: boolean | undefined,
+  fightOn = false
 ) =>
   battleReplayInput({
     flinglog: descentFightableLog(log, tribe.flingerCapacity, tribe.session.attackerAcademy),
@@ -366,6 +399,7 @@ const tribeReplayInput = (
     attacker: { champion: [], catapult: 0, siege: null },
     tick,
     left,
+    ...(fightOn && { fightOn }),
   });
 
 /**

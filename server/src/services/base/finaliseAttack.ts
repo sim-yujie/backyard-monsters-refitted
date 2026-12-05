@@ -10,6 +10,7 @@ import { logger } from "../../utils/logger.js";
 import { buildingDataHandler } from "../../controllers/base/save/handlers/buildingDataHandler.js";
 import { defenderLootHandler } from "../../controllers/base/save/handlers/defenderLootHandler.js";
 import { protectAfterAttack } from "../maproom/v2/damageProtection.js";
+import { takeoverOffer, type TakeoverOffer } from "../maproom/v2/takeoverOffer.js";
 import { noticeOutpostAttack } from "../maproom/v2/outpostNotices.js";
 import { afterYardDefended } from "./afterYardDefended.js";
 import { discardDefenceReplayLoad } from "../defences/defenceReplayLoad.js";
@@ -20,7 +21,14 @@ import { invalidateSightAfterLanding } from "../maproom/sight/sightService.js";
 import { syncAttackedYardLevels } from "../yard/derivedLevels.js";
 import { beginAttackLanding, commitAttackLanding, rollbackAttackLanding } from "./attackLanding.js";
 import { recordMonsterUsage, rowFacts } from "../stats/monsterUsage.js";
-import { ATTACK_CHECKPOINT_TTL, checkpointExpired, checkpointSession, type AttackCheckpoint } from "./attackCheckpoint.js";
+import {
+  ATTACK_CHECKPOINT_TTL,
+  MAX_CHECKPOINT_TICK,
+  checkpointExpired,
+  checkpointSession,
+  type AttackCheckpoint,
+} from "./attackCheckpoint.js";
+import { recordLandedResult } from "./landedResult.js";
 import {
   acquireFinalLock,
   discardCheckpoint,
@@ -69,7 +77,9 @@ import { isPlayerYard, noteOutpostDefended } from "../alliance/allianceProgress.
  * lost connection sends nothing, and an attack session that simply expired
  * used to hand the attacker everything back. So the server finishes it from
  * the last checkpoint (`attackCheckpoint.ts`): the replay in
- * `combat/abandonedAttack.ts` derives what the save would have carried, and
+ * `combat/abandonedAttack.ts` derives what the save would have carried, its
+ * battle fought on to its natural end with only what the checkpoint's log
+ * flung (owner's fix A, patch 10.2: see {@link finaliseLocked}), and
  * this writes it the way `baseSave.ts` writes an attack save that carries
  * `over` — flung monsters out of the attacker's cells, bombs charged
  * (`combat/bombSpend.ts`), loot credited, the defender's damage, loss, fired
@@ -98,7 +108,22 @@ import { isPlayerYard, noteOutpostDefended } from "../alliance/allianceProgress.
  * Exactly once: the final save and this take the same lock
  * (`acquireFinalLock`), and each ends the attack session or drops the
  * checkpoint before letting go, so whichever comes second finds nothing to do.
+ * A final save that comes second, from a phone that slept through the fight
+ * or as a copy of a save that landed, is told it is saved, with what the
+ * landing answered (`landedResult.ts`, `baseSave.ts`), not refused.
  */
+
+/** What a late final save of an attack the finaliser landed is answered with (`baseSave.ts`). */
+export interface YardLandedAnswer {
+  /** What the attacker's pool banked (`lootcredited`). */
+  readonly lootcredited: ResourceAmounts;
+  /** The yard's `destroyed` as the attack left it: a camp's takeover chance reads it. */
+  readonly destroyed?: number;
+  /** A destroyed player outpost's one takeover chance (issue #182). */
+  readonly takeovergrant?: TakeoverOffer;
+  /** A hand-played camp attack that kept no Repeat plan (patch 8.2); only a save's own answer has it. */
+  readonly repeatplan?: "camp-damaged";
+}
 
 export type FinaliseOutcome = "finalised" | "none" | "busy" | "stale";
 
@@ -361,9 +386,17 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
   const session = checkpointSession(checkpoint);
   const pool = (outpostOwnerSave ?? defender).resources;
 
-  // The same battle the attack save replays (`battle.ts`), to the moment the
-  // attacker was last seen. In a worker, off the event loop (issue #23, C5): a
-  // replay past its deadline throws and the checkpoint stays for the next pass.
+  // The same battle the attack save replays (`battle.ts`), fought on to its
+  // natural end: only what the checkpoint's log flung, never a new drop, until
+  // the yard falls, every flung monster is dead or home, or the countdown runs
+  // out (`AbandonedInput.fightOn`). A Repeat attack always fought on (bug #77),
+  // to its own checkpoint's cap; every other landing now does too (owner's fix
+  // A, patch 10.2), the checkpoint's tick no cap: it is only when the attacker
+  // was last seen, and a phone put to sleep mid-fight was last seen as it
+  // slept, while the woken phone plays the same battle on (`battleWallClock.ts`)
+  // and showed more than landed. In a worker, off the event loop (issue #23,
+  // C5): a replay past its deadline throws and the checkpoint stays for the
+  // next pass.
   const input = battleReplayInput({
     flinglog: checkpoint.flinglog,
     session,
@@ -375,11 +408,9 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
       height,
     },
     attacker: userSave,
-    tick: checkpoint.tick,
+    tick: checkpoint.fightOn ? checkpoint.tick : MAX_CHECKPOINT_TICK,
     left: options.left ?? true,
-    // A Repeat attack fights on to where a hand-played one would have ended
-    // (bug #77): the checkpoint says so, whichever landing gets to it.
-    ...(checkpoint.fightOn && { fightOn: true }),
+    fightOn: true,
   });
   if (!input) {
     await discardCheckpoint(basesaveid);
@@ -526,7 +557,8 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
   const isProtectable = defender.type === BaseType.MAIN || defender.type === BaseType.OUTPOST;
   // A destroyed player outpost gives the attacker their one chance at it even
   // when the server finishes the attack (issue #182, `takeoverGrant.ts`).
-  if (isProtectable && !isMR3Structure(defender.wmid)) await protectAfterAttack(defender, attacker.userid);
+  const grant =
+    isProtectable && !isMR3Structure(defender.wmid) ? await protectAfterAttack(defender, attacker.userid) : null;
   // Its owner is told of an attack on an outpost however it ended (outposts WP8, #187).
   if (!isMR3Structure(defender.wmid)) {
     await noticeOutpostAttack(postgres.em, {
@@ -556,6 +588,12 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
   // The loot on both sides and `attackid = 0` together.
   await commitAttackLanding();
   await invalidateSightAfterLanding(defender, flingerBefore);
+
+  // What a late final save of this attack is answered with (`baseSave.ts`):
+  // a phone that slept through the fight wakes and sends its save after this
+  // landed it. Before the session ends, so that save finds it. A Repeat
+  // attack has no save to answer.
+  if (!options.repeat) await recordYardLanded(attacker.userid, basesaveid, checkpoint.attackid, banked.credited, defender, grant, userSave);
 
   // The dashboard's monster counts, from this replay, after the commit and
   // not waited on: a write that fails is logged, the attack stays landed.
@@ -616,13 +654,14 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
   // Landed, a notice that fails costs the attack nothing.
   if (!isMR3Structure(defender.wmid)) {
     try {
-      // A Map Room 2 main yard's defence replay, ending where the attacker
-      // left, recorded before the notice so the notice can open it (#359).
+      // A Map Room 2 main yard's defence replay, the whole battle as it
+      // landed, to the tick it ended at (patch 10.2), recorded before the
+      // notice so the notice can open it (#359).
       const replayId = await recordDefenceReplay(postgres.em, {
         yard: defender,
         attacker,
         session,
-        input,
+        input: { ...input, tick: outcome.tick },
         report: landedReport,
         damageBefore,
         damageAfter: landedDamage,
@@ -650,7 +689,8 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
   // its tribe and level from now on (issue #221), only from a camp untouched
   // before the attack (patch 8.2); an auto-attack never is.
   if (options.recordPlan ?? true) {
-    await recordAttackPlan(attacker.userid, defender, input.log, input.tick, storedHealthData);
+    // To the tick the battle ended at, as a hand-played save's own tick.
+    await recordAttackPlan(attacker.userid, defender, input.log, outcome.tick, storedHealthData);
   }
 
   // A Map Room 2 Kozu Town Hall the battle brought down, and each biggest
@@ -693,10 +733,38 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
       overflow: banked.overflow,
       bombs: bombs.charges.map(({ id }) => id),
       fought: input.log,
-      // A Repeat attack's where it stopped (bug #77), which Watch plays to.
-      tick: input.fightOn ? outcome.tick : input.tick,
+      // Where the battle stopped (bug #77), which a Repeat's Watch plays to.
+      tick: outcome.tick,
     },
   };
+};
+
+/**
+ * Keeps what a late final save of a landed attack is answered with
+ * (`landedResult.ts`); a destroyed player outpost's takeover offer with it.
+ * Never throws: the attack has landed whatever happens here.
+ */
+const recordYardLanded = async (
+  attackerid: number,
+  basesaveid: number,
+  attackid: number,
+  lootcredited: ResourceAmounts,
+  defender: Save,
+  grant: Awaited<ReturnType<typeof protectAfterAttack>>,
+  userSave: Save
+): Promise<void> => {
+  let offer: TakeoverOffer | null = null;
+  try {
+    if (grant) offer = await takeoverOffer(grant, userSave, defender);
+  } catch (err) {
+    logger.error(`The takeover offer of the landed attack on ${basesaveid} failed: ${err}`);
+  }
+  const answer: YardLandedAnswer = {
+    lootcredited,
+    ...(defender.destroyed !== undefined && defender.destroyed !== null && { destroyed: Number(defender.destroyed) }),
+    ...(offer && { takeovergrant: offer }),
+  };
+  await recordLandedResult("yard", attackerid, basesaveid, attackid, answer);
 };
 
 /**
