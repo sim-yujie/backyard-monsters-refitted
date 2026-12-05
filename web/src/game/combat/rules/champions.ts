@@ -141,6 +141,50 @@ export const hasQuake = (id: string, level: number, power: number): boolean =>
 /** The fireball deals a quarter of his damage, as an `int` (`Korath.as:114`). */
 export const KORATH_FIREBALL_DIVISOR = 4;
 
+/*
+ * Breath of Fire's pace (owner, 5 Dec 2026, Review Desk korath-breath3d-r2:
+ * "Yes, build it now (for beta 11)"): a slower, heavier breath with time to
+ * animate, the same damage a second. Krampus's Ice Shards' pace is the model.
+ *
+ * - Pace: a breath every {@link KORATH_BREATH_DELAY_MULTIPLIER} times the
+ *   real gap between his blows (an 80-tick delay plus the tick that swings:
+ *   81, so 130 ticks, about 1.6 s), shortened and stretched with it by
+ *   whatever speeds or slows his swing (enrage, the Monster Speed Buff, a
+ *   chill): {@link korathBreathDelay}.
+ * - Timer: the breath's own. His punches at ground monsters and buildings
+ *   keep their swing timer (81 ticks), as before; neither waits for the other.
+ * - Hit: {@link KORATH_BREATH_HIT_TICKS} after he breathes, as the flame
+ *   reaches the flyer, on that flyer wherever it has gone (it cannot miss);
+ *   wasted if it is dead or gone by then; landed even if he has fallen or
+ *   left since. His flame catches with it, before its damage, as before.
+ * - Damage: what his quarter-damage fireballs dealt over the same time
+ *   ({@link korathBreathDamage}), so his damage a second at a flyer stays
+ *   what it was, fed or not, at every level and pace.
+ */
+
+/** A breath comes once in this many of his blow gaps (rounded to a whole tick). */
+export const KORATH_BREATH_DELAY_MULTIPLIER = 1.6;
+
+/**
+ * Ticks from the breath to the hit (275 ms at 80 ticks a second): the damage
+ * and the flame land then, and the drawing's number pops then
+ * (`attack/creepFx.ts` `BREATH_JET_LOOK`, `FLYER_SHOT_LOOKS`).
+ */
+export const KORATH_BREATH_HIT_TICKS = 22;
+
+/** Ticks from one breath to the next, from the real gap between his blows (`swingDelay + 1`). */
+export const korathBreathDelay = (blowGap: number): number =>
+  Math.round(KORATH_BREATH_DELAY_MULTIPLIER * blowGap);
+
+/**
+ * A breath's damage from his `damage`: his fireball's whole quarter for every
+ * blow gap in the breath gap, `trunc(trunc(damage / 4) * breathGap / blowGap)`.
+ * Unfed at levels 4 / 5 / 6, 1524 / 2006 / 2608 a breath every 130 ticks
+ * (950 / 1250 / 1625 every 81 before).
+ */
+export const korathBreathDamage = (damage: number, breathGap: number, blowGap: number): number =>
+  Math.trunc((Math.trunc(damage / KORATH_FIREBALL_DIVISOR) * breathGap) / blowGap);
+
 /**
  * How far Korath's Breath of Fire and Krampus's Ice Shards reach a FLYER, in
  * screen pixels, at levels 4, 5 and 6 (owner, 1 Dec 2026, "Near Fomor" on the

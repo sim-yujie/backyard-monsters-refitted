@@ -1,5 +1,6 @@
 import { Assets, type Container, Rectangle, Sprite, Texture } from "pixi.js";
 import type { Point } from "@/game/yard/YardGrid";
+import { KORATH_BREATH_HIT_TICKS } from "@/game/combat/rules/champions";
 import { artUrl } from "../../../artUrl";
 import atlasData from "./breathAtlas.json";
 import mouthData from "./korathMouth.json";
@@ -15,22 +16,32 @@ import mouthData from "./korathMouth.json";
  * them, so they do not go through the Lab effects' tint system. The jet is rooted at Korath's mouth, measured per
  * level, look, heading and attack frame (`korathMouth.json`, art-samples/breath-jet/anchors/mouth-anchors.md),
  * and follows the frame he is drawn on. Drawing only: the hit, its timing and its damage are the engine's.
+ *
+ * Its timings below are on the jet's own clock, as neon tuned it at the old pace (a breath every 81 ticks, the hit
+ * on the swing). Since the slower breath (owner, 5 Dec 2026: one every 130 ticks, landing
+ * `KORATH_BREATH_HIT_TICKS` = 275 ms after it), that clock runs {@link JET_PACE} times slower than the battle's,
+ * so the jet reaches the flyer exactly as the engine's hit lands and the whole jet plays out over ~0.9 s.
  */
 
 export type BreathLook = "modern" | "classic";
 
-/* ── Timing (ms after the swing) ───────────────────────────────────────── */
+/* ── Timing (ms on the jet's own clock: battle ms after the swing / JET_PACE) ── */
 
-/** The jet reaches the flyer: the flyer's number waits for this. */
+/** The jet reaches the flyer: the engine's hit lands then. */
 export const JET_LANDS_MS = 120;
 /** Everything holds at full strength until here, then thins and fades. */
 export const JET_HOLD_MS = 300;
 /** Gone (neon, in-game footage: a fade over 100 ms, not 150, so the jet does not outlast the breath pose). */
 export const JET_DIES_MS = 400;
 const MS_PER_TICK = 1000 / 80;
-/** The same in battle ticks, for `FLYER_SHOT_LOOKS`-style looks. */
-export const JET_LANDS_TICKS = Math.round(JET_LANDS_MS / MS_PER_TICK);
-export const JET_LASTS_TICKS = Math.round(JET_DIES_MS / MS_PER_TICK);
+/**
+ * How many times slower the jet's clock runs than the battle's (275 / 120, about 2.3): its front reaches the
+ * flyer `KORATH_BREATH_HIT_TICKS` after the swing, as the engine's hit lands.
+ */
+export const JET_PACE = (KORATH_BREATH_HIT_TICKS * MS_PER_TICK) / JET_LANDS_MS;
+/** The same in battle ticks, for `FLYER_SHOT_LOOKS`-style looks: lands with the engine's hit (22), gone by 73. */
+export const JET_LANDS_TICKS = KORATH_BREATH_HIT_TICKS;
+export const JET_LASTS_TICKS = Math.round((JET_DIES_MS * JET_PACE) / MS_PER_TICK);
 
 /* ── The wedge's numbers (neon's rounds b2, b3 and c1, art-samples/breath-jet/neon) ── */
 
@@ -158,7 +169,7 @@ export interface JetMoment {
   readonly level: number;
   readonly mouth: Point;
   readonly target: Point;
-  /** ms since the swing. */
+  /** ms on the jet's own clock: battle ms since the swing / {@link JET_PACE}. */
   readonly ageMs: number;
   /** Behind his body (the mouth is hidden on this heading). */
   readonly hidden?: boolean;
@@ -375,7 +386,7 @@ export class BreathJetFx {
     this.used = 0;
     let keep = 0;
     for (const jet of this.jets) {
-      const ageMs = (shown - jet.tick) * MS_PER_TICK;
+      const ageMs = ((shown - jet.tick) * MS_PER_TICK) / JET_PACE;
       if (ageMs > JET_DIES_MS) continue;
       this.jets[keep++] = jet;
       if (ageMs < 0) continue;

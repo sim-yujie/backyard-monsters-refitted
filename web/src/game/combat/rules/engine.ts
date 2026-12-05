@@ -14,7 +14,7 @@ import {
   FOMOR_IDLE_FRAMES,
   GORGO_ID,
   FOMOR_LOOK_FRAMES,
-  KORATH_FIREBALL_DIVISOR,
+  KORATH_BREATH_HIT_TICKS,
   KORATH_ID,
   KRALLEN_ID,
   KRAMPUS_AURA_INTERVAL,
@@ -27,6 +27,8 @@ import {
   KRAMPUS_SHARD_SLOW,
   KRAMPUS_ID,
   krampusShardDamage,
+  korathBreathDamage,
+  korathBreathDelay,
   krampusAuraRadius,
   krampusFreezeChance,
   krampusFreezeTicks,
@@ -1723,10 +1725,11 @@ interface Creep {
   behaviour: Behaviour;
   attackCooldown: number;
   /**
-   * Krampus's Ice Shards' own timer (owner, 2 Dec 2026): ticks till the next
-   * shard, counting down every tick he is on the field; 0 for everyone else.
+   * The flyer shots' own timer: Krampus's Ice Shards (owner, 2 Dec 2026) and
+   * Korath's Breath of Fire (owner, 5 Dec 2026). Ticks till the next shot,
+   * counting down every tick he is on the field; 0 for everyone else.
    */
-  shardCooldown: number;
+  shotCooldown: number;
   atTarget: boolean;
   attacking: boolean;
   targetBuilding: number;
@@ -2521,11 +2524,13 @@ interface RaiseOrb {
 }
 
 /**
- * One of Krampus's Ice Shards on its way (owner, 2 Dec 2026, `champions.ts`
- * {@link KRAMPUS_SHARD_HIT_TICKS}): what it deals is fixed on the shot.
+ * A champion's shot at a flyer on its way: one of Krampus's Ice Shards
+ * (owner, 2 Dec 2026, `champions.ts` {@link KRAMPUS_SHARD_HIT_TICKS}) or
+ * Korath's Breath of Fire (owner, 5 Dec 2026, {@link KORATH_BREATH_HIT_TICKS}).
+ * What it deals is fixed on the shot.
  */
-interface IceShardHit {
-  /** Krampus, alive or not when it lands. */
+interface FlyerShotHit {
+  /** Krampus or Korath, alive or not when it lands. */
   readonly shooter: Creep;
   /** The flyer it was fired at: it lands on that one, wherever it is. */
   readonly foe: Creep;
@@ -2533,7 +2538,7 @@ interface IceShardHit {
   readonly by: Creep | null;
   readonly landTick: number;
   readonly damage: number;
-  /** The frostbite it leaves, a second. */
+  /** The frostbite an Ice Shard leaves, a second; 0 for a breath. */
   readonly frostbite: number;
 }
 
@@ -2751,8 +2756,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   const pendingZombies: Array<{ readonly corpse: Corpse; readonly raiser: Creep }> = [];
   /** Rezghul's raises in the air, in the order thrown (`GLOBAL.fastTickables`). */
   const raiseOrbs: RaiseOrb[] = [];
-  /** Krampus's Ice Shards on their way, in the order fired. */
-  const iceShards: IceShardHit[] = [];
+  /** Krampus's Ice Shards and Korath's breaths on their way, in the order fired. */
+  const flyerShots: FlyerShotHit[] = [];
   /** Spurtz Cannon shells in the air, in the order fired (issue #313, `FIREBALLS`). */
   const spurtzShells: SpurtzShell[] = [];
   /** The other towers' shells in the air, in the order fired (fidelity note 1). */
@@ -3875,7 +3880,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       targetable: true,
       behaviour: mode,
       attackCooldown: 0,
-      shardCooldown: 0,
+      shotCooldown: 0,
       atTarget: false,
       attacking: false,
       targetBuilding: -1,
@@ -4011,7 +4016,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       targetable: true,
       behaviour: "attack",
       attackCooldown: 0,
-      shardCooldown: 0,
+      shotCooldown: 0,
       atTarget: false,
       attacking: false,
       targetBuilding: -1,
@@ -4114,7 +4119,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       targetable: true,
       behaviour: "defend",
       attackCooldown: 0,
-      shardCooldown: 0,
+      shotCooldown: 0,
       atTarget: false,
       attacking: false,
       targetBuilding: -1,
@@ -5675,19 +5680,12 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       return dealt;
     }
     if (foe.flying && hasFireball(creep.monsterId, creep.level, creep.power)) {
-      // Krampus's Ice Shards land later ({@link landIceShards}), on their own
-      // timer: his fights fire them through {@link shardsAt}; a swing that
-      // gets here otherwise throws one only when that timer is ready too.
-      if (krampus) {
-        if (creep.shardCooldown <= 0) {
-          creep.shardCooldown += shardDelay(creep);
-          fireShard(creep, foe, by);
-        }
-        return 0;
-      }
-      // The flame catches as the fireball lands, before its damage (`FIREBALL.as:138-149`).
-      burn(foe, creep);
-      return damageCreep(foe, Math.trunc(creep.damage / KORATH_FIREBALL_DIVISOR), by, creep);
+      // Krampus's Ice Shards and Korath's breaths land later
+      // ({@link landFlyerShots}), on their own timer: his fights fire them
+      // through {@link shootsAt}; a swing that gets here otherwise fires one
+      // only when that timer is ready too.
+      if (creep.shotCooldown <= 0) fireAtFlyer(creep, foe, by);
+      return 0;
     }
     creep.hits += 1;
     const dealt = damageCreep(foe, creep.damage, by, creep);
@@ -5696,66 +5694,94 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     return dealt;
   };
 
-  /** Whether `creep` is Krampus with his Ice Shards and `foe` a flyer he shoots at. */
-  const throwsShards = (creep: Creep, foe: Creep): boolean =>
-    creep.champion &&
-    creep.monsterId === KRAMPUS_ID &&
-    foe.flying &&
-    hasFireball(creep.monsterId, creep.level, creep.power);
+  /**
+   * Whether `creep` is a champion with a shot at flyers (Krampus's Ice
+   * Shards, Korath's Breath of Fire) and `foe` a flyer he shoots at.
+   */
+  const shootsFlyer = (creep: Creep, foe: Creep): boolean =>
+    creep.champion && foe.flying && hasFireball(creep.monsterId, creep.level, creep.power);
 
   /**
-   * Krampus's tick at a flyer in his reach (owner, 2 Dec 2026): the shard
-   * fires on its own timer ({@link shardDelay}), and his swing's timer winds
-   * on towards his next blow at the ground, as at any target. True when a
-   * shard flew.
+   * Krampus's or Korath's tick at a flyer in his reach (owners, 2 and 5 Dec
+   * 2026): the shot fires on its own timer ({@link shardDelay},
+   * {@link korathBreathDelay}), and his swing's timer winds on towards his next
+   * blow at the ground, as at any target. True when a shot flew.
    */
-  const shardsAt = (creep: Creep, foe: Creep, by: Creep | null): boolean => {
+  const shootsAt = (creep: Creep, foe: Creep, by: Creep | null): boolean => {
     if (creep.attackCooldown > 0) creep.attackCooldown -= 1;
-    if (creep.shardCooldown > 0) return false;
-    creep.shardCooldown += shardDelay(creep);
-    fireShard(creep, foe, by);
+    if (creep.shotCooldown > 0) return false;
+    fireAtFlyer(creep, foe, by);
     return true;
   };
 
-  /** An Ice Shard fired at `foe`: it lands {@link KRAMPUS_SHARD_HIT_TICKS} from now. */
-  const fireShard = (creep: Creep, foe: Creep, by: Creep | null): void => {
-    iceShards.push({
+  /**
+   * A shot at `foe` with the timer ready: it sets the timer to the next and
+   * puts the hit on its way. Krampus's Ice Shard lands
+   * {@link KRAMPUS_SHARD_HIT_TICKS} from now; Korath's breath
+   * {@link KORATH_BREATH_HIT_TICKS} from now, dealing his fireballs' damage
+   * over its gap ({@link korathBreathDamage}).
+   */
+  const fireAtFlyer = (creep: Creep, foe: Creep, by: Creep | null): void => {
+    if (creep.monsterId === KRAMPUS_ID) {
+      creep.shotCooldown += shardDelay(creep);
+      flyerShots.push({
+        shooter: creep,
+        foe,
+        by,
+        landTick: tick + KRAMPUS_SHARD_HIT_TICKS,
+        damage: krampusShardDamage(creep.damage),
+        frostbite: creep.damage * KRAMPUS_FROSTBITE_SHARE,
+      });
+      return;
+    }
+    // 1.6 times the real gap between his blows, with every speed-up and
+    // slow-down his swing has: 81 plain, so 130; 54 with the Monster Speed Buff, so 86.
+    const blowGap = swingDelay(creep) + 1;
+    const gap = korathBreathDelay(blowGap);
+    creep.shotCooldown += gap;
+    flyerShots.push({
       shooter: creep,
       foe,
       by,
-      landTick: tick + KRAMPUS_SHARD_HIT_TICKS,
-      damage: krampusShardDamage(creep.damage),
-      frostbite: creep.damage * KRAMPUS_FROSTBITE_SHARE,
+      landTick: tick + KORATH_BREATH_HIT_TICKS,
+      damage: korathBreathDamage(creep.damage, gap, blowGap),
+      frostbite: 0,
     });
   };
 
   /**
-   * The Ice Shards that land this tick, in the order fired, after every
+   * The flyer shots that land this tick, in the order fired, after every
    * creep has acted. Each lands on the flyer it was fired at wherever it has
-   * gone: it chills it and leaves frostbite, then deals its damage, as the
-   * shard did on the swing before. A flyer dead or gone by then wastes it.
-   * One fired by a Krampus who has fallen or left since still lands; it
-   * turns no one on him then.
+   * gone. An Ice Shard chills it and leaves frostbite, then deals its damage;
+   * a breath lights Korath's flame on it (once he has Burn), then deals its
+   * damage, as each did on the swing before. A flyer dead or gone by then
+   * wastes it. One fired by a champion who has fallen or left since still
+   * lands; it turns no one on him then.
    */
-  const landIceShards = (): void => {
-    if (iceShards.length === 0) return;
+  const landFlyerShots = (): void => {
+    if (flyerShots.length === 0) return;
     let write = 0;
-    for (let read = 0; read < iceShards.length; read += 1) {
-      const shard = iceShards[read] as IceShardHit;
-      if (shard.landTick > tick) {
-        iceShards[write] = shard;
+    for (let read = 0; read < flyerShots.length; read += 1) {
+      const shot = flyerShots[read] as FlyerShotHit;
+      if (shot.landTick > tick) {
+        flyerShots[write] = shot;
         write += 1;
         continue;
       }
-      const foe = shard.foe;
+      const foe = shot.foe;
       if (foe.hp <= 0 || foe.gone || byCreepId.get(foe.id) !== foe) continue;
-      const shooter = shard.shooter;
+      const shooter = shot.shooter;
       const standing = shooter.hp > 0 && !shooter.gone;
-      chillCreep(foe, KRAMPUS_SHARD_SLOW, KRAMPUS_SHARD_SECONDS * TICKS_PER_SECOND);
-      frostbite(shooter, shard.frostbite, foe, null);
-      damageCreep(foe, shard.damage, standing ? shard.by : null, shooter);
+      if (shooter.monsterId === KRAMPUS_ID) {
+        chillCreep(foe, KRAMPUS_SHARD_SLOW, KRAMPUS_SHARD_SECONDS * TICKS_PER_SECOND);
+        frostbite(shooter, shot.frostbite, foe, null);
+      } else {
+        // The flame catches as the breath lands, before its damage (`FIREBALL.as:138-149`).
+        burn(foe, shooter);
+      }
+      damageCreep(foe, shot.damage, standing ? shot.by : null, shooter);
     }
-    iceShards.length = write;
+    flyerShots.length = write;
   };
 
   /**
@@ -6869,9 +6895,9 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       creep.attacking = true;
       // A defender at Flash's Krallen turns her on it (`CreepBase.as:1106-1110`).
       if (creep.friendly && !creep.explode && fightsAsFlashKrallen(foe)) foe.provokedBy = creep.id;
-      if (throwsShards(creep, foe)) {
-        // Krampus's Ice Shards, on their own timer; the hit lands later.
-        if (shardsAt(creep, foe, creep)) {
+      if (shootsFlyer(creep, foe)) {
+        // Krampus's Ice Shards and Korath's breaths, on their own timer; the hit lands later.
+        if (shootsAt(creep, foe, creep)) {
           if (defended) recordHit(creep, foe.ix, foe.iy, 0);
           if (creep.friendly) pullKrallen(creep);
         }
@@ -8234,8 +8260,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       creep.gone = true;
       return;
     }
-    // Krampus's Ice Shards' own timer runs every tick he is on the field.
-    if (creep.shardCooldown > 0) creep.shardCooldown -= 1;
+    // The flyer shots' own timer (Krampus's, Korath's) runs every tick he is on the field.
+    if (creep.shotCooldown > 0) creep.shotCooldown -= 1;
     // The flame and the auras tick before their creep acts, and a champion's
     // frame counts up in `tickState` before its behaviour reads it (issue #222).
     if (creep.burnDps > 0 && tickBurn(creep)) return;
@@ -9652,9 +9678,9 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     if (creep.atTarget) {
       creep.attacking = true;
       holdChampion(creep, foe);
-      if (throwsShards(creep, foe)) {
-        // Krampus's Ice Shards, on their own timer; the hit lands later.
-        if (shardsAt(creep, foe, creep)) {
+      if (shootsFlyer(creep, foe)) {
+        // Krampus's Ice Shards and Korath's breaths, on their own timer; the hit lands later.
+        if (shootsAt(creep, foe, creep)) {
           recordHit(creep, foe.ix, foe.iy, 0);
           pullKrallen(creep);
         }
@@ -9749,7 +9775,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     }
     tickLeaving();
     landRaiseOrbs();
-    landIceShards();
+    landFlyerShots();
     tickTowerShells();
     if (wildChampionsLeave.length > 0) tickWildChampions();
 

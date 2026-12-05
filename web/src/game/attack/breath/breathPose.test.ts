@@ -59,14 +59,15 @@ describe("breathFrame", () => {
   it("stands at rest, holds the head-forward frame for the jet's life, eases back (Modern) and rests again", () => {
     const at = (look: (typeof LOOKS)[number], ticks: number[]) => ticks.map((t) => breathFrame(look, t));
     const end = BREATH_BEAT_TICKS;
-    expect(at("modern", [Number.NEGATIVE_INFINITY, 0, end - 1, end, end + BREATH_RECOVER_TICKS, end + 2 * BREATH_RECOVER_TICKS, 80])).toEqual([
+    expect(at("modern", [Number.NEGATIVE_INFINITY, 0, end - 1, end, end + BREATH_RECOVER_TICKS, end + 2 * BREATH_RECOVER_TICKS, 129])).toEqual([
       0, 6, 6, 7, 8, 0, 0,
     ]);
-    expect(at("classic", [Number.NEGATIVE_INFINITY, 0, end - 1, end, 80])).toEqual([0, 9, 9, 0, 0]);
+    expect(at("classic", [Number.NEGATIVE_INFINITY, 0, end - 1, end, 129])).toEqual([0, 9, 9, 0, 0]);
   });
 
-  it("holds the beat as long as the jet is drawn (36 ticks: lands at 10, gone by 450 ms)", () => {
-    expect(BREATH_BEAT_TICKS).toBe(36);
+  it("holds the beat as long as the jet is drawn (77 ticks: lands at 22, gone by 73), back at rest before the next breath", () => {
+    expect(BREATH_BEAT_TICKS).toBe(77);
+    expect(BREATH_BEAT_TICKS + BREATH_POSES.modern.recover.length * BREATH_RECOVER_TICKS).toBeLessThan(130);
   });
 });
 
