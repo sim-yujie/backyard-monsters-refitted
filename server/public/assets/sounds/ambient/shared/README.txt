@@ -1,33 +1,46 @@
-Living-yard ambient sounds, shared by every look (Plain, A, B, D).
+Living-yard ambient sounds, NATURAL set, shared by every look (Plain, A, B, D).
+The ASMR set (close-up, binaural) sits beside it in ../shared-asmr with the same
+file names, so the game can switch sets by folder.
 
 Made from REAL field recordings, all CC0 1.0 (public domain dedication,
 https://creativecommons.org/publicdomain/zero/1.0/): free for any use,
 commercial included, no attribution required (credited below anyway).
 All from Freesound (freesound.org). Rebuild: tools/ambient-sounds/ (fetch.py,
-build.py; sources.json holds the same list).
+build.py / build_asmr.py; sources.json holds the same list).
 
-Beds (seamless loops, stereo 32 kHz, ogg 64 kbps + mp3 80 kbps; the last 6 s
-of each mix cross-fade into the first; level = loudness the mix sits at):
-  rain          96 s  -24 LUFS  steady rain (city street at night, traffic
-                                filtered out) + heavy rain in a garden
-  drizzle       88 s  -29 LUFS  light rural rain, soft garden drips, light rain
-  windy        120 s  -27 LUFS  gusts in close trees + strong wind in pines
-  snowstorm    110 s  -24 LUFS  real snowstorm + howling winter wind
-  snow          84 s  -38 LUFS  quiet snowy night (hush, snow crackle)
-  breeze        80 s  -36 LUFS  soft breeze in trees (Cloudy; faint air on
-                                fine days)
-  night-summer 120 s  -29 LUFS  chorus of crickets and katydids from five
-                                recordings, each layer resting on its own
-  night-mild   120 s  -35 LUFS  spring/autumn night: night air, two thin
-                                cricket layers with long rests
-  night-winter  88 s  -42 LUFS  near-silent winter night air
+Made for hours of calm background listening (owner, 5 Dec 2026): every bed has a
+slow leveller, so its short-term loudness (EBU 3 s) stays in a narrow range.
 
-One-shot sprites (mono 32 kHz, ogg 48 kbps + mp3 64 kbps; several calls per
-file, 0.6 s silence between; sprites.json = each call's [start, length] s):
-  birds (15): blackbird, wren, robin, house sparrow, one small songbird
-  owl (7): tawny owls + one other owl
-  frog (9): croaks and short runs
-  insects (6): grasshopper bursts, cicada phrases (summer days)
+Beds (seamless loops, stereo 32 kHz, ogg 64 kbps + mp3 80 kbps; the last 6 s of
+each mix cross-fade into the first). Loudness = integrated LUFS; swing = short-
+term loudness range (95th - 10th percentile, like EBU LRA) / full max - min:
+  rain            96 s  -24.0 LUFS  swing 0.6/1.1 LU
+                steady rain (city street at night, traffic filtered out) + heavy rain in a garden
+  drizzle         88 s  -28.9 LUFS  swing 0.7/1.0 LU
+                light rural rain, soft garden drips, light rain
+  windy          120 s  -26.9 LUFS  swing 2.3/3.4 LU
+                gusts in close trees + strong wind in pines
+  snowstorm      110 s  -24.1 LUFS  swing 1.3/2.2 LU
+                real snowstorm + howling winter wind
+  snow            84 s  -38.6 LUFS  swing 0.8/2.8 LU
+                quiet snowy night (hush, snow crackle)
+  breeze          80 s  -35.6 LUFS  swing 2.2/3.3 LU
+                soft breeze in trees (Cloudy; faint air on fine days)
+  night-summer   120 s  -29.1 LUFS  swing 1.6/3.0 LU
+                crickets and katydids from five recordings, each layer resting on its own
+  night-mild     120 s  -35.2 LUFS  swing 1.3/1.6 LU
+                spring/autumn night: night air, two thin cricket layers with long rests
+  night-winter    88 s  -42.1 LUFS  swing 1.6/3.5 LU
+                near-silent winter night air
+
+One-shot sprites (32 kHz, ogg 48 kbps + mp3 64 kbps per channel; several calls
+per file, 0.6 s silence between; sprites.json = {sprite: {stereo, calls:
+[[start, length] s]}}). Every call fades in and its peaks are held near its
+level, so nothing arrives sharply:
+  birds (15 calls, mono)
+  owl (6 calls, mono)
+  frog (9 calls, mono)
+  insects (6 calls, mono)
 
 Sources (Freesound id, title, author, page) - every one CC0 1.0:
   852917  "gentle steady spring rain city" by Garuda1982
@@ -45,7 +58,7 @@ Sources (Freesound id, title, author, page) - every one CC0 1.0:
   390740  "Wind 2.mp3" by FunWithSound
           https://freesound.org/people/FunWithSound/sounds/390740/  [windy + breeze beds]
   754256  "Winter Snowstorm Ambience" by HECKFRICKER
-          https://freesound.org/people/HECKFRICKER/sounds/754256/  [snowstorm bed]
+          https://freesound.org/people/HECKFRICKER/sounds/754256/  [snowstorm beds (natural; soft bed under the ASMR storm)]
   117513  "winter wind 01c.aiff" by klangfabrik
           https://freesound.org/people/klangfabrik/sounds/117513/  [snowstorm bed]
   719961  "Snowfall Ambience, City" by Kinoton
@@ -105,5 +118,5 @@ Sources (Freesound id, title, author, page) - every one CC0 1.0:
   198277  "Grasshoppers" by miklovan
           https://freesound.org/people/miklovan/sounds/198277/  [insects one-shots]
 
-Edits: trimmed, high/low-pass filtered, level-matched, mixed, light spectral
-noise reduction on some one-shots, peak-limited to -1 dBFS.
+Edits: trimmed, high/low-pass filtered, level-matched, mixed, slow levelling,
+light spectral noise reduction on some one-shots, peak-limited to -1 dBFS.

@@ -59,6 +59,29 @@ def features(x, hop=0.05):
     return B - slow, hop
 
 
+def k_weight(x, meter):
+    y = x.copy()
+    for f in meter._filters.values():
+        y = np.stack([f.apply_filter(y[:, c]) for c in range(y.shape[1])], axis=1)
+    return y
+
+
+def short_term(x, meter, win=3.0, hop=0.5, wrap=True):
+    """Short-term loudness (EBU: ungated K-weighted, 3 s window) every `hop` s; a loop is measured played
+    twice so the seam is included."""
+    xx = np.concatenate([x, x[: int(win * SR)]]) if wrap else x
+    p = (k_weight(xx, meter) ** 2).sum(axis=1)
+    c = np.concatenate([[0], np.cumsum(p)])
+    n, h = int(win * SR), int(hop * SR)
+    starts = np.arange(0, len(xx) - n, h)
+    return -0.691 + 10 * np.log10((c[starts + n] - c[starts]) / n + 1e-12)
+
+
+def swing(st):
+    """Loudness range like EBU LRA (95th - 10th percentile of short-term) and the full max - min."""
+    return round(float(np.percentile(st, 95) - np.percentile(st, 10)), 1), round(float(st.max() - st.min()), 1)
+
+
 def repeat_curve(x, min_shift=3.0):
     F, hop = features(x)
     n = F.shape[1]
@@ -89,6 +112,8 @@ def main():
                 pre = 20 * np.log10(np.sqrt(np.mean(x[-one:] ** 2)))
                 post = 20 * np.log10(np.sqrt(np.mean(x[:one] ** 2)))
                 res["seam_level_step_db"] = round(post - pre, 2)
+                st = short_term(x, meter)
+                res["st_lra_lu"], res["st_maxmin_lu"] = swing(st)
                 lags, c = repeat_curve(x)
                 res["repeat_max"] = round(float(c.max()), 3)
                 res["repeat_at_s"] = round(float(lags[c.argmax()]), 1)
@@ -105,7 +130,8 @@ def main():
                 a2.plot(np.arange(len(rms)) / 8, 20 * np.log10(rms), color="white", lw=0.6)
                 a2.set_ylim(-80, 0)
                 a.set_title(f"{name}: loop {len(x) / SR:.0f}s played twice (dashed = loop point)   "
-                            f"{res['ogg']['lufs']} LUFS, peak {res['ogg']['peak']} dBFS, seam {res['ogg']['seam']}x",
+                            f"{res['ogg']['lufs']} LUFS, swing {res['st_lra_lu']} LU (max-min {res['st_maxmin_lu']}), "
+                            f"peak {res['ogg']['peak']} dBFS, seam {res['ogg']['seam']}x",
                             loc="left", fontsize=10)
                 ax[1].plot(lags, c, lw=0.7)
                 ax[1].set_ylim(-0.2, 1)
@@ -118,13 +144,16 @@ def main():
     plt.savefig(sheet, dpi=60)
     for name, table in sprites.items():
         x = decode(os.path.join(out, f"{name}.ogg"))
-        levels = []
-        for start, length in table:
+        levels, crests = [], []
+        for start, length in table["calls"]:
             c = x[int(start * SR):int((start + length) * SR)]
             loud = np.sort(np.abs(c.mean(axis=1)))[len(c) // 2:]
-            levels.append(round(20 * np.log10(np.sqrt(np.mean(loud ** 2)) + 1e-12), 1))
-        print(json.dumps({"sprite": name, "calls": len(table), "seconds": round(len(x) / SR, 1),
-                          "loud_half_rms_db": levels, "peak": round(20 * np.log10(np.abs(x).max()), 1)}))
+            lvl = 20 * np.log10(np.sqrt(np.mean(loud ** 2)) + 1e-12)
+            levels.append(round(lvl, 1))
+            crests.append(round(20 * np.log10(np.abs(c).max() + 1e-12) - lvl, 1))  # peak over level: sharpness
+        print(json.dumps({"sprite": name, "stereo": table["stereo"], "calls": len(table["calls"]),
+                          "seconds": round(len(x) / SR, 1), "loud_half_rms_db": levels, "crest_db": crests,
+                          "peak": round(20 * np.log10(np.abs(x).max()), 1)}))
 
 
 if __name__ == "__main__":

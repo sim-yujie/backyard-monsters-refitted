@@ -5,7 +5,8 @@
   "page": "https://freesound.org/people/Garuda1982/sounds/852917/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "rain bed",
-  "preview": "https://cdn.freesound.org/previews/852/852917_2061858-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/852/852917_2061858-hq.ogg",
+  "set": "natural"
  },
  "122957": {
   "title": "Garden Rain.mp3",
@@ -13,7 +14,8 @@
   "page": "https://freesound.org/people/percydood/sounds/122957/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "rain bed",
-  "preview": "https://cdn.freesound.org/previews/122/122957_361139-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/122/122957_361139-hq.ogg",
+  "set": "natural"
  },
  "200273": {
   "title": "Rain light 2 (rural)",
@@ -21,7 +23,8 @@
   "page": "https://freesound.org/people/jmbphilmes/sounds/200273/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "drizzle bed",
-  "preview": "https://cdn.freesound.org/previews/200/200273_2322692-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/200/200273_2322692-hq.ogg",
+  "set": "natural"
  },
  "640655": {
   "title": "Soft rain.WAV",
@@ -29,7 +32,8 @@
   "page": "https://freesound.org/people/barkenov/sounds/640655/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "drizzle bed",
-  "preview": "https://cdn.freesound.org/previews/640/640655_2414299-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/640/640655_2414299-hq.ogg",
+  "set": "natural"
  },
  "607070": {
   "title": "Light rain",
@@ -37,7 +41,8 @@
   "page": "https://freesound.org/people/morsine/sounds/607070/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "drizzle bed",
-  "preview": "https://cdn.freesound.org/previews/607/607070_11586060-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/607/607070_11586060-hq.ogg",
+  "set": "natural"
  },
  "523389": {
   "title": "Forest, close up of trees rustling in the wind.wav",
@@ -45,7 +50,8 @@
   "page": "https://freesound.org/people/Anya_Media/sounds/523389/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "windy + breeze beds",
-  "preview": "https://cdn.freesound.org/previews/523/523389_2010973-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/523/523389_2010973-hq.ogg",
+  "set": "natural"
  },
  "390740": {
   "title": "Wind 2.mp3",
@@ -53,15 +59,17 @@
   "page": "https://freesound.org/people/FunWithSound/sounds/390740/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "windy + breeze beds",
-  "preview": "https://cdn.freesound.org/previews/390/390740_6456158-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/390/390740_6456158-hq.ogg",
+  "set": "natural"
  },
  "754256": {
   "title": "Winter Snowstorm Ambience",
   "author": "HECKFRICKER",
   "page": "https://freesound.org/people/HECKFRICKER/sounds/754256/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
-  "used_in": "snowstorm bed",
-  "preview": "https://cdn.freesound.org/previews/754/754256_12863902-hq.ogg"
+  "used_in": "snowstorm beds (natural; soft bed under the ASMR storm)",
+  "preview": "https://cdn.freesound.org/previews/754/754256_12863902-hq.ogg",
+  "set": "natural + asmr"
  },
  "117513": {
   "title": "winter wind 01c.aiff",
@@ -69,7 +77,8 @@
   "page": "https://freesound.org/people/klangfabrik/sounds/117513/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "snowstorm bed",
-  "preview": "https://cdn.freesound.org/previews/117/117513_181941-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/117/117513_181941-hq.ogg",
+  "set": "natural"
  },
  "719961": {
   "title": "Snowfall Ambience, City",
@@ -77,7 +86,8 @@
   "page": "https://freesound.org/people/Kinoton/sounds/719961/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "snow bed",
-  "preview": "https://cdn.freesound.org/previews/719/719961_2247456-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/719/719961_2247456-hq.ogg",
+  "set": "natural"
  },
  "845502": {
   "title": "Quiet Winter Night with Light Snow & Wind – Altenthann Ambience - 260215_001",
@@ -85,7 +95,8 @@
   "page": "https://freesound.org/people/TSP-Talk/sounds/845502/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "snow + winter-night beds",
-  "preview": "https://cdn.freesound.org/previews/845/845502_14079354-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/845/845502_14079354-hq.ogg",
+  "set": "natural"
  },
  "181801": {
   "title": "breeze.wav",
@@ -93,7 +104,8 @@
   "page": "https://freesound.org/people/keweldog/sounds/181801/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "breeze bed",
-  "preview": "https://cdn.freesound.org/previews/181/181801_3153523-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/181/181801_3153523-hq.ogg",
+  "set": "natural"
  },
  "333221": {
   "title": "Night Crickets Back Porch.aiff",
@@ -101,7 +113,8 @@
   "page": "https://freesound.org/people/hdfreema/sounds/333221/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "summer + spring/autumn night beds",
-  "preview": "https://cdn.freesound.org/previews/333/333221_2098408-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/333/333221_2098408-hq.ogg",
+  "set": "natural"
  },
  "175020": {
   "title": "AMBIENCE NIGHT FIELD CRICKET 01.wav",
@@ -109,7 +122,8 @@
   "page": "https://freesound.org/people/sengjinn/sounds/175020/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "summer + spring/autumn night beds",
-  "preview": "https://cdn.freesound.org/previews/175/175020_2979997-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/175/175020_2979997-hq.ogg",
+  "set": "natural"
  },
  "522299": {
   "title": "Crickets At Night - Raw sound",
@@ -117,7 +131,8 @@
   "page": "https://freesound.org/people/Defelozedd94/sounds/522299/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "summer + spring/autumn night beds",
-  "preview": "https://cdn.freesound.org/previews/522/522299_9084007-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/522/522299_9084007-hq.ogg",
+  "set": "natural"
  },
  "532301": {
   "title": "Night Woods",
@@ -125,7 +140,8 @@
   "page": "https://freesound.org/people/widgetstudios/sounds/532301/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "summer night bed",
-  "preview": "https://cdn.freesound.org/previews/532/532301_2669618-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/532/532301_2669618-hq.ogg",
+  "set": "natural"
  },
  "198369": {
   "title": "EarlyAMCricketsandKatydidsAugust2013.wav",
@@ -133,7 +149,8 @@
   "page": "https://freesound.org/people/kvgarlic/sounds/198369/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "summer night bed",
-  "preview": "https://cdn.freesound.org/previews/198/198369_1050391-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/198/198369_1050391-hq.ogg",
+  "set": "natural"
  },
  "196172": {
   "title": "SummerNightInsectsJuly182013.mp3",
@@ -141,7 +158,8 @@
   "page": "https://freesound.org/people/kvgarlic/sounds/196172/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "summer night bed",
-  "preview": "https://cdn.freesound.org/previews/196/196172_1050391-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/196/196172_1050391-hq.ogg",
+  "set": "natural"
  },
  "331444": {
   "title": "Gentle rich cricket and insects at night rural-Lebanon .wav",
@@ -149,7 +167,8 @@
   "page": "https://freesound.org/people/The_Sound_Side/sounds/331444/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "spring/autumn night bed",
-  "preview": "https://cdn.freesound.org/previews/331/331444_989468-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/331/331444_989468-hq.ogg",
+  "set": "natural"
  },
  "346853": {
   "title": "Single Blackbird at Dawn",
@@ -157,7 +176,8 @@
   "page": "https://freesound.org/people/Kinoton/sounds/346853/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "birds one-shots",
-  "preview": "https://cdn.freesound.org/previews/346/346853_2247456-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/346/346853_2247456-hq.ogg",
+  "set": "natural"
  },
  "734533": {
   "title": "Wren song close",
@@ -165,7 +185,8 @@
   "page": "https://freesound.org/people/Sacha.Julien/sounds/734533/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "birds one-shots",
-  "preview": "https://cdn.freesound.org/previews/734/734533_14889307-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/734/734533_14889307-hq.ogg",
+  "set": "natural"
  },
  "671058": {
   "title": "robin song",
@@ -173,7 +194,8 @@
   "page": "https://freesound.org/people/Andrew.soundscape/sounds/671058/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "birds one-shots",
-  "preview": "https://cdn.freesound.org/previews/671/671058_13598434-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/671/671058_13598434-hq.ogg",
+  "set": "natural"
  },
  "404663": {
   "title": "House sparrow.wav",
@@ -181,7 +203,8 @@
   "page": "https://freesound.org/people/straget/sounds/404663/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "birds one-shots",
-  "preview": "https://cdn.freesound.org/previews/404/404663_7707368-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/404/404663_7707368-hq.ogg",
+  "set": "natural"
  },
  "164483": {
   "title": "Birdsong single isolated.wav",
@@ -189,7 +212,8 @@
   "page": "https://freesound.org/people/deleted_user_2104797/sounds/164483/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "birds one-shots",
-  "preview": "https://cdn.freesound.org/previews/164/164483_2104797-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/164/164483_2104797-hq.ogg",
+  "set": "natural"
  },
  "565058": {
   "title": "Blackbird singing in garden with rustling trees in background",
@@ -197,7 +221,8 @@
   "page": "https://freesound.org/people/Cinetony/sounds/565058/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "birds one-shots",
-  "preview": "https://cdn.freesound.org/previews/565/565058_5985747-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/565/565058_5985747-hq.ogg",
+  "set": "natural"
  },
  "465697": {
   "title": "Owl Hoot",
@@ -205,7 +230,8 @@
   "page": "https://freesound.org/people/Breviceps/sounds/465697/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "owl one-shots",
-  "preview": "https://cdn.freesound.org/previews/465/465697_9159316-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/465/465697_9159316-hq.ogg",
+  "set": "natural + asmr"
  },
  "398734": {
   "title": "owl.wav",
@@ -213,7 +239,8 @@
   "page": "https://freesound.org/people/Anthousai/sounds/398734/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "owl one-shots",
-  "preview": "https://cdn.freesound.org/previews/398/398734_5923045-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/398/398734_5923045-hq.ogg",
+  "set": "natural + asmr"
  },
  "688869": {
   "title": "Tawny owl.wav",
@@ -221,7 +248,8 @@
   "page": "https://freesound.org/people/Elanor1995/sounds/688869/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "owl one-shots",
-  "preview": "https://cdn.freesound.org/previews/688/688869_6903350-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/688/688869_6903350-hq.ogg",
+  "set": "natural + asmr"
  },
  "745208": {
   "title": "Tawny owl hooting",
@@ -229,7 +257,8 @@
   "page": "https://freesound.org/people/Patrick_Corra/sounds/745208/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "owl one-shots",
-  "preview": "https://cdn.freesound.org/previews/745/745208_8711646-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/745/745208_8711646-hq.ogg",
+  "set": "natural + asmr"
  },
  "558396": {
   "title": "owl_hooting_000102_0145S3 002-070 000-002 068-074.wav",
@@ -237,7 +266,8 @@
   "page": "https://freesound.org/people/Gerent/sounds/558396/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "owl one-shots",
-  "preview": "https://cdn.freesound.org/previews/558/558396_556505-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/558/558396_556505-hq.ogg",
+  "set": "natural + asmr"
  },
  "527846": {
   "title": "frog Croaks.wav",
@@ -245,7 +275,8 @@
   "page": "https://freesound.org/people/D.jones/sounds/527846/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "frog one-shots",
-  "preview": "https://cdn.freesound.org/previews/527/527846_11431915-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/527/527846_11431915-hq.ogg",
+  "set": "natural + asmr"
  },
  "532235": {
   "title": "Frog Croaking (UK Common Frog)",
@@ -253,7 +284,8 @@
   "page": "https://freesound.org/people/shaunhillyard/sounds/532235/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "frog one-shots",
-  "preview": "https://cdn.freesound.org/previews/532/532235_4759831-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/532/532235_4759831-hq.ogg",
+  "set": "natural + asmr"
  },
  "535066": {
   "title": "Frogs",
@@ -261,7 +293,8 @@
   "page": "https://freesound.org/people/derjuli/sounds/535066/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "frog one-shots",
-  "preview": "https://cdn.freesound.org/previews/535/535066_2573247-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/535/535066_2573247-hq.ogg",
+  "set": "natural + asmr"
  },
  "401939": {
   "title": "Grasshopper",
@@ -269,7 +302,8 @@
   "page": "https://freesound.org/people/straget/sounds/401939/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "insects one-shots",
-  "preview": "https://cdn.freesound.org/previews/401/401939_7707368-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/401/401939_7707368-hq.ogg",
+  "set": "natural + asmr"
  },
  "272169": {
   "title": "Cicadas ",
@@ -277,7 +311,8 @@
   "page": "https://freesound.org/people/dethrok/sounds/272169/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "insects one-shots",
-  "preview": "https://cdn.freesound.org/previews/272/272169_3186672-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/272/272169_3186672-hq.ogg",
+  "set": "natural + asmr"
  },
  "20064": {
   "title": "Cicadas euroblues.wav",
@@ -285,7 +320,8 @@
   "page": "https://freesound.org/people/euroblues/sounds/20064/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "insects one-shots",
-  "preview": "https://cdn.freesound.org/previews/20/20064_97596-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/20/20064_97596-hq.ogg",
+  "set": "natural + asmr"
  },
  "198277": {
   "title": "Grasshoppers",
@@ -293,6 +329,169 @@
   "page": "https://freesound.org/people/miklovan/sounds/198277/",
   "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
   "used_in": "insects one-shots",
-  "preview": "https://cdn.freesound.org/previews/198/198277_224081-hq.ogg"
+  "preview": "https://cdn.freesound.org/previews/198/198277_224081-hq.ogg",
+  "set": "natural + asmr"
+ },
+ "736845": {
+  "title": "drops rain close-up on yurt",
+  "author": "bruno.auzet",
+  "page": "https://freesound.org/people/bruno.auzet/sounds/736845/",
+  "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "used_in": "ASMR rain bed (drops on a yurt roof, close-up)",
+  "preview": "https://cdn.freesound.org/previews/736/736845_11519060-hq.ogg",
+  "set": "asmr"
+ },
+ "251233": {
+  "title": "In the Tent - Rain",
+  "author": "pulswelle",
+  "page": "https://freesound.org/people/pulswelle/sounds/251233/",
+  "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "used_in": "ASMR rain bed (rain on a tent)",
+  "preview": "https://cdn.freesound.org/previews/251/251233_2367966-hq.ogg",
+  "set": "asmr"
+ },
+ "393535": {
+  "title": "Rain and Rain Drops ( Binaural Audio) Headphones recommended)",
+  "author": "FreeToUseSounds",
+  "page": "https://freesound.org/people/FreeToUseSounds/sounds/393535/",
+  "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "used_in": "ASMR rain bed (binaural, open window)",
+  "preview": "https://cdn.freesound.org/previews/393/393535_7266967-hq.ogg",
+  "set": "asmr"
+ },
+ "274765": {
+  "title": "tiny raindrops under an umbrella",
+  "author": "launemax",
+  "page": "https://freesound.org/people/launemax/sounds/274765/",
+  "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "used_in": "ASMR drizzle bed (tiny drops on an umbrella)",
+  "preview": "https://cdn.freesound.org/previews/274/274765_389377-hq.ogg",
+  "set": "asmr"
+ },
+ "658836": {
+  "title": "Droplets hitting leaves",
+  "author": "mariannadeoliveira",
+  "page": "https://freesound.org/people/mariannadeoliveira/sounds/658836/",
+  "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "used_in": "ASMR drizzle bed (drops on leaves)",
+  "preview": "https://cdn.freesound.org/previews/658/658836_2223965-hq.ogg",
+  "set": "asmr"
+ },
+ "204472": {
+  "title": "teufelsberg_tropfen1.wav",
+  "author": "nikitralala",
+  "page": "https://freesound.org/people/nikitralala/sounds/204472/",
+  "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "used_in": "ASMR drizzle bed (binaural drips, empty building)",
+  "preview": "https://cdn.freesound.org/previews/204/204472_2352202-hq.ogg",
+  "set": "asmr"
+ },
+ "394031": {
+  "title": "Forest Winds.wav",
+  "author": "Wildhorsemann",
+  "page": "https://freesound.org/people/Wildhorsemann/sounds/394031/",
+  "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "used_in": "ASMR windy + breeze beds (binaural dummy head, forest)",
+  "preview": "https://cdn.freesound.org/previews/394/394031_2268835-hq.ogg",
+  "set": "asmr"
+ },
+ "30444": {
+  "title": "wind2.wav",
+  "author": "moxobna",
+  "page": "https://freesound.org/people/moxobna/sounds/30444/",
+  "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "used_in": "ASMR snowstorm bed (binaural, howling wind from indoors)",
+  "preview": "https://cdn.freesound.org/previews/30/30444_43834-hq.ogg",
+  "set": "asmr"
+ },
+ "331527": {
+  "title": "Wind Howling thru window crack.mp3",
+  "author": "DAVESTALKER",
+  "page": "https://freesound.org/people/DAVESTALKER/sounds/331527/",
+  "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "used_in": "ASMR snowstorm bed (wind at a window crack)",
+  "preview": "https://cdn.freesound.org/previews/331/331527_2417207-hq.ogg",
+  "set": "asmr"
+ },
+ "699234": {
+  "title": "Snow under an umbrella.wav",
+  "author": "clement.bernardeau",
+  "page": "https://freesound.org/people/clement.bernardeau/sounds/699234/",
+  "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "used_in": "ASMR snow bed (binaural, snow on an umbrella)",
+  "preview": "https://cdn.freesound.org/previews/699/699234_10386277-hq.ogg",
+  "set": "asmr"
+ },
+ "335732": {
+  "title": "Snowy day, ambience",
+  "author": "cabled_mess",
+  "page": "https://freesound.org/people/cabled_mess/sounds/335732/",
+  "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "used_in": "ASMR snow + winter-night beds (binaural snowy evening)",
+  "preview": "https://cdn.freesound.org/previews/335/335732_5450487-hq.ogg",
+  "set": "asmr"
+ },
+ "319372": {
+  "title": "Cricket on Summer Night (binaural)",
+  "author": "hargissssound",
+  "page": "https://freesound.org/people/hargissssound/sounds/319372/",
+  "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "used_in": "ASMR summer + spring/autumn night beds (binaural nearby cricket)",
+  "preview": "https://cdn.freesound.org/previews/319/319372_387219-hq.ogg",
+  "set": "asmr"
+ },
+ "319030": {
+  "title": "Crickets-binaural recording.wav",
+  "author": "jperello",
+  "page": "https://freesound.org/people/jperello/sounds/319030/",
+  "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "used_in": "ASMR summer night bed (binaural dummy head, crickets 1-2 m)",
+  "preview": "https://cdn.freesound.org/previews/319/319030_1832183-hq.ogg",
+  "set": "asmr"
+ },
+ "399865": {
+  "title": "20170816 binaural: Denver Botanic Gardens eveningtime insects",
+  "author": "chromakei",
+  "page": "https://freesound.org/people/chromakei/sounds/399865/",
+  "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "used_in": "ASMR summer night bed (binaural evening insects)",
+  "preview": "https://cdn.freesound.org/previews/399/399865_7553603-hq.ogg",
+  "set": "asmr"
+ },
+ "479041": {
+  "title": "Crickets during the night, close to the beach in Mexico",
+  "author": "felix.blume",
+  "page": "https://freesound.org/people/felix.blume/sounds/479041/",
+  "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "used_in": "ASMR summer night bed (binaural crickets)",
+  "preview": "https://cdn.freesound.org/previews/479/479041_1661766-hq.ogg",
+  "set": "asmr"
+ },
+ "319371": {
+  "title": "Crickets on Summer Night (binaural)",
+  "author": "hargissssound",
+  "page": "https://freesound.org/people/hargissssound/sounds/319371/",
+  "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "used_in": "ASMR summer + spring/autumn night beds (binaural crickets)",
+  "preview": "https://cdn.freesound.org/previews/319/319371_387219-hq.ogg",
+  "set": "asmr"
+ },
+ "245992": {
+  "title": "night rural ambient",
+  "author": "eguaus",
+  "page": "https://freesound.org/people/eguaus/sounds/245992/",
+  "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "used_in": "ASMR spring/autumn night bed (binaural rural night)",
+  "preview": "https://cdn.freesound.org/previews/245/245992_40875-hq.ogg",
+  "set": "asmr"
+ },
+ "468449": {
+  "title": "Binaural Birds LOOP 1.wav",
+  "author": "maarten91",
+  "page": "https://freesound.org/people/maarten91/sounds/468449/",
+  "licence": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+  "used_in": "ASMR birds one-shots (binaural)",
+  "preview": "https://cdn.freesound.org/previews/468/468449_3405405-hq.ogg",
+  "set": "asmr"
  }
 }

@@ -31,11 +31,17 @@ import sys
 import numpy as np
 import pyloudnorm
 
-from audiolib import SR, chain, denoise, encode, fade, highpass, limit, load, lowpass, periodic_env, sec, wrap_loop
+from audiolib import SR, chain, denoise, encode, fade, highpass, level_out, limit, load, lowpass, periodic_env, sec, wrap_loop
 
-CACHE, OUT = sys.argv[1], sys.argv[2]
+CACHE = OUT = None  # set by setup()
 OUT_SR = 32000
 METER = pyloudnorm.Meter(SR)
+
+
+def setup(cache, out):
+    global CACHE, OUT
+    CACHE, OUT = cache, out
+    os.makedirs(out, exist_ok=True)
 
 
 def src(sid):
@@ -64,7 +70,7 @@ def fit(x, n, offset=0.0):
         return x[:n]
     y = np.zeros((n, x.shape[1]))
     a = sec(offset)
-    part = fade(x, 4.0, 4.0)[: n - a]
+    part = fade(x, 8.0, 8.0)[: n - a]  # slow in and out: no layer arrives or leaves abruptly
     y[a:a + len(part)] = part
     return y
 
@@ -77,7 +83,7 @@ def to_lufs(x, target):
     return x * 10 ** ((target - lufs(x)) / 20)
 
 
-def bed(name, seconds, layers, target, xfade=6.0, seed=1):
+def bed(name, seconds, layers, target, xfade=6.0, seed=1, ratio=3.0):
     """Sum `layers` [(audio, gain_db, env)] to `seconds` + xfade, wrap into a loop, normalise to `target` LUFS."""
     n = sec(seconds + xfade)
     mix = np.zeros((n, 2))
@@ -89,6 +95,7 @@ def bed(name, seconds, layers, target, xfade=6.0, seed=1):
             x = x * periodic_env(n, every, lo, hi, seed * 100 + i, floor_hold=hold)[:, None]
         mix += x
     loop = wrap_loop(mix, xfade)
+    loop = level_out(level_out(loop, ratio), ratio)  # steady for hours: swells stay, jumps go
     for _ in range(3):  # normalise, then limit spikes to -1 dBFS, which lowers loudness a little: repeat
         loop = limit(to_lufs(loop, target))
     encode(loop, os.path.join(OUT, name), 64, 80, out_sr=OUT_SR)
@@ -104,9 +111,9 @@ def noise_profile(x, win=0.5, count=8):
     return np.concatenate([x[i * h:(i + 1) * h] for i in idx])
 
 
-def one_shot(sid, a, b, hp=None, lp=None, clean=1.5, fin=0.08, fout=0.25, target=-24.0):
-    """One call: mono, cleaned of its recording's hiss, faded, normalised to `target` LUFS (short)."""
-    whole = load(src(sid), 0, None, 1)
+def one_shot(sid, a, b, hp=None, lp=None, clean=1.5, fin=0.3, fout=0.4, target=-24.0, crest=10.0, channels=1):
+    """One call (mono, or stereo with channels=2), cleaned of its recording's hiss, faded, normalised to `target`."""
+    whole = load(src(sid), 0, None, channels)
     if hp:
         whole = highpass(whole, hp)
     if lp:
@@ -115,16 +122,25 @@ def one_shot(sid, a, b, hp=None, lp=None, clean=1.5, fin=0.08, fout=0.25, target
     if clean:
         x = denoise(x, noise_profile(whole), clean)
     x = fade(x, fin, fout)
-    # Loudness of short clips: gate-free RMS of the loud half, close to short-term LUFS.
-    k = highpass(x, 100)
-    loud = np.sort(np.abs(k[:, 0]))[len(k) // 2:]
-    level = 20 * np.log10(np.sqrt(np.mean(loud ** 2)) + 1e-12)
-    return x * 10 ** ((target - 3 - level) / 20)
+    # Background listening (owner, 5 Dec): nothing sharp. Level = RMS of the loud half of the samples (close to
+    # short-term loudness for a call); peaks are held to `crest` dB over it (repeat: limiting lowers the level),
+    # and every call fades in (`fin`), so a call arrives softly rather than startling.
+    def level(y):
+        loud = np.sort(np.abs(highpass(y, 100).mean(axis=1)))[len(y) // 2:]
+        return 20 * np.log10(np.sqrt(np.mean(loud ** 2)) + 1e-12)
+
+    for _ in range(4):
+        x = x * 10 ** ((target - 3 - level(x)) / 20)
+        x = limit(x, 10 ** ((target - 3 + crest) / 20), look=0.01, release=0.15)
+    return x * 10 ** ((target - 3 - level(x)) / 20)
 
 
 def sprite(name, clips, gap=0.6):
-    """Pack clips one after another with silence between; return [[start, length], ...] in seconds."""
-    g = np.zeros((sec(gap), 1))
+    """Pack clips (mono (n,1) or stereo (n,2)) one after another with silence between.
+    Returns {"stereo": bool, "calls": [[start, length], ...]} (seconds) for sprites.json."""
+    ch = max(c.shape[1] for c in clips)
+    clips = [np.repeat(c, ch, axis=1) if c.shape[1] < ch else c for c in clips]
+    g = np.zeros((sec(gap), ch))
     parts, table, t = [g], [], gap
     for c in clips:
         parts += [c, g]
@@ -135,8 +151,36 @@ def sprite(name, clips, gap=0.6):
     if peak > 0.89:
         x *= 0.89 / peak
         print(f"  {name}: peak-limited by {20 * np.log10(0.89 / peak):.1f} dB")
-    encode(x, os.path.join(OUT, name), 48, 64, out_sr=OUT_SR)
-    return table
+    encode(x, os.path.join(OUT, name), 48 * ch, 64 * ch, out_sr=OUT_SR)
+    return {"stereo": ch == 2, "calls": table}
+
+
+def night_and_insect_calls():
+    """Owl, frog and summer-insect calls (shared by the Natural and ASMR sets): {sprite name: [clips]}."""
+    calls = {}
+    # ── Owls (night): tawny owls and one other owl (low-passed: soft, a little distant).
+    calls["owl"] = [
+        one_shot(465697, 0.0, 4.39, hp=400, lp=4000), one_shot(398734, 0.8, 3.95, hp=200, lp=4000),
+        one_shot(688869, 2.1, 4.1, hp=500, lp=4000, clean=2.0), one_shot(688869, 14.3, 16.1, hp=500, lp=4000, clean=2.0),
+        one_shot(745208, 5.3, 7.9, hp=500, lp=4000, clean=2.0), one_shot(745208, 26.5, 28.8, hp=500, lp=4000, clean=2.0),
+    ]
+    # ── Frogs (warm nights): single croaks and short runs.
+    calls["frog"] = [
+        one_shot(527846, 0.0, 2.1, hp=300, lp=2500), one_shot(527846, 6.1, 7.8, hp=300, lp=2500),
+        one_shot(527846, 11.0, 12.4, hp=300, lp=2500), one_shot(527846, 21.9, 27.9, hp=300, lp=2500),
+        one_shot(527846, 45.0, 47.5, hp=300, lp=2500),
+        one_shot(532235, 11.2, 14.5, hp=150, clean=2.0), one_shot(532235, 19.5, 23.9, hp=150, clean=2.0),
+        one_shot(535066, 7.0, 9.4, hp=250, clean=2.0), one_shot(535066, 12.0, 14.7, hp=250, clean=2.0),
+    ]
+    # ── Summer-day insects: grasshopper bursts and cicada phrases (faded in and out).
+    calls["insects"] = [
+        one_shot(401939, 3.0, 6.8, hp=3000, clean=0), one_shot(401939, 10.1, 15.3, hp=3000, clean=0),
+        one_shot(401939, 18.3, 22.3, hp=3000, clean=0),
+        one_shot(272169, 20.0, 30.0, hp=1500, clean=0, fin=2.0, fout=2.5, target=-27),
+        one_shot(20064, 15.0, 24.0, hp=1500, clean=0, fin=2.5, fout=2.5, target=-28),
+        one_shot(198277, 2.0, 9.0, hp=2500, clean=0, fin=1.5, fout=2.0, target=-28),
+    ]
+    return calls
 
 
 def main():
@@ -215,37 +259,17 @@ def main():
         one_shot(164483, 1.7, 4.2, hp=1500, clean=0),
         one_shot(565058, 1.4, 5.8, hp=1500, clean=2.0), one_shot(565058, 49.7, 54.6, hp=1500, clean=2.0),
     ])
-    # ── Owls (night): tawny owls and one other owl.
-    sprites["owl"] = sprite("owl", [
-        one_shot(465697, 0.0, 4.39, hp=400, fin=0.02), one_shot(398734, 0.8, 3.95, hp=200),
-        one_shot(688869, 2.1, 4.1, hp=500, clean=2.0), one_shot(688869, 14.3, 16.1, hp=500, clean=2.0),
-        one_shot(745208, 5.3, 7.9, hp=500, clean=2.0), one_shot(745208, 26.5, 28.8, hp=500, clean=2.0),
-        one_shot(558396, 0.5, 3.3, hp=200, target=-27),
-    ])
-    # ── Frogs (warm nights): single croaks and short runs.
-    sprites["frog"] = sprite("frog", [
-        one_shot(527846, 0.0, 2.1, hp=300, fin=0.02), one_shot(527846, 6.1, 7.8, hp=300),
-        one_shot(527846, 11.0, 12.4, hp=300), one_shot(527846, 21.9, 27.9, hp=300),
-        one_shot(527846, 45.0, 47.5, hp=300),
-        one_shot(532235, 11.2, 14.5, hp=150, clean=2.0), one_shot(532235, 19.5, 23.9, hp=150, clean=2.0),
-        one_shot(535066, 7.0, 9.4, hp=250, clean=2.0), one_shot(535066, 12.0, 14.7, hp=250, clean=2.0),
-    ])
-    # ── Summer-day insects: grasshopper bursts and cicada phrases (faded in and out).
-    sprites["insects"] = sprite("insects", [
-        one_shot(401939, 3.0, 6.8, hp=3000, clean=0), one_shot(401939, 10.1, 15.3, hp=3000, clean=0),
-        one_shot(401939, 18.3, 22.3, hp=3000, clean=0),
-        one_shot(272169, 20.0, 30.0, hp=1500, clean=0, fin=2.0, fout=2.5, target=-27),
-        one_shot(20064, 15.0, 24.0, hp=1500, clean=0, fin=2.5, fout=2.5, target=-28),
-        one_shot(198277, 2.0, 9.0, hp=2500, clean=0, fin=1.5, fout=2.0, target=-28),
-    ])
+    for name, clips in night_and_insect_calls().items():
+        sprites[name] = sprite(name, clips)
     with open(os.path.join(OUT, "sprites.json"), "w") as f:
         json.dump(sprites, f, indent=1)
 
     for name, x in L.items():
         print(f"{name:13} {len(x) / SR:6.1f}s  {lufs(x):6.1f} LUFS")
     for name, t in sprites.items():
-        print(f"{name:13} {len(t)} calls")
+        print(f"{name:13} {len(t['calls'])} calls")
 
 
 if __name__ == "__main__":
+    setup(sys.argv[1], sys.argv[2])
     main()

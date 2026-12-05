@@ -167,3 +167,26 @@ def limit(x, ceiling=0.89, look=0.005, release=0.06, sr=SR):
     g = minimum_filter1d(g, sec(release, sr) + 1)
     g = uniform_filter1d(g, sec(release, sr) + 1)
     return x * np.minimum(g, ceiling / (np.max(np.abs(x), axis=1) + 1e-12))[:, None]
+
+
+def _circ_mean(v, n):
+    """Circular moving average of a 1-D array over n samples (keeps a loop seamless)."""
+    c = np.concatenate([v[-n // 2:], v, v[: n - n // 2]])
+    s = np.concatenate([[0], np.cumsum(c)])
+    return (s[n:n + len(v)] - s[:len(v)]) / n
+
+
+def level_out(x, ratio=3.0, win=3.0, smooth=3.0, sr=SR):
+    """Gentle slow leveller for a loop: pulls the short-term loudness (approx. K-weighted, `win` s) towards its
+    median, cutting each swing to 1/ratio of its size, with gain changes smoothed over `smooth` s. Circular, so
+    the loop seam stays seamless. Keeps a bed steady for hours of background listening."""
+    k = shelf_db(highpass(x, 60, 2, sr), 1500, 4.0, sr)
+    p = (k ** 2).sum(axis=1)
+    ds = 64  # work on a decimated power curve: fast enough for minutes of audio
+    pd = p[: len(p) // ds * ds].reshape(-1, ds).mean(axis=1)
+    loud = 10 * np.log10(_circ_mean(pd, max(1, int(win * sr / ds))) + 1e-12)
+    dev = loud - np.median(loud)
+    g = -dev * (1 - 1 / ratio)
+    g = _circ_mean(_circ_mean(g, max(1, int(smooth * sr / ds))), max(1, int(smooth * sr / ds)))
+    gain = np.interp(np.arange(len(x)), np.arange(len(g)) * ds + ds / 2, g, period=len(x))
+    return x * (10 ** (gain / 20))[:, None]
