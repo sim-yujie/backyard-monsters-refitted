@@ -51,7 +51,7 @@ import { onQualityChange, quality } from "@/game/quality";
 import { YardAmbient } from "./ambient/YardAmbient";
 import { activeTake, onActiveTake } from "./ambient/activeTake";
 import { onWeatherChoice, weatherChoice } from "./ambient/weather";
-import { grassyGround } from "./ambient/ambientRules";
+import { grassyGround, mixColour } from "./ambient/ambientRules";
 import { devAmbientOff } from "./ambient/devOverrides";
 import { livingYardOn } from "./ambient/ship";
 import { ambientSound } from "@/game/sound/ambientSound";
@@ -353,8 +353,11 @@ export class YardRenderer {
       this.buildings.tops,
       this.giblets.root,
       this.ambient.air,
-      this.snowfall.root,
+      // Over the living yard's grade, as the rain is, so a Snowstorm's flakes
+      // stay white over the dimmed snow (tinted for the night in `fallSnow`).
+      // Off the living yard the grade is hidden, so the Christmas snow is as before.
       this.ambient.grade,
+      this.snowfall.root,
       this.ambient.rain,
       this.ambient.glow,
       this.collect.root,
@@ -725,6 +728,8 @@ export class YardRenderer {
     this.snowfall.root.visible = true;
     // The weather's snow eases in and out; a frost raid's sweep sets its own.
     if (living && !this.frostFx) this.snowfall.root.alpha = this.frostOn ? 1 : Math.min(1, this.ambient.snow);
+    // Over the grade: the night's blue on the flakes, softly, so they still catch the light.
+    this.snowfall.root.tint = living ? mixColour(0xffffff, 0xaebbd8, this.ambient.daylight.night * 0.7) : 0xffffff;
     this.snowfall.update(visible, screen.width, screen.height, deltaSeconds);
   }
 

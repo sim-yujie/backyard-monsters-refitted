@@ -121,7 +121,7 @@ export interface Grade {
 /** Sunny's warm cast (multiplied): the light a little golden. */
 export const SUN_WARMTH = 0xfff1da;
 /** The Snowstorm's cold cast over the take's rain grey (multiplied). */
-export const STORM_CHILL = 0xc4d4f0;
+export const STORM_CHILL = 0xb4c8f0;
 
 /**
  * The multiply colour over the yard: white by clear day; the dusk warmth
@@ -131,7 +131,7 @@ export const STORM_CHILL = 0xc4d4f0;
  */
 export const gradeColour = (grade: Grade, light: Daylight, mix: WeatherMix): number => {
   const wet = mixColour(mixColour(0xffffff, grade.cloudy, mix.cloud), grade.rain, mix.rain);
-  const weather = mixColour(wet, multiplyColour(grade.rain, STORM_CHILL), mix.storm * 0.85);
+  const weather = mixColour(wet, multiplyColour(grade.rain, STORM_CHILL), mix.storm * 0.6);
   const sky = mixColour(0xffffff, grade.dusk, light.warmth * grade.duskStrength * (1 - mix.cloud * 0.6));
   const sun = mixColour(0xffffff, SUN_WARMTH, mix.sun * (1 - light.night));
   const night = mixColour(0xffffff, grade.night, light.night);

@@ -72,8 +72,8 @@ const LEAF_GALE = 3;
 /** Sun rays on High (Medium half). */
 const SUN_RAYS = 4;
 /** Sunny's added warm light at full sun, and the rays' colour. */
-const SUN_WASH = { colour: 0xffd9a0, alpha: 0.07 } as const;
-const SUN_RAY = { colour: 0xffe4b0, alpha: 0.13 } as const;
+const SUN_WASH = { colour: 0xffd9a0, alpha: 0.08 } as const;
+const SUN_RAY = { colour: 0xffe2a8, alpha: 0.42 } as const;
 
 /** A soft ray of light, drawn once: bright down its middle and at its top, fading out at its sides and foot. */
 let rayTexture: Texture | null = null;
@@ -87,7 +87,9 @@ const sunRayTexture = (): Texture => {
   if (!context) return (rayTexture = Texture.EMPTY);
   const across = context.createLinearGradient(0, 0, 64, 0);
   across.addColorStop(0, "rgba(255,255,255,0)");
+  across.addColorStop(0.3, "rgba(255,255,255,0.75)");
   across.addColorStop(0.5, "rgba(255,255,255,1)");
+  across.addColorStop(0.7, "rgba(255,255,255,0.75)");
   across.addColorStop(1, "rgba(255,255,255,0)");
   context.fillStyle = across;
   context.fillRect(0, 0, 64, 256);
@@ -95,7 +97,7 @@ const sunRayTexture = (): Texture => {
   context.globalCompositeOperation = "destination-in";
   const down = context.createLinearGradient(0, 0, 0, 256);
   down.addColorStop(0, "rgba(0,0,0,1)");
-  down.addColorStop(0.55, "rgba(0,0,0,0.5)");
+  down.addColorStop(0.6, "rgba(0,0,0,0.6)");
   down.addColorStop(1, "rgba(0,0,0,0)");
   context.fillStyle = down;
   context.fillRect(0, 0, 64, 256);
@@ -859,9 +861,9 @@ export class YardAmbient {
       const across = visible.x + (ray.u - 0.1) * visible.width;
       ray.sprite.position.set(across, visible.y - visible.height * 0.15);
       ray.sprite.rotation = 0.42;
-      ray.sprite.width = visible.width * 0.16;
+      ray.sprite.width = visible.width * 0.2;
       ray.sprite.height = visible.height * 1.45;
-      ray.sprite.alpha = SUN_RAY.alpha * sun * (0.65 + 0.35 * Math.sin(ray.phase * 0.35));
+      ray.sprite.alpha = SUN_RAY.alpha * sun * (0.7 + 0.3 * Math.sin(ray.phase * 0.35));
     }
   }
 

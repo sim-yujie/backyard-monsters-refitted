@@ -12,7 +12,9 @@
  * 1. set `DEFAULT_TAKE_ID` in `takes/index.ts` to the default take's id, and
  * 2. set {@link LIVING_YARD_SHIPPED} below to `true`.
  *
- * A development build (`npm run dev`) always has it all on, whatever this says.
+ * A development build (`npm run dev`) always has it all on, whatever this
+ * says, and so does the layout check's own build (`VITE_LAYOUT_CHECK=1`, so
+ * the check measures the Settings rows); a release build never sets that.
  */
 export const LIVING_YARD_SHIPPED = false as boolean;
 
@@ -22,5 +24,7 @@ export const LIVING_YARD_SHIPPED = false as boolean;
  * Every entry point asks this (`YardScene`, `YardRenderer`, `yardView.ts`,
  * `AccountSettings.ts`).
  */
-export const livingYardOn = (dev: boolean = import.meta.env.DEV, shipped: boolean = LIVING_YARD_SHIPPED): boolean =>
-  dev || shipped;
+export const livingYardOn = (
+  dev: boolean = import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1",
+  shipped: boolean = LIVING_YARD_SHIPPED,
+): boolean => dev || shipped;
