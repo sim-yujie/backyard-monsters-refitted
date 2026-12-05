@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { daylightAt, localMinutes, SUNRISE, SUNSET, yardMinutes } from "./dayClock";
+import { daylightAt, localMinutes, SUNRISE, SUNSET } from "./dayClock";
+import { yardMinutes } from "./yardChoice";
 import { devAmbientOff, devClock, devLookId, devWeather, parseDevClock } from "./devOverrides";
 import {
   autoWeather,
@@ -77,7 +78,8 @@ describe("day clock", () => {
     expect(localMinutes(new Date(2026, 11, 5, 21, 30, 30))).toBeCloseTo(21 * 60 + 30.5);
     const now = Date.now();
     expect(yardMinutes(now, { minutes: 21 * 60 + 30, speed: 0 })).toBeCloseTo(21 * 60 + 30);
-    expect(yardMinutes(now + 60_000, { minutes: 0, speed: 60 })).toBeGreaterThan(59);
+    expect(yardMinutes(now + 60_000, { minutes: 0, speed: 60, from: now })).toBeCloseTo(60);
+    expect(yardMinutes(now, null, { choice: "real" })).toBeCloseTo(localMinutes(new Date(now)));
   });
 });
 
@@ -97,7 +99,7 @@ describe("dev overrides", () => {
     expect(devWeather(search, false)).toBeNull();
     expect(devAmbientOff(search, false)).toBe(false);
     expect(devLookId(search, true)).toBe("a");
-    expect(devClock(search, true)).toEqual({ minutes: 1290, speed: 0 });
+    expect(devClock(search, true)).toMatchObject({ minutes: 1290, speed: 0 });
     expect(devWeather(search, true)).toBe("rain");
     expect(devAmbientOff(search, true)).toBe(true);
   });

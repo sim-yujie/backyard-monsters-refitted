@@ -3,14 +3,21 @@
  *
  * ## SHIP SWITCH: players see none of this yet (owner, 5 Dec 2026)
  *
- * Until the owner picks a look, a production build has NO living yard, no
- * Weather rows in Settings, no Yard view, and downloads no ambient art or
- * sound. The switch is `LIVING_YARD_SHIPPED` in `ship.ts` (every entry point
- * asks `livingYardOn()`). To ship the owner's pick: set `DEFAULT_TAKE_ID` in
- * `takes/index.ts` to it, then `LIVING_YARD_SHIPPED = true`. A development
- * build always has it all, with the dev-only "Look" chip on the own Modern
- * main yard (`ui/YardLookPicker.ts`) to swap the take, the clock and the
- * weather live (remembered in that browser, `devOverrides.ts`).
+ * Until the owner picks a default look, a production build has NO living
+ * yard, no "Your yard" rows in Settings, no Yard view, and downloads no
+ * ambient art or sound. The switch is `LIVING_YARD_SHIPPED` in `ship.ts`
+ * (every entry point asks `livingYardOn()`). To ship: set `DEFAULT_TAKE_ID`
+ * in `takes/index.ts` to the default look, then `LIVING_YARD_SHIPPED = true`.
+ * A development build always has it all.
+ *
+ * ## The player's picks (owner, 5 Dec 2026)
+ *
+ * Settings > Look and sound > "Your yard" (Modern look only): **Look** Plain /
+ * A / B / D, **Time** Real / Dawn / Day / Dusk / Night / Fast, **Weather** Auto
+ * / Clear / Sunny / Cloudy / Windy / Drizzle / Rain / Snow / Snowstorm, each
+ * kept in this browser and shown at once (`yardChoice.ts`, `weather.ts`). The
+ * dev-only "Look" chip on the own Modern main yard (`ui/YardLookPicker.ts`)
+ * sets the same picks.
  *
  * The Modern main yard lives: day and night on the player's own clock, the
  * weather they pick (or Auto), grass that sways, critters, puddles and soft
@@ -57,18 +64,18 @@
  *   `server/public/assets/sounds/ambient/<take id>/`, also written through
  *   `artUrl()`. Normalise to about -20 dBFS RMS; `volume` (0-1) trims each.
  *
- * ## Adding a take (yard-looks: takes A-D)
+ * ## Adding a take (yard-looks: takes A, B, D; C dropped by the owner 5 Dec 2026)
  *
  * 1. Copy `takes/placeholder.ts` to `takes/<id>.ts` (id `a`, `b`, ...), give it
  *    its `id` and `name`, and swap the drawn art for file paths. Anything not
  *    painted can stay as the placeholder's (spread `PLACEHOLDER_TAKE` parts).
  * 2. Add it to the list in `takes/index.ts`. Nothing else in the engine changes.
- * 3. See it in a development build with the "Look" chip on the own main yard,
+ * 3. Add it to `LOOK_CHOICES` in `yardChoice.ts` so players can pick it.
+ * 4. See it in a development build with the "Look" chip on the own main yard,
  *    or `?yardlook=<id>`; force the time and weather for filming with the chip
- *    or `?yardtime=21:30` and `?yardweather=rain` (`clear`, `cloudy`, `rain`,
- *    `snow`, `auto`). All are ignored in a production build, which always
- *    shows `DEFAULT_TAKE_ID` (`takes/index.ts`), once shipped (`ship.ts`).
- * 4. `npm test -- ambient` checks every listed take's shape (`lookTake.test.ts`).
+ *    or `?yardtime=21:30` and `?yardweather=rain` (any weather in `weather.ts`,
+ *    or `auto`). The address switches are ignored in a production build.
+ * 5. `npm test -- ambient` checks every listed take's shape (`lookTake.test.ts`).
  */
 
 /**

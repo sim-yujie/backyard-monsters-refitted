@@ -57,20 +57,23 @@ const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
 /**
  * What lives on the yard in this light and weather. On a snowed-over ground
  * (Christmas, a frost raid, the Snow ground) there are no tufts, butterflies,
- * fireflies, leaves or puddles; tufts grow only on a grassy ground.
+ * fireflies, leaves or puddles; tufts grow only on a grassy ground. `cover`
+ * is how far a Snowstorm has whitened the ground (`stepSnowCover`): what
+ * lives on the grass fades with it, and is gone once it is white.
  */
-export const lifeFor = (light: Daylight, mix: WeatherMix, snowy: boolean, grassy: boolean): Life => {
+export const lifeFor = (light: Daylight, mix: WeatherMix, snowy: boolean, grassy: boolean, cover = 0): Life => {
   const wet = Math.max(mix.rain, mix.snow);
   const fine = clamp01(1 - wet * 2);
-  const ground = !snowy;
+  const ground = !snowy && cover < 1;
+  const bare = 1 - clamp01(cover);
   return {
-    tufts: ground && grassy ? 1 : 0,
-    butterflies: ground && grassy ? clamp01(1 - light.night * 2.5) * fine * clamp01(1.4 - mix.wind) : 0,
-    fireflies: ground ? clamp01((light.night - 0.45) * 2.5) * fine : 0,
-    birds: clamp01(1 - light.night * 2) * clamp01(1 - wet * 1.5),
+    tufts: ground && grassy ? bare : 0,
+    butterflies: ground && grassy ? clamp01(1 - light.night * 2.5) * fine * clamp01(1.4 - mix.wind) * bare : 0,
+    fireflies: ground ? clamp01((light.night - 0.45) * 2.5) * fine * bare : 0,
+    birds: clamp01(1 - light.night * 2) * clamp01(1 - wet * 1.5) * clamp01(1 - mix.gust * 0.5),
     leaves: ground ? clamp01((mix.wind - 0.5) * 3) * clamp01(1 - mix.snow * 2) : 0,
     puddles: ground,
-    ripple: ground && grassy ? mix.wind * (1 - light.night * 0.6) : 0,
+    ripple: ground && grassy ? mix.wind * (1 - light.night * 0.6) * (1 + mix.gust * 0.8) * bare : 0,
   };
 };
 
@@ -115,14 +118,43 @@ export interface Grade {
   readonly rain: number;
 }
 
+/** Sunny's warm cast (multiplied): the light a little golden. */
+export const SUN_WARMTH = 0xfff1da;
+/** The Snowstorm's cold cast over the take's rain grey (multiplied). */
+export const STORM_CHILL = 0xc4d4f0;
+
 /**
  * The multiply colour over the yard: white by clear day; the dusk warmth
  * round the sun's times; the night colour by night; cloud and rain dim the
- * day (less so at night, already dark).
+ * day (less so at night, already dark); a Snowstorm dims it further, cold;
+ * Sunny warms it (its brightness is an added wash, `YardAmbient`).
  */
 export const gradeColour = (grade: Grade, light: Daylight, mix: WeatherMix): number => {
-  const weather = mixColour(mixColour(0xffffff, grade.cloudy, mix.cloud), grade.rain, mix.rain);
+  const wet = mixColour(mixColour(0xffffff, grade.cloudy, mix.cloud), grade.rain, mix.rain);
+  const weather = mixColour(wet, multiplyColour(grade.rain, STORM_CHILL), mix.storm * 0.85);
   const sky = mixColour(0xffffff, grade.dusk, light.warmth * grade.duskStrength * (1 - mix.cloud * 0.6));
+  const sun = mixColour(0xffffff, SUN_WARMTH, mix.sun * (1 - light.night));
   const night = mixColour(0xffffff, grade.night, light.night);
-  return multiplyColour(multiplyColour(night, sky), mixColour(weather, 0xffffff, light.night * 0.5));
+  return multiplyColour(multiplyColour(multiplyColour(night, sky), sun), mixColour(weather, 0xffffff, light.night * 0.5));
+};
+
+/** How strong Sunny's added light is (0-1 of its full wash): only by day. */
+export const sunLevel = (light: Daylight, mix: WeatherMix): number => mix.sun * clamp01(1 - light.night * 1.6) * (1 - mix.cloud);
+
+/**
+ * How white the ground is in a Snowstorm (owner, 5 Dec 2026: "can we have
+ * the ground turn white during snowstorm?"): it whitens over
+ * {@link SNOW_COVER_SECONDS} once the storm starts, stays white, and melts
+ * back over the same once the weather changes. `cover` is 0-1, linear in
+ * time; {@link coverAlpha} eases it for the eye.
+ */
+export const SNOW_COVER_SECONDS = 60;
+
+export const stepSnowCover = (cover: number, storming: boolean, step: number): number =>
+  clamp01(cover + (storming ? 1 : -1) * (Math.max(0, step) / SNOW_COVER_SECONDS));
+
+/** The snow ground's opacity for a cover. */
+export const coverAlpha = (cover: number): number => {
+  const t = clamp01(cover);
+  return t * t * (3 - 2 * t);
 };

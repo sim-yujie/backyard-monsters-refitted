@@ -10,13 +10,17 @@ import {
   ambientDetail,
   BUILDING_NIGHT_LIGHTS,
   countAt,
+  coverAlpha,
   gradeColour,
   lifeFor,
   lightsLevel,
+  stepSnowCover,
+  sunLevel,
   type AmbientDetail,
   type Life,
 } from "./ambientRules";
-import { daylightAt, yardMinutes, type Daylight } from "./dayClock";
+import { daylightAt, type Daylight } from "./dayClock";
+import { yardMinutes } from "./yardChoice";
 import { lightKind, type LightSpot, type TakeArt, type YardLookTake } from "./lookTake";
 import { easeMix, snowyGround, WEATHER_MIX, weatherFor, type Weather, type WeatherChoice, type WeatherMix } from "./weather";
 
@@ -34,8 +38,15 @@ import { easeMix, snowyGround, WEATHER_MIX, weatherFor, type Weather, type Weath
  *   frame: it costs about nothing, so it shows on Low too.
  * - {@link rain}: the falling rain and its splashes, over the grade, so the
  *   drops catch the light at night rather than vanish into it.
- * - {@link glow}: night lights and fireflies, added on top of the grade so
- *   they shine through the dark.
+ * - {@link glow}: night lights, fireflies and Sunny's rays, added on top of
+ *   the grade so they shine through the dark.
+ *
+ * The weathers (`weather.ts`) are the same pieces turned up or down: Drizzle
+ * is fewer, finer, slower drops and smaller puddles; Windy bends the grass
+ * hard and blows leaves; Sunny warms the grade and adds a soft wash and slow
+ * rays of light (drawn in code); the Snowstorm is denser, wind-driven snow
+ * (`YardSnowfall`), a darker, colder grade and the ground slowly turning
+ * white ({@link snowCover}, the Christmas snow ground laid over by `YardRenderer`).
  *
  * Built for old phones as `YardSnowfall` is: a fixed set of plain sprites per
  * yard and screen size, made once, then only moved; screen-space pieces (rain,
@@ -56,6 +67,40 @@ const WEATHER_CHECK = 1;
 /** Puddles fill in about this many seconds of rain, and dry in the second. */
 const PUDDLE_FILL = 60;
 const PUDDLE_DRY = 300;
+/** Leaves laid per take leaf: a third show in an ordinary wind, all in a gale. */
+const LEAF_GALE = 3;
+/** Sun rays on High (Medium half). */
+const SUN_RAYS = 4;
+/** Sunny's added warm light at full sun, and the rays' colour. */
+const SUN_WASH = { colour: 0xffd9a0, alpha: 0.07 } as const;
+const SUN_RAY = { colour: 0xffe4b0, alpha: 0.13 } as const;
+
+/** A soft ray of light, drawn once: bright down its middle and at its top, fading out at its sides and foot. */
+let rayTexture: Texture | null = null;
+const sunRayTexture = (): Texture => {
+  if (rayTexture) return rayTexture;
+  if (typeof document === "undefined") return (rayTexture = Texture.EMPTY);
+  const canvas = document.createElement("canvas");
+  canvas.width = 64;
+  canvas.height = 256;
+  const context = canvas.getContext("2d");
+  if (!context) return (rayTexture = Texture.EMPTY);
+  const across = context.createLinearGradient(0, 0, 64, 0);
+  across.addColorStop(0, "rgba(255,255,255,0)");
+  across.addColorStop(0.5, "rgba(255,255,255,1)");
+  across.addColorStop(1, "rgba(255,255,255,0)");
+  context.fillStyle = across;
+  context.fillRect(0, 0, 64, 256);
+  // Fade down its length.
+  context.globalCompositeOperation = "destination-in";
+  const down = context.createLinearGradient(0, 0, 0, 256);
+  down.addColorStop(0, "rgba(0,0,0,1)");
+  down.addColorStop(0.55, "rgba(0,0,0,0.5)");
+  down.addColorStop(1, "rgba(0,0,0,0)");
+  context.fillStyle = down;
+  context.fillRect(0, 0, 64, 256);
+  return (rayTexture = Texture.from(canvas));
+};
 
 export interface AmbientSituation {
   readonly choice: () => WeatherChoice;
@@ -83,6 +128,8 @@ interface Puddle {
   readonly rings: readonly Sprite[];
   readonly ringAt: number[];
   readonly scale: number;
+  /** 0-1: the lighter the rain, the fewer puddles show (lowest ranks first). */
+  readonly rank: number;
 }
 
 interface Flier {
@@ -289,6 +336,9 @@ export class YardAmbient {
   private screenFor = "";
 
   private readonly tint: Sprite;
+  /** Sunny's warm added light over the whole yard. */
+  private readonly sunWash: Sprite;
+  private rays: { sprite: Sprite; u: number; phase: number }[] = [];
   private tufts: Tuft[] = [];
   private puddles: Puddle[] = [];
   private ripples: Sprite[] = [];
@@ -309,6 +359,12 @@ export class YardAmbient {
   private light: Daylight = { night: 0, warmth: 0 };
   private life: Life = { tufts: 0, butterflies: 0, fireflies: 0, birds: 0, leaves: 0, puddles: false, ripple: 0 };
   private wet = 0;
+  /** How far a Snowstorm has whitened the ground, 0-1 ({@link snowCover}). */
+  private cover = 0;
+  /** The cover starts as the weather has it when the yard opens, rather than whitening from nothing. */
+  private primeCover = true;
+  /** The grass's sway, run on by the wind (a phase, so a gust speeds it without a jump). */
+  private swayPhase = 0;
   private random = seeded(20261205);
   private first = true;
   /** The puddles start full in rain, dry otherwise, rather than filling from nothing. */
@@ -320,7 +376,12 @@ export class YardAmbient {
     this.tint = new Sprite(Texture.WHITE);
     this.tint.blendMode = "multiply";
     this.tint.eventMode = "none";
-    this.grade.addChild(this.tint);
+    this.sunWash = new Sprite(Texture.WHITE);
+    this.sunWash.blendMode = "add";
+    this.sunWash.tint = SUN_WASH.colour;
+    this.sunWash.eventMode = "none";
+    this.sunWash.visible = false;
+    this.grade.addChild(this.tint, this.sunWash);
   }
 
   /** The weather on show (after Christmas, frost and the pick). */
@@ -352,6 +413,7 @@ export class YardAmbient {
       drops: this.drops.length,
       leaves: this.leaves.length,
       lights: this.lights.length,
+      rays: this.rays.length,
     };
   }
 
@@ -361,6 +423,20 @@ export class YardAmbient {
    */
   get snow(): number {
     return this.active ? this.mix.snow : 0;
+  }
+
+  /** How much of a Snowstorm blows (0-1), for `YardSnowfall`'s heavier, wind-driven fall. */
+  get storm(): number {
+    return this.active ? this.mix.storm : 0;
+  }
+
+  /**
+   * How white a Snowstorm has made the ground, 0-1 (eased for the eye): the
+   * Christmas snow ground faded in over the yard's own by `YardRenderer`.
+   * Over about a minute in, a minute out (`ambientRules.ts` `stepSnowCover`).
+   */
+  get snowCover(): number {
+    return this.active ? coverAlpha(this.cover) : 0;
   }
 
   /** The living yard on (the player's own Modern main yard on show) or off. */
@@ -374,6 +450,7 @@ export class YardAmbient {
     }
     this.first = true;
     this.primeWet = true;
+    this.primeCover = true;
     this.sinceWeather = WEATHER_CHECK;
     this.loadArt();
   }
@@ -460,7 +537,7 @@ export class YardAmbient {
     if (!art || !yard || visible.width <= 0 || screenWidth <= 0 || screenHeight <= 0) return;
 
     const detail = ambientDetail(this.situation.quality(), this.situation.reducedMotion(), this.situation.reduceEffects());
-    const snowy = this.snowyGround();
+    const snowy = this.groundSnowed();
     const layoutKey = `${yard.savedAt}:${yard.buildings.length}:${detail}:${snowy}:${this.situation.groundIsGrassy()}`;
     if (layoutKey !== this.laidFor) {
       this.laidFor = layoutKey;
@@ -478,8 +555,11 @@ export class YardAmbient {
     const margin = Math.max(visible.width, visible.height) * 0.08 + this.take.lights.size * 2;
     const view = { left: visible.x - margin, top: visible.y - margin, right: visible.x + visible.width + margin, bottom: visible.y + visible.height + margin };
     this.drawLights(view);
+    // What grows on the grass goes under a Snowstorm's snow.
+    this.ground.alpha = 1 - coverAlpha(this.cover);
     if (detail === "still") return;
-    this.drawTufts(view);
+    this.drawRays(visible, step);
+    this.drawTufts(view, step);
     this.drawRipples(visible, step);
     this.drawPuddles(step, view);
     this.drawClouds(yard, step);
@@ -502,12 +582,18 @@ export class YardAmbient {
     return snowyGround(this.season === "christmas", this.frost, this.situation.groundIsSnow());
   }
 
+  /** Snowy ground, or a Snowstorm's snow lying full: nothing is laid on the grass. */
+  private groundSnowed(): boolean {
+    return this.snowyGround() || this.cover >= 1;
+  }
+
   private checkWeather(step: number): void {
     this.sinceWeather += step;
+    const now = this.situation.now?.() ?? Date.now();
+    // The light every frame (a sum or two), so a Fast clock moves smoothly rather than in steps.
+    this.light = daylightAt(yardMinutes(now));
     if (this.sinceWeather >= WEATHER_CHECK) {
       this.sinceWeather = 0;
-      const now = this.situation.now?.() ?? Date.now();
-      this.light = daylightAt(yardMinutes(now));
       this.weather = weatherFor({
         choice: this.situation.choice(),
         now: new Date(now),
@@ -519,7 +605,10 @@ export class YardAmbient {
     // The first frame shows the weather as it is, not easing in from clear.
     this.mix = this.first ? target : easeMix(this.mix, target, step);
     this.first = false;
-    this.life = lifeFor(this.light, this.mix, this.snowyGround(), this.situation.groundIsGrassy());
+    const storming = this.weather === "snowstorm";
+    this.cover = this.primeCover ? (storming ? 1 : 0) : stepSnowCover(this.cover, storming, step);
+    this.primeCover = false;
+    this.life = lifeFor(this.light, this.mix, this.snowyGround(), this.situation.groundIsGrassy(), this.cover);
     const fine = clamp01(1 - Math.max(this.mix.rain, this.mix.snow) * 2);
     this.situation.sound?.(this.take, {
       rain: this.mix.rain,
@@ -531,7 +620,6 @@ export class YardAmbient {
   private drawGrade(visible: Rect): void {
     const colour = gradeColour(this.take.grade, this.light, this.mix);
     this.tint.visible = colour !== 0xffffff;
-    if (!this.tint.visible) return;
     this.tint.tint = colour;
     // A little over the edges, so a zoom or pan between frames never shows a seam.
     const padX = visible.width * 0.1;
@@ -539,6 +627,14 @@ export class YardAmbient {
     this.tint.position.set(visible.x - padX, visible.y - padY);
     this.tint.width = visible.width + padX * 2;
     this.tint.height = visible.height + padY * 2;
+    // Sunny: a warm added light, as cheap as the grade, so on Low too.
+    const sun = sunLevel(this.light, this.mix);
+    this.sunWash.visible = sun > 0.01;
+    if (!this.sunWash.visible) return;
+    this.sunWash.alpha = SUN_WASH.alpha * sun;
+    this.sunWash.position.copyFrom(this.tint.position);
+    this.sunWash.width = this.tint.width;
+    this.sunWash.height = this.tint.height;
   }
 
   /* ── Laying out ────────────────────────────────────────────────────── */
@@ -557,6 +653,7 @@ export class YardAmbient {
     this.drops = [];
     this.splashes = [];
     this.leaves = [];
+    this.rays = [];
     this.bird = null;
     this.screenFor = "";
   }
@@ -573,7 +670,7 @@ export class YardAmbient {
     });
 
     if (detail !== "still") {
-      const snowy = this.snowyGround();
+      const snowy = this.groundSnowed();
       // Puddles first, under the tufts.
       if (!snowy) {
         const share = (detail === "half" ? 0.5 : 1) * (take.puddles.count / patchCount(yard));
@@ -594,7 +691,7 @@ export class YardAmbient {
           root.addChild(water, shine, ...rings);
           root.alpha = 0;
           this.ground.addChild(root);
-          this.puddles.push({ root, water, shine, rings, ringAt: [spot.random(), spot.random() + 0.5], scale });
+          this.puddles.push({ root, water, shine, rings, ringAt: [spot.random(), spot.random() + 0.5], scale, rank: spot.random() });
         }
       }
       // The wind's band of light, two of them a way apart.
@@ -690,10 +787,22 @@ export class YardAmbient {
     for (const drop of this.drops) drop.sprite.destroy();
     for (const splash of this.splashes) splash.sprite.destroy();
     for (const leaf of this.leaves) leaf.sprite.destroy();
+    for (const ray of this.rays) ray.sprite.destroy();
     this.drops = [];
     this.splashes = [];
     this.leaves = [];
+    this.rays = [];
     if (this.detail === "still") return;
+    for (let index = 0; index < countAt(SUN_RAYS, this.detail); index++) {
+      const sprite = new Sprite(sunRayTexture());
+      sprite.anchor.set(0.5, 0);
+      sprite.blendMode = "add";
+      sprite.tint = SUN_RAY.colour;
+      sprite.eventMode = "none";
+      sprite.visible = false;
+      this.glow.addChild(sprite);
+      this.rays.push({ sprite, u: (index + 0.3 + this.random() * 0.4) / countAt(SUN_RAYS, this.detail), phase: this.random() * 10 });
+    }
     const rain = this.take.rain;
     const drops = countAt(Math.round(Math.min(rain.maxDrops, (width * height) / rain.pixelsPerDrop)), this.detail);
     for (let index = 0; index < drops; index++) {
@@ -712,7 +821,7 @@ export class YardAmbient {
       }
     }
     const leaf = this.take.critters.leaf;
-    for (let index = 0; index < countAt(leaf.count, this.detail); index++) {
+    for (let index = 0; index < countAt(leaf.count * LEAF_GALE, this.detail); index++) {
       const texture = art.leaves[index % Math.max(1, art.leaves.length)];
       if (!texture) break;
       const sprite = sized(texture, leaf.size);
@@ -739,16 +848,36 @@ export class YardAmbient {
     }
   }
 
-  private drawTufts(view: Box): void {
+  /** Sunny's rays: long soft slanting beams over the yard, breathing and drifting slowly. Screen-sized at any zoom. */
+  private drawRays(visible: Rect, step: number): void {
+    const sun = sunLevel(this.light, this.mix);
+    for (const ray of this.rays) {
+      ray.sprite.visible = sun > 0.02;
+      if (!ray.sprite.visible) continue;
+      ray.phase += step;
+      ray.u = (ray.u + step * 0.004) % 1.2;
+      const across = visible.x + (ray.u - 0.1) * visible.width;
+      ray.sprite.position.set(across, visible.y - visible.height * 0.15);
+      ray.sprite.rotation = 0.42;
+      ray.sprite.width = visible.width * 0.16;
+      ray.sprite.height = visible.height * 1.45;
+      ray.sprite.alpha = SUN_RAY.alpha * sun * (0.65 + 0.35 * Math.sin(ray.phase * 0.35));
+    }
+  }
+
+  private drawTufts(view: Box, step: number): void {
     const grass = this.take.grass;
     const wind = this.mix.wind;
-    const t = this.clock * grass.swaySpeed;
+    // A gale bends the grass further and waves it quicker.
+    this.swayPhase += step * grass.swaySpeed * (1 + this.mix.gust * 0.8);
+    const bend = 1 + this.mix.gust * 1.3;
+    const t = this.swayPhase;
     for (const tuft of this.tufts) {
       tuft.sprite.visible = inBox(view, tuft.sprite.x, tuft.sprite.y);
       if (!tuft.sprite.visible) continue;
       // A slow lean with the wind, and a quicker wave rolling over the yard.
       const wave = Math.sin(t * 2 + tuft.phase) * 0.6 + Math.sin(t * 3.7 + tuft.phase * 1.7) * 0.25;
-      tuft.sprite.skew.x = -grass.sway * tuft.lean * (wind * 0.55 + wind * wave * 0.6);
+      tuft.sprite.skew.x = -grass.sway * tuft.lean * bend * (wind * 0.55 + wind * wave * 0.6);
     }
   }
 
@@ -758,9 +887,10 @@ export class YardAmbient {
     for (const band of this.ripples) {
       band.visible = strength > 0.02;
       if (!band.visible) continue;
-      band.alpha = wind.alpha * strength;
-      band.x += wind.speed * (0.4 + this.mix.wind) * step;
-      band.y += wind.speed * 0.3 * (0.4 + this.mix.wind) * step;
+      band.alpha = Math.min(1, wind.alpha * strength);
+      const pace = 0.4 + this.mix.wind + this.mix.gust * 0.8;
+      band.x += wind.speed * pace * step;
+      band.y += wind.speed * 0.3 * pace * step;
       // Past the view's right or bottom: back in on the left, somewhere new.
       if (band.x - wind.length * 0.4 > visible.x + visible.width || band.y - wind.length * 0.4 > visible.y + visible.height) {
         band.x = visible.x - wind.length * 0.4;
@@ -772,14 +902,20 @@ export class YardAmbient {
   }
 
   private drawPuddles(step: number, view: Box): void {
-    const raining = this.mix.rain > 0.4;
-    this.wet = this.primeWet ? (raining ? 1 : 0) : clamp01(this.wet + (raining ? step / PUDDLE_FILL : -step / PUDDLE_DRY));
+    // Rain fills them; Drizzle only part way (fewer, smaller puddles).
+    const target = this.mix.rain > 0.2 ? clamp01(this.mix.rain * 1.2) : 0;
+    this.wet = this.primeWet
+      ? target
+      : this.wet < target
+        ? Math.min(target, this.wet + step / PUDDLE_FILL)
+        : Math.max(target, this.wet - step / PUDDLE_DRY);
     this.primeWet = false;
     const show = this.life.puddles ? this.wet : 0;
+    const share = 0.3 + 0.7 * show;
     for (const puddle of this.puddles) {
-      puddle.root.visible = show > 0.01 && inBox(view, puddle.root.x, puddle.root.y);
+      puddle.root.visible = show > 0.01 && puddle.rank < share && inBox(view, puddle.root.x, puddle.root.y);
       if (!puddle.root.visible) continue;
-      puddle.root.alpha = Math.min(1, show * 1.3);
+      puddle.root.alpha = Math.min(1, show * 2);
       // Grows as it fills, shrinks as it dries.
       const grow = 0.55 + 0.45 * show;
       puddle.root.scale.set(grow);
@@ -803,8 +939,9 @@ export class YardAmbient {
     for (const one of this.clouds) {
       one.sprite.visible = strength > 0.02;
       if (!one.sprite.visible) continue;
-      one.x += cloud.speed * (0.3 + this.mix.wind) * step;
-      one.y += cloud.speed * 0.35 * (0.3 + this.mix.wind) * step;
+      const pace = 0.3 + this.mix.wind + this.mix.gust;
+      one.x += cloud.speed * pace * step;
+      one.y += cloud.speed * 0.35 * pace * step;
       const span = cloud.size;
       if (one.x > width + span) one.x -= width + span * 2;
       if (one.y > height + span) one.y -= height + span * 2;
@@ -855,11 +992,16 @@ export class YardAmbient {
     const on = strength > 0.02;
     const slant = rain.slant * this.mix.wind;
     const angle = -Math.atan(slant);
-    for (const drop of this.drops) {
-      drop.sprite.visible = on;
-      if (!on) continue;
-      drop.v += (drop.speed * step) / height;
-      drop.u += (drop.speed * slant * step) / width;
+    // Lighter rain (Drizzle, or rain coming and going): fewer drops, shorter, finer and slower.
+    const shown = Math.min(1, strength * 1.15);
+    const fine = 0.55 + 0.45 * Math.min(1, strength);
+    const pace = 0.7 + 0.3 * Math.min(1, strength);
+    for (let index = 0; index < this.drops.length; index++) {
+      const drop = this.drops[index]!;
+      drop.sprite.visible = on && index < this.drops.length * shown;
+      if (!drop.sprite.visible) continue;
+      drop.v += (drop.speed * pace * step) / height;
+      drop.u += (drop.speed * pace * slant * step) / width;
       if (drop.v > 1.05) {
         drop.v -= 1.1;
         drop.u = this.random();
@@ -867,13 +1009,15 @@ export class YardAmbient {
       drop.u = ((drop.u % 1) + 1) % 1;
       drop.sprite.position.set(visible.x + drop.u * visible.width, visible.y + drop.v * visible.height);
       drop.sprite.rotation = angle;
-      drop.sprite.scale.set((rain.length / Math.max(1, drop.sprite.texture.height)) * worldPerPixel);
+      const size = (rain.length / Math.max(1, drop.sprite.texture.height)) * worldPerPixel * fine;
+      drop.sprite.scale.set(size * (0.6 + 0.4 * fine), size);
       // Over the grade: softer at night, but still catching the light.
-      drop.sprite.alpha = rain.alpha * Math.min(1, strength * 1.2) * (1 - this.light.night * 0.45);
+      drop.sprite.alpha = rain.alpha * Math.min(1, 0.4 + strength) * (1 - this.light.night * 0.45);
     }
-    for (const splash of this.splashes) {
-      splash.sprite.visible = on;
-      if (!on) continue;
+    for (let index = 0; index < this.splashes.length; index++) {
+      const splash = this.splashes[index]!;
+      splash.sprite.visible = on && index < this.splashes.length * shown;
+      if (!splash.sprite.visible) continue;
       splash.age += step / 0.45;
       if (splash.age >= 1) {
         splash.age -= 1;
@@ -881,7 +1025,7 @@ export class YardAmbient {
         splash.v = 0.1 + this.random() * 0.9;
       }
       splash.sprite.position.set(visible.x + splash.u * visible.width, visible.y + splash.v * visible.height);
-      splash.sprite.scale.set(((rain.splashSize / Math.max(1, splash.sprite.texture.width)) * (0.3 + splash.age)) * worldPerPixel);
+      splash.sprite.scale.set(((rain.splashSize / Math.max(1, splash.sprite.texture.width)) * (0.3 + splash.age)) * worldPerPixel * fine);
       splash.sprite.alpha = (1 - splash.age) * strength * 0.8;
     }
   }
@@ -889,11 +1033,15 @@ export class YardAmbient {
   private drawLeaves(visible: Rect, width: number, height: number, step: number, worldPerPixel: number): void {
     const leafArt = this.take.critters.leaf;
     const presence = this.life.leaves;
-    for (const leaf of this.leaves) {
-      leaf.sprite.visible = presence > 0.02;
+    // A third of them in an ordinary wind, all of them (and quicker) in a gale.
+    const shown = (1 + (LEAF_GALE - 1) * this.mix.gust) / LEAF_GALE;
+    const pace = 0.5 + this.mix.wind + this.mix.gust * 1.2;
+    for (let index = 0; index < this.leaves.length; index++) {
+      const leaf = this.leaves[index]!;
+      leaf.sprite.visible = presence > 0.02 && index < this.leaves.length * shown;
       if (!leaf.sprite.visible) continue;
       leaf.phase += step;
-      leaf.u += (leaf.speed * (0.5 + this.mix.wind) * step) / width;
+      leaf.u += (leaf.speed * pace * step) / width;
       leaf.v += ((Math.sin(leaf.phase * 1.7) * 40 + 25) * step) / height;
       if (leaf.u > 1.05 || leaf.v > 1.05) {
         leaf.u = -0.05;

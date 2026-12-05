@@ -1,45 +1,67 @@
-import { devPick, onDevPick, setDevPick, type DevYardPick } from "@/game/yard/ambient/devOverrides";
-import { DEFAULT_TAKE_ID, YARD_LOOK_TAKES } from "@/game/yard/ambient/takes";
+import { onWeatherChoice, setWeatherChoice, WEATHER_CHOICES, weatherChoice, type WeatherChoice } from "@/game/yard/ambient/weather";
+import {
+  LOOK_CHOICES,
+  lookChoice,
+  onLookChoice,
+  onTimeChoice,
+  setLookChoice,
+  setTimeChoice,
+  TIME_CHOICES,
+  timePick,
+  type TimeChoice,
+} from "@/game/yard/ambient/yardChoice";
+import { DEFAULT_TAKE_ID } from "@/game/yard/ambient/takes";
 
 /**
  * DEV-ONLY look picker for the living yard (owner, 5 Dec 2026: "put all in
  * game for me to choose first"). A small "Look" chip on the own Modern main
- * yard; a press opens three rows of buttons: the look take (placeholder,
- * A-D), the clock (real, dawn, day, dusk, night, or a fast day) and the
- * weather (the Settings pick, or one forced). Every press shows at once, with
- * no reload, and this browser remembers it (`devOverrides.ts`).
+ * yard; a press opens three rows of buttons, the same picks as the Settings
+ * rows (it sets them: `yardChoice.ts`, `weather.ts`): the Look (Plain, A, B,
+ * D), the Time (Real, Dawn, Day, Dusk, Night, Fast) and the Weather (Auto or
+ * one of the eight). Every press shows at once, with no reload, and this
+ * browser remembers it, as Settings does.
  *
  * Imported only behind a literal `import.meta.env.DEV` check (`YardScene`),
  * so a production build has none of it, its words or its styles.
  */
 
+type Key = "look" | "time" | "weather";
+
 interface Choice {
-  readonly value: string | null;
+  readonly value: string;
   readonly label: string;
 }
 
-const LOOKS: readonly Choice[] = YARD_LOOK_TAKES.map((take) => ({
-  value: take.id,
-  label: take.id === "placeholder" ? "Plain" : take.id.toUpperCase(),
-}));
+const LOOKS: readonly Choice[] = LOOK_CHOICES.map((one) => ({ value: one.id, label: one.id === "placeholder" ? "Plain" : one.id.toUpperCase() }));
 
-const TIMES: readonly Choice[] = [
-  { value: null, label: "Real" },
-  { value: "06:30", label: "Dawn" },
-  { value: "12:00", label: "Day" },
-  { value: "18:40", label: "Dusk" },
-  { value: "22:00", label: "Night" },
-  { value: "12:00+60", label: "Fast" },
-];
+const TIME_WORDS: Readonly<Record<TimeChoice, string>> = { real: "Real", dawn: "Dawn", day: "Day", dusk: "Dusk", night: "Night", fast: "Fast" };
+const TIMES: readonly Choice[] = TIME_CHOICES.map((value) => ({ value, label: TIME_WORDS[value] }));
 
-const WEATHERS: readonly Choice[] = [
-  { value: null, label: "Mine" },
-  { value: "auto", label: "Auto" },
-  { value: "clear", label: "Clear" },
-  { value: "cloudy", label: "Cloud" },
-  { value: "rain", label: "Rain" },
-  { value: "snow", label: "Snow" },
-];
+const WEATHER_WORDS: Readonly<Record<WeatherChoice, string>> = {
+  auto: "Auto",
+  clear: "Clear",
+  sunny: "Sunny",
+  cloudy: "Cloud",
+  windy: "Windy",
+  drizzle: "Drizzle",
+  rain: "Rain",
+  snow: "Snow",
+  snowstorm: "Storm",
+};
+const WEATHERS: readonly Choice[] = WEATHER_CHOICES.map((value) => ({ value, label: WEATHER_WORDS[value] }));
+
+/** The picks now, as the buttons' values. */
+const picks = (): Record<Key, string> => ({
+  look: lookChoice() ?? DEFAULT_TAKE_ID,
+  time: timePick().choice,
+  weather: weatherChoice(),
+});
+
+const choose = (key: Key, value: string): void => {
+  if (key === "look") setLookChoice(value);
+  else if (key === "time") setTimeChoice(value as TimeChoice);
+  else setWeatherChoice(value as WeatherChoice);
+};
 
 const STYLE_ID = "yard-look-picker-style";
 const STYLE = `
@@ -102,15 +124,12 @@ const addStyle = (): void => {
   document.head.append(style);
 };
 
-const labelOf = (choices: readonly Choice[], value: string | null): string =>
-  choices.find((choice) => choice.value === value)?.label ?? value ?? "";
-
 export class YardLookPicker {
   readonly element: HTMLElement;
   private readonly chip: HTMLButtonElement;
   private readonly panel: HTMLElement;
-  private readonly buttons: { key: keyof DevYardPick; value: string | null; button: HTMLButtonElement }[] = [];
-  private readonly stop: () => void;
+  private readonly buttons: { key: Key; value: string; button: HTMLButtonElement }[] = [];
+  private readonly stops: (() => void)[];
 
   constructor(private readonly host: HTMLElement) {
     addStyle();
@@ -127,7 +146,7 @@ export class YardLookPicker {
     this.panel.hidden = true;
     this.panel.append(this.row("look", "Look", LOOKS), this.row("time", "Time", TIMES), this.row("weather", "Weather", WEATHERS));
     this.element.append(this.chip, this.panel);
-    this.stop = onDevPick(() => this.render());
+    this.stops = [onLookChoice(() => this.render()), onTimeChoice(() => this.render()), onWeatherChoice(() => this.render())];
     this.render();
   }
 
@@ -145,11 +164,11 @@ export class YardLookPicker {
   }
 
   destroy(): void {
-    this.stop();
+    for (const stop of this.stops) stop();
     this.element.remove();
   }
 
-  private row(key: keyof DevYardPick, name: string, choices: readonly Choice[]): HTMLElement {
+  private row(key: Key, name: string, choices: readonly Choice[]): HTMLElement {
     const row = document.createElement("div");
     row.className = "yard-look-picker__row";
     row.setAttribute("role", "group");
@@ -163,8 +182,8 @@ export class YardLookPicker {
       button.type = "button";
       button.className = "yard-look-picker__option";
       button.textContent = choice.label;
-      button.dataset["value"] = choice.value ?? "";
-      button.addEventListener("click", () => setDevPick({ [key]: choice.value }));
+      button.dataset["value"] = choice.value;
+      button.addEventListener("click", () => choose(key, choice.value));
       this.buttons.push({ key, value: choice.value, button });
       row.append(button);
     }
@@ -172,12 +191,9 @@ export class YardLookPicker {
   }
 
   private render(): void {
-    const pick = devPick() ?? { look: null, time: null, weather: null };
-    const look = LOOKS.some((choice) => choice.value === pick.look) ? pick.look : DEFAULT_TAKE_ID;
-    for (const { key, value, button } of this.buttons) {
-      const now = key === "look" ? look : pick[key];
-      button.setAttribute("aria-pressed", String(now === value));
-    }
-    this.chip.textContent = `Look ${labelOf(LOOKS, look)} · ${labelOf(TIMES, pick.time)} · ${labelOf(WEATHERS, pick.weather)}`;
+    const now = picks();
+    for (const { key, value, button } of this.buttons) button.setAttribute("aria-pressed", String(now[key] === value));
+    const label = (choices: readonly Choice[], value: string): string => choices.find((one) => one.value === value)?.label ?? value;
+    this.chip.textContent = `Look ${label(LOOKS, now.look)} · ${label(TIMES, now.time)} · ${label(WEATHERS, now.weather)}`;
   }
 }

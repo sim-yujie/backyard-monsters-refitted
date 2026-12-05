@@ -45,14 +45,14 @@ import { thanksgivingSkin } from "./thanksgivingSkin";
 import { YardTurkeys } from "./YardTurkeys";
 import { thanksgivingDressUp, YardDressUp } from "./YardDressUp";
 import { winterDressUp } from "./winterSkin";
-import { flakeCount, YardSnowfall } from "./YardSnowfall";
+import { flakeCount, MAX_STORM_FLAKES, STORM_FLAKES, YardSnowfall } from "./YardSnowfall";
 import { PresentGlows } from "./presentGlow";
 import { onQualityChange, quality } from "@/game/quality";
 import { YardAmbient } from "./ambient/YardAmbient";
 import { activeTake, onActiveTake } from "./ambient/activeTake";
 import { onWeatherChoice, weatherChoice } from "./ambient/weather";
 import { grassyGround } from "./ambient/ambientRules";
-import { devAmbientOff, onDevPick } from "./ambient/devOverrides";
+import { devAmbientOff } from "./ambient/devOverrides";
 import { livingYardOn } from "./ambient/ship";
 import { ambientSound } from "@/game/sound/ambientSound";
 import { reduceEffects } from "@/game/attack/juice";
@@ -162,23 +162,8 @@ export class YardRenderer {
   /** Whether a scene asked for the living yard ({@link setAmbient}). */
   private ambientWanted = false;
   private readonly unwatchWeather = onWeatherChoice(() => this.ambient.refresh());
-  /**
-   * Development build: the owner's dev picker (`ui/YardLookPicker.ts`) swaps
-   * the look take, the clock and the weather live.
-   */
-  private readonly unwatchDevPick: () => void = import.meta.env.DEV
-    ? (() => {
-        const stopTake = onActiveTake((take) => this.ambient.setTake(take));
-        const stopPick = onDevPick(() => {
-          this.ambient.refresh();
-          this.ambient.snap();
-        });
-        return () => {
-          stopTake();
-          stopPick();
-        };
-      })()
-    : () => {};
+  /** A new Look pick (Settings, or the dev chip) swaps the look take live (`ambient/yardChoice.ts`). */
+  private readonly unwatchTake = onActiveTake((take) => this.ambient.setTake(take));
   /** The ghost of a building's next look while its window offers the upgrade (beta 8); see `setUpgradePreview`. */
   private readonly upgradePreview = new UpgradePreview();
   /** Holds the ghost, so the blueprint view can hide it while the ghost keeps its own visibility. */
@@ -307,6 +292,14 @@ export class YardRenderer {
   private unwatchFrost: (() => void) | null = null;
   /** The snow sweeping in, or thawing away, while it does. */
   private frostFx: FrostSweep | null = null;
+  /**
+   * A Snowstorm's snow on the ground (living yard, owner 5 Dec 2026): the
+   * Christmas snow ground laid over the yard's own and faded in as the storm
+   * whitens it (`YardAmbient.snowCover`). Made the first time a storm whitens
+   * the ground, so no snow tiles are fetched before.
+   */
+  private stormGround: YardGround | null = null;
+  private stormGroundLaid: Parameters<YardGround["layout"]> | null = null;
   /** How the ground was last laid, for the sweep's veil to be laid the same. */
   private groundLaid: Parameters<YardGround["layout"]> | null = null;
   /** Follows the ground the player picks in Settings (`groundChoice.ts`). */
@@ -672,6 +665,35 @@ export class YardRenderer {
   }
 
   /**
+   * A Snowstorm's snow lying on the ground, one frame: the snow ground faded
+   * in by the ambient's cover. Not where the ground is snow already
+   * (Christmas, a frost raid, the Snow ground).
+   */
+  private coverGround(): void {
+    const cover = this.ambient.snowCover;
+    const laid = this.groundLaid;
+    const need =
+      cover > 0.001 && laid !== null && this.yard?.kind === "main" && !this.frostOn && !this.ground.seasonSnow && currentGround() !== "snow";
+    if (!need) {
+      if (this.stormGround) this.stormGround.root.visible = false;
+      return;
+    }
+    if (!this.stormGround) {
+      this.stormGround = new YardGround();
+      this.stormGround.setFrost(true);
+      this.stormGround.root.eventMode = "none";
+      this.root.addChildAt(this.stormGround.root, this.root.getChildIndex(this.ground.root) + 1);
+    }
+    if (this.stormGroundLaid !== laid) {
+      this.stormGroundLaid = laid;
+      this.stormGround.layout(...laid);
+      void this.stormGround.loadTiles();
+    }
+    this.stormGround.root.visible = true;
+    this.stormGround.root.alpha = cover;
+  }
+
+  /**
    * The Christmas snowfall, one frame: counted again when the screen's size
    * changes (`flakeCount`), then moved. Off outside Christmas, on Low, in an
    * Inferno yard, with reduced motion asked for, and with `?snow=0` on the
@@ -690,11 +712,15 @@ export class YardRenderer {
       this.yard.kind !== "inferno" &&
       !prefersReducedMotion() &&
       !snowSwitchedOff();
-    const key = on ? `${screen.width}x${screen.height}` : "";
+    // A Snowstorm (living yard) lays more flakes and blows them (`YardSnowfall.blow`).
+    const stormy = living && !this.frostOn && this.ambient.storm > 0.01;
+    const key = on ? `${screen.width}x${screen.height}${stormy ? ":storm" : ""}` : "";
     if (key !== this.snowScreen) {
       this.snowScreen = key;
-      this.snowfall.setFlakes(on ? flakeCount(screen.width, screen.height, quality()) : 0, screen.width < 600);
+      const flakes = on ? flakeCount(screen.width, screen.height, quality()) : 0;
+      this.snowfall.setFlakes(stormy ? Math.min(MAX_STORM_FLAKES, Math.round(flakes * STORM_FLAKES)) : flakes, screen.width < 600);
     }
+    this.snowfall.blow(stormy ? this.ambient.storm : 0, stormy);
     if (this.snowfall.count === 0) return;
     this.snowfall.root.visible = true;
     // The weather's snow eases in and out; a frost raid's sweep sets its own.
@@ -842,9 +868,11 @@ export class YardRenderer {
       if (this.turkeysOn) this.turkeys.update(deltaSeconds);
       this.stepFrostFx(visible);
       this.liveYard(visible, deltaSeconds);
+      this.coverGround();
       this.fallSnow(visible, deltaSeconds);
     } else {
       if (this.snowfall.count > 0) this.snowfall.root.visible = false;
+      if (this.stormGround) this.stormGround.root.visible = false;
       this.ambient.setActive(false);
     }
 
@@ -1782,8 +1810,10 @@ export class YardRenderer {
     this.dressUp.destroy();
     this.unwatchSnowQuality();
     this.unwatchWeather();
-    this.unwatchDevPick();
+    this.unwatchTake();
     this.ambient.destroy();
+    this.stormGround?.destroy();
+    this.stormGround = null;
     this.snowfall.destroy();
     this.presentGlows.destroy();
     this.planner.destroy();
