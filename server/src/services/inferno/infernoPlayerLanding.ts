@@ -8,7 +8,8 @@ import { InfernoMaproom } from "../../database/models/infernomaproom.model.js";
 import { Save } from "../../database/models/save.model.js";
 import { User } from "../../database/models/user.model.js";
 import { BaseType } from "../../enums/Base.js";
-import { attackNotBoundErr, noInfernoYardErr } from "../../errors/errors.js";
+import { attackNotBoundErr, attackResultPendingErr, noInfernoYardErr } from "../../errors/errors.js";
+import type { ClientSafeError } from "../../middleware/clientSafeError.js";
 import {
   HOUSING_BUNKER_TYPE,
   LOW_LEVEL_LOOT_CEILING,
@@ -24,6 +25,7 @@ import type { NeighbourData } from "../../types/NeighbourData.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { logger } from "../../utils/logger.js";
 import { awardLootPoints } from "../base/combat/lootPoints.js";
+import { isLateRowRefusal, readLandedResult, recordLandedResult, submittedAttackId } from "../base/landedResult.js";
 import { parseFlingLog } from "../base/attackCheckpoint.js";
 import { checkAttackBinding } from "../base/attackSession.js";
 import { buildingDataWithout, type AbandonedInput, type AbandonedOutcome } from "../base/combat/abandonedAttack.js";
@@ -69,7 +71,10 @@ type BaseSaveData = TypeOf<typeof BaseSaveSchema>;
  * save with no battle the server can fight, past a 10-second grace, lands as
  * having used its whole army (`spendsWholeArmy`: no free look). An attack
  * left without a final save is closed by the server from its last checkpoint
- * (`infernoPlayerFinalise.ts`, owner 27 Oct), through the same landing.
+ * (`infernoPlayerFinalise.ts`, owner 27 Oct), through the same landing, its
+ * battle fought on to its natural end (owner's fix A, patch 10.2). A final
+ * save that comes after its attack has landed is told it is saved, with that
+ * landing's `player` block (`answerLateSave`), not refused.
  *
  * The battle is the server's: the fling log cut to what the attack can do (no
  * bombs, no siege, each fling within a Housing Bunker's load), replayed over
@@ -113,6 +118,8 @@ export interface InfernoPlayerLanded {
 export interface InfernoPlayerLanding {
   save: Save;
   player: InfernoPlayerLanded | null;
+  /** A late save of an attack that had already landed, answered with that landing. */
+  alreadySaved?: true;
 }
 
 export const landInfernoPlayerAttack = async (
@@ -125,13 +132,87 @@ export const landInfernoPlayerAttack = async (
   const finalises = Boolean(saveData.over);
   const key = yard.basesaveid;
 
-  if (finalises && !(await acquireInfernoPlayerFinalLock(key))) throw attackNotBoundErr("finalising");
+  // Another copy of this save, or the finaliser, is landing it right now: the
+  // web client sends its save again in a few seconds (`replayTimeout`), and
+  // that copy is told it is saved.
+  if (finalises && !(await acquireInfernoPlayerFinalLock(key))) throw attackResultPendingErr();
 
+  let refused: ClientSafeError;
   try {
     return await land(ctx, user, saveData, yard, finalises);
+  } catch (err) {
+    if (!finalises || !isLateRowRefusal(err)) throw err;
+    refused = err;
   } finally {
     if (finalises) await releaseInfernoPlayerFinalLock(key);
   }
+  // Outside the lock: landing it now takes the lock itself.
+  return answerLateSave(user, saveData, yard, refused);
+};
+
+/**
+ * Answers a final save its binding refused because its attack is over (owner's
+ * fix A, patch 10.2): a phone that slept through the fight and woke to play it
+ * on, or a copy of a save that landed whose answer was lost.
+ *
+ * - The attack this save names has landed (by an earlier copy of this save,
+ *   or from its checkpoint by the finaliser): the save is told it is saved,
+ *   with that landing's `player` block and the yard as it now stands. Nothing
+ *   is written; the save's own figures are never read.
+ * - It has not, but its window has closed with the attack still open: it is
+ *   closed now, exactly as the minute sweep would close it
+ *   (`infernoPlayerFinalise.ts`), and answered the same way.
+ * - Anything else, a save naming no attack among them, keeps its refusal.
+ *
+ * @throws {ClientSafeError} `refused`, or `attackResultPendingErr` when the
+ *   close is busy elsewhere or failed (the sweep still lands it).
+ */
+const answerLateSave = async (
+  user: User,
+  saveData: BaseSaveData,
+  yard: Save,
+  refused: ClientSafeError
+): Promise<InfernoPlayerLanding> => {
+  const submitted = submittedAttackId(saveData.attackid);
+  if (submitted === undefined) throw refused;
+  const basesaveid = yard.basesaveid;
+  const read = () => readLandedResult<InfernoPlayerLanded>("inferno-player", user.userid, basesaveid, submitted, false);
+
+  let player = await read();
+  let landedNow = false;
+  if (!player) {
+    const open = await readInfernoPlayerSession(basesaveid);
+    if (open?.session.attackerid !== user.userid || open.session.attackid !== submitted) throw refused;
+
+    // Imported here: the finaliser imports this module's landing.
+    const { closeInfernoPlayerAttack } = await import("./infernoPlayerFinalise.js");
+    let outcome;
+    try {
+      outcome = await closeInfernoPlayerAttack(basesaveid, "late-save");
+    } catch (err) {
+      logger.error(`Closing the Inferno attack of ${user.username} on ${yard.baseid} for its late save failed: ${err}`);
+      throw attackResultPendingErr();
+    }
+    if (outcome === "busy") throw attackResultPendingErr();
+    player = await read();
+    landedNow = outcome === "landed";
+    if (!player) throw refused;
+  }
+
+  logger.info("Late Inferno player save of {username} (userid {userid}) on yard {baseid} answered as saved", {
+    event: "late-save-already-saved",
+    kind: "inferno-player",
+    userid: user.userid,
+    username: user.username,
+    baseid: yard.baseid,
+    attackid: submitted,
+    reason: (refused.data as { reason?: unknown } | undefined)?.reason,
+    landedNow,
+  });
+
+  // The yard as it stands now, read afresh: the landing wrote it in a context of its own.
+  const stored = await postgres.em.fork().findOne(Save, { basesaveid });
+  return { save: stored ?? yard, player, alreadySaved: true };
 };
 
 const land = async (
@@ -193,7 +274,8 @@ export const playerReplayInput = (
   yard: Save,
   log: FlingLog,
   tick: number,
-  left: boolean | undefined
+  left: boolean | undefined,
+  fightOn = false
 ): AbandonedInput | null =>
   battleReplayInput({
     flinglog: descentFightableLog(log, attack.flingerCapacity, attack.session.attackerAcademy),
@@ -209,6 +291,8 @@ export const playerReplayInput = (
     attacker: { champion: [], catapult: 0, siege: null },
     tick,
     left,
+    // An attack closed from its checkpoint fights on to its natural end (patch 10.2).
+    ...(fightOn && { fightOn }),
   });
 
 /**
@@ -360,7 +444,17 @@ export const writePlayerLanding = async (
     });
   }
 
-  // Spent: the lock is still held, so a copy of this save finds nothing.
+  const player: InfernoPlayerLanded = {
+    damage: Math.max(0, Math.min(100, Math.floor(battle?.damage ?? 0))),
+    loot: landed.lost,
+    lootcredited: landed.credited,
+    total: landed.total,
+    housedlost: landed.housedLost,
+  };
+  // What a late final save of this attack is answered with (`answerLateSave`).
+  await recordLandedResult("inferno-player", user.userid, yard.basesaveid, attack.session.attackid, player);
+
+  // Spent: the lock is still held, so a copy of this save is told it is saved.
   await endInfernoPlayerSession(yard.basesaveid, attack.session.attackid);
 
   // The defender's notice (WP 3.4), in a context of its own so it flushes
@@ -377,16 +471,7 @@ export const writePlayerLanding = async (
     logger.error(`The Inferno attack notice for yard ${yard.baseid} failed: ${err}`);
   }
 
-  return {
-    save: landed.target,
-    player: {
-      damage: Math.max(0, Math.min(100, Math.floor(battle?.damage ?? 0))),
-      loot: landed.lost,
-      lootcredited: landed.credited,
-      total: landed.total,
-      housedlost: landed.housedLost,
-    },
-  };
+  return { save: landed.target, player };
 };
 
 /**
