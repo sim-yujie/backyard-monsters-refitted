@@ -1,11 +1,11 @@
-import { artUrl } from "@/artUrl";
+import { AMBIENT_SET } from "@/game/sound/ambientSet";
 import { type LightBuilding, type LightSpot, type TakeArt, type YardLookTake } from "../lookTake";
 
 /**
  * The placeholder look: every picture drawn here on a small canvas (nothing
  * downloaded), plain shapes, so the engine can be seen working before the
- * painted takes land. The sounds are generated noise loops (see
- * `server/public/assets/sounds/ambient/placeholder/README.txt`).
+ * painted takes land. The sounds are the one shipped set, `AMBIENT_SET`
+ * (`game/sound/ambientSet.ts`), shared by every take.
  */
 
 /** A canvas `size` x `size` (or `width` x `height`), drawn by `paint`; null with no canvas (tests). */
@@ -292,10 +292,7 @@ export const PLACEHOLDER_TAKE: YardLookTake = {
     leaf: { art: [leaf("#c98a2e"), leaf("#a5c43a"), leaf("#d4652a")], size: 14, count: 10, speed: 160 },
   },
   puddles: { art: PUDDLE, shine: SHINE, ring: ring(64, 0.6), size: 90, count: 16 },
-  sounds: {
-    rain: { ogg: artUrl("/assets/sounds/ambient/placeholder/rain.ogg"), mp3: artUrl("/assets/sounds/ambient/placeholder/rain.mp3"), volume: 0.5 },
-    wind: { ogg: artUrl("/assets/sounds/ambient/placeholder/wind.ogg"), mp3: artUrl("/assets/sounds/ambient/placeholder/wind.mp3"), volume: 0.4 },
-    night: { ogg: artUrl("/assets/sounds/ambient/placeholder/night.ogg"), mp3: artUrl("/assets/sounds/ambient/placeholder/night.mp3"), volume: 0.35 },
-  },
+  sounds: AMBIENT_SET,
+
 };
 

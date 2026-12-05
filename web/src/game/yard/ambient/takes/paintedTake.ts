@@ -107,7 +107,7 @@ export const spotsBy =
     }
   };
 
-/** The painted takes keep the placeholder's sounds (looks only in this job). */
+/** The painted takes share the placeholder's sounds: the one shipped set (`game/sound/ambientSet.ts`). */
 export const SOUNDS: YardLookTake["sounds"] = PLACEHOLDER_TAKE.sounds;
 
 /** The grass, critter and weather pictures every painted take has, by its folder. */

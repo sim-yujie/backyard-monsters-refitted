@@ -17,7 +17,7 @@ import { TAKE_D } from "./takes/d";
 import type { YardLookTake } from "./lookTake";
 import { WEATHER_CHOICES, type WeatherChoice } from "./weather";
 import type { Sprite } from "pixi.js";
-import type { AmbientLevels } from "@/game/sound/ambientSound";
+import type { AmbientScene } from "@/game/sound/ambientScene";
 
 const building = (id: number, type: number, x: number, y: number, size = 70): YardBuilding =>
   ({
@@ -52,7 +52,7 @@ const ambientAt = (
   level: Quality,
   options: Partial<AmbientSituation> & { clock?: string; weather?: WeatherChoice; take?: YardLookTake } = {},
 ) => {
-  const sounds: AmbientLevels[] = [];
+  const sounds: AmbientScene[] = [];
   const [hours, minutes] = (options.clock ?? "12:00").split(":").map(Number);
   const now = new Date(2026, 6, 1, hours, minutes).getTime();
   const ambient = new YardAmbient(options.take ?? PLACEHOLDER_TAKE, {
@@ -159,14 +159,23 @@ describe("YardAmbient", () => {
     await run(night.ambient);
     expect(night.ambient.grade.children[0]!.visible).toBe(true);
     const last = night.sounds.at(-1)!;
-    expect(last.rain).toBe(1);
-    expect(last.night).toBe(0);
+    expect(last.beds.rain).toBe(1);
+    expect(last.beds["night-summer"]).toBe(0);
+    expect(last.calls.owl).toBe(0);
     const noon = ambientAt("high", { clock: "12:00", weather: "clear" });
     await run(noon.ambient);
     expect(noon.ambient.grade.children[0]!.visible).toBe(false);
     const crickets = ambientAt("high", { clock: "23:00", weather: "clear" });
     await run(crickets.ambient);
-    expect(crickets.sounds.at(-1)!.night).toBeGreaterThan(0.9);
+    // July: the summer chorus, owls and frogs; no birds at 23:00.
+    const clearNight = crickets.sounds.at(-1)!;
+    expect(clearNight.season).toBe("summer");
+    expect(clearNight.beds["night-summer"]).toBeGreaterThan(0.9);
+    expect(clearNight.calls.birds).toBe(0);
+    expect(clearNight.calls.frog).toBeGreaterThan(0.9);
+    const birds = noon.sounds.at(-1)!;
+    expect(birds.calls.birds).toBeGreaterThan(0.6);
+    expect(birds.beds.breeze).toBeGreaterThan(0.5);
   });
 
   it("silences the sounds when switched off", async () => {

@@ -156,7 +156,7 @@ export class YardRenderer {
     reduceEffects: () => reduceEffects(),
     groundIsSnow: () => currentGround() === "snow",
     groundIsGrassy: () => grassyGround(currentGround()),
-    sound: (take, levels) => ambientSound().set(take.sounds, levels),
+    sound: (take, scene) => ambientSound().set(take.sounds, scene),
     silence: () => ambientSound().silence(),
   });
   /** Whether a scene asked for the living yard ({@link setAmbient}). */

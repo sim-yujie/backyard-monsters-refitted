@@ -2,7 +2,7 @@ import { Assets, Container, Sprite, Texture } from "pixi.js";
 import { artUrl } from "@/artUrl";
 import type { Quality } from "@/game/quality";
 import type { Season } from "@/game/season";
-import type { AmbientLevels } from "@/game/sound/ambientSound";
+import { ambientScene, type AmbientScene } from "@/game/sound/ambientScene";
 import { seeded } from "../YardSnowfall";
 import type { Rect } from "../YardGrid";
 import type { Yard } from "../yardModel";
@@ -113,7 +113,7 @@ export interface AmbientSituation {
   readonly groundIsGrassy: () => boolean;
   readonly now?: () => number;
   /** The weather sounds' sink (`game/sound/ambientSound.ts`). */
-  readonly sound?: (take: YardLookTake, levels: AmbientLevels) => void;
+  readonly sound?: (take: YardLookTake, scene: AmbientScene) => void;
   readonly silence?: () => void;
 }
 
@@ -611,12 +611,9 @@ export class YardAmbient {
     this.cover = this.primeCover ? (storming ? 1 : 0) : stepSnowCover(this.cover, storming, step);
     this.primeCover = false;
     this.life = lifeFor(this.light, this.mix, this.snowyGround(), this.situation.groundIsGrassy(), this.cover);
-    const fine = clamp01(1 - Math.max(this.mix.rain, this.mix.snow) * 2);
-    this.situation.sound?.(this.take, {
-      rain: this.mix.rain,
-      wind: clamp01((this.mix.wind - 0.2) / 0.8) * (1 - this.mix.rain * 0.4),
-      night: this.snowyGround() ? 0 : clamp01((this.light.night - 0.4) * 2.5) * fine,
-    });
+    // The sounds follow the same eased mix and light (`ambientScene`): beds glide, birds fade through dusk.
+    const scene = ambientScene({ light: this.light, mix: this.mix, month: new Date(now).getMonth(), snowyGround: this.snowyGround() });
+    this.situation.sound?.(this.take, scene);
   }
 
   private drawGrade(visible: Rect): void {
