@@ -159,6 +159,23 @@ describe("the end plugin", () => {
     expect(items.map((item) => item.querySelector(".res-amount__value")?.textContent)).toEqual(["+7", "0", "0", "0"]);
   });
 
+  it("shows a late Map Room 2 save the server answers as already saved as a saved result, its banked loot shown (patch 10.2)", async () => {
+    const save = vi.fn(
+      async (_payload: AttackSavePayload): Promise<BaseSaveResponse> =>
+        ({ error: 0, basesaveid: 1, alreadysaved: 1, lootcredited: { r1: 31, r2: 0, r3: 0, r4: 0 } }) as BaseSaveResponse,
+    );
+    act();
+    mount(save);
+    session.retreat();
+    await flush();
+    const status = modal.querySelector(".attack-end__status")!;
+    expect(status.textContent).toBe("Result saved.");
+    expect(status.textContent).not.toMatch(/no longer yours|permission/);
+    expect(modal.querySelector<HTMLElement>(".attack-end__retry")!.hidden).toBe(true);
+    const items = [...modal.querySelectorAll<HTMLElement>(".attack-end__loot-item")];
+    expect(items.map((item) => item.querySelector(".res-amount__value")?.textContent)).toEqual(["+31", "0", "0", "0"]);
+  });
+
   it("says the Repeat plan was not saved when the camp was already damaged (patch 8.2)", async () => {
     const save = vi.fn(
       async (_payload: AttackSavePayload): Promise<BaseSaveResponse> =>

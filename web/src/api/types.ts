@@ -479,10 +479,11 @@ export interface BaseSaveResponse extends ApiEnvelope {
   /** What the attacker's pool banked of the loot, on the save that ends an attack (issue #166). */
   lootcredited?: Resources;
   /**
-   * 1 when a Map Room 1 tribe attack had already landed before this final
-   * save arrived (a phone that slept through the fight, or a copy of a save
-   * that landed): the answer is that landing, `lootcredited` included, and
-   * the end panel shows it as any saved result (patch 10.2).
+   * 1 when the attack had already landed before this final save arrived (a
+   * phone that slept through the fight, or a copy of a save that landed), on
+   * any kind of attack: the answer is that landing (`lootcredited`, and the
+   * `descent`, `tribe`, `player` or `eventyard` block it had), and the end
+   * panel shows it as any saved result (patch 10.2).
    */
   alreadysaved?: 1;
   /**
