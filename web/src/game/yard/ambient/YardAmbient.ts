@@ -463,7 +463,7 @@ export class YardAmbient {
   }
 
   /**
-   * Shows another look take (development build: the owner's dev picker):
+   * Shows another look take (the player's Look pick, in Settings or on the dev chip):
    * everything laid again with its art once it has arrived; the grade
    * changes at once.
    */
