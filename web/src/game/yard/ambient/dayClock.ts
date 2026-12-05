@@ -1,5 +1,3 @@
-import { devClock, type DevClock } from "./devOverrides";
-
 /**
  * Day and night on the player's own clock (owner, 5 Dec 2026): the device's
  * local time, fixed sunrise and sunset (no location asked), smooth dusk and
@@ -45,14 +43,3 @@ export const daylightAt = (minutes: number): Daylight => {
 
 /** Minutes after midnight of `date` on the device's clock, with seconds. */
 export const localMinutes = (date: Date): number => date.getHours() * 60 + date.getMinutes() + date.getSeconds() / 60;
-
-const pageStart = Date.now();
-
-/**
- * The minutes after midnight the yard shows now: the device's clock, or the
- * dev one (`?yardtime=` or the dev picker: held, or sped up from when it was picked).
- */
-export const yardMinutes = (now: number = Date.now(), dev: DevClock | null = devClock()): number => {
-  if (!dev) return localMinutes(new Date(now));
-  return (dev.minutes + ((now - (dev.from ?? pageStart)) / 60_000) * dev.speed) % 1440;
-};

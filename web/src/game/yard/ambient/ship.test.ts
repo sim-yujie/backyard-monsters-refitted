@@ -10,7 +10,8 @@ vi.mock("pixi.js", async (original) => {
 import { yardBounds } from "../YardGrid";
 import type { Yard } from "../yardModel";
 import { pickTake } from "./activeTake";
-import { DEV_PICK_KEY, devClock, devLookId, devPick, devWeather, onDevPick, resetDevPickForTests, setDevPick } from "./devOverrides";
+import { devClock, devLookId, devWeather } from "./devOverrides";
+import { LOOK_KEY, lookChoice, onLookChoice, resetYardChoicesForTests, setLookChoice } from "./yardChoice";
 import { LIVING_YARD_SHIPPED, livingYardOn } from "./ship";
 import { DEFAULT_TAKE_ID } from "./takes";
 import { TAKE_A } from "./takes/a";
@@ -53,7 +54,7 @@ const situation = {
 afterEach(() => {
   vi.unstubAllEnvs();
   resetYardViewForTests();
-  resetDevPickForTests();
+  resetYardChoicesForTests();
   assets.load.mockClear();
 });
 
@@ -77,15 +78,11 @@ describe("ship switch", () => {
     expect(yardViewAvailable()).toBe(false);
     expect(enterYardView()).toBe(false);
     expect(disconnect).not.toHaveBeenCalled();
-    expect(devPick()).toBeNull();
+    expect(devLookId("?yardlook=a")).toBeNull();
     expect(devLookId()).toBeNull();
     expect(devClock()).toBeNull();
     expect(devWeather()).toBeNull();
     expect(pickTake().id).toBe(DEFAULT_TAKE_ID);
-    // A dev pick cannot be made in production either.
-    const store = memoryStore();
-    setDevPick({ look: "a" }, store);
-    expect(store.getItem(DEV_PICK_KEY)).toBeNull();
   });
 
   it("development: Yard view offered on the yard", () => {
@@ -106,19 +103,22 @@ describe("ship switch", () => {
   });
 });
 
-describe("dev pick", () => {
-  it("is remembered in this browser and heard at once", () => {
+describe("Look pick", () => {
+  it("is remembered in this browser, heard at once, and picks the take (production too, once shipped)", () => {
     const store = memoryStore();
     const heard = vi.fn();
-    expect(devPick()).not.toBeNull();
-    onDevPick(heard);
-    setDevPick({ look: "c", time: "22:00", weather: "rain" }, store);
-    expect(JSON.parse(store.getItem(DEV_PICK_KEY)!)).toEqual({ look: "c", time: "22:00", weather: "rain" });
-    expect(devLookId()).toBe("c");
-    expect(devClock()?.minutes).toBe(22 * 60);
-    expect(devWeather()).toBe("rain");
-    expect(pickTake().id).toBe("c");
-    expect(heard).toHaveBeenCalledTimes(1);
+    onLookChoice(heard);
+    expect(setLookChoice("b", store)).toBe(true);
+    expect(store.getItem(LOOK_KEY)).toBe("b");
+    expect(lookChoice()).toBe("b");
+    expect(pickTake().id).toBe("b");
+    vi.stubEnv("DEV", false);
+    expect(pickTake().id).toBe("b");
+    expect(heard).toHaveBeenCalledWith("b");
+    // C is gone: a kept "c" (or anything unknown) is the default take.
+    expect(setLookChoice("c", store)).toBe(true);
+    expect(store.getItem(LOOK_KEY)).toBeNull();
+    expect(pickTake().id).toBe(DEFAULT_TAKE_ID);
   });
 
   it("swaps a living yard's take without a reload", () => {

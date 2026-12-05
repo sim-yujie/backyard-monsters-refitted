@@ -18,7 +18,17 @@
  */
 
 import { reduceEffects, setReduceEffects } from "@/game/attack/juice";
-import { setWeatherChoice, weatherChoice, type WeatherChoice } from "@/game/yard/ambient/weather";
+import { setWeatherChoice, WEATHER_CHOICES, weatherChoice, type WeatherChoice } from "@/game/yard/ambient/weather";
+import {
+  LOOK_CHOICES,
+  lookChoice,
+  setLookChoice,
+  setTimeChoice,
+  TIME_CHOICES,
+  timePick,
+  type TimeChoice,
+} from "@/game/yard/ambient/yardChoice";
+import { DEFAULT_TAKE_ID } from "@/game/yard/ambient/takes";
 import { ambientSoundOn, setAmbientSoundOn } from "@/game/sound/ambientSound";
 import { livingYardOn } from "@/game/yard/ambient/ship";
 import type { AvatarPicker } from "@/ui/AvatarPicker";
@@ -42,7 +52,7 @@ import { CountryPicker } from "@/ui/CountryPicker";
 import "@/ui/styles/country.css";
 import { ApiError, NetworkError } from "@/api/http";
 import { usernameProblem } from "@/game/account/rules/accountRules";
-import { saveClassicLook, savedClassicLook, saveMusicChoice, savedMusicChoice, type MusicChoice } from "@/game/classicLook";
+import { classicLook, saveClassicLook, savedClassicLook, saveMusicChoice, savedMusicChoice, type MusicChoice } from "@/game/classicLook";
 import { setWorldChatOn, worldChatOn } from "@/game/chat/worldChatSetting";
 import { effectsQuality, screenShakeOn, setEffectsQuality, setScreenShake, type EffectsQuality } from "@/game/attack/juice";
 import {
@@ -143,13 +153,25 @@ export const SETTINGS_TEXT = {
     clear: "Game letters for titles, plainer letters for the rest.",
     readable: "Plain letters that are easy to tell apart, everywhere.",
   },
+  yardTitle: "Your yard",
+  yardLookLabel: "Look",
+  yardTimeLabel: "Time",
+  yardTime: { real: "Real", dawn: "Dawn", day: "Day", dusk: "Dusk", night: "Night", fast: "Fast" } as Record<TimeChoice, string>,
+  yardTimeHint: "Real follows your clock.",
+  yardTimeFastHint: "A whole day and night in 24 minutes.",
   weatherLabel: "Weather",
-  weatherAuto: "Auto",
-  weatherClear: "Clear",
-  weatherCloudy: "Cloudy",
-  weatherRain: "Rain",
-  weatherSnow: "Snow",
-  weatherHint: "Your yard's sky, in the Modern look. Auto changes with the time of year.",
+  weather: {
+    auto: "Auto",
+    clear: "Clear",
+    sunny: "Sunny",
+    cloudy: "Cloudy",
+    windy: "Windy",
+    drizzle: "Drizzle",
+    rain: "Rain",
+    snow: "Snow",
+    snowstorm: "Snowstorm",
+  } as Record<WeatherChoice, string>,
+  weatherHint: "Auto changes with the time of year.",
   weatherSoundsLabel: "Weather sounds",
   weatherSoundsHint: "Soft rain, wind and night sounds in your yard, at the sound volume.",
   downloadLabel: "Quality",
@@ -309,7 +331,7 @@ export const openAccountSettings = (options: AccountSettingsOptions): Popup => {
     panes.account.append(ownProfile.element);
   } else if (options.avatarPicker) panes.account.append(options.avatarPicker.element);
   panes.account.append(status);
-  panes.look.append(lookSection(), effectsSection());
+  panes.look.append(lookSection(), ...(livingYardOn() && !classicLook() ? [yardSection()] : []), effectsSection());
   popup.setContent(body).mount(options.container);
   void ownProfile?.load();
 
@@ -689,45 +711,100 @@ const effectsSection = (): HTMLElement => {
   quality.setAttribute("aria-describedby", qualityHint.id);
   quality.addEventListener("change", () => setEffectsQuality(quality.value as EffectsQuality));
 
-  section.append(heading, reduceRow, reduceHint, shakeRow, shakeHint, qualityRow, qualityHint, ...downloadRow(), ...(livingYardOn() ? weatherRows() : []));
+  section.append(heading, reduceRow, reduceHint, shakeRow, shakeHint, qualityRow, qualityHint, ...downloadRow());
   return section;
 };
 
-/**
- * The living yard's weather (owner, 5 Dec 2026): "Weather: Auto / Clear /
- * Cloudy / Rain / Snow" (`game/yard/ambient/weather.ts`) and the "Weather
- * sounds" switch (`game/sound/ambientSound.ts`), both kept in this browser
- * and shown at once. Not in production until the living yard ships
- * (`game/yard/ambient/ship.ts`).
- */
-const weatherRows = (): HTMLElement[] => {
+/** A labelled select row (`account-settings__toggle`), with its hint line under it. */
+const selectRow = (
+  id: string,
+  label: string,
+  options: readonly (readonly [value: string, text: string])[],
+  value: string,
+  hintText: string,
+): { row: HTMLElement; select: HTMLSelectElement; hint: HTMLParagraphElement } => {
   const row = document.createElement("label");
   row.className = "account-settings__toggle";
   const words = document.createElement("span");
-  words.textContent = SETTINGS_TEXT.weatherLabel;
+  words.textContent = label;
   const select = document.createElement("select");
-  select.id = "settings-weather";
+  select.id = id;
   select.className = "account-settings__select";
-  for (const [value, text] of [
-    ["auto", SETTINGS_TEXT.weatherAuto],
-    ["clear", SETTINGS_TEXT.weatherClear],
-    ["cloudy", SETTINGS_TEXT.weatherCloudy],
-    ["rain", SETTINGS_TEXT.weatherRain],
-    ["snow", SETTINGS_TEXT.weatherSnow],
-  ] as const) {
+  for (const [optionValue, text] of options) {
     const option = document.createElement("option");
-    option.value = value;
+    option.value = optionValue;
     option.textContent = text;
     select.append(option);
   }
-  select.value = weatherChoice();
+  select.value = value;
   row.append(words, select);
   const hint = document.createElement("p");
   hint.className = "field__hint";
-  hint.id = "settings-weather-hint";
-  hint.textContent = SETTINGS_TEXT.weatherHint;
+  hint.id = `${id}-hint`;
+  hint.setAttribute("aria-live", "polite");
+  hint.textContent = hintText;
   select.setAttribute("aria-describedby", hint.id);
-  select.addEventListener("change", () => setWeatherChoice(select.value as WeatherChoice));
+  return { row, select, hint };
+};
+
+/**
+ * The living yard (owner, 5 Dec 2026), Modern look only: the Look (Plain, A,
+ * B, D), the Time (Real, Dawn, Day, Dusk, Night, Fast) and the Weather (Auto
+ * or one of eight), kept in this browser and shown at once
+ * (`game/yard/ambient/yardChoice.ts`, `weather.ts`), and the "Weather sounds"
+ * switch (`game/sound/ambientSound.ts`). Not in production until the living
+ * yard ships (`game/yard/ambient/ship.ts`).
+ */
+const yardSection = (): HTMLElement => {
+  const section = document.createElement("div");
+  section.className = "account-settings__section";
+  section.id = "settings-yard";
+  const heading = document.createElement("h3");
+  heading.className = "account-settings__heading";
+  heading.textContent = SETTINGS_TEXT.yardTitle;
+
+  const look = selectRow(
+    "settings-yard-look",
+    SETTINGS_TEXT.yardLookLabel,
+    LOOK_CHOICES.map((one) => [one.id, one.label] as const),
+    lookChoice() ?? DEFAULT_TAKE_ID,
+    "",
+  );
+  look.hint.hidden = true;
+  look.select.addEventListener("change", () => {
+    const saved = setLookChoice(look.select.value);
+    look.hint.hidden = saved;
+    look.hint.textContent = saved ? "" : SETTINGS_TEXT.lookFailed;
+    look.hint.classList.toggle("field__hint--error", !saved);
+  });
+
+  const timeHint = (choice: TimeChoice): string => (choice === "fast" ? SETTINGS_TEXT.yardTimeFastHint : SETTINGS_TEXT.yardTimeHint);
+  const time = selectRow(
+    "settings-yard-time",
+    SETTINGS_TEXT.yardTimeLabel,
+    TIME_CHOICES.map((choice) => [choice, SETTINGS_TEXT.yardTime[choice]] as const),
+    timePick().choice,
+    timeHint(timePick().choice),
+  );
+  time.select.addEventListener("change", () => {
+    const choice = time.select.value as TimeChoice;
+    const saved = setTimeChoice(choice);
+    time.hint.textContent = saved ? timeHint(choice) : SETTINGS_TEXT.lookFailed;
+    time.hint.classList.toggle("field__hint--error", !saved);
+  });
+
+  const weather = selectRow(
+    "settings-weather",
+    SETTINGS_TEXT.weatherLabel,
+    WEATHER_CHOICES.map((choice) => [choice, SETTINGS_TEXT.weather[choice]] as const),
+    weatherChoice(),
+    SETTINGS_TEXT.weatherHint,
+  );
+  weather.select.addEventListener("change", () => {
+    const saved = setWeatherChoice(weather.select.value as WeatherChoice);
+    weather.hint.textContent = saved ? SETTINGS_TEXT.weatherHint : SETTINGS_TEXT.lookFailed;
+    weather.hint.classList.toggle("field__hint--error", !saved);
+  });
 
   const soundRow = document.createElement("label");
   soundRow.className = "account-settings__toggle";
@@ -744,7 +821,9 @@ const weatherRows = (): HTMLElement[] => {
   soundHint.textContent = SETTINGS_TEXT.weatherSoundsHint;
   sound.setAttribute("aria-describedby", soundHint.id);
   sound.addEventListener("change", () => setAmbientSoundOn(sound.checked));
-  return [row, hint, soundRow, soundHint];
+
+  section.append(heading, look.row, look.hint, time.row, time.hint, weather.row, weather.hint, soundRow, soundHint);
+  return section;
 };
 
 /** What a level does, in a line; High on a phone or tablet says its monsters are the lighter ones. */
