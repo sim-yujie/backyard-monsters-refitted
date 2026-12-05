@@ -1,9 +1,21 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type * as Pixi from "pixi.js";
+
+// The painted takes' files are not fetched in a test: each loads as a plain white picture.
+vi.mock("pixi.js", async (original) => {
+  const pixi = await original<typeof Pixi>();
+  return { ...pixi, Assets: { ...pixi.Assets, load: () => Promise.resolve(pixi.Texture.WHITE) } };
+});
 import type { Quality } from "@/game/quality";
 import { yardBounds } from "../YardGrid";
 import type { Yard, YardBuilding } from "../yardModel";
 import { openSpots, YardAmbient, type AmbientSituation } from "./YardAmbient";
 import { PLACEHOLDER_TAKE } from "./takes/placeholder";
+import { TAKE_A } from "./takes/a";
+import { TAKE_B } from "./takes/b";
+import { TAKE_C } from "./takes/c";
+import { TAKE_D } from "./takes/d";
+import type { YardLookTake } from "./lookTake";
 import type { WeatherChoice } from "./weather";
 import type { AmbientLevels } from "@/game/sound/ambientSound";
 
@@ -36,11 +48,14 @@ const yard = (): Yard =>
 
 const VIEW = { x: 0, y: 0, width: 1280, height: 720 };
 
-const ambientAt = (level: Quality, options: Partial<AmbientSituation> & { clock?: string; weather?: WeatherChoice } = {}) => {
+const ambientAt = (
+  level: Quality,
+  options: Partial<AmbientSituation> & { clock?: string; weather?: WeatherChoice; take?: YardLookTake } = {},
+) => {
   const sounds: AmbientLevels[] = [];
   const [hours, minutes] = (options.clock ?? "12:00").split(":").map(Number);
   const now = new Date(2026, 6, 1, hours, minutes).getTime();
-  const ambient = new YardAmbient(PLACEHOLDER_TAKE, {
+  const ambient = new YardAmbient(options.take ?? PLACEHOLDER_TAKE, {
     choice: () => options.weather ?? "clear",
     quality: () => level,
     reducedMotion: () => false,
@@ -88,9 +103,19 @@ describe("YardAmbient", () => {
     expect(m.drops).toBe(Math.round(h.drops! / 2));
     expect(m.butterflies).toBe(Math.round(h.butterflies! / 2));
     for (const piece of ["tufts", "puddles", "clouds", "butterflies", "fireflies", "drops", "leaves"]) expect(l[piece]).toBe(0);
-    // The night lights stay on every Quality; walls stay dark.
-    expect(l.lights).toBe(h.lights);
-    expect(h.lights).toBeGreaterThan(0);
+    // No building night lights on any Quality (owner, 5 Dec 2026: night = darker yard + fireflies).
+    expect(l.lights).toBe(0);
+    expect(h.lights).toBe(0);
+  });
+
+  it("lights no building at night, on any take; the fireflies stay", async () => {
+    for (const take of [PLACEHOLDER_TAKE, TAKE_A, TAKE_B, TAKE_C, TAKE_D]) {
+      const night = ambientAt("high", { clock: "23:00", take });
+      await run(night.ambient);
+      expect(night.ambient.counts.lights).toBe(0);
+      expect(night.ambient.counts.fireflies).toBeGreaterThan(0);
+      expect(night.ambient.glow.children.length).toBe(night.ambient.counts.fireflies);
+    }
   });
 
   it("counts reduced motion and Reduce effects as Low", async () => {

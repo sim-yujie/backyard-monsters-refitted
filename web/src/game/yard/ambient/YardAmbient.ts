@@ -8,6 +8,7 @@ import type { Rect } from "../YardGrid";
 import type { Yard } from "../yardModel";
 import {
   ambientDetail,
+  BUILDING_NIGHT_LIGHTS,
   countAt,
   gradeColour,
   lifeFor,
@@ -168,7 +169,8 @@ const loadTake = async (take: YardLookTake): Promise<TakeTextures> => {
   const all = (list: readonly TakeArt[]): Promise<Texture[]> => Promise.all(list.map(loadArt));
   const [glow, streak, splash, cloud, tufts, flowers, ripple, butterfly, firefly, bird, leaves, puddle, shine, ring] =
     await Promise.all([
-      loadArt(take.lights.glow),
+      // No building lights (`ambientRules.ts`): their glow is never fetched.
+      BUILDING_NIGHT_LIGHTS ? loadArt(take.lights.glow) : Promise.resolve(Texture.EMPTY),
       loadArt(take.rain.streak),
       take.rain.splash ? loadArt(take.rain.splash) : Promise.resolve(null),
       loadArt(take.clouds.shadow),
@@ -654,8 +656,8 @@ export class YardAmbient {
       }
     }
 
-    // Night lights, on every detail.
-    for (const building of yard.buildings) {
+    // Night lights, on every detail: none while the owner has them off (`BUILDING_NIGHT_LIGHTS`).
+    for (const building of BUILDING_NIGHT_LIGHTS ? yard.buildings : []) {
       const kind = lightKind(building.type);
       if (kind === "dark") continue;
       const spots: readonly LightSpot[] = take.lights.spots({

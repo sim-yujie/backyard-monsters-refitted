@@ -74,6 +74,15 @@ export const lifeFor = (light: Daylight, mix: WeatherMix, snowy: boolean, grassy
   };
 };
 
+/**
+ * Building night lights (owner, desk yard-lights-which, 5 Dec 2026: "ALL"):
+ * none. No building lights up at night, whatever the take says (windows,
+ * lamps, harvester glows, the Town Hall, towers, the light pools on the
+ * ground): night is the darker yard and the fireflies. The takes keep their
+ * `lights` part, so turning this back on needs no new art.
+ */
+export const BUILDING_NIGHT_LIGHTS = false as boolean;
+
 /** How lit the night lights are: from early dusk, and a little on a dark rainy day. */
 export const lightsLevel = (light: Daylight, mix: WeatherMix): number => {
   const evening = clamp01((light.night - 0.15) / 0.55);

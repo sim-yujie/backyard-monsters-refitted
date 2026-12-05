@@ -24,7 +24,7 @@
  * | Part              | Art (each a {@link TakeArt})                    | Numbers                                     |
  * | ----------------- | ----------------------------------------------- | ------------------------------------------- |
  * | `grade`           | none: colours                                   | night / dusk / cloud / rain colour grade    |
- * | `lights`          | `glow`: a soft white round glow                 | `spots(building)`: where each light sits    |
+ * | `lights`          | `glow`: a soft white round glow (NOT SHOWN: building night lights are off, `BUILDING_NIGHT_LIGHTS` in `ambientRules.ts`) | `spots(building)`: where each light sits |
  * | `rain`            | `streak`: one drop streak; `splash`             | drops per screen px, speed, slant, length   |
  * | `clouds`          | `shadow`: a soft dark cloud shadow              | size, count, alpha, drift speed             |
  * | `snow`            | `flake`: one flake (null keeps today's dot)     | `density` (x today's flake count)           |
