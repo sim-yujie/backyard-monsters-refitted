@@ -12,6 +12,7 @@ import { korath3dSheet } from "./korath3dTrial";
 import { krallen3dSheet } from "./krallen3dTrial";
 import { drull3dLayouts, drull3dSheet } from "./drull3dTrial";
 import { krampus3dSheet } from "./krampus3dTrial";
+import { krampusNeonLayouts, krampusNeonSheet } from "./krampusNeonTrial";
 
 /**
  * Picking a cell out of a monster sprite sheet.
@@ -685,19 +686,25 @@ export function applyLayout(
 const withLayout = (sheet: MonsterSheet): AnimatedSheet =>
   classicLook() ? sheet : (champion3dLayout(sheet) ?? applyLayout(sheet));
 
-const champion3dLayoutCache = new Map<MonsterSheet, AnimatedSheet>();
+const champion3dLayoutCache = new WeakMap<object, Map<MonsterSheet, AnimatedSheet>>();
 
 /**
  * A 3D champion sheet's own layout, where it differs from the painting's
- * (Gorgo level 6's anchor, Fomor's added attack row, Drull's packed levels 4 and 6) and the 3D
- * champions are on (`champ3dSwitch.ts`); the same object each time. Else
- * undefined.
+ * (Gorgo level 6's anchor, Fomor's added attack row, Drull's packed levels 4 and 6,
+ * or dev-only `?krampus3d=1`'s animated idle rows) and the 3D champions are on;
+ * the same object each time. Else undefined.
  */
 const champion3dLayout = (sheet: MonsterSheet): AnimatedSheet | undefined => {
-  const layouts = gorgo3dLayouts(sheet.file) ?? fomor3dLayouts(sheet.file) ?? drull3dLayouts(sheet.file);
+  const layouts =
+    (import.meta.env.DEV ? krampusNeonLayouts(sheet.file) : undefined) ??
+    gorgo3dLayouts(sheet.file) ??
+    fomor3dLayouts(sheet.file) ??
+    drull3dLayouts(sheet.file);
   if (!layouts) return undefined;
-  let laid = champion3dLayoutCache.get(sheet);
-  if (!laid) champion3dLayoutCache.set(sheet, (laid = applyLayout(sheet, layouts)));
+  let bySheet = champion3dLayoutCache.get(layouts);
+  if (!bySheet) champion3dLayoutCache.set(layouts, (bySheet = new Map()));
+  let laid = bySheet.get(sheet);
+  if (!laid) bySheet.set(sheet, (laid = applyLayout(sheet, layouts)));
   return laid;
 };
 
@@ -1082,6 +1089,7 @@ const versionedUrl = (copy: string, skin?: MonsterSkin): string => {
 export const modernSheet = (file: string, search?: string): string | undefined => {
   if (classicLook()) return undefined;
   const render =
+    (import.meta.env.DEV ? krampusNeonSheet(file, search) : undefined) ??
     gorgo3dSheet(file, search) ??
     fomor3dSheet(file, search) ??
     korath3dSheet(file, search) ??
