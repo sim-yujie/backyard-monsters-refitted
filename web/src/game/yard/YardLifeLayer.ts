@@ -4,6 +4,7 @@ import {
   gpuTextureLimit,
   MonsterSheetTextures,
 } from "@/game/attack/AttackBattleLayer";
+import { krampusNeonOn } from "@/game/attack/krampusNeonTrial";
 import { MONSTER_SPRITES, type MonsterSheet } from "@/game/attack/monsterSpriteData";
 import {
   anchorOffset,
@@ -110,9 +111,10 @@ export const walkerPose = (
   walker: Walker,
   hovers: boolean,
   reducedMotion: boolean,
+  animatedIdle = false,
 ): { readonly animation: "walk" | "idle"; readonly tick: number } => {
   const animation = walker.moving || hovers ? "walk" : "idle";
-  const still = reducedMotion || (walker.champion && animation === "idle");
+  const still = reducedMotion || (walker.champion && animation === "idle" && !animatedIdle);
   return { animation, tick: still ? 0 : walker.age };
 };
 
@@ -471,7 +473,12 @@ export class YardLifeLayer {
         continue;
       }
       const hovers = hoversInCage(walker, body.sheet);
-      const { animation, tick } = walkerPose(walker, hovers, this.reducedMotion);
+      const animatedIdle =
+        import.meta.env.DEV &&
+        krampusNeonOn() &&
+        body.sheet?.family === "G6" &&
+        (body.sheet.animations.idle?.count ?? 1) > 1;
+      const { animation, tick } = walkerPose(walker, hovers, this.reducedMotion, animatedIdle);
       const sortFloor = walker.champion && !walker.trip && cageY !== null ? cageY : -Infinity;
       this.place(body, x, y, walker.heading, animation, tick, depthId, hovers, sortFloor, walker.juice?.altitude ?? 0);
     }
