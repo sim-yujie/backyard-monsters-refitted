@@ -904,7 +904,13 @@ export class YardScene implements Scene {
     if (!target && !this.tribe) this.startAttackGuard(context);
 
     // Yard view is offered on the own Modern main yard only (owner, 5 Dec 2026).
-    if (this.ownMainYard()) this.withdrawYardView = offerYardView({ enter: () => this.enterYardView() });
+    if (this.ownMainYard()) {
+      this.withdrawYardView = offerYardView({
+        enter: () => this.enterYardView(),
+        // Never over unsaved planner work, a compare, or a yard being attacked.
+        ready: () => this.yard !== null && !this.planner && !this.compare && !this.attackGuard?.locked,
+      });
+    }
     if (import.meta.env.DEV) {
       // For the browser checks: the living yard's state and the scene's own frame cost.
       const dev = window as unknown as Record<string, unknown>;

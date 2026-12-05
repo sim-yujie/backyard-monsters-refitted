@@ -155,6 +155,8 @@ export class AccountMenu {
   private readonly replay: HTMLButtonElement;
   /** Enters or leaves fullscreen; hidden where the browser has none. */
   private readonly fullscreen: HTMLButtonElement;
+  /** Opens Yard view; shown only while it can open. */
+  private readonly yardView: HTMLButtonElement;
   /** The Friends item's count and the button's; null without the item. */
   private readonly friendsCount: HTMLElement | null = null;
   private readonly buttonCount: HTMLElement | null = null;
@@ -438,6 +440,7 @@ export class AccountMenu {
     // Yard view (owner, 5 Dec 2026): the own Modern main yard left on screen,
     // offline and alive (`game/yard/ambient/yardView.ts`); shown only there.
     const yardView = document.createElement("button");
+    this.yardView = yardView;
     yardView.type = "button";
     yardView.className = "btn btn--ghost account-menu__help account-menu__yard-view";
     yardView.setAttribute("role", "menuitem");
@@ -570,6 +573,8 @@ export class AccountMenu {
   private toggle(open: boolean): void {
     if (open) {
       this.replay.hidden = !guideTourAvailable();
+      // Not while the planner or a compare is open (`yardView.ts` asks the yard screen).
+      this.yardView.hidden = !yardViewAvailable();
       this.fullscreen.textContent = isFullscreen() ? "Exit fullscreen" : "Fullscreen";
     }
     this.list.hidden = !open;

@@ -47,6 +47,16 @@ describe("Yard view: entry and gating", () => {
     expect(heard).toEqual([false]);
   });
 
+  it("waits while the yard screen is not ready (planner open)", () => {
+    let planner = true;
+    setYardViewDisconnect(() => {});
+    offerYardView({ enter: () => {}, ready: () => !planner });
+    expect(yardViewAvailable()).toBe(false);
+    expect(enterYardView()).toBe(false);
+    planner = false;
+    expect(yardViewAvailable()).toBe(true);
+  });
+
   it("a stale withdrawal never takes away a newer screen's offer", () => {
     setYardViewDisconnect(() => {});
     const first = offerYardView({ enter: () => {} });

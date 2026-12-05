@@ -206,8 +206,39 @@ const layer = (): Container => {
 
 const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
 
-/** Open spots on the plot, `clearance` world px clear of every footprint, one per patch, shuffled. */
-export const openSpots = (yard: Yard, clearance: number, random: () => number): { x: number; y: number }[] => {
+/** A world rectangle by its edges: the view, with a margin. */
+interface Box {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
+const inBox = (box: Box, x: number, y: number): boolean => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+
+/** A whole number from a patch, a layer and a salt: the same every time. */
+const patchSeed = (gx: number, gy: number, layer: number, salt: number): number => {
+  let t = (Math.imul(gx | 0, 0x27d4eb2d) ^ Math.imul(gy | 0, 0x165667b1) ^ Math.imul(layer + 1, 0x9e3779b9) ^ salt) >>> 0;
+  t = Math.imul(t ^ (t >>> 15), 0x85ebca6b) >>> 0;
+  t = Math.imul(t ^ (t >>> 13), 0xc2b2ae35) >>> 0;
+  return (t ^ (t >>> 16)) >>> 0;
+};
+
+/** An open spot: where (yard units) and its own random numbers, for its look. */
+export interface OpenSpot {
+  readonly x: number;
+  readonly y: number;
+  readonly random: () => number;
+}
+
+/**
+ * Spots on the plot `clearance` yard units clear of every footprint: about
+ * `share` per 40 x 40 patch (more than 1 is more than one a patch). Each
+ * patch decides from its own place, not from a shuffle, so a new or moved
+ * building only takes away the spots it now covers: the rest of the grass
+ * stays as it was after every save.
+ */
+export const openSpots = (yard: Yard, clearance: number, share: number, salt: number): OpenSpot[] => {
   const { yardWidth, yardHeight } = yard.bounds;
   const boxes = yard.buildings.map((one) => ({
     left: one.x - clearance,
@@ -215,21 +246,25 @@ export const openSpots = (yard: Yard, clearance: number, random: () => number): 
     right: one.x + one.footprint[0] + clearance,
     bottom: one.y + one.footprint[1] + clearance,
   }));
-  const spots: { x: number; y: number }[] = [];
+  const spots: OpenSpot[] = [];
+  const layers = Math.ceil(Math.max(0, share));
   for (let gx = -yardWidth / 2; gx < yardWidth / 2; gx += PATCH) {
     for (let gy = -yardHeight / 2; gy < yardHeight / 2; gy += PATCH) {
-      const x = gx + random() * PATCH;
-      const y = gy + random() * PATCH;
-      if (boxes.some((box) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom)) continue;
-      spots.push({ x, y });
+      for (let layer = 0; layer < layers; layer++) {
+        const random = seeded(patchSeed(gx, gy, layer, salt));
+        if (random() >= share - layer) continue;
+        const x = gx + random() * PATCH;
+        const y = gy + random() * PATCH;
+        if (boxes.some((box) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom)) continue;
+        spots.push({ x, y, random });
+      }
     }
-  }
-  for (let index = spots.length - 1; index > 0; index--) {
-    const other = Math.floor(random() * (index + 1));
-    [spots[index], spots[other]] = [spots[other]!, spots[index]!];
   }
   return spots;
 };
+
+/** How many 40 x 40 patches the plot has. */
+const patchCount = (yard: Yard): number => Math.max(1, (yard.bounds.yardWidth * yard.bounds.yardHeight) / (PATCH * PATCH));
 
 export class YardAmbient {
   readonly ground = layer();
@@ -402,11 +437,14 @@ export class YardAmbient {
     }
 
     const worldPerPixel = visible.width / screenWidth;
-    this.drawLights();
+    // Pieces off the screen are not drawn (Pixi draws every visible sprite, on screen or not).
+    const margin = Math.max(visible.width, visible.height) * 0.08 + this.take.lights.size * 2;
+    const view = { left: visible.x - margin, top: visible.y - margin, right: visible.x + visible.width + margin, bottom: visible.y + visible.height + margin };
+    this.drawLights(view);
     if (detail === "still") return;
-    this.drawTufts();
+    this.drawTufts(view);
     this.drawRipples(visible, step);
-    this.drawPuddles(step);
+    this.drawPuddles(step, view);
     this.drawClouds(yard, step);
     this.drawFliers(this.butterflies, this.life.butterflies, visible, step, worldPerPixel, false);
     this.drawFliers(this.fireflies, this.life.fireflies, visible, step, worldPerPixel, true);
@@ -489,7 +527,6 @@ export class YardAmbient {
   /** The world-space pieces: tufts, puddles, the ripple, clouds, lights, butterflies, fireflies. */
   private layYard(art: TakeTextures, yard: Yard): void {
     this.clearAll();
-    this.random = seeded(yard.savedAt || 1);
     const take = this.take;
     const detail = this.detail;
     const { bounds } = yard;
@@ -502,25 +539,25 @@ export class YardAmbient {
       const snowy = this.snowyGround();
       // Puddles first, under the tufts.
       if (!snowy) {
-        const spots = openSpots(yard, PUDDLE_CLEARANCE, this.random).slice(0, countAt(take.puddles.count, detail));
-        for (const spot of spots) {
+        const share = (detail === "half" ? 0.5 : 1) * (take.puddles.count / patchCount(yard));
+        for (const spot of openSpots(yard, PUDDLE_CLEARANCE, share, 0x70dd1e)) {
           const at = toWorld(spot.x, spot.y);
           const root = new Container();
           root.position.set(at.x, at.y);
-          const scale = 0.7 + this.random() * 0.6;
+          const scale = 0.7 + spot.random() * 0.6;
           const water = sized(art.puddle, take.puddles.size * scale, 0.5, 0.5, "width");
           const shine = sized(art.shine, take.puddles.size * scale, 0.5, 0.5, "width");
           shine.blendMode = "add";
           const rings = [0, 1].map(() => {
             const ring = sized(art.ring, take.puddles.size * scale * 0.5, 0.5, 0.5, "width");
             ring.blendMode = "add";
-            ring.position.set((this.random() - 0.5) * take.puddles.size * scale * 0.4, (this.random() - 0.5) * take.puddles.size * scale * 0.15);
+            ring.position.set((spot.random() - 0.5) * take.puddles.size * scale * 0.4, (spot.random() - 0.5) * take.puddles.size * scale * 0.15);
             return ring;
           });
           root.addChild(water, shine, ...rings);
           root.alpha = 0;
           this.ground.addChild(root);
-          this.puddles.push({ root, water, shine, rings, ringAt: [this.random(), this.random() + 0.5], scale });
+          this.puddles.push({ root, water, shine, rings, ringAt: [spot.random(), spot.random() + 0.5], scale });
         }
       }
       // The wind's band of light, two of them a way apart.
@@ -538,19 +575,20 @@ export class YardAmbient {
       }
       // Tufts and flowers on open grass.
       if (!snowy && this.situation.groundIsGrassy() && art.tufts.length > 0) {
-        const wanted = Math.min(take.grass.max, Math.round(((bounds.yardWidth * bounds.yardHeight) / (PATCH * PATCH)) * take.grass.perPatch));
-        const spots = openSpots(yard, TUFT_CLEARANCE, this.random).slice(0, countAt(wanted, detail));
+        const share = (detail === "half" ? 0.5 : 1) * Math.min(take.grass.perPatch, take.grass.max / patchCount(yard));
         // Back to front, so a nearer tuft overlaps a farther one.
-        const placed = spots.map((spot) => toWorld(spot.x, spot.y)).sort((a, b) => a.y - b.y);
+        const placed = openSpots(yard, TUFT_CLEARANCE, share, 0x67a55)
+          .map((spot) => ({ ...toWorld(spot.x, spot.y), random: spot.random }))
+          .sort((a, b) => a.y - b.y);
         for (const at of placed) {
-          const flower = art.flowers.length > 0 && this.random() < take.grass.flowerShare;
+          const flower = art.flowers.length > 0 && at.random() < take.grass.flowerShare;
           const list = flower ? art.flowers : art.tufts;
-          const texture = list[Math.floor(this.random() * list.length)]!;
-          const sprite = sized(texture, take.grass.size * (0.75 + this.random() * 0.5), 0.5, 1);
-          if (this.random() < 0.5) sprite.scale.x *= -1;
+          const texture = list[Math.floor(at.random() * list.length)]!;
+          const sprite = sized(texture, take.grass.size * (0.75 + at.random() * 0.5), 0.5, 1);
+          if (at.random() < 0.5) sprite.scale.x *= -1;
           sprite.position.set(at.x, at.y);
           this.ground.addChild(sprite);
-          this.tufts.push({ sprite, phase: at.x * 0.006 + at.y * 0.011, lean: 0.7 + this.random() * 0.6 });
+          this.tufts.push({ sprite, phase: at.x * 0.006 + at.y * 0.011, lean: 0.7 + at.random() * 0.6 });
         }
       }
       // Cloud shadows, over the whole yard.
@@ -649,15 +687,12 @@ export class YardAmbient {
 
   /* ── Per frame ─────────────────────────────────────────────────────── */
 
-  private drawLights(): void {
+  private drawLights(view: Box): void {
     const level = lightsLevel(this.light, this.mix);
     const still = this.detail === "still";
     for (const light of this.lights) {
-      if (level <= 0.001) {
-        light.sprite.visible = false;
-        continue;
-      }
-      light.sprite.visible = true;
+      light.sprite.visible = level > 0.001 && inBox(view, light.sprite.x, light.sprite.y);
+      if (!light.sprite.visible) continue;
       let alpha = light.alpha * level;
       if (!still) {
         const t = this.clock + light.phase;
@@ -667,11 +702,13 @@ export class YardAmbient {
     }
   }
 
-  private drawTufts(): void {
+  private drawTufts(view: Box): void {
     const grass = this.take.grass;
     const wind = this.mix.wind;
     const t = this.clock * grass.swaySpeed;
     for (const tuft of this.tufts) {
+      tuft.sprite.visible = inBox(view, tuft.sprite.x, tuft.sprite.y);
+      if (!tuft.sprite.visible) continue;
       // A slow lean with the wind, and a quicker wave rolling over the yard.
       const wave = Math.sin(t * 2 + tuft.phase) * 0.6 + Math.sin(t * 3.7 + tuft.phase * 1.7) * 0.25;
       tuft.sprite.skew.x = -grass.sway * tuft.lean * (wind * 0.55 + wind * wave * 0.6);
@@ -697,13 +734,13 @@ export class YardAmbient {
     }
   }
 
-  private drawPuddles(step: number): void {
+  private drawPuddles(step: number, view: Box): void {
     const raining = this.mix.rain > 0.4;
     this.wet = this.primeWet ? (raining ? 1 : 0) : clamp01(this.wet + (raining ? step / PUDDLE_FILL : -step / PUDDLE_DRY));
     this.primeWet = false;
     const show = this.life.puddles ? this.wet : 0;
     for (const puddle of this.puddles) {
-      puddle.root.visible = show > 0.01;
+      puddle.root.visible = show > 0.01 && inBox(view, puddle.root.x, puddle.root.y);
       if (!puddle.root.visible) continue;
       puddle.root.alpha = Math.min(1, show * 1.3);
       // Grows as it fills, shrinks as it dries.

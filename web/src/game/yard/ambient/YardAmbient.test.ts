@@ -3,7 +3,6 @@ import type { Quality } from "@/game/quality";
 import { yardBounds } from "../YardGrid";
 import type { Yard, YardBuilding } from "../yardModel";
 import { openSpots, YardAmbient, type AmbientSituation } from "./YardAmbient";
-import { seeded } from "../YardSnowfall";
 import { PLACEHOLDER_TAKE } from "./takes/placeholder";
 import type { WeatherChoice } from "./weather";
 import type { AmbientLevels } from "@/game/sound/ambientSound";
@@ -83,7 +82,9 @@ describe("YardAmbient", () => {
     const m = medium.ambient.counts;
     const l = low.ambient.counts;
     expect(h.tufts).toBeGreaterThan(0);
-    expect(m.tufts).toBe(Math.round(h.tufts! / 2));
+    // Each patch decides for itself, so Medium is about half.
+    expect(m.tufts! / h.tufts!).toBeGreaterThan(0.4);
+    expect(m.tufts! / h.tufts!).toBeLessThan(0.6);
     expect(m.drops).toBe(Math.round(h.drops! / 2));
     expect(m.butterflies).toBe(Math.round(h.butterflies! / 2));
     for (const piece of ["tufts", "puddles", "clouds", "butterflies", "fireflies", "drops", "leaves"]) expect(l[piece]).toBe(0);
@@ -151,9 +152,20 @@ describe("YardAmbient", () => {
     expect(ambient.ground.visible).toBe(false);
   });
 
+  it("keeps the grass where it was when a building is added", () => {
+    const before = yard();
+    const after = { ...before, buildings: [...before.buildings, building(9, 15, -500, -500, 160)] } as Yard;
+    const key = (spot: { x: number; y: number }) => `${spot.x.toFixed(3)},${spot.y.toFixed(3)}`;
+    const was = new Set(openSpots(before, 12, 1, 7).map(key));
+    const now = openSpots(after, 12, 1, 7).map(key);
+    expect(now.every((spot) => was.has(spot))).toBe(true);
+    expect(was.size - now.length).toBeGreaterThan(0);
+    expect(was.size - now.length).toBeLessThan(40);
+  });
+
   it("scatters ground bits only where no building stands", () => {
     const shown = yard();
-    const spots = openSpots(shown, 12, seeded(1));
+    const spots = openSpots(shown, 12, 1, 7);
     expect(spots.length).toBeGreaterThan(100);
     for (const spot of spots) {
       for (const one of shown.buildings) {

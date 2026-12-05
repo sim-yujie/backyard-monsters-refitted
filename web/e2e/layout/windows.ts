@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import {
   openAchievements,
+  openSettings,
   openBaiterPreview,
   openBaseWindow,
   openChampionAbilities,
@@ -209,6 +210,16 @@ export const WINDOWS: readonly WindowCase[] = [
     items: null,
     tabs: true,
     open: openAchievements,
+  },
+  {
+    // Settings, its Look and sound tab (5 Dec 2026: the living yard's Weather rows).
+    // Its other tabs are left out: Social's closed country list reads as an empty list.
+    id: "settings",
+    label: "Settings, Look and sound",
+    panel: ".account-settings-popup",
+    items: null,
+    tabs: false,
+    open: openSettings,
   },
   {
     id: "alliance",
