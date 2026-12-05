@@ -8,7 +8,8 @@ import type { AbandonedOutcome } from "../../base/combat/abandonedAttack.js";
  * `/base/save`: bound to the attack the load minted, the server's battle
  * landed once; the yard is beaten when its Town Hall falls or the attack
  * wrecks it to 90%; the prize for that many yards is paid in the landing,
- * once; a resent save is refused. The yard store is in memory here
+ * once; a resent save is told it is saved, with that landing (patch 10.2).
+ * The yard store is in memory here
  * (`yardStore.db.test.ts` covers the SQL).
  */
 
@@ -84,10 +85,14 @@ mock.module("../../base/reportManager.js", () => ({
 const REAL_RUNNER = "../../base/combat/replayRunner.ts?real";
 const realRunner = (await import(REAL_RUNNER)) as typeof import("../../base/combat/replayRunner.js");
 let canned: Partial<AbandonedOutcome> | null = null;
+/** Every battle the landings fought. */
+const inputs: import("../../base/combat/abandonedAttack.js").AbandonedInput[] = [];
 mock.module("../../base/combat/replayRunner.js", () => ({
   ...realRunner,
-  replayAbandonedInWorker: async (...args: Parameters<typeof realRunner.replayAbandonedInWorker>) =>
-    canned ? outcome(canned) : realRunner.replayAbandonedInWorker(...args),
+  replayAbandonedInWorker: async (...args: Parameters<typeof realRunner.replayAbandonedInWorker>) => {
+    inputs.push(args[0]);
+    return canned ? outcome(canned) : realRunner.replayAbandonedInWorker(...args);
+  },
 }));
 
 // The yard store in memory; its pure rules (repair, landed state) stay real.
@@ -119,6 +124,11 @@ const { setYardEventRuns } = await import("./yardEventRun.js");
 const { memoryCoinStore, useCoinStore } = await import("../eventCoins.js");
 const { EVENT_YARDS_MAP } = await import("../../../game-data/tribes/events/index.js");
 const { CARNAGE_GLIMMERS } = await import("../../../game-data/events/yardEvents.js");
+const { attackCheckpoint } = await import("../../../controllers/base/attackCheckpoint.js");
+const { readRowlessCheckpoint } = await import("../../base/rowlessCheckpoint.js");
+const { landEventYardFromCheckpoint } = await import("./eventYardLanding.js");
+const { MAX_CHECKPOINT_TICK } = await import("../../base/attackCheckpoint.js");
+const { replayAbandonedAttack } = await import("../../base/combat/abandonedAttack.js");
 
 const outcome = (part: Partial<AbandonedOutcome>): AbandonedOutcome => ({
   tick: 2_400,
@@ -192,6 +202,7 @@ let previousCoins: ReturnType<typeof useCoinStore>;
 beforeEach(() => {
   (combatConfig as { mode: typeof MODE }).mode = "log";
   canned = null;
+  inputs.length = 0;
   store.clear();
   yards.clear();
   prizes.clear();
@@ -236,8 +247,11 @@ describe("an event yard's landing", () => {
     expect(transactions).toBe(1);
     expect(store.has(eventYardSessionKey(ATTACKER, "906"))).toBe(false);
 
-    // The same save again: the attack is over, nothing lands twice.
-    expect((await run(finalSave("906")))?.data?.reason).toBeDefined();
+    // The same save again: the attack is over, nothing lands twice, and it
+    // is told it is saved, with the landing's result (patch 10.2).
+    const again = finalSave("906");
+    expect(await run(again)).toBeNull();
+    expect(again.body).toMatchObject({ alreadysaved: 1, eventyard: ctx.body.eventyard });
     expect(coins.balances.get(ATTACKER)).toBe(CARNAGE_GLIMMERS[0]);
     expect(transactions).toBe(1);
   });
@@ -304,5 +318,76 @@ describe("an event yard's landing", () => {
     expect((await run(finalSave("906")))?.data?.reason).toBeDefined();
     expect(transactions).toBe(0);
     expect(yards.size).toBe(0);
+  });
+});
+
+describe("an event yard attack left mid-fight by a phone put to sleep (owner's fix A, patch 10.2)", () => {
+  /** Twenty Pokeys: the whole army, flung at once. */
+  const ARMY_LOG = { v: 1, seed: 5, events: [{ kind: "fling", t: 40, x: 500, y: 0, r: 100, monsters: { C1: 20 } }] };
+  const ASLEEP_TICK = 100;
+
+  /** The phone's last checkpoint (`POST /base/checkpoint`). */
+  const checkpoint = async (baseid: string) => {
+    const ctx = {
+      authUser: { userid: ATTACKER, username: "raider" },
+      request: {
+        body: {
+          basesaveid: "0",
+          baseid,
+          attackid: String(ATTACK_ID),
+          tick: String(ASLEEP_TICK),
+          flinglog: JSON.stringify(ARMY_LOG),
+          sources: JSON.stringify([MAIN_BASEID]),
+        },
+      },
+      ip: "127.0.0.1",
+    } as unknown as Context & { body: Record<string, unknown> };
+    await attackCheckpoint(ctx, async () => {});
+    return ctx.body;
+  };
+
+  test("the finaliser lands the whole battle the woken phone plays, and its late save is told it is saved", async () => {
+    startSession("906");
+    expect(await checkpoint("906")).toMatchObject({ stored: true });
+    const stored = await readRowlessCheckpoint({ kind: "event", userid: ATTACKER, baseid: "906" });
+    expect(stored).not.toBeNull();
+
+    // As the finaliser lands it (`finaliseRowlessAttack.ts`, holding the lock).
+    const landing = await landEventYardFromCheckpoint({ userid: ATTACKER, username: "raider", save: userSave } as never, stored!, now());
+    expect(inputs).toHaveLength(1);
+    expect(inputs[0]).toMatchObject({ tick: MAX_CHECKPOINT_TICK, fightOn: true });
+    const plain = { ...inputs[0]!, fightOn: undefined };
+    const whole = replayAbandonedAttack({ ...plain, tick: MAX_CHECKPOINT_TICK });
+    const cut = replayAbandonedAttack({ ...plain, tick: ASLEEP_TICK });
+    expect(cut.damage).toBeLessThan(whole.damage);
+    expect(landing.landed.damage).toBe(Math.floor(whole.damage));
+    expect(yards.get("906")).toMatchObject({ health: whole.buildinghealthdata });
+    const landed = structuredClone({ resources: userSave.resources, monsters: userSave.monsters, yard: yards.get("906") });
+
+    // The woken phone's save, its battle played on: told it is saved, nothing more lands.
+    const late = finalSave("906");
+    expect(await run(late)).toBeNull();
+    expect(late.body).toMatchObject({
+      error: 0,
+      alreadysaved: 1,
+      lootcredited: landing.credited,
+      eventyard: { damage: landing.landed.damage, won: landing.landed.won },
+    });
+    expect(structuredClone({ resources: userSave.resources, monsters: userSave.monsters, yard: yards.get("906") })).toEqual(
+      landed
+    );
+    expect(inputs).toHaveLength(1);
+  });
+
+  test("a late save naming another attack keeps its refusal", async () => {
+    startSession("906");
+    canned = { damage: 20 };
+    await checkpoint("906");
+    const stored = await readRowlessCheckpoint({ kind: "event", userid: ATTACKER, baseid: "906" });
+    await landEventYardFromCheckpoint({ userid: ATTACKER, username: "raider", save: userSave } as never, stored!, now());
+
+    const other = finalSave("906");
+    (other.request.body as Record<string, string>).attackid = String(ATTACK_ID + 1);
+    expect((await run(other))?.data?.reason).toBe("no-session");
   });
 });

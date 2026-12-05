@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, mock, setSystemTime, test } from "bun:test";
 import type { Context } from "koa";
 
 import type { AbandonedInput, AbandonedOutcome } from "../base/combat/abandonedAttack.js";
@@ -154,6 +154,10 @@ const { infernoStorageCap } = await import("./infernoLoad.js");
 const { mr1TribePool } = await import("../maproom/v1/mr1TribeRules.js");
 const { LOOT_GAIN_RATIO, bucketCost } = await import("../../game-rules/combat/index.js");
 const { BaseType } = await import("../../enums/Base.js");
+const { MAX_CHECKPOINT_TICK } = await import("../base/attackCheckpoint.js");
+const { finaliseExpiredRowlessAttacks } = await import("../base/finaliseRowlessAttack.js");
+const { attackWindowSeconds } = await import("../base/attackWindow.js");
+const { replayAbandonedAttack } = await import("../base/combat/abandonedAttack.js");
 
 /** A whole battle outcome, with `part` over a quiet default. */
 const outcome = (part: Partial<AbandonedOutcome>): AbandonedOutcome => ({
@@ -489,7 +493,8 @@ describe("a Moloch tribe attack left without a save", () => {
 
     expect(await finaliseRowlessAttacksOf(ATTACKER, "load")).toBe(1);
     expect(inputs).toHaveLength(1);
-    expect(inputs[0]!.tick).toBe(1_200);
+    // Fought on past the moment the attacker was last seen, to its natural end (patch 10.2).
+    expect(inputs[0]).toMatchObject({ tick: MAX_CHECKPOINT_TICK, fightOn: true });
     expect((userSave.iresources as Record<string, number>).r1).toBe(purse + 200);
     expect(inferno.points).toBe("200");
     expect((inferno.monsters as { housed: Record<string, number> }).housed).toEqual({ IC1: 24, IC2: 5 });
@@ -498,11 +503,86 @@ describe("a Moloch tribe attack left without a save", () => {
     expect(store.has(rowlessCheckpointKey(REF))).toBe(false);
     expect(sets.get(ROWLESS_CHECKPOINT_INDEX)?.size ?? 0).toBe(0);
 
-    // Once: the next load finds nothing, and a late save is refused.
+    // Once: the next load finds nothing, and a late save is told it is saved.
     expect(await finaliseRowlessAttacksOf(ATTACKER, "load")).toBe(0);
-    expect((await run(finalSave()))?.data?.reason).toBe("no-session");
+    const late = finalSave();
+    expect(await run(late)).toBeNull();
+    expect(late.body).toMatchObject({ alreadysaved: 1, tribe: { damage: 30, loot: { r1: 200 } } });
     expect((userSave.iresources as Record<string, number>).r1).toBe(purse + 200);
     expect(inferno.points).toBe("200");
+  });
+
+  describe("a phone put to sleep mid-fight (owner's fix A, patch 10.2)", () => {
+    /** Twenty Spurtz and five of the next: enough to do real damage once they get going. */
+    const ARMY_LOG = {
+      v: 1,
+      seed: 11,
+      events: [{ kind: "fling", t: 40, x: 300, y: 150, r: 100, monsters: { IC1: 20, IC2: 5 } }],
+    };
+    const ASLEEP_TICK = 100;
+    const wokenSave = () =>
+      finalSave("214", {
+        tick: String(MAX_CHECKPOINT_TICK),
+        flinglog: JSON.stringify({
+          ...ARMY_LOG,
+          events: [...ARMY_LOG.events, { kind: "fling", t: 12_000, x: 300, y: 150, r: 100, monsters: { IC1: 10 } }],
+        }),
+      });
+
+    test("the sweep lands the whole battle, as the woken phone plays it, and its late save is told it is saved", async () => {
+      try {
+        startSession();
+        sets.clear();
+        expect(await sendCheckpoint("214", ARMY_LOG, ASLEEP_TICK, [INFERNO_BASEID])).toMatchObject({ stored: true });
+        setSystemTime(new Date(Date.now() + (attackWindowSeconds() + 1) * 1000));
+        expect(await finaliseExpiredRowlessAttacks()).toBe(1);
+
+        expect(inputs).toHaveLength(1);
+        expect(inputs[0]).toMatchObject({ tick: MAX_CHECKPOINT_TICK, fightOn: true });
+        const plain = { ...inputs[0]!, fightOn: undefined };
+        const whole = replayAbandonedAttack({ ...plain, tick: MAX_CHECKPOINT_TICK });
+        const cut = replayAbandonedAttack({ ...plain, tick: ASLEEP_TICK });
+        expect(cut.damage).toBeLessThan(whole.damage);
+        expect(tribeState()?.damage).toBe(Math.max(0, Math.min(100, Math.floor(whole.damage))));
+        expect(tribeState()?.tribeHealthData).toEqual(whole.buildinghealthdata);
+        const landed = structuredClone({ purse: userSave.iresources, army: inferno.monsters, tribe: tribeState() });
+
+        const late = wokenSave();
+        expect(await run(late)).toBeNull();
+        expect(late.body).toMatchObject({ error: 0, alreadysaved: 1, tribe: { damage: Math.floor(whole.damage) } });
+        expect(structuredClone({ purse: userSave.iresources, army: inferno.monsters, tribe: tribeState() })).toEqual(landed);
+        expect(inputs).toHaveLength(1);
+      } finally {
+        setSystemTime();
+      }
+    });
+
+    test("a late save that beats the sweep lands the whole battle itself, then is told it is saved", async () => {
+      try {
+        startSession();
+        sets.clear();
+        canned = { damage: 55, flung: { IC1: 20, IC2: 5 }, attackloot: { r1: 90, r2: 0, r3: 0, r4: 0 } };
+        await sendCheckpoint("214", ARMY_LOG, ASLEEP_TICK, [INFERNO_BASEID]);
+        setSystemTime(new Date(Date.now() + (attackWindowSeconds() + 1) * 1000));
+
+        const late = wokenSave();
+        expect(await run(late)).toBeNull();
+        expect(late.body).toMatchObject({ alreadysaved: 1, tribe: { damage: 55, loot: { r1: 90 } } });
+        expect(inputs).toHaveLength(1);
+        expect(inputs[0]).toMatchObject({ tick: MAX_CHECKPOINT_TICK, fightOn: true });
+        expect(store.has(rowlessCheckpointKey(REF))).toBe(false);
+        expect(await finaliseExpiredRowlessAttacks()).toBe(0);
+      } finally {
+        setSystemTime();
+      }
+    });
+
+    test("a second save while the first is landing is asked to send again shortly", async () => {
+      startSession();
+      store.set(infernoTribeFinalLockKey(ATTACKER), "1");
+      expect((await run(finalSave()))?.data?.reason).toBe("replayTimeout");
+      store.delete(infernoTribeFinalLockKey(ATTACKER));
+    });
   });
 
   test("a checkpoint that arrives after the save lands nothing more", async () => {
@@ -536,7 +616,10 @@ describe("a Moloch tribe attack left without a save", () => {
     expect(after.points).toBe("200");
     expect(inputs).toHaveLength(1);
 
-    expect((await run(finalSave()))?.data?.reason).toBe("landed");
+    // The resent save is told it is saved (patch 10.2), and lands nothing more.
+    const resent = finalSave();
+    expect(await run(resent)).toBeNull();
+    expect(resent.body).toMatchObject({ alreadysaved: 1, tribe: { damage: 30 } });
     expect(await finaliseRowlessAttacksOf(ATTACKER, "load")).toBe(0);
     expect(snapshot()).toEqual(after);
     expect(store.has(infernoTribeSessionKey(ATTACKER))).toBe(false);

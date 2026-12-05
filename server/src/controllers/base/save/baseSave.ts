@@ -16,6 +16,7 @@ import { academyHandler } from "./handlers/academyHandler.js";
 import { BaseType } from "../../../enums/Base.js";
 import {
   attackNotBoundErr,
+  attackResultPendingErr,
   permissionErr,
 } from "../../../errors/errors.js";
 import { refuseMissingBase } from "../../../services/base/missingBase.js";
@@ -114,6 +115,10 @@ import { INFERNO_SAVE_TYPES, refuseOldInferno } from "../../../services/inferno/
 import { infernoConfig } from "../../../config/InfernoConfig.js";
 import { isPlayerYard, noteOutpostDefended } from "../../../services/alliance/allianceProgress.js";
 import { noteLiveSeen } from "../../../services/maproom/live/liveOnline.js";
+import type { ClientSafeError } from "../../../middleware/clientSafeError.js";
+import { isLateRowRefusal, recordLandedResult, SAVED_RESULT_TTL } from "../../../services/base/landedResult.js";
+import { lateYardAnswer } from "../../../services/base/lateYardSave.js";
+import type { YardLandedAnswer } from "../../../services/base/finaliseAttack.js";
 
 /**
  * Controller responsible for saving the user's base data.
@@ -140,43 +145,55 @@ export const baseSave: KoaController = async (ctx) => {
   // A Map Room 1 tribe has no row of its own; its attack is bound to the
   // attacker and the tribe base instead (issue #161, `scaledMR1Tribes.ts`).
   if (!baseSave && MR1_TRIBE_IDS.has(saveData.baseid)) {
-    const { save: tribeSave, credited } = await scaledMR1Tribes(ctx, user, saveData);
+    const { save: tribeSave, credited, alreadySaved } = await scaledMR1Tribes(ctx, user, saveData);
     const filteredSave = await mapSaveData(tribeSave, user);
 
     ctx.status = Status.OK;
-    ctx.body = { error: 0, ...filteredSave, ...(credited && { lootcredited: credited }) };
+    // `alreadysaved`: a late save of an attack that had landed, answered with that landing.
+    ctx.body = {
+      error: 0,
+      ...filteredSave,
+      ...(credited && { lootcredited: credited }),
+      ...(alreadySaved && { alreadysaved: 1 }),
+    };
     return;
   }
 
   // Nor does a Brukkarg event yard (beta 10, `services/events/yards/eventYardLanding.ts`).
   if (!baseSave && isEventYardId(saveData.baseid)) {
-    const { save: yardSave, credited, landed } = await landEventYardAttack(ctx, user, saveData);
+    const { save: yardSave, credited, landed, alreadySaved } = await landEventYardAttack(ctx, user, saveData);
     const filteredSave = await mapSaveData(yardSave, user, { attack: true });
 
     ctx.status = Status.OK;
-    ctx.body = { error: 0, ...filteredSave, ...(credited && { lootcredited: credited }), ...(landed && { eventyard: landed }) };
+    ctx.body = {
+      error: 0,
+      ...filteredSave,
+      ...(credited && { lootcredited: credited }),
+      ...(landed && { eventyard: landed }),
+      ...(alreadySaved && { alreadysaved: 1 }),
+    };
     return;
   }
 
   // A Descent yard has no row either: its attack is bound to the attacker
   // (`POST /bm/inferno/attack/start`, `services/inferno/descentLanding.ts`).
   if (!baseSave && isDescentBaseid(saveData.baseid)) {
-    const { save: yardSave, descent } = await landDescentAttack(ctx, user, saveData);
+    const { save: yardSave, descent, alreadySaved } = await landDescentAttack(ctx, user, saveData);
     const filteredSave = await mapSaveData(yardSave, user, { attack: true });
 
     ctx.status = Status.OK;
-    ctx.body = { error: 0, ...filteredSave, ...(descent && { descent }) };
+    ctx.body = { error: 0, ...filteredSave, ...(descent && { descent }), ...(alreadySaved && { alreadysaved: 1 }) };
     return;
   }
 
   // Nor does a Moloch tribe of the Inferno map: its attack is bound to the
   // attacker too (`services/inferno/infernoTribeLanding.ts`).
   if (!baseSave && isInfernoTribeBaseid(saveData.baseid)) {
-    const { save: yardSave, tribe } = await landInfernoTribeAttack(ctx, user, saveData);
+    const { save: yardSave, tribe, alreadySaved } = await landInfernoTribeAttack(ctx, user, saveData);
     const filteredSave = await mapSaveData(yardSave, user, { attack: true });
 
     ctx.status = Status.OK;
-    ctx.body = { error: 0, ...filteredSave, ...(tribe && { tribe }) };
+    ctx.body = { error: 0, ...filteredSave, ...(tribe && { tribe }), ...(alreadySaved && { alreadysaved: 1 }) };
     return;
   }
 
@@ -193,11 +210,12 @@ export const baseSave: KoaController = async (ctx) => {
   // attack is bound to its row (`services/inferno/infernoPlayerLanding.ts`).
   // The owner's own saves of it stay on the old, closed route below.
   if (baseSave.type === BaseType.INFERNO && baseSave.saveuserid !== user.userid && infernoConfig.enabled) {
-    const { save: yardSave, player } = await landInfernoPlayerAttack(ctx, user, saveData, baseSave);
-    const filteredSave = await mapSaveData(yardSave, user, { attack: true });
+    const { save: yardSave, player, alreadySaved } = await landInfernoPlayerAttack(ctx, user, saveData, baseSave);
+    // A late save's answer shows the yard as the owner's other visitors see it.
+    const filteredSave = await mapSaveData(yardSave, user, alreadySaved ? {} : { attack: true });
 
     ctx.status = Status.OK;
-    ctx.body = { error: 0, ...filteredSave, ...(player && { player }) };
+    ctx.body = { error: 0, ...filteredSave, ...(player && { player }), ...(alreadySaved && { alreadysaved: 1 }) };
     return;
   }
 
@@ -205,8 +223,13 @@ export const baseSave: KoaController = async (ctx) => {
   const isOutpostOwner = isOwner && baseSave.type === BaseType.OUTPOST;
   const isAttack = !isOwner && baseSave.attackid !== 0;
 
-  // Not the owner and not in an attack
-  if (!isOwner && baseSave.attackid === 0) throw permissionErr();
+  // Not the owner and not in an attack: unless this is the final save of an
+  // attack that has landed already (a phone that slept through the fight, or
+  // a copy of a save that landed), told it is saved (patch 10.2, `lateYardSave.ts`).
+  if (!isOwner && baseSave.attackid === 0) {
+    if (!saveData.over) throw permissionErr();
+    return answerLate(ctx, user, saveData, baseSave.basesaveid, permissionErr());
+  }
 
   // Any other save of an Inferno yard or a Moloch tribe row is the Flash
   // Inferno's: the new one changes them through its own routes (WP 7.1).
@@ -222,22 +245,42 @@ export const baseSave: KoaController = async (ctx) => {
   // of that save the web client sends again as the page closes, and the server
   // finishing the attack from its last checkpoint (`finaliseAttack.ts`) all
   // take this lock, and whichever holds it ends the attack session before
-  // letting go — so the next one is refused by the binding check below.
+  // letting go — so the next one is refused by the binding check below, or
+  // told it is saved when it is the same attack (`lateYardSave.ts`).
   const finalises = isAttack && Boolean(saveData.over);
 
-  if (finalises && !(await acquireFinalLock(baseSave.basesaveid))) throw attackNotBoundErr("finalising");
+  // Another copy of this save, or the finaliser, is landing it right now: that
+  // copy is told the result is on its way (`replayTimeout`), never refused.
+  if (finalises && !(await acquireFinalLock(baseSave.basesaveid))) throw attackResultPendingErr();
 
+  let refused: ClientSafeError;
   try {
     await saveBase(ctx, { user, userSave, body, saveData, baseSave, isOutpostOwner, isAttack });
+    return;
   } catch (err) {
     // A landing that failed part-way leaves nothing of itself behind: the
     // attack stays open for this save sent again, or for the finaliser
     // (`beginAttackLanding`).
     if (finalises) await rollbackAttackLanding();
-    throw err;
+    if (!finalises || !isLateRowRefusal(err)) throw err;
+    refused = err;
   } finally {
     if (finalises) await releaseFinalLock(baseSave.basesaveid);
   }
+  // Outside the lock: landing it now takes the lock itself.
+  return answerLate(ctx, user, saveData, baseSave.basesaveid, refused);
+};
+
+/** A late final save of an attack on a row, answered as saved or refused as before (`lateYardSave.ts`). */
+const answerLate = async (
+  ctx: Context,
+  user: User,
+  saveData: ReturnType<typeof BaseSaveSchema.parse>,
+  basesaveid: number,
+  refused: ClientSafeError
+): Promise<void> => {
+  ctx.body = await lateYardAnswer(user, saveData, basesaveid, refused);
+  ctx.status = Status.OK;
 };
 
 interface SaveInput {
@@ -912,6 +955,24 @@ const saveBase = async (
       bombs: bombs?.charges,
       damage: battle?.damage,
     });
+  }
+
+  // What a copy of this save sent again, its answer lost, is told
+  // (`lateYardSave.ts`): only a copy needs it, so it is kept a short while.
+  if (isAttack && saveData.over && session) {
+    await recordLandedResult(
+      "yard",
+      user.userid,
+      baseSave.basesaveid,
+      session.attackid,
+      {
+        lootcredited: banked ?? { r1: 0, r2: 0, r3: 0, r4: 0 },
+        ...(baseSave.destroyed !== undefined && baseSave.destroyed !== null && { destroyed: Number(baseSave.destroyed) }),
+        ...(takeoverGrant && { takeovergrant: takeoverGrant }),
+        ...(planRecord === "camp-damaged" && { repeatplan: "camp-damaged" as const }),
+      } satisfies YardLandedAnswer,
+      SAVED_RESULT_TTL
+    );
   }
 
   // An attack save has passed its binding check: the attacker keeps the whole yard.

@@ -108,7 +108,10 @@ mock.module("../../../server.js", () => ({
   },
   redis: {
     get: async (key: string) => store.get(key) ?? null,
-    setex: async () => "OK",
+    setex: async (key: string, _ttl: number, value: string) => {
+      store.set(key, value);
+      return "OK";
+    },
     set: async (key: string, value: string, ...options: string[]) => {
       if (options.includes("NX") && store.has(key)) return null;
       store.set(key, value);
@@ -737,12 +740,19 @@ describe("points for the loot through the save (patch 7.7.2, Flash's `BASE.Point
   test("the same final save sent twice adds them once", async () => {
     attackerSave.points = "0";
     const body = { over: "1", attackloot: JSON.stringify(CLAIM), flinglog: JSON.stringify(LOG) };
-    await baseSave(ctxFor(body), async () => {});
+    const first = ctxFor(body);
+    await baseSave(first, async () => {});
     const once = attackerSave.points;
     expect(Number(once)).toBeGreaterThan(0);
 
-    // The attack is closed now (`attackid` 0): the copy is refused or lands nothing.
-    await baseSave(ctxFor(body), async () => {}).catch(() => {});
+    // The attack is closed now (`attackid` 0): the copy lands nothing, and is
+    // told it is saved, with what the first banked (patch 10.2).
+    const copy = ctxFor(body);
+    await baseSave(copy, async () => {});
+    expect((copy as unknown as { body: Record<string, unknown> }).body).toMatchObject({
+      alreadysaved: 1,
+      lootcredited: (first as unknown as { body: { lootcredited: unknown } }).body.lootcredited,
+    });
 
     expect(attackerSave.points).toBe(once);
   });

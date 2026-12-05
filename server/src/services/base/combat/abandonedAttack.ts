@@ -144,8 +144,11 @@ export interface AbandonedInput {
    * the camp has fallen (100% damage, or nothing a creep attacks standing),
    * where every event is in and no attacker is alive, or where the engine
    * itself is over (the countdown's retreat). A Retreat ends it at its own
-   * tick. {@link tick} is then only the cap. Absent, false: every other
-   * landing stops at {@link tick}, as it always has.
+   * tick. {@link tick} is then only the cap. Every attack landed from its
+   * checkpoint fights on the same way (owner's fix A, patch 10.2: Map Room 1
+   * tribes first, then `finaliseAttack.ts`, the Descent, Moloch tribes, event
+   * yards and Inferno player yards). Absent, false: a final save's replay,
+   * which stops at the save's own {@link tick}, as it always has.
    */
   fightOn?: boolean;
 }
