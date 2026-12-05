@@ -860,6 +860,20 @@ describe("AllianceWindow: my alliance", () => {
     expect(pictures().map((image) => new URL(image.src).pathname)).toEqual(["/assets/monsters/C10-portrait.jpg", "/assets/monsters/C2-portrait.jpg"]);
   });
 
+  it("shows the Stars button only when the server sends can_edit_stars (the local test game's admin; never on live)", async () => {
+    const constellations: ConstellationView[] = [
+      { id: "pokey", name: "Pokey", kind: "weakness", steps: 1, next_price: 40, prices: [20, 40], suggest_count: 0, effects: [] },
+    ];
+    for (const [canEdit, shown] of [[undefined, false], [false, false], [true, true]] as const) {
+      document.body.replaceChildren();
+      const alliance = mine({ constellations, ...(canEdit === undefined ? {} : { can_edit_stars: canEdit }) });
+      const view = await open(fakeApi({ mine: vi.fn(() => ok({ alliance, rejoinAt: null })) }), { progressApi: fakeProgress() });
+      view.showTab("constellation");
+      await flush();
+      expect(document.querySelector(".alliance-sky__edit") !== null).toBe(shown);
+    }
+  });
+
   it("a tap on any tab, its icon included, switches to that tab (a phone shows icons only)", async () => {
     await open(fakeApi({ mine: vi.fn(() => ok({ alliance: mine(), rejoinAt: null })) }), { progressApi: fakeProgress() });
     for (const tab of ["constellation", "members", "territory", "overview", "constellation"]) {

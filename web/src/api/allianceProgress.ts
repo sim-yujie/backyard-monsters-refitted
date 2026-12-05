@@ -57,7 +57,7 @@ export interface AllianceProgressFields {
   readonly constellations?: readonly ConstellationView[];
   /** The owner's drawn star figures by constellation id (`ui/alliance/starFigures.ts`); checked before use. */
   readonly star_figures?: Readonly<Record<string, unknown>>;
-  /** The owner (an admin): the Constellation tab shows the star editor button. */
+  /** The owner (an admin) on the local test game: the Constellation tab shows the star editor button. Never true on live. */
   readonly can_edit_stars?: boolean;
   readonly my_suggestion?: string | null;
   readonly last_lit?: { readonly id: string | null; readonly step: number; readonly by: string; readonly at: number } | null;
