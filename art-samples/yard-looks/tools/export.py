@@ -44,7 +44,7 @@ FILES = {
 }
 # Per take: cloud shadow colour, and items whose magenta spill is pulled toward lavender-blue.
 CLOUD = {"a": (40, 34, 30), "b": (10, 18, 40), "c": (8, 30, 34), "d": (30, 22, 44)}
-DEMAGENTA = {"c": {"puddle", "puddle-2", "puddle-dry"}, "d": {"puddle", "puddle-2", "puddle-dry"}}
+DEMAGENTA = {"c": {"puddle", "puddle-2", "puddle-dry"}}
 
 
 def demagenta(a):
