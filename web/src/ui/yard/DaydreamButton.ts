@@ -1,5 +1,6 @@
 import { enterYardView, onYardViewAvailable, yardViewAvailable } from "@/game/yard/ambient/yardView";
 import { dockButton } from "./YardDock";
+import "./daydream-button.css";
 
 /**
  * Daydream's round button (owner, 5 Dec 2026): a bubble in the More fan
