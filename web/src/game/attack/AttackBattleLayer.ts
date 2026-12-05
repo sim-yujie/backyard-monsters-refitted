@@ -5,7 +5,8 @@ import { FrostAreaFx, auraEllipse } from "./frostAuraFx";
 import { FrostBakeFx, type FrostBakeHost, KRAMPUS_ABILITY_SET, KRAMPUS_AURA_SET } from "./frostBake/frostBakeFx";
 import { BreathJetFx } from "./breath/breathJet";
 import { breath3dPick } from "./breath/breath3dPicker";
-import type { Breath3dFx } from "./breath/breath3d";
+import { Breath3dFx, type Breath3dHost } from "./breath/breath3dKit";
+import { TAKE_C } from "./breath/breath3dC";
 import { breathFrame, holdsBreathPose } from "./breath/breathPose";
 import { IceShardFx } from "./iceShard/iceShardFx";
 import { KrampusSpikesFx } from "./krampusSpikes/spikesFx";
@@ -1146,7 +1147,11 @@ export class AttackBattleLayer {
   private frostBake: FrostBakeFx | null = null;
   /** Korath's painted Breath of Fire, the Cinder-Wedge jet (`breath/breathJet.ts`). */
   private breathJet: BreathJetFx | null = null;
-  /** DEV-only Blender 3D Breath of Fire takes (`?breath3d=a|b|c|d`, Modern look only). */
+  /**
+   * Korath's Breath of Fire in the Modern look: neon's Blender 3D Take C, the Inferno Plume (owner, 5 Dec 2026,
+   * desk korath-c-players); the Classic look keeps the painted jet. In a dev build `?breath3d=today|a|b|c|d`
+   * picks another take, or the jet.
+   */
   private breath3d: Breath3dFx | null = null;
   private breath3dDisposed = false;
   /** The Lab abilities' painted effects (take B unless `?labfx=` says otherwise); null (`?labfx=off`) draws the rings. */
@@ -1418,37 +1423,42 @@ export class AttackBattleLayer {
       classic: this.classic,
       low: this.effectsLow || this.juice === "reduced",
     });
-    if (import.meta.env.DEV && !this.classic) {
+    if (!this.classic) {
+      // Modern: Take C for players; a dev build's picker may ask for another take, or the jet ("today").
       const take = breath3dPick();
-      if (take !== "today") {
-        void import("./breath/breath3d").then(({ Breath3dFx }) => {
+      const host: Breath3dHost = {
+      air: () => this.airLayer(),
+      ground: () => this.debrisLayer(),
+      depth: () => this.depth,
+      caster: (id) => {
+        const view = this.views.get(id);
+        if (!view?.snapshot) return null;
+        const parts = view.cellKey.split(":");
+        const column = Number(parts[1] ?? 0);
+        const row = Number(parts[2] ?? -1);
+        const attack = view.sheet?.animations.attack;
+        const frame = attack && row >= attack.first && row < attack.first + attack.count ? row - attack.first : -1;
+        return { feet: { x: view.lastX, y: view.lastY }, column, frame, level: view.snapshot.level, body: view.body };
+      },
+      target: (id) => {
+        const view = this.views.get(id);
+        return view ? { x: view.lastX, y: view.lastY - aimLift(view.snapshot ?? undefined) } : null;
+      },
+      targetGround: (id) => {
+        const view = this.views.get(id);
+        return view ? { x: view.lastX, y: view.lastY } : null;
+      },
+      zFlyer: (id) => this.views.get(id)?.body.zIndex ?? null,
+      classic: this.classic,
+      low: this.effectsLow || this.juice === "reduced",
+    };
+      if (take === "c") {
+        this.breath3d = new Breath3dFx(TAKE_C, host);
+      } else if (import.meta.env.DEV && take !== "today") {
+        // Takes A, B and D are dev-only: this import never reaches a production build.
+        void import("./breath/breath3d").then(({ BREATH3D_TAKE_DEFS }) => {
           if (this.breath3dDisposed) return;
-          this.breath3d = new Breath3dFx(take, {
-            air: () => this.airLayer(),
-            ground: () => this.debrisLayer(),
-            depth: () => this.depth,
-            caster: (id) => {
-              const view = this.views.get(id);
-              if (!view?.snapshot) return null;
-              const parts = view.cellKey.split(":");
-              const column = Number(parts[1] ?? 0);
-              const row = Number(parts[2] ?? -1);
-              const attack = view.sheet?.animations.attack;
-              const frame = attack && row >= attack.first && row < attack.first + attack.count ? row - attack.first : -1;
-              return { feet: { x: view.lastX, y: view.lastY }, column, frame, level: view.snapshot.level, body: view.body };
-            },
-            target: (id) => {
-              const view = this.views.get(id);
-              return view ? { x: view.lastX, y: view.lastY - aimLift(view.snapshot ?? undefined) } : null;
-            },
-            targetGround: (id) => {
-              const view = this.views.get(id);
-              return view ? { x: view.lastX, y: view.lastY } : null;
-            },
-            zFlyer: (id) => this.views.get(id)?.body.zIndex ?? null,
-            classic: this.classic,
-            low: this.effectsLow || this.juice === "reduced",
-          });
+          this.breath3d = new Breath3dFx(BREATH3D_TAKE_DEFS[take], host);
           this.breath3d.preload();
         });
       }
@@ -2168,8 +2178,7 @@ export class AttackBattleLayer {
       if (sheet) this.textures.preload(sheet);
       // Korath's Breath of Fire jet, so his first breath is painted; Krampus's ice spikes, so his first shard is.
       if (`G${champion.t}` === KORATH_ID) {
-        this.breathJet?.preload();
-        this.breath3d?.preload();
+        this.preloadBreath();
       }
       if (`G${champion.t}` === KRAMPUS_ID && champion.l >= KRAMPUS_ICE_SHARDS_LEVEL) this.krampusSpikes?.preload();
     }
@@ -2194,8 +2203,7 @@ export class AttackBattleLayer {
       const sheet = spriteFor(`G${caged.t}`, caged.l);
       if (sheet) this.textures.preload(sheet);
       if (`G${caged.t}` === KORATH_ID) {
-        this.breathJet?.preload();
-        this.breath3d?.preload();
+        this.preloadBreath();
       }
       if (`G${caged.t}` === KRAMPUS_ID && caged.l >= KRAMPUS_ICE_SHARDS_LEVEL) this.krampusSpikes?.preload();
     }
@@ -2680,10 +2688,7 @@ export class AttackBattleLayer {
     view.monsterId = creep.monsterId;
     view.sheet = spriteFor(creep.monsterId, creep.level, creepSkin(this.session.skins, creep.monsterId, creep.friendly, creep.frost)) ?? null;
     // Any other Korath (a replay's, a script's): his jet's atlas from when he first shows.
-    if (creep.monsterId === KORATH_ID) {
-      this.breathJet?.preload();
-      this.breath3d?.preload();
-    }
+    if (creep.monsterId === KORATH_ID) this.preloadBreath();
     view.lastX = ground.x;
     view.lastY = ground.y;
     view.lastTick = tick;
@@ -2910,13 +2915,13 @@ export class AttackBattleLayer {
         creep,
         this.creepNow(creep.targetCreep),
         tick - view.breathTick,
-        import.meta.env.DEV && this.breath3d?.ready ? this.breath3d.beatTicks : undefined,
+        this.breath3d?.ready ? this.breath3d.beatTicks : undefined,
       )
         ? {
             attackFrame: breathFrame(
               this.classic ? "classic" : "modern",
               tick - view.breathTick,
-              import.meta.env.DEV && this.breath3d?.ready ? this.breath3d.beatTicks : undefined,
+              this.breath3d?.ready ? this.breath3d.beatTicks : undefined,
             ),
           }
         : {}),
@@ -3275,11 +3280,13 @@ export class AttackBattleLayer {
    * A champion's shot at a flyer (Flash: Korath's magma `FIREBALL`,
    * `Korath.as:110-115`; Krampus's Ice Shards, B10-11): no lunge, a shot from
    * his head, and the flyer's wound held until it lands, as a bullet's (#77).
-   * The engine dealt Korath's on the swing; {@link swingsFirst} put this swing
-   * ahead of that wound, so the ledger takes it for this shot. Krampus's shard
-   * is dealt by the engine itself `KRAMPUS_SHARD_HIT_TICKS` later (owner,
-   * 2 Dec 2026): its swing carries no amount, so nothing is held and the
-   * wound shows as it comes.
+   * Both are dealt by the engine itself later: Krampus's shard
+   * `KRAMPUS_SHARD_HIT_TICKS` after the swing (owner, 2 Dec 2026), Korath's
+   * breath `KORATH_BREATH_HIT_TICKS` after it (owner, 5 Dec 2026). The swing
+   * carries no amount, so nothing is held and the wound shows as it comes; a
+   * look's `lands` is that tick, so the art meets the flyer with it. (A swing
+   * that did carry an amount, {@link swingsFirst} put ahead of its wound, and
+   * the ledger would hold it till `lands`.)
    */
   private flyerShot(
     event: Extract<BattleVisualEvent, { kind: "hit" }>,
@@ -3287,10 +3294,10 @@ export class AttackBattleLayer {
     view: CreepView,
     target: Point,
   ): void {
-    // Korath's painted jet or Krampus's painted volley, unless its art failed to load
-    // (then the placeholder's timing).
+    // Korath's 3D plume (Modern) or painted jet (Classic), or Krampus's painted volley, unless its art failed
+    // to load (then the placeholder's timing).
     const look =
-      import.meta.env.DEV && kind === "breathOfFire" && this.breath3d?.ready && this.breath3d.take === "c"
+      kind === "breathOfFire" && this.breath3d?.ready
         ? { ...BREATH_JET_LOOK, lands: this.breath3d.hitTicks }
         : kind === "breathOfFire" && this.breathJet && !this.breathJet.failed
           ? BREATH_JET_LOOK
@@ -3331,6 +3338,20 @@ export class AttackBattleLayer {
   }
 
   /**
+   * Whether Korath's breath is the painted jet here: the Classic look, a dev pick of "today", or a Modern 3D
+   * plume whose art failed to load.
+   */
+  private usesBreathJet(): boolean {
+    return !this.breath3d || this.breath3d.failed;
+  }
+
+  /** Starts loading Korath's breath art early, so his first breath is drawn: the plume's or the jet's. */
+  private preloadBreath(): void {
+    if (this.breath3d && !this.breath3d.failed) this.breath3d.preload();
+    else this.breathJet?.preload();
+  }
+
+  /**
    * THE hook a flyer shot's art plugs into (owner, 1 Dec 2026): a painted
    * Breath of Fire jet goes here, beside Krampus's shard. A painted look sets
    * its `form`, `lands` and `lasts` in `FLYER_SHOT_LOOKS` (`creepFx.ts`) and
@@ -3339,11 +3360,14 @@ export class AttackBattleLayer {
    * while its art is not in, CreepFx draws `cue.look.placeholder`.
    */
   private paintFlyerShot(cue: FlyerShotCue): void {
-    if (import.meta.env.DEV && cue.kind === "breathOfFire" && this.breath3d?.ready) {
+    if (cue.kind === "breathOfFire" && this.breath3d?.ready) {
+      // The Modern look's 3D plume (Take C), rooted at his mouth (`breath/breath3dC.ts`).
       this.breath3d.breathe(cue.tick, cue.casterId, cue.targetId, cue.level, cue.to);
       return;
     }
-    if (cue.kind === "breathOfFire" && this.breathJet?.ready) {
+    // While the plume's sheet is still on its way the placeholder ball is drawn: the jet is fetched only in the
+    // Classic look, or when the plume's art failed to load.
+    if (cue.kind === "breathOfFire" && this.usesBreathJet() && this.breathJet?.ready) {
       // The painted jet, rooted at his mouth and following his drawn frame (`breath/breathJet.ts`).
       this.breathJet.breathe(cue.tick, cue.casterId, cue.targetId, cue.level, cue.to);
       return;

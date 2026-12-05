@@ -24,31 +24,31 @@ const ATLAS_CELLS: Record<Breath3dTakeId, Record<string, number[]>> = {
   d: atlasD.cells as Record<string, number[]>,
 };
 
-describe("breath3d dev picker", () => {
-  it("defaults to today without the query parameter", () => {
-    expect(breath3dPickFrom("", true)).toBe("today");
-    expect(breath3dPickFrom("?arena=1", true)).toBe("today");
+describe("breath3d picker (owner, 5 Dec 2026: Take C replaces the jet in Modern)", () => {
+  it("defaults to Take C without the query parameter", () => {
+    expect(breath3dPickFrom("", true)).toBe("c");
+    expect(breath3dPickFrom("?arena=1", true)).toBe("c");
   });
 
-  it("parses valid takes in dev (case-insensitive) and falls back to today for unknown values", () => {
+  it("parses valid picks in dev (case-insensitive) and falls back to Take C for unknown values", () => {
     expect(breath3dPickFrom("?breath3d=today", true)).toBe("today");
     expect(breath3dPickFrom("?breath3d=a", true)).toBe("a");
     expect(breath3dPickFrom("?breath3d=B", true)).toBe("b");
     expect(breath3dPickFrom("?breath3d=c&arena=1", true)).toBe("c");
     expect(breath3dPickFrom("?breath3d=d", true)).toBe("d");
-    expect(breath3dPickFrom("?breath3d=e", true)).toBe("today");
-    expect(breath3dPickFrom("?breath3d=invalid", true)).toBe("today");
-    expect(breath3dPickFrom("?breath3d=", true)).toBe("today");
+    expect(breath3dPickFrom("?breath3d=e", true)).toBe("c");
+    expect(breath3dPickFrom("?breath3d=invalid", true)).toBe("c");
+    expect(breath3dPickFrom("?breath3d=", true)).toBe("c");
   });
 
-  it("always resolves to today in production builds regardless of the query string", () => {
+  it("always resolves to Take C in production builds regardless of the query string", () => {
     for (const q of ["", "?breath3d=a", "?breath3d=b", "?breath3d=c", "?breath3d=d", "?breath3d=today"]) {
-      expect(breath3dPickFrom(q, false)).toBe("today");
+      expect(breath3dPickFrom(q, false)).toBe("c");
     }
   });
 
-  it("leaves today's Cinder-Wedge look unchanged without the parameter", () => {
-    expect(breath3dPickFrom("", true)).toBe("today");
+  it("leaves the Cinder-Wedge jet's look unchanged (Classic, and ?breath3d=today)", () => {
+    expect(breath3dPickFrom("?breath3d=today", true)).toBe("today");
     const pieces = jetPieces({
       look: "modern",
       level: 6,
