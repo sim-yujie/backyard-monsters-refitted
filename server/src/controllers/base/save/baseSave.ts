@@ -140,11 +140,17 @@ export const baseSave: KoaController = async (ctx) => {
   // A Map Room 1 tribe has no row of its own; its attack is bound to the
   // attacker and the tribe base instead (issue #161, `scaledMR1Tribes.ts`).
   if (!baseSave && MR1_TRIBE_IDS.has(saveData.baseid)) {
-    const { save: tribeSave, credited } = await scaledMR1Tribes(ctx, user, saveData);
+    const { save: tribeSave, credited, alreadySaved } = await scaledMR1Tribes(ctx, user, saveData);
     const filteredSave = await mapSaveData(tribeSave, user);
 
     ctx.status = Status.OK;
-    ctx.body = { error: 0, ...filteredSave, ...(credited && { lootcredited: credited }) };
+    // `alreadysaved`: a late save of an attack that had landed, answered with that landing.
+    ctx.body = {
+      error: 0,
+      ...filteredSave,
+      ...(credited && { lootcredited: credited }),
+      ...(alreadySaved && { alreadysaved: 1 }),
+    };
     return;
   }
 
