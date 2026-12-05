@@ -82,24 +82,24 @@ export const spotsBy =
       case "harvester":
         return [
           { x: midX, y: box.y + box.height * 0.5, colour: style.harvester, scale: 0.8 * size, alpha: 0.45 * style.core },
-          ...ground(0.9, 0.3),
+          ...ground(0.9, 0.12),
         ];
       case "townHall":
         return [
           { x: midX, y: box.y + box.height * 0.6, colour: style.window, scale: 0.7 * size, alpha: 0.7 * style.core },
-          ...ground(1.3, 0.4, 1),
+          ...ground(1.3, 0.18, 1),
         ];
       case "house":
         return [
           { x: midX, y: box.y + box.height * 0.62, colour: style.window, scale: 0.45 * size, alpha: 0.75 * style.core },
-          ...ground(1.0, 0.3),
+          ...ground(1.0, 0.14),
         ];
       case "tower":
         return [{ x: midX, y: box.y + box.height * 0.25, colour: style.lamp, scale: 0.35 * style.spread, alpha: 0.8 * style.core }];
       case "torch":
         return [
           { x: midX, y: box.y + box.height * 0.18, colour: style.fire, scale: 0.6 * style.spread, alpha: 0.85, flicker: true },
-          ...pool(midX, box.y + box.height, style.pool, 0.8 * style.spread, 0.35 * style.poolAlpha, style.poolWidth),
+          ...pool(midX, box.y + box.height, style.pool, 0.8 * style.spread, 0.16 * style.poolAlpha, style.poolWidth),
         ];
       default:
         return [];

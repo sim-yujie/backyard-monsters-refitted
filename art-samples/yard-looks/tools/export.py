@@ -34,7 +34,7 @@ FILES = {
     "glow": ("glow-lamp", (128, 128), WHITE), "glow-window": ("glow-window", (128, 128), WHITE),
     "glow-harvester": ("glow-harvester", (96, 128), WHITE), "pool": ("pool-1", (128, 64), WHITE),
     "firefly": ("firefly-1", (48, 48), WHITE), "firefly-dim": ("firefly-2", (48, 48), WHITE),
-    "streak": ("rain-1", (16, 64), LIGHT), "streak-2": ("rain-2", (16, 64), LIGHT),
+    "streak": ("rain-1", (24, 96), LIGHT), "streak-2": ("rain-2", (24, 96), LIGHT),
     "splash": ("splash-2", (64, 48), LIGHT), "splash-1": ("splash-1", (64, 48), LIGHT),
     "splash-3": ("splash-3", (64, 48), LIGHT), "splash-4": ("splash-4", (64, 48), LIGHT),
     "ring": ("ripple", (128, 64), LIGHT), "shine": ("glints", (96, 64), LIGHT),
@@ -43,6 +43,7 @@ FILES = {
     "cloud-1": ("cloud-1", (512, 300), DARK), "cloud-2": ("cloud-2", (512, 300), DARK), "cloud-3": ("cloud-3", (512, 300), DARK),
 }
 # Per take: cloud shadow colour, and items whose magenta spill is pulled toward lavender-blue.
+GLOW_GAMMA = {"a": 1.9, "b": 1.5, "c": 1.7, "d": 1.6}
 CLOUD = {"a": (40, 34, 30), "b": (10, 18, 40), "c": (8, 30, 34), "d": (30, 22, 44)}
 DEMAGENTA = {"c": {"puddle", "puddle-2", "puddle-dry"}}
 
@@ -60,10 +61,37 @@ for name, (cut, box, kind) in FILES.items():
     im = Image.open(f"{src}/{cut}.full.png").convert("RGBA")
     if name == "ripple":
         im = im.rotate(90, expand=True)
+    if name.startswith("streak"):
+        # Stand the painted streak upright (the engine slants it with the wind), bright head at the bottom.
+        a = np.asarray(im)[..., 3].astype(np.float64)
+        ys, xs = np.nonzero(a > 20)
+        wts = a[ys, xs]
+        mx, my = np.average(xs, weights=wts), np.average(ys, weights=wts)
+        cov = np.cov(np.vstack([xs - mx, ys - my]), aweights=wts)
+        vals, vecs = np.linalg.eigh(cov)
+        vx, vy = vecs[:, 1]
+        tilt = np.degrees(np.arctan2(vx, vy))  # angle of the long axis from vertical
+        im = im.rotate(-tilt if abs(tilt) < 90 else 180 - tilt, resample=Image.BICUBIC, expand=True)
+        im = im.crop(im.getbbox())
+        a2 = np.asarray(im)[..., 3].astype(np.float64)
+        if a2[: a2.shape[0] // 2].sum() > a2[a2.shape[0] // 2 :].sum():
+            pass  # the head is the brighter, wider end; keep whichever way the painter drew a ribbon
     arr = np.asarray(im).copy()
     if name in DEMAGENTA.get(take, ()):
         arr[..., :3] = demagenta(arr[..., :3])
     if kind == WHITE:
+        # Light: alpha from the painted light's brightness (not its strongest channel, which made a warm
+        # glow a flat bright disc), tightened by GLOW_GAMMA, faded to nothing at the picture's edge.
+        f = arr.astype(np.float32)
+        lum = (0.3 * f[..., 0] + 0.59 * f[..., 1] + 0.11 * f[..., 2]) * (f[..., 3] / 255) / 255
+        lum = lum / max(lum.max(), 1e-3)
+        a = lum ** GLOW_GAMMA.get(take, 1.6)
+        if name != "ripple":
+            h0, w0 = a.shape
+            yy, xx = np.mgrid[0:h0, 0:w0]
+            edge = np.minimum.reduce([xx, w0 - 1 - xx, yy, h0 - 1 - yy]) / (0.12 * min(h0, w0) + 1)
+            a = a * np.clip(edge, 0, 1)
+        arr[..., 3] = (a * 255).clip(0, 255).astype(np.uint8)
         arr[..., :3] = 255
     elif kind == DARK:
         arr[..., :3] = CLOUD[take]

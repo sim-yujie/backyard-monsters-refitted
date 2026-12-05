@@ -18,6 +18,7 @@ const STATES = {
   rain: "yardtime=22:00&yardweather=rain",
   night: "yardtime=22:00&yardweather=clear",
   snow: "yardtime=14:00&yardweather=snow",
+  dayrain: "yardtime=13:00&yardweather=rain",
 };
 mkdirSync(`${dir}/raw`, { recursive: true });
 const browser = await chromium.launch({
@@ -31,11 +32,15 @@ const context = await browser.newContext({
   hasTouch: mobile,
   ...(perf ? {} : { recordVideo: { dir: `${dir}/raw`, size: { width: W, height: H } } }),
 });
-await context.addInitScript(() => {
+// Quality: High on the desktop (headless draws in software, which would pick Low), Medium on a phone
+// (a phone's default), or QUALITY=low|medium|high.
+const level = process.env.QUALITY || (mobile ? "medium" : "high");
+await context.addInitScript((q) => {
   try {
     localStorage.removeItem("bymr.look");
+    localStorage.setItem("bymr.quality", q);
   } catch {}
-});
+}, level);
 
 const open = async (query) => {
   const page = await context.newPage();
