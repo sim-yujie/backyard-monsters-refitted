@@ -484,6 +484,27 @@ describe("the end plugin", () => {
     expect(status.textContent).toBe("Result saved.");
   });
 
+  it("shows a late tribe save the server answers as already saved as a saved result, its banked loot on the HUD (patch 10.2)", async () => {
+    onTribe();
+    const banked = { r1: 900, r2: 400, r3: 0, r4: 50 };
+    const save = vi.fn(
+      async (): Promise<BaseSaveResponse> =>
+        ({ error: 0, basesaveid: 0, alreadysaved: 1, lootcredited: banked }) as BaseSaveResponse,
+    );
+    mount(save);
+    act();
+    session.retreat();
+    await flush();
+    vi.advanceTimersByTime(100);
+
+    const status = modal.querySelector(".attack-end__status")!;
+    expect(status.textContent).toBe("Result saved.");
+    expect(status.textContent).not.toMatch(/no longer yours/);
+    expect(modal.querySelector<HTMLElement>(".attack-end__retry")!.hidden).toBe(true);
+    expect(creditLoot).toHaveBeenCalledExactlyOnceWith(banked);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
   it("gives a tribe save up after its one resend times out too, leaving Retry to the player", async () => {
     onTribe();
     const save = vi.fn(async () => {
