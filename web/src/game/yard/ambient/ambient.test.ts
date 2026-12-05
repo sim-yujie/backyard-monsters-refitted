@@ -15,6 +15,7 @@ import {
   WEATHER_MIX,
   weatherFor,
   type Weather,
+  WEATHERS,
 } from "./weather";
 import {
   ambientAllowed,
@@ -145,14 +146,35 @@ describe("Auto weather by season", () => {
     return seen;
   };
 
-  it("snows only in the winter months", () => {
-    for (const month of [2, 3, 4, 5, 6, 7, 8, 9, 10]) expect(sample(month).get("snow") ?? 0).toBe(0);
-    for (const month of [11, 0, 1]) expect(sample(month).get("snow") ?? 0).toBeGreaterThan(100);
+  it("snows (and storms) only in the winter months, the storm rarer than the snow", () => {
+    for (const month of [2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+      const seen = sample(month);
+      expect(seen.get("snow") ?? 0).toBe(0);
+      expect(seen.get("snowstorm") ?? 0).toBe(0);
+    }
+    for (const month of [11, 0, 1]) {
+      const seen = sample(month);
+      expect(seen.get("snow") ?? 0).toBeGreaterThan(80);
+      expect(seen.get("snowstorm") ?? 0).toBeGreaterThan(15);
+      expect(seen.get("snowstorm") ?? 0).toBeLessThan(seen.get("snow") ?? 0);
+    }
+    for (const mix of Object.values(SEASON_MIX)) expect(mix.snowstorm).toBeLessThan(Math.max(1, mix.snow));
+  });
+
+  it("rolls every kind in its season: Sunny most in summer, Windy and the wet ones spread", () => {
+    const year = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(sample);
+    for (const weather of WEATHERS) expect(year.some((seen) => (seen.get(weather) ?? 0) > 0)).toBe(true);
+    const share = (seen: Map<Weather, number>, weather: Weather): number => (seen.get(weather) ?? 0) / 600;
+    expect(share(year[6]!, "sunny")).toBeGreaterThan(share(year[0]!, "sunny"));
+    expect(share(year[6]!, "sunny")).toBeGreaterThan(share(year[9]!, "sunny"));
+    for (const seen of year) {
+      for (const weather of ["windy", "drizzle", "rain"] as const) expect(share(seen, weather)).toBeGreaterThan(0.02);
+    }
   });
 
   it("follows the season's mix roughly and changes now and then", () => {
     const summer = sample(6);
-    expect((summer.get("clear") ?? 0) / 600).toBeGreaterThan(0.5);
+    expect(((summer.get("clear") ?? 0) + (summer.get("sunny") ?? 0)) / 600).toBeGreaterThan(0.5);
     expect((summer.get("rain") ?? 0) / 600).toBeLessThan(0.22);
     expect(monthSeason(11)).toBe("winter");
     expect(monthSeason(4)).toBe("spring");
