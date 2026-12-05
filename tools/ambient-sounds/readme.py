@@ -16,13 +16,14 @@ for line in open(qa_file):
         qa[row["name"]] = row
 
 INTRO = {
-    "natural": """Living-yard ambient sounds, NATURAL set, shared by every look (Plain, A, B, D).
-The ASMR set (close-up, binaural) sits beside it in ../shared-asmr with the same
-file names, so the game can switch sets by folder.""",
-    "asmr": """Living-yard ambient sounds, ASMR set: close-up, crisp, soft and intimate, 3D on
-headphones (binaural or close stereo recordings where Freesound has them).
-Same file names, kinds and loudness as the Natural set in ../shared, so the game
-can switch sets by folder (a per-set Natural / ASMR switch).""",
+    "natural": """Living-yard ambient sounds, NATURAL set (NOT shipped: the owner chose the ASMR
+set, 5 Dec 2026). Same file names and loudness as ../shared-asmr.""",
+    "asmr": """Living-yard ambient sounds, ASMR set: THE SET THE GAME SHIPS (owner, 5 Dec 2026:
+"set = ASMR only"), shared by every look; wired in web/src/game/sound/
+(ambientSet.ts, ambientScene.ts, ambientSound.ts). Close-up, crisp, soft and
+intimate, 3D on headphones (binaural or close stereo recordings where Freesound
+has them). The Natural set (same names and loudness) is not shipped; its files
+were removed, and tools/ambient-sounds/build.py rebuilds it from sources.json.""",
 }[which]
 
 BEDS = {

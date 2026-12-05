@@ -25,11 +25,14 @@ describe("look takes", () => {
     const bad = {
       ...PLACEHOLDER_TAKE,
       rain: { ...PLACEHOLDER_TAKE.rain, streak: "rain.png" },
-      sounds: { ...PLACEHOLDER_TAKE.sounds, rain: { ogg: "/x.ogg", mp3: "/assets/sounds/ambient/a/rain.mp3", volume: 0.5 } },
+      sounds: {
+        ...PLACEHOLDER_TAKE.sounds,
+        beds: { ...PLACEHOLDER_TAKE.sounds.beds, rain: { ogg: "/x.ogg", mp3: "/assets/sounds/ambient/a/rain.mp3", volume: 0.5 } },
+      },
     };
     const problems = takeProblems(bad);
     expect(problems.some((line) => line.startsWith("rain.streak"))).toBe(true);
-    expect(problems.some((line) => line.startsWith("sounds.rain.ogg"))).toBe(true);
+    expect(problems.some((line) => line.startsWith("sounds.beds.rain.ogg"))).toBe(true);
     expect(takeProblems({ ...PLACEHOLDER_TAKE, rain: { ...PLACEHOLDER_TAKE.rain, streak: "https://cdn.example.com" + "/assets/yard-ambient/a/rain@2x.png?v=2" } })).toEqual([]);
   });
 

@@ -1,3 +1,5 @@
+import type { AmbientSoundSet } from "@/game/sound/ambientSet";
+
 /**
  * # The living yard's look takes (owner grilling, 5 Dec 2026)
  *
@@ -39,7 +41,7 @@
  * | `wind`            | `ripple`: a soft light band                     | width, alpha, speed, how often              |
  * | `critters`        | butterfly `frames[]`, firefly `glow`, bird `frames[]`, leaf `art[]` | size, count, speed, fps |
  * | `puddles`         | `art` (the water), `shine`, `ring` (a ripple)   | size, count                                 |
- * | `sounds`          | `rain`, `wind`, `night` loops (ogg + mp3)       | each loop's volume                          |
+ * | `sounds`          | an {@link AmbientSoundSet}: every take uses the one shipped set, `AMBIENT_SET` (`game/sound/ambientSet.ts`) | |
  *
  * ## Art files
  *
@@ -59,10 +61,10 @@
  * - Lights, fireflies, ripples and shines are drawn **added** (light on top):
  *   paint them white/colour on transparent; the engine tints `glow` per spot.
  *   Cloud shadows are drawn normally: paint them dark on transparent.
- * - Sound loops: mono, 22-32 kHz, about 10-20 s that loop seamlessly, ogg
- *   (Vorbis) AND mp3 (Safari), about 48 kbps (well under 150 kB each), under
- *   `server/public/assets/sounds/ambient/<take id>/`, also written through
- *   `artUrl()`. Normalise to about -20 dBFS RMS; `volume` (0-1) trims each.
+ * - Sounds (owner, 5 Dec 2026: ASMR set only): one set shared by every look,
+ *   `AMBIENT_SET` in `game/sound/ambientSet.ts` (beds and call sprites in
+ *   `server/public/assets/sounds/ambient/shared-asmr/`, ogg + mp3, through
+ *   `artUrl()`). A take could carry its own set of the same shape.
  *
  * ## Adding a take (yard-looks: takes A, B, D; C dropped by the owner 5 Dec 2026)
  *
@@ -117,14 +119,6 @@ export interface LightSpot {
   readonly alpha: number;
   /** Whether it flickers (fire), else it breathes slowly. */
   readonly flicker?: boolean;
-}
-
-/** One looping ambient sound: addresses on the game server, `artUrl("/assets/sounds/ambient/<take>/<file>.ogg")`. */
-export interface AmbientLoop {
-  readonly ogg: string;
-  readonly mp3: string;
-  /** 0-1: the loop's own level under the player's slider. */
-  readonly volume: number;
 }
 
 export interface YardLookTake {
@@ -257,11 +251,8 @@ export interface YardLookTake {
     readonly count: number;
   };
 
-  readonly sounds: {
-    readonly rain: AmbientLoop;
-    readonly wind: AmbientLoop;
-    readonly night: AmbientLoop;
-  };
+  /** The beds and calls (`game/sound/ambientSet.ts`). */
+  readonly sounds: AmbientSoundSet;
 }
 
 /* ── Light kinds ─────────────────────────────────────────────────────────── */
@@ -316,17 +307,22 @@ export const takeProblems = (take: YardLookTake): string[] => {
   art("puddles.art", take.puddles.art);
   art("puddles.shine", take.puddles.shine);
   art("puddles.ring", take.puddles.ring);
-  for (const [name, loop] of Object.entries(take.sounds)) {
+  const sound = (name: string, file: { ogg: string; mp3: string }): void => {
     for (const [format, path] of [
-      ["ogg", loop.ogg],
-      ["mp3", loop.mp3],
+      ["ogg", file.ogg],
+      ["mp3", file.mp3],
     ] as const) {
       const shape = new RegExp(`/assets/sounds/ambient/[a-z0-9-]+/[\\w.-]+\\.${format}(\\?.*)?$`); // art path, not fetched
-      if (!shape.test(path)) {
-        problems.push(`sounds.${name}.${format}: not a /assets/sounds/ambient/<take>/<file>.${format} path`);
-      }
+      if (!shape.test(path)) problems.push(`sounds.${name}.${format}: not a /assets/sounds/ambient/<set>/<file>.${format} path`);
     }
-    if (!(loop.volume >= 0 && loop.volume <= 1)) problems.push(`sounds.${name}.volume: 0-1`);
+  };
+  for (const [name, loop] of Object.entries(take.sounds.beds)) {
+    sound(`beds.${name}`, loop);
+    if (!(loop.volume >= 0 && loop.volume <= 1)) problems.push(`sounds.beds.${name}.volume: 0-1`);
+  }
+  for (const [name, sprite] of Object.entries(take.sounds.calls)) {
+    sound(`calls.${name}`, sprite);
+    if (sprite.calls.length === 0) problems.push(`sounds.calls.${name}: at least one call`);
   }
   const numbers: [string, number][] = [
     ["lights.size", take.lights.size],
