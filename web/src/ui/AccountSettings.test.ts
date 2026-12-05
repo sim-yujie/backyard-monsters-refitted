@@ -38,6 +38,9 @@ import { setTouchDevice } from "@/game/touchDevice";
 import { resetShinyLockForTests, shinyLocked } from "@/game/shinyLock";
 import { setWorldChatOn, worldChatOn } from "@/game/chat/worldChatSetting";
 import { SETTINGS_TEXT, openAccountSettings } from "./AccountSettings";
+import { resetWeatherForTests, WEATHER_KEY } from "@/game/yard/ambient/weather";
+import { LOOK_KEY, resetYardChoicesForTests, TIME_KEY } from "@/game/yard/ambient/yardChoice";
+import { setClassicLook } from "@/game/classicLook";
 import { AvatarPicker } from "./AvatarPicker";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -780,20 +783,70 @@ describe("AccountSettings tabs", () => {
     expect(tab("account").tabIndex).toBe(-1);
   });
 
-  it("has the living yard's Weather rows in a development build only, until it ships", async () => {
+  it("has the living yard's Look, Time and Weather rows in a development build only, until it ships", async () => {
     await open({});
-    expect(pane("look").contains(document.querySelector("#settings-weather"))).toBe(true);
-    expect(document.querySelector("#settings-weather-sounds")).not.toBeNull();
+    const yard = document.querySelector<HTMLElement>("#settings-yard")!;
+    expect(pane("look").contains(yard)).toBe(true);
+    expect(yard.textContent).toContain(SETTINGS_TEXT.yardTitle);
+    for (const id of ["#settings-yard-look", "#settings-yard-time", "#settings-weather", "#settings-weather-sounds"]) {
+      expect(yard.querySelector(id)).not.toBeNull();
+    }
     document.body.replaceChildren();
     vi.stubEnv("DEV", false);
     try {
       await open({});
+      expect(document.querySelector("#settings-yard")).toBeNull();
       expect(document.querySelector("#settings-weather")).toBeNull();
       expect(document.querySelector("#settings-weather-sounds")).toBeNull();
       expect(pane("look").textContent).not.toContain(SETTINGS_TEXT.weatherLabel);
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+
+  it("hides the yard rows in the Classic look", async () => {
+    setClassicLook(true);
+    try {
+      await open({});
+      expect(document.querySelector("#settings-yard")).toBeNull();
+    } finally {
+      setClassicLook(false);
+    }
+  });
+
+  it("offers Plain/A/B/D, the six times and the nine weathers, saves each pick in this browser and loads it back", async () => {
+    await open({});
+    const select = (id: string) => document.querySelector<HTMLSelectElement>(id)!;
+    const values = (id: string) => [...select(id).options].map((one) => one.value);
+    expect(values("#settings-yard-look")).toEqual(["placeholder", "a", "b", "d"]);
+    expect(values("#settings-yard-time")).toEqual(["real", "dawn", "day", "dusk", "night", "fast"]);
+    expect(values("#settings-weather")).toEqual(["auto", "clear", "sunny", "cloudy", "windy", "drizzle", "rain", "snow", "snowstorm"]);
+    expect(select("#settings-yard-time").value).toBe("real");
+    expect(select("#settings-weather").value).toBe("auto");
+    const pick = (id: string, value: string) => {
+      select(id).value = value;
+      select(id).dispatchEvent(new Event("change"));
+    };
+    pick("#settings-yard-look", "b");
+    pick("#settings-yard-time", "fast");
+    pick("#settings-weather", "snowstorm");
+    expect(localStorage.getItem(LOOK_KEY)).toBe("b");
+    expect(localStorage.getItem(TIME_KEY)).toMatch(/^fast@\d+$/);
+    expect(localStorage.getItem(WEATHER_KEY)).toBe("snowstorm");
+    expect(document.querySelector("#settings-yard-time-hint")!.textContent).toBe(SETTINGS_TEXT.yardTimeFastHint);
+    // A new page reads them back.
+    document.body.replaceChildren();
+    resetYardChoicesForTests();
+    resetWeatherForTests();
+    await open({});
+    expect(select("#settings-yard-look").value).toBe("b");
+    expect(select("#settings-yard-time").value).toBe("fast");
+    expect(select("#settings-weather").value).toBe("snowstorm");
+    localStorage.removeItem(LOOK_KEY);
+    localStorage.removeItem(TIME_KEY);
+    localStorage.removeItem(WEATHER_KEY);
+    resetYardChoicesForTests();
+    resetWeatherForTests();
   });
 
   it("moves between tabs with the arrow keys, wrapping round", async () => {

@@ -13,10 +13,10 @@ import { openSpots, YardAmbient, type AmbientSituation } from "./YardAmbient";
 import { PLACEHOLDER_TAKE } from "./takes/placeholder";
 import { TAKE_A } from "./takes/a";
 import { TAKE_B } from "./takes/b";
-import { TAKE_C } from "./takes/c";
 import { TAKE_D } from "./takes/d";
 import type { YardLookTake } from "./lookTake";
-import type { WeatherChoice } from "./weather";
+import { WEATHER_CHOICES, type WeatherChoice } from "./weather";
+import type { Sprite } from "pixi.js";
 import type { AmbientLevels } from "@/game/sound/ambientSound";
 
 const building = (id: number, type: number, x: number, y: number, size = 70): YardBuilding =>
@@ -109,12 +109,13 @@ describe("YardAmbient", () => {
   });
 
   it("lights no building at night, on any take; the fireflies stay", async () => {
-    for (const take of [PLACEHOLDER_TAKE, TAKE_A, TAKE_B, TAKE_C, TAKE_D]) {
+    for (const take of [PLACEHOLDER_TAKE, TAKE_A, TAKE_B, TAKE_D]) {
       const night = ambientAt("high", { clock: "23:00", take });
       await run(night.ambient);
       expect(night.ambient.counts.lights).toBe(0);
       expect(night.ambient.counts.fireflies).toBeGreaterThan(0);
-      expect(night.ambient.glow.children.length).toBe(night.ambient.counts.fireflies);
+      // The glow holds only the fireflies and Sunny's rays (hidden at night).
+      expect(night.ambient.glow.children.length).toBe(night.ambient.counts.fireflies! + night.ambient.counts.rays!);
     }
   });
 
@@ -199,5 +200,125 @@ describe("YardAmbient", () => {
         expect(inside).toBe(false);
       }
     }
+  });
+
+  describe("the weathers (owner, 5 Dec 2026)", () => {
+    const shown = (sprites: readonly { visible: boolean }[]): number => sprites.filter((one) => one.visible).length;
+    /** Runs the yard on for `seconds` of frames. */
+    const runFor = (ambient: YardAmbient, seconds: number): void => {
+      for (let t = 0; t < seconds; t += 0.1) ambient.update(VIEW, 1280, 720, 0.1);
+    };
+    const settled = async (weather: WeatherChoice, level: Quality = "high", take: YardLookTake = PLACEHOLDER_TAKE) => {
+      const made = ambientAt(level, { weather, take });
+      await run(made.ambient);
+      runFor(made.ambient, 2);
+      return made.ambient;
+    };
+    const inside = (ambient: YardAmbient) => ambient as unknown as {
+      drops: { sprite: Sprite }[];
+      leaves: { sprite: Sprite }[];
+      rays: { sprite: Sprite }[];
+      puddles: { root: Sprite }[];
+      tufts: { sprite: Sprite }[];
+      sunWash: Sprite;
+    };
+
+    it("shows every weather in every look at every Quality, Low keeping only the grade", async () => {
+      for (const take of [PLACEHOLDER_TAKE, TAKE_A, TAKE_B, TAKE_D]) {
+        for (const level of ["high", "medium", "low"] as const) {
+          for (const weather of WEATHER_CHOICES) {
+            const ambient = await settled(weather, level, take);
+            if (level === "low") {
+              for (const piece of ["tufts", "puddles", "drops", "leaves", "rays"]) expect(ambient.counts[piece]).toBe(0);
+            } else {
+              expect(ambient.counts.drops).toBeGreaterThan(0);
+            }
+            ambient.destroy();
+          }
+        }
+      }
+    });
+
+    it("Drizzle: fewer, finer drops than Rain, and fewer, smaller puddles", async () => {
+      const rain = inside(await settled("rain"));
+      const drizzle = inside(await settled("drizzle"));
+      const rainDrops = shown(rain.drops.map((one) => one.sprite));
+      const drizzleDrops = shown(drizzle.drops.map((one) => one.sprite));
+      expect(drizzleDrops).toBeGreaterThan(0);
+      expect(drizzleDrops).toBeLessThan(rainDrops * 0.6);
+      const height = (list: { sprite: Sprite }[]) => Math.abs(list.find((one) => one.sprite.visible)!.sprite.scale.y);
+      expect(height(drizzle.drops)).toBeLessThan(height(rain.drops) * 0.85);
+      const puddles = (made: typeof rain) => made.puddles.filter((one) => one.root.visible);
+      expect(puddles(drizzle).length).toBeGreaterThan(0);
+      expect(puddles(drizzle).length).toBeLessThan(puddles(rain).length);
+      expect(puddles(drizzle)[0]!.root.scale.x).toBeLessThan(puddles(rain)[0]!.root.scale.x);
+    });
+
+    it("Windy: no rain, the grass bent further and more leaves blowing than Cloudy", async () => {
+      const windy = await settled("windy");
+      const cloudy = await settled("cloudy");
+      expect(shown(inside(windy).drops.map((one) => one.sprite))).toBe(0);
+      expect(shown(inside(windy).leaves.map((one) => one.sprite))).toBeGreaterThan(shown(inside(cloudy).leaves.map((one) => one.sprite)));
+      const lean = (ambient: YardAmbient) => Math.max(...inside(ambient).tufts.map((one) => Math.abs(one.sprite.skew.x)));
+      expect(lean(windy)).toBeGreaterThan(lean(cloudy) * 1.5);
+    });
+
+    it("Sunny: warmer grade, an added warm wash and slow rays; Clear has neither; Low keeps the wash but no rays", async () => {
+      const sunny = await settled("sunny");
+      const clear = await settled("clear");
+      expect(sunny.grade.children[0]!.visible).toBe(true);
+      expect(inside(sunny).sunWash.visible).toBe(true);
+      expect(shown(inside(sunny).rays.map((one) => one.sprite))).toBe(4);
+      expect(clear.grade.children[0]!.visible).toBe(false);
+      expect(inside(clear).sunWash.visible).toBe(false);
+      expect(shown(inside(clear).rays.map((one) => one.sprite))).toBe(0);
+      expect((await settled("sunny", "medium")).counts.rays).toBe(2);
+      const low = await settled("sunny", "low");
+      expect(low.counts.rays).toBe(0);
+      expect(inside(low).sunWash.visible).toBe(true);
+    });
+
+    it("Snowstorm: heavy blown snow, a darker grade, and the ground white at once when the yard opens in one", async () => {
+      const storm = await settled("snowstorm");
+      const snow = await settled("snow");
+      expect(storm.storm).toBe(1);
+      expect(snow.storm).toBe(0);
+      expect(storm.snow).toBe(1);
+      expect(storm.snowCover).toBe(1);
+      expect(snow.snowCover).toBe(0);
+      // "Snow is good": the ground stays green.
+      expect(snow.counts.tufts).toBeGreaterThan(0);
+      expect(storm.counts.tufts).toBe(0);
+      expect(storm.counts.puddles).toBe(0);
+      expect(storm.ground.alpha).toBe(0);
+    });
+
+    it("whitens the ground over about a minute once a storm starts, and melts it over about a minute after", async () => {
+      let weather: WeatherChoice = "clear";
+      const { ambient } = ambientAt("high", { choice: () => weather });
+      await run(ambient);
+      runFor(ambient, 2);
+      expect(ambient.snowCover).toBe(0);
+      expect(ambient.counts.tufts).toBeGreaterThan(0);
+      weather = "snowstorm";
+      runFor(ambient, 1);
+      runFor(ambient, 30);
+      expect(ambient.snowCover).toBeGreaterThan(0.35);
+      expect(ambient.snowCover).toBeLessThan(0.75);
+      expect(ambient.counts.tufts).toBeGreaterThan(0);
+      runFor(ambient, 31);
+      expect(ambient.snowCover).toBe(1);
+      // Full white: nothing laid on the grass any more.
+      expect(ambient.counts.tufts).toBe(0);
+      weather = "clear";
+      runFor(ambient, 1);
+      runFor(ambient, 30);
+      expect(ambient.snowCover).toBeGreaterThan(0.25);
+      expect(ambient.snowCover).toBeLessThan(0.65);
+      expect(ambient.counts.tufts).toBeGreaterThan(0);
+      runFor(ambient, 31);
+      expect(ambient.snowCover).toBe(0);
+      expect(ambient.ground.alpha).toBe(1);
+    });
   });
 });

@@ -26,6 +26,16 @@ import type { Rect } from "./YardGrid";
 const PIXELS_PER_FLAKE = 7_500;
 /** The most flakes on any screen. */
 export const MAX_FLAKES = 160;
+/**
+ * The living yard's Snowstorm (owner, 5 Dec 2026): this many times the
+ * flakes are laid (never more than {@link MAX_STORM_FLAKES}), falling faster
+ * and driven sideways by the wind ({@link YardSnowfall.blow}).
+ */
+export const STORM_FLAKES = 2.2;
+export const MAX_STORM_FLAKES = 352;
+/** At a full storm: x fall speed, and screen px a second blown sideways. */
+const STORM_PACE = 1.5;
+const STORM_DRIFT = 150;
 
 /** How many flakes a `width` x `height` screen gets at `level`. */
 export const flakeCount = (width: number, height: number, level: Quality): number => {
@@ -85,8 +95,18 @@ export const newFlake = (random: () => number, narrow: boolean): Flake & { reado
  * screen and gives its place across the view now (0 to 1, with its sway); a
  * flake that fell off the bottom starts again at the top, somewhere new.
  */
-export const moveFlake = (flake: Flake, step: number, screenWidth: number, screenHeight: number, random: () => number): number => {
-  flake.v += (flake.fall * step) / screenHeight;
+export const moveFlake = (
+  flake: Flake,
+  step: number,
+  screenWidth: number,
+  screenHeight: number,
+  random: () => number,
+  pace = 1,
+  drift = 0,
+): number => {
+  flake.v += (flake.fall * pace * step) / screenHeight;
+  flake.u += (drift * step) / screenWidth;
+  if (flake.u > 1) flake.u -= 1;
   flake.phase += flake.swayRate * step;
   if (flake.v > 1.02) {
     flake.v -= 1.04;
@@ -119,6 +139,9 @@ export class YardSnowfall {
   private flakes: (Flake & { readonly sprite: Sprite })[] = [];
   private texture: Texture | null;
   private readonly random = seeded(1225);
+  /** The Snowstorm's blow (0-1): how many of the laid flakes show, how fast they fall and drift. */
+  private storm = 0;
+  private stormLaid = false;
 
   /** `texture` stands in for the drawn dot (tests, where there is no canvas). */
   constructor(texture: Texture | null = null) {
@@ -126,6 +149,16 @@ export class YardSnowfall {
     this.root.eventMode = "none";
     this.root.interactiveChildren = false;
     this.root.visible = false;
+  }
+
+  /**
+   * How hard a Snowstorm blows, 0 (ordinary snow) to 1. Lay the flakes with
+   * `stormLaid` true for a storm (x {@link STORM_FLAKES}): at 0 only the
+   * ordinary share of them shows, so a storm easing in or out needs no new flakes.
+   */
+  blow(storm: number, stormLaid: boolean): void {
+    this.storm = Math.min(1, Math.max(0, storm));
+    this.stormLaid = stormLaid;
   }
 
   /** How many flakes fall now. */
@@ -167,8 +200,15 @@ export class YardSnowfall {
     const worldPerPixel = visible.width / screenWidth;
     // A long pause (a hidden tab) must not throw every flake to the bottom.
     const step = Math.min(deltaSeconds, 0.1);
-    for (const flake of this.flakes) {
-      const u = moveFlake(flake, step, screenWidth, screenHeight, this.random);
+    const storm = this.storm;
+    const shown = this.stormLaid ? ((1 + (STORM_FLAKES - 1) * storm) / STORM_FLAKES) * this.flakes.length : this.flakes.length;
+    const pace = 1 + (STORM_PACE - 1) * storm;
+    const drift = STORM_DRIFT * storm;
+    for (let index = 0; index < this.flakes.length; index++) {
+      const flake = this.flakes[index]!;
+      flake.sprite.visible = index < shown;
+      if (!flake.sprite.visible) continue;
+      const u = moveFlake(flake, step, screenWidth, screenHeight, this.random, pace, drift);
       flake.sprite.position.set(visible.x + u * visible.width, visible.y + flake.v * visible.height);
       flake.sprite.scale.set((flake.size / 16) * worldPerPixel);
     }

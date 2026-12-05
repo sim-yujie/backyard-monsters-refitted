@@ -4,21 +4,26 @@ import { devWeather } from "./devOverrides";
  * The yard's weather (owner, 5 Dec 2026). Looks only: no game rule and no
  * server call ever reads it.
  *
- * - The player picks it in Settings: Auto, Clear, Cloudy, Rain or Snow; new
- *   players start on Auto. Kept in this browser, like the other look settings.
+ * - The player picks it in Settings: Auto, Clear, Sunny, Cloudy, Windy,
+ *   Drizzle, Rain, Snow or Snowstorm (owner, 5 Dec 2026: Clear is plain, no
+ *   weather; Sunny is warmer, brighter light with soft sun rays); new players
+ *   start on Auto. Kept in this browser, like the other look settings.
  * - Auto drifts on its own: every {@link AUTO_SLOT_MINUTES} the weather is
- *   drawn again from the month's mix ({@link SEASON_MIX}; snow only in the
- *   winter months, December to February), the same on every reload, since
- *   the draw comes from the clock.
- * - Christmas: on Auto it snows. A player who picked Clear, Cloudy or Rain
- *   keeps that falling weather (the snowy ground stays).
+ *   drawn again from the month's mix ({@link SEASON_MIX}; Snow and Snowstorm
+ *   only in the winter months, December to February, the storm rarer), the
+ *   same on every reload, since the draw comes from the clock.
+ * - Christmas: on Auto it snows. A player who picked another weather keeps
+ *   it, falling over the snowy ground.
  * - A frost raid's yard always snows.
  */
 
-export type Weather = "clear" | "cloudy" | "rain" | "snow";
+export type Weather = "clear" | "sunny" | "cloudy" | "windy" | "drizzle" | "rain" | "snow" | "snowstorm";
 export type WeatherChoice = "auto" | Weather;
 
-export const WEATHER_CHOICES: readonly WeatherChoice[] = ["auto", "clear", "cloudy", "rain", "snow"];
+/** Every weather, in the order Settings lists them. */
+export const WEATHERS: readonly Weather[] = ["clear", "sunny", "cloudy", "windy", "drizzle", "rain", "snow", "snowstorm"];
+
+export const WEATHER_CHOICES: readonly WeatherChoice[] = ["auto", ...WEATHERS];
 
 /** Where this browser keeps the pick; nothing kept is Auto. */
 export const WEATHER_KEY = "bymr.yardWeather";
@@ -86,12 +91,16 @@ export const resetWeatherForTests = (): void => {
 /** Auto draws the weather again this often. */
 export const AUTO_SLOT_MINUTES = 45;
 
-/** Each weather's weight by season (sums to 100). */
+/**
+ * Each weather's weight by season (sums to 100): Sunny most in summer, Windy
+ * and the wet ones most in autumn, Snow and Snowstorm only in winter (the
+ * storm rarer than the snow).
+ */
 export const SEASON_MIX: Readonly<Record<"spring" | "summer" | "autumn" | "winter", Readonly<Record<Weather, number>>>> = {
-  spring: { clear: 45, cloudy: 30, rain: 25, snow: 0 },
-  summer: { clear: 60, cloudy: 25, rain: 15, snow: 0 },
-  autumn: { clear: 35, cloudy: 35, rain: 30, snow: 0 },
-  winter: { clear: 30, cloudy: 30, rain: 10, snow: 30 },
+  spring: { clear: 25, sunny: 15, cloudy: 20, windy: 12, drizzle: 15, rain: 13, snow: 0, snowstorm: 0 },
+  summer: { clear: 25, sunny: 35, cloudy: 15, windy: 8, drizzle: 8, rain: 9, snow: 0, snowstorm: 0 },
+  autumn: { clear: 20, sunny: 8, cloudy: 24, windy: 18, drizzle: 15, rain: 15, snow: 0, snowstorm: 0 },
+  winter: { clear: 18, sunny: 5, cloudy: 22, windy: 12, drizzle: 6, rain: 7, snow: 22, snowstorm: 8 },
 };
 
 /** The season of a month (0 January): winter December to February, as in the north. */
@@ -111,7 +120,7 @@ export const autoWeather = (now: Date): Weather => {
   const slot = Math.floor(now.getTime() / 60_000 / AUTO_SLOT_MINUTES);
   const mix = SEASON_MIX[monthSeason(now.getMonth())];
   let pick = hash01(slot) * 100;
-  for (const weather of ["clear", "cloudy", "rain", "snow"] as const) {
+  for (const weather of WEATHERS) {
     pick -= mix[weather];
     if (pick < 0) return weather;
   }
@@ -142,19 +151,34 @@ export const weatherFor = ({ choice, now, christmas, frost }: WeatherSituation):
 export const snowyGround = (christmas: boolean, frost: boolean, groundIsSnow: boolean): boolean =>
   christmas || frost || groundIsSnow;
 
-/** How much of each part a weather brings, 0-1; the yard eases between them. */
+/**
+ * How much of each part a weather brings, 0-1; the yard eases between them.
+ * `rain` is also how heavy: Drizzle is a third of Rain (fewer, finer drops,
+ * smaller puddles). `gust` is the hard wind of Windy and the Snowstorm (grass
+ * bent over, leaves blowing); `storm` the Snowstorm's heavy, wind-driven snow
+ * and dim light; `sun` Sunny's warm light and rays.
+ */
 export interface WeatherMix {
   readonly cloud: number;
   readonly rain: number;
   readonly snow: number;
   readonly wind: number;
+  readonly gust: number;
+  readonly storm: number;
+  readonly sun: number;
 }
 
+const CALM = { cloud: 0, rain: 0, snow: 0, wind: 0.3, gust: 0, storm: 0, sun: 0 } as const;
+
 export const WEATHER_MIX: Readonly<Record<Weather, WeatherMix>> = {
-  clear: { cloud: 0, rain: 0, snow: 0, wind: 0.3 },
-  cloudy: { cloud: 1, rain: 0, snow: 0, wind: 0.65 },
-  rain: { cloud: 1, rain: 1, snow: 0, wind: 0.85 },
-  snow: { cloud: 0.55, rain: 0, snow: 1, wind: 0.4 },
+  clear: CALM,
+  sunny: { ...CALM, wind: 0.2, sun: 1 },
+  cloudy: { ...CALM, cloud: 1, wind: 0.65 },
+  windy: { ...CALM, cloud: 0.35, wind: 1, gust: 1 },
+  drizzle: { ...CALM, cloud: 0.8, rain: 0.35, wind: 0.5 },
+  rain: { ...CALM, cloud: 1, rain: 1, wind: 0.85 },
+  snow: { ...CALM, cloud: 0.55, snow: 1, wind: 0.4 },
+  snowstorm: { ...CALM, cloud: 1, snow: 1, wind: 1, gust: 0.7, storm: 1 },
 };
 
 /** Seconds the yard takes to ease from one weather to the next. */
@@ -167,5 +191,13 @@ export const easeMix = (from: WeatherMix, to: WeatherMix, step: number): Weather
     const next = a + (b - a) * k;
     return Math.abs(b - next) < 0.002 ? b : next;
   };
-  return { cloud: ease(from.cloud, to.cloud), rain: ease(from.rain, to.rain), snow: ease(from.snow, to.snow), wind: ease(from.wind, to.wind) };
+  return {
+    cloud: ease(from.cloud, to.cloud),
+    rain: ease(from.rain, to.rain),
+    snow: ease(from.snow, to.snow),
+    wind: ease(from.wind, to.wind),
+    gust: ease(from.gust, to.gust),
+    storm: ease(from.storm, to.storm),
+    sun: ease(from.sun, to.sun),
+  };
 };
