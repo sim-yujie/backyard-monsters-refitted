@@ -10,7 +10,7 @@ import {
   yardViewAvailable,
 } from "./yardView";
 import { keepScreenAwake } from "./wakeLock";
-import { DRIFT_RESUME_SECONDS, driftPoint, driftStep } from "./cameraDrift";
+import { DRIFT_RESUME_SECONDS, KEEP_SHARE, driftArea, driftPoint, driftStep } from "./cameraDrift";
 import { BAR_SHOW_MS, YardViewBar, YARD_VIEW_TEXT } from "@/ui/YardViewBar";
 import { IdleWarning } from "@/ui/IdleWarning";
 
@@ -124,6 +124,58 @@ describe("Daydream: camera drift", () => {
       expect(Math.abs(point.y - area.centreY)).toBeLessThanOrEqual(area.halfHeight);
     }
     expect(driftPoint(0, area)).not.toEqual(driftPoint(60, area));
+  });
+
+  it("stays inside the area's diamond", () => {
+    for (let second = 0; second < 2_000; second += 3) {
+      const point = driftPoint(second, area);
+      const reach = Math.abs(point.x - area.centreX) / area.halfWidth + Math.abs(point.y - area.centreY) / area.halfHeight;
+      expect(reach).toBeLessThanOrEqual(1 + 1e-9);
+    }
+  });
+
+  // A yard seen at an angle: buildings on a diamond, plus one straggler far out on the left.
+  const diamond: { x: number; y: number }[] = [];
+  for (let i = -10; i <= 10; i += 1) {
+    for (let j = -10; j <= 10; j += 1) diamond.push({ x: (i - j) * 60 + 2000, y: (i + j) * 30 + 1000 });
+  }
+  const yard = [...diamond, { x: -3000, y: 1000 }];
+
+  it("ignores stragglers and shrinks the room by the view's size", () => {
+    const small = driftArea(yard, { halfWidth: 100, halfHeight: 50 });
+    const big = driftArea(yard, { halfWidth: 500, halfHeight: 300 });
+    // The lone building at x -3000 does not drag the middle or the room toward it.
+    expect(small.centreX).toBeCloseTo(2000, -1);
+    expect(small.centreX - small.halfWidth).toBeGreaterThan(2000 - 1200);
+    expect(big.halfWidth).toBeLessThan(small.halfWidth);
+    expect(big.halfHeight).toBeLessThan(small.halfHeight);
+    // A view bigger than the yard (zoomed out, a narrow phone): held at the middle.
+    const huge = driftArea(yard, { halfWidth: 5_000, halfHeight: 5_000 });
+    expect(huge.halfWidth).toBe(0);
+    expect(huge.halfHeight).toBe(0);
+    expect(driftArea([], { halfWidth: 1, halfHeight: 1 })).toEqual({ centreX: 0, centreY: 0, halfWidth: 0, halfHeight: 0 });
+  });
+
+  it("keeps the view over the yard's core for ten minutes, desktop and phone, with no jumps", () => {
+    const xs = diamond.map((one) => one.x).sort((a, b) => a - b);
+    const ys = diamond.map((one) => one.y).sort((a, b) => a - b);
+    // The core the drift keeps to: the middle 80% each way.
+    const core = { left: xs[Math.round(xs.length * 0.1)]!, right: xs[Math.round(xs.length * 0.9)]!, top: ys[Math.round(ys.length * 0.1)]!, bottom: ys[Math.round(ys.length * 0.9)]! };
+    for (const view of [{ halfWidth: 640, halfHeight: 360 }, { halfWidth: 195, halfHeight: 422 }, { halfWidth: 300, halfHeight: 170 }]) {
+      let at = { x: 2000, y: 1000 };
+      const room = driftArea(yard, view);
+      for (let frame = 0; frame < 600 * 30; frame += 1) {
+        const next = driftStep(at, frame / 30, 1 / 30, room);
+        expect(Math.hypot(next.x - at.x, next.y - at.y)).toBeLessThan(5);
+        at = next;
+        const overX = Math.min(at.x + view.halfWidth, core.right) - Math.max(at.x - view.halfWidth, core.left);
+        const overY = Math.min(at.y + view.halfHeight, core.bottom) - Math.max(at.y - view.halfHeight, core.top);
+        const wantX = Math.min(2 * view.halfWidth, core.right - core.left) * KEEP_SHARE - 2;
+        const wantY = Math.min(2 * view.halfHeight, core.bottom - core.top) * KEEP_SHARE - 2;
+        expect(overX).toBeGreaterThanOrEqual(wantX);
+        expect(overY).toBeGreaterThanOrEqual(wantY);
+      }
+    }
   });
 
   it("glides toward the loop rather than jumping", () => {

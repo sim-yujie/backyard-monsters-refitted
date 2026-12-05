@@ -86,7 +86,7 @@ import { ambientAllowed } from "@/game/yard/ambient/ambientRules";
 import { livingYardOn } from "@/game/yard/ambient/ship";
 import { offerYardView, yardViewChanged } from "@/game/yard/ambient/yardView";
 import { keepScreenAwake } from "@/game/yard/ambient/wakeLock";
-import { DRIFT_RESUME_SECONDS, driftStep } from "@/game/yard/ambient/cameraDrift";
+import { DRIFT_RESUME_SECONDS, driftArea, driftStep } from "@/game/yard/ambient/cameraDrift";
 import { YardViewBar } from "@/ui/YardViewBar";
 import { DaydreamButton } from "@/ui/yard/DaydreamButton";
 import { quality } from "@/game/quality";
@@ -972,16 +972,9 @@ export class YardScene implements Scene {
     if (camera.isInteracting || performance.now() / 1000 - view.lastTouch < DRIFT_RESUME_SECONDS) return;
     const rect = camera.visibleWorldRect();
     const centre = { x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2 };
-    // Round the buildings, not the whole plot: an empty corner is no view.
+    // Round the buildings, not the whole plot, and always on them (`driftArea`).
     const spots = yard.buildings.length > 0 ? yard.buildings.map((one) => ({ x: one.centreX, y: one.centreY })) : yard.bounds.corners;
-    const xs = spots.map((spot) => spot.x);
-    const ys = spots.map((spot) => spot.y);
-    const area = {
-      centreX: (Math.min(...xs) + Math.max(...xs)) / 2,
-      centreY: (Math.min(...ys) + Math.max(...ys)) / 2,
-      halfWidth: (Math.max(...xs) - Math.min(...xs)) / 2,
-      halfHeight: (Math.max(...ys) - Math.min(...ys)) / 2,
-    };
+    const area = driftArea(spots, { halfWidth: (rect.right - rect.left) / 2, halfHeight: (rect.bottom - rect.top) / 2 });
     camera.centreOn(driftStep(centre, view.clock, deltaSeconds, area));
     camera.dirty = true;
   }
