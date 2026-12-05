@@ -16,7 +16,7 @@ export const TAKE_B: YardLookTake = {
   grade: {
     night: 0x3f5497,
     dusk: 0xc7a0d4,
-    duskStrength: 0.55,
+    duskStrength: 1,
     cloudy: 0xbec8da,
     rain: 0x8a97b8,
   },
@@ -31,7 +31,7 @@ export const TAKE_B: YardLookTake = {
       fire: 0xff9a3c,
       spread: 0.8,
       core: 1.05,
-      poolAlpha: 0.8,
+      poolAlpha: 1.0,
       poolWidth: 1,
     }),
   },
@@ -44,7 +44,7 @@ export const TAKE_B: YardLookTake = {
     maxDrops: 320,
     speed: 1_050,
     slant: 0.45,
-    alpha: 0.7,
+    alpha: 0.95,
     splashSize: 10,
   },
   clouds: {
@@ -58,7 +58,7 @@ export const TAKE_B: YardLookTake = {
   grass: {
     tufts: p.tufts,
     flowers: p.flowers,
-    size: 20,
+    size: 25,
     flowerShare: 0.06,
     perPatch: 0.8,
     max: 260,

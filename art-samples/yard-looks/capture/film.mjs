@@ -14,11 +14,12 @@ const W = Number(w), H = Number(h), SECONDS = Number(secArg);
 const perf = mode === "perf";
 const STATES = {
   noon: "yardtime=12:00&yardweather=clear",
-  dusk: "yardtime=18:35&yardweather=cloudy",
+  dusk: "yardtime=18:40&yardweather=cloudy",
   rain: "yardtime=22:00&yardweather=rain",
   night: "yardtime=22:00&yardweather=clear",
   snow: "yardtime=14:00&yardweather=snow",
   dayrain: "yardtime=13:00&yardweather=rain",
+  off: "yardambient=off&yardtime=12:00",
 };
 mkdirSync(`${dir}/raw`, { recursive: true });
 const browser = await chromium.launch({
@@ -55,6 +56,8 @@ const open = async (query) => {
     await page.getByRole("button", { name: "Play", exact: true }).click();
     await map.waitFor({ timeout: 90000 });
   }
+  // World chat lines from the test database float over the yard: hide them for the clips.
+  await page.addStyleTag({ content: ".chat-line{visibility:hidden!important}" }).catch(() => {});
   return { page, t0 };
 };
 
