@@ -291,7 +291,7 @@ export const PLACEHOLDER_TAKE: YardLookTake = {
     bird: { frames: [bird(true), bird(false)], fps: 5, size: 30, every: 35, speed: 140 },
     leaf: { art: [leaf("#c98a2e"), leaf("#a5c43a"), leaf("#d4652a")], size: 14, count: 10, speed: 160 },
   },
-  puddles: { art: PUDDLE, shine: SHINE, ring: ring(64, 0.6), size: 80, count: 10 },
+  puddles: { art: PUDDLE, shine: SHINE, ring: ring(64, 0.6), size: 90, count: 16 },
   sounds: {
     rain: { ogg: artUrl("/assets/sounds/ambient/placeholder/rain.ogg"), mp3: artUrl("/assets/sounds/ambient/placeholder/rain.mp3"), volume: 0.5 },
     wind: { ogg: artUrl("/assets/sounds/ambient/placeholder/wind.ogg"), mp3: artUrl("/assets/sounds/ambient/placeholder/wind.mp3"), volume: 0.4 },
