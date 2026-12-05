@@ -1909,8 +1909,66 @@ select option {
   margin-top: var(--space-4);
 }
 
+.idle-warning__actions {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 .away-screen {
   max-width: 26rem;
+}
+
+/* Yard view (5 Dec 2026, `ui/YardViewBar.ts`): the HUD and every window hidden,
+   only the living yard; a tap brings up the small Back to game bar. */
+.is-yard-view .overlay {
+  display: none;
+}
+
+.yard-view-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+  z-index: var(--z-system);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: max-content;
+  max-width: calc(100% - 2 * var(--space-4));
+  margin-inline: auto;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--colour-surface-raised);
+  color: var(--colour-text);
+  box-shadow: var(--shadow-popup);
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+
+.yard-view-bar.is-hidden {
+  opacity: 0;
+  transform: translateY(1rem);
+  pointer-events: none;
+}
+
+.yard-view-bar__words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.yard-view-bar__line {
+  color: var(--colour-text-muted);
+  font-size: 0.8rem;
+}
+
+.yard-view-bar__back {
+  flex: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yard-view-bar {
+    transition: none;
+  }
 }
 
 /* "Stay protected?" (#275): a small card, nothing behind it blocked. */

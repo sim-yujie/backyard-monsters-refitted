@@ -383,8 +383,10 @@ describe("AccountMenu", () => {
       expect(groups).toEqual([
         ["friends", "achievements", "leaderboard"],
         ["whats-new", "news", "support", "discord"],
-        ["settings", "fullscreen", "report-bug", "replay"],
+        ["settings", "fullscreen", "report-bug", "yard-view", "replay"],
       ]);
+      // Yard view shows only while the own Modern main yard offers it (`yardView.ts`).
+      expect(created.element.querySelector<HTMLElement>(".account-menu__yard-view")!.hidden).toBe(true);
       expect([...created.element.querySelectorAll("[role=menuitem]")].map((item) => item.textContent)).not.toContain(
         "Profile",
       );

@@ -48,6 +48,14 @@ import { winterDressUp } from "./winterSkin";
 import { flakeCount, YardSnowfall } from "./YardSnowfall";
 import { PresentGlows } from "./presentGlow";
 import { onQualityChange, quality } from "@/game/quality";
+import { YardAmbient } from "./ambient/YardAmbient";
+import { activeTake } from "./ambient/activeTake";
+import { onWeatherChoice, weatherChoice } from "./ambient/weather";
+import { grassyGround } from "./ambient/ambientRules";
+import { devAmbientOff } from "./ambient/devOverrides";
+import { ambientSound } from "@/game/sound/ambientSound";
+import { reduceEffects } from "@/game/attack/juice";
+import { currentGround } from "./groundChoice";
 import { UpgradePreview } from "./UpgradePreview";
 import { upgradeLook } from "./upgradeLook";
 import { BlueprintLayer } from "./planner/BlueprintLayer";
@@ -133,7 +141,26 @@ export class YardRenderer {
   /** A new Quality pick counts the snow again (Low stops it, Medium halves it) without waiting for a resize. */
   private readonly unwatchSnowQuality = onQualityChange(() => {
     this.snowScreen = "";
+    this.ambient.refresh();
   });
+  /**
+   * The living yard (owner, 5 Dec 2026, `ambient/`): day and night, weather,
+   * grass, critters, puddles and weather sounds. Only on while a scene says
+   * so ({@link setAmbient}: the player's own Modern main yard).
+   */
+  private readonly ambient = new YardAmbient(activeTake(), {
+    choice: weatherChoice,
+    quality: () => quality(),
+    reducedMotion: prefersReducedMotion,
+    reduceEffects: () => reduceEffects(),
+    groundIsSnow: () => currentGround() === "snow",
+    groundIsGrassy: () => grassyGround(currentGround()),
+    sound: (take, levels) => ambientSound().set(take.sounds, levels),
+    silence: () => ambientSound().silence(),
+  });
+  /** Whether a scene asked for the living yard ({@link setAmbient}). */
+  private ambientWanted = false;
+  private readonly unwatchWeather = onWeatherChoice(() => this.ambient.refresh());
   /** The ghost of a building's next look while its window offers the upgrade (beta 8); see `setUpgradePreview`. */
   private readonly upgradePreview = new UpgradePreview();
   /** Holds the ghost, so the blueprint view can hide it while the ghost keeps its own visibility. */
@@ -309,11 +336,16 @@ export class YardRenderer {
       this.giblets.ground,
       this.rangeOval,
       this.helpMarks.ground,
+      this.ambient.ground,
       this.buildings.shadows,
       this.presentGlows.root,
       this.buildings.tops,
       this.giblets.root,
+      this.ambient.air,
       this.snowfall.root,
+      this.ambient.grade,
+      this.ambient.rain,
+      this.ambient.glow,
       this.collect.root,
       this.blueprint.root,
       this.chrome,
@@ -350,6 +382,7 @@ export class YardRenderer {
     this.unwatchGround ??= onGroundChange((ground) => {
       this.ground.setGround(ground);
       this.refreshSnowContact();
+      this.ambient.refresh();
     });
   }
 
@@ -364,6 +397,7 @@ export class YardRenderer {
     if (season === this.season) return;
     this.season = season;
     this.ground.setSeason(season);
+    this.ambient.setSeason(season);
     if (season === "halloween" && !this.pumpkin && !this.pumpkinLoading) {
       this.pumpkinLoading = true;
       void loadWithRetries(PUMPKIN_ART, () => this.destroyed)
@@ -429,6 +463,7 @@ export class YardRenderer {
     // The veil is the yard as it looked before: laid over the new ground and taken away.
     if (animate) this.startFrostFx(on ? "in" : "thaw");
     this.ground.setFrost(on);
+    this.ambient.setFrost(on);
     this.snowScreen = "";
     this.refreshSnowContact();
   }
@@ -581,6 +616,43 @@ export class YardRenderer {
   }
 
   /**
+   * The living yard on or off (`ambient/`): a scene asks for it on the
+   * player's own Modern main yard only (`ambientRules.ts` `ambientAllowed`).
+   * The planner and the blueprint view pause it.
+   */
+  setAmbient(on: boolean): void {
+    this.ambientWanted = on;
+    this.snowScreen = "";
+  }
+
+  /** Whether the living yard is showing now. */
+  get ambientOn(): boolean {
+    return this.ambient.isActive;
+  }
+
+  /** The living yard's state, for the dev tools and the browser checks. */
+  get ambientState(): YardAmbient {
+    return this.ambient;
+  }
+
+  /** One frame of the living yard, when a scene asked for it and nothing pauses it. */
+  private liveYard(visible: Rect, deltaSeconds: number): void {
+    const screen = this.pixi?.screen;
+    const on =
+      this.ambientWanted &&
+      !this.plannerVisuals &&
+      this.yard !== null &&
+      this.yard.kind === "main" &&
+      !classicLook() &&
+      !devAmbientOff();
+    if (on !== this.ambient.isActive) {
+      this.ambient.setActive(on);
+      this.snowScreen = "";
+    }
+    if (on && screen) this.ambient.update(visible, screen.width, screen.height, deltaSeconds);
+  }
+
+  /**
    * The Christmas snowfall, one frame: counted again when the screen's size
    * changes (`flakeCount`), then moved. Off outside Christmas, on Low, in an
    * Inferno yard, with reduced motion asked for, and with `?snow=0` on the
@@ -589,8 +661,12 @@ export class YardRenderer {
   private fallSnow(visible: Rect, deltaSeconds: number): void {
     const screen = this.pixi?.screen;
     if (!screen) return;
+    // On the living yard the weather says (Christmas on Auto snows; a pick of Rain does not); elsewhere as before.
+    const living = this.ambient.isActive;
     const on =
-      (this.season === "christmas" || this.frostOn || this.frostFx?.kind === "thaw") &&
+      (living
+        ? this.ambient.snow > 0.01 || this.frostOn || this.frostFx?.kind === "thaw"
+        : this.season === "christmas" || this.frostOn || this.frostFx?.kind === "thaw") &&
       this.yard !== null &&
       this.yard.kind !== "inferno" &&
       !prefersReducedMotion() &&
@@ -602,6 +678,8 @@ export class YardRenderer {
     }
     if (this.snowfall.count === 0) return;
     this.snowfall.root.visible = true;
+    // The weather's snow eases in and out; a frost raid's sweep sets its own.
+    if (living && !this.frostFx) this.snowfall.root.alpha = this.frostOn ? 1 : Math.min(1, this.ambient.snow);
     this.snowfall.update(visible, screen.width, screen.height, deltaSeconds);
   }
 
@@ -658,6 +736,7 @@ export class YardRenderer {
     this.ground.layout(...this.groundLaid);
     void this.ground.loadTiles();
     this.layVeil();
+    this.ambient.setYard(yard);
     this.holdSheets();
 
     // The creatures outlive a redraw: out of the containers the yard is about
@@ -743,9 +822,11 @@ export class YardRenderer {
       if (this.presentGlows.count > 0) this.presentGlows.update(deltaSeconds, prefersReducedMotion());
       if (this.turkeysOn) this.turkeys.update(deltaSeconds);
       this.stepFrostFx(visible);
+      this.liveYard(visible, deltaSeconds);
       this.fallSnow(visible, deltaSeconds);
-    } else if (this.snowfall.count > 0) {
-      this.snowfall.root.visible = false;
+    } else {
+      if (this.snowfall.count > 0) this.snowfall.root.visible = false;
+      this.ambient.setActive(false);
     }
 
     if (this.chromeDirty) {
@@ -1681,6 +1762,8 @@ export class YardRenderer {
     this.turkeys.destroy();
     this.dressUp.destroy();
     this.unwatchSnowQuality();
+    this.unwatchWeather();
+    this.ambient.destroy();
     this.snowfall.destroy();
     this.presentGlows.destroy();
     this.planner.destroy();

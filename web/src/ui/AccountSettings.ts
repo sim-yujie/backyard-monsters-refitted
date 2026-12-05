@@ -18,6 +18,8 @@
  */
 
 import { reduceEffects, setReduceEffects } from "@/game/attack/juice";
+import { setWeatherChoice, weatherChoice, type WeatherChoice } from "@/game/yard/ambient/weather";
+import { ambientSoundOn, setAmbientSoundOn } from "@/game/sound/ambientSound";
 import type { AvatarPicker } from "@/ui/AvatarPicker";
 import { OwnProfileSection } from "@/ui/profile/OwnProfileSection";
 import type { ProfileApi } from "@/ui/profile/OwnProfileControls";
@@ -140,6 +142,15 @@ export const SETTINGS_TEXT = {
     clear: "Game letters for titles, plainer letters for the rest.",
     readable: "Plain letters that are easy to tell apart, everywhere.",
   },
+  weatherLabel: "Weather",
+  weatherAuto: "Auto",
+  weatherClear: "Clear",
+  weatherCloudy: "Cloudy",
+  weatherRain: "Rain",
+  weatherSnow: "Snow",
+  weatherHint: "Your yard's sky, in the Modern look. Auto changes with the time of year.",
+  weatherSoundsLabel: "Weather sounds",
+  weatherSoundsHint: "Soft rain, wind and night sounds in your yard, at the sound volume.",
   downloadLabel: "Quality",
   downloadHigh: "High",
   downloadMedium: "Medium",
@@ -677,8 +688,61 @@ const effectsSection = (): HTMLElement => {
   quality.setAttribute("aria-describedby", qualityHint.id);
   quality.addEventListener("change", () => setEffectsQuality(quality.value as EffectsQuality));
 
-  section.append(heading, reduceRow, reduceHint, shakeRow, shakeHint, qualityRow, qualityHint, ...downloadRow());
+  section.append(heading, reduceRow, reduceHint, shakeRow, shakeHint, qualityRow, qualityHint, ...downloadRow(), ...weatherRows());
   return section;
+};
+
+/**
+ * The living yard's weather (owner, 5 Dec 2026): "Weather: Auto / Clear /
+ * Cloudy / Rain / Snow" (`game/yard/ambient/weather.ts`) and the "Weather
+ * sounds" switch (`game/sound/ambientSound.ts`), both kept in this browser
+ * and shown at once.
+ */
+const weatherRows = (): HTMLElement[] => {
+  const row = document.createElement("label");
+  row.className = "account-settings__toggle";
+  const words = document.createElement("span");
+  words.textContent = SETTINGS_TEXT.weatherLabel;
+  const select = document.createElement("select");
+  select.id = "settings-weather";
+  select.className = "account-settings__select";
+  for (const [value, text] of [
+    ["auto", SETTINGS_TEXT.weatherAuto],
+    ["clear", SETTINGS_TEXT.weatherClear],
+    ["cloudy", SETTINGS_TEXT.weatherCloudy],
+    ["rain", SETTINGS_TEXT.weatherRain],
+    ["snow", SETTINGS_TEXT.weatherSnow],
+  ] as const) {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = text;
+    select.append(option);
+  }
+  select.value = weatherChoice();
+  row.append(words, select);
+  const hint = document.createElement("p");
+  hint.className = "field__hint";
+  hint.id = "settings-weather-hint";
+  hint.textContent = SETTINGS_TEXT.weatherHint;
+  select.setAttribute("aria-describedby", hint.id);
+  select.addEventListener("change", () => setWeatherChoice(select.value as WeatherChoice));
+
+  const soundRow = document.createElement("label");
+  soundRow.className = "account-settings__toggle";
+  const sound = document.createElement("input");
+  sound.type = "checkbox";
+  sound.id = "settings-weather-sounds";
+  sound.checked = ambientSoundOn();
+  const soundWords = document.createElement("span");
+  soundWords.textContent = SETTINGS_TEXT.weatherSoundsLabel;
+  soundRow.append(sound, soundWords);
+  const soundHint = document.createElement("p");
+  soundHint.className = "field__hint";
+  soundHint.id = "settings-weather-sounds-hint";
+  soundHint.textContent = SETTINGS_TEXT.weatherSoundsHint;
+  sound.setAttribute("aria-describedby", soundHint.id);
+  sound.addEventListener("change", () => setAmbientSoundOn(sound.checked));
+  return [row, hint, soundRow, soundHint];
 };
 
 /** What a level does, in a line; High on a phone or tablet says its monsters are the lighter ones. */

@@ -161,7 +161,7 @@ export interface YardLookTake {
     readonly shadow: TakeArt;
     /** World px across. */
     readonly size: number;
-    /** On High at full cloud; Medium half. */
+    /** Shadows per 2000 x 1000 world px of yard on High (Medium half; at most 16). */
     readonly count: number;
     readonly alpha: number;
     /** World px a second at full wind. */
@@ -183,7 +183,7 @@ export interface YardLookTake {
     readonly size: number;
     /** 0-1: share of flowers among them. */
     readonly flowerShare: number;
-    /** Tufts per free 4x4-unit patch of yard on High (Medium half), capped by `max`. */
+    /** Tufts per free 40 x 40-unit patch of plot on High (Medium half), at most `max` (also before halving). */
     readonly perPatch: number;
     readonly max: number;
     /** Lean at full wind, radians of skew, and sways a second. */
