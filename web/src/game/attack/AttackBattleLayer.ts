@@ -4,6 +4,8 @@ import { creepSkin } from "./monsterSkins";
 import { FrostAreaFx, auraEllipse } from "./frostAuraFx";
 import { FrostBakeFx, type FrostBakeHost, KRAMPUS_ABILITY_SET, KRAMPUS_AURA_SET } from "./frostBake/frostBakeFx";
 import { BreathJetFx } from "./breath/breathJet";
+import { breath3dPick } from "./breath/breath3dPicker";
+import type { Breath3dFx } from "./breath/breath3d";
 import { breathFrame, holdsBreathPose } from "./breath/breathPose";
 import { IceShardFx } from "./iceShard/iceShardFx";
 import { KrampusSpikesFx } from "./krampusSpikes/spikesFx";
@@ -1144,6 +1146,9 @@ export class AttackBattleLayer {
   private frostBake: FrostBakeFx | null = null;
   /** Korath's painted Breath of Fire, the Cinder-Wedge jet (`breath/breathJet.ts`). */
   private breathJet: BreathJetFx | null = null;
+  /** DEV-only Blender 3D Breath of Fire takes (`?breath3d=a|b|c|d`, Modern look only). */
+  private breath3d: Breath3dFx | null = null;
+  private breath3dDisposed = false;
   /** The Lab abilities' painted effects (take B unless `?labfx=` says otherwise); null (`?labfx=off`) draws the rings. */
   private readonly labFx: LabFx | null;
   private readonly yardBuildings: readonly YardBuilding[];
@@ -1413,6 +1418,41 @@ export class AttackBattleLayer {
       classic: this.classic,
       low: this.effectsLow || this.juice === "reduced",
     });
+    if (import.meta.env.DEV && !this.classic) {
+      const take = breath3dPick();
+      if (take !== "today") {
+        void import("./breath/breath3d").then(({ Breath3dFx }) => {
+          if (this.breath3dDisposed) return;
+          this.breath3d = new Breath3dFx(take, {
+            air: () => this.airLayer(),
+            ground: () => this.debrisLayer(),
+            depth: () => this.depth,
+            caster: (id) => {
+              const view = this.views.get(id);
+              if (!view?.snapshot) return null;
+              const parts = view.cellKey.split(":");
+              const column = Number(parts[1] ?? 0);
+              const row = Number(parts[2] ?? -1);
+              const attack = view.sheet?.animations.attack;
+              const frame = attack && row >= attack.first && row < attack.first + attack.count ? row - attack.first : -1;
+              return { feet: { x: view.lastX, y: view.lastY }, column, frame, level: view.snapshot.level, body: view.body };
+            },
+            target: (id) => {
+              const view = this.views.get(id);
+              return view ? { x: view.lastX, y: view.lastY - aimLift(view.snapshot ?? undefined) } : null;
+            },
+            targetGround: (id) => {
+              const view = this.views.get(id);
+              return view ? { x: view.lastX, y: view.lastY } : null;
+            },
+            zFlyer: (id) => this.views.get(id)?.body.zIndex ?? null,
+            classic: this.classic,
+            low: this.effectsLow || this.juice === "reduced",
+          });
+          this.breath3d.preload();
+        });
+      }
+    }
     this.iceShard = new IceShardFx({
       air: () => this.airLayer(),
       target: (id) => {
@@ -1638,6 +1678,7 @@ export class AttackBattleLayer {
       this.frostBake.update(shown);
     }
     this.breathJet?.update(shown);
+    this.breath3d?.update(shown);
     this.iceShard?.update(shown);
     this.krampusSpikes?.update(shown);
     this.frostAura?.update(shown);
@@ -1720,6 +1761,7 @@ export class AttackBattleLayer {
     this.ledger.clear();
     this.flyerShots.length = 0;
     this.breathJet?.clear();
+    this.breath3d?.clear();
     this.iceShard?.clear();
     this.krampusSpikes?.clear();
     this.fomorBolt?.clear();
@@ -1800,6 +1842,7 @@ export class AttackBattleLayer {
     this.ledger.clear();
     this.flyerShots.length = 0;
     this.breathJet?.clear();
+    this.breath3d?.clear();
     this.iceShard?.clear();
     this.krampusSpikes?.clear();
     this.fomorBolt?.clear();
@@ -2034,7 +2077,10 @@ export class AttackBattleLayer {
     this.scorches.length = 0;
     this.blastFx.destroy();
     this.frostBake?.destroy();
+    this.breath3dDisposed = true;
     this.breathJet?.destroy();
+    this.breath3d?.destroy();
+    this.breath3d = null;
     this.iceShard?.destroy();
     this.krampusSpikes?.destroy();
     this.fomorBolt?.destroy();
@@ -2121,7 +2167,10 @@ export class AttackBattleLayer {
       const sheet = spriteFor(`G${champion.t}`, champion.l);
       if (sheet) this.textures.preload(sheet);
       // Korath's Breath of Fire jet, so his first breath is painted; Krampus's ice spikes, so his first shard is.
-      if (`G${champion.t}` === KORATH_ID) this.breathJet?.preload();
+      if (`G${champion.t}` === KORATH_ID) {
+        this.breathJet?.preload();
+        this.breath3d?.preload();
+      }
       if (`G${champion.t}` === KRAMPUS_ID && champion.l >= KRAMPUS_ICE_SHARDS_LEVEL) this.krampusSpikes?.preload();
     }
     // And the defence's, so a bunker's monsters and the caged champions come
@@ -2144,7 +2193,10 @@ export class AttackBattleLayer {
     for (const caged of defence.defenderChampions) {
       const sheet = spriteFor(`G${caged.t}`, caged.l);
       if (sheet) this.textures.preload(sheet);
-      if (`G${caged.t}` === KORATH_ID) this.breathJet?.preload();
+      if (`G${caged.t}` === KORATH_ID) {
+        this.breathJet?.preload();
+        this.breath3d?.preload();
+      }
       if (`G${caged.t}` === KRAMPUS_ID && caged.l >= KRAMPUS_ICE_SHARDS_LEVEL) this.krampusSpikes?.preload();
     }
   }
@@ -2628,7 +2680,10 @@ export class AttackBattleLayer {
     view.monsterId = creep.monsterId;
     view.sheet = spriteFor(creep.monsterId, creep.level, creepSkin(this.session.skins, creep.monsterId, creep.friendly, creep.frost)) ?? null;
     // Any other Korath (a replay's, a script's): his jet's atlas from when he first shows.
-    if (creep.monsterId === KORATH_ID) this.breathJet?.preload();
+    if (creep.monsterId === KORATH_ID) {
+      this.breathJet?.preload();
+      this.breath3d?.preload();
+    }
     view.lastX = ground.x;
     view.lastY = ground.y;
     view.lastTick = tick;
@@ -3271,6 +3326,10 @@ export class AttackBattleLayer {
    * while its art is not in, CreepFx draws `cue.look.placeholder`.
    */
   private paintFlyerShot(cue: FlyerShotCue): void {
+    if (import.meta.env.DEV && cue.kind === "breathOfFire" && this.breath3d?.ready) {
+      this.breath3d.breathe(cue.tick, cue.casterId, cue.targetId, cue.level, cue.to);
+      return;
+    }
     if (cue.kind === "breathOfFire" && this.breathJet?.ready) {
       // The painted jet, rooted at his mouth and following his drawn frame (`breath/breathJet.ts`).
       this.breathJet.breathe(cue.tick, cue.casterId, cue.targetId, cue.level, cue.to);
