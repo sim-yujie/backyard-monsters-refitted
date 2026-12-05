@@ -1,0 +1,15 @@
+You are the art director for "Backyard Monsters Revamped", a browser/phone base-building game (isometric yard, ~35-40 degree camera). Attached: ref-yard-full.png and ref-yard-zoom.png are real screenshots of the player's main yard in the game's MODERN look (clean stylised 3D-rendered buildings, painted grass ground, light from the upper left); ref-modern-all.png shows the Modern building renders.
+
+We are adding an "alive yard" ambient layer, Modern look only, player's own main yard only, looks only:
+- real-clock day/night with dusk/dawn blends; night = a blue-dark tint over the yard plus warm lights (building window glows, lamp glows, glowing harvesters, warm light pools on the ground);
+- weather the player picks: Clear / Cloudy (drifting cloud shadows) / Rain / Snow; wind stronger in rain/cloudy;
+- living ground: swaying grass tufts and small flowers on the grass, wind ripples of light/shade sweeping over the grass, butterflies by day, fireflies at night, the odd bird flying over, leaves blowing past, rain puddles that ripple and dry afterwards;
+- on Low quality only the tint + night lights remain, so tint and lights alone must look good.
+
+The owner wants FOUR genuinely different look concepts (takes A-D) to choose ONE from in game. They must differ in concept, not be small variations: palette/mood (e.g. storybook warm vs cool cinematic), how night lights read (soft bloom vs crisp lanterns), rain treatment (streaks vs splashes vs sheets), critter style, grass density. All four must look premium and sit naturally in this Modern painted/3D style.
+
+Do NOT generate any image. Reply in plain text only, for each take A-D:
+1. Name + 2-3 line concept description.
+2. Spec: night tint colour (hex) + strength (0-1 alpha), dusk colour (hex) + strength, dawn colour (hex) + strength, day grade (if any), light colour(s) (hex) for windows / lamps / harvesters / ground pool, light style (soft bloom radius / crisp), rain density (drops per 100k screen px) + streak length/angle + splash style, snow density + flake style, wind strength (0-1) per weather, cloud shadow darkness + size + speed, critter counts on a 1280x720 screen (butterflies, fireflies, birds per minute, leaves per minute), grass tuft density (per 100x100 world px of grass) + flower share, puddle count + look.
+3. A one-paragraph sprite-painting brief for that take (shapes, colours, rendering) that I can paste into an image prompt: grass tufts/flowers, butterflies, bird, leaves, rain drop/splash, puddle, firefly, light glows.
+Keep it concise (under 900 words total).

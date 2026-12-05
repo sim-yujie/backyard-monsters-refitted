@@ -427,6 +427,30 @@ export const openShop = async (page: Page): Promise<boolean> => {
   return true;
 };
 
+/**
+ * Opens Settings from the account menu on its Look and sound tab, where the
+ * living yard's Weather rows are (5 Dec 2026).
+ */
+export const openSettings = async (page: Page): Promise<boolean> => {
+  const menu = page.locator(".account-menu__button").first();
+  if (!(await menu.isVisible())) return false;
+  await menu.click();
+  const item = page.getByRole("menuitem", { name: /^Settings$/i });
+  const shown = await item
+    .waitFor({ state: "visible", timeout: BUSY_PAGE_TIMEOUT })
+    .then(() => true)
+    .catch(() => false);
+  if (!shown) {
+    await page.keyboard.press("Escape");
+    return false;
+  }
+  await item.click({ timeout: BUSY_PAGE_TIMEOUT });
+  const look = page.locator("#account-settings-tab-look");
+  await look.waitFor({ state: "visible", timeout: BUSY_PAGE_TIMEOUT });
+  await look.click();
+  return true;
+};
+
 /** Opens Achievements from the account menu. */
 export const openAchievements = async (page: Page): Promise<boolean> => {
   const menu = page.locator(".account-menu__button").first();

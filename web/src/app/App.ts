@@ -29,6 +29,9 @@ import { withIdle } from "./idleScene";
 import { withMusic } from "./musicScene";
 import { type DisconnectReason, IdleWatch, idleDurationText, idleTimingsFor } from "@/game/presence/idleWatch";
 import { IdleWarning } from "@/ui/IdleWarning";
+import { enterYardView, setYardViewDisconnect, yardViewAvailable } from "@/game/yard/ambient/yardView";
+import { livingYardOn } from "@/game/yard/ambient/ship";
+import { setScreenTune } from "@/game/sound/sound";
 import { authGeneration, getAuthToken, holdRequests, onAnswer, onRefusal, signedOutToken } from "@/api/http";
 import { fetchMaintenance } from "@/api/maintenance";
 import { MaintenanceBanner } from "@/ui/MaintenanceBanner";
@@ -269,9 +272,16 @@ export class App {
     const scenes = this.scenes;
     // What the away screen says: idle input, or the protection run out (3 Nov).
     let awayReason: DisconnectReason = "idle";
-    const warning = new IdleWarning(this.host, Date.now, () => {
-      if (protection.due) protection.stay().catch(() => {});
-    });
+    const warning = new IdleWarning(
+      this.host,
+      Date.now,
+      () => {
+        if (protection.due) protection.stay().catch(() => {});
+      },
+      // "Switch to Yard view" (owner, 5 Dec 2026), shown when the own Modern main yard is up.
+      // None in production until the living yard ships (`game/yard/ambient/ship.ts`).
+      livingYardOn() ? { available: yardViewAvailable, enter: () => void enterYardView() } : undefined,
+    );
     const idle = new IdleWatch({
       timings: idleTimingsFor(window.location.search, import.meta.env.DEV),
       onWarn: (disconnectAt) => {
@@ -301,6 +311,25 @@ export class App {
     });
     this.idle = idle;
     this.idleWarning = warning;
+
+    // Yard view (owner, 5 Dec 2026, `game/yard/ambient/yardView.ts`): offline
+    // as the away screen is, but the yard stays on screen and alive. Nothing
+    // goes to the server from here on; its Back to game reloads the page.
+    setYardViewDisconnect(() => {
+      idleWarnAt = null;
+      warning.hide();
+      // Held off for good: the page is left only by a reload.
+      idle.defer();
+      protection.stop();
+      prompt.hide();
+      botCheck.stop();
+      card.hide();
+      this.maintenance?.pause();
+      this.releaseRequests ??= holdRequests();
+      worldChat.stop();
+      // The yard music stops; only the weather sounds play.
+      setScreenTune(null);
+    });
     if (import.meta.env.DEV) {
       const dev = globalThis as Record<string, unknown>;
       dev["__idle"] = idle;

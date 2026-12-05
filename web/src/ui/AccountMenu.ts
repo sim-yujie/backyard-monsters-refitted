@@ -58,6 +58,8 @@ import { AvatarPicker, type AccountAvatar } from "@/ui/AvatarPicker";
 import { formatAmount, formatCompact } from "@/ui/format";
 import { SoundSliders } from "@/ui/SoundSliders";
 import { fullscreenAvailable, isFullscreen, toggleFullscreen } from "@/ui/fullscreen";
+import { enterYardView, onYardViewAvailable, yardViewAvailable } from "@/game/yard/ambient/yardView";
+import { livingYardOn } from "@/game/yard/ambient/ship";
 import { gameIcon } from "@/ui/gameIcon";
 import { openSupportPanel, SUPPORT_TEXT } from "@/ui/support/SupportPanel";
 import "@/ui/friends/friends.css";
@@ -154,6 +156,9 @@ export class AccountMenu {
   private readonly replay: HTMLButtonElement;
   /** Enters or leaves fullscreen; hidden where the browser has none. */
   private readonly fullscreen: HTMLButtonElement;
+  /** Opens Yard view; shown only while it can open. */
+  /** Yard view's menu item; none in production until the living yard ships (`ambient/ship.ts`). */
+  private readonly yardView: HTMLButtonElement | null;
   /** The Friends item's count and the button's; null without the item. */
   private readonly friendsCount: HTMLElement | null = null;
   private readonly buttonCount: HTMLElement | null = null;
@@ -434,13 +439,30 @@ export class AccountMenu {
       this.toggle(false);
       void toggleFullscreen();
     });
+    // Yard view (owner, 5 Dec 2026): the own Modern main yard left on screen,
+    // offline and alive (`game/yard/ambient/yardView.ts`); shown only there.
+    const yardView = livingYardOn() ? document.createElement("button") : null;
+    this.yardView = yardView;
+    if (yardView) {
+      yardView.type = "button";
+      yardView.className = "btn btn--ghost account-menu__help account-menu__yard-view";
+      yardView.setAttribute("role", "menuitem");
+      yardView.textContent = "Yard view";
+      yardView.title = "Leave your yard on screen, offline, with no buttons";
+      yardView.hidden = !yardViewAvailable();
+      yardView.addEventListener("click", () => {
+        this.toggle(false);
+        enterYardView();
+      });
+      this.stopSound.push(onYardViewAvailable((available) => (yardView.hidden = !available)));
+    }
     // Music and sound effects (beta.5), each a mute and a volume slider
     // (owner, 4 Nov 2026): saved with the yard, so they follow the account
     // (`game/sound/soundSwitches.ts`, `ui/SoundSliders.ts`).
     const sound = new SoundSliders("account-menu__sound");
     this.stopSound.push(() => sound.destroy());
     tools.prepend(settings, this.fullscreen);
-    tools.append(this.replay);
+    tools.append(...(yardView ? [yardView] : []), this.replay);
     this.list.append(sound.element, signOut);
     this.element.append(this.button, this.list);
     document.addEventListener("pointerdown", this.dismiss, true);
@@ -555,6 +577,8 @@ export class AccountMenu {
   private toggle(open: boolean): void {
     if (open) {
       this.replay.hidden = !guideTourAvailable();
+      // Not while the planner or a compare is open (`yardView.ts` asks the yard screen).
+      if (this.yardView) this.yardView.hidden = !yardViewAvailable();
       this.fullscreen.textContent = isFullscreen() ? "Exit fullscreen" : "Fullscreen";
     }
     this.list.hidden = !open;

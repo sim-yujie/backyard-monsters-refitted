@@ -383,11 +383,30 @@ describe("AccountMenu", () => {
       expect(groups).toEqual([
         ["friends", "achievements", "leaderboard"],
         ["whats-new", "news", "support", "discord"],
-        ["settings", "fullscreen", "report-bug", "replay"],
+        ["settings", "fullscreen", "report-bug", "yard-view", "replay"],
       ]);
+      // Yard view shows only while the own Modern main yard offers it (`yardView.ts`).
+      expect(created.element.querySelector<HTMLElement>(".account-menu__yard-view")!.hidden).toBe(true);
       expect([...created.element.querySelectorAll("[role=menuitem]")].map((item) => item.textContent)).not.toContain(
         "Profile",
       );
+    });
+
+    it("has no Yard view item at all in a production build until the living yard ships", () => {
+      vi.stubEnv("DEV", false);
+      try {
+        const created = full(2503);
+        expect(created.element.querySelector(".account-menu__yard-view")).toBeNull();
+        const tools = [...created.element.querySelectorAll(".account-menu__items")][2]!;
+        expect([...tools.children].map((item) => item.className.match(/account-menu__(?!help)([\w-]+)/)?.[1])).toEqual([
+          "settings",
+          "fullscreen",
+          "report-bug",
+          "replay",
+        ]);
+      } finally {
+        vi.unstubAllEnvs();
+      }
     });
 
     it("lays the first group's odd item across both columns, leaving no hole", () => {

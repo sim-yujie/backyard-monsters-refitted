@@ -82,6 +82,12 @@ import {
 import { mapLowReasonHere, parallelCompileOf } from "@/game/maproom/mapLevel";
 import { paintedMapOn } from "@/game/maproom/painted/paintedSwitch";
 import { classicLook } from "@/game/classicLook";
+import { ambientAllowed } from "@/game/yard/ambient/ambientRules";
+import { livingYardOn } from "@/game/yard/ambient/ship";
+import { offerYardView } from "@/game/yard/ambient/yardView";
+import { keepScreenAwake } from "@/game/yard/ambient/wakeLock";
+import { DRIFT_RESUME_SECONDS, driftStep } from "@/game/yard/ambient/cameraDrift";
+import { YardViewBar } from "@/ui/YardViewBar";
 import { quality } from "@/game/quality";
 import { currentScreenName } from "@/game/bugReport/screenCapture";
 import { finishedMonstersJobs } from "@/game/monsters/finishedJobs";
@@ -606,6 +612,22 @@ export class YardScene implements Scene {
   private inset = { top: 0, bottom: 0 };
   /** Rolling average of the scene's own per-frame cost, in milliseconds. */
   private frameCostMs = 0;
+  /**
+   * Yard view (5 Dec 2026, `game/yard/ambient/yardView.ts`): open, its
+   * Back bar, the wake lock's release, the drift's clock and the last time
+   * the player panned or zoomed (seconds on the page's clock).
+   */
+  private yardView: {
+    readonly bar: YardViewBar;
+    readonly wake: () => void;
+    readonly stopListening: () => void;
+    clock: number;
+    lastTouch: number;
+  } | null = null;
+  /** The dev-only look picker (development build, own Modern main yard). */
+  private lookPicker: { destroy(): void } | null = null;
+  /** Withdraws the offer of Yard view (leaving the screen). */
+  private withdrawYardView: (() => void) | null = null;
   private status: HTMLElement | null = null;
 
   /**
@@ -673,6 +695,8 @@ export class YardScene implements Scene {
       this.own = MAIN_YARD;
       this.takenOver = null;
     }
+    // The living yard (owner, 5 Dec 2026): the player's own Modern main yard only.
+    this.renderer.setAmbient(this.ownMainYard());
     const whose = this.whose();
     // Another player's Inferno yard is looked at from the Inferno: its HUD
     // shows the own purse as Bone, Coal, Sulfur and Magma, so the realm is
@@ -882,10 +906,116 @@ export class YardScene implements Scene {
 
     if (!target && !this.tribe) this.startAttackGuard(context);
 
+    // Yard view is offered on the own Modern main yard only (owner, 5 Dec 2026).
+    if (this.ownMainYard()) {
+      this.withdrawYardView = offerYardView({
+        enter: () => this.enterYardView(),
+        // Never over unsaved planner work, a compare, or a yard being attacked.
+        ready: () => this.yard !== null && !this.planner && !this.compare && !this.attackGuard?.locked,
+      });
+    }
+    if (import.meta.env.DEV) {
+      // The owner's look pick (5 Dec 2026): a dev-only chip that swaps the
+      // living yard's look, clock and weather live. Never in production.
+      if (this.ownMainYard()) {
+        const shownFor = context;
+        void import("@/ui/YardLookPicker").then(({ YardLookPicker }) => {
+          if (this.context !== shownFor || this.lookPicker) return;
+          const picker = new YardLookPicker(shownFor.overlay.root);
+          picker.mount();
+          this.lookPicker = picker;
+        });
+      }
+      // For the browser checks: the living yard's state and the scene's own frame cost.
+      const dev = window as unknown as Record<string, unknown>;
+      dev["__yardAmbient"] = () => this.renderer.ambientState;
+      dev["__yardFrameCost"] = () => this.frameCostMs;
+    }
+
     await this.load();
   }
 
+  /**
+   * Opens Yard view (the app has already gone offline, `App.ts`): the HUD
+   * and every window hidden, building picks off, the Back bar ready on a
+   * tap, the screen kept awake, and the camera drifting.
+   */
+  private enterYardView(): void {
+    const context = this.context;
+    if (!context || this.yardView) return;
+    if (this.planner) this.closePlanner();
+    this.select(null);
+    this.renderer.setRangeHover(null);
+    // No picks: a tap shows the bar, a drag still pans and a pinch zooms.
+    this.input?.detach();
+    this.input = null;
+    const host = context.overlay.root.parentElement ?? document.body;
+    host.classList.add("is-yard-view");
+    const bar = new YardViewBar(host);
+    bar.mount();
+    const touched = (): void => {
+      if (this.yardView) this.yardView.lastTouch = performance.now() / 1000;
+    };
+    const canvas = context.canvas;
+    for (const type of ["pointerdown", "wheel"] as const) canvas.addEventListener(type, touched, { passive: true });
+    this.yardView = {
+      bar,
+      wake: keepScreenAwake(),
+      stopListening: () => {
+        for (const type of ["pointerdown", "wheel"] as const) canvas.removeEventListener(type, touched);
+        host.classList.remove("is-yard-view");
+      },
+      clock: 0,
+      lastTouch: Number.NEGATIVE_INFINITY,
+    };
+  }
+
+  /** Yard view's drift, one frame: only while the player has not touched the camera for a while. */
+  private driftYardView(camera: Camera, deltaSeconds: number): void {
+    const view = this.yardView;
+    const yard = this.yard;
+    if (!view || !yard) return;
+    view.clock += Math.min(deltaSeconds, 0.1);
+    if (camera.isInteracting || performance.now() / 1000 - view.lastTouch < DRIFT_RESUME_SECONDS) return;
+    const rect = camera.visibleWorldRect();
+    const centre = { x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2 };
+    // Round the buildings, not the whole plot: an empty corner is no view.
+    const spots = yard.buildings.length > 0 ? yard.buildings.map((one) => ({ x: one.centreX, y: one.centreY })) : yard.bounds.corners;
+    const xs = spots.map((spot) => spot.x);
+    const ys = spots.map((spot) => spot.y);
+    const area = {
+      centreX: (Math.min(...xs) + Math.max(...xs)) / 2,
+      centreY: (Math.min(...ys) + Math.max(...ys)) / 2,
+      halfWidth: (Math.max(...xs) - Math.min(...xs)) / 2,
+      halfHeight: (Math.max(...ys) - Math.min(...ys)) / 2,
+    };
+    camera.centreOn(driftStep(centre, view.clock, deltaSeconds, area));
+    camera.dirty = true;
+  }
+
+  private endYardView(): void {
+    const view = this.yardView;
+    this.yardView = null;
+    if (!view) return;
+    view.stopListening();
+    view.wake();
+    view.bar.destroy();
+  }
+
+  /**
+   * The player's own main yard in the Modern look: where the living yard and
+   * Yard view are (never in production until shipped, `ambient/ship.ts`).
+   */
+  private ownMainYard(): boolean {
+    return livingYardOn() && ambientAllowed({ classic: classicLook(), kind: this.own.kind, own: !this.target && !this.tribe });
+  }
+
   exit(): void {
+    this.withdrawYardView?.();
+    this.withdrawYardView = null;
+    this.lookPicker?.destroy();
+    this.lookPicker = null;
+    this.endYardView();
     presence.setScreen(ELSEWHERE);
     this.clearBaiterOpener?.();
     this.clearBaiterOpener = null;
@@ -1004,6 +1134,7 @@ export class YardScene implements Scene {
     const started = performance.now();
     const camera = this.camera;
 
+    if (camera && this.yardView) this.driftYardView(camera, deltaSeconds);
     if (camera) {
       if (camera.dirty) {
         camera.dirty = false;
@@ -1047,7 +1178,8 @@ export class YardScene implements Scene {
     this.minimap?.draw();
 
     this.sinceUiTick += deltaSeconds;
-    if (this.sinceUiTick >= UI_TICK_SECONDS) {
+    // Yard view is offline with no HUD: nothing to count down or show.
+    if (this.sinceUiTick >= UI_TICK_SECONDS && !this.yardView) {
       this.sinceUiTick = 0;
       // Not while the planner is open: a flip rebuilds the sprites, which a
       // drag in progress holds. The jobs stay due and flip on the first tick
@@ -3763,7 +3895,7 @@ export class YardScene implements Scene {
    * out from under a drag, and sent when it closes.
    */
   private readonly onVisibilityChange = (): void => {
-    if (document.visibilityState !== "visible" || !this.store) return;
+    if (document.visibilityState !== "visible" || !this.store || this.yardView) return;
     if (this.planner) {
       this.refreshAfterPlanner = true;
       return;
@@ -3772,7 +3904,7 @@ export class YardScene implements Scene {
   };
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || this.yardView) return;
     if (this.attackGuard?.locked) return;
     if (event.key !== "p" && event.key !== "P") return;
     const target = event.target;
