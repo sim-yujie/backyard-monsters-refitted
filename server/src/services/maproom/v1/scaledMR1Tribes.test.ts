@@ -160,6 +160,8 @@ const { LOOT_GAIN_RATIO } = await import("../../../game-rules/combat/index.js");
 const { replayAbandonedAttack } = await import("../../base/combat/abandonedAttack.js");
 const { battleReplayInput, battleTick } = await import("../../base/combat/battle.js");
 const { readOnboarding } = await import("../../onboarding/state.js");
+const { MAX_CHECKPOINT_TICK } = await import("../../base/attackCheckpoint.js");
+const { mr1TribeLandedKey } = await import("./mr1TribeSession.js");
 
 const now = () => Math.floor(Date.now() / 1000);
 
@@ -243,6 +245,9 @@ const run = async (ctx: Context): Promise<{ data?: { reason?: string } } | null>
 };
 
 const loot = (amounts: Record<string, number>) => JSON.stringify(amounts);
+
+/** What a save that went through was answered with. */
+const bodyOf = (ctx: Context) => (ctx as unknown as { body: Record<string, unknown> }).body;
 
 // The mock outlives this file (bun keeps module mocks across files), so it is
 // left delegating to the real runner.
@@ -344,9 +349,13 @@ describe("Map Room 1 tribe save of a started attack", () => {
     expect(points).toBeGreaterThan(0);
     expect(Number(userSave.points ?? 0)).toBe(points);
 
-    // The same save sent again as the page closes lands nothing.
-    const again = await run(ctxFor({ over: "1", attackid: String(ATTACK_ID), flinglog: JSON.stringify(WRECK) }));
-    expect(again?.data?.reason).toBe("no-session");
+    const credited = (ctx as unknown as { body: { lootcredited: unknown } }).body.lootcredited;
+
+    // The same save sent again as the page closes lands nothing: it is told
+    // it is saved, with what the first copy banked (JesusisKING, VnyxLeom, Dec 2026).
+    const againCtx = ctxFor({ over: "1", attackid: String(ATTACK_ID), flinglog: JSON.stringify(WRECK) });
+    expect(await run(againCtx)).toBeNull();
+    expect(bodyOf(againCtx)).toMatchObject({ error: 0, alreadysaved: 1, lootcredited: credited });
     expect((userSave.resources as Record<string, number>).r1).toBe(100 + r1);
     expect(Number(userSave.points ?? 0)).toBe(points);
   });
@@ -976,24 +985,141 @@ describe("Map Room 1 tribe attack left without a save", () => {
     const points = r1 + r2 + r3 + r4WithBonus;
     expect(Number(userSave.points ?? 0)).toBe(points);
 
-    // Once: the next load finds nothing, and a late save is refused.
+    // Once: the next load finds nothing, and a late save is told it is saved.
     expect(await finaliseRowlessAttacksOf(ATTACKER, "load")).toBe(0);
-    expect((await run(finalSave()))?.data?.reason).toBe("no-session");
+    const late = finalSave();
+    expect(await run(late)).toBeNull();
+    expect(bodyOf(late)).toMatchObject({ alreadysaved: 1, lootcredited: { r1, r2, r3, r4: r4WithBonus } });
     expect((userSave.resources as Record<string, number>).r1).toBe(100 + r1);
     expect(Number(userSave.points ?? 0)).toBe(points);
   });
 
-  test("never more than the record shows: the battle stops at the checkpoint's tick", async () => {
+  test("never more than the record shows: only the checkpoint's flings fight, to the battle's end", async () => {
     startSession(ATTACKER, now(), ARMY);
     userSave.monsters = { housed: { ...ARMY } };
     await checkpoint(SCRATCH, SCRATCH_TICK);
-    const battle = serverBattle(SCRATCH, SCRATCH_TICK);
+    const battle = serverBattle(SCRATCH, MAX_CHECKPOINT_TICK);
     expect(battle.damage).toBeLessThan(90);
 
     expect(await finaliseRowlessAttacksOf(ATTACKER, "load")).toBe(1);
     expect((userSave.monsters as { housed: unknown }).housed).toEqual({ C1: 60 });
     expect(maproom.tribedata[0]!.destroyed).not.toBe(1);
     expect(maproom.tribedata[0]).toMatchObject({ damage: Math.trunc(battle.damage) });
+  });
+
+  describe("a phone put to sleep mid-fight (owner's fix A, patch 10.2)", () => {
+    /** The phone's last checkpoint: just after its one fling, then it slept. */
+    const ASLEEP_TICK = 100;
+    /** The woken phone's final save: its battle played on to the end, and a drop it made after waking. */
+    const wokenSave = () =>
+      ctxFor({
+        over: "1",
+        attackid: String(ATTACK_ID),
+        tick: String(WRECK_TICK),
+        flinglog: JSON.stringify({
+          ...WRECK,
+          events: [...WRECK.events, { kind: "fling", t: 12_000, x: 300, y: 150, r: 100, monsters: { C1: 4 } }],
+        }),
+      });
+    /** Runs a test that moves the clock past the attack's window, and puts the clock back after. */
+    const afterWindow = (body: () => Promise<void>) => async () => {
+      try {
+        await body();
+      } finally {
+        setSystemTime();
+      }
+    };
+    const resources = () => ({ ...(userSave.resources as Record<string, number>) });
+
+    test(
+      "the sweep lands the whole battle, as the woken phone plays it, and its late save is told it is saved",
+      afterWindow(async () => {
+        setSystemTime();
+        startSession(ATTACKER, now(), ARMY);
+        userSave.monsters = { housed: { ...ARMY } };
+        expect(await checkpoint(WRECK, ASLEEP_TICK)).toMatchObject({ stored: true });
+        // The old rule landed the battle as it stood at the last checkpoint.
+        const cut = serverBattle(WRECK, ASLEEP_TICK);
+        // The battle the phone plays on waking: the same engine over the same
+        // log, nothing new flung, run to the countdown's end.
+        const whole = serverBattle(WRECK, MAX_CHECKPOINT_TICK);
+        expect(cut.damage).toBeLessThan(whole.damage);
+        expect(whole.damage).toBeGreaterThanOrEqual(90);
+
+        // The window closes with the phone still asleep.
+        setSystemTime(new Date(Date.now() + (attackWindowSeconds() + 1) * 1000));
+        expect(await finaliseExpiredRowlessAttacks()).toBe(1);
+        expect(maproom.tribedata[0]).toMatchObject({
+          destroyed: 1,
+          damage: Math.trunc(whole.damage),
+          looted: whole.attackloot,
+          tribeHealthData: whole.buildinghealthdata,
+        });
+        const { r1, r2, r3, r4 } = whole.attackloot;
+        const r4WithBonus = withTribeGooBonus({ r4 }, true, now()).r4;
+        expect(resources()).toEqual({ r1: 100 + r1, r2: 100 + r2, r3: 100 + r3, r4: 100 + r4WithBonus });
+        expect((userSave.monsters as { housed: unknown }).housed).toEqual({ C1: 4 });
+        const landed = structuredClone({ resources: resources(), monsters: userSave.monsters, tribe: maproom.tribedata[0] });
+
+        // The phone wakes, plays the battle on and sends its save: no refusal,
+        // the landed result, and nothing more lands (not even its new drop).
+        const late = wokenSave();
+        expect(await run(late)).toBeNull();
+        expect(bodyOf(late)).toMatchObject({
+          error: 0,
+          alreadysaved: 1,
+          lootcredited: { r1, r2, r3, r4: r4WithBonus },
+        });
+        expect(structuredClone({ resources: resources(), monsters: userSave.monsters, tribe: maproom.tribedata[0] })).toEqual(
+          landed
+        );
+      })
+    );
+
+    test(
+      "a late save that beats the sweep lands the whole battle itself, then is told it is saved",
+      afterWindow(async () => {
+        setSystemTime();
+        startSession(ATTACKER, now(), ARMY);
+        userSave.monsters = { housed: { ...ARMY } };
+        expect(await checkpoint(WRECK, ASLEEP_TICK)).toMatchObject({ stored: true });
+        const whole = serverBattle(WRECK, MAX_CHECKPOINT_TICK);
+        setSystemTime(new Date(Date.now() + (attackWindowSeconds() + 1) * 1000));
+
+        const late = wokenSave();
+        expect(await run(late)).toBeNull();
+        expect(bodyOf(late)).toMatchObject({ alreadysaved: 1 });
+        expect(maproom.tribedata[0]).toMatchObject({ destroyed: 1, damage: Math.trunc(whole.damage) });
+        expect((userSave.monsters as { housed: unknown }).housed).toEqual({ C1: 4 });
+        expect(store.has(rowlessCheckpointKey(REF))).toBe(false);
+        expect(loggedInfo.mock.calls.some((call) => (call[1] as { event?: string })?.event === "mr1-late-save-already-saved")).toBe(
+          true
+        );
+        // The sweep finds nothing left.
+        expect(await finaliseExpiredRowlessAttacks()).toBe(0);
+      })
+    );
+
+    test("a late save naming another attack keeps its refusal", async () => {
+      startSession(ATTACKER, now(), ARMY);
+      await checkpoint(WRECK, ASLEEP_TICK);
+      expect(await finaliseRowlessAttacksOf(ATTACKER, "load")).toBe(1);
+      expect(store.has(mr1TribeLandedKey(ATTACKER, TRIBE))).toBe(true);
+
+      const other = ctxFor({ over: "1", attackid: String(ATTACK_ID + 1), flinglog: JSON.stringify(WRECK) });
+      expect((await run(other))?.data?.reason).toBe("no-session");
+    });
+
+    test("a late save with no landing and no checkpoint keeps its refusal", async () => {
+      expect((await run(finalSave()))?.data?.reason).toBe("no-session");
+    });
+
+    test("a final save while the attack is landing elsewhere is asked to send again shortly", async () => {
+      startSession(ATTACKER, now(), ARMY);
+      store.set(mr1TribeFinalLockKey(ATTACKER, TRIBE), "1");
+      expect((await run(finalSave()))?.data?.reason).toBe("replayTimeout");
+      store.delete(mr1TribeFinalLockKey(ATTACKER, TRIBE));
+    });
   });
 
   test("a checkpoint that arrives after the save lands nothing more", async () => {
@@ -1065,8 +1191,10 @@ describe("Map Room 1 tribe attack left without a save", () => {
     expect(landed.resources).not.toEqual({ r1: 100, r2: 100, r3: 100, r4: 100 });
     persisted.length = 0;
 
-    // The client sends the save again: refused, and what was left is cleared.
-    expect((await run(finalSave()))?.data?.reason).toBe("landed");
+    // The client sends the save again: told it is saved, and what was left is cleared.
+    const again = finalSave();
+    expect(await run(again)).toBeNull();
+    expect(bodyOf(again)).toMatchObject({ alreadysaved: 1 });
     expect(store.has(mr1TribeSessionKey(ATTACKER, TRIBE))).toBe(false);
     expect(store.has(rowlessCheckpointKey(REF))).toBe(false);
     expect(await finaliseRowlessAttacksOf(ATTACKER, "load")).toBe(0);

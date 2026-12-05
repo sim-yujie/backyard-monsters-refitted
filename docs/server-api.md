@@ -422,7 +422,13 @@ army with no attack behind it):
   `entryHoused`, exactly as an MR2 attack settles; `attackcreatures` is ignored and only the
   main yard's `monsterupdate` entry is read), `attackerchampion`, `attackersiege`,
   the bombs in `flinglog` (issue #90), and the loot — then ends the session, so a copy sent again
-  as the page closes is refused with `"no-session"`. The loot credited is the replay's gain through
+  as the page closes lands nothing more. A final save that comes after its attack landed (a copy
+  of a save whose answer was lost, or a phone that slept through the fight and woke to play it
+  on) is answered `200` as saved, with `alreadysaved: 1`, the tribe as it now stands and the
+  landing's own `lootcredited` (kept per tribe for a day, `mr1TribeSession.ts`
+  `recordMR1TribeLanded`); one whose window has closed with its checkpoint not yet landed lands it
+  first, as the sweep would. A final save while another copy or the finaliser holds the tribe's
+  final lock is answered `replayTimeout`, so the client sends it again shortly. The loot credited is the replay's gain through
   `creditableMR1Loot` (`mr1TribeRules.ts`): each resource whole and non-negative, and everything
   taken from that tribe since it last respawned (`tribedata[].looted`) at most its pool — its
   `resources` plus its harvesters' `st` — times `LOOT_GAIN_RATIO` (1.6, the low-level bonus).
@@ -578,8 +584,9 @@ the save landed the attack (its session gone when read back) is dropped again an
 `no-session`, so it cannot land the attack a second time. The finaliser
 (`services/base/finaliseRowlessAttack.ts`) lands such an attack through the kind's own landing
 (`scaledMR1Tribes.ts`, `descentLanding.ts`, `infernoTribeLanding.ts`), the same code the final
-save runs: the battle replayed to the checkpoint's tick, the monsters flung by then spent, that
-moment's damage and loot, the Descent's or the tribe's progress, a yard won only if that battle
+save runs: the battle replayed to the checkpoint's tick (a Map Room 1 tribe's fought on instead to
+its natural end with only the log's flings, owner's fix A, patch 10.2), the monsters flung by
+then spent, that moment's damage and loot, the Descent's or the tribe's progress, a yard won only if that battle
 won it. It runs at the top of the attacker's `/base/load` (`build` and every attack mode),
 `/bm/inferno/load` and `/bm/inferno/attack/start`, window or not, and from the 60-second sweep once
 the window has closed; under the kind's final lock (`attack-final:mr1:<userid>:<baseid>`,
