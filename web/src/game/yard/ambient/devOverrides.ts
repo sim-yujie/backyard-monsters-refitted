@@ -102,11 +102,10 @@ export const onDevPick = (listener: (pick: DevYardPick) => void): (() => void) =
   return () => pickListeners.delete(listener);
 };
 
-/** Forgets the page's dev pick (tests). */
+/** Forgets the page's dev pick (tests); listeners stay (the active take's among them). */
 export const resetDevPickForTests = (): void => {
   pick = null;
   clockFrom = Date.now();
-  pickListeners.clear();
 };
 
 /**

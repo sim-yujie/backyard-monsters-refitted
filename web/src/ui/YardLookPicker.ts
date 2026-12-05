@@ -47,7 +47,7 @@ const STYLE = `
   position: absolute;
   left: max(8px, env(safe-area-inset-left, 0px));
   top: 38%;
-  z-index: 40;
+  z-index: var(--z-hud, 20);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
