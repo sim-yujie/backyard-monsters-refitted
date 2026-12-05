@@ -2971,6 +2971,18 @@ export class YardScene implements Scene {
     this.planner?.startWallPick([id]);
   }
 
+  /**
+   * The tribe yard editor's "2D plan" (LOCAL only; owner, 5 Dec 2026): the
+   * Yard Planner, opened straight on its Blueprint view. Its bar's view
+   * button switches back to the yard; Apply saves the plan into the editor's
+   * yard, and its Exit returns to the editor bar.
+   */
+  private openPlan2d(): void {
+    if (!this.tribe) return;
+    if (!this.planner) this.togglePlanner();
+    this.planner?.setView(YardView.BLUEPRINT);
+  }
+
   private togglePlanner(): void {
     if (this.planner) {
       this.planner.requestExit();
@@ -3014,7 +3026,10 @@ export class YardScene implements Scene {
       notices: this.notices,
       readOnlyToolbar: hud.element,
       // Blueprint needs a Yard Planner in this yard, and never in an outpost.
-      blueprintBlocked: blueprintBlock(yard),
+      // The tribe yard editor (LOCAL only) always has it: its "2D plan" (owner, 5 Dec 2026).
+      blueprintBlocked: this.tribe ? null : blueprintBlock(yard),
+      // There, Apply takes what is left in the drawer out of the yard.
+      ...(this.tribe && { drawerRemoves: true }),
       // Ranges, dead zones, Find, the yard picture, Compare, slots past the
       // first and the many-walls upgrade need one too (owner, beta 8). The
       // tribe editor (LOCAL only) designs camp yards and keeps every tool.
@@ -3670,6 +3685,7 @@ export class YardScene implements Scene {
           : `Reset ${removed} attacked camp${removed === 1 ? "" : "s"}: they use the saved yard now.`;
       },
       onPick: () => void this.openTribePicker({ tribe: tribe.tribe, level: tribe.level }),
+      onPlan2d: () => this.openPlan2d(),
       onExit: () => context.goTo(SceneName.YARD),
     }).mount(context.overlay.content);
   }
@@ -3685,6 +3701,7 @@ export class YardScene implements Scene {
       },
       onPick: () =>
         void this.openTribePicker(undefined, "inferno", edit.slot ? `${edit.slot.slot}:${edit.slot.n}` : edit.from),
+      onPlan2d: () => this.openPlan2d(),
       onExit: () => context.goTo(SceneName.YARD),
     }).mount(context.overlay.content);
   }

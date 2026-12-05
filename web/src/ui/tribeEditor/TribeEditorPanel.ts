@@ -275,7 +275,16 @@ export interface TribeEditBarOptions {
   onPick: () => void;
   /** Back to the player's own yard. */
   onExit: () => void;
+  /** Opens the flat 2D plan (the Yard Planner's Blueprint view). */
+  onPlan2d?: () => void;
 }
+
+/** The editor bars' "2D plan" button: the Yard Planner on its flat Blueprint view. */
+export const plan2dButton = (onPlan2d: () => void): HTMLButtonElement => {
+  const node = button("2D plan", onPlan2d, "btn tribe-editor__plan2d");
+  node.title = "Move, store and remove buildings on a flat plan, then Apply. Its view button goes back to the yard.";
+  return node;
+};
 
 export class TribeEditBar {
   readonly panel: Panel;
@@ -306,7 +315,7 @@ export class TribeEditBar {
     const hint = el(
       "p",
       "tribe-editor__note",
-      "Build and upgrade free and instant, no limits. Move buildings with Layout, then Apply.",
+      "Build and upgrade free and instant, no limits. Move buildings with Layout or 2D plan, then Apply.",
     );
 
     this.saveButton = button(`Save as ${edit.name} level ${edit.level}`, () => void this.save(), "btn btn--primary");
@@ -322,8 +331,9 @@ export class TribeEditBar {
 
     const ways = el("div", "tribe-editor__ways");
     ways.append(button("Other tribe/level", () => options.onPick()), button("Exit to my yard", () => options.onExit()));
+    const plan = options.onPlan2d ? [plan2dButton(options.onPlan2d)] : [];
 
-    this.panel.setContent(mode, source, hint, this.saveButton, this.resetButton, this.message, this.selection, this.housing, ways);
+    this.panel.setContent(mode, source, hint, ...plan, this.saveButton, this.resetButton, this.message, this.selection, this.housing, ways);
     this.renderSelection();
     this.renderHousing();
   }

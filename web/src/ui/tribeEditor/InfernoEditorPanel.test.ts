@@ -101,4 +101,14 @@ describe("InfernoEditBar", () => {
     expect(document.querySelectorAll(".tribe-editor__housing input")).toHaveLength(16);
     expect(document.body.textContent).toContain("Spurtz");
   });
+
+  it("opens the 2D plan from its button", () => {
+    const onPlan2d = vi.fn();
+    const host = document.createElement("div");
+    document.body.append(host);
+    new InfernoEditBar({ edit: edit(), onChanged: () => {}, onSave: async () => ({ status: status(), message: "" }), onPick: () => {}, onExit: () => {}, onPlan2d }).mount(host);
+    const plan = [...document.querySelectorAll("button")].find((one) => one.textContent === "2D plan");
+    plan!.click();
+    expect(onPlan2d).toHaveBeenCalledTimes(1);
+  });
 });

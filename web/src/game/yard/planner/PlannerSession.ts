@@ -240,6 +240,7 @@ export class PlannerSession {
    * Replaced wholesale by `rebase`.
    */
   private yard: Yard;
+  private readonly drawerRemoves: boolean;
 
   constructor(options: {
     yard: Yard;
@@ -291,7 +292,14 @@ export class PlannerSession {
      * held building sets off near them (#45). Absent, the whole canvas counts.
      */
     insets?: ViewportInsets;
+    /**
+     * Apply takes out of the yard whatever is left in the drawer, instead of
+     * refusing: the tribe yard editor's (LOCAL only), where the plan designs
+     * the yard ({@link buildChecklist}).
+     */
+    drawerRemoves?: boolean;
   }) {
+    this.drawerRemoves = options.drawerRemoves === true;
     this.onChange = options.onChange;
     this.onViewToggle = options.onViewToggle;
     this.onFind = options.onFind;
@@ -1078,6 +1086,7 @@ export class PlannerSession {
       this.plan.validate(),
       this.plan.unplacedIds(),
       this.plan.toStorageIds(),
+      this.drawerRemoves,
     );
     this.faulted = checklist.faulted;
     this.refresh();

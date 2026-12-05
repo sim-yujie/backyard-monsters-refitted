@@ -4,7 +4,7 @@ import { MONSTER_NAMES } from "@/game/combat/rules/report";
 import type { DesignedSlotRef, InfernoEdit } from "@/game/tribeEditor/tribeEditSession";
 import { maxLevel, nameOf } from "@/game/yard/buildingCosts";
 import { Panel } from "@/ui/Panel";
-import { button, designedLabel, el } from "./TribeEditorPanel";
+import { button, designedLabel, el, plan2dButton } from "./TribeEditorPanel";
 import "@/ui/styles/tribe-editor.css";
 
 /**
@@ -45,6 +45,8 @@ export interface InfernoEditBarOptions {
   onPick: () => void;
   /** Back to the player's own yard. */
   onExit: () => void;
+  /** Opens the flat 2D plan (the Yard Planner's Blueprint view). */
+  onPlan2d?: () => void;
 }
 
 export class InfernoEditBar {
@@ -115,7 +117,7 @@ export class InfernoEditBar {
     const hint = el(
       "p",
       "tribe-editor__note",
-      "Build and upgrade free and instant, no limits. Move buildings with Layout, then Apply.",
+      "Build and upgrade free and instant, no limits. Move buildings with Layout or 2D plan, then Apply.",
     );
     this.selection = el("div", "tribe-editor__selection");
     this.defenders = el("details", "tribe-editor__housing");
@@ -133,6 +135,7 @@ export class InfernoEditBar {
       this.saveButton,
       this.message,
       hint,
+      ...(options.onPlan2d ? [plan2dButton(options.onPlan2d)] : []),
       this.selection,
       this.defenders,
       ways,

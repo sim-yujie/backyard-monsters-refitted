@@ -104,3 +104,24 @@ describe("buildChecklist", () => {
     expect(labels?.[1]).toBe("Australian Flag is outside the yard");
   });
 });
+
+describe("buildChecklist in the tribe yard editor", () => {
+  it("lets Apply through with buildings in the drawer, saying they are removed", () => {
+    const checklist = buildChecklist(index(node({ id: 7 })), VALID, [7], [], true);
+    expect(checklist.ok).toBe(true);
+    expect(checklist.faulted.size).toBe(0);
+    expect(rowOf(checklist, "placed")).toMatchObject({
+      label: "Buildings in the drawer are removed",
+      warning: true,
+      items: [{ id: 7, label: "Cannon Tower is removed" }],
+    });
+  });
+
+  it("still refuses an overlap", () => {
+    const overlap: PlacementResult = {
+      valid: false,
+      issues: [{ id: 1, reason: InvalidReason.OVERLAP, otherId: 2 }],
+    };
+    expect(buildChecklist(index(node({ id: 1 }), node({ id: 2 })), overlap, [], [], true).ok).toBe(false);
+  });
+});
