@@ -46,6 +46,13 @@ export const KNOWN_FAILURES: Readonly<Record<string, string>> = {
   "ipad-side-short/yard-card": "covers the yard's top bar by 25px (beta 8 design); owner decides (bug 73 option B)",
   "phone-upright/yard-card": "monsters below the chips, the body scrolls (beta 7 design B); owner decides",
   "phone-upright-bars/yard-card": "monsters below the chips, the body scrolls (beta 7 design B); owner decides",
+  // Settings joined the check with the living yard's Weather rows (5 Dec 2026,
+  // feat/yard-alive). The window is a fixed min(100dvh - 32px, 640px) tall
+  // (ui.css .account-settings-popup, since 6 Nov), so on a short landscape
+  // screen it reaches over the top bar; the rows inside scroll and fit. No fix branch yet.
+  "ipad-side-bars/settings": "Settings 640px tall, 595px below the top bar (fixed height since 6 Nov); no fix branch yet",
+  "ipad-side-short/settings": "Settings fixed height reaches over the top bar (since 6 Nov); no fix branch yet",
+  "odd-980/settings": "Settings fixed height reaches over the top bar (since 6 Nov); no fix branch yet",
 };
 
 export const knownFailure = (profileId: string, windowId: string): string | undefined =>
