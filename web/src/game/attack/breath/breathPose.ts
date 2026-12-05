@@ -1,6 +1,6 @@
 import { KORATH_ID } from "@/game/combat/rules/champions";
 import type { CreepSnapshot } from "@/game/combat/rules";
-import type { BreathLook } from "./breathJet";
+import { JET_LASTS_TICKS, type BreathLook } from "./breathJet";
 
 /**
  * Korath's pose while he breathes fire at a flyer (owner, 1 Dec 2026: "Korath shouldn't raise his hands during
@@ -22,8 +22,11 @@ export interface BreathPose {
 /** The attack frames that raise his arms, in every look and level (the 3D leap is 2-5; Flash's wind-up 2-4/5). */
 export const ARMS_UP_FRAMES: readonly number[] = [2, 3, 4, 5];
 
-/** Battle ticks the breath frame holds after the swing: the jet's whole life (`BREATH_JET_LOOK.lasts`). */
-export const BREATH_BEAT_TICKS = 36;
+/**
+ * Battle ticks the breath frame holds after the swing: the jet's whole life (`BREATH_JET_LOOK.lasts`, 73 since the
+ * slower breath of 5 Dec 2026) and a little: 77 of the 130 between breaths.
+ */
+export const BREATH_BEAT_TICKS = JET_LASTS_TICKS + 4;
 /** Battle ticks each recovery frame shows: the sheets' own frame time. */
 export const BREATH_RECOVER_TICKS = 8;
 

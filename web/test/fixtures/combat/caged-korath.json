@@ -57,7 +57,7 @@
   },
   "expected": {
     "ticks": 14400,
-    "damage": 1.8122086641105994,
+    "damage": 1.968118109359338,
     "destroyed": null,
     "attackloot": {
       "r1": 925,
@@ -93,70 +93,70 @@
       },
       {
         "tick": 3200,
-        "digest": "83f2f80e9fe6a3ac"
+        "digest": "f5a1d1ec16c19a76"
       },
       {
         "tick": 4000,
-        "digest": "2a44806c3d8dd4f2"
+        "digest": "ed32c878f9b7bd8e"
       },
       {
         "tick": 4800,
-        "digest": "56642321dfabc1ef"
+        "digest": "e84f7b059f2f5283"
       },
       {
         "tick": 5600,
-        "digest": "56ed848aa2b868e0"
+        "digest": "30f19eb6cf77059c"
       },
       {
         "tick": 6400,
-        "digest": "ed41807e988c7fdc"
+        "digest": "374a0192e41bdda0"
       },
       {
         "tick": 7200,
-        "digest": "f41308e3c0e39889"
+        "digest": "2970c0f72af0468d"
       },
       {
         "tick": 8000,
-        "digest": "3e27dddc6eab8ae2"
+        "digest": "1f5aa1281369c5be"
       },
       {
         "tick": 8800,
-        "digest": "9e6eb4568c597374"
+        "digest": "7c5133da2a58a068"
       },
       {
         "tick": 9600,
-        "digest": "25083ed1518b5a5f"
+        "digest": "613ee9b5922c1273"
       },
       {
         "tick": 10400,
-        "digest": "f676be1bf3aad2a1"
+        "digest": "fe153e1f11983eb5"
       },
       {
         "tick": 11200,
-        "digest": "f0790fba79c5c6d0"
+        "digest": "d4f88726aefa334c"
       },
       {
         "tick": 12000,
-        "digest": "4e47a7d4dcc6a77a"
+        "digest": "720f20509a5aa3a6"
       },
       {
         "tick": 12800,
-        "digest": "0f8ff06e8b7a8e8c"
+        "digest": "eca0a682de83fa10"
       },
       {
         "tick": 13600,
-        "digest": "9530fc69773aaa37"
+        "digest": "d562819dc8d89e3b"
       },
       {
         "tick": 14400,
-        "digest": "d5856f93797d4179"
+        "digest": "b917f167da456c3d"
       }
     ],
-    "digest": "d5856f93797d4179",
+    "digest": "b917f167da456c3d",
     "bunkerLosses": {},
     "bunkerGarrisons": {},
     "defenderChampionsHp": [
-      170410
+      171810
     ]
   }
 }

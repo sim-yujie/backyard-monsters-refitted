@@ -256,6 +256,20 @@ describe("an attack started under older rules replays exactly as it was fought",
     expect(input.powerlessKorath).toBe(false);
   });
 
+  test.each([
+    ["beta 10", "340b93ee964833b5"],
+    ["patch 10.1", "b084806ece6e0414"],
+  ])(
+    "an attack started on %s's live rules and landed after Korath's breath pace keeps both and whole zombie health",
+    (_name, rules) => {
+      const input = inputOf(sent, sessionOf(rules));
+      expect(input.flashKrallen).toBe(true);
+      expect(input.wholeHealth).toBe(true);
+      expect(input.wholeZombieHealth).toBe(true);
+      expect(input.powerlessKorath).toBe(false);
+    }
+  );
+
   test("raises a Rezghul's zombie on a whole full health only when the session's rules are these", () => {
     expect(inputOf(sent, sessionOf(RULES_VERSION)).wholeZombieHealth).toBe(true);
     for (const old of [OLD_RULES, "cf287596a22ae2e0", "92ea2dbbfe06531c", "90eed38ba0369a60", undefined]) {
@@ -371,7 +385,7 @@ describe("Korath's powers follow the session's rules (main's 9.6 merged back)", 
   });
 
   test("fights Korath with no powers only when the session's rules are 9.6's", () => {
-    for (const other of [RULES_VERSION, "3f7ffb103a0aa6d9", "82b85d011f8e0b63", RULES_9_4, "01545754b36f7e91", OLD_RULES, undefined]) {
+    for (const other of [RULES_VERSION, "b084806ece6e0414", "340b93ee964833b5", "3f7ffb103a0aa6d9", "82b85d011f8e0b63", RULES_9_4, "01545754b36f7e91", OLD_RULES, undefined]) {
       expect(inputOn(other).powerlessKorath).toBe(false);
     }
   });

@@ -242,8 +242,19 @@
  * not know its room and fills 2,250, so it must still reload before it starts
  * an attack: the server refuses its start (`rulesStamp.ts`,
  * `RELOAD_PAGE_RULES_VERSIONS`) though its battles play.
+ *
+ * Korath's Breath of Fire pace (owner, 5 Dec 2026, `champions.ts`
+ * `KORATH_BREATH_HIT_TICKS`): a breath every 130 ticks on its own timer,
+ * dealing his fireballs' damage over that time, landing 22 ticks after he
+ * breathes. Every battle where Korath (level 4 and up, with Breath of Fire)
+ * breathes at a flyer moves, so neither beta 10's 340b93ee964833b5 nor patch
+ * 10.1's b084806ece6e0414 plays the same any more. The list is empty again:
+ * defence replays stamped with either stop playing, and a page on either
+ * reloads before it starts an attack. Both join the server's whole-health,
+ * whole-zombie-health and Krallen lists (`battle.ts`), so an attack started
+ * on them and landed after this goes live keeps those rules.
  */
-export const COMPATIBLE_RULES_VERSIONS: readonly string[] = ["340b93ee964833b5"];
+export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [];
 
 /**
  * Whether a battle stamped with the rules version `stamp` plays to its stored
