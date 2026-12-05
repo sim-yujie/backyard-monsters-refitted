@@ -20,6 +20,7 @@
 import { reduceEffects, setReduceEffects } from "@/game/attack/juice";
 import { setWeatherChoice, weatherChoice, type WeatherChoice } from "@/game/yard/ambient/weather";
 import { ambientSoundOn, setAmbientSoundOn } from "@/game/sound/ambientSound";
+import { livingYardOn } from "@/game/yard/ambient/ship";
 import type { AvatarPicker } from "@/ui/AvatarPicker";
 import { OwnProfileSection } from "@/ui/profile/OwnProfileSection";
 import type { ProfileApi } from "@/ui/profile/OwnProfileControls";
@@ -688,7 +689,7 @@ const effectsSection = (): HTMLElement => {
   quality.setAttribute("aria-describedby", qualityHint.id);
   quality.addEventListener("change", () => setEffectsQuality(quality.value as EffectsQuality));
 
-  section.append(heading, reduceRow, reduceHint, shakeRow, shakeHint, qualityRow, qualityHint, ...downloadRow(), ...weatherRows());
+  section.append(heading, reduceRow, reduceHint, shakeRow, shakeHint, qualityRow, qualityHint, ...downloadRow(), ...(livingYardOn() ? weatherRows() : []));
   return section;
 };
 
@@ -696,7 +697,8 @@ const effectsSection = (): HTMLElement => {
  * The living yard's weather (owner, 5 Dec 2026): "Weather: Auto / Clear /
  * Cloudy / Rain / Snow" (`game/yard/ambient/weather.ts`) and the "Weather
  * sounds" switch (`game/sound/ambientSound.ts`), both kept in this browser
- * and shown at once.
+ * and shown at once. Not in production until the living yard ships
+ * (`game/yard/ambient/ship.ts`).
  */
 const weatherRows = (): HTMLElement[] => {
   const row = document.createElement("label");

@@ -49,10 +49,11 @@ import { flakeCount, YardSnowfall } from "./YardSnowfall";
 import { PresentGlows } from "./presentGlow";
 import { onQualityChange, quality } from "@/game/quality";
 import { YardAmbient } from "./ambient/YardAmbient";
-import { activeTake } from "./ambient/activeTake";
+import { activeTake, onActiveTake } from "./ambient/activeTake";
 import { onWeatherChoice, weatherChoice } from "./ambient/weather";
 import { grassyGround } from "./ambient/ambientRules";
-import { devAmbientOff } from "./ambient/devOverrides";
+import { devAmbientOff, onDevPick } from "./ambient/devOverrides";
+import { livingYardOn } from "./ambient/ship";
 import { ambientSound } from "@/game/sound/ambientSound";
 import { reduceEffects } from "@/game/attack/juice";
 import { currentGround } from "./groundChoice";
@@ -161,6 +162,23 @@ export class YardRenderer {
   /** Whether a scene asked for the living yard ({@link setAmbient}). */
   private ambientWanted = false;
   private readonly unwatchWeather = onWeatherChoice(() => this.ambient.refresh());
+  /**
+   * Development build: the owner's dev picker (`ui/YardLookPicker.ts`) swaps
+   * the look take, the clock and the weather live.
+   */
+  private readonly unwatchDevPick: () => void = import.meta.env.DEV
+    ? (() => {
+        const stopTake = onActiveTake((take) => this.ambient.setTake(take));
+        const stopPick = onDevPick(() => {
+          this.ambient.refresh();
+          this.ambient.snap();
+        });
+        return () => {
+          stopTake();
+          stopPick();
+        };
+      })()
+    : () => {};
   /** The ghost of a building's next look while its window offers the upgrade (beta 8); see `setUpgradePreview`. */
   private readonly upgradePreview = new UpgradePreview();
   /** Holds the ghost, so the blueprint view can hide it while the ghost keeps its own visibility. */
@@ -639,6 +657,7 @@ export class YardRenderer {
   private liveYard(visible: Rect, deltaSeconds: number): void {
     const screen = this.pixi?.screen;
     const on =
+      livingYardOn() &&
       this.ambientWanted &&
       !this.plannerVisuals &&
       this.yard !== null &&
@@ -1763,6 +1782,7 @@ export class YardRenderer {
     this.dressUp.destroy();
     this.unwatchSnowQuality();
     this.unwatchWeather();
+    this.unwatchDevPick();
     this.ambient.destroy();
     this.snowfall.destroy();
     this.presentGlows.destroy();

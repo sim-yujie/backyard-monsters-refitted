@@ -20,6 +20,8 @@
  * {@link enterYardView}.
  */
 
+import { livingYardOn } from "./ship";
+
 export interface YardViewHost {
   /** Hides the HUD, starts the drift, wake lock and Back bar. */
   enter(): void;
@@ -54,9 +56,12 @@ export const setYardViewDisconnect = (run: (() => void) | null): void => {
   tell();
 };
 
-/** Whether Yard view can open now (the own Modern main yard is up, not already in it). */
+/**
+ * Whether Yard view can open now (the own Modern main yard is up, not already
+ * in it). Never in a production build until the living yard ships (`ship.ts`).
+ */
 export const yardViewAvailable = (): boolean =>
-  host !== null && disconnect !== null && !active && (host.ready?.() ?? true);
+  livingYardOn() && host !== null && disconnect !== null && !active && (host.ready?.() ?? true);
 
 /** Whether Yard view is open. */
 export const yardViewActive = (): boolean => active;

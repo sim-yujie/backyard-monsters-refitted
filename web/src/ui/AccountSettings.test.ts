@@ -780,6 +780,22 @@ describe("AccountSettings tabs", () => {
     expect(tab("account").tabIndex).toBe(-1);
   });
 
+  it("has the living yard's Weather rows in a development build only, until it ships", async () => {
+    await open({});
+    expect(pane("look").contains(document.querySelector("#settings-weather"))).toBe(true);
+    expect(document.querySelector("#settings-weather-sounds")).not.toBeNull();
+    document.body.replaceChildren();
+    vi.stubEnv("DEV", false);
+    try {
+      await open({});
+      expect(document.querySelector("#settings-weather")).toBeNull();
+      expect(document.querySelector("#settings-weather-sounds")).toBeNull();
+      expect(pane("look").textContent).not.toContain(SETTINGS_TEXT.weatherLabel);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("moves between tabs with the arrow keys, wrapping round", async () => {
     await open({});
     tab("account").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));

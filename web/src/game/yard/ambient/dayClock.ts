@@ -50,9 +50,9 @@ const pageStart = Date.now();
 
 /**
  * The minutes after midnight the yard shows now: the device's clock, or the
- * dev `?yardtime=` one (held, or sped up from the page's start).
+ * dev one (`?yardtime=` or the dev picker: held, or sped up from when it was picked).
  */
 export const yardMinutes = (now: number = Date.now(), dev: DevClock | null = devClock()): number => {
   if (!dev) return localMinutes(new Date(now));
-  return (dev.minutes + ((now - pageStart) / 60_000) * dev.speed) % 1440;
+  return (dev.minutes + ((now - (dev.from ?? pageStart)) / 60_000) * dev.speed) % 1440;
 };

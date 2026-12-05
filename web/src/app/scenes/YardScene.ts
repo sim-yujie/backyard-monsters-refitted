@@ -83,6 +83,7 @@ import { mapLowReasonHere, parallelCompileOf } from "@/game/maproom/mapLevel";
 import { paintedMapOn } from "@/game/maproom/painted/paintedSwitch";
 import { classicLook } from "@/game/classicLook";
 import { ambientAllowed } from "@/game/yard/ambient/ambientRules";
+import { livingYardOn } from "@/game/yard/ambient/ship";
 import { offerYardView } from "@/game/yard/ambient/yardView";
 import { keepScreenAwake } from "@/game/yard/ambient/wakeLock";
 import { DRIFT_RESUME_SECONDS, driftStep } from "@/game/yard/ambient/cameraDrift";
@@ -623,6 +624,8 @@ export class YardScene implements Scene {
     clock: number;
     lastTouch: number;
   } | null = null;
+  /** The dev-only look picker (development build, own Modern main yard). */
+  private lookPicker: { destroy(): void } | null = null;
   /** Withdraws the offer of Yard view (leaving the screen). */
   private withdrawYardView: (() => void) | null = null;
   private status: HTMLElement | null = null;
@@ -912,6 +915,17 @@ export class YardScene implements Scene {
       });
     }
     if (import.meta.env.DEV) {
+      // The owner's look pick (5 Dec 2026): a dev-only chip that swaps the
+      // living yard's look, clock and weather live. Never in production.
+      if (this.ownMainYard()) {
+        const shownFor = context;
+        void import("@/ui/YardLookPicker").then(({ YardLookPicker }) => {
+          if (this.context !== shownFor || this.lookPicker) return;
+          const picker = new YardLookPicker(shownFor.overlay.root);
+          picker.mount();
+          this.lookPicker = picker;
+        });
+      }
       // For the browser checks: the living yard's state and the scene's own frame cost.
       const dev = window as unknown as Record<string, unknown>;
       dev["__yardAmbient"] = () => this.renderer.ambientState;
@@ -988,14 +1002,19 @@ export class YardScene implements Scene {
     view.bar.destroy();
   }
 
-  /** The player's own main yard in the Modern look: where the living yard and Yard view are. */
+  /**
+   * The player's own main yard in the Modern look: where the living yard and
+   * Yard view are (never in production until shipped, `ambient/ship.ts`).
+   */
   private ownMainYard(): boolean {
-    return ambientAllowed({ classic: classicLook(), kind: this.own.kind, own: !this.target && !this.tribe });
+    return livingYardOn() && ambientAllowed({ classic: classicLook(), kind: this.own.kind, own: !this.target && !this.tribe });
   }
 
   exit(): void {
     this.withdrawYardView?.();
     this.withdrawYardView = null;
+    this.lookPicker?.destroy();
+    this.lookPicker = null;
     this.endYardView();
     presence.setScreen(ELSEWHERE);
     this.clearBaiterOpener?.();

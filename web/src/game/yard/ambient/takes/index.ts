@@ -18,7 +18,11 @@ export const YARD_LOOK_TAKES: readonly YardLookTake[] = [
   TAKE_D,
 ];
 
-/** The take players see (production always shows this one). */
+/**
+ * The take players see (production always shows this one), once the living
+ * yard ships: set this to the owner's pick, then `LIVING_YARD_SHIPPED` in
+ * `../ship.ts` to true.
+ */
 export const DEFAULT_TAKE_ID = "placeholder";
 
 /** A take by id, or null. */

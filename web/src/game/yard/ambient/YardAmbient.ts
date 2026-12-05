@@ -273,7 +273,7 @@ export class YardAmbient {
   readonly rain = layer();
   readonly glow = layer();
 
-  private readonly take: YardLookTake;
+  private take: YardLookTake;
   private readonly situation: AmbientSituation;
   private art: TakeTextures | null = null;
   private loading: Promise<void> | null = null;
@@ -373,7 +373,42 @@ export class YardAmbient {
     this.first = true;
     this.primeWet = true;
     this.sinceWeather = WEATHER_CHECK;
-    this.loading ??= loadTake(this.take).then((art) => {
+    this.loadArt();
+  }
+
+  /** The take on show (the take id, for the dev picker and the checks). */
+  get takeId(): string {
+    return this.take.id;
+  }
+
+  /**
+   * Shows another look take (development build: the owner's dev picker):
+   * everything laid again with its art once it has arrived; the grade
+   * changes at once.
+   */
+  setTake(take: YardLookTake): void {
+    if (take === this.take) return;
+    this.take = take;
+    this.art = null;
+    this.loading = null;
+    this.clearAll();
+    this.laidFor = "";
+    this.snap();
+    if (this.active) this.loadArt();
+  }
+
+  /** The time and weather show as they are now on the next frame, without easing (a dev pick changed). */
+  snap(): void {
+    this.first = true;
+    this.primeWet = true;
+    this.sinceWeather = WEATHER_CHECK;
+  }
+
+  private loadArt(): void {
+    const take = this.take;
+    this.loading ??= loadTake(take).then((art) => {
+      // Another take was picked while this one loaded.
+      if (this.take !== take) return;
       this.art = art;
       this.laidFor = "";
       this.screenFor = "";

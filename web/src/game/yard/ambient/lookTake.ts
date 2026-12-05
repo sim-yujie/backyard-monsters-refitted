@@ -1,6 +1,17 @@
 /**
  * # The living yard's look takes (owner grilling, 5 Dec 2026)
  *
+ * ## SHIP SWITCH: players see none of this yet (owner, 5 Dec 2026)
+ *
+ * Until the owner picks a look, a production build has NO living yard, no
+ * Weather rows in Settings, no Yard view, and downloads no ambient art or
+ * sound. The switch is `LIVING_YARD_SHIPPED` in `ship.ts` (every entry point
+ * asks `livingYardOn()`). To ship the owner's pick: set `DEFAULT_TAKE_ID` in
+ * `takes/index.ts` to it, then `LIVING_YARD_SHIPPED = true`. A development
+ * build always has it all, with the dev-only "Look" chip on the own Modern
+ * main yard (`ui/YardLookPicker.ts`) to swap the take, the clock and the
+ * weather live (remembered in that browser, `devOverrides.ts`).
+ *
  * The Modern main yard lives: day and night on the player's own clock, the
  * weather they pick (or Auto), grass that sways, critters, puddles and soft
  * weather sounds (`YardAmbient.ts`, `ambientSound.ts`). The ENGINE (when
@@ -52,11 +63,11 @@
  *    its `id` and `name`, and swap the drawn art for file paths. Anything not
  *    painted can stay as the placeholder's (spread `PLACEHOLDER_TAKE` parts).
  * 2. Add it to the list in `takes/index.ts`. Nothing else in the engine changes.
- * 3. See it in a development build with `?yardlook=<id>`, and force the time
- *    and weather for filming with `?yardtime=21:30` and `?yardweather=rain`
- *    (`clear`, `cloudy`, `rain`, `snow`, `auto`). All three are ignored in a
- *    production build, which always shows {@link DEFAULT_TAKE_ID}
- *    (`takes/index.ts`).
+ * 3. See it in a development build with the "Look" chip on the own main yard,
+ *    or `?yardlook=<id>`; force the time and weather for filming with the chip
+ *    or `?yardtime=21:30` and `?yardweather=rain` (`clear`, `cloudy`, `rain`,
+ *    `snow`, `auto`). All are ignored in a production build, which always
+ *    shows `DEFAULT_TAKE_ID` (`takes/index.ts`), once shipped (`ship.ts`).
  * 4. `npm test -- ambient` checks every listed take's shape (`lookTake.test.ts`).
  */
 

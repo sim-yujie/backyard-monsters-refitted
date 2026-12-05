@@ -392,6 +392,23 @@ describe("AccountMenu", () => {
       );
     });
 
+    it("has no Yard view item at all in a production build until the living yard ships", () => {
+      vi.stubEnv("DEV", false);
+      try {
+        const created = full(2503);
+        expect(created.element.querySelector(".account-menu__yard-view")).toBeNull();
+        const tools = [...created.element.querySelectorAll(".account-menu__items")][2]!;
+        expect([...tools.children].map((item) => item.className.match(/account-menu__(?!help)([\w-]+)/)?.[1])).toEqual([
+          "settings",
+          "fullscreen",
+          "report-bug",
+          "replay",
+        ]);
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
+
     it("lays the first group's odd item across both columns, leaving no hole", () => {
       const css = readFileSync(`${process.cwd()}/src/ui/styles/ui.css`, "utf8");
       expect(css).toContain(".account-menu__items > :nth-child(odd):is(:last-child, :has(+ [hidden]))");
