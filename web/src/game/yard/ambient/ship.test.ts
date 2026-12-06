@@ -21,7 +21,7 @@ import { enterYardView, offerYardView, resetYardViewForTests, setYardViewDisconn
 
 /**
  * The ship switch (owner, 5 Dec 2026): until the owner picks a look, a
- * production build shows players nothing of the living yard or Yard view
+ * production build shows players nothing of the living yard or Daydream
  * and fetches none of its art or sound; a development build has it all.
  */
 
@@ -69,7 +69,7 @@ describe("ship switch", () => {
     expect(livingYardOn(false, true)).toBe(true);
   });
 
-  it("production: off, no Yard view, no dev picks, the default take", () => {
+  it("production: off, no Daydream, no dev picks, the default take", () => {
     vi.stubEnv("DEV", false);
     expect(livingYardOn()).toBe(false);
     offerYardView({ enter: () => {} });
@@ -85,7 +85,7 @@ describe("ship switch", () => {
     expect(pickTake().id).toBe(DEFAULT_TAKE_ID);
   });
 
-  it("development: Yard view offered on the yard", () => {
+  it("development: Daydream offered on the yard", () => {
     expect(livingYardOn()).toBe(true);
     offerYardView({ enter: () => {} });
     setYardViewDisconnect(() => {});

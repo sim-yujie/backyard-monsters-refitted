@@ -1,9 +1,7 @@
 /**
  * The player's Look and Time picks for the living yard (owner, 5 Dec 2026),
- * beside the Weather pick (`weather.ts`). All three sit in Settings (and on
- * the dev-only "Look" chip, `ui/YardLookPicker.ts`, which sets the same
- * picks), are kept in this browser like the other look settings, and show at
- * once. Looks only: no game rule and no server call reads them.
+ * beside the Weather pick (`weather.ts`). All three sit in Settings, are
+ * kept in this browser like the other look settings, and show at once. Looks only: no game rule and no server call reads them.
  *
  * - **Look**: Plain, A, B or D ({@link LOOK_CHOICES}); nothing kept is
  *   `DEFAULT_TAKE_ID` (`takes/index.ts`).

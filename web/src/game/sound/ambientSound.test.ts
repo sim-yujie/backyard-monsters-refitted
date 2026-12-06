@@ -159,7 +159,7 @@ describe("weather sounds", () => {
     expect(ambientMasterGain(true, { ...switches, effectsVolume: 0 })).toBe(0);
     expect(ambientMasterGain(false, switches)).toBe(0);
     expect(ambientMasterGain(true, null)).toBe(0);
-    // The music's own switch does not silence them (Yard view stops the music).
+    // The music's own switch does not silence them (Daydream stops the music).
     expect(ambientMasterGain(true, { ...switches, music: false })).toBeCloseTo(0.25);
   });
 

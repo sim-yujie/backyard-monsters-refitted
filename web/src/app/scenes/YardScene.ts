@@ -84,10 +84,11 @@ import { paintedMapOn } from "@/game/maproom/painted/paintedSwitch";
 import { classicLook } from "@/game/classicLook";
 import { ambientAllowed } from "@/game/yard/ambient/ambientRules";
 import { livingYardOn } from "@/game/yard/ambient/ship";
-import { offerYardView } from "@/game/yard/ambient/yardView";
+import { offerYardView, yardViewChanged } from "@/game/yard/ambient/yardView";
 import { keepScreenAwake } from "@/game/yard/ambient/wakeLock";
-import { DRIFT_RESUME_SECONDS, driftStep } from "@/game/yard/ambient/cameraDrift";
+import { DRIFT_RESUME_SECONDS, driftArea, driftStep } from "@/game/yard/ambient/cameraDrift";
 import { YardViewBar } from "@/ui/YardViewBar";
+import { DaydreamButton } from "@/ui/yard/DaydreamButton";
 import { quality } from "@/game/quality";
 import { currentScreenName } from "@/game/bugReport/screenCapture";
 import { finishedMonstersJobs } from "@/game/monsters/finishedJobs";
@@ -613,7 +614,7 @@ export class YardScene implements Scene {
   /** Rolling average of the scene's own per-frame cost, in milliseconds. */
   private frameCostMs = 0;
   /**
-   * Yard view (5 Dec 2026, `game/yard/ambient/yardView.ts`): open, its
+   * Daydream (5 Dec 2026, `game/yard/ambient/yardView.ts`): open, its
    * Back bar, the wake lock's release, the drift's clock and the last time
    * the player panned or zoomed (seconds on the page's clock).
    */
@@ -624,9 +625,9 @@ export class YardScene implements Scene {
     clock: number;
     lastTouch: number;
   } | null = null;
-  /** The dev-only look picker (development build, own Modern main yard). */
-  private lookPicker: { destroy(): void } | null = null;
-  /** Withdraws the offer of Yard view (leaving the screen). */
+  /** Daydream's bubble in the More fan (own Modern main yard; `ui/yard/DaydreamButton.ts`). */
+  private daydreamButton: DaydreamButton | null = null;
+  /** Withdraws the offer of Daydream (leaving the screen). */
   private withdrawYardView: (() => void) | null = null;
   private status: HTMLElement | null = null;
 
@@ -906,26 +907,18 @@ export class YardScene implements Scene {
 
     if (!target && !this.tribe) this.startAttackGuard(context);
 
-    // Yard view is offered on the own Modern main yard only (owner, 5 Dec 2026).
+    // Daydream is offered on the own Modern main yard only (owner, 5 Dec 2026):
+    // a bubble in the More fan and the idle warning's offer (`App.ts`).
     if (this.ownMainYard()) {
       this.withdrawYardView = offerYardView({
         enter: () => this.enterYardView(),
         // Never over unsaved planner work, a compare, or a yard being attacked.
         ready: () => this.yard !== null && !this.planner && !this.compare && !this.attackGuard?.locked,
       });
+      this.daydreamButton = new DaydreamButton();
+      this.dock?.placeBesideMonsters(this.daydreamButton.element);
     }
     if (import.meta.env.DEV) {
-      // The owner's look pick (5 Dec 2026): a dev-only chip that swaps the
-      // living yard's look, clock and weather live. Never in production.
-      if (this.ownMainYard()) {
-        const shownFor = context;
-        void import("@/ui/YardLookPicker").then(({ YardLookPicker }) => {
-          if (this.context !== shownFor || this.lookPicker) return;
-          const picker = new YardLookPicker(shownFor.overlay.root);
-          picker.mount();
-          this.lookPicker = picker;
-        });
-      }
       // For the browser checks: the living yard's state and the scene's own frame cost.
       const dev = window as unknown as Record<string, unknown>;
       dev["__yardAmbient"] = () => this.renderer.ambientState;
@@ -936,7 +929,7 @@ export class YardScene implements Scene {
   }
 
   /**
-   * Opens Yard view (the app has already gone offline, `App.ts`): the HUD
+   * Opens Daydream (the app has already gone offline, `App.ts`): the HUD
    * and every window hidden, building picks off, the Back bar ready on a
    * tap, the screen kept awake, and the camera drifting.
    */
@@ -970,7 +963,7 @@ export class YardScene implements Scene {
     };
   }
 
-  /** Yard view's drift, one frame: only while the player has not touched the camera for a while. */
+  /** Daydream's drift, one frame: only while the player has not touched the camera for a while. */
   private driftYardView(camera: Camera, deltaSeconds: number): void {
     const view = this.yardView;
     const yard = this.yard;
@@ -979,16 +972,9 @@ export class YardScene implements Scene {
     if (camera.isInteracting || performance.now() / 1000 - view.lastTouch < DRIFT_RESUME_SECONDS) return;
     const rect = camera.visibleWorldRect();
     const centre = { x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2 };
-    // Round the buildings, not the whole plot: an empty corner is no view.
+    // Round the buildings, not the whole plot, and always on them (`driftArea`).
     const spots = yard.buildings.length > 0 ? yard.buildings.map((one) => ({ x: one.centreX, y: one.centreY })) : yard.bounds.corners;
-    const xs = spots.map((spot) => spot.x);
-    const ys = spots.map((spot) => spot.y);
-    const area = {
-      centreX: (Math.min(...xs) + Math.max(...xs)) / 2,
-      centreY: (Math.min(...ys) + Math.max(...ys)) / 2,
-      halfWidth: (Math.max(...xs) - Math.min(...xs)) / 2,
-      halfHeight: (Math.max(...ys) - Math.min(...ys)) / 2,
-    };
+    const area = driftArea(spots, { halfWidth: (rect.right - rect.left) / 2, halfHeight: (rect.bottom - rect.top) / 2 });
     camera.centreOn(driftStep(centre, view.clock, deltaSeconds, area));
     camera.dirty = true;
   }
@@ -1004,7 +990,7 @@ export class YardScene implements Scene {
 
   /**
    * The player's own main yard in the Modern look: where the living yard and
-   * Yard view are (never in production until shipped, `ambient/ship.ts`).
+   * Daydream are (never in production until shipped, `ambient/ship.ts`).
    */
   private ownMainYard(): boolean {
     return livingYardOn() && ambientAllowed({ classic: classicLook(), kind: this.own.kind, own: !this.target && !this.tribe });
@@ -1013,8 +999,8 @@ export class YardScene implements Scene {
   exit(): void {
     this.withdrawYardView?.();
     this.withdrawYardView = null;
-    this.lookPicker?.destroy();
-    this.lookPicker = null;
+    this.daydreamButton?.destroy();
+    this.daydreamButton = null;
     this.endYardView();
     presence.setScreen(ELSEWHERE);
     this.clearBaiterOpener?.();
@@ -1178,7 +1164,7 @@ export class YardScene implements Scene {
     this.minimap?.draw();
 
     this.sinceUiTick += deltaSeconds;
-    // Yard view is offline with no HUD: nothing to count down or show.
+    // Daydream is offline with no HUD: nothing to count down or show.
     if (this.sinceUiTick >= UI_TICK_SECONDS && !this.yardView) {
       this.sinceUiTick = 0;
       // Not while the planner is open: a flip rebuilds the sprites, which a
@@ -1260,6 +1246,8 @@ export class YardScene implements Scene {
       this.yard = yard;
       this.save = response;
       this.notices.clear("yard-load");
+      // Daydream can open now the yard is in (`ambient/yardView.ts`).
+      yardViewChanged();
       // The owner's load carries world chat's token and room (#282).
       const chat = target || tribe ? null : chatConfigFrom(response, getSession()?.userId ?? 0, location.protocol === "https:");
       // Only the main yard's load says which alliance the player is in; an
@@ -3036,6 +3024,7 @@ export class YardScene implements Scene {
         : {}),
     });
     this.renderer.setLifeHidden(true);
+    yardViewChanged();
     // The planner's constructor reports its own inset synchronously (via
     // `onInset` above), so `this.inset.top` is already the top bar's real
     // measured height here — that is what the notice dock tucks under
@@ -3168,6 +3157,7 @@ export class YardScene implements Scene {
     this.endCompare();
     this.planner?.destroy();
     this.planner = null;
+    yardViewChanged();
     this.chat?.setHidden(false);
     this.renderer.setLifeHidden(false);
     // The drawer's stored decorations had sprites of their own; the yard has not.
@@ -3650,8 +3640,14 @@ export class YardScene implements Scene {
     this.attackGuard = new YardAttackGuard({
       watch: yardAttack,
       view: {
-        show: (by, ends) => lock.show(context.overlay.modal, by, ends),
-        hide: () => lock.hide(),
+        show: (by, ends) => {
+          lock.show(context.overlay.modal, by, ends);
+          yardViewChanged();
+        },
+        hide: () => {
+          lock.hide();
+          yardViewChanged();
+        },
       },
       reload: () => this.reloadOwnYard(),
     });

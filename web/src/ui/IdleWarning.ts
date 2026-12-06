@@ -30,7 +30,7 @@ export class IdleWarning {
   /** The button answered since the countdown last showed. */
   private answered = false;
 
-  /** "Switch to Yard view", shown while Yard view can open. */
+  /** "Switch to Daydream", shown while Daydream can open. */
   private readonly yardViewButton: HTMLButtonElement | null = null;
 
   constructor(
@@ -75,8 +75,8 @@ export class IdleWarning {
       const switchTo = document.createElement("button");
       switchTo.type = "button";
       switchTo.className = "btn btn--outline idle-warning__yard-view";
-      switchTo.textContent = "Switch to Yard view";
-      switchTo.title = "Stay on screen offline, with your yard alive";
+      switchTo.textContent = "Switch to Daydream";
+      switchTo.title = "Daydream: your yard stays on screen, alive and offline";
       let pressed = false;
       const go = (): void => {
         if (pressed) return;

@@ -1,0 +1,14 @@
+/* Daydream's button (`DaydreamButton.ts`). It lives in the More fan; these
+   rules only place it when the bubble menu is off (`bymr.bubbleMenu` "off")
+   on a computer, where the round buttons stand in the old bottom row: one
+   place left of Quests (quests.css). A phone keeps it in the Menu grid. */
+
+.yard-dock__right > .yard-dock__button--daydream {
+  right: 610px;
+  bottom: 30px;
+}
+
+/* Defences pushes the row one place left (goals.css, quests.css): Daydream follows. */
+.yard-dock__right:has(> .yard-dock__button--defences:not([hidden])) > .yard-dock__button--daydream {
+  right: 700px;
+}

@@ -6,7 +6,7 @@ import type { AmbientSoundSet } from "@/game/sound/ambientSet";
  * ## SHIP SWITCH: players see none of this yet (owner, 5 Dec 2026)
  *
  * Until the owner picks a default look, a production build has NO living
- * yard, no "Your yard" rows in Settings, no Yard view, and downloads no
+ * yard, no "Your yard" rows in Settings, no Daydream, and downloads no
  * ambient art or sound. The switch is `LIVING_YARD_SHIPPED` in `ship.ts`
  * (every entry point asks `livingYardOn()`). To ship: set `DEFAULT_TAKE_ID`
  * in `takes/index.ts` to the default look, then `LIVING_YARD_SHIPPED = true`.
@@ -17,9 +17,7 @@ import type { AmbientSoundSet } from "@/game/sound/ambientSet";
  * Settings > Look and sound > "Your yard" (Modern look only): **Look** Plain /
  * A / B / D, **Time** Real / Dawn / Day / Dusk / Night / Fast, **Weather** Auto
  * / Clear / Sunny / Cloudy / Windy / Drizzle / Rain / Snow / Snowstorm, each
- * kept in this browser and shown at once (`yardChoice.ts`, `weather.ts`). The
- * dev-only "Look" chip on the own Modern main yard (`ui/YardLookPicker.ts`)
- * sets the same picks.
+ * kept in this browser and shown at once (`yardChoice.ts`, `weather.ts`).
  *
  * The Modern main yard lives: day and night on the player's own clock, the
  * weather they pick (or Auto), grass that sways, critters, puddles and soft

@@ -1,7 +1,9 @@
 /**
- * Yard view's "Back to game" bar (owner, 5 Dec 2026; `game/yard/ambient/yardView.ts`).
+ * Daydream's "Back to game" bar (owner, 5 Dec 2026; `game/yard/ambient/yardView.ts`).
  *
- * Yard view shows only the living yard: no HUD. A tap or click anywhere (or
+ * Daydream shows only the living yard: no HUD, and nothing else either, not
+ * even this bar, until the player taps (owner, 5 Dec 2026: "like a
+ * screensaver"). A tap or click anywhere (or
  * any key) brings up this small bar at the bottom for a few seconds; its
  * button reloads the game, as the Away screen's Reconnect does, since Yard
  * view went offline. It lives on the game's host, outside the overlay the
@@ -10,7 +12,7 @@
  */
 
 export const YARD_VIEW_TEXT = {
-  title: "Yard view",
+  title: "Daydream",
   line: "You are offline. Tap to bring this back.",
   back: "Back to game",
 } as const;
@@ -56,8 +58,9 @@ export class YardViewBar {
     return this.element.isConnected && !this.element.classList.contains("is-hidden");
   }
 
-  /** Puts the bar on the host, shown for a moment, and listens for taps and keys to show it again. */
+  /** Puts the bar on the host, hidden, and listens for taps and keys to show it. */
   mount(): void {
+    this.element.classList.add("is-hidden");
     if (!this.element.isConnected) this.host.append(this.element);
     const poke = (): void => this.show();
     // On the window, capture: a tap on the canvas starts a pan there too.
@@ -65,7 +68,6 @@ export class YardViewBar {
       window.addEventListener(type, poke, { capture: true, passive: true });
       this.stops.push(() => window.removeEventListener(type, poke, { capture: true }));
     }
-    this.show();
   }
 
   show(): void {

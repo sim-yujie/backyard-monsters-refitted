@@ -5,7 +5,7 @@ import { SILENT_SCENE, callRule, type AmbientScene } from "./ambientScene";
 
 /**
  * The living yard's sounds (owner, 5 Dec 2026): a calm background to leave on
- * for hours while working or studying (often in Yard view), with its own switch
+ * for hours while working or studying (often in Daydream), with its own switch
  * ("Weather sounds" in Settings, this browser only, on unless turned off).
  *
  * They play at the sound-effects slider's level, so turning the sound down turns
