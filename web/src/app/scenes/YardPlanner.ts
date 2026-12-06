@@ -948,11 +948,14 @@ export class YardPlanner {
     this.layouts.setCurrentSlot(this.session.state().slot);
 
     const missed = result.didNotFit.length;
+    const missedStored = result.didNotFit.filter((miss) => miss.stored).length;
     const message = describeLoadProblems({
       name: layout.name,
       layoutExpansion: result.expansion,
       yardExpansion: this.session.plan.expansion,
-      didNotFit: missed,
+      cleared: result.cleared.length,
+      didNotFit: missed - missedStored,
+      didNotFitStored: missedStored,
       missing: result.missing.length,
     });
 
@@ -994,6 +997,15 @@ export class YardPlanner {
       .map((entry) => ({ t: entry.t, x: entry.x, y: entry.y }));
     this.bar.setRearmCount(this.rearmTargets().length);
 
+    // What the load put in the drawer has to be placed before Apply. A desktop
+    // lists it straight away, as Store and Clear yard do; a phone shows one
+    // sheet at a time and the drawer would hide this banner, so the banner
+    // gets a button for it instead.
+    if (result.cleared.length + missedStored > 0) {
+      if (isPhone(this.layout)) actions.push({ label: "Stored", run: () => this.openInventory() });
+      else this.openInventory();
+    }
+
     if (message === null) {
       this.clearBanner();
       return;
@@ -1003,7 +1015,7 @@ export class YardPlanner {
 
   /** The per-building list behind the banner's "Show me" (issue #17). */
   private showDidNotFit(misses: readonly LoadMiss[], expansion: number): void {
-    this.selectAndFrame(misses.map((miss) => miss.id));
+    this.selectAndFrame(misses.filter((miss) => !miss.stored).map((miss) => miss.id));
     this.openDialog(
       didNotFitPanel({
         misses,

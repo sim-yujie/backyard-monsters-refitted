@@ -279,11 +279,13 @@ const checkbox = (
 
 /* ── What a load could not place (issue #17) ──────────────────────────── */
 
-/** Why one saved node stayed where it was, in the player's terms. */
+/** Why one building did not end up where the layout wanted it, in the player's terms. */
 export const describeMiss = (reason: MissReason): string =>
   reason === MissReason.BOUNDS
     ? "outside your yard at its current size"
-    : "blocked by a building the layout does not move";
+    : reason === MissReason.NEW
+      ? "not in this layout"
+      : "its spot is taken";
 
 /** What a load left behind, in the counts the banner spells out. */
 export interface LoadProblems {
@@ -293,49 +295,55 @@ export interface LoadProblems {
   readonly layoutExpansion: number;
   /** The expansion this account has now. */
   readonly yardExpansion: number;
-  /** Saved nodes that stayed where they were. */
+  /** Buildings the layout does not name (built since) that it put in Stored. */
+  readonly cleared: number;
+  /** Saved nodes that did not fit and stayed where they stood. */
   readonly didNotFit: number;
+  /** Saved nodes that did not fit and went into Stored. */
+  readonly didNotFitStored: number;
   /** Saved nodes this yard has no building for. */
   readonly missing: number;
 }
 
 /**
  * The banner sentence for a load that could not do everything the layout
- * asked (issue #17, design §8, Q8).
+ * asked (issue #17, design §8, Q8; "Clear first", owner 6 Dec 2026).
  *
- * Both expansions, not just the layout's: "designed for expansion 4, you are
- * at 2" names a cause the player can act on, where "designed for expansion 4"
- * alone is a number with nothing to compare it to. The clause is left out when
- * the plot is not the reason, because a layout for the same expansion can
- * still be blocked by a building it does not move.
+ * Both expansions, not just the layout's: "made for expansion 4, you are at 2"
+ * names a cause the player can act on. The clause is left out when the plot is
+ * not the reason.
  *
  * Returns null when there is nothing to report, which is what the caller uses
  * to decide whether to raise a banner at all.
  */
 export const describeLoadProblems = (problems: LoadProblems): string | null => {
   const parts: string[] = [];
-  const { didNotFit, missing } = problems;
+  const { cleared, didNotFit, didNotFitStored, missing } = problems;
 
+  if (cleared > 0) {
+    parts.push(`${count(cleared, "building")} built since this layout ${cleared === 1 ? "is" : "are"} in Stored.`);
+  }
+  if (didNotFitStored > 0) {
+    parts.push(`${count(didNotFitStored, "saved building")} did not fit and ${didNotFitStored === 1 ? "is" : "are"} in Stored.`);
+  }
   if (didNotFit > 0) {
-    parts.push(
-      `${didNotFit} ${plural(didNotFit, "building")} did not fit and ${didNotFit === 1 ? "was" : "were"} left where ${didNotFit === 1 ? "it" : "they"} stood`,
-    );
+    parts.push(`${count(didNotFit, "saved building")} did not fit and stayed where ${didNotFit === 1 ? "it" : "they"} stood.`);
   }
   if (missing > 0) {
-    parts.push(`${missing} saved ${plural(missing, "building")} no longer in this yard`);
+    parts.push(`${count(missing, "saved building")} ${missing === 1 ? "is" : "are"} no longer in this yard.`);
   }
   if (parts.length === 0) return null;
 
-  const where =
-    problems.layoutExpansion > problems.yardExpansion
-      ? `“${problems.name}” was designed for expansion ${problems.layoutExpansion} and you are at ${problems.yardExpansion}`
-      : `“${problems.name}” was designed for expansion ${problems.layoutExpansion}`;
-
-  const tail = " Nothing was placed for you — move or remove them yourself.";
-  return `${where}: ${parts.join("; ")}.${tail}`;
+  const head =
+    problems.layoutExpansion > problems.yardExpansion && didNotFit + didNotFitStored > 0
+      ? `“${problems.name}” was made for expansion ${problems.layoutExpansion} and you are at ${problems.yardExpansion}.`
+      : `“${problems.name}”:`;
+  const tail = cleared + didNotFitStored > 0 ? " Place them before Apply." : "";
+  return `${head} ${parts.join(" ")}${tail}`;
 };
 
 const plural = (count: number, word: string): string => (count === 1 ? word : `${word}s`);
+const count = (n: number, word: string): string => `${n} ${plural(n, word)}`;
 
 export interface DidNotFitPanelOptions {
   misses: readonly LoadMiss[];
@@ -349,18 +357,14 @@ export interface DidNotFitPanelOptions {
 }
 
 /**
- * What a loaded layout could not place, one building at a time (issue #17).
+ * The saved buildings a loaded layout could not put on their spots, one at a
+ * time (issue #17).
  *
  * The banner can only carry a count, and a count is not something a player can
  * act on: "seven did not fit" leaves them hunting. Each row here names the
- * building, says which of the two things went wrong — the plot is smaller than
- * the layout expected, or something the layout does not move is standing there
- * — and offers to select and frame it, which is the same "show me" the
- * checklist uses.
- *
- * Nothing is placed for the player, per §8, Q4: a building left where it stands
- * can be sitting on the very cells the layout wants, so guessing would hide a
- * collision rather than resolve one.
+ * building, says why — the plot is smaller than the layout expected, or its
+ * spot is taken by something that cannot move — and where it is now: still
+ * where it stood, with a "show me" that selects and frames it, or in Stored.
  */
 export const didNotFitPanel = (options: DidNotFitPanelOptions): Panel => {
   const panel = new Panel({
@@ -369,12 +373,13 @@ export const didNotFitPanel = (options: DidNotFitPanelOptions): Panel => {
     onClose: options.onClose,
   });
 
+  const total = options.misses.length;
   const heading = document.createElement("p");
   heading.className = "planner-misfits__heading";
   heading.textContent =
     options.layoutExpansion > options.yardExpansion
-      ? `This layout was designed for expansion ${options.layoutExpansion} and you are at ${options.yardExpansion}, so ${options.misses.length} ${options.misses.length === 1 ? "building" : "buildings"} stayed where ${options.misses.length === 1 ? "it" : "they"} stood.`
-      : `${options.misses.length} ${options.misses.length === 1 ? "building" : "buildings"} stayed where ${options.misses.length === 1 ? "it" : "they"} stood.`;
+      ? `This layout was made for expansion ${options.layoutExpansion} and you are at ${options.yardExpansion}, so ${count(total, "saved building")} did not fit.`
+      : `${count(total, "saved building")} did not fit.`;
 
   const list = document.createElement("ul");
   list.className = "planner-misfits__rows";
@@ -384,23 +389,27 @@ export const didNotFitPanel = (options: DidNotFitPanelOptions): Panel => {
     item.className = "planner-misfits__row";
 
     const text = document.createElement("span");
-    text.textContent = `${typeName(miss.type)} — ${describeMiss(miss.reason)}`;
+    text.textContent = `${typeName(miss.type)} — ${describeMiss(miss.reason)}${miss.stored ? ", in Stored" : ""}`;
+    item.append(text);
 
-    const show = document.createElement("button");
-    show.type = "button";
-    show.className = "btn btn--ghost planner-misfits__show";
-    show.textContent = "Show me";
-    show.title = "Select this building and put the camera on it";
-    show.addEventListener("click", () => options.onShow(miss.id));
-
-    item.append(text, show);
+    // A stored building stands nowhere, so there is nothing to frame.
+    if (!miss.stored) {
+      const show = document.createElement("button");
+      show.type = "button";
+      show.className = "btn btn--ghost planner-misfits__show";
+      show.textContent = "Show me";
+      show.title = "Select this building and put the camera on it";
+      show.addEventListener("click", () => options.onShow(miss.id));
+      item.append(show);
+    }
     list.append(item);
   }
 
   const note = document.createElement("p");
   note.className = "u-muted";
-  note.textContent =
-    "Nothing was placed for you: a building left where it is can be standing on the cells the layout wants. Move or store them yourself, then load again.";
+  note.textContent = options.misses.some((miss) => miss.stored)
+    ? "Place the ones in Stored before Apply. The rest stayed where they stood."
+    : "They stayed where they stood. Move them yourself if you want.";
 
   panel.setContent(heading, list, note);
   return panel;

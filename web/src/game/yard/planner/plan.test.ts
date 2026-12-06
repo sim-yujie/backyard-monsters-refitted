@@ -276,23 +276,29 @@ describe("loading a layout that does not fit", () => {
 
     expect(result.entries).toEqual([]);
     expect(result.didNotFit).toEqual([
-      { id: node.id, type: node.type, reason: MissReason.BOUNDS },
+      { id: node.id, type: node.type, reason: MissReason.BOUNDS, stored: false },
     ]);
     expect(plan.get(node.id)!.x).toBe(node.x);
   });
 
-  it("reports a saved node landing on a building the layout does not move", () => {
+  it("puts a building the layout does not name in the drawer when it stands on a saved spot", () => {
     const plan = freshPlan();
     const [mover, blocker] = plan.buildings();
     const result = planLoad(
       plan,
       asLayout([{ id: mover!.id, t: mover!.type, x: blocker!.x, y: blocker!.y }], 6),
     );
-    expect(result.didNotFit[0]).toEqual({
-      id: mover!.id,
-      type: mover!.type,
-      reason: MissReason.BLOCKED,
+    expect(result.didNotFit).toEqual([]);
+    expect(result.entries).toEqual([
+      { id: mover!.id, fromX: mover!.x, fromY: mover!.y, toX: blocker!.x, toY: blocker!.y },
+    ]);
+    expect(result.cleared).toContainEqual({
+      id: blocker!.id,
+      type: blocker!.type,
+      reason: MissReason.NEW,
+      stored: true,
     });
+    expect(result.lifts).toContainEqual({ id: blocker!.id, x: blocker!.x, y: blocker!.y, store: true });
   });
 
   it("names saved ids this yard no longer has, with where they stood", () => {
@@ -328,8 +334,8 @@ describe("loading a layout that does not fit", () => {
     const node = plan.buildings().find((one) => one.type === 20)!;
     const result = planLoad(plan, asLayout([{ id: node.id, t: node.type, x: 3, y: -498 }], 6));
     if (result.entries.length > 0) {
-      expect(result.entries[0]!.toX % 5).toBe(0);
-      expect(result.entries[0]!.toY % 5).toBe(0);
+      expect(Math.abs(result.entries[0]!.toX % 5)).toBe(0);
+      expect(Math.abs(result.entries[0]!.toY % 5)).toBe(0);
     }
   });
 });
@@ -589,19 +595,20 @@ describe("a stored building and the rest of the plan", () => {
   });
 
   it("does not block the cells a loaded layout wants", () => {
-    const blocked = freshPlan();
-    const [mover, blocker] = cannonIds(blocked);
-    const to = positionOf(blocked, blocker!);
+    const [mover, blocker] = cannonIds(freshPlan());
 
-    // With the blocker standing there the saved position is refused...
-    const refused = planLoad(blocked, layoutOf([{ id: mover!, t: 20, x: to.x, y: to.y }]));
-    expect(refused.didNotFit[0]?.reason).toBe(MissReason.BLOCKED);
+    // Standing there, a building the layout does not name is put in the drawer...
+    const standing = freshPlan();
+    const to = positionOf(standing, blocker!);
+    const cleared = planLoad(standing, layoutOf([{ id: mover!, t: 20, x: to.x, y: to.y }]));
+    expect(cleared.cleared.map((miss) => miss.id)).toContain(blocker);
 
-    // ...and with it stored there is nothing in the way.
+    // ...and one already stored is simply not in the way.
     const clear = freshPlan();
     clear.store([blocker!]);
     const loaded = planLoad(clear, layoutOf([{ id: mover!, t: 20, x: to.x, y: to.y }]));
     expect(loaded.didNotFit).toEqual([]);
+    expect(loaded.cleared.map((miss) => miss.id)).not.toContain(blocker);
     expect(loaded.entries[0]).toMatchObject({ id: mover, toX: to.x, toY: to.y });
   });
 
