@@ -48,6 +48,32 @@ delete process.env.WEEKEND_FORCE;
 delete process.env.EVENTS_FORCE_ON;
 
 /*
+ * Map Room 2's switches are off for every test, as on CI, whatever a
+ * developer keeps in server/.env. The owner's `MR2_HEX_SHAPE=pointy` turned
+ * the world pointy-top for the whole suite and failed nine tests
+ * (`mr2NeighbourCoords` on even and odd columns, `isAdjacentToMainYard`, main
+ * yard range, three wild monster camp counts, and `takeoverQuote`, where the
+ * adjacency halving flipped and an outpost's resources came back 10,000,000
+ * instead of 5,000,000); his `MR2_TILT=on` failed the friends privacy
+ * settings test, which expects `mapTiltAllowed: false` (6 Dec 2026). The
+ * other four move numbers the same way the moment a test looks at them:
+ * `MR2_LAND_FEATURES` gives every land cell a feature that changes building
+ * health, tower damage, tower range and outpost income, `MR2_NEIGHBOUR_BONUS`
+ * makes a cell defend better for each friendly cell around it,
+ * `MR2_PAINTED_MAP` (with its `MR2_STAFF_USER_IDS` list) sets
+ * `flags.mr2painted` on each base load, and `MR2_RIVERS` sends river edges
+ * with the map. Each is read where it is used, so a test that needs one sets
+ * it itself and puts back what it found (owner 6 Dec 2026).
+ */
+delete process.env.MR2_HEX_SHAPE;
+delete process.env.MR2_TILT;
+delete process.env.MR2_LAND_FEATURES;
+delete process.env.MR2_NEIGHBOUR_BONUS;
+delete process.env.MR2_PAINTED_MAP;
+delete process.env.MR2_STAFF_USER_IDS;
+delete process.env.MR2_RIVERS;
+
+/*
  * No test starts the real server. Importing `server.ts` connects to the
  * database and Redis, runs migrations and listens on port 3001, and many
  * modules reach it (`isBot`, `online`, `chatChannels`, ...). Most test files
