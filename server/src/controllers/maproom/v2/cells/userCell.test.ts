@@ -1,4 +1,4 @@
-import { describe, expect, mock, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, mock, setSystemTime, test } from "bun:test";
 import type { Context } from "koa";
 
 /**
@@ -357,6 +357,12 @@ describe("userCell attack running (live map, beta 9)", () => {
 });
 
 describe("userCell next hatch (live map, beta 9)", () => {
+  // `userCell` reads the clock itself, and the test works out the same hatch
+  // time from its own read, so a second boundary between the two made them
+  // differ by one. Frozen at the real current second for these tests.
+  beforeEach(() => setSystemTime(new Date(Math.floor(Date.now() / 1000) * 1000)));
+  afterEach(() => setSystemTime());
+
   test("an own cell whose hatchery counts down says when the next monster hatches; nobody else's does", async () => {
     const own = { ...ctx, authUser: { userid: OWNER, save: { points: "0", basevalue: "0" } }, state: { ...ctx.state, ownMonsters: new Map([[5, { h: [["C1", 50, []]], hstage: [1] }]]) } } as unknown as Context;
     const cell = { ...outpostWith(0, 0), save: { ...(outpostWith(0, 0) as { save: object }).save, basesaveid: 5 } } as unknown as Parameters<typeof userCell>[1];
