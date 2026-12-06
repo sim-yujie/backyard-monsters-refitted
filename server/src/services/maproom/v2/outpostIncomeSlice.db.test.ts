@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import { activeLandFeature } from "./landFeature.js";
 import { LockMode, FlushMode } from "@mikro-orm/core";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
@@ -76,6 +76,17 @@ describe.skipIf(!dbName)("the outpost income slice on a real database", () => {
     if (dbName === "bym") throw new Error("OUTPOST_INCOME_TEST_DB must be a throwaway database, not bym");
     orm = await MikroORM.init({ ...ormConfig, dbName, debug: false, pool: { min: 0, max: 2 } });
   });
+  /**
+   * The clock is frozen for every test here. Several tests do the same work
+   * twice (a plain path and the managed reader) and compare the whole stored
+   * row, and `Save.syncEmpirePoints` stamps `empirepointsat` from
+   * `Date.now()`: when the two runs landed either side of a second boundary
+   * the rows differed by one second and CI failed (run 47619880964, 6 Dec
+   * 2026). Frozen at the real current second, so the database's own `now()`
+   * and the server's clock still tell the same time.
+   */
+  beforeEach(() => setSystemTime(new Date(Math.floor(Date.now() / 1000) * 1000)));
+  afterEach(() => setSystemTime());
   beforeEach(clear);
   afterAll(async () => {
     if (!orm) return;

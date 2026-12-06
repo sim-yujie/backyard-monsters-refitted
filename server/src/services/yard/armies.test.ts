@@ -232,10 +232,13 @@ describe("catchUpArmiesForAttack", () => {
 describe("monstersForMap", () => {
   test("the map read equals what the next write stores, and writes nothing", async () => {
     const before = structuredClone(attackerMain);
-    const read = await monstersForMap(1, async () => attackerMain as never, now());
+    // One clock read for both, as the test below does: with two, a second
+    // boundary between them hatches one more monster on the write side.
+    const at = now();
+    const read = await monstersForMap(1, async () => attackerMain as never, at);
 
     expect(attackerMain).toEqual(before);
-    catchUpYard(attackerMain as never, now());
+    catchUpYard(attackerMain as never, at);
     expect(read).toEqual(attackerMain.monsters);
   });
 
