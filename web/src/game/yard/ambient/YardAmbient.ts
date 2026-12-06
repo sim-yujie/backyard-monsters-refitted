@@ -19,8 +19,9 @@ import {
   type AmbientDetail,
   type Life,
 } from "./ambientRules";
-import { daylightAt, type Daylight } from "./dayClock";
+import { daylightAt, mixDaylight, type Daylight } from "./dayClock";
 import { yardMinutes } from "./yardChoice";
+import { yardViewActive } from "./yardView";
 import { lightKind, type LightSpot, type TakeArt, type YardLookTake } from "./lookTake";
 import { easeMix, snowyGround, WEATHER_MIX, weatherFor, type Weather, type WeatherChoice, type WeatherMix } from "./weather";
 
@@ -64,6 +65,8 @@ const CLOUD_AREA = 2_000 * 1_000;
 const MAX_CLOUDS = 16;
 /** Seconds between weather checks (the clock and the pick move slowly). */
 const WEATHER_CHECK = 1;
+/** Seconds the light takes to go from the day to the picked time when Daydream opens (owner, 6 Dec 2026). */
+export const DAYDREAM_LIGHT_BLEND = 3;
 /** Puddles fill in about this many seconds of rain, and dry in the second. */
 const PUDDLE_FILL = 60;
 const PUDDLE_DRY = 300;
@@ -359,6 +362,10 @@ export class YardAmbient {
   private weather: Weather = "clear";
   private mix: WeatherMix = WEATHER_MIX.clear;
   private light: Daylight = { night: 0, warmth: 0 };
+  /** Whether Daydream was open last frame: normal play shows the day, Daydream the Time pick (`yardChoice.ts`). */
+  private daydream = false;
+  /** The light as it was when Daydream opened or closed, and the seconds left to ease from it. */
+  private lightBlend: { from: Daylight; left: number } | null = null;
   private life: Life = { tufts: 0, butterflies: 0, fireflies: 0, birds: 0, leaves: 0, puddles: false, ripple: 0 };
   private wet = 0;
   /** How far a Snowstorm has whitened the ground, 0-1 ({@link snowCover}). */
@@ -593,7 +600,22 @@ export class YardAmbient {
     this.sinceWeather += step;
     const now = this.situation.now?.() ?? Date.now();
     // The light every frame (a sum or two), so a Fast clock moves smoothly rather than in steps.
-    this.light = daylightAt(yardMinutes(now));
+    // Normal play shows the day; Daydream the Time pick (`yardMinutes`), eased in when it opens.
+    const daydream = yardViewActive();
+    if (daydream !== this.daydream) {
+      this.daydream = daydream;
+      this.lightBlend = this.first ? null : { from: this.light, left: DAYDREAM_LIGHT_BLEND };
+    }
+    const light = daylightAt(yardMinutes(now));
+    const blend = this.lightBlend;
+    if (blend && !this.first) {
+      blend.left -= step;
+      this.light = mixDaylight(blend.from, light, 1 - Math.max(0, blend.left) / DAYDREAM_LIGHT_BLEND);
+      if (blend.left <= 0) this.lightBlend = null;
+    } else {
+      this.lightBlend = null;
+      this.light = light;
+    }
     if (this.sinceWeather >= WEATHER_CHECK) {
       this.sinceWeather = 0;
       this.weather = weatherFor({

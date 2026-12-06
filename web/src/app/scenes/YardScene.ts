@@ -84,7 +84,7 @@ import { paintedMapOn } from "@/game/maproom/painted/paintedSwitch";
 import { classicLook } from "@/game/classicLook";
 import { ambientAllowed } from "@/game/yard/ambient/ambientRules";
 import { livingYardOn } from "@/game/yard/ambient/ship";
-import { offerYardView, yardViewChanged } from "@/game/yard/ambient/yardView";
+import { leaveYardView, offerYardView, yardViewChanged } from "@/game/yard/ambient/yardView";
 import { keepScreenAwake } from "@/game/yard/ambient/wakeLock";
 import { DRIFT_RESUME_SECONDS, driftArea, driftStep } from "@/game/yard/ambient/cameraDrift";
 import { YardViewBar } from "@/ui/YardViewBar";
@@ -1000,6 +1000,8 @@ export class YardScene implements Scene {
     const view = this.yardView;
     this.yardView = null;
     if (!view) return;
+    // The yard goes back to the day (owner, 6 Dec 2026), should it outlive this screen.
+    leaveYardView();
     view.stopListening();
     view.wake();
     view.bar.destroy();

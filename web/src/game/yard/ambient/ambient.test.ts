@@ -79,7 +79,7 @@ describe("day clock", () => {
     const now = Date.now();
     expect(yardMinutes(now, { minutes: 21 * 60 + 30, speed: 0 })).toBeCloseTo(21 * 60 + 30);
     expect(yardMinutes(now + 60_000, { minutes: 0, speed: 60, from: now })).toBeCloseTo(60);
-    expect(yardMinutes(now, null, { choice: "real" })).toBeCloseTo(localMinutes(new Date(now)));
+    expect(yardMinutes(now, null, { choice: "real" }, true)).toBeCloseTo(localMinutes(new Date(now)));
   });
 });
 

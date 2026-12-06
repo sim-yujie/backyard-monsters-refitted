@@ -1,5 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Pixi from "pixi.js";
+
+// Whether Daydream is open (owner, 6 Dec 2026: the Time pick shows only there; normal play is day).
+const daydream = vi.hoisted(() => ({ on: false }));
+vi.mock("./yardView", async (original) => ({ ...(await original<object>()), yardViewActive: () => daydream.on }));
+beforeEach(() => {
+  daydream.on = false;
+});
 
 // The painted takes' files are not fetched in a test: each loads as a plain white picture.
 vi.mock("pixi.js", async (original) => {
@@ -9,7 +16,7 @@ vi.mock("pixi.js", async (original) => {
 import type { Quality } from "@/game/quality";
 import { yardBounds } from "../YardGrid";
 import type { Yard, YardBuilding } from "../yardModel";
-import { openSpots, YardAmbient, type AmbientSituation } from "./YardAmbient";
+import { DAYDREAM_LIGHT_BLEND, openSpots, YardAmbient, type AmbientSituation } from "./YardAmbient";
 import { PLACEHOLDER_TAKE } from "./takes/placeholder";
 import { TAKE_A } from "./takes/a";
 import { TAKE_B } from "./takes/b";
@@ -109,6 +116,7 @@ describe("YardAmbient", () => {
   });
 
   it("lights no building at night, on any take; the fireflies stay", async () => {
+    daydream.on = true;
     for (const take of [PLACEHOLDER_TAKE, TAKE_A, TAKE_B, TAKE_D]) {
       const night = ambientAt("high", { clock: "23:00", take });
       await run(night.ambient);
@@ -155,6 +163,7 @@ describe("YardAmbient", () => {
   });
 
   it("tints by the clock and sends the weather sounds", async () => {
+    daydream.on = true;
     const night = ambientAt("high", { clock: "23:00", weather: "rain" });
     await run(night.ambient);
     expect(night.ambient.grade.children[0]!.visible).toBe(true);
@@ -176,6 +185,52 @@ describe("YardAmbient", () => {
     const birds = noon.sounds.at(-1)!;
     expect(birds.calls.birds).toBeGreaterThan(0.6);
     expect(birds.beds.breeze).toBeGreaterThan(0.5);
+  });
+
+  it("shows the day in normal play whatever the clock, with day critters and sounds (owner, 6 Dec 2026)", async () => {
+    for (const clock of ["23:00", "03:00", "06:30", "18:40", "12:00"]) {
+      const play = ambientAt("high", { clock, weather: "clear" });
+      await run(play.ambient);
+      expect(play.ambient.daylight).toEqual({ night: 0, warmth: 0 });
+      expect(play.ambient.grade.children[0]!.visible).toBe(false);
+      // No fireflies shown (the glow holds only them and Sunny's rays, none in clear weather).
+      expect(play.ambient.glow.children.filter((one) => one.visible)).toHaveLength(0);
+      const sound = play.sounds.at(-1)!;
+      expect(sound.beds["night-summer"]).toBe(0);
+      expect(sound.calls.birds).toBeGreaterThan(0.6);
+    }
+    // The weather is left as it is: rain still greys the day.
+    const rain = ambientAt("high", { clock: "23:00", weather: "rain" });
+    await run(rain.ambient);
+    expect(rain.ambient.weatherNow).toBe("rain");
+    expect(rain.ambient.grade.children[0]!.visible).toBe(true);
+    expect(rain.ambient.daylight.night).toBe(0);
+  });
+
+  it("eases into the picked night when Daydream opens, and back to day when it closes", async () => {
+    const { ambient } = ambientAt("high", { clock: "23:00", weather: "clear" });
+    await run(ambient);
+    expect(ambient.daylight.night).toBe(0);
+    daydream.on = true;
+    ambient.update(VIEW, 1280, 720, 0.1);
+    const early = ambient.daylight.night;
+    expect(early).toBeGreaterThan(0);
+    expect(early).toBeLessThan(0.1);
+    // Halfway through, halfway to night; then full night.
+    for (let t = 0.1; t < DAYDREAM_LIGHT_BLEND / 2 - 1e-6; t += 0.1) ambient.update(VIEW, 1280, 720, 0.1);
+    expect(ambient.daylight.night).toBeCloseTo(0.5, 1);
+    for (let t = 0; t < DAYDREAM_LIGHT_BLEND; t += 0.1) ambient.update(VIEW, 1280, 720, 0.1);
+    expect(ambient.daylight.night).toBe(1);
+    daydream.on = false;
+    for (let t = 0; t < DAYDREAM_LIGHT_BLEND + 0.2; t += 0.1) ambient.update(VIEW, 1280, 720, 0.1);
+    expect(ambient.daylight).toEqual({ night: 0, warmth: 0 });
+  });
+
+  it("opens straight at the picked time when the yard first shows inside Daydream (no ease from day)", async () => {
+    daydream.on = true;
+    const { ambient } = ambientAt("high", { clock: "23:00", weather: "clear" });
+    await run(ambient);
+    expect(ambient.daylight.night).toBe(1);
   });
 
   it("silences the sounds when switched off", async () => {
