@@ -133,6 +133,11 @@ export interface ReplayInput {
    * Absent or false, he has the powers his power level gives.
    */
   readonly powerlessKorath?: boolean;
+  /**
+   * False lets an attacker on foot walk through walls at a defender, as the
+   * rules before patch 10.2 did (`BattleOptions.wallStopsChase`).
+   */
+  readonly wallStopsChase?: boolean;
 }
 
 /**
@@ -288,6 +293,7 @@ export const replayAttack = (input: ReplayInput): ReplayOutcome => {
     ...(input.spurtzReload !== undefined ? { spurtzReload: input.spurtzReload } : {}),
     ...(input.wholeZombieHealth === false ? { wholeZombieHealth: false } : {}),
     ...(input.powerlessKorath === true ? { powerlessKorath: true } : {}),
+    ...(input.wallStopsChase === false ? { wallStopsChase: false } : {}),
   };
 
   const battle = createBattle(yard, options);

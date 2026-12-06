@@ -242,8 +242,20 @@
  * not know its room and fills 2,250, so it must still reload before it starts
  * an attack: the server refuses its start (`rulesStamp.ts`,
  * `RELOAD_PAGE_RULES_VERSIONS`) though its battles play.
+ *
+ * Patch 10.2's wall rule (owner, desk gorgo-wall, 6 Dec 2026, fix B,
+ * `BattleOptions.wallStopsChase`): an attacker on foot no longer walks into a
+ * standing wall at a defender out of its reach; it keeps to its building
+ * route. Every battle where an attacker turned on a defender past a wall
+ * moves, so neither beta 10's 340b93ee964833b5 nor patch 10.1's
+ * b084806ece6e0414 plays the same any more. The list is empty again:
+ * defence replays stamped with either stop playing, and a page on either
+ * reloads before it starts an attack. Both join the server's whole-health,
+ * whole-zombie-health and Krallen lists (`battle.ts`), and the server replays
+ * an attack whose session was minted under either with the wall rule off, so
+ * it lands as it was fought.
  */
-export const COMPATIBLE_RULES_VERSIONS: readonly string[] = ["340b93ee964833b5"];
+export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [];
 
 /**
  * Whether a battle stamped with the rules version `stamp` plays to its stored
