@@ -22,9 +22,12 @@ import {
   setLookChoice,
   setTimeChoice,
   TIME_KEY,
+  PLAY_MINUTES,
+  TIME_CHOICES,
   timePick,
   yardMinutes,
 } from "./yardChoice";
+import { enterYardView, leaveYardView, offerYardView, resetYardViewForTests, setYardViewDisconnect } from "./yardView";
 
 const memoryStore = (): Storage => {
   const data = new Map<string, string>();
@@ -118,14 +121,42 @@ describe("Fast clock: why the dev picker's old Fast looked dead (owner, 5 Dec 20
     }
   });
 
-  it("the yard's clock follows the pick: real, held, or Fast", () => {
+  it("inside Daydream the yard's clock follows the pick: real, held, or Fast", () => {
     const now = new Date(2026, 11, 5, 9, 15).getTime();
-    expect(yardMinutes(now, null, { choice: "real" })).toBeCloseTo(localMinutes(new Date(now)));
-    expect(yardMinutes(now, null, { choice: "night" })).toBe(HELD_TIMES.night);
-    expect(yardMinutes(now, null, { choice: "dusk" })).toBe(HELD_TIMES.dusk);
+    expect(yardMinutes(now, null, { choice: "real" }, true)).toBeCloseTo(localMinutes(new Date(now)));
+    expect(yardMinutes(now, null, { choice: "night" }, true)).toBe(HELD_TIMES.night);
+    expect(yardMinutes(now, null, { choice: "dusk" }, true)).toBe(HELD_TIMES.dusk);
+    expect(yardMinutes(now, null, { choice: "fast", since: now }, true)).toBe(pickedMinutes({ choice: "fast", since: now }, now));
     expect(pickedMinutes({ choice: "fast", since: now }, now + 60_000)).toBeGreaterThan(9 * 60 + 15);
     // A `?yardtime=` address wins in a development build.
-    expect(yardMinutes(now, { minutes: 60, speed: 0 }, { choice: "night" })).toBe(60);
+    expect(yardMinutes(now, { minutes: 60, speed: 0 }, { choice: "night" }, true)).toBe(60);
+  });
+
+  it("normal play always shows the day, whatever the pick (owner, 6 Dec 2026)", () => {
+    const night = new Date(2026, 11, 5, 23, 30).getTime();
+    expect(PLAY_MINUTES).toBe(HELD_TIMES.day);
+    for (const choice of TIME_CHOICES) {
+      const pick = choice === "fast" ? { choice, since: night - 7 * 60_000 } : { choice };
+      expect(yardMinutes(night, null, pick, false)).toBe(PLAY_MINUTES);
+      expect(daylightAt(yardMinutes(night, null, pick, false))).toEqual({ night: 0, warmth: 0 });
+    }
+    // Daydream closed is the default: the module's own flag, false until Daydream opens.
+    expect(yardMinutes(night, null, { choice: "night" })).toBe(PLAY_MINUTES);
+    // The dev `?yardtime=` clock still wins, for filming either mode.
+    expect(yardMinutes(night, { minutes: 22 * 60, speed: 0 }, { choice: "day" }, false)).toBe(22 * 60);
+  });
+
+  it("follows Daydream opening and closing", () => {
+    const now = new Date(2026, 11, 5, 10, 30).getTime();
+    const pick = { choice: "night" } as const;
+    offerYardView({ enter: () => {} });
+    setYardViewDisconnect(() => {});
+    expect(yardMinutes(now, null, pick)).toBe(PLAY_MINUTES);
+    expect(enterYardView()).toBe(true);
+    expect(yardMinutes(now, null, pick)).toBe(HELD_TIMES.night);
+    leaveYardView();
+    expect(yardMinutes(now, null, pick)).toBe(PLAY_MINUTES);
+    resetYardViewForTests();
   });
 });
 

@@ -823,6 +823,9 @@ describe("AccountSettings tabs", () => {
     expect(values("#settings-weather")).toEqual(["auto", "clear", "sunny", "cloudy", "windy", "drizzle", "rain", "snow", "snowstorm"]);
     expect(select("#settings-yard-time").value).toBe("real");
     expect(select("#settings-weather").value).toBe("auto");
+    // The Time row says it is for Daydream (owner, 6 Dec 2026: normal play is always day).
+    expect(select("#settings-yard-time").closest("label")!.querySelector("span")!.textContent).toBe("Daydream time");
+    expect(document.querySelector("#settings-yard-time-hint")!.textContent).toBe("Only in Daydream. Play is always day.");
     const pick = (id: string, value: string) => {
       select(id).value = value;
       select(id).dispatchEvent(new Event("change"));

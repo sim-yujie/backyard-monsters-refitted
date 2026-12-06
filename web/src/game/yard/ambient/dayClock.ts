@@ -43,3 +43,9 @@ export const daylightAt = (minutes: number): Daylight => {
 
 /** Minutes after midnight of `date` on the device's clock, with seconds. */
 export const localMinutes = (date: Date): number => date.getHours() * 60 + date.getMinutes() + date.getSeconds() / 60;
+
+/** The light `t` (0-1) of the way from `from` to `to`, eased in and out (Daydream's switch between day and the picked time). */
+export const mixDaylight = (from: Daylight, to: Daylight, t: number): Daylight => {
+  const k = smooth(0, 1, t);
+  return { night: from.night + (to.night - from.night) * k, warmth: from.warmth + (to.warmth - from.warmth) * k };
+};

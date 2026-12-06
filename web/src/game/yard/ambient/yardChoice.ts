@@ -8,11 +8,13 @@
  * - **Time**: Real (the device's clock, the default), Dawn, Day, Dusk or Night
  *   (held), or Fast: a whole day and night in 24 minutes, running on from the
  *   moment it was picked ({@link fastMinutes}); the moment is kept with the
- *   pick, so a reload carries on where it was.
+ *   pick, so a reload carries on where it was. Daydream only (owner, 6 Dec
+ *   2026): normal play always shows the day, for visibility ({@link yardMinutes}).
  */
 
 import { BLEND_AFTER, BLEND_BEFORE, SUNRISE, SUNSET, localMinutes } from "./dayClock";
 import { devClock, devClockMinutes, type DevClock } from "./devOverrides";
+import { yardViewActive } from "./yardView";
 
 const storage = (): Storage | null => {
   try {
@@ -203,12 +205,23 @@ export const pickedMinutes = (pick: TimePick, now: number): number => {
   }
 };
 
+/** The clock normal play shows (owner, 6 Dec 2026): the held Day, whatever the Time pick says. */
+export const PLAY_MINUTES = HELD_TIMES.day;
+
 /**
- * The minutes after midnight the yard shows now: a development build's
- * `?yardtime=` clock, else the player's Time pick.
+ * The minutes after midnight the yard shows now (owner, 6 Dec 2026: day in
+ * normal play, the Time pick only in Daydream):
+ *
+ * 1. a development build's `?yardtime=` clock, in both (for filming);
+ * 2. inside Daydream (`yardView.ts`), the player's Time pick;
+ * 3. otherwise the plain day ({@link PLAY_MINUTES}).
  */
-export const yardMinutes = (now: number = Date.now(), dev: DevClock | null = devClock(), pick: TimePick = timePick()): number =>
-  dev ? devClockMinutes(dev, now) : pickedMinutes(pick, now);
+export const yardMinutes = (
+  now: number = Date.now(),
+  dev: DevClock | null = devClock(),
+  pick: TimePick = timePick(),
+  daydream: boolean = yardViewActive(),
+): number => (dev ? devClockMinutes(dev, now) : daydream ? pickedMinutes(pick, now) : PLAY_MINUTES);
 
 /** Forgets the page's look and time picks and their listeners (tests). */
 export const resetYardChoicesForTests = (): void => {

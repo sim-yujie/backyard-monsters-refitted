@@ -155,10 +155,10 @@ export const SETTINGS_TEXT = {
   },
   yardTitle: "Your yard",
   yardLookLabel: "Look",
-  yardTimeLabel: "Time",
+  yardTimeLabel: "Daydream time",
   yardTime: { real: "Real", dawn: "Dawn", day: "Day", dusk: "Dusk", night: "Night", fast: "Fast" } as Record<TimeChoice, string>,
-  yardTimeHint: "Real follows your clock.",
-  yardTimeFastHint: "A whole day and night in 24 minutes.",
+  yardTimeHint: "Only in Daydream. Play is always day.",
+  yardTimeFastHint: "Only in Daydream: a day and night in 24 minutes.",
   weatherLabel: "Weather",
   weather: {
     auto: "Auto",
@@ -749,7 +749,8 @@ const selectRow = (
 
 /**
  * The living yard (owner, 5 Dec 2026), Modern look only: the Look (Plain, A,
- * B, D), the Time (Real, Dawn, Day, Dusk, Night, Fast) and the Weather (Auto
+ * B, D), the Daydream time (Real, Dawn, Day, Dusk, Night, Fast; owner, 6 Dec
+ * 2026: normal play is always day) and the Weather (Auto
  * or one of eight), kept in this browser and shown at once
  * (`game/yard/ambient/yardChoice.ts`, `weather.ts`), and the "Weather sounds"
  * switch (`game/sound/ambientSound.ts`). Not in production until the living

@@ -8,7 +8,9 @@
  * hears nothing at all), but the main yard stays alive on screen: weather,
  * day and night, the living ground, the monsters wandering, the buildings'
  * animations. The HUD hides; a tap shows a small "Back to game" bar, which
- * reloads the game, as the Away screen's Reconnect does. The yard music
+ * reloads the game, as the Away screen's Reconnect does. Only here does the
+ * Settings Time pick show (owner, 6 Dec 2026); normal play is always day
+ * (`yardChoice.ts` `yardMinutes`). The yard music
  * stops; only the weather sounds play (if their switch is on). The camera
  * drifts slowly round the yard, the screen is kept awake (Screen Wake Lock,
  * where the browser has it) and the idle disconnect is held off.
@@ -92,6 +94,17 @@ export const enterYardView = (): boolean => {
   yard.enter();
   tell();
   return true;
+};
+
+/**
+ * Daydream closed without the reload (the yard screen went away under it):
+ * the yard goes back to the day (owner, 6 Dec 2026, `yardChoice.ts`). The
+ * Back bar's reload starts the page over, which closes it too.
+ */
+export const leaveYardView = (): void => {
+  if (!active) return;
+  active = false;
+  tell();
 };
 
 /** Forgets everything (tests). */
