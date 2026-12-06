@@ -6,6 +6,7 @@ import { BaseType } from "../../enums/Base.js";
 import { postgres } from "../../server.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { logger } from "../../utils/logger.js";
+import { MAX_CHECKPOINT_TICK } from "../base/attackCheckpoint.js";
 import { sessionWindowSeconds } from "../base/attackSession.js";
 import { isReplayWorkerLoadError, replayAbandonedInWorker } from "../base/combat/replayRunner.js";
 import {
@@ -31,11 +32,15 @@ import { NO_LOOT, playerLoot, playerReplayInput, spendsWholeArmy, writePlayerLan
  *
  * The attack lands from its last checkpoint (`/base/checkpoint`, kept in
  * `infernoPlayerSession.ts`) through the final save's own landing
- * (`infernoPlayerLanding.ts`), the battle replayed to the moment the attacker
- * was last seen, as the surface finaliser does (`finaliseAttack.ts`): the
- * monsters flung by then are spent, the damage and loot of that moment land,
- * the defender is protected by the usual rule and both revenge lists count
- * it. An attack with no battle the server can fight (no checkpoint, or none
+ * (`infernoPlayerLanding.ts`), as the surface finaliser does
+ * (`finaliseAttack.ts`): the monsters flung are spent, the damage and loot
+ * land, the defender is protected by the usual rule and both revenge lists
+ * count it. The battle is fought on to its natural end with only what the
+ * checkpoint's log flung, never a new drop (owner's fix A, patch 10.2,
+ * `AbandonedInput.fightOn`): it used to stop at the moment the attacker was
+ * last seen, which for a phone put to sleep mid-fight is the moment it slept,
+ * while the woken phone plays the same battle on and the defender then lost
+ * less than the attacker's screen showed. An attack with no battle the server can fight (no checkpoint, or none
  * usable) cannot be taken at its word that nothing was flung: a client may
  * simply withhold them. So past a short grace (`INFERNO_NO_BATTLE_GRACE`,
  * 10 s) it lands as having used its whole army: every monster committed at
@@ -97,7 +102,8 @@ const closeLocked = async (basesaveid: number, trigger: string): Promise<Inferno
   const user = await em.findOne(User, { userid: attack.session.attackerid }, { populate: ["save"] });
   const input =
     log && user?.save && attack.session.entryHoused
-      ? playerReplayInput(attack, yard, log.flinglog, log.tick, true)
+      ? // The checkpoint's tick is no cap: the battle is the log's, fought to its end.
+        playerReplayInput(attack, yard, log.flinglog, MAX_CHECKPOINT_TICK, true, true)
       : null;
 
   // A close that keeps failing is given up, not retried until the session's
@@ -121,6 +127,7 @@ const closeLocked = async (basesaveid: number, trigger: string): Promise<Inferno
         basesaveid,
         attackerid: attack.session.attackerid,
         tick: log!.tick,
+        endTick: battle.tick,
         trigger,
       });
       return "landed";

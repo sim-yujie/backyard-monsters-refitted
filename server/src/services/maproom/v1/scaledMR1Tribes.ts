@@ -1,6 +1,7 @@
 import type { Context } from "koa";
 import type { TypeOf } from "zod";
-import { attackNotBoundErr, baseGoneErr } from "../../../errors/errors.js";
+import { attackNotBoundErr, attackResultPendingErr, baseGoneErr } from "../../../errors/errors.js";
+import { ClientSafeError } from "../../../middleware/clientSafeError.js";
 import { Maproom } from "../../../database/models/maproom.model.js";
 import { Save } from "../../../database/models/save.model.js";
 import { User } from "../../../database/models/user.model.js";
@@ -14,10 +15,16 @@ import { combatConfig } from "../../../config/CombatConfig.js";
 import { bankAttackLoot, krallenBuffOf } from "../../base/combat/attackLoot.js";
 import { awardLootPoints } from "../../base/combat/lootPoints.js";
 import { bombSpendOf, catapultLevelOf, chargeBombSpend, type BombSpend } from "../../base/combat/bombSpend.js";
-import { checkpointSession, parseFlingLog } from "../../base/attackCheckpoint.js";
+import { MAX_CHECKPOINT_TICK, checkpointSession, parseFlingLog } from "../../base/attackCheckpoint.js";
 import type { AbandonedOutcome } from "../../base/combat/abandonedAttack.js";
 import { replayAbandonedInWorker } from "../../base/combat/replayRunner.js";
-import { endRowlessAttack, landRowlessOnce, type RowlessCheckpoint } from "../../base/rowlessCheckpoint.js";
+import {
+  endRowlessAttack,
+  landRowlessOnce,
+  readRowlessCheckpoint,
+  type RowlessCheckpoint,
+  type RowlessRef,
+} from "../../base/rowlessCheckpoint.js";
 import { recordBombSpend } from "../../base/combat/recordBombSpend.js";
 import { requireFlingsInRoom } from "../../base/combat/recordFlingRoom.js";
 import { checkAttackBinding, type AttackSession } from "../../base/attackSession.js";
@@ -50,8 +57,11 @@ import { plunderPercent, withPlunderBonus } from "../../events/weekendBoosts.js"
 import { recordAttackAchievements } from "../../achievements/events.js";
 import {
   acquireMR1TribeFinalLock,
+  readMR1TribeLanded,
   readMR1TribeSession,
+  recordMR1TribeLanded,
   releaseMR1TribeFinalLock,
+  type MR1TribeLanded,
 } from "./mr1TribeSession.js";
 
 type BaseSaveData = TypeOf<typeof BaseSaveSchema>;
@@ -64,8 +74,8 @@ type BaseSaveData = TypeOf<typeof BaseSaveSchema>;
  * from another account, after the 420-second window or for another attack is
  * refused before anything is written. Only the save carrying `over` touches
  * the attacker: it lands once, under a lock, and ends the session, so a copy
- * of it sent again as the page closes is refused. A save without `over`
- * writes nothing.
+ * of it sent again as the page closes lands nothing more. A save without
+ * `over` writes nothing.
  *
  * The battle is the server's (issue #23, C4): the save that ends the attack
  * replays its fling log, as a Map Room 2 save does (`baseSave.ts`), and the
@@ -74,25 +84,118 @@ type BaseSaveData = TypeOf<typeof BaseSaveSchema>;
  * (`creditableMR1Loot`), counted over the tribe's life until it respawns. The
  * army leaves the main yard's housing through the fling log, as on Map Room 2.
  *
+ * A final save that comes after its attack has landed — a phone that slept
+ * through the fight and woke to play it on, or a copy of a save that landed
+ * whose answer was lost — is told it is saved, with what the landing banked
+ * (`answerLateSave`), not refused (players' reports, Dec 2026).
+ *
  * @param {Context} ctx - The Koa context, for the caller's IP in the logs.
  * @param {User} user - The attacking user
  * @param {BaseSaveData} saveData - Parsed save payload from the client
- * @returns Synthetic Save reflecting updated tribe state, and what the
- *   attacker's pool took of the loot (null for a save without `over`)
+ * @returns Synthetic Save reflecting updated tribe state, what the
+ *   attacker's pool took of the loot (null for a save without `over`), and
+ *   whether the attack had already landed before this save
  */
-export const scaledMR1Tribes = async (ctx: Context, user: User, saveData: BaseSaveData) => {
+export const scaledMR1Tribes = async (ctx: Context, user: User, saveData: BaseSaveData): Promise<TribeSaveAnswer> => {
   const finalises = Boolean(saveData.over);
   const { userid } = user;
   const { baseid } = saveData;
 
-  if (finalises && !(await acquireMR1TribeFinalLock(userid, baseid))) throw attackNotBoundErr("finalising");
+  // Another copy of this save, or the finaliser, is landing it right now: the
+  // web client sends its save again in a few seconds (`replayTimeout`), and
+  // that copy is told it is saved.
+  if (finalises && !(await acquireMR1TribeFinalLock(userid, baseid))) throw attackResultPendingErr();
 
+  let refused: ClientSafeError;
   try {
     return await saveTribeAttack(ctx, user, saveData, finalises);
+  } catch (err) {
+    if (!finalises || !isLateRefusal(err)) throw err;
+    refused = err;
   } finally {
     if (finalises) await releaseMR1TribeFinalLock(userid, baseid);
   }
+  // Outside the lock: landing it now takes the lock itself.
+  return answerLateSave(user, saveData, refused);
 };
+
+/**
+ * The binding refusals a final save meets once its attack is over: its
+ * session gone (ended by the landing, or run out), its window closed, or the
+ * attack already marked landed (`landRowlessOnce`).
+ */
+const LATE_REASONS: ReadonlySet<string> = new Set(["no-session", "expired", "landed"]);
+
+const isLateRefusal = (err: unknown): err is ClientSafeError =>
+  err instanceof ClientSafeError && LATE_REASONS.has(String((err.data as { reason?: unknown }).reason));
+
+/** Whether the landing on record is the attack the save names (any, for a save naming none). */
+const landedIs = (landed: MR1TribeLanded | null, submitted: number | undefined): landed is MR1TribeLanded =>
+  landed !== null && (submitted === undefined || landed.attackid === submitted);
+
+/**
+ * Answers a final save its binding refused because the attack is over.
+ *
+ * - The attack has landed (by an earlier copy of this save, or from its
+ *   checkpoint by the finaliser): the save is answered as saved, with the
+ *   tribe as it now stands and what the landing banked. Nothing is written;
+ *   the save's own figures are never read.
+ * - It has not, but its window has closed with a checkpoint waiting for the
+ *   minute sweep: it lands now, from the checkpoint, exactly as the sweep
+ *   would land it (`finaliseRowlessAttack.ts`), and is answered the same way.
+ * - Anything else keeps its refusal.
+ *
+ * @throws {ClientSafeError} `refused`, or `attackResultPendingErr` when the
+ *   landing is busy elsewhere or its replay failed (the sweep still lands it).
+ */
+const answerLateSave = async (user: User, saveData: BaseSaveData, refused: ClientSafeError) => {
+  const { userid } = user;
+  const baseid = String(saveData.baseid);
+  const submitted = saveData.attackid ? Number(saveData.attackid) : undefined;
+
+  let landed = await readMR1TribeLanded(userid, baseid);
+  let landedNow = false;
+  if (!landedIs(landed, submitted)) {
+    const ref: RowlessRef = { kind: "mr1", userid, baseid };
+    const stored = await readRowlessCheckpoint(ref);
+    if (!stored || (submitted !== undefined && stored.checkpoint.attackid !== submitted)) throw refused;
+
+    // Imported here: the finaliser imports this module's landing.
+    const { finaliseRowlessAttack } = await import("../../base/finaliseRowlessAttack.js");
+    let outcome;
+    try {
+      outcome = await finaliseRowlessAttack(ref, "late-save");
+    } catch (err) {
+      logger.error(`Landing the Map Room 1 attack of ${user.username} on ${baseid} for its late save failed: ${err}`);
+      throw attackResultPendingErr();
+    }
+    if (outcome === "busy") throw attackResultPendingErr();
+    landed = await readMR1TribeLanded(userid, baseid);
+    landedNow = outcome === "finalised";
+    if (!landedIs(landed, submitted)) throw refused;
+  }
+
+  logger.info("Late Map Room 1 tribe save of {username} (userid {userid}) on tribe {baseid} answered as saved", {
+    event: "mr1-late-save-already-saved",
+    userid,
+    username: user.username,
+    baseid,
+    attackid: landed.attackid,
+    reason: (refused.data as { reason?: unknown }).reason,
+    landedNow,
+  });
+
+  return { save: tribeAsStored(await servedTribe(user, baseid)), credited: landed.credited, alreadySaved: true as const };
+};
+
+/** What a tribe save is answered with (`baseSave.ts`). */
+export interface TribeSaveAnswer {
+  readonly save: Save;
+  /** What the attacker's storage took of the loot; null for a save without `over`. */
+  readonly credited: ResourceAmounts | Readonly<Record<string, number>> | null;
+  /** A late save of an attack that had already landed, answered with that landing. */
+  readonly alreadySaved?: true;
+}
 
 /** The tribe as the attack load served it, and the player's stored copy of it. */
 interface ServedTribe {
@@ -315,6 +418,15 @@ const writeTribeLanding = async (
     return { credit, credited, hatched };
   });
 
+  // What a late final save of this attack is answered with (`answerLateSave`).
+  // After the write, and never failing the landing: without it a late save
+  // only meets the old refusal.
+  try {
+    await recordMR1TribeLanded(user.userid, baseid, { attackid: session.attackid, credited });
+  } catch (err) {
+    logger.error(`Recording the landed Map Room 1 attack of ${user.username} on ${baseid} failed: ${err}`);
+  }
+
   // The dashboard's monster counts, after the landing and not waited on
   // (`monsterUsage.ts`): the replay's, or with none the log's flings.
   void recordMonsterUsage({
@@ -381,7 +493,8 @@ const writeTribeLanding = async (
  * The replay input for a tribe attack: the tribe as the web client fights it
  * (the template's buildings, the health it has kept since it respawned, the
  * template's pool, as the engine's `"tribe"` kind, `AttackSession.combatKind`),
- * the fling log to `tick`. Shared by the save and the finaliser.
+ * the fling log to `tick`, or with `fightOn` on to the battle's natural end.
+ * Shared by the save and the finaliser.
  */
 const tribeReplayInput = async (
   user: User,
@@ -389,7 +502,8 @@ const tribeReplayInput = async (
   { tribeData, existingTribe }: ServedTribe,
   flinglog: unknown,
   tick: number,
-  left: boolean | undefined
+  left: boolean | undefined,
+  fightOn = false
 ) =>
   battleReplayInput({
     flinglog,
@@ -404,6 +518,7 @@ const tribeReplayInput = async (
     attacker: user.save!,
     tick,
     left,
+    ...(fightOn && { fightOn }),
   });
 
 /**
@@ -469,10 +584,22 @@ const tribeBattle = async (
 
 /**
  * Lands a tribe attack its attacker left without the final save, from the
- * attack's last checkpoint (`finaliseRowlessAttack.ts`; owner, 2 Nov 2026):
- * the battle replayed to the moment the attacker was last seen, then landed
+ * attack's last checkpoint (`finaliseRowlessAttack.ts`; owner, 2 Nov 2026),
  * exactly as the final save lands it: the monsters flung by then spent, the
- * bombs charged, the tribe's damage, `destroyed` and loot of that moment.
+ * bombs charged, the tribe's damage, `destroyed` and loot.
+ *
+ * The battle is fought on to its natural end (owner's fix A, patch 10.2):
+ * only what the checkpoint's log flung and fired, never a new drop, until the
+ * tribe falls, every flung monster is dead or home, or the countdown runs out
+ * (`AbandonedInput.fightOn`, the Repeat attack's rule, bug #77). It used to
+ * stop at the moment the attacker was last seen: a phone put to sleep
+ * mid-fight was last seen at that moment, so its attack landed cut short,
+ * while the woken phone played the same battle on (its clock is the wall
+ * clock, `battleWallClock.ts`) and showed the tribe flattened. The web
+ * client's battle runs on the same engine over the same log, so what lands is
+ * what the woken phone shows, whenever this runs: after the window, the next
+ * load, or the late save itself.
+ *
  * With `replay` false (a replay that keeps failing) there is no battle: the
  * flung monsters and the bombs are spent all the same, and nothing is won.
  * The caller holds the tribe's final lock.
@@ -490,7 +617,8 @@ export const landMR1TribeFromCheckpoint = async (
 
   let battle: TribeBattle | null = null;
   if (replay && session.entryHoused) {
-    const input = await tribeReplayInput(user, session, served, checkpoint.flinglog, checkpoint.tick, true);
+    // The checkpoint's tick is no cap: the battle is the log's, fought to its end.
+    const input = await tribeReplayInput(user, session, served, checkpoint.flinglog, MAX_CHECKPOINT_TICK, true, true);
     if (input) battle = tribeBattleOf(await replayAbandonedInWorker(input), input.log);
   }
 

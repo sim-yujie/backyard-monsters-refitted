@@ -148,8 +148,6 @@ interface ChampionSlot {
    * Krallen's own power level, 0 to 2: the pick's `pl` either way.
    */
   readonly power: HTMLSelectElement;
-  /** The power picker's field, hidden for a champion with no power levels in a test (Korath). */
-  readonly powerField: HTMLElement;
   /** The Mode picker; none on Krallen's, who has no Mode (patch 8.7). */
   readonly mode: HTMLSelectElement | null;
   /** The abilities the ordinary champion fights with; none on Krallen's, who has none. */
@@ -635,8 +633,11 @@ export class BaiterPanel {
 
     const details = document.createElement("div");
     details.className = "baiter-champion__details";
-    const powerField = field(krallen ? "Power level" : "Crystal unlocks", power);
-    details.append(field("Level", level), powerField, ...(mode ? [field("Mode", mode)] : []));
+    details.append(
+      field("Level", level),
+      field(krallen ? "Power level" : "Crystal unlocks", power),
+      ...(mode ? [field("Mode", mode)] : []),
+    );
     element.append(details);
     const abilities = krallen ? null : text("p", "baiter-champion__abilities", "");
     if (abilities) {
@@ -644,7 +645,7 @@ export class BaiterPanel {
       element.append(abilities);
     }
 
-    this.slots.push({ krallen, pick, details, level, power, powerField, mode, abilities });
+    this.slots.push({ krallen, pick, details, level, power, mode, abilities });
     return element;
   }
 
@@ -710,15 +711,7 @@ export class BaiterPanel {
     if (!champion) return;
     fillNumbers(slot.level, 1, championLevels(champion.t));
     slot.level.value = String(champion.l);
-    // Korath's abilities unlock only with event gems (owner, 1 Dec 2026): a
-    // test gives him none, so no picker and no ability line.
-    const powered = championPowerLevels(champion.t) > 0;
-    slot.powerField.hidden = !powered;
-    if (slot.abilities) slot.abilities.hidden = !powered;
-    if (!powered) {
-      fillNumbers(slot.power, 0, 0);
-      slot.power.value = "0";
-    } else if (hasCrystalUnlocks(champion.t)) {
+    if (hasCrystalUnlocks(champion.t)) {
       const unlocks = unlocksOf(champion);
       fillNumbers(slot.power, 0, ABILITIES_PER_CHAMPION);
       slot.power.value = String(unlocks);

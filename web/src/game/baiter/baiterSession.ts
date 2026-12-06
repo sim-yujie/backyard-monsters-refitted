@@ -176,23 +176,13 @@ export const maxOf = (army: TestArmy, id: string, cap: number): number => {
 /** The highest evolution level of champion type `t`: 6, Krallen 5; 0 for an unknown type. */
 export const championLevels = (t: number): number => championEntry(t)?.levels ?? 0;
 
-/** Korath's champion type (`championModel.ts` `KORATH_TYPE`). */
-const KORATH_TYPE = 4;
-
 /**
- * The highest power level of champion type `t` in a test
- * (`championMaxPower`): Krallen 2, and 4 for Gorgo, Drull and Fomor, who hatch
- * at 1 and gain one per ability (Monster Madness, `championAbilities.ts`).
- * Korath none (owner, 1 Dec 2026: his abilities unlock only with event gems),
- * so his pick has no Crystal unlocks picker and a remembered one is cut to 0;
- * the server refuses more (`baiterTestRules.ts`).
+ * The highest power level of champion type `t` (`championMaxPower`): Korath
+ * 3, Krallen 2, and 4 for Gorgo, Drull and Fomor, who hatch at 1 and gain one
+ * per ability (Monster Madness, `championAbilities.ts`).
  */
 export const championPowerLevels = (t: number): number =>
-  t === KORATH_TYPE
-    ? 0
-    : t === KRALLEN_TYPE
-      ? KRALLEN_MAX_POWER_LEVEL
-      : championMaxPower(championByType(t) ?? "");
+  t === KRALLEN_TYPE ? KRALLEN_MAX_POWER_LEVEL : championMaxPower(championByType(t) ?? "");
 
 /**
  * Whether champion type `t` is picked by its crystal unlocks, 0 to 3:

@@ -190,6 +190,14 @@ export interface PathGrid {
    * cells aside: `PATHING.LineOfSight` ({@link WALL_SIGHT_TYPE}).
    */
   lineOfSight(fromX: number, fromY: number, toX: number, toY: number, targetId: number): boolean;
+  /**
+   * Whether a creep walking the straight line between two yard points steps
+   * into no cell a standing wall holds, the cell it starts in aside (owner,
+   * desk gorgo-wall, 6 Dec 2026). Unlike {@link lineOfSight} it visits every
+   * cell the line crosses, a clipped corner included, and every wall counts,
+   * a Stone Block too.
+   */
+  walkClear(fromX: number, fromY: number, toX: number, toY: number): boolean;
   /** Subtract a dead building's rectangles and clear its registration. */
   removeBuilding(building: EngineBuilding): void;
   /** Walk from a creep to a building or a point. */
@@ -384,6 +392,57 @@ export const buildPathGrid = (yard: EngineYard): PathGrid => {
       if (index < 0) return true;
       const id = wall[index] as number;
       if (id >= 0 && id !== targetId && sightBlockers.has(id)) return false;
+    }
+    return true;
+  };
+
+  /** Whether a standing wall holds the cell at these cell coordinates. */
+  const wallInCell = (cellX: number, cellY: number): boolean => {
+    const index = cellIndexOf(cellX, cellY);
+    return index >= 0 && (wall[index] as number) >= 0;
+  };
+
+  /**
+   * {@link PathGrid.walkClear}: a grid walk (Amanatides and Woo) from the
+   * start cell to the end cell, one cell border at a time. A line through a
+   * cell corner exactly counts both cells beside the corner as touched.
+   */
+  const walkClear = (fromX: number, fromY: number, toX: number, toY: number): boolean => {
+    const startX = fromX * 0.1 + (GRID_WIDTH >> 1);
+    const startY = fromY * 0.1 + (GRID_HEIGHT >> 1);
+    const deltaX = toX * 0.1 + (GRID_WIDTH >> 1) - startX;
+    const deltaY = toY * 0.1 + (GRID_HEIGHT >> 1) - startY;
+    let cellX = Math.floor(startX);
+    let cellY = Math.floor(startY);
+    const stepX = deltaX > 0 ? 1 : deltaX < 0 ? -1 : 0;
+    const stepY = deltaY > 0 ? 1 : deltaY < 0 ? -1 : 0;
+    // How far along the line (0 to 1) each next border across X and Y lies.
+    const spanX = stepX === 0 ? Infinity : 1 / Math.abs(deltaX);
+    const spanY = stepY === 0 ? Infinity : 1 / Math.abs(deltaY);
+    const firstX = stepX > 0 ? cellX + 1 - startX : startX - cellX;
+    const firstY = stepY > 0 ? cellY + 1 - startY : startY - cellY;
+    let nextX = stepX === 0 ? Infinity : firstX * spanX;
+    let nextY = stepY === 0 ? Infinity : firstY * spanY;
+    let left =
+      Math.abs(Math.floor(startX + deltaX) - cellX) + Math.abs(Math.floor(startY + deltaY) - cellY);
+    while (left > 0) {
+      if (nextX < nextY) {
+        cellX += stepX;
+        nextX += spanX;
+        left -= 1;
+      } else if (nextY < nextX) {
+        cellY += stepY;
+        nextY += spanY;
+        left -= 1;
+      } else {
+        if (wallInCell(cellX + stepX, cellY) || wallInCell(cellX, cellY + stepY)) return false;
+        cellX += stepX;
+        cellY += stepY;
+        nextX += spanX;
+        nextY += spanY;
+        left -= 2;
+      }
+      if (wallInCell(cellX, cellY)) return false;
     }
     return true;
   };
@@ -601,6 +660,7 @@ export const buildPathGrid = (yard: EngineYard): PathGrid => {
     costAt: (index: number) => (index < 0 ? 0 : (cost[index] as number)),
     wallAt: (index: number) => (index < 0 ? -1 : (wall[index] as number)),
     lineOfSight,
+    walkClear,
     removeBuilding,
     path,
     floodCount: () => floodsComputed,

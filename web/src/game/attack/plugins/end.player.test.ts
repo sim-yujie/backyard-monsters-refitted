@@ -156,6 +156,21 @@ describe("an Inferno player attack's end", () => {
     expect(goToOutpost).toHaveBeenCalledWith(INFERNO_YARD);
   });
 
+  it("a late save the server answers as already saved shows that landing, as any saved result (patch 10.2)", async () => {
+    const { session } = mount({
+      ...landed,
+      alreadysaved: 1,
+      player: { ...landed.player, damage: 72, total: { r1: 700, r2: 60, r3: 0, r4: 0 } },
+    });
+    session.appendFling({ x: -100, y: -100, monsters: { IC1: 1 } });
+    session.retreat();
+    await flush();
+    expect(modal.querySelector(".attack-end__status")!.textContent).toBe("Result saved.");
+    expect(modal.textContent).not.toMatch(/no longer yours/);
+    expect(modal.querySelector(".attack-end__outcome")?.textContent).toBe("Heavy damage: 72% of Bob's Inferno yard.");
+    expect(showResources).toHaveBeenCalledWith({ r1: 700, r2: 60, r3: 0, r4: 0 });
+  });
+
   /** The session as if its battle had taken `loot`. */
   const tookLoot = (session: AttackSession, loot: { r1: number; r2: number; r3: number; r4: number }) => {
     const real = session.state.bind(session);

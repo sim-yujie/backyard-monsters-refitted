@@ -76,19 +76,20 @@ describe("an attack start", () => {
   });
 });
 
-describe("a beta 10 page after patch 10.1 (fling room by Flinger level)", () => {
+describe("a beta 10 or patch 10.1 page after patch 10.2's wall rule (6 Dec 2026)", () => {
   const BETA10 = "340b93ee964833b5";
+  const PATCH_10_1 = "b084806ece6e0414";
 
-  test("is refused at its next attack start with New version, never as an edited game", () => {
-    expect(RULES_VERSION).not.toBe(BETA10);
-    expect(refusalOf(BETA10)).toEqual({ reason: "newVersion", status: 409, message: "New version — reload the page." });
-    expect(info.mock.calls[0]![1]).toMatchObject({ event: "attack-start-old-page", sent: BETA10 });
+  test.each([BETA10, PATCH_10_1])("%s is refused at its next attack start with New version, never as an edited game", (old) => {
+    expect(RULES_VERSION).not.toBe(old);
+    expect(refusalOf(old)).toEqual({ reason: "newVersion", status: 409, message: "New version — reload the page." });
+    expect(info.mock.calls[0]![1]).toMatchObject({ event: "attack-start-old-page", sent: old });
   });
 
-  test("its battles still play: its defence replays stay, its sessions are not an old page's", () => {
-    expect(stampPlays(BETA10)).toBe(true);
-    expect(startedOnOldPage(BETA10)).toBe(false);
-    expect(pageMayAttack(BETA10)).toBe(false);
+  test.each([BETA10, PATCH_10_1])("%s battles no longer play: its sessions are an old page's", (old) => {
+    expect(stampPlays(old)).toBe(false);
+    expect(startedOnOldPage(old)).toBe(true);
+    expect(pageMayAttack(old)).toBe(false);
     expect(pageMayAttack(RULES_VERSION)).toBe(true);
   });
 

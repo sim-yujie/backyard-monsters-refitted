@@ -207,6 +207,16 @@ describe("a Descent attack's end", () => {
     expect(modal.textContent).toContain(DESCENT_GLOATS[2]!.moloch);
   });
 
+  it("a late save the server answers as already saved shows that landing, as any saved result (patch 10.2)", async () => {
+    // A phone that slept through the fight: the server landed it from its
+    // checkpoint, fought on to its end, and answers the woken phone's save with it.
+    await run(targetOf(7), { ...landing(true), alreadysaved: 1 });
+    expect(modal.querySelector(".attack-end__status")!.textContent).toContain("Result saved.");
+    expect(modal.textContent).not.toMatch(/no longer yours/);
+    expect(modal.querySelector<HTMLElement>(".attack-end__retry")!.hidden).toBe(true);
+    expect(modal.textContent).toContain(DESCENT_WHIMPERS[6]!.moloch);
+  });
+
   it("a landing the server did not overrule keeps the plain saved line", async () => {
     await run(targetOf(7), landing(true));
     expect(modal.querySelector(".attack-end__status")!.textContent).toContain("Result saved.");

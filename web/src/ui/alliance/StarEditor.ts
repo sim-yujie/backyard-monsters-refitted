@@ -17,13 +17,15 @@ import { Popup } from "@/ui/Popup";
 /**
  * The owner's star editor (owner, 10 Nov: "can I manually modify how the
  * stars look via an in-game monitor?"). Only an admin sees the button that
- * opens it (`can_edit_stars`), and only an admin may call its routes.
+ * opens it (`can_edit_stars`), and only an admin may call its routes; both
+ * on the local test game only (owner, 4 Dec 2026: the live server sends
+ * `can_edit_stars: false` and its routes answer 404,
+ * `server/src/config/StarEditorConfig.ts`).
  *
  * Pick a constellation, drag its 10 stars over the monster, click two stars
- * to join or unjoin them, Save. A save goes to the server and from there to
- * every player's Constellation tab (`starFigures.ts`). "Copy" gives every
- * figure as JSON, to paste into `BUILT_IN_FIGURES` when a drawing should ship
- * with the game.
+ * to join or unjoin them, Save. A save goes to the test game's server.
+ * "Copy JSON" gives every figure as JSON, to paste into `BUILT_IN_FIGURES`
+ * (`starFigures.ts`): that is how a drawing reaches players on live.
  */
 
 type Line = readonly [number, number];

@@ -16,12 +16,13 @@ import { inBounds, Occupancy, snap, type PlanNode } from "./placement";
  *
  * ## Loading is not the reverse of saving
  *
- * A layout can name a building the yard no longer has, and it can have been
+ * A layout can name a building the yard no longer has, the yard can have
+ * buildings the layout never saw (built since), and the layout can have been
  * designed for a bigger plot than the account currently owns (design §8, Q8).
- * Neither is an error and neither may be auto-placed (§8, Q4: a building left
- * where it was can collide with one the layout puts on the same cells, so the
- * planner never guesses). What does not fit is reported and left where it
- * stands, Apply stays blocked on it, and the player decides.
+ * None of these is an error. The saved spots win (owner, 6 Dec 2026, "Clear
+ * first"): the layout loads exactly, and a building it does not name that
+ * stands on one of its spots goes into the drawer, where the player sees it
+ * and places it before Apply. Two buildings never end up on one spot.
  *
  * ## Half-finished plans
  *
@@ -65,12 +66,14 @@ const toLayoutNode = (node: PlanNode): LayoutNode => ({
   ...(node.fort ? { fort: node.fort } : {}),
 });
 
-/** Why a saved node could not be put where the layout wanted it. */
+/** Why a building did not end up where a loaded layout wanted it. */
 export const MissReason = {
   /** Outside the plot for the expansion level the account has now. */
   BOUNDS: "bounds",
-  /** The cells are held by a building the layout does not move. */
+  /** The cells are held by a building that cannot move, or that the layout put there first. */
   BLOCKED: "blocked",
+  /** The layout does not name it (built since) and it stood on a saved spot. */
+  NEW: "new",
 } as const;
 export type MissReason = (typeof MissReason)[keyof typeof MissReason];
 
@@ -78,18 +81,10 @@ export interface LoadMiss {
   readonly id: number;
   readonly type: number;
   readonly reason: MissReason;
+  /** True when the load put it in the drawer, false when it stayed where it stood. */
+  readonly stored: boolean;
 }
 
-/**
- * A saved node whose building the yard no longer has.
- *
- * The position is carried, not just the id, because this is one of the two
- * places the client can learn where a trap stood before it fired: a trap that
- * explodes is deleted from the save, so a layout that still names it is the
- * only record of its spot for a player whose `firedtraps` list has been
- * trimmed. The re-arm button reads `t`, `x` and `y` straight into a
- * `TrapPlacement`.
- */
 export interface LoadMissing {
   readonly id: number;
   /** Building type as the layout recorded it. */
@@ -106,8 +101,10 @@ export interface LoadResult {
   readonly lifts: StoreEntry[];
   /** Buildings in the drawer that the layout puts on the plot: put down last. */
   readonly places: StoreEntry[];
-  /** Saved nodes that stayed where they were, for the banner. */
+  /** Saved nodes that could not go to their saved spot: left where they stood, or in the drawer. */
   readonly didNotFit: LoadMiss[];
+  /** Buildings the layout does not name that stood on its spots: now in the drawer. */
+  readonly cleared: LoadMiss[];
   /** Saved nodes this yard has no building for, with where they stood. */
   readonly missing: LoadMissing[];
   /** The expansion level the layout was designed for. */
@@ -120,21 +117,33 @@ export interface LoadResult {
  * Nothing is written: the caller pushes the returned entries through the
  * command stack, which is what makes a load undoable like any other edit.
  *
- * The order matters. Buildings the layout says nothing about are obstacles and
- * go into the scratch grid first, at the positions they already hold. Then each
- * saved node is tried in turn against that grid, so two saved nodes cannot both
- * claim the same cells and the first one named wins — the same first-come rule
- * the original's placement loop used.
+ * ## Clear first (owner, 6 Dec 2026)
+ *
+ * The scratch grid is filled in this order, each step checked against what is
+ * already in it, so no two buildings ever share a cell:
+ *
+ * 1. What cannot move (the Trojan Horse), where it stands.
+ * 2. Every saved node at its saved spot, first named first. One whose spot is
+ *    off the plot or already taken waits for step 4.
+ * 3. Every building the layout does not name, where it stands, unless a saved
+ *    node now holds its cells: then it goes in the drawer
+ *    ({@link LoadResult.cleared}).
+ * 4. The saved nodes from step 2 that did not fit: where they stand if those
+ *    cells are still free, else in the drawer ({@link LoadResult.didNotFit}).
+ *
+ * Before 6 Dec 2026 step 3 came first and step 4 never checked its cells, so
+ * a building built after the save blocked its saved spot and a blocked one
+ * stayed on top of whatever had just moved there.
  *
  * ## The drawer
  *
  * A building the layout keeps in the drawer is lifted ({@link LoadResult.lifts})
- * and is no obstacle. A saved node whose building is in the drawer now is put
- * down ({@link LoadResult.places}) where it fits and stays in the drawer where
- * it does not. The caller applies lifts, then moves, then places, so each
- * lands on cells the step before has cleared. A stored entry whose building
- * the yard no longer has is dropped quietly: it stood nowhere, so there is no
- * spot to report.
+ * and is no obstacle; so is one the load sends there. A saved node whose
+ * building is in the drawer now is put down ({@link LoadResult.places}) where
+ * it fits and stays in the drawer where it does not. The caller applies lifts,
+ * then moves, then places, so each lands on cells the step before has
+ * cleared. A stored entry whose building the yard no longer has is dropped
+ * quietly: it stood nowhere, so there is no spot to report.
  *
  * ## Old planned upgrades
  *
@@ -154,16 +163,21 @@ export const planLoad = (plan: Plan, layout: Layout): LoadResult => {
     if (!node.stored) lifts.push({ id: node.id, x: node.x, y: node.y, store: true });
   }
 
+  // 1. What cannot move.
   const grid = new Occupancy();
   for (const node of plan.all()) {
-    if (!named.has(node.id)) grid.stamp(node);
+    if (node.fixed) grid.stamp(node);
   }
 
   const entries: MoveEntry[] = [];
   const places: StoreEntry[] = [];
   const didNotFit: LoadMiss[] = [];
+  const cleared: LoadMiss[] = [];
   const missing: LoadMissing[] = [];
+  const waiting: { node: PlanNode; reason: MissReason }[] = [];
+  const seen = new Set<number>();
 
+  // 2. The saved spots.
   for (const saved of layout.nodes) {
     const node = plan.get(saved.id);
     const x = snap(Number(saved.x) || 0);
@@ -173,16 +187,16 @@ export const planLoad = (plan: Plan, layout: Layout): LoadResult => {
       missing.push({ id: saved.id, t: saved.t, x, y });
       continue;
     }
+    // A layout naming one building twice gets its first spot.
+    if (seen.has(node.id)) continue;
+    seen.add(node.id);
 
-    // One that does not fit stays where it is: on its cells, or in the drawer.
     if (!inBounds(node, x, y, plan.plot)) {
-      didNotFit.push({ id: node.id, type: node.type, reason: MissReason.BOUNDS });
-      if (!node.stored) grid.stamp(node);
+      waiting.push({ node, reason: MissReason.BOUNDS });
       continue;
     }
     if (grid.blockedBy(node, x, y) !== null) {
-      didNotFit.push({ id: node.id, type: node.type, reason: MissReason.BLOCKED });
-      if (!node.stored) grid.stamp(node);
+      waiting.push({ node, reason: MissReason.BLOCKED });
       continue;
     }
 
@@ -194,11 +208,34 @@ export const planLoad = (plan: Plan, layout: Layout): LoadResult => {
     }
   }
 
+  // 3. What the layout does not name: stays unless it stands on a saved spot.
+  for (const node of plan.all()) {
+    if (node.fixed || named.has(node.id)) continue;
+    if (grid.blockedBy(node, node.x, node.y) === null) {
+      grid.stamp(node);
+      continue;
+    }
+    lifts.push({ id: node.id, x: node.x, y: node.y, store: true });
+    cleared.push({ id: node.id, type: node.type, reason: MissReason.NEW, stored: true });
+  }
+
+  // 4. Saved nodes that did not fit: where they stand if that is free, else the drawer.
+  for (const { node, reason } of waiting) {
+    if (!node.stored && grid.blockedBy(node, node.x, node.y) === null) {
+      grid.stamp(node);
+      didNotFit.push({ id: node.id, type: node.type, reason, stored: false });
+      continue;
+    }
+    if (!node.stored) lifts.push({ id: node.id, x: node.x, y: node.y, store: true });
+    didNotFit.push({ id: node.id, type: node.type, reason, stored: true });
+  }
+
   return {
     entries,
     lifts,
     places,
     didNotFit,
+    cleared,
     missing,
     expansion: layout.expansion,
   };

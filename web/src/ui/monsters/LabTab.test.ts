@@ -257,6 +257,21 @@ describe("LabTab: a running research", () => {
     expect(element.querySelector(".train-slot__countdown")!.textContent).toBe("59m 0s");
   });
 
+  it("the card's note ticks too, and says the rank is ready at zero, not \"ready in Done\" (p102-lab)", () => {
+    let now = T0;
+    const { element, tab, store } = setup(running);
+    vi.spyOn(store, "now").mockImplementation(() => now);
+    const note = () => element.querySelector(".locker-detail__action .locker-detail__note")!.textContent;
+    expect(note()).toBe("Researching rank 1: ready in 1h 0m.");
+    now = T0 + 60;
+    tab.tick();
+    expect(note()).toBe("Researching rank 1: ready in 59m 0s.");
+    now = T0 + 3_600;
+    tab.tick();
+    expect(note()).toBe("Rank 1 is ready.");
+    expect(element.querySelector(".train-slot__countdown")!.textContent).toBe("Done");
+  });
+
   it("a Lab being upgraded says so", () => {
     const { element } = setup({
       buildingdata: { "1": building(1, 14, 7), "9": building(9, 116, 2, { cU: 600 }) },

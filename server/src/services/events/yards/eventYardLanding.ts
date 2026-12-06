@@ -6,7 +6,8 @@ import { combatConfig } from "../../../config/CombatConfig.js";
 import { monsterUpdateHandler } from "../../../controllers/base/save/handlers/monsterUpdateHandler.js";
 import { Save } from "../../../database/models/save.model.js";
 import type { User } from "../../../database/models/user.model.js";
-import { attackNotBoundErr, baseGoneErr } from "../../../errors/errors.js";
+import { attackNotBoundErr, attackResultPendingErr, baseGoneErr } from "../../../errors/errors.js";
+import type { ClientSafeError } from "../../../middleware/clientSafeError.js";
 import { yardEventByKey, type YardEventDefinition } from "../../../game-data/events/yardEvents.js";
 import { EVENT_OF_YARD } from "../../../game-data/tribes/events/index.js";
 import { RESOURCE_KEYS, derivedDestroyed, type FlingLog, type ResourceAmounts } from "../../../game-rules/combat/index.js";
@@ -17,7 +18,7 @@ import type { SaveData } from "../../../types/EntityData.js";
 import { extractTownHall } from "../../../utils/extractTownHall.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { logger } from "../../../utils/logger.js";
-import { checkpointSession, parseFlingLog } from "../../base/attackCheckpoint.js";
+import { MAX_CHECKPOINT_TICK, checkpointSession, parseFlingLog } from "../../base/attackCheckpoint.js";
 import { checkAttackBinding, type AttackSession } from "../../base/attackSession.js";
 import type { AbandonedOutcome } from "../../base/combat/abandonedAttack.js";
 import { bankAttackLoot, krallenBuffOf } from "../../base/combat/attackLoot.js";
@@ -31,6 +32,7 @@ import { replayAbandonedInWorker } from "../../base/combat/replayRunner.js";
 import { startedOnOldPage, stampOf } from "../../base/combat/rulesStamp.js";
 import { recordBattleMismatches, replayBattleForSave } from "../../base/combat/saveBattle.js";
 import { endRowlessAttack, landRowlessOnce, type RowlessCheckpoint } from "../../base/rowlessCheckpoint.js";
+import { isLateRefusal, lateRowlessAnswer, recordLandedResult, submittedAttackId } from "../../base/landedResult.js";
 import { storedDamage } from "../../base/storedDamage.js";
 import { creditableMR1Loot, mr1TribePool } from "../../maproom/v1/mr1TribeRules.js";
 import { recordQuestEvents } from "../../quests/record.js";
@@ -90,18 +92,60 @@ export interface EventYardLanded {
   readonly prizes: readonly PaidPrize[];
 }
 
-export const landEventYardAttack = async (ctx: Context, user: User, saveData: BaseSaveData) => {
+/** What a late final save of a landed attack is answered with (`landedResult.ts`). */
+interface EventYardLate {
+  readonly credited: ResourceAmounts;
+  readonly landed: EventYardLanded;
+  /** When the attack began: which run of the event it fought. */
+  readonly startedat: number;
+}
+
+/** What an event yard save is answered with (`baseSave.ts`). */
+export interface EventYardAnswer {
+  readonly save: Save;
+  readonly credited: ResourceAmounts | null;
+  readonly landed: EventYardLanded | null;
+  /** A late save of an attack that had already landed, answered with that landing. */
+  readonly alreadySaved?: true;
+}
+
+export const landEventYardAttack = async (ctx: Context, user: User, saveData: BaseSaveData): Promise<EventYardAnswer> => {
   const finalises = Boolean(saveData.over);
   const { userid } = user;
   const baseid = String(saveData.baseid);
 
-  if (finalises && !(await acquireEventYardFinalLock(userid, baseid))) throw attackNotBoundErr("finalising");
+  // Another copy of this save, or the finaliser, is landing it right now: the
+  // web client sends its save again in a few seconds (`replayTimeout`), and
+  // that copy is told it is saved.
+  if (finalises && !(await acquireEventYardFinalLock(userid, baseid))) throw attackResultPendingErr();
 
+  let refused: ClientSafeError;
   try {
     return await saveYardAttack(ctx, user, saveData, finalises);
+  } catch (err) {
+    if (!finalises || !isLateRefusal(err)) throw err;
+    refused = err;
   } finally {
     if (finalises) await releaseEventYardFinalLock(userid, baseid);
   }
+  // A final save that comes after its attack has landed (a phone that slept
+  // through the fight, or a copy of a save that landed) is told it is saved,
+  // with that landing's result (owner's fix A, patch 10.2). Outside the lock:
+  // landing it now takes the lock itself.
+  const late = await lateRowlessAnswer<EventYardLate>(
+    user,
+    { kind: "event", userid, baseid },
+    submittedAttackId(saveData.attackid),
+    refused
+  );
+  const now = getCurrentDateTime();
+  const served = await servedYard(user, baseid, { startedat: late.startedat } as AttackSession, now);
+  return {
+    save: yardAsStored(served, served.state?.health ?? served.health),
+    credited: late.credited,
+    landed: late.landed,
+    alreadySaved: true,
+  };
 };
 
 /** The yard as the attack load served it, and the player's stored state of it. */
@@ -285,6 +329,10 @@ const writeYardLanding = async (
     })
   );
 
+  // What a late final save of this attack is answered with (`landEventYardAttack`).
+  const late: EventYardLate = { credited, landed, startedat: session.startedat };
+  await recordLandedResult("event", user.userid, baseid, session.attackid, late);
+
   // Quests: only the monsters that hatched on the main yard during the attack
   // (no tribe or loot quests: see the file comment).
   await recordQuestEvents(postgres.em, userSave.basesaveid, hatched, now);
@@ -310,7 +358,8 @@ const yardReplayInput = async (
   served: ServedYard,
   flinglog: unknown,
   tick: number,
-  left: boolean | undefined
+  left: boolean | undefined,
+  fightOn = false
 ) =>
   battleReplayInput({
     flinglog,
@@ -325,6 +374,7 @@ const yardReplayInput = async (
     attacker: user.save!,
     tick,
     left,
+    ...(fightOn && { fightOn }),
   });
 
 const yardBattleOf = (fought: AbandonedOutcome, log: FlingLog, served: ServedYard): YardBattle => {
@@ -381,7 +431,9 @@ const yardBattle = async (
 /**
  * Lands an event yard attack its attacker left without the final save, from
  * the attack's last checkpoint (`finaliseRowlessAttack.ts`), exactly as the
- * Map Room 1 tribe's (`landMR1TribeFromCheckpoint`). The caller holds the
+ * Map Room 1 tribe's (`landMR1TribeFromCheckpoint`): its battle fought on to
+ * its natural end with only what the checkpoint's log flung, never a new drop
+ * (owner's fix A, patch 10.2, `AbandonedInput.fightOn`). The caller holds the
  * yard's final lock.
  */
 export const landEventYardFromCheckpoint = async (user: User, stored: RowlessCheckpoint, now: number, replay = true) => {
@@ -392,7 +444,8 @@ export const landEventYardFromCheckpoint = async (user: User, stored: RowlessChe
 
   let battle: YardBattle | null = null;
   if (replay && session.entryHoused) {
-    const input = await yardReplayInput(user, session, served, checkpoint.flinglog, checkpoint.tick, true);
+    // The checkpoint's tick is no cap: the battle is the log's, fought to its end.
+    const input = await yardReplayInput(user, session, served, checkpoint.flinglog, MAX_CHECKPOINT_TICK, true, true);
     if (input) battle = yardBattleOf(await replayAbandonedInWorker(input), input.log, served);
   }
 

@@ -70,8 +70,12 @@ export const stampOf = (body: unknown): unknown =>
  *   before the release has a session with no room, held to 2,250 as before
  *   (`flingRoomOf`), so a page left open across the release is never refused
  *   for it, nor reported.
+ *
+ * Empty since patch 10.2's wall rule (owner, 6 Dec 2026): beta 10's battles
+ * no longer play the same (`rulesCompat.ts`), so its page is refused at the
+ * start as any older page is, and the entry has nothing left to do.
  */
-export const RELOAD_PAGE_RULES_VERSIONS: readonly string[] = ["340b93ee964833b5"];
+export const RELOAD_PAGE_RULES_VERSIONS: readonly string[] = [];
 
 /**
  * Whether a page stamped `stamp` may start an attack: its rules play
