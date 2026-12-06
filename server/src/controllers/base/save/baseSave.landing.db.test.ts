@@ -245,8 +245,11 @@ describe.skipIf(!dbName)("an attack's result landing, on a real database (audit 
     expect(closed.attackid).toBe(0);
     expect(closed.resources.r1).toBeLessThan(CAMP_POOL.r1);
 
-    // And once more: the attack is closed, so it is refused and pays nothing.
-    await expect(finalSave()).rejects.toThrow();
+    // And once more: the attack has landed, so the copy is told it is saved
+    // (patch 10.2, a late or repeated final save) and pays nothing more.
+    const again = (await finalSave()) as { alreadysaved?: number; lootcredited?: Record<string, number> };
+    expect(again.alreadysaved).toBe(1);
+    expect(again.lootcredited).toEqual(credited);
     expect((await rowOf(homeSaveId)).resources).toEqual({ ...START, r1: START.r1 + credited.r1 });
     expect((await rowOf(homeSaveId)).points).toBe(String(credited.r1));
     expect((await rowOf(campSaveId)).resources).toEqual(closed.resources);

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, mock, setSystemTime, test } from "bun:test";
 import type { Context } from "koa";
 import { RULES_VERSION } from "../defences/rulesVersion.js";
 
@@ -177,7 +177,8 @@ const { BaseType } = await import("../../enums/Base.js");
 const { attackCheckpoint } = await import("../../controllers/base/attackCheckpoint.js");
 const { infernoAttackStart } = await import("../../controllers/inferno/descentAttack.js");
 const { infernoPlayerCheckpointKey, INFERNO_PLAYER_ATTACKS } = await import("./infernoPlayerSession.js");
-const { attackCheckpointKey } = await import("../base/attackCheckpoint.js");
+const { attackCheckpointKey, MAX_CHECKPOINT_TICK } = await import("../base/attackCheckpoint.js");
+const { replayAbandonedAttack } = await import("../base/combat/abandonedAttack.js");
 const {
   closeBeforeInfernoLoad,
   closeExpiredInfernoPlayerAttacks,
@@ -589,8 +590,8 @@ describe("an attack left without its final save (owner, 27 Oct)", () => {
     // The reloaded page's yard load (`baseLoad.ts`) asks for the attacker's attacks.
     expect(await closeInfernoPlayerAttacksOf(ATTACKER, "build")).toBe(1);
 
-    // Fought to the checkpoint's moment, as an attack its attacker left.
-    expect(inputs[0]!.tick).toBe(900);
+    // Fought on from the checkpoint's log to the battle's natural end (patch 10.2).
+    expect(inputs[0]).toMatchObject({ tick: MAX_CHECKPOINT_TICK, fightOn: true });
     expect(inputs[0]!.left).toBe(true);
     expect(inferno.monsters.housed).toEqual({ IC1: 4 });
     expect(target).toMatchObject({ attackid: 0, damage: 30, buildinghealthdata: { "50": 400 } });
@@ -617,7 +618,7 @@ describe("an attack left without its final save (owner, 27 Oct)", () => {
     expect(inferno.points).toBe("300");
   });
 
-  test("the closed attack cannot be saved afterwards, nor closed twice", async () => {
+  test("the closed attack's late save is told it is saved and lands nothing more; it is never closed twice", async () => {
     startSession();
     await checkpoint();
     canned = { damage: 10 };
@@ -625,12 +626,121 @@ describe("an attack left without its final save (owner, 27 Oct)", () => {
     await closeInfernoPlayerAttacksOf(ATTACKER, "build");
     expect(transactions).toBe(1);
     expect(inferno.points).toBe("400");
-    // The same attack's final save, sent late, finds no attack to bind to.
+    // The same attack's final save, sent late, finds no attack to bind to: it
+    // is answered with the landing (patch 10.2), and writes nothing.
     target.attackid = ATTACK_ID;
-    expect((await run(finalSave()))?.data?.reason).toBeDefined();
+    const late = finalSave();
+    expect(await run(late)).toBeNull();
+    expect(late.body).toMatchObject({ alreadysaved: 1, player: { damage: 10, lootcredited: { r1: 400 } } });
     expect(await closeInfernoPlayerAttack(TARGET_SAVEID, "again")).toBe("none");
     expect(transactions).toBe(1);
     expect(inferno.points).toBe("400");
+  });
+
+  describe("a phone put to sleep mid-fight (owner's fix A, patch 10.2)", () => {
+    /** The whole army, flung at once. */
+    const ARMY_LOG = { v: 1, seed: 11, events: [{ kind: "fling", t: 40, x: 300, y: 150, r: 100, monsters: { IC1: 10 } }] };
+    const ASLEEP_TICK = 100;
+    const wokenSave = () =>
+      finalSave({
+        tick: String(MAX_CHECKPOINT_TICK),
+        flinglog: JSON.stringify({
+          ...ARMY_LOG,
+          events: [...ARMY_LOG.events, { kind: "fling", t: 12_000, x: 300, y: 150, r: 100, monsters: { IC1: 5 } }],
+        }),
+      });
+    const pastWindow = () => setSystemTime(new Date(Date.now() + (attackWindowSeconds() + 1) * 1000));
+
+    test("the sweep lands the whole battle: the defender loses what it does, once, and the late save is told it is saved", async () => {
+      try {
+        startSession();
+        expect((await checkpoint(ASLEEP_TICK, ARMY_LOG)).stored).toBe(true);
+        const before = structuredClone(target.buildinghealthdata ?? {});
+        pastWindow();
+        expect(await closeExpiredInfernoPlayerAttacks()).toBe(1);
+
+        expect(inputs).toHaveLength(1);
+        expect(inputs[0]).toMatchObject({ tick: MAX_CHECKPOINT_TICK, fightOn: true });
+        const plain = { ...inputs[0]!, fightOn: undefined };
+        const whole = replayAbandonedAttack({ ...plain, tick: MAX_CHECKPOINT_TICK });
+        const cut = replayAbandonedAttack({ ...plain, tick: ASLEEP_TICK });
+        expect(cut.damage).toBeLessThanOrEqual(whole.damage);
+        expect(whole.buildinghealthdata).not.toEqual(before);
+
+        // The defender's side: the whole battle's damage, loss, report, notice,
+        // protection and revenge, each once.
+        expect(target).toMatchObject({ attackid: 0, buildinghealthdata: whole.buildinghealthdata });
+        // Its report ends where the battle did, not at the countdown's end.
+        expect(target.attackreport).toEqual(replayAbandonedAttack(inputs[0]!).attackreport);
+        expect(notices).toHaveLength(1);
+        expect(maprooms.get(DEFENDER)!.neighbors.map((one: { attacksfrom: number }) => one.attacksfrom)).toEqual([1]);
+        const landed = structuredClone({
+          attacker: userSave.iresources,
+          army: inferno.monsters,
+          defender: defenderMain.iresources,
+          yard: target.buildinghealthdata,
+          protectedUntil: target.protected,
+        });
+
+        // The phone wakes and sends its save: told it is saved, nothing more lands.
+        const late = wokenSave();
+        expect(await run(late)).toBeNull();
+        expect(late.body).toMatchObject({ error: 0, alreadysaved: 1, player: { damage: Math.floor(whole.damage) } });
+        expect(
+          structuredClone({
+            attacker: userSave.iresources,
+            army: inferno.monsters,
+            defender: defenderMain.iresources,
+            yard: target.buildinghealthdata,
+            protectedUntil: target.protected,
+          })
+        ).toEqual(landed);
+        expect(notices).toHaveLength(1);
+        expect(transactions).toBe(1);
+        expect(inputs).toHaveLength(1);
+      } finally {
+        setSystemTime();
+      }
+    });
+
+    test("a late save that beats the sweep closes the attack itself, then is told it is saved", async () => {
+      try {
+        startSession();
+        await checkpoint(ASLEEP_TICK, ARMY_LOG);
+        canned = { damage: 45, attackloot: { r1: 500, r2: 0, r3: 0, r4: 0 }, defenderDelta: { r1: -500, r2: 0, r3: 0, r4: 0 } };
+        pastWindow();
+
+        const late = wokenSave();
+        expect(await run(late)).toBeNull();
+        expect(late.body).toMatchObject({ alreadysaved: 1, player: { damage: 45, lootcredited: { r1: 500 } } });
+        expect(inputs).toHaveLength(1);
+        expect(inputs[0]).toMatchObject({ tick: MAX_CHECKPOINT_TICK, fightOn: true });
+        expect(transactions).toBe(1);
+        expect(store.has(infernoPlayerSessionKey(TARGET_SAVEID))).toBe(false);
+        expect(await closeExpiredInfernoPlayerAttacks()).toBe(0);
+      } finally {
+        setSystemTime();
+      }
+    });
+
+    test("a late save naming another attack, or none, keeps its refusal", async () => {
+      startSession();
+      await checkpoint(ASLEEP_TICK, ARMY_LOG);
+      canned = { damage: 20 };
+      expect(await closeInfernoPlayerAttacksOf(ATTACKER, "build")).toBe(1);
+
+      expect((await run(finalSave({ attackid: String(ATTACK_ID + 1) })))?.data?.reason).toBe("no-session");
+      expect((await run(finalSave({ attackid: "0" })))?.data?.reason).toBe("no-session");
+      expect(transactions).toBe(1);
+    });
+
+    test("a final save while the attack is closing elsewhere is asked to send again shortly", async () => {
+      startSession();
+      store.set(infernoPlayerFinalLockKey(TARGET_SAVEID), "1");
+      expect((await run(finalSave()))?.data?.reason).toBe("replayTimeout");
+      store.delete(infernoPlayerFinalLockKey(TARGET_SAVEID));
+      expect(transactions).toBe(0);
+    });
   });
 
   test("a new attack/start closes it first, and the second attack meets the usual rules: no free retry", async () => {

@@ -90,7 +90,12 @@ export interface BattleAttacker extends LootAttacker {
  * it and landed after the longer flyer reach and the engine's end counts went
  * in. Beta 10 as it went live, `340b93ee964833b5`, and patch 10.1 as it went
  * live, `b084806ece6e0414`, keep both too: an attack started on either and
- * landed after Korath's Breath of Fire pace (5 Dec 2026) went live.
+ * landed after Korath's Breath of Fire pace (5 Dec 2026) or patch 10.2's wall
+ * rule (an attacker on foot keeps out of walls on a chase, 6 Dec 2026) went
+ * live. So do patch 10.2 as it went live, `15009a6a1f6fa5ab` (the wall rule
+ * without Korath's pace), and the next release's before main's 10.2 was merged
+ * back, `6239b6e68dbf2598` (Korath's pace without the wall rule): an attack
+ * started on either and landed after the two came together.
  */
 const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
   "92ea2dbbfe06531c",
@@ -109,6 +114,8 @@ const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
   "3f7ffb103a0aa6d9",
   "340b93ee964833b5",
   "b084806ece6e0414",
+  "15009a6a1f6fa5ab",
+  "6239b6e68dbf2598",
 ];
 
 /**
@@ -128,6 +135,9 @@ const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
  * flyer reach (1 Dec 2026) and the engine's end counts (2 Dec 2026) replaced.
  * Beta 10's as it went live, `340b93ee964833b5`, and patch 10.1's,
  * `b084806ece6e0414`, keep it too: Korath's Breath of Fire pace (5 Dec 2026)
+ * and patch 10.2's wall rule (6 Dec 2026) replaced them. So do patch 10.2's
+ * as it went live, `15009a6a1f6fa5ab`, and the next release's before main's
+ * 10.2 was merged back, `6239b6e68dbf2598`, which the two together replaced.
  * replaced them. Every older version raises on the fraction, beta 10's before main's 9.4 was
  * merged back (`1fcca3d9e14dafab`) too. When a later change moves the version
  * again, list the one it replaces here (and in
@@ -142,6 +152,8 @@ const WHOLE_ZOMBIE_HEALTH_RULES_SINCE_9_4: readonly string[] = [
   "3f7ffb103a0aa6d9",
   "340b93ee964833b5",
   "b084806ece6e0414",
+  "15009a6a1f6fa5ab",
+  "6239b6e68dbf2598",
 ];
 
 /**
@@ -156,6 +168,19 @@ const WHOLE_ZOMBIE_HEALTH_RULES_SINCE_9_4: readonly string[] = [
  * take his powers away.
  */
 const POWERLESS_KORATH_RULES_9_6: readonly string[] = ["8021e5803bbdf2e4"];
+
+/**
+ * The older rules versions that already keep an attacker on foot out of a
+ * standing wall on a chase (patch 10.2's wall rule, owner's fix B, desk
+ * gorgo-wall, 6 Dec 2026; `BattleOptions.wallStopsChase`): patch 10.2's as it
+ * went live, `15009a6a1f6fa5ab`, so an attack started on it and landed after
+ * the next release goes live keeps it. Every other older version, this
+ * branch's `6239b6e68dbf2598` (Korath's Breath of Fire pace before main's 10.2
+ * was merged back) among them, replays with its attackers walking through
+ * walls at a defender, as it was fought. When a later change moves the
+ * version again, list the one it replaces here.
+ */
+const WALL_STOPS_CHASE_RULES_10_2: readonly string[] = ["15009a6a1f6fa5ab"];
 
 /**
  * The older rules versions that already fight Krallen by patch 8.6's rules
@@ -220,6 +245,7 @@ export const battleReplayInput = ({
   const wholeHealth = rulesNow || stampIn(WHOLE_HEALTH_RULES_SINCE_8_7);
   const wholeZombieHealth = rulesNow || stampIn(WHOLE_ZOMBIE_HEALTH_RULES_SINCE_9_4);
   const powerlessKorath = stampIn(POWERLESS_KORATH_RULES_9_6);
+  const wallStopsChase = rulesNow || stampIn(WALL_STOPS_CHASE_RULES_10_2);
   const fighter: LootAttacker = {
     academy,
     champion: attacker.champion ?? null,
@@ -278,6 +304,9 @@ export const battleReplayInput = ({
     // 9.6's rules, as it was fought; beta 10's own rules and every older
     // version fight him with the powers his power level gives.
     powerlessKorath,
+    // An attacker on foot keeps out of walls on a chase (patch 10.2) only in
+    // an attack started under these rules.
+    wallStopsChase,
   };
 };
 

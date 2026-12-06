@@ -50,3 +50,47 @@ export const acquireMR1TribeFinalLock = async (userid: number, baseid: string): 
 export const releaseMR1TribeFinalLock = async (userid: number, baseid: string): Promise<void> => {
   await redis.del(mr1TribeFinalLockKey(userid, baseid));
 };
+
+/**
+ * The last attack that landed on one tribe, and what it banked: what a late
+ * final save of that attack is answered with (`scaledMR1Tribes.ts`). A phone
+ * put to sleep mid-fight wakes, plays the battle on and sends its save long
+ * after the attack landed from its checkpoint; so does a copy of a save that
+ * already landed whose answer never arrived. Both are told it is saved, with
+ * the landed loot, never "no longer yours to save" (players' reports, Dec
+ * 2026). One key per tribe, the next landing's replacing it, so the keys stay
+ * bounded by the tribes players have attacked lately, not by every attack.
+ */
+export interface MR1TribeLanded {
+  readonly attackid: number;
+  /** What the attacker's storage took (`lootcredited`). */
+  readonly credited: Record<string, number>;
+}
+
+/** Long enough for a phone asleep all night; a late save after it gets the old refusal. */
+export const MR1_TRIBE_LANDED_TTL = 24 * 60 * 60;
+
+export const mr1TribeLandedKey = (userid: number, baseid: string) => `attack-landed-result:mr1:${userid}:${baseid}`;
+
+export const recordMR1TribeLanded = async (userid: number, baseid: string, landed: MR1TribeLanded): Promise<void> => {
+  await redis.setex(mr1TribeLandedKey(userid, baseid), MR1_TRIBE_LANDED_TTL, JSON.stringify(landed));
+};
+
+export const readMR1TribeLanded = async (userid: number, baseid: string): Promise<MR1TribeLanded | null> => {
+  const raw = await redis.get(mr1TribeLandedKey(userid, baseid));
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as { attackid?: unknown; credited?: unknown };
+    const attackid = Number(parsed.attackid);
+    if (!Number.isSafeInteger(attackid)) return null;
+    const credited: Record<string, number> = {};
+    if (typeof parsed.credited === "object" && parsed.credited !== null) {
+      for (const [key, value] of Object.entries(parsed.credited)) {
+        if (typeof value === "number" && Number.isFinite(value)) credited[key] = value;
+      }
+    }
+    return { attackid, credited };
+  } catch {
+    return null;
+  }
+};
