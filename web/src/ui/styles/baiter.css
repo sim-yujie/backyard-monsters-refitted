@@ -329,11 +329,6 @@
   min-width: 0;
 }
 
-/* No power picker for Korath: his abilities unlock only with event gems. */
-.baiter-champion__field[hidden] {
-  display: none;
-}
-
 .baiter-champion__caption {
   font-size: var(--text-xs);
   color: var(--colour-text-muted);

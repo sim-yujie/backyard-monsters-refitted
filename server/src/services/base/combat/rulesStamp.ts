@@ -71,9 +71,10 @@ export const stampOf = (body: unknown): unknown =>
  *   (`flingRoomOf`), so a page left open across the release is never refused
  *   for it, nor reported.
  *
- * Empty since Korath's Breath of Fire pace (owner, 5 Dec 2026): beta 10's
- * battles no longer play the same (`rulesCompat.ts`), so its page is refused
- * at the start as any older page is, and the entry has nothing left to do.
+ * Empty since Korath's Breath of Fire pace (owner, 5 Dec 2026) and patch
+ * 10.2's wall rule (owner, 6 Dec 2026): beta 10's battles no longer play the
+ * same (`rulesCompat.ts`), so its page is refused at the start as any older
+ * page is, and the entry has nothing left to do.
  */
 export const RELOAD_PAGE_RULES_VERSIONS: readonly string[] = [];
 

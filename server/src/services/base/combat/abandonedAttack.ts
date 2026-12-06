@@ -135,6 +135,13 @@ export interface AbandonedInput {
    */
   powerlessKorath?: boolean;
   /**
+   * Whether an attacker on foot keeps out of walls when it turns on a
+   * defender (patch 10.2, owner's fix B, `BattleOptions.wallStopsChase`):
+   * false for an attack whose session was minted under older rules, which
+   * replays as it was fought. Absent is true.
+   */
+  wallStopsChase?: boolean;
+  /**
    * Whether the battle fights on to where a hand-played attack would have
    * ended, instead of stopping at {@link tick} (bug #77, owner's pick A,
    * patch 9.4): a Repeat attack (`autoAttack.ts`), whose checkpoint says so
@@ -144,8 +151,11 @@ export interface AbandonedInput {
    * the camp has fallen (100% damage, or nothing a creep attacks standing),
    * where every event is in and no attacker is alive, or where the engine
    * itself is over (the countdown's retreat). A Retreat ends it at its own
-   * tick. {@link tick} is then only the cap. Absent, false: every other
-   * landing stops at {@link tick}, as it always has.
+   * tick. {@link tick} is then only the cap. Every attack landed from its
+   * checkpoint fights on the same way (owner's fix A, patch 10.2: Map Room 1
+   * tribes first, then `finaliseAttack.ts`, the Descent, Moloch tribes, event
+   * yards and Inferno player yards). Absent, false: a final save's replay,
+   * which stops at the save's own {@link tick}, as it always has.
    */
   fightOn?: boolean;
 }
@@ -319,6 +329,7 @@ export const replayAbandonedAttack = (
       ...(input.wholeHealth === false && { wholeHealth: false }),
       ...(input.wholeZombieHealth === false && { wholeZombieHealth: false }),
       ...(input.powerlessKorath === true && { powerlessKorath: true }),
+      ...(input.wallStopsChase === false && { wallStopsChase: false }),
       // Each attacking champion's lesson for its brain (issue #219); reads only.
       learn: true,
     }

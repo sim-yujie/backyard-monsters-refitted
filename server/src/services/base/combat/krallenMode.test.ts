@@ -259,16 +259,35 @@ describe("an attack started under older rules replays exactly as it was fought",
   test.each([
     ["beta 10", "340b93ee964833b5"],
     ["patch 10.1", "b084806ece6e0414"],
+    ["the next release before main's 10.2 was merged back", "6239b6e68dbf2598"],
   ])(
-    "an attack started on %s's live rules and landed after Korath's breath pace keeps both and whole zombie health",
+    "an attack started on %s's rules and landed after Korath's breath pace and patch 10.2's wall rule keeps both and whole zombie health, walls off",
     (_name, rules) => {
       const input = inputOf(sent, sessionOf(rules));
       expect(input.flashKrallen).toBe(true);
       expect(input.wholeHealth).toBe(true);
       expect(input.wholeZombieHealth).toBe(true);
       expect(input.powerlessKorath).toBe(false);
+      expect(input.wallStopsChase).toBe(false);
     }
   );
+
+  test("an attack started on patch 10.2's live rules keeps both, whole zombie health and the wall rule", () => {
+    const input = inputOf(sent, sessionOf("15009a6a1f6fa5ab"));
+    expect(input.flashKrallen).toBe(true);
+    expect(input.wholeHealth).toBe(true);
+    expect(input.wholeZombieHealth).toBe(true);
+    expect(input.powerlessKorath).toBe(false);
+    expect(input.wallStopsChase).toBe(true);
+  });
+
+  test("keeps attackers out of walls on a chase only when the session's rules are these or patch 10.2's (wall rule)", () => {
+    expect(inputOf(sent, sessionOf(RULES_VERSION)).wallStopsChase).toBe(true);
+    expect(inputOf(sent, sessionOf("15009a6a1f6fa5ab")).wallStopsChase).toBe(true);
+    for (const old of ["6239b6e68dbf2598", "b084806ece6e0414", "340b93ee964833b5", "3f7ffb103a0aa6d9", OLD_RULES, undefined]) {
+      expect(inputOf(sent, sessionOf(old)).wallStopsChase).toBe(false);
+    }
+  });
 
   test("raises a Rezghul's zombie on a whole full health only when the session's rules are these", () => {
     expect(inputOf(sent, sessionOf(RULES_VERSION)).wholeZombieHealth).toBe(true);

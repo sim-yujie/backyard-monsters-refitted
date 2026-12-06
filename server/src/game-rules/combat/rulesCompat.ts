@@ -253,6 +253,19 @@
  * reloads before it starts an attack. Both join the server's whole-health,
  * whole-zombie-health and Krallen lists (`battle.ts`), so an attack started
  * on them and landed after this goes live keeps those rules.
+ *
+ * Patch 10.2's wall rule (owner, desk gorgo-wall, 6 Dec 2026, fix B,
+ * `BattleOptions.wallStopsChase`): an attacker on foot no longer walks into a
+ * standing wall at a defender out of its reach; it keeps to its building
+ * route. Every battle where an attacker turned on a defender past a wall
+ * moves. It went live on main first, as patch 10.2's 15009a6a1f6fa5ab,
+ * without Korath's pace, so 10.2's battles where Korath breathes at a flyer
+ * do not play the same here either: the list stays empty. 15009a6a1f6fa5ab
+ * joins the server's whole-health, whole-zombie-health and Krallen lists and
+ * its wall-rule list (`battle.ts`), so an attack started on 10.2 and landed
+ * after this goes live keeps those rules; one minted under 340b93ee964833b5,
+ * b084806ece6e0414 or this branch's 6239b6e68dbf2598 (Korath's pace before
+ * the wall rule came back from main) replays with the wall rule off.
  */
 export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [];
 

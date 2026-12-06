@@ -29,7 +29,7 @@ import {
 
 /**
  * Finishes an attack on a yard with no row — a Map Room 1 tribe, a Descent
- * yard, a Moloch tribe — that its attacker left without the final save
+ * yard, a Moloch tribe, an event yard — that its attacker left without the final save
  * (owner, 2 Nov 2026: leaving a battle must never undo it). The Map Room 2
  * finaliser's rule (`finaliseAttack.ts`), for the attacks
  * `rowlessCheckpoint.ts` keeps checkpoints of.
@@ -39,11 +39,18 @@ import {
  * Those attacks used to land nothing at all: the monsters came home and the
  * damage was undone, so closing the tab when a fight went badly was free. So
  * the attack lands from its last checkpoint, through the kind's own landing
- * (`scaledMR1Tribes.ts`, `descentLanding.ts`, `infernoTribeLanding.ts`): the
- * battle is replayed to the moment the attacker was last seen, and exactly
- * what the final save would have landed at that moment lands — the monsters
- * flung by then spent, the damage, the loot, the Descent's or the tribe's
- * progress, a yard won only if that battle won it. Never more.
+ * (`scaledMR1Tribes.ts`, `descentLanding.ts`, `infernoTribeLanding.ts`,
+ * `eventYardLanding.ts`), exactly as the final save lands it: the monsters
+ * flung spent, the damage, the loot, the Descent's or the tribe's progress, a
+ * yard won only if the battle won it. Never more than its log flung.
+ *
+ * The battle is fought on to its natural end with only what its log flung
+ * (owner's fix A, patch 10.2, `AbandonedInput.fightOn`): a phone put to sleep
+ * mid-fight was "last seen" at the moment it slept, while the woken phone
+ * plays the same battle on, so stopping at the last checkpoint landed less
+ * than the phone showed. A late final save of an attack landed here is
+ * answered as saved (`scaledMR1Tribes.ts` `answerLateSave`, and for the
+ * other kinds `landedResult.ts` `lateRowlessAnswer`).
  *
  * When it runs, as on Map Room 2:
  * - the attacker's next yard load (`/base/load`, `/bm/inferno/load`) and next
