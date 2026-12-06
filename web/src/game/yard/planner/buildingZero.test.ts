@@ -126,10 +126,15 @@ describe("the Town Hall at the centre, as building 0", () => {
       version: LAYOUT_VERSION,
       expansion: 0,
       updatedAt: 1_700_000_000,
-      nodes: [{ id: ADT, t: 115, x: -35, y: -35 }],
+      nodes: [
+        { id: HALL, t: 14, x: -65, y: -65 },
+        { id: ADT, t: 115, x: -35, y: -35 },
+      ],
     };
     const result = planLoad(plan, layout);
     expect(result.entries).toEqual([]);
-    expect(result.didNotFit).toEqual([{ id: ADT, type: 115, reason: MissReason.BLOCKED }]);
+    expect(result.didNotFit).toEqual([
+      { id: ADT, type: 115, reason: MissReason.BLOCKED, stored: false },
+    ]);
   });
 });

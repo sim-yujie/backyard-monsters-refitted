@@ -90,49 +90,58 @@ describe("the load banner", () => {
     describeLoadProblems({
       name: "Turtle",
       layoutExpansion: 4,
-      yardExpansion: 2,
-      didNotFit: 7,
+      yardExpansion: 4,
+      cleared: 0,
+      didNotFit: 0,
+      didNotFitStored: 0,
       missing: 0,
       ...over,
     });
 
-  it("names the layout's expansion and the player's own", () => {
-    expect(problems()).toBe(
-      "“Turtle” was designed for expansion 4 and you are at 2: 7 buildings did not fit and were left where they stood. Nothing was placed for you — move or remove them yourself.",
+  it("says where the buildings built since the layout went", () => {
+    expect(problems({ cleared: 60 })).toBe(
+      "“Turtle”: 60 buildings built since this layout are in Stored. Place them before Apply.",
+    );
+    expect(problems({ cleared: 1 })).toContain("1 building built since this layout is in Stored.");
+  });
+
+  it("names the layout's expansion and the player's own when the plot is the reason", () => {
+    expect(problems({ yardExpansion: 2, didNotFit: 5, didNotFitStored: 2 })).toBe(
+      "“Turtle” was made for expansion 4 and you are at 2. 2 saved buildings did not fit and are in Stored. 5 saved buildings did not fit and stayed where they stood. Place them before Apply.",
     );
   });
 
   it("drops the comparison when the plot is not the reason", () => {
-    expect(problems({ layoutExpansion: 2 })).toContain("designed for expansion 2:");
-    expect(problems({ layoutExpansion: 2 })).not.toContain("you are at");
+    expect(problems({ didNotFit: 7 })).toBe("“Turtle”: 7 saved buildings did not fit and stayed where they stood.");
+    expect(problems({ yardExpansion: 2, cleared: 3 })).not.toContain("you are at");
   });
 
   it("counts missing buildings as well", () => {
-    const message = problems({ didNotFit: 0, missing: 2 });
-    expect(message).toContain("2 saved buildings no longer in this yard");
-    expect(message).toContain("Nothing was placed for you");
+    expect(problems({ missing: 2 })).toBe("“Turtle”: 2 saved buildings are no longer in this yard.");
   });
 
   it("says nothing when the load did everything the layout asked", () => {
-    expect(problems({ didNotFit: 0 })).toBeNull();
+    expect(problems()).toBeNull();
   });
 
   it("reads singular for one of each", () => {
-    const message = problems({ didNotFit: 1 });
-    expect(message).toContain("1 building did not fit and was left where it stood");
+    const message = problems({ didNotFit: 1, didNotFitStored: 1, missing: 1 });
+    expect(message).toContain("1 saved building did not fit and stayed where it stood.");
+    expect(message).toContain("1 saved building did not fit and is in Stored.");
+    expect(message).toContain("1 saved building is no longer in this yard.");
   });
 });
 
 describe("what a load could not place", () => {
-  it("names each building, its reason and both expansions", () => {
+  it("names each building, its reason, where it is now and both expansions", () => {
     const container = document.createElement("div");
     document.body.append(container);
     const onShow = vi.fn();
 
     const panel = didNotFitPanel({
       misses: [
-        { id: 7, type: 20, reason: MissReason.BOUNDS },
-        { id: 9, type: 17, reason: MissReason.BLOCKED },
+        { id: 7, type: 20, reason: MissReason.BOUNDS, stored: true },
+        { id: 9, type: 17, reason: MissReason.BLOCKED, stored: false },
       ],
       layoutExpansion: 4,
       yardExpansion: 2,
@@ -141,11 +150,15 @@ describe("what a load could not place", () => {
     }).mount(container);
 
     const body = panel.element.textContent ?? "";
-    expect(body).toContain("designed for expansion 4 and you are at 2");
-    expect(body).toContain("Cannon Tower — outside your yard at its current size");
-    expect(body).toContain("Block — blocked by a building the layout does not move");
+    expect(body).toContain("made for expansion 4 and you are at 2");
+    expect(body).toContain("Cannon Tower — outside your yard at its current size, in Stored");
+    expect(body).toContain("Block — its spot is taken");
+    expect(body).toContain("Place the ones in Stored before Apply.");
 
-    panel.element.querySelectorAll<HTMLButtonElement>(".planner-misfits__show")[1]?.click();
+    // Only the one still on the plot can be shown.
+    const show = panel.element.querySelectorAll<HTMLButtonElement>(".planner-misfits__show");
+    expect(show).toHaveLength(1);
+    show[0]?.click();
     expect(onShow).toHaveBeenCalledWith(9);
   });
 
@@ -154,14 +167,14 @@ describe("what a load could not place", () => {
     document.body.append(container);
 
     const panel = didNotFitPanel({
-      misses: [{ id: 9, type: 17, reason: MissReason.BLOCKED }],
+      misses: [{ id: 9, type: 17, reason: MissReason.BLOCKED, stored: false }],
       layoutExpansion: 6,
       yardExpansion: 6,
       onShow: vi.fn(),
       onClose: vi.fn(),
     }).mount(container);
 
-    expect(panel.element.textContent).not.toContain("designed for expansion");
-    expect(panel.element.textContent).toContain("1 building stayed where it stood");
+    expect(panel.element.textContent).not.toContain("made for expansion");
+    expect(panel.element.textContent).toContain("1 saved building did not fit.");
   });
 });

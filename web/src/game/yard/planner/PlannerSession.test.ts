@@ -1765,6 +1765,31 @@ describe("a layout with buildings in the drawer", () => {
     expect(at(harness, 2)).toEqual({ x: 200, y: 0 });
   });
 
+  it("puts a building the layout does not name in the drawer when it stands on a saved spot, as one undo", () => {
+    const harness = planner();
+    // Saved before tower 2 existed, with tower 1 where tower 2 stands now.
+    const result = harness.session.load({
+      ...halfLayout(),
+      nodes: [
+        { id: 1, t: 20, x: 200, y: 0 },
+        { id: 3, t: 17, x: -300, y: -300 },
+      ],
+      stored: [],
+    });
+
+    expect(result.cleared.map((miss) => miss.id)).toEqual([2]);
+    expect(at(harness, 1)).toEqual({ x: 200, y: 0 });
+    expect(harness.session.plan.storedIds()).toEqual([2]);
+    expect(harness.session.plan.validate().valid).toBe(true);
+    // Apply waits until it is placed.
+    expect(harness.session.checklist().ok).toBe(false);
+
+    harness.session.undo();
+    expect(harness.session.plan.storedIds()).toEqual([]);
+    expect(at(harness, 1)).toEqual({ x: 0, y: 0 });
+    expect(at(harness, 2)).toEqual({ x: 200, y: 0 });
+  });
+
   it("takes buildings out of the drawer when the layout places them (Clear yard, then Load)", () => {
     const harness = planner();
     harness.session.clearYard();
