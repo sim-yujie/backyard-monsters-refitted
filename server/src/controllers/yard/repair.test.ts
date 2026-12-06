@@ -1,10 +1,22 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test";
 import type { EntityManager } from "@mikro-orm/core";
 import type { User } from "../../database/models/user.model.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { yardRepairAction, yardRepairInstantAction } from "./repair.js";
 import { yardSpeedupAction } from "./speedup.js";
 import { runYardAction, type YardAnswer } from "./yardAction.js";
+
+/*
+ * The clock is frozen for every test here. The rows are stamped
+ * `savetime: getCurrentDateTime()` and the actions read the clock again for
+ * themselves, and several tests expect no time at all to have passed (a
+ * repair that has healed nothing, an upgrade still at `cU: 9000`). A second
+ * boundary between the two reads gave the yard one second of catch-up and
+ * failed them. Frozen at the real current second, put back afterwards.
+ */
+beforeEach(() => setSystemTime(new Date(Math.floor(Date.now() / 1000) * 1000)));
+afterEach(() => setSystemTime());
+
 
 /**
  * `POST /bm/yard/repair`, `/repair/instant` and the free finish of a repair
