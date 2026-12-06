@@ -147,6 +147,13 @@ describe("the tribe yard editor is a free sandbox (owner, 6 Dec 2026)", () => {
     expect(grid.check(CANNON, 1600, 0).problem).toBe("outOfBounds");
   });
 
+  it("draws the plot edge on the editor's yard only", () => {
+    const save = crowdedSave({ storedata: { ENL: { q: 6 } } });
+    expect(readYard(save, { wild: true, plotEdge: true })).toMatchObject({ foreign: true, plotEdge: true });
+    expect(readYard(save, { foreign: true, wild: true })).not.toHaveProperty("plotEdge");
+    expect(readYard({ ...save, type: "tribe" } as BaseLoadResponse)).not.toHaveProperty("plotEdge");
+  });
+
   it("stands an Inferno yard on the largest Inferno plot", () => {
     const save = { ...crowdedSave(), type: "inferno", storedata: { ENL: { q: 5 } } } as unknown as BaseLoadResponse;
     expect(new TribeYardSim(save).kind).toBe("inferno");

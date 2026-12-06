@@ -14,7 +14,7 @@ describe("the tribe yard editor's plot (owner, 6 Dec 2026)", () => {
   });
 
   test("a takeover drops it: the outpost starts on its own plot", () => {
-    expect(withoutYardage({ ENL: { q: 6 }, BIP: { q: 1 } })).toEqual({ BIP: { q: 1 } });
+    expect(withoutYardage<Record<string, unknown>>({ ENL: { q: 6 }, BIP: { q: 1 } })).toEqual({ BIP: { q: 1 } });
     const none = { BIP: { q: 1 } };
     expect(withoutYardage(none)).toBe(none);
     expect(withoutYardage(null)).toBeNull();

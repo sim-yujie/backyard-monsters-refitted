@@ -2793,7 +2793,10 @@ export class YardScene implements Scene {
     const actions = buildActions(store);
     const storage = offer.stored !== null ? decorActions(store) : null;
     const buying = offer.price !== undefined;
-    const repeat = buildsAtOnce(type, store.kind) && !instant && !storage && topUp === undefined;
+    // In the tribe yard editor everything is built at once, so any building
+    // stays in hand after it lands, like a wall: 30 towers are 30 clicks.
+    const atOnce = buildsAtOnce(type, store.kind) || this.tribe !== null;
+    const repeat = atOnce && !instant && !storage && topUp === undefined;
     // A wall Block can be drawn as a line or L (walls Option B, owner 8 Nov 2026).
     const lineable = repeat && WALL_TYPES.includes(type);
     const lineOn = lineable && readLineModePreference();
@@ -2820,7 +2823,7 @@ export class YardScene implements Scene {
       ...(buying && { price: offer.price }),
       cost: offer.cost,
       ...(offer.inferno && { realm: "inferno" as const }),
-      time: offer.atOnce ? "At once" : formatCountdown(offer.seconds),
+      time: offer.atOnce || this.tribe !== null ? "At once" : formatCountdown(offer.seconds),
       onCancel: () => this.endPlacement(),
       onBuildHere: () => placement.dropHere(),
     }).mount(context.overlay.content);
@@ -3107,7 +3110,7 @@ export class YardScene implements Scene {
     const store = this.store;
     if (!store || store.kind !== "main") return this.yard;
     const save = withStoredDecorations(store.save);
-    return save === store.save ? store.yard : readYard(save, this.tribe ? { wild: true } : {});
+    return save === store.save ? store.yard : readYard(save, this.tribe ? { wild: true, plotEdge: true } : {});
   }
 
   /* ── Compare (#9) ───────────────────────────────────────────────────── */

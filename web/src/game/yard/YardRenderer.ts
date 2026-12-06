@@ -782,7 +782,9 @@ export class YardRenderer {
     // The base seed keeps one yard's grass the same between visits. Somebody
     // else's yard sits on open grass with no plot edge (see `Yard.foreign`).
     // An Inferno yard stands on lava (`BASE.as:1493-1495`).
-    this.groundLaid = [yard.bounds, yard.savedAt || 1, yard.foreign ? "open" : "plot", yard.kind === "inferno" ? "lava" : "grass"];
+    // The tribe yard editor's yard is foreign but shows its edge (`Yard.plotEdge`).
+    const ground = yard.foreign && !yard.plotEdge ? "open" : "plot";
+    this.groundLaid = [yard.bounds, yard.savedAt || 1, ground, yard.kind === "inferno" ? "lava" : "grass"];
     this.ground.layout(...this.groundLaid);
     void this.ground.loadTiles();
     this.layVeil();
