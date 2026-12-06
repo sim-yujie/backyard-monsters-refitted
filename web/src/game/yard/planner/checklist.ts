@@ -66,6 +66,7 @@ export const buildChecklist = (
   validation: PlacementResult,
   unplaced: readonly number[] = [],
   toStorage: readonly number[] = [],
+  drawerRemoves = false,
 ): Checklist => {
   const overlaps: ChecklistItem[] = [];
   const outside: ChecklistItem[] = [];
@@ -85,17 +86,18 @@ export const buildChecklist = (
 
   const missing: ChecklistItem[] = unplaced.map((id) => ({
     id,
-    label: `${nameOf(nodes.get(id))} is in the drawer`,
+    label: drawerRemoves ? `${nameOf(nodes.get(id))} is removed` : `${nameOf(nodes.get(id))} is in the drawer`,
   }));
-  for (const item of missing) faulted.add(item.id);
+  if (!drawerRemoves) for (const item of missing) faulted.add(item.id);
+
+  // The tribe yard editor (LOCAL only) designs yards: a building left in the
+  // drawer is taken out of the yard on Apply, so it is a warning, not a block.
+  const placed: ChecklistRow = drawerRemoves
+    ? { key: "placed", label: "Buildings in the drawer are removed", ok: missing.length === 0, items: missing, warning: true }
+    : { key: "placed", label: "Every building is placed", ok: missing.length === 0, items: missing };
 
   const rows: ChecklistRow[] = [
-    {
-      key: "placed",
-      label: "Every building is placed",
-      ok: missing.length === 0,
-      items: missing,
-    },
+    placed,
     {
       key: "overlap",
       label: "No building overlaps another",

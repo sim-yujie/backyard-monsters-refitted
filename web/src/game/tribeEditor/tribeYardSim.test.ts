@@ -5,7 +5,7 @@ import { YARD_STATE_KEYS } from "@/api/types";
 import { maxLevel } from "@/game/yard/buildingCosts";
 import { buildOffer } from "@/game/yard/buildCatalogue";
 import { readYard } from "@/game/yard/yardModel";
-import { endTribeEdit, isTribeEditing, startTribeEdit } from "./tribeEditSession";
+import { endTribeEdit, isInfernoEdit, isTribeEditing, startTribeEdit } from "./tribeEditSession";
 import { TribeYardSim } from "./tribeYardSim";
 
 const yard = (): BaseLoadResponse =>
@@ -144,5 +144,63 @@ describe("the tribe edit session", () => {
     const during = buildOffer(21, context);
     expect(during).toMatchObject({ gate: null, instantGate: null, status: "ready", seconds: 0 });
     expect(during?.cost).toEqual({ r1: 0, r2: 0, r3: 0, r4: 0 });
+  });
+});
+
+describe("the editor's Inferno mode (owner, 5 Dec 2026)", () => {
+  afterEach(() => endTribeEdit());
+
+  const infernoYard = (): BaseLoadResponse =>
+    ({
+      baseid: "0",
+      type: "inferno",
+      buildingdata: { "0": { X: -80, Y: -80, t: 14, id: 0, l: 2 } },
+      monsters: { IC1: 4 },
+      academy: { IC1: { level: 2 } },
+      lockerdata: {},
+    }) as unknown as BaseLoadResponse;
+
+  it("reads the Inferno building table: levels and builds", async () => {
+    const sim = new TribeYardSim(infernoYard());
+    expect(sim.kind).toBe("inferno");
+    expect(sim.setLevel(0, 99)).toBe(maxLevel(14, "inferno"));
+    // The Compound is an Inferno building only.
+    expect(maxLevel(128, "main")).toBe(0);
+    const built = (await call(sim, "yard/build", { type: 128, x: 40, y: 40 })) as YardResponse<{ id: number }>;
+    expect(sim.building(built.report.id)?.t).toBe(128);
+    expect(sim.setLevel(built.report.id, 99)).toBe(maxLevel(128, "inferno"));
+    // A Map Room 2 camp's yard keeps the main table.
+    expect(new TribeYardSim(yard()).kind).toBe("main");
+  });
+
+  it("sets the Compound defenders' counts and academy levels, and sends them on save", () => {
+    const sim = new TribeYardSim(infernoYard());
+    sim.setHousing("IC3", 7);
+    expect(sim.academyLevel("IC1")).toBe(2);
+    expect(sim.academyLevel("IC3")).toBe(1);
+    sim.setAcademyLevel("IC3", 4);
+    sim.setAcademyLevel("IC1", 1);
+    const body = sim.saveBody();
+    expect(body.monsters).toEqual({ IC1: 4, IC3: 7 });
+    expect(body.academy).toEqual({ IC3: { level: 4 } });
+  });
+
+  it("never lets a write to the player's own Inferno rows out", async () => {
+    const sim = new TribeYardSim(infernoYard());
+    await expect(sim.handle("POST", "/api/:apiVersion/bm/inferno/transfer", {})!).rejects.toMatchObject({ status: 409 });
+    expect(sim.handle("GET", "/api/:apiVersion/bm/inferno/map", {})).toBeUndefined();
+  });
+
+  it("starts an Inferno edit from the picker's target", () => {
+    const status = { error: 0, enabled: true, sources: [], slots: [] } as const;
+    const edit = startTribeEdit({
+      kind: "inferno",
+      response: { error: 0, from: "descent:1", fromLabel: "Descent yard 1", slot: null, yard: infernoYard() },
+      status: { ...status, sources: [], slots: [] },
+    });
+    expect(isInfernoEdit(edit)).toBe(true);
+    expect(edit).toMatchObject({ from: "descent:1", name: "Descent yard 1", slot: null });
+    expect(isTribeEditing()).toBe(true);
+    expect(edit.sim.kind).toBe("inferno");
   });
 });

@@ -53,7 +53,7 @@ describe("tribe yard editor switch", () => {
     expect(tribeEditorEnabled({ TRIBE_EDITOR: "on", ENV: "local", NODE_ENV: "production" })).toBe(false);
   });
 
-  test("off, no route is mounted; on, the four editor routes are", () => {
+  test("off, no route is mounted; on, the four editor routes and the Inferno mode's three are", () => {
     const off = recordingRouter();
     expect(registerTribeEditorRoutes(off.router, false)).toBe(false);
     expect(off.mounted).toEqual([]);
@@ -65,6 +65,9 @@ describe("tribe yard editor switch", () => {
       "GET /api/:apiVersion/dev/tribe-editor/yard",
       "POST /api/:apiVersion/dev/tribe-editor/save",
       "POST /api/:apiVersion/dev/tribe-editor/reset",
+      "GET /api/:apiVersion/dev/tribe-editor/inferno/status",
+      "GET /api/:apiVersion/dev/tribe-editor/inferno/yard",
+      "POST /api/:apiVersion/dev/tribe-editor/inferno/save",
     ]);
   });
 

@@ -1,4 +1,4 @@
-import type { EditorTribe, TribeEditorStatus, TribeId } from "@/api/tribeEditor";
+import type { EditorTribe, InfernoEditorStatus, TribeEditorStatus, TribeId } from "@/api/tribeEditor";
 import { MONSTER_NAMES } from "@/game/combat/rules/report";
 import { BUNKER_TYPE, BUNKERABLE_MONSTERS } from "@/game/monsters/bunker";
 import type { TribeEdit } from "@/game/tribeEditor/tribeEditSession";
@@ -10,15 +10,16 @@ import "@/ui/styles/tribe-editor.css";
  * The tribe yard editor's two pieces of screen (LOCAL game only; shown only
  * when the server says the editor is on, `api/tribeEditor.ts`):
  *
- * - {@link TribePicker}: pick a Map Room 2 tribe and a camp level and open
- *   that camp's yard on the yard screen.
+ * - {@link TribePicker}: pick a Map Room 2 tribe and a camp level, or (Inferno
+ *   mode, owner 5 Dec 2026) an Inferno yard to start from, and open it on the
+ *   yard screen.
  * - {@link TribeEditBar}: while one is open, "Save as <Tribe> level <N>", the
  *   selected building's level (1 to the type's top, whatever the Town Hall)
  *   and Delete, a bunker's defenders, the yard's housed monsters, and the
  *   ways out. Moving buildings is the Yard Planner's (Layout) job.
  */
 
-const el = <K extends keyof HTMLElementTagNameMap>(
+export const el = <K extends keyof HTMLElementTagNameMap>(
   tag: K,
   className?: string,
   text?: string,
@@ -29,7 +30,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(
   return node;
 };
 
-const button = (label: string, onClick: () => void, className = "btn"): HTMLButtonElement => {
+export const button = (label: string, onClick: () => void, className = "btn"): HTMLButtonElement => {
   const node = el("button", className, label);
   node.type = "button";
   node.addEventListener("click", onClick);
@@ -46,6 +47,13 @@ export const levelLabel = (tribe: EditorTribe, level: number): string => {
   return tribe.saved.includes(below) ? `Level ${level} (uses ${below})` : `Level ${level} (original yard)`;
 };
 
+/** The editor's two modes: Map Room 2 tribe camps, or the Inferno's designed yards. */
+export type EditorMode = "tribe" | "inferno";
+
+/** How a saved designed yard reads in the picker: "Gauntlet yard 3 · spiral". */
+export const designedLabel = (name: string, n: number, label: string): string =>
+  label ? `${name} ${n} · ${label}` : `${name} ${n}`;
+
 export interface TribePickerOptions {
   status: TribeEditorStatus;
   /** The tribe and level shown first. */
@@ -53,6 +61,14 @@ export interface TribePickerOptions {
   /** Opens the yard; a rejection's message is shown in the picker. */
   onOpen: (tribe: TribeId, level: number) => Promise<void>;
   onClose?: () => void;
+  /** The Inferno mode's status; without it the picker has the Map Room 2 mode only. */
+  inferno?: InfernoEditorStatus | null;
+  /** The mode shown first. */
+  initialMode?: EditorMode;
+  /** The Inferno start shown first (`descent:1`, `gauntlet:3`, …). */
+  initialInferno?: string;
+  /** Opens an Inferno yard from a start key; a rejection's message is shown in the picker. */
+  onOpenInferno?: (from: string) => Promise<void>;
 }
 
 export class TribePicker {
@@ -60,13 +76,19 @@ export class TribePicker {
   readonly tribeSelect: HTMLSelectElement;
   readonly levelSelect: HTMLSelectElement;
   readonly openButton: HTMLButtonElement;
+  /** The Inferno mode's start list (null without the Inferno mode). */
+  readonly infernoSelect: HTMLSelectElement | null = null;
+  readonly modeButtons: Record<EditorMode, HTMLButtonElement> | null = null;
+  private mode: EditorMode = "tribe";
   private readonly message: HTMLElement;
   private readonly status: TribeEditorStatus;
+  private readonly tribeSection: HTMLElement;
+  private readonly infernoSection: HTMLElement | null = null;
 
   constructor(private readonly options: TribePickerOptions) {
     this.status = options.status;
     this.panel = new Panel({
-      title: "Tribe yard editor",
+      title: "Yard editor",
       className: "tribe-editor tribe-picker",
       closeOnEscape: true,
       ...(options.onClose && { onClose: options.onClose }),
@@ -102,7 +124,87 @@ export class TribePicker {
     this.message.setAttribute("role", "status");
     this.openButton = button("Open yard", () => void this.open(), "btn btn--primary");
 
-    this.panel.setContent(intro, tribeRow, levelRow, this.openButton, this.message);
+    this.tribeSection = el("div", "tribe-editor__section");
+    this.tribeSection.append(intro, tribeRow, levelRow);
+
+    const inferno = options.inferno;
+    if (!inferno || !options.onOpenInferno) {
+      this.panel.setContent(this.tribeSection, this.openButton, this.message);
+      return;
+    }
+
+    // The Inferno mode: two tabs over the two pickers.
+    const tabs = el("div", "tribe-editor__modes");
+    tabs.setAttribute("role", "group");
+    tabs.setAttribute("aria-label", "Editor mode");
+    this.modeButtons = {
+      tribe: button("MR2 tribes", () => this.setMode("tribe"), "btn tribe-editor__mode"),
+      inferno: button("Inferno yards", () => this.setMode("inferno"), "btn tribe-editor__mode tribe-editor__mode--inferno"),
+    };
+    tabs.append(this.modeButtons.tribe, this.modeButtons.inferno);
+
+    this.infernoSelect = el("select", "tribe-editor__select");
+    this.infernoSelect.setAttribute("aria-label", "Start from");
+    this.fillInferno(inferno);
+    if (options.initialInferno) this.infernoSelect.value = options.initialInferno;
+    const startRow = el("label", "tribe-editor__row tribe-editor__row--stack");
+    startRow.append(el("span", undefined, "Yard"), this.infernoSelect);
+    this.infernoSection = el("div", "tribe-editor__section");
+    this.infernoSection.append(
+      el("p", "tribe-editor__note", "Design Gauntlet and Moloch tier yards. Start blank, from a Descent or Moloch yard, or open a saved one."),
+      startRow,
+    );
+
+    this.panel.setContent(tabs, this.tribeSection, this.infernoSection, this.openButton, this.message);
+    this.setMode(options.initialMode ?? "tribe");
+  }
+
+  /** Shows one mode's picker. */
+  setMode(mode: EditorMode): void {
+    this.mode = mode;
+    this.tribeSection.hidden = mode !== "tribe";
+    if (this.infernoSection) this.infernoSection.hidden = mode !== "inferno";
+    for (const [one, node] of Object.entries(this.modeButtons ?? {})) {
+      node.setAttribute("aria-pressed", String(one === mode));
+      node.classList.toggle("is-active", one === mode);
+    }
+    this.message.textContent = "";
+  }
+
+  private fillInferno(status: InfernoEditorStatus): void {
+    const select = this.infernoSelect!;
+    const group = (label: string, options: { value: string; text: string }[]): HTMLOptGroupElement => {
+      const node = el("optgroup");
+      node.label = label;
+      if (options.length === 0) {
+        const none = el("option", undefined, "None saved yet");
+        none.disabled = true;
+        node.append(none);
+      }
+      for (const one of options) {
+        const option = el("option", undefined, one.text);
+        option.value = one.value;
+        node.append(option);
+      }
+      return node;
+    };
+    const starts = status.sources.map((one) => ({ value: one.key, text: one.label }));
+    for (const slot of status.slots) {
+      select.append(
+        group(
+          `Saved ${slot.name}s`,
+          slot.saved.map((one) => ({ value: `${slot.id}:${one.n}`, text: designedLabel(slot.name, one.n, one.label) })),
+        ),
+      );
+    }
+    select.append(
+      group("New: blank", starts.filter((one) => one.value === "blank")),
+      group("New from a Descent yard", starts.filter((one) => one.value.startsWith("descent:"))),
+      group("New from a Moloch yard", starts.filter((one) => one.value.startsWith("moloch:"))),
+    );
+    // A saved yard first when there is one, else the blank yard.
+    const firstSaved = status.slots.flatMap((slot) => slot.saved.map((one) => `${slot.id}:${one.n}`))[0];
+    select.value = firstSaved ?? "blank";
   }
 
   mount(container: HTMLElement): this {
@@ -130,6 +232,10 @@ export class TribePicker {
   }
 
   private async open(): Promise<void> {
+    if (this.mode === "inferno") {
+      await this.openInferno();
+      return;
+    }
     const tribe = this.tribeSelect.value as TribeId;
     const level = Number(this.levelSelect.value);
     if (!tribe || !Number.isFinite(level)) return;
@@ -137,6 +243,19 @@ export class TribePicker {
     this.message.textContent = "Opening…";
     try {
       await this.options.onOpen(tribe, level);
+    } catch (caught) {
+      this.message.textContent = caught instanceof Error ? caught.message : "Could not open that yard.";
+      this.openButton.disabled = false;
+    }
+  }
+
+  private async openInferno(): Promise<void> {
+    const from = this.infernoSelect?.value;
+    if (!from || !this.options.onOpenInferno) return;
+    this.openButton.disabled = true;
+    this.message.textContent = "Opening…";
+    try {
+      await this.options.onOpenInferno(from);
     } catch (caught) {
       this.message.textContent = caught instanceof Error ? caught.message : "Could not open that yard.";
       this.openButton.disabled = false;
@@ -156,7 +275,16 @@ export interface TribeEditBarOptions {
   onPick: () => void;
   /** Back to the player's own yard. */
   onExit: () => void;
+  /** Opens the flat 2D plan (the Yard Planner's Blueprint view). */
+  onPlan2d?: () => void;
 }
+
+/** The editor bars' "2D plan" button: the Yard Planner on its flat Blueprint view. */
+export const plan2dButton = (onPlan2d: () => void): HTMLButtonElement => {
+  const node = button("2D plan", onPlan2d, "btn tribe-editor__plan2d");
+  node.title = "Move, store and remove buildings on a flat plan, then Apply. Its view button goes back to the yard.";
+  return node;
+};
 
 export class TribeEditBar {
   readonly panel: Panel;
@@ -176,6 +304,7 @@ export class TribeEditBar {
       closable: false,
     });
 
+    const mode = el("p", "tribe-editor__mode-chip", "Mode: Map Room 2 tribe");
     const source = el(
       "p",
       "tribe-editor__note",
@@ -186,7 +315,7 @@ export class TribeEditBar {
     const hint = el(
       "p",
       "tribe-editor__note",
-      "Build and upgrade free and instant, no limits. Move buildings with Layout, then Apply.",
+      "Build and upgrade free and instant, no limits. Move buildings with Layout or 2D plan, then Apply.",
     );
 
     this.saveButton = button(`Save as ${edit.name} level ${edit.level}`, () => void this.save(), "btn btn--primary");
@@ -202,8 +331,9 @@ export class TribeEditBar {
 
     const ways = el("div", "tribe-editor__ways");
     ways.append(button("Other tribe/level", () => options.onPick()), button("Exit to my yard", () => options.onExit()));
+    const plan = options.onPlan2d ? [plan2dButton(options.onPlan2d)] : [];
 
-    this.panel.setContent(source, hint, this.saveButton, this.resetButton, this.message, this.selection, this.housing, ways);
+    this.panel.setContent(mode, source, hint, ...plan, this.saveButton, this.resetButton, this.message, this.selection, this.housing, ways);
     this.renderSelection();
     this.renderHousing();
   }

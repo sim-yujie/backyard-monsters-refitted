@@ -199,6 +199,8 @@ export interface ApplyPanelOptions {
   slotName: string | null;
   /** True when the plan has edits the slot does not carry. */
   dirty: boolean;
+  /** Buildings the Apply takes out of the yard (the tribe yard editor's drawer, LOCAL only). */
+  removed?: number;
   onConfirm: (choice: { saveFirst: boolean }) => void;
   onClose: () => void;
 }
@@ -227,6 +229,8 @@ export const applyPanel = (options: ApplyPanelOptions): Panel => {
     options.moved === 0
       ? "Nothing will move."
       : `${options.moved} ${options.moved === 1 ? "building" : "buildings"} will move.`;
+  const removed = options.removed ?? 0;
+  if (removed > 0) heading.textContent += ` ${removed} ${removed === 1 ? "building" : "buildings"} in the drawer will be removed.`;
 
   const saveBox = checkbox(
     options.slotName ? `Save to “${options.slotName}” first` : "Save this layout first",

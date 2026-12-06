@@ -105,3 +105,99 @@ export interface TribeResetResponse extends ApiEnvelope {
  */
 export const resetTribeCamps = (tribe: TribeId, level: number): Promise<TribeResetResponse> =>
   postJson<TribeResetResponse>(`${PREFIX}/reset`, { tribe, level });
+
+/* ── The Inferno mode (owner, 5 Dec 2026) ───────────────────────────────
+ *
+ *   GET  /api/:apiVersion/dev/tribe-editor/inferno/status
+ *   GET  /api/:apiVersion/dev/tribe-editor/inferno/yard   from
+ *   POST /api/:apiVersion/dev/tribe-editor/inferno/save   slot, n, label, from, overwrite, buildingdata, …
+ *
+ * The owner designs the Gauntlet's pit floors and the new Moloch tiers
+ * (`server/src/controllers/tribeEditor/infernoEditor.ts`).
+ */
+
+const INFERNO_PREFIX = `${PREFIX}/inferno`;
+
+/** The two kinds of designed Inferno yard. */
+export type DesignedSlot = "gauntlet" | "molochTier";
+
+/** A yard to start from: `blank`, `descent:N`, `moloch:<baseid>`, `gauntlet:N`, `molochTier:N`. */
+export interface InfernoSource {
+  key: string;
+  label: string;
+}
+
+export interface DesignedYardSummary {
+  n: number;
+  label: string;
+  from: string;
+  savedAt: string;
+}
+
+export interface DesignedSlotStatus {
+  id: DesignedSlot;
+  /** "Gauntlet yard", "Moloch tier yard". */
+  name: string;
+  /** The highest number it takes. */
+  max: number;
+  saved: DesignedYardSummary[];
+}
+
+export interface InfernoEditorStatus extends ApiEnvelope {
+  enabled: true;
+  sources: InfernoSource[];
+  slots: DesignedSlotStatus[];
+}
+
+export interface InfernoYardResponse extends ApiEnvelope {
+  /** The start key it opened from. */
+  from: string;
+  /** "Descent yard 1", "Gauntlet yard 3", … */
+  fromLabel: string;
+  /** The saved yard it opened, when it is one. */
+  slot: { slot: DesignedSlot; n: number; label: string } | null;
+  /** An Inferno yard (`type: "inferno"`). */
+  yard: BaseLoadResponse;
+}
+
+export interface InfernoSaveBody {
+  slot: DesignedSlot;
+  n: number;
+  label: string;
+  from: string;
+  /** Required to replace a yard already saved under that number. */
+  overwrite: boolean;
+  buildingdata: BuildingDataMap;
+  monsters?: Record<string, unknown>;
+  academy?: Record<string, unknown>;
+  lockerdata?: Record<string, unknown>;
+}
+
+export interface InfernoSaveResponse extends InfernoEditorStatus {
+  slot: DesignedSlot;
+  n: number;
+  label: string;
+  /** The yard's file, relative to the server folder. */
+  file: string;
+  buildings: number;
+}
+
+/** The Inferno mode's status, or null when this server has the editor off. */
+export const infernoEditorStatus = async (): Promise<InfernoEditorStatus | null> => {
+  if (!tribeEditorBuild()) return null;
+  try {
+    const status = await get<InfernoEditorStatus>(`${INFERNO_PREFIX}/status`);
+    return status.enabled === true ? status : null;
+  } catch (caught) {
+    if (caught instanceof ApiError) return null;
+    throw caught;
+  }
+};
+
+/** The yard a start key names, as an Inferno yard to edit. */
+export const loadInfernoEditYard = (from: string): Promise<InfernoYardResponse> =>
+  get<InfernoYardResponse>(`${INFERNO_PREFIX}/yard`, { from });
+
+/** "Save as Gauntlet yard N" / "Save as Moloch tier yard N". */
+export const saveInfernoYard = (body: InfernoSaveBody): Promise<InfernoSaveResponse> =>
+  postJson<InfernoSaveResponse>(`${INFERNO_PREFIX}/save`, { ...body });
