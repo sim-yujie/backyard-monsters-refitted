@@ -28,6 +28,7 @@ import { isShinyLocked } from "../../../services/user/shinyLock.js";
 import { voidOutpostInvites } from "../../../services/mail/inviteRules.js";
 import { quoteTakeover } from "../../../services/maproom/v2/takeoverCost.js";
 import { takeoverRefusal } from "../../../services/maproom/v2/takeoverRules.js";
+import { withoutYardage } from "../../../services/maproom/v2/campPlot.js";
 import { holdsTakeoverGrant } from "../../../services/maproom/v2/takeoverGrant.js";
 import { endTakeoverGrant, readTakeoverGrant } from "../../../services/maproom/v2/takeoverGrantStore.js";
 import { isAttackActive } from "../../../services/base/isAttackActive.js";
@@ -244,6 +245,9 @@ export const takeoverCell: KoaController = async (ctx) => {
     if (cellSave.type === BaseType.TRIBE) {
       cellSave.type = BaseType.OUTPOST;
       cellSave.buildingdata = {};
+      // A camp saved by the tribe yard editor carries its large plot as
+      // yardage (`campPlot.ts`); the outpost starts on its own, like any other.
+      cellSave.storedata = withoutYardage(cellSave.storedata);
       cellSave.wmid = 0;
     }
 

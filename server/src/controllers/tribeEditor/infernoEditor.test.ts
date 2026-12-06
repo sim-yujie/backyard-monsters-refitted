@@ -115,6 +115,11 @@ describe("Inferno yard editor: where a yard starts", () => {
     expect(answer.slot).toBeNull();
     expect(infernoEditorYard("nowhere", 2503)).toBeNull();
   });
+
+  test("the editor's yard stands on the largest Inferno plot: every Inferno More Yardage step (owner, 6 Dec 2026)", () => {
+    expect(infernoEditorYard("descent:1", 2503)!.yard.storedata).toEqual({ ENL: { q: 5 } });
+    expect(descent1.storedata).toEqual({});
+  });
 });
 
 describe("Inferno yard editor: saving", () => {
@@ -139,6 +144,8 @@ describe("Inferno yard editor: saving", () => {
     });
     expect(saved.yard.monsters).toEqual({ IC1: 12 });
     expect(saved.yard.academy).toEqual({ IC1: { level: 3 } });
+    // Fought on the plot it was designed on: a Moloch yard's attack reads ENL.
+    expect(saved.yard.storedata).toEqual({ ENL: { q: 5 } });
   });
 
   test("round trip: a Gauntlet yard and a Moloch tier yard save to their own files and load back", async () => {

@@ -157,9 +157,13 @@ export const tileLine = (offer: BuildOffer, kind: YardKind = "main"): string => 
     case "maxed":
       return `${offer.owned} of ${offer.most} · all built`;
     default:
-      return `${offer.owned} of ${offer.allowed} built`;
+      return builtLine(offer);
   }
 };
+
+/** "2 of 3 built"; just "2 built" where nothing caps the count (the tribe yard editor). */
+const builtLine = (offer: Pick<BuildOffer, "owned" | "allowed">): string =>
+  Number.isFinite(offer.allowed) ? `${offer.owned} of ${offer.allowed} built` : `${offer.owned} built`;
 
 /** "a Housing", "3 Hatcheries at level 2". */
 const plural = (name: string): string => {
@@ -721,7 +725,7 @@ export class BuildMenu {
     count.textContent =
       offer.stored !== null || offer.status === "locked"
         ? tileLine(offer, kind)
-        : `${offer.owned} of ${offer.allowed} built`;
+        : builtLine(offer);
     head.append(title, count);
 
     const blurb = document.createElement("p");

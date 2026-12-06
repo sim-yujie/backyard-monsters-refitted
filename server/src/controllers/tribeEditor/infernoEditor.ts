@@ -26,6 +26,7 @@ import { logRequest } from "../../middleware/logRequest.js";
 import type { SaveData } from "../../types/EntityData.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { logger } from "../../utils/logger.js";
+import { INFERNO_PLOT_EXPANSION, withEditorPlot } from "../../services/maproom/v2/campPlot.js";
 import { cleanBuilding } from "./tribeEditor.js";
 
 /**
@@ -179,6 +180,8 @@ export const infernoEditorYard = (key: string, userid: number) => {
     yard: {
       ...save,
       buildingdata: (save.buildingdata ?? {}) as Record<string, unknown>,
+      // The largest Inferno plot (`campPlot.ts`).
+      storedata: withEditorPlot(save.storedata, INFERNO_PLOT_EXPANSION),
       baseid: "0",
       type: "inferno",
       userid,
@@ -268,6 +271,8 @@ export const designedYardFrom = (body: InfernoSaveBody, savedAt: string = new Da
     type: "iwm",
     name: "",
     buildingdata,
+    // Designed on the largest Inferno plot, and fought on it (`campPlot.ts`).
+    storedata: withEditorPlot(base.storedata, INFERNO_PLOT_EXPANSION),
     buildinghealthdata: {},
     monsters: counted(body.monsters ?? ((base.monsters ?? {}) as Record<string, number>)),
     academy: body.academy ?? base.academy ?? {},

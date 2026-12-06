@@ -26,6 +26,7 @@ import { GENERAL_STORE_TYPE } from "@/game/yard/shop";
 import { researchOn } from "@/game/monsters/lab";
 import { siteOfType } from "@/game/siege/siege";
 import { costLessBy, weekendPercent } from "@/game/weekend";
+import { isTribeEditing } from "@/game/tribeEditor/tribeEditSession";
 import {
   isSurfaceInferno,
   purseFunds,
@@ -408,6 +409,23 @@ export const upgradeOffer = (
       instant: type !== MAP_ROOM_TYPE && !wall,
       gate: { reason: "maxLevel", level: from },
       instantGate: { reason: "maxLevel", level: from },
+      inferno: isSurfaceInferno(type, context.yard.kind),
+    };
+  }
+
+  // The tribe yard editor (LOCAL only): every step free and at once, whatever
+  // the Town Hall, the workers or the purse (owner, 6 Dec 2026). The editor
+  // bar also sets any level directly.
+  if (isTribeEditing()) {
+    return {
+      from,
+      to: from + 1,
+      cost: ZERO,
+      seconds: 0,
+      instantPrice: 0,
+      instant: false,
+      gate: null,
+      instantGate: null,
       inferno: isSurfaceInferno(type, context.yard.kind),
     };
   }

@@ -205,6 +205,8 @@ export class TribeYardSim {
       case "yard/build":
       case "yard/build/instant":
         return this.build(body);
+      case "yard/build/walls":
+        return this.buildWalls(body);
       case "yard/build/cancel":
       case "yard/recycle":
         return this.recycle(num(body.id));
@@ -275,6 +277,24 @@ export class TribeYardSim {
     const id = this.nextId();
     this.buildings()[String(id)] = { X: x, Y: y, t, id };
     return this.state({ id, t, x, y, seconds: 0, finished: true, cost: { ...ZERO_COST }, points: 0, credits: 0 });
+  }
+
+  /** A drawn line of wall Blocks: every cell built at once, free, none left out (no count limit here). */
+  private buildWalls(body: Record<string, unknown>): ApiEnvelope {
+    const t = num(body.type);
+    if (t <= 0 || maxLevel(t, this.kind) === 0) throw refuse("That cannot be built.", 400);
+    const cells = parsed<unknown[]>(body.cells) ?? [];
+    const built: { id: number; x: number; y: number }[] = [];
+    for (const cell of cells) {
+      if (!Array.isArray(cell)) continue;
+      const x = num(cell[0]);
+      const y = num(cell[1]);
+      const id = this.nextId();
+      this.buildings()[String(id)] = { X: x, Y: y, t, id };
+      built.push({ id, x, y });
+    }
+    if (built.length === 0) throw refuse("Draw a line first.", 400);
+    return this.state({ t, built, refused: [], cost: { ...ZERO_COST }, points: 0 });
   }
 
   private recycle(id: number): ApiEnvelope {

@@ -1,4 +1,4 @@
-import { yardSize } from "../YardGrid";
+import { wildYardSize, yardSize } from "../YardGrid";
 import { isRevampDecoration } from "../revampDecorations";
 
 /**
@@ -155,6 +155,23 @@ export interface PlotBounds {
 /** Plot half-extents for an expansion level. */
 export const plotBounds = (expansionLevel: number): PlotBounds => {
   const [width, height] = yardSize(expansionLevel);
+  return { halfWidth: width / 2, halfHeight: height / 2 };
+};
+
+/** The parts of a yard its plot is read from. */
+export interface PlotSource {
+  readonly expansionLevel: number;
+  /** A wild monster camp's plot (the tribe yard editor's yards): the grown one. */
+  readonly wild?: boolean;
+}
+
+/** A yard's plot size in yard units: the store's, or the grown one of a wild yard (`wildYardSize`). */
+export const plotSizeOf = (yard: PlotSource): readonly [number, number] =>
+  yard.wild ? wildYardSize(yard.expansionLevel) : yardSize(yard.expansionLevel);
+
+/** A yard's plot half-extents ({@link plotSizeOf}). */
+export const plotBoundsOf = (yard: PlotSource): PlotBounds => {
+  const [width, height] = plotSizeOf(yard);
   return { halfWidth: width / 2, halfHeight: height / 2 };
 };
 

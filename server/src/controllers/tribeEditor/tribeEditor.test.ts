@@ -103,6 +103,14 @@ describe("tribe yard editor data", () => {
     expect(answer.yard).toMatchObject({ baseid: "0", type: "main", userid: 2503, level: 33, outposts: [] });
   });
 
+  test("the editor's yard and a saved one stand on the largest plot: every More Yardage step (owner, 6 Dec 2026)", () => {
+    expect(editorYard("kozu", 33, 2503).yard.storedata).toEqual({ ENL: { q: 6 } });
+    const yard = savedYard({ tribe: "kozu", level: 31, buildingdata: { "0": { X: 0, Y: 0, t: 14, l: 9, id: 0 } } });
+    expect(yard.storedata).toEqual({ ENL: { q: 6 } });
+    // The shared layout is never changed.
+    expect(kozu[0]!.storedata).toEqual({});
+  });
+
   test("a save body reads its yard whether sent as an object or as the JSON string the server's edge makes of it", () => {
     const buildingdata = { "3": { X: 1, Y: 2, t: 22, l: 2, id: 3, m: { C5: 4 } } };
     for (const sent of [buildingdata, JSON.stringify(buildingdata)]) {
