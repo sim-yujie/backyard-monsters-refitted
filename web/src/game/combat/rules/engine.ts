@@ -511,7 +511,16 @@ const ownCellMiddle = (value: number, anchor: number, size: number): number => {
  *    - An attacker turns on a defender that hits it or that comes within its
  *      reach, fights it until one of them dies, then goes back to buildings.
  *      Healers and Eye-ras do not. A ground attacker in melee cannot reach a
- *      flying defender. It walks straight at its foe, walls or no walls.
+ *      flying defender. It walks straight at its foe, but an attacker on foot
+ *      never steps into a standing wall to get there (patch 10.2, owner, desk
+ *      gorgo-wall, 6 Dec 2026, fix B, {@link BattleOptions.wallStopsChase}):
+ *      with a wall on the line and the foe out of its reach, it drops that
+ *      foe and goes back to its building route, which mostly breaks the wall
+ *      in its way. A foe within its reach it still strikes across the wall.
+ *      Defenders keep walking through walls, as Flash's do: a creep or a
+ *      champion that `defend`s routes with walls priced as open ground
+ *      (`MonsterBase.as:1173-1185`, `PATHING.as:355-357`) or walks straight
+ *      in close (`CreepBase.as:577-579`, `ChampionBase.as:486-488`).
  *      Krallen alone, since patch 8.6 (owner, 25 Nov 2026,
  *      {@link BattleOptions.flashKrallen}), turns as Flash's did: only on a
  *      defender that reaches or hits her, or strikes within 50 of her
@@ -871,6 +880,19 @@ export interface BattleOptions {
    * as every page and the server fight a new attack.
    */
   readonly powerlessKorath?: boolean;
+  /**
+   * Whether an attacker on foot keeps out of standing walls when it turns on a
+   * defender (patch 10.2, owner, desk gorgo-wall, 6 Dec 2026, fix B): while
+   * the defender is out of its reach and a standing wall lies on the straight
+   * line to it ({@link PathGrid.walkClear}), it does not chase that defender
+   * and keeps to its building route; within its reach it still strikes across
+   * the wall. Before, it walked straight at its foe through any wall (issue
+   * #195; Gorgo was seen crossing a wall to a bunker's D.A.V.E.s). Flyers and
+   * burrowers are not on foot. Absent or true, walls stop the chase; false
+   * is the rule before, for an attack started under older rules (the
+   * server's replay of its session), which plays as it was fought.
+   */
+  readonly wallStopsChase?: boolean;
 }
 
 /**
@@ -2859,6 +2881,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     wholeHealthRules ? Math.sign(hp) * Math.round(Math.abs(hp)) : hp;
   /** A Rezghul's zombie rises on a whole full health (`BattleOptions.wholeZombieHealth`). */
   const wholeZombieRules = options.wholeZombieHealth !== false;
+  /** An attacker on foot keeps out of walls on a chase (`BattleOptions.wallStopsChase`). */
+  const wallStopsChaseRules = options.wallStopsChase !== false;
   /**
    * A champion's reach to `foe` when `foe` is a flyer it shoots (Breath of
    * Fire, Ice Shards; `champions.ts` {@link flyerReachOf}, owner 1 Dec 2026),
@@ -6853,15 +6877,37 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     );
   };
 
+  /**
+   * Whether `creep` strikes `foe` from where it stands, rather than steps at it.
+   * An attacking champion shoots a flyer from its flyer reach. (A defending
+   * one runs `tickCageChampion`, never this, so Flash's defending Korath's
+   * double, `ChampionBase.as:876`, had no path here; the owner dropped it.)
+   */
+  const strikesFoe = (creep: Creep, foe: Creep, squared: number): boolean => {
+    const range = flyerShotReach(creep, foe) ?? creep.range;
+    return (
+      (squared < creepReach(range) && (creep.friendly || seesFoe(creep, foe, squared))) ||
+      creep.heldBy === foe.id
+    );
+  };
+
+  /**
+   * Whether an attacker on foot would have to step into a standing wall to
+   * reach `foe` (`BattleOptions.wallStopsChase`, owner's fix B, 6 Dec 2026):
+   * the foe is out of its reach and a wall stands on the straight line to it.
+   * Such a foe is not chased: the attacker keeps to its buildings.
+   */
+  const walledOff = (creep: Creep, foe: Creep): boolean =>
+    wallStopsChaseRules &&
+    !creep.friendly &&
+    !creep.flying &&
+    !creep.burrows &&
+    !strikesFoe(creep, foe, screenPxCreepsSquared(creep, foe)) &&
+    !grid.walkClear(creep.ix, creep.iy, foe.ix, foe.iy);
+
   const fight = (creep: Creep, foe: Creep): void => {
     const squared = screenPxCreepsSquared(creep, foe);
-    // An attacking champion shoots a flyer from its flyer reach. (A defending
-    // one runs `tickCageChampion`, never this, so Flash's defending Korath's
-    // double, `ChampionBase.as:876`, had no path here; the owner dropped it.)
-    const range = flyerShotReach(creep, foe) ?? creep.range;
-    creep.atTarget =
-      (squared < creepReach(range) && (creep.friendly || seesFoe(creep, foe, squared))) ||
-      creep.heldBy === foe.id;
+    creep.atTarget = strikesFoe(creep, foe, squared);
     // A defending Bolt blinks at its foe; an attacker's blink ends when it turns to fight.
     const blinks = creep.friendly && creep.rank > 0 && creep.monsterId === BOLT_ID;
     if (creep.blinkHops > 0 && (creep.atTarget || !blinks)) stopBlink(creep);
@@ -6958,13 +7004,17 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
    * attacker goes back to the buildings.
    */
   const engage = (creep: Creep): boolean => {
-    const usable = (other: Creep | undefined): other is Creep =>
+    const fightable = (other: Creep | undefined): other is Creep =>
       !!other &&
       other.friendly &&
       other.hp > 0 &&
       !other.gone &&
       other.targetable &&
       canHit(creep.hitFlags, other.flags);
+    // A foe past a wall and out of reach is dropped, or never taken up, so
+    // the attacker keeps to its building route (owner's fix B, 6 Dec 2026).
+    const usable = (other: Creep | undefined): other is Creep =>
+      fightable(other) && !walledOff(creep, other);
     let foe = creep.targetCreep >= 0 ? byCreepId.get(creep.targetCreep) : undefined;
     // A defending champion that has been at it comes first ({@link holdChampion}).
     if (creep.heldBy >= 0) {
@@ -6992,7 +7042,9 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
         .inRange(2 * Math.sqrt(reach), creep.x, creep.y, creep.hitFlags)
         .find(({ creep: other }) => {
           const squared = screenPxCreepsSquared(creep, other);
-          return squared < (flyerShot > 0 && other.flying ? flyerShot : ground);
+          return (
+            squared < (flyerShot > 0 && other.flying ? flyerShot : ground) && usable(other)
+          );
         })
         ?.creep;
     }

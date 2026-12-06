@@ -88,7 +88,10 @@ export interface BattleAttacker extends LootAttacker {
  * 2026) and the engine's end counts (2 Dec 2026) went in. And so does beta 10
  * after main's 9.6 was merged back, `3f7ffb103a0aa6d9`: an attack started on
  * it and landed after the longer flyer reach and the engine's end counts went
- * in.
+ * in. Beta 10 as it went live, `340b93ee964833b5`, and patch 10.1 as it went
+ * live, `b084806ece6e0414`, keep both too: an attack started on either and
+ * landed after patch 10.2's wall rule (an attacker on foot keeps out of walls
+ * on a chase, 6 Dec 2026) went live.
  */
 const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
   "92ea2dbbfe06531c",
@@ -105,6 +108,8 @@ const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
   "8021e5803bbdf2e4",
   "82b85d011f8e0b63",
   "3f7ffb103a0aa6d9",
+  "340b93ee964833b5",
+  "b084806ece6e0414",
 ];
 
 /**
@@ -122,7 +127,9 @@ const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
  * the longer flyer reach and the engine's end counts) replaced, and beta 10's
  * after main's 9.6 was merged back, `3f7ffb103a0aa6d9`, which the longer
  * flyer reach (1 Dec 2026) and the engine's end counts (2 Dec 2026) replaced.
- * Every older version raises on the fraction, beta 10's before main's 9.4 was
+ * Beta 10's as it went live, `340b93ee964833b5`, and patch 10.1's,
+ * `b084806ece6e0414`, keep it too: patch 10.2's wall rule (6 Dec 2026)
+ * replaced them. Every older version raises on the fraction, beta 10's before main's 9.4 was
  * merged back (`1fcca3d9e14dafab`) too. When a later change moves the version
  * again, list the one it replaces here (and in
  * {@link WHOLE_HEALTH_RULES_SINCE_8_7}).
@@ -134,6 +141,8 @@ const WHOLE_ZOMBIE_HEALTH_RULES_SINCE_9_4: readonly string[] = [
   "8021e5803bbdf2e4",
   "82b85d011f8e0b63",
   "3f7ffb103a0aa6d9",
+  "340b93ee964833b5",
+  "b084806ece6e0414",
 ];
 
 /**
@@ -212,6 +221,11 @@ export const battleReplayInput = ({
   const wholeHealth = rulesNow || stampIn(WHOLE_HEALTH_RULES_SINCE_8_7);
   const wholeZombieHealth = rulesNow || stampIn(WHOLE_ZOMBIE_HEALTH_RULES_SINCE_9_4);
   const powerlessKorath = stampIn(POWERLESS_KORATH_RULES_9_6);
+  // Patch 10.2's wall rule (owner's fix B, 6 Dec 2026) is new with these
+  // rules: an attack started under any older ones replays with its attackers
+  // walking through walls at a defender, as it was fought. When a later
+  // change moves the version again, list this one in a gate of its own.
+  const wallStopsChase = rulesNow;
   const fighter: LootAttacker = {
     academy,
     champion: attacker.champion ?? null,
@@ -270,6 +284,9 @@ export const battleReplayInput = ({
     // 9.6's rules, as it was fought; beta 10's own rules and every older
     // version fight him with the powers his power level gives.
     powerlessKorath,
+    // An attacker on foot keeps out of walls on a chase (patch 10.2) only in
+    // an attack started under these rules.
+    wallStopsChase,
   };
 };
 
