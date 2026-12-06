@@ -26,7 +26,7 @@ import {
   tileShowsIcon,
 } from "./blueprint";
 import type { Corners } from "./marquee";
-import { DECORATION_HEIGHT, DECORATION_WIDTH, isDecoration } from "./placement";
+import { DECORATION_HEIGHT, DECORATION_WIDTH, isDecoration, plotSizeOf } from "./placement";
 import { dashedRect } from "./PlannerOverlay";
 
 /**
@@ -276,13 +276,13 @@ export class BlueprintLayer {
 
   /** What "zoom to fit" frames: the plot, with a little air around it. */
   fitRect(): Rect {
-    const [width, height] = yardSize(this.yard?.expansionLevel ?? 0);
+    const [width, height] = plotSizeOf(this.yard ?? { expansionLevel: 0 });
     return centredRect(width / 2 + 40, height / 2 + 40);
   }
 
   /** The plot outline in world pixels, clockwise from the top-left. */
   plotCorners(): Corners {
-    const [width, height] = yardSize(this.yard?.expansionLevel ?? 0);
+    const [width, height] = plotSizeOf(this.yard ?? { expansionLevel: 0 });
     return rectCorners(centredRect(width / 2, height / 2));
   }
 
@@ -412,9 +412,10 @@ export class BlueprintLayer {
     g.stroke({ width: 1, color: GRID_LINE, alpha: 0.08 });
 
     // The next expansion, if there is one, as a dashed outline behind the plot.
-    const [width, height] = yardSize(yard.expansionLevel);
+    // A wild yard (the tribe yard editor's) has its grown plot and no next one.
+    const [width, height] = plotSizeOf(yard);
     const [nextWidth, nextHeight] = yardSize(yard.expansionLevel + 1);
-    if (nextWidth > width) {
+    if (!yard.wild && nextWidth > width) {
       const next = centredRect(nextWidth / 2, nextHeight / 2);
       g.rect(next.x, next.y, next.width, next.height).fill({ color: 0xffffff, alpha: 0.08 });
       dashedRect(g, next, { color: 0xeeeeee, alpha: 0.7, width: 2 });

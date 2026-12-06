@@ -570,8 +570,9 @@ export class YardStore implements YardStoreReader, YardStoreActions {
   }
 
   get yard(): Yard {
-    // A tribe camp in the editor stands on the plot a camp grows to (`readYard`).
-    this.cachedYard ??= readYard(this.current, isTribeEditing() ? { wild: true } : {});
+    // A tribe camp in the editor stands on the plot a camp grows to (`readYard`),
+    // with its edge drawn so the owner sees where building stops.
+    this.cachedYard ??= readYard(this.current, isTribeEditing() ? { wild: true, plotEdge: true } : {});
     return this.cachedYard;
   }
 

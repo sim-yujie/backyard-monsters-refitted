@@ -256,9 +256,9 @@ export interface BuildOffer {
   readonly atOnce: boolean;
   /** How many the yard holds, those still being built included. */
   readonly owned: number;
-  /** How many the Town Hall allows now. */
+  /** How many the Town Hall allows now (`Infinity` in the tribe yard editor: no limit). */
   readonly allowed: number;
-  /** The most any Town Hall allows; owning this many earns the tick. */
+  /** The most any Town Hall allows; owning this many earns the tick (`Infinity` in the editor). */
   readonly most: number;
   readonly status: BuildStatus;
   readonly needs: readonly BuildNeed[];
@@ -490,7 +490,9 @@ export const buildOffer = (type: number, context: BuildContext): BuildOffer | nu
   }
 
   // The tribe yard editor (LOCAL only): wild monster tribes do not follow the
-  // player's rules (owner, 2 Nov 2026), so everything is free, instant and unlimited.
+  // player's rules (owner, 2 Nov 2026), so everything is free, instant and unlimited:
+  // no count of any type is capped (owner, 6 Dec 2026), so a drawn line of walls
+  // is not cut short either (`wallLine.ts` `lineBudgetOf`).
   if (isTribeEditing()) {
     return {
       type,
@@ -499,8 +501,8 @@ export const buildOffer = (type: number, context: BuildContext): BuildOffer | nu
       seconds: 0,
       atOnce,
       owned,
-      allowed: Math.max(owned + 1, allowed),
-      most: Math.max(owned + 1, most),
+      allowed: Number.POSITIVE_INFINITY,
+      most: Number.POSITIVE_INFINITY,
       status: "ready",
       needs: [],
       instantPrice: 0,

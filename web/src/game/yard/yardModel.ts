@@ -141,6 +141,11 @@ export interface Yard {
   /** A wild monster camp, on the plot `WMBASE.Setup` grows it to (`wildYardSize`). */
   readonly wild?: boolean;
   /**
+   * The plot edge is drawn although the yard is foreign: the tribe yard
+   * editor's yard (LOCAL only), where the edge is where building stops.
+   */
+  readonly plotEdge?: boolean;
+  /**
    * Which props table the yard reads: `outpost` for a player's outpost (its
    * save's `type`), whose limits, prices and level caps are its own and whose
    * core stands in for the Town Hall; `main` for everything else.
@@ -310,6 +315,8 @@ export interface ReadYardOptions {
    * though its load reads as an Inferno yard.
    */
   readonly wild?: boolean;
+  /** Draw the plot edge even on a foreign yard: the tribe yard editor's (see `Yard.plotEdge`). */
+  readonly plotEdge?: boolean;
 }
 
 /** The `type` a wild monster camp's save carries (`server/src/enums/Base.ts`). */
@@ -443,6 +450,7 @@ export const readYard = (response: BaseLoadResponse, options: ReadYardOptions = 
     expansionLevel,
     foreign,
     ...(wild && { wild }),
+    ...(options.plotEdge === true && { plotEdge: true }),
     kind,
     cellHeight: typeof response.cellheight === "number" ? response.cellheight : 0,
     landRangePct: landFeatureEffect(response.landfeature).range,
