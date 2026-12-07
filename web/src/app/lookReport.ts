@@ -2,6 +2,7 @@ import { getSession } from "@/api/auth";
 import { postJson } from "@/api/http";
 import type { ApiEnvelope } from "@/api/types";
 import { savedClassicLook, savedMusicChoice, type MusicChoice } from "@/game/classicLook";
+import { mapHoldHere, type MapHold } from "@/game/maproom/prepareRescue";
 import { quality, type Quality } from "@/game/quality";
 import { savedFontChoice, type FontChoice } from "@/ui/fontChoice";
 
@@ -22,6 +23,12 @@ export interface LookChoices {
   readonly music: MusicChoice;
   readonly quality: Quality;
   readonly font: FontChoice;
+  /**
+   * Whether Map Room 2 is held back on this device (patch 10.3, `maproom/prepareRescue.ts`):
+   * `low`, `plain`, or `ok` for a device nothing holds back. A settled state, counted with SQL
+   * over `user.look_map`, instead of an error row on every page load.
+   */
+  readonly map: MapHold;
 }
 
 /** The choices as saved in this browser: what the game uses from the next load on. */
@@ -30,6 +37,7 @@ export const currentLook = (): LookChoices => ({
   music: savedMusicChoice(),
   quality: quality(),
   font: savedFontChoice(),
+  map: mapHoldHere(),
 });
 
 export type LookSender = (look: LookChoices) => Promise<unknown>;

@@ -137,6 +137,14 @@ export class User {
   @Property({ type: "string", length: 8, nullable: true })
   look_font?: string | null;
 
+  /**
+   * Whether Map Room 2 is held back on the player's device (patch 10.3):
+   * `ok`, `low` or `plain` (`services/user/lookReport.ts`). A settled state,
+   * counted here with SQL instead of an `app_error` row on every page load.
+   */
+  @Property({ type: "string", length: 8, nullable: true })
+  look_map?: string | null;
+
   /** When the client last sent the look choices. */
   @Property({ type: "Date", nullable: true })
   look_seen_at?: Date | null;

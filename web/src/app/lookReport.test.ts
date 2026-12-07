@@ -4,19 +4,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/api/auth", () => ({ getSession: () => ({ userId: 42 }) }));
 
 import { currentLook, LOOK_RESEND_MS, reportLook, resetLookReport, type LookChoices } from "./lookReport";
+import { LATCH_RELEASE } from "@/game/maproom/prepareRescue";
+import { resetOldRescueDrop } from "@/game/maproom/prepareRescue";
 
 /**
  * Which look the player uses, sent to the server for the owner's dashboard
  * (owner, 4 Nov 2026): once per load, again on a change, never shown.
  */
 
-const MODERN: LookChoices = { style: "modern", music: "style", quality: "high", font: "game" };
+const MODERN: LookChoices = { style: "modern", music: "style", quality: "high", font: "game", map: "ok" };
 const CLASSIC: LookChoices = { ...MODERN, style: "classic" };
 const NOW = 1_000_000_000;
 
 beforeEach(() => {
   resetLookReport();
   localStorage.clear();
+  resetOldRescueDrop();
 });
 
 describe("currentLook", () => {
@@ -29,7 +32,14 @@ describe("currentLook", () => {
     localStorage.setItem("bymr.music", "flash");
     localStorage.setItem("bymr.quality", "low");
     localStorage.setItem("bymr.font", "readable");
-    expect(currentLook()).toEqual({ style: "classic", music: "flash", quality: "low", font: "readable" });
+    expect(currentLook()).toEqual({ style: "classic", music: "flash", quality: "low", font: "readable", map: "ok" });
+  });
+
+  it("carries whether Map Room 2 is held back on this device (patch 10.3)", () => {
+    localStorage.setItem("bymr.mr2PrepareRescue.2", JSON.stringify({ low: true, at: Date.now(), ver: LATCH_RELEASE }));
+    expect(currentLook().map).toBe("low");
+    localStorage.setItem("bymr.mr2PrepareRescue.2", JSON.stringify({ plain: true, at: Date.now(), ver: LATCH_RELEASE }));
+    expect(currentLook().map).toBe("plain");
   });
 });
 

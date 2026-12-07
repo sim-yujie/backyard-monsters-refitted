@@ -3,6 +3,7 @@ import type { Renderer } from "pixi.js";
 import {
   isYardDownload,
   prewarmLevel,
+  prewarmQuality,
   prewarmStarted,
   prewarmStatus,
   resetPrewarm,
@@ -44,6 +45,29 @@ describe("prewarmLevel: whether, and at which Quality, to warm up", () => {
 
   it("does nothing when switched off in the browser (for measuring)", () => {
     expect(prewarmLevel(facts({ switchedOff: true }))).toBeNull();
+  });
+});
+
+/**
+ * Patch 10.3: a device the rescue holds at Low must keep its warm-up. Warming nothing there left
+ * the devices that had already stalled compiling the whole look cold on the map's own thread.
+ */
+describe("prewarmQuality: a held-back device still warms", () => {
+  it("warms at the player's own level on a device the rescue holds at Low", () => {
+    expect(prewarmQuality("high", "rescue")).toBe("high");
+    expect(prewarmQuality("medium", "rescue")).toBe("medium");
+    // And so the warm-up really runs, instead of being skipped as it was on Low.
+    expect(prewarmLevel(facts({ level: prewarmQuality("medium", "rescue") }))).toBe("medium");
+  });
+
+  it("a small device (option 2) still warms nothing", () => {
+    expect(prewarmQuality("medium", "small-device")).toBe("low");
+    expect(prewarmLevel(facts({ level: prewarmQuality("medium", "small-device") }))).toBeNull();
+  });
+
+  it("an ordinary device warms at its own level", () => {
+    expect(prewarmQuality("high", null)).toBe("high");
+    expect(prewarmQuality("low", null)).toBe("low");
   });
 });
 

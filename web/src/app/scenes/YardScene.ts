@@ -72,6 +72,7 @@ import { setMapFocus } from "@/game/maproom/mapFocus";
 import { MapRoomChoice, mapRoomOf, primeFromYard, takePrimedOwnYard } from "@/game/maproom/mapRoute";
 import {
   prewarmLevel,
+  prewarmQuality,
   prewarmStarted,
   prewarmSwitchedOff,
   runPrewarm,
@@ -3296,8 +3297,9 @@ export class YardScene implements Scene {
     if (prewarmStarted()) return;
     const gl = (context.renderer as { gl?: WebGL2RenderingContext }).gl;
     const facts = (): PrewarmFacts => ({
-      // The map's own level here (patch 9.3): a device the map holds at Low warms nothing, as on Low.
-      level: mapLowReasonHere(gl) === null ? quality() : "low",
+      // Patch 10.3: a device the rescue holds at Low still warms at the player's own level
+      // (`prewarmQuality`); a small device still warms nothing.
+      level: prewarmQuality(quality(), mapLowReasonHere(gl)),
       classic: classicLook(),
       mapRoom2: store.kind === "outpost" || (store.kind === "main" && mapRoomOf(store.save) === MapRoomChoice.MAP_ROOM_2),
       painted: paintedMapOn({ serverFlag: store.save.flags?.["mr2painted"] }),

@@ -11,8 +11,9 @@ import {
   type WarmerView,
 } from "./prepareProgress";
 import type { Sight } from "./Sight";
-import { lowMapHere, plainMapHere, PREPARE_RESCUE_KEY } from "./prepareRescue";
-import { resetGraphicsLog } from "@/game/graphicsLog";
+import { LATCH_RELEASE, lowMapHere, OLD_PREPARE_RESCUE_KEY, plainMapHere, PREPARE_RESCUE_KEY, resetOldRescueDrop } from "./prepareRescue";
+
+import { resetGraphicsLog, SESSION_KEY } from "@/game/graphicsLog";
 import { QUALITY_KEY, quality, setMapQualityCap } from "@/game/quality";
 import type { ZoneStore } from "./ZoneStore";
 
@@ -197,10 +198,15 @@ describe("MapRenderer.prepareState when the look can no longer come (patch 9.3)"
   beforeEach(() => {
     resetPreparedThisPage();
     resetGraphicsLog();
+    // `resetGraphicsLog` forgets the page load's count, not the tab's: without this the tests after
+    // the twentieth report in this file reach `SESSION_MAX` and send nothing.
+    sessionStorage.removeItem(SESSION_KEY);
     ready.clear();
     failed.clear();
     sentNow.length = 0;
     localStorage.removeItem(PREPARE_RESCUE_KEY);
+    localStorage.removeItem(OLD_PREPARE_RESCUE_KEY);
+    resetOldRescueDrop();
     localStorage.setItem(QUALITY_KEY, "medium");
     visibility = "visible";
     vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility);
@@ -237,13 +243,24 @@ describe("MapRenderer.prepareState when the look can no longer come (patch 9.3)"
     return { map, ended };
   };
 
-  it("a lost context while the card shows ends it at once, holds the next open at Low and reports at once", () => {
+  /**
+   * A device that already failed once at this level, stamped now (patch 10.3: one failure is a
+   * passing thing, {@link FAIL_LIMIT} of them in a row is the device).
+   */
+  const failedOnce = (atLow: boolean): void =>
+    localStorage.setItem(
+      PREPARE_RESCUE_KEY,
+      JSON.stringify({ ...(atLow ? { failsLow: 1 } : { fails: 1 }), at: Date.now(), ver: LATCH_RELEASE }),
+    );
+
+  it("ONE lost context ends the card and reports, but does not hold the next open at Low (patch 10.3)", () => {
     const { map, ended } = shownAt("medium");
     expect(map.prepareState(1_000)).toEqual({ show: true, percent: 4 });
     map.contextLost(1_500);
     expect(ended).toEqual([{ show: false, percent: 4 }]);
     expect(map.prepareState(2_000)).toEqual({ show: false, percent: 4 });
-    expect(lowMapHere()).toBe(true);
+    // The device is not marked for good on one transient loss; only this open steps down.
+    expect(lowMapHere()).toBe(false);
     expect(plainMapHere()).toBe(false);
     expect(sentNow).toHaveLength(1);
     expect(String(sentNow[0])).toContain("Graphics: map loading stood still: 4% graphics lost");
@@ -252,7 +269,30 @@ describe("MapRenderer.prepareState when the look can no longer come (patch 9.3)"
     expect(quality()).toBe("low");
   });
 
-  it("at Low, a lost context sends the next open to the plain tiles, and this one at once", () => {
+  it("the SECOND lost context in a row holds the next open at Low, and says so once", () => {
+    failedOnce(false);
+    const { map } = shownAt("medium");
+    map.contextLost(1_500);
+    expect(lowMapHere()).toBe(true);
+    expect(plainMapHere()).toBe(false);
+    expect(sentNow).toHaveLength(2);
+    expect(String(sentNow[1])).toContain("Graphics: map held at Low here");
+    expect(String(sentNow[1])).toContain("player's Quality medium");
+  });
+
+  it("the one line names the player's own Quality, not the map's cap (patch 10.3)", () => {
+    failedOnce(true);
+    const { map } = shownAt("medium");
+    // The map is held at Low on this open already, as the scene holds a rescued device.
+    setMapQualityCap("low");
+    map.contextLost(1_500);
+    expect(plainMapHere()).toBe(true);
+    expect(String(sentNow[1])).toContain("Graphics: map on plain tiles here");
+    expect(String(sentNow[1])).toContain("player's Quality medium");
+  });
+
+  it("at Low, two lost contexts send the next open to the plain tiles, and this one at once", () => {
+    failedOnce(true);
     const { map } = shownAt("low");
     map.setPaintedMap(true);
     map.contextLost(1_000);
@@ -261,6 +301,7 @@ describe("MapRenderer.prepareState when the look can no longer come (patch 9.3)"
   });
 
   it("the card ends even if stepping down throws on the dead context", () => {
+    failedOnce(true);
     const { map, ended } = shownAt("low");
     map.setPaintedMap(true);
     (map as unknown as Inside).painted = {
@@ -293,7 +334,7 @@ describe("MapRenderer.prepareState when the look can no longer come (patch 9.3)"
     failed.add("ground-medium");
     expect(map.prepareState(500)).toEqual({ show: false, percent: 4 });
     expect(ended).toHaveLength(1);
-    expect(lowMapHere()).toBe(true);
+    expect(lowMapHere()).toBe(false);
     expect(String(sentNow[0])).toContain("programs failed, waits nothing");
     expect(String(sentNow[0])).toContain("failed place-0, ground-medium");
   });
@@ -303,10 +344,12 @@ describe("MapRenderer.prepareState when the look can no longer come (patch 9.3)"
     failed.add("place-0");
     ready.add("ground-medium");
     expect(map.prepareState(500).show).toBe(true);
-    expect(localStorage.getItem(PREPARE_RESCUE_KEY)).toContain('"unfinished":1');
+    // The card showing keeps nothing at all now (patch 10.3): a closed tab costs this device nothing.
+    expect(localStorage.getItem(PREPARE_RESCUE_KEY)).toBeNull();
   });
 
   it("the first ground programs failing to compile while the card shows is a stall too", () => {
+    failedOnce(true);
     const { map } = shownAt("low");
     (map as unknown as { paintedShaderFailed: boolean; paintedBroken: boolean }).paintedShaderFailed = true;
     (map as unknown as { paintedBroken: boolean }).paintedBroken = true;
@@ -318,7 +361,58 @@ describe("MapRenderer.prepareState when the look can no longer come (patch 9.3)"
     const { map, ended } = shownAt("medium");
     map.prepareState(STALL_MS + 1);
     expect(ended).toEqual([{ show: false, percent: 4 }]);
+    expect(lowMapHere()).toBe(false);
+  });
+
+  it("the stall guard firing TWICE in a row holds the map at Low", () => {
+    failedOnce(false);
+    const { map } = shownAt("medium");
+    map.prepareState(STALL_MS + 1);
     expect(lowMapHere()).toBe(true);
+  });
+
+  it("two tab-closes while the card is up cost the device nothing (the live fault, patch 10.3)", () => {
+    for (let open = 0; open < 2; open += 1) {
+      const { map } = shownAt("medium");
+      // The card is up and moving; the page simply goes away. Nothing else is called.
+      map.prepareState(1_000);
+      map.destroy();
+      localStorage.setItem(QUALITY_KEY, "medium");
+      resetPreparedThisPage();
+    }
+    expect(localStorage.getItem(PREPARE_RESCUE_KEY)).toBeNull();
+    expect(lowMapHere()).toBe(false);
+    expect(plainMapHere()).toBe(false);
+  });
+
+  it("an open that finished never holds the device back, even after an earlier failure", () => {
+    failedOnce(false);
+    const { map } = shownAt("medium");
+    ready.add("place-0");
+    ready.add("ground-medium");
+    (map as unknown as Inside).painted = { drawsLevel: () => true, destroy: () => undefined };
+    expect(map.prepareState(1_000)).toEqual({ show: false, percent: 100 });
+    expect(lowMapHere()).toBe(false);
+    expect(plainMapHere()).toBe(false);
+    expect(localStorage.getItem(PREPARE_RESCUE_KEY)).toBeNull();
+  });
+
+  it("the stall report carries what the graphics said: the WebGL error, the driver's link log and the lost status (patch 10.3)", async () => {
+    const { resetLinkErrors } = await import("./painted/shaderWarmup");
+    resetLinkErrors();
+    const { map } = shownAt("medium");
+    const inside = map as unknown as { gl: unknown; lostStatus: string };
+    inside.gl = { isContextLost: () => false, getError: () => 0x0505 };
+    inside.lostStatus = "GPU process crashed";
+    map.prepareState(STALL_MS + 1);
+    expect(String(sentNow[0])).toContain("gl OUT_OF_MEMORY");
+    expect(String(sentNow[0])).toContain('lost "GPU process crashed"');
+  });
+
+  it("says nothing extra when the graphics have nothing to say", () => {
+    const { map } = shownAt("medium");
+    map.prepareState(STALL_MS + 1);
+    expect(String(sentNow[0])).toContain("map at medium)");
   });
 
   it("a lost context after the card finished, or before it showed, changes nothing", () => {

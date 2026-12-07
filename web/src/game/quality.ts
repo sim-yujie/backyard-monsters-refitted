@@ -243,7 +243,15 @@ export const setDeviceDefaultQuality = (level: Quality | null): void => {
  * one (`safeMode.ts`).
  */
 export const quality = (store: Storage | null = storage(), fallback: () => Quality = deviceDefaultQuality): Quality =>
-  lowerQuality(lowerQuality(qualityChoice(store) ?? fallback(), safeModeCap(store)), mapCap);
+  lowerQuality(ownQuality(store, fallback), mapCap);
+
+/**
+ * The player's own level: the Quality in use without Map Room 2's cap. Read where the map's cap
+ * would lie about the player (patch 10.3: every "map held at Low" report said the player's Quality
+ * was low, because the cap was already on when the line was written).
+ */
+export const ownQuality = (store: Storage | null = storage(), fallback: () => Quality = deviceDefaultQuality): Quality =>
+  lowerQuality(qualityChoice(store) ?? fallback(), safeModeCap(store));
 
 /** Map Room 2's own cap while it is open (`maproom/prepareRescue.ts`, bug report 72), or null. */
 let mapCap: Quality | null = null;
