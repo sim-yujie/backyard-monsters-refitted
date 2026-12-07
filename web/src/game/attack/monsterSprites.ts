@@ -9,7 +9,7 @@ import { KRAMPUS_LAYOUTS, KRAMPUS_SPRITES } from "./krampusSprites";
 import { gorgo3dLayouts, gorgo3dSheet } from "./gorgo3dTrial";
 import { fomor3dLayouts, fomor3dSheet } from "./fomor3dTrial";
 import { korath3dSheet } from "./korath3dTrial";
-import { krallen3dSheet } from "./krallen3dTrial";
+import { krallen3dSheet, krallen3dSprite } from "./krallen3dTrial";
 import { drull3dLayouts, drull3dSheet } from "./drull3dTrial";
 import { krampus3dSheet } from "./krampus3dTrial";
 import { krampusNeonLayouts, krampusNeonSheet } from "./krampusNeonTrial";
@@ -729,12 +729,14 @@ const championSheets = (family: string): readonly MonsterSheet[] => {
   return familyIndex.get(family) ?? [];
 };
 
-/** Krallen's sheets, `G5_1` to `G5_3`. */
+/** Krallen's Flash sheets, `G5_1` to `G5_3`; her 3D sheets are per level (`krallen3dTrial.ts`). */
 const KRALLEN_SHEET_FAMILY = "G5";
 
 /**
- * Krallen's look, 1 to 3, by her level (owner, 2026-10-25): levels 1-2 the
- * first, 3-4 the second, 5 the third. Her power level picks none of it.
+ * Krallen's Flash look, 1 to 3, by her level (owner, 2026-10-25): levels 1-2
+ * the first, 3-4 the second, 5 the third. Her power level picks none of it.
+ * The Modern look's 3D sheets have one per level instead, so this picks the
+ * sheet only on the Classic look and with `?champ3d=0`.
  */
 export const krallenLook = (level: number): number => (level >= 5 ? 3 : level >= 3 ? 2 : 1);
 
@@ -743,14 +745,21 @@ export const krallenLook = (level: number): number => (level >= 5 ? 3 : level >=
  *
  * Creeps have one sheet under their own id. Champions have one per level,
  * keyed `G1_4`, chosen as `min(level, sheets)` (`ChampionBase.as:229`). Krallen
- * takes her sheet by her level too, through {@link krallenLook}, in the yard
- * and in battle alike (Flash used her power level, `Krallen.as:48`). A level
- * below 1 uses the first sheet. Undefined for an id the table does not know.
+ * takes her sheet by her level too, in the yard and in battle alike (Flash
+ * used her power level, `Krallen.as:48`): the Modern look draws her 3D sheet
+ * for that level ({@link krallen3dSprite}, five of them), while the Classic
+ * look and `?champ3d=0` share the three Flash looks through
+ * {@link krallenLook}. A level below 1 uses the first sheet. Undefined for an
+ * id the table does not know.
  */
 export function spriteFor(creatureId: string, level = 1, skin?: MonsterSkin): AnimatedSheet | undefined {
   const direct = MONSTER_SPRITES[creatureId];
   // A skin (`monsterSkins.ts`) draws the same sheet from its own copy of the file.
   if (direct) return withLayout(skin && hasSkin(creatureId, skin) ? skinnedSheet(direct, skin) : direct);
+  if (creatureId === KRALLEN_SHEET_FAMILY) {
+    const rendered = krallen3dSprite(level);
+    if (rendered) return withLayout(rendered);
+  }
   const sheets = championSheets(creatureId);
   if (sheets.length === 0) return undefined;
   const look = creatureId === KRALLEN_SHEET_FAMILY ? krallenLook(level) : level;

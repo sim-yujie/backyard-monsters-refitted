@@ -48,16 +48,18 @@ describe("the 3D champions' switch (?champ3d=0)", () => {
     expect(champ3dOn()).toBe(true);
   });
 
-  it("draws exactly the six approved champions in 3D: 28 sheets, each in place of a painting", () => {
+  it("draws exactly the six approved champions in 3D: 30 sheets, each in place of a painting", () => {
     expect(Object.keys(RENDERS).sort()).toEqual(
       [
         ...[1, 2, 3, 4, 5, 6].flatMap((n) => [`monsters/ape_${n}.png`, `monsters/fly_${n}.png`, `monsters/korath_${n}.png`, `monsters/dragon_${n}.png`]),
-        ...[1, 2, 3].map((n) => `monsters/krallen_${n}_rev_65.png`),
+        // Krallen is the one champion rendered per level rather than per Flash
+        // look, so her five sheets stand on their own files (`krallen3dTrial.ts`).
+        ...[1, 2, 3, 4, 5].map((n) => `monsters/krallen_${n}-3d.png`),
         "monsters/krampus_6.png",
       ].sort(),
     );
     for (const [original, render] of Object.entries(RENDERS)) {
-      expect(REPAINTED_SHEETS[original], original).toBeDefined();
+      if (!(original in KRALLEN_3D_SHEETS)) expect(REPAINTED_SHEETS[original], original).toBeDefined();
       expect(render, original).toMatch(/-3d@[\d.]+x\.png$/);
     }
   });
@@ -116,6 +118,13 @@ describe("the 3D champions' switch (?champ3d=0)", () => {
     const limit = 3968 * 1470; // the painted Fomor 6 @2x, the lightest painting on the list
     const listed: string[] = [];
     for (const [original, render] of Object.entries(RENDERS)) {
+      // Krallen's five level sheets have no painted twin to weigh against; the
+      // owner has not put them on the list, so they are left off it (see
+      // `krallen3dTrial.ts`).
+      if (original in KRALLEN_3D_SHEETS) {
+        expect(SMALL_DEVICE_1X_SHEETS.has(render), render).toBe(false);
+        continue;
+      }
       const painting = REPAINTED_SHEETS[original]!;
       const twinListed = SMALL_DEVICE_1X_SHEETS.has(painting);
       const mine = pixels(phoneCopy(render));

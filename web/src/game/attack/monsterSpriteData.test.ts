@@ -6,6 +6,7 @@ import { MONSTER_SPRITES, type MonsterSheet } from "./monsterSpriteData";
 import { applyLayout, REPAINTED_SHEETS } from "./monsterSprites";
 import { SHEET_VERSIONS } from "./sheetVersions";
 import { GORGO_3D_SHEETS } from "./gorgo3dTrial";
+import { KRALLEN_3D_SHEETS } from "./krallen3dTrial";
 import { sheetCopies } from "@/game/quality";
 
 /**
@@ -273,9 +274,9 @@ describe("MONSTER_SPRITES", () => {
     }
   });
 
-  it("asks for paintings, 3D Gorgo and their copies with the current version (sheetVersions.ts)", () => {
+  it("asks for paintings, 3D Gorgo, 3D Krallen and their copies with the current version (sheetVersions.ts)", () => {
     const want: Record<string, string> = {};
-    for (const file of [...Object.values(REPAINTED_SHEETS), ...Object.values(GORGO_3D_SHEETS)]) {
+    for (const file of [...Object.values(REPAINTED_SHEETS), ...Object.values(GORGO_3D_SHEETS), ...Object.values(KRALLEN_3D_SHEETS)]) {
       const copies = sheetCopies(file);
       if (!copies) continue;
       for (const path of [file, copies.medium, copies.low]) want[path] = statSync(`${ASSETS}${path}`).size.toString(36);

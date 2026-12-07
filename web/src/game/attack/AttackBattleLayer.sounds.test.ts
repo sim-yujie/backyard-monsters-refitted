@@ -11,6 +11,7 @@ import { readYard } from "@/game/yard/yardModel";
 import { AttackBattleLayer, MonsterSheetTextures } from "./AttackBattleLayer";
 import { AttackSession } from "./AttackSession";
 import { MONSTER_SPRITES } from "./monsterSpriteData";
+import { KRALLEN_3D_SPRITES } from "./krallen3dTrial";
 import { sheetUrl } from "./monsterSprites";
 
 /**
@@ -26,7 +27,9 @@ const fixture = JSON.parse(readFileSync(FIXTURE, "utf8")) as DefenceReplayFixtur
 const BATTLE_TIMEOUT_MS = 30_000;
 
 const blankSheet = (url: string): Promise<Texture> => {
-  const sheet = Object.values(MONSTER_SPRITES).find((candidate) => url === sheetUrl(candidate));
+  // Krallen's five 3D rows are not in the generated table (`krallen3dTrial.ts`).
+  const all = [...Object.values(MONSTER_SPRITES), ...Object.values(KRALLEN_3D_SPRITES)];
+  const sheet = all.find((candidate) => url === sheetUrl(candidate));
   if (!sheet) throw new Error(`no sheet at ${url}`);
   return Promise.resolve(new Texture({ source: new TextureSource({ width: sheet.width, height: sheet.height }) }));
 };
