@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MONSTER_SPRITES } from "@/game/attack/monsterSpriteData";
+import { KRALLEN_3D_SPRITES } from "@/game/attack/krallen3dTrial";
 import { REPAINTED_SHEETS, sheetStandInUrl, sheetUrl } from "@/game/attack/monsterSprites";
 import { monsterSheetLevel, setDeviceDefaultQuality, setDeviceTextureLimit } from "@/game/quality";
 import { SAFE_MODE_KEY } from "@/game/safeMode";
@@ -140,10 +141,18 @@ describe("monster sheets on a phone or tablet (patch 7.11)", () => {
     // Every other 3D sheet keeps the @2x a phone draws its painting from.
     const sharp = [
       ...["fly_1", "fly_2", "korath_1", "korath_4", "dragon_1", "dragon_2", "dragon_4", "dragon_5", "dragon_6"],
-      ...["krallen_1_rev_65", "krallen_2_rev_65", "krallen_3_rev_65", "ape_1", "ape_2", "ape_4", "ape_5", "ape_6"],
+      ...["ape_1", "ape_2", "ape_4", "ape_5", "ape_6"],
     ];
     for (const name of sharp) {
       expect(bare(sheetUrl(sheetOf(`monsters/${name}.png`))), name).toBe(`/assets/monsters/${name}-3d@2x.png`);
+    }
+    // Krallen's five levels are rendered on their own files, not a painting's
+    // (`krallen3dTrial.ts`), and are not on the 1x list: a phone draws the @2x.
+    for (const row of Object.values(KRALLEN_3D_SPRITES)) {
+      expect(both(row), row.file).toEqual([
+        `/assets/${row.file.replace(".png", "@2x.png")}`,
+        `/assets/${row.file.replace(".png", "@2x.png")}`,
+      ]);
     }
     for (const level of ["medium", "low"]) {
       window.localStorage.setItem("bymr.quality", level);

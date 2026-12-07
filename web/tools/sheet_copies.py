@@ -217,8 +217,12 @@ def version(path):
 
 def versions_source():
     lines = []
-    # Gorgo's rendered sheets must refresh with any Modern layout change.
-    for rel in repaints() + sheet_paths(ATTACK_TS / "gorgo3dTrial.ts", "GORGO_3D_SHEETS"):
+    # The rendered sheets that are not a painting's twin must refresh with any
+    # Modern layout change too: Gorgo's, and Krallen's five per-level sheets.
+    rendered = sheet_paths(ATTACK_TS / "gorgo3dTrial.ts", "GORGO_3D_SHEETS") + sheet_paths(
+        ATTACK_TS / "krallen3dTrial.ts", "KRALLEN_3D_SHEETS"
+    )
+    for rel in repaints() + rendered:
         sheet = ASSETS / rel
         for path in (sheet, *copy_paths(sheet)):
             if path.exists():
