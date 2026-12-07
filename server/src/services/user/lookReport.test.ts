@@ -19,6 +19,12 @@ describe("the look report's shape", () => {
     });
   });
 
+  test("takes whether Map Room 2 is held back on the device (patch 10.3)", () => {
+    expect(LookReportSchema.parse({ style: "modern", map: "plain" })).toEqual({ style: "modern", map: "plain" });
+    expect(LookReportSchema.parse({ style: "modern", map: "ok" })).toEqual({ style: "modern", map: "ok" });
+    expect(LookReportSchema.safeParse({ style: "modern", map: "stuck" }).success).toBe(false);
+  });
+
   test("needs only the Style", () => {
     expect(LookReportSchema.parse({ style: "modern" })).toEqual({ style: "modern" });
   });
@@ -53,6 +59,12 @@ describe("when a report is written", () => {
   test("an unchanged look an hour later is, so the last-seen time stays current", () => {
     const user = userWith({ ...stored, look_seen_at: new Date(NOW.getTime() - LOOK_SEEN_INTERVAL_MS) });
     expect(lookNeedsWrite(user, { style: "modern" }, NOW)).toBe(true);
+  });
+
+  test("a device newly held back by the map is written at once", () => {
+    const user = userWith({ ...stored, look_map: "ok", look_seen_at: new Date(NOW.getTime() - 60 * 1000) });
+    expect(lookNeedsWrite(user, { style: "modern", map: "low" }, NOW)).toBe(true);
+    expect(lookNeedsWrite(user, { style: "modern", map: "ok" }, NOW)).toBe(false);
   });
 
   test("any changed choice is, at once", () => {

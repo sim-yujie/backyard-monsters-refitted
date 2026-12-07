@@ -31,6 +31,10 @@ const PROBLEM_WORDS: Record<GraphicsProblem, string> = {
   "sheet-cut-failed": "picture over the texture limit, could not be cut",
   // Map Room 2's "Preparing map" card (bug report 72, 26 Nov 2026).
   "map-stalled": "map loading stood still",
+  // These two are sent once, by `MapRenderer.stallPrepare`, at the moment the device is first held
+  // back (patch 10.3). They used to go on every page load afterwards: 337 lines from ~20 devices in
+  // nine days for 11 real stalls. How many devices are held back is counted from `user.look_map`
+  // (`services/user/lookReport.ts`) instead.
   "map-low": "map held at Low here, its loading never finished",
   // Patch 9.3: the step below Low.
   "map-plain": "map on plain tiles here, its loading failed at Low too",
@@ -52,6 +56,12 @@ export const CONTEXT_RESTORE_WAIT_MS = 10_000;
 
 const SUBJECT_MAX = 80;
 const DETAIL_MAX = 100;
+/**
+ * Kinds whose detail may run longer. The map's stall carries the graphics driver's own words
+ * (patch 10.3: the WebGL error, a failed program's log, a lost context's `statusMessage`), which
+ * 100 characters cut off; the whole line is still clipped to {@link MESSAGE_MAX}.
+ */
+const LONG_DETAIL: Partial<Record<GraphicsProblem, number>> = { "map-stalled": 240 };
 const GPU_MAX = 100;
 const AGENT_MAX = 60;
 /** What the server keeps of a message (`ERROR_TEXT_LIMITS.messageMax`). */
@@ -187,7 +197,7 @@ const round2 = (value: number): string => String(Math.round(value * 100) / 100);
  */
 export const graphicsMessage = (kind: GraphicsProblem, subject: string, detail: string, device: GraphicsDevice): string => {
   const head = [`Graphics: ${PROBLEM_WORDS[kind]}`, subject ? clip(tidy(subject), SUBJECT_MAX) : ""].filter(Boolean).join(": ");
-  const what = detail ? `${head} (${clip(tidy(detail), DETAIL_MAX)})` : head;
+  const what = detail ? `${head} (${clip(tidy(detail), LONG_DETAIL[kind] ?? DETAIL_MAX)})` : head;
   const line = [
     what,
     `gpu ${device.gpu ? clip(tidy(device.gpu), GPU_MAX) : "unknown"}`,

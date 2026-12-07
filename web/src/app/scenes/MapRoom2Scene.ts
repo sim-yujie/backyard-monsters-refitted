@@ -113,7 +113,6 @@ import { MapRenderer } from "@/game/maproom/MapRenderer";
 import { prewarmStatus } from "@/game/maproom/mr2Prewarm";
 import { demoState, readPrepareDemo } from "@/game/maproom/prepareDemo";
 import { classicLook } from "@/game/classicLook";
-import { reportGraphicsProblem } from "@/game/graphicsLog";
 import {
   decideTilt,
   DEFAULT_TILT,
@@ -436,11 +435,11 @@ export class MapRoom2Scene implements Scene {
     // Low on a device where the map's loading never finished at the player's level (bug report 72),
     // or on a small device that compiles one program at a time and never chose a Quality (patch 9.3).
     setMapQualityCap(null);
-    const ownLevel = quality();
     const lowWhy = mapLowReasonHere((context.renderer as { gl?: WebGLRenderingContext }).gl);
     setMapQualityCap(lowWhy === null ? null : "low");
-    // One line for a rescued device (not on plain tiles, which sends its own); a small device's Low is its default.
-    if (lowWhy === "rescue" && !plainMapHere()) reportGraphicsProblem("map-low", "Map Room 2", `player's Quality ${ownLevel}`);
+    // Nothing is reported here (patch 10.3). A held-back device is a settled state, not an error:
+    // it is reported once, where it is first held (`MapRenderer.stallPrepare`), and counted from
+    // `user.look_map` (`app/lookReport.ts`). This line used to go on every single page load.
     // Whether the yard's warm-up ran first this page (`mr2Prewarm.ts`): none, running, done or partial.
     markOpen({ quality: quality(), classic: classicLook(), prewarm: prewarmStatus() });
     this.prepareDemoFrom = readPrepareDemo() ? performance.now() : null;
@@ -1097,8 +1096,9 @@ export class MapRoom2Scene implements Scene {
       // Map Room 2's painted look (MR2_PAINTED_MAP), never in Classic. Plain tiles on a device where
       // its loading failed at Low too (patch 9.3, `prepareRescue.ts`).
       const wanted = paintedMapOn({ serverFlag: base.flags?.["mr2painted"] });
+      // Nothing reported here either (patch 10.3): the one line goes out where the device is first
+      // put on the plain tiles, with the player's own Quality in it, not the map's cap.
       const painted = wanted && !plainMapHere();
-      if (wanted && !painted) reportGraphicsProblem("map-plain", "Map Room 2", `player's Quality ${quality()}`);
       this.renderer.setPaintedMap(painted);
       noteInfo("painted", painted);
       this.income = new IncomePrediction(base.buildingresources, base.resources);

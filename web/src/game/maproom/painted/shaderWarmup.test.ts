@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ProgramWarmer, warmPrograms } from "./shaderWarmup";
+import { lastLinkErrors, LINK_ERROR_MAX, ProgramWarmer, resetLinkErrors, warmPrograms } from "./shaderWarmup";
 
 const COMPLETION_STATUS_KHR = 0x91b1;
 const LINK_STATUS = 4;
@@ -8,7 +8,7 @@ const LINK_STATUS = 4;
  * A stand-in WebGL2 context: each program finishes compiling after `polls` status checks (with the
  * parallel-compile extension), and links when `links` says so.
  */
-const fakeGl = ({ parallel = true, polls = 3, links = [true], lost = false, fences = false } = {}) => {
+const fakeGl = ({ parallel = true, polls = 3, links = [true], lost = false, fences = false, infoLog = "" } = {}) => {
   let made = 0;
   const asked = new Map<object, number>();
   /** Fences: each is signalled after `polls` status checks (Firefox: the GPU process finished the compile). */
@@ -48,6 +48,7 @@ const fakeGl = ({ parallel = true, polls = 3, links = [true], lost = false, fenc
       if (name === LINK_STATUS) return links[program.index] ?? true;
       return null;
     }),
+    getProgramInfoLog: vi.fn(() => infoLog),
     deleteProgram: vi.fn(),
     deleteShader: vi.fn(),
     useProgram: vi.fn(),
@@ -328,5 +329,36 @@ describe("a context lost and restored at once, mid-compile (patch 9.3)", () => {
     expect(await warmer.warm(source)).toBe(false);
     expect(await warmer.warm(source)).toBe(false);
     expect(gl.linkProgram).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * Patch 10.3: what the driver said when a program would not link, for the map's stall report. The
+ * 337 live "map held at Low" reports could not tell graphics memory pressure from a compile bug in
+ * one driver without it.
+ */
+describe("the driver's own words from a failed link", () => {
+  it("keeps the info log of a program that failed to link, tidied and newest first", async () => {
+    resetLinkErrors();
+    const gl = fakeGl({ polls: 1, links: [false], infoLog: "  ERROR: 0:143:\n  too many uniforms  " });
+    await warmPrograms(gl as never, [{ fragment: "one" }]);
+    expect(lastLinkErrors()[0]).toBe("ERROR: 0:143: too many uniforms");
+  });
+
+  it("keeps nothing for a program that linked, nor when the context is lost", async () => {
+    resetLinkErrors();
+    await warmPrograms(fakeGl({ polls: 1, infoLog: "nothing wrong" }) as never, [{ fragment: "ok" }]);
+    expect(lastLinkErrors()).toHaveLength(0);
+    await warmPrograms(fakeGl({ polls: 1, lost: true, infoLog: "context lost" }) as never, [{ fragment: "gone" }]);
+    expect(lastLinkErrors()).toHaveLength(0);
+  });
+
+  it("keeps only the last few", async () => {
+    resetLinkErrors();
+    for (let n = 0; n < LINK_ERROR_MAX + 2; n += 1) {
+      await warmPrograms(fakeGl({ polls: 1, links: [false], infoLog: `broke ${n}` }) as never, [{ fragment: `p${n}` }]);
+    }
+    expect(lastLinkErrors()).toHaveLength(LINK_ERROR_MAX);
+    expect(lastLinkErrors()[0]).toBe(`broke ${LINK_ERROR_MAX + 1}`);
   });
 });

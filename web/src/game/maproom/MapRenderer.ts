@@ -34,7 +34,7 @@ import { TerrainRaster } from "./TerrainRaster";
 import { TribeAvatars } from "./tribeAvatars";
 import { MR2_PAINTED, MR2_PAINTED_ART, MR2_PAINTED_CODE, MR2_PAINTED_FAILED, markOnce, timeSpan } from "./openMarks";
 import { classicLook } from "@/game/classicLook";
-import { onQualityChange, quality, setMapQualityCap, type Quality } from "@/game/quality";
+import { onQualityChange, ownQuality, quality, setMapQualityCap, type Quality } from "@/game/quality";
 import { FOG_COLOUR, setFogUnderCloud } from "./cellVisuals";
 import { isFogCell, type FogCell, type MapCell, type PlayerCell } from "@/api/types";
 import type { ZoneRecord, ZoneStore } from "./ZoneStore";
@@ -53,7 +53,8 @@ import {
   type PrepareState,
 } from "./prepareProgress";
 import { prewarmStatus } from "./mr2Prewarm";
-import { MOVING_MS, notePrepareFinished, notePrepareLeft, notePrepareShown, notePrepareStalled } from "./prepareRescue";
+import { MOVING_MS, notePrepareFinished, notePrepareStalled } from "./prepareRescue";
+import { lastLinkErrors } from "./painted/shaderWarmup";
 import { reportGraphicsProblem } from "@/game/graphicsLog";
 import { reportCaughtErrorNow } from "@/game/bugReport/errorReporter";
 
@@ -226,6 +227,8 @@ export class MapRenderer {
   onPrepareEnd: ((state: PrepareState) => void) | null = null;
   /** Stops listening to the canvas's `webglcontextlost`. */
   private stopContextWatch: (() => void) | null = null;
+  /** What the last `webglcontextlost` event said (`statusMessage`), for the stall's report; "" for nothing. */
+  private lostStatus = "";
   /** Classic on High: which cells are fog, for `clouds`; the painted look keeps its own in `painted`. */
   private classicFog: GroundData | null = null;
   private classicFogPreparing = false;
@@ -815,8 +818,9 @@ export class MapRenderer {
     if (this.prepareShown && this.lookCannotCome()) return this.stallPrepare("programs failed", this.prepareLast.percent, now, true);
     if (this.prepareStall.check(state, now)) return this.stallPrepare("stood still", state.percent, now);
     if (state.show && !this.prepareShown) {
+      // Nothing is kept here (patch 10.3): a card that appears is not a failure, so a closed tab,
+      // a reload or the phone killing the page costs this device nothing (`prepareRescue.ts`).
       this.prepareShown = true;
-      notePrepareShown(undefined, this.mapAtLow());
       this.prepareTimer = setInterval(() => this.tickPrepare(), 1000);
     }
     this.prepareLast = state;
@@ -826,11 +830,17 @@ export class MapRenderer {
   /**
    * The card had to be ended: the mark that holds the next open lower goes first (the page may not
    * live much longer), then the report, sent at once, then the card.
+   *
+   * This is the only place a mark is written (patch 10.3), and the only place the device's new
+   * state is reported: once, here, when it is first held back, instead of a line on every page
+   * load afterwards. The player's own Quality is named, not the map's cap.
    */
   private stallPrepare(how: string, percent: number, now: number, graphicsFailed = false): PrepareState {
     const atLow = this.mapAtLow();
-    notePrepareStalled(undefined, atLow);
+    const latched = notePrepareStalled(undefined, atLow);
     this.reportPrepareStall(how, percent, now);
+    if (latched.low) reportGraphicsProblem("map-low", "Map Room 2", `player's Quality ${ownQuality()}`, reportCaughtErrorNow);
+    if (latched.plain) reportGraphicsProblem("map-plain", "Map Room 2", `player's Quality ${ownQuality()}`, reportCaughtErrorNow);
     const end = this.finishPrepare({ show: false, percent });
     // The graphics failed (not just slow): the rest of this open steps down at once too, so a context
     // that comes back is not handed the same programs again (Chrome turns WebGL off for a site whose
@@ -883,7 +893,13 @@ export class MapRenderer {
     this.stopContextWatch?.();
     this.stopContextWatch = null;
     if (typeof canvas?.addEventListener !== "function") return;
-    const onLost = (): void => this.contextLost();
+    const onLost = (event: unknown): void => {
+      // What the driver said about the loss (patch 10.3): on Android it is the one line that tells
+      // "out of memory" from a driver reset. Browsers that do not set it leave it empty.
+      const said = (event as { statusMessage?: unknown } | null)?.statusMessage;
+      this.lostStatus = typeof said === "string" ? said : "";
+      this.contextLost();
+    };
     canvas.addEventListener("webglcontextlost", onLost);
     this.stopContextWatch = () => canvas.removeEventListener?.("webglcontextlost", onLost);
   }
@@ -893,7 +909,6 @@ export class MapRenderer {
     if (this.destroyed || this.prepareFinished || !this.prepareShown) return;
     const percent = this.prepareLast.percent;
     if (typeof document !== "undefined" && document.visibilityState === "hidden") {
-      notePrepareLeft(undefined, this.mapAtLow());
       this.finishPrepare({ show: false, percent });
       return;
     }
@@ -917,6 +932,11 @@ export class MapRenderer {
   /**
    * One line to the owner's dashboard when the card stands still (`graphicsLog.ts`): where it stood,
    * for how long, which programs it still waited for, and whether they compile one at a time.
+   *
+   * Since patch 10.3 it also carries what the graphics itself said (the diagnosis of the 337 live
+   * reports could not tell memory pressure from a driver compile bug without them): the WebGL error
+   * code standing, the driver's own words from the last failed program link
+   * (`gl.getProgramInfoLog`), and a lost context's `statusMessage`.
    */
   private reportPrepareStall(how: string, percent: number, now: number): void {
     const prep = this.preparing;
@@ -928,19 +948,53 @@ export class MapRenderer {
       "map-stalled",
       `${percent}% ${how}, waits ${waiting.length > 0 ? list(waiting) : "nothing"}`,
       `${Math.round(this.prepareStall.stillFor(now) / 1000)} s still, ${Math.round((now - (this.prepareFrom ?? now)) / 1000)} s open, ` +
-        `compile ${compile}${failed.length > 0 ? `, failed ${list(failed)}` : ""}, map at ${quality()}`,
+        `compile ${compile}${failed.length > 0 ? `, failed ${list(failed)}` : ""}, map at ${quality()}${this.graphicsWords()}`,
       // At once, as a request that outlives the page: the player is likely to reload now (patch 9.3).
       reportCaughtErrorNow,
     );
   }
 
-  /** The map closes: a card still up was either moving (an ordinary leave) or stood still (reported, mark kept). */
+  /** WebGL error codes by name, for {@link graphicsWords}. */
+  private static readonly GL_ERRORS: Record<number, string> = {
+    0: "none",
+    0x0500: "INVALID_ENUM",
+    0x0501: "INVALID_VALUE",
+    0x0502: "INVALID_OPERATION",
+    0x0505: "OUT_OF_MEMORY",
+    0x0506: "INVALID_FRAMEBUFFER_OPERATION",
+    0x9242: "CONTEXT_LOST_WEBGL",
+  };
+
+  /**
+   * What the graphics said, for a stall's report: `gl OUT_OF_MEMORY`, the driver's words from the
+   * last program that failed to link, and a lost context's `statusMessage`. Empty where there is
+   * nothing to say. Never throws: on a dead context any of these can.
+   */
+  private graphicsWords(): string {
+    const parts: string[] = [];
+    try {
+      const code = this.gl && !this.gl.isContextLost() ? this.gl.getError() : null;
+      if (code !== null && code !== 0) parts.push(`gl ${MapRenderer.GL_ERRORS[code] ?? `0x${code.toString(16)}`}`);
+    } catch {
+      // A dead context answers nothing.
+    }
+    const link = lastLinkErrors()[0];
+    if (link) parts.push(`link "${link}"`);
+    if (this.lostStatus) parts.push(`lost "${this.lostStatus}"`);
+    return parts.length > 0 ? `, ${parts.join(", ")}` : "";
+  }
+
+  /**
+   * The map closes with a card still up. A card that was still moving is an ordinary leave and
+   * costs this device nothing; one that stood still is worth a line to the dashboard. Neither
+   * marks the device any more (patch 10.3): leaving is not failing, and the stall guard's own
+   * timer, which runs without frames, writes the mark when the card really does hang.
+   */
   private endPrepareOnClose(): void {
     this.stopPrepareTimer();
     if (!this.prepareShown || this.prepareFinished) return;
     const now = performance.now();
-    if (this.prepareStall.stillFor(now) < MOVING_MS) notePrepareLeft(undefined, this.mapAtLow());
-    else this.reportPrepareStall("left by the player", this.prepareLast.percent, now);
+    if (this.prepareStall.stillFor(now) >= MOVING_MS) this.reportPrepareStall("left by the player", this.prepareLast.percent, now);
   }
 
   private currentPrepareState(now: number): PrepareState {
