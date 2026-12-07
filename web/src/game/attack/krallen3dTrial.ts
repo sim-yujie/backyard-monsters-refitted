@@ -23,7 +23,11 @@ import type { MonsterSheet } from "./monsterSpriteData";
  * Layout, every level: 16 headings across (`directionOffset: 45`, the same
  * column order as the Flash sheets, checked heading by heading) and 16 rows
  * down. Rows 0-9 are the walk, which is also the idle; rows 10-15 the attack.
- * Transparent RGBA, no baked shadow.
+ * Transparent RGBA. The render left the ground out, so the soft contact shadow
+ * every other champion's sheets carry is painted into all three copies of each
+ * level by `web/tools/add-champ-ground-shadow.py`, which is why `shadow` below
+ * is null: the sheet already holds it, and the engine's own shadow is for
+ * flyers.
  *
  * The walk's `ticksPerFrame` rises with the level (4, 5, 5, 6, 6) and is not a
  * style choice: the engine moves Krallen a fixed `G5.props.speed / 4` px a tick
