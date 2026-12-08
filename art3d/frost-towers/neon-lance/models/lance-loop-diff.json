@@ -1,0 +1,35 @@
+{
+  "t1": {
+    "frames": 48,
+    "changed_pixels": 8191,
+    "total_pixels": 224000,
+    "bbox": [
+      0,
+      172,
+      262,
+      493
+    ]
+  },
+  "t2": {
+    "frames": 48,
+    "changed_pixels": 7513,
+    "total_pixels": 224000,
+    "bbox": [
+      0,
+      136,
+      262,
+      433
+    ]
+  },
+  "t3": {
+    "frames": 48,
+    "changed_pixels": 7432,
+    "total_pixels": 224000,
+    "bbox": [
+      0,
+      145,
+      263,
+      433
+    ]
+  }
+}

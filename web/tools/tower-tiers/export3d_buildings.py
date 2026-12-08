@@ -33,6 +33,13 @@ px around the building's origin, 12 render px a 1x px), with the same camera as 
 | chamber | 119 Champion Chamber | art/buildings-3d-chamber | chamber-v1 | one look, still |
 | booby | 24 Booby Trap | art/traps-3d | traps-3d (traps.py) | one look, still; destroyed = fired |
 | heavy | 117 Heavy Trap | art/traps-3d | traps-3d (traps.py) | one look, still; destroyed = fired |
+| frostspire | Frost Spire (Frostmaw only, no type yet) | art/frost-towers-files | art3d/frost-towers/game/render/spire (render_all.sh, compose.py) | tiers 1, 2, 3; 32 cells of the crystal's idle glow; `frostspire:damaged` (each tier) and `:destroyed` (one wreck) from the same folder |
+| aurorabeacon | Aurora Beacon (Frostmaw only) | art/frost-towers-files | art3d/frost-towers/game/render/beacon | as the Frost Spire |
+| hushtotem | Hush Totem (Frostmaw only) | art/frost-towers-files | art3d/frost-towers/game/render/hush | as the Frost Spire |
+| snowballmortar | Snowball Mortar (Frostmaw only) | art/frost-towers-files | art3d/frost-towers/game/render/mortar-states | `snowballmortar:damaged` (each tier) and `:destroyed` (one wreck) only; its look, turret and fire strips are mortar_export.py's |
+| iciclelance | Icicle Lance (Frostmaw only) | art/frost-towers-files | art3d/frost-towers/game/render/lance-states | `iciclelance:damaged` (each tier) and `:destroyed` (one wreck) only; its look, turret and fire strips are lance_export.py's |
+| rimewall | Rime Wall (Frostmaw only) | art/frost-towers-files | art3d/frost-towers/game/render/wall | one look, still; `rimewall:damaged` (neon's) and `:destroyed` (the wreck) |
+| icespiketrap | Ice Spike Trap (Frostmaw only) | art/frost-towers-files | art3d/frost-towers/game/render/trap | one look (armed), still; `icespiketrap:destroyed` = fired (the spikes up), as the Booby Trap's |
 | icc | 16 Incubator Control Centre in an Inferno yard | art/icc-inferno-looks | icc-looks (look C) | one look; 32 idle and 64 working cells, each the whole building |
 | bone | 1 Bone Cruncher in an Inferno yard | art/buildings-3d-inferno | inferno/bone-clean2 (crusher.py) | levels 1, 3, 7; 36 cells of its loop |
 | coal | 2 Coal Extractor in an Inferno yard | art/coal-3d-b8 | art-samples/coal-fable (coal.py) | levels 1, 3, 7; 47, 45 and 45 cells of its loop; `coal:damaged` from the same folder (`PB_STATE`); destroyed is Flash's rubble |
@@ -214,6 +221,28 @@ BUILDINGS = {
                  moves="parts", tag="i3d", even=True, parts_k=6),
     "booby": dict(type=24, folder="boobytrap", frame=(-24, -14), looks=[(1, "booby-whole")], moves=None),
     "heavy": dict(type=117, folder="heavytrap", frame=(-24, -14), looks=[(1, "heavy-whole")], moves=None),
+    # The Frostmaw's own defences (owner, Review Desk 8 Dec 2026: round 1 "look = ok"), only ever in Frostmaw raids
+    # and the Frozen Wasteland: no building type yet (`type` None), wired when their combat code is written. Neon's
+    # models (art3d/frost-towers/neon-a, neon-b) rendered by art3d/frost-towers/game/render_all.sh and compose.py.
+    # The three towers turn nothing: three tiers each, 32 cells of their idle glow (only the crystals and runes
+    # change, `whole_body`), files `*.t<n>*` as the other towers'; each tier's damaged look, one wreck for all three.
+    "frostspire": dict(type=None, folder="frostspire", frame=(-60, -84), k=8, looks=[(n, f"L{n}") for n in (1, 2, 3)],
+                       moves="cells", tag="t", even=True, whole_body=True),
+    "aurorabeacon": dict(type=None, folder="aurorabeacon", frame=(-60, -84), k=8,
+                         looks=[(n, f"L{n}") for n in (1, 2, 3)], moves="cells", tag="t", even=True, whole_body=True),
+    "hushtotem": dict(type=None, folder="hushtotem", frame=(-60, -84), k=8, looks=[(n, f"L{n}") for n in (1, 2, 3)],
+                      moves="cells", tag="t", even=True, whole_body=True),
+    # The Snowball Mortar (owner, desk f3d-mortar-r4): its look and turret are art3d/frost-towers/game/mortar_export.py's
+    # (the turning towers' format); only its damaged looks and its wreck come through here (`snowballmortar:damaged`,
+    # `:destroyed`, from art3d/frost-towers/game/render/mortar-states).
+    "snowballmortar": dict(type=None, folder="snowballmortar", frame=(-60, -84), k=8,
+                           looks=[(n, f"L{n}") for n in (1, 2, 3)], moves=None, tag="t"),
+    # The Icicle Lance (owner, desk f3d-lance-r1): as the Mortar, its look and turret are lance_export.py's; only its
+    # damaged looks and its wreck come through here (from art3d/frost-towers/game/render/lance-states).
+    "iciclelance": dict(type=None, folder="iciclelance", frame=(-70, -150), k=8,
+                        looks=[(n, f"L{n}") for n in (1, 2, 3)], moves=None, tag="t"),
+    "rimewall": dict(type=None, folder="rimewall", frame=(-30, -30), k=8, looks=[(1, "L1")], moves=None),
+    "icespiketrap": dict(type=None, folder="icespiketrap", frame=(-32, -26), k=8, looks=[(1, "L1")], moves=None),
 }
 # Flash's cells per look (`buildingArtData.ts`): the 3D strip must hold as many.
 CELLS = {"twig": {1: 34, 3: 34, 6: 34, 10: 34}, "pebble": {1: 26, 3: 26, 6: 26, 10: 24},
@@ -228,7 +257,8 @@ CELLS = {"twig": {1: 34, 3: 34, 6: 34, 10: 34}, "pebble": {1: 26, 3: 26, 6: 26, 
          "siegeworks": {1: 60},
          "siegefactory": {1: 36},
          "strongbox": {1: 30}, "locker": {1: 21, 2: 20, 3: 20, 4: 21}, "istore": {1: 32},
-         "ilab": {1: 24, 2: 24, 3: 24}}
+         "ilab": {1: 24, 2: 24, 3: 24},
+         "frostspire": {1: 32, 2: 32, 3: 32}, "aurorabeacon": {1: 32, 2: 32, 3: 32}, "hushtotem": {1: 32, 2: 32, 3: 32}}
 TAIL = 16                      # 1x px a shadow cut by the render's canvas is carried on past it, fading out
 NOISE = 0.07                   # the shadow catcher's faint wash over all the ground (sky occlusion), taken off every shade
 MOVED = 8                      # levels (of 255) a Lab cell must differ from the first to count as moving, past the noise

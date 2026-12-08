@@ -1,0 +1,155 @@
+[
+  {
+    "file": "beacon-t1.glb",
+    "triangles": 78204,
+    "welded_verts": 39436,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "mesh_islands": 224,
+    "physical_assemblies": 1,
+    "floating_islands": 0,
+    "floating_names": [],
+    "watertight": true,
+    "size_xyz": [
+      1.477,
+      1.462,
+      1.96
+    ]
+  },
+  {
+    "file": "beacon-t2.glb",
+    "triangles": 83260,
+    "welded_verts": 42044,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "mesh_islands": 265,
+    "physical_assemblies": 1,
+    "floating_islands": 0,
+    "floating_names": [],
+    "watertight": true,
+    "size_xyz": [
+      1.48,
+      1.473,
+      2.1
+    ]
+  },
+  {
+    "file": "beacon-t3.glb",
+    "triangles": 93036,
+    "welded_verts": 47174,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "mesh_islands": 387,
+    "physical_assemblies": 1,
+    "floating_islands": 0,
+    "floating_names": [],
+    "watertight": true,
+    "size_xyz": [
+      1.541,
+      1.541,
+      2.32
+    ]
+  },
+  {
+    "file": "hush-t1.glb",
+    "triangles": 56156,
+    "welded_verts": 28324,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "mesh_islands": 158,
+    "physical_assemblies": 1,
+    "floating_islands": 0,
+    "floating_names": [],
+    "watertight": true,
+    "size_xyz": [
+      1.488,
+      1.492,
+      2.268
+    ]
+  },
+  {
+    "file": "hush-t2.glb",
+    "triangles": 63308,
+    "welded_verts": 32000,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "mesh_islands": 211,
+    "physical_assemblies": 1,
+    "floating_islands": 0,
+    "floating_names": [],
+    "watertight": true,
+    "size_xyz": [
+      1.488,
+      1.492,
+      2.268
+    ]
+  },
+  {
+    "file": "hush-t3.glb",
+    "triangles": 69888,
+    "welded_verts": 35438,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "mesh_islands": 286,
+    "physical_assemblies": 1,
+    "floating_islands": 0,
+    "floating_names": [],
+    "watertight": true,
+    "size_xyz": [
+      1.604,
+      1.604,
+      2.854
+    ]
+  },
+  {
+    "file": "spire-t1.glb",
+    "triangles": 60976,
+    "welded_verts": 30589,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "mesh_islands": 99,
+    "physical_assemblies": 1,
+    "floating_islands": 0,
+    "floating_names": [],
+    "watertight": true,
+    "size_xyz": [
+      1.451,
+      1.451,
+      2.312
+    ]
+  },
+  {
+    "file": "spire-t2.glb",
+    "triangles": 65464,
+    "welded_verts": 32895,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "mesh_islands": 132,
+    "physical_assemblies": 1,
+    "floating_islands": 0,
+    "floating_names": [],
+    "watertight": true,
+    "size_xyz": [
+      1.451,
+      1.451,
+      2.812
+    ]
+  },
+  {
+    "file": "spire-t3.glb",
+    "triangles": 71156,
+    "welded_verts": 35873,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "mesh_islands": 199,
+    "physical_assemblies": 1,
+    "floating_islands": 0,
+    "floating_names": [],
+    "watertight": true,
+    "size_xyz": [
+      1.451,
+      1.451,
+      3.312
+    ]
+  }
+]

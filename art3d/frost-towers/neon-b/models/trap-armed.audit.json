@@ -1,0 +1,37 @@
+{
+  "objects": 1,
+  "verts": 322,
+  "faces": 352,
+  "non_manifold_edges": 0,
+  "boundary_edges": 0,
+  "loose_verts": 0,
+  "loose_edges": 0,
+  "components": 1,
+  "watertight": true,
+  "bbox_min": [
+    -0.3431,
+    -0.3414,
+    0.0
+  ],
+  "bbox_max": [
+    0.3713,
+    0.3823,
+    0.0365
+  ],
+  "per_object": [
+    {
+      "name": "TrapPoolBase",
+      "verts": 322,
+      "faces": 352,
+      "non_manifold_edges": 0,
+      "boundary_edges": 0,
+      "loose_verts": 0,
+      "loose_edges": 0,
+      "components": 1,
+      "watertight": true
+    }
+  ],
+  "state": "armed",
+  "armed_radius_bu": 0.345,
+  "burst_hit_diameter_tiles": 1.35
+}
