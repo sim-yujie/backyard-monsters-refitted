@@ -1,0 +1,57 @@
+{
+ "trail": [
+  225,
+  124
+ ],
+ "ground": [
+  128,
+  128,
+  128
+ ],
+ "prints": [
+  {
+   "file": "prints-A.modern-p1@2x.png",
+   "at": [
+    0,
+    85
+   ],
+   "size": [
+    52,
+    39
+   ]
+  },
+  {
+   "file": "prints-A.modern-p2@2x.png",
+   "at": [
+    70,
+    70
+   ],
+   "size": [
+    52,
+    40
+   ]
+  },
+  {
+   "file": "prints-A.modern-p3@2x.png",
+   "at": [
+    108,
+    12
+   ],
+   "size": [
+    51,
+    39
+   ]
+  },
+  {
+   "file": "prints-A.modern-p4@2x.png",
+   "at": [
+    177,
+    0
+   ],
+   "size": [
+    48,
+    37
+   ]
+  }
+ ]
+}

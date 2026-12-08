@@ -35,9 +35,8 @@ import { landRaid, landedResult, type RaidResult } from "./raidLanding.js";
 import { raidFighting, readFightLock } from "./raidLock.js";
 import { planRaid, type RaidPlan } from "./raidPlan.js";
 import { frostChanceAt, frostRollFor } from "./frostRaid.js";
-import { FROST_PRIZE_DECORATION } from "../../game-data/events/frostRaids.js";
 import { chainStepThreat, KRAMPUS_STEP } from "./frostChain.js";
-import { frostChainForRaids, markFrostPrize, markFrostStep } from "./frostChainStore.js";
+import { frostChainForRaids, frostPrizeFor, markFrostPrize, markFrostStep } from "./frostChainStore.js";
 import { clampThreat } from "./raidThreat.js";
 import {
   RAID_MIN_GAP_SECONDS,
@@ -1067,11 +1066,12 @@ const settleRaid = async (
         const last = plan.chainStep >= KRAMPUS_STEP;
         await markFrostStep(tx, user.userid, plan.chainRun, plan.chainStep, now, last);
         if (last && landed.defended && (await markFrostPrize(tx, user.userid, now))) {
+          const prize = await frostPrizeFor(user.userid);
           const research = { ...((locked.researchdata ?? {}) as JsonObject) };
-          const key = `b${FROST_PRIZE_DECORATION}`;
+          const key = `b${prize}`;
           research[key] = Math.max(0, Math.floor(Number(research[key]) || 0)) + 1;
           locked.researchdata = research;
-          landed = { ...landed, decoration: FROST_PRIZE_DECORATION };
+          landed = { ...landed, decoration: prize };
         }
       }
       // Moloch's stage is played once its raid lands: the next load stops

@@ -47,8 +47,11 @@ import { thanksgivingDressUp, YardDressUp } from "./YardDressUp";
 import { winterDressUp } from "./winterSkin";
 import {
   FROST_STORM_DIM,
+  FROST_STORM_EDGE,
+  FROST_STORM_EDGE_LIVING,
   FROST_STORM_FLAKES,
   FROST_STORM_HAZE,
+  StormAtmosphere,
   MAX_FROST_STORM_FLAKES,
   MAX_STORM_FLAKES,
   STORM_FLAKES,
@@ -144,6 +147,8 @@ export class YardRenderer {
   private readonly dressUp = new YardDressUp(this.buildings);
   /** Christmas: the falling snow (`YardSnowfall.ts`), sized for the screen and the Quality. */
   private readonly snowfall = new YardSnowfall();
+  /** Frostmaw's storm's air: dim light, dark edges, gusts of haze (`YardSnowfall.ts`). */
+  private readonly stormAir = new StormAtmosphere();
   /** Christmas: the gold glow on the ground under each hunt present (`presentGlow.ts`). */
   private readonly presentGlows = new PresentGlows();
   /** The screen size the snow was counted for. */
@@ -373,6 +378,7 @@ export class YardRenderer {
       // stay white over the dimmed snow (tinted for the night in `fallSnow`).
       // Off the living yard the grade is hidden, so the Christmas snow is as before.
       this.ambient.grade,
+      this.stormAir.root,
       this.snowfall.root,
       this.ambient.rain,
       this.ambient.glow,
@@ -767,7 +773,13 @@ export class YardRenderer {
         screen.width < 600,
       );
     }
-    this.snowfall.setHaze(this.stormOn ? FROST_STORM_HAZE : 0, this.stormOn && !living ? FROST_STORM_DIM : 0);
+    // The storm's air shows even where no flake falls (Low, reduced motion, `?snow=0`), held still with reduced motion.
+    this.stormAir.set(
+      this.stormOn && !living ? FROST_STORM_DIM : 0,
+      this.stormOn ? (living ? FROST_STORM_EDGE_LIVING : FROST_STORM_EDGE) : 0,
+      this.stormOn ? FROST_STORM_HAZE : 0,
+    );
+    this.stormAir.update(visible, deltaSeconds, prefersReducedMotion());
     this.snowfall.blow(stormy ? (this.stormOn ? 1 : this.ambient.storm) : 0, stormy);
     if (this.snowfall.count === 0) return;
     this.snowfall.root.visible = true;
@@ -1867,6 +1879,7 @@ export class YardRenderer {
     this.stormGround?.destroy();
     this.stormGround = null;
     this.snowfall.destroy();
+    this.stormAir.destroy();
     this.presentGlows.destroy();
     this.planner.destroy();
     this.jobBars.destroy();

@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
-  FEET_APART,
+  TROPHIES,
+  printLook,
+  trailLayout,
+  trophyPick,
+  watcherAlpha,
+  watcherFrame,
+  watcherWalked,
   WATCHER_DELAY_MAX_SECONDS,
   WATCHER_DELAY_MIN_SECONDS,
   WATCHER_FADE_IN_SECONDS,
   WATCHER_STAND_SECONDS,
   WATCHER_WALK_SECONDS,
-  footprintsOf,
   footprintsShown,
   playedKey,
   stormDue,
@@ -15,7 +20,6 @@ import {
   watcherLook,
   watcherPhase,
   watcherSpot,
-  watcherWalkPoint,
 } from "./frostChain";
 import { weatherFor } from "@/game/yard/ambient/weather";
 
@@ -61,29 +65,52 @@ describe("the watcher's timing", () => {
 });
 
 describe("where it stands and walks", () => {
-  it("just inside the plot's top corner (the north), walking off up and to the left", () => {
+  it("just inside the plot's top corner (the north)", () => {
     const spot = watcherSpot(2000, 2000);
     expect(spot.x).toBeGreaterThan(-1000);
     expect(spot.x).toBeLessThan(-700);
     expect(spot.y).toBe(spot.x);
-    const away = watcherWalkPoint(spot, 1);
-    // Up the screen (x + y smaller) and to its left (x - y smaller).
-    expect(away.x + away.y).toBeLessThan(spot.x + spot.y);
-    expect(away.x - away.y).toBeLessThan(spot.x - spot.y);
   });
 
-  it("leaves two prints where it stood, then one a stride, feet in turn", () => {
-    const prints = footprintsOf({ x: 0, y: 0 });
-    expect(prints.length).toBeGreaterThan(4);
-    expect(Math.hypot(prints[0]!.x - prints[1]!.x, prints[0]!.y - prints[1]!.y)).toBeCloseTo(FEET_APART);
-    expect(prints.slice(2).map((print) => print.left)).toEqual(prints.slice(2).map((_, i) => i % 2 === 0));
-    expect(footprintsOf({ x: 0, y: 0 })).toEqual(prints);
+  it("idles, turns, walks the art's loop, fades in and out smoothly", () => {
+    const idle = [1, 2, 3, 4];
+    const walk = [5, 6, 7, 8];
+    expect(watcherFrame(0, idle, walk)).toBe(1);
+    const walkStart = WATCHER_FADE_IN_SECONDS + WATCHER_STAND_SECONDS;
+    expect(watcherFrame(walkStart + 0.1, idle, walk)).toBe(5);
+    expect([6, 7, 8]).toContain(watcherFrame(walkStart + 1, idle, walk));
+    expect(watcherAlpha(0)).toBe(0);
+    expect(watcherAlpha(WATCHER_FADE_IN_SECONDS + 1)).toBe(1);
+    expect(watcherAlpha(walkStart + WATCHER_WALK_SECONDS - 0.01)).toBeLessThan(0.05);
+    expect(watcherWalked(walkStart - 1)).toBe(0);
+    expect(watcherWalked(walkStart + 2)).toBeGreaterThan(50);
+  });
+
+  it("lays a trail with its first print under the feet, walking from the first print to the last", () => {
+    const layout = trailLayout({
+      trail: [225, 124],
+      prints: [
+        { file: "p1", at: [0, 85], size: [52, 39] },
+        { file: "p2", at: [70, 70], size: [52, 40] },
+        { file: "p4", at: [177, 0], size: [48, 37] },
+      ],
+    });
+    expect(layout.origin).toEqual({ x: -13, y: -52.25 });
+    expect(layout.walk.x).toBeGreaterThan(0);
+    expect(layout.walk.y).toBeLessThan(0);
+    expect(layout.prints[0]!.along).toBeCloseTo(0);
+    expect(layout.prints[2]!.along).toBeGreaterThan(layout.prints[1]!.along);
+    const none = trailLayout({ trail: [289, 158], prints: [] });
+    expect(none.walk.x).toBeGreaterThan(0);
   });
 });
 
 describe("the dev picker and the storm's weather", () => {
-  it("the look is the shipped one outside a development build", () => {
+  it("the looks are the shipped ones outside a development build; no trophy pick there", () => {
     expect(watcherLook(false)).toBe("A");
+    expect(printLook(false)).toBe("A");
+    expect(trophyPick(false)).toBeNull();
+    expect(Object.values(TROPHIES)).toEqual([237, 238, 239, 240]);
   });
 
   it("Frostmaw's storm is a Snowstorm over any pick", () => {

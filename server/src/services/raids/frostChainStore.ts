@@ -11,6 +11,9 @@ import {
   type FrostChainSave,
 } from "./frostChain.js";
 import { frostWindowAt } from "./frostRaid.js";
+import { Env } from "../../enums/Env.js";
+import { FROST_PRIZE_DECORATION } from "../../game-data/events/frostRaids.js";
+import { redis } from "../../server.js";
 
 /**
  * `bym.frostmaw_chain` (migration `20261220_CreateFrostmawChain.ts`): one row
@@ -156,4 +159,17 @@ export const frostChainForRaids = async (
   const record = await readFrostChain(em, userid);
   const holds = frostChainPausesWildRaids(window, save, record, now);
   return { holds, afterChain: !holds && chainDone(chainInRun(record, window)) };
+};
+
+/** A local server's trophy pick for one player (`raid/dev/frostchain { trophy }`), kept a week. */
+export const frostTrophyPickKey = (userid: number): string => `frost-trophy-pick:${userid}`;
+
+/**
+ * The decoration beating step 5 pays this player: {@link FROST_PRIZE_DECORATION},
+ * or on a local server the trophy the owner picked to try (`?frosttrophy=`).
+ */
+export const frostPrizeFor = async (userid: number, env: NodeJS.ProcessEnv = process.env): Promise<number> => {
+  if (env.ENV !== Env.LOCAL) return FROST_PRIZE_DECORATION;
+  const picked = Number(await redis.get(frostTrophyPickKey(userid)).catch(() => null));
+  return Number.isInteger(picked) && picked > 0 ? picked : FROST_PRIZE_DECORATION;
 };

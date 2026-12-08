@@ -36,17 +36,93 @@ export const MAX_STORM_FLAKES = 352;
 /**
  * Frostmaw's storm (the Christmas chain's steps 1 and 2, owner 8 Dec 2026:
  * "heavy snowstorm"): heavier still, this many times the flakes (never more
- * than {@link MAX_FROST_STORM_FLAKES}), under a drifting white haze.
+ * than {@link MAX_FROST_STORM_FLAKES}), under its own air ({@link StormAtmosphere}).
  */
 export const FROST_STORM_FLAKES = 3.4;
 export const MAX_FROST_STORM_FLAKES = 540;
-/** The haze's strength (its whitest, 0-1) in Frostmaw's storm. */
-export const FROST_STORM_HAZE = 0.17;
+/** Frostmaw's storm's whitest gust of haze over the yard, 0-1 (neon r1: thin, so the yard stays clear). */
+export const FROST_STORM_HAZE = 0.08;
 /**
  * The storm's grey-blue dimming of the light where the living yard does not
  * dim it itself (a production build until it ships, Classic): how dark, 0-1.
  */
-export const FROST_STORM_DIM = 0.24;
+export const FROST_STORM_DIM = 0.18;
+/** How dark the storm's edges close in (a vignette, clear in the middle): without and with the living yard. */
+export const FROST_STORM_EDGE = 0.38;
+export const FROST_STORM_EDGE_LIVING = 0.2;
+
+/** The vignette's picture: clear in the middle, cold slate at the edges, drawn once. Null with no canvas (tests). */
+const edgeTexture = (): Texture | null => {
+  if (typeof document === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  const glow = context.createRadialGradient(64, 64, 20, 64, 64, 92);
+  glow.addColorStop(0, "rgba(22,34,54,0.04)");
+  glow.addColorStop(0.55, "rgba(22,34,54,0.25)");
+  glow.addColorStop(1, "rgba(22,34,54,1)");
+  context.fillStyle = glow;
+  context.fillRect(0, 0, 128, 128);
+  return Texture.from(canvas);
+};
+
+/**
+ * Frostmaw's storm's air (the Christmas chain, owner 8 Dec 2026; neon's
+ * critique r1): the light dimmed grey-blue, the edges closing in, and a thin
+ * white haze whose gusts come and go. Over the yard, under the flakes; drawn
+ * even when no flake falls (Low, reduced motion), held still then.
+ */
+export class StormAtmosphere {
+  readonly root = new Container();
+  private readonly dimLayer = new Graphics();
+  private readonly edge = new Sprite();
+  private readonly hazeLayer = new Graphics();
+  private dim = 0;
+  private edgeAlpha = 0;
+  private haze = 0;
+  private clock = 0;
+
+  constructor(texture: Texture | null = null) {
+    this.root.eventMode = "none";
+    this.root.interactiveChildren = false;
+    this.root.visible = false;
+    const picture = texture ?? edgeTexture();
+    if (picture) this.edge.texture = picture;
+    this.root.addChild(this.dimLayer, this.edge, this.hazeLayer);
+  }
+
+  /** How strong each part is, 0-1; all 0 hides it. */
+  set(dim: number, edge: number, haze: number): void {
+    this.dim = Math.min(1, Math.max(0, dim));
+    this.edgeAlpha = Math.min(1, Math.max(0, edge));
+    this.haze = Math.min(1, Math.max(0, haze));
+    this.root.visible = this.dim > 0 || this.edgeAlpha > 0 || this.haze > 0;
+  }
+
+  /** One frame over the world rectangle on screen; `still` holds the gusts (reduced motion). */
+  update(visible: Rect, deltaSeconds: number, still = false): void {
+    if (!this.root.visible || visible.width <= 0) return;
+    if (!still) this.clock += Math.min(deltaSeconds, 0.1);
+    const t = this.clock;
+    const gust = still ? 0.85 : 0.72 + 0.28 * Math.sin(t * 0.9) * Math.sin(t * 0.37 + 1);
+    const { x, y, width, height } = visible;
+    this.dimLayer.clear();
+    if (this.dim > 0) this.dimLayer.rect(x, y, width, height).fill({ color: 0x1c2b45, alpha: this.dim });
+    this.edge.position.set(x, y);
+    this.edge.width = width;
+    this.edge.height = height;
+    this.edge.alpha = this.edgeAlpha * (0.9 + 0.1 * gust);
+    this.hazeLayer.clear();
+    if (this.haze > 0) this.hazeLayer.rect(x, y, width, height).fill({ color: 0xe6f1ff, alpha: this.haze * gust });
+  }
+
+  destroy(): void {
+    this.root.destroy({ children: true });
+  }
+}
+
 /** At a full storm: x fall speed, and screen px a second blown sideways. */
 const STORM_PACE = 1.5;
 const STORM_DRIFT = 150;
@@ -156,11 +232,6 @@ export class YardSnowfall {
   /** The Snowstorm's blow (0-1): how many of the laid flakes show, how fast they fall and drift. */
   private storm = 0;
   private stormLaid = false;
-  /** A white haze over the yard, 0 (none) to 1, its gusts drifting ({@link setHaze}). */
-  private haze = 0;
-  private dim = 0;
-  private hazeClock = 0;
-  private readonly hazeLayer = new Graphics();
 
   /** `texture` stands in for the drawn dot (tests, where there is no canvas). */
   constructor(texture: Texture | null = null) {
@@ -168,18 +239,6 @@ export class YardSnowfall {
     this.root.eventMode = "none";
     this.root.interactiveChildren = false;
     this.root.visible = false;
-    this.hazeLayer.visible = false;
-    this.root.addChild(this.hazeLayer);
-  }
-
-  /**
-   * The storm's white haze, 0 (none) to 1, whiter and thinner in turn as
-   * gusts pass; under it `dim` (0-1) darkens the light grey-blue.
-   */
-  setHaze(strength: number, dim = 0): void {
-    this.haze = Math.min(1, Math.max(0, strength));
-    this.dim = Math.min(1, Math.max(0, dim));
-    if (this.haze === 0 && this.dim === 0) this.hazeLayer.visible = false;
   }
 
   /**
@@ -227,16 +286,6 @@ export class YardSnowfall {
    */
   update(visible: Rect, screenWidth: number, screenHeight: number, deltaSeconds: number): void {
     if (this.flakes.length === 0 || visible.width <= 0 || screenWidth <= 0 || screenHeight <= 0) return;
-    if (this.haze > 0 || this.dim > 0) {
-      this.hazeClock += Math.min(deltaSeconds, 0.1);
-      const t = this.hazeClock;
-      const gust = 0.72 + 0.28 * Math.sin(t * 0.9) * Math.sin(t * 0.37 + 1);
-      const { x, y, width, height } = visible;
-      this.hazeLayer.clear();
-      if (this.dim > 0) this.hazeLayer.rect(x, y, width, height).fill({ color: 0x2c3a52, alpha: this.dim });
-      if (this.haze > 0) this.hazeLayer.rect(x, y, width, height).fill({ color: 0xe6f1ff, alpha: this.haze * gust });
-      this.hazeLayer.visible = true;
-    }
     // World px per screen px, so a flake keeps its screen size at any zoom.
     const worldPerPixel = visible.width / screenWidth;
     // A long pause (a hidden tab) must not throw every flake to the bottom.
@@ -251,7 +300,16 @@ export class YardSnowfall {
       if (!flake.sprite.visible) continue;
       const u = moveFlake(flake, step, screenWidth, screenHeight, this.random, pace, drift);
       flake.sprite.position.set(visible.x + u * visible.width, visible.y + flake.v * visible.height);
-      flake.sprite.scale.set((flake.size / 16) * worldPerPixel);
+      const base = (flake.size / 16) * worldPerPixel;
+      if (storm > 0) {
+        // Blown snow streaks along the wind: turned to its path, the nearer flakes drawn out longest.
+        const depth = Math.min(1, Math.max(0, (flake.fall - 22) / 46));
+        flake.sprite.rotation = Math.atan2(flake.fall * pace, drift);
+        flake.sprite.scale.set(base * (1 - 0.22 * storm), base * (1 + 1.15 * storm * depth));
+      } else {
+        flake.sprite.rotation = 0;
+        flake.sprite.scale.set(base);
+      }
     }
   }
 

@@ -1,0 +1,68 @@
+{
+ "trail": [
+  239,
+  120
+ ],
+ "ground": [
+  128,
+  128,
+  128
+ ],
+ "prints": [
+  {
+   "file": "prints-B.classic-p1@2x.png",
+   "at": [
+    0,
+    63
+   ],
+   "size": [
+    51,
+    46
+   ]
+  },
+  {
+   "file": "prints-B.classic-p2@2x.png",
+   "at": [
+    67,
+    77
+   ],
+   "size": [
+    75,
+    43
+   ]
+  },
+  {
+   "file": "prints-B.classic-p3@2x.png",
+   "at": [
+    112,
+    0
+   ],
+   "size": [
+    52,
+    42
+   ]
+  },
+  {
+   "file": "prints-B.classic-p4@2x.png",
+   "at": [
+    176,
+    14
+   ],
+   "size": [
+    52,
+    37
+   ]
+  },
+  {
+   "file": "prints-B.classic-p5@2x.png",
+   "at": [
+    208,
+    34
+   ],
+   "size": [
+    31,
+    23
+   ]
+  }
+ ]
+}

@@ -1,164 +1,256 @@
-import { Assets, Container, Graphics, Sprite, type Texture } from "pixi.js";
+import { Assets, Container, Graphics, Rectangle, Sprite, Texture } from "pixi.js";
+import { artUrl } from "../../artUrl";
 import { depthKey, yardToWorld, type YardBounds } from "@/game/yard/YardGrid";
-import { WATCHER_ART, type Footprint, type WatcherLook, type YardPoint } from "./frostChain";
+import {
+  printFiles,
+  trailLayout,
+  watcherAlpha,
+  watcherFiles,
+  watcherFrame,
+  type PrintLook,
+  type TrailArt,
+  type WatcherLook,
+  type WorldPoint,
+  type YardPoint,
+} from "./frostChain";
 
 /**
  * The Frostmaw watcher and its footprints, drawn on the main yard (the
- * Christmas chain's step 2, owner 8 Dec 2026, `frostChain.ts`). Neither is a
- * building of the save: both stand among the buildings as guests
- * (`YardRenderer.standAmongBuildings`), outside the plot's top corner, so far
- * behind every building.
+ * Christmas chain's step 2, owner 8 Dec 2026, `frostChain.ts`), in helper
+ * frost-chain-art's art (`server/public/assets/frostmaw/`, four concepts
+ * each behind the dev pickers until the owner picks). Neither is a building
+ * of the save: both stand among the buildings as guests
+ * (`YardRenderer.standAmongBuildings`). The prints lie under everything, as
+ * the ground does; the watcher sorts by where its feet are.
  *
- * Until helper frost-chain-art's concepts are in the game
- * (`frostChain.ts` `WATCHER_ART`), the watcher is a PLACEHOLDER drawn in code:
- * a tall dark cloaked shape with two icy glowing eyes.
+ * A look whose art did not load draws a placeholder in code: a tall dark
+ * cloaked shape with two icy eyes, and no prints.
  */
 
-/** The placeholder's height, world px (about a level 6 tower). */
-const HEIGHT = 168;
+/** A watcher look's art, loaded: its eight frames, their shadows, and its loops. */
+export interface WatcherArt {
+  readonly frames: readonly Texture[];
+  readonly shadows: readonly Texture[];
+  /** The feet in a frame, @2x px from its top left. */
+  readonly anchor: readonly [number, number];
+  /** A frame's shadow's top left from the feet, 1x px. */
+  readonly shadowOffset: readonly [number, number];
+  readonly idle: readonly number[];
+  readonly walk: readonly number[];
+}
+
+interface WatcherJson {
+  frame: [number, number];
+  anchor: [number, number];
+  frames: number;
+  idle: number[];
+  walk: number[];
+  shadow: { file: string; frame: [number, number]; offset: [number, number] };
+}
+
+const strip = (texture: Texture, width: number, height: number, count: number): Texture[] =>
+  Array.from({ length: count }, (_, k) => new Texture({ source: texture.source, frame: new Rectangle(k * width, 0, width, height) }));
+
+/** Loads a watcher look; null when its art cannot be had (the placeholder is drawn then). */
+export const loadWatcherArt = async (look: WatcherLook, classic: boolean): Promise<WatcherArt | null> => {
+  try {
+    const files = watcherFiles(look, classic);
+    const json = (await (await fetch(artUrl(files.json))).json()) as WatcherJson;
+    const [frames, shadows] = await Promise.all([
+      Assets.load<Texture>(artUrl(files.strip)),
+      Assets.load<Texture>(artUrl(`${files.shadowDir}${json.shadow.file}`)),
+    ]);
+    return {
+      frames: strip(frames, json.frame[0], json.frame[1], json.frames),
+      shadows: strip(shadows, json.shadow.frame[0], json.shadow.frame[1], json.frames),
+      anchor: json.anchor,
+      shadowOffset: json.shadow.offset,
+      idle: json.idle,
+      walk: json.walk,
+    };
+  } catch (error) {
+    console.error("The Frostmaw watcher's art did not load:", look, error);
+    return null;
+  }
+};
+
+/** The placeholder's height, world px (the art's 110). */
+const HEIGHT = 112;
 const ICE = 0xa8f2ff;
 
-/** The drawn placeholder: cloak, hood, eyes and their glow, feet at (0, 0). */
+/** The drawn placeholder: a hooded, cloaked shape and its eyes, feet at (0, 0). */
 const drawPlaceholder = (cloak: Graphics, eyes: Graphics): void => {
   const h = HEIGHT;
-  // The cloak: wide at the hem, ragged, narrowing to the shoulders and a pointed hood.
   cloak
-    .moveTo(-36, 0)
-    .lineTo(-28, -6)
-    .lineTo(-22, 1)
-    .lineTo(-12, -5)
-    .lineTo(-3, 2)
-    .lineTo(8, -5)
-    .lineTo(18, 1)
-    .lineTo(27, -6)
-    .lineTo(36, 0)
-    .bezierCurveTo(30, -50, 26, -96, 24, -h * 0.72)
-    .bezierCurveTo(22, -h * 0.84, 14, -h * 0.95, 2, -h)
-    .bezierCurveTo(-12, -h * 0.95, -22, -h * 0.84, -24, -h * 0.72)
-    .bezierCurveTo(-26, -96, -30, -50, -36, 0)
+    .moveTo(-30, 0)
+    .lineTo(-22, -5)
+    .lineTo(-14, 1)
+    .lineTo(-4, -4)
+    .lineTo(6, 1)
+    .lineTo(16, -5)
+    .lineTo(30, 0)
+    .bezierCurveTo(26, -40, 24, -62, 22, -h * 0.7)
+    .lineTo(13, -h * 0.75)
+    .bezierCurveTo(12, -h * 0.9, 8, -h * 0.97, 0, -h)
+    .bezierCurveTo(-8, -h * 0.97, -12, -h * 0.9, -13, -h * 0.75)
+    .lineTo(-22, -h * 0.7)
+    .bezierCurveTo(-24, -62, -26, -40, -30, 0)
     .closePath()
-    .fill({ color: 0x0b1018, alpha: 0.96 });
-  // The hood's opening: a darker hollow the eyes look out of.
-  cloak.ellipse(0, -h * 0.82, 11, 15).fill({ color: 0x000000, alpha: 0.9 });
-  // A thin icy rim down one side, so it reads against the dark of a storm.
-  cloak
-    .moveTo(24, -h * 0.72)
-    .bezierCurveTo(26, -96, 30, -50, 36, 0)
-    .stroke({ color: 0x7fa6c4, width: 2, alpha: 0.35 });
-  for (const x of [-5.5, 5.5]) {
-    eyes.circle(x, -h * 0.83, 13).fill({ color: ICE, alpha: 0.1 });
-    eyes.circle(x, -h * 0.83, 7).fill({ color: ICE, alpha: 0.28 });
-    eyes.ellipse(x, -h * 0.83, 3.4, 2).fill({ color: 0xf4feff, alpha: 1 });
+    .fill({ color: 0x111a29, alpha: 0.92 });
+  cloak.ellipse(0, -h * 0.84, 8, 10).fill({ color: 0x05080f, alpha: 0.95 });
+  eyes.ellipse(0, -h * 0.84, 16, 9).fill({ color: 0x38bdf8, alpha: 0.18 });
+  for (const x of [-4, 4]) {
+    eyes.circle(x, -h * 0.84, 4).fill({ color: ICE, alpha: 0.55 });
+    eyes.ellipse(x, -h * 0.84, 2.4, 1.5).fill({ color: 0xf0fdff, alpha: 1 });
   }
 };
 
 export class FrostWatcher {
   readonly view = new Container();
-  private readonly body = new Container();
-  private readonly shadow = new Graphics();
+  private readonly shadow = new Sprite();
+  private readonly body = new Sprite();
   private readonly cloak = new Graphics();
   private readonly eyes = new Graphics();
-  private readonly art = new Sprite();
+  private readonly drawn = new Container();
   private bounds: YardBounds | null = null;
-  private point: YardPoint = { x: 0, y: 0 };
-  private destroyed = false;
+  private spot: YardPoint = { x: 0, y: 0 };
+  private offset: WorldPoint = { x: 0, y: 0 };
 
-  constructor(look: WatcherLook) {
+  constructor(private readonly art: WatcherArt | null) {
     this.view.eventMode = "none";
     this.view.alpha = 0;
-    this.shadow.ellipse(0, 0, 34, 11).fill({ color: 0x000000, alpha: 0.28 });
-    drawPlaceholder(this.cloak, this.eyes);
-    this.body.addChild(this.cloak, this.eyes);
-    this.view.addChild(this.shadow, this.body, this.art);
-    const url = WATCHER_ART[look];
-    if (url) void this.paint(url);
+    if (art) {
+      this.body.anchor.set(art.anchor[0] / (art.frames[0]?.width || 1), art.anchor[1] / (art.frames[0]?.height || 1));
+      this.body.scale.set(0.5);
+      this.view.addChild(this.shadow, this.body);
+    } else {
+      const shadow = new Graphics().ellipse(0, 0, 30, 9).fill({ color: 0x050a12, alpha: 0.45 });
+      drawPlaceholder(this.cloak, this.eyes);
+      this.drawn.addChild(this.cloak, this.eyes);
+      this.view.addChild(shadow, this.drawn);
+    }
   }
 
-  /** Puts it at a yard point (yard units) in this yard's world. */
-  place(bounds: YardBounds, point: YardPoint = this.point): void {
+  /** Puts its feet at a yard point (yard units) in this yard's world, `offset` world px further on. */
+  place(bounds: YardBounds, spot: YardPoint = this.spot, offset: WorldPoint = this.offset): void {
     this.bounds = bounds;
-    this.point = point;
-    const world = yardToWorld(bounds, point.x, point.y);
-    this.view.position.set(world.x, world.y);
-    this.view.zIndex = depthKey(world.x, world.y, 0) * 8;
+    this.spot = spot;
+    this.offset = offset;
+    const world = yardToWorld(bounds, spot.x, spot.y);
+    const x = world.x + offset.x;
+    const y = world.y + offset.y;
+    this.view.position.set(x, y);
+    // The buildings' own key (`YardBuildings.resortByDepth`), at its feet.
+    this.view.zIndex = depthKey(Math.floor(x), Math.floor(y), 0) * 8;
   }
 
-  /** Moves it along its walk. */
-  moveTo(point: YardPoint): void {
-    if (this.bounds) this.place(this.bounds, point);
-    else this.point = point;
+  /** Moves it `offset` world px from its spot. */
+  walkTo(offset: WorldPoint): void {
+    if (this.bounds) this.place(this.bounds, this.spot, offset);
+    else this.offset = offset;
   }
 
-  /**
-   * One frame: `seconds` since it appeared, `alpha` its fade. It breathes
-   * (a slow rise and fall), its cloak sways, its eyes pulse; walking, it
-   * bobs a little at each stride.
-   */
-  pose(seconds: number, alpha: number, walking: boolean): void {
-    this.view.alpha = alpha;
-    const breath = Math.sin((seconds * Math.PI * 2) / 4.2);
-    this.body.scale.set(1 - breath * 0.006, 1 + breath * 0.014);
-    this.body.skew.x = Math.sin((seconds * Math.PI * 2) / 3.1) * 0.025;
-    this.body.y = walking ? -Math.abs(Math.sin(seconds * Math.PI * 1.6)) * 3 : 0;
-    this.eyes.alpha = 0.8 + 0.2 * Math.sin((seconds * Math.PI * 2) / 2.3);
-    this.art.scale.y = this.body.scale.y;
+  /** One frame, `t` seconds since it began to appear: its art frame and opacity ({@link watcherFrame}, {@link watcherAlpha}). */
+  pose(t: number): void {
+    this.view.alpha = watcherAlpha(t);
+    const art = this.art;
+    if (art) {
+      const k = watcherFrame(t, art.idle, art.walk) - 1;
+      const frame = art.frames[k];
+      if (frame) this.body.texture = frame;
+      const shadow = art.shadows[k];
+      if (shadow) {
+        this.shadow.texture = shadow;
+        this.shadow.position.set(art.shadowOffset[0], art.shadowOffset[1]);
+      }
+      return;
+    }
+    // The placeholder breathes and sways.
+    const breath = Math.sin((t * Math.PI * 2) / 4.2);
+    this.drawn.scale.set(1 - breath * 0.006, 1 + breath * 0.014);
+    this.drawn.skew.x = Math.sin((t * Math.PI * 2) / 3.1) * 0.025;
+    this.eyes.alpha = 0.75 + 0.25 * Math.sin((t * Math.PI * 2) / 2.4);
   }
 
   destroy(): void {
-    this.destroyed = true;
     this.view.destroy({ children: true });
-  }
-
-  /** A concept's picture in place of the placeholder, feet at the bottom middle. */
-  private async paint(url: string): Promise<void> {
-    let texture: Texture;
-    try {
-      texture = await Assets.load<Texture>(url);
-    } catch (error) {
-      console.error("The Frostmaw watcher's art did not load:", url, error);
-      return;
-    }
-    if (this.destroyed) return;
-    this.art.texture = texture;
-    this.art.anchor.set(0.5, 1);
-    this.body.visible = false;
   }
 }
 
-/** The watcher's footprints: dark, frost-rimmed prints on the ground, the first `count` of them shown. */
+/** A footprints look's art, loaded. */
+export interface PrintArt {
+  readonly trail: Texture;
+  readonly singles: readonly Texture[];
+  readonly layout: ReturnType<typeof trailLayout>;
+}
+
+/** Loads a footprints look; null when its art cannot be had (no prints are drawn then). */
+export const loadPrintArt = async (look: PrintLook, classic: boolean): Promise<PrintArt | null> => {
+  try {
+    const files = printFiles(look, classic);
+    const json = (await (await fetch(artUrl(files.json))).json()) as TrailArt;
+    const [trail, ...singles] = await Promise.all([
+      Assets.load<Texture>(artUrl(files.trail)),
+      ...json.prints.map((print) => Assets.load<Texture>(artUrl(`${files.dir}${print.file}`))),
+    ]);
+    return { trail: trail!, singles, layout: trailLayout(json) };
+  } catch (error) {
+    console.error("The Frostmaw footprints' art did not load:", look, error);
+    return null;
+  }
+};
+
+/** Under every building and monster, as the ground is. */
+const GROUND_Z = -(2 ** 52);
+
+/**
+ * The watcher's footprints at its spot: the single prints one by one as it
+ * walks off them, then the whole trail (also on every later visit). A look
+ * with no single prints (D) fades its trail in along the walk.
+ */
 export class FrostFootprints {
   readonly view = new Container();
-  private readonly marks = new Graphics();
-  private prints: readonly Footprint[] = [];
-  private count = 0;
-  private bounds: YardBounds | null = null;
+  private readonly trail = new Sprite();
+  private readonly singles: Sprite[] = [];
 
-  constructor() {
+  constructor(private readonly art: PrintArt) {
     this.view.eventMode = "none";
-    this.view.addChild(this.marks);
+    this.view.zIndex = GROUND_Z;
+    const { origin } = art.layout;
+    this.trail.texture = art.trail;
+    this.trail.scale.set(0.5);
+    this.trail.position.set(origin.x, origin.y);
+    this.trail.visible = false;
+    this.view.addChild(this.trail);
+    art.layout.prints.forEach((print, index) => {
+      const sprite = new Sprite(art.singles[index]);
+      sprite.scale.set(0.5);
+      sprite.position.set(print.x, print.y);
+      sprite.visible = false;
+      this.singles.push(sprite);
+      this.view.addChild(sprite);
+    });
   }
 
-  /** The prints in this yard's world, the first `count` shown. */
-  show(bounds: YardBounds, prints: readonly Footprint[], count: number = prints.length): void {
-    if (bounds === this.bounds && prints === this.prints && count === this.count) return;
-    this.bounds = bounds;
-    this.prints = prints;
-    this.count = Math.max(0, Math.min(prints.length, count));
-    this.marks.clear();
-    if (this.count === 0 || prints.length === 0) return;
-    // Behind every building: the prints' farthest point (the walk's end) sets the depth.
-    const back = yardToWorld(bounds, prints[0]!.x, prints[0]!.y);
-    this.view.zIndex = depthKey(back.x, back.y, 0) * 8 - 1;
-    for (const print of prints.slice(0, this.count)) {
-      const at = yardToWorld(bounds, print.x, print.y);
-      // A print on the ground, flattened by the yard's tilt.
-      // Toe toward the walk's way on the screen: up and to the left.
-      const tx = -5.5;
-      const ty = -4.5;
-      this.marks.ellipse(at.x, at.y, 6.5, 3.4).fill({ color: 0x1b2638, alpha: 0.6 });
-      this.marks.ellipse(at.x + tx, at.y + ty, 5, 2.6).fill({ color: 0x1b2638, alpha: 0.6 });
-      this.marks.ellipse(at.x + tx / 2, at.y + ty / 2 + 0.6, 9.5, 5).stroke({ color: 0xd8f4ff, width: 1.2, alpha: 0.4 });
+  /** At the watcher's spot in this yard's world. */
+  place(bounds: YardBounds, spot: YardPoint): void {
+    const world = yardToWorld(bounds, spot.x, spot.y);
+    this.view.position.set(world.x, world.y);
+  }
+
+  /** The prints it has walked off, `walked` world px along its walk; `done` shows the whole trail. */
+  show(walked: number, done: boolean): void {
+    if (done || this.singles.length === 0) {
+      for (const sprite of this.singles) sprite.visible = false;
+      this.trail.visible = done || walked > 0;
+      this.trail.alpha = done ? 1 : Math.min(1, walked / 90);
+      return;
     }
+    this.trail.visible = false;
+    // A print shows once its foot has lifted: a stride behind.
+    this.art.layout.prints.forEach((print, index) => {
+      this.singles[index]!.visible = walked >= print.along + 14;
+    });
   }
 
   destroy(): void {

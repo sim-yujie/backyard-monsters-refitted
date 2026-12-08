@@ -107,8 +107,9 @@ export const DECOR_KINDS: readonly DecorKindDefinition[] = [
   {
     id: DecorKind.PREMIUM,
     label: "Premium",
-    // Blocked: 120 Big Gulp, 121 and 131 the totems, 110 and 111 the pumpkins, 135 the trophy.
-    types: [214, 215, 216, 217, 218, 219, 220, 221, 222, 120, 96, 97, 121, 98, 131, 99, 100, 101, 110, 135, 111],
+    // Blocked: 120 Big Gulp, 121 and 131 the totems, 110 and 111 the pumpkins, 135 the trophy, 237-240
+    // Frostmaw's step-5 trophy candidates (prizes only, last: not sold).
+    types: [214, 215, 216, 217, 218, 219, 220, 221, 222, 120, 96, 97, 121, 98, 131, 99, 100, 101, 110, 135, 111, 237, 238, 239, 240],
   },
 ];
 

@@ -56,17 +56,17 @@ describe("buildingCosts", () => {
     // without one are not buildable at any price. The Radio Tower (113) is
     // dropped on purpose (D15, `web/tools/gen-building-costs.mjs`). Then this
     // project's own Observatory (150, the alliance pass), Gold Spurtz Cannon
-    // (151, the plain one's copy, beta 10) and its decorations, 201 to 236
+    // (151, the plain one's copy, beta 10) and its decorations, 201 to 240
     // (`revampDecorations.ts`: the six autumn ones, 26 new, the four Christmas 2026 prizes).
-    expect(BUILDING_COST_ROWS.length).toBe(134 + 2 + 36);
-    expect(Object.keys(COSTS).length).toBe(134 + 2 + 36);
-    expect(BUILDING_COST_ROWS.slice(-38, -36).map(([type]) => type)).toEqual([150, 151]);
+    expect(BUILDING_COST_ROWS.length).toBe(134 + 2 + 40);
+    expect(Object.keys(COSTS).length).toBe(134 + 2 + 40);
+    expect(BUILDING_COST_ROWS.slice(-42, -40).map(([type]) => type)).toEqual([150, 151]);
     // The Spurtz Cannons have one level, built free and never upgraded (owner,
     // 30 Nov 2026: one fixed strength per tier); the Gold one is the plain one's row.
     const row = (type: number) => BUILDING_COST_ROWS.find(([id]) => id === type)!;
     expect(row(151).slice(2)).toEqual(row(136).slice(2));
     for (const type of [136, 151, 137]) expect(row(type)[4]).toEqual([[0, 0, 0, 0, 0, []]]);
-    expect(BUILDING_COST_ROWS.slice(-36).map(([type]) => type)).toEqual(Array.from({ length: 36 }, (_, i) => 201 + i));
+    expect(BUILDING_COST_ROWS.slice(-40).map(([type]) => type)).toEqual(Array.from({ length: 40 }, (_, i) => 201 + i));
   });
 
   test("rows are sorted by type and each type appears once", () => {

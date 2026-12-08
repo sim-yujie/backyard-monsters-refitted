@@ -1,20 +1,20 @@
+import { devFrostChain, makeRaidDue } from "@/api/raid";
+import { classicLook } from "@/game/classicLook";
 import {
-  footprintsOf,
   footprintsShown,
   frostChainOf,
   playedKey,
+  printLook,
+  trophyPick,
   watcherDelayMs,
   watcherDelayOverride,
   watcherDue,
   watcherLook,
   watcherPhase,
   watcherSpot,
-  watcherWalkPoint,
-  WATCHER_FADE_IN_SECONDS,
-  type Footprint,
+  watcherWalked,
 } from "@/game/raid/frostChain";
-import { FrostFootprints, FrostWatcher } from "@/game/raid/FrostWatcher";
-import { devFrostChain, makeRaidDue } from "@/api/raid";
+import { FrostFootprints, FrostWatcher, loadPrintArt, loadWatcherArt, type PrintArt } from "@/game/raid/FrostWatcher";
 import { YARD_PLUGINS, type YardPlugin } from "../yardPlugins";
 
 /**
@@ -23,8 +23,8 @@ import { YARD_PLUGINS, type YardPlugin } from "../yardPlugins";
  * Frostmaw run is on (`frostchain`), it plays what the load played. Step 1 or
  * 2: the heavy snowstorm for this visit (`YardRenderer.setFrostStorm`), taken
  * away when the yard goes (the map, another yard, an attack). Step 2: the
- * watcher at the north edge a random 1-5 minutes in, and its footprints
- * after. The footprints again on every later visit until step 3.
+ * watcher at the north corner a random 1-5 minutes in, and its footprints
+ * as it walks off. The footprints again on every later visit until step 3.
  */
 
 /** The step last played, so a yard opened again on the same answer plays it once ({@link playedKey}). */
@@ -42,38 +42,38 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
   if (!state) return;
   const key = playedKey(state);
   const storm = key !== null && key !== playedStep;
+  const watching = storm && watcherDue(state);
+  const classic = classicLook();
 
   let alive = true;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let frame = 0;
   let watcher: FrostWatcher | null = null;
   let prints: FrostFootprints | null = null;
-  let printsShown = 0;
-  let trail: Footprint[] = [];
+  // Fetched as the yard opens, so the watcher is ready when it comes.
+  const watcherArt = watching ? loadWatcherArt(watcherLook(), classic) : null;
+  const printArt: Promise<PrintArt | null> | null =
+    watching || footprintsShown(state) ? loadPrintArt(printLook(), classic) : null;
 
-  const bounds = () => renderer.shown?.bounds ?? null;
   const spot = () => {
-    const shown = bounds();
+    const shown = renderer.shown?.bounds;
     return shown ? watcherSpot(shown.yardWidth, shown.yardHeight) : null;
   };
 
-  /** The first `count` footprints on the ground, laid again whenever the yard is drawn afresh. */
-  const showPrints = (count: number): void => {
-    const shown = bounds();
-    const at = spot();
-    if (!shown || !at) return;
-    trail = footprintsOf(at);
-    printsShown = Math.min(count, trail.length);
-    if (!prints) {
-      prints = new FrostFootprints();
-      prints.view.onRender = () => {
-        const now = bounds();
-        const here = spot();
-        if (now && here) prints?.show(now, (trail = footprintsOf(here)), printsShown);
-      };
-      renderer.standAmongBuildings(prints.view);
-    }
-    prints.show(shown, trail, printsShown);
+  /** The prints at the watcher's spot, following the yard as it is drawn afresh. */
+  const layPrints = async (): Promise<FrostFootprints | null> => {
+    if (prints) return prints;
+    const art = printArt ? await printArt : null;
+    if (!alive || !art || prints) return prints;
+    const laid = new FrostFootprints(art);
+    laid.view.onRender = () => {
+      const bounds = renderer.shown?.bounds;
+      const at = spot();
+      if (bounds && at) laid.place(bounds, at);
+    };
+    renderer.standAmongBuildings(laid.view);
+    prints = laid;
+    return laid;
   };
 
   const stopWatcher = (): void => {
@@ -86,73 +86,67 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
     }
   };
 
-  /** The watcher comes out of the storm, stands, and walks off, leaving its prints. */
-  const appear = (): void => {
+  /** The watcher comes out of the storm, stands, turns and walks off over its prints. */
+  const appear = async (): Promise<void> => {
     timer = null;
-    const shown = bounds();
+    const art = watcherArt ? await watcherArt : null;
+    const trail = await layPrints();
+    const bounds = renderer.shown?.bounds;
     const at = spot();
-    if (!alive || !shown || !at || watcher) return;
-    watcher = new FrostWatcher(watcherLook());
-    watcher.place(shown, at);
+    if (!alive || !bounds || !at || watcher) return;
+    const walk = (await printArt)?.layout.walk ?? { x: 0.94, y: -0.34 };
+    watcher = new FrostWatcher(art);
+    watcher.place(bounds, at);
     renderer.standAmongBuildings(watcher.view);
+    trail?.show(0, false);
     const started = performance.now();
     const step = (now: number): void => {
       if (!alive || !watcher) return;
       const t = (now - started) / 1000;
-      const phase = watcherPhase(t);
-      const here = bounds();
-      if (here && here !== shown) watcher.place(here);
-      switch (phase.kind) {
-        case "fadeIn":
-          watcher.pose(t, phase.p, false);
-          break;
-        case "stand":
-          watcher.pose(t, 1, false);
-          break;
-        case "walk": {
-          watcher.moveTo(watcherWalkPoint(at, phase.p));
-          // It fades into the storm over the walk's second half.
-          watcher.pose(t, phase.p < 0.5 ? 1 : 1 - (phase.p - 0.5) * 2, true);
-          // The prints show once it has stepped off them, then one a stride behind it.
-          if (phase.p >= 0.12) showPrints(2 + Math.floor(phase.p * (footprintsOf(at).length - 2)));
-          break;
-        }
-        case "gone":
-          showPrints(Number.MAX_SAFE_INTEGER);
-          stopWatcher();
-          return;
+      const here = renderer.shown?.bounds;
+      if (here) watcher.place(here, spot() ?? at);
+      const walked = watcherWalked(t);
+      watcher.walkTo({ x: walk.x * walked, y: walk.y * walked });
+      watcher.pose(t);
+      if (watcherPhase(t).kind === "gone") {
+        trail?.show(walked, true);
+        stopWatcher();
+        return;
       }
+      trail?.show(walked, false);
       frame = requestAnimationFrame(step);
     };
     frame = requestAnimationFrame(step);
   };
 
-  if (footprintsShown(state)) showPrints(Number.MAX_SAFE_INTEGER);
+  if (footprintsShown(state)) void layPrints().then((laid) => laid?.show(0, true));
   if (storm) {
     playedStep = key;
     renderer.setFrostStorm(true, "sweep");
-    if (watcherDue(state)) timer = setTimeout(appear, watcherDelayOverride() ?? watcherDelayMs());
+    if (watching) timer = setTimeout(() => void appear(), watcherDelayOverride() ?? watcherDelayMs());
   }
+  // The dev trophy picker: the step-5 trophy this player gets is the one asked for.
+  const trophy = trophyPick();
+  if (trophy) void devFrostChain({ trophy }).catch(() => undefined);
 
   if (import.meta.env.DEV) {
     // For the checks and clips: the watcher now, the camera on its spot, the storm by hand.
     (globalThis as Record<string, unknown>)["__frostChain"] = {
       watcher: () => {
         if (timer) clearTimeout(timer);
-        appear();
+        void appear();
       },
       focus: () => {
         const at = spot();
         if (at) scene.centreOn(at.x + 60, at.y + 60);
       },
       storm: (on: boolean) => renderer.setFrostStorm(on, on ? "sweep" : "thaw"),
-      prints: () => showPrints(Number.MAX_SAFE_INTEGER),
+      prints: () => void layPrints().then((laid) => laid?.show(0, true)),
       // The server's fast-forward (`raid/dev/frostchain`); the next yard load plays the next step.
       set: (options: Parameters<typeof devFrostChain>[0]) => devFrostChain(options),
       // A wild raid due now (`raid/dev/due`): after the chain, half of them are Frostmaw's.
       due: () => makeRaidDue(),
       state,
-      fadeInSeconds: WATCHER_FADE_IN_SECONDS,
     };
   }
 

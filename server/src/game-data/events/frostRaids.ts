@@ -39,13 +39,16 @@ export const FROST_AFTER_CHAIN_PERCENT = 50;
 export const FROST_CHAMPION_LEVEL = 6;
 
 /**
- * The winter decoration beating step 5 (90%+) pays, once per player.
- *
- * PLACEHOLDER (8 Dec 2026): 233 is the shop's Snowman until helper
- * frost-chain-art's decoration is in the game with its own building type.
- * To swap: give the new decoration its type (server `buildingFootprints.ts`
- * with `decoration: true`, `revampDecorations.ts` without a price so the shop
- * never sells it; web `revampDecorations.ts` and its art), then set this to
- * that type. Players already paid keep the Snowman.
+ * The step-5 trophy candidates (helper frost-chain-art, desk card
+ * frost-trophy), this project's own decorations 237-240
+ * (`revampDecorations.ts`), never sold. The owner picks one in game (a local
+ * server's `?frosttrophy=` picker, `raid/dev/frostchain { trophy }`); the
+ * others are then taken out.
  */
-export const FROST_PRIZE_DECORATION = 233;
+export const FROST_TROPHIES = { chain: 237, bell: 238, shrine: 239, horns: 240 } as const;
+
+/**
+ * The winter decoration beating step 5 (90%+) pays, once per player: Krampus
+ * Horns until the owner picks (set this to the pick's type then).
+ */
+export const FROST_PRIZE_DECORATION: number = FROST_TROPHIES.horns;

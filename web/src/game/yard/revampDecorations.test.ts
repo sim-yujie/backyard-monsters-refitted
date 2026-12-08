@@ -45,13 +45,13 @@ const FLAG = 207;
 const MOVING = [207, 208, 213];
 
 /** The Christmas 2026 prizes (calendar days 7 and 14, present hunt 150 and 200): placeable, never sold. */
-const PRIZES = [233, 234, 235, 236];
+const PRIZES = [233, 234, 235, 236, 237, 238, 239, 240];
 
 describe("this project's own decorations (owner, 10 Nov 2026: the six autumn ones)", () => {
   const types = REVAMP_DECORATION_ROWS.map((row) => row[0]);
 
-  it("are types 201 to 236 with their shop names", () => {
-    expect(types).toEqual(Array.from({ length: 36 }, (_, i) => 201 + i));
+  it("are types 201 to 240 with their shop names", () => {
+    expect(types).toEqual(Array.from({ length: 40 }, (_, i) => 201 + i));
     expect(types.map((type) => buildingName(type))).toEqual([
       "Leaf Pile and Rake",
       "Apple Barrel",
@@ -89,6 +89,10 @@ describe("this project's own decorations (owner, 10 Nov 2026: the six autumn one
       "Present Pile",
       "Lamp Post with Lights",
       "Christmas Tree",
+      "Krampus's Broken Chain",
+      "Frozen Bell",
+      "Ice Shrine",
+      "Krampus Horns",
     ]);
   });
 
