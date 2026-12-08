@@ -31,6 +31,11 @@ export interface AnimLayer {
   progress: number;
   /** True once the strip's cells are on the sprite. */
   resolved: boolean;
+  /**
+   * Kept out of sight while it would otherwise show: a turret's firing film
+   * (`ResolvedAnim.hidden`) until a battle shows it (`YardBuildings.showAnim`).
+   */
+  hidden?: boolean;
 }
 
 /**
@@ -77,6 +82,7 @@ export const buildAnimLayers = (building: YardBuilding, art: ResolvedArt): AnimL
       // A strip whose rest is cell 0 (the Inferno's 3D Strongbox) starts there, not on a cell of its own.
       progress: anim.home ? 0 : startFrame(policy, anim.grid ? anim.frames : (anim.columns ?? anim.frames), building.id),
       resolved: false,
+      ...(anim.hidden ? { hidden: true } : {}),
     };
   });
 };

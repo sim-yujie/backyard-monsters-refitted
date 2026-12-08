@@ -1,7 +1,8 @@
 import { BUILDING_ART_ROWS, type ArtAnim, type ArtImage, type ArtLevel, type ArtRow } from "./buildingArtData";
 import { INFERNO_ART_ROWS } from "./buildingArtInfernoData";
 import { hasInfernoTiers, tierArtFor, type TierArt } from "./buildingArtTiers";
-import type { YardKind } from "./buildingCostData";
+import type { ArtYardKind } from "./buildingCostData";
+import { FROSTMAW_BUILDING_ROWS } from "./frostmawArt";
 import { REVAMP_BUILDING_ROWS } from "./revampBuildings";
 import { REVAMP_DECORATION_ROWS } from "./revampDecorations";
 import { artUrl } from "../../artUrl";
@@ -82,7 +83,12 @@ const indexOf = (rows: readonly ArtRow[]): Map<number, ArtRowIndex> =>
   );
 
 /** The generated rows, then this project's own decorations (`revampDecorations.ts`). */
-const ROWS = indexOf([...BUILDING_ART_ROWS, ...REVAMP_BUILDING_ROWS, ...REVAMP_DECORATION_ROWS]);
+const ROWS = indexOf([
+  ...BUILDING_ART_ROWS,
+  ...REVAMP_BUILDING_ROWS,
+  ...REVAMP_DECORATION_ROWS,
+  ...FROSTMAW_BUILDING_ROWS,
+]);
 
 /**
  * The Inferno yard's rows: the types whose art or health differs there
@@ -93,7 +99,7 @@ const ROWS = indexOf([...BUILDING_ART_ROWS, ...REVAMP_BUILDING_ROWS, ...REVAMP_D
 const INFERNO_ROWS = indexOf(INFERNO_ART_ROWS);
 
 /** A type's row in the props table this kind of yard reads. */
-const rowFor = (type: number, kind: YardKind): ArtRowIndex | undefined =>
+const rowFor = (type: number, kind: ArtYardKind): ArtRowIndex | undefined =>
   (kind === "inferno" ? INFERNO_ROWS.get(type) : undefined) ?? ROWS.get(type);
 
 /**
@@ -123,7 +129,7 @@ export const prettifyArtKey = (key: string): string =>
     .join(" ");
 
 /** The display name from the game's own string table, or null. */
-export const buildingName = (type: number, kind: YardKind = "main"): string | null => {
+export const buildingName = (type: number, kind: ArtYardKind = "main"): string | null => {
   const name = rowFor(type, kind)?.name;
   if (name === undefined) return null;
   return name.includes("_") ? prettifyArtKey(name) : name;
@@ -136,7 +142,7 @@ export const hasArt = (type: number): boolean => ROWS.has(type);
 export const artTypes = (): number[] => [...ROWS.keys()].sort((a, b) => a - b);
 
 /** The asset folder for a type, exactly as the props table spells it. */
-export const artFolder = (type: number, kind: YardKind = "main"): string | null =>
+export const artFolder = (type: number, kind: ArtYardKind = "main"): string | null =>
   rowFor(type, kind)?.folder ?? null;
 
 /**
@@ -148,7 +154,7 @@ export const artFolder = (type: number, kind: YardKind = "main"): string | null 
  * Room 3 needs. Null when the type has no ladder at all, which is every
  * decoration.
  */
-export const maxHealth = (type: number, level: number, kind: YardKind = "main"): number | null => {
+export const maxHealth = (type: number, level: number, kind: ArtYardKind = "main"): number | null => {
   const ladder = rowFor(type, kind)?.hp;
   if (!ladder || ladder.length === 0) return null;
   const index = Math.min(Math.max(level - 1, 0), ladder.length - 1);
@@ -218,6 +224,11 @@ export interface ResolvedAnim {
   readonly rest?: number;
   /** The strip starts on cell 0 and goes back to it when the building stops working (`TierAnim.home`). */
   readonly home?: boolean;
+  /**
+   * Not drawn until a battle shows it (`showAnim`): a turret's firing film
+   * (`TierFire`), which stands in for the turret strip while it fires.
+   */
+  readonly hidden?: boolean;
 }
 
 /**
@@ -310,9 +321,14 @@ interface AnimLayout {
   readonly grid?: boolean | undefined;
   readonly rest?: number | undefined;
   readonly home?: boolean | undefined;
+  readonly hidden?: boolean | undefined;
 }
 
-const animOf = (folder: string, entry: ArtAnim, { columns, grid, rest, home }: AnimLayout = {}): ResolvedAnim => ({
+const animOf = (
+  folder: string,
+  entry: ArtAnim,
+  { columns, grid, rest, home, hidden }: AnimLayout = {},
+): ResolvedAnim => ({
   url: `${ASSET_ROOT}${folder}${entry[0]}`,
   x: entry[1],
   y: entry[2],
@@ -323,6 +339,7 @@ const animOf = (folder: string, entry: ArtAnim, { columns, grid, rest, home }: A
   ...(columns && grid ? { grid } : {}),
   ...(rest ? { rest } : {}),
   ...(home ? { home } : {}),
+  ...(hidden ? { hidden } : {}),
 });
 
 /** Cells a row of every {@link GRID_REPACKS} file. */
@@ -366,7 +383,7 @@ const ANIM_INDEX: Record<ArtState, 7 | 8 | null> = { "": 7, damaged: 8, destroye
  * Control Centre). The build menu's Modern pictures follow it
  * (`buildButtonArt.ts`).
  */
-export const newLookFor = (type: number, level: number, kind: YardKind = "main"): TierArt | null => {
+export const newLookFor = (type: number, level: number, kind: ArtYardKind = "main"): TierArt | null => {
   const row = rowFor(type, kind);
   if (!row) return null;
   const ownInfernoArt =
@@ -384,7 +401,7 @@ export const resolveArt = (
   type: number,
   level: number,
   state: ArtState,
-  kind: YardKind = "main",
+  kind: ArtYardKind = "main",
 ): ResolvedArt | null => {
   const row = rowFor(type, kind);
   if (!row) return null;
@@ -421,16 +438,26 @@ export const resolveArt = (
   // A tier whose moving part is a strip (the 3D Tesla's film, the Bunker's shutters) has it over its top,
   // or, when each cell is the whole building, in its place: its top is then the strip's cell 0.
   if (tier) {
-    const { turret, anim } = tier;
+    const { turret, anim, fire } = tier;
+    // A turret's firing film (the Frostmaw Lance's and Mortar's) is a hidden layer after the strip:
+    // the battle shows it in place of the strip while it fires (`towerFx.ts`).
     const layers = turret
       ? turret.front
         ? [turret.strip, turret.front]
-        : [turret.strip]
+        : fire
+          ? [turret.strip, fire.strip]
+          : [turret.strip]
       : anim
         ? [anim.strip, ...(anim.more ?? [])]
         : [];
     const columnsOf = (layer: ArtAnim): number | undefined =>
-      layer === turret?.strip ? (turret.columns ?? turret.grid) : layer === anim?.strip ? anim.columns : undefined;
+      layer === turret?.strip
+        ? (turret.columns ?? turret.grid)
+        : layer === fire?.strip
+          ? fire.grid
+          : layer === anim?.strip
+            ? anim.columns
+            : undefined;
     const still = imageOf(row.folder, tier.top);
     const whole = !turret && anim?.whole === true;
     // A 3D building whose moving parts are cut out of its body (the Twig Snapper's saw) draws the body under its cells.
@@ -452,7 +479,10 @@ export const resolveArt = (
         anims: layers.map((layer) =>
           animOf(row.folder, layer, {
             columns: columnsOf(layer),
-            grid: layer === turret?.strip && turret.columns === undefined && turret.grid !== undefined,
+            grid:
+              (layer === turret?.strip && turret.columns === undefined && turret.grid !== undefined) ||
+              layer === fire?.strip,
+            hidden: layer === fire?.strip,
             rest: layer === anim?.strip ? anim.rest : undefined,
             home: layer === anim?.strip ? anim.home : undefined,
           }),

@@ -588,7 +588,7 @@ export class YardBuildings {
       if (view.helpLift) view.helpLift.visible = on;
 
       if (view.anims.length === 0) continue;
-      for (const layer of view.anims) layer.sprite.visible = animsOn && layer.resolved;
+      for (const layer of view.anims) layer.sprite.visible = animsOn && layer.resolved && layer.hidden !== true;
       if (!animsOn || deltaSeconds <= 0) continue;
       // A strip with an idle loop of its own (the Inferno's Incubator Control Centre) runs either way.
       if (view.anims[0]?.anim.rest) loopAnimLayers(view.anims, deltaSeconds, now < view.workUntil);
@@ -808,6 +808,17 @@ export class YardBuildings {
   setAnimFrame(id: number, layerIndex: number, frame: number): void {
     const layer = this.byId.get(id)?.anims[layerIndex];
     if (layer) setLayerFrame(layer, frame);
+  }
+
+  /**
+   * Shows or hides one of a building's animation layers: a turret's firing
+   * film in place of its turret while it fires (`TierFire`, `towerFx.ts`).
+   */
+  showAnim(id: number, layerIndex: number, on: boolean): void {
+    const layer = this.byId.get(id)?.anims[layerIndex];
+    if (!layer) return;
+    layer.hidden = !on;
+    layer.sprite.visible = on && layer.resolved;
   }
 
   /**

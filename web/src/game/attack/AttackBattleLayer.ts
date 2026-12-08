@@ -396,6 +396,8 @@ export const abilityTint = (creep: CreepSnapshot | null): number => {
   // Gorgo's stone, Acid Spit's green, a stun's daze (Monster Madness abilities).
   const state = abilityStateTint(creep);
   if (state !== null) return state;
+  // Frozen solid by a Frostmaw Frost Spire: near white, so it reads apart from a chill.
+  if (creep.iced) return 0xd8f4ff;
   if (creep.burning) return 0xffb070;
   if (creep.enraged || creep.puttied) return 0xff9cff;
   if (creep.lootBoosted) return 0xa8ff80;
@@ -746,6 +748,8 @@ export interface BattleYardHost {
   setConcealed(id: number, concealed: boolean): void;
   /** Puts one of a building's animation layers on a cell: a tower's facing. */
   setAnimFrame(id: number, layer: number, frame: number): void;
+  /** Shows or hides one of a building's animation layers: a turret's firing film; a host without one shows none. */
+  showAnim?(id: number, layer: number, on: boolean): void;
   /** Draws a tower frozen solid (icy tint) or puts it back (beta 10); a host without one shows none. */
   frostBuilding?(id: number, on: boolean): void;
   /** Switches a building's hit flash on or off (#63); a host without one shows no flash. */
@@ -1505,6 +1509,7 @@ export class AttackBattleLayer {
         struck: (id, tick, dirX, dirY) => this.onStruck(id, tick, dirX, dirY),
         shellLayer: () => this.shells,
         nudge: (id, layer, dx, dy) => this.host.nudgeAnim?.(id, layer, dx, dy),
+        showAnim: (id, layer, on) => this.host.showAnim?.(id, layer, on),
       },
       this.origin,
       {
@@ -3887,6 +3892,15 @@ export class AttackBattleLayer {
     }
     if (event.kind === "charge") {
       this.towerFx.onCharge(event.towerId, event.tick);
+      return;
+    }
+    // The Frostmaw Spire's freeze, the Beacon's heal and the Hush's stopped heals (`frostmawFx.ts`).
+    if (event.kind === "frostPulse") {
+      this.towerFx.onFrostPulse(event.towerId, event.tick, event.what, event.radius);
+      return;
+    }
+    if (event.kind === "hushed") {
+      this.towerFx.onHushed(event.ix, event.iy, event.tick);
       return;
     }
     if (event.kind === "towerCell") {
