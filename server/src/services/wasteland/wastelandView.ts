@@ -38,6 +38,8 @@ export interface WastelandView {
   /** The map's owner's Frozen Rift is open: the Wasteland may be played. */
   readonly riftOpen: boolean;
   readonly now: number;
+  /** The run's start (day 1 begins), and its end; null while no run is on. */
+  readonly startsAt: number | null;
   readonly endsAt: number | null;
   readonly rings: readonly WastelandRingView[];
   readonly yards: readonly WastelandYardView[];
@@ -88,6 +90,7 @@ export const wastelandView = (args: {
     on,
     riftOpen: riftOpen(args.chain, window, now),
     now,
+    startsAt: on ? window.startsAt : null,
     endsAt: on ? window.endsAt : null,
     rings,
     yards,
