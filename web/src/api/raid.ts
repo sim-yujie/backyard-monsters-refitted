@@ -154,6 +154,19 @@ export const makeRaidDue = (
     options?.inferno ? { inferno: true, ...(options.level !== undefined ? { level: options.level } : {}) } : undefined,
   );
 
+/**
+ * DEV only: a local server fast-forwards Frostmaw's Christmas chain in the run
+ * on now: the last step done set to `step`, `hoursAgo` back (default the
+ * run's gap, so the next plays on the next yard load); `forget` also closes
+ * the rift and forgets the prize.
+ */
+export const devFrostChain = (options: {
+  readonly step?: number;
+  readonly hoursAgo?: number;
+  readonly forget?: boolean;
+} = {}): Promise<ApiEnvelope & { readonly step: number; readonly lastAt: number | null; readonly gapHours: number }> =>
+  postJson(`${RAID_PATH}/dev/frostchain`, options);
+
 /** The calls the raid screens make, as one object a test can replace. */
 export interface RaidApi {
   engage(id: string): Promise<RaidViewResponse>;

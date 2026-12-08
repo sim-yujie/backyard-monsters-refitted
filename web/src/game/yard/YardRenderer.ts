@@ -45,7 +45,16 @@ import { thanksgivingSkin } from "./thanksgivingSkin";
 import { YardTurkeys } from "./YardTurkeys";
 import { thanksgivingDressUp, YardDressUp } from "./YardDressUp";
 import { winterDressUp } from "./winterSkin";
-import { flakeCount, MAX_STORM_FLAKES, STORM_FLAKES, YardSnowfall } from "./YardSnowfall";
+import {
+  FROST_STORM_DIM,
+  FROST_STORM_FLAKES,
+  FROST_STORM_HAZE,
+  MAX_FROST_STORM_FLAKES,
+  MAX_STORM_FLAKES,
+  STORM_FLAKES,
+  YardSnowfall,
+  flakeCount,
+} from "./YardSnowfall";
 import { PresentGlows } from "./presentGlow";
 import { onQualityChange, quality } from "@/game/quality";
 import { YardAmbient } from "./ambient/YardAmbient";
@@ -746,9 +755,19 @@ export class YardRenderer {
     const key = on ? `${screen.width}x${screen.height}${stormy ? ":storm" : ""}` : "";
     if (key !== this.snowScreen) {
       this.snowScreen = key;
-      const flakes = on ? flakeCount(screen.width, screen.height, quality()) : 0;
-      this.snowfall.setFlakes(stormy ? Math.min(MAX_STORM_FLAKES, Math.round(flakes * STORM_FLAKES)) : flakes, screen.width < 600);
+      // Frostmaw's storm falls on Low too, a quarter of High's (code-drawn flakes, nothing to download).
+      const level = quality();
+      const flakes = !on ? 0 : this.stormOn && level === "low" ? Math.round(flakeCount(screen.width, screen.height, "high") / 4) : flakeCount(screen.width, screen.height, level);
+      this.snowfall.setFlakes(
+        this.stormOn
+          ? Math.min(MAX_FROST_STORM_FLAKES, Math.round(flakes * FROST_STORM_FLAKES))
+          : stormy
+            ? Math.min(MAX_STORM_FLAKES, Math.round(flakes * STORM_FLAKES))
+            : flakes,
+        screen.width < 600,
+      );
     }
+    this.snowfall.setHaze(this.stormOn ? FROST_STORM_HAZE : 0, this.stormOn && !living ? FROST_STORM_DIM : 0);
     this.snowfall.blow(stormy ? (this.stormOn ? 1 : this.ambient.storm) : 0, stormy);
     if (this.snowfall.count === 0) return;
     this.snowfall.root.visible = true;

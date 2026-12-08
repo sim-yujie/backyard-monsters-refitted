@@ -1,4 +1,4 @@
-import { Container, Sprite, Texture } from "pixi.js";
+import { Container, Graphics, Sprite, Texture } from "pixi.js";
 import type { Quality } from "@/game/quality";
 import type { Rect } from "./YardGrid";
 
@@ -33,6 +33,20 @@ export const MAX_FLAKES = 160;
  */
 export const STORM_FLAKES = 2.2;
 export const MAX_STORM_FLAKES = 352;
+/**
+ * Frostmaw's storm (the Christmas chain's steps 1 and 2, owner 8 Dec 2026:
+ * "heavy snowstorm"): heavier still, this many times the flakes (never more
+ * than {@link MAX_FROST_STORM_FLAKES}), under a drifting white haze.
+ */
+export const FROST_STORM_FLAKES = 3.4;
+export const MAX_FROST_STORM_FLAKES = 540;
+/** The haze's strength (its whitest, 0-1) in Frostmaw's storm. */
+export const FROST_STORM_HAZE = 0.17;
+/**
+ * The storm's grey-blue dimming of the light where the living yard does not
+ * dim it itself (a production build until it ships, Classic): how dark, 0-1.
+ */
+export const FROST_STORM_DIM = 0.24;
 /** At a full storm: x fall speed, and screen px a second blown sideways. */
 const STORM_PACE = 1.5;
 const STORM_DRIFT = 150;
@@ -142,6 +156,11 @@ export class YardSnowfall {
   /** The Snowstorm's blow (0-1): how many of the laid flakes show, how fast they fall and drift. */
   private storm = 0;
   private stormLaid = false;
+  /** A white haze over the yard, 0 (none) to 1, its gusts drifting ({@link setHaze}). */
+  private haze = 0;
+  private dim = 0;
+  private hazeClock = 0;
+  private readonly hazeLayer = new Graphics();
 
   /** `texture` stands in for the drawn dot (tests, where there is no canvas). */
   constructor(texture: Texture | null = null) {
@@ -149,6 +168,18 @@ export class YardSnowfall {
     this.root.eventMode = "none";
     this.root.interactiveChildren = false;
     this.root.visible = false;
+    this.hazeLayer.visible = false;
+    this.root.addChild(this.hazeLayer);
+  }
+
+  /**
+   * The storm's white haze, 0 (none) to 1, whiter and thinner in turn as
+   * gusts pass; under it `dim` (0-1) darkens the light grey-blue.
+   */
+  setHaze(strength: number, dim = 0): void {
+    this.haze = Math.min(1, Math.max(0, strength));
+    this.dim = Math.min(1, Math.max(0, dim));
+    if (this.haze === 0 && this.dim === 0) this.hazeLayer.visible = false;
   }
 
   /**
@@ -196,6 +227,16 @@ export class YardSnowfall {
    */
   update(visible: Rect, screenWidth: number, screenHeight: number, deltaSeconds: number): void {
     if (this.flakes.length === 0 || visible.width <= 0 || screenWidth <= 0 || screenHeight <= 0) return;
+    if (this.haze > 0 || this.dim > 0) {
+      this.hazeClock += Math.min(deltaSeconds, 0.1);
+      const t = this.hazeClock;
+      const gust = 0.72 + 0.28 * Math.sin(t * 0.9) * Math.sin(t * 0.37 + 1);
+      const { x, y, width, height } = visible;
+      this.hazeLayer.clear();
+      if (this.dim > 0) this.hazeLayer.rect(x, y, width, height).fill({ color: 0x2c3a52, alpha: this.dim });
+      if (this.haze > 0) this.hazeLayer.rect(x, y, width, height).fill({ color: 0xe6f1ff, alpha: this.haze * gust });
+      this.hazeLayer.visible = true;
+    }
     // World px per screen px, so a flake keeps its screen size at any zoom.
     const worldPerPixel = visible.width / screenWidth;
     // A long pause (a hidden tab) must not throw every flake to the bottom.

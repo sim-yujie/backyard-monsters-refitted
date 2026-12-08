@@ -45,10 +45,10 @@ const drawPlaceholder = (cloak: Graphics, eyes: Graphics): void => {
     .moveTo(24, -h * 0.72)
     .bezierCurveTo(26, -96, 30, -50, 36, 0)
     .stroke({ color: 0x7fa6c4, width: 2, alpha: 0.35 });
-  for (const x of [-5, 5]) {
-    eyes.circle(x, -h * 0.83, 9).fill({ color: ICE, alpha: 0.12 });
-    eyes.circle(x, -h * 0.83, 5).fill({ color: ICE, alpha: 0.3 });
-    eyes.ellipse(x, -h * 0.83, 2.6, 1.6).fill({ color: 0xf2feff, alpha: 1 });
+  for (const x of [-5.5, 5.5]) {
+    eyes.circle(x, -h * 0.83, 13).fill({ color: ICE, alpha: 0.1 });
+    eyes.circle(x, -h * 0.83, 7).fill({ color: ICE, alpha: 0.28 });
+    eyes.ellipse(x, -h * 0.83, 3.4, 2).fill({ color: 0xf4feff, alpha: 1 });
   }
 };
 
@@ -151,11 +151,13 @@ export class FrostFootprints {
     this.view.zIndex = depthKey(back.x, back.y, 0) * 8 - 1;
     for (const print of prints.slice(0, this.count)) {
       const at = yardToWorld(bounds, print.x, print.y);
-      // A print on the ground, flattened by the yard's tilt, its toe up the walk (the screen's up).
-      const lean = print.left ? -0.35 : 0.35;
-      this.marks.ellipse(at.x + lean * 2, at.y, 4.4, 2.3).fill({ color: 0x1b2638, alpha: 0.62 });
-      this.marks.ellipse(at.x + lean * 4, at.y - 4.2, 3.4, 1.8).fill({ color: 0x1b2638, alpha: 0.62 });
-      this.marks.ellipse(at.x + lean * 2, at.y + 0.6, 5.4, 3).stroke({ color: 0xd8f4ff, width: 1, alpha: 0.45 });
+      // A print on the ground, flattened by the yard's tilt.
+      // Toe toward the walk's way on the screen: up and to the left.
+      const tx = -5.5;
+      const ty = -4.5;
+      this.marks.ellipse(at.x, at.y, 6.5, 3.4).fill({ color: 0x1b2638, alpha: 0.6 });
+      this.marks.ellipse(at.x + tx, at.y + ty, 5, 2.6).fill({ color: 0x1b2638, alpha: 0.6 });
+      this.marks.ellipse(at.x + tx / 2, at.y + ty / 2 + 0.6, 9.5, 5).stroke({ color: 0xd8f4ff, width: 1.2, alpha: 0.4 });
     }
   }
 

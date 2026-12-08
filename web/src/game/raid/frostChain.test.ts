@@ -61,14 +61,15 @@ describe("the watcher's timing", () => {
 });
 
 describe("where it stands and walks", () => {
-  it("just outside the plot's top corner (the north), walking straight up the screen", () => {
+  it("just inside the plot's top corner (the north), walking off up and to the left", () => {
     const spot = watcherSpot(2000, 2000);
-    expect(spot.x).toBeLessThan(-1000);
-    expect(spot.y).toBeLessThan(-1000);
+    expect(spot.x).toBeGreaterThan(-1000);
+    expect(spot.x).toBeLessThan(-700);
+    expect(spot.y).toBe(spot.x);
     const away = watcherWalkPoint(spot, 1);
-    // Straight up: x - y (the screen's x) unchanged, x + y (the screen's y) smaller.
-    expect(away.x - away.y).toBeCloseTo(spot.x - spot.y);
+    // Up the screen (x + y smaller) and to its left (x - y smaller).
     expect(away.x + away.y).toBeLessThan(spot.x + spot.y);
+    expect(away.x - away.y).toBeLessThan(spot.x - spot.y);
   });
 
   it("leaves two prints where it stood, then one a stride, feet in turn", () => {

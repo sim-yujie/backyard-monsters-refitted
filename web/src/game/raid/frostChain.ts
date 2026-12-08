@@ -79,10 +79,14 @@ export const watcherPhase = (t: number): WatcherPhase => {
 
 /* ── Where it stands (the yard's north edge) ──────────────────────────── */
 
-/** Yard units outside the plot's top corner the watcher stands. */
-export const WATCHER_OUTSIDE = 90;
-/** Yard units it walks away, straight out from the plot, before it is lost in the storm. */
-export const WATCHER_WALK_UNITS = 260;
+/**
+ * Yard units inside the plot's top corner the watcher stands, along both
+ * edges: the yard's world ends only a little past the plot, so a figure
+ * outside the corner would stand off the top of the world, under the top bar.
+ */
+export const WATCHER_INSET = 210;
+/** Yard units it walks away ({@link WALK_DIRECTION}) before it is lost in the storm. */
+export const WATCHER_WALK_UNITS = 300;
 
 /** A point in yard units (`buildingdata` X/Y space). */
 export interface YardPoint {
@@ -91,19 +95,31 @@ export interface YardPoint {
 }
 
 /**
- * The watcher's spot: just outside the plot's top corner, the north of the
+ * The watcher's spot: just inside the plot's top corner, the north of the
  * yard as the screen shows it (the diamond's top is `(-w/2, -h/2)`,
  * `YardGrid.yardBounds`).
  */
 export const watcherSpot = (yardWidth: number, yardHeight: number): YardPoint => ({
-  x: -yardWidth / 2 - WATCHER_OUTSIDE,
-  y: -yardHeight / 2 - WATCHER_OUTSIDE,
+  x: -yardWidth / 2 + WATCHER_INSET,
+  y: -yardHeight / 2 + WATCHER_INSET,
 });
 
-/** Where it is `p` (0-1) of the way along its walk away: straight up the screen, away from the yard. */
+/**
+ * The way it walks off, a unit vector in yard units: up and to the left on
+ * the screen, out past the plot's upper left edge, so it is seen leaving
+ * rather than lost at once under the top bar.
+ */
+export const WALK_DIRECTION: YardPoint = (() => {
+  const x = -1;
+  const y = -0.3;
+  const length = Math.hypot(x, y);
+  return { x: x / length, y: y / length };
+})();
+
+/** Where it is `p` (0-1) of the way along its walk away. */
 export const watcherWalkPoint = (spot: YardPoint, p: number): YardPoint => {
   const k = Math.max(0, Math.min(1, p)) * WATCHER_WALK_UNITS;
-  return { x: spot.x - k, y: spot.y - k };
+  return { x: spot.x + WALK_DIRECTION.x * k, y: spot.y + WALK_DIRECTION.y * k };
 };
 
 /** One footprint, in yard units, and which foot (`left` is drawn turned the other way). */
@@ -124,10 +140,10 @@ export const FEET_APART = 16;
 export const footprintsOf = (spot: YardPoint): Footprint[] => {
   const prints: Footprint[] = [];
   const half = FEET_APART / 2;
-  // Across the walk: the walk runs along (-1, -1); across it is (1, -1).
+  // Across the walk: a quarter turn of its direction.
   const across = (point: YardPoint, side: number): YardPoint => ({
-    x: point.x + (side * half) / Math.SQRT2,
-    y: point.y - (side * half) / Math.SQRT2,
+    x: point.x - side * half * WALK_DIRECTION.y,
+    y: point.y + side * half * WALK_DIRECTION.x,
   });
   prints.push({ ...across(spot, -1), left: true }, { ...across(spot, 1), left: false });
   const steps = Math.floor(WATCHER_WALK_UNITS / STRIDE);

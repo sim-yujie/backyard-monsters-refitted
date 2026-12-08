@@ -14,6 +14,7 @@ import {
   type Footprint,
 } from "@/game/raid/frostChain";
 import { FrostFootprints, FrostWatcher } from "@/game/raid/FrostWatcher";
+import { devFrostChain, makeRaidDue } from "@/api/raid";
 import { YARD_PLUGINS, type YardPlugin } from "../yardPlugins";
 
 /**
@@ -107,13 +108,13 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
           break;
         case "stand":
           watcher.pose(t, 1, false);
-          if (printsShown < 2) showPrints(2);
           break;
         case "walk": {
           watcher.moveTo(watcherWalkPoint(at, phase.p));
           // It fades into the storm over the walk's second half.
           watcher.pose(t, phase.p < 0.5 ? 1 : 1 - (phase.p - 0.5) * 2, true);
-          showPrints(2 + Math.floor(phase.p * (footprintsOf(at).length - 2)));
+          // The prints show once it has stepped off them, then one a stride behind it.
+          if (phase.p >= 0.12) showPrints(2 + Math.floor(phase.p * (footprintsOf(at).length - 2)));
           break;
         }
         case "gone":
@@ -142,10 +143,15 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
       },
       focus: () => {
         const at = spot();
-        if (at) scene.centreOn(at.x + 120, at.y + 120);
+        if (at) scene.centreOn(at.x + 60, at.y + 60);
       },
       storm: (on: boolean) => renderer.setFrostStorm(on, on ? "sweep" : "thaw"),
       prints: () => showPrints(Number.MAX_SAFE_INTEGER),
+      // The server's fast-forward (`raid/dev/frostchain`); the next yard load plays the next step.
+      set: (options: Parameters<typeof devFrostChain>[0]) => devFrostChain(options),
+      // A wild raid due now (`raid/dev/due`): after the chain, half of them are Frostmaw's.
+      due: () => makeRaidDue(),
+      state,
       fadeInSeconds: WATCHER_FADE_IN_SECONDS,
     };
   }
