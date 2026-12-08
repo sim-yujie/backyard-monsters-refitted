@@ -895,7 +895,9 @@ Events page.
   watcher 1-5 minutes in, ~30 s, then it walks off; missed if the player left first. It stands
   outside the yard, past the north corner, looking in (owner, 8 Dec: "watch from outside the yard's
   boundary"); the main yard's grass grows past that corner to hold it while it or its prints are due
-  (`frostWatchMargin`, as for Moloch's cave). Its footprints lead away from the yard, outside the
+  (`frostWatchMargin`, as for Moloch's cave). As it appears the camera glides to it once and back
+  (desk frost-chain-r2: 1 s out at the player's zoom, 5 s hold, 1 s back; any input, any other camera
+  move or a window opening ends it where it is; skipped when a window is open; `watcherGlide.ts`). Its footprints lead away from the yard, outside the
   plot, and stay until step 3.
 - Steps 3, 4, 5: frost raids ("???", silhouettes) at threat -1 (held at 0), threat, threat +1;
   only the eight frost monsters; no champion at 3 and 4, Krampus L6 (all three abilities) at 5.

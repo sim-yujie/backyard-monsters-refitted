@@ -13,6 +13,7 @@ import {
   watcherWalked,
 } from "@/game/raid/frostChain";
 import { FrostFootprints, FrostWatcher, loadPrintArt, loadWatcherArt, type PrintArt } from "@/game/raid/FrostWatcher";
+import { CameraGlide } from "@/game/raid/watcherGlide";
 import { YARD_PLUGINS, type YardPlugin } from "../yardPlugins";
 
 /**
@@ -22,7 +23,8 @@ import { YARD_PLUGINS, type YardPlugin } from "../yardPlugins";
  * 2: the heavy snowstorm for this visit (`YardRenderer.setFrostStorm`), gone
  * when the player leaves the yard (the map, another yard, an attack), kept
  * when the yard's store is only read afresh. Step 2: the
- * watcher outside the north corner a random 1-5 minutes in, and its footprints
+ * watcher outside the north corner a random 1-5 minutes in, the camera
+ * gliding to it once and back (`watcherGlide.ts`), and its footprints
  * as it walks off. The footprints again on every later visit until step 3.
  */
 
@@ -35,7 +37,7 @@ export const resetFrostChainPlugin = (): void => {
 };
 
 export const frostChainPlugin: YardPlugin = (mounts) => {
-  const { store, renderer, scene } = mounts;
+  const { store, renderer, scene, camera, overlay } = mounts;
   // Another of the player's yards opened in the same screen (an outpost, the Inferno): the storm is over.
   if (store.kind !== "main") {
     if (renderer.frostStorm) renderer.setFrostStorm(false, "now");
@@ -52,6 +54,8 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let frame = 0;
   let watcher: FrostWatcher | null = null;
+  /** The camera's one glide to the watcher as it comes (owner, desk frost-chain-r2), null when over. */
+  let glide: CameraGlide | null = null;
   let prints: FrostFootprints | null = null;
   // Fetched as the yard opens, so the watcher is ready when it comes.
   const watcherArt = watching ? loadWatcherArt(classic) : null;
@@ -79,7 +83,21 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
     return laid;
   };
 
+  /** A window, pop-up, panel, the Build menu or the Planner open: the glide neither starts nor goes on. */
+  const windowOpen = (): boolean =>
+    overlay.modal.childElementCount > 0 ||
+    document.querySelector(".popup-backdrop, .build-menu") !== null ||
+    scene.selectedBuilding() !== null ||
+    scene.carrying() ||
+    scene.plannerOpen();
+
+  const stopGlide = (): void => {
+    glide?.cancel();
+    glide = null;
+  };
+
   const stopWatcher = (): void => {
+    stopGlide();
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
     if (watcher) {
@@ -106,6 +124,11 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
     watcher = new FrostWatcher(art);
     watcher.place(bounds, at);
     renderer.standAmongBuildings(watcher.view);
+    // The camera glides to it once, framing its body, and back; not over an open window.
+    if (!windowOpen()) {
+      glide = new CameraGlide(camera, { x: watcher.view.position.x, y: watcher.view.position.y - 60 });
+      glide.listen(window);
+    }
     trail?.show(0, false);
     const started = performance.now();
     const step = (now: number): void => {
@@ -116,6 +139,7 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
       const walked = watcherWalked(t, seconds);
       watcher.walkTo({ x: walk.x * walked, y: walk.y * walked });
       watcher.pose(t, seconds);
+      if (glide && !glide.tick(now, windowOpen())) glide = null;
       if (watcherPhase(t, seconds).kind === "gone") {
         trail?.show(walked, true);
         stopWatcher();
@@ -163,6 +187,7 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
   return () => {
     alive = false;
     if (timer) clearTimeout(timer);
+    stopGlide();
     stopWatcher();
     if (prints) {
       renderer.leaveBuildings(prints.view);
