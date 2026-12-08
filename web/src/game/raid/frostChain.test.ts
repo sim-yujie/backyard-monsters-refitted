@@ -13,6 +13,7 @@ import {
   WATCHER_DELAY_MIN_SECONDS,
   WATCHER_FADE_IN_SECONDS,
   WATCHER_STAND_SECONDS,
+  WATCHER_TURN_SECONDS,
   WATCHER_WALK_SECONDS,
   footprintsShown,
   playedKey,
@@ -69,11 +70,16 @@ describe("the watcher's timing", () => {
 });
 
 describe("where it stands and walks", () => {
-  it("outside the plot's top corner (the north), off every buildable tile", () => {
+  it("just outside the plot's north-east border, near the north, off every buildable tile", () => {
     const spot = watcherSpot(2000, 2000);
-    expect(spot.x).toBeLessThan(-1000);
-    expect(spot.y).toBeLessThan(-1000);
-    expect(spot.y).toBe(spot.x);
+    // Past the border (y = -1000), along it from the top corner (x = -1000).
+    expect(spot.y).toBe(-1000 - WATCHER_OUTSIDE);
+    expect(spot.x).toBeGreaterThan(-1000);
+    expect(spot.x).toBeLessThan(0);
+    // ~45 world px square off the border line (its normal is (1, -2)/sqrt(5) on screen).
+    const off = (WATCHER_OUTSIDE * 2) / Math.sqrt(5);
+    expect(off).toBeGreaterThan(40);
+    expect(off).toBeLessThan(50);
   });
 
   it("grows the main yard's margin to hold it and its prints, only while they show", () => {
@@ -90,8 +96,11 @@ describe("where it stands and walks", () => {
     const walk = [5, 6, 7, 8];
     expect(watcherFrame(0, idle, walk)).toBe(1);
     const walkStart = WATCHER_FADE_IN_SECONDS + WATCHER_STAND_SECONDS;
-    expect(watcherFrame(walkStart + 0.1, idle, walk)).toBe(5);
-    expect([6, 7, 8]).toContain(watcherFrame(walkStart + 1, idle, walk));
+    // Classic A: frame 5 is its turn, held, then left out of the loop.
+    expect(watcherFrame(walkStart + 0.1, idle, walk, WATCHER_WALK_SECONDS, 5)).toBe(5);
+    const seenClassic = new Set<number>();
+    for (let s = WATCHER_TURN_SECONDS; s < 3; s += 0.02) seenClassic.add(watcherFrame(walkStart + s, idle, walk, WATCHER_WALK_SECONDS, 5));
+    expect([...seenClassic].sort()).toEqual([6, 7, 8]);
     expect(watcherAlpha(0)).toBe(0);
     expect(watcherAlpha(WATCHER_FADE_IN_SECONDS + 1)).toBe(1);
     expect(watcherAlpha(walkStart + WATCHER_WALK_SECONDS - 0.01)).toBeLessThan(0.05);
@@ -101,6 +110,17 @@ describe("where it stands and walks", () => {
     expect(watcherWalked(walkStart + 60, seconds)).toBeLessThanOrEqual(100 + 16 + 1);
     expect(watcherAlpha(walkStart + seconds - 0.01, seconds)).toBeLessThan(0.05);
     expect(watcherWalked(walkStart + 2)).toBeGreaterThan(50);
+  });
+
+  it("never shows a frame the art's walk leaves out (Modern A: 6-8, its frame 5 faces the wrong way)", () => {
+    const walkStart = WATCHER_FADE_IN_SECONDS + WATCHER_STAND_SECONDS;
+    const seen = new Set<number>();
+    for (let s = 0; s < WATCHER_WALK_SECONDS; s += 0.02) seen.add(watcherFrame(walkStart + s, [1, 2, 3, 4], [6, 7, 8]));
+    expect([...seen].sort()).toEqual([6, 7, 8]);
+    // Idle frames only from its idle list, whatever their numbers.
+    const idle = new Set<number>();
+    for (let s = 0; s < walkStart; s += 0.05) idle.add(watcherFrame(s, [2, 3], [6, 7, 8]));
+    expect([...idle].sort()).toEqual([2, 3]);
   });
 
   it("lays a trail with its first print under the feet, walking from the first print to the last", () => {

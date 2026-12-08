@@ -1,7 +1,7 @@
 {
  "trail": [
-  239,
-  120
+  310,
+  165
  ],
  "ground": [
   128,
@@ -13,55 +13,77 @@
    "file": "prints-B.classic-p1@2x.png",
    "at": [
     0,
-    63
+    115
    ],
    "size": [
-    51,
-    46
+    59,
+    50
    ]
   },
   {
    "file": "prints-B.classic-p2@2x.png",
    "at": [
-    67,
-    77
+    77,
+    92
    ],
    "size": [
-    75,
-    43
+    59,
+    65
    ]
   },
   {
    "file": "prints-B.classic-p3@2x.png",
    "at": [
-    112,
-    0
+    156,
+    110
    ],
    "size": [
-    52,
-    42
+    27,
+    21
    ]
   },
   {
    "file": "prints-B.classic-p4@2x.png",
    "at": [
-    176,
-    14
+    147,
+    21
    ],
    "size": [
-    52,
-    37
+    54,
+    45
    ]
   },
   {
    "file": "prints-B.classic-p5@2x.png",
    "at": [
-    208,
-    34
+    223,
+    37
    ],
    "size": [
-    31,
-    23
+    27,
+    20
+   ]
+  },
+  {
+   "file": "prints-B.classic-p6@2x.png",
+   "at": [
+    210,
+    0
+   ],
+   "size": [
+    52,
+    33
+   ]
+  },
+  {
+   "file": "prints-B.classic-p7@2x.png",
+   "at": [
+    287,
+    12
+   ],
+   "size": [
+    23,
+    19
    ]
   }
  ]

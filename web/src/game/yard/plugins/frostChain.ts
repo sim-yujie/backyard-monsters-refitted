@@ -23,7 +23,7 @@ import { YARD_PLUGINS, type YardPlugin } from "../yardPlugins";
  * 2: the heavy snowstorm for this visit (`YardRenderer.setFrostStorm`), gone
  * when the player leaves the yard (the map, another yard, an attack), kept
  * when the yard's store is only read afresh. Step 2: the
- * watcher outside the north corner a random 1-5 minutes in, the camera
+ * watcher just outside the north-east border a random 1-5 minutes in, the camera
  * gliding to it once and back (`watcherGlide.ts`), and its footprints
  * as it walks off. The footprints again on every later visit until step 3.
  */

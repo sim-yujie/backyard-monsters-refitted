@@ -10,7 +10,7 @@ import { artUrl } from "../../artUrl";
  * - Steps 1 and 2: a heavy snowstorm for this visit, over whatever weather
  *   the player picked (`YardRenderer.setFrostStorm`), until they leave the
  *   yard. It never comes back on a later visit.
- * - Step 2: the Frostmaw watcher outside the yard's north corner, a random
+ * - Step 2: the Frostmaw watcher outside the yard's north-east border, a random
  *   {@link WATCHER_DELAY_MIN_SECONDS}-{@link WATCHER_DELAY_MAX_SECONDS} s
  *   into the visit, standing {@link WATCHER_STAND_SECONDS} s, then walking
  *   off. Gone from the yard before then: missed, for good.
@@ -57,7 +57,7 @@ export const WATCHER_FADE_IN_SECONDS = 3;
 export const WATCHER_STAND_SECONDS = 30;
 /** How long it turns, then walks off and fades into the storm. */
 export const WATCHER_WALK_SECONDS = 4.6;
-/** Its turn away, the art's frame 5, before the walk. */
+/** Its turn away before the walk (the art json's `turn` frame, or its walk's first frame held still). */
 export const WATCHER_TURN_SECONDS = 0.35;
 /** The last of the walk, it fades out (frost-chain-art: "fade out last 1.3 s"). */
 export const WATCHER_FADE_OUT_SECONDS = 1.3;
@@ -113,22 +113,29 @@ export const watcherAlpha = (t: number, walk: number = WATCHER_WALK_SECONDS): nu
 };
 
 /**
- * The art frame (1-8) at `t` seconds: the idle loop while it fades in and
- * stands, the turn, then the walk loop. `idle` and `walk` are the art's own
- * orders (its json).
+ * The art frame (1-based) at `t` seconds: the idle loop while it fades in and
+ * stands, the turn, then the walk loop. `idle`, `walk` and `turn` are the
+ * art's own orders (its json): the turn frame is held through the turn and
+ * left out of the walk loop; art with no turn frame holds its walk's first
+ * frame through the turn and loops its whole walk. No frame number is
+ * assumed here: a look may drop a frame that faces the wrong way (Modern A
+ * walks 6-8 only, owner 8 Dec 2026).
  */
 export const watcherFrame = (
   t: number,
   idle: readonly number[],
   walk: readonly number[],
   seconds: number = WATCHER_WALK_SECONDS,
+  turn: number | null = null,
 ): number => {
   const phase = watcherPhase(t, seconds);
-  if (phase.kind !== "walk") return idle[Math.floor(t * WATCHER_IDLE_FPS) % idle.length] ?? 1;
+  const loop = walk.filter((frame) => frame !== turn);
+  const steps = loop.length > 0 ? loop : walk;
+  const first = idle[0] ?? steps[0] ?? 1;
+  if (phase.kind !== "walk") return idle.length > 0 ? idle[Math.floor(t * WATCHER_IDLE_FPS) % idle.length]! : first;
   const walking = phase.p * seconds;
-  if (walking < WATCHER_TURN_SECONDS) return walk[0] ?? 5;
-  const loop = walk.length > 1 ? walk.slice(1) : walk;
-  return loop[Math.floor((walking - WATCHER_TURN_SECONDS) * WATCHER_WALK_FPS) % loop.length] ?? 6;
+  if (walking < WATCHER_TURN_SECONDS) return turn ?? steps[0] ?? first;
+  return steps.length > 0 ? steps[Math.floor((walking - WATCHER_TURN_SECONDS) * WATCHER_WALK_FPS) % steps.length]! : first;
 };
 
 /** World px it has walked at `t` seconds (none before it turns). */
@@ -139,15 +146,24 @@ export const watcherWalked = (t: number, walk: number = WATCHER_WALK_SECONDS): n
   return Math.max(0, phase.p * walk - WATCHER_TURN_SECONDS) * WATCHER_WALK_SPEED;
 };
 
-/* ── Where it stands (outside the yard's north corner) ─────────────────── */
+/* ── Where it stands (outside the yard's north-east border) ──────────── */
 
 /**
- * Yard units beyond the plot's top corner the watcher stands, along both
- * edges (owner, 8 Dec 2026: "watch from outside the yard's boundary"): on the
- * open ground past the north corner, as many world px above the corner as
- * this, off every buildable tile, looking down into the yard.
+ * Yard units past the plot's north-east border the watcher's feet stand
+ * (owner, 8 Dec 2026: "watch from outside the yard's boundary"; the art's
+ * `place`: "on the snow just beyond the north-east border, looking into the
+ * yard"). The border runs along the yard's x at y = -h/2, so a step of `d`
+ * yard units off it is `d * 2/sqrt(5)` world px square off the line: 50 is
+ * ~45 px, about the figure's half width, so the whole figure is on the snow.
  */
-export const WATCHER_OUTSIDE = 90;
+export const WATCHER_OUTSIDE = 50;
+
+/**
+ * How far along the north-east border it stands, from the plot's top corner
+ * (0) to its right corner (1): near the north, where a player who looks up
+ * sees it, with the open snow behind it for its trail.
+ */
+export const WATCHER_ALONG = 0.25;
 
 /** The watcher's art's height, world px (`inGameHeight` 110, and its hood's tips). */
 const WATCHER_HEIGHT = 120;
@@ -161,7 +177,7 @@ const WATCHER_HEADROOM = 300;
 
 /**
  * The main yard's margin while the watcher or its prints are due
- * ({@link frostWatchMargin}): the world grows past the north corner to hold
+ * ({@link frostWatchMargin}): the world grows on every side to hold
  * them, as it does for Moloch's cave (`inferno/cave.ts`). The trail runs up
  * and to the right of its feet, never above its head.
  */
@@ -178,12 +194,13 @@ export interface YardPoint {
 }
 
 /**
- * The watcher's spot: past the plot's top corner, the north of the yard as
- * the screen shows it (the diamond's top is `(-w/2, -h/2)`,
- * `YardGrid.yardBounds`), straight above it on screen.
+ * The watcher's spot: just outside the plot's north-east border (the
+ * diamond's top is `(-w/2, -h/2)` and its right `(w/2, -h/2)`,
+ * `YardGrid.yardBounds`), {@link WATCHER_ALONG} of the way from the top
+ * corner, its trail leading up and to the right, away from the yard.
  */
 export const watcherSpot = (yardWidth: number, yardHeight: number): YardPoint => ({
-  x: -yardWidth / 2 - WATCHER_OUTSIDE,
+  x: -yardWidth / 2 + yardWidth * WATCHER_ALONG,
   y: -yardHeight / 2 - WATCHER_OUTSIDE,
 });
 

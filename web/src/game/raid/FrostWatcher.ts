@@ -24,7 +24,7 @@ import {
  * cloaked shape with two icy eyes, and no prints.
  */
 
-/** A watcher look's art, loaded: its eight frames, their shadows, and its loops. */
+/** A watcher look's art, loaded: its frames (as many as its json says), their shadows, and its loops. */
 export interface WatcherArt {
   readonly frames: readonly Texture[];
   readonly shadows: readonly Texture[];
@@ -34,6 +34,8 @@ export interface WatcherArt {
   readonly shadowOffset: readonly [number, number];
   readonly idle: readonly number[];
   readonly walk: readonly number[];
+  /** The frame held while it turns, left out of the walk loop; null when the art has none. */
+  readonly turn: number | null;
 }
 
 interface WatcherJson {
@@ -42,6 +44,7 @@ interface WatcherJson {
   frames: number;
   idle: number[];
   walk: number[];
+  turn?: number;
   shadow: { file: string; frame: [number, number]; offset: [number, number] };
 }
 
@@ -71,6 +74,7 @@ export const loadWatcherArt = async (classic: boolean): Promise<WatcherArt | nul
       shadowOffset: json.shadow.offset,
       idle: json.idle,
       walk: json.walk,
+      turn: typeof json.turn === "number" ? json.turn : null,
     };
   } catch (error) {
     console.error("The Frostmaw watcher's art did not load:", error);
@@ -159,7 +163,7 @@ export class FrostWatcher {
     this.view.alpha = watcherAlpha(t, walk);
     const art = this.art;
     if (art) {
-      const k = watcherFrame(t, art.idle, art.walk, walk) - 1;
+      const k = watcherFrame(t, art.idle, art.walk, walk, art.turn) - 1;
       const frame = art.frames[k];
       if (frame) this.body.texture = frame;
       const shadow = art.shadows[k];

@@ -1,10 +1,10 @@
 {
  "frame": [
-  166,
+  180,
   230
  ],
  "anchor": [
-  83,
+  90,
   224
  ],
  "frames": 8,
@@ -20,19 +20,22 @@
   7,
   8
  ],
+ "turn": 5,
+ "turnNote": "frame held while it turns, before the walk loop (the loop is walk without it); no turn = the walk loop starts at once",
  "inGameHeight": 110,
  "note": "@2x px; draw at half size; anchor = feet, bottom centre",
  "shadow": {
   "file": "watcher-A.classic-shadow-strip.png",
   "frame": [
-   106,
+   105,
    33
   ],
   "offset": [
-   -28,
+   -27,
    -32
   ],
   "note": "1x px, translucent black; frame k's shadow top-left = feet + offset"
  },
- "fromTake": 3
+ "fromTake": 4,
+ "place": "outside the yard: on the snow just beyond the north-east border, looking into the yard (owner 8 Dec)"
 }
