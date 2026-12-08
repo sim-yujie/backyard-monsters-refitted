@@ -90,6 +90,7 @@ import { infernoTransferAction } from "./controllers/inferno/transfer.js";
 import { infernoMap } from "./controllers/inferno/infernoMap.js";
 import { infernoNeighbours } from "./controllers/inferno/infernoNeighbours.js";
 import { infernoView } from "./controllers/inferno/infernoView.js";
+import { wastelandDevAttack, wastelandHelp, wastelandState } from "./controllers/wasteland/wasteland.js";
 import { yardRoute } from "./controllers/yard/yardRoute.js";
 import { hccPeek } from "./controllers/yard/hccPeek.js";
 import { getNeighbours } from "./controllers/maproom/getNeighbours.js";
@@ -292,6 +293,13 @@ if (devCheckEnabled()) {
 // DEV only, never mounted in production: Frostmaw's Christmas chain fast-forwarded.
 if (devCheckEnabled()) {
   router.post("/api/:apiVersion/bm/raid/dev/frostchain", apiVersion, verifyUserAuth, logRequest, raidDevFrostChain);
+}
+// The Frozen Wasteland (Frostmaw, `services/wasteland/`): the map screen and Call for help.
+router.get("/api/:apiVersion/bm/wasteland/state", apiVersion, verifyUserAuth, verifyAccountStatus, wastelandState);
+router.post("/api/:apiVersion/bm/wasteland/help", apiVersion, verifyUserAuth, verifyAccountStatus, logRequest, wastelandHelp);
+// DEV only, never mounted in production: a stand-in Wasteland attack until the fight's own route exists.
+if (devCheckEnabled()) {
+  router.post("/api/:apiVersion/bm/wasteland/dev/attack", apiVersion, verifyUserAuth, logRequest, wastelandDevAttack);
 }
 // DEV only, never mounted in production: a Trojan Horse now (#324).
 if (devCheckEnabled()) {

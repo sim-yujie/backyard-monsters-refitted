@@ -1,0 +1,87 @@
+import { get, postJson } from "./http";
+import type { ApiEnvelope, YardResponse } from "./types";
+
+/**
+ * The Frozen Wasteland (Frostmaw's Christmas event, server `controllers/wasteland/`):
+ *
+ *   GET  /api/:apiVersion/bm/wasteland/state[?owner=]   the map: own, or a friend's who called for help
+ *   POST /api/:apiVersion/bm/wasteland/help  baseid     Call for help on one open yard; null ends it
+ *   POST /api/:apiVersion/bm/yard/wasteland/krampus/claim  the Ice Throne's Krampus (a yard action)
+ *   POST /api/:apiVersion/bm/wasteland/dev/attack       DEV only: a stand-in attack until the fight's route exists
+ *
+ * The attack itself (start and landing) is the fights' (wasteland-fights).
+ */
+
+export type WastelandKind = "leaf" | "junction" | "throne";
+export type WastelandYardStatus = "cleared" | "open" | "locked" | "waiting";
+
+export interface WastelandYard {
+  readonly baseid: string;
+  /** 0 outer leaves, 1 outer junctions, 2 inner leaves, 3 inner junctions, 4 the throne. */
+  readonly ring: number;
+  /** 0-5 clockwise from the top; null for the throne. */
+  readonly arm: number | null;
+  /** Its place among its arm's yards of its ring. */
+  readonly place: number;
+  readonly kind: WastelandKind;
+  /** 1-5. */
+  readonly toughness: number;
+  readonly status: WastelandYardStatus;
+  /** Damage earlier attacks left, 0-100; absent while fresh. */
+  readonly damage?: number;
+  readonly fedBy: readonly string[];
+}
+
+export interface WastelandRing {
+  readonly ring: number;
+  readonly name: string;
+  /** Unix seconds. */
+  readonly opensAt: number;
+}
+
+export interface WastelandFriendCall {
+  readonly userid: number;
+  readonly username: string;
+  readonly baseid: string;
+  readonly at: number;
+}
+
+export interface WastelandState extends ApiEnvelope {
+  readonly on: boolean;
+  readonly riftOpen: boolean;
+  /** The server's clock, unix seconds. */
+  readonly now: number;
+  /** The run's start: day 1 begins. */
+  readonly startsAt: number | null;
+  readonly endsAt: number | null;
+  readonly rings: readonly WastelandRing[];
+  readonly yards: readonly WastelandYard[];
+  readonly call: { readonly baseid: string; readonly at: number } | null;
+  /** Whose map: null for the player's own. */
+  readonly owner: { readonly userid: number; readonly username: string } | null;
+  readonly friendCalls: readonly WastelandFriendCall[];
+  readonly throne: { readonly cleared: boolean; readonly claimed: boolean; readonly claimable: boolean };
+  readonly helperShiny: number;
+}
+
+const PATH = "/api/:apiVersion/bm/wasteland";
+
+/** The map: the player's own, or `owner`'s (a friend who called for help). */
+export const wastelandState = (owner?: number): Promise<WastelandState> =>
+  get<WastelandState>(`${PATH}/state`, owner === undefined ? {} : { owner: String(owner) });
+
+/** Call for help on `baseid` (an open yard of the player's map); null ends the call. */
+export const callForHelp = (baseid: string | null): Promise<ApiEnvelope & { readonly call: WastelandState["call"] }> =>
+  postJson(`${PATH}/help`, { baseid });
+
+/** The Ice Throne's Krampus into the yard's champions. Refusals: `krampusSoon`, `throneNotCleared`, `krampusClaimed`. */
+export const claimKrampus = (): Promise<YardResponse<{ readonly added: boolean }>> =>
+  postJson<YardResponse<{ readonly added: boolean }>>("/api/:apiVersion/bm/yard/wasteland/krampus/claim", {});
+
+/** DEV only: a stand-in attack on `baseid` doing `damage` (the fight's own route comes from wasteland-fights). */
+export const devWastelandAttack = (
+  baseid: string,
+  damage: number,
+  owner?: number,
+): Promise<ApiEnvelope & { readonly cleared: boolean; readonly throneCleared: boolean; readonly helperShiny: number }> =>
+  postJson(`${PATH}/dev/attack`, { baseid, damage, ...(owner !== undefined && { owner }) });

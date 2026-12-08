@@ -3,6 +3,13 @@ import { BIG_EVENT_COINS } from "./eventRewards.js";
 import { KRALLEN_HUNT_CLAIM_DAYS, KRALLEN_HUNT_GOALS, THANKSGIVING_2026_COINS } from "./events.js";
 import { MONSTER_MADNESS_CLAIM_DAYS, MONSTER_MADNESS_DAYS, MONSTER_MADNESS_GOAL } from "./monsterMadness.js";
 import { FROST_AFTER_CHAIN_PERCENT, FROST_CHAIN_GAP_HOURS, FROST_CHAMPION_LEVEL } from "./frostRaids.js";
+import {
+  WASTELAND_HELPER_SHINY,
+  WASTELAND_HELPS_PER_DAY,
+  WASTELAND_LOOT_PERCENT,
+  WASTELAND_RING_DAYS,
+  WASTELAND_RING_NAMES,
+} from "./wastelandNumbers.js";
 import { WEEKEND_CHECKIN_COINS } from "./weekendEvents.js";
 import { BRUKWAR_GLIMMERS, CARNAGE_GLIMMERS, YARD_EVENTS } from "./yardEvents.js";
 
@@ -306,7 +313,7 @@ export const EVENT_CATALOGUE: readonly CatalogueEntry[] = [
     event: "frostmaw",
     name: "Frostmaw (Christmas)",
     kind: "frost",
-    kindLabel: "5-day story event",
+    kindLabel: "Story event + Frozen Wasteland",
     blurb:
       "Every player gets 5 steps, one a day: a snowstorm, a watcher in the snow, then 3 frost raids, the last led by Krampus. After that, some wild raids are Frostmaw's. Can run alongside the Christmas calendar.",
     usualHours: 14 * DAY_HOURS,
@@ -332,14 +339,64 @@ export const EVENT_CATALOGUE: readonly CatalogueEntry[] = [
         max: 100,
         hint: "Once a player has done all 5 steps, this share of their wild raids are Frostmaw's until the event ends.",
       },
+      {
+        key: "ringDays",
+        label: "Frozen Wasteland: day each ring opens",
+        unit: "day of the event",
+        scale: 1,
+        parts: [...WASTELAND_RING_NAMES],
+        min: 1,
+        max: 60,
+        notFinal: true,
+        hint: "Day 1 is the event's first day. A ring also needs the yards before it cleared. A later ring set to an earlier day opens with the ring before it. A day after the event ends never comes.",
+      },
+      {
+        key: "lootPercent",
+        label: "Frozen Wasteland: loot per yard",
+        unit: "% of an Abunakki level 43 camp",
+        scale: 1,
+        parts: [...WASTELAND_RING_NAMES],
+        min: 0,
+        max: 500,
+        notFinal: true,
+        hint: "100 = the loot of an Abunakki level 43 camp on Map Room 2 (about 20 million each of Twigs, Pebbles and Putty, 10 million Goo).",
+      },
+      {
+        key: "helperShiny",
+        label: "Frozen Wasteland: Shiny for helping a friend",
+        unit: "Shiny",
+        scale: 1,
+        min: 0,
+        max: 100,
+        notFinal: true,
+        hint: "Paid to a friend whose attack clears a yard of a player who pressed Call for help. Once per yard per friend.",
+      },
+      {
+        key: "helpsPerDay",
+        label: "Frozen Wasteland: paid helps per player per day",
+        unit: "helps",
+        scale: 1,
+        min: 0,
+        max: 50,
+        notFinal: true,
+        hint: "A helper is paid for at most this many helps a day, however many friends call.",
+      },
     ],
-    defaults: { gapHours: FROST_CHAIN_GAP_HOURS, chance: FROST_AFTER_CHAIN_PERCENT },
+    defaults: {
+      gapHours: FROST_CHAIN_GAP_HOURS,
+      chance: FROST_AFTER_CHAIN_PERCENT,
+      ringDays: [...WASTELAND_RING_DAYS],
+      lootPercent: [...WASTELAND_LOOT_PERCENT],
+      helperShiny: WASTELAND_HELPER_SHINY,
+      helpsPerDay: WASTELAND_HELPS_PER_DAY,
+    },
     facts: [
       { label: "Who", text: "Every player who has finished the tutorial" },
       { label: "Steps", text: "Step 1: snowstorm · Step 2: watcher · Steps 3-5: frost raids" },
       { label: "Boss", text: `Krampus at level ${FROST_CHAMPION_LEVEL}: leads step 5 and every later Frostmaw raid` },
       { label: "Rewards", text: "The usual 10 Shiny for a 90% defence, and a one-time winter trophy for beating step 5" },
-      { label: "When it ends", text: "No more steps, and wild raids go back to normal" },
+      { label: "Frozen Wasteland", text: "After step 5 (won or lost) a Frozen Rift opens in the player's yard: a snowflake map of 43 Frostmaw yards, one ring a day, the Ice Throne last. Clearing the throne wins an owned Krampus." },
+      { label: "When it ends", text: "No more steps, the rift and the Wasteland close, and wild raids go back to normal" },
     ],
   },
 ];

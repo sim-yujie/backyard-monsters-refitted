@@ -1788,4 +1788,10 @@ export interface FrostChainLoadState {
   readonly footprints: boolean;
   /** Unix seconds the next step may come; null once all five are done. */
   readonly nextAt: number | null;
+  /**
+   * The Frozen Rift is open at the yard's north edge (step 5 landed in this run,
+   * won or lost): tapping it opens the Frozen Wasteland's map. Absent from an
+   * older server.
+   */
+  readonly rift?: boolean;
 }
