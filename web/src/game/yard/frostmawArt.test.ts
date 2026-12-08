@@ -4,7 +4,7 @@ import { setClassicLook } from "@/game/classicLook";
 import { FROSTMAW_TYPES, frostmawArtTier } from "@/game/combat/rules/frostmaw";
 import { ArtState, buildingName, maxHealth, resolveArt } from "./buildingArt";
 import { tierArtFor, type TierArt } from "./buildingArtTiers";
-import { FROSTMAW_ART, FROSTMAW_BUILDING_ROWS } from "./frostmawArt";
+import { FROSTMAW_ART, FROSTMAW_BUILDING_ROWS, FROSTMAW_CLASSIC_ART } from "./frostmawArt";
 import { footprintOf } from "./YardGrid";
 
 /** The Frostmaw defences' art (`frostmawArt.ts`): every file on disk, each level on its tier. */
@@ -56,9 +56,58 @@ describe("the Frostmaw defences' art", () => {
     }
   });
 
-  it("shows the Modern look with the Classic look too, till its paintings come", () => {
+  it("has a Classic look for each of the seven, every file on disk", () => {
+    expect(Object.keys(FROSTMAW_CLASSIC_ART).map(Number)).toEqual([...FROSTMAW_TYPES]);
+    for (const row of FROSTMAW_BUILDING_ROWS) {
+      for (const file of filesOf(FROSTMAW_CLASSIC_ART[row[0]] ?? [])) {
+        expect(existsSync(new URL(row[2] + file, ASSETS)), row[2] + file).toBe(true);
+      }
+    }
+  });
+
+  it("shows the Classic look's own pictures with Classic, in a Frostmaw yard and elsewhere, and Modern's with Modern", () => {
+    for (const kind of ["frost", "main"] as const) {
+      for (const type of FROSTMAW_TYPES) {
+        for (const level of [1, 2, 3, 4, 5]) {
+          setClassicLook(true);
+          const classic = tierArtFor(type, level, kind);
+          const files = filesOf(classic ? [classic] : []);
+          // Its own pictures (`*.c<n>`); only shadows may be the Modern ones it stands on.
+          expect(classic?.top[0], `${type} L${level} ${kind}`).toMatch(/\.c[123]\b/);
+          for (const file of files.filter((name) => !name.startsWith("shadow."))) expect(file).toMatch(/\.c[123]\b/);
+          setClassicLook(false);
+          expect(tierArtFor(type, level, kind)?.top[0]).toMatch(/\.(t[123]|3d1)\b/);
+        }
+      }
+    }
     setClassicLook(true);
-    expect(tierArtFor(161, 3)?.top[0]).toBe("top.t2@2x.webp");
+    expect(tierArtFor(160, 4, "frost")?.top[0]).toBe("top.c2@2x.webp");
+    expect(tierArtFor(166, 1, "frost")?.destroyed?.top[0]).toBe("top.c1.destroyed@2x.webp");
+  });
+
+  it("turns and fires the Classic Lance and Mortar in the Modern cells, with the Modern aims", () => {
+    setClassicLook(true);
+    for (const type of [162, 163]) {
+      for (const level of [1, 3, 5]) {
+        const classic = tierArtFor(type, level)!;
+        const modern = FROSTMAW_ART[type]!.find((look) => look.from === classic.from)!;
+        expect(classic.turret?.strip.slice(1)).toEqual(modern.turret?.strip.slice(1));
+        expect(classic.turret?.body.slice(1)).toEqual(modern.turret?.body.slice(1));
+        expect(classic.turret?.pivot).toEqual(modern.turret?.pivot);
+        expect(classic.turret?.aim).toBe(modern.turret?.aim);
+        expect(classic.fire?.strip.slice(1)).toEqual(modern.fire?.strip.slice(1));
+        expect(classic.fire?.timeline).toEqual(modern.fire?.timeline);
+        expect(classic.fire?.releaseRow).toBe(modern.fire?.releaseRow);
+      }
+      const art = resolveArt(type, 1, ArtState.DEFAULT, "frost");
+      expect(art?.anims.length).toBe(2);
+      expect(art?.anims[1]?.hidden).toBe(true);
+    }
+  });
+
+  it("keeps the Classic towers still: no idle glow strip", () => {
+    setClassicLook(true);
+    for (const type of [160, 161, 164]) expect(tierArtFor(type, 5, "frost")?.anim).toBeUndefined();
   });
 
   it("stands the towers on 70 and the wall and trap on 20", () => {

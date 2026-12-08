@@ -8,10 +8,11 @@ import {
   type ResolvedAnim,
 } from "./buildingArt";
 import { fortArtFor } from "./fortArt";
+import { FROSTMAW_TYPES } from "@/game/combat/rules/frostmaw";
 
 /**
  * Every Modern `@2x` building picture the yard can ask for, and how it is
- * cut (beta 9): for `web/tools/building-copies/` (which makes the Low and
+ * cut (beta 9), and the Frostmaw defences' Classic ones: for `web/tools/building-copies/` (which makes the Low and
  * Medium copies) and the test that checks every such picture has them. Not
  * used by the game itself.
  */
@@ -73,6 +74,20 @@ export const modernBuildingArtUses = (): Map<string, BuildingArtUse> => {
           const pair = fortArtFor(type, fort);
           image(pair?.front);
           image(pair?.back);
+        }
+      }
+    }
+    // The Frostmaw defences' Classic look is new art too (`FROSTMAW_CLASSIC_ART`), with copies of its own.
+    setClassicLook(true);
+    for (const type of FROSTMAW_TYPES) {
+      for (let level = 1; level <= 5; level++) {
+        for (const state of [ArtState.DEFAULT, ArtState.DAMAGED, ArtState.DESTROYED]) {
+          const art = resolveArt(type, level, state, "frost");
+          if (!art) continue;
+          image(art.top);
+          image(art.shadow);
+          image(art.still);
+          for (const anim of art.anims) strip(anim);
         }
       }
     }

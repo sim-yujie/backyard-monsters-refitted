@@ -102,7 +102,7 @@ import type { ArtYardKind } from "./buildingCostData";
 import type { TurretAim } from "./turretAim";
 import { TURRET_AIM } from "./turretAimData";
 import { CLASSIC_OWN_ART, OBSERVATORY_MODERN_ART } from "./revampBuildings";
-import { FROSTMAW_ART } from "./frostmawArt";
+import { FROSTMAW_ART, FROSTMAW_CLASSIC_ART } from "./frostmawArt";
 
 /**
  * The towers whose new art players see with the Modern look: the 3D Cannon
@@ -1079,12 +1079,12 @@ export const hasInfernoTiers = (type: number, kind: ArtYardKind): boolean =>
  * one is approved).
  */
 export const tierArtFor = (type: number, level: number, kind: ArtYardKind = "main"): TierArt | null => {
-  // This project's own buildings (the Observatory) have a Classic look of their own; Flash has none to fall back on.
-  // The Frostmaw defences' Classic paintings are still being made: Classic shows their Modern look.
+  // This project's own buildings (the Observatory, the Frostmaw defences) have a Classic look of their own; Flash has
+  // none to fall back on.
   if (!newTowerArt()) {
     if (kind === "inferno") return null;
     if (kind === "frost" && type in FROST_YARD_CLASSIC_ART) return pickTier(FROST_YARD_CLASSIC_ART[type], level);
-    return pickTier(CLASSIC_OWN_ART[type] ?? FROSTMAW_ART[type], level);
+    return pickTier(CLASSIC_OWN_ART[type] ?? FROSTMAW_CLASSIC_ART[type], level);
   }
   let looks: readonly TierArt[] | undefined;
   if (kind === "frost" && type in FROST_YARD_ART) {
