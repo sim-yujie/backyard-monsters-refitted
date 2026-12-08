@@ -21,6 +21,9 @@ import {
   watcherDue,
   watcherPhase,
   watcherSpot,
+  frostWatchMargin,
+  FROST_WATCH_MARGIN,
+  WATCHER_OUTSIDE,
 } from "./frostChain";
 import { weatherFor } from "@/game/yard/ambient/weather";
 
@@ -66,11 +69,20 @@ describe("the watcher's timing", () => {
 });
 
 describe("where it stands and walks", () => {
-  it("just inside the plot's top corner (the north)", () => {
+  it("outside the plot's top corner (the north), off every buildable tile", () => {
     const spot = watcherSpot(2000, 2000);
-    expect(spot.x).toBeGreaterThan(-1000);
-    expect(spot.x).toBeLessThan(-700);
+    expect(spot.x).toBeLessThan(-1000);
+    expect(spot.y).toBeLessThan(-1000);
     expect(spot.y).toBe(spot.x);
+  });
+
+  it("grows the main yard's margin to hold it and its prints, only while they show", () => {
+    const base = { step: 1, played: null, footprints: false, nextAt: 1 };
+    expect(frostWatchMargin(null)).toBe(0);
+    expect(frostWatchMargin({ ...base, played: 1 })).toBe(0);
+    expect(frostWatchMargin({ ...base, step: 2, played: 2 })).toBe(FROST_WATCH_MARGIN);
+    expect(frostWatchMargin({ ...base, step: 2, footprints: true })).toBe(FROST_WATCH_MARGIN);
+    expect(FROST_WATCH_MARGIN).toBeGreaterThan(WATCHER_OUTSIDE + 110);
   });
 
   it("idles, turns, walks the art's loop, fades in and out smoothly", () => {

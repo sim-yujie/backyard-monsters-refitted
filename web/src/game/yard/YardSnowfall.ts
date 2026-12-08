@@ -1,4 +1,4 @@
-import { Container, Graphics, Sprite, Texture } from "pixi.js";
+import { Container, Graphics, Sprite, Texture, TilingSprite } from "pixi.js";
 import type { Quality } from "@/game/quality";
 import type { Rect } from "./YardGrid";
 
@@ -35,18 +35,27 @@ export const STORM_FLAKES = 2.2;
 export const MAX_STORM_FLAKES = 352;
 /**
  * Frostmaw's storm (the Christmas chain's steps 1 and 2, owner 8 Dec 2026:
- * "heavy snowstorm"): heavier still, this many times the flakes (never more
- * than {@link MAX_FROST_STORM_FLAKES}), under its own air ({@link StormAtmosphere}).
+ * "heavy snowstorm"; desk frost-chain-r1: "Make it a real blizzard"): a
+ * blizzard, this many times the flakes (never more than
+ * {@link MAX_FROST_STORM_FLAKES}), driven hard sideways in gusts
+ * ({@link YardSnowfall.blow}), some of them big and close to the eye, under
+ * its own air of blowing snow ({@link StormAtmosphere}).
  */
-export const FROST_STORM_FLAKES = 3.4;
-export const MAX_FROST_STORM_FLAKES = 540;
-/** Frostmaw's storm's whitest gust of haze over the yard, 0-1 (neon r1: thin, so the yard stays clear). */
-export const FROST_STORM_HAZE = 0.08;
+export const FROST_STORM_FLAKES = 5.5;
+export const MAX_FROST_STORM_FLAKES = 900;
+/** Frostmaw's storm's whitest gust of haze over the yard, 0-1 (the yard still reads through it). */
+export const FROST_STORM_HAZE = 0.12;
+/**
+ * The blizzard's blowing snow: sheets of it streaming across the screen, how
+ * thick at the strongest gust, 0-1 ({@link StormAtmosphere}). Two sheets, one
+ * on Low.
+ */
+export const FROST_STORM_SHEETS = 1;
 /**
  * The storm's grey-blue dimming of the light where the living yard does not
  * dim it itself (a production build until it ships, Classic): how dark, 0-1.
  */
-export const FROST_STORM_DIM = 0.18;
+export const FROST_STORM_DIM = 0.3;
 /** How dark the storm's edges close in (a vignette, clear in the middle): without and with the living yard. */
 export const FROST_STORM_EDGE = 0.38;
 export const FROST_STORM_EDGE_LIVING = 0.2;
@@ -69,6 +78,50 @@ const edgeTexture = (): Texture | null => {
 };
 
 /**
+ * The blowing snow's picture: soft streaks of white drawn out along the wind,
+ * 256 px square and seamless (each streak drawn again across every edge it
+ * crosses), drawn once. Null with no canvas (tests).
+ */
+const sheetTexture = (): Texture | null => {
+  if (typeof document === "undefined") return null;
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  const random = seeded(2412);
+  for (let index = 0; index < 34; index++) {
+    const x = random() * size;
+    const y = random() * size;
+    const long = 40 + random() * 120;
+    const tall = 5 + random() * 16;
+    const alpha = 0.1 + random() * 0.22;
+    for (const dx of [-size, 0, size]) {
+      for (const dy of [-size, 0, size]) {
+        context.save();
+        context.translate(x + dx, y + dy);
+        context.scale(long / tall, 1);
+        const glow = context.createRadialGradient(0, 0, 0, 0, 0, tall);
+        glow.addColorStop(0, `rgba(255,255,255,${alpha})`);
+        glow.addColorStop(0.5, `rgba(250,253,255,${alpha * 0.55})`);
+        glow.addColorStop(1, "rgba(250,253,255,0)");
+        context.fillStyle = glow;
+        context.fillRect(-tall, -tall, tall * 2, tall * 2);
+        context.restore();
+      }
+    }
+  }
+  return Texture.from(canvas);
+};
+
+/** A sheet of blowing snow: its size on screen (x the 256 px picture), its speed (screen px a second) and its gusts' own rhythm. */
+const SHEETS = [
+  { scale: 1.6, across: 420, down: 55, rate: 0.83, phase: 0.4, alpha: 0.52 },
+  { scale: 2.9, across: 760, down: 90, rate: 0.61, phase: 2.1, alpha: 0.34 },
+] as const;
+
+/**
  * Frostmaw's storm's air (the Christmas chain, owner 8 Dec 2026; neon's
  * critique r1): the light dimmed grey-blue, the edges closing in, and a thin
  * white haze whose gusts come and go. Over the yard, under the flakes; drawn
@@ -79,35 +132,89 @@ export class StormAtmosphere {
   private readonly dimLayer = new Graphics();
   private readonly edge = new Sprite();
   private readonly hazeLayer = new Graphics();
+  /** The blowing snow's sheets, made the first time a blizzard asks for them. */
+  private sheets: TilingSprite[] = [];
+  private sheetPicture: Texture | null;
   private dim = 0;
   private edgeAlpha = 0;
   private haze = 0;
+  private sheetAlpha = 0;
+  private sheetCount = 0;
   private clock = 0;
+  /** Where each sheet has blown to, screen px. */
+  private readonly blown = SHEETS.map(() => ({ x: 0, y: 0 }));
 
-  constructor(texture: Texture | null = null) {
+  /** `texture` and `sheet` stand in for the drawn pictures (tests, where there is no canvas). */
+  constructor(texture: Texture | null = null, sheet: Texture | null = null) {
     this.root.eventMode = "none";
     this.root.interactiveChildren = false;
     this.root.visible = false;
     const picture = texture ?? edgeTexture();
     if (picture) this.edge.texture = picture;
+    this.sheetPicture = sheet;
     this.root.addChild(this.dimLayer, this.edge, this.hazeLayer);
   }
 
-  /** How strong each part is, 0-1; all 0 hides it. */
-  set(dim: number, edge: number, haze: number): void {
+  /**
+   * How strong each part is, 0-1; all 0 hides it. `sheets` is the blowing
+   * snow's thickness and `sheetCount` how many sheets blow (0-2: one on Low).
+   */
+  set(dim: number, edge: number, haze: number, sheets = 0, sheetCount: number = SHEETS.length): void {
     this.dim = Math.min(1, Math.max(0, dim));
     this.edgeAlpha = Math.min(1, Math.max(0, edge));
     this.haze = Math.min(1, Math.max(0, haze));
-    this.root.visible = this.dim > 0 || this.edgeAlpha > 0 || this.haze > 0;
+    this.sheetAlpha = Math.min(1, Math.max(0, sheets));
+    this.sheetCount = this.sheetAlpha > 0 ? Math.min(SHEETS.length, Math.max(0, Math.round(sheetCount))) : 0;
+    if (this.sheetCount > this.sheets.length) this.laySheets();
+    this.root.visible = this.dim > 0 || this.edgeAlpha > 0 || this.haze > 0 || this.sheetCount > 0;
   }
 
-  /** One frame over the world rectangle on screen; `still` holds the gusts (reduced motion). */
-  update(visible: Rect, deltaSeconds: number, still = false): void {
+  /** How many sheets of blowing snow show now. */
+  get sheetsShown(): number {
+    return this.sheets.filter((sheet) => sheet.visible).length;
+  }
+
+  private laySheets(): void {
+    this.sheetPicture ??= sheetTexture();
+    const picture = this.sheetPicture;
+    if (!picture) return;
+    while (this.sheets.length < SHEETS.length) {
+      const sheet = new TilingSprite({ texture: picture, width: 1, height: 1 });
+      sheet.visible = false;
+      this.sheets.push(sheet);
+      this.root.addChild(sheet);
+    }
+  }
+
+  /**
+   * One frame over the world rectangle on screen (`screenWidth` px wide);
+   * `still` holds the gusts and the blowing snow (reduced motion).
+   */
+  update(visible: Rect, deltaSeconds: number, still = false, screenWidth = 0): void {
     if (!this.root.visible || visible.width <= 0) return;
-    if (!still) this.clock += Math.min(deltaSeconds, 0.1);
+    const step = still ? 0 : Math.min(deltaSeconds, 0.1);
+    this.clock += step;
     const t = this.clock;
     const gust = still ? 0.85 : 0.72 + 0.28 * Math.sin(t * 0.9) * Math.sin(t * 0.37 + 1);
     const { x, y, width, height } = visible;
+    // The sheets keep their screen size at any zoom, and blow across the screen, not the world.
+    const worldPerPixel = screenWidth > 0 ? width / screenWidth : 1;
+    this.sheets.forEach((sheet, index) => {
+      const look = SHEETS[index]!;
+      sheet.visible = index < this.sheetCount;
+      if (!sheet.visible) return;
+      const at = this.blown[index]!;
+      // A gust drives the sheet faster as it thickens.
+      const wave = still ? 0.6 : 0.5 + 0.5 * Math.sin(t * look.rate + look.phase) * Math.sin(t * look.rate * 0.47 + look.phase * 2);
+      at.x = (at.x + look.across * (0.7 + 0.6 * wave) * step) % (256 * look.scale);
+      at.y = (at.y + look.down * step) % (256 * look.scale);
+      sheet.position.set(x, y);
+      sheet.width = width;
+      sheet.height = height;
+      sheet.tileScale.set(look.scale * worldPerPixel);
+      sheet.tilePosition.set(at.x * worldPerPixel, at.y * worldPerPixel);
+      sheet.alpha = this.sheetAlpha * look.alpha * (0.35 + 0.65 * wave);
+    });
     this.dimLayer.clear();
     if (this.dim > 0) this.dimLayer.rect(x, y, width, height).fill({ color: 0x1c2b45, alpha: this.dim });
     this.edge.position.set(x, y);
@@ -120,12 +227,19 @@ export class StormAtmosphere {
 
   destroy(): void {
     this.root.destroy({ children: true });
+    this.sheetPicture?.destroy(true);
+    this.sheetPicture = null;
   }
 }
 
 /** At a full storm: x fall speed, and screen px a second blown sideways. */
 const STORM_PACE = 1.5;
 const STORM_DRIFT = 150;
+/** At Frostmaw's blizzard: the same, harder, and the wind's own gusts (x 0.7 to x 1.3 the drift). */
+const BLIZZARD_PACE = 2.3;
+const BLIZZARD_DRIFT = 430;
+/** One flake in this many of a blizzard is big and near the eye, blurred and quick ({@link newFlake}). */
+const BLIZZARD_NEAR_EVERY = 9;
 
 /** How many flakes a `width` x `height` screen gets at `level`. */
 export const flakeCount = (width: number, height: number, level: Quality): number => {
@@ -166,8 +280,21 @@ export const seeded = (seed: number): (() => number) => {
  * tower or salt a dark wall (neon rounds 1 and 2, 27 Nov 2026: near flakes at
  * most about 55% opaque; on a phone-wide screen 3 to 7 px, else 4 to 11).
  */
-export const newFlake = (random: () => number, narrow: boolean): Flake & { readonly alpha: number } => {
+export const newFlake = (random: () => number, narrow: boolean, near = false): Flake & { readonly alpha: number } => {
   const depth = random();
+  if (near) {
+    // A blizzard's near flake: big, soft and faint, so it blurs past without hiding what is under it.
+    return {
+      u: random(),
+      v: random(),
+      fall: 70 + depth * 40,
+      size: narrow ? 10 + depth * 8 : 15 + depth * 13,
+      alpha: 0.22 + depth * 0.12,
+      swayBy: 10 + random() * 16,
+      swayRate: 0.5 + random() * 0.8,
+      phase: random() * Math.PI * 2,
+    };
+  }
   return {
     u: random(),
     v: random(),
@@ -232,6 +359,10 @@ export class YardSnowfall {
   /** The Snowstorm's blow (0-1): how many of the laid flakes show, how fast they fall and drift. */
   private storm = 0;
   private stormLaid = false;
+  /** Frostmaw's blizzard ({@link blow}): harder, gusting, with near flakes. */
+  private blizzard = false;
+  private laidBlizzard = false;
+  private clock = 0;
   /** A passing gust's extra push, 1 for none ({@link gust}). */
   private surge = 1;
   private surgeLeft = 0;
@@ -249,9 +380,10 @@ export class YardSnowfall {
    * `stormLaid` true for a storm (x {@link STORM_FLAKES}): at 0 only the
    * ordinary share of them shows, so a storm easing in or out needs no new flakes.
    */
-  blow(storm: number, stormLaid: boolean): void {
+  blow(storm: number, stormLaid: boolean, blizzard = false): void {
     this.storm = Math.min(1, Math.max(0, storm));
     this.stormLaid = stormLaid;
+    this.blizzard = blizzard;
   }
 
   /** A gust passes for `seconds`: the snow blows harder (x1.35 drift, x1.15 fall), easing back. */
@@ -268,17 +400,18 @@ export class YardSnowfall {
    * Snow on (`count` flakes) or off (0); `narrow` for a phone-wide screen. Keeps the flakes it has when the
    * count is the same, so calling it each time the yard redraws costs nothing.
    */
-  setFlakes(count: number, narrow = false): void {
-    if (count === this.flakes.length) {
+  setFlakes(count: number, narrow = false, blizzard = false): void {
+    if (count === this.flakes.length && blizzard === this.laidBlizzard) {
       this.root.visible = count > 0;
       return;
     }
     this.clear();
+    this.laidBlizzard = blizzard;
     if (count <= 0) return;
     this.texture ??= flakeTexture();
     if (!this.texture) return;
     for (let index = 0; index < count; index++) {
-      const flake = newFlake(this.random, narrow);
+      const flake = newFlake(this.random, narrow, blizzard && index % BLIZZARD_NEAR_EVERY === BLIZZARD_NEAR_EVERY - 1);
       const sprite = new Sprite(this.texture);
       sprite.anchor.set(0.5);
       sprite.alpha = flake.alpha;
@@ -304,8 +437,13 @@ export class YardSnowfall {
     // Eased in and out, never a step (neon r2).
     const k = Math.min(1, this.surgeLeft);
     this.surge = 1 + 0.35 * k * k * (3 - 2 * k);
-    const pace = (1 + (STORM_PACE - 1) * storm) * (1 + (this.surge - 1) * 0.43);
-    const drift = STORM_DRIFT * storm * this.surge;
+    this.clock += step;
+    // The blizzard's wind comes in gusts of its own, never steady.
+    const t = this.clock;
+    const wind = this.blizzard ? 1 + 0.3 * Math.sin(t * 0.7) * Math.sin(t * 0.29 + 0.8) : 1;
+    const pace = (1 + ((this.blizzard ? BLIZZARD_PACE : STORM_PACE) - 1) * storm) * (1 + (this.surge - 1) * 0.43);
+    const drift = (this.blizzard ? BLIZZARD_DRIFT * wind : STORM_DRIFT) * storm * this.surge;
+    const stretch = this.blizzard ? 2.4 : 1.15;
     for (let index = 0; index < this.flakes.length; index++) {
       const flake = this.flakes[index]!;
       flake.sprite.visible = index < shown;
@@ -317,7 +455,9 @@ export class YardSnowfall {
         // Blown snow streaks along the wind: turned to its path, the nearer flakes drawn out longest.
         const depth = Math.min(1, Math.max(0, (flake.fall - 22) / 46));
         flake.sprite.rotation = Math.atan2(flake.fall * pace, drift);
-        flake.sprite.scale.set(base * (1 + 1.15 * storm * depth), base * (1 - 0.22 * storm));
+        // A blizzard's near flake (faster than any other) blurs past, drawn out less.
+        const pull = flake.fall > 68 ? 1.3 : stretch;
+        flake.sprite.scale.set(base * (1 + pull * storm * depth), base * (1 - 0.22 * storm));
       } else {
         flake.sprite.rotation = 0;
         flake.sprite.scale.set(base);

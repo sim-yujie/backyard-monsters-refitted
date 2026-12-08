@@ -2,6 +2,7 @@ import type { BaseLoadResponse, BuildingData, Resources } from "@/api/types";
 import { MUSHROOM_TYPE } from "@/game/combat/rules/damagePercent";
 import { landFeatureEffect } from "@/game/combat/rules/landFeatures";
 import { caveState, caveYardMargin } from "@/game/inferno/cave";
+import { frostChainOf, frostWatchMargin } from "@/game/raid/frostChain";
 import { ArtState, buildingName, maxHealth, resolveArt } from "./buildingArt";
 import { OUTPOST_CORE_TYPE, type YardKind } from "./buildingCostData";
 import { outpostTraitsOf } from "./buildingCosts";
@@ -360,8 +361,12 @@ export const readYard = (response: BaseLoadResponse, options: ReadYardOptions = 
   // Moloch's cave stands outside the plot (`game/inferno/cave.ts`): the
   // owner's main yard grows the grass around it to hold it, and the Inferno
   // yard, where it stands as the way back up (`INFERNO_EMERGENCE_EVENT.as:66-68`).
-  const ownMargin =
-    inferno || (!outpost && caveState(response)) ? caveYardMargin(expansionLevel) : YARD_MARGIN;
+  // Frostmaw's watcher and its prints stand outside the main yard's north corner
+  // (`game/raid/frostChain.ts`): the grass grows to hold them too.
+  const ownMargin = Math.max(
+    inferno || (!outpost && caveState(response)) ? caveYardMargin(expansionLevel) : YARD_MARGIN,
+    kind === "main" ? frostWatchMargin(frostChainOf(response)) : 0,
+  );
   const bounds = yardBounds(expansionLevel, {
     wild,
     margin: foreign ? FOREIGN_YARD_MARGIN : ownMargin,

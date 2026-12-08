@@ -22,7 +22,7 @@ import { YARD_PLUGINS, type YardPlugin } from "../yardPlugins";
  * 2: the heavy snowstorm for this visit (`YardRenderer.setFrostStorm`), gone
  * when the player leaves the yard (the map, another yard, an attack), kept
  * when the yard's store is only read afresh. Step 2: the
- * watcher at the north corner a random 1-5 minutes in, and its footprints
+ * watcher outside the north corner a random 1-5 minutes in, and its footprints
  * as it walks off. The footprints again on every later visit until step 3.
  */
 
@@ -145,6 +145,12 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
         if (at) scene.centreOn(at.x + 60, at.y + 60);
       },
       storm: (on: boolean) => renderer.setFrostStorm(on, on ? "sweep" : "thaw"),
+      // Where its feet are on screen (CSS px), null while it is not there: for the clips' crops.
+      where: () => {
+        if (!watcher) return null;
+        const at = watcher.view.getGlobalPosition();
+        return { x: at.x, y: at.y };
+      },
       prints: () => void layPrints().then((laid) => laid?.show(0, true)),
       // The server's fast-forward (`raid/dev/frostchain`); the next yard load plays the next step.
       set: (options: Parameters<typeof devFrostChain>[0]) => devFrostChain(options),

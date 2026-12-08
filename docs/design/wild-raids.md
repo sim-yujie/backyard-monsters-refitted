@@ -889,9 +889,14 @@ Events page.
   steps: chance a wild raid is Frostmaw's" (pre-filled 50%). A running run is locked.
 - Every player past the guided start (no yard-level gate), main yard on Map Room 1 or 2. Each step
   plays on the main yard's own load (not a map's), like Moloch's emergence: no timers, no polling.
-- Step 1: a heavy snowstorm for this visit, over any weather pick, gone when the player leaves the
-  yard; never again. Step 2: the storm and the watcher at the north corner 1-5 minutes in, ~30 s,
-  then it walks off; missed if the player left first. Its footprints stay until step 3.
+- Step 1: a blizzard for this visit (desk frost-chain-r1, 8 Dec: "Make it a real blizzard": dense
+  wind-driven snow in gusts, big near flakes, sheets of blowing snow, one sheet on Low), over any
+  weather pick, gone when the player leaves the yard; never again. Step 2: the blizzard and the
+  watcher 1-5 minutes in, ~30 s, then it walks off; missed if the player left first. It stands
+  outside the yard, past the north corner, looking in (owner, 8 Dec: "watch from outside the yard's
+  boundary"); the main yard's grass grows past that corner to hold it while it or its prints are due
+  (`frostWatchMargin`, as for Moloch's cave). Its footprints lead away from the yard, outside the
+  plot, and stay until step 3.
 - Steps 3, 4, 5: frost raids ("???", silhouettes) at threat -1 (held at 0), threat, threat +1;
   only the eight frost monsters; no champion at 3 and 4, Krampus L6 (all three abilities) at 5.
   Step 5 ends with the reveal; win or lose the rift opens (`rift_open_at`, for the Frozen Rift).

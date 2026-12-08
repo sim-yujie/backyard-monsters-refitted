@@ -10,11 +10,12 @@ import { artUrl } from "../../artUrl";
  * - Steps 1 and 2: a heavy snowstorm for this visit, over whatever weather
  *   the player picked (`YardRenderer.setFrostStorm`), until they leave the
  *   yard. It never comes back on a later visit.
- * - Step 2: the Frostmaw watcher at the yard's north edge, a random
+ * - Step 2: the Frostmaw watcher outside the yard's north corner, a random
  *   {@link WATCHER_DELAY_MIN_SECONDS}-{@link WATCHER_DELAY_MAX_SECONDS} s
  *   into the visit, standing {@link WATCHER_STAND_SECONDS} s, then walking
  *   off. Gone from the yard before then: missed, for good.
- * - Its footprints at that spot on every visit until step 3.
+ * - Its footprints at that spot on every visit until step 3, leading away
+ *   from the yard: they never cross the plot.
  *
  * Steps 3-5 are frost raids, warned and fought by the wild raid's own screens
  * (`frostRaid.ts`): nothing here.
@@ -138,14 +139,37 @@ export const watcherWalked = (t: number, walk: number = WATCHER_WALK_SECONDS): n
   return Math.max(0, phase.p * walk - WATCHER_TURN_SECONDS) * WATCHER_WALK_SPEED;
 };
 
-/* ── Where it stands (the yard's north edge) ──────────────────────────── */
+/* ── Where it stands (outside the yard's north corner) ─────────────────── */
 
 /**
- * Yard units inside the plot's top corner the watcher stands, along both
- * edges: the yard's world ends only a little past the plot, so a figure
- * outside the corner would stand off the top of the world, under the top bar.
+ * Yard units beyond the plot's top corner the watcher stands, along both
+ * edges (owner, 8 Dec 2026: "watch from outside the yard's boundary"): on the
+ * open ground past the north corner, as many world px above the corner as
+ * this, off every buildable tile, looking down into the yard.
  */
-export const WATCHER_INSET = 240;
+export const WATCHER_OUTSIDE = 90;
+
+/** The watcher's art's height, world px (`inGameHeight` 110, and its hood's tips). */
+const WATCHER_HEIGHT = 120;
+
+/**
+ * Open ground above its head, world px: the camera stops at the world's edge,
+ * so this is what keeps the figure clear of the top bar when the view is
+ * pulled up to the edge (138 screen px at the default zoom, 0.6).
+ */
+const WATCHER_HEADROOM = 300;
+
+/**
+ * The main yard's margin while the watcher or its prints are due
+ * ({@link frostWatchMargin}): the world grows past the north corner to hold
+ * them, as it does for Moloch's cave (`inferno/cave.ts`). The trail runs up
+ * and to the right of its feet, never above its head.
+ */
+export const FROST_WATCH_MARGIN = WATCHER_OUTSIDE + WATCHER_HEIGHT + WATCHER_HEADROOM;
+
+/** The margin this load's main yard needs for the watcher or its prints, 0 when neither shows. */
+export const frostWatchMargin = (state: FrostChainLoadState | null): number =>
+  watcherDue(state) || footprintsShown(state) ? FROST_WATCH_MARGIN : 0;
 
 /** A point in yard units (`buildingdata` X/Y space). */
 export interface YardPoint {
@@ -154,13 +178,13 @@ export interface YardPoint {
 }
 
 /**
- * The watcher's spot: just inside the plot's top corner, the north of the
- * yard as the screen shows it (the diamond's top is `(-w/2, -h/2)`,
- * `YardGrid.yardBounds`).
+ * The watcher's spot: past the plot's top corner, the north of the yard as
+ * the screen shows it (the diamond's top is `(-w/2, -h/2)`,
+ * `YardGrid.yardBounds`), straight above it on screen.
  */
 export const watcherSpot = (yardWidth: number, yardHeight: number): YardPoint => ({
-  x: -yardWidth / 2 + WATCHER_INSET,
-  y: -yardHeight / 2 + WATCHER_INSET,
+  x: -yardWidth / 2 - WATCHER_OUTSIDE,
+  y: -yardHeight / 2 - WATCHER_OUTSIDE,
 });
 
 /* ── The footprints' art (helper frost-chain-art) ─────────────────────── */

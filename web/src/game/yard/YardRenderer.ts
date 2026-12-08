@@ -51,6 +51,7 @@ import {
   FROST_STORM_EDGE_LIVING,
   FROST_STORM_FLAKES,
   FROST_STORM_HAZE,
+  FROST_STORM_SHEETS,
   StormAtmosphere,
   MAX_FROST_STORM_FLAKES,
   MAX_STORM_FLAKES,
@@ -763,7 +764,7 @@ export class YardRenderer {
       !snowSwitchedOff();
     // A Snowstorm (living yard) lays more flakes and blows them (`YardSnowfall.blow`); Frostmaw's storm always.
     const stormy = this.stormOn || (living && !this.frostOn && this.ambient.storm > 0.01);
-    const key = on ? `${screen.width}x${screen.height}${stormy ? ":storm" : ""}` : "";
+    const key = on ? `${screen.width}x${screen.height}${stormy ? ":storm" : ""}${this.stormOn ? ":blizzard" : ""}` : "";
     if (key !== this.snowScreen) {
       this.snowScreen = key;
       // Frostmaw's storm falls on Low too, a quarter of High's (code-drawn flakes, nothing to download).
@@ -776,16 +777,20 @@ export class YardRenderer {
             ? Math.min(MAX_STORM_FLAKES, Math.round(flakes * STORM_FLAKES))
             : flakes,
         screen.width < 600,
+        this.stormOn,
       );
     }
     // The storm's air shows even where no flake falls (Low, reduced motion, `?snow=0`), held still with reduced motion.
+    // Its blowing snow streams across too, one sheet on Low (`StormAtmosphere`).
     this.stormAir.set(
       this.stormOn && !living ? FROST_STORM_DIM : 0,
       this.stormOn ? (living ? FROST_STORM_EDGE_LIVING : FROST_STORM_EDGE) : 0,
       this.stormOn ? FROST_STORM_HAZE : 0,
+      this.stormOn && this.yard?.kind !== "inferno" ? FROST_STORM_SHEETS : 0,
+      quality() === "low" ? 1 : 2,
     );
-    this.stormAir.update(visible, deltaSeconds, prefersReducedMotion());
-    this.snowfall.blow(stormy ? (this.stormOn ? 1 : this.ambient.storm) : 0, stormy);
+    this.stormAir.update(visible, deltaSeconds, prefersReducedMotion(), screen.width);
+    this.snowfall.blow(stormy ? (this.stormOn ? 1 : this.ambient.storm) : 0, stormy, this.stormOn);
     if (this.snowfall.count === 0) return;
     this.snowfall.root.visible = true;
     // The weather's snow eases in and out; a frost raid's sweep sets its own.
