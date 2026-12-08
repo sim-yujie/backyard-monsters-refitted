@@ -56,10 +56,10 @@ export interface WastelandSlot {
    */
   readonly toughness: number;
   /**
-   * The layout the yard is built from (`wastelandLayouts.ts`). Placeholders
-   * for now (Map Room 2 camps, `mr2:<tribe>:<level>`); later the owner's own,
-   * copied from live yards and tuned in the tribe yard editor
-   * (`frost:<n>`).
+   * The layout the yard is built from (`wastelandLayouts.ts`): `frost:<n>`,
+   * Wasteland yard `n` = index + 1, a live yard copied read-only and
+   * anonymously and tuned by the owner in the tribe yard editor's Wasteland
+   * mode (`wasteland-yards/yard-NN.ts`).
    */
   readonly layoutId: string;
 }
@@ -67,14 +67,8 @@ export interface WastelandSlot {
 /** Each ring's toughness: outer leaves 1, outer junctions 3, inner leaves 2, inner junctions 4, throne 5. */
 export const WASTELAND_RING_TOUGHNESS: readonly number[] = [1, 3, 2, 4, 5];
 
-/** The placeholder layouts, by ring; a ring's yards take them in turn. */
-export const WASTELAND_PLACEHOLDER_LAYOUTS: readonly (readonly string[])[] = [
-  ["mr2:abunaki:43", "mr2:dreadnaught:42", "mr2:legionnaire:41"],
-  ["mr2:abunaki:45"],
-  ["mr2:dreadnaught:44", "mr2:abunaki:43"],
-  ["mr2:abunaki:45", "mr2:dreadnaught:45"],
-  ["mr2:abunaki:45"],
-];
+/** The layout id of Wasteland yard `n` (1-43): `frost:<n>`. */
+export const wastelandLayoutId = (n: number): string => `frost:${n}`;
 
 const RING_START = [0, 18, 24, 36, 42] as const;
 const RING_SIZE = [18, 6, 12, 6, 1] as const;
@@ -97,7 +91,6 @@ const buildSlots = (): WastelandSlot[] => {
       const index = RING_START[ring]! + offset;
       const perArm = PER_ARM[ring as 0 | 1 | 2 | 3];
       const arm = ring === 4 ? null : Math.floor(offset / perArm!);
-      const layouts = WASTELAND_PLACEHOLDER_LAYOUTS[ring]!;
       slots.push({
         index,
         baseid: String(WASTELAND_FIRST_BASEID + index),
@@ -107,7 +100,7 @@ const buildSlots = (): WastelandSlot[] => {
         kind: KIND[ring]!,
         fedBy: fedByOf(ring, arm),
         toughness: WASTELAND_RING_TOUGHNESS[ring]!,
-        layoutId: layouts[offset % layouts.length]!,
+        layoutId: wastelandLayoutId(index + 1),
       });
     }
   }

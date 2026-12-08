@@ -26,16 +26,20 @@ const RUN: FrostWindow = {
 const DONE: FrostChainRecord = { runStart: START, step: 5, lastAt: START, riftOpenAt: START, prizeAt: null };
 
 describe("layouts and loot", () => {
-  test("every slot's placeholder layout is one the game knows, with buildings", () => {
+  test("every slot's layout is its own saved Wasteland yard, with one Town Hall and Frostmaw's defences", () => {
     for (const slot of WASTELAND_SLOTS) {
+      expect(slot.layoutId).toBe(`frost:${slot.index + 1}`);
       expect(isKnownLayout(slot.layoutId)).toBe(true);
-      expect(Object.keys(wastelandLayoutFor(slot.layoutId).buildingdata ?? {}).length).toBeGreaterThan(10);
+      const buildings = Object.values(wastelandLayoutFor(slot.layoutId).buildingdata ?? {}) as { t: number }[];
+      expect(buildings.length).toBeGreaterThan(100);
+      expect(buildings.filter((one) => one.t === 14)).toHaveLength(1);
+      for (const frost of [161, 164, 165, 166]) expect(buildings.some((one) => one.t === frost)).toBe(true);
     }
   });
 
   test("an unknown layout id falls back to the Abunakki level 43 camp", () => {
-    expect(isKnownLayout("frost:7")).toBe(false);
-    expect(wastelandLayoutFor("frost:7").buildingdata).toEqual(wastelandLayoutFor("mr2:abunaki:43").buildingdata);
+    expect(isKnownLayout("frost:99")).toBe(false);
+    expect(wastelandLayoutFor("frost:99").buildingdata).toEqual(wastelandLayoutFor("mr2:abunaki:43").buildingdata);
   });
 
   test("loot is the Abunakki level 43 camp's at 100%, scaled by the ring's percent", () => {
