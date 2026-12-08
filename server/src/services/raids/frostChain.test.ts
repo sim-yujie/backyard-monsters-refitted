@@ -28,7 +28,7 @@ import type { RaidFightOutcome } from "./raidFight.js";
 
 const HOUR = 3600;
 const START = 1_797_609_600;
-const RUN: FrostWindow = { startsAt: START, endsAt: START + 14 * 24 * HOUR, chance: 50, gapHours: 23 };
+const RUN: FrostWindow = { startsAt: START, endsAt: START + 14 * 24 * HOUR, chance: 50, gapHours: 23, ringDays: [5, 6, 7, 8, 9], lootPercent: [100, 100, 100, 100, 150], helperShiny: 5, helpsPerDay: 5 };
 const NOW = START + 2 * HOUR;
 
 const yard = (): BuildingDataMap => ({

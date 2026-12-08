@@ -1,0 +1,176 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import { MikroORM } from "@mikro-orm/postgresql";
+
+/**
+ * The Wasteland's tables against a real Postgres: the migration (run
+ * twice), a map made and started afresh per run, the landing's writes, a
+ * helping friend's Shiny paid once, the throne's Krampus claimed once, and
+ * the friends' calls.
+ *
+ * Opt-in: runs only when WASTELAND_TEST_DB names a throwaway database with
+ * the `bym` schema and the migrations applied, and refuses the shared `bym`.
+ * Players 996_201-996_203 (made and removed here). Redis is an in-memory
+ * stand-in.
+ */
+const dbName = process.env.WASTELAND_TEST_DB;
+
+const held = new Map<string, string>();
+mock.module("../../server.js", () => ({
+  postgres: {},
+  redis: {
+    set: async (key: string, value: string, ..._rest: unknown[]) => (held.has(key) ? null : (held.set(key, value), "OK")),
+    get: async (key: string) => held.get(key) ?? null,
+    del: async (key: string) => (held.delete(key) ? 1 : 0),
+    expire: async () => 1,
+  },
+}));
+
+const { Migration20261221_CreateFrostmawWasteland } = await import("../../database/migrations/20261221_CreateFrostmawWasteland.js");
+const { default: ormConfig } = await import("../../mikro-orm.config.js");
+const { landWastelandYard, wastelandAttackGate } = await import("./wastelandFight.js");
+const { friendCalls, lockWasteland, markKrampusClaimed, readWasteland, writeWasteland } = await import("./wastelandStore.js");
+const { markFrostStep, setFrostChainForTest } = await import("../raids/frostChainStore.js");
+
+const OWNER = 996_201;
+const FRIEND = 996_202;
+const STRANGER = 996_203;
+const PLAYERS = [OWNER, FRIEND, STRANGER];
+const DAY = 86_400;
+const RUN = 1_797_609_600;
+const WINDOW = {
+  startsAt: RUN,
+  endsAt: RUN + 14 * DAY,
+  chance: 50,
+  gapHours: 23,
+  ringDays: [5, 6, 7, 8, 9],
+  lootPercent: [100, 100, 100, 100, 150],
+  helperShiny: 5,
+  helpsPerDay: 5,
+};
+const NOW = RUN + 4 * DAY + 3600;
+const NO_LOOT = { r1: 0, r2: 0, r3: 0, r4: 0 };
+
+describe.skipIf(!dbName)("the Frozen Wasteland on a real database", () => {
+  let orm: MikroORM;
+  const em = () => orm.em.fork();
+  const sql = <R = Record<string, any>>(query: string, params: unknown[] = []) => em().execute<R[]>(query, params);
+  const list = PLAYERS.join(", ");
+
+  const cleanUp = async () => {
+    await sql(`DELETE FROM bym.frostmaw_wasteland WHERE userid IN (${list})`);
+    await sql(`DELETE FROM bym.frostmaw_wasteland_help WHERE helper_userid IN (${list})`);
+    await sql(`DELETE FROM bym.frostmaw_chain WHERE userid IN (${list})`);
+    await sql(`DELETE FROM bym.friend WHERE userid IN (${list}) OR friend_userid IN (${list})`);
+    await sql(`UPDATE bym."user" SET save_basesaveid = NULL WHERE userid IN (${list})`);
+    await sql(`DELETE FROM bym.save WHERE userid IN (${list})`);
+    await sql(`DELETE FROM bym."user" WHERE userid IN (${list})`);
+  };
+
+  beforeAll(async () => {
+    if (dbName === "bym") throw new Error("WASTELAND_TEST_DB must be a throwaway database, not bym");
+    orm = await MikroORM.init({ ...ormConfig, dbName, debug: false, pool: { min: 0, max: 4 } });
+  });
+
+  beforeEach(async () => {
+    held.clear();
+    await cleanUp();
+    for (const id of PLAYERS) {
+      await sql(`INSERT INTO bym."user" (userid, username, email, password, blocked_users) VALUES (?, ?, ?, 'x', '[]')`, [
+        id,
+        `wl${id}`,
+        `wl${id}@test.invalid`,
+      ]);
+      const [save] = await sql<{ basesaveid: number }>(
+        `INSERT INTO bym.save (userid, saveuserid, baseid, type, points, basevalue, createtime, name, credits, attacks,
+                               takeover_date, created_at, lastupdate_at)
+         VALUES (?, ?, ?, 'main', 0, '0', 0, 'yard', 100, '[]', now(), now(), now()) RETURNING basesaveid`,
+        [id, id, `${id}00`]
+      );
+      await sql(`UPDATE bym."user" SET save_basesaveid = ? WHERE userid = ?`, [save!.basesaveid, id]);
+    }
+    await sql(`INSERT INTO bym.friend (userid, friend_userid, created_at) VALUES (?, ?, now()), (?, ?, now())`, [OWNER, FRIEND, FRIEND, OWNER]);
+    // The owner's chain done in this run: the rift is open.
+    await setFrostChainForTest(em(), OWNER, RUN, 4, RUN, false);
+    await markFrostStep(em(), OWNER, RUN, 5, RUN + 4 * DAY, true);
+  });
+
+  afterAll(async () => {
+    if (!orm) return;
+    await cleanUp();
+    await orm.close();
+  });
+
+  const credits = async (id: number) => Number((await sql<{ credits: number }>(`SELECT credits FROM bym.save WHERE userid = ?`, [id]))[0]!.credits);
+
+  test("the migration can run again", async () => {
+    const migration = new Migration20261221_CreateFrostmawWasteland(orm.em.getDriver(), orm.config);
+    await migration.up();
+    for (const query of migration.getQueries()) await sql(String(query));
+  });
+
+  test("a map is made on first use and starts afresh in a new run, keeping the Krampus claim", async () => {
+    await em().transactional(async (tx) => {
+      const made = await lockWasteland(tx, OWNER, RUN);
+      expect(made.runStart).toBe(RUN);
+      await writeWasteland(tx, OWNER, { ...made, cleared: { "301": NOW }, throneClearedAt: NOW });
+    });
+    expect(await markKrampusClaimed(em(), OWNER, RUN, NOW)).toBe(true);
+    expect(await markKrampusClaimed(em(), OWNER, RUN, NOW + 1)).toBe(false);
+    const next = await em().transactional((tx) => lockWasteland(tx, OWNER, RUN + 365 * DAY));
+    expect(next).toMatchObject({ runStart: RUN + 365 * DAY, cleared: {}, throneClearedAt: null, krampusClaimedAt: NOW });
+  });
+
+  test("gate, then landing: damage stays, then the yard clears once", async () => {
+    const grant = await wastelandAttackGate(em(), { attackerId: OWNER, ownerId: OWNER, baseid: "301", now: NOW, window: WINDOW });
+    expect(grant.kept).toBeUndefined();
+    expect(grant.yard.baseid).toBe("301");
+    const land = (damage: number, health: Record<string, number>) =>
+      em().transactional((tx) =>
+        landWastelandYard(tx, { attackerId: OWNER, ownerId: OWNER, runStart: RUN, baseid: "301", damage, health, loot: { ...NO_LOOT, r1: 10 }, now: NOW })
+      );
+    expect(await land(50, { "3": 100 })).toEqual({ cleared: false, throneCleared: false, helperShiny: 0 });
+    const again = await wastelandAttackGate(em(), { attackerId: OWNER, ownerId: OWNER, baseid: "301", now: NOW, window: WINDOW });
+    expect(again.kept).toEqual({ health: { "3": 100 }, looted: { r1: 10, r2: 0, r3: 0, r4: 0 }, damage: 50 });
+    expect((await land(95, {})).cleared).toBe(true);
+    expect((await land(95, {})).cleared).toBe(false);
+    expect((await readWasteland(em(), OWNER)).cleared["301"]).toBe(NOW);
+    await expect(wastelandAttackGate(em(), { attackerId: OWNER, ownerId: OWNER, baseid: "301", now: NOW, window: WINDOW })).rejects.toMatchObject({
+      data: { reason: "cleared" },
+    });
+  });
+
+  test("one attack at a time on one yard", async () => {
+    await em().transactional(async (tx) => {
+      const record = await lockWasteland(tx, OWNER, RUN);
+      await writeWasteland(tx, OWNER, { ...record, call: { baseid: "302", at: NOW } });
+    });
+    await wastelandAttackGate(em(), { attackerId: OWNER, ownerId: OWNER, baseid: "302", now: NOW, window: WINDOW });
+    await expect(wastelandAttackGate(em(), { attackerId: FRIEND, ownerId: OWNER, baseid: "302", now: NOW, window: WINDOW })).rejects.toMatchObject({
+      data: { reason: "busy" },
+    });
+  });
+
+  test("Call for help: friends see it, a stranger may not attack, a friend's clear pays Shiny once", async () => {
+    await em().transactional(async (tx) => {
+      const record = await lockWasteland(tx, OWNER, RUN);
+      await writeWasteland(tx, OWNER, { ...record, call: { baseid: "304", at: NOW } });
+    });
+    expect(await friendCalls(em(), FRIEND, RUN)).toEqual([{ userid: OWNER, username: `wl${OWNER}`, baseid: "304", at: NOW }]);
+    expect(await friendCalls(em(), STRANGER, RUN)).toEqual([]);
+    await expect(wastelandAttackGate(em(), { attackerId: STRANGER, ownerId: OWNER, baseid: "304", now: NOW, window: WINDOW })).rejects.toMatchObject({
+      data: { reason: "notFriend" },
+    });
+
+    await wastelandAttackGate(em(), { attackerId: FRIEND, ownerId: OWNER, baseid: "304", now: NOW, window: WINDOW });
+    const before = await credits(FRIEND);
+    const report = await em().transactional((tx) =>
+      landWastelandYard(tx, { attackerId: FRIEND, ownerId: OWNER, runStart: RUN, baseid: "304", damage: 92, health: {}, loot: NO_LOOT, now: NOW })
+    );
+    expect(report).toEqual({ cleared: true, throneCleared: false, helperShiny: 5 });
+    expect(await credits(FRIEND)).toBe(before + 5);
+    const after = await readWasteland(em(), OWNER);
+    expect(after.cleared["304"]).toBe(NOW);
+    expect(after.call).toBeNull();
+    expect(await friendCalls(em(), FRIEND, RUN)).toEqual([]);
+  });
+});

@@ -5,6 +5,7 @@ import { logger } from "../../utils/logger.js";
 import { isAttackActive } from "../base/isAttackActive.js";
 import type { FrostWindow } from "../events/eventSchedule/scheduleGame.js";
 import {
+  chainDone,
   chainInRun,
   frostChainDueCheck,
   isRaidStep,
@@ -118,6 +119,12 @@ export interface FrostChainLoadState {
   readonly footprints: boolean;
   /** Unix seconds the next step may come; null once all five are done. For the logs and tests. */
   readonly nextAt: number | null;
+  /**
+   * The Frozen Rift is open at the yard's north edge (step 5 landed in this
+   * run, won or lost; `wasteland/wasteland.ts` `riftOpen`): tapping it opens
+   * the Wasteland's map. Gone when the run ends, as the whole answer is.
+   */
+  readonly rift: boolean;
 }
 
 /** The answer from the hook's result. Pure. */
@@ -126,4 +133,5 @@ export const frostChainLoadState = (found: FrostChainOnLoad): FrostChainLoadStat
   played: found.played,
   footprints: found.chain.step === 2,
   nextAt: nextStepAt(found.chain, found.window),
+  rift: chainDone(found.chain),
 });

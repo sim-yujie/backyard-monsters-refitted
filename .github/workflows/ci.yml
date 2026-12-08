@@ -112,6 +112,7 @@ jobs:
       OUTPOST_INCOME_TEST_DB: bym_ci
       PRIVACY_TEST_DB: bym_ci
       SAVE_TEST_DB: bym_ci
+      WASTELAND_TEST_DB: bym_ci
       HEALTH_TEST_REDIS: redis://localhost:6379/1
     steps:
       - uses: actions/checkout@v4

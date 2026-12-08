@@ -2,6 +2,7 @@ import { sqlProgressStore } from "../../services/events/progressStore.js";
 import { clearPickAction } from "./clearPick.js";
 import { eventsActions } from "./eventsActions.js";
 import { weekendCheckinAction } from "./weekendCheckin.js";
+import { krampusClaimAction } from "../wasteland/wasteland.js";
 import type { YardRouteEntry } from "./index.js";
 import { yardRoute } from "./yardRoute.js";
 
@@ -20,4 +21,6 @@ export const eventsRoutes: YardRouteEntry[] = [
   { path: "events/clear/pick", controller: yardRoute(clearPickAction()) },
   // The weekend event's daily check-in (`weekendCheckin.ts`).
   { path: "events/weekend/checkin", controller: yardRoute(weekendCheckinAction()) },
+  // The Frozen Wasteland's Ice Throne prize: an owned Krampus (`controllers/wasteland/wasteland.ts`).
+  { path: "wasteland/krampus/claim", controller: yardRoute(krampusClaimAction) },
 ];
