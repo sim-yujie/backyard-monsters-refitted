@@ -257,7 +257,8 @@ body.ev-has-sheet { overflow: hidden; }
 .ev-rule { display: flex; align-items: center; gap: 6px; margin: 4px 0 10px; color: var(--ink-2); font-size: 0.8125rem; }
 .ev-rule .icon { flex: none; }
 .ev-rule-warn { color: var(--warn-text); font-weight: 600; }
-.ev-blurb { margin: 0 0 12px; }
+.ev-blurb { margin: 0 0 12px; font-size: 0.875rem; }
+.ev-nfield > .ev-hint { font-size: 0.8125rem; }
 .ev-unsaved { color: var(--warn-text); font-weight: 650; }
 
 .ev-stepper {

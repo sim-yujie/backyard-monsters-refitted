@@ -1,4 +1,4 @@
-import { RaidAlert, frostmawRevealPopup, type RaidAlertRaid } from "./RaidScreens";
+import { RaidAlert, frostmawRevealPopup, raidResultPopup, type RaidAlertRaid } from "./RaidScreens";
 
 /**
  * The layout check's way to the WILD MONSTER ALERT (web/e2e/layout) at its
@@ -71,5 +71,33 @@ export const previewRaidAlert = (
 /** Frostmaw revealed (beta 10), for the layout check and the pictures. Returns its close. */
 export const previewFrostReveal = (modal: HTMLElement): (() => void) => {
   const popup = frostmawRevealPopup(() => undefined).mount(modal);
+  return () => popup.close();
+};
+
+/**
+ * The result after beating Frostmaw's step 5 (the Christmas chain): held at
+ * 93%, +10 Shiny, the winter trophy `type` (237-240), something taken. For
+ * pictures of the trophy banner without fighting step 5 again.
+ */
+export const previewFrostPrize = (modal: HTMLElement, type = 240): (() => void) => {
+  const popup = raidResultPopup(
+    {
+      id: "r_preview",
+      tribe: "Frost",
+      at: 0,
+      defended: true,
+      health: 0.93,
+      stolen: { r1: 120_000, r2: 95_000, r3: 80_000, r4: 40_000 },
+      shiny: 10,
+      damaged: [1, 2, 3],
+      housedLost: 0,
+      threat: 7,
+      nextThreat: 6,
+      chainStep: 5,
+      decoration: type,
+    },
+    null,
+    () => undefined,
+  ).mount(modal);
   return () => popup.close();
 };

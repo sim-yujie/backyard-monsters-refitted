@@ -21,8 +21,9 @@ import { YARD_PLUGINS, type YardPlugin } from "../yardPlugins";
  * Own-yard plugin for Frostmaw's Christmas chain (owner, 8 Dec 2026,
  * `game/raid/frostChain.ts`): on the main yard, while the load says a
  * Frostmaw run is on (`frostchain`), it plays what the load played. Step 1 or
- * 2: the heavy snowstorm for this visit (`YardRenderer.setFrostStorm`), taken
- * away when the yard goes (the map, another yard, an attack). Step 2: the
+ * 2: the heavy snowstorm for this visit (`YardRenderer.setFrostStorm`), gone
+ * when the player leaves the yard (the map, another yard, an attack), kept
+ * when the yard's store is only read afresh. Step 2: the
  * watcher at the north corner a random 1-5 minutes in, and its footprints
  * as it walks off. The footprints again on every later visit until step 3.
  */
@@ -37,7 +38,11 @@ export const resetFrostChainPlugin = (): void => {
 
 export const frostChainPlugin: YardPlugin = (mounts) => {
   const { store, renderer, scene } = mounts;
-  if (store.kind !== "main") return;
+  // Another of the player's yards opened in the same screen (an outpost, the Inferno): the storm is over.
+  if (store.kind !== "main") {
+    if (renderer.frostStorm) renderer.setFrostStorm(false, "now");
+    return;
+  }
   const state = frostChainOf(store.save);
   if (!state) return;
   const key = playedKey(state);
@@ -161,8 +166,10 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
       prints.destroy();
       prints = null;
     }
-    // Leaving the yard ends the storm: it never comes back (owner, 8 Dec 2026).
-    if (storm) renderer.setFrostStorm(false, "now");
+    // The storm stays while the player stays: this teardown is also the yard's store being
+    // read afresh (a repair done, a reload). Leaving the yard screen destroys the renderer
+    // and the storm with it; another yard in the same screen ends it above. It never
+    // comes back (owner, 8 Dec 2026): the next load does not play the step again.
     if (import.meta.env.DEV) delete (globalThis as Record<string, unknown>)["__frostChain"];
   };
 };
