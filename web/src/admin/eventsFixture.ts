@@ -167,19 +167,29 @@ export const CATALOGUE: CatalogueEvent[] = [
   holiday("christmas", "Christmas", [20, 135, 55, 80]),
   {
     event: "frostmaw",
-    name: "Frostmaw frost raids",
+    name: "Frostmaw (Christmas)",
     kind: "frost",
-    kindLabel: "Frost raids",
-    blurb: "Some wild raids on high yards come as frost raids.",
+    kindLabel: "Frost chain",
+    blurb:
+      "Every player gets 5 steps, one a day: a snowstorm, a watcher in the snow, then 3 frost raids. The last is led by Krampus and reveals Frostmaw. After that, some wild raids are Frostmaw's.",
     usualHours: 336,
-    minHours: 24,
+    minHours: 120,
     maxHours: 1440,
     defaultRepeat: "yearly",
     allowedRepeats: ["once", "yearly"],
     onlyOneAtATime: false,
-    numbers: [{ key: "chance", label: "Chance a wild raid is a frost raid", unit: "%", scale: 1, min: 0, max: 100 }],
-    defaults: { chance: 5 },
-    facts: [{ label: "Who gets them", text: "Only yards above level 40; Krampus leads at level 6" }],
+    numbers: [
+      { key: "gapHours", label: "Hours between one step and the next", unit: "hours", scale: 1, min: 1, max: 168 },
+      { key: "chance", label: "After all 5 steps: chance a wild raid is Frostmaw's", unit: "%", scale: 1, min: 0, max: 100 },
+    ],
+    defaults: { gapHours: 23, chance: 50 },
+    facts: [
+      { label: "Who", text: "Every player past the guided start" },
+      { label: "Steps", text: "1 snowstorm, 2 a watcher, 3-5 frost raids (the 5th with Krampus)" },
+      { label: "Leader", text: "Krampus at level 6, from step 5 on" },
+      { label: "Prize", text: "Usual raid Shiny; beating step 5 also gives a winter decoration" },
+      { label: "Ends", text: "No step comes after the end date; normal raids come back" },
+    ],
   },
 ];
 

@@ -47,8 +47,12 @@ export interface EmergenceOnLoad {
    * (`replay`); null when none.
    */
   readonly raised: number | null;
-  /** Why it did not; null when it did. `quiet`: the test server's `QUIET_LOGIN` held it back. */
-  readonly notDue: EmergenceNotDue | "race" | "quiet" | null;
+  /**
+   * Why it did not; null when it did. `quiet`: the test server's
+   * `QUIET_LOGIN` held it back. `frostmaw`: Frostmaw's Christmas chain played
+   * a step on this load, and goes first (owner, 8 Dec 2026).
+   */
+  readonly notDue: EmergenceNotDue | "race" | "quiet" | "frostmaw" | null;
   /**
    * Moloch's raid for that level, open in its warning and due now; null when
    * none: none raised, or the first raise on a yard at 10% health or less
@@ -195,6 +199,9 @@ const replayEmergence = async (
  * @param save - The main yard, caught up by this load.
  * @param now - Unix seconds.
  * @param screen - Which screen's load it was, for the logs.
+ * @param frostFirst - Frostmaw's chain played a step on this load
+ *   (`raids/frostChainOnLoad.ts`): nothing of the emergence plays, not even a
+ *   stage still pending; the next load plays it (owner, 8 Dec 2026).
  */
 export const emergenceOnLoad = async (
   em: EntityManager,
@@ -203,11 +210,13 @@ export const emergenceOnLoad = async (
   now: number,
   enabled: boolean = infernoConfig.enabled,
   quiet: boolean = quietLoginOn(),
-  screen: LoadScreen = "unknown"
+  screen: LoadScreen = "unknown",
+  frostFirst: boolean = false
 ): Promise<EmergenceOnLoad | undefined> => {
   if (!enabled) return undefined;
   const progress = await readInfernoProgress(em, userid);
   if (quiet) return { progress, raised: null, notDue: "quiet", raid: null };
+  if (frostFirst) return { progress, raised: null, notDue: "frostmaw", raid: null };
   if (progress.emergencePending !== null) {
     return replayEmergence(userid, save, progress, progress.emergencePending, now, screen);
   }

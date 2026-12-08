@@ -289,6 +289,13 @@ export class YardRenderer {
   private unwatchSeason: (() => void) | null = null;
   /** A frost raid's snowfield (beta 10, `game/raid/frostSnow.ts`): the yard snowed over. */
   private frostOn = false;
+  /**
+   * Frostmaw's storm (the Christmas chain's steps 1 and 2, owner 8 Dec 2026,
+   * `game/raid/frostChain.ts`): the snowfield, and a heavy wind-driven
+   * snowfall over it, whatever the player's weather and in every build (the
+   * living yard need not be on).
+   */
+  private stormOn = false;
   private unwatchFrost: (() => void) | null = null;
   /** The snow sweeping in, or thawing away, while it does. */
   private frostFx: FrostSweep | null = null;
@@ -390,7 +397,7 @@ export class YardRenderer {
     // the fight opens snowed over; the aftermath thaws it.
     if (!this.unwatchFrost) {
       if (frostSnowOn()) this.setFrostSnow(true, "now");
-      this.unwatchFrost = onFrostSnowChange((on) => this.setFrostSnow(on, on ? "now" : "thaw"));
+      this.unwatchFrost = onFrostSnowChange((on) => this.setFrostSnow(on || this.stormOn, on ? "now" : "thaw"));
     }
     // And the ground the player picks, at once (owner, 12 Nov 2026).
     this.unwatchGround ??= onGroundChange((ground) => {
@@ -485,6 +492,25 @@ export class YardRenderer {
   /** Whether the yard is snowed over for a frost raid. */
   get frostSnow(): boolean {
     return this.frostOn;
+  }
+
+  /**
+   * Frostmaw's storm on or off (`game/raid/frostChain.ts`): the snowfield
+   * comes as a frost raid's does (`sweep`, `now`, `thaw`), and the snow
+   * falls heavy and blown, as the living yard's Snowstorm, whatever the
+   * player picked.
+   */
+  setFrostStorm(on: boolean, how: "now" | "sweep" | "thaw" = "now"): void {
+    if (on === this.stormOn) return;
+    this.stormOn = on;
+    this.ambient.setStorm(on);
+    this.snowScreen = "";
+    this.setFrostSnow(on || frostSnowOn(), how);
+  }
+
+  /** Whether Frostmaw's storm blows on this yard. */
+  get frostStorm(): boolean {
+    return this.stormOn;
   }
 
   private startFrostFx(kind: "in" | "thaw"): void {
@@ -715,15 +741,15 @@ export class YardRenderer {
       this.yard.kind !== "inferno" &&
       !prefersReducedMotion() &&
       !snowSwitchedOff();
-    // A Snowstorm (living yard) lays more flakes and blows them (`YardSnowfall.blow`).
-    const stormy = living && !this.frostOn && this.ambient.storm > 0.01;
+    // A Snowstorm (living yard) lays more flakes and blows them (`YardSnowfall.blow`); Frostmaw's storm always.
+    const stormy = this.stormOn || (living && !this.frostOn && this.ambient.storm > 0.01);
     const key = on ? `${screen.width}x${screen.height}${stormy ? ":storm" : ""}` : "";
     if (key !== this.snowScreen) {
       this.snowScreen = key;
       const flakes = on ? flakeCount(screen.width, screen.height, quality()) : 0;
       this.snowfall.setFlakes(stormy ? Math.min(MAX_STORM_FLAKES, Math.round(flakes * STORM_FLAKES)) : flakes, screen.width < 600);
     }
-    this.snowfall.blow(stormy ? this.ambient.storm : 0, stormy);
+    this.snowfall.blow(stormy ? (this.stormOn ? 1 : this.ambient.storm) : 0, stormy);
     if (this.snowfall.count === 0) return;
     this.snowfall.root.visible = true;
     // The weather's snow eases in and out; a frost raid's sweep sets its own.

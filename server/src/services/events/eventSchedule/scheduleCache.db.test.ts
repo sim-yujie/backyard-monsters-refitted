@@ -129,15 +129,15 @@ describe.skipIf(!dbName)("the events schedule on a real database", () => {
 
   test("an event built in code later is added on start, once", async () => {
     const [before] = await sql<{ doc: any; version: number }>(`SELECT doc, version FROM bym.event_schedule WHERE id = 1`);
-    const older = { ...before!.doc, series: before!.doc.series.filter((one: any) => one.event !== "frostmaw"), known: before!.doc.known.filter((key: string) => key !== "frostmaw") };
+    const older = { ...before!.doc, series: before!.doc.series.filter((one: any) => one.event !== "christmas"), known: before!.doc.known.filter((key: string) => key !== "christmas") };
     await sql(`UPDATE bym.event_schedule SET doc = ?::jsonb WHERE id = 1`, [JSON.stringify(older)]);
     await loadSchedule(em(), NOW);
-    expect(await syncCatalogue(em(), NOW)).toEqual(["frostmaw"]);
+    expect(await syncCatalogue(em(), NOW)).toEqual(["christmas"]);
     expect(await syncCatalogue(em(), NOW)).toEqual([]);
     const [row] = await sql<{ doc: any; version: number }>(`SELECT doc, version FROM bym.event_schedule WHERE id = 1`);
-    expect(row!.doc.series.filter((one: any) => one.event === "frostmaw")).toHaveLength(1);
+    expect(row!.doc.series.filter((one: any) => one.event === "christmas")).toHaveLength(1);
     expect(row!.version).toBe(before!.version + 1);
     const [log] = await sql<{ action: string; summary: string }>(`SELECT action, summary FROM bym.event_schedule_log ORDER BY id DESC LIMIT 1`);
-    expect(log).toMatchObject({ action: "catalogue", summary: "New events added to the schedule: Frostmaw frost raids" });
+    expect(log).toMatchObject({ action: "catalogue", summary: "New events added to the schedule: Christmas" });
   });
 });

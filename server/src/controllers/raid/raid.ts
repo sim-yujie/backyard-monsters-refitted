@@ -13,6 +13,9 @@ import {
   startRaid,
 } from "../../services/raids/raidFlow.js";
 import { parseRaidPreference } from "../../services/raids/raidSchedule.js";
+import { chainGapSeconds, chainInRun } from "../../services/raids/frostChain.js";
+import { readFrostChain, setFrostChainForTest } from "../../services/raids/frostChainStore.js";
+import { frostWindowAt } from "../../services/raids/frostRaid.js";
 import { springTrojanHorse } from "../../services/raids/trojanFight.js";
 import { devPlaceTrojanHorse } from "../../services/raids/trojanHorse.js";
 import type { KoaController } from "../../utils/KoaController.js";
@@ -41,6 +44,12 @@ import { devCheckEnabled } from "../maproom/botCheck.js";
  *   `forget: true` makes it a mystery again.
  * - `dev/trojan` (local server only): a Trojan Horse now, score and the
  *   once-per-account flag both ignored (`docs/design/trojan-horse.md` §7).
+ * - `dev/frostchain { step?, hoursAgo?, forget? }` (local server only):
+ *   Frostmaw's Christmas chain fast-forwarded in the run on now. Sets the
+ *   last step done to `step` (default: as it is) and its time `hoursAgo`
+ *   back (default: the run's gap, so the next step plays on the next yard
+ *   load); `forget: true` also closes the rift and forgets the prize. Refused
+ *   (`noRaid`) while no Frostmaw run is on. Answers `{ step, lastAt, gapHours }`.
  */
 
 const raidIdOf = (body: unknown): unknown => (body as { id?: unknown } | undefined)?.id;
@@ -128,4 +137,21 @@ export const raidDevTrojan: KoaController = async (ctx) => {
   const user: User = ctx.authUser;
   ctx.status = Status.OK;
   ctx.body = { error: 0, ...(await devPlaceTrojanHorse(postgres.em, user, getCurrentDateTime())) };
+};
+
+/** DEV only: `app.routes.ts` mounts it on a local server alone, and it refuses anywhere else as well. */
+export const raidDevFrostChain: KoaController = async (ctx) => {
+  if (!devCheckEnabled()) throw raidRefusedErr("badRequest");
+  const user: User = ctx.authUser;
+  const now = getCurrentDateTime();
+  const window = frostWindowAt(now);
+  if (!window) throw raidRefusedErr("noRaid");
+  const body = (ctx.request.body ?? {}) as { step?: unknown; hoursAgo?: unknown; forget?: unknown };
+  const chain = chainInRun(await readFrostChain(postgres.em, user.userid), window);
+  const step = body.step === undefined ? chain.step : Math.max(0, Math.min(5, Math.floor(Number(body.step) || 0)));
+  const back = body.hoursAgo === undefined ? chainGapSeconds(window) : Math.max(0, Number(body.hoursAgo) || 0) * 3600;
+  const lastAt = step === 0 ? null : Math.floor(now - back);
+  await setFrostChainForTest(postgres.em, user.userid, window.startsAt, step, lastAt, body.forget === true);
+  ctx.status = Status.OK;
+  ctx.body = { error: 0, step, lastAt, gapHours: chainGapSeconds(window) / 3600 };
 };

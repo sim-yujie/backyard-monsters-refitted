@@ -2,7 +2,7 @@ import { BRUKWAR_WAVE_GLIMMERS, WAVE_GLIMMERS } from "../../services/events/wave
 import { BIG_EVENT_COINS } from "./eventRewards.js";
 import { KRALLEN_HUNT_CLAIM_DAYS, KRALLEN_HUNT_GOALS, THANKSGIVING_2026_COINS } from "./events.js";
 import { MONSTER_MADNESS_CLAIM_DAYS, MONSTER_MADNESS_DAYS, MONSTER_MADNESS_GOAL } from "./monsterMadness.js";
-import { FROST_CHAMPION_LEVEL, FROST_RAID_LEVEL_ABOVE, FROST_RAID_PERCENT } from "./frostRaids.js";
+import { FROST_AFTER_CHAIN_PERCENT, FROST_CHAIN_GAP_HOURS, FROST_CHAMPION_LEVEL } from "./frostRaids.js";
 import { WEEKEND_CHECKIN_COINS } from "./weekendEvents.js";
 import { BRUKWAR_GLIMMERS, CARNAGE_GLIMMERS, YARD_EVENTS } from "./yardEvents.js";
 
@@ -302,19 +302,26 @@ export const EVENT_CATALOGUE: readonly CatalogueEntry[] = [
   },
   {
     event: "frostmaw",
-    name: "Frostmaw frost raids",
+    name: "Frostmaw (Christmas)",
     kind: "frost",
-    kindLabel: "Frost raids",
-    blurb: "Some wild raids on big yards are Frostmaw's frost raids, led by Krampus.",
+    kindLabel: "Frost chain",
+    blurb:
+      "Every player gets 5 steps, one a day: a snowstorm, a watcher in the snow, then 3 frost raids. The last is led by Krampus and reveals Frostmaw. After that, some wild raids are Frostmaw's.",
     usualHours: 14 * DAY_HOURS,
-    minHours: DAY_HOURS,
+    minHours: 5 * DAY_HOURS,
     maxHours: 60 * DAY_HOURS,
     defaultRepeat: "yearly",
-    numbers: [{ key: "chance", label: "Chance a wild raid is a frost raid", unit: "%", scale: 1, min: 0, max: 100 }],
-    defaults: { chance: FROST_RAID_PERCENT },
+    numbers: [
+      { key: "gapHours", label: "Hours between one step and the next", unit: "hours", scale: 1, min: 1, max: 168 },
+      { key: "chance", label: "After all 5 steps: chance a wild raid is Frostmaw's", unit: "%", scale: 1, min: 0, max: 100 },
+    ],
+    defaults: { gapHours: FROST_CHAIN_GAP_HOURS, chance: FROST_AFTER_CHAIN_PERCENT },
     facts: [
-      { label: "Who", text: `Only yards above level ${FROST_RAID_LEVEL_ABOVE}` },
-      { label: "Leader", text: `Krampus at level ${FROST_CHAMPION_LEVEL}` },
+      { label: "Who", text: "Every player past the guided start" },
+      { label: "Steps", text: "1 snowstorm, 2 a watcher, 3-5 frost raids (the 5th with Krampus)" },
+      { label: "Leader", text: `Krampus at level ${FROST_CHAMPION_LEVEL}, from step 5 on` },
+      { label: "Prize", text: "Usual raid Shiny; beating step 5 also gives a winter decoration" },
+      { label: "Ends", text: "No step comes after the end date; normal raids come back" },
     ],
   },
 ];

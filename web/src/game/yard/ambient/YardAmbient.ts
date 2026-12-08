@@ -335,6 +335,8 @@ export class YardAmbient {
   private yard: Yard | null = null;
   private season: Season = "normal";
   private frost = false;
+  /** Frostmaw's storm: a Snowstorm whatever the pick (`YardRenderer.setFrostStorm`). */
+  private frostStorm = false;
   private detail: AmbientDetail = "full";
   /** What the yard is laid out for: the yard, the detail and the screen. */
   private laidFor = "";
@@ -517,6 +519,14 @@ export class YardAmbient {
     this.sinceWeather = WEATHER_CHECK;
   }
 
+  /** Frostmaw's storm on or off: the weather turns to a Snowstorm at once, whatever the pick. */
+  setStorm(on: boolean): void {
+    if (on === this.frostStorm) return;
+    this.frostStorm = on;
+    this.laidFor = "";
+    this.sinceWeather = WEATHER_CHECK;
+  }
+
   /** The yard on show changed (shown again after a build, a move): the tufts, puddles and lights are laid again. */
   setYard(yard: Yard | null): void {
     this.yard = yard;
@@ -623,6 +633,7 @@ export class YardAmbient {
         now: new Date(now),
         christmas: this.season === "christmas",
         frost: this.frost,
+        storm: this.frostStorm,
       });
     }
     const target = WEATHER_MIX[this.weather];

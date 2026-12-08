@@ -21,6 +21,7 @@ import {
   FROSTMAW_LORE,
   FROST_TRIBE,
   FROST_GOOD_DEFENCE,
+  FROST_PRIZE_LINE,
   FROST_THREAT_HINT,
   MYSTERY,
   MYSTERY_LEAD,
@@ -597,6 +598,8 @@ export const raidResultPopup = (result: RaidResult, repair: RaidRepairOffer | nu
     reward.append("Reward: ", resourceAmount("shiny", result.shiny, { change: "gain" }));
     parts.push(reward);
   }
+  // Beating the Christmas chain's step 5: the winter decoration, once ever (owner, 8 Dec 2026).
+  if (result.decoration !== undefined) parts.push(element("p", "raid-result__reward raid-result__prize", FROST_PRIZE_LINE));
   if (anyStolen(result)) {
     const stolen = element("div", "raid-result__stolen");
     const list = element("span", "res-list");

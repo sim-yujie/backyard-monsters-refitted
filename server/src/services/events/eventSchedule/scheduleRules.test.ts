@@ -271,12 +271,12 @@ describe("fallback: the dashboard saves nothing while the schedule is unreadable
 describe("events built in code later reach the stored schedule", () => {
   test("a missing catalogue event is added with its code dates; known ones and the owner's changes are left alone", () => {
     const stored = ok(apply({ action: "cancel", ref: "halloween.1", scope: "later" })).doc;
-    // As if the schedule had been stored before the frost raids were built.
-    const older: ScheduleDoc = { ...stored, series: stored.series.filter((one) => one.event !== "frostmaw"), known: EVENT_KEYS.filter((key) => key !== "frostmaw") };
+    // As if the schedule had been stored before Christmas was built.
+    const older: ScheduleDoc = { ...stored, series: stored.series.filter((one) => one.event !== "christmas"), known: EVENT_KEYS.filter((key) => key !== "christmas") };
     const { doc, added } = addMissingEvents(older, NOW);
-    expect(added).toEqual(["frostmaw"]);
+    expect(added).toEqual(["christmas"]);
     expect(doc.series.slice(0, older.series.length)).toEqual([...older.series]);
-    expect(doc.series.at(-1)).toMatchObject({ event: "frostmaw", repeat: "yearly" });
+    expect(doc.series.at(-1)).toMatchObject({ event: "christmas", repeat: "yearly" });
     expect(addMissingEvents(doc, NOW).doc).toBe(doc);
     // Halloween cut by the owner stays cut: it is known.
     expect(runsBetween(doc, NOW, NOW + 400 * DAY).some((one) => one.event === "halloween")).toBe(false);

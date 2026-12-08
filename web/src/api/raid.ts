@@ -97,6 +97,10 @@ export interface RaidResult {
   readonly nextThreat?: number;
   /** The player's first frost raid (beta 10): Frostmaw is revealed before the result. */
   readonly reveal?: true;
+  /** The Christmas chain's step this raid played, 3-5. */
+  readonly chainStep?: number;
+  /** Beating the chain's step 5 (90%+) paid this winter decoration, its building type (once ever). */
+  readonly decoration?: number;
   /** Moloch's raid on the Inferno yard (beta 11): its losses are Bone, Coal, Sulfur and Magma. */
   readonly inferno?: true;
 }

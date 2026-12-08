@@ -15,6 +15,8 @@ import { devWeather } from "./devOverrides";
  * - Christmas: on Auto it snows. A player who picked another weather keeps
  *   it, falling over the snowy ground.
  * - A frost raid's yard always snows.
+ * - Frostmaw's storm (the Christmas chain's steps 1 and 2, owner 8 Dec 2026)
+ *   is a Snowstorm whatever the pick.
  */
 
 export type Weather = "clear" | "sunny" | "cloudy" | "windy" | "drizzle" | "rain" | "snow" | "snowstorm";
@@ -135,10 +137,13 @@ export interface WeatherSituation {
   readonly christmas: boolean;
   /** A frost raid's snowfield is down (`YardRenderer.setFrostSnow`). */
   readonly frost: boolean;
+  /** Frostmaw's storm blows (`YardRenderer.setFrostStorm`): a Snowstorm over every pick. */
+  readonly storm?: boolean;
 }
 
 /** The weather to show. */
-export const weatherFor = ({ choice, now, christmas, frost }: WeatherSituation): Weather => {
+export const weatherFor = ({ choice, now, christmas, frost, storm }: WeatherSituation): Weather => {
+  if (storm) return "snowstorm";
   if (frost) return "snow";
   if (choice === "auto") return christmas ? "snow" : autoWeather(now);
   return choice;
