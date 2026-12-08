@@ -896,7 +896,7 @@ Events page.
   only the eight frost monsters; no champion at 3 and 4, Krampus L6 (all three abilities) at 5.
   Step 5 ends with the reveal; win or lose the rift opens (`rift_open_at`, for the Frozen Rift).
 - Stakes and prize as a wild raid (10 Shiny at 90%+); the threat never moves. Beating step 5 at
-  90%+ also pays a winter trophy, once ever (`FROST_PRIZE_DECORATION`: Krampus Horns, 240, until the owner picks one of 237-240).
+  90%+ also pays a winter trophy, once ever: the Krampus Skull Shrine (`FROST_PRIZE_DECORATION`, decoration 237, never sold).
 - A raid step counts when its raid lands; one called off comes back on the next load, and the next
   step's gap counts from the landing. It waits (never skipped) for a yard with nothing damaged or
   repairing and for bought protection to end.
@@ -916,9 +916,8 @@ Events page.
 | After-chain roll, window, chance | `frostRaid.ts`, `raidFlow.ts` `raidOnPing` |
 | Dashboard row and numbers | `game-data/events/eventCatalogue.ts`, `frostRaids.ts` |
 | Storm, watcher, footprints | `web/src/game/raid/frostChain.ts`, `FrostWatcher.ts`, `game/yard/plugins/frostChain.ts`, `YardRenderer.setFrostStorm` |
-| Art (frost-chain-art): watcher strips, footprint trails, step-5 trophies (decorations 237-240, prizes only) | `server/public/assets/frostmaw/`, `buildings/decorations/winter/frostmaw-*`, `revampDecorations.ts` |
-| Pickers until the owner picks (dev builds): `?frostwatch=A..D`, `?frostprints=a..d`, `?frosttrophy=horns\|bell\|shrine\|chain` (the step-5 trophy for that player, local server only) | `frostChain.ts`, `frostChainStore.ts` `frostPrizeFor` |
-| Test hooks: `raid/dev/frostchain { step?, hoursAgo?, forget?, trophy?, trophies? }` (local only); `?frostwatchin=<s>` (dev builds) | `controllers/raid/raid.ts`, `frostChain.ts` |
+| Art (frost-chain-art, owner's picks 8 Dec: watcher A, footprints B, Krampus Skull Shrine) | `server/public/assets/frostmaw/`, `buildings/decorations/winter/frostmaw-skull-shrine*`, `revampDecorations.ts` |
+| Test hooks: `raid/dev/frostchain { step?, hoursAgo?, forget? }` (local only); `?frostwatchin=<s>`, `__frostPrize()` (dev builds) | `controllers/raid/raid.ts`, `frostChain.ts` |
 
 ### 12.3 On the page (neon's direction A, three critique rounds, 29 Nov)
 

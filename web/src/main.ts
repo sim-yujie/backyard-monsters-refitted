@@ -148,7 +148,7 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
   // The wild monster alert at its busiest (beta 10): Threat 14, 4 sides, a champion.
   // Frostmaw's frost raid (beta 10): `__raidAlert(0, 0, "mystery" | "open")` and `__frostReveal()`;
   // Moloch's raid on the Inferno yard (beta 11): `__raidAlert(0, 0, "inferno")`.
-  // Frostmaw's step-5 result with its trophy banner (the Christmas chain): `__frostPrize(237..240)`.
+  // Frostmaw's step-5 result with its trophy banner (the Christmas chain): `__frostPrize()`.
   void import("@/ui/raid/raidAlertPreview").then(({ previewFrostPrize, previewFrostReveal, previewRaidAlert }) => {
     (globalThis as Record<string, unknown>)["__frostPrize"] = (type?: number) => {
       const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");

@@ -73,12 +73,9 @@ export const REVAMP_DECORATIONS: readonly RevampDecoration[] = [
   { type: 234, name: "Present Pile", size: 30, price: 50 },
   { type: 235, name: "Lamp Post with Lights", size: 30, price: 60 },
   { type: 236, name: "Christmas Tree", size: 40, price: 75 },
-  // Frostmaw's step-5 trophy candidates (owner, 8 Dec 2026; desk card frost-trophy): won only by beating
-  // the Christmas chain's step 5 (`FROST_PRIZE_DECORATION`), never sold. The owner picks one; the others go.
-  { type: 237, name: "Krampus's Broken Chain", size: 40, price: 100 },
-  { type: 238, name: "Frozen Bell", size: 40, price: 100 },
-  { type: 239, name: "Ice Shrine", size: 40, price: 100 },
-  { type: 240, name: "Krampus Horns", size: 40, price: 100 },
+  // Frostmaw's trophy (owner's pick, 8 Dec 2026, desk card frost-trophy): won only by beating the Christmas
+  // chain's step 5 (`FROST_PRIZE_DECORATION`), never sold; the price only satisfies the shape.
+  { type: 237, name: "Krampus Skull Shrine", size: 40, price: 100 },
 ];
 
 const BY_TYPE: ReadonlyMap<number, RevampDecoration> = new Map(REVAMP_DECORATIONS.map((one) => [one.type, one]));

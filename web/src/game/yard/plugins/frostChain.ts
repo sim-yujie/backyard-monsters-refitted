@@ -4,12 +4,9 @@ import {
   footprintsShown,
   frostChainOf,
   playedKey,
-  printLook,
-  trophyPick,
   watcherDelayMs,
   watcherDelayOverride,
   watcherDue,
-  watcherLook,
   watcherPhase,
   watcherSpot,
   watcherWalked,
@@ -56,9 +53,9 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
   let watcher: FrostWatcher | null = null;
   let prints: FrostFootprints | null = null;
   // Fetched as the yard opens, so the watcher is ready when it comes.
-  const watcherArt = watching ? loadWatcherArt(watcherLook(), classic) : null;
+  const watcherArt = watching ? loadWatcherArt(classic) : null;
   const printArt: Promise<PrintArt | null> | null =
-    watching || footprintsShown(state) ? loadPrintArt(printLook(), classic) : null;
+    watching || footprintsShown(state) ? loadPrintArt(classic) : null;
 
   const spot = () => {
     const shown = renderer.shown?.bounds;
@@ -132,10 +129,6 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
     renderer.setFrostStorm(true, "sweep");
     if (watching) timer = setTimeout(() => void appear(), watcherDelayOverride() ?? watcherDelayMs());
   }
-  // The dev trophy picker: the step-5 trophy this player gets is the one asked for.
-  const trophy = trophyPick();
-  if (trophy) void devFrostChain({ trophy }).catch(() => undefined);
-
   if (import.meta.env.DEV) {
     // For the checks and clips: the watcher now, the camera on its spot, the storm by hand.
     (globalThis as Record<string, unknown>)["__frostChain"] = {

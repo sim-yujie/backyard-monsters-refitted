@@ -1,4 +1,3 @@
-import { LockMode } from "@mikro-orm/core";
 import type { User } from "../../database/models/user.model.js";
 import { Status } from "../../enums/StatusCodes.js";
 import { raidRefusedErr } from "../../errors/errors.js";
@@ -15,10 +14,7 @@ import {
 } from "../../services/raids/raidFlow.js";
 import { parseRaidPreference } from "../../services/raids/raidSchedule.js";
 import { chainGapSeconds, chainInRun } from "../../services/raids/frostChain.js";
-import { frostTrophyPickKey, readFrostChain, setFrostChainForTest } from "../../services/raids/frostChainStore.js";
-import { FROST_TROPHIES } from "../../game-data/events/frostRaids.js";
-import { Save } from "../../database/models/save.model.js";
-import { redis } from "../../server.js";
+import { readFrostChain, setFrostChainForTest } from "../../services/raids/frostChainStore.js";
 import { frostWindowAt } from "../../services/raids/frostRaid.js";
 import { springTrojanHorse } from "../../services/raids/trojanFight.js";
 import { devPlaceTrojanHorse } from "../../services/raids/trojanHorse.js";
@@ -154,30 +150,7 @@ export const raidDevFrostChain: KoaController = async (ctx) => {
     step?: unknown;
     hoursAgo?: unknown;
     forget?: unknown;
-    trophy?: unknown;
-    trophies?: unknown;
   };
-  // The owner's trophy picker (`?frosttrophy=`): the trophy step 5 pays this player, here only.
-  if (typeof body.trophy === "string" && body.trophy in FROST_TROPHIES) {
-    const type = FROST_TROPHIES[body.trophy as keyof typeof FROST_TROPHIES];
-    await redis.set(frostTrophyPickKey(user.userid), String(type), "EX", String(7 * 86_400));
-    ctx.status = Status.OK;
-    ctx.body = { error: 0, trophy: type };
-    return;
-  }
-  // One of each trophy candidate into the decorations drawer, to place and compare.
-  if (body.trophies === true) {
-    await postgres.em.transactional(async (tx) => {
-      const main = await tx.findOneOrFail(Save, { basesaveid: user.save!.basesaveid }, { lockMode: LockMode.PESSIMISTIC_WRITE });
-      const research = { ...((main.researchdata ?? {}) as Record<string, unknown>) };
-      for (const type of Object.values(FROST_TROPHIES)) research[`b${type}`] = (Number(research[`b${type}`]) || 0) + 1;
-      main.researchdata = research as Save["researchdata"];
-      await tx.flush();
-    });
-    ctx.status = Status.OK;
-    ctx.body = { error: 0, trophies: Object.values(FROST_TROPHIES) };
-    return;
-  }
   const chain = chainInRun(await readFrostChain(postgres.em, user.userid), window);
   const step = body.step === undefined ? chain.step : Math.max(0, Math.min(5, Math.floor(Number(body.step) || 0)));
   const back = body.hoursAgo === undefined ? chainGapSeconds(window) : Math.max(0, Number(body.hoursAgo) || 0) * 3600;

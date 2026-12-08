@@ -7,9 +7,7 @@ import {
   watcherAlpha,
   watcherFiles,
   watcherFrame,
-  type PrintLook,
   type TrailArt,
-  type WatcherLook,
   type WorldPoint,
   type YardPoint,
 } from "./frostChain";
@@ -17,8 +15,8 @@ import {
 /**
  * The Frostmaw watcher and its footprints, drawn on the main yard (the
  * Christmas chain's step 2, owner 8 Dec 2026, `frostChain.ts`), in helper
- * frost-chain-art's art (`server/public/assets/frostmaw/`, four concepts
- * each behind the dev pickers until the owner picks). Neither is a building
+ * frost-chain-art's art (`server/public/assets/frostmaw/`: the owner's picks,
+ * watcher A and footprints B). Neither is a building
  * of the save: both stand among the buildings as guests
  * (`YardRenderer.standAmongBuildings`). The prints lie under everything, as
  * the ground does; the watcher sorts by where its feet are.
@@ -59,9 +57,9 @@ const strip = (texture: Texture, width: number, height: number, count: number): 
 };
 
 /** Loads a watcher look; null when its art cannot be had (the placeholder is drawn then). */
-export const loadWatcherArt = async (look: WatcherLook, classic: boolean): Promise<WatcherArt | null> => {
+export const loadWatcherArt = async (classic: boolean): Promise<WatcherArt | null> => {
   try {
-    const files = watcherFiles(look, classic);
+    const files = watcherFiles(classic);
     const json = (await (await fetch(artUrl(files.json))).json()) as WatcherJson;
     const [frames, shadows] = await Promise.all([
       Assets.load<Texture>(artUrl(files.strip)),
@@ -76,7 +74,7 @@ export const loadWatcherArt = async (look: WatcherLook, classic: boolean): Promi
       walk: json.walk,
     };
   } catch (error) {
-    console.error("The Frostmaw watcher's art did not load:", look, error);
+    console.error("The Frostmaw watcher's art did not load:", error);
     return null;
   }
 };
@@ -192,9 +190,9 @@ export interface PrintArt {
 }
 
 /** Loads a footprints look; null when its art cannot be had (no prints are drawn then). */
-export const loadPrintArt = async (look: PrintLook, classic: boolean): Promise<PrintArt | null> => {
+export const loadPrintArt = async (classic: boolean): Promise<PrintArt | null> => {
   try {
-    const files = printFiles(look, classic);
+    const files = printFiles(classic);
     const json = (await (await fetch(artUrl(files.json))).json()) as TrailArt;
     const [trail, ...singles] = await Promise.all([
       Assets.load<Texture>(artUrl(files.trail)),
@@ -202,7 +200,7 @@ export const loadPrintArt = async (look: PrintLook, classic: boolean): Promise<P
     ]);
     return { trail: trail!, singles, layout: trailLayout(json) };
   } catch (error) {
-    console.error("The Frostmaw footprints' art did not load:", look, error);
+    console.error("The Frostmaw footprints' art did not load:", error);
     return null;
   }
 };

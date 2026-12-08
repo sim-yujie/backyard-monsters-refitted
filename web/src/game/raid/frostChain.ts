@@ -199,32 +199,34 @@ export const trailLayout = (
   };
 };
 
-/* ── The art pickers (development builds only; owner picks, the rest go) ── */
+/* ── The art (owner's picks, 8 Dec 2026: desk cards frost-watcher, frost-prints) ── */
 
-/** The watcher's art concepts (helper frost-chain-art, desk card frost-watcher); the owner picks one in game. */
-export const WATCHER_LOOKS = ["A", "B", "C", "D"] as const;
-export type WatcherLook = (typeof WATCHER_LOOKS)[number];
-/** The look players see until the owner picks. */
-export const SHIPPED_LOOK: WatcherLook = "A";
-
-/** The footprints' concepts (desk card frost-prints): `?frostprints=a..d`. */
-export const PRINT_LOOKS = ["A", "B", "C", "D"] as const;
-export type PrintLook = (typeof PRINT_LOOKS)[number];
-export const SHIPPED_PRINTS: PrintLook = "A";
+/** The watcher: A, the Shaman Silhouette. */
+export const WATCHER_LOOK = "A";
+/** The footprints: B, claws and staff holes. */
+export const PRINT_LOOK = "B";
 
 /** The art's folder. */
 const ART = "/assets/frostmaw";
 
-/** A watcher look's files: its json, its frame strip and its shadow strip, in the Classic or Modern look. */
-export const watcherFiles = (look: WatcherLook, classic: boolean): { json: string; strip: string; shadowDir: string } => {
-  const name = `watcher-${look}.${classic ? "classic" : "modern"}`;
-  return { json: `${ART}/watcher/${look}/${name}.json`, strip: `${ART}/watcher/${look}/${name}-strip@2x.png`, shadowDir: `${ART}/watcher/${look}/` };
+/** The watcher's files: its json, its frame strip and its shadow strip's folder, in the Classic or Modern look. */
+export const watcherFiles = (classic: boolean): { json: string; strip: string; shadowDir: string } => {
+  const name = `watcher-${WATCHER_LOOK}.${classic ? "classic" : "modern"}`;
+  return {
+    json: `${ART}/watcher/${WATCHER_LOOK}/${name}.json`,
+    strip: `${ART}/watcher/${WATCHER_LOOK}/${name}-strip@2x.png`,
+    shadowDir: `${ART}/watcher/${WATCHER_LOOK}/`,
+  };
 };
 
-/** A footprints look's files: its json, the whole trail, and the folder of its single prints. */
-export const printFiles = (look: PrintLook, classic: boolean): { json: string; trail: string; dir: string } => {
+/** The footprints' files: their json, the whole trail, and the folder of the single prints. */
+export const printFiles = (classic: boolean): { json: string; trail: string; dir: string } => {
   const skin = classic ? "classic" : "modern";
-  return { json: `${ART}/prints/${skin}/prints-${look}.${skin}.json`, trail: `${ART}/prints/${skin}/prints-${look}.${skin}-trail@2x.png`, dir: `${ART}/prints/${skin}/` };
+  return {
+    json: `${ART}/prints/${skin}/prints-${PRINT_LOOK}.${skin}.json`,
+    trail: `${ART}/prints/${skin}/prints-${PRINT_LOOK}.${skin}-trail@2x.png`,
+    dir: `${ART}/prints/${skin}/`,
+  };
 };
 
 const devParam = (name: string, dev: boolean): string | null => {
@@ -234,28 +236,6 @@ const devParam = (name: string, dev: boolean): string | null => {
   } catch {
     return null;
   }
-};
-
-/** The watcher on show: `?frostwatch=A..D` in a development build, else {@link SHIPPED_LOOK}. */
-export const watcherLook = (dev: boolean = import.meta.env.DEV): WatcherLook => {
-  const asked = devParam("frostwatch", dev)?.toUpperCase();
-  return (WATCHER_LOOKS as readonly string[]).includes(asked ?? "") ? (asked as WatcherLook) : SHIPPED_LOOK;
-};
-
-/** The footprints on show: `?frostprints=a..d` in a development build, else {@link SHIPPED_PRINTS}. */
-export const printLook = (dev: boolean = import.meta.env.DEV): PrintLook => {
-  const asked = devParam("frostprints", dev)?.toUpperCase();
-  return (PRINT_LOOKS as readonly string[]).includes(asked ?? "") ? (asked as PrintLook) : SHIPPED_PRINTS;
-};
-
-/** The step-5 trophy candidates (desk card frost-trophy), by `?frosttrophy=` word, with their decoration types. */
-export const TROPHIES = { chain: 237, bell: 238, shrine: 239, horns: 240 } as const;
-export type TrophyPick = keyof typeof TROPHIES;
-
-/** `?frosttrophy=horns|bell|shrine|chain` in a development build: the trophy step 5 pays this player; else null. */
-export const trophyPick = (dev: boolean = import.meta.env.DEV): TrophyPick | null => {
-  const asked = devParam("frosttrophy", dev)?.toLowerCase() ?? "";
-  return asked in TROPHIES ? (asked as TrophyPick) : null;
 };
 
 /** `?frostwatchin=<seconds>` in a development build: the watcher comes that soon, for checks and clips. */

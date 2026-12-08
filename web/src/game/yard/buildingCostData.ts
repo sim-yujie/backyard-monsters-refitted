@@ -981,20 +981,8 @@ export const BUILDING_COST_ROWS: readonly CostRow[] = [
   [236, "bdg_christmastree", "decoration", 4, [
     [0,0,0,0,0,[]],
   ], [0]],
-  // 237 bdg_frostbrokenchain (decoration) — this project's own decoration (gen-building-costs.mjs)
-  [237, "bdg_frostbrokenchain", "decoration", 4, [
-    [0,0,0,0,0,[]],
-  ], [0]],
-  // 238 bdg_frostfrozenbell (decoration) — this project's own decoration (gen-building-costs.mjs)
-  [238, "bdg_frostfrozenbell", "decoration", 4, [
-    [0,0,0,0,0,[]],
-  ], [0]],
-  // 239 bdg_frosticeshrine (decoration) — this project's own decoration (gen-building-costs.mjs)
-  [239, "bdg_frosticeshrine", "decoration", 4, [
-    [0,0,0,0,0,[]],
-  ], [0]],
-  // 240 bdg_frostkrampushorns (decoration) — this project's own decoration (gen-building-costs.mjs)
-  [240, "bdg_frostkrampushorns", "decoration", 4, [
+  // 237 bdg_krampusskullshrine (decoration) — this project's own decoration (gen-building-costs.mjs)
+  [237, "bdg_krampusskullshrine", "decoration", 4, [
     [0,0,0,0,0,[]],
   ], [0]],
 ];

@@ -158,17 +158,12 @@ export const makeRaidDue = (
  * DEV only: a local server fast-forwards Frostmaw's Christmas chain in the run
  * on now: the last step done set to `step`, `hoursAgo` back (default the
  * run's gap, so the next plays on the next yard load); `forget` also closes
- * the rift and forgets the prize; `trophy` picks the step-5 trophy for this
- * player and `trophies` stores one of each candidate.
+ * the rift and forgets the prize.
  */
 export const devFrostChain = (options: {
   readonly step?: number;
   readonly hoursAgo?: number;
   readonly forget?: boolean;
-  /** The step-5 trophy this player gets (the owner's pick in game, `?frosttrophy=`). */
-  readonly trophy?: string;
-  /** One of each trophy candidate into the decorations drawer, to place and compare. */
-  readonly trophies?: boolean;
 } = {}): Promise<ApiEnvelope & { readonly step: number; readonly lastAt: number | null; readonly gapHours: number }> =>
   postJson(`${RAID_PATH}/dev/frostchain`, options);
 

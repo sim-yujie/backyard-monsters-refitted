@@ -36,7 +36,8 @@ import { raidFighting, readFightLock } from "./raidLock.js";
 import { planRaid, type RaidPlan } from "./raidPlan.js";
 import { frostChanceAt, frostRollFor } from "./frostRaid.js";
 import { chainStepThreat, KRAMPUS_STEP } from "./frostChain.js";
-import { frostChainForRaids, frostPrizeFor, markFrostPrize, markFrostStep } from "./frostChainStore.js";
+import { frostChainForRaids, markFrostPrize, markFrostStep } from "./frostChainStore.js";
+import { FROST_PRIZE_DECORATION } from "../../game-data/events/frostRaids.js";
 import { clampThreat } from "./raidThreat.js";
 import {
   RAID_MIN_GAP_SECONDS,
@@ -1066,7 +1067,7 @@ const settleRaid = async (
         const last = plan.chainStep >= KRAMPUS_STEP;
         await markFrostStep(tx, user.userid, plan.chainRun, plan.chainStep, now, last);
         if (last && landed.defended && (await markFrostPrize(tx, user.userid, now))) {
-          const prize = await frostPrizeFor(user.userid);
+          const prize = FROST_PRIZE_DECORATION;
           const research = { ...((locked.researchdata ?? {}) as JsonObject) };
           const key = `b${prize}`;
           research[key] = Math.max(0, Math.floor(Number(research[key]) || 0)) + 1;

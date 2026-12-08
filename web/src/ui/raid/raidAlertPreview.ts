@@ -76,10 +76,10 @@ export const previewFrostReveal = (modal: HTMLElement): (() => void) => {
 
 /**
  * The result after beating Frostmaw's step 5 (the Christmas chain): held at
- * 93%, +10 Shiny, the winter trophy `type` (237-240), something taken. For
+ * 93%, +10 Shiny, the winter trophy `type` (237), something taken. For
  * pictures of the trophy banner without fighting step 5 again.
  */
-export const previewFrostPrize = (modal: HTMLElement, type = 240): (() => void) => {
+export const previewFrostPrize = (modal: HTMLElement, type = 237): (() => void) => {
   const popup = raidResultPopup(
     {
       id: "r_preview",

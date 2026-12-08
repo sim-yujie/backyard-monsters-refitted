@@ -460,12 +460,9 @@ const REVAMP_DECORATIONS = [
   [234, "bdg_presentpile"],
   [235, "bdg_lamppostlights"],
   [236, "bdg_christmastree"],
-  // Frostmaw's step-5 trophy candidates (owner, 8 Dec 2026; desk card frost-trophy): the prize for beating
-  // the Christmas chain's step 5, never sold. The owner picks one; the others go.
-  [237, "bdg_frostbrokenchain"],
-  [238, "bdg_frostfrozenbell"],
-  [239, "bdg_frosticeshrine"],
-  [240, "bdg_frostkrampushorns"],
+  // Frostmaw's trophy (owner's pick, 8 Dec 2026, desk card frost-trophy): the prize for beating the
+  // Christmas chain's step 5, never sold.
+  [237, "bdg_krampusskullshrine"],
 ];
 for (const [id, name] of REVAMP_DECORATIONS) {
   if (entries.some((one) => one.id === id)) throw new Error(`YARD_PROPS.as already has a type ${id}`);

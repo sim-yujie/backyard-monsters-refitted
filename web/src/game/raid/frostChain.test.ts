@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  TROPHIES,
-  printLook,
+  PRINT_LOOK,
+  WATCHER_LOOK,
+  printFiles,
+  watcherFiles,
   trailLayout,
-  trophyPick,
   watcherAlpha,
   watcherFrame,
   watcherWalked,
@@ -17,7 +18,6 @@ import {
   stormDue,
   watcherDelayMs,
   watcherDue,
-  watcherLook,
   watcherPhase,
   watcherSpot,
 } from "./frostChain";
@@ -106,11 +106,11 @@ describe("where it stands and walks", () => {
 });
 
 describe("the dev picker and the storm's weather", () => {
-  it("the looks are the shipped ones outside a development build; no trophy pick there", () => {
-    expect(watcherLook(false)).toBe("A");
-    expect(printLook(false)).toBe("A");
-    expect(trophyPick(false)).toBeNull();
-    expect(Object.values(TROPHIES)).toEqual([237, 238, 239, 240]);
+  it("draws the owner's picks: watcher A, footprints B", () => {
+    expect(WATCHER_LOOK).toBe("A");
+    expect(PRINT_LOOK).toBe("B");
+    expect(watcherFiles(true).strip).toBe("/assets/frostmaw/watcher/A/watcher-A.classic-strip@2x.png");
+    expect(printFiles(false).trail).toBe("/assets/frostmaw/prints/modern/prints-B.modern-trail@2x.png");
   });
 
   it("Frostmaw's storm is a Snowstorm over any pick", () => {

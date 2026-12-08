@@ -31,8 +31,8 @@ describe("DECORATIONS_FOR_SALE", () => {
       [205, 60],
       [206, 75],
     ]);
-    // The Christmas 2026 prizes (233-236, `events.ts` CHRISTMAS_DECOR) and Frostmaw's step-5 trophies (237-240) are won, never sold.
-    const prizes = [233, 234, 235, 236, 237, 238, 239, 240];
+    // The Christmas 2026 prizes (233-236, `events.ts` CHRISTMAS_DECOR) and Frostmaw's trophy (237) are won, never sold.
+    const prizes = [233, 234, 235, 236, 237];
     for (const { type, price } of REVAMP_DECORATIONS) {
       if (prizes.includes(type)) {
         expect(DECORATIONS_FOR_SALE).not.toContain(type);

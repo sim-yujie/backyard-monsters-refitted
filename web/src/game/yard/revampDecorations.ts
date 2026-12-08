@@ -145,19 +145,10 @@ export const REVAMP_DECORATION_ROWS: readonly ArtRow[] = [
   [236, "Christmas Tree", "buildings/decorations/winter/", [
     [1, ["christmas-tree@2x.png", -20, -42], null, null, ["christmas-tree-shadow.jpg", -11, 9], null, null],
   ], [100], 40],
-  // Frostmaw's step-5 trophy candidates (owner, 8 Dec 2026; desk card frost-trophy): won only by beating the
-  // Christmas chain's step 5, never sold. Codex, branch art/frost-chain-art `decor/c9` and `m9`. The owner picks one.
-  [237, "Krampus's Broken Chain", "buildings/decorations/winter/", [
-    [1, ["frostmaw-broken-chain@2x.png", -44, -30], null, null, ["frostmaw-broken-chain-shadow.jpg", -42, 12], null, null],
-  ], [100], 40],
-  [238, "Frozen Bell", "buildings/decorations/winter/", [
-    [1, ["frostmaw-frozen-bell@2x.png", -24, -32], null, null, ["frostmaw-frozen-bell-shadow.jpg", -22, 12], null, null],
-  ], [100], 40],
-  [239, "Ice Shrine", "buildings/decorations/winter/", [
-    [1, ["frostmaw-ice-shrine@2x.png", -24, -32], null, null, ["frostmaw-ice-shrine-shadow.jpg", -22, 12], null, null],
-  ], [100], 40],
-  [240, "Krampus Horns", "buildings/decorations/winter/", [
-    [1, ["frostmaw-krampus-horns@2x.png", -40, -34], null, null, ["frostmaw-krampus-horns-shadow.jpg", -24, 11], null, null],
+  // Frostmaw's trophy (owner's pick, 8 Dec 2026, desk card frost-trophy): won only by beating the Christmas
+  // chain's step 5, never sold. Codex, branch art/frost-chain-art `decor/c9` and `m9` (the ice shrine).
+  [237, "Krampus Skull Shrine", "buildings/decorations/winter/", [
+    [1, ["frostmaw-skull-shrine@2x.png", -24, -32], null, null, ["frostmaw-skull-shrine-shadow.jpg", -22, 12], null, null],
   ], [100], 40],
 ];
 
@@ -231,11 +222,8 @@ export const REVAMP_DECORATION_MODERN_ART: Readonly<Record<number, readonly Tier
   234: modern(["present-pile.modern@2x.webp", -16, -34], ["present-pile.modern-shadow.jpg", -12, 5]),
   235: modern(["lamp-post.modern@2x.webp", -9, -54], ["lamp-post.modern-shadow.jpg", -6, 0]),
   236: modern(["christmas-tree.modern@2x.webp", -21, -42], ["christmas-tree.modern-shadow.jpg", -12, 9]),
-  // Frostmaw's step-5 trophy candidates.
-  237: modern(["frostmaw-broken-chain.modern@2x.webp", -45, -30], ["frostmaw-broken-chain.modern-shadow.jpg", -42, 12]),
-  238: modern(["frostmaw-frozen-bell.modern@2x.webp", -25, -32], ["frostmaw-frozen-bell.modern-shadow.jpg", -22, 12]),
-  239: modern(["frostmaw-ice-shrine.modern@2x.webp", -28, -32], ["frostmaw-ice-shrine.modern-shadow.jpg", -24, 12]),
-  240: modern(["frostmaw-krampus-horns.modern@2x.webp", -43, -34], ["frostmaw-krampus-horns.modern-shadow.jpg", -26, 11]),
+  // Frostmaw's trophy.
+  237: modern(["frostmaw-skull-shrine.modern@2x.webp", -28, -32], ["frostmaw-skull-shrine.modern-shadow.jpg", -24, 12]),
 };
 
 const TYPES: ReadonlySet<number> = new Set(REVAMP_DECORATION_ROWS.map((row) => row[0]));

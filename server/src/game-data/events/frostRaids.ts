@@ -39,16 +39,8 @@ export const FROST_AFTER_CHAIN_PERCENT = 50;
 export const FROST_CHAMPION_LEVEL = 6;
 
 /**
- * The step-5 trophy candidates (helper frost-chain-art, desk card
- * frost-trophy), this project's own decorations 237-240
- * (`revampDecorations.ts`), never sold. The owner picks one in game (a local
- * server's `?frosttrophy=` picker, `raid/dev/frostchain { trophy }`); the
- * others are then taken out.
+ * The winter trophy beating step 5 (90%+) pays, once per player: the
+ * Krampus Skull Shrine (owner's pick, 8 Dec 2026, desk card frost-trophy),
+ * this project's own decoration 237 (`revampDecorations.ts`), never sold.
  */
-export const FROST_TROPHIES = { chain: 237, bell: 238, shrine: 239, horns: 240 } as const;
-
-/**
- * The winter decoration beating step 5 (90%+) pays, once per player: Krampus
- * Horns until the owner picks (set this to the pick's type then).
- */
-export const FROST_PRIZE_DECORATION: number = FROST_TROPHIES.horns;
+export const FROST_PRIZE_DECORATION = 237;
