@@ -1,0 +1,125 @@
+{
+  "spire": {
+    "t1": {
+      "w_2x": 137,
+      "h_2x": 184,
+      "w_1x": 68.5,
+      "h_1x": 92.0,
+      "sat_mean": 40.8,
+      "sat_p90": 71.9,
+      "val_mean": 59.6
+    },
+    "t2": {
+      "w_2x": 137,
+      "h_2x": 217,
+      "w_1x": 68.5,
+      "h_1x": 108.5,
+      "sat_mean": 38.5,
+      "sat_p90": 70.4,
+      "val_mean": 57.0
+    },
+    "t3": {
+      "w_2x": 137,
+      "h_2x": 249,
+      "w_1x": 68.5,
+      "h_1x": 124.5,
+      "sat_mean": 36.8,
+      "sat_p90": 69.1,
+      "val_mean": 56.1
+    },
+    "loop_diff": {
+      "item": "spire",
+      "frames": 24,
+      "tolerance": 4,
+      "changed_pixels": 20628,
+      "changed_bbox": [
+        227,
+        158,
+        357,
+        551
+      ]
+    }
+  },
+  "beacon": {
+    "t1": {
+      "w_2x": 138,
+      "h_2x": 164,
+      "w_1x": 69.0,
+      "h_1x": 82.0,
+      "sat_mean": 41.7,
+      "sat_p90": 63.7,
+      "val_mean": 53.8
+    },
+    "t2": {
+      "w_2x": 138,
+      "h_2x": 175,
+      "w_1x": 69.0,
+      "h_1x": 87.5,
+      "sat_mean": 39.4,
+      "sat_p90": 67.7,
+      "val_mean": 53.6
+    },
+    "t3": {
+      "w_2x": 138,
+      "h_2x": 189,
+      "w_1x": 69.0,
+      "h_1x": 94.5,
+      "sat_mean": 37.8,
+      "sat_p90": 65.9,
+      "val_mean": 52.0
+    },
+    "loop_diff": {
+      "item": "beacon",
+      "frames": 24,
+      "tolerance": 4,
+      "changed_pixels": 16538,
+      "changed_bbox": [
+        214,
+        283,
+        385,
+        462
+      ]
+    }
+  },
+  "hush": {
+    "t1": {
+      "w_2x": 149,
+      "h_2x": 172,
+      "w_1x": 74.5,
+      "h_1x": 86.0,
+      "sat_mean": 35.1,
+      "sat_p90": 50.5,
+      "val_mean": 34.8
+    },
+    "t2": {
+      "w_2x": 149,
+      "h_2x": 172,
+      "w_1x": 74.5,
+      "h_1x": 86.0,
+      "sat_mean": 33.8,
+      "sat_p90": 50.3,
+      "val_mean": 35.3
+    },
+    "t3": {
+      "w_2x": 174,
+      "h_2x": 211,
+      "w_1x": 87.0,
+      "h_1x": 105.5,
+      "sat_mean": 31.8,
+      "sat_p90": 50.0,
+      "val_mean": 38.1
+    },
+    "loop_diff": {
+      "item": "hush",
+      "frames": 24,
+      "tolerance": 4,
+      "changed_pixels": 5530,
+      "changed_bbox": [
+        219,
+        426,
+        380,
+        607
+      ]
+    }
+  }
+}

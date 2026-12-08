@@ -1,0 +1,2 @@
+{"building": "icespiketrap", "type": null, "level": 1, "top": ["top.3d1@2x.webp", -15, 2], "shadow": null, "bytes": 1246}
+{"building": "icespiketrap", "type": null, "level": 1, "state": "destroyed", "top": ["top.3d1.destroyed@2x.webp", -25, -19], "shadow": ["shadow.3d1.destroyed.jpg", -28, -6], "bytes": 5430}

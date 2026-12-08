@@ -1,0 +1,7 @@
+{"building": "aurorabeacon", "type": null, "level": 1, "top": ["top.t1@2x.webp", -34, -29], "shadow": ["shadow.t1.jpg", -27, 9], "body": ["body.t1@2x.webp", -34, -29], "anim": ["anim.t1@2x.webp", -16, -30, 32, 42, 32], "bytes": 64887}
+{"building": "aurorabeacon", "type": null, "level": 2, "top": ["top.t2@2x.webp", -34, -34], "shadow": ["shadow.t2.jpg", -27, 9], "body": ["body.t2@2x.webp", -34, -34], "anim": ["anim.t2@2x.webp", -16, -35, 32, 48, 32], "bytes": 65002}
+{"building": "aurorabeacon", "type": null, "level": 3, "top": ["top.t3@2x.webp", -34, -41], "shadow": ["shadow.t3.jpg", -27, 9], "body": ["body.t3@2x.webp", -34, -41], "anim": ["anim.t3@2x.webp", -23, -42, 46, 48, 32], "bytes": 107797}
+{"building": "aurorabeacon", "type": null, "level": 1, "state": "damaged", "top": ["top.t1.damaged@2x.webp", -34, -23], "shadow": ["shadow.t1.damaged.jpg", -28, 9], "bytes": 12879}
+{"building": "aurorabeacon", "type": null, "level": 2, "state": "damaged", "top": ["top.t2.damaged@2x.webp", -39, -23], "shadow": ["shadow.t2.damaged.jpg", -36, 9], "bytes": 13379}
+{"building": "aurorabeacon", "type": null, "level": 3, "state": "damaged", "top": ["top.t3.damaged@2x.webp", -41, -36], "shadow": ["shadow.t3.damaged.jpg", -39, 9], "bytes": 15380}
+{"building": "aurorabeacon", "type": null, "level": 1, "state": "destroyed", "top": ["top.t1.destroyed@2x.webp", -45, -16], "shadow": ["shadow.t1.destroyed.jpg", -38, 13], "bytes": 11021}
