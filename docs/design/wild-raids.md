@@ -876,39 +876,47 @@ The alert's champion card shows the Champion Cage's picture (painted, or the ori
 Classic look), cropped to the creature (`championCrop`, `web/src/game/portraits.ts`): the whole
 frame left a level-1 Fomor a speck that read as a battle sprite.
 
-## 12. Frostmaw's frost raids (owner, 2026-11-29)
+## 12. Frostmaw's Christmas chain (owner, 2026-12-08; was the frost raids of 2026-11-29)
 
-A secret Christmas raid. For a short window some wild raids are Frostmaw's frost raids: the alert
-comes as a mystery, the yard turns to a snowfield for the fight, and afterwards Frostmaw (the
-Frost Shaman) is revealed with Krampus at level 6.
+A Christmas event in five steps per player. Beta 10's one-off mystery raid (5% of wild raids above
+level 40, revealed once) is replaced by it. Ships hidden in beta 11: the owner schedules it on the
+Events page.
 
-### 12.1 Decisions (owner grilling, 29 Nov)
+### 12.1 Decisions (owner grilling, 8 Dec)
 
-- Awake 19 Dec 2026 00:00 to 2 Jan 2027 00:00 Singapore time (UTC+8), the end excluded; asleep
-  otherwise. Ships in beta 10 (4 Dec) asleep.
-- 5% of wild raids on yards ABOVE level 40 (player level). Level 40 and below never.
-- Krampus leads it at level 6 (in place of the threat's champion). The army is the threat's, as
-  for any wild raid, with every wave frost (`RaidEvent.frost`: the frost monsters' look and their
-  frost abilities, `frost.ts`).
-- Prize as a wild raid (10 Shiny at 90%+), loss as a wild raid, and the threat never moves.
-- "Met Frostmaw" is kept per player on the server (`aiattacks.frostmaw`), so it holds across
-  devices. Until then the alert is a mystery ("???" for the tribe, every name and count; black
-  silhouettes); after it, frost raid alerts name Frostmaw, Krampus and the frost monsters. The
-  yard still turns to snow; the reveal is shown once.
-- After the fight, win or lose: the reveal (once), then the result, then the 3 choices; the yard
-  goes back to normal when the last of them closes.
-- No player-facing text names Frostmaw outside a frost raid.
+- Off until scheduled: the Frostmaw row has no dates in code. On the Events page the owner sets the
+  dates and two numbers: "Hours between one step and the next" (pre-filled 23) and "After all 5
+  steps: chance a wild raid is Frostmaw's" (pre-filled 50%). A running run is locked.
+- Every player past the guided start (no yard-level gate), main yard on Map Room 1 or 2. Each step
+  plays on the main yard's own load (not a map's), like Moloch's emergence: no timers, no polling.
+- Step 1: a heavy snowstorm for this visit, over any weather pick, gone when the player leaves the
+  yard; never again. Step 2: the storm and the watcher at the north corner 1-5 minutes in, ~30 s,
+  then it walks off; missed if the player left first. Its footprints stay until step 3.
+- Steps 3, 4, 5: frost raids ("???", silhouettes) at threat -1 (held at 0), threat, threat +1;
+  only the eight frost monsters; no champion at 3 and 4, Krampus L6 (all three abilities) at 5.
+  Step 5 ends with the reveal; win or lose the rift opens (`rift_open_at`, for the Frozen Rift).
+- Stakes and prize as a wild raid (10 Shiny at 90%+); the threat never moves. Beating step 5 at
+  90%+ also pays a winter decoration, once ever (`FROST_PRIZE_DECORATION`, placeholder 233).
+- A raid step counts when its raid lands; one called off comes back on the next load, and the next
+  step's gap counts from the landing. It waits (never skipped) for a yard with nothing damaged or
+  repairing and for bought protection to end.
+- Wild raids pause while a player's chain runs. After it, the run's chance of their wild raids are
+  Frostmaw's, Krampus L6, shown openly. No step comes after the run's end.
+- Frostmaw goes first: a load that plays a step holds Moloch's emergence to a later load.
 
 ### 12.2 Where it lives
 
 | What | Where |
 |---|---|
-| Window, 5%, level gate, Krampus level, test hook switch | `server/src/services/raids/frostRaid.ts` |
-| The roll (drawn last, and only when it may be one, so other raids keep their seed's draws) | `raidPlan.ts` `planRaid` |
-| Whether a raid may roll, mystery or open, the hook's flag used up | `raidFlow.ts` `raidOnPing` |
-| No threat step (`"Frost"` in `THREAT_FREE_TRIBES`) | `raidThreat.ts`, `raidSchedule.ts` `recordRaidFinished` |
-| The reveal flag, on the result and on a late finish's | `raidLanding.ts` `landRaid`, `landedResult` |
-| Test hook: `POST /api/:v/admin/frost-raid { userid, forget?, due? }` (owner-only; 404 unless local or `FROST_RAID_TEST=1`), and `raid/dev/due { frost: true, forget? }` locally | `controllers/admin/frostRaid.ts`, `controllers/raid/raid.ts` |
+| The rules (gates, order, threats, pause) | `server/src/services/raids/frostChain.ts` |
+| The per-player row `bym.frostmaw_chain` | `frostChainStore.ts`, migration `20261220_CreateFrostmawChain.ts` |
+| The load hook and the load answer's `frostchain` | `frostChainOnLoad.ts`, `controllers/base/load/baseLoad.ts` |
+| A raid step's raid; its landing (step, rift, prize) | `raidFlow.ts` `openFrostChainRaid`, `settleRaid` |
+| Frost army (eight monsters), mystery, Krampus | `raidPlan.ts` `planRaid` (`chainStep`), `frostArmy` |
+| After-chain roll, window, chance | `frostRaid.ts`, `raidFlow.ts` `raidOnPing` |
+| Dashboard row and numbers | `game-data/events/eventCatalogue.ts`, `frostRaids.ts` |
+| Storm, watcher, footprints | `web/src/game/raid/frostChain.ts`, `FrostWatcher.ts`, `game/yard/plugins/frostChain.ts`, `YardRenderer.setFrostStorm` |
+| Test hooks: `raid/dev/frostchain { step?, hoursAgo?, forget? }` (local only); `?frostwatch=A..D`, `?frostwatchin=<s>` (dev builds) | `controllers/raid/raid.ts`, `frostChain.ts` |
 
 ### 12.3 On the page (neon's direction A, three critique rounds, 29 Nov)
 
