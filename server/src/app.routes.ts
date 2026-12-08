@@ -91,6 +91,7 @@ import { infernoMap } from "./controllers/inferno/infernoMap.js";
 import { infernoNeighbours } from "./controllers/inferno/infernoNeighbours.js";
 import { infernoView } from "./controllers/inferno/infernoView.js";
 import { wastelandDevAttack, wastelandHelp, wastelandState } from "./controllers/wasteland/wasteland.js";
+import { wastelandAttackStart } from "./controllers/wasteland/wastelandAttack.js";
 import { yardRoute } from "./controllers/yard/yardRoute.js";
 import { hccPeek } from "./controllers/yard/hccPeek.js";
 import { getNeighbours } from "./controllers/maproom/getNeighbours.js";
@@ -297,6 +298,8 @@ if (devCheckEnabled()) {
 // The Frozen Wasteland (Frostmaw, `services/wasteland/`): the map screen and Call for help.
 router.get("/api/:apiVersion/bm/wasteland/state", apiVersion, verifyUserAuth, verifyAccountStatus, wastelandState);
 router.post("/api/:apiVersion/bm/wasteland/help", apiVersion, verifyUserAuth, verifyAccountStatus, logRequest, wastelandHelp);
+// Its attacks: the start (`controllers/wasteland/wastelandAttack.ts`); `/base/save` lands them (`wastelandLanding.ts`).
+router.post("/api/:apiVersion/bm/wasteland/attack/start", apiVersion, verifyUserAuth, verifyAccountStatus, logRequest, wastelandAttackStart);
 // DEV only, never mounted in production: a stand-in Wasteland attack until the fight's own route exists.
 if (devCheckEnabled()) {
   router.post("/api/:apiVersion/bm/wasteland/dev/attack", apiVersion, verifyUserAuth, logRequest, wastelandDevAttack);

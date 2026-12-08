@@ -1,6 +1,7 @@
 import { frostChainOf } from "@/game/raid/frostChain";
 import { FrozenRift, RIFT_TAP, riftSpot } from "@/game/wasteland/FrozenRift";
 import { openWasteland, openWastelandScreen, wastelandLook } from "@/game/wasteland/wastelandEntry";
+import { takeWastelandReturn, wastelandAttacker, wastelandLandedWords } from "@/game/wasteland/wastelandAttack";
 import { yardToWorld } from "@/game/yard/YardGrid";
 import { YARD_PLUGINS, type YardPlugin } from "../yardPlugins";
 
@@ -34,11 +35,25 @@ export const frozenRiftPlugin: YardPlugin = (mounts) => {
   // First in the overlay, so the HUD and windows stack over it.
   overlay.content.prepend(badge);
 
+  const notice = (message: string): void => notices.show("wasteland", message);
+  // The real attack (wasteland-fights, `game/wasteland/wastelandAttack.ts`).
+  const attack = wastelandAttacker({
+    save: () => store.save,
+    notice,
+    openAttack: (target) => mounts.scene.openAttack(target),
+    closeMap: () => openWastelandScreen()?.close(),
+  });
   const open = (): void => {
     if (openWastelandScreen()) return;
-    openWasteland({ modal: overlay.modal, notice: (message) => notices.show("wasteland", message) }, look);
+    openWasteland({ modal: overlay.modal, notice, attack }, look);
   };
   badge.addEventListener("click", open);
+  // Home from a Wasteland attack: its map again, with the landing's word.
+  const back = takeWastelandReturn();
+  if (back) {
+    open();
+    if (back.landed) notice(wastelandLandedWords(back.landed));
+  }
 
   /** The rift's world point, or null before the yard is drawn. */
   const world = () => {

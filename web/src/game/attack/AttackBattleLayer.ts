@@ -3882,9 +3882,12 @@ export class AttackBattleLayer {
     }
     if (event.kind === "quake") {
       const at = groundWorld(event.ix, event.iy, this.origin);
-      if (this.frostBake && !this.frostBake.failed && this.views.get(event.creepId)?.monsterId === KRAMPUS_ID) {
+      const stomper = this.views.get(event.creepId);
+      if (this.frostBake && !this.frostBake.failed && stomper?.monsterId === KRAMPUS_ID) {
         // Krampus's Blizzard Stomp (neon's) in place of Korath's rings (the rings should its atlas have failed).
-        this.frostBake.slam(event.tick, event.creepId, event.ix, event.iy, event.radius);
+        // A defending Krampus (the Ice Throne's) chills no tower, so none is iced (the engine's `quake`).
+        const towers = stomper.snapshot?.friendly !== true;
+        this.frostBake.slam(event.tick, event.creepId, event.ix, event.iy, event.radius, towers);
         return;
       }
       this.spawnQuake(event.tick, at, event.radius);

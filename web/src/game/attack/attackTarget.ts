@@ -2,6 +2,7 @@ import type { BaseLoadResponse, ChampionSaveEntry, PlayerCell, Resources } from 
 import type { MonsterLevels, MonsterRanks, Roster } from "@/game/combat/rules/types";
 import type { OffsetCell } from "@/game/HexGrid";
 import type { EventYardTarget } from "@/game/eventYards/eventYardAttack";
+import type { WastelandTarget } from "@/game/wasteland/wastelandAttack";
 import { repeatPlanMemory } from "@/game/autoAttack/repeatPlanMemory";
 
 /**
@@ -210,6 +211,12 @@ export interface AttackTarget {
    * attack did for the event (`game/eventYards/eventYardAttack.ts`).
    */
   readonly eventYard?: EventYardTarget;
+  /**
+   * A Frozen Wasteland yard from its map (Frostmaw, `game/wasteland/wastelandAttack.ts`):
+   * fought as a Map Room 1 tribe under the Frostmaw rules ({@link frostmaw}),
+   * its way out leads home, where the map opens again. Absent elsewhere.
+   */
+  readonly wasteland?: WastelandTarget;
 }
 
 /**
