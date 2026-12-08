@@ -1,4 +1,5 @@
 import type { BaseLoadResponse, FrostChainLoadState } from "@/api/types";
+import { artUrl } from "../../artUrl";
 
 /**
  * Frostmaw's Christmas chain on the player's main yard (owner's grilling,
@@ -219,8 +220,8 @@ export const WATCHER_LOOK = "A";
 /** The footprints: B, claws and staff holes. */
 export const PRINT_LOOK = "B";
 
-/** The art's folder. */
-const ART = "/assets/frostmaw";
+/** The art's folder, on the art host (`artUrl`). */
+const ART = artUrl("/assets/frostmaw");
 
 /** The watcher's files: its json, its frame strip and its shadow strip's folder, in the Classic or Modern look. */
 export const watcherFiles = (classic: boolean): { json: string; strip: string; shadowDir: string } => {

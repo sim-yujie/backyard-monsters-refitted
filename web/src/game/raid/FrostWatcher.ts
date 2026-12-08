@@ -1,5 +1,4 @@
 import { Assets, Container, Graphics, Rectangle, Sprite, Texture } from "pixi.js";
-import { artUrl } from "../../artUrl";
 import { depthKey, yardToWorld, type YardBounds } from "@/game/yard/YardGrid";
 import {
   printFiles,
@@ -60,10 +59,10 @@ const strip = (texture: Texture, width: number, height: number, count: number): 
 export const loadWatcherArt = async (classic: boolean): Promise<WatcherArt | null> => {
   try {
     const files = watcherFiles(classic);
-    const json = (await (await fetch(artUrl(files.json))).json()) as WatcherJson;
+    const json = (await (await fetch(files.json)).json()) as WatcherJson;
     const [frames, shadows] = await Promise.all([
-      Assets.load<Texture>(artUrl(files.strip)),
-      Assets.load<Texture>(artUrl(`${files.shadowDir}${json.shadow.file}`)),
+      Assets.load<Texture>(files.strip),
+      Assets.load<Texture>(`${files.shadowDir}${json.shadow.file}`),
     ]);
     return {
       frames: strip(frames, json.frame[0], json.frame[1], json.frames),
@@ -193,10 +192,10 @@ export interface PrintArt {
 export const loadPrintArt = async (classic: boolean): Promise<PrintArt | null> => {
   try {
     const files = printFiles(classic);
-    const json = (await (await fetch(artUrl(files.json))).json()) as TrailArt;
+    const json = (await (await fetch(files.json)).json()) as TrailArt;
     const [trail, ...singles] = await Promise.all([
-      Assets.load<Texture>(artUrl(files.trail)),
-      ...json.prints.map((print) => Assets.load<Texture>(artUrl(`${files.dir}${print.file}`))),
+      Assets.load<Texture>(files.trail),
+      ...json.prints.map((print) => Assets.load<Texture>(`${files.dir}${print.file}`)),
     ]);
     return { trail: trail!, singles, layout: trailLayout(json) };
   } catch (error) {
