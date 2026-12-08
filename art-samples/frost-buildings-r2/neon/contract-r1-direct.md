@@ -35,7 +35,7 @@ your file tools, compare them at full size, and write your answer in the hand-of
 - `refs/modern-damage.png`: real Modern painted Under Hall and 3D Silo, intact/damaged/destroyed.
 - `r1/r1-classic-prompt.txt`: the round-1 Classic prompt that gave the rejected result (Codex got the Modern
   picture as the "same object" reference and mostly copied it).
-- `.claude/skills/game-art/style-classic.md` and `style-modern.md`: the measured style notes.
+- `refs/style-classic.md` and `refs/style-modern.md`: the measured style notes.
 
 ## Hand-off (write it in this shape)
 
