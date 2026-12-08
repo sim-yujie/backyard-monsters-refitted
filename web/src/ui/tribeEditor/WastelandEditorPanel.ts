@@ -75,7 +75,9 @@ export class WastelandEditBar {
     this.message = el("p", "tribe-editor__message");
     this.message.setAttribute("role", "status");
 
-    const hint = el("p", "tribe-editor__note", BUILD_HINT);
+    // Folded, so the bar stays short enough to show the selection and the ways out.
+    const hint = el("details", "tribe-editor__housing");
+    hint.append(el("summary", undefined, "What the build menu makes here"), el("p", "tribe-editor__note", BUILD_HINT));
     this.counts = el("p", "tribe-editor__note");
     this.selection = el("div", "tribe-editor__selection");
 
