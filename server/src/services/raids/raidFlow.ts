@@ -35,6 +35,9 @@ import { landRaid, landedResult, type RaidResult } from "./raidLanding.js";
 import { raidFighting, readFightLock } from "./raidLock.js";
 import { planRaid, type RaidPlan } from "./raidPlan.js";
 import { frostChanceAt, frostRollFor } from "./frostRaid.js";
+import { chainStepThreat, KRAMPUS_STEP } from "./frostChain.js";
+import { frostChainForRaids, markFrostPrize, markFrostStep } from "./frostChainStore.js";
+import { FROST_PRIZE_DECORATION } from "../../game-data/events/frostRaids.js";
 import { clampThreat } from "./raidThreat.js";
 import {
   RAID_MIN_GAP_SECONDS,
@@ -306,6 +309,10 @@ export const raidOnPing = async (
   // Moloch's emergence holds wild raids back until its five raids are done
   // (`docs/design/inferno.md` §2.2, Flash `WMATTACK.as:327`).
   if (await emergenceHoldsRaids(em, user.userid, scheduled)) return undefined;
+  // Frostmaw's Christmas chain holds them back too while it runs; once it is
+  // done, some of them are Frostmaw's (owner, 8 Dec 2026, `frostChain.ts`).
+  const chain = await frostChainForRaids(em, user.userid, scheduled, now);
+  if (chain.holds) return undefined;
 
   const stored = await em.findOne(Save, { basesaveid }, { refresh: true });
   if (!stored) return undefined;
@@ -318,8 +325,8 @@ export const raidOnPing = async (
   const seed = newSeed();
   const schedule = readSchedule(save.aiattacks);
   const level = playerLevelOf(save);
-  // Frostmaw's frost raids (beta 10): in their window, or forced by the test hook.
-  const frost = frostRollFor(level, now, schedule.frostForce === true);
+  // Frostmaw's frost raids: after the player's chain in a run, or forced by the test hook.
+  const frost = frostRollFor(now, schedule.frostForce === true, chain.afterChain);
   const plan = planRaid({
     buildingdata: save.buildingdata ?? {},
     buildinghealthdata: save.buildinghealthdata ?? null,
@@ -371,6 +378,66 @@ export const raidOnPing = async (
     frost: plan.frost ? (plan.mystery ? "mystery" : "open") : undefined,
   });
   return raidView(raid);
+};
+
+/**
+ * Opens the Christmas chain's raid step `step` (3-5, `frostChain.ts`) on the
+ * yard's load that found it due, in its warning as a wild raid's: a frost
+ * raid ("???", silhouettes) at the step's threat (`chainStepThreat`: one
+ * below the player's, theirs, one above), Krampus at level 6 at step 5. The
+ * wild raid's own machinery warns, fights and lands it; its landing counts
+ * the step (`settleRaid`). Not opened when another raid already is, or when
+ * the yard has nothing a raid could head for; the step then waits for a later
+ * load. Leaves the wild raids' schedule alone: they are paused meanwhile.
+ *
+ * @param save - The main yard, caught up by this load.
+ * @param run - The Frostmaw run's start, unix seconds.
+ * @returns The opened raid, or null.
+ */
+export const openFrostChainRaid = async (
+  em: EntityManager,
+  userid: number,
+  save: Save,
+  step: number,
+  run: number,
+  now: number
+): Promise<OpenRaid | null> => {
+  const seed = newSeed();
+  const schedule = readSchedule(save.aiattacks);
+  const planned = planRaid({
+    buildingdata: save.buildingdata ?? {},
+    buildinghealthdata: save.buildinghealthdata ?? null,
+    resources: (save.resources ?? null) as RaidFightInput["resources"],
+    level: playerLevelOf(save),
+    preference: schedule.attackPreference,
+    seed,
+    camps: await raidCampsOf(em, save, now),
+    threat: chainStepThreat(step, schedule.threat),
+    chainStep: step,
+  });
+  if (!planned) return null;
+  const plan: RaidPlan = { ...planned, chainRun: run };
+  const raid: OpenRaid = {
+    id: newRaidId(),
+    phase: "warning",
+    tribe: plan.tribe,
+    plan,
+    seed,
+    attackAt: now + WARNING_SECONDS,
+    warned: 0,
+  };
+  if (!(await openRaid(userid, raid, now))) return null;
+  logger.info("Frostmaw chain step {step} raid {id} warned for userid {userid}", {
+    event: "frost-chain-raid",
+    userid,
+    id: raid.id,
+    step,
+    seed,
+    army: JSON.stringify(plan.army),
+    threat: plan.threat,
+    champion: plan.champion ? JSON.stringify(plan.champion) : undefined,
+  });
+  return raid;
 };
 
 /** The Inferno row's columns its due rule's early gates read. */
@@ -980,6 +1047,7 @@ const settleRaid = async (
           startedAt: raid.startedAt ?? now,
           outcome,
           ...(typeof (planOf(raid) as Partial<RaidPlan>).threat === "number" ? { threat: planOf(raid).threat } : {}),
+          ...(typeof (planOf(raid) as Partial<RaidPlan>).chainStep === "number" ? { chainStep: planOf(raid).chainStep } : {}),
         },
         now
       );
@@ -990,6 +1058,22 @@ const settleRaid = async (
       // for the weekly Fighting quest, on the locked main row.
       if (landed.defended && raid.tribe !== TROJAN_TRIBE && raid.tribe !== MOLOCH_TRIBE && !isWaveTribe(raid.tribe)) {
         recordQuests(locked, now, { defenceWin: 1 });
+      }
+      // Frostmaw's chain: its raid step counts once its raid lands, win or
+      // lose, and the next step's gap counts from now; step 5 opens the rift,
+      // and beating it (90%+) pays the winter decoration once (owner, 8 Dec 2026).
+      const plan = planOf(raid) as Partial<RaidPlan>;
+      if (typeof plan.chainStep === "number" && typeof plan.chainRun === "number") {
+        const last = plan.chainStep >= KRAMPUS_STEP;
+        await markFrostStep(tx, user.userid, plan.chainRun, plan.chainStep, now, last);
+        if (last && landed.defended && (await markFrostPrize(tx, user.userid, now))) {
+          const prize = FROST_PRIZE_DECORATION;
+          const research = { ...((locked.researchdata ?? {}) as JsonObject) };
+          const key = `b${prize}`;
+          research[key] = Math.max(0, Math.floor(Number(research[key]) || 0)) + 1;
+          locked.researchdata = research;
+          landed = { ...landed, decoration: prize };
+        }
       }
       // Moloch's stage is played once its raid lands: the next load stops
       // playing it again, and the next rise's 23 hours count from now

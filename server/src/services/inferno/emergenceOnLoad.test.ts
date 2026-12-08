@@ -97,6 +97,18 @@ describe("the emergence on a main-yard load", () => {
     expect(db.raises).toHaveLength(1);
   });
 
+  test("Frostmaw first: a load whose Frostmaw step played raises nothing and opens no raid; the next load does", async () => {
+    db.raiseAnswer = 1;
+    const held = (await emergenceOnLoad(em, USER, save(), NOW, true, false, "yard", true))!;
+    expect(held.raised).toBeNull();
+    expect(held.raid).toBeNull();
+    expect(held.notDue).toBe("frostmaw");
+    expect(db.raises).toEqual([]);
+    expect(await readOpenRaid(USER)).toBeNull();
+    const next = (await emergenceOnLoad(em, USER, save(), NOW + 60, true, false, "yard", false))!;
+    expect(next.raised).toBe(1);
+  });
+
   test("23 hours after the last, the next level", async () => {
     db.row = { userid: USER, emergence_level: 2, emergence_last_at: new Date((NOW - 82_800) * 1000) };
     db.raiseAnswer = 3;

@@ -428,7 +428,7 @@ describe("the warning", () => {
     expect((await raidOnPing(em, user, null, NOW + 30))!.id).toBe(view.id);
   });
 
-  test("a forced frost raid (the test hook) on a yard above level 40 warns as a mystery led by Krampus, and uses the flag up", async () => {
+  test("a forced frost raid (the test hook) warns as a mystery led by Krampus, and uses the flag up", async () => {
     const aiattacks = { ...(rowOf().aiattacks as object), frostForce: true };
     db.row = rowOf({ points: String(experiencePoints[44]), aiattacks });
     await present(NOW);
@@ -447,15 +447,14 @@ describe("the warning", () => {
     expect(readSchedule(db.row!.aiattacks).frostmaw).toEqual({ at: 1, raidId: "r_first" });
   });
 
-  test("outside the window, or at level 40 or below even forced, a raid is no frost raid", async () => {
+  test("with no Frostmaw run on a raid is no frost raid; the test flag forces one at any level", async () => {
     db.row = rowOf({ points: String(experiencePoints[44]) });
     await present(NOW);
     expect((await raidOnPing(em, user, YARD, NOW))!.frost).toBeUndefined();
     await dropOpenRaid(USER, (await readOpenRaid(USER))!.id);
     db.row = rowOf({ aiattacks: { ...(rowOf().aiattacks as object), frostForce: true } });
-    expect((await raidOnPing(em, user, YARD, NOW))!.frost).toBeUndefined();
-    // The flag waits for a yard that may have one.
-    expect(readSchedule(db.row!.aiattacks).frostForce).toBe(true);
+    expect((await raidOnPing(em, user, YARD, NOW))!.frost).toBe(true);
+    expect(readSchedule(db.row!.aiattacks).frostForce).toBeUndefined();
   });
 
   test("'Prepare defences' starts the countdown; the fight is refused until it runs out", async () => {

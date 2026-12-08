@@ -167,19 +167,29 @@ export const CATALOGUE: CatalogueEvent[] = [
   holiday("christmas", "Christmas", [20, 135, 55, 80]),
   {
     event: "frostmaw",
-    name: "Frostmaw frost raids",
+    name: "Frostmaw (Christmas)",
     kind: "frost",
-    kindLabel: "Frost raids",
-    blurb: "Some wild raids on high yards come as frost raids.",
+    kindLabel: "5-day story event",
+    blurb:
+      "Every player gets 5 steps, one a day: a snowstorm, a watcher in the snow, then 3 frost raids, the last led by Krampus. After that, some wild raids are Frostmaw's. Can run alongside the Christmas calendar.",
     usualHours: 336,
-    minHours: 24,
+    minHours: 120,
     maxHours: 1440,
     defaultRepeat: "yearly",
     allowedRepeats: ["once", "yearly"],
     onlyOneAtATime: false,
-    numbers: [{ key: "chance", label: "Chance a wild raid is a frost raid", unit: "%", scale: 1, min: 0, max: 100 }],
-    defaults: { chance: 5 },
-    facts: [{ label: "Who gets them", text: "Only yards above level 40; Krampus leads at level 6" }],
+    numbers: [
+      { key: "gapHours", label: "Time between steps", unit: "hours", scale: 1, min: 1, max: 168, hint: "23 hours, not 24, so a player who comes back at the same time each day gets the next step." },
+      { key: "chance", label: "Frostmaw raid chance after step 5", unit: "%", scale: 1, min: 0, max: 100, hint: "Once a player has done all 5 steps, this share of their wild raids are Frostmaw's until the event ends." },
+    ],
+    defaults: { gapHours: 23, chance: 50 },
+    facts: [
+      { label: "Who", text: "Every player who has finished the tutorial" },
+      { label: "Steps", text: "Step 1: snowstorm · Step 2: watcher · Steps 3-5: frost raids" },
+      { label: "Boss", text: "Krampus at level 6: leads step 5 and every later Frostmaw raid" },
+      { label: "Rewards", text: "The usual 10 Shiny for a 90% defence, and a one-time winter trophy for beating step 5" },
+      { label: "When it ends", text: "No more steps, and wild raids go back to normal" },
+    ],
   },
 ];
 

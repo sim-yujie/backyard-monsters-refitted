@@ -970,6 +970,13 @@ export interface BaseLoadResponse extends ApiEnvelope {
    */
   infernostate?: InfernoLoadState;
   /**
+   * Only on the owner's build-mode load of their own main yard, and only while
+   * a Frostmaw run is on (owner, 8 Dec 2026): the Christmas chain's step, the
+   * storm (and watcher) this load played, and the watcher's footprints
+   * (`game/raid/frostChain.ts`).
+   */
+  frostchain?: FrostChainLoadState;
+  /**
    * Only on the owner's build-mode load of their own main yard, when this
    * load landed a wild monster raid whose finish was still on its way (patch
    * 7.5, `settleRaidOnYardLoad`): what it landed, for the yard's result popup.
@@ -1763,4 +1770,16 @@ export interface ShopBuyReport {
   resource?: "r1" | "r2" | "r3" | "r4";
   amount?: number;
   inferno?: boolean;
+}
+
+/** The load answer's `frostchain` (server `frostChainOnLoad.ts` `frostChainLoadState`). */
+export interface FrostChainLoadState {
+  /** The last step done in the run on now, 0-5. */
+  readonly step: number;
+  /** Step 1 or 2 played on this load: the storm for this visit (and at 2 the watcher). */
+  readonly played: number | null;
+  /** The watcher's footprints lie at the yard's north edge (step 2 done, step 3 not yet). */
+  readonly footprints: boolean;
+  /** Unix seconds the next step may come; null once all five are done. */
+  readonly nextAt: number | null;
 }

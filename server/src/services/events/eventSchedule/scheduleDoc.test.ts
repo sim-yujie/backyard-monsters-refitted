@@ -92,14 +92,12 @@ describe("the first stored schedule (seeded from the code and live's rows, 30 No
     expect(next.calendar).toEqual(defs.get("christmas-2026")!.calendar);
   });
 
-  test("frost raids: the code's window and 5%, every year", () => {
+  test("Frostmaw: no run in code, so off until the owner schedules one (owner, 8 Dec 2026)", () => {
     holdSchedule(doc, { now: NOW });
-    expect(frostRaidsAwake(FROST_RAIDS_START - 1)).toBe(false);
-    expect(frostRaidsAwake(FROST_RAIDS_START)).toBe(true);
-    expect(frostRaidsAwake(FROST_RAIDS_END - 1)).toBe(true);
-    expect(frostRaidsAwake(FROST_RAIDS_END)).toBe(false);
-    expect(frostChanceAt(FROST_RAIDS_START)).toBe(5);
-    expect(frostRaidsAwake(FROST_RAIDS_START + 365 * DAY)).toBe(true);
+    expect(gameSchedule().frost).toEqual([]);
+    expect(frostRaidsAwake(FROST_RAIDS_START)).toBe(false);
+    expect(frostRaidsAwake(FROST_RAIDS_END - 1)).toBe(false);
+    expect(frostChanceAt(FROST_RAIDS_START)).toBe(50);
   });
 
   test("weekends: the live rotation from 14 Nov, Saturday 00:00 UTC for 48 hours, 50 Glimmers a check-in", () => {
@@ -197,7 +195,7 @@ describe("fallback: never no events", () => {
     const ids = liveEvents().map((event) => event.id);
     expect(ids).toEqual(expect.arrayContaining(["thanksgiving-2026", "krallen-2026-11", "krallen-2026-12", "christmas-2026"]));
     expect(weekendState(weekendSettings(), NOW).next?.id).toBe("hatch");
-    expect(gameSchedule().frost[0]).toEqual({ startsAt: FROST_RAIDS_START, endsAt: FROST_RAIDS_END, chance: 5 });
+    expect(gameSchedule().frost).toEqual([]);
   });
 
   test("the built-in schedule gives the same runs as the first stored one at live's settings", () => {

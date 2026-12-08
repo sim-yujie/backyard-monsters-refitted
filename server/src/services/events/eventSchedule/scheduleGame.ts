@@ -8,6 +8,7 @@ import {
   withEventCoins,
   type EventDefinition,
 } from "../../../game-data/events/events.js";
+import { FROST_AFTER_CHAIN_PERCENT, FROST_CHAIN_GAP_HOURS } from "../../../game-data/events/frostRaids.js";
 import { WEEKEND_EVENT_INFO, weekendLine, type WeekendSettings } from "../../../game-data/events/weekendEvents.js";
 import { brukwarPrizes, carnagePrizes, type YardEventDefinition } from "../../../game-data/events/yardEvents.js";
 import type { MonsterMadnessRun } from "../monsterMadnessRuns.js";
@@ -27,7 +28,7 @@ import { DAY, HOUR, runsBetween, type Run, type ScheduleDoc } from "./scheduleDo
  *   (`waves/waveRuns.ts`), each with its own numbers;
  * - the weekend boosts as `WeekendSettings` carrying their runs
  *   (`weekendSchedule.ts`);
- * - the frost raids' windows and chance (`raids/frostRaid.ts`).
+ * - the Frostmaw runs: their windows, after-chain chance and step gap (`raids/frostRaid.ts`, `raids/frostChain.ts`).
  *
  * Cancelled runs are left out everywhere. Weekend boosts and frost raids
  * never become `EventDefinition`s: players' Events list is as before.
@@ -54,8 +55,10 @@ export interface GameSchedule {
 export interface FrostWindow {
   readonly startsAt: number;
   readonly endsAt: number;
-  /** Of every hundred wild raids that may be one, this many are frost raids. */
+  /** Once a player's chain is done, of every hundred of their wild raids this many are Frostmaw's. */
   readonly chance: number;
+  /** Hours from one step of the chain to the next (`raids/frostChain.ts`). */
+  readonly gapHours: number;
 }
 
 const iso = (seconds: number): string => new Date(seconds * 1000).toISOString().replace(".000Z", "Z");
@@ -217,7 +220,12 @@ export const buildGameSchedule = (doc: ScheduleDoc, now: number): GameSchedule =
         madnessRuns.push({ startsAt: run.startsAt, endsAt: run.endsAt, goal: one(run.numbers, "goal", 0) || undefined });
         break;
       case "frostmaw":
-        frost.push({ startsAt: run.startsAt, endsAt: run.endsAt, chance: one(run.numbers, "chance", 0) });
+        frost.push({
+          startsAt: run.startsAt,
+          endsAt: run.endsAt,
+          chance: one(run.numbers, "chance", FROST_AFTER_CHAIN_PERCENT),
+          gapHours: one(run.numbers, "gapHours", FROST_CHAIN_GAP_HOURS),
+        });
         break;
       case "weekend":
         break;

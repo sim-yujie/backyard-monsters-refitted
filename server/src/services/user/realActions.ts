@@ -338,6 +338,7 @@ export const NOT_REAL_ACTION_ROUTES: readonly string[] = [
   "POST /api/:apiVersion/bm/presence/check/dev",
   "POST /api/:apiVersion/bm/raid/dev/due",
   "POST /api/:apiVersion/bm/raid/dev/trojan",
+  "POST /api/:apiVersion/bm/raid/dev/frostchain",
 ];
 
 const byRoute = new Map(REAL_ACTION_ROUTES.map((route) => [`${route.method} ${route.path}`, route]));

@@ -56,6 +56,11 @@ import { syncDerivedLevels } from "../../../services/yard/derivedLevels.js";
 import { catchUpOwnerOutpost, catchUpOwnerYard } from "../../yard/yardRoute.js";
 import { infernoLoadState, underHallOnceDescended } from "../../inferno/infernoState.js";
 import { emergenceOnLoad, type EmergenceOnLoad } from "../../../services/inferno/emergenceOnLoad.js";
+import {
+  frostChainLoadState,
+  frostChainOnLoad,
+  type FrostChainOnLoad,
+} from "../../../services/raids/frostChainOnLoad.js";
 import type { CompletedJob } from "../../../services/yard/catchUp.js";
 import { extractTownHall } from "../../../utils/extractTownHall.js";
 import { getChatChannel, getOrCreateChatToken } from "../../../chat/chatChannels.js";
@@ -290,6 +295,7 @@ export const baseLoad: KoaController = async (ctx) => {
   let trojanNew = false;
   let krallenPenalties: KrallenPenaltyNotice[] = [];
   let emergence: EmergenceOnLoad | undefined;
+  let frostChain: FrostChainOnLoad | undefined;
   let underHall: number | undefined;
   /** A wild monster raid this load landed (patch 7.5), for the yard's result popup. */
   let raidLanded: RaidResult | null = null;
@@ -326,6 +332,18 @@ export const baseLoad: KoaController = async (ctx) => {
     // is cancelled here, not left open on an unlocked yard.
     await cancelRaidOnYardLoad(user.userid, gameWasClosed, raidKept);
     lastRaid = readSchedule(baseSave.aiattacks).lastRaidId ?? "";
+    // Frostmaw's Christmas chain (owner, 8 Dec 2026, `frostChain.ts`): while
+    // the Frostmaw run is on, its next step plays on this load when due (the
+    // storm, the watcher, or a frost raid's warning). Before Moloch's
+    // emergence, which waits for a later load when a step played.
+    frostChain = await frostChainOnLoad(
+      postgres.em,
+      user.userid,
+      baseSave,
+      getCurrentDateTime(),
+      screen ?? "unknown",
+      quietLoginOn()
+    );
     // Moloch's emergence (docs/design/inferno.md §2.2, §3.2): with the new
     // Inferno on, the cave goes up a level when its next raid is due, written
     // before the raid starts. After the raid cancel above, so a raid this load
@@ -339,7 +357,8 @@ export const baseLoad: KoaController = async (ctx) => {
       getCurrentDateTime(),
       infernoConfig.enabled,
       quietLoginOn(),
-      screen ?? "unknown"
+      screen ?? "unknown",
+      frostChain !== undefined && (frostChain.played !== null || frostChain.raidStep !== null)
     );
     // The Under Hall the main yard's Inferno buildings count by (WP 6.1).
     underHall = emergence && (await underHallOnceDescended(postgres.em, user.userid, emergence.progress, baseSave));
@@ -681,6 +700,9 @@ export const baseLoad: KoaController = async (ctx) => {
     ...(raidLanded && { raidresult: raidLanded }),
     ...(lastRaid !== undefined && { lastraid: lastRaid }),
     ...(emergence && { infernostate: infernoLoadState(emergence, baseSave, getCurrentDateTime(), underHall) }),
+    // Frostmaw's Christmas chain, while its run is on: the storm and the
+    // watcher this load played, and the watcher's footprints.
+    ...(frostChain && { frostchain: frostChainLoadState(frostChain) }),
     ...(isOwner && {
       chatenabled: 1,
       chattoken,

@@ -17,14 +17,14 @@ import { RAID_PREFERENCES, type RaidPreference } from "./raidPreferences.js";
 import { raidThreatStep } from "./raidThreat.js";
 import { chooseRaidTribe, type RaidCamp } from "./raidTribe.js";
 import {
+  FROST_AFTER_CHAIN_PERCENT,
   FROST_CHAMPION_LEVEL,
-  FROST_RAID_PERCENT,
   FROST_TRIBE,
   KRAMPUS_TYPE,
-  frostLevelAllows,
   type FrostRoll,
   type FrostTribe,
 } from "./frostRaid.js";
+import { FROST_KRAMPUS_STEP as KRAMPUS_STEP } from "../../game-data/events/frostRaids.js";
 
 export { RAID_LANDING_LIMIT, SWARM_GROUP, SWARM_SPACING_DEGREES, raidLanding } from "./raidDrops.js";
 
@@ -86,15 +86,21 @@ export interface RaidPlanInput {
   readonly threat?: number;
   /**
    * Whether this raid may be one of Frostmaw's frost raids (`frostRaid.ts`
-   * `frostRollFor`, beta 10): `roll` draws the 5% from the seed, `force`
-   * makes it one. Absent: none, and no draw. A yard at level 40 or below
-   * never has one, whatever this says.
+   * `frostRollFor`): `roll` draws the after-chain chance from the seed,
+   * `force` makes it one. Absent: none, and no draw.
    */
   readonly frost?: FrostRoll;
-  /** Of every hundred raids that roll, how many are frost raids (the schedule's frost run's chance); `FROST_RAID_PERCENT` when absent. */
+  /** Of every hundred raids that roll, how many are frost raids (the run's after-chain chance); `FROST_AFTER_CHAIN_PERCENT` when absent. */
   readonly frostPercent?: number;
   /** The player has met Frostmaw already: a frost raid warns openly, not as "???". */
   readonly frostmawMet?: boolean;
+  /**
+   * One of the Christmas chain's raid steps, 3-5 (`frostChain.ts`): a frost
+   * raid outright, always a mystery, at the {@link threat} given (the caller
+   * moves it by the step, `chainStepThreat`); Krampus at level 6 leads step 5
+   * only, and steps 3 and 4 bring no champion.
+   */
+  readonly chainStep?: number;
 }
 
 /** A planned raid. */
@@ -122,9 +128,60 @@ export interface RaidPlan {
   readonly frost?: true;
   /** A frost raid's warning is a mystery ("???", silhouettes): the player has not met Frostmaw yet. */
   readonly mystery?: true;
-  /** A frost raid's army is planned as this tribe's (its routes, its monsters). */
+  /** A frost raid's army is planned as this tribe's (its routes), then turned to frost monsters ({@link frostArmy}). */
   readonly armyTribe?: Tribe;
+  /** The Christmas chain's step this raid plays, 3-5 (`frostChain.ts`); the landing counts it. */
+  readonly chainStep?: number;
+  /** That chain's run: its start, unix seconds (set by the opener, `raidFlow.ts` `openFrostChainRaid`). */
+  readonly chainRun?: number;
 }
+
+/**
+ * The frost tribe's monsters (owner, 8 Dec 2026: "the 8 frost-skin
+ * monsters"): the ones with a frost look (web `monsterSkins.ts`
+ * `FROST_MONSTERS`), with their frost abilities (`frost.ts`).
+ */
+export const FROST_ARMY_MONSTERS: readonly string[] = ["C1", "C5", "C6", "C8", "C9", "C10", "C14", "C16"];
+
+/**
+ * Each other raider turned into the frost monster closest to its part in a
+ * raid (`raidArmy.ts`'s roles): tanks to Ichi (C6) and Crabatron (C10),
+ * damage to Fang (C8) and Teratorn (C14, frostballs), looters and fodder to
+ * Brain (C9), Zafreeti's healing to Vorg (C16). One for one, so the army's
+ * size is the threat's.
+ */
+export const FROST_ARMY_SWAP: Readonly<Record<string, string>> = {
+  C2: "C6",
+  C3: "C9",
+  C4: "C8",
+  C7: "C8",
+  C11: "C14",
+  C12: "C10",
+  C13: "C6",
+  C15: "C16",
+};
+
+/**
+ * An army and its start distances turned to frost monsters
+ * ({@link FROST_ARMY_SWAP}); a type the swap does not know, and not a frost
+ * one, becomes Pokey (C1). Two types turned into one add up, and keep the
+ * nearer start. Pure.
+ */
+export const frostArmy = (
+  army: Roster,
+  distances: Readonly<Record<string, number>>
+): { army: Roster; distances: Record<string, number> } => {
+  const out: Record<string, number> = {};
+  const near: Record<string, number> = {};
+  for (const [monster, count] of Object.entries(army)) {
+    if (!(count > 0)) continue;
+    const frost = FROST_ARMY_MONSTERS.includes(monster) ? monster : (FROST_ARMY_SWAP[monster] ?? "C1");
+    out[frost] = (out[frost] ?? 0) + count;
+    const distance = distances[monster];
+    if (distance !== undefined) near[frost] = near[frost] === undefined ? distance : Math.min(near[frost]!, distance);
+  }
+  return { army: out, distances: near };
+};
 
 
 /**
@@ -202,25 +259,28 @@ export const planRaid = (input: RaidPlanInput): RaidPlan | null => {
     withHealers[monster] = (withHealers[monster] ?? 0) + count;
     distances[monster] ??= behind;
   }
-  const army = capRaidArmy(withHealers);
+  const capped = capRaidArmy(withHealers);
 
   // New draws only from here, so threat 0 keeps the seed's old raid.
   const sides = pickSideBearings(
     ranked.map((way) => way.bearing),
     step.sides,
   );
+  const chainStep = input.chainStep;
   const threatChampion =
-    step.championLevel > 0
+    step.championLevel > 0 && chainStep === undefined
       ? championRaider(rng, step.championLevel, step.championPower, undefined, dropTicks(RAID_CHAMPION_LEAVE_SECONDS))
       : undefined;
-  // Frostmaw's frost raid (beta 10): drawn last, and only when it may be one,
-  // so every other raid keeps its seed's draws. Krampus at level 6 leads it in
-  // place of the threat's champion.
+  // Frostmaw's frost raid: drawn last, and only when it may be one, so every
+  // other raid keeps its seed's draws. Krampus at level 6 leads it in place
+  // of the threat's champion; a chain step is one outright, with Krampus at
+  // step 5 only.
   const frost =
-    input.frost !== undefined &&
-    frostLevelAllows(input.level) &&
-    (input.frost === "force" || rng.int(100) < (input.frostPercent ?? FROST_RAID_PERCENT));
-  const champion = frost
+    chainStep !== undefined ||
+    (input.frost !== undefined &&
+      (input.frost === "force" || rng.int(100) < (input.frostPercent ?? FROST_AFTER_CHAIN_PERCENT)));
+  const krampus = frost && (chainStep === undefined || chainStep >= KRAMPUS_STEP);
+  const champion = krampus
     ? championRaider(
         rng,
         FROST_CHAMPION_LEVEL,
@@ -228,7 +288,14 @@ export const planRaid = (input: RaidPlanInput): RaidPlan | null => {
         [KRAMPUS_TYPE],
         dropTicks(RAID_CHAMPION_LEAVE_SECONDS),
       )
-    : threatChampion;
+    : frost
+      ? undefined
+      : threatChampion;
+  // The frost tribe's monsters only (owner, 8 Dec 2026).
+  const turned = frost ? frostArmy(capped, distances) : null;
+  const army = turned ? turned.army : capped;
+  const startDistances = turned ? turned.distances : distances;
+  const mystery = frost && (chainStep !== undefined || !input.frostmawMet);
 
   return {
     tribe: frost ? FROST_TRIBE : tribe,
@@ -242,7 +309,7 @@ export const planRaid = (input: RaidPlanInput): RaidPlan | null => {
       events: stagedRaidEvents({
         bearings: sides,
         army,
-        distances,
+        distances: startDistances,
         drops: step.drops,
         dropGapTicks: dropTicks(step.dropGapSeconds),
         swarm: tribe === Tribe.KOZU,
@@ -255,6 +322,7 @@ export const planRaid = (input: RaidPlanInput): RaidPlan | null => {
     threat,
     sides,
     ...(champion ? { champion } : {}),
-    ...(frost ? { frost: true as const, armyTribe: tribe, ...(input.frostmawMet ? {} : { mystery: true as const }) } : {}),
+    ...(frost ? { frost: true as const, armyTribe: tribe, ...(mystery ? { mystery: true as const } : {}) } : {}),
+    ...(chainStep !== undefined ? { chainStep } : {}),
   };
 };

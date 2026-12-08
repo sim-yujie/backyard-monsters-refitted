@@ -981,6 +981,10 @@ export const BUILDING_COST_ROWS: readonly CostRow[] = [
   [236, "bdg_christmastree", "decoration", 4, [
     [0,0,0,0,0,[]],
   ], [0]],
+  // 237 bdg_krampusskullshrine (decoration) — this project's own decoration (gen-building-costs.mjs)
+  [237, "bdg_krampusskullshrine", "decoration", 4, [
+    [0,0,0,0,0,[]],
+  ], [0]],
 ];
 
 /* ── Outposts ───────────────────────────────────────────────────────────────── */

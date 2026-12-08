@@ -31,6 +31,8 @@ export interface NumberField {
   max: number;
   /** A placeholder in code the owner has not approved yet. */
   notFinal?: true;
+  /** One plain line under the field: why the pre-fill is what it is. */
+  hint?: string;
 }
 
 export type NumberValue = number | number[];
