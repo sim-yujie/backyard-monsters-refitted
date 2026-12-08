@@ -68,13 +68,15 @@ def place(bg, ox, oy, folder, top, shadow, strip=None):
 
 
 rows = [json.loads(l) for l in (HERE / "rows" / f"{NAME}.jsonl").read_text().splitlines()]
-tower = NAME in ("frostspire", "aurorabeacon", "hushtotem", "snowballmortar")
+tower = NAME in ("frostspire", "aurorabeacon", "hushtotem", "snowballmortar", "iciclelance")
 items = []                                       # (label, folder, top, shadow, strip)
 if NAME == "snowballmortar":
     for (f, t, s), n in zip(CANNON, (1, 2, 3)):
         items.append((f"Cannon t{n}", f, t, s, None))
     for (f, t, s), n in zip((SNIPER[0], SNIPER[2]), (1, 3)):
         items.append((f"Sniper t{n}", f, t, s, None))
+elif NAME == "iciclelance":
+    items += [("Cannon t3", *CANNON[2], None), ("Sniper t3", *SNIPER[2], None), ("Tesla t3", *TESLA[2], None)]
 elif tower:
     for (f, t, s), n in zip(TESLA, (1, 2, 3)):
         items.append((f"Tesla t{n}", f, t, s, None))
@@ -87,13 +89,13 @@ else:
 for r in rows:
     st = r.get("state", "")
     label = (f"t{r['level']}" if tower else "") + (f" {st}" if st else "")
-    if NAME == "snowballmortar" and not st:
-        label = f"Mortar t{r['level']}"
+    if NAME in ("snowballmortar", "iciclelance") and not st:
+        label = f"{'Mortar' if NAME == 'snowballmortar' else 'Lance'} t{r['level']}"
     strip = (r["anim"], CELL) if (CELL is not None and "anim" in r) else None
     items.append((label.strip() or "look", NAME, r["top"], r["shadow"], strip))
 
 slot = (120 if tower else 64) * S
-up, down = (118 if tower else 40) * S, (70 if tower else 40) * S
+up, down = (128 if tower else 40) * S, (70 if tower else 40) * S
 W, H = slot * len(items), (up + down) * 2 + 24
 sheet = Image.new("RGB", (W, H), (30, 30, 30))
 font = ImageFont.load_default(size=22)

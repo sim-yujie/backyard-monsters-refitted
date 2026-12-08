@@ -23,7 +23,7 @@ from PIL import Image, ImageFilter
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 B = ROOT / "server" / "public" / "assets" / "buildings"
-TOWERS = ("frostspire", "aurorabeacon", "hushtotem", "snowballmortar")
+TOWERS = ("frostspire", "aurorabeacon", "hushtotem", "snowballmortar", "iciclelance")
 PAD = 8
 # the reference's darkest point (255 - the JPEG's lowest grey): walls/shadow.3d1.jpg 222 (destroyed 210),
 # heavytrap/shadow.3d1.destroyed.jpg 183

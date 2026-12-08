@@ -22,6 +22,7 @@ match", `shadows.py`).
 | rimewall | Rime Wall | `*.3d1`, `*.3d1.damaged`, `*.3d1.destroyed` |
 | icespiketrap | Ice Spike Trap | `*.3d1` (armed, casts no shadow), `*.3d1.destroyed` (fired: the spikes up) |
 
+| iciclelance | Icicle Lance (desk f3d-lance-r1) | `top`, `body`, `turret.t<n>.g8` (idle, 32 headings), `fire.t<n>.g16` (shot + refreeze), `shadow.t<n>`, `*.t<n>.damaged`, `*.t1.destroyed` |
 | snowballmortar | Snowball Mortar (desk f3d-mortar-r4) | `top`, `body`, `turret.t<n>.g8` (idle, 32 headings), `fire.t<n>.g16` (throw + reload), `shadow.t<n>`, `*.t<n>.damaged`, `*.t1.destroyed` |
 
 None of the first five turns (no headings). The towers' idle glow: 32 cells, only the crystals and runes change.
@@ -61,3 +62,20 @@ Made by `mortar_game.py` (Blender, neon's own rig and poses from `neon-b/scripts
   middle). No `tilt`: the game should lob its own snowball from `muzzle`.
 - Wiring: a `fire` field on `TierTurret` (or a mortar-only rule in `towerFx.ts`) that, on a shot, plays the timeline
   above from the fire strip at the tower's current heading cell, then returns to the idle strip.
+
+## Icicle Lance (turns, shoots)
+
+Made by `lance_game.py` (Blender, on neon's own `neon-lance/models/lance-t<n>.blend` with its lights, world and
+materials as saved, and neon's `apply_fire_frame` from `neon-lance/scripts/build_lance.py`) and `lance_export.py`;
+rows in `rows/iciclelance.jsonl`, aims in `rows/iciclelance-aim.json`. Same format as the Mortar.
+
+- **Idle turret** `turret.t<n>.g8@2x.webp`: TurretStatic + TurretRecoilBarrel + TurretIcicle, armed, 32 headings
+  (cell k faces ground bearing 11.25 k), 8 a row; LanceBody held out, so what of the body stands in front is cut out.
+- **Fire strip** `fire.t<n>.g16@2x.webp`: 3 poses x 32 headings = 96 cells, cell `pose * 32 + heading`, 16 a row.
+  Poses are neon frames 17 (drawn back), 24 (recoiled, barrel empty: the release pose), 39 (new icicle freezing back
+  out). Neon's 24, 28 and 34 look alike at game size, so one pose stands for 20-35. Timeline (neon's 20 fps,
+  48 frames, 2.4 s): idle 0-13, pose 0 14-19, **pose 1 20-35: the release, spawn the flying icicle on its first
+  frame (neon frame 20)**, pose 2 36-43, idle 44-47. `release_row` = 1.
+- **Aim** (`TurretAim` shape): `aim` each cell's screen angle, `muzzle` the armed icicle's tip from the pivot (where
+  the flying icicle starts), `mouth` the barrel's muzzle collar (the frost puff), `ground` the pivot's height over
+  the ground middle, `tilt` 0, `elevation` 30. The game draws the flying icicle and the frost puff itself.

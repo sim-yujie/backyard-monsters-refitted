@@ -37,6 +37,7 @@ px around the building's origin, 12 render px a 1x px), with the same camera as 
 | aurorabeacon | Aurora Beacon (Frostmaw only) | art/frost-towers-files | art3d/frost-towers/game/render/beacon | as the Frost Spire |
 | hushtotem | Hush Totem (Frostmaw only) | art/frost-towers-files | art3d/frost-towers/game/render/hush | as the Frost Spire |
 | snowballmortar | Snowball Mortar (Frostmaw only) | art/frost-towers-files | art3d/frost-towers/game/render/mortar-states | `snowballmortar:damaged` (each tier) and `:destroyed` (one wreck) only; its look, turret and fire strips are mortar_export.py's |
+| iciclelance | Icicle Lance (Frostmaw only) | art/frost-towers-files | art3d/frost-towers/game/render/lance-states | `iciclelance:damaged` (each tier) and `:destroyed` (one wreck) only; its look, turret and fire strips are lance_export.py's |
 | rimewall | Rime Wall (Frostmaw only) | art/frost-towers-files | art3d/frost-towers/game/render/wall | one look, still; `rimewall:damaged` (neon's) and `:destroyed` (the wreck) |
 | icespiketrap | Ice Spike Trap (Frostmaw only) | art/frost-towers-files | art3d/frost-towers/game/render/trap | one look (armed), still; `icespiketrap:destroyed` = fired (the spikes up), as the Booby Trap's |
 | icc | 16 Incubator Control Centre in an Inferno yard | art/icc-inferno-looks | icc-looks (look C) | one look; 32 idle and 64 working cells, each the whole building |
@@ -236,6 +237,10 @@ BUILDINGS = {
     # `:destroyed`, from art3d/frost-towers/game/render/mortar-states).
     "snowballmortar": dict(type=None, folder="snowballmortar", frame=(-60, -84), k=8,
                            looks=[(n, f"L{n}") for n in (1, 2, 3)], moves=None, tag="t"),
+    # The Icicle Lance (owner, desk f3d-lance-r1): as the Mortar, its look and turret are lance_export.py's; only its
+    # damaged looks and its wreck come through here (from art3d/frost-towers/game/render/lance-states).
+    "iciclelance": dict(type=None, folder="iciclelance", frame=(-70, -150), k=8,
+                        looks=[(n, f"L{n}") for n in (1, 2, 3)], moves=None, tag="t"),
     "rimewall": dict(type=None, folder="rimewall", frame=(-30, -30), k=8, looks=[(1, "L1")], moves=None),
     "icespiketrap": dict(type=None, folder="icespiketrap", frame=(-32, -26), k=8, looks=[(1, "L1")], moves=None),
 }

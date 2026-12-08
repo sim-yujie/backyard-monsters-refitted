@@ -2,7 +2,8 @@
 a block that, when localStorage "frostSwap" names a frost tower, draws every Tesla (25) as that tower (tiers from levels
 1, 5, 7), every Block (17) as the Rime Wall and every Booby Trap (24) as the Ice Spike Trap, from the exported rows
 (game/rows/*.jsonl). "snowballmortar" draws every Cannon (20) as the Mortar; "frostset" does all of it at once
-(Cannon = Mortar, Tesla = Spire, Sniper = Beacon, Laser = Hush, walls and traps frost). `revert` restores the file from git.
+(Cannon = Mortar, Tesla = Spire, Sniper = Beacon, Laser = Hush, walls and traps frost); "frostlance" the same with
+the Icicle Lance on the Snipers. `revert` restores the file from git.
 """
 import json
 import subprocess
@@ -44,20 +45,21 @@ def tiers(name, froms):
 swaps = {n: tiers(n, [1, 5, 7]) for n in ("frostspire", "aurorabeacon", "hushtotem") if n in rows}
 
 
-def mortar(froms):
-    """The Snowball Mortar as the Cannon (20): its idle turret strip turns as the Cannon's barrel does."""
-    pre = "../snowballmortar/"
-    aims = json.loads((HERE / "rows/snowballmortar-aim.json").read_text())
+def mortar(froms, name="snowballmortar"):
+    """A turning frost tower (the Snowball Mortar, the Icicle Lance) in the turret format: its idle turret strip turns
+    as the Cannon's barrel does."""
+    pre = f"../{name}/"
+    aims = json.loads((HERE / f"rows/{name}-aim.json").read_text())
     out = []
-    for r, f in zip([r for r in rows["snowballmortar"] if "state" not in r], froms):
+    for r, f in zip([r for r in rows[name] if "state" not in r], froms):
         tu = r["turret"]
         t = {"from": f, "top": [pre + r["top"][0], *r["top"][1:]], "shadow": [pre + r["shadow"][0], *r["shadow"][1:]],
              "lift": 0, "turret": {"body": [pre + tu["body"][0], *tu["body"][1:]],
                                    "strip": [pre + tu["strip"][0], *tu["strip"][1:]], "grid": 8, "pivot": tu["pivot"],
-                                   "aim": aims[f"snowballmortar.t{r['level']}"]}}
+                                   "aim": aims[f"{name}.t{r['level']}"]}}
         for st in ("damaged", "destroyed"):
-            s = next((x for x in rows["snowballmortar"] if x.get("state") == st and x["level"] == r["level"]), None) or \
-                next((x for x in rows["snowballmortar"] if x.get("state") == st), None)
+            s = next((x for x in rows[name] if x.get("state") == st and x["level"] == r["level"]), None) or \
+                next((x for x in rows[name] if x.get("state") == st), None)
             if s:
                 t[st] = {"top": [pre + s["top"][0], *s["top"][1:]], "shadow": [pre + s["shadow"][0], *s["shadow"][1:]]}
         out.append(t)
@@ -72,6 +74,14 @@ src += f"""{MARK}
   if (swap === "snowballmortar") {{
     for (const t of [TOWER_TIER_ART, NEW_ART] as Record<number, unknown>[]) t[20] = {json.dumps(mortar([1, 4, 7])) if "snowballmortar" in rows else "null"};
   }}
+  if (swap === "frostlance") {{
+    // the Lance on the Snipers, beside the Mortars (Cannons), the Spires (Teslas) and the Hush Totems (Lasers)
+    for (const t of [TOWER_TIER_ART, NEW_ART] as Record<number, unknown>[]) {{
+      t[20] = {json.dumps(mortar([1, 4, 7])) if "snowballmortar" in rows else "null"};
+      t[21] = {json.dumps(mortar([1, 4, 7], "iciclelance")) if "iciclelance" in rows else "null"};
+      t[25] = towers.frostspire; t[23] = towers.hushtotem;
+    }}
+  }}
   if (swap === "frostset") {{
     // the whole frost set at once: Cannon = Mortar, Tesla = Frost Spire, Sniper = Aurora Beacon, Laser = Hush Totem
     for (const t of [TOWER_TIER_ART, NEW_ART] as Record<number, unknown>[]) {{
@@ -79,7 +89,7 @@ src += f"""{MARK}
       t[25] = towers.frostspire; t[21] = towers.aurorabeacon; t[23] = towers.hushtotem;
     }}
   }}
-  if (swap === "frostset" || (swap && towers[swap])) {{
+  if (swap === "frostset" || swap === "frostlance" || (swap && towers[swap])) {{
     if (towers[swap]) for (const t of [TOWER_TIER_ART, NEW_ART] as Record<number, unknown>[]) t[25] = towers[swap];
     for (const t of [BUILDING_3D_ART, NEW_ART] as Record<number, unknown>[]) {{
       t[17] = {json.dumps(tiers("rimewall", [1]))};
