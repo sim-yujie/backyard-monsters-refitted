@@ -48,8 +48,15 @@ interface WatcherJson {
   shadow: { file: string; frame: [number, number]; offset: [number, number] };
 }
 
-const strip = (texture: Texture, width: number, height: number, count: number): Texture[] =>
-  Array.from({ length: count }, (_, k) => new Texture({ source: texture.source, frame: new Rectangle(k * width, 0, width, height) }));
+/**
+ * A strip cut into its frames, `width` x `height` file px each. Pixi reads an
+ * `@2x` file at resolution 2, so a frame's rectangle is in its halved units,
+ * and the frames come out at game size without scaling.
+ */
+const strip = (texture: Texture, width: number, height: number, count: number): Texture[] => {
+  const r = texture.source.resolution || 1;
+  return Array.from({ length: count }, (_, k) => new Texture({ source: texture.source, frame: new Rectangle((k * width) / r, 0, width / r, height / r) }));
+};
 
 /** Loads a watcher look; null when its art cannot be had (the placeholder is drawn then). */
 export const loadWatcherArt = async (look: WatcherLook, classic: boolean): Promise<WatcherArt | null> => {
@@ -120,8 +127,8 @@ export class FrostWatcher {
     this.view.eventMode = "none";
     this.view.alpha = 0;
     if (art) {
-      this.body.anchor.set(art.anchor[0] / (art.frames[0]?.width || 1), art.anchor[1] / (art.frames[0]?.height || 1));
-      this.body.scale.set(0.5);
+      // The anchor is in @2x px; a frame's size is its game size (half).
+      this.body.anchor.set(art.anchor[0] / 2 / (art.frames[0]?.width || 1), art.anchor[1] / 2 / (art.frames[0]?.height || 1));
       this.view.addChild(this.shadow, this.body);
     } else {
       const shadow = new Graphics().ellipse(0, 0, 30, 9).fill({ color: 0x050a12, alpha: 0.45 });
@@ -217,14 +224,13 @@ export class FrostFootprints {
     this.view.eventMode = "none";
     this.view.zIndex = GROUND_Z;
     const { origin } = art.layout;
+    // `@2x` files load at resolution 2: drawn at game size as they are.
     this.trail.texture = art.trail;
-    this.trail.scale.set(0.5);
     this.trail.position.set(origin.x, origin.y);
     this.trail.visible = false;
     this.view.addChild(this.trail);
     art.layout.prints.forEach((print, index) => {
       const sprite = new Sprite(art.singles[index]);
-      sprite.scale.set(0.5);
       sprite.position.set(print.x, print.y);
       sprite.visible = false;
       this.singles.push(sprite);

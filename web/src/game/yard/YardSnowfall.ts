@@ -232,6 +232,9 @@ export class YardSnowfall {
   /** The Snowstorm's blow (0-1): how many of the laid flakes show, how fast they fall and drift. */
   private storm = 0;
   private stormLaid = false;
+  /** A passing gust's extra push, 1 for none ({@link gust}). */
+  private surge = 1;
+  private surgeLeft = 0;
 
   /** `texture` stands in for the drawn dot (tests, where there is no canvas). */
   constructor(texture: Texture | null = null) {
@@ -249,6 +252,11 @@ export class YardSnowfall {
   blow(storm: number, stormLaid: boolean): void {
     this.storm = Math.min(1, Math.max(0, storm));
     this.stormLaid = stormLaid;
+  }
+
+  /** A gust passes for `seconds`: the snow blows harder (x1.35 drift, x1.15 fall), easing back. */
+  gust(seconds: number): void {
+    this.surgeLeft = Math.max(this.surgeLeft, seconds);
   }
 
   /** How many flakes fall now. */
@@ -292,8 +300,10 @@ export class YardSnowfall {
     const step = Math.min(deltaSeconds, 0.1);
     const storm = this.storm;
     const shown = this.stormLaid ? ((1 + (STORM_FLAKES - 1) * storm) / STORM_FLAKES) * this.flakes.length : this.flakes.length;
-    const pace = 1 + (STORM_PACE - 1) * storm;
-    const drift = STORM_DRIFT * storm;
+    this.surgeLeft = Math.max(0, this.surgeLeft - step);
+    this.surge = 1 + 0.35 * Math.min(1, this.surgeLeft);
+    const pace = (1 + (STORM_PACE - 1) * storm) * (1 + (this.surge - 1) * 0.43);
+    const drift = STORM_DRIFT * storm * this.surge;
     for (let index = 0; index < this.flakes.length; index++) {
       const flake = this.flakes[index]!;
       flake.sprite.visible = index < shown;

@@ -523,6 +523,11 @@ export class YardRenderer {
     this.setFrostSnow(on || frostSnowOn(), how);
   }
 
+  /** A gust through Frostmaw's storm for `seconds`: the watcher's arrival cue (neon r1). */
+  frostGust(seconds: number): void {
+    this.snowfall.gust(seconds);
+  }
+
   /** Whether Frostmaw's storm blows on this yard. */
   get frostStorm(): boolean {
     return this.stormOn;

@@ -95,6 +95,8 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
     const at = spot();
     if (!alive || !bounds || !at || watcher) return;
     const walk = (await printArt)?.layout.walk ?? { x: 0.94, y: -0.34 };
+    // A gust through the storm as it comes: something stirs, for a player who glances north (neon r1).
+    renderer.frostGust(2.5);
     watcher = new FrostWatcher(art);
     watcher.place(bounds, at);
     renderer.standAmongBuildings(watcher.view);
