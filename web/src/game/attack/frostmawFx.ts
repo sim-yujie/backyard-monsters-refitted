@@ -162,11 +162,14 @@ export const drawHush = (graphics: Graphics, mark: HushMark, tick: number): bool
   const age = tick - mark.tick;
   if (age < 0 || age > HUSH_TICKS) return false;
   const life = 1 - age / HUSH_TICKS;
-  const y = mark.at.y - 34 - 6 * (1 - life);
-  graphics.circle(mark.at.x, y, 7).stroke({ width: 2.5, color: HUSH_VIOLET, alpha: life });
-  graphics.moveTo(mark.at.x - 3, y).lineTo(mark.at.x + 3, y).stroke({ width: 2, color: AURORA_GREEN, alpha: life });
-  graphics.moveTo(mark.at.x, y - 3).lineTo(mark.at.x, y + 3).stroke({ width: 2, color: AURORA_GREEN, alpha: life });
-  graphics.moveTo(mark.at.x - 5, y + 5).lineTo(mark.at.x + 5, y - 5).stroke({ width: 2.5, color: HUSH_VIOLET, alpha: life });
+  const x = mark.at.x;
+  const y = mark.at.y - 38 - 8 * (1 - life);
+  // A green heal cross, struck through by a violet "no" ring.
+  graphics.circle(x, y, 11).fill({ color: 0x1b1030, alpha: 0.55 * life });
+  graphics.moveTo(x - 5, y).lineTo(x + 5, y).stroke({ width: 3, color: AURORA_GREEN, alpha: life });
+  graphics.moveTo(x, y - 5).lineTo(x, y + 5).stroke({ width: 3, color: AURORA_GREEN, alpha: life });
+  graphics.circle(x, y, 11).stroke({ width: 3, color: HUSH_VIOLET, alpha: life });
+  graphics.moveTo(x - 8, y + 8).lineTo(x + 8, y - 8).stroke({ width: 3, color: HUSH_VIOLET, alpha: life });
   return true;
 };
 

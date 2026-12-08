@@ -577,6 +577,11 @@ export class AttackScene implements Scene {
       ...(import.meta.env.DEV && this.run?.arena ? { devWildChampions: true } : {}),
     });
     this.session = session;
+    // Dev only: `__devFling(x, y, { C1: 4 })` drops at a yard point, as a tap does (a filmed practice fight).
+    if (import.meta.env.DEV) {
+      (globalThis as Record<string, unknown>)["__devFling"] = (x: number, y: number, monsters: Record<string, number>) =>
+        session.appendFling({ x, y, monsters });
+    }
     this.unsubscribe = session.subscribe((state) => this.onSessionChange(state));
     this.refreshStrip(session.state());
     this.refreshStatus(session.state());

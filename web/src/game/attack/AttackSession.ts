@@ -682,7 +682,8 @@ export class AttackSession {
       ...defence,
       // A Frostmaw yard (`frostmaw.ts`): the server's target says so; a dev practice may too.
       ...(this.target.frostmaw === true || this.devFrostmaw ? { frostmaw: true } : {}),
-      ...(this.devFrostmaw?.throne ? { defenderChampions: [devThroneKrampus()] } : {}),
+      // A Frostmaw yard's only champion is the Throne's: a dev practice without it has none.
+      ...(this.devFrostmaw ? { defenderChampions: this.devFrostmaw.throne ? [devThroneKrampus()] : [] } : {}),
     });
     this.phase = "loaded";
     this.notify();

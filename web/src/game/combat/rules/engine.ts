@@ -10295,7 +10295,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       ...(creep.splitCopy ? { splitCopy: true } : {}),
       ...(creep.zombie ? { zombie: true } : {}),
       ...(creep.stoneUntil > tick ? { stone: true } : {}),
-      ...(creep.stunUntil > tick ? { stunned: true } : {}),
+      // Frozen solid by a Frost Spire is drawn iced, not dazed (`iced` below).
+      ...(creep.stunUntil > tick && !(creep.iceUntil > tick) ? { stunned: true } : {}),
       ...(creep.shield > 0 && creep.shieldUntil > tick ? { shield: creep.shield } : {}),
       ...(creep.markedUntil > tick ? { marked: true } : {}),
       ...(creep.scales > 0 && creep.scalesUntil > tick ? { scales: creep.scales } : {}),
