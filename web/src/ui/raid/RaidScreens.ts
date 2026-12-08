@@ -54,6 +54,7 @@ import "@/ui/styles/frost-raid.css";
 import "@/ui/styles/inferno-raid.css";
 import { classicLook } from "@/game/classicLook";
 import { buildPictureUrl } from "@/game/yard/buildButtonArt";
+import { ArtState, resolveArt } from "@/game/yard/buildingArt";
 import {
   INFERNO_ALERT_TITLE,
   INFERNO_FREQUENCY_HINTS,
@@ -570,7 +571,9 @@ const prizeBanner = (type: number): HTMLElement => {
   const banner = element("div", "raid-result__prize");
   const picture = document.createElement("img");
   picture.className = "raid-result__prize-picture";
-  picture.src = buildPictureUrl(type, "main");
+  // The trophy's own yard art, transparent in both looks (Classic's build button is a white-backed JPEG, neon r2).
+  const art = resolveArt(type, 1, ArtState.DEFAULT);
+  picture.src = art ? artUrl(art.top.url) : buildPictureUrl(type, "main");
   picture.alt = "";
   const words = element("div", "raid-result__prize-words");
   words.append(element("strong", "raid-result__prize-name", `+1 ${frostPrizeName(type)}`), element("span", "raid-result__prize-where", FROST_PRIZE_WHERE));

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  walkSecondsFor,
   PRINT_LOOK,
   WATCHER_LOOK,
   printFiles,
@@ -83,6 +84,10 @@ describe("where it stands and walks", () => {
     expect(watcherAlpha(WATCHER_FADE_IN_SECONDS + 1)).toBe(1);
     expect(watcherAlpha(walkStart + WATCHER_WALK_SECONDS - 0.01)).toBeLessThan(0.05);
     expect(watcherWalked(walkStart - 1)).toBe(0);
+    // A short trail: the walk ends a stride past it.
+    const seconds = walkSecondsFor(100);
+    expect(watcherWalked(walkStart + 60, seconds)).toBeLessThanOrEqual(100 + 16 + 1);
+    expect(watcherAlpha(walkStart + seconds - 0.01, seconds)).toBeLessThan(0.05);
     expect(watcherWalked(walkStart + 2)).toBeGreaterThan(50);
   });
 

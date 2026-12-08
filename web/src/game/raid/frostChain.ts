@@ -76,13 +76,21 @@ export type WatcherPhase =
   | { readonly kind: "walk"; readonly p: number }
   | { readonly kind: "gone" };
 
-/** The watcher's phase at `t` seconds, each `p` 0-1 through its phase. */
-export const watcherPhase = (t: number): WatcherPhase => {
+/**
+ * How long its walk lasts for a trail `length` world px long: the turn, then
+ * the trail at the art's pace and a stride past it (neon r2: never beyond its
+ * prints), the fade-out ending as it does.
+ */
+export const walkSecondsFor = (length: number): number =>
+  WATCHER_TURN_SECONDS + Math.max(WATCHER_FADE_OUT_SECONDS, (length + 16) / WATCHER_WALK_SPEED);
+
+/** The watcher's phase at `t` seconds, each `p` 0-1 through its phase; `walk` its walk's seconds. */
+export const watcherPhase = (t: number, walk: number = WATCHER_WALK_SECONDS): WatcherPhase => {
   if (t < WATCHER_FADE_IN_SECONDS) return { kind: "fadeIn", p: Math.max(0, t / WATCHER_FADE_IN_SECONDS) };
   const standing = t - WATCHER_FADE_IN_SECONDS;
   if (standing < WATCHER_STAND_SECONDS) return { kind: "stand", p: standing / WATCHER_STAND_SECONDS };
   const walking = standing - WATCHER_STAND_SECONDS;
-  if (walking < WATCHER_WALK_SECONDS) return { kind: "walk", p: walking / WATCHER_WALK_SECONDS };
+  if (walking < walk) return { kind: "walk", p: walking / walk };
   return { kind: "gone" };
 };
 
@@ -93,12 +101,12 @@ export const smooth = (t: number): number => {
 };
 
 /** Its opacity at `t` seconds: eased in, full while it stands and walks, eased out over the walk's last 1.3 s. */
-export const watcherAlpha = (t: number): number => {
-  const phase = watcherPhase(t);
+export const watcherAlpha = (t: number, walk: number = WATCHER_WALK_SECONDS): number => {
+  const phase = watcherPhase(t, walk);
   if (phase.kind === "fadeIn") return smooth(phase.p);
   if (phase.kind === "stand") return 1;
   if (phase.kind === "gone") return 0;
-  const left = (1 - phase.p) * WATCHER_WALK_SECONDS;
+  const left = (1 - phase.p) * walk;
   return smooth(left / WATCHER_FADE_OUT_SECONDS);
 };
 
@@ -107,21 +115,26 @@ export const watcherAlpha = (t: number): number => {
  * stands, the turn, then the walk loop. `idle` and `walk` are the art's own
  * orders (its json).
  */
-export const watcherFrame = (t: number, idle: readonly number[], walk: readonly number[]): number => {
-  const phase = watcherPhase(t);
+export const watcherFrame = (
+  t: number,
+  idle: readonly number[],
+  walk: readonly number[],
+  seconds: number = WATCHER_WALK_SECONDS,
+): number => {
+  const phase = watcherPhase(t, seconds);
   if (phase.kind !== "walk") return idle[Math.floor(t * WATCHER_IDLE_FPS) % idle.length] ?? 1;
-  const walking = phase.p * WATCHER_WALK_SECONDS;
+  const walking = phase.p * seconds;
   if (walking < WATCHER_TURN_SECONDS) return walk[0] ?? 5;
   const loop = walk.length > 1 ? walk.slice(1) : walk;
   return loop[Math.floor((walking - WATCHER_TURN_SECONDS) * WATCHER_WALK_FPS) % loop.length] ?? 6;
 };
 
 /** World px it has walked at `t` seconds (none before it turns). */
-export const watcherWalked = (t: number): number => {
-  const phase = watcherPhase(t);
-  if (phase.kind === "gone") return WATCHER_WALK_SPEED * (WATCHER_WALK_SECONDS - WATCHER_TURN_SECONDS);
+export const watcherWalked = (t: number, walk: number = WATCHER_WALK_SECONDS): number => {
+  const phase = watcherPhase(t, walk);
+  if (phase.kind === "gone") return WATCHER_WALK_SPEED * (walk - WATCHER_TURN_SECONDS);
   if (phase.kind !== "walk") return 0;
-  return Math.max(0, phase.p * WATCHER_WALK_SECONDS - WATCHER_TURN_SECONDS) * WATCHER_WALK_SPEED;
+  return Math.max(0, phase.p * walk - WATCHER_TURN_SECONDS) * WATCHER_WALK_SPEED;
 };
 
 /* ── Where it stands (the yard's north edge) ──────────────────────────── */

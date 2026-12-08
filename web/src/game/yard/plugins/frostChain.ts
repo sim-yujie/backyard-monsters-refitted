@@ -9,6 +9,7 @@ import {
   watcherDue,
   watcherPhase,
   watcherSpot,
+  walkSecondsFor,
   watcherWalked,
 } from "@/game/raid/frostChain";
 import { FrostFootprints, FrostWatcher, loadPrintArt, loadWatcherArt, type PrintArt } from "@/game/raid/FrostWatcher";
@@ -96,7 +97,10 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
     const bounds = renderer.shown?.bounds;
     const at = spot();
     if (!alive || !bounds || !at || watcher) return;
-    const walk = (await printArt)?.layout.walk ?? { x: 0.94, y: -0.34 };
+    const layout = (await printArt)?.layout;
+    const walk = layout?.walk ?? { x: 0.94, y: -0.34 };
+    // It walks its trail and a stride past it, no further (neon r2).
+    const seconds = walkSecondsFor(layout && layout.prints.length > 0 ? Math.max(...layout.prints.map((print) => print.along)) : 100);
     // A gust through the storm as it comes: something stirs, for a player who glances north (neon r1).
     renderer.frostGust(2.5);
     watcher = new FrostWatcher(art);
@@ -109,10 +113,10 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
       const t = (now - started) / 1000;
       const here = renderer.shown?.bounds;
       if (here) watcher.place(here, spot() ?? at);
-      const walked = watcherWalked(t);
+      const walked = watcherWalked(t, seconds);
       watcher.walkTo({ x: walk.x * walked, y: walk.y * walked });
-      watcher.pose(t);
-      if (watcherPhase(t).kind === "gone") {
+      watcher.pose(t, seconds);
+      if (watcherPhase(t, seconds).kind === "gone") {
         trail?.show(walked, true);
         stopWatcher();
         return;

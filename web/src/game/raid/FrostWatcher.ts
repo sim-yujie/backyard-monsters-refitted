@@ -155,12 +155,12 @@ export class FrostWatcher {
     else this.offset = offset;
   }
 
-  /** One frame, `t` seconds since it began to appear: its art frame and opacity ({@link watcherFrame}, {@link watcherAlpha}). */
-  pose(t: number): void {
-    this.view.alpha = watcherAlpha(t);
+  /** One frame, `t` seconds since it began to appear, `walk` its walk's seconds: its art frame and opacity. */
+  pose(t: number, walk?: number): void {
+    this.view.alpha = watcherAlpha(t, walk);
     const art = this.art;
     if (art) {
-      const k = watcherFrame(t, art.idle, art.walk) - 1;
+      const k = watcherFrame(t, art.idle, art.walk, walk) - 1;
       const frame = art.frames[k];
       if (frame) this.body.texture = frame;
       const shadow = art.shadows[k];
@@ -246,8 +246,9 @@ export class FrostFootprints {
   show(walked: number, done: boolean): void {
     if (done || this.singles.length === 0) {
       for (const sprite of this.singles) sprite.visible = false;
-      this.trail.visible = done || walked > 0;
-      this.trail.alpha = done ? 1 : Math.min(1, walked / 90);
+      // A trail with no single prints shows once it has walked off (it would show ahead of its feet).
+      this.trail.visible = done;
+      this.trail.alpha = 1;
       return;
     }
     this.trail.visible = false;

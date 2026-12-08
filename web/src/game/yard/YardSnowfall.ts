@@ -301,7 +301,9 @@ export class YardSnowfall {
     const storm = this.storm;
     const shown = this.stormLaid ? ((1 + (STORM_FLAKES - 1) * storm) / STORM_FLAKES) * this.flakes.length : this.flakes.length;
     this.surgeLeft = Math.max(0, this.surgeLeft - step);
-    this.surge = 1 + 0.35 * Math.min(1, this.surgeLeft);
+    // Eased in and out, never a step (neon r2).
+    const k = Math.min(1, this.surgeLeft);
+    this.surge = 1 + 0.35 * k * k * (3 - 2 * k);
     const pace = (1 + (STORM_PACE - 1) * storm) * (1 + (this.surge - 1) * 0.43);
     const drift = STORM_DRIFT * storm * this.surge;
     for (let index = 0; index < this.flakes.length; index++) {
@@ -315,7 +317,7 @@ export class YardSnowfall {
         // Blown snow streaks along the wind: turned to its path, the nearer flakes drawn out longest.
         const depth = Math.min(1, Math.max(0, (flake.fall - 22) / 46));
         flake.sprite.rotation = Math.atan2(flake.fall * pace, drift);
-        flake.sprite.scale.set(base * (1 - 0.22 * storm), base * (1 + 1.15 * storm * depth));
+        flake.sprite.scale.set(base * (1 + 1.15 * storm * depth), base * (1 - 0.22 * storm));
       } else {
         flake.sprite.rotation = 0;
         flake.sprite.scale.set(base);
