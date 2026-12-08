@@ -1,46 +1,46 @@
 import type { WastelandFriendCall, WastelandState, WastelandYard } from "@/api/wasteland";
 import {
-  ARM_NAMES,
   RING_KIND_WORDS,
   STATUS_WORDS,
-  armProgress,
-  armYards,
   clearedCount,
   nextRing,
   readyYards,
   ringDay,
   ringProgress,
-  snowflakeLinks,
   timeLeft,
   toughnessSkulls,
   yardLine,
   yardName,
-  yardPoint,
 } from "@/game/wasteland/wastelandMap";
 import { Popup } from "@/ui/Popup";
+import { CALL_ICON, STATUS_ICON, SnowflakeMap } from "./SnowflakeMap";
 import "@/ui/styles/wasteland.css";
 
 /**
  * The Frozen Wasteland's map screen (Frostmaw's Christmas event): the
- * snowflake of 43 Frostmaw yards, opened from the Frozen Rift at the yard's
- * north edge (`game/yard/plugins/frostChain.ts`).
+ * snowflake of 43 Frostmaw yards, opened from the Frostmaw portal north of
+ * the yard (`game/yard/plugins/frozenRift.ts`).
  *
- * PROTOTYPE, LOOK NOT CHOSEN: four directions from neon's advice
- * (`docs/design/wasteland-map/neon-out-r1.md`), for the owner to
- * pick on the desk; then the other three go.
+ * ROUND 2 PROTOTYPES, LOOK NOT CHOSEN. The owner turned down round 1's four
+ * looks (9 Dec 2026: "Too messy and clumped together. Can it be spread out in
+ * a bigger map? The icons too clustered so i cant see the snowflake
+ * pattern"). Three directions from the design advice (a Codex stand-in, neon
+ * being out of quota: `docs/design/wasteland-map/codex-standin-advice-r2.md`),
+ * each a big spread-out snowflake (`SnowflakeMap.ts`) with no names printed
+ * at the default zoom, zoom and drag on every one, and the card in space kept
+ * for it beside the map (under it on an upright phone), never over it:
  *
- * - `a` Glacier War Table: a game window, the whole snowflake beside an
- *   inspector rail; a phone opens on a list.
- * - `b` Frozen Frontier: a full-screen map of ice islands, fog over the rings
- *   still to come, a floating card and a bottom dock.
- * - `c` Frost Astrolabe: six arm wedges round the throne; an arm opens as a
- *   tree of its seven yards beside the card.
- * - `d` Operations Board: the yards ready to attack as cards, the most
- *   damaged first, beside a small snowflake radar.
+ * - `a` The Shattered Seal: a big game window; the snowflake is one carved ice
+ *   crystal with the yards set in it; the rings' days on top.
+ * - `b` Frostmaw Expanse: full screen; a snowfield crossed by six frost
+ *   ridges; the targets list in the rail till a yard is picked.
+ * - `c` Six Broken Marches: a big game window; six glacier territories in dark
+ *   water round the throne's island, numbered I-VI, beside the list of yards
+ *   ready to attack (a row lights its yard).
  */
 
-export type WastelandLook = "a" | "b" | "c" | "d";
-export const WASTELAND_LOOKS: readonly WastelandLook[] = ["a", "b", "c", "d"];
+export type WastelandLook = "a" | "b" | "c";
+export const WASTELAND_LOOKS: readonly WastelandLook[] = ["a", "b", "c"];
 
 export interface WastelandActions {
   /** Attack `yard` of the map shown (the player's own, or the friend's who called). Resolves once started or refused. */
@@ -57,7 +57,6 @@ export interface WastelandActions {
 }
 
 export const WASTELAND_TITLE = "Frozen Wasteland";
-const SVG = "http://www.w3.org/2000/svg";
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tag);
@@ -73,75 +72,40 @@ const button = (label: string, className: string, onClick: () => void): HTMLButt
   return node;
 };
 
-const svg = <K extends keyof SVGElementTagNameMap>(tag: K, attributes: Record<string, string | number>): SVGElementTagNameMap[K] => {
-  const node = document.createElementNS(SVG, tag);
-  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, String(value));
-  return node;
-};
+export { STATUS_ICON };
 
-/** The icon on a yard for its status: never colour alone. */
-export const STATUS_ICON: Readonly<Record<WastelandYard["status"], string>> = {
-  cleared: "✔",
-  open: "⚔",
-  locked: "🔒",
-  waiting: "⏳",
-};
-const CALL_ICON = "📣";
+/** What B's rail shows when no yard is picked: the targets (its default) or the friends' calls; on a phone, nothing till asked. */
+type Drawer = "none" | "targets" | "calls";
 
-/** Map units: the snowflake spans -1..1; the view leaves room round the tips. */
-const VIEW = 1.2;
-/** A yard's drawn radius by kind, in map units. */
-const RADIUS = { leaf: 0.075, junction: 0.095, throne: 0.14 } as const;
-
-const polygon = (x: number, y: number, r: number, sides: number, turn = -Math.PI / 2, inner?: number): string =>
-  Array.from({ length: inner ? sides * 2 : sides }, (_, i) => {
-    const a = turn + ((Math.PI * 2) / (inner ? sides * 2 : sides)) * i;
-    const d = inner && i % 2 === 1 ? r * inner : r;
-    return `${(x + Math.cos(a) * d).toFixed(3)},${(y + Math.sin(a) * d).toFixed(3)}`;
-  }).join(" ");
-
-/**
- * A yard's shape, per look (neon r1: tier by size and silhouette, never by
- * the red/green alone): leaves diamonds or gems, junctions hexes, the throne
- * a six-pointed crest.
- */
-const shapeOf = (look: WastelandLook, yard: WastelandYard): SVGElement => {
-  const r = RADIUS[yard.kind];
-  const { x, y } = yardPoint(yard);
-  if (yard.kind === "throne") return svg("polygon", { points: polygon(x, y, r, 6, -Math.PI / 2, 0.55), class: "wl-shape" });
-  if (yard.kind === "junction") return svg("polygon", { points: polygon(x, y, r, 6), class: "wl-shape" });
-  if (look === "b") return svg("polygon", { points: polygon(x, y, r, 6), class: "wl-shape" });
-  if (look === "d") return svg("circle", { cx: x, cy: y, r: r * 0.85, class: "wl-shape" });
-  return svg("polygon", { points: `${x},${y - r * 1.2} ${x + r * 0.85},${y} ${x},${y + r * 1.2} ${x - r * 0.85},${y}`, class: "wl-shape" });
-};
-
-type View = "map" | "list" | "calls" | "overview" | "arm" | "deck" | "targets";
 
 export class WastelandScreen {
   readonly popup: Popup;
   private state: WastelandState | null = null;
   private selected: string | null = null;
-  private arm = 0;
-  private view: View;
+  private drawer: Drawer = "none";
   private busy = false;
   private readonly root: HTMLElement;
   private readonly status: HTMLElement;
+  private readonly flake: SnowflakeMap;
   private readonly timer: ReturnType<typeof setInterval>;
 
   constructor(
     host: HTMLElement,
     private readonly actions: WastelandActions,
-    private readonly look: WastelandLook = "c",
+    private readonly look: WastelandLook = "a",
   ) {
-    const phone = typeof window !== "undefined" && window.matchMedia?.("(max-width: 620px)").matches === true;
-    this.view = look === "a" ? (phone ? "list" : "map") : look === "c" ? "overview" : look === "d" ? (phone ? "deck" : "deck") : "map";
     this.popup = new Popup({
       title: WASTELAND_TITLE,
       className: `wasteland wasteland--${look}`,
       onClose: () => {
         clearInterval(this.timer);
+        this.flake.destroy();
         actions.onClose?.();
       },
+    });
+    this.flake = new SnowflakeMap({
+      style: look === "b" ? "expanse" : look === "c" ? "marches" : "seal",
+      onPick: (baseid) => this.select(baseid),
     });
     this.root = el("div", "wl");
     this.status = el("p", "wl-status", "Loading the Frozen Wasteland…");
@@ -155,14 +119,8 @@ export class WastelandScreen {
     this.state = state;
     this.busy = false;
     this.setStatus(!state.on ? "The Frozen Wasteland is closed: the Frostmaw event is over." : !state.riftOpen ? "The Frozen Rift has not opened yet." : null);
-    if (state.owner && state.call) {
-      this.selected = state.call.baseid;
-      const yard = state.yards.find((one) => one.baseid === state.call!.baseid);
-      if (yard?.arm !== null && yard?.arm !== undefined) this.arm = yard.arm;
-      if (this.look === "c") this.view = "arm";
-      if (this.look === "a" || this.look === "b") this.view = "map";
-      if (this.look === "d") this.view = "deck";
-    }
+    // On a friend's map, the yard they called for help on.
+    if (state.owner && state.call) this.selected = state.call.baseid;
     if (this.selected && !state.yards.some((yard) => yard.baseid === this.selected)) this.selected = null;
     this.render();
   }
@@ -172,28 +130,26 @@ export class WastelandScreen {
     this.status.hidden = text === null;
   }
 
-  /** Selects a yard (tests and the flow clip): on the Astrolabe it opens its arm. */
+  /** Picks a yard (null: none) and shows its card. Every yard has one, the Ice Throne too. */
   select(baseid: string | null): void {
     this.selected = baseid;
-    const yard = baseid ? this.state?.yards.find((one) => one.baseid === baseid) : undefined;
-    if (yard && this.look === "c") {
-      if (yard.arm !== null) {
-        this.arm = yard.arm;
-        this.view = "arm";
-      }
-    }
+    if (baseid) this.drawer = "none";
     this.render();
-    // On a phone the card may be below the view: bring it in.
-    if (yard && this.look !== "b") this.popup.element.querySelector(".wl-card")?.scrollIntoView?.({ block: "nearest" });
+    if (!baseid) return;
+    // On an upright phone the card is under the map: bring it in.
+    this.popup.element.querySelector(".wl-card")?.scrollIntoView?.({ block: "nearest" });
   }
 
-  /** Shows one of the look's views (tests and the flow clip). */
-  show(view: View, arm?: number): void {
-    // A's phone sheet and B's floating card belong to the view they were opened on.
-    if ((this.look === "a" || this.look === "b") && view !== this.view) this.selected = null;
-    this.view = view;
-    if (arm !== undefined) this.arm = arm;
+  /** Opens B's drawer (tests and the flow clip). */
+  show(drawer: Drawer): void {
+    this.drawer = drawer;
+    if (drawer !== "none") this.selected = null;
     this.render();
+  }
+
+  /** The map part, for the clip's zoom. */
+  get map(): SnowflakeMap {
+    return this.flake;
   }
 
   close(): void {
@@ -217,185 +173,78 @@ export class WastelandScreen {
   private render(): void {
     const state = this.state;
     this.root.replaceChildren();
-    this.root.dataset["view"] = this.view;
     if (!state || !state.on) return;
     if (state.owner) this.root.append(this.friendBanner(state));
-    switch (this.look) {
-      case "a":
-        this.renderA(state);
-        break;
-      case "b":
-        this.renderB(state);
-        break;
-      case "c":
-        this.renderC(state);
-        break;
-      default:
-        this.renderD(state);
-    }
+    if (this.look === "b") this.renderB(state);
+    else if (this.look === "c") this.renderC(state);
+    else this.renderA(state);
+    this.flake.render(state, this.selected);
   }
 
-  /** A: Glacier War Table. */
+  /** A: The Shattered Seal. The rings' days on top, the crystal, the card or the summary beside it. */
   private renderA(state: WastelandState): void {
     this.root.append(this.thawTrack(state));
-    this.root.append(this.segments([
-      ["list", "List"],
-      ["map", "Map"],
-      ["calls", this.callsLabel(state, "SOS")],
-    ]));
-    const grid = el("div", "wl-a__grid");
+    const grid = el("div", "wl-grid");
     const mapPane = el("div", "wl-pane wl-pane--map");
-    mapPane.append(this.snowflake(state, {}));
-    const listPane = el("div", "wl-pane wl-pane--list");
-    listPane.append(this.yardList(state));
+    mapPane.append(this.flake.element, this.legend());
     const rail = el("aside", "wl-pane wl-rail");
     const yard = this.selectedYard();
-    if (yard) {
-      rail.append(button("← Overview", "wl-back", () => this.select(null)), this.yardCard(state, yard));
-    } else {
-      rail.append(this.summary(state), this.callsList(state));
-    }
-    const callsPane = el("div", "wl-pane wl-pane--calls");
-    callsPane.append(this.callsList(state));
-    grid.append(mapPane, listPane, rail, callsPane);
+    if (yard) rail.append(this.yardCard(state, yard));
+    else rail.append(this.summary(state), el("p", "wl-hint", "Tap a yard on the snowflake to see it."), this.callsList(state));
+    grid.append(mapPane, rail);
     this.root.append(grid);
-    // A phone shows the card as a sheet over the view it was picked from.
-    if (yard) this.root.append(this.sheet(state, yard));
   }
 
-  /** B: Frozen Frontier, full screen. */
+  /** B: Frostmaw Expanse, full screen. The card, the targets or the friends' calls in a rail kept for them. */
   private renderB(state: WastelandState): void {
     const next = nextRing(state);
-    const pill = el("div", "wl-b__pill");
-    pill.append(
-      el("strong", "", `${clearedCount(state)}/43 cleared`),
-      ...(next ? [el("span", "", ` · ${next.name} thaw in `), this.countdown(next.at, state.now)] : []),
-    );
-    const stage = el("div", "wl-b__stage");
-    const scroll = el("div", "wl-b__scroll");
-    scroll.append(this.snowflake(state, { fog: true, islands: true }));
-    stage.append(scroll, pill);
+    const stage = el("div", "wl-stage");
+    const mapPane = el("div", "wl-pane wl-pane--map");
+    mapPane.append(this.flake.element);
+    const pill = el("div", "wl-pill");
+    pill.append(el("strong", "", `${clearedCount(state)}/43 cleared`));
+    if (next) pill.append(el("span", "", ` · ${next.name} in `), this.countdown(next.at, state.now));
+    mapPane.append(pill, this.legend(true));
+    const rail = el("aside", "wl-pane wl-rail");
     const yard = this.selectedYard();
-    if (yard) {
-      const card = el("div", "wl-b__card");
-      card.append(this.yardCard(state, yard));
-      stage.append(card);
-    }
-    if (this.view === "targets" || this.view === "calls") {
-      const drawer = el("div", "wl-b__drawer");
-      drawer.append(
-        button("×", "btn btn--ghost btn--icon wl-b__drawer-close", () => this.show("map")),
-        this.view === "targets" ? this.yardList(state, true) : this.callsList(state),
-      );
-      drawer.querySelector(".wl-b__drawer-close")?.setAttribute("aria-label", "Close the list");
-      stage.append(drawer);
-    }
-    const dock = el("div", "wl-b__dock");
-    dock.append(
-      button(`⚔ Targets (${readyYards(state).length})`, "wl-dock", () => this.show(this.view === "targets" ? "map" : "targets")),
-      button(this.callsLabel(state, "📣 SOS"), "wl-dock", () => this.show(this.view === "calls" ? "map" : "calls")),
-      button("⬚ Fit all", "wl-dock", () => {
-        scroll.scrollTo({ left: (scroll.scrollWidth - scroll.clientWidth) / 2, top: (scroll.scrollHeight - scroll.clientHeight) / 2 });
-      }),
-    );
+    if (yard) rail.append(this.yardCard(state, yard));
+    else if (this.drawer === "calls") rail.append(this.callsList(state));
+    else rail.append(this.summary(state), this.yardList(state, true));
+    // An upright phone or one on its side keeps the map whole until something is picked.
+    stage.classList.toggle("wl-stage--open", yard !== undefined || this.drawer !== "none");
+    stage.append(mapPane, rail);
+    const dock = el("div", "wl-dock-row");
+    const targets = button(`⚔ Targets (${readyYards(state).length})`, "wl-dock", () => this.show(this.drawer === "targets" ? "none" : "targets"));
+    targets.setAttribute("aria-pressed", String(this.drawer === "targets"));
+    const calls = button(this.callsLabel(state, `${CALL_ICON} Friends`), "wl-dock", () => this.show(this.drawer === "calls" ? "none" : "calls"));
+    calls.setAttribute("aria-pressed", String(this.drawer === "calls"));
+    dock.append(targets, calls);
     this.root.append(stage, dock);
-    requestAnimationFrame(() => {
-      scroll.scrollLeft = (scroll.scrollWidth - scroll.clientWidth) / 2;
-      scroll.scrollTop = (scroll.scrollHeight - scroll.clientHeight) / 2;
-    });
   }
 
-  /** C: Frost Astrolabe. */
+  /** C: Six Broken Marches. The names live in the list, beside the map. */
   private renderC(state: WastelandState): void {
     const next = nextRing(state);
     const strip = el("div", "wl-strip");
     strip.append(el("strong", "", `${clearedCount(state)}/43 cleared`));
-    if (next) strip.append(el("span", "", ` · Next thaw: ${next.name} in `), this.countdown(next.at, state.now));
+    if (next) strip.append(el("span", "", ` · Next: ${next.name} in `), this.countdown(next.at, state.now));
     this.root.append(strip);
-    this.root.append(this.segments([
-      ["overview", "Snowflake"],
-      ["arm", `Arm ${ARM_NAMES[this.arm]}`],
-      ["calls", this.callsLabel(state, "Friends")],
-    ]));
-    const grid = el("div", "wl-c__grid");
-    if (this.view === "calls") {
-      grid.append(this.callsList(state));
-    } else if (this.view === "overview") {
-      const left = el("div", "wl-c__overview");
-      left.append(this.snowflake(state, { wedges: true }));
-      const jump = readyYards(state)[0];
-      if (jump) {
-        left.append(
-          button(
-            `Next open: ${yardName(jump)}${jump.damage ? ` · ${jump.damage}% damaged` : ""} →`,
-            "wl-jump",
-            () => this.select(jump.baseid),
-          ),
-        );
-      }
-      const right = el("aside", "wl-rail");
-      right.append(this.summary(state), this.armList(state));
-      grid.append(left, right);
-    } else {
-      const left = el("div", "wl-c__arm");
-      const nav = el("div", "wl-c__nav");
-      nav.append(
-        button("◀", "wl-c__step", () => this.show("arm", (this.arm + 5) % 6)),
-        el("strong", "wl-c__arm-name", `Arm ${ARM_NAMES[this.arm]} · ${this.arm + 1}/6`),
-        button("▶", "wl-c__step", () => this.show("arm", (this.arm + 1) % 6)),
-        button("All arms", "wl-c__all", () => this.show("overview")),
-      );
-      nav.querySelectorAll(".wl-c__step")[0]?.setAttribute("aria-label", "The arm before");
-      nav.querySelectorAll(".wl-c__step")[1]?.setAttribute("aria-label", "The next arm");
-      left.append(nav, this.armTree(state, this.arm));
-      const right = el("aside", "wl-rail");
-      const yard = this.selectedYard();
-      right.append(yard ? this.yardCard(state, yard) : el("p", "wl-hint", "Tap a yard to see it. Each yard opens when the yards above it are cleared."));
-      grid.append(left, right);
-    }
-    this.root.append(grid);
-  }
-
-  /** D: Operations Board. */
-  private renderD(state: WastelandState): void {
-    const head = el("div", "wl-d__head");
-    head.append(this.thawTrack(state));
-    const trophy = el("div", "wl-d__trophy");
-    const inner = ringProgress(state, 3);
-    trophy.append(el("span", "wl-d__trophy-icon", "👑"), el("span", "", `Krampus: ${inner.cleared}/6 Keeps`));
-    head.append(trophy);
-    this.root.append(head);
-    this.root.append(this.segments([
-      ["deck", `Attack (${readyYards(state).length})`],
-      ["map", "Snowflake"],
-      ["calls", this.callsLabel(state, "Friends")],
-    ]));
-    const grid = el("div", "wl-d__grid");
-    const radar = el("div", "wl-pane wl-pane--map");
-    radar.append(this.snowflake(state, {}), this.summary(state));
-    const deck = el("div", "wl-pane wl-pane--deck");
+    const grid = el("div", "wl-grid");
+    const mapPane = el("div", "wl-pane wl-pane--map");
+    mapPane.append(this.flake.element, this.legend());
+    const side = el("aside", "wl-pane wl-rail wl-rail--list");
     if (state.friendCalls.length > 0 && !state.owner) {
-      const sos = button(
-        `${CALL_ICON} ${state.friendCalls.length} friend${state.friendCalls.length === 1 ? "" : "s"} called for help · earn ${state.helperShiny} Shiny each`,
-        "wl-d__sos",
-        () => this.show("calls"),
-      );
-      deck.append(sos);
+      side.append(this.callsList(state));
     }
     const yard = this.selectedYard();
-    if (yard) deck.append(this.yardCard(state, yard));
-    deck.append(el("h3", "wl-heading", "Ready to attack"));
+    if (yard) side.append(this.yardCard(state, yard));
     const ready = readyYards(state).filter((one) => one.baseid !== yard?.baseid);
-    for (const one of ready) deck.append(this.yardRow(state, one, true));
-    if (ready.length === 0 && !yard) deck.append(el("p", "wl-hint", "Nothing to attack right now. The next ring thaws soon."));
-    const locked = state.yards.filter((one) => one.status === "locked");
-    if (locked.length > 0) {
-      deck.append(el("h3", "wl-heading", "Locked"));
-      for (const one of locked.slice(0, 6)) deck.append(this.yardRow(state, one, false));
-    }
-    const calls = el("div", "wl-pane wl-pane--calls");
-    calls.append(this.callsList(state));
-    grid.append(radar, deck, calls);
+    side.append(el("h3", "wl-heading", `Ready to attack (${readyYards(state).length})`));
+    for (const one of ready) side.append(this.yardRow(state, one, true));
+    if (ready.length === 0 && !yard) side.append(el("p", "wl-hint", "Nothing to attack right now. The next ring opens soon."));
+    const waiting = state.yards.filter((one) => one.status === "locked");
+    if (waiting.length > 0) side.append(el("p", "wl-hint", `${waiting.length} more yards unlock as you clear the ones before them.`));
+    grid.append(mapPane, side);
     this.root.append(grid);
   }
 
@@ -415,17 +264,23 @@ export class WastelandScreen {
     return node;
   }
 
-  private segments(items: readonly (readonly [View, string])[]): HTMLElement {
-    const row = el("div", "wl-segments tab-row");
-    row.setAttribute("role", "group");
-    row.setAttribute("aria-label", "Show");
-    for (const [view, label] of items) {
-      const tab = button(label, "wl-segment", () => this.show(view));
-      tab.dataset["view"] = view;
-      tab.setAttribute("aria-pressed", String(this.view === view));
-      row.append(tab);
-    }
-    return row;
+  /** The key to the marks: shape for the kind, colour and sign for the status. */
+  private legend(compact = false): HTMLElement {
+    const key = el("ul", `wl-legend${compact ? " wl-legend--compact" : ""}`);
+    key.setAttribute("aria-label", "Key");
+    const item = (className: string, sign: string, words: string): HTMLLIElement => {
+      const li = el("li", "wl-legend__item");
+      li.append(el("span", `wl-legend__mark ${className}`, sign), el("span", "", words));
+      return li;
+    };
+    key.append(
+      item("wl-legend__mark--open", STATUS_ICON.open, "Open"),
+      item("wl-legend__mark--cleared", STATUS_ICON.cleared, "Cleared"),
+      item("wl-legend__mark--locked", "", "Locked"),
+      item("wl-legend__mark--waiting", "", "Later"),
+    );
+    if (!compact) key.append(item("wl-legend__mark--junction", "", "Gate / Keep (tougher)"));
+    return key;
   }
 
   private friendBanner(state: WastelandState): HTMLElement {
@@ -463,178 +318,14 @@ export class WastelandScreen {
     box.append(
       el("strong", "wl-summary__count", `${done} / 43 yards cleared`),
       bar,
-      el("p", "wl-summary__prize", "Clear the Ice Throne to win your own Krampus."),
+      el("p", "wl-summary__prize", "Clear the Ice Throne in the middle to win your own Krampus."),
     );
+    const ready = readyYards(state).length;
+    if (ready > 0) box.append(el("p", "wl-summary__ready", `${STATUS_ICON.open} ${ready} yard${ready === 1 ? "" : "s"} ready to attack`));
     return box;
   }
 
-  /** The snowflake as SVG; `wedges` adds the six arm wedges (C), `fog` veils rings still to come (B). */
-  private snowflake(state: WastelandState, options: { wedges?: boolean; fog?: boolean; islands?: boolean }): SVGSVGElement {
-    const map = svg("svg", { viewBox: `${-VIEW} ${-VIEW} ${VIEW * 2} ${VIEW * 2}`, class: "wl-map", role: "group" });
-    map.setAttribute("aria-label", "The snowflake of 43 Frostmaw yards");
-    const byId = new Map(state.yards.map((yard) => [yard.baseid, yard]));
-    map.append(svg("circle", { cx: 0, cy: 0, r: 1.1, class: "wl-dial" }));
-    for (const r of [0.32, 0.62, 0.9]) map.append(svg("circle", { cx: 0, cy: 0, r, class: "wl-ring-line" }));
-    if (options.wedges) {
-      for (let arm = 0; arm < 6; arm++) {
-        const a0 = ((-90 + 60 * arm - 30) * Math.PI) / 180;
-        const a1 = ((-90 + 60 * arm + 30) * Math.PI) / 180;
-        const r = 1.1;
-        const wedge = svg("path", {
-          d: `M ${0.17 * Math.cos(a0)} ${0.17 * Math.sin(a0)} L ${r * Math.cos(a0)} ${r * Math.sin(a0)} A ${r} ${r} 0 0 1 ${r * Math.cos(a1)} ${r * Math.sin(a1)} L ${0.17 * Math.cos(a1)} ${0.17 * Math.sin(a1)} Z`,
-          class: "wl-wedge",
-          tabindex: 0,
-          role: "button",
-        });
-        const progress = armProgress(state, arm);
-        wedge.setAttribute("aria-label", `Arm ${ARM_NAMES[arm]}: ${progress.cleared} of 7 cleared, ${progress.open} open`);
-        wedge.addEventListener("click", () => this.show("arm", arm));
-        map.append(wedge);
-        const mid = ((-90 + 60 * arm) * Math.PI) / 180;
-        const label = svg("text", { x: 1.03 * Math.cos(mid), y: 1.03 * Math.sin(mid), class: "wl-wedge-label", "text-anchor": "middle", "dominant-baseline": "central" });
-        label.textContent = ARM_NAMES[arm]!;
-        map.append(label);
-      }
-    }
-    for (const link of snowflakeLinks(state.yards)) {
-      const from = byId.get(link.from);
-      const to = byId.get(link.to);
-      if (!from || !to) continue;
-      const a = yardPoint(from);
-      const b = yardPoint(to);
-      map.append(svg("line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: `wl-link wl-link--${from.status === "cleared" ? "lit" : "dark"}` }));
-    }
-    if (options.fog) {
-      // Each ring still to come under a band of drifting fog.
-      const bands = [[0.78, 1.06], [0.52, 0.72], [0.18, 0.5], [0.2, 0.42], [0, 0.18]];
-      for (const ring of state.rings) {
-        if (ring.opensAt <= state.now) continue;
-        const [inner, outer] = bands[ring.ring]!;
-        const mid = (inner! + outer!) / 2;
-        map.append(svg("circle", { cx: 0, cy: 0, r: mid, class: "wl-fog", "stroke-width": outer! - inner! }));
-      }
-    }
-    for (const yard of state.yards) map.append(this.yardNode(state, yard, options.islands === true));
-    return map;
-  }
-
-  private yardNode(state: WastelandState, yard: WastelandYard, island: boolean): SVGGElement {
-    const calledHere = state.call?.baseid === yard.baseid;
-    const group = svg("g", {
-      class: [
-        "wl-yard",
-        `wl-yard--${yard.kind}`,
-        `wl-yard--${yard.status}`,
-        this.selected === yard.baseid ? "wl-yard--selected" : "",
-        calledHere ? "wl-yard--called" : "",
-      ].join(" "),
-      tabindex: 0,
-      role: "button",
-      "data-baseid": yard.baseid,
-    });
-    group.setAttribute("aria-label", `${yardName(yard)}, ${STATUS_WORDS[yard.status]}${yard.damage ? `, ${yard.damage}% damaged` : ""}`);
-    const { x, y } = yardPoint(yard);
-    const r = RADIUS[yard.kind];
-    group.append(svg("circle", { cx: x, cy: y, r: r * 1.6, class: "wl-hit" }));
-    if (island) group.append(svg("ellipse", { cx: x, cy: y + r * 0.55, rx: r * 1.35, ry: r * 0.7, class: "wl-island" }));
-    if (yard.status === "open") group.append(svg("circle", { cx: x, cy: y, r: r * 1.32, class: "wl-pulse" }));
-    group.append(shapeOf(this.look, yard));
-    if (yard.damage && yard.status === "open") {
-      const ring = r * 1.32;
-      const length = 2 * Math.PI * ring;
-      group.append(
-        svg("circle", {
-          cx: x,
-          cy: y,
-          r: ring,
-          class: "wl-damage",
-          "stroke-dasharray": `${((length * yard.damage) / 100).toFixed(3)} ${length.toFixed(3)}`,
-          transform: `rotate(-90 ${x} ${y})`,
-        }),
-      );
-    }
-    const icon = svg("text", { x, y, class: "wl-icon", "text-anchor": "middle", "dominant-baseline": "central" });
-    icon.textContent = calledHere ? CALL_ICON : STATUS_ICON[yard.status];
-    group.append(icon);
-    if (yard.kind !== "leaf" || island) {
-      const label = svg("text", { x, y: y + r + 0.065, class: "wl-label", "text-anchor": "middle" });
-      label.textContent = yard.damage && yard.status === "open" ? `${yardName(yard)} ${yard.damage}%` : yardName(yard);
-      group.append(label);
-    }
-    const choose = () => this.select(this.selected === yard.baseid ? null : yard.baseid);
-    group.addEventListener("click", (event) => {
-      event.stopPropagation();
-      choose();
-    });
-    group.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        choose();
-      }
-    });
-    return group;
-  }
-
-  /** The Astrolabe's arm as a tree, outside in: its 3 outer leaves, junction, 2 inner leaves, junction, then the throne. */
-  private armTree(state: WastelandState, arm: number): HTMLElement {
-    const yards = armYards(state, arm);
-    const throne = state.yards.find((yard) => yard.kind === "throne");
-    const tree = el("ol", "wl-tree");
-    const rows: WastelandYard[][] = [
-      yards.filter((yard) => yard.ring === 0),
-      yards.filter((yard) => yard.ring === 1),
-      yards.filter((yard) => yard.ring === 2),
-      yards.filter((yard) => yard.ring === 3),
-      throne ? [throne] : [],
-    ];
-    rows.forEach((row, index) => {
-      const item = el("li", `wl-tree__row wl-tree__row--${index}`);
-      const ring = state.rings.find((one) => one.ring === index);
-      item.append(el("span", "wl-tree__ring", `${ring?.name ?? ""} · Day ${ringDay(state, index) ?? "?"}`));
-      const plaques = el("div", "wl-tree__plaques");
-      for (const yard of row) plaques.append(this.plaque(state, yard));
-      item.append(plaques);
-      tree.append(item);
-    });
-    return tree;
-  }
-
-  private plaque(state: WastelandState, yard: WastelandYard): HTMLButtonElement {
-    const called = state.call?.baseid === yard.baseid;
-    const plaque = button("", `wl-plaque wl-plaque--${yard.kind} wl-plaque--${yard.status}${this.selected === yard.baseid ? " wl-plaque--selected" : ""}`, () =>
-      this.select(yard.baseid),
-    );
-    plaque.dataset["baseid"] = yard.baseid;
-    plaque.append(
-      el("span", "wl-plaque__icon", called ? CALL_ICON : STATUS_ICON[yard.status]),
-      el("span", "wl-plaque__name", yardName(yard)),
-      el("span", "wl-plaque__state", yard.status === "open" && yard.damage ? `${yard.damage}%` : STATUS_WORDS[yard.status]),
-    );
-    if (yard.status === "open" && yard.damage) {
-      const bar = el("span", "wl-plaque__bar");
-      bar.style.setProperty("--wl-damage", `${yard.damage}%`);
-      plaque.append(bar);
-    }
-    return plaque;
-  }
-
-  /** The arms' progress, for the Astrolabe's overview. */
-  private armList(state: WastelandState): HTMLElement {
-    const list = el("div", "wl-arms");
-    for (let arm = 0; arm < 6; arm++) {
-      const progress = armProgress(state, arm);
-      const row = button("", "wl-arms__row", () => this.show("arm", arm));
-      row.append(
-        el("strong", "", `Arm ${ARM_NAMES[arm]}`),
-        el("span", "", `${progress.cleared}/7 cleared`),
-        el("span", progress.open > 0 ? "wl-arms__open" : "wl-arms__none", progress.open > 0 ? `${progress.open} open` : "—"),
-      );
-      list.append(row);
-    }
-    return list;
-  }
-
-  /** Every yard grouped by status, for A's phone list and B's Targets. */
+  /** The yards ready to attack (B's Targets), the most damaged first. */
   private yardList(state: WastelandState, readyOnly = false): HTMLElement {
     const list = el("div", "wl-list");
     const groups: [string, WastelandYard[]][] = readyOnly
@@ -642,28 +333,29 @@ export class WastelandScreen {
       : [
           ["Open now", readyYards(state)],
           ["Locked", state.yards.filter((yard) => yard.status === "locked")],
-          ["Opens soon", state.yards.filter((yard) => yard.status === "waiting")],
-          ["Cleared", state.yards.filter((yard) => yard.status === "cleared")],
         ];
     for (const [title, yards] of groups) {
       if (yards.length === 0) continue;
       list.append(el("h3", "wl-heading", `${title} (${yards.length})`));
-      for (const yard of title === "Opens soon" ? yards.slice(0, 6) : yards) list.append(this.yardRow(state, yard, yard.status === "open"));
+      for (const yard of yards) list.append(this.yardRow(state, yard, yard.status === "open"));
     }
+    if (list.childElementCount === 0) list.append(el("p", "wl-hint", "Nothing to attack right now. The next ring opens soon."));
     return list;
   }
 
-  /** One yard as a row (lists) or a card (D's deck): name, state, damage, Attack. */
+  /** One yard as a row: name, state, damage, Attack. Hovering it lights its yard on the map. */
   private yardRow(state: WastelandState, yard: WastelandYard, attack: boolean): HTMLElement {
     const row = el("div", `wl-row wl-row--${yard.status}`);
     const pick = button("", "wl-row__pick", () => this.select(yard.baseid));
     pick.dataset["baseid"] = yard.baseid;
     pick.append(
-      el("span", `wl-row__icon wl-row__icon--${yard.kind}`, STATUS_ICON[yard.status]),
+      el("span", `wl-row__icon wl-row__icon--${yard.kind}`, state.call?.baseid === yard.baseid ? CALL_ICON : STATUS_ICON[yard.status] || "·"),
       el("span", "wl-row__name", yardName(yard)),
       el("span", "wl-row__line", yard.status === "open" ? `${RING_KIND_WORDS[yard.ring]} · ${toughnessSkulls(yard.toughness)}` : yardLine(state, yard)),
     );
     row.append(pick);
+    row.addEventListener("mouseenter", () => this.flake.highlight(yard.baseid));
+    row.addEventListener("mouseleave", () => this.flake.highlight(null));
     if (yard.status === "open" && yard.damage) {
       const bar = el("div", "wl-row__bar");
       const fill = el("div", "wl-row__fill");
@@ -686,12 +378,13 @@ export class WastelandScreen {
   /** The yard's card: name, status, facts, why not yet, Attack and Call for help. */
   private yardCard(state: WastelandState, yard: WastelandYard): HTMLElement {
     const own = state.owner === null;
-    const card = el("section", `wl-card wl-card--${yard.status}`);
+    const card = el("section", `wl-card wl-card--${yard.status} wl-card--${yard.kind}`);
     card.setAttribute("aria-live", "polite");
+    card.dataset["baseid"] = yard.baseid;
     const head = el("div", "wl-card__head");
     head.append(
       el("h3", "wl-card__name", yardName(yard)),
-      el("span", `wl-chip wl-chip--${yard.status}`, `${STATUS_ICON[yard.status]} ${STATUS_WORDS[yard.status]}`),
+      el("span", `wl-chip wl-chip--${yard.status}`, `${STATUS_ICON[yard.status] || "⏳"} ${STATUS_WORDS[yard.status]}`),
     );
     const close = button("×", "btn btn--ghost btn--icon wl-card__close", () => this.select(null));
     close.setAttribute("aria-label", "Close the yard card");
@@ -730,13 +423,6 @@ export class WastelandScreen {
       card.append(el("p", "wl-card__note", state.call?.baseid === yard.baseid ? `Your friends can see this call. A friend who clears it earns ${state.helperShiny} Shiny.` : "Friends who help earn Shiny. You can also clear it alone."));
     }
     return card;
-  }
-
-  /** A phone's sheet: the card over the view it was picked from (A). */
-  private sheet(state: WastelandState, yard: WastelandYard): HTMLElement {
-    const sheet = el("div", "wl-sheet");
-    sheet.append(this.yardCard(state, yard));
-    return sheet;
   }
 
   private callsList(state: WastelandState): HTMLElement {

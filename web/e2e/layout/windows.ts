@@ -19,6 +19,7 @@ import {
   openShop,
   openSmartMove,
   openWaveIntro,
+  openWasteland,
   openYardCard,
   pressDock,
 } from "./game";
@@ -523,6 +524,39 @@ export const WINDOWS: readonly WindowCase[] = [
     closeButton: null,
     inSight: ".graphics-stopped__reload",
     open: openGraphicsStopped,
+  },
+  {
+    // The Frozen Wasteland's map (Frostmaw, round 2), look A (The Shattered Seal), a yard
+    // picked: the map, its zoom and the yard's card with Attack all in sight.
+    id: "wasteland-a",
+    label: "Frozen Wasteland, look A",
+    panel: ".wasteland--a",
+    items: null,
+    tabs: false,
+    inSight: ".wl-flake, .wl-zoom__btn, .wl-card__name, .wl-card__go",
+    open: (page) => openWasteland(page, "a"),
+  },
+  {
+    // The Frozen Wasteland's map (Frostmaw, round 2), look B (Frostmaw Expanse), a yard
+    // picked: the map, its zoom and the yard's card with Attack all in sight.
+    id: "wasteland-b",
+    label: "Frozen Wasteland, look B",
+    panel: ".wasteland--b",
+    items: null,
+    tabs: false,
+    inSight: ".wl-flake, .wl-zoom__btn, .wl-card__name, .wl-card__go",
+    open: (page) => openWasteland(page, "b"),
+  },
+  {
+    // The Frozen Wasteland's map (Frostmaw, round 2), look C (Six Broken Marches), a yard
+    // picked: the map, its zoom and the yard's card with Attack all in sight.
+    id: "wasteland-c",
+    label: "Frozen Wasteland, look C",
+    panel: ".wasteland--c",
+    items: null,
+    tabs: false,
+    inSight: ".wl-flake, .wl-zoom__btn, .wl-card__name, .wl-card__go",
+    open: (page) => openWasteland(page, "c"),
   },
 ];
 

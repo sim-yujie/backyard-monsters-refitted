@@ -236,6 +236,8 @@ const WINDOW_CLASSES = [
   ".xfer-tray",
   ".attack-window",
   ".base-window",
+  // The Frozen Wasteland's map (Frostmaw), from the build's preview.
+  ".wasteland",
   // A wave event's arrival pop-up (beta 10): it opens by itself on a yard
   // while a wave event is on, so it is closed with the rest.
   ".wave-intro",
@@ -852,5 +854,23 @@ export const openGraphicsStopped = async (page: Page): Promise<boolean> => {
   });
   if (!opened) return false;
   await page.locator(".overlay__layer .graphics-stopped__panel").first().waitFor({ timeout: 10_000 });
+  return true;
+};
+
+/**
+ * The Frozen Wasteland's map (Frostmaw's Christmas event, round 2) at its
+ * busiest, from the build's preview (`__wastelandPreview`): the sandbox yard
+ * has no Frostmaw run. A damaged yard is picked, so its card shows.
+ */
+export const openWasteland = async (page: Page, look: "a" | "b" | "c"): Promise<boolean> => {
+  const opened = await page.evaluate((which) => {
+    const open = (globalThis as Record<string, unknown>)["__wastelandPreview"];
+    if (typeof open !== "function") return false;
+    const shut = (open as (look: string) => unknown)(which);
+    (globalThis as Record<string, unknown>)["__repeatSheetClose"] = shut;
+    return typeof shut === "function";
+  }, look);
+  if (!opened) return false;
+  await page.locator(".overlay__layer .wasteland .wl-card").first().waitFor({ timeout: 10_000 });
   return true;
 };
