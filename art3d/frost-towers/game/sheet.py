@@ -29,6 +29,9 @@ TESLA = [("lightningtower", ["top.t1@2x.webp", -35, -62], ["shadow.t1.jpg", -31,
 CANNON = [("cannontower", ["top.t1@2x.webp", -33, -18], ["shadow.t1.jpg", -31, 22]),
           ("cannontower", ["top.t2@2x.webp", -33, -33], ["shadow.t2.jpg", -31, 17]),
           ("cannontower", ["top.t3@2x.webp", -33, -44], ["shadow.t3.jpg", -31, 12])]
+SNIPER = [("snipertower", ["top.t1@2x.webp", -40, -45], ["shadow.t1.jpg", -37, 12]),
+          ("snipertower", ["top.t2@2x.webp", -40, -75], ["shadow.t2.jpg", -37, 2]),
+          ("snipertower", ["top.t3@2x.webp", -40, -105], ["shadow.t3.jpg", -38, -4])]
 BLOCK = [("walls", ["top.3d1@2x.webp", -21, -21], ["shadow.3d1.jpg", -20, -2]),
          ("walls", ["top.3d5@2x.webp", -20, -20], ["shadow.3d5.jpg", -21, -2])]
 BOOBY = [("boobytrap", ["top.3d1@2x.webp", -14, 2], ["shadow.3d1.jpg", -1, 7])]
@@ -65,9 +68,14 @@ def place(bg, ox, oy, folder, top, shadow, strip=None):
 
 
 rows = [json.loads(l) for l in (HERE / "rows" / f"{NAME}.jsonl").read_text().splitlines()]
-tower = NAME in ("frostspire", "aurorabeacon", "hushtotem")
+tower = NAME in ("frostspire", "aurorabeacon", "hushtotem", "snowballmortar")
 items = []                                       # (label, folder, top, shadow, strip)
-if tower:
+if NAME == "snowballmortar":
+    for (f, t, s), n in zip(CANNON, (1, 2, 3)):
+        items.append((f"Cannon t{n}", f, t, s, None))
+    for (f, t, s), n in zip((SNIPER[0], SNIPER[2]), (1, 3)):
+        items.append((f"Sniper t{n}", f, t, s, None))
+elif tower:
     for (f, t, s), n in zip(TESLA, (1, 2, 3)):
         items.append((f"Tesla t{n}", f, t, s, None))
     for (f, t, s), n in zip(CANNON, (1, 2, 3)):
@@ -79,6 +87,8 @@ else:
 for r in rows:
     st = r.get("state", "")
     label = (f"t{r['level']}" if tower else "") + (f" {st}" if st else "")
+    if NAME == "snowballmortar" and not st:
+        label = f"Mortar t{r['level']}"
     strip = (r["anim"], CELL) if (CELL is not None and "anim" in r) else None
     items.append((label.strip() or "look", NAME, r["top"], r["shadow"], strip))
 

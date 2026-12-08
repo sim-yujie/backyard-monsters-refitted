@@ -22,7 +22,9 @@ match", `shadows.py`).
 | rimewall | Rime Wall | `*.3d1`, `*.3d1.damaged`, `*.3d1.destroyed` |
 | icespiketrap | Ice Spike Trap | `*.3d1` (armed, casts no shadow), `*.3d1.destroyed` (fired: the spikes up) |
 
-None of them turns (no headings). The towers' idle glow: 32 cells, only the crystals and runes change.
+| snowballmortar | Snowball Mortar (desk f3d-mortar-r4) | `top`, `body`, `turret.t<n>.g8` (idle, 32 headings), `fire.t<n>.g16` (throw + reload), `shadow.t<n>`, `*.t<n>.damaged`, `*.t1.destroyed` |
+
+None of the first five turns (no headings). The towers' idle glow: 32 cells, only the crystals and runes change.
 
 ## Wiring (later, with the combat code)
 
@@ -39,3 +41,23 @@ None of them turns (no headings). The towers' idle glow: 32 cells, only the crys
 `render_all.sh` (Blender, GPU lock), `compose.py`, `web/tools/tower-tiers/export3d_buildings.py <folder> render/<x>
 <folder>:damaged ... > rows/<folder>.jsonl`, then `shadows.py` (once, on a fresh export), `copies.py`, `sheet.py`,
 `loopfilm.py`. `swap.py` / `shoot.mjs` are the local in-game check only (never commit the swap).
+
+## Snowball Mortar (turns, throws)
+
+Made by `mortar_game.py` (Blender, neon's own rig and poses from `neon-b/scripts/mortar_prod.py`) and
+`mortar_export.py`; rows in `rows/snowballmortar.jsonl`, aims in `rows/snowballmortar-aim.json`.
+
+- **Idle turret** `turret.t<n>.g8@2x.webp`: the loaded, cocked turret at 32 headings, cell k faces ground bearing
+  11.25 k (the game's turret rule), wrapped 8 a row (`grid: 8`, as the Aerial Defense's). This is the existing
+  `TierTurret` format: `turret: { body, strip, grid: 8, pivot, aim }` turns it with no new code.
+- **Fire strip** `fire.t<n>.g16@2x.webp`: 5 poses x 32 headings = 160 cells, cell `pose * 32 + heading`, 16 a row,
+  same pivot. Poses are neon frames 9 (whip), 12 (release: arm on the front crossbar, bucket empty), 28 (crank back),
+  36 (frost vortex), 45 (spikes pop). Timeline (neon's 24 fps, 2.5 s), in `fire.timeline` of each row:
+  idle 0-8 (9 frames), pose 0 9-11 (3), **pose 1 12-25 (14): the release, spawn the projectile on its first frame**,
+  pose 2 26-31 (6), pose 3 32-41 (10), pose 4 42-47 (6), idle 48-59 (12). `release_row` = 1.
+- **Aim** (`snowballmortar-aim.json`, the `TurretAim` shape): `aim` = each cell's ground bearing as seen on screen,
+  `muzzle` = the launch point (where the ball leaves the bucket, neon's `compute_launch_origin`) from the pivot, 1x px.
+  Same numbers as neon's `prod/t<n>/aim.json` `launch_offset_from_ground_1x` (pivot is 11.7 px above the ground
+  middle). No `tilt`: the game should lob its own snowball from `muzzle`.
+- Wiring: a `fire` field on `TierTurret` (or a mortar-only rule in `towerFx.ts`) that, on a shot, plays the timeline
+  above from the fire strip at the tower's current heading cell, then returns to the idle strip.

@@ -41,6 +41,26 @@ def tiers(name, froms):
 
 
 swaps = {n: tiers(n, [1, 5, 7]) for n in ("frostspire", "aurorabeacon", "hushtotem") if n in rows}
+
+
+def mortar(froms):
+    """The Snowball Mortar as the Cannon (20): its idle turret strip turns as the Cannon's barrel does."""
+    pre = "../snowballmortar/"
+    aims = json.loads((HERE / "rows/snowballmortar-aim.json").read_text())
+    out = []
+    for r, f in zip([r for r in rows["snowballmortar"] if "state" not in r], froms):
+        tu = r["turret"]
+        t = {"from": f, "top": [pre + r["top"][0], *r["top"][1:]], "shadow": [pre + r["shadow"][0], *r["shadow"][1:]],
+             "lift": 0, "turret": {"body": [pre + tu["body"][0], *tu["body"][1:]],
+                                   "strip": [pre + tu["strip"][0], *tu["strip"][1:]], "grid": 8, "pivot": tu["pivot"],
+                                   "aim": aims[f"snowballmortar.t{r['level']}"]}}
+        for st in ("damaged", "destroyed"):
+            s = next((x for x in rows["snowballmortar"] if x.get("state") == st and x["level"] == r["level"]), None) or \
+                next((x for x in rows["snowballmortar"] if x.get("state") == st), None)
+            if s:
+                t[st] = {"top": [pre + s["top"][0], *s["top"][1:]], "shadow": [pre + s["shadow"][0], *s["shadow"][1:]]}
+        out.append(t)
+    return out
 src = TS.read_text()
 if MARK in src:
     src = src[:src.index(MARK)]
@@ -48,6 +68,9 @@ src += f"""{MARK}
 {{
   const swap = (() => {{ try {{ return window.localStorage.getItem("frostSwap"); }} catch {{ return null; }} }})();
   const towers: Record<string, unknown> = {json.dumps(swaps)};
+  if (swap === "snowballmortar") {{
+    for (const t of [TOWER_TIER_ART, NEW_ART] as Record<number, unknown>[]) t[20] = {json.dumps(mortar([1, 4, 7])) if "snowballmortar" in rows else "null"};
+  }}
   if (swap && towers[swap]) {{
     for (const t of [TOWER_TIER_ART, NEW_ART] as Record<number, unknown>[]) t[25] = towers[swap];
     for (const t of [BUILDING_3D_ART, NEW_ART] as Record<number, unknown>[]) {{

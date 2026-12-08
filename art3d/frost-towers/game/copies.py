@@ -16,6 +16,8 @@ import make_copies as M  # noqa: E402
 
 for rows_file in sorted((HERE / "rows").glob("*.jsonl")):
     name = rows_file.stem
+    if sys.argv[1:] and name not in sys.argv[1:]:
+        continue
     for line in rows_file.read_text().splitlines():
         r = json.loads(line)
         pics = [(r["top"][0], None)]
@@ -23,6 +25,11 @@ for rows_file in sorted((HERE / "rows").glob("*.jsonl")):
             pics.append((r["body"][0], None))
         if "anim" in r:
             pics.append((r["anim"][0], (r["anim"][3], r["anim"][4])))
+        if "turret" in r:
+            pics.append((r["turret"]["body"][0], None))
+            pics.append((r["turret"]["strip"][0], (r["turret"]["strip"][3], r["turret"]["strip"][4])))
+        if "fire" in r:
+            pics.append((r["fire"]["strip"][0], (r["fire"]["strip"][3], r["fire"]["strip"][4])))
         for file, cell in pics:
             use = {"strips": [{"w": cell[0], "h": cell[1]}] if cell else [], "frames": [], "whole": False}
             M.one((f"assets/buildings/{name}/{file}", use))

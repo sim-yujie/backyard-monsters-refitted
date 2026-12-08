@@ -409,6 +409,20 @@ def damaged(seed):
         bpy.context.collection.objects.link(d)
         lay_down(d, rng)
         scatter(d, [o for o in model_objects() if o is not d], rng, 0.95, 1.25, 0.3, around=75)
+    if crystal is None:
+        # no glow crystal (the Snowball Mortar): its highest piece (the loaded snowball) and what sits on it knocked
+        # to the ground in front instead
+        cands = [o for o in objs if max(box_of(o)[1] - box_of(o)[0]) > 0.12]
+        top = max(cands, key=lambda o: box_of(o)[1].z)
+        tlo, thi, _ = box_of(top)
+        pad = Vector((0.1, 0.1, 0.1))
+        group = [o for o in objs if o is not top and all(tlo[i] - pad[i] <= box_of(o)[2][i] <= thi[i] + pad[i]
+                                                          for i in range(3))]
+        for ob in group:
+            ob.parent = top
+            ob.matrix_parent_inverse = top.matrix_world.inverted()
+        lay_down(top, rng)
+        scatter(top, [o for o in objs if o is not top and o not in group], rng, 0.95, 1.2, 0.5, around=55)
     print("DAMAGED", "crystal" if crystal else "no crystal", "height", round(hi - lo, 2))
 
 
@@ -516,6 +530,11 @@ def wallwreck(seed):
 
 # -------------------------------------------------------------------------------------------------------------- main
 gpu()
+# TURN=<object>:<degrees>: an object turned about its up axis first (the Mortar's turret to the heading of its still)
+if __import__("os").environ.get("TURN"):
+    _name, _deg = __import__("os").environ["TURN"].split(":")
+    bpy.data.objects[_name].rotation_euler = (0, 0, -math.radians(float(_deg)))
+    bpy.context.view_layer.update()
 frame_camera()
 if MODE == "still":
     still()

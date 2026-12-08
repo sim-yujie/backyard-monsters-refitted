@@ -1,7 +1,9 @@
 """shadows.py : the frost defences' ground shadows made to match the Modern 3D towers' beside them (owner, Review Desk
 8 Dec 2026: "Shorten to match"). Run after the export (it rewrites the shadow files and the rows in game/rows/).
 
-    uv run --no-project --with numpy --with pillow python -I shadows.py
+    uv run --no-project --with numpy --with pillow python -I shadows.py <folder> [<folder> ...]
+
+Run it once per fresh export (the wall's and trap's clean-up is not to be run twice on the same file).
 
 - The three towers (every tier, damaged and destroyed): the game's own stand-in shadow, the one the Tesla's and the
   Cannon's tiers stand on (`web/tools/tower-tiers/export.py` `shadow()`): the look's silhouette (its 1x picture) leaned
@@ -12,6 +14,7 @@
   Heavy Trap's fired one (the fired trap).
 """
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -20,7 +23,7 @@ from PIL import Image, ImageFilter
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 B = ROOT / "server" / "public" / "assets" / "buildings"
-TOWERS = ("frostspire", "aurorabeacon", "hushtotem")
+TOWERS = ("frostspire", "aurorabeacon", "hushtotem", "snowballmortar")
 PAD = 8
 # the reference's darkest point (255 - the JPEG's lowest grey): walls/shadow.3d1.jpg 222 (destroyed 210),
 # heavytrap/shadow.3d1.destroyed.jpg 183
@@ -68,8 +71,8 @@ def cleaned_shadow(name, row):
     return [file, int(x + sx0), int(y + sy0)]
 
 
-for p in sorted((HERE / "rows").glob("*.jsonl")):
-    name = p.stem
+for name in sys.argv[1:]:
+    p = HERE / "rows" / f"{name}.jsonl"
     rows = [json.loads(l) for l in p.read_text().splitlines()]
     for r in rows:
         if not r["shadow"]:
