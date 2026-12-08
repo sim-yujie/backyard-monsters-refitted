@@ -21,7 +21,8 @@ import {
   FROSTMAW_LORE,
   FROST_TRIBE,
   FROST_GOOD_DEFENCE,
-  FROST_PRIZE_LINE,
+  FROST_PRIZE_WHERE,
+  frostPrizeName,
   FROST_THREAT_HINT,
   MYSTERY,
   MYSTERY_LEAD,
@@ -52,6 +53,7 @@ import "@/ui/styles/raid.css";
 import "@/ui/styles/frost-raid.css";
 import "@/ui/styles/inferno-raid.css";
 import { classicLook } from "@/game/classicLook";
+import { buildPictureUrl } from "@/game/yard/buildButtonArt";
 import {
   INFERNO_ALERT_TITLE,
   INFERNO_FREQUENCY_HINTS,
@@ -561,6 +563,22 @@ export interface RaidRepairOffer {
 }
 
 /**
+ * The winter trophy beating the Christmas chain's step 5 paid (neon r1): its
+ * build picture, "+1 <name>", and where to find it, on a frosted banner.
+ */
+const prizeBanner = (type: number): HTMLElement => {
+  const banner = element("div", "raid-result__prize");
+  const picture = document.createElement("img");
+  picture.className = "raid-result__prize-picture";
+  picture.src = buildPictureUrl(type, "main");
+  picture.alt = "";
+  const words = element("div", "raid-result__prize-words");
+  words.append(element("strong", "raid-result__prize-name", `+1 ${frostPrizeName(type)}`), element("span", "raid-result__prize-where", FROST_PRIZE_WHERE));
+  banner.append(picture, words);
+  return banner;
+};
+
+/**
  * The result (`ATTACK.as:1006-1090`): "well defended" with the +10 Shiny it
  * paid, or the poor defence's lines with what the raiders took and Repair
  * now. Every damaged building is repairing already (D3).
@@ -599,7 +617,7 @@ export const raidResultPopup = (result: RaidResult, repair: RaidRepairOffer | nu
     parts.push(reward);
   }
   // Beating the Christmas chain's step 5: the winter decoration, once ever (owner, 8 Dec 2026).
-  if (result.decoration !== undefined) parts.push(element("p", "raid-result__reward raid-result__prize", FROST_PRIZE_LINE));
+  if (result.decoration !== undefined) parts.push(prizeBanner(result.decoration));
   if (anyStolen(result)) {
     const stolen = element("div", "raid-result__stolen");
     const list = element("span", "res-list");

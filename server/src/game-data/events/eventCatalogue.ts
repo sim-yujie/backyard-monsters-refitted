@@ -73,6 +73,8 @@ export interface NumberField {
   readonly max: number;
   /** A placeholder the owner has not approved yet. */
   readonly notFinal?: true;
+  /** One plain line under the field: why the pre-fill is what it is. */
+  readonly hint?: string;
 }
 
 export interface EventFact {
@@ -304,24 +306,40 @@ export const EVENT_CATALOGUE: readonly CatalogueEntry[] = [
     event: "frostmaw",
     name: "Frostmaw (Christmas)",
     kind: "frost",
-    kindLabel: "Frost chain",
+    kindLabel: "5-day story event",
     blurb:
-      "Every player gets 5 steps, one a day: a snowstorm, a watcher in the snow, then 3 frost raids. The last is led by Krampus and reveals Frostmaw. After that, some wild raids are Frostmaw's.",
+      "Every player gets 5 steps, one a day: a snowstorm, a watcher in the snow, then 3 frost raids, the last led by Krampus. After that, some wild raids are Frostmaw's. Can run alongside the Christmas calendar.",
     usualHours: 14 * DAY_HOURS,
     minHours: 5 * DAY_HOURS,
     maxHours: 60 * DAY_HOURS,
     defaultRepeat: "yearly",
     numbers: [
-      { key: "gapHours", label: "Hours between one step and the next", unit: "hours", scale: 1, min: 1, max: 168 },
-      { key: "chance", label: "After all 5 steps: chance a wild raid is Frostmaw's", unit: "%", scale: 1, min: 0, max: 100 },
+      {
+        key: "gapHours",
+        label: "Time between steps",
+        unit: "hours",
+        scale: 1,
+        min: 1,
+        max: 168,
+        hint: "23 hours, not 24, so a player who comes back at the same time each day gets the next step.",
+      },
+      {
+        key: "chance",
+        label: "Frostmaw raid chance after step 5",
+        unit: "%",
+        scale: 1,
+        min: 0,
+        max: 100,
+        hint: "Once a player has done all 5 steps, this share of their wild raids are Frostmaw's until the event ends.",
+      },
     ],
     defaults: { gapHours: FROST_CHAIN_GAP_HOURS, chance: FROST_AFTER_CHAIN_PERCENT },
     facts: [
-      { label: "Who", text: "Every player past the guided start" },
-      { label: "Steps", text: "1 snowstorm, 2 a watcher, 3-5 frost raids (the 5th with Krampus)" },
-      { label: "Leader", text: `Krampus at level ${FROST_CHAMPION_LEVEL}, from step 5 on` },
-      { label: "Prize", text: "Usual raid Shiny; beating step 5 also gives a winter decoration" },
-      { label: "Ends", text: "No step comes after the end date; normal raids come back" },
+      { label: "Who", text: "Every player who has finished the tutorial" },
+      { label: "Steps", text: "Step 1: snowstorm · Step 2: watcher · Steps 3-5: frost raids" },
+      { label: "Boss", text: `Krampus at level ${FROST_CHAMPION_LEVEL}: leads step 5 and every later Frostmaw raid` },
+      { label: "Rewards", text: "The usual 10 Shiny for a 90% defence, and a one-time winter trophy for beating step 5" },
+      { label: "When it ends", text: "No more steps, and wild raids go back to normal" },
     ],
   },
 ];

@@ -4,6 +4,7 @@ import { classicLook } from "@/game/classicLook";
 import { PAINTED_MONSTERS } from "@/game/portraits";
 import { MOLOCH, isInfernoRaid } from "./infernoRaid";
 import { tribeTitle } from "./raidText";
+import { buildingName } from "@/game/yard/buildingArt";
 
 /**
  * Frostmaw's frost raids (beta 10, owner 29 Nov 2026,
@@ -70,8 +71,11 @@ export const FROST_THREAT_HINT = "This raid won't change your Threat.";
 export const FROST_GOOD_DEFENCE = `You held off ${FROSTMAW}'s frost raid!`;
 
 /** The reveal's lore line: the owner's pick of three drafts (desk, 30 Nov 2026). */
-/** The result's line when beating the Christmas chain's step 5 paid the winter decoration. */
-export const FROST_PRIZE_LINE = "Winter prize: a Frostmaw decoration. Find it in your decorations.";
+/** Where the winter trophy beating the Christmas chain's step 5 paid is (the result's banner, neon r1). */
+export const FROST_PRIZE_WHERE = "Winter trophy · Build → Decorations";
+
+/** The trophy's name for the banner: its building name, or a plain one. */
+export const frostPrizeName = (type: number): string => buildingName(type) ?? "Frostmaw trophy";
 
 export const FROSTMAW_LORE = "Old as the first snowfall, he sends his frozen tribe to any yard that burns too warm.";
 

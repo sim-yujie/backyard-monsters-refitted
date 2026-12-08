@@ -144,6 +144,20 @@ interface CheckState {
   error: string | null;
 }
 
+/**
+ * Frostmaw's length rule (neon r1): 5 steps need 4 gaps and a day; extra days
+ * give catch-up time and more Frostmaw raids. Amber when the run is too short
+ * for its gap.
+ */
+const frostRule = (hours: number, gap: unknown): HTMLElement => {
+  const gapHours = typeof gap === "number" && gap > 0 ? gap : 23;
+  const needed = 4 * gapHours + 24;
+  const days = Math.ceil(needed / 24);
+  return hours < needed
+    ? h("p", { class: "ev-rule ev-rule-warn" }, icon("snow", 14), `At ${gapHours} hours between steps, players need at least ${days} days to do all 5 steps.`)
+    : h("p", { class: "ev-rule" }, icon("snow", 14), "5 steps, about one a day. Extra days give catch-up time and more days of Frostmaw raids.");
+};
+
 export class EventsView {
   /** The page body (below the page title). */
   readonly element = h("div", { class: "ev-page" });
@@ -343,7 +357,7 @@ export class EventsView {
     const live = run.live;
     const out: Child[] = [];
     if (live?.playersToday === null || !live) {
-      out.push(h("span", { class: "ev-live-num" }, "Players are not counted for this event"));
+      out.push(h("span", { class: "ev-live-num" }, "Runs by itself for every player (no live count)"));
     } else {
       out.push(h("span", { class: "ev-live-num" }, h("strong", {}, players(live.playersToday)), ` ${live.playersToday === 1 ? "player" : "players"} taking part today`));
     }
@@ -970,7 +984,9 @@ export class EventsView {
         ? h("p", { class: "ev-rule" }, icon("waves", 14), "Only one wave event can run at a time.")
         : e.kind === "calendar"
           ? h("p", { class: "ev-rule" }, icon("calendar", 14), `At least ${lengthWords(e.minHours)}: the login calendar has 14 daily gifts. Longer runs get catch-up days.`)
-          : null;
+          : e.kind === "frost"
+            ? frostRule(d.hours, d.numbers.gapHours)
+            : null;
 
     const repeatChanged = !!d.orig && d.repeat !== d.orig.repeat;
     const scope =
@@ -1014,6 +1030,8 @@ export class EventsView {
             : null;
 
     const body: Child[] = [
+      // Frostmaw's sheet says first what the event is (neon r1): its numbers speak of "steps".
+      e.kind === "frost" ? h("p", { class: "ev-muted ev-hint ev-blurb" }, e.blurb) : null,
       ...this.checkBoxes(state, fallbackOverlaps, (t) => setStart(t)),
       h(
         "section",
@@ -1227,7 +1245,7 @@ export class EventsView {
     return h(
       "div",
       { class: "ev-nfield" },
-      h("span", { class: "ev-label" }, "Set in code (read only)"),
+      h("span", { class: "ev-label" }, "Fixed rules (not editable here)"),
       h("ul", { class: "ev-facts" }, ...e.facts.map((f) => h("li", {}, h("strong", {}, `${f.label}: `), f.text))),
     );
   }
@@ -1289,6 +1307,7 @@ export class EventsView {
         f.unit ? h("span", { class: "ev-unit" }, f.unit) : null,
       ),
       v <= f.min || v >= f.max ? h("span", { class: "ev-why" }, `From ${range}${f.unit === "%" ? "%" : ""}: ${v <= f.min ? "this is the least" : "this is the most"}.`) : null,
+      f.hint ? h("span", { class: "ev-muted ev-hint" }, f.hint) : null,
     );
   }
 
