@@ -226,6 +226,8 @@ export const REAL_ACTION_ROUTES: readonly RealActionRoute[] = [
   { method: "POST", path: "/api/:apiVersion/bm/raid/frequency" },
   // The Frozen Wasteland's Call for help: a click that asks friends in.
   { method: "POST", path: "/api/:apiVersion/bm/wasteland/help" },
+  // And its attack's start (its save is /base/save), as the Inferno's.
+  { method: "POST", path: "/api/:apiVersion/bm/wasteland/attack/start" },
   // The in-game check (#273), answered right: the player is there after all.
   { method: "POST", path: "/api/:apiVersion/bm/presence/check/answer", when: isSolvedCheck },
   // Yard actions.
