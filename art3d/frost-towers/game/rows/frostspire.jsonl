@@ -1,7 +1,7 @@
-{"building": "frostspire", "type": null, "level": 1, "top": ["top.t1@2x.webp", -34, -40], "shadow": ["shadow.t1.jpg", -4, 14], "body": ["body.t1@2x.webp", -34, -40], "anim": ["anim.t1@2x.webp", -18, -41, 34, 70, 32], "bytes": 99395}
-{"building": "frostspire", "type": null, "level": 2, "top": ["top.t2@2x.webp", -34, -56], "shadow": ["shadow.t2.jpg", -4, 11], "body": ["body.t2@2x.webp", -34, -56], "anim": ["anim.t2@2x.webp", -19, -57, 36, 86, 32], "bytes": 129978}
-{"building": "frostspire", "type": null, "level": 3, "top": ["top.t3@2x.webp", -34, -72], "shadow": ["shadow.t3.jpg", -4, 7], "body": ["body.t3@2x.webp", -34, -72], "anim": ["anim.t3@2x.webp", -20, -73, 36, 102, 32], "bytes": 150393}
-{"building": "frostspire", "type": null, "level": 1, "state": "damaged", "top": ["top.t1.damaged@2x.webp", -40, -18], "shadow": ["shadow.t1.damaged.jpg", -38, 15], "bytes": 11426}
-{"building": "frostspire", "type": null, "level": 2, "state": "damaged", "top": ["top.t2.damaged@2x.webp", -36, -28], "shadow": ["shadow.t2.damaged.jpg", -32, 12], "bytes": 12112}
-{"building": "frostspire", "type": null, "level": 3, "state": "damaged", "top": ["top.t3.damaged@2x.webp", -37, -42], "shadow": ["shadow.t3.damaged.jpg", -35, 9], "bytes": 13144}
-{"building": "frostspire", "type": null, "level": 1, "state": "destroyed", "top": ["top.t1.destroyed@2x.webp", -48, -3], "shadow": ["shadow.t1.destroyed.jpg", -44, 10], "bytes": 11619}
+{"building": "frostspire", "type": null, "level": 1, "top": ["top.t1@2x.webp", -34, -40], "shadow": ["shadow.t1.jpg", -32, 13], "body": ["body.t1@2x.webp", -34, -40], "anim": ["anim.t1@2x.webp", -18, -41, 34, 70, 32], "bytes": 99395}
+{"building": "frostspire", "type": null, "level": 2, "top": ["top.t2@2x.webp", -34, -56], "shadow": ["shadow.t2.jpg", -32, 8], "body": ["body.t2@2x.webp", -34, -56], "anim": ["anim.t2@2x.webp", -19, -57, 36, 86, 32], "bytes": 129978}
+{"building": "frostspire", "type": null, "level": 3, "top": ["top.t3@2x.webp", -34, -72], "shadow": ["shadow.t3.jpg", -32, 2], "body": ["body.t3@2x.webp", -34, -72], "anim": ["anim.t3@2x.webp", -20, -73, 36, 102, 32], "bytes": 150393}
+{"building": "frostspire", "type": null, "level": 1, "state": "damaged", "top": ["top.t1.damaged@2x.webp", -40, -18], "shadow": ["shadow.t1.damaged.jpg", -38, 24], "bytes": 11426}
+{"building": "frostspire", "type": null, "level": 2, "state": "damaged", "top": ["top.t2.damaged@2x.webp", -36, -28], "shadow": ["shadow.t2.damaged.jpg", -33, 21], "bytes": 12112}
+{"building": "frostspire", "type": null, "level": 3, "state": "damaged", "top": ["top.t3.damaged@2x.webp", -37, -42], "shadow": ["shadow.t3.damaged.jpg", -36, 18], "bytes": 13144}
+{"building": "frostspire", "type": null, "level": 1, "state": "destroyed", "top": ["top.t1.destroyed@2x.webp", -48, -3], "shadow": ["shadow.t1.destroyed.jpg", -45, 27], "bytes": 11619}
