@@ -360,7 +360,8 @@ export const buildPathGrid = (yard: EngineYard): PathGrid => {
     if (building.hp <= 0 && building.kind !== "mushroom") continue;
     stamp(building, 1);
     if (blocksPathing(building.type)) register(building, building.id);
-    if (building.type === WALL_SIGHT_TYPE) sightBlockers.add(building.id);
+    // A Frostmaw Rime Wall (165, `frostmaw.ts`) is a Block of ice: it blocks a shot too.
+    if (building.type === WALL_SIGHT_TYPE || building.type === 165) sightBlockers.add(building.id);
   }
 
   /**

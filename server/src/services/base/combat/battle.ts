@@ -1,4 +1,5 @@
 import type { CombatTargetKind } from "../../../game-rules/combat/index.js";
+import { TRAP_TYPES as RULES_TRAP_TYPES } from "../../../game-rules/combat/damagePercent.js";
 import type { JsonObject } from "../../../types/JsonObject.js";
 import { MAX_CHECKPOINT_TICK, parseFlingLog } from "../attackCheckpoint.js";
 import type { AttackSession } from "../attackSession.js";
@@ -340,7 +341,8 @@ export interface ClientBattle {
   readonly champion?: unknown;
 }
 
-const TRAP_TYPES: ReadonlySet<number> = new Set([24, 117]);
+/** The trap types: the Booby, the Heavy and Frostmaw's Ice Spike Trap (`damagePercent.ts`). */
+const TRAP_TYPES: ReadonlySet<number> = new Set(RULES_TRAP_TYPES);
 
 /** The trap ids of a stored `buildingdata` the save's copy leaves out. */
 const trapsLeftOut = (stored: JsonObject | null | undefined, sent: unknown): number[] => {

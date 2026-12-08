@@ -45,7 +45,8 @@ export const MUSHROOM_TYPE = 7;
  * skips `BWALL` on both sides (`:444-451`). They still carry a health entry, so
  * they are in the `drop` the damage bound is read against (§2.3).
  */
-export const WALL_TYPES: readonly number[] = [17, 18];
+/** And the Frostmaw Rime Wall, 165 (`frostmaw.ts`). */
+export const WALL_TYPES: readonly number[] = [17, 18, 165];
 
 /**
  * The two trap types: `BUILDING24` and `BUILDING117`, the latter a heavy trap.
@@ -53,7 +54,8 @@ export const WALL_TYPES: readonly number[] = [17, 18];
  * A trap that has fired is written into the health map as 0 and contributes to
  * neither side of the sum (`:437-441`).
  */
-export const TRAP_TYPES: readonly number[] = [24, 117];
+/** And the Frostmaw Ice Spike Trap, 166 (`frostmaw.ts`). */
+export const TRAP_TYPES: readonly number[] = [24, 117, 166];
 
 /**
  * The type whose entry expires on a timer and then stops counting.
