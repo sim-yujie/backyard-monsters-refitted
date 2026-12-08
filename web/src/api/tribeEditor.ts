@@ -201,3 +201,83 @@ export const loadInfernoEditYard = (from: string): Promise<InfernoYardResponse> 
 /** "Save as Gauntlet yard N" / "Save as Moloch tier yard N". */
 export const saveInfernoYard = (body: InfernoSaveBody): Promise<InfernoSaveResponse> =>
   postJson<InfernoSaveResponse>(`${INFERNO_PREFIX}/save`, { ...body });
+
+/* ── The Wasteland mode (owner, 8 Dec 2026) ─────────────────────────────
+ *
+ *   GET  /api/:apiVersion/dev/tribe-editor/wasteland/status
+ *   GET  /api/:apiVersion/dev/tribe-editor/wasteland/yard   n
+ *   POST /api/:apiVersion/dev/tribe-editor/wasteland/save   n, label, buildingdata
+ *
+ * The Frozen Wasteland's 43 Frostmaw yards, copied from live yards and tuned
+ * here (`server/src/controllers/tribeEditor/wastelandEditor.ts`).
+ */
+
+const WASTELAND_PREFIX = `${PREFIX}/wasteland`;
+
+export interface WastelandYardSummary {
+  /** 1-43. */
+  n: number;
+  /** "301"-"343". */
+  baseid: string;
+  /** 0 outer leaves … 4 the Ice Throne. */
+  ring: number;
+  kind: "leaf" | "junction" | "throne";
+  /** 1-5. */
+  toughness: number;
+  /** "Outer leaf 2, arm 3", "Ice Throne". */
+  name: string;
+  label: string;
+  /** "live TH5 yard", "live TH5 yard, edited". */
+  from: string;
+  savedAt: string;
+  saved: boolean;
+}
+
+export interface WastelandEditorStatus extends ApiEnvelope {
+  enabled: true;
+  yards: WastelandYardSummary[];
+}
+
+export interface WastelandYardResponse extends ApiEnvelope {
+  n: number;
+  name: string;
+  toughness: number;
+  saved: boolean;
+  label: string;
+  /** A main yard with `frostmaw: true`. */
+  yard: BaseLoadResponse;
+}
+
+export interface WastelandSaveBody {
+  n: number;
+  label: string;
+  buildingdata: BuildingDataMap;
+}
+
+export interface WastelandSaveResponse extends WastelandEditorStatus {
+  n: number;
+  label: string;
+  /** The yard's file, relative to the server folder. */
+  file: string;
+  buildings: number;
+}
+
+/** The Wasteland mode's status, or null when this server has the editor off (or an older server). */
+export const wastelandEditorStatus = async (): Promise<WastelandEditorStatus | null> => {
+  if (!tribeEditorBuild()) return null;
+  try {
+    const status = await get<WastelandEditorStatus>(`${WASTELAND_PREFIX}/status`);
+    return status.enabled === true ? status : null;
+  } catch (caught) {
+    if (caught instanceof ApiError) return null;
+    throw caught;
+  }
+};
+
+/** Wasteland yard `n`, to edit. */
+export const loadWastelandEditYard = (n: number): Promise<WastelandYardResponse> =>
+  get<WastelandYardResponse>(`${WASTELAND_PREFIX}/yard`, { n });
+
+/** "Save Wasteland yard N". */
+export const saveWastelandYard = (body: WastelandSaveBody): Promise<WastelandSaveResponse> =>
+  postJson<WastelandSaveResponse>(`${WASTELAND_PREFIX}/save`, { ...body });

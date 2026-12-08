@@ -107,7 +107,7 @@ describe("TribePicker", () => {
     expect(onOpenInferno).toHaveBeenCalledWith("gauntlet:4");
     expect(onOpen).not.toHaveBeenCalled();
 
-    picker.modeButtons!.tribe.click();
-    expect(picker.modeButtons!.tribe.getAttribute("aria-pressed")).toBe("true");
+    picker.modeButtons!.tribe!.click();
+    expect(picker.modeButtons!.tribe!.getAttribute("aria-pressed")).toBe("true");
   });
 });

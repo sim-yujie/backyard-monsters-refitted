@@ -9,7 +9,8 @@ import {
   type TrapPlacement,
   type YardResponse,
 } from "@/api/types";
-import { maxLevel, yardKindOf } from "@/game/yard/buildingCosts";
+import { FROSTIFY, FROSTMAW_LEVELS, FROSTMAW_NAMES, isFrostmawTower, isFrostmawType } from "@/game/combat/rules/frostmaw";
+import { maxLevel, nameOf, yardKindOf } from "@/game/yard/buildingCosts";
 import type { YardKind } from "@/game/yard/buildingCostData";
 
 /**
@@ -29,6 +30,13 @@ import type { YardKind } from "@/game/yard/buildingCostData";
  * The same holds for an Inferno yard in the editor's Inferno mode (owner,
  * 5 Dec 2026): its yard says `type: "inferno"`, so levels and the build
  * menu come from the Inferno's own building table ({@link TribeYardSim.kind}).
+ *
+ * And for a Frozen Wasteland yard in the Wasteland mode (owner, 8 Dec 2026;
+ * its load says `frostmaw: true`): Frostmaw's towers go to level 5, and a
+ * defence built from the build menu becomes Frostmaw's at once by its role
+ * ({@link FROSTIFY}: a Cannon a Snowball Mortar, a Sniper an Icicle Lance,
+ * a Tesla a Frost Spire, an Aerial Defense an Aurora Beacon, a bunker a Hush
+ * Totem, a Block a Rime Wall, a trap an Ice Spike Trap).
  */
 
 const ZERO_COST = { r1: 0, r2: 0, r3: 0, r4: 0 } as const;
@@ -69,11 +77,14 @@ export class TribeYardSim {
   private readonly clock: () => number;
   /** Which building table the yard reads: the Inferno's for an Inferno yard. */
   readonly kind: YardKind;
+  /** A Frozen Wasteland yard (the Wasteland mode): Frostmaw's defences. */
+  readonly frost: boolean;
 
   constructor(yard: BaseLoadResponse, clock: () => number = () => Math.floor(Date.now() / 1000)) {
     this.save = structuredClone(yard);
     this.clock = clock;
     this.kind = yardKindOf(yard);
+    this.frost = yard.frostmaw === true;
     const buildings = (this.save.buildingdata ?? {}) as BuildingDataMap;
     // A camp yard has no jobs: anything mid-countdown is shown finished.
     for (const building of Object.values(buildings)) {
@@ -99,11 +110,27 @@ export class TribeYardSim {
     return this.buildings()[String(id)] ?? null;
   }
 
+  /** A type's top level here: Frostmaw's towers 5, its wall and trap 1, else the yard's table. */
+  topLevel(type: number): number {
+    if (isFrostmawType(type)) return isFrostmawTower(type) ? FROSTMAW_LEVELS : 1;
+    return maxLevel(type, this.kind);
+  }
+
+  /** A type's name here, Frostmaw's included. */
+  nameOf(type: number): string {
+    return FROSTMAW_NAMES[type] ?? nameOf(type, this.kind);
+  }
+
+  /** The type a build makes: in a Wasteland yard a defence becomes Frostmaw's. */
+  private builtType(type: number): number {
+    return this.frost ? (FROSTIFY[type] ?? type) : type;
+  }
+
   /** Sets a building's level, 1 to the type's maximum (any Town Hall level included). */
   setLevel(id: number, level: number): number {
     const building = this.building(id);
     if (!building) throw refuse("That building is not in this yard.", 400);
-    const top = Math.max(1, maxLevel(building.t, this.kind));
+    const top = Math.max(1, this.topLevel(building.t));
     const next = Math.min(Math.max(1, Math.round(level)), top);
     if (next === 1) delete building.l;
     else building.l = next;
@@ -270,10 +297,11 @@ export class TribeYardSim {
   }
 
   private build(body: Record<string, unknown>): ApiEnvelope {
-    const t = num(body.type);
+    const asked = num(body.type);
     const x = num(body.x);
     const y = num(body.y);
-    if (t <= 0 || maxLevel(t, this.kind) === 0) throw refuse("That cannot be built.", 400);
+    if (asked <= 0 || this.topLevel(asked) === 0) throw refuse("That cannot be built.", 400);
+    const t = this.builtType(asked);
     const id = this.nextId();
     this.buildings()[String(id)] = { X: x, Y: y, t, id };
     return this.state({ id, t, x, y, seconds: 0, finished: true, cost: { ...ZERO_COST }, points: 0, credits: 0 });
@@ -281,8 +309,9 @@ export class TribeYardSim {
 
   /** A drawn line of wall Blocks: every cell built at once, free, none left out (no count limit here). */
   private buildWalls(body: Record<string, unknown>): ApiEnvelope {
-    const t = num(body.type);
-    if (t <= 0 || maxLevel(t, this.kind) === 0) throw refuse("That cannot be built.", 400);
+    const asked = num(body.type);
+    if (asked <= 0 || this.topLevel(asked) === 0) throw refuse("That cannot be built.", 400);
+    const t = this.builtType(asked);
     const cells = parsed<unknown[]>(body.cells) ?? [];
     const built: { id: number; x: number; y: number }[] = [];
     for (const cell of cells) {
@@ -315,7 +344,7 @@ export class TribeYardSim {
     const building = this.building(id);
     if (!building) throw refuse("That building is not in this yard.", 400);
     const from = levelOf(building);
-    if (from >= maxLevel(building.t, this.kind)) throw refuse("That building is at its top level.");
+    if (from >= this.topLevel(building.t)) throw refuse("That building is at its top level.");
     const to = this.setLevel(id, from + 1);
     return this.state({ id, from, to, seconds: 0, cost: { ...ZERO_COST }, credits: 0, points: 0 });
   }

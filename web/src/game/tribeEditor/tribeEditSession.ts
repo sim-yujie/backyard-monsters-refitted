@@ -5,6 +5,8 @@ import type {
   InfernoYardResponse,
   TribeId,
   TribeYardResponse,
+  WastelandEditorStatus,
+  WastelandYardResponse,
 } from "@/api/tribeEditor";
 import { TribeYardSim } from "./tribeYardSim";
 
@@ -13,9 +15,10 @@ import { TribeYardSim } from "./tribeYardSim";
  * screen has open in place of the player's own, and the {@link TribeYardSim}
  * that answers its yard routes in the browser meanwhile.
  *
- * Two modes: a Map Room 2 tribe camp ({@link TribeEdit}), or an Inferno yard
+ * Three modes: a Map Room 2 tribe camp ({@link TribeEdit}), an Inferno yard
  * the owner designs as a Gauntlet or Moloch tier yard ({@link InfernoEdit},
- * owner, 5 Dec 2026).
+ * owner, 5 Dec 2026), or one of the Frozen Wasteland's 43 yards
+ * ({@link WastelandEdit}, owner, 8 Dec 2026).
  *
  * The picker hands the yard screen a target ({@link setTribeEditTarget},
  * {@link setInfernoEditTarget}); the screen takes it as it opens
@@ -58,10 +61,35 @@ export interface InfernoEdit {
   readonly sim: TribeYardSim;
 }
 
-export type YardEdit = TribeEdit | InfernoEdit;
+/** A Frozen Wasteland yard being tuned (owner, 8 Dec 2026). */
+export interface WastelandEdit {
+  readonly kind: "wasteland";
+  /** 1-43. */
+  readonly n: number;
+  /** "Outer leaf 2, arm 3", "Ice Throne". */
+  readonly name: string;
+  readonly toughness: number;
+  /** The label it was saved with ("" for the slot's name). */
+  label: string;
+  /** The 43 yards; replaced after each save. */
+  status: WastelandEditorStatus;
+  readonly sim: TribeYardSim;
+}
+
+export type YardEdit = TribeEdit | InfernoEdit | WastelandEdit;
 
 /** Whether an edit is the Inferno mode's. */
 export const isInfernoEdit = (edit: YardEdit | null | undefined): edit is InfernoEdit => edit?.kind === "inferno";
+
+/** Whether an edit is the Wasteland mode's. */
+export const isWastelandEdit = (edit: YardEdit | null | undefined): edit is WastelandEdit => edit?.kind === "wasteland";
+
+/** What the Wasteland mode's picker hands the yard screen. */
+export interface WastelandEditTarget {
+  kind: "wasteland";
+  response: WastelandYardResponse;
+  status: WastelandEditorStatus;
+}
 
 /** What the Inferno mode's picker hands the yard screen. */
 export interface InfernoEditTarget {
@@ -70,10 +98,13 @@ export interface InfernoEditTarget {
   status: InfernoEditorStatus;
 }
 
-export type TribeEditTarget = (TribeYardResponse & { name: string }) | InfernoEditTarget;
+export type TribeEditTarget = (TribeYardResponse & { name: string }) | InfernoEditTarget | WastelandEditTarget;
 
 const isInfernoTarget = (target: TribeEditTarget): target is InfernoEditTarget =>
   (target as { kind?: unknown }).kind === "inferno" && "status" in target;
+
+const isWastelandTarget = (target: TribeEditTarget): target is WastelandEditTarget =>
+  (target as { kind?: unknown }).kind === "wasteland" && "status" in target;
 
 let target: TribeEditTarget | null = null;
 let current: YardEdit | null = null;
@@ -88,6 +119,11 @@ export const setInfernoEditTarget = (response: InfernoYardResponse, status: Infe
   target = { kind: "inferno", response, status };
 };
 
+/** Asks the next yard screen to open this Wasteland yard in the editor. */
+export const setWastelandEditTarget = (response: WastelandYardResponse, status: WastelandEditorStatus): void => {
+  target = { kind: "wasteland", response, status };
+};
+
 /** Takes (and clears) the yard the yard screen was asked to open. */
 export const consumeTribeEditTarget = (): TribeEditTarget | null => {
   const taken = target;
@@ -100,7 +136,17 @@ export function startTribeEdit(response: TribeYardResponse & { name: string }): 
 export function startTribeEdit(response: TribeEditTarget): YardEdit;
 export function startTribeEdit(response: TribeEditTarget): YardEdit {
   let edit: YardEdit;
-  if (isInfernoTarget(response)) {
+  if (isWastelandTarget(response)) {
+    edit = {
+      kind: "wasteland",
+      n: response.response.n,
+      name: response.response.name,
+      toughness: response.response.toughness,
+      label: response.response.label,
+      status: response.status,
+      sim: new TribeYardSim(response.response.yard),
+    };
+  } else if (isInfernoTarget(response)) {
     const sim = new TribeYardSim(response.response.yard);
     edit = {
       kind: "inferno",
