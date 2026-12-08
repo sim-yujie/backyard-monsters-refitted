@@ -198,6 +198,13 @@ export interface AttackTarget {
    */
   readonly infernoRaid?: boolean;
   /**
+   * A Frostmaw yard of the Frozen Wasteland (`POST /bm/wasteland/attack/start`):
+   * fought under the Frostmaw rules (`frostmaw.ts`: the warm bonus, the
+   * Throne's Krampus from the Town Hall), as the server's landing replays it.
+   * Absent for anything else.
+   */
+  readonly frostmaw?: boolean;
+  /**
    * A Brukkarg event yard from its Events card (beta 10): fought as a Map
    * Room 1 tribe, its way out leads home, and its end panel says what the
    * attack did for the event (`game/eventYards/eventYardAttack.ts`).

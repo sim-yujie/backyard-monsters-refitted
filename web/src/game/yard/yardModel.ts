@@ -4,7 +4,7 @@ import { landFeatureEffect } from "@/game/combat/rules/landFeatures";
 import { caveState, caveYardMargin } from "@/game/inferno/cave";
 import { frostChainOf, frostWatchMargin } from "@/game/raid/frostChain";
 import { ArtState, buildingName, maxHealth, resolveArt } from "./buildingArt";
-import { OUTPOST_CORE_TYPE, type YardKind } from "./buildingCostData";
+import { OUTPOST_CORE_TYPE, type ArtYardKind, type YardKind } from "./buildingCostData";
 import { outpostTraitsOf } from "./buildingCosts";
 import {
   depthKey,
@@ -152,6 +152,12 @@ export interface Yard {
    * core stands in for the Town Hall; `main` for everything else.
    */
   readonly kind: YardKind;
+  /**
+   * The kind its pictures are picked by: `"frost"` for a Frostmaw yard of the
+   * Frozen Wasteland (`BaseLoadResponse.frostmaw`), which otherwise reads as
+   * {@link kind}. Absent: {@link kind}.
+   */
+  readonly artKind?: ArtYardKind;
   /**
    * The outpost's map cell height (issue #262), 0 where there is none. Every
    * tower's range on a Map Room 2 outpost is stretched or shrunk by it —
@@ -457,6 +463,7 @@ export const readYard = (response: BaseLoadResponse, options: ReadYardOptions = 
     ...(wild && { wild }),
     ...(options.plotEdge === true && { plotEdge: true }),
     kind,
+    ...(response.frostmaw === true && kind === "main" && { artKind: "frost" as const }),
     cellHeight: typeof response.cellheight === "number" ? response.cellheight : 0,
     landRangePct: landFeatureEffect(response.landfeature).range,
     buildings,

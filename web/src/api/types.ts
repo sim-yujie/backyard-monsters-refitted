@@ -977,6 +977,12 @@ export interface BaseLoadResponse extends ApiEnvelope {
    */
   frostchain?: FrostChainLoadState;
   /**
+   * A Frostmaw yard of the Frozen Wasteland, served for an attack
+   * (`POST /bm/wasteland/attack/start`): drawn with the frost yard's own looks
+   * where it has them (`buildingArtTiers.ts` `FROST_YARD_ART`).
+   */
+  frostmaw?: boolean;
+  /**
    * Only on the owner's build-mode load of their own main yard, when this
    * load landed a wild monster raid whose finish was still on its way (patch
    * 7.5, `settleRaidOnYardLoad`): what it landed, for the yard's result popup.

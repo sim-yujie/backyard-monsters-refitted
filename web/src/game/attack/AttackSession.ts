@@ -12,7 +12,9 @@ import {
   buildEngineYard,
   flingerPayload,
   championByType,
+  championStat,
   createBattle,
+  THRONE_KRAMPUS,
   damagePercent,
   dropRadius,
   felledCount,
@@ -41,6 +43,7 @@ import {
   type ResourceAmounts,
   type Roster,
   type ChampionStance,
+  type DefenderChampion,
 } from "@/game/combat/rules";
 import { siegeLevelsOf } from "@/game/combat/rules/siege";
 import { krallenAuraActive, krallenAuraRuns } from "@/game/yard/krallenAura";
@@ -319,9 +322,35 @@ export interface AttackSessionOptions {
    * the attacker's fling, so he can be the arena's attacker.
    */
   readonly devWildChampions?: boolean;
+  /**
+   * DEV ONLY, a practice fight (`?frostmaw=1`, `?throne=1`): the yard fights
+   * under the Frostmaw rules (`frostmaw.ts`), and with `throne` the Ice
+   * Throne's Krampus (level 6, 3 crystals) defends it. A real Wasteland attack
+   * says so on its target ({@link AttackTarget.frostmaw}) and its defence.
+   */
+  readonly devFrostmaw?: { readonly throne?: boolean };
   /** The clock {@link AttackSession.skipToEnd} budgets a frame by, in ms; `performance.now` by default. */
   readonly now?: () => number;
 }
+
+/** The Ice Throne's Krampus for a dev practice fight: level 6, 3 crystals, full health (`THRONE_KRAMPUS`). */
+const devThroneKrampus = (): DefenderChampion => ({
+  t: THRONE_KRAMPUS.t,
+  l: THRONE_KRAMPUS.level,
+  pl: THRONE_KRAMPUS.powerLevel,
+  hp: championStat(`G${THRONE_KRAMPUS.t}`, "health", THRONE_KRAMPUS.level),
+});
+
+/**
+ * A dev build's `?frostmaw=1` (and `?throne=1`), a practice fight under the
+ * Frostmaw rules ({@link AttackSessionOptions.devFrostmaw}). Nothing otherwise.
+ */
+export const devFrostmawOf = (search: string): { devFrostmaw?: { throne?: boolean } } => {
+  const params = new URLSearchParams(search);
+  const throne = params.get("throne") === "1";
+  if (params.get("frostmaw") !== "1" && !throne) return {};
+  return { devFrostmaw: throne ? { throne } : {} };
+};
 
 /**
  * A dev build's `?descentYard=N` (Inferno WP 1.21): the Descent yard, 1 to
@@ -544,6 +573,7 @@ export class AttackSession {
   private devKrampus: number;
   private readonly devFrost: { readonly attackers?: boolean; readonly defenders?: boolean };
   private readonly devWildChampions: boolean;
+  private readonly devFrostmaw: { readonly throne?: boolean } | null;
   /** {@link AttackSessionOptions.raidSpawnsUntil}, 0 when absent. */
   private readonly raidSpawnsUntil: number;
   private readonly descentYard: number | undefined;
@@ -559,6 +589,7 @@ export class AttackSession {
     this.devKrampus = options.devKrampus ?? 0;
     this.devFrost = options.devFrost ?? {};
     this.devWildChampions = options.devWildChampions ?? false;
+    this.devFrostmaw = options.devFrostmaw ?? null;
     this.raidSpawnsUntil = Math.max(0, Math.floor(options.raidSpawnsUntil ?? 0));
     // The option (the dev practice's `?descentYard`), else the Descent target's own yard.
     this.descentYard = options.descentYard ?? descentYardOf(options.target).descentYard;
@@ -649,6 +680,9 @@ export class AttackSession {
       ...(this.devFrost.defenders ? { frostDefenders: true } : {}),
       // The defence the server replays the battle against (issue #195).
       ...defence,
+      // A Frostmaw yard (`frostmaw.ts`): the server's target says so; a dev practice may too.
+      ...(this.target.frostmaw === true || this.devFrostmaw ? { frostmaw: true } : {}),
+      ...(this.devFrostmaw?.throne ? { defenderChampions: [devThroneKrampus()] } : {}),
     });
     this.phase = "loaded";
     this.notify();

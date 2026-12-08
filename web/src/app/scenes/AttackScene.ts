@@ -18,6 +18,7 @@ import {
   AttackSession,
   combatKind,
   devDescentYard,
+  devFrostmawOf,
   LIVE_SPEEDS,
   PLAYBACK_SPEEDS,
   type AttackSessionState,
@@ -570,6 +571,8 @@ export class AttackScene implements Scene {
       ...(import.meta.env.DEV ? devSkins(window.location.search) : {}),
       // Dev only, a practice fight: the frost skins fight with frost too (beta 10).
       ...(import.meta.env.DEV && this.practice ? devFrostOf(window.location.search) : {}),
+      // Dev only, a practice fight: `?frostmaw=1` the Frostmaw rules, `?throne=1` the Throne's Krampus too.
+      ...(import.meta.env.DEV && this.practice ? devFrostmawOf(window.location.search) : {}),
       // Dev only, the local test game's Champion Arena (`?arena=1`): Krampus may attack.
       ...(import.meta.env.DEV && this.run?.arena ? { devWildChampions: true } : {}),
     });
