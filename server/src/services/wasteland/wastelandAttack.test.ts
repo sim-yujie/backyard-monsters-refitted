@@ -395,6 +395,7 @@ describe("the landing", () => {
   test("the finaliser lands an attack left with a checkpoint", async () => {
     const { attackid } = await start(LEAF);
     const session = (await readWastelandSession(ATTACKER))!.session;
+    expect(session.attackid).toBe(attackid);
     const ref = { kind: "wasteland" as const, userid: ATTACKER, baseid: LEAF };
     const checkpoint = newCheckpoint(session, 0, { tick: 600, flinglog: FLINGS as never, sources: [MAIN_BASEID] }, now());
     await storeRowlessCheckpoint({ ...ref, flingerCapacity: 0, checkpoint });
@@ -405,6 +406,7 @@ describe("the landing", () => {
     expect(landCalls).toHaveLength(1);
     expect(landCalls[0]).toMatchObject({ baseid: LEAF, damage: 30 });
     expect(await readRowlessCheckpoint(ref)).toBeNull();
+    expect(store.has(wastelandSessionKey(ATTACKER))).toBe(false);
   });
 });
 
