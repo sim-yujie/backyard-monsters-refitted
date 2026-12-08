@@ -1,6 +1,7 @@
 // shoot.mjs <outdir> <swap> [<swap> ...] : logs in as yardtester on the local test game (5361, own DB copy), Modern
 // look, and shoots the yard 1280x720 for each swap (localStorage frostSwap: frostspire, aurorabeacon, hushtotem, or
-// "none" for the yard as it is). Optional env PAN="dx,dy" drags the view before the shot; ZOOM=n wheel steps in.
+// "none" for the yard as it is). Optional env PAN="dx,dy" drags the view before the shot; ZOOM=n wheel steps in;
+// GROUND=snow (or another ground id) sets the yard ground.
 import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
 const require = createRequire("/home/yujiesim/Coding/backyard-monsters-refitted/worktrees/frost-towers-files/web/package.json");
@@ -15,13 +16,15 @@ const browser = await chromium.launch({
 try {
   for (const swap of swaps) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
-    await context.addInitScript((s) => {
+    await context.addInitScript(([s, g]) => {
       try {
         localStorage.removeItem("bymr.look");
+        if (g) localStorage.setItem("bymr.ground", g);
+        else localStorage.removeItem("bymr.ground");
         if (s === "none") localStorage.removeItem("frostSwap");
         else localStorage.setItem("frostSwap", s);
       } catch {}
-    }, swap);
+    }, [swap, process.env.GROUND || ""]);
     const page = await context.newPage();
     try {
       await page.goto("http://localhost:5361/");
@@ -52,7 +55,7 @@ try {
         await page.waitForTimeout(250);
       }
       await page.waitForTimeout(3000);
-      await page.screenshot({ path: `${out}/${swap}.png` });
+      await page.screenshot({ path: `${out}/${swap}${process.env.GROUND ? "-" + process.env.GROUND : ""}.png` });
       console.log("shot", swap);
     } catch (e) {
       await page.screenshot({ path: `${out}/${swap}-error.png` }).catch(() => {});

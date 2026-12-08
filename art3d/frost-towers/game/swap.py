@@ -1,7 +1,8 @@
 """swap.py apply|revert : the LOCAL in-game check only, never committed. Appends to web/src/game/yard/buildingArtTiers.ts
 a block that, when localStorage "frostSwap" names a frost tower, draws every Tesla (25) as that tower (tiers from levels
 1, 5, 7), every Block (17) as the Rime Wall and every Booby Trap (24) as the Ice Spike Trap, from the exported rows
-(game/rows/*.jsonl). `revert` restores the file from git.
+(game/rows/*.jsonl). "snowballmortar" draws every Cannon (20) as the Mortar; "frostset" does all of it at once
+(Cannon = Mortar, Tesla = Spire, Sniper = Beacon, Laser = Hush, walls and traps frost). `revert` restores the file from git.
 """
 import json
 import subprocess
@@ -71,8 +72,15 @@ src += f"""{MARK}
   if (swap === "snowballmortar") {{
     for (const t of [TOWER_TIER_ART, NEW_ART] as Record<number, unknown>[]) t[20] = {json.dumps(mortar([1, 4, 7])) if "snowballmortar" in rows else "null"};
   }}
-  if (swap && towers[swap]) {{
-    for (const t of [TOWER_TIER_ART, NEW_ART] as Record<number, unknown>[]) t[25] = towers[swap];
+  if (swap === "frostset") {{
+    // the whole frost set at once: Cannon = Mortar, Tesla = Frost Spire, Sniper = Aurora Beacon, Laser = Hush Totem
+    for (const t of [TOWER_TIER_ART, NEW_ART] as Record<number, unknown>[]) {{
+      t[20] = {json.dumps(mortar([1, 4, 7])) if "snowballmortar" in rows else "null"};
+      t[25] = towers.frostspire; t[21] = towers.aurorabeacon; t[23] = towers.hushtotem;
+    }}
+  }}
+  if (swap === "frostset" || (swap && towers[swap])) {{
+    if (towers[swap]) for (const t of [TOWER_TIER_ART, NEW_ART] as Record<number, unknown>[]) t[25] = towers[swap];
     for (const t of [BUILDING_3D_ART, NEW_ART] as Record<number, unknown>[]) {{
       t[17] = {json.dumps(tiers("rimewall", [1]))};
       t[24] = {json.dumps(tiers("icespiketrap", [1]))};
