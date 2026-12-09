@@ -1,4 +1,5 @@
 import type { CombatTargetKind } from "../../../game-rules/combat/index.js";
+import { TRAP_TYPES as RULES_TRAP_TYPES } from "../../../game-rules/combat/damagePercent.js";
 import type { JsonObject } from "../../../types/JsonObject.js";
 import { MAX_CHECKPOINT_TICK, parseFlingLog } from "../attackCheckpoint.js";
 import type { AttackSession } from "../attackSession.js";
@@ -99,7 +100,11 @@ export interface BattleAttacker extends LootAttacker {
  * release's with the two together, `856092291f2922f3`: an attack started on
  * it and landed after the owner's footprint-cells fix (9 Dec 2026; creeps
  * keep out of walls anchored off the 10-unit lattice and never cut a wall's
- * corner) went in.
+ * corner) went in. So does the next release's with the footprint-cells fix,
+ * `dfe1f6888b18c567`, and the same rules after the pathing flood's speed-up
+ * (9 Dec 2026, no route moved), `cdae5a3832b6b6e9`: an attack started on
+ * either and landed after the Frostmaw event (its frost defences and the
+ * owned Krampus) was merged in.
  */
 const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
   "92ea2dbbfe06531c",
@@ -121,6 +126,8 @@ const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
   "15009a6a1f6fa5ab",
   "6239b6e68dbf2598",
   "856092291f2922f3",
+  "dfe1f6888b18c567",
+  "cdae5a3832b6b6e9",
 ];
 
 /**
@@ -144,7 +151,10 @@ const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
  * as it went live, `15009a6a1f6fa5ab`, and the next release's before main's
  * 10.2 was merged back, `6239b6e68dbf2598`, which the two together replaced,
  * and the next release's with the two together, `856092291f2922f3`, which
- * the owner's footprint-cells fix (9 Dec 2026) replaced. Every older version raises on the fraction, beta 10's before main's 9.4 was
+ * the owner's footprint-cells fix (9 Dec 2026) replaced, and the next
+ * release's with that fix, `dfe1f6888b18c567`, and the same after the
+ * pathing flood's speed-up, `cdae5a3832b6b6e9`, which the Frostmaw event's
+ * merge (9 Dec 2026) replaced. Every older version raises on the fraction, beta 10's before main's 9.4 was
  * merged back (`1fcca3d9e14dafab`) too. When a later change moves the version
  * again, list the one it replaces here (and in
  * {@link WHOLE_HEALTH_RULES_SINCE_8_7}).
@@ -161,6 +171,8 @@ const WHOLE_ZOMBIE_HEALTH_RULES_SINCE_9_4: readonly string[] = [
   "15009a6a1f6fa5ab",
   "6239b6e68dbf2598",
   "856092291f2922f3",
+  "dfe1f6888b18c567",
+  "cdae5a3832b6b6e9",
 ];
 
 /**
@@ -186,10 +198,25 @@ const POWERLESS_KORATH_RULES_9_6: readonly string[] = ["8021e5803bbdf2e4"];
  * was merged back) among them, replays with its attackers walking through
  * walls at a defender, as it was fought. The next release's with Korath's
  * pace and the wall rule together, `856092291f2922f3`, keeps it too: the
- * owner's footprint-cells fix (9 Dec 2026) replaced it. When a later change
- * moves the version again, list the one it replaces here.
+ * owner's footprint-cells fix (9 Dec 2026) replaced it. So does the next
+ * release's with that fix, `dfe1f6888b18c567`, and the same after the
+ * pathing flood's speed-up, `cdae5a3832b6b6e9`: the Frostmaw event's merge
+ * (9 Dec 2026) replaced them. When a later change moves the version again, list
+ * the one it replaces here.
  */
-const WALL_STOPS_CHASE_RULES_10_2: readonly string[] = ["15009a6a1f6fa5ab", "856092291f2922f3"];
+const WALL_STOPS_CHASE_RULES_10_2: readonly string[] = ["15009a6a1f6fa5ab", "856092291f2922f3", "dfe1f6888b18c567", "cdae5a3832b6b6e9"];
+
+/**
+ * The older rules versions that already lay each building's pathing cells out
+ * from its footprint (the owner's footprint-cells fix, 9 Dec 2026;
+ * `BattleOptions.footprintCells`): the next release's with that fix as it was
+ * merged, `dfe1f6888b18c567`, and the same after the pathing flood's speed-up
+ * (no route moved), `cdae5a3832b6b6e9`, which the Frostmaw event's merge
+ * (9 Dec 2026) replaced, so an attack started on either and landed after
+ * keeps it. When a later
+ * change moves the version again, list the one it replaces here.
+ */
+const FOOTPRINT_CELLS_RULES: readonly string[] = ["dfe1f6888b18c567", "cdae5a3832b6b6e9"];
 
 /**
  * The older rules versions that already fight Krallen by patch 8.6's rules
@@ -228,6 +255,7 @@ export const battleReplayInput = ({
   tick,
   left,
   descentYard,
+  frostmaw,
   fightOn,
 }: {
   flinglog: unknown;
@@ -238,6 +266,8 @@ export const battleReplayInput = ({
   left?: boolean;
   /** The Descent yard fought, 1 to 13 (`AbandonedInput.descentYard`); absent outside the Descent. */
   descentYard?: number;
+  /** A Frozen Wasteland yard (`AbandonedInput.frostmaw`): fought under the Frostmaw rules. */
+  frostmaw?: boolean;
   /** A Repeat attack fights on past `tick` (`AbandonedInput.fightOn`, bug #77). */
   fightOn?: boolean;
 }): AbandonedInput | null => {
@@ -255,12 +285,11 @@ export const battleReplayInput = ({
   const wholeZombieHealth = rulesNow || stampIn(WHOLE_ZOMBIE_HEALTH_RULES_SINCE_9_4);
   const powerlessKorath = stampIn(POWERLESS_KORATH_RULES_9_6);
   const wallStopsChase = rulesNow || stampIn(WALL_STOPS_CHASE_RULES_10_2);
-  // The owner's footprint-cells fix (9 Dec 2026) is new with these rules: an
-  // attack started under any older ones replays with the grid laid out from
-  // each building's anchor cell and creeps cutting wall corners, as it was
-  // fought. When a later change moves the version again, list this one in a
-  // gate of its own.
-  const footprintCells = rulesNow;
+  // The owner's footprint-cells fix (9 Dec 2026): an attack started under these
+  // rules or `FOOTPRINT_CELLS_RULES`; one started under any older ones replays
+  // with the grid laid out from each building's anchor cell and creeps cutting
+  // wall corners, as it was fought.
+  const footprintCells = rulesNow || stampIn(FOOTPRINT_CELLS_RULES);
   const fighter: LootAttacker = {
     academy,
     champion: attacker.champion ?? null,
@@ -303,6 +332,7 @@ export const battleReplayInput = ({
     // The defence the attack load served (issue #195).
     ...(session?.defenderForces && { defence: session.defenderForces }),
     ...(descentYard !== undefined && { descentYard }),
+    ...(frostmaw === true && { frostmaw: true }),
     ...(fightOn === true && { fightOn: true }),
     // Krallen keeps her route and turns only on a defender that reaches or
     // hits her (patch 8.6) only in an attack started under these rules.
@@ -359,7 +389,8 @@ export interface ClientBattle {
   readonly champion?: unknown;
 }
 
-const TRAP_TYPES: ReadonlySet<number> = new Set([24, 117]);
+/** The trap types: the Booby, the Heavy and Frostmaw's Ice Spike Trap (`damagePercent.ts`). */
+const TRAP_TYPES: ReadonlySet<number> = new Set(RULES_TRAP_TYPES);
 
 /** The trap ids of a stored `buildingdata` the save's copy leaves out. */
 const trapsLeftOut = (stored: JsonObject | null | undefined, sent: unknown): number[] => {

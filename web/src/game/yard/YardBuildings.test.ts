@@ -439,6 +439,43 @@ describe("YardBuildings: loading the pictures", () => {
   });
 });
 
+describe("YardBuildings: a Frostmaw yard's own Town Hall and Silo (frost buildings, 9 Dec 2026)", () => {
+  /** A Town Hall and a Silo, served as a Wasteland attack serves them (`frostmaw: true`) or as a player's yard. */
+  const yardOf = (frostmaw: boolean) => {
+    const response = yardResponse();
+    const buildingdata = {
+      "1": { id: 1, t: 14, l: 6, X: 0, Y: 0 },
+      "2": { id: 2, t: 6, l: 4, X: 300, Y: 300 },
+    };
+    return readYard({ ...response, buildingdata, ...(frostmaw ? { frostmaw: true } : {}) } as unknown as BaseLoadResponse);
+  };
+
+  const askedFor = (frostmaw: boolean): string[] => {
+    const asked: string[] = [];
+    const load = vi.spyOn(Assets, "load").mockImplementation(((url: string) => {
+      asked.push(url);
+      return new Promise(() => {});
+    }) as typeof Assets.load);
+    try {
+      const buildings = new YardBuildings();
+      buildings.show(yardOf(frostmaw), fakeAtlas());
+      buildings.destroy();
+    } finally {
+      load.mockRestore();
+    }
+    return asked;
+  };
+
+  it("draws them from the first picture in a Frostmaw yard, and never in a player's yard", () => {
+    const frost = askedFor(true);
+    expect(frost).toContain(versionedArt("/assets/buildings/townhall/top.frost@2x.webp"));
+    expect(frost).toContain(versionedArt("/assets/buildings/storagesilo/top.frost@2x.webp"));
+    const own = askedFor(false);
+    expect(own).toContain(versionedArt("/assets/buildings/townhall/top.new6@2x.webp"));
+    expect(own.some((url) => url.includes(".frost"))).toBe(false);
+  });
+});
+
 describe("YardBuildings.onAllArtReady (beta 9: monsters and music after the buildings)", () => {
   const everywhere = { x: -10_000, y: -10_000, width: 20_000, height: 20_000 };
   const settle = async (buildings: YardBuildings): Promise<void> => {

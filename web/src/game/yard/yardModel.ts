@@ -3,8 +3,9 @@ import { MUSHROOM_TYPE } from "@/game/combat/rules/damagePercent";
 import { landFeatureEffect, landFeatureOf, type LandFeatureId } from "@/game/combat/rules/landFeatures";
 import { caveState, caveYardMargin } from "@/game/inferno/cave";
 import { frostChainOf, frostWatchMargin } from "@/game/raid/frostChain";
+import { riftYardMargin } from "@/game/wasteland/riftSpot";
 import { ArtState, buildingName, maxHealth, resolveArt } from "./buildingArt";
-import { OUTPOST_CORE_TYPE, type YardKind } from "./buildingCostData";
+import { OUTPOST_CORE_TYPE, type ArtYardKind, type YardKind } from "./buildingCostData";
 import { outpostTraitsOf } from "./buildingCosts";
 import {
   depthKey,
@@ -153,6 +154,12 @@ export interface Yard {
    */
   readonly kind: YardKind;
   /**
+   * The kind its pictures are picked by: `"frost"` for a Frostmaw yard of the
+   * Frozen Wasteland (`BaseLoadResponse.frostmaw`), which otherwise reads as
+   * {@link kind}. Absent: {@link kind}.
+   */
+  readonly artKind?: ArtYardKind;
+  /**
    * The outpost's map cell height (issue #262), 0 where there is none. Every
    * tower's range on a Map Room 2 outpost is stretched or shrunk by it —
    * `towerRange` in the shared combat rules, the one function the engine,
@@ -214,6 +221,12 @@ export interface Yard {
   /** Unix seconds the save was taken at; countdowns are measured from it. */
   readonly savedAt: number;
 }
+
+/**
+ * Whether a yard is a Frostmaw yard of the Frozen Wasteland ({@link Yard.artKind}
+ * `"frost"`): drawn with Frostmaw's art and on snow (owner, 9 Dec 2026).
+ */
+export const isFrostYard = (yard: Pick<Yard, "artKind">): boolean => yard.artKind === "frost";
 
 /** Town hall type id, `client/scripts/YARD_PROPS.as:1299`. */
 export const TOWN_HALL_TYPE = 14;
@@ -375,10 +388,13 @@ export const readYard = (response: BaseLoadResponse, options: ReadYardOptions = 
   // owner's main yard grows the grass around it to hold it, and the Inferno
   // yard, where it stands as the way back up (`INFERNO_EMERGENCE_EVENT.as:66-68`).
   // Frostmaw's watcher and its prints stand outside the main yard's north corner
-  // (`game/raid/frostChain.ts`): the grass grows to hold them too.
+  // (`game/raid/frostChain.ts`), and its portal further out (`game/wasteland/FrozenRift.ts`):
+  // the grass grows to hold them too.
   const ownMargin = Math.max(
     inferno || (!outpost && caveState(response)) ? caveYardMargin(expansionLevel) : YARD_MARGIN,
     kind === "main" ? frostWatchMargin(frostChainOf(response)) : 0,
+    // The Frostmaw portal stands far out north of the plot (`game/wasteland/FrozenRift.ts`).
+    kind === "main" && frostChainOf(response)?.rift === true ? riftYardMargin(expansionLevel) : 0,
   );
   const bounds = yardBounds(expansionLevel, {
     wild,
@@ -470,6 +486,7 @@ export const readYard = (response: BaseLoadResponse, options: ReadYardOptions = 
     ...(wild && { wild }),
     ...(options.plotEdge === true && { plotEdge: true }),
     kind,
+    ...(response.frostmaw === true && kind === "main" && { artKind: "frost" as const }),
     cellHeight: typeof response.cellheight === "number" ? response.cellheight : 0,
     landRangePct: landFeatureEffect(response.landfeature).range,
     landFeature: landFeatureOf(response.landfeature),
@@ -498,6 +515,9 @@ export const readYard = (response: BaseLoadResponse, options: ReadYardOptions = 
   };
 };
 
-/** The art for a building in its current condition, or null when unmapped. */
-export const artFor = (building: YardBuilding, kind: YardKind = "main") =>
+/**
+ * The art for a building in its current condition, or null when unmapped; `kind` is the kind the yard's pictures
+ * are picked by (`Yard.artKind`: a Frostmaw yard's own Town Hall and Silo), else its own kind.
+ */
+export const artFor = (building: YardBuilding, kind: ArtYardKind = "main") =>
   resolveArt(building.type, building.level, artStateFor(building.condition), kind);

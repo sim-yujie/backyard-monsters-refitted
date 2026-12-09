@@ -25,15 +25,15 @@ import {
   KRAMPUS_SHARD_HIT_TICKS,
   KRAMPUS_SHARD_SECONDS,
   KRAMPUS_SHARD_SLOW,
-  KRAMPUS_ID,
+  isKrampus,
   krampusShardDamage,
   korathBreathDamage,
   korathBreathDelay,
-  krampusAuraRadius,
+  frostAuraRadius,
   krampusFreezeChance,
   krampusFreezeTicks,
   krampusSightCut,
-  krampusSlowPercent,
+  frostSlowPercent,
   LOOT_AURA_FRAMES,
   QUAKE_END_FRAME,
   QUAKE_FRAME_CYCLE,
@@ -70,6 +70,28 @@ import {
   frostbiteShare,
   mergeChill,
 } from "./frost.js";
+import {
+  AURORA_BEACON_TYPE,
+  FROST_SPIRE_TYPE,
+  HUSH_TOTEM_TYPE,
+  ICICLE_LANCE_TYPE,
+  LANCE_HALF_WIDTH,
+  LANCE_PIERCE_KEEP,
+  MORTAR_SLOW_SECONDS,
+  RIME_REFREEZE_DELAY_SECONDS,
+  RIME_REFREEZE_PER_SECOND,
+  RIME_WALL_TYPE,
+  SNOWBALL_MORTAR_TYPE,
+  SPIRE_SLOW_SECONDS,
+  beaconBuildingHeal,
+  beaconDefenderHeal,
+  lancePierce,
+  mortarSlow,
+  spireFreezeEverySeconds,
+  spireFreezeSeconds,
+  spireSlow,
+  warmMultiplier,
+} from "./frostmaw.js";
 import { brainBase } from "./brain.js";
 import {
   ACID_SPIT_EVERY,
@@ -903,6 +925,15 @@ export interface BattleOptions {
    */
   readonly wallStopsChase?: boolean;
   /**
+   * A Frostmaw yard of the Frozen Wasteland (`frostmaw.ts`): warm attackers
+   * (fire, Inferno, Korath) hit {@link WARM_BONUS_PERCENT} harder, and with
+   * no Champion Cage the caged champion (the Ice Throne's Krampus) defends
+   * from the Town Hall. The Frostmaw defences fight in any yard they stand
+   * in; this is only the yard's own rules. The server sets it from the
+   * target it handed out, never from the page.
+   */
+  readonly frostmaw?: boolean;
+  /**
    * Whether a building holds the pathing cells whose corner lies in its
    * footprint (owner, 9 Dec 2026; `PathGridOptions.footprintCells`). A creep
    * walks along cell corners, so a building whose anchor ends in 5, off
@@ -1223,6 +1254,8 @@ export interface CreepSnapshot {
   readonly lootBoosted?: boolean;
   /** Inside Krampus's frost aura: slower (beta 10). Absent when not. */
   readonly chilled?: boolean;
+  /** Frozen solid by a Frostmaw Frost Spire's freeze pulse (`frostmaw.ts`). Absent when not. */
+  readonly iced?: boolean;
   /** One of the frost tribe's (`frost.ts`): drawn in its frost skin. Absent when not. */
   readonly frost?: boolean;
   /** Frostbitten by a frost Fang (`frost.ts`). Absent when not. */
@@ -1296,6 +1329,36 @@ export type BattleVisualEvent =
        * barrel aimed at. Absent for other towers.
        */
       readonly lob?: LobLine;
+      /**
+       * A Frostmaw Icicle Lance's icicle (`frostmaw.ts`): from the tower's
+       * scan point to where it stops, its range on or its last monster, in
+       * yard units. It hurt every monster it went through at once; the
+       * drawing flies it along the line. Absent for other towers.
+       */
+      readonly icicle?: BeamLine;
+    }
+  | {
+      /**
+       * A Frostmaw tower's pulse (`frostmaw.ts`): a Frost Spire's freeze
+       * (`"freeze"`) or an Aurora Beacon's heal (`"heal"`) round the tower,
+       * `radius` yard units. Drawing only.
+       */
+      readonly kind: "frostPulse";
+      readonly tick: number;
+      readonly towerId: number;
+      readonly what: "freeze" | "heal";
+      readonly radius: number;
+    }
+  | {
+      /**
+       * A heal a Frostmaw Hush Totem stopped (`frostmaw.ts`): the monster at
+       * `creepId` could not be healed. Drawing only.
+       */
+      readonly kind: "hushed";
+      readonly tick: number;
+      readonly creepId: number;
+      readonly ix: number;
+      readonly iy: number;
     }
   | {
       /** A Tesla Tower began to charge (issue #266); its zaps follow as shots. */
@@ -1866,6 +1929,11 @@ interface Creep {
   frostSlow: number;
   /** The tick a frostball's chill melts on; 0 when there is none. */
   frostSlowUntil: number;
+  /**
+   * Frozen solid by a Frost Spire's freeze pulse till this tick (drawing;
+   * the hold is {@link stunUntil}).
+   */
+  iceUntil: number;
   /** A frost Fang's frostbite on it: damage a second, 0 when there is none. */
   frostbiteDps: number;
   /** Its seconds left. */
@@ -2091,6 +2159,7 @@ const NO_ABILITIES = {
   frost: false,
   frostSlow: 1,
   frostSlowUntil: 0,
+  iceUntil: 0,
   frostbiteDps: 0,
   frostbiteLeft: 0,
   frostbiteTick: 0,
@@ -2345,6 +2414,9 @@ const SHELL_TOP: Readonly<Record<number, number>> = {
   115: -5, // BUILDING115.as:31
   130: -25, // INFERNO_CANNON_TOWER.as:14
   132: -30, // INFERNO_MAGMA_TOWER.as:34
+  // The Frostmaw Snowball Mortar's snowball (`frostmaw.ts`): from its bucket,
+  // about the Sniper's height.
+  163: -30,
 };
 /** Whether a tower's shot is a shell that hurts when it lands, not when fired. */
 export const towerShellFlies = (type: number): boolean => SHELL_TOP[type] !== undefined;
@@ -2653,6 +2725,8 @@ export const CHASE_LOOK_FRAMES = 60;
 
 /** The Champion Cage's building type (`CHAMPIONCAGE`, `YARD_PROPS.as:5993`). */
 const CHAMPION_CAGE_TYPE = 114;
+/** The Town Hall, a Frostmaw yard's Throne, where its champion defends from with no cage. */
+const TOWN_HALL_TYPE = 14;
 
 /** How far a defender looks for an attacker to chase (`CreepBase.as:1531-1556`). */
 const DEFEND_SEARCH = 400;
@@ -2955,6 +3029,18 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   const wildMonsterAttack = isWildMonsterAttack(yard.kind);
   // The Descent burn's share of full health a burn (Inferno WP 1.21); 0 burns nothing.
   const descentBurn = descentBurnShare(options.descentYard);
+  // A Frostmaw yard's own rules (`frostmaw.ts`): the warm bonus, the Throne's champion.
+  const frostmawYard = options.frostmaw === true;
+  /** Each Rime Wall's last hit, by building id: it refreezes once it has rested. */
+  const rimeHitAt = new Map<number, number>();
+  /** The Rime Walls, which refreeze each second (`tickRimeWalls`). */
+  const rimeWalls = yard.buildings.filter((building) => building.type === RIME_WALL_TYPE);
+  /**
+   * Each building's health as the battle began, by id: an Aurora Beacon heals
+   * only what this fight took off, never the damage an earlier attack left.
+   */
+  const healthAtStart = new Map<number, number>();
+  for (const building of yard.buildings) healthAtStart.set(building.id, building.hp);
 
   for (const building of yard.buildings) {
     if (building.hp <= 0) continue;
@@ -3031,6 +3117,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   }
 
   for (const tower of towers) towerReports.set(tower.building.id, tower.report);
+  /** The Hush Totems (`frostmaw.ts`): an attacker in reach of a standing one cannot be healed. */
+  const hushTotems = towers.filter((tower) => tower.building.type === HUSH_TOTEM_TYPE);
   /** Each tower by its report, for the blows that reach a creep with only the report in hand. */
   const towerOfReport = new Map<TowerReport, Tower>();
   for (const tower of towers) towerOfReport.set(tower.report, tower);
@@ -3069,7 +3157,14 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     cagedWithHealth.length > 0
       ? (yard.buildings
           .filter((building) => building.type === CHAMPION_CAGE_TYPE)
-          .sort((one, other) => one.id - other.id)[0] ?? null)
+          .sort((one, other) => one.id - other.id)[0] ??
+        // A Frostmaw yard with no cage: its champion (the Ice Throne's Krampus)
+        // defends from the Town Hall, the Throne (`frostmaw.ts`, THRONE_KRAMPUS).
+        (options.frostmaw === true
+          ? (yard.buildings
+              .filter((building) => building.type === TOWN_HALL_TYPE)
+              .sort((one, other) => one.id - other.id)[0] ?? null)
+          : null))
       : null;
   /** One slot per caged champion, in the order supplied; their pens are set below. */
   const cageSlots: CageSlot[] = cage
@@ -3284,6 +3379,9 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   ): number => {
     lastBlowMods = null;
     if (building.hp <= 0 || raw <= 0) return 0;
+    // A warm attacker in a Frostmaw yard hits harder (`frostmaw.ts`, the warm bonus).
+    if (frostmawYard && creep && !creep.friendly) raw *= warmMultiplier(creep.monsterId);
+    if (building.type === RIME_WALL_TYPE) rimeHitAt.set(building.id, tick);
     // A Fomor's Acid Spit on it: every attacker's blow does more (`championAbilities.ts`).
     if (creep && !creep.friendly && buildingMarks.size > 0 && struck(blow)) {
       const mark = buildingMarks.get(building.id);
@@ -3430,6 +3528,10 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     // its share off, and a Fomor's Bubble soaks up what is left, before any
     // armour (`championAbilities.ts`). Both cuts show as "(-X)".
     let abilityCut = 0;
+    // A warm attacker in a Frostmaw yard hits the defenders harder too (`frostmaw.ts`).
+    if (frostmawYard && by && !by.friendly && creep.friendly && raw > 0) {
+      raw *= warmMultiplier(by.monsterId);
+    }
     if (creep.markedUntil > tick && struck(blow)) raw *= 1 + creep.markShare;
     if (creep.stoneUntil > tick && raw > 0) {
       const cut = raw * stoneSkinCut(creep.level);
@@ -3568,7 +3670,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
    */
   const onDeath = (creep: Creep): void => {
     // Krampus's frost thaws the moment it falls (beta 10).
-    if (creep.monsterId === KRAMPUS_ID && creep.aura) releaseFrost(creep, creep.aura);
+    if (isKrampus(creep.monsterId) && creep.aura) releaseFrost(creep, creep.aura);
     // `dieFinish` files every dead creep but a champion or a disposable one as
     // a corpse where it fell (`MonsterBase.as:1206-1217`).
     if (!creep.champion && !creep.disposable) {
@@ -3998,7 +4100,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     if (id === FOMOR_ID || hasLootAura(id, creep.level, creep.friendly, lootAura)) {
       creep.aura = { counter: 0, members: [] };
     }
-    if (id === KRAMPUS_ID) creep.aura = { counter: 0, members: [], towers: [] };
+    if (isKrampus(id)) creep.aura = { counter: 0, members: [], towers: [] };
     creep.hitFlags = championReach(id, creep.level, creep.power, creep.hitFlags);
   };
 
@@ -5604,7 +5706,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     }
     if (!target || target.hp <= 0) return;
     // Korath counts every swing towards his quake (`Korath.as:78`).
-    if (creep.champion && (creep.monsterId === KORATH_ID || creep.monsterId === KRAMPUS_ID)) {
+    if (creep.champion && (creep.monsterId === KORATH_ID || isKrampus(creep.monsterId))) {
       creep.hits += 1;
     }
     // A monster's shot is `rangedAttack`'s plain `damage`, outside the specialist
@@ -5636,7 +5738,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     if (creep.rank > 0) onAttack(creep, creep.damage * multiplier, null, target);
     if (creep.frost) frostHit(creep, creep.damage * multiplier, null, target);
     // Krampus's Frostbite (beta 10, `champions.ts`).
-    if (creep.champion && creep.monsterId === KRAMPUS_ID) {
+    if (creep.champion && isKrampus(creep.monsterId)) {
       frostbite(creep, creep.damage * KRAMPUS_FROSTBITE_SHARE, null, target);
       freezeRoll(creep, target);
     }
@@ -5748,7 +5850,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
    * is who the blow turns, for issue #195.
    */
   const strikeCreep = (creep: Creep, foe: Creep, by: Creep | null): number => {
-    const krampus = creep.champion && creep.monsterId === KRAMPUS_ID;
+    const krampus = creep.champion && isKrampus(creep.monsterId);
     if (!(creep.champion && creep.monsterId === KORATH_ID) && !krampus) {
       // A ranked Crabatron's critical hit doubles the blow (Lab "Critical Hits").
       const crit = critRoll(creep);
@@ -5800,7 +5902,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
    * over its gap ({@link korathBreathDamage}).
    */
   const fireAtFlyer = (creep: Creep, foe: Creep, by: Creep | null): void => {
-    if (creep.monsterId === KRAMPUS_ID) {
+    if (isKrampus(creep.monsterId)) {
       creep.shotCooldown += shardDelay(creep);
       flyerShots.push({
         shooter: creep,
@@ -5850,7 +5952,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       if (foe.hp <= 0 || foe.gone || byCreepId.get(foe.id) !== foe) continue;
       const shooter = shot.shooter;
       const standing = shooter.hp > 0 && !shooter.gone;
-      if (shooter.monsterId === KRAMPUS_ID) {
+      if (isKrampus(shooter.monsterId)) {
         chillCreep(foe, KRAMPUS_SHARD_SLOW, KRAMPUS_SHARD_SECONDS * TICKS_PER_SECOND);
         frostbite(shooter, shot.frostbite, foe, null);
       } else {
@@ -5953,6 +6055,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   const tickRegeneration = (creep: Creep): void => {
     const age = tick - creep.born;
     if (age <= 0 || age % TICKS_PER_SECOND !== 0 || creep.hp >= creep.maxHp) return;
+    if (hushed(creep)) return;
     creep.hp = healthAfter(
       Math.min(creep.maxHp, creep.hp + creep.maxHp * zagnoidHealShare(creep.rank)),
     );
@@ -7264,8 +7367,28 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     moveCreep(creep);
   };
 
+  /**
+   * Whether a Frostmaw Hush Totem stops `creep` being healed (`frostmaw.ts`):
+   * an attacker within the reach of a standing one's scan point. When it
+   * does, the drawing marks the heal that did not land.
+   */
+  const hushed = (creep: Creep): boolean => {
+    if (hushTotems.length === 0 || creep.friendly) return false;
+    for (const totem of hushTotems) {
+      if (totem.building.hp <= 0) continue;
+      const at = towerScanPoint(totem.building);
+      const dx = creep.x - at.x;
+      const dy = creep.y - at.y;
+      if (dx * dx + dy * dy > totem.range * totem.range) continue;
+      visual.push({ kind: "hushed", tick, creepId: creep.id, ix: creep.ix, iy: creep.iy });
+      return true;
+    }
+    return false;
+  };
+
   /** One heal: its damage's size, a tenth on a champion, up to full (`FIREBALL.as:150-159`). */
   const healCreep = (healer: Creep, target: Creep): void => {
+    if (hushed(target)) return;
     const size = Math.abs(healer.damage) * (target.champion ? 0.1 : 1);
     const healed = Math.min(size, target.maxHp - target.hp);
     if (healed <= 0) return;
@@ -7309,6 +7432,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   /** Health an ability gives back, never past full; what it gave. */
   const restore = (target: Creep, amount: number): number => {
     if (target.hp <= 0 || target.gone) return 0;
+    if (target.hp < target.maxHp && hushed(target)) return 0;
     const healed = Math.min(amount, target.maxHp - target.hp);
     if (!(healed > 0)) return 0;
     target.hp = healthAfter(target.hp + healed);
@@ -7758,8 +7882,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     const kept = new Set<Creep>();
     const keptTowers = new Set<Tower>();
     if (inBattle(krampus)) {
-      const radius = krampusAuraRadius(krampus.level);
-      const percent = krampusSlowPercent(krampus.level);
+      const radius = frostAuraRadius(krampus.monsterId, krampus.level);
+      const percent = frostSlowPercent(krampus.monsterId, krampus.level);
       const cut = krampusSightCut(krampus.level);
       const side = krampus.friendly ? TARGETS_ATTACKERS : TARGETS_DEFENDERS;
       const flags = side | TARGETS_GROUND | TARGETS_FLYING | TARGETS_INVISIBLE;
@@ -7828,7 +7952,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     const aura = creep.aura;
     if (!aura) return;
     if (creep.monsterId === FOMOR_ID) tickEnrage(creep, aura);
-    else if (creep.monsterId === KRAMPUS_ID) tickFrostAura(creep, aura);
+    else if (isKrampus(creep.monsterId)) tickFrostAura(creep, aura);
     else tickLootAura(creep, aura);
   };
 
@@ -7884,7 +8008,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       }
     }
     // Krampus's Blizzard Stomp (beta 10): the towers inside it freeze up.
-    if (creep.monsterId === KRAMPUS_ID && !creep.friendly) {
+    if (isKrampus(creep.monsterId) && !creep.friendly) {
       const ticksLong = KRAMPUS_BLIZZARD_SECONDS * TICKS_PER_SECOND;
       chillTowersNear(creep.x, creep.y, radius, KRAMPUS_BLIZZARD_SLOW, ticksLong);
     }
@@ -8392,7 +8516,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     if (creep.hp <= 0 || creep.gone) {
       // Krampus's frost thaws as soon as it falls or leaves (beta 10); Flash's
       // own auras keep their old behaviour.
-      if (creep.monsterId === KRAMPUS_ID && creep.aura) releaseFrost(creep, creep.aura);
+      if (isKrampus(creep.monsterId) && creep.aura) releaseFrost(creep, creep.aura);
       return;
     }
     if (creep.behaviour === "retreat") {
@@ -8418,7 +8542,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     if (creep.champion) {
       tickAura(creep);
       creep.frame += 1;
-      if ((creep.monsterId === KORATH_ID || creep.monsterId === KRAMPUS_ID) && quakeCheck(creep)) {
+      if ((creep.monsterId === KORATH_ID || isKrampus(creep.monsterId)) && quakeCheck(creep)) {
         moveCreep(creep);
         return;
       }
@@ -8611,6 +8735,17 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       tickSalvo(tower, damage, stats.rate ?? 0, stats.splash ?? 0);
       return;
     }
+    // The Frostmaw towers that do not shoot (`frostmaw.ts`): the Spire's and
+    // the Beacon's pulses; the Hush Totem only stands (see `hushed`).
+    if (building.type === FROST_SPIRE_TYPE) {
+      tickSpire(tower, stats.rate ?? 0);
+      return;
+    }
+    if (building.type === AURORA_BEACON_TYPE) {
+      tickBeacon(tower, stats.rate ?? 0);
+      return;
+    }
+    if (building.type === HUSH_TOTEM_TYPE) return;
     // A Quake Tower winding up does nothing else, its fire tick standing still.
     if (building.type === QUAKE_TOWER_TYPE && tower.stage === 1) {
       windQuake(tower, damage);
@@ -8669,6 +8804,10 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       }
       if (jar && hitJar(tower, jar, damage)) continue;
       countShot(tower.report);
+      if (building.type === ICICLE_LANCE_TYPE) {
+        fireLance(tower, creep, shot);
+        continue;
+      }
       if (building.type === LASER_TYPE) {
         fireLaser(tower, creep, shot, splash);
         continue;
@@ -8681,6 +8820,191 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       // one target, no splash. Its `FlameEffect` (`:81-89`) is a listener
       // nothing ever adds, so a creep it hits does not burn.
       fireShell(tower, creep, shot, splash, shellBlastTargets(building.type));
+    }
+  };
+
+  /** A pulse tower's countdown (Spire, Beacon): true on the tick it pulses. */
+  const pulses = (tower: Tower, rate: number): boolean => {
+    tower.fireTick -= 1;
+    if (tower.fireTick > 0) return false;
+    tower.fireTick += Math.max(1, rate * TOWER_REARM_MULTIPLIER);
+    return true;
+  };
+
+  /** The attackers a Frostmaw tower reaches now, nearest first. */
+  const frostmawReach = (tower: Tower): Creep[] => {
+    const scan = scanOf(tower);
+    const found: Creep[] = [];
+    for (const hit of index.inRange(sightOf(tower), scan.x, scan.y, scan.flags)) {
+      if (hit.creep.hp > 0 && hit.creep.targetable) found.push(hit.creep);
+    }
+    return found;
+  };
+
+  /**
+   * A Frost Spire (`frostmaw.ts`): every pulse, each attacker in reach is
+   * slowed for a second; once it has had monsters in reach for its level's
+   * freeze time, a freeze pulse holds them all solid. With nobody in reach
+   * the freeze clock starts again.
+   */
+  const tickSpire = (tower: Tower, rate: number): void => {
+    if (!pulses(tower, rate)) return;
+    const found = frostmawReach(tower);
+    if (found.length === 0) {
+      tower.charge = 0;
+      return;
+    }
+    const level = tower.building.level;
+    tower.charge += Math.max(1, rate * TOWER_REARM_MULTIPLIER);
+    if (tower.charge >= ticks(spireFreezeEverySeconds(level))) {
+      tower.charge = 0;
+      countShot(tower.report);
+      visual.push({
+        kind: "frostPulse",
+        tick,
+        towerId: tower.building.id,
+        what: "freeze",
+        radius: sightOf(tower),
+      });
+      const hold = ticks(spireFreezeSeconds(level));
+      for (const creep of found) freezeCreep(creep, hold);
+    }
+    const slow = spireSlow(level);
+    const slowTicks = ticks(SPIRE_SLOW_SECONDS);
+    for (const creep of found) chillCreep(creep, slow, slowTicks);
+  };
+
+  /**
+   * Frozen solid for `hold` ticks: it stands and swings at nothing (a
+   * stun), unless it shrugs stuns off.
+   */
+  const freezeCreep = (creep: Creep, hold: number): void => {
+    if (creep.hp <= 0 || creep.gone) return;
+    if (shrugsOff(creep, "stun")) return;
+    creep.stunUntil = Math.max(creep.stunUntil, tick + hold);
+    creep.iceUntil = Math.max(creep.iceUntil, tick + hold);
+    creep.attacking = false;
+  };
+
+  /**
+   * An Aurora Beacon (`frostmaw.ts`): every pulse it heals each standing
+   * building in reach, never itself or another Beacon, a trap or past the
+   * health it began the battle with, and each defender in reach.
+   */
+  const tickBeacon = (tower: Tower, rate: number): void => {
+    if (!pulses(tower, rate)) return;
+    const beacon = tower.building;
+    const at = towerScanPoint(beacon);
+    const reach = tower.range * tower.range;
+    const amount = beaconBuildingHeal(beacon.level);
+    let healed = false;
+    for (const other of yard.buildings) {
+      if (other === beacon || other.type === AURORA_BEACON_TYPE || other.trap) continue;
+      if (other.hp <= 0) continue;
+      const cap = healthAtStart.get(other.id) ?? other.maxHp;
+      if (other.hp >= cap) continue;
+      const mid = towerScanPoint(other);
+      const dx = mid.x - at.x;
+      const dy = mid.y - at.y;
+      if (dx * dx + dy * dy > reach) continue;
+      other.hp = healthAfter(Math.min(cap, other.hp + amount));
+      end.changed(other);
+      healed = true;
+    }
+    const mend = beaconDefenderHeal(beacon.level);
+    for (const creep of creeps) {
+      if (!creep.friendly || creep.hp <= 0 || creep.gone || creep.hp >= creep.maxHp) continue;
+      const dx = creep.x - at.x;
+      const dy = creep.y - at.y;
+      if (dx * dx + dy * dy > reach) continue;
+      if (restore(creep, mend) > 0) healed = true;
+    }
+    if (!healed) return;
+    countShot(tower.report);
+    const radius = tower.range;
+    visual.push({ kind: "frostPulse", tick, towerId: beacon.id, what: "heal", radius });
+  };
+
+  /**
+   * An Icicle Lance's shot (`frostmaw.ts`): an icicle from its scan point
+   * along the line through `creep`, out to its range. It goes through the
+   * first {@link lancePierce} attackers within {@link LANCE_HALF_WIDTH} of
+   * that line, nearest first: the first takes `shot`, each after it
+   * {@link LANCE_PIERCE_KEEP}% of the one before. All land at once.
+   */
+  const fireLance = (tower: Tower, creep: Creep, shot: number): void => {
+    const building = tower.building;
+    const from = towerScanPoint(building);
+    const dx = creep.x - from.x;
+    const dy = creep.y - from.y;
+    const length = Math.sqrt(dx * dx + dy * dy);
+    const ux = length > 0 ? dx / length : 1;
+    const uy = length > 0 ? dy / length : 0;
+    const reach = sightOf(tower);
+    const along: Array<{ readonly creep: Creep; readonly t: number }> = [];
+    for (const hit of index.inRange(reach, from.x, from.y, towerTargets(building.type))) {
+      const other = hit.creep;
+      if (other.hp <= 0 || !other.targetable) continue;
+      const ox = other.x - from.x;
+      const oy = other.y - from.y;
+      const t = ox * ux + oy * uy;
+      if (t <= 0) continue;
+      if (Math.abs(ox * uy - oy * ux) > LANCE_HALF_WIDTH) continue;
+      along.push({ creep: other, t });
+    }
+    along.sort((one, other) => one.t - other.t || one.creep.id - other.creep.id);
+    const pierce = lancePierce(building.level);
+    const hits = along.slice(0, pierce);
+    let dealt = shot;
+    for (const { creep: other } of hits) {
+      const before = other.hp;
+      tower.report.damageDealt += towerHurt(tower.report, other, Math.trunc(dealt));
+      if (before > 0 && other.hp <= 0) tower.report.kills += 1;
+      dealt = (dealt * LANCE_PIERCE_KEEP) / 100;
+    }
+    const stop = hits.length >= pierce ? (hits[hits.length - 1]?.t ?? reach) : reach;
+    visual.push({
+      kind: "shot",
+      tick,
+      towerId: building.id,
+      creepId: creep.id,
+      ix: creep.ix,
+      iy: creep.iy,
+      icicle: {
+        fromIx: from.x,
+        fromIy: from.y,
+        toIx: from.x + ux * stop,
+        toIy: from.y + uy * stop,
+      },
+    });
+  };
+
+  /**
+   * A Snowball Mortar's snowball has landed (`frostmaw.ts`): every attacker
+   * in its splash round where it burst is slowed its level's share for
+   * {@link MORTAR_SLOW_SECONDS}.
+   */
+  const snowSplash = (shell: TowerShell, x: number, y: number): void => {
+    const slow = mortarSlow(shell.tower.building.level);
+    const hold = ticks(MORTAR_SLOW_SECONDS);
+    for (const hit of index.inRange(Math.max(shell.splash, 1), x, y, shell.flags)) {
+      chillCreep(hit.creep, slow, hold);
+    }
+  };
+
+  /**
+   * A Rime Wall's second (`frostmaw.ts`): each standing one that has rested
+   * {@link RIME_REFREEZE_DELAY_SECONDS} since its last hit refreezes
+   * {@link RIME_REFREEZE_PER_SECOND}, up to full.
+   */
+  const tickRimeWalls = (): void => {
+    const rest = ticks(RIME_REFREEZE_DELAY_SECONDS);
+    for (const wall of rimeWalls) {
+      if (wall.hp <= 0 || wall.hp >= wall.maxHp) continue;
+      const hit = rimeHitAt.get(wall.id);
+      if (hit !== undefined && tick - hit < rest) continue;
+      wall.hp = healthAfter(Math.min(wall.maxHp, wall.hp + RIME_REFREEZE_PER_SECOND));
+      end.changed(wall);
     }
   };
 
@@ -8869,12 +9193,15 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   const landShell = (shell: TowerShell): void => {
     const report = shell.tower.report;
     const target = shell.target;
+    const snowball = shell.tower.building.type === SNOWBALL_MORTAR_TYPE;
     if (shell.splash <= 0 || !blastWhereItLands) {
       hurtOnTarget(report, target, shell.damage, shell.splash, shell.flags);
+      if (snowball) snowSplash(shell, target.x, target.y);
       return;
     }
     const radius = shell.splash;
     const centre = fromIso(shell.x, shell.y);
+    if (snowball) snowSplash(shell, centre.x, centre.y);
     for (const hit of index.inRange(radius, centre.x, centre.y, shell.flags)) {
       const dist = Math.trunc(hit.dist);
       if (radius < dist) continue;
@@ -9907,6 +10234,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     tickVacuum();
     tickBuildingBurns();
     tickBuildingFrostbites();
+    if (rimeWalls.length > 0 && tick % TICKS_PER_SECOND === 0) tickRimeWalls();
     if (swarmsPossible) markSwarms();
     for (const creep of creeps) {
       tickCreep(creep);
@@ -9929,7 +10257,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
           // one whose time is up (`tickWildChampions`) or one that retreated
           // is pruned here before `tickCreep` sees it again, and the walk-off
           // below starts only for an aura that holds creeps, not towers.
-          if (creep.monsterId === KRAMPUS_ID && creep.aura) releaseFrost(creep, creep.aura);
+          if (isKrampus(creep.monsterId) && creep.aura) releaseFrost(creep, creep.aura);
           // A champion whose aura still holds creeps walks off first (issue #222).
           if (creep.champion) startLeaving(creep);
           if (creep.homeBunker >= 0 && creep.hp <= 0) {
@@ -10037,6 +10365,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       puttied: creep.puttyUntil > 0,
       lootBoosted: creep.lootBuffedBy >= 0,
       ...(creep.chilledBy >= 0 || creep.frostSlowUntil > tick ? { chilled: true } : {}),
+      ...(creep.iceUntil > tick ? { iced: true } : {}),
       ...(creep.frost ? { frost: true } : {}),
       ...(creep.frostbiteLeft > 0 ? { frostbitten: true } : {}),
       quaking: creep.quaking,
@@ -10053,7 +10382,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       ...(creep.splitCopy ? { splitCopy: true } : {}),
       ...(creep.zombie ? { zombie: true } : {}),
       ...(creep.stoneUntil > tick ? { stone: true } : {}),
-      ...(creep.stunUntil > tick ? { stunned: true } : {}),
+      // Frozen solid by a Frost Spire is drawn iced, not dazed (`iced` below).
+      ...(creep.stunUntil > tick && !(creep.iceUntil > tick) ? { stunned: true } : {}),
       ...(creep.shield > 0 && creep.shieldUntil > tick ? { shield: creep.shield } : {}),
       ...(creep.markedUntil > tick ? { marked: true } : {}),
       ...(creep.scales > 0 && creep.scalesUntil > tick ? { scales: creep.scales } : {}),

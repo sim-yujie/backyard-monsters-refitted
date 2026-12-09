@@ -1,0 +1,301 @@
+{
+  "objects": 25,
+  "verts": 702,
+  "faces": 748,
+  "non_manifold_edges": 0,
+  "boundary_edges": 0,
+  "loose_verts": 0,
+  "loose_edges": 0,
+  "components": 25,
+  "watertight": true,
+  "bbox_min": [
+    -0.6136,
+    -0.6282,
+    -0.0204
+  ],
+  "bbox_max": [
+    0.6385,
+    0.5987,
+    0.5481
+  ],
+  "per_object": [
+    {
+      "name": "TrapPoolBase",
+      "verts": 322,
+      "faces": 352,
+      "non_manifold_edges": 0,
+      "boundary_edges": 0,
+      "loose_verts": 0,
+      "loose_edges": 0,
+      "components": 1,
+      "watertight": true
+    },
+    {
+      "name": "RimChunk_00",
+      "verts": 24,
+      "faces": 26,
+      "non_manifold_edges": 0,
+      "boundary_edges": 0,
+      "loose_verts": 0,
+      "loose_edges": 0,
+      "components": 1,
+      "watertight": true
+    },
+    {
+      "name": "RimChunk_01",
+      "verts": 24,
+      "faces": 26,
+      "non_manifold_edges": 0,
+      "boundary_edges": 0,
+      "loose_verts": 0,
+      "loose_edges": 0,
+      "components": 1,
+      "watertight": true
+    },
+    {
+      "name": "RimChunk_02",
+      "verts": 24,
+      "faces": 26,
+      "non_manifold_edges": 0,
+      "boundary_edges": 0,
+      "loose_verts": 0,
+      "loose_edges": 0,
+      "components": 1,
+      "watertight": true
+    },
+    {
+      "name": "RimChunk_03",
+      "verts": 24,
+      "faces": 26,
+      "non_manifold_edges": 0,
+      "boundary_edges": 0,
+      "loose_verts": 0,
+      "loose_edges": 0,
+      "components": 1,
+      "watertight": true
+    },
+    {
+      "name": "RimChunk_04",
+      "verts": 24,
+      "faces": 26,
+      "non_manifold_edges": 0,
+      "boundary_edges": 0,
+      "loose_verts": 0,
+      "loose_edges": 0,
+      "components": 1,
+      "watertight": true
+    },
+    {
+      "name": "RimChunk_05",
+      "verts": 24,
+      "faces": 26,
+      "non_manifold_edges": 0,
+      "boundary_edges": 0,
+      "loose_verts": 0,
+      "loose_edges": 0,
+      "components": 1,
+      "watertight": true
+    },
+    {
+      "name": "RimChunk_06",
+      "verts": 24,
+      "faces": 26,
+      "non_manifold_edges": 0,
+      "boundary_edges": 0,
+      "loose_verts": 0,
+      "loose_edges": 0,
+      "components": 1,
+      "watertight": true
+    },
+    {
+      "name": "RimChunk_07",
+      "verts": 24,
+      "faces": 26,
+      "non_manifold_edges": 0,
+      "boundary_edges": 0,
+      "loose_verts": 0,
+      "loose_edges": 0,
+      "components": 1,
+      "watertight": true
+    },
+    {
+      "name": "KrampusSpike_00",
+      "verts": 11,
+      "faces": 11,
+      "non_manifold_edges": 0,
+      "boundary_edges": 0,
+      "loose_verts": 0,
+      "loose_edges": 0,
+      "components": 1,
+      "watertight": true
+    },
+    {
+      "name": "KrampusSpike_01",
+      "verts": 13,
+      "faces": 13,
+      "non_manifold_edges": 0,
+      "boundary_edges": 0,
+      "loose_verts": 0,
+      "loose_edges": 0,
+      "components": 1,
+      "watertight": true
+    },
+    {
+      "name": "KrampusSpike_02",
+      "verts": 11,
+      "faces": 11,
+      "non_manifold_edges": 0,
+      "boundary_edges": 0,
+      "loose_verts": 0,
+      "loose_edges": 0,
+      "components": 1,
+      "watertight": true
+    },
+    {
+      "name": "KrampusSpike_03",
+      "verts": 13,
+      "faces": 13,
+      "non_manifold_edges": 0,
+      "boundary_edges": 0,
+      "loose_verts": 0,
+      "loose_edges": 0,
+      "components": 1,
+      "watertight": true
+    },
+    {
+      "name": "KrampusSpike_04",
+      "verts": 13,
+      "faces": 13,
+      "non_manifold_edges": 0,
+      "boundary_edges": 0,
+      "loose_verts": 0,
+      "loose_edges": 0,
+      "components": 1,
+      "watertight": true
+    },
+    {
+      "name": "KrampusSpike_05",
+      "verts": 11,
+      "faces": 11,
+      "non_manifold_edges": 0,
+      "boundary_edges": 0,
+      "loose_verts": 0,
+      "loose_edges": 0,
+      "components": 1,
+      "watertight": true
+    },
+    {
+      "name": "KrampusSpike_06",
+      "verts": 13,
+      "faces": 13,
+      "non_manifold_edges": 0,
+      "boundary_edges": 0,
+      "loose_verts": 0,
+      "loose_edges": 0,
+      "components": 1,
+      "watertight": true
+    },
+    {
+      "name": "KrampusSpike_07",
+      "verts": 11,
+      "faces": 11,
+      "non_manifold_edges": 0,
+      "boundary_edges": 0,
+      "loose_verts": 0,
+      "loose_edges": 0,
+      "components": 1,
+      "watertight": true
+    },
+    {
+      "name": "KrampusSpike_08",
+      "verts": 11,
+      "faces": 11,
+      "non_manifold_edges": 0,
+      "boundary_edges": 0,
+      "loose_verts": 0,
+      "loose_edges": 0,
+      "components": 1,
+      "watertight": true
+    },
+    {
+      "name": "KrampusSpike_09",
+      "verts": 13,
+      "faces": 13,
+      "non_manifold_edges": 0,
+      "boundary_edges": 0,
+      "loose_verts": 0,
+      "loose_edges": 0,
+      "components": 1,
+      "watertight": true
+    },
+    {
+      "name": "KrampusSpike_10",
+      "verts": 11,
+      "faces": 11,
+      "non_manifold_edges": 0,
+      "boundary_edges": 0,
+      "loose_verts": 0,
+      "loose_edges": 0,
+      "components": 1,
+      "watertight": true
+    },
+    {
+      "name": "KrampusSpike_11",
+      "verts": 13,
+      "faces": 13,
+      "non_manifold_edges": 0,
+      "boundary_edges": 0,
+      "loose_verts": 0,
+      "loose_edges": 0,
+      "components": 1,
+      "watertight": true
+    },
+    {
+      "name": "KrampusSpike_12",
+      "verts": 11,
+      "faces": 11,
+      "non_manifold_edges": 0,
+      "boundary_edges": 0,
+      "loose_verts": 0,
+      "loose_edges": 0,
+      "components": 1,
+      "watertight": true
+    },
+    {
+      "name": "KrampusSpike_13",
+      "verts": 11,
+      "faces": 11,
+      "non_manifold_edges": 0,
+      "boundary_edges": 0,
+      "loose_verts": 0,
+      "loose_edges": 0,
+      "components": 1,
+      "watertight": true
+    },
+    {
+      "name": "KrampusSpike_14",
+      "verts": 11,
+      "faces": 11,
+      "non_manifold_edges": 0,
+      "boundary_edges": 0,
+      "loose_verts": 0,
+      "loose_edges": 0,
+      "components": 1,
+      "watertight": true
+    },
+    {
+      "name": "KrampusSpike_15",
+      "verts": 11,
+      "faces": 11,
+      "non_manifold_edges": 0,
+      "boundary_edges": 0,
+      "loose_verts": 0,
+      "loose_edges": 0,
+      "components": 1,
+      "watertight": true
+    }
+  ],
+  "state": "burst",
+  "armed_radius_bu": 0.345,
+  "burst_hit_diameter_tiles": 1.35
+}

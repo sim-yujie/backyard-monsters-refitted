@@ -1,5 +1,6 @@
 import { classicLook } from "@/game/classicLook";
 import { MODERN_BUTTON_FILE } from "./buildButtonModernData";
+import { FROSTMAW_BUILDING_ROWS } from "./frostmawArt";
 import type { YardKind } from "./buildingCosts";
 import { artUrl } from "../../artUrl";
 
@@ -149,8 +150,21 @@ export const modernButtonFile = (type: number, kind: YardKind = "main"): string 
  * player's look (`classicLook`), given only by tests.
  */
 export const buildPicture = (type: number, kind: YardKind = "main", classic: boolean = classicLook()): BuildPicture => {
+  const frost = frostmawPicture(type);
+  if (frost) return frost;
   const file = classic ? null : modernButtonFile(type, kind);
   return file ? { url: MODERN_ROOT + file, modern: true } : { url: buttonUrl(type, kind), modern: false };
+};
+
+/**
+ * A Frostmaw defence's picture (only the tribe yard editor's Wasteland mode
+ * builds them, `buildCatalogue.ts`): its top tier's yard still on a
+ * transparent ground, in either look, as it has no button of its own.
+ */
+const frostmawPicture = (type: number): BuildPicture | null => {
+  const row = FROSTMAW_BUILDING_ROWS.find((one) => one[0] === type);
+  const top = row?.[3].at(-1)?.[1];
+  return row && top ? { url: artUrl(`/assets/${row[2]}${top[0]}`), modern: true } : null;
 };
 
 /** The URL of {@link buildPicture}. */

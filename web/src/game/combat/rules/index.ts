@@ -34,6 +34,7 @@ export * from "./champions.js";
 export * from "./championAbilities.js";
 export * from "./wildChampions.js";
 export * from "./frost.js";
+export * from "./frostmaw.js";
 export * from "./stance.js";
 export * from "./brain.js";
 export * from "./habits.js";

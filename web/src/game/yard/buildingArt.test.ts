@@ -3,6 +3,7 @@ import fixture from "../../../test/fixtures/baseload-sandbox-yard.json";
 import manifest from "../../../test/fixtures/building-art-files.json";
 import { BUILDING_ART_ROWS } from "./buildingArtData";
 import { REVAMP_BUILDING_ROWS } from "./revampBuildings";
+import { FROSTMAW_BUILDING_ROWS } from "./frostmawArt";
 import { isRevampDecoration, REVAMP_DECORATION_ROWS } from "./revampDecorations";
 import {
   artFolder,
@@ -54,7 +55,10 @@ describe("the art table", () => {
   it("covers 132 building types with no duplicates, and this project's own decorations", () => {
     expect(BUILDING_ART_ROWS.length).toBe(132);
     expect(artTypes().length).toBe(
-      BUILDING_ART_ROWS.length + REVAMP_BUILDING_ROWS.length + REVAMP_DECORATION_ROWS.length,
+      BUILDING_ART_ROWS.length +
+        REVAMP_BUILDING_ROWS.length +
+        REVAMP_DECORATION_ROWS.length +
+        FROSTMAW_BUILDING_ROWS.length,
     );
   });
 
@@ -69,9 +73,10 @@ describe("the art table", () => {
 
   it("names a folder that exists for every type", () => {
     // This project's own decorations and buildings are checked on disk by revampDecorations.test.ts
-    // and revampBuildings.test.ts.
+    // and revampBuildings.test.ts, the Frostmaw defences by frostmawArt.test.ts.
     const missing = artTypes()
       .filter((type) => !isRevampDecoration(type) && !REVAMP_BUILDING_ROWS.some((row) => row[0] === type))
+      .filter((type) => !FROSTMAW_BUILDING_ROWS.some((row) => row[0] === type))
       .filter((type) => folders[artFolder(type) ?? ""]?.exists !== true);
     expect(missing).toEqual([]);
   });

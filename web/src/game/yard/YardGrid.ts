@@ -308,13 +308,14 @@ export const yardToWorld = (bounds: YardBounds, x: number, y: number): Point => 
  */
 const FOOTPRINT_GROUPS: readonly (readonly [size: number, types: readonly number[]])[] = [
   // Walls and traps.
-  [20, [17, 18, 24, 117]],
+  [20, [17, 18, 24, 117, 165, 166]],
   // Mushrooms (client/scripts/BUILDING7.as:9-10).
   [30, [7]],
   // Taunt sign.
   [40, [52]],
   // Harvesters, the general store and the small towers.
-  [70, [1, 2, 3, 4, 12, 20, 21, 23, 25, 115, 118, 129, 130, 132, 136, 137, 151]],
+  // And the Frostmaw towers (160-164, `frostmaw.ts`); their Rime Wall and Ice Spike Trap are 20 above.
+  [70, [1, 2, 3, 4, 12, 20, 21, 23, 25, 115, 118, 129, 130, 132, 136, 137, 151, 160, 161, 162, 163, 164]],
   [80, [6, 9, 19, 113]],
   [90, [5, 11, 22, 51]],
   [100, [8, 10, 13, 16, 26, 116, 119, 133, 134, 150]],

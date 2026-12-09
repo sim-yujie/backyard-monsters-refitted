@@ -1,7 +1,7 @@
 import { ColorMatrixFilter, Container, Sprite, Text, Texture, type Renderer } from "pixi.js";
 import { ArtState, resolveArt, type ResolvedArt, type ResolvedImage } from "./buildingArt";
 import { fortArtFor, type FortArt } from "./fortArt";
-import type { YardKind } from "./buildingCostData";
+import type { ArtYardKind, YardKind } from "./buildingCostData";
 import {
   applyArt,
   fillBox,
@@ -291,6 +291,8 @@ export class YardBuildings {
   private readonly byId = new Map<number, BuildingView>();
   /** Which props table the shown yard's art comes from: the Inferno's on an Inferno yard. */
   private kind: YardKind = "main";
+  /** The kind its pictures are picked by: a Frostmaw yard's own looks (`Yard.artKind`). */
+  private artKind: ArtYardKind = "main";
   /** Set when art has arrived and the sprites need another resolution pass. */
   private pending = true;
   /** True until every building of the shown yard has its picture; see `markArtReady`. */
@@ -382,6 +384,7 @@ export class YardBuildings {
     }
     this.clear();
     this.kind = yard.kind;
+    this.artKind = yard.artKind ?? yard.kind;
     // Only the latest pair is kept: the yard is shown again after every save.
     performance.clearMarks(YARD_ART_SHOWN);
     performance.clearMarks(YARD_ART_READY);
@@ -391,7 +394,8 @@ export class YardBuildings {
     this.awaitingAllArt = true;
 
     for (const building of yard.buildings) {
-      const art = artFor(building, yard.kind);
+      // A Frostmaw yard's own Town Hall and Silo from the first picture, not only after a damage swap.
+      const art = artFor(building, this.artKind);
 
       const fortArt = fortArtFor(building.type, building.fortification);
       let fort: FortOverlay | null = null;
@@ -588,7 +592,7 @@ export class YardBuildings {
       if (view.helpLift) view.helpLift.visible = on;
 
       if (view.anims.length === 0) continue;
-      for (const layer of view.anims) layer.sprite.visible = animsOn && layer.resolved;
+      for (const layer of view.anims) layer.sprite.visible = animsOn && layer.resolved && layer.hidden !== true;
       if (!animsOn || deltaSeconds <= 0) continue;
       // A strip with an idle loop of its own (the Inferno's Incubator Control Centre) runs either way.
       if (view.anims[0]?.anim.rest) loopAnimLayers(view.anims, deltaSeconds, now < view.workUntil);
@@ -781,7 +785,7 @@ export class YardBuildings {
 
     const state =
       step >= 4 ? ArtState.DESTROYED : step >= 2 ? ArtState.DAMAGED : ArtState.DEFAULT;
-    const wanted = resolveArt(view.building.type, view.building.level, state, this.kind);
+    const wanted = resolveArt(view.building.type, view.building.level, state, this.artKind);
     const current = view.swap ?? view.art;
     if (!wanted || wanted === current || wanted.top.url === current?.top.url) {
       // Same picture as now (a type with one state, or a wall at every level):
@@ -808,6 +812,17 @@ export class YardBuildings {
   setAnimFrame(id: number, layerIndex: number, frame: number): void {
     const layer = this.byId.get(id)?.anims[layerIndex];
     if (layer) setLayerFrame(layer, frame);
+  }
+
+  /**
+   * Shows or hides one of a building's animation layers: a turret's firing
+   * film in place of its turret while it fires (`TierFire`, `towerFx.ts`).
+   */
+  showAnim(id: number, layerIndex: number, on: boolean): void {
+    const layer = this.byId.get(id)?.anims[layerIndex];
+    if (!layer) return;
+    layer.hidden = !on;
+    layer.sprite.visible = on && layer.resolved;
   }
 
   /**

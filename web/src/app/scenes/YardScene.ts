@@ -108,6 +108,7 @@ import { BuildCategory, buildOffer, buildsAtOnce, categoryOf } from "@/game/yard
 import { spurtzAllowed } from "@/game/yard/spurtzReward";
 import { topUpPrice } from "@/game/yard/resourcePacks";
 import { WALL_TYPES } from "@/game/yard/buildingCosts";
+import { RIME_WALL_TYPE } from "@/game/combat/rules/frostmaw";
 import { lineBudgetOf, readLineModePreference, writeLineModePreference } from "@/game/yard/wallLine";
 import { BuildPlacement } from "@/game/yard/BuildPlacement";
 import { fixedWorkSource } from "@/game/yard/buildingWork";
@@ -155,20 +156,27 @@ import {
   saveInfernoYard,
   saveTribeYard,
   tribeEditorStatus,
+  loadWastelandEditYard,
+  saveWastelandYard,
+  wastelandEditorStatus,
   type TribeId,
 } from "@/api/tribeEditor";
 import {
   consumeTribeEditTarget,
   endTribeEdit,
   isInfernoEdit,
+  isWastelandEdit,
   setInfernoEditTarget,
   setTribeEditTarget,
+  setWastelandEditTarget,
   startTribeEdit,
   type InfernoEdit,
   type TribeEdit,
+  type WastelandEdit,
   type YardEdit,
 } from "@/game/tribeEditor/tribeEditSession";
 import { InfernoEditBar } from "@/ui/tribeEditor/InfernoEditorPanel";
+import { WastelandEditBar } from "@/ui/tribeEditor/WastelandEditorPanel";
 import { TribeEditBar, TribePicker, type EditorMode } from "@/ui/tribeEditor/TribeEditorPanel";
 import { Notices } from "@/ui/maproom/Notices";
 import { krallenPenaltyNotice } from "@/game/events/eventsModel";
@@ -604,7 +612,7 @@ export class YardScene implements Scene {
    * (`game/tribeEditor`). Taken once, in `enter`; ended in `exit`.
    */
   private tribe: YardEdit | null = null;
-  private tribeBar: TribeEditBar | InfernoEditBar | null = null;
+  private tribeBar: TribeEditBar | InfernoEditBar | WastelandEditBar | null = null;
   private tribePicker: TribePicker | null = null;
   private tribeOpenButton: HTMLButtonElement | null = null;
   /** True while the attack load is in flight, so a second click does nothing. */
@@ -2800,8 +2808,9 @@ export class YardScene implements Scene {
     // stays in hand after it lands, like a wall: 30 towers are 30 clicks.
     const atOnce = buildsAtOnce(type, store.kind) || this.tribe !== null;
     const repeat = atOnce && !instant && !storage && topUp === undefined;
-    // A wall Block can be drawn as a line or L (walls Option B, owner 8 Nov 2026).
-    const lineable = repeat && WALL_TYPES.includes(type);
+    // A wall Block can be drawn as a line or L (walls Option B, owner 8 Nov 2026); so can a
+    // Rime Wall in the tribe editor's Wasteland mode, the only place one is built (owner, 9 Dec 2026).
+    const lineable = repeat && (WALL_TYPES.includes(type) || type === RIME_WALL_TYPE);
     const lineOn = lineable && readLineModePreference();
     let placed: number | null = null;
 
@@ -3089,6 +3098,8 @@ export class YardScene implements Scene {
     const open = this.planner !== null;
     // The planner has its own toolbars; the tribe editor's bar steps aside meanwhile.
     if (this.tribeBar) this.tribeBar.panel.element.hidden = open;
+    // The Wasteland bar's 3D | 2D switch says which view the yard is in (owner, 9 Dec 2026).
+    if (this.tribeBar instanceof WastelandEditBar) this.tribeBar.setView(open ? "2d" : "3d");
     this.dock?.setLayout({
       disabled: this.access === PlannerAccess.LOCKED,
       open,
@@ -3523,6 +3534,7 @@ export class YardScene implements Scene {
       plannerOpen: () => this.planner !== null,
       carrying: () => this.placement !== null,
       openRaid: () => this.context?.goTo(SceneName.RAID),
+      openWasteland: () => this.context?.goTo(SceneName.WASTELAND),
       openAttack: (target) => {
         setAttackTarget(target);
         this.context?.goTo(SceneName.ATTACK);
@@ -3590,6 +3602,7 @@ export class YardScene implements Scene {
   /** Whose yard this is ({@link whoseYard}), for the loading lines and the status line. */
   private whose(): string {
     if (isInfernoEdit(this.tribe)) return `the Inferno editor's yard (${this.tribe.name})`;
+    if (isWastelandEdit(this.tribe)) return `Wasteland yard ${this.tribe.n} (${this.tribe.name})`;
     if (this.tribe) return `the ${this.tribe.name} level ${this.tribe.level} yard`;
     return whoseYard(this.target, this.own);
   }
@@ -3619,12 +3632,14 @@ export class YardScene implements Scene {
     initial?: { tribe: TribeId; level: number },
     mode: EditorMode = "tribe",
     initialInferno?: string,
+    initialWasteland?: number,
   ): Promise<void> {
     const context = this.context;
     if (!context || this.tribePicker) return;
-    const [status, inferno] = await Promise.all([
+    const [status, inferno, wasteland] = await Promise.all([
       tribeEditorStatus().catch(() => null),
       infernoEditorStatus().catch(() => null),
+      wastelandEditorStatus().catch(() => null),
     ]);
     if (!status || this.context !== context) {
       this.notices.show("tribe-editor", "The tribe editor is not on for this server.", {
@@ -3639,6 +3654,15 @@ export class YardScene implements Scene {
       inferno,
       initialMode: mode,
       ...(initialInferno && { initialInferno }),
+      wasteland,
+      ...(initialWasteland && { initialWasteland }),
+      onOpenWasteland: async (n) => {
+        const response = await loadWastelandEditYard(n);
+        if (this.context !== context || !wasteland) return;
+        setWastelandEditTarget(response, wasteland);
+        this.tribePicker?.close();
+        context.goTo(SceneName.YARD);
+      },
       onOpenInferno: async (from) => {
         const response = await loadInfernoEditYard(from);
         if (this.context !== context || !inferno) return;
@@ -3667,6 +3691,10 @@ export class YardScene implements Scene {
       this.startInfernoBar(edit, context);
       return;
     }
+    if (isWastelandEdit(edit)) {
+      this.startWastelandBar(edit, context);
+      return;
+    }
     const tribe: TribeEdit = edit;
     this.tribeBar = new TribeEditBar({
       edit: tribe,
@@ -3682,6 +3710,22 @@ export class YardScene implements Scene {
           : `Reset ${removed} attacked camp${removed === 1 ? "" : "s"}: they use the saved yard now.`;
       },
       onPick: () => void this.openTribePicker({ tribe: tribe.tribe, level: tribe.level }),
+      onPlan2d: () => this.openPlan2d(),
+      onExit: () => context.goTo(SceneName.YARD),
+    }).mount(context.overlay.content);
+  }
+
+  /** The Wasteland mode's bar: Save Wasteland yard N, Frostmaw levels, Delete. */
+  private startWastelandBar(edit: WastelandEdit, context: SceneContext): void {
+    this.tribeBar = new WastelandEditBar({
+      edit,
+      onChanged: () => void this.store?.refresh(),
+      onSave: async (label) => {
+        const { buildingdata } = edit.sim.saveBody();
+        const saved = await saveWastelandYard({ n: edit.n, label, buildingdata });
+        return { status: saved, message: `Saved ${saved.buildings} buildings to ${saved.file}.` };
+      },
+      onPick: () => void this.openTribePicker(undefined, "wasteland", undefined, edit.n),
       onPlan2d: () => this.openPlan2d(),
       onExit: () => context.goTo(SceneName.YARD),
     }).mount(context.overlay.content);

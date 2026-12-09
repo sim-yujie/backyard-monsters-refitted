@@ -30,6 +30,7 @@ import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { logger } from "../../utils/logger.js";
 import { TRIBE_PLOT_EXPANSION, withEditorPlot } from "../../services/maproom/v2/campPlot.js";
 import { registerInfernoEditorRoutes } from "./infernoEditor.js";
+import { registerWastelandEditorRoutes } from "./wastelandEditor.js";
 
 /**
  * The tribe yard editor's routes (local servers only, `TribeEditorConfig.ts`).
@@ -40,6 +41,7 @@ import { registerInfernoEditorRoutes } from "./infernoEditor.js";
  *   POST /api/:apiVersion/dev/tribe-editor/reset            "Reset attacked camps": drops the LOCAL
  *                                                           database's stored rows of this tribe and level
  *   …/dev/tribe-editor/inferno/*                            the Inferno mode (`infernoEditor.ts`)
+ *   …/dev/tribe-editor/wasteland/*                          the Wasteland mode (`wastelandEditor.ts`)
  *
  * The web client edits the yard in the browser (`web/src/game/tribeEditor`):
  * nothing here reads or writes the player's own rows. A save writes the yard
@@ -367,5 +369,7 @@ export const registerTribeEditorRoutes = (router: Router, enabled: boolean = tri
   router.post(`${PREFIX}/reset`, apiVersion, verifyUserAuth, logRequest, reset);
   // The Inferno mode (Gauntlet and Moloch tier yards, `infernoEditor.ts`), behind the same switch.
   registerInfernoEditorRoutes(router);
+  // The Wasteland mode (the Frozen Wasteland's 43 yards, `wastelandEditor.ts`), behind the same switch.
+  registerWastelandEditorRoutes(router);
   return true;
 };

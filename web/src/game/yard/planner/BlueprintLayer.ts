@@ -9,7 +9,7 @@ import {
   type ResolvedImage,
 } from "../buildingArt";
 import type { YardTextures } from "../YardTextures";
-import type { Yard, YardBuilding } from "../yardModel";
+import { isFrostYard, type Yard, type YardBuilding } from "../yardModel";
 import {
   BLUEPRINT_WORLD,
   blueprintToWorld,
@@ -49,10 +49,14 @@ import { dashedRect } from "./PlannerOverlay";
  * diamonds — so the two views share every outline.
  *
  * Colours after `PlannerDesignView.as` (grass 0x669633, plot 25% white with a
- * white edge, next expansion dashed) and `BuildingItem` (category tints).
+ * white edge, next expansion dashed) and `BuildingItem` (category tints). A
+ * Frostmaw yard of the Frozen Wasteland lies on snow, as its 3D view does
+ * (owner, 9 Dec 2026: "snow ground"): a shaded snow blue the white plot edge
+ * and guide lines still show on.
  */
 
 const GRASS = 0x669633;
+const SNOW = 0x9fb6c9;
 const PLOT_EDGE = 0xffffff;
 const GRID_LINE = 0xffffff;
 /** Yard units between the faint guide lines. */
@@ -399,7 +403,7 @@ export class BlueprintLayer {
     g.clear();
 
     const area = centredRect(DECORATION_WIDTH / 2, DECORATION_HEIGHT / 2);
-    g.rect(area.x, area.y, area.width, area.height).fill({ color: GRASS });
+    g.rect(area.x, area.y, area.width, area.height).fill({ color: isFrostYard(yard) ? SNOW : GRASS });
 
     // Guide lines every GRID_SPACING units, measured from the plot centre so a
     // line always runs through the origin.
@@ -465,7 +469,8 @@ export class BlueprintLayer {
     // cache for its pictures, which usually answers at once because the
     // isometric yard has already fetched them.
     const resolved = tileShowsIcon(category, width, height)
-      ? resolveArt(building.type, building.level, ArtState.DEFAULT, this.yard?.kind)
+      ? // A Frostmaw yard's own Town Hall and Silo (`Yard.artKind`), as the 3D view draws them.
+        resolveArt(building.type, building.level, ArtState.DEFAULT, this.yard?.artKind ?? this.yard?.kind)
       : null;
     const art = resolved ? partsOf(resolved) : [];
 

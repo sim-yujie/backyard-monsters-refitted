@@ -103,6 +103,12 @@ export interface AbandonedInput {
    */
   descentYard?: number;
   /**
+   * A Frostmaw yard of the Frozen Wasteland (`BattleOptions.frostmaw`): the
+   * warm bonus, and a caged champion with no cage defends from the Town Hall
+   * (the Ice Throne's Krampus). Absent anywhere else.
+   */
+  frostmaw?: boolean;
+  /**
    * Events, by their index in the log once in tick order, before which the
    * battle's flattened buildings are noted ({@link AbandonedOutcome.fallenBefore}):
    * Repeat attack's plan check (`autoAttack/planCheck.ts`, beta 9) asks
@@ -333,6 +339,7 @@ export const replayAbandonedAttack = (
       ...(input.playerLevel !== undefined && { playerLevel: input.playerLevel }),
       ...battleDefence(input.defence),
       ...(input.descentYard !== undefined && { descentYard: input.descentYard }),
+      ...(input.frostmaw === true && { frostmaw: true }),
       ...(input.flashKrallen === false && { flashKrallen: false }),
       ...(input.wholeHealth === false && { wholeHealth: false }),
       ...(input.wholeZombieHealth === false && { wholeZombieHealth: false }),

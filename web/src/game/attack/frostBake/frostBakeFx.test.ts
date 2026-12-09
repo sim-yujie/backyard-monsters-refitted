@@ -100,6 +100,37 @@ describe("Krampus's frost ability sets", () => {
     load.mockRestore();
   });
 
+  it("ices the towers an attacking Krampus stomps, and none of a defending Krampus's own side", async () => {
+    const load = vi.spyOn(Assets, "load").mockResolvedValue(Texture.WHITE as never);
+    const iced = async (towers: boolean): Promise<number> => {
+      const layer = new Container();
+      const tower = vi.fn(() => ({ base: { x: 40, y: 0 }, top: { x: 40, y: -60 } }));
+      const host: FrostBakeHost = {
+        air: () => layer,
+        ground: () => layer,
+        krampus: () => [{ id: 1, level: 6, feet: { x: 0, y: 0 }, top: -80, heading: 0 }],
+        creep: () => null,
+        tower,
+        blinded: () => [],
+        towerPoints: () => [{ id: 7, x: 40, y: 0 }],
+        jolt: () => {},
+        auraRadius: () => 200,
+        classic: false,
+        low: false,
+      };
+      const fx = new FrostBakeFx(KRAMPUS_ABILITY_SET, host);
+      fx.update(0);
+      await new Promise((done) => setTimeout(done, 0));
+      fx.slam(10, 1, 0, 0, 160, towers);
+      for (const tick of [12, 40, 120, 200]) fx.update(tick);
+      fx.destroy();
+      return tower.mock.calls.length;
+    };
+    expect(await iced(true)).toBeGreaterThan(0);
+    expect(await iced(false)).toBe(0);
+    load.mockRestore();
+  });
+
   it("paints the stomp's mist in ice-blue over the grass, never added mint", () => {
     const blue = (hex: string): boolean => {
       const value = Number.parseInt(hex.slice(1), 16);

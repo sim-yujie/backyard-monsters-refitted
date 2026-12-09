@@ -1,0 +1,26 @@
+{
+  "t1": {
+    "prod_overall_sat": 26.4,
+    "r1_overall_sat": 20.3,
+    "delta_overall": 6.1,
+    "prod_wood_sat": 29.7,
+    "r1_wood_sat": 23.2,
+    "delta_wood": 6.5
+  },
+  "t2": {
+    "prod_overall_sat": 23.0,
+    "r1_overall_sat": 18.5,
+    "delta_overall": 4.5,
+    "prod_wood_sat": 29.7,
+    "r1_wood_sat": 23.0,
+    "delta_wood": 6.7
+  },
+  "t3": {
+    "prod_overall_sat": 22.5,
+    "r1_overall_sat": 19.6,
+    "delta_overall": 2.9,
+    "prod_wood_sat": 29.3,
+    "r1_wood_sat": 23.1,
+    "delta_wood": 6.2
+  }
+}

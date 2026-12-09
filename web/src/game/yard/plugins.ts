@@ -14,6 +14,7 @@ import "./plugins/eventCoins";
 import "./plugins/events";
 import "./plugins/eventYards";
 import "./plugins/frostChain";
+import "./plugins/frozenRift";
 import "./plugins/goals";
 import "./plugins/guidedStart";
 import "./plugins/hatchWalkOut";

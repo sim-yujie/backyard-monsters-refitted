@@ -1,0 +1,7 @@
+You are an art director reviewing game art. Codex stand-in for the usual reviewer (neon quota). READ-ONLY: do not edit, create or delete any file; answer in text only.
+
+Round 2 of a review. Backyard Monsters Revamped, CLASSIC look (2009 Flash pre-rendered style, "Refreshed Flash" take B). The Icicle Lance and Snowball Mortar are 3D re-renders graded to match painted take B targets. In round 1 you rated both READY with polish: Lance flatter and cleaner than take B (needs +8-12 % local contrast, ice highlights +8-12 %, snow highlights +3-5 %), Mortar a little smooth (more local contrast, ice facets +5-8 %). We changed only the 2D grade: Lance local contrast 0.45 -> 0.58, ice-blue faces +10 %, highlights above 60 % lifted, highlight cap 0.86 -> 0.88; Mortar local contrast 0.55 -> 0.66, ice +6 %, small highlight lift.
+
+Attached: r1-*-vs-takeb.png (round 1, before) and *-vs-takeb.png (now): each tier render beside its painted take B; strips-*.png: the game's actual turret cells at several headings and every fire pose (now).
+
+Answer short, ranked high/medium/low: (1) did the round-1 issues improve, stay, or get worse (per item)? (2) anything new that the change broke (halos, crunchy edges, noise, over-bright ice or snow, colour shifts)? (3) verdict per tower: READY or NEEDS FIX.

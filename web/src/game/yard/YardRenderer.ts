@@ -82,7 +82,7 @@ import { footprintCorners, fromIso, toIso, yardFitRect, yardToWorld, type Point,
 import { loadMushroomArt, mushroomAnchor, mushroomArtIndex, mushroomPictureFor } from "./mushroomArt";
 import { mushroomAt, mushroomKey, mushroomZIndex } from "./mushroomPick";
 import { MUSHROOM_POP_SECONDS, mushroomPopScale, newMushroomKeys } from "./mushroomPop";
-import type { Yard, YardBuilding, YardMushroom } from "./yardModel";
+import { isFrostYard, type Yard, type YardBuilding, type YardMushroom } from "./yardModel";
 import { rangeRadii } from "./planner/RangeLayer";
 import {
   SNAPSHOT_BACKGROUND,
@@ -171,8 +171,8 @@ export class YardRenderer {
     quality: () => quality(),
     reducedMotion: prefersReducedMotion,
     reduceEffects: () => reduceEffects(),
-    groundIsSnow: () => currentGround() === "snow",
-    groundIsGrassy: () => grassyGround(currentGround()),
+    groundIsSnow: () => currentGround() === "snow" || (this.yard !== null && isFrostYard(this.yard)),
+    groundIsGrassy: () => grassyGround(currentGround()) && !(this.yard !== null && isFrostYard(this.yard)),
     sound: (take, scene) => ambientSound().set(take.sounds, scene),
     silence: () => ambientSound().silence(),
   });
@@ -861,6 +861,8 @@ export class YardRenderer {
     // The tribe yard editor's yard is foreign but shows its edge (`Yard.plotEdge`).
     const ground = yard.foreign && !yard.plotEdge ? "open" : "plot";
     this.groundLaid = [yard.bounds, yard.savedAt || 1, ground, yard.kind === "inferno" ? "lava" : "grass"];
+    // A Frostmaw yard of the Frozen Wasteland stands on snow (owner, 9 Dec 2026), attacked or in the editor.
+    this.ground.setFrostYard(isFrostYard(yard));
     this.ground.layout(...this.groundLaid);
     void this.ground.loadTiles();
     this.layVeil();
@@ -1731,6 +1733,11 @@ export class YardRenderer {
    */
   setAnimFrame(id: number, layerIndex: number, frame: number): void {
     this.buildings.setAnimFrame(id, layerIndex, frame);
+  }
+
+  /** Shows or hides one of a building's animation layers; see `YardBuildings.showAnim`. */
+  showAnim(id: number, layerIndex: number, on: boolean): void {
+    this.buildings.showAnim(id, layerIndex, on);
   }
 
   /** Shifts one of a building's animation layers: a gun's recoil; see `YardBuildings.nudgeAnim`. */

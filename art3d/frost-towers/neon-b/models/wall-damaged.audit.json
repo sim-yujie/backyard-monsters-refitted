@@ -1,0 +1,37 @@
+{
+  "objects": 1,
+  "verts": 337,
+  "faces": 460,
+  "non_manifold_edges": 0,
+  "boundary_edges": 0,
+  "loose_verts": 0,
+  "loose_edges": 0,
+  "components": 16,
+  "watertight": true,
+  "bbox_min": [
+    -0.3771,
+    -0.3771,
+    0.0
+  ],
+  "bbox_max": [
+    0.3829,
+    0.3801,
+    0.7721
+  ],
+  "per_object": [
+    {
+      "name": "RimeWall_damaged",
+      "verts": 337,
+      "faces": 460,
+      "non_manifold_edges": 0,
+      "boundary_edges": 0,
+      "loose_verts": 0,
+      "loose_edges": 0,
+      "components": 16,
+      "watertight": true
+    }
+  ],
+  "state": "damaged",
+  "tile_side_bu": 0.7542,
+  "wall_height_bu": 0.6158
+}

@@ -1,0 +1,7 @@
+# Paintings, cuts and copies of real art stay local (the game files are in server/public/assets/wasteland/room).
+jobs/**/*.png
+jobs/**/codex.log
+jobs/**/run.out
+cut-*/
+refs/
+check-*.png

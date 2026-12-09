@@ -1,0 +1,7 @@
+{"building": "hushtotem", "level": 1, "top": ["top.c1@2x.webp", -31, -42], "shadow": ["shadow.t1.jpg", -26, 7]}
+{"building": "hushtotem", "level": 1, "state": "damaged", "top": ["top.c1.damaged@2x.webp", -42, -42], "shadow": ["shadow.t1.damaged.jpg", -38, 27]}
+{"building": "hushtotem", "level": 2, "top": ["top.c2@2x.webp", -31, -42], "shadow": ["shadow.t2.jpg", -26, 7]}
+{"building": "hushtotem", "level": 2, "state": "damaged", "top": ["top.c2.damaged@2x.webp", -38, -36], "shadow": ["shadow.t2.damaged.jpg", -35, 25]}
+{"building": "hushtotem", "level": 3, "top": ["top.c3@2x.webp", -36, -62], "shadow": ["shadow.t3.jpg", -28, 1]}
+{"building": "hushtotem", "level": 3, "state": "damaged", "top": ["top.c3.damaged@2x.webp", -42, -62], "shadow": ["shadow.t3.damaged.jpg", -20, 18]}
+{"building": "hushtotem", "level": 1, "state": "destroyed", "top": ["top.c1.destroyed@2x.webp", -50, -6], "shadow": ["shadow.t1.destroyed.jpg", -41, 28]}

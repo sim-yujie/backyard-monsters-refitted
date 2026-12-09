@@ -24,12 +24,16 @@ import { ownYardTarget } from "./ownYardTarget";
 export const previewAttackDock = async (
   goTo: (scene: string) => void,
   kind: "attack" | "baiter" = "attack",
+  army?: Readonly<Record<string, number>>,
 ): Promise<boolean> => {
   const save = await loadOwnYard();
   if (kind === "baiter") {
     // A Baiter test of the own yard (beta 9 play-test, 23 Nov 2026): the
-    // test's line above an army of eight kinds, one row each.
-    const monsters = Object.fromEntries(TEST_ROSTER.slice(0, 8).map((id) => [id, { count: 5, level: 1 }]));
+    // test's line above an army of eight kinds, one row each; or the army
+    // asked for (`{ C1: 20, C15: 4 }`, a filmed Frostmaw practice).
+    const monsters = army
+      ? Object.fromEntries(Object.entries(army).map(([id, count]) => [id, { count, level: 1 }]))
+      : Object.fromEntries(TEST_ROSTER.slice(0, 8).map((id) => [id, { count: 5, level: 1 }]));
     setBaiterRun({ save, army: { monsters, champions: [] }, baiterLevel: 1 });
     goTo(SceneName.BAITER);
     return true;

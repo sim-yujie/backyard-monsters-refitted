@@ -1,0 +1,201 @@
+import type { EntityManager } from "@mikro-orm/core";
+import type { EntityManager as SqlEntityManager } from "@mikro-orm/postgresql";
+
+import { Status } from "../../enums/StatusCodes.js";
+import {
+  WASTELAND_HELPER_SHINY,
+  WASTELAND_HELPS_PER_DAY,
+  WASTELAND_LOOT_EACH,
+  WASTELAND_LOOT_GOO,
+  WASTELAND_RING_DAYS,
+} from "../../game-data/events/wastelandNumbers.js";
+import { wastelandSlotOf, type WastelandSlot } from "../../game-data/events/wastelandMap.js";
+import type { ResourceAmounts } from "../../game-rules/combat/index.js";
+import { ClientSafeError } from "../../middleware/clientSafeError.js";
+import { redis } from "../../server.js";
+import type { SaveData } from "../../types/EntityData.js";
+import { ATTACK_SESSION_TTL } from "../base/attackSession.js";
+import { gameSchedule } from "../events/eventSchedule/scheduleCache.js";
+import type { FrostWindow } from "../events/eventSchedule/scheduleGame.js";
+import { mayVisit } from "../friends/friendFlags.js";
+import { readFrostChain } from "../raids/frostChainStore.js";
+import { frostWindowAt } from "../raids/frostRaid.js";
+import {
+  WASTELAND_REFUSAL_WORDS,
+  helperShinyFor,
+  wastelandAfter,
+  wastelandInRun,
+  wastelandRefusal,
+  type WastelandRefusal,
+  type WastelandYardState,
+} from "./wasteland.js";
+import { wastelandYardOf } from "./wastelandLayouts.js";
+import { ringPayout } from "./wastelandLoot.js";
+import {
+  addShinyToMainYard,
+  helperPaidFacts,
+  lockWasteland,
+  readWasteland,
+  recordHelp,
+  writeWasteland,
+} from "./wastelandStore.js";
+
+/**
+ * The two calls the Wasteland's fights make (agreed with wasteland-fights,
+ * 8 Dec 2026). The fight itself (the attack session and its landing, the
+ * frost defences, the throne's boss Krampus) is theirs; the map's rules and
+ * what a yard keeps are these.
+ *
+ * - {@link wastelandAttackGate} at the attack's start: may it start, the
+ *   yard to serve (fresh layout and loot) and what the yard kept from
+ *   earlier attacks. It takes the yard's lock: one attack at a time on one
+ *   yard of one map, the owner's or a helping friend's.
+ * - {@link landWastelandYard} in the landing's own transaction: writes what
+ *   the yard keeps, or clears it; pays a helping friend's Shiny; marks the
+ *   throne. Then lets the yard's lock go.
+ * - {@link releaseWastelandYard} when an attack ends without landing (called
+ *   off in its warning, the session lapsed).
+ */
+
+/** A refused Wasteland attack or call: 409, its reason and plain words. */
+export const wastelandRefusedErr = (reason: WastelandRefusal | string, detail: object = {}) =>
+  new ClientSafeError({
+    message: (WASTELAND_REFUSAL_WORDS as Record<string, string>)[reason] ?? "That cannot be done in the Frozen Wasteland now.",
+    status: Status.CONFLICT,
+    data: { reason, ...detail },
+    isClientFriendly: true,
+  });
+
+/** The yard lock's key: one attack at a time on one yard of one player's map. */
+export const wastelandYardLockKey = (ownerId: number, baseid: string): string => `wasteland-yard:${ownerId}:${baseid}`;
+
+/** The run's numbers when the run that started at `runStart` is no longer in the schedule (it ended, or was moved). */
+const DEFAULT_NUMBERS = {
+  ringDays: WASTELAND_RING_DAYS,
+  lootEach: WASTELAND_LOOT_EACH,
+  lootGoo: WASTELAND_LOOT_GOO,
+  helperShiny: WASTELAND_HELPER_SHINY,
+  helpsPerDay: WASTELAND_HELPS_PER_DAY,
+};
+
+/** The Frostmaw run that started at `runStart`, from the stored schedule. */
+export const frostRunOf = (runStart: number, windows: readonly FrostWindow[] = gameSchedule().frost): FrostWindow | null =>
+  windows.find((window) => window.startsAt === runStart) ?? null;
+
+/** What the start gets back. */
+export interface WastelandAttackGrant {
+  readonly slot: WastelandSlot;
+  /** The run the attack belongs to: pass it back to {@link landWastelandYard}. */
+  readonly runStart: number;
+  /** The yard fresh: its layout under its base id, with its ring's loot (`resources`). Put the frost defences on it. */
+  readonly yard: SaveData;
+  /** What it kept from earlier attacks on this map; undefined: fresh. Apply as Descent does (`servedDescentYard`). */
+  readonly kept: WastelandYardState | undefined;
+}
+
+/**
+ * At an attack's start: may `attackerId` attack `baseid` of `ownerId`'s map
+ * now (`wasteland.ts` `wastelandRefusal`)? Takes the yard's lock for the
+ * attack session's life.
+ *
+ * @param ownerId - Whose map: the attacker's own, or a friend's who called for help on this yard.
+ * @param now - Unix seconds.
+ * @throws {ClientSafeError} 409 `wastelandRefusedErr` when it may not.
+ */
+export const wastelandAttackGate = async (
+  em: EntityManager,
+  args: { attackerId: number; ownerId: number; baseid: string; now: number; window?: FrostWindow | null }
+): Promise<WastelandAttackGrant> => {
+  const { attackerId, ownerId, baseid, now } = args;
+  const window = args.window === undefined ? frostWindowAt(now) : args.window;
+  const [ownerChain, stored, friends] = await Promise.all([
+    readFrostChain(em, ownerId),
+    readWasteland(em, ownerId),
+    attackerId === ownerId ? Promise.resolve(true) : mayVisit(em as SqlEntityManager, attackerId, ownerId),
+  ]);
+  const owner = window ? wastelandInRun(stored, window) : stored;
+  const refusal = wastelandRefusal({ window, now, baseid, attackerId, ownerId, ownerChain, owner, friends });
+  if (refusal) throw wastelandRefusedErr(refusal, { baseid });
+  const slot = wastelandSlotOf(baseid)!;
+
+  const key = wastelandYardLockKey(ownerId, slot.baseid);
+  const took = await redis.set(key, String(attackerId), "EX", String(ATTACK_SESSION_TTL), "NX");
+  if (took !== "OK") {
+    const holder = await redis.get(key);
+    if (holder !== String(attackerId)) throw wastelandRefusedErr("busy", { baseid });
+    await redis.expire(key, ATTACK_SESSION_TTL);
+  }
+
+  return {
+    slot,
+    runStart: window!.startsAt,
+    yard: wastelandYardOf(slot, ringPayout(window!, slot.ring)),
+    kept: owner.yards[slot.baseid],
+  };
+};
+
+/** Lets the yard's lock go, if `attackerId` holds it. */
+export const releaseWastelandYard = async (ownerId: number, baseid: string, attackerId: number): Promise<void> => {
+  const key = wastelandYardLockKey(ownerId, baseid);
+  if ((await redis.get(key)) === String(attackerId)) await redis.del(key);
+};
+
+/** What the landing gets back. */
+export interface WastelandLandingReport {
+  /** This attack cleared the yard. */
+  readonly cleared: boolean;
+  /** This attack cleared the Ice Throne: the owner may claim the Krampus. */
+  readonly throneCleared: boolean;
+  /** Shiny paid to the helping attacker's main yard (already credited here: do not credit it again). */
+  readonly helperShiny: number;
+}
+
+/**
+ * In an attack's landing, inside its transaction: what the fight left on the
+ * yard (`wasteland.ts` `wastelandAfter`). A helping friend who cleared it is
+ * paid the run's Shiny, credited to their main yard here as an addition.
+ *
+ * @param damage - The yard's damage at the attack's end, 0-100, counting what earlier attacks left.
+ * @param health - The yard's `buildinghealthdata` at the end.
+ * @param monsters - Its defenders left, or undefined to keep what it had.
+ * @param loot - What this attack took.
+ */
+export const landWastelandYard = async (
+  em: EntityManager,
+  args: {
+    attackerId: number;
+    ownerId: number;
+    runStart: number;
+    baseid: string;
+    damage: number;
+    health: Readonly<Record<string, number>>;
+    monsters?: Readonly<Record<string, number>>;
+    loot: ResourceAmounts;
+    now: number;
+  }
+): Promise<WastelandLandingReport> => {
+  const { attackerId, ownerId, runStart, baseid, now } = args;
+  const record = await lockWasteland(em, ownerId, runStart);
+  const landing = wastelandAfter(record, {
+    baseid,
+    damage: args.damage,
+    health: args.health,
+    loot: args.loot,
+    now,
+    ...(args.monsters && { monsters: args.monsters }),
+  });
+  if (landing.record !== record) await writeWasteland(em, ownerId, landing.record);
+
+  let helperShiny = 0;
+  if (attackerId !== ownerId && landing.cleared) {
+    const numbers = frostRunOf(runStart) ?? DEFAULT_NUMBERS;
+    const facts = await helperPaidFacts(em, attackerId, ownerId, runStart, baseid, now);
+    const shiny = helperShinyFor(numbers, { isHelp: true, cleared: true, ...facts });
+    if (shiny > 0 && (await recordHelp(em, attackerId, ownerId, runStart, baseid, shiny, now))) {
+      await addShinyToMainYard(em, attackerId, shiny);
+      helperShiny = shiny;
+    }
+  }
+  await releaseWastelandYard(ownerId, baseid, attackerId);
+  return { cleared: landing.cleared, throneCleared: landing.throneCleared, helperShiny };
+};

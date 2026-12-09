@@ -1,0 +1,7 @@
+{"building": "frostspire", "level": 1, "top": ["top.c1@2x.webp", -33, -39], "shadow": ["shadow.t1.jpg", -32, 13]}
+{"building": "frostspire", "level": 1, "state": "damaged", "top": ["top.c1.damaged@2x.webp", -37, -23], "shadow": ["shadow.t1.damaged.jpg", -38, 24]}
+{"building": "frostspire", "level": 2, "top": ["top.c2@2x.webp", -33, -55], "shadow": ["shadow.t2.jpg", -32, 8]}
+{"building": "frostspire", "level": 2, "state": "damaged", "top": ["top.c2.damaged@2x.webp", -34, -32], "shadow": ["shadow.t2.damaged.jpg", -33, 21]}
+{"building": "frostspire", "level": 3, "top": ["top.c3@2x.webp", -34, -71], "shadow": ["shadow.t3.jpg", -32, 2]}
+{"building": "frostspire", "level": 3, "state": "damaged", "top": ["top.c3.damaged@2x.webp", -36, -42], "shadow": ["shadow.t3.damaged.jpg", -36, 18]}
+{"building": "frostspire", "level": 1, "state": "destroyed", "top": ["top.c1.destroyed@2x.webp", -47, -5], "shadow": ["shadow.t1.destroyed.jpg", -45, 27]}

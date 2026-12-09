@@ -506,4 +506,36 @@ export const ATTACK_CHAMPION_PROPS: Readonly<
       targetGroup: [0],
     },
   },
+  // The player's own Krampus (the Ice Throne's prize, owner 8 Dec 2026), a
+  // copy of `championStats.ts` G7; the raid's boss Krampus (G6) is wild and
+  // never in an attack's table.
+  G7: {
+    t: 7,
+    props: {
+      speed: [1.3, 1.5, 1.7, 1.9, 2.1, 2.3],
+      health: [30000, 62000, 94000, 116000, 138000, 165000],
+      healtime: [3600, 7200, 14400, 28800, 57600, 115200],
+      range: [35, 45, 55, 60, 65, 65],
+      damage: [1500, 1800, 2200, 2700, 3200, 3800],
+      feedShiny: [26, 44, 75, 111, 136],
+      evolveShiny: [158, 530, 1358, 2664, 4076],
+      feedCount: [3, 6, 9, 12, 15],
+      feedTime: [82800],
+      buffs: [0.15, 0.18, 0.21, 0.24, 0.27, 0.3],
+      buffRadius: [200, 220, 240, 260, 280, 300],
+      movement: ["ground"],
+      attack: ["melee"],
+      bucket: [200],
+      offset_x: [-36, -61, -52, -62, -81, -70],
+      offset_y: [-35, -49, -70, -95, -126, -130],
+      bonusSpeed: [0.1, 0.2, 0.4],
+      bonusHealth: [5000, 11000, 20000],
+      bonusRange: [0, 0, 0],
+      bonusDamage: [200, 440, 800],
+      bonusBuffs: [0],
+      bonusFeedShiny: [96, 96, 96],
+      bonusFeedTime: [86400],
+      targetGroup: [0],
+    },
+  },
 };

@@ -1,0 +1,27 @@
+{
+  "name": "hush-t2",
+  "triangles": 63308,
+  "welded_verts": 32000,
+  "non_manifold_edges": 0,
+  "boundary_edges": 0,
+  "mesh_islands": 211,
+  "physical_assemblies": 1,
+  "floating_islands": 0,
+  "floating_names": [],
+  "watertight": true,
+  "bbox_min": [
+    -0.79,
+    -0.794,
+    -0.024
+  ],
+  "bbox_max": [
+    0.698,
+    0.698,
+    2.244
+  ],
+  "size_xyz": [
+    1.488,
+    1.492,
+    2.268
+  ]
+}

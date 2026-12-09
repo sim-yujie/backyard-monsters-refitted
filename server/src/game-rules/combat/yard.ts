@@ -1,4 +1,10 @@
-import { GRID_COST, TRAP_STATS } from "./combatStatsData.js";
+import { GRID_COST } from "./combatStatsData.js";
+import {
+  FROSTMAW_FOOTPRINT,
+  FROSTMAW_TOWER_TYPES,
+  ICE_SPIKE_TRAP_TYPE,
+  RIME_WALL_TYPE,
+} from "./frostmaw.js";
 import {
   HARVESTER_TYPES,
   hpLadder,
@@ -141,6 +147,19 @@ const CLASS_MEMBERS: Readonly<Record<BuildingClass, readonly number[]>> = {
   placeholder: span(122, 126),
 };
 
+/**
+ * The Frostmaw defences' classes (`frostmaw.ts`): five towers, a wall and a
+ * trap. Kept apart from {@link CLASS_MEMBERS}, which `yard.test.ts` checks
+ * against the generated file's comments, where they have no row.
+ */
+const FROSTMAW_CLASS: Readonly<Record<number, BuildingClass>> = (() => {
+  const table: Record<number, BuildingClass> = {};
+  for (const type of FROSTMAW_TOWER_TYPES) table[type] = "tower";
+  table[RIME_WALL_TYPE] = "wall";
+  table[ICE_SPIKE_TRAP_TYPE] = "trap";
+  return table;
+})();
+
 const CLASS_OF: Readonly<Record<number, BuildingClass>> = (() => {
   const table: Record<number, BuildingClass> = {};
   for (const name of Object.keys(CLASS_MEMBERS) as BuildingClass[]) {
@@ -150,7 +169,8 @@ const CLASS_OF: Readonly<Record<number, BuildingClass>> = (() => {
 })();
 
 /** The props `_class` of a building type; an unknown type reads as scenery. */
-export const buildingClass = (type: number): BuildingClass => CLASS_OF[type] ?? "decoration";
+export const buildingClass = (type: number): BuildingClass =>
+  CLASS_OF[type] ?? FROSTMAW_CLASS[type] ?? "decoration";
 
 /**
  * Whether this type registers on the pathing grid as something to walk into.
@@ -277,6 +297,8 @@ export const footprintOf = (type: number, kind: CombatTargetKind = "main"): Foot
   if (inferno) return inferno;
   const known = FOOTPRINTS[type];
   if (known) return known;
+  const frost = FROSTMAW_FOOTPRINT[type];
+  if (frost) return { w: frost, h: frost };
   const rect = GRID_COST[type]?.[0];
   if (rect) return { w: rect[2], h: rect[3] };
   return DEFAULT_FOOTPRINT;
@@ -536,7 +558,7 @@ export const buildingMaxHp = (
 
 /** Whether a type has any health at all, which three of 140 props entries lack. */
 export const hasHealth = (type: number, kind: CombatTargetKind = "main"): boolean =>
-  hpLadder(type, kind).length > 0 || TRAP_STATS[type] !== undefined;
+  hpLadder(type, kind).length > 0 || trapStats(type) !== undefined;
 
 /**
  * Turn stored `buildingdata` into the yard the engine simulates.

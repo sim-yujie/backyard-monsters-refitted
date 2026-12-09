@@ -1,0 +1,10 @@
+# models are rebuilt by the neon scripts and never kept in git (as every 3D tower and building)
+*.blend
+*.blend1
+*.glb
+# frame dumps (the mp4s and sheets are kept)
+neon-*/renders/*/idle-*/
+neon-*/renders/*/turntable*/
+neon-*/renders/*/burst-frames/
+neon-*/scripts/__pycache__/
+review/ingame/explore/

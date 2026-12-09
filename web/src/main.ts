@@ -211,8 +211,10 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
   });
   // The attack screen's dock (owner, 18 Nov 2026): the real attack scene on the own yard.
   void import("@/game/attack/attackDockPreview").then(({ previewAttackDock }) => {
-    (globalThis as Record<string, unknown>)["__attackDock"] = (kind?: "attack" | "baiter") =>
-      previewAttackDock((scene) => app.goTo(scene), kind);
+    (globalThis as Record<string, unknown>)["__attackDock"] = (
+      kind?: "attack" | "baiter",
+      army?: Readonly<Record<string, number>>,
+    ) => previewAttackDock((scene) => app.goTo(scene), kind, army);
   });
 }
 

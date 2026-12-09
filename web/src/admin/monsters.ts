@@ -42,6 +42,7 @@ const CHAMPION_NAMES: Readonly<Record<string, string>> = {
   G3: "Fomor",
   G4: "Korath",
   G5: "Krallen",
+  G7: "Krampus",
 };
 
 /** "34%", "<1%", "0%". */

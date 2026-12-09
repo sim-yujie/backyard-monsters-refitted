@@ -98,10 +98,11 @@ import { classicLook } from "@/game/classicLook";
 import { DECORATION_MODERN_ART } from "./decorationModernArt";
 import { REVAMP_DECORATION_MODERN_ART } from "./revampDecorations";
 import type { ArtAnim } from "./buildingArtData";
-import type { YardKind } from "./buildingCostData";
+import type { ArtYardKind } from "./buildingCostData";
 import type { TurretAim } from "./turretAim";
 import { TURRET_AIM } from "./turretAimData";
 import { CLASSIC_OWN_ART, OBSERVATORY_MODERN_ART } from "./revampBuildings";
+import { FROSTMAW_ART, FROSTMAW_CLASSIC_ART } from "./frostmawArt";
 
 /**
  * The towers whose new art players see with the Modern look: the 3D Cannon
@@ -188,6 +189,23 @@ export interface TierTurret {
 }
 
 /**
+ * A turning tower's firing film (the Frostmaw Icicle Lance and Snowball
+ * Mortar, `art3d/frost-towers/game/README.md`): poses x headings, cell
+ * `pose * headings + heading`, wrapped `grid` a row, cut round the turret's
+ * pivot. On a shot it plays `timeline` at the heading the turret faces, in
+ * place of the idle turret: an `"idle"` step shows the turret strip, a
+ * number that pose's row. The projectile leaves on the first tick of
+ * `releaseRow`.
+ */
+export interface TierFire {
+  readonly strip: ArtAnim;
+  readonly grid: number;
+  readonly headings: number;
+  readonly releaseRow: number;
+  readonly timeline: readonly { readonly row: number | "idle"; readonly seconds: number }[];
+}
+
+/**
  * A tier's moving part, played as the Flash building's `anim` layer was
  * (`web/tools/tower-tiers/export3d_static.py`, `export3d_buildings.py`):
  * cell 0 is the tier at rest.
@@ -256,6 +274,8 @@ export interface TierArt {
   readonly lift: number;
   /** The turret that turns, for a tower with one; `top` is then only its still picture. */
   readonly turret?: TierTurret;
+  /** Its firing film, for a turret that has one (`TierFire`). */
+  readonly fire?: TierFire;
   /** The part that moves, for a tower without a turret whose 3D tiers animate (the Tesla, the Bunker), and a 3D building's. */
   readonly anim?: TierAnim;
   /**
@@ -1029,13 +1049,58 @@ const NEW_ART: Readonly<Record<number, readonly TierArt[]>> = {
   ...DECORATION_MODERN_ART,
   ...REVAMP_DECORATION_MODERN_ART,
   127: CAVERN_ART,
+  ...FROSTMAW_ART,
+};
+
+/**
+ * A Frostmaw yard's own looks (yard kind `"frost"`, the Frozen Wasteland):
+ * the frost Town Hall (14) "Glacier Dome" (look A) and Storage Silo (6)
+ * "Tusk Cage" (look C), owner on the Review Desk, 9 Dec 2026; painted by
+ * Codex (`art-samples/frost-buildings-r2/`), one look for every level, each
+ * with its damaged and destroyed paintings, on shadows cast from their own
+ * outline. There is no Frost Throne: the Ice Throne's yard (343) shows this
+ * Town Hall too (owner: "Just use the townhall and skip this"). In the
+ * Town Hall's and Silo's own folders, as `*.frost*`. A type not here keeps
+ * its main-yard look in a Frostmaw yard; a player's own yard never reads
+ * these.
+ */
+export const FROST_YARD_ART: Readonly<Record<number, readonly TierArt[]>> = {
+  // 6 Storage Silo: the Tusk Cage, one still (no fill stages)
+  6: [
+    { from: 1, top: ["top.frost@2x.webp", -34, -52], shadow: ["shadow.frost.jpg", -26, 16], lift: 0,
+      damaged: { top: ["top.frost.damaged@2x.webp", -38, -60], shadow: ["shadow.frost.damaged.jpg", -27, 13] },
+      destroyed: { top: ["top.frost.destroyed@2x.webp", -41, 12], shadow: ["shadow.frost.destroyed.jpg", -38, 42] } },
+  ],
+  // 14 Town Hall: the Glacier Dome, one look for all ten levels
+  14: [
+    { from: 1, top: ["top.frost@2x.webp", -77, -104], shadow: ["shadow.frost.jpg", -64, 14], lift: 0,
+      damaged: { top: ["top.frost.damaged@2x.webp", -77, -105], shadow: ["shadow.frost.damaged.jpg", -66, 13] },
+      destroyed: { top: ["top.frost.destroyed@2x.webp", -77, -31], shadow: ["shadow.frost.destroyed.jpg", -67, 44] } },
+  ],
+};
+/**
+ * The same with the Classic look (owner, 9 Dec 2026: "more Flash-like"):
+ * repainted as a 2009 pre-render, and kept as 1x pictures like the Flash
+ * ones beside them, so they are no sharper than Flash's.
+ */
+export const FROST_YARD_CLASSIC_ART: Readonly<Record<number, readonly TierArt[]>> = {
+  6: [
+    { from: 1, top: ["top.frost.classic.png", -33, -56], shadow: ["shadow.frost.classic.jpg", -25, 14], lift: 0,
+      damaged: { top: ["top.frost.classic.damaged.png", -35, -59], shadow: ["shadow.frost.classic.damaged.jpg", -26, 13] },
+      destroyed: { top: ["top.frost.classic.destroyed.png", -42, 23], shadow: ["shadow.frost.classic.destroyed.jpg", -40, 47] } },
+  ],
+  14: [
+    { from: 1, top: ["top.frost.classic.png", -75, -113], shadow: ["shadow.frost.classic.jpg", -63, 10], lift: 0,
+      damaged: { top: ["top.frost.classic.damaged.png", -75, -111], shadow: ["shadow.frost.classic.damaged.jpg", -65, 11] },
+      destroyed: { top: ["top.frost.classic.destroyed.png", -75, -16], shadow: ["shadow.frost.classic.destroyed.jpg", -63, 51] } },
+  ],
 };
 
 /**
  * Whether an Inferno yard's `type` has tiers of its own (`INFERNO_TOWER_TIER_ART`,
  * `INFERNO_BUILDING_3D_ART`, `INFERNO_PAINTED_BUILDING_ART`).
  */
-export const hasInfernoTiers = (type: number, kind: YardKind): boolean =>
+export const hasInfernoTiers = (type: number, kind: ArtYardKind): boolean =>
   kind === "inferno" &&
   (type in INFERNO_TOWER_TIER_ART || type in INFERNO_BUILDING_3D_ART || type in INFERNO_PAINTED_BUILDING_ART);
 
@@ -1046,11 +1111,18 @@ export const hasInfernoTiers = (type: number, kind: YardKind): boolean =>
  * no Inferno 3D or painted look of its own (it keeps its Inferno art until
  * one is approved).
  */
-export const tierArtFor = (type: number, level: number, kind: YardKind = "main"): TierArt | null => {
-  // This project's own buildings (the Observatory) have a Classic look of their own; Flash has none to fall back on.
-  if (!newTowerArt()) return kind === "inferno" ? null : pickTier(CLASSIC_OWN_ART[type], level);
+export const tierArtFor = (type: number, level: number, kind: ArtYardKind = "main"): TierArt | null => {
+  // This project's own buildings (the Observatory, the Frostmaw defences) have a Classic look of their own; Flash has
+  // none to fall back on.
+  if (!newTowerArt()) {
+    if (kind === "inferno") return null;
+    if (kind === "frost" && type in FROST_YARD_CLASSIC_ART) return pickTier(FROST_YARD_CLASSIC_ART[type], level);
+    return pickTier(CLASSIC_OWN_ART[type] ?? FROSTMAW_CLASSIC_ART[type], level);
+  }
   let looks: readonly TierArt[] | undefined;
-  if (kind === "inferno" && type in INFERNO_BUILDING_3D_ART) {
+  if (kind === "frost" && type in FROST_YARD_ART) {
+    looks = FROST_YARD_ART[type];
+  } else if (kind === "inferno" && type in INFERNO_BUILDING_3D_ART) {
     looks = INFERNO_BUILDING_3D_ART[type];
   } else if (kind === "inferno" && type in INFERNO_PAINTED_BUILDING_ART) {
     looks = INFERNO_PAINTED_BUILDING_ART[type];
@@ -1075,5 +1147,5 @@ const pickTier = (looks: readonly TierArt[] | undefined, level: number): TierArt
 };
 
 /** World px a tower's gun stands above the Flash tower's at this level; 0 with the old art. */
-export const tierLift = (type: number, level: number, kind: YardKind = "main"): number =>
+export const tierLift = (type: number, level: number, kind: ArtYardKind = "main"): number =>
   tierArtFor(type, level, kind)?.lift ?? 0;
