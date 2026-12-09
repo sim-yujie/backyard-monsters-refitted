@@ -127,15 +127,20 @@
   padding: 0 6px 0 4px;
 }
 
-/* A finger's room on a touch screen (owner's rule: 44px). */
+/* A finger's room on a touch screen (owner's rule: 44px), the header too. */
 @media (pointer: coarse) {
-  .outpost-bonus__line {
-    min-height: 44px;
-  }
-
+  .outpost-bonus__line,
   .outpost-bonus__toggle,
   .outpost-bonus__panel--collapsed .outpost-bonus__toggle {
-    min-height: 40px;
+    min-height: 44px;
+  }
+}
+
+/* On a computer or an iPad the open panel keeps one width, whatever the
+   land (open ground's row is shorter than Rocks'). */
+@media (min-width: 620.02px) and (min-height: 500.02px) {
+  .outpost-bonus__panel:not(.outpost-bonus__panel--collapsed) {
+    min-width: 320px;
   }
 }
 
@@ -163,7 +168,38 @@
 }
 
 .outpost-bonus__head {
+  flex: 1 1 auto;
   gap: 6px;
+}
+
+/* The small "i" at a row's end: the row opens its explanation. */
+.outpost-bonus__info {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-left: -4px;
+  color: var(--colour-text-muted);
+}
+
+.outpost-bonus__line:hover .outpost-bonus__info,
+.outpost-bonus__line[aria-expanded="true"] .outpost-bonus__info {
+  color: var(--colour-text-strong);
+}
+
+/* The neighbours' one number is both: the heart and the claw side by side. */
+.outpost-bonus__pair {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 2px;
+}
+
+.outpost-bonus__pair > * {
+  width: 20px;
+  height: 20px;
+}
+
+.outpost-bonus__pair > * + * {
+  margin-left: -3px;
 }
 
 .outpost-bonus__numbers {
@@ -204,10 +240,6 @@
   text-box: trim-both cap alphabetic;
 }
 
-.outpost-bonus__none {
-  color: var(--colour-text-muted);
-}
-
 /* ── The explanation: left of the panel, level with the tapped row ────── */
 
 .outpost-bonus__list {
@@ -242,6 +274,42 @@
   color: var(--colour-text-strong);
   font-family: var(--font-display);
   font-size: 15px;
+}
+
+.outpost-bonus__title-words {
+  flex: 1 1 auto;
+}
+
+/* The explanation's own close: a tap anywhere on it shuts it too. */
+.outpost-bonus__close {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin: -6px -8px -6px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--colour-text-secondary);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.outpost-bonus__close:hover {
+  color: var(--colour-text-strong);
+}
+
+.outpost-bonus__close:focus-visible {
+  outline: 2px solid var(--guide-ring);
+}
+
+@media (pointer: coarse) {
+  .outpost-bonus__close {
+    width: 44px;
+    height: 44px;
+    margin: -12px -12px -12px 0;
+  }
 }
 
 .outpost-bonus__title > .outpost-bonus__picture {
@@ -371,11 +439,15 @@
   }
 }
 
-/* An upright phone has no room left of the panel: the explanation hangs
-   under it, on its right edge. */
+/* An upright phone has no room left of the panel, and under it the
+   explanation would reach the dock on a short one (390x664): it opens over
+   the panel itself, from its top, and a tap on it shuts it. */
 @media (max-width: 620px) {
   .outpost-bonus__list {
-    top: calc(100% + var(--space-2));
+    top: 0;
     right: 0;
+    max-height: calc(100vh - var(--hud-height) - 16px);
+    max-height: calc(100dvh - var(--hud-height) - 16px);
+    overflow-y: auto;
   }
 }

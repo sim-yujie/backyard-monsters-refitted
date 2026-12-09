@@ -196,6 +196,33 @@ export const partSentence = (part: OutpostBonusPart): string => {
   return `${[part.title, ...numbers].join(", ")}.${part.note ? ` ${part.note}` : ""}`;
 };
 
+/** The small "i" at a row's end: a tap explains it. */
+const infoMark = (): SVGSVGElement => {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "outpost-bonus__info");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("aria-hidden", "true");
+  const ring = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+  ring.setAttribute("cx", "8");
+  ring.setAttribute("cy", "8");
+  ring.setAttribute("r", "6.6");
+  ring.setAttribute("fill", "none");
+  ring.setAttribute("stroke", "currentColor");
+  ring.setAttribute("stroke-width", "1.6");
+  const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+  dot.setAttribute("cx", "8");
+  dot.setAttribute("cy", "4.9");
+  dot.setAttribute("r", "1.1");
+  dot.setAttribute("fill", "currentColor");
+  const stem = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  stem.setAttribute("d", "M8 7.4v4.2");
+  stem.setAttribute("stroke", "currentColor");
+  stem.setAttribute("stroke-width", "1.8");
+  stem.setAttribute("stroke-linecap", "round");
+  svg.append(ring, dot, stem);
+  return svg;
+};
+
 /** A small chevron in the text colour: down while folded, up while open. */
 const chevron = (): SVGSVGElement => {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -294,6 +321,8 @@ export class OutpostBonus {
     this.list.setAttribute("role", "region");
     this.list.setAttribute("aria-live", "polite");
     this.list.hidden = true;
+    // A tap on the explanation shuts it too: on an upright phone it covers the panel.
+    this.list.addEventListener("click", () => this.close());
 
     for (const part of parts) {
       const line = document.createElement("button");
@@ -308,11 +337,24 @@ export class OutpostBonus {
       line.title = sentence;
       const picture = pictureOf(part.key, model);
       const head = make("span", "outpost-bonus__head");
-      head.append(...(picture ? [picture] : []), make("span", "outpost-bonus__label", part.label));
+      // Open ground says it in one phrase: "Open ground · no bonus".
+      const word = part.stats.length === 0 ? `${part.label} · no bonus` : part.label;
+      head.append(...(picture ? [picture] : []), make("span", "outpost-bonus__label", word));
       const numbers = make("span", "outpost-bonus__numbers");
-      if (part.stats.length === 0) numbers.append(make("span", "outpost-bonus__none", "no bonus"));
-      else numbers.append(...part.stats.map((stat) => statAmount(stat, part.key !== "neighbours")));
-      line.append(head, numbers);
+      if (part.key === "neighbours") {
+        // One number for two things (Codex stand-in, round 3): the heart and
+        // the claw beside it, as the explanation lists them.
+        const pair = make("span", "outpost-bonus__pair");
+        pair.append(
+          gameIcon("health", { size: 24, decorative: true }),
+          gameIcon("damage", { size: 24, decorative: true }),
+        );
+        numbers.append(pair, ...part.stats.map((stat) => statAmount(stat, false)));
+      } else {
+        numbers.append(...part.stats.map((stat) => statAmount(stat)));
+      }
+      // A row opens its explanation: a small "i" says so, on a touch screen too.
+      line.append(head, numbers, infoMark());
       line.addEventListener("click", () => this.toggle(part.key));
       this.lines.set(part.key, line);
       this.body.append(line);
@@ -324,7 +366,13 @@ export class OutpostBonus {
       const title = make("p", "outpost-bonus__title");
       const titlePicture = pictureOf(part.key, model);
       if (titlePicture) title.append(titlePicture);
-      title.append(make("span", "", part.title));
+      title.append(make("span", "outpost-bonus__title-words", part.title));
+      const shut = document.createElement("button");
+      shut.type = "button";
+      shut.className = "outpost-bonus__close";
+      shut.setAttribute("aria-label", `Close: ${part.title}`);
+      shut.textContent = "×";
+      title.append(shut);
       card.append(title);
       if (part.explained.length > 0) {
         const rows = make("ul", "outpost-bonus__rows");

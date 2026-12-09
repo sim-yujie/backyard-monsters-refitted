@@ -135,7 +135,9 @@ export const checkOutpostBonus = async (page: Page, profile: Profile): Promise<s
       await page.waitForTimeout(300);
       const list = await page.evaluate(measure, { ...args, what: "list" as const });
       for (const problem of list.problems) problems.push(`${part}: ${problem}`);
-      await tapOrClick(page, profile, `.outpost-bonus__line--${part}`);
+      // Shut it (on an upright phone it covers the row that opened it).
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(200);
     }
 
     await tapOrClick(page, profile, ".outpost-bonus__toggle");

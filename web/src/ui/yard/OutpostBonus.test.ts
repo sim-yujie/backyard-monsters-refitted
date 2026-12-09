@@ -129,7 +129,7 @@ describe("a tap explains", () => {
     expect(chips.open).toBeNull();
   });
 
-  it("shuts on a tap elsewhere and on Escape", () => {
+  it("shuts on a tap elsewhere, on Escape and on a tap on itself", () => {
     const chips = mount(rocks);
     const land = chips.element.querySelector<HTMLButtonElement>(".outpost-bonus__line--land")!;
     land.click();
@@ -138,6 +138,10 @@ describe("a tap explains", () => {
 
     land.click();
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(chips.open).toBeNull();
+
+    land.click();
+    chips.element.querySelector<HTMLElement>(".outpost-bonus__list")!.click();
     expect(chips.open).toBeNull();
   });
 });
@@ -186,5 +190,30 @@ describe("one panel that folds", () => {
     panel.element.querySelector<HTMLButtonElement>(".outpost-bonus__toggle")!.click();
     expect(panel.open).toBeNull();
     expect(panel.element.querySelector<HTMLElement>(".outpost-bonus__list")!.hidden).toBe(true);
+  });
+});
+
+describe("round 3's fixes", () => {
+  it("open ground says it in one phrase", () => {
+    const panel = mount({ land: LandFeature.OPEN, height: 0, neighbours: null });
+    expect(panel.element.querySelector(".outpost-bonus__line--land .outpost-bonus__label")?.textContent).toBe(
+      "Open ground · no bonus",
+    );
+  });
+
+  it("the neighbours row shows the heart and the claw beside its one number", () => {
+    const panel = mount(rocks);
+    const icons = [...panel.element.querySelectorAll<HTMLElement>(".outpost-bonus__line--neighbours .outpost-bonus__pair > *")];
+    expect(icons.map((icon) => icon.dataset["icon"] ?? icon.getAttribute("data-name") ?? icon.className)).toHaveLength(2);
+  });
+
+  it("every row ends in the small i, and an explanation has its own close", () => {
+    const panel = mount(rocks);
+    expect(panel.element.querySelectorAll(".outpost-bonus__line .outpost-bonus__info")).toHaveLength(3);
+    panel.element.querySelector<HTMLButtonElement>(".outpost-bonus__line--height")!.click();
+    const close = panel.element.querySelector<HTMLButtonElement>('.outpost-bonus__card:not([hidden]) .outpost-bonus__close')!;
+    expect(close.getAttribute("aria-label")).toBe("Close: Height +73 m");
+    close.click();
+    expect(panel.open).toBeNull();
   });
 });
