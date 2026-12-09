@@ -266,7 +266,9 @@ const ACTIVITY_TEXT = {
   } satisfies Record<MemberView, string>,
   /** What counts, how many, and when it starts again (Codex stand-in for neon, round 1). */
   explain: (helped: number, members: number, left: string): string =>
-    `${helped} of ${members} helped today (a daily quest or goal progress). Resets at 00:00 UTC, in ${left}. Leader and Officers only.`,
+    `${helped} of ${members} helped today: claimed a daily quest or added to an alliance goal (% = their share of one goal). Resets at 00:00 UTC, in ${left}. Leader and Officers only.`,
+  /** A phone on its side: one line beside the chips (round 2). */
+  explainShort: (helped: number, members: number): string => `${helped} of ${members} helped · resets 00:00 UTC`,
   helped: "Helped",
   notHelped: "Not yet",
   onlyYouSee: "Only the Leader and Officers see who helped today and each member's outposts. Today is the UTC day.",
@@ -1883,7 +1885,10 @@ export class AllianceWindow {
     }
     const resets = make("p", "alliance__activity-note alliance__activity-note--head", this.resetsNote());
     resets.title = ACTIVITY_TEXT.onlyYouSee;
-    bar.append(chips, resets);
+    const members = this.members.length;
+    const short = make("p", "alliance__activity-note alliance__activity-note--short", ACTIVITY_TEXT.explainShort(members - notHelpedCount(this.members), members));
+    short.title = this.resetsNote();
+    bar.append(chips, resets, short);
     return bar;
   }
 

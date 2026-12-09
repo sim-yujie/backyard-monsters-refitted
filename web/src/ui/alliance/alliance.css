@@ -3438,8 +3438,12 @@
   font-size: var(--text-xs);
 }
 
-.alliance__activity-note--foot {
+.alliance__activity-note--foot,
+.alliance__activity-note--short {
   display: none;
+}
+
+.alliance__activity-note--foot {
   margin-top: var(--space-2);
 }
 
@@ -3479,10 +3483,6 @@
   gap: 3px;
   color: var(--colour-text);
   font-variant-numeric: tabular-nums;
-}
-
-.alliance__outposts.is-none {
-  color: var(--colour-warning);
 }
 
 .alliance__outposts.is-none img {
@@ -3648,12 +3648,21 @@
     display: none;
   }
 
-  .alliance__activity-note--foot {
+  .alliance__activity-note--foot,
+  .alliance__activity-note--short {
     display: block;
   }
 
   .alliance__activity-bar {
+    flex-wrap: nowrap;
     margin-bottom: var(--space-1);
+  }
+
+  .alliance__activity-note--short {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   /* No heads: the window is short and the pill and flag say what they are. */
