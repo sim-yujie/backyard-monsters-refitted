@@ -14,6 +14,11 @@ import { HexGrid, type OffsetCell } from "@/game/HexGrid";
  * the run (and the count), one whose worker came free joins the ones still to show. The distance
  * is the plain hex distance, not wrapped round the world's edge, because the map's camera does
  * not wrap either.
+ *
+ * The run outlasts the map (owner, 9 Dec 2026, Review Desk: "remember it until I turn it off"):
+ * leaving for an outpost and coming back goes on from the same "3 of N" ({@link rememberIdleRun}).
+ * It is kept for the page's life and for one account, like the map's camera (`mapFocus.ts`); a
+ * reload starts a new lap. Only "Only idle workers" itself outlasts a reload (`mapFilter.ts`).
  */
 
 export interface IdleStop {
@@ -27,6 +32,12 @@ export interface IdleTourStep {
   readonly stop: IdleStop;
   readonly position: number;
   readonly total: number;
+}
+
+/** Where a run stands: the outposts shown this lap and the last one, as `col,row` keys. */
+export interface IdleRun {
+  readonly shown: readonly string[];
+  readonly last: string | null;
 }
 
 const keyOf = (cell: OffsetCell): string => `${cell.col},${cell.row}`;
@@ -101,4 +112,43 @@ export class IdleTour {
     this.shown.clear();
     this.last = null;
   }
+
+  /** Where the run stands, to pick it up again on the next visit ({@link restore}). */
+  snapshot(): IdleRun {
+    return { shown: [...this.shown], last: this.last };
+  }
+
+  /**
+   * Picks a run up where {@link snapshot} left it. Call it once the idle outposts are known
+   * ({@link setIdle}): an outpost no longer idle is dropped, as it would have left the run.
+   */
+  restore(run: IdleRun): void {
+    const idle = new Set(this.idle.map(({ cell }) => keyOf(cell)));
+    this.shown.clear();
+    for (const key of run.shown) if (idle.has(key)) this.shown.add(key);
+    this.last = run.last;
+  }
 }
+
+/** A run left on the map, for one account: its main yard's base id, and where the camera stood. */
+export interface KeptIdleRun {
+  readonly yard: string;
+  readonly run: IdleRun;
+  /** Where the last press left the camera, so a press right after coming back goes on from that outpost. */
+  readonly stop: { readonly cell: OffsetCell; readonly x: number; readonly y: number } | null;
+}
+
+let kept: KeptIdleRun | null = null;
+
+/** Records the run as the player leaves the map. */
+export const rememberIdleRun = (next: KeptIdleRun): void => {
+  kept = next;
+};
+
+/** The run this account left on the map, or null: none yet, or another account's. */
+export const recallIdleRun = (yard: string): KeptIdleRun | null => (kept?.yard === yard ? kept : null);
+
+/** Forgets the kept run (tests). */
+export const forgetIdleRun = (): void => {
+  kept = null;
+};

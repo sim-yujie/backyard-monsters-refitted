@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { IdleTour, type IdleStop } from "./idleTour";
+import { afterEach, describe, expect, it } from "vitest";
+import { forgetIdleRun, IdleTour, recallIdleRun, rememberIdleRun, type IdleStop } from "./idleTour";
 
 /** Outposts along one row: hex distance is the column difference. */
 const at = (col: number, label = `${col}, 100`): IdleStop => ({ cell: { col, row: 100 }, label });
@@ -102,5 +102,42 @@ describe("IdleTour", () => {
     tour.reset();
     expect(tour.position).toBe(0);
     expect(tour.next(here(100))).toMatchObject({ position: 1, total: 2, stop: { label: "100, 100" } });
+  });
+
+  it("picks a run up on the next visit where it was left (owner, 9 Dec: kept until turned off)", () => {
+    const first = new IdleTour();
+    first.setIdle([at(100), at(110), at(120), at(130)]);
+    expect(walk(first, 100, 3)).toEqual(["100:1/4", "110:2/4", "120:3/4"]);
+    const run = first.snapshot();
+
+    // A new map: the outposts are known first, then the run is taken up.
+    const second = new IdleTour();
+    second.setIdle([at(100), at(110), at(120), at(130)]);
+    second.restore(run);
+    expect(second.position).toBe(3);
+    expect(walk(second, 120, 2)).toEqual(["130:4/4", "120:1/4"]);
+  });
+
+  it("drops an outpost from a kept run whose worker got busy meanwhile", () => {
+    const first = new IdleTour();
+    first.setIdle([at(100), at(110), at(120)]);
+    walk(first, 100, 2);
+    const second = new IdleTour();
+    second.setIdle([at(110), at(120)]);
+    second.restore(first.snapshot());
+    expect(second.position).toBe(1);
+    expect(walk(second, 110, 1)).toEqual(["120:2/2"]);
+  });
+});
+
+describe("the kept Next idle run", () => {
+  afterEach(() => forgetIdleRun());
+
+  it("is kept for the page and for one account only", () => {
+    expect(recallIdleRun("1001")).toBeNull();
+    const kept = { yard: "1001", run: { shown: ["100,100"], last: "100,100" }, stop: null };
+    rememberIdleRun(kept);
+    expect(recallIdleRun("1001")).toBe(kept);
+    expect(recallIdleRun("2002")).toBeNull();
   });
 });
