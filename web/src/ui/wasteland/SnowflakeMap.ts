@@ -500,8 +500,9 @@ export class SnowflakeMap {
     this.map.setAttribute("viewBox", `${(this.view.x - spanX / 2).toFixed(4)} ${(this.view.y - spanY / 2).toFixed(4)} ${spanX.toFixed(4)} ${spanY.toFixed(4)}`);
     const px = short / this.view.span;
     const fitPx = short / (this.half * 2);
-    // The marks keep a size made for the screen: smaller on a phone, never smaller than a fingertip.
-    const scale = Math.min(1.15, Math.max(0.78, fitPx / 270));
+    // The marks keep a size made for the screen: smaller on a phone, and smaller still on a phone on its side,
+    // where the whole snowflake has under 300 px (the tap still reaches half way to the next yard; zoom enlarges).
+    const scale = Math.min(1.15, Math.max(0.6, fitPx / 270));
     const unit = scale / px;
     const names = CLOSEST * px >= NAMES_FROM_GAP;
     this.element.classList.toggle("wl-flake--names", names);

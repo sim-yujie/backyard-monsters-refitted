@@ -187,7 +187,8 @@
 .wl-rail .wl-card__actions .btn {
   flex: 1 1 0;
   min-width: 0;
-  white-space: nowrap;
+  white-space: normal;
+  line-height: 1.1;
 }
 
 .wl-strip strong {
