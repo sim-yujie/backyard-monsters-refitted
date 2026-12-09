@@ -1010,7 +1010,7 @@ export class YardScene implements Scene {
 
   /**
    * The player's own main yard in the Modern look: where the living yard and
-   * Daydream are (never in production until shipped, `ambient/ship.ts`).
+   * Daydream are (in production while shipped, `ambient/ship.ts`).
    */
   private ownMainYard(): boolean {
     return livingYardOn() && ambientAllowed({ classic: classicLook(), kind: this.own.kind, own: !this.target && !this.tribe });

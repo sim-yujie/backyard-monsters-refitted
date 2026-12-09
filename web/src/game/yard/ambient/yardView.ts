@@ -64,7 +64,7 @@ export const setYardViewDisconnect = (run: (() => void) | null): void => {
 
 /**
  * Whether Daydream can open now (the own Modern main yard is up, not already
- * in it). Never in a production build until the living yard ships (`ship.ts`).
+ * in it). Never in a production build with the living yard switched off (`ship.ts`).
  */
 export const yardViewAvailable = (): boolean =>
   livingYardOn() && host !== null && disconnect !== null && !active && (host.ready?.() ?? true);

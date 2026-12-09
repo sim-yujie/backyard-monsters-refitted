@@ -190,8 +190,9 @@ describe("Time pick", () => {
 });
 
 describe("Look pick", () => {
-  it("offers Plain, A, B and D, saved in this browser", () => {
+  it("offers Light, Buttercup, Bluebell and Russet, saved in this browser", () => {
     expect(LOOK_CHOICES.map((one) => one.id)).toEqual(["placeholder", "a", "b", "d"]);
+    expect(LOOK_CHOICES.map((one) => one.label)).toEqual(["Light", "Buttercup", "Bluebell", "Russet"]);
     const store = memoryStore();
     expect(savedLookChoice(store)).toBeNull();
     expect(setLookChoice("a", store)).toBe(true);

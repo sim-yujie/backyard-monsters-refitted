@@ -182,6 +182,35 @@ const leaf = (colour: string): TakeArt =>
     context.stroke();
   });
 
+/**
+ * A snowflake: six arms, each with a pair of short branches, white over a
+ * faint glow, 32 px (owner, 9 Dec 2026: Snow must read as snow in every
+ * look, Light too).
+ */
+const FLAKE = drawn(32, 32, (context) => {
+  const glow = context.createRadialGradient(16, 16, 0, 16, 16, 16);
+  glow.addColorStop(0, "rgba(255,255,255,0.45)");
+  glow.addColorStop(0.5, "rgba(240,248,255,0.15)");
+  glow.addColorStop(1, "rgba(240,248,255,0)");
+  context.fillStyle = glow;
+  context.fillRect(0, 0, 32, 32);
+  context.strokeStyle = "rgba(255,255,255,0.95)";
+  context.lineCap = "round";
+  context.lineWidth = 2.4;
+  context.translate(16, 16);
+  for (let arm = 0; arm < 6; arm++) {
+    context.beginPath();
+    context.moveTo(0, 0);
+    context.lineTo(0, -12);
+    context.moveTo(0, -7);
+    context.lineTo(-4, -10);
+    context.moveTo(0, -7);
+    context.lineTo(4, -10);
+    context.stroke();
+    context.rotate(Math.PI / 3);
+  }
+});
+
 const PUDDLE = drawn(128, 64, (context) => {
   const water = context.createRadialGradient(64, 32, 4, 64, 32, 60);
   water.addColorStop(0, "rgba(70,95,120,0.85)");
@@ -244,7 +273,7 @@ export const placeholderSpots = (building: LightBuilding): LightSpot[] => {
 
 export const PLACEHOLDER_TAKE: YardLookTake = {
   id: "placeholder",
-  name: "Placeholder (code-drawn)",
+  name: "Light (code-drawn placeholder)",
   grade: {
     night: 0x3c4c88,
     dusk: 0xffb88a,
@@ -266,7 +295,7 @@ export const PLACEHOLDER_TAKE: YardLookTake = {
     splashSize: 14,
   },
   clouds: { shadow: CLOUD, size: 900, count: 6, alpha: 0.75, speed: 26 },
-  snow: { flake: null, density: 1 },
+  snow: { flake: FLAKE, density: 1 },
   grass: {
     tufts: [tuft(-3, 18), tuft(2, 22), tuft(5, 16)],
     flowers: [flower("#f5f5ff"), flower("#ff9ad0"), flower("#c79bff")],

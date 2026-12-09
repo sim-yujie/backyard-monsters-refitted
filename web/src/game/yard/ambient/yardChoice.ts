@@ -3,7 +3,7 @@
  * beside the Weather pick (`weather.ts`). All three sit in Settings, are
  * kept in this browser like the other look settings, and show at once. Looks only: no game rule and no server call reads them.
  *
- * - **Look**: Plain, A, B or D ({@link LOOK_CHOICES}); nothing kept is
+ * - **Look**: Light, Buttercup, Bluebell or Russet ({@link LOOK_CHOICES}); nothing kept is
  *   `DEFAULT_TAKE_ID` (`takes/index.ts`).
  * - **Time**: Real (the device's clock, the default), Dawn, Day, Dusk or Night
  *   (held), or Fast: a whole day and night in 24 minutes, running on from the
@@ -45,12 +45,16 @@ const read = (key: string, store: Storage | null): string | null => {
 
 /* ── Look ──────────────────────────────────────────────────────────────── */
 
-/** The looks a player can pick, by take id, with their Settings words. */
+/**
+ * The looks a player can pick, by take id, with their Settings words (owner,
+ * 9 Dec 2026): Light (the code-drawn placeholder), Buttercup (A, the
+ * default), Bluebell (B) and Russet (D).
+ */
 export const LOOK_CHOICES: readonly { readonly id: string; readonly label: string }[] = [
-  { id: "placeholder", label: "Plain" },
-  { id: "a", label: "A Honeyglass" },
-  { id: "b", label: "B Cobalt" },
-  { id: "d", label: "D Copper" },
+  { id: "placeholder", label: "Light" },
+  { id: "a", label: "Buttercup" },
+  { id: "b", label: "Bluebell" },
+  { id: "d", label: "Russet" },
 ];
 
 /** Where this browser keeps the look; nothing kept is the default take. */

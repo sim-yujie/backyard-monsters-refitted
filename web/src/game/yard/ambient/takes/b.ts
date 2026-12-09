@@ -12,13 +12,14 @@ const p = pictures("b");
 
 export const TAKE_B: YardLookTake = {
   id: "b",
-  name: "B: Cobalt Watch",
+  name: "Bluebell (B: Cobalt Watch)",
   grade: {
     night: 0x3f5497,
     dusk: 0xc7a0d4,
     duskStrength: 1,
     cloudy: 0xbec8da,
-    rain: 0x8a97b8,
+    // Lighter than sol's 0x8a97b8 (owner, 9 Dec 2026: day rain read almost as night): still cool, but day.
+    rain: 0xa9b3c9,
   },
   lights: {
     glow: p.glow,
@@ -51,10 +52,12 @@ export const TAKE_B: YardLookTake = {
     shadow: p.clouds[0]!,
     size: 1_150,
     count: 4,
-    alpha: 0.5,
+    // 0.5 before 9 Dec 2026: the big shadows darkened the rainy day too far.
+    alpha: 0.36,
     speed: 29,
   },
-  snow: { flake: p.flake, density: 0.68 },
+  // 0.68 before 9 Dec 2026 (owner: Snow too hard to see in every look).
+  snow: { flake: p.flake, density: 1 },
   grass: {
     tufts: p.tufts,
     flowers: p.flowers,
@@ -85,6 +88,7 @@ export const TAKE_B: YardLookTake = {
     bird: { frames: p.bird, fps: 5, size: 38, every: 60, speed: 190 },
     leaf: { art: p.leaves, size: 12, count: 3, speed: 170 },
   },
-  puddles: { art: p.puddle, shine: p.shine, ring: p.ring, size: 90, count: 6 },
+  // The painted water is a bright periwinkle; toned to a muted slate so it sits on the grass (owner, 9 Dec 2026).
+  puddles: { art: p.puddle, shine: p.shine, ring: p.ring, size: 90, count: 6, tint: 0x9aa89a, alpha: 0.85 },
   sounds: SOUNDS,
 };

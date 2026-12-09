@@ -14,7 +14,7 @@ import { artUrl } from "@/artUrl";
  *   folder's `sprites.json` (`ambientSet.test.ts` checks they match).
  *
  * Every address goes through `artUrl()` (the CDN). Nothing is fetched until a
- * sound is wanted, and never in a production build until the living yard ships.
+ * sound is wanted, and never in a production build with the living yard switched off (`ship.ts`).
  */
 
 export type BedName =
