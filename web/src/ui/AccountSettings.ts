@@ -68,6 +68,7 @@ import { noteShinyLock } from "@/game/shinyLock";
 import { savedFontChoice, setFontChoice, type FontChoice } from "@/ui/fontChoice";
 import { Popup } from "@/ui/Popup";
 import { reportLook } from "@/app/lookReport";
+import { applyByReload, RELOAD_TEXT } from "@/app/settingsReload";
 import { groundPicker } from "./groundPicker";
 import { NOTIFICATION_SETTINGS_TEXT, notificationSettingsSection } from "@/ui/notifications/NotificationSettings";
 
@@ -135,14 +136,12 @@ export const SETTINGS_TEXT = {
   lookLabel: "Style",
   lookModern: "Modern",
   lookClassic: "Classic (original Flash)",
-  lookHint: "Classic shows and plays the game as the original did. Applies after a reload.",
-  lookSaved: "Saved. Reload the page to see the change.",
+  lookHint: "Classic shows and plays the game as the original did. The game reloads to switch.",
   musicLabel: "Music",
   musicStyle: "Same as Style",
   musicNew: "New",
   musicFlash: "Original Flash",
   musicHint: "The yard tune, whatever the Style.",
-  musicSaved: "Saved. Reload the page to hear the change.",
   lookFailed: "Could not save this in your browser. Check that site data is allowed.",
   fontLabel: "Font",
   fontGame: "Game font",
@@ -191,7 +190,6 @@ export const SETTINGS_TEXT = {
   downloadHintTouchHigh: "On phones and tablets, High uses lighter monsters.",
   /** A level safe mode put the game on (`game/safeMode.ts`), not picked. */
   downloadHintSafeMode: "Lowered because loading failed twice. Pick a level to change it.",
-  downloadSaved: "Saved. Monsters already on screen change after a reload.",
 } as const;
 
 /** "You can change your username again on 3 Mar 2027." for the cooldown line. */
@@ -827,6 +825,16 @@ const yardSection = (): HTMLElement => {
   return section;
 };
 
+/**
+ * A Style, Music or Quality change is saved, and the game reloads to show it
+ * (owner, 9 Dec 2026: no more "Reload the page"): "Applying…", or what it
+ * waits for (a fight, unsaved Yard Planner work; `app/settingsReload.ts`).
+ */
+const reloadWords = (): string => {
+  const held = applyByReload();
+  return held ? RELOAD_TEXT.waits[held] : RELOAD_TEXT.applying;
+};
+
 /** What a level does, in a line; High on a phone or tablet says its monsters are the lighter ones. */
 const levelHint = (level: Quality): string =>
   level === "high" && isTouchDevice() ? SETTINGS_TEXT.downloadHintTouchHigh : SETTINGS_TEXT.downloadHint[level];
@@ -873,7 +881,8 @@ const downloadRow = (): HTMLElement[] => {
     const level = select.value as Quality;
     setQuality(level);
     reportLook();
-    hint.textContent = `${levelHint(level)} ${SETTINGS_TEXT.downloadSaved}`;
+    // The monsters on screen were drawn at the old level: the game reloads (owner, 9 Dec 2026).
+    hint.textContent = `${levelHint(level)} ${reloadWords()}`;
   });
   return [row, hint];
 };
@@ -881,7 +890,8 @@ const downloadRow = (): HTMLElement[] => {
 /**
  * Look and sound (owner, 28 Oct 2026): Modern, or Classic, the game as Flash
  * looked and sounded wherever Flash had a version (`game/classicLook.ts`).
- * The yard is already drawn, so the choice shows from the next load.
+ * The yard is already drawn, so a change reloads the game (owner, 9 Dec 2026:
+ * by itself, never mid-fight; `app/settingsReload.ts`).
  */
 const lookSection = (): HTMLElement => {
   const section = document.createElement("div");
@@ -919,7 +929,7 @@ const lookSection = (): HTMLElement => {
   look.addEventListener("change", () => {
     const saved = saveClassicLook(look.value === "classic");
     if (saved) reportLook();
-    hint.textContent = saved ? SETTINGS_TEXT.lookSaved : SETTINGS_TEXT.lookFailed;
+    hint.textContent = saved ? reloadWords() : SETTINGS_TEXT.lookFailed;
     hint.classList.toggle("field__hint--error", !saved);
     const next = groundPicker(look.value === "classic");
     ground.replaceWith(next);
@@ -1011,7 +1021,7 @@ const musicRows = (): HTMLElement[] => {
   music.addEventListener("change", () => {
     const saved = saveMusicChoice(music.value as MusicChoice);
     if (saved) reportLook();
-    hint.textContent = saved ? SETTINGS_TEXT.musicSaved : SETTINGS_TEXT.lookFailed;
+    hint.textContent = saved ? reloadWords() : SETTINGS_TEXT.lookFailed;
     hint.classList.toggle("field__hint--error", !saved);
   });
   return [row, hint];

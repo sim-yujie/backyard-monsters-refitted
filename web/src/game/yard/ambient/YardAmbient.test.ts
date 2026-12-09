@@ -233,6 +233,38 @@ describe("YardAmbient", () => {
     expect(ambient.daylight.night).toBe(1);
   });
 
+  it("shows a Weather pick on the next frame, as a reload would, not eased in (owner, 9 Dec 2026)", async () => {
+    let pick: WeatherChoice = "clear";
+    const { ambient } = ambientAt("high", { choice: () => pick });
+    await run(ambient);
+    expect(ambient.mixNow.rain).toBe(0);
+    // Auto's drift eases: three seconds in, a picked Rain had barely begun (the bug).
+    pick = "rain";
+    ambient.refresh();
+    for (let frame = 0; frame < 30; frame += 1) ambient.update(VIEW, 1280, 720, 0.1);
+    expect(ambient.mixNow.rain).toBeLessThan(0.3);
+    // A pick shows at once, a Snowstorm's snow already lying.
+    pick = "snowstorm";
+    ambient.showPick();
+    ambient.update(VIEW, 1280, 720, 1 / 60);
+    expect(ambient.weatherNow).toBe("snowstorm");
+    expect(ambient.mixNow.snow).toBe(1);
+    expect(ambient.mixNow.rain).toBe(0);
+    expect(ambient.snowCover).toBe(1);
+  });
+
+  it("shows a Look pick at once: its pieces laid again, the weather as it is", async () => {
+    const { ambient } = ambientAt("high", { weather: "rain", take: TAKE_A });
+    await run(ambient);
+    ambient.setTake(TAKE_D);
+    ambient.update(VIEW, 1280, 720, 1 / 60);
+    expect(ambient.takeId).toBe(TAKE_D.id);
+    expect(ambient.mixNow.rain).toBe(1);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    ambient.update(VIEW, 1280, 720, 1 / 60);
+    expect(ambient.counts.tufts).toBeGreaterThan(0);
+  });
+
   it("silences the sounds when switched off", async () => {
     let silenced = 0;
     const { ambient } = ambientAt("high", { silence: () => (silenced += 1) });

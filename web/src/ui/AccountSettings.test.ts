@@ -25,6 +25,15 @@ const chat = vi.hoisted(() => ({ worldChat: { setCountryRoom: vi.fn(), unmute: v
 vi.mock("@/game/chat/chatSession", () => chat);
 const lookReport = vi.hoisted(() => ({ reportLook: vi.fn() }));
 vi.mock("@/app/lookReport", () => lookReport);
+// Style, Music and Quality reload the game (owner, 9 Dec 2026): what holds the reload back, and the calls.
+const reload = vi.hoisted(() => ({ held: null as "fight" | "planner" | null, calls: 0 }));
+vi.mock("@/app/settingsReload", async (original) => ({
+  ...(await original<object>()),
+  applyByReload: () => {
+    reload.calls += 1;
+    return reload.held;
+  },
+}));
 import type * as notificationSettingsApi from "@/api/notificationSettings";
 const notifApi = vi.hoisted(() => ({ setNotificationCategory: vi.fn() }));
 vi.mock("@/api/notificationSettings", async (original) => ({
@@ -38,6 +47,7 @@ import { setTouchDevice } from "@/game/touchDevice";
 import { resetShinyLockForTests, shinyLocked } from "@/game/shinyLock";
 import { setWorldChatOn, worldChatOn } from "@/game/chat/worldChatSetting";
 import { SETTINGS_TEXT, openAccountSettings } from "./AccountSettings";
+import { RELOAD_TEXT } from "@/app/settingsReload";
 import { resetWeatherForTests, WEATHER_KEY } from "@/game/yard/ambient/weather";
 import { LOOK_KEY, resetYardChoicesForTests, TIME_KEY } from "@/game/yard/ambient/yardChoice";
 import { setClassicLook } from "@/game/classicLook";
@@ -71,6 +81,8 @@ afterEach(() => {
   document.body.replaceChildren();
   vi.clearAllMocks();
   resetShinyLockForTests();
+  reload.calls = 0;
+  reload.held = null;
 });
 
 describe("AccountSettings", () => {
@@ -465,7 +477,8 @@ describe("AccountSettings", () => {
     expect(localStorage.getItem("bymr.quality")).toBe("low");
     expect(lookReport.reportLook).toHaveBeenCalledTimes(1);
     expect(hint.textContent).toContain(SETTINGS_TEXT.downloadHint.low);
-    expect(hint.textContent).toContain(SETTINGS_TEXT.downloadSaved);
+    expect(hint.textContent).toContain(RELOAD_TEXT.applying);
+    expect(reload.calls).toBe(1);
     localStorage.clear();
   });
 
@@ -522,10 +535,10 @@ describe("AccountSettings", () => {
       expect(hint.textContent).toContain(SETTINGS_TEXT.downloadHint.medium);
       select.value = "high";
       select.dispatchEvent(new Event("change"));
-      expect(hint.textContent).toBe(`${SETTINGS_TEXT.downloadHintTouchHigh} ${SETTINGS_TEXT.downloadSaved}`);
+      expect(hint.textContent).toBe(`${SETTINGS_TEXT.downloadHintTouchHigh} ${RELOAD_TEXT.applying}`);
       setTouchDevice(false);
       select.dispatchEvent(new Event("change"));
-      expect(hint.textContent).toBe(`${SETTINGS_TEXT.downloadHint.high} ${SETTINGS_TEXT.downloadSaved}`);
+      expect(hint.textContent).toBe(`${SETTINGS_TEXT.downloadHint.high} ${RELOAD_TEXT.applying}`);
     } finally {
       setTouchDevice(null);
       localStorage.clear();
@@ -606,7 +619,10 @@ describe("AccountSettings", () => {
     look.value = "classic";
     look.dispatchEvent(new Event("change"));
     expect(localStorage.getItem("bymr.look")).toBe("classic");
-    expect(document.body.textContent).toContain(SETTINGS_TEXT.lookSaved);
+    // Saved, and the game reloads by itself (owner, 9 Dec 2026): no "Reload the page".
+    expect(document.querySelector("#settings-look-hint")!.textContent).toBe(RELOAD_TEXT.applying);
+    expect(reload.calls).toBe(1);
+    expect(document.body.textContent).not.toContain("Reload the page");
     // The new choice goes to the owner's dashboard (owner 4 Nov 2026); the player sees nothing of it.
     expect(lookReport.reportLook).toHaveBeenCalledTimes(1);
     look.value = "modern";
@@ -614,6 +630,22 @@ describe("AccountSettings", () => {
     expect(localStorage.getItem("bymr.look")).toBeNull();
     // The old art checkbox is gone: one choice covers it.
     expect(document.querySelector("#settings-classic-art")).toBeNull();
+  });
+
+  it("says a Style change waits for the fight, or for unsaved Yard Planner work, to end (owner, 9 Dec 2026)", async () => {
+    localStorage.clear();
+    await open({});
+    const look = document.querySelector<HTMLSelectElement>("#settings-look")!;
+    const hint = document.querySelector("#settings-look-hint")!;
+    reload.held = "fight";
+    look.value = "classic";
+    look.dispatchEvent(new Event("change"));
+    expect(hint.textContent).toBe("Saved. Applies when the fight ends.");
+    reload.held = "planner";
+    look.value = "modern";
+    look.dispatchEvent(new Event("change"));
+    expect(hint.textContent).toBe(RELOAD_TEXT.waits.planner);
+    localStorage.clear();
   });
 
   it("shows the yard ground swatches of the Style picked above (owner, 12 Nov 2026)", async () => {
@@ -646,7 +678,7 @@ describe("AccountSettings", () => {
     music.dispatchEvent(new Event("change"));
     expect(localStorage.getItem("bymr.music")).toBe("flash");
     expect(lookReport.reportLook).toHaveBeenCalledTimes(1);
-    expect(document.body.textContent).toContain(SETTINGS_TEXT.musicSaved);
+    expect(document.querySelector("#settings-music-hint")!.textContent).toBe(RELOAD_TEXT.applying);
     music.value = "style";
     music.dispatchEvent(new Event("change"));
     expect(localStorage.getItem("bymr.music")).toBeNull();
@@ -838,6 +870,8 @@ describe("AccountSettings tabs", () => {
     expect(localStorage.getItem(LOOK_KEY)).toBe("b");
     expect(localStorage.getItem(TIME_KEY)).toMatch(/^fast@\d+$/);
     expect(localStorage.getItem(WEATHER_KEY)).toBe("snowstorm");
+    // They show at once on the yard: no reload (owner, 9 Dec 2026).
+    expect(reload.calls).toBe(0);
     expect(document.querySelector("#settings-yard-time-hint")!.textContent).toBe(SETTINGS_TEXT.yardTimeFastHint);
     // A new page reads them back.
     document.body.replaceChildren();

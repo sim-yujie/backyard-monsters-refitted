@@ -199,6 +199,7 @@ import { supportReminder } from "@/game/support/supportReminder";
 import { quietLogin, setQuietLoginFrom } from "@/game/quietLogin";
 import { noteYardLoading } from "@/game/safeModeYard";
 import { reportLook } from "@/app/lookReport";
+import { holdReload } from "@/app/settingsReload";
 import {
   MONSTERS_TAB_ORDER,
   MonsterBuilding,
@@ -653,6 +654,8 @@ export class YardScene implements Scene {
   private daydreamButton: DaydreamButton | null = null;
   /** Withdraws the offer of Daydream (leaving the screen). */
   private withdrawYardView: (() => void) | null = null;
+  /** Unsaved Yard Planner work holds back a Settings reload (`app/settingsReload.ts`). */
+  private releaseReload: (() => void) | null = null;
   private status: HTMLElement | null = null;
 
   /**
@@ -944,6 +947,8 @@ export class YardScene implements Scene {
       this.daydreamButton = new DaydreamButton();
       this.dock?.placeBesideMonsters(this.daydreamButton.element);
     }
+    // A Style, Music or Monster detail change waits for unsaved planner work to be saved or dropped.
+    this.releaseReload ??= holdReload(() => (this.planner?.hasUnsavedChanges ? "planner" : null));
     if (import.meta.env.DEV) {
       // For the browser checks: the living yard's state and the scene's own frame cost.
       const dev = window as unknown as Record<string, unknown>;
@@ -1027,6 +1032,8 @@ export class YardScene implements Scene {
   exit(): void {
     this.withdrawYardView?.();
     this.withdrawYardView = null;
+    this.releaseReload?.();
+    this.releaseReload = null;
     this.daydreamButton?.destroy();
     this.daydreamButton = null;
     this.endYardView();

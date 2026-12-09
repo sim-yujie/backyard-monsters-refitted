@@ -25,6 +25,7 @@ import { SceneManager, type SceneFactory } from "./SceneManager";
 import { usePlainPictures } from "./plainPictures";
 import { notePictureLoads, releaseOnLeave } from "./releaseOnLeave";
 import { withHold, withPresence, withProtection } from "./presenceScene";
+import { holdReload } from "./settingsReload";
 import { withIdle } from "./idleScene";
 import { withMusic } from "./musicScene";
 import { type DisconnectReason, IdleWatch, idleDurationText, idleTimingsFor } from "@/game/presence/idleWatch";
@@ -401,11 +402,13 @@ export class App {
     register(SceneName.MAP_ROOM_1, game(later("mapRoom1")));
     register(SceneName.MAP_ROOM_2, game(later("mapRoom2")));
     register(SceneName.YARD, game(later("yard")));
-    register(SceneName.ATTACK, game(later("attack"), true));
-    register(SceneName.BAITER, game(later("baiter"), true, true));
-    register(SceneName.BAITER_REPLAY, game(later("baiterReplay"), true, true));
-    register(SceneName.WATCH, game(later("watch"), true));
-    register(SceneName.RAID, game(later("raid"), true));
+    // A fight on screen holds back the reload a Style, Music or Monster detail change asks for (`settingsReload.ts`).
+    const fight = (factory: SceneFactory): SceneFactory => withHold(factory, { hold: () => holdReload(() => "fight") });
+    register(SceneName.ATTACK, fight(game(later("attack"), true)));
+    register(SceneName.BAITER, fight(game(later("baiter"), true, true)));
+    register(SceneName.BAITER_REPLAY, fight(game(later("baiterReplay"), true, true)));
+    register(SceneName.WATCH, fight(game(later("watch"), true)));
+    register(SceneName.RAID, fight(game(later("raid"), true)));
     register(SceneName.WASTELAND, game(later("wasteland")));
     register(
       SceneName.AWAY,

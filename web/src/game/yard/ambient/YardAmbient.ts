@@ -496,7 +496,7 @@ export class YardAmbient {
     this.loading = null;
     this.clearAll();
     this.laidFor = "";
-    this.snap();
+    this.showPick();
     if (this.active) this.loadArt();
   }
 
@@ -544,6 +544,20 @@ export class YardAmbient {
   setYard(yard: Yard | null): void {
     this.yard = yard;
     this.laidFor = "";
+  }
+
+  /**
+   * The player picked a Weather or a Look (Settings): the yard shows it on the
+   * next frame, as a page load would, everything laid again and the weather,
+   * the puddles and a Snowstorm's lying snow as they are, not eased in. The
+   * ease ({@link WEATHER_EASE_SECONDS}) is for Auto's own drift: on a pick it
+   * took half a minute to arrive, so the change looked like it waited for a
+   * reload (owner, 9 Dec 2026).
+   */
+  showPick(): void {
+    this.refresh();
+    this.snap();
+    this.primeCover = true;
   }
 
   /** Lays everything out again on the next frame (Quality, ground or weather pick changed). */
