@@ -108,6 +108,8 @@ export class WastelandRoomHud {
   private readonly tags = new Map<string, YardTag>();
   private readonly tagLayer: HTMLElement;
   private readonly side: HTMLElement;
+  /** The key again, down the left edge where the top bar has no room for it (a phone on its side). */
+  private readonly sideKey: HTMLElement;
   private readonly dockLeft: HTMLElement;
   private readonly dockRight: HTMLElement;
   private readonly friends: HTMLButtonElement;
@@ -151,11 +153,13 @@ export class WastelandRoomHud {
     this.dockRight = right;
 
     this.side = el("div", "wl-room__side");
+    this.sideKey = el("ul", "wl-room__key wl-room__key--side");
+    this.sideKey.setAttribute("aria-hidden", "true");
     this.toast = el("p", "wl-room__toast");
     this.toast.hidden = true;
     this.toast.setAttribute("role", "status");
 
-    this.element.append(this.tagLayer, this.top, left, right, this.side, this.toast);
+    this.element.append(this.tagLayer, this.top, this.sideKey, left, right, this.side, this.toast);
     host.append(this.element);
     this.timer = setInterval(() => this.tick(), 1000);
   }
@@ -223,14 +227,13 @@ export class WastelandRoomHud {
   }
 
   /** The screen box the map should keep its yards clear of (the card, the bar), CSS px. */
-  get covered(): { readonly right: number; readonly bottom: number; readonly top: number } {
+  get covered(): { readonly top: number; readonly card: { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number } | null } {
     const card = this.side.firstElementChild as HTMLElement | null;
     const box = this.element.getBoundingClientRect();
     const top = this.top.getBoundingClientRect().bottom - box.top;
-    if (!card) return { right: 0, bottom: 0, top };
+    if (!card) return { top, card: null };
     const at = card.getBoundingClientRect();
-    const wide = at.width < box.width * 0.7;
-    return { right: wide ? box.right - at.left : 0, bottom: wide ? 0 : box.bottom - at.top, top };
+    return { top, card: { left: at.left - box.left, top: at.top - box.top, right: at.right - box.left, bottom: at.bottom - box.top } };
   }
 
   /**
@@ -308,15 +311,21 @@ export class WastelandRoomHud {
     // The goal and the next ring; on a friend's map, whose.
     const title = el("h1", "wl-room__title", state.owner ? `${state.owner.username}'s Wasteland` : "Frozen Wasteland");
     const goal = el("p", "wl-room__goal");
-    goal.append(el("strong", "", `${clearedCount(state)}/43 cleared`), el("span", "wl-room__goal-more", " · Clear inward to the Ice Throne"));
+    // What to do first, the timer second (critique r4: a phone led with the timer, read as a reason to wait).
+    goal.append(
+      el("strong", "", `${clearedCount(state)}/43 cleared`),
+      el("span", "wl-room__goal-more", " · Clear inward to the Ice Throne"),
+      this.cue(),
+    );
     // The next ring's opening: here where the rings' chips are hidden (phones), on its chip elsewhere.
     const next = state.rings.find((ring) => ring.opensAt > state.now);
     if (next) {
-      const when = el("span", "wl-room__next", ` · ${RING_CAMPS[next.ring] ?? next.name} open in `);
-      when.append(this.countdown(next.opensAt, state.now));
+      const when = el("span", "wl-room__next");
+      when.append(el("span", "wl-room__sep", " · "), `${RING_CAMPS[next.ring] ?? next.name} open in `, this.countdown(next.opensAt, state.now));
       goal.append(when);
     }
     this.top.append(title, goal, this.rings(state), this.key());
+    this.sideKey.replaceChildren(...this.key().children);
     if (state.owner) {
       this.top.append(button("My Wasteland", "btn btn--secondary wl-room__mine", () => void this.actions.openOwn().then((fresh) => fresh && this.setState(fresh))));
     }
@@ -346,6 +355,16 @@ export class WastelandRoomHud {
       track.append(chip);
     }
     return track;
+  }
+
+  /** The phone's short cue: attack the camps with swords, inward. */
+  private cue(): HTMLElement {
+    const cue = el("span", "wl-room__goal-short", " · Attack ");
+    const swords = el("img", "wl-room__cue-badge");
+    swords.src = badgeUrl("open");
+    swords.alt = "swords";
+    cue.append(swords, " camps, clear inward");
+    return cue;
   }
 
   /** The key to the badges. */
@@ -386,7 +405,9 @@ export class WastelandRoomHud {
     const fact = (term: string, value: string) => facts.append(el("dt", "", term), el("dd", "", value));
     if (yard.status !== "open" && yard.status !== "cleared" && needs.length > 0) fact("Needs", needs.map(yardName).join(", "));
     fact("Ring", `${RING_CAMPS[yard.ring] ?? ""} · ${yard.ring + 1} of 5`);
-    facts.append(el("dt", "", "Danger"), el("dd", "wl-danger", toughnessSkulls(yard.toughness)));
+    const danger = el("dd", "wl-danger");
+    danger.append(el("span", "wl-danger__skulls", toughnessSkulls(yard.toughness)), el("span", "wl-danger__of", `${Math.max(1, Math.min(5, yard.toughness))}/5`));
+    facts.append(el("dt", "", "Danger"), danger);
     const loot = el("dd", "wl-loot");
     if (yard.kind === "throne") loot.append(el("strong", "wl-loot__prize", "Your own Krampus"));
     const amounts: ReadonlyArray<readonly ["r1" | "r2" | "r3" | "r4", string]> =
@@ -399,7 +420,7 @@ export class WastelandRoomHud {
       const fill = el("div", "wl-meter__fill");
       fill.style.width = `${yard.damage ?? 0}%`;
       bar.append(fill, el("span", "wl-meter__mark"));
-      body.append(bar, el("p", "wl-card__line", `Damage ${yard.damage ?? 0}% · clears at 90%`));
+      body.append(bar, el("p", "wl-card__line", `${yard.damage ?? 0}% damage saved · clears at 90%`));
     } else if (yard.status === "cleared" || (yard.status === "locked" && needs.length === 0)) {
       body.append(el("p", "wl-card__line", yardLine(state, yard)));
     }

@@ -205,7 +205,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 4px var(--space-3);
+  gap: 6px var(--space-3);
   width: max-content;
   max-width: min(calc(100vw - 24px), 60rem);
   padding: 4px var(--space-3);
@@ -270,7 +270,7 @@
   flex-basis: 100%;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 2px 12px;
+  gap: 2px 16px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -288,6 +288,27 @@
 .wl-room__key-badge {
   width: 20px;
   height: 20px;
+}
+
+/* The key down the left edge: only where the top bar has no room for it (a phone on its side). */
+.wl-room__key--side {
+  display: none;
+}
+
+/* The phone's short cue, and the timer kept quieter than it. */
+.wl-room__goal-short {
+  display: none;
+}
+
+.wl-room__cue-badge {
+  width: 18px;
+  height: 18px;
+  vertical-align: -4px;
+}
+
+.wl-room__next {
+  font-weight: 600;
+  opacity: 0.85;
 }
 
 /* Where the rings show, the next ring's countdown is on its chip, not twice. */
@@ -356,6 +377,13 @@
   overflow: auto;
 }
 
+/* The card's close: a whole finger's width on every screen (the skin draws it 40 px on phones). */
+:root[data-skin] .wl-room__card .panel__titlebar > .btn[aria-label^="Close"],
+.wl-room__card .panel__titlebar > .btn[aria-label^="Close"] {
+  min-width: 44px;
+  min-height: 44px;
+}
+
 .wl-room__card .wl-card {
   border: 0;
   background: none;
@@ -363,10 +391,21 @@
 }
 
 .wl-danger {
-  color: #ff8a5c;
-  font-size: 17px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wl-danger__skulls {
+  color: #ff6a3d;
+  font-size: 20px;
   letter-spacing: 2px;
   line-height: 1;
+  text-shadow: 0 0 1px #000, 0 1px 1px #000;
+}
+
+.wl-danger__of {
+  font-weight: 800;
 }
 
 .wl-loot {
@@ -380,8 +419,9 @@
   flex-basis: 100%;
 }
 
-:root[data-skin="flash"] .wl-danger {
-  color: #a8341a;
+:root[data-skin="flash"] .wl-danger__skulls {
+  color: #b8321a;
+  text-shadow: none;
 }
 
 .wl-room__chip-badge {
@@ -422,9 +462,32 @@
     display: none;
   }
 
+  .wl-room__goal-short {
+    display: inline;
+  }
+
+  /* The timer on a line of its own, smaller. */
+  .wl-room__next {
+    display: block;
+    font-size: 12px;
+  }
+
+  .wl-room__next .wl-room__sep {
+    display: none;
+  }
+
   .wl-room__key {
     gap: 2px 8px;
     font-size: 11px;
+  }
+}
+
+/* An upright iPad: the card low on the right, above the zoom and Friends, so the snowflake's middle stays in sight. */
+@media (min-width: 601px) and (orientation: portrait) {
+  .wl-room__side {
+    top: auto;
+    bottom: 120px;
+    max-height: calc(100% - var(--wl-top-h, 110px) - 140px);
   }
 }
 
@@ -448,9 +511,29 @@
   }
 
   .wl-room__rings,
-  .wl-room__key,
+  .wl-room__top .wl-room__key,
   .wl-room__goal-more {
     display: none;
+  }
+
+  .wl-room__goal-short {
+    display: inline;
+  }
+
+  .wl-room__key--side {
+    position: absolute;
+    left: max(12px, env(safe-area-inset-left));
+    top: 64px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    width: auto;
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: rgb(8 18 28 / 72%);
+    color: #eaf7ff;
+    font-size: 12px;
   }
 
   /* The card takes the right-hand column, top to bottom; the zoom and Friends step left of it. */
@@ -508,14 +591,22 @@
   position: absolute;
   left: 6px;
   top: -6px;
-  width: calc(var(--wl-badge, 26px) * var(--wl-tag-scale, 1));
-  height: calc(var(--wl-badge, 26px) * var(--wl-tag-scale, 1));
+  /* Never smaller than a badge can be told apart (critique r4: far out on a phone they shrank to dots). */
+  width: max(var(--wl-badge-min, 14px), calc(var(--wl-badge, 26px) * var(--wl-tag-scale, 1)));
+  height: max(var(--wl-badge-min, 14px), calc(var(--wl-badge, 26px) * var(--wl-tag-scale, 1)));
   filter: drop-shadow(0 2px 2px rgb(0 0 0 / 55%));
+}
+
+/* Later: the hourglass greyed, so it never reads as the blue lock. */
+.wl-tag--waiting .wl-tag__badge,
+.wl-room__key-item--waiting .wl-room__key-badge {
+  filter: grayscale(1) brightness(1.15) drop-shadow(0 2px 2px rgb(0 0 0 / 55%));
 }
 
 /* Open: the biggest, pulsing; the rest smaller, the camp's tone saying the rest. */
 .wl-tag--open {
   --wl-badge: 36px;
+  --wl-badge-min: 20px;
 }
 
 .wl-tag--cleared,

@@ -168,7 +168,7 @@ describe.each(["modern", "classic"] as const)("the map room's HTML, %s", (look) 
     hud.select("304");
     const card = document.querySelector(".wl-room__card")!;
     expect(card.textContent).toContain("Drift 4");
-    expect(card.textContent).toContain("Damage 42%");
+    expect(card.textContent).toContain("42% damage saved");
     const go = card.querySelector<HTMLButtonElement>("[data-attack='304']")!;
     expect(go.disabled).toBe(false);
     go.click();

@@ -129,7 +129,8 @@ export const roomFlakeBox = (painting: RoomPainting): Box => {
   // The furthest yards sideways sit at 0.91 of the radius (the tips' side leaves); their camps are about 60 painting px wide.
   const halfWidth = painting.radius.x * 0.91 + 32;
   const topLeft = toWorld(painting, painting.centre.x - halfWidth, painting.centre.y - painting.radius.y - MARKER_HEIGHT.drift * MARKER_FOOT - 8);
-  const bottomRight = toWorld(painting, painting.centre.x + halfWidth, painting.centre.y + painting.radius.y + 22);
+  // Below the south tip's camp, the island's ice rim (critique r4: desktops cut it off).
+  const bottomRight = toWorld(painting, painting.centre.x + halfWidth, painting.centre.y + painting.radius.y + 56);
   return { left: topLeft.x, top: topLeft.y, right: bottomRight.x, bottom: bottomRight.y };
 };
 

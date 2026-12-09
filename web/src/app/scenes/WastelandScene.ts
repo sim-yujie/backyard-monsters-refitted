@@ -272,7 +272,14 @@ export class WastelandScene implements Scene {
     if (!camera || !context) return;
     const box = roomFlakeBox(this.painting);
     const room = this.fitRoom(context.width, context.height, this.painting.frame);
-    const zoom = Math.min(room.width / (box.right - box.left), room.height / (box.bottom - box.top));
+    const zoomFor = (height: number): number => Math.min(room.width / (box.right - box.left), height / (box.bottom - box.top));
+    // Far out the camps are drawn bigger than the painting's (MIN_MARKER_PX): keep the north arm's taller camps and their badges clear of the top bar.
+    const drift = MARKER_HEIGHT.drift * ROOM_WORLD_SCALE;
+    const rise = (zoom: number): number => (Math.max(1, MIN_MARKER_PX / (drift * zoom)) - 1) * drift * zoom * MARKER_FOOT + 12;
+    const extra = rise(zoomFor(room.height));
+    room.top += extra;
+    room.height -= extra;
+    const zoom = zoomFor(room.height);
     this.fitZoom = zoom;
     camera.setMinZoom(Math.min(zoom * 0.9, 1));
     camera.zoomAt(zoom, { x: context.width / 2, y: context.height / 2 });
@@ -417,16 +424,30 @@ export class WastelandScene implements Scene {
     const marker = baseid ? this.markers.get(baseid) : null;
     const camera = this.camera;
     if (!marker || !camera || !this.hud) return;
-    // Bring the camp clear of the card.
+    // Bring the camp clear of the card, the shorter way (up or aside), and clear of the top bar.
     const covered = this.hud.covered;
-    const at = camera.worldToScreen({ x: marker.spot.x, y: marker.spot.y - marker.height * 0.4 });
-    const width = (this.context?.width ?? 0) - covered.right;
-    const height = (this.context?.height ?? 0) - covered.bottom;
+    const boost = marker.root.scale.x;
+    const at = camera.worldToScreen({ x: marker.spot.x, y: marker.spot.y - marker.height * 0.4 * boost });
+    const margin = 90;
     let dx = 0;
     let dy = 0;
-    if (at.x > width - 60) dx = at.x - (width - 60) + 20;
-    if (at.y > height - 60) dy = at.y - (height - 60) + 20;
-    if (at.y < covered.top + 50) dy = at.y - covered.top - 70;
+    const card = covered.card;
+    if (card && at.x > card.left - margin && at.x < card.right + margin && at.y > card.top - margin && at.y < card.bottom + margin) {
+      const left = at.x - (card.left - margin);
+      const right = card.right + margin - at.x;
+      const up = at.y - (card.top - margin);
+      const down = card.bottom + margin - at.y;
+      // Only towards the open side: no room left of a full-width card, none above a card under the top bar.
+      const options = [
+        card.left > margin * 2 ? { dx: left, dy: 0 } : null,
+        card.right < (this.context?.width ?? 0) - margin * 2 ? { dx: -right, dy: 0 } : null,
+        card.top > covered.top + margin * 2 ? { dx: 0, dy: up } : null,
+        card.bottom < (this.context?.height ?? 0) - margin * 2 ? { dx: 0, dy: -down } : null,
+      ].filter((one): one is { dx: number; dy: number } => one !== null);
+      const best = options.sort((a, b) => Math.abs(a.dx) + Math.abs(a.dy) - (Math.abs(b.dx) + Math.abs(b.dy)))[0];
+      if (best) ({ dx, dy } = best);
+    }
+    if (at.y - dy < covered.top + margin) dy = at.y - covered.top - margin;
     if (dx || dy) camera.panByScreen(-dx, -dy);
   }
 
@@ -461,12 +482,14 @@ export class WastelandScene implements Scene {
     if (!from || !camera || !context || Math.hypot(event.clientX - from.x, event.clientY - from.y) > DRAG_SLOP) return;
     const box = context.canvas.getBoundingClientRect();
     const screen = { x: event.clientX - box.left, y: event.clientY - box.top };
-    // The camps within reach of the tap, nearest first, measured to the middle of each picture.
+    // The camps within reach of the tap, nearest first, measured to the middle of each picture or to its badge.
     const near: { marker: Marker; distance: number; at: { x: number; y: number } }[] = [];
     for (const marker of this.markers.values()) {
       const boost = marker.root.scale.x;
       const at = camera.worldToScreen({ x: marker.spot.x, y: marker.spot.y - marker.height * 0.4 * boost });
-      const distance = Math.hypot(at.x - screen.x, at.y - screen.y);
+      const top = camera.worldToScreen({ x: marker.spot.x, y: marker.spot.y - marker.height * 0.9 * boost });
+      const badge = { x: top.x + 18, y: top.y + 8 };
+      const distance = Math.min(Math.hypot(at.x - screen.x, at.y - screen.y), Math.hypot(badge.x - screen.x, badge.y - screen.y));
       const reach = Math.max(26, marker.height * boost * camera.zoom * 0.7);
       if (distance <= reach) near.push({ marker, distance, at });
     }
