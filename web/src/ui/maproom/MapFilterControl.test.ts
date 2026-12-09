@@ -158,8 +158,11 @@ describe("MapFilterControl", () => {
     expect(control.nav.hidden).toBe(true);
     control.setIdleOutposts(outposts(40), 40, 2);
 
-    // Its close ends the run and turns idle only off: the whole map is bright again.
-    control.nav.querySelector<HTMLButtonElement>(".mr2-idle-nav__close")!.click();
+    // Its close says what it does: "Show all" ends the run and turns idle only off.
+    const close = control.nav.querySelector<HTMLButtonElement>(".mr2-idle-nav__close")!;
+    expect(close.textContent).toBe("Show all");
+    expect(close.getAttribute("aria-label")).toBe("Close Next idle and turn off Only idle workers");
+    close.click();
     expect(onStopIdle).toHaveBeenCalledTimes(1);
     expect(onFilterChange).toHaveBeenLastCalledWith(expect.objectContaining({ idleOnly: false }));
     control.setIdleOutposts(outposts(40), 40, 0);
@@ -168,6 +171,9 @@ describe("MapFilterControl", () => {
     // A run begun from the panel with idle only off (a phone shuts the panel): it shows too.
     control.setIdleOutposts(outposts(40), 40, 1);
     expect(control.nav.hidden).toBe(false);
+    // Idle only is off here, so the close only ends the run.
+    expect(close.textContent).toBe("Done");
+    expect(close.getAttribute("aria-label")).toBe("Close Next idle");
     control.nav.querySelector<HTMLButtonElement>(".mr2-idle-nav__close")!.click();
     expect(onStopIdle).toHaveBeenCalledTimes(2);
     expect(control.nav.hidden).toBe(true);

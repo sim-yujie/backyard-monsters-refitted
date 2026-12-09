@@ -1030,7 +1030,7 @@
   background: linear-gradient(rgb(95 184 255 / 12%), rgb(95 184 255 / 12%)), var(--colour-surface-base);
   color: var(--colour-text);
   font: inherit;
-  font-size: var(--text-sm);
+  font-size: 14px;
   font-weight: 700;
   text-align: start;
   cursor: pointer;
@@ -1111,8 +1111,12 @@
 
 .mr2-idle-nav__close {
   justify-content: center;
-  width: 44px;
+  min-width: 44px;
+  padding: 0 var(--space-3);
   border-left: 1px solid rgb(255 255 255 / 22%);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .mr2-idle-nav__next:hover,
@@ -1132,6 +1136,11 @@
 
 :root[data-skin="flash"] .mr2-filter__next {
   border-color: #6ec0ff;
+  background: linear-gradient(rgb(110 192 255 / 8%), rgb(110 192 255 / 8%)), #382619;
+}
+
+:root[data-skin="flash"] .mr2-filter__next:hover {
+  background: linear-gradient(rgb(110 192 255 / 18%), rgb(110 192 255 / 18%)), #382619;
 }
 
 :root[data-skin="flash"] .mr2-next-count {

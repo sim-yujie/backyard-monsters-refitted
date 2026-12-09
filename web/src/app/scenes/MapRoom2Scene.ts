@@ -552,6 +552,7 @@ export class MapRoom2Scene implements Scene {
         onStopIdle: () => {
           this.idleTour.reset();
           this.tourStop = null;
+          this.markIdle(null);
           this.refreshFilterInfo();
         },
         onFilterOpen: () => this.refreshFilterInfo(),
@@ -1458,9 +1459,20 @@ export class MapRoom2Scene implements Scene {
   /** Centres on an idle outpost from the filter, and remembers where that left the camera. */
   private showIdle(cell: OffsetCell): void {
     this.filterJump(cell);
+    this.markIdle(cell);
     const after = this.camera.screenToWorld({ x: this.viewportWidth / 2, y: this.viewportHeight / 2 });
     this.tourStop = { cell, x: after.x, y: after.y };
     this.refreshFilterInfo();
+  }
+
+  /**
+   * Rings the outpost Next idle went to, as a picked cell is ringed, so it stands out from the idle
+   * ones round it (critique r2); its card stays shut. A press on the map or the next jump moves it.
+   */
+  private markIdle(cell: OffsetCell | null): void {
+    if (this.selected) return;
+    this.cluster?.setSelected(cell ? cellKey(cell.col, cell.row) : -1);
+    this.renderer.setSelected(cell);
   }
 
   private goHome(): void {

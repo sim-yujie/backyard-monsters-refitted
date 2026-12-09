@@ -64,7 +64,9 @@ export const MAP_FILTER_TEXT = {
   kit: "Starter Kit",
   idleOnly: "Only idle workers",
   nextIdle: "Next idle",
-  stopIdle: "Stop: show all outposts again",
+  /** The map's Next idle's close: "Show all" turns idle only off as well, "Done" only ends the run. */
+  showAll: "Show all",
+  done: "Done",
   camps: "Monster camps",
   campStatus: "Camp status: the same for every player",
   destroyedHint: "Any player can destroy a camp. It regrows 12 hours later.",
@@ -149,6 +151,7 @@ export class MapFilterControl {
   private readonly nextCount: HTMLElement;
   private readonly navCount: HTMLElement;
   private readonly navNext: HTMLButtonElement;
+  private readonly navClose: HTMLButtonElement;
   private idleCount = 0;
   private shown = 0;
   /** Next idle's button on the map; the scene's UI puts it over the map, by the tool row. */
@@ -295,10 +298,9 @@ export class MapFilterControl {
       icon("chevronRight", 18, "map-icon mr2-next-chevron"),
     );
     this.navNext.addEventListener("click", () => this.options.onNextIdle?.());
+    // Words, not a bare cross: it ends the run and, with idle only on, brightens the whole map (critique r2).
     const navClose = button("mr2-idle-nav__close");
-    navClose.append(icon("close", 18, "map-icon"));
-    navClose.setAttribute("aria-label", `Close ${MAP_FILTER_TEXT.nextIdle}`);
-    navClose.title = MAP_FILTER_TEXT.stopIdle;
+    this.navClose = navClose;
     navClose.addEventListener("click", () => {
       this.shown = 0;
       this.options.onStopIdle?.();
@@ -418,6 +420,14 @@ export class MapFilterControl {
   /** The map's Next idle shows while the panel is shut, outposts are idle, and idle only is on or a run began. */
   private renderNav(): void {
     this.nav.hidden = this.open || this.idleCount === 0 || !(this.filter.idleOnly || this.shown > 0);
+    const words = this.filter.idleOnly ? MAP_FILTER_TEXT.showAll : MAP_FILTER_TEXT.done;
+    if (this.navClose.textContent !== words) {
+      this.navClose.textContent = words;
+      this.navClose.setAttribute(
+        "aria-label",
+        this.filter.idleOnly ? "Close Next idle and turn off Only idle workers" : "Close Next idle",
+      );
+    }
   }
 
   private renderCount(): void {
