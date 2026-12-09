@@ -497,6 +497,9 @@ export const readYard = (response: BaseLoadResponse, options: ReadYardOptions = 
   };
 };
 
-/** The art for a building in its current condition, or null when unmapped. */
-export const artFor = (building: YardBuilding, kind: YardKind = "main") =>
+/**
+ * The art for a building in its current condition, or null when unmapped; `kind` is the kind the yard's pictures
+ * are picked by (`Yard.artKind`: a Frostmaw yard's own Town Hall and Silo), else its own kind.
+ */
+export const artFor = (building: YardBuilding, kind: ArtYardKind = "main") =>
   resolveArt(building.type, building.level, artStateFor(building.condition), kind);

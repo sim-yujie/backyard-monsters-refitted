@@ -66,8 +66,9 @@ describe("the Frostmaw defences' art", () => {
     expect([165, 166].map((type) => footprintOf(type)[0])).toEqual([20, 20]);
   });
 
-  it("keeps the main Town Hall and Silo in a Frostmaw yard till its own are painted", () => {
-    expect(tierArtFor(14, 5, "frost")).toEqual(tierArtFor(14, 5, "main"));
-    expect(tierArtFor(6, 5, "frost")).toEqual(tierArtFor(6, 5, "main"));
+  it("draws a Frostmaw yard's own Town Hall and Silo there, not the main yard's (frostYardArt.test.ts)", () => {
+    expect(tierArtFor(14, 5, "frost")?.top[0]).toBe("top.frost@2x.webp");
+    expect(tierArtFor(6, 5, "frost")?.top[0]).toBe("top.frost@2x.webp");
+    expect(tierArtFor(14, 5, "main")?.top[0]).toBe("top.new5@2x.webp");
   });
 });

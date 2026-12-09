@@ -394,7 +394,8 @@ export class YardBuildings {
     this.awaitingAllArt = true;
 
     for (const building of yard.buildings) {
-      const art = artFor(building, yard.kind);
+      // A Frostmaw yard's own Town Hall and Silo from the first picture, not only after a damage swap.
+      const art = artFor(building, this.artKind);
 
       const fortArt = fortArtFor(building.type, building.fortification);
       let fort: FortOverlay | null = null;

@@ -1054,14 +1054,47 @@ const NEW_ART: Readonly<Record<number, readonly TierArt[]>> = {
 
 /**
  * A Frostmaw yard's own looks (yard kind `"frost"`, the Frozen Wasteland):
- * the frost Town Hall (14), Storage Silo (6) and the Ice Throne, still being
- * painted (owner, 8 Dec 2026). Empty until they come: every type falls back
- * to its main-yard look, so a Frostmaw yard shows the normal Town Hall and
- * Silo. Add a type here, Modern and Classic alike, and it switches over.
+ * the frost Town Hall (14) "Glacier Dome" (look A) and Storage Silo (6)
+ * "Tusk Cage" (look C), owner on the Review Desk, 9 Dec 2026; painted by
+ * Codex (`art-samples/frost-buildings-r2/`), one look for every level, each
+ * with its damaged and destroyed paintings, on shadows cast from their own
+ * outline. There is no Frost Throne: the Ice Throne's yard (343) shows this
+ * Town Hall too (owner: "Just use the townhall and skip this"). In the
+ * Town Hall's and Silo's own folders, as `*.frost*`. A type not here keeps
+ * its main-yard look in a Frostmaw yard; a player's own yard never reads
+ * these.
  */
-export const FROST_YARD_ART: Readonly<Record<number, readonly TierArt[]>> = {};
-/** The same for the Classic look; empty until the Classic paintings come. */
-export const FROST_YARD_CLASSIC_ART: Readonly<Record<number, readonly TierArt[]>> = {};
+export const FROST_YARD_ART: Readonly<Record<number, readonly TierArt[]>> = {
+  // 6 Storage Silo: the Tusk Cage, one still (no fill stages)
+  6: [
+    { from: 1, top: ["top.frost@2x.webp", -34, -52], shadow: ["shadow.frost.jpg", -26, 16], lift: 0,
+      damaged: { top: ["top.frost.damaged@2x.webp", -38, -60], shadow: ["shadow.frost.damaged.jpg", -27, 13] },
+      destroyed: { top: ["top.frost.destroyed@2x.webp", -41, 12], shadow: ["shadow.frost.destroyed.jpg", -38, 42] } },
+  ],
+  // 14 Town Hall: the Glacier Dome, one look for all ten levels
+  14: [
+    { from: 1, top: ["top.frost@2x.webp", -77, -104], shadow: ["shadow.frost.jpg", -64, 14], lift: 0,
+      damaged: { top: ["top.frost.damaged@2x.webp", -77, -105], shadow: ["shadow.frost.damaged.jpg", -66, 13] },
+      destroyed: { top: ["top.frost.destroyed@2x.webp", -77, -31], shadow: ["shadow.frost.destroyed.jpg", -67, 44] } },
+  ],
+};
+/**
+ * The same with the Classic look (owner, 9 Dec 2026: "more Flash-like"):
+ * repainted as a 2009 pre-render, and kept as 1x pictures like the Flash
+ * ones beside them, so they are no sharper than Flash's.
+ */
+export const FROST_YARD_CLASSIC_ART: Readonly<Record<number, readonly TierArt[]>> = {
+  6: [
+    { from: 1, top: ["top.frost.classic.png", -33, -56], shadow: ["shadow.frost.classic.jpg", -25, 14], lift: 0,
+      damaged: { top: ["top.frost.classic.damaged.png", -35, -59], shadow: ["shadow.frost.classic.damaged.jpg", -26, 13] },
+      destroyed: { top: ["top.frost.classic.destroyed.png", -42, 23], shadow: ["shadow.frost.classic.destroyed.jpg", -40, 47] } },
+  ],
+  14: [
+    { from: 1, top: ["top.frost.classic.png", -75, -113], shadow: ["shadow.frost.classic.jpg", -63, 10], lift: 0,
+      damaged: { top: ["top.frost.classic.damaged.png", -75, -111], shadow: ["shadow.frost.classic.damaged.jpg", -65, 11] },
+      destroyed: { top: ["top.frost.classic.destroyed.png", -75, -16], shadow: ["shadow.frost.classic.destroyed.jpg", -63, 51] } },
+  ],
+};
 
 /**
  * Whether an Inferno yard's `type` has tiers of its own (`INFERNO_TOWER_TIER_ART`,
