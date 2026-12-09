@@ -188,7 +188,7 @@ export class WastelandRoomHud {
   place(at: (baseid: string) => { readonly x: number; readonly y: number; readonly foot: number }, names: boolean, scale = 1): void {
     this.tagLayer.classList.toggle("wl-room__tags--names", names);
     // Far out (a phone's whole snowflake) the badges shrink, and only the ones to act on stay: open and called.
-    this.tagLayer.classList.toggle("wl-room__tags--far", scale < 0.8);
+    this.tagLayer.classList.toggle("wl-room__tags--far", scale < 0.58);
     this.tagLayer.style.setProperty("--wl-tag-scale", scale.toFixed(2));
     for (const [baseid, tag] of this.tags) {
       const point = at(baseid);

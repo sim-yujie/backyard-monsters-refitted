@@ -324,7 +324,7 @@ export class WastelandScene implements Scene {
       const top = camera.worldToScreen({ x: marker.spot.x, y: marker.spot.y - marker.height * 0.9 * boost });
       const foot = camera.worldToScreen({ x: marker.spot.x, y: marker.spot.y + marker.height * 0.12 * boost });
       return { x: top.x, y: top.y, foot: foot.y };
-    }, apart * radiusRatio > 86, Math.min(1, Math.max(0.6, apart / 70)));
+    }, apart * radiusRatio > 86, Math.min(1, Math.max(0.55, apart / 70)));
   }
 
   /* ── The map ─────────────────────────────────────────────────────── */

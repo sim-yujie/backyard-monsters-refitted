@@ -27,6 +27,10 @@ for what in sys.argv[1:] or ["a", "b", "c", "badges"]:
                         px[x, y] = int(255 * (d / F) ** 1.5)
             bg.putalpha(mask)
             t = Image.open(f"jobs/{what}-tile/{what}-tile.png").convert("RGB").resize((1024, 1024), Image.LANCZOS)
+            if what == "c":
+                # Critique r3: the mirrored land round C read as a kaleidoscope; a snow mist quiets it.
+                from PIL import ImageFilter
+                t = Image.blend(t.filter(ImageFilter.GaussianBlur(1.5)), Image.new("RGB", t.size, (196, 214, 232)), 0.25)
             m = Image.new("RGB", (2048, 2048))
             m.paste(t, (0, 0)); m.paste(t.transpose(Image.FLIP_LEFT_RIGHT), (1024, 0))
             m.paste(t.transpose(Image.FLIP_TOP_BOTTOM), (0, 1024)); m.paste(t.transpose(Image.ROTATE_180), (1024, 1024))

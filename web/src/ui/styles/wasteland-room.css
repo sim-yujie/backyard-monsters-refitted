@@ -50,14 +50,14 @@
 .wl-room__title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: var(--text-lg);
+  font-size: var(--text-xl, 22px);
   font-weight: var(--display-weight);
   letter-spacing: 0.02em;
 }
 
 .wl-room__goal {
   margin: 0;
-  font-size: var(--text-sm);
+  font-size: var(--text-md, 15px);
 }
 
 .wl-room__rings {
@@ -77,7 +77,7 @@
   padding: 1px 8px;
   border-radius: 999px;
   background: rgb(0 0 0 / 28%);
-  font-size: var(--text-xs, 12px);
+  font-size: var(--text-sm, 13px);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -241,7 +241,10 @@
   height: calc(40px * var(--wl-tag-scale, 1));
 }
 
-.wl-tag--open .wl-tag__badge {
+.wl-tag--open .wl-tag__badge,
+.wl-tag--called .wl-tag__badge {
+  width: calc(36px * var(--wl-tag-scale, 1));
+  height: calc(36px * var(--wl-tag-scale, 1));
   animation: wl-tag-pulse 1.6s ease-in-out infinite;
 }
 
