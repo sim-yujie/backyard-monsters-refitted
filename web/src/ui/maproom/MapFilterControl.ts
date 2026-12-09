@@ -55,11 +55,13 @@ export const MAP_FILTER_TEXT = {
   kit: "Starter Kit",
   idleOnly: "Only idle workers",
   camps: "Monster camps",
-  destroyedHint: "Destroyed by any player, not only you. It regrows 12 hours later.",
+  campStatus: "Camp status: the same for every player",
+  destroyedHint: "Any player can destroy a camp. It regrows 12 hours later.",
   tribes: "Tribe",
+  tribesLabel: "Tribes: pick one or more",
   allTribes: "All",
   clear: "Clear all",
-  countNote: "Counted on the part of the map loaded so far.",
+  countNote: "Dimmed means not a match. Only the part of the map loaded so far is counted.",
   off: "Nothing filtered: the whole map shows.",
 } as const;
 
@@ -79,14 +81,18 @@ const CAMP_OPTIONS: { value: CampState; label: string }[] = [
 
 const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
 
-/** The words for what stays bright, e.g. "Showing 2 outposts and 118 camps". */
+/** The words for what stays bright, e.g. "Matches on the map: 2 outposts and 118 camps". */
+
+/** How many filters are on, for the Filter button's badge. */
+export const activeFilterCount = (filter: MapFilter): number =>
+  Number(filter.kit !== KitFilter.ALL) + Number(filter.idleOnly) + Number(filter.camps !== CampState.ALL) + Number(filter.tribes.length > 0);
 export const countText = (count: FilterCount | null, filter: MapFilter): string => {
   if (!filterOn(filter)) return MAP_FILTER_TEXT.off;
   if (!count) return "";
   const parts: string[] = [];
   if (outpostGroupOn(filter)) parts.push(plural(count.outposts, "outpost", "outposts"));
   if (campGroupOn(filter)) parts.push(plural(count.camps, "camp", "camps"));
-  return `Showing ${parts.join(" and ")}`;
+  return `Matches on the map: ${parts.join(" and ")}`;
 };
 
 /** A row of pill buttons, one pressed. */
@@ -125,6 +131,7 @@ export class MapFilterControl {
   private readonly count: HTMLElement;
   private readonly countNote: HTMLElement;
   private readonly clear: HTMLButtonElement;
+  private readonly badge: HTMLElement;
   private lastCount: FilterCount | null = null;
 
   constructor(private readonly options: MapFilterControlOptions) {
@@ -158,13 +165,14 @@ export class MapFilterControl {
     this.idleList = el("div", "mr2-filter__idle");
     this.idleList.setAttribute("role", "group");
     this.idleList.setAttribute("aria-label", "Outposts with an idle worker");
+    // Idle workers first (the owner's ask), the older Starter Kit after.
     outposts.append(
       el("h3", "mr2-filter__subtitle", MAP_FILTER_TEXT.outposts),
-      el("p", "mr2-filter__label", MAP_FILTER_TEXT.kit),
-      kit.row,
       this.idleToggle,
       this.idleTitle,
       this.idleList,
+      el("p", "mr2-filter__label", MAP_FILTER_TEXT.kit),
+      kit.row,
     );
 
     // Monster camps.
@@ -172,6 +180,10 @@ export class MapFilterControl {
     camps.dataset["group"] = "camps";
     const state = chipRow(MAP_FILTER_TEXT.camps, CAMP_OPTIONS, (value) => this.change({ camps: value }));
     this.campButtons = state.buttons;
+    // The map's own mark for a destroyed camp, so the chip and the map say the same thing.
+    const cross = el("span", "mr2-filter__x", "✕");
+    cross.setAttribute("aria-hidden", "true");
+    state.buttons.get(CampState.DESTROYED)?.prepend(cross);
 
     const tribes = el("div", "mr2-filter__chips mr2-filter__tribes");
     tribes.setAttribute("role", "group");
@@ -198,9 +210,10 @@ export class MapFilterControl {
 
     camps.append(
       el("h3", "mr2-filter__subtitle", MAP_FILTER_TEXT.camps),
+      el("p", "mr2-filter__label", MAP_FILTER_TEXT.campStatus),
       state.row,
       el("p", "mr2-filter__note", MAP_FILTER_TEXT.destroyedHint),
-      el("p", "mr2-filter__label", MAP_FILTER_TEXT.tribes),
+      el("p", "mr2-filter__label", MAP_FILTER_TEXT.tribesLabel),
       tribes,
     );
     body.append(outposts, camps);
@@ -218,7 +231,10 @@ export class MapFilterControl {
     this.element.append(head, body, foot);
 
     this.toggle = button("mr2-tool mr2-filter__toggle");
-    this.toggle.append(icon("filter", 20, "map-icon"), el("span", "mr2-tool__label", MAP_FILTER_TEXT.button));
+    // A badge with how many filters are on, so a dimmed map is not taken for a slow one.
+    this.badge = el("span", "mr2-filter__badge");
+    this.badge.setAttribute("aria-hidden", "true");
+    this.toggle.append(icon("filter", 20, "map-icon"), el("span", "mr2-tool__label", MAP_FILTER_TEXT.button), this.badge);
     this.toggle.title = MAP_FILTER_TEXT.tooltip;
     this.toggle.setAttribute("aria-controls", this.element.id);
     this.toggle.setAttribute("aria-expanded", "false");
@@ -258,13 +274,13 @@ export class MapFilterControl {
         ? "You have no outposts yet."
         : idle.length === 0
           ? `All ${plural(total, "worker", "workers")} busy.`
-          : `Idle workers: ${idle.length} of ${total}. Tap one to go there.`;
+          : `Jump to an idle outpost (${idle.length} of ${total} workers idle):`;
     this.idleList.hidden = idle.length === 0;
     this.idleList.replaceChildren(
       ...idle.map(({ cell, label }) => {
         const jump = button("mr2-filter__jump");
         jump.title = `Centre on ${label} (${cell.col}, ${cell.row})`;
-        jump.append(el("span", "mr2-filter__jump-label", label));
+        jump.append(icon("pin", 16, "map-icon"), el("span", "mr2-filter__jump-label", label));
         jump.addEventListener("click", () => this.options.onJump(cell));
         return jump;
       }),
@@ -309,7 +325,10 @@ export class MapFilterControl {
     this.clear.disabled = !on;
     // Lit while the filter dims the map, so a closed panel is not forgotten.
     this.toggle.classList.toggle("mr2-filter__toggle--active", on);
-    this.toggle.setAttribute("aria-label", on ? "Filter (on)" : "Filter");
+    const active = activeFilterCount(filter);
+    this.badge.textContent = active > 0 ? String(active) : "";
+    this.badge.hidden = active === 0;
+    this.toggle.setAttribute("aria-label", on ? `Filter (${active} on)` : "Filter");
     this.renderCount();
   }
 
