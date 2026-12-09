@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ResourceCaps } from "@/api/types";
 import type { YardJob } from "@/game/yard/jobs";
 import type { YardChange, YardListener, YardStore, YardUiBinding } from "@/game/yard/YardStore";
-import { capState, exactLabel, formatDelta, formatRate, FULL_NOTE, fullText, Hud, INFERNO_FULL_NOTE, workersText } from "./Hud";
+import { capState, exactLabel, formatDelta, formatRate, FULL_NOTE, fullText, Hud, INFERNO_FULL_NOTE, TABLET_ROWS_QUERY, workersText } from "./Hud";
 import { Notices } from "./maproom/Notices";
 import { noteShinyLock, resetShinyLockForTests, SHINY_LOCK_TEXT } from "@/game/shinyLock";
 import { setResourceRealm, spokenText } from "./resourceIcon";
@@ -547,6 +547,25 @@ describe("the yard's corner layout (#171)", () => {
     expect(text("r2")).toBe("87,450");
     expect(text("r3")).toBe("100.0K");
     expect(text("r4")).toBe("999.9K");
+    hud.destroy();
+    vi.unstubAllGlobals();
+  });
+
+  it("uses the short amounts on an upright iPad, where the readouts take two rows and cannot be measured", () => {
+    vi.stubGlobal("matchMedia", vi.fn((query: string) => ({ matches: query === TABLET_ROWS_QUERY })));
+    const hud = new Hud({ scenes: [], layout: "corner", onSceneSelect: () => {} }).mount(document.body);
+    hud.setResources({ r1: 15_000_000, r2: 87_450, r3: 100_099, r4: 999_999 });
+    expect(hud.fitLevel).toBe("compact");
+    hud.destroy();
+    vi.unstubAllGlobals();
+  });
+
+  it("measures the bar as before on a desktop or a 1024 wide iPad", () => {
+    vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false })));
+    const hud = new Hud({ scenes: [], layout: "corner", onSceneSelect: () => {} }).mount(document.body);
+    hud.setResources({ r1: 15_000_000, r2: 87_450, r3: 100_099, r4: 999_999 });
+    // jsdom lays nothing out, so the fullest level "fits".
+    expect(hud.fitLevel).toBe("full");
     hud.destroy();
     vi.unstubAllGlobals();
   });

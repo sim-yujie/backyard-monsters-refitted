@@ -655,17 +655,25 @@
   cursor: default;
 }
 
-/* Nothing ready: a small ring with no number that cannot be pressed. It
-   stays where the bubble is, so the corner does not jump when it fills. */
+/* Nothing ready: a small ring with its glyph and no number that cannot be
+   pressed, dimmed as a disabled dock button's disc is (a blank ring read as
+   broken, owner 9 Dec 2026). It stays where the bubble is, so the corner does
+   not jump when it fills. */
 .yard-collect[data-state="empty"] .yard-collect__ring {
   width: 56px;
   height: 56px;
   margin-block: 20px;
   box-shadow: var(--shadow-dome-drop);
+  opacity: 0.55;
 }
 
 .yard-collect[data-state="empty"] .yard-collect__core {
   inset: 5px;
+}
+
+.yard-collect[data-state="empty"] .yard-collect__glyph {
+  width: 22px;
+  height: 22px;
 }
 
 .yard-collect[data-state="empty"] .yard-collect__label {
@@ -1433,5 +1441,82 @@
   .hud--corner .hud__resource--shiny .hud__resource-value,
   .hud--corner .hud__coins-button .hud__resource-value {
     font-size: 13px;
+  }
+}
+
+/* ── A tablet (iPad, Split View, a narrow desktop window) ─────────────── */
+
+/* The bar's readouts need about 1,120 px of screen on one row at desktop
+   size: below that `.hud__resources` clipped its end, Shiny's figure ("907.1")
+   and the event coins went (owner, iPad 1024x768 and 768x1024, 9 Dec 2026).
+   Three steps keep every readout whole: tighter readouts up to 1180 wide, the
+   critter alone for the account up to 960, and two rows up to 900. */
+@media (min-width: 620.02px) and (max-width: 1180px) and (min-height: 500.02px) {
+  .hud--corner .hud__resource-button {
+    column-gap: 6px;
+    padding-inline: 6px;
+  }
+
+  .hud--corner .hud__cap-bar {
+    width: 64px;
+  }
+}
+
+@media (min-width: 620.02px) and (max-width: 960px) and (min-height: 500.02px) {
+  .hud--corner .account-menu__pill-text {
+    display: none;
+  }
+
+  .hud--corner .account-menu__ring-level:not([hidden]) {
+    display: block;
+  }
+
+  .account-menu__button--pill {
+    padding: var(--space-1);
+  }
+}
+
+/* An upright iPad and Split View: the four resources on the top row, Shiny
+   and the event coins under them, Workers beside both; everything under the
+   bar moves down with --hud-bar-height. */
+@media (min-width: 620.02px) and (max-width: 900px) and (min-height: 500.02px) {
+  :root:has(.hud--corner) {
+    --hud-bar-height: 108px; /* the one-row 70px plus the 36px second row (measured) */
+  }
+
+  /* Four across even in a 694 px Split View (measured: 485 px of readouts in 479). */
+  .hud--corner .hud__cap-bar {
+    width: 56px;
+  }
+
+  .hud--corner .hud__resource-button {
+    column-gap: 4px;
+    padding-inline: 4px;
+  }
+
+  .hud--corner .hud__resources {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+
+  .hud--corner .hud__resource:not(.hud__resource--shiny, .hud__resource--coins) {
+    order: 0;
+  }
+
+  /* The break between the rows. */
+  .hud--corner .hud__resources::after {
+    content: "";
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  .hud--corner .hud__resource--shiny,
+  .hud--corner .hud__resource--coins {
+    order: 2;
+  }
+
+  .hud--corner .hud__resource--shiny .hud__resource-button,
+  .hud--corner .hud__coins-button {
+    min-height: 32px;
   }
 }

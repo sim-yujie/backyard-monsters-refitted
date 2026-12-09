@@ -197,6 +197,13 @@ export interface HudOptions {
 const PHONE_QUERY = "(max-width: 620px)";
 
 /**
+ * An upright iPad or Split View: the corner's readouts take two rows
+ * (yard-hud.css, "A tablet"), which never overflow and so cannot be measured;
+ * the short amounts, as on a phone, so the four fit the top row.
+ */
+export const TABLET_ROWS_QUERY = "(min-width: 620.02px) and (max-width: 900px) and (min-height: 500.02px)";
+
+/**
  * A tapped resource's three Shiny offers in its bubble (Flash's "+" beside
  * each resource, `UI_TOP.as:526-536`, issue #393): the buttons survive every
  * refill, so an armed one stays armed while the amounts tick.
@@ -729,6 +736,7 @@ export class Hud {
     // laid out by the bar's grid (`display: contents`) has no width of its own.
     if (
       (this.corner && window.matchMedia?.(PHONE_QUERY).matches) ||
+      (this.corner && window.matchMedia?.(TABLET_ROWS_QUERY).matches) ||
       (this.element.isConnected && getComputedStyle(this.list).display === "contents")
     ) {
       this.applyFit(HudFit.COMPACT);

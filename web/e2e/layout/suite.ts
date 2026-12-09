@@ -13,6 +13,7 @@ import {
 import { checkAttackDock, openAttack } from "./attackDock";
 import { checkFan } from "./fan";
 import { checkOutpostBonus } from "./outpostBonus";
+import { checkTopBar } from "./topBar";
 import { checkFriendMenu, leaveFriendYard, openFriendYard } from "./friendYard";
 import { knownFailure } from "./knownFailures";
 import { checkWindow, pageFacts, type CheckArgs, type CheckReport } from "./measure";
@@ -262,6 +263,18 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
         }
         await closeAll(page);
         await closeWorldChat(page);
+
+        // The top bar (topBar.ts): every readout whole, clear of the account
+        // pill, within its band (the iPad bar clipped Shiny, 9 Dec 2026).
+        const topBar: WindowCase = {
+          id: "top-bar",
+          label: "Yard top bar",
+          panel: ".hud--corner",
+          items: null,
+          tabs: false,
+          open: async () => true,
+        };
+        await windowStep(page, profile, topBar, topBar.id, tally, () => checkTopBar(page, profile));
 
         // More's fan at its busiest (fan.ts): every bubble under the top bar.
         const fan: WindowCase = {

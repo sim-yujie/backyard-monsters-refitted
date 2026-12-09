@@ -24,8 +24,9 @@ import { RESOURCE_NAMES, resourceAmount, resourceRealm } from "@/ui/resourceIcon
  * It has three looks (`CollectRing.state`): **ready**, something to collect;
  * **full**, something to collect but a silo it would go to is full, so the
  * ring turns amber and the bank would leave that in the harvesters; and
- * **empty**, nothing to collect, a small ring with no number that cannot be
- * pressed. Going from empty to ready it wobbles once. Off the own yard (no
+ * **empty**, nothing to collect, a small dimmed ring with its glyph and no
+ * number that cannot be pressed, as the dock's other buttons look while they
+ * cannot be used (owner, 9 Dec 2026: the blank ring read as broken). Going from empty to ready it wobbles once. Off the own yard (no
  * binding) it is hidden, and an outpost never binds it: it banks by itself.
  *
  * The buffers grow between server answers, so the total is re-read from the
@@ -69,7 +70,7 @@ const KEYS: readonly HarvestKey[] = ["r1", "r2", "r3", "r4"];
 
 /** The bubble's three looks. */
 export const CollectState = {
-  /** Nothing to collect: a small ring, no number, not pressable. */
+  /** Nothing to collect: a small dimmed ring with the glyph, no number, not pressable. */
   EMPTY: "empty",
   /** Something to collect. */
   READY: "ready",
@@ -235,7 +236,7 @@ export class CollectAll {
 
     if (ring.state === CollectState.EMPTY) {
       this.amount.textContent = "";
-      this.icons.hidden = true;
+      this.icons.hidden = false;
       this.button.title = COLLECT_EMPTY_LABEL;
       this.button.setAttribute("aria-label", COLLECT_EMPTY_LABEL);
       this.button.disabled = true;
