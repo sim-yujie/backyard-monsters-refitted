@@ -19,8 +19,10 @@ import { logger } from "../utils/logger.js";
  *   (`wasteland/wastelandStore.ts`);
  * - the dev fast-forward's `hoursAgo` (`controllers/raid/raid.ts`).
  *
- * The event's own length is its calendar run's: the dev command
- * (`scripts/frostmaw-dev.ts`) puts a run of 14 fast days on the calendar.
+ * The event's own length is its calendar run's, in real time: the dev
+ * command (`scripts/frostmaw-dev.ts`) puts a run of 3 real days on the
+ * calendar by default (`--hours`, `--real-days` or `--days` for another), so
+ * the steps and rings come fast but the event stays open to test at leisure.
  *
  * REFUSED unless the server is a local one: `ENV` is `local` and `NODE_ENV`
  * is not `production`. Set anywhere else it is ignored, with a loud line in
