@@ -62,6 +62,8 @@ export interface CellAppearance {
    * in Classic.
    */
   idleWorker: boolean;
+  /** The idle helper drawn larger: the map filter's "Only idle workers" is on (owner, 9 Dec 2026). */
+  idleHighlight: boolean;
   /**
    * Modern's opposite of `idleWorker` (owner, 29 Oct 2026): the player's own
    * outpost with something being built, upgraded or fortified, shown as a
@@ -355,6 +357,7 @@ export const loadingAppearance = (): CellAppearance => ({
   protected: false,
   truce: false,
   idleWorker: false,
+  idleHighlight: false,
   underConstruction: false,
   invitePending: false,
   loading: true,
@@ -447,6 +450,7 @@ export const fogAppearance = (coord?: { x: number; y: number }, sight?: SightLoo
     protected: false,
   truce: false,
   idleWorker: false,
+  idleHighlight: false,
   underConstruction: false,
     invitePending: false,
     loading: false,
@@ -505,6 +509,7 @@ export const appearanceOf = (
     protected: false,
   truce: false,
   idleWorker: false,
+  idleHighlight: false,
   underConstruction: false,
     invitePending: false,
     loading: false,
@@ -545,6 +550,7 @@ export const appearanceOf = (
       truce: truceActive,
       // Modern shows the idle helper too while the filter looks for idle workers (owner, 9 Dec 2026).
       idleWorker: (classicLook() || context.filter.idleOnly) && own && outpost && cell.wi === 1,
+      idleHighlight: context.filter.idleOnly && own && outpost && cell.wi === 1,
       underConstruction: !classicLook() && own && outpost && cell.wb === 1,
       invitePending: own && outpost && Number(cell.pi) > 0,
       star: String(cell.l),

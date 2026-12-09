@@ -671,6 +671,34 @@
   color: var(--colour-accent);
 }
 
+/* How many filters are on, on the Filter button's corner (critique r1: a dimmed map is not "loading"). */
+.mr2-filter__toggle {
+  position: relative;
+}
+
+.mr2-filter__badge {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  background: var(--colour-accent);
+  color: var(--colour-accent-text);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 20px;
+  text-align: center;
+  text-shadow: none;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 55%);
+}
+
+.mr2-filter__badge[hidden] {
+  display: none;
+}
+
 .mr2-tools-dock .mr2-filter {
   position: absolute;
   right: 0;
@@ -765,7 +793,14 @@
   margin: 0;
   font-size: var(--text-xs);
   line-height: 1.3;
-  color: var(--colour-text-muted);
+  color: var(--colour-text-secondary, var(--colour-text));
+}
+
+/* The map's red cross for a destroyed camp, on the Destroyed chip. */
+.mr2-filter__x {
+  color: #ff5a4a;
+  font-weight: 900;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 60%);
 }
 
 .mr2-filter__note[hidden] {
@@ -953,7 +988,9 @@
   .mr2-filter__chip,
   .mr2-filter__jump,
   .mr2-filter__clear {
+    min-width: 44px;
     min-height: 44px;
+    justify-content: center;
   }
 }
 
@@ -1782,6 +1819,29 @@
   .mr2-tools-dock .mr2-filter {
     max-height: calc(100vh - var(--hud-height) - 80px);
     max-height: calc(100dvh - var(--hud-height) - 80px);
+  }
+
+  /* Wide but short: the two groups side by side, so more of each shows without scrolling. */
+  .mr2-tools-dock .mr2-filter {
+    width: min(720px, calc(100vw - 24px));
+  }
+
+  .mr2-filter__body {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: var(--space-4);
+  }
+
+  .mr2-filter__group {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .mr2-filter__group + .mr2-filter__group {
+    padding-top: 0;
+    padding-left: var(--space-4);
+    border-top: 0;
+    border-left: 1px solid var(--colour-border);
   }
 
   /* Room for the list: the count keeps its line, its note goes. */

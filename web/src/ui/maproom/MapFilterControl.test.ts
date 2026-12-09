@@ -20,7 +20,7 @@ describe("MapFilterControl", () => {
     control = new MapFilterControl({ onFilterChange, onJump, onOpen });
     document.body.append(control.toggle, control.element);
     const chip = (group: string, label: string) =>
-      [...control!.element.querySelectorAll(`[aria-label="${group}"] button`)].find((b) => b.textContent === label) as HTMLButtonElement;
+      [...control!.element.querySelectorAll(`[aria-label="${group}"] button`)].find((b) => b.textContent!.replace("✕", "") === label) as HTMLButtonElement;
     return { control, onFilterChange, onJump, onOpen, chip };
   };
 
@@ -48,7 +48,8 @@ describe("MapFilterControl", () => {
     );
     expect(control.open).toBe(true);
     expect(control.toggle.classList.contains("mr2-filter__toggle--active")).toBe(true);
-    expect(control.toggle.getAttribute("aria-label")).toBe("Filter (on)");
+    expect(control.toggle.getAttribute("aria-label")).toBe("Filter (2 on)");
+    expect(control.toggle.querySelector(".mr2-filter__badge")!.textContent).toBe("2");
 
     control.element.querySelector<HTMLButtonElement>(".mr2-filter__clear")!.click();
     expect(onFilterChange).toHaveBeenLastCalledWith(NO_FILTER);
@@ -73,9 +74,9 @@ describe("MapFilterControl", () => {
     control.setIdleOutposts([{ cell: { col: 12, row: 40 }, label: "North farm" }], 3);
     const jump = control.element.querySelector<HTMLButtonElement>(".mr2-filter__jump")!;
     expect(jump.textContent).toBe("North farm");
+    expect(control.element.textContent).toContain("Jump to an idle outpost (1 of 3 workers idle)");
     jump.click();
     expect(onJump).toHaveBeenCalledWith({ col: 12, row: 40 });
-    expect(control.element.textContent).toContain("Idle workers: 1 of 3");
 
     control.element.querySelector<HTMLButtonElement>(".mr2-filter__switch")!.click();
     expect(onFilterChange).toHaveBeenLastCalledWith(expect.objectContaining({ idleOnly: true }));
@@ -105,14 +106,14 @@ describe("MapFilterControl", () => {
     const { control, onFilterChange } = setup();
     control.setFilter({ ...NO_FILTER, kit: KitFilter.ULTRA });
     expect(onFilterChange).not.toHaveBeenCalled();
-    expect(control.toggle.getAttribute("aria-label")).toBe("Filter (on)");
+    expect(control.toggle.getAttribute("aria-label")).toBe("Filter (1 on)");
   });
 
   it("says what stays bright, group by group", () => {
     expect(countText(null, NO_FILTER)).toMatch(/Nothing filtered/);
-    expect(countText({ outposts: 1, camps: 5 }, { ...NO_FILTER, idleOnly: true })).toBe("Showing 1 outpost");
+    expect(countText({ outposts: 1, camps: 5 }, { ...NO_FILTER, idleOnly: true })).toBe("Matches on the map: 1 outpost");
     expect(countText({ outposts: 2, camps: 1 }, { ...NO_FILTER, idleOnly: true, tribes: ["Kozu"] })).toBe(
-      "Showing 2 outposts and 1 camp",
+      "Matches on the map: 2 outposts and 1 camp",
     );
   });
 });
