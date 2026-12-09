@@ -31,6 +31,43 @@ const OTHERS: Readonly<Record<string, string>> = {
   "dock button": '.yard-dock__button:not([data-dock="events"])',
 };
 
+/**
+ * The yard's notices (the repair banner, the empty outpost's Kits hint):
+ * the panel must cover none and none may cover it, as the repair banner did
+ * on upright screens (9 Dec 2026). Not the explanation, a pop-up of a
+ * moment that stands over everything while it is open.
+ */
+const NOTICES: Readonly<Record<string, string>> = { "yard notice": ".yard-notices > .notice" };
+
+/**
+ * A standing notice in the yard's notice dock, built as Notices.ts builds
+ * the repair banner after an attack (DamageBanner.ts; the sandbox yard's banner may be
+ * dismissed by an earlier step), unless one already shows; returns whether
+ * it put one there.
+ */
+const standInNotice = (): boolean => {
+  const dock = document.querySelector<HTMLElement>(".overlay__layer > .yard-notices");
+  if (!dock) return false;
+  const showing = [...dock.querySelectorAll<HTMLElement>(":scope > .notice")].some((n) => n.getClientRects().length > 0);
+  if (showing) return false;
+  const notice = document.createElement("div");
+  notice.className = "notice notice--warning notice--standing layout-check-notice";
+  const text = document.createElement("span");
+  text.className = "notice__text";
+  text.textContent = "Your yard was attacked: 3 buildings damaged";
+  const action = document.createElement("button");
+  action.type = "button";
+  action.className = "btn btn--ghost";
+  action.textContent = "Repair all";
+  const dismiss = document.createElement("button");
+  dismiss.type = "button";
+  dismiss.className = "btn btn--ghost btn--icon";
+  dismiss.textContent = "×";
+  notice.append(text, action, dismiss);
+  dock.append(notice);
+  return true;
+};
+
 interface Args {
   readonly tolerance: number;
   readonly others: Record<string, string>;
@@ -120,17 +157,20 @@ export const checkOutpostBonus = async (page: Page, profile: Profile): Promise<s
     return remove !== null;
   });
   if (!placed) return "no __outpostBonusPreview hook (not a layout-check build) or no corner HUD";
+  await page.evaluate(standInNotice);
   const args: Args = { tolerance: TOLERANCE, others: { ...OTHERS } };
+  const panelArgs: Args = { tolerance: TOLERANCE, others: { ...OTHERS, ...NOTICES } };
   const notes: string[] = [];
   const problems: string[] = [];
   try {
     await page.waitForTimeout(300);
-    const open = await page.evaluate(measure, { ...args, what: "panel" as const });
+    const open = await page.evaluate(measure, { ...panelArgs, what: "panel" as const });
     notes.push(`open: ${open.notes.join("; ")}`);
     problems.push(...open.problems.map((problem) => `open: ${problem}`));
 
-    // Each row's explanation in turn: the last opens lowest.
-    for (const part of ["land", "height", "neighbours"]) {
+    // Each row's explanation in turn: the last opens lowest. Not when
+    // something already covers the panel: a row under it takes no tap.
+    for (const part of open.problems.length > 0 ? [] : ["land", "height", "neighbours"]) {
       await tapOrClick(page, profile, `.outpost-bonus__line--${part}`);
       await page.waitForTimeout(300);
       const list = await page.evaluate(measure, { ...args, what: "list" as const });
@@ -142,7 +182,7 @@ export const checkOutpostBonus = async (page: Page, profile: Profile): Promise<s
 
     await tapOrClick(page, profile, ".outpost-bonus__toggle");
     await page.waitForTimeout(300);
-    const folded = await page.evaluate(measure, { ...args, what: "panel" as const });
+    const folded = await page.evaluate(measure, { ...panelArgs, what: "panel" as const });
     notes.push(`folded: ${folded.notes.join("; ")}`);
     problems.push(...folded.problems.map((problem) => `folded: ${problem}`));
     if (!folded.notes.join("").includes(", 0 rows")) problems.push("folded: the rows still show");
@@ -159,6 +199,7 @@ export const checkOutpostBonus = async (page: Page, profile: Profile): Promise<s
       .evaluate(() => {
         const remove = (globalThis as Record<string, unknown>)["__outpostBonusRemove"];
         if (typeof remove === "function") (remove as () => void)();
+        document.querySelector(".layout-check-notice")?.remove();
       })
       .catch(() => undefined);
   }
