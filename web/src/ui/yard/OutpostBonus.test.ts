@@ -217,3 +217,46 @@ describe("round 3's fixes", () => {
     expect(panel.open).toBeNull();
   });
 });
+
+describe("the yard's notices keep off the panel (layout check, 9 Dec 2026)", () => {
+  const box = (left: number, top: number, right: number, bottom: number) =>
+    ({ left, top, right, bottom, width: right - left, height: bottom - top, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
+
+  const mount = () => {
+    const layer = document.createElement("div");
+    layer.className = "overlay__layer";
+    const notices = document.createElement("div");
+    notices.className = "map-dock map-dock--top-centre yard-notices";
+    const corner = document.createElement("div");
+    corner.className = "hud hud--corner";
+    layer.append(corner, notices);
+    document.body.append(layer);
+    const chips = new OutpostBonus(rocks);
+    corner.append(chips.element);
+    const panel = chips.element.querySelector<HTMLElement>(".outpost-bonus__panel")!;
+    layer.getBoundingClientRect = () => box(0, 0, 390, 844);
+    panel.getBoundingClientRect = () => box(106, 126, 376, 323);
+    return { layer, notices, chips };
+  };
+
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  it("hangs the notices under the panel where their column crosses it (an upright phone)", () => {
+    const { layer, notices, chips } = mount();
+    notices.getBoundingClientRect = () => box(16, 72, 374, 72);
+    window.dispatchEvent(new Event("resize"));
+    expect(layer.style.getPropertyValue("--outpost-bonus-bottom")).toBe("323px");
+    chips.destroy();
+    expect(layer.style.getPropertyValue("--outpost-bonus-bottom")).toBe("");
+  });
+
+  it("leaves them where they were when the two are side by side (a wide screen)", () => {
+    const { layer, notices, chips } = mount();
+    notices.getBoundingClientRect = () => box(16, 72, 100, 72);
+    window.dispatchEvent(new Event("resize"));
+    expect(layer.style.getPropertyValue("--outpost-bonus-bottom")).toBe("");
+    chips.destroy();
+  });
+});

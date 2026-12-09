@@ -254,6 +254,9 @@ export const OUTPOST_BONUS_TITLE = "Outpost bonus";
 
 let nextId = 0;
 
+/** Where the panel ends, from the overlay layer's top, for the notice dock (`placeNotices`). */
+const NOTICE_CLEARANCE = "--outpost-bonus-bottom";
+
 /**
  * One panel (owner, 9 Dec 2026: "collapsible + one panel rather than 3"):
  * a header that folds and unfolds it ("Outpost bonus" and a chevron), and
@@ -272,6 +275,11 @@ export class OutpostBonus {
   private readonly onCollapse: ((collapsed: boolean) => void) | undefined;
   private openFor: PartKey | null = null;
   private folded: boolean;
+  /** The overlay layer told where the panel ends (`placeNotices`), to clear it again. */
+  private noticeLayer: HTMLElement | null = null;
+  private readonly sizeWatch: ResizeObserver | null =
+    typeof ResizeObserver === "function" ? new ResizeObserver(() => this.placeNotices()) : null;
+  private readonly onWindowResize = (): void => this.placeNotices();
 
   private readonly onDocumentDown = (event: Event): void => {
     if (event.target instanceof Node && this.element.contains(event.target)) return;
@@ -400,6 +408,35 @@ export class OutpostBonus {
     this.panel.append(this.toggleButton, this.body);
     this.element.append(this.panel, this.list);
     this.setCollapsed(this.folded, false);
+    // It sees the panel once it is on the screen, and again as it folds or unfolds.
+    this.sizeWatch?.observe(this.panel);
+    window.addEventListener("resize", this.onWindowResize);
+  }
+
+  /**
+   * Keeps the yard's notices (the repair banner, the empty outpost's Kits
+   * hint, wild monsters) off the panel: where the notice dock's column
+   * crosses the panel's (an upright phone or iPad: the banner sat over the
+   * Height and Neighbours rows, which then took no tap, layout check 9 Dec
+   * 2026), the overlay layer gets `--outpost-bonus-bottom`, and the dock
+   * hangs under the panel (yard-hud.css). Wider screens keep the dock where
+   * it was.
+   */
+  private placeNotices(): void {
+    const layer = this.element.isConnected ? this.element.closest<HTMLElement>(".overlay__layer") : null;
+    if (layer !== this.noticeLayer) {
+      this.noticeLayer?.style.removeProperty(NOTICE_CLEARANCE);
+      this.noticeLayer = layer;
+    }
+    if (!layer) return;
+    const dock = layer.querySelector<HTMLElement>(":scope > .yard-notices")?.getBoundingClientRect();
+    const panel = this.panel.getBoundingClientRect();
+    const crosses = dock !== undefined && panel.height > 0 && dock.left < panel.right && dock.right > panel.left;
+    if (!crosses) {
+      layer.style.removeProperty(NOTICE_CLEARANCE);
+      return;
+    }
+    layer.style.setProperty(NOTICE_CLEARANCE, `${Math.ceil(panel.bottom - layer.getBoundingClientRect().top)}px`);
   }
 
   /** Whether the panel is folded to its header. */
@@ -457,6 +494,10 @@ export class OutpostBonus {
 
   destroy(): void {
     this.close();
+    this.sizeWatch?.disconnect();
+    window.removeEventListener("resize", this.onWindowResize);
+    this.noticeLayer?.style.removeProperty(NOTICE_CLEARANCE);
+    this.noticeLayer = null;
     this.element.remove();
   }
 }
