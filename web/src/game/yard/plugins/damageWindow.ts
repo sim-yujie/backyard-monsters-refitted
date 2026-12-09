@@ -2,7 +2,7 @@ import { repairActions, type RepairActions } from "@/api/yardRepair";
 import { quietLogin } from "@/game/quietLogin";
 import { playEffect } from "@/game/sound/sound";
 import { unrepairedCount } from "@/game/yard/repair";
-import { devDamageArt, openDamageWindow, type DamageWindow } from "@/ui/yard/DamageWindow";
+import { devShowDamageWindow, openDamageWindow, type DamageWindow } from "@/ui/yard/DamageWindow";
 import { YARD_PLUGINS, type YardMounts, type YardPlugin } from "../yardPlugins";
 import { screenBusy } from "./announcements";
 
@@ -27,8 +27,7 @@ import { screenBusy } from "./announcements";
  * A wild monster fight is its own scene and a visit to someone else's yard
  * mounts no plugins, so neither shows it. A test server's quiet login keeps
  * it shut like the other pop-ups that open by themselves (`quietLogin.ts`),
- * except with the dev switch `?damageWindow=a|b|c` (which also picks the
- * Modern picture) for pictures.
+ * except with the dev switch `?damageWindow=1`, for pictures.
  *
  * **Start the repairs** is Repair all (`POST /bm/yard/repair` `all=1`), with
  * Flash's `repair1` sound. **Repair Now** starts the same repairs and opens
@@ -59,7 +58,7 @@ export const damageWindowPlugin =
   (deps: DamageWindowDeps = {}): YardPlugin =>
   (mounts: YardMounts) => {
     const { store, notices } = mounts;
-    const allowed = deps.allowed ?? (() => !quietLogin() || devDamageArt() !== null);
+    const allowed = deps.allowed ?? (() => !quietLogin() || devShowDamageWindow());
     if (!allowed()) return;
     const actions = deps.actions ?? repairActions(store);
     const open = deps.open ?? openDamageWindow;

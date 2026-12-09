@@ -887,8 +887,7 @@ once (`BASE.as:2063-2110`; owner, Review Desk 9 Dec 2026, in place of the earlie
 "Your base has 14 damaged buildings. ...", **Start the repairs** (= repair all, Flash's `repair1`
 sound) and the highlighted **Repair Now** (repair all, then the Shop on its Repairs card, `FIX`). No
 close button; Escape and the backdrop do nothing. It waits its turn with the yard's other pop-ups
-(`web/src/game/yard/plugins/damageWindow.ts`). Picture: Flash's duct-tape monster in Classic, a new
-painting in Modern. Clicks: repair everything 1.
+(`web/src/game/yard/plugins/damageWindow.ts`). Picture: Flash's duct-tape monster in both looks (owner, 9 Dec 2026). Clicks: repair everything 1.
 
 As built (#113): `repairTime` per type comes from its own generated table
 (`web/tools/gen-repair-times.mjs` → `server/src/game-data/repairTimes.ts` and

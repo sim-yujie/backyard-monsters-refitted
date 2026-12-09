@@ -3,8 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setClassicLook } from "@/game/classicLook";
 import {
   damageCountText,
-  damagePictureUrl,
-  devDamageArt,
+  devShowDamageWindow,
   openDamageWindow,
   type DamageWindow,
 } from "./DamageWindow";
@@ -93,25 +92,19 @@ describe("openDamageWindow", () => {
     expect(document.querySelector(".damage-window__count")?.textContent).toBe("Your base has 3 damaged buildings.");
   });
 
-  it("shows Flash's duct-tape monster in Classic and the painting in Modern", () => {
-    setClassicLook(true);
-    open();
-    expect(document.querySelector<HTMLImageElement>(".damage-window__picture")!.src).toMatch(
-      /popups\/duct-tape-classic\.png$/,
-    );
-    view?.close();
-    setClassicLook(false);
-    open();
-    expect(document.querySelector<HTMLImageElement>(".damage-window__picture")!.src).toMatch(
-      /popups\/duct-tape-modern-a\.webp$/,
-    );
-    expect(damagePictureUrl(false, "c")).toMatch(/popups\/duct-tape-modern-c\.webp$/);
-    expect(damagePictureUrl(true, "c")).toMatch(/popups\/duct-tape-classic\.png$/);
+  it("shows Flash's duct-tape monster in both looks", () => {
+    for (const classic of [true, false]) {
+      setClassicLook(classic);
+      open();
+      const picture = document.querySelector<HTMLImageElement>(".damage-window__picture")!;
+      expect(picture.src).toMatch(/popups\/duct-tape\.png$/);
+      view?.close();
+    }
   });
 
-  it("the dev switch picks a Modern option and ignores anything else", () => {
-    expect(devDamageArt("?damageWindow=b")).toBe("b");
-    expect(devDamageArt("?damageWindow=z")).toBeNull();
-    expect(devDamageArt("")).toBeNull();
+  it("the dev switch opens it under a quiet login only when asked", () => {
+    expect(devShowDamageWindow("?damageWindow=1")).toBe(true);
+    expect(devShowDamageWindow("?skin=auto")).toBe(false);
+    expect(devShowDamageWindow("")).toBe(false);
   });
 });

@@ -1,4 +1,3 @@
-import { classicLook } from "@/game/classicLook";
 import { tutTarget, TutTarget } from "@/game/guide/targets";
 import { el } from "@/ui/dom";
 import { Popup } from "@/ui/Popup";
@@ -11,7 +10,7 @@ import "./damageWindow.css";
  * `english.json` (`pop_damaged_title`, `pop_damaged`,
  * `pop_damaged_repairall_btn`, `pop_damaged_repairnow_btn`).
  *
- * The monster with duct tape on the left, the words beside it, and two
+ * Flash's monster with duct tape on the left (both looks), the words beside it, and two
  * answers at the foot: **Start the repairs** (free: every repair starts and
  * the buildings heal over at most an hour) and the highlighted **Repair
  * Now** (the same repairs, then the Shop on its Repairs card, where Shiny
@@ -38,30 +37,19 @@ export const damageCountText = (count: number): string =>
 /** Flash's `pop_damaged` second sentence. */
 export const DAMAGE_REASON = "Damaged buildings have reduced productivity or just don't work.";
 
-/** The Modern pictures painted for the owner to choose from (Review Desk); the first is the default. */
-export const MODERN_DAMAGE_ART = ["a", "b", "c"] as const;
-export type ModernDamageArt = (typeof MODERN_DAMAGE_ART)[number];
-
-const isModernArt = (value: string | null | undefined): value is ModernDamageArt =>
-  (MODERN_DAMAGE_ART as readonly string[]).includes(value ?? "");
+/**
+ * Dev only: `?damageWindow=1` opens the window under a test server's quiet
+ * login (`plugins/damageWindow.ts`), for pictures. False in a release build.
+ */
+export const devShowDamageWindow = (search: string = window.location.search): boolean =>
+  import.meta.env.DEV && new URLSearchParams(search).has("damageWindow");
 
 /**
- * Dev only: `?damageWindow=b` shows Modern option b (and opens the window
- * under a test server's quiet login, `plugins/damageWindow.ts`). Null in a
- * release build or without the switch.
+ * The picture: Flash's monster with duct tape, in both looks (owner, Review
+ * Desk 9 Dec 2026: "use the Flash monster in Modern too"). Its 159 x 129
+ * source is shown at that size or smaller, never enlarged.
  */
-export const devDamageArt = (search: string = window.location.search): ModernDamageArt | null => {
-  if (!import.meta.env.DEV) return null;
-  const value = new URLSearchParams(search).get("damageWindow");
-  return isModernArt(value) ? value : null;
-};
-
-/** The picture: Flash's monster with duct tape in Classic, a painting of it in Modern. */
-export const damagePictureUrl = (
-  classic: boolean = classicLook(),
-  modern: ModernDamageArt = devDamageArt() ?? MODERN_DAMAGE_ART[0],
-): string =>
-  `${import.meta.env.BASE_URL}popups/${classic ? "duct-tape-classic.png" : `duct-tape-modern-${modern}.webp`}`;
+export const DAMAGE_PICTURE = `${import.meta.env.BASE_URL}popups/duct-tape.png`;
 
 export interface DamageWindowOptions {
   /** Where it mounts: the modal layer. */
@@ -72,8 +60,6 @@ export interface DamageWindowOptions {
   readonly onStart: () => void;
   /** Repair Now: the same repairs, then the Shop. The window has closed by then. */
   readonly onRepairNow: () => void;
-  /** Its picture; the look's own by default. */
-  readonly pictureUrl?: string;
 }
 
 export interface DamageWindow {
@@ -100,7 +86,7 @@ export const openDamageWindow = (options: DamageWindowOptions): DamageWindow => 
   const popup = new Popup({ title: DAMAGE_TITLE, className: DAMAGE_WINDOW_CLASS, dismissable: false });
 
   const picture = el("img", "damage-window__picture");
-  picture.src = options.pictureUrl ?? damagePictureUrl();
+  picture.src = DAMAGE_PICTURE;
   picture.alt = "";
   picture.decoding = "async";
 

@@ -1,7 +1,7 @@
 /*
  * "Call the repairman!" (`DamageWindow.ts`): Flash's damaged-buildings
  * window in the game's own window look for the skin. sol's direction A
- * (standing in for neon, r0): the monster on the left at Flash's 159 x 129,
+ * (standing in for neon, r0): Flash's monster (both looks) on the left at its own 159 x 129, never enlarged,
  * the words beside it, both answers at the foot, the highlighted Repair Now
  * on the right. r1: the quieter answer is the game's ghost button (as the
  * Wild Monster Alert's Prepare defences), the pair sits at the right on
