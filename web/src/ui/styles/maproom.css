@@ -923,10 +923,17 @@
   transform: translateX(18px);
 }
 
+/* At most two rows of jump buttons; more scroll inside, so the camp filters stay in reach (critique r2). */
 .mr2-filter__idle {
+  --jump-height: 36px;
+
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   gap: var(--space-1);
+  max-height: calc(2 * var(--jump-height) + var(--space-1) + 2px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .mr2-filter__idle[hidden] {
@@ -983,14 +990,25 @@
   cursor: default;
 }
 
-/* Touch screens: every pill a full finger's tap. */
-@media (pointer: coarse) {
+/* A chosen tribe wears a tick: tribes are picked one or more, camp status only one (critique r2). */
+.mr2-filter__tribe[aria-pressed="true"]::before {
+  content: "✓";
+  margin-left: 2px;
+  font-weight: 900;
+}
+
+/* Touch screens (any finger, critique r2): every pill a full finger's tap. */
+@media (any-pointer: coarse) {
   .mr2-filter__chip,
   .mr2-filter__jump,
   .mr2-filter__clear {
     min-width: 44px;
     min-height: 44px;
     justify-content: center;
+  }
+
+  .mr2-filter__idle {
+    --jump-height: 44px;
   }
 }
 
@@ -1821,9 +1839,15 @@
     max-height: calc(100dvh - var(--hud-height) - 80px);
   }
 
-  /* Wide but short: the two groups side by side, so more of each shows without scrolling. */
+  /* Wide but short: a sheet from under the top bar to the screen's foot (over the tool row, it has
+     its own close), the two groups side by side, so more of each shows without scrolling. */
   .mr2-tools-dock .mr2-filter {
+    position: fixed;
+    top: calc(var(--hud-height) + var(--space-2));
+    right: max(12px, env(safe-area-inset-right, 0px));
+    bottom: max(var(--space-2), env(safe-area-inset-bottom, 0px));
     width: min(720px, calc(100vw - 24px));
+    max-height: none;
   }
 
   .mr2-filter__body {
