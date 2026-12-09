@@ -2,8 +2,9 @@ import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { BaseType } from "../../../enums/Base.js";
 import { MapRoomVersion } from "../../../enums/MapRoom.js";
 import { postgres } from "../../../server.js";
-import { mr2LandFeaturesEnabled } from "../../../config/MapRoom2Config.js";
+import { mr2LandFeaturesEnabled, mr2NeighbourBonusMode } from "../../../config/MapRoom2Config.js";
 import { activeLandFeature } from "../../maproom/v2/landFeature.js";
+import { loadFriendlyNeighbourCount } from "../../maproom/v2/neighbourDefence.js";
 
 /**
  * The height of the map cell a defender's yard stands on, as the combat
@@ -59,4 +60,29 @@ export const combatLandFeature = async (
   );
   const worldid = cell?.world?.uuid;
   return cell && worldid ? activeLandFeature(worldid, cell.x, cell.y, cell.terrainHeight) : 0;
+};
+
+/**
+ * The friendly neighbours of the map cell an own outpost stands on
+ * (`docs/mr2-neighbours.md`), for the outpost view's bonus chips: the very
+ * count an attack on it would freeze into its defence (`baseModeAttack.ts`),
+ * read the same way. 0 for any other yard, with `MR2_NEIGHBOUR_BONUS` off, or
+ * when the outpost has no Map Room 2 cell on record.
+ *
+ * @param save - The outpost's row.
+ * @returns Friendly cells around it, 0 to 6.
+ */
+export const outpostNeighbourCount = async (
+  save: { type: string; baseid: string }
+): Promise<number> => {
+  const mode = mr2NeighbourBonusMode();
+  if (mode === "off" || save.type !== BaseType.OUTPOST) return 0;
+  const cell = await postgres.em.findOne(
+    WorldMapCell,
+    { baseid: save.baseid, map_version: MapRoomVersion.V2 },
+    { fields: ["x", "y", "uid", "base_type", "world"] }
+  );
+  const worldid = cell?.world?.uuid;
+  if (!cell || !worldid) return 0;
+  return loadFriendlyNeighbourCount(cell, worldid, mode === "players");
 };

@@ -12,6 +12,7 @@ import {
 } from "./game";
 import { checkAttackDock, openAttack } from "./attackDock";
 import { checkFan } from "./fan";
+import { checkOutpostBonus } from "./outpostBonus";
 import { checkFriendMenu, leaveFriendYard, openFriendYard } from "./friendYard";
 import { knownFailure } from "./knownFailures";
 import { checkWindow, pageFacts, type CheckArgs, type CheckReport } from "./measure";
@@ -274,6 +275,20 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
           open: async () => true,
         };
         await windowStep(page, profile, fan, fan.id, tally, () => checkFan(page, profile));
+
+        // The outpost view's bonus chips at their busiest (OutpostBonus.ts),
+        // put on the sandbox yard's top bar: a sandbox has no outposts.
+        const outpostBonus: WindowCase = {
+          id: "outpost-bonus",
+          label: "Outpost bonus chips",
+          panel: ".outpost-bonus",
+          items: null,
+          optional: true,
+          why: "not a layout-check build",
+          tabs: false,
+          open: async () => true,
+        };
+        await windowStep(page, profile, outpostBonus, outpostBonus.id, tally, () => checkOutpostBonus(page, profile));
 
         // Late: a blind tap on the yard may leave a building picked up (the
         // friend's-yard step after it reloads the page anyway).

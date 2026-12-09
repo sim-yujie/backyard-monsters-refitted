@@ -1,6 +1,6 @@
 import type { BaseLoadResponse, BuildingData, Resources } from "@/api/types";
 import { MUSHROOM_TYPE } from "@/game/combat/rules/damagePercent";
-import { landFeatureEffect } from "@/game/combat/rules/landFeatures";
+import { landFeatureEffect, landFeatureOf, type LandFeatureId } from "@/game/combat/rules/landFeatures";
 import { caveState, caveYardMargin } from "@/game/inferno/cave";
 import { frostChainOf, frostWatchMargin } from "@/game/raid/frostChain";
 import { ArtState, buildingName, maxHealth, resolveArt } from "./buildingArt";
@@ -170,6 +170,18 @@ export interface Yard {
    * switch off.
    */
   readonly landRangePct: number;
+  /**
+   * The Map Room 2 cell's land feature (the load's `landfeature`): open
+   * ground off Map Room 2, on open ground or with the land switch off. The
+   * outpost view's bonus chips show what it does (`OutpostBonus.ts`).
+   */
+  readonly landFeature: LandFeatureId;
+  /**
+   * The friendly cells around an own outpost (the load's `cellneighbours`,
+   * `docs/mr2-neighbours.md`), for the outpost view's bonus chips; 0 with
+   * none, the switch off, or on any other yard.
+   */
+  readonly cellNeighbours: number;
   /** Depth-sorted, so the renderer can draw straight down the list. */
   readonly buildings: readonly YardBuilding[];
   readonly mushrooms: readonly YardMushroom[];
@@ -459,6 +471,11 @@ export const readYard = (response: BaseLoadResponse, options: ReadYardOptions = 
     kind,
     cellHeight: typeof response.cellheight === "number" ? response.cellheight : 0,
     landRangePct: landFeatureEffect(response.landfeature).range,
+    landFeature: landFeatureOf(response.landfeature),
+    cellNeighbours:
+      typeof response.cellneighbours === "number" && Number.isSafeInteger(response.cellneighbours)
+        ? Math.max(0, Math.min(response.cellneighbours, 6))
+        : 0,
     buildings,
     mushrooms,
     resources: response.resources ?? {},

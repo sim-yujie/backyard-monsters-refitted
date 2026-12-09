@@ -951,6 +951,13 @@ export interface BaseLoadResponse extends ApiEnvelope {
    */
   landfeature?: number;
   /**
+   * The owner's own outpost build load, with the neighbour bonus on: the
+   * friendly cells around the outpost (`docs/mr2-neighbours.md`), for the
+   * outpost view's bonus chips. Absent with none. An attack load's copy is
+   * in the defence (`defenderforces.neighbours`).
+   */
+  cellneighbours?: number;
+  /**
    * On an attack load: the defence the battle is fought against, as the
    * server keeps it for its replay (issue #195): each bunker's garrison, the
    * defender's academy levels and the champion in its cage. Read with

@@ -210,6 +210,25 @@ describe("the outpost's cell height (#262)", () => {
   });
 });
 
+describe("the outpost view's bonus chips: land and neighbours", () => {
+  it("carries the load's landfeature and cellneighbours", () => {
+    const outpost = yardWith({}, { type: "outpost", landfeature: 2, cellneighbours: 3 });
+    expect(outpost.landFeature).toBe(2);
+    expect(outpost.cellNeighbours).toBe(3);
+  });
+
+  it("is open ground and no neighbours where the load sends none", () => {
+    expect(yardWith({}).landFeature).toBe(0);
+    expect(yardWith({}).cellNeighbours).toBe(0);
+  });
+
+  it("keeps a bad count out, and caps it at six", () => {
+    expect(yardWith({}, { type: "outpost", cellneighbours: "2" as unknown as number }).cellNeighbours).toBe(0);
+    expect(yardWith({}, { type: "outpost", cellneighbours: 1.5 }).cellNeighbours).toBe(0);
+    expect(yardWith({}, { type: "outpost", cellneighbours: 9 }).cellNeighbours).toBe(6);
+  });
+});
+
 describe("levels and countdowns", () => {
   it("puts a building with a running build countdown at level 0", () => {
     const built = yardWith({ "1": { X: 0, Y: 0, t: 14, id: 1, l: 3, cB: 600 } });

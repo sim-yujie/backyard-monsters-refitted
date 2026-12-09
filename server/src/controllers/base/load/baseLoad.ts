@@ -74,7 +74,7 @@ import { quietLoginOn } from "../../../config/QuietLoginConfig.js";
 import { loginPromptFields } from "./loginPrompts.js";
 import type { KrallenPenaltyNotice } from "../../../services/events/progressStore.js";
 import { closeInfernoPlayerAttacksOf } from "../../../services/inferno/infernoPlayerFinalise.js";
-import { combatCellHeight, combatLandFeature } from "../../../services/base/combat/cellHeight.js";
+import { combatCellHeight, combatLandFeature, outpostNeighbourCount } from "../../../services/base/combat/cellHeight.js";
 import type { DefenderForces } from "../../../game-rules/combat/index.js";
 import type { AcademyLevels, AcademyRanks, ChampionBrains, ChampionHealth } from "../../../services/base/attackSession.js";
 import { touchLastSeen } from "../../../services/user/lastSeen.js";
@@ -278,6 +278,9 @@ export const baseLoad: KoaController = async (ctx) => {
     attacking || ownOutpostBuild ? await combatCellHeight(baseSave) : undefined;
   // Its land feature the same way, for the range rings (`combatLandFeature`).
   const landFeature = attacking || ownOutpostBuild ? await combatLandFeature(baseSave) : 0;
+  // And its friendly neighbours, for the outpost view's bonus chips: an
+  // attack load carries its own frozen copy in `defenderforces` instead.
+  const cellNeighbours = ownOutpostBuild ? await outpostNeighbourCount(baseSave) : 0;
 
   // The owner opening their own main yard: finish whatever ended while they
   // were away and write it, before anything below reads the yard
@@ -679,6 +682,7 @@ export const baseLoad: KoaController = async (ctx) => {
     ...(achievements.length > 0 && { achievements }),
     ...(cellHeight !== undefined && { cellheight: cellHeight }),
     ...(landFeature !== 0 && { landfeature: landFeature }),
+    ...(cellNeighbours > 0 && { cellneighbours: cellNeighbours }),
     ...(defenderForces && { defenderforces: defenderForces }),
     ...(championBrains && { attackerbrains: championBrains }),
     ...(championHealth && { attackerhealth: championHealth }),
