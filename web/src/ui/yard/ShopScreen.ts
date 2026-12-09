@@ -211,6 +211,8 @@ export class ShopScreen {
 
   private opened = false;
   private destroyed = false;
+  /** Opened for Repair Now (the damaged buildings window): the Repairs card leads the list until it closes. */
+  private repairsFirst = false;
 
   /** Its place in the middle of the screen, one window at a time (`ui/centreWindow.ts`). */
   private readonly centre: CentreWindow;
@@ -275,6 +277,7 @@ export class ShopScreen {
     if (this.destroyed) return;
     const wasOpen = this.opened;
     this.opened = true;
+    this.repairsFirst = section === "repairs";
     this.element.hidden = false;
     this.centre.opened();
     this.render();
@@ -289,6 +292,7 @@ export class ShopScreen {
   close(): void {
     if (!this.opened) return;
     this.opened = false;
+    this.repairsFirst = false;
     this.element.hidden = true;
     this.centre.closed();
     this.setStatus(null);
@@ -365,7 +369,12 @@ export class ShopScreen {
     if (!sections.some((one) => one.dataset["section"] === "resources")) {
       sections.splice(Math.min(1, sections.length), 0, ...this.resourcesSection());
     }
-    if (model.repair) sections.push(this.section("repairs", "Repairs", [this.repairCard(model.repair)]));
+    if (model.repair) {
+      const repairs = this.section("repairs", "Repairs", [this.repairCard(model.repair)]);
+      // Opened for Repair Now: first, so the player lands on it (sol r3).
+      if (this.repairsFirst) sections.unshift(repairs);
+      else sections.push(repairs);
+    }
     // Flash's Inferno store never listed the Shiny decorations.
     if (store.kind !== "inferno" && COMING_LATER.length > 0) {
       this.laterCards ??= COMING_LATER.map((one) =>
@@ -612,7 +621,7 @@ export class ShopScreen {
     // Repairs already running heal by themselves within the hour: this only
     // finishes them sooner (sol r2, after the damaged buildings window's Repair Now).
     const count = `${offer.count} damaged ${offer.count === 1 ? "building" : "buildings"}${
-      offer.repairing > 0 ? `, ${offer.repairing} repairing` : ""
+      offer.repairing > 0 ? `, ${offer.repairing} already repairing` : ""
     }`;
     const card = this.card(
       FIX_KEY,

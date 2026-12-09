@@ -108,6 +108,12 @@
   background: rgb(0 0 0 / 0.32);
 }
 
+/* Classic's yellow plate: a solid dark-brown fill reads at 4.5:1 alone (sol r3). */
+:root[data-skin="flash"] .damage-window__now .damage-window__hint {
+  background: rgb(74 40 12 / 0.92);
+  text-shadow: none;
+}
+
 .damage-window__hint {
   font-family: var(--font-body);
   font-size: var(--text-sm);
@@ -145,9 +151,23 @@
     gap: 10px;
   }
 
+  /* 6 px more each side for the answers, so the paid hint clears the
+     plate's rivets and curved ends (sol r3). */
+  .damage-window .panel__body {
+    padding-inline: 10px;
+  }
+
+  .damage-window__head {
+    padding-inline: 6px;
+  }
+
   .damage-window .damage-window__answer {
     min-width: 0;
-    padding-inline: var(--space-1);
+    padding-inline: 2px;
+  }
+
+  .damage-window__now .damage-window__hint {
+    padding: 0 6px;
   }
 
   .damage-window__label {

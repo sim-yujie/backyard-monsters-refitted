@@ -421,6 +421,12 @@ describe("ShopScreen", () => {
     }
     expect(scrolled).toEqual([element.querySelector('[data-section="repairs"]')]);
     expect(document.activeElement).toBe(button("FIX"));
+    // It leads the list while open this way, and goes back to its place after.
+    const first = () => element.querySelector(".shop-list > .shop-section")?.getAttribute("data-section");
+    expect(first()).toBe("repairs");
+    screen.close();
+    screen.open();
+    expect(first()).not.toBe("repairs");
   });
 
   it("says how many of the damaged buildings are already repairing", () => {
@@ -432,7 +438,7 @@ describe("ShopScreen", () => {
       },
       buildinghealthdata: { "1": 1, "2": 1 },
     });
-    expect(card("FIX")!.querySelector(".shop-card__meta")!.textContent).toBe("2 damaged buildings, 1 repairing");
+    expect(card("FIX")!.querySelector(".shop-card__meta")!.textContent).toBe("2 damaged buildings, 1 already repairing");
   });
 
   it("opens at the top when Repair Now finds nothing left to repair", () => {
