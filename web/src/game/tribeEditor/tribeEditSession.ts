@@ -180,5 +180,8 @@ export const endTribeEdit = (): void => {
   setLocalRoute(null);
 };
 
+/** Whether the yard on screen is a Frozen Wasteland yard in the editor's Wasteland mode. */
+export const isWastelandEditing = (): boolean => current?.kind === "wasteland";
+
 /** Whether the yard on screen is a yard in the editor (free, instant, no limits), either mode. */
 export const isTribeEditing = (): boolean => current !== null;
