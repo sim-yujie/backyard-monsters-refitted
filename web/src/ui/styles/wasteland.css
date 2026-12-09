@@ -1092,6 +1092,15 @@
     height: min(calc(100vw - 2 * var(--space-2)), 52dvh);
   }
 
+  /*
+   * B also has its dock row under the map: on a short upright phone (Safari's bars,
+   * 390x664) the map gives a little, so the card under it keeps a few rows (layout rules).
+   */
+  .wasteland--b .wl-pane--map {
+    height: min(calc(100vw - 2 * var(--space-2)), 46vh);
+    height: min(calc(100vw - 2 * var(--space-2)), 46dvh);
+  }
+
   .wl-grid > .wl-rail,
   .wl-stage > .wl-rail {
     flex: 1 1 auto;
