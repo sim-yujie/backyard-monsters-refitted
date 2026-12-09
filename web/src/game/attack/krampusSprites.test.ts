@@ -70,6 +70,10 @@ describe("Krampus's battle sheets (G6, beta 10)", () => {
         expect(existsSync(`${ASSETS}${file}`), file).toBe(true);
       }
     }
+    // The Modern look draws his 3D sheet (`krampus3dTrial.ts`); `?champ3d=0` the painting.
+    vi.stubGlobal("location", { search: "" });
+    expect(bare(sheetUrl(spriteFor("G6", 3)!))).toBe("/assets/monsters/krampus_3-neon@2x.png");
+    vi.stubGlobal("location", { search: "?champ3d=0" });
     expect(bare(sheetUrl(spriteFor("G6", 3)!))).toBe("/assets/monsters/krampus_3-anim@2x.png");
     setClassicLook(true);
     expect(bare(sheetUrl(spriteFor("G6", 3)!))).toBe("/assets/monsters/krampus_3.png");
