@@ -1,6 +1,6 @@
 import type { AmountChange } from "@/ui/amountChange";
 import { gameIcon, iconAmount, type GameIconName } from "@/ui/gameIcon";
-import { resourceAmount, RESOURCE_KEYS } from "@/ui/resourceIcon";
+import { resourceAmount, RESOURCE_KEYS, type ResourceKey } from "@/ui/resourceIcon";
 import { LandFeature, landFeatureEffect, type LandFeatureId } from "@/game/combat/rules";
 import { landFeatureIconUrl, LAND_FEATURE_NAMES } from "@/game/maproom/landArt";
 import { heightBonus } from "@/game/maproom/heightBonus";
@@ -10,101 +10,135 @@ import "@/ui/styles/outpost-bonus.css";
 
 /**
  * The outpost view's bonus chips (owner, 9 Dec 2026: "some indicator of how
- * much bonus resource production etc"): under the top bar on the right, one
- * dark chip per thing the outpost's map cell gives it, as painted icons and
- * numbers, the map pop-up's own (`landFeatureRow.ts`, `groundBonus.ts`,
- * `neighbourBonusChip.ts`):
+ * much bonus resource production etc"; always shown, three chips): under the
+ * top bar on the right, one chip per thing the outpost's map cell gives it,
+ * as painted icons and numbers, the map pop-up's own (`landFeatureRow.ts`,
+ * `groundBonus.ts`, `neighbourBonusChip.ts`):
  *
- *   [rocks] Rocks  [heart] +10%  [damage] +10%  [pebbles] +25%
- *   [hill]  Height [tower] +38%  [income] −28%
- *   [shield] Neighbours +13%
+ *   [rocks]  Rocks       [heart] +10%  [damage] +10%  [pebbles] +25%
+ *   [hill]   Height                    [tower] +38%   [income] −28%
+ *   [shield] Neighbours                               +11%
  *
  * Only on the player's own outpost: the main yard and the Inferno have none
  * of these. A phone drops the words (icons and numbers). A tap on a chip
- * opens a short list that says what each one does, for a touch screen with
- * no hover; a tap elsewhere or Escape shuts it.
+ * opens that chip's explanation beside the chips, each number with its icon
+ * and its words, for a touch screen with no hover (Codex stand-in's critique,
+ * round 1: the icons alone are hard to decode); a tap elsewhere, a second
+ * tap or Escape shuts it.
  */
 
-/** One chip's facts, and the line its explanation row says. */
-export interface OutpostBonusPart {
-  readonly key: "land" | "height" | "neighbours";
-  /** The word beside the picture: "Rocks", "Height", "Neighbours". */
-  readonly label: string;
-  /** The explanation row's title. */
-  readonly title: string;
-  /** The explanation row's sentence. */
-  readonly detail: string;
-}
+type PartKey = "land" | "height" | "neighbours";
 
 /** What the chips show for a yard: null on anything but the player's own outpost. */
 export interface OutpostBonusModel {
   readonly land: LandFeatureId;
   /** The cell's height, 0 when the load sent none. */
   readonly height: number;
-  /** Friendly neighbours, 0 with none or the switch off. */
-  readonly neighbours: number;
+  /** Friendly neighbours; null with the neighbour bonus off (the load sent no count). */
+  readonly neighbours: number | null;
 }
 
-export const outpostBonusModel = (yard: Pick<Yard, "kind" | "foreign" | "landFeature" | "cellHeight" | "cellNeighbours">): OutpostBonusModel | null =>
+export const outpostBonusModel = (
+  yard: Pick<Yard, "kind" | "foreign" | "landFeature" | "cellHeight" | "cellNeighbours">,
+): OutpostBonusModel | null =>
   yard.kind === "outpost" && !yard.foreign
     ? { land: yard.landFeature, height: yard.cellHeight, neighbours: yard.cellNeighbours }
     : null;
 
+/** One number a chip shows, with what its explanation calls it. */
+export interface BonusStat {
+  readonly icon: GameIconName | { readonly resource: ResourceKey };
+  /** The explanation's words: "Building health", "Pebbles income". */
+  readonly words: string;
+  /** Whole percent, signed. */
+  readonly pct: number;
+}
+
+/** One chip: its word, its numbers and its explanation. */
+export interface OutpostBonusPart {
+  readonly key: PartKey;
+  /** The word beside the picture: "Rocks", "Height", "Neighbours". */
+  readonly label: string;
+  /** The explanation's title. */
+  readonly title: string;
+  /** The numbers, in the chip's order. */
+  readonly stats: readonly BonusStat[];
+  /**
+   * Numbers the explanation lists that the chip shows as one: the
+   * neighbours' single "+11%" is both building health and tower damage.
+   */
+  readonly explained: readonly BonusStat[];
+  /** The explanation's line under its numbers. */
+  readonly note: string;
+}
+
 const RESOURCE_WORDS = ["Twigs", "Pebbles", "Putty", "Goo"] as const;
 
-const signedPct = (pct: number): string => `${pct > 0 ? "+" : "−"}${Math.abs(pct)}%`;
-
-/** What a land feature does, as one sentence: "Buildings +10% health, towers +10% damage, Pebbles income +25%." */
-export const landDetail = (land: LandFeatureId): string => {
-  if (land === LandFeature.OPEN) return "Open ground gives no land bonus.";
+const landStats = (land: LandFeatureId): BonusStat[] => {
   const effect = landFeatureEffect(land);
-  const parts: string[] = [];
-  if (effect.hp !== 0) parts.push(`buildings ${signedPct(effect.hp)} health`);
-  if (effect.damage !== 0) parts.push(`towers ${signedPct(effect.damage)} damage`);
-  if (effect.range !== 0) parts.push(`towers ${signedPct(effect.range)} range`);
+  const stats: BonusStat[] = [];
+  if (effect.hp !== 0) stats.push({ icon: "health", words: "Building health", pct: effect.hp });
+  if (effect.damage !== 0) stats.push({ icon: "damage", words: "Tower damage", pct: effect.damage });
+  if (effect.range !== 0) stats.push({ icon: "range", words: "Tower range", pct: effect.range });
   effect.income.forEach((pct, index) => {
-    if (pct !== 0) parts.push(`${RESOURCE_WORDS[index]} income ${signedPct(pct)}`);
+    if (pct !== 0) stats.push({ icon: { resource: RESOURCE_KEYS[index]! }, words: `${RESOURCE_WORDS[index]} income`, pct });
   });
-  const sentence = parts.join(", ");
-  return `${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}.`;
+  return stats;
 };
 
-/** What the height does: "Towers reach 38% farther, income 28% lower." */
-export const heightDetail = (height: number): string => {
-  const { towerPct, incomePct } = heightBonus(height);
-  const reach =
-    towerPct === 0 ? "Tower reach unchanged" : `Towers reach ${Math.abs(towerPct)}% ${towerPct > 0 ? "farther" : "less far"}`;
-  const income =
-    incomePct === 0 ? "income unchanged" : `income ${Math.abs(incomePct)}% ${incomePct > 0 ? "higher" : "lower"}`;
-  return `${reach}, ${income}. Higher ground reaches farther and earns less.`;
+const metresOf = (height: number): string => {
+  const { metres } = heightBonus(height);
+  return `${metres < 0 ? "−" : "+"}${Math.abs(metres)} m`;
 };
 
 /** The chips a model shows, in order: land, height, neighbours. */
 export const outpostBonusParts = (model: OutpostBonusModel): OutpostBonusPart[] => {
+  const land = landStats(model.land);
   const parts: OutpostBonusPart[] = [
     {
       key: "land",
       label: LAND_FEATURE_NAMES[model.land],
       title: LAND_FEATURE_NAMES[model.land],
-      detail: landDetail(model.land),
+      stats: land,
+      explained: land,
+      note:
+        model.land === LandFeature.OPEN
+          ? "Open ground gives no land bonus."
+          : "From the land this outpost stands on.",
     },
   ];
   if (model.height > 0) {
-    const { metres } = heightBonus(model.height);
+    const bonus = heightBonus(model.height);
+    const stats: BonusStat[] = [
+      { icon: "range", words: "Tower range", pct: bonus.towerPct },
+      { icon: "income", words: "Resource income", pct: bonus.incomePct },
+    ];
     parts.push({
       key: "height",
       label: "Height",
-      title: `Height ${metres < 0 ? "−" : "+"}${Math.abs(metres)} m`,
-      detail: heightDetail(model.height),
+      title: `Height ${metresOf(model.height)}`,
+      stats,
+      explained: stats,
+      note: "Higher ground: towers reach farther, income is lower.",
     });
   }
-  const view = neighbourBonusView(model.neighbours > 0 ? model.neighbours : undefined);
-  if (view) {
+  if (model.neighbours !== null) {
+    const view = neighbourBonusView(model.neighbours > 0 ? model.neighbours : undefined);
+    const pct = view?.percent ?? 0;
+    const count = view?.count ?? 0;
     parts.push({
       key: "neighbours",
       label: "Neighbours",
-      title: `${view.count} friendly ${view.count === 1 ? "neighbour" : "neighbours"}`,
-      detail: `Your own yards next to this one: buildings +${view.percent}% health, towers +${view.percent}% damage.`,
+      title: "Neighbours",
+      stats: [{ icon: "neighbours", words: "Building health and tower damage", pct }],
+      explained: [
+        { icon: "health", words: "Building health", pct },
+        { icon: "damage", words: "Tower damage", pct },
+      ],
+      note:
+        count === 0
+          ? "None of your own yards is next to this one. Each one that is adds to both."
+          : `${count} of your own ${count === 1 ? "yard is" : "yards are"} next to this one.`,
     });
   }
   return parts;
@@ -113,65 +147,29 @@ export const outpostBonusParts = (model: OutpostBonusModel): OutpostBonusPart[] 
 const changeOf = (percent: number): AmountChange | undefined =>
   percent > 0 ? "gain" : percent < 0 ? "loss" : undefined;
 
-const stat = (name: GameIconName, pct: number): HTMLElement => {
-  const change = changeOf(pct);
-  return iconAmount(name, `${Math.abs(pct)}%`, {
-    size: 24,
-    tooltip: false,
-    decorative: true,
-    className: "outpost-bonus__stat",
-    ...(change ? { change } : {}),
-  });
-};
-
-/** A chip's pictures and numbers, after its picture and word. */
-const statsOf = (key: OutpostBonusPart["key"], model: OutpostBonusModel): HTMLElement[] => {
-  if (key === "height") {
-    const bonus = heightBonus(model.height);
-    return [stat("range", bonus.towerPct), stat("income", bonus.incomePct)];
-  }
-  if (key === "neighbours") {
-    // The shield is the chip's own picture: the number stands alone, green.
-    const view = neighbourBonusView(model.neighbours);
-    if (!view) return [];
+/** A number with its icon: green for a gain, red for a loss, plain for none. */
+const statAmount = (stat: BonusStat, withIcon = true): HTMLElement => {
+  const change = changeOf(stat.pct);
+  const options = { tooltip: false, className: "outpost-bonus__stat", ...(change ? { change } : {}) };
+  if (!withIcon) {
+    // The neighbours' shield is the chip's own picture: the number stands alone.
     const amount = document.createElement("span");
-    amount.className = "icon-amount icon-amount--gain outpost-bonus__stat";
+    amount.className = `icon-amount outpost-bonus__stat${change ? ` icon-amount--${change}` : ""}`;
     const value = document.createElement("span");
     value.className = "icon-amount__value";
-    value.textContent = `+${view.percent}%`;
+    value.textContent = `${stat.pct > 0 ? "+" : stat.pct < 0 ? "−" : ""}${Math.abs(stat.pct)}%`;
     amount.append(value);
-    return [amount];
+    return amount;
   }
-  if (model.land === LandFeature.OPEN) {
-    const none = document.createElement("span");
-    none.className = "outpost-bonus__none";
-    none.textContent = "no bonus";
-    return [none];
-  }
-  const effect = landFeatureEffect(model.land);
-  const out: HTMLElement[] = [];
-  if (effect.hp !== 0) out.push(stat("health", effect.hp));
-  if (effect.damage !== 0) out.push(stat("damage", effect.damage));
-  if (effect.range !== 0) out.push(stat("range", effect.range));
-  effect.income.forEach((pct, index) => {
-    if (pct === 0) return;
-    const change = changeOf(pct);
-    out.push(
-      resourceAmount(RESOURCE_KEYS[index]!, `${Math.abs(pct)}%`, {
-        className: "outpost-bonus__stat",
-        tooltip: false,
-        ...(change ? { change } : {}),
-      }),
-    );
-  });
-  return out;
+  return typeof stat.icon === "string"
+    ? iconAmount(stat.icon, `${Math.abs(stat.pct)}%`, { size: 24, decorative: true, ...options })
+    : resourceAmount(stat.icon.resource, `${Math.abs(stat.pct)}%`, options);
 };
 
-/** A chip's own picture: the land's painted icon, the hill, the neighbours' shield. */
-const pictureOf = (key: OutpostBonusPart["key"], model: OutpostBonusModel): HTMLElement | null => {
+/** A chip's own picture: the land's painted icon, the hill, the neighbours' shield; none for open ground. */
+const pictureOf = (key: PartKey, model: OutpostBonusModel): HTMLElement | null => {
   if (key === "height") return gameIcon("height", { size: 24, decorative: true, className: "outpost-bonus__picture" });
   if (key === "neighbours") return gameIcon("neighbours", { size: 24, decorative: true, className: "outpost-bonus__picture" });
-  // Open ground has no picture: its chip says its name on every screen.
   if (model.land === LandFeature.OPEN) return null;
   const picture = document.createElement("img");
   picture.className = "outpost-bonus__picture outpost-bonus__land";
@@ -184,15 +182,30 @@ const pictureOf = (key: OutpostBonusPart["key"], model: OutpostBonusModel): HTML
   return picture;
 };
 
+const make = (tag: string, className: string, text?: string): HTMLElement => {
+  const element = document.createElement(tag);
+  element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
+};
+
+/** The sentence a chip says to a screen reader and on hover. */
+export const partSentence = (part: OutpostBonusPart): string => {
+  const numbers = part.explained.map(
+    (stat) => `${stat.words} ${stat.pct > 0 ? "+" : stat.pct < 0 ? "−" : ""}${Math.abs(stat.pct)}%`,
+  );
+  return [part.title, ...numbers].join(", ") + `. ${part.note}`;
+};
+
 let nextId = 0;
 
 export class OutpostBonus {
   readonly element: HTMLElement;
 
-  private readonly chips = new Map<OutpostBonusPart["key"], HTMLButtonElement>();
+  private readonly chips = new Map<PartKey, HTMLButtonElement>();
+  private readonly cards = new Map<PartKey, HTMLElement>();
   private readonly list: HTMLElement;
-  private readonly rows: HTMLElement;
-  private openFor: OutpostBonusPart["key"] | null = null;
+  private openFor: PartKey | null = null;
 
   private readonly onDocumentDown = (event: Event): void => {
     if (event.target instanceof Node && this.element.contains(event.target)) return;
@@ -208,26 +221,17 @@ export class OutpostBonus {
 
   constructor(model: OutpostBonusModel) {
     const listId = `outpost-bonus-list-${++nextId}`;
-    this.element = document.createElement("div");
-    this.element.className = "outpost-bonus";
+    this.element = make("div", "outpost-bonus");
     this.element.setAttribute("role", "group");
     this.element.setAttribute("aria-label", "This outpost's bonuses");
 
-    this.list = document.createElement("div");
-    this.list.className = "outpost-bonus__list";
+    this.list = make("div", "outpost-bonus__list");
     this.list.id = listId;
-    this.list.setAttribute("role", "group");
-    this.list.setAttribute("aria-label", "What this outpost's bonuses do");
+    this.list.setAttribute("role", "region");
+    this.list.setAttribute("aria-live", "polite");
     this.list.hidden = true;
-    this.rows = document.createElement("ul");
-    this.rows.className = "outpost-bonus__rows";
-    const note = document.createElement("p");
-    note.className = "outpost-bonus__note";
-    note.textContent = "From this outpost's place on the map. They count when it is attacked and when it earns.";
-    this.list.append(this.rows, note);
 
-    const parts = outpostBonusParts(model);
-    for (const part of parts) {
+    for (const part of outpostBonusParts(model)) {
       const chip = document.createElement("button");
       chip.type = "button";
       chip.className = `outpost-bonus__chip outpost-bonus__chip--${part.key}`;
@@ -235,43 +239,63 @@ export class OutpostBonus {
       chip.dataset["part"] = part.key;
       chip.setAttribute("aria-expanded", "false");
       chip.setAttribute("aria-controls", listId);
-      chip.setAttribute("aria-label", `${part.title}: ${part.detail}`);
-      chip.title = `${part.title}: ${part.detail}`;
-      const label = document.createElement("span");
-      label.className = "outpost-bonus__label";
-      label.textContent = part.label;
+      const sentence = partSentence(part);
+      chip.setAttribute("aria-label", sentence);
+      chip.title = sentence;
       const picture = pictureOf(part.key, model);
-      chip.append(...(picture ? [picture] : []), label, ...statsOf(part.key, model));
+      const head = make("span", "outpost-bonus__head");
+      head.append(...(picture ? [picture] : []), make("span", "outpost-bonus__label", part.label));
+      const numbers = make("span", "outpost-bonus__numbers");
+      if (part.stats.length === 0) numbers.append(make("span", "outpost-bonus__none", "no bonus"));
+      else numbers.append(...part.stats.map((stat) => statAmount(stat, part.key !== "neighbours")));
+      chip.append(head, numbers);
       chip.addEventListener("click", () => this.toggle(part.key));
       this.chips.set(part.key, chip);
       this.element.append(chip);
 
-      const row = document.createElement("li");
-      row.className = "outpost-bonus__row";
-      row.dataset["part"] = part.key;
-      const words = document.createElement("span");
-      words.className = "outpost-bonus__words";
-      const title = document.createElement("span");
-      title.className = "outpost-bonus__title";
-      title.textContent = part.title;
-      const detail = document.createElement("small");
-      detail.className = "outpost-bonus__detail";
-      detail.textContent = part.detail;
-      words.append(title, detail);
-      const rowPicture = pictureOf(part.key, model);
-      if (rowPicture) row.append(rowPicture);
-      row.append(words);
-      this.rows.append(row);
+      // The explanation: the title, each number with its icon and words, a line.
+      const card = make("div", "outpost-bonus__card");
+      card.dataset["part"] = part.key;
+      card.hidden = true;
+      const title = make("p", "outpost-bonus__title");
+      const titlePicture = pictureOf(part.key, model);
+      if (titlePicture) title.append(titlePicture);
+      title.append(make("span", "", part.title));
+      card.append(title);
+      if (part.explained.length > 0) {
+        const rows = make("ul", "outpost-bonus__rows");
+        for (const stat of part.explained) {
+          const row = make("li", "outpost-bonus__row");
+          const amount = statAmount(stat);
+          const value = amount.querySelector(".icon-amount__value, .res-amount__value");
+          const icon = amount.firstElementChild;
+          row.append(
+            ...(icon && icon !== value ? [icon] : []),
+            make("span", "outpost-bonus__words", stat.words),
+          );
+          if (value) {
+            value.classList.add("outpost-bonus__value");
+            const tone = changeOf(stat.pct);
+            if (tone) value.classList.add(`outpost-bonus__value--${tone}`);
+            row.append(value);
+          }
+          rows.append(row);
+        }
+        card.append(rows);
+      }
+      card.append(make("p", "outpost-bonus__note", part.note));
+      this.cards.set(part.key, card);
+      this.list.append(card);
     }
     this.element.append(this.list);
   }
 
-  /** Which chip's list is open, or null. */
-  get open(): OutpostBonusPart["key"] | null {
+  /** Which chip's explanation is open, or null. */
+  get open(): PartKey | null {
     return this.openFor;
   }
 
-  toggle(key: OutpostBonusPart["key"]): void {
+  toggle(key: PartKey): void {
     if (this.openFor === key) {
       this.close();
       return;
@@ -279,9 +303,11 @@ export class OutpostBonus {
     const wasOpen = this.openFor !== null;
     this.openFor = key;
     for (const [part, chip] of this.chips) chip.setAttribute("aria-expanded", String(part === key));
-    for (const row of this.rows.children) {
-      (row as HTMLElement).classList.toggle("outpost-bonus__row--picked", (row as HTMLElement).dataset["part"] === key);
-    }
+    for (const [part, card] of this.cards) card.hidden = part !== key;
+    const chip = this.chips.get(key);
+    // Beside the tapped chip (outpost-bonus.css): its top, as the stack's offset.
+    this.list.style.setProperty("--outpost-bonus-at", `${chip?.offsetTop ?? 0}px`);
+    this.list.setAttribute("aria-label", this.cards.get(key)?.querySelector(".outpost-bonus__title")?.textContent ?? "");
     this.list.hidden = false;
     if (!wasOpen) {
       document.addEventListener("pointerdown", this.onDocumentDown, true);

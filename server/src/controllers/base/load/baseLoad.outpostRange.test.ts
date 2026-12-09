@@ -250,8 +250,16 @@ describe("the owner's own outpost build load serves its friendly neighbours", ()
     expect(response.cellneighbours).toBe(2);
   });
 
-  test("an outpost with no friend next to it sends none", async () => {
+  test("an outpost with no friend next to it sends 0: the bonus is on, none applies", async () => {
     tables.set(WorldMapCell, [outpostCell(), cellAt(around[1]!, 77)]);
+
+    const response = await load(OUTPOST_BASEID);
+
+    expect(response.cellneighbours).toBe(0);
+  });
+
+  test("an outpost with no map cell on record sends none", async () => {
+    tables.set(WorldMapCell, []);
 
     const response = await load(OUTPOST_BASEID);
 

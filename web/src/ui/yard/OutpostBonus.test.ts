@@ -1,14 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 import { LandFeature } from "@/game/combat/rules";
-import {
-  OutpostBonus,
-  heightDetail,
-  landDetail,
-  outpostBonusModel,
-  outpostBonusParts,
-  type OutpostBonusModel,
-} from "./OutpostBonus";
+import { OutpostBonus, outpostBonusModel, outpostBonusParts, partSentence, type OutpostBonusModel } from "./OutpostBonus";
 
 const rocks: OutpostBonusModel = { land: LandFeature.ROCKS, height: 173, neighbours: 3 };
 
@@ -50,20 +43,44 @@ describe("the chips", () => {
     expect(outpostBonusParts(rocks).map((part) => part.key)).toEqual(["land", "height", "neighbours"]);
   });
 
-  it("no height chip without a height, no neighbours chip without a friend", () => {
-    expect(outpostBonusParts({ land: LandFeature.FOREST, height: 0, neighbours: 0 }).map((part) => part.key)).toEqual([
+  it("no height chip without a height; no neighbours chip with the bonus off", () => {
+    expect(outpostBonusParts({ land: LandFeature.FOREST, height: 0, neighbours: null }).map((part) => part.key)).toEqual([
       "land",
     ]);
   });
 
-  it("says what Rocks does in the land table's numbers", () => {
-    expect(landDetail(LandFeature.ROCKS)).toBe("Buildings +10% health, towers +10% damage, Pebbles income +25%.");
-    expect(landDetail(LandFeature.FOREST)).toBe("Buildings +20% health, towers −10% range, Twigs income +25%.");
-    expect(landDetail(LandFeature.OPEN)).toBe("Open ground gives no land bonus.");
+  it("a neighbours chip at 0% when the bonus is on and no friend is next to it", () => {
+    const parts = outpostBonusParts({ land: LandFeature.FOREST, height: 120, neighbours: 0 });
+    expect(parts.map((part) => part.key)).toEqual(["land", "height", "neighbours"]);
+    expect(parts[2]!.stats.map((stat) => stat.pct)).toEqual([0]);
+    expect(parts[2]!.note).toContain("None of your own yards");
+  });
+
+  it("says what Rocks does in the land table's numbers, each with its words", () => {
+    expect(partSentence(outpostBonusParts(rocks)[0]!)).toBe(
+      "Rocks, Building health +10%, Tower damage +10%, Pebbles income +25%. From the land this outpost stands on.",
+    );
+    const forest = outpostBonusParts({ land: LandFeature.FOREST, height: 0, neighbours: null })[0]!;
+    expect(forest.stats.map((stat) => [stat.words, stat.pct])).toEqual([
+      ["Building health", 20],
+      ["Tower range", -10],
+      ["Twigs income", 25],
+    ]);
+    expect(outpostBonusParts({ land: LandFeature.OPEN, height: 0, neighbours: null })[0]!.note).toBe(
+      "Open ground gives no land bonus.",
+    );
   });
 
   it("says what the height does", () => {
-    expect(heightDetail(173)).toBe("Towers reach 38% farther, income 28% lower. Higher ground reaches farther and earns less.");
+    expect(partSentence(outpostBonusParts(rocks)[1]!)).toBe(
+      "Height +73 m, Tower range +38%, Resource income −28%. Higher ground: towers reach farther, income is lower.",
+    );
+  });
+
+  it("explains the neighbours' one number as both health and damage", () => {
+    expect(partSentence(outpostBonusParts(rocks)[2]!)).toBe(
+      "Neighbours, Building health +11%, Tower damage +11%. 3 of your own yards are next to this one.",
+    );
   });
 
   it("shows painted numbers, green for a gain and red for a loss", () => {
@@ -81,7 +98,7 @@ describe("the chips", () => {
   });
 
   it("open ground says so, with no picture", () => {
-    const chips = mount({ land: LandFeature.OPEN, height: 0, neighbours: 0 }).element;
+    const chips = mount({ land: LandFeature.OPEN, height: 0, neighbours: null }).element;
     const land = chips.querySelector(".outpost-bonus__chip--land")!;
     expect(land.classList.contains("outpost-bonus__chip--open")).toBe(true);
     expect(land.querySelector("img")).toBeNull();
@@ -90,7 +107,7 @@ describe("the chips", () => {
 });
 
 describe("a tap explains", () => {
-  it("opens the list with the tapped chip's row picked, and shuts on a second tap", () => {
+  it("opens the tapped chip's explanation only, and shuts on a second tap", () => {
     const chips = mount(rocks);
     const height = chips.element.querySelector<HTMLButtonElement>(".outpost-bonus__chip--height")!;
     const list = chips.element.querySelector<HTMLElement>(".outpost-bonus__list")!;
@@ -99,8 +116,13 @@ describe("a tap explains", () => {
     height.click();
     expect(list.hidden).toBe(false);
     expect(height.getAttribute("aria-expanded")).toBe("true");
-    expect(list.querySelector(".outpost-bonus__row--picked")?.getAttribute("data-part")).toBe("height");
-    expect(list.querySelectorAll(".outpost-bonus__row")).toHaveLength(3);
+    const shown = [...list.querySelectorAll<HTMLElement>(".outpost-bonus__card")].filter((card) => !card.hidden);
+    expect(shown.map((card) => card.dataset["part"])).toEqual(["height"]);
+    expect([...shown[0]!.querySelectorAll(".outpost-bonus__row")].map((row) => row.textContent)).toEqual([
+      "Tower range+38%",
+      "Resource income−28%",
+    ]);
+    expect(shown[0]!.querySelector(".outpost-bonus__value--loss")?.textContent).toBe("−28%");
 
     height.click();
     expect(list.hidden).toBe(true);

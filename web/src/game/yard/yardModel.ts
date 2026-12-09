@@ -178,10 +178,11 @@ export interface Yard {
   readonly landFeature: LandFeatureId;
   /**
    * The friendly cells around an own outpost (the load's `cellneighbours`,
-   * `docs/mr2-neighbours.md`), for the outpost view's bonus chips; 0 with
-   * none, the switch off, or on any other yard.
+   * `docs/mr2-neighbours.md`), for the outpost view's bonus chips: 0 with
+   * none next to it; null with the neighbour bonus off, or on any other yard
+   * (the load sends no count).
    */
-  readonly cellNeighbours: number;
+  readonly cellNeighbours: number | null;
   /** Depth-sorted, so the renderer can draw straight down the list. */
   readonly buildings: readonly YardBuilding[];
   readonly mushrooms: readonly YardMushroom[];
@@ -475,7 +476,7 @@ export const readYard = (response: BaseLoadResponse, options: ReadYardOptions = 
     cellNeighbours:
       typeof response.cellneighbours === "number" && Number.isSafeInteger(response.cellneighbours)
         ? Math.max(0, Math.min(response.cellneighbours, 6))
-        : 0,
+        : null,
     buildings,
     mushrooms,
     resources: response.resources ?? {},
