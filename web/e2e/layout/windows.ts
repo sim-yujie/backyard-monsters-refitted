@@ -559,6 +559,8 @@ export const WINDOWS: readonly WindowCase[] = [
     items: null,
     tabs: false,
     inSight: ".mr2-idle-nav__next, .mr2-idle-nav__close",
+    // No body: the button is what must show.
+    list: ".mr2-idle-nav__next",
     open: (page) => openMapFilter(page, "nav"),
   },
   {
