@@ -57,7 +57,8 @@ export const modernBuildingArtUses = (): Map<string, BuildingArtUse> => {
   const wasClassic = classicLook();
   setClassicLook(false);
   try {
-    for (const kind of ["main", "inferno"] as const) {
+    // "frost": a Frostmaw yard's own Town Hall and Silo (`FROST_YARD_ART`); its other types draw as the main yard's.
+    for (const kind of ["main", "inferno", "frost"] as const) {
       for (const type of artTypes()) {
         for (let level = 0; level <= 12; level++) {
           for (const state of [ArtState.DEFAULT, ArtState.DAMAGED, ArtState.DESTROYED]) {

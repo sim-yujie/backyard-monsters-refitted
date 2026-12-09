@@ -2,12 +2,14 @@
 
     python3 tools/cut3.py <job> <name,name,name> [--cols 3 --rows 1] [--min-share 0.004] [--gamma G]
 
-Writes cut/<name>.png for each cell ('-' skips one) and prints each piece's size and tone
+Writes cut/<name>.png for each cell ('-' skips one), cut/<name>.box.json (where the trimmed picture sat in
+its cell: left, top, right, bottom in Codex px, to place a damaged look where the intact one beside it stood) and prints each piece's size and tone
 (brightness / saturation / darkest 5 %, at in-game size for a picture `--width` px wide when given).
 Uses the game-art skill's keyer (artlib.key / clean). Small detached pieces (rubble) are kept unless
 smaller than --min-share of the biggest piece.
 """
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -35,7 +37,9 @@ def main():
         if name == "-":
             continue
         c = artlib.largest_blob_only(artlib.clean(cell, 40), a.min_share)
-        c = c.crop(c.getchannel("A").getbbox())
+        box = c.getchannel("A").getbbox()
+        c = c.crop(box)
+        (out / f"{name}.box.json").write_text(json.dumps(list(box)) + "\n")
         if a.gamma != 1.0:
             c = artlib.gamma(c, a.gamma)
         c.save(out / f"{name}.png")

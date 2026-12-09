@@ -3830,6 +3830,36 @@
   "frames": [],
   "strips": []
  },
+ "assets/buildings/storagesilo/top.frost.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/storagesilo/top.frost.destroyed@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/storagesilo/top.frost@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/townhall/top.frost.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/townhall/top.frost.destroyed@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/townhall/top.frost@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
  "assets/buildings/townhall/top.new10@2x.webp": {
   "whole": true,
   "frames": [],

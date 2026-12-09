@@ -13,6 +13,8 @@ ROOT = HERE.parents[1]
 B = ROOT / "server/public/assets/buildings"
 GRASS, SNOW = (98, 140, 64, 255), (226, 234, 240, 255)
 WIDTH = {"th": 154, "silo": 68}
+# The Classic picks stand a little narrower (their takes are taller): frost_files.py WIDTH.
+CLASSIC_WIDTH = {"th": 150, "silo": 66}
 
 
 def font(size=16):
@@ -91,8 +93,9 @@ def damage():
         ref = HERE / f"cut/{piece}-{look}-ref.png"
         if not ref.exists():
             continue
-        k = WIDTH[piece] / Image.open(ref).width
-        new = [("NEW intact", game2x(HERE / f"cut/{piece}-{look}-intact.png", WIDTH[piece]))]
+        width = WIDTH[piece] if look == "m" else CLASSIC_WIDTH[piece]
+        k = width / Image.open(ref).width
+        new = [("NEW intact", game2x(HERE / f"cut/{piece}-{look}-intact.png", width))]
         new += [(f"NEW {s}", game2x(HERE / f"cut/{piece}-{look}-{s}.png", k=k)) for s in ("damaged", "destroyed")]
         old = [(n, game2x(p)) for n, p in reals]
         name = f"Frost {'Town Hall' if piece == 'th' else 'Silo'} {'Modern' if look == 'm' else 'Classic'}: intact | damaged | destroyed"
