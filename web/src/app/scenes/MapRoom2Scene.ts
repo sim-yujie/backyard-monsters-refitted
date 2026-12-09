@@ -91,6 +91,7 @@ import {
 import { mainYardRange, outpostRange, withExtraReach } from "@/game/maproom/rules/range";
 import { currentAllianceBonuses, setCurrentAllianceBonuses } from "@/game/alliance/allianceBonuses";
 import { countMatches, NO_FILTER, sameFilter, type FilterCount, type MapFilter } from "@/game/maproom/mapFilter";
+import { IdleTour } from "@/game/maproom/idleTour";
 import { isPhoneLayout } from "@/ui/phoneLayout";
 import { Bookmarks } from "@/game/maproom/Bookmarks";
 import {
@@ -224,6 +225,9 @@ const UI_TICK_SECONDS = 1;
 /** Where "My range" remembers whether it was on (#177): this browser only. */
 const RANGE_ON_KEY = "bymr.map.showRange";
 
+
+/** How far round the screen's middle a jump's outpost needs to be clear of the filter panel, in pixels. */
+const FILTER_JUMP_MARGIN = 48;
 
 export class MapRoom2Scene implements Scene {
   private readonly camera = new Camera({
@@ -384,6 +388,9 @@ export class MapRoom2Scene implements Scene {
   private filter: MapFilter = NO_FILTER;
   /** The filter panel's last count, and the filter and map version it was made for. */
   private filterCount: { filter: MapFilter; version: number; count: FilterCount } | null = null;
+  /** The filter's "Next idle" run (owner, 9 Dec 2026), and where the last press left the camera. */
+  private readonly idleTour = new IdleTour();
+  private tourStop: { cell: OffsetCell; x: number; y: number } | null = null;
 
   // Starts at the interval so the first update after `ready` pumps at once.
   private sincePump = PUMP_INTERVAL_SECONDS;
@@ -540,10 +547,16 @@ export class MapRoom2Scene implements Scene {
           this.refreshFilterInfo();
         },
         onFilterJump: (cell) => {
-          // Close enough to see the outpost's worker, without opening its card.
-          this.jumpTo(cell, this.camera.zoom < DEFAULT_ZOOM ? DEFAULT_ZOOM : undefined, false);
-          // On a phone the panel covers the middle of the map, where the outpost now is.
-          if (isPhoneLayout()) this.ui?.closeFilter();
+          // A jump button counts as shown, so Next idle goes on from it, not back to it (neon, r1).
+          this.idleTour.markShown(cell);
+          this.showIdle(cell);
+        },
+        onNextIdle: () => this.nextIdle(),
+        onStopIdle: () => {
+          this.idleTour.reset();
+          this.tourStop = null;
+          this.markIdle(null);
+          this.refreshFilterInfo();
         },
         onFilterOpen: () => this.refreshFilterInfo(),
         onTiltToggle: (tilted) => this.chooseTilt(tilted),
@@ -1410,6 +1423,7 @@ export class MapRoom2Scene implements Scene {
       .filter(({ cell }) => cell.wi === 1)
       .map(({ col, row, cell }) => ({ cell: { col, row }, label: outpostShortTitle(String(cell.bid), { col, row }) }))
       .sort((a, b) => a.label.localeCompare(b.label));
+    this.idleTour.setIdle(idle);
     const version = this.renderer.cellsVersion;
     const cached = this.filterCount;
     if (!cached || cached.version !== version || !sameFilter(cached.filter, this.filter)) {
@@ -1419,7 +1433,49 @@ export class MapRoom2Scene implements Scene {
         count: countMatches(this.store.loadedZoneRefs(), this.filter, Date.now() / 1000),
       };
     }
-    ui.setFilterInfo(idle, outposts.length, this.filterCount!.count);
+    ui.setFilterInfo(idle, outposts.length, this.filterCount!.count, this.idleTour.position);
+  }
+
+  /** A jump from the filter: close enough to see the outpost's worker, without opening its card. */
+  private filterJump(cell: OffsetCell): void {
+    this.jumpTo(cell, this.camera.zoom < DEFAULT_ZOOM ? DEFAULT_ZOOM : undefined, false);
+    // On a phone (and an iPad upright) the panel covers the middle of the map, where the outpost
+    // now is. The map's own Next idle button carries the run on from there.
+    if (isPhoneLayout() || this.ui?.filterCoversMiddle(FILTER_JUMP_MARGIN)) this.ui?.closeFilter();
+  }
+
+  /**
+   * "Next idle": the nearest idle outpost not yet shown this lap, from the middle of the map
+   * (`idleTour.ts`). Right after a press the middle is the outpost it showed, even where the camera
+   * stopped short of it at the world's edge or the map is tilted.
+   */
+  private nextIdle(): void {
+    this.refreshFilterInfo();
+    const centre = this.camera.screenToWorld({ x: this.viewportWidth / 2, y: this.viewportHeight / 2 });
+    const stop = this.tourStop;
+    const stayed = stop !== null && Math.hypot(centre.x - stop.x, centre.y - stop.y) < 2;
+    const from = stayed ? stop.cell : mapRoomGrid.pixelToCell(centre.x, centre.y);
+    const step = this.idleTour.next(from);
+    if (step) this.showIdle(step.stop.cell);
+  }
+
+  /** Centres on an idle outpost from the filter, and remembers where that left the camera. */
+  private showIdle(cell: OffsetCell): void {
+    this.filterJump(cell);
+    this.markIdle(cell);
+    const after = this.camera.screenToWorld({ x: this.viewportWidth / 2, y: this.viewportHeight / 2 });
+    this.tourStop = { cell, x: after.x, y: after.y };
+    this.refreshFilterInfo();
+  }
+
+  /**
+   * Rings the outpost Next idle went to, as a picked cell is ringed, so it stands out from the idle
+   * ones round it (critique r2); its card stays shut. A press on the map or the next jump moves it.
+   */
+  private markIdle(cell: OffsetCell | null): void {
+    if (this.selected) return;
+    this.cluster?.setSelected(cell ? cellKey(cell.col, cell.row) : -1);
+    this.renderer.setSelected(cell);
   }
 
   private goHome(): void {
@@ -2038,7 +2094,8 @@ export class MapRoom2Scene implements Scene {
     if (!ui) return;
 
     this.updateRange();
-    if (ui.filterOpen) this.refreshFilterInfo();
+    // The map's own Next idle button shows while "Only idle workers" is on, so its count stays fresh too.
+    if (ui.filterOpen || this.filter.idleOnly) this.refreshFilterInfo();
     ui.tickCell(Date.now() / 1000);
     const shown = ui.shownCell;
     if (shown) ui.updateCell(this.store.getCell(shown.col, shown.row));
