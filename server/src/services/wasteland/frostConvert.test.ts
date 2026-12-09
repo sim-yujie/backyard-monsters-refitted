@@ -97,6 +97,8 @@ describe("frostYardFromLive", () => {
 
 describe("the 43 saved yards", () => {
   const yards = wastelandYards();
+  /** Saved from the editor's Wasteland mode: the owner's own choices. */
+  const edited = (from: string): boolean => from.endsWith("edited");
 
   test("each slot has its yard, anonymous, with one Town Hall, Beacons, Hush Totems, walls and traps", () => {
     for (const slot of WASTELAND_SLOTS) {
@@ -108,12 +110,15 @@ describe("the 43 saved yards", () => {
       for (const frost of [AURORA_BEACON_TYPE, HUSH_TOTEM_TYPE, RIME_WALL_TYPE, ICE_SPIKE_TRAP_TYPE]) {
         expect(counts[frost] ?? 0).toBeGreaterThan(0);
       }
+      // A yard the owner edited may hold normal defences beside Frostmaw's (owner, 9 Dec 2026).
+      if (edited(saved!.from)) continue;
       for (const t of [20, 21, 22, 23, 25, 115, 118, 17, 24, 52, 114]) expect(counts[t]).toBeUndefined();
     }
   });
 
-  test("tower levels follow each ring's toughness", () => {
+  test("tower levels follow each ring's toughness, until the owner sets them", () => {
     for (const slot of WASTELAND_SLOTS) {
+      if (edited(yards[slot.index + 1]!.from)) continue;
       const [low, high] = frostBand(slot.toughness);
       for (const one of Object.values(yards[slot.index + 1]!.buildingdata)) {
         if (!isFrostmawTower(one.t)) continue;

@@ -9,14 +9,18 @@ import {
 } from "../../game-rules/combat/index.js";
 import type { SaveData } from "../../types/EntityData.js";
 import type { WastelandYardState } from "./wasteland.js";
+import { isDesignedLayout } from "./wastelandLayouts.js";
 
 /**
  * A Frozen Wasteland yard as its attack fights it (pure; the start route,
  * `wastelandAttack.ts`, serves it and keeps it for the landing):
  *
  * - the map's fresh yard (`wastelandAttackGate`'s `yard`: the slot's layout
- *   and its ring's loot) with Frostmaw's defences on (`frostifyLayout`, its
- *   towers at least the slot's toughness);
+ *   and its ring's loot); a placeholder layout (a copied camp) with
+ *   Frostmaw's defences put on (`frostifyLayout`, its towers at least the
+ *   slot's toughness), a yard the owner designed in the editor's Wasteland
+ *   mode exactly as saved (`isDesignedLayout`: its normal defences, any
+ *   count of walls and towers, and its tower levels stay);
  * - what earlier attacks on this map left (`kept`): each building's health,
  *   and the loot pool less what they took;
  * - on the Ice Throne, the Throne's boss Krampus (level 6, 3 crystals,
@@ -60,11 +64,12 @@ const withoutKrampus = (monsters: unknown): Record<string, number> => {
 };
 
 export const servedWastelandYard = (
-  slot: Pick<WastelandSlot, "baseid" | "kind" | "toughness">,
+  slot: Pick<WastelandSlot, "baseid" | "kind" | "toughness"> & { readonly layoutId?: string },
   fresh: SaveData,
   kept: WastelandYardState | undefined
 ): ServedWastelandYard => {
   const yard = structuredClone(fresh) as SaveData & Record<string, unknown>;
+  const designed = slot.layoutId !== undefined && isDesignedLayout(slot.layoutId);
   const buildings = (yard.buildingdata ?? {}) as Record<string, FrostifyBuilding>;
   const resources = { ...((yard.resources ?? {}) as Record<string, number>) };
   for (const key of RESOURCE_KEYS) {
@@ -79,7 +84,7 @@ export const servedWastelandYard = (
     yard: {
       ...yard,
       baseid: slot.baseid,
-      buildingdata: frostifyLayout(buildings, slot.toughness),
+      buildingdata: designed ? buildings : frostifyLayout(buildings, slot.toughness),
       buildinghealthdata: { ...(kept?.health ?? {}) },
       monsters: withoutKrampus(kept?.monsters ?? yard.monsters),
       resources,
