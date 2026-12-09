@@ -119,6 +119,13 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       return modal ? previewAutoAttackConfirm(modal, state) : null;
     };
   });
+  // The alliance Members tab as its Leader, with the Helped today and Outposts columns (9 Dec 2026).
+  void import("@/ui/alliance/allianceMembersPreview").then(({ previewAllianceMembers }) => {
+    (globalThis as Record<string, unknown>)["__allianceMembers"] = () => {
+      const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+      return modal ? previewAllianceMembers(modal) : null;
+    };
+  });
   // Smart moving's sheet and the Attack window's "can't gather" note (beta 9).
   void import("@/ui/attack/smartMovePreview").then(({ previewSmartMove }) => {
     (globalThis as Record<string, unknown>)["__smartMove"] = (state?: Parameters<typeof previewSmartMove>[1]) => {

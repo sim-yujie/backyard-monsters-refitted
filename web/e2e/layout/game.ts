@@ -533,6 +533,22 @@ export const closeWorldChat = async (page: Page): Promise<void> => {
 };
 
 /**
+ * The alliance Members tab as its Leader, with the activity columns, from the
+ * build's preview (`__allianceMembers`, VITE_LAYOUT_CHECK): a fresh sandbox
+ * account is in no alliance. Waits for the member rows.
+ */
+export const openAllianceMembers = async (page: Page): Promise<boolean> => {
+  const opened = await page.evaluate(() => {
+    const open = (globalThis as Record<string, unknown>)["__allianceMembers"];
+    if (typeof open !== "function") return false;
+    return typeof (open as () => unknown)() === "function";
+  });
+  if (!opened) return false;
+  await page.locator(".overlay__layer .alliance-window .alliance__item").first().waitFor({ timeout: 10_000 });
+  return true;
+};
+
+/**
  * The Repeat attack's result after a conquered camp, from the build's
  * preview (`__autoAttackResult`, VITE_LAYOUT_CHECK): the sandbox yard is not
  * on Map Room 2, so no real Repeat attack can reach it.
