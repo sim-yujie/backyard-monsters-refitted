@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { Assets, Texture, type Graphics } from "pixi.js";
 import type { BaseLoadResponse } from "@/api/types";
-import { readYard } from "./yardModel";
+import { isFrostYard, readYard } from "./yardModel";
 import { YardGround } from "./YardGround";
 import { setClassicLook } from "@/game/classicLook";
 
@@ -179,6 +179,43 @@ describe("YardGround", () => {
       after.setSeason("christmas");
       after.setSeason("normal");
       expect((await fetched(after))[0]).toBe("/assets/yardbg/grass/2174_isograss1_isograss1.png");
+    } finally {
+      setClassicLook(false);
+    }
+  });
+  it("lays a Frostmaw yard on snow in every season and look; every other yard keeps its ground (owner, 9 Dec 2026)", async () => {
+    const load = { error: 0, buildingdata: {}, storedata: {} };
+    const frost = readYard({ ...load, frostmaw: true } as unknown as BaseLoadResponse);
+    const tribe = readYard({ ...load, wildMonster: true } as unknown as BaseLoadResponse, { wild: true });
+    const own = readYard(load as unknown as BaseLoadResponse);
+    const inferno = readYard({ ...load, frostmaw: true, type: "inferno" } as unknown as BaseLoadResponse);
+    expect(isFrostYard(frost)).toBe(true);
+    expect([tribe, own, inferno].map(isFrostYard)).toEqual([false, false, false]);
+    try {
+      setClassicLook(false);
+      for (const id of ["original", "meadow", "desert"] as const) {
+        const modern = new YardGround(id);
+        expect(await fetched(modern, () => modern.setFrostYard(true))).toEqual(
+          [1, 2, 3, 4].map((n) => `/assets/yardbg/snow/layer${n}@2x.webp`),
+        );
+      }
+      const plain = new YardGround("original");
+      expect((await fetched(plain, () => plain.setFrostYard(false)))[0]).toBe("/assets/yardbg/grass/2174_isograss1_isograss1.png");
+      // Halloween dresses a normal yard's grass, never a Frostmaw yard's snow.
+      const spooky = new YardGround("original");
+      spooky.setSeason("halloween");
+      expect((await fetched(spooky, () => spooky.setFrostYard(true)))[0]).toBe("/assets/yardbg/snow/layer1@2x.webp");
+      // The next yard shown is a normal one: its grass comes back.
+      const next = new YardGround("original");
+      next.setFrostYard(true);
+      expect((await fetched(next, () => next.setFrostYard(false)))[0]).toBe("/assets/yardbg/grass/2174_isograss1_isograss1.png");
+
+      setClassicLook(true);
+      const classic = new YardGround("original");
+      expect(await fetched(classic, () => classic.setFrostYard(true))).toEqual(
+        [1, 2, 3, 4].map((n) => `/assets/yardbg/snow-classic/layer${n}.webp`),
+      );
+      expect(classic.rangeInk()).not.toBeNull();
     } finally {
       setClassicLook(false);
     }
