@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { YARD_MARGIN, toIso, yardBounds, yardSize } from "@/game/yard/YardGrid";
-import { RIFT_ART, RIFT_BOX, RIFT_SPOT, RIFT_TAKES, riftYardMargin } from "./riftSpot";
+import { RIFT_ART, RIFT_BOX, RIFT_MIRRORED, RIFT_SPOT, RIFT_TAKES, riftTake, riftYardMargin } from "./riftSpot";
 
 /** The Frostmaw portal's spot (owner, 9 Dec 2026: north of the blueprint, behind the Trojan Horse). */
 
@@ -35,6 +35,17 @@ describe("the Frostmaw portal's spot", () => {
         expect(art.x).toBeGreaterThanOrEqual(RIFT_BOX.left);
         expect(art.y).toBeGreaterThanOrEqual(RIFT_BOX.top);
       }
+    }
+  });
+
+  it("shows take A by default, mirrored so its mouth faces the yard, still inside its box", () => {
+    expect(riftTake()).toBe("a");
+    expect(RIFT_MIRRORED.has("a")).toBe(true);
+    for (const look of ["modern", "classic"] as const) {
+      const art = RIFT_ART.a[look];
+      // Mirrored round the spot: its far edge becomes its near one.
+      expect(-(art.x + 316)).toBeGreaterThanOrEqual(RIFT_BOX.left);
+      expect(-art.x).toBeLessThanOrEqual(RIFT_BOX.right);
     }
   });
 });
