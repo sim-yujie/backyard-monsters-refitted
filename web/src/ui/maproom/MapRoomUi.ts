@@ -418,6 +418,18 @@ export class MapRoomUi {
     this.filterControl.setCount(count);
   }
 
+  /**
+   * Whether the open filter panel covers the screen's middle, `margin` pixels round it (an iPad
+   * upright: the panel stays open after a jump there, but the outpost lands under it; critique r3).
+   */
+  filterCoversMiddle(margin: number): boolean {
+    if (!this.filterControl.open) return false;
+    const box = this.filterControl.element.getBoundingClientRect();
+    const x = window.innerWidth / 2;
+    const y = window.innerHeight / 2;
+    return box.left < x + margin && box.right > x - margin && box.top < y + margin && box.bottom > y - margin;
+  }
+
   /** Closes the filter panel (a phone, after a jump: it would cover the outpost). */
   closeFilter(): void {
     this.filterControl.setOpen(false);

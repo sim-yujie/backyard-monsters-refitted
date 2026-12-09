@@ -226,6 +226,9 @@ const UI_TICK_SECONDS = 1;
 const RANGE_ON_KEY = "bymr.map.showRange";
 
 
+/** How far round the screen's middle a jump's outpost needs to be clear of the filter panel, in pixels. */
+const FILTER_JUMP_MARGIN = 48;
+
 export class MapRoom2Scene implements Scene {
   private readonly camera = new Camera({
     bounds: worldBounds(),
@@ -1436,9 +1439,9 @@ export class MapRoom2Scene implements Scene {
   /** A jump from the filter: close enough to see the outpost's worker, without opening its card. */
   private filterJump(cell: OffsetCell): void {
     this.jumpTo(cell, this.camera.zoom < DEFAULT_ZOOM ? DEFAULT_ZOOM : undefined, false);
-    // On a phone the panel covers the middle of the map, where the outpost now is. The map's own
-    // Next idle button (shown while "Only idle workers" is on) carries the run on from there.
-    if (isPhoneLayout()) this.ui?.closeFilter();
+    // On a phone (and an iPad upright) the panel covers the middle of the map, where the outpost
+    // now is. The map's own Next idle button carries the run on from there.
+    if (isPhoneLayout() || this.ui?.filterCoversMiddle(FILTER_JUMP_MARGIN)) this.ui?.closeFilter();
   }
 
   /**
