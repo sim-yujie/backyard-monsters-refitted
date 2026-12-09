@@ -20,6 +20,7 @@ import { springTrojanHorse } from "../../services/raids/trojanFight.js";
 import { devPlaceTrojanHorse } from "../../services/raids/trojanHorse.js";
 import type { KoaController } from "../../utils/KoaController.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
+import { dayOf, frostHours } from "../../config/FrostmawDevClock.js";
 import { devCheckEnabled } from "../maproom/botCheck.js";
 
 /**
@@ -153,9 +154,11 @@ export const raidDevFrostChain: KoaController = async (ctx) => {
   };
   const chain = chainInRun(await readFrostChain(postgres.em, user.userid), window);
   const step = body.step === undefined ? chain.step : Math.max(0, Math.min(5, Math.floor(Number(body.step) || 0)));
-  const back = body.hoursAgo === undefined ? chainGapSeconds(window) : Math.max(0, Number(body.hoursAgo) || 0) * 3600;
+  // Frostmaw hours: real ones, or a 24th of the dev server's fast day (`config/FrostmawDevClock.ts`).
+  const gapSeconds = chainGapSeconds(window);
+  const back = body.hoursAgo === undefined ? gapSeconds : frostHours(Math.max(0, Number(body.hoursAgo) || 0), dayOf(window));
   const lastAt = step === 0 ? null : Math.floor(now - back);
   await setFrostChainForTest(postgres.em, user.userid, window.startsAt, step, lastAt, body.forget === true);
   ctx.status = Status.OK;
-  ctx.body = { error: 0, step, lastAt, gapHours: chainGapSeconds(window) / 3600 };
+  ctx.body = { error: 0, step, lastAt, gapHours: Math.round((gapSeconds * 24) / dayOf(window)), gapSeconds };
 };

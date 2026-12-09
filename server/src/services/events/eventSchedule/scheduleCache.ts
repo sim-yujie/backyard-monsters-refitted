@@ -1,6 +1,7 @@
 import type { EntityManager } from "@mikro-orm/core";
 import type { EntityManager as SqlEntityManager } from "@mikro-orm/postgresql";
 
+import { frostmawDevClock } from "../../../config/FrostmawDevClock.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { logger } from "../../../utils/logger.js";
 import { readScheduleDoc, type ScheduleDoc } from "./scheduleDoc.js";
@@ -30,6 +31,14 @@ import { builtInScheduleDoc, seedScheduleDoc, type LegacyRows } from "./schedule
 
 export const SCHEDULE_TABLE = `bym.event_schedule`;
 export const REFRESH_MS = 60_000;
+/**
+ * A dev server on Frostmaw's fast clock (`config/FrostmawDevClock.ts`)
+ * re-reads every 5 s instead, so `bun run frostmaw:dev reset` is seen at once.
+ */
+export const DEV_FAST_REFRESH_MS = 5_000;
+
+/** How often this server re-reads the schedule. */
+export const scheduleRefreshMs = (fastClock: boolean = frostmawDevClock().fast): number => (fastClock ? DEV_FAST_REFRESH_MS : REFRESH_MS);
 /** The old dashboard's rows the first stored schedule is made from. */
 export const LEGACY_KEYS = ["weekend_events", "monster_madness", "wave_events"] as const;
 
@@ -163,7 +172,7 @@ const quietly = async (what: string, work: () => Promise<unknown>): Promise<void
   }
 };
 
-/** Reads the schedule now and every {@link REFRESH_MS}. */
+/** Reads the schedule now and every {@link REFRESH_MS} ({@link scheduleRefreshMs}). */
 export const startScheduleRefresh = (em: () => EntityManager, hooks: RefreshHooks = {}): void => {
   void (async () => {
     await loadSchedule(em());
@@ -176,6 +185,6 @@ export const startScheduleRefresh = (em: () => EntityManager, hooks: RefreshHook
       await loadSchedule(em());
       if (hooks.afterLoad) await quietly("freeze", () => hooks.afterLoad!(em(), getCurrentDateTime()));
     })();
-  }, REFRESH_MS);
+  }, scheduleRefreshMs());
   timer.unref?.();
 };

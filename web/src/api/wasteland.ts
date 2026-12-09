@@ -66,6 +66,8 @@ export interface WastelandState extends ApiEnvelope {
   readonly friendCalls: readonly WastelandFriendCall[];
   readonly throne: { readonly cleared: boolean; readonly claimed: boolean; readonly claimable: boolean };
   readonly helperShiny: number;
+  /** Real seconds in one of the run's days: only on a dev server's fast Frostmaw clock; absent, a real day. */
+  readonly daySeconds?: number;
 }
 
 const PATH = "/api/:apiVersion/bm/wasteland";
