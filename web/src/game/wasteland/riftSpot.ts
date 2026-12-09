@@ -33,6 +33,15 @@ export interface RiftArt {
 }
 
 /**
+ * Takes drawn mirrored (left for right round the spot). Owner, 9 Dec 2026, on
+ * take A: "A but flip it so that the opening is facing the yard". Painted, A's
+ * mouth looks down-right, away from the yard (which lies down-left of the
+ * spot); mirrored, it looks down-left, at the yard. Its picture is centred on
+ * the spot (316 wide from -158), so it stays where it stood.
+ */
+export const RIFT_MIRRORED: ReadonlySet<RiftTake> = new Set<RiftTake>(["a"]);
+
+/**
  * The painted takes, `server/public/assets/buildings/frostportal/` (cut by
  * `art-samples/frost-portal/make.sh`), painted by Codex: A Ram-Skull
  * Glacier Bastion, B The Mammoth's Broken Jaw, C Frostmaw Siege Gate, D

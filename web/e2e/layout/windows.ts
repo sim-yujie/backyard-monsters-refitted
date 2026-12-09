@@ -19,7 +19,7 @@ import {
   openShop,
   openSmartMove,
   openWaveIntro,
-  openWasteland,
+  openWastelandRoom,
   openYardCard,
   pressDock,
 } from "./game";
@@ -526,37 +526,25 @@ export const WINDOWS: readonly WindowCase[] = [
     open: openGraphicsStopped,
   },
   {
-    // The Frozen Wasteland's map (Frostmaw, round 2), look A (The Shattered Seal), a yard
-    // picked: the map, its zoom and the yard's card with Attack all in sight.
-    id: "wasteland-a",
-    label: "Frozen Wasteland, look A",
-    panel: ".wasteland--a",
+    // The Frozen Wasteland's map room (Frostmaw), the Glacier Diorama, Modern, a damaged yard
+    // picked: the top bar, the docks, the zoom and the yard's card with Attack all in sight.
+    id: "wasteland-room",
+    label: "Frozen Wasteland map room",
+    panel: ".wl-room__card",
     items: null,
     tabs: false,
-    inSight: ".wl-flake, .wl-zoom__btn, .wl-card__name, .wl-card__go",
-    open: (page) => openWasteland(page, "a"),
+    inSight: ".wl-room__title, .wl-room__back, .wl-room__zoom-btn, .wl-room__friends, .wl-card__go",
+    open: (page) => openWastelandRoom(page, "modern"),
   },
   {
-    // The Frozen Wasteland's map (Frostmaw, round 2), look B (Frostmaw Expanse), a yard
-    // picked: the map, its zoom and the yard's card with Attack all in sight.
-    id: "wasteland-b",
-    label: "Frozen Wasteland, look B",
-    panel: ".wasteland--b",
+    // The same in the Classic look (the Flash skin's windows, the Classic paintings).
+    id: "wasteland-room-classic",
+    label: "Frozen Wasteland map room, Classic",
+    panel: ".wl-room__card",
     items: null,
     tabs: false,
-    inSight: ".wl-flake, .wl-zoom__btn, .wl-card__name, .wl-card__go",
-    open: (page) => openWasteland(page, "b"),
-  },
-  {
-    // The Frozen Wasteland's map (Frostmaw, round 2), look C (Six Broken Marches), a yard
-    // picked: the map, its zoom and the yard's card with Attack all in sight.
-    id: "wasteland-c",
-    label: "Frozen Wasteland, look C",
-    panel: ".wasteland--c",
-    items: null,
-    tabs: false,
-    inSight: ".wl-flake, .wl-zoom__btn, .wl-card__name, .wl-card__go",
-    open: (page) => openWasteland(page, "c"),
+    inSight: ".wl-room__title, .wl-room__back, .wl-room__zoom-btn, .wl-room__friends, .wl-card__go",
+    open: (page) => openWastelandRoom(page, "classic"),
   },
 ];
 

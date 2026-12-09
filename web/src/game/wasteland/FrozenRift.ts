@@ -2,7 +2,7 @@ import { Assets, Container, Graphics, Sprite, type Texture } from "pixi.js";
 import { artUrl } from "@/artUrl";
 import { classicLook } from "@/game/classicLook";
 import { depthKey, yardToWorld, type YardBounds } from "@/game/yard/YardGrid";
-import { RIFT_ART, RIFT_SPOT, type RiftArt, type RiftTake } from "./riftSpot";
+import { RIFT_ART, RIFT_MIRRORED, RIFT_SPOT, type RiftArt, type RiftTake } from "./riftSpot";
 
 export { RIFT_SPOT, RIFT_TAP, riftTake, riftYardMargin } from "./riftSpot";
 
@@ -30,6 +30,8 @@ export class FrozenRift {
     this.top.visible = false;
     this.view.addChild(this.glow, this.top);
     const art = RIFT_ART[take][classic ? "classic" : "modern"];
+    // Mirrored round the spot, shadow and glow with it, so the mouth faces the yard (`RIFT_MIRRORED`).
+    if (RIFT_MIRRORED.has(take)) this.view.scale.x = -1;
     void this.paint(art);
   }
 

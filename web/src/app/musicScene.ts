@@ -18,6 +18,7 @@ export const tuneForScene = (scene: string): Tune | null | undefined => {
       return "yard";
     case SceneName.MAP_ROOM_1:
     case SceneName.MAP_ROOM_2:
+    case SceneName.WASTELAND:
       return MAP_ROOM_TUNE;
     case SceneName.ATTACK:
     case SceneName.WATCH:

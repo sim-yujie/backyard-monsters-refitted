@@ -1,0 +1,5 @@
+Generate an image using your image generation tool (one image only, square 1024x1024). Save the final PNG as a-tile.png in the current working directory.
+
+A SEAMLESS, TILEABLE background texture for a mobile strategy game's map (it is repeated round image 1, the map's painting, to fill wide screens): the dark, deep, cold night sea of image 1 (outside the glacier island): deep teal-navy water with gentle ripples and moonlit glints, scattered small and medium flat ice floes and slush, a few tiny ice chunks; seen from above at the same angle and light as image 1. No island, no land, no cliffs.
+
+It must match image 1's style, colours, brightness and detail size EXACTLY, so where it meets image 1's edge no seam shows. Even, uniform coverage over the whole square (no vignette, no centre focus, no darker corners, no big single feature), and the left/right and top/bottom edges should continue into each other. Polished shipped-game art. No text, no UI, no frame, no border.

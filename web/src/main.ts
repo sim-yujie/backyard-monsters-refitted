@@ -181,13 +181,6 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       return modal ? previewGraphicsStopped(modal) : null;
     };
   });
-  // The Frozen Wasteland's map at its busiest (Frostmaw, round 2): `__wastelandPreview("a" | "b" | "c")`.
-  void import("@/ui/wasteland/wastelandPreview").then(({ previewWasteland }) => {
-    (globalThis as Record<string, unknown>)["__wastelandPreview"] = (look?: string) => {
-      const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
-      return modal ? previewWasteland(modal, look) : null;
-    };
-  });
   // The "Your outpost" card at its busiest (bug 73: it ran off a short screen).
   void import("@/ui/maproom/yardCardPreview").then(({ previewYardCard }) => {
     (globalThis as Record<string, unknown>)["__yardCardPreview"] = (kind?: Parameters<typeof previewYardCard>[1]) => {

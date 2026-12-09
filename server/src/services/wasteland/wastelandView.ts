@@ -1,4 +1,5 @@
 import { OWNED_KRAMPUS_READY, WASTELAND_RING_NAMES, WASTELAND_RINGS } from "../../game-data/events/wastelandNumbers.js";
+import { frostTowersOf } from "../../game-data/events/wastelandArms.js";
 import { WASTELAND_SLOTS, type WastelandKind } from "../../game-data/events/wastelandMap.js";
 import type { FrostWindow } from "../events/eventSchedule/scheduleGame.js";
 import type { FrostChainRecord } from "../raids/frostChain.js";
@@ -24,6 +25,8 @@ export interface WastelandYardView {
   readonly damage?: number;
   /** The base ids that must be cleared first. */
   readonly fedBy: readonly string[];
+  /** The frost tower types it holds: its arm's one, none on arm 6, all five on the throne (`wastelandArms.ts`). */
+  readonly frostTowers: readonly number[];
 }
 
 export interface WastelandRingView {
@@ -90,6 +93,7 @@ export const wastelandView = (args: {
           status: yardStatus(slot, record, window, now),
           ...(kept?.damage !== undefined && { damage: kept.damage }),
           fedBy: slot.fedBy.map((index) => WASTELAND_SLOTS[index]!.baseid),
+          frostTowers: frostTowersOf(slot),
         };
       })
     : [];

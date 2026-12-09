@@ -30,6 +30,8 @@ export interface WastelandYard {
   /** Damage earlier attacks left, 0-100; absent while fresh. */
   readonly damage?: number;
   readonly fedBy: readonly string[];
+  /** The frost tower types it holds: its arm's one, none on arm 6 (walls and traps), all five on the throne. */
+  readonly frostTowers?: readonly number[];
 }
 
 export interface WastelandRing {

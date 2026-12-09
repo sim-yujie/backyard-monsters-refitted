@@ -3534,6 +3534,7 @@ export class YardScene implements Scene {
       plannerOpen: () => this.planner !== null,
       carrying: () => this.placement !== null,
       openRaid: () => this.context?.goTo(SceneName.RAID),
+      openWasteland: () => this.context?.goTo(SceneName.WASTELAND),
       openAttack: (target) => {
         setAttackTarget(target);
         this.context?.goTo(SceneName.ATTACK);
