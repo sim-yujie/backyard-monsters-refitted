@@ -25,6 +25,7 @@ import { GraphicsOffError } from "@/app/graphicsOff";
 import { showGraphicsOffNotice } from "@/ui/GraphicsOffNotice";
 import { UpdateCheck, bundleNameIn, fetchLivePage, runningBundleName } from "@/app/updateCheck";
 import { UpdatePrompt } from "@/ui/UpdatePrompt";
+import { setReloadHost } from "@/app/settingsReload";
 import { onNewVersionRefusal } from "@/api/rulesStamp";
 import { requestsHeld } from "@/api/http";
 import { applySkin } from "@/ui/skin";
@@ -82,6 +83,8 @@ void app.start().catch((error: unknown) => {
 // The server says so too, refusing an attack start from a page whose battle
 // rules are older than its own (`api/rulesStamp.ts`): the same card then.
 const updatePrompt = new UpdatePrompt(host);
+// "Applying…" before Settings reloads the page for a Style, Music or Monster detail change (`app/settingsReload.ts`).
+setReloadHost(host);
 onNewVersionRefusal(() => updatePrompt.show("attack"));
 const running = runningBundleName();
 // A tab older than the live release that asks for a piece the release no

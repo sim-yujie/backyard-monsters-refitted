@@ -2093,6 +2093,25 @@ select option {
   }
 }
 
+/* "Applying…" (app/settingsReload.ts, owner 9 Dec 2026): a Style, Music or
+   Monster detail change was saved and the game reloads. A small card centred
+   under the HUD like "New version", over every window; nothing to tap. */
+.apply-notice {
+  position: absolute;
+  top: calc(var(--hud-height) + var(--space-3));
+  inset-inline: var(--space-3);
+  z-index: var(--z-system);
+  width: fit-content;
+  margin-inline: auto;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--colour-accent-line);
+  border-radius: var(--radius-lg);
+  background: var(--colour-surface-raised);
+  box-shadow: var(--shadow-popup);
+  font-weight: 700;
+  pointer-events: none;
+}
+
 /* Maintenance countdown (ui/MaintenanceBanner.ts, owner 22 Nov 2026): a card
    centred under the resource bar like "New version", on every screen. Folds
    to a pill; the last minute is open, red and cannot fold. */
