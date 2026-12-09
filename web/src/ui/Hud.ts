@@ -1,4 +1,7 @@
 import { HudStatus } from "./yard/HudStatus";
+import { OutpostBonus, outpostBonusModel } from "./yard/OutpostBonus";
+import { classicLook } from "@/game/classicLook";
+import { outpostBonusCollapsed, setOutpostBonusCollapsed } from "./yard/outpostBonusSetting";
 import { tutTarget, TutTarget } from "@/game/guide/targets";
 import { setAvatar } from "@/api/account";
 import { getSession } from "@/api/auth";
@@ -312,6 +315,8 @@ export class Hud {
   private damageBanner: DamageBanner | null = null;
   /** Protection time, level bar and running boosts under the corner bar. */
   private status: HudStatus | null = null;
+  /** The own outpost's bonus chips under the bar's right end (`OutpostBonus.ts`). */
+  private outpostBonus: OutpostBonus | null = null;
   private readonly workers: HTMLElement;
   private readonly workersButton: HTMLButtonElement;
   private readonly workersName: HTMLElement;
@@ -760,12 +765,24 @@ export class Hud {
     this.damageBanner = null;
     this.status?.destroy();
     this.status = null;
+    this.outpostBonus?.destroy();
+    this.outpostBonus = null;
     this.yardBinding = binding;
     if (binding) {
       this.damageBanner = new DamageBanner(binding);
       if (this.corner) {
         this.status = new HudStatus(binding);
         this.element.append(this.status.element);
+        const bonus = outpostBonusModel(binding.store.yard);
+        if (bonus) {
+          // Folded or open: one choice for every outpost, kept on the account.
+          this.outpostBonus = new OutpostBonus(bonus, {
+            collapsed: outpostBonusCollapsed(binding.store.save.outpostbonuscollapsed),
+            classic: classicLook(),
+            onCollapse: (collapsed) => void setOutpostBonusCollapsed(collapsed),
+          });
+          this.element.append(this.outpostBonus.element);
+        }
       }
       this.unsubscribeYard = binding.store.subscribe((change) => this.onYardChange(change));
     }

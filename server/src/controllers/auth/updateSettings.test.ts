@@ -161,3 +161,26 @@ describe("the Smart moving setting", () => {
     await expect(call({ smartMoving: "off" }, account())).rejects.toThrow();
   });
 });
+
+/** The outpost view's bonus panel (owner, 9 Dec 2026): folded or open, one choice for every outpost. */
+describe("the outpost bonus panel setting", () => {
+  test("is open for every account until the player folds it", () => {
+    expect(settingsOf(account() as never).outpostBonusCollapsed).toBe(false);
+  });
+
+  test("is stored on the account, echoed back, and opened again", async () => {
+    const who: Row = { ...account(), outpost_bonus_collapsed: false };
+    const answer = await call({ outpostBonusCollapsed: true }, who);
+    expect(who.outpost_bonus_collapsed).toBe(true);
+    expect((answer.body.settings as Row).outpostBonusCollapsed).toBe(true);
+    await call({ outpostBonusCollapsed: false }, who);
+    expect(who.outpost_bonus_collapsed).toBe(false);
+  });
+
+  test("is left alone by a save about something else, and refuses anything but a boolean", async () => {
+    const who: Row = { ...account(), outpost_bonus_collapsed: true };
+    await call({ smartMoving: false }, who);
+    expect(who.outpost_bonus_collapsed).toBe(true);
+    await expect(call({ outpostBonusCollapsed: "yes" }, account())).rejects.toThrow();
+  });
+});

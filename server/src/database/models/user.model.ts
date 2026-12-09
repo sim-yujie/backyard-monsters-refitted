@@ -97,6 +97,13 @@ export class User {
   smart_moving_off: Opt<boolean> = false;
 
   /**
+   * The player folded the outpost view's bonus panel (owner, 9 Dec 2026):
+   * one choice for all their outposts, on every device. Open by default.
+   */
+  @Property({ type: "boolean", default: false })
+  outpost_bonus_collapsed: Opt<boolean> = false;
+
+  /**
    * The player's country, ISO 3166-1 alpha-2 (`PH`), or null when not set
    * (owner 3 Nov 2026). Chosen in Account settings or the one-time prompt
    * after login (`/player/settings`). Any country gives the player that
