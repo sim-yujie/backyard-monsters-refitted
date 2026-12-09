@@ -86,6 +86,8 @@ afterAll(() => {
 
 const { WASTELAND_SLOTS, THRONE_BASEID } = await import("../../game-data/events/wastelandMap.js");
 const { wastelandYardOf } = await import("./wastelandLayouts.js");
+const { ringPayout } = await import("./wastelandLoot.js");
+const { NORMAL_TOWER_FOR, frostTowersOf } = await import("../../game-data/events/wastelandArms.js");
 type Kept = import("./wasteland.js").WastelandYardState;
 
 /** What the map keeps of each yard (`baseid` -> state), as the gate hands it back. */
@@ -105,7 +107,7 @@ mock.module("./wastelandFight.js", () => ({
     gateCalls.push({ attackerId, ownerId, baseid });
     if (refuseGate) throw realFight.wastelandRefusedErr(refuseGate, { baseid });
     const slot = WASTELAND_SLOTS.find((one) => one.baseid === baseid)!;
-    return { slot, runStart: RUN_START, yard: wastelandYardOf(slot, 100), kept: kept.get(baseid) };
+    return { slot, runStart: RUN_START, yard: wastelandYardOf(slot, ringPayout(null, slot.ring)), kept: kept.get(baseid) };
   },
   landWastelandYard: async (...args: Parameters<typeof realFight.landWastelandYard>) => {
     if (!standIn) return realFight.landWastelandYard(...args);
@@ -262,7 +264,7 @@ describe("the Wasteland's base ids", () => {
 describe("the served yard", () => {
   test("frost defences on, the kept health and loot taken off; the throne's Krampus at the health he kept", () => {
     const slot = WASTELAND_SLOTS[0]!;
-    const fresh = wastelandYardOf(slot, 100);
+    const fresh = wastelandYardOf(slot, ringPayout(null, slot.ring));
     const first = Object.keys(fresh.buildingdata as object)[0]!;
     const { yard, throneKrampusHp } = servedWastelandYard(slot, fresh, {
       health: { [first]: 12 },
@@ -272,11 +274,14 @@ describe("the served yard", () => {
     expect(yard.buildinghealthdata).toEqual({ [first]: 12 });
     expect((yard.resources as Record<string, number>).r1).toBe((fresh.resources as Record<string, number>).r1 - 1000);
     const types = Object.values(yard.buildingdata as Record<string, { t: number }>).map((one) => one.t);
-    for (const from of Object.keys(FROSTIFY)) expect(types).not.toContain(Number(from));
+    // Frostmaw's defences, the frost towers its arm does not hold standing as their normal towers (`wastelandArms.ts`).
+    const standIns = Object.values(NORMAL_TOWER_FOR).map((one) => one.type);
+    for (const from of Object.keys(FROSTIFY)) if (!standIns.includes(Number(from))) expect(types).not.toContain(Number(from));
+    expect(types.filter((t) => t >= 160 && t <= 164).every((t) => frostTowersOf(slot).includes(t))).toBe(true);
 
     const throne = WASTELAND_SLOTS.find((one) => one.baseid === THRONE_BASEID)!;
-    expect(servedWastelandYard(throne, wastelandYardOf(throne, 100), undefined).throneKrampusHp).toBe(throneKrampusFullHp());
-    const hurt = servedWastelandYard(throne, wastelandYardOf(throne, 100), {
+    expect(servedWastelandYard(throne, wastelandYardOf(throne, ringPayout(null, throne.ring)), undefined).throneKrampusHp).toBe(throneKrampusFullHp());
+    const hurt = servedWastelandYard(throne, wastelandYardOf(throne, ringPayout(null, throne.ring)), {
       health: {},
       looted: { r1: 0, r2: 0, r3: 0, r4: 0 },
       monsters: { [THRONE_KRAMPUS_KEY]: 4000 },
@@ -413,7 +418,7 @@ describe("the landing", () => {
 describe("the replay itself", () => {
   test("the replay puts the Ice Throne's Krampus in the Throne under the Frostmaw rules, and only under them", async () => {
     const throne = WASTELAND_SLOTS.find((one) => one.baseid === THRONE_BASEID)!;
-    const { yard, throneKrampusHp } = servedWastelandYard(throne, wastelandYardOf(throne, 100), undefined);
+    const { yard, throneKrampusHp } = servedWastelandYard(throne, wastelandYardOf(throne, ringPayout(null, throne.ring)), undefined);
     const hall = Object.values(yard.buildingdata as Record<string, { t: number; X: number; Y: number }>).find((one) => one.t === 14)!;
     const session = {
       attackerid: ATTACKER,

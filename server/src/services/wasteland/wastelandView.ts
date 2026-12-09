@@ -3,6 +3,7 @@ import { WASTELAND_SLOTS, type WastelandKind } from "../../game-data/events/wast
 import type { FrostWindow } from "../events/eventSchedule/scheduleGame.js";
 import type { FrostChainRecord } from "../raids/frostChain.js";
 import { riftOpen, ringOpensAt, runOn, yardStatus, type WastelandRecord, type WastelandYardStatus } from "./wasteland.js";
+import { ringPayout } from "./wastelandLoot.js";
 import type { FriendCall } from "./wastelandStore.js";
 
 /**
@@ -30,6 +31,8 @@ export interface WastelandRingView {
   readonly name: string;
   /** Unix seconds the ring's day starts. */
   readonly opensAt: number;
+  /** What one of its yards beaten flat pays: each of Twigs, Pebbles and Putty, and Goo (`wastelandLoot.ts`). */
+  readonly loot: { readonly each: number; readonly goo: number };
 }
 
 export interface WastelandView {
@@ -67,7 +70,12 @@ export const wastelandView = (args: {
   const { window, now, record } = args;
   const on = runOn(window, now);
   const rings: WastelandRingView[] = on
-    ? Array.from({ length: WASTELAND_RINGS }, (_, ring) => ({ ring, name: WASTELAND_RING_NAMES[ring]!, opensAt: ringOpensAt(window, ring) }))
+    ? Array.from({ length: WASTELAND_RINGS }, (_, ring) => ({
+        ring,
+        name: WASTELAND_RING_NAMES[ring]!,
+        opensAt: ringOpensAt(window, ring),
+        loot: ringPayout(window, ring),
+      }))
     : [];
   const yards: WastelandYardView[] = on
     ? WASTELAND_SLOTS.map((slot) => {

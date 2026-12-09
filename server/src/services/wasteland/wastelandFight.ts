@@ -5,7 +5,8 @@ import { Status } from "../../enums/StatusCodes.js";
 import {
   WASTELAND_HELPER_SHINY,
   WASTELAND_HELPS_PER_DAY,
-  WASTELAND_LOOT_PERCENT,
+  WASTELAND_LOOT_EACH,
+  WASTELAND_LOOT_GOO,
   WASTELAND_RING_DAYS,
 } from "../../game-data/events/wastelandNumbers.js";
 import { wastelandSlotOf, type WastelandSlot } from "../../game-data/events/wastelandMap.js";
@@ -29,6 +30,7 @@ import {
   type WastelandYardState,
 } from "./wasteland.js";
 import { wastelandYardOf } from "./wastelandLayouts.js";
+import { ringPayout } from "./wastelandLoot.js";
 import {
   addShinyToMainYard,
   helperPaidFacts,
@@ -70,7 +72,8 @@ export const wastelandYardLockKey = (ownerId: number, baseid: string): string =>
 /** The run's numbers when the run that started at `runStart` is no longer in the schedule (it ended, or was moved). */
 const DEFAULT_NUMBERS = {
   ringDays: WASTELAND_RING_DAYS,
-  lootPercent: WASTELAND_LOOT_PERCENT,
+  lootEach: WASTELAND_LOOT_EACH,
+  lootGoo: WASTELAND_LOOT_GOO,
   helperShiny: WASTELAND_HELPER_SHINY,
   helpsPerDay: WASTELAND_HELPS_PER_DAY,
 };
@@ -126,7 +129,7 @@ export const wastelandAttackGate = async (
   return {
     slot,
     runStart: window!.startsAt,
-    yard: wastelandYardOf(slot, window!.lootPercent[slot.ring] ?? 100),
+    yard: wastelandYardOf(slot, ringPayout(window!, slot.ring)),
     kept: owner.yards[slot.baseid],
   };
 };

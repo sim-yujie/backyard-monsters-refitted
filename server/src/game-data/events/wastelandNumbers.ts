@@ -8,7 +8,8 @@
  * reads each run's own numbers from the stored schedule
  * (`scheduleGame.ts`, `FrostWindow`). A running run is locked.
  *
- * Every number here is PROPOSED (not yet on the owner's numbers card).
+ * The owner approved the ring days, the help and the loot (desk wl-numbers and
+ * wl-loot-r3, 9 Dec 2026).
  */
 
 /** The map's five rings, outermost first: the order they open in. */
@@ -26,14 +27,20 @@ export const WASTELAND_RINGS = WASTELAND_RING_NAMES.length;
 export const WASTELAND_RING_DAYS: readonly number[] = [5, 6, 7, 8, 9];
 
 /**
- * Each ring's yard loot, in percent of an Abunakki Map Room 2 level 43
- * camp's (owner, 8 Dec 2026: "arm yard loot is about the Abunakki MR2 L43
- * level"): 19.9M Twigs, 19.8M Pebbles, 19.9M Putty, 10.45M Goo.
+ * What a player BANKS from one of the ring's yards beaten flat (100%), each
+ * of Twigs, Pebbles and Putty (owner, 9 Dec 2026, desk wl-loot-r3: "climb",
+ * Goo 1.6M per 4M). In ring order: outer leaves (the outer tips) 3M, outer
+ * junctions (outer forks) 5M, inner leaves (inner tips) 4M, inner junctions
+ * (inner forks) 6M, the Ice Throne 8M.
+ *
+ * A yard's pool is set from its own layout so a flatten pays this
+ * (`services/wasteland/wastelandLoot.ts`): the share each fallen building
+ * takes depends on how many silos the yard has.
  */
-export const WASTELAND_LOOT_PERCENT: readonly number[] = [100, 100, 100, 100, 150];
+export const WASTELAND_LOOT_EACH: readonly number[] = [3_000_000, 5_000_000, 4_000_000, 6_000_000, 8_000_000];
 
-/** The Abunakki camp level the loot is measured by. */
-export const WASTELAND_LOOT_LEVEL = 43;
+/** The same for Goo: 40% of {@link WASTELAND_LOOT_EACH} (1.2M, 2M, 1.6M, 2.4M, 3.2M). */
+export const WASTELAND_LOOT_GOO: readonly number[] = [1_200_000, 2_000_000, 1_600_000, 2_400_000, 3_200_000];
 
 /**
  * Shiny a friend earns when their attack clears a yard of a player who called

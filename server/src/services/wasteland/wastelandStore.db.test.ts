@@ -43,7 +43,7 @@ const WINDOW = {
   chance: 50,
   gapHours: 23,
   ringDays: [5, 6, 7, 8, 9],
-  lootPercent: [100, 100, 100, 100, 150],
+  lootEach: [3_000_000, 5_000_000, 4_000_000, 6_000_000, 8_000_000], lootGoo: [1_200_000, 2_000_000, 1_600_000, 2_400_000, 3_200_000],
   helperShiny: 5,
   helpsPerDay: 5,
 };

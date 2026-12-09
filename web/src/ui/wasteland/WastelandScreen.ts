@@ -78,6 +78,15 @@ export { STATUS_ICON };
 /** What B's rail shows when no yard is picked: the targets (its default) or the friends' calls; on a phone, nothing till asked. */
 type Drawer = "none" | "targets" | "calls";
 
+/** Millions, one decimal at most: 3M, 1.2M. */
+const millions = (amount: number): string => `${Math.round(amount / 100_000) / 10}M`;
+
+/** A yard card's loot line: what beating it flat pays (the ring's payout), and on the throne his Krampus too. */
+export const lootWords = (loot: { readonly each: number; readonly goo: number } | undefined, throne: boolean): string => {
+  const pay = loot ? `${millions(loot.each)} each of Twigs, Pebbles, Putty · ${millions(loot.goo)} Goo` : "";
+  if (!throne) return pay;
+  return pay ? `Your own Krampus, and ${pay}` : "Your own Krampus";
+};
 
 export class WastelandScreen {
   readonly popup: Popup;
@@ -426,7 +435,7 @@ export class WastelandScreen {
     if (yard.status !== "open" && yard.status !== "cleared" && needs.length > 0) fact("Needs", `${needs.map(yardName).join(", ")} (ringed)`);
     fact("Ring", RING_KIND_WORDS[yard.ring] ?? "");
     fact("Danger", toughnessSkulls(yard.toughness));
-    fact("Loot", yard.kind === "throne" ? "Your own Krampus, and 30M each of Twigs, Pebbles, Putty" : "20M Twigs, Pebbles, Putty · 10M Goo");
+    fact("Loot", lootWords(state.rings.find((ring) => ring.ring === yard.ring)?.loot, yard.kind === "throne"));
     if (yard.status === "open") {
       const bar = el("div", "wl-meter wl-meter--damage");
       const fill = el("div", "wl-meter__fill");

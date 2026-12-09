@@ -37,6 +37,8 @@ export interface WastelandRing {
   readonly name: string;
   /** Unix seconds. */
   readonly opensAt: number;
+  /** What one of its yards beaten flat pays: each of Twigs, Pebbles and Putty, and Goo. */
+  readonly loot?: { readonly each: number; readonly goo: number };
 }
 
 export interface WastelandFriendCall {

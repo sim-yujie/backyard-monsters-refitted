@@ -12,7 +12,8 @@ import { FROST_AFTER_CHAIN_PERCENT, FROST_CHAIN_GAP_HOURS } from "../../../game-
 import {
   WASTELAND_HELPER_SHINY,
   WASTELAND_HELPS_PER_DAY,
-  WASTELAND_LOOT_PERCENT,
+  WASTELAND_LOOT_EACH,
+  WASTELAND_LOOT_GOO,
   WASTELAND_RING_DAYS,
 } from "../../../game-data/events/wastelandNumbers.js";
 import { WEEKEND_EVENT_INFO, weekendLine, type WeekendSettings } from "../../../game-data/events/weekendEvents.js";
@@ -67,8 +68,10 @@ export interface FrostWindow {
   readonly gapHours: number;
   /** The Frozen Wasteland (`wasteland/`): the day of the run each ring opens on, outermost first. */
   readonly ringDays: readonly number[];
-  /** Each ring's yard loot, in percent of an Abunakki level 43 camp's. */
-  readonly lootPercent: readonly number[];
+  /** What a player banks from each ring's yard beaten flat: each of Twigs, Pebbles and Putty (`wastelandLoot.ts`). */
+  readonly lootEach: readonly number[];
+  /** The same for Goo. */
+  readonly lootGoo: readonly number[];
   /** Shiny a friend earns for clearing a yard of a player who called for help. */
   readonly helperShiny: number;
   /** The most helps a day one helper is paid for. */
@@ -246,7 +249,8 @@ export const buildGameSchedule = (doc: ScheduleDoc, now: number): GameSchedule =
           chance: one(run.numbers, "chance", FROST_AFTER_CHAIN_PERCENT),
           gapHours: one(run.numbers, "gapHours", FROST_CHAIN_GAP_HOURS),
           ringDays: rowOf(run.numbers, "ringDays", WASTELAND_RING_DAYS),
-          lootPercent: rowOf(run.numbers, "lootPercent", WASTELAND_LOOT_PERCENT),
+          lootEach: rowOf(run.numbers, "lootEach", WASTELAND_LOOT_EACH),
+          lootGoo: rowOf(run.numbers, "lootGoo", WASTELAND_LOOT_GOO),
           helperShiny: one(run.numbers, "helperShiny", WASTELAND_HELPER_SHINY),
           helpsPerDay: one(run.numbers, "helpsPerDay", WASTELAND_HELPS_PER_DAY),
         });
