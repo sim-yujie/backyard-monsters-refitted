@@ -22,6 +22,8 @@
  * |                           | G1-G4; Krallen (G5) keeps its table literal         |
  * | `STARVE_SECONDS`          | `CHAMPIONCAGE.STARVETIMER`                          |
  * | names, descriptions       | `server/public/gamestage/assets/english.json`       |
+ * | G7, the owned Krampus     | `server/src/game-data/stats/championStats.ts` G7    |
+ * |                           | and {@link REVAMP_CHAMPIONS} below (no Flash entry) |
  *
  * `raisable` is `CanTrainGuardian` (`CHAMPIONCAGE.as:459-461`): `powerLevel > 0`
  * and a basic class, so Gorgo, Drull and Fomor; Korath stays unavailable
@@ -46,6 +48,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fail, Ident, readAssignment, readAssignments, ShapeError } from "./lib/as3-literal.mjs";
+import { championStats } from "../../server/src/game-data/stats/championStats.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../..");
@@ -225,6 +228,61 @@ const champions = EXPECTED_IDS.map((id, index) => {
   };
 });
 
+/**
+ * The champions this game added, which the Flash table never had: their
+ * numbers are `championStats.ts`'s (the fights read the same), their words
+ * and feeding are here. G7 is the player's own Krampus, the Frozen
+ * Wasteland's Ice Throne prize (owner, 8 Dec 2026), a basic champion who
+ * takes the cage's one slot; the cage never raises him (`raisable` false).
+ * His Map Room 2 recipes are Gorgo's, so any yard can feed him (PROPOSED).
+ */
+const REVAMP_CHAMPIONS = {
+  G7: {
+    role: "Frost Champion",
+    description:
+      "Won from the Ice Throne of the Frozen Wasteland, Krampus chills every enemy monster near him and freezes towers with his blows.",
+    feedsLike: "G1",
+  },
+};
+
+for (const [id, extra] of Object.entries(REVAMP_CHAMPIONS)) {
+  const stat = championStats[id];
+  if (!stat) fail(CAGE, 0, `championStats.ts has no ${id}`);
+  const props = stat.props;
+  const like = champions.find((one) => one.id === extra.feedsLike);
+  champions.push({
+    id,
+    line: null,
+    t: stat.t,
+    name: stat.name,
+    role: extra.role,
+    description: extra.description,
+    kind: "basic",
+    powerLevel: 0,
+    raisable: false,
+    levels: props.health.length,
+    feedTime: props.feedTime[0],
+    bonusFeedTime: props.bonusFeedTime[0],
+    health: props.health,
+    damage: props.damage,
+    speed: props.speed,
+    range: props.range,
+    healtime: props.healtime,
+    buffs: props.buffs,
+    feedCount: props.feedCount,
+    feedShiny: props.feedShiny,
+    bonusFeedShiny: props.bonusFeedShiny,
+    bonusHealth: props.bonusHealth,
+    bonusDamage: props.bonusDamage,
+    bonusSpeed: props.bonusSpeed,
+    bonusRange: props.bonusRange,
+    bonusBuffs: props.bonusBuffs,
+    feeds: like.feeds,
+    bonusFeeds: like.bonusFeeds,
+    feedsAt: null,
+  });
+}
+
 const raisable = champions.filter((one) => one.raisable).map((one) => one.id);
 if (raisable.join() !== "G1,G2,G3") {
   fail(CAGE, table.declaredAt, `the raisable champions changed (${raisable.join(", ")}); revisit D17`);
@@ -239,8 +297,13 @@ const recipeText = (one) =>
     .join(", ")} }`;
 const recipeList = (values) => `[${values.map(recipeText).join(", ")}]`;
 
+const origin = (one) =>
+  one.line === null
+    ? `    // This game's own: numbers from \`championStats.ts\` ${one.id}, words and feeds from \`gen-champion-catalogue.mjs\`.`
+    : `    // \`client/scripts/CHAMPIONCAGE.as:${one.line}\`; feeds at \`:${one.feedsAt}\`.`;
+
 const row = (one) => `  {
-    // \`client/scripts/CHAMPIONCAGE.as:${one.line}\`; feeds at \`:${one.feedsAt}\`.
+${origin(one)}
     id: "${one.id}",
     t: ${one.t},
     name: ${JSON.stringify(one.name)},
@@ -282,7 +345,7 @@ const output = `/**
  *
  * The champions (\`docs/specs/monsters-and-hatchery.md\` §7): per-level stats,
  * the feeding economy and the Map Room 2 feed recipes. Levels run 1 to
- * \`levels\` (6 for the four basic champions, 5 for Krallen); every per-level
+ * \`levels\` (6 for the basic champions, 5 for Krallen); every per-level
  * ladder is read through {@link atChampionLevel}, which clamps like the
  * original \`CHAMPIONCAGE.GetGuardianProperty\` (\`CHAMPIONCAGE.as:401-416\`).
  */
@@ -291,7 +354,7 @@ const output = `/**
 export type FeedRecipe = Readonly<Record<string, number>>;
 
 export interface ChampionEntry {
-  /** \`G1\`..\`G5\`. */
+  /** \`G1\`..\`G5\`, and \`G7\` (the owned Krampus). */
   readonly id: string;
   /** The \`t\` a save's \`champion\` entry carries. */
   readonly t: number;
@@ -344,7 +407,7 @@ export const CHAMPION_CATALOGUE: readonly ChampionEntry[] = [
 ${champions.map(row).join("\n")}
 ];
 
-/** The champion with type \`t\` (1..5) or id \`G1\`..\`G5\`; undefined for anything else. */
+/** The champion with type \`t\` (1..5, 7) or id \`G1\`..\`G5\`, \`G7\`; undefined for anything else. */
 export const championEntry = (key: number | string): ChampionEntry | undefined =>
   CHAMPION_CATALOGUE.find((entry) => entry.t === key || entry.id === key);
 

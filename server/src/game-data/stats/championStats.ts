@@ -183,4 +183,50 @@ export const championStats: ChampionStatsMap = {
       targetGroup: [0],
     },
   },
+  // G7: the player's own Krampus, the Frozen Wasteland's Ice Throne prize
+  // (owner, 8 Dec 2026: "an OWNED Krampus L1, nerfed to champion par; the
+  // raid Krampus keeps its boss numbers"). The one place his numbers live:
+  // the fights (`combatStatsData.ts`, `npm run gen:combat`), the cage
+  // (`championCatalogue.ts`, `npm run gen:champion-catalogue`), the attack table (`attackStats.ts`, `npm run gen:attack-stats`) and the claim
+  // all read them from here. The raid's boss is G6 (`wildChampions.ts`).
+  // Level 1 is the owner's proposal (8 Dec: 30,000 health, 1,500 damage,
+  // speed 1.3, range 35, a 15% frost aura), between Korath's level 1 (28,000,
+  // 2,000) and Gorgo's (40,000, 1,000). Levels 2-6 are PROPOSED, not yet
+  // answered: health between Korath's and Gorgo's ladders and under the
+  // boss's, damage about halfway between Gorgo's and Korath's and under the
+  // boss's, his aura's slow climbing to 30% (the boss's reaches 40%).
+  // Feeding as Korath's (shiny, counts, times); the Map Room 2 recipes are
+  // Gorgo's (`gen-champion-catalogue.mjs`), so any yard can feed him.
+  G7: {
+    t: 7,
+    name: "Krampus",
+    props: {
+      speed: [1.3, 1.5, 1.7, 1.9, 2.1, 2.3],
+      health: [30000, 62000, 94000, 116000, 138000, 165000],
+      healtime: [3600, 7200, 14400, 28800, 57600, 115200],
+      range: [35, 45, 55, 60, 65, 65],
+      damage: [1500, 1800, 2200, 2700, 3200, 3800],
+      feedShiny: [26, 44, 75, 111, 136],
+      evolveShiny: [158, 530, 1358, 2664, 4076],
+      feedCount: [3, 6, 9, 12, 15],
+      feedTime: [3600 * 23],
+      // The frost aura's slow on the other side's monsters, as a share, and its
+      // radius in the engine's range space, as the boss's (`champions.ts`).
+      buffs: [0.15, 0.18, 0.21, 0.24, 0.27, 0.3],
+      buffRadius: [200, 220, 240, 260, 280, 300],
+      movement: ["ground"],
+      attack: ["melee"],
+      bucket: [200],
+      offset_x: [-36, -61, -52, -62, -81, -70],
+      offset_y: [-35, -49, -70, -95, -126, -130],
+      bonusSpeed: [0.1, 0.2, 0.4],
+      bonusHealth: [5000, 11000, 20000],
+      bonusRange: [0, 0, 0],
+      bonusDamage: [200, 440, 800],
+      bonusBuffs: [0],
+      bonusFeedShiny: [96, 96, 96],
+      bonusFeedTime: [3600 * 24],
+      targetGroup: [0],
+    },
+  },
 };

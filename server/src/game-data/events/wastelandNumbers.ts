@@ -52,27 +52,15 @@ export const WASTELAND_CLEAR_DAMAGE = 90;
  * The owned Krampus the Ice Throne pays (owner, 8 Dec 2026: "an OWNED
  * Krampus L1, nerfed to champion par"; the raid Krampus keeps its boss
  * numbers, `game-rules/combat/wildChampions.ts` G6). A champion type of its
- * own, so its numbers never mix with the boss's: G7.
+ * own, so its numbers never mix with the boss's: G7, whose numbers (level 1
+ * the owner's proposal, 2-6 PROPOSED) live in `game-data/stats/championStats.ts`.
  */
 export const OWNED_KRAMPUS_TYPE = 7;
 
 /**
- * The owned Krampus at level 1, PROPOSED at champion par: between Korath's
- * level 1 (28,000 health, 2,000 damage) and Gorgo's (40,000, 1,000), with
- * the frost aura at the boss's level 1 slow. The boss at level 1 is 46,750
- * health and 2,200 damage.
+ * Whether the throne's Krampus can be claimed. On since the fights know an
+ * owned Krampus (G7: his numbers in `game-data/stats/championStats.ts`, the
+ * cage's catalogue, the fling check); off, a throne cleared is kept and the
+ * claim says it comes soon.
  */
-export const OWNED_KRAMPUS_L1 = {
-  health: 30000,
-  damage: 1500,
-  speed: 1.3,
-  range: 35,
-  auraSlowPercent: 15,
-} as const;
-
-/**
- * Whether the throne's Krampus can be claimed yet. Off until the fights
- * know an owned Krampus (G7: its fight numbers, the cage, the fling check):
- * till then a throne cleared is kept, and the claim says it comes soon.
- */
-export const OWNED_KRAMPUS_READY = false;
+export const OWNED_KRAMPUS_READY = true;

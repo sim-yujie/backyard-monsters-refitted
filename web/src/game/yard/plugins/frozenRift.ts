@@ -47,7 +47,17 @@ export const frozenRiftPlugin: YardPlugin = (mounts) => {
   });
   const open = (): void => {
     if (openWastelandScreen()) return;
-    openWasteland({ modal: overlay.modal, notice, attack }, look);
+    openWasteland(
+      {
+        modal: overlay.modal,
+        notice,
+        attack,
+        // The claim's Krampus in the cage (or the Chamber) without a reload.
+        onClaimed: (response) =>
+          store.mergeWrite({ champion: response.champion, buildingdata: response.buildingdata }),
+      },
+      look,
+    );
   };
   badge.addEventListener("click", open);
   // Home from a Wasteland attack: its map again, with the landing's word.

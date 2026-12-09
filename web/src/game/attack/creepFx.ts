@@ -17,6 +17,7 @@ import {
   KORATH_ID,
   KORATH_POWER_FIREBALL,
   KRAMPUS_ID,
+  championLookId,
   KRAMPUS_SHARD_HIT_TICKS,
   hasFireball,
 } from "@/game/combat/rules/champions";
@@ -233,7 +234,7 @@ const STYLE_BY_MONSTER: Readonly<Record<string, ProjectileStyle>> = {
  * is a frostball (beta 10, `frost.ts`: a frost Teratorn's chills towers).
  */
 export const projectileStyle = (monsterId: string, frost = false): ProjectileStyle => {
-  const style = STYLE_BY_MONSTER[monsterId] ?? "fireball";
+  const style = STYLE_BY_MONSTER[championLookId(monsterId)] ?? "fireball";
   return frost && style === "fireball" ? "frostball" : style;
 };
 
@@ -355,7 +356,7 @@ export const labelShift = (index: number, digits: number): number => {
 
 /** Whether a swing is drawn as a projectile: from range, and not a stomper. */
 export const drawsProjectile = (monsterId: string, ranged: boolean): boolean =>
-  ranged && !STOMPING_CHAMPIONS.has(monsterId);
+  ranged && !STOMPING_CHAMPIONS.has(championLookId(monsterId));
 
 /* ── Champion shots at flyers ───────────────────────────────────────────── */
 
@@ -388,7 +389,7 @@ export const flyerShotOf = (
   if (monsterId === KORATH_ID) {
     return hasFireball(KORATH_ID, level, power ?? KORATH_POWER_FIREBALL) ? "breathOfFire" : null;
   }
-  if (monsterId === KRAMPUS_ID) return hasFireball(KRAMPUS_ID, level, 0) ? "iceShards" : null;
+  if (championLookId(monsterId) === KRAMPUS_ID) return hasFireball(monsterId, level, 0) ? "iceShards" : null;
   return null;
 };
 
@@ -508,7 +509,7 @@ export const FLASH_SHOT_LEAD = 0.2;
  * `top` the world y of the top of his cell. A painted jet starts here.
  */
 export const headPoint = (feet: Point, top: number, target: Point, monsterId = ""): Point => {
-  const spot = HEAD_SPOTS[monsterId] ?? HEAD_SPOT;
+  const spot = HEAD_SPOTS[championLookId(monsterId)] ?? HEAD_SPOT;
   const tall = Math.max(1, feet.y - top);
   const dx = target.x - feet.x;
   const side = dx === 0 ? 0 : Math.sign(dx) * Math.min(Math.abs(dx), tall * spot.lead);

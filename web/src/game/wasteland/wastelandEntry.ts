@@ -3,9 +3,11 @@ import {
   claimKrampus,
   devWastelandAttack,
   wastelandState,
+  type KrampusClaimReport,
   type WastelandState,
 } from "@/api/wasteland";
 import { ApiError } from "@/api/http";
+import type { YardResponse } from "@/api/types";
 import { WASTELAND_LOOKS, WastelandScreen, type WastelandLook } from "@/ui/wasteland/WastelandScreen";
 import { yardName } from "./wastelandMap";
 
@@ -39,6 +41,8 @@ export interface WastelandEntryDeps {
   /** The real attack, once the fights' route exists; left out, the DEV stand-in. */
   readonly attack?: (baseid: string, owner: number | null) => Promise<void>;
   readonly onClose?: () => void;
+  /** The claim's answer, for the yard to show Krampus in its cage or Chamber at once. */
+  readonly onClaimed?: (response: YardResponse<KrampusClaimReport>) => void;
 }
 
 const reason = (error: unknown): string =>
@@ -95,8 +99,13 @@ export const openWasteland = (deps: WastelandEntryDeps, look: WastelandLook = wa
       openOwn: () => load(null),
       claimKrampus: async () => {
         try {
-          await claimKrampus();
-          deps.notice("Krampus joins your yard!");
+          const response = await claimKrampus();
+          deps.onClaimed?.(response);
+          deps.notice(
+            response.report.into === "chamber"
+              ? "Krampus joins your yard! He waits frozen in your Champion Chamber."
+              : "Krampus joins your yard! He is in your Champion Cage.",
+          );
           const fresh = await load();
           if (fresh) screen.setState(fresh);
         } catch (error) {

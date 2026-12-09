@@ -25,15 +25,15 @@ import {
   KRAMPUS_SHARD_HIT_TICKS,
   KRAMPUS_SHARD_SECONDS,
   KRAMPUS_SHARD_SLOW,
-  KRAMPUS_ID,
+  isKrampus,
   krampusShardDamage,
   korathBreathDamage,
   korathBreathDelay,
-  krampusAuraRadius,
+  frostAuraRadius,
   krampusFreezeChance,
   krampusFreezeTicks,
   krampusSightCut,
-  krampusSlowPercent,
+  frostSlowPercent,
   LOOT_AURA_FRAMES,
   QUAKE_END_FRAME,
   QUAKE_FRAME_CYCLE,
@@ -3645,7 +3645,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
    */
   const onDeath = (creep: Creep): void => {
     // Krampus's frost thaws the moment it falls (beta 10).
-    if (creep.monsterId === KRAMPUS_ID && creep.aura) releaseFrost(creep, creep.aura);
+    if (isKrampus(creep.monsterId) && creep.aura) releaseFrost(creep, creep.aura);
     // `dieFinish` files every dead creep but a champion or a disposable one as
     // a corpse where it fell (`MonsterBase.as:1206-1217`).
     if (!creep.champion && !creep.disposable) {
@@ -4075,7 +4075,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     if (id === FOMOR_ID || hasLootAura(id, creep.level, creep.friendly, lootAura)) {
       creep.aura = { counter: 0, members: [] };
     }
-    if (id === KRAMPUS_ID) creep.aura = { counter: 0, members: [], towers: [] };
+    if (isKrampus(id)) creep.aura = { counter: 0, members: [], towers: [] };
     creep.hitFlags = championReach(id, creep.level, creep.power, creep.hitFlags);
   };
 
@@ -5652,7 +5652,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     }
     if (!target || target.hp <= 0) return;
     // Korath counts every swing towards his quake (`Korath.as:78`).
-    if (creep.champion && (creep.monsterId === KORATH_ID || creep.monsterId === KRAMPUS_ID)) {
+    if (creep.champion && (creep.monsterId === KORATH_ID || isKrampus(creep.monsterId))) {
       creep.hits += 1;
     }
     // A monster's shot is `rangedAttack`'s plain `damage`, outside the specialist
@@ -5684,7 +5684,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     if (creep.rank > 0) onAttack(creep, creep.damage * multiplier, null, target);
     if (creep.frost) frostHit(creep, creep.damage * multiplier, null, target);
     // Krampus's Frostbite (beta 10, `champions.ts`).
-    if (creep.champion && creep.monsterId === KRAMPUS_ID) {
+    if (creep.champion && isKrampus(creep.monsterId)) {
       frostbite(creep, creep.damage * KRAMPUS_FROSTBITE_SHARE, null, target);
       freezeRoll(creep, target);
     }
@@ -5796,7 +5796,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
    * is who the blow turns, for issue #195.
    */
   const strikeCreep = (creep: Creep, foe: Creep, by: Creep | null): number => {
-    const krampus = creep.champion && creep.monsterId === KRAMPUS_ID;
+    const krampus = creep.champion && isKrampus(creep.monsterId);
     if (!(creep.champion && creep.monsterId === KORATH_ID) && !krampus) {
       // A ranked Crabatron's critical hit doubles the blow (Lab "Critical Hits").
       const crit = critRoll(creep);
@@ -5848,7 +5848,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
    * over its gap ({@link korathBreathDamage}).
    */
   const fireAtFlyer = (creep: Creep, foe: Creep, by: Creep | null): void => {
-    if (creep.monsterId === KRAMPUS_ID) {
+    if (isKrampus(creep.monsterId)) {
       creep.shotCooldown += shardDelay(creep);
       flyerShots.push({
         shooter: creep,
@@ -5898,7 +5898,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       if (foe.hp <= 0 || foe.gone || byCreepId.get(foe.id) !== foe) continue;
       const shooter = shot.shooter;
       const standing = shooter.hp > 0 && !shooter.gone;
-      if (shooter.monsterId === KRAMPUS_ID) {
+      if (isKrampus(shooter.monsterId)) {
         chillCreep(foe, KRAMPUS_SHARD_SLOW, KRAMPUS_SHARD_SECONDS * TICKS_PER_SECOND);
         frostbite(shooter, shot.frostbite, foe, null);
       } else {
@@ -7797,8 +7797,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     const kept = new Set<Creep>();
     const keptTowers = new Set<Tower>();
     if (inBattle(krampus)) {
-      const radius = krampusAuraRadius(krampus.level);
-      const percent = krampusSlowPercent(krampus.level);
+      const radius = frostAuraRadius(krampus.monsterId, krampus.level);
+      const percent = frostSlowPercent(krampus.monsterId, krampus.level);
       const cut = krampusSightCut(krampus.level);
       const side = krampus.friendly ? TARGETS_ATTACKERS : TARGETS_DEFENDERS;
       const flags = side | TARGETS_GROUND | TARGETS_FLYING | TARGETS_INVISIBLE;
@@ -7867,7 +7867,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     const aura = creep.aura;
     if (!aura) return;
     if (creep.monsterId === FOMOR_ID) tickEnrage(creep, aura);
-    else if (creep.monsterId === KRAMPUS_ID) tickFrostAura(creep, aura);
+    else if (isKrampus(creep.monsterId)) tickFrostAura(creep, aura);
     else tickLootAura(creep, aura);
   };
 
@@ -7923,7 +7923,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       }
     }
     // Krampus's Blizzard Stomp (beta 10): the towers inside it freeze up.
-    if (creep.monsterId === KRAMPUS_ID && !creep.friendly) {
+    if (isKrampus(creep.monsterId) && !creep.friendly) {
       const ticksLong = KRAMPUS_BLIZZARD_SECONDS * TICKS_PER_SECOND;
       chillTowersNear(creep.x, creep.y, radius, KRAMPUS_BLIZZARD_SLOW, ticksLong);
     }
@@ -8429,7 +8429,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     if (creep.hp <= 0 || creep.gone) {
       // Krampus's frost thaws as soon as it falls or leaves (beta 10); Flash's
       // own auras keep their old behaviour.
-      if (creep.monsterId === KRAMPUS_ID && creep.aura) releaseFrost(creep, creep.aura);
+      if (isKrampus(creep.monsterId) && creep.aura) releaseFrost(creep, creep.aura);
       return;
     }
     if (creep.behaviour === "retreat") {
@@ -8455,7 +8455,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     if (creep.champion) {
       tickAura(creep);
       creep.frame += 1;
-      if ((creep.monsterId === KORATH_ID || creep.monsterId === KRAMPUS_ID) && quakeCheck(creep)) {
+      if ((creep.monsterId === KORATH_ID || isKrampus(creep.monsterId)) && quakeCheck(creep)) {
         moveCreep(creep);
         return;
       }
@@ -10170,7 +10170,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
           // one whose time is up (`tickWildChampions`) or one that retreated
           // is pruned here before `tickCreep` sees it again, and the walk-off
           // below starts only for an aura that holds creeps, not towers.
-          if (creep.monsterId === KRAMPUS_ID && creep.aura) releaseFrost(creep, creep.aura);
+          if (isKrampus(creep.monsterId) && creep.aura) releaseFrost(creep, creep.aura);
           // A champion whose aura still holds creeps walks off first (issue #222).
           if (creep.champion) startLeaving(creep);
           if (creep.homeBunker >= 0 && creep.hp <= 0) {

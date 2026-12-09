@@ -74,9 +74,20 @@ export const wastelandState = (owner?: number): Promise<WastelandState> =>
 export const callForHelp = (baseid: string | null): Promise<ApiEnvelope & { readonly call: WastelandState["call"] }> =>
   postJson(`${PATH}/help`, { baseid });
 
-/** The Ice Throne's Krampus into the yard's champions. Refusals: `krampusSoon`, `throneNotCleared`, `krampusClaimed`. */
-export const claimKrampus = (): Promise<YardResponse<{ readonly added: boolean }>> =>
-  postJson<YardResponse<{ readonly added: boolean }>>("/api/:apiVersion/bm/yard/wasteland/krampus/claim", {});
+/** What the claim reports: whether Krampus joined, and where (the cage, or frozen in the Chamber). */
+export interface KrampusClaimReport {
+  readonly added: boolean;
+  readonly into: "cage" | "chamber" | null;
+}
+
+/**
+ * The Ice Throne's Krampus into the yard's champions: into the cage, or frozen
+ * in the Champion Chamber when the cage holds another champion. Refusals:
+ * `krampusSoon`, `throneNotCleared`, `krampusClaimed`, `krampusNoRoom` (the
+ * cage is full and there is no Chamber; the claim is kept).
+ */
+export const claimKrampus = (): Promise<YardResponse<KrampusClaimReport>> =>
+  postJson<YardResponse<KrampusClaimReport>>("/api/:apiVersion/bm/yard/wasteland/krampus/claim", {});
 
 /** DEV only: a stand-in attack on `baseid` doing `damage` (the fight's own route comes from wasteland-fights). */
 export const devWastelandAttack = (

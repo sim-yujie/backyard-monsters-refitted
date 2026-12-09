@@ -361,7 +361,8 @@ export interface ChampionOwnership {
   readonly every: ChampionScope;
 }
 
-const CHAMPION_IDS = ["G1", "G2", "G3", "G4", "G5"] as const;
+/** Every ownable champion: Gorgo to Krallen, and the owned Krampus (G7, the Ice Throne's prize). */
+const CHAMPION_IDS = ["G1", "G2", "G3", "G4", "G5", "G7"] as const;
 
 /** The main yards in a scope, as `s`, with their owner as `u`. Takes `[since]` when active. */
 const scopeFrom = (active: boolean, join = "") => `
@@ -378,7 +379,7 @@ const championScope = async (em: EntityManager, active: boolean, now: number): P
     ),
     em.execute<{ k: number; n: string }[]>(`SELECT jsonb_array_length(${champions}) AS k, count(*) AS n ${scopeFrom(active)} GROUP BY 1`, params),
   ]);
-  const owned = CHAMPION_IDS.map((id, index) => ({ id, count: n(types.find((row) => Number(row.t) === index + 1)?.n) }));
+  const owned = CHAMPION_IDS.map((id) => ({ id, count: n(types.find((row) => `G${Number(row.t)}` === id)?.n) }));
   const most = Math.max(0, ...counts.map((row) => Number(row.k)));
   return {
     players: counts.reduce((sum, row) => sum + n(row.n), 0),

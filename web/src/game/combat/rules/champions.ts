@@ -28,6 +28,26 @@ export const KRALLEN_ID = "G5";
 /** Krampus, the frost tribe's champion: wild (`wildChampions.ts`), an enemy this Christmas. */
 export const KRAMPUS_ID = "G6";
 
+/**
+ * The player's own Krampus, the Ice Throne's prize (owner, 8 Dec 2026: "an
+ * OWNED Krampus L1, nerfed to champion par"): a champion type of its own, so
+ * its numbers (`championStats.ts` G7) never mix with the raid boss's (G6,
+ * `wildChampions.ts`). He fights, freezes and stomps as the boss does, each
+ * at his own level's numbers ({@link isKrampus}).
+ */
+export const OWNED_KRAMPUS_ID = "G7";
+
+/** Whether a champion id is a Krampus, the raid's (G6) or a player's own (G7). */
+export const isKrampus = (id: string | undefined): boolean =>
+  id === KRAMPUS_ID || id === OWNED_KRAMPUS_ID;
+
+/**
+ * The champion whose art an id draws with: the owned Krampus wears the raid
+ * Krampus's sheets, portraits and effects (no art of his own yet), every
+ * other champion its own.
+ */
+export const championLookId = (id: string): string => (id === OWNED_KRAMPUS_ID ? KRAMPUS_ID : id);
+
 /** Krallen clamps her power level to 2 before anything reads it (`Krallen.as:15`, `:25`). */
 export const KRALLEN_MAX_POWER_LEVEL = 2;
 
@@ -81,6 +101,7 @@ export const MELEE_REACH_CHAMPIONS: readonly string[] = [
   KORATH_ID,
   KRALLEN_ID,
   KRAMPUS_ID,
+  OWNED_KRAMPUS_ID,
 ];
 
 /**
@@ -131,12 +152,12 @@ export const hasFlame = (id: string, power: number): boolean =>
  */
 export const hasFireball = (id: string, level: number, power: number): boolean =>
   (id === KORATH_ID && power >= KORATH_POWER_FIREBALL && level > 3) ||
-  (id === KRAMPUS_ID && level >= KRAMPUS_ICE_SHARDS_LEVEL);
+  (isKrampus(id) && level >= KRAMPUS_ICE_SHARDS_LEVEL);
 
 /** The quake, from power level 3 at level 5 and up (`Korath.as:184`). */
 export const hasQuake = (id: string, level: number, power: number): boolean =>
   (id === KORATH_ID && power >= KORATH_POWER_STOMP && level > 4) ||
-  (id === KRAMPUS_ID && level >= KRAMPUS_BLIZZARD_LEVEL);
+  (isKrampus(id) && level >= KRAMPUS_BLIZZARD_LEVEL);
 
 /** The fireball deals a quarter of his damage, as an `int` (`Korath.as:114`). */
 export const KORATH_FIREBALL_DIVISOR = 4;
@@ -389,14 +410,26 @@ export const KRAMPUS_AURA_INTERVAL = 30;
  * to reduce 'visibility range' of tower". The slow at Krampus's level, as a
  * share, now on the other side's MONSTERS only: a chilled monster moves and
  * swings that much slower. Towers are no longer slowed by it; they see less
- * far instead ({@link krampusSightCut}). Its `buffs` ladder
- * (`wildChampions.ts`): PROPOSED 15% at level 1 up to 40% at level 6.
+ * far instead ({@link krampusSightCut}). Its `buffs` ladder, the boss's
+ * (`wildChampions.ts` G6): PROPOSED 15% at level 1 up to 40% at level 6; a
+ * player's own Krampus's (`championStats.ts` G7): 15% up to 30%. By id, so
+ * each fights with his own.
  */
-export const krampusAuraSlow = (level: number): number => championStat(KRAMPUS_ID, "buffs", level);
+export const frostAuraSlow = (id: string, level: number): number =>
+  championStat(id, "buffs", level);
 
-/** The aura's radius, in the engine's range space (`buffRadius`): PROPOSED 200 to 300. */
-export const krampusAuraRadius = (level: number): number =>
-  championStat(KRAMPUS_ID, "buffRadius", level);
+/** The raid Krampus's (G6) slow at a level ({@link frostAuraSlow}). */
+export const krampusAuraSlow = (level: number): number => frostAuraSlow(KRAMPUS_ID, level);
+
+/**
+ * The aura's radius of a Krampus (G6 or G7), in the engine's range space
+ * (`buffRadius`): PROPOSED 200 to 300.
+ */
+export const frostAuraRadius = (id: string, level: number): number =>
+  championStat(id, "buffRadius", level);
+
+/** The raid Krampus's (G6) aura radius at a level ({@link frostAuraRadius}). */
+export const krampusAuraRadius = (level: number): number => frostAuraRadius(KRAMPUS_ID, level);
 
 /**
  * How much shorter a tower's sight is while its middle is inside Krampus's
@@ -501,8 +534,11 @@ export const krampusFreezeTicks = (level: number): number =>
   Math.round(krampusRung(KRAMPUS_FREEZE_SECONDS, level) * TICKS_PER_SECOND);
 
 /** The slow in whole percent, 0-90, for the towers' tick count (integers: same everywhere). */
-export const krampusSlowPercent = (level: number): number =>
-  Math.max(0, Math.min(90, Math.round(krampusAuraSlow(level) * 100)));
+export const frostSlowPercent = (id: string, level: number): number =>
+  Math.max(0, Math.min(90, Math.round(frostAuraSlow(id, level) * 100)));
+
+/** The raid Krampus's (G6) slow at a level, whole percent ({@link frostSlowPercent}). */
+export const krampusSlowPercent = (level: number): number => frostSlowPercent(KRAMPUS_ID, level);
 
 /* ── Counters: what a champion shrugs off (beta 10) ──────────────────────── */
 
@@ -540,7 +576,7 @@ export interface ImmuneFighter {
 export const immuneTo = (what: ImmuneTo, fighter: ImmuneFighter): boolean => {
   if (!fighter.champion) return false;
   const id = fighter.monsterId;
-  if (what === "stun") return id === KRAMPUS_ID;
+  if (what === "stun") return isKrampus(id);
   const hide = id === DRULL_ID && hasAbility(id, fighter.abilities, "obsidianHide");
   if (what === "burn") return hide;
   return hide || hasFlame(id, fighter.power);

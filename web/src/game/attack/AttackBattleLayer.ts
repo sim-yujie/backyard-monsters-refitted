@@ -14,7 +14,7 @@ import { FomorBoltFx, boltSize, paintedFomorBolt } from "./fomorBolt/fomorBoltFx
 import {
   KORATH_ID,
   KRAMPUS_ICE_SHARDS_LEVEL,
-  KRAMPUS_ID,
+  isKrampus,
   QUAKE_STRIKE_FRAME,
   championPower,
   krampusAuraRadius,
@@ -1686,7 +1686,7 @@ export class AttackBattleLayer {
     this.syncFrozenTowers(frozen);
     if (this.frostBake) {
       for (const view of this.views.values()) {
-        if (view.monsterId === KRAMPUS_ID && view.quakeTick !== Number.NEGATIVE_INFINITY) {
+        if (isKrampus(view.monsterId) && view.quakeTick !== Number.NEGATIVE_INFINITY) {
           this.frostBake.stompStart(tick, view.id, view.quakeTick + QUAKE_STRIKE_FRAME);
         }
       }
@@ -2185,7 +2185,7 @@ export class AttackBattleLayer {
       if (`G${champion.t}` === KORATH_ID) {
         this.preloadBreath();
       }
-      if (`G${champion.t}` === KRAMPUS_ID && champion.l >= KRAMPUS_ICE_SHARDS_LEVEL) this.krampusSpikes?.preload();
+      if (isKrampus(`G${champion.t}`) && champion.l >= KRAMPUS_ICE_SHARDS_LEVEL) this.krampusSpikes?.preload();
     }
     // And the defence's, so a bunker's monsters and the caged champions come
     // out drawn rather than as markers while their sheets arrive (#195, #310).
@@ -2210,7 +2210,7 @@ export class AttackBattleLayer {
       if (`G${caged.t}` === KORATH_ID) {
         this.preloadBreath();
       }
-      if (`G${caged.t}` === KRAMPUS_ID && caged.l >= KRAMPUS_ICE_SHARDS_LEVEL) this.krampusSpikes?.preload();
+      if (isKrampus(`G${caged.t}`) && caged.l >= KRAMPUS_ICE_SHARDS_LEVEL) this.krampusSpikes?.preload();
     }
   }
 
@@ -3097,7 +3097,7 @@ export class AttackBattleLayer {
   private bakeKrampus(): { id: number; level: number; feet: Point; top: number; heading: number }[] {
     const out: { id: number; level: number; feet: Point; top: number; heading: number }[] = [];
     for (const view of this.views.values()) {
-      if (view.monsterId !== KRAMPUS_ID || view.felledTick !== Number.NEGATIVE_INFINITY || !view.snapshot) continue;
+      if (!isKrampus(view.monsterId) || view.felledTick !== Number.NEGATIVE_INFINITY || !view.snapshot) continue;
       if (view.snapshot.hp <= 0) continue;
       out.push({ id: view.id, level: view.snapshot.level, feet: { x: view.lastX, y: view.lastY }, top: view.top, heading: view.heading });
     }
@@ -3883,7 +3883,7 @@ export class AttackBattleLayer {
     if (event.kind === "quake") {
       const at = groundWorld(event.ix, event.iy, this.origin);
       const stomper = this.views.get(event.creepId);
-      if (this.frostBake && !this.frostBake.failed && stomper?.monsterId === KRAMPUS_ID) {
+      if (this.frostBake && !this.frostBake.failed && stomper && isKrampus(stomper.monsterId)) {
         // Krampus's Blizzard Stomp (neon's) in place of Korath's rings (the rings should its atlas have failed).
         // A defending Krampus (the Ice Throne's) chills no tower, so none is iced (the engine's `quake`).
         const towers = stomper.snapshot?.friendly !== true;

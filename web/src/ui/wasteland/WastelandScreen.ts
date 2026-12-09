@@ -449,6 +449,10 @@ export class WastelandScreen {
         button(called ? "Stop calling" : `${CALL_ICON} Call for help`, "btn btn--secondary wl-card__help", () => void this.call(called ? null : yard.baseid)),
       );
     }
+    // Claimed: where to find him (the claim puts him in the cage, or frozen in the Chamber).
+    if (own && yard.kind === "throne" && state.throne.claimed) {
+      card.append(el("p", "wl-card__line", "Krampus is yours: find him in your Champion Cage or Chamber."));
+    }
     if (own && yard.kind === "throne" && state.throne.cleared && !state.throne.claimed) {
       const claim = button("Claim Krampus", "btn btn--primary wl-card__claim", () => void this.actions.claimKrampus());
       claim.disabled = !state.throne.claimable;
