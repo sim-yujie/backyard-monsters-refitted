@@ -1959,4 +1959,26 @@ export const CHAMPION_PROPS: Readonly<Record<string, ChampionCombatStat>> = {
       bonusBuffs: [0],
     },
   },
+  // G7 Krampus
+  G7: {
+    t: 7,
+    name: "Krampus",
+    props: {
+      speed: [1.3, 1.5, 1.7, 1.9, 2.1, 2.3],
+      health: [30000, 62000, 94000, 116000, 138000, 165000],
+      damage: [1500, 1800, 2200, 2700, 3200, 3800],
+      range: [35, 45, 55, 60, 65, 65],
+      buffs: [0.15, 0.18, 0.21, 0.24, 0.27, 0.3],
+      buffRadius: [200, 220, 240, 260, 280, 300],
+      bucket: [200],
+      targetGroup: [0],
+      movement: ["ground"],
+      attack: ["melee"],
+      bonusSpeed: [0.1, 0.2, 0.4],
+      bonusHealth: [5000, 11000, 20000],
+      bonusDamage: [200, 440, 800],
+      bonusRange: [0, 0, 0],
+      bonusBuffs: [0],
+    },
+  },
 };

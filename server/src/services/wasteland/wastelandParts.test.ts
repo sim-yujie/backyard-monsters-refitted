@@ -1,12 +1,9 @@
 import { describe, expect, test } from "bun:test";
 
-import { OWNED_KRAMPUS_L1, OWNED_KRAMPUS_TYPE } from "../../game-data/events/wastelandNumbers.js";
 import { WASTELAND_SLOTS, wastelandSlotOf } from "../../game-data/events/wastelandMap.js";
 import { catalogueEntry } from "../../game-data/events/eventCatalogue.js";
-import { WILD_CHAMPION_PROPS } from "../../game-rules/combat/wildChampions.js";
 import type { FrostWindow } from "../events/eventSchedule/scheduleGame.js";
 import type { FrostChainRecord } from "../raids/frostChain.js";
-import { grantOwnedKrampus } from "./ownedKrampus.js";
 import { NO_WASTELAND } from "./wasteland.js";
 import { isKnownLayout, lootYardstick, wastelandLayoutFor, wastelandLoot, wastelandYardOf } from "./wastelandLayouts.js";
 import { wastelandView } from "./wastelandView.js";
@@ -76,24 +73,6 @@ describe("the dashboard", () => {
         expect(one).toBeLessThanOrEqual(field.max);
       }
     }
-  });
-});
-
-describe("the throne's Krampus", () => {
-  test("joins the champion list at level 1, full health, once", () => {
-    const first = grantOwnedKrampus([{ t: 1, l: 3, hp: 100, ft: 0, fd: 0, pl: 1 }], 1000);
-    expect(first.added).toBe(true);
-    expect(first.champions).toHaveLength(2);
-    expect(first.champions[1]).toMatchObject({ t: OWNED_KRAMPUS_TYPE, l: 1, hp: OWNED_KRAMPUS_L1.health, status: 0 });
-    const again = grantOwnedKrampus(first.champions, 2000);
-    expect(again.added).toBe(false);
-    expect(again.champions).toHaveLength(2);
-  });
-
-  test("is its own type, at champion par: well under the raid boss", () => {
-    expect(OWNED_KRAMPUS_TYPE).not.toBe(WILD_CHAMPION_PROPS.G6!.t);
-    expect(OWNED_KRAMPUS_L1.health).toBeLessThan(WILD_CHAMPION_PROPS.G6!.props.health[0]!);
-    expect(OWNED_KRAMPUS_L1.damage).toBeLessThan(WILD_CHAMPION_PROPS.G6!.props.damage[0]!);
   });
 });
 

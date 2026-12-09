@@ -23,6 +23,7 @@
 import { classicLook } from "./classicLook";
 import { artUrl } from "../artUrl";
 import { hasSkin, type MonsterSkin } from "./attack/monsterSkins";
+import { championLookId } from "./combat/rules/champions";
 
 /** The monsters with a painting: C1-C17, C19 and the Inferno ones IC1-IC8. */
 export const PAINTED_MONSTERS: ReadonlySet<string> = new Set([
@@ -73,7 +74,9 @@ export const monsterPortrait = (id: string, size: PortraitSize, skin?: MonsterSk
   );
 
 /** The painting's file name (no extension) for a champion at a level, or null. */
-export const paintedChampionFile = (id: string, level: number): string | null => {
+export const paintedChampionFile = (champion: string, level: number): string | null => {
+  // The owned Krampus (G7) wears the raid Krampus's portraits (`championLookId`).
+  const id = championLookId(champion);
   const levels = PAINTED_CHAMPION_LEVELS[id];
   if (levels === undefined) return null;
   if (levels === "all") return id;
@@ -95,7 +98,8 @@ export const ORIGINAL_CHAMPION_LEVEL: Readonly<Record<string, Readonly<Record<Po
  * the originals are `G1_L3-150.png` and `G1_L3-small.png`. The caller clamps
  * the level to the champion's top one where it knows it.
  */
-export const championPortrait = (id: string, level: number, size: PortraitSize): Portrait => {
+export const championPortrait = (champion: string, level: number, size: PortraitSize): Portrait => {
+  const id = championLookId(champion);
   const at = Math.max(1, Math.trunc(level) || 1);
   const file = paintedChampionFile(id, at);
   const original = ORIGINAL_CHAMPION_LEVEL[id]?.[size] ?? at;
@@ -135,7 +139,7 @@ export interface PortraitCrop {
  * when the champion has no table (Krallen).
  */
 export const championCrop = (id: string, level: number): PortraitCrop | null => {
-  const boxes = CHAMPION_CREATURE_BOX[id];
+  const boxes = CHAMPION_CREATURE_BOX[championLookId(id)];
   if (boxes === undefined || boxes.length === 0) return null;
   const at = Math.min(Math.max(Math.trunc(level) || 1, 1), boxes.length);
   const [left, top, right, bottom] = boxes[at - 1]!;

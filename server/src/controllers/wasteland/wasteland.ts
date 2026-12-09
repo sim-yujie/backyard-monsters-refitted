@@ -106,11 +106,18 @@ export const krampusClaimAction = defineYardAction({
     const stored = await readWasteland(em, user.userid);
     if (stored.runStart === null || stored.throneClearedAt === null) throw yardRefusedErr("throneNotCleared", "Clear the Ice Throne first.");
     if (stored.krampusClaimedAt !== null) throw yardRefusedErr("krampusClaimed", "You have claimed Krampus already.");
-    const granted = grantOwnedKrampus(save.champion, now);
+    // Into the cage, else the Chamber; `409 krampusNoRoom` (claim kept) when neither has room.
+    const granted = grantOwnedKrampus(save, now);
     if (!(await markKrampusClaimed(em, user.userid, stored.runStart, now))) {
       throw yardRefusedErr("krampusClaimed", "You have claimed Krampus already.");
     }
-    return { report: { added: granted.added }, slices: { champion: granted.champions } };
+    return {
+      report: { added: granted.added, into: granted.into },
+      slices: {
+        champion: granted.champions,
+        ...(granted.buildingdata ? { buildingdata: granted.buildingdata } : {}),
+      },
+    };
   },
 });
 

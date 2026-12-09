@@ -327,9 +327,10 @@ describe("MONSTER_PROPS", () => {
 });
 
 describe("CHAMPION_PROPS", () => {
-  it("holds all five champions with the `t` an attack save carries", () => {
+  it("holds all six ownable champions with the `t` an attack save carries", () => {
     expect(Object.keys(CHAMPION_PROPS)).toEqual(Object.keys(championStats));
-    expect(Object.values(CHAMPION_PROPS).map((one) => one.t)).toEqual([1, 2, 3, 4, 5]);
+    // Gorgo to Krallen, and the player's own Krampus (G7, the Ice Throne's prize).
+    expect(Object.values(CHAMPION_PROPS).map((one) => one.t)).toEqual([1, 2, 3, 4, 5, 7]);
     expect(CHAMPION_PROPS.G1?.name).toBe("Gorgo");
   });
 

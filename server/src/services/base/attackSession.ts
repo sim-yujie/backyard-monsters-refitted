@@ -9,6 +9,7 @@ import {
   hasHabits,
   hasMode,
   isFrozenHabits,
+  isWildChampion,
   isZeroBrain,
   parseBrain,
   parseDefenderForces,
@@ -216,7 +217,10 @@ export const healthOf = (champions: unknown): ChampionHealth | undefined => {
   const out: Record<string, number> = {};
   for (const champion of champions) {
     const t = (champion as { t?: unknown } | null)?.t;
-    if (typeof t !== "number" || !Number.isInteger(t) || t < 1 || t > 5) continue;
+    // Every ownable champion: Gorgo to Krallen, and the owned Krampus (G7); never a wild one.
+    if (typeof t !== "number" || !Number.isInteger(t)) continue;
+    const id = championByType(t);
+    if (id === undefined || isWildChampion(id)) continue;
     const hp = Number((champion as { hp?: unknown }).hp);
     out[String(t)] = Number.isFinite(hp) ? Math.max(0, Math.floor(hp)) : 0;
   }

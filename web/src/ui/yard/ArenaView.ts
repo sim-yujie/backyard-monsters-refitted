@@ -261,7 +261,7 @@ export class ArenaView {
     if (crystal) pickSegment(controls.unlocks, fighter.unlocks);
     else
       controls.noUnlocks.textContent =
-        fighter.t === 6 ? "Abilities come with his level." : "Krallen has no special abilities.";
+        fighter.t === 6 || fighter.t === 7 ? "Abilities come with his level." : "Krallen has no special abilities.";
     const names = arenaAbilities(fighter);
     // Krallen's note says it all: no second "none" line under it.
     controls.abilities.hidden = !crystal && names.length === 0;
