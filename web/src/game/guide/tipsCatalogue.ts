@@ -90,7 +90,7 @@ export const TIPS: Readonly<Partial<Record<GuideScreen, readonly Tip[]>>> = {
   ],
   [GuideScreen.REPAIR]: [
     {
-      text: "Damaged buildings stop working. Repair them here, or use Repair all on the banner.",
+      text: "Damaged buildings stop working. Repair them here: it's free and needs no worker.",
       target: [TutTarget.REPAIR, TutTarget.REPAIR_ALL],
     },
   ],

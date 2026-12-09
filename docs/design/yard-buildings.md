@@ -881,9 +881,13 @@ already deletes them with the building entry (`buildingdata[id].m`).
 
 `POST /bm/yard/repair` `ids` or `all=1` sets `rE` on each damaged building (free, no worker, heals at
 `ceil(max / min(3600, repairTime))` per second, BB §9); catch-up heals. `POST /bm/yard/repair/instant`
-(`FIX`) finishes every running repair for the §2.6 price. After a load with damaged buildings, one
-banner "Your yard was attacked: 14 buildings damaged [Repair all]" replaces the original popup.
-Clicks: repair everything 1.
+(`FIX`) finishes every running repair for the §2.6 price. On each visit to an own yard (main,
+outpost, Inferno) with buildings damaged and not repairing, Flash's "Call the repairman!" window opens
+once (`BASE.as:2063-2110`; owner, Review Desk 9 Dec 2026, in place of the earlier one-line banner):
+"Your base has 14 damaged buildings. ...", **Start the repairs** (= repair all, Flash's `repair1`
+sound) and the highlighted **Repair Now** (repair all, then the Shop on its Repairs card, `FIX`). No
+close button; Escape and the backdrop do nothing. It waits its turn with the yard's other pop-ups
+(`web/src/game/yard/plugins/damageWindow.ts`). Picture: Flash's duct-tape monster in both looks (owner, 9 Dec 2026). Clicks: repair everything 1.
 
 As built (#113): `repairTime` per type comes from its own generated table
 (`web/tools/gen-repair-times.mjs` → `server/src/game-data/repairTimes.ts` and
@@ -961,7 +965,7 @@ original drew "Repairing" and the filling health bar, `client/scripts/com/monste
 | WP3.2 | Storage cap enforcement | new `services/yard/credit.ts`; every earlier refund path switched to it (`upgrade.ts`, `locker.ts`, `hatchery.ts`) | WP3.1 | S |
 | WP3.3 | Build menu, build, cancel build, instant build | new `services/yard/build.ts`, `controllers/yard/build.ts`; `web/src/ui/yard/BuildMenu.ts`, `web/src/game/yard/BuildPlacement.ts` | Phase 1 | L |
 | WP3.4 | Recycle | new `services/yard/recycle.ts`, `controllers/yard/recycle.ts`; panel action in `buildingActions.ts` | WP3.2 | M |
-| WP3.5 | Repair, repair all, FIX, attack banner | new `services/yard/repair.ts`, `controllers/yard/repair.ts`, `services/yard/catchUpRepairs.ts`; `web/src/ui/yard/DamageBanner.ts` | WP3.1 | M |
+| WP3.5 | Repair, repair all, FIX, damaged buildings window | new `services/yard/repair.ts`, `controllers/yard/repair.ts`, `services/yard/catchUpRepairs.ts`; `web/src/ui/yard/DamageWindow.ts` (was the banner `DamageBanner.ts`) | WP3.1 | M |
 | WP3.6 | Mushrooms | new `services/yard/mushrooms.ts`, `catchUpMushrooms.ts`, `controllers/yard/mushrooms.ts`; `yardModel.ts` (remove the tint) | Phase 1 | S |
 | WP3.7 | Map Room cap and world join, Radio removal | `web/tools/gen-building-costs.mjs` (cap 11 at 2, drop 113), regenerated tables; `services/yard/catchUpBuildings.ts` (Map Room completion hook, migrations); `buildingInfo.ts` (Open map) | Phase 1 | S |
 
@@ -1400,7 +1404,7 @@ issue for the bulk-add part.
 | WP3.2 | Storage cap enforcement on every credit | `creditResources`, "need more silos" messages | 3 | must |
 | WP3.3 | Build menu, build, cancel build, instant build | Palette, placement, walls/traps instant, server build route | 3 | must |
 | WP3.4 | Recycle | 50% refund, decorations to inventory, refusal rules | 3 | should |
-| WP3.5 | Repair, repair all, Repair now | Repair routes, healing in catch-up, post-attack banner | 3 | must |
+| WP3.5 | Repair, repair all, Repair now | Repair routes, healing in catch-up, "Call the repairman!" window (was a banner) | 3 | must |
 | WP3.6 | Mushrooms | Respawn in catch-up, pick route with server-decided reward | 3 | should |
 | WP3.7 | Map Room level cap and Radio removal | Cap at L2, L2 completion joins Map Room 2, TH6 gate, Radio refund | 3 | should |
 | WP4.1 | Academy server routes | train, cancel, finish, instant, catch-up completion | 4 | must |

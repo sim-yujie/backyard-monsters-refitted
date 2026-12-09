@@ -32,7 +32,6 @@ import { coinBalance, onCoinBalance } from "@/game/eventCoins";
 import { coinAmount, coinWords } from "./events/coinUi";
 import { lockArt } from "./lockArt";
 import { RESOURCE_KEYS, RESOURCE_NAMES, resourceAmount, resourceName, restyleIcon, type ResourceKey } from "./resourceIcon";
-import { DamageBanner } from "./yard/DamageBanner";
 import { ShinyButton } from "./yard/ShinyButton";
 import { artUrl } from "../artUrl";
 
@@ -57,8 +56,8 @@ import { artUrl } from "../artUrl";
  * amber when the silo is full, with the painted "storage full" mark on the
  * pile and, in the corner, "15M/15M" (the text cut, 28 Oct); a Workers
  * control (the worker and "free/total") that goes
- * to the job finishing soonest; and the post-attack "N buildings damaged
- * [Repair all]" line in the notice dock (`DamageBanner`, design §5.5). The
+ * to the job finishing soonest. (Damaged buildings get Flash's "Call the
+ * repairman!" window, `game/yard/plugins/damageWindow.ts`, design §5.5.) The
  * map, the attack screen and a foreign yard have no binding and show the
  * amounts alone. On the main yard each resource also carries what the player
  * makes of it an hour, "+12,400/h" (#280, `incomeRate.ts`), dimmed while
@@ -311,8 +310,6 @@ export class Hud {
   /** What a full readout says: {@link INFERNO_FULL_NOTE} while the Inferno yard is bound. */
   private fullNote = FULL_NOTE;
   private unsubscribeYard: (() => void) | null = null;
-  /** The post-attack "N buildings damaged [Repair all]" line, while bound (§5.5). */
-  private damageBanner: DamageBanner | null = null;
   /** Protection time, level bar and running boosts under the corner bar. */
   private status: HudStatus | null = null;
   /** The own outpost's bonus chips under the bar's right end (`OutpostBonus.ts`). */
@@ -761,15 +758,12 @@ export class Hud {
     if (!binding) this.releaseHeld();
     this.unsubscribeYard?.();
     this.unsubscribeYard = null;
-    this.damageBanner?.destroy();
-    this.damageBanner = null;
     this.status?.destroy();
     this.status = null;
     this.outpostBonus?.destroy();
     this.outpostBonus = null;
     this.yardBinding = binding;
     if (binding) {
-      this.damageBanner = new DamageBanner(binding);
       if (this.corner) {
         this.status = new HudStatus(binding);
         this.element.append(this.status.element);
@@ -936,7 +930,6 @@ export class Hud {
    */
   private onYardChange(change: YardChange): void {
     if (change.reason === YardChangeReason.AWAY) return;
-    this.damageBanner?.refresh();
     if (change.reason !== YardChangeReason.PENDING) this.syncYard();
     else if (this.offers && this.bubbleFor) {
       const readout = this.readouts.get(this.bubbleFor);
