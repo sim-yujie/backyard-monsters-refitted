@@ -135,7 +135,7 @@ import {
 import type { VacuumPlan } from "./vacuum.js";
 import type { BrainKey, BrainWeights, ChampionLesson } from "./brain.js";
 import { CURIOUS_EVERY, habitMind, hasHabits } from "./habits.js";
-import { buildPathGrid, cellOf, GRID_WIDTH, pointTarget } from "./grid.js";
+import { buildPathGrid, cellOf, footprintCellAxis, GRID_WIDTH, pointTarget } from "./grid.js";
 import {
   FOMOR_CROWD_CAP,
   FOMOR_CROWD_RANGE,
@@ -406,8 +406,15 @@ const GRID_HALF = GRID_WIDTH >> 1;
  * The yard middle of the grid cell nearest `value` along one axis, kept
  * within a building's own cells (`anchor` its grid anchor, `size` its extent).
  */
-const ownCellMiddle = (value: number, anchor: number, size: number): number => {
-  const first = Math.trunc(anchor * 0.1 + GRID_HALF);
+const ownCellMiddle = (
+  value: number,
+  anchor: number,
+  size: number,
+  footprintCells: boolean,
+): number => {
+  const first = footprintCells
+    ? footprintCellAxis(anchor, GRID_WIDTH)
+    : Math.trunc(anchor * 0.1 + GRID_HALF);
   const last = first + Math.ceil(size * 0.1) - 1;
   const cell = Math.trunc(value * 0.1 + GRID_HALF);
   return ((cell < first ? first : cell > last ? last : cell) - GRID_HALF) * 10 + 5;
@@ -895,6 +902,19 @@ export interface BattleOptions {
    * server's replay of its session), which plays as it was fought.
    */
   readonly wallStopsChase?: boolean;
+  /**
+   * Whether a building holds the pathing cells whose corner lies in its
+   * footprint (owner, 9 Dec 2026; `PathGridOptions.footprintCells`). A creep
+   * walks along cell corners, so a building whose anchor ends in 5, off
+   * Flash's 10-unit lattice, used to leave the cell past its far edge open
+   * though half of it lay under the building: Gorgo walked along a wall line
+   * 5 units inside it and stopped inside it to break a wall (yardtester's
+   * yard, 6 Dec 2026). On the lattice the cells are the same. Absent or true,
+   * the cells are the footprint's; false is the rule before, for an attack
+   * started under older rules (the server's replay of its session), which
+   * plays as it was fought.
+   */
+  readonly footprintCells?: boolean;
 }
 
 /**
@@ -2753,7 +2773,12 @@ const compareIds = (one: string, other: string): number => {
  */
 export const createBattle = (yard: EngineYard, options: BattleOptions): Battle => {
   const rng: Rng = mulberry32(options.seed);
-  const grid: PathGrid = buildPathGrid(yard);
+  /**
+   * A building holds the grid cells whose corner lies in its footprint, and a
+   * creep on foot cuts no wall's corner (`BattleOptions.footprintCells`).
+   */
+  const footprintCellsRules = options.footprintCells !== false;
+  const grid: PathGrid = buildPathGrid(yard, { footprintCells: footprintCellsRules });
   const index: CreepIndex<Creep> = createCreepIndex<Creep>();
 
   const end = createEndFacts(yard);
@@ -5398,6 +5423,22 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   };
 
   /**
+   * The waypoints a creep on foot walks of a route of two or more. The first
+   * is its own cell's corner; walking to it is a no-op, so it is dropped.
+   * Since the owner's 9 Dec 2026 rule (`BattleOptions.footprintCells`) it is
+   * kept when the straight walk from where the creep stands to the second
+   * would cut through a standing wall, so it steps onto its corner first.
+   */
+  const walkedWaypoints = (creep: Creep, waypoints: readonly Cart[]): Cart[] => {
+    const second = waypoints[1] as Cart;
+    const cuts =
+      footprintCellsRules &&
+      !creep.ignoreWalls &&
+      grid.crossesWall(creep.ix, creep.iy, second.x, second.y);
+    return waypoints.slice(cuts ? 0 : 1);
+  };
+
+  /**
    * Sets a creep on its way to a building: straight for a flyer, by the grid on foot.
    *
    * With `keep`, a creep on foot that is already walking to a target takes the
@@ -5436,10 +5477,23 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     creep.targetBuilding = wall ? wall.id : chosen.id;
     creep.waypointIndex = 0;
     if (route.waypoints.length > 1) {
-      // The first waypoint is the creep's own cell; walking to it is a no-op.
-      creep.waypoints = route.waypoints.slice(1);
+      creep.waypoints = walkedWaypoints(creep, route.waypoints);
     } else {
       creep.waypoints = [{ x: chosen.x, y: chosen.y }];
+      // Beside its target the route is the creep's own corner alone, and it
+      // walks at the building's top corner. Since the owner's 9 Dec 2026 rule
+      // (`BattleOptions.footprintCells`), when that walk cuts through a
+      // standing wall it steps onto its corner and walks to the nearest point
+      // of the building instead.
+      const own = route.waypoints[0];
+      if (
+        own &&
+        footprintCellsRules &&
+        !creep.ignoreWalls &&
+        grid.crossesWall(creep.ix, creep.iy, chosen.x, chosen.y)
+      ) {
+        creep.waypoints = [{ x: own.x, y: own.y }, sightPointOf(own.x, own.y, chosen)];
+      }
     }
     creep.atTarget = false;
   };
@@ -6724,6 +6778,21 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     let waypoint = creep.waypoints[creep.waypointIndex] as Cart;
     // `move()` drains waypoints within 10 screen px (`CreepBase.as:1494-1503`).
     while (screenDistanceSquared(creep.ix, creep.iy, waypoint.x, waypoint.y) <= 100) {
+      // Turning early cuts the corner. A creep on foot no longer cuts one
+      // through a standing wall (owner, 9 Dec 2026,
+      // `BattleOptions.footprintCells`): it walks on to the waypoint itself
+      // first, then turns.
+      const next = creep.waypoints[creep.waypointIndex + 1];
+      if (
+        footprintCellsRules &&
+        next &&
+        !creep.ignoreWalls &&
+        (creep.ix !== waypoint.x || creep.iy !== waypoint.y) &&
+        grid.crossesWall(creep.ix, creep.iy, next.x, next.y)
+      ) {
+        stepCreepUpTo(creep, waypoint.x, waypoint.y, speed);
+        return;
+      }
       creep.waypointIndex += 1;
       if (creep.waypointIndex >= creep.waypoints.length) {
         // The route ran out: a melee creep is where it was going.
@@ -6752,6 +6821,22 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     const id = grid.wallAt(cellOf(Math.trunc(waypoint.x), Math.trunc(waypoint.y)));
     const wall = id >= 0 ? buildingOf(id) : null;
     return !!wall && wall.hp > 0;
+  };
+
+  /**
+   * {@link stepCreep}, landing on the point when it is nearer than a step,
+   * for a creep that must stand on its waypoint before it turns.
+   */
+  const stepCreepUpTo = (creep: Creep, toX: number, toY: number, speed: number): void => {
+    if (screenDistanceSquared(creep.ix, creep.iy, toX, toY) <= speed * speed) {
+      creep.ix = toX;
+      creep.iy = toY;
+      const cart = rangePointOf(creep.ix, creep.iy);
+      creep.x = cart.x;
+      creep.y = cart.y;
+      return;
+    }
+    stepCreep(creep, toX, toY, speed);
   };
 
   /** `speed` screen px towards a yard point, as {@link moveCreep} takes them. */
@@ -6897,8 +6982,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     return grid.lineOfSight(
       creep.x,
       creep.y,
-      ownCellMiddle(sight.x, building.cx, building.w),
-      ownCellMiddle(sight.y, building.cy, building.h),
+      ownCellMiddle(sight.x, building.cx, building.w, footprintCellsRules),
+      ownCellMiddle(sight.y, building.cy, building.h, footprintCellsRules),
       building.id,
     );
   };
@@ -7955,7 +8040,9 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       }
     }
     creep.waypoints =
-      route.waypoints.length > 1 ? route.waypoints.slice(1) : [{ x: ally.ix, y: ally.iy }];
+      route.waypoints.length > 1
+        ? walkedWaypoints(creep, route.waypoints)
+        : [{ x: ally.ix, y: ally.iy }];
   };
 
   /** `ChampionBase.changeModeAttack` (`:288-293`): back to buildings. */

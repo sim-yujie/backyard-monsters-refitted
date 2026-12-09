@@ -714,6 +714,9 @@ describe("Krallen by Flash's rules (patch 8.6, owner 25 Nov 2026)", () => {
       seed: 12345,
       bunkers: bunkerGarrisons(walled.buildingdata),
       ...(flashKrallen === undefined ? {} : { flashKrallen }),
+      // Rules before 8.6 lay the grid out as before the owner's 9 Dec 2026
+      // footprint-cells fix too.
+      ...(flashKrallen === false ? { footprintCells: false } : {}),
     });
     battle.apply({
       kind: "fling",

@@ -57,6 +57,14 @@ describe("sides", () => {
     expect(pickSideBearings(ranked, 4)).toEqual([0, 90, 180, 270]);
   });
 
+  test("takes four sides 90 degrees apart when a second side one at a time would leave no room", () => {
+    // 0 then 112.5 would leave no fourth 90 degrees clear of both.
+    const ranked = [0, 112.5, 90, 180, 270, 202.5];
+    expect(pickSideBearings(ranked, 4)).toEqual([0, 90, 180, 270]);
+    // Three fit with 112.5, so it stays.
+    expect(pickSideBearings(ranked, 3)).toEqual([0, 112.5, 270]);
+  });
+
   test("with too few 90-degree ways it settles for 45, then any, never a repeat", () => {
     expect(pickSideBearings([0, 45, 22.5], 3)).toEqual([0, 45, 22.5]);
     expect(pickSideBearings([0], 3)).toEqual([0]);

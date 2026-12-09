@@ -210,13 +210,20 @@ describe("golden replays", () => {
   // main-yard Spurtz reload (neither is versioned, so they moved with them;
   // mixed-waves moved again with beta 10's ground-circle pebble blast, and
   // every fixture on the sandbox yard with beta 10's one-level Spurtz Cannons).
+  // Those rules came before the owner's footprint-cells fix (9 Dec 2026), so
+  // the grid is laid out as it was then.
   it.each([
     ["mixed-waves", "632be82792fce72d"],
     ["korath-and-krallen", "76512061dad7b1bb"],
   ])("%s replays to its old digest under older rules (flashKrallen off)", (name, digest) => {
     const fixture = read<Fixture>(`${FIXTURE_DIR}${name}.json`);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const old = replayAttack({ ...(inputOf(fixture) as any), flashKrallen: false, wholeHealth: false });
+    const old = replayAttack({
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ...(inputOf(fixture) as any),
+      flashKrallen: false,
+      wholeHealth: false,
+      footprintCells: false,
+    });
     expect(old.digest).toBe(digest);
     expect(fixture.expected.digest).not.toBe(digest);
   }, REPLAY_TIMEOUT_MS);
@@ -225,7 +232,8 @@ describe("golden replays", () => {
   // health whole (`SecNum.Set` rounds it). An attack started under older rules
   // is replayed with `wholeHealth` off and plays as it was fought: these are
   // every fixture's digests under patch 8.6's rules, on beta 10's numbers,
-  // main-yard Spurtz reload and one-level Spurtz Cannons (plain level 1, Gold and Black level 5).
+  // main-yard Spurtz reload and one-level Spurtz Cannons (plain level 1, Gold and Black level 5),
+  // with the grid laid out as before the footprint-cells fix (9 Dec 2026).
   it.each([
     ["both-caged-champions", "be420e4ad2fbb948"],
     ["bunker-defence", "8cea16eaaceec698"],
@@ -257,7 +265,7 @@ describe("golden replays", () => {
   ])("%s replays to its 8.6 digest with wholeHealth off", (name, digest) => {
     const fixture = read<Fixture>(`${FIXTURE_DIR}${name}.json`);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const old = replayAttack({ ...(inputOf(fixture) as any), wholeHealth: false });
+    const old = replayAttack({ ...(inputOf(fixture) as any), wholeHealth: false, footprintCells: false });
     expect(old.digest).toBe(digest);
   }, REPLAY_TIMEOUT_MS);
 
