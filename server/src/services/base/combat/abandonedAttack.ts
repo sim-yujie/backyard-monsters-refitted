@@ -148,6 +148,14 @@ export interface AbandonedInput {
    */
   wallStopsChase?: boolean;
   /**
+   * Whether a building holds the pathing cells whose corner lies in its
+   * footprint and a creep on foot never cuts a wall's corner (owner, 9 Dec
+   * 2026, `BattleOptions.footprintCells`): false for an attack whose session
+   * was minted under older rules, which replays as it was fought. Absent is
+   * true.
+   */
+  footprintCells?: boolean;
+  /**
    * Whether the battle fights on to where a hand-played attack would have
    * ended, instead of stopping at {@link tick} (bug #77, owner's pick A,
    * patch 9.4): a Repeat attack (`autoAttack.ts`), whose checkpoint says so
@@ -337,6 +345,7 @@ export const replayAbandonedAttack = (
       ...(input.wholeZombieHealth === false && { wholeZombieHealth: false }),
       ...(input.powerlessKorath === true && { powerlessKorath: true }),
       ...(input.wallStopsChase === false && { wallStopsChase: false }),
+      ...(input.footprintCells === false && { footprintCells: false }),
       // Each attacking champion's lesson for its brain (issue #219); reads only.
       learn: true,
     }

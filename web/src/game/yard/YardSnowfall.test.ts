@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { Texture } from "pixi.js";
-import { flakeCount, MAX_FLAKES, YardSnowfall } from "./YardSnowfall";
+import { flakeCount, MAX_FLAKES, MAX_SNOW_FLAKES, MAX_STORM_FLAKES, newFlake, seeded, SNOW_FLAKES, STORM_FLAKES, YardSnowfall } from "./YardSnowfall";
 
 /** The Christmas snowfall (owner, 27 Nov 2026): off on Low, half on Medium, a fixed pool for the screen. */
 describe("flakeCount", () => {
@@ -51,6 +51,55 @@ describe("YardSnowfall", () => {
     const near = snow.root.children[0]!.scale.x;
     snow.update({ ...view, width: 2000, height: 1000 }, 1000, 500, 0);
     expect(snow.root.children[0]!.scale.x).toBeCloseTo(near * 2);
+    snow.destroy();
+  });
+});
+
+/** The living yard's plain Snow (owner, 9 Dec 2026): clearly visible, but calmer than the Snowstorm. */
+describe("the living yard's Snow", () => {
+  it("lays more flakes than Christmas snow, never as many as the Snowstorm", () => {
+    for (const [width, height] of [[1366, 768], [1920, 1080], [390, 844]] as const) {
+      const flakes = flakeCount(width, height, "high");
+      const snow = Math.min(MAX_SNOW_FLAKES, Math.round(flakes * SNOW_FLAKES * 1.05));
+      const storm = Math.min(MAX_STORM_FLAKES, Math.round(flakes * STORM_FLAKES));
+      expect(snow).toBeGreaterThan(flakes);
+      expect(snow).toBeLessThan(storm);
+    }
+  });
+
+  it("draws painted flakes bigger than the dots, as slow", () => {
+    const dot = seeded(7);
+    const painted = seeded(7);
+    for (let index = 0; index < 50; index++) {
+      const small = newFlake(dot, false);
+      const big = newFlake(painted, false, false, true);
+      expect(big.size).toBeGreaterThanOrEqual(9);
+      expect(big.size).toBeGreaterThan(small.size);
+      expect(big.fall).toBeLessThanOrEqual(small.fall);
+    }
+  });
+
+  it("uses the look's painted flake, at its size on screen, turning a little; laid again when the look changes", () => {
+    const flake = new Texture();
+    Object.defineProperty(flake, "width", { value: 32 });
+    const snow = new YardSnowfall(Texture.WHITE);
+    snow.setFlakes(20, false, false, { flake });
+    const sprite = snow.root.children[0] as unknown as { texture: Texture; scale: { x: number }; rotation: number };
+    expect(sprite.texture).toBe(flake);
+    snow.setFlakes(20, false, false, { flake });
+    expect(snow.root.children[0]).toBe(sprite);
+    const view = { x: 0, y: 0, width: 1000, height: 500 };
+    for (let frame = 0; frame < 30; frame++) snow.update(view, 1000, 500, 1 / 60);
+    // 9 to 19 screen px across a 32 px picture, at zoom 1.
+    for (const one of snow.root.children) {
+      expect(one.scale.x * 32).toBeGreaterThanOrEqual(9 - 1e-6);
+      expect(one.scale.x * 32).toBeLessThanOrEqual(19 + 1e-6);
+    }
+    expect(snow.root.children.some((one) => one.rotation !== 0)).toBe(true);
+    // Back to the Christmas dot: laid again.
+    snow.setFlakes(20);
+    expect(snow.root.children[0]).not.toBe(sprite);
+    expect((snow.root.children[0] as unknown as { texture: Texture }).texture).toBe(Texture.WHITE);
     snow.destroy();
   });
 });

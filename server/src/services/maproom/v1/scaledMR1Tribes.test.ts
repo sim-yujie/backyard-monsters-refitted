@@ -206,7 +206,8 @@ const serverBattle = (log: unknown, tick: number) => {
   return replayAbandonedAttack(
     battleReplayInput({
       flinglog: log,
-      session: { attackerid: ATTACKER, attackid: ATTACK_ID, startedat: 0, entryHoused: { "5000": ARMY } },
+      // Minted under these rules, as `startSession`'s, so it is the battle the save path plays.
+      session: { attackerid: ATTACKER, attackid: ATTACK_ID, startedat: 0, rules: RULES_VERSION, entryHoused: { "5000": ARMY } },
       defender: {
         type: "tribe",
         kind: "tribe",

@@ -266,6 +266,20 @@
  * after this goes live keeps those rules; one minted under 340b93ee964833b5,
  * b084806ece6e0414 or this branch's 6239b6e68dbf2598 (Korath's pace before
  * the wall rule came back from main) replays with the wall rule off.
+ *
+ * The footprint cells (owner, 9 Dec 2026, `BattleOptions.footprintCells`): a
+ * building holds the pathing cells whose corner lies in its footprint, and a
+ * creep on foot never cuts a standing wall's corner (no diagonal step through
+ * one, no early turn through one, no straight walk through one beside its
+ * target). Before, a wall anchored off the 10-unit lattice (X ending in 5)
+ * left a half-covered cell open, and Gorgo walked along and stopped inside
+ * such walls on his way to buildings (yardtester's yard, 6 Dec 2026). Every
+ * battle with a creep on foot near a wall moves, so this branch's
+ * 856092291f2922f3 does not play the same any more and the list stays empty.
+ * 856092291f2922f3 joins the server's whole-health, whole-zombie-health,
+ * Krallen and wall-rule lists (`battle.ts`), and the server replays an attack
+ * whose session was minted under any older rules with the footprint cells
+ * off.
  */
 export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [];
 

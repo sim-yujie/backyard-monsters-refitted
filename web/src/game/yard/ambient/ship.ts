@@ -1,26 +1,26 @@
 /**
- * # THE SHIP SWITCH for the living yard and Daydream (owner, 5 Dec 2026)
+ * # THE SHIP SWITCH for the living yard and Daydream
  *
- * The owner first tries the looks (Plain, A, B, D), times and weathers in
- * their own dev game (Settings > Look and sound > Your yard).
- * Until they pick a default, players see NOTHING of it: a production build
- * has no living yard (no tint, weather, ground pieces or sounds), no "Your
- * yard" rows in Settings (Look, Time, Weather, Weather sounds), no Daydream
- * bubble in the More fan or offer on the idle warning, and downloads no ambient art or sound.
+ * ON since beta 11 (owner, 9 Dec 2026): players get the living yard
+ * (weather, ground life, weather sounds), the "Your yard" rows in Settings
+ * (Look, Time, Weather, Weather sounds) and Daydream. The default look is
+ * Buttercup (take A, `DEFAULT_TAKE_ID` in `takes/index.ts`) and the default
+ * weather Auto (`weather.ts`). Normal play is always daytime; day and night
+ * happen only inside Daydream (owner, 6 Dec 2026).
  *
- * To ship, once the owner has picked:
- * 1. set `DEFAULT_TAKE_ID` in `takes/index.ts` to the default take's id, and
- * 2. set {@link LIVING_YARD_SHIPPED} below to `true`.
+ * Setting this back to `false` hides it all again from a production build
+ * (no tint, weather, ground pieces or sounds, no Settings rows, no Daydream
+ * bubble or idle offer, no ambient art or sound downloaded), as it was while
+ * the owner tried the looks (5 to 9 Dec 2026).
  *
  * A development build (`npm run dev`) always has it all on, whatever this
- * says, and so does the layout check's own build (`VITE_LAYOUT_CHECK=1`, so
- * the check measures the Settings rows); a release build never sets that.
+ * says, and so does the layout check's own build (`VITE_LAYOUT_CHECK=1`).
  */
-export const LIVING_YARD_SHIPPED = false as boolean;
+export const LIVING_YARD_SHIPPED = true as boolean;
 
 /**
  * Whether the living yard, its Settings rows and Daydream exist in this
- * build: always in a development build, in production only once shipped.
+ * build: always in a development build, in production while shipped.
  * Every entry point asks this (`YardScene`, `YardRenderer`, `yardView.ts`,
  * `AccountSettings.ts`).
  */

@@ -225,7 +225,11 @@ export const routeBetween = (yard: WalkInYard, from: YardPoint, to: YardPoint): 
     buildingdata.push({ id, t: building.type, X: building.x, Y: building.y, l: building.level ?? 1 });
     if (building.hp != null) buildinghealthdata[String(id)] = building.hp;
   });
-  const grid = buildPathGrid(buildEngineYard({ buildingdata, buildinghealthdata }));
+  // The grid as Flash lays it out: this walk is no battle, and its target is
+  // a point's square rather than a building (`PathGridOptions.footprintCells`).
+  const grid = buildPathGrid(buildEngineYard({ buildingdata, buildinghealthdata }), {
+    footprintCells: false,
+  });
   // The flood reads only where the target is and how big: a square, not a building.
   const target = {
     cx: Math.trunc(to.x) - ROUTE_TARGET / 2,
