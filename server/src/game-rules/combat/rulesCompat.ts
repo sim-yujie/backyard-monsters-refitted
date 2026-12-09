@@ -280,6 +280,12 @@
  * Krallen and wall-rule lists (`battle.ts`), and the server replays an attack
  * whose session was minted under any older rules with the footprint cells
  * off.
+ *
+ * The flood's speed-up (9 Dec 2026, `grid.ts`: one-number heap keys, the
+ * corner-cut table read in the flood's own loop, walls-near counts kept as
+ * walls register) moves no route, so the footprint cells' dfe1f6888b18c567
+ * plays the same. It is not listed: it never went live, and the list keeps
+ * only released versions.
  */
 export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [];
 

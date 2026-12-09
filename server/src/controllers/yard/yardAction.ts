@@ -23,6 +23,7 @@ import { coinNotes, coinStore } from "../../services/events/eventCoins.js";
 import { catchUpYard, type CompletedJob } from "../../services/yard/catchUp.js";
 import { catchUpDamage } from "../../services/yard/catchUpDamage.js";
 import { creditResources } from "../../services/yard/credit.js";
+import { withAccountFreeSpeedups } from "../../services/yard/freeSpeedups.js";
 import { infernoYardLevel, infernoYardPoints } from "../../services/inferno/infernoTribes.js";
 import { flingerClockOf, syncBaseValue, syncDerivedLevels, type FlingerClock } from "../../services/yard/derivedLevels.js";
 import { joinMapRoom2 } from "../../services/yard/mapRoom.js";
@@ -49,6 +50,7 @@ import { INFERNO_QUESTS, markDone } from "../../services/goals/goalRules.js";
 import { townHallLevel, type ResourceAmounts } from "../../services/yardplanner/costs.js";
 import { jobQuestEvents } from "../../services/quests/hooks.js";
 import { addQuestEvents, claimableCount, readQuests, recordQuests, type QuestEvents } from "../../services/quests/state.js";
+import type { JsonObject } from "../../types/JsonObject.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { logger } from "../../utils/logger.js";
 import { pruneFiredTraps } from "../../services/yardplanner/firedTraps.js";
@@ -145,7 +147,10 @@ import { pruneFiredTraps } from "../../services/yardplanner/firedTraps.js";
  * unseen unlocks to the answer; its WP4 added
  * {@link YardAction.reportAfterAchievements}. Events (2026-10-20) added
  * `grantShiny` to {@link YardOutcome}. The Inferno's WP 1.15 added
- * `YardAction.inferno` (optional) and `OwnYard.inferno`.
+ * `YardAction.inferno` (optional) and `OwnYard.inferno`. Free speed-ups
+ * outside the main yard (9 Dec 2026) added `mainStoredata` to
+ * {@link YardOutcome}, and the main yard's free speed-up entries to an
+ * outpost's or the Inferno's answered `storedata`.
  */
 
 /** Save columns an action may replace wholesale. */
@@ -234,6 +239,13 @@ export interface YardOutcome<Report> {
   report: Report;
   /** Columns to replace. */
   slices?: YardSlices;
+  /**
+   * The main row's `storedata`, replaced whole, for a route on an outpost or
+   * the Inferno that spends something the account keeps on the main yard: a
+   * free speed-up (`services/yard/freeSpeedups.ts`). On the main yard use
+   * `slices.storedata`. Applied after every check, like the slices.
+   */
+  mainStoredata?: JsonObject;
   /** Resources to take. The wrapper refuses `409 shortfall` if the yard holds less. */
   debit?: Partial<ResourceAmounts>;
   /** Resources to give, each clamped to the storage cap (T3); a pool already over the cap is not reduced. */
@@ -776,6 +788,7 @@ export const runYardAction = async <Schema extends z.ZodType, Report>(
 
       const outcome = await action.run({ save, user, body: parsed.data, now, completed, em: tx, bonuses, main: yard.main });
       applyOutcome(save, user, outcome);
+      if (outcome.mainStoredata) yard.main.storedata = outcome.mainStoredata;
       await applyCoins(tx, user, outcome);
       // A Resource Pod built, finished or recycled moves the main yard's
       // Inferno caps (`syncInfernoCap`).
@@ -826,6 +839,9 @@ export const runYardAction = async <Schema extends z.ZodType, Report>(
         achievements: unseenAchievements(yard.main),
         questsClaimable: yard.main.dailyquests ? claimableCount(readQuests(yard.main.dailyquests), now) : null,
         outpost: yard.outpost ? String(yard.outpost.baseid) : null,
+        // The main row's store, for the account's free speed-ups shown on an
+        // outpost or in the Inferno (`withAccountFreeSpeedups`); null on the main yard.
+        mainStore: onMain ? null : (yard.main.storedata ?? {}),
         // Event coins changed in this request (a buy, a claim, a weekend's coins).
         coins: coinNotes(tx),
       };
@@ -837,11 +853,13 @@ export const runYardAction = async <Schema extends z.ZodType, Report>(
     // broadcast, or if chat is not even loaded, per `levelChangeBus.ts`.
     emitLevelChange(user.userid, user.username, answer.playerlevel);
 
+    const state = yardState(answer.save, answer.now, isShinyLocked(user), answer.onboarding);
+    if (answer.mainStore) state.storedata = withAccountFreeSpeedups(state.storedata, answer.mainStore);
     return {
       status: Status.OK,
       body: {
         error: 0,
-        ...yardState(answer.save, answer.now, isShinyLocked(user), answer.onboarding),
+        ...state,
         completed: answer.completed,
         report: answer.report,
         playerlevel: answer.playerlevel,

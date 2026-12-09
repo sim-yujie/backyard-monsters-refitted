@@ -33,31 +33,54 @@ import { runYardAction, type YardAction, type YardAnswer } from "./yardAction.js
 /**
  * The yard actions on the Inferno yard (`docs/design/inferno.md` §5, WP 1.15),
  * with the database replaced by in-memory rows (as in
- * `yardAction.outpost.test.ts`): a locked read takes the row's lock, writes
- * land on commit only, all or nothing.
+ * `yardAction.outpost.test.ts`): a locked read takes the row's lock, held
+ * until the transaction ends, so two requests for one player queue on it as
+ * `SELECT … FOR UPDATE` makes them; writes land on commit only, all or nothing.
  */
 
 type Row = Record<string, unknown>;
 
 const db = {
   rows: new Map<number, Row>(),
+  tails: new Map<number, Promise<void>>(),
   /** Every locked read, in order, by `basesaveid`. */
   locked: [] as number[],
+  /** Awaited once after the next locked read of this row, while its lock is held. */
+  hold: new Map<number, () => Promise<void>>(),
+};
+
+/** Takes one row's lock; resolves with its release once every earlier holder let go. */
+const acquire = (id: number): Promise<() => void> => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const previous = db.tails.get(id) ?? Promise.resolve();
+  db.tails.set(id, previous.then(() => held));
+  return previous.then(() => release);
 };
 
 const matches = (row: Row, where: Row) => Object.entries(where).every(([key, value]) => row[key] === value);
 
 const em = {
   async transactional<T>(cb: (fork: unknown) => Promise<T>): Promise<T> {
+    const releases: (() => void)[] = [];
     const read = new Map<number, Row>();
     const fork = {
       async findOne(_entity: unknown, where: Row, options?: { lockMode?: LockMode }) {
         const found = [...db.rows.values()].find((row) => matches(row, where));
         if (!found) return null;
         const id = found.basesaveid as number;
-        if (options?.lockMode === LockMode.PESSIMISTIC_WRITE) db.locked.push(id);
-        const entity = structuredClone(found);
+        const locking = options?.lockMode === LockMode.PESSIMISTIC_WRITE;
+        if (locking) {
+          releases.push(await acquire(id));
+          db.locked.push(id);
+        }
+        const entity = structuredClone(db.rows.get(id)!);
         read.set(id, entity);
+        const hook = db.hold.get(id);
+        if (hook && locking) {
+          db.hold.delete(id);
+          await hook();
+        }
         return entity;
       },
       async find() {
@@ -65,9 +88,13 @@ const em = {
       },
       async flush() {},
     };
-    const result = await cb(fork);
-    for (const [id, entity] of read) db.rows.set(id, structuredClone(entity));
-    return result;
+    try {
+      const result = await cb(fork);
+      for (const [id, entity] of read) db.rows.set(id, structuredClone(entity));
+      return result;
+    } finally {
+      for (const release of releases) release();
+    }
   },
 };
 
@@ -196,6 +223,8 @@ beforeEach(() => {
     [OTHER_INFERNO, infernoRow({ basesaveid: OTHER_INFERNO, baseid: OTHER_BASEID, userid: 99, saveuserid: 99 })],
   ]);
   db.locked = [];
+  db.tails = new Map();
+  db.hold = new Map();
 });
 
 afterEach(() => {
@@ -675,6 +704,138 @@ describe("repairing in the Inferno", () => {
     expect(bunker.hp).toBeUndefined();
     expect(bunker.rE).toBeUndefined();
     expect(infernoSave().buildinghealthdata).toEqual({});
+  });
+});
+
+describe("the account's free speed-ups in the Inferno (owner, 9 Dec 2026)", () => {
+  /** Inferno Cannons building, by id, each with this many seconds left. */
+  const building = (left: Record<string, number>) =>
+    layout(
+      1,
+      Object.fromEntries(
+        Object.entries(left).map(([id, seconds], i) => [
+          id,
+          { id: Number(id), t: INFERNO_CANNON, X: 200 + 80 * i, Y: 200, cB: seconds, cL: seconds },
+        ])
+      )
+    );
+  /** The main yard keeping these free speed-ups, beside its own store data. */
+  const keeping = (free: Row) => db.rows.set(MAIN, mainRow({ storedata: { BEW: { q: 4 }, BIP: { q: 5 }, ...free } }));
+  const mainStore = () => mainSave().storedata as Row;
+  const spend = (id: number, item = "SP2") => inInferno(yardSpeedupAction, { id, item });
+
+  test("a free −1 h kept on the main yard finishes a short Inferno job; the main count goes down by one", async () => {
+    keeping({ FREESP2: { q: 2 } });
+    yardWith(building({ "6": 1500 }));
+    const answer = await spend(6);
+
+    expect(answer.status).toBe(200);
+    expect(body(answer).report).toMatchObject({ item: "SP2", credits: 0, free: true, freeLeft: 1, remaining: 0 });
+    expect(mainStore().FREESP2).toEqual({ q: 1 });
+    // The rest of the main yard's store is untouched, and no Shiny is taken.
+    expect(mainStore().BEW).toEqual({ q: 4 });
+    expect(mainSave().credits).toBe(1000);
+    expect(levelOf(buildings(infernoSave())["6"] as unknown as BuildingData)).toBe(1);
+    // Nothing is kept on the Inferno row: it stays the main yard's.
+    expect(infernoSave().storedata).toEqual({});
+    // The answer shows the account's count, not the main yard's other store data.
+    expect(body(answer).storedata).toEqual({ FREESP2: { q: 1 } });
+  });
+
+  test("a free −2 h takes two hours off a long Inferno job", async () => {
+    keeping({ FREESP3: { q: 1 } });
+    yardWith(building({ "6": 10_000 }));
+    const answer = await spend(6, "SP3");
+
+    expect(answer.status).toBe(200);
+    expect(body(answer).report).toMatchObject({ item: "SP3", credits: 0, free: true, freeLeft: 0 });
+    expect(mainStore().FREESP3).toEqual({ q: 0 });
+    expect(mainSave().credits).toBe(1000);
+    const left = Number(buildings(infernoSave())["6"]!.cB);
+    expect(left).toBeLessThanOrEqual(10_000 - 7200);
+    expect(left).toBeGreaterThan(10_000 - 7200 - 5);
+  });
+
+  test("each request spends exactly one; with none left a short job is refused again", async () => {
+    keeping({ FREESP2: { q: 2 } });
+    yardWith(building({ "6": 1500, "7": 1500, "8": 1500 }));
+
+    expect((await spend(6)).status).toBe(200);
+    expect(mainStore().FREESP2).toEqual({ q: 1 });
+    expect((await spend(7)).status).toBe(200);
+    expect(mainStore().FREESP2).toEqual({ q: 0 });
+
+    const refused = await spend(8);
+    expect(refused.status).toBe(409);
+    expect(body(refused).reason).toBe("itemRefused");
+    expect(mainStore().FREESP2).toEqual({ q: 0 });
+    expect(mainSave().credits).toBe(1000);
+    expect(buildings(infernoSave())["8"]!.cB).toBeDefined();
+  });
+
+  test("none kept: the bought −1 h keeps its rule, refused under an hour and 20 Shiny over it", async () => {
+    yardWith(building({ "6": 1500, "7": 5000 }));
+    const short = await spend(6);
+    expect(short.status).toBe(409);
+    expect(body(short).reason).toBe("itemRefused");
+
+    const long = await spend(7);
+    expect(long.status).toBe(200);
+    expect(body(long).report).toMatchObject({ item: "SP2", credits: 20 });
+    expect(mainSave().credits).toBe(1000 - 20);
+    expect(mainStore().FREESP2).toBeUndefined();
+  });
+
+  test("two requests at the same time with one kept: one is free, the other refused, never spent twice", async () => {
+    keeping({ FREESP2: { q: 1 } });
+    yardWith(building({ "6": 1500, "7": 1500 }));
+
+    // The first request holds the main row while the second queues behind it.
+    let releaseMain!: () => void;
+    const mainHeld = new Promise<void>((resolve) => (releaseMain = resolve));
+    db.hold.set(MAIN, () => mainHeld);
+    const first = spend(6);
+    const second = spend(7);
+    await Promise.resolve();
+    releaseMain();
+
+    const answers = await Promise.all([first, second]);
+    expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409]);
+    expect(mainStore().FREESP2).toEqual({ q: 0 });
+    expect(mainSave().credits).toBe(1000);
+    const finished = ["6", "7"].filter((id) => buildings(infernoSave())[id]!.cB === undefined);
+    expect(finished).toHaveLength(1);
+  });
+
+  test("two at once with two kept: both free, the count goes down by exactly two", async () => {
+    keeping({ FREESP2: { q: 2 } });
+    yardWith(building({ "6": 1500, "7": 1500 }));
+    const answers = await Promise.all([spend(6), spend(7)]);
+
+    expect(answers.map((answer) => answer.status)).toEqual([200, 200]);
+    expect(answers.map((answer) => (body(answer).report as Row).freeLeft).sort()).toEqual([0, 1]);
+    expect(mainStore().FREESP2).toEqual({ q: 0 });
+    expect(mainSave().credits).toBe(1000);
+  });
+
+  test("one on the main yard and one in the Inferno at the same time share the one count", async () => {
+    keeping({ FREESP2: { q: 1 } });
+    const main = mainRow({ storedata: { BEW: { q: 4 }, FREESP2: { q: 1 } } });
+    (main.buildingdata as Record<string, Row>)["5"] = { id: 5, t: 20, X: 100, Y: 100, l: 1, cU: 1500, cL: 1500 };
+    db.rows.set(MAIN, main);
+    yardWith(building({ "6": 1500 }));
+
+    const answers = await Promise.all([call(yardSpeedupAction, { id: 5, item: "SP2" }), spend(6)]);
+    expect(answers.map((answer) => answer.status).sort()).toEqual([200, 409]);
+    expect(mainStore().FREESP2).toEqual({ q: 0 });
+    expect(mainSave().credits).toBe(1000);
+  });
+
+  test("the Inferno's answers show the main yard's count", async () => {
+    keeping({ FREESP2: { q: 3 }, FREESP3: { q: 1 } });
+    yardWith(layout(1), { storedata: { BEW: { q: 2 } } });
+    const state = body(await inInferno(yardStateAction)).storedata;
+    expect(state).toEqual({ BEW: { q: 2 }, FREESP2: { q: 3 }, FREESP3: { q: 1 } });
   });
 });
 

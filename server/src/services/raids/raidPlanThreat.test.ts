@@ -83,11 +83,13 @@ describe("planRaid at a threat", () => {
 
   test("the sides grow with the table, the first the least-defended way in, all 90 degrees apart", () => {
     for (const seed of SEEDS) {
+      // Planned once per seed: the same raid every time, and each plan routes 16 ways in.
+      const first = plan(seed).bearing;
       for (let threat = 0; threat <= RAID_THREAT_MAX; threat += 1) {
         const planned = plan(seed, threat);
         const sides = planned.sides!;
         expect(sides).toHaveLength(RAID_THREAT_STEPS[threat]!.sides);
-        expect(sides[0]).toBe(plan(seed).bearing);
+        expect(sides[0]).toBe(first);
         for (let one = 0; one < sides.length; one += 1) {
           for (let other = one + 1; other < sides.length; other += 1) {
             expect(bearingGap(sides[one]!, sides[other]!)).toBeGreaterThanOrEqual(90);

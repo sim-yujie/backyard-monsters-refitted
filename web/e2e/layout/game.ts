@@ -7,6 +7,7 @@ import {
 } from "@playwright/test";
 import { settings } from "./settings";
 import type { Profile } from "./profiles";
+import { YARD_QUIET, quietYard } from "./quietYard";
 
 /**
  * Driving the game for the layout check: sign in, wait for the yard, open and
@@ -86,6 +87,7 @@ export const openGame = async (
       // No storage: the game shows its login screen and boot reports it.
     }
   }, JSON.stringify(session));
+  await context.addInitScript(quietYard, YARD_QUIET);
   await damageOwnYard(context);
   const page = await context.newPage();
   await page.goto("/");
@@ -534,6 +536,22 @@ export const closeWorldChat = async (page: Page): Promise<void> => {
   ) {
     await tab.click().catch(() => undefined);
   }
+};
+
+/**
+ * The alliance Members tab as its Leader, with the activity columns, from the
+ * build's preview (`__allianceMembers`, VITE_LAYOUT_CHECK): a fresh sandbox
+ * account is in no alliance. Waits for the member rows.
+ */
+export const openAllianceMembers = async (page: Page): Promise<boolean> => {
+  const opened = await page.evaluate(() => {
+    const open = (globalThis as Record<string, unknown>)["__allianceMembers"];
+    if (typeof open !== "function") return false;
+    return typeof (open as () => unknown)() === "function";
+  });
+  if (!opened) return false;
+  await page.locator(".overlay__layer .alliance-window .alliance__item").first().waitFor({ timeout: 10_000 });
+  return true;
 };
 
 /**

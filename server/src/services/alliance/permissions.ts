@@ -31,6 +31,11 @@ export enum AllianceAction {
   SET_RELATIONSHIP = "setRelationship",
   /** List unaffiliated players to invite. */
   SUGGESTED_MEMBERS = "suggestedMembers",
+  /**
+   * See each member's activity on the Members tab: whether they helped today
+   * (UTC day) and how many outposts they hold (owner, 9 Dec 2026).
+   */
+  VIEW_MEMBER_ACTIVITY = "viewMemberActivity",
 }
 
 const LEADER_ONLY = [AllianceRole.LEADER] as const;
@@ -59,6 +64,7 @@ export const ALLIANCE_PERMISSIONS: Record<AllianceAction, readonly AllianceRole[
   [AllianceAction.DISBAND]: LEADER_ONLY,
   [AllianceAction.SET_RELATIONSHIP]: LEADER_ONLY,
   [AllianceAction.SUGGESTED_MEMBERS]: LEADER_AND_OFFICERS,
+  [AllianceAction.VIEW_MEMBER_ACTIVITY]: LEADER_AND_OFFICERS,
 };
 
 /**
