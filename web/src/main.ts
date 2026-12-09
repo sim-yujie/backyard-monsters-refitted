@@ -174,6 +174,13 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       return modal ? previewFrostReveal(modal) : null;
     };
   });
+  // "Call the repairman!" at its busiest count (owner, 9 Dec 2026): `__damageWindow(count?)`.
+  void import("@/ui/yard/damageWindowPreview").then(({ previewDamageWindow }) => {
+    (globalThis as Record<string, unknown>)["__damageWindow"] = (count?: number) => {
+      const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+      return modal ? previewDamageWindow(modal, count) : null;
+    };
+  });
   // A battle event clear's pick pop-up at its busiest (beta 10): `__clearPick("pick" | "crystal")`.
   void import("@/ui/events/clearPrizePreview").then(({ previewClearPick }) => {
     (globalThis as Record<string, unknown>)["__clearPick"] = (state?: "pick" | "crystal") => {
@@ -195,11 +202,11 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       return modal ? previewYardCard(modal, kind) : null;
     };
   });
-  // The map's filter panel at its busiest (owner, 9 Dec 2026): `__mapFilterPreview()`.
+  // The map's filter panel at its busiest (owner, 9 Dec 2026): `__mapFilterPreview("few" | "many" | "nav")`.
   void import("@/ui/maproom/mapFilterPreview").then(({ previewMapFilter }) => {
-    (globalThis as Record<string, unknown>)["__mapFilterPreview"] = () => {
+    (globalThis as Record<string, unknown>)["__mapFilterPreview"] = (kind?: Parameters<typeof previewMapFilter>[1]) => {
       const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
-      return modal ? previewMapFilter(modal) : null;
+      return modal ? previewMapFilter(modal, kind) : null;
     };
   });
   // The outpost view's bonus chips at their busiest (owner, 9 Dec 2026), on the open yard's top bar.

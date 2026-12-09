@@ -95,16 +95,16 @@ export const openGame = async (
   return { context, page };
 };
 
-/** How many buildings come back damaged: enough for the post-attack banner. */
+/** How many buildings come back damaged. */
 const DAMAGED_BUILDINGS = 3;
 
 /**
  * The yard comes back attacked (beta 9 play-test, 23 Nov 2026): a few
- * buildings below full health in the yard's answers, so the post-attack
- * banner ("Your yard was attacked: 3 buildings damaged · Repair all") stands
- * at the top for every window the check opens, as it does for a player who
- * was raided. It sat on Build's tab row and caught its taps; a window it
- * covers fails as covered. Only the browser's copy is changed: no walls, no
+ * buildings below full health in the yard's answers, as for a player who
+ * was raided. Then it brought a standing banner that sat on Build's tab row
+ * and caught its taps; since 9 Dec 2026 it brings Flash's "Call the
+ * repairman!" window instead, which the quiet login keeps shut here (the
+ * check opens it as its own case, `openDamageWindow`). Only the browser's copy is changed: no walls, no
  * Town Hall, nothing saved. `/bm/yard/state` answers carry the health too
  * and would put it back, so they get the same damage.
  */
@@ -670,6 +670,29 @@ export const openRaidAlert = async (page: Page): Promise<boolean> => {
 };
 
 /**
+ * "Call the repairman!" (owner, 9 Dec 2026) at its busiest count, from the
+ * build's preview (`__damageWindow(137)`): the real window, its answers doing
+ * nothing. Closed by `closeAll` the way it opened, or by Start the repairs.
+ */
+export const openDamageWindow = async (page: Page): Promise<boolean> => {
+  const opened = await page.evaluate(() => {
+    const open = (globalThis as Record<string, unknown>)["__damageWindow"];
+    if (typeof open !== "function") return false;
+    const shut = (open as (count: number) => unknown)(137);
+    (globalThis as Record<string, unknown>)["__repeatSheetClose"] = shut;
+    return typeof shut === "function";
+  });
+  if (!opened) return false;
+  await page.locator(".overlay__layer .damage-window").first().waitFor({ timeout: 10_000 });
+  await page
+    .waitForFunction(() => [...document.querySelectorAll(".overlay__layer .damage-window img")].every((image) => (image as HTMLImageElement).complete), null, {
+      timeout: 10_000,
+    })
+    .catch(() => undefined);
+  return true;
+};
+
+/**
  * Frostmaw's frost raid alert (beta 10) as a mystery at its busiest, from the
  * build's preview (`__raidAlert(0, 0, "mystery")`): Threat 14, 4 sides,
  * Krampus's card and three monster cards as silhouettes, "+??? more". Closed
@@ -866,16 +889,16 @@ export const openBaseWindow = async (page: Page, state: "camp" | "destroyed" | "
  * (`__mapFilterPreview`): the sandbox yard is not on the map, so the preview puts the map's
  * tool row over the yard and opens the panel. `closeAll` takes it away.
  */
-export const openMapFilter = async (page: Page): Promise<boolean> => {
-  const opened = await page.evaluate(() => {
+export const openMapFilter = async (page: Page, kind: "few" | "many" | "nav" = "few"): Promise<boolean> => {
+  const opened = await page.evaluate((which) => {
     const open = (globalThis as Record<string, unknown>)["__mapFilterPreview"];
     if (typeof open !== "function") return false;
-    const shut = (open as () => unknown)();
+    const shut = (open as (kind: string) => unknown)(which);
     (globalThis as Record<string, unknown>)["__mapFilterClose"] = shut;
     return typeof shut === "function";
-  });
+  }, kind);
   if (!opened) return false;
-  await page.locator(".overlay__layer .mr2-filter").first().waitFor({ timeout: 10_000 });
+  await page.locator(kind === "nav" ? ".overlay__layer .mr2-idle-nav" : ".overlay__layer .mr2-filter").first().waitFor({ timeout: 10_000 });
   return true;
 };
 

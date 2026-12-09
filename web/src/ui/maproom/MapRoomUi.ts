@@ -108,6 +108,10 @@ export interface MapRoomUiHandlers {
   onFilterChange: (filter: MapFilter) => void;
   /** The filter's idle worker list: centre on that outpost, without opening its card. */
   onFilterJump: (cell: OffsetCell) => void;
+  /** The filter's "Next idle" (owner, 9 Dec 2026): centre on the next idle outpost, nearest first. */
+  onNextIdle: () => void;
+  /** The map's Next idle button was closed: the run ends. */
+  onStopIdle: () => void;
   /** The filter panel opened: send it the idle outposts and the count (`setFilterInfo`). */
   onFilterOpen: () => void;
   /** The "Tilted map" button was pressed (MR2 look plan step 4): tilt the map, or draw it flat. */
@@ -255,6 +259,8 @@ export class MapRoomUi {
     this.filterControl = new MapFilterControl({
       onFilterChange: (filter) => this.handlers.onFilterChange(filter),
       onJump: (cell) => this.handlers.onFilterJump(cell),
+      onNextIdle: () => this.handlers.onNextIdle(),
+      onStopIdle: () => this.handlers.onStopIdle(),
       onOpen: () => this.handlers.onFilterOpen(),
     });
   }
@@ -283,6 +289,8 @@ export class MapRoomUi {
     const tools = document.createElement("div");
     tools.className = "mr2-toolrow";
     tools.append(this.filterControl.toggle, this.filterControl.element);
+    // Next idle on the map: over the tool row; a phone puts it at the bottom, under the thumb (maproom.css).
+    bottomRight.append(this.filterControl.nav);
     tools.append(this.legend.toggle, this.legend.element);
     tools.append(this.tiltToggle.element);
     this.zoomControl.mount(tools);
@@ -401,10 +409,25 @@ export class MapRoomUi {
     return this.filterControl.open;
   }
 
-  /** The filter panel's idle outposts (of `total` own outposts) and how many loaded cells stay bright. */
-  setFilterInfo(idle: readonly IdleOutpost[], total: number, count: FilterCount | null): void {
-    this.filterControl.setIdleOutposts(idle, total);
+  /**
+   * The filter panel's idle outposts (of `total` own outposts), how many of them this Next idle run
+   * has shown, and how many loaded cells stay bright.
+   */
+  setFilterInfo(idle: readonly IdleOutpost[], total: number, count: FilterCount | null, shown = 0): void {
+    this.filterControl.setIdleOutposts(idle, total, shown);
     this.filterControl.setCount(count);
+  }
+
+  /**
+   * Whether the open filter panel covers the screen's middle, `margin` pixels round it (an iPad
+   * upright: the panel stays open after a jump there, but the outpost lands under it; critique r3).
+   */
+  filterCoversMiddle(margin: number): boolean {
+    if (!this.filterControl.open) return false;
+    const box = this.filterControl.element.getBoundingClientRect();
+    const x = window.innerWidth / 2;
+    const y = window.innerHeight / 2;
+    return box.left < x + margin && box.right > x - margin && box.top < y + margin && box.bottom > y - margin;
   }
 
   /** Closes the filter panel (a phone, after a jump: it would cover the outpost). */

@@ -5,29 +5,40 @@ import { MapFilterControl } from "./MapFilterControl";
  * The layout check's way to the map's filter panel (owner, 9 Dec 2026, web/e2e/layout): the
  * sandbox yard is not on Map Room 2, so this puts the map's tool row (its dock and the Filter
  * button) over the yard and opens the panel at its busiest: idle only, destroyed camps, two
- * tribes, eight idle outposts (some with long names) and a count. Installed as
- * `window.__mapFilterPreview()` in a dev build or one built with VITE_LAYOUT_CHECK=1.
+ * tribes, a count, and
+ * - "few": eight idle outposts (some with long names), a jump button each, and Next idle;
+ * - "many": 300 idle (more than 12: Next idle alone, "300 of 300");
+ * - "nav": the panel shut and Next idle on the map, "300 of 300".
+ * Installed as `window.__mapFilterPreview(kind)` in a dev build or one built with VITE_LAYOUT_CHECK=1.
  */
 
-const IDLE = [
+export type MapFilterPreviewKind = "few" | "many" | "nav";
+
+const FEW = [
   "Riverside", "238, 206", "Northern Goo Fields Outpost", "239, 207",
   "240, 209", "Twig Farm", "A very long outpost name here", "241, 210",
 ].map((label, index) => ({ cell: { col: 230 + index, row: 210 }, label }));
 
+const MANY = Array.from({ length: 300 }, (_, index) => ({
+  cell: { col: 100 + (index % 30), row: 100 + Math.floor(index / 30) },
+  label: `${100 + (index % 30)}, ${100 + Math.floor(index / 30)}`,
+}));
+
 /** Opens the panel on `layer`; returns the function that takes it down. */
-export const previewMapFilter = (layer: HTMLElement): (() => void) => {
+export const previewMapFilter = (layer: HTMLElement, kind: MapFilterPreviewKind = "few"): (() => void) => {
   const dock = document.createElement("div");
   dock.className = "map-dock map-dock--bottom-right mr2-tools-dock";
   const row = document.createElement("div");
   row.className = "mr2-toolrow";
   const control = new MapFilterControl({ onFilterChange: () => undefined, onJump: () => undefined });
   row.append(control.toggle, control.element);
-  dock.append(row);
+  dock.append(control.nav, row);
   layer.append(dock);
   control.setFilter({ ...NO_FILTER, idleOnly: true, camps: CampState.DESTROYED, tribes: ["Legionnaire", "Kozu"] });
-  control.setIdleOutposts(IDLE, 11);
-  control.setCount({ outposts: 8, camps: 23 });
-  control.setOpen(true);
+  if (kind === "few") control.setIdleOutposts(FEW, 11, 2);
+  else control.setIdleOutposts(MANY, 300, 300);
+  control.setCount({ outposts: kind === "few" ? 8 : 300, camps: 23 });
+  control.setOpen(kind !== "nav");
   return () => {
     control.destroy();
     dock.remove();

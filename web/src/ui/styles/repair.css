@@ -1,7 +1,7 @@
 /*
  * Repairs (`docs/design/yard-buildings.md` §5.5): the building panel's repair
- * block (`ui/yard/RepairBlock.ts`) and the post-attack banner
- * (`ui/yard/DamageBanner.ts`). The block reuses the job block's bar; the bar
+ * block (`ui/yard/RepairBlock.ts`). (The damaged buildings window has its
+ * own `ui/yard/damageWindow.css`.) The block reuses the job block's bar; the bar
  * here is the building's health, so it fills in the success colour and the
  * heading's clock is the repair's own.
  */
@@ -27,8 +27,4 @@
   font-size: var(--text-sm);
   color: var(--colour-text-muted);
   font-variant-numeric: tabular-nums;
-}
-
-.damage-banner {
-  font-weight: 600;
 }

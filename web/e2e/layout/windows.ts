@@ -7,6 +7,7 @@ import {
   openChampionAbilities,
   openChampionChamber,
   openClearPick,
+  openDamageWindow,
   openFriendsScreen,
   openFrostAlert,
   openInfernoAlert,
@@ -447,6 +448,19 @@ export const WINDOWS: readonly WindowCase[] = [
     open: openInfernoAlert,
   },
   {
+    // "Call the repairman!" (owner, 9 Dec 2026) at a three-figure count: the
+    // monster, both lines of words and both answers in sight at every size.
+    // No close button, as Flash's: Start the repairs is its way out.
+    id: "damage-window",
+    label: "Call the repairman!, 137 damaged buildings",
+    panel: ".damage-window",
+    items: null,
+    tabs: false,
+    closeButton: ".damage-window__start",
+    inSight: ".damage-window__picture, .damage-window__words, .damage-window__actions > .btn",
+    open: openDamageWindow,
+  },
+  {
     // A battle event clear's prize (beta 10, owner 30 Nov 2026): 2 waiting,
     // three cards (cannon 1's tier up, another cannon, a crystal), the
     // readout and Claim, all in sight at every size.
@@ -537,8 +551,31 @@ export const WINDOWS: readonly WindowCase[] = [
     panel: ".mr2-filter",
     items: ".mr2-filter__switch, .mr2-filter__jump, .mr2-filter__chip",
     tabs: false,
-    inSight: ".mr2-filter__title, .mr2-filter__clear",
-    open: openMapFilter,
+    inSight: ".mr2-filter__title, .mr2-filter__next, .mr2-filter__clear",
+    open: (page) => openMapFilter(page, "few"),
+  },
+  {
+    // More than 12 idle outposts (owner, 9 Dec 2026): no jump buttons, Next idle alone, "300 of 300".
+    id: "map-filter-many",
+    label: "Map filter panel, 300 idle outposts",
+    panel: ".mr2-filter",
+    items: ".mr2-filter__switch, .mr2-filter__next, .mr2-filter__chip",
+    tabs: false,
+    inSight: ".mr2-filter__title, .mr2-filter__next, .mr2-filter__clear",
+    open: (page) => openMapFilter(page, "many"),
+  },
+  {
+    // Next idle on the map while the panel is shut (a phone shuts it after each jump): its widest
+    // count, "300 of 300", and its close, all in sight.
+    id: "map-idle-nav",
+    label: "Next idle on the map",
+    panel: ".mr2-idle-nav",
+    items: null,
+    tabs: false,
+    inSight: ".mr2-idle-nav__next, .mr2-idle-nav__close",
+    // No body: the button is what must show.
+    list: ".mr2-idle-nav__next",
+    open: (page) => openMapFilter(page, "nav"),
   },
   {
     // "Graphics stopped" (patch 9.3): the graphics were lost and not back, the
