@@ -188,6 +188,13 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       return modal ? previewYardCard(modal, kind) : null;
     };
   });
+  // The map's filter panel at its busiest (owner, 9 Dec 2026): `__mapFilterPreview()`.
+  void import("@/ui/maproom/mapFilterPreview").then(({ previewMapFilter }) => {
+    (globalThis as Record<string, unknown>)["__mapFilterPreview"] = () => {
+      const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+      return modal ? previewMapFilter(modal) : null;
+    };
+  });
   // The map's base window at its busiest (owner, 1 Dec 2026): `__baseWindowPreview("camp" | "destroyed" | "player")`.
   void import("@/ui/maproom/baseWindowPreview").then(({ previewBaseWindow }) => {
     (globalThis as Record<string, unknown>)["__baseWindowPreview"] = (state?: Parameters<typeof previewBaseWindow>[1]) => {

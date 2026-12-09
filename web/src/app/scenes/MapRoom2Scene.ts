@@ -90,7 +90,8 @@ import {
 } from "@/game/maproom/attackRange";
 import { mainYardRange, outpostRange, withExtraReach } from "@/game/maproom/rules/range";
 import { currentAllianceBonuses, setCurrentAllianceBonuses } from "@/game/alliance/allianceBonuses";
-import { KitFilter } from "@/game/maproom/cellVisuals";
+import { countMatches, NO_FILTER, sameFilter, type FilterCount, type MapFilter } from "@/game/maproom/mapFilter";
+import { isPhoneLayout } from "@/ui/phoneLayout";
 import { Bookmarks } from "@/game/maproom/Bookmarks";
 import {
   cardOnEntry,
@@ -136,6 +137,7 @@ import { seedOutpostLabels } from "@/game/yard/outpostLabels";
 import {
   MAIN_YARD_TITLE,
   outpostsOf,
+  outpostShortTitle,
   outpostTarget,
   setOwnYardTarget,
 } from "@/game/yard/ownYards";
@@ -222,8 +224,6 @@ const UI_TICK_SECONDS = 1;
 /** Where "My range" remembers whether it was on (#177): this browser only. */
 const RANGE_ON_KEY = "bymr.map.showRange";
 
-/** Where the kit filter remembers its last choice (#334): this browser only. */
-const KIT_FILTER_KEY = "bymr.map.kitFilter";
 
 export class MapRoom2Scene implements Scene {
   private readonly camera = new Camera({
@@ -380,8 +380,10 @@ export class MapRoom2Scene implements Scene {
   /** "My range" is on (#177), and the flingers the range is drawn from. */
   private rangeOn = readRangeOn();
   private rangeSources: RangeSource[] = [];
-  /** The active kit filter (#334). */
-  private kitFilter: KitFilter = readKitFilter();
+  /** The active map filter (Starter Kit, idle workers, camps). Not remembered: every visit starts with none (owner, 9 Dec 2026). */
+  private filter: MapFilter = NO_FILTER;
+  /** The filter panel's last count, and the filter and map version it was made for. */
+  private filterCount: { filter: MapFilter; version: number; count: FilterCount } | null = null;
 
   // Starts at the interval so the first update after `ready` pumps at once.
   private sincePump = PUMP_INTERVAL_SECONDS;
@@ -532,11 +534,18 @@ export class MapRoom2Scene implements Scene {
           writeRangeOn(on);
           this.updateRange();
         },
-        onKitFilterChange: (filter) => {
-          this.kitFilter = filter;
-          writeKitFilter(filter);
-          this.renderer.setKitFilter(filter);
+        onFilterChange: (filter) => {
+          this.filter = filter;
+          this.renderer.setFilter(filter);
+          this.refreshFilterInfo();
         },
+        onFilterJump: (cell) => {
+          // Close enough to see the outpost's worker, without opening its card.
+          this.jumpTo(cell, this.camera.zoom < DEFAULT_ZOOM ? DEFAULT_ZOOM : undefined, false);
+          // On a phone the panel covers the middle of the map, where the outpost now is.
+          if (isPhoneLayout()) this.ui?.closeFilter();
+        },
+        onFilterOpen: () => this.refreshFilterInfo(),
         onTiltToggle: (tilted) => this.chooseTilt(tilted),
         reach: (cell) => {
           const answer = reachTo(cell, this.rangeSources);
@@ -640,8 +649,8 @@ export class MapRoom2Scene implements Scene {
     this.updateBookmarkTarget();
     this.ui.setZoom(this.camera.zoom);
     this.ui.setRangeOn(this.rangeOn);
-    this.ui.setKitFilter(this.kitFilter);
-    this.renderer.setKitFilter(this.kitFilter);
+    this.ui.setFilter(this.filter);
+    this.renderer.setFilter(this.filter);
     this.syncTiltUi();
     void this.refreshTiltChoice();
 
@@ -1388,6 +1397,31 @@ export class MapRoom2Scene implements Scene {
     if (select) this.selectCell(cell);
   }
 
+  /**
+   * The filter panel's idle worker list and count (owner, 9 Dec 2026), from the cells the map has
+   * loaded: the own outposts' zones load at the start, so every outpost's worker is known; the
+   * count covers only the zones loaded so far. Counted again only when the map or the filter changed.
+   */
+  private refreshFilterInfo(): void {
+    const ui = this.ui;
+    if (!ui) return;
+    const outposts = this.store.ownCells().filter(({ cell }) => cell.b === CellType.OUTPOST);
+    const idle = outposts
+      .filter(({ cell }) => cell.wi === 1)
+      .map(({ col, row, cell }) => ({ cell: { col, row }, label: outpostShortTitle(String(cell.bid), { col, row }) }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+    const version = this.renderer.cellsVersion;
+    const cached = this.filterCount;
+    if (!cached || cached.version !== version || !sameFilter(cached.filter, this.filter)) {
+      this.filterCount = {
+        filter: this.filter,
+        version,
+        count: countMatches(this.store.loadedZoneRefs(), this.filter, Date.now() / 1000),
+      };
+    }
+    ui.setFilterInfo(idle, outposts.length, this.filterCount!.count);
+  }
+
   private goHome(): void {
     if (!this.home) {
       this.ui?.notices.show("own-yard", "Your home cell is not known yet.", {
@@ -2004,6 +2038,7 @@ export class MapRoom2Scene implements Scene {
     if (!ui) return;
 
     this.updateRange();
+    if (ui.filterOpen) this.refreshFilterInfo();
     ui.tickCell(Date.now() / 1000);
     const shown = ui.shownCell;
     if (shown) ui.updateCell(this.store.getCell(shown.col, shown.row));
@@ -2069,22 +2104,3 @@ const writeRangeOn = (on: boolean): void => {
   }
 };
 
-const KIT_FILTER_VALUES = Object.values(KitFilter) as string[];
-
-/** The kit filter (#334) the player last left the map with. All at first. */
-const readKitFilter = (): KitFilter => {
-  try {
-    const stored = globalThis.localStorage?.getItem(KIT_FILTER_KEY);
-    return stored && KIT_FILTER_VALUES.includes(stored) ? (stored as KitFilter) : KitFilter.ALL;
-  } catch {
-    return KitFilter.ALL;
-  }
-};
-
-const writeKitFilter = (filter: KitFilter): void => {
-  try {
-    globalThis.localStorage?.setItem(KIT_FILTER_KEY, filter);
-  } catch {
-    // Private windows and full storage: the choice lasts this visit only.
-  }
-};
