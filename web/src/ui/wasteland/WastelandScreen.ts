@@ -4,6 +4,7 @@ import {
   STATUS_WORDS,
   clearedCount,
   nextRing,
+  opensAt,
   readyYards,
   ringDay,
   ringProgress,
@@ -83,6 +84,8 @@ export class WastelandScreen {
   private state: WastelandState | null = null;
   private selected: string | null = null;
   private drawer: Drawer = "none";
+  /** C's list under the card. */
+  private list: "targets" | "calls" = "targets";
   private busy = false;
   private readonly root: HTMLElement;
   private readonly status: HTMLElement;
@@ -183,7 +186,7 @@ export class WastelandScreen {
 
   /** A: The Shattered Seal. The rings' days on top, the crystal, the card or the summary beside it. */
   private renderA(state: WastelandState): void {
-    this.root.append(this.thawTrack(state));
+    this.root.append(this.objective(state), this.thawTrack(state));
     const grid = el("div", "wl-grid");
     const mapPane = el("div", "wl-pane wl-pane--map");
     mapPane.append(this.flake.element, this.legend());
@@ -197,14 +200,10 @@ export class WastelandScreen {
 
   /** B: Frostmaw Expanse, full screen. The card, the targets or the friends' calls in a rail kept for them. */
   private renderB(state: WastelandState): void {
-    const next = nextRing(state);
+    this.root.append(this.objective(state));
     const stage = el("div", "wl-stage");
     const mapPane = el("div", "wl-pane wl-pane--map");
-    mapPane.append(this.flake.element);
-    const pill = el("div", "wl-pill");
-    pill.append(el("strong", "", `${clearedCount(state)}/43 cleared`));
-    if (next) pill.append(el("span", "", ` · ${next.name} in `), this.countdown(next.at, state.now));
-    mapPane.append(pill, this.legend(true));
+    mapPane.append(this.flake.element, this.legend(true));
     const rail = el("aside", "wl-pane wl-rail");
     const yard = this.selectedYard();
     if (yard) rail.append(this.yardCard(state, yard));
@@ -224,26 +223,29 @@ export class WastelandScreen {
 
   /** C: Six Broken Marches. The names live in the list, beside the map. */
   private renderC(state: WastelandState): void {
-    const next = nextRing(state);
-    const strip = el("div", "wl-strip");
-    strip.append(el("strong", "", `${clearedCount(state)}/43 cleared`));
-    if (next) strip.append(el("span", "", ` · Next: ${next.name} in `), this.countdown(next.at, state.now));
-    this.root.append(strip);
+    this.root.append(this.objective(state));
     const grid = el("div", "wl-grid");
     const mapPane = el("div", "wl-pane wl-pane--map");
     mapPane.append(this.flake.element, this.legend());
     const side = el("aside", "wl-pane wl-rail wl-rail--list");
-    if (state.friendCalls.length > 0 && !state.owner) {
-      side.append(this.callsList(state));
-    }
+    // The picked yard first; then the ready list or the friends' calls, one at a time (critique r1).
     const yard = this.selectedYard();
     if (yard) side.append(this.yardCard(state, yard));
-    const ready = readyYards(state).filter((one) => one.baseid !== yard?.baseid);
-    side.append(el("h3", "wl-heading", `Ready to attack (${readyYards(state).length})`));
-    for (const one of ready) side.append(this.yardRow(state, one, true));
-    if (ready.length === 0 && !yard) side.append(el("p", "wl-hint", "Nothing to attack right now. The next ring opens soon."));
-    const waiting = state.yards.filter((one) => one.status === "locked");
-    if (waiting.length > 0) side.append(el("p", "wl-hint", `${waiting.length} more yards unlock as you clear the ones before them.`));
+    const tabs = el("div", "wl-tabs tab-row");
+    tabs.setAttribute("role", "group");
+    tabs.setAttribute("aria-label", "Show");
+    const tab = (which: "targets" | "calls", label: string): HTMLButtonElement => {
+      const node = button(label, "wl-tab", () => {
+        this.list = which;
+        this.render();
+      });
+      node.setAttribute("aria-pressed", String(this.list === which));
+      return node;
+    };
+    tabs.append(tab("targets", `⚔ Ready (${readyYards(state).length})`), tab("calls", this.callsLabel(state, `${CALL_ICON} Friends`)));
+    side.append(tabs);
+    if (this.list === "calls") side.append(this.callsList(state));
+    else side.append(this.yardList(state, true));
     grid.append(mapPane, side);
     this.root.append(grid);
   }
@@ -262,6 +264,15 @@ export class WastelandScreen {
     const node = el("span", "wl-countdown", timeLeft(at, now));
     node.dataset["countdown"] = String(at);
     return node;
+  }
+
+  /** One line on top: the goal and the next ring's countdown (critique r1: the task before the schedule). */
+  private objective(state: WastelandState): HTMLElement {
+    const next = nextRing(state);
+    const strip = el("div", "wl-strip");
+    strip.append(el("strong", "", `${clearedCount(state)}/43 cleared`), el("span", "", " · Clear inward to the Ice Throne"));
+    if (next) strip.append(el("span", "wl-strip__next", ` · ${next.name} open in `), this.countdown(next.at, state.now));
+    return strip;
   }
 
   /** The key to the marks: shape for the kind, colour and sign for the status. */
@@ -337,7 +348,8 @@ export class WastelandScreen {
     for (const [title, yards] of groups) {
       if (yards.length === 0) continue;
       list.append(el("h3", "wl-heading", `${title} (${yards.length})`));
-      for (const yard of yards) list.append(this.yardRow(state, yard, yard.status === "open"));
+      // Rows pick; the one Attack is on the picked yard's card (critique r1: a stack of Attack buttons pulled the eye off the map).
+      for (const yard of yards) list.append(this.yardRow(state, yard, false));
     }
     if (list.childElementCount === 0) list.append(el("p", "wl-hint", "Nothing to attack right now. The next ring opens soon."));
     return list;
@@ -384,7 +396,7 @@ export class WastelandScreen {
     const head = el("div", "wl-card__head");
     head.append(
       el("h3", "wl-card__name", yardName(yard)),
-      el("span", `wl-chip wl-chip--${yard.status}`, `${STATUS_ICON[yard.status] || "⏳"} ${STATUS_WORDS[yard.status]}`),
+      this.chip(state, yard),
     );
     const close = button("×", "btn btn--ghost btn--icon wl-card__close", () => this.select(null));
     close.setAttribute("aria-label", "Close the yard card");
@@ -394,15 +406,24 @@ export class WastelandScreen {
     const fact = (term: string, value: string) => facts.append(el("dt", "", term), el("dd", "", value));
     fact("Ring", RING_KIND_WORDS[yard.ring] ?? "");
     fact("Danger", toughnessSkulls(yard.toughness));
-    fact("Loot", yard.kind === "throne" ? "Your own Krampus + 30M each" : "20M Twigs, Pebbles, Putty · 10M Goo");
+    fact("Loot", yard.kind === "throne" ? "Your own Krampus, and 30M each of Twigs, Pebbles, Putty" : "20M Twigs, Pebbles, Putty · 10M Goo");
     if (yard.status === "open") {
       const bar = el("div", "wl-meter wl-meter--damage");
       const fill = el("div", "wl-meter__fill");
       fill.style.width = `${yard.damage ?? 0}%`;
       bar.append(fill, el("span", "wl-meter__mark"));
-      card.append(head, facts, bar, el("p", "wl-card__line", `${yard.damage ?? 0}% of 90% to clear. Damage stays between attacks.`));
+      card.append(head, facts, bar, el("p", "wl-card__line", `Damage: ${yard.damage ?? 0}% · Clears at 90%. Damage stays between attacks.`));
     } else {
-      card.append(head, facts, el("p", "wl-card__line", yardLine(state, yard)));
+      // A waiting yard's chip already says when it opens.
+      card.append(head, facts);
+      if (yard.status !== "waiting" || opensAt(state, yard) === null) card.append(el("p", "wl-card__line", yardLine(state, yard)));
+      // What it still waits for, ringed on the map (critique r1: the rings round the Keeps needed saying).
+      const needs = yard.fedBy
+        .map((baseid) => state.yards.find((one) => one.baseid === baseid))
+        .filter((one): one is WastelandYard => one !== undefined && one.status !== "cleared");
+      if (yard.status === "waiting" && needs.length > 0) {
+        card.append(el("p", "wl-card__note", `Then clear the ${needs.length === 1 ? "yard" : `${needs.length} yards`} ringed on the map first: ${needs.map(yardName).join(", ")}.`));
+      }
     }
     const actions = el("div", "wl-card__actions");
     if (yard.status === "open") actions.append(this.attackButton(state, yard, "wl-card__go"));
@@ -423,6 +444,20 @@ export class WastelandScreen {
       card.append(el("p", "wl-card__note", state.call?.baseid === yard.baseid ? `Your friends can see this call. A friend who clears it earns ${state.helperShiny} Shiny.` : "Friends who help earn Shiny. You can also clear it alone."));
     }
     return card;
+  }
+
+  /** The card's status chip; a waiting yard's says when. */
+  private chip(state: WastelandState, yard: WastelandYard): HTMLElement {
+    const node = el("span", `wl-chip wl-chip--${yard.status}`, `${STATUS_ICON[yard.status]} `);
+    if (yard.status === "waiting") {
+      const at = opensAt(state, yard);
+      if (at !== null) {
+        node.append("Opens in ", this.countdown(at, state.now));
+        return node;
+      }
+    }
+    node.append(STATUS_WORDS[yard.status]);
+    return node;
   }
 
   private callsList(state: WastelandState): HTMLElement {

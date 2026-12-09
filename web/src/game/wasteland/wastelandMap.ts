@@ -36,15 +36,17 @@ export interface SnowflakeLayout {
  * The three round-2 layouts (Codex stand-in for neon, 9 Dec 2026,
  * `docs/design/wasteland-map/codex-standin-advice-r2.md`), each with the
  * closest two yards at least 0.2 of the radius apart:
- * - `marches`: six even arms (closest 0.21, an inner junction to its leaves);
+ * - `marches`: six even arms (closest 0.24, inner leaves of neighbouring arms);
  * - `seal`: the inner rings pushed out, a roomy throne chamber, three-pronged
- *   crowns (the outer junction at 0.76, not the advice's 0.8, which stood 0.2 from the tip; closest 0.22);
- * - `expanse`: long narrow arms, the junctions further in (closest 0.2).
+ *   crowns (closest 0.22, a tip to its outer junction);
+ * - `expanse`: long arms with wide-open leaf fans (closest 0.22).
+ * The critique's round 1 (`docs/design/wasteland-map/codex-standin-critique-r1.md`)
+ * moved every look's inner yards 15-20% further from the throne.
  */
 export const SNOWFLAKE_LAYOUTS = {
-  marches: { innerJunction: 0.27, innerLeaf: { r: 0.46, off: 16 }, outerJunction: 0.66, outerLeaf: { r: 0.85, off: 16 }, tip: 1 },
-  seal: { innerJunction: 0.36, innerLeaf: { r: 0.59, off: 12 }, outerJunction: 0.76, outerLeaf: { r: 0.94, off: 14 }, tip: 1 },
-  expanse: { innerJunction: 0.24, innerLeaf: { r: 0.43, off: 14 }, outerJunction: 0.62, outerLeaf: { r: 0.86, off: 12 }, tip: 1 },
+  marches: { innerJunction: 0.32, innerLeaf: { r: 0.53, off: 17 }, outerJunction: 0.71, outerLeaf: { r: 0.88, off: 16 }, tip: 1 },
+  seal: { innerJunction: 0.4, innerLeaf: { r: 0.62, off: 13 }, outerJunction: 0.78, outerLeaf: { r: 0.94, off: 14 }, tip: 1 },
+  expanse: { innerJunction: 0.29, innerLeaf: { r: 0.5, off: 17 }, outerJunction: 0.71, outerLeaf: { r: 0.89, off: 15 }, tip: 1 },
 } as const satisfies Record<string, SnowflakeLayout>;
 
 export type SnowflakeLayoutName = keyof typeof SNOWFLAKE_LAYOUTS;

@@ -44,8 +44,8 @@ export const STATUS_ICON: Readonly<Record<WastelandYard["status"], string>> = {
 };
 export const CALL_ICON = "📣";
 
-/** Half the map's width and height in map units at the fit: the tips stand at 1; the crystal's points reach 1.1, the Marches' arm numerals 1.15. */
-const FIT_HALF: Readonly<Record<SnowflakeLayoutName, number>> = { seal: 1.12, expanse: 1.1, marches: 1.2 };
+/** Half the map's width and height in map units at the fit: the tips stand at 1; the crystal's points reach 1.1, the Marches' arm numerals 1.2. */
+const FIT_HALF: Readonly<Record<SnowflakeLayoutName, number>> = { seal: 1.12, expanse: 1.12, marches: 1.24 };
 /** How far in a player may zoom, times the fit. */
 const MAX_ZOOM = 3.2;
 /** Pointer travel in CSS px above which a press is a drag, not a tap (as `YardInput`). */
@@ -102,6 +102,32 @@ const blade = (a: Point, b: Point, wa: number, wb: number, tip: number): string 
     [a.x - nx * wa, a.y - ny * wa],
   ];
   return pts.map(([x, y]) => `${x!.toFixed(4)},${y!.toFixed(4)}`).join(" ");
+};
+
+/**
+ * A blade with a ragged outline (the Expanse's glacier masses): `blade`'s
+ * shape with each long side broken into a few uneven steps, the same every
+ * draw for one `seed`.
+ */
+const jagged = (a: Point, b: Point, wa: number, wb: number, tip: number, seed: number): string => {
+  const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  const ux = (b.x - a.x) / length;
+  const uy = (b.y - a.y) / length;
+  const nx = -uy;
+  const ny = ux;
+  const steps = 6;
+  const wobble = (i: number, side: number): number => 0.75 + 0.5 * Math.abs(Math.sin((seed + 1) * 12.9898 + i * 78.233 + side * 37.719));
+  const left: string[] = [];
+  const right: string[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const w = wa + (wb - wa) * t;
+    const x = a.x + (b.x - a.x) * t;
+    const y = a.y + (b.y - a.y) * t;
+    left.push(`${(x + nx * w * wobble(i, 1)).toFixed(4)},${(y + ny * w * wobble(i, 1)).toFixed(4)}`);
+    right.unshift(`${(x - nx * w * wobble(i, -1)).toFixed(4)},${(y - ny * w * wobble(i, -1)).toFixed(4)}`);
+  }
+  return [...left, `${(b.x + ux * tip).toFixed(4)},${(b.y + uy * tip).toFixed(4)}`, ...right].join(" ");
 };
 
 const xy = (point: Point): { x: number; y: number } => ({ x: point.x, y: point.y });
@@ -337,22 +363,21 @@ export class SnowflakeMap {
         const from = polar(arm, shape.innerJunction - 0.06);
         const to = polar(arm, 0.15);
         g.append(svg("line", { x1: from.x, y1: from.y, x2: to.x, y2: to.y, class: "wl-causeway" }));
-        const numeral = svg("text", { ...xy(tipEnd(arm, 0.11)), class: "wl-numeral", "text-anchor": "middle", "dominant-baseline": "central", "font-size": 0.08 });
+        const numeral = svg("text", { ...xy(tipEnd(arm, 0.14)), class: "wl-numeral", "text-anchor": "middle", "dominant-baseline": "central", "font-size": 0.11 });
         numeral.textContent = ARM_NAMES[arm]!;
         g.append(numeral);
         continue;
       }
       if (style === "expanse") {
-        // A frost ridge with snow shoulders, a broken bright seam along it, and side ridges to the leaves.
+        // Broad, irregular glacier masses on the snowfield: a wide ice ridge to the tip and a tongue to each side yard.
         const root = polar(arm, 0.1);
         const end = tipEnd(arm, 0);
-        g.append(svg("polygon", { points: blade(root, end, 0.07, 0.035, 0.08), class: "wl-snow" }));
-        for (const { stem, at } of sides) g.append(svg("polygon", { points: blade(stem, at, 0.045, 0.025, 0.05), class: "wl-snow" }));
-        g.append(svg("polygon", { points: blade(root, end, 0.035, 0.016, 0.07), class: "wl-ridge" }));
+        g.append(svg("polygon", { points: jagged(root, end, 0.085, 0.04, 0.08, arm), class: "wl-glacier wl-glacier--edge" }));
+        for (const { stem, at } of sides) g.append(svg("polygon", { points: jagged(stem, at, 0.055, 0.03, 0.055, arm + 7), class: "wl-glacier wl-glacier--edge" }));
+        g.append(svg("polygon", { points: jagged(root, end, 0.06, 0.026, 0.06, arm + 3), class: "wl-glacier" }));
         for (const { yard, stem, at } of sides) {
-          g.append(svg("polygon", { points: blade(stem, at, 0.02, 0.01, 0.045), class: `wl-ridge${lit.has(yard.baseid) ? " wl-ridge--lit" : ""}` }));
+          g.append(svg("polygon", { points: jagged(stem, at, 0.038, 0.018, 0.04, arm + 11), class: `wl-glacier${lit.has(yard.baseid) ? " wl-glacier--lit" : ""}` }));
         }
-        g.append(svg("line", { ...xy2(root, end), class: "wl-seam" }));
         continue;
       }
       // seal: one carved ice crystal, wide blades with pointed ends, the dark ground between them.
@@ -367,7 +392,7 @@ export class SnowflakeMap {
     if (style === "marches") {
       g.append(svg("circle", { cx: 0, cy: 0, r: 0.15, class: "wl-land wl-land--coast wl-land--island" }), svg("circle", { cx: 0, cy: 0, r: 0.15, class: "wl-land wl-land--island" }));
     } else if (style === "expanse") {
-      g.append(svg("polygon", { points: polygon(0.15, 6), class: "wl-snow" }), svg("polygon", { points: polygon(0.1, 6), class: "wl-ridge" }));
+      g.append(svg("polygon", { points: polygon(0.17, 6), class: "wl-glacier wl-glacier--edge" }), svg("polygon", { points: polygon(0.13, 6), class: "wl-glacier" }));
     } else {
       g.append(svg("polygon", { points: polygon(0.2, 6), class: "wl-plate" }), svg("polygon", { points: polygon(0.12, 6, 0), class: "wl-plate wl-plate--inner" }));
     }
@@ -417,7 +442,7 @@ export class SnowflakeMap {
     group.setAttribute("aria-pressed", String(picked));
     const body = svg("g", { class: "wl-mark__body" });
     const r = MARK[kindOf(yard)];
-    if (picked) body.append(svg("circle", { r: r + 9, class: "wl-mark__pick" }));
+    if (picked) body.append(svg("circle", { r: r + 10, class: "wl-mark__pick-shade" }), svg("circle", { r: r + 9, class: "wl-mark__pick" }));
     if (blocker) body.append(svg("circle", { r: r + 8, class: "wl-mark__blocker" }));
     if (yard.status === "open") body.append(svg("circle", { r: r + 5, class: "wl-mark__pulse" }));
     body.append(markShape(yard, r));
@@ -444,6 +469,16 @@ export class SnowflakeMap {
     const name = svg("text", { y: r + 15, class: "wl-mark__name", "text-anchor": "middle" });
     name.textContent = yard.damage && yard.status === "open" ? `${yardName(yard)} · ${yard.damage}%` : yardName(yard);
     body.append(name);
+    if (picked) {
+      // The picked yard's name on a plate over its ring, so the card's name has a place on the map (critique r1).
+      const words = yardName(yard);
+      const width = 16 + words.length * 7.6;
+      const plate = svg("g", { class: "wl-mark__tag", transform: `translate(0 ${-(r + 24)})` });
+      const label = svg("text", { "text-anchor": "middle", "dominant-baseline": "central" });
+      label.textContent = words;
+      plate.append(svg("rect", { x: -width / 2, y: -11, width, height: 22, rx: 11 }), label);
+      body.append(plate);
+    }
     group.append(body);
     return group;
   }

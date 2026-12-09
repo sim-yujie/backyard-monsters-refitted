@@ -163,7 +163,7 @@ describe.each(WASTELAND_LOOKS)("the screen, look %s", (look) => {
     screen.select("304");
     const card = document.querySelector(".wl-card")!;
     expect(card.textContent).toContain("Drift 4");
-    expect(card.textContent).toContain("42% of 90% to clear");
+    expect(card.textContent).toContain("Damage: 42% · Clears at 90%");
     const go = card.querySelector<HTMLButtonElement>("[data-attack='304']")!;
     expect(go.disabled).toBe(false);
     go.click();
@@ -208,11 +208,17 @@ describe.each(WASTELAND_LOOKS)("the screen, look %s", (look) => {
 
   it("opens the Ice Throne's card from its mark (round 1 could not)", () => {
     const screen = new WastelandScreen(host(), actions(), look);
-    screen.setState(busy());
+    const now = busy();
+    const keeps = now.yards.filter((yard) => yard.ring === 3).map((yard) => yard.baseid);
+    screen.setState({ ...now, yards: now.yards.map((yard) => (yard.ring === 4 ? { ...yard, fedBy: keeps } : yard)) });
     document.querySelector<SVGElement>(".wl-map [data-baseid='343']")!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     const card = document.querySelector(".wl-card")!;
     expect(card.textContent).toContain("Ice Throne");
     expect(card.textContent).toContain("Your own Krampus");
+    // Waiting: when, and the six Keeps it will need, ringed on the map.
+    expect(card.querySelector(".wl-chip")!.textContent).toContain("Opens in");
+    expect(card.textContent).toContain("Then clear the 6 yards ringed on the map first");
+    expect(document.querySelectorAll(".wl-mark--blocker")).toHaveLength(6);
     // A second tap puts it away.
     document.querySelector<SVGElement>(".wl-map [data-baseid='343']")!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     expect(document.querySelector(".wl-card")).toBeNull();

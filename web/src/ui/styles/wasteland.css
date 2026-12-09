@@ -142,6 +142,44 @@
   color: var(--colour-text-secondary);
 }
 
+.wl-strip__next {
+  white-space: nowrap;
+}
+
+.wl-tabs {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+
+.wl-tab {
+  flex: 1 1 0;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius-sm);
+  background: var(--colour-surface-sunken);
+  color: var(--colour-text-secondary);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.wl-tab[aria-pressed="true"] {
+  background: var(--colour-surface-selected);
+  color: var(--colour-text-strong, inherit);
+}
+
+/* The card's buttons stay in reach while the rail scrolls (critique r1: clipped on a phone on its side). */
+.wl-rail .wl-card__actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding: var(--space-2) 0;
+  background: var(--colour-surface-raised);
+}
+
 .wl-strip strong {
   color: var(--wl-ice);
 }
@@ -537,28 +575,22 @@
   fill-opacity: 0.55;
 }
 
-/* Expanse: snow shoulders, dark slate ridges, a bright broken seam. */
-.wl-snow {
-  fill: #ffffff;
-  fill-opacity: 0.75;
-}
-
-.wl-ridge {
-  fill: #3d4b5a;
-  stroke: #222c37;
+/* Expanse: broad, ragged glacier masses on the snowfield. */
+.wl-glacier {
+  fill: #a9c6db;
+  stroke: #6e8ea7;
   stroke-width: 1px;
   vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
 }
 
-.wl-ridge--lit {
-  fill: #2f6f84;
+.wl-glacier--edge {
+  fill: #f4f9fc;
+  stroke: none;
 }
 
-.wl-seam {
-  stroke: #bff1ff;
-  stroke-opacity: 0.75;
-  stroke-width: 1.5px;
-  vector-effect: non-scaling-stroke;
+.wl-glacier--lit {
+  fill: #7fd0ea;
 }
 
 /* Marches: snow-capped land with a dark coast, a track along each, causeways to the island. */
@@ -566,8 +598,8 @@
   fill: none;
   stroke: #dfeaf2;
   stroke-width: 0.1;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
 }
 
 .wl-land--coast {
@@ -617,13 +649,15 @@
   stroke-linejoin: round;
 }
 
+/* The owner's red leaves and green junctions, kept quiet: a muted rim, so a red edge never reads as trouble (critique r1). */
 .wl-mark--leaf .wl-mark__shape {
-  stroke: var(--wl-leaf);
+  stroke: #7c3a3f;
+  stroke-width: 2.5px;
 }
 
 .wl-mark--junction .wl-mark__shape {
-  stroke: var(--wl-junction);
-  stroke-width: 4px;
+  stroke: #2d6a4f;
+  stroke-width: 3.5px;
 }
 
 .wl-mark--throne .wl-mark__shape {
@@ -719,14 +753,28 @@
   stroke-linecap: round;
 }
 
+.wl-mark__pick-shade {
+  fill: none;
+  stroke: #06121e;
+  stroke-width: 6px;
+}
+
 .wl-mark__pick {
-  fill: rgba(255, 255, 255, 0.18);
+  fill: rgba(255, 255, 255, 0.2);
   stroke: #ffffff;
   stroke-width: 3px;
 }
 
-.wl-flake--expanse .wl-mark__pick {
-  stroke: #0d2236;
+.wl-mark__tag rect {
+  fill: #06121e;
+  stroke: #ffffff;
+  stroke-width: 1.5px;
+}
+
+.wl-mark__tag text {
+  fill: #ffffff;
+  font-size: 13px;
+  font-weight: 900;
 }
 
 .wl-mark__blocker {
@@ -794,8 +842,8 @@
 }
 
 .wl-zoom__btn {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border: 1px solid rgba(191, 233, 255, 0.55);
   border-radius: var(--radius-sm);
   background: rgba(6, 18, 30, 0.82);
@@ -899,26 +947,6 @@
   min-height: 0;
 }
 
-.wl-pill {
-  position: absolute;
-  top: var(--space-2);
-  left: 50%;
-  transform: translateX(-50%);
-  padding: var(--space-1) var(--space-3);
-  border: 1px solid rgba(191, 233, 255, 0.45);
-  border-radius: 999px;
-  background: rgba(6, 18, 30, 0.85);
-  color: #eaf7ff;
-  font-size: var(--text-sm);
-  white-space: nowrap;
-  pointer-events: none;
-}
-
-.wl-pill strong,
-.wl-pill .wl-countdown {
-  color: #bfe9ff;
-}
-
 .wl-pane--map > .wl-legend {
   position: absolute;
   bottom: var(--space-2);
@@ -984,13 +1012,9 @@
     padding: var(--space-2);
   }
 
-  .wl-thaw__name {
+  /* The strip says the next ring; the five day chips were too cramped (critique r1). */
+  .wl-thaw {
     display: none;
-  }
-
-  .wl-thaw__chip {
-    padding: 2px var(--space-1);
-    text-align: center;
   }
 }
 
@@ -1008,12 +1032,7 @@
     display: none;
   }
 
-  /* Under the pill, so the two never meet on a narrow screen. */
-.wasteland--b .wl-zoom {
-  top: calc(var(--space-2) + 40px);
-}
-
-.wasteland--b .wl-legend {
+  .wasteland--b .wl-legend {
     display: none;
   }
 }
@@ -1059,14 +1078,6 @@
     display: none;
   }
 
-  .wl-pill {
-    font-size: var(--text-xs, 0.75rem);
-  }
-
-  .wl-zoom__btn {
-    width: 36px;
-    height: 36px;
-  }
 }
 
 /* The Frozen Rift's badge in the yard (`game/yard/plugins/frozenRift.ts`), over the rift. */
@@ -1115,7 +1126,3 @@
   color: #9a5a00;
 }
 
-:root[data-skin="flash"] .wl-pill strong,
-:root[data-skin="flash"] .wl-pill .wl-countdown {
-  color: #bfe9ff;
-}
