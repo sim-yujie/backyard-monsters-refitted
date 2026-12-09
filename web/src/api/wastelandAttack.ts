@@ -1,0 +1,78 @@
+import { post } from "./http";
+import { RULES_STAMP, startStamped } from "./rulesStamp";
+import type { ApiEnvelope, BaseLoadResponse } from "./types";
+
+/**
+ * A Frozen Wasteland attack (Frostmaw, server `controllers/wasteland/wastelandAttack.ts`):
+ *
+ *   POST /api/:apiVersion/bm/wasteland/attack/start  { baseid, owner?, rules }
+ *
+ * starts it on one of the 43 yards of the player's own map, or of a friend's
+ * who called for help (`owner`); `/base/save` lands it, answering with a
+ * `wasteland` block ({@link WastelandLanded}). Refusals are 409s with the
+ * map's plain words (`reason`: `ringLocked`, `busy`, `notFriend`, ...).
+ */
+export interface WastelandAttackStart extends ApiEnvelope {
+  readonly kind: "wasteland";
+  readonly attackid: number;
+  /** The yard, as an attack load serves one, with `frostmaw: true`. */
+  readonly base: Partial<BaseLoadResponse>;
+  readonly defenderforces: unknown;
+  readonly attackerbrains?: unknown;
+  readonly attackerhealth?: unknown;
+  readonly attackeracademy?: unknown;
+  readonly attackerranks?: unknown;
+  /** What one fling may carry (the main yard's Flinger). */
+  readonly flingercapacity?: number;
+  /** The attack's start, unix seconds: the server session's clock. */
+  readonly currenttime?: number;
+  /** Whose map: null for the player's own. */
+  readonly owner: number | null;
+  /** The Ice Throne: its Krampus defends from the Throne. */
+  readonly throne: boolean;
+}
+
+/** The landing's word on the yard, the `wasteland` of the `/base/save` answer that ends the attack. */
+export interface WastelandLanded {
+  readonly baseid: string;
+  readonly owner: number | null;
+  /** The yard's damage now, 0-100, with what earlier attacks left. */
+  readonly damage: number;
+  readonly cleared: boolean;
+  readonly throneCleared: boolean;
+  /** Shiny paid for helping a friend clear it. */
+  readonly helperShiny: number;
+}
+
+export const startWastelandAttack = (baseid: string, owner: number | null): Promise<WastelandAttackStart> =>
+  startStamped(
+    post<WastelandAttackStart>("/api/:apiVersion/bm/wasteland/attack/start", {
+      baseid,
+      ...(owner !== null && { owner }),
+      rules: RULES_STAMP,
+    }),
+  );
+
+/** The start answer as the attack scene reads an attack load: the yard with the fight's own fields beside it. */
+export const wastelandAttackLoad = (start: WastelandAttackStart): BaseLoadResponse =>
+  ({
+    ...start.base,
+    frostmaw: true,
+    attackid: start.attackid,
+    defenderforces: start.defenderforces,
+    ...(start.attackerbrains === undefined ? {} : { attackerbrains: start.attackerbrains }),
+    ...(start.attackerhealth === undefined ? {} : { attackerhealth: start.attackerhealth }),
+    ...(start.attackeracademy === undefined ? {} : { attackeracademy: start.attackeracademy }),
+    ...(start.attackerranks === undefined ? {} : { attackerranks: start.attackerranks }),
+    ...(typeof start.currenttime === "number" ? { currenttime: start.currenttime } : {}),
+  }) as BaseLoadResponse;
+
+/** The `wasteland` block of a save's answer, or null. */
+export const wastelandLandedOf = (response: unknown): WastelandLanded | null => {
+  const value = (response as { wasteland?: unknown } | null)?.wasteland;
+  if (!value || typeof value !== "object") return null;
+  const landed = value as Partial<WastelandLanded>;
+  return typeof landed.baseid === "string" && typeof landed.damage === "number" && typeof landed.cleared === "boolean"
+    ? (landed as WastelandLanded)
+    : null;
+};

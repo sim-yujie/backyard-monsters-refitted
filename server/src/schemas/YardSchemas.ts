@@ -371,9 +371,20 @@ export const YardLabMonsterSchema = z.object({
 
 /** `POST /bm/yard/lab/cancel` and `/lab/finish` take no fields: one Lab, one research. */
 export const YardLabSchema = z.object({});
-/** `POST /bm/yard/champion/raise`: the champion type to hatch at the cage (1..5; only 1-3 are raisable). */
+/**
+ * An ownable champion's type: Gorgo 1 to Krallen 5, and 7, the player's own
+ * Krampus (the Ice Throne's prize). Never 6, the raid's wild Krampus.
+ */
+const ChampionTypeField = z.coerce
+  .number()
+  .int()
+  .min(1)
+  .max(7)
+  .refine((type) => type !== 6, "No player owns the raid's Krampus.");
+
+/** `POST /bm/yard/champion/raise`: the champion type to hatch at the cage (only 1-3 are raisable, and Korath once unlocked). */
 export const YardChampionRaiseSchema = z.object({
-  type: z.coerce.number().int().min(1).max(5),
+  type: ChampionTypeField,
 });
 
 /** `POST /bm/yard/champion/feed`: feed the champion in the cage from housing or with Shiny. */
@@ -384,11 +395,11 @@ export const YardChampionFeedSchema = z.object({
 /** `POST /bm/yard/champion/evolve`, `/heal` and `/juice` act on the champion in the cage. */
 export const YardChampionSchema = z.object({});
 
-/** `POST /bm/yard/champion/heal` and `/freeze`: `type` 5 names Krallen; none means the basic champion. */
-export const YardChampionTypedSchema = z.object({ type: z.coerce.number().int().min(1).max(5).optional() });
+/** `POST /bm/yard/champion/heal` and `/freeze`: `type` 5 names Krallen, any other the basic champion; none means the basic champion. */
+export const YardChampionTypedSchema = z.object({ type: ChampionTypeField.optional() });
 
 /** `POST /bm/yard/champion/crystal`: the champion type a Monster Madness crystal is spent on. */
-export const YardChampionCrystalSchema = z.object({ type: z.coerce.number().int().min(1).max(5) });
+export const YardChampionCrystalSchema = z.object({ type: ChampionTypeField });
 
 /** `POST /bm/yard/champion/rename`: the new name, checked for length and language by the route. */
 export const YardChampionRenameSchema = z.object({
@@ -400,7 +411,7 @@ export const YardChampionRenameSchema = z.object({
  * remembered on its save entry as the army panel's next default.
  */
 export const YardChampionStanceSchema = z.object({
-  type: z.coerce.number().int().min(1).max(5),
+  type: ChampionTypeField,
   stance: z.enum(CHAMPION_STANCES as [ChampionStance, ...ChampionStance[]]),
 });
 
@@ -412,7 +423,7 @@ export const YardChampionFreezeSchema = YardChampionTypedSchema;
 
 /** `POST /bm/yard/champion/thaw`: the frozen champion type to bring back to the cage. */
 export const YardChampionThawSchema = z.object({
-  type: z.coerce.number().int().min(1).max(5),
+  type: ChampionTypeField,
 });
 
 /** `POST /bm/yard/fortify`: the building to fortify one step (outposts). */

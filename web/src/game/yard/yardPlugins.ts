@@ -54,6 +54,8 @@ export interface YardSceneControls {
   carrying(): boolean;
   /** Opens the raid scene on the fight handed over with `setRaidRun` (#226). */
   openRaid(): void;
+  /** Opens the Frozen Wasteland's map room (Frostmaw's event; `app/scenes/WastelandScene.ts`). */
+  openWasteland(): void;
   /** Opens the attack scene on `target`: Moloch's Descent, from the cave (Inferno WP 1.13). */
   openAttack(target: AttackTarget): void;
   /** Opens another of the player's own yards: the cave's way between the main yard and the Inferno. */

@@ -18,6 +18,7 @@ import {
   type ResourceAmounts,
   type Roster,
 } from "@/game/combat/rules";
+import { TRAP_TYPES as RULES_TRAP_TYPES } from "@/game/combat/rules/damagePercent";
 import { combatKind, type AttackEndReason, type AttackSession, type AttackSessionState } from "./AttackSession";
 import type { AttackTargetKind, RosterSource, SiegeInventory } from "./attackTarget";
 import { keptLoot } from "./attackerStorage";
@@ -309,8 +310,11 @@ export const buildAttackSave = (
   return payload;
 };
 
-/** `buildingdata.t` of the two traps, the only buildings an attack save changes. */
-const TRAP_TYPES: ReadonlySet<number> = new Set([24, 117]);
+/**
+ * `buildingdata.t` of the traps, the only buildings an attack save changes:
+ * the Booby, the Heavy and Frostmaw's Ice Spike Trap (`damagePercent.ts`).
+ */
+const TRAP_TYPES: ReadonlySet<number> = new Set(RULES_TRAP_TYPES);
 
 /**
  * The same save, slimmed to fit a keepalive request (issue #138): the browser

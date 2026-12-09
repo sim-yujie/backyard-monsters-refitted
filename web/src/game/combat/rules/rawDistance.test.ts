@@ -90,7 +90,7 @@ const ALLOWED: readonly (readonly [line: string, count: number, what: string])[]
     1,
     "a shell's flight left",
   ],
-  ["const length = Math.sqrt(dx * dx + dy * dy);", 1, "a Tesla zap's length"],
+  ["const length = Math.sqrt(dx * dx + dy * dy);", 2, "a Tesla zap's length, a Frostmaw icicle's heading"],
 ];
 
 const RAW = /(?<![A-Za-z0-9_$])distanceSquared\(|Math\.hypot\(|Math\.sqrt\(/g;

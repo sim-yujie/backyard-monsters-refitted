@@ -12,6 +12,7 @@ import { korath3dSheet } from "./korath3dTrial";
 import { krallen3dSheet, krallen3dSprite } from "./krallen3dTrial";
 import { drull3dLayouts, drull3dSheet } from "./drull3dTrial";
 import { krampus3dLayouts, krampus3dSheet } from "./krampus3dTrial";
+import { championLookId } from "@/game/combat/rules/champions";
 
 /**
  * Picking a cell out of a monster sprite sheet.
@@ -751,7 +752,9 @@ export const krallenLook = (level: number): number => (level >= 5 ? 3 : level >=
  * {@link krallenLook}. A level below 1 uses the first sheet. Undefined for an
  * id the table does not know.
  */
-export function spriteFor(creatureId: string, level = 1, skin?: MonsterSkin): AnimatedSheet | undefined {
+export function spriteFor(creature: string, level = 1, skin?: MonsterSkin): AnimatedSheet | undefined {
+  // The owned Krampus (G7) wears the raid Krampus's sheets (`championLookId`).
+  const creatureId = championLookId(creature);
   const direct = MONSTER_SPRITES[creatureId];
   // A skin (`monsterSkins.ts`) draws the same sheet from its own copy of the file.
   if (direct) return withLayout(skin && hasSkin(creatureId, skin) ? skinnedSheet(direct, skin) : direct);

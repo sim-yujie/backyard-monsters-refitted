@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { createBattle } from "./engine";
+import { isFrostmawType } from "./frostmaw.js";
 import type { AttackEvent, BattleOptions } from "./engine";
 import { JARS } from "./siege";
 import { TICKS_PER_SECOND, isSpurtzCannon, towerStats } from "./stats";
@@ -96,8 +97,10 @@ describe("the Jars' figures against Flash", () => {
     expect(read("HOUSINGBUNKER.as")).toContain("extends Bunker");
     expect(read("Bunker.as")).toContain("class Bunker extends BFOUNDATION");
     // Flash: every tower the yard knows but the two bunkers.
+    // Frostmaw's own towers (`frostmaw.ts`) are this project's, never Flash's,
+    // and a Wasteland attack brings no siege, so no Jar ever lands on one.
     const towers = Array.from({ length: 200 }, (_, type) => type).filter(
-      (type) => buildingClass(type) === "tower",
+      (type) => buildingClass(type) === "tower" && !isFrostmawType(type),
     );
     // And this project's own Gold Spurtz Cannon (151), a `SpurtzCannon` too.
     expect(towers.filter((type) => !isBunker(type))).toEqual([...JAR_TOWER_TYPES, 138].sort((a, b) => a - b));

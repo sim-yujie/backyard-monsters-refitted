@@ -998,6 +998,14 @@ export const BUILDING_COST_ROWS: readonly CostRow[] = [
 export type YardKind = "main" | "outpost" | "inferno";
 
 /**
+ * The kind a yard's pictures are picked by: a {@link YardKind}, or a
+ * Frostmaw yard of the Frozen Wasteland (`"frost"`), which fights and reads
+ * the props as a main yard but has looks of its own where it has them
+ * (`buildingArtTiers.ts` `FROST_YARD_ART`).
+ */
+export type ArtYardKind = YardKind | "frost";
+
+/**
  * The outpost core, the outpost's Town Hall.
  *
  * It registers itself as `GLOBAL.townHall` (`client/scripts/BUILDING112.as:66-74`)

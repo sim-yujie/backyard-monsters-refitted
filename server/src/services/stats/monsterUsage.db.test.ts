@@ -203,9 +203,9 @@ describe.skipIf(!dbName)("monster counts on a real database", () => {
       none: before[scope].none - without[scope].none,
       owned: before[scope].owned.map((one, index) => one.count - without[scope].owned[index]!.count),
     });
-    // Active: Ann (Gorgo, Krallen), Ben (Drull), Cat (none); the test account never, the idle one not.
-    expect(diff("active")).toEqual({ players: 3, none: 1, owned: [1, 1, 0, 0, 1] });
-    expect(diff("every")).toEqual({ players: 4, none: 1, owned: [1, 1, 1, 0, 1] });
+    // Active: Ann (Gorgo, Krallen), Ben (Drull), Cat (none); the test account never, the idle one not. No owned Krampus (G7, last).
+    expect(diff("active")).toEqual({ players: 3, none: 1, owned: [1, 1, 0, 0, 1, 0] });
+    expect(diff("every")).toEqual({ players: 4, none: 1, owned: [1, 1, 1, 0, 1, 0] });
     expect(before.active.byCount[0]! - (without.active.byCount[0] ?? 0)).toBe(1);
     expect(before.active.byCount[1]! - (without.active.byCount[1] ?? 0)).toBe(1);
   });

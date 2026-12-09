@@ -13,7 +13,7 @@ import {
  * A single champion as the Flash client serialises it.
  */
 export const ChampionSchema = z.object({
-  t: z.number().int().min(1).max(5),                                  // champion type
+  t: z.number().int().min(1).max(7).refine((t) => t !== 6),           // champion type: 1-5, 7 the owned Krampus (6 is wild)
   hp: z.number().catch(0).transform((hp) => Math.max(0, hp)),         // health points
   l: z.number().catch(0),                                             // evolution level
   ft: z.number().catch(0),                                            // feed time

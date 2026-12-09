@@ -3,9 +3,9 @@ import { ApiError, post, send } from "@/api/http";
 import type { BaseLoadResponse, BuildingDataMap, YardResponse } from "@/api/types";
 import { YARD_STATE_KEYS } from "@/api/types";
 import { maxLevel } from "@/game/yard/buildingCosts";
-import { buildOffer } from "@/game/yard/buildCatalogue";
+import { buildOffer, buildOffers, BuildCategory } from "@/game/yard/buildCatalogue";
 import { readYard } from "@/game/yard/yardModel";
-import { endTribeEdit, isInfernoEdit, isTribeEditing, startTribeEdit } from "./tribeEditSession";
+import { endTribeEdit, isInfernoEdit, isTribeEditing, isWastelandEditing, startTribeEdit } from "./tribeEditSession";
 import { TribeYardSim } from "./tribeYardSim";
 
 const yard = (): BaseLoadResponse =>
@@ -202,5 +202,58 @@ describe("the editor's Inferno mode (owner, 5 Dec 2026)", () => {
     expect(edit).toMatchObject({ from: "descent:1", name: "Descent yard 1", slot: null });
     expect(isTribeEditing()).toBe(true);
     expect(edit.sim.kind).toBe("inferno");
+  });
+});
+
+describe("the editor's Wasteland mode build menu (owner, 9 Dec 2026)", () => {
+  afterEach(() => endTribeEdit());
+
+  const frostYard = (): BaseLoadResponse => ({ ...yard(), frostmaw: true }) as unknown as BaseLoadResponse;
+  const contextOf = (save: BaseLoadResponse) => ({
+    yard: readYard(save, { wild: true, plotEdge: true }),
+    save,
+    resources: {},
+    credits: 0,
+    caps: null,
+    workers: { total: 0, busy: 0 },
+    now: () => 0,
+  });
+  const FROST = [160, 161, 162, 163, 164, 165, 166];
+  const defensive = (save: BaseLoadResponse) => buildOffers(BuildCategory.DEFENSIVE, contextOf(save)).map((one) => one.type);
+
+  const editWasteland = (save: BaseLoadResponse, n: number, name: string, frostTowers: number[]) =>
+    startTribeEdit({ kind: "wasteland", response: { error: 0, n, name, toughness: 3, frostTowers, saved: true, label: "", yard: save }, status: { error: 0, enabled: true, yards: [] } } as never);
+
+  it("on the Ice Throne lists Frostmaw's seven defences first, then the normal ones, free and unlimited", () => {
+    const save = frostYard();
+    editWasteland(save, 43, "Ice Throne", [160, 161, 162, 163, 164]);
+    expect(isWastelandEditing()).toBe(true);
+    const types = defensive(save);
+    expect(types.slice(0, 7)).toEqual(FROST);
+    expect(types).toContain(20);
+    expect(types).toContain(17);
+    for (const type of FROST) {
+      expect(buildOffer(type, contextOf(save))).toMatchObject({ status: "ready", gate: null, allowed: Number.POSITIVE_INFINITY, seconds: 0 });
+    }
+  });
+
+  it("on an arm offers only that arm's frost tower beside the walls and traps (owner, 9 Dec 2026)", () => {
+    const save = frostYard();
+    editWasteland(save, 19, "Outer junction, arm 1", [160]);
+    expect(defensive(save).filter((type) => FROST.includes(type))).toEqual([160, 165, 166]);
+    expect(buildOffer(162, contextOf(save))).toBeNull();
+    // Arm 6, the walls-and-traps arm: no frost tower at all.
+    editWasteland(save, 24, "Outer junction, arm 6", []);
+    expect(defensive(save).filter((type) => FROST.includes(type))).toEqual([165, 166]);
+    expect(defensive(save)).toContain(21);
+  });
+
+  it("never offers them to a player, nor in the editor's other modes", () => {
+    const save = frostYard();
+    expect(defensive(save).some((type) => FROST.includes(type))).toBe(false);
+    expect(buildOffer(162, contextOf(save))).toBeNull();
+    startTribeEdit({ error: 0, tribe: "kozu", name: "Kozu", level: 30, from: 29, saved: false, yard: yard() });
+    expect(isWastelandEditing()).toBe(false);
+    expect(defensive(yard()).some((type) => FROST.includes(type))).toBe(false);
   });
 });

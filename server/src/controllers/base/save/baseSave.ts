@@ -45,6 +45,8 @@ import { MapRoomVersion } from "../../../enums/MapRoom.js";
 import { MR1_TRIBE_IDS } from "../../../game-data/tribes/v1/index.js";
 import { isEventYardId } from "../../../game-data/tribes/events/index.js";
 import { landEventYardAttack } from "../../../services/events/yards/eventYardLanding.js";
+import { landWastelandAttack } from "../../../services/wasteland/wastelandLanding.js";
+import { isWastelandBaseid } from "../../../game-data/events/wastelandMap.js";
 import { scaledMR1Tribes } from "../../../services/maproom/v1/scaledMR1Tribes.js";
 import { withTribeGooBonus } from "../../../services/base/tribeGooBonus.js";
 import { isMR2Camp, withCampLootBonus } from "../../../services/base/campLootBonus.js";
@@ -170,6 +172,23 @@ export const baseSave: KoaController = async (ctx) => {
       ...filteredSave,
       ...(credited && { lootcredited: credited }),
       ...(landed && { eventyard: landed }),
+      ...(alreadySaved && { alreadysaved: 1 }),
+    };
+    return;
+  }
+
+  // Nor does a Frozen Wasteland yard (Frostmaw, `services/wasteland/wastelandLanding.ts`).
+  if (!baseSave && isWastelandBaseid(saveData.baseid)) {
+    const { save: yardSave, credited, landed, alreadySaved } = await landWastelandAttack(ctx, user, saveData);
+    const filteredSave = await mapSaveData(yardSave, user, { attack: true });
+
+    ctx.status = Status.OK;
+    ctx.body = {
+      error: 0,
+      ...filteredSave,
+      frostmaw: true,
+      ...(credited && { lootcredited: credited }),
+      ...(landed && { wasteland: landed }),
       ...(alreadySaved && { alreadysaved: 1 }),
     };
     return;

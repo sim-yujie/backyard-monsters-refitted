@@ -127,6 +127,127 @@
   "frames": [],
   "strips": []
  },
+ "assets/buildings/aurorabeacon/anim.t1@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 32,
+    "h": 42,
+    "frames": 32,
+    "columns": null
+   }
+  ]
+ },
+ "assets/buildings/aurorabeacon/anim.t2@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 32,
+    "h": 48,
+    "frames": 32,
+    "columns": null
+   }
+  ]
+ },
+ "assets/buildings/aurorabeacon/anim.t3@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 46,
+    "h": 48,
+    "frames": 32,
+    "columns": null
+   }
+  ]
+ },
+ "assets/buildings/aurorabeacon/body.t1@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/aurorabeacon/body.t2@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/aurorabeacon/body.t3@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/aurorabeacon/top.c1.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/aurorabeacon/top.c1.destroyed@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/aurorabeacon/top.c1@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/aurorabeacon/top.c2.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/aurorabeacon/top.c2@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/aurorabeacon/top.c3.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/aurorabeacon/top.c3@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/aurorabeacon/top.t1.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/aurorabeacon/top.t1.destroyed@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/aurorabeacon/top.t1@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/aurorabeacon/top.t2.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/aurorabeacon/top.t2@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/aurorabeacon/top.t3.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/aurorabeacon/top.t3@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
  "assets/buildings/blackspurtztower/body.t1@2x.webp": {
   "whole": true,
   "frames": [],
@@ -1096,6 +1217,127 @@
   "frames": [],
   "strips": []
  },
+ "assets/buildings/frostspire/anim.t1@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 34,
+    "h": 70,
+    "frames": 32,
+    "columns": null
+   }
+  ]
+ },
+ "assets/buildings/frostspire/anim.t2@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 36,
+    "h": 86,
+    "frames": 32,
+    "columns": null
+   }
+  ]
+ },
+ "assets/buildings/frostspire/anim.t3@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 36,
+    "h": 102,
+    "frames": 32,
+    "columns": null
+   }
+  ]
+ },
+ "assets/buildings/frostspire/body.t1@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/frostspire/body.t2@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/frostspire/body.t3@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/frostspire/top.c1.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/frostspire/top.c1.destroyed@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/frostspire/top.c1@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/frostspire/top.c2.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/frostspire/top.c2@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/frostspire/top.c3.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/frostspire/top.c3@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/frostspire/top.t1.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/frostspire/top.t1.destroyed@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/frostspire/top.t1@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/frostspire/top.t2.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/frostspire/top.t2@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/frostspire/top.t3.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/frostspire/top.t3@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
  "assets/buildings/generalstore/anim.i3d1@2x.webp": {
   "whole": false,
   "frames": [],
@@ -1431,6 +1673,127 @@
   "frames": [],
   "strips": []
  },
+ "assets/buildings/hushtotem/anim.t1@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 18,
+    "h": 24,
+    "frames": 32,
+    "columns": null
+   }
+  ]
+ },
+ "assets/buildings/hushtotem/anim.t2@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 20,
+    "h": 26,
+    "frames": 32,
+    "columns": null
+   }
+  ]
+ },
+ "assets/buildings/hushtotem/anim.t3@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 44,
+    "h": 48,
+    "frames": 32,
+    "columns": null
+   }
+  ]
+ },
+ "assets/buildings/hushtotem/body.t1@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/hushtotem/body.t2@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/hushtotem/body.t3@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/hushtotem/top.c1.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/hushtotem/top.c1.destroyed@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/hushtotem/top.c1@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/hushtotem/top.c2.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/hushtotem/top.c2@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/hushtotem/top.c3.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/hushtotem/top.c3@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/hushtotem/top.t1.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/hushtotem/top.t1.destroyed@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/hushtotem/top.t1@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/hushtotem/top.t2.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/hushtotem/top.t2@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/hushtotem/top.t3.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/hushtotem/top.t3@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
  "assets/buildings/iacademy/anim.3d1@2x.webp": {
   "whole": false,
   "frames": [],
@@ -1622,6 +1985,270 @@
    {
     "w": 66,
     "h": 46,
+    "frames": 32,
+    "columns": 8
+   }
+  ]
+ },
+ "assets/buildings/icespiketrap/top.3d1.destroyed@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/icespiketrap/top.3d1@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/icespiketrap/top.c1.destroyed@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/icespiketrap/top.c1@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/iciclelance/body.c1@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/iciclelance/body.c2@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/iciclelance/body.c3@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/iciclelance/body.t1@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/iciclelance/body.t2@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/iciclelance/body.t3@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/iciclelance/fire.c1.g16@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 76,
+    "h": 40,
+    "frames": 96,
+    "columns": 16
+   }
+  ]
+ },
+ "assets/buildings/iciclelance/fire.c2.g16@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 76,
+    "h": 46,
+    "frames": 96,
+    "columns": 16
+   }
+  ]
+ },
+ "assets/buildings/iciclelance/fire.c3.g16@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 76,
+    "h": 60,
+    "frames": 96,
+    "columns": 16
+   }
+  ]
+ },
+ "assets/buildings/iciclelance/fire.t1.g16@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 76,
+    "h": 40,
+    "frames": 96,
+    "columns": 16
+   }
+  ]
+ },
+ "assets/buildings/iciclelance/fire.t2.g16@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 76,
+    "h": 46,
+    "frames": 96,
+    "columns": 16
+   }
+  ]
+ },
+ "assets/buildings/iciclelance/fire.t3.g16@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 76,
+    "h": 60,
+    "frames": 96,
+    "columns": 16
+   }
+  ]
+ },
+ "assets/buildings/iciclelance/top.c1.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/iciclelance/top.c1.destroyed@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/iciclelance/top.c1@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/iciclelance/top.c2.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/iciclelance/top.c2@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/iciclelance/top.c3.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/iciclelance/top.c3@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/iciclelance/top.t1.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/iciclelance/top.t1.destroyed@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/iciclelance/top.t1@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/iciclelance/top.t2.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/iciclelance/top.t2@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/iciclelance/top.t3.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/iciclelance/top.t3@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/iciclelance/turret.c1.g8@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 84,
+    "h": 44,
+    "frames": 32,
+    "columns": 8
+   }
+  ]
+ },
+ "assets/buildings/iciclelance/turret.c2.g8@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 86,
+    "h": 46,
+    "frames": 32,
+    "columns": 8
+   }
+  ]
+ },
+ "assets/buildings/iciclelance/turret.c3.g8@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 86,
+    "h": 60,
+    "frames": 32,
+    "columns": 8
+   }
+  ]
+ },
+ "assets/buildings/iciclelance/turret.t1.g8@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 84,
+    "h": 44,
+    "frames": 32,
+    "columns": 8
+   }
+  ]
+ },
+ "assets/buildings/iciclelance/turret.t2.g8@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 86,
+    "h": 46,
+    "frames": 32,
+    "columns": 8
+   }
+  ]
+ },
+ "assets/buildings/iciclelance/turret.t3.g8@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 86,
+    "h": 60,
     "frames": 32,
     "columns": 8
    }
@@ -3129,6 +3756,36 @@
    }
   ]
  },
+ "assets/buildings/rimewall/top.3d1.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/rimewall/top.3d1.destroyed@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/rimewall/top.3d1@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/rimewall/top.c1.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/rimewall/top.c1.destroyed@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/rimewall/top.c1@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
  "assets/buildings/siegefactory/anim.3d1@2x.webp": {
   "whole": false,
   "frames": [],
@@ -3249,6 +3906,250 @@
    }
   ]
  },
+ "assets/buildings/snowballmortar/body.c1@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/snowballmortar/body.c2@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/snowballmortar/body.c3@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/snowballmortar/body.t1@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/snowballmortar/body.t2@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/snowballmortar/body.t3@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/snowballmortar/fire.c1.g16@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 88,
+    "h": 72,
+    "frames": 160,
+    "columns": 16
+   }
+  ]
+ },
+ "assets/buildings/snowballmortar/fire.c2.g16@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 88,
+    "h": 72,
+    "frames": 160,
+    "columns": 16
+   }
+  ]
+ },
+ "assets/buildings/snowballmortar/fire.c3.g16@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 88,
+    "h": 72,
+    "frames": 160,
+    "columns": 16
+   }
+  ]
+ },
+ "assets/buildings/snowballmortar/fire.t1.g16@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 88,
+    "h": 72,
+    "frames": 160,
+    "columns": 16
+   }
+  ]
+ },
+ "assets/buildings/snowballmortar/fire.t2.g16@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 88,
+    "h": 72,
+    "frames": 160,
+    "columns": 16
+   }
+  ]
+ },
+ "assets/buildings/snowballmortar/fire.t3.g16@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 88,
+    "h": 72,
+    "frames": 160,
+    "columns": 16
+   }
+  ]
+ },
+ "assets/buildings/snowballmortar/top.c1.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/snowballmortar/top.c1.destroyed@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/snowballmortar/top.c1@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/snowballmortar/top.c2.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/snowballmortar/top.c2@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/snowballmortar/top.c3.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/snowballmortar/top.c3@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/snowballmortar/top.t1.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/snowballmortar/top.t1.destroyed@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/snowballmortar/top.t1@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/snowballmortar/top.t2.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/snowballmortar/top.t2@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/snowballmortar/top.t3.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/snowballmortar/top.t3@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/snowballmortar/turret.c1.g8@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 72,
+    "h": 66,
+    "frames": 32,
+    "columns": 8
+   }
+  ]
+ },
+ "assets/buildings/snowballmortar/turret.c2.g8@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 72,
+    "h": 68,
+    "frames": 32,
+    "columns": 8
+   }
+  ]
+ },
+ "assets/buildings/snowballmortar/turret.c3.g8@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 72,
+    "h": 70,
+    "frames": 32,
+    "columns": 8
+   }
+  ]
+ },
+ "assets/buildings/snowballmortar/turret.t1.g8@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 72,
+    "h": 66,
+    "frames": 32,
+    "columns": 8
+   }
+  ]
+ },
+ "assets/buildings/snowballmortar/turret.t2.g8@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 72,
+    "h": 68,
+    "frames": 32,
+    "columns": 8
+   }
+  ]
+ },
+ "assets/buildings/snowballmortar/turret.t3.g8@2x.webp": {
+  "whole": false,
+  "frames": [],
+  "strips": [
+   {
+    "w": 72,
+    "h": 70,
+    "frames": 32,
+    "columns": 8
+   }
+  ]
+ },
  "assets/buildings/spurtztower/body.t1@2x.webp": {
   "whole": true,
   "frames": [],
@@ -3299,6 +4200,36 @@
   "strips": []
  },
  "assets/buildings/storagesilo/top.3d1@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/storagesilo/top.frost.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/storagesilo/top.frost.destroyed@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/storagesilo/top.frost@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/townhall/top.frost.damaged@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/townhall/top.frost.destroyed@2x.webp": {
+  "whole": true,
+  "frames": [],
+  "strips": []
+ },
+ "assets/buildings/townhall/top.frost@2x.webp": {
   "whole": true,
   "frames": [],
   "strips": []

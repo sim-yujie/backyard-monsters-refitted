@@ -10,7 +10,7 @@
  *
  * The champions (`docs/specs/monsters-and-hatchery.md` §7): per-level stats,
  * the feeding economy and the Map Room 2 feed recipes. Levels run 1 to
- * `levels` (6 for the four basic champions, 5 for Krallen); every per-level
+ * `levels` (6 for the basic champions, 5 for Krallen); every per-level
  * ladder is read through {@link atChampionLevel}, which clamps like the
  * original `CHAMPIONCAGE.GetGuardianProperty` (`CHAMPIONCAGE.as:401-416`).
  */
@@ -19,7 +19,7 @@
 export type FeedRecipe = Readonly<Record<string, number>>;
 
 export interface ChampionEntry {
-  /** `G1`..`G5`. */
+  /** `G1`..`G5`, and `G7` (the owned Krampus). */
   readonly id: string;
   /** The `t` a save's `champion` entry carries. */
   readonly t: number;
@@ -219,9 +219,39 @@ export const CHAMPION_CATALOGUE: readonly ChampionEntry[] = [
     feeds: [{ IC1: 20, IC2: 10 }, { IC2: 10, IC7: 2 }, { IC7: 6 }, { IC7: 10 }, { IC8: 3 }],
     bonusFeeds: [{ IC8: 3 }, { IC8: 3 }, { IC8: 3 }],
   },
+  {
+    // This game's own: numbers from `championStats.ts` G7, words and feeds from `gen-champion-catalogue.mjs`.
+    id: "G7",
+    t: 7,
+    name: "Krampus",
+    role: "Frost Champion",
+    description: "Won from the Ice Throne of the Frozen Wasteland, Krampus chills every enemy monster near him and freezes towers with his blows.",
+    kind: "basic",
+    raisable: false,
+    powerLevel: 0,
+    levels: 6,
+    feedTime: 82800,
+    bonusFeedTime: 86400,
+    health: [30000, 62000, 94000, 116000, 138000, 165000],
+    damage: [1500, 1800, 2200, 2700, 3200, 3800],
+    speed: [1.3, 1.5, 1.7, 1.9, 2.1, 2.3],
+    range: [35, 45, 55, 60, 65, 65],
+    healtime: [3600, 7200, 14400, 28800, 57600, 115200],
+    buffs: [0.15, 0.18, 0.21, 0.24, 0.27, 0.3],
+    feedCount: [3, 6, 9, 12, 15],
+    feedShiny: [26, 44, 75, 111, 136],
+    bonusFeedShiny: [96, 96, 96],
+    bonusHealth: [5000, 11000, 20000],
+    bonusDamage: [200, 440, 800],
+    bonusSpeed: [0.1, 0.2, 0.4],
+    bonusRange: [0, 0, 0],
+    bonusBuffs: [0],
+    feeds: [{ C2: 15 }, { C2: 10, C6: 5 }, { C6: 20 }, { C6: 10, C10: 10 }, { C10: 20 }],
+    bonusFeeds: [{ C10: 20 }, { C10: 20 }, { C10: 20 }],
+  },
 ];
 
-/** The champion with type `t` (1..5) or id `G1`..`G5`; undefined for anything else. */
+/** The champion with type `t` (1..5, 7) or id `G1`..`G5`, `G7`; undefined for anything else. */
 export const championEntry = (key: number | string): ChampionEntry | undefined =>
   CHAMPION_CATALOGUE.find((entry) => entry.t === key || entry.id === key);
 

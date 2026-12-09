@@ -16,6 +16,14 @@ import {
   TOWER_STATS,
   TRAP_STATS,
 } from "./combatStatsData.js";
+import {
+  FROSTMAW_FLYER_MODE,
+  FROSTMAW_HP,
+  FROSTMAW_TOWER_STATS,
+  ICE_SPIKE_TRAP,
+  ICE_SPIKE_TRAP_TYPE,
+  RIME_WALL_TYPE,
+} from "./frostmaw.js";
 import { WILD_CHAMPION_PROPS } from "./wildChampions.js";
 import type {
   ChampionCombatProps,
@@ -433,7 +441,10 @@ export const maxHp = (type: number, level: number, kind: CombatTargetKind = "mai
 
 /** The whole health ladder of a type in a yard of `kind`, or an empty array. */
 export const hpLadder = (type: number, kind: CombatTargetKind = "main"): readonly number[] =>
-  overrideFor(kind, OUTPOST_BUILDING_HP, INFERNO_BUILDING_HP)?.[type] ?? BUILDING_HP[type] ?? [];
+  FROSTMAW_HP[type] ??
+  overrideFor(kind, OUTPOST_BUILDING_HP, INFERNO_BUILDING_HP)?.[type] ??
+  BUILDING_HP[type] ??
+  [];
 
 /**
  * One tower's stats at one level, undefined for a type with no stats block.
@@ -447,8 +458,11 @@ export const towerStats = (
   level: number,
   kind: CombatTargetKind = "main",
 ): TowerLevelStats | undefined => {
+  // A Frostmaw defence (`frostmaw.ts`) reads its own table in any yard.
   const levels =
-    overrideFor(kind, OUTPOST_TOWER_STATS, INFERNO_TOWER_STATS)?.[type] ?? TOWER_STATS[type];
+    FROSTMAW_TOWER_STATS[type] ??
+    overrideFor(kind, OUTPOST_TOWER_STATS, INFERNO_TOWER_STATS)?.[type] ??
+    TOWER_STATS[type];
   if (!levels || levels.length === 0) return undefined;
   const clamped = Math.max(1, Math.min(Math.floor(level), levels.length));
   return levels[clamped - 1];
@@ -506,7 +520,8 @@ export const towerRange = (
 };
 
 /** Whether a type carries a stats block at all. */
-export const isTower = (type: number): boolean => TOWER_STATS[type] !== undefined;
+export const isTower = (type: number): boolean =>
+  TOWER_STATS[type] !== undefined || FROSTMAW_TOWER_STATS[type] !== undefined;
 
 /**
  * A tower waits `rate * 2` fast ticks between shots.
@@ -533,7 +548,8 @@ export const towerRearmTicks = (type: number, level: number): number => {
 };
 
 /** 0 ground only, 1 both, 2 air only. A type with no entry is ground only. */
-export const flyerMode = (type: number): 0 | 1 | 2 => FLYER_MODE[type] ?? 0;
+export const flyerMode = (type: number): 0 | 1 | 2 =>
+  FLYER_MODE[type] ?? FROSTMAW_FLYER_MODE[type] ?? 0;
 
 /** The Under Hall's pathing rectangles on an Inferno yard (`BUILDING14.as:19`). */
 const INFERNO_GRID_COST: Readonly<Record<number, readonly GridCostRect[]>> = {
@@ -564,6 +580,10 @@ export const gridCost = (
   level = 1,
   kind: CombatTargetKind = "main",
 ): readonly GridCostRect[] => {
+  // A Rime Wall stamps a Block's rectangles, priced as a level 5 Block (the Black Diamond).
+  if (type === RIME_WALL_TYPE) return gridCost(17, 5, kind);
+  // A Frostmaw tower stamps a Cannon Tower's: the same 70 footprint.
+  if (FROSTMAW_TOWER_STATS[type] !== undefined) return gridCost(20, 1, kind);
   const rects = (readsInfernoProps(kind) ? INFERNO_GRID_COST[type] : undefined) ?? GRID_COST[type];
   if (!rects) return [];
   const formula = GRID_COST_FORMULA[type];
@@ -605,7 +625,8 @@ export const FLINGER_TYPE = 5;
 export const MR2_FLINGER_LEVEL = 4;
 
 /** A trap's one-shot numbers, or undefined for a type that is not a trap. */
-export const trapStats = (type: number): TrapStats | undefined => TRAP_STATS[type];
+export const trapStats = (type: number): TrapStats | undefined =>
+  type === ICE_SPIKE_TRAP_TYPE ? ICE_SPIKE_TRAP : TRAP_STATS[type];
 
 /**
  * The radius a trap watches, and how often it looks, in fast ticks.
@@ -626,7 +647,7 @@ export const TRAP_RETARGET_TICKS = 20;
  * takes nothing.
  */
 export const trapDamageAt = (type: number, distance: number): number => {
-  const trap = TRAP_STATS[type];
+  const trap = trapStats(type);
   if (!trap || distance > trap.size) return 0;
   return (trap.damage / trap.size) * (trap.size - distance * 0.5);
 };

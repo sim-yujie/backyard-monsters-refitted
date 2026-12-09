@@ -37,8 +37,9 @@ describe("the champion catalogue", () => {
     expect(lf(WEB)).toBe(lf(SERVER));
   });
 
-  it("holds the five champions; Gorgo, Drull and Fomor can be raised", () => {
-    expect(CHAMPION_CATALOGUE.map((entry) => entry.id)).toEqual(["G1", "G2", "G3", "G4", "G5"]);
+  it("holds the six champions; Gorgo, Drull and Fomor can be raised", () => {
+    // Flash's five, and the player's own Krampus (G7), whom only the Ice Throne gives.
+    expect(CHAMPION_CATALOGUE.map((entry) => entry.id)).toEqual(["G1", "G2", "G3", "G4", "G5", "G7"]);
     expect(CHAMPION_CATALOGUE.filter((entry) => entry.raisable).map((entry) => entry.name)).toEqual(
       ["Gorgo", "Drull", "Fomor"],
     );

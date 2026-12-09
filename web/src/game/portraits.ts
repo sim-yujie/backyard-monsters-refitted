@@ -23,6 +23,7 @@
 import { classicLook } from "./classicLook";
 import { artUrl } from "../artUrl";
 import { hasSkin, type MonsterSkin } from "./attack/monsterSkins";
+import { championLookId } from "./combat/rules/champions";
 
 /** The monsters with a painting: C1-C17, C19 and the Inferno ones IC1-IC8. */
 export const PAINTED_MONSTERS: ReadonlySet<string> = new Set([
@@ -73,7 +74,9 @@ export const monsterPortrait = (id: string, size: PortraitSize, skin?: MonsterSk
   );
 
 /** The painting's file name (no extension) for a champion at a level, or null. */
-export const paintedChampionFile = (id: string, level: number): string | null => {
+export const paintedChampionFile = (champion: string, level: number): string | null => {
+  // The owned Krampus (G7) wears the raid Krampus's portraits (`championLookId`).
+  const id = championLookId(champion);
   const levels = PAINTED_CHAMPION_LEVELS[id];
   if (levels === undefined) return null;
   if (levels === "all") return id;
@@ -95,7 +98,8 @@ export const ORIGINAL_CHAMPION_LEVEL: Readonly<Record<string, Readonly<Record<Po
  * the originals are `G1_L3-150.png` and `G1_L3-small.png`. The caller clamps
  * the level to the champion's top one where it knows it.
  */
-export const championPortrait = (id: string, level: number, size: PortraitSize): Portrait => {
+export const championPortrait = (champion: string, level: number, size: PortraitSize): Portrait => {
+  const id = championLookId(champion);
   const at = Math.max(1, Math.trunc(level) || 1);
   const file = paintedChampionFile(id, at);
   const original = ORIGINAL_CHAMPION_LEVEL[id]?.[size] ?? at;
@@ -120,6 +124,8 @@ export const CHAMPION_CREATURE_BOX: Readonly<Record<string, readonly CreatureBox
   G2: [[0.165, 0.398, 0.801, 0.75], [0.085, 0.324, 0.949, 0.773], [0.062, 0.188, 1, 0.932], [0.006, 0.085, 0.943, 0.943], [0.045, 0.051, 1, 0.966], [0.006, 0.023, 1, 0.972]],
   G3: [[0.324, 0.409, 0.653, 0.648], [0.261, 0.358, 0.699, 0.693], [0.188, 0.278, 0.795, 0.75], [0.17, 0.159, 0.926, 0.812], [0.131, 0.165, 0.966, 0.949], [0.062, 0.023, 0.989, 0.932]],
   G4: [[0.165, 0.415, 0.705, 0.722], [0.08, 0.33, 0.852, 0.818], [0.057, 0.216, 0.835, 0.886], [0.034, 0.188, 0.807, 0.898], [0.011, 0.119, 0.858, 0.92], [0.011, 0.102, 0.875, 0.938]],
+  // Krampus (G6, and the owned G7 through `championLookId`): alpha bounds of `G6-L<l>.webp`, 9 Dec 2026.
+  G6: [[0.312, 0.619, 0.688, 1], [0.256, 0.483, 0.75, 1], [0.182, 0.347, 0.824, 1], [0.182, 0.244, 0.824, 1], [0.102, 0.148, 0.898, 1], [0.034, 0.045, 0.966, 1]],
 };
 
 /** A square crop of a whole-frame portrait: the image's width and offsets in % of the square box. */
@@ -135,7 +141,7 @@ export interface PortraitCrop {
  * when the champion has no table (Krallen).
  */
 export const championCrop = (id: string, level: number): PortraitCrop | null => {
-  const boxes = CHAMPION_CREATURE_BOX[id];
+  const boxes = CHAMPION_CREATURE_BOX[championLookId(id)];
   if (boxes === undefined || boxes.length === 0) return null;
   const at = Math.min(Math.max(Math.trunc(level) || 1, 1), boxes.length);
   const [left, top, right, bottom] = boxes[at - 1]!;

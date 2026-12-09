@@ -26,7 +26,7 @@ import { readRowlessCheckpoint, type RowlessRef } from "./rowlessCheckpoint.js";
  */
 
 /** The attacks that keep a landed answer here. */
-export type LandedKind = "descent" | "inferno-tribe" | "event" | "yard" | "inferno-player";
+export type LandedKind = "descent" | "inferno-tribe" | "event" | "wasteland" | "yard" | "inferno-player";
 
 /** Long enough for a phone asleep all night; a late save after it gets the old refusal. */
 export const LANDED_RESULT_TTL = 24 * 60 * 60;

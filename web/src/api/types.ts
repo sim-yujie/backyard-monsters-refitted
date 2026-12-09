@@ -131,6 +131,8 @@ export interface AccountResponse extends ApiEnvelope {
     notificationsOff?: string[];
     /** Smart moving for hand attacks (beta 9): on unless the player turned it off. */
     smartMoving?: boolean;
+    /** The outpost view's bonus panel folded, for every outpost (owner 9 Dec 2026). */
+    outpostBonusCollapsed?: boolean;
   };
 }
 
@@ -150,6 +152,7 @@ export interface SettingsResponse extends ApiEnvelope {
     tiltedMap?: boolean;
     mapHexShape?: "flat" | "pointy";
     smartMoving?: boolean;
+    outpostBonusCollapsed?: boolean;
   };
 }
 
@@ -951,6 +954,18 @@ export interface BaseLoadResponse extends ApiEnvelope {
    */
   landfeature?: number;
   /**
+   * The owner's own outpost build load, with the neighbour bonus on: the
+   * friendly cells around the outpost (`docs/mr2-neighbours.md`), for the
+   * outpost view's bonus chips. Absent with none. An attack load's copy is
+   * in the defence (`defenderforces.neighbours`).
+   */
+  cellneighbours?: number;
+  /**
+   * The owner's own outpost build load: whether the player folded the outpost
+   * view's bonus panel, one choice for every outpost (`user.outpost_bonus_collapsed`).
+   */
+  outpostbonuscollapsed?: boolean;
+  /**
    * On an attack load: the defence the battle is fought against, as the
    * server keeps it for its replay (issue #195): each bunker's garrison, the
    * defender's academy levels and the champion in its cage. Read with
@@ -976,6 +991,12 @@ export interface BaseLoadResponse extends ApiEnvelope {
    * (`game/raid/frostChain.ts`).
    */
   frostchain?: FrostChainLoadState;
+  /**
+   * A Frostmaw yard of the Frozen Wasteland, served for an attack
+   * (`POST /bm/wasteland/attack/start`): drawn with the frost yard's own looks
+   * where it has them (`buildingArtTiers.ts` `FROST_YARD_ART`).
+   */
+  frostmaw?: boolean;
   /**
    * Only on the owner's build-mode load of their own main yard, when this
    * load landed a wild monster raid whose finish was still on its way (patch
@@ -1782,4 +1803,10 @@ export interface FrostChainLoadState {
   readonly footprints: boolean;
   /** Unix seconds the next step may come; null once all five are done. */
   readonly nextAt: number | null;
+  /**
+   * The Frozen Rift is open at the yard's north edge (step 5 landed in this run,
+   * won or lost): tapping it opens the Frozen Wasteland's map. Absent from an
+   * older server.
+   */
+  readonly rift?: boolean;
 }

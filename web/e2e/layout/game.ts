@@ -238,6 +238,8 @@ const WINDOW_CLASSES = [
   ".xfer-tray",
   ".attack-window",
   ".base-window",
+  // The Frozen Wasteland's map room (Frostmaw), from the build's preview.
+  ".wl-room",
   // A wave event's arrival pop-up (beta 10): it opens by itself on a yard
   // while a wave event is on, so it is closed with the rest.
   ".wave-intro",
@@ -892,5 +894,28 @@ export const openGraphicsStopped = async (page: Page): Promise<boolean> => {
   });
   if (!opened) return false;
   await page.locator(".overlay__layer .graphics-stopped__panel").first().waitFor({ timeout: 10_000 });
+  return true;
+};
+
+/**
+ * The Frozen Wasteland's map room (Frostmaw's Christmas event) at its
+ * busiest, from the build's preview (`__wastelandRoomPreview`): the sandbox
+ * yard has no Frostmaw run. A full-screen scene of its own, in the Modern or
+ * the Classic look, a damaged yard picked so its card shows; its close goes
+ * home to the yard.
+ */
+export const openWastelandRoom = async (page: Page, look: "modern" | "classic"): Promise<boolean> => {
+  const opened = await page.evaluate(async (which) => {
+    const open = (globalThis as Record<string, unknown>)["__wastelandRoomPreview"];
+    if (typeof open !== "function") return false;
+    const shut = await (open as (look: string) => Promise<() => void>)(which);
+    (globalThis as Record<string, unknown>)["__repeatSheetClose"] = () => {
+      document.querySelector(".wl-room")?.remove();
+      shut();
+    };
+    return typeof shut === "function";
+  }, look);
+  if (!opened) return false;
+  await page.locator(".overlay__layer .wl-room .wl-room__card .wl-card__go").first().waitFor({ timeout: 20_000 });
   return true;
 };

@@ -54,7 +54,7 @@ const sgt = (year: number, month: number, day: number, hour = 0, minute = 0): nu
   Date.UTC(year, month - 1, day, hour - 8, minute) / 1000;
 
 /** A Frostmaw run as the Events page sets one. */
-const RUN: FrostWindow = { startsAt: sgt(2026, 12, 19), endsAt: sgt(2027, 1, 2), chance: 50, gapHours: 23 };
+const RUN: FrostWindow = { startsAt: sgt(2026, 12, 19), endsAt: sgt(2027, 1, 2), chance: 50, gapHours: 23, ringDays: [5, 6, 7, 8, 9], lootEach: [3_000_000, 5_000_000, 4_000_000, 6_000_000, 8_000_000], lootGoo: [1_200_000, 2_000_000, 1_600_000, 2_400_000, 3_200_000], helperShiny: 5, helpsPerDay: 5 };
 
 describe("when frost raids happen", () => {
   test("only while a Frostmaw run is on, the end excluded; none is set in code (owner, 8 Dec 2026)", () => {

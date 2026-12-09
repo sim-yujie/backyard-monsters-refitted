@@ -1,4 +1,4 @@
-import type { EditorTribe, InfernoEditorStatus, TribeEditorStatus, TribeId } from "@/api/tribeEditor";
+import type { EditorTribe, InfernoEditorStatus, TribeEditorStatus, TribeId, WastelandEditorStatus } from "@/api/tribeEditor";
 import { MONSTER_NAMES } from "@/game/combat/rules/report";
 import { BUNKER_TYPE, BUNKERABLE_MONSTERS } from "@/game/monsters/bunker";
 import type { TribeEdit } from "@/game/tribeEditor/tribeEditSession";
@@ -47,8 +47,8 @@ export const levelLabel = (tribe: EditorTribe, level: number): string => {
   return tribe.saved.includes(below) ? `Level ${level} (uses ${below})` : `Level ${level} (original yard)`;
 };
 
-/** The editor's two modes: Map Room 2 tribe camps, or the Inferno's designed yards. */
-export type EditorMode = "tribe" | "inferno";
+/** The editor's modes: Map Room 2 tribe camps, the Inferno's designed yards, the Frozen Wasteland's 43 yards. */
+export type EditorMode = "tribe" | "inferno" | "wasteland";
 
 /** How a saved designed yard reads in the picker: "Gauntlet yard 3 · spiral". */
 export const designedLabel = (name: string, n: number, label: string): string =>
@@ -69,6 +69,12 @@ export interface TribePickerOptions {
   initialInferno?: string;
   /** Opens an Inferno yard from a start key; a rejection's message is shown in the picker. */
   onOpenInferno?: (from: string) => Promise<void>;
+  /** The Wasteland mode's status; without it the picker has no Wasteland mode. */
+  wasteland?: WastelandEditorStatus | null;
+  /** The Wasteland yard shown first (1-43). */
+  initialWasteland?: number;
+  /** Opens Wasteland yard `n`; a rejection's message is shown in the picker. */
+  onOpenWasteland?: (n: number) => Promise<void>;
 }
 
 export class TribePicker {
@@ -78,12 +84,15 @@ export class TribePicker {
   readonly openButton: HTMLButtonElement;
   /** The Inferno mode's start list (null without the Inferno mode). */
   readonly infernoSelect: HTMLSelectElement | null = null;
-  readonly modeButtons: Record<EditorMode, HTMLButtonElement> | null = null;
+  /** The Wasteland mode's yard list (null without the Wasteland mode). */
+  readonly wastelandSelect: HTMLSelectElement | null = null;
+  readonly modeButtons: Partial<Record<EditorMode, HTMLButtonElement>> | null = null;
   private mode: EditorMode = "tribe";
   private readonly message: HTMLElement;
   private readonly status: TribeEditorStatus;
   private readonly tribeSection: HTMLElement;
   private readonly infernoSection: HTMLElement | null = null;
+  private readonly wastelandSection: HTMLElement | null = null;
 
   constructor(private readonly options: TribePickerOptions) {
     this.status = options.status;
@@ -127,35 +136,59 @@ export class TribePicker {
     this.tribeSection = el("div", "tribe-editor__section");
     this.tribeSection.append(intro, tribeRow, levelRow);
 
-    const inferno = options.inferno;
-    if (!inferno || !options.onOpenInferno) {
+    const inferno = options.inferno && options.onOpenInferno ? options.inferno : null;
+    const wasteland = options.wasteland && options.onOpenWasteland ? options.wasteland : null;
+    if (!inferno && !wasteland) {
       this.panel.setContent(this.tribeSection, this.openButton, this.message);
       return;
     }
 
-    // The Inferno mode: two tabs over the two pickers.
+    // The other modes: tabs over the pickers.
     const tabs = el("div", "tribe-editor__modes");
     tabs.setAttribute("role", "group");
     tabs.setAttribute("aria-label", "Editor mode");
-    this.modeButtons = {
+    const modeButtons: Partial<Record<EditorMode, HTMLButtonElement>> = {
       tribe: button("MR2 tribes", () => this.setMode("tribe"), "btn tribe-editor__mode"),
-      inferno: button("Inferno yards", () => this.setMode("inferno"), "btn tribe-editor__mode tribe-editor__mode--inferno"),
     };
-    tabs.append(this.modeButtons.tribe, this.modeButtons.inferno);
+    tabs.append(modeButtons.tribe!);
+    const sections: HTMLElement[] = [this.tribeSection];
 
-    this.infernoSelect = el("select", "tribe-editor__select");
-    this.infernoSelect.setAttribute("aria-label", "Start from");
-    this.fillInferno(inferno);
-    if (options.initialInferno) this.infernoSelect.value = options.initialInferno;
-    const startRow = el("label", "tribe-editor__row tribe-editor__row--stack");
-    startRow.append(el("span", undefined, "Yard"), this.infernoSelect);
-    this.infernoSection = el("div", "tribe-editor__section");
-    this.infernoSection.append(
-      el("p", "tribe-editor__note", "Design Gauntlet and Moloch tier yards. Start blank, from a Descent or Moloch yard, or open a saved one."),
-      startRow,
-    );
+    if (inferno) {
+      modeButtons.inferno = button("Inferno yards", () => this.setMode("inferno"), "btn tribe-editor__mode tribe-editor__mode--inferno");
+      tabs.append(modeButtons.inferno);
+      this.infernoSelect = el("select", "tribe-editor__select");
+      this.infernoSelect.setAttribute("aria-label", "Start from");
+      this.fillInferno(inferno);
+      if (options.initialInferno) this.infernoSelect.value = options.initialInferno;
+      const startRow = el("label", "tribe-editor__row tribe-editor__row--stack");
+      startRow.append(el("span", undefined, "Yard"), this.infernoSelect);
+      this.infernoSection = el("div", "tribe-editor__section");
+      this.infernoSection.append(
+        el("p", "tribe-editor__note", "Design Gauntlet and Moloch tier yards. Start blank, from a Descent or Moloch yard, or open a saved one."),
+        startRow,
+      );
+      sections.push(this.infernoSection);
+    }
 
-    this.panel.setContent(tabs, this.tribeSection, this.infernoSection, this.openButton, this.message);
+    if (wasteland) {
+      modeButtons.wasteland = button("Wasteland", () => this.setMode("wasteland"), "btn tribe-editor__mode tribe-editor__mode--wasteland");
+      tabs.append(modeButtons.wasteland);
+      this.wastelandSelect = el("select", "tribe-editor__select");
+      this.wastelandSelect.setAttribute("aria-label", "Wasteland yard");
+      this.fillWasteland(wasteland);
+      if (options.initialWasteland) this.wastelandSelect.value = String(options.initialWasteland);
+      const yardRow = el("label", "tribe-editor__row tribe-editor__row--stack");
+      yardRow.append(el("span", undefined, "Yard"), this.wastelandSelect);
+      this.wastelandSection = el("div", "tribe-editor__section");
+      this.wastelandSection.append(
+        el("p", "tribe-editor__note", "The Frozen Wasteland's 43 Frostmaw yards, made from live yards. Pick one to tune it."),
+        yardRow,
+      );
+      sections.push(this.wastelandSection);
+    }
+
+    this.modeButtons = modeButtons;
+    this.panel.setContent(tabs, ...sections, this.openButton, this.message);
     this.setMode(options.initialMode ?? "tribe");
   }
 
@@ -164,6 +197,7 @@ export class TribePicker {
     this.mode = mode;
     this.tribeSection.hidden = mode !== "tribe";
     if (this.infernoSection) this.infernoSection.hidden = mode !== "inferno";
+    if (this.wastelandSection) this.wastelandSection.hidden = mode !== "wasteland";
     for (const [one, node] of Object.entries(this.modeButtons ?? {})) {
       node.setAttribute("aria-pressed", String(one === mode));
       node.classList.toggle("is-active", one === mode);
@@ -207,6 +241,24 @@ export class TribePicker {
     select.value = firstSaved ?? "blank";
   }
 
+  /** The 43 yards, by ring. */
+  private fillWasteland(status: WastelandEditorStatus): void {
+    const select = this.wastelandSelect!;
+    const RINGS = ["Ring 1: outer leaves", "Ring 2: outer junctions", "Ring 3: inner leaves", "Ring 4: inner junctions", "The Ice Throne"];
+    RINGS.forEach((ringName, ring) => {
+      const node = el("optgroup");
+      node.label = `${ringName} (toughness ${status.yards.find((one) => one.ring === ring)?.toughness ?? "?"})`;
+      for (const one of status.yards.filter((yard) => yard.ring === ring)) {
+        const label = one.label && one.label !== one.name ? ` · ${one.label}` : "";
+        const option = el("option", undefined, `${one.n}. ${one.name}${label}${one.saved ? "" : " (not saved)"}`);
+        option.value = String(one.n);
+        node.append(option);
+      }
+      select.append(node);
+    });
+    select.value = "1";
+  }
+
   mount(container: HTMLElement): this {
     this.panel.mount(container);
     this.tribeSelect.focus();
@@ -236,6 +288,10 @@ export class TribePicker {
       await this.openInferno();
       return;
     }
+    if (this.mode === "wasteland") {
+      await this.openWasteland();
+      return;
+    }
     const tribe = this.tribeSelect.value as TribeId;
     const level = Number(this.levelSelect.value);
     if (!tribe || !Number.isFinite(level)) return;
@@ -243,6 +299,19 @@ export class TribePicker {
     this.message.textContent = "Opening…";
     try {
       await this.options.onOpen(tribe, level);
+    } catch (caught) {
+      this.message.textContent = caught instanceof Error ? caught.message : "Could not open that yard.";
+      this.openButton.disabled = false;
+    }
+  }
+
+  private async openWasteland(): Promise<void> {
+    const n = Number(this.wastelandSelect?.value);
+    if (!Number.isInteger(n) || !this.options.onOpenWasteland) return;
+    this.openButton.disabled = true;
+    this.message.textContent = "Opening…";
+    try {
+      await this.options.onOpenWasteland(n);
     } catch (caught) {
       this.message.textContent = caught instanceof Error ? caught.message : "Could not open that yard.";
       this.openButton.disabled = false;

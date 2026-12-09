@@ -12,6 +12,9 @@ import {
   TESLA_LOOP_END,
   TESLA_TICKS_PER_FRAME,
   TESLA_WIND_END,
+  TICKS_PER_SECOND,
+  ICICLE_LANCE_TYPE,
+  SNOWBALL_MORTAR_TYPE,
   spurtzBlastRadius,
   towerStats,
   towerTargets,
@@ -22,7 +25,7 @@ import {
 } from "@/game/combat/rules";
 import { BUNKER_TYPE } from "@/game/monsters/bunker";
 import { ArtState, resolveArt } from "@/game/yard/buildingArt";
-import { tierArtFor, tierLift } from "@/game/yard/buildingArtTiers";
+import { tierArtFor, tierLift, type TierFire } from "@/game/yard/buildingArtTiers";
 import type { YardKind } from "@/game/yard/buildingCostData";
 import { arcLift, bearingCell, cellBearing, muzzleOffset, shellArc, tiltRow, type TurretAim } from "@/game/yard/turretAim";
 import type { Point } from "@/game/yard/YardGrid";
@@ -31,6 +34,17 @@ import { blastNoise, tintAt } from "./blastFx";
 import { championFlightTop, flyerAltitude, spriteFor } from "./monsterSprites";
 import { boltLook, ShotFx, type StripLook } from "./shotFx";
 import { ShellSprites } from "./spurtzShell";
+import {
+  drawHush,
+  drawIcicle,
+  drawPulse,
+  drawSnowBurst,
+  drawSnowball,
+  fireCell,
+  type HushMark,
+  type Icicle,
+  type Pulse,
+} from "./frostmawFx";
 
 /**
  * What a defence tower does on screen while it fights (issue #67): which way
@@ -167,6 +181,9 @@ const FACING: Readonly<Record<number, FacingRule>> = {
   // while they fight (`INFERNO_CANNON_TOWER.as`, `INFERNO_MAGMA_TOWER.as`).
   130: { degreesPerCell: 11.25, offsetDegrees: 0 },
   132: { degreesPerCell: 11.25, offsetDegrees: 0 },
+  // The Frostmaw Icicle Lance and Snowball Mortar (`frostmaw.ts`): 3D turrets at 32 headings.
+  162: { degreesPerCell: 11.25, offsetDegrees: 0 },
+  163: { degreesPerCell: 11.25, offsetDegrees: 0 },
 };
 
 /** Whether a type turns its gun toward its target. */
@@ -276,13 +293,20 @@ export interface TowerInfo {
   readonly aim?: TurretAim;
   /** The point the 3D turret turns about, world px from the origin. */
   readonly pivot?: Point;
+  /** Its firing film (the Frostmaw Lance's and Mortar's, `TierFire`): layer 1, shown while it fires. */
+  readonly fire?: TierFire;
 }
 
 /** A tower's 3D turret aim and pivot, or nothing for a tower without one. */
-const turretOf = (type: number, level: number, kind: YardKind): Pick<TowerInfo, "aim" | "pivot"> => {
-  const turret = tierArtFor(type, level, kind)?.turret;
+const turretOf = (type: number, level: number, kind: YardKind): Pick<TowerInfo, "aim" | "pivot" | "fire"> => {
+  const tier = tierArtFor(type, level, kind);
+  const turret = tier?.turret;
   if (!turret?.aim) return {};
-  return { aim: turret.aim, pivot: { x: turret.pivot[0], y: turret.pivot[1] } };
+  return {
+    aim: turret.aim,
+    pivot: { x: turret.pivot[0], y: turret.pivot[1] },
+    ...(tier?.fire ? { fire: tier.fire } : {}),
+  };
 };
 
 /** Every tower in a yard, with what its facing and shots need. */
@@ -330,6 +354,8 @@ const BULLET_SPEED_FACTOR = 0.5;
 const BULLET_AIM_TICKS = 5;
 /** Ticks an impact mark lingers. */
 const IMPACT_TICKS = 8;
+/** Ticks a Snowball Mortar's burst lasts: longer than a shell's, so its splash reads. */
+const SNOW_BURST_TICKS = 24;
 /** Ticks a muzzle flash shows. */
 const FLASH_TICKS = 2;
 /** `LASER.Tick`: power ramps over ten ticks, holds to 80, gone at 100. */
@@ -385,7 +411,7 @@ const SPURTZ_SHELL = 0xf3f0dc;
 /** The towers drawn the new way (beta.5): Cannon, Sniper, Laser, Tesla, Aerial Defense, Railgun. */
 const NEW_LOOK_TYPES: ReadonlySet<number> = new Set([20, 21, 23, 25, 115, 118]);
 /** The new look's guns that turn onto a creep as soon as it is in range: every one with a turning gun. */
-const AIMING_TYPES: ReadonlySet<number> = new Set([20, 21, 23, 115, 118]);
+const AIMING_TYPES: ReadonlySet<number> = new Set([20, 21, 23, 115, 118, 162, 163]);
 /** The new look's bullets that fly as painted tracers: the Sniper's round and the flak shell. */
 const TRACER_TYPES: ReadonlySet<number> = new Set([21, 115]);
 /** The new look's laser: an orange glow, an amber band, a white-hot core. */
@@ -730,6 +756,10 @@ interface TowerState {
   doorSince: number;
   /** Destroyed: it neither turns nor glows any more, as no rest will ever come from the engine. */
   fallen: boolean;
+  /** The tick its firing film (`TowerInfo.fire`) started, its shot; -Infinity while it is not firing. */
+  firingTick: number;
+  /** Whether its firing film is the layer showing now. */
+  filmOn: boolean;
 }
 
 /** What the effects ask of the yard renderer. */
@@ -753,6 +783,8 @@ export interface TowerFxHost {
    * over the same px as the graphics; without it they are plain dots.
    */
   shellLayer?(): Container;
+  /** Shows or hides one of a building's animation layers: a turret's firing film over its turret. */
+  showAnim?(id: number, layer: number, on: boolean): void;
 }
 
 export interface ShotLike {
@@ -767,6 +799,8 @@ export interface ShotLike {
   readonly sweep?: BeamLine;
   /** A Spurtz Cannon's shell (issue #313): from its muzzle to where it goes off. */
   readonly lob?: LobLine;
+  /** A Frostmaw Icicle Lance's icicle: from its scan point to where it stops, yard units. */
+  readonly icicle?: BeamLine;
 }
 
 /** Repeatable jitter from a tick and an index, in `[0, 1)`. */
@@ -783,6 +817,10 @@ export class TowerFx {
   private readonly rails: Rail[] = [];
   private readonly flashes: Flash[] = [];
   private readonly volleys: Volley[] = [];
+  /** The Frostmaw effects in the air: icicles, pulses, stopped heals (`frostmawFx.ts`). */
+  private readonly icicles: Icicle[] = [];
+  private readonly pulses: Pulse[] = [];
+  private readonly hushes: HushMark[] = [];
   private lastTick = 0;
   private nextKey = 1;
   private readonly shells: ShellSprites | null;
@@ -835,6 +873,8 @@ export class TowerFx {
         doorOpen: false,
         doorSince: Number.NEGATIVE_INFINITY,
         fallen: false,
+        firingTick: Number.NEGATIVE_INFINITY,
+        filmOn: false,
       });
     }
   }
@@ -976,6 +1016,16 @@ export class TowerFx {
     // A 3D barrel is put on the cell that points along the shot, which leaves its muzzle.
     if (tower.info.aim) this.lookAt(tower, { x: target?.ix ?? event.ix, y: target?.iy ?? event.iy }, null);
     const from = this.muzzle(tower);
+    // A Frostmaw turret plays its firing film from the release (`TierFire`).
+    if (tower.info.fire) tower.firingTick = event.tick;
+    if (type === ICICLE_LANCE_TYPE) {
+      // The engine hurt everything on its line at once; the icicle flies it,
+      // from the muzzle to where it stopped, at a monster's middle.
+      const line = event.icicle;
+      const end = line ? this.groundAt(line.toIx, line.toIy) : aim;
+      this.icicles.push({ from, to: { x: end.x, y: end.y - BODY_HEIGHT }, tick: event.tick });
+      return null;
+    }
 
     if (type === 25) {
       // `BUILDING25.as:150`: the bolt leaves from 50 px above the origin.
@@ -1040,10 +1090,13 @@ export class TowerFx {
     const barrel = type === 115 && this.painted ? this.barrelOf(tower, from, aim) : undefined;
     // A 3D Cannon keeps its barrel raised and lobs its shell: up out of the muzzle and down on the creep.
     const tilt = type === 20 ? tower.info.aim?.tilt : undefined;
+    // A Snowball Mortar lobs high: an arc a little under half the throw's length.
     const arc =
-      tilt === undefined
-        ? 0
-        : this.arcOf(tower, tilt, from, target?.ix ?? event.ix, target?.iy ?? event.iy, aimLift(target));
+      type === SNOWBALL_MORTAR_TYPE
+        ? Math.min(110, 0.45 * Math.hypot(aim.x - from.x, aim.y - from.y))
+        : tilt === undefined
+          ? 0
+          : this.arcOf(tower, tilt, from, target?.ix ?? event.ix, target?.iy ?? event.iy, aimLift(target));
     this.bullets.push({
       key,
       type,
@@ -1076,6 +1129,65 @@ export class TowerFx {
     return key;
   }
 
+  /**
+   * A Frostmaw Spire's freeze or Beacon's heal went off round tower
+   * `towerId` on `tick`, `radius` yard units (the engine's `frostPulse`).
+   */
+  onFrostPulse(towerId: number, tick: number, what: "freeze" | "heal", radius: number): void {
+    const tower = this.towers.get(towerId);
+    if (!tower) return;
+    const at = this.groundAt(tower.info.x + TOWER_CENTRE, tower.info.y + TOWER_CENTRE);
+    this.pulses.push({ at, radius: radius * Math.SQRT2, tick, what });
+  }
+
+  /** A Hush Totem stopped a heal on the monster at yard `ix`, `iy` on `tick` (the engine's `hushed`). */
+  onHushed(ix: number, iy: number, tick: number): void {
+    // One mark at a time over a monster: a healer swinging on in the Hush shows one.
+    const at = this.groundAt(ix, iy);
+    if (this.hushes.some((mark) => tick - mark.tick < 20 && Math.hypot(mark.at.x - at.x, mark.at.y - at.y) < 12)) return;
+    this.hushes.push({ at, tick });
+  }
+
+  /** The Frostmaw icicles, pulses and stopped heals, each dropped once it is over. */
+  private drawFrost(tick: number): void {
+    const keep = <T>(list: T[], draw: (item: T) => boolean): void => {
+      let write = 0;
+      for (const item of list) {
+        if (!draw(item)) continue;
+        list[write] = item;
+        write += 1;
+      }
+      list.length = write;
+    };
+    keep(this.pulses, (pulse) => drawPulse(this.graphics, pulse, tick));
+    keep(this.icicles, (icicle) => drawIcicle(this.graphics, icicle, tick));
+    keep(this.hushes, (mark) => drawHush(this.graphics, mark, tick));
+  }
+
+  /**
+   * A Frostmaw turret's firing film (`TierFire`, layer 1) in place of its
+   * turret (layer 0) from its shot till the film is over, at the heading the
+   * turret faces; then the turret again.
+   */
+  private playFire(tower: TowerState, fire: TierFire, tick: number): void {
+    const cell =
+      tower.fallen ? null : fireCell(fire, tick - tower.firingTick, tower.cell ?? 0, TICKS_PER_SECOND);
+    const id = tower.info.id;
+    if (cell === null) {
+      if (!tower.filmOn) return;
+      tower.filmOn = false;
+      this.host.showAnim?.(id, 1, false);
+      this.host.showAnim?.(id, 0, true);
+      return;
+    }
+    if (!tower.filmOn) {
+      tower.filmOn = true;
+      this.host.showAnim?.(id, 0, false);
+      this.host.showAnim?.(id, 1, true);
+    }
+    this.host.setAnimFrame(id, 1, cell);
+  }
+
   /** Bullets still in the air. */
   get flyingCount(): number {
     return this.bullets.filter((bullet) => bullet.landedTick === null).length;
@@ -1097,6 +1209,7 @@ export class TowerFx {
 
     for (const tower of this.towers.values()) {
       if (!tower.fallen) this.turn(tower, tick, elapsed, creepAt, creeps);
+      if (tower.info.fire) this.playFire(tower, tower.info.fire, tick);
     }
 
     this.sparks?.begin();
@@ -1109,6 +1222,7 @@ export class TowerFx {
     this.drawCoils(tick);
     this.drawBolts(tick);
     this.drawRails(tick);
+    this.drawFrost(tick);
     if (this.painted) {
       this.drawWindUps(tick);
       this.drawSights(tick, creepAt, creeps);
@@ -1129,7 +1243,12 @@ export class TowerFx {
     this.rails.length = 0;
     this.flashes.length = 0;
     this.volleys.length = 0;
+    this.icicles.length = 0;
+    this.pulses.length = 0;
+    this.hushes.length = 0;
     for (const tower of this.towers.values()) {
+      tower.firingTick = Number.NEGATIVE_INFINITY;
+      if (tower.info.fire) this.playFire(tower, tower.info.fire, this.lastTick);
       tower.targetCreep = -1;
       tower.chargePending = false;
       tower.chargeTick = Number.NEGATIVE_INFINITY;
@@ -1543,7 +1662,8 @@ export class TowerFx {
         const age = tick - bullet.landedTick;
         // The new look's Sniper leaves its trail hanging a while after it strikes.
         const trail = this.painted && bullet.type === 21;
-        if (age > (trail ? Math.max(IMPACT_TICKS, SNIPER_TRAIL_TICKS) : IMPACT_TICKS)) continue;
+        const span = bullet.type === SNOWBALL_MORTAR_TYPE ? SNOW_BURST_TICKS : IMPACT_TICKS;
+        if (age > (trail ? Math.max(IMPACT_TICKS, SNIPER_TRAIL_TICKS) : span)) continue;
         if (trail) this.drawSniperTrail(bullet, age);
         else if (!(this.painted && (bullet.type === 20 || TRACER_TYPES.has(bullet.type)))) this.drawImpact(bullet, age);
       } else {
@@ -1636,6 +1756,10 @@ export class TowerFx {
 
   private drawRound(bullet: Bullet): void {
     const graphics = this.graphics;
+    if (bullet.type === SNOWBALL_MORTAR_TYPE) {
+      drawSnowball(graphics, this.drawnAt(bullet));
+      return;
+    }
     if (this.painted && bullet.type === 21 && this.drawSniperRound(bullet)) return;
     if (this.painted && bullet.type === 115 && this.drawFlakRound(bullet)) return;
     if (bullet.type === 20) {
@@ -1682,6 +1806,11 @@ export class TowerFx {
   private drawImpact(bullet: Bullet, age: number): void {
     const graphics = this.graphics;
     const life = 1 - age / IMPACT_TICKS;
+    if (bullet.type === SNOWBALL_MORTAR_TYPE) {
+      const burst = 1 - age / SNOW_BURST_TICKS;
+      drawSnowBurst(graphics, { x: bullet.x, y: bullet.y }, Math.min(bullet.splash, 60), burst, BODY_HEIGHT);
+      return;
+    }
     if (bullet.splash > 0) {
       // The blast, drawn as the ground ellipse it covers: half the splash
       // radius across, capped so the flak tower's 180 does not fill the screen.

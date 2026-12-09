@@ -1,0 +1,27 @@
+{
+  "name": "spire-t1",
+  "triangles": 60976,
+  "welded_verts": 30589,
+  "non_manifold_edges": 0,
+  "boundary_edges": 0,
+  "mesh_islands": 99,
+  "physical_assemblies": 1,
+  "floating_islands": 0,
+  "floating_names": [],
+  "watertight": true,
+  "bbox_min": [
+    -0.725,
+    -0.725,
+    -0.032
+  ],
+  "bbox_max": [
+    0.725,
+    0.725,
+    2.28
+  ],
+  "size_xyz": [
+    1.451,
+    1.451,
+    2.312
+  ]
+}

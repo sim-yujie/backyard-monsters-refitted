@@ -1,0 +1,68 @@
+{
+  "objects": 4,
+  "verts": 24243,
+  "faces": 24303,
+  "non_manifold_edges": 0,
+  "boundary_edges": 0,
+  "loose_verts": 0,
+  "loose_edges": 0,
+  "components": 298,
+  "watertight": true,
+  "bbox_min": [
+    -0.6878,
+    -0.6878,
+    0.0
+  ],
+  "bbox_max": [
+    1.12,
+    0.6878,
+    3.615
+  ],
+  "per_object": [
+    {
+      "name": "LanceBody_t2",
+      "verts": 20840,
+      "faces": 20860,
+      "non_manifold_edges": 0,
+      "boundary_edges": 0,
+      "loose_verts": 0,
+      "loose_edges": 0,
+      "components": 253,
+      "watertight": true
+    },
+    {
+      "name": "TurretStatic_t2",
+      "verts": 2970,
+      "faces": 3072,
+      "non_manifold_edges": 0,
+      "boundary_edges": 0,
+      "loose_verts": 0,
+      "loose_edges": 0,
+      "components": 41,
+      "watertight": true
+    },
+    {
+      "name": "TurretRecoilBarrel_t2",
+      "verts": 408,
+      "faces": 346,
+      "non_manifold_edges": 0,
+      "boundary_edges": 0,
+      "loose_verts": 0,
+      "loose_edges": 0,
+      "components": 3,
+      "watertight": true
+    },
+    {
+      "name": "TurretIcicle_t2",
+      "verts": 25,
+      "faces": 25,
+      "non_manifold_edges": 0,
+      "boundary_edges": 0,
+      "loose_verts": 0,
+      "loose_edges": 0,
+      "components": 1,
+      "watertight": true
+    }
+  ],
+  "tier": 2
+}

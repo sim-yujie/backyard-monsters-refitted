@@ -146,8 +146,9 @@ describe("specialistMultiplier", () => {
 });
 
 describe("champions", () => {
-  it("holds five, keyed by id and reachable by the `t` a save carries", () => {
-    expect(championIds()).toEqual(["G1", "G2", "G3", "G4", "G5"]);
+  it("holds six, keyed by id and reachable by the `t` a save carries", () => {
+    // Gorgo to Krallen, and the player's own Krampus (G7, the Ice Throne's prize).
+    expect(championIds()).toEqual(["G1", "G2", "G3", "G4", "G5", "G7"]);
     expect(championByType(1)).toBe("G1");
     expect(championByType(5)).toBe("G5");
     expect(championByType(9)).toBeUndefined();

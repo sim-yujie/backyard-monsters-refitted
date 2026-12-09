@@ -9,6 +9,13 @@ import {
   type EventDefinition,
 } from "../../../game-data/events/events.js";
 import { FROST_AFTER_CHAIN_PERCENT, FROST_CHAIN_GAP_HOURS } from "../../../game-data/events/frostRaids.js";
+import {
+  WASTELAND_HELPER_SHINY,
+  WASTELAND_HELPS_PER_DAY,
+  WASTELAND_LOOT_EACH,
+  WASTELAND_LOOT_GOO,
+  WASTELAND_RING_DAYS,
+} from "../../../game-data/events/wastelandNumbers.js";
 import { WEEKEND_EVENT_INFO, weekendLine, type WeekendSettings } from "../../../game-data/events/weekendEvents.js";
 import { brukwarPrizes, carnagePrizes, type YardEventDefinition } from "../../../game-data/events/yardEvents.js";
 import type { MonsterMadnessRun } from "../monsterMadnessRuns.js";
@@ -59,6 +66,16 @@ export interface FrostWindow {
   readonly chance: number;
   /** Hours from one step of the chain to the next (`raids/frostChain.ts`). */
   readonly gapHours: number;
+  /** The Frozen Wasteland (`wasteland/`): the day of the run each ring opens on, outermost first. */
+  readonly ringDays: readonly number[];
+  /** What a player banks from each ring's yard beaten flat: each of Twigs, Pebbles and Putty (`wastelandLoot.ts`). */
+  readonly lootEach: readonly number[];
+  /** The same for Goo. */
+  readonly lootGoo: readonly number[];
+  /** Shiny a friend earns for clearing a yard of a player who called for help. */
+  readonly helperShiny: number;
+  /** The most helps a day one helper is paid for. */
+  readonly helpsPerDay: number;
 }
 
 const iso = (seconds: number): string => new Date(seconds * 1000).toISOString().replace(".000Z", "Z");
@@ -70,6 +87,12 @@ const one = (numbers: EventNumbers, key: string, fallback: number): number => {
 const row = (numbers: EventNumbers, key: string): readonly number[] | null => {
   const value = numbers[key];
   return Array.isArray(value) ? value : null;
+};
+
+/** A row of numbers the run holds, or the fallback when it holds none of that length (a run scheduled before the row existed). */
+const rowOf = (numbers: EventNumbers, key: string, fallback: readonly number[]): readonly number[] => {
+  const value = row(numbers, key);
+  return value && value.length === fallback.length ? value : fallback;
 };
 
 const HOLIDAY_TEMPLATES: Readonly<Record<string, EventDefinition>> = {
@@ -225,6 +248,11 @@ export const buildGameSchedule = (doc: ScheduleDoc, now: number): GameSchedule =
           endsAt: run.endsAt,
           chance: one(run.numbers, "chance", FROST_AFTER_CHAIN_PERCENT),
           gapHours: one(run.numbers, "gapHours", FROST_CHAIN_GAP_HOURS),
+          ringDays: rowOf(run.numbers, "ringDays", WASTELAND_RING_DAYS),
+          lootEach: rowOf(run.numbers, "lootEach", WASTELAND_LOOT_EACH),
+          lootGoo: rowOf(run.numbers, "lootGoo", WASTELAND_LOOT_GOO),
+          helperShiny: one(run.numbers, "helperShiny", WASTELAND_HELPER_SHINY),
+          helpsPerDay: one(run.numbers, "helpsPerDay", WASTELAND_HELPS_PER_DAY),
         });
         break;
       case "weekend":

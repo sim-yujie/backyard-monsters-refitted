@@ -32,8 +32,10 @@ export const createEndFacts = (yard: EngineYard) => {
   const project = (b: EngineBuilding, row: { hp: number; max: number; standing: number }) => {
     const ceiling = b.reportedMaxHp ?? b.maxHp;
     const hp = b.fired ? 0 : b.hp < b.maxHp ? Math.max(0, Math.trunc(b.hp)) : ceiling;
-    const spent = (b.type === 24 || b.type === 117 || b.type === 53) && hp === 0;
-    const counts = b.type !== 7 && b.type !== 17 && b.type !== 18 && ceiling > 0 && !spent;
+    const trap = b.type === 24 || b.type === 117 || b.type === 166;
+    const spent = (trap || b.type === 53) && hp === 0;
+    const wall = b.type === 17 || b.type === 18 || b.type === 165;
+    const counts = b.type !== 7 && !wall && ceiling > 0 && !spent;
     row.hp = counts ? hp : 0;
     row.max = counts ? ceiling : 0;
     row.standing = !UNTARGETED_CLASSES.has(b.kind) && hp > 0 ? 1 : 0;

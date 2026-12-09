@@ -1,0 +1,7 @@
+{"building": "hushtotem", "type": null, "level": 1, "top": ["top.t1@2x.webp", -37, -42], "shadow": ["shadow.t1.jpg", -26, 7], "body": ["body.t1@2x.webp", -37, -42], "anim": ["anim.t1@2x.webp", -9, -4, 18, 24, 32], "bytes": 43029}
+{"building": "hushtotem", "type": null, "level": 2, "top": ["top.t2@2x.webp", -37, -42], "shadow": ["shadow.t2.jpg", -26, 7], "body": ["body.t2@2x.webp", -37, -42], "anim": ["anim.t2@2x.webp", -10, -5, 20, 26, 32], "bytes": 46145}
+{"building": "hushtotem", "type": null, "level": 3, "top": ["top.t3@2x.webp", -43, -62], "shadow": ["shadow.t3.jpg", -28, 1], "body": ["body.t3@2x.webp", -43, -62], "anim": ["anim.t3@2x.webp", -22, -6, 44, 48, 32], "bytes": 137221}
+{"building": "hushtotem", "type": null, "level": 1, "state": "damaged", "top": ["top.t1.damaged@2x.webp", -45, -37], "shadow": ["shadow.t1.damaged.jpg", -38, 27], "bytes": 16828}
+{"building": "hushtotem", "type": null, "level": 2, "state": "damaged", "top": ["top.t2.damaged@2x.webp", -39, -37], "shadow": ["shadow.t2.damaged.jpg", -35, 25], "bytes": 16639}
+{"building": "hushtotem", "type": null, "level": 3, "state": "damaged", "top": ["top.t3.damaged@2x.webp", -43, -62], "shadow": ["shadow.t3.damaged.jpg", -20, 18], "bytes": 19651}
+{"building": "hushtotem", "type": null, "level": 1, "state": "destroyed", "top": ["top.t1.destroyed@2x.webp", -50, -6], "shadow": ["shadow.t1.destroyed.jpg", -41, 28], "bytes": 12534}
