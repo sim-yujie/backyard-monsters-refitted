@@ -65,6 +65,7 @@ import { PresentGlows } from "./presentGlow";
 import { onQualityChange, quality } from "@/game/quality";
 import { YardAmbient } from "./ambient/YardAmbient";
 import { activeTake, onActiveTake } from "./ambient/activeTake";
+import type { YardLookTake } from "./ambient/lookTake";
 import { onWeatherChoice, weatherChoice } from "./ambient/weather";
 import { grassyGround, mixColour } from "./ambient/ambientRules";
 import { devAmbientOff } from "./ambient/devOverrides";
@@ -178,13 +179,25 @@ export class YardRenderer {
   });
   /** Whether a scene asked for the living yard ({@link setAmbient}). */
   private ambientWanted = false;
-  /** A new Weather pick (Settings) shows at once ({@link showPick}). */
+  /** A new Weather pick (Settings) shows at once ({@link showPick}), or once Frostmaw's storm ends. */
   private readonly unwatchWeather = onWeatherChoice(() => this.showPick());
-  /** A new Look pick (Settings, or the dev chip) swaps the look take live (`ambient/yardChoice.ts`). */
+  /**
+   * A new Look pick (Settings, or the dev chip) swaps the look take live
+   * (`ambient/yardChoice.ts`), or once Frostmaw's storm ends ({@link heldTake}).
+   */
   private readonly unwatchTake = onActiveTake((take) => {
+    if (this.stormOn) {
+      this.heldTake = take;
+      this.pickHeld = true;
+      return;
+    }
     this.ambient.setTake(take);
     this.showPick();
   });
+  /** A Look pick made during Frostmaw's storm, shown when the storm ends ({@link releasePick}). */
+  private heldTake: YardLookTake | null = null;
+  /** A Weather or Look pick was made during Frostmaw's storm: it shows at once when the storm ends. */
+  private pickHeld = false;
   /** The ghost of a building's next look while its window offers the upgrade (beta 8); see `setUpgradePreview`. */
   private readonly upgradePreview = new UpgradePreview();
   /** Holds the ghost, so the blueprint view can hide it while the ghost keeps its own visibility. */
@@ -528,18 +541,33 @@ export class YardRenderer {
     this.ambient.setStorm(on);
     this.snowScreen = "";
     this.setFrostSnow(on || frostSnowOn(), how);
+    if (!on) this.releasePick();
   }
 
   /**
    * A Weather or Look pick in Settings shows straight away, never only after a
-   * reload (owner, 9 Dec 2026). Frostmaw's storm for this visit (steps 1 and 2,
-   * `game/raid/frostChain.ts`) used to hide the pick under its Snowstorm until
-   * the page was reloaded, which ends the storm anyway: it now thaws away at
-   * once, on the living yard only, and the pick shows at once rather than easing in.
+   * reload (owner, 9 Dec 2026), rather than easing in. Frostmaw's storm for
+   * this visit (steps 1 and 2, `game/raid/frostChain.ts`) stays over a pick
+   * (owner, desk 10 Dec 2026: "storm = KEEP"): the pick is held and shows the
+   * moment the storm ends ({@link releasePick}); leaving the yard screen makes
+   * a new renderer, which opens on the pick anyway.
    */
   private showPick(): void {
-    if (this.stormOn && this.ambient.isActive) this.setFrostStorm(false, "thaw");
+    if (this.stormOn) {
+      this.pickHeld = true;
+      return;
+    }
     this.ambient.showPick();
+  }
+
+  /** Frostmaw's storm ended: a Weather or Look pick made under it shows now. */
+  private releasePick(): void {
+    const take = this.heldTake;
+    const held = this.pickHeld;
+    this.heldTake = null;
+    this.pickHeld = false;
+    if (take) this.ambient.setTake(take);
+    if (held) this.ambient.showPick();
   }
 
   /** A gust through Frostmaw's storm for `seconds`: the watcher's arrival cue (neon r1). */

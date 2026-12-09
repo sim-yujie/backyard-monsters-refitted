@@ -10,9 +10,9 @@ import { YardRenderer } from "./YardRenderer";
 
 /**
  * A Weather or Look pick in Settings shows straight away (owner, 9 Dec 2026:
- * both waited for a page reload). Two things held it back: the yard eased a
- * picked weather in over half a minute, and Frostmaw's storm for the visit
- * kept a Snowstorm over any pick until the reload ended it.
+ * both waited for a page reload): the yard eased a picked weather in over half
+ * a minute. Frostmaw's storm for the visit stays over a pick (owner, desk
+ * 10 Dec 2026: "storm = KEEP"); the pick shows the moment the storm ends.
  */
 
 const yardResponse = (): BaseLoadResponse =>
@@ -36,15 +36,15 @@ const fakeAtlas = (): YardArtAtlas => ({
   destroy() {},
 });
 
-/** A yard in Frostmaw's storm, the living yard on (`living`) or not. */
-const stormyYard = (living: boolean): YardRenderer => {
+/** A yard on show with the living yard on, in Frostmaw's storm if `storm`. */
+const yard = (storm: boolean): YardRenderer => {
   vi.spyOn(Assets, "load").mockImplementation((() => Promise.reject(new Error("offline"))) as typeof Assets.load);
   vi.spyOn(console, "warn").mockImplementation(() => {});
   const renderer = new YardRenderer();
   (renderer as unknown as { atlas: YardArtAtlas }).atlas = fakeAtlas();
   renderer.show(readYard(yardResponse()));
-  renderer.setFrostStorm(true, "now");
-  vi.spyOn(renderer.ambientState, "isActive", "get").mockReturnValue(living);
+  if (storm) renderer.setFrostStorm(true, "now");
+  vi.spyOn(renderer.ambientState, "isActive", "get").mockReturnValue(true);
   return renderer;
 };
 
@@ -56,35 +56,65 @@ afterEach(() => {
 
 describe("YardRenderer: a Settings pick shows at once", () => {
   it("shows a Weather pick on the next frame rather than easing it in", () => {
-    const renderer = stormyYard(true);
+    const renderer = yard(false);
     const shown = vi.spyOn(renderer.ambientState, "showPick");
     setWeatherChoice("rain", null);
     expect(shown).toHaveBeenCalledTimes(1);
     renderer.destroy();
   });
 
-  it("ends Frostmaw's storm for the visit on a Weather pick, as the reload did", () => {
-    const renderer = stormyYard(true);
-    expect(renderer.frostStorm).toBe(true);
-    setWeatherChoice("sunny", null);
-    expect(renderer.frostStorm).toBe(false);
-    renderer.destroy();
-  });
-
-  it("ends it on a Look pick too, and shows the new look at once", () => {
-    const renderer = stormyYard(true);
+  it("shows a Look pick at once", () => {
+    const renderer = yard(false);
     const shown = vi.spyOn(renderer.ambientState, "showPick");
     setLookChoice("d", null);
     expect(renderer.ambientState.takeId).toBe("d");
     expect(shown).toHaveBeenCalled();
-    expect(renderer.frostStorm).toBe(false);
+    renderer.destroy();
+  });
+});
+
+describe("YardRenderer: Frostmaw's storm stays over a pick (owner, desk 10 Dec 2026)", () => {
+  it("keeps the storm on a Weather pick, the pick held", () => {
+    const renderer = yard(true);
+    const shown = vi.spyOn(renderer.ambientState, "showPick");
+    setWeatherChoice("sunny", null);
+    expect(renderer.frostStorm).toBe(true);
+    expect(shown).not.toHaveBeenCalled();
     renderer.destroy();
   });
 
-  it("leaves the storm alone where the living yard is off (Classic, an outpost)", () => {
-    const renderer = stormyYard(false);
-    setWeatherChoice("sunny", null);
+  it("keeps the storm on a Look pick, the old look still on show", () => {
+    const renderer = yard(true);
+    const before = renderer.ambientState.takeId;
+    setLookChoice("d", null);
     expect(renderer.frostStorm).toBe(true);
+    expect(renderer.ambientState.takeId).toBe(before);
+    renderer.destroy();
+  });
+
+  it("shows a Weather pick made in the storm the moment the storm ends", () => {
+    const renderer = yard(true);
+    const shown = vi.spyOn(renderer.ambientState, "showPick");
+    setWeatherChoice("rain", null);
+    renderer.setFrostStorm(false, "now");
+    expect(renderer.frostStorm).toBe(false);
+    expect(shown).toHaveBeenCalled();
+    renderer.destroy();
+  });
+
+  it("shows a Look pick made in the storm the moment the storm ends", () => {
+    const renderer = yard(true);
+    setLookChoice("d", null);
+    renderer.setFrostStorm(false, "thaw");
+    expect(renderer.ambientState.takeId).toBe("d");
+    renderer.destroy();
+  });
+
+  it("does nothing extra when the storm ends with no pick made", () => {
+    const renderer = yard(true);
+    const shown = vi.spyOn(renderer.ambientState, "showPick");
+    renderer.setFrostStorm(false, "now");
+    expect(shown).not.toHaveBeenCalled();
     renderer.destroy();
   });
 });
