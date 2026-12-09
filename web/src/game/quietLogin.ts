@@ -7,7 +7,8 @@
  * While it is on, the pop-ups that open by themselves stay shut: "What's new",
  * the daily login card, "Slow internet?", the owner's announcements, the
  * weekend pop-up, the support reminder, the achievement cards the load
- * brought, Korath unlocked, a team notice and Bob's one-time tips. Nothing is
+ * brought, Korath unlocked, a team notice, "Call the repairman!" (dev:
+ * `?damageWindow=a` still opens it) and Bob's one-time tips. Nothing is
  * written as seen, here or on the server, and each still opens by hand (the
  * Events page, Quests, News, Achievements, Settings' Quality, a "?" button).
  * The server itself holds back Moloch's emergence and the country question.

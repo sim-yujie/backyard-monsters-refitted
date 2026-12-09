@@ -265,14 +265,24 @@ export class ShopScreen {
     return this;
   }
 
-  open(): void {
+  /**
+   * Opens it. With "repairs" the list scrolls to the Repairs card and its
+   * button has the focus (Repair Now in the damaged buildings window, as
+   * Flash's `STORE.ShowB(3, 1, ["FIX"])` opened the store on `FIX`); with
+   * nothing damaged there is no such card and it opens at the top.
+   */
+  open(section?: "repairs"): void {
     if (this.destroyed) return;
     const wasOpen = this.opened;
     this.opened = true;
     this.element.hidden = false;
     this.centre.opened();
     this.render();
-    if (!wasOpen) this.element.querySelector<HTMLElement>(".shop-screen__close")?.focus();
+    const card = section ? this.list.querySelector<HTMLElement>(`[data-section="${section}"]`) : null;
+    if (card) {
+      card.scrollIntoView?.({ block: "start" });
+      card.querySelector<HTMLElement>("button:not([disabled])")?.focus({ preventScroll: true });
+    } else if (!wasOpen) this.element.querySelector<HTMLElement>(".shop-screen__close")?.focus();
     if (!wasOpen) guideBus.emit("screen", { id: GuideScreen.SHOP, root: this.element, header: this.panel.titlebar });
   }
 

@@ -7,6 +7,7 @@ import {
   openChampionAbilities,
   openChampionChamber,
   openClearPick,
+  openDamageWindow,
   openFriendsScreen,
   openFrostAlert,
   openInfernoAlert,
@@ -445,6 +446,19 @@ export const WINDOWS: readonly WindowCase[] = [
     closeButton: ".raid-alert__prepare",
     inSight: ".raid-alert__stats, .raid-alert__champion, .raid-alert__actions > .btn",
     open: openInfernoAlert,
+  },
+  {
+    // "Call the repairman!" (owner, 9 Dec 2026) at a three-figure count: the
+    // monster, both lines of words and both answers in sight at every size.
+    // No close button, as Flash's: Start the repairs is its way out.
+    id: "damage-window",
+    label: "Call the repairman!, 137 damaged buildings",
+    panel: ".damage-window",
+    items: null,
+    tabs: false,
+    closeButton: ".damage-window__start",
+    inSight: ".damage-window__picture, .damage-window__words, .damage-window__actions > .btn",
+    open: openDamageWindow,
   },
   {
     // A battle event clear's prize (beta 10, owner 30 Nov 2026): 2 waiting,

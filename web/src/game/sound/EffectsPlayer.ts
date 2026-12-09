@@ -90,6 +90,8 @@ const effects = {
   click1: { url: `${UI}sound_click1.mp3`, volume: 0.8 },
   close: { url: `${UI}sound_close.mp3`, volume: 0.8 },
   error1: { url: `${UI}sound_error1.mp3`, volume: 0.8 },
+  // Repairs starting: "Start the repairs" in the damaged buildings window (`BASE.as:2083`, at 0.25).
+  repair1: { url: `${UI}sound_repair1.mp3`, volume: 0.25 },
 
   // ── An attack's sounds; `attackSounds.ts` says which Flash call plays each ──
   // A trap going off (`BTRAP.as:147`); the Modern look layers a building's fall over a Heavy Trap's, louder.

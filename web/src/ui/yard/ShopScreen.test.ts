@@ -401,6 +401,35 @@ describe("ShopScreen", () => {
     expect(spokenText(element.querySelector(".shop-status")!)).toBe("1 building repaired: Shiny 12 spent.");
   });
 
+  it("opens on the Repairs card with its button focused for Repair Now in the damaged buildings window", () => {
+    const { screen, element, button } = setup({
+      buildingdata: {
+        "0": { id: 0, t: 14, X: 0, Y: 0, l: 3 },
+        "1": { id: 1, t: 20, X: 100, Y: 100, l: 1 },
+      },
+      buildinghealthdata: { "1": 1 },
+    });
+    screen.close();
+    const scrolled: Element[] = [];
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      scrolled.push(this);
+    };
+    try {
+      screen.open("repairs");
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+    }
+    expect(scrolled).toEqual([element.querySelector('[data-section="repairs"]')]);
+    expect(document.activeElement).toBe(button("FIX"));
+  });
+
+  it("opens at the top when Repair Now finds nothing left to repair", () => {
+    const { screen, element } = setup();
+    screen.close();
+    screen.open("repairs");
+    expect(document.activeElement).toBe(element.querySelector(".shop-screen__close"));
+  });
+
   it("has no Repairs section when nothing is damaged", () => {
     const { element } = setup();
     expect(element.querySelector("#shop-section-repairs")).toBeNull();
