@@ -78,11 +78,22 @@ describe("a staircase of walls blocks (patch 7.9)", () => {
     expect([upper.cx, upper.cy]).toEqual([385, 40]);
     // Still drawn from the screen point, as before.
     expect([upper.sx, upper.sy]).toEqual([345, 212]);
+    // Before the owner's 9 Dec 2026 fix the cells ran from the one its anchor
+    // falls in: cell (380..390, 50..60) lay inside wall 1 on the grid.
+    const before = buildPathGrid(yard, { footprintCells: false });
+    expect(before.wallAt(cellOf(385, 55))).toBe(1);
+    expect(before.wallAt(cellOf(385, 45))).toBe(1);
+    expect(before.wallAt(cellOf(385, 65))).toBe(2);
+    // Now a wall holds the cells whose corner, where a creep stands, lies in
+    // its footprint (385..405, 40..60): corners x 390 and 400, y 40 and 50.
+    // Wall 2 (380..400, 60..80) holds x 380 and 390, y 60 and 70, so the two
+    // still meet with no slit between them.
     const grid = buildPathGrid(yard);
-    // Cell (380..390, 50..60) lies inside wall 1 on screen and now on the grid.
-    expect(grid.wallAt(cellOf(385, 55))).toBe(1);
-    expect(grid.wallAt(cellOf(385, 45))).toBe(1);
+    expect(grid.wallAt(cellOf(395, 55))).toBe(1);
+    expect(grid.wallAt(cellOf(405, 45))).toBe(1);
+    expect(grid.wallAt(cellOf(385, 55))).toBe(-1);
     expect(grid.wallAt(cellOf(385, 65))).toBe(2);
+    expect(grid.wallAt(cellOf(395, 65))).toBe(2);
   });
 
   it("anchors a wall on Flash's lattice where the round trip did, and every other building on its X/Y too (patch 8.3)", () => {

@@ -64,7 +64,7 @@
   },
   "expected": {
     "ticks": 12200,
-    "damage": 4.322128004836372,
+    "damage": 2.659878772451748,
     "destroyed": null,
     "attackloot": {
       "r1": 0,
@@ -79,75 +79,75 @@
       "r4": 0
     },
     "firedTraps": 0,
-    "destroyedBuildings": 15,
+    "destroyedBuildings": 10,
     "creepsFlung": 90,
     "creepsKilled": 91,
     "championHp": 0,
-    "damagedBuildings": 20,
-    "rngDraws": 5677,
+    "damagedBuildings": 12,
+    "rngDraws": 3361,
     "checkpoints": [
       {
         "tick": 800,
-        "digest": "47caf8f3838dc9b9"
+        "digest": "c3594666079418f8"
       },
       {
         "tick": 1600,
-        "digest": "fe415ad7551864f1"
+        "digest": "0db2f5e464960696"
       },
       {
         "tick": 2400,
-        "digest": "4e11a47c268eb9ba"
+        "digest": "6124458aaccd230c"
       },
       {
         "tick": 3200,
-        "digest": "8585bc0674635560"
+        "digest": "2fe3ead2142aa338"
       },
       {
         "tick": 4000,
-        "digest": "cd0fc0cb0d5f943d"
+        "digest": "fd0194a05a95d066"
       },
       {
         "tick": 4800,
-        "digest": "2973017692cf7b60"
+        "digest": "f78d850533549b5b"
       },
       {
         "tick": 5600,
-        "digest": "f3b23c6110871e4b"
+        "digest": "14c44e661f623944"
       },
       {
         "tick": 6400,
-        "digest": "b9d9b10518ffbe77"
+        "digest": "e4f4d1627450c288"
       },
       {
         "tick": 7200,
-        "digest": "7fdadde8d76cc4a2"
+        "digest": "9e035877306bc37d"
       },
       {
         "tick": 8000,
-        "digest": "99d9bbfb03eba32d"
+        "digest": "1b86cdf035959936"
       },
       {
         "tick": 8800,
-        "digest": "a9636d5d05aced8f"
+        "digest": "55c02d6a966f0290"
       },
       {
         "tick": 9600,
-        "digest": "5968a16620739190"
+        "digest": "b2c865957a1fdc6b"
       },
       {
         "tick": 10400,
-        "digest": "8b98a1603337551a"
+        "digest": "525f3d3f73cb5de5"
       },
       {
         "tick": 11200,
-        "digest": "cc1221d1114d687b"
+        "digest": "e5bd8c36a2c07ed4"
       },
       {
         "tick": 12000,
-        "digest": "ba3c84d339f7e4e5"
+        "digest": "4264d03844afba1e"
       }
     ],
-    "digest": "729307970c0090e1",
+    "digest": "9fc116e4db9abb12",
     "bunkerLosses": {
       "83": {
         "C1": 8

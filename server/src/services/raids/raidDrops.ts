@@ -103,10 +103,17 @@ export const spreadBearings = (first: number, count: number): number[] => {
  * Up to `count` bearings from `ranked` (best way in first): the first, then
  * each next one at least 90 degrees from all taken, then at least 45, then
  * any; never the same bearing twice. With too few candidates, fewer come back.
+ *
+ * When `count` bearings all 90 degrees apart can be had with the first, the
+ * best-ranked such set is taken whole (9 Dec 2026): picking one at a
+ * time could take a second side that leaves no room for a fourth (0 and
+ * 112.5 degrees, say), and the fourth then came 45 degrees from another.
  */
 export const pickSideBearings = (ranked: readonly number[], count: number): number[] => {
-  const taken: number[] = [];
   const want = Math.max(1, Math.floor(count));
+  const apart = spreadSet(ranked, want, 90);
+  if (apart) return apart;
+  const taken: number[] = [];
   for (const apart of [90, 45, 0]) {
     for (const bearing of ranked) {
       if (taken.length >= want) return taken;
@@ -115,6 +122,29 @@ export const pickSideBearings = (ranked: readonly number[], count: number): numb
     }
   }
   return taken;
+};
+
+/**
+ * The first `want` bearings of `ranked`, in its order, all at least `apart`
+ * degrees from each other and starting with its best, that a search in
+ * ranked order finds; null when there is no such set.
+ */
+const spreadSet = (ranked: readonly number[], want: number, apart: number): number[] | null => {
+  const taken: number[] = [];
+  const search = (from: number): boolean => {
+    if (taken.length >= want) return true;
+    for (let at = from; at < ranked.length; at += 1) {
+      const bearing = ranked[at]!;
+      if (taken.includes(bearing) || !taken.every((other) => bearingGap(bearing, other) >= apart)) continue;
+      taken.push(bearing);
+      if (search(at + 1)) return true;
+      taken.pop();
+      // The best way in leads every set.
+      if (taken.length === 0) return false;
+    }
+    return false;
+  };
+  return search(0) ? taken : null;
 };
 
 /**
