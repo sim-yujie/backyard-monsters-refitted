@@ -9,7 +9,7 @@ import {
   type TrapPlacement,
   type YardResponse,
 } from "@/api/types";
-import { FROSTIFY, FROSTMAW_LEVELS, FROSTMAW_NAMES, isFrostmawTower, isFrostmawType } from "@/game/combat/rules/frostmaw";
+import { FROSTMAW_LEVELS, FROSTMAW_NAMES, isFrostmawTower, isFrostmawType } from "@/game/combat/rules/frostmaw";
 import { maxLevel, nameOf, yardKindOf } from "@/game/yard/buildingCosts";
 import type { YardKind } from "@/game/yard/buildingCostData";
 
@@ -32,11 +32,10 @@ import type { YardKind } from "@/game/yard/buildingCostData";
  * menu come from the Inferno's own building table ({@link TribeYardSim.kind}).
  *
  * And for a Frozen Wasteland yard in the Wasteland mode (owner, 8 Dec 2026;
- * its load says `frostmaw: true`): Frostmaw's towers go to level 5, and a
- * defence built from the build menu becomes Frostmaw's at once by its role
- * ({@link FROSTIFY}: a Cannon a Snowball Mortar, a Sniper an Icicle Lance,
- * a Tesla a Frost Spire, an Aerial Defense an Aurora Beacon, a bunker a Hush
- * Totem, a Block a Rime Wall, a trap an Ice Spike Trap).
+ * its load says `frostmaw: true`): Frostmaw's towers go to level 5. Their
+ * seven defences are built straight from the build menu, and a normal
+ * defence stays itself (owner, 9 Dec 2026: "defense buildings including the
+ * new ones"; round 1 turned every built defence into Frostmaw's).
  */
 
 const ZERO_COST = { r1: 0, r2: 0, r3: 0, r4: 0 } as const;
@@ -119,11 +118,6 @@ export class TribeYardSim {
   /** A type's name here, Frostmaw's included. */
   nameOf(type: number): string {
     return FROSTMAW_NAMES[type] ?? nameOf(type, this.kind);
-  }
-
-  /** The type a build makes: in a Wasteland yard a defence becomes Frostmaw's. */
-  private builtType(type: number): number {
-    return this.frost ? (FROSTIFY[type] ?? type) : type;
   }
 
   /** Sets a building's level, 1 to the type's maximum (any Town Hall level included). */
@@ -301,7 +295,7 @@ export class TribeYardSim {
     const x = num(body.x);
     const y = num(body.y);
     if (asked <= 0 || this.topLevel(asked) === 0) throw refuse("That cannot be built.", 400);
-    const t = this.builtType(asked);
+    const t = asked;
     const id = this.nextId();
     this.buildings()[String(id)] = { X: x, Y: y, t, id };
     return this.state({ id, t, x, y, seconds: 0, finished: true, cost: { ...ZERO_COST }, points: 0, credits: 0 });
@@ -311,7 +305,7 @@ export class TribeYardSim {
   private buildWalls(body: Record<string, unknown>): ApiEnvelope {
     const asked = num(body.type);
     if (asked <= 0 || this.topLevel(asked) === 0) throw refuse("That cannot be built.", 400);
-    const t = this.builtType(asked);
+    const t = asked;
     const cells = parsed<unknown[]>(body.cells) ?? [];
     const built: { id: number; x: number; y: number }[] = [];
     for (const cell of cells) {

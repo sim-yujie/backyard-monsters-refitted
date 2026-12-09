@@ -2,25 +2,34 @@ import type { WastelandEditorStatus } from "@/api/tribeEditor";
 import { FROSTMAW_NAMES } from "@/game/combat/rules/frostmaw";
 import type { WastelandEdit } from "@/game/tribeEditor/tribeEditSession";
 import { Panel } from "@/ui/Panel";
-import { button, el, plan2dButton } from "./TribeEditorPanel";
+import { button, el } from "./TribeEditorPanel";
 import "@/ui/styles/tribe-editor.css";
 
 /**
  * The tribe yard editor's Wasteland mode bar (LOCAL game only; owner, 8 Dec
  * 2026: live yards copied, converted, "loads into tribe editor for owner
  * tweaks"): which of the 43 Frozen Wasteland yards is open, its ring and
- * toughness, "Save Wasteland yard N" with a label, the selected building's
- * level (Frostmaw's towers 1-5) and Delete, how the build menu's defences
- * become Frostmaw's, and the ways out.
+ * toughness, the 3D / 2D view, the selected building's level and Delete,
+ * "Save Wasteland yard N" with a label, and the ways out.
+ *
+ * Round 2 (owner, 9 Dec 2026: "allow me to add infinite number of walls,
+ * defense buildings including the new ones we made, as well as toggle the
+ * level and the 2d and 3d view"): the build menu has Frostmaw's seven
+ * defences first and no limits (`buildCatalogue.ts`), the level is a row of
+ * level buttons with "Set all N to level L", and the view a 3D | 2D switch.
  */
 
-/** What the build menu's defences become here (the sim's `FROSTIFY`). */
-export const BUILD_HINT =
-  "Build menu: Cannon or Laser = Snowball Mortar, Sniper or Railgun = Icicle Lance, Tesla = Frost Spire, " +
-  "Aerial Defense = Aurora Beacon, Bunker = Hush Totem, Block = Rime Wall, trap = Ice Spike Trap.";
+/** Where the build menu's Frostmaw defences are: one line, the menu itself shows them. */
+export const BUILD_HINT = "Build › Defensive: Frostmaw's 7 defences first, then the normal ones. No limits.";
 
 /** The levels a ring's towers were converted at (`frostConvert.ts` `frostBand`). */
 export const ringBand = (toughness: number): string => (toughness >= 5 ? "5" : `${toughness}-${toughness + 1}`);
+
+/** The most levels shown as one button each; a type with more gets − / + (none in a Wasteland yard today). */
+const LEVEL_BUTTONS_MAX = 10;
+
+/** The yard's two views: the isometric yard, or the Yard Planner's flat Blueprint. */
+export type WastelandView = "3d" | "2d";
 
 export interface WastelandEditBarOptions {
   edit: WastelandEdit;
@@ -44,6 +53,8 @@ export class WastelandEditBar {
   private readonly message: HTMLElement;
   private readonly selection: HTMLElement;
   private readonly counts: HTMLElement;
+  /** The 3D | 2D switch. */
+  readonly viewButtons: Readonly<Record<WastelandView, HTMLButtonElement>>;
   private selected: number | null = null;
 
   constructor(private readonly options: WastelandEditBarOptions) {
@@ -54,13 +65,23 @@ export class WastelandEditBar {
       closable: false,
     });
 
-    const modeLine = el(
-      "p",
-      "tribe-editor__mode-chip tribe-editor__mode-chip--wasteland",
-      `Mode: Frozen Wasteland · toughness ${edit.toughness}`,
-    );
-    this.openLine = el("p", "tribe-editor__open", `Open: ${edit.n}. ${edit.name}`);
-    const band = el("p", "tribe-editor__note", `Towers here are level ${ringBand(edit.toughness)} (1-5).`);
+    // One line names the yard, its toughness and its towers' levels (the title and the ice-blue
+    // frame say the mode), so the selected building's controls fit at 1280x720.
+    this.openLine = el("p", "tribe-editor__open", `${edit.n}. ${edit.name}`);
+    this.openLine.append(el("span", "tribe-editor__band", ` · toughness ${edit.toughness} · towers level ${ringBand(edit.toughness)}`));
+    const ways = el("div", "tribe-editor__ways");
+    ways.append(button("Other yard", () => options.onPick()), button("Exit to my yard", () => options.onExit()));
+
+    // 3D | 2D (owner, 9 Dec 2026). The bar steps aside while the 2D plan is open; the
+    // planner's own bar has 3D | Blueprint and Leave planner, which brings the bar back.
+    this.viewButtons = { "3d": this.viewButton("3d"), "2d": this.viewButton("2d") };
+    const views = el("div", "tribe-editor__modes tribe-editor__views");
+    views.setAttribute("role", "group");
+    views.setAttribute("aria-label", "View");
+    views.append(this.viewButtons["3d"], this.viewButtons["2d"]);
+    const viewRow = el("div", "tribe-editor__row");
+    viewRow.append(el("span", undefined, "View"), views);
+    this.setView("3d");
 
     this.labelInput = el("input", "tribe-editor__text");
     this.labelInput.type = "text";
@@ -75,30 +96,51 @@ export class WastelandEditBar {
     this.message = el("p", "tribe-editor__message");
     this.message.setAttribute("role", "status");
 
-    // Folded, so the bar stays short enough to show the selection and the ways out.
-    const hint = el("details", "tribe-editor__housing");
-    hint.append(el("summary", undefined, "What the build menu makes here"), el("p", "tribe-editor__note", BUILD_HINT));
-    this.counts = el("p", "tribe-editor__note");
-    this.selection = el("div", "tribe-editor__selection");
+    this.counts = el("p", "tribe-editor__note tribe-editor__counts");
+    this.selection = el("div", "tribe-editor__selection tribe-editor__selection--wasteland");
 
-    const ways = el("div", "tribe-editor__ways");
-    ways.append(button("Other yard", () => options.onPick()), button("Exit to my yard", () => options.onExit()));
-
+    // The ways out at the top, always in sight (Codex stand-in r1); the selected building
+    // next, then Save: its level, Delete and Save stay on screen without scrolling at
+    // 1280x720 (round 1 cut Delete off). The label, rarely changed, comes after.
     this.panel.setContent(
-      modeLine,
       this.openLine,
-      band,
-      labelRow,
+      ways,
+      viewRow,
+      this.selection,
       this.saveButton,
       this.message,
+      labelRow,
       this.counts,
-      hint,
-      ...(options.onPlan2d ? [plan2dButton(options.onPlan2d)] : []),
-      this.selection,
-      ways,
+      el("p", "tribe-editor__note", BUILD_HINT),
     );
     this.renderSelection();
     this.renderCounts();
+  }
+
+  /** Marks the view on screen (the scene calls it as the planner opens and closes). */
+  setView(view: WastelandView): void {
+    for (const [key, node] of Object.entries(this.viewButtons) as [WastelandView, HTMLButtonElement][]) {
+      const on = key === view;
+      node.setAttribute("aria-pressed", String(on));
+      node.classList.toggle("is-active", on);
+    }
+  }
+
+  private viewButton(view: WastelandView): HTMLButtonElement {
+    const node = button(
+      view === "3d" ? "3D yard" : "2D plan",
+      () => {
+        if (view === "2d") this.options.onPlan2d?.();
+      },
+      "btn tribe-editor__mode tribe-editor__mode--wasteland tribe-editor__view",
+    );
+    node.dataset["view"] = view;
+    node.title =
+      view === "3d"
+        ? "The yard as players see it: place, select and set levels here."
+        : "A flat plan: move, store and remove many buildings at once, then Apply. Leave planner comes back here.";
+    if (view === "2d" && !this.options.onPlan2d) node.disabled = true;
+    return node;
   }
 
   mount(container: HTMLElement): this {
@@ -160,44 +202,81 @@ export class WastelandEditBar {
     const { sim } = this.options.edit;
     const building = this.selected === null ? null : sim.building(this.selected);
     if (!building) {
-      this.selection.replaceChildren(el("p", "tribe-editor__note", "Select a building to set its level."));
+      this.selection.replaceChildren(el("p", "tribe-editor__note", "Click a building in the yard to set its level."));
       return;
     }
     const id = building.id;
+    const type = building.t;
     const level = building.l === undefined ? 1 : Number(building.l);
-    const top = Math.max(1, sim.topLevel(building.t));
+    const top = Math.max(1, sim.topLevel(type));
+    const name = sim.nameOf(type) || `Type ${type}`;
 
-    const heading = el("h3", "tribe-editor__heading", `${sim.nameOf(building.t) || `Type ${building.t}`} (#${id})`);
-    const levelInput = el("input", "tribe-editor__number");
-    levelInput.type = "number";
-    levelInput.min = "1";
-    levelInput.max = String(top);
-    levelInput.value = String(level);
-    levelInput.setAttribute("aria-label", "Level");
+    const heading = el("h3", "tribe-editor__heading", `${name} (#${id})`);
     const setLevel = (next: number): void => {
       sim.setLevel(id, next);
       this.changed();
     };
-    levelInput.addEventListener("change", () => setLevel(Number(levelInput.value)));
 
-    const levelRow = el("div", "tribe-editor__row");
-    const minus = button("−", () => setLevel(level - 1), "btn btn--icon");
-    minus.setAttribute("aria-label", "Level down");
-    minus.disabled = level <= 1;
-    const plus = button("+", () => setLevel(level + 1), "btn btn--icon");
-    plus.setAttribute("aria-label", "Level up");
-    plus.disabled = level >= top;
-    levelRow.append(el("span", undefined, `Level (1–${top})`), minus, levelInput, plus);
+    const levelRow = el("div", "tribe-editor__row tribe-editor__row--stack");
+    levelRow.append(el("span", undefined, top === 1 ? "Level 1 (it has one level)" : `Level ${level} (1–${top})`));
+    if (top > 1 && top <= LEVEL_BUTTONS_MAX) {
+      const levels = el("div", "tribe-editor__modes tribe-editor__levels");
+      levels.setAttribute("role", "group");
+      levels.setAttribute("aria-label", "Level");
+      for (let one = 1; one <= top; one++) {
+        const chip = button(String(one), () => setLevel(one), "btn tribe-editor__mode tribe-editor__mode--wasteland tribe-editor__level");
+        const on = one === level;
+        chip.classList.toggle("is-active", on);
+        chip.setAttribute("aria-pressed", String(on));
+        chip.setAttribute("aria-label", `Level ${one}`);
+        levels.append(chip);
+      }
+      levelRow.append(levels);
+    } else if (top > LEVEL_BUTTONS_MAX) {
+      const stepper = el("div", "tribe-editor__row");
+      const levelInput = el("input", "tribe-editor__number");
+      levelInput.type = "number";
+      levelInput.min = "1";
+      levelInput.max = String(top);
+      levelInput.value = String(level);
+      levelInput.setAttribute("aria-label", "Level");
+      levelInput.addEventListener("change", () => setLevel(Number(levelInput.value)));
+      const minus = button("−", () => setLevel(level - 1), "btn btn--icon");
+      minus.setAttribute("aria-label", "Level down");
+      minus.disabled = level <= 1;
+      const plus = button("+", () => setLevel(level + 1), "btn btn--icon");
+      plus.setAttribute("aria-label", "Level up");
+      plus.disabled = level >= top;
+      stepper.append(minus, levelInput, plus);
+      levelRow.append(stepper);
+    }
 
-    const remove = button(
-      "Delete",
-      () => {
-        sim.remove(id);
-        this.selected = null;
-        this.changed();
-      },
-      "btn btn--danger",
+    const actions = el("div", "tribe-editor__ways");
+    const same = Object.values(sim.buildings()).filter((one) => one.t === type);
+    if (top > 1 && same.length > 1) {
+      const all = button(
+        `All ${same.length} ${name}s → ${level}`,
+        () => {
+          for (const one of same) sim.setLevel(one.id, level);
+          this.changed();
+        },
+        "btn tribe-editor__all",
+      );
+      all.title = `Set every ${name} in this yard to level ${level}.`;
+      all.disabled = same.every((one) => (one.l === undefined ? 1 : Number(one.l)) === level);
+      actions.append(all);
+    }
+    actions.append(
+      button(
+        "Delete",
+        () => {
+          sim.remove(id);
+          this.selected = null;
+          this.changed();
+        },
+        "btn btn--danger",
+      ),
     );
-    this.selection.replaceChildren(heading, levelRow, remove);
+    this.selection.replaceChildren(heading, levelRow, actions);
   }
 }

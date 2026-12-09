@@ -108,6 +108,7 @@ import { BuildCategory, buildOffer, buildsAtOnce, categoryOf } from "@/game/yard
 import { spurtzAllowed } from "@/game/yard/spurtzReward";
 import { topUpPrice } from "@/game/yard/resourcePacks";
 import { WALL_TYPES } from "@/game/yard/buildingCosts";
+import { RIME_WALL_TYPE } from "@/game/combat/rules/frostmaw";
 import { lineBudgetOf, readLineModePreference, writeLineModePreference } from "@/game/yard/wallLine";
 import { BuildPlacement } from "@/game/yard/BuildPlacement";
 import { fixedWorkSource } from "@/game/yard/buildingWork";
@@ -2807,8 +2808,9 @@ export class YardScene implements Scene {
     // stays in hand after it lands, like a wall: 30 towers are 30 clicks.
     const atOnce = buildsAtOnce(type, store.kind) || this.tribe !== null;
     const repeat = atOnce && !instant && !storage && topUp === undefined;
-    // A wall Block can be drawn as a line or L (walls Option B, owner 8 Nov 2026).
-    const lineable = repeat && WALL_TYPES.includes(type);
+    // A wall Block can be drawn as a line or L (walls Option B, owner 8 Nov 2026); so can a
+    // Rime Wall in the tribe editor's Wasteland mode, the only place one is built (owner, 9 Dec 2026).
+    const lineable = repeat && (WALL_TYPES.includes(type) || type === RIME_WALL_TYPE);
     const lineOn = lineable && readLineModePreference();
     let placed: number | null = null;
 
@@ -3096,6 +3098,8 @@ export class YardScene implements Scene {
     const open = this.planner !== null;
     // The planner has its own toolbars; the tribe editor's bar steps aside meanwhile.
     if (this.tribeBar) this.tribeBar.panel.element.hidden = open;
+    // The Wasteland bar's 3D | 2D switch says which view the yard is in (owner, 9 Dec 2026).
+    if (this.tribeBar instanceof WastelandEditBar) this.tribeBar.setView(open ? "2d" : "3d");
     this.dock?.setLayout({
       disabled: this.access === PlannerAccess.LOCKED,
       open,

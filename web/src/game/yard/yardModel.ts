@@ -209,6 +209,12 @@ export interface Yard {
 }
 
 /** Town hall type id, `client/scripts/YARD_PROPS.as:1299`. */
+/**
+ * Whether a yard is a Frostmaw yard of the Frozen Wasteland ({@link Yard.artKind}
+ * `"frost"`): drawn with Frostmaw's art and on snow (owner, 9 Dec 2026).
+ */
+export const isFrostYard = (yard: Pick<Yard, "artKind">): boolean => yard.artKind === "frost";
+
 export const TOWN_HALL_TYPE = 14;
 
 /**

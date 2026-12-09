@@ -70,6 +70,16 @@ export const isKnownLayout = (layoutId: string): boolean => {
   return isMr2Layout(layoutId);
 };
 
+/**
+ * Whether `layoutId` is a Wasteland yard the owner designed (`frost:<n>` with
+ * its file saved): fought exactly as saved, normal defences and the owner's
+ * tower levels included (owner, 9 Dec 2026), never made Frostmaw's again.
+ */
+export const isDesignedLayout = (layoutId: string): boolean => {
+  const frost = frostNumberOf(layoutId);
+  return frost !== null && wastelandYard(frost) !== undefined;
+};
+
 const KEYS = ["r1", "r2", "r3", "r4"] as const;
 
 /** The resources of an Abunakki level 43 camp: the loot's yardstick. */

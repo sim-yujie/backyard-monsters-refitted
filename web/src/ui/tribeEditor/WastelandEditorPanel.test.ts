@@ -48,15 +48,16 @@ const call = (sim: TribeYardSim, path: string, body: Record<string, unknown> = {
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("the editor sim in a Wasteland yard", () => {
-  it("builds a defence as Frostmaw's, by its role", async () => {
+  it("builds what was asked: Frostmaw's defences straight, a normal defence stays itself, any number", async () => {
     const sim = new TribeYardSim(yard());
     const cannon = (await call(sim, "yard/build", { type: 20, x: 40, y: 60 })) as YardResponse<{ id: number }>;
-    expect(sim.building(cannon.report!.id)?.t).toBe(163);
-    await call(sim, "yard/build", { type: 115, x: 400, y: 60 });
-    await call(sim, "yard/build/walls", { type: 17, cells: JSON.stringify([[0, 300], [20, 300]]) });
+    expect(sim.building(cannon.report!.id)?.t).toBe(20);
+    const lance = (await call(sim, "yard/build", { type: 162, x: 400, y: 60 })) as YardResponse<{ id: number }>;
+    expect(sim.building(lance.report!.id)?.t).toBe(162);
+    const cells = Array.from({ length: 500 }, (_, index) => [index * 20, 300]);
+    await call(sim, "yard/build/walls", { type: 165, cells: JSON.stringify(cells) });
     const types = Object.values(sim.buildings()).map((one) => one.t);
-    expect(types).toContain(161);
-    expect(types.filter((t) => t === 165)).toHaveLength(3);
+    expect(types.filter((t) => t === 165)).toHaveLength(501);
   });
 
   it("takes Frostmaw towers to level 5, walls and traps stay at 1", () => {
@@ -83,8 +84,8 @@ describe("WastelandEditBar", () => {
       document.body,
     );
     expect(bar.saveButton.textContent).toBe("Save Wasteland yard 19");
-    expect(document.body.textContent).toContain("Open: 19. Outer junction, arm 1");
-    expect(document.body.textContent).toContain("Towers here are level 3-4");
+    expect(document.body.textContent).toContain("19. Outer junction, arm 1 · toughness 3");
+    expect(document.body.textContent).toContain("towers level 3-4");
     expect(document.body.textContent).toContain("1 Snowball Mortar · 1 Rime Wall");
     expect(bar.labelInput.value).toBe("moat");
     bar.labelInput.value = "ice moat";
@@ -95,15 +96,46 @@ describe("WastelandEditBar", () => {
     expect(document.body.textContent).toContain("saved ice moat");
   });
 
-  it("sets a selected tower's level within 1-5", () => {
+  it("sets a selected tower's level with one button per level, and every one of its type at once", () => {
     const one = edit();
-    const bar = new WastelandEditBar({ edit: one, onChanged: () => {}, onSave: async () => ({ status, message: "" }), onPick: () => {}, onExit: () => {} }).mount(
+    one.sim.buildings()["3"] = { X: 300, Y: 0, t: 163, id: 3, l: 4 } as never;
+    const onChanged = vi.fn();
+    const bar = new WastelandEditBar({ edit: one, onChanged, onSave: async () => ({ status, message: "" }), onPick: () => {}, onExit: () => {} }).mount(
       document.body,
     );
+    expect(document.body.textContent).toContain("Click a building in the yard to set its level.");
     bar.select(1);
     expect(document.body.textContent).toContain("Snowball Mortar (#1)");
-    expect(document.body.textContent).toContain("Level (1–5)");
+    expect(document.body.textContent).toContain("Level 2 (1–5)");
+    const levels = [...document.querySelectorAll<HTMLButtonElement>(".tribe-editor__level")];
+    expect(levels.map((node) => node.textContent)).toEqual(["1", "2", "3", "4", "5"]);
+    expect(levels.map((node) => node.getAttribute("aria-pressed"))).toEqual(["false", "true", "false", "false", "false"]);
+    levels[4]!.click();
+    expect(one.sim.building(1)?.l).toBe(5);
+    expect(onChanged).toHaveBeenCalled();
+    const all = document.querySelector<HTMLButtonElement>(".tribe-editor__all")!;
+    expect(all.textContent).toBe("All 2 Snowball Mortars → 5");
+    all.click();
+    expect(one.sim.building(3)?.l).toBe(5);
+    expect(document.querySelector<HTMLButtonElement>(".tribe-editor__all")!.disabled).toBe(true);
+    // A Rime Wall has one level: no buttons.
+    bar.select(2);
+    expect(document.body.textContent).toContain("Level 1 (it has one level)");
+    expect(document.querySelectorAll(".tribe-editor__level")).toHaveLength(0);
     expect(ringBand(5)).toBe("5");
+  });
+
+  it("switches to the 2D plan, and shows which view is on", () => {
+    const onPlan2d = vi.fn();
+    const bar = new WastelandEditBar({ edit: edit(), onChanged: () => {}, onSave: async () => ({ status, message: "" }), onPick: () => {}, onExit: () => {}, onPlan2d }).mount(
+      document.body,
+    );
+    expect(bar.viewButtons["3d"].getAttribute("aria-pressed")).toBe("true");
+    bar.viewButtons["2d"].click();
+    expect(onPlan2d).toHaveBeenCalledOnce();
+    bar.setView("2d");
+    expect(bar.viewButtons["2d"].getAttribute("aria-pressed")).toBe("true");
+    expect(bar.viewButtons["3d"].getAttribute("aria-pressed")).toBe("false");
   });
 });
 
