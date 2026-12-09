@@ -15,6 +15,8 @@
 .damage-window .panel__body {
   display: grid;
   gap: var(--space-4);
+  /* The title plate already sits over the top edge (sol r2: trim 6-8 px). */
+  padding-top: var(--space-2);
 }
 
 .damage-window__body {
@@ -98,6 +100,14 @@
   line-height: var(--leading-tight);
 }
 
+/* The highlighted plate's hint on a dark backing, so it reads on raw orange
+   and yellow without leaning on its outline (sol r2). */
+.damage-window__now .damage-window__hint {
+  padding: 0 var(--space-2);
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.32);
+}
+
 .damage-window__hint {
   font-family: var(--font-body);
   font-size: var(--text-sm);
@@ -108,7 +118,8 @@
 }
 
 /* A phone held upright: a smaller monster so the words keep their width,
-   and both answers side by side across the window, the free one a little wider. */
+   and both answers side by side across the window, equal, so the paid
+   hint has room at 13 px (sol r2). */
 @media (max-width: 620px) {
   .damage-window__head {
     grid-template-columns: 96px minmax(0, 1fr);
@@ -130,7 +141,7 @@
 
   .damage-window__actions {
     display: grid;
-    grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
 
@@ -141,10 +152,6 @@
 
   .damage-window__label {
     font-size: var(--text-sm);
-  }
-
-  .damage-window__hint {
-    font-size: var(--text-xs);
   }
 }
 

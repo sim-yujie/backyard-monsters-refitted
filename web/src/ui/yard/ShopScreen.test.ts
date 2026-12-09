@@ -423,6 +423,18 @@ describe("ShopScreen", () => {
     expect(document.activeElement).toBe(button("FIX"));
   });
 
+  it("says how many of the damaged buildings are already repairing", () => {
+    const { card } = setup({
+      buildingdata: {
+        "0": { id: 0, t: 14, X: 0, Y: 0, l: 3 },
+        "1": { id: 1, t: 20, X: 100, Y: 100, l: 1, rE: 1 },
+        "2": { id: 2, t: 20, X: 200, Y: 100, l: 1 },
+      },
+      buildinghealthdata: { "1": 1, "2": 1 },
+    });
+    expect(card("FIX")!.querySelector(".shop-card__meta")!.textContent).toBe("2 damaged buildings, 1 repairing");
+  });
+
   it("opens at the top when Repair Now finds nothing left to repair", () => {
     const { screen, element } = setup();
     screen.close();

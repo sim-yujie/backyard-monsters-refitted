@@ -609,7 +609,11 @@ export class ShopScreen {
   }
 
   private repairCard(offer: RepairAllOffer): HTMLElement {
-    const count = `${offer.count} damaged ${offer.count === 1 ? "building" : "buildings"}`;
+    // Repairs already running heal by themselves within the hour: this only
+    // finishes them sooner (sol r2, after the damaged buildings window's Repair Now).
+    const count = `${offer.count} damaged ${offer.count === 1 ? "building" : "buildings"}${
+      offer.repairing > 0 ? `, ${offer.repairing} repairing` : ""
+    }`;
     const card = this.card(
       FIX_KEY,
       "Repair everything now",
