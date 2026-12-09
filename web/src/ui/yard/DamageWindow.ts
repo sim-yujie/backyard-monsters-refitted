@@ -1,7 +1,6 @@
 import { classicLook } from "@/game/classicLook";
 import { tutTarget, TutTarget } from "@/game/guide/targets";
 import { el } from "@/ui/dom";
-import { resourceIcon } from "@/ui/resourceIcon";
 import { Popup } from "@/ui/Popup";
 import "./damageWindow.css";
 
@@ -85,12 +84,14 @@ export interface DamageWindow {
   close(): void;
 }
 
-const answer = (label: string, hint: Node[], variant: string): HTMLButtonElement => {
+/** The hints under the two labels (sol r1: say it is free, and that Repair Now goes to the Shop for Shiny). */
+export const START_HINT = "Free · up to 1 hr";
+export const NOW_HINT = "Shop · uses Shiny";
+
+const answer = (label: string, hint: string, variant: string): HTMLButtonElement => {
   const button = el("button", `btn ${variant} damage-window__answer`);
   button.type = "button";
-  const caption = el("span", "damage-window__hint");
-  caption.append(...hint);
-  button.append(el("span", "damage-window__label", label), caption);
+  button.append(el("span", "damage-window__label", label), el("span", "damage-window__hint", hint));
   return button;
 };
 
@@ -110,11 +111,11 @@ export const openDamageWindow = (options: DamageWindowOptions): DamageWindow => 
   const head = el("div", "damage-window__head");
   head.append(picture, words);
 
-  const start = answer(START_REPAIRS, [document.createTextNode("Free · 1 hour")], "btn--outline damage-window__start");
+  // The game's quieter answer, as the Wild Monster Alert's Prepare defences (sol r1).
+  const start = answer(START_REPAIRS, START_HINT, "btn--ghost damage-window__start");
   start.setAttribute("aria-label", `${START_REPAIRS}: free, done within an hour`);
   tutTarget(start, TutTarget.REPAIR_ALL);
-  const shiny = resourceIcon("shiny", { decorative: true, tooltip: false });
-  const now = answer(REPAIR_NOW, [shiny, document.createTextNode("Finish now")], "btn--primary damage-window__now");
+  const now = answer(REPAIR_NOW, NOW_HINT, "btn--primary damage-window__now");
   now.setAttribute("aria-label", `${REPAIR_NOW}: start the repairs, then finish them at once for Shiny in the Shop`);
 
   let answered = false;

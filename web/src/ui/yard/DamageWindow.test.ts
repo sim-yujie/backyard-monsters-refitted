@@ -46,6 +46,9 @@ describe("openDamageWindow", () => {
     );
     const labels = [...document.querySelectorAll(".damage-window__label")].map((one) => one.textContent);
     expect(labels).toEqual(["Start the repairs", "Repair Now"]);
+    // The hints say the free one is free and that Repair Now goes to the Shop for Shiny.
+    const hints = [...document.querySelectorAll(".damage-window__hint")].map((one) => one.textContent);
+    expect(hints).toEqual(["Free · up to 1 hr", "Shop · uses Shiny"]);
     expect(document.querySelector(".damage-window__now")?.classList.contains("btn--primary")).toBe(true);
   });
 
