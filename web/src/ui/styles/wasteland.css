@@ -481,11 +481,20 @@
 
 /* ── The window: big, the snowflake fills it ───────────────────── */
 
-/* A and C: a game window as tall as the screen allows; the title plate rides up over its top. */
+/*
+ * A and C: a game window as tall as the screen below the top bar allows (layout
+ * rules); the title plate rides up over its top. `--wl-top` is the top bar's
+ * bottom, measured by WastelandScreen.ts. A phone has its own sheet (below).
+ */
+.popup-backdrop:has(> .wasteland--a),
+.popup-backdrop:has(> .wasteland--c) {
+  padding-top: calc(var(--wl-top, 0px) + var(--space-2));
+}
+
 .wasteland--a,
 .wasteland--c {
-  height: calc(100vh - 2 * var(--space-4) - 24px);
-  height: calc(100dvh - 2 * var(--space-4) - 24px);
+  height: calc(100vh - var(--wl-top, 0px) - var(--space-2) - var(--space-4) - 24px);
+  height: calc(100dvh - var(--wl-top, 0px) - var(--space-2) - var(--space-4) - 24px);
   max-height: 68rem;
   margin-top: 24px;
 }
@@ -955,6 +964,18 @@
   margin-top: 30px;
   max-height: none;
   border-radius: 0;
+}
+
+/* Off a phone: below the top bar (layout rules; `--wl-top`, as A and C). */
+@media (min-width: 620.02px) and (min-height: 500.02px) {
+  .popup-backdrop:has(> .wasteland--b) {
+    padding-top: var(--wl-top, 0px);
+  }
+
+  .wasteland--b {
+    height: calc(100vh - var(--wl-top, 0px) - 30px);
+    height: calc(100dvh - var(--wl-top, 0px) - 30px);
+  }
 }
 
 .wl-stage {

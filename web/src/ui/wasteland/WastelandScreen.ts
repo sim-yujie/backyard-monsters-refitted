@@ -102,6 +102,7 @@ export class WastelandScreen {
       className: `wasteland wasteland--${look}`,
       onClose: () => {
         clearInterval(this.timer);
+        globalThis.removeEventListener?.("resize", this.fitUnderHud);
         this.flake.destroy();
         actions.onClose?.();
       },
@@ -114,8 +115,23 @@ export class WastelandScreen {
     this.status = el("p", "wl-status", "Loading the Frozen Wasteland…");
     this.popup.setContent(this.status, this.root);
     this.popup.mount(host);
+    this.fitUnderHud();
+    globalThis.addEventListener?.("resize", this.fitUnderHud);
     this.timer = setInterval(() => this.tick(), 1000);
   }
+
+  /**
+   * Off a phone the window opens under the yard's top bar and never grows past
+   * the screen below it (layout rules): `--wl-top` on the scrim is the top
+   * bar's bottom, which wasteland.css keeps the window under. The bar's height
+   * changes with the screen, so it is measured, as the middle windows do
+   * (`ui/centreWindow.ts`).
+   */
+  private readonly fitUnderHud = (): void => {
+    const hud = document.querySelector(".hud");
+    const bottom = hud && hud.getClientRects().length > 0 ? Math.max(0, Math.ceil(hud.getBoundingClientRect().bottom)) : 0;
+    this.popup.backdrop.style.setProperty("--wl-top", `${bottom}px`);
+  };
 
   /** The map, fresh from the server. */
   setState(state: WastelandState): void {
