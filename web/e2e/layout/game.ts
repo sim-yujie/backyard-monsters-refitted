@@ -866,16 +866,16 @@ export const openBaseWindow = async (page: Page, state: "camp" | "destroyed" | "
  * (`__mapFilterPreview`): the sandbox yard is not on the map, so the preview puts the map's
  * tool row over the yard and opens the panel. `closeAll` takes it away.
  */
-export const openMapFilter = async (page: Page): Promise<boolean> => {
-  const opened = await page.evaluate(() => {
+export const openMapFilter = async (page: Page, kind: "few" | "many" | "nav" = "few"): Promise<boolean> => {
+  const opened = await page.evaluate((which) => {
     const open = (globalThis as Record<string, unknown>)["__mapFilterPreview"];
     if (typeof open !== "function") return false;
-    const shut = (open as () => unknown)();
+    const shut = (open as (kind: string) => unknown)(which);
     (globalThis as Record<string, unknown>)["__mapFilterClose"] = shut;
     return typeof shut === "function";
-  });
+  }, kind);
   if (!opened) return false;
-  await page.locator(".overlay__layer .mr2-filter").first().waitFor({ timeout: 10_000 });
+  await page.locator(kind === "nav" ? ".overlay__layer .mr2-idle-nav" : ".overlay__layer .mr2-filter").first().waitFor({ timeout: 10_000 });
   return true;
 };
 

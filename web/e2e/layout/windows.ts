@@ -537,8 +537,29 @@ export const WINDOWS: readonly WindowCase[] = [
     panel: ".mr2-filter",
     items: ".mr2-filter__switch, .mr2-filter__jump, .mr2-filter__chip",
     tabs: false,
-    inSight: ".mr2-filter__title, .mr2-filter__clear",
-    open: openMapFilter,
+    inSight: ".mr2-filter__title, .mr2-filter__next, .mr2-filter__clear",
+    open: (page) => openMapFilter(page, "few"),
+  },
+  {
+    // More than 12 idle outposts (owner, 9 Dec 2026): no jump buttons, Next idle alone, "300 of 300".
+    id: "map-filter-many",
+    label: "Map filter panel, 300 idle outposts",
+    panel: ".mr2-filter",
+    items: ".mr2-filter__switch, .mr2-filter__next, .mr2-filter__chip",
+    tabs: false,
+    inSight: ".mr2-filter__title, .mr2-filter__next, .mr2-filter__clear",
+    open: (page) => openMapFilter(page, "many"),
+  },
+  {
+    // Next idle on the map while the panel is shut (a phone shuts it after each jump): its widest
+    // count, "300 of 300", and its close, all in sight.
+    id: "map-idle-nav",
+    label: "Next idle on the map",
+    panel: ".mr2-idle-nav",
+    items: null,
+    tabs: false,
+    inSight: ".mr2-idle-nav__next, .mr2-idle-nav__close",
+    open: (page) => openMapFilter(page, "nav"),
   },
   {
     // "Graphics stopped" (patch 9.3): the graphics were lost and not back, the
