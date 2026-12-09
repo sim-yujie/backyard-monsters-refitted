@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type * as Pixi from "pixi.js";
 import type { MapCell, PlayerCell } from "@/api/types";
 import { AllianceRoster, MATE_FALLBACK_NAME, MapShields, mateAllianceOf, parseAllianceRoster } from "./mapAlliances";
-import { appearanceOf, KitFilter, type MapViewerContext } from "./cellVisuals";
+import { appearanceOf, type MapViewerContext } from "./cellVisuals";
+import { NO_FILTER } from "./mapFilter";
 import { ZoneStore, type AreaFetcher } from "./ZoneStore";
 
 const load = vi.hoisted(() => vi.fn());
@@ -84,7 +85,7 @@ describe("a player cell's shield", () => {
     ({ uid: 77, b: 2, i: 150, bid: "1", aid: null, n: "Ana", l: 24, v: 1, dm: 0, d: 0, lo: 0, p: 0, mine: 0, pi: 0, ...overrides }) as MapCell;
   const roster = new AllianceRoster();
   roster.merge([{ id: 7, name: "Goo Gang", image: 12 }]);
-  const context: MapViewerContext = { myAlliance: null, kitFilter: KitFilter.ALL, allianceOf: (id) => roster.get(id) };
+  const context: MapViewerContext = { myAlliance: null, filter: NO_FILTER, allianceOf: (id) => roster.get(id) };
 
   it("is its alliance's shield, on a mate's cell and anyone else's alike", () => {
     expect(appearanceOf(player({ aid: 7 }), 0, context).shield).toBe(12);

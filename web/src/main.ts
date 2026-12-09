@@ -195,6 +195,13 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       return modal ? previewYardCard(modal, kind) : null;
     };
   });
+  // The map's filter panel at its busiest (owner, 9 Dec 2026): `__mapFilterPreview()`.
+  void import("@/ui/maproom/mapFilterPreview").then(({ previewMapFilter }) => {
+    (globalThis as Record<string, unknown>)["__mapFilterPreview"] = () => {
+      const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+      return modal ? previewMapFilter(modal) : null;
+    };
+  });
   // The outpost view's bonus chips at their busiest (owner, 9 Dec 2026), on the open yard's top bar.
   void import("@/ui/yard/outpostBonusPreview").then(({ previewOutpostBonus }) => {
     (globalThis as Record<string, unknown>)["__outpostBonusPreview"] = () => {

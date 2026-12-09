@@ -5,6 +5,7 @@ import { classicLook } from "@/game/classicLook";
 import { currentSeason } from "@/game/season";
 import { RELATION_LOOK, type PlayerRelation } from "./relationLook";
 import type { MapAlliance } from "./mapAlliances";
+import { cellMatchesFilter, kitOf, NO_FILTER, OutpostKit, type MapFilter } from "./mapFilter";
 
 export type { PlayerRelation } from "./relationLook";
 
@@ -61,6 +62,8 @@ export interface CellAppearance {
    * in Classic.
    */
   idleWorker: boolean;
+  /** The idle helper drawn larger: the map filter's "Only idle workers" is on (owner, 9 Dec 2026). */
+  idleHighlight: boolean;
   /**
    * Modern's opposite of `idleWorker` (owner, 29 Oct 2026): the player's own
    * outpost with something being built, upgraded or fortified, shown as a
@@ -133,33 +136,8 @@ export const campHealthOf = (dm: number | undefined, destroyed: number | undefin
   return Math.min(99, Math.max(1, Math.round(100 - damage)));
 };
 
-/** An outpost's Starter Kit (issue #334), as the tower is tinted. */
-export const OutpostKit = {
-  NONE: "none",
-  REGULAR: "regular",
-  MEGA: "mega",
-  ULTRA: "ultra",
-} as const;
-export type OutpostKit = (typeof OutpostKit)[keyof typeof OutpostKit];
-
-/** `PlayerCell.kit`'s server ids (0..3), as the client's {@link OutpostKit}. */
-const KIT_BY_ID: Record<number, OutpostKit> = {
-  0: OutpostKit.NONE,
-  1: OutpostKit.REGULAR,
-  2: OutpostKit.MEGA,
-  3: OutpostKit.ULTRA,
-};
-export const kitOf = (id: number | undefined): OutpostKit => KIT_BY_ID[id ?? 0] ?? OutpostKit.NONE;
-
-/** The map's kit filter control (#334): dims every cell but a matching own outpost. */
-export const KitFilter = {
-  ALL: "all",
-  NONE: "none",
-  REGULAR: "regular",
-  MEGA: "mega",
-  ULTRA: "ultra",
-} as const;
-export type KitFilter = (typeof KitFilter)[keyof typeof KitFilter];
+// The Starter Kit and the map filter live in `mapFilter.ts` (owner, 9 Dec 2026), kept importable from here.
+export { KitFilter, OutpostKit, kitOf } from "./mapFilter";
 
 /**
  * What `appearanceOf` needs of the viewer's fog of war sight (#331) to draw
@@ -175,8 +153,8 @@ export interface SightLookup {
 export interface MapViewerContext {
   /** The viewer's own alliance id (`GetAreaResponse.myalliance`), or null. */
   myAlliance: number | null;
-  /** The active kit filter. */
-  kitFilter: KitFilter;
+  /** The active map filter (`mapFilter.ts`): the Starter Kit, idle workers, camps. */
+  filter: MapFilter;
   /**
    * The viewer's fog of war sight (#331), for the fog cloud and the
    * sight-edge feather. Undefined before the first `/worldmapv2/sight` fetch
@@ -198,7 +176,7 @@ export interface MapViewerContext {
    */
   allianceOf?: (allianceId: number) => MapAlliance | undefined;
 }
-export const DEFAULT_VIEWER_CONTEXT: MapViewerContext = { myAlliance: null, kitFilter: KitFilter.ALL };
+export const DEFAULT_VIEWER_CONTEXT: MapViewerContext = { myAlliance: null, filter: NO_FILTER };
 
 /**
  * Terrain bands from server/src/enums/MapRoom.ts, as fill colours.
@@ -332,13 +310,6 @@ export const relationOf = (
   return "other";
 };
 
-/** Whether a cell stays bright under the active kit filter (#334). */
-const matchesKitFilter = (cell: PlayerCell, filter: KitFilter): boolean => {
-  if (filter === KitFilter.ALL) return true;
-  if (cell.mine !== 1 || cell.b !== CellType.OUTPOST) return false;
-  return kitOf(cell.kit) === filter;
-};
-
 /**
  * The four tribes, in the server's order.
  *
@@ -386,6 +357,7 @@ export const loadingAppearance = (): CellAppearance => ({
   protected: false,
   truce: false,
   idleWorker: false,
+  idleHighlight: false,
   underConstruction: false,
   invitePending: false,
   loading: true,
@@ -478,6 +450,7 @@ export const fogAppearance = (coord?: { x: number; y: number }, sight?: SightLoo
     protected: false,
   truce: false,
   idleWorker: false,
+  idleHighlight: false,
   underConstruction: false,
     invitePending: false,
     loading: false,
@@ -536,6 +509,7 @@ export const appearanceOf = (
     protected: false,
   truce: false,
   idleWorker: false,
+  idleHighlight: false,
   underConstruction: false,
     invitePending: false,
     loading: false,
@@ -552,7 +526,7 @@ export const appearanceOf = (
   };
 
   if (isWaterCell(cell)) {
-    return { ...base, marker: CellMarker.NONE, markerColour: 0, dimmed: context.kitFilter !== KitFilter.ALL };
+    return { ...base, marker: CellMarker.NONE, markerColour: 0, dimmed: !cellMatchesFilter(cell, context.filter, nowSeconds) };
   }
 
   if (isPlayerCell(cell)) {
@@ -574,7 +548,9 @@ export const appearanceOf = (
       own,
       protected: cell.p === 1,
       truce: truceActive,
-      idleWorker: classicLook() && own && outpost && cell.wi === 1,
+      // Modern shows the idle helper too while the filter looks for idle workers (owner, 9 Dec 2026).
+      idleWorker: (classicLook() || context.filter.idleOnly) && own && outpost && cell.wi === 1,
+      idleHighlight: context.filter.idleOnly && own && outpost && cell.wi === 1,
       underConstruction: !classicLook() && own && outpost && cell.wb === 1,
       invitePending: own && outpost && Number(cell.pi) > 0,
       star: String(cell.l),
@@ -582,7 +558,7 @@ export const appearanceOf = (
       relationIcon: style.icon,
       kit: outpost ? kitOf(cell.kit) : null,
       hallLevel: outpost ? 0 : Number(cell.th) || 0,
-      dimmed: !matchesKitFilter(cell, context.kitFilter),
+      dimmed: !cellMatchesFilter(cell, context.filter, nowSeconds),
       friend,
       relation,
       shield: cell.aid != null ? (context.allianceOf?.(cell.aid)?.image ?? 0) : 0,
@@ -592,7 +568,7 @@ export const appearanceOf = (
   // Wild monster camp, which is also how every unoccupied land cell arrives.
   return {
     ...base,
-    dimmed: context.kitFilter !== KitFilter.ALL,
+    dimmed: !cellMatchesFilter(cell, context.filter, nowSeconds),
     marker: cell.d === 1 ? CellMarker.CAMP_DESTROYED : CellMarker.CAMP,
     markerColour: TRIBE_COLOURS[cell.n] ?? TRIBE_FALLBACK,
     tribe: cell.n,

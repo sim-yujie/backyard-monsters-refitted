@@ -731,7 +731,9 @@ export class MapChunk {
       if (helperTexture) {
         const worker = new Sprite(helperTexture);
         worker.anchor.set(0.5);
-        worker.setSize(WORKER_SIZE * flashScale, WORKER_SIZE * flashScale);
+        // Half again as big while the filter looks for idle workers, so they read across the map.
+        const workerSize = WORKER_SIZE * flashScale * (appearance.idleHighlight ? 1.5 : 1);
+        worker.setSize(workerSize, workerSize);
         worker.position.set(footX + (DOME_WIDTH / 2) * flashScale, footY - DOME_ABOVE_FOOT * flashScale * WORKER_Y_FRACTION);
         worker.alpha = alpha;
         this.bases.addChild(worker);

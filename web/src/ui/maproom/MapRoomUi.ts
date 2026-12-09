@@ -7,7 +7,7 @@ import { isPlayerCell, type MapCell, type PlayerCell, type Resources, type Sight
 import { MAX_ZOOM, MIN_ZOOM } from "@/config";
 import type { OffsetCell } from "@/game/HexGrid";
 import type { RangeSource } from "@/game/maproom/attackRange";
-import type { KitFilter } from "@/game/maproom/cellVisuals";
+import type { FilterCount, MapFilter } from "@/game/maproom/mapFilter";
 import type { MapAlliance } from "@/game/maproom/mapAlliances";
 import type { CellRange } from "@/game/maproom/zones";
 import type { TakeoverCandidate, TakeoverKind } from "@/game/maproom/takeover";
@@ -24,7 +24,7 @@ import { Minimap } from "./Minimap";
 import { TiltToggle } from "./TiltToggle";
 import { PreparingMap } from "./PreparingMap";
 import type { PrepareState } from "@/game/maproom/prepareProgress";
-import { KitFilterControl } from "./KitFilterControl";
+import { MapFilterControl, type IdleOutpost } from "./MapFilterControl";
 import { MapLegend } from "./MapLegend";
 import { NavPanel } from "./NavPanel";
 import { Notices } from "./Notices";
@@ -104,8 +104,12 @@ export interface MapRoomUiHandlers {
   onCellPanelClose: () => void;
   /** "My range" turned on or off (#177), from the legend's switch or the own yard's cell panel. */
   onRangeToggle: (on: boolean) => void;
-  /** The kit filter (#334) was changed. */
-  onKitFilterChange: (filter: KitFilter) => void;
+  /** The map filter (Starter Kit, idle workers, camps; owner 9 Dec 2026) was changed. */
+  onFilterChange: (filter: MapFilter) => void;
+  /** The filter's idle worker list: centre on that outpost, without opening its card. */
+  onFilterJump: (cell: OffsetCell) => void;
+  /** The filter panel opened: send it the idle outposts and the count (`setFilterInfo`). */
+  onFilterOpen: () => void;
   /** The "Tilted map" button was pressed (MR2 look plan step 4): tilt the map, or draw it flat. */
   onTiltToggle?: (tilted: boolean) => void;
   /** The cell panel's range chip (#174); see `CellPanelOptions.reach`. */
@@ -170,7 +174,7 @@ export class MapRoomUi {
   /** The "Preparing map" loading screen over the map while the painted look compiles on a first open. */
   private readonly preparing = new PreparingMap();
   private readonly rangeControl: RangeControl;
-  private readonly kitFilterControl: KitFilterControl;
+  private readonly filterControl: MapFilterControl;
   /** The border colours' key (owner, 8 Nov 2026). */
   private readonly legend = new MapLegend();
   private readonly docks: HTMLElement[] = [];
@@ -248,8 +252,10 @@ export class MapRoomUi {
     this.tiltToggle = new TiltToggle((tilted) => this.handlers.onTiltToggle?.(tilted));
 
     this.rangeControl = new RangeControl({ onToggle: (on) => this.toggleRange(on) });
-    this.kitFilterControl = new KitFilterControl({
-      onFilterChange: (filter) => this.handlers.onKitFilterChange(filter),
+    this.filterControl = new MapFilterControl({
+      onFilterChange: (filter) => this.handlers.onFilterChange(filter),
+      onJump: (cell) => this.handlers.onFilterJump(cell),
+      onOpen: () => this.handlers.onFilterOpen(),
     });
   }
 
@@ -276,7 +282,7 @@ export class MapRoomUi {
     bottomRight.append(this.rangeControl.legend);
     const tools = document.createElement("div");
     tools.className = "mr2-toolrow";
-    tools.append(this.kitFilterControl.toggle, this.kitFilterControl.element);
+    tools.append(this.filterControl.toggle, this.filterControl.element);
     tools.append(this.legend.toggle, this.legend.element);
     tools.append(this.tiltToggle.element);
     this.zoomControl.mount(tools);
@@ -303,7 +309,7 @@ export class MapRoomUi {
     this.closeYardCard();
     this.minimap.destroy();
     this.zoomControl.destroy();
-    this.kitFilterControl.destroy();
+    this.filterControl.destroy();
     this.legend.destroy();
     this.notices.destroy();
     this.preparing.destroy();
@@ -385,9 +391,25 @@ export class MapRoomUi {
     this.cellPanel?.setRangeOn(on);
   }
 
-  /** The kit filter (#334) as the player last left it. */
-  setKitFilter(filter: KitFilter): void {
-    this.kitFilterControl.setFilter(filter);
+  /** The map filter as the player last left it. */
+  setFilter(filter: MapFilter): void {
+    this.filterControl.setFilter(filter);
+  }
+
+  /** Whether the filter panel is open (the scene keeps its idle list and count fresh then). */
+  get filterOpen(): boolean {
+    return this.filterControl.open;
+  }
+
+  /** The filter panel's idle outposts (of `total` own outposts) and how many loaded cells stay bright. */
+  setFilterInfo(idle: readonly IdleOutpost[], total: number, count: FilterCount | null): void {
+    this.filterControl.setIdleOutposts(idle, total);
+    this.filterControl.setCount(count);
+  }
+
+  /** Closes the filter panel (a phone, after a jump: it would cover the outpost). */
+  closeFilter(): void {
+    this.filterControl.setOpen(false);
   }
 
   /** The flingers the range is drawn from, for the legend (#177). */
@@ -628,8 +650,8 @@ export class MapRoomUi {
   coverRects(): DOMRect[] {
     const out: DOMRect[] = [this.hud.element.getBoundingClientRect()];
     if (!this.container) return out;
-    // Buttons and fields, and the bars that hold them (the kit filter row's gaps are bar too).
-    for (const el of this.container.querySelectorAll("button, input, .mr2-toolrow, .mr2-kit-filter")) {
+    // Buttons and fields, and the bars that hold them, and the open filter panel.
+    for (const el of this.container.querySelectorAll("button, input, select, .mr2-toolrow, .mr2-filter")) {
       if (this.hud.element.contains(el)) continue;
       const r = el.getBoundingClientRect();
       if (r.width > 0 && r.height > 0) out.push(r);

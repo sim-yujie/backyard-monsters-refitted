@@ -640,7 +640,6 @@
   .mr2-float,
   .mr2-hover,
   .mr2-tool,
-  .mr2-kit-filter,
   .mr1-mini,
   .mr1-legend,
   .mr1-map__home,
@@ -887,7 +886,7 @@
 }
 
 /* The chosen one of a row of map tools: lit in the accent. */
-:root[data-skin] :is(.mr2-tool[aria-pressed="true"], .mr2-key__toggle[aria-expanded="true"]) {
+:root[data-skin] :is(.mr2-tool[aria-pressed="true"], .mr2-key__toggle[aria-expanded="true"], .mr2-filter__toggle[aria-expanded="true"], .mr2-filter__toggle--active) {
   border-width: var(--skin-bar-edge);
   padding: 0 var(--space-4);
   filter: drop-shadow(0 0 3px var(--colour-accent)) drop-shadow(0 4px 6px rgb(0 0 0 / 45%));
@@ -895,7 +894,7 @@
 
 /* On a phone the map tools are square icon buttons: the lit Key keeps its size. */
 @media (max-width: 620px) {
-  :root[data-skin] .mr2-tools-dock .mr2-key__toggle[aria-expanded="true"] {
+  :root[data-skin] .mr2-tools-dock :is(.mr2-key__toggle[aria-expanded="true"], .mr2-filter__toggle[aria-expanded="true"], .mr2-filter__toggle--active) {
     padding: 0;
   }
 }
@@ -928,7 +927,7 @@
    an attack's or replay's speed, the Inferno map's Map/List, the Build
    window's Decorations sub-tab): the window's
    small second plate, lit. */
-:root[data-skin] :is(.planner-bar button[aria-pressed="true"], .hud__scene-button[aria-current="true"], .mr2-kit-filter__option[aria-pressed="true"], .attack-strip__speed-button[aria-pressed="true"], .inferno-map__toggle-button[aria-pressed="true"], .build-menu__kind[aria-selected="true"]) {
+:root[data-skin] :is(.planner-bar button[aria-pressed="true"], .hud__scene-button[aria-current="true"], .mr2-filter__chip[aria-pressed="true"], .attack-strip__speed-button[aria-pressed="true"], .inferno-map__toggle-button[aria-pressed="true"], .build-menu__kind[aria-selected="true"]) {
   border-style: solid;
   border-color: transparent;
   border-width: 0 12px;

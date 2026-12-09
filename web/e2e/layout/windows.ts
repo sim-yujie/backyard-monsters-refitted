@@ -12,6 +12,7 @@ import {
   openInfernoAlert,
   openFrostReveal,
   openGraphicsStopped,
+  openMapFilter,
   openMoveTray,
   openRaidAlert,
   openRepeatResult,
@@ -526,6 +527,18 @@ export const WINDOWS: readonly WindowCase[] = [
     tabs: false,
     inSight: ".base-window__foot button",
     open: (page) => openBaseWindow(page, "player"),
+  },
+  {
+    // The world map's filter panel (owner, 9 Dec 2026) at its busiest: idle only with eight
+    // idle outposts to jump to, destroyed camps, two tribes and a count. Its head (title and
+    // close) and its foot (the count and Clear all) in sight; the middle scrolls on a short screen.
+    id: "map-filter",
+    label: "Map filter panel",
+    panel: ".mr2-filter",
+    items: ".mr2-filter__switch, .mr2-filter__jump, .mr2-filter__chip",
+    tabs: false,
+    inSight: ".mr2-filter__title, .mr2-filter__clear",
+    open: openMapFilter,
   },
   {
     // "Graphics stopped" (patch 9.3): the graphics were lost and not back, the
