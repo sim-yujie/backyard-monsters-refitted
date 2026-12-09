@@ -17,6 +17,7 @@ import {
 } from "../../services/inferno/infernoLoad.js";
 import { infernoYardLevel, infernoYardPoints } from "../../services/inferno/infernoTribes.js";
 import { catchUpYard } from "../../services/yard/catchUp.js";
+import { withAccountFreeSpeedups } from "../../services/yard/freeSpeedups.js";
 import { visibleCredits } from "../../services/user/shinyLock.js";
 import { FilterFrontendKeys } from "../../utils/FrontendKey.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
@@ -85,7 +86,7 @@ export const loadInfernoYard = async (
   const main = user.save;
   if (!main || !(Number(main.baseid_inferno) > 0)) throw noInfernoYardErr();
 
-  const { yard, purse } = await em.transactional(async (tx) => {
+  const { yard, purse, mainStore } = await em.transactional(async (tx) => {
     // The main row first, as the yard actions lock them: the main yard's
     // Inferno caps are written into its `iresources` below.
     const lockedMain =
@@ -104,12 +105,14 @@ export const loadInfernoYard = async (
       syncInfernoCap(lockedMain, locked);
       await tx.flush();
     }
-    return { yard: locked, purse: lockedMain.iresources };
+    return { yard: locked, purse: lockedMain.iresources, mainStore: lockedMain.storedata };
   });
 
   const cap = infernoStorageCap(yard);
   return {
     ...FilterFrontendKeys(yard),
+    // The account's free speed-ups, kept on the main yard, count here too.
+    storedata: withAccountFreeSpeedups(yard.storedata, mainStore),
     error: 0,
     id: yard.basesaveid,
     baseid: String(yard.baseid),
