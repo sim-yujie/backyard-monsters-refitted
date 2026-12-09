@@ -18,6 +18,7 @@ import { MapRoom1Scene } from "./scenes/MapRoom1Scene";
 import { MapRoom2Scene } from "./scenes/MapRoom2Scene";
 import { YardScene } from "./scenes/YardScene";
 import { AttackScene } from "./scenes/AttackScene";
+import { WastelandScene } from "./scenes/WastelandScene";
 import { BAITER_PLUGINS, BAITER_REPLAY_PLUGINS } from "@/game/baiter/baiterPlugin";
 import { WATCH_PLUGINS } from "@/game/autoAttack/watchPlugin";
 import { RAID_PLUGINS } from "@/game/raid/raidPlugin";
@@ -34,6 +35,7 @@ export const gameScenes = {
   baiterReplay: (): Scene => new AttackScene(BAITER_REPLAY_PLUGINS, { practice: true }),
   watch: (): Scene => new AttackScene(WATCH_PLUGINS, { watch: true }),
   raid: (): Scene => new AttackScene(RAID_PLUGINS, { raid: true }),
+  wasteland: (): Scene => new WastelandScene(),
 } as const;
 
 export type GameScenes = typeof gameScenes;

@@ -1,0 +1,13 @@
+Generate an image using your image generation tool (one image only, landscape 1536x1024). Save the final PNG as b-bg.png in the current working directory.
+
+WHAT: the BACKGROUND of a full-screen event map for the browser/mobile strategy game "Backyard Monsters Revamped": the Frozen Wasteland, Frostmaw's ice realm. Art direction "FROST WAR TABLE": seen straight from above, a big old campaign map painted on stretched hide / thick parchment, lying on a dark wooden war table; frost and rime crystals creep in over the parchment's edges and corners, iron nails pin it, a few icicles and a candle-free edge of the table show at the picture's border. On the parchment, the Frozen Wasteland is PAINTED as a hand-painted fantasy map (like the map in a fantasy strategy game: painted mountains, glaciers, frozen lakes in watercolour-and-ink with gold-leaf touches), in icy blues and teal on warm parchment.
+
+LAYOUT (most important): image 1 is the EXACT LAYOUT GUIDE. Paint so that, if image 1 were laid over your picture, everything lines up:
+- The map's land is a six-armed SNOWFLAKE-shaped glacier, exactly where and as big as the white shape in image 1 (a circle about 900 px across, centred). The arms point exactly as in image 1.
+- Every pale band in image 1 becomes a painted road on the map (a dashed ink trail edged in icy blue), along exactly the same lines.
+- Every small white circle becomes a small empty painted clearing (a pale snow spot ringed in thin ink); every bigger circle a bigger one; the big central circle a large painted frozen lake / plaza with an inked compass-rose-like ice star around it, EMPTY in the middle.
+- Around the snowflake on the parchment: painted frozen sea with tiny inked waves, a few small painted mountains and pines, a decorative ink border band near the parchment edge with small snowflake ornaments. No writing.
+
+STYLE: a polished, shipped game asset (image 2 is the game's own painted world map, image 3 the game's frost buildings for the palette): rich painted texture, warm parchment, icy blues, dark wood. NOT a sketch, NOT flat vector, NOT a child's doodle.
+
+DO NOT paint any buildings, tokens, game pieces, figures, flags, markers, icons, letters, numbers, text, labels or UI. The clearings and the central lake must be EMPTY: the game places its own pieces there.

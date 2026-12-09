@@ -1,0 +1,14 @@
+Generate an image using your image generation tool (one image only, landscape 1536x1024). Save the final PNG as b-mk.png in the current working directory.
+
+A SPRITE SHEET of six WAR-TABLE GAME PIECES for the browser/mobile strategy game "Backyard Monsters Revamped": the pieces that stand on a painted parchment campaign map of Frostmaw's Frozen Wasteland. Each is a hand-made tabletop miniature, seen from above at about 50 degrees, standing on its own round or hexagonal base. Grid of 3 columns x 2 rows, one piece centred in each cell, plenty of space between, on a flat pure MAGENTA (#FF00FF) background.
+
+1 (top left) DRIFT piece, small: a carved and painted wooden miniature of two fur tents with a tiny blue crystal, on a round dark wooden base with an ice-blue painted rim. About 50% of its cell.
+2 (top middle) HOLLOW piece, small: a carved bone miniature of a cave den framed by two tiny tusks, on a round dark wooden base with an ice-blue rim. About 50% of its cell.
+3 (top right) GATE piece, medium: a cast pewter/iron miniature gatehouse with two tusks, painted with dark slate and teal accents, on a hexagonal dark iron base with a frosted edge. About 70% of its cell.
+4 (bottom left) KEEP piece, medium-large: a tall pewter miniature tower crowned with a real-looking blue glass ice crystal, on a hexagonal iron base with a frosted edge. About 80% of its cell height.
+5 (bottom middle) ICE THRONE piece, the grand centrepiece: a large carved miniature throne of translucent blue glass crystals with bone tusks and a horned skull, on a big round dark stone base trimmed in gold. Fills its whole cell.
+6 (bottom right) VICTORY PIN: a map pin / tabletop flag piece: a small round brass base with a thin pole and a bold orange-and-gold cloth pennant (plain, no symbol or text). About 65% of its cell height.
+
+STYLE: polished, shipped mobile-game art: realistic-but-stylised painted materials (warm wood grain, worn pewter with highlights, glossy blue glass, ivory bone, brass), warm key light from the upper left, soft shade, crisp silhouettes that read at 60-120 px. Palette tied to the game's frost buildings (image 1). Not sketches, not doodles, not flat vector.
+
+NO outline, NO text, NO numbers, NO cast shadow on the magenta, nothing touching the cell edges.

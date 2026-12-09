@@ -1,0 +1,308 @@
+/*
+ * The Frozen Wasteland map room's HTML (`ui/wasteland/WastelandRoomHud.ts`)
+ * over its painted scene. ROUND 3 CONCEPTS (a Glacier Diorama, b Frost War
+ * Table, c Frozen Expanse): the windows are the game's own `.panel` (the skin
+ * paints them in both looks), the buttons the yard's dock discs.
+ */
+
+.wasteland.wl-room {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  max-width: none;
+  pointer-events: none;
+  z-index: var(--z-hud);
+}
+
+.wl-room > * {
+  pointer-events: auto;
+}
+
+.wl-room .wl-room__tags {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* ── The top window: title, goal, the rings ───────────────────────────── */
+
+.wl-room__top {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px var(--space-3);
+  width: max-content;
+  max-width: min(calc(100vw - 24px), 60rem);
+  padding: 4px var(--space-3);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-variant-numeric: normal;
+  color: var(--colour-text);
+  text-align: center;
+}
+
+.wl-room__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: var(--display-weight);
+  letter-spacing: 0.02em;
+}
+
+.wl-room__goal {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.wl-room__rings {
+  display: flex;
+  flex-basis: 100%;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wl-room__ring {
+  display: flex;
+  gap: 4px;
+  align-items: baseline;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 28%);
+  font-size: var(--text-xs, 12px);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.wl-room__ring--done {
+  background: rgb(79 201 176 / 35%);
+}
+
+.wl-room__ring--open {
+  box-shadow: inset 0 0 0 2px var(--wl-open);
+}
+
+.wl-room__ring--waiting {
+  opacity: 0.8;
+}
+
+/* ── Docks ────────────────────────────────────────────────────────────── */
+
+.wl-room__dock {
+  position: absolute;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.wl-room__dock--left {
+  left: 20px;
+}
+
+.wl-room__dock--right {
+  right: 20px;
+}
+
+.wl-room__zoom {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  margin-bottom: 26px;
+}
+
+.wl-room__zoom-btn {
+  min-width: 44px;
+  min-height: 44px;
+  background: transparent;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+/* ── The card at the right, the calls ─────────────────────────────────── */
+
+.wl-room__side {
+  position: absolute;
+  top: 120px;
+  right: 16px;
+  width: min(330px, calc(100vw - 32px));
+  max-height: calc(100% - 240px);
+  display: flex;
+  flex-direction: column;
+}
+
+.wl-room__side:empty {
+  display: none;
+}
+
+.wl-room__card {
+  min-height: 0;
+  overflow: auto;
+}
+
+.wl-room__card .wl-card {
+  border: 0;
+  background: none;
+  padding: 0;
+}
+
+.wl-room__chip-badge {
+  width: 20px;
+  height: 20px;
+  vertical-align: -5px;
+}
+
+/* An upright phone: the card at the bottom, over the docks. */
+@media (max-width: 600px) and (orientation: portrait) {
+  .wl-room__side {
+    top: auto;
+    bottom: 112px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-height: calc(100% - 300px);
+  }
+
+  .wl-room__top {
+    width: calc(100vw - 16px);
+    padding: 4px 8px;
+  }
+
+  .wl-room__rings {
+    display: none;
+  }
+
+  .wl-room__goal-more {
+    display: none;
+  }
+}
+
+/* A short screen (a phone on its side): a slimmer top. */
+@media (max-height: 500px) {
+  .wl-room__rings {
+    display: none;
+  }
+
+  .wl-room__side {
+    top: 70px;
+    max-height: calc(100% - 80px);
+  }
+}
+
+.wl-room__toast {
+  position: absolute;
+  left: 50%;
+  bottom: 110px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgb(8 18 28 / 85%);
+  color: #eaf7ff;
+  font-weight: 700;
+}
+
+/* ── Each yard's badge and name ───────────────────────────────────────── */
+
+.wl-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.wl-tag__badge {
+  position: absolute;
+  left: 6px;
+  top: -6px;
+  width: calc(30px * var(--wl-tag-scale, 1));
+  height: calc(30px * var(--wl-tag-scale, 1));
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 55%));
+}
+
+.wl-tag--junction .wl-tag__badge {
+  width: calc(34px * var(--wl-tag-scale, 1));
+  height: calc(34px * var(--wl-tag-scale, 1));
+}
+
+.wl-tag--throne .wl-tag__badge {
+  left: 20px;
+  width: calc(40px * var(--wl-tag-scale, 1));
+  height: calc(40px * var(--wl-tag-scale, 1));
+}
+
+.wl-tag--open .wl-tag__badge {
+  animation: wl-tag-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes wl-tag-pulse {
+  50% {
+    transform: scale(1.12);
+  }
+}
+
+.wl-tag--locked .wl-tag__badge,
+.wl-tag--waiting .wl-tag__badge {
+  width: calc(24px * var(--wl-tag-scale, 1));
+  height: calc(24px * var(--wl-tag-scale, 1));
+  opacity: 0.92;
+}
+
+/* Far out: the camps' tone says locked and later; only what to act on keeps a badge. */
+.wl-room__tags--far .wl-tag--locked:not(.wl-tag--called) .wl-tag__badge,
+.wl-room__tags--far .wl-tag--waiting:not(.wl-tag--called) .wl-tag__badge {
+  display: none;
+}
+
+.wl-tag__name {
+  position: absolute;
+  left: 0;
+  top: 2px;
+  display: none;
+  padding: 1px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.wl-room__tags--names .wl-tag__name,
+.wl-tag--picked .wl-tag__name,
+.wl-tag--throne .wl-tag__name {
+  display: block;
+}
+
+.wl-room--plate-ice .wl-tag__name {
+  background: linear-gradient(#2a5a7a, #173852);
+  box-shadow: inset 0 0 0 1px rgb(191 233 255 / 55%), 0 2px 4px rgb(0 0 0 / 45%);
+  color: #eaf7ff;
+}
+
+.wl-room--plate-parchment .wl-tag__name {
+  background: #ead7ae;
+  box-shadow: inset 0 0 0 1px #8a6a3a, 0 2px 3px rgb(0 0 0 / 35%);
+  color: #3a2412;
+  font-family: var(--font-display);
+}
+
+.wl-room--plate-cream .wl-tag__name {
+  background: #f4e9c8;
+  box-shadow: 0 2px 3px rgb(0 0 0 / 35%);
+  color: #2c2210;
+  font-family: var(--font-display);
+}
+
+.wl-tag--picked .wl-tag__name {
+  background: var(--wl-open);
+  color: #2c1a04;
+}

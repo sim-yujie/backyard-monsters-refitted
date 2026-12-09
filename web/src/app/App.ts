@@ -384,6 +384,7 @@ export class App {
     register(SceneName.BAITER_REPLAY, game(later("baiterReplay"), true, true));
     register(SceneName.WATCH, game(later("watch"), true));
     register(SceneName.RAID, game(later("raid"), true));
+    register(SceneName.WASTELAND, game(later("wasteland")));
     register(
       SceneName.AWAY,
       () =>

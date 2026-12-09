@@ -1,7 +1,7 @@
 import { frostChainOf } from "@/game/raid/frostChain";
 import { FrozenRift, RIFT_SPOT, RIFT_TAP, riftTake } from "@/game/wasteland/FrozenRift";
-import { openWasteland, openWastelandScreen, wastelandLook } from "@/game/wasteland/wastelandEntry";
-import { takeWastelandReturn, wastelandAttacker, wastelandLandedWords } from "@/game/wasteland/wastelandAttack";
+import { handToRoom } from "@/game/wasteland/roomEntry";
+import { takeWastelandReturn, wastelandLandedWords } from "@/game/wasteland/wastelandAttack";
 import { yardToWorld } from "@/game/yard/YardGrid";
 import { YARD_PLUGINS, type YardPlugin } from "../yardPlugins";
 
@@ -20,11 +20,10 @@ import { YARD_PLUGINS, type YardPlugin } from "../yardPlugins";
 const DRAG_SLOP = 6;
 
 export const frozenRiftPlugin: YardPlugin = (mounts) => {
-  const { store, renderer, camera, canvas, overlay, notices } = mounts;
+  const { store, renderer, camera, canvas, overlay } = mounts;
   if (store.kind !== "main") return;
   if (frostChainOf(store.save)?.rift !== true) return;
 
-  const look = wastelandLook();
   const rift = new FrozenRift(riftTake());
   renderer.standAmongBuildings(rift.view);
 
@@ -37,25 +36,16 @@ export const frozenRiftPlugin: YardPlugin = (mounts) => {
   // First in the overlay, so the HUD and windows stack over it.
   overlay.content.prepend(badge);
 
-  const notice = (message: string): void => notices.show("wasteland", message);
-  // The real attack (wasteland-fights, `game/wasteland/wastelandAttack.ts`).
-  const attack = wastelandAttacker({
-    save: () => store.save,
-    notice,
-    openAttack: (target) => mounts.scene.openAttack(target),
-    closeMap: () => openWastelandScreen()?.close(),
-  });
-  const open = (): void => {
-    if (openWastelandScreen()) return;
-    openWasteland({ modal: overlay.modal, notice, attack }, look);
+  // Round 3 (owner, 9 Dec 2026: "a proper map room rather than a panel"): the portal opens the Wasteland's own
+  // full-screen scene (`app/scenes/WastelandScene.ts`), handed the yard's load for the attack's army.
+  const open = (notice: string | null = null, owner: number | null = null): void => {
+    handToRoom({ save: store.save, notice, owner });
+    mounts.scene.openWasteland();
   };
-  badge.addEventListener("click", open);
+  badge.addEventListener("click", () => open());
   // Home from a Wasteland attack: its map again, with the landing's word.
   const back = takeWastelandReturn();
-  if (back) {
-    open();
-    if (back.landed) notice(wastelandLandedWords(back.landed));
-  }
+  if (back) open(back.landed ? wastelandLandedWords(back.landed) : null, back.owner);
 
   /** The rift's world point, or null before the yard is drawn. */
   const world = () => {
@@ -106,7 +96,7 @@ export const frozenRiftPlugin: YardPlugin = (mounts) => {
     // For the clips: the camera on the portal (a little north of its foot, so the whole picture shows), and the map opened.
     (globalThis as Record<string, unknown>)["__frozenRift"] = {
       focus: () => mounts.scene.centreOn(RIFT_SPOT.x - 70, RIFT_SPOT.y - 70),
-      open,
+      open: () => open(),
     };
   }
 

@@ -1,0 +1,5 @@
+Generate an image using your image generation tool (one image only, square 1024x1024). Save the final PNG as b-tile.png in the current working directory.
+
+A SEAMLESS, TILEABLE background texture for a mobile strategy game's map (it is repeated round image 1, the map's painting, to fill wide screens): the dark wooden war-table top of image 1 (seen around the parchment's edge): broad dark oak planks running left-right with fine grain, worn edges, a few iron nails, and frost and rime crystals creeping over the wood in patches; seen straight from above, the same light as image 1. No parchment, no map, no objects.
+
+It must match image 1's style, colours, brightness and detail size EXACTLY, so where it meets image 1's edge no seam shows. Even, uniform coverage over the whole square (no vignette, no centre focus, no darker corners, no big single feature), and the left/right and top/bottom edges should continue into each other. Polished shipped-game art. No text, no UI, no frame, no border.

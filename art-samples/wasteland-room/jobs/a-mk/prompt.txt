@@ -1,0 +1,14 @@
+Generate an image using your image generation tool (one image only, landscape 1536x1024). Save the final PNG as a-mk.png in the current working directory.
+
+A SPRITE SHEET of six map markers for the browser/mobile strategy game "Backyard Monsters Revamped": the camps of Frostmaw's Frozen Wasteland event map, each a small building seen from the front and above (camera about 40 degrees above, boxy things turned 45 degrees, exactly like the game's yard buildings in image 1 and image 2). Grid of 3 columns x 2 rows, one object centred in each cell, plenty of space between them, on a flat pure MAGENTA (#FF00FF) background. Each stands on its own small round mound of snow (part of the object, about as wide as the object), so it sits on a snowy map.
+
+1 (top left) DRIFT CAMP, small: two hide-and-fur tents with bone poles and snow on top, a short totem of a blue ice crystal on a dark stone, a few logs. Fills about 55% of its cell.
+2 (top middle) HOLLOW DEN, small: a den dug into a snow hill, its mouth framed by two curved bone tusks and icicles, a faint cyan glow inside, a small hide banner on a pole (plain teal cloth, no symbol). About 55% of its cell.
+3 (top right) GATE FORT, medium: a squat gatehouse of dark slate stone blocks and dark wood beams with iron bands, a closed spiked wooden gate, two big mammoth tusks curving up either side, a cyan ice crystal on its roof. About 75% of its cell.
+4 (bottom left) KEEP, medium-large: a tall round keep of dark slate stone with a wooden hoarding and iron bands, crowned by a big glowing blue-teal ice crystal spire, a ram skull with curled horns over its door, tusks at its foot. About 85% of its cell height.
+5 (bottom middle) ICE THRONE, the grand centrepiece: a huge throne of jagged glowing blue ice crystals on a stepped dais of dark slate, ringed by giant bone tusks, a great horned ram skull over the throne's back, icicles, a cold cyan glow. Fills its whole cell (the biggest and most impressive of the six).
+6 (bottom right) VICTORY BANNER: a tall wooden pole planted in a small snow pile, with a bold orange-and-gold war banner (plain, no symbol or text) flying from it, iron spike on top. About 70% of its cell height.
+
+STYLE: exactly the game's Modern look and the Frostmaw frost buildings (images 1-3): clean stylised 3D renders, smooth bevelled chunky shapes, crisp silhouettes that read at 60-120 px, warm key light from the upper left, readable medium shade on right faces, soft ambient occlusion, rich but not candy colours: dark slate stone, honey/dark wood, bone ivory tusks, iron, blue-white snow, glowing cyan-teal ice. They must look like shipped, polished game assets, never sketches or doodles.
+
+NO outline, NO text, NO numbers, NO cast shadow on the magenta, NO ground beyond each small snow mound. Nothing touching the cell edges.

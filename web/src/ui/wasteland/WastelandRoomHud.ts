@@ -1,0 +1,382 @@
+import type { WastelandFriendCall, WastelandState, WastelandYard } from "@/api/wasteland";
+import { artUrl } from "@/artUrl";
+import type { RoomConcept } from "@/game/wasteland/roomConcepts";
+import {
+  RING_KIND_WORDS,
+  STATUS_WORDS,
+  clearedCount,
+  nextRing,
+  opensAt,
+  readyYards,
+  ringProgress,
+  timeLeft,
+  toughnessSkulls,
+  yardLine,
+  yardName,
+} from "@/game/wasteland/wastelandMap";
+import { gameIconUrl } from "@/ui/gameIcon";
+import { Panel } from "@/ui/Panel";
+import "@/ui/styles/wasteland.css";
+import "@/ui/styles/wasteland-room.css";
+
+/**
+ * The Frozen Wasteland map room's HTML over its painted scene
+ * (`app/scenes/WastelandScene.ts`; owner, 9 Dec 2026: "a proper map room
+ * rather than a panel"): the game's own windows and dock buttons, so it reads
+ * as the Map Room does. On top the goal and the rings' days; bottom left Yard
+ * (back home), bottom right Friends and the zoom; the tapped yard's card in a
+ * game window at the right (at the bottom on an upright phone), with the one
+ * Attack and Call for help. Each yard's name and painted status badge ride
+ * over its painted camp, placed by the scene every frame the camera moves.
+ *
+ * ROUND 3 CONCEPT: rough on purpose; the picked concept is built out next round.
+ */
+
+export interface RoomHudActions {
+  readonly back: () => void;
+  readonly attack: (yard: WastelandYard, owner: number | null) => Promise<void> | void;
+  readonly callForHelp: (baseid: string | null) => Promise<WastelandState | null>;
+  readonly openFriend: (call: WastelandFriendCall) => Promise<WastelandState | null>;
+  readonly openOwn: () => Promise<WastelandState | null>;
+  readonly claimKrampus: () => Promise<void> | void;
+  readonly select: (baseid: string | null) => void;
+  readonly zoom: (factor: number) => void;
+}
+
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] => {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+
+const button = (label: string, className: string, onClick: () => void): HTMLButtonElement => {
+  const node = el("button", className, label);
+  node.type = "button";
+  node.addEventListener("click", onClick);
+  return node;
+};
+
+/** The painted status badges (Codex, `art-samples/wasteland-room/`). */
+export const badgeUrl = (name: "open" | "locked" | "waiting" | "call" | "cleared" | "throne"): string =>
+  artUrl(`/assets/wasteland/room/badge-${name}.webp`);
+
+const dockButton = (label: string, picture: string, className: string, onClick: () => void): HTMLButtonElement => {
+  const node = button("", `yard-dock__button ${className}`, onClick);
+  const disc = el("span", "yard-dock__disc");
+  const img = el("img", "yard-dock__picture");
+  img.src = picture;
+  img.alt = "";
+  img.draggable = false;
+  disc.append(img);
+  node.append(disc, el("span", "yard-dock__label", label));
+  return node;
+};
+
+/** One yard's floating name and badge. */
+interface YardTag {
+  readonly root: HTMLElement;
+  readonly badge: HTMLImageElement;
+  readonly name: HTMLElement;
+}
+
+export class WastelandRoomHud {
+  readonly element: HTMLElement;
+  private state: WastelandState | null = null;
+  private selected: string | null = null;
+  private callsOpen = false;
+  private busy = false;
+  private readonly top: HTMLElement;
+  private readonly tags = new Map<string, YardTag>();
+  private readonly tagLayer: HTMLElement;
+  private readonly side: HTMLElement;
+  private readonly friends: HTMLButtonElement;
+  private readonly friendsCount: HTMLElement;
+  private readonly toast: HTMLElement;
+  private toastTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly timer: ReturnType<typeof setInterval>;
+
+  constructor(
+    host: HTMLElement,
+    private readonly actions: RoomHudActions,
+    concept: RoomConcept,
+  ) {
+    this.element = el("div", `wasteland wl-room wl-room--${concept.id} wl-room--plate-${concept.plate}`);
+    this.tagLayer = el("div", "wl-room__tags");
+    this.tagLayer.setAttribute("aria-hidden", "true");
+
+    this.top = el("section", "map-status wl-room__top");
+    this.top.setAttribute("aria-label", "Frozen Wasteland");
+
+    const left = el("div", "wl-room__dock wl-room__dock--left");
+    left.append(dockButton("Yard", gameIconUrl("townhall", 64), "wl-room__back", () => actions.back()));
+
+    const right = el("div", "wl-room__dock wl-room__dock--right");
+    this.friends = dockButton("Friends", badgeUrl("call"), "wl-room__friends", () => {
+      this.callsOpen = !this.callsOpen;
+      if (this.callsOpen) actions.select(null);
+      this.render();
+    });
+    this.friendsCount = el("span", "yard-dock__badge");
+    this.friendsCount.hidden = true;
+    this.friends.querySelector(".yard-dock__disc")?.append(this.friendsCount);
+    const zoom = el("div", "zoom-controls wl-room__zoom");
+    const zoomIn = button("+", "btn btn--ghost wl-room__zoom-btn", () => actions.zoom(1.35));
+    zoomIn.setAttribute("aria-label", "Zoom in");
+    const zoomOut = button("−", "btn btn--ghost wl-room__zoom-btn", () => actions.zoom(1 / 1.35));
+    zoomOut.setAttribute("aria-label", "Zoom out");
+    zoom.append(zoomOut, zoomIn);
+    right.append(zoom, this.friends);
+
+    this.side = el("div", "wl-room__side");
+    this.toast = el("p", "wl-room__toast");
+    this.toast.hidden = true;
+    this.toast.setAttribute("role", "status");
+
+    this.element.append(this.tagLayer, this.top, left, right, this.side, this.toast);
+    host.append(this.element);
+    this.timer = setInterval(() => this.tick(), 1000);
+  }
+
+  destroy(): void {
+    clearInterval(this.timer);
+    if (this.toastTimer) clearTimeout(this.toastTimer);
+    this.element.remove();
+  }
+
+  setState(state: WastelandState): void {
+    this.state = state;
+    this.busy = false;
+    if (state.owner && state.call) this.selected = state.call.baseid;
+    if (this.selected && !state.yards.some((yard) => yard.baseid === this.selected)) this.selected = null;
+    this.buildTags(state);
+    this.render();
+  }
+
+  select(baseid: string | null): void {
+    this.selected = baseid;
+    if (baseid) this.callsOpen = false;
+    this.render();
+  }
+
+  get picked(): string | null {
+    return this.selected;
+  }
+
+  notice(message: string): void {
+    this.toast.textContent = message;
+    this.toast.hidden = false;
+    if (this.toastTimer) clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => (this.toast.hidden = true), 4000);
+  }
+
+  /** The screen box the map should keep its yards clear of (the card, the bar), CSS px. */
+  get covered(): { readonly right: number; readonly bottom: number; readonly top: number } {
+    const card = this.side.firstElementChild as HTMLElement | null;
+    const box = this.element.getBoundingClientRect();
+    const top = this.top.getBoundingClientRect().bottom - box.top;
+    if (!card) return { right: 0, bottom: 0, top };
+    const at = card.getBoundingClientRect();
+    const wide = at.width < box.width * 0.7;
+    return { right: wide ? box.right - at.left : 0, bottom: wide ? 0 : box.bottom - at.top, top };
+  }
+
+  /**
+   * Moves each yard's name and badge to its screen point (the scene's camera):
+   * `at` gives the marker's top-centre in CSS px; `names` whether the names fit.
+   */
+  place(at: (baseid: string) => { readonly x: number; readonly y: number; readonly foot: number }, names: boolean, scale = 1): void {
+    this.tagLayer.classList.toggle("wl-room__tags--names", names);
+    // Far out (a phone's whole snowflake) the badges shrink, and only the ones to act on stay: open and called.
+    this.tagLayer.classList.toggle("wl-room__tags--far", scale < 0.8);
+    this.tagLayer.style.setProperty("--wl-tag-scale", scale.toFixed(2));
+    for (const [baseid, tag] of this.tags) {
+      const point = at(baseid);
+      tag.root.style.transform = `translate(${Math.round(point.x)}px, ${Math.round(point.y)}px)`;
+      tag.name.style.transform = `translate(-50%, ${Math.round(point.foot - point.y)}px)`;
+    }
+  }
+
+  private tick(): void {
+    if (!this.state) return;
+    this.state = { ...this.state, now: this.state.now + 1 };
+    for (const node of this.element.querySelectorAll<HTMLElement>("[data-countdown]")) {
+      node.textContent = timeLeft(Number(node.dataset["countdown"]), this.state.now);
+    }
+  }
+
+  private countdown(at: number, now: number): HTMLElement {
+    const node = el("span", "wl-countdown", timeLeft(at, now));
+    node.dataset["countdown"] = String(at);
+    return node;
+  }
+
+  private buildTags(state: WastelandState): void {
+    for (const yard of state.yards) {
+      let tag = this.tags.get(yard.baseid);
+      if (!tag) {
+        const root = el("div", "wl-tag");
+        const badge = el("img", "wl-tag__badge");
+        badge.alt = "";
+        badge.draggable = false;
+        const name = el("span", "wl-tag__name");
+        root.append(badge, name);
+        this.tagLayer.append(root);
+        tag = { root, badge, name };
+        this.tags.set(yard.baseid, tag);
+      }
+      const called = state.call?.baseid === yard.baseid;
+      tag.root.className = `wl-tag wl-tag--${yard.status} wl-tag--${yard.kind}${called ? " wl-tag--called" : ""}`;
+      tag.root.dataset["baseid"] = yard.baseid;
+      tag.name.textContent = yardName(yard);
+      // Cleared yards carry their banner in the painting; the rest a painted badge.
+      const badge = called ? "call" : yard.status === "cleared" ? null : yard.status === "open" ? "open" : yard.status === "locked" ? "locked" : "waiting";
+      tag.badge.hidden = badge === null;
+      if (badge) tag.badge.src = badgeUrl(badge);
+    }
+  }
+
+  private render(): void {
+    const state = this.state;
+    this.top.replaceChildren();
+    this.side.replaceChildren();
+    for (const [baseid, tag] of this.tags) tag.root.classList.toggle("wl-tag--picked", baseid === this.selected);
+    if (!state) {
+      this.top.append(el("p", "wl-room__goal", "Loading the Frozen Wasteland…"));
+      return;
+    }
+    if (!state.on || !state.riftOpen) {
+      this.top.append(el("p", "wl-room__goal", !state.on ? "The Frozen Wasteland is closed: the Frostmaw event is over." : "The Frozen Rift has not opened yet."));
+      return;
+    }
+    // The goal and the next ring; on a friend's map, whose.
+    const title = el("h1", "wl-room__title", state.owner ? `${state.owner.username}'s Wasteland` : "Frozen Wasteland");
+    const goal = el("p", "wl-room__goal");
+    goal.append(el("strong", "", `${clearedCount(state)}/43 cleared`), el("span", "wl-room__goal-more", " · Clear inward to the Ice Throne"));
+    const next = nextRing(state);
+    if (next) goal.append(el("span", "wl-room__next", ` · ${next.name} open in `), this.countdown(next.at, state.now));
+    this.top.append(title, goal, this.rings(state));
+    if (state.owner) {
+      this.top.append(button("My Wasteland", "btn btn--secondary wl-room__mine", () => void this.actions.openOwn().then((fresh) => fresh && this.setState(fresh))));
+    }
+
+    this.friendsCount.textContent = String(state.friendCalls.length);
+    this.friendsCount.hidden = state.friendCalls.length === 0;
+    this.friends.setAttribute("aria-pressed", String(this.callsOpen));
+
+    const yard = this.selected ? state.yards.find((one) => one.baseid === this.selected) : undefined;
+    if (yard) this.side.append(this.card(state, yard).element);
+    else if (this.callsOpen) this.side.append(this.calls(state).element);
+  }
+
+  /** The five rings as small chips: done, open (cleared of all) or the countdown. */
+  private rings(state: WastelandState): HTMLElement {
+    const track = el("ol", "wl-room__rings");
+    track.setAttribute("aria-label", "Rings");
+    for (const ring of state.rings) {
+      const progress = ringProgress(state, ring.ring);
+      const open = ring.opensAt <= state.now;
+      const chip = el("li", `wl-room__ring wl-room__ring--${open ? (progress.cleared === progress.of ? "done" : "open") : "waiting"}`);
+      chip.append(el("span", "wl-room__ring-name", ring.name));
+      if (open) chip.append(el("span", "wl-room__ring-count", `${progress.cleared}/${progress.of}`));
+      else chip.append(this.countdown(ring.opensAt, state.now));
+      track.append(chip);
+    }
+    return track;
+  }
+
+  /** The tapped yard's card, a game window. */
+  private card(state: WastelandState, yard: WastelandYard): Panel {
+    const own = state.owner === null;
+    const panel = new Panel({ title: yardName(yard), className: `wl-room__card wl-card--${yard.status}`, onClose: () => this.actions.select(null) });
+    panel.element.dataset["baseid"] = yard.baseid;
+    const body = el("div", `wl-card wl-card--${yard.status} wl-card--${yard.kind}`);
+    body.setAttribute("aria-live", "polite");
+    const chip = el("span", `wl-chip wl-chip--${yard.status}`);
+    const badge = el("img", "wl-room__chip-badge");
+    badge.alt = "";
+    badge.src = badgeUrl(yard.status === "open" ? "open" : yard.status === "cleared" ? "cleared" : yard.status === "locked" ? "locked" : "waiting");
+    chip.append(badge, " ");
+    const at = yard.status === "waiting" ? opensAt(state, yard) : null;
+    if (at !== null) chip.append("Opens in ", this.countdown(at, state.now));
+    else chip.append(STATUS_WORDS[yard.status]);
+    body.append(chip);
+    const needs = yard.fedBy
+      .map((baseid) => state.yards.find((one) => one.baseid === baseid))
+      .filter((one): one is WastelandYard => one !== undefined && one.status !== "cleared");
+    const facts = el("dl", "wl-facts");
+    const fact = (term: string, value: string) => facts.append(el("dt", "", term), el("dd", "", value));
+    if (yard.status !== "open" && yard.status !== "cleared" && needs.length > 0) fact("Needs", needs.map(yardName).join(", "));
+    fact("Ring", RING_KIND_WORDS[yard.ring] ?? "");
+    fact("Danger", toughnessSkulls(yard.toughness));
+    fact("Loot", yard.kind === "throne" ? "Your own Krampus, and 30M each of Twigs, Pebbles, Putty" : "20M Twigs, Pebbles, Putty · 10M Goo");
+    body.append(facts);
+    if (yard.status === "open") {
+      const bar = el("div", "wl-meter wl-meter--damage");
+      const fill = el("div", "wl-meter__fill");
+      fill.style.width = `${yard.damage ?? 0}%`;
+      bar.append(fill, el("span", "wl-meter__mark"));
+      body.append(bar, el("p", "wl-card__line", `Damage ${yard.damage ?? 0}% · clears at 90%. Damage stays.`));
+    } else if (yard.status === "cleared" || (yard.status === "locked" && needs.length === 0)) {
+      body.append(el("p", "wl-card__line", yardLine(state, yard)));
+    }
+    const actions = el("div", "wl-card__actions");
+    if (yard.status === "open") {
+      const go = button(own ? "Attack" : "Help attack", "btn btn--primary wl-card__go", () => void this.attack(yard));
+      go.disabled = this.busy || (!own && state.call?.baseid !== yard.baseid);
+      go.dataset["attack"] = yard.baseid;
+      actions.append(go);
+      if (own) {
+        const called = state.call?.baseid === yard.baseid;
+        actions.append(button(called ? "Stop calling" : "Call for help", "btn btn--secondary wl-card__help", () => void this.call(called ? null : yard.baseid)));
+      }
+    }
+    if (own && yard.kind === "throne" && state.throne.cleared && !state.throne.claimed) {
+      const claim = button("Claim Krampus", "btn btn--primary wl-card__claim", () => void this.actions.claimKrampus());
+      claim.disabled = !state.throne.claimable;
+      actions.append(claim);
+    }
+    if (actions.childElementCount > 0) body.append(actions);
+    if (own && yard.status === "open") {
+      body.append(el("p", "wl-card__note", state.call?.baseid === yard.baseid ? `Friends can see this call. A friend who clears it earns ${state.helperShiny} Shiny.` : "Friends who help earn Shiny."));
+    }
+    panel.setContent(body);
+    return panel;
+  }
+
+  private calls(state: WastelandState): Panel {
+    const panel = new Panel({ title: "Friends' calls", className: "wl-room__card wl-room__calls", onClose: () => { this.callsOpen = false; this.render(); } });
+    const box = el("div", "wl-calls");
+    if (state.friendCalls.length === 0) box.append(el("p", "wl-hint", "No friend has called for help."));
+    for (const call of state.friendCalls) {
+      const row = el("div", "wl-call");
+      row.append(
+        el("span", "wl-call__name", call.username),
+        el("span", "wl-call__line", `Needs help · +${state.helperShiny} Shiny`),
+        button("Help", "btn btn--primary wl-call__go", () => void this.actions.openFriend(call).then((fresh) => fresh && this.setState(fresh))),
+      );
+      box.append(row);
+    }
+    const ready = readyYards(state).length;
+    if (state.owner === null) box.append(el("p", "wl-hint", `${ready} of your yards ready to attack.`));
+    panel.setContent(box);
+    return panel;
+  }
+
+  private async attack(yard: WastelandYard): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    this.render();
+    try {
+      await this.actions.attack(yard, this.state?.owner?.userid ?? null);
+    } finally {
+      this.busy = false;
+      if (this.element.isConnected) this.render();
+    }
+  }
+
+  private async call(baseid: string | null): Promise<void> {
+    const fresh = await this.actions.callForHelp(baseid);
+    if (fresh) this.setState(fresh);
+  }
+}

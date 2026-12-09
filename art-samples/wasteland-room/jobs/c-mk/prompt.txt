@@ -1,0 +1,14 @@
+Generate an image using your image generation tool (one image only, landscape 1536x1024). Save the final PNG as c-mk.png in the current working directory.
+
+A SPRITE SHEET of six base pictures for the world map of the browser/mobile strategy game "Backyard Monsters Revamped". On the game's world map every yard is shown by its TOWN HALL (image 1: the game's own Town Hall pictures at five levels, the exact camera, size steps and rendering to follow). These are the town halls of FROSTMAW's frost tribe, built from the frost buildings' parts (image 2: the Frostmaw frost buildings; image 3: the Frostmaw portal). Grid of 3 columns x 2 rows, one object centred in each cell, plenty of space between, on a flat pure MAGENTA (#FF00FF) background. Camera: front and above, about 40 degrees, like image 1.
+
+1 (top left) DRIFT HALL, level 1 size (like image 1's first): a small round lodge of dark wood and hide with fur trim, bone tusks at the door, a small blue ice crystal on the roof. About 50% of its cell.
+2 (top middle) HOLLOW HALL, level 2 size: a squat hall of dark slate stone half buried in snow, a ram skull over a dark doorway, icicles, a pair of tusks. About 55% of its cell.
+3 (top right) GATE HALL, level 3 size (like image 1's middle one): a sturdier hall of slate blocks and iron-banded dark wood on legs, mammoth tusks, a glowing blue crystal dome on top. About 70% of its cell.
+4 (bottom left) KEEP HALL, level 4 size: a tall hall like image 1's biggest town halls but frost-made: dark stone and iron, a crown of tall glowing blue-teal crystals, bone tusks, ram skull emblem. About 85% of its cell height.
+5 (bottom middle) ICE THRONE, the grand centrepiece, bigger than all: a frozen citadel built round a throne of glowing blue ice crystals on a stepped slate dais, giant tusks, a horned ram skull crest. Fills its whole cell.
+6 (bottom right) CAPTURED FLAG: a small wooden pole with a bold orange-and-gold banner (plain, no symbol, no text) planted in a little snow pile. About 60% of its cell height.
+
+STYLE: exactly the game's Modern renders (image 1, image 2): clean stylised 3D, chunky bevelled readable parts, crisp silhouettes at 50-120 px, warm key light from the upper left, readable shade, soft occlusion; frost palette: dark slate, dark wood, ivory bone, iron, blue-white snow, glowing cyan-teal ice. Shipped-game polish, never a sketch or doodle.
+
+NO outline, NO text, NO numbers, NO cast shadow on the magenta, NO ground or base plate (just the object, at most a dusting of snow at its foot). Nothing touching the cell edges.
