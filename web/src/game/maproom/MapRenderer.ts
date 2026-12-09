@@ -1,7 +1,8 @@
 import { Container, Graphics, type Renderer } from "pixi.js";
 import { AREA_ZONE_SIZE, MAX_TEXT_OBJECTS, WATER_MAX_HEIGHT, WORLD_HEIGHT, WORLD_WIDTH } from "@/config";
 import { mapRoomGrid, type OffsetCell } from "@/game/HexGrid";
-import { HOVER_COLOUR, KitFilter, SELECT_COLOUR, type CellFriend, type MapViewerContext } from "./cellVisuals";
+import { HOVER_COLOUR, SELECT_COLOUR, type CellFriend, type MapViewerContext } from "./cellVisuals";
+import { NO_FILTER, sameFilter, type MapFilter } from "./mapFilter";
 import {
   CHUNK_TTL_MS,
   MAX_RESIDENT_CHUNKS,
@@ -253,7 +254,7 @@ export class MapRenderer {
   /** The viewer's own alliance id (#334), or null; drives the "your alliance" plate colour. */
   private myAlliance: number | null = null;
   /** The active kit filter (#334). */
-  private kitFilter: KitFilter = KitFilter.ALL;
+  private filter: MapFilter = NO_FILTER;
 
   /**
    * A friend's cell (beta 7): the shared friends list once loaded, fresher after
@@ -344,7 +345,7 @@ export class MapRenderer {
   get viewerContext(): MapViewerContext {
     return {
       myAlliance: this.myAlliance,
-      kitFilter: this.kitFilter,
+      filter: this.filter,
       sight: this.sight,
       friendMark: this.friendMark,
       allianceOf: this.allianceOf,
@@ -482,10 +483,12 @@ export class MapRenderer {
     return id == null ? undefined : this.alliances.get(id);
   }
 
-  /** Sets the active kit filter (#334) and rebuilds every chunk if it changed. */
-  setKitFilter(filter: KitFilter): void {
-    if (filter === this.kitFilter) return;
-    this.kitFilter = filter;
+  /** Sets the active map filter (`mapFilter.ts`) and rebuilds every chunk if it changed. */
+  setFilter(filter: MapFilter): void {
+    if (sameFilter(filter, this.filter)) return;
+    this.filter = filter;
+    // Modern draws the idle helper only while the filter looks for idle workers: fetched then.
+    if (filter.idleOnly && !this.idleHelper.texture) void this.idleHelper.load().then((ok) => ok && this.rebuildAll());
     this.rebuildAll();
   }
 
@@ -1259,7 +1262,7 @@ export class MapRenderer {
         const started = performance.now();
         const context: MapViewerContext = {
           myAlliance: this.myAlliance,
-          kitFilter: this.kitFilter,
+          filter: this.filter,
           sight: this.sight,
           friendMark: this.friendMark,
           allianceOf: this.allianceOf,

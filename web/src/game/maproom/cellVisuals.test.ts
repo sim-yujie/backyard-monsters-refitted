@@ -1,3 +1,4 @@
+import { NO_FILTER } from "./mapFilter";
 import { RELATION_LOOK } from "./relationLook";
 import { afterEach, describe, expect, it } from "vitest";
 import { CELL_HEIGHT, CELL_WIDTH } from "@/config";
@@ -151,7 +152,7 @@ describe("player relation and kit (#334)", () => {
   });
 
   it("colours and icons an alliance-mate's cell green with a shield", () => {
-    const context: MapViewerContext = { myAlliance: 5, kitFilter: KitFilter.ALL };
+    const context: MapViewerContext = { myAlliance: 5, filter: NO_FILTER };
     expect(appearanceOf(player({ mine: 0, aid: 5 }), 0, context)).toMatchObject({
       plateColour: RELATION_ALLIANCE_COLOUR,
       relationIcon: "shield",
@@ -164,7 +165,7 @@ describe("player relation and kit (#334)", () => {
       relationIcon: "none",
     });
     // A mismatched alliance id is still "other", not "alliance".
-    const context: MapViewerContext = { myAlliance: 5, kitFilter: KitFilter.ALL };
+    const context: MapViewerContext = { myAlliance: 5, filter: NO_FILTER };
     expect(appearanceOf(player({ mine: 0, aid: 9 }), 0, context)).toMatchObject({
       plateColour: RELATION_OTHER_COLOUR,
       relationIcon: "none",
@@ -172,7 +173,7 @@ describe("player relation and kit (#334)", () => {
   });
 
   it("colours and icons a hostile player's base red with swords", () => {
-    const context: MapViewerContext = { myAlliance: null, kitFilter: KitFilter.ALL };
+    const context: MapViewerContext = { myAlliance: null, filter: NO_FILTER };
     expect(appearanceOf(player({ mine: 0, aid: null, ho: 1 }), 0, context)).toMatchObject({
       plateColour: RELATION_ATTACKER_COLOUR,
       relationIcon: "swords",
@@ -200,14 +201,14 @@ describe("player relation and kit (#334)", () => {
   });
 
   it("keeps everything bright when the kit filter is All", () => {
-    const context: MapViewerContext = { myAlliance: null, kitFilter: KitFilter.ALL };
+    const context: MapViewerContext = { myAlliance: null, filter: NO_FILTER };
     expect(appearanceOf(player({ mine: 1, b: 3, kit: 2 }), 0, context).dimmed).toBe(false);
     expect(appearanceOf(player({ mine: 0, b: 3, kit: 2 }), 0, context).dimmed).toBe(false);
     expect(appearanceOf(player({ mine: 1, b: 2 }), 0, context).dimmed).toBe(false);
   });
 
   it("dims everything but the viewer's own matching-kit outpost when a kit is picked", () => {
-    const context: MapViewerContext = { myAlliance: null, kitFilter: KitFilter.MEGA };
+    const context: MapViewerContext = { myAlliance: null, filter: { ...NO_FILTER, kit: KitFilter.MEGA } };
     // The viewer's own outpost with the matching kit stays bright.
     expect(appearanceOf(player({ mine: 1, b: 3, kit: 2 }), 0, context).dimmed).toBe(false);
     // The viewer's own outpost with a different kit dims.
@@ -237,7 +238,7 @@ describe("friend marker (beta 7)", () => {
   it("asks the viewer's friend list first when the map hands one in", () => {
     const context: MapViewerContext = {
       myAlliance: null,
-      kitFilter: KitFilter.ALL,
+      filter: NO_FILTER,
       friendMark: (cell) => (cell.uid === 7 ? "pinned" : "none"),
     };
     expect(appearanceOf(player({ fr: 0 }), 0, context).friend).toBe("pinned");
@@ -257,7 +258,7 @@ describe("friend marker (beta 7)", () => {
 describe("relation borders (owner, 8 Nov 2026)", () => {
   const context = (extra: Partial<MapViewerContext> = {}): MapViewerContext => ({
     myAlliance: 5,
-    kitFilter: KitFilter.ALL,
+    filter: NO_FILTER,
     ...extra,
   });
 
@@ -343,13 +344,13 @@ describe("fog of war (#331)", () => {
   it("appearanceOf draws a FogCell payload as fog, feathered the same way as the coordinate case", () => {
     const fogCell = { fog: 1 } as MapCell;
     const sight = sightOf((x, y) => x === 1 && y === 0);
-    const context: MapViewerContext = { myAlliance: null, kitFilter: KitFilter.ALL, sight };
+    const context: MapViewerContext = { myAlliance: null, filter: NO_FILTER, sight };
     expect(appearanceOf(fogCell, 0, context, { x: 0, y: 0 }).terrain).toBe(FOG_EDGE_COLOUR);
   });
 
   it("draws an unfetched cell outside sight as fog, not as loading forever", () => {
     const sight = sightOf(() => false); // nothing visible: the zone is skipZone-refused, never coming
-    const context: MapViewerContext = { myAlliance: null, kitFilter: KitFilter.ALL, sight };
+    const context: MapViewerContext = { myAlliance: null, filter: NO_FILTER, sight };
     const appearance = appearanceOf(undefined, 0, context, { x: 10, y: 10 });
     expect(appearance.loading).toBe(false);
     expect([FOG_COLOUR, FOG_CLOUD_COLOUR, FOG_EDGE_COLOUR]).toContain(appearance.terrain);
@@ -357,7 +358,7 @@ describe("fog of war (#331)", () => {
 
   it("draws an unfetched cell inside sight as plain loading, not fog", () => {
     const sight = sightOf(() => true); // the coordinate itself is visible: a real fetch is coming
-    const context: MapViewerContext = { myAlliance: null, kitFilter: KitFilter.ALL, sight };
+    const context: MapViewerContext = { myAlliance: null, filter: NO_FILTER, sight };
     expect(appearanceOf(undefined, 0, context, { x: 10, y: 10 })).toMatchObject({
       terrain: LOADING_COLOUR,
       loading: true,

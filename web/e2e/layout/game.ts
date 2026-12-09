@@ -298,6 +298,10 @@ export const closeAll = async (page: Page): Promise<void> => {
       const stopped = (globalThis as Record<string, unknown>)["__graphicsStoppedClose"];
       (globalThis as Record<string, unknown>)["__graphicsStoppedClose"] = null;
       if (typeof stopped === "function") (stopped as () => void)();
+      // The map filter panel's preview (owner, 9 Dec 2026) likewise.
+      const filter = (globalThis as Record<string, unknown>)["__mapFilterClose"];
+      (globalThis as Record<string, unknown>)["__mapFilterClose"] = null;
+      if (typeof filter === "function") (filter as () => void)();
     })
     .catch(() => undefined);
   // The Repeat attack's result covers the dock's More bubble on a phone
@@ -834,6 +838,24 @@ export const openBaseWindow = async (page: Page, state: "camp" | "destroyed" | "
       timeout: 10_000,
     })
     .catch(() => undefined);
+  return true;
+};
+
+/**
+ * The map's filter panel (owner, 9 Dec 2026) at its busiest, from the build's preview
+ * (`__mapFilterPreview`): the sandbox yard is not on the map, so the preview puts the map's
+ * tool row over the yard and opens the panel. `closeAll` takes it away.
+ */
+export const openMapFilter = async (page: Page): Promise<boolean> => {
+  const opened = await page.evaluate(() => {
+    const open = (globalThis as Record<string, unknown>)["__mapFilterPreview"];
+    if (typeof open !== "function") return false;
+    const shut = (open as () => unknown)();
+    (globalThis as Record<string, unknown>)["__mapFilterClose"] = shut;
+    return typeof shut === "function";
+  });
+  if (!opened) return false;
+  await page.locator(".overlay__layer .mr2-filter").first().waitFor({ timeout: 10_000 });
   return true;
 };
 
