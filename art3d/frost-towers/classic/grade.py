@@ -12,7 +12,11 @@ Steps, each a number in GRADES:
   hue      those warm hues turned a little toward red (degrees)
   cool     near-white, low-saturation pixels (snow) pulled to a cool grey (take B's overcast snow)
   sat      every other hue's saturation (ice, iron, bone)
-  local    local contrast (an unsharp mask of `radius` render px at 4 a 1x px): the painted grain of take B's planks and bricks
+  local    local contrast (an unsharp mask of `radius` render px at 4 a 1x px)
+  ice      ice-blue hues (crystals, the Lance's spear and pillars): their lit faces brighter and a little more saturated
+  lift     highlights above 60 % lifted (chalkier snow peaks and bevels, take B's), before the cap
+(round 2, after the Codex stand-in review r1 for neon: the Lance flatter and its ice duller than take B, the Mortar
+a little smooth; `review/codex-r1/codex.md`): the painted grain of take B's planks and bricks
 """
 import sys
 
@@ -20,12 +24,12 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 GRADES = {
-    "mortar": dict(gamma=1.08, cap=0.86, warm=1.30, hue=-5, cool=0.55, sat=0.88, local=0.55, radius=5),
+    "mortar": dict(gamma=1.08, cap=0.86, warm=1.30, hue=-5, cool=0.55, sat=0.88, local=0.66, radius=5, ice=1.06, lift=0.08),
     # the damaged and destroyed renders are scorched (frost_game.py soot): a lighter curve keeps them as bright as the
     # painted damaged looks of the other five (about 35-40 %), not a near-black pile
-    "mortar-states": dict(gamma=0.80, cap=0.86, warm=1.30, hue=-5, cool=0.55, sat=0.88, local=0.55, radius=5),
-    "lance-states": dict(gamma=0.68, cap=0.86, warm=1.20, hue=-4, cool=0.45, sat=1.05, local=0.45, radius=5),
-    "lance": dict(gamma=0.82, cap=0.86, warm=1.20, hue=-4, cool=0.45, sat=1.05, local=0.45, radius=5),
+    "mortar-states": dict(gamma=0.80, cap=0.86, warm=1.30, hue=-5, cool=0.55, sat=0.88, local=0.66, radius=5, ice=1.06, lift=0.08),
+    "lance-states": dict(gamma=0.68, cap=0.88, warm=1.20, hue=-4, cool=0.45, sat=1.05, local=0.58, radius=5, ice=1.10, lift=0.18),
+    "lance": dict(gamma=0.82, cap=0.88, warm=1.20, hue=-4, cool=0.45, sat=1.05, local=0.58, radius=5, ice=1.10, lift=0.18),
 }
 
 
@@ -68,6 +72,10 @@ def grade(rgba, name, k=4):
     hsv = rgb_to_hsv(rgb)
     h, s, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
     v = v ** P["gamma"]
+    v = v + P.get("lift", 0) * np.clip(v - 0.6, 0, None)
+    ice = np.clip(1 - np.abs(h - 205) / 25, 0, 1) * np.clip((s - 0.2) / 0.2, 0, 1)
+    v = v * (1 + (P.get("ice", 1) - 1) * ice)
+    s = s * (1 + (P.get("ice", 1) - 1) * 0.5 * ice)
     knee = P["cap"] - 0.12
     v = np.where(v > knee, knee + (v - knee) * (P["cap"] - knee) / max(1e-6, (1 - knee) ** 0.85) / np.maximum(v - knee, 1e-6) ** 0.15, v)
     warm = np.clip(1 - np.minimum(np.abs(((h - 18) + 180) % 360 - 180) / 40, 1), 0, 1)     # 1 at 18 deg, 0 past +-40
