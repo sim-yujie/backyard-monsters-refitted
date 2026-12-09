@@ -26,8 +26,9 @@ import { RESOURCE_NAMES, resourceAmount, resourceRealm } from "@/ui/resourceIcon
  * ring turns amber and the bank would leave that in the harvesters; and
  * **empty**, nothing to collect, a small dimmed ring with its glyph and no
  * number that cannot be pressed, as the dock's other buttons look while they
- * cannot be used (owner, 9 Dec 2026: the blank ring read as broken). Going from empty to ready it wobbles once. Off the own yard (no
- * binding) it is hidden, and an outpost never binds it: it banks by itself.
+ * cannot be used (owner, 9 Dec 2026: the blank ring read as broken). Going
+ * from empty to ready it wobbles once. Off the own yard (no binding) it is
+ * hidden, and an outpost never binds it: it banks by itself.
  *
  * The buffers grow between server answers, so the total is re-read from the
  * store's prediction (`harvest.ts`) once a second while bound, as well as on
