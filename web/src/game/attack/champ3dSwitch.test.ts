@@ -48,30 +48,31 @@ describe("the 3D champions' switch (?champ3d=0)", () => {
     expect(champ3dOn()).toBe(true);
   });
 
-  it("draws exactly the six approved champions in 3D: 30 sheets, each in place of a painting", () => {
+  it("draws exactly the six approved champions in 3D: 35 sheets, each in place of a painting", () => {
     expect(Object.keys(RENDERS).sort()).toEqual(
       [
         ...[1, 2, 3, 4, 5, 6].flatMap((n) => [`monsters/ape_${n}.png`, `monsters/fly_${n}.png`, `monsters/korath_${n}.png`, `monsters/dragon_${n}.png`]),
         // Krallen is the one champion rendered per level rather than per Flash
         // look, so her five sheets stand on their own files (`krallen3dTrial.ts`).
         ...[1, 2, 3, 4, 5].map((n) => `monsters/krallen_${n}-3d.png`),
-        "monsters/krampus_6.png",
+        ...[1, 2, 3, 4, 5, 6].map((n) => `monsters/krampus_${n}.png`),
       ].sort(),
     );
     for (const [original, render] of Object.entries(RENDERS)) {
       if (!(original in KRALLEN_3D_SHEETS)) expect(REPAINTED_SHEETS[original], original).toBeDefined();
-      expect(render, original).toMatch(/-3d@[\d.]+x\.png$/);
+      // Krampus's sheets are named after neon, who rebuilt his model (`krampus3dTrial.ts`).
+      expect(render, original).toMatch(/-(3d|neon)@[\d.]+x\.png$/);
     }
   });
 
-  it("leaves every other sheet with its painting: Krampus levels 1-5 and every monster", () => {
+  it("leaves every other sheet with its painting: every monster", () => {
     at("");
     for (const sheet of ALL_SHEETS) {
       expect(modernSheet(sheet.file), sheet.key).toBe(RENDERS[sheet.file] ?? REPAINTED_SHEETS[sheet.file]);
     }
     for (const level of [1, 2, 3, 4, 5, 6]) {
       expect(sheetUrl(spriteFor("G1", level)!), `Gorgo ${level}`).toContain(`ape_${level}-3d`);
-      if (level < 6) expect(sheetUrl(spriteFor("G6", level)!), `Krampus ${level}`).toContain(`krampus_${level}-anim`);
+      expect(sheetUrl(spriteFor("G6", level)!), `Krampus ${level}`).toContain(`krampus_${level}-neon`);
     }
   });
 
@@ -80,8 +81,8 @@ describe("the 3D champions' switch (?champ3d=0)", () => {
     for (const sheet of ALL_SHEETS) {
       expect(modernSheet(sheet.file), sheet.key).toBe(REPAINTED_SHEETS[sheet.file]);
       expect(modernSheet(sheet.file, "?champ3d=0"), sheet.key).toBe(REPAINTED_SHEETS[sheet.file]);
-      expect(sheetUrl(sheet), sheet.key).not.toContain("-3d");
-      expect(sheetStandInUrl(sheet) ?? "", sheet.key).not.toContain("-3d");
+      expect(sheetUrl(sheet), sheet.key).not.toMatch(/-(3d|neon)/);
+      expect(sheetStandInUrl(sheet) ?? "", sheet.key).not.toMatch(/-(3d|neon)/);
     }
   });
 
@@ -133,8 +134,12 @@ describe("the 3D champions' switch (?champ3d=0)", () => {
       if (twinListed || heavier) listed.push(render);
     }
     expect(listed.sort()).toEqual(
-      ["ape_3", "fly_3", "fly_4", "fly_5", "fly_6", "korath_2", "korath_3", "dragon_3"].map((name) => `monsters/${name}-3d@4x.png`).sort(),
+      [
+        ...["ape_3", "fly_3", "fly_4", "fly_5", "fly_6", "korath_2", "korath_3", "dragon_3"].map((name) => `monsters/${name}-3d@4x.png`),
+        // Krampus 4-6: the 8 added idle rows make the 3D sheet a third bigger than the painting.
+        ...[4, 5, 6].map((n) => `monsters/krampus_${n}-neon@2x.png`),
+      ].sort(),
     );
-    expect([...SMALL_DEVICE_1X_SHEETS].filter((file) => file.includes("-3d")).sort()).toEqual(listed);
+    expect([...SMALL_DEVICE_1X_SHEETS].filter((file) => /-(3d|neon)@/.test(file)).sort()).toEqual(listed);
   });
 });

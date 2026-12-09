@@ -4,7 +4,6 @@ import {
   gpuTextureLimit,
   MonsterSheetTextures,
 } from "@/game/attack/AttackBattleLayer";
-import { krampusNeonOn } from "@/game/attack/krampusNeonTrial";
 import { MONSTER_SPRITES, type MonsterSheet } from "@/game/attack/monsterSpriteData";
 import {
   anchorOffset,
@@ -473,11 +472,9 @@ export class YardLifeLayer {
         continue;
       }
       const hovers = hoversInCage(walker, body.sheet);
-      const animatedIdle =
-        import.meta.env.DEV &&
-        krampusNeonOn() &&
-        body.sheet?.family === "G6" &&
-        (body.sheet.animations.idle?.count ?? 1) > 1;
+      // Krampus's 3D sheets breathe on an 8-frame idle loop (`krampus3dTrial.ts`);
+      // his painting and Flash sheet have one idle frame, so they stand still.
+      const animatedIdle = body.sheet?.family === "G6" && (body.sheet.animations.idle?.count ?? 1) > 1;
       const { animation, tick } = walkerPose(walker, hovers, this.reducedMotion, animatedIdle);
       const sortFloor = walker.champion && !walker.trip && cageY !== null ? cageY : -Infinity;
       this.place(body, x, y, walker.heading, animation, tick, depthId, hovers, sortFloor, walker.juice?.altitude ?? 0);
