@@ -36,11 +36,11 @@ export const viewMembers = (members: readonly AllianceMember[], view: MemberView
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
-/** "2 quests · 40% goal": what a member did today, for the row's Today column; empty when nothing. */
+/** "2 quests · 40% of a goal": what a member did today, for the row's Today column; empty when nothing. */
 export const helpedDetail = (activity: MemberActivity): string => {
   const parts: string[] = [];
   if (activity.quests_today > 0) parts.push(plural(activity.quests_today, "quest", "quests"));
-  if (activity.goal_share_today > 0) parts.push(`${activity.goal_share_today}% goal`);
+  if (activity.goal_share_today > 0) parts.push(`${activity.goal_share_today}% of a goal`);
   return parts.join(" · ");
 };
 

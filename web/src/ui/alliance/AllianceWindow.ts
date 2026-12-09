@@ -246,9 +246,10 @@ export const ALLIANCE_TEXT = {
 
 /** The Members tab's activity view, for the Leader and Officers (owner, 9 Dec 2026). */
 const ACTIVITY_TEXT = {
-  views: "Order members",
+  views: "Sort members",
+  sortBy: "Sort by",
   view: {
-    rank: "By rank",
+    rank: "Rank",
     notHelped: "Not helped first",
     fewestOutposts: "Fewest outposts",
   } satisfies Record<MemberView, string>,
@@ -263,7 +264,9 @@ const ACTIVITY_TEXT = {
     notHelped: "Members with no daily quest or goal progress today first",
     fewestOutposts: "Fewest outposts first",
   } satisfies Record<MemberView, string>,
-  resets: (left: string): string => `Leader & Officers only · today resets in ${left} (00:00 UTC)`,
+  /** What counts, how many, and when it starts again (Codex stand-in for neon, round 1). */
+  explain: (helped: number, members: number, left: string): string =>
+    `${helped} of ${members} helped today (a daily quest or goal progress). Resets at 00:00 UTC, in ${left}. Leader and Officers only.`,
   helped: "Helped",
   notHelped: "Not yet",
   onlyYouSee: "Only the Leader and Officers see who helped today and each member's outposts. Today is the UTC day.",
@@ -1857,7 +1860,7 @@ export class AllianceWindow {
     const chips = make("div", "alliance__filters alliance__views");
     chips.setAttribute("role", "group");
     chips.setAttribute("aria-label", ACTIVITY_TEXT.views);
-    const missing = notHelpedCount(this.members);
+    chips.append(make("span", "alliance__views-label", ACTIVITY_TEXT.sortBy));
     for (const view of MEMBER_VIEWS) {
       const chip = make("button", "alliance__chip alliance__filter alliance__view");
       chip.type = "button";
@@ -1869,7 +1872,6 @@ export class AllianceWindow {
         make("span", "alliance__chip-word alliance__view-long", ACTIVITY_TEXT.view[view]),
         make("span", "alliance__chip-word alliance__view-short", ACTIVITY_TEXT.viewShort[view]),
       );
-      if (view === "notHelped" && missing > 0) chip.append(make("span", "alliance__chip-count alliance__view-count", formatAmount(missing)));
       chip.addEventListener("click", () => {
         if (this.memberView === view) return;
         this.memberView = view;
@@ -1886,7 +1888,8 @@ export class AllianceWindow {
   }
 
   private resetsNote(): string {
-    return ACTIVITY_TEXT.resets(formatCountdown(secondsToUtcMidnight(this.now())));
+    const members = this.members.length;
+    return ACTIVITY_TEXT.explain(members - notHelpedCount(this.members), members, formatCountdown(secondsToUtcMidnight(this.now())));
   }
 
   /** Desktop and iPad: a head over the columns (a phone folds the columns into the row and has none). */
@@ -1917,7 +1920,8 @@ export class AllianceWindow {
     helped.setAttribute("role", "img");
     helped.setAttribute("aria-label", helpedTitle(activity));
     const words = activity.helped_today ? helpedDetail(activity) || ACTIVITY_TEXT.helped : ACTIVITY_TEXT.notHelped;
-    helped.append(make("span", "alliance__helped-mark", activity.helped_today ? "✓" : "–"), make("span", "alliance__helped-word", words));
+    if (activity.helped_today) helped.append(make("span", "alliance__helped-mark", "✓"));
+    helped.append(make("span", "alliance__helped-word", words));
     today.append(helped);
     const outposts = make("span", `alliance__outposts${activity.outposts === 0 ? " is-none" : ""}`);
     outposts.title = outpostsTitle(activity.outposts);

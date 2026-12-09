@@ -3447,6 +3447,15 @@
   display: none;
 }
 
+/* "Sort by" before the chips, so they read as an order, not a filter (Codex stand-in for neon, round 1). */
+.alliance__views-label {
+  flex: none;
+  margin-right: var(--space-1);
+  color: var(--colour-text-muted);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
 .alliance__activity {
   flex: none;
   display: flex;
@@ -3458,8 +3467,8 @@
 
 /* The Helped today column: one width, so outposts, last seen and level line up. */
 .alliance__today {
-  /* "✓ 4 quests · 85% goal" in one line. */
-  width: 184px;
+  /* "✓ 4 quests · 85% of a goal" in one line. */
+  width: 216px;
   display: flex;
 }
 
@@ -3530,8 +3539,19 @@
   padding-left: calc(32px + var(--space-2));
 }
 
-/* The phone layout: no heads; the columns go under the name, outposts first. */
-@media (max-width: 620px), (max-height: 500px) {
+/* Desktop and iPad: the heads and the note in 13px. */
+@media (min-width: 621px) and (min-height: 501px) {
+  .alliance__cols,
+  .alliance__activity-note,
+  .alliance__views-label {
+    font-size: var(--text-sm);
+  }
+}
+
+/* A phone held upright: no heads; the columns go under the name, outposts
+   first. A phone on its side is wide enough for the columns, and one line
+   a row shows more members in its short window (round 1). */
+@media (max-width: 620px) {
   .alliance__cols {
     display: none;
   }
@@ -3571,6 +3591,20 @@
 
   .alliance__row--activity .alliance__outposts {
     width: 36px;
+  }
+
+  /* "Today" beside "✓ 2 quests" would read as when they helped: say it is last seen. */
+  .alliance__row--activity :is(.seen--today, .seen--week) .seen__words {
+    display: inline-block;
+    text-transform: lowercase;
+  }
+
+  .alliance__row--activity :is(.seen--today, .seen--week) .seen__words::before {
+    content: "Seen ";
+  }
+
+  .alliance__row--activity :is(.seen--today, .seen--week) .seen__words::first-letter {
+    text-transform: uppercase;
   }
 
   /* A busy helper's words may take two lines rather than be cut. */
@@ -3620,6 +3654,11 @@
 
   .alliance__activity-bar {
     margin-bottom: var(--space-1);
+  }
+
+  /* No heads: the window is short and the pill and flag say what they are. */
+  .alliance__cols {
+    display: none;
   }
 
   .alliance__view-long {

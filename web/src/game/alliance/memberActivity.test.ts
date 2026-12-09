@@ -41,7 +41,7 @@ describe("member activity (Leader and Officers)", () => {
   });
 
   test("the words", () => {
-    expect(helpedDetail({ helped_today: true, quests_today: 2, goal_share_today: 40, outposts: 0 })).toBe("2 quests · 40% goal");
+    expect(helpedDetail({ helped_today: true, quests_today: 2, goal_share_today: 40, outposts: 0 })).toBe("2 quests · 40% of a goal");
     expect(helpedDetail({ helped_today: true, quests_today: 1, goal_share_today: 0, outposts: 0 })).toBe("1 quest");
     expect(helpedTitle({ helped_today: true, quests_today: 1, goal_share_today: 5, outposts: 0 })).toBe("Helped today: 1 daily quest, 5% of a goal");
     expect(helpedTitle({ helped_today: false, quests_today: 0, goal_share_today: 0, outposts: 0 })).toMatch(/^Not helped yet today/);
