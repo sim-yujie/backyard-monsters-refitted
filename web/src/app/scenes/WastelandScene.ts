@@ -1,4 +1,4 @@
-import { Assets, ColorMatrixFilter, Container, Sprite, Texture, TilingSprite } from "pixi.js";
+import { Assets, Container, Sprite, Texture, TilingSprite } from "pixi.js";
 import { loadOwnYard } from "@/api/base";
 import { ApiError } from "@/api/http";
 import type { BaseLoadResponse } from "@/api/types";
@@ -8,15 +8,22 @@ import { setAttackTarget } from "@/game/attack/attackTarget";
 import { Camera } from "@/game/Camera";
 import { classicLook } from "@/game/classicLook";
 import {
-  ROOM_CONCEPT,
-  ROOM_WORLD,
+  FLAG_HEIGHT,
+  MARKER_FOOT,
+  MARKER_HEIGHT,
+  ROOM_PAINTING,
   ROOM_WORLD_SCALE,
   markerKind,
-  roomConceptId,
+  roomArt,
   roomFlakeBox,
+  roomFrameFor,
   roomSpot,
-  type RoomConcept,
-} from "@/game/wasteland/roomConcepts";
+  roomWorld,
+  type MarkerKind,
+  type RoomFrame,
+  type RoomLook,
+  type RoomPainting,
+} from "@/game/wasteland/mapRoom";
 import { takeRoomEntry } from "@/game/wasteland/roomEntry";
 import { wastelandAttacker } from "@/game/wasteland/wastelandAttack";
 import { SNOWFLAKE_LAYOUTS } from "@/game/wasteland/wastelandMap";
@@ -32,30 +39,34 @@ import { SceneName } from "../sceneName";
  * proper map room rather than a panel? ... They don't look like a game asset
  * but like some kid doodled."
  *
- * The world is a painted landscape laid out as the snowflake
- * (`game/wasteland/roomConcepts.ts`), each of the 43 yards a painted camp on
- * its clearing, toned by its status; drag and pinch or wheel to pan and zoom
- * (the yard's `Camera`); a tap picks the nearest yard and opens its card
+ * The world is the Glacier Diorama (owner's pick, 9 Dec 2026): a painted
+ * glacier island laid out as the snowflake (`game/wasteland/mapRoom.ts`), in
+ * the Modern or the Classic look, the wide painting or, on an upright phone or
+ * iPad, the tall one; each of the 43 yards a painted camp on its clearing,
+ * toned by its status. Drag and pinch or wheel to pan and zoom (the yard's
+ * `Camera`); a tap picks the nearest yard and opens its card
  * (`ui/wasteland/WastelandRoomHud.ts`), whose Attack starts the real
- * Wasteland attack (`wastelandAttack.ts`). ROUND 3: three concepts behind
- * `?wroom=a|b|c`, rough on purpose, for the owner's pick.
+ * Wasteland attack (`wastelandAttack.ts`).
  */
 
 /** Pointer travel in CSS px above which a press is a drag, not a tap. */
 const DRAG_SLOP = 6;
 /** The smallest a camp is drawn on screen, CSS px tall, however far out the camera is. */
 const MIN_MARKER_PX = 30;
-/** Space kept for the top window and the docks when fitting the snowflake, CSS px. */
-const FIT_TOP = 84;
-const FIT_BOTTOM = 92;
+/**
+ * Zoomed in past the first look, the camps grow slower than the land (to this
+ * power of the zoom), so a tall fort no longer hides the roads behind it.
+ */
+const MARKER_GROWTH = 0.6;
 
 /** How a status tones a camp: the camp itself always shows, dimmer and colder the further it is from attackable. */
-const STATUS_TINT: Readonly<Record<WastelandYard["status"], number>> = {
-  open: 0xffffff,
-  cleared: 0xc9d2dc,
-  locked: 0x7d8796,
-  waiting: 0x5d6b80,
+const STATUS_TINT: Readonly<Record<RoomLook, Readonly<Record<WastelandYard["status"], number>>>> = {
+  modern: { open: 0xffffff, cleared: 0xc9d2dc, locked: 0x7d8796, waiting: 0x5d6b80 },
+  // The Classic camps are painted darker already: a lighter hand.
+  classic: { open: 0xffffff, cleared: 0xd6d9dc, locked: 0x9aa1aa, waiting: 0x7c8592 },
 };
+const GLOW_BLUE = "/assets/worldmap/overlays/glow_blue.png";
+const GLOW_YELLOW = "/assets/worldmap/overlays/glow_yellow.png";
 
 interface Marker {
   readonly yard: WastelandYard;
@@ -82,7 +93,11 @@ const loadTexture = async (path: string): Promise<Texture | null> => {
 
 export class WastelandScene implements Scene {
   private context: SceneContext | null = null;
-  private concept: RoomConcept = ROOM_CONCEPT.a;
+  private look: RoomLook = "modern";
+  private painting: RoomPainting = ROOM_PAINTING.modern.wide;
+  /** The zoom of the first look (the whole snowflake), which the camps are drawn true to. */
+  private fitZoom = 1;
+  private readonly land = new Container();
   private readonly world = new Container();
   private readonly marks = new Container();
   private readonly markers = new Map<string, Marker>();
@@ -91,42 +106,30 @@ export class WastelandScene implements Scene {
   private state: WastelandState | null = null;
   private owner: number | null = null;
   private save: BaseLoadResponse | null = null;
+  /** DEV only: a map with no server (`roomEntry.ts` `preview`). */
+  private preview: { readonly state: WastelandState; readonly pick: string | null } | null = null;
   private textures = new Map<string, Texture>();
   private clock = 0;
   private press: { x: number; y: number } | null = null;
 
   async enter(context: SceneContext): Promise<void> {
     this.context = context;
-    this.concept = ROOM_CONCEPT[roomConceptId()];
+    this.look = classicLook() ? "classic" : "modern";
     const entry = takeRoomEntry();
     this.save = entry?.save ?? null;
     this.owner = entry?.owner ?? null;
+    this.preview = import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1" ? (entry?.preview ?? null) : null;
 
-    // The world: the colour round the painting, the painting, the camps.
-    const surround = new Sprite(Texture.WHITE);
-    surround.tint = this.concept.surround;
-    surround.position.set(-ROOM_WORLD.width * 2, -ROOM_WORLD.height * 3);
-    surround.width = ROOM_WORLD.width * 5;
-    surround.height = ROOM_WORLD.height * 7;
-    this.world.addChild(surround, this.marks);
-    if (classicLook()) {
-      // ROUGH Classic: the Modern paintings graded dustier and darker, as the Flash art is (a real Classic paint is next round's).
-      const grade = new ColorMatrixFilter();
-      grade.saturate(-0.35, false);
-      grade.brightness(0.86, true);
-      grade.sepia(true);
-      grade.alpha = 0.55;
-      const dim = new ColorMatrixFilter();
-      dim.brightness(0.9, false);
-      this.world.filters = [grade, dim];
-    }
+    // The world: the land (the sea round the painting, the painting), the camps.
+    this.world.addChild(this.land, this.marks);
     context.stage.addChild(this.world);
 
-    const camera = new Camera({ minZoom: 0.05, maxZoom: 1, zoom: 0.3, bounds: { width: ROOM_WORLD.width, height: ROOM_WORLD.height } });
+    this.painting = ROOM_PAINTING[this.look][this.frameFor(context.width, context.height)];
+    const world = roomWorld(this.painting);
+    const camera = new Camera({ minZoom: 0.05, maxZoom: 1, zoom: 0.3, bounds: { width: world.width, height: world.height } });
     camera.resize(context.width, context.height);
     camera.attach(context.canvas);
     this.camera = camera;
-    this.fit();
 
     this.hud = new WastelandRoomHud(
       context.overlay.content,
@@ -156,9 +159,11 @@ export class WastelandScene implements Scene {
         select: (baseid) => this.pick(baseid),
         zoom: (factor) => camera.zoomBy(factor, { x: context.width / 2, y: context.height / 2 }),
       },
-      this.concept,
+      this.look,
     );
     if (entry?.notice) this.hud.notice(entry.notice);
+    // Now the HUD can be measured: the painting that suits the screen, the whole snowflake in view.
+    this.resize(context.width, context.height);
 
     context.canvas.addEventListener("pointerdown", this.onDown);
     context.canvas.addEventListener("pointerup", this.onUp);
@@ -181,6 +186,7 @@ export class WastelandScene implements Scene {
     }
 
     await Promise.all([this.paint(), this.refresh()]);
+    if (this.preview?.pick) this.pick(this.preview.pick);
   }
 
   exit(): void {
@@ -192,12 +198,22 @@ export class WastelandScene implements Scene {
     this.hud?.destroy();
     this.hud = null;
     this.world.destroy({ children: true });
+    this.textures.clear();
     this.context = null;
     if (import.meta.env.DEV) delete (globalThis as Record<string, unknown>)["__wastelandRoom"];
   }
 
   resize(width: number, height: number): void {
     this.camera?.resize(width, height);
+    // A phone turned: the other painting, if it suits the screen better.
+    const frame = this.frameFor(width, height);
+    if (frame !== this.painting.frame) {
+      this.painting = ROOM_PAINTING[this.look][frame];
+      const world = roomWorld(this.painting);
+      this.camera?.setBounds({ width: world.width, height: world.height });
+      this.dressLand();
+      if (this.state) this.buildMarkers(this.state);
+    }
     this.fit();
   }
 
@@ -209,9 +225,11 @@ export class WastelandScene implements Scene {
     this.world.scale.set(zoom);
     this.world.position.set(-camera.position.x * zoom, -camera.position.y * zoom);
     const picked = this.hud?.picked ?? null;
+    // In past the first look the camps grow slower than the land, so the roads behind tall forts stay in sight.
+    const growth = zoom > this.fitZoom ? (this.fitZoom / zoom) ** (1 - MARKER_GROWTH) : 1;
     for (const marker of this.markers.values()) {
       // Never smaller than MIN_MARKER_PX on screen, so a phone's whole snowflake still shows each camp.
-      const boost = Math.min(2.4, Math.max(1, MIN_MARKER_PX / (marker.height * zoom)));
+      const boost = Math.min(2.4, Math.max(growth, MIN_MARKER_PX / (marker.height * zoom)));
       marker.root.scale.set(boost);
       const lit = marker.yard.status === "open" || marker.yard.baseid === picked;
       marker.glow.visible = lit;
@@ -222,85 +240,122 @@ export class WastelandScene implements Scene {
 
   /* ── The picture ─────────────────────────────────────────────────── */
 
-  /** The whole snowflake in view, clear of the top window and the docks; the camera may not go further out. */
+  /**
+   * The room the snowflake is fitted into: the screen less the top bar, and less
+   * the docks' height only where the docks would stand over the snowflake (on a
+   * wide screen they sit in the corners, beside it).
+   */
+  private fitRoom(width: number, height: number, frame?: RoomFrame): { left: number; top: number; width: number; height: number } {
+    const clear = this.hud?.clearance() ?? { top: 84, bottom: 92, side: 30, dockLeft: 100, dockRight: width - 100 };
+    const room = (bottom: number) => ({ left: clear.side, top: clear.top, width: Math.max(160, width - clear.side * 2), height: Math.max(160, height - clear.top - bottom) });
+    const loose = room(14);
+    const box = roomFlakeBox(ROOM_PAINTING[this.look][frame ?? roomFrameFor(loose)]);
+    const zoom = Math.min(loose.width / (box.right - box.left), loose.height / (box.bottom - box.top));
+    const half = ((box.right - box.left) * zoom) / 2;
+    const middle = loose.left + loose.width / 2;
+    return middle - half < clear.dockLeft || middle + half > clear.dockRight ? room(clear.bottom) : loose;
+  }
+
+  private frameFor(width: number, height: number): RoomFrame {
+    return roomFrameFor(this.fitRoom(width, height));
+  }
+
+  /** The whole snowflake in view, clear of the top bar and the docks; the camera may not go much further out. */
   private fit(): void {
     const camera = this.camera;
     const context = this.context;
     if (!camera || !context) return;
-    const box = roomFlakeBox(this.concept);
-    const room = { width: context.width - 24, height: Math.max(160, context.height - FIT_TOP - FIT_BOTTOM) };
+    const box = roomFlakeBox(this.painting);
+    const room = this.fitRoom(context.width, context.height, this.painting.frame);
     const zoom = Math.min(room.width / (box.right - box.left), room.height / (box.bottom - box.top));
+    this.fitZoom = zoom;
     camera.setMinZoom(Math.min(zoom * 0.9, 1));
     camera.zoomAt(zoom, { x: context.width / 2, y: context.height / 2 });
-    const middle = { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 + (FIT_TOP - FIT_BOTTOM) / 2 / zoom };
-    camera.centreOn(middle);
+    // The box's middle at the room's middle.
+    const roomMiddle = { x: room.left + room.width / 2, y: room.top + room.height / 2 };
+    const middle = { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 };
+    camera.centreOn({ x: middle.x - (roomMiddle.x - context.width / 2) / zoom, y: middle.y - (roomMiddle.y - context.height / 2) / zoom });
+  }
+
+  private texture(path: string): Texture | null {
+    return this.textures.get(path) ?? null;
   }
 
   private async paint(): Promise<void> {
-    const concept = this.concept;
-    const files = [concept.backdrop, concept.tile, concept.flag.file, ...Object.values(concept.markers).map((one) => one.file)];
-    const loaded = await Promise.all([
-      ...files.map((file) => loadTexture(`/assets/wasteland/room/${file}`)),
-      loadTexture("/assets/worldmap/overlays/glow_blue.png"),
-      loadTexture("/assets/worldmap/overlays/glow_yellow.png"),
-    ]);
+    const art = roomArt(this.look);
+    const kinds: readonly MarkerKind[] = ["drift", "hollow", "gate", "keep", "throne"];
+    // Both paintings: a phone turned swaps them at once.
+    const files = [art.painting("wide"), art.painting("tall"), art.tile, art.flag, ...kinds.map(art.marker), GLOW_BLUE, GLOW_YELLOW];
+    const loaded = await Promise.all(files.map((file) => loadTexture(file)));
     if (!this.context) return;
     files.forEach((file, index) => {
       const texture = loaded[index];
       if (texture) this.textures.set(file, texture);
     });
-    const glowBlue = loaded[files.length];
-    const glowYellow = loaded[files.length + 1];
-    if (glowBlue) this.textures.set("glow-blue", glowBlue);
-    if (glowYellow) this.textures.set("glow-yellow", glowYellow);
-    const tile = this.textures.get(concept.tile);
-    if (tile) {
-      // Far past the painting on every side: a tall phone or a wide screen sees only more of the land round it.
-      const sheet = new TilingSprite({ texture: tile, width: ROOM_WORLD.width * 5, height: ROOM_WORLD.height * 7 });
-      sheet.position.set(-ROOM_WORLD.width * 2, -ROOM_WORLD.height * 3);
-      // One painting px is ROOM_WORLD_SCALE world px; the tile (1024 painted, mirrored to 2048) at the painting's scale.
-      sheet.tileScale.set(ROOM_WORLD_SCALE * (1024 / (tile.width / 2)));
-      sheet.tilePosition.set(ROOM_WORLD.width * 2, ROOM_WORLD.height * 3);
-      this.world.addChildAt(sheet, 1);
-    }
-    const backdrop = this.textures.get(concept.backdrop);
-    if (backdrop) {
-      const sprite = new Sprite(backdrop);
-      sprite.width = ROOM_WORLD.width;
-      sprite.height = ROOM_WORLD.height;
-      this.world.addChildAt(sprite, tile ? 2 : 1);
-    }
+    this.dressLand();
     if (this.state) this.buildMarkers(this.state);
   }
 
+  /** The sea round the painting and the painting of the frame on show. */
+  private dressLand(): void {
+    const art = roomArt(this.look);
+    const world = roomWorld(this.painting);
+    this.land.removeChildren().forEach((child) => child.destroy());
+    const surround = new Sprite(Texture.WHITE);
+    surround.tint = art.surround;
+    surround.position.set(-world.width * 3, -world.height * 3);
+    surround.width = world.width * 7;
+    surround.height = world.height * 7;
+    this.land.addChild(surround);
+    const tile = this.texture(art.tile);
+    if (tile) {
+      // Far past the painting on every side: a tall phone or a wide screen sees only more of the sea round it.
+      const sheet = new TilingSprite({ texture: tile, width: world.width * 7, height: world.height * 7 });
+      sheet.position.set(-world.width * 3, -world.height * 3);
+      // One painting px is ROOM_WORLD_SCALE world px; the tile (1024 painted, mirrored to 2048) at the painting's scale, lined up with the painting.
+      sheet.tileScale.set(ROOM_WORLD_SCALE * (1024 / (tile.width / 2)));
+      sheet.tilePosition.set(world.width * 3 + world.painting.x, world.height * 3 + world.painting.y);
+      this.land.addChild(sheet);
+    }
+    const painting = this.texture(art.painting(this.painting.frame));
+    if (painting) {
+      const sprite = new Sprite(painting);
+      sprite.position.set(world.painting.x, world.painting.y);
+      sprite.width = this.painting.width * ROOM_WORLD_SCALE;
+      sprite.height = this.painting.height * ROOM_WORLD_SCALE;
+      this.land.addChild(sprite);
+    }
+  }
+
   private buildMarkers(state: WastelandState): void {
-    const concept = this.concept;
-    if (!this.textures.has(concept.backdrop)) return;
+    const art = roomArt(this.look);
+    const painting = this.painting;
+    if (!this.textures.has(art.painting(painting.frame))) return;
     this.marks.removeChildren().forEach((child) => child.destroy({ children: true }));
     this.markers.clear();
+    const flagTexture = this.texture(art.flag);
     // Back to front, so nearer camps stand over farther ones.
-    const yards = [...state.yards].sort((a, b) => roomSpot(concept, a).y - roomSpot(concept, b).y);
+    const yards = [...state.yards].sort((a, b) => roomSpot(painting, a).y - roomSpot(painting, b).y);
     for (const yard of yards) {
-      const spec = concept.markers[markerKind(yard)];
-      const texture = this.textures.get(spec.file);
+      const kind = markerKind(yard);
+      const texture = this.texture(art.marker(kind));
       if (!texture) continue;
-      const spot = roomSpot(concept, yard);
-      const height = spec.height * ROOM_WORLD_SCALE;
+      const spot = roomSpot(painting, yard);
+      const height = MARKER_HEIGHT[kind] * ROOM_WORLD_SCALE;
       const root = new Container();
       root.position.set(spot.x, spot.y);
-      const glow = new Sprite(this.textures.get(yard.status === "open" ? "glow-yellow" : "glow-blue") ?? Texture.EMPTY);
+      const glow = new Sprite(this.texture(yard.status === "open" ? GLOW_YELLOW : GLOW_BLUE) ?? Texture.EMPTY);
       glow.anchor.set(0.5);
       glow.width = height * 1.5;
       glow.height = height * 0.75;
       glow.visible = false;
       const camp = new Sprite(texture);
-      camp.anchor.set(0.5, spec.foot);
+      camp.anchor.set(0.5, MARKER_FOOT);
       camp.scale.set(height / texture.height);
-      camp.tint = STATUS_TINT[yard.status];
-      const flagTexture = this.textures.get(concept.flag.file);
+      camp.tint = STATUS_TINT[this.look][yard.status];
       const flag = new Sprite(flagTexture ?? Texture.EMPTY);
       flag.anchor.set(0.5, 0.95);
-      if (flagTexture) flag.scale.set((concept.flag.height * ROOM_WORLD_SCALE) / flagTexture.height);
+      if (flagTexture) flag.scale.set((FLAG_HEIGHT * ROOM_WORLD_SCALE) / flagTexture.height);
       flag.position.set(height * 0.32, -height * 0.05);
       flag.visible = yard.status === "cleared";
       root.addChild(glow, camp, flag);
@@ -315,7 +370,8 @@ export class WastelandScene implements Scene {
     const hud = this.hud;
     if (!camera || !hud || this.markers.size === 0) return;
     // Names once two neighbouring yards stand far enough apart on screen for them.
-    const apart = 0.2 * Math.min(this.concept.radius.x, this.concept.radius.y) * ROOM_WORLD_SCALE * camera.zoom;
+    const radius = this.painting.radius;
+    const apart = 0.2 * Math.min(radius.x, radius.y) * ROOM_WORLD_SCALE * camera.zoom;
     const radiusRatio = SNOWFLAKE_LAYOUTS.seal.tip;
     hud.place((baseid) => {
       const marker = this.markers.get(baseid);
@@ -331,7 +387,7 @@ export class WastelandScene implements Scene {
 
   private async load(owner: number | null): Promise<WastelandState | null> {
     try {
-      const state = await wastelandState(owner ?? undefined);
+      const state = this.preview?.state ?? (await wastelandState(owner ?? undefined));
       this.owner = owner;
       this.state = state;
       this.buildMarkers(state);
@@ -344,7 +400,11 @@ export class WastelandScene implements Scene {
 
   private async refresh(): Promise<void> {
     const state = await this.load(this.owner);
-    if (state) this.hud?.setState(state);
+    if (!state) return;
+    const first = !this.hud?.hasState;
+    this.hud?.setState(state);
+    // The top bar has its rings now: fit the first look to it.
+    if (first && this.context) this.resize(this.context.width, this.context.height);
   }
 
   private pick(baseid: string | null): void {

@@ -357,6 +357,30 @@ export class App {
       };
     }
 
+    if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
+      const dev = globalThis as Record<string, unknown>;
+      // `__wastelandRoomPreview("classic")` opens the Frozen Wasteland's map room at its busiest, a yard's card
+      // open, with no server (the layout check); it returns its close, which goes home to the yard.
+      dev["__wastelandRoomPreview"] = async (look: "modern" | "classic" = "modern", pick: string | null = "307") => {
+        const [{ handToRoom }, { previewState }, { setClassicLook, classicLook }, { applySkin }] = await Promise.all([
+          import("@/game/wasteland/roomEntry"),
+          import("@/ui/wasteland/roomPreview"),
+          import("@/game/classicLook"),
+          import("@/ui/skin"),
+        ]);
+        const was = classicLook();
+        setClassicLook(look === "classic");
+        document.documentElement.dataset["skin"] = look === "classic" ? "flash" : "scrap";
+        handToRoom({ save: null, notice: null, owner: null, preview: { state: previewState(), pick } });
+        scenes.goTo(SceneName.WASTELAND);
+        return () => {
+          setClassicLook(was);
+          applySkin();
+          scenes.goTo(SceneName.YARD);
+        };
+      };
+    }
+
     // Every screen past sign-in keeps the player online (#242, `presenceScene.ts`)
     // and is watched for the idle disconnect, which an attack or a replay
     // (the Baiter's practice and a Watch included) holds off until it is left.
@@ -497,6 +521,7 @@ export class App {
     this.resizeObserver = null;
     this.idle?.destroy();
     this.idle = null;
+    if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") delete (globalThis as Record<string, unknown>)["__wastelandRoomPreview"];
     if (import.meta.env.DEV) {
       const dev = globalThis as Record<string, unknown>;
       delete dev["__idle"];

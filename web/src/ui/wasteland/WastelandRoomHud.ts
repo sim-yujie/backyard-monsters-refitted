@@ -1,6 +1,6 @@
 import type { WastelandFriendCall, WastelandState, WastelandYard } from "@/api/wasteland";
 import { artUrl } from "@/artUrl";
-import type { RoomConcept } from "@/game/wasteland/roomConcepts";
+import type { RoomLook } from "@/game/wasteland/mapRoom";
 import {
   RING_KIND_WORDS,
   STATUS_WORDS,
@@ -16,7 +16,6 @@ import {
 } from "@/game/wasteland/wastelandMap";
 import { gameIconUrl } from "@/ui/gameIcon";
 import { Panel } from "@/ui/Panel";
-import "@/ui/styles/wasteland.css";
 import "@/ui/styles/wasteland-room.css";
 
 /**
@@ -28,8 +27,6 @@ import "@/ui/styles/wasteland-room.css";
  * game window at the right (at the bottom on an upright phone), with the one
  * Attack and Call for help. Each yard's name and painted status badge ride
  * over its painted camp, placed by the scene every frame the camera moves.
- *
- * ROUND 3 CONCEPT: rough on purpose; the picked concept is built out next round.
  */
 
 export interface RoomHudActions {
@@ -90,6 +87,8 @@ export class WastelandRoomHud {
   private readonly tags = new Map<string, YardTag>();
   private readonly tagLayer: HTMLElement;
   private readonly side: HTMLElement;
+  private readonly dockLeft: HTMLElement;
+  private readonly dockRight: HTMLElement;
   private readonly friends: HTMLButtonElement;
   private readonly friendsCount: HTMLElement;
   private readonly toast: HTMLElement;
@@ -99,9 +98,9 @@ export class WastelandRoomHud {
   constructor(
     host: HTMLElement,
     private readonly actions: RoomHudActions,
-    concept: RoomConcept,
+    look: RoomLook,
   ) {
-    this.element = el("div", `wasteland wl-room wl-room--${concept.id} wl-room--plate-${concept.plate}`);
+    this.element = el("div", `wasteland wl-room wl-room--${look}`);
     this.tagLayer = el("div", "wl-room__tags");
     this.tagLayer.setAttribute("aria-hidden", "true");
 
@@ -127,6 +126,8 @@ export class WastelandRoomHud {
     zoomOut.setAttribute("aria-label", "Zoom out");
     zoom.append(zoomOut, zoomIn);
     right.append(zoom, this.friends);
+    this.dockLeft = left;
+    this.dockRight = right;
 
     this.side = el("div", "wl-room__side");
     this.toast = el("p", "wl-room__toast");
@@ -159,6 +160,10 @@ export class WastelandRoomHud {
     this.render();
   }
 
+  get hasState(): boolean {
+    return this.state !== null;
+  }
+
   get picked(): string | null {
     return this.selected;
   }
@@ -168,6 +173,26 @@ export class WastelandRoomHud {
     this.toast.hidden = false;
     if (this.toastTimer) clearTimeout(this.toastTimer);
     this.toastTimer = setTimeout(() => (this.toast.hidden = true), 4000);
+  }
+
+  /**
+   * What the snowflake's first look keeps clear of, CSS px: the top bar's foot,
+   * the docks' height, and the docks' inner edges (the left dock's right, the
+   * right dock's left).
+   */
+  clearance(): { readonly top: number; readonly bottom: number; readonly side: number; readonly dockLeft: number; readonly dockRight: number } {
+    const box = this.element.getBoundingClientRect();
+    const top = this.top.getBoundingClientRect();
+    const left = this.dockLeft.getBoundingClientRect();
+    const right = this.dockRight.getBoundingClientRect();
+    return {
+      top: Math.round(top.bottom - box.top + 6),
+      bottom: Math.round(box.bottom - Math.min(left.top, right.top) + 4),
+      // The badges ride up and right of the camps at the snowflake's edge.
+      side: 30,
+      dockLeft: Math.round(left.right - box.left + 6),
+      dockRight: Math.round(right.left - box.left - 6),
+    };
   }
 
   /** The screen box the map should keep its yards clear of (the card, the bar), CSS px. */
@@ -240,6 +265,7 @@ export class WastelandRoomHud {
     const state = this.state;
     this.top.replaceChildren();
     this.side.replaceChildren();
+    this.element.classList.remove("wl-room--side-open");
     for (const [baseid, tag] of this.tags) tag.root.classList.toggle("wl-tag--picked", baseid === this.selected);
     if (!state) {
       this.top.append(el("p", "wl-room__goal", "Loading the Frozen Wasteland…"));
@@ -267,6 +293,7 @@ export class WastelandRoomHud {
     const yard = this.selected ? state.yards.find((one) => one.baseid === this.selected) : undefined;
     if (yard) this.side.append(this.card(state, yard).element);
     else if (this.callsOpen) this.side.append(this.calls(state).element);
+    this.element.classList.toggle("wl-room--side-open", this.side.childElementCount > 0);
   }
 
   /** The five rings as small chips: done, open (cleared of all) or the countdown. */

@@ -1,9 +1,178 @@
 /*
- * The Frozen Wasteland map room's HTML (`ui/wasteland/WastelandRoomHud.ts`)
- * over its painted scene. ROUND 3 CONCEPTS (a Glacier Diorama, b Frost War
- * Table, c Frozen Expanse): the windows are the game's own `.panel` (the skin
- * paints them in both looks), the buttons the yard's dock discs.
+ * The Frozen Wasteland's map room (`ui/wasteland/WastelandRoomHud.ts`), the
+ * HTML over its painted scene (`app/scenes/WastelandScene.ts`), the Glacier
+ * Diorama (owner's pick, 9 Dec 2026): the windows are the game's own `.panel`
+ * (the skin paints them in both looks), the buttons the yard's dock discs.
  */
+
+.wasteland {
+  --wl-ice: #bfe9ff;
+  --wl-ice-strong: #7fd3ff;
+  --wl-open: #ffc940;
+  --wl-cleared: #4fc9b0;
+  --wl-damage: #ff7a3d;
+}
+
+.wasteland [hidden] {
+  display: none !important;
+}
+
+.wl-hint {
+  margin: 0;
+  padding: var(--space-3);
+  text-align: center;
+  color: var(--colour-text-secondary);
+}
+
+.wl-countdown {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  color: var(--wl-ice);
+}
+
+.wl-meter {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--colour-surface-sunken);
+  overflow: hidden;
+}
+
+.wl-meter__fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--wl-ice-strong), var(--wl-cleared));
+}
+
+.wl-meter--damage .wl-meter__fill {
+  background: linear-gradient(90deg, #ffb347, var(--wl-damage));
+}
+
+/* The 90% mark: a yard clears there. */
+.wl-meter__mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 90%;
+  width: 2px;
+  background: #ffffff;
+}
+
+.wl-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius-md);
+  background: var(--colour-surface-raised);
+}
+
+.wl-card--open {
+  border-color: var(--wl-open);
+}
+
+.wl-chip {
+  padding: 2px var(--space-2);
+  border-radius: 999px;
+  font-size: var(--text-sm);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.wl-card > .wl-chip {
+  align-self: flex-start;
+}
+
+.wl-chip--open {
+  background: var(--wl-open);
+  color: #2a1d00;
+}
+
+.wl-chip--cleared {
+  background: var(--wl-cleared);
+  color: #06231c;
+}
+
+.wl-chip--locked,
+.wl-chip--waiting {
+  background: var(--colour-surface-sunken);
+  color: var(--colour-text-secondary);
+}
+
+.wl-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px var(--space-3);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.wl-facts dt {
+  color: var(--colour-text-secondary);
+}
+
+.wl-facts dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.wl-card__line,
+.wl-card__note {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.wl-card__note {
+  color: var(--colour-text-secondary);
+}
+
+.wl-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.wl-card__actions .btn {
+  flex: 1 1 auto;
+  min-height: 44px;
+}
+
+/* ── Friends' calls ─────────────────────────────────────────────── */
+
+.wl-calls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.wl-call {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid rgba(111, 227, 255, 0.5);
+  border-radius: var(--radius-sm);
+  background: rgba(111, 227, 255, 0.08);
+}
+
+.wl-call__name {
+  font-weight: 800;
+}
+
+.wl-call__line {
+  grid-row: 2;
+  color: var(--colour-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.wl-call__go {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  min-height: 44px;
+}
 
 .wasteland.wl-room {
   position: absolute;
@@ -63,8 +232,9 @@
 .wl-room__rings {
   display: flex;
   flex-basis: 100%;
+  flex-wrap: wrap;
   justify-content: center;
-  gap: 6px;
+  gap: 4px 6px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -176,6 +346,14 @@
     padding: 4px 8px;
   }
 
+  .wl-room__title {
+    font-size: 20px;
+  }
+
+  .wl-room__goal {
+    font-size: 14px;
+  }
+
   .wl-room__rings {
     display: none;
   }
@@ -185,15 +363,48 @@
   }
 }
 
-/* A short screen (a phone on its side): a slimmer top. */
+/* A short screen (a phone on its side): a slim top, its title and goal on one line. */
 @media (max-height: 500px) {
-  .wl-room__rings {
+  .wl-room__top {
+    top: max(6px, env(safe-area-inset-top));
+    flex-wrap: nowrap;
+    gap: var(--space-2);
+    padding: 2px var(--space-3);
+  }
+
+  .wl-room__title {
+    font-size: 18px;
+    white-space: nowrap;
+  }
+
+  .wl-room__goal {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .wl-room__rings,
+  .wl-room__goal-more {
     display: none;
   }
 
+  /* The card takes the right-hand column, top to bottom; the zoom and Friends step left of it. */
   .wl-room__side {
-    top: 70px;
-    max-height: calc(100% - 80px);
+    top: 50px;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    right: max(12px, env(safe-area-inset-right));
+    max-height: none;
+  }
+
+  .wl-room__side .wl-room__card {
+    max-height: 100%;
+  }
+
+  .wl-room--side-open .wl-room__dock--right {
+    right: calc(min(330px, 100vw - 32px) + max(12px, env(safe-area-inset-right)) + 12px);
+  }
+
+  .wl-room__card .wl-card__note {
+    display: none;
   }
 }
 
@@ -285,27 +496,31 @@
   display: block;
 }
 
-.wl-room--plate-ice .wl-tag__name {
+/* Modern: a carved-ice plate. */
+.wl-room--modern .wl-tag__name {
   background: linear-gradient(#2a5a7a, #173852);
   box-shadow: inset 0 0 0 1px rgb(191 233 255 / 55%), 0 2px 4px rgb(0 0 0 / 45%);
   color: #eaf7ff;
 }
 
-.wl-room--plate-parchment .wl-tag__name {
-  background: #ead7ae;
-  box-shadow: inset 0 0 0 1px #8a6a3a, 0 2px 3px rgb(0 0 0 / 35%);
+/* Classic: the Flash skin's parchment. */
+.wl-room--classic .wl-tag__name {
+  background: linear-gradient(#f1e4c2, #d9c393);
+  box-shadow: inset 0 0 0 1px #7a5a2c, 0 2px 3px rgb(0 0 0 / 45%);
   color: #3a2412;
-  font-family: var(--font-display);
-}
-
-.wl-room--plate-cream .wl-tag__name {
-  background: #f4e9c8;
-  box-shadow: 0 2px 3px rgb(0 0 0 / 35%);
-  color: #2c2210;
-  font-family: var(--font-display);
 }
 
 .wl-tag--picked .wl-tag__name {
   background: var(--wl-open);
   color: #2c1a04;
+}
+
+
+/* Classic (the Flash skin's light parchment): the ice-blue words on the windows go dark; on the dark brown top bar, gold. */
+:root[data-skin="flash"] .wasteland {
+  --wl-ice: #12446b;
+}
+
+:root[data-skin="flash"] .wl-room__top {
+  --wl-ice: #ffd98a;
 }

@@ -1,13 +1,13 @@
 # Finds each yard's painted clearing near its guide point (the painting drifts a little from the guide):
-# python3 spots.py <a|b|c> [bright]  -> spots-<n>.json {baseid: [x, y]} painting px, and a check picture. Pillow only.
+# python3 spots.py <name> <painting.png> <wide|tall> [bright]  -> spots-<name>.json {baseid: [x, y]} painting px, and a check picture. Pillow only.
 import json, math, sys
 from PIL import Image, ImageDraw, ImageFilter
-n = sys.argv[1]
-bright = float(sys.argv[2]) if len(sys.argv) > 2 else 200
-C = {"a": (768, 530, 600, 375), "b": (768, 512, 450, 450), "c": (768, 520, 560, 440)}
-cx, cy, rx, ry = C[n]
+n, path, guide = sys.argv[1], sys.argv[2], sys.argv[3]
+bright = float(sys.argv[4]) if len(sys.argv) > 4 else 200
+C = {"wide": (768, 530, 600, 375), "tall": (512, 780, 452, 400)}  # = guide.py
+cx, cy, rx, ry = C[guide]
 Y = json.load(open("yards.json"))
-im = Image.open(f"jobs/{n}-bg/{n}-bg.png").convert("RGB")
+im = Image.open(path).convert("RGB")
 g = im.convert("L").filter(ImageFilter.GaussianBlur(2)).load()
 L = im.convert("L")
 mean = L.filter(ImageFilter.BoxBlur(4)).load()
@@ -33,5 +33,5 @@ for y in Y:
     x, yy = out[y["baseid"]]
     d.line([gx, gy, x, yy], fill=(255, 255, 0), width=2)
     d.ellipse([gx - 4, gy - 4, gx + 4, gy + 4], fill=(255, 0, 0)); d.ellipse([x - 5, yy - 5, x + 5, yy + 5], fill=(0, 255, 0))
-im.save(f"/tmp/claude-1000/s/149334206419/scratchpad/spots-{n}.png")
+im.save(f"check-spots-{n}.png")
 print("done", n)

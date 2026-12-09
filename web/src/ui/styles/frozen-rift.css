@@ -1,0 +1,36 @@
+/* The Frozen Rift's badge in the yard (`game/yard/plugins/frozenRift.ts`), over the Frostmaw portal. */
+.frozen-rift-badge {
+  position: fixed;
+  top: 0;
+  left: 0;
+  min-height: 34px;
+  padding: 0 var(--space-2);
+  border: 1.5px solid rgb(127 211 255 / 70%);
+  border-radius: 999px;
+  background: rgba(13, 34, 54, 0.88);
+  color: #eaf7ff;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 900;
+  white-space: nowrap;
+  box-shadow: 0 0 14px rgba(95, 214, 255, 0.7);
+  cursor: pointer;
+  animation: wl-badge 2.4s ease-in-out infinite;
+}
+
+@keyframes wl-badge {
+  0%,
+  100% {
+    box-shadow: 0 0 8px rgba(95, 214, 255, 0.45);
+  }
+
+  50% {
+    box-shadow: 0 0 20px rgba(95, 214, 255, 0.95);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .frozen-rift-badge {
+    animation: none;
+  }
+}

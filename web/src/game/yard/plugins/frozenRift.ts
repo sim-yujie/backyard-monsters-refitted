@@ -4,6 +4,7 @@ import { handToRoom } from "@/game/wasteland/roomEntry";
 import { takeWastelandReturn, wastelandLandedWords } from "@/game/wasteland/wastelandAttack";
 import { yardToWorld } from "@/game/yard/YardGrid";
 import { YARD_PLUGINS, type YardPlugin } from "../yardPlugins";
+import "@/ui/styles/frozen-rift.css";
 
 /**
  * Own-yard plugin for the Frostmaw portal, the Frozen Rift (Frostmaw's
@@ -12,7 +13,7 @@ import { YARD_PLUGINS, type YardPlugin } from "../yardPlugins";
  * out on the grass north of the plot (`game/wasteland/FrozenRift.ts`
  * `RIFT_SPOT`, behind where the Trojan Horse waits) with a small "Frozen
  * Wasteland" badge over it. A tap on either opens the Frozen
- * Wasteland's map (`game/wasteland/wastelandEntry.ts`). It goes with the
+ * Wasteland's map room (`app/scenes/WastelandScene.ts`). It goes with the
  * event: the load stops saying so.
  */
 

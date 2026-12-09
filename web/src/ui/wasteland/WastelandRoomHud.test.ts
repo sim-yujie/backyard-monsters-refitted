@@ -16,9 +16,9 @@ import {
   SNOWFLAKE_LAYOUTS,
   type SnowflakeLayoutName,
 } from "@/game/wasteland/wastelandMap";
-import { WASTELAND_LOOKS, WastelandScreen, type WastelandActions } from "./WastelandScreen";
+import { WastelandRoomHud, type RoomHudActions } from "./WastelandRoomHud";
 
-/** The Frozen Wasteland's map: its geometry and words, and the screen in each round-2 prototype look. */
+/** The Frozen Wasteland's map: its geometry and words, and the map room's HTML (its top bar, the yard's card) in both looks. */
 
 const DAY = 86_400;
 const START = 1_797_609_600;
@@ -87,7 +87,10 @@ const busy = (): WastelandState =>
     }),
   );
 
-const actions = (): WastelandActions & { attack: ReturnType<typeof vi.fn>; callForHelp: ReturnType<typeof vi.fn> } => ({
+const actions = (): RoomHudActions & { attack: ReturnType<typeof vi.fn>; callForHelp: ReturnType<typeof vi.fn>; select: ReturnType<typeof vi.fn> } => ({
+  back: vi.fn(),
+  select: vi.fn(),
+  zoom: vi.fn(),
   attack: vi.fn(),
   callForHelp: vi.fn(async () => null),
   openFriend: vi.fn(async () => null),
@@ -154,92 +157,95 @@ describe("the map's geometry and words", () => {
   });
 });
 
-describe.each(WASTELAND_LOOKS)("the screen, look %s", (look) => {
-  it("draws all 43 yards and attacks an open one from its card", () => {
+
+describe.each(["modern", "classic"] as const)("the map room's HTML, %s", (look) => {
+  it("draws a tag for each of the 43 yards and attacks an open one from its card", () => {
     const run = actions();
-    const screen = new WastelandScreen(host(), run, look);
-    screen.setState(busy());
-    expect(document.querySelectorAll(".wl-map .wl-mark")).toHaveLength(43);
-    screen.select("304");
-    const card = document.querySelector(".wl-card")!;
+    const hud = new WastelandRoomHud(host(), run, look);
+    hud.setState(busy());
+    expect(document.querySelectorAll(".wl-room__tags .wl-tag")).toHaveLength(43);
+    expect(document.querySelector(".wl-room__goal")!.textContent).toContain("3/43 cleared");
+    hud.select("304");
+    const card = document.querySelector(".wl-room__card")!;
     expect(card.textContent).toContain("Drift 4");
-    expect(card.textContent).toContain("Damage: 42% · Clears at 90%");
+    expect(card.textContent).toContain("Damage 42%");
     const go = card.querySelector<HTMLButtonElement>("[data-attack='304']")!;
     expect(go.disabled).toBe(false);
     go.click();
     expect(run.attack).toHaveBeenCalledWith(expect.objectContaining({ baseid: "304" }), null);
+    hud.destroy();
   });
 
   it("offers no attack on a cleared or waiting yard", () => {
-    const screen = new WastelandScreen(host(), actions(), look);
-    screen.setState(busy());
-    screen.select("301");
-    expect(document.querySelector(".wl-card [data-attack]")).toBeNull();
-    screen.select("343");
-    expect(document.querySelector(".wl-card")!.textContent).toContain("Opens in");
-    expect(document.querySelector(".wl-card [data-attack]")).toBeNull();
+    const hud = new WastelandRoomHud(host(), actions(), look);
+    hud.setState(busy());
+    hud.select("301");
+    expect(document.querySelector(".wl-room__card [data-attack]")).toBeNull();
+    hud.select("343");
+    expect(document.querySelector(".wl-room__card")!.textContent).toContain("Opens in");
+    expect(document.querySelector(".wl-room__card [data-attack]")).toBeNull();
+    hud.destroy();
   });
 
   it("calls for help on an open yard of the player's own map", () => {
     const run = actions();
-    const screen = new WastelandScreen(host(), run, look);
-    screen.setState(busy());
-    screen.select("305");
+    const hud = new WastelandRoomHud(host(), run, look);
+    hud.setState(busy());
+    hud.select("305");
     document.querySelector<HTMLButtonElement>(".wl-card__help")!.click();
     expect(run.callForHelp).toHaveBeenCalledWith("305");
+    hud.destroy();
   });
 
   it("on a friend's map, only the yard they called on can be attacked, and no Call for help", () => {
-    const screen = new WastelandScreen(host(), actions(), look);
-    screen.setState({ ...busy(), owner: { userid: 7, username: "pal" }, call: { baseid: "305", at: NOW } });
-    expect(document.querySelector(".wl-banner")!.textContent).toContain("Helping pal");
-    expect(document.querySelector<HTMLButtonElement>(".wl-card [data-attack='305']")!.disabled).toBe(false);
+    const hud = new WastelandRoomHud(host(), actions(), look);
+    hud.setState({ ...busy(), owner: { userid: 7, username: "pal" }, call: { baseid: "305", at: NOW } });
+    expect(document.querySelector(".wl-room__title")!.textContent).toContain("pal's Wasteland");
+    expect(document.querySelector<HTMLButtonElement>(".wl-room__card [data-attack='305']")!.disabled).toBe(false);
     expect(document.querySelector(".wl-card__help")).toBeNull();
-    screen.select("304");
-    expect(document.querySelector<HTMLButtonElement>(".wl-card [data-attack='304']")!.disabled).toBe(true);
+    hud.select("304");
+    expect(document.querySelector<HTMLButtonElement>(".wl-room__card [data-attack='304']")!.disabled).toBe(true);
+    hud.destroy();
   });
 
   it("says so when the event is over", () => {
-    const screen = new WastelandScreen(host(), actions(), look);
-    screen.setState(state(() => [], { on: false, riftOpen: false, rings: [] }));
-    expect(document.querySelector(".wl-status")!.textContent).toContain("event is over");
-    expect(document.querySelector(".wl-mark, .wl-row")).toBeNull();
+    const hud = new WastelandRoomHud(host(), actions(), look);
+    hud.setState(state(() => [], { on: false, riftOpen: false, rings: [] }));
+    expect(document.querySelector(".wl-room__goal")!.textContent).toContain("event is over");
+    expect(document.querySelector(".wl-room__card")).toBeNull();
+    hud.destroy();
   });
 
-  it("opens the Ice Throne's card from its mark (round 1 could not)", () => {
-    const screen = new WastelandScreen(host(), actions(), look);
-    const now = busy();
-    const keeps = now.yards.filter((yard) => yard.ring === 3).map((yard) => yard.baseid);
-    screen.setState({ ...now, yards: now.yards.map((yard) => (yard.ring === 4 ? { ...yard, fedBy: keeps } : yard)) });
-    document.querySelector<SVGElement>(".wl-map [data-baseid='343']")!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    const card = document.querySelector(".wl-card")!;
+  it("says what the Ice Throne holds and what it waits for", () => {
+    const hud = new WastelandRoomHud(host(), actions(), look);
+    hud.setState(busy());
+    hud.select("343");
+    const card = document.querySelector(".wl-room__card")!;
     expect(card.textContent).toContain("Ice Throne");
     expect(card.textContent).toContain("Your own Krampus");
-    // Waiting: when, and the six Keeps it will need, ringed on the map.
     expect(card.querySelector(".wl-chip")!.textContent).toContain("Opens in");
-    expect(card.textContent).toContain("NeedsKeep 1, Keep 2, Keep 3, Keep 4, Keep 5, Keep 6 (ringed)");
-    expect(document.querySelectorAll(".wl-mark--blocker")).toHaveLength(6);
-    // A second tap puts it away.
-    document.querySelector<SVGElement>(".wl-map [data-baseid='343']")!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    expect(document.querySelector(".wl-card")).toBeNull();
+    hud.destroy();
   });
 
-  it("prints no yard names on the map at the default zoom; the picked yard is ringed and named on its card", () => {
-    const screen = new WastelandScreen(host(), actions(), look);
-    screen.setState(busy());
-    expect(document.querySelector(".wl-flake--names")).toBeNull();
-    screen.select("304");
-    expect(document.querySelectorAll(".wl-mark--selected")).toHaveLength(1);
-    expect(document.querySelector(".wl-mark--selected")!.getAttribute("data-baseid")).toBe("304");
-    expect(document.querySelector(".wl-card__name")!.textContent).toBe("Drift 4");
+  it("names only the picked yard on the map till zoomed in, and closes its card from the card", () => {
+    const run = actions();
+    const hud = new WastelandRoomHud(host(), run, look);
+    hud.setState(busy());
+    hud.place(() => ({ x: 10, y: 10, foot: 30 }), false, 0.8);
+    expect(document.querySelector(".wl-room__tags--names")).toBeNull();
+    hud.select("304");
+    expect([...document.querySelectorAll(".wl-tag--picked")].map((tag) => (tag as HTMLElement).dataset["baseid"])).toEqual(["304"]);
+    document.querySelector<HTMLButtonElement>(".wl-room__card [aria-label^='Close']")!.click();
+    expect(run.select).toHaveBeenCalledWith(null);
+    hud.place(() => ({ x: 10, y: 10, foot: 30 }), true, 1);
+    expect(document.querySelector(".wl-room__tags--names")).not.toBeNull();
+    hud.destroy();
   });
 
-  it("rings the yards a picked locked yard still waits for", () => {
-    const screen = new WastelandScreen(host(), actions(), look);
-    const now = busy();
-    screen.setState({ ...now, yards: now.yards.map((yard) => (yard.baseid === "319" ? { ...yard, status: "locked" as const } : yard.baseid === "302" ? { ...yard, status: "open" as const } : yard)) });
-    screen.select("319");
-    expect([...document.querySelectorAll(".wl-mark--blocker")].map((mark) => mark.getAttribute("data-baseid"))).toEqual(["302"]);
+  it("marks itself with its look", () => {
+    const hud = new WastelandRoomHud(host(), actions(), look);
+    expect(document.querySelector(`.wl-room--${look}`)).not.toBeNull();
+    hud.destroy();
   });
 });
 

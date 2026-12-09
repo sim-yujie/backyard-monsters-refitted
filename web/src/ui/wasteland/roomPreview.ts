@@ -1,11 +1,10 @@
 import type { WastelandState, WastelandYard } from "@/api/wasteland";
-import { WASTELAND_LOOKS, WastelandScreen, type WastelandLook } from "./WastelandScreen";
 
 /**
  * The Frozen Wasteland's map at its busiest, with no server (DEV builds only,
- * `main.ts` `__wastelandPreview`): for the layout check (`web/e2e/layout`) and
- * pictures. Day 7 of a run: the outer ring cleared on two arms, a damaged yard
- * with a call for help, a friend's call, and a yard picked so its card shows.
+ * `App.ts` `__wastelandRoomPreview`): for the layout check (`web/e2e/layout`)
+ * and pictures. Day 7 of a run: the outer ring cleared on two arms, a damaged
+ * yard with a call for help, a friend's call.
  */
 
 const DAY = 86_400;
@@ -66,24 +65,4 @@ export const previewState = (now = Math.floor(Date.now() / 1000)): WastelandStat
     throne: { cleared: false, claimed: false, claimable: false },
     helperShiny: 5,
   } as WastelandState;
-};
-
-/** Opens the screen in `look` (default `a`) on the busy map, `307` picked; returns its close. */
-export const previewWasteland = (host: HTMLElement, look: string = "a"): (() => void) => {
-  const chosen: WastelandLook = (WASTELAND_LOOKS as readonly string[]).includes(look) ? (look as WastelandLook) : "a";
-  const state = previewState();
-  const screen = new WastelandScreen(
-    host,
-    {
-      attack: () => undefined,
-      callForHelp: async () => state,
-      openFriend: async () => null,
-      openOwn: async () => state,
-      claimKrampus: () => undefined,
-    },
-    chosen,
-  );
-  screen.setState(state);
-  screen.select("307");
-  return () => screen.close();
 };
