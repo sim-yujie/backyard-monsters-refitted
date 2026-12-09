@@ -394,16 +394,20 @@ export class WastelandScreen {
     card.setAttribute("aria-live", "polite");
     card.dataset["baseid"] = yard.baseid;
     const head = el("div", "wl-card__head");
-    head.append(
-      el("h3", "wl-card__name", yardName(yard)),
-      this.chip(state, yard),
-    );
+    const waitingChip = yard.status === "waiting";
+    head.append(el("h3", "wl-card__name", yardName(yard)));
+    if (!waitingChip) head.append(this.chip(state, yard));
     const close = button("×", "btn btn--ghost btn--icon wl-card__close", () => this.select(null));
     close.setAttribute("aria-label", "Close the yard card");
     head.append(close);
+    // What it still waits for comes before the loot (critique r2: on a short screen it fell below the card).
+    const needs = yard.fedBy
+      .map((baseid) => state.yards.find((one) => one.baseid === baseid))
+      .filter((one): one is WastelandYard => one !== undefined && one.status !== "cleared");
 
     const facts = el("dl", "wl-facts");
     const fact = (term: string, value: string) => facts.append(el("dt", "", term), el("dd", "", value));
+    if (yard.status !== "open" && yard.status !== "cleared" && needs.length > 0) fact("Needs", `${needs.map(yardName).join(", ")} (ringed)`);
     fact("Ring", RING_KIND_WORDS[yard.ring] ?? "");
     fact("Danger", toughnessSkulls(yard.toughness));
     fact("Loot", yard.kind === "throne" ? "Your own Krampus, and 30M each of Twigs, Pebbles, Putty" : "20M Twigs, Pebbles, Putty · 10M Goo");
@@ -414,16 +418,12 @@ export class WastelandScreen {
       bar.append(fill, el("span", "wl-meter__mark"));
       card.append(head, facts, bar, el("p", "wl-card__line", `Damage: ${yard.damage ?? 0}% · Clears at 90%. Damage stays between attacks.`));
     } else {
-      // A waiting yard's chip already says when it opens.
-      card.append(head, facts);
-      if (yard.status !== "waiting" || opensAt(state, yard) === null) card.append(el("p", "wl-card__line", yardLine(state, yard)));
-      // What it still waits for, ringed on the map (critique r1: the rings round the Keeps needed saying).
-      const needs = yard.fedBy
-        .map((baseid) => state.yards.find((one) => one.baseid === baseid))
-        .filter((one): one is WastelandYard => one !== undefined && one.status !== "cleared");
-      if (yard.status === "waiting" && needs.length > 0) {
-        card.append(el("p", "wl-card__note", `Then clear the ${needs.length === 1 ? "yard" : `${needs.length} yards`} ringed on the map first: ${needs.map(yardName).join(", ")}.`));
-      }
+      // A waiting yard's chip (on its own line, under the name) says when it opens; its Needs row what else.
+      card.append(head);
+      if (waitingChip) card.append(this.chip(state, yard));
+      card.append(facts);
+      if (yard.status === "cleared" || (yard.status === "locked" && needs.length === 0)) card.append(el("p", "wl-card__line", yardLine(state, yard)));
+      if (yard.status === "waiting" && opensAt(state, yard) === null) card.append(el("p", "wl-card__line", yardLine(state, yard)));
     }
     const actions = el("div", "wl-card__actions");
     if (yard.status === "open") actions.append(this.attackButton(state, yard, "wl-card__go"));

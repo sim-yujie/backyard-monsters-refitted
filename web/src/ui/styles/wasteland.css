@@ -176,8 +176,18 @@
   position: sticky;
   bottom: 0;
   z-index: 1;
-  padding: var(--space-2) 0;
-  background: var(--colour-surface-raised);
+  flex-wrap: nowrap;
+  margin: 0 calc(-1 * var(--space-3));
+  padding: var(--space-2) var(--space-3);
+  /* The window's own fill (a skinned window's raised surface is see-through). */
+  background: var(--colour-surface-base);
+  box-shadow: 0 -6px 10px -6px rgb(0 0 0 / 45%);
+}
+
+.wl-rail .wl-card__actions .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
 }
 
 .wl-strip strong {
@@ -288,6 +298,10 @@
   font-size: var(--text-sm);
   font-weight: 800;
   white-space: nowrap;
+}
+
+.wl-card > .wl-chip {
+  align-self: flex-start;
 }
 
 .wl-chip--open {
@@ -518,7 +532,7 @@
 
 /* Frostmaw Expanse: a snowfield, darker at its edges. */
 .wl-flake--expanse {
-  --wl-ground: radial-gradient(circle at 50% 50%, #e3edf3 0%, #c5d6e2 45%, #8ea6b9 85%, #6d8599 100%);
+  --wl-ground: radial-gradient(circle at 50% 50%, #b9cad7 0%, #98aebf 45%, #6c8599 85%, #536b7f 100%);
 }
 
 /* Six Broken Marches: dark polar water. */
@@ -619,21 +633,24 @@
 
 .wl-land__track {
   fill: none;
-  stroke: rgba(49, 65, 79, 0.55);
-  stroke-width: 2px;
+  stroke: rgba(49, 65, 79, 0.8);
+  stroke-width: 2.5px;
   stroke-dasharray: 4 5;
   vector-effect: non-scaling-stroke;
 }
 
 .wl-causeway {
-  stroke: #9fc4dc;
-  stroke-width: 3px;
+  stroke: #c9e4f5;
+  stroke-width: 4px;
   stroke-dasharray: 6 5;
   vector-effect: non-scaling-stroke;
 }
 
 .wl-numeral {
-  fill: rgba(191, 233, 255, 0.75);
+  fill: #d8efff;
+  paint-order: stroke;
+  stroke: #061320;
+  stroke-width: 0.012;
   font-weight: 900;
   font-family: Georgia, "Times New Roman", serif;
 }
@@ -1046,16 +1063,21 @@
     gap: var(--space-2);
   }
 
+  /* The same map height whatever is picked (critique r2: the yards moved as the card opened). */
   .wl-pane--map {
-    flex: 1 1 auto;
-    min-height: 15rem;
+    flex: none;
+    height: min(calc(100vw - 2 * var(--space-2)), 52vh);
+    height: min(calc(100vw - 2 * var(--space-2)), 52dvh);
   }
 
   .wl-grid > .wl-rail,
   .wl-stage > .wl-rail {
-    flex: 0 1 auto;
-    max-height: 46%;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
   }
+
+
 
   .wl-dock {
     padding: 0 var(--space-2);
@@ -1085,13 +1107,14 @@
   position: fixed;
   top: 0;
   left: 0;
-  min-height: 40px;
-  padding: 0 var(--space-3);
-  border: 2px solid #bfe9ff;
+  min-height: 34px;
+  padding: 0 var(--space-2);
+  border: 1.5px solid rgb(127 211 255 / 70%);
   border-radius: 999px;
   background: rgba(13, 34, 54, 0.88);
   color: #eaf7ff;
   font: inherit;
+  font-size: var(--text-sm);
   font-weight: 900;
   white-space: nowrap;
   box-shadow: 0 0 14px rgba(95, 214, 255, 0.7);

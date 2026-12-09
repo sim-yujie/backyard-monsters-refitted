@@ -217,7 +217,7 @@ describe.each(WASTELAND_LOOKS)("the screen, look %s", (look) => {
     expect(card.textContent).toContain("Your own Krampus");
     // Waiting: when, and the six Keeps it will need, ringed on the map.
     expect(card.querySelector(".wl-chip")!.textContent).toContain("Opens in");
-    expect(card.textContent).toContain("Then clear the 6 yards ringed on the map first");
+    expect(card.textContent).toContain("NeedsKeep 1, Keep 2, Keep 3, Keep 4, Keep 5, Keep 6 (ringed)");
     expect(document.querySelectorAll(".wl-mark--blocker")).toHaveLength(6);
     // A second tap puts it away.
     document.querySelector<SVGElement>(".wl-map [data-baseid='343']")!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
