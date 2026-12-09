@@ -83,3 +83,47 @@ Reviewed all 23 original-size captures. The 44 px hit areas and first-entry beha
   own smaller line on an upright phone.
 - Card: Danger is filled red skulls with a rating ("1/5"); the damage line says "42% damage saved · clears at 90%".
 - Header: more room between the rows and the key's items.
+
+## Round 3 (the last)
+
+### HIGH
+
+- **Phone landscape, Modern and Classic — crowded camp targets.** The lower-right sword badges sit roughly 20 CSS px apart vertically. A first-time player can see where to attack and still struggle to tell which badge belongs to which camp. Use more of the available landscape space and give each camp a 44 × 44 CSS px hit area covering its building, badge, and visible name. Where targets overlap, make the reported zoom fallback reveal both camps with distinct highlights. The captures show the crowding. The hit areas and fallback still need an on-device check.
+
+### MEDIUM
+
+- **Phone landscape, both looks, and iPad landscape, Modern — selection obscures map information.** On the phone, a neighboring sword covers the end of the selected “Drift 6” label, and the Ice Throne plaque hides part of an hourglass. On iPad, opening the card pushes attackable camps through the left edge. Anchor the selected label to a highlighted camp base, give labels and badges separate space, and pull the camera back slightly when a side card would push other attackable camps offscreen.
+- **Phone overview, both looks — the key explains the symbols more clearly than the unlock rules.** The blue lock and grey hourglass now look distinct. “Locked” and “Later” still leave a new player guessing which camps require a win and which require waiting. Use “Clear prior yards” and “Timed,” and name the specific prerequisite or opening time on the camp card.
+
+### LOW
+
+- **1280 and 1366 desktop overviews, Modern and Classic where captured — the south cliff still runs into the bottom edge.** All camps are visible. Leave a narrow strip of water below the cliff so the island reads as a complete silhouette.
+- **Desktop cards, both looks — small secondary text.** The loot figures and saved-damage line are legible at full size, though the heavy type gets cramped around 13 px. Use 14 px for those values and give the Classic skull a stronger fill. The numeric `1/5` already makes the danger scale clear.
+
+The round-two fixes that hold up are the larger, more distinct phone badges, the landscape key, the clear north flags, and the quieter countdown behind the attack instruction. The upright iPad card leaves the Throne and bottom controls visible. Every captured card fits without scrolling, the reported 44 px close target looks proportionate, and the saved damage and clear threshold are explicit.
+
+The diorama reads as a shipped game asset. Modern’s riveted panels and resource icons carry through from the yard and Map Room 2. Classic’s grainier glacier and parchment give it a coherent identity of its own. Neither reads as a doodle or a debug panel.
+
+**Phone upright** — Yes. The six arms and central Throne read at a glance in both looks.  
+**Phone landscape** — Borderline. The outline is recognizable, with badge clusters drawing the eye before the six arms.  
+**iPad upright** — Yes. The arm spacing and roads make this the clearest overview.
+
+**Verdict — Almost.** Landscape camp selection is the remaining ship gate.
+
+### Fixed after round 3
+
+- Phone on its side: the top bar moves to the top left corner, where the snowflake leaves sea, so the snowflake
+  takes the screen's height; the key sits under it; the card takes the whole right column. The badges stay
+  crowded there (see "still rough").
+- The picked yard's name stands over its neighbours' badges; the Ice Throne's plate under them.
+- The key says "Clear prior yards" and "Timed" (the card already names the yards a locked one needs, and when a
+  timed one opens).
+- When the card moves a camp aside at the first look, the camera steps back a little about it, so the far side's
+  camps stay on the screen (iPad on its side).
+- Desktop: a strip of sea below the south cliff. The card's figures 14 px on desktops and iPads; the Classic
+  skulls a stronger fill.
+
+### Still rough after three rounds
+
+- Phone on its side: 43 camps in a snowflake about 280 px tall; the open camps' swords crowd each other. A tap
+  between two close camps zooms in first (the fallback), but the overview is busy. Not verified on a real device.

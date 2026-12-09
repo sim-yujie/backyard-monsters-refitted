@@ -67,8 +67,8 @@ const statusBadge = (status: WastelandYard["status"]): BadgeName => status;
 /** The key to the badges, as Map Room 2 keys its marks. */
 const KEY: ReadonlyArray<readonly [BadgeName, string]> = [
   ["open", "Attack"],
-  ["locked", "Locked"],
-  ["waiting", "Later"],
+  ["locked", "Clear prior yards"],
+  ["waiting", "Timed"],
   ["cleared", "Cleared"],
   ["call", "Called"],
 ];
@@ -205,7 +205,15 @@ export class WastelandRoomHud {
    * the docks' height, and the docks' inner edges (the left dock's right, the
    * right dock's left).
    */
-  clearance(): { readonly top: number; readonly bottom: number; readonly side: number; readonly dockLeft: number; readonly dockRight: number } {
+  clearance(): {
+    readonly top: number;
+    readonly bottom: number;
+    readonly side: number;
+    readonly dockLeft: number;
+    readonly dockRight: number;
+    /** The top bar's right edge: in a corner (a phone on its side) it need not push the snowflake down. */
+    readonly barRight: number;
+  } {
     const box = this.element.getBoundingClientRect();
     const top = this.top.getBoundingClientRect();
     const left = this.dockLeft.getBoundingClientRect();
@@ -217,6 +225,7 @@ export class WastelandRoomHud {
       side: 30,
       dockLeft: Math.round(left.right - box.left + 6),
       dockRight: Math.round(right.left - box.left - 6),
+      barRight: Math.round(top.right - box.left + 6),
     };
   }
 

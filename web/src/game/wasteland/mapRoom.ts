@@ -130,7 +130,7 @@ export const roomFlakeBox = (painting: RoomPainting): Box => {
   const halfWidth = painting.radius.x * 0.91 + 32;
   const topLeft = toWorld(painting, painting.centre.x - halfWidth, painting.centre.y - painting.radius.y - MARKER_HEIGHT.drift * MARKER_FOOT - 8);
   // Below the south tip's camp, the island's ice rim (critique r4: desktops cut it off).
-  const bottomRight = toWorld(painting, painting.centre.x + halfWidth, painting.centre.y + painting.radius.y + 56);
+  const bottomRight = toWorld(painting, painting.centre.x + halfWidth, painting.centre.y + painting.radius.y + 80);
   return { left: topLeft.x, top: topLeft.y, right: bottomRight.x, bottom: bottomRight.y };
 };
 

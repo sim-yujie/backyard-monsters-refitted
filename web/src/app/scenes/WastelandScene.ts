@@ -251,14 +251,20 @@ export class WastelandScene implements Scene {
    * wide screen they sit in the corners, beside it).
    */
   private fitRoom(width: number, height: number, frame?: RoomFrame): { left: number; top: number; width: number; height: number } {
-    const clear = this.hud?.clearance() ?? { top: 84, bottom: 92, side: 30, dockLeft: 100, dockRight: width - 100 };
-    const room = (bottom: number) => ({ left: clear.side, top: clear.top, width: Math.max(160, width - clear.side * 2), height: Math.max(160, height - clear.top - bottom) });
-    const loose = room(14);
-    const box = roomFlakeBox(ROOM_PAINTING[this.look][frame ?? roomFrameFor(loose)]);
-    const zoom = Math.min(loose.width / (box.right - box.left), loose.height / (box.bottom - box.top));
-    const half = ((box.right - box.left) * zoom) / 2;
-    const middle = loose.left + loose.width / 2;
-    return middle - half < clear.dockLeft || middle + half > clear.dockRight ? room(clear.bottom) : loose;
+    const clear = this.hud?.clearance() ?? { top: 84, bottom: 92, side: 30, dockLeft: 100, dockRight: width - 100, barRight: width };
+    const room = (top: number, bottom: number) => ({ left: clear.side, top, width: Math.max(160, width - clear.side * 2), height: Math.max(160, height - top - bottom) });
+    /** Half the snowflake's width on screen when fitted to `at`. */
+    const half = (at: { width: number; height: number }): number => {
+      const box = roomFlakeBox(ROOM_PAINTING[this.look][frame ?? roomFrameFor(at)]);
+      return ((box.right - box.left) * Math.min(at.width / (box.right - box.left), at.height / (box.bottom - box.top))) / 2;
+    };
+    const middle = clear.side + (width - clear.side * 2) / 2;
+    // The top bar in a corner, clear of the north arm (the middle third of the snowflake's width): no room kept under it.
+    const free = room(12, 14);
+    const top = clear.barRight < middle - half(free) * 0.4 ? 12 : clear.top;
+    const loose = room(top, 14);
+    const spread = half(loose);
+    return middle - spread < clear.dockLeft || middle + spread > clear.dockRight ? room(top, clear.bottom) : loose;
   }
 
   private frameFor(width: number, height: number): RoomFrame {
@@ -449,6 +455,8 @@ export class WastelandScene implements Scene {
     }
     if (at.y - dy < covered.top + margin) dy = at.y - covered.top - margin;
     if (dx || dy) camera.panByScreen(-dx, -dy);
+    // Moved aside at the first look: step back a little about the camp, so the far side's camps stay on the screen.
+    if (dx && camera.zoom <= this.fitZoom * 1.05) camera.zoomAt(camera.zoom * 0.88, { x: at.x - dx, y: at.y - dy });
   }
 
   private async attack(yard: WastelandYard, owner: number | null): Promise<void> {

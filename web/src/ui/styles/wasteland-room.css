@@ -408,6 +408,14 @@
   font-weight: 800;
 }
 
+/* Desktop and iPad: the card's figures a size up (critique r4: cramped at 13 px). */
+@media (min-width: 601px) and (min-height: 501px) {
+  .wl-room__card .wl-facts,
+  .wl-room__card .wl-card__line {
+    font-size: 14px;
+  }
+}
+
 .wl-loot {
   display: flex;
   flex-wrap: wrap;
@@ -420,8 +428,8 @@
 }
 
 :root[data-skin="flash"] .wl-danger__skulls {
-  color: #b8321a;
-  text-shadow: none;
+  color: #c22a10;
+  text-shadow: 0 0 1px #5a1004, 0 1px 1px #5a1004;
 }
 
 .wl-room__chip-badge {
@@ -493,21 +501,34 @@
 
 /* A short screen (a phone on its side): a slim top, its title and goal on one line. */
 @media (max-height: 500px) {
+  /* The top bar in the top left corner, where the snowflake leaves sea (critique r4: give the snowflake the height). */
   .wl-room__top {
     top: max(6px, env(safe-area-inset-top));
-    flex-wrap: nowrap;
-    gap: var(--space-2);
-    padding: 2px var(--space-3);
+    left: max(12px, env(safe-area-inset-left));
+    transform: none;
+    justify-content: flex-start;
+    gap: 0 var(--space-2);
+    width: auto;
+    max-width: 236px;
+    padding: 4px 10px;
+    text-align: left;
   }
 
   .wl-room__title {
-    font-size: 18px;
+    font-size: 17px;
     white-space: nowrap;
   }
 
   .wl-room__goal {
-    font-size: 13px;
-    white-space: nowrap;
+    font-size: 12px;
+  }
+
+  .wl-room__next {
+    display: block;
+  }
+
+  .wl-room__next .wl-room__sep {
+    display: none;
   }
 
   .wl-room__rings,
@@ -523,7 +544,7 @@
   .wl-room__key--side {
     position: absolute;
     left: max(12px, env(safe-area-inset-left));
-    top: 64px;
+    top: calc(var(--wl-top-h, 70px) + 8px);
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -538,7 +559,7 @@
 
   /* The card takes the right-hand column, top to bottom; the zoom and Friends step left of it. */
   .wl-room__side {
-    top: 50px;
+    top: max(8px, env(safe-area-inset-top));
     bottom: max(8px, env(safe-area-inset-bottom));
     right: max(12px, env(safe-area-inset-right));
     max-height: none;
@@ -580,11 +601,21 @@
 
 .wl-tag {
   position: absolute;
+  z-index: 1;
   left: 0;
   top: 0;
   width: 0;
   height: 0;
   pointer-events: none;
+}
+
+/* The throne's plate under its neighbours' badges; the picked yard's name over everything. */
+.wl-tag--throne {
+  z-index: 0;
+}
+
+.wl-tag--picked {
+  z-index: 2;
 }
 
 .wl-tag__badge {
