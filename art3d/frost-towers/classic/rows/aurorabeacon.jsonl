@@ -1,0 +1,7 @@
+{"building": "aurorabeacon", "level": 1, "top": ["top.c1@2x.webp", -34, -29], "shadow": ["shadow.t1.jpg", -32, 18]}
+{"building": "aurorabeacon", "level": 1, "state": "damaged", "top": ["top.c1.damaged@2x.webp", -32, -28], "shadow": ["shadow.t1.damaged.jpg", -31, 24]}
+{"building": "aurorabeacon", "level": 2, "top": ["top.c2@2x.webp", -34, -34], "shadow": ["shadow.t2.jpg", -32, 17]}
+{"building": "aurorabeacon", "level": 2, "state": "damaged", "top": ["top.c2.damaged@2x.webp", -38, -22], "shadow": ["shadow.t2.damaged.jpg", -38, 23]}
+{"building": "aurorabeacon", "level": 3, "top": ["top.c3@2x.webp", -34, -41], "shadow": ["shadow.t3.jpg", -32, 14]}
+{"building": "aurorabeacon", "level": 3, "state": "damaged", "top": ["top.c3.damaged@2x.webp", -36, -44], "shadow": ["shadow.t3.damaged.jpg", -39, 19]}
+{"building": "aurorabeacon", "level": 1, "state": "destroyed", "top": ["top.c1.destroyed@2x.webp", -44, -16], "shadow": ["shadow.t1.destroyed.jpg", -39, 22]}

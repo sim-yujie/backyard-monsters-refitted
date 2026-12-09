@@ -1,0 +1,41 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files).
+
+We make art for Backyard Monsters Revamped, an isometric base-building game remade from the 2009 Flash game Backyard Monsters. The game has a Modern look and a CLASSIC look (the original Flash look) that players can switch between.
+
+The attached images:
+- flash-towers-4x.png: the REAL defence towers of the 2009 Flash game, enlarged 4x. The Classic look's camera and rendering.
+- classic-frost-approved.png: frost-tribe trophies in the Classic look the owner approved (style family).
+- dmg-spire.png: the FROST SPIRE. Pictures 1-3 the approved Classic look (tiers 1-3); 4-6 the Modern damaged tiers 1-3; 7 the Modern destroyed wreck.
+- dmg-beacon.png: the AURORA BEACON, laid out the same way.
+
+THE CLASSIC LOOK, take "REFRESHED FLASH" (follow every point):
+1. The 2009 Flash rendering of flash-towers-4x.png, refreshed: still a PRE-RENDERED 3D MODEL with real materials and soft grain (worn wood, rough stone, rope, dull iron, frosted ice), a little cleaner and crisper, exactly like the approved Classic frost trophies in classic-frost-approved.png. No mobile-game gloss, no cel shading, and NO drawn outline.
+2. Strong directional key light from the upper left: right-hand and underside planes fall clearly darker (30-40% darker than the lit left planes) with deep dark ambient occlusion in crevices, matching classic-frost-approved.png and the Flash Sniper. Shadow-side darks 12-14%.
+3. Palette: dusty Classic palette (average brightness 38-48%, overall saturation 32-36%), with frosted blue ice capped around 45-50% saturation (a calm, cool glacial blue like classic-frost-approved.png - less saturated and less bright than the Modern 3D reference).
+4. No glow halos or bloom anywhere: carved runes and gems are crisp matte pale-frost inlays with dark recessed bevels, never glowing.
+5. Crisp, chunky readability at 1x on both pale snow and green grass: snow and ice lower-right planes clearly cool-grey shaded.
+
+Camera: strict orthographic 2:1 isometric matching flash-towers-4x.png, looking down at 32-35 degrees above horizontal (clearly showing top horizontal faces like the Flash Sniper top and the Block top, never eye-level or front-on, no perspective convergence on vertical walls). Square bases rotated 45 degrees so one corner points straight at the viewer.
+Scale: the base footprint as wide as the Flash Cannon/Laser base (about 65-67 px in the game); protruding parts (catapult bucket, icicle tip, tusks) may reach beyond the footprint rather than shrinking the base.
+
+Job: paint the DAMAGED and DESTROYED looks of these defences in the CLASSIC look. In each reference sheet, pictures 1-3 are the owner-APPROVED Classic pictures of the intact defence (tiers 1-3): copy their rendering EXACTLY (same materials, colours, brightness, grain, light and camera; they are the target look). Pictures 4-7 are the approved Modern 3D damaged looks (4 = tier 1 damaged, 5 = tier 2 damaged, 6 = tier 3 damaged) and the destroyed wreck (7, shared by all tiers): copy their DAMAGE exactly (which part is snapped off, what lies on the ground where, the scorch, the debris, the wreck pile's shape and size) and their facing, but render it in the Classic look of pictures 1-3, NOT the Modern look.
+Damaged = the same tower, battered: snapped crystal tip lying beside it, cracked and scorched stone and wood, loose rope, a few small debris bits on the ground right next to it. Destroyed = a low wrecked pile of the tower's own broken parts (shattered crystal chunks, broken stakes, iron plates, bone), as in picture 7. No fire, no smoke, no glow.
+
+AURORA BEACON ('Aurora Prism', heals buildings around it; the ONLY teal-green piece of the tribe), from modern-aurorabeacon.png:
+- Tier 1: a squat square drum-like base wrapped all round in shaggy brown fur, bound with thick rope at the top rim and round the bottom, standing on four bleached bone-ivory feet (claw-like knuckles) at the corners. Two very tall curved ivory tusks rise from the back-left and back-right corners, curving up and inward; one shorter straight ivory tusk stands at the front centre; a small pale-blue water-drop charm hangs at the front left. Out of the open top rises a cluster of big faceted TEAL-GREEN crystals, the middle one tallest.
+- Tier 2: tier 1 exactly, plus a band of riveted dark-grey iron plates round the fur (square plates on each face, one under the front tusk).
+- Tier 3: tier 2 exactly, plus a ring of dark iron crenellations round the top rim with many tall thin teal-green crystal spikes standing round the big central crystal (a crown of crystals), and a pale frost rune on the side plates.
+Keep the crystal a cool, muted seafoam/jade-teal (bluer than grass, clearly different from the ice blue of the other towers, no glow). Keep the small front-left blue teardrop charm and the four bone paws at the corners. Clump the shaggy fur into readable big tufts so it does not turn into muddy noise at 1x.
+
+The FROST SPIRE ('Glacier Obelisk'), from modern-frostspire.png. Each tier is the tier below plus upgrades:
+- Tier 1: a squat square slate-grey stone plinth with snow on its top edges, a corner pointing at the viewer. On it a tight bundle of thick vertical dark-brown wooden stakes, lashed with two thick rope rings, little snow caps on the stake tops. Two curved bone-ivory tusks rise from the plinth's left and right corners, curving up and inward. At the front centre a small stone block with a big bleached bone hanging on a rope loop. Out of the stake bundle rises a tall faceted pointed ICE CRYSTAL obelisk (sky-blue, lighter at the tip), with a small ice shard at its front foot.
+- Tier 2: tier 1 exactly, plus a broad dark iron band with rivets round the crystal above the stakes (a white snow rim on it) and a second iron band lower down; the crystal a bit taller.
+- Tier 3: tier 2 exactly, plus tall blackened riveted iron armour plates standing round the crystal like a crown, a horned iron front plate holding a small diamond-shaped ice gem above the bone, and a glowing pale-blue frost RUNE cut into the crystal's face; the tallest crystal.
+
+Canvas 1536x1024 split into 4 columns x 2 rows of equal 384x512 cells.
+- Row 1: the FROST SPIRE: tier 1 damaged (copy picture 4 of dmg-spire.png), tier 2 damaged (picture 5), tier 3 damaged (picture 6), destroyed wreck (picture 7)
+- Row 2: the AURORA BEACON: tier 1 damaged (copy picture 4 of dmg-beacon.png), tier 2 damaged (picture 5), tier 3 damaged (picture 6), destroyed wreck (picture 7)
+One object centred in each cell, the objects of a row standing on the SAME bottom line (about 40 px above the cell bottom), each drawn at the same scale as the approved pictures (relative sizes as the reference pictures 4-7 show them), the tallest about 75% of the cell height, generous margins, nothing touching a cell edge.
+No ground, no snow drift, no grass round the foot (only the small debris bits that belong to the damage), no cast shadow (the game adds its own). No text, no numbers, no letters.
+The whole sheet on a flat solid magenta (#FF00FF) background, no grid lines, no labels, no frame, no drop shadows.
+Save the final PNG as d1-spire-beacon.png in the current working directory.

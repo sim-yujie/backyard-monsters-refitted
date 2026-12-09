@@ -1,0 +1,7 @@
+render/
+__pycache__/
+*.log
+# in-game shots, clips and review pictures stay in the worktree (big); only their scripts and the review texts are kept
+shots/*
+!shots/tools/
+review/**/*.png

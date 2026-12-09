@@ -1,0 +1,17 @@
+You are an art director reviewing game art. Codex stand-in for the usual reviewer (neon quota). READ-ONLY: do not edit, create or delete any file; answer in text only.
+
+Game: Backyard Monsters Revamped, an isometric base-building game remade from the 2009 Flash game. It has a Modern look and a CLASSIC look (the 2009 Flash pre-rendered style). The owner chose the Classic style "B: Refreshed Flash" for the seven Frostmaw winter defences. Five of them (Frost Spire, Aurora Beacon, Hush Totem, Rime Wall, Ice Spike Trap) are PAINTINGS (Codex). The other two (Icicle Lance, Snowball Mortar) must turn to 32 headings and fire, so they are NOT painted: the approved Modern 3D Blender models were RE-RENDERED with a Classic light/material plus a 2D colour grade, tuned to match the painted take B pictures of them. Your job: judge whether the re-rendered Lance and Mortar pass as the same Classic family as the paintings, in the real game.
+
+Attached pictures:
+1. mortar-vs-takeb.png and lance-vs-takeb.png: each tier, the Classic RE-RENDER beside the painted take B target, at 2x their in-game size on Classic snow grey.
+2. family-t3.png and family-t1.png: all seven Classic defences side by side (paint vs RENDER labelled).
+3. strips-snowballmortar-t1.png, strips-iciclelance-t3.png: the Classic still, the take B painting, the Modern still, then the game's actual turret cells (body + turret) at several headings and every fire pose.
+4. ingame-yard-2x.png, ingame-fight-*.png: REAL in-game screenshots (Classic look, a Frostmaw yard of the Frozen Wasteland on Classic snow, 2x device pixels) before and during a fight. The tall brick towers with an iron turret are the Icicle Lances; the small wooden catapults are the Snowball Mortars.
+
+Answer, short and concrete, ranked by severity (high / medium / low):
+A. Do the re-rendered Lance and Mortar match the painted take B (colour, brightness, contrast, texture/grain, highlights, edge softness)? Name every visible difference, with where on the picture.
+B. In the real yard, do they sit in the same family as the five paintings and the 2009 Flash buildings around them, or does anything stand out (too clean, too smooth, too dark, too bright, wrong snow colour, glow)?
+C. Do the turret cells and fire poses read correctly at game size (turret seated on the body at every heading, no gaps, no halo or fringe, nothing floating)?
+D. The damaged/destroyed looks you can see in the fight shots: any that clash?
+E. For each issue, a fix stated as numbers where possible (e.g. "raise highlight cap from 0.86 to 0.9", "more local contrast", "warm the snow").
+F. Verdict per tower: READY, or NEEDS FIX (list).

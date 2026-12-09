@@ -1,0 +1,38 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files).
+
+We make art for Backyard Monsters Revamped, an isometric base-building game remade from the 2009 Flash game Backyard Monsters. The game has a Modern look and a CLASSIC look (the original Flash look) that players can switch between.
+
+The attached images:
+- flash-towers-4x.png: the REAL defence towers of the 2009 Flash game, enlarged 4x. The Classic look's camera and rendering.
+- classic-frost-approved.png: frost-tribe trophies in the Classic look the owner approved (style family).
+- dmg-hush.png: the HUSH TOTEM. Pictures 1-3 the approved Classic look (tiers 1-3); 4-6 the Modern damaged tiers 1-3; 7 the Modern destroyed wreck.
+- dmg-wall.png: the RIME WALL block. Picture 1 the approved Classic block; picture 2 the Modern damaged block; picture 3 the Modern destroyed block.
+
+THE CLASSIC LOOK, take "REFRESHED FLASH" (follow every point):
+1. The 2009 Flash rendering of flash-towers-4x.png, refreshed: still a PRE-RENDERED 3D MODEL with real materials and soft grain (worn wood, rough stone, rope, dull iron, frosted ice), a little cleaner and crisper, exactly like the approved Classic frost trophies in classic-frost-approved.png. No mobile-game gloss, no cel shading, and NO drawn outline.
+2. Strong directional key light from the upper left: right-hand and underside planes fall clearly darker (30-40% darker than the lit left planes) with deep dark ambient occlusion in crevices, matching classic-frost-approved.png and the Flash Sniper. Shadow-side darks 12-14%.
+3. Palette: dusty Classic palette (average brightness 38-48%, overall saturation 32-36%), with frosted blue ice capped around 45-50% saturation (a calm, cool glacial blue like classic-frost-approved.png - less saturated and less bright than the Modern 3D reference).
+4. No glow halos or bloom anywhere: carved runes and gems are crisp matte pale-frost inlays with dark recessed bevels, never glowing.
+5. Crisp, chunky readability at 1x on both pale snow and green grass: snow and ice lower-right planes clearly cool-grey shaded.
+
+Camera: strict orthographic 2:1 isometric matching flash-towers-4x.png, looking down at 32-35 degrees above horizontal (clearly showing top horizontal faces like the Flash Sniper top and the Block top, never eye-level or front-on, no perspective convergence on vertical walls). Square bases rotated 45 degrees so one corner points straight at the viewer.
+Scale: the base footprint as wide as the Flash Cannon/Laser base (about 65-67 px in the game); protruding parts (catapult bucket, icicle tip, tusks) may reach beyond the footprint rather than shrinking the base.
+
+Job: paint the DAMAGED and DESTROYED looks of these defences in the CLASSIC look. In each reference sheet, pictures 1-3 are the owner-APPROVED Classic pictures of the intact defence (tiers 1-3): copy their rendering EXACTLY (same materials, colours, brightness, grain, light and camera; they are the target look). Pictures 4-7 are the approved Modern 3D damaged looks (4 = tier 1 damaged, 5 = tier 2 damaged, 6 = tier 3 damaged) and the destroyed wreck (7, shared by all tiers): copy their DAMAGE exactly (which part is snapped off, what lies on the ground where, the scorch, the debris, the wreck pile's shape and size) and their facing, but render it in the Classic look of pictures 1-3, NOT the Modern look.
+Damaged = the same tower, battered: snapped crystal tip lying beside it, cracked and scorched stone and wood, loose rope, a few small debris bits on the ground right next to it. Destroyed = a low wrecked pile of the tower's own broken parts (shattered crystal chunks, broken stakes, iron plates, bone), as in picture 7. No fire, no smoke, no glow.
+
+HUSH TOTEM ('Hollow Effigy', cursed: monsters near it cannot be healed; dark violet, the opposite of the Beacon), from modern-hushtotem.png. Seen from the FRONT like its Modern picture:
+- Tier 1: a tall effigy made of a shaggy dark-brown fur cloak hanging from a horizontal wooden crossbeam (lashed with rope at both ends, like shoulders), topped by a bleached horned beast skull (dark empty eye sockets, short curved ivory horns) with a spiky fur mane behind it. The fur parts in the middle into a hollow, arched wooden frame holding a big faceted DARK VIOLET crystal (the void heart). At the bottom, a wooden base with a row of dark iron spikes like a grate, ropes round the two foot posts.
+- Tier 2: tier 1 exactly, plus riveted dark iron shoulder plates on the crossbeam ends beside the skull and an iron band across the base.
+- Tier 3: tier 2 exactly, plus a big spiked dark-iron halo ring standing behind the skull (attached to the crossbeam), steel spikes jutting out of both crossbeam ends, and riveted iron plates on both sides of the crystal and on the base, each with a matte pale-lavender carved frost rune, zero glow. NO stripes, NO banners, NO snowflakes.
+The Hush Totem keeps its FRONT-facing T-crossbar symmetry (same facing as its Modern picture, NOT turned 45 degrees), but seen from the same 30-35 degree camera as the towers, so the top of the crossbar, the skull and the base read as grounded 3D. Keep the recessed amethyst-violet crystal's upper-left facets distinctly lit so the deep shadows do not swallow it; clump the dangling fur strips into a few readable strands.
+
+RIME WALL ('Glacier Blocks'), from modern-wall-trap.png picture 1: ONE wall block: a single cube of translucent pale-blue glacier ice, a thin snow-white frosted top face, a few small icicles hanging from the top edges, fine white crack lines in the sides. Exactly one tile, the same size and camera as the Flash wall block in flash-small-4x.png (a cube seen corner-on, about 42 px wide in the game).
+
+Canvas 1536x1024 split into 4 columns x 2 rows of equal 384x512 cells.
+- Row 1: the HUSH TOTEM: tier 1 damaged (copy picture 4 of dmg-hush.png), tier 2 damaged (picture 5), tier 3 damaged (picture 6), destroyed wreck (picture 7)
+- Row 2: the RIME WALL block damaged (copy dmg-wall.png picture 2: the same ice cube, cracked, a chipped corner, in the Classic look of picture 1) in column 1; the RIME WALL destroyed (copy dmg-wall.png picture 3: a low stump and its broken ice blocks round it) in column 2; columns 3 and 4 stay EMPTY flat background. The wall pieces are small: one tile, the same size as each other, about a third of the Hush Totem's height.
+One object centred in each cell, the objects of a row standing on the SAME bottom line (about 40 px above the cell bottom), each drawn at the same scale as the approved pictures (relative sizes as the reference pictures 4-7 show them), the tallest about 75% of the cell height, generous margins, nothing touching a cell edge.
+No ground, no snow drift, no grass round the foot (only the small debris bits that belong to the damage), no cast shadow (the game adds its own). No text, no numbers, no letters.
+The whole sheet on a flat solid bright green (#00FF00) background, no grid lines, no labels, no frame, no drop shadows. Keep ZERO green anywhere on the objects (wood, fur, bone, iron, ice and the violet crystal contain no green).
+Save the final PNG as d2-hush-wall.png in the current working directory.
