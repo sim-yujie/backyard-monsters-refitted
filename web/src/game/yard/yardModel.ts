@@ -3,6 +3,7 @@ import { MUSHROOM_TYPE } from "@/game/combat/rules/damagePercent";
 import { landFeatureEffect } from "@/game/combat/rules/landFeatures";
 import { caveState, caveYardMargin } from "@/game/inferno/cave";
 import { frostChainOf, frostWatchMargin } from "@/game/raid/frostChain";
+import { riftYardMargin } from "@/game/wasteland/riftSpot";
 import { ArtState, buildingName, maxHealth, resolveArt } from "./buildingArt";
 import { OUTPOST_CORE_TYPE, type ArtYardKind, type YardKind } from "./buildingCostData";
 import { outpostTraitsOf } from "./buildingCosts";
@@ -374,10 +375,13 @@ export const readYard = (response: BaseLoadResponse, options: ReadYardOptions = 
   // owner's main yard grows the grass around it to hold it, and the Inferno
   // yard, where it stands as the way back up (`INFERNO_EMERGENCE_EVENT.as:66-68`).
   // Frostmaw's watcher and its prints stand outside the main yard's north corner
-  // (`game/raid/frostChain.ts`): the grass grows to hold them too.
+  // (`game/raid/frostChain.ts`), and its portal further out (`game/wasteland/FrozenRift.ts`):
+  // the grass grows to hold them too.
   const ownMargin = Math.max(
     inferno || (!outpost && caveState(response)) ? caveYardMargin(expansionLevel) : YARD_MARGIN,
     kind === "main" ? frostWatchMargin(frostChainOf(response)) : 0,
+    // The Frostmaw portal stands far out north of the plot (`game/wasteland/FrozenRift.ts`).
+    kind === "main" && frostChainOf(response)?.rift === true ? riftYardMargin(expansionLevel) : 0,
   );
   const bounds = yardBounds(expansionLevel, {
     wild,

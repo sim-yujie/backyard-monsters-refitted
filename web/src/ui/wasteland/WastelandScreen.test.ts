@@ -11,10 +11,14 @@ import {
   yardLine,
   yardName,
   yardPoint,
+  nearestYard,
+  branchStem,
+  SNOWFLAKE_LAYOUTS,
+  type SnowflakeLayoutName,
 } from "@/game/wasteland/wastelandMap";
 import { WASTELAND_LOOKS, WastelandScreen, type WastelandActions } from "./WastelandScreen";
 
-/** The Frozen Wasteland's map: its geometry and words, and the screen in each prototype look. */
+/** The Frozen Wasteland's map: its geometry and words, and the screen in each round-2 prototype look. */
 
 const DAY = 86_400;
 const START = 1_797_609_600;
@@ -151,15 +155,15 @@ describe("the map's geometry and words", () => {
 });
 
 describe.each(WASTELAND_LOOKS)("the screen, look %s", (look) => {
-  it("draws all 43 yards (or the arm's on the Astrolabe) and attacks an open one from its card", () => {
+  it("draws all 43 yards and attacks an open one from its card", () => {
     const run = actions();
     const screen = new WastelandScreen(host(), run, look);
     screen.setState(busy());
-    if (look !== "d") expect(document.querySelectorAll(".wl-map .wl-yard")).toHaveLength(43);
+    expect(document.querySelectorAll(".wl-map .wl-mark")).toHaveLength(43);
     screen.select("304");
     const card = document.querySelector(".wl-card")!;
     expect(card.textContent).toContain("Drift 4");
-    expect(card.textContent).toContain("42% of 90% to clear");
+    expect(card.textContent).toContain("Damage: 42% · Clears at 90%");
     const go = card.querySelector<HTMLButtonElement>("[data-attack='304']")!;
     expect(go.disabled).toBe(false);
     go.click();
@@ -199,6 +203,69 @@ describe.each(WASTELAND_LOOKS)("the screen, look %s", (look) => {
     const screen = new WastelandScreen(host(), actions(), look);
     screen.setState(state(() => [], { on: false, riftOpen: false, rings: [] }));
     expect(document.querySelector(".wl-status")!.textContent).toContain("event is over");
-    expect(document.querySelector(".wl-yard, .wl-plaque, .wl-row")).toBeNull();
+    expect(document.querySelector(".wl-mark, .wl-row")).toBeNull();
+  });
+
+  it("opens the Ice Throne's card from its mark (round 1 could not)", () => {
+    const screen = new WastelandScreen(host(), actions(), look);
+    const now = busy();
+    const keeps = now.yards.filter((yard) => yard.ring === 3).map((yard) => yard.baseid);
+    screen.setState({ ...now, yards: now.yards.map((yard) => (yard.ring === 4 ? { ...yard, fedBy: keeps } : yard)) });
+    document.querySelector<SVGElement>(".wl-map [data-baseid='343']")!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    const card = document.querySelector(".wl-card")!;
+    expect(card.textContent).toContain("Ice Throne");
+    expect(card.textContent).toContain("Your own Krampus");
+    // Waiting: when, and the six Keeps it will need, ringed on the map.
+    expect(card.querySelector(".wl-chip")!.textContent).toContain("Opens in");
+    expect(card.textContent).toContain("NeedsKeep 1, Keep 2, Keep 3, Keep 4, Keep 5, Keep 6 (ringed)");
+    expect(document.querySelectorAll(".wl-mark--blocker")).toHaveLength(6);
+    // A second tap puts it away.
+    document.querySelector<SVGElement>(".wl-map [data-baseid='343']")!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(document.querySelector(".wl-card")).toBeNull();
+  });
+
+  it("prints no yard names on the map at the default zoom; the picked yard is ringed and named on its card", () => {
+    const screen = new WastelandScreen(host(), actions(), look);
+    screen.setState(busy());
+    expect(document.querySelector(".wl-flake--names")).toBeNull();
+    screen.select("304");
+    expect(document.querySelectorAll(".wl-mark--selected")).toHaveLength(1);
+    expect(document.querySelector(".wl-mark--selected")!.getAttribute("data-baseid")).toBe("304");
+    expect(document.querySelector(".wl-card__name")!.textContent).toBe("Drift 4");
+  });
+
+  it("rings the yards a picked locked yard still waits for", () => {
+    const screen = new WastelandScreen(host(), actions(), look);
+    const now = busy();
+    screen.setState({ ...now, yards: now.yards.map((yard) => (yard.baseid === "319" ? { ...yard, status: "locked" as const } : yard.baseid === "302" ? { ...yard, status: "open" as const } : yard)) });
+    screen.select("319");
+    expect([...document.querySelectorAll(".wl-mark--blocker")].map((mark) => mark.getAttribute("data-baseid"))).toEqual(["302"]);
+  });
+});
+
+describe("the snowflake's spread (owner, 9 Dec 2026: \"too clumped\")", () => {
+  it.each(Object.keys(SNOWFLAKE_LAYOUTS) as SnowflakeLayoutName[])("keeps every two yards at least 0.2 of the radius apart (%s)", (layout) => {
+    const points = yards().map((yard) => yardPoint(yard, layout));
+    let closest = Infinity;
+    for (let i = 0; i < points.length; i++) {
+      for (let j = i + 1; j < points.length; j++) closest = Math.min(closest, Math.hypot(points[i]!.x - points[j]!.x, points[i]!.y - points[j]!.y));
+    }
+    expect(closest).toBeGreaterThanOrEqual(0.2);
+  });
+
+  it("picks the yard nearest a tap, within reach, else none", () => {
+    const list = yards();
+    expect(nearestYard(list, { x: 0.01, y: -0.02 }, 0.11)?.baseid).toBe("343");
+    expect(nearestYard(list, yardPoint({ ring: 0, arm: 0, place: 1 }), 0.11)?.baseid).toBe("302");
+    expect(nearestYard(list, { x: 1.1, y: 1.1 }, 0.11)).toBeNull();
+  });
+
+  it("branches each side leaf off its arm's spine, outwards", () => {
+    const stem = branchStem({ ring: 2, arm: 0, place: 0 })!;
+    const leaf = yardPoint({ ring: 2, arm: 0, place: 0 });
+    expect(stem.x).toBeCloseTo(0);
+    // Arm 0 points up (y down the screen): the leaf is further out than where its branch leaves the spine.
+    expect(leaf.y).toBeLessThan(stem.y);
+    expect(branchStem({ ring: 1, arm: 0, place: 0 })).toBeNull();
   });
 });

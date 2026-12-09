@@ -1,8 +1,8 @@
 /*
- * The Frozen Wasteland's map screen (`ui/wasteland/WastelandScreen.ts`).
- * PROTOTYPE LOOKS a-d (neon r1's directions, for the owner's pick on the
- * desk): a Glacier War Table, b Frozen Frontier (full screen), c Frost
- * Astrolabe, d Operations Board. The others go once one is picked.
+ * The Frozen Wasteland's map screen (`ui/wasteland/WastelandScreen.ts`,
+ * `SnowflakeMap.ts`). ROUND 2 PROTOTYPE LOOKS (owner 9 Dec 2026: spread the
+ * snowflake out): a Ice Crystal (window), b Frozen Field (full screen,
+ * zoomable), c Crystal and list (window). The others go once one is picked.
  */
 
 .wasteland {
@@ -21,7 +21,7 @@
   --wl-ground: radial-gradient(circle at 50% 50%, #26506f 0%, #123049 50%, #0a1826 100%);
   --wl-label: #eaf7ff;
   --wl-damage: #ff7a3d;
-  width: min(96vw, 64rem);
+  width: min(96vw, 92rem);
   max-width: none;
 }
 
@@ -45,11 +45,9 @@
 }
 
 /* The heads keep their height; only the view below them gives. */
-.wl-segments,
 .wl-thaw,
 .wl-strip,
-.wl-banner,
-.wl-d__head {
+.wl-banner {
   flex: none;
 }
 
@@ -85,29 +83,6 @@
   min-height: 44px;
 }
 
-.wasteland .wl-segments {
-  display: none;
-  gap: var(--space-1);
-}
-
-.wl-segment {
-  flex: 1 1 0;
-  min-height: 44px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--colour-border);
-  border-radius: var(--radius-sm);
-  background: var(--colour-surface-sunken);
-  color: var(--colour-text-secondary);
-  font: inherit;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.wl-segment[aria-pressed="true"] {
-  background: var(--colour-surface-selected);
-  color: var(--colour-text-strong);
-}
-
 .wl-thaw {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -118,8 +93,10 @@
 }
 
 .wl-thaw__chip {
-  display: grid;
-  gap: 1px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-1);
   padding: var(--space-1) var(--space-2);
   border: 1px solid var(--colour-border);
   border-radius: var(--radius-sm);
@@ -163,6 +140,55 @@
 .wl-strip {
   padding: var(--space-1) var(--space-2);
   color: var(--colour-text-secondary);
+}
+
+.wl-strip__next {
+  white-space: nowrap;
+}
+
+.wl-tabs {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+
+.wl-tab {
+  flex: 1 1 0;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius-sm);
+  background: var(--colour-surface-sunken);
+  color: var(--colour-text-secondary);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.wl-tab[aria-pressed="true"] {
+  background: var(--colour-surface-selected);
+  color: var(--colour-text-strong, inherit);
+}
+
+/* The card's buttons stay in reach while the rail scrolls (critique r1: clipped on a phone on its side). */
+.wl-rail .wl-card__actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  flex-wrap: nowrap;
+  margin: 0 calc(-1 * var(--space-3));
+  padding: var(--space-2) var(--space-3);
+  /* The window's own fill (a skinned window's raised surface is see-through). */
+  background: var(--colour-surface-base);
+  box-shadow: 0 -6px 10px -6px rgb(0 0 0 / 45%);
+}
+
+.wl-rail .wl-card__actions .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: normal;
+  line-height: 1.1;
 }
 
 .wl-strip strong {
@@ -212,195 +238,6 @@
   left: 90%;
   width: 2px;
   background: #ffffff;
-}
-
-/* ── The snowflake ──────────────────────────────────────────────── */
-
-.wl-map {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: var(--radius-md);
-  background: var(--wl-ground);
-  touch-action: manipulation;
-}
-
-.wl-dial {
-  fill: none;
-  stroke: rgba(191, 233, 255, 0.25);
-  stroke-width: 0.008;
-}
-
-.wl-ring-line {
-  fill: none;
-  stroke: rgba(191, 233, 255, 0.12);
-  stroke-width: 0.005;
-  stroke-dasharray: 0.02 0.02;
-}
-
-.wl-link {
-  stroke-width: 0.014;
-  stroke-linecap: round;
-}
-
-.wl-link--dark {
-  stroke: var(--wl-link-dark);
-}
-
-.wl-link--lit {
-  stroke: var(--wl-link-lit);
-  filter: drop-shadow(0 0 0.01px var(--wl-ice-strong));
-}
-
-.wl-yard {
-  cursor: pointer;
-  outline: none;
-}
-
-.wl-hit {
-  fill: transparent;
-}
-
-.wl-shape {
-  stroke-width: 0.012;
-}
-
-.wl-yard--leaf .wl-shape {
-  fill: var(--wl-leaf);
-  stroke: #ffd0d3;
-}
-
-.wl-yard--junction .wl-shape {
-  fill: var(--wl-junction);
-  stroke: #d8ffe9;
-  stroke-width: 0.018;
-}
-
-.wl-yard--throne .wl-shape {
-  fill: var(--wl-throne);
-  stroke: #ffffff;
-  stroke-width: 0.02;
-}
-
-.wl-pulse {
-  fill: var(--wl-open-glow);
-  opacity: 0.35;
-  animation: wl-breathe 2.4s ease-in-out infinite;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
-@keyframes wl-breathe {
-  0%,
-  100% {
-    opacity: 0.18;
-    transform: scale(0.9);
-  }
-
-  50% {
-    opacity: 0.5;
-    transform: scale(1.08);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .wl-pulse {
-    animation: none;
-  }
-}
-
-.wl-yard--open .wl-shape {
-  stroke: var(--wl-open);
-  stroke-width: 0.024;
-}
-
-.wl-yard--cleared .wl-shape {
-  fill: #2e6e66;
-  stroke: var(--wl-cleared);
-  opacity: 0.8;
-}
-
-.wl-yard--locked .wl-shape {
-  fill: #3a4656;
-  stroke: var(--wl-locked);
-  stroke-width: 0.016;
-}
-
-.wl-yard--waiting .wl-shape {
-  fill: rgba(77, 91, 109, 0.55);
-  stroke: var(--wl-locked);
-  stroke-dasharray: 0.02 0.014;
-}
-
-.wl-yard--selected .wl-shape,
-.wl-yard:focus-visible .wl-shape {
-  stroke: #ffffff;
-  stroke-width: 0.032;
-}
-
-.wl-yard--called .wl-shape {
-  stroke: #6fe3ff;
-  stroke-width: 0.03;
-}
-
-.wl-damage {
-  fill: none;
-  stroke: var(--wl-damage);
-  stroke-width: 0.02;
-}
-
-.wl-icon {
-  font-size: 0.068px;
-  fill: #ffffff;
-  pointer-events: none;
-}
-
-.wl-yard--throne .wl-icon {
-  font-size: 0.1px;
-}
-
-.wl-label {
-  font-size: 0.048px;
-  font-weight: 800;
-  fill: var(--wl-label);
-  paint-order: stroke;
-  stroke: rgba(0, 0, 0, 0.75);
-  stroke-width: 0.012px;
-  pointer-events: none;
-}
-
-.wl-wedge {
-  fill: rgba(191, 233, 255, 0.03);
-  stroke: rgba(191, 233, 255, 0.28);
-  stroke-width: 0.006;
-  cursor: pointer;
-  outline: none;
-}
-
-.wl-wedge:hover,
-.wl-wedge:focus-visible {
-  fill: rgba(255, 201, 64, 0.12);
-  stroke: var(--wl-open);
-}
-
-.wl-wedge-label {
-  font-size: 0.08px;
-  font-weight: 900;
-  fill: var(--wl-ice);
-  pointer-events: none;
-}
-
-.wl-fog {
-  fill: none;
-  stroke: rgba(214, 236, 250, 0.32);
-  pointer-events: none;
-  filter: blur(0.02px);
-}
-
-.wl-island {
-  fill: rgba(232, 246, 255, 0.85);
-  stroke: rgba(127, 211, 255, 0.7);
-  stroke-width: 0.006;
 }
 
 /* ── The card ───────────────────────────────────────────────────── */
@@ -462,6 +299,10 @@
   font-size: var(--text-sm);
   font-weight: 800;
   white-space: nowrap;
+}
+
+.wl-card > .wl-chip {
+  align-self: flex-start;
 }
 
 .wl-chip--open {
@@ -637,31 +478,469 @@
   min-height: 0;
 }
 
-.wl-sheet {
-  display: none;
+
+/* ── The window: big, the snowflake fills it ───────────────────── */
+
+/* A and C: a game window as tall as the screen allows; the title plate rides up over its top. */
+.wasteland--a,
+.wasteland--c {
+  height: calc(100vh - 2 * var(--space-4) - 24px);
+  height: calc(100dvh - 2 * var(--space-4) - 24px);
+  max-height: 68rem;
+  margin-top: 24px;
 }
 
-/* ── A: Glacier War Table ───────────────────────────────────────── */
-
-.wl-a__grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 19rem;
-  gap: var(--space-3);
+.wasteland > .panel__body {
   flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+}
+
+.wl-grid {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr) minmax(17rem, 21rem);
+  gap: var(--space-3);
   min-height: 0;
 }
 
-.wasteland--a .wl-pane--map {
-  height: min(58vh, 34rem);
-  height: min(58dvh, 34rem);
+.wl-pane--map {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-height: 0;
 }
 
-.wasteland--a .wl-pane--list,
-.wasteland--a .wl-pane--calls {
+.wl-pane--map > .wl-flake {
+  flex: 1 1 auto;
+}
+
+/* ── The snowflake (`SnowflakeMap.ts`) ──────────────────────────── */
+
+.wl-flake {
+  position: relative;
+  min-height: 0;
+  border-radius: var(--radius-md);
+  background: var(--wl-ground);
+  overflow: hidden;
+}
+
+/* The Shattered Seal: the crystal on dark ground, nothing between its arms. */
+.wl-flake--seal {
+  --wl-ground: radial-gradient(circle at 50% 46%, #1a3247 0%, #0e1d2c 55%, #070e16 100%);
+}
+
+/* Frostmaw Expanse: a snowfield, darker at its edges. */
+.wl-flake--expanse {
+  --wl-ground: radial-gradient(circle at 50% 50%, #b9cad7 0%, #98aebf 45%, #6c8599 85%, #536b7f 100%);
+}
+
+/* Six Broken Marches: dark polar water. */
+.wl-flake--marches {
+  --wl-ground: radial-gradient(circle at 50% 50%, #14354f 0%, #0b2235 55%, #061320 100%);
+}
+
+.wl-map {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Seal: carved ice blades. */
+.wl-blade {
+  fill: url(#wl-ice-fill);
+  fill-opacity: 0.82;
+  stroke: rgba(255, 255, 255, 0.9);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: miter;
+}
+
+.wl-blade--spine {
+  fill-opacity: 0.9;
+}
+
+.wl-blade--lit {
+  fill: #8fe8ff;
+}
+
+.wl-facet {
+  stroke: rgba(255, 255, 255, 0.55);
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.wl-plate {
+  fill: url(#wl-ice-plate);
+  fill-opacity: 0.9;
+  stroke: rgba(255, 255, 255, 0.95);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+.wl-plate--inner {
+  fill: #cfeefe;
+  fill-opacity: 0.55;
+}
+
+/* Expanse: broad, ragged glacier masses on the snowfield. */
+.wl-glacier {
+  fill: #a9c6db;
+  stroke: #6e8ea7;
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}
+
+.wl-glacier--edge {
+  fill: #f4f9fc;
+  stroke: none;
+}
+
+.wl-glacier--lit {
+  fill: #7fd0ea;
+}
+
+/* Marches: snow-capped land with a dark coast, a track along each, causeways to the island. */
+.wl-land {
+  fill: none;
+  stroke: #dfeaf2;
+  stroke-width: 0.1;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+}
+
+.wl-land--coast {
+  stroke: #31414f;
+  stroke-width: 0.13;
+}
+
+.wl-land--island {
+  fill: #dfeaf2;
+  stroke-width: 0.02;
+}
+
+.wl-land--coast.wl-land--island {
+  fill: #31414f;
+  stroke-width: 0.05;
+}
+
+.wl-land__track {
+  fill: none;
+  stroke: rgba(49, 65, 79, 0.8);
+  stroke-width: 2.5px;
+  stroke-dasharray: 4 5;
+  vector-effect: non-scaling-stroke;
+}
+
+.wl-causeway {
+  stroke: #c9e4f5;
+  stroke-width: 4px;
+  stroke-dasharray: 6 5;
+  vector-effect: non-scaling-stroke;
+}
+
+.wl-numeral {
+  fill: #d8efff;
+  paint-order: stroke;
+  stroke: #061320;
+  stroke-width: 0.012;
+  font-weight: 900;
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+/* A yard's mark: drawn in px (the map scales it back). Status by shape, fill and sign; kind by size and rim. */
+.wl-mark {
+  cursor: pointer;
+  outline: none;
+}
+
+.wl-mark__shape {
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+/* The owner's red leaves and green junctions, kept quiet: a muted rim, so a red edge never reads as trouble (critique r1). */
+.wl-mark--leaf .wl-mark__shape {
+  stroke: #7c3a3f;
+  stroke-width: 2.5px;
+}
+
+.wl-mark--junction .wl-mark__shape {
+  stroke: #2d6a4f;
+  stroke-width: 3.5px;
+}
+
+.wl-mark--throne .wl-mark__shape {
+  stroke: #ffffff;
+  stroke-width: 3.5px;
+  fill: #cdefff;
+}
+
+.wl-mark--open .wl-mark__shape {
+  fill: var(--wl-open);
+}
+
+.wl-mark--cleared .wl-mark__shape {
+  fill: var(--wl-cleared);
+}
+
+.wl-mark--locked .wl-mark__shape {
+  fill: #3b4757;
+}
+
+.wl-mark--waiting .wl-mark__shape {
+  fill: #8c99a8;
+}
+
+.wl-sign {
+  fill: none;
+  stroke: #1b1405;
+  stroke-width: 2.6px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.wl-sign--fill {
+  fill: #1b1405;
+  stroke-width: 1px;
+}
+
+.wl-mark--cleared .wl-sign {
+  stroke: #06231c;
+}
+
+.wl-mark--locked .wl-sign {
+  stroke: #e6eef6;
+}
+
+.wl-mark--locked .wl-sign--fill {
+  fill: #e6eef6;
+}
+
+.wl-mark--waiting .wl-sign {
+  stroke: #1d2834;
+}
+
+.wl-mark--throne .wl-sign--fill {
+  fill: #2a5a78;
+  stroke: #2a5a78;
+}
+
+.wl-mark--throne.wl-mark--open .wl-sign--fill {
+  fill: #3a2600;
+  stroke: #3a2600;
+}
+
+.wl-mark__pulse {
+  fill: none;
+  stroke: var(--wl-open-glow);
+  stroke-width: 4px;
+  animation: wl-breathe 2.2s ease-in-out infinite;
+}
+
+@keyframes wl-breathe {
+  0%,
+  100% {
+    stroke-opacity: 0.25;
+  }
+
+  50% {
+    stroke-opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wl-mark__pulse {
+    animation: none;
+  }
+}
+
+.wl-mark__damage {
+  fill: none;
+  stroke: var(--wl-damage);
+  stroke-width: 4px;
+  stroke-linecap: round;
+}
+
+.wl-mark__pick-shade {
+  fill: none;
+  stroke: #06121e;
+  stroke-width: 6px;
+}
+
+.wl-mark__pick {
+  fill: rgba(255, 255, 255, 0.2);
+  stroke: #ffffff;
+  stroke-width: 3px;
+}
+
+.wl-mark__tag rect {
+  fill: #06121e;
+  stroke: #ffffff;
+  stroke-width: 1.5px;
+}
+
+.wl-mark__tag text {
+  fill: #ffffff;
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.wl-mark__blocker {
+  fill: none;
+  stroke: var(--wl-open);
+  stroke-width: 2.5px;
+  stroke-dasharray: 4 3;
+}
+
+.wl-mark--lit .wl-mark__shape,
+.wl-mark:focus-visible .wl-mark__shape {
+  stroke: #ffffff;
+  stroke-width: 4px;
+}
+
+.wl-mark__call-dot {
+  fill: #0d2236;
+  stroke: #6fe3ff;
+  stroke-width: 2px;
+}
+
+.wl-mark__call {
+  pointer-events: none;
+}
+
+/* Names: off at the default zoom; on once zoomed in far enough for every one to fit. */
+.wl-mark__name {
   display: none;
+  fill: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  paint-order: stroke;
+  stroke: rgba(4, 12, 20, 0.92);
+  stroke-width: 3.5px;
+  pointer-events: none;
 }
 
-/* ── B: Frozen Frontier, full screen ────────────────────────────── */
+.wl-flake--names .wl-mark__name {
+  display: inline;
+}
+
+/* The mouse's name tip. */
+.wl-tip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 3px var(--space-2);
+  border-radius: var(--radius-sm);
+  background: rgba(6, 18, 30, 0.92);
+  color: #ffffff;
+  font-size: var(--text-sm);
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Zoom: in, out, the whole snowflake; top right of the map. */
+.wl-zoom {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.wl-zoom__btn {
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(191, 233, 255, 0.55);
+  border-radius: var(--radius-sm);
+  background: rgba(6, 18, 30, 0.82);
+  color: #eaf7ff;
+  font: inherit;
+  font-size: 1.2rem;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* The key, over the map's foot. */
+.wl-legend {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-xs, 0.75rem);
+  color: var(--colour-text-secondary);
+}
+
+.wl-legend__item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.wl-legend__mark {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--wl-leaf);
+  border-radius: 50%;
+  font-size: 9px;
+  color: #1b1405;
+}
+
+.wl-legend__mark--open {
+  border: 0;
+  border-radius: 0;
+  background: var(--wl-open);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.wl-legend__mark--cleared {
+  background: var(--wl-cleared);
+}
+
+.wl-legend__mark--locked {
+  border-radius: 2px;
+  background: #3b4757;
+}
+
+.wl-legend__mark--waiting {
+  width: 13px;
+  height: 13px;
+  border-radius: 1px;
+  background: #8c99a8;
+  transform: rotate(45deg);
+}
+
+.wl-legend__mark--junction {
+  border-color: var(--wl-junction);
+  border-radius: 3px;
+  background: #3b4757;
+}
+
+.wl-summary__ready {
+  margin: 0;
+  font-weight: 800;
+  color: var(--wl-open);
+}
+
+/* ── B: Frostmaw Expanse, full screen ───────────────────────────── */
 
 .popup-backdrop:has(.wasteland--b) {
   padding: 0;
@@ -676,545 +955,152 @@
   margin-top: 30px;
   max-height: none;
   border-radius: 0;
-  --wl-ground: radial-gradient(circle at 50% 45%, #1d4566 0%, #0d2337 55%, #050d16 100%);
 }
 
-.wasteland--b {
-  display: flex;
-  flex-direction: column;
-}
-
-.wasteland--b > .panel__body {
-  display: flex;
+.wl-stage {
+  display: grid;
   flex: 1 1 auto;
-  min-height: 0;
-  max-height: none;
-  padding: 0;
-}
-
-.wl-b__stage {
-  position: relative;
-  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr) 18rem;
+  gap: var(--space-3);
   min-height: 0;
 }
 
-.wl-b__scroll {
+.wl-pane--map > .wl-legend {
   position: absolute;
-  inset: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-
-.wasteland--b .wl-map {
-  width: max(100%, 62rem);
-  height: max(100%, 62rem);
-  border-radius: 0;
-}
-
-.wl-b__pill {
-  position: absolute;
-  top: var(--space-2);
-  left: 50%;
-  transform: translateX(-50%);
-  padding: var(--space-1) var(--space-3);
-  border-radius: 999px;
-  max-width: calc(100% - 2 * var(--space-2));
-  background: rgba(5, 13, 22, 0.8);
-  color: var(--colour-text);
-  text-align: center;
+  bottom: var(--space-2);
+  left: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: rgba(6, 18, 30, 0.8);
+  color: #d3e6f3;
   pointer-events: none;
 }
 
-.wl-b__card .wl-card,
-.wl-b__drawer {
-  background: #12263a;
-}
-
-.wl-b__card {
-  position: absolute;
-  bottom: var(--space-3);
-  left: var(--space-3);
-  width: min(22rem, calc(100% - 2 * var(--space-3)));
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-}
-
-.wl-b__drawer {
-  position: absolute;
-  top: var(--space-2);
-  right: var(--space-2);
-  bottom: var(--space-2);
-  width: min(22rem, calc(100% - 2 * var(--space-2)));
-  padding: var(--space-3);
-  border-radius: var(--radius-md);
-  background: #12263a;
-  overflow-y: auto;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-}
-
-.wl-b__drawer-close {
-  float: right;
-  min-width: 44px;
-  min-height: 44px;
-}
-
-.wl-b__dock {
-  display: flex;
+/* The dock: on a computer the rail shows the targets already; phones use it to open the area under the map. */
+.wl-dock-row {
+  display: none;
+  flex: none;
   justify-content: center;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-2) max(var(--space-2), env(safe-area-inset-bottom));
-  background: var(--colour-surface-raised);
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 .wl-dock {
-  min-height: 48px;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--colour-border-strong);
-  border-radius: var(--radius-md);
-  background: var(--colour-surface-control);
-  color: var(--colour-text-strong);
-  font: inherit;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-/* ── C: Frost Astrolabe ─────────────────────────────────────────── */
-
-.wasteland--c {
-  --wl-ground: radial-gradient(circle at 50% 50%, #1b2f55 0%, #0e1a33 60%, #080f1f 100%);
-}
-
-.wasteland--c .wl .wl-segments {
-  display: flex;
-}
-
-.wl-c__grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 20rem;
-  gap: var(--space-3);
-  flex: 1 1 auto;
-  min-height: 0;
-}
-
-.wl-c__overview {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-height: 0;
-}
-
-.wl-c__overview .wl-map {
-  height: min(52vh, 30rem);
-  height: min(52dvh, 30rem);
-}
-
-.wl-jump {
-  min-height: 48px;
-  border: 1px solid var(--wl-open);
-  border-radius: var(--radius-md);
-  background: rgba(255, 201, 64, 0.12);
-  color: var(--colour-text-strong);
-  font: inherit;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.wl-arms {
-  display: grid;
-  gap: var(--space-1);
-}
-
-.wl-arms__row {
-  display: grid;
-  grid-template-columns: 4.5rem 1fr auto;
-  align-items: center;
+  flex: 1 1 0;
   min-height: 44px;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--colour-border-subtle);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--colour-border);
   border-radius: var(--radius-sm);
   background: var(--colour-surface-sunken);
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.wl-arms__open {
-  color: var(--wl-open);
-  font-weight: 800;
-}
-
-.wl-arms__none {
-  color: var(--colour-text-secondary);
-}
-
-.wl-c__arm {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-height: 0;
-  overflow-y: auto;
-  padding: var(--space-2);
-  border-radius: var(--radius-md);
-  background: var(--wl-ground);
-}
-
-.wl-c__nav {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.wl-c__step,
-.wl-c__all {
-  min-width: 44px;
-  min-height: 44px;
-  border: 1px solid var(--colour-border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--colour-surface-control);
-  color: var(--colour-text-strong);
+  color: var(--colour-text-strong, inherit);
   font: inherit;
   font-weight: 800;
   cursor: pointer;
 }
 
-.wl-c__all {
-  margin-left: auto;
-  padding: 0 var(--space-3);
+.wl-dock[aria-pressed="true"] {
+  background: var(--colour-surface-selected);
 }
 
-.wl-c__arm-name {
-  color: var(--wl-ice);
+/* ── C: the list beside the territories ─────────────────────────────── */
+
+.wl-rail--list .wl-row {
+  scroll-margin: var(--space-2);
 }
 
-.wl-tree {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.wl-tree__row {
-  position: relative;
-  display: grid;
-  gap: 4px;
-  justify-items: center;
-}
-
-/* The line down to the next ring. */
-.wl-tree__row + .wl-tree__row::before {
-  content: "";
-  position: absolute;
-  top: -10px;
-  left: 50%;
-  width: 3px;
-  height: 12px;
-  background: var(--wl-link-dark);
-}
-
-.wl-tree__ring {
-  font-size: var(--text-xs, 0.75rem);
-  font-weight: 800;
-  color: var(--colour-text-secondary);
-}
-
-.wl-tree__plaques {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-2);
-}
-
-.wl-plaque {
-  position: relative;
-  display: grid;
-  grid-template-columns: 1.6rem auto;
-  align-items: center;
-  gap: 0 var(--space-1);
-  min-width: 7.5rem;
-  min-height: 50px;
-  padding: var(--space-1) var(--space-2);
-  border: 2px solid #ffd0d3;
-  border-radius: 999px;
-  background: var(--wl-leaf);
-  color: #ffffff;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  overflow: hidden;
-}
-
-.wl-plaque--junction {
-  border-radius: var(--radius-md);
-  border-color: #d8ffe9;
-  background: var(--wl-junction);
-  min-width: 9rem;
-}
-
-.wl-plaque--throne {
-  border-radius: var(--radius-md);
-  border-color: #ffffff;
-  background: linear-gradient(135deg, #a9e6ff, #5bb4e0);
-  color: #0b2233;
-  min-width: 11rem;
-}
-
-.wl-plaque__icon {
-  grid-row: 1 / span 2;
-  font-size: 1.1rem;
-}
-
-.wl-plaque__name {
-  font-weight: 900;
-}
-
-.wl-plaque__state {
-  font-size: var(--text-xs, 0.75rem);
-  font-weight: 700;
-}
-
-.wl-plaque__bar {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: var(--wl-damage);
-  height: 4px;
-  background: var(--wl-damage);
-}
-
-.wl-plaque--open {
-  box-shadow: 0 0 0 3px var(--wl-open), 0 0 14px var(--wl-open-glow);
-}
-
-.wl-plaque--cleared {
-  background: #2e6e66;
-  border-color: var(--wl-cleared);
-  opacity: 0.85;
-}
-
-.wl-plaque--locked {
-  background: #3a4656;
-  border-color: var(--wl-locked);
-}
-
-.wl-plaque--waiting {
-  background: rgba(77, 91, 109, 0.6);
-  border-style: dashed;
-  border-color: var(--wl-locked);
-}
-
-.wl-plaque--selected {
-  outline: 3px solid #ffffff;
-  outline-offset: 2px;
-}
-
-/* ── D: Operations Board ────────────────────────────────────────── */
-
-.wl-d__head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-2);
-  align-items: stretch;
-}
-
-.wl-d__trophy {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--wl-throne);
-  border-radius: var(--radius-sm);
-  font-weight: 800;
-  white-space: nowrap;
-}
-
-.wl-d__grid {
-  display: grid;
-  grid-template-columns: 22rem minmax(0, 1fr);
-  gap: var(--space-3);
-  flex: 1 1 auto;
-  min-height: 0;
-}
-
-.wasteland--d .wl-pane--map {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.wasteland--d .wl-pane--map .wl-map {
-  height: 20rem;
-}
-
-.wasteland--d .wl-pane--deck {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  max-height: min(60vh, 34rem);
-  max-height: min(60dvh, 34rem);
-  overflow-y: auto;
-}
-
-.wasteland--d .wl-pane--calls {
-  display: none;
-}
-
-.wl-d__sos {
-  min-height: 48px;
-  border: 1px solid #6fe3ff;
-  border-radius: var(--radius-md);
-  background: rgba(111, 227, 255, 0.14);
-  color: var(--colour-text-strong);
-  font: inherit;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-/* D on desktop: Friends replaces the deck. */
-.wasteland--d .wl[data-view="calls"] .wl-pane--deck {
-  display: none;
-}
-
-.wasteland--d .wl[data-view="calls"] .wl-pane--calls {
-  display: block;
-}
-
-.wasteland--d .wl .wl-segments {
-  display: flex;
-}
-
-/* ── Phone ──────────────────────────────────────────────────────── */
+/* ── Phones ─────────────────────────────────────────────────────── */
 
 @media (max-width: 620px), (max-height: 500px) {
-  .wasteland {
-    width: min(94vw, 40rem);
+  .wasteland--a,
+  .wasteland--c {
+    width: 100vw;
+    height: calc(100vh - 30px);
+    height: calc(100dvh - 30px);
+    max-height: none;
+    margin-top: 30px;
+    border-radius: 0;
   }
 
-  .wasteland .wl .wl-segments {
+  .popup-backdrop:has(.wasteland--a),
+  .popup-backdrop:has(.wasteland--c) {
+    padding: 0;
+  }
+
+  .wasteland > .panel__body {
+    padding: var(--space-2);
+  }
+
+  /* The strip says the next ring; the five day chips were too cramped (critique r1). */
+  .wl-thaw {
+    display: none;
+  }
+}
+
+/* B on a phone: the dock opens the targets or the friends' calls; the rail is kept for when something is open. */
+@media (max-width: 620px), (max-height: 500px) {
+  .wl-dock-row {
     display: flex;
   }
 
-  .wl-thaw__name {
-    display: none;
-  }
-
-  .wl-segment {
-    padding: 0 var(--space-1);
-  }
-
-  /* A: one view at a time; the card is a sheet. */
-  .wl-a__grid {
+  .wl-stage {
     grid-template-columns: minmax(0, 1fr);
-    overflow-y: auto;
   }
 
-  .wasteland--a .wl-rail {
+  .wl-stage:not(.wl-stage--open) > .wl-rail {
     display: none;
   }
 
-  .wasteland--a .wl-pane {
+  .wasteland--b .wl-legend {
     display: none;
   }
+}
 
-  .wasteland--a .wl[data-view="map"] .wl-pane--map,
-  .wasteland--a .wl[data-view="list"] .wl-pane--list,
-  .wasteland--a .wl[data-view="calls"] .wl-pane--calls {
-    display: block;
+/* Upright phone: the map on top, the card or list under it in space of its own (it scrolls, the map stays). */
+@media (max-width: 620px) {
+  .wl-grid,
+  .wl-stage {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
   }
 
-  .wasteland--a .wl-pane--map {
-    height: auto;
-    aspect-ratio: 1;
+  /* The same map height whatever is picked (critique r2: the yards moved as the card opened). */
+  .wl-pane--map {
+    flex: none;
+    height: min(calc(100vw - 2 * var(--space-2)), 52vh);
+    height: min(calc(100vw - 2 * var(--space-2)), 52dvh);
   }
 
-  .wl-sheet {
-    display: block;
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    max-height: 60%;
+  .wl-grid > .wl-rail,
+  .wl-stage > .wl-rail {
+    flex: 1 1 auto;
+    min-height: 0;
     overflow-y: auto;
-    padding: var(--space-2);
-    background: var(--colour-surface-base);
-    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.5);
   }
 
-  .wasteland--a .panel__body {
-    position: relative;
-  }
 
-  /* B: the map is wider than the phone; it scrolls. */
-  .wasteland--b .wl-map {
-    width: 52rem;
-    height: 52rem;
-  }
 
-  .wl-b__dock .wl-dock {
-    flex: 1 1 0;
-    padding: 0 var(--space-1);
+  .wl-dock {
+    padding: 0 var(--space-2);
     font-size: var(--text-sm);
   }
+}
 
-  /* C: the overview, the arm or the friends, stacked; the whole view scrolls. */
-  .wl-c__grid {
-    display: flex;
-    flex-direction: column;
-    overflow-y: auto;
+/* Phone on its side: map left, card right, both the window's height. */
+@media (max-height: 500px) and (min-width: 620.02px) {
+  .wl-grid,
+  .wl-stage.wl-stage--open {
+    grid-template-columns: minmax(0, 1fr) minmax(14rem, 16rem);
   }
 
-  .wl-c__grid > * {
-    flex: none;
-  }
-
-  .wl-c__overview .wl-map {
-    height: auto;
-    aspect-ratio: 1;
-  }
-
-  .wasteland--c .wl[data-view="overview"] .wl-rail {
+  .wl-thaw {
     display: none;
   }
 
-  .wl-c__arm {
-    overflow: visible;
-  }
-
-  .wl-plaque {
-    min-width: 6.5rem;
-  }
-
-  /* D: the deck, the radar or the friends. */
-  .wl-d__head {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .wl-d__trophy {
+  .wasteland .wl-legend {
     display: none;
   }
 
-  .wl-d__grid {
-    grid-template-columns: minmax(0, 1fr);
-    overflow-y: auto;
-  }
-
-  .wasteland--d .wl-pane {
-    display: none !important;
-  }
-
-  .wasteland--d .wl[data-view="deck"] .wl-pane--deck,
-  .wasteland--d .wl[data-view="calls"] .wl-pane--calls,
-  .wasteland--d .wl[data-view="map"] .wl-pane--map {
-    display: flex !important;
-    flex-direction: column;
-    max-height: none;
-  }
-
-  .wasteland--d .wl-pane--map .wl-map {
-    height: auto;
-    aspect-ratio: 1;
-  }
 }
 
 /* The Frozen Rift's badge in the yard (`game/yard/plugins/frozenRift.ts`), over the rift. */
@@ -1222,26 +1108,19 @@
   position: fixed;
   top: 0;
   left: 0;
-  min-height: 40px;
-  padding: 0 var(--space-3);
-  border: 2px solid #bfe9ff;
+  min-height: 34px;
+  padding: 0 var(--space-2);
+  border: 1.5px solid rgb(127 211 255 / 70%);
   border-radius: 999px;
   background: rgba(13, 34, 54, 0.88);
   color: #eaf7ff;
   font: inherit;
+  font-size: var(--text-sm);
   font-weight: 900;
   white-space: nowrap;
   box-shadow: 0 0 14px rgba(95, 214, 255, 0.7);
   cursor: pointer;
   animation: wl-badge 2.4s ease-in-out infinite;
-}
-
-.frozen-rift-badge--a {
-  border-radius: var(--radius-sm);
-}
-
-.frozen-rift-badge--c {
-  min-width: 40px;
 }
 
 @keyframes wl-badge {
@@ -1261,16 +1140,13 @@
   }
 }
 
-/* Classic (the Flash skin's light parchment): the ice-blue words go dark. */
+
+/* Classic (the Flash skin's light parchment): the ice-blue words on the window go dark; the map keeps its night. */
 :root[data-skin="flash"] .wasteland {
   --wl-ice: #12446b;
 }
 
-:root[data-skin="flash"] .wl-arms__open {
+:root[data-skin="flash"] .wl-summary__ready {
   color: #9a5a00;
 }
 
-:root[data-skin="flash"] .wl-c__arm .wl-c__arm-name,
-:root[data-skin="flash"] .wl-c__arm .wl-countdown {
-  color: #bfe9ff;
-}

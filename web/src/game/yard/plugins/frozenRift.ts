@@ -1,15 +1,17 @@
 import { frostChainOf } from "@/game/raid/frostChain";
-import { FrozenRift, RIFT_TAP, riftSpot } from "@/game/wasteland/FrozenRift";
+import { FrozenRift, RIFT_SPOT, RIFT_TAP, riftTake } from "@/game/wasteland/FrozenRift";
 import { openWasteland, openWastelandScreen, wastelandLook } from "@/game/wasteland/wastelandEntry";
 import { takeWastelandReturn, wastelandAttacker, wastelandLandedWords } from "@/game/wasteland/wastelandAttack";
 import { yardToWorld } from "@/game/yard/YardGrid";
 import { YARD_PLUGINS, type YardPlugin } from "../yardPlugins";
 
 /**
- * Own-yard plugin for the Frozen Rift (Frostmaw's Christmas event): while the
- * load says the rift is open (`frostchain.rift`: step 5 landed in the run on
- * now, won or lost), it stands just outside the plot's north-west border with a
- * small "Frozen Rift" badge over it. A tap on either opens the Frozen
+ * Own-yard plugin for the Frostmaw portal, the Frozen Rift (Frostmaw's
+ * Christmas event): while the load says the rift is open (`frostchain.rift`:
+ * step 5 landed in the run on now, won or lost), the painted portal stands far
+ * out on the grass north of the plot (`game/wasteland/FrozenRift.ts`
+ * `RIFT_SPOT`, behind where the Trojan Horse waits) with a small "Frozen
+ * Wasteland" badge over it. A tap on either opens the Frozen
  * Wasteland's map (`game/wasteland/wastelandEntry.ts`). It goes with the
  * event: the load stops saying so.
  */
@@ -23,14 +25,14 @@ export const frozenRiftPlugin: YardPlugin = (mounts) => {
   if (frostChainOf(store.save)?.rift !== true) return;
 
   const look = wastelandLook();
-  const rift = new FrozenRift(look);
+  const rift = new FrozenRift(riftTake());
   renderer.standAmongBuildings(rift.view);
 
   // The badge: a real button over the rift, so a keyboard and a screen reader reach it too.
   const badge = document.createElement("button");
   badge.type = "button";
-  badge.className = `frozen-rift-badge frozen-rift-badge--${look}`;
-  badge.textContent = look === "d" ? "❄ Wasteland" : "❄ Frozen Rift";
+  badge.className = "frozen-rift-badge";
+  badge.textContent = "❄ Frozen Wasteland";
   badge.setAttribute("aria-label", "Frozen Rift: open the Frozen Wasteland");
   // First in the overlay, so the HUD and windows stack over it.
   overlay.content.prepend(badge);
@@ -59,11 +61,10 @@ export const frozenRiftPlugin: YardPlugin = (mounts) => {
   const world = () => {
     const bounds = renderer.shown?.bounds;
     if (!bounds) return null;
-    const spot = riftSpot(bounds.yardWidth, bounds.yardHeight);
-    return { bounds, at: yardToWorld(bounds, spot.x, spot.y) };
+    return { bounds, at: yardToWorld(bounds, RIFT_SPOT.x, RIFT_SPOT.y) };
   };
 
-  // A tap on the rift itself (it stands outside the plot, so no building competes).
+  // A tap on the portal itself (it stands outside the plot; only a player's decoration out there could compete).
   let press: { x: number; y: number } | null = null;
   const down = (event: PointerEvent): void => {
     press = { x: event.clientX, y: event.clientY };
@@ -91,7 +92,8 @@ export const frozenRiftPlugin: YardPlugin = (mounts) => {
       rift.place(placed.bounds);
       rift.pose((now - started) / 1000);
       const box = canvas.getBoundingClientRect();
-      const screen = camera.worldToScreen({ x: placed.at.x, y: placed.at.y - (look === "b" || look === "d" ? 130 : 60) });
+      // The badge just over the picture's top (the tallest take stands 227 px over the spot).
+      const screen = camera.worldToScreen({ x: placed.at.x, y: placed.at.y - 236 });
       badge.style.transform = `translate(${Math.round(box.left + screen.x)}px, ${Math.round(box.top + screen.y)}px) translate(-50%, -100%)`;
       const inView = screen.x > -40 && screen.y > -40 && screen.x < box.width + 40 && screen.y < box.height + 40;
       badge.hidden = !inView;
@@ -101,14 +103,9 @@ export const frozenRiftPlugin: YardPlugin = (mounts) => {
   frame = requestAnimationFrame(step);
 
   if (import.meta.env.DEV) {
-    // For the clips: the camera on the rift, and the map opened.
+    // For the clips: the camera on the portal (a little north of its foot, so the whole picture shows), and the map opened.
     (globalThis as Record<string, unknown>)["__frozenRift"] = {
-      focus: () => {
-        const placed = world();
-        if (!placed) return;
-        const spot = riftSpot(placed.bounds.yardWidth, placed.bounds.yardHeight);
-        mounts.scene.centreOn(spot.x + 40, spot.y);
-      },
+      focus: () => mounts.scene.centreOn(RIFT_SPOT.x - 70, RIFT_SPOT.y - 70),
       open,
     };
   }
