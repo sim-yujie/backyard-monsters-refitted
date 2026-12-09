@@ -45,7 +45,8 @@ export interface YardSceneControls {
   /** The Map door: Map Room 1 or 2, or the way to build a Map Room. */
   openMap(): void;
   openMonsters(tab: MonstersTabId, focus?: MonstersFocus): void;
-  openShop(): void;
+  /** Opens the Shop; with "repairs", scrolled to its Repairs card (Flash's `STORE.ShowB(3, 1, ["FIX"])`). */
+  openShop(section?: "repairs"): void;
   /** Centres the camera on a yard point (`buildingdata` X/Y units). */
   centreOn(x: number, y: number): void;
   /** Whether the Yard Planner is open (the guide waits; tips do not show over it). */

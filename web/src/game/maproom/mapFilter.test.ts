@@ -1,6 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { CellType, type MapCell, type PlayerCell, type WildMonsterCell } from "@/api/types";
-import { CampState, cellMatchesFilter, countMatches, filterOn, KitFilter, NO_FILTER, sameFilter, type MapFilter } from "./mapFilter";
+import {
+  CampState,
+  cellMatchesFilter,
+  countMatches,
+  filterOn,
+  IDLE_ONLY_KEY,
+  KitFilter,
+  NO_FILTER,
+  openingFilter,
+  readIdleOnly,
+  sameFilter,
+  writeIdleOnly,
+  type MapFilter,
+} from "./mapFilter";
 
 const camp = (overrides: Partial<WildMonsterCell> = {}): WildMonsterCell => ({
   uid: 0,
@@ -92,5 +105,35 @@ describe("mapFilter", () => {
     expect(countMatches([zone], { ...NO_FILTER, camps: CampState.DESTROYED })).toEqual({ outposts: 0, camps: 1 });
     expect(countMatches([zone], { ...NO_FILTER, idleOnly: true })).toEqual({ outposts: 1, camps: 0 });
     expect(countMatches([zone], NO_FILTER)).toEqual({ outposts: 0, camps: 0 });
+  });
+});
+
+describe("the opening filter (owner, 9 Dec, Review Desk)", () => {
+  const memoryStore = () => {
+    const items = new Map<string, string>();
+    return { getItem: (key: string) => items.get(key) ?? null, setItem: (key: string, value: string) => void items.set(key, value) };
+  };
+
+  it("keeps Only idle workers until it is turned off, and nothing else", () => {
+    const store = memoryStore();
+    expect(openingFilter(store)).toEqual(NO_FILTER);
+    writeIdleOnly(true, store);
+    expect(store.getItem(IDLE_ONLY_KEY)).toBe("1");
+    expect(openingFilter(store)).toEqual({ ...NO_FILTER, idleOnly: true });
+    writeIdleOnly(false, store);
+    expect(openingFilter(store)).toEqual(NO_FILTER);
+  });
+
+  it("starts off when the browser's storage cannot be read", () => {
+    const broken = {
+      getItem: () => {
+        throw new Error("blocked");
+      },
+      setItem: () => {
+        throw new Error("full");
+      },
+    };
+    expect(() => writeIdleOnly(true, broken)).not.toThrow();
+    expect(readIdleOnly(broken)).toBe(false);
   });
 });

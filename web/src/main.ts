@@ -177,6 +177,13 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       return modal ? previewFrostReveal(modal) : null;
     };
   });
+  // "Call the repairman!" at its busiest count (owner, 9 Dec 2026): `__damageWindow(count?)`.
+  void import("@/ui/yard/damageWindowPreview").then(({ previewDamageWindow }) => {
+    (globalThis as Record<string, unknown>)["__damageWindow"] = (count?: number) => {
+      const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+      return modal ? previewDamageWindow(modal, count) : null;
+    };
+  });
   // A battle event clear's pick pop-up at its busiest (beta 10): `__clearPick("pick" | "crystal")`.
   void import("@/ui/events/clearPrizePreview").then(({ previewClearPick }) => {
     (globalThis as Record<string, unknown>)["__clearPick"] = (state?: "pick" | "crystal") => {

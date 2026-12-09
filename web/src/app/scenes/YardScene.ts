@@ -2057,9 +2057,11 @@ export class YardScene implements Scene {
   /**
    * Opens the Shop (§8.2): the HUD's Shiny counter and the General Store's
    * Open Shop button come here. It docks where the Monsters screen does, so
-   * that one closes. Own yard only, and not over the planner.
+   * that one closes. Own yard only, and not over the planner. With
+   * "repairs" it opens on its Repairs card: "Repair Now" in the damaged
+   * buildings window (`plugins/damageWindow.ts`).
    */
-  private openShop(): void {
+  private openShop(section?: "repairs"): void {
     const binding = this.binding;
     const context = this.context;
     if (!binding || !context || this.planner) return;
@@ -2072,7 +2074,7 @@ export class YardScene implements Scene {
     this.defences?.close();
     this.hud?.achievements?.close();
     this.shop ??= new ShopScreen({ binding }).mount(context.overlay.content);
-    this.shop.open();
+    this.shop.open(section);
   }
 
   /* ── Build ──────────────────────────────────────────────────────────── */
@@ -3531,7 +3533,7 @@ export class YardScene implements Scene {
       selectedBuilding: () => this.selected?.id ?? null,
       openMap: () => this.openMap(),
       openMonsters: (tab, focus) => this.openMonsters(tab, focus),
-      openShop: () => this.openShop(),
+      openShop: (section) => this.openShop(section),
       centreOn: (x, y) => {
         const camera = this.camera;
         if (!camera) return;

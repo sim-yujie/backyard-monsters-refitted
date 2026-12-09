@@ -1,0 +1,198 @@
+/*
+ * "Call the repairman!" (`DamageWindow.ts`): Flash's damaged-buildings
+ * window in the game's own window look for the skin. sol's direction A
+ * (standing in for neon, r0): Flash's monster (both looks) on the left at its own 159 x 129, never enlarged,
+ * the words beside it, both answers at the foot, the highlighted Repair Now
+ * on the right. r1: the quieter answer is the game's ghost button (as the
+ * Wild Monster Alert's Prepare defences), the pair sits at the right on
+ * wide screens, 48 px tall, with 13 px hints.
+ */
+
+.damage-window {
+  width: min(calc(100vw - 32px), 31.75rem);
+}
+
+.damage-window .panel__body {
+  display: grid;
+  gap: var(--space-4);
+  /* The title plate already sits over the top edge (sol r2: trim 6-8 px). */
+  padding-top: var(--space-2);
+}
+
+.damage-window__body {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.damage-window__head {
+  display: grid;
+  grid-template-columns: 159px minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: center;
+}
+
+.damage-window__picture {
+  display: block;
+  width: 159px;
+  height: 129px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 0 var(--colour-art-shadow));
+}
+
+.damage-window__words {
+  display: grid;
+  gap: 6px;
+}
+
+.damage-window__words p {
+  margin: 0;
+}
+
+.damage-window__count {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: var(--leading-tight);
+  text-wrap: balance;
+}
+
+.damage-window__reason {
+  font-size: var(--text-md);
+  line-height: var(--leading-normal);
+}
+
+/* As the Wild Monster Alert's answers: at the right, each as wide as its words. */
+.damage-window__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+/* Two lines in each answer: the Flash label and a short hint under it. */
+.damage-window .damage-window__answer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: auto;
+  min-height: 48px;
+  min-width: 11rem;
+  padding-block: var(--space-1);
+  text-align: center;
+  white-space: normal;
+}
+
+/* The free answer reads as a button at every size, as the Wild Monster Alert's
+   Prepare defences does (raid.css, neon r1). */
+.damage-window .damage-window__start {
+  border: 2px solid var(--colour-border-strong);
+  background: var(--colour-surface-sunken);
+  box-shadow: 0 2px 0 var(--colour-art-shadow);
+}
+
+.damage-window__label,
+.damage-window__hint {
+  white-space: nowrap;
+}
+
+.damage-window__label {
+  font-size: var(--text-md);
+  line-height: var(--leading-tight);
+}
+
+/* The highlighted plate's hint on a dark backing, so it reads on raw orange
+   and yellow without leaning on its outline (sol r2). */
+.damage-window__now .damage-window__hint {
+  padding: 0 var(--space-2);
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.32);
+}
+
+/* Classic's yellow plate: a solid dark-brown fill reads at 4.5:1 alone (sol r3). */
+:root[data-skin="flash"] .damage-window__now .damage-window__hint {
+  background: rgb(74 40 12 / 0.92);
+  text-shadow: none;
+}
+
+.damage-window__hint {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 16px;
+  text-transform: none;
+}
+
+/* A phone held upright: a smaller monster so the words keep their width,
+   and both answers side by side across the window, equal, so the paid
+   hint has room at 13 px (sol r2). */
+@media (max-width: 620px) {
+  .damage-window__head {
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+
+  .damage-window__picture {
+    width: 96px;
+    height: 78px;
+  }
+
+  .damage-window__count {
+    font-size: var(--text-md);
+  }
+
+  .damage-window__reason {
+    font-size: var(--text-sm);
+  }
+
+  .damage-window__actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  /* 6 px more each side for the answers, so the paid hint clears the
+     plate's rivets and curved ends (sol r3). */
+  .damage-window .panel__body {
+    padding-inline: 10px;
+  }
+
+  .damage-window__head {
+    padding-inline: 6px;
+  }
+
+  .damage-window .damage-window__answer {
+    min-width: 0;
+    padding-inline: 2px;
+  }
+
+  .damage-window__now .damage-window__hint {
+    padding: 0 6px;
+  }
+
+  .damage-window__label {
+    font-size: var(--text-sm);
+  }
+}
+
+/* A phone on its side and any short wide screen: wider and shorter, so the
+   count takes one line and the title plate clears the top bar (sol r1). */
+@media (min-width: 620.02px) and (max-height: 500px) {
+  .damage-window {
+    width: min(calc(100vw - 32px), 37.5rem);
+  }
+
+  .damage-window__head {
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .damage-window__picture {
+    width: 96px;
+    height: 78px;
+  }
+
+  .damage-window__body {
+    gap: var(--space-3);
+  }
+}

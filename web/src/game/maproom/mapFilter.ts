@@ -75,6 +75,46 @@ export const NO_FILTER: MapFilter = {
   tribes: [],
 };
 
+/**
+ * Where "Only idle workers" is kept: in this browser, so it lasts until the player turns it off,
+ * across leaving the map and reloads (owner, 9 Dec 2026, Review Desk). Not per account, like "My range".
+ */
+export const IDLE_ONLY_KEY = "bymr.map.idleOnly";
+
+type KeyStore = Pick<Storage, "getItem" | "setItem">;
+
+const browserStore = (): KeyStore | undefined => {
+  try {
+    return globalThis.localStorage;
+  } catch {
+    return undefined;
+  }
+};
+
+/** Whether "Only idle workers" was on when the player last left it. Off at first. */
+export const readIdleOnly = (store: KeyStore | undefined = browserStore()): boolean => {
+  try {
+    return store?.getItem(IDLE_ONLY_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+
+export const writeIdleOnly = (on: boolean, store: KeyStore | undefined = browserStore()): void => {
+  try {
+    store?.setItem(IDLE_ONLY_KEY, on ? "1" : "0");
+  } catch {
+    // Private windows and full storage: the choice lasts this visit only.
+  }
+};
+
+/**
+ * The filter a map visit opens with. Only "Only idle workers" is kept (owner, 9 Dec 2026, Review
+ * Desk: "remember it until I turn it off"); the Starter Kit, camps and tribes start at none on
+ * every visit, as the owner first asked (9 Dec 2026).
+ */
+export const openingFilter = (store?: KeyStore): MapFilter => ({ ...NO_FILTER, idleOnly: readIdleOnly(store) });
+
 /** Whether the outposts group narrows anything. */
 export const outpostGroupOn = (filter: MapFilter): boolean => filter.kit !== KitFilter.ALL || filter.idleOnly;
 

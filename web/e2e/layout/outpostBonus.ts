@@ -32,7 +32,7 @@ const OTHERS: Readonly<Record<string, string>> = {
 };
 
 /**
- * The yard's notices (the repair banner, the empty outpost's Kits hint):
+ * The yard's notices (a standing one such as the old repair banner, the empty outpost's Kits hint):
  * the panel must cover none and none may cover it, as the repair banner did
  * on upright screens (9 Dec 2026). Not the explanation, a pop-up of a
  * moment that stands over everything while it is open.
@@ -41,8 +41,8 @@ const NOTICES: Readonly<Record<string, string>> = { "yard notice": ".yard-notice
 
 /**
  * A standing notice in the yard's notice dock, built as Notices.ts builds
- * the repair banner after an attack (DamageBanner.ts; the sandbox yard's banner may be
- * dismissed by an earlier step), unless one already shows; returns whether
+ * one (the old repair banner's words: the longest standing notice the dock
+ * has held), unless one already shows; returns whether
  * it put one there.
  */
 const standInNotice = (): boolean => {
