@@ -519,7 +519,7 @@ export const WINDOWS: readonly WindowCase[] = [
     id: "map-filter",
     label: "Map filter panel",
     panel: ".mr2-filter",
-    items: ".mr2-filter__chip",
+    items: ".mr2-filter__switch, .mr2-filter__jump, .mr2-filter__chip",
     tabs: false,
     inSight: ".mr2-filter__title, .mr2-filter__clear",
     open: openMapFilter,
