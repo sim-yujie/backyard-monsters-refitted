@@ -73,6 +73,18 @@ import {
 import { confirmRemoveGoal, goalsLine, goalsTab, goalsTabIcon, type GoalsHost } from "./goalsTab";
 import { onlineDot } from "@/ui/onlineDot";
 import { seenDims, seenMark } from "@/ui/seenMark";
+import {
+  hasActivity,
+  helpedDetail,
+  helpedTitle,
+  MEMBER_VIEWS,
+  notHelpedCount,
+  outpostsTitle,
+  secondsToUtcMidnight,
+  viewMembers,
+  type MemberView,
+} from "@/game/alliance/memberActivity";
+import { classicLook } from "@/game/classicLook";
 import { Popup } from "@/ui/Popup";
 import { StarEditor } from "@/ui/alliance/StarEditor";
 import { make } from "@/ui/friends/rows";
@@ -80,6 +92,9 @@ import { CountryPicker } from "@/ui/CountryPicker";
 import { countryFlagImage } from "@/ui/countryFlag";
 import { countryName } from "@/game/account/countries";
 import "./alliance.css";
+
+/** The painted outpost flag in the look in use (as the leaderboard's outpost count). */
+const outpostIcon = (): GameIconName => (classicLook() ? "outpostclassic" : "outpost");
 
 /**
  * The alliance window (beta 7 phase 1, design v5 §7): a {@link Popup}, so it
@@ -228,6 +243,37 @@ export const ALLIANCE_TEXT = {
   page: (page: number, pages: number): string => `${page} / ${pages}`,
   level: (level: number): string => `Lv ${level}`,
 } as const;
+
+/** The Members tab's activity view, for the Leader and Officers (owner, 9 Dec 2026). */
+const ACTIVITY_TEXT = {
+  views: "Sort members",
+  sortBy: "Sort by",
+  view: {
+    rank: "Rank",
+    notHelped: "Not helped first",
+    fewestOutposts: "Fewest outposts",
+  } satisfies Record<MemberView, string>,
+  /** A phone's three chips share one row. */
+  viewShort: {
+    rank: "Rank",
+    notHelped: "Not helped",
+    fewestOutposts: "Fewest",
+  } satisfies Record<MemberView, string>,
+  viewTitle: {
+    rank: "Leader, Officers, then Members",
+    notHelped: "Members with no daily quest or goal progress today first",
+    fewestOutposts: "Fewest outposts first",
+  } satisfies Record<MemberView, string>,
+  /** What counts, how many, and when it starts again (Codex stand-in for neon, round 1). */
+  explain: (helped: number, members: number, left: string): string =>
+    `${helped} of ${members} helped today: claimed a daily quest or added to an alliance goal (% = their share of one goal). Resets at 00:00 UTC, in ${left}. Leader and Officers only.`,
+  /** A phone on its side: one line beside the chips (round 2). */
+  explainShort: (helped: number, members: number): string => `${helped} of ${members} helped · resets 00:00 UTC`,
+  helped: "Helped",
+  notHelped: "Not yet",
+  onlyYouSee: "Only the Leader and Officers see who helped today and each member's outposts. Today is the UTC day.",
+  columns: { member: "Member", today: "Helped today", outposts: "Outposts", seen: "Last seen", level: "Level" },
+} as const
 
 const QUICK_KEY = "bymr.allianceQuickType";
 
@@ -424,6 +470,8 @@ export class AllianceWindow {
   // My alliance.
   private members: readonly AllianceMember[] = [];
   private openMember: number | null = null;
+  /** The Leader's and Officers' Members view: all, not helped today, fewest outposts. */
+  private memberView: MemberView = "rank";
   private confirming: { readonly userid: number; readonly action: MemberAction } | null = null;
   private editing: "advert" | "rename" | "type" | null = null;
   private leaving = false;
@@ -1797,10 +1845,96 @@ export class AllianceWindow {
     list.setAttribute("role", "list");
     const officers = officerCount(this.members);
     const me = this.myId() ?? -1;
-    list.append(...this.members.map((member) => this.memberRow(alliance, member, memberActions(alliance, member, me, officers))));
+    const activity = hasActivity(this.members);
+    if (activity) nodes.push(this.activityBar(), this.columnHeads());
+    const shown = activity ? viewMembers(this.members, this.memberView) : this.members;
+    list.append(...shown.map((member) => this.memberRow(alliance, member, memberActions(alliance, member, me, officers))));
     nodes.push(list);
+    // A short screen (a phone on its side): the note goes under the list, so the rows start higher.
+    if (activity) nodes.push(make("p", "alliance__activity-note alliance__activity-note--foot", this.resetsNote()));
     if (canInvite(alliance)) nodes.push(this.inviteBox());
     return nodes;
+  }
+
+  /** All / Not helped today (N) / Fewest outposts, and when "today" ends (the UTC day). */
+  private activityBar(): HTMLElement {
+    const bar = make("div", "alliance__activity-bar");
+    const chips = make("div", "alliance__filters alliance__views");
+    chips.setAttribute("role", "group");
+    chips.setAttribute("aria-label", ACTIVITY_TEXT.views);
+    chips.append(make("span", "alliance__views-label", ACTIVITY_TEXT.sortBy));
+    for (const view of MEMBER_VIEWS) {
+      const chip = make("button", "alliance__chip alliance__filter alliance__view");
+      chip.type = "button";
+      chip.title = ACTIVITY_TEXT.viewTitle[view];
+      chip.setAttribute("aria-pressed", String(this.memberView === view));
+      if (view === "fewestOutposts") chip.append(gameIcon(outpostIcon(), { size: 16, decorative: true }));
+      chip.setAttribute("aria-label", ACTIVITY_TEXT.view[view]);
+      chip.append(
+        make("span", "alliance__chip-word alliance__view-long", ACTIVITY_TEXT.view[view]),
+        make("span", "alliance__chip-word alliance__view-short", ACTIVITY_TEXT.viewShort[view]),
+      );
+      chip.addEventListener("click", () => {
+        if (this.memberView === view) return;
+        this.memberView = view;
+        this.openMember = null;
+        this.confirming = null;
+        this.render();
+      });
+      chips.append(chip);
+    }
+    const resets = make("p", "alliance__activity-note alliance__activity-note--head", this.resetsNote());
+    resets.title = ACTIVITY_TEXT.onlyYouSee;
+    const members = this.members.length;
+    const short = make("p", "alliance__activity-note alliance__activity-note--short", ACTIVITY_TEXT.explainShort(members - notHelpedCount(this.members), members));
+    short.title = this.resetsNote();
+    bar.append(chips, resets, short);
+    return bar;
+  }
+
+  private resetsNote(): string {
+    const members = this.members.length;
+    return ACTIVITY_TEXT.explain(members - notHelpedCount(this.members), members, formatCountdown(secondsToUtcMidnight(this.now())));
+  }
+
+  /** Desktop and iPad: a head over the columns (a phone folds the columns into the row and has none). */
+  private columnHeads(): HTMLElement {
+    const head = make("div", "alliance__cols");
+    head.setAttribute("aria-hidden", "true");
+    const text = ACTIVITY_TEXT.columns;
+    const activity = make("span", "alliance__activity");
+    activity.append(make("span", "alliance__today", text.today), make("span", "alliance__outposts", text.outposts));
+    const side = make("span", "alliance__side");
+    side.append(make("span", "alliance__seen", text.seen), make("span", "alliance__level", text.level));
+    head.append(make("span", "alliance__cols-member", text.member), activity, side);
+    return head;
+  }
+
+  /**
+   * The Leader's and Officers' columns (owner, 9 Dec 2026): helped today, with
+   * what they did, and the outposts they hold. Beside last seen on a desktop
+   * or iPad; folded under the name on a phone.
+   */
+  private activityCells(member: AllianceMember): HTMLElement | null {
+    const activity = member.activity;
+    if (!activity) return null;
+    const cells = make("span", "alliance__activity");
+    const today = make("span", "alliance__today");
+    const helped = make("span", `alliance__helped${activity.helped_today ? " is-helped" : ""}`);
+    helped.title = helpedTitle(activity);
+    helped.setAttribute("role", "img");
+    helped.setAttribute("aria-label", helpedTitle(activity));
+    const words = activity.helped_today ? helpedDetail(activity) || ACTIVITY_TEXT.helped : ACTIVITY_TEXT.notHelped;
+    if (activity.helped_today) helped.append(make("span", "alliance__helped-mark", "✓"));
+    helped.append(make("span", "alliance__helped-word", words));
+    today.append(helped);
+    const outposts = make("span", `alliance__outposts${activity.outposts === 0 ? " is-none" : ""}`);
+    outposts.title = outpostsTitle(activity.outposts);
+    outposts.setAttribute("role", "img");
+    outposts.setAttribute("aria-label", outpostsTitle(activity.outposts));
+    outposts.append(gameIcon(outpostIcon(), { size: 16, decorative: true }), make("span", "alliance__outposts-count", formatAmount(activity.outposts)));
+    cells.append(today, outposts);
+    return cells;
   }
 
   private requestsBox(requests: readonly AllianceInviteRow[]): HTMLElement {
@@ -1850,7 +1984,10 @@ export class AllianceWindow {
     if (seen) slot.append(seen);
     const side = make("span", "alliance__side");
     side.append(slot, make("span", "alliance__level", ALLIANCE_TEXT.level(member.level)));
-    row.append(face, words, side);
+    const cells = this.activityCells(member);
+    row.classList.toggle("alliance__row--activity", cells !== null);
+    if (cells) row.append(face, words, cells, side);
+    else row.append(face, words, side);
     row.addEventListener("click", () => {
       this.openMember = opened ? null : member.user_id;
       this.confirming = null;

@@ -138,6 +138,12 @@ export interface ReplayInput {
    * rules before patch 10.2 did (`BattleOptions.wallStopsChase`).
    */
   readonly wallStopsChase?: boolean;
+  /**
+   * False lays the pathing grid out from each building's anchor cell and lets
+   * a creep cut wall corners, as the rules before the owner's 9 Dec 2026 fix
+   * did (`BattleOptions.footprintCells`).
+   */
+  readonly footprintCells?: boolean;
 }
 
 /**
@@ -294,6 +300,7 @@ export const replayAttack = (input: ReplayInput): ReplayOutcome => {
     ...(input.wholeZombieHealth === false ? { wholeZombieHealth: false } : {}),
     ...(input.powerlessKorath === true ? { powerlessKorath: true } : {}),
     ...(input.wallStopsChase === false ? { wallStopsChase: false } : {}),
+    ...(input.footprintCells === false ? { footprintCells: false } : {}),
   };
 
   const battle = createBattle(yard, options);

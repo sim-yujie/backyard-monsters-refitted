@@ -18,11 +18,10 @@ export const YARD_LOOK_TAKES: readonly YardLookTake[] = [
 ];
 
 /**
- * The take a player sees until they pick a Look in Settings (owner: "decide
- * later"). Once the owner has decided, set this to that take's id, then
- * `LIVING_YARD_SHIPPED` in `../ship.ts` to true.
+ * The take a player sees until they pick a Look in Settings: Buttercup,
+ * take A (owner, 9 Dec 2026, when the living yard shipped in beta 11).
  */
-export const DEFAULT_TAKE_ID = "placeholder";
+export const DEFAULT_TAKE_ID = "a";
 
 /** A take by id, or null. */
 export const takeById = (id: string): YardLookTake | null =>

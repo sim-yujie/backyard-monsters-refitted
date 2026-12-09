@@ -136,7 +136,11 @@ describe("an attack started under older rules replays exactly as it was fought",
     () => {
       const old = outcomeOf(sent, sessionOf(OLD_RULES, { "5": BRAIN }));
       expect(outcomeOf(sent, sessionOf(OLD_RULES, { "5": BRAIN }))).toEqual(old);
-      expect(old).not.toEqual(outcomeOf(sent, sessionOf(RULES_VERSION)));
+      // At 1,800 ticks both have hurt the same walls since the footprint
+      // cells (owner, 9 Dec 2026); by 2,400 they part.
+      const later = (session: AttackSession) =>
+        replayAbandonedAttack(battleReplayInput({ flinglog: sent, session, defender, attacker, tick: 2_400 })!).damage;
+      expect(later(sessionOf(OLD_RULES, { "5": BRAIN }))).not.toBe(later(sessionOf(RULES_VERSION)));
     },
     REPLAY_TIMEOUT_MS
   );
@@ -284,8 +288,26 @@ describe("an attack started under older rules replays exactly as it was fought",
   test("keeps attackers out of walls on a chase only when the session's rules are these or patch 10.2's (wall rule)", () => {
     expect(inputOf(sent, sessionOf(RULES_VERSION)).wallStopsChase).toBe(true);
     expect(inputOf(sent, sessionOf("15009a6a1f6fa5ab")).wallStopsChase).toBe(true);
+    expect(inputOf(sent, sessionOf("856092291f2922f3")).wallStopsChase).toBe(true);
     for (const old of ["6239b6e68dbf2598", "b084806ece6e0414", "340b93ee964833b5", "3f7ffb103a0aa6d9", OLD_RULES, undefined]) {
       expect(inputOf(sent, sessionOf(old)).wallStopsChase).toBe(false);
+    }
+  });
+
+  test("an attack started on the next release's rules before the footprint-cells fix keeps both, whole zombie health and the wall rule, footprint cells off", () => {
+    const input = inputOf(sent, sessionOf("856092291f2922f3"));
+    expect(input.flashKrallen).toBe(true);
+    expect(input.wholeHealth).toBe(true);
+    expect(input.wholeZombieHealth).toBe(true);
+    expect(input.powerlessKorath).toBe(false);
+    expect(input.wallStopsChase).toBe(true);
+    expect(input.footprintCells).toBe(false);
+  });
+
+  test("lays the grid out by footprint and keeps creeps off wall corners only when the session's rules are these (owner, 9 Dec 2026)", () => {
+    expect(inputOf(sent, sessionOf(RULES_VERSION)).footprintCells).toBe(true);
+    for (const old of ["856092291f2922f3", "15009a6a1f6fa5ab", "6239b6e68dbf2598", "340b93ee964833b5", OLD_RULES, undefined]) {
+      expect(inputOf(sent, sessionOf(old)).footprintCells).toBe(false);
     }
   });
 
@@ -415,8 +437,12 @@ describe("Korath's powers follow the session's rules (main's 9.6 merged back)", 
       const now = replayAbandonedAttack(inputOn(RULES_VERSION));
       const old = inputOn(RULES_9_6);
       const fought = replayAbandonedAttack(old);
-      expect(replayAbandonedAttack({ ...inputOn(RULES_VERSION), powerlessKorath: true })).toEqual(fought);
-      expect(replayAbandonedAttack({ ...old, powerlessKorath: false })).toEqual(now);
+      // 9.6's rules also came before the wall rule (10.2) and the footprint
+      // cells (owner, 9 Dec 2026); only Korath's powers are this test's.
+      const before = { wallStopsChase: false, footprintCells: false };
+      const since = { wallStopsChase: true, footprintCells: true };
+      expect(replayAbandonedAttack({ ...inputOn(RULES_VERSION), ...before, powerlessKorath: true })).toEqual(fought);
+      expect(replayAbandonedAttack({ ...old, ...since, powerlessKorath: false })).toEqual(now);
       expect(now).not.toEqual(fought);
     },
     REPLAY_TIMEOUT_MS

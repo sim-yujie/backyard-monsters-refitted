@@ -54,7 +54,9 @@ import {
   FROST_STORM_SHEETS,
   StormAtmosphere,
   MAX_FROST_STORM_FLAKES,
+  MAX_SNOW_FLAKES,
   MAX_STORM_FLAKES,
+  SNOW_FLAKES,
   STORM_FLAKES,
   YardSnowfall,
   flakeCount,
@@ -764,7 +766,11 @@ export class YardRenderer {
       !snowSwitchedOff();
     // A Snowstorm (living yard) lays more flakes and blows them (`YardSnowfall.blow`); Frostmaw's storm always.
     const stormy = this.stormOn || (living && !this.frostOn && this.ambient.storm > 0.01);
-    const key = on ? `${screen.width}x${screen.height}${stormy ? ":storm" : ""}${this.stormOn ? ":blizzard" : ""}` : "";
+    // The living yard's plain Snow (owner, 9 Dec 2026): more, bigger flakes, the look's painted one.
+    const look = living && !stormy ? this.ambient.snowLook : null;
+    const key = on
+      ? `${screen.width}x${screen.height}${stormy ? ":storm" : ""}${this.stormOn ? ":blizzard" : ""}${look ? `:${look.key}` : ""}`
+      : "";
     if (key !== this.snowScreen) {
       this.snowScreen = key;
       // Frostmaw's storm falls on Low too, a quarter of High's (code-drawn flakes, nothing to download).
@@ -775,9 +781,12 @@ export class YardRenderer {
           ? Math.min(MAX_FROST_STORM_FLAKES, Math.round(flakes * FROST_STORM_FLAKES))
           : stormy
             ? Math.min(MAX_STORM_FLAKES, Math.round(flakes * STORM_FLAKES))
-            : flakes,
+            : look
+              ? Math.min(MAX_SNOW_FLAKES, Math.round(flakes * SNOW_FLAKES * look.density))
+              : flakes,
         screen.width < 600,
         this.stormOn,
+        look ? { flake: look.flake } : null,
       );
     }
     // The storm's air shows even where no flake falls (Low, reduced motion, `?snow=0`), held still with reduced motion.

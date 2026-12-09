@@ -171,7 +171,7 @@ export const SETTINGS_TEXT = {
     snow: "Snow",
     snowstorm: "Snowstorm",
   } as Record<WeatherChoice, string>,
-  weatherHint: "Auto changes with the time of year.",
+  weatherHint: "Auto changes by itself, with the time of year.",
   weatherSoundsLabel: "Weather sounds",
   weatherSoundsHint: "Soft rain, wind and night sounds in your yard, at the sound volume.",
   downloadLabel: "Quality",
@@ -748,13 +748,13 @@ const selectRow = (
 };
 
 /**
- * The living yard (owner, 5 Dec 2026), Modern look only: the Look (Plain, A,
- * B, D), the Daydream time (Real, Dawn, Day, Dusk, Night, Fast; owner, 6 Dec
+ * The living yard (owner, 5 Dec 2026), Modern look only: the Look (Light, Buttercup,
+ * Bluebell, Russet), the Daydream time (Real, Dawn, Day, Dusk, Night, Fast; owner, 6 Dec
  * 2026: normal play is always day) and the Weather (Auto
  * or one of eight), kept in this browser and shown at once
  * (`game/yard/ambient/yardChoice.ts`, `weather.ts`), and the "Weather sounds"
- * switch (`game/sound/ambientSound.ts`). Not in production until the living
- * yard ships (`game/yard/ambient/ship.ts`).
+ * switch (`game/sound/ambientSound.ts`). In production since beta 11; gone
+ * again if the living yard is switched off (`game/yard/ambient/ship.ts`).
  */
 const yardSection = (): HTMLElement => {
   const section = document.createElement("div");

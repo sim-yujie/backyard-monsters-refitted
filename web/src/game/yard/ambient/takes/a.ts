@@ -12,7 +12,7 @@ const p = pictures("a");
 
 export const TAKE_A: YardLookTake = {
   id: "a",
-  name: "A: Honeyglass Hollow",
+  name: "Buttercup (A: Honeyglass Hollow)",
   grade: {
     night: 0x67789f,
     dusk: 0xffb08a,

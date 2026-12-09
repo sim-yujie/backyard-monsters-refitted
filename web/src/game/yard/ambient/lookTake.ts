@@ -3,19 +3,18 @@ import type { AmbientSoundSet } from "@/game/sound/ambientSet";
 /**
  * # The living yard's look takes (owner grilling, 5 Dec 2026)
  *
- * ## SHIP SWITCH: players see none of this yet (owner, 5 Dec 2026)
+ * ## SHIP SWITCH: on since beta 11 (owner, 9 Dec 2026)
  *
- * Until the owner picks a default look, a production build has NO living
- * yard, no "Your yard" rows in Settings, no Daydream, and downloads no
- * ambient art or sound. The switch is `LIVING_YARD_SHIPPED` in `ship.ts`
- * (every entry point asks `livingYardOn()`). To ship: set `DEFAULT_TAKE_ID`
- * in `takes/index.ts` to the default look, then `LIVING_YARD_SHIPPED = true`.
- * A development build always has it all.
+ * Players have the living yard, its "Your yard" rows in Settings and
+ * Daydream. The switch is `LIVING_YARD_SHIPPED` in `ship.ts` (every entry
+ * point asks `livingYardOn()`); false hides it all from a production build
+ * again. The default look is `DEFAULT_TAKE_ID` in `takes/index.ts`
+ * (Buttercup, take A). A development build always has it all.
  *
  * ## The player's picks (owner, 5 Dec 2026)
  *
- * Settings > Look and sound > "Your yard" (Modern look only): **Look** Plain /
- * A / B / D, **Time** Real / Dawn / Day / Dusk / Night / Fast, **Weather** Auto
+ * Settings > Look and sound > "Your yard" (Modern look only): **Look** Light /
+ * Buttercup / Bluebell / Russet (the placeholder, A, B, D; owner's names, 9 Dec 2026), **Time** Real / Dawn / Day / Dusk / Night / Fast, **Weather** Auto
  * / Clear / Sunny / Cloudy / Windy / Drizzle / Rain / Snow / Snowstorm, each
  * kept in this browser and shown at once (`yardChoice.ts`, `weather.ts`).
  *
@@ -38,7 +37,7 @@ import type { AmbientSoundSet } from "@/game/sound/ambientSet";
  * | `grass`           | `tufts[]`, `flowers[]`                          | size, how many per free tile, sway          |
  * | `wind`            | `ripple`: a soft light band                     | width, alpha, speed, how often              |
  * | `critters`        | butterfly `frames[]`, firefly `glow`, bird `frames[]`, leaf `art[]` | size, count, speed, fps |
- * | `puddles`         | `art` (the water), `shine`, `ring` (a ripple)   | size, count                                 |
+ * | `puddles`         | `art` (the water), `shine`, `ring` (a ripple)   | size, count, optional water `tint`/`alpha`  |
  * | `sounds`          | an {@link AmbientSoundSet}: every take uses the one shipped set, `AMBIENT_SET` (`game/sound/ambientSet.ts`) | |
  *
  * ## Art files
@@ -247,6 +246,13 @@ export interface YardLookTake {
     /** World px across. */
     readonly size: number;
     readonly count: number;
+    /**
+     * Multiplies the water's painted colours (0xRRGGBB), to tone a puddle
+     * down to its grass; none (or white) keeps them as painted.
+     */
+    readonly tint?: number;
+    /** How opaque the water is, 0-1; none is 1. */
+    readonly alpha?: number;
   };
 
   /** The beds and calls (`game/sound/ambientSet.ts`). */

@@ -303,6 +303,41 @@ describe("YardAmbient", () => {
       }
     });
 
+    it("Snow: every look gives the snowfall its own flake once the art is in", async () => {
+      expect(PLACEHOLDER_TAKE.snow.flake).not.toBeNull();
+      for (const take of [TAKE_A, TAKE_B, TAKE_D]) {
+        const made = ambientAt("high", { weather: "snow", take });
+        expect(made.ambient.snowLook.flake).toBeNull();
+        await run(made.ambient);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const look = made.ambient.snowLook;
+        expect(look.flake).not.toBeNull();
+        expect(look.key).toBe(`${take.id}:painted`);
+        expect(look.density).toBeGreaterThanOrEqual(1);
+        made.ambient.destroy();
+      }
+    });
+
+    it("Bluebell's puddles are toned down to the grass; Buttercup's keep their painted water", async () => {
+      const water = async (take: YardLookTake) => {
+        const ambient = await settled("rain", "high", take);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        ambient.setYard({ ...yard(), savedAt: 99 });
+        runFor(ambient, 0.2);
+        const puddles = (ambient as unknown as { puddles: { water: Sprite }[] }).puddles;
+        expect(puddles.length).toBeGreaterThan(0);
+        const first = puddles[0]!.water;
+        ambient.destroy();
+        return first;
+      };
+      const bluebell = await water(TAKE_B);
+      expect(bluebell.tint).toBe(TAKE_B.puddles.tint);
+      expect(bluebell.alpha).toBeLessThan(1);
+      const buttercup = await water(TAKE_A);
+      expect(buttercup.tint).toBe(0xffffff);
+      expect(buttercup.alpha).toBe(1);
+    });
+
     it("Drizzle: fewer, finer drops than Rain, and fewer, smaller puddles", async () => {
       const rain = inside(await settled("rain"));
       const drizzle = inside(await settled("drizzle"));

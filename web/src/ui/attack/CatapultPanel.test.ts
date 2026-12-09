@@ -77,20 +77,28 @@ describe("CatapultPanel", () => {
     panel.destroy();
   });
 
-  it("opens each row on the largest affordable tier up to 2,000,000, as Flash did", () => {
-    expect(defaultTier(BOMBS.filter((one) => one.resource === 2), 200_000).id).toBe("pb1");
-    // 10M in the pool still defaults to the 2M tier, never the 10M one.
-    expect(defaultTier(BOMBS.filter((one) => one.resource === 2), 20_000_000).id).toBe("pb2");
-    // Twigs have nothing between 100K and 5M, so a rich twig pool stops at 100K.
-    expect(defaultTier(BOMBS.filter((one) => one.resource === 1), 20_000_000).id).toBe("tw1");
+  it("opens each row on its 100K tier when the pool covers it, else on 10K (owner, 9 Dec)", () => {
+    const of = (resource: number) => BOMBS.filter((one) => one.resource === resource);
+    // Exactly 100K, and far more: every resource opens on 100K, never 2M/5M/10M.
+    expect(defaultTier(of(1), 100_000).id).toBe("tw1");
+    expect(defaultTier(of(2), 200_000).id).toBe("pb1");
+    expect(defaultTier(of(1), 20_000_000).id).toBe("tw1");
+    expect(defaultTier(of(2), 20_000_000).id).toBe("pb1");
+    expect(defaultTier(of(3), 20_000_000).id).toBe("pu1");
+    // Only 10K affordable: the 10K tier.
+    expect(defaultTier(of(1), 99_999).id).toBe("tw0");
+    expect(defaultTier(of(2), 10_000).id).toBe("pb0");
+    expect(defaultTier(of(3), 50_000).id).toBe("pu0");
+    // Only the 10K tier offered: it, even with a rich pool.
+    expect(defaultTier(of(2).slice(0, 1), 20_000_000).id).toBe("pb0");
     // Nothing affordable: the smallest, which the row then greys.
-    expect(defaultTier(BOMBS.filter((one) => one.resource === 1), 5_000).id).toBe("tw0");
-    expect(defaultTier(BOMBS.filter((one) => one.resource === 1), null).id).toBe("tw0");
+    expect(defaultTier(of(1), 5_000).id).toBe("tw0");
+    expect(defaultTier(of(1), null).id).toBe("tw0");
 
     const panel = new CatapultPanel({ catapultLevel: 2, onPick: () => {} }).mount(document.body);
     panel.update(view({ pool: { r1: 50_000, r2: 3_000_000, r3: 0 } }));
     expect(selected(panel, 1)).toEqual(["tw0"]);
-    expect(selected(panel, 2)).toEqual(["pb2"]);
+    expect(selected(panel, 2)).toEqual(["pb1"]);
     panel.destroy();
   });
 

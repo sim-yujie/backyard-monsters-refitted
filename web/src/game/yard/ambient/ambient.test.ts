@@ -30,6 +30,9 @@ import {
   multiplyColour,
 } from "./ambientRules";
 import { PLACEHOLDER_TAKE } from "./takes/placeholder";
+import { TAKE_A } from "./takes/a";
+import { TAKE_B } from "./takes/b";
+import { TAKE_D } from "./takes/d";
 
 const memoryStore = (): Storage => {
   const data = new Map<string, string>();
@@ -285,6 +288,15 @@ describe("where the yard lives, and how much", () => {
     expect(rain).not.toBe(0xffffff);
     expect(mixColour(0x000000, 0xffffff, 0.5)).toBe(0x808080);
     expect(multiplyColour(0xffffff, 0x123456)).toBe(0x123456);
+  });
+
+  it("keeps a rainy day a day in every look; Bluebell's no darker than Buttercup's (owner, 9 Dec 2026)", () => {
+    const light = (colour: number): number =>
+      (0.2126 * ((colour >> 16) & 0xff) + 0.7152 * ((colour >> 8) & 0xff) + 0.0722 * (colour & 0xff)) / 255;
+    const dayRain = (take: { grade: Parameters<typeof gradeColour>[0] }): number =>
+      light(gradeColour(take.grade, { night: 0, warmth: 0 }, WEATHER_MIX.rain));
+    for (const take of [PLACEHOLDER_TAKE, TAKE_A, TAKE_B, TAKE_D]) expect(dayRain(take)).toBeGreaterThan(0.58);
+    expect(dayRain(TAKE_B)).toBeGreaterThanOrEqual(dayRain(TAKE_A));
   });
 
   it("lights the windows from dusk, and dimly on a rainy day", () => {

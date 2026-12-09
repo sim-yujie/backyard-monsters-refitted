@@ -15,6 +15,7 @@ import {
   openMoveTray,
   openRaidAlert,
   openRepeatResult,
+  openAllianceMembers,
   openRepeatSheet,
   openShop,
   openSmartMove,
@@ -232,6 +233,20 @@ export const WINDOWS: readonly WindowCase[] = [
     items: null,
     tabs: true,
     open: dock("alliance"),
+  },
+  {
+    // The Members tab as the alliance's Leader (owner, 9 Dec 2026): the
+    // Helped today and Outposts columns, the Sort by chips and 30 members.
+    // A fresh sandbox account is in no alliance, so the build's preview
+    // opens the real window with a fixed alliance. The chips and at least
+    // one member row in sight at every size.
+    id: "alliance-members-leader",
+    label: "Alliance Members, as Leader",
+    panel: ".alliance-window",
+    items: ".alliance__item",
+    tabs: false,
+    inSight: ".alliance__views, .alliance__item:first-child .alliance__row",
+    open: openAllianceMembers,
   },
   {
     // The Repeat attack's result (owner, 16 Nov 2026): the loot and the

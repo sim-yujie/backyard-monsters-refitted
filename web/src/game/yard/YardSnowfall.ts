@@ -19,7 +19,8 @@ import type { Rect } from "./YardGrid";
  * How many: {@link flakeCount}: about one flake per 7,500 screen pixels on
  * High (about 140 on a 1366 x 768 window, 44 on a 390 x 844 phone), half on
  * Medium, none on Low; never more than {@link MAX_FLAKES}. With reduced motion
- * asked for (the system setting) there is none either.
+ * asked for (the system setting) there is none either. The living yard's
+ * plain Snow lays more and bigger ones, painted ({@link SNOW_FLAKES}).
  */
 
 /** Screen pixels per flake on High; Medium has half as many flakes. */
@@ -33,6 +34,19 @@ export const MAX_FLAKES = 160;
  */
 export const STORM_FLAKES = 2.2;
 export const MAX_STORM_FLAKES = 352;
+/**
+ * The living yard's plain Snow (owner, 9 Dec 2026: "only a few small dots",
+ * make it clearly visible, calmer than the Snowstorm): this many times the
+ * flakes, times the look's own `snow.density`, never more than
+ * {@link MAX_SNOW_FLAKES} (below the Snowstorm's count on the same screen,
+ * which also falls faster, streaked and blown). Each flake is the look's
+ * painted flake, bigger ({@link newFlake} `painted`), or for a look without
+ * one the drawn dot made bigger ({@link SNOW_DOT_SIZE}).
+ */
+export const SNOW_FLAKES = 1.5;
+export const MAX_SNOW_FLAKES = 240;
+/** x the drawn dot's size in the living yard's Snow (a look with no painted flake). */
+export const SNOW_DOT_SIZE = 1.4;
 /**
  * Frostmaw's storm (the Christmas chain's steps 1 and 2, owner 8 Dec 2026:
  * "heavy snowstorm"; desk frost-chain-r1: "Make it a real blizzard"): a
@@ -53,7 +67,7 @@ export const FROST_STORM_HAZE = 0.12;
 export const FROST_STORM_SHEETS = 1;
 /**
  * The storm's grey-blue dimming of the light where the living yard does not
- * dim it itself (a production build until it ships, Classic): how dark, 0-1.
+ * dim it itself (Classic, or a build with the living yard switched off): how dark, 0-1.
  */
 export const FROST_STORM_DIM = 0.3;
 /** How dark the storm's edges close in (a vignette, clear in the middle): without and with the living yard. */
@@ -280,8 +294,21 @@ export const seeded = (seed: number): (() => number) => {
  * tower or salt a dark wall (neon rounds 1 and 2, 27 Nov 2026: near flakes at
  * most about 55% opaque; on a phone-wide screen 3 to 7 px, else 4 to 11).
  */
-export const newFlake = (random: () => number, narrow: boolean, near = false): Flake & { readonly alpha: number } => {
+export const newFlake = (random: () => number, narrow: boolean, near = false, painted = false): Flake & { readonly alpha: number } => {
   const depth = random();
+  if (painted) {
+    // The living yard's Snow: a painted flake big enough to read as one (9 to 19 px, 7 to 13 on a phone), slow and calm.
+    return {
+      u: random(),
+      v: random(),
+      fall: 20 + depth * 40,
+      size: narrow ? 7 + depth * depth * 6 : 9 + depth * depth * 10,
+      alpha: 0.95 - depth * depth * 0.3,
+      swayBy: 8 + random() * 16,
+      swayRate: 0.5 + random() * 0.9,
+      phase: random() * Math.PI * 2,
+    };
+  }
   if (near) {
     // A blizzard's near flake: big, soft and faint, so it blurs past without hiding what is under it.
     return {
@@ -350,11 +377,25 @@ const flakeTexture = (): Texture | null => {
   return Texture.from(canvas);
 };
 
+/**
+ * How the living yard's plain Snow looks ({@link YardSnowfall.setFlakes}):
+ * the look's painted flake, or null for the drawn dot, made bigger.
+ */
+export interface SnowLook {
+  readonly flake: Texture | null;
+}
+
 export class YardSnowfall {
   /** Over the buildings and monsters, under the yard's badges and labels. */
   readonly root = new Container();
   private flakes: (Flake & { readonly sprite: Sprite })[] = [];
   private texture: Texture | null;
+  /** The living yard's Snow look the flakes were laid with (null: the Christmas dot). */
+  private look: SnowLook | null = null;
+  /** The laid flakes' picture's width in px: a flake's size is drawn over it. */
+  private unit = 16;
+  /** The laid flakes are painted ones (they turn gently as they fall). */
+  private painted = false;
   private readonly random = seeded(1225);
   /** The Snowstorm's blow (0-1): how many of the laid flakes show, how fast they fall and drift. */
   private storm = 0;
@@ -397,22 +438,29 @@ export class YardSnowfall {
   }
 
   /**
-   * Snow on (`count` flakes) or off (0); `narrow` for a phone-wide screen. Keeps the flakes it has when the
-   * count is the same, so calling it each time the yard redraws costs nothing.
+   * Snow on (`count` flakes) or off (0); `narrow` for a phone-wide screen; `look` for the living
+   * yard's plain Snow ({@link SnowLook}). Keeps the flakes it has when nothing changed, so calling
+   * it each time the yard redraws costs nothing.
    */
-  setFlakes(count: number, narrow = false, blizzard = false): void {
-    if (count === this.flakes.length && blizzard === this.laidBlizzard) {
+  setFlakes(count: number, narrow = false, blizzard = false, look: SnowLook | null = null): void {
+    if (count === this.flakes.length && blizzard === this.laidBlizzard && look?.flake === this.look?.flake && !look === !this.look) {
       this.root.visible = count > 0;
       return;
     }
     this.clear();
     this.laidBlizzard = blizzard;
+    this.look = look;
     if (count <= 0) return;
     this.texture ??= flakeTexture();
-    if (!this.texture) return;
+    const painted = look?.flake ?? null;
+    const texture = painted ?? this.texture;
+    if (!texture) return;
+    this.painted = painted !== null;
+    // A flake's size is screen px across its picture; the drawn dot is 16 px, made bigger for the living yard's Snow.
+    this.unit = painted ? Math.max(1, painted.width) : look ? 16 / SNOW_DOT_SIZE : 16;
     for (let index = 0; index < count; index++) {
-      const flake = newFlake(this.random, narrow, blizzard && index % BLIZZARD_NEAR_EVERY === BLIZZARD_NEAR_EVERY - 1);
-      const sprite = new Sprite(this.texture);
+      const flake = newFlake(this.random, narrow, blizzard && index % BLIZZARD_NEAR_EVERY === BLIZZARD_NEAR_EVERY - 1, this.painted);
+      const sprite = new Sprite(texture);
       sprite.anchor.set(0.5);
       sprite.alpha = flake.alpha;
       this.root.addChild(sprite);
@@ -450,7 +498,7 @@ export class YardSnowfall {
       if (!flake.sprite.visible) continue;
       const u = moveFlake(flake, step, screenWidth, screenHeight, this.random, pace, drift);
       flake.sprite.position.set(visible.x + u * visible.width, visible.y + flake.v * visible.height);
-      const base = (flake.size / 16) * worldPerPixel;
+      const base = (flake.size / this.unit) * worldPerPixel;
       if (storm > 0) {
         // Blown snow streaks along the wind: turned to its path, the nearer flakes drawn out longest.
         const depth = Math.min(1, Math.max(0, (flake.fall - 22) / 46));
@@ -459,7 +507,8 @@ export class YardSnowfall {
         const pull = flake.fall > 68 ? 1.3 : stretch;
         flake.sprite.scale.set(base * (1 + pull * storm * depth), base * (1 - 0.22 * storm));
       } else {
-        flake.sprite.rotation = 0;
+        // A painted flake turns a little to and fro with its sway; the dot has nothing to turn.
+        flake.sprite.rotation = this.painted ? Math.sin(flake.phase * 0.7) * 0.45 : 0;
         flake.sprite.scale.set(base);
       }
     }
@@ -469,6 +518,7 @@ export class YardSnowfall {
   clear(): void {
     for (const flake of this.flakes) flake.sprite.destroy();
     this.flakes = [];
+    this.painted = false;
     this.root.visible = false;
   }
 

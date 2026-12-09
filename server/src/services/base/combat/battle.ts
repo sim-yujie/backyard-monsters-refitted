@@ -95,7 +95,11 @@ export interface BattleAttacker extends LootAttacker {
  * live. So do patch 10.2 as it went live, `15009a6a1f6fa5ab` (the wall rule
  * without Korath's pace), and the next release's before main's 10.2 was merged
  * back, `6239b6e68dbf2598` (Korath's pace without the wall rule): an attack
- * started on either and landed after the two came together.
+ * started on either and landed after the two came together. So does the next
+ * release's with the two together, `856092291f2922f3`: an attack started on
+ * it and landed after the owner's footprint-cells fix (9 Dec 2026; creeps
+ * keep out of walls anchored off the 10-unit lattice and never cut a wall's
+ * corner) went in.
  */
 const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
   "92ea2dbbfe06531c",
@@ -116,6 +120,7 @@ const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
   "b084806ece6e0414",
   "15009a6a1f6fa5ab",
   "6239b6e68dbf2598",
+  "856092291f2922f3",
 ];
 
 /**
@@ -137,8 +142,9 @@ const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
  * `b084806ece6e0414`, keep it too: Korath's Breath of Fire pace (5 Dec 2026)
  * and patch 10.2's wall rule (6 Dec 2026) replaced them. So do patch 10.2's
  * as it went live, `15009a6a1f6fa5ab`, and the next release's before main's
- * 10.2 was merged back, `6239b6e68dbf2598`, which the two together replaced.
- * replaced them. Every older version raises on the fraction, beta 10's before main's 9.4 was
+ * 10.2 was merged back, `6239b6e68dbf2598`, which the two together replaced,
+ * and the next release's with the two together, `856092291f2922f3`, which
+ * the owner's footprint-cells fix (9 Dec 2026) replaced. Every older version raises on the fraction, beta 10's before main's 9.4 was
  * merged back (`1fcca3d9e14dafab`) too. When a later change moves the version
  * again, list the one it replaces here (and in
  * {@link WHOLE_HEALTH_RULES_SINCE_8_7}).
@@ -154,6 +160,7 @@ const WHOLE_ZOMBIE_HEALTH_RULES_SINCE_9_4: readonly string[] = [
   "b084806ece6e0414",
   "15009a6a1f6fa5ab",
   "6239b6e68dbf2598",
+  "856092291f2922f3",
 ];
 
 /**
@@ -177,10 +184,12 @@ const POWERLESS_KORATH_RULES_9_6: readonly string[] = ["8021e5803bbdf2e4"];
  * the next release goes live keeps it. Every other older version, this
  * branch's `6239b6e68dbf2598` (Korath's Breath of Fire pace before main's 10.2
  * was merged back) among them, replays with its attackers walking through
- * walls at a defender, as it was fought. When a later change moves the
- * version again, list the one it replaces here.
+ * walls at a defender, as it was fought. The next release's with Korath's
+ * pace and the wall rule together, `856092291f2922f3`, keeps it too: the
+ * owner's footprint-cells fix (9 Dec 2026) replaced it. When a later change
+ * moves the version again, list the one it replaces here.
  */
-const WALL_STOPS_CHASE_RULES_10_2: readonly string[] = ["15009a6a1f6fa5ab"];
+const WALL_STOPS_CHASE_RULES_10_2: readonly string[] = ["15009a6a1f6fa5ab", "856092291f2922f3"];
 
 /**
  * The older rules versions that already fight Krallen by patch 8.6's rules
@@ -246,6 +255,12 @@ export const battleReplayInput = ({
   const wholeZombieHealth = rulesNow || stampIn(WHOLE_ZOMBIE_HEALTH_RULES_SINCE_9_4);
   const powerlessKorath = stampIn(POWERLESS_KORATH_RULES_9_6);
   const wallStopsChase = rulesNow || stampIn(WALL_STOPS_CHASE_RULES_10_2);
+  // The owner's footprint-cells fix (9 Dec 2026) is new with these rules: an
+  // attack started under any older ones replays with the grid laid out from
+  // each building's anchor cell and creeps cutting wall corners, as it was
+  // fought. When a later change moves the version again, list this one in a
+  // gate of its own.
+  const footprintCells = rulesNow;
   const fighter: LootAttacker = {
     academy,
     champion: attacker.champion ?? null,
@@ -305,8 +320,12 @@ export const battleReplayInput = ({
     // version fight him with the powers his power level gives.
     powerlessKorath,
     // An attacker on foot keeps out of walls on a chase (patch 10.2) only in
-    // an attack started under these rules.
+    // an attack started under these rules or 10.2's.
     wallStopsChase,
+    // Creeps keep out of walls anchored off the 10-unit lattice and never cut
+    // a wall's corner (owner, 9 Dec 2026) only in an attack started under
+    // these rules.
+    footprintCells,
   };
 };
 

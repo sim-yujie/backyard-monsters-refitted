@@ -55,89 +55,89 @@
     "creepsKilled": 30,
     "championHp": null,
     "damagedBuildings": 6,
-    "rngDraws": 4841,
+    "rngDraws": 4715,
     "checkpoints": [
       {
         "tick": 800,
-        "digest": "2467c3e5e6e51a37"
+        "digest": "7ef11f5199a0bf8b"
       },
       {
         "tick": 1600,
-        "digest": "3c1b4016c62d7b48"
+        "digest": "eb92eec46a542c36"
       },
       {
         "tick": 2400,
-        "digest": "6a41daa11329431b"
+        "digest": "79969473ac62bdcd"
       },
       {
         "tick": 3200,
-        "digest": "7bfcb9c6f5669bf8"
+        "digest": "940b8b34ed199ce6"
       },
       {
         "tick": 4000,
-        "digest": "bf5c70f022b9313a"
+        "digest": "99e3cdba131ed904"
       },
       {
         "tick": 4800,
-        "digest": "79b5239150d234cb"
+        "digest": "01ff55e3534a587d"
       },
       {
         "tick": 5600,
-        "digest": "d19788aac61fcb14"
+        "digest": "087221c0739e5c4a"
       },
       {
         "tick": 6400,
-        "digest": "2f77d9b665a4a668"
+        "digest": "837216249d510196"
       },
       {
         "tick": 7200,
-        "digest": "cdb0575f1b1323d1"
+        "digest": "7714ef259af02697"
       },
       {
         "tick": 8000,
-        "digest": "6a5244e05ce4d5ea"
+        "digest": "aa6dd8eaf422a474"
       },
       {
         "tick": 8800,
-        "digest": "d355c6ae78eddf40"
+        "digest": "cb92f3ecdca0609e"
       },
       {
         "tick": 9600,
-        "digest": "b48b0e41de3eab3b"
+        "digest": "7be22853bf57532d"
       },
       {
         "tick": 10400,
-        "digest": "87bef3b701690a09"
+        "digest": "0608b0ad6b1f1e1f"
       },
       {
         "tick": 11200,
-        "digest": "4683f99aa0b70b84"
+        "digest": "991e9ef012a79f7a"
       },
       {
         "tick": 12000,
-        "digest": "933cfc386bba5c82"
+        "digest": "89030672ff228bbc"
       },
       {
         "tick": 12800,
-        "digest": "2688e466b2031818"
+        "digest": "e4b5c794268387c6"
       },
       {
         "tick": 13600,
-        "digest": "24a43f597a186953"
+        "digest": "dedf043b40eae555"
       },
       {
         "tick": 14400,
-        "digest": "459d218fe208b081"
+        "digest": "4d8aa115de3bd6c7"
       },
       {
         "tick": 15200,
-        "digest": "76717a525cc03edc"
+        "digest": "b84319182219ad82"
       },
       {
         "tick": 16000,
-        "digest": "74d24710e92e035a"
+        "digest": "3c12cb9a602974e4"
       }
     ],
-    "digest": "24b82e0031b0d48a"
+    "digest": "c53c78ca61fc0854"
   }
 }
