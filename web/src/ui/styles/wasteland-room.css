@@ -559,9 +559,16 @@
     font-size: 12px;
   }
 
-  /* The card takes the right-hand column, top to bottom; the zoom and Friends step left of it. */
+  /* The top bar is in the corner: the card's column starts at the top. */
   .wl-room__side {
     top: max(8px, env(safe-area-inset-top));
+  }
+}
+
+/* A wide but short screen (a phone on its side, a small tablet, a zoomed page): the card takes the right-hand column
+   down to the bottom and the zoom and Friends step left of it, so Attack is never scrolled away (layout check, 980 x 551). */
+@media (min-width: 601px) and (max-height: 700px) and (orientation: landscape) {
+  .wl-room__side {
     bottom: max(8px, env(safe-area-inset-bottom));
     right: max(12px, env(safe-area-inset-right));
     max-height: none;
@@ -583,7 +590,6 @@
   .wl-room--side-open .wl-room__dock--right {
     right: calc(min(330px, 100vw - 32px) + max(12px, env(safe-area-inset-right)) + 12px);
   }
-
 }
 
 .wl-room__toast {
