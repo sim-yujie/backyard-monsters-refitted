@@ -284,6 +284,32 @@ describe("the owner's own outpost build load serves its friendly neighbours", ()
   });
 });
 
+/** The outpost view's bonus panel, folded or open: the account's one choice, on every outpost's own load. */
+describe("the owner's own outpost build load says whether the bonus panel is folded", () => {
+  const loadAs = async (baseid: string, folded: boolean | undefined): Promise<Record<string, unknown>> => {
+    const ctx = {
+      authUser: { ...ownerUser(), ...(folded === undefined ? {} : { outpost_bonus_collapsed: folded }) },
+      meetsDiscordAgeCheck: true,
+      request: { body: { type: "build", userid: String(OWNER), baseid, mapversion: "2" } },
+    } as unknown as Context;
+    await baseLoad(ctx, async () => {});
+    return (ctx as unknown as { body: Record<string, unknown> }).body;
+  };
+
+  test("folded on the account: folded on the outpost", async () => {
+    expect((await loadAs(OUTPOST_BASEID, true)).outpostbonuscollapsed).toBe(true);
+  });
+
+  test("open, or never chosen: open", async () => {
+    expect((await loadAs(OUTPOST_BASEID, false)).outpostbonuscollapsed).toBe(false);
+    expect((await loadAs(OUTPOST_BASEID, undefined)).outpostbonuscollapsed).toBe(false);
+  });
+
+  test("the main yard's load never says", async () => {
+    expect((await loadAs(MAIN_BASEID, true)).outpostbonuscollapsed).toBeUndefined();
+  });
+});
+
 // Not #262's, but the same two loads: only the main yard's counts towards
 // the next wild monster raid (#226, `services/raids/raidSchedule.ts`).
 describe("a wild monster raid session (#226)", () => {

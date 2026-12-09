@@ -9,22 +9,24 @@ import type { Yard } from "@/game/yard/yardModel";
 import "@/ui/styles/outpost-bonus.css";
 
 /**
- * The outpost view's bonus chips (owner, 9 Dec 2026: "some indicator of how
- * much bonus resource production etc"; always shown, three chips): under the
- * top bar on the right, one chip per thing the outpost's map cell gives it,
- * as painted icons and numbers, the map pop-up's own (`landFeatureRow.ts`,
- * `groundBonus.ts`, `neighbourBonusChip.ts`):
+ * The outpost view's bonus panel (owner, 9 Dec 2026: "some indicator of how
+ * much bonus resource production etc"; then "collapsible + one panel rather
+ * than 3", the fold kept for every outpost): under the top bar on the
+ * right, one panel with a header that folds it and one row per thing the
+ * outpost's map cell gives it, as painted icons and numbers, the map
+ * pop-up's own (`landFeatureRow.ts`, `groundBonus.ts`, `neighbourBonusChip.ts`):
  *
+ *   [flag]   Outpost bonus                                 [^]
  *   [rocks]  Rocks       [heart] +10%  [damage] +10%  [pebbles] +25%
  *   [hill]   Height                    [tower] +38%   [income] −28%
  *   [shield] Neighbours                               +11%
  *
  * Only on the player's own outpost: the main yard and the Inferno have none
- * of these. A phone drops the words (icons and numbers). A tap on a chip
- * opens that chip's explanation beside the chips, each number with its icon
- * and its words, for a touch screen with no hover (Codex stand-in's critique,
- * round 1: the icons alone are hard to decode); a tap elsewhere, a second
- * tap or Escape shuts it.
+ * of these. A phone drops the rows' words (icons and numbers). A tap on a
+ * row opens that row's explanation beside the panel, each number with its
+ * icon and its words (Codex stand-in's critique: the icons alone are hard to
+ * decode); a tap elsewhere, a second tap or Escape shuts it. Folded or open
+ * is one choice for every outpost (`outpostBonusSetting.ts`).
  */
 
 type PartKey = "land" | "height" | "neighbours";
@@ -194,15 +196,55 @@ export const partSentence = (part: OutpostBonusPart): string => {
   return `${[part.title, ...numbers].join(", ")}.${part.note ? ` ${part.note}` : ""}`;
 };
 
+/** A small chevron in the text colour: down while folded, up while open. */
+const chevron = (): SVGSVGElement => {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "outpost-bonus__chevron");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", "M3.5 6 8 10.5 12.5 6");
+  path.setAttribute("fill", "none");
+  path.setAttribute("stroke", "currentColor");
+  path.setAttribute("stroke-width", "2.4");
+  path.setAttribute("stroke-linecap", "round");
+  path.setAttribute("stroke-linejoin", "round");
+  svg.append(path);
+  return svg;
+};
+
+export interface OutpostBonusOptions {
+  /** Folded to its header at first (the account's choice, `outpostBonusSetting.ts`). */
+  readonly collapsed?: boolean;
+  /** The flag beside "Outpost bonus": the Classic look's own. */
+  readonly classic?: boolean;
+  /** Told each fold and unfold, to keep it for every outpost. */
+  readonly onCollapse?: (collapsed: boolean) => void;
+}
+
+/** The header's words. */
+export const OUTPOST_BONUS_TITLE = "Outpost bonus";
+
 let nextId = 0;
 
+/**
+ * One panel (owner, 9 Dec 2026: "collapsible + one panel rather than 3"):
+ * a header that folds and unfolds it ("Outpost bonus" and a chevron), and
+ * under it one row per bonus. A tap on a row opens its explanation beside
+ * the panel.
+ */
 export class OutpostBonus {
   readonly element: HTMLElement;
 
-  private readonly chips = new Map<PartKey, HTMLButtonElement>();
+  private readonly panel: HTMLElement;
+  private readonly toggleButton: HTMLButtonElement;
+  private readonly body: HTMLElement;
+  private readonly lines = new Map<PartKey, HTMLButtonElement>();
   private readonly cards = new Map<PartKey, HTMLElement>();
   private readonly list: HTMLElement;
+  private readonly onCollapse: ((collapsed: boolean) => void) | undefined;
   private openFor: PartKey | null = null;
+  private folded: boolean;
 
   private readonly onDocumentDown = (event: Event): void => {
     if (event.target instanceof Node && this.element.contains(event.target)) return;
@@ -211,16 +253,41 @@ export class OutpostBonus {
 
   private readonly onKey = (event: KeyboardEvent): void => {
     if (event.key !== "Escape" || this.openFor === null) return;
-    const opener = this.chips.get(this.openFor);
+    const opener = this.lines.get(this.openFor);
     this.close();
     opener?.focus();
   };
 
-  constructor(model: OutpostBonusModel) {
-    const listId = `outpost-bonus-list-${++nextId}`;
+  constructor(model: OutpostBonusModel, options: OutpostBonusOptions = {}) {
+    const id = ++nextId;
+    const listId = `outpost-bonus-list-${id}`;
+    const bodyId = `outpost-bonus-body-${id}`;
+    this.onCollapse = options.onCollapse;
+    this.folded = options.collapsed === true;
+
     this.element = make("div", "outpost-bonus");
-    this.element.setAttribute("role", "group");
-    this.element.setAttribute("aria-label", "This outpost's bonuses");
+    this.panel = make("div", "outpost-bonus__panel");
+    this.panel.setAttribute("role", "group");
+    this.panel.setAttribute("aria-label", "This outpost's bonuses");
+
+    const parts = outpostBonusParts(model);
+    this.toggleButton = document.createElement("button");
+    this.toggleButton.type = "button";
+    this.toggleButton.className = "outpost-bonus__toggle";
+    this.toggleButton.setAttribute("aria-controls", bodyId);
+    this.toggleButton.append(
+      gameIcon(options.classic ? "outpostclassic" : "outpost", {
+        size: 24,
+        decorative: true,
+        className: "outpost-bonus__flag",
+      }),
+      make("span", "outpost-bonus__heading", OUTPOST_BONUS_TITLE),
+      chevron(),
+    );
+    this.toggleButton.addEventListener("click", () => this.setCollapsed(!this.folded, true));
+
+    this.body = make("div", "outpost-bonus__body");
+    this.body.id = bodyId;
 
     this.list = make("div", "outpost-bonus__list");
     this.list.id = listId;
@@ -228,27 +295,27 @@ export class OutpostBonus {
     this.list.setAttribute("aria-live", "polite");
     this.list.hidden = true;
 
-    for (const part of outpostBonusParts(model)) {
-      const chip = document.createElement("button");
-      chip.type = "button";
-      chip.className = `outpost-bonus__chip outpost-bonus__chip--${part.key}`;
-      if (part.key === "land" && model.land === LandFeature.OPEN) chip.classList.add("outpost-bonus__chip--open");
-      chip.dataset["part"] = part.key;
-      chip.setAttribute("aria-expanded", "false");
-      chip.setAttribute("aria-controls", listId);
+    for (const part of parts) {
+      const line = document.createElement("button");
+      line.type = "button";
+      line.className = `outpost-bonus__line outpost-bonus__line--${part.key}`;
+      if (part.key === "land" && model.land === LandFeature.OPEN) line.classList.add("outpost-bonus__line--open");
+      line.dataset["part"] = part.key;
+      line.setAttribute("aria-expanded", "false");
+      line.setAttribute("aria-controls", listId);
       const sentence = partSentence(part);
-      chip.setAttribute("aria-label", sentence);
-      chip.title = sentence;
+      line.setAttribute("aria-label", sentence);
+      line.title = sentence;
       const picture = pictureOf(part.key, model);
       const head = make("span", "outpost-bonus__head");
       head.append(...(picture ? [picture] : []), make("span", "outpost-bonus__label", part.label));
       const numbers = make("span", "outpost-bonus__numbers");
       if (part.stats.length === 0) numbers.append(make("span", "outpost-bonus__none", "no bonus"));
       else numbers.append(...part.stats.map((stat) => statAmount(stat, part.key !== "neighbours")));
-      chip.append(head, numbers);
-      chip.addEventListener("click", () => this.toggle(part.key));
-      this.chips.set(part.key, chip);
-      this.element.append(chip);
+      line.append(head, numbers);
+      line.addEventListener("click", () => this.toggle(part.key));
+      this.lines.set(part.key, line);
+      this.body.append(line);
 
       // The explanation: the title, each number with its icon and words, a line.
       const card = make("div", "outpost-bonus__card");
@@ -266,10 +333,7 @@ export class OutpostBonus {
           const amount = statAmount(stat);
           const value = amount.querySelector(".icon-amount__value, .res-amount__value");
           const icon = amount.firstElementChild;
-          row.append(
-            ...(icon && icon !== value ? [icon] : []),
-            make("span", "outpost-bonus__words", stat.words),
-          );
+          row.append(...(icon && icon !== value ? [icon] : []), make("span", "outpost-bonus__words", stat.words));
           if (value) {
             value.classList.add("outpost-bonus__value");
             const tone = changeOf(stat.pct);
@@ -284,12 +348,33 @@ export class OutpostBonus {
       this.cards.set(part.key, card);
       this.list.append(card);
     }
-    this.element.append(this.list);
+
+    this.panel.append(this.toggleButton, this.body);
+    this.element.append(this.panel, this.list);
+    this.setCollapsed(this.folded, false);
   }
 
-  /** Which chip's explanation is open, or null. */
+  /** Whether the panel is folded to its header. */
+  get collapsed(): boolean {
+    return this.folded;
+  }
+
+  /** Which row's explanation is open, or null. */
   get open(): PartKey | null {
     return this.openFor;
+  }
+
+  /** Folds or unfolds the panel; `tell` passes the choice on, to keep for every outpost. */
+  setCollapsed(collapsed: boolean, tell: boolean): void {
+    this.folded = collapsed;
+    if (collapsed) this.close();
+    this.body.hidden = collapsed;
+    this.panel.classList.toggle("outpost-bonus__panel--collapsed", collapsed);
+    this.toggleButton.setAttribute("aria-expanded", String(!collapsed));
+    const label = collapsed ? `${OUTPOST_BONUS_TITLE}: show` : `${OUTPOST_BONUS_TITLE}: hide`;
+    this.toggleButton.setAttribute("aria-label", label);
+    this.toggleButton.title = label;
+    if (tell) this.onCollapse?.(collapsed);
   }
 
   toggle(key: PartKey): void {
@@ -297,13 +382,14 @@ export class OutpostBonus {
       this.close();
       return;
     }
+    if (this.folded) return;
     const wasOpen = this.openFor !== null;
     this.openFor = key;
-    for (const [part, chip] of this.chips) chip.setAttribute("aria-expanded", String(part === key));
+    for (const [part, line] of this.lines) line.setAttribute("aria-expanded", String(part === key));
     for (const [part, card] of this.cards) card.hidden = part !== key;
-    const chip = this.chips.get(key);
-    // Beside the tapped chip (outpost-bonus.css): its top, as the stack's offset.
-    this.list.style.setProperty("--outpost-bonus-at", `${chip?.offsetTop ?? 0}px`);
+    const line = this.lines.get(key);
+    // Beside the tapped row (outpost-bonus.css): its top within the panel.
+    this.list.style.setProperty("--outpost-bonus-at", `${(line?.offsetTop ?? 0) + this.panel.offsetTop}px`);
     this.list.setAttribute("aria-label", this.cards.get(key)?.querySelector(".outpost-bonus__title")?.textContent ?? "");
     this.list.hidden = false;
     if (!wasOpen) {
@@ -316,7 +402,7 @@ export class OutpostBonus {
     if (this.openFor === null) return;
     this.openFor = null;
     this.list.hidden = true;
-    for (const chip of this.chips.values()) chip.setAttribute("aria-expanded", "false");
+    for (const line of this.lines.values()) line.setAttribute("aria-expanded", "false");
     document.removeEventListener("pointerdown", this.onDocumentDown, true);
     document.removeEventListener("keydown", this.onKey);
   }

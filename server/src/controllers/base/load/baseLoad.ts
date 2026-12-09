@@ -684,6 +684,9 @@ export const baseLoad: KoaController = async (ctx) => {
     ...(cellHeight !== undefined && { cellheight: cellHeight }),
     ...(landFeature !== 0 && { landfeature: landFeature }),
     ...(cellNeighbours !== undefined && { cellneighbours: cellNeighbours }),
+    // Whether the player folded the outpost view's bonus panel: one choice
+    // for every outpost (`user.outpost_bonus_collapsed`, owner 9 Dec 2026).
+    ...(ownOutpostBuild && { outpostbonuscollapsed: user.outpost_bonus_collapsed === true }),
     ...(defenderForces && { defenderforces: defenderForces }),
     ...(championBrains && { attackerbrains: championBrains }),
     ...(championHealth && { attackerhealth: championHealth }),

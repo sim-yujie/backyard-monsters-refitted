@@ -1,12 +1,12 @@
 /*
- * The outpost view's bonus chips (OutpostBonus.ts, owner 9 Dec 2026): under
- * the top bar on the right, one chip per bonus the outpost's map cell gives
- * it (land, height, neighbours), stacked as one block of equal widths: the
- * picture and word on the left, the numbers on the right. They hang below
- * the corner HUD as the status strip does on the left (yard-status.css): the
- * same top, the same height as Bob's "?" and the same plates (skin.css).
- * A tapped chip's explanation opens beside the stack, on its left, so it
- * covers neither the zoom rail under the chips nor the dock.
+ * The outpost view's bonus panel (OutpostBonus.ts, owner 9 Dec 2026: one
+ * panel, collapsible, the fold kept for every outpost): under the top bar on
+ * the right, its top level with Bob's "?" row on the left (yard-status.css),
+ * painted as the HUD's other plates (skin.css). A header ("Outpost bonus"
+ * and a chevron) folds it to one line; open, one row per bonus (land,
+ * height, neighbours): picture and word on the left, numbers on the right.
+ * A tapped row's explanation opens beside the panel, on its left, so it
+ * covers neither the zoom rail under it nor the dock.
  */
 
 .hud--corner > .outpost-bonus {
@@ -15,8 +15,7 @@
   right: 0;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-2);
+  align-items: flex-end;
   pointer-events: none;
 }
 
@@ -25,19 +24,14 @@
   display: none;
 }
 
-.outpost-bonus__chip {
-  position: relative;
+.outpost-bonus__panel {
   box-sizing: border-box;
   display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  height: var(--reset-help-size);
-  margin: 0;
-  padding: 0 10px 0 6px;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 2px 4px 4px;
   border: 1px solid var(--colour-border);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
   background: var(--colour-surface-raised);
   -webkit-backdrop-filter: var(--blur-panel);
   backdrop-filter: var(--blur-panel);
@@ -46,39 +40,120 @@
   font-family: var(--font-display);
   font-size: var(--text-sm);
   line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
   pointer-events: auto;
 }
 
-/* A finger's room: the plate is as tall as the "?" (40px on a touch
-   screen); its press reaches past it, top and bottom, to 46px. */
-@media (pointer: coarse) {
-  .outpost-bonus__chip::after {
-    content: "";
-    position: absolute;
-    inset: -3px 0;
+/* Folded: the header alone, about as tall as the "?" beside the row (a
+   touch screen keeps its finger's room, below). */
+.outpost-bonus__panel--collapsed {
+  padding-bottom: 2px;
+}
+
+.outpost-bonus__panel--collapsed .outpost-bonus__toggle {
+  min-height: 24px;
+}
+
+/* ── The header: the outpost flag, "Outpost bonus", the chevron ───────── */
+
+.outpost-bonus__toggle,
+.outpost-bonus__line {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.outpost-bonus__toggle {
+  gap: 6px;
+  min-height: calc(var(--reset-help-size) - 6px);
+  padding: 0 4px;
+  color: var(--colour-text);
+}
+
+.outpost-bonus__flag {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
+.outpost-bonus__heading {
+  flex: 1 1 auto;
+  text-box: trim-both cap alphabetic;
+}
+
+.outpost-bonus__chevron {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-left: 6px;
+  transform: rotate(180deg);
+  transition: transform 160ms ease;
+}
+
+.outpost-bonus__panel--collapsed .outpost-bonus__chevron {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .outpost-bonus__chevron {
+    transition: none;
   }
 }
 
-.outpost-bonus__chip:hover {
-  filter: brightness(1.08);
+/* ── The rows: one per bonus ───────────────────────────────────────────── */
+
+.outpost-bonus__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 2px;
+  border-top: 1px solid var(--colour-border);
 }
 
-.outpost-bonus__chip:focus-visible {
+.outpost-bonus__line {
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 32px;
+  padding: 0 6px 0 4px;
+}
+
+/* A finger's room on a touch screen (owner's rule: 44px). */
+@media (pointer: coarse) {
+  .outpost-bonus__line {
+    min-height: 44px;
+  }
+
+  .outpost-bonus__toggle,
+  .outpost-bonus__panel--collapsed .outpost-bonus__toggle {
+    min-height: 40px;
+  }
+}
+
+.outpost-bonus__toggle:hover,
+.outpost-bonus__line:hover {
+  background: rgb(255 255 255 / 8%);
+}
+
+.outpost-bonus__toggle:focus-visible,
+.outpost-bonus__line:focus-visible {
   outline: 2px solid var(--guide-ring);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
-/* The open chip: an accent ring. */
-.outpost-bonus__chip[aria-expanded="true"] {
-  outline: 2px solid var(--colour-accent);
-  outline-offset: 1px;
-}
-
-/* Modern's plates are square-cornered steel: the rings follow them. */
-:root[data-skin="scrap"] .outpost-bonus__chip {
-  border-radius: 6px;
+/* The row whose explanation is open. */
+.outpost-bonus__line[aria-expanded="true"] {
+  background: var(--colour-accent-soft);
+  box-shadow: inset 0 0 0 2px var(--colour-accent);
 }
 
 .outpost-bonus__head,
@@ -95,12 +170,11 @@
   gap: 8px;
 }
 
-/* The chip's own picture: the land's painted icon a little larger than the
-   number icons, the hill and the shield. */
-.outpost-bonus__chip .outpost-bonus__picture {
+/* A row's own picture: the land's painted icon, the hill, the shield. */
+.outpost-bonus__line .outpost-bonus__picture {
   flex: none;
-  width: calc(var(--reset-help-size) - 10px);
-  height: calc(var(--reset-help-size) - 10px);
+  width: 26px;
+  height: 26px;
   object-fit: contain;
 }
 
@@ -110,22 +184,22 @@
 
 /* A resource's number is a `.res-amount` (inline text, its icon a margin
    apart): laid out as the icon amounts are, so "+25%" sits on their line. */
-.outpost-bonus__chip .outpost-bonus__stat {
+.outpost-bonus__line .outpost-bonus__stat {
   display: inline-flex;
   align-items: center;
   gap: 2px;
 }
 
-.outpost-bonus__chip .res-amount > .res-icon {
+.outpost-bonus__line .res-amount > .res-icon {
   margin-right: 0;
 }
 
-.outpost-bonus__chip .outpost-bonus__stat > :first-child:not(:only-child) {
-  width: calc(var(--reset-help-size) - 14px);
-  height: calc(var(--reset-help-size) - 14px);
+.outpost-bonus__line .outpost-bonus__stat > :first-child:not(:only-child) {
+  width: 20px;
+  height: 20px;
 }
 
-.outpost-bonus__chip :is(.icon-amount__value, .res-amount__value) {
+.outpost-bonus__line :is(.icon-amount__value, .res-amount__value) {
   font-variant-numeric: tabular-nums;
   text-box: trim-both cap alphabetic;
 }
@@ -134,7 +208,7 @@
   color: var(--colour-text-muted);
 }
 
-/* ── The explanation: left of the stack, level with the tapped chip ───── */
+/* ── The explanation: left of the panel, level with the tapped row ────── */
 
 .outpost-bonus__list {
   position: absolute;
@@ -226,64 +300,61 @@
   font-size: 14px;
 }
 
-/* A phone: icons and numbers only (owner: a compact form is fine), the
-   words in the explanation. Open ground keeps its name: it has no picture. */
+/* A phone: the rows show icons and numbers only (owner: a compact form is
+   fine), the words in the explanation. Open ground keeps its name: it has
+   no picture. */
 @media (max-width: 620px), (max-height: 500px) {
-  .outpost-bonus__chip:not(.outpost-bonus__chip--open) .outpost-bonus__label {
+  .outpost-bonus__line:not(.outpost-bonus__line--open) .outpost-bonus__label {
     display: none;
   }
 
-  .outpost-bonus__chip {
-    gap: 8px;
-    padding: 0 8px 0 4px;
-  }
-
-  /* Without the words, an even block would be mostly empty plate over the
-     yard: each chip as wide as its numbers, on the stack's right edge. */
-  .hud--corner > .outpost-bonus {
-    align-items: flex-end;
+  .outpost-bonus__line {
+    gap: 10px;
   }
 }
 
-/* The plates' frame on the box's edge, as the status strip's (skin.css). */
-:root[data-skin] .outpost-bonus__chip {
-  border-image-outset: var(--skin-bar-bleed, 0);
-}
-
-/* The plates paint their frame a pixel or two outside the box (skin.css, to
-   line up with the round buttons on the left): in by as much, so the frame's
-   right edge is the account pill's. */
+/* The plate paints its frame a pixel or two outside the box (skin.css):
+   in by as much, so the frame's right edge is the account pill's. */
 :root[data-skin] .hud--corner > .outpost-bonus {
   right: 2px;
 }
 
 /* A phone on its side: the zoom rail hangs from the bar on the right
-   (yard-hud.css), so the chips stand left of it: its 52px and a step. */
+   (yard-hud.css), so the panel stands left of it: its 52px and a step. */
 @media (min-width: 620.02px) and (max-height: 500px) {
   :root .hud--corner > .outpost-bonus.outpost-bonus {
     right: calc(52px + var(--space-2));
   }
 
-  /* Level with the stack's top, whichever chip: lower, it would reach the dock. */
+  /* Level with the panel's top, whichever row: lower, it would reach the dock. */
   .outpost-bonus__list {
     top: 0;
   }
 }
 
-/* A short screen that is not a phone (an iPad on its side with Safari's
-   bars, a zoomed page): the zoom rail, centred on the right edge, reaches up
-   beside the third chip, so the chips stand left of it as on a phone on its
-   side: the rail's 70px and a step. */
-@media (min-width: 620.02px) and (min-height: 500.02px) and (max-height: 680px) {
+/* A screen too short for the open panel above the zoom rail, which is
+   centred on the right edge (an iPad on its side with Safari's bars, a small
+   laptop, a zoomed page): the panel stands left of the rail, its 70px and a
+   step. */
+@media (min-width: 620.02px) and (min-height: 500.02px) and (max-height: 760px) {
+  :root .hud--corner > .outpost-bonus.outpost-bonus {
+    right: calc(70px + var(--space-2));
+  }
+}
+
+/* A touch screen's rows are taller (44px), so the open panel reaches the
+   rail on any screen under about 820px (an iPad on its side, iPad Split
+   View): left of the rail there too. */
+@media (pointer: coarse) and (min-width: 620.02px) and (min-height: 500.02px) and (max-height: 820px) {
   :root .hud--corner > .outpost-bonus.outpost-bonus {
     right: calc(70px + var(--space-2));
   }
 }
 
 /* A narrow screen that is not a phone (iPad Split View, a small iPad
-   upright): left of the chips the explanation would cover World chat, so it
-   hangs under them instead, clear of the zoom rail on the right edge (its
-   70px and a step). */
+   upright): left of the panel the explanation would cover World chat, so it
+   hangs under the panel instead, clear of the zoom rail on the right edge
+   (its 70px and a step). */
 @media (min-width: 620.02px) and (max-width: 900px) and (min-height: 500.02px) {
   .outpost-bonus__list {
     top: calc(100% + var(--space-2));
@@ -291,8 +362,17 @@
   }
 }
 
-/* An upright phone has no room left of the chips: the explanation hangs
-   under them, on their right edge. */
+/* ...unless the panel already stands left of the rail: then on its own
+   right edge. */
+@media (pointer: coarse) and (min-width: 620.02px) and (max-width: 900px) and (min-height: 500.02px) and (max-height: 820px),
+  (pointer: fine) and (min-width: 620.02px) and (max-width: 900px) and (min-height: 500.02px) and (max-height: 760px) {
+  .outpost-bonus__list {
+    right: 0;
+  }
+}
+
+/* An upright phone has no room left of the panel: the explanation hangs
+   under it, on its right edge. */
 @media (max-width: 620px) {
   .outpost-bonus__list {
     top: calc(100% + var(--space-2));

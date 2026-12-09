@@ -1,5 +1,7 @@
 import { HudStatus } from "./yard/HudStatus";
 import { OutpostBonus, outpostBonusModel } from "./yard/OutpostBonus";
+import { classicLook } from "@/game/classicLook";
+import { outpostBonusCollapsed, setOutpostBonusCollapsed } from "./yard/outpostBonusSetting";
 import { tutTarget, TutTarget } from "@/game/guide/targets";
 import { setAvatar } from "@/api/account";
 import { getSession } from "@/api/auth";
@@ -773,7 +775,12 @@ export class Hud {
         this.element.append(this.status.element);
         const bonus = outpostBonusModel(binding.store.yard);
         if (bonus) {
-          this.outpostBonus = new OutpostBonus(bonus);
+          // Folded or open: one choice for every outpost, kept on the account.
+          this.outpostBonus = new OutpostBonus(bonus, {
+            collapsed: outpostBonusCollapsed(binding.store.save.outpostbonuscollapsed),
+            classic: classicLook(),
+            onCollapse: (collapsed) => void setOutpostBonusCollapsed(collapsed),
+          });
           this.element.append(this.outpostBonus.element);
         }
       }

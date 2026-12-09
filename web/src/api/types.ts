@@ -131,6 +131,8 @@ export interface AccountResponse extends ApiEnvelope {
     notificationsOff?: string[];
     /** Smart moving for hand attacks (beta 9): on unless the player turned it off. */
     smartMoving?: boolean;
+    /** The outpost view's bonus panel folded, for every outpost (owner 9 Dec 2026). */
+    outpostBonusCollapsed?: boolean;
   };
 }
 
@@ -150,6 +152,7 @@ export interface SettingsResponse extends ApiEnvelope {
     tiltedMap?: boolean;
     mapHexShape?: "flat" | "pointy";
     smartMoving?: boolean;
+    outpostBonusCollapsed?: boolean;
   };
 }
 
@@ -957,6 +960,11 @@ export interface BaseLoadResponse extends ApiEnvelope {
    * in the defence (`defenderforces.neighbours`).
    */
   cellneighbours?: number;
+  /**
+   * The owner's own outpost build load: whether the player folded the outpost
+   * view's bonus panel, one choice for every outpost (`user.outpost_bonus_collapsed`).
+   */
+  outpostbonuscollapsed?: boolean;
   /**
    * On an attack load: the defence the battle is fought against, as the
    * server keeps it for its replay (issue #195): each bunker's garrison, the

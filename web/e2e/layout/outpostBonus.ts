@@ -3,20 +3,17 @@ import { closeAll } from "./game";
 import type { Profile } from "./profiles";
 
 /**
- * The outpost view's bonus chips (web/src/ui/yard/OutpostBonus.ts, owner
- * 9 Dec 2026) at their busiest: three chips under the top bar on the right,
- * put on the sandbox yard by `__outpostBonusPreview()` (a sandbox has no
- * outposts). Each chip must be wholly on the screen, cover none of the HUD's
- * other parts an outpost shows, and be pressable at its middle; a tap on one
- * opens its explanation, which must be wholly on the screen too.
+ * The outpost view's bonus panel (web/src/ui/yard/OutpostBonus.ts, owner
+ * 9 Dec 2026) at its busiest: open with three rows, under the top bar on the
+ * right, put on the sandbox yard by `__outpostBonusPreview()` (a sandbox has
+ * no outposts); then folded to its header. Either way the panel must be
+ * wholly on the screen, cover none of the HUD's other parts an outpost
+ * shows, and have its header and every row pressable at their middle; a tap
+ * on each row opens its explanation, which must be wholly on the screen and
+ * cover none of those parts either.
  */
 
 const TOLERANCE = 2;
-
-interface BonusReport {
-  readonly problems: string[];
-  readonly notes: string[];
-}
 
 /**
  * The HUD parts an outpost shows (no Events door there: it is the main
@@ -34,78 +31,85 @@ const OTHERS: Readonly<Record<string, string>> = {
   "dock button": '.yard-dock__button:not([data-dock="events"])',
 };
 
-const measure = ({ tolerance, others }: { tolerance: number; others: Record<string, string> }): BonusReport => {
-  const problems: string[] = [];
-  const notes: string[] = [];
+interface Args {
+  readonly tolerance: number;
+  readonly others: Record<string, string>;
+}
+
+interface Report {
+  readonly problems: string[];
+  readonly notes: string[];
+}
+
+/**
+ * Measured in the page (so all in one function): the panel, its header and
+ * rows (`what: "panel"`), or the open explanation (`what: "list"`), each
+ * against the screen and the HUD's other parts.
+ */
+const measure = ({ tolerance, others, what }: Args & { readonly what: "panel" | "list" }): Report => {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const shown = (element: Element): boolean => {
-    const box = element.getBoundingClientRect();
-    return box.width >= 1 && box.height >= 1 && getComputedStyle(element).visibility !== "hidden";
-  };
-  const text = (box: DOMRect): string =>
-    `${Math.round(box.left)},${Math.round(box.top)} to ${Math.round(box.right)},${Math.round(box.bottom)}`;
-  const chips = [...document.querySelectorAll<HTMLElement>(".outpost-bonus__chip")].filter(shown);
-  notes.push(`${chips.length} chips`);
-  if (chips.length === 0) problems.push("no bonus chips on the screen");
-  for (const chip of chips) {
-    const name = chip.dataset["part"] ?? "?";
-    const box = chip.getBoundingClientRect();
-    notes.push(`${name} ${text(box)}`);
+  const fmt = (b: DOMRect): string =>
+    `${Math.round(b.left)},${Math.round(b.top)} to ${Math.round(b.right)},${Math.round(b.bottom)}`;
+  const boxProblems = (name: string, box: DOMRect): string[] => {
+    const found: string[] = [];
     if (box.left < -tolerance || box.top < -tolerance || box.right > vw + tolerance || box.bottom > vh + tolerance)
-      problems.push(`the ${name} chip sticks out of the ${vw}x${vh} screen (${text(box)})`);
+      found.push(`${name} sticks out of the ${vw}x${vh} screen (${fmt(box)})`);
     for (const [part, selector] of Object.entries(others)) {
       for (const other of document.querySelectorAll(selector)) {
-        if (!shown(other) || other.contains(chip)) continue;
         const o = other.getBoundingClientRect();
+        if (o.width < 1 || o.height < 1 || getComputedStyle(other).visibility === "hidden") continue;
         if (
           box.left < o.right - tolerance &&
           box.right > o.left + tolerance &&
           box.top < o.bottom - tolerance &&
           box.bottom > o.top + tolerance
         )
-          problems.push(`the ${name} chip covers the ${part} (${text(box)} over ${text(o)})`);
+          found.push(`${name} covers the ${part} (${fmt(box)} over ${fmt(o)})`);
       }
     }
-    const hit = document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2);
-    if (!hit || !chip.contains(hit)) {
-      const what = hit ? `${hit.tagName.toLowerCase()}.${String(hit.className).split(" ")[0]}` : "nothing";
-      problems.push(`the ${name} chip is covered by ${what} at its middle`);
+    return found;
+  };
+
+  if (what === "list") {
+    const list = document.querySelector<HTMLElement>(".outpost-bonus__list");
+    if (!list || list.hidden) return { problems: ["a tap on a row opens no explanation"], notes: [] };
+    const problems = boxProblems("the explanation", list.getBoundingClientRect());
+    if (list.querySelectorAll(".outpost-bonus__card:not([hidden])").length !== 1)
+      problems.push("the explanation shows other than the one tapped row");
+    return { problems, notes: [] };
+  }
+
+  const panel = document.querySelector<HTMLElement>(".outpost-bonus__panel");
+  if (!panel) return { problems: ["no bonus panel on the screen"], notes: [] };
+  const box = panel.getBoundingClientRect();
+  const lines = [...panel.querySelectorAll<HTMLElement>(".outpost-bonus__line")].filter(
+    (line) => line.getClientRects().length > 0,
+  );
+  const notes = [`panel ${fmt(box)}, ${lines.length} rows`];
+  const problems = boxProblems("the bonus panel", box);
+  for (const element of [panel.querySelector<HTMLElement>(".outpost-bonus__toggle"), ...lines]) {
+    if (!element) {
+      problems.push("the bonus panel has no header button");
+      continue;
+    }
+    const b = element.getBoundingClientRect();
+    const hit = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2);
+    if (!hit || !element.contains(hit)) {
+      const by = hit ? `${hit.tagName.toLowerCase()}.${String(hit.className).split(" ")[0]}` : "nothing";
+      problems.push(`the bonus panel's ${element.dataset["part"] ?? "header"} is covered by ${by} at its middle`);
     }
   }
   return { problems, notes };
 };
 
-/** The open explanation: wholly on the screen, with its rows, covering none of the HUD's other parts. */
-const measureList = ({ tolerance, others }: { tolerance: number; others: Record<string, string> }): string[] => {
-  const list = document.querySelector<HTMLElement>(".outpost-bonus__list");
-  if (!list || list.hidden) return ["a tap on a chip opens no explanation"];
-  const box = list.getBoundingClientRect();
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const text = (b: DOMRect): string =>
-    `${Math.round(b.left)},${Math.round(b.top)} to ${Math.round(b.right)},${Math.round(b.bottom)}`;
-  const problems: string[] = [];
-  if (box.left < -tolerance || box.top < -tolerance || box.right > vw + tolerance || box.bottom > vh + tolerance)
-    problems.push(`the explanation sticks out of the ${vw}x${vh} screen (${text(box)})`);
-  if (list.querySelectorAll(".outpost-bonus__row").length === 0) problems.push("the explanation has no rows");
-  for (const [part, selector] of Object.entries(others)) {
-    for (const other of document.querySelectorAll(selector)) {
-      const o = other.getBoundingClientRect();
-      if (o.width < 1 || o.height < 1) continue;
-      if (
-        box.left < o.right - tolerance &&
-        box.right > o.left + tolerance &&
-        box.top < o.bottom - tolerance &&
-        box.bottom > o.top + tolerance
-      )
-        problems.push(`the explanation covers the ${part} (${text(box)} over ${text(o)})`);
-    }
-  }
-  return problems;
+const tapOrClick = async (page: Page, profile: Profile, selector: string): Promise<void> => {
+  const target = page.locator(selector).first();
+  if (profile.touch) await target.tap();
+  else await target.click();
 };
 
-/** Puts the busiest chips on the yard and checks them; the reason when it cannot, else null. */
+/** Puts the busiest panel on the yard and checks it open and folded; the reason when it cannot, else null. */
 export const checkOutpostBonus = async (page: Page, profile: Profile): Promise<string | null> => {
   await closeAll(page);
   const placed = await page.evaluate(() => {
@@ -116,29 +120,37 @@ export const checkOutpostBonus = async (page: Page, profile: Profile): Promise<s
     return remove !== null;
   });
   if (!placed) return "no __outpostBonusPreview hook (not a layout-check build) or no corner HUD";
+  const args: Args = { tolerance: TOLERANCE, others: { ...OTHERS } };
+  const notes: string[] = [];
+  const problems: string[] = [];
   try {
     await page.waitForTimeout(300);
-    const report = await page.evaluate(measure, { tolerance: TOLERANCE, others: OTHERS });
-    // Each chip's explanation in turn: the last opens lowest.
-    const listProblems: string[] = [];
+    const open = await page.evaluate(measure, { ...args, what: "panel" as const });
+    notes.push(`open: ${open.notes.join("; ")}`);
+    problems.push(...open.problems.map((problem) => `open: ${problem}`));
+
+    // Each row's explanation in turn: the last opens lowest.
     for (const part of ["land", "height", "neighbours"]) {
-      const chip = page.locator(`.outpost-bonus__chip--${part}`);
-      if (profile.touch) await chip.tap();
-      else await chip.click();
+      await tapOrClick(page, profile, `.outpost-bonus__line--${part}`);
       await page.waitForTimeout(300);
-      for (const problem of await page.evaluate(measureList, { tolerance: TOLERANCE, others: OTHERS })) {
-        listProblems.push(`${part}: ${problem}`);
-      }
-      if (profile.touch) await chip.tap();
-      else await chip.click();
+      const list = await page.evaluate(measure, { ...args, what: "list" as const });
+      for (const problem of list.problems) problems.push(`${part}: ${problem}`);
+      await tapOrClick(page, profile, `.outpost-bonus__line--${part}`);
     }
-    const problems = [...report.problems, ...listProblems];
-    test.info().annotations.push({ type: "layout", description: `Outpost bonus chips: ${report.notes.join("; ")}` });
+
+    await tapOrClick(page, profile, ".outpost-bonus__toggle");
+    await page.waitForTimeout(300);
+    const folded = await page.evaluate(measure, { ...args, what: "panel" as const });
+    notes.push(`folded: ${folded.notes.join("; ")}`);
+    problems.push(...folded.problems.map((problem) => `folded: ${problem}`));
+    if (!folded.notes.join("").includes(", 0 rows")) problems.push("folded: the rows still show");
+
+    test.info().annotations.push({ type: "layout", description: `Outpost bonus panel: ${notes.join(" | ")}` });
     if (problems.length > 0) {
       const body = await page.screenshot({ timeout: 15_000 }).catch(() => null);
       if (body) await test.info().attach(`${profile.id}-outpost-bonus.png`, { body, contentType: "image/png" });
     }
-    expect.soft(problems, `Outpost bonus chips on ${profile.label} (${profile.width}x${profile.height})`).toEqual([]);
+    expect.soft(problems, `Outpost bonus panel on ${profile.label} (${profile.width}x${profile.height})`).toEqual([]);
   } finally {
     await page.keyboard.press("Escape").catch(() => undefined);
     await page

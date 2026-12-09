@@ -15,8 +15,8 @@ const yard = (extra: Partial<Parameters<typeof outpostBonusModel>[0]> = {}) => (
 });
 
 let shown: OutpostBonus | null = null;
-const mount = (model: OutpostBonusModel): OutpostBonus => {
-  shown = new OutpostBonus(model);
+const mount = (model: OutpostBonusModel, options: ConstructorParameters<typeof OutpostBonus>[1] = {}): OutpostBonus => {
+  shown = new OutpostBonus(model, options);
   document.body.append(shown.element);
   return shown;
 };
@@ -26,7 +26,7 @@ afterEach(() => {
   shown = null;
 });
 
-describe("which yards show the chips", () => {
+describe("which yards show the panel", () => {
   it("the player's own outpost", () => {
     expect(outpostBonusModel(yard())).toEqual(rocks);
   });
@@ -38,7 +38,7 @@ describe("which yards show the chips", () => {
   });
 });
 
-describe("the chips", () => {
+describe("the rows", () => {
   it("land, height and neighbours, in that order", () => {
     expect(outpostBonusParts(rocks).map((part) => part.key)).toEqual(["land", "height", "neighbours"]);
   });
@@ -85,22 +85,22 @@ describe("the chips", () => {
 
   it("shows painted numbers, green for a gain and red for a loss", () => {
     const chips = mount(rocks).element;
-    const land = chips.querySelector(".outpost-bonus__chip--land")!;
+    const land = chips.querySelector(".outpost-bonus__line--land")!;
     expect(land.querySelector(".outpost-bonus__label")?.textContent).toBe("Rocks");
     expect([...land.querySelectorAll(".icon-amount__value, .res-amount__value")].map((v) => v.textContent)).toEqual([
       "+10%",
       "+10%",
       "+25%",
     ]);
-    const height = chips.querySelector(".outpost-bonus__chip--height")!;
+    const height = chips.querySelector(".outpost-bonus__line--height")!;
     expect(height.querySelector(".icon-amount--loss .icon-amount__value")?.textContent).toBe("−28%");
-    expect(chips.querySelector(".outpost-bonus__chip--neighbours .icon-amount__value")?.textContent).toBe("+11%");
+    expect(chips.querySelector(".outpost-bonus__line--neighbours .icon-amount__value")?.textContent).toBe("+11%");
   });
 
   it("open ground says so, with no picture", () => {
     const chips = mount({ land: LandFeature.OPEN, height: 0, neighbours: null }).element;
-    const land = chips.querySelector(".outpost-bonus__chip--land")!;
-    expect(land.classList.contains("outpost-bonus__chip--open")).toBe(true);
+    const land = chips.querySelector(".outpost-bonus__line--land")!;
+    expect(land.classList.contains("outpost-bonus__line--open")).toBe(true);
     expect(land.querySelector("img")).toBeNull();
     expect(land.textContent).toContain("Open ground");
   });
@@ -109,7 +109,7 @@ describe("the chips", () => {
 describe("a tap explains", () => {
   it("opens the tapped chip's explanation only, and shuts on a second tap", () => {
     const chips = mount(rocks);
-    const height = chips.element.querySelector<HTMLButtonElement>(".outpost-bonus__chip--height")!;
+    const height = chips.element.querySelector<HTMLButtonElement>(".outpost-bonus__line--height")!;
     const list = chips.element.querySelector<HTMLElement>(".outpost-bonus__list")!;
     expect(list.hidden).toBe(true);
 
@@ -131,7 +131,7 @@ describe("a tap explains", () => {
 
   it("shuts on a tap elsewhere and on Escape", () => {
     const chips = mount(rocks);
-    const land = chips.element.querySelector<HTMLButtonElement>(".outpost-bonus__chip--land")!;
+    const land = chips.element.querySelector<HTMLButtonElement>(".outpost-bonus__line--land")!;
     land.click();
     document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
     expect(chips.open).toBeNull();
@@ -139,5 +139,52 @@ describe("a tap explains", () => {
     land.click();
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     expect(chips.open).toBeNull();
+  });
+});
+
+describe("one panel that folds", () => {
+  it("open: the header and three rows; folded: the header alone", () => {
+    const panel = mount(rocks);
+    const toggle = panel.element.querySelector<HTMLButtonElement>(".outpost-bonus__toggle")!;
+    const body = panel.element.querySelector<HTMLElement>(".outpost-bonus__body")!;
+    expect(panel.element.querySelectorAll(".outpost-bonus__panel")).toHaveLength(1);
+    expect(toggle.textContent).toBe("Outpost bonus");
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(body.hidden).toBe(false);
+    expect(body.querySelectorAll(".outpost-bonus__line")).toHaveLength(3);
+
+    toggle.click();
+    expect(panel.collapsed).toBe(true);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(body.hidden).toBe(true);
+
+    toggle.click();
+    expect(panel.collapsed).toBe(false);
+    expect(body.hidden).toBe(false);
+  });
+
+  it("starts folded when the account says so", () => {
+    const panel = mount(rocks, { collapsed: true });
+    expect(panel.collapsed).toBe(true);
+    expect(panel.element.querySelector<HTMLElement>(".outpost-bonus__body")!.hidden).toBe(true);
+  });
+
+  it("tells each fold and unfold the player makes, and only those", () => {
+    const told: boolean[] = [];
+    const panel = mount(rocks, { collapsed: true, onCollapse: (collapsed) => told.push(collapsed) });
+    expect(told).toEqual([]);
+    const toggle = panel.element.querySelector<HTMLButtonElement>(".outpost-bonus__toggle")!;
+    toggle.click();
+    toggle.click();
+    expect(told).toEqual([false, true]);
+  });
+
+  it("folding shuts an open explanation", () => {
+    const panel = mount(rocks);
+    panel.element.querySelector<HTMLButtonElement>(".outpost-bonus__line--land")!.click();
+    expect(panel.open).toBe("land");
+    panel.element.querySelector<HTMLButtonElement>(".outpost-bonus__toggle")!.click();
+    expect(panel.open).toBeNull();
+    expect(panel.element.querySelector<HTMLElement>(".outpost-bonus__list")!.hidden).toBe(true);
   });
 });
