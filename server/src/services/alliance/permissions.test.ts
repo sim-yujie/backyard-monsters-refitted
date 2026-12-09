@@ -21,8 +21,16 @@ describe("alliance permission table", () => {
         AllianceAction.KICK_MEMBER,
         AllianceAction.EDIT_AD,
         AllianceAction.SUGGESTED_MEMBERS,
+        AllianceAction.VIEW_MEMBER_ACTIVITY,
       ].sort()
     );
+  });
+
+  test("only the Leader and Officers see member activity", () => {
+    expect(can(AllianceRole.LEADER, AllianceAction.VIEW_MEMBER_ACTIVITY)).toBe(true);
+    expect(can(AllianceRole.OFFICER, AllianceAction.VIEW_MEMBER_ACTIVITY)).toBe(true);
+    expect(can(AllianceRole.MEMBER, AllianceAction.VIEW_MEMBER_ACTIVITY)).toBe(false);
+    expect(can(null, AllianceAction.VIEW_MEMBER_ACTIVITY)).toBe(false);
   });
 
   test("Members and outsiders may do none of them", () => {

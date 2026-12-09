@@ -154,7 +154,7 @@ const payGoals = async (
 };
 
 /** A whole goal in `alliance_contribution.goal_helps` units (per million; migration 20261208). */
-const HELP_UNITS_PER_GOAL = 1_000_000;
+export const HELP_UNITS_PER_GOAL = 1_000_000;
 
 /**
  * Adds a member's progress to their alliance's goals of this week, and their
