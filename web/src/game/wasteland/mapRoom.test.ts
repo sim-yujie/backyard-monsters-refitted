@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { artPath } from "@/artUrl";
 import {
   MARKER_HEIGHT,
   ROOM_FRAMES,
@@ -64,7 +65,7 @@ describe("the Frozen Wasteland map room", () => {
     for (const look of ROOM_LOOKS) {
       const art = roomArt(look);
       const files = [...ROOM_FRAMES.map(art.painting), art.tile, art.flag, ...KINDS.map(art.marker)];
-      for (const file of files) expect(existsSync(resolve(PUBLIC, `.${file}`)), file).toBe(true);
+      for (const file of files) expect(existsSync(resolve(PUBLIC, `.${artPath(file)}`)), file).toBe(true);
     }
     for (const badge of ["open", "locked", "waiting", "call", "cleared", "throne"]) {
       expect(existsSync(resolve(PUBLIC, `assets/wasteland/room/badge-${badge}.webp`)), badge).toBe(true);

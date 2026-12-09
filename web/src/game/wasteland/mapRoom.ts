@@ -1,4 +1,5 @@
 import type { WastelandYard } from "@/api/wasteland";
+import { artUrl } from "@/artUrl";
 import { yardPoint, type Point } from "./wastelandMap";
 
 /**
@@ -67,15 +68,15 @@ export const ROOM_PAINTING: Readonly<Record<RoomLook, Readonly<Record<RoomFrame,
 /** World px per painting px. */
 export const ROOM_WORLD_SCALE = 2;
 
-/** The room's pictures, `/assets/wasteland/room/<look>/`. */
+/** The room's pictures' addresses, `/assets/wasteland/room/<look>/<name>.webp`. */
 export const roomArt = (look: RoomLook) => {
-  const folder = `/assets/wasteland/room/${look}`;
+  const file = (name: string): string => artUrl(`/assets/wasteland/room/${look}/${name}.webp`);
   return {
-    painting: (frame: RoomFrame) => `${folder}/${frame}.webp`,
+    painting: (frame: RoomFrame) => file(frame),
     /** The sea round the painting, a painted texture repeated (mirrored 2x2, so it has no seams). */
-    tile: `${folder}/tile.webp`,
-    marker: (kind: MarkerKind) => `${folder}/${kind}.webp`,
-    flag: `${folder}/flag.webp`,
+    tile: file("tile"),
+    marker: (kind: MarkerKind) => file(kind),
+    flag: file("flag"),
     /** The colour round the painting till its tile is in. */
     surround: look === "classic" ? 0x101519 : 0x08121c,
   };
@@ -91,7 +92,7 @@ export const markerKind = (yard: Pick<WastelandYard, "ring" | "kind">): MarkerKi
  * snowflake on any screen (an upright phone sees far more height than the
  * tall painting has) and slide it clear of the yard's card.
  */
-const ROOM_SEA = 0.5;
+const ROOM_SEA = 1;
 
 /** A painting's world (world px): its size with the sea round it, and where the painting's top left stands in it. */
 export const roomWorld = (painting: RoomPainting): { readonly width: number; readonly height: number; readonly painting: Point } => ({

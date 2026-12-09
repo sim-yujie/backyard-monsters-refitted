@@ -66,6 +66,9 @@ import { reportCaughtErrorNow } from "@/game/bugReport/errorReporter";
 import { graphicsStoppedNotice } from "@/ui/GraphicsStoppedNotice";
 import { watchGraphicsStopped } from "./graphicsStopped";
 import { graphicsStartError } from "./graphicsOff";
+import { classicLook, setClassicLook } from "@/game/classicLook";
+import { handToRoom } from "@/game/wasteland/roomEntry";
+import { applySkin } from "@/ui/skin";
 // A type only: the dev hook's code is loaded on demand, in DEV alone.
 import type { DevDefenceOptions } from "@/game/defences/devWatchDefence";
 
@@ -362,12 +365,7 @@ export class App {
       // `__wastelandRoomPreview("classic")` opens the Frozen Wasteland's map room at its busiest, a yard's card
       // open, with no server (the layout check); it returns its close, which goes home to the yard.
       dev["__wastelandRoomPreview"] = async (look: "modern" | "classic" = "modern", pick: string | null = "307") => {
-        const [{ handToRoom }, { previewState }, { setClassicLook, classicLook }, { applySkin }] = await Promise.all([
-          import("@/game/wasteland/roomEntry"),
-          import("@/ui/wasteland/roomPreview"),
-          import("@/game/classicLook"),
-          import("@/ui/skin"),
-        ]);
+        const { previewState } = await import("@/ui/wasteland/roomPreview");
         const was = classicLook();
         setClassicLook(look === "classic");
         document.documentElement.dataset["skin"] = look === "classic" ? "flash" : "scrap";

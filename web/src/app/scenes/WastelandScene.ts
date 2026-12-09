@@ -51,6 +51,8 @@ import { SceneName } from "../sceneName";
 
 /** Pointer travel in CSS px above which a press is a drag, not a tap. */
 const DRAG_SLOP = 6;
+/** A finger's width, CSS px: camps closer than this on screen cannot be told apart by a tap. */
+const TAP_SPACE = 44;
 /** The smallest a camp is drawn on screen, CSS px tall, however far out the camera is. */
 const MIN_MARKER_PX = 30;
 /**
@@ -65,8 +67,8 @@ const STATUS_TINT: Readonly<Record<RoomLook, Readonly<Record<WastelandYard["stat
   // The Classic camps are painted darker already: a lighter hand.
   classic: { open: 0xffffff, cleared: 0xd6d9dc, locked: 0x9aa1aa, waiting: 0x7c8592 },
 };
-const GLOW_BLUE = "/assets/worldmap/overlays/glow_blue.png";
-const GLOW_YELLOW = "/assets/worldmap/overlays/glow_yellow.png";
+const GLOW_BLUE = artUrl("/assets/worldmap/overlays/glow_blue.png");
+const GLOW_YELLOW = artUrl("/assets/worldmap/overlays/glow_yellow.png");
 
 interface Marker {
   readonly yard: WastelandYard;
@@ -82,11 +84,12 @@ interface Marker {
 const reason = (error: unknown): string =>
   error instanceof ApiError ? error.message || "That cannot be done right now." : "Could not reach the server.";
 
-const loadTexture = async (path: string): Promise<Texture | null> => {
+/** Loads one picture by its address (`artUrl`). */
+const loadTexture = async (url: string): Promise<Texture | null> => {
   try {
-    return await Assets.load<Texture>(artUrl(path));
+    return await Assets.load<Texture>(url);
   } catch (error) {
-    console.error("Frozen Wasteland art did not load:", path, error);
+    console.error("Frozen Wasteland art did not load:", url, error);
     return null;
   }
 };
@@ -182,6 +185,7 @@ export class WastelandScene implements Scene {
           return marker ? camera.worldToScreen({ x: marker.spot.x, y: marker.spot.y - marker.height * 0.4 }) : null;
         },
         fit: () => this.fit(),
+        covered: () => ({ ...this.hud?.covered, width: context.width, height: context.height, zoom: camera.zoom }),
       };
     }
 
@@ -205,6 +209,7 @@ export class WastelandScene implements Scene {
 
   resize(width: number, height: number): void {
     this.camera?.resize(width, height);
+    this.hud?.measure();
     // A phone turned: the other painting, if it suits the screen better.
     const frame = this.frameFor(width, height);
     if (frame !== this.painting.frame) {
@@ -456,20 +461,23 @@ export class WastelandScene implements Scene {
     if (!from || !camera || !context || Math.hypot(event.clientX - from.x, event.clientY - from.y) > DRAG_SLOP) return;
     const box = context.canvas.getBoundingClientRect();
     const screen = { x: event.clientX - box.left, y: event.clientY - box.top };
-    // The camp nearest the tap, measured to the middle of its picture, within its own size.
-    let best: Marker | null = null;
-    let bestDistance = Infinity;
+    // The camps within reach of the tap, nearest first, measured to the middle of each picture.
+    const near: { marker: Marker; distance: number; at: { x: number; y: number } }[] = [];
     for (const marker of this.markers.values()) {
       const boost = marker.root.scale.x;
-      const middle = camera.worldToScreen({ x: marker.spot.x, y: marker.spot.y - marker.height * 0.4 * boost });
-      const distance = Math.hypot(middle.x - screen.x, middle.y - screen.y);
+      const at = camera.worldToScreen({ x: marker.spot.x, y: marker.spot.y - marker.height * 0.4 * boost });
+      const distance = Math.hypot(at.x - screen.x, at.y - screen.y);
       const reach = Math.max(26, marker.height * boost * camera.zoom * 0.7);
-      if (distance <= reach && distance < bestDistance) {
-        best = marker;
-        bestDistance = distance;
-      }
+      if (distance <= reach) near.push({ marker, distance, at });
     }
+    near.sort((a, b) => a.distance - b.distance);
     camera.settle();
-    this.pick(best ? best.yard.baseid : null);
+    const [first, second] = near;
+    // Two camps closer than a finger (44 px) and the tap between them: zoom in on them first (critique r4), so the next tap is sure.
+    if (first && second && Math.hypot(first.at.x - second.at.x, first.at.y - second.at.y) < TAP_SPACE && second.distance - first.distance < TAP_SPACE / 2) {
+      camera.zoomBy(2.2, screen);
+      return;
+    }
+    this.pick(first ? first.marker.yard.baseid : null);
   };
 }

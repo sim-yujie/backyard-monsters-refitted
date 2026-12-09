@@ -264,6 +264,39 @@
   opacity: 0.8;
 }
 
+/* The key to the badges: under the rings, as Map Room 2 keys its marks. */
+.wl-room__key {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.wl-room__key-item {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.wl-room__key-badge {
+  width: 20px;
+  height: 20px;
+}
+
+/* Where the rings show, the next ring's countdown is on its chip, not twice. */
+@media (min-width: 601px) and (min-height: 501px) {
+  .wl-room__next {
+    display: none;
+  }
+}
+
 /* ── Docks ────────────────────────────────────────────────────────────── */
 
 .wl-room__dock {
@@ -289,6 +322,10 @@
   margin-bottom: 26px;
 }
 
+.wl-room__zoom-btn + .wl-room__zoom-btn {
+  border-left: 1px solid rgb(255 255 255 / 25%);
+}
+
 .wl-room__zoom-btn {
   min-width: 44px;
   min-height: 44px;
@@ -301,10 +338,11 @@
 
 .wl-room__side {
   position: absolute;
-  top: 120px;
+  /* Below the top bar, however many lines it takes (`WastelandRoomHud.measure`). */
+  top: calc(var(--wl-top-h, 110px) + 10px);
   right: 16px;
   width: min(330px, calc(100vw - 32px));
-  max-height: calc(100% - 240px);
+  max-height: calc(100% - var(--wl-top-h, 110px) - 120px);
   display: flex;
   flex-direction: column;
 }
@@ -322,6 +360,28 @@
   border: 0;
   background: none;
   padding: 0;
+}
+
+.wl-danger {
+  color: #ff8a5c;
+  font-size: 17px;
+  letter-spacing: 2px;
+  line-height: 1;
+}
+
+.wl-loot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+}
+
+.wl-loot__prize {
+  flex-basis: 100%;
+}
+
+:root[data-skin="flash"] .wl-danger {
+  color: #a8341a;
 }
 
 .wl-room__chip-badge {
@@ -361,6 +421,11 @@
   .wl-room__goal-more {
     display: none;
   }
+
+  .wl-room__key {
+    gap: 2px 8px;
+    font-size: 11px;
+  }
 }
 
 /* A short screen (a phone on its side): a slim top, its title and goal on one line. */
@@ -383,6 +448,7 @@
   }
 
   .wl-room__rings,
+  .wl-room__key,
   .wl-room__goal-more {
     display: none;
   }
@@ -399,13 +465,19 @@
     max-height: 100%;
   }
 
+  /* Tighter, so Attack and the reward line fit the short column. */
+  .wl-room__card .wl-card {
+    gap: 4px;
+  }
+
+  .wl-room__card .wl-facts {
+    gap: 0 var(--space-3);
+  }
+
   .wl-room--side-open .wl-room__dock--right {
     right: calc(min(330px, 100vw - 32px) + max(12px, env(safe-area-inset-right)) + 12px);
   }
 
-  .wl-room__card .wl-card__note {
-    display: none;
-  }
 }
 
 .wl-room__toast {
@@ -436,26 +508,38 @@
   position: absolute;
   left: 6px;
   top: -6px;
-  width: calc(30px * var(--wl-tag-scale, 1));
-  height: calc(30px * var(--wl-tag-scale, 1));
+  width: calc(var(--wl-badge, 26px) * var(--wl-tag-scale, 1));
+  height: calc(var(--wl-badge, 26px) * var(--wl-tag-scale, 1));
   filter: drop-shadow(0 2px 2px rgb(0 0 0 / 55%));
 }
 
-.wl-tag--junction .wl-tag__badge {
-  width: calc(34px * var(--wl-tag-scale, 1));
-  height: calc(34px * var(--wl-tag-scale, 1));
+/* Open: the biggest, pulsing; the rest smaller, the camp's tone saying the rest. */
+.wl-tag--open {
+  --wl-badge: 36px;
+}
+
+.wl-tag--cleared,
+.wl-tag--waiting {
+  --wl-badge: 22px;
+}
+
+.wl-tag--locked {
+  --wl-badge: 24px;
+}
+
+.wl-tag--junction.wl-tag--open {
+  --wl-badge: 38px;
+}
+
+.wl-tag--throne {
+  --wl-badge: 40px;
 }
 
 .wl-tag--throne .wl-tag__badge {
   left: 20px;
-  width: calc(40px * var(--wl-tag-scale, 1));
-  height: calc(40px * var(--wl-tag-scale, 1));
 }
 
-.wl-tag--open .wl-tag__badge,
-.wl-tag--called .wl-tag__badge {
-  width: calc(36px * var(--wl-tag-scale, 1));
-  height: calc(36px * var(--wl-tag-scale, 1));
+.wl-tag--open .wl-tag__badge {
   animation: wl-tag-pulse 1.6s ease-in-out infinite;
 }
 
@@ -465,17 +549,27 @@
   }
 }
 
-.wl-tag--locked .wl-tag__badge,
-.wl-tag--waiting .wl-tag__badge {
-  width: calc(24px * var(--wl-tag-scale, 1));
-  height: calc(24px * var(--wl-tag-scale, 1));
-  opacity: 0.92;
+@media (prefers-reduced-motion: reduce) {
+  .wl-tag--open .wl-tag__badge {
+    animation: none;
+  }
 }
 
-/* Far out: the camps' tone says locked and later; only what to act on keeps a badge. */
-.wl-room__tags--far .wl-tag--locked:not(.wl-tag--called) .wl-tag__badge,
-.wl-room__tags--far .wl-tag--waiting:not(.wl-tag--called) .wl-tag__badge {
-  display: none;
+/* A called yard: the horn beside its swords. */
+.wl-tag__horn {
+  position: absolute;
+  left: calc(6px + 26px * var(--wl-tag-scale, 1));
+  top: calc(12px * var(--wl-tag-scale, 1));
+  width: calc(22px * var(--wl-tag-scale, 1));
+  height: calc(22px * var(--wl-tag-scale, 1));
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 55%));
+}
+
+/* Far out (a phone's whole snowflake): the badges that need no action shrink further. */
+.wl-room__tags--far .wl-tag--cleared,
+.wl-room__tags--far .wl-tag--locked,
+.wl-room__tags--far .wl-tag--waiting {
+  --wl-badge: 18px;
 }
 
 .wl-tag__name {

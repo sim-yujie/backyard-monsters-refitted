@@ -2,10 +2,8 @@ import type { WastelandFriendCall, WastelandState, WastelandYard } from "@/api/w
 import { artUrl } from "@/artUrl";
 import type { RoomLook } from "@/game/wasteland/mapRoom";
 import {
-  RING_KIND_WORDS,
   STATUS_WORDS,
   clearedCount,
-  nextRing,
   opensAt,
   readyYards,
   ringProgress,
@@ -15,6 +13,7 @@ import {
   yardName,
 } from "@/game/wasteland/wastelandMap";
 import { gameIconUrl } from "@/ui/gameIcon";
+import { resourceAmount } from "@/ui/resourceIcon";
 import { Panel } from "@/ui/Panel";
 import "@/ui/styles/wasteland-room.css";
 
@@ -54,8 +53,28 @@ const button = (label: string, className: string, onClick: () => void): HTMLButt
   return node;
 };
 
+/**
+ * Each ring by the camps the player sees on it (critique r4: "Outer leaves"
+ * and "inner junctions" read as the map's own terms, not the game's).
+ */
+export const RING_CAMPS = ["Drifts", "Gates", "Hollows", "Keeps", "Ice Throne"] as const;
+
+type BadgeName = "open" | "locked" | "waiting" | "call" | "cleared" | "throne";
+
+/** A yard's badge by its status: swords to attack, a lock, an hourglass for later, the green flag once cleared. */
+const statusBadge = (status: WastelandYard["status"]): BadgeName => status;
+
+/** The key to the badges, as Map Room 2 keys its marks. */
+const KEY: ReadonlyArray<readonly [BadgeName, string]> = [
+  ["open", "Attack"],
+  ["locked", "Locked"],
+  ["waiting", "Later"],
+  ["cleared", "Cleared"],
+  ["call", "Called"],
+];
+
 /** The painted status badges (Codex, `art-samples/wasteland-room/`). */
-export const badgeUrl = (name: "open" | "locked" | "waiting" | "call" | "cleared" | "throne"): string =>
+export const badgeUrl = (name: BadgeName): string =>
   artUrl(`/assets/wasteland/room/badge-${name}.webp`);
 
 const dockButton = (label: string, picture: string, className: string, onClick: () => void): HTMLButtonElement => {
@@ -74,6 +93,8 @@ const dockButton = (label: string, picture: string, className: string, onClick: 
 interface YardTag {
   readonly root: HTMLElement;
   readonly badge: HTMLImageElement;
+  /** The horn beside the swords on a yard the player called friends to. */
+  readonly horn: HTMLImageElement;
   readonly name: HTMLElement;
 }
 
@@ -186,13 +207,19 @@ export class WastelandRoomHud {
     const left = this.dockLeft.getBoundingClientRect();
     const right = this.dockRight.getBoundingClientRect();
     return {
-      top: Math.round(top.bottom - box.top + 6),
+      top: Math.round(top.bottom - box.top + 12),
       bottom: Math.round(box.bottom - Math.min(left.top, right.top) + 4),
       // The badges ride up and right of the camps at the snowflake's edge.
       side: 30,
       dockLeft: Math.round(left.right - box.left + 6),
       dockRight: Math.round(right.left - box.left - 6),
     };
+  }
+
+  /** Keeps the card below the top bar, however many lines the bar takes. */
+  measure(): void {
+    const box = this.element.getBoundingClientRect();
+    this.element.style.setProperty("--wl-top-h", `${Math.round(this.top.getBoundingClientRect().bottom - box.top)}px`);
   }
 
   /** The screen box the map should keep its yards clear of (the card, the bar), CSS px. */
@@ -244,20 +271,23 @@ export class WastelandRoomHud {
         const badge = el("img", "wl-tag__badge");
         badge.alt = "";
         badge.draggable = false;
+        const horn = el("img", "wl-tag__horn");
+        horn.alt = "";
+        horn.draggable = false;
+        horn.src = badgeUrl("call");
         const name = el("span", "wl-tag__name");
-        root.append(badge, name);
+        root.append(badge, horn, name);
         this.tagLayer.append(root);
-        tag = { root, badge, name };
+        tag = { root, badge, horn, name };
         this.tags.set(yard.baseid, tag);
       }
       const called = state.call?.baseid === yard.baseid;
       tag.root.className = `wl-tag wl-tag--${yard.status} wl-tag--${yard.kind}${called ? " wl-tag--called" : ""}`;
       tag.root.dataset["baseid"] = yard.baseid;
       tag.name.textContent = yardName(yard);
-      // Cleared yards carry their banner in the painting; the rest a painted badge.
-      const badge = called ? "call" : yard.status === "cleared" ? null : yard.status === "open" ? "open" : yard.status === "locked" ? "locked" : "waiting";
-      tag.badge.hidden = badge === null;
-      if (badge) tag.badge.src = badgeUrl(badge);
+      // Every yard its status's badge (critique r4: a dark locked camp read as cleared); a called yard keeps its swords, the horn beside them.
+      tag.badge.src = badgeUrl(statusBadge(yard.status));
+      tag.horn.hidden = !called;
     }
   }
 
@@ -279,9 +309,14 @@ export class WastelandRoomHud {
     const title = el("h1", "wl-room__title", state.owner ? `${state.owner.username}'s Wasteland` : "Frozen Wasteland");
     const goal = el("p", "wl-room__goal");
     goal.append(el("strong", "", `${clearedCount(state)}/43 cleared`), el("span", "wl-room__goal-more", " · Clear inward to the Ice Throne"));
-    const next = nextRing(state);
-    if (next) goal.append(el("span", "wl-room__next", ` · ${next.name} open in `), this.countdown(next.at, state.now));
-    this.top.append(title, goal, this.rings(state));
+    // The next ring's opening: here where the rings' chips are hidden (phones), on its chip elsewhere.
+    const next = state.rings.find((ring) => ring.opensAt > state.now);
+    if (next) {
+      const when = el("span", "wl-room__next", ` · ${RING_CAMPS[next.ring] ?? next.name} open in `);
+      when.append(this.countdown(next.opensAt, state.now));
+      goal.append(when);
+    }
+    this.top.append(title, goal, this.rings(state), this.key());
     if (state.owner) {
       this.top.append(button("My Wasteland", "btn btn--secondary wl-room__mine", () => void this.actions.openOwn().then((fresh) => fresh && this.setState(fresh))));
     }
@@ -290,6 +325,7 @@ export class WastelandRoomHud {
     this.friendsCount.hidden = state.friendCalls.length === 0;
     this.friends.setAttribute("aria-pressed", String(this.callsOpen));
 
+    this.measure();
     const yard = this.selected ? state.yards.find((one) => one.baseid === this.selected) : undefined;
     if (yard) this.side.append(this.card(state, yard).element);
     else if (this.callsOpen) this.side.append(this.calls(state).element);
@@ -304,12 +340,27 @@ export class WastelandRoomHud {
       const progress = ringProgress(state, ring.ring);
       const open = ring.opensAt <= state.now;
       const chip = el("li", `wl-room__ring wl-room__ring--${open ? (progress.cleared === progress.of ? "done" : "open") : "waiting"}`);
-      chip.append(el("span", "wl-room__ring-name", ring.name));
+      chip.append(el("span", "wl-room__ring-name", RING_CAMPS[ring.ring] ?? ring.name));
       if (open) chip.append(el("span", "wl-room__ring-count", `${progress.cleared}/${progress.of}`));
       else chip.append(this.countdown(ring.opensAt, state.now));
       track.append(chip);
     }
     return track;
+  }
+
+  /** The key to the badges. */
+  private key(): HTMLElement {
+    const list = el("ul", "wl-room__key");
+    list.setAttribute("aria-label", "Key");
+    for (const [badge, word] of KEY) {
+      const item = el("li", `wl-room__key-item wl-room__key-item--${badge}`);
+      const img = el("img", "wl-room__key-badge");
+      img.src = badgeUrl(badge);
+      img.alt = "";
+      item.append(img, word);
+      list.append(item);
+    }
+    return list;
   }
 
   /** The tapped yard's card, a game window. */
@@ -322,7 +373,7 @@ export class WastelandRoomHud {
     const chip = el("span", `wl-chip wl-chip--${yard.status}`);
     const badge = el("img", "wl-room__chip-badge");
     badge.alt = "";
-    badge.src = badgeUrl(yard.status === "open" ? "open" : yard.status === "cleared" ? "cleared" : yard.status === "locked" ? "locked" : "waiting");
+    badge.src = badgeUrl(statusBadge(yard.status));
     chip.append(badge, " ");
     const at = yard.status === "waiting" ? opensAt(state, yard) : null;
     if (at !== null) chip.append("Opens in ", this.countdown(at, state.now));
@@ -334,16 +385,21 @@ export class WastelandRoomHud {
     const facts = el("dl", "wl-facts");
     const fact = (term: string, value: string) => facts.append(el("dt", "", term), el("dd", "", value));
     if (yard.status !== "open" && yard.status !== "cleared" && needs.length > 0) fact("Needs", needs.map(yardName).join(", "));
-    fact("Ring", RING_KIND_WORDS[yard.ring] ?? "");
-    fact("Danger", toughnessSkulls(yard.toughness));
-    fact("Loot", yard.kind === "throne" ? "Your own Krampus, and 30M each of Twigs, Pebbles, Putty" : "20M Twigs, Pebbles, Putty · 10M Goo");
+    fact("Ring", `${RING_CAMPS[yard.ring] ?? ""} · ${yard.ring + 1} of 5`);
+    facts.append(el("dt", "", "Danger"), el("dd", "wl-danger", toughnessSkulls(yard.toughness)));
+    const loot = el("dd", "wl-loot");
+    if (yard.kind === "throne") loot.append(el("strong", "wl-loot__prize", "Your own Krampus"));
+    const amounts: ReadonlyArray<readonly ["r1" | "r2" | "r3" | "r4", string]> =
+      yard.kind === "throne" ? [["r1", "30M"], ["r2", "30M"], ["r3", "30M"]] : [["r1", "20M"], ["r2", "20M"], ["r3", "20M"], ["r4", "10M"]];
+    for (const [key, amount] of amounts) loot.append(resourceAmount(key, amount, { className: "wl-loot__amount" }));
+    facts.append(el("dt", "", "Loot"), loot);
     body.append(facts);
     if (yard.status === "open") {
       const bar = el("div", "wl-meter wl-meter--damage");
       const fill = el("div", "wl-meter__fill");
       fill.style.width = `${yard.damage ?? 0}%`;
       bar.append(fill, el("span", "wl-meter__mark"));
-      body.append(bar, el("p", "wl-card__line", `Damage ${yard.damage ?? 0}% · clears at 90%. Damage stays.`));
+      body.append(bar, el("p", "wl-card__line", `Damage ${yard.damage ?? 0}% · clears at 90%`));
     } else if (yard.status === "cleared" || (yard.status === "locked" && needs.length === 0)) {
       body.append(el("p", "wl-card__line", yardLine(state, yard)));
     }
@@ -365,7 +421,7 @@ export class WastelandRoomHud {
     }
     if (actions.childElementCount > 0) body.append(actions);
     if (own && yard.status === "open") {
-      body.append(el("p", "wl-card__note", state.call?.baseid === yard.baseid ? `Friends can see this call. A friend who clears it earns ${state.helperShiny} Shiny.` : "Friends who help earn Shiny."));
+      body.append(el("p", "wl-card__note", state.call?.baseid === yard.baseid ? `Called: a friend who clears it earns ${state.helperShiny} Shiny.` : "Friends who help earn Shiny."));
     }
     panel.setContent(body);
     return panel;
