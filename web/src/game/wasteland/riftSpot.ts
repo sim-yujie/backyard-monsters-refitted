@@ -34,16 +34,16 @@ export interface RiftArt {
 
 /**
  * The painted takes, `server/public/assets/buildings/frostportal/` (cut by
- * `art-samples/frost-portal/game_files.py`), painted by Codex: A Ram-Skull
- * Glacier Bastion, B The Mammoth's Broken Jaw, C Frostmaw Siege Lodge, D
- * Black-Ice Burial Cairn. Each 316-367 px wide, near the Inferno Cavern at its
- * biggest (363), its foot on the spot.
+ * `art-samples/frost-portal/make.sh`), painted by Codex: A Ram-Skull
+ * Glacier Bastion, B The Mammoth's Broken Jaw, C Frostmaw Siege Gate, D
+ * Black-Ice Burial Cairn (B-D as the critique revised them). Each 316-350 px
+ * wide, near the Inferno Cavern at its biggest (363), its foot on the spot.
  */
 export const RIFT_ART: Readonly<Record<RiftTake, { readonly modern: RiftArt; readonly classic: RiftArt }>> = {
-  a: { modern: { file: "top.a.modern@2x.webp", x: -158, y: -219 }, classic: { file: "top.a.classic@2x.webp", x: -160, y: -219 } },
-  b: { modern: { file: "top.b.modern@2x.webp", x: -183, y: -177 }, classic: { file: "top.b.classic@2x.webp", x: -185, y: -177 } },
-  c: { modern: { file: "top.c.modern@2x.webp", x: -167, y: -227 }, classic: { file: "top.c.classic@2x.webp", x: -168, y: -227 } },
-  d: { modern: { file: "top.d.modern@2x.webp", x: -183, y: -221 }, classic: { file: "top.d.classic@2x.webp", x: -182, y: -221 } },
+  a: { modern: { file: "top.a.modern@2x.webp", x: -158, y: -219 }, classic: { file: "top.a.classic@2x.webp", x: -158, y: -219 } },
+  b: { modern: { file: "top.b.modern@2x.webp", x: -175, y: -222 }, classic: { file: "top.b.classic@2x.webp", x: -175, y: -220 } },
+  c: { modern: { file: "top.c.modern@2x.webp", x: -175, y: -222 }, classic: { file: "top.c.classic@2x.webp", x: -174, y: -221 } },
+  d: { modern: { file: "top.d.modern@2x.webp", x: -175, y: -222 }, classic: { file: "top.d.classic@2x.webp", x: -175, y: -221 } },
 };
 
 /** The biggest any take is drawn, world px round the spot: for the yard's grass to hold it and the camera to reach it. */
