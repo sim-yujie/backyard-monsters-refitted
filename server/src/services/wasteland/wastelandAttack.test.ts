@@ -389,6 +389,27 @@ describe("the landing", () => {
     expect(ctx.body.wasteland).toMatchObject({ owner: FRIEND, cleared: true, throneCleared: true, helperShiny: 3 });
   });
 
+  test("a throne save is not refused over his Krampus: a save's champion list cannot carry type 6", async () => {
+    (combatConfig as { mode: typeof MODE }).mode = "reject";
+    const { attackid } = await start(THRONE_BASEID);
+    canned = { damage: 95, defenderChampions: [{ t: THRONE_KRAMPUS.t, hp: 0 }] };
+    const ctx = finalSave(THRONE_BASEID, attackid);
+    Object.assign(ctx.request.body as Record<string, unknown>, {
+      damage: "95",
+      destroyed: "1",
+      buildinghealthdata: "{}",
+      attackloot: JSON.stringify({ r1: 0, r2: 0, r3: 0, r4: 0 }),
+    });
+    expect(await run(ctx)).toBeNull();
+    expect(landCalls[0]).toMatchObject({ monsters: { [THRONE_KRAMPUS_KEY]: 0 } });
+    // Any other figure still has to agree.
+    const other = await start(THRONE_BASEID);
+    canned = { damage: 96, defenderChampions: [{ t: THRONE_KRAMPUS.t, hp: 0 }] };
+    const wrong = finalSave(THRONE_BASEID, other.attackid);
+    Object.assign(wrong.request.body as Record<string, unknown>, { damage: "95", destroyed: "1", buildinghealthdata: "{}" });
+    expect((await run(wrong))?.data?.reason).toBe("replayMismatch");
+  });
+
   test("a save for another yard than the session's is refused, and nothing lands", async () => {
     const { attackid } = await start(LEAF);
     canned = { damage: 50 };

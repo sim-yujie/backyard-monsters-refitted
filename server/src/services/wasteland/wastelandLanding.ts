@@ -7,7 +7,7 @@ import { monsterUpdateHandler } from "../../controllers/base/save/handlers/monst
 import { Save } from "../../database/models/save.model.js";
 import type { User } from "../../database/models/user.model.js";
 import { attackNotBoundErr, attackResultPendingErr, baseGoneErr } from "../../errors/errors.js";
-import { derivedDestroyed, type FlingLog, type ResourceAmounts } from "../../game-rules/combat/index.js";
+import { derivedDestroyed, THRONE_KRAMPUS, type FlingLog, type ResourceAmounts } from "../../game-rules/combat/index.js";
 import type { ClientSafeError } from "../../middleware/clientSafeError.js";
 import { BaseSaveSchema } from "../../schemas/BaseSaveSchema.js";
 import { postgres } from "../../server.js";
@@ -375,10 +375,13 @@ const wastelandBattle = async (
       attackloot: saveData.attackloot,
       attackerchampion: saveData.attackerchampion,
       attackersiege: saveData.attackersiege,
-      // The Ice Throne's Krampus defends: his health is checked as a caged champion's.
       champion: saveData.champion,
     },
-    battle,
+    // The Ice Throne's Krampus (type 6) is not compared: a save's champion list cannot carry him
+    // (ChampionSchema refuses 6, the Krampus no player owns), so every throne save was refused as
+    // a mismatch (frostmaw-join, 9 Dec 2026). The landing keeps the replay's own figure for him
+    // (`keptDefenders`), so the client's word on his health decides nothing.
+    { ...battle, defenderChampions: battle.defenderChampions.filter((caged) => caged.t !== THRONE_KRAMPUS.t) },
     facts.served.buildingdata as JsonObject | undefined,
     combatConfig.mode,
     { oldPage: startedOnOldPage(session.rules), pageRules: stampOf(ctx.request.body) }
