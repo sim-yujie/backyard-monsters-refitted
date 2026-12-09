@@ -17,7 +17,7 @@ import { yardName } from "./wastelandMap";
  * (`/bm/wasteland/dev/attack`), clearing the yard at once.
  */
 
-/** The prototype look on show: `?wlook=a|b|c|d`, else the one kept, else `c` (neon r1's first). Gone once the owner picks. */
+/** The prototype look on show: `?wlook=a|b|c`, else the one kept, else `a` (round 2's recommended look). Gone once the owner picks. */
 export const wastelandLook = (): WastelandLook => {
   try {
     const asked = new URLSearchParams(globalThis.location?.search ?? "").get("wlook");
@@ -30,7 +30,7 @@ export const wastelandLook = (): WastelandLook => {
   } catch {
     // Storage blocked: the default.
   }
-  return "c";
+  return "a";
 };
 
 export interface WastelandEntryDeps {
