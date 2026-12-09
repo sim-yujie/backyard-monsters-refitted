@@ -95,6 +95,13 @@ const markOnline = async (userid: number) => {
   await redis.setex(lastActionKey(userid), 600, String(now));
 };
 
+// Once, after both blocks: leaves no test rows behind.
+afterAll(async () => {
+  if (!orm) return;
+  await clear();
+  await orm.close(true);
+});
+
 describe.skipIf(!enabled)("the alliance Members tab's last seen", () => {
   beforeEach(async () => {
     await clear();
@@ -102,12 +109,6 @@ describe.skipIf(!enabled)("the alliance Members tab's last seen", () => {
       `INSERT INTO bym.alliance (id, name, leader_userid, leader_name, world_id, created_at) VALUES (?, 'zz_ls_alliance', ?, ?, 'w', now())`,
       [ALLIANCE, LEADER, `zz_ls_${LEADER}`]
     );
-  });
-
-  afterAll(async () => {
-    if (!orm) return;
-    await clear();
-    await orm.close(true);
   });
 
   const seenBy = async () => Object.fromEntries((await getAllianceMembers(ALLIANCE)).map((m) => [m.user_id, m.seen]));
