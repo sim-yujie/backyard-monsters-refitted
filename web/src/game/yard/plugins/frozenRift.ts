@@ -92,7 +92,8 @@ export const frozenRiftPlugin: YardPlugin = (mounts) => {
       rift.place(placed.bounds);
       rift.pose((now - started) / 1000);
       const box = canvas.getBoundingClientRect();
-      const screen = camera.worldToScreen({ x: placed.at.x, y: placed.at.y + RIFT_TAP.top - 6 });
+      // The badge just over the picture's top (the tallest take stands 227 px over the spot).
+      const screen = camera.worldToScreen({ x: placed.at.x, y: placed.at.y - 236 });
       badge.style.transform = `translate(${Math.round(box.left + screen.x)}px, ${Math.round(box.top + screen.y)}px) translate(-50%, -100%)`;
       const inView = screen.x > -40 && screen.y > -40 && screen.x < box.width + 40 && screen.y < box.height + 40;
       badge.hidden = !inView;

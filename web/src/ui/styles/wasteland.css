@@ -21,7 +21,7 @@
   --wl-ground: radial-gradient(circle at 50% 50%, #26506f 0%, #123049 50%, #0a1826 100%);
   --wl-label: #eaf7ff;
   --wl-damage: #ff7a3d;
-  width: min(96vw, 76rem);
+  width: min(96vw, 92rem);
   max-width: none;
 }
 
@@ -433,7 +433,7 @@
 .wasteland--c {
   height: calc(100vh - 2 * var(--space-4) - 24px);
   height: calc(100dvh - 2 * var(--space-4) - 24px);
-  max-height: 56rem;
+  max-height: 68rem;
   margin-top: 24px;
 }
 
@@ -1008,7 +1008,12 @@
     display: none;
   }
 
-  .wasteland--b .wl-legend {
+  /* Under the pill, so the two never meet on a narrow screen. */
+.wasteland--b .wl-zoom {
+  top: calc(var(--space-2) + 40px);
+}
+
+.wasteland--b .wl-legend {
     display: none;
   }
 }
