@@ -215,11 +215,13 @@ interface TakeTextures {
   readonly puddle: Texture;
   readonly shine: Texture;
   readonly ring: Texture;
+  /** The take's painted snowflake (null: the snowfall's own drawn dot). */
+  readonly flake: Texture | null;
 }
 
 const loadTake = async (take: YardLookTake): Promise<TakeTextures> => {
   const all = (list: readonly TakeArt[]): Promise<Texture[]> => Promise.all(list.map(loadArt));
-  const [glow, streak, splash, cloud, tufts, flowers, ripple, butterfly, firefly, bird, leaves, puddle, shine, ring] =
+  const [glow, streak, splash, cloud, tufts, flowers, ripple, butterfly, firefly, bird, leaves, puddle, shine, ring, flake] =
     await Promise.all([
       // No building lights (`ambientRules.ts`): their glow is never fetched.
       BUILDING_NIGHT_LIGHTS ? loadArt(take.lights.glow) : Promise.resolve(Texture.EMPTY),
@@ -236,8 +238,9 @@ const loadTake = async (take: YardLookTake): Promise<TakeTextures> => {
       loadArt(take.puddles.art),
       loadArt(take.puddles.shine),
       loadArt(take.puddles.ring),
+      take.snow.flake ? loadArt(take.snow.flake) : Promise.resolve(null),
     ]);
-  return { glow, streak, splash, cloud, tufts, flowers, ripple, butterfly, firefly, bird, leaves, puddle, shine, ring };
+  return { glow, streak, splash, cloud, tufts, flowers, ripple, butterfly, firefly, bird, leaves, puddle, shine, ring, flake };
 };
 
 /** A sprite sized so its texture is `height` px tall (or `width` across), anchored at `ax`, `ay`. */
@@ -434,6 +437,16 @@ export class YardAmbient {
    */
   get snow(): number {
     return this.active ? this.mix.snow : 0;
+  }
+
+  /**
+   * How the weather's plain Snow looks (`YardSnowfall.setFlakes`): the take's
+   * painted flake once its art has arrived (null: the drawn dot), x how many
+   * flakes (`snow.density`), and a key that changes when either does.
+   */
+  get snowLook(): { readonly flake: Texture | null; readonly density: number; readonly key: string } {
+    const flake = this.art?.flake ?? null;
+    return { flake, density: this.take.snow.density, key: `${this.take.id}:${flake ? "painted" : "dot"}` };
   }
 
   /** How much of a Snowstorm blows (0-1), for `YardSnowfall`'s heavier, wind-driven fall. */
@@ -712,6 +725,9 @@ export class YardAmbient {
           root.position.set(at.x, at.y);
           const scale = 0.7 + spot.random() * 0.6;
           const water = sized(art.puddle, take.puddles.size * scale, 0.5, 0.5, "width");
+          // A look may tone its water down to its grass (Bluebell, owner 9 Dec 2026).
+          water.tint = take.puddles.tint ?? 0xffffff;
+          water.alpha = take.puddles.alpha ?? 1;
           const shine = sized(art.shine, take.puddles.size * scale, 0.5, 0.5, "width");
           shine.blendMode = "add";
           const rings = [0, 1].map(() => {

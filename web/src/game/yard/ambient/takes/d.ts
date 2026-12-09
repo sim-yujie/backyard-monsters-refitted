@@ -13,7 +13,7 @@ const p = pictures("d");
 
 export const TAKE_D: YardLookTake = {
   id: "d",
-  name: "D: Copper Moon",
+  name: "Russet (D: Copper Moon)",
   grade: {
     night: 0x5c5d9c,
     dusk: 0xf2a283,

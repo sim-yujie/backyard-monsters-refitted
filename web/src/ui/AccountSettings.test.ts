@@ -783,7 +783,7 @@ describe("AccountSettings tabs", () => {
     expect(tab("account").tabIndex).toBe(-1);
   });
 
-  it("has the living yard's Look, Time and Weather rows in a development build only, until it ships", async () => {
+  it("has the living yard's Look, Time and Weather rows, in a production build too since it shipped (beta 11)", async () => {
     await open({});
     const yard = document.querySelector<HTMLElement>("#settings-yard")!;
     expect(pane("look").contains(yard)).toBe(true);
@@ -795,10 +795,12 @@ describe("AccountSettings tabs", () => {
     vi.stubEnv("DEV", false);
     try {
       await open({});
-      expect(document.querySelector("#settings-yard")).toBeNull();
-      expect(document.querySelector("#settings-weather")).toBeNull();
-      expect(document.querySelector("#settings-weather-sounds")).toBeNull();
-      expect(pane("look").textContent).not.toContain(SETTINGS_TEXT.weatherLabel);
+      // Owner, 9 Dec 2026: Buttercup and Auto for a player who never chose; the looks by their names.
+      const look = document.querySelector<HTMLSelectElement>("#settings-yard-look")!;
+      expect(look.value).toBe("a");
+      expect([...look.options].map((one) => one.textContent)).toEqual(["Light", "Buttercup", "Bluebell", "Russet"]);
+      expect(document.querySelector<HTMLSelectElement>("#settings-weather")!.value).toBe("auto");
+      expect(document.querySelector("#settings-weather-sounds")).not.toBeNull();
     } finally {
       vi.unstubAllEnvs();
     }

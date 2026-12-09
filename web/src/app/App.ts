@@ -279,7 +279,7 @@ export class App {
         if (protection.due) protection.stay().catch(() => {});
       },
       // "Switch to Daydream" (owner, 5 Dec 2026), shown when the own Modern main yard is up.
-      // None in production until the living yard ships (`game/yard/ambient/ship.ts`).
+      // None in production while the living yard is switched off (`game/yard/ambient/ship.ts`).
       livingYardOn() ? { available: yardViewAvailable, enter: () => void enterYardView() } : undefined,
     );
     const idle = new IdleWatch({

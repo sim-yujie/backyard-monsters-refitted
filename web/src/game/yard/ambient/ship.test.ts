@@ -20,9 +20,11 @@ import { YardAmbient } from "./YardAmbient";
 import { enterYardView, offerYardView, resetYardViewForTests, setYardViewDisconnect, yardViewAvailable } from "./yardView";
 
 /**
- * The ship switch (owner, 5 Dec 2026): until the owner picks a look, a
- * production build shows players nothing of the living yard or Daydream
- * and fetches none of its art or sound; a development build has it all.
+ * The ship switch (owner, 5 Dec 2026; ON since beta 11, owner 9 Dec 2026):
+ * a production build has the living yard and Daydream while it is on, with
+ * Buttercup (take A) and Auto weather by default; switched off, it shows
+ * players nothing and fetches none of its art or sound. A development build
+ * has it all either way.
  */
 
 const memoryStore = (): Storage => {
@@ -59,8 +61,9 @@ afterEach(() => {
 });
 
 describe("ship switch", () => {
-  it("is off until the owner picks a look", () => {
-    expect(LIVING_YARD_SHIPPED).toBe(false);
+  it("is on for players since beta 11, Buttercup (take A) by default", () => {
+    expect(LIVING_YARD_SHIPPED).toBe(true);
+    expect(DEFAULT_TAKE_ID).toBe("a");
   });
 
   it("a development build always has the living yard; production only once shipped", () => {
@@ -69,20 +72,33 @@ describe("ship switch", () => {
     expect(livingYardOn(false, true)).toBe(true);
   });
 
-  it("production: off, no Daydream, no dev picks, the default take", () => {
+  it("production: on while shipped, still no dev address picks", () => {
     vi.stubEnv("DEV", false);
-    expect(livingYardOn()).toBe(false);
+    expect(livingYardOn()).toBe(true);
     offerYardView({ enter: () => {} });
-    const disconnect = vi.fn();
-    setYardViewDisconnect(disconnect);
-    expect(yardViewAvailable()).toBe(false);
-    expect(enterYardView()).toBe(false);
-    expect(disconnect).not.toHaveBeenCalled();
+    setYardViewDisconnect(() => {});
+    expect(yardViewAvailable()).toBe(true);
+    expect(devLookId("?yardlook=b")).toBeNull();
+    expect(devWeather()).toBeNull();
+    expect(pickTake().id).toBe("a");
+  });
+
+  it("production switched off: no living yard, no Daydream, no dev picks, the default take", () => {
+    vi.stubEnv("DEV", false);
+    expect(livingYardOn(false, false)).toBe(false);
     expect(devLookId("?yardlook=a")).toBeNull();
     expect(devLookId()).toBeNull();
     expect(devClock()).toBeNull();
     expect(devWeather()).toBeNull();
     expect(pickTake().id).toBe(DEFAULT_TAKE_ID);
+  });
+
+  it("Daydream is never entered while it is not available", () => {
+    const disconnect = vi.fn();
+    setYardViewDisconnect(disconnect);
+    expect(yardViewAvailable()).toBe(false);
+    expect(enterYardView()).toBe(false);
+    expect(disconnect).not.toHaveBeenCalled();
   });
 
   it("development: Daydream offered on the yard", () => {
