@@ -1,3 +1,4 @@
+import { dayOf, frostHours } from "../../config/FrostmawDevClock.js";
 import { BaseType } from "../../enums/Base.js";
 import { MapRoomVersion } from "../../enums/MapRoom.js";
 import { FROST_CHAIN_GAP_HOURS, FROST_CHAIN_STEPS, FROST_KRAMPUS_STEP } from "../../game-data/events/frostRaids.js";
@@ -59,12 +60,16 @@ export const chainInRun = (record: FrostChainRecord, window: Pick<FrostWindow, "
 /** Whether the player's chain is done in this run: all five steps. */
 export const chainDone = (chain: Pick<FrostChainRecord, "step">): boolean => chain.step >= FROST_CHAIN_STEPS;
 
-/** The run's gap from one step to the next, in seconds (at least an hour). */
-export const chainGapSeconds = (window: Partial<Pick<FrostWindow, "gapHours">>): number =>
-  Math.max(1, Math.floor(window.gapHours ?? FROST_CHAIN_GAP_HOURS)) * 3600;
+/**
+ * The run's gap from one step to the next, in real seconds (at least an
+ * hour): its `gapHours` of the run's day, a real one but on a dev server with
+ * the fast clock (`config/FrostmawDevClock.ts`: 23 h is 863 s on a 900 s day).
+ */
+export const chainGapSeconds = (window: Partial<Pick<FrostWindow, "gapHours" | "daySeconds">>): number =>
+  frostHours(Math.max(1, Math.floor(window.gapHours ?? FROST_CHAIN_GAP_HOURS)), dayOf(window));
 
 /** The earliest the next step may come, unix seconds: 0 for the first; null once done. */
-export const nextStepAt = (chain: FrostChainRecord, window: Partial<Pick<FrostWindow, "gapHours">>): number | null => {
+export const nextStepAt = (chain: FrostChainRecord, window: Partial<Pick<FrostWindow, "gapHours" | "daySeconds">>): number | null => {
   if (chainDone(chain)) return null;
   return chain.lastAt === null ? 0 : chain.lastAt + chainGapSeconds(window);
 };

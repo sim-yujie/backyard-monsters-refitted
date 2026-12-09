@@ -57,6 +57,7 @@ import { clientIp } from "./middleware/clientIp.js";
 import { trustedProxies } from "./config/ProxyConfig.js";
 import { startupRefusals } from "./config/StartupSafety.js";
 import { redisActivityRecorder, setActivityRecorder } from "./services/stats/activity.js";
+import { frostmawDevClock } from "./config/FrostmawDevClock.js";
 import { getDailySummary, startDailyStats } from "./services/stats/dailyStats.js";
 import { flushServerErrors, startServerErrorFlush } from "./services/errors/errorStore.js";
 
@@ -86,6 +87,8 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
     for (const refusal of refusals) logger.fatal(`Refusing to start: ${refusal}`);
     process.exit(1);
   }
+  // Frostmaw's fast clock (`config/FrostmawDevClock.ts`): said in the log at once, ignored loudly in production.
+  frostmawDevClock();
 
   postgres.orm = await MikroORM.init<PostgreSqlDriver>(ormConfig);
   postgres.em = postgres.orm.em;

@@ -114,6 +114,26 @@ describe("the chain's due rule", () => {
   });
 });
 
+describe("on a dev server's fast clock (FROSTMAW_DEV_DAY_SECONDS)", () => {
+  const FAST: FrostWindow = { ...RUN, daySeconds: 900 };
+
+  test("the 23-hour gap is 23/24 of the fast day; real days keep 23 hours", () => {
+    expect(chainGapSeconds(FAST)).toBe(863);
+    expect(chainGapSeconds(RUN)).toBe(23 * HOUR);
+    expect(chainGapSeconds({ gapHours: 1, daySeconds: 900 })).toBe(38);
+  });
+
+  test("step 1 plays on the first load; step 2 about 15 minutes after it, not before", () => {
+    expect(frostChainDueCheck(facts({ window: FAST, now: START + 5 }))).toBeNull();
+    const after1 = chainAt(1, START + 5);
+    expect(nextStepAt(after1, FAST)).toBe(START + 5 + 863);
+    expect(frostChainDueCheck(facts({ window: FAST, chain: after1, now: START + 5 + 862 }))).toBe("tooSoon");
+    expect(frostChainDueCheck(facts({ window: FAST, chain: after1, now: START + 5 + 863 }))).toBeNull();
+    // The same chain on real days still waits.
+    expect(frostChainDueCheck(facts({ chain: after1, now: START + 5 + 863 }))).toBe("tooSoon");
+  });
+});
+
 describe("the steps", () => {
   test("in order: 1 and 2 have no raid, 3-5 are raids", () => {
     expect([1, 2, 3, 4, 5].map(isRaidStep)).toEqual([false, false, true, true, true]);

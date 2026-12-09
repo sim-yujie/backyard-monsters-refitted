@@ -59,6 +59,8 @@ export interface WastelandView {
   readonly throne: { readonly cleared: boolean; readonly claimed: boolean; readonly claimable: boolean };
   /** Shiny a friend earns for clearing a called yard. */
   readonly helperShiny: number;
+  /** Real seconds in one of the run's days, only on a dev server's fast Frostmaw clock (`config/FrostmawDevClock.ts`); absent: a real day. */
+  readonly daySeconds?: number;
 }
 
 /** The answer for `record` (already in the run, `wastelandInRun`). */
@@ -115,5 +117,6 @@ export const wastelandView = (args: {
       claimable: OWNED_KRAMPUS_READY && cleared && record.krampusClaimedAt === null,
     },
     helperShiny: on ? window.helperShiny : 0,
+    ...(on && window.daySeconds !== undefined && { daySeconds: window.daySeconds }),
   };
 };

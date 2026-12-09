@@ -1,6 +1,7 @@
 import type { EntityManager } from "@mikro-orm/core";
 import type { EntityManager as SqlEntityManager } from "@mikro-orm/postgresql";
 
+import { REAL_DAY_SECONDS } from "../../config/FrostmawDevClock.js";
 import { NO_WASTELAND, type WastelandRecord, type WastelandYardState } from "./wasteland.js";
 
 /**
@@ -133,16 +134,21 @@ export const friendCalls = async (em: EntityManager, userid: number, runStart: n
   }));
 };
 
-/** Whether `helper` was paid for clearing `baseid` of `owner`'s map in the run, and how many helps they were paid for today (UTC). */
+/**
+ * Whether `helper` was paid for clearing `baseid` of `owner`'s map in the
+ * run, and how many helps they were paid for today (UTC). `daySeconds`: the
+ * run's day (a real one but on a dev server's Frostmaw clock, `FrostmawDevClock.ts`).
+ */
 export const helperPaidFacts = async (
   em: EntityManager,
   helper: number,
   owner: number,
   runStart: number,
   baseid: string,
-  now: number
+  now: number,
+  daySeconds: number = REAL_DAY_SECONDS
 ): Promise<{ paidForYard: boolean; paidToday: number }> => {
-  const dayStart = Math.floor(now / 86_400) * 86_400;
+  const dayStart = Math.floor(now / daySeconds) * daySeconds;
   const [row] = await sql(em).execute<{ for_yard: number | string; today: number | string }[]>(
     `SELECT
         COUNT(*) FILTER (WHERE owner_userid = ? AND run_start = to_timestamp(?) AND baseid = ?) AS for_yard,

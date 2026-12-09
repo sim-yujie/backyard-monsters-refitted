@@ -1,3 +1,4 @@
+import { REAL_DAY_SECONDS, frostDaySeconds } from "../../../config/FrostmawDevClock.js";
 import type { EventKey, EventNumbers } from "../../../game-data/events/eventCatalogue.js";
 import {
   CHRISTMAS_2026,
@@ -76,6 +77,11 @@ export interface FrostWindow {
   readonly helperShiny: number;
   /** The most helps a day one helper is paid for. */
   readonly helpsPerDay: number;
+  /**
+   * Real seconds in one of this run's days, only on a dev server with
+   * Frostmaw's fast clock (`config/FrostmawDevClock.ts`); absent: a real day.
+   */
+  readonly daySeconds?: number;
 }
 
 const iso = (seconds: number): string => new Date(seconds * 1000).toISOString().replace(".000Z", "Z");
@@ -218,8 +224,11 @@ const weekendSettingsOf = (doc: ScheduleDoc, runs: readonly Run[], now: number):
   };
 };
 
-/** The game's lists from the schedule, built at `now`. */
-export const buildGameSchedule = (doc: ScheduleDoc, now: number): GameSchedule => {
+/**
+ * The game's lists from the schedule, built at `now`. `frostDay`: real
+ * seconds in a Frostmaw day (a dev server's fast clock, `FrostmawDevClock.ts`).
+ */
+export const buildGameSchedule = (doc: ScheduleDoc, now: number, frostDay: number = frostDaySeconds()): GameSchedule => {
   const ahead = now + GAME_AHEAD_DAYS * DAY;
   // Every run from the schedule's first: the Krallen penalty settles every hunt since a player's last.
   const runs = runsBetween(doc, 0, ahead);
@@ -253,6 +262,7 @@ export const buildGameSchedule = (doc: ScheduleDoc, now: number): GameSchedule =
           lootGoo: rowOf(run.numbers, "lootGoo", WASTELAND_LOOT_GOO),
           helperShiny: one(run.numbers, "helperShiny", WASTELAND_HELPER_SHINY),
           helpsPerDay: one(run.numbers, "helpsPerDay", WASTELAND_HELPS_PER_DAY),
+          ...(frostDay !== REAL_DAY_SECONDS && { daySeconds: frostDay }),
         });
         break;
       case "weekend":

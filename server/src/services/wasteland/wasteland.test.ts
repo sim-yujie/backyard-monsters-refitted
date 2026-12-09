@@ -114,6 +114,17 @@ describe("the calendar", () => {
     expect(ringOpensAt({ ...RUN, ringDays: [5, 3, 7, 8, 9] }, 1)).toBe(START + 4 * DAY);
   });
 
+  test("on a dev server's fast clock (1 day = 900 s) the rings open on fast days", () => {
+    const fast: FrostWindow = { ...RUN, daySeconds: 900 };
+    expect(ringOpensAt(fast, 0)).toBe(START + 4 * 900);
+    expect(ringOpensAt(fast, 4)).toBe(START + 8 * 900);
+    // The outer ring waits until its fast day, then opens.
+    expect(yardStatus(slot("301"), MAP, fast, START + 4 * 900 - 1)).toBe("waiting");
+    expect(yardStatus(slot("301"), MAP, fast, START + 4 * 900)).toBe("open");
+    // Without the fast clock, the same window keeps real days.
+    expect(yardStatus(slot("301"), MAP, RUN, START + 4 * 900)).toBe("waiting");
+  });
+
   test("the rift is open only once step 5 landed in this run, and only while it runs", () => {
     expect(riftOpen(DONE, RUN, DAY5)).toBe(true);
     expect(riftOpen({ ...DONE, step: 4 }, RUN, DAY5)).toBe(false);

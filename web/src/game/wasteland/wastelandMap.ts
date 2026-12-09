@@ -183,9 +183,10 @@ export const yardLine = (state: Pick<WastelandState, "rings" | "now" | "yards">,
 export const toughnessSkulls = (toughness: number): string => "☠".repeat(Math.max(1, Math.min(5, Math.floor(toughness))));
 
 /** The day of the run a ring opens on, 1 = the run's first day; null without a run. */
-export const ringDay = (state: Pick<WastelandState, "rings" | "startsAt">, ring: number): number | null => {
+export const ringDay = (state: Pick<WastelandState, "rings" | "startsAt" | "daySeconds">, ring: number): number | null => {
   const at = state.rings.find((one) => one.ring === ring)?.opensAt;
-  return at === undefined || state.startsAt === null ? null : Math.floor((at - state.startsAt) / 86_400) + 1;
+  // A day is the server's: a real one, or a dev server's fast Frostmaw day.
+  return at === undefined || state.startsAt === null ? null : Math.floor((at - state.startsAt) / (state.daySeconds ?? 86_400)) + 1;
 };
 
 /** A ring's yards cleared and in all. */

@@ -149,6 +149,12 @@ describe("the map's geometry and words", () => {
     expect(yardName({ ring: 4, arm: null, place: 0 })).toBe("Ice Throne");
   });
 
+  it("counts a dev server's fast Frostmaw days (daySeconds) when naming a ring's day", () => {
+    const fast = { startsAt: START, daySeconds: 900, rings: [0, 1, 2, 3, 4].map((ring) => ({ ring, name: "", opensAt: START + (4 + ring) * 900 })) };
+    expect(ringDay(fast, 0)).toBe(5);
+    expect(ringDay(fast, 4)).toBe(9);
+  });
+
   it("reads the calendar, the progress and what is ready", () => {
     const now = busy();
     expect(ringDay(now, 0)).toBe(5);

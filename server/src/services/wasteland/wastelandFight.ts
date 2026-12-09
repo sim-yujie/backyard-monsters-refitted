@@ -1,6 +1,7 @@
 import type { EntityManager } from "@mikro-orm/core";
 import type { EntityManager as SqlEntityManager } from "@mikro-orm/postgresql";
 
+import { dayOf } from "../../config/FrostmawDevClock.js";
 import { Status } from "../../enums/StatusCodes.js";
 import {
   WASTELAND_HELPER_SHINY,
@@ -189,7 +190,7 @@ export const landWastelandYard = async (
   let helperShiny = 0;
   if (attackerId !== ownerId && landing.cleared) {
     const numbers = frostRunOf(runStart) ?? DEFAULT_NUMBERS;
-    const facts = await helperPaidFacts(em, attackerId, ownerId, runStart, baseid, now);
+    const facts = await helperPaidFacts(em, attackerId, ownerId, runStart, baseid, now, dayOf(frostRunOf(runStart)));
     const shiny = helperShinyFor(numbers, { isHelp: true, cleared: true, ...facts });
     if (shiny > 0 && (await recordHelp(em, attackerId, ownerId, runStart, baseid, shiny, now))) {
       await addShinyToMainYard(em, attackerId, shiny);

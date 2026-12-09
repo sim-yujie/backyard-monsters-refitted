@@ -1,3 +1,4 @@
+import { dayOf } from "../../config/FrostmawDevClock.js";
 import { WASTELAND_CLEAR_DAMAGE, WASTELAND_RINGS } from "../../game-data/events/wastelandNumbers.js";
 import {
   THRONE_BASEID,
@@ -73,22 +74,22 @@ export const wastelandInRun = (record: WastelandRecord, window: Pick<FrostWindow
     ? record
     : { ...NO_WASTELAND, runStart: window.startsAt, krampusClaimedAt: record.krampusClaimedAt };
 
-const DAY = 86_400;
-
 /** Whether the Frostmaw run `window` is on at `now`. */
 export const runOn = (window: FrostWindow | null, now: number): window is FrostWindow =>
   window !== null && now >= window.startsAt && now < window.endsAt;
 
 /**
  * When ring `ring` opens, unix seconds: the start of its day of the run (day
- * 1 is the run's first 24 hours), and never before the ring outside it (a
- * later ring set to an earlier day opens with the one before).
+ * 1 is the run's first 24 hours, or its first fast day on a dev server's
+ * Frostmaw clock, `config/FrostmawDevClock.ts`), and never before the ring
+ * outside it (a later ring set to an earlier day opens with the one before).
  */
-export const ringOpensAt = (window: Pick<FrostWindow, "startsAt" | "ringDays">, ring: number): number => {
+export const ringOpensAt = (window: Pick<FrostWindow, "startsAt" | "ringDays" | "daySeconds">, ring: number): number => {
+  const daySeconds = dayOf(window);
   let at = window.startsAt;
   for (let each = 0; each <= Math.min(ring, WASTELAND_RINGS - 1); each++) {
     const day = Math.max(1, Math.floor(window.ringDays[each] ?? 1));
-    at = Math.max(at, window.startsAt + (day - 1) * DAY);
+    at = Math.max(at, window.startsAt + (day - 1) * daySeconds);
   }
   return at;
 };
