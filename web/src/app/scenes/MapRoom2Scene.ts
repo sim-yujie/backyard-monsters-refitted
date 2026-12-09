@@ -90,8 +90,8 @@ import {
 } from "@/game/maproom/attackRange";
 import { mainYardRange, outpostRange, withExtraReach } from "@/game/maproom/rules/range";
 import { currentAllianceBonuses, setCurrentAllianceBonuses } from "@/game/alliance/allianceBonuses";
-import { countMatches, NO_FILTER, sameFilter, type FilterCount, type MapFilter } from "@/game/maproom/mapFilter";
-import { IdleTour } from "@/game/maproom/idleTour";
+import { countMatches, openingFilter, sameFilter, writeIdleOnly, type FilterCount, type MapFilter } from "@/game/maproom/mapFilter";
+import { IdleTour, recallIdleRun, rememberIdleRun, type KeptIdleRun } from "@/game/maproom/idleTour";
 import { isPhoneLayout } from "@/ui/phoneLayout";
 import { Bookmarks } from "@/game/maproom/Bookmarks";
 import {
@@ -384,13 +384,22 @@ export class MapRoom2Scene implements Scene {
   /** "My range" is on (#177), and the flingers the range is drawn from. */
   private rangeOn = readRangeOn();
   private rangeSources: RangeSource[] = [];
-  /** The active map filter (Starter Kit, idle workers, camps). Not remembered: every visit starts with none (owner, 9 Dec 2026). */
-  private filter: MapFilter = NO_FILTER;
+  /**
+   * The active map filter (Starter Kit, idle workers, camps). Every visit starts with none, except
+   * "Only idle workers", which is kept until the player turns it off (owner, 9 Dec 2026, Review
+   * Desk; it was reset on every visit before). `openingFilter` in `mapFilter.ts`.
+   */
+  private filter: MapFilter = openingFilter();
   /** The filter panel's last count, and the filter and map version it was made for. */
   private filterCount: { filter: MapFilter; version: number; count: FilterCount } | null = null;
   /** The filter's "Next idle" run (owner, 9 Dec 2026), and where the last press left the camera. */
   private readonly idleTour = new IdleTour();
   private tourStop: { cell: OffsetCell; x: number; y: number } | null = null;
+  /**
+   * The run left on the last visit (owner, 9 Dec 2026, Review Desk: kept until turned off), taken up
+   * once every own outpost's cell has loaded, so no shown outpost is dropped for not being known yet.
+   */
+  private keptRun: KeptIdleRun | null = null;
 
   // Starts at the interval so the first update after `ready` pumps at once.
   private sincePump = PUMP_INTERVAL_SECONDS;
@@ -542,17 +551,20 @@ export class MapRoom2Scene implements Scene {
           this.updateRange();
         },
         onFilterChange: (filter) => {
+          if (filter.idleOnly !== this.filter.idleOnly) writeIdleOnly(filter.idleOnly);
           this.filter = filter;
           this.renderer.setFilter(filter);
           this.refreshFilterInfo();
         },
         onFilterJump: (cell) => {
+          this.takeUpKeptRun(true);
           // A jump button counts as shown, so Next idle goes on from it, not back to it (neon, r1).
           this.idleTour.markShown(cell);
           this.showIdle(cell);
         },
         onNextIdle: () => this.nextIdle(),
         onStopIdle: () => {
+          this.keptRun = null;
           this.idleTour.reset();
           this.tourStop = null;
           this.markIdle(null);
@@ -769,6 +781,11 @@ export class MapRoom2Scene implements Scene {
         centre: { x: (view.left + view.right) / 2, y: (view.top + view.bottom) / 2 },
         zoom: this.camera.zoom,
       });
+      // The Next idle run, for the next visit (owner, 9 Dec 2026, Review Desk). One not yet taken up
+      // (the player left before the outposts loaded) is passed on as it was.
+      rememberIdleRun(
+        this.keptRun ?? { yard: this.ownSave.baseid, run: this.idleTour.snapshot(), stop: this.tourStop },
+      );
     }
     if (this.markerPicturesTimer !== null) clearTimeout(this.markerPicturesTimer);
     this.markerPicturesTimer = null;
@@ -1145,6 +1162,8 @@ export class MapRoom2Scene implements Scene {
       // Back from a yard: where the map was left, not home (#153).
       const view = recallMapView(base.baseid);
       if (view) this.restoreView(view);
+      // And the Next idle run left then, taken up once the outposts are known (`takeUpKeptRun`).
+      this.keptRun = recallIdleRun(base.baseid);
 
       // worldsize is [height, width], the server's WORLD_SIZE order.
       const size = base.worldsize;
@@ -1424,6 +1443,7 @@ export class MapRoom2Scene implements Scene {
       .map(({ col, row, cell }) => ({ cell: { col, row }, label: outpostShortTitle(String(cell.bid), { col, row }) }))
       .sort((a, b) => a.label.localeCompare(b.label));
     this.idleTour.setIdle(idle);
+    this.takeUpKeptRun(false);
     const version = this.renderer.cellsVersion;
     const cached = this.filterCount;
     if (!cached || cached.version !== version || !sameFilter(cached.filter, this.filter)) {
@@ -1434,6 +1454,19 @@ export class MapRoom2Scene implements Scene {
       };
     }
     ui.setFilterInfo(idle, outposts.length, this.filterCount!.count, this.idleTour.position);
+  }
+
+  /**
+   * Takes up the run left on the last visit, once every own outpost's cell has loaded (so the run
+   * knows which are idle), or at once when `now` (a press: it goes on from what is known).
+   */
+  private takeUpKeptRun(now: boolean): void {
+    const kept = this.keptRun;
+    if (!kept || !this.ownSave) return;
+    if (!now && !outpostsOf(this.ownSave).every(({ cell }) => this.store.getCell(cell.col, cell.row))) return;
+    this.keptRun = null;
+    this.idleTour.restore(kept.run);
+    this.tourStop = kept.stop;
   }
 
   /** A jump from the filter: close enough to see the outpost's worker, without opening its card. */
@@ -1451,6 +1484,7 @@ export class MapRoom2Scene implements Scene {
    */
   private nextIdle(): void {
     this.refreshFilterInfo();
+    this.takeUpKeptRun(true);
     const centre = this.camera.screenToWorld({ x: this.viewportWidth / 2, y: this.viewportHeight / 2 });
     const stop = this.tourStop;
     const stayed = stop !== null && Math.hypot(centre.x - stop.x, centre.y - stop.y) < 2;
@@ -2094,8 +2128,9 @@ export class MapRoom2Scene implements Scene {
     if (!ui) return;
 
     this.updateRange();
-    // The map's own Next idle button shows while "Only idle workers" is on, so its count stays fresh too.
-    if (ui.filterOpen || this.filter.idleOnly) this.refreshFilterInfo();
+    // The map's own Next idle button shows while "Only idle workers" is on or a run is going (one
+    // kept from the last visit too), so its count stays fresh as well.
+    if (ui.filterOpen || this.filter.idleOnly || this.keptRun || this.idleTour.position > 0) this.refreshFilterInfo();
     ui.tickCell(Date.now() / 1000);
     const shown = ui.shownCell;
     if (shown) ui.updateCell(this.store.getCell(shown.col, shown.row));
