@@ -16,7 +16,7 @@ import {
   SNOWFLAKE_LAYOUTS,
   type SnowflakeLayoutName,
 } from "@/game/wasteland/wastelandMap";
-import { WASTELAND_LOOKS, WastelandScreen, type WastelandActions } from "./WastelandScreen";
+import { lootWords, WASTELAND_LOOKS, WastelandScreen, type WastelandActions } from "./WastelandScreen";
 
 /** The Frozen Wasteland's map: its geometry and words, and the screen in each round-2 prototype look. */
 
@@ -103,6 +103,14 @@ const host = (): HTMLElement => {
 
 afterEach(() => {
   document.body.replaceChildren();
+});
+
+describe("a yard card's loot line (owner, 9 Dec 2026: what a flattened yard pays)", () => {
+  it("names the ring's payout, and the Krampus on the throne", () => {
+    expect(lootWords({ each: 3_000_000, goo: 1_200_000 }, false)).toBe("3M each of Twigs, Pebbles, Putty · 1.2M Goo");
+    expect(lootWords({ each: 8_000_000, goo: 3_200_000 }, true)).toBe("Your own Krampus, and 8M each of Twigs, Pebbles, Putty · 3.2M Goo");
+    expect(lootWords(undefined, true)).toBe("Your own Krampus");
+  });
 });
 
 describe("the map's geometry and words", () => {

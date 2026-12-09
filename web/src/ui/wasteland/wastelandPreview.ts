@@ -12,6 +12,9 @@ const DAY = 86_400;
 const RING_SIZES = [18, 6, 12, 6, 1] as const;
 const PER_ARM = [3, 1, 2, 1] as const;
 
+/** Each ring's payout per flattened yard, outermost first (owner, 9 Dec 2026). */
+const PAYOUT_EACH = [3_000_000, 5_000_000, 4_000_000, 6_000_000, 8_000_000];
+
 /** The 43 yards as the server lists them (`services/wasteland`), with who feeds whom. */
 export const previewYards = (): WastelandYard[] => {
   const ids: string[][] = [];
@@ -58,7 +61,13 @@ export const previewState = (now = Math.floor(Date.now() / 1000)): WastelandStat
     now,
     startsAt: start,
     endsAt: start + 14 * DAY,
-    rings: ["Outer leaves", "Outer junctions", "Inner leaves", "Inner junctions", "Ice Throne"].map((name, ring) => ({ ring, name, opensAt: start + (4 + ring) * DAY })),
+    rings: ["Outer leaves", "Outer junctions", "Inner leaves", "Inner junctions", "Ice Throne"].map((name, ring) => ({
+      ring,
+      name,
+      opensAt: start + (4 + ring) * DAY,
+      // The owner's payouts (server `wastelandNumbers.ts`): each of Twigs, Pebbles, Putty, and Goo at 40%.
+      loot: { each: PAYOUT_EACH[ring]!, goo: PAYOUT_EACH[ring]! * 0.4 },
+    })),
     yards,
     call: { baseid: "307", at: now - 600 },
     owner: null,

@@ -4,7 +4,7 @@ import { WASTELAND_SLOTS, type WastelandSlot } from "../../game-data/events/wast
 import { replayAbandonedAttack } from "../base/combat/abandonedAttack.js";
 import { wastelandYardOf } from "./wastelandLayouts.js";
 import { flattenTake, poolForPayout, ringPayout, storageOf, wastelandPool } from "./wastelandLoot.js";
-import { servedWastelandYard, throneDefender, throneKrampusFullHp } from "./wastelandServe.js";
+import { servedWastelandYard, throneDefender } from "./wastelandServe.js";
 
 /**
  * The owner's payout per flattened yard (9 Dec 2026, desk wl-loot-r3): what a
