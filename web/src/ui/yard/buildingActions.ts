@@ -94,9 +94,13 @@ export const SPEEDUP_PRICE: Readonly<Record<"SP2" | "SP3", number>> = { SP2: 20,
 const SPEEDUP_SECONDS: Readonly<Record<"SP2" | "SP3", number>> = { SP2: 3_600, SP3: 7_200 };
 
 /**
- * Where a yard keeps free SP2/SP3 speed-ups won from events: `storedata[key].q`
- * (server `game-data/events/eventRewards.ts` `FREE_SPEEDUP_KEYS`). The server
- * spends one of these before any Shiny (`controllers/yard/speedup.ts`).
+ * Where free SP2/SP3 speed-ups won from events and quests are counted:
+ * `storedata[key].q` (server `game-data/events/eventRewards.ts`
+ * `FREE_SPEEDUP_KEYS`). The server spends one of these before any Shiny
+ * (`controllers/yard/speedup.ts`). They are the account's, kept on the main
+ * yard; an own outpost or Inferno yard is served with the main yard's count in
+ * its `storedata` (server `services/yard/freeSpeedups.ts`), so every yard
+ * reads it the same way and spends from the one count (owner, 9 Dec 2026).
  */
 const FREE_SPEEDUP_KEYS: Readonly<Record<"SP2" | "SP3", string>> = { SP2: "FREESP2", SP3: "FREESP3" };
 

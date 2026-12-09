@@ -6,6 +6,7 @@ import { getOutpostOwnerSave } from "./getOutpostOwnerSave.js";
 import { isShinyLocked, visibleCredits } from "../user/shinyLock.js";
 import { maskYardForViewer, masksFor } from "./viewMask.js";
 import { liveFiredTraps } from "../yardplanner/firedTraps.js";
+import { withAccountFreeSpeedups } from "../yard/freeSpeedups.js";
 
 type OwnerSave = Pick<Save, "resources">;
 
@@ -93,7 +94,14 @@ export const buildSaveData = (
 
   const isOwner = save.type !== BaseType.INFERNO && save.userid === user.userid;
 
-  if (isOwner && user.save) return Object.assign(filteredSave, mapOwnerState(user, user.save));
+  if (isOwner && user.save) {
+    Object.assign(filteredSave, mapOwnerState(user, user.save));
+    // An own outpost shows the account's free speed-ups, kept on the main yard.
+    if (save.type === BaseType.OUTPOST && "storedata" in filteredSave) {
+      filteredSave.storedata = withAccountFreeSpeedups(filteredSave.storedata, user.save.storedata);
+    }
+    return filteredSave;
+  }
 
   if (ownerSave) filteredSave.resources = ownerSave.resources;
 

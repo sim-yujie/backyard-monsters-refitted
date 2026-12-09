@@ -544,6 +544,27 @@ describe("jobOffer: speed-ups by time left", () => {
     expect(job.minusTwo).toMatchObject({ unused: 0, blocked: "tooShort" });
   });
 
+  it("in the Inferno, the account's held −1 h finishes a short job; a bought one still waits for an hour (owner, 9 Dec 2026)", () => {
+    // An Inferno Cannon 25 minutes from done; the yard is served with the main yard's count.
+    const job = (storedata: BaseLoadResponse["storedata"]) => {
+      const context = contextOf({
+        type: "inferno",
+        buildings: [building(1, 14, 2), building(6, 130, 1, { cU: 1_500 })],
+        credits: 0,
+        storedata,
+      });
+      return jobOffer(pick(context, 6), context);
+    };
+    expect(job({ BEW: { q: 2 }, FREESP2: { q: 2 } })?.minusOne).toEqual({
+      item: "SP2",
+      price: 0,
+      free: 2,
+      unused: 2_100,
+      blocked: null,
+    });
+    expect(job({ BEW: { q: 2 } })?.minusOne).toMatchObject({ price: 20, free: 0, blocked: "tooShort" });
+  });
+
   it("a bought −1 h is still not offered under an hour", () => {
     expect(at(1_500).minusOne).toEqual({ item: "SP2", price: 20, free: 0, unused: 0, blocked: "tooShort" });
   });

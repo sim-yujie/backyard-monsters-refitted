@@ -403,6 +403,54 @@ describe("the one pool", () => {
  * one, #192), so this is the same level an outpost action's `playerlevel`
  * already carries.
  */
+/** The account's free −1 h / −2 h on an outpost job (owner, 9 Dec 2026). */
+describe("free speed-ups on an outpost", () => {
+  /** The outpost's Cannon Tower upgrading, `seconds` from done. */
+  const upgrading = (seconds: number) => {
+    const row = outpostRow();
+    buildings(row)["3"] = { ...buildings(row)["3"]!, cU: seconds, cL: seconds };
+    db.rows.set(OUTPOST, row);
+  };
+  const mainStore = () => mainSave().storedata as Row;
+
+  test("a free −1 h kept on the main yard finishes the job; the main count goes down by one", async () => {
+    db.rows.set(MAIN, mainRow({ storedata: { BEW: { q: 4 }, FREESP2: { q: 2 } } }));
+    upgrading(1500);
+    const answer = await onOutpost(yardSpeedupAction, { id: 3, item: "SP2" });
+
+    expect(answer.status).toBe(200);
+    expect(answer.body.report).toMatchObject({ item: "SP2", credits: 0, free: true, freeLeft: 1, remaining: 0 });
+    expect(mainStore()).toEqual({ BEW: { q: 4 }, FREESP2: { q: 1 } });
+    expect(mainSave().credits).toBe(1000);
+    expect(outpostSave().storedata).toEqual({});
+    expect(buildings(outpostSave())["3"]!.l).toBe(2);
+    expect(answer.body.storedata).toEqual({ FREESP2: { q: 1 } });
+  });
+
+  test("a request on the main yard and one on the outpost at the same time cannot spend one twice", async () => {
+    const main = mainRow({ storedata: { FREESP2: { q: 1 } } });
+    buildings(main)["5"] = { id: 5, t: 20, X: 200, Y: 200, l: 1, cU: 1500, cL: 1500 };
+    db.rows.set(MAIN, main);
+    upgrading(1500);
+
+    let releaseMain!: () => void;
+    const mainHeld = new Promise<void>((resolve) => (releaseMain = resolve));
+    db.hold.set(MAIN, () => mainHeld);
+    const onMain = call(yardSpeedupAction, { id: 5, item: "SP2" });
+    const onOut = onOutpost(yardSpeedupAction, { id: 3, item: "SP2" });
+    await Promise.resolve();
+    releaseMain();
+
+    const [first, second] = await Promise.all([onMain, onOut]);
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(409);
+    expect(second.body.reason).toBe("itemRefused");
+    expect(mainStore().FREESP2).toEqual({ q: 0 });
+    expect(mainSave().credits).toBe(1000);
+    expect(buildings(outpostSave())["3"]!.cU).toBe(1500);
+  });
+});
+
 describe("chat display name on level change from an outpost (#232)", () => {
   type Call = [userId: number, username: string, level: number];
   let calls: Call[];

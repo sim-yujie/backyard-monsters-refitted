@@ -111,6 +111,19 @@ const DIAGONAL_KNOWN = 16;
 const diagonalBit = (stepX: number, stepY: number): number =>
   1 << ((stepX < 0 ? 2 : 0) + (stepY < 0 ? 1 : 0));
 
+/**
+ * A cell's eight neighbours in the flood's scan order (x from -1 to 1, then
+ * y), with, for a diagonal one, the {@link diagonalBit} of the step back from
+ * it to the cell, and 0 for a straight one.
+ */
+const NEIGHBOUR_X = new Int8Array([-1, -1, -1, 0, 0, 1, 1, 1]);
+const NEIGHBOUR_Y = new Int8Array([-1, 0, 1, -1, 1, -1, 0, 1]);
+const NEIGHBOUR_BACK_BIT = Uint8Array.from(NEIGHBOUR_X, (offsetX, at) => {
+  const offsetY = NEIGHBOUR_Y[at] as number;
+  return offsetX !== 0 && offsetY !== 0 ? diagonalBit(-offsetX, -offsetY) : 0;
+});
+const NEIGHBOURS = NEIGHBOUR_X.length;
+
 /** Cartesian units to a cell coordinate (`PATHING.GlobalLocal`, `:653-661`). */
 const toCellAxis = (value: number, extent: number): number =>
   Math.trunc(value * 0.1 + (extent >> 1));
@@ -274,75 +287,67 @@ interface Flood {
   readonly ignoreWalls: boolean;
   /**
    * A binary min-heap of (depth, cell) entries, ordered by depth and then by
-   * cell index, held as two parallel arrays.
+   * cell index, each held as one key, `depth x CELL_COUNT + cell`
+   * ({@link heapKey}): one number compares as the pair does, so the heap moves
+   * exactly as one of pairs would, with half the reads.
    */
-  heapDepth: Int32Array;
-  heapCell: Int32Array;
+  heap: Float64Array;
   size: number;
   exhausted: boolean;
 }
 
-/** Whether heap entry `one` sorts strictly before entry `other`. */
-const before = (depths: Int32Array, cells: Int32Array, one: number, other: number): boolean => {
-  const oneDepth = depths[one] as number;
-  const otherDepth = depths[other] as number;
-  return (
-    oneDepth < otherDepth ||
-    (oneDepth === otherDepth && (cells[one] as number) < (cells[other] as number))
-  );
-};
+/**
+ * A heap entry's key. A depth is a whole Int32 (it lives in an `Int32Array`)
+ * and a cell is below {@link CELL_COUNT}, so the key is a whole number below
+ * 2^53, exact in a double, and orders by depth, then by cell.
+ */
+const heapKey = (depth: number, cell: number): number => depth * CELL_COUNT + cell;
 
 const push = (flood: Flood, depth: number, cell: number): void => {
-  if (flood.size === flood.heapDepth.length) {
-    const grownDepth = new Int32Array(flood.heapDepth.length * 2);
-    grownDepth.set(flood.heapDepth);
-    flood.heapDepth = grownDepth;
-    const grownCell = new Int32Array(flood.heapCell.length * 2);
-    grownCell.set(flood.heapCell);
-    flood.heapCell = grownCell;
+  if (flood.size === flood.heap.length) {
+    const grown = new Float64Array(flood.heap.length * 2);
+    grown.set(flood.heap);
+    flood.heap = grown;
   }
-  const depths = flood.heapDepth;
-  const cells = flood.heapCell;
+  const heap = flood.heap;
+  const key = heapKey(depth, cell);
   let child = flood.size;
   flood.size += 1;
-  depths[child] = depth;
-  cells[child] = cell;
   while (child > 0) {
     const parent = (child - 1) >> 1;
-    if (!before(depths, cells, child, parent)) break;
-    const swapDepth = depths[parent] as number;
-    const swapCell = cells[parent] as number;
-    depths[parent] = depths[child] as number;
-    cells[parent] = cells[child] as number;
-    depths[child] = swapDepth;
-    cells[child] = swapCell;
+    const above = heap[parent] as number;
+    if (!(key < above)) break;
+    heap[child] = above;
     child = parent;
   }
+  heap[child] = key;
 };
 
-/** Remove the top entry; read it from index 0 of both arrays first. */
+/** Remove the top entry; read it from index 0 first. */
 const pop = (flood: Flood): void => {
-  const depths = flood.heapDepth;
-  const cells = flood.heapCell;
+  const heap = flood.heap;
   flood.size -= 1;
-  depths[0] = depths[flood.size] as number;
-  cells[0] = cells[flood.size] as number;
+  const size = flood.size;
+  const key = heap[size] as number;
   let parent = 0;
   for (;;) {
     const left = parent * 2 + 1;
-    if (left >= flood.size) break;
+    if (left >= size) break;
     const right = left + 1;
     let smallest = left;
-    if (right < flood.size && before(depths, cells, right, left)) smallest = right;
-    if (!before(depths, cells, smallest, parent)) break;
-    const swapDepth = depths[parent] as number;
-    const swapCell = cells[parent] as number;
-    depths[parent] = depths[smallest] as number;
-    cells[parent] = cells[smallest] as number;
-    depths[smallest] = swapDepth;
-    cells[smallest] = swapCell;
+    let smallestKey = heap[left] as number;
+    if (right < size) {
+      const rightKey = heap[right] as number;
+      if (rightKey < smallestKey) {
+        smallest = right;
+        smallestKey = rightKey;
+      }
+    }
+    if (!(smallestKey < key)) break;
+    heap[parent] = smallestKey;
     parent = smallest;
   }
+  heap[parent] = key;
 };
 
 /**
@@ -396,6 +401,26 @@ export const buildPathGrid = (yard: EngineYard, options: PathGridOptions = {}): 
     }
   };
 
+  /**
+   * Per cell, how many cells within two of it (a 5 by 5 square) a wall holds,
+   * kept as walls register and fall. None, and no diagonal step from its
+   * corner can reach a wall ({@link crossesWall} looks one cell past a step's
+   * own two), so {@link cornerCut} skips the exact test there. Made with
+   * {@link diagonalCuts} ({@link cutTable}), so a battle that routes no one
+   * never pays for it either.
+   */
+  let wallsNear: Uint16Array | null = null;
+
+  /** Add `change` to {@link wallsNear} round one wall cell. */
+  const countNear = (near: Uint16Array, cellX: number, cellY: number, change: number): void => {
+    for (let nearX = cellX - 2; nearX <= cellX + 2; nearX += 1) {
+      for (let nearY = cellY - 2; nearY <= cellY + 2; nearY += 1) {
+        const index = cellIndexOf(nearX, nearY);
+        if (index >= 0) near[index] = (near[index] as number) + change;
+      }
+    }
+  };
+
   /** `PATHING.RegisterBuilding`: mark the footprint cells of a wall (`:121-138`). */
   const register = (building: EngineBuilding, id: number, touched?: number[]): void => {
     const originX = anchorAxis(building.cx, GRID_WIDTH);
@@ -406,7 +431,11 @@ export const buildPathGrid = (yard: EngineYard, options: PathGridOptions = {}): 
       for (let stepY = 0; stepY < down; stepY += 1) {
         const index = cellIndexOf(originX + stepX, originY + stepY);
         if (index < 0) continue;
+        const held = (wall[index] as number) >= 0;
         wall[index] = id;
+        if (wallsNear && held !== id >= 0) {
+          countNear(wallsNear, originX + stepX, originY + stepY, held ? -1 : 1);
+        }
         touched?.push(index);
       }
     }
@@ -648,29 +677,36 @@ export const buildPathGrid = (yard: EngineYard, options: PathGridOptions = {}): 
     if (!footprintCells || ignoreWalls || stepX === 0 || stepY === 0) return false;
     const index = cellIndexOf(cellX, cellY);
     if (index < 0) return false;
-    const cuts = (diagonalCuts ??= new Uint8Array(CELL_COUNT));
-    let known = cuts[index] as number;
-    if ((known & DIAGONAL_KNOWN) === 0) {
-      known = DIAGONAL_KNOWN;
-      if (wallNear(cellX, cellY)) known |= diagonalCutsAt(cellX, cellY);
-      cuts[index] = known;
+    return (cutsOf(cutTable(), index) & diagonalBit(stepX, stepY)) !== 0;
+  };
+
+  /** {@link diagonalCuts}, made on first use with {@link wallsNear}. */
+  const cutTable = (): Uint8Array => {
+    if (diagonalCuts) return diagonalCuts;
+    const near = new Uint16Array(CELL_COUNT);
+    for (let index = 0; index < CELL_COUNT; index += 1) {
+      if ((wall[index] as number) < 0) continue;
+      countNear(near, Math.floor(index / GRID_HEIGHT), index % GRID_HEIGHT, 1);
     }
-    return (known & diagonalBit(stepX, stepY)) !== 0;
+    wallsNear = near;
+    diagonalCuts = new Uint8Array(CELL_COUNT);
+    return diagonalCuts;
   };
 
   /**
-   * Whether a wall holds any cell within two of this one: none, and no
-   * diagonal step from its corner can reach a wall ({@link crossesWall}
-   * looks one cell past a step's own two).
+   * The diagonal cuts of the corner of cell `index` (on the grid), worked out
+   * and kept on first ask ({@link cornerCut}).
    */
-  const wallNear = (cellX: number, cellY: number): boolean => {
-    for (let nearX = cellX - 2; nearX <= cellX + 2; nearX += 1) {
-      for (let nearY = cellY - 2; nearY <= cellY + 2; nearY += 1) {
-        const index = cellIndexOf(nearX, nearY);
-        if (index >= 0 && (wall[index] as number) >= 0) return true;
+  const cutsOf = (cuts: Uint8Array, index: number): number => {
+    let known = cuts[index] as number;
+    if ((known & DIAGONAL_KNOWN) === 0) {
+      known = DIAGONAL_KNOWN;
+      if (((wallsNear as Uint16Array)[index] as number) > 0) {
+        known |= diagonalCutsAt(Math.floor(index / GRID_HEIGHT), index % GRID_HEIGHT);
       }
+      cuts[index] = known;
     }
-    return false;
+    return known;
   };
 
   /** The cut bits of a corner's four diagonal steps, each tested exactly. */
@@ -707,8 +743,7 @@ export const buildPathGrid = (yard: EngineYard, options: PathGridOptions = {}): 
       depth: reused ? reused.depth.fill(-1) : new Int32Array(CELL_COUNT).fill(-1),
       settled: reused ? reused.settled.fill(0) : new Uint8Array(CELL_COUNT),
       ignoreWalls,
-      heapDepth: new Int32Array(1024),
-      heapCell: new Int32Array(1024),
+      heap: new Float64Array(1024),
       size: 0,
       exhausted: false,
     };
@@ -729,33 +764,38 @@ export const buildPathGrid = (yard: EngineYard, options: PathGridOptions = {}): 
   /** Expand a flood until the creep's cell is settled, or it runs out. */
   const expandTo = (flood: Flood, goal: number): void => {
     if (flood.exhausted || (flood.settled[goal] as number) === 1) return;
+    const { depth: depths, settled, ignoreWalls } = flood;
+    // {@link cornerCut}'s table, read here directly: this loop is most of a
+    // route's time.
+    const cuts = footprintCells && !ignoreWalls ? cutTable() : null;
     while (flood.size > 0) {
-      const depth = flood.heapDepth[0] as number;
-      const index = flood.heapCell[0] as number;
+      const key = flood.heap[0] as number;
+      const depth = Math.floor(key / CELL_COUNT);
+      const index = key - depth * CELL_COUNT;
       pop(flood);
-      if ((flood.settled[index] as number) === 1) continue;
-      flood.settled[index] = 1;
+      if ((settled[index] as number) === 1) continue;
+      settled[index] = 1;
       const cellX = Math.floor(index / GRID_HEIGHT);
       const cellY = index % GRID_HEIGHT;
-      for (let offsetX = -1; offsetX <= 1; offsetX += 1) {
-        for (let offsetY = -1; offsetY <= 1; offsetY += 1) {
-          if (offsetX === 0 && offsetY === 0) continue;
-          const neighbour = cellIndexOf(cellX + offsetX, cellY + offsetY);
-          if (neighbour < 0 || (flood.settled[neighbour] as number) === 1) continue;
-          let step = enterCost(neighbour, flood.ignoreWalls);
-          if (offsetX !== 0 && offsetY !== 0) {
-            // The creep walks back from the neighbour to this cell.
-            const fromX = cellX + offsetX;
-            const fromY = cellY + offsetY;
-            if (cornerCut(fromX, fromY, -offsetX, -offsetY, flood.ignoreWalls)) continue;
-            step = Math.trunc(step * GRID_DIAGONAL_MULTIPLIER);
-          }
-          const next = depth + step;
-          const held = flood.depth[neighbour] as number;
-          if (held >= 0 && held <= next) continue;
-          flood.depth[neighbour] = next;
-          push(flood, next, neighbour);
+      for (let at = 0; at < NEIGHBOURS; at += 1) {
+        const neighbourX = cellX + (NEIGHBOUR_X[at] as number);
+        const neighbourY = cellY + (NEIGHBOUR_Y[at] as number);
+        if (neighbourX < 0 || neighbourY < 0) continue;
+        if (neighbourX >= GRID_WIDTH || neighbourY >= GRID_HEIGHT) continue;
+        const neighbour = neighbourX * GRID_HEIGHT + neighbourY;
+        if ((settled[neighbour] as number) === 1) continue;
+        let step = enterCost(neighbour, ignoreWalls);
+        const back = NEIGHBOUR_BACK_BIT[at] as number;
+        if (back !== 0) {
+          // The creep walks back from the neighbour to this cell.
+          if (cuts !== null && (cutsOf(cuts, neighbour) & back) !== 0) continue;
+          step = Math.trunc(step * GRID_DIAGONAL_MULTIPLIER);
         }
+        const next = depth + step;
+        const held = depths[neighbour] as number;
+        if (held >= 0 && held <= next) continue;
+        depths[neighbour] = next;
+        push(flood, next, neighbour);
       }
       // Only once the cell's neighbours are priced, so a flood resumed later
       // carries on exactly as one that never stopped would.

@@ -304,8 +304,8 @@ describe("an attack started under older rules replays exactly as it was fought",
     expect(input.footprintCells).toBe(false);
   });
 
-  test("an attack started on the next release's rules with the footprint-cells fix, before the Frostmaw merge, keeps all of them", () => {
-    const input = inputOf(sent, sessionOf("dfe1f6888b18c567"));
+  test.each(["dfe1f6888b18c567", "cdae5a3832b6b6e9"])("an attack started on the next release's rules with the footprint-cells fix (%s; the second after the flood's speed-up), before the Frostmaw merge, keeps all of them", (version) => {
+    const input = inputOf(sent, sessionOf(version));
     expect(input.flashKrallen).toBe(true);
     expect(input.wholeHealth).toBe(true);
     expect(input.wholeZombieHealth).toBe(true);
@@ -317,6 +317,7 @@ describe("an attack started under older rules replays exactly as it was fought",
   test("lays the grid out by footprint and keeps creeps off wall corners only when the session's rules are these or the fix's own (owner, 9 Dec 2026)", () => {
     expect(inputOf(sent, sessionOf(RULES_VERSION)).footprintCells).toBe(true);
     expect(inputOf(sent, sessionOf("dfe1f6888b18c567")).footprintCells).toBe(true);
+    expect(inputOf(sent, sessionOf("cdae5a3832b6b6e9")).footprintCells).toBe(true);
     for (const old of ["856092291f2922f3", "15009a6a1f6fa5ab", "6239b6e68dbf2598", "340b93ee964833b5", OLD_RULES, undefined]) {
       expect(inputOf(sent, sessionOf(old)).footprintCells).toBe(false);
     }

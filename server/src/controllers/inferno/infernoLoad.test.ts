@@ -214,6 +214,15 @@ describe("loading the Inferno yard", () => {
     expect(body.credits).toBe(40);
   });
 
+  test("answers the account's free speed-ups from the main save, the yard's own store kept (owner, 9 Dec 2026)", async () => {
+    mainRow.storedata = { BEW: { q: 4 }, FREESP2: { q: 2 }, FREESP3: { q: 1 } };
+    yardRow = freshYard({ storedata: { BEW: { q: 2 } } });
+    const body = await loadInfernoYard(em as never, user(), NOW);
+    expect(body.storedata).toEqual({ BEW: { q: 2 }, FREESP2: { q: 2 }, FREESP3: { q: 1 } });
+    // Display only: the Inferno row keeps none.
+    expect(yardRow!.storedata).toEqual({ BEW: { q: 2 } });
+  });
+
   test("writes the Inferno cap into the main save's iresources, the amounts kept", async () => {
     await loadInfernoYard(em as never, user(), NOW);
     expect(mainRow.iresources).toEqual({

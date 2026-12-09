@@ -90,3 +90,31 @@ describe("buildSaveData firedtraps", () => {
     }
   });
 });
+
+/**
+ * The account's free −1 h / −2 h (owner, 9 Dec 2026): kept on the main yard,
+ * shown on the owner's outposts too, never to anyone else.
+ */
+describe("buildSaveData free speed-ups", () => {
+  const mainOf = (storedata: Record<string, unknown>) =>
+    Object.assign(yardOf(BaseType.MAIN), { storedata });
+
+  test("an own outpost shows the main yard's count in place of its own", () => {
+    const main = mainOf({ BEW: { q: 4 }, FREESP2: { q: 3 }, FREESP3: { q: 1 } });
+    const outpost = Object.assign(yardOf(BaseType.OUTPOST), { storedata: { FREESP2: { q: 9 }, ENL: { q: 2 } } });
+    expect(buildSaveData(outpost, userOf(OWNER, main), null).storedata).toEqual({
+      ENL: { q: 2 },
+      FREESP2: { q: 3 },
+      FREESP3: { q: 1 },
+    });
+    // Display only: the outpost's row is not changed.
+    expect(outpost.storedata).toEqual({ FREESP2: { q: 9 }, ENL: { q: 2 } });
+  });
+
+  test("the main yard answers its own; a viewer of an outpost sees none of the owner's", () => {
+    const main = mainOf({ FREESP2: { q: 3 } });
+    expect(buildSaveData(main, userOf(OWNER, main), null).storedata).toEqual({ FREESP2: { q: 3 } });
+    const outpost = Object.assign(yardOf(BaseType.OUTPOST), { storedata: {} });
+    expect(buildSaveData(outpost, userOf(VIEWER, mainOf({ FREESP2: { q: 5 } })), null).storedata).toEqual({});
+  });
+});
