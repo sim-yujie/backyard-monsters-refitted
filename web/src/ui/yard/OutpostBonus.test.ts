@@ -58,7 +58,7 @@ describe("the chips", () => {
 
   it("says what Rocks does in the land table's numbers, each with its words", () => {
     expect(partSentence(outpostBonusParts(rocks)[0]!)).toBe(
-      "Rocks, Building health +10%, Tower damage +10%, Pebbles income +25%. From the land this outpost stands on.",
+      "Rocks, Building health +10%, Tower damage +10%, Pebbles income +25%.",
     );
     const forest = outpostBonusParts({ land: LandFeature.FOREST, height: 0, neighbours: null })[0]!;
     expect(forest.stats.map((stat) => [stat.words, stat.pct])).toEqual([

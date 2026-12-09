@@ -76,18 +76,33 @@ const measure = ({ tolerance, others }: { tolerance: number; others: Record<stri
   return { problems, notes };
 };
 
-const measureList = (tolerance: number): string[] => {
+/** The open explanation: wholly on the screen, with its rows, covering none of the HUD's other parts. */
+const measureList = ({ tolerance, others }: { tolerance: number; others: Record<string, string> }): string[] => {
   const list = document.querySelector<HTMLElement>(".outpost-bonus__list");
-  if (!list || list.hidden) return ["a tap on the land chip opens no explanation"];
+  if (!list || list.hidden) return ["a tap on a chip opens no explanation"];
   const box = list.getBoundingClientRect();
   const vw = window.innerWidth;
   const vh = window.innerHeight;
+  const text = (b: DOMRect): string =>
+    `${Math.round(b.left)},${Math.round(b.top)} to ${Math.round(b.right)},${Math.round(b.bottom)}`;
+  const problems: string[] = [];
   if (box.left < -tolerance || box.top < -tolerance || box.right > vw + tolerance || box.bottom > vh + tolerance)
-    return [
-      `the explanation sticks out of the ${vw}x${vh} screen (${Math.round(box.left)},${Math.round(box.top)} to ${Math.round(box.right)},${Math.round(box.bottom)})`,
-    ];
-  if (list.querySelectorAll(".outpost-bonus__row").length === 0) return ["the explanation has no rows"];
-  return [];
+    problems.push(`the explanation sticks out of the ${vw}x${vh} screen (${text(box)})`);
+  if (list.querySelectorAll(".outpost-bonus__row").length === 0) problems.push("the explanation has no rows");
+  for (const [part, selector] of Object.entries(others)) {
+    for (const other of document.querySelectorAll(selector)) {
+      const o = other.getBoundingClientRect();
+      if (o.width < 1 || o.height < 1) continue;
+      if (
+        box.left < o.right - tolerance &&
+        box.right > o.left + tolerance &&
+        box.top < o.bottom - tolerance &&
+        box.bottom > o.top + tolerance
+      )
+        problems.push(`the explanation covers the ${part} (${text(box)} over ${text(o)})`);
+    }
+  }
+  return problems;
 };
 
 /** Puts the busiest chips on the yard and checks them; the reason when it cannot, else null. */
@@ -104,11 +119,19 @@ export const checkOutpostBonus = async (page: Page, profile: Profile): Promise<s
   try {
     await page.waitForTimeout(300);
     const report = await page.evaluate(measure, { tolerance: TOLERANCE, others: OTHERS });
-    const land = page.locator(".outpost-bonus__chip--land");
-    if (profile.touch) await land.tap();
-    else await land.click();
-    await page.waitForTimeout(300);
-    const listProblems = await page.evaluate(measureList, TOLERANCE);
+    // Each chip's explanation in turn: the last opens lowest.
+    const listProblems: string[] = [];
+    for (const part of ["land", "height", "neighbours"]) {
+      const chip = page.locator(`.outpost-bonus__chip--${part}`);
+      if (profile.touch) await chip.tap();
+      else await chip.click();
+      await page.waitForTimeout(300);
+      for (const problem of await page.evaluate(measureList, { tolerance: TOLERANCE, others: OTHERS })) {
+        listProblems.push(`${part}: ${problem}`);
+      }
+      if (profile.touch) await chip.tap();
+      else await chip.click();
+    }
     const problems = [...report.problems, ...listProblems];
     test.info().annotations.push({ type: "layout", description: `Outpost bonus chips: ${report.notes.join("; ")}` });
     if (problems.length > 0) {

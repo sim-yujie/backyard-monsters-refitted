@@ -691,7 +691,7 @@
    World chat's pill paint their frame on the box's edge, not inside its clear
    margin, so they line up with the round "?" and hourglass, whose rim is
    their box's edge. */
-:root[data-skin] :is(.hud-status__chip, .outpost-bonus__chip, .chat-box__tab) {
+:root[data-skin] :is(.hud-status__chip, .chat-box__tab) {
   border-image-outset: var(--skin-bar-bleed, 0);
 }
 

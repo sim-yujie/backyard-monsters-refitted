@@ -76,6 +76,11 @@
   outline-offset: 1px;
 }
 
+/* Modern's plates are square-cornered steel: the rings follow them. */
+:root[data-skin="scrap"] .outpost-bonus__chip {
+  border-radius: 6px;
+}
+
 .outpost-bonus__head,
 .outpost-bonus__numbers {
   display: flex;
@@ -103,8 +108,16 @@
   text-box: trim-both cap alphabetic;
 }
 
+/* A resource's number is a `.res-amount` (inline text, its icon a margin
+   apart): laid out as the icon amounts are, so "+25%" sits on their line. */
 .outpost-bonus__chip .outpost-bonus__stat {
+  display: inline-flex;
+  align-items: center;
   gap: 2px;
+}
+
+.outpost-bonus__chip .res-amount > .res-icon {
+  margin-right: 0;
 }
 
 .outpost-bonus__chip .outpost-bonus__stat > :first-child:not(:only-child) {
@@ -189,10 +202,12 @@
   flex: 1 1 auto;
   min-width: 0;
   color: var(--colour-text);
+  font-size: 14px;
 }
 
 .outpost-bonus__value {
   flex: none;
+  font-size: 14px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -208,7 +223,7 @@
 .outpost-bonus__note {
   margin: var(--space-2) 0 0;
   color: var(--colour-text-secondary);
-  font-size: var(--text-sm);
+  font-size: 14px;
 }
 
 /* A phone: icons and numbers only (owner: a compact form is fine), the
@@ -228,6 +243,11 @@
   .hud--corner > .outpost-bonus {
     align-items: flex-end;
   }
+}
+
+/* The plates' frame on the box's edge, as the status strip's (skin.css). */
+:root[data-skin] .outpost-bonus__chip {
+  border-image-outset: var(--skin-bar-bleed, 0);
 }
 
 /* The plates paint their frame a pixel or two outside the box (skin.css, to
@@ -256,6 +276,17 @@
    side: the rail's 70px and a step. */
 @media (min-width: 620.02px) and (min-height: 500.02px) and (max-height: 680px) {
   :root .hud--corner > .outpost-bonus.outpost-bonus {
+    right: calc(70px + var(--space-2));
+  }
+}
+
+/* A narrow screen that is not a phone (iPad Split View, a small iPad
+   upright): left of the chips the explanation would cover World chat, so it
+   hangs under them instead, clear of the zoom rail on the right edge (its
+   70px and a step). */
+@media (min-width: 620.02px) and (max-width: 900px) and (min-height: 500.02px) {
+  .outpost-bonus__list {
+    top: calc(100% + var(--space-2));
     right: calc(70px + var(--space-2));
   }
 }

@@ -68,7 +68,7 @@ export interface OutpostBonusPart {
    * neighbours' single "+11%" is both building health and tower damage.
    */
   readonly explained: readonly BonusStat[];
-  /** The explanation's line under its numbers. */
+  /** The explanation's line under its numbers; empty for none. */
   readonly note: string;
 }
 
@@ -101,10 +101,7 @@ export const outpostBonusParts = (model: OutpostBonusModel): OutpostBonusPart[] 
       title: LAND_FEATURE_NAMES[model.land],
       stats: land,
       explained: land,
-      note:
-        model.land === LandFeature.OPEN
-          ? "Open ground gives no land bonus."
-          : "From the land this outpost stands on.",
+      note: model.land === LandFeature.OPEN ? "Open ground gives no land bonus." : "",
     },
   ];
   if (model.height > 0) {
@@ -194,7 +191,7 @@ export const partSentence = (part: OutpostBonusPart): string => {
   const numbers = part.explained.map(
     (stat) => `${stat.words} ${stat.pct > 0 ? "+" : stat.pct < 0 ? "−" : ""}${Math.abs(stat.pct)}%`,
   );
-  return [part.title, ...numbers].join(", ") + `. ${part.note}`;
+  return `${[part.title, ...numbers].join(", ")}.${part.note ? ` ${part.note}` : ""}`;
 };
 
 let nextId = 0;
@@ -283,7 +280,7 @@ export class OutpostBonus {
         }
         card.append(rows);
       }
-      card.append(make("p", "outpost-bonus__note", part.note));
+      if (part.note) card.append(make("p", "outpost-bonus__note", part.note));
       this.cards.set(part.key, card);
       this.list.append(card);
     }
