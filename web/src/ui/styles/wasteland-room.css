@@ -189,6 +189,8 @@
 
 .wl-room .wl-room__tags {
   position: absolute;
+  /* Its own layer: the tags' order inside it never lifts a badge over the card or the bars. */
+  z-index: 0;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
