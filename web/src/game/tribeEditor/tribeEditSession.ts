@@ -69,6 +69,12 @@ export interface WastelandEdit {
   /** "Outer leaf 2, arm 3", "Ice Throne". */
   readonly name: string;
   readonly toughness: number;
+  /**
+   * The frost towers the yard may hold (owner, 9 Dec 2026: one per arm, none
+   * on arm 6, all five on the Ice Throne; the server's `wastelandArms.ts`).
+   * The build menu offers only these, beside the walls and traps.
+   */
+  readonly frostTowers: readonly number[];
   /** The label it was saved with ("" for the slot's name). */
   label: string;
   /** The 43 yards; replaced after each save. */
@@ -142,6 +148,7 @@ export function startTribeEdit(response: TribeEditTarget): YardEdit {
       n: response.response.n,
       name: response.response.name,
       toughness: response.response.toughness,
+      frostTowers: response.response.frostTowers ?? [],
       label: response.response.label,
       status: response.status,
       sim: new TribeYardSim(response.response.yard),
@@ -182,6 +189,10 @@ export const endTribeEdit = (): void => {
 
 /** Whether the yard on screen is a Frozen Wasteland yard in the editor's Wasteland mode. */
 export const isWastelandEditing = (): boolean => current?.kind === "wasteland";
+
+/** The frost towers the Wasteland yard being edited may hold; empty when none is. */
+export const wastelandFrostTowers = (): readonly number[] =>
+  current?.kind === "wasteland" ? current.frostTowers : [];
 
 /** Whether the yard on screen is a yard in the editor (free, instant, no limits), either mode. */
 export const isTribeEditing = (): boolean => current !== null;

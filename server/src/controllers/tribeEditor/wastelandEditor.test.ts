@@ -78,13 +78,18 @@ describe("Wasteland yard editor", () => {
     expect(answer.yard.monsters).toEqual({});
     expect(answer.yard.buildingdata).toEqual(wastelandLayoutFor("frost:43").buildingdata as Record<string, unknown>);
     expect(wastelandEditorYard(44, 2503)).toBeNull();
+    // The build menu's frost towers: all five on the throne, the arm's one elsewhere, none on arm 6.
+    expect(answer.frostTowers).toEqual([160, 161, 162, 163, 164]);
+    expect(wastelandEditorYard(5, 2503)!.frostTowers).toEqual([161]);
+    expect(wastelandEditorYard(16, 2503)!.frostTowers).toEqual([]);
   });
 
   test("a save keeps only position, type, level and id, and says it was edited", () => {
     const saved = wastelandYardFrom(parseWastelandSaveBody(body()).data!, "2026-12-09T00:00:00.000Z");
     expect(saved.buildingdata).toEqual({
       "0": { X: -60, Y: -60, t: 14, l: 6, id: 0 },
-      "3": { X: 40, Y: 40, t: 163, l: 2, id: 3 },
+      // Yard 5 is on arm 2, the Aurora Beacon's: a Mortar is saved as the Cannon it stands as.
+      "3": { X: 40, Y: 40, t: 20, l: 4, id: 3 },
       "4": { X: 100, Y: 40, t: 165, id: 4 },
     });
     expect(saved.from).toMatch(/^live TH\d+ yard, edited$/);

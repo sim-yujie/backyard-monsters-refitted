@@ -20,7 +20,11 @@ import "@/ui/styles/tribe-editor.css";
  */
 
 /** Where the build menu's Frostmaw defences are: one line, the menu itself shows them. */
-export const BUILD_HINT = "Build › Defensive: Frostmaw's 7 defences first, then the normal ones. No limits.";
+export const BUILD_HINT = "Build › Defensive: this yard's frost defences first, then the normal ones. No limits.";
+
+/** The frost tower a yard may hold, in words: its arm's one, "walls + traps" on arm 6, "all 5" on the Ice Throne. */
+export const frostTowerWords = (types: readonly number[]): string =>
+  types.length === 0 ? "walls + traps arm" : types.length > 1 ? "all 5 frost towers" : (FROSTMAW_NAMES[types[0]!] ?? "");
 
 /** The levels a ring's towers were converted at (`frostConvert.ts` `frostBand`). */
 export const ringBand = (toughness: number): string => (toughness >= 5 ? "5" : `${toughness}-${toughness + 1}`);
@@ -68,7 +72,9 @@ export class WastelandEditBar {
     // One line names the yard, its toughness and its towers' levels (the title and the ice-blue
     // frame say the mode), so the selected building's controls fit at 1280x720.
     this.openLine = el("p", "tribe-editor__open", `${edit.n}. ${edit.name}`);
-    this.openLine.append(el("span", "tribe-editor__band", ` · toughness ${edit.toughness} · towers level ${ringBand(edit.toughness)}`));
+    this.openLine.append(
+      el("span", "tribe-editor__band", ` · ${frostTowerWords(edit.frostTowers)} · toughness ${edit.toughness} · towers level ${ringBand(edit.toughness)}`),
+    );
     const ways = el("div", "tribe-editor__ways");
     ways.append(button("Other yard", () => options.onPick()), button("Exit to my yard", () => options.onExit()));
 

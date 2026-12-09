@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { NORMAL_TOWER_FOR } from "../../game-data/events/wastelandArms.js";
 import { WASTELAND_SLOTS } from "../../game-data/events/wastelandMap.js";
 import { forgetWastelandYards, rememberWastelandYard } from "../../game-data/events/wastelandYards.js";
 import { FROSTIFY, ICICLE_LANCE_TYPE, RIME_WALL_TYPE, SNOWBALL_MORTAR_TYPE } from "../../game-rules/combat/index.js";
 import { isDesignedLayout, wastelandYardOf } from "./wastelandLayouts.js";
+import { ringPayout } from "./wastelandLoot.js";
 import { servedWastelandYard } from "./wastelandServe.js";
 
 /**
@@ -14,7 +16,10 @@ import { servedWastelandYard } from "./wastelandServe.js";
 
 afterEach(() => forgetWastelandYards());
 
-const junction = WASTELAND_SLOTS.find((slot) => slot.toughness === 3)!;
+/** Arm 3's outer junction: the Icicle Lance's arm (`wastelandArms.ts`). */
+const junction = WASTELAND_SLOTS.find((slot) => slot.toughness === 3 && slot.arm === 2)!;
+/** Arm 4's: the Snowball Mortar's. */
+const mortarJunction = WASTELAND_SLOTS.find((slot) => slot.toughness === 3 && slot.arm === 3)!;
 
 const walls = (count: number) =>
   Object.fromEntries(
@@ -32,26 +37,34 @@ describe("a designed Wasteland yard as its attack is served", () => {
         "0": { X: 0, Y: 0, t: 14, id: 0, l: 9 },
         "1": { X: 100, Y: 0, t: 20, id: 1, l: 7 },
         "2": { X: 200, Y: 0, t: ICICLE_LANCE_TYPE, id: 2 },
+        // Not this arm's frost tower: it stands as a Tesla Tower at twice its level.
+        "3": { X: 300, Y: 0, t: 160, id: 3, l: 3 },
         ...walls(600),
       },
     });
     expect(isDesignedLayout(junction.layoutId)).toBe(true);
-    const { yard } = servedWastelandYard(junction, wastelandYardOf(junction, 100), undefined);
+    const { yard } = servedWastelandYard(junction, wastelandYardOf(junction, ringPayout(null, junction.ring)), undefined);
     const buildings = yard.buildingdata as Record<string, { t: number; l?: number }>;
     expect(buildings["1"]).toMatchObject({ t: 20, l: 7 });
     expect(buildings["2"]?.t).toBe(ICICLE_LANCE_TYPE);
     expect(buildings["2"]?.l ?? 1).toBe(1);
+    expect(buildings["3"]).toMatchObject({ t: 25, l: 6 });
     expect(Object.values(buildings).filter((one) => one.t === RIME_WALL_TYPE)).toHaveLength(600);
   });
 
   test("still makes a placeholder layout Frostmaw's, its towers at least the ring's toughness", () => {
-    const placeholder = { ...junction, layoutId: "mr2:abunaki:43" };
+    const placeholder = { ...mortarJunction, layoutId: "mr2:abunaki:43" };
     expect(isDesignedLayout(placeholder.layoutId)).toBe(false);
-    const { yard } = servedWastelandYard(placeholder, wastelandYardOf(placeholder, 100), undefined);
+    const { yard } = servedWastelandYard(placeholder, wastelandYardOf(placeholder, ringPayout(null, placeholder.ring)), undefined);
     const buildings = Object.values(yard.buildingdata as Record<string, { t: number; l?: number }>);
-    for (const from of Object.keys(FROSTIFY)) expect(buildings.map((one) => one.t)).not.toContain(Number(from));
+    const standIns = Object.values(NORMAL_TOWER_FOR).map((one) => one.type);
+    for (const from of Object.keys(FROSTIFY)) {
+      if (!standIns.includes(Number(from))) expect(buildings.map((one) => one.t)).not.toContain(Number(from));
+    }
     const mortars = buildings.filter((one) => one.t === SNOWBALL_MORTAR_TYPE);
     expect(mortars.length).toBeGreaterThan(0);
     for (const one of mortars) expect(one.l ?? 1).toBeGreaterThanOrEqual(3);
+    // Its arm's frost tower only: the Lances and Spires it would have stand as normal towers.
+    expect(buildings.filter((one) => one.t >= 160 && one.t <= 164).every((one) => one.t === SNOWBALL_MORTAR_TYPE)).toBe(true);
   });
 });

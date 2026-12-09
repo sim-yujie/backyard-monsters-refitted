@@ -242,6 +242,8 @@ export interface WastelandYardResponse extends ApiEnvelope {
   n: number;
   name: string;
   toughness: number;
+  /** The frost tower types this yard may hold (its arm's one, none on arm 6, all five on the Ice Throne). */
+  frostTowers: number[];
   saved: boolean;
   label: string;
   /** A main yard with `frostmaw: true`. */

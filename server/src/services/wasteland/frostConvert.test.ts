@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
+import { frostTowersOf, NORMAL_TOWER_FOR } from "../../game-data/events/wastelandArms.js";
 import { WASTELAND_SLOTS } from "../../game-data/events/wastelandMap.js";
 import { wastelandYards } from "../../game-data/events/wastelandYards.js";
 import {
   AURORA_BEACON_TYPE,
   FROST_SPIRE_TYPE,
+  FROSTMAW_TOWER_TYPES,
   HUSH_TOTEM_TYPE,
   ICE_SPIKE_TRAP_TYPE,
   ICICLE_LANCE_TYPE,
@@ -100,19 +102,24 @@ describe("the 43 saved yards", () => {
   /** Saved from the editor's Wasteland mode: the owner's own choices. */
   const edited = (from: string): boolean => from.endsWith("edited");
 
-  test("each slot has its yard, anonymous, with one Town Hall, Beacons, Hush Totems, walls and traps", () => {
+  test("each slot has its yard, anonymous, with one Town Hall, its arm's frost tower, walls and traps", () => {
     for (const slot of WASTELAND_SLOTS) {
       const saved = yards[slot.index + 1];
       expect(saved).toBeDefined();
       expect(saved!.from).toMatch(/^(live TH\d+ yard|edited)/);
       const counts = frostCounts(saved!.buildingdata);
       expect(counts[14]).toBe(1);
-      for (const frost of [AURORA_BEACON_TYPE, HUSH_TOTEM_TYPE, RIME_WALL_TYPE, ICE_SPIKE_TRAP_TYPE]) {
-        expect(counts[frost] ?? 0).toBeGreaterThan(0);
+      for (const frost of [RIME_WALL_TYPE, ICE_SPIKE_TRAP_TYPE]) expect(counts[frost] ?? 0).toBeGreaterThan(0);
+      // One frost tower type per arm, none on arm 6, all five on the Ice Throne (owner, 9 Dec 2026).
+      const allowed = frostTowersOf(slot);
+      for (const tower of FROSTMAW_TOWER_TYPES) {
+        if (allowed.includes(tower)) expect(counts[tower] ?? 0).toBeGreaterThan(0);
+        else expect(counts[tower]).toBeUndefined();
       }
-      // A yard the owner edited may hold normal defences beside Frostmaw's (owner, 9 Dec 2026).
+      // A yard the owner edited may hold any normal defence beside Frostmaw's (owner, 9 Dec 2026);
+      // a converted one only the stand-ins for the frost towers its arm does not hold.
       if (edited(saved!.from)) continue;
-      for (const t of [20, 21, 22, 23, 25, 115, 118, 17, 24, 52, 114]) expect(counts[t]).toBeUndefined();
+      for (const t of [22, 118, 17, 24, 52, 114]) expect(counts[t]).toBeUndefined();
     }
   });
 
@@ -121,6 +128,13 @@ describe("the 43 saved yards", () => {
       if (edited(yards[slot.index + 1]!.from)) continue;
       const [low, high] = frostBand(slot.toughness);
       for (const one of Object.values(yards[slot.index + 1]!.buildingdata)) {
+        const standIn = Object.values(NORMAL_TOWER_FOR).find((normal) => normal.type === one.t);
+        if (standIn) {
+          // A frost tower the arm does not hold stands as its normal tower at twice its level.
+          expect(one.l ?? 1).toBeGreaterThanOrEqual(Math.min(standIn.top, 2 * low));
+          expect(one.l ?? 1).toBeLessThanOrEqual(Math.min(standIn.top, 2 * high));
+          continue;
+        }
         if (!isFrostmawTower(one.t)) continue;
         expect(one.l ?? 1).toBeGreaterThanOrEqual(low);
         expect(one.l ?? 1).toBeLessThanOrEqual(high);

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { tribeEditorEnabled } from "../../config/TribeEditorConfig.js";
 import { WORLD_SIZE } from "../../config/MapRoom2Config.js";
 import { Status } from "../../enums/StatusCodes.js";
+import { armYard, frostTowersOf } from "../../game-data/events/wastelandArms.js";
 import { WASTELAND_SLOTS, WASTELAND_YARD_COUNT } from "../../game-data/events/wastelandMap.js";
 import { WASTELAND_YARD_FOLDER, type WastelandYard } from "../../game-data/events/wastelandYardTypes.js";
 import { rememberWastelandYard, wastelandYard } from "../../game-data/events/wastelandYards.js";
@@ -87,11 +88,14 @@ export const wastelandEditorYard = (n: number, userid: number) => {
     n,
     name: slotName(slot),
     toughness: slot.toughness,
+    // The frost towers this yard may hold (`wastelandArms.ts`): the build menu offers only these.
+    frostTowers: frostTowersOf(slot),
     saved: saved !== undefined,
     label: saved?.label ?? "",
     yard: {
       ...save,
-      buildingdata: (save.buildingdata ?? {}) as Record<string, unknown>,
+      // As the yard is fought: its arm's frost tower only (`wastelandYardOf`).
+      buildingdata: armYard((save.buildingdata ?? {}) as Record<string, { t?: unknown; l?: unknown }>, slot) as Record<string, unknown>,
       baseid: "0",
       type: "main",
       frostmaw: true,
@@ -151,7 +155,8 @@ export const wastelandYardFrom = (body: WastelandSaveBody, savedAt: string = new
   const slot = WASTELAND_SLOTS[body.n - 1]!;
   const before = wastelandYard(body.n);
   const buildingdata: Record<string, WastelandYard["buildingdata"][string]> = {};
-  for (const [key, building] of Object.entries(body.buildingdata)) {
+  // Saved as it is fought: a frost tower its arm does not hold stands as its normal tower (`wastelandArms.ts`).
+  for (const [key, building] of Object.entries(armYard(body.buildingdata, slot))) {
     const kept = cleanBuilding(building as Record<string, unknown>);
     buildingdata[key] = {
       X: Number(kept.X),

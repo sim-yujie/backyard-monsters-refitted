@@ -18,8 +18,8 @@ import { spurtzAllowed, spurtzTypesFor } from "./spurtzReward";
 import { isSurfaceInferno, purseFunds, surfaceInfernoStanding, UNDER_HALL_REQUIREMENT } from "./surfaceInferno";
 import { freeWorkers, sharperToolsMultiplier } from "./workers";
 import type { Yard, YardWorkers } from "./yardModel";
-import { isTribeEditing, isWastelandEditing } from "@/game/tribeEditor/tribeEditSession";
-import { FROSTMAW_TYPES, isFrostmawType } from "@/game/combat/rules/frostmaw";
+import { isTribeEditing, isWastelandEditing, wastelandFrostTowers } from "@/game/tribeEditor/tribeEditSession";
+import { FROSTMAW_TYPES, isFrostmawTower, isFrostmawType } from "@/game/combat/rules/frostmaw";
 
 /**
  * What the build menu offers and why a tile cannot be built, as data
@@ -391,9 +391,15 @@ export const categoryOf = (type: number, kind: YardKind = "main"): BuildCategory
  * The tribe yard editor's Wasteland mode (LOCAL only; owner, 9 Dec 2026:
  * "allow me to add infinite number of walls, defense buildings including the
  * new ones"): Frostmaw's seven defences are on the Defensive tab, first,
- * beside the normal ones. They are never on a player's menu.
+ * beside the normal ones. They are never on a player's menu. A frost tower
+ * is offered only on the arm that holds it (owner, 9 Dec 2026; the server's
+ * `wastelandArms.ts`): its arm's one, none on arm 6, all five on the Ice
+ * Throne. Rime Walls and Ice Spike Traps are on every arm.
  */
 const frostMenu = (context: BuildContext): boolean => isWastelandEditing() && context.yard.artKind === "frost";
+
+/** Whether the Wasteland editor offers Frostmaw type `type` on the yard being edited. */
+const frostOffered = (type: number): boolean => !isFrostmawTower(type) || wastelandFrostTowers().includes(type);
 
 /** A Frostmaw defence's tile in the Wasteland editor: free, at once, no limit (as every editor tile). */
 const frostOffer = (type: number, context: BuildContext): BuildOffer => ({
@@ -420,7 +426,7 @@ const frostOffer = (type: number, context: BuildContext): BuildOffer => ({
  */
 export const buildOffer = (type: number, context: BuildContext): BuildOffer | null => {
   if (isDecoration(type)) return decorationOffer(type, context);
-  if (isFrostmawType(type)) return frostMenu(context) ? frostOffer(type, context) : null;
+  if (isFrostmawType(type)) return frostMenu(context) && frostOffered(type) ? frostOffer(type, context) : null;
   const kind = context.kind ?? context.yard.kind;
   // Brukkarg War's Spurtz Cannons: off the menu unless the yard won them (`spurtzReward.ts`).
   const spurtz = kind === "main" ? spurtzAllowed(type, context.save.rewards) : 0;

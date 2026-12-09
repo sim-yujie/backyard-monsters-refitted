@@ -37,6 +37,7 @@ const edit = (): WastelandEdit => ({
   n: 19,
   name: "Outer junction, arm 1",
   toughness: 3,
+  frostTowers: [160],
   label: "moat",
   status,
   sim: new TribeYardSim(yard()),
@@ -84,7 +85,7 @@ describe("WastelandEditBar", () => {
       document.body,
     );
     expect(bar.saveButton.textContent).toBe("Save Wasteland yard 19");
-    expect(document.body.textContent).toContain("19. Outer junction, arm 1 · toughness 3");
+    expect(document.body.textContent).toContain("19. Outer junction, arm 1 · Frost Spire · toughness 3");
     expect(document.body.textContent).toContain("towers level 3-4");
     expect(document.body.textContent).toContain("1 Snowball Mortar · 1 Rime Wall");
     expect(bar.labelInput.value).toBe("moat");

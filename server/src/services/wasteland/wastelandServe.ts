@@ -1,3 +1,4 @@
+import { armYard } from "../../game-data/events/wastelandArms.js";
 import type { WastelandSlot } from "../../game-data/events/wastelandMap.js";
 import {
   RESOURCE_KEYS,
@@ -18,7 +19,7 @@ import { isDesignedLayout } from "./wastelandLayouts.js";
  * - the map's fresh yard (`wastelandAttackGate`'s `yard`: the slot's layout
  *   and its ring's loot); a placeholder layout (a copied camp) with
  *   Frostmaw's defences put on (`frostifyLayout`, its towers at least the
- *   slot's toughness), a yard the owner designed in the editor's Wasteland
+ *   slot's toughness, then only its arm's frost tower kept, `armYard`), a yard the owner designed in the editor's Wasteland
  *   mode exactly as saved (`isDesignedLayout`: its normal defences, any
  *   count of walls and towers, and its tower levels stay);
  * - what earlier attacks on this map left (`kept`): each building's health,
@@ -64,7 +65,7 @@ const withoutKrampus = (monsters: unknown): Record<string, number> => {
 };
 
 export const servedWastelandYard = (
-  slot: Pick<WastelandSlot, "baseid" | "kind" | "toughness"> & { readonly layoutId?: string },
+  slot: Pick<WastelandSlot, "baseid" | "kind" | "toughness" | "arm"> & { readonly layoutId?: string },
   fresh: SaveData,
   kept: WastelandYardState | undefined
 ): ServedWastelandYard => {
@@ -84,7 +85,9 @@ export const servedWastelandYard = (
     yard: {
       ...yard,
       baseid: slot.baseid,
-      buildingdata: designed ? buildings : frostifyLayout(buildings, slot.toughness),
+      // A placeholder made Frostmaw's still holds only its arm's frost tower (`wastelandArms.ts`);
+      // a designed yard already does (`wastelandYardOf`).
+      buildingdata: designed ? buildings : armYard(frostifyLayout(buildings, slot.toughness), slot),
       buildinghealthdata: { ...(kept?.health ?? {}) },
       monsters: withoutKrampus(kept?.monsters ?? yard.monsters),
       resources,

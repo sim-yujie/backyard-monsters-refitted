@@ -221,9 +221,12 @@ describe("the editor's Wasteland mode build menu (owner, 9 Dec 2026)", () => {
   const FROST = [160, 161, 162, 163, 164, 165, 166];
   const defensive = (save: BaseLoadResponse) => buildOffers(BuildCategory.DEFENSIVE, contextOf(save)).map((one) => one.type);
 
-  it("lists Frostmaw's seven defences first, then the normal ones, free and unlimited", () => {
+  const editWasteland = (save: BaseLoadResponse, n: number, name: string, frostTowers: number[]) =>
+    startTribeEdit({ kind: "wasteland", response: { error: 0, n, name, toughness: 3, frostTowers, saved: true, label: "", yard: save }, status: { error: 0, enabled: true, yards: [] } } as never);
+
+  it("on the Ice Throne lists Frostmaw's seven defences first, then the normal ones, free and unlimited", () => {
     const save = frostYard();
-    startTribeEdit({ kind: "wasteland", response: { error: 0, n: 19, name: "Outer junction, arm 1", toughness: 3, saved: true, label: "", yard: save }, status: { error: 0, enabled: true, yards: [] } } as never);
+    editWasteland(save, 43, "Ice Throne", [160, 161, 162, 163, 164]);
     expect(isWastelandEditing()).toBe(true);
     const types = defensive(save);
     expect(types.slice(0, 7)).toEqual(FROST);
@@ -232,6 +235,17 @@ describe("the editor's Wasteland mode build menu (owner, 9 Dec 2026)", () => {
     for (const type of FROST) {
       expect(buildOffer(type, contextOf(save))).toMatchObject({ status: "ready", gate: null, allowed: Number.POSITIVE_INFINITY, seconds: 0 });
     }
+  });
+
+  it("on an arm offers only that arm's frost tower beside the walls and traps (owner, 9 Dec 2026)", () => {
+    const save = frostYard();
+    editWasteland(save, 19, "Outer junction, arm 1", [160]);
+    expect(defensive(save).filter((type) => FROST.includes(type))).toEqual([160, 165, 166]);
+    expect(buildOffer(162, contextOf(save))).toBeNull();
+    // Arm 6, the walls-and-traps arm: no frost tower at all.
+    editWasteland(save, 24, "Outer junction, arm 6", []);
+    expect(defensive(save).filter((type) => FROST.includes(type))).toEqual([165, 166]);
+    expect(defensive(save)).toContain(21);
   });
 
   it("never offers them to a player, nor in the editor's other modes", () => {

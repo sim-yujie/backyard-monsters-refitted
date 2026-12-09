@@ -23,6 +23,7 @@
  * just some.
  */
 import { readFile } from "node:fs/promises";
+import { armYard } from "../../src/game-data/events/wastelandArms.js";
 import { frostCounts, frostYardFromLive, type LiveBuilding } from "../../src/services/wasteland/frostConvert.js";
 import { slotName, slotOfYard, writeWastelandYard } from "../../src/services/wasteland/wastelandYardFiles.js";
 
@@ -47,7 +48,8 @@ for (const source of yards) {
   if (only && !only.has(source.n)) continue;
   const slot = slotOfYard(source.n);
   if (!slot) throw new Error(`No Wasteland yard ${source.n}`);
-  const buildingdata = frostYardFromLive(source.buildings, slot.toughness);
+  // Then only its arm's frost tower kept (`wastelandArms.ts`), as the yard is fought.
+  const buildingdata = armYard(frostYardFromLive(source.buildings, slot.toughness), slot);
   await writeWastelandYard({
     n: source.n,
     label: slotName(slot),
