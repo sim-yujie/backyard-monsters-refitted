@@ -7,7 +7,7 @@ shaman's) erased, cut into its five single hooves (each with its dewclaws / heel
 Codex painted those five hooves on ONE straight line, all the same foot, all pointing ~40 deg left of the
 walk (owner, 10 Dec 2026: "Hoofs are almost in 1 line"). So the cut hooves are re-laid, not used where they
 were painted:
-  - SIX prints along the painted walk's own direction and mean step (an even count, so the game's copies of
+  - SIX prints along the painted walk's own direction, --step apart (an even count, so the game's copies of
     the trail, laid end to end a step apart, keep alternating left, right across the seam);
   - left prints (1st, 3rd, 5th: painted hooves 1, 3, 5) sit gap/2 to the walker's left of the walk's centre
     line, right prints (2nd, 4th, 6th: painted hooves 2, 4 and 1 again) gap/2 to its right;
@@ -22,10 +22,13 @@ were painted:
   - each print's middle (its box's, as the game measures) sits on its spot, so the steps are even.
 The json's "walk" is the centre line (trail px, @2x): the game walks it rather than first-to-last print,
 which with an even count would lean across the two rows (frostChain.ts trailLayout).
-Built into the game (helper krampus-hooves, 10 Dec 2026, for the owner's OK): the defaults, --gap 18 --toe 15,
-option B of the comparison sheet (A/B/C: --gap 12 / 18 / 24; the shaman's own rows are ~15-18 px apart).
+Built into the game (helper krampus-hooves, 10 Dec 2026, for the owner's OK): the defaults, --gap 12 --step 42
+--toe 15, option F of the comparison sheet. The walk runs at -29 deg on screen, so on the painted 32 px step a
+wide gap (B, 18 px; options A-C: --step 0 --gap 12 / 18 / 24) laid each left hoof and the next right one level,
+side by side: three pairs of feet, a hop (lead's vet). A step of 42 with a 12 px gap tilts that leg up ~13 deg, reads as a
+walk, and the six prints' 210 px are walked at 48.6 px/s, the art's own 48 (D/E: --gap 18 --step 40 / 46).
 
-    python3 cut_krampus_prints.py <out root: server/public/assets/frostmaw/prints> [--gap 18] [--toe 15] [--no-mirror]
+    python3 cut_krampus_prints.py <out root: server/public/assets/frostmaw/prints> [--gap 12] [--step 42] [--toe 15] [--no-mirror]
 
 --gap is the distance between the two rows' centre lines, across the walk on screen, in game (world) px; one
 print is PRINT_W wide.
@@ -111,7 +114,7 @@ def build(look, gap, toe, mirror, step_px=None):
     mids = [((b[0] + b[2]) / 2, (b[1] + b[3]) / 2) for _, b in hooves]
     dx, dy = mids[-1][0] - mids[0][0], mids[-1][1] - mids[0][1]
     span = math.hypot(dx, dy); u = (dx / span, dy / span)
-    step = span / (len(mids) - 1) if step_px is None else step_px * 2 / s  # source px from one print to the next
+    step = span / (len(mids) - 1) if not step_px else step_px * 2 / s  # source px from one print to the next
     # turns, mirrors and the gap are on the ground (top down), then squashed back to the picture's view
     walk = ground_angle(*u)
     # the rows sit square to the walk on screen, as the game measures its steps along it (trailLayout)
@@ -155,7 +158,7 @@ def build(look, gap, toe, mirror, step_px=None):
     f = LOOKS[look][0]
     meta = {"trail": list(trail.size), "ground": list(g),
             "from": f"frost-chain-art prints take 1 ({f}), cloven hooves, staff holes erased; re-laid by cut_krampus_prints.py "
-                    f"as a two-legged walk: gap {gap} px, toe-out {toe} deg, right foot {'mirrored' if mirror else 'as painted'}, ground {GROUND_Y}",
+                    f"as a two-legged walk: gap {gap} px, step {step * s / 2:.0f} px, toe-out {toe} deg, right foot {'mirrored' if mirror else 'as painted'}, ground {GROUND_Y}",
             "walk": {"from": [round(v, 1) for v in centre(0)], "to": [round(v, 1) for v in centre(len(ORDER) - 1)]},
             "prints": []}
     return trail, singles, meta
@@ -179,11 +182,11 @@ def write(out_root, look, gap, toe, mirror, step=None):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("out_root")
-    ap.add_argument("--gap", type=float, default=18, help="world px between the left and right rows' centre lines, across the walk")
+    ap.add_argument("--gap", type=float, default=12, help="world px between the left and right rows' centre lines, across the walk")
     ap.add_argument("--toe", type=float, default=15, help="each hoof's toe-out on the ground, degrees")
     ap.add_argument("--ground-y", type=float, default=GROUND_Y, help="how squashed the painting's ground is")
     ap.add_argument("--no-mirror", action="store_true", help="right hooves as painted, not mirrored")
-    ap.add_argument("--step", type=float, default=None, help="world px along the walk from one print to the next (default: the painting's, ~31-32)")
+    ap.add_argument("--step", type=float, default=42, help="world px along the walk from one print to the next (0: the painting's, ~31-32)")
     ap.add_argument("--looks", default="classic,modern")
     a = ap.parse_args()
     GROUND_Y = a.ground_y

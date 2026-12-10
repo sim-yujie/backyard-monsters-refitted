@@ -1,22 +1,22 @@
 {
  "trail": [
-  357,
-  163
+  439,
+  221
  ],
  "ground": [
   128,
   128,
   128
  ],
- "from": "frost-chain-art prints take 1 (c1/prints-c.png), cloven hooves, staff holes erased; re-laid by cut_krampus_prints.py as a two-legged walk: gap 18 px, toe-out 15 deg, right foot mirrored, ground 0.75",
+ "from": "frost-chain-art prints take 1 (c1/prints-c.png), cloven hooves, staff holes erased; re-laid by cut_krampus_prints.py as a two-legged walk: gap 12 px, step 42 px, toe-out 15 deg, right foot mirrored, ground 0.75",
  "walk": {
   "from": [
-   37.2,
-   157.9
+   34.3,
+   211.2
   ],
   "to": [
-   317.9,
-   4.6
+   402.9,
+   9.9
   ]
  },
  "prints": [
@@ -24,7 +24,7 @@
    "file": "prints-K.classic-p1@2x.png",
    "at": [
     0,
-    122
+    180
    ],
    "size": [
     57,
@@ -34,8 +34,8 @@
   {
    "file": "prints-K.classic-p2@2x.png",
    "at": [
-    75,
-    126
+    87,
+    164
    ],
    "size": [
     54,
@@ -45,8 +45,8 @@
   {
    "file": "prints-K.classic-p3@2x.png",
    "at": [
-    117,
-    62
+    152,
+    101
    ],
    "size": [
     49,
@@ -56,8 +56,8 @@
   {
    "file": "prints-K.classic-p4@2x.png",
    "at": [
-    190,
-    59
+    237,
+    78
    ],
    "size": [
     49,
@@ -67,8 +67,8 @@
   {
    "file": "prints-K.classic-p5@2x.png",
    "at": [
-    228,
-    2
+    299,
+    22
    ],
    "size": [
     50,
@@ -78,7 +78,7 @@
   {
    "file": "prints-K.classic-p6@2x.png",
    "at": [
-    297,
+    379,
     0
    ],
    "size": [
