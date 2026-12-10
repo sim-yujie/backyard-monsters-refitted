@@ -294,6 +294,7 @@ export const landRaid = (save: RaidLandingSave, raid: RaidLandingInput, now: num
     shiny,
     defended,
     ...(raid.threat !== undefined ? { threat: raid.threat } : {}),
+    ...(raid.chainStep !== undefined ? { chainStep: raid.chainStep } : {}),
   };
   const schedule = readSchedule(save.aiattacks);
   const finished = isTrojan
@@ -346,6 +347,8 @@ export const landedResult = (aiattacks: unknown, raidId: string): RaidResult | n
     housedLost: 0,
     // The frost raid that showed Frostmaw still reveals him to a late finish.
     ...(schedule.frostmaw?.raidId === raidId ? { reveal: true as const } : {}),
+    // The chain's step, so steps 3 and 4 still hide Frostmaw on a late finish (owner, 10 Dec 2026).
+    ...(record.chainStep !== undefined ? { chainStep: record.chainStep } : {}),
     // An Inferno raid's record is kept on the Inferno row (`infernoRaidLanding.ts`).
     ...(record.tribe === INFERNO_RAID_TRIBE ? { inferno: true as const } : {}),
   };

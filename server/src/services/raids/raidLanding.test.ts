@@ -409,6 +409,21 @@ describe("landRaid: a frost raid", () => {
     expect(landedResult(save.aiattacks, "r_two")?.reveal).toBeUndefined();
   });
 
+  test("the chain's steps 3 and 4 keep their step, a late finish too, so the result still hides Frostmaw; step 5 reveals him (owner, 10 Dec 2026)", () => {
+    for (const step of [3, 4]) {
+      const save = at(5);
+      const result = landRaid(save, { id: "r_one", tribe: "Frost", startedAt: STARTED, outcome: outcomeOf({ healthShare: 0.95 }), threat: 5, chainStep: step }, NOW);
+      expect(result).toMatchObject({ chainStep: step });
+      expect(result.reveal).toBeUndefined();
+      expect(landedResult(save.aiattacks, "r_one")).toMatchObject({ chainStep: step });
+      expect(landedResult(save.aiattacks, "r_one")?.reveal).toBeUndefined();
+    }
+    const save = at(5);
+    const last = landRaid(save, { id: "r_one", tribe: "Frost", startedAt: STARTED, outcome: outcomeOf({ healthShare: 0.95 }), threat: 5, chainStep: 5 }, NOW);
+    expect(last).toMatchObject({ chainStep: 5, reveal: true });
+    expect(landedResult(save.aiattacks, "r_one")).toMatchObject({ chainStep: 5, reveal: true });
+  });
+
   test("a wild raid of another tribe reveals nothing", () => {
     const save = at(5);
     const result = landRaid(save, { id: "r_one", tribe: "Kozu", startedAt: STARTED, outcome: outcomeOf({ healthShare: 1 }), threat: 5 }, NOW);

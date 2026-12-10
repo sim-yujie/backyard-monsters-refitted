@@ -41,7 +41,7 @@ describe("runRaidAftermath", () => {
     const api = { frequency: vi.fn(async () => ({ error: 0, preference: 1 as const, nextAttack: 0 })) };
     await runRaidAftermath({ api, view: shown }, result(true));
     expect(order).toEqual(["result", "frequency"]);
-    expect(shown.frequency).toHaveBeenCalledWith("Abunakki", true);
+    expect(shown.frequency).toHaveBeenCalledWith("Abunakki", true, false);
     expect(api.frequency).toHaveBeenCalledWith("more");
   });
 
@@ -49,7 +49,7 @@ describe("runRaidAftermath", () => {
     const { shown } = view("same");
     const api = { frequency: vi.fn(async () => ({ error: 0, preference: 0 as const, nextAttack: 0 })) };
     await runRaidAftermath({ api, view: shown }, result(false));
-    expect(shown.frequency).toHaveBeenCalledWith("Abunakki", false);
+    expect(shown.frequency).toHaveBeenCalledWith("Abunakki", false, false);
   });
 
   it("keeps the last choice when the popup is closed without one", async () => {
@@ -116,6 +116,18 @@ describe("runRaidAftermath: a frost raid", () => {
     const { shown, order } = frostView(null);
     await runRaidAftermath({ api: { frequency: vi.fn() }, view: shown }, frost(false));
     expect(order).toEqual(["result", "frequency", "thaw"]);
+  });
+
+  it("the Christmas chain's steps 3 and 4 ask how often with Frostmaw still hidden; step 5 and later frost raids name him", async () => {
+    const asked = async (over: Partial<RaidResult>): Promise<unknown[]> => {
+      const { shown } = frostView(null);
+      await runRaidAftermath({ api: { frequency: vi.fn() }, view: shown }, { ...frost(false), ...over });
+      return vi.mocked(shown.frequency).mock.calls[0]!;
+    };
+    expect(await asked({ chainStep: 3 })).toEqual(["Frost", false, true]);
+    expect(await asked({ chainStep: 4 })).toEqual(["Frost", false, true]);
+    expect(await asked({ chainStep: 5, reveal: true })).toEqual(["Frost", false, false]);
+    expect(await asked({})).toEqual(["Frost", false, false]);
   });
 
   it("any other raid neither reveals nor thaws", async () => {

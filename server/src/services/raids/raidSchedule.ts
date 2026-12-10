@@ -83,6 +83,11 @@ export interface RaidRecord {
   readonly defended?: boolean;
   /** The threat it was planned at (beta 10, `raidThreat.ts`); absent before. */
   readonly threat?: number;
+  /**
+   * The Christmas chain's step it played, 3-5 (beta 10), so a late finish
+   * (`landedResult`) still hides Frostmaw after steps 3 and 4 (owner, 10 Dec 2026).
+   */
+  readonly chainStep?: number;
 }
 
 /** `aiattacks` as the server keeps it (design §8.1). */
@@ -178,6 +183,7 @@ const readRecord = (value: unknown): RaidRecord | null => {
     shiny: whole(value.shiny) ?? 0,
     ...(typeof value.defended === "boolean" ? { defended: value.defended } : {}),
     ...(whole(value.threat) !== undefined ? { threat: clampThreat(whole(value.threat) as number) } : {}),
+    ...(whole(value.chainStep) !== undefined ? { chainStep: whole(value.chainStep) as number } : {}),
   };
 };
 

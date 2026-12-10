@@ -21,6 +21,7 @@ import {
   FROSTMAW_LORE,
   FROST_TRIBE,
   FROST_GOOD_DEFENCE,
+  FROST_MYSTERY_GOOD_DEFENCE,
   FROST_PRIZE_WHERE,
   frostPrizeName,
   FROST_THREAT_HINT,
@@ -32,6 +33,7 @@ import {
   SHAMAN_EYES,
   championSilhouetteArt,
   frostmawPicture,
+  hidesFrostmaw,
   isFrostRaid,
   isMystery,
   raidTribeTitle,
@@ -153,9 +155,13 @@ const silhouette = (src: string, className: string): HTMLElement => {
   return box;
 };
 
-/** The Frost Shaman's silhouette for the mystery's splash, his two eyes still lit. */
-const shamanSilhouette = (): HTMLElement => {
-  const box = element("span", "raid-alert__splash raid-alert__shaman");
+/**
+ * The Frost Shaman's silhouette for the mystery's splash, his two eyes still
+ * lit: on the alert, and on the result and frequency popups of the Christmas
+ * chain's steps 3 and 4 (`hidesFrostmaw`, owner 10 Dec 2026).
+ */
+const shamanSilhouette = (className = "raid-alert__splash"): HTMLElement => {
+  const box = element("span", `${className} raid-alert__shaman`);
   // The frame is the picture's own shape, so the eyes sit on its face.
   const frame = element("span", "raid-alert__shaman-frame");
   const picture = element("img", "raid-alert__shaman-picture");
@@ -589,10 +595,12 @@ const prizeBanner = (type: number): HTMLElement => {
 export const raidResultPopup = (result: RaidResult, repair: RaidRepairOffer | null, onClose: () => void): Popup => {
   // Moloch's raid on the Inferno yard (beta 11): his words and the Inferno's resources.
   const inferno = isInfernoRaid(result);
+  // The Christmas chain's steps 3 and 4 keep Frostmaw hidden, as their alerts did (owner, 10 Dec 2026).
+  const mystery = hidesFrostmaw(result);
   const poor = inferno ? INFERNO_POOR_DEFENCE : POOR_DEFENCE;
   const popup = new Popup({
     title: result.defended ? "Yard defended!" : poor.title,
-    className: `raid-result raid-result--${result.defended ? "good" : "poor"}${inferno ? " raid-result--inferno" : ""}`,
+    className: `raid-result raid-result--${result.defended ? "good" : "poor"}${inferno ? " raid-result--inferno" : ""}${mystery ? " raid-result--mystery" : ""}`,
     onClose,
   });
 
@@ -603,14 +611,20 @@ export const raidResultPopup = (result: RaidResult, repair: RaidRepairOffer | nu
       element(
         "p",
         "raid-result__lead",
-        inferno ? INFERNO_GOOD_DEFENCE : isFrostRaid(result) ? FROST_GOOD_DEFENCE : goodDefenceText(result.tribe),
+        inferno
+          ? INFERNO_GOOD_DEFENCE
+          : mystery
+            ? FROST_MYSTERY_GOOD_DEFENCE
+            : isFrostRaid(result)
+              ? FROST_GOOD_DEFENCE
+              : goodDefenceText(result.tribe),
       ),
     );
   } else {
     words.append(element("p", "raid-result__lead", poor.line), element("p", "raid-result__advice", poor.advice));
   }
   words.append(element("p", "raid-result__health", `Your yard held at ${healthText(result.health)}.`));
-  head.append(resultPicture(result.tribe, "raid-result__splash"), words);
+  head.append(mystery ? shamanSilhouette("raid-result__splash") : resultPicture(result.tribe, "raid-result__splash"), words);
   const parts: HTMLElement[] = [head];
 
   if (result.shiny > 0) {
@@ -729,12 +743,14 @@ export const frostmawRevealPopup = (onClose: () => void): Popup => {
 
 /**
  * The frequency popup (`ai_settings_*`): the tribe's taunt and Flash's three
- * answers. Closing it keeps the last choice.
+ * answers. Closing it keeps the last choice. After the Christmas chain's
+ * steps 3 and 4 (`mystery`) the Frost Shaman is still a silhouette.
  */
 export const raidFrequencyPopup = (
   tribe: string,
   defended: boolean,
   onAnswer: (preference: RaidPreference | null) => void,
+  mystery = false,
 ): Popup => {
   let answered = false;
   const inferno = tribe === INFERNO_RAID_TRIBE;
@@ -751,7 +767,7 @@ export const raidFrequencyPopup = (
     element("p", "raid-frequency__taunt", `“${raidTribe(tribe).taunt}”`),
     element("p", "raid-result__advice", inferno ? INFERNO_FREQUENCY_QUESTION : "How often should the wild monsters come back?"),
   );
-  head.append(splash(tribe, "raid-result__splash"), words);
+  head.append(mystery ? shamanSilhouette("raid-result__splash") : splash(tribe, "raid-result__splash"), words);
   const choices = element("div", "raid-frequency__choices");
   for (const choice of FREQUENCY_CHOICES) {
     const option = element("button", `btn raid-frequency__choice raid-frequency__choice--${choice.preference}`);
@@ -791,9 +807,9 @@ export const raidAftermathView = (
       raidResultPopup(result, repair(), resolve).mount(host);
     }),
   wave: (result) => showWaveResult(host, result, { onNext: nextWave ?? null, onPlaceTotem: placeTotem ?? null }),
-  frequency: (tribe, defended) =>
+  frequency: (tribe, defended, mystery) =>
     new Promise<RaidPreference | null>((resolve) => {
-      raidFrequencyPopup(tribe, defended, resolve).mount(host);
+      raidFrequencyPopup(tribe, defended, resolve, mystery).mount(host);
     }),
   notice,
 });

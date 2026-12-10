@@ -363,6 +363,64 @@ describe("a frost raid's screens", () => {
     raidResultPopup({ ...result(true), tribe: "Frost" }, null, () => undefined).mount(modal);
     expect(modal.textContent).toContain("You held off Frostmaw's frost raid!");
   });
+
+  /** Everything a popup says, in text or in a picture's alt, title or aria-label. */
+  const said = (root: Element): string =>
+    `${root.textContent} ${[...root.querySelectorAll("[title],[alt],[aria-label]")].map((one) => `${one.getAttribute("title")} ${one.getAttribute("alt")} ${one.getAttribute("aria-label")}`).join(" ")}`;
+  const frostResult = (defended: boolean, over: Partial<RaidResult> = {}): RaidResult => ({ ...result(defended), tribe: "Frost", ...over });
+
+  it("the Christmas chain's steps 3 and 4: the result keeps the Frost Shaman's silhouette and never names Frostmaw (owner, 10 Dec 2026)", () => {
+    for (const step of [3, 4]) {
+      for (const defended of [true, false]) {
+        const { modal } = layers();
+        const popup = raidResultPopup(frostResult(defended, { chainStep: step }), { price: 50, blocked: null, buy: vi.fn() }, () => undefined).mount(modal);
+        const card = modal.querySelector(".raid-result")!;
+        expect(card.classList.contains("raid-result--mystery")).toBe(true);
+        expect(card.querySelector(".raid-result__splash.raid-alert__shaman .raid-alert__eye")).not.toBeNull();
+        expect([...card.querySelectorAll<HTMLImageElement>("img")].some((one) => one.src.includes("frostmaw-"))).toBe(false);
+        expect(said(card)).not.toContain("Frostmaw");
+        if (defended) expect(card.querySelector(".raid-result__lead")!.textContent).toBe("You held off the ??? Tribe's frost raid!");
+        popup.close();
+      }
+    }
+  });
+
+  it("step 5 (the reveal) and frost raids after the chain: Frostmaw's painting and name", () => {
+    for (const over of [{ chainStep: 5, reveal: true as const }, { chainStep: 5 }, { reveal: true as const }, {}]) {
+      const { modal } = layers();
+      const popup = raidResultPopup(frostResult(true, over), null, () => undefined).mount(modal);
+      const card = modal.querySelector(".raid-result")!;
+      expect(card.classList.contains("raid-result--mystery")).toBe(false);
+      expect(card.querySelector(".raid-alert__shaman")).toBeNull();
+      const splash = card.querySelector<HTMLImageElement>("img.raid-result__splash")!;
+      expect(splash.src).toContain("frostmaw-");
+      expect(splash.alt).toBe("Frostmaw");
+      expect(card.querySelector(".raid-result__lead")!.textContent).toBe("You held off Frostmaw's frost raid!");
+      popup.close();
+    }
+  });
+
+  it("other raids' results are unchanged, a chain step or not", () => {
+    const { modal } = layers();
+    raidResultPopup({ ...result(true), chainStep: 3 }, null, () => undefined).mount(modal);
+    const card = modal.querySelector(".raid-result")!;
+    expect(card.classList.contains("raid-result--mystery")).toBe(false);
+    expect(card.querySelector(".raid-alert__shaman")).toBeNull();
+    expect(card.querySelector<HTMLImageElement>("img.raid-result__splash")!.alt).toBe("Kozu Tribe");
+  });
+
+  it("the frequency popup after steps 3 and 4 keeps the silhouette too; otherwise Frostmaw's painting", () => {
+    const { modal } = layers();
+    const hidden = raidFrequencyPopup("Frost", true, () => undefined, true).mount(modal);
+    const asked = modal.querySelector(".raid-frequency")!;
+    expect(asked.querySelector(".raid-result__splash.raid-alert__shaman")).not.toBeNull();
+    expect(said(asked)).not.toContain("Frostmaw");
+    hidden.close();
+    raidFrequencyPopup("Frost", true, () => undefined).mount(modal);
+    const named = modal.querySelector(".raid-frequency")!;
+    expect(named.querySelector(".raid-alert__shaman")).toBeNull();
+    expect(named.querySelector<HTMLImageElement>("img.raid-result__splash")!.alt).toBe("Frostmaw");
+  });
 });
 
 describe("Moloch's raid on the Inferno yard (beta 11)", () => {
