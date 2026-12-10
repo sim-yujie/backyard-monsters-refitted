@@ -2343,8 +2343,21 @@ select option {
   pointer-events: none;
 }
 
+/* The sign and its close disc together (WeatherLock.ts): a plain box with no
+   painted art, no frame, no blur and no filter, so the disc never hangs off
+   an element the browser draws in a layer of its own. It takes taps, so the
+   disc is an ordinary button inside an ordinary parent; the card below lets
+   them through again, so the yard still pans under the sign. */
+.weather-lock__box {
+  position: relative;
+  display: flex;
+  max-width: 100%;
+  pointer-events: auto;
+}
+
 .weather-lock__card {
   position: relative;
+  pointer-events: none;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2392,15 +2405,17 @@ select option {
 /* The X: the windows' painted close disc (skin.css) ON the card's top right
    corner, exactly as a window's sits (skin.css: 12 px above and 8 px past
    the frame, so three fifths of the disc rest on the card, as on a window).
-   `-1 * --skin-edge` lands on the card's painted frame whatever the frame's
-   width, so the card's thinner frame (15-16 px against a window's 24-26 px)
-   no longer throws the disc out into the yard: on the owner's phone it read
-   as a loose red button floating off the corner (owner, 10 Dec 2026: "the
-   cancel button is horrendous"). 44 px so a finger finds it. */
+   On the owner's phone an earlier, farther-out disc read as a loose red
+   button floating off the corner (owner, 10 Dec 2026: "the cancel button is
+   horrendous"). It hangs off `.weather-lock__box`, which has no frame, so
+   the offsets are plain numbers against the card's outside edge and no
+   longer have to cancel the frame's width out of them. 44 px so a finger
+   finds it, and `manipulation` so a phone never holds the tap back waiting
+   to see whether it was the first of a double tap. */
 .weather-lock__close {
   position: absolute;
-  top: calc(-1 * var(--skin-edge, 0px) - 12px);
-  right: calc(-1 * var(--skin-edge, 0px) - 8px);
+  top: -12px;
+  right: -8px;
   width: 44px;
   min-width: 44px;
   height: 44px;
@@ -2408,6 +2423,7 @@ select option {
   padding: 0;
   border-radius: 50%;
   pointer-events: auto;
+  touch-action: manipulation;
 }
 
 :root[data-skin] .weather-lock__close,
