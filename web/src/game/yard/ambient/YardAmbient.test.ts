@@ -316,6 +316,7 @@ describe("YardAmbient", () => {
       rays: { sprite: Sprite }[];
       puddles: { root: Sprite }[];
       tufts: { sprite: Sprite }[];
+      clouds: { sprite: Sprite }[];
       sunWash: Sprite;
     };
 
@@ -422,6 +423,71 @@ describe("YardAmbient", () => {
       expect(storm.counts.tufts).toBe(0);
       expect(storm.counts.puddles).toBe(0);
       expect(storm.ground.alpha).toBe(0);
+    });
+
+    describe("cloud shadows: none in a Snowstorm (owner, 10 Dec 2026)", () => {
+      /** The strongest cloud shadow on show (0: none shows). */
+      const shade = (ambient: YardAmbient): number =>
+        Math.max(0, ...inside(ambient).clouds.map((one) => (one.sprite.visible ? one.sprite.alpha : 0)));
+
+      it("a picked Snowstorm casts none; the other overcast weathers keep theirs", async () => {
+        expect(shade(await settled("snowstorm"))).toBe(0);
+        for (const weather of ["cloudy", "windy", "drizzle", "rain", "snow"] as const) {
+          const ambient = await settled(weather);
+          expect(ambient.counts.clouds).toBeGreaterThan(0);
+          expect(shade(ambient), weather).toBeGreaterThan(0);
+        }
+        expect(shade(await settled("clear"))).toBe(0);
+        expect(shade(await settled("sunny"))).toBe(0);
+      });
+
+      it("Frostmaw's storm casts none over any pick, from the first frame of a yard that opens in it", async () => {
+        for (const weather of ["cloudy", "rain"] as const) {
+          const { ambient } = ambientAt("high", { weather });
+          ambient.setStorm(true);
+          await run(ambient);
+          expect(ambient.weatherNow).toBe("snowstorm");
+          expect(shade(ambient), weather).toBe(0);
+          runFor(ambient, 30);
+          expect(shade(ambient), weather).toBe(0);
+        }
+      });
+
+      it("fade out when Frostmaw's storm starts mid-visit, and back in when it ends", async () => {
+        const { ambient } = ambientAt("high", { weather: "cloudy" });
+        await run(ambient);
+        runFor(ambient, 2);
+        const full = shade(ambient);
+        expect(full).toBeGreaterThan(0);
+        ambient.setStorm(true);
+        runFor(ambient, 2);
+        // Fading, not gone at once.
+        const fading = shade(ambient);
+        expect(fading).toBeGreaterThan(0);
+        expect(fading).toBeLessThan(full);
+        runFor(ambient, 6);
+        expect(shade(ambient)).toBeLessThan(fading);
+        runFor(ambient, 60);
+        expect(shade(ambient)).toBe(0);
+        ambient.setStorm(false);
+        runFor(ambient, 2);
+        const back = shade(ambient);
+        expect(back).toBeGreaterThan(0);
+        expect(back).toBeLessThan(full);
+        runFor(ambient, 60);
+        expect(shade(ambient)).toBeCloseTo(full, 2);
+      });
+
+      it("never show while a clear sky turns to a storm", async () => {
+        let weather: WeatherChoice = "clear";
+        const { ambient } = ambientAt("high", { choice: () => weather });
+        await run(ambient);
+        weather = "snowstorm";
+        for (let second = 0; second < 60; second++) {
+          runFor(ambient, 1);
+          expect(shade(ambient)).toBe(0);
+        }
+      });
     });
 
     it("whitens the ground over about a minute once a storm starts, and melts it over about a minute after", async () => {

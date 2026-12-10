@@ -996,7 +996,8 @@ export class YardAmbient {
 
   private drawClouds(yard: Yard, step: number): void {
     const cloud = this.take.clouds;
-    const strength = this.mix.cloud;
+    // The shadows, not the overcast: a Snowstorm is all cloud and casts none.
+    const strength = this.mix.shade;
     const { width, height } = yard.bounds;
     for (const one of this.clouds) {
       one.sprite.visible = strength > 0.02;
