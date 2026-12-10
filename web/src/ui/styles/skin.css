@@ -1337,3 +1337,10 @@
 :root[data-skin] .build-placing--line .btn.build-placing__cancel::before {
   content: none;
 }
+
+/* Collect all with nothing to collect keeps its sign's own ink, as a
+   disabled dock button's name does: the muted grey on the sign read as
+   broken (owner, 9 Dec 2026). Only the ring dims (yard-hud.css). */
+:root[data-skin] .yard-collect[data-state="empty"] .yard-collect__label {
+  color: var(--skin-label-ink);
+}
