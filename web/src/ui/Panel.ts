@@ -1,3 +1,5 @@
+import { fitTitle, watchTitle } from "./titleFit";
+
 /**
  * A framed box with a title bar, an optional close button and a body slot.
  *
@@ -29,6 +31,8 @@ export class Panel {
   private readonly onClose: (() => void) | undefined;
   private readonly closeOnEscape: boolean;
   private closed = false;
+  /** Stops fitting the title to its sign (`titleFit.ts`). */
+  private readonly unwatchTitle: () => void;
 
   constructor(options: PanelOptions) {
     this.onClose = options.onClose;
@@ -50,6 +54,9 @@ export class Panel {
     this.element.setAttribute("aria-labelledby", titleId);
 
     this.titlebar.append(this.titleElement);
+    // A long title steps down a size, then onto two lines, rather than being
+    // cut on a narrow window (owner, 10 Dec 2026).
+    this.unwatchTitle = watchTitle(this.titleElement);
 
     if (options.closable ?? true) {
       const close = document.createElement("button");
@@ -95,6 +102,7 @@ export class Panel {
 
   setTitle(title: string): this {
     this.titleElement.textContent = title;
+    if (this.titleElement.isConnected) fitTitle(this.titleElement);
     return this;
   }
 
@@ -108,6 +116,7 @@ export class Panel {
   close(): void {
     if (this.closed) return;
     this.closed = true;
+    this.unwatchTitle();
     this.element.removeEventListener("keydown", this.handleKeydown);
     this.element.remove();
     this.onClose?.();
