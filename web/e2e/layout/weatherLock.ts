@@ -131,8 +131,10 @@ const measure = ({ tolerance, centreSlack, minTap, minXOnCard, keepClear }: Args
     for (const [where, x, y] of points) {
       if (x < 0 || y < 0 || x >= vw || y >= vh) continue;
       const top = document.elementFromPoint(x, y);
-      // A corner under the X is the banner's own.
-      if (!top || !card.contains(top))
+      // A corner under the X is the banner's own: the X hangs off the box
+      // around the sign, not off the card, so it is a cousin of the card and
+      // `card.contains` would call it a stranger (banner-tap, 10 Dec 2026).
+      if (!top || !wrap.contains(top))
         problems.push(`something covers the banner's ${where}: ${top ? `.${[...top.classList].join(".") || top.tagName}` : "nothing"}`);
     }
   } finally {
