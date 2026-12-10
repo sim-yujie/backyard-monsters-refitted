@@ -3,14 +3,14 @@ title: Defending your yard
 description: Towers, walls, traps and protection, and how to test your defences before anyone else does.
 order: 4
 icon: /images/monsters/C10.webp
-updated: 2026-12-04
+updated: 2026-12-14
 ---
 
 ## Why defence matters
 
 Wild monster tribes and other players can raid your yard and carry off your resources. Good defences make them pay for every step.
 
-Wild raids grow stronger each time you hold one off well: see [Threat raids](/guides/threat-raids/).
+Wild raids grow stronger each time you hold one off well: see [Threat raids](/guides/threat-raids/). Your Inferno yard gets raids from Moloch: see [Moloch's raids on your Inferno yard](/guides/moloch-raids/).
 
 ## Towers
 
@@ -51,6 +51,6 @@ In the Baiter's **Invite** tab you can also invite **friends and alliance mates*
 
 ## After an attack
 
-You'll get an attack report in your mail. Damaged buildings stop working until you repair them: tap a building to repair it, or use **Repair all** on the banner.
+You'll get an attack report in your mail. Damaged buildings stop working until you repair them: when you next visit the yard, the **Call the repairman!** window offers **Start the repairs** (free, done within 1 hour) or **Repair Now** (finish at once for Shiny in the Shop). You can also tap a building to repair it.
 
 Tip: in a player's mail thread you can propose a **truce**. While it lasts, neither of you can attack the other.

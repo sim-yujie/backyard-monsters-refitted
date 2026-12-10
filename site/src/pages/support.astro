@@ -167,14 +167,24 @@ const costs = [
           )
         }
         {SITE.discordUrl && <li>Join the community on Discord.</li>}
+        {SITE.facebookUrl && <li>Follow the game on Facebook for news.</li>}
       </ul>
-      {
-        SITE.discordUrl && (
-          <a class="btn btn--discord" href={SITE.discordUrl} rel="noopener noreferrer">
-            Join the Discord
-          </a>
-        )
-      }
+      <div class="btn-row">
+        {
+          SITE.discordUrl && (
+            <a class="btn btn--discord" href={SITE.discordUrl} rel="noopener noreferrer">
+              Join the Discord
+            </a>
+          )
+        }
+        {
+          SITE.facebookUrl && (
+            <a class="btn btn--facebook" href={SITE.facebookUrl} rel="noopener noreferrer">
+              Follow on Facebook
+            </a>
+          )
+        }
+      </div>
     </section>
 
     <section class="credits-teaser" aria-labelledby="credits-title">

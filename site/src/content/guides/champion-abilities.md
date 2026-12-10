@@ -3,7 +3,7 @@ title: Champion abilities and crystals
 description: Spend champion crystals to unlock 3 abilities each for Gorgo, Drull, Fomor and Korath.
 order: 13
 icon: /images/guides/abilities-card.webp
-updated: 2026-12-04
+updated: 2026-12-14
 ---
 
 Gorgo, Drull, Fomor and Korath each have **3 abilities**. A **champion crystal** unlocks the next one.
@@ -50,7 +50,7 @@ Where a number is a range, it grows with the champion's level.
 ### Korath
 
 1. **Burn** (level 3): sets foes on fire.
-2. **Breath of Fire** (level 4): shoots fireballs at flyers.
+2. **Breath of Fire** (level 4): breathes fire at flyers about every 1.6 seconds. In Modern it is a 3D plume of fire.
 3. **Fists of Doom** (level 5): every few swings, a quake hits all around him.
 
 ## Good to know

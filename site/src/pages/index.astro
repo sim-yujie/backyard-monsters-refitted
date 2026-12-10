@@ -22,8 +22,8 @@ Astro.response.headers.set(
 
 const changelog = entries.sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
 const latest = changelog.slice(0, 2);
-// The beta 10 changelog entry, for the "full list" link in its section.
-const beta10Log = changelog.find((entry) => entry.id.includes("beta-10"));
+// The beta 11 changelog entry, for the "full list" link in its section.
+const beta11Log = changelog.find((entry) => entry.id.includes("beta-11"));
 
 const fmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
@@ -96,40 +96,41 @@ const whatsNew = [
   },
 ];
 
-// "New in beta 10": the three features with their own guide. Pictures are
-// real in-game screenshots (yardtester), the same crops as the guide cards
-// in public/images/guides/ (720 x 360). A card without `img` shows text only.
-const beta10: { title: string; text: string; img?: string; alt: string; guide: string }[] = [
+// "New in beta 11": the three features with their own guide or guide
+// section. Pictures are real in-game screenshots (yardtester), the same crops
+// as the guide cards in public/images/guides/ (720 x 360). A card without
+// `img` shows text only.
+const beta11: { title: string; text: string; img?: string; alt: string; guide: string }[] = [
   {
-    title: "Events and the event prize",
-    text: "Wild Monster Invasion, Wild Monster Invasion 2, Brukkarg War and Monster Madness come in the weeks ahead. Clear one and pick a Spurtz Cannon or a champion crystal.",
-    img: "/images/guides/events-card.webp",
-    alt: "A Gold Spurtz Cannon on a main yard",
-    guide: "/guides/events-and-prizes/",
+    title: "Moloch raids the Inferno",
+    text: "Moloch sends raids to your Inferno yard, sized by your Inferno level, with a wild Korath from Inferno level 30.",
+    img: "/images/guides/moloch-card.webp",
+    alt: "Moloch's Inferno Monster Alert, with his army of Inferno monsters",
+    guide: "/guides/moloch-raids/",
   },
   {
-    title: "Champion abilities",
-    text: "Gorgo, Drull, Fomor and Korath learn 3 abilities each, unlocked with champion crystals.",
-    img: "/images/guides/abilities-card.webp",
-    alt: "The Abilities view: Gorgo's and Drull's three abilities and their Unlock buttons",
-    guide: "/guides/champion-abilities/",
+    title: "A living yard and Daydream",
+    text: "In Modern, your main yard has weather, 4 looks and weather sounds. Daydream keeps it on screen, day and night.",
+    img: "/images/guides/living-card.webp",
+    alt: "A corner of a main yard in the rain in the Modern look",
+    guide: "/guides/living-yard-and-daydream/",
   },
   {
-    title: "Threat raids",
-    text: "Wild raids grow stronger the better you defend, up to wild champions from Threat 10.",
-    img: "/images/guides/threat-card.webp",
-    alt: "A raid alert at Threat 12 from 4 sides, led by a wild Fomor",
-    guide: "/guides/threat-raids/",
+    title: "Map Room 2 filter",
+    text: "Filter the map by idle workers, destroyed camps and tribe. Next idle jumps to the nearest outpost with a free worker.",
+    img: "/images/guides/map-filter-card.webp",
+    alt: "The Map Room 2 filter open over the world map",
+    guide: "/guides/attacking-and-the-map-room/#filter-the-map-and-find-idle-workers",
   },
 ];
 
-const beta10More = [
-  "Ichi hatches slower; Crabatron, Wormzer, D.A.V.E. and more hatch faster or cost less.",
-  "The Inferno has its own level.",
-  "Map Room 2: tap a camp or yard for its base window; Repeat attack marches to the gate.",
-  "Painted effects for 13 Monster Lab abilities.",
-  "In the Modern look, champions fight in 3D.",
-  "Christmas comes on 25 December.",
+const beta11More = [
+  "On your outposts, a panel shows what the land, height and neighbours give.",
+  "Alliance Leaders and Officers see who helped today and each member's outposts.",
+  "Flash's \"Call the repairman!\" window is back.",
+  "Korath's Breath of Fire in 3D, and Krallen in 3D at all 5 levels.",
+  "Free -1 h and -2 h speed-ups work in the Inferno and on outposts.",
+  "Catapult bombs start on the 100K size.",
 ];
 
 const roster = [
@@ -334,16 +335,16 @@ const motes = Array.from({ length: 18 }, (_, i) => ({
     </div>
   </section>
 
-  <section id="beta-10" class="section update" aria-labelledby="update-title">
+  <section id="beta-11" class="section update" aria-labelledby="update-title">
     <div class="wrap">
       <div class="section__head reveal">
-        <span class="eyebrow">Beta 10 update</span>
-        <h2 id="update-title">New in beta 10</h2>
-        <p>Four events coming in the weeks ahead, abilities for your champions, and wild raids that grow stronger.</p>
+        <span class="eyebrow">Beta 11 update</span>
+        <h2 id="update-title">New in beta 11</h2>
+        <p>Moloch raids your Inferno yard, your main yard gets weather and Daydream, and Map Room 2 gets a filter.</p>
       </div>
       <div class="update__grid">
         {
-          beta10.map((b, i) => (
+          beta11.map((b, i) => (
             <a class="change update__card reveal reveal--pop" href={b.guide} style={`--i:${i}`}>
               {b.img && (
                 <div class="change__art update__art">
@@ -361,9 +362,9 @@ const motes = Array.from({ length: 18 }, (_, i) => ({
         <div class="update__more reveal" style="--i:1">
           <h3>Also in this update</h3>
           <ul>
-            {beta10More.map((item) => <li>{item}</li>)}
+            {beta11More.map((item) => <li>{item}</li>)}
           </ul>
-          {beta10Log && <a href={`/changelog/#${beta10Log.id}`}>See every change in beta 10</a>}
+          {beta11Log && <a href={`/changelog/#${beta11Log.id}`}>See every change in beta 11</a>}
         </div>
       </div>
     </div>
@@ -620,6 +621,13 @@ const motes = Array.from({ length: 18 }, (_, i) => ({
           SITE.discordUrl && (
             <a class="btn btn--discord" href={SITE.discordUrl} rel="noopener noreferrer">
               Join the Discord
+            </a>
+          )
+        }
+        {
+          SITE.facebookUrl && (
+            <a class="btn btn--facebook" href={SITE.facebookUrl} rel="noopener noreferrer">
+              Follow on Facebook
             </a>
           )
         }
@@ -1271,7 +1279,7 @@ const motes = Array.from({ length: 18 }, (_, i) => ({
     }
   }
 
-  /* ── New in beta 10 ───────────────────────────────────────────────────── */
+  /* ── New in beta 11 ───────────────────────────────────────────────────── */
 
   .update__grid {
     display: grid;
