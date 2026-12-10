@@ -266,6 +266,8 @@
   white-space: normal;
   line-height: 1.05;
   text-wrap: balance;
+  /* A long player name in "Defence replay: …" is one word wider than the sign. */
+  overflow-wrap: anywhere;
 }
 
 /* The ribbon's red band is narrower than the tin: its two lines a touch closer. */
