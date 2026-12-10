@@ -14,6 +14,10 @@ import type { Profile } from "./profiles";
  * rail, which stays usable), with its close X wholly on the screen, at least
  * 44 px, the top thing at its middle and not inert. A tap on the X takes the
  * banner away and leaves the yard locked.
+ *
+ * The X must also SIT ON the card, as every window's does (owner, 10 Dec
+ * 2026: on his phone it floated off the corner, "the cancel button is
+ * horrendous"): its middle inside the card and most of it over the card.
  */
 
 const TOLERANCE = 1;
@@ -21,6 +25,13 @@ const TOLERANCE = 1;
 const CENTRE_SLACK = 3;
 /** A finger's target (Apple's 44 pt). */
 const MIN_TAP = 44;
+/**
+ * How much of the close disc must rest on the card, so it reads as the card's
+ * own and not as a loose button beside it. A window's disc (skin.css: 46 px,
+ * 12 px above and 8 px past its frame) rests 61% on its window; the banner's
+ * at the same spot rests 60%. Below half it starts to float.
+ */
+const MIN_X_ON_CARD = 0.5;
 
 /** What the banner must not cover, by the selector the yard draws each with: the one part still usable under the lock. */
 const KEEP_CLEAR: Readonly<Record<string, string>> = {
@@ -31,6 +42,7 @@ interface Args {
   readonly tolerance: number;
   readonly centreSlack: number;
   readonly minTap: number;
+  readonly minXOnCard: number;
   readonly keepClear: Readonly<Record<string, string>>;
 }
 
@@ -39,7 +51,7 @@ interface Report {
   readonly notes: string[];
 }
 
-const measure = ({ tolerance, centreSlack, minTap, keepClear }: Args): Report => {
+const measure = ({ tolerance, centreSlack, minTap, minXOnCard, keepClear }: Args): Report => {
   const fmt = (b: DOMRect): string =>
     `${Math.round(b.left)},${Math.round(b.top)} to ${Math.round(b.right)},${Math.round(b.bottom)}`;
   const shown = (element: Element): boolean => element.getClientRects().length > 0;
@@ -66,6 +78,18 @@ const measure = ({ tolerance, centreSlack, minTap, keepClear }: Args): Report =>
       problems.push(`the X is ${Math.round(xr.width)}x${Math.round(xr.height)} px, under ${minTap}`);
     if (xr.left < -tolerance || xr.top < -tolerance || xr.right > vw + tolerance || xr.bottom > vh + tolerance)
       problems.push(`the X runs off the screen (${fmt(xr)})`);
+    // On the corner, not floating beside it: its middle on the card, most of it over the card.
+    const onX = Math.max(0, Math.min(c.right, xr.right) - Math.max(c.left, xr.left));
+    const onY = Math.max(0, Math.min(c.bottom, xr.bottom) - Math.max(c.top, xr.top));
+    const on = (onX * onY) / Math.max(1, xr.width * xr.height);
+    if (on < minXOnCard)
+      problems.push(
+        `the X floats off the banner: only ${Math.round(on * 100)}% of it is on the card (want ${Math.round(minXOnCard * 100)}%+), X ${fmt(xr)} against ${fmt(c)}`,
+      );
+    const mx = (xr.left + xr.right) / 2;
+    const my = (xr.top + xr.bottom) / 2;
+    if (mx < c.left - tolerance || mx > c.right + tolerance || my < c.top - tolerance || my > c.bottom + tolerance)
+      problems.push(`the X's middle (${Math.round(mx)},${Math.round(my)}) is outside the card ${fmt(c)}`);
     if (close.closest("[inert]")) problems.push("the X is inert");
     if (getComputedStyle(close).pointerEvents === "none") problems.push("the X takes no taps (pointer-events: none)");
     const top = document.elementFromPoint((xr.left + xr.right) / 2, (xr.top + xr.bottom) / 2);
@@ -144,6 +168,7 @@ export const checkWeatherLock = async (page: Page, profile: Profile): Promise<st
       tolerance: TOLERANCE,
       centreSlack: CENTRE_SLACK,
       minTap: MIN_TAP,
+      minXOnCard: MIN_X_ON_CARD,
       keepClear: KEEP_CLEAR,
     });
     // The X: the banner goes, the yard stays locked.
