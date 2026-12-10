@@ -368,6 +368,13 @@ export interface TrailPrint {
 export interface TrailArt {
   readonly trail: readonly [number, number];
   readonly prints: readonly TrailPrint[];
+  /**
+   * The walk's centre line, trail px (@2x), where its first and last prints
+   * are not on it: Krampus's two-legged trail (left and right hooves either
+   * side of it, `cut_krampus_prints.py`). Without it the walk runs from the
+   * first print's middle to the last's.
+   */
+  readonly walk?: { readonly from: readonly [number, number]; readonly to: readonly [number, number] };
 }
 
 /** A point in world px. */
@@ -379,18 +386,21 @@ export interface WorldPoint {
 /**
  * Where a trail lies, in world px from the watcher's feet: the first print's
  * middle under its feet (the trail's bottom left for one with no single
- * prints), drawn at half size (@2x art). `walk` is the trail's way, a unit
- * vector from the first print to the last (up and to the right without
- * single prints); each single print with how far along the walk it is.
+ * prints; the start of its centre line for one that has it, `TrailArt.walk`),
+ * drawn at half size (@2x art). `walk` is the trail's way, a unit vector from
+ * the first print to the last (up and to the right without single prints;
+ * along its centre line for one that has it); each single print with how far
+ * along the walk it is.
  */
 export const trailLayout = (
   art: TrailArt,
 ): { readonly origin: WorldPoint; readonly walk: WorldPoint; readonly prints: readonly (TrailPrint & { readonly along: number; readonly x: number; readonly y: number })[] } => {
   const centre = (print: TrailPrint): WorldPoint => ({ x: (print.at[0] + print.size[0] / 2) / 2, y: (print.at[1] + print.size[1] / 2) / 2 });
+  const half = (at: readonly [number, number]): WorldPoint => ({ x: at[0] / 2, y: at[1] / 2 });
   const first = art.prints[0];
-  const start = first ? centre(first) : { x: art.trail[0] / 8, y: (art.trail[1] * 3) / 8 };
+  const start = art.walk ? half(art.walk.from) : first ? centre(first) : { x: art.trail[0] / 8, y: (art.trail[1] * 3) / 8 };
   const last = art.prints.at(-1);
-  const end = last && art.prints.length > 1 ? centre(last) : { x: art.trail[0] / 2, y: 0 };
+  const end = art.walk ? half(art.walk.to) : last && art.prints.length > 1 ? centre(last) : { x: art.trail[0] / 2, y: 0 };
   const dx = end.x - start.x;
   const dy = end.y - start.y;
   const length = Math.hypot(dx, dy) || 1;
