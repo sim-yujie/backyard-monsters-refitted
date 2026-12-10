@@ -1258,11 +1258,14 @@
     padding: var(--space-1);
   }
 
+  /* 4 px at the sides, not 6: with the Glimmers shown an 844 wide phone's
+     readouts were 5 px over (owner, 9 Dec 2026); the name gives way only
+     past that (.hud--nameless). */
   .hud--corner .hud__resource-button,
   .hud--corner .hud__workers-button {
     column-gap: var(--space-1);
     min-height: 36px;
-    padding: var(--space-1) 6px;
+    padding: var(--space-1) 4px;
   }
 
   .hud--corner .hud__resource-button .res-icon,
