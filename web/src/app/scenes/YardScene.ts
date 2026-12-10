@@ -235,6 +235,7 @@ import type { Scene, SceneContext } from "../SceneManager";
 import { SceneName } from "../sceneName";
 import { BAITER_TYPE, setBaiterRun } from "@/game/baiter/baiterSession";
 import { trojanApi } from "@/api/trojan";
+import { sceneLocked } from "@/game/raid/frostChain";
 import { setRaidRun } from "@/game/raid/raidSession";
 import { warmTrojanSheets } from "@/game/raid/raidSheets";
 import { raidSheetQueue } from "@/game/attack/sheetQueue";
@@ -942,7 +943,7 @@ export class YardScene implements Scene {
       this.withdrawYardView = offerYardView({
         enter: () => this.enterYardView(),
         // Never over unsaved planner work, a compare, or a yard being attacked.
-        ready: () => this.yard !== null && !this.planner && !this.compare && !this.attackGuard?.locked,
+        ready: () => this.yard !== null && !this.planner && !this.compare && !this.attackGuard?.locked && !sceneLocked(),
       });
       this.daydreamButton = new DaydreamButton();
       this.dock?.placeBesideMonsters(this.daydreamButton.element);
@@ -1629,6 +1630,7 @@ export class YardScene implements Scene {
           ? this.renderer.pickMushroom(x, y)
           : null,
       onMushroom: (mushroom) => {
+        if (sceneLocked()) return;
         this.select(null);
         void this.mushroomPicker?.pick(mushroom);
       },
@@ -1791,6 +1793,8 @@ export class YardScene implements Scene {
   private tap(building: YardBuilding | null): void {
     // Carrying a new building, a click is a drop, which the placement takes.
     if (this.placement) return;
+    // Frostmaw's scene has the yard (owner, 10 Dec 2026): a tap does nothing until the watchers have gone.
+    if (sceneLocked()) return;
     if (building?.type === TROJAN_HORSE_TYPE) {
       // Never selectable or movable (design §3, §8): own yard, build mode,
       // opens the letter; a visit, an attack or the planner does nothing,
@@ -4033,7 +4037,7 @@ export class YardScene implements Scene {
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     if (event.ctrlKey || event.metaKey || event.altKey || this.yardView) return;
-    if (this.attackGuard?.locked) return;
+    if (this.attackGuard?.locked || sceneLocked()) return;
     if (event.key !== "p" && event.key !== "P") return;
     const target = event.target;
     if (

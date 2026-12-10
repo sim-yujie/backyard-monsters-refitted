@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
-  walkSecondsFor,
+  walkSpeedFor,
+  trailCopies,
+  trailStride,
+  layTrail,
+  krampusIn,
+  krampusSpot,
+  krampusPrintFiles,
+  sceneOf,
+  KRAMPUS_OUTSIDE,
+  KRAMPUS_PRINT_LOOK,
+  WATCHER_WALK_SPEED,
   PRINT_LOOK,
   WATCHER_LOOK,
   printFiles,
@@ -30,24 +40,36 @@ import {
   frostWatchMargin,
   FROST_WATCH_MARGIN,
   WATCHER_OUTSIDE,
+  type TrailPrint,
 } from "./frostChain";
 import { weatherFor } from "@/game/yard/ambient/weather";
 
 const state = (step: number, played: number | null, footprints = step === 2) => ({ step, played, footprints, nextAt: 1000 });
 
 describe("what the load's frostchain draws", () => {
-  it("storm on the load that played step 1 or 2, the watcher on step 2 only", () => {
+  it("a scene (storm and watchers) on the load that played step 1 or 2; Krampus in scene 2 only", () => {
     expect(stormDue(state(1, 1))).toBe(true);
     expect(stormDue(state(2, 2))).toBe(true);
     expect(stormDue(state(2, null))).toBe(false);
     expect(stormDue(null)).toBe(false);
-    expect(watcherDue(state(1, 1))).toBe(false);
+    expect(watcherDue(state(1, 1))).toBe(true);
     expect(watcherDue(state(2, 2))).toBe(true);
+    expect(watcherDue(state(2, null))).toBe(false);
+    expect(sceneOf(state(1, null))).toBe(1);
+    expect(sceneOf(state(2, 2))).toBe(2);
+    expect(sceneOf(state(0, null))).toBeNull();
+    expect(sceneOf(state(3, null))).toBeNull();
+    expect(krampusIn(1)).toBe(false);
+    expect(krampusIn(2)).toBe(true);
+    expect(krampusIn(null)).toBe(false);
   });
 
-  it("footprints on later visits until step 3; on the watcher's own visit they come after it", () => {
+  it("footprints on later visits after scene 1 and scene 2 until step 3; on the scene's own visit they come after it", () => {
+    expect(footprintsShown(state(1, null))).toBe(true);
     expect(footprintsShown(state(2, null))).toBe(true);
+    expect(footprintsShown(state(1, 1))).toBe(false);
     expect(footprintsShown(state(2, 2))).toBe(false);
+    expect(footprintsShown(state(0, null))).toBe(false);
     expect(footprintsShown(state(3, null))).toBe(false);
   });
 
@@ -89,11 +111,18 @@ describe("the watcher comes back until it has been seen (owner, 10 Dec 2026)", (
     expect(watcherComes(state(2, null), true, NOW)).toBe(false);
   });
 
-  it("never after step 3, before step 2, or outside the run", () => {
+  it("scene 1 too: on its own load, and back until seen or step 2 is due", () => {
+    expect(watcherComes(state(1, 1), false, NOW)).toBe(true);
+    expect(watcherComes(state(1, null), false, NOW)).toBe(true);
+    expect(watcherComes(state(1, null), false, 1000)).toBe(false);
+    expect(watcherComes(state(1, null), true, NOW)).toBe(false);
+    expect(watcherKey(state(1, 1))).toBe("1000");
+  });
+
+  it("never after step 3, before step 1, or outside the run", () => {
     expect(watcherComes(state(3, null), false, NOW)).toBe(false);
     expect(watcherComes(state(4, null), false, NOW)).toBe(false);
-    expect(watcherComes(state(1, 1), false, NOW)).toBe(false);
-    expect(watcherComes(state(1, null), false, NOW)).toBe(false);
+    expect(watcherComes(state(0, null), false, NOW)).toBe(false);
     expect(watcherComes(null, false, NOW)).toBe(false);
   });
 
@@ -131,10 +160,12 @@ describe("the watcher's timing", () => {
     expect(watcherDelayMs()).toBe(5000);
   });
 
-  it("fades in, stands about 30 s, walks off, then is gone", () => {
+  it("fades in over ~3 s, stands about 15 s (owner, 10 Dec 2026), walks off over ~5 s, then is gone", () => {
     expect(watcherPhase(0).kind).toBe("fadeIn");
+    expect(WATCHER_FADE_IN_SECONDS).toBe(3);
     expect(watcherPhase(WATCHER_FADE_IN_SECONDS + 1).kind).toBe("stand");
-    expect(WATCHER_STAND_SECONDS).toBe(30);
+    expect(WATCHER_STAND_SECONDS).toBe(15);
+    expect(WATCHER_WALK_SECONDS).toBe(5);
     expect(watcherPhase(WATCHER_FADE_IN_SECONDS + WATCHER_STAND_SECONDS + 1).kind).toBe("walk");
     expect(watcherPhase(WATCHER_FADE_IN_SECONDS + WATCHER_STAND_SECONDS + WATCHER_WALK_SECONDS + 0.1).kind).toBe("gone");
   });
@@ -156,10 +187,23 @@ describe("where it stands and walks", () => {
   it("grows the main yard's margin to hold it and its prints, only while they show", () => {
     const base = { step: 1, played: null, footprints: false, nextAt: 1 };
     expect(frostWatchMargin(null)).toBe(0);
-    expect(frostWatchMargin({ ...base, played: 1 })).toBe(0);
+    expect(frostWatchMargin({ ...base, step: 0 })).toBe(0);
+    expect(frostWatchMargin({ ...base, step: 3 })).toBe(0);
+    expect(frostWatchMargin({ ...base, played: 1 })).toBe(FROST_WATCH_MARGIN);
+    expect(frostWatchMargin(base)).toBe(FROST_WATCH_MARGIN);
     expect(frostWatchMargin({ ...base, step: 2, played: 2 })).toBe(FROST_WATCH_MARGIN);
     expect(frostWatchMargin({ ...base, step: 2, footprints: true })).toBe(FROST_WATCH_MARGIN);
     expect(FROST_WATCH_MARGIN).toBeGreaterThan(WATCHER_OUTSIDE + 110);
+    expect(FROST_WATCH_MARGIN).toBeGreaterThan(KRAMPUS_OUTSIDE + 130);
+  });
+
+  it("Krampus stands beside the shaman, further along the border and outside it, never on the plot", () => {
+    const shaman = watcherSpot(2000, 2000);
+    const krampus = krampusSpot(2000, 2000);
+    expect(krampus.x).toBeGreaterThan(shaman.x);
+    expect(krampus.x).toBeLessThan(1000);
+    expect(krampus.y).toBeLessThan(-1000);
+    expect(krampus.y).toBeLessThanOrEqual(shaman.y);
   });
 
   it("idles, turns, walks the art's loop, fades in and out smoothly", () => {
@@ -176,10 +220,11 @@ describe("where it stands and walks", () => {
     expect(watcherAlpha(WATCHER_FADE_IN_SECONDS + 1)).toBe(1);
     expect(watcherAlpha(walkStart + WATCHER_WALK_SECONDS - 0.01)).toBeLessThan(0.05);
     expect(watcherWalked(walkStart - 1)).toBe(0);
-    // A short trail: the walk ends a stride past it.
-    const seconds = walkSecondsFor(100);
-    expect(watcherWalked(walkStart + 60, seconds)).toBeLessThanOrEqual(100 + 16 + 1);
-    expect(watcherAlpha(walkStart + seconds - 0.01, seconds)).toBeLessThan(0.05);
+    // Every walker walks its trail and a stride past it in the walk's time, so they go together.
+    for (const length of [100, 222, 300]) {
+      const speed = walkSpeedFor(length);
+      expect(watcherWalked(walkStart + 60, speed)).toBeCloseTo(length + 16);
+    }
     expect(watcherWalked(walkStart + 2)).toBeGreaterThan(50);
   });
 
@@ -192,6 +237,36 @@ describe("where it stands and walks", () => {
     const idle = new Set<number>();
     for (let s = 0; s < walkStart; s += 0.05) idle.add(watcherFrame(s, [2, 3], [6, 7, 8]));
     expect([...idle].sort()).toEqual([2, 3]);
+  });
+
+  it("lays a short trail twice, a stride on, so the walk keeps near the art's pace", () => {
+    // Modern B: 101 px of 6 prints; Classic B: 147 px of 7.
+    expect(trailCopies(101, 20)).toBe(2);
+    expect(trailCopies(147, 24.5)).toBe(1);
+    expect(trailCopies(300, 30)).toBe(1);
+    const layoutPrints = [
+      { file: "p1", at: [0, 60], size: [40, 40] },
+      { file: "p2", at: [80, 30], size: [40, 40] },
+      { file: "p3", at: [160, 0], size: [40, 40] },
+    ] satisfies TrailPrint[];
+    const layout = trailLayout({ trail: [200, 100], prints: layoutPrints });
+    const one = (laid: typeof layout) => laid.prints[2]!.along;
+    expect(trailStride(layout)).toBeCloseTo(one(layout) / 2);
+    // The staff's small holes are prints too, but not steps.
+    const hole: TrailPrint = { file: "hole", at: [100, 60], size: [10, 8] };
+    const staff = trailLayout({ trail: [200, 100], prints: [layoutPrints[0]!, layoutPrints[1]!, hole, layoutPrints[2]!] });
+    expect(trailStride(staff)).toBeCloseTo(trailStride(layout));
+    const twice = layTrail(layout, 2);
+    expect(twice.origins).toHaveLength(2);
+    expect(twice.prints).toHaveLength(6);
+    expect(twice.prints.map((print) => print.index)).toEqual([0, 1, 2, 0, 1, 2]);
+    expect(twice.length).toBeCloseTo(one(layout) * 2 + one(layout) / 2);
+    expect(twice.prints[3]!.along).toBeCloseTo(one(layout) + one(layout) / 2);
+    // The second copy lies further along the walk, up and to the right: away from the yard.
+    expect(twice.origins[1]!.x).toBeGreaterThan(twice.origins[0]!.x);
+    expect(twice.origins[1]!.y).toBeLessThan(twice.origins[0]!.y);
+    expect(walkSpeedFor(twice.length)).toBeGreaterThan(0);
+    expect(Math.abs(walkSpeedFor(twice.length) - WATCHER_WALK_SPEED)).toBeLessThan(WATCHER_WALK_SPEED);
   });
 
   it("lays a trail with its first print under the feet, walking from the first print to the last", () => {
@@ -214,6 +289,11 @@ describe("where it stands and walks", () => {
 });
 
 describe("the dev picker and the storm's weather", () => {
+  it("Krampus's hoof prints are their own files, in both looks", () => {
+    expect(krampusPrintFiles(false).json).toContain(`prints/modern/prints-${KRAMPUS_PRINT_LOOK}.modern.json`);
+    expect(krampusPrintFiles(true).trail).toContain(`prints/classic/prints-${KRAMPUS_PRINT_LOOK}.classic-trail@2x.png`);
+  });
+
   it("draws the owner's picks: watcher A, footprints B", () => {
     expect(WATCHER_LOOK).toBe("A");
     expect(PRINT_LOOK).toBe("B");
