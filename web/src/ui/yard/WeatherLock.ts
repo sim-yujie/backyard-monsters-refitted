@@ -12,7 +12,13 @@
  * banner showed, while headless WebKit and Chromium drew it). It goes where
  * the maintenance banner goes, on the game's root above the overlay, as a
  * plain card: no fade in, nothing else in its layer turning grey with it.
+ * It stands in the middle of the screen with a close X on its corner (owner,
+ * 10 Dec 2026): the X takes the banner away for the rest of the scene, the
+ * buttons stay locked until the watchers have gone.
  */
+
+/** The banner's close X: its name for screen readers and the layout check (starts "Close"). */
+export const WEATHER_LOCK_CLOSE_LABEL = "Close the weather warning";
 
 /** The banner's two lines. */
 export const WEATHER_LOCK_KICKER = "Weather anomaly detected";
@@ -44,12 +50,32 @@ export class WeatherLock {
     const title = document.createElement("p");
     title.className = "weather-lock__title";
     title.textContent = WEATHER_LOCK_TITLE;
-    card.append(kicker, title);
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "btn btn--ghost btn--icon weather-lock__close";
+    close.setAttribute("aria-label", WEATHER_LOCK_CLOSE_LABEL);
+    close.textContent = "×";
+    close.addEventListener("click", () => this.dismiss());
+    card.append(kicker, title, close);
     this.element.append(card);
   }
 
+  /** Whether the lock is on (the banner may have been closed with its X). */
   get shown(): boolean {
     return this.host !== null;
+  }
+
+  /** Whether the banner is on the screen: the lock on and its X not pressed. */
+  get bannerShown(): boolean {
+    return this.element.isConnected;
+  }
+
+  /**
+   * The X: the banner goes for the rest of this lock (showing it on the same
+   * layer again does nothing); every button stays locked.
+   */
+  dismiss(): void {
+    this.element.remove();
   }
 
   /**

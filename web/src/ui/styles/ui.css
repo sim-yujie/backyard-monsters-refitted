@@ -2328,18 +2328,23 @@ select option {
    built as the maintenance card is, which iPhones show: on the game's root,
    not in the layer whose doors turn grey; no fade in from nothing (it was the
    one framed card that faded in, while a dozen doors around it, one as big
-   as the screen, faded to grey); and the doors grey at once. */
+   as the screen, faded to grey); and the doors grey at once.
+   In the middle of the screen, every way up (owner, 10 Dec 2026), with a
+   close X on its corner: the only thing under the lock that takes a tap. */
 .weather-lock {
   position: absolute;
-  top: calc(var(--hud-height) + var(--space-2));
-  inset-inline: var(--space-3);
+  inset: 0;
   z-index: var(--z-system);
   display: flex;
+  align-items: center;
   justify-content: center;
+  /* Room for the X, which stands out past the card's corner. */
+  padding: var(--space-5);
   pointer-events: none;
 }
 
 .weather-lock__card {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2384,20 +2389,35 @@ select option {
   opacity: 0.55;
 }
 
-/* Phones held upright: below the help, daily-reset, Events and chat row, as
-   the maintenance banner. */
-@media (max-width: 599px) {
-  .weather-lock {
-    top: calc(var(--hud-height) + 96px);
-  }
+/* The X: the windows' painted close disc (skin.css) out on the card's top
+   right corner, as a window's sits, clear of the words; 44 px so a finger
+   finds it. */
+.weather-lock__close {
+  position: absolute;
+  top: calc(-1 * var(--skin-edge, 0px) - 18px);
+  right: calc(-1 * var(--skin-edge, 0px) - 16px);
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  pointer-events: auto;
 }
 
-/* Phones held sideways: to the right of that column, clear of the zoom
-   buttons. */
-@media (max-height: 500px) and (min-width: 600px) {
-  .weather-lock {
-    padding-inline: 290px 64px;
-  }
+:root[data-skin] .weather-lock__close,
+:root[data-skin] .weather-lock__close:hover:not(:disabled) {
+  border: 0;
+  background: var(--skin-close) center / contain no-repeat;
+  box-shadow: none;
+  color: transparent;
+  font-size: 0;
+  text-shadow: none;
+  filter: drop-shadow(0 3px 2px rgb(0 0 0 / 35%));
+}
+
+:root[data-skin] .weather-lock__close:hover:not(:disabled) {
+  filter: drop-shadow(0 3px 2px rgb(0 0 0 / 35%)) brightness(1.1);
 }
 
 /* The sign-in screen's maintenance card (ui/MaintenanceCard.ts), above the

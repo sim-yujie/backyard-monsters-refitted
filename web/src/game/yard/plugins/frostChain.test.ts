@@ -220,6 +220,23 @@ describe("the scene's lock (owner, 10 Dec 2026: Weather anomaly detected. Stay i
     stop();
   });
 
+  it("the banner's X takes it away for the scene; the yard stays locked until the watchers have gone", async () => {
+    const { mounts, gameRoot, dock } = yard(chain(1, 1));
+    const stop = open(mounts);
+    gameRoot.querySelector<HTMLButtonElement>(".weather-lock__close")!.click();
+    expect(gameRoot.querySelector(".weather-lock")).toBeNull();
+    expect(sceneLocked()).toBe(true);
+    expect(dock.hasAttribute("inert")).toBe(true);
+    // Through the watchers' coming and standing: the banner does not come back.
+    await advance(DELAY + SCENE - 500);
+    expect(document.querySelector(".weather-lock")).toBeNull();
+    expect(sceneLocked()).toBe(true);
+    await advance(800);
+    expect(sceneLocked()).toBe(false);
+    expect(dock.hasAttribute("inert")).toBe(false);
+    stop();
+  });
+
   it("the whole lock lasts about 25-28 s (owner)", () => {
     expect(WATCHER_DELAY_SECONDS + SCENE_SECONDS).toBeGreaterThanOrEqual(25);
     expect(WATCHER_DELAY_SECONDS + SCENE_SECONDS).toBeLessThanOrEqual(28);

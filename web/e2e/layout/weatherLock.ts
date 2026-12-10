@@ -9,23 +9,28 @@ import type { Profile } from "./profiles";
  * scene). The owner's iPhone showed the lock without its banner (10 Dec
  * 2026), so on every screen the banner must be wholly on the screen, drawn
  * (nothing on its way to the page faded, hidden or folded away), the top
- * thing at its middle and its corners, and clear of the HUD parts a player
- * still needs to read under it (the top bar, the account pill, the zoom rail
- * kept for pan and zoom, and the dock's buttons).
+ * thing at its middle and its corners, in the middle of the screen (owner,
+ * 10 Dec 2026: it may stand over the greyed buttons, but not over the zoom
+ * rail, which stays usable), with its close X wholly on the screen, at least
+ * 44 px, the top thing at its middle and not inert. A tap on the X takes the
+ * banner away and leaves the yard locked.
  */
 
 const TOLERANCE = 1;
+/** How far the card's middle may sit from the screen's (rounding, an odd border). */
+const CENTRE_SLACK = 3;
+/** A finger's target (Apple's 44 pt). */
+const MIN_TAP = 44;
 
-/** What the banner must not cover, by the selector the yard draws each with. */
+/** What the banner must not cover, by the selector the yard draws each with: the one part still usable under the lock. */
 const KEEP_CLEAR: Readonly<Record<string, string>> = {
-  "top bar": ".hud--corner .hud__bar",
-  "account pill": ".account-menu__button--pill",
   "zoom rail": ".yard-viewtools--rail",
-  "dock button": ".yard-dock__button",
 };
 
 interface Args {
   readonly tolerance: number;
+  readonly centreSlack: number;
+  readonly minTap: number;
   readonly keepClear: Readonly<Record<string, string>>;
 }
 
@@ -34,7 +39,7 @@ interface Report {
   readonly notes: string[];
 }
 
-const measure = ({ tolerance, keepClear }: Args): Report => {
+const measure = ({ tolerance, centreSlack, minTap, keepClear }: Args): Report => {
   const fmt = (b: DOMRect): string =>
     `${Math.round(b.left)},${Math.round(b.top)} to ${Math.round(b.right)},${Math.round(b.bottom)}`;
   const shown = (element: Element): boolean => element.getClientRects().length > 0;
@@ -48,6 +53,25 @@ const measure = ({ tolerance, keepClear }: Args): Report => {
   if (c.left < -tolerance || c.top < -tolerance || c.right > vw + tolerance || c.bottom > vh + tolerance)
     problems.push(`the banner runs off the screen (${fmt(c)} on ${vw}x${vh})`);
   if (c.width < 120 || c.height < 40) problems.push(`the banner is squashed (${fmt(c)})`);
+  const dx = (c.left + c.right) / 2 - vw / 2;
+  const dy = (c.top + c.bottom) / 2 - vh / 2;
+  if (Math.abs(dx) > centreSlack || Math.abs(dy) > centreSlack)
+    problems.push(`the banner is not in the middle of the screen (${Math.round(dx)}, ${Math.round(dy)} px off)`);
+  const close = card.querySelector<HTMLElement>(".weather-lock__close");
+  const xr = close?.getBoundingClientRect();
+  if (!close || !xr || !shown(close)) problems.push("the banner has no close X");
+  else {
+    if (!(close.getAttribute("aria-label") ?? "").startsWith("Close")) problems.push("the X's name does not start with Close");
+    if (xr.width < minTap - tolerance || xr.height < minTap - tolerance)
+      problems.push(`the X is ${Math.round(xr.width)}x${Math.round(xr.height)} px, under ${minTap}`);
+    if (xr.left < -tolerance || xr.top < -tolerance || xr.right > vw + tolerance || xr.bottom > vh + tolerance)
+      problems.push(`the X runs off the screen (${fmt(xr)})`);
+    if (close.closest("[inert]")) problems.push("the X is inert");
+    if (getComputedStyle(close).pointerEvents === "none") problems.push("the X takes no taps (pointer-events: none)");
+    const top = document.elementFromPoint((xr.left + xr.right) / 2, (xr.top + xr.bottom) / 2);
+    if (!top || !close.contains(top))
+      problems.push(`something covers the X: ${top ? `.${[...top.classList].join(".") || top.tagName}` : "nothing"}`);
+  }
   for (const line of card.querySelectorAll<HTMLElement>(".weather-lock__kicker, .weather-lock__title")) {
     const l = line.getBoundingClientRect();
     if (l.width === 0 || l.right > c.right + tolerance || l.left < c.left - tolerance)
@@ -80,6 +104,7 @@ const measure = ({ tolerance, keepClear }: Args): Report => {
     for (const [where, x, y] of points) {
       if (x < 0 || y < 0 || x >= vw || y >= vh) continue;
       const top = document.elementFromPoint(x, y);
+      // A corner under the X is the banner's own.
       if (!top || !card.contains(top))
         problems.push(`something covers the banner's ${where}: ${top ? `.${[...top.classList].join(".") || top.tagName}` : "nothing"}`);
     }
@@ -115,7 +140,23 @@ export const checkWeatherLock = async (page: Page, profile: Profile): Promise<st
   if (!placed) return "no __weatherLockPreview hook (not a layout-check build) or no yard overlay";
   try {
     await page.waitForTimeout(500);
-    const report = await page.evaluate(measure, { tolerance: TOLERANCE, keepClear: KEEP_CLEAR });
+    const report = await page.evaluate(measure, {
+      tolerance: TOLERANCE,
+      centreSlack: CENTRE_SLACK,
+      minTap: MIN_TAP,
+      keepClear: KEEP_CLEAR,
+    });
+    // The X: the banner goes, the yard stays locked.
+    if (report.problems.length === 0) {
+      await page.locator(".weather-lock__close").click({ timeout: 5_000 });
+      await page.waitForTimeout(200);
+      const after = await page.evaluate(() => ({
+        banner: document.querySelector(".weather-lock") !== null,
+        locked: document.querySelector(".overlay__layer.weather-locked > [inert]") !== null,
+      }));
+      if (after.banner) report.problems.push("a tap on the X left the banner");
+      if (!after.locked) report.problems.push("a tap on the X unlocked the yard");
+    }
     test.info().annotations.push({ type: "layout", description: `Weather lock banner: ${report.notes.join(" | ")}` });
     if (report.problems.length > 0) {
       const body = await page.screenshot({ timeout: 15_000 }).catch(() => null);
