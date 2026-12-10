@@ -36,6 +36,24 @@ const MIN_TAP = 44;
  */
 const MIN_X_ON_CARD = 0.5;
 
+/**
+ * The X must hold still, drawn and the same button, untouched, for this long
+ * before it is tapped (banner-stable, 10 Dec 2026): a finger cannot hit a
+ * button that slides, blinks or is swapped for a new one between frames.
+ */
+const STILL_MS = 1_000;
+/** The fewest frames that make "held still" mean anything. */
+const STILL_FRAMES = 3;
+/**
+ * How long the page may take to draw those frames. Headless WebKit draws
+ * without a graphics card, and the first frames after the lock goes up are
+ * slow there (greying a dozen doors and blurring under the card: 2-3 s a
+ * frame on a busy CI runner at 768x1024, which is what timed out the old
+ * `locator.click` in CI run 48550711842 while the X itself never moved).
+ * Slow frames are reported, not failed; no frames at all is a hung page.
+ */
+const STILL_CAP_MS = 20_000;
+
 /** What the banner must not cover, by the selector the yard draws each with: the one part still usable under the lock. */
 const KEEP_CLEAR: Readonly<Record<string, string>> = {
   "zoom rail": ".yard-viewtools--rail",
@@ -156,6 +174,66 @@ const measure = ({ tolerance, centreSlack, minTap, minXOnCard, keepClear }: Args
   return { problems, notes: [`banner ${fmt(c)} on ${vw}x${vh}`] };
 };
 
+interface Still {
+  readonly frames: number;
+  readonly elapsed: number;
+  readonly slowest: number;
+  readonly problems: string[];
+}
+
+/** Watches the X every frame until it has held still long enough: where it moved, blinked or was swapped. */
+const watchStill = ({ stillMs, minFrames, capMs }: { stillMs: number; minFrames: number; capMs: number }): Promise<Still> =>
+  new Promise((resolve) => {
+    const first = document.querySelector<HTMLElement>(".weather-lock__close");
+    const where = (element: Element): string => {
+      const r = element.getBoundingClientRect();
+      return `${r.left.toFixed(1)},${r.top.toFixed(1)} ${r.width.toFixed(1)}x${r.height.toFixed(1)}`;
+    };
+    if (!first) {
+      resolve({ frames: 0, elapsed: 0, slowest: 0, problems: ["the X went before it could be watched"] });
+      return;
+    }
+    const start = where(first);
+    const moved = new Set<string>();
+    let swapped = 0;
+    let gone = 0;
+    let hidden = 0;
+    let frames = 0;
+    let slowest = 0;
+    const t0 = performance.now();
+    let last = t0;
+    const tick = (): void => {
+      const now = performance.now();
+      slowest = Math.max(slowest, now - last);
+      last = now;
+      frames++;
+      const x = document.querySelector<HTMLElement>(".weather-lock__close");
+      if (!x) gone++;
+      else {
+        if (x !== first) swapped++;
+        const at = where(x);
+        if (at !== start) moved.add(at);
+        const style = getComputedStyle(x);
+        if (x.getClientRects().length === 0 || style.visibility !== "visible" || Number(style.opacity) < 0.99) hidden++;
+      }
+      const elapsed = now - t0;
+      if ((elapsed >= stillMs && frames >= minFrames) || elapsed >= capMs) {
+        const problems: string[] = [];
+        if (gone > 0) problems.push(`the X left the page in ${gone} of ${frames} frames, untouched`);
+        if (swapped > 0) problems.push(`the X was swapped for a new button in ${swapped} of ${frames} frames, untouched`);
+        if (hidden > 0) problems.push(`the X was not drawn (hidden, faded or folded) in ${hidden} of ${frames} frames`);
+        if (moved.size > 0)
+          problems.push(`the X moved while untouched: from ${start} to ${[...moved].slice(0, 3).join("; ")}`);
+        if (frames < minFrames)
+          problems.push(`the page drew only ${frames} frames in ${Math.round(elapsed)} ms with the banner up (hung)`);
+        resolve({ frames, elapsed: Math.round(elapsed), slowest: Math.round(slowest), problems });
+        return;
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+
 /** Shows the lock on the own yard, checks its banner, takes it away; a reason when there is no way to show it. */
 export const checkWeatherLock = async (page: Page, profile: Profile): Promise<string | null> => {
   await closeAll(page);
@@ -183,6 +261,13 @@ export const checkWeatherLock = async (page: Page, profile: Profile): Promise<st
     // sends `touchstart`/`touchend` and only then, if it decided the touch was
     // a plain tap, a `click`; a mouse sends the click straight away. Tapping
     // through the touch screen is the only way to tell the two apart.
+    // Still first: the old check's `locator.click` waited for the same thing
+    // (two frames alike) and timed out in CI with no word of why (banner-stable).
+    if (report.problems.length === 0) {
+      const still = await page.evaluate(watchStill, { stillMs: STILL_MS, minFrames: STILL_FRAMES, capMs: STILL_CAP_MS });
+      report.problems.push(...still.problems);
+      report.notes.push(`X watched over ${still.frames} frames in ${still.elapsed} ms, slowest frame ${still.slowest} ms`);
+    }
     if (report.problems.length === 0) {
       const spot = await page.evaluate(() => {
         const close = document.querySelector(".weather-lock__close");
