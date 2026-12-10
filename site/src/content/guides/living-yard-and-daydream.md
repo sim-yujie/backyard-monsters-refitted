@@ -14,7 +14,7 @@ Only your own main yard in Modern. Classic, outposts, the Inferno and other play
 
 Tap your **account button** (top right), then **Settings ▸ Look and sound**. Scroll down to **Your yard**.
 
-<img class="narrow" src="/images/guides/living-settings.webp" alt="Settings, Look and sound tab: the Your yard rows Look, Daydream time, Weather and Weather sounds" width="720" height="520" loading="lazy">
+<img class="narrow" src="/images/guides/living-settings.webp" alt="Settings, Look and sound tab: the Your yard rows Look, Daydream time, Weather and Weather sounds" width="720" height="557" loading="lazy">
 
 Your picks show at once, with no reload. They are kept in this browser, so another phone or computer starts on the defaults.
 
@@ -28,9 +28,9 @@ Your picks show at once, with no reload. They are kept in this browser, so anoth
 
 - **Auto** changes every 45 minutes, with the time of year. Snow and Snowstorm come only from December to February. Over Christmas, Auto brings snow.
 - Any other pick stays until you change it.
-- In a **Snowstorm** the ground turns white over about a minute, and thaws when the weather changes.
+- In a **Snowstorm** the ground turns white. It thaws when the weather changes.
 
-![Rain, Snow, Windy and Sunny on the same corner of a yard](/images/guides/living-weather.webp)
+![Rain, Snow, Snowstorm and Sunny on the same corner of a yard](/images/guides/living-weather.webp)
 
 ## 4. Weather sounds
 
@@ -43,7 +43,7 @@ Daydream keeps your yard on screen with no buttons, to leave on while you work o
 - Tap **More**, then **Daydream** (the moon). It is there in Modern, on your main yard.
 - Or wait: after 10 minutes without a tap, the **Still there?** warning offers **Switch to Daydream**.
 
-<img class="narrow" src="/images/guides/living-more.webp" alt="The More menu open, with the Daydream button (a moon) top left" width="720" height="420" loading="lazy">
+<img class="narrow" src="/images/guides/living-more.webp" alt="The More menu open, with the Daydream button (a moon) top left" width="720" height="856" loading="lazy">
 
 In Daydream:
 
@@ -54,7 +54,7 @@ In Daydream:
 - You are **offline**: other players see you as offline, and nothing is collected or built.
 - Tap the screen, then **Back to game**. The game reloads.
 
-![Daydream at night: the yard with no buttons, lit windows and fireflies](/images/guides/living-night.webp)
+![Daydream at night: the yard with no buttons, and fireflies](/images/guides/living-night.webp)
 
 ## Good to know
 
