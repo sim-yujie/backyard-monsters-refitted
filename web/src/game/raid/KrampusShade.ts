@@ -25,14 +25,27 @@ import {
  * with glowing eyes, so step 5 still reveals him. Drawn from his own level-6
  * battle sheet (`krampusSprites.ts`: the Classic look's Flash-style sheet,
  * the Modern look's 3D one, `krampus3dTrial.ts`), tinted near black
- * ({@link shadeTint}: the sheet's own shading stays only as darker and
- * lighter dark), with two icy eyes drawn over it like the shaman's. He
+ * (owner, 10 Dec 2026: "much darker, nearly black", only his shape and eyes
+ * reading; {@link shadeTint}), a faint cold rim round the shape so it reads
+ * against the storm ({@link RIM_TINT}), and two icy eyes drawn over it like
+ * the shaman's. He
  * faces the yard on his stand frame, breathing, then turns away and walks
  * off up his trail with the shaman, his eyes gone as he turns.
  */
 
-/** The silhouette's colour: the shaman's own dark (Modern slate, Classic plum-brown), as a multiply. */
-export const shadeTint = (classic: boolean): number => (classic ? 0x3b3140 : 0x2c3447);
+/** The silhouette's colour, as a multiply: near black, a breath of the shaman's own hue (Modern slate, Classic plum). */
+export const shadeTint = (classic: boolean): number => (classic ? 0x110e12 : 0x0d0f15);
+
+/** His rim: a faint cold edge round the near-black shape, so it reads against the storm (owner, 10 Dec 2026). */
+export const RIM_TINT = 0x9fb6d4;
+export const RIM_ALPHA = 0.32;
+/** The rim's copies, world px off the body (at his scale 1): one each way. */
+const RIM_OFFSETS: readonly (readonly [number, number])[] = [
+  [-1, 0],
+  [1, 0],
+  [0, -1],
+  [0, 1],
+];
 
 const ICE = 0xa8f2ff;
 
@@ -43,6 +56,9 @@ export class KrampusShade {
   readonly view = new Container();
   private readonly figure = new Container();
   private readonly body = new Sprite();
+  /** The rim: copies of the body behind it, pale and a pixel off each way. */
+  private readonly rim: Sprite[] = RIM_OFFSETS.map(() => new Sprite());
+  private readonly rimLayer = new Container();
   private readonly eyes = new Graphics();
   private readonly sheet: AnimatedSheet | undefined = spriteFor("G6", KRAMPUS_LEVEL);
   private bounds: YardBounds | null = null;
@@ -57,8 +73,14 @@ export class KrampusShade {
     this.view.alpha = 0;
     this.body.tint = shadeTint(classic);
     this.body.visible = false;
+    for (const copy of this.rim) {
+      copy.tint = RIM_TINT;
+      this.rimLayer.addChild(copy);
+    }
+    this.rimLayer.alpha = RIM_ALPHA;
+    this.rimLayer.visible = false;
     this.figure.scale.set(KRAMPUS_SCALE);
-    this.figure.addChild(this.body, this.eyes);
+    this.figure.addChild(this.rimLayer, this.body, this.eyes);
     this.view.addChild(this.figure);
     for (const [x, y] of KRAMPUS_EYES[classic ? "classic" : "modern"]) {
       // A glow wide enough to read through the storm's haze, then the eye and its white-hot core.
@@ -121,12 +143,19 @@ export class KrampusShade {
     const cell = this.textures.frame(sheet, sheetColumn(sheet, heading), frameRow(sheet, animation, tick));
     if (!cell) {
       this.body.visible = false;
+      this.rimLayer.visible = false;
       return;
     }
     if (this.body.texture !== cell) this.body.texture = cell;
     const anchor = anchorOffset(sheet);
     this.body.position.set(anchor.x, anchor.y);
     this.body.visible = true;
+    this.rim.forEach((copy, k) => {
+      if (copy.texture !== cell) copy.texture = cell;
+      const [dx, dy] = RIM_OFFSETS[k]!;
+      copy.position.set(anchor.x + dx, anchor.y + dy);
+    });
+    this.rimLayer.visible = true;
   }
 
   /** Whether his sheet is in: until then only his eyes would show, so the scene waits a moment for it. */
