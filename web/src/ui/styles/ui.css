@@ -2389,13 +2389,18 @@ select option {
   opacity: 0.55;
 }
 
-/* The X: the windows' painted close disc (skin.css) out on the card's top
-   right corner, as a window's sits, clear of the words; 44 px so a finger
-   finds it. */
+/* The X: the windows' painted close disc (skin.css) ON the card's top right
+   corner, exactly as a window's sits (skin.css: 12 px above and 8 px past
+   the frame, so three fifths of the disc rest on the card, as on a window).
+   `-1 * --skin-edge` lands on the card's painted frame whatever the frame's
+   width, so the card's thinner frame (15-16 px against a window's 24-26 px)
+   no longer throws the disc out into the yard: on the owner's phone it read
+   as a loose red button floating off the corner (owner, 10 Dec 2026: "the
+   cancel button is horrendous"). 44 px so a finger finds it. */
 .weather-lock__close {
   position: absolute;
-  top: calc(-1 * var(--skin-edge, 0px) - 18px);
-  right: calc(-1 * var(--skin-edge, 0px) - 16px);
+  top: calc(-1 * var(--skin-edge, 0px) - 12px);
+  right: calc(-1 * var(--skin-edge, 0px) - 8px);
   width: 44px;
   min-width: 44px;
   height: 44px;
