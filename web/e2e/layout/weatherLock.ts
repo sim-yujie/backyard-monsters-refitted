@@ -1,0 +1,175 @@
+import { expect, test, type Page } from "@playwright/test";
+import { closeAll } from "./game";
+import type { Profile } from "./profiles";
+
+/**
+ * Frostmaw's scene lock (web/src/ui/yard/WeatherLock.ts, owner 10 Dec 2026):
+ * the "Weather anomaly detected / Stay indoors!" banner over the greyed yard,
+ * put on the sandbox yard by `__weatherLockPreview()` (a sandbox plays no
+ * scene). The owner's iPhone showed the lock without its banner (10 Dec
+ * 2026), so on every screen the banner must be wholly on the screen, drawn
+ * (nothing on its way to the page faded, hidden or folded away), the top
+ * thing at its middle and its corners, in the middle of the screen (owner,
+ * 10 Dec 2026: it may stand over the greyed buttons, but not over the zoom
+ * rail, which stays usable), with its close X wholly on the screen, at least
+ * 44 px, the top thing at its middle and not inert. A tap on the X takes the
+ * banner away and leaves the yard locked.
+ */
+
+const TOLERANCE = 1;
+/** How far the card's middle may sit from the screen's (rounding, an odd border). */
+const CENTRE_SLACK = 3;
+/** A finger's target (Apple's 44 pt). */
+const MIN_TAP = 44;
+
+/** What the banner must not cover, by the selector the yard draws each with: the one part still usable under the lock. */
+const KEEP_CLEAR: Readonly<Record<string, string>> = {
+  "zoom rail": ".yard-viewtools--rail",
+};
+
+interface Args {
+  readonly tolerance: number;
+  readonly centreSlack: number;
+  readonly minTap: number;
+  readonly keepClear: Readonly<Record<string, string>>;
+}
+
+interface Report {
+  readonly problems: string[];
+  readonly notes: string[];
+}
+
+const measure = ({ tolerance, centreSlack, minTap, keepClear }: Args): Report => {
+  const fmt = (b: DOMRect): string =>
+    `${Math.round(b.left)},${Math.round(b.top)} to ${Math.round(b.right)},${Math.round(b.bottom)}`;
+  const shown = (element: Element): boolean => element.getClientRects().length > 0;
+  const wrap = document.querySelector<HTMLElement>(".weather-lock");
+  const card = wrap?.querySelector<HTMLElement>(".weather-lock__card");
+  if (!wrap || !card || !shown(card)) return { problems: ["the banner is not on the page"], notes: [] };
+  const problems: string[] = [];
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const c = card.getBoundingClientRect();
+  if (c.left < -tolerance || c.top < -tolerance || c.right > vw + tolerance || c.bottom > vh + tolerance)
+    problems.push(`the banner runs off the screen (${fmt(c)} on ${vw}x${vh})`);
+  if (c.width < 120 || c.height < 40) problems.push(`the banner is squashed (${fmt(c)})`);
+  const dx = (c.left + c.right) / 2 - vw / 2;
+  const dy = (c.top + c.bottom) / 2 - vh / 2;
+  if (Math.abs(dx) > centreSlack || Math.abs(dy) > centreSlack)
+    problems.push(`the banner is not in the middle of the screen (${Math.round(dx)}, ${Math.round(dy)} px off)`);
+  const close = card.querySelector<HTMLElement>(".weather-lock__close");
+  const xr = close?.getBoundingClientRect();
+  if (!close || !xr || !shown(close)) problems.push("the banner has no close X");
+  else {
+    if (!(close.getAttribute("aria-label") ?? "").startsWith("Close")) problems.push("the X's name does not start with Close");
+    if (xr.width < minTap - tolerance || xr.height < minTap - tolerance)
+      problems.push(`the X is ${Math.round(xr.width)}x${Math.round(xr.height)} px, under ${minTap}`);
+    if (xr.left < -tolerance || xr.top < -tolerance || xr.right > vw + tolerance || xr.bottom > vh + tolerance)
+      problems.push(`the X runs off the screen (${fmt(xr)})`);
+    if (close.closest("[inert]")) problems.push("the X is inert");
+    if (getComputedStyle(close).pointerEvents === "none") problems.push("the X takes no taps (pointer-events: none)");
+    const top = document.elementFromPoint((xr.left + xr.right) / 2, (xr.top + xr.bottom) / 2);
+    if (!top || !close.contains(top))
+      problems.push(`something covers the X: ${top ? `.${[...top.classList].join(".") || top.tagName}` : "nothing"}`);
+  }
+  for (const line of card.querySelectorAll<HTMLElement>(".weather-lock__kicker, .weather-lock__title")) {
+    const l = line.getBoundingClientRect();
+    if (l.width === 0 || l.right > c.right + tolerance || l.left < c.left - tolerance)
+      problems.push(`"${line.textContent}" is cut (${fmt(l)} in ${fmt(c)})`);
+  }
+  // Drawn: nothing from the card up to the page faded, hidden, folded or moved off by a transform.
+  for (let node: HTMLElement | null = card; node; node = node.parentElement) {
+    const style = getComputedStyle(node);
+    const name = node.id ? `#${node.id}` : `.${[...node.classList].join(".") || node.tagName}`;
+    if (Number(style.opacity) < 0.99) problems.push(`${name} is faded (opacity ${style.opacity})`);
+    if (style.visibility !== "visible") problems.push(`${name} is ${style.visibility}`);
+    if (style.display === "none") problems.push(`${name} is not displayed`);
+    if (node === card && style.animationName !== "none")
+      problems.push(`the card animates in (${style.animationName}): a phone may leave it at its first frame`);
+  }
+  if (wrap.closest("[inert]")) problems.push("the banner is inside an inert (greyed) part");
+  // On top: the banner takes no taps (pointer-events: none), so lend it them for the look.
+  const kept = [wrap.style.pointerEvents, card.style.pointerEvents];
+  wrap.style.pointerEvents = "auto";
+  card.style.pointerEvents = "auto";
+  try {
+    const inset = 6;
+    const points: [string, number, number][] = [
+      ["middle", (c.left + c.right) / 2, (c.top + c.bottom) / 2],
+      ["top left", c.left + inset, c.top + inset],
+      ["top right", c.right - inset, c.top + inset],
+      ["bottom left", c.left + inset, c.bottom - inset],
+      ["bottom right", c.right - inset, c.bottom - inset],
+    ];
+    for (const [where, x, y] of points) {
+      if (x < 0 || y < 0 || x >= vw || y >= vh) continue;
+      const top = document.elementFromPoint(x, y);
+      // A corner under the X is the banner's own.
+      if (!top || !card.contains(top))
+        problems.push(`something covers the banner's ${where}: ${top ? `.${[...top.classList].join(".") || top.tagName}` : "nothing"}`);
+    }
+  } finally {
+    wrap.style.pointerEvents = kept[0] ?? "";
+    card.style.pointerEvents = kept[1] ?? "";
+  }
+  const covered: string[] = [];
+  for (const [name, selector] of Object.entries(keepClear)) {
+    for (const other of document.querySelectorAll<HTMLElement>(selector)) {
+      if (!shown(other)) continue;
+      const o = other.getBoundingClientRect();
+      const overlap =
+        Math.min(c.right, o.right) - Math.max(c.left, o.left) > tolerance &&
+        Math.min(c.bottom, o.bottom) - Math.max(c.top, o.top) > tolerance;
+      if (overlap) covered.push(`${name} (${fmt(o)})`);
+    }
+  }
+  if (covered.length > 0) problems.push(`the banner ${fmt(c)} covers ${covered.join(", ")}`);
+  return { problems, notes: [`banner ${fmt(c)} on ${vw}x${vh}`] };
+};
+
+/** Shows the lock on the own yard, checks its banner, takes it away; a reason when there is no way to show it. */
+export const checkWeatherLock = async (page: Page, profile: Profile): Promise<string | null> => {
+  await closeAll(page);
+  const placed = await page.evaluate(() => {
+    const hook = (globalThis as Record<string, unknown>)["__weatherLockPreview"];
+    if (typeof hook !== "function") return false;
+    const remove = (hook as () => (() => void) | null)();
+    (globalThis as Record<string, unknown>)["__weatherLockRemove"] = remove;
+    return remove !== null;
+  });
+  if (!placed) return "no __weatherLockPreview hook (not a layout-check build) or no yard overlay";
+  try {
+    await page.waitForTimeout(500);
+    const report = await page.evaluate(measure, {
+      tolerance: TOLERANCE,
+      centreSlack: CENTRE_SLACK,
+      minTap: MIN_TAP,
+      keepClear: KEEP_CLEAR,
+    });
+    // The X: the banner goes, the yard stays locked.
+    if (report.problems.length === 0) {
+      await page.locator(".weather-lock__close").click({ timeout: 5_000 });
+      await page.waitForTimeout(200);
+      const after = await page.evaluate(() => ({
+        banner: document.querySelector(".weather-lock") !== null,
+        locked: document.querySelector(".overlay__layer.weather-locked > [inert]") !== null,
+      }));
+      if (after.banner) report.problems.push("a tap on the X left the banner");
+      if (!after.locked) report.problems.push("a tap on the X unlocked the yard");
+    }
+    test.info().annotations.push({ type: "layout", description: `Weather lock banner: ${report.notes.join(" | ")}` });
+    if (report.problems.length > 0) {
+      const body = await page.screenshot({ timeout: 15_000 }).catch(() => null);
+      if (body) await test.info().attach(`${profile.id}-weather-lock.png`, { body, contentType: "image/png" });
+    }
+    expect.soft(report.problems, `Weather lock banner on ${profile.label} (${profile.width}x${profile.height})`).toEqual([]);
+  } finally {
+    await page
+      .evaluate(() => {
+        const remove = (globalThis as Record<string, unknown>)["__weatherLockRemove"];
+        if (typeof remove === "function") (remove as () => void)();
+      })
+      .catch(() => undefined);
+  }
+  return null;
+};

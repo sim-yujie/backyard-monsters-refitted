@@ -229,6 +229,18 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       return corner ? previewOutpostBonus(corner) : null;
     };
   });
+  // Frostmaw's scene lock (storm-banner-mobile, 10 Dec 2026): its banner and greyed doors on the open
+  // yard, as the scene shows them, for the layout check; returns its close.
+  void import("@/ui/yard/WeatherLock").then(({ WeatherLock }) => {
+    (globalThis as Record<string, unknown>)["__weatherLockPreview"] = () => {
+      const content = document.querySelector<HTMLElement>(".overlay > .overlay__layer:not(.overlay__layer--modal, .overlay__layer--guide)");
+      const root = document.querySelector<HTMLElement>("#game-root");
+      if (!content || !root) return null;
+      const lock = new WeatherLock();
+      lock.show(content, root);
+      return () => lock.hide();
+    };
+  });
   // The map's base window at its busiest (owner, 1 Dec 2026): `__baseWindowPreview("camp" | "destroyed" | "player")`.
   void import("@/ui/maproom/baseWindowPreview").then(({ previewBaseWindow }) => {
     (globalThis as Record<string, unknown>)["__baseWindowPreview"] = (state?: Parameters<typeof previewBaseWindow>[1]) => {

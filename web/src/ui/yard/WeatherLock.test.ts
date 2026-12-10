@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import { WEATHER_LOCKED_CLASS, WeatherLock } from "./WeatherLock";
+import { WEATHER_LOCKED_CLASS, WEATHER_LOCK_CLOSE_LABEL, WeatherLock } from "./WeatherLock";
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -44,6 +44,52 @@ describe("WeatherLock (Frostmaw's scene lock, owner 10 Dec 2026)", () => {
     expect(content.classList.contains(WEATHER_LOCKED_CLASS)).toBe(false);
     expect(dock.hasAttribute("inert")).toBe(false);
     expect(other.hasAttribute("inert")).toBe(true);
+  });
+
+  it("puts the banner on its own host, outside the locked layer, and takes it from there (iPhone, 10 Dec 2026)", () => {
+    const { content, dock } = screen();
+    const root = document.body.appendChild(document.createElement("div"));
+    const lock = new WeatherLock();
+    lock.show(content, root);
+    expect(lock.element.parentElement).toBe(root);
+    expect(content.querySelector(".weather-lock")).toBeNull();
+    expect(content.classList.contains(WEATHER_LOCKED_CLASS)).toBe(true);
+    expect(dock.hasAttribute("inert")).toBe(true);
+    expect(lock.element.hasAttribute("inert")).toBe(false);
+    // Something added to the banner's host is not the lock's business.
+    const other = root.appendChild(document.createElement("div"));
+    lock.hide();
+    expect(root.querySelector(".weather-lock")).toBeNull();
+    expect(dock.hasAttribute("inert")).toBe(false);
+    expect(other.hasAttribute("inert")).toBe(false);
+  });
+
+  it("its X takes the banner away for the rest of the lock; every button stays locked (owner, 10 Dec 2026)", () => {
+    const { content, dock, hud, zoom } = screen();
+    const root = document.body.appendChild(document.createElement("div"));
+    const lock = new WeatherLock();
+    lock.show(content, root);
+    const close = root.querySelector<HTMLButtonElement>(".weather-lock__close");
+    expect(close?.getAttribute("aria-label")).toBe(WEATHER_LOCK_CLOSE_LABEL);
+    expect(close?.getAttribute("aria-label")?.startsWith("Close")).toBe(true);
+    expect(close?.closest("[inert]")).toBeNull();
+    close!.click();
+    expect(lock.bannerShown).toBe(false);
+    expect(root.querySelector(".weather-lock")).toBeNull();
+    // The lock itself is still on.
+    expect(lock.shown).toBe(true);
+    expect(content.classList.contains(WEATHER_LOCKED_CLASS)).toBe(true);
+    expect(dock.hasAttribute("inert")).toBe(true);
+    expect(hud.hasAttribute("inert")).toBe(true);
+    expect(zoom.hasAttribute("inert")).toBe(false);
+    // Shown again on the same layer within the lock: it does not come back.
+    lock.show(content, root);
+    expect(root.querySelector(".weather-lock")).toBeNull();
+    // The lock ends: everything given back, and nothing left to take down.
+    lock.hide();
+    expect(lock.shown).toBe(false);
+    expect(dock.hasAttribute("inert")).toBe(false);
+    expect(content.classList.contains(WEATHER_LOCKED_CLASS)).toBe(false);
   });
 
   it("shown twice is shown once; hidden when not shown is harmless", () => {

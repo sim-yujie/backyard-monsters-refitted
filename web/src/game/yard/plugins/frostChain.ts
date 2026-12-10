@@ -166,7 +166,8 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
   /** The yard locked for the scene: from its storm on this visit until the watchers have gone. */
   const startLock = (): void => {
     setSceneLocked(true);
-    lock.show(overlay.content);
+    // The banner on the game's root, beside the maintenance banner, not among the greyed doors.
+    lock.show(overlay.content, overlay.root.parentElement ?? overlay.root);
   };
   const endLock = (): void => {
     if (!lock.shown) return;

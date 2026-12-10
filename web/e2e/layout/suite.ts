@@ -14,6 +14,7 @@ import { checkAttackDock, openAttack } from "./attackDock";
 import { checkFan } from "./fan";
 import { checkOutpostBonus } from "./outpostBonus";
 import { checkTopBar } from "./topBar";
+import { checkWeatherLock } from "./weatherLock";
 import { checkFriendMenu, leaveFriendYard, openFriendYard } from "./friendYard";
 import { knownFailure } from "./knownFailures";
 import { checkWindow, pageFacts, type CheckArgs, type CheckReport } from "./measure";
@@ -302,6 +303,20 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
           open: async () => true,
         };
         await windowStep(page, profile, outpostBonus, outpostBonus.id, tally, () => checkOutpostBonus(page, profile));
+
+        // Frostmaw's scene lock (weatherLock.ts): its banner drawn, on top and on
+        // the screen over the greyed yard (the owner's iPhone showed none, 10 Dec 2026).
+        const weatherLock: WindowCase = {
+          id: "weather-lock",
+          label: "Frostmaw's lock banner",
+          panel: ".weather-lock",
+          items: null,
+          optional: true,
+          why: "not a layout-check build",
+          tabs: false,
+          open: async () => true,
+        };
+        await windowStep(page, profile, weatherLock, weatherLock.id, tally, () => checkWeatherLock(page, profile));
 
         // Late: a blind tap on the yard may leave a building picked up (the
         // friend's-yard step after it reloads the page anyway).
