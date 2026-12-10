@@ -196,6 +196,12 @@ export interface HudOptions {
 const PHONE_QUERY = "(max-width: 620px)";
 
 /**
+ * On the corner when its readouts overflow even at {@link HudFit.COMPACT}:
+ * the account pill drops its name (`yard-hud.css`), see {@link Hud.fit}.
+ */
+export const NAMELESS_CLASS = "hud--nameless";
+
+/**
  * An upright iPad or Split View: the corner's readouts take two rows
  * (yard-hud.css, "A tablet"), which never overflow and so cannot be measured;
  * the short amounts, as on a phone, so the four fit the top row.
@@ -731,6 +737,8 @@ export class Hud {
     // overflows and so cannot be measured: short amounts, as the mock-up has.
     // So does the map's bar on a phone, a square of four (maproom.css): a list
     // laid out by the bar's grid (`display: contents`) has no width of its own.
+    // The name comes back first: it gives way only while the readouts need it.
+    this.element.classList.remove(NAMELESS_CLASS);
     if (
       (this.corner && window.matchMedia?.(PHONE_QUERY).matches) ||
       (this.corner && window.matchMedia?.(TABLET_ROWS_QUERY).matches) ||
@@ -739,10 +747,15 @@ export class Hud {
       this.applyFit(HudFit.COMPACT);
       return;
     }
+    const fits = (): boolean => this.list.scrollWidth <= this.list.clientWidth + 1;
     for (const level of FIT_ORDER) {
       this.applyFit(level);
-      if (this.list.scrollWidth <= this.list.clientWidth + 1) return;
+      if (fits()) return;
     }
+    // Still too wide at the shortest level (a phone on its side with the
+    // Glimmers shown, a long name): the account pill shows its critter and
+    // level badge alone, so the bar's end is not cut off (owner, 9 Dec 2026).
+    if (this.corner) this.element.classList.add(NAMELESS_CLASS);
   }
 
   /**

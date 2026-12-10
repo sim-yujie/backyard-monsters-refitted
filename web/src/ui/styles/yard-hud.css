@@ -1477,6 +1477,21 @@
   }
 }
 
+/* Any screen where the readouts overflow even at the shortest fit level (a
+   phone on its side with the Glimmers shown, a long name): Hud.fit sets
+   .hud--nameless and the name gives way, the critter and level stay. */
+.hud--corner.hud--nameless .account-menu__pill-text {
+  display: none;
+}
+
+.hud--corner.hud--nameless .account-menu__ring-level:not([hidden]) {
+  display: block;
+}
+
+.hud--corner.hud--nameless .account-menu__button--pill {
+  padding: var(--space-1);
+}
+
 /* An upright iPad and Split View: the four resources on the top row, Shiny
    and the event coins under them, Workers beside both; everything under the
    bar moves down with --hud-bar-height. */

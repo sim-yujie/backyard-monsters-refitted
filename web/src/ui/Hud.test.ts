@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ResourceCaps } from "@/api/types";
 import type { YardJob } from "@/game/yard/jobs";
 import type { YardChange, YardListener, YardStore, YardUiBinding } from "@/game/yard/YardStore";
-import { capState, exactLabel, formatDelta, formatRate, FULL_NOTE, fullText, Hud, INFERNO_FULL_NOTE, TABLET_ROWS_QUERY, workersText } from "./Hud";
+import { capState, exactLabel, formatDelta, formatRate, FULL_NOTE, fullText, Hud, INFERNO_FULL_NOTE, NAMELESS_CLASS, TABLET_ROWS_QUERY, workersText } from "./Hud";
 import { Notices } from "./maproom/Notices";
 import { noteShinyLock, resetShinyLockForTests, SHINY_LOCK_TEXT } from "@/game/shinyLock";
 import { setResourceRealm, spokenText } from "./resourceIcon";
@@ -556,6 +556,25 @@ describe("the yard's corner layout (#171)", () => {
     const hud = new Hud({ scenes: [], layout: "corner", onSceneSelect: () => {} }).mount(document.body);
     hud.setResources({ r1: 15_000_000, r2: 87_450, r3: 100_099, r4: 999_999 });
     expect(hud.fitLevel).toBe("compact");
+    hud.destroy();
+    vi.unstubAllGlobals();
+  });
+
+  it("drops the account name only while the readouts overflow at the shortest level (phone on its side)", () => {
+    vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false })));
+    const hud = new Hud({ scenes: [], layout: "corner", onSceneSelect: () => {} }).mount(document.body);
+    const list = hud.element.querySelector<HTMLElement>(".hud__resources")!;
+    let need = 600;
+    Object.defineProperty(list, "clientWidth", { configurable: true, get: () => 500 });
+    Object.defineProperty(list, "scrollWidth", { configurable: true, get: () => need });
+    hud.setResources({ r1: 15_000_000, r2: 87_450, r3: 100_099, r4: 999_999 });
+    expect(hud.fitLevel).toBe("compact");
+    expect(hud.element.classList.contains(NAMELESS_CLASS)).toBe(true);
+
+    need = 480;
+    window.dispatchEvent(new Event("resize"));
+    expect(hud.fitLevel).toBe("full");
+    expect(hud.element.classList.contains(NAMELESS_CLASS)).toBe(false);
     hud.destroy();
     vi.unstubAllGlobals();
   });
