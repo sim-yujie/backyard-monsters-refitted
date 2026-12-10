@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import {
   walkSpeedFor,
   trailCopies,
@@ -40,6 +41,7 @@ import {
   frostWatchMargin,
   FROST_WATCH_MARGIN,
   WATCHER_OUTSIDE,
+  type TrailArt,
   type TrailPrint,
 } from "./frostChain";
 import { weatherFor } from "@/game/yard/ambient/weather";
@@ -285,6 +287,50 @@ describe("where it stands and walks", () => {
     expect(layout.prints[2]!.along).toBeGreaterThan(layout.prints[1]!.along);
     const none = trailLayout({ trail: [289, 158], prints: [] });
     expect(none.walk.x).toBeGreaterThan(0);
+  });
+  it("lays Krampus's hooves left, right, left across the walk, on and on across the trail's copies (both looks)", () => {
+    for (const skin of ["classic", "modern"]) {
+      const file = new URL(`../../../../server/public/assets/frostmaw/prints/${skin}/prints-K.${skin}.json`, import.meta.url);
+      const art = JSON.parse(readFileSync(file, "utf8")) as TrailArt;
+      expect(art.walk).toBeDefined();
+      expect(art.prints.length % 2).toBe(0);
+      const layout = trailLayout(art);
+      const stride = trailStride(layout);
+      const laid = layTrail(layout, 3);
+      // Each print's middle, across the walk from its centre line (the feet start on it): + one side, - the other.
+      const across = laid.prints.map((print) => {
+        const size = layout.prints[print.index]!.size;
+        const x = print.x + size[0] / 4;
+        const y = print.y + size[1] / 4;
+        return x * layout.walk.y - y * layout.walk.x;
+      });
+      across.forEach((side, k) => {
+        expect(Math.abs(side)).toBeGreaterThan(5);
+        if (k > 0) expect(Math.sign(side)).toBe(-Math.sign(across[k - 1]!));
+      });
+      // An even step from each hoof to the next, over the copies' seams too.
+      laid.prints.slice(1).forEach((print, k) => expect(Math.abs(print.along - laid.prints[k]!.along - stride)).toBeLessThan(2));
+    }
+  });
+
+  it("walks a trail with a centre line along it, not from its first print to its last", () => {
+    // Left, right, left, right: the first and last prints are either side of the line.
+    const prints = [
+      { file: "p1", at: [0, 0], size: [20, 20] },
+      { file: "p2", at: [60, 40], size: [20, 20] },
+      { file: "p3", at: [120, 0], size: [20, 20] },
+      { file: "p4", at: [180, 40], size: [20, 20] },
+    ] satisfies TrailPrint[];
+    const leaning = trailLayout({ trail: [200, 60], prints });
+    expect(leaning.walk.y).toBeGreaterThan(0.1);
+    const layout = trailLayout({ trail: [200, 60], prints, walk: { from: [10, 30], to: [190, 30] } });
+    expect(layout.walk).toEqual({ x: 1, y: 0 });
+    expect(layout.origin).toEqual({ x: -5, y: -15 });
+    expect(layout.prints.map((print) => print.along)).toEqual([0, 30, 60, 90]);
+    expect(trailStride(layout)).toBeCloseTo(30);
+    const twice = layTrail(layout, 2);
+    expect(twice.prints[4]!.along).toBeCloseTo(120);
+    expect(twice.prints[4]!.y).toBeCloseTo(twice.prints[0]!.y);
   });
 });
 
