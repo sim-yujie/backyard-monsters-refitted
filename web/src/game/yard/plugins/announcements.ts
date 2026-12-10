@@ -1,4 +1,5 @@
 import { quietLogin } from "@/game/quietLogin";
+import { watcherOut } from "@/game/raid/frostChain";
 import { dismissAnnouncement, announcementsForVisit } from "@/api/announcements";
 import { AnnouncementQueue, guideRunning } from "@/game/announcements/announcementQueue";
 import { SEASONAL_DECOR_KIND } from "@/game/yard/decorShop";
@@ -22,12 +23,17 @@ const bobTalking = (): boolean =>
     (bubble) => !bubble.hidden && bubble.isConnected,
   );
 
-/** Whether something else has the screen: the guided start, a popup, Bob, the planner. */
+/**
+ * Whether something else has the screen: the guided start, a popup, Bob, the
+ * planner, or Frostmaw's watcher out on the yard (owner, 10 Dec 2026: a
+ * pop-up over it and the player misses it; they wait until it has gone).
+ */
 export const screenBusy = (mounts: Pick<YardMounts, "store" | "scene">): boolean =>
   guideRunning(mounts.store.save.onboarding?.guide.state) ||
   isPopupOver(document.body) ||
   bobTalking() ||
-  mounts.scene.plannerOpen();
+  mounts.scene.plannerOpen() ||
+  watcherOut();
 
 export const announcementsPlugin: YardPlugin = (mounts) => {
   const queue = new AnnouncementQueue({

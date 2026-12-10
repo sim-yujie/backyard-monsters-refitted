@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FrostChainLoadState } from "@/api/types";
-import { WATCHER_FADE_IN_SECONDS, watcherSeenKey } from "@/game/raid/frostChain";
+import { WATCHER_FADE_IN_SECONDS, watcherOut, watcherSeenKey } from "@/game/raid/frostChain";
 import type { YardMounts } from "../yardPlugins";
 
 vi.mock("@/api/raid", () => ({ devFrostChain: vi.fn(), makeRaidDue: vi.fn() }));
@@ -33,6 +33,7 @@ vi.mock("@/game/raid/FrostWatcher", () => ({
 }));
 
 const { frostChainPlugin, resetFrostChainPlugin } = await import("./frostChain");
+const { screenBusy } = await import("./announcements");
 
 const BASE = "1001";
 const NOW = 2_000_000_000;
@@ -177,6 +178,18 @@ describe("Frostmaw's watcher (owner, 10 Dec 2026: 5 s in, back until seen)", () 
     await advance(600);
     expect(made.watchers).toBe(1);
     stop();
+  });
+
+  it("while it is out the yard's own pop-ups wait (screenBusy); gone or left, they may come", async () => {
+    const { mounts } = yard(chain(2, 2));
+    const stop = open(mounts);
+    expect(screenBusy(mounts)).toBe(false);
+    await advance(5100);
+    expect(watcherOut()).toBe(true);
+    expect(screenBusy(mounts)).toBe(true);
+    stop();
+    expect(watcherOut()).toBe(false);
+    expect(screenBusy(mounts)).toBe(false);
   });
 
   it("a store read afresh in the same visit keeps the storm, and the watcher still comes", async () => {

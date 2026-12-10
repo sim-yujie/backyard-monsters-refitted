@@ -25,8 +25,9 @@ import { artUrl } from "../../artUrl";
  * (`frostRaid.ts`): nothing here.
  *
  * Pure but for {@link watcherDelayOverride}'s read of the page's address in
- * a development build, and the seen mark's read and write of this browser's
- * storage ({@link watcherSeen}, {@link markWatcherSeen}).
+ * a development build, the seen mark's read and write of this browser's
+ * storage ({@link watcherSeen}, {@link markWatcherSeen}), and the one flag
+ * {@link watcherOut}.
  */
 
 /** The chain's word on this load, or null outside a Frostmaw run. */
@@ -148,6 +149,20 @@ export const markWatcherSeen = (
   } catch {
     // Private mode or full storage: it may come once more.
   }
+};
+
+let out = false;
+
+/**
+ * Whether the watcher is out on the yard now, from its fade-in until it has
+ * walked off: the yard's own pop-ups (the daily login, announcements) wait
+ * for it (`plugins/announcements.ts` `screenBusy`), as it waits for them.
+ */
+export const watcherOut = (): boolean => out;
+
+/** Says the watcher came out ({@link watcherOut}) or has gone. */
+export const setWatcherOut = (on: boolean): void => {
+  out = on;
 };
 
 /** Forgets the seen mark of the yard `baseid` (development: to see it again). */

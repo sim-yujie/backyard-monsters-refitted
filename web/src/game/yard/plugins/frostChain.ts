@@ -6,6 +6,7 @@ import {
   frostChainOf,
   markWatcherSeen,
   playedKey,
+  setWatcherOut,
   watcherComes,
   watcherDelayMs,
   watcherDelayOverride,
@@ -18,6 +19,7 @@ import {
 import { FrostFootprints, FrostWatcher, loadPrintArt, loadWatcherArt, type PrintArt } from "@/game/raid/FrostWatcher";
 import { CameraGlide } from "@/game/raid/watcherGlide";
 import { YARD_PLUGINS, type YardPlugin } from "../yardPlugins";
+import { screenBusy } from "./announcements";
 
 /**
  * Own-yard plugin for Frostmaw's Christmas chain (owner, 8 Dec 2026,
@@ -103,13 +105,14 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
 
   /**
    * Something over the yard a player would miss the watcher behind: a window,
-   * pop-up, the Build menu, the Planner, or the page not shown. It waits.
+   * pop-up, Bob talking, the Build menu, the Planner, the yard not drawn yet,
+   * or the page not shown. It waits.
    */
   const yardHidden = (): boolean =>
     document.hidden ||
+    screenBusy(mounts) ||
     overlay.modal.childElementCount > 0 ||
     document.querySelector(".popup-backdrop, .build-menu") !== null ||
-    scene.plannerOpen() ||
     !renderer.shown?.bounds;
 
   const stopGlide = (): void => {
@@ -125,6 +128,7 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
       renderer.leaveBuildings(watcher.view);
       watcher.destroy();
       watcher = null;
+      setWatcherOut(false);
     }
   };
 
@@ -143,6 +147,8 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
     // A gust through the storm as it comes: something stirs, for a player who glances north (neon r1).
     renderer.frostGust(2.5);
     watcher = new FrostWatcher(art);
+    // The yard's own pop-ups wait while it is out (`screenBusy`).
+    setWatcherOut(true);
     watcher.place(bounds, at);
     renderer.standAmongBuildings(watcher.view);
     // The camera glides to it once, framing its body, and back; not over an open window.
