@@ -2319,6 +2319,102 @@ select option {
   }
 }
 
+/* Frostmaw's scene lock (ui/yard/WeatherLock.ts, owner 10 Dec 2026): a
+   banner at the top where the maintenance banner sits, and every button of
+   the yard's screen greyed and inert until the watchers have gone. The zoom
+   rail stays as it is. */
+.weather-lock {
+  position: absolute;
+  top: calc(var(--hud-height) + var(--space-2));
+  inset-inline: var(--space-3);
+  z-index: var(--z-system);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.weather-lock__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: fit-content;
+  max-width: min(420px, 100%);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid rgb(125 211 252 / 55%);
+  border-radius: var(--radius-lg);
+  background: var(--colour-surface-raised);
+  box-shadow: var(--shadow-popup);
+  -webkit-backdrop-filter: var(--blur-panel);
+  backdrop-filter: var(--blur-panel);
+  text-align: center;
+  animation: weather-lock-in 0.35s ease-out;
+}
+
+.weather-lock__kicker {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: var(--leading-tight);
+  text-transform: uppercase;
+  color: #7dd3fc;
+}
+
+/* The Classic card is cream: the kicker in a deep ice blue that reads on it. */
+:root[data-skin="flash"] .weather-lock__kicker {
+  color: #155e8c;
+}
+
+.weather-lock__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  line-height: 1.1;
+  color: var(--colour-text-strong);
+}
+
+.weather-locked > [inert] {
+  filter: grayscale(1) brightness(0.85);
+  opacity: 0.55;
+  transition:
+    opacity 0.3s ease-out,
+    filter 0.3s ease-out;
+}
+
+@keyframes weather-lock-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+/* Phones held upright: below the help, daily-reset, Events and chat row, as
+   the maintenance banner. */
+@media (max-width: 599px) {
+  .weather-lock {
+    top: calc(var(--hud-height) + 96px);
+  }
+}
+
+/* Phones held sideways: to the right of that column, clear of the zoom
+   buttons. */
+@media (max-height: 500px) and (min-width: 600px) {
+  .weather-lock {
+    padding-inline: 290px 64px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .weather-lock__card {
+    animation: none;
+  }
+
+  .weather-locked > [inert] {
+    transition: none;
+  }
+}
+
 /* The sign-in screen's maintenance card (ui/MaintenanceCard.ts), above the
    sign-in panel: the form below still works for the owner. */
 .login-stack__maintenance {

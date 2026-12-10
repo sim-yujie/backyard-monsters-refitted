@@ -47,11 +47,11 @@ export const glideEase = (t: number): number => {
 
 export type GlidePhase = "out" | "hold" | "back" | "done" | "cancelled";
 
-/** The phase `seconds` after the glide began. */
-export const glidePhaseAt = (seconds: number): Exclude<GlidePhase, "cancelled"> => {
+/** The phase `seconds` after the glide began, holding `hold` seconds. */
+export const glidePhaseAt = (seconds: number, hold: number = GLIDE_HOLD_SECONDS): Exclude<GlidePhase, "cancelled"> => {
   if (seconds < GLIDE_OUT_SECONDS) return "out";
-  if (seconds < GLIDE_OUT_SECONDS + GLIDE_HOLD_SECONDS) return "hold";
-  if (seconds < GLIDE_OUT_SECONDS + GLIDE_HOLD_SECONDS + GLIDE_BACK_SECONDS) return "back";
+  if (seconds < GLIDE_OUT_SECONDS + hold) return "hold";
+  if (seconds < GLIDE_OUT_SECONDS + hold + GLIDE_BACK_SECONDS) return "back";
   return "done";
 };
 
@@ -68,10 +68,15 @@ export class CameraGlide {
   private state: GlidePhase = "out";
   private unlisten: (() => void) | null = null;
 
-  /** From where the camera is now to frame `target` (world px) in the middle of the screen. */
+  /**
+   * From where the camera is now to frame `target` (world px) in the middle
+   * of the screen, holding there `hold` seconds (a scene's watchers: until
+   * they have walked off, the yard locked meanwhile).
+   */
   constructor(
     private readonly camera: GlideCamera,
     target: GlidePoint,
+    private readonly hold: number = GLIDE_HOLD_SECONDS,
   ) {
     this.from = { x: camera.position.x, y: camera.position.y };
     this.zoom = camera.zoom;
@@ -134,12 +139,12 @@ export class CameraGlide {
     }
     this.started ??= now;
     const seconds = (now - this.started) / 1000;
-    const phase = glidePhaseAt(seconds);
+    const phase = glidePhaseAt(seconds, this.hold);
     this.state = phase;
     let at: GlidePoint;
     if (phase === "out") at = mix(this.from, this.to, glideEase(seconds / GLIDE_OUT_SECONDS));
     else if (phase === "hold") at = this.to;
-    else if (phase === "back") at = mix(this.to, this.from, glideEase((seconds - GLIDE_OUT_SECONDS - GLIDE_HOLD_SECONDS) / GLIDE_BACK_SECONDS));
+    else if (phase === "back") at = mix(this.to, this.from, glideEase((seconds - GLIDE_OUT_SECONDS - this.hold) / GLIDE_BACK_SECONDS));
     else at = this.from;
     camera.setPosition(at.x, at.y);
     camera.dirty = true;

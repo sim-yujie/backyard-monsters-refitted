@@ -1,0 +1,82 @@
+/**
+ * The own yard while one of Frostmaw's scenes plays (owner, 10 Dec 2026, desk
+ * frostmaw-scenes-r2; `game/raid/frostChain.ts`): a banner at the top, "Weather
+ * anomaly detected. Stay indoors!", and every button of the yard's screen
+ * greyed out and refusing (Map, Build, Monsters, Friends, More, Collect all,
+ * the top bar, chat), the yard itself still in view. The zoom rail stays: the
+ * camera may pan and zoom. The scene takes it down when its watchers have
+ * gone; taps on the yard are refused by the scene itself (`YardScene.tap`).
+ */
+
+/** The banner's two lines. */
+export const WEATHER_LOCK_KICKER = "Weather anomaly detected";
+export const WEATHER_LOCK_TITLE = "Stay indoors!";
+
+/** What stays usable under the lock: the banner and the zoom rail (pan and zoom are allowed). */
+const KEPT = ".weather-lock, .yard-viewtools";
+
+/** The class on the screen's content layer while the lock is on: greys what it made inert. */
+export const WEATHER_LOCKED_CLASS = "weather-locked";
+
+export class WeatherLock {
+  readonly element: HTMLElement;
+  private host: HTMLElement | null = null;
+  private readonly locked = new Set<HTMLElement>();
+  private watcher: MutationObserver | null = null;
+
+  constructor() {
+    this.element = document.createElement("div");
+    this.element.className = "weather-lock";
+    const card = document.createElement("section");
+    card.className = "weather-lock__card";
+    card.setAttribute("role", "status");
+    card.setAttribute("aria-live", "assertive");
+    const kicker = document.createElement("p");
+    kicker.className = "weather-lock__kicker";
+    kicker.textContent = WEATHER_LOCK_KICKER;
+    const title = document.createElement("p");
+    title.className = "weather-lock__title";
+    title.textContent = WEATHER_LOCK_TITLE;
+    card.append(kicker, title);
+    this.element.append(card);
+  }
+
+  get shown(): boolean {
+    return this.host !== null;
+  }
+
+  /** Shows the banner on `host` (the screen's content layer) and locks everything else on it. */
+  show(host: HTMLElement): void {
+    if (this.host === host) return;
+    this.hide();
+    this.host = host;
+    host.append(this.element);
+    host.classList.add(WEATHER_LOCKED_CLASS);
+    for (const child of host.children) this.lock(child);
+    // A door or bar added while it plays (a notice, the chat) is locked too.
+    if (typeof MutationObserver !== "undefined") {
+      this.watcher = new MutationObserver((changes) => {
+        for (const change of changes) for (const node of change.addedNodes) this.lock(node);
+      });
+      this.watcher.observe(host, { childList: true });
+    }
+  }
+
+  /** Takes the banner down and gives every button back. */
+  hide(): void {
+    this.watcher?.disconnect();
+    this.watcher = null;
+    for (const element of this.locked) element.removeAttribute("inert");
+    this.locked.clear();
+    this.host?.classList.remove(WEATHER_LOCKED_CLASS);
+    this.element.remove();
+    this.host = null;
+  }
+
+  private lock(node: Node): void {
+    // The attribute, not the property: the greying CSS matches it, and a browser makes it inert.
+    if (!(node instanceof HTMLElement) || node.matches(KEPT) || node.hasAttribute("inert")) return;
+    node.setAttribute("inert", "");
+    this.locked.add(node);
+  }
+}

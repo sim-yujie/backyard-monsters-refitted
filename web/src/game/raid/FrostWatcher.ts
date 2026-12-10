@@ -1,11 +1,18 @@
 import { Assets, Container, Graphics, Rectangle, Sprite, Texture } from "pixi.js";
 import { depthKey, yardToWorld, type YardBounds } from "@/game/yard/YardGrid";
 import {
+  krampusPrintFiles,
+  layTrail,
   printFiles,
+  trailCopies,
   trailLayout,
+  trailLength,
+  trailStride,
   watcherAlpha,
   watcherFiles,
   watcherFrame,
+  WATCHER_WALK_SECONDS,
+  type LaidTrail,
   type TrailArt,
   type WorldPoint,
   type YardPoint,
@@ -158,12 +165,12 @@ export class FrostWatcher {
     else this.offset = offset;
   }
 
-  /** One frame, `t` seconds since it began to appear, `walk` its walk's seconds: its art frame and opacity. */
-  pose(t: number, walk?: number): void {
-    this.view.alpha = watcherAlpha(t, walk);
+  /** One frame, `t` seconds since it began to appear, walking at `speed` world px a second: its art frame and opacity. */
+  pose(t: number, speed?: number): void {
+    this.view.alpha = watcherAlpha(t);
     const art = this.art;
     if (art) {
-      const k = watcherFrame(t, art.idle, art.walk, walk, art.turn) - 1;
+      const k = watcherFrame(t, art.idle, art.walk, WATCHER_WALK_SECONDS, art.turn, speed) - 1;
       const frame = art.frames[k];
       if (frame) this.body.texture = frame;
       const shadow = art.shadows[k];
@@ -190,56 +197,73 @@ export interface PrintArt {
   readonly trail: Texture;
   readonly singles: readonly Texture[];
   readonly layout: ReturnType<typeof trailLayout>;
+  /** The trail picture's width, world px. */
+  readonly width: number;
 }
 
-/** Loads a footprints look; null when its art cannot be had (no prints are drawn then). */
-export const loadPrintArt = async (classic: boolean): Promise<PrintArt | null> => {
+/** Loads a footprints look, the shaman's or (scene 2) Krampus's; null when its art cannot be had (no prints are drawn then). */
+export const loadPrintArt = async (classic: boolean, krampus = false): Promise<PrintArt | null> => {
   try {
-    const files = printFiles(classic);
+    const files = krampus ? krampusPrintFiles(classic) : printFiles(classic);
     const json = (await (await fetch(files.json)).json()) as TrailArt;
     const [trail, ...singles] = await Promise.all([
       Assets.load<Texture>(files.trail),
       ...json.prints.map((print) => Assets.load<Texture>(`${files.dir}${print.file}`)),
     ]);
-    return { trail: trail!, singles, layout: trailLayout(json) };
+    return { trail: trail!, singles, layout: trailLayout(json), width: json.trail[0] / 2 };
   } catch (error) {
     console.error("The Frostmaw footprints' art did not load:", error);
     return null;
   }
 };
 
+/** A print look laid end to end often enough for a walk near the art's pace ({@link trailCopies}). */
+export const laidTrailOf = (art: PrintArt): LaidTrail =>
+  layTrail(art.layout, trailCopies(trailLength(art.layout, art.width), trailStride(art.layout)), art.width);
+
 /** Under every building and monster, as the ground is. */
 const GROUND_Z = -(2 ** 52);
 
 /**
- * The watcher's footprints at its spot: the single prints one by one as it
- * walks off them, then the whole trail (also on every later visit). A look
- * with no single prints (D) fades its trail in along the walk.
+ * A watcher's footprints at its spot: the single prints one by one as it
+ * walks off them, then the whole trail (also on every later visit), the
+ * trail's picture laid as often as {@link LaidTrail} says. A look with no
+ * single prints fades its trail in once it has walked off.
  */
 export class FrostFootprints {
   readonly view = new Container();
-  private readonly trail = new Sprite();
+  private readonly trails: Sprite[] = [];
   private readonly singles: Sprite[] = [];
 
-  constructor(private readonly art: PrintArt) {
+  constructor(
+    art: PrintArt,
+    private readonly laid: LaidTrail = laidTrailOf(art),
+  ) {
     this.view.eventMode = "none";
     this.view.zIndex = GROUND_Z;
-    const { origin } = art.layout;
     // `@2x` files load at resolution 2: drawn at game size as they are.
-    this.trail.texture = art.trail;
-    this.trail.position.set(origin.x, origin.y);
-    this.trail.visible = false;
-    this.view.addChild(this.trail);
-    art.layout.prints.forEach((print, index) => {
-      const sprite = new Sprite(art.singles[index]);
+    for (const origin of laid.origins) {
+      const trail = new Sprite(art.trail);
+      trail.position.set(origin.x, origin.y);
+      trail.visible = false;
+      this.trails.push(trail);
+      this.view.addChild(trail);
+    }
+    for (const print of laid.prints) {
+      const sprite = new Sprite(art.singles[print.index]);
       sprite.position.set(print.x, print.y);
       sprite.visible = false;
       this.singles.push(sprite);
       this.view.addChild(sprite);
-    });
+    }
   }
 
-  /** At the watcher's spot in this yard's world. */
+  /** World px from the first print to the last. */
+  get length(): number {
+    return this.laid.length;
+  }
+
+  /** At its walker's spot in this yard's world. */
   place(bounds: YardBounds, spot: YardPoint): void {
     const world = yardToWorld(bounds, spot.x, spot.y);
     this.view.position.set(world.x, world.y);
@@ -250,13 +274,12 @@ export class FrostFootprints {
     if (done || this.singles.length === 0) {
       for (const sprite of this.singles) sprite.visible = false;
       // A trail with no single prints shows once it has walked off (it would show ahead of its feet).
-      this.trail.visible = done;
-      this.trail.alpha = 1;
+      for (const trail of this.trails) trail.visible = done;
       return;
     }
-    this.trail.visible = false;
+    for (const trail of this.trails) trail.visible = false;
     // A print shows once its foot has lifted: a stride behind.
-    this.art.layout.prints.forEach((print, index) => {
+    this.laid.prints.forEach((print, index) => {
       this.singles[index]!.visible = walked >= print.along + 14;
     });
   }

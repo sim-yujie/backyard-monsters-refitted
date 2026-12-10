@@ -19,7 +19,7 @@
 
 /* ── Modern: scrap metal and bone ───────────────────────────────────────── */
 
-:root[data-skin="scrap"] :is(.panel, .stay-protected, .presence-check, .chat-box--open, .mr1, .maint-banner__card, .maint-card) {
+:root[data-skin="scrap"] :is(.panel, .stay-protected, .presence-check, .chat-box--open, .mr1, .maint-banner__card, .weather-lock__card, .maint-card) {
   --skin-frame: url("/ui/skin/scrap/frame.webp");
   --skin-frame-slice: 100;
   --skin-frame-width: 50px;
@@ -91,7 +91,7 @@
 
 /* ── Classic: Flash refreshed ───────────────────────────────────────────── */
 
-:root[data-skin="flash"] :is(.panel, .stay-protected, .presence-check, .chat-box--open, .mr1, .maint-banner__card, .maint-card) {
+:root[data-skin="flash"] :is(.panel, .stay-protected, .presence-check, .chat-box--open, .mr1, .maint-banner__card, .weather-lock__card, .maint-card) {
   --skin-frame: url("/ui/skin/flash/frame.webp");
   --skin-frame-slice: 95;
   --skin-frame-width: 47.5px;
@@ -167,7 +167,7 @@
 
 /* Also the cards that float over the game: "Stay protected?", the quick
    check, world chat open and Map Room 1. */
-:root[data-skin] :is(.panel, .stay-protected, .presence-check, .chat-box--open, .mr1, .maint-banner__card, .maint-card) {
+:root[data-skin] :is(.panel, .stay-protected, .presence-check, .chat-box--open, .mr1, .maint-banner__card, .weather-lock__card, .maint-card) {
   color: var(--colour-text);
   background: none;
   border-style: solid;
@@ -997,12 +997,12 @@
 /* ── Floating cards: the window's frame, without a title sign ─────────── */
 
 /* A card is smaller than a window: the phone's thinner frame. */
-:root[data-skin="scrap"] :is(.stay-protected, .presence-check, .chat-box--open, .maint-banner__card, .maint-card) {
+:root[data-skin="scrap"] :is(.stay-protected, .presence-check, .chat-box--open, .maint-banner__card, .weather-lock__card, .maint-card) {
   --skin-frame-width: 32px;
   --skin-edge: 15px;
 }
 
-:root[data-skin="flash"] :is(.stay-protected, .presence-check, .chat-box--open, .maint-banner__card, .maint-card) {
+:root[data-skin="flash"] :is(.stay-protected, .presence-check, .chat-box--open, .maint-banner__card, .weather-lock__card, .maint-card) {
   --skin-frame-width: 30px;
   --skin-edge: 16px;
 }

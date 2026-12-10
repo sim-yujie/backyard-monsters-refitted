@@ -1,0 +1,69 @@
+{
+ "trail": [
+  275,
+  164
+ ],
+ "ground": [
+  128,
+  128,
+  128
+ ],
+ "from": "frost-chain-art prints take 1 (c1/prints-c.png), cloven hooves, staff holes erased",
+ "prints": [
+  {
+   "file": "prints-K.classic-p1@2x.png",
+   "at": [
+    1,
+    118
+   ],
+   "size": [
+    55,
+    46
+   ]
+  },
+  {
+   "file": "prints-K.classic-p2@2x.png",
+   "at": [
+    57,
+    85
+   ],
+   "size": [
+    48,
+    44
+   ]
+  },
+  {
+   "file": "prints-K.classic-p3@2x.png",
+   "at": [
+    117,
+    61
+   ],
+   "size": [
+    46,
+    41
+   ]
+  },
+  {
+   "file": "prints-K.classic-p4@2x.png",
+   "at": [
+    171,
+    27
+   ],
+   "size": [
+    61,
+    39
+   ]
+  },
+  {
+   "file": "prints-K.classic-p5@2x.png",
+   "at": [
+    231,
+    0
+   ],
+   "size": [
+    44,
+    37
+   ]
+  }
+ ]
+}
