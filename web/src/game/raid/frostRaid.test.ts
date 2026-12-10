@@ -6,6 +6,7 @@ import {
   FROSTMAW_LORE,
   championSilhouetteArt,
   frostmawPicture,
+  hidesFrostmaw,
   isMystery,
   raidTribeTitle,
   showsReveal,
@@ -36,6 +37,16 @@ describe("a frost raid's names", () => {
     expect(showsReveal({ tribe: "Frost", reveal: true })).toBe(true);
     expect(showsReveal({ tribe: "Frost" })).toBe(false);
     expect(showsReveal({ tribe: "Kozu", reveal: true })).toBe(false);
+  });
+
+  it("a result hides Frostmaw after the chain's steps 3 and 4 only (owner, 10 Dec 2026)", () => {
+    expect(hidesFrostmaw({ tribe: "Frost", chainStep: 3 })).toBe(true);
+    expect(hidesFrostmaw({ tribe: "Frost", chainStep: 4 })).toBe(true);
+    expect(hidesFrostmaw({ tribe: "Frost", chainStep: 5, reveal: true })).toBe(false);
+    expect(hidesFrostmaw({ tribe: "Frost", chainStep: 5 })).toBe(false);
+    expect(hidesFrostmaw({ tribe: "Frost", reveal: true })).toBe(false);
+    expect(hidesFrostmaw({ tribe: "Frost" })).toBe(false);
+    expect(hidesFrostmaw({ tribe: "Kozu", chainStep: 3 })).toBe(false);
   });
 
   it("tells the owner's pick of the lore lines, short enough for a phone", () => {
