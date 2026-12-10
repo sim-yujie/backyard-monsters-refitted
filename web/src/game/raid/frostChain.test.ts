@@ -9,8 +9,7 @@ import {
   watcherAlpha,
   watcherFrame,
   watcherWalked,
-  WATCHER_DELAY_MAX_SECONDS,
-  WATCHER_DELAY_MIN_SECONDS,
+  WATCHER_DELAY_SECONDS,
   WATCHER_FADE_IN_SECONDS,
   WATCHER_STAND_SECONDS,
   WATCHER_TURN_SECONDS,
@@ -20,6 +19,12 @@ import {
   stormDue,
   watcherDelayMs,
   watcherDue,
+  watcherComes,
+  watcherKey,
+  watcherSeen,
+  markWatcherSeen,
+  forgetWatcherSeen,
+  watcherSeenKey,
   watcherPhase,
   watcherSpot,
   frostWatchMargin,
@@ -52,12 +57,78 @@ describe("what the load's frostchain draws", () => {
   });
 });
 
+describe("the watcher comes back until it has been seen (owner, 10 Dec 2026)", () => {
+  const NOW = 500;
+  const memory = (): Storage => {
+    const kept = new Map<string, string>();
+    return {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+      removeItem: (key: string) => void kept.delete(key),
+      clear: () => kept.clear(),
+      key: () => null,
+      get length() {
+        return kept.size;
+      },
+    };
+  };
+
+  it("comes on the load that played step 2", () => {
+    expect(watcherComes(state(2, 2), false, NOW)).toBe(true);
+  });
+
+  it("comes again on a later visit when it never appeared, until step 3 is due", () => {
+    expect(watcherComes(state(2, null), false, NOW)).toBe(true);
+    expect(watcherComes(state(2, null), false, 999)).toBe(true);
+    // Step 3's time come (its raid warned or held back): the chain is never held for the watcher.
+    expect(watcherComes(state(2, null), false, 1000)).toBe(false);
+  });
+
+  it("never once it has appeared", () => {
+    expect(watcherComes(state(2, 2), true, NOW)).toBe(false);
+    expect(watcherComes(state(2, null), true, NOW)).toBe(false);
+  });
+
+  it("never after step 3, before step 2, or outside the run", () => {
+    expect(watcherComes(state(3, null), false, NOW)).toBe(false);
+    expect(watcherComes(state(4, null), false, NOW)).toBe(false);
+    expect(watcherComes(state(1, 1), false, NOW)).toBe(false);
+    expect(watcherComes(state(1, null), false, NOW)).toBe(false);
+    expect(watcherComes(null, false, NOW)).toBe(false);
+  });
+
+  it("is seen per step-2 play and per yard, in this browser", () => {
+    const store = memory();
+    expect(watcherKey(state(2, 2))).toBe("1000");
+    expect(watcherKey(state(3, null))).toBeNull();
+    expect(watcherSeen(state(2, 2), "1001", store)).toBe(false);
+    markWatcherSeen(state(2, 2), "1001", store);
+    expect(store.getItem(watcherSeenKey("1001"))).toBe("1000");
+    // The visit that played it and every later one in the same play.
+    expect(watcherSeen(state(2, 2), "1001", store)).toBe(true);
+    expect(watcherSeen(state(2, null), "1001", store)).toBe(true);
+    // Another player's yard in the same browser, or step 2 played again (another nextAt): not seen.
+    expect(watcherSeen(state(2, null), "2002", store)).toBe(false);
+    expect(watcherSeen({ ...state(2, null), nextAt: 9000 }, "1001", store)).toBe(false);
+    forgetWatcherSeen("1001", store);
+    expect(watcherSeen(state(2, null), "1001", store)).toBe(false);
+  });
+
+  it("never marks outside step 2, and a storage that throws only means it may come once more", () => {
+    const store = memory();
+    markWatcherSeen(state(3, null), "1001", store);
+    expect(store.length).toBe(0);
+    const broken = { ...memory(), getItem: () => { throw new Error("denied"); }, setItem: () => { throw new Error("full"); } } as Storage;
+    expect(() => markWatcherSeen(state(2, 2), "1001", broken)).not.toThrow();
+    expect(watcherSeen(state(2, 2), "1001", broken)).toBe(false);
+    expect(watcherSeen(state(2, 2), "1001", null)).toBe(false);
+  });
+});
+
 describe("the watcher's timing", () => {
-  it("comes 1 to 5 minutes into the visit", () => {
-    expect(watcherDelayMs(() => 0)).toBe(WATCHER_DELAY_MIN_SECONDS * 1000);
-    expect(watcherDelayMs(() => 0.999999)).toBeLessThanOrEqual(WATCHER_DELAY_MAX_SECONDS * 1000);
-    expect(WATCHER_DELAY_MIN_SECONDS).toBe(60);
-    expect(WATCHER_DELAY_MAX_SECONDS).toBe(300);
+  it("comes 5 s into the visit (owner, 10 Dec 2026): after the storm's 2 s sweep, before a player wanders off", () => {
+    expect(WATCHER_DELAY_SECONDS).toBe(5);
+    expect(watcherDelayMs()).toBe(5000);
   });
 
   it("fades in, stands about 30 s, walks off, then is gone", () => {

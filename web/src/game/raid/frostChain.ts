@@ -9,19 +9,24 @@ import { artUrl } from "../../artUrl";
  *
  * - Steps 1 and 2: a heavy snowstorm for this visit, over whatever weather
  *   the player picked (`YardRenderer.setFrostStorm`), until they leave the
- *   yard. It never comes back on a later visit.
- * - Step 2: the Frostmaw watcher outside the yard's north-east border, a random
- *   {@link WATCHER_DELAY_MIN_SECONDS}-{@link WATCHER_DELAY_MAX_SECONDS} s
- *   into the visit, standing {@link WATCHER_STAND_SECONDS} s, then walking
- *   off. Gone from the yard before then: missed, for good.
+ *   yard.
+ * - Step 2: the Frostmaw watcher outside the yard's north-east border,
+ *   {@link WATCHER_DELAY_SECONDS} s into the visit (owner, 10 Dec 2026: the
+ *   storm and the yard on screen first, but soon, before a player reloads or
+ *   opens the map), standing {@link WATCHER_STAND_SECONDS} s, then walking
+ *   off. A player gone from the yard before it appeared gets it again, with
+ *   the storm, on their next visit until it has ({@link watcherComes}); once
+ *   it has faded in it is seen ({@link markWatcherSeen}), left before it
+ *   walks off or not. Never after step 3 is due.
  * - Its footprints at that spot on every visit until step 3, leading away
  *   from the yard: they never cross the plot.
  *
  * Steps 3-5 are frost raids, warned and fought by the wild raid's own screens
  * (`frostRaid.ts`): nothing here.
  *
- * Pure but for {@link watcherLook}'s and {@link watcherDelayOverride}'s read
- * of the page's address in a development build.
+ * Pure but for {@link watcherDelayOverride}'s read of the page's address in
+ * a development build, and the seen mark's read and write of this browser's
+ * storage ({@link watcherSeen}, {@link markWatcherSeen}).
  */
 
 /** The chain's word on this load, or null outside a Frostmaw run. */
@@ -45,12 +50,19 @@ export const footprintsShown = (state: FrostChainLoadState | null): boolean =>
 export const playedKey = (state: FrostChainLoadState | null): string | null =>
   stormDue(state) ? `${state!.played}:${state!.nextAt ?? 0}` : null;
 
-/* ── The watcher's timing (owner, 8 Dec 2026) ─────────────────────────── */
+/* ── The watcher's timing (owner, 8 and 10 Dec 2026) ─────────────────── */
 
-/** The earliest the watcher appears, seconds into the visit. */
-export const WATCHER_DELAY_MIN_SECONDS = 60;
-/** The latest. */
-export const WATCHER_DELAY_MAX_SECONDS = 300;
+/**
+ * When the watcher comes, seconds into the visit (owner, 10 Dec 2026; was a
+ * random 1-5 minutes, which players left or reloaded before): after the
+ * storm's sweep (`frostSnow.ts` `SWEEP_SECONDS`, 2 s) and the yard drawn.
+ */
+export const WATCHER_DELAY_SECONDS = 5;
+/**
+ * Due, but the yard not ready for it (the page hidden, a window or the Build
+ * menu over the yard, the yard not drawn yet): it looks again this often, ms.
+ */
+export const WATCHER_RETRY_MS = 500;
 /** How long it fades in out of the storm (smoothstepped, neon r1). */
 export const WATCHER_FADE_IN_SECONDS = 3;
 /** How long it stands and watches (owner: "~30 s"). */
@@ -67,9 +79,85 @@ export const WATCHER_WALK_SPEED = 48;
 export const WATCHER_IDLE_FPS = 5;
 export const WATCHER_WALK_FPS = 9;
 
-/** The watcher's delay for this visit, ms: uniform over 1-5 minutes. */
-export const watcherDelayMs = (random: () => number = Math.random): number =>
-  Math.round((WATCHER_DELAY_MIN_SECONDS + random() * (WATCHER_DELAY_MAX_SECONDS - WATCHER_DELAY_MIN_SECONDS)) * 1000);
+/** The watcher's delay for this visit, ms. */
+export const watcherDelayMs = (): number => WATCHER_DELAY_SECONDS * 1000;
+
+/* ── Until it has been seen (owner, 10 Dec 2026) ──────────────────────── */
+
+/**
+ * The step-2 play the watcher belongs to, as a key: the time the run's next
+ * step may come, which only that play of step 2 gives (a new run, or step 2
+ * played again, gives another). Null when step 2 is not the last step done.
+ */
+export const watcherKey = (state: FrostChainLoadState | null): string | null =>
+  state?.step === 2 && state.nextAt !== null ? String(state.nextAt) : null;
+
+/**
+ * Whether the watcher comes on this yard visit: step 2 played on this load,
+ * or on an earlier one where the player left before it appeared, until step
+ * 3 is due (`now`, unix seconds, before `nextAt`: the chain is never held
+ * for it). Never once `seen` ({@link watcherSeen}).
+ */
+export const watcherComes = (state: FrostChainLoadState | null, seen: boolean, now: number): boolean => {
+  if (state?.step !== 2 || seen) return false;
+  if (state.played === 2) return true;
+  return state.footprints && state.nextAt !== null && now < state.nextAt;
+};
+
+/**
+ * Where this browser keeps that the watcher of a player's main yard (`baseid`)
+ * has been seen: its {@link watcherKey}. Kept here, not on the server (the
+ * brief allows either): a "seen" lost to another browser only shows it once
+ * more, and the chain's server rules stay as they are.
+ */
+export const watcherSeenKey = (baseid: string | number): string => `bymr.frostWatcherSeen.${baseid}`;
+
+const storage = (): Storage | null => {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+};
+
+/** Whether this browser has seen the watcher of this step-2 play on the yard `baseid`. */
+export const watcherSeen = (
+  state: FrostChainLoadState | null,
+  baseid: string | number,
+  store: Storage | null = storage(),
+): boolean => {
+  const key = watcherKey(state);
+  if (key === null) return false;
+  try {
+    return store?.getItem(watcherSeenKey(baseid)) === key;
+  } catch {
+    return false;
+  }
+};
+
+/** Keeps that the watcher of this step-2 play has been seen (it faded in) on the yard `baseid`. */
+export const markWatcherSeen = (
+  state: FrostChainLoadState | null,
+  baseid: string | number,
+  store: Storage | null = storage(),
+): void => {
+  const key = watcherKey(state);
+  if (key === null) return;
+  try {
+    store?.setItem(watcherSeenKey(baseid), key);
+  } catch {
+    // Private mode or full storage: it may come once more.
+  }
+};
+
+/** Forgets the seen mark of the yard `baseid` (development: to see it again). */
+export const forgetWatcherSeen = (baseid: string | number, store: Storage | null = storage()): void => {
+  try {
+    store?.removeItem(watcherSeenKey(baseid));
+  } catch {
+    // Nothing kept.
+  }
+};
 
 /** Where the watcher is, `t` seconds after it began to appear. */
 export type WatcherPhase =

@@ -1,13 +1,16 @@
 import { devFrostChain, makeRaidDue } from "@/api/raid";
 import { classicLook } from "@/game/classicLook";
 import {
-  footprintsShown,
+  WATCHER_RETRY_MS,
+  forgetWatcherSeen,
   frostChainOf,
+  markWatcherSeen,
   playedKey,
+  watcherComes,
   watcherDelayMs,
   watcherDelayOverride,
-  watcherDue,
   watcherPhase,
+  watcherSeen,
   watcherSpot,
   walkSecondsFor,
   watcherWalked,
@@ -23,9 +26,11 @@ import { YARD_PLUGINS, type YardPlugin } from "../yardPlugins";
  * 2: the heavy snowstorm for this visit (`YardRenderer.setFrostStorm`), gone
  * when the player leaves the yard (the map, another yard, an attack), kept
  * when the yard's store is only read afresh. Step 2: the
- * watcher just outside the north-east border a random 1-5 minutes in, the camera
- * gliding to it once and back (`watcherGlide.ts`), and its footprints
- * as it walks off. The footprints again on every later visit until step 3.
+ * watcher just outside the north-east border 5 s in (owner, 10 Dec 2026),
+ * the camera gliding to it once and back (`watcherGlide.ts`), and its
+ * footprints as it walks off. Left before it appeared: the storm and the
+ * watcher again on the next visit, until it has (`watcherComes`). The
+ * footprints on every later visit until step 3.
  */
 
 /** The step last played, so a yard opened again on the same answer plays it once ({@link playedKey}). */
@@ -46,8 +51,14 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
   const state = frostChainOf(store.save);
   if (!state) return;
   const key = playedKey(state);
-  const storm = key !== null && key !== playedStep;
-  const watching = storm && watcherDue(state);
+  const baseid = store.save.baseid;
+  const now = Number(store.save.currenttime) || Date.now() / 1000;
+  // The watcher comes on the visit that played step 2, and again on later ones until it has appeared.
+  const watching = watcherComes(state, watcherSeen(state, baseid), now);
+  // The storm: a step played on this answer, once; or the watcher's return, with its storm.
+  const storm = (key !== null && key !== playedStep) || (watching && !renderer.frostStorm);
+  /** The prints lie as the yard opens: step 2 done and the watcher not coming to make them. */
+  const printsAtOpen = state.footprints && !watching;
   const classic = classicLook();
 
   let alive = true;
@@ -59,8 +70,7 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
   let prints: FrostFootprints | null = null;
   // Fetched as the yard opens, so the watcher is ready when it comes.
   const watcherArt = watching ? loadWatcherArt(classic) : null;
-  const printArt: Promise<PrintArt | null> | null =
-    watching || footprintsShown(state) ? loadPrintArt(classic) : null;
+  const printArt: Promise<PrintArt | null> | null = watching || printsAtOpen ? loadPrintArt(classic) : null;
 
   const spot = () => {
     const shown = renderer.shown?.bounds;
@@ -90,6 +100,17 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
     scene.selectedBuilding() !== null ||
     scene.carrying() ||
     scene.plannerOpen();
+
+  /**
+   * Something over the yard a player would miss the watcher behind: a window,
+   * pop-up, the Build menu, the Planner, or the page not shown. It waits.
+   */
+  const yardHidden = (): boolean =>
+    document.hidden ||
+    overlay.modal.childElementCount > 0 ||
+    document.querySelector(".popup-backdrop, .build-menu") !== null ||
+    scene.plannerOpen() ||
+    !renderer.shown?.bounds;
 
   const stopGlide = (): void => {
     glide?.cancel();
@@ -131,9 +152,15 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
     }
     trail?.show(0, false);
     const started = performance.now();
+    let seen = false;
     const step = (now: number): void => {
       if (!alive || !watcher) return;
       const t = (now - started) / 1000;
+      // Faded in: seen, even if the player leaves before it walks off (owner, 10 Dec 2026).
+      if (!seen && watcherPhase(t, seconds).kind !== "fadeIn") {
+        seen = true;
+        markWatcherSeen(state, baseid);
+      }
       const here = renderer.shown?.bounds;
       if (here) watcher.place(here, spot() ?? at);
       const walked = watcherWalked(t, seconds);
@@ -151,12 +178,20 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
     frame = requestAnimationFrame(step);
   };
 
-  if (footprintsShown(state)) void layPrints().then((laid) => laid?.show(0, true));
+  /** Due: it comes when the yard is in view, else looks again shortly. */
+  const appearWhenShown = (): void => {
+    timer = null;
+    if (!alive) return;
+    if (yardHidden()) timer = setTimeout(appearWhenShown, WATCHER_RETRY_MS);
+    else void appear();
+  };
+
+  if (printsAtOpen) void layPrints().then((laid) => laid?.show(0, true));
   if (storm) {
-    playedStep = key;
+    if (key !== null) playedStep = key;
     renderer.setFrostStorm(true, "sweep");
-    if (watching) timer = setTimeout(() => void appear(), watcherDelayOverride() ?? watcherDelayMs());
   }
+  if (watching) timer = setTimeout(appearWhenShown, watcherDelayOverride() ?? watcherDelayMs());
   if (import.meta.env.DEV) {
     // For the checks and clips: the watcher now, the camera on its spot, the storm by hand.
     (globalThis as Record<string, unknown>)["__frostChain"] = {
@@ -180,6 +215,8 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
       set: (options: Parameters<typeof devFrostChain>[0]) => devFrostChain(options),
       // A wild raid due now (`raid/dev/due`): after the chain, half of them are Frostmaw's.
       due: () => makeRaidDue(),
+      // Forgets that the watcher was seen in this browser: the next yard visit brings it again.
+      forget: () => forgetWatcherSeen(baseid),
       state,
     };
   }
@@ -196,8 +233,8 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
     }
     // The storm stays while the player stays: this teardown is also the yard's store being
     // read afresh (a repair done, a reload). Leaving the yard screen destroys the renderer
-    // and the storm with it; another yard in the same screen ends it above. It never
-    // comes back (owner, 8 Dec 2026): the next load does not play the step again.
+    // and the storm with it; another yard in the same screen ends it above. It comes
+    // back on a later visit only with the watcher not yet seen (owner, 10 Dec 2026).
     if (import.meta.env.DEV) delete (globalThis as Record<string, unknown>)["__frostChain"];
   };
 };
