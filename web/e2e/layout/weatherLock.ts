@@ -13,7 +13,10 @@ import type { Profile } from "./profiles";
  * 10 Dec 2026: it may stand over the greyed buttons, but not over the zoom
  * rail, which stays usable), with its close X wholly on the screen, at least
  * 44 px, the top thing at its middle and not inert. A tap on the X takes the
- * banner away and leaves the yard locked.
+ * banner away and leaves the yard locked and greyed — tapped with a real
+ * finger on every touch profile (banner-tap, 10 Dec 2026), because the mouse
+ * click this check used before worked while the owner's iPhone could not
+ * close the sign at all.
  *
  * The X must also SIT ON the card, as every window's does (owner, 10 Dec
  * 2026: on his phone it floated off the corner, "the cancel button is
@@ -69,7 +72,7 @@ const measure = ({ tolerance, centreSlack, minTap, minXOnCard, keepClear }: Args
   const dy = (c.top + c.bottom) / 2 - vh / 2;
   if (Math.abs(dx) > centreSlack || Math.abs(dy) > centreSlack)
     problems.push(`the banner is not in the middle of the screen (${Math.round(dx)}, ${Math.round(dy)} px off)`);
-  const close = card.querySelector<HTMLElement>(".weather-lock__close");
+  const close = wrap.querySelector<HTMLElement>(".weather-lock__close");
   const xr = close?.getBoundingClientRect();
   if (!close || !xr || !shown(close)) problems.push("the banner has no close X");
   else {
@@ -128,8 +131,10 @@ const measure = ({ tolerance, centreSlack, minTap, minXOnCard, keepClear }: Args
     for (const [where, x, y] of points) {
       if (x < 0 || y < 0 || x >= vw || y >= vh) continue;
       const top = document.elementFromPoint(x, y);
-      // A corner under the X is the banner's own.
-      if (!top || !card.contains(top))
+      // A corner under the X is the banner's own: the X hangs off the box
+      // around the sign, not off the card, so it is a cousin of the card and
+      // `card.contains` would call it a stranger (banner-tap, 10 Dec 2026).
+      if (!top || !wrap.contains(top))
         problems.push(`something covers the banner's ${where}: ${top ? `.${[...top.classList].join(".") || top.tagName}` : "nothing"}`);
     }
   } finally {
@@ -171,16 +176,35 @@ export const checkWeatherLock = async (page: Page, profile: Profile): Promise<st
       minXOnCard: MIN_X_ON_CARD,
       keepClear: KEEP_CLEAR,
     });
-    // The X: the banner goes, the yard stays locked.
+    // The X: the banner goes, the yard stays locked. With a REAL FINGER on a
+    // touch screen, never a mouse click (banner-tap, 10 Dec 2026: the owner's
+    // iPhone could not close the sign while the mouse click this check used
+    // worked everywhere, so the check passed and a dead X shipped). A phone
+    // sends `touchstart`/`touchend` and only then, if it decided the touch was
+    // a plain tap, a `click`; a mouse sends the click straight away. Tapping
+    // through the touch screen is the only way to tell the two apart.
     if (report.problems.length === 0) {
-      await page.locator(".weather-lock__close").click({ timeout: 5_000 });
-      await page.waitForTimeout(200);
+      const spot = await page.evaluate(() => {
+        const close = document.querySelector(".weather-lock__close");
+        if (!close) return null;
+        const r = close.getBoundingClientRect();
+        return { x: Math.round((r.left + r.right) / 2), y: Math.round((r.top + r.bottom) / 2) };
+      });
+      if (!spot) report.problems.push("the X went before it could be tapped");
+      else if (profile.touch) await page.touchscreen.tap(spot.x, spot.y);
+      else await page.mouse.click(spot.x, spot.y);
+      await page.waitForTimeout(300);
       const after = await page.evaluate(() => ({
         banner: document.querySelector(".weather-lock") !== null,
         locked: document.querySelector(".overlay__layer.weather-locked > [inert]") !== null,
+        greyed: [...document.querySelectorAll(".overlay__layer.weather-locked > [inert]")].some(
+          (node) => getComputedStyle(node).filter.includes("grayscale"),
+        ),
       }));
-      if (after.banner) report.problems.push("a tap on the X left the banner");
-      if (!after.locked) report.problems.push("a tap on the X unlocked the yard");
+      const how = profile.touch ? "A touch tap" : "A click";
+      if (after.banner) report.problems.push(`${how} on the X left the banner`);
+      if (!after.locked) report.problems.push(`${how} on the X unlocked the yard`);
+      else if (!after.greyed) report.problems.push(`${how} on the X left the locked yard un-greyed`);
     }
     test.info().annotations.push({ type: "layout", description: `Weather lock banner: ${report.notes.join(" | ")}` });
     if (report.problems.length > 0) {

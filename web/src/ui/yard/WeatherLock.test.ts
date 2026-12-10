@@ -92,6 +92,37 @@ describe("WeatherLock (Frostmaw's scene lock, owner 10 Dec 2026)", () => {
     expect(content.classList.contains(WEATHER_LOCKED_CLASS)).toBe(false);
   });
 
+  it("closes on a finger's lift, not only on the click a phone may never send (banner-tap, 10 Dec 2026)", () => {
+    const { content } = screen();
+    const root = document.body.appendChild(document.createElement("div"));
+    for (const lift of ["touchend", "pointerup"] as const) {
+      const lock = new WeatherLock();
+      lock.show(content, root);
+      const close = root.querySelector<HTMLButtonElement>(".weather-lock__close");
+      expect(close).not.toBeNull();
+      const event = new Event(lift, { bubbles: true, cancelable: true });
+      close!.dispatchEvent(event);
+      expect(lock.bannerShown).toBe(false);
+      // The lock itself stays on: the yard is still locked and greyed.
+      expect(lock.shown).toBe(true);
+      expect(content.classList.contains(WEATHER_LOCKED_CLASS)).toBe(true);
+      // The touch's end is cancelled, so no late click lands on what is under the finger.
+      if (lift === "touchend") expect(event.defaultPrevented).toBe(true);
+      lock.hide();
+    }
+  });
+
+  it("hangs its X off a plain box, not off the painted card (banner-tap, 10 Dec 2026)", () => {
+    const { content } = screen();
+    const root = document.body.appendChild(document.createElement("div"));
+    const lock = new WeatherLock();
+    lock.show(content, root);
+    const close = root.querySelector<HTMLElement>(".weather-lock__close");
+    expect(close?.parentElement?.className).toBe("weather-lock__box");
+    expect(close?.closest(".weather-lock__card")).toBeNull();
+    expect(root.querySelector(".weather-lock__box > .weather-lock__card")).not.toBeNull();
+  });
+
   it("shown twice is shown once; hidden when not shown is harmless", () => {
     const { content } = screen();
     const lock = new WeatherLock();

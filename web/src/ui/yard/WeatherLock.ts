@@ -15,6 +15,30 @@
  * It stands in the middle of the screen with a close X on its corner (owner,
  * 10 Dec 2026): the X takes the banner away for the rest of the scene, the
  * buttons stay locked until the watchers have gone.
+ *
+ * The X is built so that a finger always reaches it (banner-tap, 10 Dec 2026:
+ * on the owner's iPhone the X was "completely dead" — the sign did not even
+ * flinch — while a mouse click and a Playwright touch tap both worked in
+ * headless WebKit and Chromium). Three things that only a real phone would
+ * trip over were taken out of its way:
+ *
+ * 1. The X is no longer a child of the card. The card is painted art in both
+ *    looks (`skin.css`: a `border-image` frame and `filter: drop-shadow`), so
+ *    a browser draws it in a layer of its own, and the X hangs 12 px above and
+ *    8 px past the card's edge — outside that layer's box. It now hangs off a
+ *    plain wrapper (`.weather-lock__box`) that has no art, no filter and no
+ *    blur, so nothing has to hit-test a button that sticks out of a composited
+ *    layer.
+ * 2. Its parent takes taps. Before, the X was the one `pointer-events: auto`
+ *    thing inside a screen-wide `pointer-events: none` sheet; now the wrapper
+ *    around the sign takes taps too, so the X is an ordinary button inside an
+ *    ordinary parent, as every other button of the game is. The card itself
+ *    still lets taps through, so the yard can be panned over the sign.
+ * 3. It does not wait for the `click` a tap may never send. A phone only
+ *    sends `click` after a touch it decided was a plain tap; a double tap, or
+ *    the smallest slide, sends none. The X closes on the finger's lift
+ *    (`touchend`/`pointerup`) as well, the way the game's steppers and held
+ *    buttons already do (`ui/QuantityStepper.ts`, `ui/holdPress.ts`).
  */
 
 /** The banner's close X: its name for screen readers and the layout check (starts "Close"). */
@@ -40,6 +64,9 @@ export class WeatherLock {
   constructor() {
     this.element = document.createElement("div");
     this.element.className = "weather-lock";
+    // The sign and its X together, on a plain wrapper: see (1) and (2) above.
+    const box = document.createElement("div");
+    box.className = "weather-lock__box";
     const card = document.createElement("section");
     card.className = "weather-lock__card";
     card.setAttribute("role", "status");
@@ -55,9 +82,24 @@ export class WeatherLock {
     close.className = "btn btn--ghost btn--icon weather-lock__close";
     close.setAttribute("aria-label", WEATHER_LOCK_CLOSE_LABEL);
     close.textContent = "×";
+    // A finger's lift closes it, not only the `click` a phone may never send
+    // (see (3) above). Cancelling the touch's end stops the late click that
+    // would otherwise follow it into whatever is under the finger by then,
+    // as `game/TapClickGuard.ts` does for the yard's own taps. A mouse and
+    // the keyboard still arrive as `click`; `dismiss` is safe to call twice.
+    close.addEventListener("touchend", (event) => {
+      if (event.cancelable) event.preventDefault();
+      this.dismiss();
+    });
+    close.addEventListener("pointerup", (event) => {
+      // Only the main button: the right and middle ones belong to context menus.
+      if (typeof event.button === "number" && event.button > 0) return;
+      this.dismiss();
+    });
     close.addEventListener("click", () => this.dismiss());
-    card.append(kicker, title, close);
-    this.element.append(card);
+    card.append(kicker, title);
+    box.append(card, close);
+    this.element.append(box);
   }
 
   /** Whether the lock is on (the banner may have been closed with its X). */
