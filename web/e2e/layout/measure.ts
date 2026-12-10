@@ -12,6 +12,7 @@
  * - its close button, title and tabs are on the screen and nothing covers
  *   the close button (tabs further down a list that scrolls, such as the
  *   Champion's Mode tabs, are out of sight until it scrolls: not judged);
+ * - its title's words are whole on its sign, never cut with "…";
  * - its list (the biggest box that scrolls, else the body) shows at least a
  *   few rows (`minList` px), or all of its content when that is shorter; a
  *   window that already fills the screen below the top bar cannot give its
@@ -217,6 +218,21 @@ export const checkWindow = (args: CheckArgs): CheckReport => {
   if (title && shown(title) && height(boxOf(title)) > 1) {
     if (height(visibleBox(title)) < height(boxOf(title)) * 0.5)
       problems.push("title is cut off");
+    // Its words whole on the sign (owner, 10 Dec 2026): never "Your worker
+    // struck g…". A long title steps smaller, then onto two lines
+    // (web/src/ui/titleFit.ts); words still wider (or, on two lines, taller)
+    // than their box are cut.
+    const words = title as HTMLElement;
+    const wrapped = words.dataset["titleFit"] === "wrap";
+    // Two lines at most: a third runs off the sign's painted band.
+    const range = document.createRange();
+    range.selectNodeContents(words);
+    const pastTwoLines = range.getBoundingClientRect().height > parseFloat(getComputedStyle(words).fontSize) * 2.8;
+    if (
+      words.scrollWidth > words.clientWidth + tol ||
+      (wrapped && (words.scrollHeight > words.clientHeight + tol || pastTwoLines))
+    )
+      problems.push(`title "${words.textContent ?? ""}" is cut on its sign`);
   } else {
     notes.push("no drawn .panel__title (painted or hidden title)");
   }

@@ -693,6 +693,26 @@ export const openDamageWindow = async (page: Page): Promise<boolean> => {
 };
 
 /**
+ * The golden mushroom's pop-up in its Halloween dress, from the build's
+ * preview (`__goldenMushroom("halloween")`): "Your worker found a
+ * jack-o'-lantern!", the longest title on a pop-up as narrow as they come,
+ * whose words must stay whole on its sign (owner, 10 Dec 2026). Closed by
+ * `closeAll` the way it opened.
+ */
+export const openLongTitle = async (page: Page): Promise<boolean> => {
+  const opened = await page.evaluate(() => {
+    const open = (globalThis as Record<string, unknown>)["__goldenMushroom"];
+    if (typeof open !== "function") return false;
+    const shut = (open as (season: string) => unknown)("halloween");
+    (globalThis as Record<string, unknown>)["__repeatSheetClose"] = shut;
+    return typeof shut === "function";
+  });
+  if (!opened) return false;
+  await page.locator(".overlay__layer .mushroom-reward").first().waitFor({ timeout: 10_000 });
+  return true;
+};
+
+/**
  * Frostmaw's frost raid alert (beta 10) as a mystery at its busiest, from the
  * build's preview (`__raidAlert(0, 0, "mystery")`): Threat 14, 4 sides,
  * Krampus's card and three monster cards as silhouettes, "+??? more". Closed

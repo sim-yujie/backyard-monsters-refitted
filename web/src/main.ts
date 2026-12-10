@@ -184,6 +184,16 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       return modal ? previewDamageWindow(modal, count) : null;
     };
   });
+  // The golden mushroom's pop-up in a season's dress, the longest title on a
+  // narrow pop-up (owner, 10 Dec 2026): `__goldenMushroom("halloween")`.
+  void import("@/ui/yard/MushroomReward").then(({ showGoldenMushroom }) => {
+    (globalThis as Record<string, unknown>)["__goldenMushroom"] = (season?: Parameters<typeof showGoldenMushroom>[2]) => {
+      const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+      if (!modal) return null;
+      const popup = showGoldenMushroom(modal, 25, season);
+      return () => popup.close();
+    };
+  });
   // A battle event clear's pick pop-up at its busiest (beta 10): `__clearPick("pick" | "crystal")`.
   void import("@/ui/events/clearPrizePreview").then(({ previewClearPick }) => {
     (globalThis as Record<string, unknown>)["__clearPick"] = (state?: "pick" | "crystal") => {

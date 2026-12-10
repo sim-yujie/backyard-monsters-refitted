@@ -13,6 +13,7 @@ import {
   openInfernoAlert,
   openFrostReveal,
   openGraphicsStopped,
+  openLongTitle,
   openMapFilter,
   openMoveTray,
   openRaidAlert,
@@ -459,6 +460,17 @@ export const WINDOWS: readonly WindowCase[] = [
     closeButton: ".damage-window__start",
     inSight: ".damage-window__picture, .damage-window__words, .damage-window__actions > .btn",
     open: openDamageWindow,
+  },
+  {
+    // The longest title on the narrowest pop-up (owner, 10 Dec 2026: "Why do
+    // some of the titles clip on mobile?"): its words whole on the sign, a
+    // size smaller or on two lines on a phone, never "Your worker found a j…".
+    id: "long-title",
+    label: "Golden mushroom, Halloween (a long title)",
+    panel: ".mushroom-reward",
+    items: null,
+    tabs: false,
+    open: openLongTitle,
   },
   {
     // A battle event clear's prize (beta 10, owner 30 Nov 2026): 2 waiting,
