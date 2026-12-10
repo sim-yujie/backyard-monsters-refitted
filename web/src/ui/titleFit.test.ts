@@ -66,6 +66,22 @@ describe("fitTitle", () => {
     expect(title.style.fontSize).toBe("12px");
   });
 
+  it("goes smaller still when the words take three lines of a sign tall enough to hold them", () => {
+    vi.spyOn(window, "getComputedStyle").mockReturnValue({ fontSize: "22px" } as CSSStyleDeclaration);
+    // A tall sign: 19px words on three lines fit its box, but only two lines fit its band.
+    const title = sized(150, 17, 70);
+    const range = document.createRange();
+    vi.spyOn(document, "createRange").mockReturnValue(range);
+    const lines = (): number => Math.ceil((parseFloat(title.style.fontSize) * 17) / 150);
+    Object.defineProperty(range, "getBoundingClientRect", {
+      configurable: true,
+      value: () => ({ height: parseFloat(title.style.fontSize) * (1.2 + 1.05 * (lines() - 1)) }),
+    });
+    expect(fitTitle(title)).toBe("wrap");
+    // 19px: 323 px of words, three lines; 16px: 272, two.
+    expect(title.style.fontSize).toBe("16px");
+  });
+
   it("starts again from the full size each time, so a shorter title goes back", () => {
     vi.spyOn(window, "getComputedStyle").mockReturnValue({ fontSize: "16px" } as CSSStyleDeclaration);
     let perPx = 24;

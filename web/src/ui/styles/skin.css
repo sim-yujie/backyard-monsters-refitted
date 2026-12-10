@@ -270,8 +270,12 @@
   overflow-wrap: anywhere;
 }
 
-/* The ribbon's red band is narrower than the tin: its two lines a touch closer. */
+/* The ribbon's red band is narrower than the tin: its two lines a touch
+   closer, and its tails no longer than on a phone (40px, as on the map's
+   docks), so the words keep the room the tails took on a computer. */
 :root[data-skin="flash"] .panel__title[data-title-fit="wrap"] {
+  border-width: 0 min(var(--skin-title-cap), 40px);
+  border-image-width: 0 min(var(--skin-title-cap), 40px);
   line-height: 0.98;
 }
 

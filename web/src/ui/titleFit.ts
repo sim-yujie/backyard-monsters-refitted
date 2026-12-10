@@ -18,26 +18,41 @@ export type TitleFit = "small" | "wrap";
 /**
  * The steps, in order: how the words lie and their size against the size the
  * window's own style gives them (21-22px on a computer, 16px on a phone). A
- * step down is about one size smaller; the last is for a title that two lines
- * of the smaller size still cannot hold.
+ * step down is about one size smaller; the last two are for a title that two
+ * lines of the smaller size still cannot hold (a long name on a narrow pop-up).
  */
 const STEPS: readonly { readonly fit: TitleFit; readonly scale: number }[] = [
   { fit: "small", scale: 0.86 },
   { fit: "wrap", scale: 0.86 },
   { fit: "wrap", scale: 0.74 },
+  { fit: "wrap", scale: 0.64 },
 ];
 
 /** Never smaller than this, however long the words. */
 const SMALLEST_PX = 12;
 
 /**
- * Words wider than their box, or, on two lines, taller than it. One line is
- * only measured across: a Classic sign nudged down 3px (`.friends-window`)
- * sticks out of its box's foot by design.
+ * More than two lines: the words' own box (a Range's) is taller than two lines
+ * of glyphs, about 2.25em; three are about 3.3em. The sign's box alone cannot
+ * tell: Classic's ribbon on a computer is 58px tall, room for three lines,
+ * but its red band holds two (`Defence replay: / yardtester_long / name`).
+ */
+const pastTwoLines = (title: HTMLElement): boolean => {
+  const range = typeof document.createRange === "function" ? document.createRange() : null;
+  if (!range || typeof range.getBoundingClientRect !== "function") return false;
+  range.selectNodeContents(title);
+  const size = parseFloat(title.style.fontSize);
+  return Number.isFinite(size) && range.getBoundingClientRect().height > size * 2.8;
+};
+
+/**
+ * Words wider than their box, or, on two lines, taller than it or than two
+ * lines. One line is only measured across: a Classic sign nudged down 3px
+ * (`.friends-window`) sticks out of its box's foot by design.
  */
 const overflows = (title: HTMLElement): boolean =>
   title.scrollWidth > title.clientWidth + 1 ||
-  (title.dataset["titleFit"] === "wrap" && title.scrollHeight > title.clientHeight + 1);
+  (title.dataset["titleFit"] === "wrap" && (title.scrollHeight > title.clientHeight + 1 || pastTwoLines(title)));
 
 /**
  * Puts the title on the first step its words fit at, measuring each from the

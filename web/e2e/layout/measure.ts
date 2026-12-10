@@ -224,9 +224,13 @@ export const checkWindow = (args: CheckArgs): CheckReport => {
     // than their box are cut.
     const words = title as HTMLElement;
     const wrapped = words.dataset["titleFit"] === "wrap";
+    // Two lines at most: a third runs off the sign's painted band.
+    const range = document.createRange();
+    range.selectNodeContents(words);
+    const pastTwoLines = range.getBoundingClientRect().height > parseFloat(getComputedStyle(words).fontSize) * 2.8;
     if (
       words.scrollWidth > words.clientWidth + tol ||
-      (wrapped && words.scrollHeight > words.clientHeight + tol)
+      (wrapped && (words.scrollHeight > words.clientHeight + tol || pastTwoLines))
     )
       problems.push(`title "${words.textContent ?? ""}" is cut on its sign`);
   } else {
