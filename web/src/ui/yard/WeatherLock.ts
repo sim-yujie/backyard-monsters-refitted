@@ -6,6 +6,12 @@
  * the top bar, chat), the yard itself still in view. The zoom rail stays: the
  * camera may pan and zoom. The scene takes it down when its watchers have
  * gone; taps on the yard are refused by the scene itself (`YardScene.tap`).
+ *
+ * The banner does not stand among the greyed buttons (storm-banner-mobile,
+ * 10 Dec 2026: on the owner's iPhone, iOS 26 Safari, the yard locked but no
+ * banner showed, while headless WebKit and Chromium drew it). It goes where
+ * the maintenance banner goes, on the game's root above the overlay, as a
+ * plain card: no fade in, nothing else in its layer turning grey with it.
  */
 
 /** The banner's two lines. */
@@ -20,6 +26,7 @@ export const WEATHER_LOCKED_CLASS = "weather-locked";
 
 export class WeatherLock {
   readonly element: HTMLElement;
+  /** The layer whose doors are locked. */
   private host: HTMLElement | null = null;
   private readonly locked = new Set<HTMLElement>();
   private watcher: MutationObserver | null = null;
@@ -45,12 +52,16 @@ export class WeatherLock {
     return this.host !== null;
   }
 
-  /** Shows the banner on `host` (the screen's content layer) and locks everything else on it. */
-  show(host: HTMLElement): void {
+  /**
+   * Locks everything on `host` (the screen's content layer) and shows the
+   * banner on `bannerHost` (the game's root, where the maintenance banner
+   * stands; `host` itself when not given).
+   */
+  show(host: HTMLElement, bannerHost: HTMLElement = host): void {
     if (this.host === host) return;
     this.hide();
     this.host = host;
-    host.append(this.element);
+    bannerHost.append(this.element);
     host.classList.add(WEATHER_LOCKED_CLASS);
     for (const child of host.children) this.lock(child);
     // A door or bar added while it plays (a notice, the chat) is locked too.

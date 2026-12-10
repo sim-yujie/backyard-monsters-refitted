@@ -46,6 +46,24 @@ describe("WeatherLock (Frostmaw's scene lock, owner 10 Dec 2026)", () => {
     expect(other.hasAttribute("inert")).toBe(true);
   });
 
+  it("puts the banner on its own host, outside the locked layer, and takes it from there (iPhone, 10 Dec 2026)", () => {
+    const { content, dock } = screen();
+    const root = document.body.appendChild(document.createElement("div"));
+    const lock = new WeatherLock();
+    lock.show(content, root);
+    expect(lock.element.parentElement).toBe(root);
+    expect(content.querySelector(".weather-lock")).toBeNull();
+    expect(content.classList.contains(WEATHER_LOCKED_CLASS)).toBe(true);
+    expect(dock.hasAttribute("inert")).toBe(true);
+    expect(lock.element.hasAttribute("inert")).toBe(false);
+    // Something added to the banner's host is not the lock's business.
+    const other = root.appendChild(document.createElement("div"));
+    lock.hide();
+    expect(root.querySelector(".weather-lock")).toBeNull();
+    expect(dock.hasAttribute("inert")).toBe(false);
+    expect(other.hasAttribute("inert")).toBe(false);
+  });
+
   it("shown twice is shown once; hidden when not shown is harmless", () => {
     const { content } = screen();
     const lock = new WeatherLock();

@@ -80,9 +80,12 @@ const chain = (step: number, played: number | null): FrostChainLoadState => ({
 
 /** A yard as the plugin sees it: a renderer whose storm is a flag, a modal layer, a scene. */
 const yard = (state: FrostChainLoadState | null) => {
+  // The game's root (#game-root), with the overlay in it, as App builds them.
+  const gameRoot = document.body.appendChild(document.createElement("div"));
+  const root = gameRoot.appendChild(document.createElement("div"));
   const modal = document.body.appendChild(document.createElement("div"));
   // The screen's content layer: the dock's Map, the top bar, and the zoom rail.
-  const content = document.body.appendChild(document.createElement("div"));
+  const content = root.appendChild(document.createElement("div"));
   const dock = content.appendChild(document.createElement("nav"));
   const map = dock.appendChild(document.createElement("button"));
   map.textContent = "Map";
@@ -104,9 +107,9 @@ const yard = (state: FrostChainLoadState | null) => {
     renderer,
     scene: { plannerOpen: () => false, selectedBuilding: () => null, carrying: () => false, centreOn: vi.fn() },
     camera: {},
-    overlay: { modal, content },
+    overlay: { root, modal, content },
   } as unknown as YardMounts;
-  return { mounts, renderer, modal, content, dock, hud, zoom, map };
+  return { mounts, renderer, modal, content, gameRoot, dock, hud, zoom, map };
 };
 
 /** Opens the yard; returns its teardown. */
@@ -191,10 +194,13 @@ describe("Frostmaw's scenes (owner, 10 Dec 2026: scene 1 the shaman, scene 2 the
 
 describe("the scene's lock (owner, 10 Dec 2026: Weather anomaly detected. Stay indoors!)", () => {
   it("locks from the storm until the watchers have gone: a banner, the buttons inert, the zoom rail kept", async () => {
-    const { mounts, content, dock, hud, zoom } = yard(chain(2, 2));
+    const { mounts, content, gameRoot, dock, hud, zoom } = yard(chain(2, 2));
     const stop = open(mounts);
     expect(sceneLocked()).toBe(true);
-    expect(content.querySelector(".weather-lock")?.textContent).toContain("Stay indoors!");
+    // The banner on the game's root, where the maintenance banner stands, not among the greyed doors
+    // (the owner's iPhone drew no banner there, 10 Dec 2026).
+    expect(gameRoot.querySelector(":scope > .weather-lock")?.textContent).toContain("Stay indoors!");
+    expect(content.querySelector(".weather-lock")).toBeNull();
     expect(content.classList.contains("weather-locked")).toBe(true);
     expect(dock.hasAttribute("inert")).toBe(true);
     expect(hud.hasAttribute("inert")).toBe(true);
@@ -208,7 +214,7 @@ describe("the scene's lock (owner, 10 Dec 2026: Weather anomaly detected. Stay i
     expect(sceneLocked()).toBe(true);
     await advance(800);
     expect(sceneLocked()).toBe(false);
-    expect(content.querySelector(".weather-lock")).toBeNull();
+    expect(document.querySelector(".weather-lock")).toBeNull();
     expect(content.classList.contains("weather-locked")).toBe(false);
     for (const element of [dock, hud, late]) expect(element.hasAttribute("inert")).toBe(false);
     stop();
