@@ -161,10 +161,15 @@ export const snowyGround = (christmas: boolean, frost: boolean, groundIsSnow: bo
  * `rain` is also how heavy: Drizzle is a third of Rain (fewer, finer drops,
  * smaller puddles). `gust` is the hard wind of Windy and the Snowstorm (grass
  * bent over, leaves blowing); `storm` the Snowstorm's heavy, wind-driven snow
- * and dim light; `sun` Sunny's warm light and rays.
+ * and dim light; `sun` Sunny's warm light and rays. `cloud` is how overcast
+ * (the grade dims with it); `shade` the drifting cloud shadows on the yard,
+ * which need sun breaking through: none in a Snowstorm (owner, 10 Dec 2026:
+ * "during the snowstorm there shouldn't be cloud shadows on the yard"), so a
+ * storm starting fades them out and one ending fades them back in.
  */
 export interface WeatherMix {
   readonly cloud: number;
+  readonly shade: number;
   readonly rain: number;
   readonly snow: number;
   readonly wind: number;
@@ -173,17 +178,17 @@ export interface WeatherMix {
   readonly sun: number;
 }
 
-const CALM = { cloud: 0, rain: 0, snow: 0, wind: 0.3, gust: 0, storm: 0, sun: 0 } as const;
+const CALM = { cloud: 0, shade: 0, rain: 0, snow: 0, wind: 0.3, gust: 0, storm: 0, sun: 0 } as const;
 
 export const WEATHER_MIX: Readonly<Record<Weather, WeatherMix>> = {
   clear: CALM,
   sunny: { ...CALM, wind: 0.2, sun: 1 },
-  cloudy: { ...CALM, cloud: 1, wind: 0.65 },
-  windy: { ...CALM, cloud: 0.35, wind: 1, gust: 1 },
-  drizzle: { ...CALM, cloud: 0.8, rain: 0.35, wind: 0.5 },
-  rain: { ...CALM, cloud: 1, rain: 1, wind: 0.85 },
-  snow: { ...CALM, cloud: 0.55, snow: 1, wind: 0.4 },
-  snowstorm: { ...CALM, cloud: 1, snow: 1, wind: 1, gust: 0.7, storm: 1 },
+  cloudy: { ...CALM, cloud: 1, shade: 1, wind: 0.65 },
+  windy: { ...CALM, cloud: 0.35, shade: 0.35, wind: 1, gust: 1 },
+  drizzle: { ...CALM, cloud: 0.8, shade: 0.8, rain: 0.35, wind: 0.5 },
+  rain: { ...CALM, cloud: 1, shade: 1, rain: 1, wind: 0.85 },
+  snow: { ...CALM, cloud: 0.55, shade: 0.55, snow: 1, wind: 0.4 },
+  snowstorm: { ...CALM, cloud: 1, shade: 0, snow: 1, wind: 1, gust: 0.7, storm: 1 },
 };
 
 /** Seconds the yard takes to ease from one weather to the next. */
@@ -198,6 +203,7 @@ export const easeMix = (from: WeatherMix, to: WeatherMix, step: number): Weather
   };
   return {
     cloud: ease(from.cloud, to.cloud),
+    shade: ease(from.shade, to.shade),
     rain: ease(from.rain, to.rain),
     snow: ease(from.snow, to.snow),
     wind: ease(from.wind, to.wind),

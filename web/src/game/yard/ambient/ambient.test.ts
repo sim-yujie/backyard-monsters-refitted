@@ -247,6 +247,15 @@ describe("Christmas and frost raids", () => {
     expect(grassyGround("desert")).toBe(false);
   });
 
+  it("casts cloud shadows as overcast as each weather is, except the Snowstorm: none (owner, 10 Dec 2026)", () => {
+    for (const weather of WEATHERS) {
+      const mix = WEATHER_MIX[weather];
+      expect(mix.shade, weather).toBe(weather === "snowstorm" ? 0 : mix.cloud);
+    }
+    // Still fully overcast: the storm's grade stays dark.
+    expect(WEATHER_MIX.snowstorm.cloud).toBe(1);
+  });
+
   it("eases from one weather to the next instead of cutting", () => {
     const half = easeMix(WEATHER_MIX.clear, WEATHER_MIX.rain, 1);
     expect(half.rain).toBeGreaterThan(0);
