@@ -95,6 +95,8 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
   let glide: CameraGlide | null = null;
   let prints: FrostFootprints | null = null;
   let hoofPrints: FrostFootprints | null = null;
+  /** When the watchers began to appear (`performance.now()`), for the dev hooks. */
+  let appearedAt: number | null = null;
   /** When the scene first waited for Krampus's sheet, ms. */
   let waitedSince: number | null = null;
   const lock = new WeatherLock();
@@ -228,9 +230,11 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
     if (!windowOpen()) {
       const middle = walkers.reduce((sum, walker) => ({ x: sum.x + walker.figure.view.position.x, y: sum.y + walker.figure.view.position.y }), { x: 0, y: 0 });
       glide = new CameraGlide(camera, { x: middle.x / walkers.length, y: middle.y / walkers.length - 60 }, SCENE_SECONDS - GLIDE_OUT_SECONDS);
-      glide.listen(window);
+      // Not ended by a tap or a key, as it is elsewhere: the player is locked out and taps the greyed
+      // buttons, and would lose the scene for it. A pan or a zoom moves the camera, which ends it.
     }
     const started = performance.now();
+    appearedAt = started;
     let seen = false;
     const step = (time: number): void => {
       if (!alive || walkers.length === 0) return;
@@ -311,6 +315,8 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
         return { x: point.x, y: point.y };
       },
       locked: () => lock.shown,
+      // Seconds since the watchers began to appear, null before: for the clips' timing.
+      since: () => (appearedAt === null ? null : (performance.now() - appearedAt) / 1000),
       prints: () =>
         void layPrints().then(() => {
           prints?.show(0, true);

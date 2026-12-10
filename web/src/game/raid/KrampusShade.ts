@@ -61,9 +61,10 @@ export class KrampusShade {
     this.figure.addChild(this.body, this.eyes);
     this.view.addChild(this.figure);
     for (const [x, y] of KRAMPUS_EYES[classic ? "classic" : "modern"]) {
-      this.eyes.ellipse(x, y, 5, 3).fill({ color: 0x38bdf8, alpha: 0.22 });
-      this.eyes.circle(x, y, 2.2).fill({ color: ICE, alpha: 0.6 });
-      this.eyes.ellipse(x, y, 1.3, 0.9).fill({ color: 0xf0fdff, alpha: 1 });
+      // A glow wide enough to read through the storm's haze, then the eye and its white-hot core.
+      this.eyes.ellipse(x, y, 6.5, 4).fill({ color: 0x38bdf8, alpha: 0.28 });
+      this.eyes.circle(x, y, 2.8).fill({ color: ICE, alpha: 0.75 });
+      this.eyes.ellipse(x, y, 1.6, 1.1).fill({ color: 0xf0fdff, alpha: 1 });
     }
     if (this.sheet) this.textures.preload(this.sheet);
   }

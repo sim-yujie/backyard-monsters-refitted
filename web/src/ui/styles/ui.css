@@ -2361,6 +2361,11 @@ select option {
   color: #7dd3fc;
 }
 
+/* The Classic card is cream: the kicker in a deep ice blue that reads on it. */
+:root[data-skin="flash"] .weather-lock__kicker {
+  color: #155e8c;
+}
+
 .weather-lock__title {
   margin: 0;
   font-family: var(--font-display);
