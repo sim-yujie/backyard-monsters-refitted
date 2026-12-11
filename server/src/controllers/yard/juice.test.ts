@@ -192,3 +192,29 @@ describe("POST /bm/yard/juice", () => {
     expect(answer.body.reason).toBe("mapRoom3");
   });
 });
+
+describe("a hatchery waiting for room (bug report 88)", () => {
+  test("juicing from housing houses its finished monster in the same answer", async () => {
+    db.row = rowOf({
+      buildingdata: {
+        ...BASE_BUILDINGS,
+        "5": { id: 5, t: 9, x: 100, y: 0, l: 1 },
+        "9": { id: 9, t: 13, x: 400, y: 400, l: 1 },
+      },
+      monsters: {
+        housed: { C1: 40 },
+        h: [["C1", 0, [], 1]],
+        hid: [9],
+        hstage: [2],
+        hcount: 1,
+        hcc: [],
+        saved: getCurrentDateTime(),
+      },
+    });
+    const answer = await juice({ C1: 5 });
+    expect(answer.status).toBe(200);
+    const monsters = db.row!.monsters as Row;
+    expect(monsters.housed).toEqual({ C1: 36 });
+    expect(monsters.hstage).toEqual([0]);
+  });
+});

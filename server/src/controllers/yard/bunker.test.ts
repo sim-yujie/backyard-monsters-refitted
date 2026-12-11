@@ -312,3 +312,40 @@ describe("POST /bm/yard/bunker/remove", () => {
     expect(db.row).toEqual(before);
   });
 });
+
+describe("a hatchery waiting for room (bug report 88)", () => {
+  const HATCHERY: Row = { "9": { id: 9, t: 13, x: 400, y: 400, l: 1 } };
+  /** Housing full (40 Pokey, 400 space) and a hatchery holding a finished Pokey, 2 more queued. */
+  const waiting = (): Row =>
+    rowOf({
+      ...bunkerAt({}, HATCHERY),
+      monsters: {
+        housed: { C1: 40 },
+        h: [["C1", 0, [["C1", 2, 1]], 1]],
+        hid: [9],
+        hstage: [2],
+        hcount: 1,
+        hcc: [],
+        saved: getCurrentDateTime(),
+      },
+    });
+
+  test("filling the bunker from housing houses its monster in the same answer; the next starts", async () => {
+    db.row = waiting();
+    const answer = await fill({ C1: 5 });
+    expect(answer.status).toBe(200);
+    const monsters = db.row!.monsters as Row;
+    expect(monsters.housed).toEqual({ C1: 36 });
+    expect(monsters.hstage).toEqual([1]);
+    expect((monsters.h as unknown[][])[0]![0]).toBe("C1");
+    expect(contentsOf(db.row!)).toEqual({ C1: 5 });
+  });
+
+  test("bought monsters take no room from housing: it goes on waiting", async () => {
+    db.row = waiting();
+    expect((await fill({ C2: 1 }, "buy")).status).toBe(200);
+    const monsters = db.row!.monsters as Row;
+    expect(monsters.housed).toEqual({ C1: 40 });
+    expect(monsters.hstage).toEqual([2]);
+  });
+});
