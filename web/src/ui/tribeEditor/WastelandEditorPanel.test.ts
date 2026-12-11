@@ -37,7 +37,8 @@ const edit = (): WastelandEdit => ({
   n: 19,
   name: "Outer junction, arm 1",
   toughness: 3,
-  frostTowers: [160],
+  frostTowers: [160, 161],
+  viewOnly: false,
   label: "moat",
   status,
   sim: new TribeYardSim(yard()),
@@ -85,8 +86,8 @@ describe("WastelandEditBar", () => {
       document.body,
     );
     expect(bar.saveButton.textContent).toBe("Save Wasteland yard 19");
-    expect(document.body.textContent).toContain("19. Outer junction, arm 1 · Frost Spire · toughness 3");
-    expect(document.body.textContent).toContain("towers level 3-4");
+    expect(document.body.textContent).toContain("19. Outer junction, arm 1 · Frost Spire + Aurora Beacon · toughness 3");
+    expect(document.body.textContent).toContain("towers level frost 3, normal 8");
     expect(document.body.textContent).toContain("1 Snowball Mortar · 1 Rime Wall");
     expect(bar.labelInput.value).toBe("moat");
     bar.labelInput.value = "ice moat";
@@ -123,7 +124,24 @@ describe("WastelandEditBar", () => {
     bar.select(2);
     expect(document.body.textContent).toContain("Level 1 (it has one level)");
     expect(document.querySelectorAll(".tribe-editor__level")).toHaveLength(0);
-    expect(ringBand(5)).toBe("5");
+    expect(ringBand(5)).toBe("frost 5, normal 10");
+    expect(ringBand(1)).toBe("frost 1, normal 6");
+    expect(document.body.textContent).toContain("Frost Spire + Aurora Beacon");
+  });
+
+  it("a pool yard: view only, with steps through the pool", () => {
+    const onPool = vi.fn();
+    const pooled: WastelandEdit = { ...edit(), viewOnly: true, pool: { pick: 0, size: 79, th: 6 } };
+    const bar = new WastelandEditBar({ edit: pooled, onChanged: () => {}, onSave: async () => ({ status, message: "" }), onPick: () => {}, onExit: () => {}, onPool }).mount(
+      document.body,
+    );
+    expect(bar.saveButton.disabled).toBe(true);
+    expect(bar.saveButton.textContent).toBe("View only: dealt per player");
+    expect(document.body.textContent).toContain("Pool yard 1 of 79 (live TH6)");
+    const [back, next] = [...document.querySelectorAll<HTMLButtonElement>(".tribe-editor__pool-step")];
+    next!.click();
+    back!.click();
+    expect(onPool.mock.calls).toEqual([[1], [78]]);
   });
 
   it("switches to the 2D plan, and shows which view is on", () => {

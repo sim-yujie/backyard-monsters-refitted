@@ -1,10 +1,13 @@
 /**
- * The Frozen Wasteland's 43 yards as the owner keeps them (owner, 8 Dec 2026:
+ * The Frozen Wasteland's fixed yards as the owner keeps them (owner, 8 Dec 2026:
  * live yards copied read-only and anonymously, converted, then tuned in the
  * tribe yard editor's Wasteland mode).
  *
  * Wasteland yard `n` (1-43) is slot `n - 1` of `wastelandMap.ts` (base id
- * `300 + n`), and its layout id is `frost:<n>`. Each saved yard is one small
+ * `300 + n`), and its layout id is `frost:<n>`. Since round 2 (owner, 11 Dec
+ * 2026) only the Keeps (37-42) and the Ice Throne (43) have one, the same for
+ * every player; Drift, Gate and Hollow are dealt per player from the pools
+ * (`wastelandYardPools.ts`). Each saved yard is one small
  * file, `wasteland-yards/yard-NN.ts`, listed by that folder's `index.ts`
  * (`wastelandYards.ts` reads them). A file holds the yard's buildings only:
  * everything else (the loot, the plot) comes from the map when the yard is
@@ -17,6 +20,8 @@ export interface WastelandYardBuilding {
   readonly Y: number;
   readonly t: number;
   readonly l?: number;
+  /** Fortification, 1-4 (the ring's, `WASTELAND_RING_FORTIFICATION`); absent for none. */
+  readonly fort?: number;
   readonly id: number;
 }
 

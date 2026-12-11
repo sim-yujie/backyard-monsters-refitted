@@ -3760,6 +3760,12 @@ export class YardScene implements Scene {
       onPick: () => void this.openTribePicker(undefined, "wasteland", undefined, edit.n),
       onPlan2d: () => this.openPlan2d(),
       onExit: () => context.goTo(SceneName.YARD),
+      onPool: (pick) =>
+        void loadWastelandEditYard(edit.n, pick).then((response) => {
+          if (this.context !== context) return;
+          setWastelandEditTarget(response, edit.status);
+          context.goTo(SceneName.YARD);
+        }),
     }).mount(context.overlay.content);
   }
 

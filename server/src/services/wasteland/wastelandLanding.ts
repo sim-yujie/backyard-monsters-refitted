@@ -91,6 +91,8 @@ export interface WastelandLanded {
   readonly throneCleared: boolean;
   /** Shiny paid to the attacker for helping a friend clear it. */
   readonly helperShiny: number;
+  /** The clear's prize, paid to the map's owner clearing their own yard (`WASTELAND_CLEAR_PRIZES`). */
+  readonly prize?: { readonly glimmers: number; readonly shiny: number };
 }
 
 /** What a late final save of a landed attack is answered with (`landedResult.ts`). */
@@ -279,6 +281,7 @@ const writeWastelandLanding = async (
         cleared: report.cleared,
         throneCleared: report.throneCleared,
         helperShiny: report.helperShiny,
+        ...((report.prize.glimmers > 0 || report.prize.shiny > 0) && { prize: report.prize }),
       };
       return { credited, hatched, landed, health };
     })

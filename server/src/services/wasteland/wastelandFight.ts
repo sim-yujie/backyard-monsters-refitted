@@ -4,11 +4,13 @@ import type { EntityManager as SqlEntityManager } from "@mikro-orm/postgresql";
 import { dayOf } from "../../config/FrostmawDevClock.js";
 import { Status } from "../../enums/StatusCodes.js";
 import {
+  WASTELAND_CLEAR_PRIZES,
   WASTELAND_HELPER_SHINY,
   WASTELAND_HELPS_PER_DAY,
   WASTELAND_LOOT_EACH,
   WASTELAND_LOOT_GOO,
   WASTELAND_RING_DAYS,
+  type WastelandClearPrize,
 } from "../../game-data/events/wastelandNumbers.js";
 import { wastelandSlotOf, type WastelandSlot } from "../../game-data/events/wastelandMap.js";
 import type { ResourceAmounts } from "../../game-rules/combat/index.js";
@@ -16,6 +18,7 @@ import { ClientSafeError } from "../../middleware/clientSafeError.js";
 import { redis } from "../../server.js";
 import type { SaveData } from "../../types/EntityData.js";
 import { ATTACK_SESSION_TTL } from "../base/attackSession.js";
+import { coinStore } from "../events/eventCoins.js";
 import { gameSchedule } from "../events/eventSchedule/scheduleCache.js";
 import type { FrostWindow } from "../events/eventSchedule/scheduleGame.js";
 import { mayVisit } from "../friends/friendFlags.js";
@@ -130,7 +133,8 @@ export const wastelandAttackGate = async (
   return {
     slot,
     runStart: window!.startsAt,
-    yard: wastelandYardOf(slot, ringPayout(window!, slot.ring)),
+    // On Drift, Gate and Hollow the yard the map's owner is dealt (`wastelandYardPools.ts`).
+    yard: wastelandYardOf(slot, ringPayout(window!, slot.ring), ownerId),
     kept: owner.yards[slot.baseid],
   };
 };
@@ -149,7 +153,41 @@ export interface WastelandLandingReport {
   readonly throneCleared: boolean;
   /** Shiny paid to the helping attacker's main yard (already credited here: do not credit it again). */
   readonly helperShiny: number;
+  /**
+   * The clear's prize paid to the map's owner clearing their own yard
+   * (`WASTELAND_CLEAR_PRIZES`; already paid here): Glimmers to the event coins,
+   * Shiny to the main yard. Nothing for a helping friend.
+   */
+  readonly prize: WastelandClearPrize;
 }
+
+const NO_PRIZE: WastelandClearPrize = { glimmers: 0, shiny: 0 };
+
+/** The award key of a yard's clear prize: once per player, run and yard. */
+export const wastelandPrizeKey = (runStart: number, baseid: string): string => `wasteland:${runStart}:${baseid}`;
+
+/**
+ * Pays `userid` the clear prize of `baseid`'s ring (`WASTELAND_CLEAR_PRIZES`):
+ * Glimmers through the event coin store under an award key per run and yard
+ * (a second call pays nothing), Shiny to the main yard. Called once per clear,
+ * inside the landing's transaction, after the yard's clear was written.
+ */
+export const payWastelandClearPrize = async (
+  em: EntityManager,
+  userid: number,
+  runStart: number,
+  baseid: string,
+): Promise<WastelandClearPrize> => {
+  const slot = wastelandSlotOf(baseid);
+  const prize = slot ? (WASTELAND_CLEAR_PRIZES[slot.ring] ?? NO_PRIZE) : NO_PRIZE;
+  let glimmers = 0;
+  if (prize.glimmers > 0) {
+    const paid = await coinStore().grant(em, userid, prize.glimmers, "wasteland-clear", wastelandPrizeKey(runStart, baseid));
+    if (paid !== null) glimmers = prize.glimmers;
+  }
+  if (prize.shiny > 0) await addShinyToMainYard(em, userid, prize.shiny);
+  return { glimmers, shiny: prize.shiny };
+};
 
 /**
  * In an attack's landing, inside its transaction: what the fight left on the
@@ -197,6 +235,8 @@ export const landWastelandYard = async (
       helperShiny = shiny;
     }
   }
+  // The owner clearing their own yard: the ring's prize (a clear is written once, under the record's lock).
+  const prize = attackerId === ownerId && landing.cleared ? await payWastelandClearPrize(em, ownerId, runStart, baseid) : NO_PRIZE;
   await releaseWastelandYard(ownerId, baseid, attackerId);
-  return { cleared: landing.cleared, throneCleared: landing.throneCleared, helperShiny };
+  return { cleared: landing.cleared, throneCleared: landing.throneCleared, helperShiny, prize };
 };

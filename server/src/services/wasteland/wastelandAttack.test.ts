@@ -3,6 +3,9 @@ import type { Context } from "koa";
 
 import type { AbandonedOutcome } from "../base/combat/abandonedAttack.js";
 
+/** Whose map: the draw of Drift, Gate and Hollow is per player. */
+const OWNER = 2503;
+
 /**
  * A Frozen Wasteland attack (Frostmaw) end to end on the server: the start
  * (`controllers/wasteland/wastelandAttack.ts`) serves the yard with its frost
@@ -107,14 +110,14 @@ mock.module("./wastelandFight.js", () => ({
     gateCalls.push({ attackerId, ownerId, baseid });
     if (refuseGate) throw realFight.wastelandRefusedErr(refuseGate, { baseid });
     const slot = WASTELAND_SLOTS.find((one) => one.baseid === baseid)!;
-    return { slot, runStart: RUN_START, yard: wastelandYardOf(slot, ringPayout(null, slot.ring)), kept: kept.get(baseid) };
+    return { slot, runStart: RUN_START, yard: wastelandYardOf(slot, ringPayout(null, slot.ring), ownerId), kept: kept.get(baseid) };
   },
   landWastelandYard: async (...args: Parameters<typeof realFight.landWastelandYard>) => {
     if (!standIn) return realFight.landWastelandYard(...args);
     const facts = args[1];
     landCalls.push(facts);
     const cleared = facts.damage >= 90;
-    return { cleared, throneCleared: cleared && facts.baseid === THRONE_BASEID, helperShiny: cleared && facts.attackerId !== facts.ownerId ? 3 : 0 };
+    return { cleared, throneCleared: cleared && facts.baseid === THRONE_BASEID, helperShiny: cleared && facts.attackerId !== facts.ownerId ? 3 : 0, prize: { glimmers: 0, shiny: 0 } };
   },
   releaseWastelandYard: async (...args: Parameters<typeof realFight.releaseWastelandYard>) => {
     if (!standIn) return realFight.releaseWastelandYard(...args);
@@ -266,25 +269,26 @@ describe("the Wasteland's base ids", () => {
 describe("the served yard", () => {
   test("frost defences on, the kept health and loot taken off; the throne's Krampus at the health he kept", () => {
     const slot = WASTELAND_SLOTS[0]!;
-    const fresh = wastelandYardOf(slot, ringPayout(null, slot.ring));
+    const fresh = wastelandYardOf(slot, ringPayout(null, slot.ring), OWNER);
     const first = Object.keys(fresh.buildingdata as object)[0]!;
     const { yard, krampusHp } = servedWastelandYard(slot, fresh, {
       health: { [first]: 12 },
       looted: { r1: 1000, r2: 0, r3: 0, r4: 0 },
     });
-    // An outer tip's Krampus (level 2), never fought: full health.
+    // A Drift yard's Krampus (level 2), never fought: full health.
     expect(krampusHp).toBe(krampusFullHp(0));
     expect(yard.buildinghealthdata).toEqual({ [first]: 12 });
     expect((yard.resources as Record<string, number>).r1).toBe((fresh.resources as Record<string, number>).r1 - 1000);
     const types = Object.values(yard.buildingdata as Record<string, { t: number }>).map((one) => one.t);
-    // Frostmaw's defences, the frost towers its arm does not hold standing as their normal towers (`wastelandArms.ts`).
-    const standIns = Object.values(NORMAL_TOWER_FOR).map((one) => one.type);
+    // Frostmaw's defences, the frost towers its arm does not hold standing as their normal towers (`wastelandArms.ts`);
+    // Tesla, Laser, Aerial Defense and bunkers stay normal (owner, 11 Dec 2026).
+    const standIns = [...Object.values(NORMAL_TOWER_FOR), 22, 23, 25, 115];
     for (const from of Object.keys(FROSTIFY)) if (!standIns.includes(Number(from))) expect(types).not.toContain(Number(from));
     expect(types.filter((t) => t >= 160 && t <= 164).every((t) => frostTowersOf(slot).includes(t))).toBe(true);
 
     const throne = WASTELAND_SLOTS.find((one) => one.baseid === THRONE_BASEID)!;
-    expect(servedWastelandYard(throne, wastelandYardOf(throne, ringPayout(null, throne.ring)), undefined).krampusHp).toBe(throneKrampusFullHp());
-    const hurt = servedWastelandYard(throne, wastelandYardOf(throne, ringPayout(null, throne.ring)), {
+    expect(servedWastelandYard(throne, wastelandYardOf(throne, ringPayout(null, throne.ring), OWNER), undefined).krampusHp).toBe(throneKrampusFullHp());
+    const hurt = servedWastelandYard(throne, wastelandYardOf(throne, ringPayout(null, throne.ring), OWNER), {
       health: {},
       looted: { r1: 0, r2: 0, r3: 0, r4: 0 },
       monsters: { [THRONE_KRAMPUS_KEY]: 4000 },
@@ -295,36 +299,36 @@ describe("the served yard", () => {
   });
 
   test("every ring's yards hold Krampus at the ring's level (owner, 11 Dec 2026)", () => {
-    // Outer tips 2, outer forks 4, inner tips 3, inner forks 5, the Throne the level 6 boss with 3 crystals.
+    // Drift 2, Gate 3, Hollow 4, Keep 5, the Throne the level 6 boss with 3 crystals.
     const expected: Record<number, { l: number; pl: number }> = {
       0: { l: 2, pl: 0 },
-      1: { l: 4, pl: 0 },
-      2: { l: 3, pl: 0 },
+      1: { l: 3, pl: 0 },
+      2: { l: 4, pl: 0 },
       3: { l: 5, pl: 0 },
       4: { l: THRONE_KRAMPUS.level, pl: THRONE_KRAMPUS.powerLevel },
     };
     for (const slot of WASTELAND_SLOTS) {
-      const { krampus, krampusHp } = servedWastelandYard(slot, wastelandYardOf(slot, ringPayout(null, slot.ring)), undefined);
+      const { krampus, krampusHp } = servedWastelandYard(slot, wastelandYardOf(slot, ringPayout(null, slot.ring), OWNER), undefined);
       expect(krampus).toEqual({ t: 6, ...expected[slot.ring]!, hp: krampusHp });
       expect(wastelandKrampus(slot.ring)).toEqual({ t: 6, level: expected[slot.ring]!.l, powerLevel: expected[slot.ring]!.pl });
       expect(krampusHp).toBe(krampusFullHp(slot.ring));
       expect(krampusHp).toBeGreaterThan(0);
     }
     // Each level's health is his own: higher rings, more health.
-    expect(krampusFullHp(0)).toBeLessThan(krampusFullHp(2));
-    expect(krampusFullHp(2)).toBeLessThan(krampusFullHp(1));
-    expect(krampusFullHp(1)).toBeLessThan(krampusFullHp(3));
+    expect(krampusFullHp(0)).toBeLessThan(krampusFullHp(1));
+    expect(krampusFullHp(1)).toBeLessThan(krampusFullHp(2));
+    expect(krampusFullHp(2)).toBeLessThan(krampusFullHp(3));
     expect(krampusFullHp(3)).toBeLessThan(krampusFullHp(4));
   });
 
   test("each yard's Krampus keeps his own damage: one yard's health never reaches another's", () => {
     const [one, two] = [WASTELAND_SLOTS[0]!, WASTELAND_SLOTS[1]!];
     const kept = { health: {}, looted: { r1: 0, r2: 0, r3: 0, r4: 0 }, monsters: { [KRAMPUS_KEY]: 777 } };
-    expect(servedWastelandYard(one, wastelandYardOf(one, ringPayout(null, one.ring)), kept).krampusHp).toBe(777);
-    expect(servedWastelandYard(two, wastelandYardOf(two, ringPayout(null, two.ring)), undefined).krampusHp).toBe(krampusFullHp(two.ring));
+    expect(servedWastelandYard(one, wastelandYardOf(one, ringPayout(null, one.ring), OWNER), kept).krampusHp).toBe(777);
+    expect(servedWastelandYard(two, wastelandYardOf(two, ringPayout(null, two.ring), OWNER), undefined).krampusHp).toBe(krampusFullHp(two.ring));
     // Beaten to 0 he stays down; a yard's state from before every yard had a Krampus starts him full.
-    expect(servedWastelandYard(one, wastelandYardOf(one, ringPayout(null, one.ring)), { ...kept, monsters: { [KRAMPUS_KEY]: 0 } }).krampusHp).toBe(0);
-    expect(servedWastelandYard(one, wastelandYardOf(one, ringPayout(null, one.ring)), { ...kept, monsters: {} }).krampusHp).toBe(krampusFullHp(0));
+    expect(servedWastelandYard(one, wastelandYardOf(one, ringPayout(null, one.ring), OWNER), { ...kept, monsters: { [KRAMPUS_KEY]: 0 } }).krampusHp).toBe(0);
+    expect(servedWastelandYard(one, wastelandYardOf(one, ringPayout(null, one.ring), OWNER), { ...kept, monsters: {} }).krampusHp).toBe(krampusFullHp(0));
   });
 });
 
@@ -485,7 +489,7 @@ describe("the landing", () => {
 describe("the replay itself", () => {
   test("the replay puts the Ice Throne's Krampus in its Champion Cage, or the Throne when it has none", async () => {
     const throne = WASTELAND_SLOTS.find((one) => one.baseid === THRONE_BASEID)!;
-    const { yard, krampusHp } = servedWastelandYard(throne, wastelandYardOf(throne, ringPayout(null, throne.ring)), undefined);
+    const { yard, krampusHp } = servedWastelandYard(throne, wastelandYardOf(throne, ringPayout(null, throne.ring), OWNER), undefined);
     const buildings = yard.buildingdata as Record<string, { t: number; X: number; Y: number }>;
     const cage = Object.values(buildings).find((one) => one.t === 114)!;
     expect(cage).toBeTruthy();

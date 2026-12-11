@@ -12,8 +12,13 @@
  * wl-loot-r3, 9 Dec 2026).
  */
 
-/** The map's five rings, outermost first: the order they open in. */
-export const WASTELAND_RING_NAMES = ["Outer leaves", "Outer junctions", "Inner leaves", "Inner junctions", "Ice Throne"] as const;
+/**
+ * The map's five rings, outermost first: the order they open in, and the
+ * order they get harder in (owner, 11 Dec 2026). Their names in the game:
+ * Drift (the 18 outer leaves), Gate (the 6 outer junctions), Hollow (the 12
+ * inner leaves), Keep (the 6 inner junctions) and the Ice Throne.
+ */
+export const WASTELAND_RING_NAMES = ["Drift", "Gate", "Hollow", "Keep", "Ice Throne"] as const;
 
 /** How many rings. */
 export const WASTELAND_RINGS = WASTELAND_RING_NAMES.length;
@@ -29,32 +34,48 @@ export const WASTELAND_RING_DAYS: readonly number[] = [5, 6, 7, 8, 9];
 /**
  * What a player BANKS from one of the ring's yards beaten flat (100%), each
  * of Twigs, Pebbles and Putty (owner, 9 Dec 2026, desk wl-loot-r3: "climb",
- * Goo 1.6M per 4M). In ring order: outer leaves (the outer tips) 3M, outer
- * junctions (outer forks) 5M, inner leaves (inner tips) 4M, inner junctions
- * (inner forks) 6M, the Ice Throne 8M.
+ * Goo 1.6M per 4M), rising ring by ring as the rings get harder (owner, 11
+ * Dec 2026, merge card wasteland-r2: "loot=rise"): Drift 3M, Gate 4M,
+ * Hollow 5M, Keep 6M, the Ice Throne 8M.
  *
  * A yard's pool is set from its own layout so a flatten pays this
  * (`services/wasteland/wastelandLoot.ts`): the share each fallen building
  * takes depends on how many silos the yard has.
  */
-export const WASTELAND_LOOT_EACH: readonly number[] = [3_000_000, 5_000_000, 4_000_000, 6_000_000, 8_000_000];
+export const WASTELAND_LOOT_EACH: readonly number[] = [3_000_000, 4_000_000, 5_000_000, 6_000_000, 8_000_000];
 
-/** The same for Goo: 40% of {@link WASTELAND_LOOT_EACH} (1.2M, 2M, 1.6M, 2.4M, 3.2M). */
-export const WASTELAND_LOOT_GOO: readonly number[] = [1_200_000, 2_000_000, 1_600_000, 2_400_000, 3_200_000];
+/** The same for Goo: 40% of {@link WASTELAND_LOOT_EACH} (1.2M, 1.6M, 2M, 2.4M, 3.2M). */
+export const WASTELAND_LOOT_GOO: readonly number[] = [1_200_000, 1_600_000, 2_000_000, 2_400_000, 3_200_000];
 
 /**
- * The level of the Krampus caged in each ring's yards (owner, 11 Dec 2026,
- * desk wasteland-wmi-yards: "Krampus in a normal Champion Cage on EVERY
- * ring"). In ring order: outer leaves (outer tips) 2, outer junctions (outer
- * forks) 4, inner leaves (inner tips) 3, inner junctions (inner forks) 5, the
- * Ice Throne 6 (the boss, `THRONE_KRAMPUS`, with his 3 crystals).
+ * The level of the Krampus caged in each ring's yards (owner, 11 Dec 2026:
+ * "Krampus in a normal Champion Cage on EVERY ring", one level more each ring
+ * in): Drift 2, Gate 3, Hollow 4, Keep 5, the Ice Throne 6 (the boss,
+ * `THRONE_KRAMPUS`, with his 3 crystals).
  */
-export const WASTELAND_KRAMPUS_LEVELS: readonly number[] = [2, 4, 3, 5, 6];
+export const WASTELAND_KRAMPUS_LEVELS: readonly number[] = [2, 3, 4, 5, 6];
 /**
  * His crystals (power level) by ring: none in the arm yards, 3 on the Ice
  * Throne (the boss, `THRONE_KRAMPUS.powerLevel`).
  */
 export const WASTELAND_KRAMPUS_CRYSTALS: readonly number[] = [0, 0, 0, 0, 3];
+
+/**
+ * Every ring even, with no hand tuning (owner, 11 Dec 2026): in each ring
+ * every normal defensive tower, harvester and Storage Silo stands at this
+ * level, held to the building's own top level if it has fewer (a Quake Tower
+ * tops out at 6): Drift 6, Gate 7, Hollow 8, Keep 9, the Ice Throne 10.
+ * The frost towers stand at the ring's toughness (1-5, `wastelandMap.ts`).
+ */
+export const WASTELAND_RING_LEVELS: readonly number[] = [6, 7, 8, 9, 10];
+
+/**
+ * The fortification of every building that can be fortified (the main yard's
+ * fortify ladders: Town Hall, Storage Silo and the Cannon, Sniper, Laser,
+ * Tesla, Aerial Defense and Railgun towers), by ring (owner, 11 Dec 2026):
+ * Drift 0, Gate 1, Hollow 2, Keep 3, the Ice Throne 4 (`MAX_FORTIFICATION_LEVEL`).
+ */
+export const WASTELAND_RING_FORTIFICATION: readonly number[] = [0, 1, 2, 3, 4];
 /**
  * Shiny a friend earns when their attack clears a yard of a player who called
  * for help (owner, 8 Dec 2026: "a helper gets a small Shiny reward"). Once
@@ -84,3 +105,60 @@ export const OWNED_KRAMPUS_TYPE = 7;
  * claim says it comes soon.
  */
 export const OWNED_KRAMPUS_READY = true;
+
+/** One ring's bunker defenders: the monsters its Monster Bunkers hold, and their level ("top": each one's highest). */
+export interface WastelandBunkerRing {
+  readonly monsters: readonly string[];
+  readonly level: number | "top";
+}
+
+/**
+ * What the Monster Bunkers of each ring's yards hold (owner, 11 Dec 2026,
+ * merge card wasteland-r2: "add monsters to the bunkers appropriate to their
+ * rings. Outer ring weaker monsters and inner rings higher level"). Defaults
+ * the owner may still tweak. Each bunker is filled to its capacity at its
+ * (ring-evened) level with a mix of these, the same mix every visit to the
+ * same yard (`services/wasteland/wastelandBunkers.ts`); levels are held to each
+ * monster's own top level.
+ *
+ * - Drift: Pokey, Octo-ooze, Bolt, Fink, Eye-ra (C1-C5), level 2
+ * - Gate: C1-C8 (adds Ichi, Bandito, Fang), level 3
+ * - Hollow: C3-C10 (adds Brain, Crabatron), level 4
+ * - Keep: C6-C12 and C17 (adds Project X, D.A.V.E., Slimeattikus), level 5
+ * - Ice Throne: C9-C13 and C17 (adds Wormzer), each at its top level
+ */
+export const WASTELAND_BUNKER_RINGS: readonly WastelandBunkerRing[] = [
+  { monsters: ["C1", "C2", "C3", "C4", "C5"], level: 2 },
+  { monsters: ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8"], level: 3 },
+  { monsters: ["C3", "C4", "C5", "C6", "C7", "C8", "C9", "C10"], level: 4 },
+  { monsters: ["C6", "C7", "C8", "C9", "C10", "C11", "C12", "C17"], level: 5 },
+  { monsters: ["C9", "C10", "C11", "C12", "C13", "C17"], level: "top" },
+];
+
+/** What clearing one yard pays the map's owner, on top of its loot. */
+export interface WastelandClearPrize {
+  readonly glimmers: number;
+  readonly shiny: number;
+}
+
+/**
+ * The prize for clearing a yard of each ring, paid once per yard per run to
+ * the player whose map it is (owner, 11 Dec 2026, merge card wasteland-r2:
+ * "grant glimmer the fringe nodes and shiny for inner"; then "145 per map too
+ * generous": Hollow 1, Keep 3, Ice Throne 10 Shiny, 40 a full map). Defaults
+ * the owner may still change:
+ *
+ * - Drift 10 Glimmers, Gate 15 Glimmers (270 a map, the event coins);
+ * - Hollow 1 Shiny, Keep 3 Shiny, the Ice Throne 10 Shiny (on top of the
+ *   owned Krampus).
+ *
+ * A friend helping clear it keeps the helper's Shiny ({@link WASTELAND_HELPER_SHINY})
+ * and nothing more (`services/wasteland/wastelandFight.ts`).
+ */
+export const WASTELAND_CLEAR_PRIZES: readonly WastelandClearPrize[] = [
+  { glimmers: 10, shiny: 0 },
+  { glimmers: 15, shiny: 0 },
+  { glimmers: 0, shiny: 1 },
+  { glimmers: 0, shiny: 3 },
+  { glimmers: 0, shiny: 10 },
+];

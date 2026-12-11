@@ -6,6 +6,9 @@ import { wastelandYardOf } from "./wastelandLayouts.js";
 import { flattenTake, poolForPayout, ringPayout, storageOf, wastelandPool } from "./wastelandLoot.js";
 import { servedWastelandYard } from "./wastelandServe.js";
 
+/** Whose map: the draw of Drift, Gate and Hollow is per player. */
+const OWNER = 2503;
+
 /**
  * The owner's payout per flattened yard (9 Dec 2026, desk wl-loot-r3): what a
  * player BANKS, each of Twigs, Pebbles and Putty, and Goo. Each yard's pool is
@@ -17,13 +20,10 @@ const TOWN_HALL = 14;
 const SILO = 6;
 
 describe("the payout table", () => {
-  test("climbs with toughness: outer tips 3M, inner tips 4M, outer forks 5M, inner forks 6M, the Ice Throne 8M; Goo 40%", () => {
-    const byToughness = [1, 2, 3, 4, 5].map((toughness) => {
-      const slot = WASTELAND_SLOTS.find((one) => one.toughness === toughness)!;
-      return ringPayout(null, slot.ring);
-    });
-    expect(byToughness.map((one) => one.each)).toEqual([3_000_000, 4_000_000, 5_000_000, 6_000_000, 8_000_000]);
-    expect(byToughness.map((one) => one.goo)).toEqual([1_200_000, 1_600_000, 2_000_000, 2_400_000, 3_200_000]);
+  test("rises ring by ring: Drift 3M, Gate 4M, Hollow 5M, Keep 6M, the Ice Throne 8M; Goo 40%", () => {
+    const byRing = [0, 1, 2, 3, 4].map((ring) => ringPayout(null, ring));
+    expect(byRing.map((one) => one.each)).toEqual([3_000_000, 4_000_000, 5_000_000, 6_000_000, 8_000_000]);
+    expect(byRing.map((one) => one.goo)).toEqual([1_200_000, 1_600_000, 2_000_000, 2_400_000, 3_200_000]);
     for (let ring = 0; ring < WASTELAND_LOOT_EACH.length; ring++) {
       expect(WASTELAND_LOOT_GOO[ring]).toBe(WASTELAND_LOOT_EACH[ring]! * 0.4);
     }
@@ -54,7 +54,7 @@ describe("the pool a payout needs", () => {
   test("every one of the 43 yards, as served, pays its ring's target on paper", () => {
     for (const slot of WASTELAND_SLOTS) {
       const payout = ringPayout(null, slot.ring);
-      const { yard } = servedWastelandYard(slot, wastelandYardOf(slot, payout), undefined);
+      const { yard } = servedWastelandYard(slot, wastelandYardOf(slot, payout, OWNER), undefined);
       const buildings = yard.buildingdata as Record<string, { t: number }>;
       const storage = storageOf(buildings);
       expect(storage.filter((t) => t === TOWN_HALL)).toHaveLength(1);
@@ -70,9 +70,9 @@ describe("the pool a payout needs", () => {
 });
 
 /** Beats `slot`'s yard flat in the server's replay: flyers from four corners, the yard's Krampus defending. */
-const flatten = (slot: WastelandSlot) => {
+const flatten = (slot: WastelandSlot, owner: number = OWNER) => {
   const payout = ringPayout(null, slot.ring);
-  const { yard, krampus } = servedWastelandYard(slot, wastelandYardOf(slot, payout), undefined);
+  const { yard, krampus } = servedWastelandYard(slot, wastelandYardOf(slot, payout, owner), undefined);
   const corners = [[-700, -700], [700, -700], [700, 700], [-700, 700]] as const;
   const events = corners.map(([x, y], index) => ({ kind: "fling" as const, t: 40 + index * 4, x, y, r: 100, monsters: { C14: 400 } }));
   const outcome = replayAbandonedAttack({
@@ -106,11 +106,10 @@ const within = (credited: number, target: number) => {
 
 describe("a yard beaten flat in the replay banks its ring's payout", () => {
   const cases: [string, number][] = [
-    ["an outer tip with 5 silos (yard 1)", 1],
-    ["an outer tip with 6 silos (yard 2)", 2],
-    ["an inner tip (yard 25)", 25],
-    ["an outer fork (yard 19)", 19],
-    ["an inner fork, two Aerial Defenses standing in for its Beacons (yard 37)", 37],
+    ["a Drift yard (yard 1)", 1],
+    ["a Gate yard (yard 19)", 19],
+    ["a Hollow yard (yard 25)", 25],
+    ["a Keep (yard 37)", 37],
     ["the Ice Throne, his Krampus defending (yard 43)", 43],
   ];
   for (const [name, n] of cases) {
@@ -127,11 +126,18 @@ describe("a yard beaten flat in the replay banks its ring's payout", () => {
     }, 120_000);
   }
 
-  test("5-silo and 6-silo layouts pay the same", () => {
-    const five = flatten(WASTELAND_SLOTS[0]!);
-    const six = flatten(WASTELAND_SLOTS[1]!);
-    expect(five.silos).toBe(5);
-    expect(six.silos).toBe(6);
-    expect(Math.abs(five.outcome.attackloot.r1 - six.outcome.attackloot.r1)).toBeLessThan(0.02 * five.payout.each);
+  test("Hollow yards with 5 and 6 silos pay the same", () => {
+    const silosOf = (slot: WastelandSlot, owner: number) =>
+      Object.values(wastelandYardOf(slot, ringPayout(null, slot.ring), owner).buildingdata as Record<string, { t: number }>).filter(
+        (one) => one.t === SILO,
+      ).length;
+    const hollow = WASTELAND_SLOTS.filter((slot) => slot.ring === 2);
+    const first = hollow[0]!;
+    const fewer = silosOf(first, OWNER);
+    const other = hollow.find((slot) => silosOf(slot, OWNER) !== fewer)!;
+    const a = flatten(first);
+    const b = flatten(other);
+    expect(a.silos).not.toBe(b.silos);
+    expect(Math.abs(a.outcome.attackloot.r1 - b.outcome.attackloot.r1)).toBeLessThan(0.02 * a.payout.each);
   }, 120_000);
 });

@@ -42,6 +42,8 @@ export interface WastelandLanded {
   readonly throneCleared: boolean;
   /** Shiny paid for helping a friend clear it. */
   readonly helperShiny: number;
+  /** The clear's prize on the player's own map (owner, 11 Dec 2026): Glimmers on Drift and Gate, Shiny further in. */
+  readonly prize?: { readonly glimmers: number; readonly shiny: number };
 }
 
 export const startWastelandAttack = (baseid: string, owner: number | null): Promise<WastelandAttackStart> =>

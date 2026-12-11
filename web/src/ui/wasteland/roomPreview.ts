@@ -12,7 +12,10 @@ const RING_SIZES = [18, 6, 12, 6, 1] as const;
 const PER_ARM = [3, 1, 2, 1] as const;
 
 /** Each ring's payout per flattened yard, outermost first (owner, 9 Dec 2026). */
-const PAYOUT_EACH = [3_000_000, 5_000_000, 4_000_000, 6_000_000, 8_000_000];
+const PAYOUT_EACH = [3_000_000, 4_000_000, 5_000_000, 6_000_000, 8_000_000];
+
+/** Each arm's two frost towers (the server's `WASTELAND_ARM_PAIRS`, owner 11 Dec 2026). */
+const ARM_PAIRS: readonly (readonly number[])[] = [[160, 161], [161, 162], [162, 163], [163, 164], [164, 160], [164, 161]];
 
 /** The 43 yards as the server lists them (`services/wasteland`), with who feeds whom. */
 export const previewYards = (): WastelandYard[] => {
@@ -32,11 +35,12 @@ export const previewYards = (): WastelandYard[] => {
         arm,
         place: ring === 4 ? 0 : offset % per,
         kind: ring === 4 ? "throne" : ring % 2 === 1 ? "junction" : "leaf",
-        toughness: [1, 3, 2, 4, 5][ring]!,
+        toughness: ring + 1,
         status: "waiting",
         fedBy,
-        // Arms 1-5: Spire, Beacon, Lance, Mortar, Hush; arm 6 walls and traps; the throne all five (server `wastelandArms.ts`).
-        frostTowers: arm === null ? [160, 161, 162, 163, 164] : arm < 5 ? [160 + arm] : [],
+        // Two per arm: Spire + Beacon, Beacon + Lance, Lance + Mortar, Mortar + Hush, Hush + Spire, Hush + Beacon;
+        // the throne all five (server `wastelandArms.ts`).
+        frostTowers: arm === null ? [160, 161, 162, 163, 164] : ARM_PAIRS[arm]!,
       });
     });
   }

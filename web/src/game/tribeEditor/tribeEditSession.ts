@@ -75,6 +75,9 @@ export interface WastelandEdit {
    * The build menu offers only these, beside the walls and traps.
    */
   readonly frostTowers: readonly number[];
+  /** Drift, Gate and Hollow (owner, 11 Dec 2026): the pool yard open and the pool's size; view only. */
+  readonly pool?: { readonly pick: number; readonly size: number; readonly th: number };
+  readonly viewOnly: boolean;
   /** The label it was saved with ("" for the slot's name). */
   label: string;
   /** The 43 yards; replaced after each save. */
@@ -149,6 +152,8 @@ export function startTribeEdit(response: TribeEditTarget): YardEdit {
       name: response.response.name,
       toughness: response.response.toughness,
       frostTowers: response.response.frostTowers ?? [],
+      ...(response.response.pool && { pool: response.response.pool }),
+      viewOnly: response.response.viewOnly === true,
       label: response.response.label,
       status: response.status,
       sim: new TribeYardSim(response.response.yard),

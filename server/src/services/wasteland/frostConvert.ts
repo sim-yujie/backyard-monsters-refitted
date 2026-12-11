@@ -1,8 +1,9 @@
 import { COSTS } from "../../game-data/buildingCosts.js";
+import { frostTowersOf, ringFortification, ringFrostLevel, ringLevel } from "../../game-data/events/wastelandArms.js";
+import type { WastelandSlot } from "../../game-data/events/wastelandMap.js";
 import {
   AURORA_BEACON_TYPE,
   FROST_SPIRE_TYPE,
-  FROSTMAW_LEVELS,
   HUSH_TOTEM_TYPE,
   ICE_SPIKE_TRAP_TYPE,
   ICICLE_LANCE_TYPE,
@@ -13,39 +14,46 @@ import {
 
 /**
  * A live player's yard made a Frostmaw yard of the Frozen Wasteland (owner,
- * 8 Dec 2026: "helper copies live yards read-only, converts, loads into tribe
- * editor for owner tweaks; anonymous").
+ * 8 Dec 2026: "helper copies live yards read-only, converts"; the rules of
+ * 11 Dec 2026, round 2).
  *
  * Pure. It takes only what a yard's buildings are (type, level, position) and
- * gives back a Frostmaw yard's `buildingdata`, with nothing of the player in
- * it: no names, no ids, no signs, flags or decorations (a sign carries the
- * player's own words, a flag their country), no job timers, no bunker
- * monsters. The buildings are numbered afresh from 0.
+ * gives back a Frostmaw yard's `buildingdata` for one slot of the map, with
+ * nothing of the player in it: no names, no ids, no signs, flags or
+ * decorations (a sign carries the player's own words, a flag their country),
+ * no job timers, no bunker monsters. The buildings are numbered afresh from 0.
  *
- * Every defence becomes one of Frostmaw's by its role (the brief: splash to
- * Mortar, long range to Lance, slow to Spire):
+ * Which towers turn frost (owner, 11 Dec 2026):
  *
  * | live                                   | Frostmaw          |
  * |----------------------------------------|-------------------|
- * | Cannon, Laser, Spurtz cannons          | Snowball Mortar   |
- * | Sniper, Railgun, Magma                 | Icicle Lance      |
- * | Tesla, Quake                           | Frost Spire       |
- * | Aerial Defense                         | Aurora Beacon     |
- * | Monster Bunker (first two)             | Hush Totem        |
- * | Monster Bunker (the rest)              | Frost Spire       |
+ * | Cannon (and the Spurtz cannons)        | Snowball Mortar   |
+ * | Sniper                                 | Icicle Lance      |
+ * | Quake                                  | Frost Spire       |
+ * | Magma                                  | Hush Totem        |
+ * | Railgun                                | Aurora Beacon     |
  * | Block, Stone Block                     | Rime Wall         |
  * | Booby Trap, Heavy Trap                 | Ice Spike Trap    |
  *
- * so every yard has at least one Aurora Beacon and one Hush Totem; a yard
- * without an Aerial Defense or a bunker has its tower nearest the Town Hall
- * made the missing one. The yard's first Champion Cage stays, where it was: its
- * Krampus lives there (owner, 11 Dec 2026: "Krampus in a normal Champion Cage
- * on EVERY ring", `wastelandServe.ts`); a second cage does not come along. The
- * Town Hall stays where it is (on the Ice Throne it is the Frost Throne); the
- * other buildings stay as they are.
+ * Tesla, Laser and Aerial Defense stay normal towers; Monster Bunkers stay
+ * normal bunkers (empty: a Wasteland yard has no defenders). A tower turns
+ * frost only when its frost type is one of the slot's arm's two
+ * (`wastelandArms.ts`; all five on the Ice Throne); otherwise it stays the
+ * normal tower it is.
  *
- * Levels: a tower's own level (1-10) halved, rounded up, then held to the
- * yard's band: toughness `k` gives levels `k` to `k + 1`, the throne (5) all 5.
+ * Levels, so every ring is even with no hand tuning:
+ * - a frost tower stands at the ring's toughness (1-5);
+ * - every normal defensive tower, harvester and Storage Silo at the ring's
+ *   level (`WASTELAND_RING_LEVELS`: Drift 6 ... Ice Throne 10), held to its
+ *   own top level;
+ * - every building that can be fortified at the ring's fortification
+ *   (`WASTELAND_RING_FORTIFICATION`: Drift 0 ... Ice Throne 4);
+ * - walls and traps level 1; every other building keeps its own level.
+ *
+ * The yard's first Champion Cage stays, where it was: its Krampus lives there
+ * (owner, 11 Dec 2026: "Krampus in a normal Champion Cage on EVERY ring",
+ * `wastelandServe.ts`); a second cage does not come along. The Town Hall
+ * stays where it is (on the Ice Throne it is the Frost Throne).
  */
 
 /** A live building: type, level, X, Y. */
@@ -57,80 +65,64 @@ export interface FrostBuilding {
   Y: number;
   t: number;
   l?: number;
+  /** Fortification, 1-4; absent for none. */
+  fort?: number;
   id: number;
 }
 
 export const TOWN_HALL_TYPE = 14;
-const MONSTER_BUNKER_TYPE = 22;
 
-/** Hush Totems a converted yard keeps from its bunkers; further bunkers become Spires. */
-export const HUSH_FROM_BUNKERS = 2;
-
-/** Each live defence's Frostmaw type, bunkers aside (see {@link HUSH_FROM_BUNKERS}). */
+/** Each live building's Frostmaw type when it turns frost (towers only when their arm holds that type). */
 export const LIVE_TO_FROST: Readonly<Record<number, number>> = {
   17: RIME_WALL_TYPE, // Block
   18: RIME_WALL_TYPE, // Stone Block
   20: SNOWBALL_MORTAR_TYPE, // Cannon Tower
   21: ICICLE_LANCE_TYPE, // Sniper Tower
-  23: SNOWBALL_MORTAR_TYPE, // Laser Tower
   24: ICE_SPIKE_TRAP_TYPE, // Booby Trap
-  25: FROST_SPIRE_TYPE, // Tesla Tower
-  115: AURORA_BEACON_TYPE, // Aerial Defense Tower
   117: ICE_SPIKE_TRAP_TYPE, // Heavy Trap
-  118: ICICLE_LANCE_TYPE, // Railgun
+  118: AURORA_BEACON_TYPE, // Railgun
   129: FROST_SPIRE_TYPE, // Quake Tower
-  130: SNOWBALL_MORTAR_TYPE, // Inferno Cannon
-  132: ICICLE_LANCE_TYPE, // Magma Tower
-  136: SNOWBALL_MORTAR_TYPE, // Spurtz Cannon
-  137: SNOWBALL_MORTAR_TYPE, // Black Spurtz Cannon
-  151: SNOWBALL_MORTAR_TYPE, // Golden Spurtz Cannon
+  130: SNOWBALL_MORTAR_TYPE, // Inferno Cannon (as the Cannon)
+  132: HUSH_TOTEM_TYPE, // Magma Tower
+  136: SNOWBALL_MORTAR_TYPE, // Spurtz Cannon (as the Cannon)
+  137: SNOWBALL_MORTAR_TYPE, // Black Spurtz Cannon (as the Cannon)
+  151: SNOWBALL_MORTAR_TYPE, // Golden Spurtz Cannon (as the Cannon)
 };
 
-/** The kinds of building a Frostmaw yard keeps as they are (the main yard's table, `buildingCosts.ts`). */
-const KEPT_KINDS = new Set(["resource", "special", "cage"]);
+/** The kinds of building a Frostmaw yard keeps (the main yard's table, `buildingCosts.ts`). */
+const KEPT_KINDS = new Set(["resource", "special", "cage", "tower", "wall", "trap"]);
 /** Kept kinds that still never come along: the outpost-only and sign types. */
 const NEVER = new Set([52, 112, 138, 139, 140]);
+/** The kinds whose level is the ring's: defensive towers, and below the harvesters and the silo. */
+const RING_LEVEL_KINDS = new Set(["tower"]);
+/** Harvesters (Twig Snapper, Pebble Shiner, Putty Squisher, Goo Factory) and the Storage Silo. */
+const RING_LEVEL_TYPES = new Set([1, 2, 3, 4, 6]);
 
 /** The Champion Cage: one per Frostmaw yard, for its Krampus. */
 export const CHAMPION_CAGE_TYPE = 114;
 
 /** Whether a live building is kept (as it is, or made Frostmaw's). */
 export const keepsBuilding = (type: number): boolean => {
-  if (type === MONSTER_BUNKER_TYPE || LIVE_TO_FROST[type] !== undefined) return true;
+  if (LIVE_TO_FROST[type] !== undefined) return true;
   if (NEVER.has(type)) return false;
   return KEPT_KINDS.has(COSTS[type]?.kind ?? "");
 };
 
-/** The levels a yard of `toughness` (1-5) holds its Frostmaw towers to. */
-export const frostBand = (toughness: number): readonly [number, number] => {
-  const low = Math.max(1, Math.min(FROSTMAW_LEVELS, Math.floor(toughness)));
-  return low >= FROSTMAW_LEVELS ? [low, low] : [low, low + 1];
-};
-
-/** A live tower level (1-10) as a Frostmaw level in the band. */
-export const frostLevel = (liveLevel: number, toughness: number): number => {
-  const [low, high] = frostBand(toughness);
-  const halved = Math.ceil(Math.max(1, Math.floor(liveLevel)) / 2);
-  return Math.max(low, Math.min(high, halved));
-};
+/** Whether a building of `type` stands at its ring's level ({@link ringLevel}). */
+export const takesRingLevel = (type: number): boolean =>
+  RING_LEVEL_TYPES.has(type) || (RING_LEVEL_KINDS.has(COSTS[type]?.kind ?? "") && !isFrostmawTower(type));
 
 const whole = (value: number): number => Math.round(Number(value) || 0);
 
 /**
- * `buildings` as a Frostmaw yard of `toughness`, keyed by id from "0".
- * Throws when the yard has no Town Hall (every yard needs exactly one).
+ * The buildings a yard keeps, in the order it keeps them: its Town Hall first,
+ * then the rest in their own order; only one Town Hall and one cage. Throws
+ * when the yard has no Town Hall (every yard needs exactly one).
  */
-export const frostYardFromLive = (
-  buildings: readonly LiveBuilding[],
-  toughness: number,
-): Record<string, FrostBuilding> => {
-  const halls = buildings.filter(([t]) => t === TOWN_HALL_TYPE);
-  if (halls.length === 0) throw new Error("A yard without a Town Hall cannot be converted.");
-  const [, , hallX, hallY] = halls[0]!;
-  const distance = ([, , x, y]: LiveBuilding): number => (x - hallX) ** 2 + (y - hallY) ** 2;
-
-  // The Town Hall first, then the rest in their own order; only one Town Hall and one cage.
-  const kept: LiveBuilding[] = [halls[0]!];
+export const keptLiveBuildings = (buildings: readonly LiveBuilding[]): LiveBuilding[] => {
+  const hall = buildings.find(([t]) => t === TOWN_HALL_TYPE);
+  if (!hall) throw new Error("A yard without a Town Hall cannot be converted.");
+  const kept: LiveBuilding[] = [hall];
   let caged = false;
   for (const building of buildings) {
     if (building[0] === TOWN_HALL_TYPE || !keepsBuilding(building[0])) continue;
@@ -140,41 +132,49 @@ export const frostYardFromLive = (
     }
     kept.push(building);
   }
+  return kept;
+};
 
-  // Bunkers: the two nearest the Town Hall become Hush Totems, the rest Spires.
-  const bunkers = kept.filter(([t]) => t === MONSTER_BUNKER_TYPE).sort((a, b) => distance(a) - distance(b));
-  const into = new Map<LiveBuilding, number>();
-  bunkers.forEach((bunker, index) => into.set(bunker, index < HUSH_FROM_BUNKERS ? HUSH_TOTEM_TYPE : FROST_SPIRE_TYPE));
-  for (const building of kept) {
-    const frost = LIVE_TO_FROST[building[0]];
-    if (frost !== undefined) into.set(building, frost);
+/** The slot a yard is made for: its ring (levels) and arm (frost pair). */
+export type FrostSlot = Pick<WastelandSlot, "ring" | "arm">;
+
+/** One live building as it stands in `slot`'s yard (without its id). */
+export const frostBuildingOf = (
+  [t, l, x, y]: LiveBuilding,
+  slot: FrostSlot,
+  allowed: readonly number[] = frostTowersOf(slot),
+): Omit<FrostBuilding, "id"> => {
+  const frost = LIVE_TO_FROST[t];
+  let type = t;
+  let level = Math.max(1, Math.floor(l) || 1);
+  if (frost !== undefined && !isFrostmawTower(frost)) {
+    // Walls and traps: always frost, one level.
+    type = frost;
+    level = 1;
+  } else if (frost !== undefined && allowed.includes(frost)) {
+    type = frost;
+    level = ringFrostLevel(slot.ring);
+  } else if (takesRingLevel(t)) {
+    level = ringLevel(t, slot.ring);
   }
+  const fort = ringFortification(type, slot.ring);
+  return { X: whole(x), Y: whole(y), t: type, ...(level > 1 && { l: level }), ...(fort > 0 && { fort }) };
+};
 
-  // At least one Beacon and one Hush: the towers nearest the Town Hall stand in.
-  const towersByDistance = kept
-    .filter((building) => isFrostmawTower(into.get(building) ?? 0))
-    .sort((a, b) => distance(a) - distance(b));
-  for (const needed of [AURORA_BEACON_TYPE, HUSH_TOTEM_TYPE]) {
-    if ([...into.values()].includes(needed)) continue;
-    const spare = towersByDistance.find((building) => {
-      const now = into.get(building);
-      return now !== AURORA_BEACON_TYPE && now !== HUSH_TOTEM_TYPE;
-    });
-    if (spare) into.set(spare, needed);
-  }
-
+/**
+ * `buildings` as the Frostmaw yard of `slot` (its ring and arm), keyed by id
+ * from "0". Throws when the yard has no Town Hall.
+ */
+export const frostYardFromLive = (buildings: readonly LiveBuilding[], slot: FrostSlot): Record<string, FrostBuilding> => {
+  const allowed = frostTowersOf(slot);
   const out: Record<string, FrostBuilding> = {};
-  kept.forEach((building, id) => {
-    const [t, l, x, y] = building;
-    const frost = into.get(building);
-    const type = frost ?? t;
-    const level = frost === undefined ? Math.max(1, Math.floor(l)) : isFrostmawTower(frost) ? frostLevel(l, toughness) : 1;
-    out[String(id)] = { X: whole(x), Y: whole(y), t: type, ...(level > 1 && { l: level }), id };
+  keptLiveBuildings(buildings).forEach((building, id) => {
+    out[String(id)] = { ...frostBuildingOf(building, slot, allowed), id };
   });
   return out;
 };
 
-/** How many of each Frostmaw type a converted yard holds (for the table and the tests). */
+/** How many of each type a converted yard holds (for the tables and the tests). */
 export const frostCounts = (buildingdata: Readonly<Record<string, FrostBuilding>>): Record<number, number> => {
   const counts: Record<number, number> = {};
   for (const { t } of Object.values(buildingdata)) counts[t] = (counts[t] ?? 0) + 1;
