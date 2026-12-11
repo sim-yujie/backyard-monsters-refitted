@@ -4,6 +4,7 @@ import type { GuideApi } from "@/api/guide";
 import type { MapRoom1Response } from "@/api/maproom1";
 import { readMapRoom1, type Mr1World } from "@/game/maproom1/mr1Model";
 import { guideBus } from "./guideBus";
+import { noteGuideSkip } from "./guideSkip";
 import { Mr1Guide } from "./mr1Guide";
 import { LINES } from "./steps";
 
@@ -125,7 +126,17 @@ describe("Mr1Guide", () => {
     expect(text()).toBe(LINES.tapAttack);
   });
 
-  it("skips from the bubble after a warning", async () => {
+  it("has no Skip for a new account (owner, 11 Dec 2026)", () => {
+    noteGuideSkip({ guide: { state: "active", step: "pick-camp", canSkip: false }, camp: "open", goalsReady: 0, tips: {} });
+    const api = fakeApi();
+    guide = new Mr1Guide(layer, { goHome: vi.fn(), refresh: vi.fn(), refreshOwn: vi.fn() }, api as unknown as GuideApi);
+    guide.update(worldAt("pick-camp"));
+    expect(text()).toBe(LINES.pickCamp);
+    expect(layer.querySelector(".guide-bob__skip")).toBeNull();
+  });
+
+  it("skips from the bubble after a warning, for an account that started the guide before", async () => {
+    noteGuideSkip({ guide: { state: "active", step: "pick-camp", canSkip: true }, camp: "open", goalsReady: 0, tips: {} });
     const api = fakeApi();
     guide = new Mr1Guide(layer, { goHome: vi.fn(), refresh: vi.fn(), refreshOwn: vi.fn() }, api as unknown as GuideApi);
     guide.update(worldAt("pick-camp"));
