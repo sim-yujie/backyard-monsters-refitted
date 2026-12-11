@@ -86,8 +86,8 @@ export const setYardPoolForTests = (ring: number, yards: readonly PoolYard[] | u
   else testPools.delete(ring);
 };
 
-/** A 32-bit FNV-1a hash of `text`. */
-const hash32 = (text: string): number => {
+/** A 32-bit FNV-1a hash of `text` (also seeds the bunkers' mix, `wastelandBunkers.ts`). */
+export const hash32 = (text: string): number => {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
     h ^= text.charCodeAt(i);

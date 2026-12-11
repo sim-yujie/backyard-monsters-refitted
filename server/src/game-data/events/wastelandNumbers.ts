@@ -34,18 +34,18 @@ export const WASTELAND_RING_DAYS: readonly number[] = [5, 6, 7, 8, 9];
 /**
  * What a player BANKS from one of the ring's yards beaten flat (100%), each
  * of Twigs, Pebbles and Putty (owner, 9 Dec 2026, desk wl-loot-r3: "climb",
- * Goo 1.6M per 4M). In ring order: outer leaves (the outer tips) 3M, outer
- * junctions (outer forks) 5M, inner leaves (inner tips) 4M, inner junctions
- * (inner forks) 6M, the Ice Throne 8M.
+ * Goo 1.6M per 4M), rising ring by ring as the rings get harder (owner, 11
+ * Dec 2026, merge card wasteland-r2: "loot=rise"): Drift 3M, Gate 4M,
+ * Hollow 5M, Keep 6M, the Ice Throne 8M.
  *
  * A yard's pool is set from its own layout so a flatten pays this
  * (`services/wasteland/wastelandLoot.ts`): the share each fallen building
  * takes depends on how many silos the yard has.
  */
-export const WASTELAND_LOOT_EACH: readonly number[] = [3_000_000, 5_000_000, 4_000_000, 6_000_000, 8_000_000];
+export const WASTELAND_LOOT_EACH: readonly number[] = [3_000_000, 4_000_000, 5_000_000, 6_000_000, 8_000_000];
 
-/** The same for Goo: 40% of {@link WASTELAND_LOOT_EACH} (1.2M, 2M, 1.6M, 2.4M, 3.2M). */
-export const WASTELAND_LOOT_GOO: readonly number[] = [1_200_000, 2_000_000, 1_600_000, 2_400_000, 3_200_000];
+/** The same for Goo: 40% of {@link WASTELAND_LOOT_EACH} (1.2M, 1.6M, 2M, 2.4M, 3.2M). */
+export const WASTELAND_LOOT_GOO: readonly number[] = [1_200_000, 1_600_000, 2_000_000, 2_400_000, 3_200_000];
 
 /**
  * The level of the Krampus caged in each ring's yards (owner, 11 Dec 2026:
@@ -105,3 +105,60 @@ export const OWNED_KRAMPUS_TYPE = 7;
  * claim says it comes soon.
  */
 export const OWNED_KRAMPUS_READY = true;
+
+/** One ring's bunker defenders: the monsters its Monster Bunkers hold, and their level ("top": each one's highest). */
+export interface WastelandBunkerRing {
+  readonly monsters: readonly string[];
+  readonly level: number | "top";
+}
+
+/**
+ * What the Monster Bunkers of each ring's yards hold (owner, 11 Dec 2026,
+ * merge card wasteland-r2: "add monsters to the bunkers appropriate to their
+ * rings. Outer ring weaker monsters and inner rings higher level"). Defaults
+ * the owner may still tweak. Each bunker is filled to its capacity at its
+ * (ring-evened) level with a mix of these, the same mix every visit to the
+ * same yard (`services/wasteland/wastelandBunkers.ts`); levels are held to each
+ * monster's own top level.
+ *
+ * - Drift: Pokey, Octo-ooze, Bolt, Fink, Eye-ra (C1-C5), level 2
+ * - Gate: C1-C8 (adds Ichi, Bandito, Fang), level 3
+ * - Hollow: C3-C10 (adds Brain, Crabatron), level 4
+ * - Keep: C6-C12 and C17 (adds Project X, D.A.V.E., Slimeattikus), level 5
+ * - Ice Throne: C9-C13 and C17 (adds Wormzer), each at its top level
+ */
+export const WASTELAND_BUNKER_RINGS: readonly WastelandBunkerRing[] = [
+  { monsters: ["C1", "C2", "C3", "C4", "C5"], level: 2 },
+  { monsters: ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8"], level: 3 },
+  { monsters: ["C3", "C4", "C5", "C6", "C7", "C8", "C9", "C10"], level: 4 },
+  { monsters: ["C6", "C7", "C8", "C9", "C10", "C11", "C12", "C17"], level: 5 },
+  { monsters: ["C9", "C10", "C11", "C12", "C13", "C17"], level: "top" },
+];
+
+/** What clearing one yard pays the map's owner, on top of its loot. */
+export interface WastelandClearPrize {
+  readonly glimmers: number;
+  readonly shiny: number;
+}
+
+/**
+ * The prize for clearing a yard of each ring, paid once per yard per run to
+ * the player whose map it is (owner, 11 Dec 2026, merge card wasteland-r2:
+ * "grant glimmer the fringe nodes and shiny for inner"; then "145 per map too
+ * generous": Hollow 1, Keep 3, Ice Throne 10 Shiny, 40 a full map). Defaults
+ * the owner may still change:
+ *
+ * - Drift 10 Glimmers, Gate 15 Glimmers (270 a map, the event coins);
+ * - Hollow 1 Shiny, Keep 3 Shiny, the Ice Throne 10 Shiny (on top of the
+ *   owned Krampus).
+ *
+ * A friend helping clear it keeps the helper's Shiny ({@link WASTELAND_HELPER_SHINY})
+ * and nothing more (`services/wasteland/wastelandFight.ts`).
+ */
+export const WASTELAND_CLEAR_PRIZES: readonly WastelandClearPrize[] = [
+  { glimmers: 10, shiny: 0 },
+  { glimmers: 15, shiny: 0 },
+  { glimmers: 0, shiny: 1 },
+  { glimmers: 0, shiny: 3 },
+  { glimmers: 0, shiny: 10 },
+];

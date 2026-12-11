@@ -20,10 +20,10 @@ const TOWN_HALL = 14;
 const SILO = 6;
 
 describe("the payout table", () => {
-  test("by ring, as the map sets it: Drift 3M, Gate 5M, Hollow 4M, Keep 6M, the Ice Throne 8M; Goo 40%", () => {
+  test("rises ring by ring: Drift 3M, Gate 4M, Hollow 5M, Keep 6M, the Ice Throne 8M; Goo 40%", () => {
     const byRing = [0, 1, 2, 3, 4].map((ring) => ringPayout(null, ring));
-    expect(byRing.map((one) => one.each)).toEqual([3_000_000, 5_000_000, 4_000_000, 6_000_000, 8_000_000]);
-    expect(byRing.map((one) => one.goo)).toEqual([1_200_000, 2_000_000, 1_600_000, 2_400_000, 3_200_000]);
+    expect(byRing.map((one) => one.each)).toEqual([3_000_000, 4_000_000, 5_000_000, 6_000_000, 8_000_000]);
+    expect(byRing.map((one) => one.goo)).toEqual([1_200_000, 1_600_000, 2_000_000, 2_400_000, 3_200_000]);
     for (let ring = 0; ring < WASTELAND_LOOT_EACH.length; ring++) {
       expect(WASTELAND_LOOT_GOO[ring]).toBe(WASTELAND_LOOT_EACH[ring]! * 0.4);
     }

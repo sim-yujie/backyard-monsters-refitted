@@ -94,12 +94,21 @@ export const takeWastelandReturn = (): { owner: number | null; landed: Wasteland
   return value;
 };
 
+/** A clear's prize in words: " +10 Glimmers.", " +3 Shiny.", or "" for none. */
+const prizeWords = (prize: WastelandLanded["prize"]): string => {
+  const parts = [
+    ...(prize && prize.glimmers > 0 ? [`${prize.glimmers} Glimmers`] : []),
+    ...(prize && prize.shiny > 0 ? [`${prize.shiny} Shiny`] : []),
+  ];
+  return parts.length > 0 ? ` +${parts.join(", +")}.` : "";
+};
+
 /** The landing in a few words, for the map's notice. */
 export const wastelandLandedWords = (value: WastelandLanded): string =>
   value.throneCleared
-    ? "The Ice Throne has fallen!"
+    ? `The Ice Throne has fallen!${prizeWords(value.prize)}`
     : value.cleared
       ? value.helperShiny > 0
         ? `Yard cleared! +${value.helperShiny} Shiny for helping.`
-        : "Yard cleared!"
+        : `Yard cleared!${prizeWords(value.prize)}`
       : `Yard ${Math.round(value.damage)}% destroyed. The damage stays.`;

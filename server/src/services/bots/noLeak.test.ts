@@ -44,6 +44,8 @@ const READERS: Record<string, string> = {
     "leaves bots out of the Inferno neighbours (no bots in the Inferno, R10); a bot is simply not listed, like a player out of range",
   "controllers/inferno/playerAttack.ts":
     "refuses an attack on a bot's Inferno yard as notInfernoPlayer, the same answer as for any yard that is not a live player's (R10)",
+  "services/wasteland/wastelandBunkers.ts":
+    "reuses the bot yards' bunker filler (fillRoom, a pure function) to fill Frozen Wasteland bunkers; reads no bot table or bot data",
 };
 
 /** Directories whose files may read bot data freely: the bot code and the database layer. */

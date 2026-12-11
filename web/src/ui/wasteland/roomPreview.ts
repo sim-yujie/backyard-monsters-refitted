@@ -12,7 +12,7 @@ const RING_SIZES = [18, 6, 12, 6, 1] as const;
 const PER_ARM = [3, 1, 2, 1] as const;
 
 /** Each ring's payout per flattened yard, outermost first (owner, 9 Dec 2026). */
-const PAYOUT_EACH = [3_000_000, 5_000_000, 4_000_000, 6_000_000, 8_000_000];
+const PAYOUT_EACH = [3_000_000, 4_000_000, 5_000_000, 6_000_000, 8_000_000];
 
 /** Each arm's two frost towers (the server's `WASTELAND_ARM_PAIRS`, owner 11 Dec 2026). */
 const ARM_PAIRS: readonly (readonly number[])[] = [[160, 161], [161, 162], [162, 163], [163, 164], [164, 160], [164, 161]];

@@ -8,6 +8,10 @@ import { NO_WASTELAND } from "./wasteland.js";
 import { isKnownLayout, wastelandLayoutFor, wastelandSlotLayout, wastelandYardOf } from "./wastelandLayouts.js";
 import { ringPayout, wastelandPool } from "./wastelandLoot.js";
 import { frostTowersOf } from "../../game-data/events/wastelandArms.js";
+import { WASTELAND_CLEAR_PRIZES } from "../../game-data/events/wastelandNumbers.js";
+import { wastelandPrizeKey } from "./wastelandFight.js";
+
+const RUN_START_FOR_KEY = 1_797_609_600;
 import { wastelandView } from "./wastelandView.js";
 
 /** Whose map: the draw of Drift, Gate and Hollow is per player. */
@@ -21,11 +25,27 @@ const RUN: FrostWindow = {
   chance: 50,
   gapHours: 23,
   ringDays: [5, 6, 7, 8, 9],
-  lootEach: [3_000_000, 5_000_000, 4_000_000, 6_000_000, 8_000_000], lootGoo: [1_200_000, 2_000_000, 1_600_000, 2_400_000, 3_200_000],
+  lootEach: [3_000_000, 4_000_000, 5_000_000, 6_000_000, 8_000_000], lootGoo: [1_200_000, 1_600_000, 2_000_000, 2_400_000, 3_200_000],
   helperShiny: 5,
   helpsPerDay: 5,
 };
 const DONE: FrostChainRecord = { runStart: START, step: 5, lastAt: START, riftOpenAt: START, prizeAt: null };
+
+describe("the clear prizes (owner, 11 Dec 2026)", () => {
+  test("Drift 10 and Gate 15 Glimmers; Hollow 1, Keep 3 and the Ice Throne 10 Shiny: 270 Glimmers and 40 Shiny a map", () => {
+    expect(WASTELAND_CLEAR_PRIZES).toEqual([
+      { glimmers: 10, shiny: 0 },
+      { glimmers: 15, shiny: 0 },
+      { glimmers: 0, shiny: 1 },
+      { glimmers: 0, shiny: 3 },
+      { glimmers: 0, shiny: 10 },
+    ]);
+    const map = WASTELAND_SLOTS.map((slot) => WASTELAND_CLEAR_PRIZES[slot.ring]!);
+    expect(map.reduce((sum, one) => sum + one.glimmers, 0)).toBe(270);
+    expect(map.reduce((sum, one) => sum + one.shiny, 0)).toBe(40);
+    expect(wastelandPrizeKey(RUN_START_FOR_KEY, "301")).toBe(`wasteland:${RUN_START_FOR_KEY}:301`);
+  });
+});
 
 describe("layouts and loot", () => {
   test("every slot's layout: Keeps and the Throne their own saved yard, Drift, Gate and Hollow the one each player is dealt", () => {

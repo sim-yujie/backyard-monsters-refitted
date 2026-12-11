@@ -28,6 +28,12 @@ import { wastelandYards } from "./wastelandYards.js";
 
 /** Owner, 11 Dec 2026: two frost tower types per arm, the Ice Throne all five; rings even by level. */
 
+/** The served yard's buildings without the bunkers' defenders (filled when served, `wastelandBunkers.ts`). */
+const withoutDefenders = (buildingdata: unknown): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries(buildingdata as Record<string, Record<string, unknown>>).map(([key, { m: _m, ...rest }]) => [key, rest]),
+  );
+
 const towersIn = (buildings: Readonly<Record<string, { t?: unknown }>>): number[] =>
   [...new Set(Object.values(buildings).map((one) => Number(one.t)))].filter((t) => FROSTMAW_TOWER_TYPES.includes(t)).sort();
 
@@ -136,7 +142,7 @@ describe("the fixed yards: files, editor and fights agree", () => {
     for (const slot of WASTELAND_SLOTS.filter((one) => !isPoolRing(one.ring))) {
       const editor = wastelandEditorYard(slot.index + 1, 2503)!;
       const { yard } = servedWastelandYard(slot, wastelandYardOf(slot, ringPayout(null, slot.ring), 2503), undefined);
-      expect(editor.yard.buildingdata).toEqual(yard.buildingdata as Record<string, unknown>);
+      expect(editor.yard.buildingdata).toEqual(withoutDefenders(yard.buildingdata));
       expect(editor.frostTowers).toEqual(frostTowersOf(slot));
     }
   });
@@ -146,7 +152,7 @@ describe("the fixed yards: files, editor and fights agree", () => {
       const editor = wastelandEditorYard(slot.index + 1, 2503)!;
       expect(editor.viewOnly).toBe(true);
       const { yard } = servedWastelandYard(slot, wastelandYardOf(slot, ringPayout(null, slot.ring), 2503), undefined);
-      expect(editor.yard.buildingdata).toEqual(yard.buildingdata as Record<string, unknown>);
+      expect(editor.yard.buildingdata).toEqual(withoutDefenders(yard.buildingdata));
     }
   });
 });

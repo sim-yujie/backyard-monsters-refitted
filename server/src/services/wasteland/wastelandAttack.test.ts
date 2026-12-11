@@ -117,7 +117,7 @@ mock.module("./wastelandFight.js", () => ({
     const facts = args[1];
     landCalls.push(facts);
     const cleared = facts.damage >= 90;
-    return { cleared, throneCleared: cleared && facts.baseid === THRONE_BASEID, helperShiny: cleared && facts.attackerId !== facts.ownerId ? 3 : 0 };
+    return { cleared, throneCleared: cleared && facts.baseid === THRONE_BASEID, helperShiny: cleared && facts.attackerId !== facts.ownerId ? 3 : 0, prize: { glimmers: 0, shiny: 0 } };
   },
   releaseWastelandYard: async (...args: Parameters<typeof realFight.releaseWastelandYard>) => {
     if (!standIn) return realFight.releaseWastelandYard(...args);

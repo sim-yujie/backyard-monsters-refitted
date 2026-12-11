@@ -2,7 +2,8 @@ import { armYard } from "../../game-data/events/wastelandArms.js";
 import type { WastelandSlot } from "../../game-data/events/wastelandMap.js";
 import type { SaveData } from "../../types/EntityData.js";
 import { wastelandYard } from "../../game-data/events/wastelandYards.js";
-import { drawnPoolYard, yardPool, type PoolYard } from "../../game-data/events/wastelandYardPools.js";
+import { drawnPoolIndex, drawnPoolYard, yardPool, type PoolYard } from "../../game-data/events/wastelandYardPools.js";
+import { fillWastelandBunkers, wastelandBunkerAcademy } from "./wastelandBunkers.js";
 import { frostYardFromLive } from "./frostConvert.js";
 import { TRIBE_PLOT_EXPANSION, withEditorPlot } from "../maproom/v2/campPlot.js";
 import { isTribeId, tribeLayoutFor, type TribeId } from "../maproom/v2/tribeLayouts.js";
@@ -117,7 +118,7 @@ const KEYS = ["r1", "r2", "r3", "r4"] as const;
  * Slot `slot`'s yard on player `ownerId`'s map, fresh (nothing kept from
  * earlier attacks): its layout (on Drift, Gate and Hollow the yard that
  * player is dealt, `wastelandSlotLayout`) under its own base id, its frost towers as its arm holds them
- * (`wastelandArms.ts`), and a loot pool set from its own storage buildings so
+ * (`wastelandArms.ts`), its Monster Bunkers filled for its ring (`wastelandBunkers.ts`), and a loot pool set from its own storage buildings so
  * that beating it flat pays `payout` (`wastelandLoot.ts`; `resources`, each
  * resource's cap raised to hold it).
  *
@@ -126,12 +127,20 @@ const KEYS = ["r1", "r2", "r3", "r4"] as const;
  */
 export const wastelandYardOf = (slot: WastelandSlot, payout: WastelandPayout, ownerId: number): SaveData => {
   const yard = wastelandSlotLayout(slot, ownerId);
-  const buildingdata = armYard((yard.buildingdata ?? {}) as Record<string, { t?: unknown; l?: unknown }>, slot);
+  // The bunkers' defenders (`wastelandBunkers.ts`), seeded by the yard itself: a pool yard by its place in the pool.
+  const pooled = drawnPoolIndex(ownerId, slot);
+  const yardKey = pooled === null ? `${slot.layoutId}:${slot.index}` : `pool:${slot.ring}:${pooled}`;
+  const buildingdata = fillWastelandBunkers(
+    armYard((yard.buildingdata ?? {}) as Record<string, { t?: unknown; l?: unknown }>, slot),
+    slot.ring,
+    yardKey,
+  );
   const loot = wastelandPool(buildingdata, payout);
   const resources: Record<string, number> = {};
   for (const key of KEYS) {
     resources[key] = loot[key];
     resources[`${key}max`] = Math.max(loot[key], Number((yard.resources as Record<string, unknown> | undefined)?.[`${key}max`]) || 0);
   }
-  return { ...yard, buildingdata, baseid: slot.baseid, resources } as SaveData;
+  // No owner's academy: the bunker defenders fight at the ring's levels.
+  return { ...yard, buildingdata, baseid: slot.baseid, resources, academy: wastelandBunkerAcademy(slot.ring) } as SaveData;
 };

@@ -43,7 +43,7 @@ const WINDOW = {
   chance: 50,
   gapHours: 23,
   ringDays: [5, 6, 7, 8, 9],
-  lootEach: [3_000_000, 5_000_000, 4_000_000, 6_000_000, 8_000_000], lootGoo: [1_200_000, 2_000_000, 1_600_000, 2_400_000, 3_200_000],
+  lootEach: [3_000_000, 4_000_000, 5_000_000, 6_000_000, 8_000_000], lootGoo: [1_200_000, 1_600_000, 2_000_000, 2_400_000, 3_200_000],
   helperShiny: 5,
   helpsPerDay: 5,
 };
@@ -60,6 +60,8 @@ describe.skipIf(!dbName)("the Frozen Wasteland on a real database", () => {
     await sql(`DELETE FROM bym.frostmaw_wasteland WHERE userid IN (${list})`);
     await sql(`DELETE FROM bym.frostmaw_wasteland_help WHERE helper_userid IN (${list})`);
     await sql(`DELETE FROM bym.frostmaw_chain WHERE userid IN (${list})`);
+    await sql(`DELETE FROM bym.event_coin_log WHERE userid IN (${list})`);
+    await sql(`DELETE FROM bym.event_coins WHERE userid IN (${list})`);
     await sql(`DELETE FROM bym.friend WHERE userid IN (${list}) OR friend_userid IN (${list})`);
     await sql(`UPDATE bym."user" SET save_basesaveid = NULL WHERE userid IN (${list})`);
     await sql(`DELETE FROM bym.save WHERE userid IN (${list})`);
@@ -128,11 +130,14 @@ describe.skipIf(!dbName)("the Frozen Wasteland on a real database", () => {
       em().transactional((tx) =>
         landWastelandYard(tx, { attackerId: OWNER, ownerId: OWNER, runStart: RUN, baseid: "301", damage, health, loot: { ...NO_LOOT, r1: 10 }, now: NOW })
       );
-    expect(await land(50, { "3": 100 })).toEqual({ cleared: false, throneCleared: false, helperShiny: 0 });
+    expect(await land(50, { "3": 100 })).toEqual({ cleared: false, throneCleared: false, helperShiny: 0, prize: { glimmers: 0, shiny: 0 } });
     const again = await wastelandAttackGate(em(), { attackerId: OWNER, ownerId: OWNER, baseid: "301", now: NOW, window: WINDOW });
     expect(again.kept).toEqual({ health: { "3": 100 }, looted: { r1: 10, r2: 0, r3: 0, r4: 0 }, damage: 50 });
-    expect((await land(95, {})).cleared).toBe(true);
-    expect((await land(95, {})).cleared).toBe(false);
+    // The owner's own clear of a Drift yard pays its 10 Glimmers, once (owner, 11 Dec 2026).
+    expect(await land(95, {})).toEqual({ cleared: true, throneCleared: false, helperShiny: 0, prize: { glimmers: 10, shiny: 0 } });
+    expect(await land(95, {})).toEqual({ cleared: false, throneCleared: false, helperShiny: 0, prize: { glimmers: 0, shiny: 0 } });
+    const coins = await sql<{ amount: number; award_key: string }>(`SELECT amount, award_key FROM bym.event_coin_log WHERE userid = ?`, [OWNER]);
+    expect(coins).toEqual([{ amount: 10, award_key: `wasteland:${RUN}:301` }]);
     expect((await readWasteland(em(), OWNER)).cleared["301"]).toBe(NOW);
     await expect(wastelandAttackGate(em(), { attackerId: OWNER, ownerId: OWNER, baseid: "301", now: NOW, window: WINDOW })).rejects.toMatchObject({
       data: { reason: "cleared" },
@@ -166,11 +171,26 @@ describe.skipIf(!dbName)("the Frozen Wasteland on a real database", () => {
     const report = await em().transactional((tx) =>
       landWastelandYard(tx, { attackerId: FRIEND, ownerId: OWNER, runStart: RUN, baseid: "304", damage: 92, health: {}, loot: NO_LOOT, now: NOW })
     );
-    expect(report).toEqual({ cleared: true, throneCleared: false, helperShiny: 5 });
+    // The helper's Shiny only: no clear prize for a friend, and none for the owner either.
+    expect(report).toEqual({ cleared: true, throneCleared: false, helperShiny: 5, prize: { glimmers: 0, shiny: 0 } });
+    expect(await sql(`SELECT 1 FROM bym.event_coin_log WHERE userid IN (${list})`)).toEqual([]);
     expect(await credits(FRIEND)).toBe(before + 5);
     const after = await readWasteland(em(), OWNER);
     expect(after.cleared["304"]).toBe(NOW);
     expect(after.call).toBeNull();
     expect(await friendCalls(em(), FRIEND, RUN)).toEqual([]);
+  });
+
+  test("the owner's clear of an inner yard pays Shiny to the main yard, once; the coin store is not touched", async () => {
+    const before = await credits(OWNER);
+    const land = (baseid: string) =>
+      em().transactional((tx) =>
+        landWastelandYard(tx, { attackerId: OWNER, ownerId: OWNER, runStart: RUN, baseid, damage: 100, health: {}, loot: NO_LOOT, now: NOW })
+      );
+    expect((await land("325")).prize).toEqual({ glimmers: 0, shiny: 1 }); // Hollow
+    expect((await land("325")).prize).toEqual({ glimmers: 0, shiny: 0 });
+    expect((await land("337")).prize).toEqual({ glimmers: 0, shiny: 3 }); // Keep
+    expect(await credits(OWNER)).toBe(before + 4);
+    expect(await sql(`SELECT 1 FROM bym.event_coin_log WHERE userid = ?`, [OWNER])).toEqual([]);
   });
 });
