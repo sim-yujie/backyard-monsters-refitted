@@ -1,0 +1,294 @@
+{
+"bankfire": {
+"file": "uisounds/sound_bankfire.mp3",
+"vol": 0.8
+},
+"bankland": {
+"file": "uisounds/sound_bankland.mp3",
+"vol": 0.8
+},
+"loot": {
+"file": "uisounds/sound_bankland.mp3",
+"vol": 0.8
+},
+"ibankfire": {
+"file": "infernosounds/sound_ibankfire.mp3",
+"vol": 0.8
+},
+"ibankland": {
+"file": "infernosounds/sound_ibankland.mp3",
+"vol": 0.8
+},
+"juice": {
+"file": "othersounds/sound_juice.mp3",
+"vol": 0.8
+},
+"splat5": {
+"file": "attacksounds/sound_splat5.mp3",
+"vol": 0.8
+},
+"click1": {
+"file": "uisounds/sound_click1.mp3",
+"vol": 0.8
+},
+"close": {
+"file": "uisounds/sound_close.mp3",
+"vol": 0.8
+},
+"error1": {
+"file": "uisounds/sound_error1.mp3",
+"vol": 0.8
+},
+"repair1": {
+"file": "uisounds/sound_repair1.mp3",
+"vol": 0.25
+},
+"trap": {
+"file": "attacksounds/sound_trap.mp3",
+"vol": 0.8
+},
+"trapheavy": {
+"file": "attacksounds/building_destroy_1.mp3",
+"vol": 1.0
+},
+"splash1": {
+"file": "attacksounds/sound_splash1.mp3",
+"vol": 0.8
+},
+"snipe1": {
+"file": "attacksounds/sound_snipe1.mp3",
+"vol": 0.8
+},
+"laser": {
+"file": "attacksounds/sound_laser.mp3",
+"vol": 0.8
+},
+"railgun1": {
+"file": "attacksounds/sound_railgun1.mp3",
+"vol": 0.8
+},
+"lightningstart": {
+"file": "attacksounds/sound_lightningstart.mp3",
+"vol": 0.8
+},
+"lightningfire": {
+"file": "attacksounds/sound_lightningfire.mp3",
+"vol": 0.8
+},
+"lightningend": {
+"file": "attacksounds/sound_lightningend.mp3",
+"vol": 0.8
+},
+"bunkerdoor": {
+"file": "attacksounds/bunkerdoor.mp3",
+"vol": 0.8
+},
+"icannon": {
+"file": "infernosounds/inferno_cannonfire.mp3",
+"vol": 0.8
+},
+"isniper": {
+"file": "infernosounds/inferno_sniperfire.mp3",
+"vol": 0.8
+},
+"magma1": {
+"file": "infernosounds/sound_magma_attack1.mp3",
+"vol": 0.8
+},
+"magma2": {
+"file": "infernosounds/sound_magma_attack2.mp3",
+"vol": 0.8
+},
+"quake": {
+"file": "infernosounds/sound_quake_attack.mp3",
+"vol": 0.8
+},
+"hit1": {
+"file": "attacksounds/sound_hit1.mp3",
+"vol": 0.15
+},
+"hit2": {
+"file": "attacksounds/sound_hit2.mp3",
+"vol": 0.15
+},
+"hit3": {
+"file": "attacksounds/sound_hit3.mp3",
+"vol": 0.15
+},
+"hit4": {
+"file": "attacksounds/sound_hit4.mp3",
+"vol": 0.15
+},
+"ihit1": {
+"file": "infernosounds/sound_ihit1.mp3",
+"vol": 0.15
+},
+"ihit2": {
+"file": "infernosounds/sound_ihit2.mp3",
+"vol": 0.15
+},
+"ihit3": {
+"file": "infernosounds/sound_ihit3.mp3",
+"vol": 0.15
+},
+"ihit4": {
+"file": "infernosounds/sound_ihit4.mp3",
+"vol": 0.15
+},
+"ihit5": {
+"file": "infernosounds/sound_ihit5.mp3",
+"vol": 0.15
+},
+"ihit6": {
+"file": "infernosounds/sound_ihit6.mp3",
+"vol": 0.15
+},
+"ihit7": {
+"file": "infernosounds/sound_ihit7.mp3",
+"vol": 0.15
+},
+"imonster1": {
+"file": "infernosounds/inferno_monster1.mp3",
+"vol": 0.8
+},
+"imonster2": {
+"file": "infernosounds/inferno_monster2.mp3",
+"vol": 0.8
+},
+"imonster3": {
+"file": "infernosounds/inferno_monster3.mp3",
+"vol": 0.8
+},
+"imonster4": {
+"file": "infernosounds/inferno_monster4.mp3",
+"vol": 0.8
+},
+"monsterland1": {
+"file": "attacksounds/monster_land_1.mp3",
+"vol": 0.8
+},
+"monsterland2": {
+"file": "attacksounds/monster_land_2.mp3",
+"vol": 0.8
+},
+"monsterland3": {
+"file": "attacksounds/monster_land_3.mp3",
+"vol": 0.8
+},
+"monsterlanddave": {
+"file": "attacksounds/monster_land_dave.mp3",
+"vol": 0.8
+},
+"splat1": {
+"file": "attacksounds/sound_splat1.mp3",
+"vol": 0.8
+},
+"splat2": {
+"file": "attacksounds/sound_splat2.mp3",
+"vol": 0.8
+},
+"splat3": {
+"file": "attacksounds/sound_splat3.mp3",
+"vol": 0.8
+},
+"damage1": {
+"file": "attacksounds/building_damage_1.mp3",
+"vol": 0.8
+},
+"damage2": {
+"file": "attacksounds/building_damage_2.mp3",
+"vol": 0.8
+},
+"damage3": {
+"file": "attacksounds/building_damage_3.mp3",
+"vol": 0.8
+},
+"destroy1": {
+"file": "attacksounds/building_destroy_1.mp3",
+"vol": 0.8
+},
+"destroy2": {
+"file": "attacksounds/building_destroy_2.mp3",
+"vol": 0.8
+},
+"destroy3": {
+"file": "attacksounds/building_destroy_3.mp3",
+"vol": 0.8
+},
+"destroy4": {
+"file": "attacksounds/building_destroy_4.mp3",
+"vol": 0.8
+},
+"destroytownhall": {
+"file": "attacksounds/town_hall_destroy.mp3",
+"vol": 0.8
+},
+"twigbomb": {
+"file": "attacksounds/sound_twigbomb.mp3",
+"vol": 0.8
+},
+"pebblebomb": {
+"file": "attacksounds/sound_pebblebomb.mp3",
+"vol": 0.8
+},
+"puttybomb": {
+"file": "attacksounds/sound_puttybomb.mp3",
+"vol": 0.8
+},
+"dig": {
+"file": "attacksounds/wormzer_dig.mp3",
+"vol": 0.5
+},
+"arise": {
+"file": "attacksounds/wormzer_arise.mp3",
+"vol": 0.5
+},
+"jarland": {
+"file": "othersounds/jar_land_2.mp3",
+"vol": 0.8
+},
+"jarcrack1": {
+"file": "othersounds/glass_cracking_1.mp3",
+"vol": 0.8
+},
+"jarcrack2": {
+"file": "othersounds/glass_cracking_2.mp3",
+"vol": 0.8
+},
+"jarcrack3": {
+"file": "othersounds/glass_cracking_3.mp3",
+"vol": 0.8
+},
+"jarcrack4": {
+"file": "othersounds/glass_cracking_4.mp3",
+"vol": 0.8
+},
+"jarexplode1": {
+"file": "othersounds/glass_explode_1.mp3",
+"vol": 0.8
+},
+"jarexplode2": {
+"file": "othersounds/glass_explode_2.mp3",
+"vol": 0.8
+},
+"decoyland": {
+"file": "othersounds/decoyLandSound.mp3",
+"vol": 0.8
+},
+"decoyexplode": {
+"file": "othersounds/decoyExplosionSound.mp3",
+"vol": 0.8
+},
+"vacuumstart": {
+"file": "othersounds/vacuumstart.mp3",
+"vol": 0.8
+},
+"vacuumbroken": {
+"file": "othersounds/vacuumbroken.mp3",
+"vol": 0.8
+},
+"vacuumoff": {
+"file": "othersounds/vacuumloopoff.mp3",
+"vol": 0.8
+}
+}
