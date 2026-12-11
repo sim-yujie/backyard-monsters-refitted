@@ -3,6 +3,7 @@
 // of which load Pixi; nothing below touches a canvas, but the import needs a
 // DOM to evaluate in.
 import { describe, expect, it } from "vitest";
+import { FROSTMAW_TOWER_STATS } from "@/game/combat/rules/frostmaw";
 import {
   buildEngineYard,
   createCreepIndex,
@@ -53,6 +54,15 @@ describe("towerRange", () => {
     expect(towerRange(20, 1)?.range).toBe(160);
     expect(towerRange(20, 10)?.range).toBe(250);
     expect(towerRange(21, 1)?.range).toBe(300);
+  });
+
+  it("draws the Frostmaw towers' reach and none for the Rime Wall or the Ice Spike Trap", () => {
+    for (const type of [160, 161, 162, 163, 164]) {
+      expect(towerRange(type, 1)?.range, `type ${type}`).toBe(FROSTMAW_TOWER_STATS[type]?.[0]?.range);
+      expect(towerRange(type, 5)?.range, `type ${type}`).toBe(FROSTMAW_TOWER_STATS[type]?.[4]?.range);
+    }
+    expect(towerRange(165, 1)).toBeNull();
+    expect(towerRange(166, 1)).toBeNull();
   });
 
   it("clamps a level past the end of the ladder, as the client does", () => {

@@ -1,3 +1,8 @@
+import {
+  FROSTMAW_TOWER_TYPES,
+  ICE_SPIKE_TRAP_TYPE,
+  RIME_WALL_TYPE,
+} from "@/game/combat/rules/frostmaw";
 import { footprintOf, type Point, type Rect } from "../YardGrid";
 import type { YardKind } from "../buildingCosts";
 import { DECORATION_HEIGHT, DECORATION_WIDTH, snap } from "./placement";
@@ -109,18 +114,28 @@ export type TileCategory = (typeof TileCategory)[keyof typeof TileCategory];
  * table marks with group 999 — mushrooms, enemies, the taunt sign, placeholders
  * — is misc. Decorations are not listed because `isDecoration` already knows
  * them.
+ *
+ * Types this project added are not in that table and are listed by hand: the
+ * Observatory (150) is a building, and the Frozen Wasteland's Frostmaw set
+ * (`combat/rules/frostmaw.ts`) reads like its counterparts, its Rime Wall
+ * (165) a wall, its Ice Spike Trap (166) a trap and its five towers
+ * (160-164) defences. Unlisted, they all fell into misc and the Rime Wall and
+ * the Ice Spike Trap were the same grey-blue square (owner, 11 Dec 2026).
  */
 const CATEGORY_GROUPS: readonly (readonly [TileCategory, readonly number[]])[] = [
   [TileCategory.RESOURCE, [1, 2, 3, 4, 6]],
   [
     TileCategory.BUILDING,
-    [5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 19, 26, 51, 112, 113, 116, 128, 133, 134],
+    [5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 19, 26, 51, 112, 113, 116, 128, 133, 134, 150],
   ],
-  [TileCategory.WALL, [17, 18]],
-  [TileCategory.TRAP, [24, 117]],
+  [TileCategory.WALL, [17, 18, RIME_WALL_TYPE]],
+  [TileCategory.TRAP, [24, 117, ICE_SPIKE_TRAP_TYPE]],
   [
     TileCategory.DEFENSIVE,
-    [20, 21, 22, 23, 25, 114, 115, 118, 119, 129, 130, 132, 136, 137, 138, 139, 140, 151],
+    [
+      20, 21, 22, 23, 25, 114, 115, 118, 119, 129, 130, 132, 136, 137, 138, 139, 140, 151,
+      ...FROSTMAW_TOWER_TYPES,
+    ],
   ],
 ];
 

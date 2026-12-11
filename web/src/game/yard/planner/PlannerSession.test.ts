@@ -2028,6 +2028,22 @@ describe("drawing walls from the drawer as a line (owner, 16 Nov 2026)", () => {
     expect(harness.session.selectedIds()).toEqual([]);
   });
 
+  it("draws Rime Walls (165) as a line too, in a Frozen Wasteland yard (owner, 11 Dec 2026)", () => {
+    const harness = planner({
+      buildings: [
+        { id: 1, t: 20, X: 0, Y: 0 },
+        { id: 20, t: 165, X: -300, Y: -300 },
+        { id: 21, t: 165, X: -280, Y: -300 },
+      ],
+    });
+    harness.session.selectOnly([20, 21]);
+    expect(harness.session.store()).toBe(2);
+    expect(harness.session.startPlacing(20)).toBe(true);
+    const state = harness.session.state();
+    expect(state.carrying).toBe(false);
+    expect(state.line).toMatchObject({ type: 165, anchors: 0, place: 0, stock: 2 });
+  });
+
   it("shows the Block in hand under the mouse before the first click, green or red (desk fix B)", () => {
     const harness = drawing();
     harness.drag(block(-100, 20));

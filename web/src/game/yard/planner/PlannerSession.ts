@@ -5,7 +5,7 @@ import type { Yard } from "../yardModel";
 import type { YardRenderer, YardView } from "../YardRenderer";
 import type { SpotCheck } from "../BuildPlacement";
 import { buildingName } from "../buildingArt";
-import { WALL_TYPES } from "../buildingCosts";
+import { isWall } from "@/game/combat/rules/damagePercent";
 import type { LinePlan, PlannedCell } from "../wallLine";
 import { buildChecklist, type Checklist } from "./checklist";
 import {
@@ -579,8 +579,9 @@ export class PlannerSession {
     if (!node || !node.stored) return false;
 
     if (this.input.isGrabbing) this.cancel();
-    // A wall is drawn as a line, corner to corner (owner, 16 Nov 2026).
-    if (WALL_TYPES.includes(node.type)) return this.startLine(node);
+    // A wall is drawn as a line, corner to corner (owner, 16 Nov 2026); the
+    // Frozen Wasteland's Rime Wall (165) too, in the tribe editor's Wasteland mode.
+    if (isWall(node.type)) return this.startLine(node);
     if (this.line) this.endLine();
     this.selection = new Set([id]);
     this.moveGhost(node, node.x, node.y);
