@@ -7,7 +7,7 @@ import { FlashSpec, Hit, ShotSpec, SlamSpec } from "./fx";
 //   14.63 frames and beat k lands on frame 150 + 14.63k,
 // - 27-35 s: the attack tune's last bars (song 48.25 s to its end) under the logo card.
 // Footage: promo/trailer/raw/clips (filmed 11 Dec 2026 from revamp, yardtester in a local copy, Modern, Quality
-// High, 1920x1080 x2 = 3840x2160, frame-stepped at 30 fps), plus promo-clips' Gorgo slam (1920x1080).
+// High, 1920x1080 x2 = 3840x2160, frame-stepped at 30 fps), plus promo-clips' champion cuts (1920x1080).
 
 export const FPS = 30;
 const BEAT = (60 / 123.05) * FPS;
@@ -16,9 +16,12 @@ const B = (k: number) => Math.round(150 + k * BEAT);
 
 type Src = { src: string; srcW: number; srcH: number };
 const K4 = (n: string): Src => ({ src: `clips/${n}.mp4`, srcW: 3840, srcH: 2160 });
-const RAIN = K4("yard-rain"), NIGHT = K4("yard-night"), SUNNY = K4("yard-sunny"), KRAL = K4("krallen-b");
+const RAIN = K4("yard-rain"), NIGHT = K4("yard-night"), SUNNY = K4("yard-sunny");
 const KOR = K4("korath-raid2"), INF = K4("inferno-yard"), MR2 = K4("mr2"), GORGO2 = K4("gorgo-b");
-const GORGO: Src = { src: "clips/pc-gorgo.mp4", srcW: 1920, srcH: 1080 };
+const HD = (n: string): Src => ({ src: `clips/${n}.mp4`, srcW: 1920, srcH: 1080 });
+// promo-clips' champion cuts (archive/promo-facebook/champion-clips-hd, 1920x1080): Gorgo's slam (its first cut),
+// Korath's 3D Breath of Fire and Drull's Twin Bite.
+const GORGO = HD("pc-gorgo"), KORHD = HD("pc-korath"), DRULL = HD("pc-drull");
 
 class Cut {
   clips: Clip[] = []; slams: SlamSpec[] = []; flashes: FlashSpec[] = []; shakes: Hit[] = []; sfx: SfxCue[] = [];
@@ -54,10 +57,12 @@ export const BETA11: EditSpec = (() => {
   c.shot(B(0), B(4) - B(0), GORGO, 10.0, { z: [1.35, 1.5], f0: [760, 560], punches: [B(2) - B(0)] });
   c.slam(B(2), "SLAM.", { len: 26, color: "#4fd2ff" });
   c.shakes.push({ at: B(2), amp: 24, dur: 16 });
-  c.shot(B(4), B(8) - B(4), KRAL, 2.0, { z: [1.9, 2.1], f0: [1950, 1420] });
-  c.slam(B(5), "KRALLEN.", { len: 40, size: 200, color: "#ffd23f" });
-  c.shot(B(8), B(12) - B(8), KOR, 2.0, { z: [1.6, 1.85], f0: [1920, 1270] });
-  c.slam(B(9), "KORATH.", { len: 40, size: 210, color: "#ff6a3d" });
+  // Drull's Twin Bite lands at clip 4.5 s, on the slam.
+  c.shot(B(4), B(8) - B(4), DRULL, 4.0, { z: [1.1, 1.22], f0: [1100, 640], punches: [B(5) - B(4)] });
+  c.slam(B(5), "DRULL.", { len: 40, size: 210, y: 0.22, color: "#ffd23f" });
+  // Korath's 3D Breath of Fire: the plume peaks at clip 6.0 s, just after the slam lands.
+  c.shot(B(8), B(12) - B(8), KORHD, 5.4, { z: [1.12, 1.25], f0: [940, 600], punches: [B(9) - B(8)] });
+  c.slam(B(9), "KORATH.", { len: 40, size: 210, y: 0.22, color: "#ff6a3d" });
   // ---- The raid on the yard, wide.
   c.shot(B(12), B(16) - B(12), KOR, 9.0, { z: [1.0, 1.15], f0: [1920, 1080], punches: [0] });
   c.slam(B(12), "RAID.", { len: 26, color: "#ff4a3d" });
@@ -87,8 +92,8 @@ export const BETA11: EditSpec = (() => {
   const flick: [Src, number, [number, number], number][] = [
     [GORGO, 11.2, [600, 560], 1.6], [NIGHT, 4.0, [1800, 1150], 1.3], [KOR, 6.0, [1920, 1270], 1.8],
     [SUNNY, 4.0, [2000, 1250], 1.2], [INF, 5.0, [1920, 1000], 1.5], [RAIN, 6.0, [1920, 1080], 1.3],
-    [MR2, 6.5, [2200, 960], 1.4], [KRAL, 6.0, [1950, 1420], 2.0], [GORGO, 11.6, [600, 560], 1.7],
-    [KOR, 15.0, [1920, 1270], 1.9], [NIGHT, 5.0, [1800, 1150], 1.4], [INF, 5.5, [1920, 1000], 1.6],
+    [MR2, 6.5, [2200, 960], 1.4], [DRULL, 9.0, [1100, 640], 1.3], [GORGO, 11.6, [600, 560], 1.7],
+    [KORHD, 7.5, [940, 600], 1.3], [NIGHT, 5.0, [1800, 1150], 1.4], [INF, 5.5, [1920, 1000], 1.6],
   ];
   const step = (title - fl) / flick.length;
   flick.forEach(([s, at, f0, z], i) => {

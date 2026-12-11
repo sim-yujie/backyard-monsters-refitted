@@ -10,4 +10,4 @@ ffmpeg -v error -y -i "$REPO/server/public/assets/sounds/music/yard-theme.ogg" -
 SFX=${SFX_DIR:-/mnt/d/Coding/BYMR/launch/trailer/public/audio}
 for f in boom.wav whoosh.wav hit.wav riser.wav punch0.ogg punch1.ogg punch2.ogg; do cp "$SFX/$f" public/audio/; done
 for c in raw/clips/*.mp4; do ln -f "$c" public/clips/; done
-echo "assets ready; promo-clips' Gorgo slam goes in as public/clips/pc-gorgo.mp4"
+echo "assets ready; promo-clips cuts go in as public/clips/pc-gorgo.mp4 (first Gorgo cut), pc-korath.mp4, pc-drull.mp4"
