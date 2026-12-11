@@ -69,6 +69,7 @@ import { savedFontChoice, setFontChoice, type FontChoice } from "@/ui/fontChoice
 import { Popup } from "@/ui/Popup";
 import { reportLook } from "@/app/lookReport";
 import { applyByReload, RELOAD_TEXT } from "@/app/settingsReload";
+import { settingsOpenAt, type SettingsPlace } from "@/app/settingsReopen";
 import { groundPicker } from "./groundPicker";
 import { NOTIFICATION_SETTINGS_TEXT, notificationSettingsSection } from "@/ui/notifications/NotificationSettings";
 
@@ -219,6 +220,12 @@ export interface AccountSettingsOptions {
    * it the tab has only the picker. `api` is for tests.
    */
   readonly profile?: { readonly userid: number; readonly api?: ProfileApi };
+  /**
+   * Where Settings was when its own reload fired (owner, 11 Dec 2026): it
+   * opens on that tab, scrolled as it was, the changed row focused
+   * (`app/settingsReopen.ts`).
+   */
+  readonly place?: SettingsPlace;
 }
 
 type SettingsTab = "account" | "look" | "social" | "notifications";
@@ -230,12 +237,22 @@ const SETTINGS_TABS: readonly { id: SettingsTab; label: string; short?: string }
   { id: "notifications", label: SETTINGS_TEXT.tabNotifications, short: SETTINGS_TEXT.tabNotificationsShort },
 ];
 
+interface SettingsTabs {
+  readonly panes: Record<SettingsTab, HTMLElement>;
+  /** The box the panes scroll in. */
+  readonly scroll: HTMLElement;
+  readonly active: () => SettingsTab;
+  readonly show: (id: SettingsTab) => void;
+}
+
+const isSettingsTab = (id: string): id is SettingsTab => SETTINGS_TABS.some((tab) => tab.id === id);
+
 /**
- * The tab strip and its four panes, the Account tab showing; returns the
- * panes. Only the panes scroll, in their own box under the strip, so the tabs
- * never scroll out of sight (owner, 6 Nov 2026).
+ * The tab strip and its four panes, the Account tab showing. Only the panes
+ * scroll, in their own box under the strip, so the tabs never scroll out of
+ * sight (owner, 6 Nov 2026).
  */
-const settingsTabs = (body: HTMLElement): Record<SettingsTab, HTMLElement> => {
+const settingsTabs = (body: HTMLElement): SettingsTabs => {
   const strip = document.createElement("div");
   strip.className = "tabs tab-row account-settings__tabs";
   strip.setAttribute("role", "tablist");
@@ -300,23 +317,69 @@ const settingsTabs = (body: HTMLElement): Record<SettingsTab, HTMLElement> => {
   scroll.append(panes.account, panes.look, panes.social, panes.notifications);
   body.append(strip, scroll);
   show(active);
-  return panes;
+  return { panes, scroll, active: () => active, show };
+};
+
+/** The control whose change last reloaded the game, by id (`reloadWords`). */
+let reloadRow: string | null = null;
+
+/** How far below the scroll box's top `row` shows, in pixels. */
+const rowTopIn = (scroll: HTMLElement, row: HTMLElement): number =>
+  row.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
+
+/** Where this Settings is now, for the reload (`app/settingsReopen.ts`); null once it is gone. */
+const placeOf = (popup: Popup, tabs: SettingsTabs): SettingsPlace | null => {
+  if (!popup.element.isConnected) return null;
+  const row = reloadRow ? popup.element.querySelector<HTMLElement>(`#${reloadRow}`) : null;
+  return {
+    tab: tabs.active(),
+    scroll: tabs.scroll.scrollTop,
+    row: row ? reloadRow : null,
+    rowTop: row ? rowTopIn(tabs.scroll, row) : null,
+  };
+};
+
+/**
+ * Back where Settings was before its reload: the tab, the changed row at the
+ * same height in the box (else the same offset), and that row focused.
+ */
+const restorePlace = (popup: Popup, tabs: SettingsTabs, place: SettingsPlace): void => {
+  if (!isSettingsTab(place.tab)) return;
+  tabs.show(place.tab);
+  tabs.scroll.scrollTop = place.scroll;
+  const row = place.row ? popup.element.querySelector<HTMLElement>(`#${place.row}`) : null;
+  if (!row || row.closest("[hidden]")) return;
+  const settle = (): void => {
+    if (place.rowTop !== null) tabs.scroll.scrollTop += rowTopIn(tabs.scroll, row) - place.rowTop;
+  };
+  settle();
+  row.focus({ preventScroll: true });
+  // The game's fonts may still be on their way and move the row: put it back once they are in.
+  void document.fonts?.ready.then(() => {
+    if (popup.element.isConnected && document.activeElement === row) settle();
+  });
 };
 
 /** Opens the dialog; returns it so a caller can close it. */
 export const openAccountSettings = (options: AccountSettingsOptions): Popup => {
   let ownProfile: OwnProfileSection | null = null;
+  let closed = (): void => undefined;
   const popup = new Popup({
     title: SETTINGS_TEXT.title,
     className: "account-settings-popup",
-    onClose: () => ownProfile?.destroy(),
+    onClose: () => {
+      closed();
+      ownProfile?.destroy();
+    },
   });
   const body = document.createElement("div");
   body.className = "account-settings";
   const status = document.createElement("p");
   status.className = "field__hint";
   status.textContent = "Loading…";
-  const panes = settingsTabs(body);
+  const tabs = settingsTabs(body);
+  const { panes } = tabs;
+  reloadRow = null;
   // The profile loads on its own; the picker and the Look and sound tab need
   // nothing from the account's load.
   if (options.profile) {
@@ -331,6 +394,9 @@ export const openAccountSettings = (options: AccountSettingsOptions): Popup => {
   panes.account.append(status);
   panes.look.append(lookSection(), ...(livingYardOn() && !classicLook() ? [yardSection()] : []), effectsSection());
   popup.setContent(body).mount(options.container);
+  // A Style, Music or Monster detail reload while this is open brings it back here (owner, 11 Dec 2026).
+  closed = settingsOpenAt(() => placeOf(popup, tabs));
+  if (options.place) restorePlace(popup, tabs, options.place);
   void ownProfile?.load();
 
   fetchAccount().then(
@@ -830,7 +896,8 @@ const yardSection = (): HTMLElement => {
  * (owner, 9 Dec 2026: no more "Reload the page"): "Applying…", or what it
  * waits for (a fight, unsaved Yard Planner work; `app/settingsReload.ts`).
  */
-const reloadWords = (): string => {
+const reloadWords = (row: string): string => {
+  reloadRow = row;
   const held = applyByReload();
   return held ? RELOAD_TEXT.waits[held] : RELOAD_TEXT.applying;
 };
@@ -882,7 +949,7 @@ const downloadRow = (): HTMLElement[] => {
     setQuality(level);
     reportLook();
     // The monsters on screen were drawn at the old level: the game reloads (owner, 9 Dec 2026).
-    hint.textContent = `${levelHint(level)} ${reloadWords()}`;
+    hint.textContent = `${levelHint(level)} ${reloadWords(select.id)}`;
   });
   return [row, hint];
 };
@@ -929,7 +996,7 @@ const lookSection = (): HTMLElement => {
   look.addEventListener("change", () => {
     const saved = saveClassicLook(look.value === "classic");
     if (saved) reportLook();
-    hint.textContent = saved ? reloadWords() : SETTINGS_TEXT.lookFailed;
+    hint.textContent = saved ? reloadWords(look.id) : SETTINGS_TEXT.lookFailed;
     hint.classList.toggle("field__hint--error", !saved);
     const next = groundPicker(look.value === "classic");
     ground.replaceWith(next);
@@ -1021,7 +1088,7 @@ const musicRows = (): HTMLElement[] => {
   music.addEventListener("change", () => {
     const saved = saveMusicChoice(music.value as MusicChoice);
     if (saved) reportLook();
-    hint.textContent = saved ? reloadWords() : SETTINGS_TEXT.lookFailed;
+    hint.textContent = saved ? reloadWords(music.id) : SETTINGS_TEXT.lookFailed;
     hint.classList.toggle("field__hint--error", !saved);
   });
   return [row, hint];

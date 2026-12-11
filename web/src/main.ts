@@ -26,6 +26,7 @@ import { showGraphicsOffNotice } from "@/ui/GraphicsOffNotice";
 import { UpdateCheck, bundleNameIn, fetchLivePage, runningBundleName } from "@/app/updateCheck";
 import { UpdatePrompt } from "@/ui/UpdatePrompt";
 import { setReloadHost } from "@/app/settingsReload";
+import { loadSettingsPlace } from "@/app/settingsReopen";
 import { onNewVersionRefusal } from "@/api/rulesStamp";
 import { requestsHeld } from "@/api/http";
 import { applySkin } from "@/ui/skin";
@@ -85,6 +86,8 @@ void app.start().catch((error: unknown) => {
 const updatePrompt = new UpdatePrompt(host);
 // "Applying…" before Settings reloads the page for a Style, Music or Monster detail change (`app/settingsReload.ts`).
 setReloadHost(host);
+// Settings open when that reload fired opens again in the own yard; the note is taken now, so a later refresh never finds it.
+loadSettingsPlace();
 onNewVersionRefusal(() => updatePrompt.show("attack"));
 const running = runningBundleName();
 // A tab older than the live release that asks for a piece the release no

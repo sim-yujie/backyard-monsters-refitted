@@ -1,4 +1,5 @@
 import { HudStatus } from "./yard/HudStatus";
+import type { SettingsPlace } from "@/app/settingsReopen";
 import { OutpostBonus, outpostBonusModel } from "./yard/OutpostBonus";
 import { classicLook } from "@/game/classicLook";
 import { outpostBonusCollapsed, setOutpostBonusCollapsed } from "./yard/outpostBonusSetting";
@@ -820,6 +821,16 @@ export class Hud {
     container.append(this.element);
     this.fit();
     return this;
+  }
+
+  /**
+   * Opens Settings at `place` (its tab, scroll and changed row), as it was when
+   * its own reload fired (`app/settingsReopen.ts`); false without the account menu.
+   */
+  reopenSettings(place: SettingsPlace): boolean {
+    if (!this.accountMenu) return false;
+    this.accountMenu.openSettings(place);
+    return true;
   }
 
   destroy(): void {

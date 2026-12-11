@@ -15,6 +15,8 @@
  * at once.
  */
 
+import { keepSettingsPlace } from "@/app/settingsReopen";
+
 /** What holds a reload back. */
 export type ReloadHold = "fight" | "planner";
 
@@ -66,7 +68,11 @@ export const showReloadNotice = (text: string): void => {
 };
 
 const realPage: ReloadPage = {
-  reload: () => window.location.reload(),
+  reload: () => {
+    // Settings still open as the page goes opens again where it was (`app/settingsReopen.ts`).
+    keepSettingsPlace();
+    window.location.reload();
+  },
   notice: showReloadNotice,
   later: (run, ms) => void setTimeout(run, ms),
   now: () => Date.now(),

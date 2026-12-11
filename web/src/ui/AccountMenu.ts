@@ -53,6 +53,7 @@ import { avatarUrl, type AvatarId } from "@/game/avatars";
 import { waitingText } from "@/game/friends/friendText";
 import { guideTourAvailable, startGuideTour } from "@/game/guide/tour";
 import { openAccountSettings } from "@/ui/AccountSettings";
+import type { SettingsPlace } from "@/app/settingsReopen";
 import type { LevelProgress } from "@/game/yard/experience";
 import { AvatarPicker, type AccountAvatar } from "@/ui/AvatarPicker";
 import { formatAmount, formatCompact } from "@/ui/format";
@@ -166,6 +167,8 @@ export class AccountMenu {
   private photo: string | null = null;
   /** The picker Settings shows; null without an avatar. */
   private readonly picker: AvatarPicker | null = null;
+  /** Opens Settings (the menu's Settings item, or the reopen after its reload). */
+  private readonly settingsOpener: (place?: SettingsPlace) => void;
 
   constructor(options: AccountMenuOptions) {
     this.element = document.createElement("div");
@@ -415,7 +418,7 @@ export class AccountMenu {
     settings.className = "btn btn--ghost account-menu__help account-menu__settings";
     settings.setAttribute("role", "menuitem");
     settings.textContent = "Settings";
-    settings.addEventListener("click", () => {
+    this.settingsOpener = (place) => {
       this.toggle(false);
       const container = document.querySelector<HTMLElement>(".overlay__layer--modal") ?? document.body;
       this.picker?.clearStatus();
@@ -423,8 +426,10 @@ export class AccountMenu {
         container,
         ...(this.picker && { avatarPicker: this.picker }),
         ...(userid !== undefined && { profile: { userid } }),
+        ...(place && { place }),
       });
-    });
+    };
+    settings.addEventListener("click", () => this.openSettings());
     this.fullscreen = document.createElement("button");
     this.fullscreen.type = "button";
     this.fullscreen.className = "btn btn--ghost account-menu__help account-menu__fullscreen";
@@ -445,6 +450,11 @@ export class AccountMenu {
     this.element.append(this.button, this.list);
     document.addEventListener("pointerdown", this.dismiss, true);
     document.addEventListener("keydown", this.dismiss, true);
+  }
+
+  /** Opens Settings, at `place` when it reopens after its own reload (`app/settingsReopen.ts`). */
+  openSettings(place?: SettingsPlace): void {
+    this.settingsOpener(place);
   }
 
   get open(): boolean {

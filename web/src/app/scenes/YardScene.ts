@@ -199,6 +199,7 @@ import { supportReminder } from "@/game/support/supportReminder";
 import { quietLogin, setQuietLoginFrom } from "@/game/quietLogin";
 import { noteYardLoading } from "@/game/safeModeYard";
 import { reportLook } from "@/app/lookReport";
+import { takeSettingsPlace } from "@/app/settingsReopen";
 import { holdReload } from "@/app/settingsReload";
 import {
   MONSTERS_TAB_ORDER,
@@ -958,6 +959,12 @@ export class YardScene implements Scene {
     }
 
     await this.load();
+    // Settings, open when its own reload fired (Style, Music or Monster detail),
+    // opens again where it was, once the own yard is in (owner, 11 Dec 2026).
+    if (this.context && this.yard && !this.target && !this.tribe) {
+      const place = takeSettingsPlace();
+      if (place) this.hud?.reopenSettings(place);
+    }
   }
 
   /**
