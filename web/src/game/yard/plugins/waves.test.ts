@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   status: vi.fn(),
   answer: null as null | ((answer: unknown) => void),
   feed: vi.fn(),
+  intro: vi.fn(),
+  busy: vi.fn(() => false),
 }));
 vi.mock("@/api/waves", () => ({ waveApi: { status: mocks.status } }));
 vi.mock("@/game/presence/presencePing", () => ({ presence: { onAnswer: (fn: (answer: unknown) => void) => {
@@ -14,7 +16,8 @@ vi.mock("@/game/presence/presencePing", () => ({ presence: { onAnswer: (fn: (ans
   return () => { mocks.answer = null; };
 } } }));
 vi.mock("@/game/waves/waveFeed", () => ({ setWaveFeed: mocks.feed }));
-vi.mock("@/ui/waves/WaveScreens", () => ({ waveIntroPopup: () => ({ mount: () => ({ close() {} }) }) }));
+vi.mock("@/ui/waves/WaveScreens", () => ({ waveIntroPopup: () => ({ mount: () => { mocks.intro(); return { close() {} }; } }) }));
+vi.mock("./announcements", () => ({ screenBusy: mocks.busy }));
 const { wavesYardPlugin } = await import("./waves");
 let hidden = false;
 let stop: ReturnType<typeof wavesYardPlugin>;
@@ -33,8 +36,15 @@ beforeEach(() => {
   vi.spyOn(document, "hidden", "get").mockImplementation(() => hidden);
   mocks.status.mockReset().mockResolvedValue({ wave: null });
   mocks.feed.mockClear();
+  mocks.intro.mockClear();
+  mocks.busy.mockReset().mockReturnValue(false);
+  const stored = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => stored.get(key) ?? null,
+    setItem: (key: string, value: string) => void stored.set(key, value),
+  });
 });
-afterEach(() => { if (typeof stop === "function") stop(); vi.useRealTimers(); vi.restoreAllMocks(); });
+afterEach(() => { if (typeof stop === "function") stop(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 it("uses the yard load and never polls an idle event", async () => {
   mount({ wave: null });
   await vi.advanceTimersByTimeAsync(600_000);
@@ -120,4 +130,28 @@ it("does not poll during a run before its end", async () => {
   mocks.answer?.({ waveRun: `${active.run}:${active.endsAt}` });
   await vi.advanceTimersByTimeAsync(600_000);
   expect(mocks.status).not.toHaveBeenCalled();
+});
+
+it("shows a new run's arrival pop-up on a free screen", () => {
+  mount({ wave: { ...wave, beaten: 0 } });
+  expect(mocks.intro).toHaveBeenCalledTimes(1);
+});
+it("holds the arrival pop-up while Bob's guided start or another pop-up has the screen (bug reports 89, 90)", async () => {
+  mocks.busy.mockReturnValue(true);
+  mount({ wave: { ...wave, beaten: 0 } });
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(mocks.intro).not.toHaveBeenCalled();
+  mocks.busy.mockReturnValue(false);
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(mocks.intro).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(mocks.intro).toHaveBeenCalledTimes(1);
+});
+it("stops waiting once the yard closes", async () => {
+  mocks.busy.mockReturnValue(true);
+  mount({ wave: { ...wave, beaten: 0 } });
+  stop?.();
+  mocks.busy.mockReturnValue(false);
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(mocks.intro).not.toHaveBeenCalled();
 });
