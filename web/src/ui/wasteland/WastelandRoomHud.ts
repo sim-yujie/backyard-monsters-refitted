@@ -67,13 +67,13 @@ export const lootAmounts = (
 ): ReadonlyArray<readonly ["r1" | "r2" | "r3" | "r4", string]> =>
   loot ? [["r1", millions(loot.each)], ["r2", millions(loot.each)], ["r3", millions(loot.each)], ["r4", millions(loot.goo)]] : [];
 
-/** A camp's frost towers in words (owner, 9 Dec 2026: one per arm, arm 6 walls and traps, the throne all five). */
+/** A camp's frost towers in words (owner, 11 Dec 2026: two per arm, the throne all five). */
 export const frostTowerWords = (types: readonly number[]): string =>
   types.length === 0
     ? "Rime Walls and Ice Spike Traps"
-    : types.length > 1
+    : types.length >= 5
       ? "All five frost towers"
-      : (FROSTMAW_NAMES[types[0]!] ?? "");
+      : types.map((type) => FROSTMAW_NAMES[type] ?? "").join(" and ");
 
 export const RING_CAMPS = ["Drifts", "Gates", "Hollows", "Keeps", "Ice Throne"] as const;
 

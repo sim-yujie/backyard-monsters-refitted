@@ -27,8 +27,8 @@ import { isDesignedLayout } from "./wastelandLayouts.js";
  *   and the loot pool less what they took;
  * - in every yard, Krampus in its Champion Cage (owner, 11 Dec 2026: "Krampus
  *   in a normal Champion Cage on EVERY ring"), at his ring's level
- *   (`WASTELAND_KRAMPUS_LEVELS`: outer tips 2, inner tips 3, outer forks 4,
- *   inner forks 5); on the Ice Throne the boss (level 6, 3 crystals,
+ *   (`WASTELAND_KRAMPUS_LEVELS`: Drift 2, Gate 3, Hollow 4, Keep 5); on
+ *   the Ice Throne the boss (level 6, 3 crystals,
  *   `THRONE_KRAMPUS`). He defends from the yard's cage, or from the Town
  *   Hall (the Throne) when a yard has none (the engine's Frostmaw rule), with
  *   the health the last attack on that yard left him. That health is kept

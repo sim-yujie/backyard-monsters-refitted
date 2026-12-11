@@ -41,7 +41,7 @@ const yards = (): WastelandYard[] => {
         arm: ring === 4 ? null : Math.floor(offset / per),
         place: ring === 4 ? 0 : offset % per,
         kind: ring === 4 ? "throne" : ring % 2 === 1 ? "junction" : "leaf",
-        toughness: [1, 3, 2, 4, 5][ring]!,
+        toughness: ring + 1,
         status: "waiting",
         fedBy: [],
       });
@@ -117,6 +117,7 @@ describe("a camp card's loot and frost towers (owner, 9 Dec 2026)", () => {
 
   it("names the arm's frost tower, the walls-and-traps arm, and the throne's five", () => {
     expect(frostTowerWords([162])).toBe("Icicle Lance");
+    expect(frostTowerWords([160, 161])).toBe("Frost Spire and Aurora Beacon");
     expect(frostTowerWords([])).toBe("Rime Walls and Ice Spike Traps");
     expect(frostTowerWords([160, 161, 162, 163, 164])).toBe("All five frost towers");
   });

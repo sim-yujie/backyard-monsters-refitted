@@ -33,6 +33,9 @@ export const forgetWastelandYards = (): void => {
   for (const key of Object.keys(savedThisRun)) delete savedThisRun[Number(key)];
 };
 
+/** Whether the data files count (the yard pools follow it too, `wastelandYardPools.ts`). */
+export const shippedWastelandYardsOn = (): boolean => shipped;
+
 /** Leaves the data files out, so only this run's saves count (tests). */
 export const ignoreShippedWastelandYards = (ignore: boolean): void => {
   shipped = !ignore;

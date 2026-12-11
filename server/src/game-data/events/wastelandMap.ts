@@ -7,13 +7,13 @@ import { WASTELAND_RINGS } from "./wastelandNumbers.js";
  *
  * Read from the outside in, five rings, one opening a day:
  *
- * | ring | what              | yards | base ids |
- * |------|-------------------|-------|----------|
- * | 0    | outer leaves      | 18    | 301-318  |
- * | 1    | outer junctions   | 6     | 319-324  |
- * | 2    | inner leaves      | 12    | 325-336  |
- * | 3    | inner junctions   | 6     | 337-342  |
- * | 4    | the Ice Throne    | 1     | 343      |
+ * | ring | in the game | what              | yards | base ids | toughness | yard                 |
+ * |------|-------------|-------------------|-------|----------|-----------|----------------------|
+ * | 0    | Drift       | outer leaves      | 18    | 301-318  | 1         | drawn per player     |
+ * | 1    | Gate        | outer junctions   | 6     | 319-324  | 2         | drawn per player     |
+ * | 2    | Hollow      | inner leaves      | 12    | 325-336  | 3         | drawn per player     |
+ * | 3    | Keep        | inner junctions   | 6     | 337-342  | 4         | fixed, for everyone  |
+ * | 4    | Ice Throne  | the throne        | 1     | 343      | 5         | fixed, for everyone  |
  *
  * Arm `a` (0-5, clockwise from the top) holds outer leaves `3a`-`3a+2`, outer
  * junction `18+a`, inner leaves `24+2a` and `25+2a` and inner junction
@@ -51,26 +51,41 @@ export interface WastelandSlot {
   /** The yards (indexes) that must all be cleared before this one opens. */
   readonly fedBy: readonly number[];
   /**
-   * How hard the yard is, 1-5 (owner: "leaves easier, junctions tougher,
-   * throne hardest"): the fights read it for the frost defences' levels.
+   * How hard the yard is, 1-5, one more each ring in (owner, 11 Dec 2026:
+   * "difficulty goes up ring by ring"): its frost towers' level.
    */
   readonly toughness: number;
   /**
-   * The layout the yard is built from (`wastelandLayouts.ts`): `frost:<n>`,
-   * Wasteland yard `n` = index + 1, a live yard copied read-only and
-   * anonymously and tuned by the owner in the tribe yard editor's Wasteland
-   * mode (`wasteland-yards/yard-NN.ts`).
+   * The layout the yard is built from (`services/wasteland/wastelandLayouts.ts`):
+   *
+   * - `frost:<n>` on the Keeps and the Ice Throne: Wasteland yard `n` =
+   *   index + 1, the same for every player, a live yard copied read-only and
+   *   anonymously and tuned by the owner in the tribe yard editor's Wasteland
+   *   mode (`wasteland-yards/yard-NN.ts`);
+   * - `pool:<ring>` on Drift, Gate and Hollow: a yard drawn for each player
+   *   from the ring's pool of live yards (owner, 11 Dec 2026: "random yards
+   *   per player"; `wasteland-pools/`, `wastelandYardPools.ts`).
    */
   readonly layoutId: string;
 }
 
-/** Each ring's toughness: outer leaves 1, outer junctions 3, inner leaves 2, inner junctions 4, throne 5. */
-export const WASTELAND_RING_TOUGHNESS: readonly number[] = [1, 3, 2, 4, 5];
+/** Each ring's toughness (owner, 11 Dec 2026): Drift 1, Gate 2, Hollow 3, Keep 4, the Ice Throne 5. */
+export const WASTELAND_RING_TOUGHNESS: readonly number[] = [1, 2, 3, 4, 5];
 
-/** The layout id of Wasteland yard `n` (1-43): `frost:<n>`. */
+/** The rings whose yards are drawn per player from a pool: Drift, Gate, Hollow. */
+export const WASTELAND_POOL_RINGS: readonly number[] = [0, 1, 2];
+
+/** Whether ring `ring`'s yards are drawn per player ({@link WASTELAND_POOL_RINGS}). */
+export const isPoolRing = (ring: number): boolean => WASTELAND_POOL_RINGS.includes(ring);
+
+/** The layout id of Wasteland yard `n` (1-43): `frost:<n>`, its own saved yard. */
 export const wastelandLayoutId = (n: number): string => `frost:${n}`;
 
-const RING_START = [0, 18, 24, 36, 42] as const;
+/** The layout id of a ring drawn per player: `pool:<ring>`. */
+export const wastelandPoolLayoutId = (ring: number): string => `pool:${ring}`;
+
+/** The first index of each ring. */
+export const RING_START = [0, 18, 24, 36, 42] as const;
 const RING_SIZE = [18, 6, 12, 6, 1] as const;
 const PER_ARM = [3, 1, 2, 1] as const;
 const KIND: readonly WastelandKind[] = ["leaf", "junction", "leaf", "junction", "throne"];
@@ -100,7 +115,7 @@ const buildSlots = (): WastelandSlot[] => {
         kind: KIND[ring]!,
         fedBy: fedByOf(ring, arm),
         toughness: WASTELAND_RING_TOUGHNESS[ring]!,
-        layoutId: wastelandLayoutId(index + 1),
+        layoutId: isPoolRing(ring) ? wastelandPoolLayoutId(ring) : wastelandLayoutId(index + 1),
       });
     }
   }
@@ -126,3 +141,9 @@ export const isWastelandBaseid = (baseid: unknown): boolean => wastelandSlotOf(b
 
 /** The yards of ring `ring`. */
 export const ringSlots = (ring: number): WastelandSlot[] => WASTELAND_SLOTS.filter((slot) => slot.ring === ring);
+
+/** How many yards ring `ring` has. */
+export const ringSize = (ring: number): number => RING_SIZE[ring as 0 | 1 | 2 | 3 | 4] ?? 0;
+
+/** A slot's place among its ring's yards, 0 to the ring's size - 1. */
+export const placeInRing = (slot: Pick<WastelandSlot, "index" | "ring">): number => slot.index - (RING_START[slot.ring as 0 | 1 | 2 | 3 | 4] ?? 0);

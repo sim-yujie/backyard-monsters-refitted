@@ -15,9 +15,9 @@ import { WASTELAND_YARD_FOLDER, type WastelandYard } from "../../game-data/event
 export const wastelandDataDir = (env: Record<string, string | undefined> = process.env): string =>
   env.WASTELAND_EDITOR_DATA_DIR ?? fileURLToPath(new URL("../../game-data/events/", import.meta.url));
 
-const RING_NAME = ["Outer leaf", "Outer junction", "Inner leaf", "Inner junction", "Ice Throne"] as const;
+const RING_NAME = ["Drift", "Gate", "Hollow", "Keep", "Ice Throne"] as const;
 
-/** What a slot is called: "Outer leaf 2, arm 3", "Outer junction, arm 1", "Ice Throne". */
+/** What a slot is called, in the game's words: "Drift 2, arm 3", "Gate, arm 1", "Keep, arm 4", "Ice Throne". */
 export const slotName = (slot: Pick<WastelandSlot, "ring" | "arm" | "place">): string => {
   const ring = RING_NAME[slot.ring] ?? `Ring ${slot.ring}`;
   if (slot.arm === null) return ring;

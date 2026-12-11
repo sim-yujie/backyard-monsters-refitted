@@ -130,7 +130,8 @@ export const wastelandAttackGate = async (
   return {
     slot,
     runStart: window!.startsAt,
-    yard: wastelandYardOf(slot, ringPayout(window!, slot.ring)),
+    // On Drift, Gate and Hollow the yard the map's owner is dealt (`wastelandYardPools.ts`).
+    yard: wastelandYardOf(slot, ringPayout(window!, slot.ring), ownerId),
     kept: owner.yards[slot.baseid],
   };
 };

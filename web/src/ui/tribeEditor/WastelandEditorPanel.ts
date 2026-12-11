@@ -22,12 +22,20 @@ import "@/ui/styles/tribe-editor.css";
 /** Where the build menu's Frostmaw defences are: one line, the menu itself shows them. */
 export const BUILD_HINT = "Build › Defensive: this yard's frost defences first, then the normal ones. No limits.";
 
-/** The frost tower a yard may hold, in words: its arm's one, "walls + traps" on arm 6, "all 5" on the Ice Throne. */
+/** The frost towers a yard may hold, in words: its arm's two ("Frost Spire + Aurora Beacon"), "all 5" on the Ice Throne. */
 export const frostTowerWords = (types: readonly number[]): string =>
-  types.length === 0 ? "walls + traps arm" : types.length > 1 ? "all 5 frost towers" : (FROSTMAW_NAMES[types[0]!] ?? "");
+  types.length === 0
+    ? "walls + traps only"
+    : types.length >= 5
+      ? "all 5 frost towers"
+      : types.map((type) => FROSTMAW_NAMES[type] ?? String(type)).join(" + ");
 
-/** The levels a ring's towers were converted at (`frostConvert.ts` `frostBand`). */
-export const ringBand = (toughness: number): string => (toughness >= 5 ? "5" : `${toughness}-${toughness + 1}`);
+/**
+ * The levels a ring's yards stand at (owner, 11 Dec 2026; the server's
+ * `frostConvert.ts`): frost towers at the toughness, normal towers,
+ * harvesters and silos at 5 + toughness (Drift 6 ... Ice Throne 10).
+ */
+export const ringBand = (toughness: number): string => `frost ${toughness}, normal ${5 + toughness}`;
 
 /** The most levels shown as one button each; a type with more gets − / + (none in a Wasteland yard today). */
 const LEVEL_BUTTONS_MAX = 10;
@@ -47,6 +55,8 @@ export interface WastelandEditBarOptions {
   onExit: () => void;
   /** Opens the flat 2D plan (the Yard Planner's Blueprint view). */
   onPlan2d?: () => void;
+  /** On a pooled yard (Drift, Gate, Hollow): opens pool yard `pick` (0 first) of the same slot. */
+  onPool?: (pick: number) => void;
 }
 
 export class WastelandEditBar {
@@ -77,6 +87,19 @@ export class WastelandEditBar {
     );
     const ways = el("div", "tribe-editor__ways");
     ways.append(button("Other yard", () => options.onPick()), button("Exit to my yard", () => options.onExit()));
+    // Drift, Gate and Hollow are dealt per player from a pool (owner, 11 Dec 2026): step through it, view only.
+    const poolRow = el("div", "tribe-editor__row tribe-editor__pool");
+    if (edit.pool) {
+      const { pick, size, th } = edit.pool;
+      const step = (by: number) => options.onPool?.((pick + by + size) % size);
+      poolRow.append(
+        button("‹", () => step(-1), "btn tribe-editor__pool-step"),
+        el("span", undefined, `Pool yard ${pick + 1} of ${size} (live TH${th})`),
+        button("›", () => step(1), "btn tribe-editor__pool-step"),
+      );
+    } else {
+      poolRow.hidden = true;
+    }
 
     // 3D | 2D (owner, 9 Dec 2026). The bar steps aside while the 2D plan is open; the
     // planner's own bar has 3D | Blueprint and Leave planner, which brings the bar back.
@@ -98,7 +121,12 @@ export class WastelandEditBar {
     const labelRow = el("label", "tribe-editor__row");
     labelRow.append(el("span", undefined, "Label"), this.labelInput);
 
-    this.saveButton = button(`Save Wasteland yard ${edit.n}`, () => void this.save(), "btn btn--primary");
+    this.saveButton = button(
+      edit.viewOnly ? "View only: dealt per player" : `Save Wasteland yard ${edit.n}`,
+      () => void this.save(),
+      "btn btn--primary",
+    );
+    if (edit.viewOnly) this.saveButton.disabled = true;
     this.message = el("p", "tribe-editor__message");
     this.message.setAttribute("role", "status");
 
@@ -111,6 +139,7 @@ export class WastelandEditBar {
     this.panel.setContent(
       this.openLine,
       ways,
+      poolRow,
       viewRow,
       this.selection,
       this.saveButton,
@@ -184,7 +213,7 @@ export class WastelandEditBar {
     } catch (caught) {
       this.message.textContent = `Not saved: ${caught instanceof Error ? caught.message : "something went wrong."}`;
     } finally {
-      this.saveButton.disabled = false;
+      this.saveButton.disabled = edit.viewOnly;
     }
   }
 

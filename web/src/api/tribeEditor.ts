@@ -227,10 +227,12 @@ export interface WastelandYardSummary {
   /** "Outer leaf 2, arm 3", "Ice Throne". */
   name: string;
   label: string;
-  /** "live TH5 yard", "live TH5 yard, edited". */
+  /** "live TH5 yard", "live TH5 yard, edited"; on Drift, Gate and Hollow "drawn per player from 79 live TH6 yards". */
   from: string;
   savedAt: string;
   saved: boolean;
+  /** Drift, Gate and Hollow (owner, 11 Dec 2026): dealt per player from a pool of this many live yards. */
+  pool?: number;
 }
 
 export interface WastelandEditorStatus extends ApiEnvelope {
@@ -242,10 +244,14 @@ export interface WastelandYardResponse extends ApiEnvelope {
   n: number;
   name: string;
   toughness: number;
-  /** The frost tower types this yard may hold (its arm's one, none on arm 6, all five on the Ice Throne). */
+  /** The frost tower types this yard may hold (its arm's two, all five on the Ice Throne). */
   frostTowers: number[];
   saved: boolean;
   label: string;
+  /** On Drift, Gate and Hollow: which pool yard is open (0 first) of how many, and its source Town Hall. */
+  pool?: { pick: number; size: number; th: number };
+  /** A pool yard: it opens to view, it cannot be saved. */
+  viewOnly?: boolean;
   /** A main yard with `frostmaw: true`. */
   yard: BaseLoadResponse;
 }
@@ -276,9 +282,9 @@ export const wastelandEditorStatus = async (): Promise<WastelandEditorStatus | n
   }
 };
 
-/** Wasteland yard `n`, to edit. */
-export const loadWastelandEditYard = (n: number): Promise<WastelandYardResponse> =>
-  get<WastelandYardResponse>(`${WASTELAND_PREFIX}/yard`, { n });
+/** Wasteland yard `n`, to edit; on a pooled ring pool yard `pick` (without it, the one this account is dealt), to view. */
+export const loadWastelandEditYard = (n: number, pick?: number): Promise<WastelandYardResponse> =>
+  get<WastelandYardResponse>(`${WASTELAND_PREFIX}/yard`, pick === undefined ? { n } : { n, pick });
 
 /** "Save Wasteland yard N". */
 export const saveWastelandYard = (body: WastelandSaveBody): Promise<WastelandSaveResponse> =>

@@ -1,7 +1,9 @@
 /**
- * Makes the Frozen Wasteland's 43 yard files from live player yards (owner,
+ * Makes the Frozen Wasteland's fixed yard files from live player yards (owner,
  * 8 Dec 2026: "helper copies live yards read-only, converts, loads into tribe
- * editor for owner tweaks; anonymous").
+ * editor for owner tweaks; anonymous"). Since round 2 (11 Dec 2026) these are
+ * the Keeps (yards 37-42) and the Ice Throne (43); Drift, Gate and Hollow are
+ * dealt per player from pools (`importYardPools.ts`).
  *
  *   bun scripts/wasteland/importLiveYards.ts <yards.json> [--only 1,5,43]
  *
@@ -17,13 +19,14 @@
  *     from jsonb_each(s.buildingdata::jsonb) e where jsonb_typeof(e.value)='object')
  *   from bym.save s where s.type='main' and s.baseid in (...)
  *
- * Each yard is converted (`frostConvert.ts`) at its slot's toughness and
+ * Each yard is converted (`frostConvert.ts`) for its slot (its arm's frost
+ * pair, its ring's levels and fortification) and
  * written as `game-data/events/wasteland-yards/yard-NN.ts`; a yard file the
  * owner has since saved in the editor is replaced, so use `--only` to redo
  * just some.
  */
 import { readFile } from "node:fs/promises";
-import { armYard } from "../../src/game-data/events/wastelandArms.js";
+import { isPoolRing } from "../../src/game-data/events/wastelandMap.js";
 import { frostCounts, frostYardFromLive, type LiveBuilding } from "../../src/services/wasteland/frostConvert.js";
 import { slotName, slotOfYard, writeWastelandYard } from "../../src/services/wasteland/wastelandYardFiles.js";
 
@@ -43,13 +46,13 @@ const only = onlyAt >= 0 ? new Set((rest[onlyAt + 1] ?? "").split(",").map(Numbe
 
 const yards = JSON.parse(await readFile(file, "utf8")) as SourceYard[];
 const savedAt = new Date().toISOString();
-console.log("n | base id | slot | toughness | source TH | towers | walls | traps | beacons | hush");
+console.log("n | base id | slot | toughness | source TH | frost towers | normal towers | walls | traps");
 for (const source of yards) {
   if (only && !only.has(source.n)) continue;
   const slot = slotOfYard(source.n);
   if (!slot) throw new Error(`No Wasteland yard ${source.n}`);
-  // Then only its arm's frost tower kept (`wastelandArms.ts`), as the yard is fought.
-  const buildingdata = armYard(frostYardFromLive(source.buildings, slot.toughness), slot);
+  if (isPoolRing(slot.ring)) throw new Error(`Wasteland yard ${source.n} is dealt from a pool: use importYardPools.ts`);
+  const buildingdata = frostYardFromLive(source.buildings, slot);
   await writeWastelandYard({
     n: source.n,
     label: slotName(slot),
@@ -59,7 +62,6 @@ for (const source of yards) {
   });
   const counts = frostCounts(buildingdata);
   const towers = [160, 161, 162, 163, 164].reduce((sum, t) => sum + (counts[t] ?? 0), 0);
-  console.log(
-    [source.n, slot.baseid, slotName(slot), slot.toughness, source.th, towers, counts[165] ?? 0, counts[166] ?? 0, counts[161] ?? 0, counts[164] ?? 0].join(" | "),
-  );
+  const normal = [20, 21, 22, 23, 25, 115, 118, 129, 132, 136, 137, 151].reduce((sum, t) => sum + (counts[t] ?? 0), 0);
+  console.log([source.n, slot.baseid, slotName(slot), slot.toughness, source.th, towers, normal, counts[165] ?? 0, counts[166] ?? 0].join(" | "));
 }
