@@ -1,3 +1,8 @@
+import {
+  FROSTMAW_TOWER_TYPES,
+  ICE_SPIKE_TRAP_TYPE,
+  RIME_WALL_TYPE,
+} from "@/game/combat/rules/frostmaw";
 import { kindOf, type YardKind } from "../buildingCosts";
 import type { PlanNode } from "./placement";
 import { typeName } from "./summary";
@@ -63,9 +68,20 @@ const CATEGORY_KINDS: ReadonlySet<string> = new Set([
   "decoration",
 ]);
 
+/**
+ * The Frozen Wasteland's Frostmaw set (`combat/rules/frostmaw.ts`), which the
+ * props table has no rows for: filed beside the walls, traps and towers they
+ * stand in for rather than under `other`.
+ */
+const FROSTMAW_KINDS: ReadonlyMap<number, string> = new Map([
+  ...FROSTMAW_TOWER_TYPES.map((type) => [type, "tower"] as const),
+  [RIME_WALL_TYPE, "wall"],
+  [ICE_SPIKE_TRAP_TYPE, "trap"],
+]);
+
 /** The category a chip or a header would file a type under. */
 export const kindFor = (type: number, yardKind: YardKind = "main"): string => {
-  const kind = kindOf(type, yardKind);
+  const kind = kindOf(type, yardKind) || FROSTMAW_KINDS.get(type) || "";
   return CATEGORY_KINDS.has(kind) ? kind : OTHER_KIND;
 };
 

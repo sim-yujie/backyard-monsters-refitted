@@ -146,6 +146,52 @@ describe("tileColours", () => {
   });
 });
 
+describe("the Frozen Wasteland's Frostmaw set", () => {
+  // Owner, 11 Dec 2026: "In yard planner, I can't tell the difference between
+  // ice spikes and rime wall." Unlisted, every Frostmaw type was misc.
+  it("files the Rime Wall as a wall and the Ice Spike Trap as a trap", () => {
+    expect(tileCategory(165, false)).toBe(TileCategory.WALL);
+    expect(tileCategory(166, false)).toBe(TileCategory.TRAP);
+  });
+
+  it("files the five Frostmaw towers as defences", () => {
+    for (const type of [160, 161, 162, 163, 164]) {
+      expect(tileCategory(type, false), `type ${type}`).toBe(TileCategory.DEFENSIVE);
+    }
+  });
+
+  it("files the Observatory as a building", () => {
+    expect(tileCategory(150, false)).toBe(TileCategory.BUILDING);
+  });
+
+  it("colours each like its counterpart", () => {
+    expect(tileColours(165, false)).toEqual(tileColours(17, false));
+    expect(tileColours(166, false)).toEqual(tileColours(24, false));
+    for (const type of [160, 161, 162, 163, 164]) {
+      expect(tileColours(type, false), `type ${type}`).toEqual(TILE_COLOURS.defensive);
+    }
+  });
+
+  it("tells the Rime Wall and the Ice Spike Trap apart", () => {
+    const wall = tileColours(165, false);
+    const spike = tileColours(166, false);
+    expect(spike.fill).not.toBe(wall.fill);
+    expect(spike.edge).not.toBe(wall.edge);
+  });
+
+  it("leaves none of them in misc", () => {
+    for (const type of [160, 161, 162, 163, 164, 165, 166]) {
+      expect(tileCategory(type, false), `type ${type}`).not.toBe(TileCategory.MISC);
+    }
+  });
+
+  it("draws the Rime Wall and the Ice Spike Trap without an icon, like walls and traps", () => {
+    expect(tileShowsIcon(tileCategory(165, false), 20, 20)).toBe(false);
+    expect(tileShowsIcon(tileCategory(166, false), 20, 20)).toBe(false);
+    expect(tileShowsIcon(tileCategory(160, false), 70, 70)).toBe(true);
+  });
+});
+
 describe("tileLabel", () => {
   it("names nothing narrower than a small tower", () => {
     expect(tileLabel("Wall", 4, 20)).toEqual({ name: "", level: "4" });

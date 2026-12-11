@@ -1,4 +1,5 @@
-import { WALL_TYPES, type YardKind } from "@/game/yard/buildingCosts";
+import { isWall } from "@/game/combat/rules/damagePercent";
+import type { YardKind } from "@/game/yard/buildingCosts";
 import { ArtState, resolveArt, stripCrop } from "@/game/yard/buildingArt";
 import type { PlanNode } from "@/game/yard/planner/placement";
 import {
@@ -435,7 +436,7 @@ export class InventoryPanel {
     pick.setAttribute("aria-pressed", String(armed));
     pick.title = armed
       ? "Placing from this stack. Click again, or press Esc, to stop"
-      : WALL_TYPES.includes(group.type)
+      : isWall(group.type) // the Rime Wall (165) too, as the session draws it
         ? "Draw a line of them: click the corners, then ✓ Place. Esc stops"
         : group.ids.length === 1
           ? "Pick it up, then click the yard to put it down"
