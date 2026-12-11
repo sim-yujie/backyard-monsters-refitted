@@ -107,6 +107,26 @@ describe("Wasteland yard editor", () => {
     expect(index.wastelandYardFiles[5]).toEqual(JSON.parse(JSON.stringify(saved)));
   });
 
+  test("every one of the 43 yards opens, saves unchanged and loads back, its Champion Cage included", async () => {
+    const root = tempDir("wasteland-editor-all-");
+    for (let n = 1; n <= 43; n++) {
+      const opened = wastelandEditorYard(n, 2503)!;
+      const buildings = opened.yard.buildingdata as Record<string, { t: number }>;
+      expect(Object.values(buildings).filter((one) => one.t === 114)).toHaveLength(1);
+      expect(Object.values(buildings).filter((one) => one.t === 14)).toHaveLength(1);
+      // The editor sends back what it opened; the save keeps every building as it was.
+      const parsed = parseWastelandSaveBody({ n, label: "", buildingdata: JSON.stringify(buildings) });
+      expect(parsed.success).toBe(true);
+      const saved = wastelandYardFrom(parsed.data!, "2026-12-11T00:00:00.000Z");
+      expect(saved.buildingdata).toEqual(buildings as never);
+      expect(saved.from).toMatch(/^live TH\d+ yard, edited$/);
+      await writeWastelandYard(saved, root);
+    }
+    const index = await import(path.join(root, "wasteland-yards", "index.ts"));
+    expect(Object.keys(index.wastelandYardFiles)).toHaveLength(43);
+    expect(index.wastelandYardFiles[43].buildingdata).toEqual(wastelandEditorYard(43, 2503)!.yard.buildingdata);
+  });
+
   test("the save route answers first, writes after, and the yard is fought as saved at once", async () => {
     const root = tempDir("wasteland-editor-route-");
     await withEditorOn(async () => {

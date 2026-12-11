@@ -1,5 +1,6 @@
 import { armYard } from "../../game-data/events/wastelandArms.js";
 import type { WastelandSlot } from "../../game-data/events/wastelandMap.js";
+import { WASTELAND_KRAMPUS_CRYSTALS, WASTELAND_KRAMPUS_LEVELS } from "../../game-data/events/wastelandNumbers.js";
 import {
   RESOURCE_KEYS,
   THRONE_KRAMPUS,
@@ -24,40 +25,69 @@ import { isDesignedLayout } from "./wastelandLayouts.js";
  *   count of walls and towers, and its tower levels stay);
  * - what earlier attacks on this map left (`kept`): each building's health,
  *   and the loot pool less what they took;
- * - on the Ice Throne, the Throne's boss Krampus (level 6, 3 crystals,
- *   `THRONE_KRAMPUS`), who defends from the Throne itself (the engine's
- *   Frostmaw rule) with the health the last attack left him. That health is
- *   kept with the yard's defenders under {@link THRONE_KRAMPUS_KEY}, so it
- *   stays between attacks as the buildings' damage does.
+ * - in every yard, Krampus in its Champion Cage (owner, 11 Dec 2026: "Krampus
+ *   in a normal Champion Cage on EVERY ring"), at his ring's level
+ *   (`WASTELAND_KRAMPUS_LEVELS`: outer tips 2, inner tips 3, outer forks 4,
+ *   inner forks 5); on the Ice Throne the boss (level 6, 3 crystals,
+ *   `THRONE_KRAMPUS`). He defends from the yard's cage, or from the Town
+ *   Hall (the Throne) when a yard has none (the engine's Frostmaw rule), with
+ *   the health the last attack on that yard left him. That health is kept
+ *   with the yard's own defenders under {@link KRAMPUS_KEY}, so each yard's
+ *   Krampus keeps his own damage between attacks, as its buildings do.
  */
 
-/** Where the Throne's Krampus's health is kept among the throne yard's `monsters`. */
-export const THRONE_KRAMPUS_KEY = `G${THRONE_KRAMPUS.t}`;
+/** Where a yard's Krampus's health is kept among its `monsters`. */
+export const KRAMPUS_KEY = `G${THRONE_KRAMPUS.t}`;
+/** The same key, by its first name (the Ice Throne's was the only Krampus). */
+export const THRONE_KRAMPUS_KEY = KRAMPUS_KEY;
+
+/** The Krampus caged in a yard of `ring`: champion type, level and crystals. */
+export interface WastelandKrampus {
+  readonly t: number;
+  readonly level: number;
+  readonly powerLevel: number;
+}
+
+/** The Krampus of a yard of `ring` (0-4): {@link WASTELAND_KRAMPUS_LEVELS}; the throne's is `THRONE_KRAMPUS`. */
+export const wastelandKrampus = (ring: number): WastelandKrampus =>
+  ring >= WASTELAND_KRAMPUS_LEVELS.length - 1
+    ? { t: THRONE_KRAMPUS.t, level: THRONE_KRAMPUS.level, powerLevel: THRONE_KRAMPUS.powerLevel }
+    : {
+        t: THRONE_KRAMPUS.t,
+        level: WASTELAND_KRAMPUS_LEVELS[Math.max(0, Math.floor(ring))] ?? 1,
+        powerLevel: WASTELAND_KRAMPUS_CRYSTALS[Math.max(0, Math.floor(ring))] ?? 0,
+      };
+
+/** A yard of `ring`'s Krampus at full health. */
+export const krampusFullHp = (ring: number): number =>
+  Math.floor(championStat(KRAMPUS_KEY, "health", wastelandKrampus(ring).level));
 
 /** The Throne's Krampus at full health. */
-export const throneKrampusFullHp = (): number =>
-  Math.floor(championStat(THRONE_KRAMPUS_KEY, "health", THRONE_KRAMPUS.level));
+export const throneKrampusFullHp = (): number => krampusFullHp(WASTELAND_KRAMPUS_LEVELS.length - 1);
+
+/** A yard of `ring`'s Krampus as the defence lists a caged champion. */
+export const krampusDefender = (ring: number, hp: number): DefenderChampion => {
+  const krampus = wastelandKrampus(ring);
+  return { t: krampus.t, l: krampus.level, pl: krampus.powerLevel, hp: Math.max(0, Math.floor(hp)) };
+};
 
 /** The Throne's Krampus as the defence lists a caged champion. */
-export const throneDefender = (hp: number): DefenderChampion => ({
-  t: THRONE_KRAMPUS.t,
-  l: THRONE_KRAMPUS.level,
-  pl: THRONE_KRAMPUS.powerLevel,
-  hp: Math.max(0, Math.floor(hp)),
-});
+export const throneDefender = (hp: number): DefenderChampion => krampusDefender(WASTELAND_KRAMPUS_LEVELS.length - 1, hp);
 
 export interface ServedWastelandYard {
   /** The yard the attack fights (its `baseid` is the slot's). */
   readonly yard: SaveData;
-  /** The Throne's Krampus's health now; null on any other yard. */
-  readonly throneKrampusHp: number | null;
+  /** The yard's Krampus: who he is and his health now. */
+  readonly krampus: DefenderChampion;
+  /** His health now (the same as `krampus.hp`). */
+  readonly krampusHp: number;
 }
 
 const withoutKrampus = (monsters: unknown): Record<string, number> => {
   const out: Record<string, number> = {};
   if (!monsters || typeof monsters !== "object" || Array.isArray(monsters)) return out;
   for (const [id, count] of Object.entries(monsters as Record<string, unknown>)) {
-    if (id === THRONE_KRAMPUS_KEY) continue;
+    if (id === KRAMPUS_KEY) continue;
     const value = Number(count);
     if (Number.isFinite(value)) out[id] = value;
   }
@@ -65,7 +95,7 @@ const withoutKrampus = (monsters: unknown): Record<string, number> => {
 };
 
 export const servedWastelandYard = (
-  slot: Pick<WastelandSlot, "baseid" | "kind" | "toughness" | "arm"> & { readonly layoutId?: string },
+  slot: Pick<WastelandSlot, "baseid" | "kind" | "toughness" | "arm" | "ring"> & { readonly layoutId?: string },
   fresh: SaveData,
   kept: WastelandYardState | undefined
 ): ServedWastelandYard => {
@@ -77,9 +107,11 @@ export const servedWastelandYard = (
     const left = (Number(resources[key]) || 0) - Math.max(0, Number(kept?.looted?.[key]) || 0);
     resources[key] = Math.max(0, Math.floor(left));
   }
-  const keptKrampus = Number(kept?.monsters?.[THRONE_KRAMPUS_KEY]);
-  const throneKrampusHp =
-    slot.kind === "throne" ? (Number.isFinite(keptKrampus) ? Math.max(0, Math.floor(keptKrampus)) : throneKrampusFullHp()) : null;
+  // Kept only when the yard's state has him (a number): a yard never fought, or fought before
+  // every yard had a Krampus, starts him at full health.
+  const keptRaw = kept?.monsters?.[KRAMPUS_KEY];
+  const keptKrampus = typeof keptRaw === "number" ? keptRaw : Number.NaN;
+  const krampusHp = Number.isFinite(keptKrampus) ? Math.max(0, Math.floor(keptKrampus)) : krampusFullHp(slot.ring);
 
   return {
     yard: {
@@ -91,23 +123,25 @@ export const servedWastelandYard = (
       buildinghealthdata: { ...(kept?.health ?? {}) },
       monsters: withoutKrampus(kept?.monsters ?? yard.monsters),
       resources,
-      // A tribe's champion list never defends here: the Throne's Krampus is served by the defence.
+      // A tribe's champion list never defends here: the yard's Krampus is served by the defence.
       champion: [],
     } as SaveData,
-    throneKrampusHp,
+    krampus: krampusDefender(slot.ring, krampusHp),
+    krampusHp,
   };
 };
 
 /**
- * The defenders the landing keeps (`landWastelandYard`'s `monsters`): on the
- * throne, the Krampus's health after the fight; elsewhere undefined, the
- * layout's own (a Frostmaw yard has no Monster Bunker: it became a Hush Totem).
+ * The defenders the landing keeps (`landWastelandYard`'s `monsters`): the
+ * yard's Krampus's health after the fight (a Frostmaw yard has no Monster
+ * Bunker: it became a Hush Totem). Undefined only for an attack started
+ * before every yard had a Krampus (its facts say null).
  */
 export const keptDefenders = (
-  throneKrampusHp: number | null,
+  krampusHp: number | null,
   fell: readonly { readonly t: number; readonly hp: number }[] | undefined
 ): Record<string, number> | undefined => {
-  if (throneKrampusHp === null) return undefined;
+  if (krampusHp === null) return undefined;
   const after = fell?.find((caged) => caged.t === THRONE_KRAMPUS.t);
-  return { [THRONE_KRAMPUS_KEY]: Math.max(0, Math.floor(after ? after.hp : throneKrampusHp)) };
+  return { [KRAMPUS_KEY]: Math.max(0, Math.floor(after ? after.hp : krampusHp)) };
 };

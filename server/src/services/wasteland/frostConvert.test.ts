@@ -32,7 +32,8 @@ const yard: LiveBuilding[] = [
   [52, 1, 0, 300], // Simple Sign: the player's words, dropped
   [28, 1, 0, 400], // a flag, dropped
   [112, 1, 0, 500], // outpost core, dropped
-  [114, 1, 0, 600], // Champion Cage, dropped (no cage in a Frostmaw yard)
+  [114, 1, 0, 600], // Champion Cage, kept: the yard's Krampus lives in it
+  [114, 1, 0, 700], // a second cage, dropped (one Krampus a yard)
 ];
 
 describe("frostYardFromLive", () => {
@@ -59,9 +60,16 @@ describe("frostYardFromLive", () => {
     expect(typeAt(300, 300)).toBe(1);
   });
 
+  test("keeps the yard's first Champion Cage where it stood, and only that one (its Krampus lives there)", () => {
+    expect(keepsBuilding(114)).toBe(true);
+    const cages = list.filter((one) => one.t === 114);
+    expect(cages).toHaveLength(1);
+    expect(cages[0]).toMatchObject({ X: 0, Y: 600 });
+    expect(cages[0]!.l).toBeUndefined();
+  });
+
   test("drops signs, flags and outpost parts: nothing of the player comes along", () => {
-    expect(list).toHaveLength(11);
-    expect(keepsBuilding(114)).toBe(false);
+    expect(list).toHaveLength(12);
     expect(keepsBuilding(52)).toBe(false);
     expect(keepsBuilding(28)).toBe(false);
     for (const one of list) expect(Object.keys(one).sort()).toEqual(expect.arrayContaining(["X", "Y", "id", "t"]));
@@ -119,7 +127,16 @@ describe("the 43 saved yards", () => {
       // A yard the owner edited may hold any normal defence beside Frostmaw's (owner, 9 Dec 2026);
       // a converted one only the stand-ins for the frost towers its arm does not hold.
       if (edited(saved!.from)) continue;
-      for (const t of [22, 118, 17, 24, 52, 114]) expect(counts[t]).toBeUndefined();
+      for (const t of [22, 118, 17, 24, 52]) expect(counts[t]).toBeUndefined();
+    }
+  });
+
+  test("every yard has its Champion Cage for its Krampus (owner, 11 Dec 2026), and no player's words", () => {
+    for (const slot of WASTELAND_SLOTS) {
+      const saved = yards[slot.index + 1]!;
+      const cages = Object.values(saved.buildingdata).filter((one) => one.t === 114);
+      expect(cages).toHaveLength(1);
+      expect(saved.from).toMatch(/^live TH\d+ yard(, edited)?$|^edited$/);
     }
   });
 

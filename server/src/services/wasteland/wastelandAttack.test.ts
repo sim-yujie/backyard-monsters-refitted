@@ -162,7 +162,9 @@ const MODE = combatConfig.mode;
 const { wastelandSessionKey, readWastelandFacts, readWastelandSession } = await import("./wastelandSession.js");
 const { rowlessKindOf, storeRowlessCheckpoint, readRowlessCheckpoint } = await import("../base/rowlessCheckpoint.js");
 const { landWastelandFromCheckpoint, wastelandReplayInput } = await import("./wastelandLanding.js");
-const { THRONE_KRAMPUS_KEY, servedWastelandYard, throneKrampusFullHp } = await import("./wastelandServe.js");
+const { KRAMPUS_KEY, THRONE_KRAMPUS_KEY, krampusFullHp, servedWastelandYard, throneKrampusFullHp, wastelandKrampus } = await import(
+  "./wastelandServe.js"
+);
 const { replayAbandonedAttack } = await import("../base/combat/abandonedAttack.js");
 const { FROSTIFY, THRONE_KRAMPUS } = await import("../../game-rules/combat/index.js");
 const { newCheckpoint } = await import("../base/attackCheckpoint.js");
@@ -266,11 +268,12 @@ describe("the served yard", () => {
     const slot = WASTELAND_SLOTS[0]!;
     const fresh = wastelandYardOf(slot, ringPayout(null, slot.ring));
     const first = Object.keys(fresh.buildingdata as object)[0]!;
-    const { yard, throneKrampusHp } = servedWastelandYard(slot, fresh, {
+    const { yard, krampusHp } = servedWastelandYard(slot, fresh, {
       health: { [first]: 12 },
       looted: { r1: 1000, r2: 0, r3: 0, r4: 0 },
     });
-    expect(throneKrampusHp).toBeNull();
+    // An outer tip's Krampus (level 2), never fought: full health.
+    expect(krampusHp).toBe(krampusFullHp(0));
     expect(yard.buildinghealthdata).toEqual({ [first]: 12 });
     expect((yard.resources as Record<string, number>).r1).toBe((fresh.resources as Record<string, number>).r1 - 1000);
     const types = Object.values(yard.buildingdata as Record<string, { t: number }>).map((one) => one.t);
@@ -280,14 +283,48 @@ describe("the served yard", () => {
     expect(types.filter((t) => t >= 160 && t <= 164).every((t) => frostTowersOf(slot).includes(t))).toBe(true);
 
     const throne = WASTELAND_SLOTS.find((one) => one.baseid === THRONE_BASEID)!;
-    expect(servedWastelandYard(throne, wastelandYardOf(throne, ringPayout(null, throne.ring)), undefined).throneKrampusHp).toBe(throneKrampusFullHp());
+    expect(servedWastelandYard(throne, wastelandYardOf(throne, ringPayout(null, throne.ring)), undefined).krampusHp).toBe(throneKrampusFullHp());
     const hurt = servedWastelandYard(throne, wastelandYardOf(throne, ringPayout(null, throne.ring)), {
       health: {},
       looted: { r1: 0, r2: 0, r3: 0, r4: 0 },
       monsters: { [THRONE_KRAMPUS_KEY]: 4000 },
     });
-    expect(hurt.throneKrampusHp).toBe(4000);
+    expect(hurt.krampusHp).toBe(4000);
+    expect(hurt.krampus).toEqual({ t: 6, l: 6, pl: 3, hp: 4000 });
     expect(hurt.yard.monsters).not.toHaveProperty(THRONE_KRAMPUS_KEY);
+  });
+
+  test("every ring's yards hold Krampus at the ring's level (owner, 11 Dec 2026)", () => {
+    // Outer tips 2, outer forks 4, inner tips 3, inner forks 5, the Throne the level 6 boss with 3 crystals.
+    const expected: Record<number, { l: number; pl: number }> = {
+      0: { l: 2, pl: 0 },
+      1: { l: 4, pl: 0 },
+      2: { l: 3, pl: 0 },
+      3: { l: 5, pl: 0 },
+      4: { l: THRONE_KRAMPUS.level, pl: THRONE_KRAMPUS.powerLevel },
+    };
+    for (const slot of WASTELAND_SLOTS) {
+      const { krampus, krampusHp } = servedWastelandYard(slot, wastelandYardOf(slot, ringPayout(null, slot.ring)), undefined);
+      expect(krampus).toEqual({ t: 6, ...expected[slot.ring]!, hp: krampusHp });
+      expect(wastelandKrampus(slot.ring)).toEqual({ t: 6, level: expected[slot.ring]!.l, powerLevel: expected[slot.ring]!.pl });
+      expect(krampusHp).toBe(krampusFullHp(slot.ring));
+      expect(krampusHp).toBeGreaterThan(0);
+    }
+    // Each level's health is his own: higher rings, more health.
+    expect(krampusFullHp(0)).toBeLessThan(krampusFullHp(2));
+    expect(krampusFullHp(2)).toBeLessThan(krampusFullHp(1));
+    expect(krampusFullHp(1)).toBeLessThan(krampusFullHp(3));
+    expect(krampusFullHp(3)).toBeLessThan(krampusFullHp(4));
+  });
+
+  test("each yard's Krampus keeps his own damage: one yard's health never reaches another's", () => {
+    const [one, two] = [WASTELAND_SLOTS[0]!, WASTELAND_SLOTS[1]!];
+    const kept = { health: {}, looted: { r1: 0, r2: 0, r3: 0, r4: 0 }, monsters: { [KRAMPUS_KEY]: 777 } };
+    expect(servedWastelandYard(one, wastelandYardOf(one, ringPayout(null, one.ring)), kept).krampusHp).toBe(777);
+    expect(servedWastelandYard(two, wastelandYardOf(two, ringPayout(null, two.ring)), undefined).krampusHp).toBe(krampusFullHp(two.ring));
+    // Beaten to 0 he stays down; a yard's state from before every yard had a Krampus starts him full.
+    expect(servedWastelandYard(one, wastelandYardOf(one, ringPayout(null, one.ring)), { ...kept, monsters: { [KRAMPUS_KEY]: 0 } }).krampusHp).toBe(0);
+    expect(servedWastelandYard(one, wastelandYardOf(one, ringPayout(null, one.ring)), { ...kept, monsters: {} }).krampusHp).toBe(krampusFullHp(0));
   });
 });
 
@@ -297,12 +334,13 @@ describe("the start", () => {
     expect(gateCalls).toEqual([{ attackerId: ATTACKER, ownerId: ATTACKER, baseid: LEAF }]);
     expect(answer).toMatchObject({ kind: "wasteland", owner: null, throne: false, flingercapacity: 1000 });
     expect(answer.base.frostmaw).toBe(true);
-    expect(answer.defenderforces.defenderChampions).toEqual([]);
+    // An outer tip's Krampus, level 2, no crystals, at full health.
+    expect(answer.defenderforces.defenderChampions).toEqual([{ t: 6, l: 2, pl: 0, hp: krampusFullHp(0) }]);
     const session = await readWastelandSession(ATTACKER);
     expect(session).toMatchObject({ baseid: LEAF });
     expect(session!.session.attackid).toBe(answer.attackid);
     const facts = await readWastelandFacts(ATTACKER, LEAF, answer.attackid);
-    expect(facts).toMatchObject({ ownerId: ATTACKER, runStart: RUN_START, throneKrampusHp: null });
+    expect(facts).toMatchObject({ ownerId: ATTACKER, runStart: RUN_START, krampusHp: krampusFullHp(0) });
   });
 
   test("the Ice Throne's Krampus is in the defence, level 6 with 3 crystals", async () => {
@@ -359,7 +397,8 @@ describe("the landing", () => {
       health: { "1": 0 },
       loot: { r1: 5000, r2: 0, r3: 0, r4: 0 },
     });
-    expect(landCalls[0]!.monsters).toBeUndefined();
+    // The leaf's Krampus, untouched in this replay, keeps his full health.
+    expect(landCalls[0]!.monsters).toEqual({ [KRAMPUS_KEY]: krampusFullHp(0) });
     expect(ctx.body).toMatchObject({ frostmaw: true, wasteland: { baseid: LEAF, owner: null, damage: 55, cleared: false } });
     expect(userSave.resources.r1).toBe(5000);
     expect(store.has(wastelandSessionKey(ATTACKER))).toBe(false);
@@ -378,6 +417,13 @@ describe("the landing", () => {
     expect(inputs).toHaveLength(1);
     expect(inputs[0]!.frostmaw).toBe(true);
     expect(inputs[0]!.defender.kind).toBe("tribe");
+  });
+
+  test("an outer tip keeps its own Krampus's health", async () => {
+    const { attackid } = await start(LEAF);
+    canned = { damage: 40, defenderChampions: [{ t: THRONE_KRAMPUS.t, hp: 5555 }] };
+    expect(await run(finalSave(LEAF, attackid))).toBeNull();
+    expect(landCalls[0]).toMatchObject({ baseid: LEAF, monsters: { [KRAMPUS_KEY]: 5555 } });
   });
 
   test("the throne keeps its Krampus's health; a helping friend's clear reports the Shiny", async () => {
@@ -437,10 +483,12 @@ describe("the landing", () => {
 });
 
 describe("the replay itself", () => {
-  test("the replay puts the Ice Throne's Krampus in the Throne under the Frostmaw rules, and only under them", async () => {
+  test("the replay puts the Ice Throne's Krampus in its Champion Cage, or the Throne when it has none", async () => {
     const throne = WASTELAND_SLOTS.find((one) => one.baseid === THRONE_BASEID)!;
-    const { yard, throneKrampusHp } = servedWastelandYard(throne, wastelandYardOf(throne, ringPayout(null, throne.ring)), undefined);
-    const hall = Object.values(yard.buildingdata as Record<string, { t: number; X: number; Y: number }>).find((one) => one.t === 14)!;
+    const { yard, krampusHp } = servedWastelandYard(throne, wastelandYardOf(throne, ringPayout(null, throne.ring)), undefined);
+    const buildings = yard.buildingdata as Record<string, { t: number; X: number; Y: number }>;
+    const cage = Object.values(buildings).find((one) => one.t === 114)!;
+    expect(cage).toBeTruthy();
     const session = {
       attackerid: ATTACKER,
       attackid: 1,
@@ -449,24 +497,23 @@ describe("the replay itself", () => {
       defenderForces: {
         bunkers: {},
         defenderLevels: {},
-        defenderChampions: [{ t: THRONE_KRAMPUS.t, l: THRONE_KRAMPUS.level, pl: THRONE_KRAMPUS.powerLevel, hp: throneKrampusHp! }],
+        defenderChampions: [{ t: THRONE_KRAMPUS.t, l: THRONE_KRAMPUS.level, pl: THRONE_KRAMPUS.powerLevel, hp: krampusHp }],
       },
       attackerAcademy: {},
     };
-    const log = { v: 1, seed: 7, events: [{ kind: "fling", t: 40, x: hall.X + 60, y: hall.Y + 60, r: 30, monsters: { C1: 40 } }] };
-    const input = wastelandReplayInput(
-      user(),
-      session as never,
-      { ownerId: ATTACKER, runStart: RUN_START, served: yard, throneKrampusHp },
-      log,
-      4_000,
-      true
-    );
+    const log = { v: 1, seed: 7, events: [{ kind: "fling", t: 40, x: cage.X + 60, y: cage.Y + 60, r: 30, monsters: { C1: 40 } }] };
+    const replayOf = (served: typeof yard) =>
+      wastelandReplayInput(user(), session as never, { ownerId: ATTACKER, runStart: RUN_START, served, krampusHp }, log, 4_000, true);
+    const input = replayOf(yard);
     expect(input).not.toBeNull();
-    const fought = replayAbandonedAttack(input!);
-    // The Throne holds him (no cage in a Frostmaw yard: the Town Hall stands in), so the battle reports him.
-    expect(fought.defenderChampions.map((one) => one.t)).toEqual([THRONE_KRAMPUS.t]);
-    // Without the Frostmaw rules there is no cage for him: he is not in the battle at all.
-    expect(replayAbandonedAttack({ ...input!, frostmaw: false }).defenderChampions).toEqual([]);
+    // His Champion Cage holds him, so the battle reports him, with or without the Frostmaw rules.
+    expect(replayAbandonedAttack(input!).defenderChampions.map((one) => one.t)).toEqual([THRONE_KRAMPUS.t]);
+    expect(replayAbandonedAttack({ ...input!, frostmaw: false }).defenderChampions.map((one) => one.t)).toEqual([THRONE_KRAMPUS.t]);
+    // A yard the owner left without a cage: the Throne (Town Hall) stands in, under the Frostmaw rules only.
+    const caged = Object.entries(buildings).find(([, one]) => one.t === 114)![0];
+    const { [caged]: _gone, ...uncaged } = buildings;
+    const bare = replayOf({ ...yard, buildingdata: uncaged } as typeof yard);
+    expect(replayAbandonedAttack(bare!).defenderChampions.map((one) => one.t)).toEqual([THRONE_KRAMPUS.t]);
+    expect(replayAbandonedAttack({ ...bare!, frostmaw: false }).defenderChampions).toEqual([]);
   });
 });

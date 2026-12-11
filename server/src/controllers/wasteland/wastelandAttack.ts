@@ -20,7 +20,7 @@ import { surfaceArmyLevels } from "../../services/inferno/surfaceLevels.js";
 import { recordQuestEvents } from "../../services/quests/record.js";
 import { raidFighting } from "../../services/raids/raidLock.js";
 import { releaseWastelandYard, wastelandAttackGate } from "../../services/wasteland/wastelandFight.js";
-import { servedWastelandYard, throneDefender } from "../../services/wasteland/wastelandServe.js";
+import { servedWastelandYard } from "../../services/wasteland/wastelandServe.js";
 import { readWastelandFacts, readWastelandSession, startWastelandSession } from "../../services/wasteland/wastelandSession.js";
 import { catchUpArmiesForAttack } from "../../services/yard/armies.js";
 import { yardRaidInProgressErr } from "../../services/yard/yardErrors.js";
@@ -97,7 +97,7 @@ export const startWastelandAttack = async (
     await releaseWastelandYard(earlierFacts.ownerId, earlier.baseid, user.userid);
   }
   try {
-    const { yard: served, throneKrampusHp } = servedWastelandYard(grant.slot, grant.yard, grant.kept);
+    const { yard: served, krampus, krampusHp } = servedWastelandYard(grant.slot, grant.yard, grant.kept);
 
     // A wild monster raid or a wave being fought on the main yard holds it
     // (`raidLock.ts`), read afresh under the row's lock.
@@ -121,8 +121,8 @@ export const startWastelandAttack = async (
     await recordQuestEvents(em, userSave.basesaveid, armies.attackerHatched);
 
     const forces = await servedDefenderForces(yard, userSave, now);
-    const defenderForces: DefenderForces =
-      throneKrampusHp === null ? forces : { ...forces, defenderChampions: [throneDefender(throneKrampusHp)] };
+    // Every Wasteland yard's Krampus defends from its Champion Cage, with the health he kept.
+    const defenderForces: DefenderForces = { ...forces, defenderChampions: [krampus] };
     const championBrains = brainsOf(userSave.champion);
     const championHealth = healthOf(userSave.champion);
     const attackerAcademy = await surfaceArmyLevels(userSave, armies.entryHoused);
@@ -146,7 +146,7 @@ export const startWastelandAttack = async (
     await startWastelandSession(
       user.userid,
       { baseid: grant.slot.baseid, flingerCapacity: 0, session },
-      { ownerId, runStart: grant.runStart, served, throneKrampusHp }
+      { ownerId, runStart: grant.runStart, served, krampusHp }
     );
 
     return {
@@ -161,7 +161,7 @@ export const startWastelandAttack = async (
       ...(flingRoom !== undefined && { flingercapacity: flingRoom }),
       currenttime: session.startedat,
       owner: ownerId === user.userid ? null : ownerId,
-      throne: throneKrampusHp !== null,
+      throne: grant.slot.kind === "throne",
     };
   } catch (err) {
     await releaseWastelandYard(ownerId, grant.slot.baseid, user.userid);

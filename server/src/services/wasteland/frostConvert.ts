@@ -38,9 +38,11 @@ import {
  *
  * so every yard has at least one Aurora Beacon and one Hush Totem; a yard
  * without an Aerial Defense or a bunker has its tower nearest the Town Hall
- * made the missing one. The Champion Cage is left out (no cage in a Frostmaw
- * yard: the Throne's Krampus defends from the Throne). The Town Hall stays where it is (on the Ice Throne it
- * is the Frost Throne); the other buildings stay as they are.
+ * made the missing one. The yard's first Champion Cage stays, where it was: its
+ * Krampus lives there (owner, 11 Dec 2026: "Krampus in a normal Champion Cage
+ * on EVERY ring", `wastelandServe.ts`); a second cage does not come along. The
+ * Town Hall stays where it is (on the Ice Throne it is the Frost Throne); the
+ * other buildings stay as they are.
  *
  * Levels: a tower's own level (1-10) halved, rounded up, then held to the
  * yard's band: toughness `k` gives levels `k` to `k + 1`, the throne (5) all 5.
@@ -86,12 +88,11 @@ export const LIVE_TO_FROST: Readonly<Record<number, number>> = {
 
 /** The kinds of building a Frostmaw yard keeps as they are (the main yard's table, `buildingCosts.ts`). */
 const KEPT_KINDS = new Set(["resource", "special", "cage"]);
-/**
- * Kept kinds that still never come along: the Champion Cage (a Frostmaw yard
- * has none; on the Ice Throne its Krampus defends from the Throne), and the
- * outpost-only and sign types.
- */
-const NEVER = new Set([52, 112, 114, 138, 139, 140]);
+/** Kept kinds that still never come along: the outpost-only and sign types. */
+const NEVER = new Set([52, 112, 138, 139, 140]);
+
+/** The Champion Cage: one per Frostmaw yard, for its Krampus. */
+export const CHAMPION_CAGE_TYPE = 114;
 
 /** Whether a live building is kept (as it is, or made Frostmaw's). */
 export const keepsBuilding = (type: number): boolean => {
@@ -128,10 +129,15 @@ export const frostYardFromLive = (
   const [, , hallX, hallY] = halls[0]!;
   const distance = ([, , x, y]: LiveBuilding): number => (x - hallX) ** 2 + (y - hallY) ** 2;
 
-  // The Town Hall first, then the rest in their own order; only one Town Hall.
+  // The Town Hall first, then the rest in their own order; only one Town Hall and one cage.
   const kept: LiveBuilding[] = [halls[0]!];
+  let caged = false;
   for (const building of buildings) {
     if (building[0] === TOWN_HALL_TYPE || !keepsBuilding(building[0])) continue;
+    if (building[0] === CHAMPION_CAGE_TYPE) {
+      if (caged) continue;
+      caged = true;
+    }
     kept.push(building);
   }
 
