@@ -209,6 +209,11 @@ describe.skipIf(!enabled)("bots leak nothing to any client (issue #245)", () => 
     viewer = await signUp(`${PREFIX}viewer`);
     // A player who has attacked someone has lost the new-player protection, as every bot has none.
     await sql(`UPDATE bym.save SET protected = 0 WHERE userid = ?`, [real.userid]);
+    // And has finished Bob's guided start: while it runs, nobody may attack the yard (owner, 11 Dec 2026).
+    await sql(
+      `UPDATE bym.save SET onboarding = jsonb_set(onboarding, '{guide}', '{"state":"done"}') WHERE userid = ? AND onboarding IS NOT NULL`,
+      [real.userid]
+    );
     // And has since closed the game: online, they could not be attacked.
     strings.delete(`last-seen:main:${real.userid}`);
     // Players under level 15 are shown no bots (owner 3 Nov 2026): the viewer, the rival and the real player stand on 15, as the bot.
