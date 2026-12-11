@@ -26,8 +26,12 @@ export interface WastelandAttackFacts {
   readonly runStart: number;
   /** The yard as the start served it: frost defences on, the health it kept, its loot pool. */
   readonly served: SaveData;
-  /** The Ice Throne's Krampus's health at the start, or null on any other yard. */
-  readonly throneKrampusHp: number | null;
+  /**
+   * The yard's Krampus's health at the start (every yard has one, owner 11 Dec
+   * 2026); null only for an attack started before that (an old throne-only
+   * fact on any other yard).
+   */
+  readonly krampusHp: number | null;
 }
 
 export type WastelandSession = DescentSession;
@@ -76,8 +80,9 @@ export const readWastelandFacts = async (userid: number, baseid: string, attacki
     const runStart = Number(parsed.runStart);
     if (!Number.isSafeInteger(ownerId) || ownerId <= 0 || !Number.isFinite(runStart)) return null;
     if (!parsed.served || typeof parsed.served !== "object") return null;
-    const hp = parsed.throneKrampusHp;
-    return { ownerId, runStart, served: parsed.served, throneKrampusHp: typeof hp === "number" && hp >= 0 ? hp : null };
+    // `throneKrampusHp`: the name facts kept before every yard had a Krampus (a server restart mid-attack).
+    const hp = parsed.krampusHp ?? (parsed as { throneKrampusHp?: unknown }).throneKrampusHp;
+    return { ownerId, runStart, served: parsed.served, krampusHp: typeof hp === "number" && hp >= 0 ? hp : null };
   } catch {
     return null;
   }

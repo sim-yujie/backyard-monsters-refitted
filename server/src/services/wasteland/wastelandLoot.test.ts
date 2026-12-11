@@ -4,7 +4,7 @@ import { WASTELAND_SLOTS, type WastelandSlot } from "../../game-data/events/wast
 import { replayAbandonedAttack } from "../base/combat/abandonedAttack.js";
 import { wastelandYardOf } from "./wastelandLayouts.js";
 import { flattenTake, poolForPayout, ringPayout, storageOf, wastelandPool } from "./wastelandLoot.js";
-import { servedWastelandYard, throneDefender } from "./wastelandServe.js";
+import { servedWastelandYard } from "./wastelandServe.js";
 
 /**
  * The owner's payout per flattened yard (9 Dec 2026, desk wl-loot-r3): what a
@@ -69,12 +69,12 @@ describe("the pool a payout needs", () => {
   });
 });
 
-/** Beats `slot`'s yard flat in the server's replay: flyers from four corners, the Throne's Krampus defending. */
+/** Beats `slot`'s yard flat in the server's replay: flyers from four corners, the yard's Krampus defending. */
 const flatten = (slot: WastelandSlot) => {
   const payout = ringPayout(null, slot.ring);
-  const { yard, throneKrampusHp } = servedWastelandYard(slot, wastelandYardOf(slot, payout), undefined);
+  const { yard, krampus } = servedWastelandYard(slot, wastelandYardOf(slot, payout), undefined);
   const corners = [[-700, -700], [700, -700], [700, 700], [-700, 700]] as const;
-  const events = corners.map(([x, y], index) => ({ kind: "fling" as const, t: 40 + index * 4, x, y, r: 100, monsters: { C14: 200 } }));
+  const events = corners.map(([x, y], index) => ({ kind: "fling" as const, t: 40 + index * 4, x, y, r: 100, monsters: { C14: 400 } }));
   const outcome = replayAbandonedAttack({
     defender: {
       type: "tribe",
@@ -91,9 +91,7 @@ const flatten = (slot: WastelandSlot) => {
     playerLevel: 60,
     frostmaw: true,
     fightOn: true,
-    ...(throneKrampusHp !== null && {
-      defence: { bunkers: {}, defenderLevels: {}, defenderChampions: [throneDefender(throneKrampusHp)] },
-    }),
+    defence: { bunkers: {}, defenderLevels: {}, defenderChampions: [krampus] },
   });
   const buildings = yard.buildingdata as Record<string, { t: number }>;
   const storage = Object.keys(buildings).filter((id) => [TOWN_HALL, SILO].includes(buildings[id]!.t));
@@ -108,11 +106,11 @@ const within = (credited: number, target: number) => {
 
 describe("a yard beaten flat in the replay banks its ring's payout", () => {
   const cases: [string, number][] = [
-    ["an outer tip with 4 silos (yard 1)", 1],
-    ["an outer tip with 5 silos (yard 2)", 2],
+    ["an outer tip with 5 silos (yard 1)", 1],
+    ["an outer tip with 6 silos (yard 2)", 2],
     ["an inner tip (yard 25)", 25],
     ["an outer fork (yard 19)", 19],
-    ["an inner fork with 6 silos (yard 37)", 37],
+    ["an inner fork, two Aerial Defenses standing in for its Beacons (yard 37)", 37],
     ["the Ice Throne, his Krampus defending (yard 43)", 43],
   ];
   for (const [name, n] of cases) {
@@ -129,11 +127,11 @@ describe("a yard beaten flat in the replay banks its ring's payout", () => {
     }, 120_000);
   }
 
-  test("4-silo and 5-silo layouts pay the same", () => {
-    const four = flatten(WASTELAND_SLOTS[0]!);
-    const five = flatten(WASTELAND_SLOTS[1]!);
-    expect(four.silos).toBe(4);
+  test("5-silo and 6-silo layouts pay the same", () => {
+    const five = flatten(WASTELAND_SLOTS[0]!);
+    const six = flatten(WASTELAND_SLOTS[1]!);
     expect(five.silos).toBe(5);
-    expect(Math.abs(four.outcome.attackloot.r1 - five.outcome.attackloot.r1)).toBeLessThan(0.02 * four.payout.each);
+    expect(six.silos).toBe(6);
+    expect(Math.abs(five.outcome.attackloot.r1 - six.outcome.attackloot.r1)).toBeLessThan(0.02 * five.payout.each);
   }, 120_000);
 });

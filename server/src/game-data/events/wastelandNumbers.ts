@@ -43,6 +43,19 @@ export const WASTELAND_LOOT_EACH: readonly number[] = [3_000_000, 5_000_000, 4_0
 export const WASTELAND_LOOT_GOO: readonly number[] = [1_200_000, 2_000_000, 1_600_000, 2_400_000, 3_200_000];
 
 /**
+ * The level of the Krampus caged in each ring's yards (owner, 11 Dec 2026,
+ * desk wasteland-wmi-yards: "Krampus in a normal Champion Cage on EVERY
+ * ring"). In ring order: outer leaves (outer tips) 2, outer junctions (outer
+ * forks) 4, inner leaves (inner tips) 3, inner junctions (inner forks) 5, the
+ * Ice Throne 6 (the boss, `THRONE_KRAMPUS`, with his 3 crystals).
+ */
+export const WASTELAND_KRAMPUS_LEVELS: readonly number[] = [2, 4, 3, 5, 6];
+/**
+ * His crystals (power level) by ring: none in the arm yards, 3 on the Ice
+ * Throne (the boss, `THRONE_KRAMPUS.powerLevel`).
+ */
+export const WASTELAND_KRAMPUS_CRYSTALS: readonly number[] = [0, 0, 0, 0, 3];
+/**
  * Shiny a friend earns when their attack clears a yard of a player who called
  * for help (owner, 8 Dec 2026: "a helper gets a small Shiny reward"). Once
  * per yard per friend.

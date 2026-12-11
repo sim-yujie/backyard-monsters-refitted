@@ -403,7 +403,7 @@ export const EVENT_CATALOGUE: readonly CatalogueEntry[] = [
       { label: "Steps", text: "Step 1: snowstorm · Step 2: watcher · Steps 3-5: frost raids" },
       { label: "Boss", text: `Krampus at level ${FROST_CHAMPION_LEVEL}: leads step 5 and every later Frostmaw raid` },
       { label: "Rewards", text: "The usual 10 Shiny for a 90% defence, and a one-time winter trophy for beating step 5" },
-      { label: "Frozen Wasteland", text: "After step 5 (won or lost) a Frozen Rift opens in the player's yard: a snowflake map of 43 Frostmaw yards, one ring a day, the Ice Throne last. Clearing the throne wins an owned Krampus." },
+      { label: "Frozen Wasteland", text: "After step 5 (won or lost) a Frozen Rift opens in the player's yard: a snowflake map of 43 Frostmaw yards, one ring a day, the Ice Throne last. Every yard has Krampus in its Champion Cage (level 2 on the outer tips, 3 inner tips, 4 outer forks, 5 inner forks, the level 6 boss on the Ice Throne), and he keeps his damage between attacks. Clearing the throne wins an owned Krampus." },
       { label: "When it ends", text: "No more steps, the rift and the Wasteland close, and wild raids go back to normal" },
     ],
   },

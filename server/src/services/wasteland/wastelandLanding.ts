@@ -61,12 +61,12 @@ type BaseSaveData = TypeOf<typeof BaseSaveSchema>;
  * - The battle is the server's: the fling log replayed over the yard exactly
  *   as the start served it (the engine's `"tribe"` kind, the frost defences,
  *   the health it kept), under the Frostmaw rules (`frostmaw: true`: the warm
- *   bonus, and on the Ice Throne its Krampus from the session's defence).
+ *   bonus, and the yard's caged Krampus from the session's defence).
  * - The army leaves the main yard's housing by the fling log; bombs, siege
  *   and champions settle as on Map Room 1. The replay's loot, capped by the
  *   yard's pool (`mr1TribePool`, already less what earlier attacks took), is
  *   banked on the attacker's main yard, up to its storage.
- * - What the yard keeps (its health, the Throne Krampus's health, the loot
+ * - What the yard keeps (its health, its Krampus's health, the loot
  *   given) or its clearing at 90% damage, a helping friend's Shiny and the
  *   throne's mark are the map's: `landWastelandYard` (wasteland-map), in the
  *   same transaction. It also lets the yard's lock go.
@@ -260,7 +260,7 @@ const writeWastelandLanding = async (
         return { credited, hatched, landed, health };
       }
       const damage = storedDamage(battle.damage) ?? 0;
-      const monsters = keptDefenders(facts.throneKrampusHp, battle.defenderChampions);
+      const monsters = keptDefenders(facts.krampusHp, battle.defenderChampions);
       const report = await landWastelandYard(tx, {
         attackerId: user.userid,
         ownerId: facts.ownerId,
@@ -377,7 +377,7 @@ const wastelandBattle = async (
       attackersiege: saveData.attackersiege,
       champion: saveData.champion,
     },
-    // The Ice Throne's Krampus (type 6) is not compared: a save's champion list cannot carry him
+    // A Wasteland yard's Krampus (type 6) is not compared: a save's champion list cannot carry him
     // (ChampionSchema refuses 6, the Krampus no player owns), so every throne save was refused as
     // a mismatch (frostmaw-join, 9 Dec 2026). The landing keeps the replay's own figure for him
     // (`keptDefenders`), so the client's word on his health decides nothing.
