@@ -48,6 +48,7 @@ import { resetShinyLockForTests, shinyLocked } from "@/game/shinyLock";
 import { setWorldChatOn, worldChatOn } from "@/game/chat/worldChatSetting";
 import { SETTINGS_TEXT, openAccountSettings } from "./AccountSettings";
 import { RELOAD_TEXT } from "@/app/settingsReload";
+import { openSettingsPlace, resetSettingsReopenForTests } from "@/app/settingsReopen";
 import { resetWeatherForTests, WEATHER_KEY } from "@/game/yard/ambient/weather";
 import { LOOK_KEY, resetYardChoicesForTests, TIME_KEY } from "@/game/yard/ambient/yardChoice";
 import { setClassicLook } from "@/game/classicLook";
@@ -986,6 +987,56 @@ describe("AccountSettings tabs", () => {
     expect(reduceEffects()).toBe(true);
     reduce.click();
     expect(reduceEffects()).toBe(false);
+  });
+});
+
+// Owner, 11 Dec 2026: Settings open when its own reload fires opens again where it was (`app/settingsReopen.ts`).
+describe("AccountSettings: back where it was after its reload", () => {
+  afterEach(() => resetSettingsReopenForTests());
+
+  it("says where it is while open (tab, scroll, the row that reloaded), and nothing once closed", async () => {
+    const popup = await open({});
+    expect(openSettingsPlace()).toEqual({ tab: "account", scroll: 0, row: null, rowTop: null });
+    document.querySelector<HTMLButtonElement>('[role="tab"][data-tab="look"]')!.click();
+    const music = document.querySelector<HTMLSelectElement>("#settings-music")!;
+    music.value = "flash";
+    music.dispatchEvent(new Event("change"));
+    expect(reload.calls).toBe(1);
+    expect(openSettingsPlace()).toMatchObject({ tab: "look", row: "settings-music" });
+    popup.close();
+    expect(openSettingsPlace()).toBeNull();
+  });
+
+  it("is not open once its window is gone without a close", async () => {
+    await open({});
+    document.body.replaceChildren();
+    expect(openSettingsPlace()).toBeNull();
+  });
+
+  it("opens on the kept tab with the changed row focused", async () => {
+    api.fetchAccount.mockResolvedValue({
+      username: "Agent",
+      canChangeUsername: true,
+      nextChangeAt: null,
+      shinyLocked: false,
+      privacy: { hideOnline: false, friendRequests: true },
+      country: { country: null, countryAsked: false, countryChannel: null },
+      notificationsOff: [],
+      smartMoving: true,
+    });
+    openAccountSettings({
+      container: document.body,
+      place: { tab: "look", scroll: 120, row: "settings-quality", rowTop: null },
+    });
+    expect(document.querySelector('[role="tab"][data-tab="look"]')!.getAttribute("aria-selected")).toBe("true");
+    expect(document.querySelector<HTMLElement>("#account-settings-pane-look")!.hidden).toBe(false);
+    expect(document.activeElement).toBe(document.querySelector("#settings-quality"));
+  });
+
+  it("ignores a kept tab it does not have", async () => {
+    openAccountSettings({ container: document.body, place: { tab: "nope", scroll: 0, row: "settings-look", rowTop: 0 } });
+    expect(document.querySelector('[role="tab"][data-tab="account"]')!.getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).not.toBe(document.querySelector("#settings-look"));
   });
 });
 
