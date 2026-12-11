@@ -34,3 +34,17 @@ All champions are level 6 with all three crystal unlocks (Baiter "power" 3), set
 - 28.98-30.98: KORATH'S INFERNO PLUME (Breath of Fire, which aims at flyers: here the yard's Fomor), korath3 at half speed (filmed at 120 fps), punch-in.
 - 30.98-32.48: Gorgo's Chest Pound (sig1, 120 fps, at 0.6 speed). 32.48-33.98: Drull's bite attack. 33.98-35.48: Korath wide, a second plume.
 - 35.48-36.98: Fomor's Healing Mist over his group. 36.98-37.98: Korath's plume again. 37.98-45: end card.
+
+## Pass 3: free music, south rows gone, four more abilities (owner, 11 Dec)
+Cuts: review-desk/img/tg-cut-free-01.mp4 … tg-cut-free-07.mp4, one per free track (archive/free-music), same picture in all seven.
+Edit list: edl/cut5.json (cut 3's structure); edl/free-NN.json add the track and its credit line. Build: `tools/free_cuts.py edl/cut5.json`.
+- Music: each track's 45 s cut has its biggest hit on 29.0 s (the plume). 04 was recut at 60.20 s in the original (its README cut hit at 28.75).
+  CC BY tracks (01, 02, 05, 06, 07) carry their README credit line, small, on 42.0-45.0 s of the end card. Mixkit 03/04: none.
+- Yard: stage.mjs drops ids >= 9000 (the 10 fort buildings south-west of the walls) from every layout. Re-filmed with it:
+  tl1-5, tl7, endpan, planner1, cage2, raid2 (replaces clB/clD), and all new champion takes.
+- New champion takes (Baiter test, L6, 3 crystal unlocks, Offensive). `solo` layout (empty bunkers, no Black Spurtz Cannons) and the
+  yard's own Fomor benched for drull8/fomor2, so the abilities are not buried under defenders:
+  gorgo4 (Chest Pound ring centred, Ground Slam), korathF1 (Fists of Doom), drull8 (Twin Bite, tracked camera), fomor2 (Acid Spit, Healing Mist, Bubble).
+- Champion run: 28.98 Korath's Inferno Plume (korath3, unchanged) · 30.98 GORGO GROUND SLAM · 32.23 KORATH FISTS OF DOOM ·
+  33.48 DRULL TWIN BITE · 34.73 FOMOR ACID SPIT · 35.98 Fomor Healing Mist + Bubble · 36.98 Korath plume again · 37.98 end card.
+- Gorgo's Chest Pound now lands centred at 23.98 (gorgo4); the 31 s ring that ran off the left edge is gone.

@@ -1,0 +1,433 @@
+{
+ "segments": [
+  {
+   "clip": "hook3",
+   "src": 1.3,
+   "dur": 2.48,
+   "z": 1.15,
+   "cx": 0.5,
+   "cy": 0.52,
+   "sfx": 2.4,
+   "punch": [
+    1.3,
+    0.35,
+    1.32
+   ],
+   "note": "hook wide"
+  },
+  {
+   "clip": "hook3",
+   "src": 3.8,
+   "dur": 2.5,
+   "z": 1.45,
+   "cx": 0.47,
+   "cy": 0.62,
+   "sfx": 2.0,
+   "punch": [
+    1.5,
+    0.3,
+    1.7
+   ],
+   "note": "hook close"
+  },
+  {
+   "clip": "tl1",
+   "src": 0.0,
+   "dur": 1.2,
+   "z": 1.25,
+   "cx": 0.5,
+   "cy": 0.53,
+   "sfx": 0,
+   "xf_in": 0.0,
+   "note": "timelapse 1"
+  },
+  {
+   "clip": "tl2",
+   "src": 0.0,
+   "dur": 1.2,
+   "z": 1.25,
+   "cx": 0.5,
+   "cy": 0.53,
+   "sfx": 0,
+   "xf_in": 0.2,
+   "note": "timelapse 2"
+  },
+  {
+   "clip": "tl3",
+   "src": 0.0,
+   "dur": 1.2,
+   "z": 1.25,
+   "cx": 0.5,
+   "cy": 0.53,
+   "sfx": 0,
+   "xf_in": 0.2,
+   "note": "timelapse 3"
+  },
+  {
+   "clip": "tl4",
+   "src": 0.0,
+   "dur": 1.2,
+   "z": 1.25,
+   "cx": 0.5,
+   "cy": 0.53,
+   "sfx": 0,
+   "xf_in": 0.2,
+   "note": "timelapse 4"
+  },
+  {
+   "clip": "tl5",
+   "src": 0.0,
+   "dur": 1.2,
+   "z": 1.25,
+   "cx": 0.5,
+   "cy": 0.53,
+   "sfx": 0,
+   "xf_in": 0.2,
+   "note": "timelapse 5"
+  },
+  {
+   "clip": "tl7",
+   "src": 0.0,
+   "dur": 1.0,
+   "z": 1.25,
+   "cx": 0.5,
+   "cy": 0.53,
+   "sfx": 0,
+   "xf_in": 0.2,
+   "note": "timelapse 7"
+  },
+  {
+   "clip": "planner1",
+   "src": 0.2,
+   "dur": 1.0,
+   "z": 1.0,
+   "cx": 0.32,
+   "cy": 0.66,
+   "sfx": 0.5,
+   "punch": [
+    0.1,
+    0.7,
+    1.45
+   ],
+   "note": "planner drag"
+  },
+  {
+   "clip": "planner1",
+   "src": 1.5,
+   "dur": 1.0,
+   "z": 1.0,
+   "cx": 0.5,
+   "cy": 0.5,
+   "sfx": 0.5,
+   "note": "planner to blueprint"
+  },
+  {
+   "clip": "baiterui1",
+   "src": 0.15,
+   "dur": 1.4,
+   "z": 1.55,
+   "cx": 0.5,
+   "cy": 0.47,
+   "sfx": 0.6,
+   "note": "baiter window"
+  },
+  {
+   "clip": "raid2",
+   "src": 0.35,
+   "dur": 1.0,
+   "z": 2.0,
+   "cx": 0.42,
+   "cy": 0.42,
+   "sfx": 1.0,
+   "note": "raiders land (D.A.V.E.s)"
+  },
+  {
+   "clip": "raid2",
+   "src": 1.35,
+   "dur": 0.8,
+   "z": 1.8,
+   "cx": 0.5,
+   "cy": 0.38,
+   "sfx": 1.0,
+   "note": "Gorgo and the second wave land"
+  },
+  {
+   "clip": "fog1",
+   "src": 0.0,
+   "dur": 3.0,
+   "z": 1.1,
+   "cx": 0.5,
+   "cy": 0.5,
+   "sfx": 0,
+   "note": "map room 2 fog"
+  },
+  {
+   "clip": "cage2",
+   "src": 0.35,
+   "dur": 2.4,
+   "z": 2.0,
+   "cx": 0.5,
+   "cy": 0.74,
+   "sfx": 0.6,
+   "note": "champion modes"
+  },
+  {
+   "clip": "drull8",
+   "src": 0.3,
+   "dur": 1.4,
+   "z": 1.6,
+   "cx": 0.5,
+   "cy": 0.5,
+   "sfx": 1.0,
+   "note": "Drull lands"
+  },
+  {
+   "clip": "raid2",
+   "src": 3.2,
+   "dur": 1.0,
+   "z": 1.6,
+   "cx": 0.45,
+   "cy": 0.42,
+   "sfx": 1.0,
+   "note": "raiders charge"
+  },
+  {
+   "clip": "gorgo4",
+   "src": 0.0,
+   "dur": 1.0,
+   "z": 1.05,
+   "cx": 0.53,
+   "cy": 0.47,
+   "sfx": 1.2,
+   "note": "Gorgo lands: Chest Pound ring, centred",
+   "speed": 0.6
+  },
+  {
+   "clip": "raid2",
+   "src": 4.4,
+   "dur": 0.75,
+   "z": 1.5,
+   "cx": 0.62,
+   "cy": 0.45,
+   "sfx": 1.0,
+   "note": "railgun"
+  },
+  {
+   "clip": "hook3",
+   "src": 6.2,
+   "dur": 0.75,
+   "z": 1.6,
+   "cx": 0.5,
+   "cy": 0.6,
+   "sfx": 1.0,
+   "note": "tesla zaps"
+  },
+  {
+   "clip": "raid2",
+   "src": 6.85,
+   "dur": 1.0,
+   "z": 1.5,
+   "cx": 0.35,
+   "cy": 0.52,
+   "sfx": 1.0,
+   "note": "fire blast"
+  },
+  {
+   "clip": "raid2",
+   "src": 8.4,
+   "dur": 0.5,
+   "z": 1.6,
+   "cx": 0.42,
+   "cy": 0.48,
+   "sfx": 1.0,
+   "note": "flash"
+  },
+  {
+   "clip": "korath3",
+   "src": 3.42,
+   "dur": 1.0,
+   "z": 1.7,
+   "cx": 0.42,
+   "cy": 0.55,
+   "sfx": 0,
+   "freeze": true,
+   "punch": [
+    0.0,
+    1.0,
+    1.9
+   ],
+   "grade": "eq=brightness=-0.06:saturation=1.15",
+   "note": "STOP: Korath before the plume"
+  },
+  {
+   "clip": "korath3",
+   "src": 3.48,
+   "dur": 2.0,
+   "z": 1.9,
+   "cx": 0.42,
+   "cy": 0.55,
+   "sfx": 1.4,
+   "speed": 0.5,
+   "punch": [
+    0.25,
+    0.4,
+    2.15
+   ],
+   "note": "KORATH INFERNO PLUME on 29.0"
+  },
+  {
+   "clip": "gorgo4",
+   "src": 3.3,
+   "dur": 1.25,
+   "z": 1.6,
+   "cx": 0.6,
+   "cy": 0.42,
+   "sfx": 1.2,
+   "note": "GORGO GROUND SLAM: dust ring, stunned towers",
+   "speed": 0.6
+  },
+  {
+   "clip": "korathF1",
+   "src": 4.68,
+   "dur": 1.25,
+   "z": 1.5,
+   "cx": 0.6,
+   "cy": 0.47,
+   "sfx": 1.2,
+   "note": "KORATH FISTS OF DOOM: quake rings",
+   "speed": 0.5
+  },
+  {
+   "clip": "drull8",
+   "src": 16.05,
+   "dur": 1.25,
+   "z": 2.0,
+   "cx": 0.53,
+   "cy": 0.55,
+   "sfx": 1.2,
+   "note": "DRULL TWIN BITE: second jaws",
+   "speed": 0.5
+  },
+  {
+   "clip": "fomor2",
+   "src": 0.95,
+   "dur": 1.25,
+   "z": 1.4,
+   "cx": 0.6,
+   "cy": 0.36,
+   "sfx": 1.0,
+   "note": "FOMOR ACID SPIT: \"Acid\", the glob arcs onto the tower, which turns acid green",
+   "speed": 0.5
+  },
+  {
+   "clip": "fomor2",
+   "src": 2.9,
+   "dur": 1.0,
+   "z": 1.6,
+   "cx": 0.52,
+   "cy": 0.42,
+   "sfx": 1.0,
+   "note": "Fomor Healing Mist and Bubble"
+  },
+  {
+   "clip": "korath3",
+   "src": 5.1,
+   "dur": 1.0,
+   "z": 1.6,
+   "cx": 0.42,
+   "cy": 0.52,
+   "sfx": 1.2,
+   "note": "Korath plume again"
+  },
+  {
+   "clip": "endpan",
+   "src": 0.5,
+   "dur": 7.02,
+   "z": 1.25,
+   "cx": 0.58,
+   "cy": 0.58,
+   "sfx": 0,
+   "grade": "eq=brightness=-0.07:saturation=0.9,gblur=sigma=2",
+   "note": "end card yard"
+  }
+ ],
+ "sfx_db": -3,
+ "max_per_100ms": 5,
+ "master_db": -2.2,
+ "sfx_mute": [
+  [
+   27.98,
+   28.98
+  ]
+ ],
+ "music_gain": [
+  [
+   0,
+   4.98,
+   -4
+  ],
+  [
+   38.0,
+   45.0,
+   0
+  ]
+ ],
+ "beds": [
+  [
+   "birds",
+   38.3,
+   6.7,
+   2,
+   0.8
+  ],
+  [
+   "breeze",
+   38.3,
+   6.7,
+   -3,
+   0.8
+  ]
+ ],
+ "callouts": [
+  {
+   "text": "Plan Your Yard",
+   "at": 10.98,
+   "dur": 2.0
+  },
+  {
+   "text": "Test Your Defenses",
+   "at": 12.98,
+   "dur": 3.2
+  },
+  {
+   "text": "New Fog of War",
+   "at": 16.18,
+   "dur": 3.0
+  },
+  {
+   "text": "Attack or Defend",
+   "at": 19.18,
+   "dur": 3.8
+  },
+  {
+   "endcard": [
+    "Backyard Monsters Revamped",
+    "Play Free in Your Browser Now",
+    "bymrevamped.com"
+   ],
+   "at": 38.45,
+   "dur": 6.55,
+   "fade": 0.3
+  },
+  {
+   "credit": "Music: \"Sergio's Magic Dustbin\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 https://creativecommons.org/licenses/by/4.0/",
+   "at": 42.0,
+   "dur": 3.0,
+   "fade": 0.3
+  }
+ ],
+ "music": {
+  "file": "06-sergios-magic-dustbin-45s.mp3",
+  "offset": 77.65
+ }
+}

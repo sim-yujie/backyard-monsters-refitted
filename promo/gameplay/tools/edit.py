@@ -1,4 +1,4 @@
-"""edit.py <edl.json> <music> <out.mp4>
+"""edit.py <edl.json> <music> <out.mp4> [work-folder-name]
 
 Builds a 1920x1080 60 fps trailer from the filmed 4K clips in raw/clips:
   - every segment is cut from its clip, framed (centre + zoom, optional punch-in ramp) and scaled to 1080p;
@@ -9,6 +9,7 @@ Builds a 1920x1080 60 fps trailer from the filmed 4K clips in raw/clips:
 EDL fields per segment: clip, src (s), dur (s), cx, cy (0..1 centre in the source), z (1 = whole frame),
   optional punch: [start_rel_s, ramp_s, z_end], freeze: true (hold the frame at src), sfx: gain (0 = none),
   group: name (segments of one group cross-fade by `xf` seconds).
+Callouts: {text, at, dur}, {endcard: [title, line1, line2], at, dur}, or {credit: "music credit", at, dur} (small, bottom).
 """
 import json, os, subprocess, sys, hashlib
 import numpy as np
@@ -93,6 +94,27 @@ def endcard_png(path, title, line1, line2):
            stroke_width=8, stroke_fill=(35, 22, 10))
     d.text((W // 2, 720), line2, font=ImageFont.truetype(TITAN, 70), fill=(255, 255, 255), anchor="mm",
            stroke_width=8, stroke_fill=(35, 22, 10))
+    im.save(path)
+
+
+def credit_png(text, path, size=26):
+    """A small music credit line (CC BY), wrapped to fit, at the bottom of the frame."""
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    f = ImageFont.truetype(TITAN, size)
+    words, lines, cur = text.split(), [], ""
+    for w in words:
+        t = (cur + " " + w).strip()
+        if d.textlength(t, font=f) > W - 200 and cur:
+            lines.append(cur)
+            cur = w
+        else:
+            cur = t
+    lines.append(cur)
+    y = H - 30 - (len(lines) - 1) * (size + 8)
+    for ln in lines:
+        d.text((W // 2, y), ln, font=f, fill=(235, 235, 235), anchor="mm", stroke_width=3, stroke_fill=(20, 14, 8))
+        y += size + 8
     im.save(path)
 
 
@@ -214,7 +236,8 @@ def mix(edl, music_path, out_wav, total):
 def main():
     edl = json.load(open(sys.argv[1]))
     music, out = sys.argv[2], sys.argv[3]
-    work = os.path.join(RAW, "edit-work", os.path.splitext(os.path.basename(out))[0])
+    # optional 4th argument: a shared work folder name, so several cuts of one picture reuse the rendered segments
+    work = os.path.join(RAW, "edit-work", sys.argv[4] if len(sys.argv) > 4 else os.path.splitext(os.path.basename(out))[0])
     os.makedirs(work, exist_ok=True)
     segs = edl["segments"]
     # 1. segments (cached by their spec)
@@ -252,9 +275,11 @@ def main():
     ov_inputs = []
     k = len(files)
     for j, c in enumerate(edl.get("callouts", [])):
-        png = os.path.join(work, f"callout{j}.png")
+        png = os.path.join(work, os.path.splitext(os.path.basename(out))[0] + f"-callout{j}.png")
         if c.get("endcard"):
             endcard_png(png, *c["endcard"])
+        elif c.get("credit"):
+            credit_png(c["credit"], png, c.get("size", 26))
         else:
             callout_png(c["text"], png, c.get("size", 96), tuple(c.get("colour", (255, 214, 64))), c.get("sub"))
         ov_inputs += ["-loop", "1", "-framerate", str(FPS), "-t", f"{total:.3f}", "-i", png]
@@ -264,10 +289,10 @@ def main():
         chains.append(f"{label}[c{j}]overlay=0:0:enable='between(t,{a},{b})'[o{j}]")
         label = f"[o{j}]"
     graph = ";".join(chains)
-    video = os.path.join(work, "video.mp4")
+    video = os.path.join(work, os.path.splitext(os.path.basename(out))[0] + "-video.mp4")
     ff(*inputs, *ov_inputs, "-filter_complex", graph, "-map", label, "-t", f"{total:.3f}", "-r", str(FPS),
        "-c:v", "libx264", "-preset", "slow", "-crf", "17", "-pix_fmt", "yuv420p", video)
-    wav = os.path.join(work, "mix.wav")
+    wav = os.path.join(work, os.path.splitext(os.path.basename(out))[0] + "-mix.wav")
     mix(edl, music, wav, total)
     ff("-i", video, "-i", wav, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
        "-movflags", "+faststart", "-shortest", out)

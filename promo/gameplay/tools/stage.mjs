@@ -12,7 +12,10 @@ const inf = JSON.parse(fs.readFileSync(RAW + "yt-inferno-orig.json", "utf8"))[0]
 const TH = { X: -65, Y: -70 };
 const cheb = (b) => Math.max(Math.abs(b.X - TH.X), Math.abs(b.Y - TH.Y));
 const DEF = new Set([21, 25, 23, 115, 20, 118, 22]);
-const filter = (fn, map = (b) => b) => Object.fromEntries(Object.entries(orig.buildingdata).filter(([, b]) => b.t !== 27 && fn(b)).map(([k, b]) => [k, map({ ...b })]));
+// The extra fort rows south-west of the walls (ids 9001-9014: four Cannon Towers, a Sniper, a Laser and four Silos, all with
+// spikes, at X -240..180, Y 500..600) are not part of the yard's design: the owner asked for them gone (11 Dec), so no layout has them.
+const SOUTH_EXTRA = (b) => Number(b.id) >= 9000;
+const filter = (fn, map = (b) => b) => Object.fromEntries(Object.entries(orig.buildingdata).filter(([, b]) => b.t !== 27 && !SOUTH_EXTRA(b) && fn(b)).map(([k, b]) => [k, map({ ...b })]));
 const capL = (cap) => (b) => { if (b.t === 14) return b; const l = b.l ?? 1; if (l > cap) b.l = cap; if (b.fort && cap < 6) delete b.fort; return b; };
 const L = {};
 L.orig = () => ({ bd: filter(() => true), th: orig.thlevel });
@@ -53,6 +56,13 @@ TL.forEach(([thl, cap, rE, rW, defs], i) => {
 L.climax = () => {
   const bd = filter((b) => b.t !== 132 && b.t !== 129);
   for (const b of Object.values(bd)) { if (b.t === 22) { b.l = 5; b.m = { C12: 1, C11: 3, C8: 4, C5: 2 }; } if (b.t === 19) b.l = 7; }
+  return { bd, th: 10 };
+};
+// Solo: the full yard with empty bunkers and no Black Spurtz Cannons (t137, they keep spawning Spurtz), so one
+// champion's abilities read without a crowd of one-blow defenders round him (Twin Bite needs a target that survives a blow).
+L.solo = () => {
+  const bd = filter((b) => b.t !== 132 && b.t !== 129 && b.t !== 137);
+  for (const b of Object.values(bd)) { if (b.t === 22) { b.l = 5; b.m = {}; } if (b.t === 19) b.l = 7; }
   return { bd, th: 10 };
 };
 const c = new Client({ host: "localhost", port: 5432, user: env.DB_USER, password: env.DB_PASSWORD, database: DB });
