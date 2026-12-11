@@ -65,7 +65,7 @@ attack on a Dreadnaut camp), emp2/emp3 (Map Room 2 moves), take1 (real takeover,
 | 10.34-12.49 | Yard Planner, "Plan Your Yard" | planner1 |
 | 12.49-15.36 | Baiter window, test raiders land, "Test Your Defenses" | baiterui1, raid2 |
 | 15.36-16.80 | yardtester's real attack on a Dreadnaut camp | camp2 |
-| 16.80-21.82 | Map: from that camp (now his outpost) pull out over ~600 outposts to the fog of war, "Build Your Empire" | emp3 |
+| 16.80-21.82 | Map: from that camp (now his outpost) pull out over ~460 outposts and ~170 yards to the fog of war, "Build Your Empire" | emp3 |
 | 21.82-23.97 | Champion Cage modes, "Attack or Defend" | cage2 |
 | 23.97-26.85 | Wide raid: Gorgo's Chest Pound ring, the charge on the west walls | raid5 |
 | 26.85-29.72 | Korath fights the Fomor, Inferno Plume erupts 27.56, next burst on 29.0 | korath3 |
