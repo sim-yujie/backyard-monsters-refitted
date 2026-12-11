@@ -67,6 +67,15 @@ Film the actual level-1 Drull recipe (30 Pokeys), crop an isolated arrival, and 
 
 ## Key frames to paint: exactly 8
 
+**Update (owner, 11 Dec): no paintings.** The eight frames in `frames/d/` (and `contact-d.jpg`) are real stills from our own test game (account yardtester on a private database copy), shot with `tools/capture/` and cut by `tools/make_board_d.py`, which also builds the 45 s animatic. Where the shoot differs from the briefs below:
+- d01 is the whole damaged Classic yard (damage staged in the test database); the dust and faded colour are an ffmpeg edit effect. The "Call the repairman!" window is the 4-8 s shot.
+- d02 shows the Classic pens after "Start the repairs" (real repair timers), not a single hatch walk; d03 is the same pen in Modern, repaired, as a match cut.
+- d04/d06 are a real Baiter test (140 Pokeys + 50 Octo-oozes) hitting the harvester side of the yard, not the Sniper Tower corner. The Laser Tower beam is the strongest moment; the yard killed the swarm in about 5 s, so Tesla, Laser and Cannon all firing in one frame at 29.0 was not caught. Drull did not fight in this test.
+- d07 is the real feed: Pokeys queue up to a level-1 Drull and vanish in small red bursts. The burst is small on screen.
+- d08 is a blurred Modern plate with the end-card words lettered in the edit.
+
+The painting briefs below are kept for reference.
+
 Future 1920×1080 storyboard sketches only. Follow refs for game design/camera, ignoring their lettering, incidental account names and decorations. Do not paint extra promotional words. Frame 5 is deliberately a black panel in the contact sheet; it is made by a script, not painted.
 
 ### d01.png — shot 1, 0.5 s

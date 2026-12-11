@@ -24,6 +24,8 @@ def main():
     ap.add_argument("--title", default="")
     ap.add_argument("--cols", type=int, default=3)
     ap.add_argument("--width", type=int, default=2400)
+    ap.add_argument("--stamp", default="STORYBOARD SKETCH")
+    ap.add_argument("--footer", default="Storyboard sketches painted by an image model, not game shots.")
     a = ap.parse_args()
 
     items = json.load(open(os.path.join(a.frames_dir, "frames.json")))
@@ -43,7 +45,7 @@ def main():
     d = ImageDraw.Draw(sheet)
     if a.title:
         d.text((pad, 24), a.title, font=f_title, fill=(250, 214, 80))
-    d.text((a.width - pad, H - 30), "Storyboard sketches painted by an image model, not game shots.",
+    d.text((a.width - pad, H - 30), a.footer,
            font=f_cap, fill=(160, 160, 160), anchor="ra")
 
     for i, it in enumerate(items):
@@ -60,7 +62,7 @@ def main():
         im = im.resize((cell_w, cell_h), Image.LANCZOS)
         sheet.paste(im, (x, y))
         # stamp
-        stamp = "STORYBOARD SKETCH"
+        stamp = a.stamp
         tw = d.textlength(stamp, font=f_stamp)
         d.rectangle((x + 8, y + 8, x + 16 + tw, y + 32), fill=(0, 0, 0))
         d.text((x + 12, y + 11), stamp, font=f_stamp, fill=(255, 255, 255))
