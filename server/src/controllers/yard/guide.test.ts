@@ -10,6 +10,7 @@ import { onboardingSummary } from "../../services/onboarding/summary.js";
 import type { TribeData } from "../../types/TribeData.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { yardBuildAction, yardCancelBuildAction } from "./build.js";
+import { yardRecycleAction } from "./recycle.js";
 import {
   yardGuideAdvanceAction,
   yardGuideArmyAction,
@@ -225,6 +226,16 @@ describe("the guided build (/bm/yard/build at a build step)", () => {
     at("build-sniper");
     const id = ((await build(21, 300, -300)).body.report as { id: number }).id;
     const answer = await call(yardCancelBuildAction, { id });
+    expect(answer.status).toBe(409);
+    expect(answer.body).toMatchObject({ reason: "guideBuilding" });
+    expect(buildings()[String(id)]).toBeDefined();
+  });
+
+  test("nor recycled once finished, while the guide runs: a later step needs it (owner, 11 Dec 2026)", async () => {
+    at("build-sniper");
+    const id = await buildAndFinish(21, 300, -300);
+    expect(step()).toBe("raid");
+    const answer = await call(yardRecycleAction, { id });
     expect(answer.status).toBe(409);
     expect(answer.body).toMatchObject({ reason: "guideBuilding" });
     expect(buildings()[String(id)]).toBeDefined();
