@@ -20,6 +20,7 @@ Each uses one line at a time, normally 3–5 words readable within two seconds, 
 | [A — Still your little world](board-a-little-world.md) | A remembered yard becomes a place you want to spend time in again. | Modern buildings, living main yard, Daydream, phone browser play |
 | [B — One more try](board-b-one-more-try.md) | Drull finds the weak spot; you redesign it and demand a rematch. | Twin Bite in free Baiter tests, Yard Planner |
 | [C — The next hill](board-c-next-hill.md) | Your old instinct to protect a patch of grass grows into a shared frontier. | Painted Map Room 2, meaningful land, outpost takeover, alliances |
+| [D — Comeback](board-d-comeback.md) | Your old yard wakes up after years away. | 45 s fixed cue: neglected Classic yard, Modern recovery, defence barrage, monster lunch gag |
 
 ## One musical spine
 
