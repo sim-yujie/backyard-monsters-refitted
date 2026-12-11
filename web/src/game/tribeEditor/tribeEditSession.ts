@@ -6,6 +6,7 @@ import type {
   TribeId,
   TribeYardResponse,
   WastelandEditorStatus,
+  WastelandTowerLevel,
   WastelandYardResponse,
 } from "@/api/tribeEditor";
 import { TribeYardSim } from "./tribeYardSim";
@@ -75,6 +76,8 @@ export interface WastelandEdit {
    * The build menu offers only these, beside the walls and traps.
    */
   readonly frostTowers: readonly number[];
+  /** Each tower group's level and fortification in the yard's ring (owner, 11 Dec 2026); empty from an older server. */
+  readonly towerLevels: readonly WastelandTowerLevel[];
   /** Drift, Gate and Hollow (owner, 11 Dec 2026): the pool yard open and the pool's size; view only. */
   readonly pool?: { readonly pick: number; readonly size: number; readonly th: number };
   readonly viewOnly: boolean;
@@ -152,6 +155,7 @@ export function startTribeEdit(response: TribeEditTarget): YardEdit {
       name: response.response.name,
       toughness: response.response.toughness,
       frostTowers: response.response.frostTowers ?? [],
+      towerLevels: response.response.towerLevels ?? [],
       ...(response.response.pool && { pool: response.response.pool }),
       viewOnly: response.response.viewOnly === true,
       label: response.response.label,

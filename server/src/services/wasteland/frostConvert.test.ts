@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { frostTowersOf } from "../../game-data/events/wastelandArms.js";
+import { frostTowersOf, ringLevel } from "../../game-data/events/wastelandArms.js";
 import { WASTELAND_SLOTS } from "../../game-data/events/wastelandMap.js";
 import { wastelandYards } from "../../game-data/events/wastelandYards.js";
 import { yardPool } from "../../game-data/events/wastelandYardPools.js";
@@ -76,38 +76,42 @@ describe("frostYardFromLive", () => {
     expect(at(out, 0, 600)?.t).toBe(114);
   });
 
-  test("on the throne: frost towers 5, normal towers, harvesters and silos 10 (held to their top), fortification 4", () => {
+  test("on the throne: frost towers 5, harvesters and silos 10, Tesla/Laser/Aerial 8+F4, bunker 5", () => {
     for (const one of list.filter((b) => isFrostmawTower(b.t))) expect(one.l).toBe(5);
     expect(at(out, 300, 300)).toMatchObject({ t: 1, l: 10 });
     expect(at(out, 250, 250)).toMatchObject({ t: 6, l: 10, fort: 4 });
-    expect(at(out, 100, 100)).toMatchObject({ t: 25, l: 8, fort: 4 }); // Tesla tops out at 8
+    expect(at(out, 100, 100)).toMatchObject({ t: 25, l: 8, fort: 4 }); // Tesla: the Throne's 8+F4
     expect(at(out, 200, 100)).toMatchObject({ t: 23, l: 8, fort: 4 });
     expect(at(out, 200, 200)).toMatchObject({ t: 115, l: 8, fort: 4 });
-    expect(at(out, 50, 50)).toMatchObject({ t: 22, l: 5 }); // bunker tops out at 5, cannot be fortified
+    expect(at(out, 50, 50)).toMatchObject({ t: 22, l: 5 }); // bunker: the Throne's 5, cannot be fortified
     expect(at(out, 50, 50)?.fort).toBeUndefined();
     expect(at(out, 260, 260)).toMatchObject({ t: 15, l: 2 }); // Housing keeps its own
     expect(at(out, 10, 21)?.l).toBeUndefined();
   });
 
-  test("on an arm: only its pair turns frost; the rest stay the tower they were, at the ring's level", () => {
+  test("on an arm: only its pair turns frost; the rest stay the tower they were, at their group's level", () => {
     // Drift, arm 3: Lance + Mortar.
     const drift = frostYardFromLive(yard, { ring: 0, arm: 2 });
     expect(at(drift, 100, 0)).toMatchObject({ t: SNOWBALL_MORTAR_TYPE });
     expect(at(drift, 100, 0)?.l).toBeUndefined(); // level 1
     expect(at(drift, -400, 0)?.t).toBe(SNOWBALL_MORTAR_TYPE); // the Spurtz cannon, as the Cannon
     expect(at(drift, 0, 100)?.t).toBe(ICICLE_LANCE_TYPE);
-    expect(at(drift, -100, 0)).toMatchObject({ t: 129, l: 6 }); // Quake
-    expect(at(drift, -200, 0)).toMatchObject({ t: 132, l: 6 }); // Magma
-    expect(at(drift, -300, 0)).toMatchObject({ t: 118, l: 6 }); // Railgun
+    expect(at(drift, -100, 0)).toMatchObject({ t: 129, l: 2 }); // Quake: Drift 2
+    expect(at(drift, -200, 0)).toMatchObject({ t: 132, l: 2 }); // Magma: Drift 2
+    expect(at(drift, -300, 0)).toMatchObject({ t: 118, l: 4 }); // Railgun: Drift 4
     expect(at(drift, -300, 0)?.fort).toBeUndefined(); // Drift: none
+    expect(at(drift, 100, 100)).toMatchObject({ t: 25, l: 4 }); // Tesla: Drift 4
+    expect(at(drift, 50, 50)?.l).toBeUndefined(); // bunker: Drift 1
+    expect(at(drift, 300, 300)).toMatchObject({ t: 1, l: 6 }); // Twig Snapper: Drift 6
     // Hollow, arm 5: Hush + Spire.
     const hollow = frostYardFromLive(yard, { ring: 2, arm: 4 });
     expect(at(hollow, -100, 0)).toMatchObject({ t: FROST_SPIRE_TYPE, l: 3 });
     expect(at(hollow, -200, 0)).toMatchObject({ t: HUSH_TOTEM_TYPE, l: 3 });
-    expect(at(hollow, 100, 0)).toMatchObject({ t: 20, l: 8, fort: 2 }); // Cannon
+    expect(at(hollow, 100, 0)).toMatchObject({ t: 20, l: 6, fort: 2 }); // Cannon: Hollow 6+F2
     expect(at(hollow, -400, 0)).toMatchObject({ t: 136 }); // Spurtz: its top is 1
     expect(at(hollow, -400, 0)?.l).toBeUndefined();
-    expect(at(hollow, -300, 0)).toMatchObject({ t: 118, l: 8, fort: 2 }); // Railgun
+    expect(at(hollow, -300, 0)).toMatchObject({ t: 118, l: 6, fort: 2 }); // Railgun: Hollow 6+F2
+    expect(at(hollow, 50, 50)).toMatchObject({ t: 22, l: 3 }); // bunker: Hollow 3
   });
 
   test("never adds a Beacon or Hush a yard does not have", () => {
@@ -138,7 +142,9 @@ describe("the shipped yards", () => {
       }
       for (const one of buildings.filter((b) => [20, 21, 23, 25, 115, 118].includes(b.t))) {
         expect(one.fort ?? 0).toBe(slot.ring);
+        expect(one.l ?? 1).toBe(ringLevel(one.t, slot.ring));
       }
+      for (const one of buildings.filter((b) => [22, 129, 132].includes(b.t))) expect(one.l ?? 1).toBe(ringLevel(one.t, slot.ring));
     }
   });
 

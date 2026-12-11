@@ -40,7 +40,7 @@ describe("a designed Wasteland yard as its attack is served", () => {
         "0": { X: 0, Y: 0, t: 14, id: 0, l: 9 },
         "1": { X: 100, Y: 0, t: 20, id: 1, l: 7 },
         "2": { X: 200, Y: 0, t: ICICLE_LANCE_TYPE, id: 2 },
-        // Not one of this arm's frost towers: it stands as a Quake Tower at the Keep's level (9, held to its top, 6).
+        // Not one of this arm's frost towers: it stands as a Quake Tower at the Keep's Quake level, 5.
         "3": { X: 300, Y: 0, t: 160, id: 3, l: 3 },
         ...walls(600),
       },
@@ -51,7 +51,7 @@ describe("a designed Wasteland yard as its attack is served", () => {
     expect(buildings["1"]).toMatchObject({ t: 20, l: 7 });
     expect(buildings["2"]?.t).toBe(ICICLE_LANCE_TYPE);
     expect(buildings["2"]?.l ?? 1).toBe(1);
-    expect(buildings["3"]).toMatchObject({ t: 129, l: 6 });
+    expect(buildings["3"]).toMatchObject({ t: 129, l: 5 });
     expect(Object.values(buildings).filter((one) => one.t === RIME_WALL_TYPE)).toHaveLength(600);
   });
 

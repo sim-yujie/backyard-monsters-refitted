@@ -60,22 +60,56 @@ export const WASTELAND_KRAMPUS_LEVELS: readonly number[] = [2, 3, 4, 5, 6];
  */
 export const WASTELAND_KRAMPUS_CRYSTALS: readonly number[] = [0, 0, 0, 0, 3];
 
-/**
- * Every ring even, with no hand tuning (owner, 11 Dec 2026): in each ring
- * every normal defensive tower, harvester and Storage Silo stands at this
- * level, held to the building's own top level if it has fewer (a Quake Tower
- * tops out at 6): Drift 6, Gate 7, Hollow 8, Keep 9, the Ice Throne 10.
- * The frost towers stand at the ring's toughness (1-5, `wastelandMap.ts`).
- */
-export const WASTELAND_RING_LEVELS: readonly number[] = [6, 7, 8, 9, 10];
+/** One group of buildings that stand at the same levels, ring by ring. */
+export interface WastelandLevelGroup {
+  /** The group in words, as the editor shows it ("Cannon/Sniper"). */
+  readonly name: string;
+  /** Its building types; `null` for every other building that takes a ring level (the last group). */
+  readonly types: readonly number[] | null;
+  /** Its level in each ring, Drift first; held to each type's own top level. */
+  readonly levels: readonly number[];
+  /** Its fortification in each ring, Drift first; only for a type that can be fortified (the main yard's fortify ladders). */
+  readonly fortification: readonly number[];
+}
 
 /**
- * The fortification of every building that can be fortified (the main yard's
- * fortify ladders: Town Hall, Storage Silo and the Cannon, Sniper, Laser,
- * Tesla, Aerial Defense and Railgun towers), by ring (owner, 11 Dec 2026):
- * Drift 0, Gate 1, Hollow 2, Keep 3, the Ice Throne 4 (`MAX_FORTIFICATION_LEVEL`).
+ * The level and fortification of each group of buildings, ring by ring
+ * (owner, 11 Dec 2026, after finding the Wasteland "way too hard"):
+ *
+ * > Monster Bunker level 1, 2, 3, 4, 5.
+ * > Tesla, Laser, Aerial Defense Tower, Railgun: 4, 4+F1, 6+F2, 6+F3, 8+F4.
+ * > Cannon Tower, Sniper Tower: 4, 5+F1, 6+F2, 7+F3, 8+F4.
+ *
+ * Quake and Magma Towers, where they stay normal towers, 2 to 6 with no
+ * fortification (the lead's proposal; the owner may change it). Every other
+ * building that takes a ring level (the harvesters and the Storage Silo)
+ * keeps Drift 6 ... the Ice Throne 10, and every other building that can be
+ * fortified (the Town Hall, the Storage Silo) Drift 0 ... the Ice Throne 4.
+ * The Spurtz cannons count as the Cannon (they have one level). The frost
+ * towers stand at the ring's toughness (1-5, `wastelandMap.ts`); the bunker
+ * defenders' levels are {@link WASTELAND_BUNKER_RINGS}.
+ *
+ * | group                      | Drift | Gate  | Hollow | Keep  | Ice Throne |
+ * |----------------------------|-------|-------|--------|-------|------------|
+ * | Cannon/Sniper              | 4     | 5+F1  | 6+F2   | 7+F3  | 8+F4       |
+ * | Tesla/Laser/Aerial/Railgun | 4     | 4+F1  | 6+F2   | 6+F3  | 8+F4       |
+ * | Quake/Magma                | 2     | 3     | 4      | 5     | 6          |
+ * | Bunker                     | 1     | 2     | 3      | 4     | 5          |
+ * | harvesters/silos (the rest)| 6     | 7     | 8      | 9     | 10         |
+ * | (Silo, Town Hall fortify)  | F0    | F1    | F2     | F3    | F4         |
  */
-export const WASTELAND_RING_FORTIFICATION: readonly number[] = [0, 1, 2, 3, 4];
+export const WASTELAND_LEVEL_GROUPS: readonly WastelandLevelGroup[] = [
+  { name: "Cannon/Sniper", types: [20, 21, 136, 137, 151], levels: [4, 5, 6, 7, 8], fortification: [0, 1, 2, 3, 4] },
+  { name: "Tesla/Laser/Aerial/Railgun", types: [25, 23, 115, 118], levels: [4, 4, 6, 6, 8], fortification: [0, 1, 2, 3, 4] },
+  { name: "Quake/Magma", types: [129, 132], levels: [2, 3, 4, 5, 6], fortification: [0, 0, 0, 0, 0] },
+  { name: "Bunker", types: [22], levels: [1, 2, 3, 4, 5], fortification: [0, 0, 0, 0, 0] },
+  { name: "harvesters/silos", types: null, levels: [6, 7, 8, 9, 10], fortification: [0, 1, 2, 3, 4] },
+];
+
+/** The group a building of `type` stands in ({@link WASTELAND_LEVEL_GROUPS}): its own, or the last. */
+export const wastelandLevelGroup = (type: number): WastelandLevelGroup =>
+  WASTELAND_LEVEL_GROUPS.find((group) => group.types?.includes(type)) ?? WASTELAND_LEVEL_GROUPS[WASTELAND_LEVEL_GROUPS.length - 1]!;
+
 /**
  * Shiny a friend earns when their attack clears a yard of a player who called
  * for help (owner, 8 Dec 2026: "a helper gets a small Shiny reward"). Once
@@ -119,7 +153,14 @@ export interface WastelandBunkerRing {
  * the owner may still tweak. Each bunker is filled to its capacity at its
  * (ring-evened) level with a mix of these, the same mix every visit to the
  * same yard (`services/wasteland/wastelandBunkers.ts`); levels are held to each
- * monster's own top level.
+ * monster's own top level. The bunkers' own levels are {@link WASTELAND_LEVEL_GROUPS}
+ * (Drift 1 ... the Ice Throne 5).
+ *
+ * Each defender fights with the highest Monster Lab rank it could have at its
+ * level (owner, 11 Dec 2026: "give them the highest lab abilities they can get
+ * at those levels"): rank N needs monster level N+1 (`services/yard/lab.ts`),
+ * so rank 1 on Drift, 2 on Gate, 3 from Hollow in, held to the monster's own
+ * top rank, for every monster that has a lab ability.
  *
  * - Drift: Pokey, Octo-ooze, Bolt, Fink, Eye-ra (C1-C5), level 2
  * - Gate: C1-C8 (adds Ichi, Bandito, Fang), level 3

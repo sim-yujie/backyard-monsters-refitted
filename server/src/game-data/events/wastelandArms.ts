@@ -10,7 +10,7 @@ import {
   SNOWBALL_MORTAR_TYPE,
 } from "../../game-rules/combat/frostmaw.js";
 import { WASTELAND_ARMS, WASTELAND_RING_TOUGHNESS, type WastelandSlot } from "./wastelandMap.js";
-import { WASTELAND_RING_FORTIFICATION, WASTELAND_RING_LEVELS } from "./wastelandNumbers.js";
+import { WASTELAND_LEVEL_GROUPS, WASTELAND_RINGS, wastelandLevelGroup } from "./wastelandNumbers.js";
 
 /**
  * Which Frostmaw towers each arm of the Frozen Wasteland holds (owner, 11 Dec
@@ -66,29 +66,50 @@ export const frostTowersOf = (slot: Pick<WastelandSlot, "arm">): readonly number
   return WASTELAND_ARM_PAIRS[slot.arm] ?? [];
 };
 
-const ringOf = (ring: number): number => Math.max(0, Math.min(WASTELAND_RING_LEVELS.length - 1, Math.floor(ring) || 0));
+const ringOf = (ring: number): number => Math.max(0, Math.min(WASTELAND_RINGS - 1, Math.floor(ring) || 0));
 
 /** The level a frost tower stands at in ring `ring`: the ring's toughness (1-5). */
 export const ringFrostLevel = (ring: number): number =>
   Math.max(1, Math.min(FROSTMAW_LEVELS, WASTELAND_RING_TOUGHNESS[ringOf(ring)] ?? 1));
 
 /**
- * The level a normal defensive tower, harvester or Storage Silo of `type`
- * stands at in ring `ring` (`WASTELAND_RING_LEVELS`), held to the type's own
- * top level.
+ * The level a normal defensive tower, Monster Bunker, harvester or Storage
+ * Silo of `type` stands at in ring `ring`: its group's
+ * (`WASTELAND_LEVEL_GROUPS`), held to the type's own top level.
  */
 export const ringLevel = (type: number, ring: number): number => {
   const top = maxLevel(type);
-  const level = WASTELAND_RING_LEVELS[ringOf(ring)] ?? 1;
+  const level = wastelandLevelGroup(type).levels[ringOf(ring)] ?? 1;
   return top > 0 ? Math.min(level, top) : level;
 };
 
 /** Whether a building of `type` can be fortified (the main yard's fortify ladders). */
 export const canFortify = (type: number): boolean => fortifyStepsOf(type, "main").length > 0;
 
-/** The fortification a building of `type` holds in ring `ring` (`WASTELAND_RING_FORTIFICATION`); 0 when it cannot be fortified. */
+/**
+ * The fortification a building of `type` holds in ring `ring`: its group's
+ * (`WASTELAND_LEVEL_GROUPS`), held to its fortify ladder; 0 when it cannot be
+ * fortified.
+ */
 export const ringFortification = (type: number, ring: number): number =>
-  canFortify(type) ? Math.min(fortifyStepsOf(type, "main").length, WASTELAND_RING_FORTIFICATION[ringOf(ring)] ?? 0) : 0;
+  canFortify(type)
+    ? Math.min(fortifyStepsOf(type, "main").length, wastelandLevelGroup(type).fortification[ringOf(ring)] ?? 0)
+    : 0;
+
+/** One tower group's numbers in a ring, as the Wasteland yard editor shows them. */
+export interface RingGroupLevel {
+  readonly name: string;
+  readonly level: number;
+  readonly fort: number;
+}
+
+/** Each group's level and fortification in ring `ring` (`WASTELAND_LEVEL_GROUPS`), in the table's order. */
+export const ringGroupLevels = (ring: number): RingGroupLevel[] =>
+  WASTELAND_LEVEL_GROUPS.map((group) => ({
+    name: group.name,
+    level: group.levels[ringOf(ring)] ?? 1,
+    fort: group.fortification[ringOf(ring)] ?? 0,
+  }));
 
 /** One building as a layout spells it: type `t`, level `l`, fortification `fort`, and the rest kept. */
 interface ArmBuilding {

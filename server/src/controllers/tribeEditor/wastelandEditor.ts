@@ -5,7 +5,7 @@ import { z } from "zod";
 import { tribeEditorEnabled } from "../../config/TribeEditorConfig.js";
 import { WORLD_SIZE } from "../../config/MapRoom2Config.js";
 import { Status } from "../../enums/StatusCodes.js";
-import { armYard, frostTowersOf } from "../../game-data/events/wastelandArms.js";
+import { armYard, frostTowersOf, ringGroupLevels } from "../../game-data/events/wastelandArms.js";
 import { isPoolRing, WASTELAND_SLOTS, WASTELAND_YARD_COUNT, type WastelandSlot } from "../../game-data/events/wastelandMap.js";
 import { drawnPoolIndex, POOL_TOWN_HALLS, yardPool } from "../../game-data/events/wastelandYardPools.js";
 import { WASTELAND_YARD_FOLDER, type WastelandYard } from "../../game-data/events/wastelandYardTypes.js";
@@ -130,6 +130,8 @@ export const wastelandEditorYard = (n: number, userid: number, pick?: number) =>
     toughness: slot.toughness,
     // The frost towers this yard may hold (`wastelandArms.ts`): the build menu offers only these.
     frostTowers: frostTowersOf(slot),
+    // Each tower group's level and fortification in the yard's ring (`WASTELAND_LEVEL_GROUPS`), for the bar.
+    towerLevels: ringGroupLevels(slot.ring),
     saved: saved !== undefined,
     label: saved?.label ?? "",
     // A pooled ring's yard: which pool yard this is, and that it is for viewing only.

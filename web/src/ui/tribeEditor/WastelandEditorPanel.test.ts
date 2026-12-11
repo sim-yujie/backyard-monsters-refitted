@@ -38,6 +38,13 @@ const edit = (): WastelandEdit => ({
   name: "Outer junction, arm 1",
   toughness: 3,
   frostTowers: [160, 161],
+  // Gate's numbers (owner, 11 Dec 2026), as the server sends them.
+  towerLevels: [
+    { name: "Cannon/Sniper", level: 5, fort: 1 },
+    { name: "Tesla/Laser/Aerial/Railgun", level: 4, fort: 1 },
+    { name: "Quake/Magma", level: 3, fort: 0 },
+    { name: "Bunker", level: 2, fort: 0 },
+  ],
   viewOnly: false,
   label: "moat",
   status,
@@ -87,7 +94,9 @@ describe("WastelandEditBar", () => {
     );
     expect(bar.saveButton.textContent).toBe("Save Wasteland yard 19");
     expect(document.body.textContent).toContain("19. Outer junction, arm 1 · Frost Spire + Aurora Beacon · toughness 3");
-    expect(document.body.textContent).toContain("towers level frost 3, normal 8");
+    expect(document.body.textContent).toContain(
+      "levels frost 3, Cannon/Sniper 5+F1, Tesla/Laser/Aerial/Railgun 4+F1, Quake/Magma 3, Bunker 2",
+    );
     expect(document.body.textContent).toContain("1 Snowball Mortar · 1 Rime Wall");
     expect(bar.labelInput.value).toBe("moat");
     bar.labelInput.value = "ice moat";
@@ -124,8 +133,9 @@ describe("WastelandEditBar", () => {
     bar.select(2);
     expect(document.body.textContent).toContain("Level 1 (it has one level)");
     expect(document.querySelectorAll(".tribe-editor__level")).toHaveLength(0);
-    expect(ringBand(5)).toBe("frost 5, normal 10");
-    expect(ringBand(1)).toBe("frost 1, normal 6");
+    expect(ringBand(5, [{ name: "Cannon/Sniper", level: 8, fort: 4 }])).toBe("frost 5, Cannon/Sniper 8+F4");
+    expect(ringBand(1, [{ name: "Bunker", level: 1, fort: 0 }])).toBe("frost 1, Bunker 1");
+    expect(ringBand(1)).toBe("frost 1");
     expect(document.body.textContent).toContain("Frost Spire + Aurora Beacon");
   });
 
