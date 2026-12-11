@@ -89,6 +89,7 @@ afterAll(() => {
 
 const { WASTELAND_SLOTS, THRONE_BASEID } = await import("../../game-data/events/wastelandMap.js");
 const { wastelandYardOf } = await import("./wastelandLayouts.js");
+const { wastelandBunkerAcademy } = await import("./wastelandBunkers.js");
 const { ringPayout } = await import("./wastelandLoot.js");
 const { NORMAL_TOWER_FOR, frostTowersOf } = await import("../../game-data/events/wastelandArms.js");
 type Kept = import("./wasteland.js").WastelandYardState;
@@ -353,6 +354,23 @@ describe("the start", () => {
     expect(answer.defenderforces.defenderChampions).toEqual([
       { t: THRONE_KRAMPUS.t, l: THRONE_KRAMPUS.level, pl: THRONE_KRAMPUS.powerLevel, hp: throneKrampusFullHp() },
     ]);
+  });
+
+  test("bunker defenders fight at their lab ranks: served in the defence, kept in the session, used by the landing's replay", async () => {
+    // Owner, 11 Dec 2026: "give them the highest lab abilities they can get at those levels".
+    for (const [baseid, ring] of [[LEAF, 0], [THRONE_BASEID, 4]] as const) {
+      inputs.length = 0;
+      const ranks = Object.fromEntries(Object.entries(wastelandBunkerAcademy(ring)).map(([id, entry]) => [id, entry.powerup ?? 0]));
+      expect(Object.values(ranks)).toEqual(Object.values(ranks).map(() => (ring === 0 ? 1 : 3)));
+      const answer = await start(baseid);
+      expect(answer.defenderforces.defenderRanks).toEqual(ranks);
+      const session = await readWastelandSession(ATTACKER);
+      expect(session!.session.defenderForces?.defenderRanks).toEqual(ranks);
+      canned = { damage: 10 };
+      expect(await run(finalSave(baseid, answer.attackid))).toBeNull();
+      expect(inputs).toHaveLength(1);
+      expect(inputs[0]!.defence?.defenderRanks).toEqual(ranks);
+    }
   });
 
   test("a friend's map: the gate is asked for the owner's yard, the answer names the owner", async () => {

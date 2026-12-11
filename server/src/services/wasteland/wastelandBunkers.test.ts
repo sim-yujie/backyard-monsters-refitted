@@ -1,11 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { WASTELAND_SLOTS } from "../../game-data/events/wastelandMap.js";
 import { WASTELAND_BUNKER_RINGS } from "../../game-data/events/wastelandNumbers.js";
-import { housingSpace, maxTrainingLevel } from "../../game-data/monsterCatalogue.js";
+import { ringLevel } from "../../game-data/events/wastelandArms.js";
+import { housingSpace, labAbility, maxTrainingLevel } from "../../game-data/monsterCatalogue.js";
 import { defenderForcesOf } from "../../game-rules/combat/index.js";
 import { replayAbandonedAttack } from "../base/combat/abandonedAttack.js";
 import { bunkerCapacity } from "../yard/bunker.js";
-import { fillWastelandBunkers, wastelandBunkerAcademy } from "./wastelandBunkers.js";
+import { MAX_RANK, powerupRank, topRank } from "../yard/lab.js";
+import { bestLabRank, fillWastelandBunkers, wastelandBunkerAcademy } from "./wastelandBunkers.js";
 import { wastelandYardOf } from "./wastelandLayouts.js";
 import { ringPayout } from "./wastelandLoot.js";
 import { servedWastelandYard } from "./wastelandServe.js";
@@ -29,6 +31,37 @@ describe("the ring table", () => {
     ]);
     expect([0, 1, 2, 3].map((ring) => Object.values(wastelandBunkerAcademy(ring))[0]!.level)).toEqual([2, 3, 4, 5]);
     for (const [id, { level }] of Object.entries(wastelandBunkerAcademy(4))) expect(level).toBe(maxTrainingLevel(id));
+  });
+});
+
+describe("the defenders' lab ranks", () => {
+  // Owner, 11 Dec 2026: "give them the highest lab abilities they can get at those levels".
+  test("rank 1 on Drift, 2 on Gate, 3 from Hollow in: level - 1, held to 3 and the monster's top rank", () => {
+    const ranks = [0, 1, 2, 3, 4].map((ring) => Object.values(wastelandBunkerAcademy(ring)).map((entry) => entry.powerup ?? 0));
+    expect(ranks.map((ring) => [...new Set(ring)])).toEqual([[1], [2], [3], [3], [3]]);
+    for (let ring = 0; ring < 5; ring++) {
+      for (const [id, entry] of Object.entries(wastelandBunkerAcademy(ring))) {
+        const ability = labAbility(id)!;
+        expect(entry.powerup).toBe(Math.min(MAX_RANK, entry.level - 1, topRank(ability)));
+        expect(powerupRank(wastelandBunkerAcademy(ring), id)).toBe(entry.powerup!);
+      }
+    }
+  });
+
+  test("no rank for a monster without a lab ability or at level 1", () => {
+    expect(bestLabRank("C1", 1)).toBe(0);
+    expect(bestLabRank("C1", 2)).toBe(1);
+    expect(bestLabRank("C1", 6)).toBe(MAX_RANK);
+    expect(bestLabRank("NOPE", 6)).toBe(0);
+  });
+
+  test("the served yard's defence carries them as defenderRanks", () => {
+    for (const slot of [WASTELAND_SLOTS[0]!, WASTELAND_SLOTS[24]!, WASTELAND_SLOTS[42]!]) {
+      const { yard } = servedWastelandYard(slot, wastelandYardOf(slot, ringPayout(null, slot.ring), OWNER), undefined);
+      const forces = defenderForcesOf({ buildingdata: yard.buildingdata, academy: (yard as { academy?: unknown }).academy, champion: [] });
+      const expected = Object.fromEntries(Object.entries(wastelandBunkerAcademy(slot.ring)).map(([id, entry]) => [id, entry.powerup ?? 0]));
+      expect(forces.defenderRanks).toEqual(expected);
+    }
   });
 });
 
@@ -57,6 +90,20 @@ describe("filling the bunkers", () => {
     }
   });
 
+  test("a bunker at its ring's own level (Drift 1 ... Ice Throne 5) is filled within its capacity", () => {
+    for (let ring = 0; ring < 5; ring++) {
+      const level = ringLevel(22, ring);
+      expect(level).toBe(ring + 1);
+      const academy = wastelandBunkerAcademy(ring);
+      for (let seed = 0; seed < 20; seed++) {
+        const m = (fillWastelandBunkers({ a: { t: 22, l: level, id: 1 } }, ring, `ring:${seed}`).a as Bunker).m!;
+        const used = Object.entries(m).reduce((sum, [id, count]) => sum + count * housingSpace(id, academy[id]!.level)!, 0);
+        expect(used).toBeGreaterThan(0);
+        expect(used).toBeLessThanOrEqual(bunkerCapacity(level));
+      }
+    }
+  });
+
   test("the same yard holds the same mix every time; another yard a different one", () => {
     expect(fillWastelandBunkers(yard, 2, "pool:2:7")).toEqual(fillWastelandBunkers(yard, 2, "pool:2:7"));
     const mixes = new Set(Array.from({ length: 20 }, (_, i) => JSON.stringify(fillWastelandBunkers(yard, 2, `pool:2:${i}`).a)));
@@ -75,7 +122,7 @@ describe("filling the bunkers", () => {
 });
 
 describe("in a Wasteland attack", () => {
-  test("the bunker defenders come out and fight at the ring's levels", () => {
+  test("the bunker defenders come out and fight at the ring's levels and lab ranks", () => {
     // Yard 39, the Keep of arm 3: four Monster Bunkers.
     const slot = WASTELAND_SLOTS[38]!;
     const payout = ringPayout(null, slot.ring);
@@ -84,6 +131,7 @@ describe("in a Wasteland attack", () => {
     const forces = defenderForcesOf({ buildingdata: yard.buildingdata, academy: (yard as { academy?: unknown }).academy, champion: [] });
     expect(Object.keys(forces.bunkers).length).toBe(bunkersOf(yard.buildingdata).length);
     for (const [id, level] of Object.entries(forces.defenderLevels)) expect(level).toBe(wastelandBunkerAcademy(3)[id]!.level);
+    for (const [id, rank] of Object.entries(forces.defenderRanks ?? {})) expect(rank).toBe(wastelandBunkerAcademy(3)[id]!.powerup!);
 
     const corners = [[-700, -700], [700, -700], [700, 700], [-700, 700]] as const;
     const events = corners.map(([x, y], index) => ({ kind: "fling" as const, t: 40 + index * 4, x, y, r: 100, monsters: { C12: 60 } }));
@@ -97,7 +145,7 @@ describe("in a Wasteland attack", () => {
       playerLevel: 60,
       frostmaw: true,
       fightOn: true,
-      defence: { bunkers: forces.bunkers, defenderLevels: forces.defenderLevels, defenderChampions: [krampus] },
+      defence: { bunkers: forces.bunkers, defenderLevels: forces.defenderLevels, defenderRanks: forces.defenderRanks, defenderChampions: [krampus] },
     });
     const lost = Object.values(outcome.bunkerLosses).reduce((sum, losses) => sum + Object.values(losses).reduce((a, b) => a + b, 0), 0);
     expect(lost).toBeGreaterThan(0);

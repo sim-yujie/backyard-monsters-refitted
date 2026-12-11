@@ -10,6 +10,7 @@ import {
   RIME_WALL_TYPE,
   SNOWBALL_MORTAR_TYPE,
 } from "../../game-rules/combat/frostmaw.js";
+import { relevelledBuilding } from "../../services/wasteland/frostConvert.js";
 import { wastelandYardOf } from "../../services/wasteland/wastelandLayouts.js";
 import { ringPayout } from "../../services/wasteland/wastelandLoot.js";
 import { servedWastelandYard } from "../../services/wasteland/wastelandServe.js";
@@ -25,6 +26,7 @@ import {
 } from "./wastelandArms.js";
 import { isPoolRing, WASTELAND_SLOTS } from "./wastelandMap.js";
 import { wastelandYards } from "./wastelandYards.js";
+import { WASTELAND_LEVEL_GROUPS, WASTELAND_RINGS } from "./wastelandNumbers.js";
 
 /** Owner, 11 Dec 2026: two frost tower types per arm, the Ice Throne all five; rings even by level. */
 
@@ -69,12 +71,49 @@ describe("the arm pairs", () => {
 });
 
 describe("levels and fortification by ring", () => {
-  test("normal towers, harvesters and silos: 6 Drift, 7 Gate, 8 Hollow, 9 Keep, 10 Throne, held to their top", () => {
-    expect([0, 1, 2, 3, 4].map((ring) => ringLevel(20, ring))).toEqual([6, 7, 8, 9, 10]); // Cannon, top 10
-    expect([0, 1, 2, 3, 4].map((ring) => ringLevel(6, ring))).toEqual([6, 7, 8, 9, 10]); // Storage Silo
-    expect([0, 1, 2, 3, 4].map((ring) => ringLevel(1, ring))).toEqual([6, 7, 8, 9, 10]); // Twig Snapper
-    expect([0, 1, 2, 3, 4].map((ring) => ringLevel(25, ring))).toEqual([6, 7, 8, 8, 8]); // Tesla, top 8
-    expect([0, 1, 2, 3, 4].map((ring) => ringLevel(129, ring))).toEqual([6, 6, 6, 6, 6]); // Quake, top 6
+  // Owner, 11 Dec 2026: "Monster Bunker level 1, 2, 3, 4, 5. Tesla, Laser, Aerial Defense Tower,
+  // Railgun: 4, 4+F1, 6+F2, 6+F3, 8+F4. Cannon Tower, Sniper Tower: 4, 5+F1, 6+F2, 7+F3, 8+F4."
+  const rings = [0, 1, 2, 3, 4];
+  const levels = (type: number) => rings.map((ring) => ringLevel(type, ring));
+  const forts = (type: number) => rings.map((ring) => ringFortification(type, ring));
+
+  test("each tower group at the owner's numbers, Drift to the Ice Throne", () => {
+    expect(levels(22)).toEqual([1, 2, 3, 4, 5]); // Monster Bunker
+    for (const type of [25, 23, 115, 118]) {
+      // Tesla, Laser, Aerial Defense, Railgun
+      expect(levels(type)).toEqual([4, 4, 6, 6, 8]);
+      expect(forts(type)).toEqual([0, 1, 2, 3, 4]);
+    }
+    for (const type of [20, 21]) {
+      // Cannon, Sniper
+      expect(levels(type)).toEqual([4, 5, 6, 7, 8]);
+      expect(forts(type)).toEqual([0, 1, 2, 3, 4]);
+    }
+    for (const type of [129, 132]) {
+      // Quake, Magma (the lead's proposal): no fortification
+      expect(levels(type)).toEqual([2, 3, 4, 5, 6]);
+      expect(forts(type)).toEqual([0, 0, 0, 0, 0]);
+    }
+    expect(levels(136)).toEqual([1, 1, 1, 1, 1]); // a Spurtz cannon, as the Cannon: held to its one level
+  });
+
+  test("harvesters and silos keep 6 Drift ... 10 Throne, the silo and Town Hall fortified 0 ... 4", () => {
+    for (const type of [1, 2, 3, 4, 6]) expect(levels(type)).toEqual([6, 7, 8, 9, 10]);
+    expect(forts(6)).toEqual([0, 1, 2, 3, 4]);
+    expect(forts(14)).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  test("the table: one group per type, five rings each, the rest last", () => {
+    const seen = new Set<number>();
+    for (const group of WASTELAND_LEVEL_GROUPS) {
+      expect(group.levels).toHaveLength(WASTELAND_RINGS);
+      expect(group.fortification).toHaveLength(WASTELAND_RINGS);
+      for (const type of group.types ?? []) {
+        expect(seen.has(type)).toBe(false);
+        seen.add(type);
+      }
+    }
+    expect(WASTELAND_LEVEL_GROUPS.at(-1)!.types).toBeNull();
   });
 
   test("frost towers stand at the ring's toughness", () => {
@@ -108,9 +147,9 @@ describe("armYard", () => {
     const out = armYard(yard, keep);
     expect(out.a).toEqual(yard.a);
     expect(out.b).toEqual(yard.b);
-    expect(out.c).toEqual({ t: 21, l: 9, fort: 3 }); // Sniper, Keep level 9, fortified 3
-    expect(out.d).toEqual({ t: 20, l: 9, fort: 3 }); // Cannon
-    expect(out.e).toEqual({ t: 132, l: 6 }); // Magma: top 6, cannot be fortified
+    expect(out.c).toEqual({ t: 21, l: 7, fort: 3 }); // Sniper, Keep level 7, fortified 3
+    expect(out.d).toEqual({ t: 20, l: 7, fort: 3 }); // Cannon
+    expect(out.e).toEqual({ t: 132, l: 5 }); // Magma: Keep 5, cannot be fortified
     expect(out.w).toEqual(yard.w);
     expect(out.p).toEqual(yard.p);
     expect(out.h).toEqual(yard.h);
@@ -135,6 +174,14 @@ describe("the fixed yards: files, editor and fights agree", () => {
       expect(armYard(saved.buildingdata, slot)).toEqual(saved.buildingdata as never);
       for (const t of towersIn(saved.buildingdata)) expect(frostTowersOf(slot)).toContain(t);
       expect(saved.from).toMatch(/^live TH\d+ yard/);
+    }
+  });
+
+  test("each fixed yard stands at its ring's numbers (scripts/wasteland/relevelYards.ts)", () => {
+    for (const slot of WASTELAND_SLOTS.filter((one) => !isPoolRing(one.ring))) {
+      for (const building of Object.values(wastelandYards()[slot.index + 1]!.buildingdata)) {
+        expect(relevelledBuilding(building, slot.ring)).toEqual(building);
+      }
     }
   });
 

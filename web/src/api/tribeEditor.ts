@@ -240,12 +240,21 @@ export interface WastelandEditorStatus extends ApiEnvelope {
   yards: WastelandYardSummary[];
 }
 
+/** One tower group's numbers in a Wasteland ring: "Cannon/Sniper", level 8, fortification 4. */
+export interface WastelandTowerLevel {
+  name: string;
+  level: number;
+  fort: number;
+}
+
 export interface WastelandYardResponse extends ApiEnvelope {
   n: number;
   name: string;
   toughness: number;
   /** The frost tower types this yard may hold (its arm's two, all five on the Ice Throne). */
   frostTowers: number[];
+  /** Each tower group's level and fortification in the yard's ring (the server's `WASTELAND_LEVEL_GROUPS`). */
+  towerLevels?: WastelandTowerLevel[];
   saved: boolean;
   label: string;
   /** On Drift, Gate and Hollow: which pool yard is open (0 first) of how many, and its source Town Hall. */

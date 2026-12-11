@@ -1,4 +1,4 @@
-import type { WastelandEditorStatus } from "@/api/tribeEditor";
+import type { WastelandEditorStatus, WastelandTowerLevel } from "@/api/tribeEditor";
 import { FROSTMAW_NAMES } from "@/game/combat/rules/frostmaw";
 import type { WastelandEdit } from "@/game/tribeEditor/tribeEditSession";
 import { Panel } from "@/ui/Panel";
@@ -32,10 +32,13 @@ export const frostTowerWords = (types: readonly number[]): string =>
 
 /**
  * The levels a ring's yards stand at (owner, 11 Dec 2026; the server's
- * `frostConvert.ts`): frost towers at the toughness, normal towers,
- * harvesters and silos at 5 + toughness (Drift 6 ... Ice Throne 10).
+ * `WASTELAND_LEVEL_GROUPS`, sent with the yard): frost towers at the
+ * toughness, then each tower group's level and fortification, as "frost 1,
+ * Cannon/Sniper 4, ..." on Drift and "frost 5, Cannon/Sniper 8+F4, ..." on
+ * the Ice Throne.
  */
-export const ringBand = (toughness: number): string => `frost ${toughness}, normal ${5 + toughness}`;
+export const ringBand = (toughness: number, groups: readonly WastelandTowerLevel[] = []): string =>
+  [`frost ${toughness}`, ...groups.map(({ name, level, fort }) => `${name} ${level}${fort > 0 ? `+F${fort}` : ""}`)].join(", ");
 
 /** The most levels shown as one button each; a type with more gets − / + (none in a Wasteland yard today). */
 const LEVEL_BUTTONS_MAX = 10;
@@ -83,7 +86,7 @@ export class WastelandEditBar {
     // frame say the mode), so the selected building's controls fit at 1280x720.
     this.openLine = el("p", "tribe-editor__open", `${edit.n}. ${edit.name}`);
     this.openLine.append(
-      el("span", "tribe-editor__band", ` · ${frostTowerWords(edit.frostTowers)} · toughness ${edit.toughness} · towers level ${ringBand(edit.toughness)}`),
+      el("span", "tribe-editor__band", ` · ${frostTowerWords(edit.frostTowers)} · toughness ${edit.toughness} · levels ${ringBand(edit.toughness, edit.towerLevels)}`),
     );
     const ways = el("div", "tribe-editor__ways");
     ways.append(button("Other yard", () => options.onPick()), button("Exit to my yard", () => options.onExit()));

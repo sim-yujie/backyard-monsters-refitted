@@ -43,11 +43,12 @@ import {
  *
  * Levels, so every ring is even with no hand tuning:
  * - a frost tower stands at the ring's toughness (1-5);
- * - every normal defensive tower, harvester and Storage Silo at the ring's
- *   level (`WASTELAND_RING_LEVELS`: Drift 6 ... Ice Throne 10), held to its
- *   own top level;
- * - every building that can be fortified at the ring's fortification
- *   (`WASTELAND_RING_FORTIFICATION`: Drift 0 ... Ice Throne 4);
+ * - every normal defensive tower, Monster Bunker, harvester and Storage Silo
+ *   at its group's level for the ring (`WASTELAND_LEVEL_GROUPS`, owner, 11 Dec
+ *   2026: a Drift Cannon 4, an Ice Throne Cannon 8+F4, a bunker 1 to 5, a
+ *   harvester 6 to 10), held to its own top level;
+ * - every building that can be fortified at its group's fortification for
+ *   the ring (Drift 0 ... Ice Throne 4);
  * - walls and traps level 1; every other building keeps its own level.
  *
  * The yard's first Champion Cage stays, where it was: its Krampus lives there
@@ -159,6 +160,28 @@ export const frostBuildingOf = (
   }
   const fort = ringFortification(type, slot.ring);
   return { X: whole(x), Y: whole(y), t: type, ...(level > 1 && { l: level }), ...(fort > 0 && { fort }) };
+};
+
+/**
+ * A building of a Frostmaw yard (already converted) at `ring`'s levels: a
+ * frost tower at the ring's toughness, a building that takes the ring's level
+ * at its group's ({@link takesRingLevel}), the fortification its group's;
+ * walls, traps and every other building keep their level. The saved Keep and
+ * Ice Throne yards are brought to new ring numbers with it
+ * (`scripts/wasteland/relevelYards.ts`). Pure.
+ */
+export const relevelledBuilding = <T extends { t: number; l?: number; fort?: number }>(building: T, ring: number): T => {
+  let level = Math.max(1, Math.floor(Number(building.l ?? 1)) || 1);
+  if (isFrostmawTower(building.t)) level = ringFrostLevel(ring);
+  else if (takesRingLevel(building.t)) level = ringLevel(building.t, ring);
+  const fort = ringFortification(building.t, ring);
+  // Set in place, so a saved yard file keeps its keys' order.
+  const out: { t: number; l?: number; fort?: number } = { ...building };
+  if (level > 1) out.l = level;
+  else delete out.l;
+  if (fort > 0) out.fort = fort;
+  else delete out.fort;
+  return out as T;
 };
 
 /**

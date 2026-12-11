@@ -20,7 +20,7 @@ export interface WastelandYardBuilding {
   readonly Y: number;
   readonly t: number;
   readonly l?: number;
-  /** Fortification, 1-4 (the ring's, `WASTELAND_RING_FORTIFICATION`); absent for none. */
+  /** Fortification, 1-4 (its group's for the ring, `WASTELAND_LEVEL_GROUPS`); absent for none. */
   readonly fort?: number;
   readonly id: number;
 }

@@ -107,6 +107,15 @@ describe("Wasteland yard editor", () => {
     expect(answer.frostTowers).toEqual([160, 161, 162, 163, 164]);
     expect(wastelandEditorYard(38, 2503)!.frostTowers).toEqual([161, 162]);
     expect(wastelandEditorYard(42, 2503)!.frostTowers).toEqual([164, 161]);
+    // The bar's level line: each tower group's numbers in the yard's ring (owner, 11 Dec 2026).
+    expect(answer.towerLevels).toEqual([
+      { name: "Cannon/Sniper", level: 8, fort: 4 },
+      { name: "Tesla/Laser/Aerial/Railgun", level: 8, fort: 4 },
+      { name: "Quake/Magma", level: 6, fort: 0 },
+      { name: "Bunker", level: 5, fort: 0 },
+      { name: "harvesters/silos", level: 10, fort: 4 },
+    ]);
+    expect(wastelandEditorYard(1, 2503)!.towerLevels.map(({ level, fort }) => [level, fort])).toEqual([[4, 0], [4, 0], [2, 0], [1, 0], [6, 0]]);
   });
 
   test("a save keeps only position, type, level, fortification and id, and says it was edited", () => {
@@ -114,7 +123,7 @@ describe("Wasteland yard editor", () => {
     expect(saved.buildingdata).toEqual({
       "0": { X: -60, Y: -60, t: 14, l: 6, fort: 3, id: 0 },
       // Yard 38 is the Keep on arm 2 (Beacon + Lance): a Mortar is saved as the Cannon it stands as, at the Keep's level.
-      "3": { X: 40, Y: 40, t: 20, l: 9, fort: 3, id: 3 },
+      "3": { X: 40, Y: 40, t: 20, l: 7, fort: 3, id: 3 },
       "4": { X: 100, Y: 40, t: 165, id: 4 },
     });
     expect(saved.from).toMatch(/^live TH\d+ yard, edited$/);
