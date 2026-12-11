@@ -1,6 +1,6 @@
 // Climax: a Baiter test already started (fresh.js). Optional real dock moment (UI on: a row's Fill, tap ground),
 // then waves flung by the dev hook, camera on a path or following a monster. Frames at 60 fps.
-const p = page, fps = 60;
+const p = page, fps = S.fpsF ?? 60;
 const n = Math.round(fps * (S.secs ?? 14));
 const W = S.clWaves ?? [];
 const cam = S.clCam; // [[t, X, Y, zoom], ...] keyframes in yard units, smoothstep between

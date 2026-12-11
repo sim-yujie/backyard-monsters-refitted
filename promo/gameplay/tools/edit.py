@@ -137,10 +137,11 @@ def sfx_events(seg, start):
     out = []
     for e in json.load(open(base + ".sfx.json")):
         t = (e["at"] - meta["perf0"]) / 1000.0
-        if seg["src"] <= t < seg["src"] + seg["dur"] and e["effect"] in MIX and e["effect"] in EFFECTS:
+        sp = seg.get("speed", 1.0)
+        if seg["src"] <= t < seg["src"] + seg["dur"] * sp and e["effect"] in MIX and e["effect"] in EFFECTS:
             if e["effect"] in seg.get("mute", []):
                 continue
-            out.append((start + t - seg["src"], e["effect"], seg["sfx"]))
+            out.append((start + (t - seg["src"]) / sp, e["effect"], seg["sfx"]))
     return out
 
 

@@ -59,7 +59,7 @@ S.follow = async (monsterId, zoom, ease = 0.08, off = [0, 0]) => S.page.evaluate
   globalThis.__followCfg = { m, zoom, ease, off };
   globalThis.__follow = () => {
     const b = globalThis.__trailerBattle, c = globalThis.__bymrCamera, cfg = globalThis.__followCfg; if (!b || !c || !cfg) return null;
-    const v = [...b.views.values()].find((v) => v.monsterId === cfg.m && v.body.visible !== false && v.body.parent);
+    const v = [...b.views.values()].find((v) => String(v.monsterId).startsWith(cfg.m) && v.body.visible !== false && v.body.parent);
     const r = c.visibleWorldRect(); const cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
     if (cfg.zoom) c.zoom = c.zoom + (cfg.zoom - c.zoom) * cfg.ease;
     if (!v) { c.centreOn({ x: cx, y: cy }); c.dirty = true; return null; }

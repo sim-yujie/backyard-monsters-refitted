@@ -23,3 +23,14 @@ The sound is the music plus the game's own effect files. Each effect is placed a
 
 Not in the cut: Magma and Quake Towers (Inferno-only buildings; an honest Inferno raid could not be started on film), a visibly separate Monster Bunker opening, Project X in close-up.
 Also filmed but not used: raid1 (a real Kozu wild-monster raid, 306 monsters; too small in frame), clA and clC (flawed takes).
+
+## Polish pass: cuts 3 and 4 (owner feedback, 11 Dec)
+Cut 3 uses comeback-06 and cut 4 uses comeback-08; the picture is the same in both. Edit lists: edl/cut3.json and cut4.json.
+All champions are level 6 with all three crystal unlocks (Baiter "power" 3), set to Offensive, each filmed in its own Baiter test.
+- 4.98-10.98: timelapse stages 1-5 and 7 (stage 6, which looked almost the same as 7, is dropped). 10.98-12.98: Yard Planner drag, then Blueprint.
+- 12.98-14.38: Baiter window. 14.38-16.18: tight crops of the raiders landing (D.A.V.E.s, then Gorgo and the second wave).
+- 16.18-19.18: fog. 19.18-21.58: Champion Cage Modes. 21.58-22.98: Drull lands; his Obsidian Hide label shows.
+- 22.98-27.98: the raid builds. 27.98-28.98: STOP on Korath facing the defending Fomor.
+- 28.98-30.98: KORATH'S INFERNO PLUME (Breath of Fire, which aims at flyers: here the yard's Fomor), korath3 at half speed (filmed at 120 fps), punch-in.
+- 30.98-32.48: Gorgo's Chest Pound (sig1, 120 fps, at 0.6 speed). 32.48-33.98: Drull's bite attack. 33.98-35.48: Korath wide, a second plume.
+- 35.48-36.98: Fomor's Healing Mist over his group. 36.98-37.98: Korath's plume again. 37.98-45: end card.
