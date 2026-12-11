@@ -3,7 +3,7 @@ title: Resources and buildings
 description: The four resources, the harvesters that make them, and how building and upgrading works.
 order: 2
 icon: /images/monsters/C12.webp
-updated: 2026-11-27
+updated: 2026-12-12
 ---
 
 ## The four resources
@@ -50,7 +50,14 @@ Your Town Hall is the heart of your yard. Upgrading it unlocks new buildings and
 
 ## Repairs
 
-Buildings damaged in an attack stop working until they are repaired. Tap a damaged building to repair it, or use **Repair all** on the banner.
+Buildings damaged in an attack stop working until they are repaired. When you visit a yard with damaged buildings, the **Call the repairman!** window opens:
+
+- **Start the repairs:** free. Every damaged building is repaired within 1 hour.
+- **Repair Now:** starts the repairs and opens the Shop's **Repairs**, to finish them at once for Shiny.
+
+You can also tap one damaged building to repair it.
+
+<img class="narrow" src="/images/guides/repairman.webp" alt="The Call the repairman! window: Your base has 9 damaged buildings, with Start the repairs (free, up to 1 hr) and Repair Now (Shop, uses Shiny)" width="720" height="460" loading="lazy">
 
 ## Plan your layout
 

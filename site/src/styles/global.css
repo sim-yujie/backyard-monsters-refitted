@@ -283,6 +283,17 @@ p {
   color: #fff;
 }
 
+.btn--facebook {
+  background: #1877f2;
+  color: #fff;
+  box-shadow: 0 6px 0 #0f56b3;
+}
+
+.btn--facebook:hover {
+  background: #3b8cf5;
+  color: #fff;
+}
+
 .btn--kofi {
   background: #72a4f2;
   color: #0b1a33;

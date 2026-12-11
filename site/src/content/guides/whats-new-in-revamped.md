@@ -3,10 +3,10 @@ title: What's new in Revamped
 description: The features you won't find in the original Backyard Monsters, and where to find them.
 order: 6
 icon: /images/guides/new-card.webp
-updated: 2026-12-04
+updated: 2026-12-12
 ---
 
-The first sections are new in **beta 6**. Everything from "New in beta 5" down, except the last section, came with beta 5. For beta 7 to 10, see the [changelog](/changelog/) and the guides to the [Hatchery Control Centre](/guides/hatchery-control-centre/), [moving monsters](/guides/move-monsters/), the [Infernal Lab](/guides/infernal-lab/), [events and the event prize](/guides/events-and-prizes/), [champion abilities](/guides/champion-abilities/) and [Threat raids](/guides/threat-raids/).
+The first sections are new in **beta 6**. Everything from "New in beta 5" down, except the last section, came with beta 5. For beta 7 to 11, see the [changelog](/changelog/) and the guides to the [Hatchery Control Centre](/guides/hatchery-control-centre/), [moving monsters](/guides/move-monsters/), the [Infernal Lab](/guides/infernal-lab/), [events and the event prize](/guides/events-and-prizes/), [champion abilities](/guides/champion-abilities/), [Threat raids](/guides/threat-raids/), [Moloch's raids](/guides/moloch-raids/) and [your living yard and Daydream](/guides/living-yard-and-daydream/).
 
 ## A new Map Room 2
 
@@ -85,7 +85,7 @@ The planner's bottom bar is now painted buttons: Undo, Redo, Select, Box, Find, 
 
 ## Account menu and Settings
 
-Your level now shows on your account button. **Settings** has three tabs: **Account**, **Look and sound** and **Social**.
+Your level now shows on your account button. **Settings** has four tabs: **Account**, **Look and sound**, **Social** and **Notifications**.
 
 ## Attacks in a hidden tab
 
