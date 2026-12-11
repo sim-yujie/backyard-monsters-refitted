@@ -1,6 +1,7 @@
 import { YardBunkerFillSchema, YardBunkerRemoveSchema } from "../../schemas/YardSchemas.js";
 import { countJuiced } from "../../services/goals/counters.js";
 import { planBunkerFill, planBunkerRemove } from "../../services/yard/bunker.js";
+import { withWaitingHoused } from "./housingFreed.js";
 import { defineYardAction } from "./yardAction.js";
 
 /**
@@ -12,7 +13,8 @@ import { defineYardAction } from "./yardAction.js";
 /** `POST /bm/yard/bunker/fill` — put monsters in a bunker, from housing (putty) or bought (Shiny). */
 export const yardBunkerFillAction = defineYardAction({
   schema: YardBunkerFillSchema,
-  run: ({ save, body }) => planBunkerFill(save, body.bunker, body.monsters, body.source),
+  // Room freed in housing: a hatchery waiting for it houses its monster now (bug report 88).
+  run: ({ save, body, now }) => withWaitingHoused(save, planBunkerFill(save, body.bunker, body.monsters, body.source), now),
   outposts: "allow",
 });
 

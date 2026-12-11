@@ -2,6 +2,7 @@ import { isInfernoMonster } from "../../game-data/monsterCatalogue.js";
 import { YardJuiceSchema } from "../../schemas/YardSchemas.js";
 import { countJuiced } from "../../services/goals/counters.js";
 import { planJuice } from "../../services/yard/juice.js";
+import { withWaitingHoused } from "./housingFreed.js";
 import { defineYardAction } from "./yardAction.js";
 
 /**
@@ -15,8 +16,9 @@ import { defineYardAction } from "./yardAction.js";
 /** `POST /bm/yard/juice` — juice housed monsters for goo (capped). */
 export const yardJuiceAction = defineYardAction({
   schema: YardJuiceSchema,
-  run: ({ save, body }) => {
-    const plan = planJuice(save, body.monsters);
+  run: ({ save, body, now }) => {
+    // Room freed in housing: a hatchery waiting for it houses its monster now (bug report 88).
+    const plan = withWaitingHoused(save, planJuice(save, body.monsters), now);
     // Goals BL1-BL4 count every surface monster juiced (#227); on an outpost it lands on
     // the main row. Inferno monsters are left out: the goals are the surface tutorial's.
     const surface = Object.entries(plan.report.juiced).reduce(
@@ -25,7 +27,7 @@ export const yardJuiceAction = defineYardAction({
     );
     const onboarding = countJuiced(save, surface);
     // Daily quests count the same surface monsters.
-    const questEvents = { juice: surface };
+    const questEvents = { ...plan.questEvents, juice: surface };
     return onboarding ? { ...plan, slices: { ...plan.slices, onboarding }, questEvents } : { ...plan, questEvents };
   },
   outposts: "allow",
