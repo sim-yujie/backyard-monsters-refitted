@@ -7,6 +7,7 @@ import { raidWatch } from "@/game/raid/raidWatch";
 import { setWaveFeed } from "@/game/waves/waveFeed";
 import { waveIntroPopup } from "@/ui/waves/WaveScreens";
 import { YARD_PLUGINS, type YardMounts, type YardPlugin } from "../yardPlugins";
+import { screenBusy } from "./announcements";
 
 /**
  * Own-yard plugin for the wave events (beta 10, Wild Monster Invasion), on
@@ -25,6 +26,9 @@ export const WAVE_STATUS_REFRESH_MS = 120_000;
 export const WAVE_START_FAILED = "Could not start the wave. Try again.";
 
 const SEEN_KEY = "bymr.waveIntroSeen";
+
+/** How often a waiting arrival pop-up checks whether the screen is free, ms. */
+export const INTRO_WAIT_MS = 1_000;
 
 /** Whether this device has yet to show run `run`'s arrival pop-up. */
 export const introDue = (run: string): boolean => {
@@ -86,6 +90,7 @@ export const wavesYardPlugin: YardPlugin = (mounts) => {
   let busy = false;
   let gone = false;
   let intro: { close(): void } | null = null;
+  let introTimer: ReturnType<typeof setTimeout> | undefined;
 
   const go = (): void => {
     if (busy || !status || status.next === null) return;
@@ -121,11 +126,25 @@ export const wavesYardPlugin: YardPlugin = (mounts) => {
       }, Math.max(0, wait));
     }
   };
-  const apply = (): void => {
-    if (!document.hidden && status && !intro && status.beaten === 0 && status.lost === 0 && !raidWatch.current && introDue(status.run)) {
-      const run = status.run;
-      intro = waveIntroPopup(status, go, () => markIntroSeen(run)).mount(overlay.modal);
+  /**
+   * The arrival pop-up, once per run on this device. It takes its turn with
+   * the yard's other pop-ups and waits while Bob's guided start has the yard
+   * (`screenBusy`): over the guided start it sat under Bob's spotlight, and a
+   * new player could only press Skip (bug reports 89 and 90, 10 Dec 2026).
+   */
+  const showIntro = (): void => {
+    clearTimeout(introTimer);
+    if (gone || document.hidden || intro || !status || status.beaten !== 0 || status.lost !== 0) return;
+    if (raidWatch.current || !introDue(status.run)) return;
+    if (screenBusy(mounts)) {
+      introTimer = setTimeout(showIntro, INTRO_WAIT_MS);
+      return;
     }
+    const run = status.run;
+    intro = waveIntroPopup(status, go, () => markIntroSeen(run)).mount(overlay.modal);
+  };
+  const apply = (): void => {
+    showIntro();
     publish();
     schedule();
   };
@@ -164,6 +183,7 @@ export const wavesYardPlugin: YardPlugin = (mounts) => {
   });
   const visibility = (): void => {
     clearTimeout(timer);
+    clearTimeout(introTimer);
     if (document.hidden) return;
     if (!loaded || dirty || (!signalled && Date.now() - lastRead >= WAVE_STATUS_REFRESH_MS) ||
       (status && status.endsAt <= store.now())) void refresh();
@@ -180,6 +200,7 @@ export const wavesYardPlugin: YardPlugin = (mounts) => {
     gone = true;
     if (caller === go) caller = null;
     clearTimeout(timer);
+    clearTimeout(introTimer);
     stopPresence();
     document.removeEventListener("visibilitychange", visibility);
     stopWatch();
