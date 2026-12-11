@@ -151,6 +151,9 @@ describe("takeover points", () => {
     expect(store.rows.size).toBe(0);
     expect(lockedReason(RUN_EVENT, eventPlayerOf(mapRoom1 as never, false))).toBe("Upgrade your Map Room to level 2 to take part.");
     expect(lockedReason(RUN_EVENT, eventPlayerOf(READY as never, false))).toBeNull();
+    // Bob's guided start running: not done, even where the dev config skips Flash's tutorial (owner, 11 Dec 2026).
+    const inGuide = { ...(READY as object), onboarding: { v: 1, guide: { state: "active", step: "raid" } } };
+    expect(eventPlayerOf(inGuide as never, true).tutorialDone).toBe(false);
     // Upgraded but its flag not caught up yet still counts as Map Room 2.
     expect(lockedReason(RUN_EVENT, eventPlayerOf({ ...mapRoom1, mapversion: 2 } as never, false))).toBeNull();
   });

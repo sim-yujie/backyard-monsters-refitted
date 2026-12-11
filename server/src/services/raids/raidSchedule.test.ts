@@ -213,6 +213,16 @@ describe("the due rule", () => {
     expect(raidDueCheck(dueFacts({ save: dueSave({ mapversion: 3 }) }))).toBe("mapRoom");
   });
 
+  test("guide: none while Bob's guided start is still to run or running (owner, 11 Dec 2026)", () => {
+    const guide = (state: string) => dueSave({ onboarding: { v: 1, guide: { state, step: "collect" } } } as never);
+    expect(raidDueCheck(dueFacts({ save: guide("pending") }))).toBe("guide");
+    expect(raidDueCheck(dueFacts({ save: guide("active") }))).toBe("guide");
+    expect(raidDueCheck(dueFacts({ save: guide("done") }))).toBeNull();
+    expect(raidDueCheck(dueFacts({ save: guide("skipped") }))).toBeNull();
+    // A legacy save (no record) is never held.
+    expect(raidDueCheck(dueFacts({ save: dueSave({ onboarding: null } as never) }))).toBeNull();
+  });
+
   test("level 9 and up", () => {
     const level8 = String(experiencePoints[8]! - 1);
     expect(raidDueCheck(dueFacts({ save: dueSave({ points: level8 }) }))).toBe("level");

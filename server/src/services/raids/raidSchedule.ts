@@ -8,6 +8,7 @@ import type { BuildingDataMap, BuildingHealthData } from "../../types/BuildingDa
 import { playerLevelOf } from "../base/calculateBaseLevel.js";
 import { isAttackActive } from "../base/isAttackActive.js";
 import { ATTACK_ONLINE_SECONDS, isOnline, readPresenceMarks, type PresenceMarks } from "../user/online.js";
+import { guideHolds } from "../onboarding/state.js";
 import { damagedBuildings } from "../yard/repair.js";
 import { readFightLock, type RaidFightLock } from "./raidLock.js";
 import { RAID_PREFERENCES, type RaidPreference } from "./raidPreferences.js";
@@ -377,6 +378,7 @@ export type RaidNotDue =
   | "notMainYard"
   | "mapRoom"
   | "level"
+  | "guide"
   | "sessions"
   | "notYet"
   | "tooSoon"
@@ -399,6 +401,8 @@ export interface RaidDueSave {
   storedata?: unknown;
   buildingdata?: BuildingDataMap | null;
   buildinghealthdata?: BuildingHealthData | null;
+  /** The guided start's record: no raid while it runs (`guideHolds`). */
+  onboarding?: unknown;
 }
 
 /** Everything the due rule needs, read beforehand. */
@@ -472,6 +476,8 @@ export const raidDueCheck = (facts: RaidDueFacts): RaidNotDue | null => {
   if (save.type !== BaseType.MAIN) return "notMainYard";
   if (!RAIDED_MAP_ROOMS.has(Number(save.mapversion ?? MapRoomVersion.V1))) return "mapRoom";
   if (playerLevelOf(save) < RAID_MIN_LEVEL) return "level";
+  // Bob's guided start comes first (owner, 11 Dec 2026): no raid until it is over.
+  if (guideHolds(save)) return "guide";
 
   const schedule = readSchedule(save.aiattacks);
   if (schedule.sessionsSinceLastAttack < SESSIONS_BETWEEN_RAIDS) return "sessions";

@@ -197,6 +197,8 @@ const SCHEDULE_FIELDS = [
   // The Inferno emergence's pause (`emergenceHoldsRaids`).
   "thlevel",
   "tutorialstage",
+  // Bob's guided start holds raids, the emergence and Frostmaw's chain (`guideHolds`).
+  "onboarding",
 ] as const;
 
 /**
@@ -298,6 +300,7 @@ export const raidOnPing = async (
       aiattacks: scheduled.aiattacks,
       protected: scheduled.protected,
       storedata: scheduled.storedata,
+      onboarding: scheduled.onboarding,
     },
     now,
     marks,

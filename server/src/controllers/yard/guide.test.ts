@@ -428,9 +428,38 @@ describe("the end, and skipping", () => {
     }
   });
 
-  test("a pending guide can be skipped before it starts", async () => {
+  test("no Skip for a new account: a pending guide is refused and stays put", async () => {
+    const answer = await skip();
+    expect(answer.status).toBe(409);
+    expect(answer.body).toMatchObject({ reason: "noSkip" });
+    expect(onboarding().guide.state).toBe("pending");
+    expect(db.row!.tutorialstage).toBe(0);
+  });
+
+  test("a guide started on this server has no Skip at any step, and the step stays", async () => {
+    await advance("welcome");
+    expect(onboarding().guide.noSkip).toBe(true);
+    for (const stepName of ["collect", "finish-sniper", "raid", "pick-camp", "attack", "protection"]) {
+      db.row!.onboarding = { ...onboarding(), guide: { ...onboarding().guide, step: stepName } };
+      const answer = await skip();
+      expect(answer.body).toMatchObject({ reason: "noSkip" });
+      expect(onboarding().guide).toMatchObject({ state: "active", step: stepName, noSkip: true });
+    }
+    expect(db.row!.tutorialstage).toBe(0);
+  });
+
+  test("an account whose guide started before Skip was taken away keeps it", async () => {
+    at("build-housing");
     expect((await skip()).status).toBe(200);
     expect(onboarding().guide.state).toBe("skipped");
+  });
+
+  test("the yard's answer says whether Bob may offer Skip", async () => {
+    const fresh = await advance("welcome");
+    expect((fresh.body as { onboarding?: { guide: { canSkip?: boolean } } }).onboarding?.guide.canSkip).toBe(false);
+    at("collect");
+    const old = await advance("collect");
+    expect((old.body as { onboarding?: { guide: { canSkip?: boolean } } }).onboarding?.guide.canSkip).toBe(true);
   });
 });
 

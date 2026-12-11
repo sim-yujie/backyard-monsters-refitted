@@ -2,6 +2,7 @@ import { devConfig } from "../../config/GameConfig.js";
 import type { EventDefinition } from "../../game-data/events/events.js";
 import type { BuildingDataMap } from "../../types/BuildingData.js";
 import { TUTORIAL_DONE_STAGE } from "../onboarding/guidedStart.js";
+import { guideHolds } from "../onboarding/state.js";
 import { townHallLevel } from "../yardplanner/costs.js";
 import { krallenAuraUntilOf, krallenLevelOf } from "./krallenReward.js";
 import { onMapRoom2 } from "./mr2Welcome.js";
@@ -31,6 +32,8 @@ export interface EventPlayer {
 export interface EventPlayerSave {
   buildingdata?: BuildingDataMap | null;
   tutorialstage?: unknown;
+  /** The guided start's record: while it runs, the guide is not over (`guideHolds`). */
+  onboarding?: unknown;
   champion?: unknown;
   mr2upgraded?: boolean | null;
   mapversion?: number | null;
@@ -41,7 +44,8 @@ export const eventPlayerOf = (
   skipTutorial: boolean = devConfig.skipTutorial
 ): EventPlayer => ({
   townHall: townHallLevel(save?.buildingdata),
-  tutorialDone: skipTutorial || (Number(save?.tutorialstage) || 0) >= TUTORIAL_DONE_STAGE,
+  tutorialDone:
+    !guideHolds(save ?? {}) && (skipTutorial || (Number(save?.tutorialstage) || 0) >= TUTORIAL_DONE_STAGE),
   krallenLevel: krallenLevelOf(save?.champion),
   mapRoom2: onMapRoom2(save),
   krallenAuraUntil: krallenAuraUntilOf(

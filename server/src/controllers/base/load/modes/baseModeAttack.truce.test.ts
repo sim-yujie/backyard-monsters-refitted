@@ -206,3 +206,21 @@ describe("a truce that does not bind refuses nothing", () => {
     expect(sessions.has(900)).toBe(true);
   });
 });
+
+describe("a yard whose owner is in Bob's guided start (owner, 11 Dec 2026)", () => {
+  test.each([["still to start", "pending"], ["running", "active"]])(
+    "is not attacked while the guide is %s, and nothing is written",
+    async (_what, state) => {
+      saveOf(MAIN_BASEID).onboarding = { v: 1, guide: { state, step: "collect" } };
+      await expect(attack(ATTACKER, MAIN_BASEID)).rejects.toBeDefined();
+      expect(saveOf(MAIN_BASEID)).toMatchObject({ attackid: 0, attacks: [] });
+      expect(sessions.size).toBe(0);
+    }
+  );
+
+  test("is attacked as before once the guide is over", async () => {
+    saveOf(MAIN_BASEID).onboarding = { v: 1, guide: { state: "done" } };
+    const { save } = await attack(ATTACKER, MAIN_BASEID);
+    expect(save.attackid).toBeGreaterThan(0);
+  });
+});

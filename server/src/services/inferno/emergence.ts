@@ -4,6 +4,7 @@ import { maxHp } from "../../game-rules/combat/stats.js";
 import type { BuildingDataMap, BuildingHealthData } from "../../types/BuildingData.js";
 import { harvesterHealth } from "../yard/catchUpHarvesters.js";
 import { levelOf, townHallLevel } from "../yardplanner/costs.js";
+import { guideHolds } from "../onboarding/state.js";
 import type { InfernoProgressRecord } from "./infernoProgress.js";
 
 /**
@@ -38,6 +39,8 @@ export interface CaveSave {
   /** The Town Hall's level as the column keeps it (`syncTownHallLevel`). */
   thlevel?: number | null;
   tutorialstage?: unknown;
+  /** The guided start's record (`onboarding/state.ts`): while it runs, the tutorial is not over. */
+  onboarding?: unknown;
 }
 
 /**
@@ -47,9 +50,13 @@ export interface CaveSave {
 const townHallOf = (save: CaveSave): number =>
   Math.max(townHallLevel(save.buildingdata), Number(save.thlevel) || 0);
 
-/** Whether the guided start is over, by Flash's test; always over where the dev config skips it. */
+/**
+ * Whether the guided start is over, by Flash's test; always over where the dev
+ * config skips Flash's tutorial. Never while Bob's guided start still holds
+ * the yard (`guideHolds`, owner 11 Dec 2026), whatever the dev config says.
+ */
 export const tutorialOver = (save: CaveSave, skipTutorial: boolean = devConfig.skipTutorial): boolean =>
-  skipTutorial || (Number(save.tutorialstage) || 0) > TUTORIAL_OVER_STAGE;
+  !guideHolds(save) && (skipTutorial || (Number(save.tutorialstage) || 0) > TUTORIAL_OVER_STAGE);
 
 /**
  * Whether the cave shows on the main yard: Town Hall 5 or more, or a cave
