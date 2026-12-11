@@ -3,7 +3,7 @@ title: Your living yard and Daydream
 description: Weather, 4 looks and weather sounds for your main yard in Modern, and Daydream, to leave your yard on screen.
 order: 16
 icon: /images/guides/living-card.webp
-updated: 2026-12-14
+updated: 2026-12-12
 ---
 
 In the **Modern** look, your own main yard is alive: grass and flowers sway in the wind, butterflies and birds fly over, leaves blow past and rain leaves puddles. It is for looks only: the weather changes no fight, harvester or timer.

@@ -3,7 +3,7 @@ title: Champion abilities and crystals
 description: Spend champion crystals to unlock 3 abilities each for Gorgo, Drull, Fomor and Korath.
 order: 13
 icon: /images/guides/abilities-card.webp
-updated: 2026-12-14
+updated: 2026-12-12
 ---
 
 Gorgo, Drull, Fomor and Korath each have **3 abilities**. A **champion crystal** unlocks the next one.

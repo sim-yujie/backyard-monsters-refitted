@@ -3,7 +3,7 @@ title: Moloch's raids on your Inferno yard
 description: Moloch raids your Inferno yard with his Inferno monsters. When raids come, how big they get, and what is at stake.
 order: 15
 icon: /images/guides/moloch-card.webp
-updated: 2026-12-14
+updated: 2026-12-12
 ---
 
 Wild tribes raid your main yard. Down in the Inferno, **Moloch** raids your **Inferno yard** with his Inferno monsters. Every Inferno yard gets these raids.
