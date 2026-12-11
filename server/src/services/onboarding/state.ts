@@ -45,6 +45,13 @@ export interface GuideRecord {
   startedAt?: number;
   /** Unix seconds it went `done` or `skipped`. */
   endedAt?: number;
+  /**
+   * Set when the guide starts (`welcome`, pending to active) on a server that
+   * has no Skip (owner, 11 Dec 2026, card tutorial-first): `guide/skip` is
+   * refused for good. An account already active before that keeps its Skip;
+   * a `pending` one counts as new whether or not the flag is there yet.
+   */
+  noSkip?: boolean;
 }
 
 /**
@@ -200,6 +207,7 @@ const readGuide = (raw: unknown): GuideRecord => {
   if (startedAt !== undefined) guide.startedAt = startedAt;
   const endedAt = num(raw.endedAt);
   if (endedAt !== undefined) guide.endedAt = endedAt;
+  if (raw.noSkip === true) guide.noSkip = true;
   return guide;
 };
 
@@ -309,3 +317,24 @@ export const updateOnboarding = (
 /** Whether the guided start is still to run or running (its routes are open). */
 export const guideOpen = (onboarding: Onboarding): boolean =>
   onboarding.guide.state === "pending" || onboarding.guide.state === "active";
+
+/**
+ * Whether the guide may still be skipped (`guide/skip`): only an account
+ * whose guide started before Skip was taken away (owner, 11 Dec 2026). A
+ * guide still `pending` starts under the new rule, so it never can; one that
+ * went `active` with {@link GuideRecord.noSkip} never can either.
+ */
+export const guideSkippable = (onboarding: Onboarding): boolean =>
+  onboarding.guide.state === "active" && onboarding.guide.noSkip !== true;
+
+/**
+ * Whether Bob's guided start holds the yard: it is still to run or running,
+ * so nothing that comes to the yard by itself may start (owner, 11 Dec 2026,
+ * card tutorial-first): wild raids, Frostmaw's chain, Moloch's emergence and
+ * the events that need the guide over wait until it is done or skipped.
+ * `NULL` (a legacy save, a sandbox yard) never holds.
+ *
+ * @param save - The main save, or any slice of it with `onboarding` (a slice
+ *   read without the column reads as legacy and never holds: list the column).
+ */
+export const guideHolds = (save: OnboardingSave): boolean => guideOpen(readOnboarding(save));

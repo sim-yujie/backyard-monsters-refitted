@@ -25,6 +25,36 @@ export const GAP_MS = 400;
 export const guideRunning = (state: GuideState | undefined): boolean =>
   state === "pending" || state === "active";
 
+/** The bit of a yard store {@link afterGuide} reads. */
+export interface GuideWatched {
+  readonly save: { readonly onboarding?: { readonly guide: { readonly state: GuideState } } };
+  subscribe(listener: () => void): () => void;
+}
+
+/**
+ * Runs `run` once Bob's guided start no longer holds the yard: at once when
+ * it is over (or never ran), else on the store's first change that ends it
+ * (owner, 11 Dec 2026: nothing opens by itself over the guided start).
+ * Returns the cancel, a no-op once it has run.
+ */
+export const afterGuide = (store: GuideWatched, run: () => void): (() => void) => {
+  if (!guideRunning(store.save.onboarding?.guide.state)) {
+    run();
+    return () => {};
+  }
+  let off: (() => void) | null = null;
+  off = store.subscribe(() => {
+    if (guideRunning(store.save.onboarding?.guide.state)) return;
+    off?.();
+    off = null;
+    run();
+  });
+  return () => {
+    off?.();
+    off = null;
+  };
+};
+
 /** The ones to pop up, newest first: not dismissed, not shown on this page already. */
 export const toShow = (
   list: readonly Announcement[],

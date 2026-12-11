@@ -76,6 +76,11 @@ describe("the chain's due rule", () => {
 
   test("tutorial: every player once the guided start is over, at any yard level", () => {
     expect(frostChainDueCheck(facts({}, { tutorialstage: 100 }))).toBe("tutorial");
+    // Bob's guided start holds the chain even where the dev config skips Flash's tutorial (owner, 11 Dec 2026).
+    const inGuide = { tutorialstage: 205, onboarding: { v: 1, guide: { state: "active", step: "raid" } } };
+    expect(frostChainDueCheck({ ...facts({}, inGuide as never), skipTutorial: true })).toBe("tutorial");
+    expect(frostChainDueCheck(facts({}, { tutorialstage: 205, onboarding: { v: 1, guide: { state: "pending" } } } as never))).toBe("tutorial");
+    expect(frostChainPausesWildRaids(RUN, { type: "main", mapversion: 2, ...inGuide } as never, NO_FROST_CHAIN, NOW, true)).toBe(false);
     expect(frostChainDueCheck(facts({}, { tutorialstage: 201, buildingdata: { "1": { id: 1, t: 14, l: 1 } as BuildingData } }))).toBeNull();
   });
 

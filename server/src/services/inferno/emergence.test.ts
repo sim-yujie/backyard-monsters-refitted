@@ -155,6 +155,13 @@ describe("the cave", () => {
     expect(caveShown({ buildingdata: yardOf(6), thlevel: 0, tutorialstage: 205 }, NO_INFERNO_PROGRESS, false)).toBe(true);
   });
 
+  test("no cave, so no emergence, while Bob's guided start runs (owner, 11 Dec 2026)", () => {
+    const inGuide = (state: string) => ({ thlevel: 5, tutorialstage: 205, onboarding: { v: 1, guide: { state } } });
+    expect(caveShown(inGuide("pending"), NO_INFERNO_PROGRESS, true)).toBe(false);
+    expect(caveShown(inGuide("active"), NO_INFERNO_PROGRESS, true)).toBe(false);
+    expect(caveShown(inGuide("done"), NO_INFERNO_PROGRESS, false)).toBe(true);
+  });
+
   test("the next level-up: any time at first, then 23 hours after the last, none after the fifth", () => {
     expect(nextEmergenceAt(NO_INFERNO_PROGRESS)).toBe(0);
     expect(nextEmergenceAt({ emergenceLevel: 1, emergenceLastAt: NOW })).toBe(NOW + 23 * HOUR);

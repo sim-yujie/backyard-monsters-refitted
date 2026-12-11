@@ -249,6 +249,7 @@ import type { BaiterRun } from "@/game/baiter/baiterSession";
 import { BAITER_REFUSAL_TEXT, baiterRefusalOf, baiterTestsApi, type ReceivedInvite } from "@/api/baiterTests";
 import { openFriendTestWindow, openInvitesWindow } from "@/ui/yard/BaiterInvitesWindow";
 import { setBaiterOpener } from "@/game/baiter/baiterOpener";
+import { afterGuide } from "@/game/announcements/announcementQueue";
 import { guideBus, GuideScreen } from "@/game/guide/guideBus";
 import { registerCanvasTarget, tutTarget, TutTarget, type TargetRect } from "@/game/guide/targets";
 import { footprintBox } from "@/game/yard/YardGrid";
@@ -527,6 +528,8 @@ export class YardScene implements Scene {
   private store: YardStore | null = null;
   /** Takes back this yard's offer of a place for the support reminder. */
   private stopSupportOffer: (() => void) | null = null;
+  /** The country prompt waiting for Bob's guided start to end (`afterGuide`). */
+  private stopCountryAsk: (() => void) | null = null;
   private unsubscribeStore: (() => void) | null = null;
   /** Stops showing juices in the yard (`juiceNews.ts`). */
   private unsubscribeJuice: (() => void) | null = null;
@@ -1051,6 +1054,8 @@ export class YardScene implements Scene {
     this.releaseRaidSheets?.();
     this.stopSupportOffer?.();
     this.stopSupportOffer = null;
+    this.stopCountryAsk?.();
+    this.stopCountryAsk = null;
     this.tribeBar?.close();
     this.tribeBar = null;
     this.tribePicker?.close();
@@ -1306,10 +1311,17 @@ export class YardScene implements Scene {
       }
       // Once, after login: where the player is from, for a country chat room
       // (owner 3 Nov 2026). The server sends `countryask` until it is answered or put off.
+      // Not over Bob's guided start (owner, 11 Dec 2026): it waits until the guide is over.
+      this.stopCountryAsk?.();
+      this.stopCountryAsk = null;
       if (store?.kind === "main" && response.countryask && !quietLogin()) {
-        openCountryPrompt({
-          container: context.overlay.modal,
-          onSaved: (settings) => worldChat.setCountryRoom(settings.countryChannel, settings.country),
+        this.stopCountryAsk = afterGuide(store, () => {
+          this.stopCountryAsk = null;
+          if (this.context !== context || this.store !== store) return;
+          openCountryPrompt({
+            container: context.overlay.modal,
+            onSaved: (settings) => worldChat.setCountryRoom(settings.countryChannel, settings.country),
+          });
         });
       }
       // The rare "Support the game" reminder may show only here, on the own

@@ -1555,6 +1555,12 @@ export interface Onboarding {
     step?: string;
     /** The building the guide paid for and has not finished yet, by id. */
     building?: number;
+    /**
+     * Whether Bob may offer Skip: only a guide started before Skip was taken
+     * away (owner, 11 Dec 2026). Absent once the guide is over; absent while
+     * it runs reads as no Skip.
+     */
+    canSkip?: boolean;
   };
   camp: CampState;
   /** Goals ready to claim: the Goals button's badge. */

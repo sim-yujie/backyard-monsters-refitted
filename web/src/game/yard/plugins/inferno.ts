@@ -1,4 +1,5 @@
 import { loadInfernoState, loadInfernoYard, type MolochGroup } from "@/api/inferno";
+import { guideRunning } from "@/game/announcements/announcementQueue";
 import { transferActions } from "@/api/infernoTransfer";
 import { raidApi } from "@/api/raid";
 import { prefersReducedMotion } from "@/game/attack/AttackBattleLayer";
@@ -244,7 +245,10 @@ export const infernoYardPlugin: YardPlugin = (mounts) => {
     },
     // Bob's bubble sits on the guide layer, above Moloch's words: the guided
     // start or Help's tour finishes first (Flash's cave waited for the tutorial).
+    // Bob's guided start holds it even while his bubble is hidden (the Goals
+    // panel, the Build menu); the server holds the emergence too (owner, 11 Dec 2026).
     busy: () =>
+      guideRunning(store.save.onboarding?.guide.state) ||
       popupOpen() || bobOnScreen() || scene.plannerOpen() || scene.carrying() || scene.selectedBuilding() !== null,
     moloch: (text) => closing((done) => molochDialogue(overlay.modal, text, done)),
     earthquake: () => {
