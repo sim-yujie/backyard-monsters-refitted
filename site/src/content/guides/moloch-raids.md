@@ -23,7 +23,7 @@ The **Inferno Monster Alert** shows Moloch's army and the sides it comes from.
 
 Leave the game during the fight and the raid is called off.
 
-<img class="narrow" src="/images/guides/moloch-alert.webp" alt="The Inferno Monster Alert: Moloch's army of Inferno monsters, the sides they come from, and the Engage now and Prepare defences buttons" width="720" height="720" loading="lazy">
+<img class="narrow" src="/images/guides/moloch-alert.webp" alt="The Inferno Monster Alert at Inferno level 40: 113 Inferno monsters from 4 sides, led by a level 3 Korath, with Prepare defences and Engage now" width="720" height="713" loading="lazy">
 
 ## How big a raid is
 
@@ -43,7 +43,7 @@ There is **no Threat** on the Inferno: winning or losing does not change the nex
 | 45 | 130 | 4 | 4 timed drops. Korath level 4 |
 | 50 | 152 | 4 | 5 timed drops. Korath level 6 |
 
-Moloch's monsters also get stronger with your Inferno level. Raiders still in your yard leave 3 minutes after the last drop; Korath leaves after 2 minutes if he has not fallen.
+The alert counts Korath with the monsters (113 at Inferno level 40). Moloch's monsters also get stronger with your Inferno level. Raiders still in your yard leave 3 minutes after the last drop; Korath leaves after 2 minutes if he has not fallen.
 
 ## What is at stake
 
@@ -52,7 +52,9 @@ Moloch's monsters also get stronger with your Inferno level. Raiders still in yo
 - Monsters in your **Housing Bunkers** defend, and can be lost.
 - Damaged buildings start repairing after the fight.
 
-![Moloch's monsters attacking an Inferno yard](/images/guides/moloch-fight.webp)
+![Moloch's Zagnoids, Grokus and Balthazars attacking an Inferno yard](/images/guides/moloch-fight.webp)
+
+<img class="narrow" src="/images/guides/moloch-result.webp" alt="Moloch broke through! Moloch took 61,280 Bone, 181,968 Coal, 180,457 Sulfur and 172,807 Magma. 35 damaged buildings are repairing now. 60 housed monsters were lost with a fallen Housing." width="720" height="845" loading="lazy">
 
 ## Good to know
 
