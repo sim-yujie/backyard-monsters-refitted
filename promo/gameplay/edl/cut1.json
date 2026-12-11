@@ -1,0 +1,455 @@
+{
+ "segments": [
+  {
+   "clip": "hook3",
+   "src": 1.3,
+   "dur": 2.48,
+   "z": 1.15,
+   "cx": 0.5,
+   "cy": 0.52,
+   "sfx": 2.4,
+   "punch": [
+    1.3,
+    0.35,
+    1.32
+   ],
+   "note": "hook wide"
+  },
+  {
+   "clip": "hook3",
+   "src": 3.8,
+   "dur": 2.5,
+   "z": 1.45,
+   "cx": 0.47,
+   "cy": 0.62,
+   "sfx": 2.0,
+   "punch": [
+    1.5,
+    0.3,
+    1.7
+   ],
+   "note": "hook close"
+  },
+  {
+   "clip": "tl1",
+   "src": 0.0,
+   "dur": 1.2,
+   "z": 1.25,
+   "cx": 0.5,
+   "cy": 0.53,
+   "sfx": 0,
+   "xf_in": 0.0,
+   "speed": 1.0,
+   "note": "timelapse stage 1"
+  },
+  {
+   "clip": "tl2",
+   "src": 0.0,
+   "dur": 1.2,
+   "z": 1.25,
+   "cx": 0.5,
+   "cy": 0.53,
+   "sfx": 0,
+   "xf_in": 0.2,
+   "speed": 1.0,
+   "note": "timelapse stage 2"
+  },
+  {
+   "clip": "tl3",
+   "src": 0.0,
+   "dur": 1.2,
+   "z": 1.25,
+   "cx": 0.5,
+   "cy": 0.53,
+   "sfx": 0,
+   "xf_in": 0.2,
+   "speed": 1.0,
+   "note": "timelapse stage 3"
+  },
+  {
+   "clip": "tl4",
+   "src": 0.0,
+   "dur": 1.2,
+   "z": 1.25,
+   "cx": 0.5,
+   "cy": 0.53,
+   "sfx": 0,
+   "xf_in": 0.2,
+   "speed": 1.0,
+   "note": "timelapse stage 4"
+  },
+  {
+   "clip": "tl5",
+   "src": 0.0,
+   "dur": 1.2,
+   "z": 1.25,
+   "cx": 0.5,
+   "cy": 0.53,
+   "sfx": 0,
+   "xf_in": 0.2,
+   "speed": 1.0,
+   "note": "timelapse stage 5"
+  },
+  {
+   "clip": "tl6",
+   "src": 0.0,
+   "dur": 1.2,
+   "z": 1.25,
+   "cx": 0.5,
+   "cy": 0.53,
+   "sfx": 0,
+   "xf_in": 0.2,
+   "speed": 1.0,
+   "note": "timelapse stage 6"
+  },
+  {
+   "clip": "tl7",
+   "src": 0.0,
+   "dur": 1.5,
+   "z": 1.25,
+   "cx": 0.5,
+   "cy": 0.53,
+   "sfx": 0,
+   "xf_in": 0.2,
+   "speed": 0.7,
+   "note": "timelapse stage 7"
+  },
+  {
+   "clip": "planner1",
+   "src": 0.2,
+   "dur": 1.0,
+   "z": 1.0,
+   "cx": 0.42,
+   "cy": 0.62,
+   "sfx": 0.5,
+   "punch": [
+    0.1,
+    0.7,
+    1.45
+   ],
+   "note": "planner drag"
+  },
+  {
+   "clip": "planner1",
+   "src": 1.5,
+   "dur": 1.5,
+   "z": 1.0,
+   "cx": 0.5,
+   "cy": 0.5,
+   "sfx": 0.5,
+   "note": "planner blueprint"
+  },
+  {
+   "clip": "baiterui1",
+   "src": 0.15,
+   "dur": 1.5,
+   "z": 1.55,
+   "cx": 0.5,
+   "cy": 0.47,
+   "sfx": 0.6,
+   "note": "baiter window"
+  },
+  {
+   "clip": "clD",
+   "src": 0.1,
+   "dur": 1.1,
+   "z": 1.35,
+   "cx": 0.56,
+   "cy": 0.42,
+   "sfx": 1.0,
+   "note": "baiter dock: Fill DAVE, tap"
+  },
+  {
+   "clip": "clD",
+   "src": 1.45,
+   "dur": 0.4,
+   "z": 1.7,
+   "cx": 0.32,
+   "cy": 0.3,
+   "sfx": 1.0,
+   "note": "raiders land"
+  },
+  {
+   "clip": "fog1",
+   "src": 0.0,
+   "dur": 3.0,
+   "z": 1.1,
+   "cx": 0.5,
+   "cy": 0.5,
+   "sfx": 0,
+   "note": "map room 2 fog"
+  },
+  {
+   "clip": "cage1",
+   "src": 0.35,
+   "dur": 2.0,
+   "z": 2.0,
+   "cx": 0.5,
+   "cy": 0.74,
+   "sfx": 0.6,
+   "note": "champion modes"
+  },
+  {
+   "clip": "clB",
+   "src": 0.4,
+   "dur": 2.0,
+   "z": 1.5,
+   "cx": 0.45,
+   "cy": 0.55,
+   "sfx": 1.0,
+   "punch": [
+    0.0,
+    0.25,
+    1.62
+   ],
+   "note": "Gorgo chest pound"
+  },
+  {
+   "clip": "clD",
+   "src": 2.0,
+   "dur": 1.0,
+   "z": 1.8,
+   "cx": 0.3,
+   "cy": 0.25,
+   "sfx": 1.0,
+   "note": "raiders charge"
+  },
+  {
+   "clip": "clD",
+   "src": 1.6,
+   "dur": 1.0,
+   "z": 1.5,
+   "cx": 0.35,
+   "cy": 0.3,
+   "sfx": 1.0,
+   "note": "charge"
+  },
+  {
+   "clip": "clB",
+   "src": 2.0,
+   "dur": 1.0,
+   "z": 1.7,
+   "cx": 0.4,
+   "cy": 0.6,
+   "sfx": 1.0,
+   "punch": [
+    0.5,
+    0.2,
+    1.95
+   ],
+   "note": "smash"
+  },
+  {
+   "clip": "clB",
+   "src": 3.97,
+   "dur": 1.0,
+   "z": 1.9,
+   "cx": 0.42,
+   "cy": 0.62,
+   "sfx": 0,
+   "freeze": true,
+   "punch": [
+    0.0,
+    1.0,
+    2.15
+   ],
+   "grade": "eq=brightness=-0.06:saturation=1.15",
+   "note": "STOP freeze"
+  },
+  {
+   "clip": "clB",
+   "src": 6.9,
+   "dur": 1.0,
+   "z": 1.4,
+   "cx": 0.4,
+   "cy": 0.45,
+   "sfx": 1.2,
+   "punch": [
+    0.05,
+    0.2,
+    1.65
+   ],
+   "note": "fire blast"
+  },
+  {
+   "clip": "clD",
+   "src": 3.0,
+   "dur": 0.75,
+   "z": 1.3,
+   "cx": 0.4,
+   "cy": 0.45,
+   "sfx": 1.0,
+   "note": "railgun"
+  },
+  {
+   "clip": "clB",
+   "src": 4.2,
+   "dur": 0.75,
+   "z": 1.8,
+   "cx": 0.42,
+   "cy": 0.62,
+   "sfx": 1.0,
+   "note": "Gorgo smash"
+  },
+  {
+   "clip": "clD",
+   "src": 5.9,
+   "dur": 1.0,
+   "z": 1.5,
+   "cx": 0.25,
+   "cy": 0.45,
+   "sfx": 1.0,
+   "punch": [
+    0.1,
+    0.2,
+    1.75
+   ],
+   "note": "red blast"
+  },
+  {
+   "clip": "hook3",
+   "src": 6.2,
+   "dur": 0.75,
+   "z": 1.6,
+   "cx": 0.5,
+   "cy": 0.6,
+   "sfx": 1.0,
+   "note": "tesla zaps"
+  },
+  {
+   "clip": "clD",
+   "src": 7.3,
+   "dur": 0.75,
+   "z": 1.5,
+   "cx": 0.28,
+   "cy": 0.48,
+   "sfx": 1.0,
+   "note": "blast 2"
+  },
+  {
+   "clip": "clB",
+   "src": 9.0,
+   "dur": 1.0,
+   "z": 1.8,
+   "cx": 0.45,
+   "cy": 0.58,
+   "sfx": 1.0,
+   "note": "DAVE close"
+  },
+  {
+   "clip": "clB",
+   "src": 11.3,
+   "dur": 1.0,
+   "z": 1.7,
+   "cx": 0.5,
+   "cy": 0.6,
+   "sfx": 1.0,
+   "punch": [
+    0.2,
+    0.2,
+    1.95
+   ],
+   "note": "flash"
+  },
+  {
+   "clip": "clD",
+   "src": 9.3,
+   "dur": 1.0,
+   "z": 1.6,
+   "cx": 0.22,
+   "cy": 0.32,
+   "sfx": 1.0,
+   "note": "Fomor defends"
+  },
+  {
+   "clip": "clB",
+   "src": 12.0,
+   "dur": 1.0,
+   "z": 1.4,
+   "cx": 0.45,
+   "cy": 0.55,
+   "sfx": 1.0,
+   "note": "aftermath"
+  },
+  {
+   "clip": "endpan",
+   "src": 0.5,
+   "dur": 7.02,
+   "z": 1.25,
+   "cx": 0.58,
+   "cy": 0.58,
+   "sfx": 0,
+   "grade": "eq=brightness=-0.07:saturation=0.9,gblur=sigma=2",
+   "note": "end card yard"
+  }
+ ],
+ "sfx_db": -3,
+ "max_per_100ms": 5,
+ "music_gain": [
+  [
+   0,
+   4.98,
+   -4
+  ],
+  [
+   38.0,
+   45.0,
+   0
+  ]
+ ],
+ "beds": [
+  [
+   "birds",
+   38.3,
+   6.7,
+   2,
+   0.8
+  ],
+  [
+   "breeze",
+   38.3,
+   6.7,
+   -3,
+   0.8
+  ]
+ ],
+ "callouts": [
+  {
+   "text": "Plan Your Yard",
+   "at": 12.48,
+   "dur": 2.5
+  },
+  {
+   "text": "Test Your Defenses",
+   "at": 14.98,
+   "dur": 3.0
+  },
+  {
+   "text": "New Fog of War",
+   "at": 17.98,
+   "dur": 3.0
+  },
+  {
+   "text": "Attack or Defend",
+   "at": 20.98,
+   "dur": 4.0
+  },
+  {
+   "endcard": [
+    "Backyard Monsters Revamped",
+    "Play Free in Your Browser Now",
+    "bymrevamped.com"
+   ],
+   "at": 38.45,
+   "dur": 6.55,
+   "fade": 0.3
+  }
+ ],
+ "sfx_mute": [
+  [
+   27.98,
+   28.98
+  ]
+ ],
+ "master_db": -2.2
+}

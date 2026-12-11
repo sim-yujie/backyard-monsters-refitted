@@ -29,7 +29,7 @@ def ff(*args):
 def probe_size(path):
     out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
                           "-of", "csv=p=0", path], capture_output=True, text=True).stdout.strip()
-    w, h = out.split(",")
+    w, h = out.splitlines()[0].split(",")[:2]
     return int(w), int(h)
 
 
@@ -64,7 +64,9 @@ def render_seg(seg, out):
            "-c:v", "libx264", "-preset", "fast", "-crf", "10", out)
         os.remove(out + ".png")
     else:
-        ff("-ss", f"{seg['src']:.3f}", "-i", src, "-frames:v", str(n), "-vf", f"fps={FPS}," + vf, "-an",
+        sp = seg.get("speed", 1.0)
+        pre = f"setpts=PTS/{sp},fps={FPS}," if sp != 1.0 else f"fps={FPS},"
+        ff("-ss", f"{seg['src']:.3f}", "-i", src, "-frames:v", str(n), "-vf", pre + vf, "-an",
            "-c:v", "libx264", "-preset", "fast", "-crf", "10", out)
 
 
@@ -82,7 +84,10 @@ def callout_png(text, path, size=96, colour=(255, 214, 64), sub=None):
 def endcard_png(path, title, line1, line2):
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    d.text((W // 2, 430), title, font=ImageFont.truetype(TITAN, 132), fill=(255, 214, 64), anchor="mm",
+    size = 132
+    while ImageDraw.Draw(Image.new("RGBA", (1, 1))).textlength(title, font=ImageFont.truetype(TITAN, size)) > W - 220:
+        size -= 4
+    d.text((W // 2, 430), title, font=ImageFont.truetype(TITAN, size), fill=(255, 214, 64), anchor="mm",
            stroke_width=11, stroke_fill=(35, 22, 10))
     d.text((W // 2, 610), line1, font=ImageFont.truetype(TITAN, 70), fill=(255, 255, 255), anchor="mm",
            stroke_width=8, stroke_fill=(35, 22, 10))
@@ -179,11 +184,24 @@ def mix(edl, music_path, out_wav, total):
             sfx[i:j] += s[: j - i]
             placed += 1
     sfx *= 10 ** (edl.get("sfx_db", 0) / 20)
+    for f, a, d, g, fade in edl.get("beds", []):  # the game's own ambient beds (CC0), e.g. under the end card
+        b = sound(f)[: int(d * SR)].copy() * (10 ** (g / 20))
+        k = int(fade * SR)
+        b[:k] *= np.linspace(0, 1, k)[:, None]
+        b[-k:] *= np.linspace(1, 0, k)[:, None]
+        i = int(a * SR)
+        j = min(n, i + len(b))
+        sfx[i:j] += b[: j - i]
+    for a, b in edl.get("sfx_mute", []):  # stopdowns: the effects bus fades out (40 ms) and stays silent
+        i0, i1 = int(a * SR), int(b * SR)
+        k = int(0.04 * SR)
+        sfx[max(0, i0 - k):i0] *= np.linspace(1, 0, min(k, i0))[:, None]
+        sfx[i0:i1] = 0
     # soft-limit the effects bus on its own, then sum with the music and limit the whole
     sfx = np.tanh(sfx * 1.2) / 1.2
     out = mus + sfx
     peak = np.max(np.abs(out))
-    out = np.tanh(out * 1.1) / np.tanh(1.1) * 0.89
+    out = np.tanh(out * 1.1) / np.tanh(1.1) * 0.89 * 10 ** (edl.get("master_db", 0) / 20)
     tail = int(edl.get("fade_out", 0.6) * SR)
     out[-tail:] *= np.linspace(1, 0, tail)[:, None]
     out.astype(np.float32).tofile(out_wav + ".f32")
@@ -214,16 +232,18 @@ def main():
     inputs, chains = [], []
     for f in files:
         inputs += ["-i", f]
-    label = "[0:v]"
+    for i in range(len(files)):
+        chains.append(f"[{i}:v]setpts=PTS-STARTPTS,fps={FPS},settb=AVTB,format=yuv420p[n{i}]")
+    label = "[n0]"
     t = segs[0]["dur"]
     for i in range(1, len(segs)):
         xf = segs[i].get("xf_in", 0)
         nl = f"[v{i}]"
         if xf > 0:
-            chains.append(f"{label}[{i}:v]xfade=transition=fade:duration={xf}:offset={t - xf:.4f}{nl}")
+            chains.append(f"{label}[n{i}]xfade=transition=fade:duration={xf}:offset={t - xf:.4f},settb=AVTB{nl}")
             t += segs[i]["dur"] - xf
         else:
-            chains.append(f"{label}[{i}:v]concat=n=2:v=1:a=0{nl}")
+            chains.append(f"{label}[n{i}]concat=n=2:v=1:a=0,settb=AVTB{nl}")
             t += segs[i]["dur"]
         label = nl
     total = t
