@@ -54,7 +54,7 @@ In Daydream:
 - You are **offline**: other players see you as offline, and nothing is collected or built.
 - Tap the screen, then **Back to game**. The game reloads.
 
-![Daydream at night: the yard with no buttons, and fireflies](/images/guides/living-night.webp)
+![Daydream at night: the yard under a blue night light, with no buttons on screen](/images/guides/living-night.webp)
 
 ## Good to know
 

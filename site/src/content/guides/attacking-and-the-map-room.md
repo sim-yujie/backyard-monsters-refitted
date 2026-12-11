@@ -66,7 +66,7 @@ Tap **Filter** on Map Room 2.
 
 **Only idle workers** and a Next idle run stay on until you turn them off, even after a reload. The other filters start empty each time you open the map.
 
-<img class="narrow" src="/images/guides/map-filter.webp" alt="The Map Room 2 filter: Your outposts with Only idle workers and Next idle, and Monster camps by status and tribe" width="720" height="760" loading="lazy">
+<img class="narrow" src="/images/guides/map-filter.webp" alt="The Map Room 2 filter: Only idle workers on, Next idle at 2 of 11, a button per idle outpost, Starter Kit and camp status" width="720" height="1008" loading="lazy">
 
 ## Tips for your first raids
 

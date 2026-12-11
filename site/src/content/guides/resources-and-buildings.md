@@ -57,6 +57,8 @@ Buildings damaged in an attack stop working until they are repaired. When you vi
 
 You can also tap one damaged building to repair it.
 
+<img class="narrow" src="/images/guides/repairman.webp" alt="The Call the repairman! window: Your base has 9 damaged buildings, with Start the repairs (free, up to 1 hr) and Repair Now (Shop, uses Shiny)" width="720" height="460" loading="lazy">
+
 ## Plan your layout
 
 Tap **Layout** to open the **Yard Planner**. It lets you rearrange your whole yard and save layouts to come back to later. To raise many walls at once, see [Upgrade many walls at once](/guides/upgrade-many-walls/).
