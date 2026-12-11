@@ -1,0 +1,44 @@
+[
+  {
+    "file": "c01.png",
+    "shot": 1,
+    "time": "0-4 s",
+    "caption": "That dish. One more raid."
+  },
+  {
+    "file": "c02.png",
+    "shot": 2,
+    "time": "4-8 s",
+    "caption": "The fence opens onto a world."
+  },
+  {
+    "file": "c03.png",
+    "shot": 3,
+    "time": "8-14 s",
+    "caption": "That rocky foothold could be yours."
+  },
+  {
+    "file": "c04.png",
+    "shot": 5,
+    "time": "18-24 s",
+    "caption": "Take the fight to the foothold."
+  },
+  {
+    "file": "c05.png",
+    "shot": 7,
+    "time": "28-32 s",
+    "caption": "One more piece of the map is yours."
+  },
+  {
+    "file": "c06.png",
+    "shot": 8,
+    "time": "32-36 s",
+    "caption": "There are people on this frontier."
+  },
+  {
+    "file": "c07.png",
+    "shot": 10,
+    "time": "40-44 s",
+    "caption": "Your next hill is one tab away."
+  }
+]

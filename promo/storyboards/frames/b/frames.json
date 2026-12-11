@@ -1,0 +1,44 @@
+[
+  {
+    "file": "b01.png",
+    "shot": 1,
+    "time": "0-3 s",
+    "caption": "You remember the breach."
+  },
+  {
+    "file": "b02.png",
+    "shot": 4,
+    "time": "8-12 s",
+    "caption": "Two heads change the problem."
+  },
+  {
+    "file": "b03.png",
+    "shot": 5,
+    "time": "12-16 s",
+    "caption": "The exposed tower was the gap."
+  },
+  {
+    "file": "b04.png",
+    "shot": 6,
+    "time": "16-20 s",
+    "caption": "Put the tower behind the wall."
+  },
+  {
+    "file": "b05.png",
+    "shot": 9,
+    "time": "28-32 s",
+    "caption": "Same bite, a better defence."
+  },
+  {
+    "file": "b06.png",
+    "shot": 10,
+    "time": "32-36 s",
+    "caption": "The rematch is still yours to solve."
+  },
+  {
+    "file": "b07.png",
+    "shot": 12,
+    "time": "40-44 s",
+    "caption": "Try your own answer."
+  }
+]

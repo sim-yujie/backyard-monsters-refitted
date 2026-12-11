@@ -1,0 +1,9 @@
+[
+  {"file": "a01.png", "shot": 1, "time": "0-4 s", "caption": "The place you remember."},
+  {"file": "a02.png", "shot": 3, "time": "8-12 s", "caption": "Same home, new depth."},
+  {"file": "a03.png", "shot": 5, "time": "16-22 s", "caption": "A home worth lingering in."},
+  {"file": "a04.png", "shot": 6, "time": "22-28 s", "caption": "Even the rain feels like home."},
+  {"file": "a05.png", "shot": 7, "time": "28-32 s", "caption": "Your yard, after hours."},
+  {"file": "a06.png", "shot": 8, "time": "32-36 s", "caption": "A little world in your browser."},
+  {"file": "a07.png", "shot": 10, "time": "40-44 s", "caption": "Come back in one tab."}
+]
