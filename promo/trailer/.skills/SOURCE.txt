@@ -1,0 +1,1 @@
+Copied from github.com/remotion-dev/skills @ 95b307d (2026-12-11), skill version 4.0.549. remotion-maps removed (not used).
