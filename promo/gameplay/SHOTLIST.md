@@ -48,3 +48,28 @@ Edit list: edl/cut5.json (cut 3's structure); edl/free-NN.json add the track and
 - Champion run: 28.98 Korath's Inferno Plume (korath3, unchanged) · 30.98 GORGO GROUND SLAM · 32.23 KORATH FISTS OF DOOM ·
   33.48 DRULL TWIN BITE · 34.73 FOMOR ACID SPIT · 35.98 Fomor Healing Mist + Bubble · 36.98 Korath plume again · 37.98 end card.
 - Gorgo's Chest Pound now lands centred at 23.98 (gorgo4); the 31 s ring that ran off the left edge is gone.
+
+## Pass 4: cut to 07 "Call to Adventure", no freeze, no slow motion, Build Your Empire (owner, 11 Dec)
+Cuts: review-desk/img/tg-cut-07b.mp4 (main) and tg-cut-07c.mp4 (empire as separate beats). Edit lists edl/cut07b.json, cut07c.json.
+Build: `tools/cut07.py b c`. Music: archive/free-music/07-call-to-adventure-45s.mp3 (original 161.50-206.50, unchanged window).
+07's grid: 167.2 BPM; cuts sit on its half-time pulse (0.71785 s) anchored on 29.00 s (orig 190.50). Biggest moment: the build
+breaks into full orchestra at 27.56 s (orig 189.06, +4 dB, strongest onset of the window), full level from the 29.00 downbeat.
+Every clip plays at its filmed speed; no freeze frames. Shortest shot 1.436 s (2 pulses). New takes: hook5 (full yard, game zoom 1.0),
+tlb1/3/5/7 (2 s stages, camera pulls back as the yard grows), raid5 (wide raid, Gorgo's Chest Pound), camp2 (yardtester's real
+attack on a Dreadnaut camp), emp2/emp3 (Map Room 2 moves), take1 (real takeover, not used: the game leaves the map for the new outpost).
+
+| Time (s) | 07b shot | Clip |
+|---|---|---|
+| 0.00-5.31 | Hook: the whole yard under attack from four sides, slow push | hook5 |
+| 5.31-10.34 | Build: 4 stages, 0.25 s dissolves, camera pulls back | tlb1, tlb3, tlb5, tlb7 |
+| 10.34-12.49 | Yard Planner, "Plan Your Yard" | planner1 |
+| 12.49-15.36 | Baiter window, test raiders land, "Test Your Defenses" | baiterui1, raid2 |
+| 15.36-16.80 | yardtester's real attack on a Dreadnaut camp | camp2 |
+| 16.80-21.82 | Map: from that camp (now his outpost) pull out over ~600 outposts to the fog of war, "Build Your Empire" | emp3 |
+| 21.82-23.97 | Champion Cage modes, "Attack or Defend" | cage2 |
+| 23.97-26.85 | Wide raid: Gorgo's Chest Pound ring, the charge on the west walls | raid5 |
+| 26.85-29.72 | Korath fights the Fomor, Inferno Plume erupts 27.56, next burst on 29.0 | korath3 |
+| 29.72-36.90 | Gorgo Ground Slam, Korath Fists of Doom, Drull Twin Bite, Fomor Acid Spit + Healing Mist + Bubble (one take) | gorgo4, korathF1, drull8, fomor2 |
+| 36.90-38.33 | The big blast | raid2 |
+| 38.33-45.00 | End card + 07 credit (42-45) | endpan |
+07c differs only at 15.36-21.82: emp2 (glide off the fog over the crowded map, caption) · camp2 · emp3 tail (pull-out to the fog ring).

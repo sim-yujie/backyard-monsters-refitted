@@ -1,0 +1,320 @@
+{
+ "segments": [
+  {
+   "clip": "hook5",
+   "src": 1.0,
+   "dur": 5.31,
+   "z": 1.18,
+   "cx": 0.5,
+   "cy": 0.5,
+   "sfx": 2.2,
+   "note": "hook: the whole yard under attack, slow push",
+   "punch": [
+    0.0,
+    5.31,
+    1.42
+   ]
+  },
+  {
+   "clip": "tlb1",
+   "src": 0.0,
+   "dur": 1.4437,
+   "z": 1.04,
+   "cx": 0.52,
+   "cy": 0.5,
+   "sfx": 0,
+   "note": "timelapse tlb1"
+  },
+  {
+   "clip": "tlb3",
+   "src": 0.0,
+   "dur": 1.4437,
+   "z": 1.04,
+   "cx": 0.52,
+   "cy": 0.5,
+   "sfx": 0,
+   "note": "timelapse tlb3",
+   "xf_in": 0.25
+  },
+  {
+   "clip": "tlb5",
+   "src": 0.0,
+   "dur": 1.4437,
+   "z": 1.04,
+   "cx": 0.52,
+   "cy": 0.5,
+   "sfx": 0,
+   "note": "timelapse tlb5",
+   "xf_in": 0.25
+  },
+  {
+   "clip": "tlb7",
+   "src": 0.0,
+   "dur": 1.4437,
+   "z": 1.04,
+   "cx": 0.52,
+   "cy": 0.5,
+   "sfx": 0,
+   "note": "timelapse tlb7",
+   "xf_in": 0.25
+  },
+  {
+   "clip": "planner1",
+   "src": 0.2,
+   "dur": 2.1536,
+   "z": 1.0,
+   "cx": 0.5,
+   "cy": 0.5,
+   "sfx": 0.5,
+   "note": "Yard Planner: drag, then Blueprint"
+  },
+  {
+   "clip": "baiterui1",
+   "src": 0.15,
+   "dur": 1.4357,
+   "z": 1.45,
+   "cx": 0.5,
+   "cy": 0.47,
+   "sfx": 0.6,
+   "note": "Baiter test window"
+  },
+  {
+   "clip": "raid2",
+   "src": 0.35,
+   "dur": 1.4357,
+   "z": 1.45,
+   "cx": 0.45,
+   "cy": 0.42,
+   "sfx": 1.0,
+   "note": "test raiders land (D.A.V.E.s)"
+  },
+  {
+   "clip": "emp2",
+   "src": 0.3,
+   "dur": 2.8714,
+   "z": 1.0,
+   "cx": 0.5,
+   "cy": 0.5,
+   "sfx": 0,
+   "note": "map: glide off the fog of war over the crowded map"
+  },
+  {
+   "clip": "camp2",
+   "src": 1.0,
+   "dur": 1.4357,
+   "z": 1.3,
+   "cx": 0.4,
+   "cy": 0.48,
+   "sfx": 1.0,
+   "note": "real attack on a Dreadnaut camp"
+  },
+  {
+   "clip": "emp3",
+   "src": 2.37,
+   "dur": 2.1536,
+   "z": 1.0,
+   "cx": 0.5,
+   "cy": 0.5,
+   "sfx": 0,
+   "note": "map: the empire, pulled out to the fog ring"
+  },
+  {
+   "clip": "cage2",
+   "src": 0.35,
+   "dur": 2.1536,
+   "z": 2.0,
+   "cx": 0.5,
+   "cy": 0.74,
+   "sfx": 0.6,
+   "note": "Champion Cage modes"
+  },
+  {
+   "clip": "raid5",
+   "src": 0.7,
+   "dur": 2.8714,
+   "z": 1.3,
+   "cx": 0.36,
+   "cy": 0.45,
+   "sfx": 1.0,
+   "note": "wide raid: Gorgo's Chest Pound ring, the charge",
+   "punch": [
+    0.0,
+    2.871,
+    1.5
+   ],
+   "pan": [
+    0.38,
+    0.43
+   ]
+  },
+  {
+   "clip": "korath3",
+   "src": 2.83,
+   "dur": 2.8714,
+   "z": 1.45,
+   "cx": 0.42,
+   "cy": 0.55,
+   "sfx": 1.4,
+   "note": "KORATH: fight, plume erupts on 27.56, burns through 29.0",
+   "punch": [
+    0.6,
+    1.2,
+    1.62
+   ]
+  },
+  {
+   "clip": "gorgo4",
+   "src": 3.3,
+   "dur": 1.4357,
+   "z": 1.45,
+   "cx": 0.6,
+   "cy": 0.42,
+   "sfx": 1.2,
+   "note": "GORGO GROUND SLAM"
+  },
+  {
+   "clip": "korathF1",
+   "src": 4.55,
+   "dur": 1.4357,
+   "z": 1.4,
+   "cx": 0.58,
+   "cy": 0.47,
+   "sfx": 1.2,
+   "note": "KORATH FISTS OF DOOM",
+   "cutout": [
+    [
+     4.979,
+     5.038
+    ],
+    [
+     5.279,
+     5.304
+    ]
+   ]
+  },
+  {
+   "clip": "drull8",
+   "src": 16.04,
+   "dur": 1.4357,
+   "z": 1.8,
+   "cx": 0.53,
+   "cy": 0.55,
+   "sfx": 1.2,
+   "note": "DRULL TWIN BITE (bite at +0.29 s)",
+   "cutout": [
+    [
+     16.709,
+     16.725
+    ]
+   ]
+  },
+  {
+   "clip": "fomor2",
+   "src": 0.85,
+   "dur": 2.8714,
+   "z": 1.4,
+   "cx": 0.6,
+   "cy": 0.37,
+   "sfx": 1.0,
+   "note": "FOMOR ACID SPIT (+0.27 s), then HEALING MIST + BUBBLE (+2.27 s)",
+   "pan": [
+    0.54,
+    0.42
+   ]
+  },
+  {
+   "clip": "raid2",
+   "src": 5.0,
+   "dur": 1.4357,
+   "z": 1.35,
+   "cx": 0.4,
+   "cy": 0.45,
+   "sfx": 1.0,
+   "note": "the big blast"
+  },
+  {
+   "clip": "endpan",
+   "src": 0.5,
+   "dur": 6.6689,
+   "z": 1.25,
+   "cx": 0.58,
+   "cy": 0.58,
+   "sfx": 0,
+   "note": "end card yard",
+   "grade": "eq=brightness=-0.07:saturation=0.9,gblur=sigma=2"
+  }
+ ],
+ "sfx_db": -3,
+ "max_per_100ms": 5,
+ "master_db": -3.0,
+ "music_gain": [
+  [
+   0,
+   5.31,
+   -4
+  ],
+  [
+   38.0,
+   45.0,
+   0
+  ]
+ ],
+ "beds": [
+  [
+   "birds",
+   38.3,
+   6.7,
+   2,
+   0.8
+  ],
+  [
+   "breeze",
+   38.3,
+   6.7,
+   -3,
+   0.8
+  ]
+ ],
+ "callouts": [
+  {
+   "text": "Plan Your Yard",
+   "at": 10.415,
+   "dur": 2.0
+  },
+  {
+   "text": "Test Your Defenses",
+   "at": 12.568,
+   "dur": 2.75
+  },
+  {
+   "text": "Build Your Empire",
+   "at": 15.46,
+   "dur": 2.75
+  },
+  {
+   "text": "Attack or Defend",
+   "at": 21.9,
+   "dur": 2.0
+  },
+  {
+   "endcard": [
+    "Backyard Monsters Revamped",
+    "Play Free in Your Browser Now",
+    "bymrevamped.com"
+   ],
+   "at": 38.45,
+   "dur": 6.55,
+   "fade": 0.3
+  },
+  {
+   "credit": "Music: \"Call to Adventure\" Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0 https://creativecommons.org/licenses/by/4.0/",
+   "at": 42.0,
+   "dur": 3.0,
+   "fade": 0.3
+  }
+ ],
+ "music": {
+  "file": "07-call-to-adventure-45s.mp3",
+  "offset": 161.5
+ }
+}

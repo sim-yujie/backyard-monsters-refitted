@@ -8,6 +8,7 @@ Builds a 1920x1080 60 fps trailer from the filmed 4K clips in raw/clips:
     filming (each clip's <name>.sfx.json, from the page's __effectsLog), thinned and levelled.
 EDL fields per segment: clip, src (s), dur (s), cx, cy (0..1 centre in the source), z (1 = whole frame),
   optional punch: [start_rel_s, ramp_s, z_end], freeze: true (hold the frame at src), sfx: gain (0 = none),
+  cutout: [[a, b], ...] clip seconds of frozen (stalled) game frames to drop,
   group: name (segments of one group cross-fade by `xf` seconds).
 Callouts: {text, at, dur}, {endcard: [title, line1, line2], at, dur}, or {credit: "music credit", at, dur} (small, bottom).
 """
@@ -32,6 +33,12 @@ def probe_size(path):
                           "-of", "csv=p=0", path], capture_output=True, text=True).stdout.strip()
     w, h = out.splitlines()[0].split(",")[:2]
     return int(w), int(h)
+
+
+def probe_rate(path):
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate",
+                        "-of", "csv=p=0", path], capture_output=True, text=True).stdout.strip().strip(",").split("/")
+    return float(r[0]) / float(r[1] if len(r) > 1 else 1)
 
 
 def render_seg(seg, out):
@@ -67,6 +74,11 @@ def render_seg(seg, out):
     else:
         sp = seg.get("speed", 1.0)
         pre = f"setpts=PTS/{sp},fps={FPS}," if sp != 1.0 else f"fps={FPS},"
+        cut = seg.get("cutout")  # [[a, b], ...] clip seconds where the game froze while filming (render stall): dropped,
+        if cut:                  # and the rest re-timed back to back, so the motion runs on without a hitch
+            rate = probe_rate(src)
+            keep = "+".join(f"between(t,{a - seg['src']:.4f},{b - seg['src']:.4f})" for a, b in cut)
+            pre = f"select='not({keep})',setpts=N/({rate}*TB)," + pre
         ff("-ss", f"{seg['src']:.3f}", "-i", src, "-frames:v", str(n), "-vf", pre + vf, "-an",
            "-c:v", "libx264", "-preset", "fast", "-crf", "10", out)
 
