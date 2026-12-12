@@ -122,7 +122,7 @@ export class WastelandScene implements Scene {
   /** The own pool for a View's top bar: the yard's load's, or what a View handed back. */
   private ownPool: ViewTarget["own"] = undefined;
   /** DEV only: a map with no server (`roomEntry.ts` `preview`). */
-  private preview: { readonly state: WastelandState; readonly pick: string | null } | null = null;
+  private preview: RoomEntry["preview"] | null = null;
   private textures = new Map<string, Texture>();
   private clock = 0;
   private press: { x: number; y: number } | null = null;
@@ -227,6 +227,10 @@ export class WastelandScene implements Scene {
    * his greeting once a day. Not back from a yard's View, nor in the DEV preview.
    */
   private greet(entry: RoomEntry | null): void {
+    if (this.preview?.say) {
+      this.hud?.say(frostmawSaying(this.preview.say), 0);
+      return;
+    }
     if (entry?.landed) {
       this.hud?.say(frostmawSaying(landingMoment(entry.landed, this.state)));
       return;
