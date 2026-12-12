@@ -455,9 +455,9 @@ export class WastelandRoomHud {
       fill.style.width = `${yard.damage ?? 0}%`;
       bar.append(fill, el("span", "wl-meter__mark"));
       // The same words as the View's title (review r1): the damage is the yard's, kept between attacks.
-      // Wrapped only between its two halves.
+      // Two lines: the damage, then when it clears.
       const line = el("p", "wl-card__line wl-card__line--damage");
-      line.append(el("span", "", `${yard.damage ?? 0}% destroyed (saved)`), " · ", el("span", "", "Clears at 90%"));
+      line.append(el("span", "", `${yard.damage ?? 0}% destroyed (saved)`), el("span", "", "Clears at 90%"));
       body.append(bar, line);
     } else if (yard.status === "cleared" || (yard.status === "locked" && needs.length === 0)) {
       body.append(el("p", "wl-card__line", yardLine(state, yard)));

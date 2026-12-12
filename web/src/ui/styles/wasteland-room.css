@@ -758,8 +758,9 @@
   --wl-ice: #ffd98a;
 }
 
+/* Two lines, no dot left hanging at a wrap (review r2). */
 .wl-card__line--damage > span {
-  white-space: nowrap;
+  display: block;
 }
 
 /* ── A yard's View (owner, 12 Dec 2026; `WastelandViewBar.ts`) ──────────
@@ -776,8 +777,15 @@
   z-index: 5;
 }
 
+/* Slim (review r2: the window should cover less of the yard): "Viewing only" close under the title plate, the buttons close to the frame. */
 .wl-view .panel__body {
   overflow-y: auto;
+  padding: 2px var(--space-4) 8px;
+}
+
+:root[data-skin] .wl-view .panel__titlebar,
+.wl-view .panel__titlebar {
+  padding-bottom: 0;
 }
 
 /* The close: a whole finger's width, as the map's card. */
