@@ -49,13 +49,19 @@ export interface FrostChainRecord {
   readonly riftOpenAt: number | null;
   /** Step 5 beaten at 90%+: the winter decoration was paid. */
   readonly prizeAt: number | null;
+  /**
+   * The scene step (1 or 2) whose watchers the player has seen, on any device
+   * (patch 11.1, `POST /bm/raid/frostchain/seen`); null until then, and again
+   * from the next step. Absent: not read (as null).
+   */
+  readonly seenStep?: number | null;
 }
 
 export const NO_FROST_CHAIN: FrostChainRecord = { runStart: null, step: 0, lastAt: null, riftOpenAt: null, prizeAt: null };
 
 /** The chain in the run `window`: the record's own, or a fresh one when the record is another run's. */
 export const chainInRun = (record: FrostChainRecord, window: Pick<FrostWindow, "startsAt">): FrostChainRecord =>
-  record.runStart === window.startsAt ? record : { ...record, runStart: window.startsAt, step: 0, lastAt: null };
+  record.runStart === window.startsAt ? record : { ...record, runStart: window.startsAt, step: 0, lastAt: null, seenStep: null };
 
 /** Whether the player's chain is done in this run: all five steps. */
 export const chainDone = (chain: Pick<FrostChainRecord, "step">): boolean => chain.step >= FROST_CHAIN_STEPS;
@@ -73,6 +79,13 @@ export const nextStepAt = (chain: FrostChainRecord, window: Partial<Pick<FrostWi
   if (chainDone(chain)) return null;
   return chain.lastAt === null ? 0 : chain.lastAt + chainGapSeconds(window);
 };
+
+/** Whether a step is a scene (1 the storm and the shaman, 2 with Krampus): the steps a player sees, not fights. */
+export const isSceneStep = (step: number): boolean => step === 1 || step === 2;
+
+/** Whether the player has seen the scene of the step done now ({@link FrostChainRecord.seenStep}). */
+export const sceneSeen = (chain: Pick<FrostChainRecord, "step" | "seenStep">): boolean =>
+  isSceneStep(chain.step) && chain.seenStep === chain.step;
 
 /** Whether a step brings a raid (3, 4 and 5). */
 export const isRaidStep = (step: number): boolean => step >= 3 && step <= FROST_CHAIN_STEPS;

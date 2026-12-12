@@ -10,7 +10,9 @@ import {
 } from "@/game/raid/frostChain";
 import type { YardMounts } from "../yardPlugins";
 
-vi.mock("@/api/raid", () => ({ devFrostChain: vi.fn(), makeRaidDue: vi.fn() }));
+/** The word to the server that a scene was seen (patch 11.1). */
+const api = vi.hoisted(() => ({ markFrostSceneSeen: vi.fn() }));
+vi.mock("@/api/raid", () => ({ devFrostChain: vi.fn(), makeRaidDue: vi.fn(), markFrostSceneSeen: api.markFrostSceneSeen }));
 vi.mock("@/game/classicLook", () => ({ classicLook: () => false }));
 vi.mock("@/game/raid/watcherGlide", () => ({
   GLIDE_OUT_SECONDS: 1,
@@ -133,6 +135,8 @@ beforeEach(() => {
   made.prints = [];
   made.shown = [];
   window.localStorage.clear();
+  api.markFrostSceneSeen.mockReset();
+  api.markFrostSceneSeen.mockResolvedValue({ error: 0, seen: true });
 });
 
 afterEach(() => {
@@ -356,6 +360,90 @@ describe("back until seen (owner, 10 Dec 2026), both scenes", () => {
     const stop = open(mounts);
     expect(renderer.setFrostStorm).toHaveBeenCalledTimes(1);
     await advance(DELAY + 100);
+    expect(made.watchers).toBe(1);
+    stop();
+  });
+});
+
+describe("seen per account, on any device (live patch 11.1)", () => {
+  /** The server's answer: the step done, none played on this load, and whether it was seen on this account. */
+  const told = (step: number, seen: boolean): FrostChainLoadState => ({ ...chain(step, null), seen });
+
+  for (const step of [1, 2]) {
+    it(`scene ${step}: seen on another device (the server says so): no storm, no lock, no watchers; only the prints`, async () => {
+      const { mounts, renderer, dock } = yard(told(step, true));
+      const stop = open(mounts);
+      expect(renderer.setFrostStorm).not.toHaveBeenCalled();
+      expect(sceneLocked()).toBe(false);
+      expect(dock.hasAttribute("inert")).toBe(false);
+      await advance(DELAY + SCENE + 500);
+      expect(made.watchers).toBe(0);
+      expect(made.krampus).toBe(0);
+      expect(made.shown.sort()).toEqual(step === 2 ? ["krampus", "shaman"] : ["shaman"]);
+      expect(api.markFrostSceneSeen).not.toHaveBeenCalled();
+      stop();
+    });
+  }
+
+  it("not seen anywhere: it plays, and once the watchers have faded in the server is told (and this browser keeps it too)", async () => {
+    const { mounts, renderer } = yard(told(1, false));
+    const stop = open(mounts);
+    expect(renderer.setFrostStorm).toHaveBeenCalledWith(true, "sweep");
+    expect(sceneLocked()).toBe(true);
+    await advance(DELAY + 100);
+    expect(made.watchers).toBe(1);
+    expect(api.markFrostSceneSeen).not.toHaveBeenCalled();
+    await advance(WATCHER_FADE_IN_SECONDS * 1000 + 200);
+    expect(api.markFrostSceneSeen).toHaveBeenCalledTimes(1);
+    expect(api.markFrostSceneSeen).toHaveBeenCalledWith(1);
+    expect(window.localStorage.getItem(watcherSeenKey(BASE))).toBe(String(NEXT));
+    stop();
+  });
+
+  it("the load that plays the step: the scene and the word, with step 2's number", async () => {
+    const { mounts } = yard({ ...chain(2, 2), seen: false });
+    const stop = open(mounts);
+    await advance(DELAY + 100 + WATCHER_FADE_IN_SECONDS * 1000 + 200);
+    expect(api.markFrostSceneSeen).toHaveBeenCalledWith(2);
+    stop();
+  });
+
+  it("seen in this browser before the server kept it: the server is told as the yard opens, and it does not play again", async () => {
+    window.localStorage.setItem(watcherSeenKey(BASE), String(NEXT));
+    const { mounts, renderer } = yard(told(1, false));
+    const stop = open(mounts);
+    expect(api.markFrostSceneSeen).toHaveBeenCalledTimes(1);
+    expect(api.markFrostSceneSeen).toHaveBeenCalledWith(1);
+    expect(renderer.setFrostStorm).not.toHaveBeenCalled();
+    expect(sceneLocked()).toBe(false);
+    await advance(DELAY + SCENE + 500);
+    expect(made.watchers).toBe(0);
+    expect(made.shown).toEqual(["shaman"]);
+    stop();
+    // The yard opened again on the same answer in this page: not told twice.
+    const again = yard(told(1, false));
+    const stopAgain = open(again.mounts);
+    await advance(500);
+    expect(api.markFrostSceneSeen).toHaveBeenCalledTimes(1);
+    stopAgain();
+  });
+
+  it("the word lost: this browser's mark keeps the scene from playing here, and the next visit tells the server again", async () => {
+    api.markFrostSceneSeen.mockRejectedValue(new Error("offline"));
+    const first = yard(told(1, false));
+    const stopFirst = open(first.mounts);
+    await advance(DELAY + 100 + WATCHER_FADE_IN_SECONDS * 1000 + 200);
+    expect(api.markFrostSceneSeen).toHaveBeenCalledTimes(1);
+    expect(window.localStorage.getItem(watcherSeenKey(BASE))).toBe(String(NEXT));
+    stopFirst();
+
+    api.markFrostSceneSeen.mockResolvedValue({ error: 0, seen: true });
+    const next = yard(told(1, false));
+    const stop = open(next.mounts);
+    expect(api.markFrostSceneSeen).toHaveBeenCalledTimes(2);
+    expect(next.renderer.setFrostStorm).not.toHaveBeenCalled();
+    expect(sceneLocked()).toBe(false);
+    await advance(DELAY + SCENE + 500);
     expect(made.watchers).toBe(1);
     stop();
   });
