@@ -910,8 +910,10 @@
   flex-direction: column;
   gap: var(--space-2);
   min-height: 0;
-  max-height: min(64vh, 36rem);
-  max-height: min(64dvh, 36rem);
+  /* The whole window below the top bar: the title, intro and progress take
+     about 17rem with the frame; 2.5rem spare for WebKit (layout check, 1024x560 and 980x551). */
+  max-height: min(36rem, calc(100vh - 19.5rem));
+  max-height: min(36rem, calc(100dvh - 19.5rem));
   overflow-y: auto;
   overscroll-behavior: contain;
 }
