@@ -31,7 +31,9 @@ import {
   type RoomLook,
   type RoomPainting,
 } from "@/game/wasteland/mapRoom";
-import { takeRoomEntry } from "@/game/wasteland/roomEntry";
+import type { FrostmawMoment } from "@/game/raid/frostmawLines";
+import { enterDue, frostmawSaying, landingMoment, markEnterSaid } from "@/game/raid/frostmawVoice";
+import { takeRoomEntry, type RoomEntry } from "@/game/wasteland/roomEntry";
 import { wastelandAttacker } from "@/game/wasteland/wastelandAttack";
 import { calledYard, lookTarget, ownPoolOf } from "@/game/wasteland/wastelandLook";
 import { SNOWFLAKE_LAYOUTS } from "@/game/wasteland/wastelandMap";
@@ -205,6 +207,9 @@ export class WastelandScene implements Scene {
           return marker ? camera.worldToScreen({ x: marker.spot.x, y: marker.spot.y - marker.height * 0.4 }) : null;
         },
         fit: () => this.fit(),
+        // Frostmaw's words now, at any moment of his (`frostmawLines.ts`): pictures, the layout check.
+        // `stay`: no going by itself (the layout check measures it at leisure).
+        say: (moment: FrostmawMoment, stay = false) => this.hud?.say(frostmawSaying(moment), stay ? 0 : undefined),
         covered: () => ({ ...this.hud?.covered, width: context.width, height: context.height, zoom: camera.zoom }),
       };
     }
@@ -213,6 +218,23 @@ export class WastelandScene implements Scene {
     // Back from a yard's View: its card again. DEV pictures: the preview's yard.
     const pick = this.preview?.pick ?? entry?.pick ?? null;
     if (pick && this.context === context) this.pick(pick);
+    else if (this.context === context) this.greet(entry);
+  }
+
+  /**
+   * Frostmaw's word as the room opens (owner, 12 Dec 2026; `frostmawVoice.ts`):
+   * on the attack just landed, every time; else, on the player's own map,
+   * his greeting once a day. Not back from a yard's View, nor in the DEV preview.
+   */
+  private greet(entry: RoomEntry | null): void {
+    if (entry?.landed) {
+      this.hud?.say(frostmawSaying(landingMoment(entry.landed, this.state)));
+      return;
+    }
+    const baseid = this.save?.baseid;
+    if (this.preview || this.owner !== null || !baseid || !enterDue(baseid)) return;
+    markEnterSaid(baseid);
+    this.hud?.say(frostmawSaying("enter"));
   }
 
   exit(): void {
