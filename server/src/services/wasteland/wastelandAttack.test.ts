@@ -486,7 +486,7 @@ describe("the View (owner, 12 Dec 2026)", () => {
       expect(looked.base.buildinghealthdata as object).not.toHaveProperty(key);
     }
     // Its Krampus waits in his cage, a Drift's: level 2, no crystals.
-    expect(looked.base.champion).toEqual([{ t: THRONE_KRAMPUS.t, l: 2, pl: 0, status: 0 }]);
+    expect(looked.base.champion as unknown).toEqual([{ t: THRONE_KRAMPUS.t, l: 2, pl: 0, status: 0 }]);
 
     // The very yard an attack starting now fights, field by field, but for what the View leaves out.
     const attack = await start(LEAF);
@@ -512,7 +512,7 @@ describe("the View (owner, 12 Dec 2026)", () => {
     expect((await view(LEAF)).base.champion).toEqual([]);
     const throne = await view(THRONE_BASEID);
     expect(throne.throne).toBe(true);
-    expect(throne.base.champion).toEqual([{ t: THRONE_KRAMPUS.t, l: THRONE_KRAMPUS.level, pl: THRONE_KRAMPUS.powerLevel, status: 0 }]);
+    expect(throne.base.champion as unknown).toEqual([{ t: THRONE_KRAMPUS.t, l: THRONE_KRAMPUS.level, pl: THRONE_KRAMPUS.powerLevel, status: 0 }]);
   });
 
   test("a friend's map: the gate is asked for the owner's yard; its refusal comes back as is", async () => {
