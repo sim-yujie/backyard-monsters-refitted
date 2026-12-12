@@ -18,6 +18,7 @@ describe("Brukkarg War's leaderboard (beta 12)", () => {
     const rows = [...body.querySelectorAll(".leaderboard__row")];
     expect(rows.map((one) => one.querySelector(".leaderboard__points-value")?.textContent)).toEqual(["5,025", "2,013"]);
     expect(rows[1]!.querySelector(".brukwar-board__made")?.getAttribute("aria-label")).toBe("13 waves won, 2 yards wrecked");
+    expect(rows[1]!.querySelector(".brukwar-board__made")?.textContent).toBe("13 waves · 2 yards");
     expect(rows[0]!.classList.contains("leaderboard__row--medal-1")).toBe(true);
     expect(body.querySelector(".brukwar-board__top")?.textContent).toBe("2 players");
     expect(body.textContent).toContain("Wave won: 1 pt");
@@ -30,8 +31,8 @@ describe("Brukkarg War's leaderboard (beta 12)", () => {
     expect(inTop.querySelector(".leaderboard__you")).toBeNull();
     const busy = brukwarBoardContent(busyBrukwarBoard());
     expect(busy.querySelectorAll(".leaderboard__list:not(.leaderboard__list--you) .leaderboard__row")).toHaveLength(100);
-    expect(busy.querySelector(".leaderboard__you-label")?.textContent).toBe("You: #142");
-    expect(busy.querySelector(".brukwar-board__top")?.textContent).toBe("Top 100 of 318");
+    expect(busy.querySelector(".leaderboard__you-label")?.textContent).toBe("You: #142 of 318");
+    expect(busy.querySelector(".brukwar-board__top")?.textContent).toBe("Top 100 of 318 players");
   });
 
   it("says so with no scores yet, or no run", () => {

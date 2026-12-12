@@ -49,7 +49,7 @@ export const yardsExtra = (
       if (!yards || yards.runId !== event.id) return;
       const onBoard = yards.event === "brukwar" ? () => void openBrukwarBoard({ container: modalLayer() }) : undefined;
       // Brukkarg War's score sits above both tracks when there is room for it there (astra r0, direction A).
-      if (scoreSlot && typeof yards.score === "number") scoreSlot.replaceChildren(scoreLine(yards.score, onBoard));
+      if (scoreSlot && typeof yards.score === "number") scoreSlot.replaceChildren(scoreLine(yards.score, onBoard, yards.beaten));
       slot.replaceChildren(
         yardCardBody({
           scoreInBody: !scoreSlot,

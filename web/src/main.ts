@@ -228,6 +228,17 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       return modal ? previewBrukwarBoard(modal) : null;
     };
   });
+  // Brukkarg War's arrival (beta 12): `__brukwarIntroPreview()`; `__brukwarIntroClose()` shuts it.
+  void import("@/ui/eventYards/BrukkargIntro").then(({ brukkargIntroPopup }) => {
+    (globalThis as Record<string, unknown>)["__brukwarIntroPreview"] = () => {
+      const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+      if (!modal) return null;
+      const popup = brukkargIntroPopup(() => undefined, () => undefined).mount(modal);
+      const close = () => popup.close();
+      (globalThis as Record<string, unknown>)["__brukwarIntroClose"] = close;
+      return close;
+    };
+  });
   // The map's filter panel at its busiest (owner, 9 Dec 2026): `__mapFilterPreview("few" | "many" | "nav")`.
   void import("@/ui/maproom/mapFilterPreview").then(({ previewMapFilter }) => {
     (globalThis as Record<string, unknown>)["__mapFilterPreview"] = (kind?: Parameters<typeof previewMapFilter>[1]) => {

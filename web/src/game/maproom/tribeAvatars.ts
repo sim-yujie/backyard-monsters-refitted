@@ -1,5 +1,7 @@
 import { Assets, Rectangle, Texture } from "pixi.js";
 
+import { classicLook } from "@/game/classicLook";
+
 /**
  * The four wild monster tribes' portrait art.
  *
@@ -35,6 +37,8 @@ const AVATAR_FILES: Record<string, string> = {
   Dreadnaut: "dreadnaut-256.png",
   // Beta 10's Christmas frost tribe, led by Krampus (Codex, art-samples/frost-tribe/av1).
   Frost: "frost-256.png",
+  // Beta 12's Brukkarg War boss (Codex sol, branch art/brukkarg-art). No map camp yet: the event's face.
+  Brukkarg: "brukkarg-256.png",
 };
 
 /**
@@ -52,6 +56,14 @@ export const tribePictureUrl = (tribe: string): string | null => {
   const file = AVATAR_FILES[tribe];
   return file ? urlFor(file) : null;
 };
+
+/**
+ * Brukkarg, big, in the player's look (beta 12): the Modern painting or the
+ * Classic (Flash-style) one, for his event's intro and card. The 256 square
+ * above is the Modern one cut down, for the small tribe faces.
+ */
+export const brukkargPicture = (classic: boolean = classicLook()): string =>
+  urlFor(`brukkarg-${classic ? "classic" : "modern"}.webp`);
 
 export class TribeAvatars {
   private readonly textures = new Map<string, Texture>();

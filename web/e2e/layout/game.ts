@@ -803,6 +803,20 @@ export const openClearPick = async (page: Page, state: "pick" | "crystal" = "pic
  * preview (`__brukwarBoardPreview`): a full top 100 and the player's row
  * below it.
  */
+/** Brukkarg War's arrival pop-up (dev and layout builds: `__brukwarIntroPreview`, `main.ts`). */
+export const openBrukwarIntro = async (page: Page): Promise<boolean> => {
+  const opened = await page.evaluate(() => {
+    const open = (globalThis as Record<string, unknown>)["__brukwarIntroPreview"];
+    if (typeof open !== "function") return false;
+    return typeof (open as () => unknown)() === "function";
+  });
+  if (!opened) return false;
+  await page.locator(".overlay__layer .bruk-intro .bruk-intro__view").first().waitFor({ timeout: 10_000 });
+  // The portrait decoded, so its box is measured at its size.
+  await page.waitForFunction(() => document.querySelector<HTMLImageElement>(".bruk-intro__portrait")?.complete ?? true, null, { timeout: 10_000 }).catch(() => undefined);
+  return true;
+};
+
 export const openBrukwarBoard = async (page: Page): Promise<boolean> => {
   const opened = await page.evaluate(() => {
     const open = (globalThis as Record<string, unknown>)["__brukwarBoardPreview"];
