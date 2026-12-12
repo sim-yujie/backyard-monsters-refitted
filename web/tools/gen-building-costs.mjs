@@ -45,6 +45,7 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { SPURTZ_ONE_LEVEL_TYPES } from "./lib/spurtz.mjs";
+import * as INFERNO_YARD from "./lib/infernoYard.mjs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { lineCounter, matchBrace, readIntArray, readPropsSource } from "./lib/props.mjs";
@@ -817,6 +818,44 @@ for (const [table, file, steps] of [
   centre.hccLevels = centre.steps.length === 3 ? "levels 2-3 beta 9" : "level 2 beta 9";
 }
 
+/* ── The bigger Inferno yard (owner, 5 Dec 2026, beta 12) ─────────────────────
+ *
+ * Under Hall 7-10, up to three Compounds at 1,500 each, a 6th and 7th Resource
+ * Pod, and 260-320 Blocks with levels 4 and 5. The numbers and the reasons are
+ * in `tools/lib/infernoYard.mjs`, which the combat and art generators read too.
+ * Added after the Block's hall entries are dropped above: Block levels 4 and 5
+ * keep their Under Hall, or an Under Hall 3 yard could buy them.
+ */
+{
+  const hall = infernos.find((one) => one.id === UNDER_HALL);
+  for (const one of INFERNO_YARD.UNDER_HALL_7_10) {
+    hall.steps.push({ r1: one.cost, r2: one.cost, r3: 0, r4: 0, time: one.time, re: [[UNDER_HALL, 1, one.level - 1]] });
+  }
+  hall.hp = INFERNO_YARD.underHallHp(hall.hp, `INFERNOYARDPROPS.as:${hall.line}`);
+  hall.biggerYard = "levels 7-10 beta 12";
+
+  const compound = infernos.find((one) => one.id === INFERNO_YARD.COMPOUND);
+  if (!compound || compound.steps.length !== 6) throw new Error("INFERNOYARDPROPS.as: the Compound (128) no longer has 6 levels");
+  compound.quantity = [...INFERNO_YARD.COMPOUND_QUANTITY];
+  compound.capacity = INFERNO_YARD.compoundCapacity(compound.capacity, `INFERNOYARDPROPS.as:${compound.line}`);
+  compound.biggerYard = "3 from Under Hall 9, level 6 holds 1,500 (beta 12)";
+
+  const pod = infernos.find((one) => one.id === INFERNO_YARD.RESOURCE_POD);
+  if (!pod || !pod.stats) throw new Error("INFERNOYARDPROPS.as: the Resource Pod (6) has no capacity ladder");
+  pod.quantity = [...INFERNO_YARD.RESOURCE_POD_QUANTITY];
+  pod.biggerYard = "7 from Under Hall 9 (beta 12)";
+
+  const block = infernos.find((one) => one.id === INFERNO_YARD.BLOCK);
+  if (block.steps.length !== 3 || block.hp.length !== 5) {
+    throw new Error(`INFERNOYARDPROPS.as:${block.line}: the Block no longer has 3 steps and 5 health levels`);
+  }
+  block.quantity = [...INFERNO_YARD.BLOCK_QUANTITY];
+  for (const one of INFERNO_YARD.BLOCK_4_5) {
+    block.steps.push({ r1: one.cost, r2: one.cost, r3: 0, r4: 0, time: one.time, re: [[UNDER_HALL, 1, one.hall]] });
+  }
+  block.biggerYard = "levels 4-5 and 320 Blocks beta 12";
+}
+
 /* ── Emit ─────────────────────────────────────────────────────────────────── */
 
 const re = (list) => `[${list.map((one) => `[${one.join(",")}]`).join(",")}]`;
@@ -842,7 +881,8 @@ const costRows = (list, file) =>
         `— ${entry.source ?? `${file}:${entry.line}`}${entry.mr2 ? `, Map Room 2 override ${entry.mr2}` : ""}` +
         `${entry.capped ? `, capped at level ${entry.capped} (D16)` : ""}` +
         `${entry.anyHall ? ", upgrades need no hall (beta 8)" : ""}` +
-        `${entry.hccLevels ? `, ${entry.hccLevels}` : ""}\n` +
+        `${entry.hccLevels ? `, ${entry.hccLevels}` : ""}` +
+        `${entry.biggerYard ? `, ${entry.biggerYard}` : ""}\n` +
         `  [${entry.id}, ${JSON.stringify(entry.name)}, ${JSON.stringify(entry.kind)}, ` +
         `${entry.group}, [\n` +
         entry.steps.map((one) => `    ${step(one)},`).join("\n") +
@@ -878,6 +918,14 @@ const OUTPOST_SECTION = `
  * swaps in \`INFERNOYARDPROPS._infernoYardProps\` the same way (\`:718-719\`).
  */
 export type YardKind = "main" | "outpost" | "inferno";
+
+/**
+ * The kind a yard's pictures are picked by: a {@link YardKind}, or a
+ * Frostmaw yard of the Frozen Wasteland (\`"frost"\`), which fights and reads
+ * the props as a main yard but has looks of its own where it has them
+ * (\`buildingArtTiers.ts\` \`FROST_YARD_ART\`).
+ */
+export type ArtYardKind = YardKind | "frost";
 
 /**
  * The outpost core, the outpost's Town Hall.
@@ -952,8 +1000,9 @@ const INFERNO_SECTION = `
 /**
  * The Under Hall, the Inferno yard's Town Hall. It shares the Town Hall's type
  * id, so every \`re\` names \`[14, 1, level]\` and \`quantity[level]\` is read at
- * its level, 0 to 6. It is never built, only upgraded: the server places it
- * with the Flash start layout (\`client/scripts/BASE.as:1616-1656\`).
+ * its level, 0 to 10 (levels 7-10 are beta 12's, \`tools/lib/infernoYard.mjs\`).
+ * It is never built, only upgraded: the server places it with the Flash start
+ * layout (\`client/scripts/BASE.as:1616-1656\`).
  */
 export const UNDER_HALL_TYPE = ${UNDER_HALL};
 
@@ -975,8 +1024,9 @@ ${costRows(infernos, "INFERNOYARDPROPS.as")}
 
 /**
  * \`[type, blocked, hp, fortify, capacity]\`, one per Inferno row, in the shape of
- * {@link OUTPOST_TRAIT_ROWS}. \`capacity\` is the Housing Bunker's monster room
- * (\`[200, 300, 520, 780, 1140, 1820]\`) and the blocked Flinger's and Housing's.
+ * {@link OUTPOST_TRAIT_ROWS}. \`capacity\` is the Housing Bunker's (the
+ * Compound's) monster room (\`[200, 300, 520, 780, 1140, 1500]\`, level 6 cut from
+ * Flash's 1,820 in beta 12) and the blocked Flinger's and Housing's.
  */
 export const INFERNO_TRAIT_ROWS: readonly OutpostTraitRow[] = [
 ${traitRows(infernos)}

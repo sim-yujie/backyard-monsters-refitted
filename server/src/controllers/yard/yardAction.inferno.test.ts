@@ -737,9 +737,10 @@ describe("the account's free speed-ups in the Inferno (owner, 9 Dec 2026)", () =
     expect(mainSave().credits).toBe(1000);
     expect(levelOf(buildings(infernoSave())["6"] as unknown as BuildingData)).toBe(1);
     // Nothing is kept on the Inferno row: it stays the main yard's.
-    expect(infernoSave().storedata).toEqual({});
+    // Only the beta 12 grant's mark (`compoundGrant.ts`).
+    expect(infernoSave().storedata).toEqual({ CPD6: expect.anything() });
     // The answer shows the account's count, not the main yard's other store data.
-    expect(body(answer).storedata).toEqual({ FREESP2: { q: 1 } });
+    expect(body(answer).storedata).toEqual({ FREESP2: { q: 1 }, CPD6: expect.anything() });
   });
 
   test("a free −2 h takes two hours off a long Inferno job", async () => {
@@ -835,7 +836,7 @@ describe("the account's free speed-ups in the Inferno (owner, 9 Dec 2026)", () =
     keeping({ FREESP2: { q: 3 }, FREESP3: { q: 1 } });
     yardWith(layout(1), { storedata: { BEW: { q: 2 } } });
     const state = body(await inInferno(yardStateAction)).storedata;
-    expect(state).toEqual({ BEW: { q: 2 }, FREESP2: { q: 3 }, FREESP3: { q: 1 } });
+    expect(state).toEqual({ BEW: { q: 2 }, FREESP2: { q: 3 }, FREESP3: { q: 1 }, CPD6: expect.anything() });
   });
 });
 
@@ -1069,7 +1070,7 @@ describe("the Inferno shop (STORE.as:210)", () => {
     expect(body(answer).report).toMatchObject({ item: "BR13I", amount: 100, credits: 5, inferno: true });
     expect(purse().r1).toBe(START_CAP);
     expect(mainSave().credits).toBe(995);
-    expect(infernoStore()).toEqual({});
+    expect(infernoStore()).toEqual({ CPD6: expect.anything() });
   });
 
   test("the Inferno's own items are not sold on the main yard", async () => {
