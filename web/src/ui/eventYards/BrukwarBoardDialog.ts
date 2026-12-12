@@ -123,7 +123,11 @@ export const openBrukwarBoard = (options: BrukwarBoardOptions): Popup => {
     .then((board) => {
       if (closed) return;
       popup.setContent(brukwarBoardContent(board));
-      popup.element.querySelector<HTMLElement>(".leaderboard__list .leaderboard__row--you")?.scrollIntoView?.({ block: "nearest" });
+      // The player's own row in full sight: below the top 100 it is the last thing, so the list scrolls to its end
+      // (on a phone on its side "nearest" left it under the bottom fade, own review of the r1 shots).
+      const below = popup.element.querySelector<HTMLElement>(".leaderboard__you");
+      if (below) popup.body.scrollTop = popup.body.scrollHeight;
+      else popup.element.querySelector<HTMLElement>(".leaderboard__list .leaderboard__row--you")?.scrollIntoView?.({ block: "center" });
       const list = popup.body.querySelector<HTMLOListElement>(".leaderboard__list");
       if (list) stopFade = scrollFade(popup.body, list);
     })

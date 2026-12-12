@@ -10,6 +10,8 @@ import { readRuns, startWaveRun, stopWaveRun, type WaveRun } from "../waves/wave
 import { waveEventByKey } from "../waves/waveEvents.js";
 import { waveRunEvents } from "../waves/waveRunEvents.js";
 import { planWave } from "../waves/wavePlan.js";
+import { BRUKWAR_FLASH_WAVES, BRUKWAR_STRENGTH } from "../waves/data/brukwarWaves.js";
+import { creep } from "../waves/waveTypes.js";
 import { BRUKWAR_WAVES_PER_YARD } from "../../../game-data/events/yardEvents.js";
 import { prizesDue, prizeYards } from "./yardPrizes.js";
 import { landedState, repairsAt, standingHealth, YARD_REPAIR_SECONDS, type YardState } from "./yardStore.js";
@@ -103,11 +105,27 @@ describe("yard event runs (the dashboard's event control)", () => {
     expect(war.waves.length).toBe(BRUKWAR_WAVES_PER_YARD * 5);
     expect(war.firstBonusWave).toBe(26);
     expect(war.totemType).toBeUndefined();
-    // Flash wave 1: 50 Octo-oozes and 50 Banditos; wave 10 brings six Krallen (G5), three from each side.
-    expect(planWave({ event: war, wave: 1, quarter: 0 })!.army).toEqual({ C2: 50, C6: 50 });
+    // Flash wave 1: 50 Octo-oozes and 50 Banditos, at half strength since beta 12 (BRUKWAR_STRENGTH);
+    // wave 10 brings six Krallen (G5), three from each side.
+    expect(BRUKWAR_FLASH_WAVES[0]).toEqual([creep(0, "C2", 50, 270, 6, 3), creep(0, "C6", 50, 270, 6, 3)]);
+    const first = planWave({ event: war, wave: 1, quarter: 0 })!;
+    expect(first.army).toEqual({ C2: 25, C6: 25 });
+    expect(first.events.map((one) => [one.level, one.rank ?? 0])).toEqual([[1, 0], [1, 0]]);
     const krallen = planWave({ event: war, wave: 10, quarter: 0 })!.events.filter((one) => one.champion?.t === 5);
     expect(krallen).toHaveLength(6);
     expect(planWave({ event: war, wave: 26, quarter: 0 })).toBeNull();
+  });
+
+  test("Brukkarg War's waves grow stronger: levels climb 1 to 5, champions 1 to 4, every wave at least a third of Flash's army", () => {
+    expect(BRUKWAR_STRENGTH).toHaveLength(BRUKWAR_FLASH_WAVES.length);
+    const levels = BRUKWAR_STRENGTH.map(([level]) => level);
+    expect(levels).toEqual([...levels].sort((a, b) => a - b));
+    expect([levels[0], levels.at(-1)]).toEqual([1, 5]);
+    expect(BRUKWAR_STRENGTH.map(([, , champion]) => champion)).toEqual([...BRUKWAR_STRENGTH.map(([, , c]) => c)].sort((a, b) => a - b));
+    for (const [, , , share] of BRUKWAR_STRENGTH) expect(share).toBeGreaterThanOrEqual(35);
+    const war = waveEventByKey("brukwar")!;
+    const last = planWave({ event: war, wave: 25, quarter: 0 })!;
+    expect(last.events.filter((one) => one.champion).map((one) => one.champion!.l)).toEqual([4, 4]);
   });
 });
 
