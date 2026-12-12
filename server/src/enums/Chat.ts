@@ -33,4 +33,6 @@ export enum ChatControlType {
   Mail = "mail",
   /** The owner changed the chat filter's watched words (`services/chat/watchWords.ts`): read them again. */
   WatchWords = "watch_words",
+  /** The owner switched the Telegram chat bridge on or off (`services/telegramBridge/bridgeSwitch.ts`): read it again. */
+  TelegramBridge = "telegram_bridge",
 }

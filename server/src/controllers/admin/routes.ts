@@ -36,6 +36,7 @@ import { mountAdminFrostRaidRoutes } from "./frostRaid.js";
 import { mountAdminInfernoRaidRoutes } from "./infernoRaid.js";
 import { mountAdminMaintenanceRoutes } from "./maintenance.js";
 import { mountAdminBotCheckSwitchRoutes } from "./botCheckSwitches.js";
+import { mountAdminTelegramBridgeRoutes } from "./telegramBridge.js";
 import { mountAdminStarFigureRoutes } from "./starFigures.js";
 import { mountAdminPlayerWatchRoutes } from "./playerWatch.js";
 import { flushMouseCounts } from "../../services/watch/mouseCounts.js";
@@ -238,6 +239,8 @@ export const mountAdminRoutes = (router: Router): void => {
 
   // The bot checks' on/off switches, on the Suspicious play tab (`botCheckSwitches.ts`).
   mountAdminBotCheckSwitchRoutes(router, admin, adminOnly, () => postgres.em.fork());
+  // The global chat's Telegram bridge switch and state, on the Chat page (`telegramBridge.ts`).
+  mountAdminTelegramBridgeRoutes(router, admin, adminOnly, () => postgres.em.fork());
 
   // The in-game constellation star editor (`starFigures.ts`): local test game only, 404 on live.
   mountAdminStarFigureRoutes(router, admin, adminOnly, () => postgres.em.fork());

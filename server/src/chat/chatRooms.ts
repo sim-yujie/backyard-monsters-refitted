@@ -38,6 +38,12 @@ import { ALLIANCE_CHANNEL_ALIAS, COUNTRY_CHANNEL_PREFIX, countryChannelFor } fro
 import { ChannelType, ChatControlType } from "../enums/Chat.js";
 import type { ChatControlMessage } from "./chatControl.js";
 
+/** A line {@link postMessage} took: its id (global and country rooms) and whether the chat filter hid it from others. */
+export interface PostedLine {
+  readonly id?: string;
+  readonly hidden: boolean;
+}
+
 interface ResolvedChannel {
   key: string;
   info: ChannelInfo;
@@ -202,37 +208,38 @@ export const getChannelHistory = async (channel: string, info: ChannelInfo, user
  * @param {ChatClient} client - The client sending the message.
  * @param {string} channel - The channel to post into.
  * @param {string} body - The raw message text as sent by the client.
+ * @returns {Promise<PostedLine | null>} The line's id (global rooms) and whether the filter hid it; null when refused (the client was told why).
  */
-export const postMessage = async (client: ChatClient, channel: string, body: string) => {
+export const postMessage = async (client: ChatClient, channel: string, body: string): Promise<PostedLine | null> => {
   const info = client.channels.get(channel);
 
   if (!info) {
     send(client.ws, { type: ServerMessageType.Error, code: ErrorCode.NotInChannel });
-    return;
+    return null;
   }
 
   const now = Date.now();
 
   if (now - client.lastMsgAt < RATE_LIMIT_MS) {
     send(client.ws, { type: ServerMessageType.Error, code: ErrorCode.RateLimited });
-    return;
+    return null;
   }
 
   client.lastMsgAt = now;
 
-  if (refuseIfMuted(client, now)) return;
+  if (refuseIfMuted(client, now)) return null;
 
   const said = body.slice(0, MAX_MSG_LEN).trim();
   // Players see the masked line; the dashboard keeps the player's own words (`chatWatch.ts`).
   const check = checkLine(filter, said);
   const ownBody = check.shown;
 
-  if (!ownBody) return;
+  if (!ownBody) return null;
 
   // Alliance lines are database writes, so they have an hourly limit too (issue #323).
   if (info.type === ChannelType.Alliance && !takeAllianceLine(client.userId, now)) {
     send(client.ws, { type: ServerMessageType.Error, code: ErrorCode.RateLimited });
-    return;
+    return null;
   }
 
   // The chat filter, in every public room; alliance chat stays private and unwatched (`chatFilter.ts`).
@@ -299,6 +306,8 @@ export const postMessage = async (client: ChatClient, channel: string, body: str
     ts: entry.ts,
     ...(filtered && { filter: filtered, shown: hidden ? "" : othersBody, lineId: entry.id, yardAgeHours: yardAgeHours(client, now) }),
   });
+
+  return { ...(entry.id && { id: entry.id }), hidden };
 };
 
 /** A moderator or game team account, for the filter: never new, never flagged. */

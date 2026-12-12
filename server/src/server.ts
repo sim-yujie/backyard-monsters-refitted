@@ -54,6 +54,9 @@ import { setWatchFeedDeps } from "./services/watch/watchFeed.js";
 import { startWatchState } from "./services/watch/watchState.js";
 import { startAllianceProgress } from "./services/alliance/progressFeed.js";
 import { startAlertSweep } from "./services/alerts/alertSweep.js";
+import { startTelegramBridge } from "./services/telegramBridge/bridge.js";
+import { loadBridgeSwitch } from "./services/telegramBridge/bridgeSwitch.js";
+import { postAsGameTeam } from "./chat/chatGameTeamPost.js";
 import { startDailySummary } from "./services/alerts/dailySummary.js";
 import { trackResponseTimes } from "./services/health/responseTimes.js";
 import { turnstileSecretKey } from "./services/auth/turnstile.js";
@@ -273,6 +276,19 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // TELEGRAM_CHAT_ID are set.
   const stopAlerts = startAlertSweep({ redis, sql: (query) => postgres.em.fork().execute(query) });
   if (stopAlerts) sweeps.push(["alert sweep", stopAlerts]);
+  // Global chat <-> the owner's Telegram (owner 12 Dec 2026, beta 12; `services/telegramBridge/`).
+  // Off unless TELEGRAM_CHAT_BRIDGE_TOKEN and TELEGRAM_CHAT_BRIDGE_CHAT_ID are set.
+  await loadBridgeSwitch(postgres.em.fork());
+  const stopBridge = startTelegramBridge({
+    redis,
+    subscriber: async () => {
+      const sub = new RedisClient(process.env.REDIS_URL);
+      await sub.connect();
+      return sub;
+    },
+    postAsGm: (userid, text) => postAsGameTeam(userid, text),
+  });
+  if (stopBridge) sweeps.push(["Telegram chat bridge", stopBridge]);
   // And yesterday's numbers every morning, just after 00:00 UTC (08:00 SGT).
   const stopSummary = startDailySummary({
     redis,
