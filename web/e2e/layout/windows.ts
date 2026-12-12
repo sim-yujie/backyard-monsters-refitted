@@ -24,6 +24,7 @@ import {
   openSmartMove,
   openWaveIntro,
   openWastelandRoom,
+  openWastelandViewBar,
   openYardCard,
   pressDock,
 } from "./game";
@@ -610,7 +611,7 @@ export const WINDOWS: readonly WindowCase[] = [
     panel: ".wl-room__card",
     items: null,
     tabs: false,
-    inSight: ".wl-room__title, .wl-room__back, .wl-room__zoom-btn, .wl-room__friends, .wl-card__go",
+    inSight: ".wl-room__title, .wl-room__back, .wl-room__zoom-btn, .wl-room__friends, .wl-card__view, .wl-card__go",
     open: (page) => openWastelandRoom(page, "modern"),
   },
   {
@@ -620,8 +621,27 @@ export const WINDOWS: readonly WindowCase[] = [
     panel: ".wl-room__card",
     items: null,
     tabs: false,
-    inSight: ".wl-room__title, .wl-room__back, .wl-room__zoom-btn, .wl-room__friends, .wl-card__go",
+    inSight: ".wl-room__title, .wl-room__back, .wl-room__zoom-btn, .wl-room__friends, .wl-card__view, .wl-card__go",
     open: (page) => openWastelandRoom(page, "classic"),
+  },
+  {
+    // A Frozen Wasteland yard's View bar (owner, 12 Dec 2026) at its longest, over the yard: title, why it waits, Help attack, Back.
+    id: "wasteland-view",
+    label: "Frozen Wasteland yard View bar",
+    panel: ".wl-view",
+    items: null,
+    tabs: false,
+    inSight: ".wl-view .panel__title, .wl-view__line, .wl-view__go, .wl-view__back",
+    open: (page) => openWastelandViewBar(page, "modern"),
+  },
+  {
+    id: "wasteland-view-classic",
+    label: "Frozen Wasteland yard View bar, Classic",
+    panel: ".wl-view",
+    items: null,
+    tabs: false,
+    inSight: ".wl-view .panel__title, .wl-view__line, .wl-view__go, .wl-view__back",
+    open: (page) => openWastelandViewBar(page, "classic"),
   },
 ];
 

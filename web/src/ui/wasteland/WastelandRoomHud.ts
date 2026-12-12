@@ -13,6 +13,7 @@ import {
   yardLine,
   yardName,
 } from "@/game/wasteland/wastelandMap";
+import { mayLook } from "@/game/wasteland/wastelandLook";
 import { gameIconUrl } from "@/ui/gameIcon";
 import { resourceAmount } from "@/ui/resourceIcon";
 import { Panel } from "@/ui/Panel";
@@ -32,6 +33,10 @@ import "@/ui/styles/wasteland-room.css";
 export interface RoomHudActions {
   readonly back: () => void;
   readonly attack: (yard: WastelandYard, owner: number | null) => Promise<void> | void;
+  /** A yard's View (owner, 12 Dec 2026): the yard as it is now, on the map shown (`wastelandLook.ts`). */
+  readonly view: (yard: WastelandYard) => Promise<void> | void;
+  /** A friend's call row's View: their called yard. */
+  readonly viewCall: (call: WastelandFriendCall) => Promise<void> | void;
   readonly callForHelp: (baseid: string | null) => Promise<WastelandState | null>;
   readonly openFriend: (call: WastelandFriendCall) => Promise<WastelandState | null>;
   readonly openOwn: () => Promise<WastelandState | null>;
@@ -449,11 +454,23 @@ export class WastelandRoomHud {
       const fill = el("div", "wl-meter__fill");
       fill.style.width = `${yard.damage ?? 0}%`;
       bar.append(fill, el("span", "wl-meter__mark"));
-      body.append(bar, el("p", "wl-card__line", `${yard.damage ?? 0}% damage saved · clears at 90%`));
+      // The same words as the View's title (review r1): the damage is the yard's, kept between attacks.
+      // Two lines: the damage, then when it clears.
+      const line = el("p", "wl-card__line wl-card__line--damage");
+      line.append(el("span", "", `${yard.damage ?? 0}% destroyed (saved)`), el("span", "", "Clears at 90%"));
+      body.append(bar, line);
     } else if (yard.status === "cleared" || (yard.status === "locked" && needs.length === 0)) {
       body.append(el("p", "wl-card__line", yardLine(state, yard)));
     }
     const actions = el("div", "wl-card__actions");
+    // View (owner, 12 Dec 2026): look at the yard first, next to Attack; locked and waiting yards too.
+    if (mayLook(state, yard)) {
+      const look = button("View", "btn btn--secondary wl-card__view", () => void this.actions.view(yard));
+      look.dataset["view"] = yard.baseid;
+      look.disabled = this.busy;
+      look.setAttribute("aria-label", `View ${yardName(yard)}`);
+      actions.append(look);
+    }
     if (yard.status === "open") {
       const go = button(own ? "Attack" : "Help attack", "btn btn--primary wl-card__go", () => void this.attack(yard));
       go.disabled = this.busy || (!own && state.call?.baseid !== yard.baseid);
@@ -490,6 +507,7 @@ export class WastelandRoomHud {
       row.append(
         el("span", "wl-call__name", call.username),
         el("span", "wl-call__line", `Needs help · +${state.helperShiny} Shiny`),
+        this.callView(call),
         button("Help", "btn btn--primary wl-call__go", () => void this.actions.openFriend(call).then((fresh) => fresh && this.setState(fresh))),
       );
       box.append(row);
@@ -498,6 +516,14 @@ export class WastelandRoomHud {
     if (state.owner === null) box.append(el("p", "wl-hint", `${ready} of your yards ready to attack.`));
     panel.setContent(box);
     return panel;
+  }
+
+  /** A call row's View: the friend's called yard. */
+  private callView(call: WastelandFriendCall): HTMLButtonElement {
+    const look = button("View", "btn btn--secondary wl-call__view", () => void this.actions.viewCall(call));
+    look.setAttribute("aria-label", `View ${call.username}'s called yard`);
+    look.dataset["view"] = call.baseid;
+    return look;
   }
 
   private async attack(yard: WastelandYard): Promise<void> {

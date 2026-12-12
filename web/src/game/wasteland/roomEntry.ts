@@ -1,4 +1,4 @@
-import type { BaseLoadResponse } from "@/api/types";
+import type { BaseLoadResponse, Resources } from "@/api/types";
 import type { WastelandState } from "@/api/wasteland";
 
 /**
@@ -12,6 +12,10 @@ export interface RoomEntry {
   readonly notice: string | null;
   /** Whose map to open: null for the player's own, else the friend's they went to help. */
   readonly owner: number | null;
+  /** The own pool and Shiny for a yard's View's top bar, when `save` is not handed over (back from a View). */
+  readonly own?: { readonly resources: Resources | null; readonly credits?: number | undefined } | undefined;
+  /** The yard to pick on arrival (back from its View), or null. */
+  readonly pick?: string | null;
   /** DEV only (the layout check, pictures): a map to show instead of the server's, and the yard to pick on it. */
   readonly preview?: { readonly state: WastelandState; readonly pick: string | null };
 }

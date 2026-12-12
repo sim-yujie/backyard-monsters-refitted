@@ -378,6 +378,27 @@ export class App {
           scenes.goTo(SceneName.YARD);
         };
       };
+      // `__wastelandViewBarPreview("classic")`: a Wasteland yard's View bar at its longest (title, why it waits, Help attack)
+      // over the yard on screen, with no server (the layout check); it returns its close.
+      dev["__wastelandViewBarPreview"] = async (look: "modern" | "classic" = "modern") => {
+        const { WastelandViewBar } = await import("@/ui/wasteland/WastelandViewBar");
+        const was = classicLook();
+        setClassicLook(look === "classic");
+        document.documentElement.dataset["skin"] = look === "classic" ? "flash" : "scrap";
+        const host = this.overlay?.content;
+        if (!host) return () => {};
+        const bar = new WastelandViewBar({
+          look: { owner: 2, ownerName: "agenttester", title: "Ice Throne · 100% destroyed", line: "Clear Keep 1, Keep 2, Keep 3, Keep 4, Keep 5, Keep 6 first.", go: "Help attack" },
+          onAttack: () => {},
+          onBack: () => {},
+        }).mount(host);
+        bar.setReady(true);
+        return () => {
+          bar.destroy();
+          setClassicLook(was);
+          applySkin();
+        };
+      };
     }
 
     // Every screen past sign-in keeps the player online (#242, `presenceScene.ts`)
@@ -522,7 +543,10 @@ export class App {
     this.resizeObserver = null;
     this.idle?.destroy();
     this.idle = null;
-    if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") delete (globalThis as Record<string, unknown>)["__wastelandRoomPreview"];
+    if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
+      delete (globalThis as Record<string, unknown>)["__wastelandRoomPreview"];
+      delete (globalThis as Record<string, unknown>)["__wastelandViewBarPreview"];
+    }
     if (import.meta.env.DEV) {
       const dev = globalThis as Record<string, unknown>;
       delete dev["__idle"];

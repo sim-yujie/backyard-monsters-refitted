@@ -1,5 +1,5 @@
 import { get, postJson } from "./http";
-import type { ApiEnvelope, YardResponse } from "./types";
+import type { ApiEnvelope, BaseLoadResponse, YardResponse } from "./types";
 
 /**
  * The Frozen Wasteland (Frostmaw's Christmas event, server `controllers/wasteland/`):
@@ -105,3 +105,29 @@ export const devWastelandAttack = (
   owner?: number,
 ): Promise<ApiEnvelope & { readonly cleared: boolean; readonly throneCleared: boolean; readonly helperShiny: number }> =>
   postJson(`${PATH}/dev/attack`, { baseid, damage, ...(owner !== undefined && { owner }) });
+
+/**
+ * A yard's View (owner, 12 Dec 2026), `GET /bm/wasteland/view?baseid=&owner=`
+ * (server `controllers/wasteland/wastelandAttack.ts`): the yard as the next
+ * attack would find it, damage kept, its bunkers' contents and traps left
+ * out. Any yard of the own map but a cleared one; of a friend's (`owner`),
+ * only the one they called for help on. Changes nothing on the server.
+ */
+export interface WastelandYardLook extends ApiEnvelope {
+  readonly kind: "wastelandView";
+  /** The yard, with `frostmaw: true` (drawn with the frost looks). */
+  readonly base: Partial<BaseLoadResponse>;
+  /** Whose map: null for the player's own. */
+  readonly owner: number | null;
+  readonly throne: boolean;
+  readonly status: WastelandYardStatus;
+  /** The damage earlier attacks left, 0-100. */
+  readonly damage: number;
+}
+
+export const viewWastelandYard = (baseid: string, owner: number | null): Promise<WastelandYardLook> =>
+  get<WastelandYardLook>(`${PATH}/view`, { baseid, ...(owner !== null && { owner: String(owner) }) });
+
+/** The View's answer as the yard scene reads a view load. */
+export const wastelandLookLoad = (look: WastelandYardLook): BaseLoadResponse =>
+  ({ ...look.base, frostmaw: true }) as BaseLoadResponse;

@@ -88,7 +88,13 @@ const busy = (): WastelandState =>
     }),
   );
 
-const actions = (): RoomHudActions & { attack: ReturnType<typeof vi.fn>; callForHelp: ReturnType<typeof vi.fn>; select: ReturnType<typeof vi.fn> } => ({
+const actions = (): RoomHudActions & {
+  attack: ReturnType<typeof vi.fn>;
+  callForHelp: ReturnType<typeof vi.fn>;
+  select: ReturnType<typeof vi.fn>;
+  view: ReturnType<typeof vi.fn>;
+  viewCall: ReturnType<typeof vi.fn>;
+} => ({
   back: vi.fn(),
   select: vi.fn(),
   zoom: vi.fn(),
@@ -97,6 +103,8 @@ const actions = (): RoomHudActions & { attack: ReturnType<typeof vi.fn>; callFor
   openFriend: vi.fn(async () => null),
   openOwn: vi.fn(async () => null),
   claimKrampus: vi.fn(),
+  view: vi.fn(),
+  viewCall: vi.fn(),
 });
 
 const host = (): HTMLElement => {
@@ -190,7 +198,7 @@ describe.each(["modern", "classic"] as const)("the map room's HTML, %s", (look) 
     hud.select("304");
     const card = document.querySelector(".wl-room__card")!;
     expect(card.textContent).toContain("Drift 4");
-    expect(card.textContent).toContain("42% damage saved");
+    expect(card.textContent).toContain("42% destroyed (saved)");
     const go = card.querySelector<HTMLButtonElement>("[data-attack='304']")!;
     expect(go.disabled).toBe(false);
     go.click();
@@ -235,6 +243,54 @@ describe.each(["modern", "classic"] as const)("the map room's HTML, %s", (look) 
     expect(document.querySelector(".wl-card__help")).toBeNull();
     hud.select("304");
     expect(document.querySelector<HTMLButtonElement>(".wl-room__card [data-attack='304']")!.disabled).toBe(true);
+    hud.destroy();
+  });
+
+  it("offers View on every yard of the own map but a cleared one, next to Attack (owner, 12 Dec 2026)", () => {
+    const run = actions();
+    const hud = new WastelandRoomHud(host(), run, look);
+    hud.setState(busy());
+    // Open (damaged), locked and waiting: View; Attack only on the open one.
+    for (const [baseid, attack] of [["304", true], ["325", false], ["343", false]] as const) {
+      hud.select(baseid);
+      const card = document.querySelector(".wl-room__card")!;
+      const view = card.querySelector<HTMLButtonElement>(`[data-view='${baseid}']`)!;
+      expect(view.textContent).toBe("View");
+      expect(view.disabled).toBe(false);
+      expect(card.querySelector("[data-attack]") !== null).toBe(attack);
+      view.click();
+      expect(run.view).toHaveBeenLastCalledWith(expect.objectContaining({ baseid }));
+    }
+    // Cleared: nothing kept to show.
+    hud.select("301");
+    expect(document.querySelector(".wl-room__card [data-view]")).toBeNull();
+    hud.destroy();
+  });
+
+  it("on a friend's map, View only on the yard they called on", () => {
+    const hud = new WastelandRoomHud(host(), actions(), look);
+    hud.setState({ ...busy(), owner: { userid: 7, username: "pal" }, call: { baseid: "305", at: NOW } });
+    hud.select("305");
+    expect(document.querySelector(".wl-room__card [data-view='305']")).not.toBeNull();
+    hud.select("304");
+    expect(document.querySelector(".wl-room__card [data-view]")).toBeNull();
+    hud.select("325");
+    expect(document.querySelector(".wl-room__card [data-view]")).toBeNull();
+    hud.destroy();
+  });
+
+  it("a friend's call row has View beside Help", () => {
+    const run = actions();
+    const hud = new WastelandRoomHud(host(), run, look);
+    const call = { userid: 3259, username: "FriendTest1", baseid: "319", at: NOW };
+    hud.setState({ ...busy(), friendCalls: [call] });
+    document.querySelector<HTMLButtonElement>(".wl-room__friends")!.click();
+    const row = document.querySelector(".wl-call")!;
+    const [view, help] = [...row.querySelectorAll<HTMLButtonElement>("button")];
+    expect([view!.textContent, help!.textContent]).toEqual(["View", "Help"]);
+    expect(view!.getAttribute("aria-label")).toBe("View FriendTest1's called yard");
+    view!.click();
+    expect(run.viewCall).toHaveBeenCalledWith(call);
     hud.destroy();
   });
 

@@ -97,6 +97,8 @@ type Kept = import("./wasteland.js").WastelandYardState;
 /** What the map keeps of each yard (`baseid` -> state), as the gate hands it back. */
 const kept = new Map<string, Kept>();
 const gateCalls: { attackerId: number; ownerId: number; baseid: string }[] = [];
+const viewCalls: { viewerId: number; ownerId: number; baseid: string }[] = [];
+let viewStatus: import("./wasteland.js").WastelandYardStatus = "open";
 const landCalls: Record<string, any>[] = [];
 const released: string[] = [];
 let refuseGate: string | null = null;
@@ -112,6 +114,15 @@ mock.module("./wastelandFight.js", () => ({
     if (refuseGate) throw realFight.wastelandRefusedErr(refuseGate, { baseid });
     const slot = WASTELAND_SLOTS.find((one) => one.baseid === baseid)!;
     return { slot, runStart: RUN_START, yard: wastelandYardOf(slot, ringPayout(null, slot.ring), ownerId), kept: kept.get(baseid) };
+  },
+  wastelandViewGate: async (...args: Parameters<typeof realFight.wastelandViewGate>) => {
+    if (!standIn) return realFight.wastelandViewGate(...args);
+    const { viewerId, ownerId, baseid } = args[1];
+    viewCalls.push({ viewerId, ownerId, baseid });
+    if (refuseGate) throw realFight.wastelandRefusedErr(refuseGate, { baseid });
+    const slot = WASTELAND_SLOTS.find((one) => one.baseid === baseid)!;
+    const yard = wastelandYardOf(slot, ringPayout(null, slot.ring), ownerId);
+    return { slot, runStart: RUN_START, yard, kept: kept.get(baseid), status: viewStatus };
   },
   landWastelandYard: async (...args: Parameters<typeof realFight.landWastelandYard>) => {
     if (!standIn) return realFight.landWastelandYard(...args);
@@ -159,7 +170,7 @@ mock.module("../base/combat/replayRunner.js", () => ({
   },
 }));
 
-const { startWastelandAttack } = await import("../../controllers/wasteland/wastelandAttack.js");
+const { startWastelandAttack, viewWastelandYard, wastelandYardView } = await import("../../controllers/wasteland/wastelandAttack.js");
 const { baseSave } = await import("../../controllers/base/save/baseSave.js");
 const { combatConfig } = await import("../../config/CombatConfig.js");
 const MODE = combatConfig.mode;
@@ -170,7 +181,7 @@ const { KRAMPUS_KEY, THRONE_KRAMPUS_KEY, krampusFullHp, servedWastelandYard, thr
   "./wastelandServe.js"
 );
 const { replayAbandonedAttack } = await import("../base/combat/abandonedAttack.js");
-const { FROSTIFY, THRONE_KRAMPUS, battleDefence, buildEngineYard, createBattle } = await import("../../game-rules/combat/index.js");
+const { FROSTIFY, THRONE_KRAMPUS, battleDefence, buildEngineYard, createBattle, isTrap } = await import("../../game-rules/combat/index.js");
 const { newCheckpoint } = await import("../base/attackCheckpoint.js");
 
 const outcome = (part: Partial<AbandonedOutcome>): AbandonedOutcome => ({
@@ -235,6 +246,8 @@ beforeEach(() => {
   sets.clear();
   kept.clear();
   gateCalls.length = 0;
+  viewCalls.length = 0;
+  viewStatus = "open";
   landCalls.length = 0;
   released.length = 0;
   transactions = 0;
@@ -417,6 +430,107 @@ describe("the start", () => {
     const other = WASTELAND_SLOTS[1]!.baseid;
     await start(other);
     expect(released).toEqual([`${ATTACKER}:${LEAF}:${ATTACKER}`]);
+  });
+});
+
+describe("the View (owner, 12 Dec 2026)", () => {
+  const view = (baseid: string, ownerId = ATTACKER) => viewWastelandYard(em as never, user(), { baseid, ownerId, now: now() });
+  /** A fresh yard's buildings as the attack serves them (frost towers on). */
+  const attackBase = (fresh: { buildingdata?: unknown }) =>
+    servedWastelandYard(WASTELAND_SLOTS.find((one) => one.baseid === LEAF)!, fresh as never, undefined).yard.buildingdata as Record<string, { t: number }>;
+  /** A served yard's buildings that are Monster Bunkers. */
+  const bunkersOf = (base: { buildingdata?: unknown }) =>
+    Object.values(base.buildingdata as Record<string, { t: number; m?: unknown }>).filter((one) => one.t === 22);
+  /** The fields the View leaves out or adds: the bunkers' contents, the traps, the ring's bunker academy, the caged Krampus. */
+  const shared = (base: Record<string, any>) => {
+    const { attackid: _attackid, academy: _academy, champion: _champion, ...rest } = base;
+    const entries = Object.entries(rest.buildingdata as Record<string, Record<string, unknown>>);
+    const traps = new Set(entries.filter(([, one]) => isTrap(Number(one.t))).map(([key, one]) => String(one.id ?? key)));
+    return {
+      ...rest,
+      buildingdata: Object.fromEntries(
+        entries
+          .filter(([, one]) => !isTrap(Number(one.t)))
+          .map(([key, one]) => {
+            const { m: _m, ...left } = one;
+            return [key, left];
+          })
+      ),
+      buildinghealthdata: Object.fromEntries(Object.entries(rest.buildinghealthdata ?? {}).filter(([id]) => !traps.has(id))),
+    };
+  };
+
+  test("serves the attack's own yard, kept damage and frost looks on, and the bunkers' contents left out", async () => {
+    const slot = WASTELAND_SLOTS.find((one) => one.baseid === LEAF)!;
+    const fresh = wastelandYardOf(slot, ringPayout(null, slot.ring), ATTACKER);
+    const [first, second] = Object.keys(fresh.buildingdata as object);
+    kept.set(LEAF, { health: { [first!]: 0, [second!]: 40 }, looted: { r1: 1000, r2: 0, r3: 0, r4: 0 }, damage: 45 });
+
+    const looked = await view(LEAF);
+    expect(viewCalls).toEqual([{ viewerId: ATTACKER, ownerId: ATTACKER, baseid: LEAF }]);
+    expect(looked).toMatchObject({ kind: "wastelandView", owner: null, throne: false, status: "open", damage: 45 });
+    expect(looked.base.frostmaw).toBe(true);
+    // A destroyed building stays down, a damaged one damaged.
+    expect(looked.base.buildinghealthdata).toEqual({ [first!]: 0, [second!]: 40 });
+    // The bunkers are there, standing or down, but not what is inside them; nor the ring's bunker monsters.
+    const bunkers = bunkersOf(looked.base);
+    expect(bunkers.length).toBeGreaterThan(0);
+    for (const bunker of bunkers) expect(bunker).not.toHaveProperty("m");
+    expect(JSON.stringify(looked.base)).not.toContain('"m":');
+    expect(looked.base.academy).toEqual({});
+    // Nor its traps, which the attack shows only as they fire.
+    const traps = Object.entries(attackBase(fresh)).filter(([, one]) => isTrap(Number(one.t)));
+    expect(traps.length).toBeGreaterThan(0);
+    for (const [key] of traps) {
+      expect(looked.base.buildingdata as object).not.toHaveProperty(key);
+      expect(looked.base.buildinghealthdata as object).not.toHaveProperty(key);
+    }
+    // Its Krampus waits in his cage, a Drift's: level 2, no crystals.
+    expect(looked.base.champion as unknown).toEqual([{ t: THRONE_KRAMPUS.t, l: 2, pl: 0, status: 0 }]);
+
+    // The very yard an attack starting now fights, field by field, but for what the View leaves out.
+    const attack = await start(LEAF);
+    expect(bunkersOf(attack.base).every((one) => one.m !== undefined)).toBe(true);
+    expect(shared(looked.base)).toEqual(shared(attack.base));
+  });
+
+  test("changes nothing: no lock, no session, no attack, nothing written", async () => {
+    viewStatus = "locked";
+    const looked = await view(WASTELAND_SLOTS[20]!.baseid);
+    expect(looked.status).toBe("locked");
+    expect(gateCalls).toEqual([]);
+    expect(store.size).toBe(0);
+    expect(sets.size).toBe(0);
+    expect(transactions).toBe(0);
+    expect(landCalls).toEqual([]);
+    expect(released).toEqual([]);
+    expect(await readWastelandSession(ATTACKER)).toBeNull();
+  });
+
+  test("a Krampus the last attack killed is gone from his cage; the throne's is the boss", async () => {
+    kept.set(LEAF, { health: {}, looted: { r1: 0, r2: 0, r3: 0, r4: 0 }, monsters: { [KRAMPUS_KEY]: 0 }, damage: 60 });
+    expect((await view(LEAF)).base.champion).toEqual([]);
+    const throne = await view(THRONE_BASEID);
+    expect(throne.throne).toBe(true);
+    expect(throne.base.champion as unknown).toEqual([{ t: THRONE_KRAMPUS.t, l: THRONE_KRAMPUS.level, pl: THRONE_KRAMPUS.powerLevel, status: 0 }]);
+  });
+
+  test("a friend's map: the gate is asked for the owner's yard; its refusal comes back as is", async () => {
+    const looked = await view(LEAF, FRIEND);
+    expect(viewCalls[0]).toEqual({ viewerId: ATTACKER, ownerId: FRIEND, baseid: LEAF });
+    expect(looked.owner).toBe(FRIEND);
+    refuseGate = "noCall";
+    expect((await view(LEAF, FRIEND).catch((err) => err))?.data?.reason).toBe("noCall");
+    refuseGate = "notFriend";
+    expect((await view(LEAF, 9999).catch((err) => err))?.data?.reason).toBe("notFriend");
+  });
+
+  test("the route reads baseid and owner from the query", async () => {
+    const ctx = { authUser: user(), query: { baseid: LEAF, owner: String(FRIEND) } } as unknown as Context & { body: Record<string, any> };
+    await wastelandYardView(ctx, async () => {});
+    expect(ctx.status).toBe(200);
+    expect(ctx.body).toMatchObject({ error: 0, kind: "wastelandView", owner: FRIEND });
+    expect(viewCalls[0]).toEqual({ viewerId: ATTACKER, ownerId: FRIEND, baseid: LEAF });
   });
 });
 
