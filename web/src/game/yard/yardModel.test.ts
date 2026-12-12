@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BaseLoadResponse } from "@/api/types";
 import { caveYardMargin } from "@/game/inferno/cave";
+import { pitYardMargin } from "@/game/inferno/pitText";
 import fixture from "../../../test/fixtures/baseload-sandbox-yard.json";
 import { artStateFor, BuildingCondition, readYard, TOWN_HALL_TYPE } from "./yardModel";
 import { ArtState } from "./buildingArt";
@@ -184,7 +185,8 @@ describe("whose yard it is", () => {
     expect(hell.foreign).toBe(false);
     // ENL + ENLI, as STORE.as:2346 adds them in the Inferno.
     expect(hell.expansionLevel).toBe(1);
-    expect(hell.bounds.margin).toBe(caveYardMargin(1));
+    // Moloch's Pit north of the plot (beta 12) may need more grass than the cave.
+    expect(hell.bounds.margin).toBe(Math.max(caveYardMargin(1), pitYardMargin(1)));
     const underHall = hell.buildings.find((building) => building.type === 14)!;
     expect(underHall.name).toBe("Under Hall");
     expect(underHall.footprint).toEqual([160, 160]);

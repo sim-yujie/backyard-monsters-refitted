@@ -1,7 +1,7 @@
 import { loadPit, pitOf, type PitView } from "@/api/inferno";
 import { PitSprite } from "@/game/inferno/PitSprite";
 import { openPit } from "@/game/inferno/pitEntry";
-import { PIT_TITLE, pitCentreFor, pitSealedNote } from "@/game/inferno/pitText";
+import { PIT_OPEN_NOTICE, PIT_TITLE, pitCentreFor, pitSealedNote } from "@/game/inferno/pitText";
 import { takePitWanted } from "@/game/inferno/tribeReturn";
 import { TapClickGuard } from "@/game/TapClickGuard";
 import { Popup } from "@/ui/Popup";
@@ -18,6 +18,23 @@ import { YARD_PLUGINS, type YardPlugin } from "../yardPlugins";
 
 /** Pointer travel, CSS px, above which a press is a drag (`YardInput`'s `DRAG_SLOP`). */
 const DRAG_SLOP = 6;
+
+/** Whether this browser has been shown the open pit once (`bymr.pitShown`). */
+const pitShown = (): boolean => {
+  try {
+    return globalThis.localStorage?.getItem("bymr.pitShown") === "1";
+  } catch {
+    return true;
+  }
+};
+
+const markPitShown = (): void => {
+  try {
+    globalThis.localStorage?.setItem("bymr.pitShown", "1");
+  } catch {
+    // Storage blocked: it is shown again next time.
+  }
+};
 
 const popupOpen = (): boolean => document.querySelector(".popup-backdrop") !== null;
 
@@ -100,6 +117,16 @@ export const pitYardPlugin: YardPlugin = (mounts) => {
 
   // Back from a floor's attack: the window again.
   if (takePitWanted() && pit.open) showWindow();
+  // The first time the yard opens with the pit open: the camera on it, and how to go in.
+  else if (pit.open && !pitShown()) {
+    markPitShown();
+    const yard = renderer.shown;
+    if (yard) {
+      const centre = pitCentreFor(yard.bounds.yardWidth, yard.bounds.yardHeight);
+      scene.centreOn(centre.x * 0.6, centre.y * 0.6);
+    }
+    notice(PIT_OPEN_NOTICE);
+  }
 
   if (import.meta.env.DEV) {
     (globalThis as Record<string, unknown>)["__pitPreview"] = {

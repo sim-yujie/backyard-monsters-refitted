@@ -1,4 +1,4 @@
-import { Container, Graphics } from "pixi.js";
+import { Container, Graphics, Text } from "pixi.js";
 import { depthKey, yardToWorld, type YardBounds } from "@/game/yard/YardGrid";
 import { pitCentreFor } from "./pitText";
 
@@ -19,12 +19,21 @@ import { pitCentreFor } from "./pitText";
 export class PitSprite {
   readonly view = new Container();
   private readonly art = new Graphics();
+  /** Its name over it, so it reads as a place to tap (astra r1). */
+  private readonly label = new Text({
+    text: "",
+    // The yard's own label face (`YardJobBars`); sharp when zoomed in.
+    style: { fontFamily: "Titan One, sans-serif", fontSize: 22, fill: 0xffe2b8, stroke: { color: 0x2a0f08, width: 5 } },
+    resolution: 2,
+  });
   private bounds: YardBounds | null = null;
   private open = false;
 
   constructor(open: boolean) {
     this.view.eventMode = "none";
-    this.view.addChild(this.art);
+    this.label.anchor.set(0.5, 1);
+    this.label.position.set(0, -92);
+    this.view.addChild(this.art, this.label);
     this.setOpen(open);
   }
 
@@ -41,6 +50,7 @@ export class PitSprite {
 
   setOpen(open: boolean): void {
     this.open = open;
+    this.label.text = open ? "Moloch's Pit" : "Moloch's Pit · sealed";
     this.paint();
   }
 

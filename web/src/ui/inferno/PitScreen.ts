@@ -71,8 +71,10 @@ export class PitScreen {
     this.progress.textContent =
       pit.next === null && pit.floors.length > 0 ? PIT_DONE : `Floors cleared: ${cleared} of ${pit.floors.length}`;
     this.rows.replaceChildren(...pit.floors.map((floor) => this.row(floor, pit.next)));
-    // The next floor in view, below any it scrolled past.
-    this.rows.querySelector(".pit-floor--next")?.scrollIntoView?.({ block: "nearest" });
+    // The next floor at the top of the list; the cleared ones above it a scroll away.
+    const next = this.rows.querySelector<HTMLElement>(".pit-floor--next");
+    // The body is the rows' offset parent (`position: relative`, inferno.css).
+    if (next) this.popup.body.scrollTop = Math.max(0, next.offsetTop - 4);
   }
 
   /** Lets Attack be pressed again after a start that went nowhere. */
@@ -92,10 +94,12 @@ export class PitScreen {
     badge.setAttribute("aria-hidden", "true");
     const text = element("div", "pit-floor__text");
     text.append(element("h3", "pit-floor__name", `Floor ${floor.floor}`), element("p", "pit-floor__line", floorLine(floor, state)));
-    const loot = element("p", "pit-floor__loot", `Loot: ${shortAmount(floor.loot)} of each`);
-    text.append(loot);
-    if (floor.milestone) {
-      text.append(element("p", "pit-floor__milestone", `Reward: ${milestoneText(floor.milestone)}`));
+    // A cleared floor has paid out: its row stays short.
+    if (state !== "cleared") {
+      text.append(element("p", "pit-floor__loot", `Loot: ${shortAmount(floor.loot)} of each resource`));
+      if (floor.milestone) {
+        text.append(element("p", "pit-floor__milestone", `Clear reward: ${milestoneText(floor.milestone)}`));
+      }
     }
     row.append(badge, text);
     if (state === "next") {

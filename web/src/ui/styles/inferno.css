@@ -905,6 +905,7 @@
 
 /* The intro and progress stay; only the floors scroll (layout rules). */
 .pit-window .panel__body {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -981,6 +982,7 @@
 .pit-floor__milestone {
   margin: 0;
   font-size: var(--text-sm);
+  line-height: 1.35;
 }
 
 .pit-floor__line,
@@ -1013,10 +1015,40 @@
   box-shadow: 0 0 0 1px var(--colour-danger) inset;
 }
 
+/* Locked: a quieter frame and badge, its words still readable. */
 .pit-floor--locked {
-  opacity: 0.62;
+  border-style: dashed;
+}
+
+.pit-floor--locked .pit-floor__number {
+  opacity: 0.55;
 }
 
 .pit-floor--cleared .pit-floor__number {
   border-color: var(--colour-success);
+}
+
+/* A narrow phone: Attack under the floor's words, full width. */
+@media (max-width: 30rem) {
+  .pit-floor {
+    grid-template-columns: 2.75rem minmax(0, 1fr);
+  }
+
+  .pit-floor__attack {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+}
+
+/* A short screen (a phone on its side): the intro goes, the list keeps what is left
+   below the title and the progress line (layout rules: title and close stay). */
+@media (max-height: 500px) {
+  .pit-window__intro {
+    display: none;
+  }
+
+  .pit-window .panel__body {
+    max-height: calc(100vh - 9.5rem);
+    max-height: calc(100dvh - 9.5rem);
+  }
 }

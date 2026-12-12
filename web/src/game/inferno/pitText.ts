@@ -72,7 +72,7 @@ export const shortAmount = (value: number): string => {
  */
 const MILESTONE_NAMES: Readonly<Record<string, string>> = {
   IC9: "Gobbard, a new Inferno monster",
-  pitLantern: "the Pit Lantern",
+  pitLantern: "the Pit Lantern decoration",
 };
 
 /** A milestone's words: "25 Shiny + the Pit Lantern". */
@@ -86,12 +86,12 @@ export const milestoneText = (milestone: NonNullable<PitFloorView["milestone"]>)
 /** The floor row's line under its name. */
 export const floorLine = (floor: PitFloorView, state: PitFloorState): string => {
   if (state === "cleared") return "Cleared";
-  if (state === "locked") return "Clear the floor above first";
-  return floor.best > 0 ? `${floor.best}% done · 90% clears it` : "90% damage clears it";
+  if (state === "locked") return `Locked · clear floor ${floor.floor - 1} first`;
+  return floor.best > 0 ? `Damage dealt: ${floor.best}% · clears at 90%` : "Deal 90% damage to clear it";
 };
 
 export const PIT_INTRO =
-  "Fight down Moloch's Pit one floor at a time with your Compound's monsters. 90% damage clears a floor, and the damage you do stays for your next attack.";
+  "Attack with your Compound's monsters. Deal 90% damage to clear a floor. The damage you deal to a floor stays for your next attack on it.";
 
 export const PIT_DONE = "You have cleared every open floor. Moloch is digging deeper: more floors are coming.";
 
@@ -148,9 +148,12 @@ export const PIT_RAID_TITLE = "MOLOCH GUARDS HIS PIT!";
 export const pitRaidLead = (coming: number): string => `${coming} monsters come for your yard!`;
 
 /** The alert's rule line: what winning means. */
-export const PIT_RAID_RULE = "Keep 90% of your yard standing to open his pit.";
+export const PIT_RAID_RULE = "Defend: keep 90% of your yard standing to open his pit.";
 
-export const PIT_RAID_WON = { title: "The pit is open!", line: "You held off Moloch: his pit north of your yard is open. Tap it to fight down its floors." } as const;
+export const PIT_RAID_WON = { title: "The pit is open!", line: "You held off Moloch: his pit north of your yard is open. Tap the pit to fight down its floors." } as const;
+
+/** Said once, with the camera on the pit, the first time the yard opens with the pit open. */
+export const PIT_OPEN_NOTICE = "Moloch's Pit is open! Tap it to fight down its floors.";
 
 export const PIT_RAID_LOST = {
   title: "The pit stays sealed",
