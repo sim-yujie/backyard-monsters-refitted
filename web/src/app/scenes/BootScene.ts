@@ -5,6 +5,7 @@ import { Panel } from "@/ui/Panel";
 import type { Scene, SceneContext } from "../SceneManager";
 import { SceneName } from "../sceneName";
 import { resetTokenFromLocation } from "./passwordReset";
+import { openWatchYard, watchYardParam } from "@/game/watchYard";
 
 /**
  * The first screen.
@@ -49,6 +50,9 @@ export class BootScene implements Scene {
 
     try {
       await loginWithToken(stored.token, stored.sessionType);
+      // The dashboard's Live yard (`/?watchYard=<id>`, owner only): the watched player's yard, live.
+      const watched = watchYardParam();
+      if (watched !== null) await openWatchYard(watched, () => context.goTo(SceneName.YARD)).catch(() => null);
       context.goTo(SceneName.YARD);
     } catch (caught) {
       // Maintenance: the sign-in screen says so at once, and the saved

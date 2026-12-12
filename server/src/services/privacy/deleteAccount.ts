@@ -201,6 +201,8 @@ const deleteSteps = (u: number): DeleteStep[] => [
   { label: "the dashboard's Suspicious play counts (requests, actions, hours)", table: "play_day", where: `userid = ?`, params: [u] },
   { label: "the dashboard's Suspicious play sign-in marks (hashed networks)", table: "play_link", where: `userid = ?`, params: [u] },
   { label: "the dashboard's daily empire snapshots", table: "empire_snapshot", where: `userid = ?`, params: [u] },
+  { label: "the dashboard's mouse counts (clicks, taps)", table: "play_mouse", where: `userid = ?`, params: [u] },
+  { label: "the dashboard's player watches of them, with their feeds", table: "player_watch", where: `userid = ?`, params: [u] },
   { label: "Map Room 1 neighbour lists", table: "maproom", where: `userid = ?`, params: [u] },
   { label: "inferno neighbour lists", table: "maproom_inferno", where: `userid = ?`, params: [u] },
   { label: "anti-cheat report", table: "report", where: `userid = ?`, params: [u] },
