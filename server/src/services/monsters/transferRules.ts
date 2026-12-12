@@ -1,4 +1,5 @@
 import { monsterStats } from "../../game-data/stats/monsterStats.js";
+import { INFERNO_TRAITS } from "../../game-data/buildingCosts.js";
 import { BaseType } from "../../enums/Base.js";
 import type { BuildingDataMap, BuildingHealthData } from "../../types/BuildingData.js";
 import type { JsonObject } from "../../types/JsonObject.js";
@@ -62,10 +63,14 @@ export const HOUSING_BUNKER_BUILDING_TYPE = 128;
 export const MR2_HOUSING_CAPACITY = [200, 260, 320, 380, 450, 540];
 
 /**
- * Housing Bunker capacity by level, 1..6
- * (`client/scripts/INFERNOYARDPROPS.as:6067`). Map Room 2 does not override it.
+ * Housing Bunker (Compound) capacity by level, 1..6: Flash's
+ * (`client/scripts/INFERNOYARDPROPS.as:6067`) with level 6 cut from 1,820 to
+ * 1,500 (beta 12, owner 5 Dec 2026: up to three Compounds, 4,500 in all). Read
+ * from the generated Inferno trait rows (`web/tools/lib/infernoYard.mjs`), so
+ * the client's room and the server's cannot drift. Map Room 2 does not
+ * override it.
  */
-export const HOUSING_BUNKER_CAPACITY = [200, 300, 520, 780, 1140, 1820];
+export const HOUSING_BUNKER_CAPACITY: readonly number[] = INFERNO_TRAITS[HOUSING_BUNKER_BUILDING_TYPE]?.capacity ?? [];
 
 /**
  * The "Housing Expansion" store item (`EXH`, `EXHI` in the Inferno) multiplies

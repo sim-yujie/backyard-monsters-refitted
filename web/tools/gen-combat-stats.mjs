@@ -42,6 +42,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { lineCounter, matchBrace, readIntArray, readPropsSource } from "./lib/props.mjs";
 import { spurtzLadder } from "./lib/spurtz.mjs";
+import { UNDER_HALL, underHallHp } from "./lib/infernoYard.mjs";
 import { monsterStats } from "../../server/src/game-data/stats/monsterStats.ts";
 import { championStats } from "../../server/src/game-data/stats/championStats.ts";
 import {
@@ -477,7 +478,9 @@ for (const [type, blocked, ladder, , room] of INFERNO_TRAIT_ROWS) {
   if (!entry || !main) {
     throw new Error(`INFERNOYARDPROPS.as: no entry ${type} to match its trait row`);
   }
-  const read = readIntArray(entry.text, "hp");
+  // The Under Hall's levels 7-10 are beta 12's (`lib/infernoYard.mjs`), on top of Flash's six.
+  const flashHp = readIntArray(entry.text, "hp");
+  const read = type === UNDER_HALL ? underHallHp(flashHp, `INFERNOYARDPROPS.as:${entry.line}`) : flashHp;
   if (!same(read, ladder)) {
     throw new Error(
       `INFERNOYARDPROPS.as:${entry.line}: hp reads [${read}] here, [${ladder}] in buildingCosts.ts`,

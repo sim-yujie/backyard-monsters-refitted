@@ -286,10 +286,16 @@ describe("batch wall upgrade in the Inferno", () => {
     expect(mainSave.points).toBe("0");
   });
 
-  test("stops at the Inferno ladder's top, level 3", async () => {
-    const answer = await run(upgradeWalls, { ids: "[3]", level: 4, baseid: INFERNO_BASEID });
+  test("stops at the Inferno ladder's top, level 5 (beta 12)", async () => {
+    const answer = await run(upgradeWalls, { ids: "[3]", level: 6, baseid: INFERNO_BASEID });
     expect(answer.status).toBe(400);
-    expect(answer.body.level).toBe(4);
+    expect(answer.body.level).toBe(6);
+    expect(purse()).toEqual(PURSE);
+  });
+
+  test("levels 4 and 5 wait for Under Hall 8 and 10 (beta 12)", async () => {
+    const answer = await run(upgradeWalls, { ids: "[3]", level: 4, baseid: INFERNO_BASEID });
+    expect(answer.status).toBe(409);
     expect(purse()).toEqual(PURSE);
   });
 

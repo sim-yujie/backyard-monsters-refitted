@@ -106,7 +106,10 @@ export interface BattleAttacker extends LootAttacker {
  * either and landed after the Frostmaw event (its frost defences and the
  * owned Krampus) was merged in. So does the Frostmaw merge's own,
  * `6c06b68b18898d29`: an attack started on it and landed after the
- * Wasteland's frost bunkers (12 Dec 2026) went in.
+ * Wasteland's frost bunkers (12 Dec 2026) went in. So does the same with the
+ * frost bunkers, `3786c1502abf5f77`, in each list below: the bigger Inferno
+ * yard (beta 12: the Under Hall's health at levels 7-10, the Compound's level
+ * 6 room at 1,500) replaced it.
  */
 const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
   "92ea2dbbfe06531c",
@@ -131,6 +134,7 @@ const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
   "dfe1f6888b18c567",
   "cdae5a3832b6b6e9",
   "6c06b68b18898d29",
+  "3786c1502abf5f77",
 ];
 
 /**
@@ -179,6 +183,7 @@ const WHOLE_ZOMBIE_HEALTH_RULES_SINCE_9_4: readonly string[] = [
   "dfe1f6888b18c567",
   "cdae5a3832b6b6e9",
   "6c06b68b18898d29",
+  "3786c1502abf5f77",
 ];
 
 /**
@@ -218,6 +223,7 @@ const WALL_STOPS_CHASE_RULES_10_2: readonly string[] = [
   "dfe1f6888b18c567",
   "cdae5a3832b6b6e9",
   "6c06b68b18898d29",
+  "3786c1502abf5f77",
 ];
 
 /**
@@ -231,7 +237,12 @@ const WALL_STOPS_CHASE_RULES_10_2: readonly string[] = [
  * started on any of them and landed after keeps it. When a later change moves
  * the version again, list the one it replaces here.
  */
-const FOOTPRINT_CELLS_RULES: readonly string[] = ["dfe1f6888b18c567", "cdae5a3832b6b6e9", "6c06b68b18898d29"];
+const FOOTPRINT_CELLS_RULES: readonly string[] = [
+  "dfe1f6888b18c567",
+  "cdae5a3832b6b6e9",
+  "6c06b68b18898d29",
+  "3786c1502abf5f77",
+];
 
 /**
  * The older rules versions that already fight Krallen by patch 8.6's rules
