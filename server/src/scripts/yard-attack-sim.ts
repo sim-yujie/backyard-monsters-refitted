@@ -121,10 +121,27 @@ if (import.meta.main) {
     const had = biggest.get(line.attacker);
     if (!had || armySpace(line) > armySpace(had)) biggest.set(line.attacker, line);
   }
+  // `--copy <yards.jsonl>`: the fifth yard, each attacker's own yard as the event copies it.
+  const copyFile = arg("copy", "");
+  const ownYards = new Map<number, SaveData>();
+  if (copyFile) {
+    for (const line of readFileSync(copyFile, "utf8").split("\n").filter(Boolean)) {
+      const own = JSON.parse(line) as { userid: number; buildingdata: Record<string, Record<string, unknown>>; academy: unknown; champion: unknown };
+      const buildingdata = Object.fromEntries(Object.entries(own.buildingdata).map(([id, b]) => [id, { ...b, st: undefined }]));
+      ownYards.set(own.userid, { baseid: "905", buildingdata, academy: own.academy, champion: own.champion, resources: {} } as unknown as SaveData);
+    }
+  }
   [...biggest.values()].forEach((army, index) => {
     if (index % shards !== shard) return;
     if (Number(arg("minth", "0")) > army.th) return;
     const row: Record<string, unknown> = { attacker: army.attacker, th: army.th, space: armySpace(army) };
+    if (copyFile) {
+      const own = ownYards.get(army.attacker);
+      if (!own) return;
+      row["905"] = attacksToFell(own, army, max).attacks;
+      console.log(JSON.stringify(row));
+      return;
+    }
     for (const id of yards) {
       const yard = yardMap.get(id)!;
       row[id] = attacksToFell(yard, army, max).attacks;

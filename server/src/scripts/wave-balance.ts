@@ -68,13 +68,31 @@ export const runYard = (event: WaveEventDefinition, yard: YardLine, tries: numbe
  * tries: one line per yard, `pass[wave][level - 1]` 0 or 1. The tuning aid
  * behind `BRUKWAR_STRENGTH` (`data/brukwarWaves.ts`).
  */
-const probeYard = (event: WaveEventDefinition, yard: YardLine, tries: number, now: number, flash: WaveEventDefinition["waves"]) => {
+const PROBE_SHARES = [100, 70, 50, 35];
+
+const probeYard = (
+  event: WaveEventDefinition,
+  yard: YardLine,
+  tries: number,
+  now: number,
+  flash: WaveEventDefinition["waves"],
+  strength: readonly (readonly number[])[] | null
+) => {
   const defence = defenderForcesOf({ buildingdata: yard.buildingdata, academy: yard.academy, champion: yard.champion, storedata: yard.storedata, now });
   return flash.map((groups, index) =>
-    [1, 2, 3, 4, 5, 6].map((level) => {
+    (strength ? PROBE_SHARES : [1, 2, 3, 4, 5, 6]).map((step) => {
+      // By level (rank 0), or with `--share` at the wave's own strength by share of its counts.
+      const [level, rank, champion] = strength ? (strength[index] as [number, number, number]) : [step, 0, step];
+      const share = strength ? step : 100;
       const at: WaveEventDefinition = {
         ...event,
-        waves: [groups.map((group) => (group.kind === "creep" ? { ...group, level, rank: 0 } : { ...group, level }))],
+        waves: [
+          groups.map((group) =>
+            group.kind === "creep"
+              ? { ...group, level, rank, count: Math.max(1, Math.round((group.count * share) / 100)) }
+              : { ...group, level: champion }
+          ),
+        ],
       };
       for (let attempt = 0; attempt < tries; attempt += 1) {
         const plan = planWave({ event: at, wave: 1, quarter: attempt % 4 })!;
@@ -94,8 +112,9 @@ const probeYard = (event: WaveEventDefinition, yard: YardLine, tries: number, no
 };
 
 if (import.meta.main && process.argv.includes("--probe")) {
-  const { BRUKWAR_FLASH_WAVES } = await import("../services/events/waves/data/brukwarWaves.js");
+  const { BRUKWAR_FLASH_WAVES, BRUKWAR_STRENGTH } = await import("../services/events/waves/data/brukwarWaves.js");
   const event = waveEventByKey("brukwar")!;
+  const strength = process.argv.includes("--share") ? BRUKWAR_STRENGTH : null;
   const [shard, shards] = arg("shard", "0/1").split("/").map(Number);
   const now = Math.floor(Date.now() / 1000);
   readFileSync(process.argv[2], "utf8")
@@ -104,11 +123,14 @@ if (import.meta.main && process.argv.includes("--probe")) {
     .forEach((line, index) => {
       if (index % shards !== shard) return;
       const yard = JSON.parse(line) as YardLine;
-      console.log(JSON.stringify({ userid: yard.userid, th: yard.th, pass: probeYard(event, yard, Number(arg("tries", "2")), now, BRUKWAR_FLASH_WAVES) }));
+      console.log(JSON.stringify({ userid: yard.userid, th: yard.th, pass: probeYard(event, yard, Number(arg("tries", "2")), now, BRUKWAR_FLASH_WAVES, strength) }));
     });
 } else if (import.meta.main) {
   const file = process.argv[2];
-  const event = waveEventByKey(arg("event", "brukwar"));
+  const known = waveEventByKey(arg("event", "brukwar"));
+  // `--flash`: Brukkarg War's waves as beta 10 shipped them (every wave level 6, rank 3), for before/after.
+  const { BRUKWAR_FLASH_WAVES } = await import("../services/events/waves/data/brukwarWaves.js");
+  const event = known && process.argv.includes("--flash") ? { ...known, waves: BRUKWAR_FLASH_WAVES } : known;
   if (!file || !event) throw new Error("usage: wave-balance.ts <yards.jsonl> --event <key>");
   const tries = Number(arg("tries", "4"));
   const [shard, shards] = arg("shard", "0/1").split("/").map(Number);
