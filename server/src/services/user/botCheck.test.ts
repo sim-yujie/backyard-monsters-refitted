@@ -599,22 +599,22 @@ describe("the check", () => {
     }
   });
 
-  test("a right answer with one stray tap still passes; a second stray, a missed target or a tap off by more than the reach fail", async () => {
+  test("only every target tapped once passes: a stray tap, a second tap on a target, a missed target or a tap off by more than the reach fail", async () => {
     const spots = [
       { x: 100, y: 100, r: 30 },
       { x: 200, y: 100, r: 30 },
       { x: 300, y: 200, r: 24 },
     ];
     const all = spots.map(({ x, y }) => [x, y] as const);
-    expect(challenge.EXTRA_TAPS_ALLOWED).toBe(1);
+    expect(challenge.EXTRA_TAPS_ALLOWED).toBe(0);
     expect(challenge.scoreTaps(spots, all)).toEqual({ hit: 3, missed: 0, extra: 0, passed: true });
     // Near the edge of the reach still counts.
     expect(challenge.scoreTaps(spots, [[125, 110], [200, 72], [300, 224]]).passed).toBe(true);
-    // A tap on grass or a decoy: one is a slip.
-    expect(challenge.scoreTaps(spots, [...all, [400, 50]])).toEqual({ hit: 3, missed: 0, extra: 1, passed: true });
-    // Two are not.
+    // Every target plus one tap on grass or a decoy is wrong (owner, 12 Dec 2026).
+    expect(challenge.scoreTaps(spots, [...all, [400, 50]])).toEqual({ hit: 3, missed: 0, extra: 1, passed: false });
     expect(challenge.scoreTaps(spots, [...all, [400, 50], [450, 280]])).toMatchObject({ extra: 2, passed: false });
-    // Tapping one target twice counts the second as extra.
+    // Tapping one target twice counts the second as extra, and is wrong too.
+    expect(challenge.scoreTaps(spots, [...all, [101, 99]])).toMatchObject({ hit: 3, extra: 1, passed: false });
     expect(challenge.scoreTaps(spots, [...all, [101, 99], [99, 101]])).toMatchObject({ hit: 3, extra: 2, passed: false });
     // A missed target fails, however few the extras.
     expect(challenge.scoreTaps(spots, all.slice(0, 2))).toEqual({ hit: 2, missed: 1, extra: 0, passed: false });
@@ -632,20 +632,21 @@ describe("the check", () => {
     expect(challenge.scoreTaps(spots, carpet).passed).toBe(false);
   });
 
-  test("the server's own check: the right taps pass, a missed target or two stray taps fail", async () => {
+  test("the server's own check: the right taps pass, every target plus one stray tap fails", async () => {
     await challenge.raiseCheck(USER, { rule: "dev", detail: "test" }, T0);
     let check = (await readCheck()).challenge as Check;
     const spots = (await stored()).spots;
     const off = [
       [0, 0],
       [PICTURE_WIDTH - 1, PICTURE_HEIGHT - 1],
-    ].filter(([x, y]) => spots.every((s) => Math.hypot(x! - s.x, y! - s.y) > s.r));
-    if (off.length === 2) {
-      const body = await answer(check.id, [...spots.map(({ x, y }) => [x, y]), ...off]);
-      expect(body).toMatchObject({ solved: false, checkPending: true });
-      expect((await readBotCheckLog())[0]!.detail).toContain("2 extra taps");
-      check = body.challenge as Check;
-    }
+      [0, PICTURE_HEIGHT - 1],
+      [PICTURE_WIDTH - 1, 0],
+    ].find(([x, y]) => spots.every((s) => Math.hypot(x! - s.x, y! - s.y) > s.r));
+    expect(off).toBeDefined();
+    const body = await answer(check.id, [...spots.map(({ x, y }) => [x, y]), off!]);
+    expect(body).toMatchObject({ solved: false, checkPending: true });
+    expect((await readBotCheckLog())[0]!.detail).toContain("1 extra tap,");
+    check = body.challenge as Check;
     // As a JSON body arrives after `jsonBody.ts`: the array as its JSON text.
     const right = JSON.stringify((await stored()).spots.map(({ x, y }) => [x + 3, y - 2]));
     expect(await answer(check.id, right)).toMatchObject({ solved: true, checkPending: false });

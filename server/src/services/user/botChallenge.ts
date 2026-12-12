@@ -50,9 +50,10 @@ export const CHALLENGE_COUNT_MAX = 6;
 export const TAPS_MAX = 20;
 /**
  * Taps that hit no target (grass, a decoy, a second tap on one target) that an
- * answer may still pass with: a slipped finger is not a bot.
+ * answer may still pass with: none (owner, 12 Dec 2026). Every target takes
+ * exactly one tap and nothing else is tapped.
  */
-export const EXTRA_TAPS_ALLOWED = 1;
+export const EXTRA_TAPS_ALLOWED = 0;
 /**
  * The monsters a check asks for: the eight of Monster Locker levels 1 and 2,
  * the ones a player meets first. The other monsters in the picture come from
@@ -175,7 +176,7 @@ export interface TapScore {
   readonly missed: number;
   /** Taps on no target, or on a target already tapped. */
   readonly extra: number;
-  /** Every target tapped, and at most {@link EXTRA_TAPS_ALLOWED} extra taps. */
+  /** Every target tapped once, and no other tap ({@link EXTRA_TAPS_ALLOWED}). */
   readonly passed: boolean;
 }
 
