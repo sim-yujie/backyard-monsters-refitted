@@ -633,6 +633,8 @@ export interface ModerationOptions {
   say(message: string): void;
   /** A step or a dismissal here closed items the moderation inbox shows. */
   onChanged?(): void;
+  /** Player watch's Watch button for the card (`watch.ts`). */
+  watchButton?(player: { userid: number; username: string }): HTMLElement;
 }
 
 /** The Moderation section. */
@@ -1071,7 +1073,14 @@ export class ModerationView {
         player.gameTeam
           ? h("p", { class: "note" }, "A game team account cannot be warned, paused or banned.")
           : null,
-        buttons.length ? h("div", { class: "mod-actions" }, ...buttons) : null,
+        buttons.length || this.options.watchButton
+          ? h(
+              "div",
+              { class: "mod-actions" },
+              ...buttons,
+              this.options.watchButton?.({ userid: player.userid, username: player.username }) ?? null,
+            )
+          : null,
         formEl,
         h("h4", { class: "mod-log-title" }, "History"),
         player.log.length

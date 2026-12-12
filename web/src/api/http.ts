@@ -1,5 +1,6 @@
 import { API_VERSION, SERVER_URL } from "@/config";
 import type { ApiEnvelope, ApiErrorDetails } from "./types";
+import { pressParam } from "./pointerSignal";
 
 /**
  * A request the server rejected.
@@ -407,7 +408,9 @@ export const send = async <T extends ApiEnvelope>(
   const answered = localRoute?.(method, path, options.form ?? options.json ?? options.query ?? {});
   if (answered) return (await answered) as T;
 
-  const search = [options.query ? encodeForm(options.query) : "", pageBuildParam()].filter(Boolean).join("&");
+  // The last press rides on writes (the mouse signal, `pointerSignal.ts`): a few bytes, no request of its own.
+  const press = method === "POST" ? pressParam() : "";
+  const search = [options.query ? encodeForm(options.query) : "", pageBuildParam(), press].filter(Boolean).join("&");
   // A path that already carries a query string (`territory?type=...`) takes the extra search after `&`.
   const url = `${apiUrl(path)}${search ? `${path.includes("?") ? "&" : "?"}${search}` : ""}`;
   // The away screen: nothing goes out until Reconnect (patch 9.4).

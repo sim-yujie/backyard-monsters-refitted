@@ -34,6 +34,7 @@ import { applyFontChoice } from "@/ui/fontChoice";
 import { installGameUiSounds } from "@/game/sound/sound";
 import { takeQualityParam } from "@/game/qualityParam";
 import { bootSafeMode } from "@/game/safeMode";
+import { installPointerSignal } from "@/api/pointerSignal";
 
 // The bug report's list of recent errors, from the very start, and the
 // owner's dashboard's copy of uncaught errors (the Privacy Policy says so).
@@ -58,6 +59,8 @@ applySkin();
 applyFontChoice();
 // Flash's click on every button and tab, and its close on close buttons.
 installGameUiSounds();
+// Whether the mouse moved before each press, riding on the next requests (`api/pointerSignal.ts`).
+installPointerSignal();
 
 const host = document.querySelector<HTMLElement>("#game-root");
 

@@ -29,6 +29,10 @@ import { clients, type SocketData } from "./chatState.js";
 import { initTransport, subscribeControl, subscribeLive } from "./chatTransport.js";
 import { closeLive, fanOutOwn, fanOutSight, fanOutZones, initLiveGateway, routeLive } from "./liveGateway.js";
 import { liveGatewayDeps } from "./liveGatewayDeps.js";
+import { closeWatch, fanOutWatch, initWatchGateway, routeWatch } from "./watchGateway.js";
+import { redeemWatchTicket } from "../services/watch/watchTicket.js";
+import { WATCH_FEED_CHANNEL } from "../services/watch/watchState.js";
+import { redis } from "../server.js";
 import { LIVE_OWN_CHANNEL, LIVE_SIGHT_CHANNEL, LIVE_ZONES_CHANNEL } from "../services/maproom/live/liveZones.js";
 import { ChatControlType } from "../enums/Chat.js";
 
@@ -46,11 +50,17 @@ export const initGateway = () => {
   setInterval(() => void refreshWatchWords(), WATCH_WORDS_REFRESH_MS).unref?.();
   // The live map's socket side (beta 9): its own sign-in and frames on this same port.
   initLiveGateway(liveGatewayDeps());
+  // Player watch's push to the dashboard (owner 12 Dec 2026): its own sign-in and frames on this same port.
+  initWatchGateway({
+    redeem: (ticket) => redeemWatchTicket((command, args) => redis.send(command, args), ticket),
+    warn: (message) => logger.warn(message),
+  });
   initTransport(() => {
     subscribeControl(handleControlMessage);
     subscribeLive(LIVE_ZONES_CHANNEL, fanOutZones);
     subscribeLive(LIVE_SIGHT_CHANNEL, (payload) => void fanOutSight(payload));
     subscribeLive(LIVE_OWN_CHANNEL, fanOutOwn);
+    subscribeLive(WATCH_FEED_CHANNEL, fanOutWatch);
   });
   initMaintenanceWatch();
 };
@@ -202,6 +212,14 @@ const dispatch = async (ws: ServerWebSocket<SocketData>, data: string | Buffer) 
  */
 export const handleMessage = async (ws: ServerWebSocket<SocketData>, data: string | Buffer) => {
   try {
+    // Player watch's frames (`watchGateway.ts`), as the live map's below.
+    if (await routeWatch(ws, data)) return;
+  } catch (err) {
+    logger.error(`Watch frame failed: ${err}`);
+    return;
+  }
+
+  try {
     // The live map's frames (`liveGateway.ts`), before chat's sign-in gate: its socket never signs in to chat.
     if (await routeLive(ws, data)) return;
   } catch (err) {
@@ -229,6 +247,7 @@ export const handleMessage = async (ws: ServerWebSocket<SocketData>, data: strin
 export const handleClose = (ws: ServerWebSocket<SocketData>): void => {
   clearLoginDeadline(ws);
   if (closeLive(ws)) return;
+  if (closeWatch(ws)) return;
 
   const userId = ws.data.userId;
   if (userId === null) return;

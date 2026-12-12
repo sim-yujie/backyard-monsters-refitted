@@ -21,6 +21,7 @@ import { AnnouncementsView } from "./announcements";
 import { AttackLogSection } from "./attacks";
 import { FlaggedSection } from "./flagged";
 import { SuspiciousSection } from "./suspicious";
+import { WatchView } from "./watch";
 import { BugsView } from "./bugs";
 import { ChatPanel } from "./chat";
 import { h, replace, type Child } from "./dom";
@@ -203,6 +204,15 @@ class Dashboard {
   private readonly moderation = new ModerationView({
     say: (message) => this.say(message),
     onChanged: () => void this.queue.refresh(),
+    watchButton: (player) => this.watch.button(player),
+  });
+  /** Player watch: watched players' live feeds, and the mouse check's switch (`watch.ts`). */
+  private readonly watch = new WatchView({
+    say: (message) => this.say(message),
+    navigate: (id) => {
+      location.hash = viewHash("watch", { id: id === null ? null : String(id) });
+    },
+    openPlayer: (userid) => this.openPlayer(userid),
   });
   private readonly moderators = new ModeratorsView({ say: (message) => this.say(message) });
   private readonly modSteps = new ModStepsView({ say: (message) => this.say(message) });
@@ -451,6 +461,7 @@ class Dashboard {
       attacks: section("attacks"),
       flagged: section("flagged"),
       suspicious: section("suspicious"),
+      watch: section("watch"),
       moderators: section("moderators"),
       chatfilter: section("chatfilter"),
       modmail: section("modmail"),
@@ -471,6 +482,7 @@ class Dashboard {
     replace(this.sections.attacks.body, this.attacks.element);
     replace(this.sections.flagged.body, this.flagged.element);
     replace(this.sections.suspicious.body, this.suspicious.element);
+    replace(this.sections.watch.body, this.watch.element);
     replace(this.sections.moderators.body, this.moderators.element, this.modSteps.element);
     replace(this.sections.chatfilter.body, this.chatFilter.element);
     replace(this.sections.modmail.body, this.modMail.element);
@@ -599,6 +611,7 @@ class Dashboard {
       route.view === "monsters" ? this.monsters.show() : Promise.resolve(),
       this.flagged.refresh(),
       this.suspicious.refresh(),
+      this.watch.refresh().then(() => (route.view === "watch" ? this.watch.show(route.params) : undefined)),
       this.moderators.refresh(),
       this.modSteps.refresh(),
       this.chatFilter.refresh(),
@@ -620,6 +633,9 @@ class Dashboard {
     if (route.view === "moderation") void this.queue.show(route.params);
     if (route.view === "attacks") void this.attacks.show(route.params);
     if (route.view === "monsters") void this.monsters.show();
+    // The live feed is open only while its tab is.
+    if (route.view === "watch") void this.watch.show(route.params);
+    else this.watch.leave();
     if (route.view === "events") {
       if (this.eventsRead) this.events.openFromAddress(route.params);
       else void this.readEvents(route.params);
@@ -730,6 +746,7 @@ class Dashboard {
       this.attacks.refresh(),
       this.flagged.refresh(),
       this.suspicious.refresh(),
+      this.watch.refresh(),
       this.moderators.refresh(),
       this.modSteps.refresh(),
       this.chatFilter.refresh(),

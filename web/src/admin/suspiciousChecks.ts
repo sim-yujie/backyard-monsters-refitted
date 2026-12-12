@@ -15,6 +15,7 @@ const RULE_WORDS: Readonly<Record<string, string>> = {
   stay: "Stay protected only",
   admin: "sent from the dashboard",
   longday: "long day",
+  mouse: "clicks with no mouse movement",
   dev: "dev test",
 };
 

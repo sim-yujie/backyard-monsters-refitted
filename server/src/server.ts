@@ -48,6 +48,10 @@ import { startInfernoPlayerFinaliser } from "./services/inferno/infernoPlayerFin
 import { startRetentionSweep } from "./services/privacy/retention.js";
 import { flushPlayCounters, startPlayRecorder } from "./services/suspicious/playStore.js";
 import { startSuspiciousScan } from "./services/suspicious/scan.js";
+import { playerWatchTracker } from "./middleware/playerWatch.js";
+import { flushMouseCounts, startMouseCounts } from "./services/watch/mouseCounts.js";
+import { setWatchFeedDeps } from "./services/watch/watchFeed.js";
+import { startWatchState } from "./services/watch/watchState.js";
 import { startAllianceProgress } from "./services/alliance/progressFeed.js";
 import { startAlertSweep } from "./services/alerts/alertSweep.js";
 import { startDailySummary } from "./services/alerts/dailySummary.js";
@@ -156,6 +160,8 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   app.use(trackResponseTimes);
   // The Suspicious play tab's counters (`services/suspicious/recorder.ts`): every request and real action, in memory.
   app.use(playTracker());
+  // Player watch's feed and the mouse signal's counts (`middleware/playerWatch.ts`): one Map lookup when nobody is watched.
+  app.use(playerWatchTracker());
 
   app.use(ErrorInterceptor);
   // What Koa sees outside the routes, a client that closed mid-download above all (#274).
@@ -216,14 +222,31 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // only the daily scan.
   if (process.env.SUSPICIOUS_PLAY !== "off") {
     sweeps.push(["suspicious play counters", startPlayRecorder(() => postgres.em.fork(), process.env.SECRET_KEY ?? "")]);
+    // The mouse signal's counts (owner 12 Dec 2026, record-only), written every minute as the counters are.
+    sweeps.push(["mouse counts", startMouseCounts(() => postgres.em.fork())]);
     if (process.env.SUSPICIOUS_SCAN !== "off") {
-      sweeps.push(["suspicious play scan", startSuspiciousScan({ em: () => postgres.em.fork(), flush: flushPlayCounters })]);
+      const flush = async () => {
+        await flushPlayCounters();
+        await flushMouseCounts();
+      };
+      sweeps.push(["suspicious play scan", startSuspiciousScan({ em: () => postgres.em.fork(), flush })]);
     }
   }
 
   // Alliance weekly goals fed by quest events, and the daily territory tally
   // (`services/alliance/progressFeed.ts`); `ALLIANCE_PROGRESS=off` turns it off.
   if (process.env.ALLIANCE_PROGRESS !== "off") sweeps.push(["alliance progress", startAllianceProgress(postgres.em)]);
+
+  // Player watch (owner 12 Dec 2026, `services/watch/`): which players are
+  // watched and the mouse check's switch, kept in memory and read again when
+  // the dashboard changes them (Redis `player-watch:control`); watched
+  // players' feed lines are stored and pushed to the dashboards' sockets.
+  setWatchFeedDeps({
+    em: () => postgres.em.fork(),
+    publish: (channel, message) => redis.publish(channel, message),
+    secret: process.env.SECRET_KEY ?? "",
+  });
+  sweeps.push(["player watch", startWatchState(() => postgres.em.fork(), process.env.REDIS_URL)]);
 
   // The owner's dashboard (`docs/design/admin-dashboard-api.md`): who played
   // and what they did each UTC day, kept in Redis for 8 days; the server's
