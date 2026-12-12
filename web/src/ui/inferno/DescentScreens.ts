@@ -61,6 +61,38 @@ const actions = (...buttons: HTMLButtonElement[]): HTMLElement => {
 
 /* ── Moloch's lines ── */
 
+/** A speaker's line as Moloch's Descent popups show it ({@link speakerDialogue}). */
+export interface SpeakerLine {
+  /** The popup's title: who speaks. */
+  readonly name: string;
+  /** His face: a picture's address, or a ready element (Frostmaw's cropped painting). */
+  readonly portrait: string | HTMLElement;
+  /** His words: one line, or a few, each on its own line. */
+  readonly words: readonly string[];
+  /** The player's answer: the one button, which closes it. */
+  readonly reply: string;
+  /** The popup's own class, beside `inferno-popup`. */
+  readonly className: string;
+}
+
+/**
+ * A speaker's face beside his words, in italics, and the player's answer as
+ * the one button: Moloch's Descent lines, and Frostmaw's after a Frozen
+ * Wasteland battle, which show the same way (owner, 12 Dec 2026).
+ */
+export const speakerDialogue = (host: HTMLElement, line: SpeakerLine, onClose: () => void = () => {}): Popup => {
+  const popup = new Popup({ title: line.name, className: `inferno-popup ${line.className}`, onClose });
+  const head = element("div", "inferno-says");
+  const words = element("p", "inferno-says__line inferno-says__line--descent");
+  line.words.forEach((one, index) => {
+    if (index > 0) words.append(document.createElement("br"));
+    words.append(one);
+  });
+  head.append(typeof line.portrait === "string" ? picture(line.portrait, "inferno-says__portrait", line.name) : line.portrait, words);
+  popup.setContent(head, actions(button(line.reply, "btn btn--primary", () => popup.close())));
+  return popup.mount(host);
+};
+
 /**
  * One of Moloch's Descent lines (`POPUPS.DisplayDialogue` through
  * `ShowTauntDialog`, `ShowGloatDialog`, `ShowWhimperDialog`): his face beside
@@ -71,16 +103,12 @@ export const descentDialogue = (
   portrait: string,
   line: { readonly moloch: string; readonly reply: string },
   onClose: () => void = () => {},
-): Popup => {
-  const popup = new Popup({ title: "Moloch", className: "inferno-popup inferno-popup--moloch", onClose });
-  const head = element("div", "inferno-says");
-  head.append(
-    picture(portrait, "inferno-says__portrait", "Moloch"),
-    element("p", "inferno-says__line inferno-says__line--descent", line.moloch),
+): Popup =>
+  speakerDialogue(
+    host,
+    { name: "Moloch", portrait, words: [line.moloch], reply: line.reply, className: "inferno-popup--moloch" },
+    onClose,
   );
-  popup.setContent(head, actions(button(line.reply, "btn btn--primary", () => popup.close())));
-  return popup.mount(host);
-};
 
 /* ── The capture ── */
 

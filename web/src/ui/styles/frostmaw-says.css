@@ -224,6 +224,27 @@
   box-shadow: none;
 }
 
+/* ── After a Frozen Wasteland battle: Moloch's Descent popup in ice ─────── */
+
+/* `ui/frostmaw/frostmawDialogue.ts`: Moloch's popup (`inferno.css`), its red edge iced as the reveal's. */
+.inferno-popup.inferno-popup--frostmaw {
+  border-color: rgb(127 220 255);
+  box-shadow: 0 0 28px rgb(92 225 255 / 45%);
+}
+
+/* His round face in the portrait's place, as wide as Moloch's. */
+.inferno-popup--frostmaw .inferno-says > .frostmaw-face {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  align-self: center;
+}
+
+[data-skin="flash"] .inferno-popup.inferno-popup--frostmaw {
+  border-color: #2a6e96;
+  box-shadow: 0 0 18px rgb(30 120 180 / 35%);
+}
+
 /* ── The Classic (Flash) skin: pale ice ──────────────────────────────── */
 
 [data-skin="flash"] .frostmaw-says {

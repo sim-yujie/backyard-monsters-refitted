@@ -1,5 +1,4 @@
 import type { WastelandLanded } from "@/api/wastelandAttack";
-import type { WastelandState } from "@/api/wasteland";
 import { FROSTMAW_LINES, FROSTMAW_SPEAKER, HIDDEN_MOMENTS, HIDDEN_SPEAKER, type FrostmawMoment } from "./frostmawLines";
 
 /**
@@ -9,8 +8,10 @@ import { FROSTMAW_LINES, FROSTMAW_SPEAKER, HIDDEN_MOMENTS, HIDDEN_SPEAKER, type 
  * - The chain's steps 1 and 2: on the yard, as the scene ends (`plugins/frostChain.ts`).
  * - Steps 3 to 5: the frozen raid's leaving words on the popup after its result
  *   (`raidAftermath.ts`), where every wild tribe's taunt shows.
- * - The Frozen Wasteland's map room (`WastelandScene.ts`): on entering, once a
- *   day; back from an attack, every time, the clear's own moment first.
+ * - The Frozen Wasteland: after every attack there, the way Moloch speaks after
+ *   a Descent battle (owner, 12 Dec 2026): his face and line in a popup over the
+ *   attack's end panel once the server has landed it (`attack/plugins/end.ts`,
+ *   `ui/frostmaw/frostmawDialogue.ts`), the biggest clear's moment first.
  */
 
 /** What a speaker box shows: who speaks, whether he is still hidden, and his one or two lines. */
@@ -42,25 +43,22 @@ export const raidTaunt = (chainStep: number | undefined): string | null => {
   return moment ? FROSTMAW_LINES[moment].join(" ") : null;
 };
 
-/** The Keep ring, counted from the outside (Drift 0, Gate 1, Hollow 2, Keep 3). */
+/** The Keep ring, counted from the outside (Drift 0, Gate 1, Hollow 2, Keep 3, the Ice Throne 4). */
 const KEEP_RING = 3;
 
 /**
- * Back in the map room from a Wasteland attack: what he says of it. The
- * biggest clear wins: the whole map, then the Throne, then a Keep, then any
- * yard; an attack that left its yard standing is a loss. `state` is the map
- * as it is now, with this attack's clear in it.
+ * A Wasteland attack's end, once the server has landed it: what he says of
+ * it. The biggest clear wins: the whole map, then the Throne, then a Keep,
+ * then any yard; an attack that left its yard standing is a loss. The server
+ * says which ring the yard is and whether this clear was the map's last.
  */
 export const landingMoment = (
-  landed: Pick<WastelandLanded, "baseid" | "cleared" | "throneCleared">,
-  state: Pick<WastelandState, "yards"> | null,
+  landed: Pick<WastelandLanded, "cleared" | "throneCleared" | "ring" | "mapCleared">,
 ): FrostmawMoment => {
   if (!landed.cleared && !landed.throneCleared) return "yardLost";
-  const yards = state?.yards ?? [];
-  if (yards.length > 0 && yards.every((yard) => yard.status === "cleared")) return "mapCleared";
-  const yard = yards.find((one) => one.baseid === landed.baseid);
-  if (landed.throneCleared || yard?.kind === "throne") return "throneCleared";
-  if (yard?.ring === KEEP_RING) return "keepCleared";
+  if (landed.mapCleared) return "mapCleared";
+  if (landed.throneCleared || landed.ring === 4) return "throneCleared";
+  if (landed.ring === KEEP_RING) return "keepCleared";
   return "yardWon";
 };
 

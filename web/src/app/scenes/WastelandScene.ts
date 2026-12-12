@@ -32,7 +32,7 @@ import {
   type RoomPainting,
 } from "@/game/wasteland/mapRoom";
 import type { FrostmawMoment } from "@/game/raid/frostmawLines";
-import { enterDue, frostmawSaying, landingMoment, markEnterSaid } from "@/game/raid/frostmawVoice";
+import { enterDue, frostmawSaying, markEnterSaid } from "@/game/raid/frostmawVoice";
 import { takeRoomEntry, type RoomEntry } from "@/game/wasteland/roomEntry";
 import { wastelandAttacker } from "@/game/wasteland/wastelandAttack";
 import { calledYard, lookTarget, ownPoolOf } from "@/game/wasteland/wastelandLook";
@@ -222,19 +222,16 @@ export class WastelandScene implements Scene {
   }
 
   /**
-   * Frostmaw's word as the room opens (owner, 12 Dec 2026; `frostmawVoice.ts`):
-   * on the attack just landed, every time; else, on the player's own map,
-   * his greeting once a day. Not back from a yard's View, nor in the DEV preview.
+   * Frostmaw's greeting as the room opens (owner, 12 Dec 2026; `frostmawVoice.ts`):
+   * on the player's own map, once a day. Not back from a yard's View or an
+   * attack (his word on it came at the battle's end), nor in the DEV preview.
    */
   private greet(entry: RoomEntry | null): void {
     if (this.preview?.say) {
       this.hud?.say(frostmawSaying(this.preview.say), 0);
       return;
     }
-    if (entry?.landed) {
-      this.hud?.say(frostmawSaying(landingMoment(entry.landed, this.state)));
-      return;
-    }
+    if (entry?.notice) return;
     const baseid = this.save?.baseid;
     if (this.preview || this.owner !== null || !baseid || !enterDue(baseid)) return;
     markEnterSaid(baseid);

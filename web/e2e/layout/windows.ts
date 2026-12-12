@@ -12,6 +12,7 @@ import {
   openFrostAlert,
   openInfernoAlert,
   openFrostReveal,
+  openFrostmawDialogue,
   openGraphicsStopped,
   openLongTitle,
   openMapFilter,
@@ -508,6 +509,26 @@ export const WINDOWS: readonly WindowCase[] = [
     closeButton: ".frostmaw-reveal__ok",
     inSight: ".frostmaw-reveal__name, .frostmaw-reveal__champion, .frostmaw-reveal__ok",
     open: openFrostReveal,
+  },
+  {
+    // Frostmaw's word after a Frozen Wasteland battle (owner, 12 Dec 2026), in Moloch's
+    // Descent popup: his face, his longest line and its button in sight.
+    id: "frostmaw-dialogue",
+    label: "Frostmaw after a Wasteland battle",
+    panel: ".inferno-popup--frostmaw",
+    items: null,
+    tabs: false,
+    inSight: ".frostmaw-face, .inferno-says__line, .inferno-popup__actions .btn",
+    open: (page) => openFrostmawDialogue(page, "modern"),
+  },
+  {
+    id: "frostmaw-dialogue-classic",
+    label: "Frostmaw after a Wasteland battle, Classic",
+    panel: ".inferno-popup--frostmaw",
+    items: null,
+    tabs: false,
+    inSight: ".frostmaw-face, .inferno-says__line, .inferno-popup__actions .btn",
+    open: (page) => openFrostmawDialogue(page, "classic"),
   },
   {
     // The world map's "Your outpost" card (bug 73, 27 Nov 2026): a stray } in

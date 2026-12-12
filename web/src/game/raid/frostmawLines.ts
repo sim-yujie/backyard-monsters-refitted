@@ -32,15 +32,15 @@ export type FrostmawMoment =
   | "step5"
   /** The Frozen Wasteland's map room opened (own map, not back from an attack). Once a day. */
   | "enter"
-  /** Back in the room from an attack that cleared a yard (not a Keep or the Throne). Every time. */
+  /** A Wasteland battle's end that cleared a yard (not a Keep or the Throne). Every time. */
   | "yardWon"
-  /** Back in the room from an attack that did not clear its yard. Every time. */
+  /** A Wasteland battle's end that left its yard standing. Every time. */
   | "yardLost"
-  /** Back from clearing a Keep (ring 4 of 5). Every time (six on a map). */
+  /** A Wasteland battle's end that cleared a Keep (ring 4 of 5). Every time (six on a map). */
   | "keepCleared"
-  /** Back from clearing the Ice Throne. Once a map. */
+  /** A Wasteland battle's end that cleared the Ice Throne. Once a map. */
   | "throneCleared"
-  /** Back from clearing the last of the map's 43 yards. Once a map. */
+  /** A Wasteland battle's end that cleared the last of the map's 43 yards. Once a map. */
   | "mapCleared";
 
 /** What Frostmaw says at each moment: one or two short lines. */
@@ -57,6 +57,13 @@ export const FROSTMAW_LINES: Readonly<Record<FrostmawMoment, readonly string[]>>
   throneCleared: ["Fine. Keep the chair.", "Winter comes back every year."],
   mapCleared: ["Every camp in my Wasteland, flattened.", "Enjoy the quiet. It won't last."],
 };
+
+/**
+ * The button under his words after a Wasteland battle, where Moloch's popup
+ * has the player's answer (`descentText.ts`). One plain word until the owner
+ * gives him answers of his own.
+ */
+export const FROSTMAW_REPLY = "OK";
 
 /** The name over his lines once he is revealed (the chain's step 5 on). */
 export const FROSTMAW_SPEAKER = "Frostmaw";
