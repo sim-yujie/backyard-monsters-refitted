@@ -35,7 +35,7 @@ export const BRUKWAR_STRENGTH: readonly (readonly [level: number, rank: number, 
   [2, 0, 1, 35], [2, 0, 1, 100], [2, 0, 1, 70], [2, 0, 1, 100], [2, 0, 1, 35],
   [2, 0, 2, 100], [2, 0, 2, 100], [3, 0, 2, 35], [3, 0, 2, 35], [3, 0, 2, 70],
   [3, 0, 3, 50], [3, 0, 3, 70], [4, 0, 3, 100], [4, 0, 3, 70], [4, 0, 3, 100],
-  [4, 0, 4, 35], [5, 0, 4, 100], [5, 0, 4, 50], [5, 0, 4, 35], [5, 0, 4, 35],
+  [4, 0, 4, 35], [4, 0, 4, 70], [5, 0, 4, 50], [5, 0, 4, 35], [5, 0, 4, 35],
 ];
 
 /** A wave of Flash's table at its {@link BRUKWAR_STRENGTH}: its creeps' level, rank and count (share %), its champions' level. */
