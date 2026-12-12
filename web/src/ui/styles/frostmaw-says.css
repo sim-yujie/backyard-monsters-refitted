@@ -11,6 +11,8 @@
   --frostmaw-bubble-line: #8fdcff;
   --frostmaw-bubble-text: #eaf7ff;
   --frostmaw-name: #9fe6ff;
+  /* The bubble's colour where its tail leaves it (bottom of the gradient). */
+  --frostmaw-tail-fill: #0e1f31;
   position: absolute;
   z-index: 5;
   /* Over the yard dock's left column (Map, Friends) and the yard switcher above it. */
@@ -28,11 +30,45 @@
   display: none;
 }
 
-/* The map room: over its left dock (Yard, Frostmaw). */
+/*
+ * The map room: his face is already on the dock (the Frostmaw button), so the
+ * box is the bubble alone, just over that button, its tail pointing down at
+ * him. The room's HUD sets how high (`bottom`) and where the tail is
+ * (--frostmaw-tail-x) from the button each time he speaks
+ * (`WastelandRoomHud.placeSays`); these are the fallbacks.
+ */
 .frostmaw-says--room {
   left: max(20px, env(safe-area-inset-left));
   bottom: max(122px, calc(env(safe-area-inset-bottom) + 102px));
-  max-width: min(440px, calc(100% - 40px));
+  max-width: min(400px, calc(100% - 40px));
+}
+
+.frostmaw-says--room .frostmaw-says__bust {
+  display: none;
+}
+
+.frostmaw-says--room .frostmaw-says__speech {
+  margin-bottom: 0;
+}
+
+.frostmaw-says--room .frostmaw-says__speech::before {
+  left: calc(var(--frostmaw-tail-x, 48px) - 11px);
+  bottom: -15px;
+  border-width: 15px 11px 0;
+  border-color: var(--frostmaw-bubble-line) transparent transparent;
+}
+
+.frostmaw-says--room .frostmaw-says__speech::after {
+  left: calc(var(--frostmaw-tail-x, 48px) - 8px);
+  bottom: -10px;
+  border-width: 11px 8px 0;
+  border-color: var(--frostmaw-tail-fill) transparent transparent;
+}
+
+/* His dock button glows while he talks. */
+.wl-room__frostmaw--talking .yard-dock__disc {
+  border-color: var(--frostmaw-glow, #8fdcff);
+  box-shadow: 0 0 0 2px rgb(143 220 255 / 45%), 0 0 16px rgb(92 225 255 / 70%), var(--shadow-dome-drop);
 }
 
 .frostmaw-says--in {
@@ -195,6 +231,7 @@
   --frostmaw-bubble-line: #2a6e96;
   --frostmaw-bubble-text: #12324a;
   --frostmaw-name: #1d6390;
+  --frostmaw-tail-fill: #d9eefa;
 }
 
 [data-skin="flash"] .frostmaw-says__speech::after {
@@ -204,11 +241,12 @@
 /* ── Phones ───────────────────────────────────────────────────────────── */
 
 @media (max-width: 620px) {
+  /* Over the yard switcher (1/12), which stands over the dock's left buttons. */
   .frostmaw-says {
     --frostmaw-bust: 80px;
     left: max(var(--space-2), env(safe-area-inset-left));
     right: max(var(--space-2), env(safe-area-inset-right));
-    bottom: 132px;
+    bottom: max(182px, calc(env(safe-area-inset-bottom) + 166px));
     max-width: none;
   }
 
@@ -219,6 +257,16 @@
   .frostmaw-says__speech {
     flex: 1 1 auto;
   }
+}
+
+/* An upright phone's map room: no room for Frostmaw beside Yard (the zoom and Friends fill the
+   right), so he stands over Yard, and his box over him. */
+@media (max-width: 600px) and (orientation: portrait) {
+  .wl-room .wl-room__dock--left {
+    flex-direction: column-reverse;
+    align-items: center;
+  }
+
 }
 
 /* A phone on its side: a smaller bust, so the box stays low. */
