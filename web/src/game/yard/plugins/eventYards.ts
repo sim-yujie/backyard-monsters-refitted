@@ -9,9 +9,11 @@ import {
 } from "@/game/eventYards/eventYardAttack";
 import { EVENT_EXTRAS } from "@/ui/events/EventsPanel";
 import { el } from "@/ui/dom";
-import { clearedRun, openYardPrizePopup, wantsPrizePopup, yardCardBody } from "@/ui/eventYards/yardEventUi";
+import { clearedRun, openYardPrizePopup, scoreLine, wantsPrizePopup, yardCardBody } from "@/ui/eventYards/yardEventUi";
 import { requestClearPick } from "@/game/events/clearPicks";
 import { waveCardPart } from "@/ui/waves/waveEventCard";
+import { openBrukwarBoard } from "@/ui/eventYards/BrukwarBoardDialog";
+import { modalLayer } from "@/ui/events/WhatsNewDialog";
 import { YARD_PLUGINS, type YardPlugin } from "../yardPlugins";
 
 /**
@@ -39,17 +41,23 @@ import { YARD_PLUGINS, type YardPlugin } from "../yardPlugins";
 export const yardsExtra = (
   event: Pick<EventView, "id">,
   load: () => Promise<{ now: number; event: EventYards | null }> = fetchEventYards,
+  scoreSlot: HTMLElement | null = null,
 ): HTMLElement => {
   const slot = el("div", "yard-card-slot");
   void load()
     .then(({ now, event: yards }) => {
       if (!yards || yards.runId !== event.id) return;
+      const onBoard = yards.event === "brukwar" ? () => void openBrukwarBoard({ container: modalLayer() }) : undefined;
+      // Brukkarg War's score sits above both tracks when there is room for it there (astra r0, direction A).
+      if (scoreSlot && typeof yards.score === "number") scoreSlot.replaceChildren(scoreLine(yards.score, onBoard));
       slot.replaceChildren(
         yardCardBody({
+          scoreInBody: !scoreSlot,
           yards,
           now,
           onAttack: (yard) =>
             startEventYardAttack(yard.baseid, { event: yards.event, index: yard.index, total: yards.yards.length }),
+          ...(onBoard ? { onBoard } : {}),
         }),
       );
     })
@@ -59,11 +67,11 @@ export const yardsExtra = (
 
 /** The yard card's part: the wave part first when the event has waves on the feed, then the yards. */
 export const yardCardExtra = (event: Pick<EventView, "id">, waves: (event: Pick<EventView, "id">) => HTMLElement = waveCardPart): HTMLElement => {
-  const yards = yardsExtra(event);
+  const score = el("div", "yard-score-slot");
+  const yards = yardsExtra(event, fetchEventYards, score);
   const wave = waves(event);
-  if (wave.childElementCount === 0) return yards;
   const parts = el("div", "yard-card-parts");
-  parts.append(wave, yards);
+  parts.append(score, ...(wave.childElementCount === 0 ? [] : [wave]), yards);
   return parts;
 };
 

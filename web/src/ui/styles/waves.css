@@ -1155,3 +1155,16 @@
     margin-top: 8px;
   }
 }
+
+/* Brukkarg War's yard gates (beta 12): a small Town Hall over the wave that opens each yard. */
+.wave-track__gate {
+  position: absolute;
+  bottom: 4px;
+  opacity: 0.55;
+  filter: grayscale(1) drop-shadow(0 1px 1px #000);
+}
+
+.wave-track__mark--won .wave-track__gate {
+  opacity: 1;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 60%));
+}

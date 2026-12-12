@@ -15,6 +15,7 @@ import type { JsonObject } from "../../../types/JsonObject.js";
 import type { SaveData } from "../../../types/EntityData.js";
 import { eventPlayerOf, type EventPlayerSave } from "../eventPlayer.js";
 import { waveProgressStore } from "../waves/waveProgress.js";
+import { brukwarScore } from "./brukwarScore.js";
 import { liveYardEventRun } from "./yardEventRun.js";
 import { readYardCopy, readYardStates, repairsAt, standingHealth, writeYardCopyOnce, type YardState } from "./yardStore.js";
 
@@ -31,8 +32,13 @@ import { readYardCopy, readYardStates, repairsAt, standingHealth, writeYardCopyO
  *   made once per run the first time it opens ({@link ensureYardCopy}).
  */
 
-/** The copy yard's loot (PLACEHOLDER, owner to approve): never the player's own resources, which would mint them. */
-export const COPY_YARD_LOOT = { r1: 4_000_000, r2: 4_000_000, r3: 3_000_000, r4: 2_000_000 } as const;
+/**
+ * The copy yard's loot (beta 12, brukkarg-play's proposal, owner to approve):
+ * never the player's own resources, which would mint them. The next step on
+ * the four Brukkarg yards' ladder (4/4/3/2M, 6/6/5/4M, 8/8/7/6M, 12/12/10/8M,
+ * `scripts/brukkarg-yard-design.ts`); the old placeholder was 4/4/3/2M.
+ */
+export const COPY_YARD_LOOT = { r1: 15_000_000, r2: 15_000_000, r3: 12_000_000, r4: 10_000_000 } as const;
 
 /**
  * Waves beaten in the Brukkarg War run, as the wave events keep them
@@ -84,6 +90,8 @@ export interface EventYardsAnswer {
   readonly locked: string | null;
   /** Brukkarg War: waves beaten so far. */
   readonly waves?: number;
+  /** Brukkarg War: the run's score, 1 per wave and 1,000 per yard (`brukwarScore.ts`). */
+  readonly score?: number;
   /** The prizes, by yards beaten (`game-data/events/yardEvents.ts`). */
   readonly prizes: YardEventDefinition["prizes"];
 }
@@ -140,14 +148,19 @@ export const eventYardsAnswer = async (
   ]);
   const yards = eventYardViews(live.event, states, waves, now);
   const lock = playerLockOf(live.event, save);
+  const beaten = yards.filter((yard) => yard.destroyed).length;
+  // The score counts the waves really won, also with the local no-waves switch on.
+  const scored = live.event.wavesPerYard && noWaves() ? await sqlWavesBeaten(em, userid, live.id) : waves;
   return {
     event: live.event.key,
     runId: live.id,
     endsAt: live.run.endsAt,
     yards,
-    beaten: yards.filter((yard) => yard.destroyed).length,
+    beaten,
     locked: lock ? LOCK_WORDS[lock] : null,
-    ...(live.event.wavesPerYard ? { waves } : {}),
+    ...(live.event.wavesPerYard
+      ? { waves, score: brukwarScore(scored, beaten, live.event.wavesPerYard * yards.length) }
+      : {}),
     prizes: live.event.prizes,
   };
 };

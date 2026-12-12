@@ -51,12 +51,14 @@ export const flashWavePrizes = (glimmers: WaveGlimmers = WAVE_GLIMMERS): WavePri
   });
 
 /**
- * Brukkarg War's waves (`data/brukwarWaves.ts`): PLACEHOLDER, owner to
- * decide. Flash paid nothing per wave there (its prizes were the Spurtz
- * Cannons for yards beaten, `game-data/events/yardEvents.ts`), so 0 for now:
- * the wave card shows no Glimmers. Raise it here to pay Glimmers per wave.
+ * Brukkarg War's waves (`data/brukwarWaves.ts`): 5 Glimmers each (beta 12,
+ * brukkarg-play's proposal, owner to approve on the desk). Flash paid nothing
+ * per wave there; 5 is Wild Monster Invasion's ordinary wave, so 25 waves pay
+ * 125 and, with the yards' 15 + 20 + 25 + 30, a full run pays 215 before the
+ * clear prize: about what Wild Monster Invasion pays up to its clear, wave 30
+ * (26 x 5 + 4 x 20 = 210).
  */
-export const BRUKWAR_WAVE_GLIMMERS = 0;
+export const BRUKWAR_WAVE_GLIMMERS = 5;
 
 /** One prize per Brukkarg War wave: {@link BRUKWAR_WAVE_GLIMMERS} each, no totem. */
 export const brukwarWavePrizes = (waves: number, glimmers: number = BRUKWAR_WAVE_GLIMMERS): WavePrize[] =>

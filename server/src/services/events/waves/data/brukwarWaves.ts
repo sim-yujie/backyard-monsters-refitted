@@ -1,4 +1,4 @@
-import { champ, creep, type WaveTable } from "../waveTypes.js";
+import { champ, creep, type WaveDefinition, type WaveTable } from "../waveTypes.js";
 
 /**
  * Brukkarg War's 25 defence waves, Flash's own (`client/scripts/com/monsters/
@@ -21,7 +21,35 @@ import { champ, creep, type WaveTable } from "../waveTypes.js";
 /** Flash's `int.MAX_VALUE`: the champion comes out at full health (capped). */
 const FULL = 2_147_483_647;
 
-export const BRUKWAR_WAVES: WaveTable = [
+/**
+ * Each wave's strength (beta 12, brukkarg-play's balance run, 12 Dec 2026):
+ * the creeps' level and Monster Lab rank and the champions' level, wave 1
+ * first. Flash spawned these creeps without a level (so at level 1) and the
+ * port had put every wave at level 6, rank 3, which only the strongest yards
+ * could hold past wave 14. Tuned with `scripts/wave-balance.ts` on 480 real
+ * yards (Wild Monster Invasion 1's players) so the run climbs about as Wild
+ * Monster Invasion's 30 waves do: see the beta 12 balance notes in the PR.
+ */
+export const BRUKWAR_STRENGTH: readonly (readonly [level: number, rank: number, champion: number, share: number])[] = [
+  [1, 0, 1, 50], [1, 0, 1, 60], [1, 0, 1, 60], [1, 0, 1, 60], [1, 0, 1, 100],
+  [2, 0, 1, 100], [2, 0, 1, 100], [2, 0, 1, 100], [2, 0, 1, 100], [2, 0, 1, 100],
+  [2, 0, 2, 100], [2, 0, 2, 100], [3, 0, 2, 100], [3, 0, 2, 100], [3, 0, 2, 100],
+  [3, 1, 3, 100], [3, 1, 3, 100], [4, 1, 3, 100], [4, 1, 3, 100], [4, 1, 3, 100],
+  [4, 1, 4, 100], [5, 1, 4, 100], [5, 1, 4, 100], [5, 1, 4, 100], [6, 2, 5, 100],
+];
+
+/** A wave of Flash's table at its {@link BRUKWAR_STRENGTH}: its creeps' level, rank and count (share %), its champions' level. */
+const atStrength = (wave: WaveDefinition, index: number): WaveDefinition => {
+  const [level, rank, champion, share] = BRUKWAR_STRENGTH[index] ?? [6, 3, 6, 100];
+  return wave.map((group) =>
+    group.kind === "creep"
+      ? { ...group, level, rank, count: Math.max(1, Math.round((group.count * share) / 100)) }
+      : { ...group, level: champion }
+  );
+};
+
+/** Flash's 25 waves as its table holds them (level 6, rank 3), before {@link BRUKWAR_STRENGTH}. */
+export const BRUKWAR_FLASH_WAVES: WaveTable = [
   // Wave 1
   [
     creep(0, "C2", 50, 270, 6, 3),
@@ -252,3 +280,6 @@ export const BRUKWAR_WAVES: WaveTable = [
     creep(48, "C15", 3, 270, 6, 3),
   ],
 ];
+
+/** Brukkarg War's 25 waves as they are fought: Flash's armies at each wave's {@link BRUKWAR_STRENGTH}. */
+export const BRUKWAR_WAVES: WaveTable = BRUKWAR_FLASH_WAVES.map(atStrength);

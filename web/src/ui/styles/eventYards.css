@@ -309,3 +309,120 @@
     text-align: left;
   }
 }
+
+/*
+ * Brukkarg War's score line (beta 12): the run's points, Flash's 1 a wave and
+ * 1,000 a yard, out of 5,025, and the button to its leaderboard
+ * (`BrukwarBoardDialog.ts`). One row; it wraps on a narrow card.
+ */
+.yard-score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.yard-score__points {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.yard-score__label {
+  color: var(--colour-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.yard-score__value {
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+
+.yard-score__max {
+  color: var(--colour-text-muted);
+  font-size: var(--text-sm);
+}
+
+.yard-score__board {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The board's rows: the name, and the waves and yards it is made of under it. */
+.brukwar-board__who {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+
+.brukwar-board__made {
+  color: var(--colour-text-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.brukwar-board__intro > .game-icon {
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+}
+
+/* The score strip sits in the card's inset look above both tracks (astra r0, direction A). */
+.yard-score-slot:empty {
+  display: none;
+}
+
+.yard-score-slot .yard-score {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--colour-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--colour-surface-sunken);
+}
+
+.brukwar-board__made {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.brukwar-board__part {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.brukwar-board__intro {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+
+.brukwar-board__rule > .game-icon {
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+}
+
+.brukwar-board__top {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+/* A phone held upright: the waves and yards take the badge's place under the name (astra r0). */
+@media (max-width: 480px) {
+  .brukwar-board__made {
+    grid-area: badge;
+    justify-self: start;
+  }
+}

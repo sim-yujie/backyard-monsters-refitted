@@ -1,0 +1,134 @@
+/**
+ * Event yard attack check (beta 12, brukkarg-play): fights real armies
+ * against the Brukkarg War yards, offline, with the server's attack replay
+ * (`replayAttack`), and prints how many attacks each army needs to bring
+ * the Town Hall down, the yard's damage carried from one attack to the next
+ * as the event keeps it for a day (`yardStore.ts`).
+ *
+ *   bun src/scripts/yard-attack-sim.ts <armies.jsonl> [--yards 901,902] [--attacks 6]
+ *
+ * `armies.jsonl`: one JSON object per line: `attacker`, `th`, `monsters`
+ * (`{ C2: { f: 67, l: 5 } }`, flung count and level) and `champions`
+ * (`[{ c: "G3", l: 2 }]`), as `bym.monster_usage` keeps them. Each attacker's
+ * biggest army is used. The army lands in one spot outside the yard on the
+ * side that does best (of four), one fling per Flinger load, a second apart.
+ * A tuning aid only: it touches no database and plays simpler than a person.
+ */
+import { readFileSync } from "node:fs";
+
+import { academyRanks, defenderForcesOf, replayAttack, TICKS_PER_SECOND, type FlingEvent } from "../game-rules/combat/index.js";
+import { MONSTER_PROPS } from "../game-rules/combat/combatStatsData.js";
+import { EVENT_YARDS_MAP } from "../game-data/tribes/events/index.js";
+import type { SaveData } from "../types/EntityData.js";
+
+interface ArmyLine {
+  attacker: number;
+  th: number;
+  monsters: Record<string, { f: number; l: number }>;
+  champions?: { c: string; l: number }[];
+  academy?: unknown;
+}
+
+const arg = (name: string, fallback: string): string => {
+  const at = process.argv.indexOf(`--${name}`);
+  return at >= 0 ? process.argv[at + 1] : fallback;
+};
+
+const sizeOf = (id: string): number => (MONSTER_PROPS as Record<string, { props: { cStorage?: readonly number[] } }>)[id]?.props.cStorage?.[0] ?? 10;
+
+/** Housing an army takes. */
+export const armySpace = (army: ArmyLine): number =>
+  Object.entries(army.monsters).reduce((sum, [id, row]) => sum + row.f * sizeOf(id), 0);
+
+/** The four drop spots: just outside the yard's buildings on each side of its Town Hall. */
+const dropSpots = (yard: SaveData): { x: number; y: number }[] => {
+  const buildings = Object.values(yard.buildingdata as Record<string, { X: number; Y: number; t: number }>);
+  const hall = buildings.find((b) => b.t === 14) ?? { X: 0, Y: 0 };
+  const reach = Math.max(...buildings.map((b) => Math.hypot(b.X - hall.X, b.Y - hall.Y)));
+  return [0, 90, 180, 270].map((deg) => {
+    const rad = (deg * Math.PI) / 180;
+    return { x: Math.round(hall.X + Math.cos(rad) * (reach + 80)), y: Math.round(hall.Y + Math.sin(rad) * (reach + 80)) };
+  });
+};
+
+/** The fling log: the army in Flinger-sized loads, a second apart, then the champion. */
+const flingLog = (army: ArmyLine, at: { x: number; y: number }, load: number) => {
+  const events: FlingEvent[] = [];
+  let t = 0;
+  for (const [id, row] of Object.entries(army.monsters)) {
+    let left = row.f;
+    const per = Math.max(1, Math.floor(load / sizeOf(id)));
+    while (left > 0) {
+      const n = Math.min(per, left);
+      events.push({ kind: "fling", t, x: at.x, y: at.y, r: Math.max(200, (n * sizeOf(id)) / 4) / 2, monsters: { [id]: n } });
+      left -= n;
+      t += TICKS_PER_SECOND;
+    }
+  }
+  const champ = army.champions?.find((one) => /^G[1-4]$/.test(one.c));
+  if (champ) events.push({ kind: "fling", t, x: at.x, y: at.y, r: 100, monsters: {}, champion: { t: Number(champ.c.slice(1)), l: champ.l } });
+  return { v: 1 as const, seed: 4242, events };
+};
+
+/** Attacks needed to fell the Town Hall (null: not within `max`), and the damage after each. */
+export const attacksToFell = (yard: SaveData, army: ArmyLine, max: number, load = 400) => {
+  const forces = defenderForcesOf({ buildingdata: yard.buildingdata, academy: (yard as { academy?: unknown }).academy, champion: yard.champion });
+  const levels = Object.fromEntries(Object.entries(army.monsters).map(([id, row]) => [id, row.l]));
+  const hallId = Number(Object.entries(yard.buildingdata as Record<string, { t: number }>).find(([, b]) => b.t === 14)?.[0]);
+  let health: Record<string, number> = {};
+  const damages: number[] = [];
+  for (let attack = 1; attack <= max; attack += 1) {
+    let best: { health: Record<string, number>; damage: number; fell: boolean } | null = null;
+    for (const spot of dropSpots(yard)) {
+      const outcome = replayAttack({
+        buildingdata: yard.buildingdata as never,
+        buildinghealthdata: health as never,
+        resources: yard.resources as never,
+        kind: "tribe",
+        log: flingLog(army, spot, load),
+        levels,
+        ranks: academyRanks(army.academy),
+        bunkers: forces.bunkers,
+        defenderLevels: forces.defenderLevels,
+        ...(forces.defenderRanks ? { defenderRanks: forces.defenderRanks } : {}),
+        defenderChampions: forces.defenderChampions,
+      });
+      const fell = outcome.destroyedIds.includes(hallId) || (health as Record<string, number>)[hallId] === 0;
+      if (!best || (fell && !best.fell) || (fell === best.fell && outcome.damage > best.damage)) {
+        best = { health: outcome.health as Record<string, number>, damage: outcome.damage, fell };
+      }
+    }
+    damages.push(best!.damage);
+    if (best!.fell) return { attacks: attack, damages };
+    health = best!.health;
+  }
+  return { attacks: null, damages };
+};
+
+if (import.meta.main) {
+  const lines = readFileSync(process.argv[2], "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line) as ArmyLine);
+  const yards = arg("yards", "901,902,903,904").split(",");
+  const max = Number(arg("attacks", "6"));
+  // Another set of yards to try (a data file exporting \`brukkargBases\`), for before/after runs.
+  const other = arg("module", "");
+  const yardMap: ReadonlyMap<string, SaveData> = other
+    ? new Map(((await import(other)) as { brukkargBases: SaveData[] }).brukkargBases.map((yard) => [String(yard.baseid), yard]))
+    : EVENT_YARDS_MAP;
+  const [shard, shards] = arg("shard", "0/1").split("/").map(Number);
+  // Each attacker's biggest army.
+  const biggest = new Map<number, ArmyLine>();
+  for (const line of lines) {
+    const had = biggest.get(line.attacker);
+    if (!had || armySpace(line) > armySpace(had)) biggest.set(line.attacker, line);
+  }
+  [...biggest.values()].forEach((army, index) => {
+    if (index % shards !== shard) return;
+    if (Number(arg("minth", "0")) > army.th) return;
+    const row: Record<string, unknown> = { attacker: army.attacker, th: army.th, space: armySpace(army) };
+    for (const id of yards) {
+      const yard = yardMap.get(id)!;
+      row[id] = attacksToFell(yard, army, max).attacks;
+    }
+    console.log(JSON.stringify(row));
+  });
+}

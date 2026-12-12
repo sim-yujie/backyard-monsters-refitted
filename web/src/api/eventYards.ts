@@ -47,6 +47,8 @@ export interface EventYards {
   /** Why the player cannot take part ("For Town Hall 2 to 4."), or null. */
   readonly locked: string | null;
   readonly waves?: number;
+  /** Brukkarg War: the run's score, 1 per wave won and 1,000 per yard wrecked (beta 12); absent from an older server. */
+  readonly score?: number;
   readonly prizes: readonly YardPrizeView[];
 }
 

@@ -427,6 +427,16 @@ export const describeOutcome = (
 };
 
 /**
+ * The outcome line for a Brukkarg event yard (beta 12): won when its Town
+ * Hall falls, whatever the damage (`services/events/yards/`), so not a camp's
+ * "90% wins", which read wrong on the first live-like playtest.
+ */
+export const eventYardOutcome = (name: string, hallDown: boolean, damagePercent: number): { outcome: string; tone: OutcomeTone } =>
+  hallDown
+    ? { outcome: `Victory! ${name}'s Town Hall is down.`, tone: "win" }
+    : { outcome: `${name}'s Town Hall still stands (${Math.floor(damagePercent)}% damage). Bring it down to win.`, tone: "lose" };
+
+/**
  * What the attack screen calls its target: "Kozu Tribe's camp", "Ann's
  * outpost", "Bob's yard" (#187). The guided start's practice camp (issue
  * #227) is a camp by name already: "The practice camp", or "the practice
@@ -461,7 +471,9 @@ export const summariseAttack = (session: AttackSession): AttackSummary => {
   // A tribe is won on its Under Hall, not the damage (WP 2.10); the landing has the last word.
   const outcome = infernoTribe
     ? tribeOutcome(underHallFallen(load.buildingdata, session.battle()?.state().health ?? {}))
-    : describeOutcome(kind, name, state.damagePercent, isPracticeCamp(session.target), session.target.infernoPlayer);
+    : session.target.eventYard
+      ? eventYardOutcome(name, underHallFallen(load.buildingdata, session.battle()?.state().health ?? {}), state.damagePercent)
+      : describeOutcome(kind, name, state.damagePercent, isPracticeCamp(session.target), session.target.infernoPlayer);
   // The report's monster rows, without the champions' (#22): the engine's
   // own kill count takes in a champion at no health, which was never flung
   // as a monster, and the Minis and zombies born on the field.

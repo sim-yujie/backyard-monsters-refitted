@@ -3,7 +3,7 @@ import { artUrl } from "@/artUrl";
 import { classicLook } from "@/game/classicLook";
 import { buildPictureUrl, buttonUrl } from "@/game/yard/buildButtonArt";
 import { BLACK_SPURTZ_TYPE, GOLD_SPURTZ_TYPE, SPURTZ_TYPE } from "@/game/yard/spurtzReward";
-import { formatCountdown } from "@/ui/format";
+import { formatAmount, formatCountdown } from "@/ui/format";
 import { coinAmount, coinWords } from "@/ui/events/coinUi";
 import { el } from "@/ui/dom";
 import { gameIcon } from "@/ui/gameIcon";
@@ -98,12 +98,45 @@ export interface YardCardOptions {
   readonly now: number;
   /** Starts the attack; returns why it cannot, or null. */
   readonly onAttack: (yard: EventYardView) => string | null;
+  /** Opens the event's leaderboard (Brukkarg War); absent, no button. */
+  readonly onBoard?: () => void;
+  /** False when the score line is drawn above the wave part instead (`eventYards.ts`). */
+  readonly scoreInBody?: boolean;
 }
 
+/** Brukkarg War's top score: 25 waves and 5 yards (Flash's 5,025). */
+export const BRUKWAR_MAX_SCORE = 5_025;
+
+/**
+ * Brukkarg War's score line (beta 12, Flash's score: 1 a wave, 1,000 a
+ * yard): the points, the most there are, and the leaderboard button.
+ */
+export const scoreLine = (score: number, onBoard?: () => void): HTMLElement => {
+  const line = el("div", "yard-score");
+  const points = el("p", "yard-score__points");
+  points.title = "1 point a wave won, 1,000 a yard wrecked";
+  points.append(
+    el("span", "yard-score__label", "Score"),
+    el("strong", "yard-score__value", formatAmount(score)),
+    el("span", "yard-score__max", `/ ${formatAmount(BRUKWAR_MAX_SCORE)}`),
+  );
+  line.append(points);
+  if (onBoard) {
+    const board = el("button", "btn btn--outline yard-score__board");
+    board.type = "button";
+    board.append(gameIcon("empire", { size: 24, decorative: true }), " Ranks");
+    board.setAttribute("aria-label", "Ranks: the Brukkarg War leaderboard");
+    board.addEventListener("click", () => onBoard());
+    line.append(board);
+  }
+  return line;
+};
+
 /** The Events card's body for a Brukkarg attack event. */
-export const yardCardBody = ({ yards, now, onAttack }: YardCardOptions): HTMLElement => {
+export const yardCardBody = ({ yards, now, onAttack, onBoard, scoreInBody = true }: YardCardOptions): HTMLElement => {
   const body = el("div", "yard-card");
   body.dataset["event"] = yards.event;
+  if (scoreInBody && typeof yards.score === "number") body.append(scoreLine(yards.score, onBoard));
   body.append(track(yards));
   const total = yards.yards.length || TOTAL_YARDS[yards.event];
   const next = yards.yards.find((yard) => yard.next) ?? null;

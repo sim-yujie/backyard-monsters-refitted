@@ -26,7 +26,7 @@ export const waveCardBody = (feed: WaveFeedState & { status: WaveStatus }, onSta
   const { status, busy, blocked } = feed;
   // Before the first wave the card keeps the event's one sentence (what a wave is); after, it goes.
   const body = el("div", `wave-card${status.beaten === 0 && status.lost === 0 ? " wave-card--fresh" : ""}`);
-  body.append(waveTrack(status.beaten, status.waves, status.totemType, status.firstBonusWave));
+  body.append(waveTrack(status.beaten, status.waves, status.totemType, status.firstBonusWave, status.event));
   if (status.next === null) {
     const done = el("p", "wave-card__done");
     if (status.totemType !== null) done.append(totemImage(status.totemType, status.totemLevel, "wave-card__done-totem"));
@@ -68,7 +68,7 @@ export const waveCardBody = (feed: WaveFeedState & { status: WaveStatus }, onSta
     start.disabled = true;
     onStart();
   });
-  // Only "Win" and a prize: Brukkarg War's waves pay nothing (their prize is the yards they open).
+  // Only "Win" and a prize: a wave that pays no Glimmers (and raises no totem) shows the button alone.
   if (prize.childElementCount > 1) row.append(prize);
   row.append(start);
   body.append(row);
