@@ -183,6 +183,13 @@ describe("BaiterPanel", () => {
     expect(panel.army.monsters.C2!.count).toBe(0);
   });
 
+  it("does not offer the player's own Krampus, who is not shown to players yet (owner, 12 Dec 2026)", () => {
+    open();
+    const names = [...host.querySelectorAll<HTMLOptionElement>(".baiter-champion__type option")].map((one) => one.textContent);
+    expect(names).toContain("Gorgo");
+    expect(names).not.toContain("Krampus");
+  });
+
   it("picks an ordinary champion at a level, crystal unlocks and Mode, and Krallen besides", () => {
     const { panel } = open();
     const details = (): HTMLElement[] => [...host.querySelectorAll<HTMLElement>(".baiter-champion__details")];
