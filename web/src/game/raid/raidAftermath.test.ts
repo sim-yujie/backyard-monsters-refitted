@@ -45,6 +45,14 @@ describe("runRaidAftermath", () => {
     expect(api.frequency).toHaveBeenCalledWith("more");
   });
 
+  it("Moloch's pit raid (beta 12): its result alone, no frequency question", async () => {
+    const { shown, order } = view("more");
+    const api = { frequency: vi.fn() };
+    await runRaidAftermath({ api, view: shown }, { ...result(true), tribe: "Inferno", inferno: true, pit: { won: true } });
+    expect(order).toEqual(["result"]);
+    expect(api.frequency).not.toHaveBeenCalled();
+  });
+
   it("tells the frequency popup the defence was poor", async () => {
     const { shown } = view("same");
     const api = { frequency: vi.fn(async () => ({ error: 0, preference: 0 as const, nextAttack: 0 })) };
