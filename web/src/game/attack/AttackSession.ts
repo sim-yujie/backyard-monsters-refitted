@@ -684,6 +684,8 @@ export class AttackSession {
       ...(this.target.frostmaw === true || this.devFrostmaw ? { frostmaw: true } : {}),
       // A Frostmaw yard's only champion is the Throne's: a dev practice without it has none.
       ...(this.devFrostmaw ? { defenderChampions: this.devFrostmaw.throne ? [devThroneKrampus()] : [] } : {}),
+      // A Frostmaw yard's bunker monsters are frost (the server's defence says so; a dev practice copies it).
+      ...(this.devFrostmaw ? { frostBunkers: true } : {}),
     });
     this.phase = "loaded";
     this.notify();

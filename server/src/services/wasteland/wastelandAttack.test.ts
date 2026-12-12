@@ -170,7 +170,7 @@ const { KRAMPUS_KEY, THRONE_KRAMPUS_KEY, krampusFullHp, servedWastelandYard, thr
   "./wastelandServe.js"
 );
 const { replayAbandonedAttack } = await import("../base/combat/abandonedAttack.js");
-const { FROSTIFY, THRONE_KRAMPUS } = await import("../../game-rules/combat/index.js");
+const { FROSTIFY, THRONE_KRAMPUS, battleDefence, buildEngineYard, createBattle } = await import("../../game-rules/combat/index.js");
 const { newCheckpoint } = await import("../base/attackCheckpoint.js");
 
 const outcome = (part: Partial<AbandonedOutcome>): AbandonedOutcome => ({
@@ -373,6 +373,23 @@ describe("the start", () => {
     }
   });
 
+  test("bunker defenders are the frost tribe's: served in the defence, kept in the session, used by the landing's replay", async () => {
+    // Owner, 12 Dec 2026 (desk bunker-frost B): "for the monsters in the bunker i want them to be the frost variants".
+    for (const baseid of [LEAF, THRONE_BASEID]) {
+      inputs.length = 0;
+      const answer = await start(baseid);
+      expect(answer.defenderforces.frostBunkers).toBe(true);
+      // Krampus is the yard's champion, not a bunker's: he is served as he was.
+      expect(answer.defenderforces.defenderChampions.map((one) => one.t)).toEqual([THRONE_KRAMPUS.t]);
+      const session = await readWastelandSession(ATTACKER);
+      expect(session!.session.defenderForces?.frostBunkers).toBe(true);
+      canned = { damage: 10 };
+      expect(await run(finalSave(baseid, answer.attackid))).toBeNull();
+      expect(inputs).toHaveLength(1);
+      expect(inputs[0]!.defence?.frostBunkers).toBe(true);
+    }
+  });
+
   test("a friend's map: the gate is asked for the owner's yard, the answer names the owner", async () => {
     const answer = await start(LEAF, FRIEND);
     expect(gateCalls[0]).toEqual({ attackerId: ATTACKER, ownerId: FRIEND, baseid: LEAF });
@@ -505,6 +522,58 @@ describe("the landing", () => {
 });
 
 describe("the replay itself", () => {
+  test("a yard's bunker Fangs bite with frost in the landing's replay; an attack started before replays as it was fought", async () => {
+    // The session and facts of a real start, on a pinned yard of its own, so no pool draw can move it:
+    // a Monster Bunker of 20 level-6 Fangs, a Town Hall and a harvester, and no Krampus (his own frost bites too).
+    const { attackid } = await start(LEAF);
+    const stored = (await readWastelandSession(ATTACKER))!.session;
+    const facts = (await readWastelandFacts(ATTACKER, LEAF, attackid))!;
+    expect(stored.defenderForces?.frostBunkers).toBe(true);
+    const pinned = {
+      "900": { id: 900, t: 22, l: 3, X: 0, Y: 0 },
+      "901": { id: 901, t: 14, l: 6, X: 300, Y: 300 },
+      "902": { id: 902, t: 1, l: 10, X: 200, Y: -100 },
+    };
+    const yard = { ...facts, served: { ...facts.served, buildingdata: pinned, buildinghealthdata: {} } };
+    const forces = { bunkers: { 900: { C8: 20 } }, defenderLevels: { C8: 6 }, defenderChampions: [], frostBunkers: true };
+    const session = { ...stored, defenderForces: forces, attackerAcademy: { C12: 1 }, entryHoused: { [MAIN_BASEID]: { C12: 8 } } };
+    const fling = { kind: "fling", t: 40, x: 100, y: 100, r: 30, monsters: { C12: 8 } } as const;
+    const log = { v: 1, seed: 11, events: [fling] };
+    const replayOf = (fought: typeof session) => wastelandReplayInput(user(), fought as never, yard as never, log, 6_000, true)!;
+    const frosty = replayOf(session);
+    expect(frosty.defence?.frostBunkers).toBe(true);
+    // An attack started before holds a defence with no flag: its replay has plain Fangs.
+    const { frostBunkers: _gone, ...before } = forces;
+    const old = replayOf({ ...session, defenderForces: before as typeof forces });
+    expect(old.defence).not.toHaveProperty("frostBunkers");
+
+    // The frost itself: the battle each replay input sets up (its yard, its defence, the Frostmaw
+    // rules, as `replayAbandonedAttack` builds it) frostbites the D.A.V.E.s only with the flag.
+    const frostbitten = (input: typeof frosty): number => {
+      const battle = createBattle(
+        buildEngineYard({ buildingdata: input.defender.buildingdata as never, buildinghealthdata: {}, resources: null, kind: "tribe" }),
+        { seed: log.seed, levels: { C12: 1 }, ...battleDefence(input.defence), frostmaw: true },
+      );
+      battle.runTo(fling.t);
+      battle.apply(fling as never);
+      let ticks = 0;
+      while (battle.tick < 6_000 && !battle.over()) {
+        battle.step();
+        if (battle.creeps().some((creep) => !creep.friendly && creep.frostbitten === true)) ticks += 1;
+      }
+      return ticks;
+    };
+    expect(frostbitten(frosty)).toBeGreaterThan(0);
+    expect(frostbitten(old)).toBe(0);
+
+    // And it tells in the landing: the frostbitten D.A.V.E.s wreck less of the pinned yard.
+    const frost = replayAbandonedAttack(frosty);
+    const plain = replayAbandonedAttack(old);
+    expect(frost.damage).toBeLessThan(plain.damage);
+    // The old attack plays the same every time: the fight as it was fought.
+    expect(replayAbandonedAttack(old)).toEqual(plain);
+  });
+
   test("the replay puts the Ice Throne's Krampus in its Champion Cage, or the Throne when it has none", async () => {
     const throne = WASTELAND_SLOTS.find((one) => one.baseid === THRONE_BASEID)!;
     const { yard, krampusHp } = servedWastelandYard(throne, wastelandYardOf(throne, ringPayout(null, throne.ring), OWNER), undefined);

@@ -850,6 +850,16 @@ export interface BattleOptions {
    * the page; absent, they fight as themselves.
    */
   readonly frostDefenders?: boolean;
+  /**
+   * The monsters the yard's bunkers send out are the frost tribe's (a Frozen
+   * Wasteland yard, owner 12 Dec 2026, desk bunker-frost B: "for the monsters
+   * in the bunker i want them to be the frost variants"). Only a bunker's
+   * defenders: a caged champion (the Wasteland's Krampus), a Spurtz and a
+   * Slimeattikus's Minis fight as themselves. The server sets it on the
+   * defence it serves (`DefenderForces.frostBunkers`); absent, they fight as
+   * themselves.
+   */
+  readonly frostBunkers?: boolean;
   /** Overrides {@link SHELL_BLASTS_WHERE_IT_LANDS} for this battle; absent, it holds. */
   readonly shellBlastsWhereItLands?: boolean;
   /**
@@ -4062,8 +4072,12 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     creeps.push(creep);
     byCreepId.set(creep.id, creep);
     boostDamage(creep);
-    // The frost tribe's side (`frost.ts`); a frost raid wave marks its own.
-    if (friendly ? options.frostDefenders === true : options.frostAttackers === true) {
+    // The frost tribe's side (`frost.ts`); a frost raid wave marks its own, and a
+    // Frozen Wasteland yard's bunkers theirs ({@link BattleOptions.frostBunkers}).
+    const frostSide = friendly
+      ? options.frostDefenders === true || (options.frostBunkers === true && homeBunker >= 0)
+      : options.frostAttackers === true;
+    if (frostSide) {
       creep.frost = true;
     }
     return creep;

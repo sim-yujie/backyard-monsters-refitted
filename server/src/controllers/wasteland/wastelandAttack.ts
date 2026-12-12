@@ -122,7 +122,10 @@ export const startWastelandAttack = async (
 
     const forces = await servedDefenderForces(yard, userSave, now);
     // Every Wasteland yard's Krampus defends from its Champion Cage, with the health he kept.
-    const defenderForces: DefenderForces = { ...forces, defenderChampions: [krampus] };
+    // Its bunkers' monsters are the frost tribe's (owner, 12 Dec 2026, desk bunker-frost B):
+    // a Fang bites with frost, the others with a frost look wear it, the rest stay as they are;
+    // Krampus is a champion and stays himself.
+    const defenderForces: DefenderForces = { ...forces, defenderChampions: [krampus], frostBunkers: true };
     const championBrains = brainsOf(userSave.champion);
     const championHealth = healthOf(userSave.champion);
     const attackerAcademy = await surfaceArmyLevels(userSave, armies.entryHoused);
