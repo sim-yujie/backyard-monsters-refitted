@@ -38,8 +38,8 @@ import { lockInfernoRow } from "../yard/yardAction.js";
  * are the army (`entryHoused`, keyed by its base id), at its Infernal
  * Academy's levels, with no champion, catapult or siege (`UI_TOP.as:289`,
  * `:296`). The yard is caught up under its lock first, as a load would, so
- * what has hatched by now can go. One fling carries what a Housing Bunker of
- * the yard's best level holds (`infernoTribeFlingCapacity`, R11).
+ * what has hatched by now can go. One fling carries what all the yard's
+ * Compounds hold together, `EXHI` included (`infernoTribeFlingCapacity`, beta 12).
  *
  * The tribe is fought as an Inferno yard (kind `"inferno"`): the Inferno
  * building table, its housed monsters defending from its Housing Bunkers,
@@ -111,7 +111,7 @@ export const startInfernoTribeAttack = async (
   for (const [id, count] of Object.entries(countsOf(inferno.monsters?.housed))) {
     if (count > 0) army[id] = count;
   }
-  const flingerCapacity = infernoTribeFlingCapacity(inferno.buildingdata);
+  const flingerCapacity = infernoTribeFlingCapacity(inferno.buildingdata, inferno.storedata, now);
   if (Object.keys(army).length === 0 || flingerCapacity <= 0) throw infernoAttackRefusedErr("noMonsters");
 
   // The defenders its last landed attack left, as the landing rebuilds it (patch 9.7).

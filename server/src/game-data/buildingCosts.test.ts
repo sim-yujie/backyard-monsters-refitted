@@ -147,8 +147,14 @@ describe("buildingCosts", () => {
       ]);
     });
 
-    test("the Inferno's Block upgrades need no Under Hall either", () => {
-      expect(costOf(17, "inferno")?.costs.map((step) => step[5])).toEqual([[[14, 1, 2]], [], []]);
+    test("the Inferno's Block upgrades need no Under Hall either, but beta 12's levels 4 and 5 do", () => {
+      expect(costOf(17, "inferno")?.costs.map((step) => step[5])).toEqual([
+        [[14, 1, 2]],
+        [],
+        [],
+        [[14, 1, 8]],
+        [[14, 1, 10]],
+      ]);
     });
 
     test("no other type lost a hall entry: every other row still names the hall where Flash did", () => {

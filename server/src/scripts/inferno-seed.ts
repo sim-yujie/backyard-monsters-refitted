@@ -75,7 +75,7 @@ export const parseArgs = (argv: string[]): SeedArgs => {
 /** The Housing Bunker the seed adds when the yard has none: left of the Under Hall. */
 export const SEED_BUNKER = { t: 128, X: -300, Y: 0, l: 1 };
 
-/** Housing Bunker levels (`HOUSING.as:65`, 200 to 1820 places). */
+/** Housing Bunker levels (`HOUSING.as:65`, 200 to 1500 places since beta 12). */
 const BUNKER_LEVELS = 6;
 
 /**

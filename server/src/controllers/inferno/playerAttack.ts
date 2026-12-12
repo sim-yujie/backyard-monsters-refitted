@@ -154,7 +154,7 @@ export const startInfernoPlayerAttack = async (
   for (const [id, count] of Object.entries(countsOf(inferno.monsters?.housed))) {
     if (count > 0) army[id] = count;
   }
-  const flingerCapacity = infernoTribeFlingCapacity(inferno.buildingdata);
+  const flingerCapacity = infernoTribeFlingCapacity(inferno.buildingdata, inferno.storedata, now);
   if (Object.keys(army).length === 0 || flingerCapacity <= 0) throw infernoAttackRefusedErr("noMonsters");
 
   const attackerAcademy = academyLevels(inferno.academy);

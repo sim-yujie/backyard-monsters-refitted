@@ -106,9 +106,10 @@ export interface BattleAttacker extends LootAttacker {
  * either and landed after the Frostmaw event (its frost defences and the
  * owned Krampus) was merged in. So does the Frostmaw merge's own,
  * `6c06b68b18898d29`: an attack started on it and landed after the
- * Wasteland's frost bunkers (12 Dec 2026) went in. So does the frost
- * bunkers' own, `3786c1502abf5f77`: an attack started on it and landed after
- * beta 12's Brimstone runes went in.
+ * Wasteland's frost bunkers (12 Dec 2026) went in. So does the same with the
+ * frost bunkers, `3786c1502abf5f77`, in each list below: the bigger Inferno
+ * yard (beta 12: the Under Hall's health at levels 7-10, the Compound's level
+ * 6 room at 1,500) and beta 12's Brimstone runes replaced it.
  */
 const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
   "92ea2dbbfe06531c",
