@@ -3,7 +3,6 @@ import { playerPicture, showPlayerPicture } from "@/game/playerPicture";
 import { formatAmount } from "@/ui/format";
 import { gameIcon } from "@/ui/gameIcon";
 import { Popup } from "@/ui/Popup";
-import { scrollFade } from "@/ui/scrollFade";
 import { el } from "@/ui/dom";
 import "@/ui/leaderboard/leaderboard.css";
 import "@/ui/styles/eventYards.css";
@@ -26,16 +25,11 @@ export const NO_RUN = "Brukkarg War is not on.";
 export const madeOf = (row: Pick<BrukwarBoardRow, "waves" | "yards">): string =>
   `${row.waves} ${row.waves === 1 ? "wave" : "waves"} won, ${row.yards} ${row.yards === 1 ? "yard" : "yards"} wrecked`;
 
-/** What the score is made of under the name: swords and waves won, a Town Hall and yards wrecked (astra r0, direction A). */
-const madeOfChips = (row: Pick<BrukwarBoardRow, "waves" | "yards">): HTMLElement => {
-  const chips = el("span", "brukwar-board__made");
-  chips.setAttribute("aria-label", madeOf(row));
-  const waves = el("span", "brukwar-board__part");
-  waves.append(gameIcon("swords", { size: 16, decorative: true }), String(row.waves));
-  const yards = el("span", "brukwar-board__part");
-  yards.append(gameIcon("townhall", { size: 16, decorative: true }), String(row.yards));
-  chips.append(waves, yards);
-  return chips;
+/** What the score is made of under the name, in words (astra r1: the swords and Town Hall icons with bare numbers needed guessing). */
+const madeOfLine = (row: Pick<BrukwarBoardRow, "waves" | "yards">): HTMLElement => {
+  const line = el("span", "brukwar-board__made", `${row.waves} ${row.waves === 1 ? "wave" : "waves"} · ${row.yards} ${row.yards === 1 ? "yard" : "yards"}`);
+  line.setAttribute("aria-label", madeOf(row));
+  return line;
 };
 
 const row = (item: BrukwarBoardRow, mine: boolean): HTMLLIElement => {
@@ -54,7 +48,7 @@ const row = (item: BrukwarBoardRow, mine: boolean): HTMLLIElement => {
   face.loading = "lazy";
 
   const who = el("div", "leaderboard__who brukwar-board__who");
-  who.append(el("span", "leaderboard__name", item.name), madeOfChips(item));
+  who.append(el("span", "leaderboard__name", item.name), madeOfLine(item));
 
   const points = el("span", "leaderboard__points");
   points.append(el("span", "leaderboard__points-value", formatAmount(item.score)), el("span", "leaderboard__points-unit", "pts"));
@@ -76,19 +70,23 @@ export const brukwarBoardContent = (board: BrukwarBoard | null): HTMLElement => 
   const yard = el("span", "brukwar-board__rule");
   yard.append(gameIcon("townhall", { size: 16, decorative: true }), " Yard wrecked: 1,000 pts");
   intro.append(wave, yard);
-  body.append(intro);
+  // How points come and how many play stay pinned over the list (astra r1: they scrolled away as it opened).
+  const head = el("div", "brukwar-board__head");
+  head.append(intro);
+  body.append(head);
   if (board.top.length === 0) {
     body.append(el("p", "leaderboard__empty", EMPTY));
     return body;
   }
   const mineRank = board.you?.rank ?? null;
-  body.append(el("p", "brukwar-board__top", board.total > board.top.length ? `Top ${board.top.length} of ${formatAmount(board.total)}` : `${formatAmount(board.total)} ${board.total === 1 ? "player" : "players"}`));
+  head.append(el("p", "brukwar-board__top", board.total > board.top.length ? `Top ${board.top.length} of ${formatAmount(board.total)} players` : `${formatAmount(board.total)} ${board.total === 1 ? "player" : "players"}`));
   const list = el("ol", "leaderboard__list");
   list.append(...board.top.map((item) => row(item, item.rank === mineRank)));
   body.append(list);
   if (board.you && !board.top.some((item) => item.rank === mineRank)) {
     const you = el("div", "leaderboard__you");
-    you.append(el("span", "leaderboard__you-label", `You: #${formatAmount(board.you.rank)}`));
+    you.classList.add("brukwar-board__you");
+    you.append(el("span", "leaderboard__you-label", `You: #${formatAmount(board.you.rank)} of ${formatAmount(board.total)}`));
     const own = el("ol", "leaderboard__list leaderboard__list--you");
     own.append(row(board.you, true));
     you.append(own);
@@ -105,14 +103,12 @@ export interface BrukwarBoardOptions {
 
 /** Opens the board: a loading line until it arrives, then the list. */
 export const openBrukwarBoard = (options: BrukwarBoardOptions): Popup => {
-  let stopFade: (() => void) | undefined;
   let closed = false;
   const popup = new Popup({
     title: BOARD_TITLE,
     className: "leaderboard-popup brukwar-board-popup",
     onClose: () => {
       closed = true;
-      stopFade?.();
       options.onClose?.();
     },
   });
@@ -123,13 +119,11 @@ export const openBrukwarBoard = (options: BrukwarBoardOptions): Popup => {
     .then((board) => {
       if (closed) return;
       popup.setContent(brukwarBoardContent(board));
-      // The player's own row in full sight: below the top 100 it is the last thing, so the list scrolls to its end
-      // (on a phone on its side "nearest" left it under the bottom fade, own review of the r1 shots).
-      const below = popup.element.querySelector<HTMLElement>(".leaderboard__you");
-      if (below) popup.body.scrollTop = popup.body.scrollHeight;
-      else popup.element.querySelector<HTMLElement>(".leaderboard__list .leaderboard__row--you")?.scrollIntoView?.({ block: "center" });
-      const list = popup.body.querySelector<HTMLOListElement>(".leaderboard__list");
-      if (list) stopFade = scrollFade(popup.body, list);
+      // The board opens at #1 with the rules pinned over it; the player's own row is pinned under the list when it
+      // is below the top 100 (astra r1), else scrolled into the middle.
+      if (!popup.element.querySelector(".leaderboard__you")) {
+        popup.element.querySelector<HTMLElement>(".leaderboard__list .leaderboard__row--you")?.scrollIntoView?.({ block: "center" });
+      }
     })
     .catch(() => {
       if (closed) return;

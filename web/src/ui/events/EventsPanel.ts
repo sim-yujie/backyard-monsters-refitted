@@ -18,6 +18,7 @@ import {
   type CountdownTimes,
 } from "@/game/events/eventsModel";
 import { championPortrait, showPortrait } from "@/game/portraits";
+import { brukkargPicture } from "@/game/maproom/tribeAvatars";
 import { KRALLEN_AURA_LEVEL, krallenAuraTimes } from "@/game/yard/krallenAura";
 
 /** The Krallen picture the aura reward shows: her level 3 icon, as before the 15 Nov 2026 rebalance. */
@@ -634,6 +635,17 @@ export class EventsPanel {
     const card = this.element.querySelector<HTMLElement>(`.events-card--${kind}`);
     if (!card) return false;
     card.scrollIntoView?.({ block: "nearest" });
+    // Its button in sight too: Brukkarg War's Start or Attack sits under the banner, the score and both tracks,
+    // and its yard part arrives a moment later (astra r2: on a short screen it opened with the action out of sight).
+    // The page may be drawn again meanwhile: the card is found afresh each try.
+    let tries = 0;
+    const reveal = (): void => {
+      const now = this.element.querySelector<HTMLElement>(`.events-card--${kind}`) ?? card;
+      const action = now.querySelector<HTMLElement>(".wave-card__start, .yard-next");
+      if (action) action.scrollIntoView?.({ block: "nearest" });
+      else if (++tries < 40) window.setTimeout(reveal, 100);
+    };
+    reveal();
     return true;
   }
 
@@ -720,7 +732,20 @@ export class EventsPanel {
     card.dataset["event"] = event.id;
     const head = el("div", "events-card__head");
     head.append(el("h3", "events-card__title", event.title), countdown(event, view.now));
-    card.append(...banner(event), head, el("p", "events-card__text", event.text));
+    const text = el("p", "events-card__text", event.text);
+    if (event.id.startsWith("brukwar-")) {
+      // Brukkarg War's boss beside its title and words (beta 12, astra r0: whose event this is).
+      const face = el("img", "events-card__boss");
+      face.src = brukkargPicture();
+      face.alt = "";
+      face.decoding = "async";
+      face.addEventListener("error", () => face.remove(), { once: true });
+      const words = el("div", "events-card__boss-words");
+      words.append(head, text);
+      const intro = el("div", "events-card__boss-row");
+      intro.append(face, words);
+      card.append(...banner(event), intro);
+    } else card.append(...banner(event), head, text);
     if (event.calendar) card.append(this.calendar(event, view));
     // The collection ladder's place (the pumpkin hunt): drawn when the event has one.
     if (event.ladder && event.krallen) card.append(this.krallenHunt(event, event.ladder, event.krallen, view));

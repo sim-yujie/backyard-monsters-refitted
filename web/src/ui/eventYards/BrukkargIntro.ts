@@ -1,0 +1,44 @@
+import { brukkargPicture } from "@/game/maproom/tribeAvatars";
+import { el } from "@/ui/dom";
+import { Popup } from "@/ui/Popup";
+import "@/ui/styles/brukkargIntro.css";
+
+/**
+ * Brukkarg War's arrival on the yard (beta 12; owner: "an intro pop-up",
+ * astra's direction 1, "Meet Brukkarg"): the boss's portrait beside three
+ * short lines, and one button that opens the event's card on the Events
+ * page. The close X only dismisses. Shown once per run on this device, in
+ * place of the wave events' shared arrival (`waveIntroPopup`).
+ */
+
+/** The three lines, in the order a player does them. */
+export const BRUKKARG_INTRO_LINES: readonly string[] = [
+  "Hold off 25 waves of Brukkarg's monsters at your yard.",
+  "Then wreck his 5 yards.",
+  "Both earn points. Check Ranks to see how you compare.",
+];
+
+export const BRUKKARG_INTRO_BUTTON = "View event";
+
+export const brukkargIntroPopup = (onView: () => void, onClose: () => void): Popup => {
+  const popup = new Popup({ title: "Brukkarg War", className: "bruk-intro wave-sheet", onClose });
+  const body = el("div", "bruk-intro__body");
+  const portrait = el("img", "bruk-intro__portrait");
+  portrait.src = brukkargPicture();
+  portrait.alt = "Brukkarg";
+  portrait.decoding = "async";
+  portrait.addEventListener("error", () => portrait.remove(), { once: true });
+  const words = el("div", "bruk-intro__words");
+  for (const line of BRUKKARG_INTRO_LINES) words.append(el("p", "bruk-intro__line", line));
+  body.append(portrait, words);
+  const row = el("div", "bruk-intro__actions");
+  const view = el("button", "btn btn--primary bruk-intro__view", BRUKKARG_INTRO_BUTTON);
+  view.type = "button";
+  view.addEventListener("click", () => {
+    popup.close();
+    onView();
+  });
+  row.append(view);
+  popup.setContent(body, row);
+  return popup;
+};

@@ -8,7 +8,7 @@ import { el } from "@/ui/dom";
 import { gameIcon } from "@/ui/gameIcon";
 import "@/ui/styles/waves.css";
 import { totemImage } from "./waveArt";
-import { waveTrack } from "./WaveScreens";
+import { waveTrack, YARD_GATE_EVERY } from "./WaveScreens";
 
 /**
  * The wave event's part of its Events card (kind `wave`, beta 10). There is
@@ -28,6 +28,8 @@ export const waveCardBody = (feed: WaveFeedState & { status: WaveStatus }, onSta
   const body = el("div", `wave-card${status.beaten === 0 && status.lost === 0 ? " wave-card--fresh" : ""}`);
   body.append(waveTrack(status.beaten, status.waves, status.totemType, status.firstBonusWave, status.event));
   if (status.next === null) {
+    // Brukkarg War: the track's "25/25 won" says it; its yards come next (astra r1: the same news twice).
+    if (status.totemType === null && YARD_GATE_EVERY[status.event]) return body;
     const done = el("p", "wave-card__done");
     if (status.totemType !== null) done.append(totemImage(status.totemType, status.totemLevel, "wave-card__done-totem"));
     done.append(el("span", "", `All ${status.waves} waves won`));

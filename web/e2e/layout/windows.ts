@@ -4,6 +4,7 @@ import {
   openSettings,
   openBaiterPreview,
   openBrukwarBoard,
+  openBrukwarIntro,
   openBaseWindow,
   openChampionAbilities,
   openChampionChamber,
@@ -483,6 +484,17 @@ export const WINDOWS: readonly WindowCase[] = [
     items: ".leaderboard__row",
     tabs: false,
     open: openBrukwarBoard,
+  },
+  {
+    // Brukkarg War's arrival (beta 12, astra direction 1): Brukkarg's portrait,
+    // three lines and "View event", all in sight without scrolling.
+    id: "brukwar-intro",
+    label: "Brukkarg War arrival",
+    panel: ".bruk-intro",
+    items: null,
+    tabs: false,
+    inSight: ".bruk-intro__portrait, .bruk-intro__line, .bruk-intro__view",
+    open: openBrukwarIntro,
   },
   {
     // A battle event clear's prize (beta 10, owner 30 Nov 2026): 2 waiting,

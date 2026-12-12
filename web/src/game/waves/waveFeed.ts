@@ -78,9 +78,28 @@ export const snoozeWaveMark = (now: number, feed: WaveFeedState = state): void =
   }
 };
 
+const cardRequests = new Set<() => void>();
+
+/**
+ * Asks the Events page to open on the wave event's card (Brukkarg War's
+ * intro, "View event", beta 12). The Events door follows it.
+ */
+export const requestWaveCard = (): void => {
+  for (const listener of cardRequests) listener();
+};
+
+/** Follows {@link requestWaveCard}; returns the stop. */
+export const onWaveCardRequest = (listener: () => void): (() => void) => {
+  cardRequests.add(listener);
+  return () => {
+    cardRequests.delete(listener);
+  };
+};
+
 /** For tests: back to nothing read. */
 export const resetWaveFeed = (): void => {
   state = EMPTY;
   key = "";
   listeners.clear();
+  cardRequests.clear();
 };

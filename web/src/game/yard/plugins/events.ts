@@ -29,7 +29,7 @@ import {
   type ServerClock,
 } from "@/game/events/eventsModel";
 import { setEventsFeed } from "@/game/events/eventsFeed";
-import { onWaveFeed, snoozeWaveMark, waveMarkDue } from "@/game/waves/waveFeed";
+import { onWaveCardRequest, onWaveFeed, snoozeWaveMark, waveMarkDue } from "@/game/waves/waveFeed";
 import { onHuntCount, withHuntCount } from "@/game/events/pumpkinHunt";
 import { currentSeason, seasonFor, setSeason } from "@/game/season";
 import {
@@ -200,7 +200,13 @@ export class EventsDoor {
     this.waveMark.hidden = true;
     this.waveMark.append(gameIcon("swords", { size: 16, decorative: true }));
     disc.append(this.badge, this.waveMark);
-    this.unwatchWaves = onWaveFeed(() => this.refresh());
+    const unwatchFeed = onWaveFeed(() => this.refresh());
+    // Brukkarg War's intro, "View event": the page opens on the event's card.
+    const unwatchCard = onWaveCardRequest(() => this.openAtWave());
+    this.unwatchWaves = () => {
+      unwatchFeed();
+      unwatchCard();
+    };
     // A battle that cleared a run: read the list again, which then opens the pick.
     this.unwatchClearRequests = onClearPickRequest(() => void this.load());
     mounts.dock.element.append(element);
@@ -296,6 +302,14 @@ export class EventsDoor {
     if (!latest || decision === "none") return;
     void markSeen(latest.version);
     if (decision === "show") openWhatsNew({ container: modalLayer() });
+  }
+
+  /** Opens the Events page on the wave event's card (or scrolls an open page there). */
+  openAtWave(): void {
+    if (!this.panel) this.toggle();
+    this.scrollToClaim = false;
+    this.scrollToWave = true;
+    this.render();
   }
 
   /**
