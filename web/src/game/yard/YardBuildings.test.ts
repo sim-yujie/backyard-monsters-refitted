@@ -158,6 +158,51 @@ describe("YardBuildings: fortification overlays", () => {
   });
 });
 
+describe("YardBuildings: Brimstone rune rings (beta 12)", () => {
+  /** The sniper with `fort` set, on an Inferno yard or a main one. */
+  const runed = (fort: number, inferno: boolean): BaseLoadResponse => {
+    const response = yardResponse();
+    if (inferno) (response as unknown as Record<string, unknown>).type = "inferno";
+    (response.buildingdata as Record<string, Record<string, unknown>>)["2"]!.fort = fort;
+    return response;
+  };
+
+  it("lays a ring in the rune layer for a runed building on the Inferno, and no Fortify ring there", () => {
+    const plain = new YardBuildings();
+    plain.show(readYard(runed(0, true)), fakeAtlas());
+    const base = plain.tops.children.length;
+    expect(plain.runes.children.length).toBe(0);
+    plain.destroy();
+
+    const buildings = new YardBuildings();
+    buildings.show(readYard(runed(3, true)), fakeAtlas());
+    expect(buildings.runes.children.length).toBe(1);
+    expect(buildings.tops.children.length).toBe(base);
+    const ring = buildings.runes.children[0] as Sprite;
+    expect(ring.blendMode).toBe("add");
+    buildings.destroy();
+  });
+
+  it("draws Fortify's ring and no rune on a main yard", () => {
+    const buildings = new YardBuildings();
+    buildings.show(readYard(runed(3, false)), fakeAtlas());
+    expect(buildings.runes.children.length).toBe(0);
+    buildings.destroy();
+  });
+
+  it("centres the ring on the footprint and moves it with the building", () => {
+    const yard = readYard(runed(1, true));
+    const sniper = yard.buildings.find((one) => one.id === 2)!;
+    const buildings = new YardBuildings();
+    buildings.show(yard, fakeAtlas());
+    const ring = buildings.runes.children[0]!;
+    expect([ring.x, ring.y]).toEqual([sniper.centreX, sniper.centreY]);
+    buildings.offsetBuilding(2, 10, 20);
+    expect([ring.x, ring.y]).toEqual([sniper.centreX + 10, sniper.centreY + 20]);
+    buildings.destroy();
+  });
+});
+
 describe("YardBuildings.pick before the art arrives (#39)", () => {
   it("takes a press on the footprint drawn meanwhile, and none where the picture will stand", () => {
     const yard = readYard(yardResponse());

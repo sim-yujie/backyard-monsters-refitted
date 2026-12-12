@@ -1,0 +1,8 @@
+You are the ART DIRECTOR for our game Backyard Monsters Revamped. Do not generate images and do not edit files; answer in text only.
+
+The game owner picked this look for "Brimstone runes" on the Inferno yard: "A4 = Sigil Ring with 4 level marks": a glowing rune circle burned into the ground under the building, growing with the rune level (1-4), with 4 marks in the ring that light up one per level so a player can read the level at a glance. Brimstone/Inferno colours, readable at normal zoom, never covering the building. It must exist in two looks: MODERN (clean stylised 3D, like our Modern buildings) and CLASSIC (the soft, grainy, muted 2009 Flash pre-render).
+
+Codex painted 3 takes per look. The attached images:
+- takes-modern.png and takes-classic.png (now kept as .webp): one row per take (take 1, 2, 3). Left: the painted ring at levels 1-4 as cut for the game. Right: the same take IN THE REAL GAME on our Inferno yard (yardtester's yard), with runes at different levels on the Under Hall and the towers.
+
+Rank the 3 takes for EACH look (best first), judging: (1) the level can be read at a glance in the game picture (how many marks are lit), (2) it looks like it belongs to the game and to that look (Modern crisp / Classic soft and muted), (3) it reads as carved/burned into the ground, (4) it does not cover or fight the building, (5) the escalation from level 1 to 4 feels rewarding. Say clearly which take to ship for Modern and which for Classic, in one line each, then list concrete faults of the winners that the game team should fix in cutting/tuning (size, brightness, glow, saturation, pulse), if any. Keep the answer under 250 words.
