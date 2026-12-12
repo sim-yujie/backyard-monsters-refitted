@@ -298,7 +298,7 @@ def bands(name, a, b, freq, spiral=0.0):
     return t.m
 
 
-def grass(name="grass", col=(118, 160, 62), dark=(84, 124, 44), light=(150, 186, 84)):
+def grass(name="grass", col=(82, 112, 36), dark=(62, 90, 26), light=(102, 130, 50)):
     if name in MATS:
         return MATS[name]
     t = NT(name)
@@ -367,8 +367,8 @@ def palette(key):
                                      dirt=0.25, high=6.0),
         "brick_red2": lambda: courses("brick_red2", (180, 70, 50), (236, 220, 196), rows=2.0, wear=(206, 110, 84),
                                       dirt=0.15, high=8.0),
-        "sandstone": lambda: courses("sandstone", (156, 140, 112), (112, 100, 80), rows=3.0, wear=(184, 170, 140),
-                                     top=(188, 176, 150), dirt=0.3, high=4.0, streaks=0.5),
+        "sandstone": lambda: courses("sandstone", (138, 128, 108), (100, 92, 76), rows=5.0, wear=(168, 158, 136),
+                                     top=(160, 152, 132), dirt=0.35, high=4.0, streaks=0.6),
         "bridge_blue": lambda: painted("bridge_blue", (120, 170, 214), wear=(236, 240, 244), wear_k=0.35,
                                        top=(170, 206, 232), dirt=0.1, high=6.0),
         "slate": lambda: painted("slate", (84, 90, 100), wear=(120, 126, 136), top=(130, 136, 146), high=8.0),
@@ -654,6 +654,8 @@ def build(solids, styled):
     xf, s = fit(solids)
     objs, pairs = [], []
     for i, so in enumerate(solids):
+        if so.get("ghost"):                 # only sets the fit (detail.py builds the landmark itself)
+            continue
         mat = palette("clay" if not styled else so["mat"])
         if so["kind"] == "prism":
             wall_top = so["z1"] - (so.get("roof_h") or 0.0) if so.get("roof", "flat") != "flat" else so["z1"]
@@ -817,7 +819,7 @@ def lawn():
             bm.faces.new((r0[i], r0[j], r1[j], r1[i]))
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    ob = mesh_ob("plinth", bm, grass("lawn", col=(112, 146, 52), dark=(84, 118, 36), light=(140, 168, 76)), smooth=True)
+    ob = mesh_ob("plinth", bm, grass("lawn", col=(82, 110, 36), dark=(62, 88, 26), light=(102, 128, 50)), smooth=True)
     return ob
 
 
@@ -873,13 +875,13 @@ def plinth(kind):
     if kind == "rock":                 # the Acropolis: a deeper slab of rock
         for v in bm.verts:
             v.co.z = v.co.z * 3.0 + 0.36
-    mats = {"grass": lambda: grass(), "lawn_sq": lambda: grass("lawn", col=(104, 146, 40), dark=(78, 118, 26),
-                                                               light=(132, 168, 60)),
+    mats = {"grass": lambda: grass(), "lawn_sq": lambda: grass("lawn", col=(82, 110, 36), dark=(62, 88, 26),
+                                                               light=(102, 128, 50)),
             "cobble": lambda: courses("cobble", (190, 176, 150), (150, 136, 112), rows=1.0, wear=(210, 198, 176),
                                       dirt=0.1),
             "gravel": lambda: painted("gravel", (196, 188, 168), wear=(220, 214, 196), dirt=0.1, bump=0.3, scale=6.0),
-            "rock": lambda: painted("rock", (170, 154, 128), wear=(200, 188, 164), top=(196, 184, 160), scale=2.0,
-                                    bump=0.4, streaks=0.3),
+            "rock": lambda: painted("rock", (150, 140, 124), wear=(178, 168, 148), top=(168, 160, 142), scale=2.0,
+                                    bump=0.4, streaks=0.35, moss=(120, 128, 92), moss_k=0.35),
             "water": lambda: painted("water", (62, 118, 150), rough=0.15, wear=(96, 150, 176), spec=0.7, dirt=0.0,
                                      bump=0.15, scale=3.0)}
     ob = mesh_ob("plinth", bm, mats[kind]())
@@ -1002,6 +1004,11 @@ def main():
     styled = MODE != "plain"
     solids = MODEL["styled"] if styled and MODEL.get("styled") else MODEL["plain"]
     objs, xf, s = build(solids, styled)
+    if styled and "detail" in OPTS:       # the hand-modelled parts (detail.py): arcades, roofs, domes, towers
+        import types
+        sys.path.insert(0, str(HERE))
+        import detail
+        objs += detail.build(NAME, types.SimpleNamespace(**globals()), xf, s, OPTS)
     extra = []
     if styled:
         extra.append(plinth(OPTS.get("ground", "grass")))

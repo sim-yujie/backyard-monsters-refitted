@@ -36,6 +36,10 @@ def make(name):
     alone = Image.open(r / "alone.png").convert("RGBA")
     a = np.asarray(alone)[:, :, 3]
     x0, y0, x1, y1 = crop_box(a, k)
+    ox = -fx * k                                    # the origin's column: crop symmetric about it (centred art)
+    half = max(ox - x0, x1 - ox)
+    half = -(-half // (2 * k)) * 2 * k if (half // k) % 2 else -(-half // k) * k
+    x0, x1 = int(ox - half), int(ox + half)
     pic = alone.crop((x0, y0, x1, y1))
     w1, h1 = (x1 - x0) // k, (y1 - y0) // k
     for tag, f in (("2x", 2), ("1.5x", 1.5), ("1x", 1)):

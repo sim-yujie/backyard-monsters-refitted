@@ -159,7 +159,7 @@ def stonehenge(d):
             lint = band.intersection(ring)
             if lint.area > 1:
                 solids += prism(lint, 4.1, 4.9, "lintel", rock=True, bevel=0.1)
-    return solids, dict(ground="lawn", vex=1.35, turn=0, fill=0.8)
+    return solids, dict(ground="lawn", vex=1.5, turn=0, fill=0.88)
 
 
 # ---------------------------------------------------------------------------------------------------- Colosseum
@@ -375,8 +375,116 @@ def badaling(d):
                      ridge=[q for p in d["parts"] if p["rings"][0]["role"] == "line" for r in p["rings"] for q in r["pts"]])
 
 
-MODELS = dict(stonehenge=stonehenge, colosseum=colosseum, parthenon=parthenon, stbasil=stbasil, angkor=angkor,
-              towerbridge=towerbridge, pisa=pisa, himeji=himeji, templeheaven=templeheaven, badaling=badaling)
+# ------------------------------------------------------------------------------------------- round 2 (detail.py)
+def ghost(g):
+    """Solids that only set the fit (the landmark's plan extent); detail.py builds the landmark itself."""
+    return [dict(x, ghost=True) for x in prism(g, 0, 0.1, "clay")]
+
+
+def pisa2(d):
+    """Round 2: the tower is modelled in detail.py (`pisa`) round OSM's base circle (R 7.74 m + its two steps)."""
+    return ghost(Point(0, 0).buffer(9.0, 48)), dict(ground="lawn_sq", vex=1.0, turn=0, fill=0.55,
+                                                     shear=(0.0, -math.tan(math.radians(4.4))), detail={})
+
+
+def templeheaven2(d):
+    """Round 2: OSM's round hall (its radius) on the terraces, all modelled in detail.py (`templeheaven`)."""
+    g = poly_of(d["parts"][0])
+    R = math.sqrt(g.area / math.pi)
+    return ghost(Point(0, 0).buffer(R * 2.25 + 4.3, 64)), dict(ground="cobble", vex=1.3, turn=0, fill=0.94,
+                                                                 hall_r=round(R, 2), detail={})
+
+
+def parthenon2(d):
+    """Round 2: OSM's stylobate (69.5 x 30.9 m) and its pediments' height (19.96 m); detail.py (`parthenon`) models
+    it, the long side along x (seen with one pediment end)."""
+    return ghost(Polygon([(-38, -22), (38, -22), (38, 22), (-38, 22)])), dict(ground="rock", vex=1.35, turn=0,
+                                                                              fill=0.92, detail={})
+
+
+def himeji2(d):
+    """Round 2: OSM's keep (building=castle, 46.4 m) and the outline of the small keeps' ring, modelled in detail.py
+    (`himeji`), turned so the small keeps stand behind and left of the main keep as seen from the game camera."""
+    rot = 30.0
+    g = affinity.rotate(Polygon([(-38, -14), (15, -14), (15, 32), (-38, 32)]), rot, origin=(0, 0))
+    return ghost(g), dict(ground="gravel", vex=1.15, turn=0, fill=0.92, detail=dict(rot=rot))
+
+
+def stbasil2(d):
+    """Round 2: OSM's body as round 1, less the onion domes' ring stacks; detail.py (`stbasil`) puts modelled onion
+    domes at OSM's places and heights (the clusters of round parts over each chapel's drum)."""
+    domes = [  # centre x, y; bulb base z; bulb radius; bulb height; cross top (OSM); paint
+        (-19.3, -5.0, 29.5, 5.3, 11.0, 46.0, "sb_greenyellow"),
+        (0.3, -10.6, 27.5, 5.0, 10.5, 44.0, "sb_redwhite"),
+        (-11.6, 13.9, 27.5, 5.0, 10.5, 44.0, "sb_bluewhite"),
+        (7.1, 8.1, 27.5, 5.0, 10.5, 44.0, "sb_pineapple"),
+        (-10.1, -8.7, 20.6, 3.5, 7.4, 32.5, "sb_redgreen"),
+        (5.1, -1.0, 20.6, 3.5, 7.4, 32.5, "sb_orange"),
+        (-1.8, 12.1, 20.6, 3.5, 7.4, 32.5, "sb_greenwhite"),
+        (-16.9, 4.4, 20.6, 3.5, 7.4, 32.5, "sb_bluegold"),
+        (-6.1, 1.7, 53.2, 2.0, 5.0, 64.0, "gold"),
+    ]
+
+    def skip(p):
+        g = poly_of(p)
+        if g is None or g.is_empty:
+            return False
+        c = g.centroid
+        for x, y, z0, R, hb, top, _ in domes:
+            if math.hypot(c.x - x, c.y - y) < 3.5 and p["z0"] >= z0 - 0.6:
+                return True
+        return False
+    sol, opts = stbasil(dict(d, parts=[p for p in d["parts"] if not skip(p)]))
+    for x in sol:                   # the drums left under the modelled domes: brick with white trim, so the domes
+        if x["mat"].startswith("dome_"):    # lead; the central tent roof its own red-and-cream bands
+            cx_, cy_ = sum(q[0] for q in x["rings"][0]) / len(x["rings"][0]), sum(q[1] for q in x["rings"][0]) / len(x["rings"][0])
+            central = math.hypot(cx_ + 6.1, cy_ - 1.7) < 4.0
+            x["mat"] = "tent" if central and x.get("roof") == "pyramidal" else "brick_red2"
+    turn = 16.0                     # the four big chapels' square square to the footprint (OSM's plan is ~16 deg off)
+    c, s_ = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+    domes = [(round(x * c - y * s_, 3), round(x * s_ + y * c, 3)) + tuple(rest) for x, y, *rest in domes]
+    opts.update(detail={}, domes=domes, turn=turn, fill=0.92)
+    return sol, opts
+
+
+def angkor2(d):
+    """Round 2: OSM's second gallery (142 x 126 m) and the central terrace and galleries inside it, as they are;
+    the outer gallery and the west cruciform galleries are left out so the temple fills the footprint; OSM's stepped
+    tower blocks are replaced by detail.py's lotus towers (`angkor`) at their places."""
+    keep = []
+    towers = []
+    for p in d["parts"]:
+        g = poly_of(p)
+        if g is None or g.is_empty:
+            continue
+        x0, y0, x1, y1 = g.bounds
+        if p["id"] == "relation/1535019" or x0 < -86 or x1 > 64 or y0 < -72 or y1 > 66:
+            continue
+        if (x1 - x0) < 16 and (p["z0"] >= 26 or (p["tags"].get("building:part") and not p["tags"].get("height"))):
+            towers.append(((x0 + x1) / 2, (y0 + y1) / 2))
+            continue
+        keep.append(p)
+    sol = from_parts(dict(d, parts=keep), lambda p: "sandstone")
+    opts = dict(ground="grass", turn=0)
+    cen = min(towers, key=lambda t: math.hypot(t[0] + 7, t[1] + 5))
+    corners = []
+    for t in towers:
+        if math.hypot(t[0] - cen[0], t[1] - cen[1]) > 10 and all(math.hypot(t[0] - c[0], t[1] - c[1]) > 3 for c in corners):
+            corners.append(t)
+    gal = {p["id"]: poly_of(p).bounds for p in d["parts"] if p["id"] in ("way/886790457", "way/886790458",
+                                                                         "way/886790459", "way/886790460")}
+    cent = next(poly_of(p) for p in d["parts"] if p["id"] == "relation/1648455")
+    bx0, bx1 = (gal["way/886790457"][0] + gal["way/886790457"][2]) / 2, (gal["way/886790458"][0] + gal["way/886790458"][2]) / 2
+    by0, by1 = (gal["way/886790459"][1] + gal["way/886790459"][3]) / 2, (gal["way/886790460"][1] + gal["way/886790460"][3]) / 2
+    tx0, ty0, tx1, ty1 = cent.bounds
+    opts.update(detail={}, centre=list(cen), corners=corners, vex=1.35, fill=0.95,
+                gallery_corners=[(bx0, by0), (bx1, by0), (bx1, by1), (bx0, by1)],
+                terrace=[tx0, tx1, ty0, ty1])
+    return sol, opts
+
+
+MODELS = dict(stonehenge=stonehenge, colosseum=colosseum, parthenon=parthenon2, stbasil=stbasil2, angkor=angkor2,
+              towerbridge=towerbridge, pisa=pisa2, himeji=himeji2, templeheaven=templeheaven2, badaling=badaling)
 
 
 def build(name):
