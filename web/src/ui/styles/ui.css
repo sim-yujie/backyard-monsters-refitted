@@ -2886,15 +2886,16 @@ select option {
     grid-column: 1;
   }
 
+  /* The portrait beside the words, not above them: the longer prompt
+     ("even if turned or walking") still leaves Undo and Done in view. */
   .presence-check__question {
-    flex-direction: column;
     align-items: flex-start;
     gap: var(--space-2);
   }
 
   .presence-check__reference {
-    width: 56px;
-    height: 56px;
+    width: 48px;
+    height: 48px;
   }
 
   .presence-check__line {
