@@ -123,7 +123,8 @@ export const pitYardPlugin: YardPlugin = (mounts) => {
     const yard = renderer.shown;
     if (yard) {
       const centre = pitCentreFor(yard.bounds.yardWidth, yard.bounds.yardHeight);
-      scene.centreOn(centre.x * 0.6, centre.y * 0.6);
+      // Most of the way to the pit, so it sits clear of the top bar with the yard's top below it.
+      scene.centreOn(centre.x * 0.85, centre.y * 0.85);
     }
     notice(PIT_OPEN_NOTICE);
   }
