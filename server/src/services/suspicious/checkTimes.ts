@@ -145,3 +145,35 @@ export const scriptFlagBlocks = (rows: readonly BotCheckLogRow[], day: string, c
         (p.agent ? `; browser: ${p.agent}` : ""),
     }));
 };
+
+export interface ScanFailed {
+  readonly userid: number;
+  readonly check: "failedCheck";
+  readonly why: string;
+  /** Unix seconds of each failed check in the day, oldest first. */
+  readonly at: number[];
+}
+
+/**
+ * Each player marked "failed check" in the day: three wrong answers in a row,
+ * then the 10-minute wait (owner, 12 Dec 2026, decision 15; the log's
+ * `failed` rows), most first, with the times, for the owner to review.
+ */
+export const failedChecks = (rows: readonly BotCheckLogRow[], day: string, coveredHours: number): ScanFailed[] => {
+  const { start, end } = windowOf(day, coveredHours);
+  const per = new Map<number, number[]>();
+  for (const row of rows) {
+    if (row.event !== "failed" || row.at < start || row.at >= end) continue;
+    per.set(row.userid, [...(per.get(row.userid) ?? []), row.at]);
+  }
+  const hhmm = (at: number) => new Date(at * 1000).toISOString().slice(11, 16);
+  return [...per]
+    .map(([userid, times]) => ({ userid, at: times.sort((a, b) => a - b) }))
+    .sort((a, b) => b.at.length - a.at.length || a.userid - b.userid)
+    .map(({ userid, at }) => ({
+      userid,
+      check: "failedCheck" as const,
+      at,
+      why: `Failed check ${at.length === 1 ? "once" : `${at.length} times`} (3 wrong answers in a row, then a 10-minute wait): ${at.map(hhmm).join(", ")} UTC`,
+    }));
+};

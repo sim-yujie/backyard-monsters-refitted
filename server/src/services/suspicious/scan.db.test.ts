@@ -148,7 +148,7 @@ describe.skipIf(!dbName)("the Suspicious play scan on a real database", () => {
     await sql(`INSERT INTO bym.empire_snapshot (day, userid, points, rank, outposts) VALUES (?, ?, 10, 900, 0)`, [dayBefore, JUMPER]);
     await takeEmpireSnapshot(orm.em.fork(), DAY, T0 + 24 * HOUR);
 
-    const result = await scanDay(orm.em.fork(), { day: DAY, partial: false, coveredHours: 24, botCheckLog: async () => [] });
+    const result = await scanDay(orm.em.fork(), { day: DAY, partial: false, coveredHours: 24, botCheckLog: async () => [], turnstileCounts: async () => ({}) });
     const name = (userid: number) => result.players[String(userid)]?.username;
 
     expect(result.scripts.even.map((f) => f.userid)).toEqual([CLICKER]);
@@ -196,7 +196,7 @@ describe.skipIf(!dbName)("the Suspicious play scan on a real database", () => {
   });
 
   test("the daily scan claims yesterday once, after 00:02 UTC", async () => {
-    const deps = { em: () => orm.em.fork(), flush: async () => {}, botCheckLog: async () => [] };
+    const deps = { em: () => orm.em.fork(), flush: async () => {}, botCheckLog: async () => [], turnstileCounts: async () => ({}) };
     const after = Date.parse("2031-03-11T00:03:00Z");
     expect(await runDailySuspiciousScan(deps, Date.parse("2031-03-11T00:01:00Z"))).toBeNull();
     const row = await runDailySuspiciousScan(deps, after);
@@ -245,8 +245,38 @@ describe.skipIf(!dbName)("the Suspicious play scan on a real database", () => {
       { at: at(9), userid: CLICKER, event: "trigger" as const, rule: "regular", detail: "even" },
       { at: at(9, 2), userid: CLICKER, event: "solved" as const, detail: "counted 5 Pokeys" },
       { at: at(7), userid: LONG, event: "blocked" as const, rule: "script-flag", detail: "sign-in refused: x; agent: HeadlessChrome/131" },
+      { at: at(10), userid: SHARE_C, event: "trigger" as const, rule: "regular", detail: "even" },
+      { at: at(10, 20), userid: SHARE_C, event: "failed" as const, detail: "failed check: 3 wrong answers in a row" },
     ].reverse();
-    const result = await scanDay(orm.em.fork(), { day, partial: false, coveredHours: 24, botCheckLog: async () => log });
+    const ts = (pass: number, fail: number, missing: number, lastFailAt: number | null, lastCodes = "") => ({
+      pass,
+      fail,
+      error: 0,
+      missing,
+      notConfigured: 0,
+      lastFailAt,
+      lastCodes,
+    });
+    const turnstileCounts = async (d: string) => {
+      expect(d).toBe(day);
+      return {
+        [String(CLICKER)]: ts(3, 2, 1, at(11), "invalid-input-response"),
+        [String(LONG)]: ts(4, 0, 0, null),
+        "not-a-number": ts(1, 1, 0, null),
+      };
+    };
+    const result = await scanDay(orm.em.fork(), { day, partial: false, coveredHours: 24, botCheckLog: async () => log, turnstileCounts });
+
+    // Part 2: "failed check" with its time, and the Turnstile counts (record only).
+    expect(result.checks?.failed?.map((f) => f.userid)).toEqual([SHARE_C]);
+    expect(result.checks?.failed?.[0]!.why).toBe(
+      "Failed check once (3 wrong answers in a row, then a 10-minute wait): 10:00 UTC"
+    );
+    expect(result.turnstile?.totals).toEqual({ players: 2, pass: 7, fail: 2, error: 0, missing: 1, notConfigured: 0 });
+    expect(result.turnstile?.trouble).toEqual([
+      { userid: CLICKER, check: "turnstile", why: "3 passed, 2 failed (last 11:00 UTC), 1 missing token; codes: invalid-input-response" },
+    ]);
+    expect(Object.keys(result.turnstile?.perAccount ?? {}).sort()).toEqual([String(CLICKER), String(LONG)].sort());
 
     expect(result.devices?.perAccount[String(SHARE_C)]).toEqual({ networks: 2, devices: 3, signIns: 4, kinds: ["pc", "phone"] });
     expect(result.devices?.perAccount[String(CLICKER)]).toEqual({ networks: 1, devices: 1, signIns: 1, kinds: ["pc"] });
@@ -255,6 +285,7 @@ describe.skipIf(!dbName)("the Suspicious play scan on a real database", () => {
 
     expect(result.checks?.times).toEqual([
       { userid: CLICKER, raised: 2, solved: 2, wrong: 1, solveSecs: [7, 2], medianSecs: 2, fastestSecs: 2, rules: { longday: 1, regular: 1 } },
+      { userid: SHARE_C, raised: 1, solved: 0, wrong: 0, solveSecs: [], medianSecs: null, fastestSecs: null, rules: { regular: 1 } },
     ]);
     expect(result.checks?.blocks.map((f) => f.userid)).toEqual([LONG]);
     expect(result.checks?.blocks[0]!.why).toContain("1 sign-in refused (07:00 UTC); browser: HeadlessChrome/131");

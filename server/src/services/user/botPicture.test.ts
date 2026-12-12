@@ -7,19 +7,29 @@ import {
   MONSTER_SIZE,
   PICTURE_HEIGHT,
   PICTURE_WIDTH,
-  SCALE_JITTER,
+  LOOKALIKES_MIN,
+  PORTRAIT_SIZE,
+  SCALE_MAX,
+  SCALE_MIN,
   SCENE_MONSTERS,
+  SPOT_RADIUS_MAX,
+  SPOT_RADIUS_MIN,
   TARGET_MIN_VISIBLE,
+  TARGET_SPACING,
   layoutScene,
-  referencePicture,
+  lookalikes,
   renderPicture,
+  renderPortrait,
+  sheetFrames,
+  spotsOf,
 } from "./botPicture.js";
 import { CHALLENGE_COUNT_MAX, CHALLENGE_COUNT_MIN, CHALLENGE_TARGETS } from "./botChallenge.js";
 
 /**
- * The in-game check's picture (#273): the right number of the monster, every
- * one inside the picture and mostly in view, the others something else; one
- * seed, one picture; quick enough to draw on a request.
+ * The in-game check's picture (#273, part 2 12 Dec 2026): the right number of
+ * the monster, every one inside the picture, mostly in view and apart from the
+ * others, the rest something else with look-alikes among them; one seed, one
+ * picture; a new portrait every time; quick enough to draw on a request.
  */
 
 const cases = CHALLENGE_TARGETS.flatMap((target, i) =>
@@ -44,12 +54,44 @@ describe("layoutScene", () => {
         expect(monster.x + monster.sprite.width).toBeLessThanOrEqual(PICTURE_WIDTH);
         expect(monster.y + monster.sprite.height).toBeLessThanOrEqual(PICTURE_HEIGHT);
         const longer = Math.max(monster.sprite.width, monster.sprite.height);
-        expect(longer).toBeGreaterThanOrEqual(Math.floor(MONSTER_SIZE * (1 - SCALE_JITTER)) - 1);
-        expect(longer).toBeLessThanOrEqual(Math.ceil(MONSTER_SIZE * (1 + SCALE_JITTER)) + 1);
+        expect(longer).toBeGreaterThanOrEqual(Math.floor(MONSTER_SIZE * SCALE_MIN) - 1);
+        expect(longer).toBeLessThanOrEqual(Math.ceil(MONSTER_SIZE * SCALE_MAX) + 1);
       }
       expect(placed.length - count).toBeLessThanOrEqual(DECOYS_MAX);
       expect(placed.length - count).toBeGreaterThan(0);
     }
+  });
+
+  test(`puts look-alikes among the decoys, and keeps targets ${TARGET_SPACING} px apart`, () => {
+    let withLookalikes = 0;
+    for (const { target, count, seed } of cases) {
+      const placed = layoutScene(target, count, alea(seed));
+      const near = lookalikes(target);
+      const alike = placed.filter((monster) => !monster.target && near.includes(monster.monster)).length;
+      if (alike >= LOOKALIKES_MIN) withLookalikes += 1;
+      const spots = spotsOf(placed);
+      expect(spots.length).toBe(count);
+      for (const spot of spots) {
+        expect(spot.r).toBeGreaterThanOrEqual(SPOT_RADIUS_MIN);
+        expect(spot.r).toBeLessThanOrEqual(SPOT_RADIUS_MAX);
+        expect(spot.x).toBeGreaterThanOrEqual(0);
+        expect(spot.x).toBeLessThan(PICTURE_WIDTH);
+        expect(spot.y).toBeGreaterThanOrEqual(0);
+        expect(spot.y).toBeLessThan(PICTURE_HEIGHT);
+      }
+      // Measured on the whole sprite when placed; what is left in view moves the middle a little.
+      for (let i = 0; i < spots.length; i += 1) {
+        for (let j = i + 1; j < spots.length; j += 1) {
+          expect(Math.hypot(spots[i]!.x - spots[j]!.x, spots[i]!.y - spots[j]!.y)).toBeGreaterThan(TARGET_SPACING / 2);
+        }
+      }
+    }
+    // A decoy that will not fit is left out, so not every scene keeps them all; most do.
+    expect(withLookalikes).toBeGreaterThan(cases.length * 0.8);
+  });
+
+  test("draws targets in many poses: each monster has frames from its game sheet", () => {
+    for (const monster of SCENE_MONSTERS) expect(sheetFrames(monster).length).toBeGreaterThanOrEqual(40);
   });
 
   test(`keeps every target at least ${TARGET_MIN_VISIBLE * 100}% in view`, () => {
@@ -73,9 +115,11 @@ describe("layoutScene", () => {
 describe("renderPicture", () => {
   test("one seed draws one picture; another seed another", () => {
     const first = renderPicture("C1", 4, alea("same"));
-    expect(renderPicture("C1", 4, alea("same")).equals(first)).toBe(true);
-    expect(renderPicture("C1", 4, alea("other")).equals(first)).toBe(false);
-    const image = decodePng(first);
+    const again = renderPicture("C1", 4, alea("same"));
+    expect(again.png.equals(first.png)).toBe(true);
+    expect(again.spots).toEqual(first.spots);
+    expect(renderPicture("C1", 4, alea("other")).png.equals(first.png)).toBe(false);
+    const image = decodePng(first.png);
     expect([image.width, image.height]).toEqual([PICTURE_WIDTH, PICTURE_HEIGHT]);
   });
 
@@ -95,12 +139,14 @@ describe("renderPicture", () => {
   });
 });
 
-describe("referencePicture", () => {
-  test("is a WebP portrait for every monster a check asks for", () => {
+describe("renderPortrait", () => {
+  test("is a PNG portrait, different bytes every time, for every monster a check asks for", () => {
     for (const target of CHALLENGE_TARGETS) {
-      const bytes = referencePicture(target);
-      expect(bytes.toString("latin1", 0, 4)).toBe("RIFF");
-      expect(bytes.toString("latin1", 8, 12)).toBe("WEBP");
+      const a = renderPortrait(target, alea(`${target}-a`));
+      const b = renderPortrait(target, alea(`${target}-b`));
+      const image = decodePng(a);
+      expect([image.width, image.height]).toEqual([PORTRAIT_SIZE, PORTRAIT_SIZE]);
+      expect(a.equals(b)).toBe(false);
     }
   });
 });

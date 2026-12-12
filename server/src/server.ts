@@ -57,6 +57,7 @@ import { startAlertSweep } from "./services/alerts/alertSweep.js";
 import { startDailySummary } from "./services/alerts/dailySummary.js";
 import { trackResponseTimes } from "./services/health/responseTimes.js";
 import { turnstileSecretKey } from "./services/auth/turnstile.js";
+import { playTurnstileSecret } from "./services/user/playTurnstile.js";
 import { requiresDiscordVerification } from "./config/AccountConfig.js";
 import { clientIp } from "./middleware/clientIp.js";
 import { trustedProxies } from "./config/ProxyConfig.js";
@@ -327,6 +328,10 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
       "Sign-up bot check (Turnstile): OFF - TURNSTILE_SECRET_KEY is not set, so sign-ups are not checked for bots"
     );
   }
+  // The in-game invisible Turnstile check (record only): without its secret every report counts as "not configured".
+  logger.info(
+    `In-game Turnstile check (record only): ${playTurnstileSecret() ? "configured" : "not configured (TURNSTILE_INVISIBLE_SECRET_KEY is not set)"}`
+  );
 
   logger.info(
     `Discord verification: ${

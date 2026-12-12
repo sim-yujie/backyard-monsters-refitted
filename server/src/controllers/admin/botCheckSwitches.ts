@@ -11,6 +11,7 @@ import {
   scriptFlagServerAllows,
   storedSwitches,
 } from "../../services/user/botCheckSettings.js";
+import { playTurnstileSecret } from "../../services/user/playTurnstile.js";
 import type { adminOnly as AdminGuard } from "./routes.js";
 
 /**
@@ -20,15 +21,19 @@ import type { adminOnly as AdminGuard } from "./routes.js";
  * - `GET /api/:apiVersion/admin/botchecks`: each switch, who changed them
  *   last and when, and `liveServer`: whether this server is one where the
  *   script-flag block can act at all (the live game).
- * - `POST /api/:apiVersion/admin/botchecks { scriptFlagBlock?, longDayChecks? }`:
- *   turns either on or off; answers as the GET does.
+ * - `POST /api/:apiVersion/admin/botchecks { scriptFlagBlock?, longDayChecks?, turnstile? }`:
+ *   turns any of them on or off; answers as the GET does.
+ *
+ * The answer also says whether the Turnstile check is `turnstileConfigured`
+ * (this server has its secret key), so the switch can say when it records
+ * nothing but "not configured".
  *
  * Owner-only, like every dashboard route (`adminOnly`).
  */
 
 export const botCheckSwitchPanel = () => {
   const { switches, updatedAt, updatedBy } = storedSwitches();
-  return { switches, updatedAt, updatedBy, liveServer: scriptFlagServerAllows() };
+  return { switches, updatedAt, updatedBy, liveServer: scriptFlagServerAllows(), turnstileConfigured: playTurnstileSecret() !== null };
 };
 
 export const mountAdminBotCheckSwitchRoutes = (

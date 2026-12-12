@@ -46,7 +46,7 @@ describe.skipIf(!dbName)("the bot check switches on a real database", () => {
   });
 
   test("no row: both on", async () => {
-    setBotCheckSwitches({ scriptFlagBlock: false, longDayChecks: false });
+    setBotCheckSwitches({ scriptFlagBlock: false, longDayChecks: false, turnstile: false });
     expect(await loadBotCheckSwitches(orm.em.fork())).toEqual(DEFAULT_SWITCHES);
   });
 
@@ -56,7 +56,7 @@ describe.skipIf(!dbName)("the bot check switches on a real database", () => {
       JSON.stringify({ mouseCheck: true }),
     ]);
     const after = await saveBotCheckSwitches(orm.em.fork(), { longDayChecks: false }, 2503);
-    expect(after).toEqual({ scriptFlagBlock: true, longDayChecks: false });
+    expect(after).toEqual({ scriptFlagBlock: true, longDayChecks: false, turnstile: true });
     expect(botCheckSwitches()).toEqual(after);
     await saveBotCheckSwitches(orm.em.fork(), { scriptFlagBlock: false }, 2503);
     const [row] = await sql<{ value: Record<string, unknown>; updated_by: number }>(
@@ -66,6 +66,6 @@ describe.skipIf(!dbName)("the bot check switches on a real database", () => {
     expect(row?.value).toEqual({ mouseCheck: true, longDayChecks: false, scriptFlagBlock: false });
     expect(row?.updated_by).toBe(2503);
     setBotCheckSwitches(DEFAULT_SWITCHES);
-    expect(await loadBotCheckSwitches(orm.em.fork())).toEqual({ scriptFlagBlock: false, longDayChecks: false });
+    expect(await loadBotCheckSwitches(orm.em.fork())).toEqual({ scriptFlagBlock: false, longDayChecks: false, turnstile: true });
   });
 });

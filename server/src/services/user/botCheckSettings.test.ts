@@ -16,15 +16,16 @@ import { reportsScriptFlag } from "./scriptFlag.js";
  */
 
 describe("the stored switches", () => {
-  test("both start on (decision 8: live at once)", () => {
-    expect(DEFAULT_SWITCHES).toEqual({ scriptFlagBlock: true, longDayChecks: true });
+  test("all start on (decision 8: live at once; the Turnstile check only records)", () => {
+    expect(DEFAULT_SWITCHES).toEqual({ scriptFlagBlock: true, longDayChecks: true, turnstile: true });
     expect(readSwitches(null)).toEqual(DEFAULT_SWITCHES);
   });
 
   test("a broken or missing field keeps its default; another check's key is ignored", () => {
-    expect(readSwitches({ scriptFlagBlock: false, longDayChecks: "no", mouseCheck: true })).toEqual({
+    expect(readSwitches({ scriptFlagBlock: false, longDayChecks: "no", mouseCheck: true, turnstile: false })).toEqual({
       scriptFlagBlock: false,
       longDayChecks: true,
+      turnstile: false,
     });
   });
 
@@ -34,6 +35,7 @@ describe("the stored switches", () => {
       scriptFlagBlock: true,
       longDayChecks: false,
     });
+    expect(parseSwitchChange({ turnstile: "false" })).toEqual({ turnstile: false });
     expect(parseSwitchChange({})).toBeNull();
     expect(parseSwitchChange({ scriptFlagBlock: 1 })).toBeNull();
     expect(parseSwitchChange({ mouseCheck: true })).toBeNull();

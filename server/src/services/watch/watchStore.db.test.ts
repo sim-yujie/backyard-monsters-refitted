@@ -167,7 +167,7 @@ describe.skipIf(!dbName)("player watch on a real database", () => {
     ]);
     expect(day.total).toBe(2);
 
-    const scan = await scanDay(orm.em.fork(), { day: DAY, partial: false, coveredHours: 24, botCheckLog: async () => [] });
+    const scan = await scanDay(orm.em.fork(), { day: DAY, partial: false, coveredHours: 24, botCheckLog: async () => [], turnstileCounts: async () => ({}) });
     expect(scan.mouse?.map((row) => [row.userid, row.clicks, row.still])).toEqual([
       [STILL, 21, 20],
       [MOVER, 30, 3],

@@ -12,8 +12,13 @@ import { logger } from "../../utils/logger.js";
  *   see {@link scriptFlagBlockActive}.
  * - `longDayChecks`: the picture check after 12 hours of real play in a UTC
  *   day, then every 2 hours (`longDay.ts`).
+ * - `turnstile`: the invisible Cloudflare Turnstile check while the game is
+ *   open (decisions 16-17, `playTurnstile.ts`). Record only: off, the client
+ *   loads no widget and the server ignores reports.
  *
- * Both start on (decision 8: "live at once"). Kept in `bym.game_setting`
+ * All start on (decision 8: "live at once"). The Turnstile check starts on
+ * too: it only records, its week of data should start the day it ships, and
+ * without its keys it costs nothing (every report is "not configured"). Kept in `bym.game_setting`
  * under {@link SETTING_KEY}, as the maintenance switch is, and held in memory
  * so every request can ask without a query; the copy is read again every
  * {@link REFRESH_MS} and at once on the server that made the change.
@@ -29,12 +34,13 @@ export const REFRESH_MS = 60_000;
 export interface BotCheckSwitches {
   readonly scriptFlagBlock: boolean;
   readonly longDayChecks: boolean;
+  readonly turnstile: boolean;
 }
 
-export const DEFAULT_SWITCHES: BotCheckSwitches = { scriptFlagBlock: true, longDayChecks: true };
+export const DEFAULT_SWITCHES: BotCheckSwitches = { scriptFlagBlock: true, longDayChecks: true, turnstile: true };
 
 /** The switch names the dashboard may change. */
-export const SWITCH_NAMES = ["scriptFlagBlock", "longDayChecks"] as const satisfies readonly (keyof BotCheckSwitches)[];
+export const SWITCH_NAMES = ["scriptFlagBlock", "longDayChecks", "turnstile"] as const satisfies readonly (keyof BotCheckSwitches)[];
 export type SwitchName = (typeof SWITCH_NAMES)[number];
 
 const plainObject = (raw: unknown): Record<string, unknown> | null =>
@@ -46,6 +52,7 @@ export const readSwitches = (raw: unknown): BotCheckSwitches => {
   return {
     scriptFlagBlock: typeof row.scriptFlagBlock === "boolean" ? row.scriptFlagBlock : DEFAULT_SWITCHES.scriptFlagBlock,
     longDayChecks: typeof row.longDayChecks === "boolean" ? row.longDayChecks : DEFAULT_SWITCHES.longDayChecks,
+    turnstile: typeof row.turnstile === "boolean" ? row.turnstile : DEFAULT_SWITCHES.turnstile,
   };
 };
 
@@ -104,6 +111,9 @@ export const scriptFlagBlockActive = (env: Record<string, string | undefined> = 
 
 /** Whether the long-day check is on now. */
 export const longDayChecksActive = (): boolean => stored.longDayChecks;
+
+/** Whether the invisible Turnstile check runs now (record only). */
+export const turnstileActive = (): boolean => stored.turnstile;
 
 /** Reads the row into memory. A failed read keeps what was there. */
 export const loadBotCheckSwitches = async (em: EntityManager): Promise<BotCheckSwitches> => {

@@ -177,9 +177,9 @@ describe("decision 4: an unsolved check pauses real actions", () => {
   test("solving lifts the pause", async () => {
     await raiseCheck(USER, { rule: "dev", detail: "test" }, Math.floor(Date.now() / 1000));
     await request(CHECK, { handler: (ctx) => botCheck(ctx, async () => {}) });
-    const stored = JSON.parse((await redis.get(`bot-check:challenge:${USER}`))!) as { id: string; count: number };
+    const stored = JSON.parse((await redis.get(`bot-check:challenge:${USER}`))!) as { id: string; spots: { x: number; y: number }[] };
     const solved = await request(ANSWER, {
-      body: { challenge: stored.id, option: String(stored.count) },
+      body: { challenge: stored.id, taps: stored.spots.map(({ x, y }) => [x, y]) },
       handler: (ctx) => botCheckAnswer(ctx, async () => {}),
     });
     expect(solved.body?.solved).toBe(true);
