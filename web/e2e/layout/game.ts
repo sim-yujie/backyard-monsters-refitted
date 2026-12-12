@@ -976,3 +976,38 @@ export const openWastelandRoom = async (page: Page, look: "modern" | "classic"):
   await page.locator(".overlay__layer .wl-room .wl-room__card .wl-card__go").first().waitFor({ timeout: 20_000 });
   return true;
 };
+
+/**
+ * Moloch's pit raid alert (beta 12), from the build's preview
+ * (`__raidAlert(0, 0, "pit")`): his title and the 90% rule line.
+ */
+export const openPitAlert = async (page: Page): Promise<boolean> => {
+  const opened = await page.evaluate(() => {
+    const open = (globalThis as Record<string, unknown>)["__raidAlert"];
+    if (typeof open !== "function") return false;
+    const shut = (open as (champion: number, level: number, frost: string) => unknown)(0, 0, "pit");
+    (globalThis as Record<string, unknown>)["__repeatSheetClose"] = shut;
+    return typeof shut === "function";
+  });
+  if (!opened) return false;
+  await page.locator(".overlay__layer .raid-alert--inferno").first().waitFor({ timeout: 10_000 });
+  return true;
+};
+
+/**
+ * Moloch's Pit's floor window (beta 12) at its busiest, from the build's
+ * preview (`__pitWindow(4)`): four floors cleared, floor 5 next with its
+ * reward, five locked. Closed by `closeAll` the way it opened.
+ */
+export const openPitWindow = async (page: Page): Promise<boolean> => {
+  const opened = await page.evaluate(() => {
+    const open = (globalThis as Record<string, unknown>)["__pitWindow"];
+    if (typeof open !== "function") return false;
+    const shut = (open as (cleared: number) => unknown)(4);
+    (globalThis as Record<string, unknown>)["__repeatSheetClose"] = shut;
+    return typeof shut === "function";
+  });
+  if (!opened) return false;
+  await page.locator(".overlay__layer .pit-window").first().waitFor({ timeout: 10_000 });
+  return true;
+};

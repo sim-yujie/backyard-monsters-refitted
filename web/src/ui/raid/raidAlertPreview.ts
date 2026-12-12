@@ -46,8 +46,17 @@ const INFERNO_RAID: Omit<RaidAlertRaid, "champion"> = {
   inferno: true,
 };
 
+/** Moloch's pit raid (beta 12, the server's `PIT_RAID_WAVES`): 21 monsters from the north. */
+const PIT_RAID: RaidAlertRaid = {
+  id: "preview-pit-raid",
+  tribe: "Inferno",
+  monsters: { IC1: 6, IC2: 5, IC3: 3, IC4: 1, IC7: 1 },
+  inferno: true,
+  pit: true,
+};
+
 /**
- * `frost`: "mystery" for a frost raid the player has not met Frostmaw in
+ * `frost`: "pit" for Moloch's pit raid (beta 12); "mystery" for a frost raid the player has not met Frostmaw in
  * (silhouettes, "???"), "open" for a later one, "inferno" for Moloch's raid
  * on the Inferno yard (beta 11); absent, the Abunakki raid.
  */
@@ -55,10 +64,12 @@ export const previewRaidAlert = (
   modal: HTMLElement,
   champion = 3,
   level = 3,
-  frost?: "mystery" | "open" | "inferno",
+  frost?: "mystery" | "open" | "inferno" | "pit",
 ): (() => void) => {
   const raid: RaidAlertRaid =
-    frost === "inferno"
+    frost === "pit"
+      ? PIT_RAID
+      : frost === "inferno"
       ? { ...INFERNO_RAID, champion: { t: 4, l: 6 } }
       : frost
         ? { ...FROST_RAID, champion: { t: 6, l: 6 }, ...(frost === "mystery" ? { mystery: true as const } : {}) }

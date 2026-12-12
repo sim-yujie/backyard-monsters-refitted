@@ -895,3 +895,162 @@
     overflow-y: visible;
   }
 }
+
+/* ── Moloch's Pit (beta 12, `ui/inferno/PitScreen.ts`) ── */
+
+.pit-window {
+  width: min(94vw, 34rem);
+  max-width: none;
+}
+
+/* The intro and progress stay; only the floors scroll (layout rules). */
+.pit-window .panel__body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  /* The whole window below the top bar: the title, intro and progress take
+     about 17rem with the frame; 2.5rem spare for WebKit (layout check, 1024x560 and 980x551). */
+  max-height: min(36rem, calc(100vh - 19.5rem));
+  max-height: min(36rem, calc(100dvh - 19.5rem));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.pit-window__head {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.pit-window__intro {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--colour-text-secondary);
+}
+
+.pit-window__progress {
+  margin: 0;
+  font-weight: 700;
+}
+
+.pit-window__status[hidden] {
+  display: none;
+}
+
+.pit-window__floors {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pit-floor {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-2);
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius-md);
+  background: var(--colour-surface-raised);
+}
+
+.pit-floor__number {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 2px solid var(--colour-danger);
+  border-radius: 50%;
+  font-size: var(--text-md);
+  font-weight: 800;
+}
+
+.pit-floor__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pit-floor__name {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.pit-floor__line,
+.pit-floor__loot,
+.pit-floor__milestone {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.35;
+}
+
+.pit-floor__line,
+.pit-floor__loot {
+  color: var(--colour-text-secondary);
+}
+
+.pit-floor__milestone {
+  font-weight: 700;
+  color: var(--colour-warning, #f5b342);
+}
+
+.pit-floor__attack {
+  min-width: 6rem;
+  min-height: 44px;
+}
+
+.pit-floor__done {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--colour-success);
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+
+.pit-floor--next {
+  border-color: var(--colour-danger);
+  box-shadow: 0 0 0 1px var(--colour-danger) inset;
+}
+
+/* Locked: a quieter frame and badge, its words still readable. */
+.pit-floor--locked {
+  border-style: dashed;
+}
+
+.pit-floor--locked .pit-floor__number {
+  opacity: 0.55;
+}
+
+.pit-floor--cleared .pit-floor__number {
+  border-color: var(--colour-success);
+}
+
+/* A narrow phone: Attack under the floor's words, full width. */
+@media (max-width: 30rem) {
+  .pit-floor {
+    grid-template-columns: 2.75rem minmax(0, 1fr);
+  }
+
+  .pit-floor__attack {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+}
+
+/* A short screen (a phone on its side): the intro goes, the list keeps what is left
+   below the title and the progress line (layout rules: title and close stay). */
+@media (max-height: 500px) {
+  .pit-window__intro {
+    display: none;
+  }
+
+  .pit-window .panel__body {
+    max-height: calc(100vh - 9.5rem);
+    max-height: calc(100dvh - 9.5rem);
+  }
+}

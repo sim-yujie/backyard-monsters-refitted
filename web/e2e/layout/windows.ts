@@ -11,6 +11,8 @@ import {
   openFriendsScreen,
   openFrostAlert,
   openInfernoAlert,
+  openPitAlert,
+  openPitWindow,
   openFrostReveal,
   openGraphicsStopped,
   openLongTitle,
@@ -448,6 +450,28 @@ export const WINDOWS: readonly WindowCase[] = [
     closeButton: ".raid-alert__prepare",
     inSight: ".raid-alert__stats, .raid-alert__champion, .raid-alert__actions > .btn",
     open: openInfernoAlert,
+  },
+  {
+    // Moloch's pit raid (beta 12): the Inferno alert with his title and the 90% rule.
+    id: "raid-alert-pit",
+    label: "Moloch's pit raid alert",
+    panel: ".raid-alert--inferno",
+    items: ".raid-alert__monster",
+    tabs: false,
+    closeButton: ".raid-alert__prepare",
+    inSight: ".raid-alert__rule, .raid-alert__actions > .btn",
+    open: openPitAlert,
+  },
+  {
+    // Moloch's Pit's floors (beta 12): the title, the progress line and the
+    // next floor's Attack in sight; only the floors scroll.
+    id: "pit-window",
+    label: "Moloch's Pit",
+    panel: ".pit-window",
+    items: ".pit-floor",
+    tabs: false,
+    inSight: ".pit-window__progress, .pit-floor__attack",
+    open: openPitWindow,
   },
   {
     // "Call the repairman!" (owner, 9 Dec 2026) at a three-figure count: the

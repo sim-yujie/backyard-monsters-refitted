@@ -139,6 +139,12 @@ describe("entity discovery", () => {
         korath_unlocked_at: { type: "timestamptz", nullable: true },
         korath_notice_at: { type: "timestamptz", nullable: true },
         popups_seen: { type: "jsonb", nullable: false },
+        pit_opened_at: { type: "timestamptz", nullable: true },
+        pit_raid: { type: "jsonb", nullable: false },
+        pit_destroyed: { type: "jsonb", nullable: false },
+        pit_best: { type: "jsonb", nullable: false },
+        pit_yards: { type: "jsonb", nullable: false },
+        pit_rewards: { type: "jsonb", nullable: false },
         created_at: { type: "timestamptz", nullable: false },
         updated_at: { type: "timestamptz", nullable: false },
       });

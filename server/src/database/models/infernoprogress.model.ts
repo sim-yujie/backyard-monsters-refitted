@@ -75,6 +75,32 @@ export class InfernoProgress {
   @Property({ type: "json", columnType: "jsonb", defaultRaw: "'{}'::jsonb" })
   popups_seen: Opt<Record<string, number>> = {};
 
+  /** When the pit raid was won and Moloch's Pit opened (beta 12, `services/inferno/pit.ts`); null until then. */
+  @Property({ type: Date, nullable: true })
+  pit_opened_at?: Date | null;
+
+  /** The pit raid's tries: `{ tries, lastAt, best }` (migration `20261226_AddPitToInfernoProgress.ts`). */
+  @Property({ type: "json", columnType: "jsonb", defaultRaw: "'{}'::jsonb" })
+  pit_raid: Opt<Record<string, number>> = {};
+
+  /** The pit floors, in order: 1 once cleared. */
+  @Property({ type: "json", columnType: "jsonb", defaultRaw: "'[]'::jsonb" })
+  pit_destroyed: Opt<number[]> = [];
+
+  /** The best damage (0-100) reached on each pit floor, in order. */
+  @Property({ type: "json", columnType: "jsonb", defaultRaw: "'[]'::jsonb" })
+  pit_best: Opt<number[]> = [];
+
+  /** What each pit floor not yet cleared kept from the attacks on it, by base id (as `descent_yards`). */
+  @Property({ type: "json", columnType: "jsonb", defaultRaw: "'{}'::jsonb" })
+  pit_yards: Opt<
+    Record<string, { health: Record<string, number>; looted: Record<string, number>; monsters?: Record<string, number> }>
+  > = {};
+
+  /** The pit milestones paid, by floor number: unix seconds each. */
+  @Property({ type: "json", columnType: "jsonb", defaultRaw: "'{}'::jsonb" })
+  pit_rewards: Opt<Record<string, number>> = {};
+
   @Property({ type: Date, defaultRaw: "now()" })
   created_at: Opt<Date> = new Date();
 

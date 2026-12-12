@@ -55,6 +55,8 @@ import { landDescentAttack } from "../../../services/inferno/descentLanding.js";
 import { landInfernoPlayerAttack } from "../../../services/inferno/infernoPlayerLanding.js";
 import { landInfernoTribeAttack } from "../../../services/inferno/infernoTribeLanding.js";
 import { isInfernoTribeBaseid } from "../../../services/inferno/infernoTribes.js";
+import { isPitBaseid } from "../../../services/inferno/pit.js";
+import { landPitAttack } from "../../../services/inferno/pitLanding.js";
 import { economyConfig } from "../../../config/EconomyConfig.js";
 import {
   auditEconomySave,
@@ -202,6 +204,17 @@ export const baseSave: KoaController = async (ctx) => {
 
     ctx.status = Status.OK;
     ctx.body = { error: 0, ...filteredSave, ...(descent && { descent }), ...(alreadySaved && { alreadysaved: 1 }) };
+    return;
+  }
+
+  // Nor does a floor of Moloch's Pit (beta 12): bound as a tribe's
+  // (`services/inferno/pitLanding.ts`), answered in the same `tribe` block.
+  if (!baseSave && isPitBaseid(saveData.baseid)) {
+    const { save: yardSave, tribe, alreadySaved } = await landPitAttack(ctx, user, saveData);
+    const filteredSave = await mapSaveData(yardSave, user, { attack: true });
+
+    ctx.status = Status.OK;
+    ctx.body = { error: 0, ...filteredSave, ...(tribe && { tribe, pit: tribe.pit }), ...(alreadySaved && { alreadysaved: 1 }) };
     return;
   }
 

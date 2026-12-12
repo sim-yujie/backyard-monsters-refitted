@@ -10,6 +10,7 @@ import {
   descentLandingOf,
   playerLandingOf,
   tribeLandingOf,
+  pitLandingOf,
   type DescentLanding,
   type InfernoAmounts,
 } from "@/api/inferno";
@@ -29,6 +30,7 @@ import type { ResourceAmounts } from "@/game/combat/rules";
 import { playDescentResult } from "@/game/inferno/descentResult";
 import { RETURN_HOME } from "@/game/inferno/descentText";
 import { tribeOutcome } from "@/game/inferno/tribeMap";
+import { PIT_RETURN, pitOutcome } from "@/game/inferno/pitText";
 import { setMapFocus } from "@/game/maproom/mapFocus";
 import { takeoverGrantOf, type TakeoverKind } from "@/game/maproom/takeover";
 import { INFERNO_YARD, MAIN_YARD, outpostTarget } from "@/game/yard/ownYards";
@@ -582,7 +584,11 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
         ...(landing
           ? {
               inferno: {
-                result: tribeOutcome(landing.won),
+                // A pit floor (beta 12): cleared at 90%, with its milestone; never back.
+                result:
+                  target.pitFloor !== undefined
+                    ? pitOutcome(target.pitFloor, landing.damage, pitLandingOf(response))
+                    : tribeOutcome(landing.won),
                 taken: amountsOf(landing.loot) ?? none,
                 backAt: landing.respawnat > 0 ? landing.respawnat : null,
                 purse: amountsOf(landing.total) ?? none,
@@ -718,6 +724,8 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
       panel = new EndAttackPanel({
         summary: summariseAttack(session),
         ...(descent || target.eventYard || target.wasteland ? { returnLabel: RETURN_HOME } : {}),
+        // A pit floor's way back is the pit's window (beta 12, `backToPit`).
+        ...(target.pitFloor !== undefined ? { returnLabel: PIT_RETURN } : {}),
         // Flash's Return Home went to the Inferno yard; Return to map opens the Inferno map over it.
         ...(fromInfernoYard(target) ? { home: { label: RETURN_HOME, onHome: () => goToOutpost(INFERNO_YARD) } } : {}),
         onReturn: () => {

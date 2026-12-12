@@ -73,6 +73,7 @@ import {
   infernoLead,
   isInfernoRaid,
 } from "@/game/raid/infernoRaid";
+import { PIT_RAID_LOST, PIT_RAID_RULE, PIT_RAID_TITLE, PIT_RAID_WON, pitRaidLead } from "@/game/inferno/pitText";
 import { showWaveResult } from "@/ui/waves/WaveScreens";
 import { artUrl } from "../../artUrl";
 
@@ -207,6 +208,8 @@ export interface RaidAlertRaid {
   readonly mystery?: true;
   /** Moloch's raid on the Inferno yard (beta 11): the ember-tinted alert. */
   readonly inferno?: true;
+  /** Moloch's pit raid (beta 12): his title and the 90% rule. */
+  readonly pit?: true;
 }
 
 /** The threat pill's tier: amber up to 7, red from 8 (3 sides and Zafreetis; the champion from 10), pulsing red from 15. */
@@ -270,8 +273,10 @@ export class RaidAlert {
     const mystery = isMystery(raid);
     // Moloch's raid on the Inferno yard (beta 11, neon's direction 1): the same alert, ember-tinted.
     const inferno = isInfernoRaid(raid);
+    // Moloch's pit raid (beta 12): his own title, and what holding it wins.
+    const pit = raid.pit === true;
     this.popup = new Popup({
-      title: inferno ? INFERNO_ALERT_TITLE : ALERT_TITLE,
+      title: pit ? PIT_RAID_TITLE : inferno ? INFERNO_ALERT_TITLE : ALERT_TITLE,
       className: [
         "raid-alert",
         ...(raid.champion ? ["raid-alert--champion"] : []),
@@ -293,9 +298,10 @@ export class RaidAlert {
       element(
         "p",
         "raid-alert__lead",
-        mystery ? MYSTERY_LEAD : inferno ? infernoLead(coming) : `${coming} wild monsters are coming for your yard!`,
+        mystery ? MYSTERY_LEAD : pit ? pitRaidLead(coming) : inferno ? infernoLead(coming) : `${coming} wild monsters are coming for your yard!`,
       ),
     );
+    if (pit) words.append(element("p", "raid-alert__rule", PIT_RAID_RULE));
 
     head.append(mystery ? shamanSilhouette() : splash(raid.tribe, "raid-alert__splash"), words);
 
@@ -598,15 +604,19 @@ export const raidResultPopup = (result: RaidResult, repair: RaidRepairOffer | nu
   // The Christmas chain's steps 3 and 4 keep Frostmaw hidden, as their alerts did (owner, 10 Dec 2026).
   const mystery = hidesFrostmaw(result);
   const poor = inferno ? INFERNO_POOR_DEFENCE : POOR_DEFENCE;
+  // Moloch's pit raid (beta 12): whether his pit opened, and nothing stolen.
+  const pit = result.pit;
   const popup = new Popup({
-    title: result.defended ? "Yard defended!" : poor.title,
+    title: pit ? (pit.won ? PIT_RAID_WON.title : PIT_RAID_LOST.title) : result.defended ? "Yard defended!" : poor.title,
     className: `raid-result raid-result--${result.defended ? "good" : "poor"}${inferno ? " raid-result--inferno" : ""}${mystery ? " raid-result--mystery" : ""}`,
     onClose,
   });
 
   const head = element("div", "raid-result__head");
   const words = element("div", "raid-result__words");
-  if (result.defended) {
+  if (pit) {
+    words.append(element("p", "raid-result__lead", pit.won ? PIT_RAID_WON.line : PIT_RAID_LOST.line));
+  } else if (result.defended) {
     words.append(
       element(
         "p",

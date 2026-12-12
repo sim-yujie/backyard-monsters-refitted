@@ -456,3 +456,89 @@ export const playerLandingOf = (response: unknown): PlayerLanding | null => {
     ? (value as PlayerLanding)
     : null;
 };
+
+/* ── Moloch's Pit (beta 12, `services/inferno/pit.ts`) ── */
+
+/** One floor as the pit's view lists it. */
+export interface PitFloorView {
+  readonly floor: number;
+  readonly baseid: string;
+  readonly cleared: boolean;
+  /** Best damage so far, 0-100. */
+  readonly best: number;
+  /** Its loot, each resource. */
+  readonly loot: number;
+  /** What clearing it pays once besides. */
+  readonly milestone?: { readonly shiny: number; readonly monster?: string; readonly decoration?: string };
+}
+
+/** `GET /bm/inferno/pit`'s `pit`, and the Inferno load's: sealed or open, and its floors. */
+export interface PitView {
+  readonly open: boolean;
+  /** The pit raid is waiting (Under Hall 3+, pit sealed). */
+  readonly raidWaiting: boolean;
+  /** The Under Hall level the pit raid comes at. */
+  readonly raidHall: number;
+  readonly raid: { readonly tries: number; readonly best: number };
+  readonly next: number | null;
+  readonly floorsOpen: number;
+  readonly floors: readonly PitFloorView[];
+  /** New monsters the pit has unlocked, by id. */
+  readonly monsters: readonly string[];
+}
+
+export interface PitResponse extends ApiEnvelope {
+  readonly pit: PitView;
+}
+
+export const loadPit = (): Promise<PitResponse> => get<PitResponse>("/api/:apiVersion/bm/inferno/pit");
+
+/** The Inferno load's pit, when it carries one. */
+export const pitOf = (save: unknown): PitView | null => {
+  const pit = (save as { pit?: unknown } | null)?.pit;
+  return typeof pit === "object" && pit !== null && Array.isArray((pit as PitView).floors) ? (pit as PitView) : null;
+};
+
+/**
+ * `POST /bm/inferno/attack/start` with `kind: "pit"` (`controllers/inferno/pitAttack.ts`):
+ * the next floor, fought as a Moloch tribe is. Refused (409) with `reason`
+ * `pitSealed`, `notPitFloor`, `floorClosed`, `pitDone`, `notNextFloor` or `noMonsters`.
+ */
+export interface PitAttackStart
+  extends ApiEnvelope,
+    Pick<
+      TribeAttackStart,
+      | "yardkind"
+      | "attackid"
+      | "level"
+      | "base"
+      | "defenderforces"
+      | "armybaseid"
+      | "army"
+      | "attackeracademy"
+      | "attackerranks"
+      | "attackerlevel"
+      | "flingercapacity"
+    > {
+  readonly kind: "pit";
+  readonly floor: number;
+}
+
+export const startPitAttack = (baseid: string): Promise<PitAttackStart> =>
+  startStamped(post<PitAttackStart>("/api/:apiVersion/bm/inferno/attack/start", { kind: "pit", baseid, rules: RULES_STAMP }));
+
+/** A landed floor attack's own block (the save's answer carries it as `tribe.pit` and `pit`). */
+export interface PitLanding {
+  readonly floor: number;
+  readonly cleared: boolean;
+  readonly clearloot: InfernoAmounts;
+  readonly milestone: { readonly shiny: number; readonly monster?: string; readonly decoration?: string } | null;
+  readonly next: number | null;
+}
+
+export const pitLandingOf = (response: unknown): PitLanding | null => {
+  const pit = (response as { pit?: unknown } | null)?.pit ?? (response as { tribe?: { pit?: unknown } } | null)?.tribe?.pit;
+  if (typeof pit !== "object" || pit === null) return null;
+  const value = pit as Partial<PitLanding>;
+  return typeof value.floor === "number" && typeof value.cleared === "boolean" ? (value as PitLanding) : null;
+};

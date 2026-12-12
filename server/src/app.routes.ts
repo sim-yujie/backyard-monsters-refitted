@@ -92,6 +92,7 @@ import { infernoTransferAction } from "./controllers/inferno/transfer.js";
 import { infernoMap } from "./controllers/inferno/infernoMap.js";
 import { infernoNeighbours } from "./controllers/inferno/infernoNeighbours.js";
 import { infernoView } from "./controllers/inferno/infernoView.js";
+import { infernoPit } from "./controllers/inferno/pitState.js";
 import { wastelandDevAttack, wastelandHelp, wastelandState } from "./controllers/wasteland/wasteland.js";
 import { wastelandAttackStart, wastelandYardView } from "./controllers/wasteland/wastelandAttack.js";
 import { yardRoute } from "./controllers/yard/yardRoute.js";
@@ -263,6 +264,7 @@ router.post("/api/:apiVersion/bm/inferno/korath/seen", apiVersion, verifyUserAut
 router.post("/api/:apiVersion/bm/inferno/attack/start", apiVersion, verifyUserAuth, verifyAccountStatus, logRequest, infernoAttackStart);
 router.get("/api/:apiVersion/bm/inferno/map", apiVersion, verifyUserAuth, verifyAccountStatus, infernoMap);
 router.get("/api/:apiVersion/bm/inferno/neighbours", apiVersion, verifyUserAuth, verifyAccountStatus, infernoNeighbours);
+router.get("/api/:apiVersion/bm/inferno/pit", apiVersion, verifyUserAuth, verifyAccountStatus, infernoPit);
 router.post("/api/:apiVersion/bm/inferno/view", apiVersion, verifyUserAuth, verifyAccountStatus, infernoView);
 router.post("/api/:apiVersion/bm/inferno/load", apiVersion, verifyUserAuth, verifyAccountStatus, infernoLoad);
 router.post("/api/:apiVersion/bm/inferno/transfer", apiVersion, verifyUserAuth, verifyAccountStatus, logRequest, yardRoute(infernoTransferAction));

@@ -23,6 +23,8 @@ mock.module("../../server.js", () => ({
 const REAL_RUNNER = "../base/combat/replayRunner.ts?real";
 const runner = (await import(REAL_RUNNER)) as typeof import("../base/combat/replayRunner.js");
 const { fightRaid } = await import("./raidFight.js");
+/** A share of the yard every fight leaves standing, or null for the real fight's. */
+const forcedShare: { value: number | null } = { value: null };
 const fought: {
   kind?: string;
   resources?: unknown;
@@ -35,7 +37,9 @@ mock.module("../base/combat/replayRunner.js", () => ({
   fightRaidInWorker: async (input: Parameters<typeof fightRaid>[0]) => {
     const entry: (typeof fought)[number] = { kind: input.kind, resources: input.resources, bunkers: input.defence?.bunkers };
     fought.push(entry);
-    entry.outcome = await fightRaid(input);
+    const real = await fightRaid(input);
+    // The pit raid's tests may hold the yard whole (`forcedShare`).
+    entry.outcome = forcedShare.value === null ? real : { ...real, health: {}, damage: 0, healthShare: forcedShare.value, destroyedIds: [] };
     return entry.outcome;
   },
 }));
@@ -59,6 +63,7 @@ const { WARNING_SECONDS, newRaidId, openRaid, readOpenRaid, recordRaidScreen } =
 const { lastActionKey, lastSeenKey } = await import("../user/online.js");
 const { openEmergenceRaid } = await import("../inferno/emergenceRaid.js");
 const { THREAT_FREE_TRIBES } = await import("./raidThreat.js");
+const { pitRaidArmy } = await import("./pitRaid.js");
 
 type Row = Record<string, unknown>;
 
@@ -158,7 +163,7 @@ const infernoRow = (extra: Row = {}): Row => ({
   ...extra,
 });
 
-const db = { rows: [] as Row[] };
+const db = { rows: [] as Row[], progress: null as Row | null };
 
 const rowFor = (where: Record<string, unknown>): Row | undefined =>
   db.rows.find((row) =>
@@ -184,7 +189,7 @@ const acquire = (id: unknown): Promise<() => void> => {
 
 const em = {
   async findOne(entity: unknown, where: Record<string, unknown>) {
-    if (entity === InfernoProgress) return null;
+    if (entity === InfernoProgress) return db.progress ? structuredClone(db.progress) : null;
     const row = rowFor(where);
     return row ? structuredClone(row) : null;
   },
@@ -198,7 +203,7 @@ const em = {
     const pending = new Map<unknown, Row>();
     const fork = {
       async findOne(entity: unknown, where: Record<string, unknown>, options?: { lockMode?: LockMode }) {
-        if (entity === InfernoProgress) return null;
+        if (entity === InfernoProgress) return db.progress;
         const found = rowFor(where);
         if (!found) return null;
         const id = found.basesaveid;
@@ -212,6 +217,8 @@ const em = {
       },
       transactional: (inner: (f: unknown) => Promise<unknown>) => inner(fork),
       execute: async () => [],
+      create: (_entity: unknown, data: Row) => (db.progress = { ...data }),
+      persist: () => {},
     };
     try {
       const result = await cb(fork);
@@ -247,6 +254,8 @@ beforeEach(() => {
   process.env.INFERNO_ENABLED = "on";
   redis.clear();
   db.rows = [mainRow(), infernoRow()];
+  db.progress = null;
+  forcedShare.value = null;
   tails.clear();
   fought.length = 0;
   at(NOW);
@@ -673,4 +682,84 @@ describe("an Inferno raid end to end", () => {
       process.env.ENV = saved;
     }
   });
+});
+
+describe("Moloch's pit raid (beta 12, pitRaid.ts)", () => {
+  /** The open yard with its Under Hall at 3: the pit raid waits for it. */
+  const HALL_3: Row = { ...structuredClone(OPEN_INFERNO), "1": { id: 1, t: 14, X: -100, Y: 0, l: 3 } };
+  /** An Inferno schedule not due for days. */
+  const NOT_DUE = { v: 2, lastattack: NOW - DAY, nextAttack: NOW + 3 * DAY, sessionsSinceLastAttack: 0, attackPreference: 0, recent: [] };
+  const hall3 = (extra: Row = {}) => {
+    db.rows = [mainRow(), infernoRow({ buildingdata: structuredClone(HALL_3), aiattacks: structuredClone(NOT_DUE), ...extra })];
+  };
+  const toFight = async () => {
+    await present(NOW);
+    const warning = (await raidOnPing(em, user, INFERNO, NOW))!;
+    await engageRaid(USER, warning.id, NOW);
+    const start = await startRaid(em, user, warning.id, NOW);
+    const from = start.raid.finishFrom!;
+    at(from);
+    await present(from);
+    return { warning, start, result: await finishRaid(em, user, start.raid.id, from), from };
+  };
+
+  test("comes at Under Hall 3 on the Inferno ping, whatever the clock, with its warning first", async () => {
+    hall3();
+    await present(NOW);
+    const view = (await raidOnPing(em, user, INFERNO, NOW))!;
+    expect(view).toMatchObject({ phase: "warning", tribe: INFERNO_RAID_TRIBE, inferno: true, pit: true, attackAt: NOW + WARNING_SECONDS });
+    expect(view.monsters).toEqual(pitRaidArmy());
+    // Opening it does not touch the raid clock.
+    expect(readSchedule(inferno().aiattacks).lastOpenedAt).toBeUndefined();
+  });
+
+  test("not below Under Hall 3, nor once the pit is open: Moloch's other raids then", async () => {
+    await present(NOW);
+    expect((await raidOnPing(em, user, INFERNO, NOW))?.pit).toBeUndefined();
+    redis.clear();
+    hall3({ aiattacks: structuredClone(DUE) });
+    db.progress = { userid: USER, pit_opened_at: new Date((NOW - DAY) * 1000) };
+    await present(NOW);
+    const view = (await raidOnPing(em, user, INFERNO, NOW))!;
+    expect(view.pit).toBeUndefined();
+    expect(view.inferno).toBe(true);
+  });
+
+  test("not on a damaged yard, nor off the Inferno yard or with the Planner open", async () => {
+    hall3({ buildinghealthdata: { "2": 10 } });
+    await present(NOW);
+    expect(await raidOnPing(em, user, INFERNO, NOW)).toBeUndefined();
+    hall3();
+    await present(NOW, { where: "inferno", planner: true });
+    expect(await raidOnPing(em, user, { where: "inferno", planner: true }, NOW)).toBeUndefined();
+  });
+
+  test("lost: nothing stolen, no Shiny, the clock untouched, the pit still sealed and the try counted", async () => {
+    hall3();
+    forcedShare.value = 0.5;
+    const { start, result } = await toFight();
+    expect(result).toMatchObject({ defended: false, shiny: 0, stolen: { r1: 0, r2: 0, r3: 0, r4: 0 }, inferno: true });
+    expect(main().iresources).toMatchObject({ r1: PURSE.r1, r2: PURSE.r2, r3: PURSE.r3, r4: PURSE.r4 });
+    expect(main().credits).toBe(100);
+    const schedule = readSchedule(inferno().aiattacks);
+    expect(schedule.lastattack).toBe(NOT_DUE.lastattack);
+    expect(schedule.nextAttack).toBe(NOT_DUE.nextAttack);
+    expect(schedule.lastRaidId).toBe(start.raid.id);
+    expect(db.progress?.pit_opened_at ?? null).toBeNull();
+    expect(db.progress?.pit_raid).toMatchObject({ tries: 1, best: 0.5 });
+  }, 60_000);
+
+  test("held with 90% standing: the pit opens", async () => {
+    hall3();
+    forcedShare.value = 0.93;
+    const { result, from } = await toFight();
+    expect(result.defended).toBe(true);
+    expect(result.shiny).toBe(0);
+    expect((db.progress?.pit_opened_at as Date).getTime()).toBe(from * 1000);
+    expect(db.progress?.pit_raid).toMatchObject({ tries: 1, best: 0.93 });
+    // And it never comes again.
+    redis.clear();
+    await present(from + 60);
+    expect((await raidOnPing(em, user, INFERNO, from + 60))?.pit).toBeUndefined();
+  }, 60_000);
 });

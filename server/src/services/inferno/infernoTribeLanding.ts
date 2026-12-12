@@ -347,7 +347,7 @@ const shownTribeLevel = (inferno: Save, baseid: string): number | null => {
 };
 
 /** The attacker's main row, locked and read afresh: the purse lives on it. */
-const lockMain = async (tx: EntityManager, user: User): Promise<Save> => {
+export const lockMain = async (tx: EntityManager, user: User): Promise<Save> => {
   const main = await tx.findOne(
     Save,
     { basesaveid: user.save!.basesaveid },
@@ -358,7 +358,7 @@ const lockMain = async (tx: EntityManager, user: User): Promise<Save> => {
 };
 
 /** The Inferno yard the army flung from, locked: the one the main save names, theirs. */
-const lockArmyYard = async (tx: EntityManager, user: User, main: Save): Promise<Save> => {
+export const lockArmyYard = async (tx: EntityManager, user: User, main: Save): Promise<Save> => {
   const baseid = Number(main.baseid_inferno);
   if (!(baseid > 0)) throw noInfernoYardErr();
   const inferno = await tx.findOne(
@@ -376,7 +376,7 @@ const lockArmyYard = async (tx: EntityManager, user: User, main: Save): Promise<
  * defence the start served, to `tick`, or with `fightOn` on to the battle's
  * natural end. Shared by the save and the finaliser.
  */
-const tribeReplayInput = (
+export const tribeReplayInput = (
   tribe: InfernoTribeSession,
   yard: Save,
   log: FlingLog,
@@ -408,7 +408,7 @@ const tribeReplayInput = (
  *
  * @throws {ClientSafeError} `attackResultPendingErr` when the replay timed out.
  */
-const tribeBattle = async (
+export const tribeBattle = async (
   ctx: Context,
   user: User,
   saveData: BaseSaveData,
@@ -451,7 +451,7 @@ const tribeBattle = async (
  * Refuses a tribe save that is not the result of this caller's attack on this
  * tribe, the way a Descent save is refused.
  */
-const requireTribeBinding = async (
+export const requireTribeBinding = async (
   ctx: Context,
   user: User,
   saveData: BaseSaveData,
