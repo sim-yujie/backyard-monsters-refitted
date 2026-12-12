@@ -31,7 +31,7 @@ export const brukkargBases: SaveData[] = [
     wmid: 901,
     level: 1,
     resources: {"r1":4000000,"r2":4000000,"r3":3000000,"r4":2000000,"r1max":4000000,"r2max":4000000,"r3max":3000000,"r4max":2000000},
-    champion: [{"t":1,"l":1,"pl":0,"fb":0,"hp":40000,"status":0}],
+    champion: [{"t":2,"l":1,"pl":0,"fb":0,"hp":12000,"status":0}],
     academy: {"C4":{"level":3},"C7":{"level":3}},
     buildingdata: {
       "0": {"X":-65,"Y":-65,"t":14,"l":6,"id":0},
@@ -271,7 +271,7 @@ export const brukkargBases: SaveData[] = [
     wmid: 902,
     level: 2,
     resources: {"r1":6000000,"r2":6000000,"r3":5000000,"r4":4000000,"r1max":6000000,"r2max":6000000,"r3max":5000000,"r4max":4000000},
-    champion: [{"t":2,"l":2,"pl":0,"fb":0,"hp":20000,"status":0}],
+    champion: [{"t":3,"l":1,"pl":0,"fb":0,"hp":15000,"status":0}],
     academy: {"C4":{"level":4,"powerup":1},"C5":{"level":3},"C7":{"level":4}},
     buildingdata: {
       "0": {"X":-65,"Y":-65,"t":14,"l":7,"id":0},

@@ -263,7 +263,8 @@ export const YARDS: readonly YardSpec[] = [
     wallLevel: 1,
     bunkers: [{ C7: 1 }, { C4: 1 }],
     academy: { C4: [3, 0], C7: [3, 0] },
-    champion: { t: 1, l: 1, pl: 0 },
+    // Not a Gorgo: his 40,000 health at level 1 held 901 against a TH6 army in playtest.
+    champion: { t: 2, l: 1, pl: 0 },
   },
   {
     baseid: "902",
@@ -278,7 +279,7 @@ export const YARDS: readonly YardSpec[] = [
     wallLevel: 2,
     bunkers: [{ C4: 1 }, { C7: 0.5, C5: 0.5 }, { C4: 1 }],
     academy: { C4: [4, 1], C5: [3, 0], C7: [4, 0] },
-    champion: { t: 2, l: 2, pl: 0 },
+    champion: { t: 3, l: 1, pl: 0 },
   },
   {
     baseid: "903",
