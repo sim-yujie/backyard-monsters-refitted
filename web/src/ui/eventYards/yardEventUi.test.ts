@@ -47,7 +47,7 @@ describe("the Events card's yard block", () => {
     const body = yardCardBody({ yards: brukwar(), now: NOW, onAttack });
     expect(body.querySelectorAll(".yard-track__yard--won")).toHaveLength(3);
     expect(body.querySelector(".yard-track__yard--next")!.textContent).toContain("4");
-    expect(body.querySelectorAll(".yard-track__yard")[4]!.textContent).toContain("Copy");
+    expect(body.querySelectorAll(".yard-track__yard")[4]!.textContent).toContain("5 · Final");
     expect(body.querySelector(".yard-next__kicker")!.textContent).toBe("Next · Yard 4 of 5");
     expect(body.querySelector(".yard-next__damage")!.textContent).toContain("35% damaged");
     expect(body.querySelector(".yard-next__prize")!.textContent).toContain("+30");

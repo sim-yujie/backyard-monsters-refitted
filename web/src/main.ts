@@ -229,11 +229,11 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
     };
   });
   // Brukkarg War's arrival (beta 12): `__brukwarIntroPreview()`; `__brukwarIntroClose()` shuts it.
-  void import("@/ui/eventYards/BrukkargIntro").then(({ brukkargIntroPopup }) => {
+  void Promise.all([import("@/ui/eventYards/BrukkargIntro"), import("@/game/waves/waveFeed")]).then(([{ brukkargIntroPopup }, { requestWaveCard }]) => {
     (globalThis as Record<string, unknown>)["__brukwarIntroPreview"] = () => {
       const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
       if (!modal) return null;
-      const popup = brukkargIntroPopup(() => undefined, () => undefined).mount(modal);
+      const popup = brukkargIntroPopup(requestWaveCard, () => undefined).mount(modal);
       const close = () => popup.close();
       (globalThis as Record<string, unknown>)["__brukwarIntroClose"] = close;
       return close;

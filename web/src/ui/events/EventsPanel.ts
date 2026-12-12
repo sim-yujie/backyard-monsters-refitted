@@ -635,6 +635,17 @@ export class EventsPanel {
     const card = this.element.querySelector<HTMLElement>(`.events-card--${kind}`);
     if (!card) return false;
     card.scrollIntoView?.({ block: "nearest" });
+    // Its button in sight too: Brukkarg War's Start or Attack sits under the banner, the score and both tracks,
+    // and its yard part arrives a moment later (astra r2: on a short screen it opened with the action out of sight).
+    // The page may be drawn again meanwhile: the card is found afresh each try.
+    let tries = 0;
+    const reveal = (): void => {
+      const now = this.element.querySelector<HTMLElement>(`.events-card--${kind}`) ?? card;
+      const action = now.querySelector<HTMLElement>(".wave-card__start, .yard-next__attack");
+      if (action) action.scrollIntoView?.({ block: "nearest" });
+      else if (++tries < 40) window.setTimeout(reveal, 100);
+    };
+    reveal();
     return true;
   }
 

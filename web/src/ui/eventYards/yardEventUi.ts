@@ -83,8 +83,9 @@ const track = (yards: EventYards): HTMLElement => {
     const item = el("li", `yard-track__yard yard-track__yard--${state}`);
     item.title = `${yardName(yard, total)}${yard.destroyed ? ": wrecked" : ""}`;
     if (yard.destroyed) item.append(el("span", "yard-track__check", "✓"));
-    // "5 · Copy": the copy of your own yard is still yard 5 of 5 (astra r1: "Copy" alone read as a copy button).
-    item.append(el("span", "yard-track__number", yard.copy ? `${yard.index} · Copy` : String(yard.index)));
+    // "5 · Final": the copy of your own yard is the last of the 5 (astra r1: "Copy" read as a copy button; r2:
+    // "5 · Copy" still read as an instruction). The Next box names it "copy of your yard".
+    item.append(el("span", "yard-track__number", yard.copy ? `${yard.index} · Final` : String(yard.index)));
     const prize = yards.prizes.find((one) => one.yards === yard.index);
     if (prize && !yard.destroyed && (prize.clear || prize.decoration)) {
       item.append(gameIcon("gift", { size: 16, decorative: true, className: "yard-track__gift" }));
