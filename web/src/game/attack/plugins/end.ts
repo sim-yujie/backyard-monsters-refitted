@@ -30,7 +30,7 @@ import type { ResourceAmounts } from "@/game/combat/rules";
 import { playDescentResult } from "@/game/inferno/descentResult";
 import { RETURN_HOME } from "@/game/inferno/descentText";
 import { tribeOutcome } from "@/game/inferno/tribeMap";
-import { pitOutcome } from "@/game/inferno/pitText";
+import { PIT_RETURN, pitOutcome } from "@/game/inferno/pitText";
 import { setMapFocus } from "@/game/maproom/mapFocus";
 import { takeoverGrantOf, type TakeoverKind } from "@/game/maproom/takeover";
 import { INFERNO_YARD, MAIN_YARD, outpostTarget } from "@/game/yard/ownYards";
@@ -724,6 +724,8 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
       panel = new EndAttackPanel({
         summary: summariseAttack(session),
         ...(descent || target.eventYard || target.wasteland ? { returnLabel: RETURN_HOME } : {}),
+        // A pit floor's way back is the pit's window (beta 12, `backToPit`).
+        ...(target.pitFloor !== undefined ? { returnLabel: PIT_RETURN } : {}),
         // Flash's Return Home went to the Inferno yard; Return to map opens the Inferno map over it.
         ...(fromInfernoYard(target) ? { home: { label: RETURN_HOME, onHome: () => goToOutpost(INFERNO_YARD) } } : {}),
         onReturn: () => {

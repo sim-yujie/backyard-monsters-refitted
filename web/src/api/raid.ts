@@ -245,6 +245,7 @@ export const parseRaidView = (raw: unknown): RaidView | null => {
     ...parseChampion(value["champion"]),
     ...(value["frost"] === true ? { frost: true as const, ...(value["mystery"] === true ? { mystery: true as const } : {}) } : {}),
     ...(value["inferno"] === true ? { inferno: true as const } : {}),
+    ...(value["pit"] === true ? { pit: true as const } : {}),
   };
 };
 

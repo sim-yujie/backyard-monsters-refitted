@@ -384,7 +384,7 @@ describe("landing a floor attack", () => {
     expect((userSave.iresources as Record<string, number>).r1).toBe(Math.min(cap, 9_000 + pool.r1 - 1_000));
   });
 
-  test("floor 10 cleared: 50 Shiny and new Inferno monster 1 unlocked (placeholder), once", async () => {
+  test("floor 10 cleared: 50 Shiny and Gobbard (new Inferno monster 1) unlocked, once", async () => {
     progressRow!.pit_destroyed = [1, 1, 1, 1, 1, 1, 1, 1, 1];
     progressRow!.pit_rewards = { "5": 1 };
     userSave.credits = 10;

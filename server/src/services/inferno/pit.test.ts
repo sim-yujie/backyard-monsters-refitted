@@ -130,7 +130,7 @@ describe("a landed floor attack", () => {
     expect(update.clearLoot).toEqual({ r1: pool - 150_000, r2: pool, r3: pool, r4: pool });
   });
 
-  test("floor 5 and floor 10 pay their milestones once; floor 10 unlocks new monster 1 (placeholder)", () => {
+  test("floor 5 and floor 10 pay their milestones once; floor 10 unlocks Gobbard (new Inferno monster 1)", () => {
     const five = pitProgressAfter(cleared(4), { floor: 5, damage: 100, health: {}, loot: none }, NOW);
     expect(five.milestone).toEqual(PIT_MILESTONES.find((one) => one.floor === 5)!);
     expect(five.pitRewards).toEqual({ "5": NOW });

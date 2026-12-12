@@ -106,14 +106,14 @@ export const pitFloorLoot = (floor: number): ResourceAmounts => {
 };
 
 /**
- * ┌──────────────────────────────────────────────────────────────────────┐
- * │ PLACEHOLDER: new Inferno monster 1. Its design is a separate desk    │
- * │ card (owner 12 Dec: 3 concepts, owner picks). Replace the id and     │
- * │ the name once it is picked; the unlock hook is `pitMonsterUnlocks`   │
- * │ (`services/inferno/pit.ts`).                                         │
- * └──────────────────────────────────────────────────────────────────────┘
+ * New Inferno monster 1: GOBBARD (owner's pick, 12 Dec 2026), a siege
+ * mortar that lobs magma at any building from range 280 (min 80), about 80
+ * space. Its stats and 3D art come from a separate helper; the id IC9 is the
+ * next Inferno roster id and is the one place to change if that helper
+ * picks another. The unlock hook is `pitMonsterUnlocks`
+ * (`services/inferno/pit.ts`): cleared floor 10 = Gobbard unlocked.
  */
-export const PIT_MONSTER_1 = { id: "IC9", name: "New Inferno monster 1", placeholder: true } as const;
+export const PIT_MONSTER_1 = { id: "IC9", name: "Gobbard" } as const;
 
 /** One milestone: what clearing a floor pays once, besides its loot (draft §8). */
 export interface PitMilestone {

@@ -1,6 +1,6 @@
 import { Container, Graphics } from "pixi.js";
 import { depthKey, yardToWorld, type YardBounds } from "@/game/yard/YardGrid";
-import { PIT_FOOTPRINT, PIT_SPOT } from "./pitText";
+import { pitCentreFor } from "./pitText";
 
 /**
  * Moloch's Pit on the Inferno yard (beta 12), north of the plot.
@@ -32,7 +32,8 @@ export class PitSprite {
   place(bounds: YardBounds): void {
     if (bounds === this.bounds) return;
     this.bounds = bounds;
-    const centre = yardToWorld(bounds, PIT_SPOT.x + PIT_FOOTPRINT.width / 2, PIT_SPOT.y + PIT_FOOTPRINT.height / 2);
+    const spot = pitCentreFor(bounds.yardWidth, bounds.yardHeight);
+    const centre = yardToWorld(bounds, spot.x, spot.y);
     this.view.position.set(centre.x, centre.y);
     // Far behind every building, as the cave.
     this.view.zIndex = depthKey(centre.x, centre.y, 0) * 8;

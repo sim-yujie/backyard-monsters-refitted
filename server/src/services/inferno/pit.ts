@@ -114,8 +114,8 @@ export const pitMilestoneOf = (floor: number): PitMilestone | undefined =>
 
 /**
  * THE MONSTER UNLOCK HOOK: the new Inferno monsters the pit has unlocked
- * for this player, by id (`PIT_MONSTER_1` at floor 10, a placeholder until
- * the monster is designed). A monster is unlocked once its milestone is paid
+ * for this player, by id (`PIT_MONSTER_1`, Gobbard, at floor 10; its stats
+ * and art come later). A monster is unlocked once its milestone is paid
  * (`pit_rewards`); the Infernal Academy / Monster Locker work reads this.
  */
 export const pitMonsterUnlocks = (progress: InfernoProgressRecord): string[] =>

@@ -1,7 +1,7 @@
 import { loadPit, pitOf, type PitView } from "@/api/inferno";
 import { PitSprite } from "@/game/inferno/PitSprite";
 import { openPit } from "@/game/inferno/pitEntry";
-import { PIT_TITLE, pitCentre, pitSealedNote } from "@/game/inferno/pitText";
+import { PIT_TITLE, pitCentreFor, pitSealedNote } from "@/game/inferno/pitText";
 import { takePitWanted } from "@/game/inferno/tribeReturn";
 import { TapClickGuard } from "@/game/TapClickGuard";
 import { Popup } from "@/ui/Popup";
@@ -104,11 +104,18 @@ export const pitYardPlugin: YardPlugin = (mounts) => {
   if (import.meta.env.DEV) {
     (globalThis as Record<string, unknown>)["__pitPreview"] = {
       tap: () => tap(),
-      focus: () => {
-        const centre = pitCentre();
-        scene.centreOn(centre.x, centre.y);
+      focus: (towardsYard = 0) => {
+        const yard = renderer.shown;
+        if (!yard) return;
+        const centre = pitCentreFor(yard.bounds.yardWidth, yard.bounds.yardHeight);
+        // `towardsYard` 0-1: from the pit's middle towards the plot's, to frame both.
+        scene.centreOn(centre.x * (1 - towardsYard), centre.y * (1 - towardsYard));
       },
       open: (open: boolean) => sprite.setOpen(open),
+      // For the art's mock-ups: the yard round the spot with no pit drawn.
+      hide: (hidden: boolean) => {
+        sprite.view.visible = !hidden;
+      },
     };
   }
 

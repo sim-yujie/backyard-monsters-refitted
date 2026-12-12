@@ -8,23 +8,23 @@ import { YARD_MARGIN, toIso, yardSize } from "@/game/yard/YardGrid";
  * draws and words what it answered.
  */
 
-/** The pit's spot, yard units: north of the plot, the top of the screen (yard -x, -y). */
-export const PIT_SPOT = { x: -1180, y: -1180 } as const;
+/** How far out from the plot's top corner the pit's middle stands, yard units on each axis. */
+export const PIT_OFFSET = 240;
 
-/** Its footprint, yard units (the placeholder's; the picked art may change it). */
-export const PIT_FOOTPRINT = { width: 260, height: 260 } as const;
-
-/** The middle of the pit, yard units: where the camera looks. */
-export const pitCentre = (): { x: number; y: number } => ({
-  x: PIT_SPOT.x + PIT_FOOTPRINT.width / 2,
-  y: PIT_SPOT.y + PIT_FOOTPRINT.height / 2,
+/**
+ * The middle of the pit, yard units: just outside the plot's top corner
+ * (yard -x, -y), north of the yard on the screen, whatever the plot's size.
+ */
+export const pitCentreFor = (yardWidth: number, yardHeight: number): { x: number; y: number } => ({
+  x: -yardWidth / 2 - PIT_OFFSET,
+  y: -yardHeight / 2 - PIT_OFFSET,
 });
 
 /** Grass beyond the pit's picture, so the camera can bring it in from the world's edge. */
-const PIT_HEADROOM = 220;
+const PIT_HEADROOM = 260;
 
-/** The pit's picture reaches this far above its iso origin, world pixels. */
-const PIT_ART_TOP = 120;
+/** The pit's picture reaches this far above its middle, world pixels. */
+const PIT_ART_TOP = 140;
 
 /**
  * The Inferno yard's margin while the pit shows: enough for the pit, which
@@ -33,7 +33,8 @@ const PIT_ART_TOP = 120;
 export const pitYardMargin = (expansionLevel: number): number => {
   const [width, height] = yardSize(expansionLevel);
   const extentY = (width + height) / 4;
-  const origin = toIso(PIT_SPOT.x, PIT_SPOT.y);
+  const centre = pitCentreFor(width, height);
+  const origin = toIso(centre.x, centre.y);
   const needY = -(origin.y - PIT_ART_TOP) - extentY;
   return Math.max(YARD_MARGIN, Math.ceil(needY + PIT_HEADROOM));
 };
@@ -65,11 +66,12 @@ export const shortAmount = (value: number): string => {
 };
 
 /**
- * PLACEHOLDER names for what a milestone gives (the monster and the Pit
- * Lantern have no design or art yet); the server sends their ids.
+ * What a milestone gives, by the id the server sends: Gobbard (IC9, the
+ * owner's pick for new Inferno monster 1, 12 Dec 2026) and the Pit Lantern
+ * (no art yet).
  */
 const MILESTONE_NAMES: Readonly<Record<string, string>> = {
-  IC9: "a new Inferno monster",
+  IC9: "Gobbard, a new Inferno monster",
   pitLantern: "the Pit Lantern",
 };
 
@@ -92,6 +94,9 @@ export const PIT_INTRO =
   "Fight down Moloch's Pit one floor at a time with your Compound's monsters. 90% damage clears a floor, and the damage you do stays for your next attack.";
 
 export const PIT_DONE = "You have cleared every open floor. Moloch is digging deeper: more floors are coming.";
+
+/** The end panel's way back to the pit's window. */
+export const PIT_RETURN = "Back to the pit";
 
 /** A floor's name, as the attack screen and the result call it. */
 export const pitFloorName = (floor: number): string => `${PIT_TITLE}, floor ${floor}`;
