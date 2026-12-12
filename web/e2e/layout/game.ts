@@ -947,6 +947,20 @@ export const openGraphicsStopped = async (page: Page): Promise<boolean> => {
  * the Classic look, a damaged yard picked so its card shows; its close goes
  * home to the yard.
  */
+/** A Wasteland yard's View bar at its longest over the yard (`__wastelandViewBarPreview`, no server). */
+export const openWastelandViewBar = async (page: Page, look: "modern" | "classic"): Promise<boolean> => {
+  const opened = await page.evaluate(async (which) => {
+    const open = (globalThis as Record<string, unknown>)["__wastelandViewBarPreview"];
+    if (typeof open !== "function") return false;
+    const shut = await (open as (look: string) => Promise<() => void>)(which);
+    (globalThis as Record<string, unknown>)["__repeatSheetClose"] = shut;
+    return typeof shut === "function";
+  }, look);
+  if (!opened) return false;
+  await page.locator(".overlay__layer .wl-view .wl-view__go").first().waitFor({ timeout: 20_000 });
+  return true;
+};
+
 export const openWastelandRoom = async (page: Page, look: "modern" | "classic"): Promise<boolean> => {
   const opened = await page.evaluate(async (which) => {
     const open = (globalThis as Record<string, unknown>)["__wastelandRoomPreview"];

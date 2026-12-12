@@ -6,6 +6,10 @@ import { allianceButtonShows } from "@/game/alliance/allianceButton";
 import { setAllianceTradeFrom } from "@/game/alliance/tradeSwitch";
 import { chatApi, chatConfigFrom } from "@/api/chat";
 import { loadAttackOn, loadOwnBase, loadOwnYard, takeAwayJobs, viewBase } from "@/api/base";
+import { viewWastelandYard, wastelandLookLoad } from "@/api/wasteland";
+import { handToRoom } from "@/game/wasteland/roomEntry";
+import { wastelandAttacker } from "@/game/wasteland/wastelandAttack";
+import { WastelandViewBar } from "@/ui/wasteland/WastelandViewBar";
 import {
   INFERNO_CLOSED_TEXT,
   infernoRefusalOf,
@@ -311,6 +315,8 @@ export interface YardLoaders {
   loadInfernoYard: typeof loadInfernoYard;
   /** Another player's Inferno yard, to look at only (WP 3.4). */
   viewInfernoYard: (baseid: string) => Promise<BaseLoadResponse>;
+  /** A Frozen Wasteland yard's View (owner, 12 Dec 2026): the own map's, or a friend's called yard. */
+  viewWasteland: (baseid: string, owner: number | null) => Promise<BaseLoadResponse>;
 }
 
 /**
@@ -328,6 +334,7 @@ export const loadYardFor = (
     loadFriendYard: (userid) => loadFriendYard(userid),
     loadInfernoYard,
     viewInfernoYard,
+    viewWasteland: async (baseid, owner) => wastelandLookLoad(await viewWastelandYard(baseid, owner)),
   },
   own: OwnYardTarget = MAIN_YARD,
 ): Promise<BaseLoadResponse> =>
@@ -341,6 +348,8 @@ export const loadYardFor = (
       ? api.loadFriendYard(target.friend ?? 0)
       : target.inferno
         ? api.viewInfernoYard(target.baseid)
+        : target.wastelandLook
+        ? api.viewWasteland(target.baseid, target.wastelandLook.owner)
         : target.mapversion === undefined
         ? api.viewBase(target.baseid, target.kind)
         : api.viewBase(target.baseid, target.kind, { mapversion: target.mapversion });
@@ -360,6 +369,8 @@ export const infernoViewFailureText = (name: string, caught: unknown): string =>
 
 /** "your yard", "your outpost", "your Inferno yard", "Name's yard" or "Name's Inferno yard" (WP 3.4). */
 export const whoseYard = (target: ViewTarget | null, own: OwnYardTarget): string => {
+  // A Frozen Wasteland yard is anonymous: its name on the map ("Drift 3").
+  if (target?.wastelandLook) return target.name;
   if (target) return `${target.name}'s ${target.inferno ? "Inferno yard" : "yard"}`;
   return own.kind === "outpost" ? "your outpost" : own.kind === "inferno" ? "your Inferno yard" : "your yard";
 };
@@ -619,6 +630,8 @@ export class YardScene implements Scene {
    */
   private tribe: YardEdit | null = null;
   private tribeBar: TribeEditBar | InfernoEditBar | WastelandEditBar | null = null;
+  /** A Frozen Wasteland yard's View: its bar in place of the dock (`WastelandViewBar`). */
+  private wastelandView: WastelandViewBar | null = null;
   private tribePicker: TribePicker | null = null;
   private tribeOpenButton: HTMLButtonElement | null = null;
   /** True while the attack load is in flight, so a second click does nothing. */
@@ -805,7 +818,18 @@ export class YardScene implements Scene {
      * failed to open.
      */
     const target = this.target;
-    this.dock = new YardDock(
+    // A Frozen Wasteland yard's View: its own bar (its name and damage, Attack or Help attack, Back to map), no dock.
+    const look = target?.wastelandLook;
+    if (look) {
+      this.wastelandView = new WastelandViewBar({
+        look,
+        onAttack: () => this.attackFromWastelandView(),
+        onBack: () => this.backToWasteland(),
+      }).mount(context.overlay.content);
+    }
+    const dock = look
+      ? null
+      : new YardDock(
       yardDockOptions(target, {
         map: () => this.openMap(),
         home: () => {
@@ -820,14 +844,15 @@ export class YardScene implements Scene {
         attack: () => void this.startAttack(),
       }),
     ).mount(context.overlay.content);
-    this.dock.setLayout({
+    this.dock = dock;
+    dock?.setLayout({
       disabled: true,
       open: false,
       label: "Layout",
       title: `Loading ${whose}…`,
     });
     if (target?.attack) {
-      this.dock.setAttack({ disabled: true, title: `Attack ${target.name}'s yard` });
+      dock?.setAttack({ disabled: true, title: `Attack ${target.name}'s yard` });
     }
     if (!target && !this.tribe) {
       // The Friends button beside Map; its window opens in the middle (owner, 9 Nov 2026).
@@ -862,7 +887,7 @@ export class YardScene implements Scene {
         // An alliance invite accepted in the mail (beta 7): the yard's load carries the alliance.
         onAllianceJoined: () => void this.store?.refresh(),
       });
-      this.dock.placeBesideMonsters(tutTarget(this.mail.button.element, TutTarget.DOCK_MAIL));
+      this.dock?.placeBesideMonsters(tutTarget(this.mail.button.element, TutTarget.DOCK_MAIL));
       // A friend-test notice opens the Baiter window's tab (beta 9 #4).
       // Its own undo: the canvas targets' list is cleared whenever the camera is set up again.
       this.clearBaiterOpener?.();
@@ -1117,6 +1142,8 @@ export class YardScene implements Scene {
     this.visitorPool = null;
     this.dock?.destroy();
     this.dock = null;
+    this.wastelandView?.destroy();
+    this.wastelandView = null;
     this.input?.detach();
     this.input = null;
     this.camera?.detach();
@@ -1410,6 +1437,7 @@ export class YardScene implements Scene {
       this.visitorPool = target ? pool : null;
       // A friend's yard (#372, #374): the helping line and the wrenches.
       if (target?.kind === "friend") this.startHelping(response as HelpYardResponse, target.name);
+      this.wastelandView?.setReady(true);
       if (this.target?.attack) {
         this.dock?.setAttack({ disabled: false, title: `Attack ${this.target.name}'s yard` });
       } else {
@@ -1473,6 +1501,17 @@ export class YardScene implements Scene {
         context.goTo(SceneName.YARD);
         return;
       }
+      // A Wasteland yard that will not open (its ring ended, the call ended, the server down): back to its map, saying why.
+      if (target?.wastelandLook) {
+        this.backToWasteland(
+          caught instanceof NetworkError
+            ? `Could not reach the server to look at ${target.name}.`
+            : caught instanceof ApiError && caught.message
+              ? caught.message
+              : `Could not load ${target.name}.`,
+        );
+        return;
+      }
       // Another player's Inferno yard that will not open: back to the own Inferno yard, saying why (WP 3.4).
       if (target?.inferno) {
         setYardIntent({ kind: "notice", text: infernoViewFailureText(target.name, caught) });
@@ -1509,6 +1548,45 @@ export class YardScene implements Scene {
               ? "Your Inferno yard did not load."
               : "Your yard did not load.";
       }
+    }
+  }
+
+  /** Back from a Wasteland yard's View to its map (whose it was), the yard picked again; `notice` said there. */
+  private backToWasteland(notice: string | null = null): void {
+    const context = this.context;
+    const look = this.target?.wastelandLook;
+    if (!context || !look) return;
+    handToRoom({ save: null, notice, owner: look.owner, own: this.target?.own, pick: this.target?.baseid ?? null });
+    context.goTo(SceneName.WASTELAND);
+  }
+
+  /**
+   * A Wasteland yard's View's Attack or Help attack: the real Wasteland attack
+   * (`POST /bm/wasteland/attack/start`, `wastelandAttack.ts`), as the map's
+   * card starts it, with the own main yard's housing. A refusal (the yard
+   * taken by someone else's attack, nothing housed) is said here, the yard
+   * left on the screen.
+   */
+  private async attackFromWastelandView(): Promise<void> {
+    const context = this.context;
+    const target = this.target;
+    const look = target?.wastelandLook;
+    if (!context || !target || !look?.go) return;
+    const say = (message: string) => this.notices.show("wasteland-view", message, { level: "warning", timeoutMs: 6_000 });
+    try {
+      const save = await loadOwnYard({ screen: "map" });
+      if (this.context !== context) return;
+      await wastelandAttacker({
+        save: () => save,
+        notice: say,
+        openAttack: (attack) => {
+          setAttackTarget(attack);
+          context.goTo(SceneName.ATTACK);
+        },
+      })(target.baseid, look.owner);
+    } catch (caught) {
+      if (this.context !== context) return;
+      say(caught instanceof ApiError && caught.message ? caught.message : "Could not reach the server.");
     }
   }
 
@@ -2671,6 +2749,11 @@ export class YardScene implements Scene {
     const context = this.context;
     if (!context) return;
     const store = this.store;
+    // A Wasteland yard's View: back to its map.
+    if (this.target?.wastelandLook) {
+      this.backToWasteland();
+      return;
+    }
     // A look at another player's Inferno yard: back to the Inferno map, over the own Inferno yard (WP 3.4).
     if (this.target?.inferno) {
       backToInferno(true);

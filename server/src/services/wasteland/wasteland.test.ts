@@ -18,6 +18,7 @@ import {
   wastelandAfter,
   wastelandInRun,
   wastelandRefusal,
+  wastelandViewRefusal,
   yardStatus,
   type WastelandAttackFacts,
   type WastelandRecord,
@@ -171,6 +172,32 @@ describe("which yards may be attacked", () => {
     expect(wastelandRefusal(facts({ attackerId: FRIEND, owner: called, baseid: "301" }))).toBe("noCall");
     expect(wastelandRefusal(facts({ attackerId: FRIEND, owner: MAP, baseid: "302" }))).toBe("noCall");
     expect(wastelandRefusal(facts({ attackerId: FRIEND, owner: called, baseid: "302", friends: false }))).toBe("notFriend");
+  });
+
+  test("View (owner, 12 Dec 2026): every yard of the own map but a cleared one, locked and waiting too", () => {
+    expect(wastelandViewRefusal(facts())).toBeNull();
+    // 319 waits for its day, then is locked behind its leaves: both may be looked at, neither attacked.
+    expect(wastelandViewRefusal(facts({ baseid: "319" }))).toBeNull();
+    expect(wastelandRefusal(facts({ baseid: "319" }))).toBe("waiting");
+    expect(wastelandViewRefusal(facts({ baseid: "319", now: DAY5 + DAY }))).toBeNull();
+    expect(wastelandRefusal(facts({ baseid: "319", now: DAY5 + DAY }))).toBe("locked");
+    // The Ice Throne, days away.
+    expect(wastelandViewRefusal(facts({ baseid: "343" }))).toBeNull();
+    // A cleared yard kept nothing to show.
+    expect(wastelandViewRefusal(facts({ owner: clearedAll(MAP, ["301"]) }))).toBe("cleared");
+    // The run's own gates, as the attack's.
+    expect(wastelandViewRefusal(facts({ window: null }))).toBe("off");
+    expect(wastelandViewRefusal(facts({ baseid: "201" }))).toBe("notWasteland");
+    expect(wastelandViewRefusal(facts({ ownerChain: { ...DONE, step: 4 } }))).toBe("riftClosed");
+  });
+
+  test("View of a friend's map: only the yard they called for help on, never a stranger's", () => {
+    const called = { ...MAP, call: { baseid: "302", at: DAY5 } };
+    expect(wastelandViewRefusal(facts({ attackerId: FRIEND, owner: called, baseid: "302" }))).toBeNull();
+    expect(wastelandViewRefusal(facts({ attackerId: FRIEND, owner: called, baseid: "301" }))).toBe("noCall");
+    expect(wastelandViewRefusal(facts({ attackerId: FRIEND, owner: called, baseid: "319" }))).toBe("noCall");
+    expect(wastelandViewRefusal(facts({ attackerId: FRIEND, owner: MAP, baseid: "302" }))).toBe("noCall");
+    expect(wastelandViewRefusal(facts({ attackerId: FRIEND, owner: called, baseid: "302", friends: false }))).toBe("notFriend");
   });
 
   test("a call for help names an open yard of the caller's own map", () => {

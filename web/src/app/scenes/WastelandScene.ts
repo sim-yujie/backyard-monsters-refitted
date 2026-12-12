@@ -2,9 +2,16 @@ import { Assets, Container, Sprite, Texture, TilingSprite } from "pixi.js";
 import { loadOwnYard } from "@/api/base";
 import { ApiError } from "@/api/http";
 import type { BaseLoadResponse } from "@/api/types";
-import { callForHelp, claimKrampus, wastelandState, type WastelandState, type WastelandYard } from "@/api/wasteland";
+import {
+  callForHelp,
+  claimKrampus,
+  wastelandState,
+  type WastelandFriendCall,
+  type WastelandState,
+  type WastelandYard,
+} from "@/api/wasteland";
 import { artUrl } from "@/artUrl";
-import { setAttackTarget } from "@/game/attack/attackTarget";
+import { setAttackTarget, setViewTarget, type ViewTarget } from "@/game/attack/attackTarget";
 import { Camera } from "@/game/Camera";
 import { classicLook } from "@/game/classicLook";
 import {
@@ -26,6 +33,7 @@ import {
 } from "@/game/wasteland/mapRoom";
 import { takeRoomEntry } from "@/game/wasteland/roomEntry";
 import { wastelandAttacker } from "@/game/wasteland/wastelandAttack";
+import { calledYard, lookTarget, ownPoolOf } from "@/game/wasteland/wastelandLook";
 import { SNOWFLAKE_LAYOUTS } from "@/game/wasteland/wastelandMap";
 import { WastelandRoomHud } from "@/ui/wasteland/WastelandRoomHud";
 import type { Scene, SceneContext } from "../SceneManager";
@@ -109,6 +117,8 @@ export class WastelandScene implements Scene {
   private state: WastelandState | null = null;
   private owner: number | null = null;
   private save: BaseLoadResponse | null = null;
+  /** The own pool for a View's top bar: the yard's load's, or what a View handed back. */
+  private ownPool: ViewTarget["own"] = undefined;
   /** DEV only: a map with no server (`roomEntry.ts` `preview`). */
   private preview: { readonly state: WastelandState; readonly pick: string | null } | null = null;
   private textures = new Map<string, Texture>();
@@ -120,6 +130,7 @@ export class WastelandScene implements Scene {
     this.look = classicLook() ? "classic" : "modern";
     const entry = takeRoomEntry();
     this.save = entry?.save ?? null;
+    this.ownPool = ownPoolOf(this.save) ?? entry?.own;
     this.owner = entry?.owner ?? null;
     this.preview = import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1" ? (entry?.preview ?? null) : null;
 
@@ -139,6 +150,8 @@ export class WastelandScene implements Scene {
       {
         back: () => context.goTo(SceneName.YARD),
         attack: (yard, owner) => this.attack(yard, owner),
+        view: (yard) => this.view(yard),
+        viewCall: (call) => this.viewCall(call),
         callForHelp: async (baseid) => {
           try {
             await callForHelp(baseid);
@@ -197,7 +210,9 @@ export class WastelandScene implements Scene {
     }
 
     await Promise.all([this.paint(), this.refresh()]);
-    if (this.preview?.pick) this.pick(this.preview.pick);
+    // Back from a yard's View: its card again. DEV pictures: the preview's yard.
+    const pick = this.preview?.pick ?? entry?.pick ?? null;
+    if (pick && this.context === context) this.pick(pick);
   }
 
   exit(): void {
@@ -480,6 +495,29 @@ export class WastelandScene implements Scene {
           context.goTo(SceneName.ATTACK);
         },
       })(yard.baseid, owner);
+    } catch (error) {
+      this.hud?.notice(reason(error));
+    }
+  }
+
+  /** A yard's View on the map shown (`wastelandLook.ts`): the yard scene, as a visit. */
+  private view(yard: WastelandYard, state: WastelandState | null = this.state): void {
+    const context = this.context;
+    if (!context || !state) return;
+    setViewTarget(lookTarget(state, yard, ownPoolOf(this.save) ?? this.ownPool));
+    context.goTo(SceneName.YARD);
+  }
+
+  /** A friend's call row's View: their map read for the called yard as it stands, then its View. */
+  private async viewCall(call: WastelandFriendCall): Promise<void> {
+    try {
+      const state = this.preview?.state ?? (await wastelandState(call.userid));
+      const yard = calledYard(state, call);
+      if (!yard) {
+        this.hud?.notice(`${call.username} no longer needs help there.`);
+        return;
+      }
+      this.view(yard, state);
     } catch (error) {
       this.hud?.notice(reason(error));
     }

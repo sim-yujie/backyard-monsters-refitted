@@ -160,6 +160,24 @@ export interface WastelandAttackFacts {
  * One attack at a time on one yard of one map (`busy`) is the store's lock.
  */
 export const wastelandRefusal = (facts: WastelandAttackFacts): WastelandRefusal | null => {
+  const seen = wastelandViewRefusal(facts);
+  if (seen) return seen;
+  const status = yardStatus(wastelandSlotOf(facts.baseid)!, facts.owner, facts.window!, facts.now);
+  return status === "open" ? null : status;
+};
+
+/** Why a look at a Wasteland yard (its View) is refused. */
+export type WastelandViewRefusal = Extract<WastelandRefusal, "off" | "notWasteland" | "riftClosed" | "notFriend" | "noCall" | "cleared">;
+
+/**
+ * Whether `attackerId` (here the viewer) may LOOK at the yard (owner, 12 Dec
+ * 2026, the yard's View): gates 1-4 of {@link wastelandRefusal}, the very
+ * same, so a player sees exactly the yards they could attack or help on; of
+ * gate 5 only a cleared yard is refused (a clear forgets what the yard kept,
+ * so there is nothing left to show). Locked and waiting yards are seen
+ * as they stand. A look takes no lock, so `busy` never refuses it.
+ */
+export const wastelandViewRefusal = (facts: WastelandAttackFacts): WastelandViewRefusal | null => {
   const { window, now } = facts;
   if (!runOn(window, now)) return "off";
   const slot = wastelandSlotOf(facts.baseid);
@@ -169,8 +187,7 @@ export const wastelandRefusal = (facts: WastelandAttackFacts): WastelandRefusal 
     if (!facts.friends) return "notFriend";
     if (facts.owner.call?.baseid !== slot.baseid) return "noCall";
   }
-  const status = yardStatus(slot, facts.owner, window, now);
-  return status === "open" ? null : status;
+  return facts.owner.cleared[slot.baseid] !== undefined ? "cleared" : null;
 };
 
 /** The refusals' plain words, for the 409 the client shows. */

@@ -229,6 +229,18 @@ export const fromInfernoYard = (
 ): boolean => target?.infernoTribe === true || target?.infernoPlayer === true || target?.infernoRaid === true;
 
 /** A foreign cell the yard scene is about to show read-only. */
+/** What a Wasteland yard's View carries (`ViewTarget.wastelandLook`). */
+export interface WastelandLookTarget {
+  /** Whose map: null for the player's own, else the friend's who called for help on this yard. */
+  readonly owner: number | null;
+  /** The bar's title: the yard's name and its damage ("Drift 3 · 45% destroyed"). */
+  readonly title: string;
+  /** Its status line: why it cannot be attacked yet, or what it holds; null for none. */
+  readonly line: string | null;
+  /** Attack (own map) or Help attack (a friend's called yard) on an open yard; null: Back to map only. */
+  readonly go: "Attack" | "Help attack" | null;
+}
+
 export interface ViewTarget {
   /** The yard's base id; empty for a friend, whose main yard is looked up by `friend` on load. */
   readonly baseid: string;
@@ -250,6 +262,13 @@ export interface ViewTarget {
    * and Map lead back to the own Inferno yard and its map. Absent elsewhere.
    */
   readonly inferno?: boolean;
+  /**
+   * A Frozen Wasteland yard's View (owner, 12 Dec 2026): loaded with
+   * `GET /bm/wasteland/view`, drawn with the frost looks, its own bar
+   * (`WastelandViewBar`: its name and damage, Attack or Help attack on an
+   * open yard, Back to map) in place of the dock. Absent elsewhere.
+   */
+  readonly wastelandLook?: WastelandLookTarget;
   /**
    * The attack this look could turn into, or null when the map's preconditions
    * refuse it — in which case the yard shows no Attack button at all (§4.1).

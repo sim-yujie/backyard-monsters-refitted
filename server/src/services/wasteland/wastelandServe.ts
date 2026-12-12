@@ -6,6 +6,7 @@ import {
   THRONE_KRAMPUS,
   championStat,
   frostifyLayout,
+  isTrap,
   type DefenderChampion,
   type FrostifyBuilding,
 } from "../../game-rules/combat/index.js";
@@ -144,4 +145,51 @@ export const keptDefenders = (
   if (krampusHp === null) return undefined;
   const after = fell?.find((caged) => caged.t === THRONE_KRAMPUS.t);
   return { [KRAMPUS_KEY]: Math.max(0, Math.floor(after ? after.hp : krampusHp)) };
+};
+
+/**
+ * A served yard (the attack's, `wastelandWireYard`) made fit to LOOK at only
+ * (the View, owner 12 Dec 2026), pure:
+ *
+ * - **Bunker contents stay hidden**, as on any yard looked at: every
+ *   building's garrison (`m`, a Monster Bunker's) is left out, and with it the
+ *   yard's `academy` (the ring's bunker monsters, their levels and ranks:
+ *   `wastelandBunkerAcademy`). The bunkers themselves stay, standing or down.
+ * - **Traps** are left out with their health, as a player's yard looked at
+ *   sends none (`viewMask.ts`); the attack shows none on screen either
+ *   until one fires (`trapReveal.ts`).
+ * - **Its Krampus** waits in his cage, as a player's champion does on a
+ *   yard looked at (`champion`, the client's caged champion), at the level
+ *   and crystals he defends with; a Krampus the last attack killed is gone.
+ *
+ * Everything else is the attack's yard as it is.
+ */
+export const wastelandLookOnly = <
+  T extends { buildingdata?: unknown; buildinghealthdata?: unknown; academy?: unknown; champion?: unknown },
+>(
+  base: T,
+  krampus: DefenderChampion
+): T => {
+  const buildings: Record<string, unknown> = {};
+  const traps = new Set<string>();
+  for (const [key, building] of Object.entries((base.buildingdata ?? {}) as Record<string, unknown>)) {
+    if (!building || typeof building !== "object") continue;
+    const { m: _garrison, ...rest } = building as Record<string, unknown>;
+    if (isTrap(Number(rest.t))) {
+      traps.add(String(rest.id ?? key));
+      continue;
+    }
+    buildings[key] = rest;
+  }
+  const health: Record<string, unknown> = {};
+  for (const [id, hp] of Object.entries((base.buildinghealthdata ?? {}) as Record<string, unknown>)) {
+    if (!traps.has(id)) health[id] = hp;
+  }
+  return {
+    ...base,
+    buildingdata: buildings,
+    buildinghealthdata: health,
+    academy: {},
+    champion: krampus.hp > 0 ? [{ t: krampus.t, l: krampus.l, pl: krampus.pl ?? 0, status: 0 }] : [],
+  };
 };

@@ -7,6 +7,7 @@ import { Status } from "../../enums/StatusCodes.js";
 import { lastAttackLandingErr } from "../../errors/errors.js";
 import { academyRanks, type DefenderForces } from "../../game-rules/combat/index.js";
 import { postgres } from "../../server.js";
+import type { FrostWindow } from "../../services/events/eventSchedule/scheduleGame.js";
 import { brainsOf, healthOf, newAttackSession } from "../../services/base/attackSession.js";
 import { mintAttackId } from "../../services/base/claimAttack.js";
 import { poolAmounts } from "../../services/base/combat/attackLoot.js";
@@ -19,8 +20,9 @@ import { readRowlessCheckpoint } from "../../services/base/rowlessCheckpoint.js"
 import { surfaceArmyLevels } from "../../services/inferno/surfaceLevels.js";
 import { recordQuestEvents } from "../../services/quests/record.js";
 import { raidFighting } from "../../services/raids/raidLock.js";
-import { releaseWastelandYard, wastelandAttackGate } from "../../services/wasteland/wastelandFight.js";
-import { servedWastelandYard } from "../../services/wasteland/wastelandServe.js";
+import type { WastelandYardStatus } from "../../services/wasteland/wasteland.js";
+import { releaseWastelandYard, wastelandAttackGate, wastelandViewGate } from "../../services/wasteland/wastelandFight.js";
+import { servedWastelandYard, wastelandLookOnly } from "../../services/wasteland/wastelandServe.js";
 import { readWastelandFacts, readWastelandSession, startWastelandSession } from "../../services/wasteland/wastelandSession.js";
 import { catchUpArmiesForAttack } from "../../services/yard/armies.js";
 import { yardRaidInProgressErr } from "../../services/yard/yardErrors.js";
@@ -155,7 +157,7 @@ export const startWastelandAttack = async (
     return {
       kind: "wasteland",
       attackid: yard.attackid,
-      base: { ...(await mapSaveData(yard, user, { attack: true })), frostmaw: true },
+      base: await wastelandWireYard(yard, user),
       defenderforces: defenderForces,
       attackerbrains: championBrains,
       ...(championHealth && { attackerhealth: championHealth }),
@@ -170,6 +172,69 @@ export const startWastelandAttack = async (
     await releaseWastelandYard(ownerId, grant.slot.baseid, user.userid);
     throw err;
   }
+};
+
+/**
+ * The yard as the client is sent it, by the attack's start and the View
+ * alike: an attack load's shape (`mapSaveData` with `attack`), drawn with
+ * the frost looks. One function, so the two answers cannot drift apart.
+ */
+export const wastelandWireYard = async (yard: Save, user: User): Promise<Partial<Save> & { frostmaw: true }> => ({
+  ...(await mapSaveData(yard, user, { attack: true })),
+  frostmaw: true,
+});
+
+/** What the View answers: the yard as the next attack would find it, to look at only. */
+export interface WastelandViewAnswer {
+  kind: "wastelandView";
+  /** The attack's own yard ({@link wastelandWireYard}), its bunkers' contents left out (`wastelandLookOnly`). */
+  base: Partial<Save> & { frostmaw: true };
+  /** Whose map: null for the viewer's own. */
+  owner: number | null;
+  throne: boolean;
+  /** Where the yard stands now: only an `open` one may be attacked from the View. */
+  status: WastelandYardStatus;
+  /** The damage earlier attacks left, 0-100. */
+  damage: number;
+}
+
+/**
+ * `GET /api/:apiVersion/bm/wasteland/view?baseid=&owner=` (owner, 12 Dec
+ * 2026): the Wasteland yard's View. The attack's own yard, read by the same
+ * gate's reads (`wastelandViewGate`) and served by the same
+ * `servedWastelandYard` and {@link wastelandWireYard}: what earlier attacks
+ * left (destroyed buildings down, a dead Krampus gone), the frost looks on.
+ * Any yard of the viewer's own map but a cleared one, locked and waiting
+ * ones too; of a friend's, only the yard they called for help on. Reads
+ * only: no lock (`busy`), no session, no cost, nothing written; the main yard
+ * is not caught up either.
+ *
+ * @param now - Unix seconds.
+ * @param window - The Frostmaw run (tests); absent: the one on at `now`.
+ */
+export const viewWastelandYard = async (
+  em: EntityManager,
+  user: User,
+  args: { baseid: string; ownerId: number; now: number; window?: FrostWindow | null }
+): Promise<WastelandViewAnswer> => {
+  const { baseid, ownerId, now } = args;
+  const grant = await wastelandViewGate(em, {
+    viewerId: user.userid,
+    ownerId,
+    baseid,
+    now,
+    ...(args.window !== undefined && { window: args.window }),
+  });
+  const { yard: served, krampus } = servedWastelandYard(grant.slot, grant.yard, grant.kept);
+  const base = await wastelandWireYard(Object.assign(new Save(), served), user);
+  return {
+    kind: "wastelandView",
+    base: wastelandLookOnly(base, krampus),
+    owner: ownerId === user.userid ? null : ownerId,
+    throne: grant.slot.kind === "throne",
+    status: grant.status,
+    damage: Math.max(0, Math.min(100, Math.round(grant.kept?.damage ?? 0))),
+  };
 };
 
 const ownerOf = (raw: unknown, self: number): number => {
@@ -191,4 +256,15 @@ export const wastelandAttackStart: KoaController = async (ctx) => {
   });
   ctx.status = Status.OK;
   ctx.body = { error: 0, ...start };
+};
+
+export const wastelandYardView: KoaController = async (ctx) => {
+  const query = (ctx.query ?? {}) as Record<string, unknown>;
+  const answer = await viewWastelandYard(postgres.em, ctx.authUser, {
+    baseid: String(query.baseid ?? ""),
+    ownerId: ownerOf(query.owner, ctx.authUser.userid),
+    now: getCurrentDateTime(),
+  });
+  ctx.status = Status.OK;
+  ctx.body = { error: 0, ...answer };
 };

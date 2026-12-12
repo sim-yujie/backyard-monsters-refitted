@@ -31,8 +31,12 @@ import {
   wastelandAfter,
   wastelandInRun,
   wastelandRefusal,
+  wastelandViewRefusal,
+  yardStatus,
+  type WastelandAttackFacts,
   type WastelandRefusal,
   type WastelandYardState,
+  type WastelandYardStatus,
 } from "./wasteland.js";
 import { wastelandYardOf } from "./wastelandLayouts.js";
 import { ringPayout } from "./wastelandLoot.js";
@@ -112,15 +116,9 @@ export const wastelandAttackGate = async (
   em: EntityManager,
   args: { attackerId: number; ownerId: number; baseid: string; now: number; window?: FrostWindow | null }
 ): Promise<WastelandAttackGrant> => {
-  const { attackerId, ownerId, baseid, now } = args;
-  const window = args.window === undefined ? frostWindowAt(now) : args.window;
-  const [ownerChain, stored, friends] = await Promise.all([
-    readFrostChain(em, ownerId),
-    readWasteland(em, ownerId),
-    attackerId === ownerId ? Promise.resolve(true) : mayVisit(em as SqlEntityManager, attackerId, ownerId),
-  ]);
-  const owner = window ? wastelandInRun(stored, window) : stored;
-  const refusal = wastelandRefusal({ window, now, baseid, attackerId, ownerId, ownerChain, owner, friends });
+  const { attackerId, ownerId, baseid } = args;
+  const facts = await readGateFacts(em, args);
+  const refusal = wastelandRefusal(facts);
   if (refusal) throw wastelandRefusedErr(refusal, { baseid });
   const slot = wastelandSlotOf(baseid)!;
 
@@ -132,12 +130,60 @@ export const wastelandAttackGate = async (
     await redis.expire(key, ATTACK_SESSION_TTL);
   }
 
+  return grantOf(facts, slot);
+};
+
+/** What the View gets back: the grant an attack would get now, and where the yard stands. */
+export interface WastelandViewGrant extends WastelandAttackGrant {
+  readonly status: WastelandYardStatus;
+}
+
+/**
+ * A look at `baseid` of `ownerId`'s map (owner, 12 Dec 2026, the yard's
+ * View): the same reads and the same yard as {@link wastelandAttackGate}
+ * hands an attack starting now, so the two can never differ, with only the
+ * look's own rules (`wastelandViewRefusal`: any yard of the own map but a
+ * cleared one, a friend's only the yard they called for help on). Reads
+ * only: no lock, nothing written.
+ *
+ * @throws {ClientSafeError} 409 `wastelandRefusedErr` when it may not.
+ */
+export const wastelandViewGate = async (
+  em: EntityManager,
+  args: { viewerId: number; ownerId: number; baseid: string; now: number; window?: FrostWindow | null }
+): Promise<WastelandViewGrant> => {
+  const facts = await readGateFacts(em, { ...args, attackerId: args.viewerId });
+  const refusal = wastelandViewRefusal(facts);
+  if (refusal) throw wastelandRefusedErr(refusal, { baseid: args.baseid });
+  const slot = wastelandSlotOf(args.baseid)!;
+  return { ...grantOf(facts, slot), status: yardStatus(slot, facts.owner, facts.window!, facts.now) };
+};
+
+/** What the attack's gate and the View read, read once: the run, the owner's chain and map in it, the two being friends. */
+const readGateFacts = async (
+  em: EntityManager,
+  args: { attackerId: number; ownerId: number; baseid: string; now: number; window?: FrostWindow | null }
+): Promise<WastelandAttackFacts> => {
+  const { attackerId, ownerId, baseid, now } = args;
+  const window = args.window === undefined ? frostWindowAt(now) : args.window;
+  const [ownerChain, stored, friends] = await Promise.all([
+    readFrostChain(em, ownerId),
+    readWasteland(em, ownerId),
+    attackerId === ownerId ? Promise.resolve(true) : mayVisit(em as SqlEntityManager, attackerId, ownerId),
+  ]);
+  const owner = window ? wastelandInRun(stored, window) : stored;
+  return { window, now, baseid, attackerId, ownerId, ownerChain, owner, friends };
+};
+
+/** The yard both serve, once the rules passed (the run is on): its fresh layout and loot, and what it kept. */
+const grantOf = (facts: WastelandAttackFacts, slot: WastelandSlot): WastelandAttackGrant => {
+  const window = facts.window!;
   return {
     slot,
-    runStart: window!.startsAt,
+    runStart: window.startsAt,
     // On Drift, Gate and Hollow the yard the map's owner is dealt (`wastelandYardPools.ts`).
-    yard: wastelandYardOf(slot, ringPayout(window!, slot.ring), ownerId),
-    kept: owner.yards[slot.baseid],
+    yard: wastelandYardOf(slot, ringPayout(window, slot.ring), facts.ownerId),
+    kept: facts.owner.yards[slot.baseid],
   };
 };
 
