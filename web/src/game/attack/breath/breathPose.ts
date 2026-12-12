@@ -1,6 +1,6 @@
 import { KORATH_ID } from "@/game/combat/rules/champions";
 import type { CreepSnapshot } from "@/game/combat/rules";
-import type { BreathLook } from "./breathJet";
+import { JET_LASTS_TICKS, type BreathLook } from "./breathJet";
 
 /**
  * Korath's pose while he breathes fire at a flyer (owner, 1 Dec 2026: "Korath shouldn't raise his hands during
@@ -22,8 +22,11 @@ export interface BreathPose {
 /** The attack frames that raise his arms, in every look and level (the 3D leap is 2-5; Flash's wind-up 2-4/5). */
 export const ARMS_UP_FRAMES: readonly number[] = [2, 3, 4, 5];
 
-/** Battle ticks the breath frame holds after the swing: the jet's whole life (`BREATH_JET_LOOK.lasts`). */
-export const BREATH_BEAT_TICKS = 36;
+/**
+ * Battle ticks the breath frame holds after the swing: the jet's whole life (`BREATH_JET_LOOK.lasts`, 73 since the
+ * slower breath of 5 Dec 2026) and a little: 77 of the 130 between breaths.
+ */
+export const BREATH_BEAT_TICKS = JET_LASTS_TICKS + 4;
 /** Battle ticks each recovery frame shows: the sheets' own frame time. */
 export const BREATH_RECOVER_TICKS = 8;
 
@@ -40,11 +43,11 @@ export const BREATH_POSES: Readonly<Record<BreathLook, BreathPose>> = {
  * The attack frame Korath shows `sinceBreath` battle ticks after his last breath (-Infinity before the first),
  * while he swings at a flyer.
  */
-export const breathFrame = (look: BreathLook, sinceBreath: number): number => {
+export const breathFrame = (look: BreathLook, sinceBreath: number, beatTicks: number = BREATH_BEAT_TICKS): number => {
   const pose = BREATH_POSES[look];
   if (!(sinceBreath >= 0)) return pose.rest;
-  if (sinceBreath < BREATH_BEAT_TICKS) return pose.beat;
-  const step = Math.floor((sinceBreath - BREATH_BEAT_TICKS) / BREATH_RECOVER_TICKS);
+  if (sinceBreath < beatTicks) return pose.beat;
+  const step = Math.floor((sinceBreath - beatTicks) / BREATH_RECOVER_TICKS);
   return pose.recover[step] ?? pose.rest;
 };
 
@@ -73,10 +76,11 @@ export const holdsBreathPose = (
   creep: Pick<CreepSnapshot, "monsterId" | "state" | "quaking" | "targetCreep">,
   quarry: Pick<CreepSnapshot, "flying"> | null | undefined,
   sinceBreath: number,
+  beatTicks: number = BREATH_BEAT_TICKS,
 ): boolean =>
   breathesAt(creep, quarry) ||
   (creep.monsterId === KORATH_ID &&
     creep.state === "attacking" &&
     !creep.quaking &&
     sinceBreath >= 0 &&
-    sinceBreath < BREATH_BEAT_TICKS);
+    sinceBreath < beatTicks);

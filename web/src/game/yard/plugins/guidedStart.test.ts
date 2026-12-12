@@ -168,8 +168,22 @@ describe("the guided start runner", () => {
     expect(release).toHaveBeenCalledOnce();
   });
 
-  it("Skip asks first, and skips only when confirmed", async () => {
-    const { guide, sent } = harness(at("collect"));
+  it("has no Skip for a new account at any step (owner, 11 Dec 2026)", () => {
+    for (const onboarding of [
+      { guide: { state: "pending" as const, canSkip: false }, camp: "none" as const, goalsReady: 0, tips: {} },
+      at("collect", { canSkip: false }),
+      at("build-sniper"),
+      at("finish-housing", { canSkip: false }),
+      at("protection", { canSkip: false }),
+    ]) {
+      const { guide } = harness(onboarding);
+      expect(guide.querySelector(".guide-bob")?.hasAttribute("hidden")).toBe(false);
+      expect(guide.querySelector(".guide-bob__skip")).toBeNull();
+    }
+  });
+
+  it("Skip asks first, and skips only when confirmed (a guide started before Skip went)", async () => {
+    const { guide, sent } = harness(at("collect", { canSkip: true }));
     guide.querySelector<HTMLButtonElement>(".guide-bob__skip")!.click();
     expect(text(guide)).toBe(LINES.skipAsk);
     const keep = [...guide.querySelectorAll<HTMLButtonElement>(".guide-bob__action")].find(

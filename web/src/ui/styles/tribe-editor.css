@@ -42,6 +42,12 @@
   gap: var(--space-2);
 }
 
+/* The body scrolls; its rows keep their height (a two-line "Saved …" line sat
+   over the hint below it when the column squeezed it, 5 Dec 2026). */
+.tribe-editor .panel__body > * {
+  flex-shrink: 0;
+}
+
 .tribe-editor__note {
   margin: 0;
   color: var(--colour-text-muted);
@@ -124,4 +130,282 @@
 
 .tribe-edit-bar[hidden] {
   display: none;
+}
+
+/* The picker's two modes (Inferno mode, owner 5 Dec 2026). */
+.tribe-editor__modes {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.tribe-editor__mode {
+  flex: 1;
+}
+
+.tribe-editor__mode:not(.is-active) {
+  opacity: 0.6;
+}
+
+.tribe-editor__mode.is-active {
+  border-color: var(--colour-text-strong);
+  box-shadow: inset 0 0 0 2px var(--colour-text-strong);
+  color: var(--colour-text-strong);
+  font-weight: 700;
+}
+
+.tribe-editor__mode--inferno.is-active {
+  border-color: #ff7a3d;
+  box-shadow: inset 0 0 0 2px #ff7a3d;
+  color: #ffb27a;
+}
+
+.tribe-editor__mode--wasteland.is-active {
+  border-color: #7fd4ff;
+  box-shadow: inset 0 0 0 2px #7fd4ff;
+  color: #bfe9ff;
+}
+
+.tribe-editor__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.tribe-editor__section[hidden] {
+  display: none;
+}
+
+/* Which mode the bar is in, at the top: grey for Map Room 2, ember for the Inferno. */
+.tribe-editor__mode-chip {
+  margin: 0;
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--colour-border-strong);
+  color: var(--colour-text-secondary);
+  font-weight: 700;
+  font-size: var(--text-xs, 12px);
+}
+
+.tribe-editor__mode-chip--inferno {
+  border-color: #ff7a3d;
+  background: rgba(255, 90, 30, 0.18);
+  color: #ffb27a;
+}
+
+.tribe-editor__mode-chip--wasteland {
+  border-color: #7fd4ff;
+  background: rgba(90, 190, 255, 0.18);
+  color: #bfe9ff;
+}
+
+/* Which save slot is open. */
+.tribe-editor__open {
+  margin: 0;
+  color: var(--colour-text-strong);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.tribe-editor__text {
+  flex: 2;
+  min-width: 0;
+  background: var(--colour-surface-input);
+  color: var(--colour-text);
+  border: 1px solid var(--colour-border-strong);
+  border-radius: 6px;
+  padding: 4px 6px;
+}
+
+.tribe-editor__count--head {
+  color: var(--colour-text-muted);
+  font-size: var(--text-xs, 12px);
+}
+
+.tribe-editor__count .tribe-editor__col {
+  width: 4.5em;
+  text-align: center;
+}
+
+.tribe-edit-bar--inferno {
+  border-color: rgba(255, 122, 61, 0.6);
+}
+
+.tribe-edit-bar--wasteland {
+  border-color: rgba(127, 212, 255, 0.6);
+}
+
+/* The Inferno picker's yard list: full width under its name, so labels read whole. */
+.tribe-editor__row--stack {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.tribe-editor__row--stack > .tribe-editor__select {
+  flex: none;
+  width: 100%;
+}
+
+/* A short desktop screen (1280x720): the Inferno bar may reach down to just
+   above the dock's buttons, which start about 145px from the bottom there. */
+@media (min-width: 1100px) and (max-height: 820px) {
+  .tribe-edit-bar--inferno,
+  .tribe-edit-bar--wasteland {
+    max-height: calc(100vh - var(--hud-height, 64px) - var(--space-4) - 160px);
+    max-height: calc(100dvh - var(--hud-height, 64px) - var(--space-4) - 160px);
+  }
+}
+
+/* The Wasteland bar's 3D | 2D switch and the selected building's level buttons
+   (owner, 9 Dec 2026: "toggle the level and the 2d and 3d view"), the picker's
+   mode buttons' look: the chosen one lit in the Wasteland's ice blue. */
+.tribe-editor__views {
+  flex: 2;
+}
+
+.tribe-editor__levels {
+  flex-wrap: wrap;
+  gap: var(--space-1, 4px);
+}
+
+.tribe-editor__level {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 40px;
+  padding-inline: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.tribe-editor__selection--wasteland {
+  padding: var(--space-2);
+  border: 1px solid rgba(127, 212, 255, 0.35);
+  border-radius: 8px;
+  background: rgba(90, 190, 255, 0.06);
+}
+
+.tribe-editor__selection--wasteland .tribe-editor__heading {
+  margin-top: 0;
+}
+
+.tribe-editor__counts {
+  font-size: var(--text-xs, 12px);
+}
+
+/* Lit plainly enough to read at a glance, over both looks' button skins
+   (`skin.css` gives every panel button its own gradient, so the selector is
+   as strong as that one): the chosen view and level filled ice blue, the
+   others at full strength, as buttons, not greyed out like the picker's. */
+:root .tribe-edit-bar--wasteland :is(.tribe-editor__view, .tribe-editor__level).tribe-editor__mode[aria-pressed] {
+  opacity: 1;
+}
+
+:root[data-skin] .tribe-edit-bar.tribe-edit-bar--wasteland :is(.tribe-editor__view, .tribe-editor__level).tribe-editor__mode.tribe-editor__mode--wasteland.is-active[aria-pressed="true"] {
+  border-color: #7fd4ff;
+  background: linear-gradient(rgb(127 212 255 / 55%), rgb(60 150 220 / 45%));
+  box-shadow: inset 0 0 0 2px #bfe9ff;
+  color: #fff;
+  font-weight: 700;
+}
+
+/* In the Wasteland bar a selected building's level and Delete are the bar's
+   own, so the building's window (Upgrade, Recycle), which opened behind the
+   bar and peeked out at its right edge, stays shut there (round 2). */
+:root:has(.tribe-edit-bar--wasteland:not([hidden])) .map-dock--right {
+  display: none;
+}
+
+/* The Classic look's parchment panel: the ice blue read pale on it, so the
+   chosen view and level are a deep blue with white words, and the status
+   line is dark enough to read. */
+:root[data-skin="flash"] .tribe-edit-bar.tribe-edit-bar--wasteland :is(.tribe-editor__view, .tribe-editor__level).tribe-editor__mode.tribe-editor__mode--wasteland.is-active[aria-pressed="true"] {
+  border-color: #134a78;
+  background: linear-gradient(#2f86c6, #1d5f96);
+  box-shadow: inset 0 0 0 2px #9fd6ff;
+  color: #fff;
+}
+
+:root[data-skin="flash"] .tribe-edit-bar--wasteland .tribe-editor__message {
+  color: #7a3b00;
+}
+
+:root[data-skin="flash"] .tribe-edit-bar--wasteland .tribe-editor__selection--wasteland {
+  border-color: rgba(47, 134, 198, 0.45);
+  background: rgba(47, 134, 198, 0.08);
+}
+
+/* Codex stand-in (neon quota) round 1: every control at least 44 px tall. */
+.tribe-edit-bar--wasteland :is(.tribe-editor__view, .tribe-editor__level).tribe-editor__mode[aria-pressed] {
+  opacity: 1;
+}
+
+:root[data-skin] .tribe-edit-bar.tribe-edit-bar--wasteland :is(.tribe-editor__view, .tribe-editor__level).tribe-editor__mode.tribe-editor__mode--wasteland.is-active[aria-pressed="true"] {
+  border-color: #7fd4ff;
+  background: linear-gradient(rgb(127 212 255 / 55%), rgb(60 150 220 / 45%));
+  box-shadow: inset 0 0 0 2px #bfe9ff;
+  color: #fff;
+  font-weight: 700;
+}
+
+/* In the Wasteland bar a selected building's level and Delete are the bar's
+   own, so the building's window (Upgrade, Recycle), which opened behind the
+   bar and peeked out at its right edge, stays shut there (round 2). */
+:root:has(.tribe-edit-bar--wasteland:not([hidden])) .map-dock--right {
+  display: none;
+}
+
+/* The Classic look's parchment panel: the ice blue read pale on it, so the
+   chosen view and level are a deep blue with white words, and the status
+   line is dark enough to read. */
+:root[data-skin="flash"] .tribe-edit-bar.tribe-edit-bar--wasteland :is(.tribe-editor__view, .tribe-editor__level).tribe-editor__mode.tribe-editor__mode--wasteland.is-active[aria-pressed="true"] {
+  border-color: #134a78;
+  background: linear-gradient(#2f86c6, #1d5f96);
+  box-shadow: inset 0 0 0 2px #9fd6ff;
+  color: #fff;
+}
+
+:root[data-skin="flash"] .tribe-edit-bar--wasteland .tribe-editor__mode-chip--wasteland {
+  border-color: #2f86c6;
+  background: rgba(47, 134, 198, 0.14);
+  color: #134a78;
+}
+
+:root[data-skin="flash"] .tribe-edit-bar--wasteland .tribe-editor__message {
+  color: #7a3b00;
+}
+
+:root[data-skin="flash"] .tribe-edit-bar--wasteland .tribe-editor__selection--wasteland {
+  border-color: rgba(47, 134, 198, 0.45);
+  background: rgba(47, 134, 198, 0.08);
+}
+
+/* Codex stand-in (neon quota) round 1: Save and the ways out stay at the
+   foot of the scrolling bar, and every control is at least 44 px tall. */
+.tribe-edit-bar--wasteland .tribe-editor__foot {
+  position: sticky;
+  bottom: calc(-1 * var(--space-3, 12px));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-block: var(--space-2) var(--space-3, 12px);
+  background: inherit;
+  background-color: var(--colour-surface, #2b3138);
+  box-shadow: 0 -10px 12px -8px rgb(0 0 0 / 45%);
+}
+
+:root[data-skin="flash"] .tribe-edit-bar--wasteland .tribe-editor__foot {
+  background-color: #f3e6c8;
+  box-shadow: 0 -10px 12px -8px rgb(90 60 20 / 30%);
+}
+
+.tribe-edit-bar--wasteland :is(.tribe-editor__view, .tribe-editor__level, .tribe-editor__all, .btn--danger, .tribe-editor__ways .btn) {
+  min-height: 44px;
+}
+
+.tribe-edit-bar--wasteland .tribe-editor__text {
+  min-height: 40px;
+}
+
+.tribe-editor__band {
+  font-weight: 400;
+  color: var(--colour-text-secondary);
 }

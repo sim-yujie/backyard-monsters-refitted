@@ -5,7 +5,9 @@ import { describe, expect, it } from "vitest";
 import {
   ENRAGE_INTERVAL,
   FLAME_INTERVAL,
+  KORATH_BREATH_HIT_TICKS,
   QUAKE_STRIKE_FRAME,
+  korathBreathDamage,
   fomorBuff,
   hasLootAura,
   krallenAuraRadius,
@@ -142,24 +144,34 @@ describe("Korath (issue #222)", () => {
     return { hits, hurts, quakes };
   };
 
-  it("fireballs a flyer for a quarter of his damage from power level 2 at level 4, and it burns", () => {
+  it("breathes at a flyer from power level 2 at level 4, his quarter-damage fireballs' worth landing 22 ticks later, and it burns", () => {
     const battle = createBattle(cageYard(), {
       seed: 5,
       defenderChampions: [{ t: 4, l: 4, hp: 200_000, pl: 2, fb: 2 }],
     });
-    fling(battle, 140, { C14: 3 });
-    const { hits, hurts } = korathHits(battle, 1200);
+    // An attacking Fomor, a flyer that outlives his breaths and burns.
+    fling(battle, 140, {}, { t: 3, l: 6, pl: 0 });
+    const watched = korathHits(battle, 1200);
+    const hurts = watched.hurts;
+    // Korath's breaths (before he is out, the watch follows Fomor's blows at the yard).
+    const hits = watched.hits.filter((hit) => hit.target >= 0);
     const damage = championStatWithFood("G4", "damage", 4, 2);
+    // A breath every 130 ticks deals what a fireball every 81 did over that time (owner, 5 Dec 2026).
+    const breath = korathBreathDamage(damage, 130, 81);
+    expect(breath).toBe(Math.trunc((Math.trunc(damage / 4) * 130) / 81));
     expect(hits.length).toBeGreaterThan(0);
-    for (const hit of hits) expect(hit.amount).toBeLessThanOrEqual(Math.trunc(damage / 4));
-    expect(hits[0]?.amount).toBe(Math.trunc(damage / 4));
-    // The flame: a tenth of his damage every 40 ticks, from the first fireball on.
+    // The breath deals nothing on its own tick; the hit lands with the flame.
+    for (const hit of hits) expect(hit.amount).toBe(0);
     const first = hits[0]!;
+    const lands = first.tick + KORATH_BREATH_HIT_TICKS;
+    expect(hurts.filter((hurt) => hurt.creep === first.target && hurt.tick === first.tick)).toEqual([]);
+    expect(hurts.filter((hurt) => hurt.creep === first.target && hurt.tick === lands).map((hurt) => hurt.amount)).toContain(breath);
+    // The flame: a tenth of his damage every 40 ticks, from the first breath's landing on.
     const flame = hurts.filter(
       (hurt) => hurt.creep === first.target && hurt.amount === damage * 0.1,
     );
     expect(flame.length).toBeGreaterThan(0);
-    expect(flame[0]!.tick - first.tick).toBe(FLAME_INTERVAL);
+    expect(flame[0]!.tick - lands).toBe(FLAME_INTERVAL);
   });
 
   /** Whether any foe of Korath's caught his flame within `ticks`, and every hurt's amount. */
@@ -702,6 +714,9 @@ describe("Krallen by Flash's rules (patch 8.6, owner 25 Nov 2026)", () => {
       seed: 12345,
       bunkers: bunkerGarrisons(walled.buildingdata),
       ...(flashKrallen === undefined ? {} : { flashKrallen }),
+      // Rules before 8.6 lay the grid out as before the owner's 9 Dec 2026
+      // footprint-cells fix too.
+      ...(flashKrallen === false ? { footprintCells: false } : {}),
     });
     battle.apply({
       kind: "fling",

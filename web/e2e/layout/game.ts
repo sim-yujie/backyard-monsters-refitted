@@ -7,6 +7,7 @@ import {
 } from "@playwright/test";
 import { settings } from "./settings";
 import type { Profile } from "./profiles";
+import { YARD_QUIET, quietYard } from "./quietYard";
 
 /**
  * Driving the game for the layout check: sign in, wait for the yard, open and
@@ -86,6 +87,7 @@ export const openGame = async (
       // No storage: the game shows its login screen and boot reports it.
     }
   }, JSON.stringify(session));
+  await context.addInitScript(quietYard, YARD_QUIET);
   await damageOwnYard(context);
   const page = await context.newPage();
   await page.goto("/");
@@ -93,16 +95,16 @@ export const openGame = async (
   return { context, page };
 };
 
-/** How many buildings come back damaged: enough for the post-attack banner. */
+/** How many buildings come back damaged. */
 const DAMAGED_BUILDINGS = 3;
 
 /**
  * The yard comes back attacked (beta 9 play-test, 23 Nov 2026): a few
- * buildings below full health in the yard's answers, so the post-attack
- * banner ("Your yard was attacked: 3 buildings damaged · Repair all") stands
- * at the top for every window the check opens, as it does for a player who
- * was raided. It sat on Build's tab row and caught its taps; a window it
- * covers fails as covered. Only the browser's copy is changed: no walls, no
+ * buildings below full health in the yard's answers, as for a player who
+ * was raided. Then it brought a standing banner that sat on Build's tab row
+ * and caught its taps; since 9 Dec 2026 it brings Flash's "Call the
+ * repairman!" window instead, which the quiet login keeps shut here (the
+ * check opens it as its own case, `openDamageWindow`). Only the browser's copy is changed: no walls, no
  * Town Hall, nothing saved. `/bm/yard/state` answers carry the health too
  * and would put it back, so they get the same damage.
  */
@@ -236,6 +238,8 @@ const WINDOW_CLASSES = [
   ".xfer-tray",
   ".attack-window",
   ".base-window",
+  // The Frozen Wasteland's map room (Frostmaw), from the build's preview.
+  ".wl-room",
   // A wave event's arrival pop-up (beta 10): it opens by itself on a yard
   // while a wave event is on, so it is closed with the rest.
   ".wave-intro",
@@ -298,6 +302,10 @@ export const closeAll = async (page: Page): Promise<void> => {
       const stopped = (globalThis as Record<string, unknown>)["__graphicsStoppedClose"];
       (globalThis as Record<string, unknown>)["__graphicsStoppedClose"] = null;
       if (typeof stopped === "function") (stopped as () => void)();
+      // The map filter panel's preview (owner, 9 Dec 2026) likewise.
+      const filter = (globalThis as Record<string, unknown>)["__mapFilterClose"];
+      (globalThis as Record<string, unknown>)["__mapFilterClose"] = null;
+      if (typeof filter === "function") (filter as () => void)();
     })
     .catch(() => undefined);
   // The Repeat attack's result covers the dock's More bubble on a phone
@@ -427,6 +435,30 @@ export const openShop = async (page: Page): Promise<boolean> => {
   return true;
 };
 
+/**
+ * Opens Settings from the account menu on its Look and sound tab, where the
+ * living yard's Weather rows are (5 Dec 2026).
+ */
+export const openSettings = async (page: Page): Promise<boolean> => {
+  const menu = page.locator(".account-menu__button").first();
+  if (!(await menu.isVisible())) return false;
+  await menu.click();
+  const item = page.getByRole("menuitem", { name: /^Settings$/i });
+  const shown = await item
+    .waitFor({ state: "visible", timeout: BUSY_PAGE_TIMEOUT })
+    .then(() => true)
+    .catch(() => false);
+  if (!shown) {
+    await page.keyboard.press("Escape");
+    return false;
+  }
+  await item.click({ timeout: BUSY_PAGE_TIMEOUT });
+  const look = page.locator("#account-settings-tab-look");
+  await look.waitFor({ state: "visible", timeout: BUSY_PAGE_TIMEOUT });
+  await look.click();
+  return true;
+};
+
 /** Opens Achievements from the account menu. */
 export const openAchievements = async (page: Page): Promise<boolean> => {
   const menu = page.locator(".account-menu__button").first();
@@ -506,6 +538,22 @@ export const closeWorldChat = async (page: Page): Promise<void> => {
   ) {
     await tab.click().catch(() => undefined);
   }
+};
+
+/**
+ * The alliance Members tab as its Leader, with the activity columns, from the
+ * build's preview (`__allianceMembers`, VITE_LAYOUT_CHECK): a fresh sandbox
+ * account is in no alliance. Waits for the member rows.
+ */
+export const openAllianceMembers = async (page: Page): Promise<boolean> => {
+  const opened = await page.evaluate(() => {
+    const open = (globalThis as Record<string, unknown>)["__allianceMembers"];
+    if (typeof open !== "function") return false;
+    return typeof (open as () => unknown)() === "function";
+  });
+  if (!opened) return false;
+  await page.locator(".overlay__layer .alliance-window .alliance__item").first().waitFor({ timeout: 10_000 });
+  return true;
 };
 
 /**
@@ -622,6 +670,49 @@ export const openRaidAlert = async (page: Page): Promise<boolean> => {
 };
 
 /**
+ * "Call the repairman!" (owner, 9 Dec 2026) at its busiest count, from the
+ * build's preview (`__damageWindow(137)`): the real window, its answers doing
+ * nothing. Closed by `closeAll` the way it opened, or by Start the repairs.
+ */
+export const openDamageWindow = async (page: Page): Promise<boolean> => {
+  const opened = await page.evaluate(() => {
+    const open = (globalThis as Record<string, unknown>)["__damageWindow"];
+    if (typeof open !== "function") return false;
+    const shut = (open as (count: number) => unknown)(137);
+    (globalThis as Record<string, unknown>)["__repeatSheetClose"] = shut;
+    return typeof shut === "function";
+  });
+  if (!opened) return false;
+  await page.locator(".overlay__layer .damage-window").first().waitFor({ timeout: 10_000 });
+  await page
+    .waitForFunction(() => [...document.querySelectorAll(".overlay__layer .damage-window img")].every((image) => (image as HTMLImageElement).complete), null, {
+      timeout: 10_000,
+    })
+    .catch(() => undefined);
+  return true;
+};
+
+/**
+ * The golden mushroom's pop-up in its Halloween dress, from the build's
+ * preview (`__goldenMushroom("halloween")`): "Your worker found a
+ * jack-o'-lantern!", the longest title on a pop-up as narrow as they come,
+ * whose words must stay whole on its sign (owner, 10 Dec 2026). Closed by
+ * `closeAll` the way it opened.
+ */
+export const openLongTitle = async (page: Page): Promise<boolean> => {
+  const opened = await page.evaluate(() => {
+    const open = (globalThis as Record<string, unknown>)["__goldenMushroom"];
+    if (typeof open !== "function") return false;
+    const shut = (open as (season: string) => unknown)("halloween");
+    (globalThis as Record<string, unknown>)["__repeatSheetClose"] = shut;
+    return typeof shut === "function";
+  });
+  if (!opened) return false;
+  await page.locator(".overlay__layer .mushroom-reward").first().waitFor({ timeout: 10_000 });
+  return true;
+};
+
+/**
  * Frostmaw's frost raid alert (beta 10) as a mystery at its busiest, from the
  * build's preview (`__raidAlert(0, 0, "mystery")`): Threat 14, 4 sides,
  * Krampus's card and three monster cards as silhouettes, "+??? more". Closed
@@ -637,6 +728,30 @@ export const openFrostAlert = async (page: Page): Promise<boolean> => {
   });
   if (!opened) return false;
   await page.locator(".overlay__layer .raid-alert--mystery").first().waitFor({ timeout: 10_000 });
+  await page
+    .waitForFunction(() => [...document.querySelectorAll(".overlay__layer .raid-alert img")].every((image) => (image as HTMLImageElement).complete), null, {
+      timeout: 10_000,
+    })
+    .catch(() => undefined);
+  return true;
+};
+
+/**
+ * Moloch's raid alert on the Inferno yard (beta 11) at its busiest, from the
+ * build's preview (`__raidAlert(0, 0, "inferno")`): 4 sides, Korath level 6
+ * and three Inferno monster cards, "+N more", the Inferno title. Closed by
+ * `closeAll` the way it opened.
+ */
+export const openInfernoAlert = async (page: Page): Promise<boolean> => {
+  const opened = await page.evaluate(() => {
+    const open = (globalThis as Record<string, unknown>)["__raidAlert"];
+    if (typeof open !== "function") return false;
+    const shut = (open as (champion: number, level: number, frost: string) => unknown)(0, 0, "inferno");
+    (globalThis as Record<string, unknown>)["__repeatSheetClose"] = shut;
+    return typeof shut === "function";
+  });
+  if (!opened) return false;
+  await page.locator(".overlay__layer .raid-alert--inferno").first().waitFor({ timeout: 10_000 });
   await page
     .waitForFunction(() => [...document.querySelectorAll(".overlay__layer .raid-alert img")].every((image) => (image as HTMLImageElement).complete), null, {
       timeout: 10_000,
@@ -790,6 +905,24 @@ export const openBaseWindow = async (page: Page, state: "camp" | "destroyed" | "
 };
 
 /**
+ * The map's filter panel (owner, 9 Dec 2026) at its busiest, from the build's preview
+ * (`__mapFilterPreview`): the sandbox yard is not on the map, so the preview puts the map's
+ * tool row over the yard and opens the panel. `closeAll` takes it away.
+ */
+export const openMapFilter = async (page: Page, kind: "few" | "many" | "nav" = "few"): Promise<boolean> => {
+  const opened = await page.evaluate((which) => {
+    const open = (globalThis as Record<string, unknown>)["__mapFilterPreview"];
+    if (typeof open !== "function") return false;
+    const shut = (open as (kind: string) => unknown)(which);
+    (globalThis as Record<string, unknown>)["__mapFilterClose"] = shut;
+    return typeof shut === "function";
+  }, kind);
+  if (!opened) return false;
+  await page.locator(kind === "nav" ? ".overlay__layer .mr2-idle-nav" : ".overlay__layer .mr2-filter").first().waitFor({ timeout: 10_000 });
+  return true;
+};
+
+/**
  * "Graphics stopped" (patch 9.3) as it shows over a blank screen, from the
  * build's preview (`__graphicsStopped`, VITE_LAYOUT_CHECK): losing the real
  * graphics would end the check's page. `closeAll` takes it away.
@@ -804,5 +937,42 @@ export const openGraphicsStopped = async (page: Page): Promise<boolean> => {
   });
   if (!opened) return false;
   await page.locator(".overlay__layer .graphics-stopped__panel").first().waitFor({ timeout: 10_000 });
+  return true;
+};
+
+/**
+ * The Frozen Wasteland's map room (Frostmaw's Christmas event) at its
+ * busiest, from the build's preview (`__wastelandRoomPreview`): the sandbox
+ * yard has no Frostmaw run. A full-screen scene of its own, in the Modern or
+ * the Classic look, a damaged yard picked so its card shows; its close goes
+ * home to the yard.
+ */
+/** A Wasteland yard's View bar at its longest over the yard (`__wastelandViewBarPreview`, no server). */
+export const openWastelandViewBar = async (page: Page, look: "modern" | "classic"): Promise<boolean> => {
+  const opened = await page.evaluate(async (which) => {
+    const open = (globalThis as Record<string, unknown>)["__wastelandViewBarPreview"];
+    if (typeof open !== "function") return false;
+    const shut = await (open as (look: string) => Promise<() => void>)(which);
+    (globalThis as Record<string, unknown>)["__repeatSheetClose"] = shut;
+    return typeof shut === "function";
+  }, look);
+  if (!opened) return false;
+  await page.locator(".overlay__layer .wl-view .wl-view__go").first().waitFor({ timeout: 20_000 });
+  return true;
+};
+
+export const openWastelandRoom = async (page: Page, look: "modern" | "classic"): Promise<boolean> => {
+  const opened = await page.evaluate(async (which) => {
+    const open = (globalThis as Record<string, unknown>)["__wastelandRoomPreview"];
+    if (typeof open !== "function") return false;
+    const shut = await (open as (look: string) => Promise<() => void>)(which);
+    (globalThis as Record<string, unknown>)["__repeatSheetClose"] = () => {
+      document.querySelector(".wl-room")?.remove();
+      shut();
+    };
+    return typeof shut === "function";
+  }, look);
+  if (!opened) return false;
+  await page.locator(".overlay__layer .wl-room .wl-room__card .wl-card__go").first().waitFor({ timeout: 20_000 });
   return true;
 };

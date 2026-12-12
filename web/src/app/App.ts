@@ -25,10 +25,14 @@ import { SceneManager, type SceneFactory } from "./SceneManager";
 import { usePlainPictures } from "./plainPictures";
 import { notePictureLoads, releaseOnLeave } from "./releaseOnLeave";
 import { withHold, withPresence, withProtection } from "./presenceScene";
+import { holdReload } from "./settingsReload";
 import { withIdle } from "./idleScene";
 import { withMusic } from "./musicScene";
 import { type DisconnectReason, IdleWatch, idleDurationText, idleTimingsFor } from "@/game/presence/idleWatch";
 import { IdleWarning } from "@/ui/IdleWarning";
+import { enterYardView, setYardViewDisconnect, yardViewAvailable } from "@/game/yard/ambient/yardView";
+import { livingYardOn } from "@/game/yard/ambient/ship";
+import { setScreenTune } from "@/game/sound/sound";
 import { authGeneration, getAuthToken, holdRequests, onAnswer, onRefusal, signedOutToken } from "@/api/http";
 import { fetchMaintenance } from "@/api/maintenance";
 import { MaintenanceBanner } from "@/ui/MaintenanceBanner";
@@ -50,6 +54,7 @@ import { setSignInNotice } from "./signInNotice";
 import { LoginScene } from "./scenes/LoginScene";
 import { AwayScene, awayText } from "./scenes/AwayScene";
 import { SceneName } from "./sceneName";
+import { INFERNO_YARD, MAIN_YARD, setOwnYardTarget } from "@/game/yard/ownYards";
 import { guardTick } from "./guardedTick";
 import type { GameScenes } from "./gameScenes";
 import { gameScenesSource } from "./gameLoader";
@@ -62,6 +67,9 @@ import { reportCaughtErrorNow } from "@/game/bugReport/errorReporter";
 import { graphicsStoppedNotice } from "@/ui/GraphicsStoppedNotice";
 import { watchGraphicsStopped } from "./graphicsStopped";
 import { graphicsStartError } from "./graphicsOff";
+import { classicLook, setClassicLook } from "@/game/classicLook";
+import { handToRoom } from "@/game/wasteland/roomEntry";
+import { applySkin } from "@/ui/skin";
 // A type only: the dev hook's code is loaded on demand, in DEV alone.
 import type { DevDefenceOptions } from "@/game/defences/devWatchDefence";
 
@@ -268,9 +276,16 @@ export class App {
     const scenes = this.scenes;
     // What the away screen says: idle input, or the protection run out (3 Nov).
     let awayReason: DisconnectReason = "idle";
-    const warning = new IdleWarning(this.host, Date.now, () => {
-      if (protection.due) protection.stay().catch(() => {});
-    });
+    const warning = new IdleWarning(
+      this.host,
+      Date.now,
+      () => {
+        if (protection.due) protection.stay().catch(() => {});
+      },
+      // "Switch to Daydream" (owner, 5 Dec 2026), shown when the own Modern main yard is up.
+      // None in production while the living yard is switched off (`game/yard/ambient/ship.ts`).
+      livingYardOn() ? { available: yardViewAvailable, enter: () => void enterYardView() } : undefined,
+    );
     const idle = new IdleWatch({
       timings: idleTimingsFor(window.location.search, import.meta.env.DEV),
       onWarn: (disconnectAt) => {
@@ -300,6 +315,25 @@ export class App {
     });
     this.idle = idle;
     this.idleWarning = warning;
+
+    // Daydream (owner, 5 Dec 2026, `game/yard/ambient/yardView.ts`): offline
+    // as the away screen is, but the yard stays on screen and alive. Nothing
+    // goes to the server from here on; its Back to game reloads the page.
+    setYardViewDisconnect(() => {
+      idleWarnAt = null;
+      warning.hide();
+      // Held off for good: the page is left only by a reload.
+      idle.defer();
+      protection.stop();
+      prompt.hide();
+      botCheck.stop();
+      card.hide();
+      this.maintenance?.pause();
+      this.releaseRequests ??= holdRequests();
+      worldChat.stop();
+      // The yard music stops; only the weather sounds play.
+      setScreenTune(null);
+    });
     if (import.meta.env.DEV) {
       const dev = globalThis as Record<string, unknown>;
       dev["__idle"] = idle;
@@ -309,6 +343,11 @@ export class App {
       dev["__botCheck"] = { watch: botCheck, force: forceBotCheck };
       // `__raid.watch.simulate({...})` pins a raid by hand; `__raid.due()` asks a local server for one now (#226).
       dev["__raid"] = { watch: raidWatch, due: makeRaidDue };
+      // `__ownYard("inferno")` opens the own Inferno yard (beta 11, Moloch's raids), `__ownYard("main")` the main.
+      dev["__ownYard"] = (kind: "main" | "inferno") => {
+        setOwnYardTarget(kind === "inferno" ? INFERNO_YARD : MAIN_YARD);
+        scenes.goTo(SceneName.YARD);
+      };
       // `__defenceReplay.watch()` plays the stored defence fixture on the watch scene (#362).
       dev["__defenceReplay"] = {
         watch: async (options?: DevDefenceOptions) => {
@@ -319,6 +358,46 @@ export class App {
           setWatchRun(await devDefenceRun(options));
           scenes.goTo(SceneName.WATCH);
         },
+      };
+    }
+
+    if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
+      const dev = globalThis as Record<string, unknown>;
+      // `__wastelandRoomPreview("classic")` opens the Frozen Wasteland's map room at its busiest, a yard's card
+      // open, with no server (the layout check); it returns its close, which goes home to the yard.
+      dev["__wastelandRoomPreview"] = async (look: "modern" | "classic" = "modern", pick: string | null = "307") => {
+        const { previewState } = await import("@/ui/wasteland/roomPreview");
+        const was = classicLook();
+        setClassicLook(look === "classic");
+        document.documentElement.dataset["skin"] = look === "classic" ? "flash" : "scrap";
+        handToRoom({ save: null, notice: null, owner: null, preview: { state: previewState(), pick } });
+        scenes.goTo(SceneName.WASTELAND);
+        return () => {
+          setClassicLook(was);
+          applySkin();
+          scenes.goTo(SceneName.YARD);
+        };
+      };
+      // `__wastelandViewBarPreview("classic")`: a Wasteland yard's View bar at its longest (title, why it waits, Help attack)
+      // over the yard on screen, with no server (the layout check); it returns its close.
+      dev["__wastelandViewBarPreview"] = async (look: "modern" | "classic" = "modern") => {
+        const { WastelandViewBar } = await import("@/ui/wasteland/WastelandViewBar");
+        const was = classicLook();
+        setClassicLook(look === "classic");
+        document.documentElement.dataset["skin"] = look === "classic" ? "flash" : "scrap";
+        const host = this.overlay?.content;
+        if (!host) return () => {};
+        const bar = new WastelandViewBar({
+          look: { owner: 2, ownerName: "agenttester", title: "Ice Throne · 100% destroyed", line: "Clear Keep 1, Keep 2, Keep 3, Keep 4, Keep 5, Keep 6 first.", go: "Help attack" },
+          onAttack: () => {},
+          onBack: () => {},
+        }).mount(host);
+        bar.setReady(true);
+        return () => {
+          bar.destroy();
+          setClassicLook(was);
+          applySkin();
+        };
       };
     }
 
@@ -344,11 +423,14 @@ export class App {
     register(SceneName.MAP_ROOM_1, game(later("mapRoom1")));
     register(SceneName.MAP_ROOM_2, game(later("mapRoom2")));
     register(SceneName.YARD, game(later("yard")));
-    register(SceneName.ATTACK, game(later("attack"), true));
-    register(SceneName.BAITER, game(later("baiter"), true, true));
-    register(SceneName.BAITER_REPLAY, game(later("baiterReplay"), true, true));
-    register(SceneName.WATCH, game(later("watch"), true));
-    register(SceneName.RAID, game(later("raid"), true));
+    // A fight on screen holds back the reload a Style, Music or Monster detail change asks for (`settingsReload.ts`).
+    const fight = (factory: SceneFactory): SceneFactory => withHold(factory, { hold: () => holdReload(() => "fight") });
+    register(SceneName.ATTACK, fight(game(later("attack"), true)));
+    register(SceneName.BAITER, fight(game(later("baiter"), true, true)));
+    register(SceneName.BAITER_REPLAY, fight(game(later("baiterReplay"), true, true)));
+    register(SceneName.WATCH, fight(game(later("watch"), true)));
+    register(SceneName.RAID, fight(game(later("raid"), true)));
+    register(SceneName.WASTELAND, game(later("wasteland")));
     register(
       SceneName.AWAY,
       () =>
@@ -461,6 +543,10 @@ export class App {
     this.resizeObserver = null;
     this.idle?.destroy();
     this.idle = null;
+    if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
+      delete (globalThis as Record<string, unknown>)["__wastelandRoomPreview"];
+      delete (globalThis as Record<string, unknown>)["__wastelandViewBarPreview"];
+    }
     if (import.meta.env.DEV) {
       const dev = globalThis as Record<string, unknown>;
       delete dev["__idle"];
@@ -468,6 +554,7 @@ export class App {
       delete dev["__yardAttack"];
       delete dev["__botCheck"];
       delete dev["__raid"];
+      delete dev["__ownYard"];
       delete dev["__defenceReplay"];
     }
     this.idleWarning?.hide();

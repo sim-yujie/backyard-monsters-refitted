@@ -104,7 +104,7 @@ describe("yardLifeOf", () => {
     ]);
   });
 
-  it("shows Krallen's look by her level, whatever her power level (owner, 2026-10-25)", () => {
+  it("shows Krallen's sheet by her level, whatever her power level (owner, 2026-10-25)", () => {
     const looks = [1, 2, 3, 4, 5].map((l) => {
       const krallen = {
         ...save,
@@ -113,7 +113,9 @@ describe("yardLifeOf", () => {
       const [champion] = yardLifeOf(krallen, readYard(krallen)).champions;
       return champion && spriteFor(champion.id, champion.sheetLevel)?.key;
     });
-    expect(looks).toEqual(["G5_1", "G5_1", "G5_2", "G5_2", "G5_3"]);
+    // The Modern look has one 3D sheet a level (`attack/krallen3dTrial.ts`);
+    // the Classic look still shares three Flash looks between the five levels.
+    expect(looks).toEqual(["G5_3D_1", "G5_3D_2", "G5_3D_3", "G5_3D_4", "G5_3D_5"]);
   });
 
   it("leaves out a frozen or juiced champion, and a pen at zero health", () => {

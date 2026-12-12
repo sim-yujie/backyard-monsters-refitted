@@ -341,7 +341,7 @@ describe("the confirm sheet", () => {
     v.element.querySelector<HTMLElement>("[data-run='frostmaw.0']")!.click();
     button("Cancel this run").click();
     await flush();
-    expect(sheet().querySelector("h2")?.textContent).toBe("Cancel Frostmaw frost raids?");
+    expect(sheet().querySelector("h2")?.textContent).toBe("Cancel Frostmaw (Christmas)?");
     expect(buttons()).toEqual(["Keep it", "Yes, cancel this run"]);
     expect(sheetText()).toContain("Later runsStay scheduled.");
     button("Yes, cancel this run").click();

@@ -1,6 +1,5 @@
 import { EVENT_KEYS, catalogueEntry, type EventKey, type EventNumbers } from "../../../game-data/events/eventCatalogue.js";
 import { CHRISTMAS_2026, HALLOWEEN_2026, KRALLEN_HUNT_FIRST, KRALLEN_HUNT_GOALS, THANKSGIVING_2026, krallenHunt } from "../../../game-data/events/events.js";
-import { FROST_RAIDS_END, FROST_RAIDS_START } from "../../../game-data/events/frostRaids.js";
 import { DEFAULT_WEEKEND_SETTINGS, WEEKEND_CHECKIN_COINS, type WeekendSettings } from "../../../game-data/events/weekendEvents.js";
 import { readRuns as readMadnessRuns } from "../monsterMadnessRuns.js";
 import { readRuns as readWaveRuns } from "../waves/waveRuns.js";
@@ -53,17 +52,6 @@ const krallen = (): Series => {
     runs: {},
   };
 };
-
-const frostmaw = (): Series => ({
-  id: "frostmaw",
-  event: "frostmaw",
-  repeat: "yearly",
-  startsAt: FROST_RAIDS_START,
-  endsAt: FROST_RAIDS_END,
-  until: null,
-  numbers: defaults("frostmaw"),
-  runs: {},
-});
 
 /**
  * The weekend boosts as the old settings ran them (`weekendSchedule.ts`): a
@@ -153,9 +141,10 @@ const legacyRunSeries = (legacy: LegacyRows): Series[] => {
 
 /**
  * An event's series as set in code: the ones with fixed dates (the
- * holidays, the Krallen Hunt, the frost raids, the weekend boosts); none for
- * the events that run only when the owner schedules them (the wave events,
- * Monster Madness: "Not scheduled" until then).
+ * holidays, the Krallen Hunt, the weekend boosts); none for the events that
+ * run only when the owner schedules them (the wave events, Monster Madness,
+ * Frostmaw's Christmas chain: "Not scheduled" until then; owner, 8 Dec 2026:
+ * Frostmaw is off until switched on from the Events page).
  *
  * A NEW EVENT WITH FIXED DATES: add its case here (and its catalogue entry,
  * `eventCatalogue.ts`); the next server start adds it to the stored
@@ -171,8 +160,6 @@ export const codeSeries = (event: EventKey, weekend: WeekendSettings = DEFAULT_W
       return [holiday(THANKSGIVING_2026, "thanksgiving")];
     case "christmas":
       return [holiday(CHRISTMAS_2026, "christmas")];
-    case "frostmaw":
-      return [frostmaw()];
     case "weekend":
       return weekendSeries(weekend, now);
     default:
@@ -181,7 +168,7 @@ export const codeSeries = (event: EventKey, weekend: WeekendSettings = DEFAULT_W
 };
 
 /** The events with code dates, in the schedule's order (the old `EVENTS` list's). */
-const CODE_ORDER: readonly EventKey[] = ["halloween", "krallen", "thanksgiving", "christmas", "frostmaw", "weekend"];
+const CODE_ORDER: readonly EventKey[] = ["halloween", "krallen", "thanksgiving", "christmas", "weekend"];
 
 const codeSchedule = (weekend: WeekendSettings, now: number): Series[] => [
   ...CODE_ORDER.flatMap((event) => codeSeries(event, weekend, now)),

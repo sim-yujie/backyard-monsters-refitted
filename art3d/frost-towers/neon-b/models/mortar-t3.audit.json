@@ -1,0 +1,85 @@
+{
+  "tier": 3,
+  "round": 4,
+  "reload": "B_flash_freeze",
+  "watertight_all": true,
+  "z_min": 0.0,
+  "audit": {
+    "objects": 5,
+    "verts": 16697,
+    "faces": 16735,
+    "non_manifold_edges": 0,
+    "boundary_edges": 0,
+    "loose_verts": 0,
+    "loose_edges": 0,
+    "components": 222,
+    "watertight": true,
+    "bbox_min": [
+      -0.68,
+      -1.1198,
+      0.0
+    ],
+    "bbox_max": [
+      0.819,
+      0.7707,
+      1.8493
+    ],
+    "per_object": [
+      {
+        "name": "MortarBaseMesh",
+        "verts": 7933,
+        "faces": 8095,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "components": 122,
+        "watertight": true
+      },
+      {
+        "name": "MortarCarriageMesh",
+        "verts": 5324,
+        "faces": 5182,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "components": 60,
+        "watertight": true
+      },
+      {
+        "name": "MortarArmMesh",
+        "verts": 3006,
+        "faces": 3002,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "components": 33,
+        "watertight": true
+      },
+      {
+        "name": "HeroSnowball_Snow",
+        "verts": 362,
+        "faces": 384,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "components": 1,
+        "watertight": true
+      },
+      {
+        "name": "HeroSnowball_Ice",
+        "verts": 72,
+        "faces": 72,
+        "non_manifold_edges": 0,
+        "boundary_edges": 0,
+        "loose_verts": 0,
+        "loose_edges": 0,
+        "components": 6,
+        "watertight": true
+      }
+    ]
+  }
+}

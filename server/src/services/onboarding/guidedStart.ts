@@ -7,7 +7,7 @@ import { planBuild, type BuildRequest, type BuildSave } from "../yard/build.js";
 import { finishBuildingJob, runningCountdown } from "../yard/buildingJobs.js";
 import { readHoused } from "../yard/production.js";
 import { yardRefusedErr } from "../yard/yardErrors.js";
-import { guideOpen, type GrantRecord, type Onboarding } from "./state.js";
+import { guideOpen, guideSkippable, type GrantRecord, type Onboarding } from "./state.js";
 
 /**
  * The guided start's rules on the server (`docs/design/tutorial.md` §2, §8.3,
@@ -117,6 +117,10 @@ export const wrongStepErr = (at: string | undefined, asked?: string) =>
 /** A grant already in the ledger (rule 2). */
 export const alreadyGrantedErr = (key: string) =>
   yardRefusedErr("alreadyGranted", "Bob has already given you that.", { grant: key });
+
+/** Skip is gone for an account whose guide started without it (owner, 11 Dec 2026). */
+export const noSkipErr = () =>
+  yardRefusedErr("noSkip", "Bob's guided start can't be skipped. Carry on from where you are.");
 
 /** The step's own condition is not met yet. */
 const notYetErr = (message: string) => yardRefusedErr("notYet", message);
@@ -228,6 +232,8 @@ export const planAdvance = (
     case "welcome":
       onboarding.guide.state = "active";
       onboarding.guide.startedAt = now;
+      // Started without Skip (owner, 11 Dec 2026): `guide/skip` refuses from now on.
+      onboarding.guide.noSkip = true;
       break;
     case "raid":
       if (!finishedOfType(save.buildingdata, GUIDE_BUILDINGS.sniper)) {
@@ -472,6 +478,10 @@ export const planGuideArmy = (
  * `guide/skip`: final (rule 6). The guide is `skipped`; anything granted stays,
  * nothing more is. Seven days of protection all the same (Q11), and the camp
  * goes if it was open.
+ *
+ * Only for an account whose guide went `active` before Skip was taken away
+ * ({@link guideSkippable}, owner 11 Dec 2026): a guide still `pending`, or one
+ * started since, is refused with `noSkip` and stays at its step.
  */
 export const planGuideSkip = (
   save: { protected?: number | null },
@@ -479,6 +489,7 @@ export const planGuideSkip = (
   now: number
 ) => {
   if (!guideOpen(current)) throw guideClosedErr();
+  if (!guideSkippable(current)) throw noSkipErr();
   const onboarding: Onboarding = structuredClone(current);
   const removeCamp = onboarding.camp.state === "open";
   if (removeCamp) onboarding.camp = { ...onboarding.camp, state: "removed", removedAt: now };

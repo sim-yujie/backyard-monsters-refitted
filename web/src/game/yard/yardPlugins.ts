@@ -45,7 +45,8 @@ export interface YardSceneControls {
   /** The Map door: Map Room 1 or 2, or the way to build a Map Room. */
   openMap(): void;
   openMonsters(tab: MonstersTabId, focus?: MonstersFocus): void;
-  openShop(): void;
+  /** Opens the Shop; with "repairs", scrolled to its Repairs card (Flash's `STORE.ShowB(3, 1, ["FIX"])`). */
+  openShop(section?: "repairs"): void;
   /** Centres the camera on a yard point (`buildingdata` X/Y units). */
   centreOn(x: number, y: number): void;
   /** Whether the Yard Planner is open (the guide waits; tips do not show over it). */
@@ -54,6 +55,8 @@ export interface YardSceneControls {
   carrying(): boolean;
   /** Opens the raid scene on the fight handed over with `setRaidRun` (#226). */
   openRaid(): void;
+  /** Opens the Frozen Wasteland's map room (Frostmaw's event; `app/scenes/WastelandScene.ts`). */
+  openWasteland(): void;
   /** Opens the attack scene on `target`: Moloch's Descent, from the cave (Inferno WP 1.13). */
   openAttack(target: AttackTarget): void;
   /** Opens another of the player's own yards: the cave's way between the main yard and the Inferno. */

@@ -401,6 +401,53 @@ describe("ShopScreen", () => {
     expect(spokenText(element.querySelector(".shop-status")!)).toBe("1 building repaired: Shiny 12 spent.");
   });
 
+  it("opens on the Repairs card with its button focused for Repair Now in the damaged buildings window", () => {
+    const { screen, element, button } = setup({
+      buildingdata: {
+        "0": { id: 0, t: 14, X: 0, Y: 0, l: 3 },
+        "1": { id: 1, t: 20, X: 100, Y: 100, l: 1 },
+      },
+      buildinghealthdata: { "1": 1 },
+    });
+    screen.close();
+    const scrolled: Element[] = [];
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      scrolled.push(this);
+    };
+    try {
+      screen.open("repairs");
+    } finally {
+      delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
+    }
+    expect(scrolled).toEqual([element.querySelector('[data-section="repairs"]')]);
+    expect(document.activeElement).toBe(button("FIX"));
+    // It leads the list while open this way, and goes back to its place after.
+    const first = () => element.querySelector(".shop-list > .shop-section")?.getAttribute("data-section");
+    expect(first()).toBe("repairs");
+    screen.close();
+    screen.open();
+    expect(first()).not.toBe("repairs");
+  });
+
+  it("says how many of the damaged buildings are already repairing", () => {
+    const { card } = setup({
+      buildingdata: {
+        "0": { id: 0, t: 14, X: 0, Y: 0, l: 3 },
+        "1": { id: 1, t: 20, X: 100, Y: 100, l: 1, rE: 1 },
+        "2": { id: 2, t: 20, X: 200, Y: 100, l: 1 },
+      },
+      buildinghealthdata: { "1": 1, "2": 1 },
+    });
+    expect(card("FIX")!.querySelector(".shop-card__meta")!.textContent).toBe("2 damaged buildings, 1 already repairing");
+  });
+
+  it("opens at the top when Repair Now finds nothing left to repair", () => {
+    const { screen, element } = setup();
+    screen.close();
+    screen.open("repairs");
+    expect(document.activeElement).toBe(element.querySelector(".shop-screen__close"));
+  });
+
   it("has no Repairs section when nothing is damaged", () => {
     const { element } = setup();
     expect(element.querySelector("#shop-section-repairs")).toBeNull();

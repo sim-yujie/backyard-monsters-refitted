@@ -1,0 +1,832 @@
+/*
+ * The Frozen Wasteland's map room (`ui/wasteland/WastelandRoomHud.ts`), the
+ * HTML over its painted scene (`app/scenes/WastelandScene.ts`), the Glacier
+ * Diorama (owner's pick, 9 Dec 2026): the windows are the game's own `.panel`
+ * (the skin paints them in both looks), the buttons the yard's dock discs.
+ */
+
+.wasteland {
+  --wl-ice: #bfe9ff;
+  --wl-ice-strong: #7fd3ff;
+  --wl-open: #ffc940;
+  --wl-cleared: #4fc9b0;
+  --wl-damage: #ff7a3d;
+}
+
+.wasteland [hidden] {
+  display: none !important;
+}
+
+.wl-hint {
+  margin: 0;
+  padding: var(--space-3);
+  text-align: center;
+  color: var(--colour-text-secondary);
+}
+
+.wl-countdown {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  color: var(--wl-ice);
+}
+
+.wl-meter {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--colour-surface-sunken);
+  overflow: hidden;
+}
+
+.wl-meter__fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--wl-ice-strong), var(--wl-cleared));
+}
+
+.wl-meter--damage .wl-meter__fill {
+  background: linear-gradient(90deg, #ffb347, var(--wl-damage));
+}
+
+/* The 90% mark: a yard clears there. */
+.wl-meter__mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 90%;
+  width: 2px;
+  background: #ffffff;
+}
+
+.wl-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius-md);
+  background: var(--colour-surface-raised);
+}
+
+.wl-card--open {
+  border-color: var(--wl-open);
+}
+
+.wl-chip {
+  padding: 2px var(--space-2);
+  border-radius: 999px;
+  font-size: var(--text-sm);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.wl-card > .wl-chip {
+  align-self: flex-start;
+}
+
+.wl-chip--open {
+  background: var(--wl-open);
+  color: #2a1d00;
+}
+
+.wl-chip--cleared {
+  background: var(--wl-cleared);
+  color: #06231c;
+}
+
+.wl-chip--locked,
+.wl-chip--waiting {
+  background: var(--colour-surface-sunken);
+  color: var(--colour-text-secondary);
+}
+
+.wl-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px var(--space-3);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.wl-facts dt {
+  color: var(--colour-text-secondary);
+}
+
+.wl-facts dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.wl-card__line,
+.wl-card__note {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.wl-card__note {
+  color: var(--colour-text-secondary);
+}
+
+.wl-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.wl-card__actions .btn {
+  flex: 1 1 auto;
+  min-height: 44px;
+}
+
+/* ── Friends' calls ─────────────────────────────────────────────── */
+
+.wl-calls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.wl-call {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 2px var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid rgba(111, 227, 255, 0.5);
+  border-radius: var(--radius-sm);
+  background: rgba(111, 227, 255, 0.08);
+}
+
+.wl-call__name {
+  grid-column: 1 / -1;
+  font-weight: 800;
+}
+
+.wl-call__line {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  color: var(--colour-text-secondary);
+  font-size: var(--text-sm);
+}
+
+/* View and Help side by side under the name (owner, 12 Dec 2026). */
+.wl-call__go,
+.wl-call__view {
+  grid-row: 3;
+  grid-column: 2;
+  min-height: 44px;
+  margin-top: var(--space-1);
+}
+
+.wl-call__view {
+  grid-column: 1;
+}
+
+.wasteland.wl-room {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  max-width: none;
+  pointer-events: none;
+  z-index: var(--z-hud);
+}
+
+.wl-room > * {
+  pointer-events: auto;
+}
+
+.wl-room .wl-room__tags {
+  position: absolute;
+  /* Its own layer: the tags' order inside it never lifts a badge over the card or the bars. */
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* ── The top window: title, goal, the rings ───────────────────────────── */
+
+.wl-room__top {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px var(--space-3);
+  width: max-content;
+  max-width: min(calc(100vw - 24px), 60rem);
+  padding: 4px var(--space-3);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-variant-numeric: normal;
+  color: var(--colour-text);
+  text-align: center;
+}
+
+.wl-room__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl, 22px);
+  font-weight: var(--display-weight);
+  letter-spacing: 0.02em;
+}
+
+.wl-room__goal {
+  margin: 0;
+  font-size: var(--text-md, 15px);
+}
+
+.wl-room__rings {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wl-room__ring {
+  display: flex;
+  gap: 4px;
+  align-items: baseline;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 28%);
+  font-size: var(--text-sm, 13px);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.wl-room__ring--done {
+  background: rgb(79 201 176 / 35%);
+}
+
+.wl-room__ring--open {
+  box-shadow: inset 0 0 0 2px var(--wl-open);
+}
+
+.wl-room__ring--waiting {
+  opacity: 0.8;
+}
+
+/* The key to the badges: under the rings, as Map Room 2 keys its marks. */
+.wl-room__key {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.wl-room__key-item {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.wl-room__key-badge {
+  width: 20px;
+  height: 20px;
+}
+
+/* The key down the left edge: only where the top bar has no room for it (a phone on its side). */
+.wl-room__key--side {
+  display: none;
+}
+
+/* The phone's short cue, and the timer kept quieter than it. */
+.wl-room__goal-short {
+  display: none;
+}
+
+.wl-room__cue-badge {
+  width: 18px;
+  height: 18px;
+  vertical-align: -4px;
+}
+
+.wl-room__next {
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+/* Where the rings show, the next ring's countdown is on its chip, not twice. */
+@media (min-width: 601px) and (min-height: 501px) {
+  .wl-room__next {
+    display: none;
+  }
+}
+
+/* ── Docks ────────────────────────────────────────────────────────────── */
+
+.wl-room__dock {
+  position: absolute;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.wl-room__dock--left {
+  left: 20px;
+}
+
+.wl-room__dock--right {
+  right: 20px;
+}
+
+.wl-room__zoom {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  margin-bottom: 26px;
+}
+
+.wl-room__zoom-btn + .wl-room__zoom-btn {
+  border-left: 1px solid rgb(255 255 255 / 25%);
+}
+
+.wl-room__zoom-btn {
+  min-width: 44px;
+  min-height: 44px;
+  background: transparent;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+/* ── The card at the right, the calls ─────────────────────────────────── */
+
+.wl-room__side {
+  position: absolute;
+  /* Below the top bar, however many lines it takes (`WastelandRoomHud.measure`). */
+  top: calc(var(--wl-top-h, 110px) + 10px);
+  right: 16px;
+  width: min(330px, calc(100vw - 32px));
+  max-height: calc(100% - var(--wl-top-h, 110px) - 120px);
+  display: flex;
+  flex-direction: column;
+}
+
+.wl-room__side:empty {
+  display: none;
+}
+
+.wl-room__card {
+  min-height: 0;
+  overflow: auto;
+}
+
+/* The card's close: a whole finger's width on every screen (the skin draws it 40 px on phones). */
+:root[data-skin] .wl-room__card .panel__titlebar > .btn[aria-label^="Close"],
+.wl-room__card .panel__titlebar > .btn[aria-label^="Close"] {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.wl-room__card .wl-card {
+  border: 0;
+  background: none;
+  padding: 0;
+}
+
+.wl-danger {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wl-danger__skulls {
+  color: #ff6a3d;
+  font-size: 20px;
+  letter-spacing: 2px;
+  line-height: 1;
+  text-shadow: 0 0 1px #000, 0 1px 1px #000;
+}
+
+.wl-danger__of {
+  font-weight: 800;
+}
+
+/* Desktop and iPad: the card's figures a size up (critique r4: cramped at 13 px). */
+@media (min-width: 601px) and (min-height: 501px) {
+  .wl-room__card .wl-facts,
+  .wl-room__card .wl-card__line {
+    font-size: 14px;
+  }
+}
+
+.wl-loot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+}
+
+.wl-loot__prize {
+  flex-basis: 100%;
+}
+
+:root[data-skin="flash"] .wl-danger__skulls {
+  color: #c22a10;
+  text-shadow: 0 0 1px #5a1004, 0 1px 1px #5a1004;
+}
+
+.wl-room__chip-badge {
+  width: 20px;
+  height: 20px;
+  vertical-align: -5px;
+}
+
+/* An upright phone: the card at the bottom, over the docks. */
+@media (max-width: 600px) and (orientation: portrait) {
+  .wl-room__side {
+    top: auto;
+    bottom: 112px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-height: calc(100% - 300px);
+  }
+
+  .wl-room__top {
+    width: calc(100vw - 16px);
+    padding: 4px 8px;
+  }
+
+  .wl-room__title {
+    font-size: 20px;
+  }
+
+  .wl-room__goal {
+    font-size: 14px;
+  }
+
+  .wl-room__rings {
+    display: none;
+  }
+
+  .wl-room__goal-more {
+    display: none;
+  }
+
+  .wl-room__goal-short {
+    display: inline;
+  }
+
+  /* The timer on a line of its own, smaller. */
+  .wl-room__next {
+    display: block;
+    font-size: 12px;
+  }
+
+  .wl-room__next .wl-room__sep {
+    display: none;
+  }
+
+  .wl-room__key {
+    gap: 2px 8px;
+    font-size: 11px;
+  }
+}
+
+/* An upright iPad: the card low on the right, above the zoom and Friends, so the snowflake's middle stays in sight. */
+@media (min-width: 601px) and (orientation: portrait) {
+  .wl-room__side {
+    top: auto;
+    bottom: 120px;
+    max-height: calc(100% - var(--wl-top-h, 110px) - 140px);
+  }
+}
+
+/* A short screen (a phone on its side): a slim top, its title and goal on one line. */
+@media (max-height: 500px) {
+  /* The top bar in the top left corner, where the snowflake leaves sea (critique r4: give the snowflake the height). */
+  .wl-room__top {
+    top: max(6px, env(safe-area-inset-top));
+    left: max(12px, env(safe-area-inset-left));
+    transform: none;
+    justify-content: flex-start;
+    gap: 0 var(--space-2);
+    width: auto;
+    max-width: 236px;
+    padding: 4px 10px;
+    text-align: left;
+  }
+
+  .wl-room__title {
+    font-size: 17px;
+    white-space: nowrap;
+  }
+
+  .wl-room__goal {
+    font-size: 12px;
+  }
+
+  .wl-room__next {
+    display: block;
+  }
+
+  .wl-room__next .wl-room__sep {
+    display: none;
+  }
+
+  .wl-room__rings,
+  .wl-room__top .wl-room__key,
+  .wl-room__goal-more {
+    display: none;
+  }
+
+  .wl-room__goal-short {
+    display: inline;
+  }
+
+  .wl-room__key--side {
+    position: absolute;
+    left: max(12px, env(safe-area-inset-left));
+    top: calc(var(--wl-top-h, 70px) + 8px);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    width: auto;
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: rgb(8 18 28 / 72%);
+    color: #eaf7ff;
+    font-size: 12px;
+  }
+
+  /* The top bar is in the corner: the card's column starts at the top. */
+  .wl-room__side {
+    top: max(8px, env(safe-area-inset-top));
+  }
+}
+
+/* A wide but short screen (a phone on its side, a small tablet, a zoomed page): the card takes the right-hand column
+   down to the bottom and the zoom and Friends step left of it, so Attack is never scrolled away (layout check, 980 x 551). */
+@media (min-width: 601px) and (max-height: 700px) and (orientation: landscape) {
+  .wl-room__side {
+    bottom: max(8px, env(safe-area-inset-bottom));
+    right: max(12px, env(safe-area-inset-right));
+    max-height: none;
+  }
+
+  .wl-room__side .wl-room__card {
+    max-height: 100%;
+  }
+
+  /* Tighter, so Attack and the reward line fit the short column. */
+  .wl-room__card .wl-card {
+    gap: 4px;
+  }
+
+  .wl-room__card .wl-facts {
+    gap: 0 var(--space-3);
+  }
+
+  .wl-room--side-open .wl-room__dock--right {
+    right: calc(min(330px, 100vw - 32px) + max(12px, env(safe-area-inset-right)) + 12px);
+  }
+}
+
+.wl-room__toast {
+  position: absolute;
+  left: 50%;
+  bottom: 110px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgb(8 18 28 / 85%);
+  color: #eaf7ff;
+  font-weight: 700;
+}
+
+/* ── Each yard's badge and name ───────────────────────────────────────── */
+
+.wl-tag {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+/* The throne's plate under its neighbours' badges; the picked yard's name over everything. */
+.wl-tag--throne {
+  z-index: 0;
+}
+
+.wl-tag--picked {
+  z-index: 2;
+}
+
+.wl-tag__badge {
+  position: absolute;
+  left: 6px;
+  top: -6px;
+  /* Never smaller than a badge can be told apart (critique r4: far out on a phone they shrank to dots). */
+  width: max(var(--wl-badge-min, 14px), calc(var(--wl-badge, 26px) * var(--wl-tag-scale, 1)));
+  height: max(var(--wl-badge-min, 14px), calc(var(--wl-badge, 26px) * var(--wl-tag-scale, 1)));
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 55%));
+}
+
+/* Later: the hourglass greyed, so it never reads as the blue lock. */
+.wl-tag--waiting .wl-tag__badge,
+.wl-room__key-item--waiting .wl-room__key-badge {
+  filter: grayscale(1) brightness(1.15) drop-shadow(0 2px 2px rgb(0 0 0 / 55%));
+}
+
+/* Open: the biggest, pulsing; the rest smaller, the camp's tone saying the rest. */
+.wl-tag--open {
+  --wl-badge: 36px;
+  --wl-badge-min: 20px;
+}
+
+.wl-tag--cleared,
+.wl-tag--waiting {
+  --wl-badge: 22px;
+}
+
+.wl-tag--locked {
+  --wl-badge: 24px;
+}
+
+.wl-tag--junction.wl-tag--open {
+  --wl-badge: 38px;
+}
+
+.wl-tag--throne {
+  --wl-badge: 40px;
+}
+
+.wl-tag--throne .wl-tag__badge {
+  left: 20px;
+}
+
+.wl-tag--open .wl-tag__badge {
+  animation: wl-tag-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes wl-tag-pulse {
+  50% {
+    transform: scale(1.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wl-tag--open .wl-tag__badge {
+    animation: none;
+  }
+}
+
+/* A called yard: the horn beside its swords. */
+.wl-tag__horn {
+  position: absolute;
+  left: calc(6px + 26px * var(--wl-tag-scale, 1));
+  top: calc(12px * var(--wl-tag-scale, 1));
+  width: calc(22px * var(--wl-tag-scale, 1));
+  height: calc(22px * var(--wl-tag-scale, 1));
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 55%));
+}
+
+/* Far out (a phone's whole snowflake): the badges that need no action shrink further. */
+.wl-room__tags--far .wl-tag--cleared,
+.wl-room__tags--far .wl-tag--locked,
+.wl-room__tags--far .wl-tag--waiting {
+  --wl-badge: 18px;
+}
+
+.wl-tag__name {
+  position: absolute;
+  left: 0;
+  top: 2px;
+  display: none;
+  padding: 1px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.wl-room__tags--names .wl-tag__name,
+.wl-tag--picked .wl-tag__name,
+.wl-tag--throne .wl-tag__name {
+  display: block;
+}
+
+/* Modern: a carved-ice plate. */
+.wl-room--modern .wl-tag__name {
+  background: linear-gradient(#2a5a7a, #173852);
+  box-shadow: inset 0 0 0 1px rgb(191 233 255 / 55%), 0 2px 4px rgb(0 0 0 / 45%);
+  color: #eaf7ff;
+}
+
+/* Classic: the Flash skin's parchment. */
+.wl-room--classic .wl-tag__name {
+  background: linear-gradient(#f1e4c2, #d9c393);
+  box-shadow: inset 0 0 0 1px #7a5a2c, 0 2px 3px rgb(0 0 0 / 45%);
+  color: #3a2412;
+}
+
+.wl-tag--picked .wl-tag__name {
+  background: var(--wl-open);
+  color: #2c1a04;
+}
+
+
+/* Classic (the Flash skin's light parchment): the ice-blue words on the windows go dark; on the dark brown top bar, gold. */
+:root[data-skin="flash"] .wasteland {
+  --wl-ice: #12446b;
+}
+
+:root[data-skin="flash"] .wl-room__top {
+  --wl-ice: #ffd98a;
+}
+
+/* Two lines, no dot left hanging at a wrap (review r2). */
+.wl-card__line--damage > span {
+  display: block;
+}
+
+/* ── A yard's View (owner, 12 Dec 2026; `WastelandViewBar.ts`) ──────────
+   A game window over the yard, bottom middle, in place of the dock: the
+   yard's name and damage, why a locked yard waits, Attack and Back to map. */
+
+.wl-view.panel {
+  position: absolute;
+  left: 50%;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  width: min(400px, calc(100vw - 24px));
+  max-height: calc(100% - 96px);
+  z-index: 5;
+}
+
+/* Slim (review r2: the window should cover less of the yard): "Viewing only" close under the title plate, the buttons close to the frame. */
+.wl-view .panel__body {
+  overflow-y: auto;
+  padding: 2px var(--space-4) 8px;
+}
+
+:root[data-skin] .wl-view .panel__titlebar,
+.wl-view .panel__titlebar {
+  padding-bottom: 0;
+}
+
+/* The close: a whole finger's width, as the map's card. */
+:root[data-skin] .wl-view .panel__titlebar > .btn[aria-label^="Close"],
+.wl-view .panel__titlebar > .btn[aria-label^="Close"] {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.wl-view__body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.wl-view__mode {
+  margin: 0;
+  color: #9fe6ff;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.wl-view__line {
+  margin: 0;
+  color: var(--colour-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.wl-view__actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.wl-view__actions .btn {
+  flex: 1 1 0;
+  min-height: 44px;
+}
+
+@media (max-width: 620px), (max-height: 500px) {
+  .wl-view.panel {
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    width: calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+  }
+}

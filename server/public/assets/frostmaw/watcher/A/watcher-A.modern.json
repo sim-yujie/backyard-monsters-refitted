@@ -1,0 +1,38 @@
+{
+ "frame": [
+  172,
+  230
+ ],
+ "anchor": [
+  86,
+  224
+ ],
+ "frames": 8,
+ "idle": [
+  1,
+  2,
+  3,
+  4
+ ],
+ "walk": [
+  6,
+  7,
+  8
+ ],
+ "inGameHeight": 110,
+ "note": "@2x px; draw at half size; anchor = feet, bottom centre",
+ "shadow": {
+  "file": "watcher-A.modern-shadow-strip.png",
+  "frame": [
+   102,
+   33
+  ],
+  "offset": [
+   -26,
+   -32
+  ],
+  "note": "1x px, translucent black; frame k's shadow top-left = feet + offset"
+ },
+ "fromTake": 4,
+ "place": "outside the yard: on the snow just beyond the north-east border, looking into the yard (owner 8 Dec)"
+}

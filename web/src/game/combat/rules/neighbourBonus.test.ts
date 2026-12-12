@@ -57,7 +57,10 @@ const SANDBOX = fileURLToPath(new URL("../../../../test/fixtures/baseload-sandbo
 const read = (path: string): Record<string, any> => JSON.parse(readFileSync(path, "utf8"));
 
 /** The bench battle on the sandbox yard: four flings, a champion, a bomb. */
-const mixedWaves = (extra: { defenceBonus?: DefenceBonus; seed?: number } = {}) => {
+const mixedWaves = (
+  extra: { defenceBonus?: DefenceBonus; seed?: number } = {},
+  firstWave = false,
+) => {
   const fixture = read(`${FIXTURES}mixed-waves.json`);
   const sandbox = read(SANDBOX);
   return replayAttack({
@@ -65,13 +68,16 @@ const mixedWaves = (extra: { defenceBonus?: DefenceBonus; seed?: number } = {}) 
     buildinghealthdata: sandbox.buildinghealthdata,
     resources: sandbox.resources,
     kind: fixture.kind,
-    log: fixture.log,
+    log: firstWave ? { ...fixture.log, events: fixture.log.events.slice(0, 1) } : fixture.log,
     levels: fixture.levels,
     playerLevel: fixture.playerLevel,
-    tailTicks: fixture.tailTicks,
+    tailTicks: firstWave ? FIRST_WAVE_TICKS : fixture.tailTicks,
     ...extra,
   });
 };
+
+/** How long the first wave of the bench battle is fought on its own. */
+const FIRST_WAVE_TICKS = 8000;
 
 const FORCES: DefenderForces = { bunkers: {}, defenderLevels: {}, defenderChampions: [] };
 
@@ -183,10 +189,14 @@ describe("switched on", () => {
     const ringed = mixedWaves({ defenceBonus: neighbourDefenceBonus(6)! });
     expect(ringed.digest).not.toBe(plain.digest);
     // One seed can go either way on a yard with Spurtz Cannons (the fixture's
-    // own did after beta 10's rebalance), so it is judged over three.
+    // own did after beta 10's rebalance), so it is judged over three. And on
+    // its first wave alone: the whole battle ends near 56% or near 67% from
+    // seed to seed, a swing far larger than the bonus, and since creeps
+    // stopped cutting wall corners (owner, 9 Dec 2026) that swing hid the
+    // bonus even over 24 seeds. The first wave does less every seed.
     const seeds = [1, 2, 3];
     const total = (extra: { defenceBonus?: DefenceBonus }) =>
-      seeds.reduce((sum, seed) => sum + mixedWaves({ ...extra, seed }).damage, 0);
+      seeds.reduce((sum, seed) => sum + mixedWaves({ ...extra, seed }, true).damage, 0);
     expect(total({ defenceBonus: neighbourDefenceBonus(6)! })).toBeLessThan(total({}));
   }, 120_000);
 });

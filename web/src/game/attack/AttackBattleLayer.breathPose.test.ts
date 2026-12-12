@@ -141,8 +141,8 @@ const watch = async (classic: boolean, seed: number, ticksPerFrame: number, late
   return { breaths, lateHappened, wrong };
 };
 
-describe("the jet's atlas", () => {
-  const layerFor = (champions: AttackTarget["roster"]["champions"], monsters: Record<string, number>) => {
+describe("the breath's art (Modern: the 3D plume, Take C; Classic: the jet)", () => {
+  const layerFor = (champions: AttackTarget["roster"]["champions"], monsters: Record<string, number>, classic = false) => {
     const target = {
       baseid: "3502",
       kind: "wild",
@@ -172,16 +172,35 @@ describe("the jet's atlas", () => {
       overlay: new Container(),
       reducedMotion: false,
       textures: new MonsterSheetTextures(blankSheet, 1 << 16),
+      classic,
     });
     const jet = (layer as unknown as { breathJet: { loading: boolean } }).breathJet;
-    return { layer, jet };
+    const plume = (layer as unknown as { breath3d: { loading: boolean; take: string } | null }).breath3d;
+    return { layer, jet, plume };
   };
 
+  const korathRoster = [{ t: 4, l: 6, pl: 3, hp: 400_000, ft: 0, fd: 0, fb: 0, status: 0 }];
+
   it("is fetched only for a battle Korath can be in", () => {
-    const without = layerFor([], { C13: 1 });
-    expect(without.jet.loading).toBe(false);
-    without.layer.destroy();
-    const korath = layerFor([{ t: 4, l: 6, pl: 3, hp: 400_000, ft: 0, fd: 0, fb: 0, status: 0 }], {});
+    for (const classic of [false, true]) {
+      const without = layerFor([], { C13: 1 }, classic);
+      expect(without.jet.loading).toBe(false);
+      expect(without.plume?.loading ?? false).toBe(false);
+      without.layer.destroy();
+    }
+  });
+
+  it("Modern: the plume's sheet is fetched early, not the jet's", () => {
+    const korath = layerFor(korathRoster, {});
+    expect(korath.plume?.take).toBe("c");
+    expect(korath.plume?.loading).toBe(true);
+    expect(korath.jet.loading).toBe(false);
+    korath.layer.destroy();
+  });
+
+  it("Classic: the jet's atlas is fetched early, and there is no plume", () => {
+    const korath = layerFor(korathRoster, {}, true);
+    expect(korath.plume).toBeNull();
     expect(korath.jet.loading).toBe(true);
     korath.layer.destroy();
   });

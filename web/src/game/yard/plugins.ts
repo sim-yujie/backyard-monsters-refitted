@@ -4,15 +4,18 @@
  * agents building them in parallel never edit the same file, and one each for
  * the Hatchery walk-out (#228), the achievement unlock pop-up (#204), wild
  * monster raids (#226), events (the Events button, "What's new"), Moloch's
- * cave (the Inferno, WP 1.10), "Korath unlocked" (Inferno WP 5.2) and the
- * owner's announcements, and the one-time "Slow internet?" suggestion.
+ * cave (the Inferno, WP 1.10), "Korath unlocked" (Inferno WP 5.2), the
+ * owner's announcements, Flash's "Call the repairman!" window, and the one-time "Slow internet?" suggestion.
  * Imported once by YardScene.ts.
  */
 import "./plugins/achievements";
 import "./plugins/announcements";
+import "./plugins/damageWindow";
 import "./plugins/eventCoins";
 import "./plugins/events";
 import "./plugins/eventYards";
+import "./plugins/frostChain";
+import "./plugins/frozenRift";
 import "./plugins/goals";
 import "./plugins/guidedStart";
 import "./plugins/hatchWalkOut";

@@ -1,22 +1,30 @@
 import type { Page } from "@playwright/test";
 import {
   openAchievements,
+  openSettings,
   openBaiterPreview,
   openBaseWindow,
   openChampionAbilities,
   openChampionChamber,
   openClearPick,
+  openDamageWindow,
   openFriendsScreen,
   openFrostAlert,
+  openInfernoAlert,
   openFrostReveal,
   openGraphicsStopped,
+  openLongTitle,
+  openMapFilter,
   openMoveTray,
   openRaidAlert,
   openRepeatResult,
+  openAllianceMembers,
   openRepeatSheet,
   openShop,
   openSmartMove,
   openWaveIntro,
+  openWastelandRoom,
+  openWastelandViewBar,
   openYardCard,
   pressDock,
 } from "./game";
@@ -56,6 +64,8 @@ export interface WindowCase {
   readonly allTabs?: boolean;
   /** Parts wholly in sight on every tab, without scrolling (measure.ts `inSight`). */
   readonly inSight?: string;
+  /** The window's own scroll box, when a bigger box scrolls inside it (measure.ts `listSelector`). */
+  readonly list?: string;
   readonly open: (page: Page) => Promise<boolean>;
 }
 
@@ -210,6 +220,17 @@ export const WINDOWS: readonly WindowCase[] = [
     open: openAchievements,
   },
   {
+    // Settings and each tab (5 Dec 2026: the living yard's Weather rows on Look and sound).
+    // Its list is the tab's scroll box: Social's country list, further down, scrolls on its own.
+    id: "settings",
+    label: "Settings",
+    panel: ".account-settings-popup",
+    items: null,
+    tabs: true,
+    list: ".account-settings__scroll",
+    open: openSettings,
+  },
+  {
     id: "alliance",
     optional: true,
     label: "Alliance",
@@ -217,6 +238,20 @@ export const WINDOWS: readonly WindowCase[] = [
     items: null,
     tabs: true,
     open: dock("alliance"),
+  },
+  {
+    // The Members tab as the alliance's Leader (owner, 9 Dec 2026): the
+    // Helped today and Outposts columns, the Sort by chips and 30 members.
+    // A fresh sandbox account is in no alliance, so the build's preview
+    // opens the real window with a fixed alliance. The chips and at least
+    // one member row in sight at every size.
+    id: "alliance-members-leader",
+    label: "Alliance Members, as Leader",
+    panel: ".alliance-window",
+    items: ".alliance__item",
+    tabs: false,
+    inSight: ".alliance__views, .alliance__item:first-child .alliance__row",
+    open: openAllianceMembers,
   },
   {
     // The Repeat attack's result (owner, 16 Nov 2026): the loot and the
@@ -402,6 +437,43 @@ export const WINDOWS: readonly WindowCase[] = [
     open: openFrostAlert,
   },
   {
+    // Moloch's raid on the Inferno yard (beta 11) at its busiest: the
+    // Inferno title, Korath's card, three Inferno monster cards, 4 sides.
+    // The pills, the champion and both answers in sight at every size.
+    id: "raid-alert-inferno",
+    label: "Moloch's Inferno raid alert",
+    panel: ".raid-alert--inferno",
+    items: ".raid-alert__monster",
+    tabs: false,
+    closeButton: ".raid-alert__prepare",
+    inSight: ".raid-alert__stats, .raid-alert__champion, .raid-alert__actions > .btn",
+    open: openInfernoAlert,
+  },
+  {
+    // "Call the repairman!" (owner, 9 Dec 2026) at a three-figure count: the
+    // monster, both lines of words and both answers in sight at every size.
+    // No close button, as Flash's: Start the repairs is its way out.
+    id: "damage-window",
+    label: "Call the repairman!, 137 damaged buildings",
+    panel: ".damage-window",
+    items: null,
+    tabs: false,
+    closeButton: ".damage-window__start",
+    inSight: ".damage-window__picture, .damage-window__words, .damage-window__actions > .btn",
+    open: openDamageWindow,
+  },
+  {
+    // The longest title on the narrowest pop-up (owner, 10 Dec 2026: "Why do
+    // some of the titles clip on mobile?"): its words whole on the sign, a
+    // size smaller or on two lines on a phone, never "Your worker found a j…".
+    id: "long-title",
+    label: "Golden mushroom, Halloween (a long title)",
+    panel: ".mushroom-reward",
+    items: null,
+    tabs: false,
+    open: openLongTitle,
+  },
+  {
     // A battle event clear's prize (beta 10, owner 30 Nov 2026): 2 waiting,
     // three cards (cannon 1's tier up, another cannon, a crystal), the
     // readout and Claim, all in sight at every size.
@@ -484,6 +556,41 @@ export const WINDOWS: readonly WindowCase[] = [
     open: (page) => openBaseWindow(page, "player"),
   },
   {
+    // The world map's filter panel (owner, 9 Dec 2026) at its busiest: idle only with eight
+    // idle outposts to jump to, destroyed camps, two tribes and a count. Its head (title and
+    // close) and its foot (the count and Clear all) in sight; the middle scrolls on a short screen.
+    id: "map-filter",
+    label: "Map filter panel",
+    panel: ".mr2-filter",
+    items: ".mr2-filter__switch, .mr2-filter__jump, .mr2-filter__chip",
+    tabs: false,
+    inSight: ".mr2-filter__title, .mr2-filter__next, .mr2-filter__clear",
+    open: (page) => openMapFilter(page, "few"),
+  },
+  {
+    // More than 12 idle outposts (owner, 9 Dec 2026): no jump buttons, Next idle alone, "300 of 300".
+    id: "map-filter-many",
+    label: "Map filter panel, 300 idle outposts",
+    panel: ".mr2-filter",
+    items: ".mr2-filter__switch, .mr2-filter__next, .mr2-filter__chip",
+    tabs: false,
+    inSight: ".mr2-filter__title, .mr2-filter__next, .mr2-filter__clear",
+    open: (page) => openMapFilter(page, "many"),
+  },
+  {
+    // Next idle on the map while the panel is shut (a phone shuts it after each jump): its widest
+    // count, "300 of 300", and its close, all in sight.
+    id: "map-idle-nav",
+    label: "Next idle on the map",
+    panel: ".mr2-idle-nav",
+    items: null,
+    tabs: false,
+    inSight: ".mr2-idle-nav__next, .mr2-idle-nav__close",
+    // No body: the button is what must show.
+    list: ".mr2-idle-nav__next",
+    open: (page) => openMapFilter(page, "nav"),
+  },
+  {
     // "Graphics stopped" (patch 9.3): the graphics were lost and not back, the
     // screen is blank. Title and Reload in sight at every size; no close (it
     // goes by itself when the graphics come back).
@@ -495,6 +602,46 @@ export const WINDOWS: readonly WindowCase[] = [
     closeButton: null,
     inSight: ".graphics-stopped__reload",
     open: openGraphicsStopped,
+  },
+  {
+    // The Frozen Wasteland's map room (Frostmaw), the Glacier Diorama, Modern, a damaged yard
+    // picked: the top bar, the docks, the zoom and the yard's card with Attack all in sight.
+    id: "wasteland-room",
+    label: "Frozen Wasteland map room",
+    panel: ".wl-room__card",
+    items: null,
+    tabs: false,
+    inSight: ".wl-room__title, .wl-room__back, .wl-room__zoom-btn, .wl-room__friends, .wl-card__view, .wl-card__go",
+    open: (page) => openWastelandRoom(page, "modern"),
+  },
+  {
+    // The same in the Classic look (the Flash skin's windows, the Classic paintings).
+    id: "wasteland-room-classic",
+    label: "Frozen Wasteland map room, Classic",
+    panel: ".wl-room__card",
+    items: null,
+    tabs: false,
+    inSight: ".wl-room__title, .wl-room__back, .wl-room__zoom-btn, .wl-room__friends, .wl-card__view, .wl-card__go",
+    open: (page) => openWastelandRoom(page, "classic"),
+  },
+  {
+    // A Frozen Wasteland yard's View bar (owner, 12 Dec 2026) at its longest, over the yard: title, why it waits, Help attack, Back.
+    id: "wasteland-view",
+    label: "Frozen Wasteland yard View bar",
+    panel: ".wl-view",
+    items: null,
+    tabs: false,
+    inSight: ".wl-view .panel__title, .wl-view__line, .wl-view__go, .wl-view__back",
+    open: (page) => openWastelandViewBar(page, "modern"),
+  },
+  {
+    id: "wasteland-view-classic",
+    label: "Frozen Wasteland yard View bar, Classic",
+    panel: ".wl-view",
+    items: null,
+    tabs: false,
+    inSight: ".wl-view .panel__title, .wl-view__line, .wl-view__go, .wl-view__back",
+    open: (page) => openWastelandViewBar(page, "classic"),
   },
 ];
 

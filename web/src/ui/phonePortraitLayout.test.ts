@@ -46,15 +46,15 @@ describe("upright phone layout", () => {
     expect(phone).toMatch(/> \.guide-help--float:not\(\[hidden\]\)\) > \.mr2-find-dock \{\s*left: 56px;/);
   });
 
-  it("folds Map Room 2's kit row into the Filter button on a phone, upright or sideways (#381)", () => {
+  it("hangs Map Room 2's filter panel under the tool row upright, and opens it upwards sideways (owner, 9 Dec 2026)", () => {
     const source = css("styles/maproom.css");
-    expect(source).toMatch(/^\.mr2-kit-filter__toggle \{\s*display: none;/m);
-    const phone = media(source, "max-width: 620px), (max-height: 500px");
-    expect(phone).toMatch(/\.mr2-kit-filter__toggle \{\s*display: flex;/);
-    expect(phone).toMatch(/\.mr2-kit-filter:not\(\.mr2-kit-filter--open\) \{\s*display: none;/);
-    expect(media(source, "max-width: 620px")).toMatch(/\.mr2-kit-filter \{\s*top: calc\(100% \+ var\(--space-2\)\);/);
+    expect(source).toMatch(/^\.mr2-tools-dock \.mr2-filter \{[^}]*bottom: calc\(100% \+ var\(--space-2\)\);/m);
+    // Upright: the screen's width under the row, never past the screen's foot.
+    const upright = media(source, "max-width: 620px");
+    expect(upright).toMatch(/\.mr2-tools-dock \.mr2-filter \{[^}]*position: fixed;[^}]*left: 12px;[^}]*max-height: calc\(100dvh/);
+    // Sideways: above the row along the bottom edge, as tall as the screen allows.
     expect(media(source, "min-width: 620.02px) and (max-height: 500px")).toMatch(
-      /\.mr2-kit-filter \{\s*bottom: calc\(100% \+ var\(--space-2\)\);/,
+      /\.mr2-tools-dock \.mr2-filter \{[^}]*max-height: calc\(100dvh - var\(--hud-height\)/,
     );
   });
 
@@ -75,7 +75,7 @@ describe("upright phone layout", () => {
   it("keeps the yard's level strip, notices and Chat clear of the floating \"?\"", () => {
     const phone = media(css("styles/yard-hud.css"), "max-width: 620px");
     expect(phone).toMatch(/> \.hud--corner > \.hud-status \{[^}]*left: 48px;/);
-    expect(phone).toMatch(/> \.yard-notices \{\s*top: calc\(var\(--notice-top-inset\) \+ 122px\);/);
+    expect(phone).toMatch(/> \.yard-notices \{\s*top: max\(calc\(var\(--notice-top-inset\) \+ 122px\), /);
     expect(phone).toContain(".overlay__layer:has(> .build-menu:not([hidden])) > .chat-box");
     // The friend-request count sits on the critter, not on the name.
     expect(phone).toMatch(/\.account-menu__button-count \{\s*right: auto;\s*left: -6px;/);

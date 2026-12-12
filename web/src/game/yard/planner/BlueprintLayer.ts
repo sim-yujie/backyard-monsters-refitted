@@ -9,7 +9,7 @@ import {
   type ResolvedImage,
 } from "../buildingArt";
 import type { YardTextures } from "../YardTextures";
-import type { Yard, YardBuilding } from "../yardModel";
+import { isFrostYard, type Yard, type YardBuilding } from "../yardModel";
 import {
   BLUEPRINT_WORLD,
   blueprintToWorld,
@@ -26,7 +26,7 @@ import {
   tileShowsIcon,
 } from "./blueprint";
 import type { Corners } from "./marquee";
-import { DECORATION_HEIGHT, DECORATION_WIDTH, isDecoration } from "./placement";
+import { DECORATION_HEIGHT, DECORATION_WIDTH, isDecoration, plotSizeOf } from "./placement";
 import { dashedRect } from "./PlannerOverlay";
 
 /**
@@ -49,10 +49,14 @@ import { dashedRect } from "./PlannerOverlay";
  * diamonds — so the two views share every outline.
  *
  * Colours after `PlannerDesignView.as` (grass 0x669633, plot 25% white with a
- * white edge, next expansion dashed) and `BuildingItem` (category tints).
+ * white edge, next expansion dashed) and `BuildingItem` (category tints). A
+ * Frostmaw yard of the Frozen Wasteland lies on snow, as its 3D view does
+ * (owner, 9 Dec 2026: "snow ground"): a shaded snow blue the white plot edge
+ * and guide lines still show on.
  */
 
 const GRASS = 0x669633;
+const SNOW = 0x9fb6c9;
 const PLOT_EDGE = 0xffffff;
 const GRID_LINE = 0xffffff;
 /** Yard units between the faint guide lines. */
@@ -276,13 +280,13 @@ export class BlueprintLayer {
 
   /** What "zoom to fit" frames: the plot, with a little air around it. */
   fitRect(): Rect {
-    const [width, height] = yardSize(this.yard?.expansionLevel ?? 0);
+    const [width, height] = plotSizeOf(this.yard ?? { expansionLevel: 0 });
     return centredRect(width / 2 + 40, height / 2 + 40);
   }
 
   /** The plot outline in world pixels, clockwise from the top-left. */
   plotCorners(): Corners {
-    const [width, height] = yardSize(this.yard?.expansionLevel ?? 0);
+    const [width, height] = plotSizeOf(this.yard ?? { expansionLevel: 0 });
     return rectCorners(centredRect(width / 2, height / 2));
   }
 
@@ -399,7 +403,7 @@ export class BlueprintLayer {
     g.clear();
 
     const area = centredRect(DECORATION_WIDTH / 2, DECORATION_HEIGHT / 2);
-    g.rect(area.x, area.y, area.width, area.height).fill({ color: GRASS });
+    g.rect(area.x, area.y, area.width, area.height).fill({ color: isFrostYard(yard) ? SNOW : GRASS });
 
     // Guide lines every GRID_SPACING units, measured from the plot centre so a
     // line always runs through the origin.
@@ -412,9 +416,10 @@ export class BlueprintLayer {
     g.stroke({ width: 1, color: GRID_LINE, alpha: 0.08 });
 
     // The next expansion, if there is one, as a dashed outline behind the plot.
-    const [width, height] = yardSize(yard.expansionLevel);
+    // A wild yard (the tribe yard editor's) has its grown plot and no next one.
+    const [width, height] = plotSizeOf(yard);
     const [nextWidth, nextHeight] = yardSize(yard.expansionLevel + 1);
-    if (nextWidth > width) {
+    if (!yard.wild && nextWidth > width) {
       const next = centredRect(nextWidth / 2, nextHeight / 2);
       g.rect(next.x, next.y, next.width, next.height).fill({ color: 0xffffff, alpha: 0.08 });
       dashedRect(g, next, { color: 0xeeeeee, alpha: 0.7, width: 2 });
@@ -464,7 +469,8 @@ export class BlueprintLayer {
     // cache for its pictures, which usually answers at once because the
     // isometric yard has already fetched them.
     const resolved = tileShowsIcon(category, width, height)
-      ? resolveArt(building.type, building.level, ArtState.DEFAULT, this.yard?.kind)
+      ? // A Frostmaw yard's own Town Hall and Silo (`Yard.artKind`), as the 3D view draws them.
+        resolveArt(building.type, building.level, ArtState.DEFAULT, this.yard?.artKind ?? this.yard?.kind)
       : null;
     const art = resolved ? partsOf(resolved) : [];
 

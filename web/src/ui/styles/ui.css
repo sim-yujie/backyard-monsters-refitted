@@ -1909,8 +1909,66 @@ select option {
   margin-top: var(--space-4);
 }
 
+.idle-warning__actions {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 .away-screen {
   max-width: 26rem;
+}
+
+/* Daydream (5 Dec 2026, `ui/YardViewBar.ts`): the HUD and every window hidden,
+   only the living yard; a tap brings up the small Back to game bar. */
+.is-yard-view .overlay {
+  display: none;
+}
+
+.yard-view-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+  z-index: var(--z-system);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: max-content;
+  max-width: calc(100% - 2 * var(--space-4));
+  margin-inline: auto;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-radius: var(--radius-pill);
+  background: var(--colour-surface-raised);
+  color: var(--colour-text);
+  box-shadow: var(--shadow-popup);
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+
+.yard-view-bar.is-hidden {
+  opacity: 0;
+  transform: translateY(1rem);
+  pointer-events: none;
+}
+
+.yard-view-bar__words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.yard-view-bar__line {
+  color: var(--colour-text-muted);
+  font-size: 0.8rem;
+}
+
+.yard-view-bar__back {
+  flex: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yard-view-bar {
+    transition: none;
+  }
 }
 
 /* "Stay protected?" (#275): a small card, nothing behind it blocked. */
@@ -2033,6 +2091,25 @@ select option {
     min-width: 44px;
     min-height: 44px;
   }
+}
+
+/* "Applying…" (app/settingsReload.ts, owner 9 Dec 2026): a Style, Music or
+   Monster detail change was saved and the game reloads. A small card centred
+   under the HUD like "New version", over every window; nothing to tap. */
+.apply-notice {
+  position: absolute;
+  top: calc(var(--hud-height) + var(--space-3));
+  inset-inline: var(--space-3);
+  z-index: var(--z-system);
+  width: fit-content;
+  margin-inline: auto;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--colour-accent-line);
+  border-radius: var(--radius-lg);
+  background: var(--colour-surface-raised);
+  box-shadow: var(--shadow-popup);
+  font-weight: 700;
+  pointer-events: none;
 }
 
 /* Maintenance countdown (ui/MaintenanceBanner.ts, owner 22 Nov 2026): a card
@@ -2240,6 +2317,128 @@ select option {
   .maint-banner--final .maint-banner__card {
     animation: none;
   }
+}
+
+/* Frostmaw's scene lock (ui/yard/WeatherLock.ts, owner 10 Dec 2026): a
+   banner at the top where the maintenance banner sits, and every button of
+   the yard's screen greyed and inert until the watchers have gone. The zoom
+   rail stays as it is.
+   On the owner's iPhone (iOS 26 Safari) the yard locked but the banner never
+   showed (10 Dec 2026), though headless WebKit and Chromium drew it. So it is
+   built as the maintenance card is, which iPhones show: on the game's root,
+   not in the layer whose doors turn grey; no fade in from nothing (it was the
+   one framed card that faded in, while a dozen doors around it, one as big
+   as the screen, faded to grey); and the doors grey at once.
+   In the middle of the screen, every way up (owner, 10 Dec 2026), with a
+   close X on its corner: the only thing under the lock that takes a tap. */
+.weather-lock {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-system);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Room for the X, which stands out past the card's corner. */
+  padding: var(--space-5);
+  pointer-events: none;
+}
+
+/* The sign and its close disc together (WeatherLock.ts): a plain box with no
+   painted art, no frame, no blur and no filter, so the disc never hangs off
+   an element the browser draws in a layer of its own. It takes taps, so the
+   disc is an ordinary button inside an ordinary parent; the card below lets
+   them through again, so the yard still pans under the sign. */
+.weather-lock__box {
+  position: relative;
+  display: flex;
+  max-width: 100%;
+  pointer-events: auto;
+}
+
+.weather-lock__card {
+  position: relative;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: fit-content;
+  max-width: min(420px, 100%);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid rgb(125 211 252 / 55%);
+  border-radius: var(--radius-lg);
+  background: var(--colour-surface-raised);
+  box-shadow: var(--shadow-popup);
+  -webkit-backdrop-filter: var(--blur-panel);
+  backdrop-filter: var(--blur-panel);
+  text-align: center;
+}
+
+.weather-lock__kicker {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: var(--leading-tight);
+  text-transform: uppercase;
+  color: #7dd3fc;
+}
+
+/* The Classic card is cream: the kicker in a deep ice blue that reads on it. */
+:root[data-skin="flash"] .weather-lock__kicker {
+  color: #155e8c;
+}
+
+.weather-lock__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  line-height: 1.1;
+  color: var(--colour-text-strong);
+}
+
+.weather-locked > [inert] {
+  filter: grayscale(1) brightness(0.85);
+  opacity: 0.55;
+}
+
+/* The X: the windows' painted close disc (skin.css) ON the card's top right
+   corner, exactly as a window's sits (skin.css: 12 px above and 8 px past
+   the frame, so three fifths of the disc rest on the card, as on a window).
+   On the owner's phone an earlier, farther-out disc read as a loose red
+   button floating off the corner (owner, 10 Dec 2026: "the cancel button is
+   horrendous"). It hangs off `.weather-lock__box`, which has no frame, so
+   the offsets are plain numbers against the card's outside edge and no
+   longer have to cancel the frame's width out of them. 44 px so a finger
+   finds it, and `manipulation` so a phone never holds the tap back waiting
+   to see whether it was the first of a double tap. */
+.weather-lock__close {
+  position: absolute;
+  top: -12px;
+  right: -8px;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+:root[data-skin] .weather-lock__close,
+:root[data-skin] .weather-lock__close:hover:not(:disabled) {
+  border: 0;
+  background: var(--skin-close) center / contain no-repeat;
+  box-shadow: none;
+  color: transparent;
+  font-size: 0;
+  text-shadow: none;
+  filter: drop-shadow(0 3px 2px rgb(0 0 0 / 35%));
+}
+
+:root[data-skin] .weather-lock__close:hover:not(:disabled) {
+  filter: drop-shadow(0 3px 2px rgb(0 0 0 / 35%)) brightness(1.1);
 }
 
 /* The sign-in screen's maintenance card (ui/MaintenanceCard.ts), above the
@@ -2771,6 +2970,21 @@ select option {
   max-width: min(92vw, 600px);
   height: min(calc(100vh - 32px), 640px);
   height: min(calc(100dvh - 32px), 640px);
+}
+
+/* Off a phone the window opens under the top bar and never grows past the
+   screen below it (layout rules; it was a fixed 640px from 6 Nov and covered
+   the bar on a 1180x690 iPad with Safari's bars). Shorter, only its tab
+   content scrolls (the body rule below). A phone keeps its own sheet. */
+@media (min-width: 620.02px) and (min-height: 500.02px) {
+  .popup-backdrop:has(> .account-settings-popup) {
+    padding-top: calc(var(--hud-height) + var(--space-4));
+  }
+
+  .account-settings-popup {
+    height: min(calc(100vh - var(--hud-height) - 3 * var(--space-4)), 640px);
+    height: min(calc(100dvh - var(--hud-height) - 3 * var(--space-4)), 640px);
+  }
 }
 
 /* Only the tab content scrolls (owner, 6 Nov 2026): the body holds the tab

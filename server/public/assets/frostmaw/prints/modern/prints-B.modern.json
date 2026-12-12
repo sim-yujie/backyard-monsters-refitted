@@ -1,0 +1,79 @@
+{
+ "trail": [
+  236,
+  127
+ ],
+ "ground": [
+  128,
+  128,
+  128
+ ],
+ "prints": [
+  {
+   "file": "prints-B.modern-p1@2x.png",
+   "at": [
+    0,
+    87
+   ],
+   "size": [
+    53,
+    40
+   ]
+  },
+  {
+   "file": "prints-B.modern-p2@2x.png",
+   "at": [
+    72,
+    71
+   ],
+   "size": [
+    53,
+    42
+   ]
+  },
+  {
+   "file": "prints-B.modern-p3@2x.png",
+   "at": [
+    111,
+    101
+   ],
+   "size": [
+    22,
+    16
+   ]
+  },
+  {
+   "file": "prints-B.modern-p4@2x.png",
+   "at": [
+    111,
+    12
+   ],
+   "size": [
+    52,
+    40
+   ]
+  },
+  {
+   "file": "prints-B.modern-p5@2x.png",
+   "at": [
+    216,
+    29
+   ],
+   "size": [
+    20,
+    17
+   ]
+  },
+  {
+   "file": "prints-B.modern-p6@2x.png",
+   "at": [
+    182,
+    0
+   ],
+   "size": [
+    52,
+    37
+   ]
+  }
+ ]
+}

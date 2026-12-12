@@ -1,4 +1,8 @@
 import { HudStatus } from "./yard/HudStatus";
+import type { SettingsPlace } from "@/app/settingsReopen";
+import { OutpostBonus, outpostBonusModel } from "./yard/OutpostBonus";
+import { classicLook } from "@/game/classicLook";
+import { outpostBonusCollapsed, setOutpostBonusCollapsed } from "./yard/outpostBonusSetting";
 import { tutTarget, TutTarget } from "@/game/guide/targets";
 import { setAvatar } from "@/api/account";
 import { getSession } from "@/api/auth";
@@ -29,7 +33,6 @@ import { coinBalance, onCoinBalance } from "@/game/eventCoins";
 import { coinAmount, coinWords } from "./events/coinUi";
 import { lockArt } from "./lockArt";
 import { RESOURCE_KEYS, RESOURCE_NAMES, resourceAmount, resourceName, restyleIcon, type ResourceKey } from "./resourceIcon";
-import { DamageBanner } from "./yard/DamageBanner";
 import { ShinyButton } from "./yard/ShinyButton";
 import { artUrl } from "../artUrl";
 
@@ -54,8 +57,8 @@ import { artUrl } from "../artUrl";
  * amber when the silo is full, with the painted "storage full" mark on the
  * pile and, in the corner, "15M/15M" (the text cut, 28 Oct); a Workers
  * control (the worker and "free/total") that goes
- * to the job finishing soonest; and the post-attack "N buildings damaged
- * [Repair all]" line in the notice dock (`DamageBanner`, design §5.5). The
+ * to the job finishing soonest. (Damaged buildings get Flash's "Call the
+ * repairman!" window, `game/yard/plugins/damageWindow.ts`, design §5.5.) The
  * map, the attack screen and a foreign yard have no binding and show the
  * amounts alone. On the main yard each resource also carries what the player
  * makes of it an hour, "+12,400/h" (#280, `incomeRate.ts`), dimmed while
@@ -194,6 +197,19 @@ export interface HudOptions {
 const PHONE_QUERY = "(max-width: 620px)";
 
 /**
+ * On the corner when its readouts overflow even at {@link HudFit.COMPACT}:
+ * the account pill drops its name (`yard-hud.css`), see {@link Hud.fit}.
+ */
+export const NAMELESS_CLASS = "hud--nameless";
+
+/**
+ * An upright iPad or Split View: the corner's readouts take two rows
+ * (yard-hud.css, "A tablet"), which never overflow and so cannot be measured;
+ * the short amounts, as on a phone, so the four fit the top row.
+ */
+export const TABLET_ROWS_QUERY = "(min-width: 620.02px) and (max-width: 900px) and (min-height: 500.02px)";
+
+/**
  * A tapped resource's three Shiny offers in its bubble (Flash's "+" beside
  * each resource, `UI_TOP.as:526-536`, issue #393): the buttons survive every
  * refill, so an armed one stays armed while the amounts tick.
@@ -308,10 +324,10 @@ export class Hud {
   /** What a full readout says: {@link INFERNO_FULL_NOTE} while the Inferno yard is bound. */
   private fullNote = FULL_NOTE;
   private unsubscribeYard: (() => void) | null = null;
-  /** The post-attack "N buildings damaged [Repair all]" line, while bound (§5.5). */
-  private damageBanner: DamageBanner | null = null;
   /** Protection time, level bar and running boosts under the corner bar. */
   private status: HudStatus | null = null;
+  /** The own outpost's bonus chips under the bar's right end (`OutpostBonus.ts`). */
+  private outpostBonus: OutpostBonus | null = null;
   private readonly workers: HTMLElement;
   private readonly workersButton: HTMLButtonElement;
   private readonly workersName: HTMLElement;
@@ -722,17 +738,25 @@ export class Hud {
     // overflows and so cannot be measured: short amounts, as the mock-up has.
     // So does the map's bar on a phone, a square of four (maproom.css): a list
     // laid out by the bar's grid (`display: contents`) has no width of its own.
+    // The name comes back first: it gives way only while the readouts need it.
+    this.element.classList.remove(NAMELESS_CLASS);
     if (
       (this.corner && window.matchMedia?.(PHONE_QUERY).matches) ||
+      (this.corner && window.matchMedia?.(TABLET_ROWS_QUERY).matches) ||
       (this.element.isConnected && getComputedStyle(this.list).display === "contents")
     ) {
       this.applyFit(HudFit.COMPACT);
       return;
     }
+    const fits = (): boolean => this.list.scrollWidth <= this.list.clientWidth + 1;
     for (const level of FIT_ORDER) {
       this.applyFit(level);
-      if (this.list.scrollWidth <= this.list.clientWidth + 1) return;
+      if (fits()) return;
     }
+    // Still too wide at the shortest level (a phone on its side with the
+    // Glimmers shown, a long name): the account pill shows its critter and
+    // level badge alone, so the bar's end is not cut off (owner, 9 Dec 2026).
+    if (this.corner) this.element.classList.add(NAMELESS_CLASS);
   }
 
   /**
@@ -756,16 +780,25 @@ export class Hud {
     if (!binding) this.releaseHeld();
     this.unsubscribeYard?.();
     this.unsubscribeYard = null;
-    this.damageBanner?.destroy();
-    this.damageBanner = null;
     this.status?.destroy();
     this.status = null;
+    this.outpostBonus?.destroy();
+    this.outpostBonus = null;
     this.yardBinding = binding;
     if (binding) {
-      this.damageBanner = new DamageBanner(binding);
       if (this.corner) {
         this.status = new HudStatus(binding);
         this.element.append(this.status.element);
+        const bonus = outpostBonusModel(binding.store.yard);
+        if (bonus) {
+          // Folded or open: one choice for every outpost, kept on the account.
+          this.outpostBonus = new OutpostBonus(bonus, {
+            collapsed: outpostBonusCollapsed(binding.store.save.outpostbonuscollapsed),
+            classic: classicLook(),
+            onCollapse: (collapsed) => void setOutpostBonusCollapsed(collapsed),
+          });
+          this.element.append(this.outpostBonus.element);
+        }
       }
       this.unsubscribeYard = binding.store.subscribe((change) => this.onYardChange(change));
     }
@@ -788,6 +821,16 @@ export class Hud {
     container.append(this.element);
     this.fit();
     return this;
+  }
+
+  /**
+   * Opens Settings at `place` (its tab, scroll and changed row), as it was when
+   * its own reload fired (`app/settingsReopen.ts`); false without the account menu.
+   */
+  reopenSettings(place: SettingsPlace): boolean {
+    if (!this.accountMenu) return false;
+    this.accountMenu.openSettings(place);
+    return true;
   }
 
   destroy(): void {
@@ -919,7 +962,6 @@ export class Hud {
    */
   private onYardChange(change: YardChange): void {
     if (change.reason === YardChangeReason.AWAY) return;
-    this.damageBanner?.refresh();
     if (change.reason !== YardChangeReason.PENDING) this.syncYard();
     else if (this.offers && this.bubbleFor) {
       const readout = this.readouts.get(this.bubbleFor);

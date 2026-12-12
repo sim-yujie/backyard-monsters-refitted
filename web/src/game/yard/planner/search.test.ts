@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { BaseLoadResponse, BuildingData } from "@/api/types";
 import { readYard, type Yard } from "../yardModel";
 import { Plan } from "./plan";
-import { categorise, countByKind, searchNodes, type SearchGroup } from "./search";
+import { categorise, countByKind, kindFor, searchNodes, type SearchGroup } from "./search";
 
 /**
  * Searching the placed buildings.
@@ -192,5 +192,22 @@ describe("categorise", () => {
   it("leaves out a kind nothing landed in", () => {
     const sections = categorise(searchNodes(nodes(), "booby", NO_KINDS));
     expect(sections.map((section) => section.kind)).toEqual(["trap"]);
+  });
+});
+
+describe("kindFor and the Frozen Wasteland's Frostmaw set", () => {
+  it("files the Rime Wall with the walls and the Ice Spike Trap with the traps", () => {
+    expect(kindFor(165)).toBe("wall");
+    expect(kindFor(166)).toBe("trap");
+  });
+
+  it("files the five Frostmaw towers with the towers", () => {
+    for (const type of [160, 161, 162, 163, 164]) expect(kindFor(type), `type ${type}`).toBe("tower");
+  });
+
+  it("still reads a props-table type from the table", () => {
+    expect(kindFor(17)).toBe("wall");
+    expect(kindFor(24)).toBe("trap");
+    expect(kindFor(9999)).toBe("other");
   });
 });

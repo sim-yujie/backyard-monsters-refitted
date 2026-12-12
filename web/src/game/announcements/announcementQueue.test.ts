@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Announcement } from "@/api/announcements";
 import {
+  afterGuide,
   AnnouncementQueue,
   FIRST_DELAY_MS,
   GAP_MS,
@@ -198,5 +199,52 @@ describe("AnnouncementQueue", () => {
     h.queue.stop();
     await started;
     expect(h.pending()).toBeNull();
+  });
+});
+
+describe("afterGuide (owner, 11 Dec 2026: nothing opens over Bob's guided start)", () => {
+  const storeAt = (state: "pending" | "active" | "done" | "skipped" | "legacy") => {
+    const listeners = new Set<() => void>();
+    const store = {
+      save: { onboarding: { guide: { state } } },
+      subscribe: (listener: () => void) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    };
+    const set = (next: typeof state) => {
+      store.save.onboarding = { guide: { state: next } };
+      for (const listener of [...listeners]) listener();
+    };
+    return { store, set, listeners };
+  };
+
+  it("runs at once when the guide is over or never ran", () => {
+    for (const state of ["done", "skipped", "legacy"] as const) {
+      let ran = 0;
+      afterGuide(storeAt(state).store, () => ran++);
+      expect(ran).toBe(1);
+    }
+  });
+
+  it("waits while the guide is pending or active, then runs once when it ends", () => {
+    const { store, set, listeners } = storeAt("pending");
+    let ran = 0;
+    afterGuide(store, () => ran++);
+    set("active");
+    expect(ran).toBe(0);
+    set("done");
+    set("done");
+    expect(ran).toBe(1);
+    expect(listeners.size).toBe(0);
+  });
+
+  it("can be called off before the guide ends", () => {
+    const { store, set } = storeAt("active");
+    let ran = 0;
+    const cancel = afterGuide(store, () => ran++);
+    cancel();
+    set("done");
+    expect(ran).toBe(0);
   });
 });

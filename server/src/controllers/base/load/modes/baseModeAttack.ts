@@ -5,6 +5,7 @@ import { World } from "../../../../database/models/world.model.js";
 import { WorldMapCell } from "../../../../database/models/worldmapcell.model.js";
 import { postgres } from "../../../../server.js";
 import { damageProtection } from "../../../../services/maproom/v2/damageProtection.js";
+import { guideHolds } from "../../../../services/onboarding/state.js";
 import { Save } from "../../../../database/models/save.model.js";
 import { User } from "../../../../database/models/user.model.js";
 import { tribeSaveHandler } from "../../../../services/maproom/tribeSaveHandler.js";
@@ -177,6 +178,9 @@ export const baseModeAttack = async ({
 
   if (save && save.type !== BaseType.TRIBE) {
     if (save.protected > getCurrentDateTime()) throw baseProtectedErr();
+    // Nobody attacks a yard whose owner is still in Bob's guided start (owner,
+    // 11 Dec 2026): the attack would land on the tutorial. Reads as protected.
+    if (guideHolds(save)) throw baseProtectedErr();
 
     if (isAttackActive(save)) throw baseUnderAttackErr();
     // A wild monster raid being fought locks the yard as an attack does (#226, `raidLock.ts`).

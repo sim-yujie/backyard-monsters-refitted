@@ -145,6 +145,11 @@ export const REVAMP_DECORATION_ROWS: readonly ArtRow[] = [
   [236, "Christmas Tree", "buildings/decorations/winter/", [
     [1, ["christmas-tree@2x.png", -20, -42], null, null, ["christmas-tree-shadow.jpg", -11, 9], null, null],
   ], [100], 40],
+  // Frostmaw's trophy (owner's pick, 8 Dec 2026, desk card frost-trophy): won only by beating the Christmas
+  // chain's step 5, never sold. Codex, branch art/frost-chain-art `decor/c9` and `m9` (the ice shrine).
+  [237, "Krampus Skull Shrine", "buildings/decorations/winter/", [
+    [1, ["frostmaw-skull-shrine@2x.png", -24, -32], null, null, ["frostmaw-skull-shrine-shadow.jpg", -22, 12], null, null],
+  ], [100], 40],
 ];
 
 /** One Modern look: its picture and shadow, for every level and state (a decoration has no damage). */
@@ -217,6 +222,8 @@ export const REVAMP_DECORATION_MODERN_ART: Readonly<Record<number, readonly Tier
   234: modern(["present-pile.modern@2x.webp", -16, -34], ["present-pile.modern-shadow.jpg", -12, 5]),
   235: modern(["lamp-post.modern@2x.webp", -9, -54], ["lamp-post.modern-shadow.jpg", -6, 0]),
   236: modern(["christmas-tree.modern@2x.webp", -21, -42], ["christmas-tree.modern-shadow.jpg", -12, 9]),
+  // Frostmaw's trophy.
+  237: modern(["frostmaw-skull-shrine.modern@2x.webp", -28, -32], ["frostmaw-skull-shrine.modern-shadow.jpg", -24, 12]),
 };
 
 const TYPES: ReadonlySet<number> = new Set(REVAMP_DECORATION_ROWS.map((row) => row[0]));

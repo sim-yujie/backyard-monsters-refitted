@@ -17,6 +17,15 @@ export const LOOK_STYLES = ["modern", "classic"] as const;
 export const LOOK_MUSIC = ["style", "new", "flash"] as const;
 export const LOOK_QUALITIES = ["high", "medium", "low"] as const;
 export const LOOK_FONTS = ["game", "clear", "readable"] as const;
+/**
+ * Whether Map Room 2 is held back on the player's device (patch 10.3, web
+ * `game/maproom/prepareRescue.ts`): `low` (the map opens at Low there), `plain`
+ * (no painted look either), or `ok`. It rides along with the look so the owner
+ * can count the held-back devices with SQL — `SELECT look_map, count(*) FROM
+ * bym."user" WHERE look_seen_at >= now() - interval '7 days' GROUP BY 1` —
+ * instead of counting error rows the client re-sent on every page load.
+ */
+export const LOOK_MAPS = ["ok", "low", "plain"] as const;
 
 export type LookStyle = (typeof LOOK_STYLES)[number];
 
@@ -27,6 +36,7 @@ export const LookReportSchema = z
     music: z.enum(LOOK_MUSIC).optional(),
     quality: z.enum(LOOK_QUALITIES).optional(),
     font: z.enum(LOOK_FONTS).optional(),
+    map: z.enum(LOOK_MAPS).optional(),
   })
   .strict();
 
@@ -41,6 +51,7 @@ const columnsOf = (user: User, report: LookReport) => ({
   look_music: report.music ?? user.look_music ?? null,
   look_quality: report.quality ?? user.look_quality ?? null,
   look_font: report.font ?? user.look_font ?? null,
+  look_map: report.map ?? user.look_map ?? null,
 });
 
 /**
@@ -53,7 +64,8 @@ export const lookNeedsWrite = (user: User, report: LookReport, now: Date): boole
     columns.look_style !== (user.look_style ?? null) ||
     columns.look_music !== (user.look_music ?? null) ||
     columns.look_quality !== (user.look_quality ?? null) ||
-    columns.look_font !== (user.look_font ?? null);
+    columns.look_font !== (user.look_font ?? null) ||
+    columns.look_map !== (user.look_map ?? null);
   const stale = !user.look_seen_at || now.getTime() - user.look_seen_at.getTime() >= LOOK_SEEN_INTERVAL_MS;
   return changed || stale;
 };

@@ -1,3 +1,4 @@
+import { raidFighting } from "../../services/raids/raidLock.js";
 import { LockMode, type EntityManager } from "@mikro-orm/core";
 
 import { InfernoMaproom } from "../../database/models/infernomaproom.model.js";
@@ -178,6 +179,10 @@ export const startInfernoPlayerAttack = async (
       throw infernoAttackRefusedErr("notInfernoPlayer");
     }
     requirePermitted(permissionOf(locked, mine), locked);
+    // Moloch's raid being fought on it holds the yard as an attack does (beta 11, `raidLock.ts`).
+    if (raidFighting(locked, now)) {
+      throw infernoAttackRefusedErr("targetUnderAttack", { attacker: "Moloch" });
+    }
 
     // The defender's yard as it is now, then marked as attacked.
     catchUpYard(locked, now);

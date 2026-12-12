@@ -78,7 +78,7 @@ describe("chat.css: the phone's folded line has its own row, clear of the Events
   });
 
   it("the notices hang under the line, not on it", () => {
-    const top = px(phone(hudCss), /> \.yard-notices \{\s*top: calc\(var\(--notice-top-inset\) \+ (\d+)px\)/);
+    const top = px(phone(hudCss), /> \.yard-notices \{\s*top: max\(calc\(var\(--notice-top-inset\) \+ (\d+)px\)/);
     const lineBottom = 8 + 32 + 12 + 28 + 4 + 6 + 20;
     expect(top).toBeGreaterThanOrEqual(lineBottom + 8);
   });

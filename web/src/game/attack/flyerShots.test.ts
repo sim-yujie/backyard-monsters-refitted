@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BattleVisualEvent } from "@/game/combat/rules";
-import { KRAMPUS_SHARD_HIT_TICKS } from "@/game/combat/rules/champions";
+import { KORATH_BREATH_HIT_TICKS, KRAMPUS_SHARD_HIT_TICKS } from "@/game/combat/rules/champions";
 import { FrostBakeFx, KRAMPUS_ABILITY_SET, SHARD_FLIGHT } from "./frostBake/frostBakeFx";
 import {
   FLASH_SHOT_LEAD,
@@ -61,10 +61,12 @@ describe("flyerShotOf", () => {
 });
 
 describe("the flyer shot looks", () => {
-  it("land when their flight ends, half as long again as a monster's shot, so the number waits that long", () => {
+  it("land as the engine's hits do, longer than a monster's shot", () => {
     expect(FLYER_SHOT_TICKS).toBe(24);
     expect(FLYER_SHOT_TICKS).toBeGreaterThan(PROJECTILE_TICKS);
-    expect(FLYER_SHOT_LOOKS.breathOfFire.lands).toBe(FLYER_SHOT_TICKS);
+    // Korath's breath lands as the engine's hit does, 22 ticks after he breathes (owner, 5 Dec 2026).
+    expect(FLYER_SHOT_LOOKS.breathOfFire.lands).toBe(KORATH_BREATH_HIT_TICKS);
+    expect(FLYER_SHOT_LOOKS.breathOfFire.lands).toBeGreaterThan(PROJECTILE_TICKS);
     // Krampus's shard lands as the engine's hit does, 40 ticks after the shot (owner, 2 Dec 2026).
     expect(FLYER_SHOT_LOOKS.iceShards.lands).toBe(KRAMPUS_SHARD_HIT_TICKS);
     expect(FLYER_SHOT_LOOKS.breathOfFire.placeholder).toBe("fireball");

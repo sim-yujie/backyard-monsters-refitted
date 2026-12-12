@@ -1,0 +1,17 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files).
+
+The attached images are REAL screenshots of our game "Backyard Monsters Revamped" in its MODERN look: ref-yard-full.png / ref-yard-zoom.png (the player's yard: stylised clean 3D-rendered buildings on a painted green grass ground, camera from the front about 35-40 degrees above, warm key light from the UPPER LEFT) and ref-modern-all.png (the Modern building renders). We are adding small ambient sprites that will be laid ON this grass and among these buildings, so they must look made by the same artists: clean stylised 3D-render / premium painted look, crisp silhouettes, no outlines, soft ambient occlusion, light from the upper left, readable at a tiny in-game size (chunky, few big shapes; no thin noisy detail).
+
+This sheet is for look concept "Copper Moon": a quiet violet meadow under a copper moon: autumnal, warm brass against violet, open and calm.
+
+Make a SHEET of small ambient sprites. Canvas 1536x1024 split into 6 columns x 4 rows of equal 256x256 cells. One item centred in each cell, filling about 60% of the cell, generous margins, nothing touching a cell edge:
+Look of the items: Olive grass blades, oat seedheads and mauve asters. Copper butterflies with dark wing rims (second butterfly: mauve with dark rims). A small brown bird with a cream belly. Tumbling leaves with rust and gold faces. Rounded clear rain drops, forked two-droplet splashes, umber puddles with broken lavender highlights, faint amber firefly pulses, brass glows with controlled edges.
+Grass and flowers: small meadow clusters, olive and ochre, with oat seedheads; each clump grows from one small point at its BOTTOM CENTRE (so code can sway it from the root), upright, seen from the yard camera (front, 35-40 degrees above).
+- Row 1: col 1 grass tuft (short), col 2 grass tuft (taller), col 3 grass clump (low and wide), col 4 flower clump, col 5 second flower clump (another flower), col 6 seedhead / bud clump.
+- Row 2: butterfly 1 seen from above-front as it flies: col 1 wings fully OPEN flat, col 2 wings HALF raised (V shape), col 3 wings CLOSED up together (edge-on, thin); then butterfly 2 (other colour) in the same three poses in cols 4, 5, 6. Same body size in all six.
+- Row 3: the bird seen from ABOVE as it flies over (back and top of the wings visible), all four the same size and facing right: col 1 wings UP, col 2 wings LEVEL spread, col 3 wings DOWN, col 4 GLIDING wings swept back; col 5 a fallen leaf flat, col 6 a second leaf tumbling (curled, seen edge-on).
+- Row 4: col 1 a third leaf; cols 2-3 a rain PUDDLE lying flat on the ground seen from the yard camera (wide irregular flat shape about 2:1, water reflecting the sky with a bright rim highlight) - col 2 full wet puddle, col 3 a second puddle shape; col 4 the same kind of puddle DRYING (broken into a few small shallow patches); col 5 a grass tuft bent by wind; col 6 a small flower clump.
+
+No ground, no grass base, no soil patch under the plants, no shadows painted under anything (the game adds its own shadow), no outlines, no faces or eyes, no text.
+The whole sheet on a flat solid magenta (#FF00FF) background, no grid lines, no text, no labels, no frame, no drop shadows.
+Save the final PNG as sheet.png in the current working directory.

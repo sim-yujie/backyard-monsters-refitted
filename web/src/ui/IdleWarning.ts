@@ -30,10 +30,14 @@ export class IdleWarning {
   /** The button answered since the countdown last showed. */
   private answered = false;
 
+  /** "Switch to Daydream", shown while Daydream can open. */
+  private readonly yardViewButton: HTMLButtonElement | null = null;
+
   constructor(
     private readonly host: HTMLElement,
     private readonly now: () => number = Date.now,
     onStillHere?: () => void,
+    private readonly yardView?: { readonly available: () => boolean; readonly enter: () => void },
   ) {
     const panel = new Panel({
       title: "Still there?",
@@ -66,6 +70,27 @@ export class IdleWarning {
     }
     const actions = document.createElement("div");
     actions.className = "idle-warning__actions";
+    if (yardView) {
+      // Like the other button, it answers on the press (the press is input, which takes the countdown down).
+      const switchTo = document.createElement("button");
+      switchTo.type = "button";
+      switchTo.className = "btn btn--outline idle-warning__yard-view";
+      switchTo.textContent = "Switch to Daydream";
+      switchTo.title = "Daydream: your yard stays on screen, alive and offline";
+      let pressed = false;
+      const go = (): void => {
+        if (pressed) return;
+        pressed = true;
+        yardView.enter();
+      };
+      switchTo.addEventListener("pointerdown", go);
+      switchTo.addEventListener("click", go);
+      switchTo.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") go();
+      });
+      this.yardViewButton = switchTo;
+      actions.append(switchTo);
+    }
     actions.append(button);
     panel.setContent(text, actions);
     panel.element.setAttribute("role", "alertdialog");
@@ -81,6 +106,7 @@ export class IdleWarning {
 
   show(disconnectAt: number): void {
     if (!this.shown) this.answered = false;
+    if (this.yardViewButton) this.yardViewButton.hidden = !(this.yardView?.available() ?? false);
     this.disconnectAt = disconnectAt;
     this.render();
     if (!this.shown) this.host.append(this.element);

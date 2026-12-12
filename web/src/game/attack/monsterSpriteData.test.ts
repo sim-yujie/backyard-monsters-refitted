@@ -6,6 +6,7 @@ import { MONSTER_SPRITES, type MonsterSheet } from "./monsterSpriteData";
 import { applyLayout, REPAINTED_SHEETS } from "./monsterSprites";
 import { SHEET_VERSIONS } from "./sheetVersions";
 import { GORGO_3D_SHEETS } from "./gorgo3dTrial";
+import { KRALLEN_3D_SHEETS } from "./krallen3dTrial";
 import { sheetCopies } from "@/game/quality";
 
 /**
@@ -273,9 +274,9 @@ describe("MONSTER_SPRITES", () => {
     }
   });
 
-  it("asks for paintings, 3D Gorgo and their copies with the current version (sheetVersions.ts)", () => {
+  it("asks for paintings, 3D Gorgo, 3D Krallen and their copies with the current version (sheetVersions.ts)", () => {
     const want: Record<string, string> = {};
-    for (const file of [...Object.values(REPAINTED_SHEETS), ...Object.values(GORGO_3D_SHEETS)]) {
+    for (const file of [...Object.values(REPAINTED_SHEETS), ...Object.values(GORGO_3D_SHEETS), ...Object.values(KRALLEN_3D_SHEETS)]) {
       const copies = sheetCopies(file);
       if (!copies) continue;
       for (const path of [file, copies.medium, copies.low]) want[path] = statSync(`${ASSETS}${path}`).size.toString(36);
@@ -283,17 +284,21 @@ describe("MONSTER_SPRITES", () => {
     expect(SHEET_VERSIONS, "out of date: run python web/tools/sheet_copies.py").toEqual(want);
   });
 
-  it("paints Krallen's and Korath's ground shadow into every sheet and copy, once", () => {
+  it("paints Krallen's (painted and 3D) and Korath's ground shadow into every sheet and copy, once", () => {
     // Without the Flash sheets' baked shadow she looked as if she floated
     // (owner, 2026-10-25). `web/tools/add-champ-ground-shadow.py` marks a sheet
     // it has shadowed with a tEXt chunk ahead of the pixels, and refuses one
     // already marked.
+    // Krallen's five 3D sheets are rendered with the ground left out, so they
+    // need the same shadow painted in (owner, 2026-12-07); they are listed by
+    // their own name, not through a painting.
     const keys = ["G5_1", "G5_2", "G5_3", "G4_1", "G4_2", "G4_3", "G4_4", "G4_5", "G4_6"];
-    for (const key of keys) {
-      const repaint = REPAINTED_SHEETS[MONSTER_SPRITES[key]?.file ?? ""];
-      expect(repaint, key).toBeDefined();
-      const copies = sheetCopies(repaint ?? "");
-      for (const file of [repaint ?? "", copies?.medium ?? "", copies?.low ?? ""]) {
+    const sheets = keys.map((key) => [key, REPAINTED_SHEETS[MONSTER_SPRITES[key]?.file ?? ""]] as const);
+    sheets.push(...Object.values(KRALLEN_3D_SHEETS).map((file) => [file, file] as const));
+    for (const [key, sheet] of sheets) {
+      expect(sheet, key).toBeDefined();
+      const copies = sheetCopies(sheet ?? "");
+      for (const file of [sheet ?? "", copies?.medium ?? "", copies?.low ?? ""]) {
         const head = Buffer.alloc(256);
         const handle = openSync(`${ASSETS}${file}`, "r");
         try {

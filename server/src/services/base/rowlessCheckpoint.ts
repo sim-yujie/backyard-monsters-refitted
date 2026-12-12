@@ -35,12 +35,20 @@ import {
   type AttackCheckpoint,
 } from "./attackCheckpoint.js";
 import type { AttackSession } from "./attackSession.js";
+import { isWastelandBaseid } from "../../game-data/events/wastelandMap.js";
+import {
+  acquireWastelandFinalLock,
+  readWastelandSession,
+  releaseWastelandFinalLock,
+  wastelandSessionKey,
+} from "../wasteland/wastelandSession.js";
 
 /**
  * Checkpoints of the attacks on yards that have no row (owner, 2 Nov 2026:
  * leaving a battle must never undo it): a Map Room 1 tribe, a Descent yard
  * a Moloch tribe of the Inferno map and a Brukkarg event yard (beta 10,
- * `services/events/yards/`). Every player fights their own copy
+ * `services/events/yards/`) and a Frozen Wasteland yard (Frostmaw,
+ * `services/wasteland/`). Every player fights their own copy
  * of those, so the attack is keyed by the attacker and the yard rather than
  * by a defender's `basesaveid` (`mr1TribeSession.ts`, `descentSession.ts`,
  * `infernoTribeSession.ts`), and so is its checkpoint. The checkpoint itself
@@ -59,7 +67,7 @@ import type { AttackSession } from "./attackSession.js";
  * before the write, is what makes that land nothing. So an attack lands once.
  */
 
-export type RowlessKind = "mr1" | "descent" | "inferno-tribe" | "event";
+export type RowlessKind = "mr1" | "descent" | "inferno-tribe" | "event" | "wasteland";
 
 /** One attack's place: the kind, the attacker and the yard. */
 export interface RowlessRef {
@@ -88,6 +96,7 @@ export const rowlessKindOf = (baseid: unknown): RowlessKind | null => {
   if (isDescentBaseid(text)) return "descent";
   if (isInfernoTribeBaseid(text)) return "inferno-tribe";
   if (isEventYardId(text)) return "event";
+  if (isWastelandBaseid(text)) return "wasteland";
   return null;
 };
 
@@ -111,7 +120,7 @@ const memberOf = ({ kind, userid, baseid }: RowlessRef) => `${kind}:${userid}:${
 const refOf = (member: string): RowlessRef | null => {
   const [kind, userid, baseid, ...rest] = member.split(":");
   if (rest.length > 0 || !baseid) return null;
-  if (kind !== "mr1" && kind !== "descent" && kind !== "inferno-tribe" && kind !== "event") return null;
+  if (kind !== "mr1" && kind !== "descent" && kind !== "inferno-tribe" && kind !== "event" && kind !== "wasteland") return null;
   const id = Number(userid);
   if (!Number.isSafeInteger(id) || id <= 0) return null;
   return { kind, userid: id, baseid };
@@ -181,7 +190,12 @@ export const readRowlessSession = async ({ kind, userid, baseid }: RowlessRef): 
     const session = kind === "mr1" ? await readMR1TribeSession(userid, baseid) : await readEventYardSession(userid, baseid);
     return session ? { flingerCapacity: 0, session } : null;
   }
-  const stored = kind === "descent" ? await readDescentSession(userid) : await readInfernoTribeSession(userid);
+  const stored =
+    kind === "descent"
+      ? await readDescentSession(userid)
+      : kind === "wasteland"
+        ? await readWastelandSession(userid)
+        : await readInfernoTribeSession(userid);
   return stored && stored.baseid === baseid ? stored : null;
 };
 
@@ -192,7 +206,9 @@ const sessionKeyOf = ({ kind, userid, baseid }: RowlessRef): string =>
       ? eventYardSessionKey(userid, baseid)
       : kind === "descent"
       ? descentSessionKey(userid)
-      : infernoTribeSessionKey(userid);
+      : kind === "wasteland"
+        ? wastelandSessionKey(userid)
+        : infernoTribeSessionKey(userid);
 
 /**
  * Ends the attack `attackid` on that yard and drops its checkpoint, in that
@@ -269,7 +285,9 @@ export const acquireRowlessFinalLock = ({ kind, userid, baseid }: RowlessRef): P
       ? acquireEventYardFinalLock(userid, baseid)
       : kind === "descent"
       ? acquireDescentFinalLock(userid)
-      : acquireInfernoTribeFinalLock(userid);
+      : kind === "wasteland"
+        ? acquireWastelandFinalLock(userid)
+        : acquireInfernoTribeFinalLock(userid);
 
 export const releaseRowlessFinalLock = ({ kind, userid, baseid }: RowlessRef): Promise<void> =>
   kind === "mr1"
@@ -278,4 +296,6 @@ export const releaseRowlessFinalLock = ({ kind, userid, baseid }: RowlessRef): P
       ? releaseEventYardFinalLock(userid, baseid)
       : kind === "descent"
       ? releaseDescentFinalLock(userid)
-      : releaseInfernoTribeFinalLock(userid);
+      : kind === "wasteland"
+        ? releaseWastelandFinalLock(userid)
+        : releaseInfernoTribeFinalLock(userid);

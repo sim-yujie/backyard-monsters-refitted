@@ -9,9 +9,10 @@ import { KRAMPUS_LAYOUTS, KRAMPUS_SPRITES } from "./krampusSprites";
 import { gorgo3dLayouts, gorgo3dSheet } from "./gorgo3dTrial";
 import { fomor3dLayouts, fomor3dSheet } from "./fomor3dTrial";
 import { korath3dSheet } from "./korath3dTrial";
-import { krallen3dSheet } from "./krallen3dTrial";
+import { krallen3dSheet, krallen3dSprite } from "./krallen3dTrial";
 import { drull3dLayouts, drull3dSheet } from "./drull3dTrial";
-import { krampus3dSheet } from "./krampus3dTrial";
+import { krampus3dLayouts, krampus3dSheet } from "./krampus3dTrial";
+import { championLookId } from "@/game/combat/rules/champions";
 
 /**
  * Picking a cell out of a monster sprite sheet.
@@ -685,19 +686,25 @@ export function applyLayout(
 const withLayout = (sheet: MonsterSheet): AnimatedSheet =>
   classicLook() ? sheet : (champion3dLayout(sheet) ?? applyLayout(sheet));
 
-const champion3dLayoutCache = new Map<MonsterSheet, AnimatedSheet>();
+const champion3dLayoutCache = new WeakMap<object, Map<MonsterSheet, AnimatedSheet>>();
 
 /**
  * A 3D champion sheet's own layout, where it differs from the painting's
- * (Gorgo level 6's anchor, Fomor's added attack row, Drull's packed levels 4 and 6) and the 3D
- * champions are on (`champ3dSwitch.ts`); the same object each time. Else
- * undefined.
+ * (Gorgo level 6's anchor, Fomor's added attack row, Drull's packed levels 4 and 6,
+ * or Krampus's animated idle rows) and the 3D champions are on;
+ * the same object each time. Else undefined.
  */
 const champion3dLayout = (sheet: MonsterSheet): AnimatedSheet | undefined => {
-  const layouts = gorgo3dLayouts(sheet.file) ?? fomor3dLayouts(sheet.file) ?? drull3dLayouts(sheet.file);
+  const layouts =
+    gorgo3dLayouts(sheet.file) ??
+    fomor3dLayouts(sheet.file) ??
+    drull3dLayouts(sheet.file) ??
+    krampus3dLayouts(sheet.file);
   if (!layouts) return undefined;
-  let laid = champion3dLayoutCache.get(sheet);
-  if (!laid) champion3dLayoutCache.set(sheet, (laid = applyLayout(sheet, layouts)));
+  let bySheet = champion3dLayoutCache.get(layouts);
+  if (!bySheet) champion3dLayoutCache.set(layouts, (bySheet = new Map()));
+  let laid = bySheet.get(sheet);
+  if (!laid) bySheet.set(sheet, (laid = applyLayout(sheet, layouts)));
   return laid;
 };
 
@@ -722,12 +729,14 @@ const championSheets = (family: string): readonly MonsterSheet[] => {
   return familyIndex.get(family) ?? [];
 };
 
-/** Krallen's sheets, `G5_1` to `G5_3`. */
+/** Krallen's Flash sheets, `G5_1` to `G5_3`; her 3D sheets are per level (`krallen3dTrial.ts`). */
 const KRALLEN_SHEET_FAMILY = "G5";
 
 /**
- * Krallen's look, 1 to 3, by her level (owner, 2026-10-25): levels 1-2 the
- * first, 3-4 the second, 5 the third. Her power level picks none of it.
+ * Krallen's Flash look, 1 to 3, by her level (owner, 2026-10-25): levels 1-2
+ * the first, 3-4 the second, 5 the third. Her power level picks none of it.
+ * The Modern look's 3D sheets have one per level instead, so this picks the
+ * sheet only on the Classic look and with `?champ3d=0`.
  */
 export const krallenLook = (level: number): number => (level >= 5 ? 3 : level >= 3 ? 2 : 1);
 
@@ -736,14 +745,23 @@ export const krallenLook = (level: number): number => (level >= 5 ? 3 : level >=
  *
  * Creeps have one sheet under their own id. Champions have one per level,
  * keyed `G1_4`, chosen as `min(level, sheets)` (`ChampionBase.as:229`). Krallen
- * takes her sheet by her level too, through {@link krallenLook}, in the yard
- * and in battle alike (Flash used her power level, `Krallen.as:48`). A level
- * below 1 uses the first sheet. Undefined for an id the table does not know.
+ * takes her sheet by her level too, in the yard and in battle alike (Flash
+ * used her power level, `Krallen.as:48`): the Modern look draws her 3D sheet
+ * for that level ({@link krallen3dSprite}, five of them), while the Classic
+ * look and `?champ3d=0` share the three Flash looks through
+ * {@link krallenLook}. A level below 1 uses the first sheet. Undefined for an
+ * id the table does not know.
  */
-export function spriteFor(creatureId: string, level = 1, skin?: MonsterSkin): AnimatedSheet | undefined {
+export function spriteFor(creature: string, level = 1, skin?: MonsterSkin): AnimatedSheet | undefined {
+  // The owned Krampus (G7) wears the raid Krampus's sheets (`championLookId`).
+  const creatureId = championLookId(creature);
   const direct = MONSTER_SPRITES[creatureId];
   // A skin (`monsterSkins.ts`) draws the same sheet from its own copy of the file.
   if (direct) return withLayout(skin && hasSkin(creatureId, skin) ? skinnedSheet(direct, skin) : direct);
+  if (creatureId === KRALLEN_SHEET_FAMILY) {
+    const rendered = krallen3dSprite(level);
+    if (rendered) return withLayout(rendered);
+  }
   const sheets = championSheets(creatureId);
   if (sheets.length === 0) return undefined;
   const look = creatureId === KRALLEN_SHEET_FAMILY ? krallenLook(level) : level;

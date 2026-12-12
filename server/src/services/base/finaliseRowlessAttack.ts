@@ -9,6 +9,7 @@ import { landDescentFromCheckpoint } from "../inferno/descentLanding.js";
 import { landInfernoTribeFromCheckpoint } from "../inferno/infernoTribeLanding.js";
 import { landMR1TribeFromCheckpoint } from "../maproom/v1/scaledMR1Tribes.js";
 import { landEventYardFromCheckpoint } from "../events/yards/eventYardLanding.js";
+import { landWastelandFromCheckpoint } from "../wasteland/wastelandLanding.js";
 import { checkpointExpired } from "./attackCheckpoint.js";
 import { isReplayWorkerLoadError } from "./combat/replayRunner.js";
 import {
@@ -84,6 +85,7 @@ const LANDERS: Readonly<Record<RowlessKind, Lander>> = {
   descent: landDescentFromCheckpoint,
   "inferno-tribe": landInfernoTribeFromCheckpoint,
   event: landEventYardFromCheckpoint,
+  wasteland: landWastelandFromCheckpoint,
 };
 
 const finaliseLocked = async (ref: RowlessRef, trigger: string): Promise<RowlessOutcome> => {

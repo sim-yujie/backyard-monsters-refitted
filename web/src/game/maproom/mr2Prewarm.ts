@@ -1,5 +1,6 @@
 import type { Renderer } from "pixi.js";
 import type { Quality } from "@/game/quality";
+import type { MapCapReason } from "./mapLevel";
 
 /**
  * Gets Map Room 2 ready while the player is idle in their own yard (MR2 open speed, owner's go,
@@ -44,6 +45,17 @@ export const prewarmLevel = (facts: PrewarmFacts): Quality | null => {
   if (facts.level === "low") return null;
   return facts.level;
 };
+
+/**
+ * The Quality the yard warms for, given why the map is capped on this device (`mapLevel.ts`).
+ *
+ * A device the rescue holds at Low still warms at the player's own level (patch 10.3). Patch 9.3
+ * warmed nothing there, which left exactly the devices that had already stalled compiling the whole
+ * look cold on the map's own thread when they next opened it — the thing that made them stall again
+ * and kept the mark for ever. A small device (option 2) still warms nothing: there the slow compile
+ * is the device itself, and the warm-up would only take the yard's time.
+ */
+export const prewarmQuality = (own: Quality, why: MapCapReason | null): Quality => (why === "small-device" ? "low" : own);
 
 /** Reads the local-storage switch; never throws. */
 export const prewarmSwitchedOff = (): boolean => {

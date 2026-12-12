@@ -206,3 +206,84 @@ describe("two timed chills on one target (B10-26)", () => {
     expect(mergeChill({ percent: 25, until: 100 }, { percent: 40, until: 150 }, 10)).toEqual({ percent: 40, until: 150 });
   });
 });
+
+/**
+ * A Frozen Wasteland yard's bunkers (owner, 12 Dec 2026, desk bunker-frost B:
+ * "for the monsters in the bunker i want them to be the frost variants"):
+ * `frostBunkers` makes what a bunker sends out the frost tribe's, and nothing
+ * else on the yard. A Fang bites with frostbite; a monster with no frost
+ * ability fights as itself; the yard's Krampus stays himself.
+ */
+describe("a Frozen Wasteland yard's frost bunkers", () => {
+  /** A bunker of `bunker` (1) by a Town Hall (2) that holds the Wasteland's Krampus, D.A.V.E.s dropped between. */
+  const wasteland = (bunker: Roster, frostBunkers: boolean, krampus = true) => {
+    const battle = createBattle(
+      yardOf({
+        "1": { id: 1, t: 22, l: 3, X: 0, Y: 0 },
+        "2": { id: 2, t: 14, l: 6, X: 200, Y: 200 },
+      }),
+      {
+        seed: 4,
+        frostmaw: true,
+        bunkers: { 1: bunker },
+        defenderLevels: { C3: 3, C8: 3 },
+        ...(krampus ? { defenderChampions: [{ t: 6, l: 2, hp: 30_000, pl: 0 }] } : {}),
+        ...(frostBunkers ? { frostBunkers: true } : {}),
+      },
+    );
+    battle.apply({ kind: "fling", t: 0, x: 120, y: 120, r: 20, monsters: { C12: 6 } });
+    return battle;
+  };
+
+  /** What the fight shows over `ticks`: every creep each second (its frost mark aside), and the yard at the end. */
+  const watch = (battle: Battle, ticks: number) => {
+    const seen = { frostDefenders: new Set<string>(), plainDefenders: new Set<string>(), frostbitten: false, frames: [] as string[] };
+    for (let step = 0; step < ticks && !battle.over(); step += 1) {
+      battle.step();
+      for (const creep of battle.creeps()) {
+        if (creep.friendly) (creep.frost ? seen.frostDefenders : seen.plainDefenders).add(creep.monsterId);
+        else if (creep.frostbitten) seen.frostbitten = true;
+      }
+      if (step % TICKS_PER_SECOND === 0) {
+        seen.frames.push(JSON.stringify(battle.creeps().map(({ frost: _frost, ...rest }) => rest)));
+      }
+    }
+    return { ...seen, state: JSON.stringify(battle.state()) };
+  };
+
+  it("sends a bunker's Fangs out frost, and their bites frostbite the attackers", () => {
+    // No Krampus here: his own frost bites too.
+    const frost = watch(wasteland({ C8: 4 }, true, false), 40 * TICKS_PER_SECOND);
+    expect([...frost.frostDefenders]).toEqual(["C8"]);
+    expect(frost.frostbitten).toBe(true);
+    // The same yard without the flag: plain Fangs, no frostbite, a different fight.
+    const plain = watch(wasteland({ C8: 4 }, false, false), 40 * TICKS_PER_SECOND);
+    expect(plain.frostDefenders.size).toBe(0);
+    expect(plain.plainDefenders.has("C8")).toBe(true);
+    expect(plain.frostbitten).toBe(false);
+    expect(frost.frames).not.toEqual(plain.frames);
+  });
+
+  it("leaves the yard's Krampus himself: he is a champion, not a bunker's", () => {
+    const frost = watch(wasteland({ C8: 4 }, true), 40 * TICKS_PER_SECOND);
+    expect(frost.plainDefenders.has("G6")).toBe(true);
+    expect(frost.frostDefenders.has("G6")).toBe(false);
+    // With no bunker monster to frost, the flag changes nothing at all.
+    const alone = (flag: boolean) => watch(wasteland({}, flag), 40 * TICKS_PER_SECOND);
+    const on = alone(true);
+    const off = alone(false);
+    expect(on.frostDefenders.size).toBe(0);
+    expect(on.frames).toEqual(off.frames);
+    expect(on.state).toEqual(off.state);
+  });
+
+  it("fights a monster with no frost ability (Bolt) exactly as itself", () => {
+    const on = watch(wasteland({ C3: 4 }, true), 40 * TICKS_PER_SECOND);
+    const off = watch(wasteland({ C3: 4 }, false), 40 * TICKS_PER_SECOND);
+    // Marked frost (the page draws it plain: it has no frost look, `monsterSkins.ts`), fights the same.
+    expect(on.frostDefenders.has("C3")).toBe(true);
+    expect(on.frames.length).toBeGreaterThan(10);
+    expect(on.frames).toEqual(off.frames);
+    expect(on.state).toEqual(off.state);
+  });
+});

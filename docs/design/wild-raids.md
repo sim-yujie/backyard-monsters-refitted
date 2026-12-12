@@ -876,39 +876,55 @@ The alert's champion card shows the Champion Cage's picture (painted, or the ori
 Classic look), cropped to the creature (`championCrop`, `web/src/game/portraits.ts`): the whole
 frame left a level-1 Fomor a speck that read as a battle sprite.
 
-## 12. Frostmaw's frost raids (owner, 2026-11-29)
+## 12. Frostmaw's Christmas chain (owner, 2026-12-08; was the frost raids of 2026-11-29)
 
-A secret Christmas raid. For a short window some wild raids are Frostmaw's frost raids: the alert
-comes as a mystery, the yard turns to a snowfield for the fight, and afterwards Frostmaw (the
-Frost Shaman) is revealed with Krampus at level 6.
+A Christmas event in five steps per player. Beta 10's one-off mystery raid (5% of wild raids above
+level 40, revealed once) is replaced by it. Ships hidden in beta 11: the owner schedules it on the
+Events page.
 
-### 12.1 Decisions (owner grilling, 29 Nov)
+### 12.1 Decisions (owner grilling, 8 Dec)
 
-- Awake 19 Dec 2026 00:00 to 2 Jan 2027 00:00 Singapore time (UTC+8), the end excluded; asleep
-  otherwise. Ships in beta 10 (4 Dec) asleep.
-- 5% of wild raids on yards ABOVE level 40 (player level). Level 40 and below never.
-- Krampus leads it at level 6 (in place of the threat's champion). The army is the threat's, as
-  for any wild raid, with every wave frost (`RaidEvent.frost`: the frost monsters' look and their
-  frost abilities, `frost.ts`).
-- Prize as a wild raid (10 Shiny at 90%+), loss as a wild raid, and the threat never moves.
-- "Met Frostmaw" is kept per player on the server (`aiattacks.frostmaw`), so it holds across
-  devices. Until then the alert is a mystery ("???" for the tribe, every name and count; black
-  silhouettes); after it, frost raid alerts name Frostmaw, Krampus and the frost monsters. The
-  yard still turns to snow; the reveal is shown once.
-- After the fight, win or lose: the reveal (once), then the result, then the 3 choices; the yard
-  goes back to normal when the last of them closes.
-- No player-facing text names Frostmaw outside a frost raid.
+- Off until scheduled: the Frostmaw row has no dates in code. On the Events page the owner sets the
+  dates and two numbers: "Hours between one step and the next" (pre-filled 23) and "After all 5
+  steps: chance a wild raid is Frostmaw's" (pre-filled 50%). A running run is locked.
+- Every player past the guided start (no yard-level gate), main yard on Map Room 1 or 2. Each step
+  plays on the main yard's own load (not a map's), like Moloch's emergence: no timers, no polling.
+- Step 1: a blizzard for this visit (desk frost-chain-r1, 8 Dec: "Make it a real blizzard": dense
+  wind-driven snow in gusts, big near flakes, sheets of blowing snow, one sheet on Low), over any
+  weather pick, gone when the player leaves the yard; never again. Step 2: the blizzard and the
+  watcher 1-5 minutes in, ~30 s, then it walks off; missed if the player left first. It stands
+  outside the yard, past the north corner, looking in (owner, 8 Dec: "watch from outside the yard's
+  boundary"); the main yard's grass grows past that corner to hold it while it or its prints are due
+  (`frostWatchMargin`, as for Moloch's cave). As it appears the camera glides to it once and back
+  (desk frost-chain-r2: 1 s out at the player's zoom, 5 s hold, 1 s back; any input, any other camera
+  move or a window opening ends it where it is; skipped when a window is open; `watcherGlide.ts`). Its footprints lead away from the yard, outside the
+  plot, and stay until step 3.
+- Steps 3, 4, 5: frost raids ("???", silhouettes) at threat -1 (held at 0), threat, threat +1;
+  only the eight frost monsters; no champion at 3 and 4, Krampus L6 (all three abilities) at 5.
+  Step 5 ends with the reveal; win or lose the rift opens (`rift_open_at`, for the Frozen Rift).
+- Stakes and prize as a wild raid (10 Shiny at 90%+); the threat never moves. Beating step 5 at
+  90%+ also pays a winter trophy, once ever: the Krampus Skull Shrine (`FROST_PRIZE_DECORATION`, decoration 237, never sold).
+- A raid step counts when its raid lands; one called off comes back on the next load, and the next
+  step's gap counts from the landing. It waits (never skipped) for a yard with nothing damaged or
+  repairing and for bought protection to end.
+- Wild raids pause while a player's chain runs. After it, the run's chance of their wild raids are
+  Frostmaw's, Krampus L6, shown openly. No step comes after the run's end.
+- Frostmaw goes first: a load that plays a step holds Moloch's emergence to a later load.
 
 ### 12.2 Where it lives
 
 | What | Where |
 |---|---|
-| Window, 5%, level gate, Krampus level, test hook switch | `server/src/services/raids/frostRaid.ts` |
-| The roll (drawn last, and only when it may be one, so other raids keep their seed's draws) | `raidPlan.ts` `planRaid` |
-| Whether a raid may roll, mystery or open, the hook's flag used up | `raidFlow.ts` `raidOnPing` |
-| No threat step (`"Frost"` in `THREAT_FREE_TRIBES`) | `raidThreat.ts`, `raidSchedule.ts` `recordRaidFinished` |
-| The reveal flag, on the result and on a late finish's | `raidLanding.ts` `landRaid`, `landedResult` |
-| Test hook: `POST /api/:v/admin/frost-raid { userid, forget?, due? }` (owner-only; 404 unless local or `FROST_RAID_TEST=1`), and `raid/dev/due { frost: true, forget? }` locally | `controllers/admin/frostRaid.ts`, `controllers/raid/raid.ts` |
+| The rules (gates, order, threats, pause) | `server/src/services/raids/frostChain.ts` |
+| The per-player row `bym.frostmaw_chain` | `frostChainStore.ts`, migration `20261220_CreateFrostmawChain.ts` |
+| The load hook and the load answer's `frostchain` | `frostChainOnLoad.ts`, `controllers/base/load/baseLoad.ts` |
+| A raid step's raid; its landing (step, rift, prize) | `raidFlow.ts` `openFrostChainRaid`, `settleRaid` |
+| Frost army (eight monsters), mystery, Krampus | `raidPlan.ts` `planRaid` (`chainStep`), `frostArmy` |
+| After-chain roll, window, chance | `frostRaid.ts`, `raidFlow.ts` `raidOnPing` |
+| Dashboard row and numbers | `game-data/events/eventCatalogue.ts`, `frostRaids.ts` |
+| Storm, watcher, footprints | `web/src/game/raid/frostChain.ts`, `FrostWatcher.ts`, `game/yard/plugins/frostChain.ts`, `YardRenderer.setFrostStorm` |
+| Art (frost-chain-art, owner's picks 8 Dec: watcher A, footprints B, Krampus Skull Shrine) | `server/public/assets/frostmaw/`, `buildings/decorations/winter/frostmaw-skull-shrine*`, `revampDecorations.ts` |
+| Test hooks: `raid/dev/frostchain { step?, hoursAgo?, forget? }` (local only); `?frostwatchin=<s>`, `__frostPrize()` (dev builds) | `controllers/raid/raid.ts`, `frostChain.ts` |
 
 ### 12.3 On the page (neon's direction A, three critique rounds, 29 Nov)
 
@@ -933,3 +949,86 @@ Frost Shaman) is revealed with Krampus at level 6.
 - The reveal has no X: "See battle results" is its one way on. Its lore line, the owner's pick of
   three drafts (30 Nov): "Old as the first snowfall, he sends his frozen tribe to any yard that burns
   too warm."
+
+## 13. Moloch's raids on the Inferno yard (owner, 2026-12-04)
+
+The Inferno version of the wild monster raid, for beta 11: Moloch's Inferno monsters (IC1-IC8)
+raid the player's own Inferno yard. Until now only real players attacked an Inferno yard
+(`inferno.md` §1, §2.3); the surface raids hit only the main yard.
+
+### 13.1 Decisions (owner grilling, 4 Dec)
+
+- The same raid as on the surface: the alert with "Engage now" / "Prepare defences" and the
+  5-minute countdown, a live fight on the yard, quitting the game during the fight cancels it.
+- Every Inferno yard, from the day it appears: no player level or Map Room gate.
+- No threat (no counter, no pill). The size is a ladder keyed to the player's Inferno level (beta
+  10's own level, `infernoYardLevel`): more IC monsters and higher tiers, more sides and timed
+  drop groups, and a wild Korath at the top levels. One table, placeholder numbers until the
+  owner's desk card: `server/src/config/InfernoRaidConfig.ts`.
+- When: the player's one more / same / less choice (2 / 3 / 4 days), on the Inferno's own clock (a
+  separate due time from the surface raid). It lands only while the player is online and on the
+  Inferno yard with the Planner closed (the surface gates, applied to the Inferno yard: 4 Inferno
+  yard loads since the last raid, a real action in the last 10 minutes, no in-game check pending,
+  nothing damaged or repairing, no protection bought on the Inferno yard), never while a surface
+  raid or Moloch's cave emergence raid is open, and no surface raid opens while it is.
+- Stakes as on the surface: 10 Shiny for a 90%+ defence; the raiders take Bone, Coal, Sulfur and
+  Magma from the harvesters' unbanked buffers and the purse (never more than held); damaged
+  buildings repair afterwards. The Housing Bunkers' monsters defend and can be lost, as against a
+  player's attack on the yard. Not counted (helper's call, for the owner to confirm): the weekly
+  Fighting quest's held defences and the onboarding raid goals stay surface-only.
+- The alert: the surface alert, Moloch-flavoured (§13.3).
+
+### 13.2 Where it lives
+
+| What | Where |
+|---|---|
+| The ladder (PLACEHOLDER rows) | `server/src/config/InfernoRaidConfig.ts` |
+| Tribe `"Inferno"`, the plan (IC army, tier as `RaidEvent.level`, sides from the surface's ways in, timed drops, Korath type 4), the due rule, the session count, the test hook switch | `server/src/services/raids/infernoRaid.ts` |
+| The landing on both rows: Inferno row (health, repairs, harvesters, housed, its schedule), main row (`iresources` purse, Shiny) | `server/src/services/raids/infernoRaidLanding.ts` |
+| The schedule: the Inferno row's own `aiattacks`, in the surface's shape; the choice is copied from the main row at each Inferno load and on `/raid/frequency` | `raidSchedule.ts` shapes, `raidFlow.ts` `setRaidPreference` |
+| Opening it: a ping with `where: "inferno"`; start, fight lock, finish and cancel on the Inferno row (main row locked first) | `raidFlow.ts` `infernoRaidOnPing`, `lockRaidRows`, `raidYardKind` |
+| One open raid per player in Redis keeps it apart from the surface and emergence raids | `raidStore.ts` (unchanged) |
+| The Inferno load: counts the session, lands a finished fight or cancels a left one, answers `raidresult` / `lastraid` | `controllers/inferno/infernoLoad.ts` |
+| A player's attack on the Inferno yard is refused while Moloch's fight holds it | `controllers/inferno/playerAttack.ts` |
+| No threat step (`"Inferno"` in `THREAT_FREE_TRIBES`) | `raidThreat.ts` |
+| Test hook: `POST /api/:v/admin/inferno-raid { userid, level? }` (owner-only; 404 unless local or `INFERNO_RAID_TEST=1`; `level` sizes the next raid for that Inferno level, once), `raid/dev/due { inferno: true, level? }` locally, and in the dev console `__ownYard("inferno")`, `__raid.due({ inferno: true, level: 40 })` | `controllers/admin/infernoRaid.ts`, `controllers/raid/raid.ts`, `web/src/app/App.ts` |
+| The client: the Inferno yard's ping, the raid plugin on both yards (each its own raids and results), the raid scene on the Inferno's tables, back to the Inferno yard | `web/src/app/scenes/YardScene.ts`, `game/yard/plugins/raid.ts`, `game/raid/raidYardFlow.ts`, `game/raid/raidSession.ts`, `app/scenes/AttackScene.ts` |
+
+### 13.3 On the page (neon's direction 1, "ember-tinted alert", and one critique round, 4 Dec)
+
+| What | Where |
+|---|---|
+| Words and picture: "INFERNO MONSTER ALERT", "Moloch", "N Inferno monsters are coming!", "MOLOCH'S ARMY SPOTTED!", the lock, the result ("You held off Moloch's raid!" / "Moloch broke through!", "Moloch took"), the frequency pop-up (Moloch's taunt, "Come back sooner.", hints "Every 2 / 3 / 4 days": the choice times the raids but never sizes Moloch's) | `web/src/game/raid/infernoRaid.ts`, `raidText.ts` (`Inferno`: Moloch's portrait `portrait_moloch.png`) |
+| The alert, top bar, lock, result and frequency pop-up | `web/src/ui/raid/RaidScreens.ts` |
+| Molten amber name, charred wells and pills (toasted ochre on Classic), framed monster pictures (painted on Modern, Flash's on Classic), Moloch's magma rim, a slower crimson-and-magma alarm (1.6 s), ember glows round the skinned bar, lock and poor result | `web/src/ui/styles/inferno-raid.css` |
+| Shared fixes from the critique: the top bar's own width, and on portrait phones full width below the corner buttons; the stolen amounts wrap flush | `web/src/ui/styles/raid.css` |
+| Layout check case `raid-alert-inferno` (Korath Lv 6, 4 sides), from `__raidAlert(0, 0, "inferno")` | `web/e2e/layout/windows.ts`, `game.ts`, `web/src/ui/raid/raidAlertPreview.ts` |
+
+### 13.4 Server cost
+
+One fight per raid at `/raid/start`, as on the surface. Measured 4 Dec 2026 on yardtester's Inferno
+yard (35 buildings) with the placeholder ladder, 3 seeds per row, Bun on the development PC (a VPS
+core may be about 2x slower):
+
+| Inferno level row | Raiders | Fight at 1x | CPU per fight | Plan in Redis |
+|---|---|---|---|---|
+| 1 | 12 | 280-310 s | 35-65 ms | ~0.4 KB |
+| 10 | 49 | 205-220 s | 75-160 ms | ~1.5 KB |
+| 20 | 68 | ~97 s | ~180 ms | ~2.6 KB |
+| 30 (Korath) | 97 | ~84 s | ~260 ms | ~2.8 KB |
+| 50 (Korath 6) | 153 | ~143 s | 245-290 ms | ~8.4 KB |
+
+At most one Inferno raid per Inferno player every two days (the "more" choice). Worst case, every
+daily player has an Inferno yard and takes every raid at the top row (~0.3 s CPU, 0.6 s on a VPS):
+
+| Daily players | Raids a day | CPU a day | Busiest hour (10% of a day) |
+|---|---|---|---|
+| 400 | 200 | ~2 min | 20 raids, ~12 s |
+| 4,000 | 2,000 | ~20 min | 200 raids, ~2 min (3% of a core) |
+| 40,000 | 20,000 | ~3.3 h (0.14 core all day) | 2,000 raids, ~20 min (a third of a core, inside the two-worker pool) |
+
+No polling: it rides the existing 30-second presence ping. A ping from the Inferno yard with no raid
+open costs one Redis read, the presence marks and two small indexed column reads (main row by key,
+Inferno row by `baseid`); only a raid otherwise due reads and catches up the whole yard. At 40,000
+daily players with ~1,000 on their Inferno yards at the busiest moment that is ~33 pings/s, ~66
+small reads/s.

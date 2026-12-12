@@ -45,9 +45,34 @@ import { thanksgivingSkin } from "./thanksgivingSkin";
 import { YardTurkeys } from "./YardTurkeys";
 import { thanksgivingDressUp, YardDressUp } from "./YardDressUp";
 import { winterDressUp } from "./winterSkin";
-import { flakeCount, YardSnowfall } from "./YardSnowfall";
+import {
+  FROST_STORM_DIM,
+  FROST_STORM_EDGE,
+  FROST_STORM_EDGE_LIVING,
+  FROST_STORM_FLAKES,
+  FROST_STORM_HAZE,
+  FROST_STORM_SHEETS,
+  StormAtmosphere,
+  MAX_FROST_STORM_FLAKES,
+  MAX_SNOW_FLAKES,
+  MAX_STORM_FLAKES,
+  SNOW_FLAKES,
+  STORM_FLAKES,
+  YardSnowfall,
+  flakeCount,
+} from "./YardSnowfall";
 import { PresentGlows } from "./presentGlow";
 import { onQualityChange, quality } from "@/game/quality";
+import { YardAmbient } from "./ambient/YardAmbient";
+import { activeTake, onActiveTake } from "./ambient/activeTake";
+import type { YardLookTake } from "./ambient/lookTake";
+import { onWeatherChoice, weatherChoice } from "./ambient/weather";
+import { grassyGround, mixColour } from "./ambient/ambientRules";
+import { devAmbientOff } from "./ambient/devOverrides";
+import { livingYardOn } from "./ambient/ship";
+import { ambientSound } from "@/game/sound/ambientSound";
+import { reduceEffects } from "@/game/attack/juice";
+import { currentGround } from "./groundChoice";
 import { UpgradePreview } from "./UpgradePreview";
 import { upgradeLook } from "./upgradeLook";
 import { BlueprintLayer } from "./planner/BlueprintLayer";
@@ -58,7 +83,7 @@ import { footprintCorners, fromIso, toIso, yardFitRect, yardToWorld, type Point,
 import { loadMushroomArt, mushroomAnchor, mushroomArtIndex, mushroomPictureFor } from "./mushroomArt";
 import { mushroomAt, mushroomKey, mushroomZIndex } from "./mushroomPick";
 import { MUSHROOM_POP_SECONDS, mushroomPopScale, newMushroomKeys } from "./mushroomPop";
-import type { Yard, YardBuilding, YardMushroom } from "./yardModel";
+import { isFrostYard, type Yard, type YardBuilding, type YardMushroom } from "./yardModel";
 import { rangeRadii } from "./planner/RangeLayer";
 import {
   SNAPSHOT_BACKGROUND,
@@ -126,6 +151,8 @@ export class YardRenderer {
   private readonly dressUp = new YardDressUp(this.buildings);
   /** Christmas: the falling snow (`YardSnowfall.ts`), sized for the screen and the Quality. */
   private readonly snowfall = new YardSnowfall();
+  /** Frostmaw's storm's air: dim light, dark edges, gusts of haze (`YardSnowfall.ts`). */
+  private readonly stormAir = new StormAtmosphere();
   /** Christmas: the gold glow on the ground under each hunt present (`presentGlow.ts`). */
   private readonly presentGlows = new PresentGlows();
   /** The screen size the snow was counted for. */
@@ -133,7 +160,44 @@ export class YardRenderer {
   /** A new Quality pick counts the snow again (Low stops it, Medium halves it) without waiting for a resize. */
   private readonly unwatchSnowQuality = onQualityChange(() => {
     this.snowScreen = "";
+    this.ambient.refresh();
   });
+  /**
+   * The living yard (owner, 5 Dec 2026, `ambient/`): day and night, weather,
+   * grass, critters, puddles and weather sounds. Only on while a scene says
+   * so ({@link setAmbient}: the player's own Modern main yard).
+   */
+  private readonly ambient = new YardAmbient(activeTake(), {
+    choice: weatherChoice,
+    quality: () => quality(),
+    reducedMotion: prefersReducedMotion,
+    reduceEffects: () => reduceEffects(),
+    groundIsSnow: () => currentGround() === "snow" || (this.yard !== null && isFrostYard(this.yard)),
+    groundIsGrassy: () => grassyGround(currentGround()) && !(this.yard !== null && isFrostYard(this.yard)),
+    sound: (take, scene) => ambientSound().set(take.sounds, scene),
+    silence: () => ambientSound().silence(),
+  });
+  /** Whether a scene asked for the living yard ({@link setAmbient}). */
+  private ambientWanted = false;
+  /** A new Weather pick (Settings) shows at once ({@link showPick}), or once Frostmaw's storm ends. */
+  private readonly unwatchWeather = onWeatherChoice(() => this.showPick());
+  /**
+   * A new Look pick (Settings, or the dev chip) swaps the look take live
+   * (`ambient/yardChoice.ts`), or once Frostmaw's storm ends ({@link heldTake}).
+   */
+  private readonly unwatchTake = onActiveTake((take) => {
+    if (this.stormOn) {
+      this.heldTake = take;
+      this.pickHeld = true;
+      return;
+    }
+    this.ambient.setTake(take);
+    this.showPick();
+  });
+  /** A Look pick made during Frostmaw's storm, shown when the storm ends ({@link releasePick}). */
+  private heldTake: YardLookTake | null = null;
+  /** A Weather or Look pick was made during Frostmaw's storm: it shows at once when the storm ends. */
+  private pickHeld = false;
   /** The ghost of a building's next look while its window offers the upgrade (beta 8); see `setUpgradePreview`. */
   private readonly upgradePreview = new UpgradePreview();
   /** Holds the ghost, so the blueprint view can hide it while the ghost keeps its own visibility. */
@@ -259,9 +323,24 @@ export class YardRenderer {
   private unwatchSeason: (() => void) | null = null;
   /** A frost raid's snowfield (beta 10, `game/raid/frostSnow.ts`): the yard snowed over. */
   private frostOn = false;
+  /**
+   * Frostmaw's storm (the Christmas chain's steps 1 and 2, owner 8 Dec 2026,
+   * `game/raid/frostChain.ts`): the snowfield, and a heavy wind-driven
+   * snowfall over it, whatever the player's weather and in every build (the
+   * living yard need not be on).
+   */
+  private stormOn = false;
   private unwatchFrost: (() => void) | null = null;
   /** The snow sweeping in, or thawing away, while it does. */
   private frostFx: FrostSweep | null = null;
+  /**
+   * A Snowstorm's snow on the ground (living yard, owner 5 Dec 2026): the
+   * Christmas snow ground laid over the yard's own and faded in as the storm
+   * whitens it (`YardAmbient.snowCover`). Made the first time a storm whitens
+   * the ground, so no snow tiles are fetched before.
+   */
+  private stormGround: YardGround | null = null;
+  private stormGroundLaid: Parameters<YardGround["layout"]> | null = null;
   /** How the ground was last laid, for the sweep's veil to be laid the same. */
   private groundLaid: Parameters<YardGround["layout"]> | null = null;
   /** Follows the ground the player picks in Settings (`groundChoice.ts`). */
@@ -309,11 +388,20 @@ export class YardRenderer {
       this.giblets.ground,
       this.rangeOval,
       this.helpMarks.ground,
+      this.ambient.ground,
       this.buildings.shadows,
       this.presentGlows.root,
       this.buildings.tops,
       this.giblets.root,
+      this.ambient.air,
+      // Over the living yard's grade, as the rain is, so a Snowstorm's flakes
+      // stay white over the dimmed snow (tinted for the night in `fallSnow`).
+      // Off the living yard the grade is hidden, so the Christmas snow is as before.
+      this.ambient.grade,
+      this.stormAir.root,
       this.snowfall.root,
+      this.ambient.rain,
+      this.ambient.glow,
       this.collect.root,
       this.blueprint.root,
       this.chrome,
@@ -344,12 +432,13 @@ export class YardRenderer {
     // the fight opens snowed over; the aftermath thaws it.
     if (!this.unwatchFrost) {
       if (frostSnowOn()) this.setFrostSnow(true, "now");
-      this.unwatchFrost = onFrostSnowChange((on) => this.setFrostSnow(on, on ? "now" : "thaw"));
+      this.unwatchFrost = onFrostSnowChange((on) => this.setFrostSnow(on || this.stormOn, on ? "now" : "thaw"));
     }
     // And the ground the player picks, at once (owner, 12 Nov 2026).
     this.unwatchGround ??= onGroundChange((ground) => {
       this.ground.setGround(ground);
       this.refreshSnowContact();
+      this.ambient.refresh();
     });
   }
 
@@ -364,6 +453,7 @@ export class YardRenderer {
     if (season === this.season) return;
     this.season = season;
     this.ground.setSeason(season);
+    this.ambient.setSeason(season);
     if (season === "halloween" && !this.pumpkin && !this.pumpkinLoading) {
       this.pumpkinLoading = true;
       void loadWithRetries(PUMPKIN_ART, () => this.destroyed)
@@ -429,6 +519,7 @@ export class YardRenderer {
     // The veil is the yard as it looked before: laid over the new ground and taken away.
     if (animate) this.startFrostFx(on ? "in" : "thaw");
     this.ground.setFrost(on);
+    this.ambient.setFrost(on);
     this.snowScreen = "";
     this.refreshSnowContact();
   }
@@ -436,6 +527,57 @@ export class YardRenderer {
   /** Whether the yard is snowed over for a frost raid. */
   get frostSnow(): boolean {
     return this.frostOn;
+  }
+
+  /**
+   * Frostmaw's storm on or off (`game/raid/frostChain.ts`): the snowfield
+   * comes as a frost raid's does (`sweep`, `now`, `thaw`), and the snow
+   * falls heavy and blown, as the living yard's Snowstorm, whatever the
+   * player picked.
+   */
+  setFrostStorm(on: boolean, how: "now" | "sweep" | "thaw" = "now"): void {
+    if (on === this.stormOn) return;
+    this.stormOn = on;
+    this.ambient.setStorm(on);
+    this.snowScreen = "";
+    this.setFrostSnow(on || frostSnowOn(), how);
+    if (!on) this.releasePick();
+  }
+
+  /**
+   * A Weather or Look pick in Settings shows straight away, never only after a
+   * reload (owner, 9 Dec 2026), rather than easing in. Frostmaw's storm for
+   * this visit (steps 1 and 2, `game/raid/frostChain.ts`) stays over a pick
+   * (owner, desk 10 Dec 2026: "storm = KEEP"): the pick is held and shows the
+   * moment the storm ends ({@link releasePick}); leaving the yard screen makes
+   * a new renderer, which opens on the pick anyway.
+   */
+  private showPick(): void {
+    if (this.stormOn) {
+      this.pickHeld = true;
+      return;
+    }
+    this.ambient.showPick();
+  }
+
+  /** Frostmaw's storm ended: a Weather or Look pick made under it shows now. */
+  private releasePick(): void {
+    const take = this.heldTake;
+    const held = this.pickHeld;
+    this.heldTake = null;
+    this.pickHeld = false;
+    if (take) this.ambient.setTake(take);
+    if (held) this.ambient.showPick();
+  }
+
+  /** A gust through Frostmaw's storm for `seconds`: the watcher's arrival cue (neon r1). */
+  frostGust(seconds: number): void {
+    this.snowfall.gust(seconds);
+  }
+
+  /** Whether Frostmaw's storm blows on this yard. */
+  get frostStorm(): boolean {
+    return this.stormOn;
   }
 
   private startFrostFx(kind: "in" | "thaw"): void {
@@ -581,6 +723,73 @@ export class YardRenderer {
   }
 
   /**
+   * The living yard on or off (`ambient/`): a scene asks for it on the
+   * player's own Modern main yard only (`ambientRules.ts` `ambientAllowed`).
+   * The planner and the blueprint view pause it.
+   */
+  setAmbient(on: boolean): void {
+    this.ambientWanted = on;
+    this.snowScreen = "";
+  }
+
+  /** Whether the living yard is showing now. */
+  get ambientOn(): boolean {
+    return this.ambient.isActive;
+  }
+
+  /** The living yard's state, for the dev tools and the browser checks. */
+  get ambientState(): YardAmbient {
+    return this.ambient;
+  }
+
+  /** One frame of the living yard, when a scene asked for it and nothing pauses it. */
+  private liveYard(visible: Rect, deltaSeconds: number): void {
+    const screen = this.pixi?.screen;
+    const on =
+      livingYardOn() &&
+      this.ambientWanted &&
+      !this.plannerVisuals &&
+      this.yard !== null &&
+      this.yard.kind === "main" &&
+      !classicLook() &&
+      !devAmbientOff();
+    if (on !== this.ambient.isActive) {
+      this.ambient.setActive(on);
+      this.snowScreen = "";
+    }
+    if (on && screen) this.ambient.update(visible, screen.width, screen.height, deltaSeconds);
+  }
+
+  /**
+   * A Snowstorm's snow lying on the ground, one frame: the snow ground faded
+   * in by the ambient's cover. Not where the ground is snow already
+   * (Christmas, a frost raid, the Snow ground).
+   */
+  private coverGround(): void {
+    const cover = this.ambient.snowCover;
+    const laid = this.groundLaid;
+    const need =
+      cover > 0.001 && laid !== null && this.yard?.kind === "main" && !this.frostOn && !this.ground.seasonSnow && currentGround() !== "snow";
+    if (!need) {
+      if (this.stormGround) this.stormGround.root.visible = false;
+      return;
+    }
+    if (!this.stormGround) {
+      this.stormGround = new YardGround();
+      this.stormGround.setFrost(true);
+      this.stormGround.root.eventMode = "none";
+      this.root.addChildAt(this.stormGround.root, this.root.getChildIndex(this.ground.root) + 1);
+    }
+    if (this.stormGroundLaid !== laid) {
+      this.stormGroundLaid = laid;
+      this.stormGround.layout(...laid);
+      void this.stormGround.loadTiles();
+    }
+    this.stormGround.root.visible = true;
+    this.stormGround.root.alpha = cover;
+  }
+
+  /**
    * The Christmas snowfall, one frame: counted again when the screen's size
    * changes (`flakeCount`), then moved. Off outside Christmas, on Low, in an
    * Inferno yard, with reduced motion asked for, and with `?snow=0` on the
@@ -589,19 +798,58 @@ export class YardRenderer {
   private fallSnow(visible: Rect, deltaSeconds: number): void {
     const screen = this.pixi?.screen;
     if (!screen) return;
+    // On the living yard the weather says (Christmas on Auto snows; a pick of Rain does not); elsewhere as before.
+    const living = this.ambient.isActive;
     const on =
-      (this.season === "christmas" || this.frostOn || this.frostFx?.kind === "thaw") &&
+      (living
+        ? this.ambient.snow > 0.01 || this.frostOn || this.frostFx?.kind === "thaw"
+        : this.season === "christmas" || this.frostOn || this.frostFx?.kind === "thaw") &&
       this.yard !== null &&
       this.yard.kind !== "inferno" &&
       !prefersReducedMotion() &&
       !snowSwitchedOff();
-    const key = on ? `${screen.width}x${screen.height}` : "";
+    // A Snowstorm (living yard) lays more flakes and blows them (`YardSnowfall.blow`); Frostmaw's storm always.
+    const stormy = this.stormOn || (living && !this.frostOn && this.ambient.storm > 0.01);
+    // The living yard's plain Snow (owner, 9 Dec 2026): more, bigger flakes, the look's painted one.
+    const look = living && !stormy ? this.ambient.snowLook : null;
+    const key = on
+      ? `${screen.width}x${screen.height}${stormy ? ":storm" : ""}${this.stormOn ? ":blizzard" : ""}${look ? `:${look.key}` : ""}`
+      : "";
     if (key !== this.snowScreen) {
       this.snowScreen = key;
-      this.snowfall.setFlakes(on ? flakeCount(screen.width, screen.height, quality()) : 0, screen.width < 600);
+      // Frostmaw's storm falls on Low too, a quarter of High's (code-drawn flakes, nothing to download).
+      const level = quality();
+      const flakes = !on ? 0 : this.stormOn && level === "low" ? Math.round(flakeCount(screen.width, screen.height, "high") / 4) : flakeCount(screen.width, screen.height, level);
+      this.snowfall.setFlakes(
+        this.stormOn
+          ? Math.min(MAX_FROST_STORM_FLAKES, Math.round(flakes * FROST_STORM_FLAKES))
+          : stormy
+            ? Math.min(MAX_STORM_FLAKES, Math.round(flakes * STORM_FLAKES))
+            : look
+              ? Math.min(MAX_SNOW_FLAKES, Math.round(flakes * SNOW_FLAKES * look.density))
+              : flakes,
+        screen.width < 600,
+        this.stormOn,
+        look ? { flake: look.flake } : null,
+      );
     }
+    // The storm's air shows even where no flake falls (Low, reduced motion, `?snow=0`), held still with reduced motion.
+    // Its blowing snow streams across too, one sheet on Low (`StormAtmosphere`).
+    this.stormAir.set(
+      this.stormOn && !living ? FROST_STORM_DIM : 0,
+      this.stormOn ? (living ? FROST_STORM_EDGE_LIVING : FROST_STORM_EDGE) : 0,
+      this.stormOn ? FROST_STORM_HAZE : 0,
+      this.stormOn && this.yard?.kind !== "inferno" ? FROST_STORM_SHEETS : 0,
+      quality() === "low" ? 1 : 2,
+    );
+    this.stormAir.update(visible, deltaSeconds, prefersReducedMotion(), screen.width);
+    this.snowfall.blow(stormy ? (this.stormOn ? 1 : this.ambient.storm) : 0, stormy, this.stormOn);
     if (this.snowfall.count === 0) return;
     this.snowfall.root.visible = true;
+    // The weather's snow eases in and out; a frost raid's sweep sets its own.
+    if (living && !this.frostFx) this.snowfall.root.alpha = this.frostOn ? 1 : Math.min(1, this.ambient.snow);
+    // Over the grade: the night's blue on the flakes, softly, so they still catch the light.
+    this.snowfall.root.tint = living ? mixColour(0xffffff, 0xaebbd8, this.ambient.daylight.night * 0.7) : 0xffffff;
     this.snowfall.update(visible, screen.width, screen.height, deltaSeconds);
   }
 
@@ -654,10 +902,15 @@ export class YardRenderer {
     // The base seed keeps one yard's grass the same between visits. Somebody
     // else's yard sits on open grass with no plot edge (see `Yard.foreign`).
     // An Inferno yard stands on lava (`BASE.as:1493-1495`).
-    this.groundLaid = [yard.bounds, yard.savedAt || 1, yard.foreign ? "open" : "plot", yard.kind === "inferno" ? "lava" : "grass"];
+    // The tribe yard editor's yard is foreign but shows its edge (`Yard.plotEdge`).
+    const ground = yard.foreign && !yard.plotEdge ? "open" : "plot";
+    this.groundLaid = [yard.bounds, yard.savedAt || 1, ground, yard.kind === "inferno" ? "lava" : "grass"];
+    // A Frostmaw yard of the Frozen Wasteland stands on snow (owner, 9 Dec 2026), attacked or in the editor.
+    this.ground.setFrostYard(isFrostYard(yard));
     this.ground.layout(...this.groundLaid);
     void this.ground.loadTiles();
     this.layVeil();
+    this.ambient.setYard(yard);
     this.holdSheets();
 
     // The creatures outlive a redraw: out of the containers the yard is about
@@ -743,9 +996,13 @@ export class YardRenderer {
       if (this.presentGlows.count > 0) this.presentGlows.update(deltaSeconds, prefersReducedMotion());
       if (this.turkeysOn) this.turkeys.update(deltaSeconds);
       this.stepFrostFx(visible);
+      this.liveYard(visible, deltaSeconds);
+      this.coverGround();
       this.fallSnow(visible, deltaSeconds);
-    } else if (this.snowfall.count > 0) {
-      this.snowfall.root.visible = false;
+    } else {
+      if (this.snowfall.count > 0) this.snowfall.root.visible = false;
+      if (this.stormGround) this.stormGround.root.visible = false;
+      this.ambient.setActive(false);
     }
 
     if (this.chromeDirty) {
@@ -1522,6 +1779,11 @@ export class YardRenderer {
     this.buildings.setAnimFrame(id, layerIndex, frame);
   }
 
+  /** Shows or hides one of a building's animation layers; see `YardBuildings.showAnim`. */
+  showAnim(id: number, layerIndex: number, on: boolean): void {
+    this.buildings.showAnim(id, layerIndex, on);
+  }
+
   /** Shifts one of a building's animation layers: a gun's recoil; see `YardBuildings.nudgeAnim`. */
   nudgeAnim(id: number, layerIndex: number, dx: number, dy: number): void {
     this.buildings.nudgeAnim(id, layerIndex, dx, dy);
@@ -1681,7 +1943,13 @@ export class YardRenderer {
     this.turkeys.destroy();
     this.dressUp.destroy();
     this.unwatchSnowQuality();
+    this.unwatchWeather();
+    this.unwatchTake();
+    this.ambient.destroy();
+    this.stormGround?.destroy();
+    this.stormGround = null;
     this.snowfall.destroy();
+    this.stormAir.destroy();
     this.presentGlows.destroy();
     this.planner.destroy();
     this.jobBars.destroy();

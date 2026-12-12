@@ -38,6 +38,8 @@ export const SceneName = {
    * then lands it and opens the yard.
    */
   RAID: "raid",
+  /** The Frozen Wasteland's map room (Frostmaw's event), from the Frostmaw portal in the yard. */
+  WASTELAND: "wasteland",
   /** "You were away too long": the idle disconnect (#271, `game/presence/idleWatch.ts`). */
   AWAY: "away",
 } as const;

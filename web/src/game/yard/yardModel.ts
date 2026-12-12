@@ -1,9 +1,11 @@
 import type { BaseLoadResponse, BuildingData, Resources } from "@/api/types";
 import { MUSHROOM_TYPE } from "@/game/combat/rules/damagePercent";
-import { landFeatureEffect } from "@/game/combat/rules/landFeatures";
+import { landFeatureEffect, landFeatureOf, type LandFeatureId } from "@/game/combat/rules/landFeatures";
 import { caveState, caveYardMargin } from "@/game/inferno/cave";
+import { frostChainOf, frostWatchMargin } from "@/game/raid/frostChain";
+import { riftYardMargin } from "@/game/wasteland/riftSpot";
 import { ArtState, buildingName, maxHealth, resolveArt } from "./buildingArt";
-import { OUTPOST_CORE_TYPE, type YardKind } from "./buildingCostData";
+import { OUTPOST_CORE_TYPE, type ArtYardKind, type YardKind } from "./buildingCostData";
 import { outpostTraitsOf } from "./buildingCosts";
 import {
   depthKey,
@@ -141,11 +143,22 @@ export interface Yard {
   /** A wild monster camp, on the plot `WMBASE.Setup` grows it to (`wildYardSize`). */
   readonly wild?: boolean;
   /**
+   * The plot edge is drawn although the yard is foreign: the tribe yard
+   * editor's yard (LOCAL only), where the edge is where building stops.
+   */
+  readonly plotEdge?: boolean;
+  /**
    * Which props table the yard reads: `outpost` for a player's outpost (its
    * save's `type`), whose limits, prices and level caps are its own and whose
    * core stands in for the Town Hall; `main` for everything else.
    */
   readonly kind: YardKind;
+  /**
+   * The kind its pictures are picked by: `"frost"` for a Frostmaw yard of the
+   * Frozen Wasteland (`BaseLoadResponse.frostmaw`), which otherwise reads as
+   * {@link kind}. Absent: {@link kind}.
+   */
+  readonly artKind?: ArtYardKind;
   /**
    * The outpost's map cell height (issue #262), 0 where there is none. Every
    * tower's range on a Map Room 2 outpost is stretched or shrunk by it —
@@ -164,6 +177,19 @@ export interface Yard {
    * switch off.
    */
   readonly landRangePct: number;
+  /**
+   * The Map Room 2 cell's land feature (the load's `landfeature`): open
+   * ground off Map Room 2, on open ground or with the land switch off. The
+   * outpost view's bonus chips show what it does (`OutpostBonus.ts`).
+   */
+  readonly landFeature: LandFeatureId;
+  /**
+   * The friendly cells around an own outpost (the load's `cellneighbours`,
+   * `docs/mr2-neighbours.md`), for the outpost view's bonus chips: 0 with
+   * none next to it; null with the neighbour bonus off, or on any other yard
+   * (the load sends no count).
+   */
+  readonly cellNeighbours: number | null;
   /** Depth-sorted, so the renderer can draw straight down the list. */
   readonly buildings: readonly YardBuilding[];
   readonly mushrooms: readonly YardMushroom[];
@@ -195,6 +221,12 @@ export interface Yard {
   /** Unix seconds the save was taken at; countdowns are measured from it. */
   readonly savedAt: number;
 }
+
+/**
+ * Whether a yard is a Frostmaw yard of the Frozen Wasteland ({@link Yard.artKind}
+ * `"frost"`): drawn with Frostmaw's art and on snow (owner, 9 Dec 2026).
+ */
+export const isFrostYard = (yard: Pick<Yard, "artKind">): boolean => yard.artKind === "frost";
 
 /** Town hall type id, `client/scripts/YARD_PROPS.as:1299`. */
 export const TOWN_HALL_TYPE = 14;
@@ -310,6 +342,8 @@ export interface ReadYardOptions {
    * though its load reads as an Inferno yard.
    */
   readonly wild?: boolean;
+  /** Draw the plot edge even on a foreign yard: the tribe yard editor's (see `Yard.plotEdge`). */
+  readonly plotEdge?: boolean;
 }
 
 /** The `type` a wild monster camp's save carries (`server/src/enums/Base.ts`). */
@@ -353,8 +387,15 @@ export const readYard = (response: BaseLoadResponse, options: ReadYardOptions = 
   // Moloch's cave stands outside the plot (`game/inferno/cave.ts`): the
   // owner's main yard grows the grass around it to hold it, and the Inferno
   // yard, where it stands as the way back up (`INFERNO_EMERGENCE_EVENT.as:66-68`).
-  const ownMargin =
-    inferno || (!outpost && caveState(response)) ? caveYardMargin(expansionLevel) : YARD_MARGIN;
+  // Frostmaw's watcher and its prints stand outside the main yard's north corner
+  // (`game/raid/frostChain.ts`), and its portal further out (`game/wasteland/FrozenRift.ts`):
+  // the grass grows to hold them too.
+  const ownMargin = Math.max(
+    inferno || (!outpost && caveState(response)) ? caveYardMargin(expansionLevel) : YARD_MARGIN,
+    kind === "main" ? frostWatchMargin(frostChainOf(response)) : 0,
+    // The Frostmaw portal stands far out north of the plot (`game/wasteland/FrozenRift.ts`).
+    kind === "main" && frostChainOf(response)?.rift === true ? riftYardMargin(expansionLevel) : 0,
+  );
   const bounds = yardBounds(expansionLevel, {
     wild,
     margin: foreign ? FOREIGN_YARD_MARGIN : ownMargin,
@@ -443,9 +484,16 @@ export const readYard = (response: BaseLoadResponse, options: ReadYardOptions = 
     expansionLevel,
     foreign,
     ...(wild && { wild }),
+    ...(options.plotEdge === true && { plotEdge: true }),
     kind,
+    ...(response.frostmaw === true && kind === "main" && { artKind: "frost" as const }),
     cellHeight: typeof response.cellheight === "number" ? response.cellheight : 0,
     landRangePct: landFeatureEffect(response.landfeature).range,
+    landFeature: landFeatureOf(response.landfeature),
+    cellNeighbours:
+      typeof response.cellneighbours === "number" && Number.isSafeInteger(response.cellneighbours)
+        ? Math.max(0, Math.min(response.cellneighbours, 6))
+        : null,
     buildings,
     mushrooms,
     resources: response.resources ?? {},
@@ -467,6 +515,9 @@ export const readYard = (response: BaseLoadResponse, options: ReadYardOptions = 
   };
 };
 
-/** The art for a building in its current condition, or null when unmapped. */
-export const artFor = (building: YardBuilding, kind: YardKind = "main") =>
+/**
+ * The art for a building in its current condition, or null when unmapped; `kind` is the kind the yard's pictures
+ * are picked by (`Yard.artKind`: a Frostmaw yard's own Town Hall and Silo), else its own kind.
+ */
+export const artFor = (building: YardBuilding, kind: ArtYardKind = "main") =>
   resolveArt(building.type, building.level, artStateFor(building.condition), kind);

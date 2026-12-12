@@ -25,6 +25,7 @@
     "account:delete": "bun src/scripts/delete-account.ts",
     "outposts:release-banned": "bun src/scripts/release-banned-outposts.ts",
     "inferno:seed": "bun src/scripts/inferno-seed.ts",
+    "frostmaw:dev": "bun src/scripts/frostmaw-dev.ts",
     "stats:snapshot": "bun src/scripts/snapshot-attack-stats.ts",
     "alerts:chat-id": "bun src/scripts/alerts.ts chat-id",
     "alerts:test": "bun src/scripts/alerts.ts test",

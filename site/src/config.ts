@@ -19,6 +19,8 @@ export const SITE = {
    * it to "" and every Discord button and link is hidden.
    */
   discordUrl: "https://discord.gg/wthryBRZHz",
+  /** The game's Facebook page. Set it to "" and every Facebook button and link is hidden. */
+  facebookUrl: "https://www.facebook.com/BackyardMonstersRevamped",
   /**
    * The Ko-fi page for one-time gifts. Leave it empty and every Ko-fi button
    * and all "one-time gift" wording stays hidden; paste the page link here
@@ -40,8 +42,8 @@ export const SITE = {
    * visitors simply see the poster still and no buttons.
    */
   trailer: {
-    src: "/video/trailer-beta3.mp4",
-    poster: "/video/trailer-beta3-poster.webp",
+    src: "/video/trailer-beta11.mp4",
+    poster: "/video/trailer-beta11-poster.webp",
   },
   showcaseVideo: {
     src: "/video/raid-loop.mp4",

@@ -184,6 +184,12 @@ export class YardGround {
   private season: Season = "normal";
   /** A frost raid's snowfield (beta 10, `game/raid/frostSnow.ts`): snow over any ground but lava. */
   private frost = false;
+  /**
+   * A Frostmaw yard of the Frozen Wasteland (`Yard.artKind` `"frost"`, owner
+   * 9 Dec 2026: "ground=snow"): it always stands on the snow, attacked or in
+   * the tribe editor's Wasteland mode, whatever the season.
+   */
+  private frostYard = false;
   private terrain: Terrain = "grass";
   private ground: GroundId;
 
@@ -204,8 +210,8 @@ export class YardGround {
    */
   private spec(): GroundSpec {
     if (this.terrain === "lava") return LAVA;
-    // A frost raid turns every ground to the Christmas snow, the player's pick or not.
-    if (this.frost) return classicLook() ? CLASSIC_SNOW : GROUNDS.snow;
+    // A frost raid (or a Frostmaw yard) turns every ground to the Christmas snow, the player's pick or not.
+    if (this.snowed) return classicLook() ? CLASSIC_SNOW : GROUNDS.snow;
     const picked = GROUNDS[this.ground];
     if (picked.grass && this.season === "halloween") return SPOOKY;
     if (picked.grass && this.season === "christmas") return classicLook() ? CLASSIC_SNOW : GROUNDS.snow;
@@ -215,7 +221,7 @@ export class YardGround {
   /** Christmas's darker outside and crisper edge: only where the snow is the season's (a grass ground under it). */
   private winterEdge(): boolean {
     if (this.terrain !== "grass") return false;
-    return this.frost || (this.season === "christmas" && GROUNDS[this.ground].grass === true);
+    return this.snowed || (this.season === "christmas" && GROUNDS[this.ground].grass === true);
   }
 
   /** Whether the yard stands on the season's snow now (Christmas on a grass ground), for what else dresses for it. */
@@ -225,7 +231,7 @@ export class YardGround {
 
   /** Thanksgiving's leaves and recolour, on a grass ground only. */
   private autumn(): boolean {
-    return !this.frost && this.season === "thanksgiving" && this.terrain === "grass" && GROUNDS[this.ground].grass === true;
+    return !this.snowed && this.season === "thanksgiving" && this.terrain === "grass" && GROUNDS[this.ground].grass === true;
   }
 
   /** The flat colour under the tiles. */
@@ -306,7 +312,7 @@ export class YardGround {
   async loadTiles(): Promise<boolean> {
     const bounds = this.bounds;
     if (!bounds || this.tiles) return this.tiles !== null;
-    const [season, terrain, ground, frost] = [this.season, this.terrain, this.ground, this.frost];
+    const [season, terrain, ground, frost] = [this.season, this.terrain, this.ground, this.snowed];
     const block = this.block();
 
     // Thanksgiving's fallen leaves come from the props picture; a ground
@@ -325,7 +331,7 @@ export class YardGround {
 
     // The season, the terrain or the ground changed while these were in
     // flight: the newer load lays its own.
-    if (season !== this.season || terrain !== this.terrain || ground !== this.ground || frost !== this.frost || this.tiles) {
+    if (season !== this.season || terrain !== this.terrain || ground !== this.ground || frost !== this.snowed || this.tiles) {
       return this.tiles !== null;
     }
     // The yard was left (e.g. for the map) while these were in flight: there
@@ -372,6 +378,22 @@ export class YardGround {
     this.frost = on;
     if (this.terrain === "lava") return;
     this.redress();
+  }
+
+  /**
+   * A Frostmaw yard's snow on or off (`Yard.artKind` `"frost"`): set just
+   * before {@link layout}, which lays it with the yard (the tiles in hand, or
+   * in flight, are the other ground's and go).
+   */
+  setFrostYard(on: boolean): void {
+    if (on === this.frostYard) return;
+    this.frostYard = on;
+    this.dropTiles();
+  }
+
+  /** Snow over the ground: a frost raid's snowfield or a Frostmaw yard. */
+  private get snowed(): boolean {
+    return this.frost || this.frostYard;
   }
 
   /** Whether the ground's pictures are laid (not just its flat colour). */

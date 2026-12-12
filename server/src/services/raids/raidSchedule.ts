@@ -8,6 +8,7 @@ import type { BuildingDataMap, BuildingHealthData } from "../../types/BuildingDa
 import { playerLevelOf } from "../base/calculateBaseLevel.js";
 import { isAttackActive } from "../base/isAttackActive.js";
 import { ATTACK_ONLINE_SECONDS, isOnline, readPresenceMarks, type PresenceMarks } from "../user/online.js";
+import { guideHolds } from "../onboarding/state.js";
 import { damagedBuildings } from "../yard/repair.js";
 import { readFightLock, type RaidFightLock } from "./raidLock.js";
 import { RAID_PREFERENCES, type RaidPreference } from "./raidPreferences.js";
@@ -83,6 +84,11 @@ export interface RaidRecord {
   readonly defended?: boolean;
   /** The threat it was planned at (beta 10, `raidThreat.ts`); absent before. */
   readonly threat?: number;
+  /**
+   * The Christmas chain's step it played, 3-5 (beta 10), so a late finish
+   * (`landedResult`) still hides Frostmaw after steps 3 and 4 (owner, 10 Dec 2026).
+   */
+  readonly chainStep?: number;
 }
 
 /** `aiattacks` as the server keeps it (design §8.1). */
@@ -178,6 +184,7 @@ const readRecord = (value: unknown): RaidRecord | null => {
     shiny: whole(value.shiny) ?? 0,
     ...(typeof value.defended === "boolean" ? { defended: value.defended } : {}),
     ...(whole(value.threat) !== undefined ? { threat: clampThreat(whole(value.threat) as number) } : {}),
+    ...(whole(value.chainStep) !== undefined ? { chainStep: whole(value.chainStep) as number } : {}),
   };
 };
 
@@ -371,6 +378,7 @@ export type RaidNotDue =
   | "notMainYard"
   | "mapRoom"
   | "level"
+  | "guide"
   | "sessions"
   | "notYet"
   | "tooSoon"
@@ -393,6 +401,8 @@ export interface RaidDueSave {
   storedata?: unknown;
   buildingdata?: BuildingDataMap | null;
   buildinghealthdata?: BuildingHealthData | null;
+  /** The guided start's record: no raid while it runs (`guideHolds`). */
+  onboarding?: unknown;
 }
 
 /** Everything the due rule needs, read beforehand. */
@@ -437,7 +447,7 @@ export const boughtProtection = (save: Pick<RaidDueSave, "protected" | "storedat
  * stored save can still show damage a repair has healed since, which only
  * holds the raid back until the next catch-up.
  */
-const yardDamaged = (save: RaidDueSave): boolean =>
+export const yardDamaged = (save: RaidDueSave): boolean =>
   damagedBuildings({ type: save.type, buildingdata: save.buildingdata, buildinghealthdata: save.buildinghealthdata })
     .length > 0 || Object.values(save.buildingdata ?? {}).some((building) => Boolean(building?.rE));
 
@@ -466,6 +476,8 @@ export const raidDueCheck = (facts: RaidDueFacts): RaidNotDue | null => {
   if (save.type !== BaseType.MAIN) return "notMainYard";
   if (!RAIDED_MAP_ROOMS.has(Number(save.mapversion ?? MapRoomVersion.V1))) return "mapRoom";
   if (playerLevelOf(save) < RAID_MIN_LEVEL) return "level";
+  // Bob's guided start comes first (owner, 11 Dec 2026): no raid until it is over.
+  if (guideHolds(save)) return "guide";
 
   const schedule = readSchedule(save.aiattacks);
   if (schedule.sessionsSinceLastAttack < SESSIONS_BETWEEN_RAIDS) return "sessions";

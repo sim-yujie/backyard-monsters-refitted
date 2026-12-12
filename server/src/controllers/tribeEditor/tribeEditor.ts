@@ -28,6 +28,9 @@ import {
 import type { SaveData } from "../../types/EntityData.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { logger } from "../../utils/logger.js";
+import { TRIBE_PLOT_EXPANSION, withEditorPlot } from "../../services/maproom/v2/campPlot.js";
+import { registerInfernoEditorRoutes } from "./infernoEditor.js";
+import { registerWastelandEditorRoutes } from "./wastelandEditor.js";
 
 /**
  * The tribe yard editor's routes (local servers only, `TribeEditorConfig.ts`).
@@ -37,6 +40,8 @@ import { logger } from "../../utils/logger.js";
  *   POST /api/:apiVersion/dev/tribe-editor/save             "Save as <Tribe> level <N>"
  *   POST /api/:apiVersion/dev/tribe-editor/reset            "Reset attacked camps": drops the LOCAL
  *                                                           database's stored rows of this tribe and level
+ *   …/dev/tribe-editor/inferno/*                            the Inferno mode (`infernoEditor.ts`)
+ *   …/dev/tribe-editor/wasteland/*                          the Wasteland mode (`wastelandEditor.ts`)
  *
  * The web client edits the yard in the browser (`web/src/game/tribeEditor`):
  * nothing here reads or writes the player's own rows. A save writes the yard
@@ -104,6 +109,8 @@ export const editorYard = (tribe: TribeId, level: number, userid: number) => {
     yard: {
       ...save,
       buildingdata: save.buildingdata as Record<string, unknown>,
+      // The largest plot a camp has (`campPlot.ts`).
+      storedata: withEditorPlot(save.storedata, TRIBE_PLOT_EXPANSION),
       baseid: "0",
       type: "main",
       userid,
@@ -180,6 +187,8 @@ export const savedYard = (body: z.infer<typeof SaveBodySchema>): SaveData => {
   return {
     ...base,
     buildingdata,
+    // Designed on the largest plot, and fought on it (`campPlot.ts`).
+    storedata: withEditorPlot(base.storedata, TRIBE_PLOT_EXPANSION),
     buildinghealthdata: {},
     ...(body.academy && { academy: body.academy }),
     ...(body.monsters && { monsters: body.monsters }),
@@ -358,5 +367,9 @@ export const registerTribeEditorRoutes = (router: Router, enabled: boolean = tri
   router.get(`${PREFIX}/yard`, apiVersion, verifyUserAuth, logRequest, yard);
   router.post(`${PREFIX}/save`, apiVersion, verifyUserAuth, logRequest, save);
   router.post(`${PREFIX}/reset`, apiVersion, verifyUserAuth, logRequest, reset);
+  // The Inferno mode (Gauntlet and Moloch tier yards, `infernoEditor.ts`), behind the same switch.
+  registerInfernoEditorRoutes(router);
+  // The Wasteland mode (the Frozen Wasteland's 43 yards, `wastelandEditor.ts`), behind the same switch.
+  registerWastelandEditorRoutes(router);
   return true;
 };

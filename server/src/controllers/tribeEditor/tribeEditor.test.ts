@@ -53,7 +53,7 @@ describe("tribe yard editor switch", () => {
     expect(tribeEditorEnabled({ TRIBE_EDITOR: "on", ENV: "local", NODE_ENV: "production" })).toBe(false);
   });
 
-  test("off, no route is mounted; on, the four editor routes are", () => {
+  test("off, no route is mounted; on, the four editor routes, the Inferno mode's three and the Wasteland mode's three are", () => {
     const off = recordingRouter();
     expect(registerTribeEditorRoutes(off.router, false)).toBe(false);
     expect(off.mounted).toEqual([]);
@@ -65,6 +65,12 @@ describe("tribe yard editor switch", () => {
       "GET /api/:apiVersion/dev/tribe-editor/yard",
       "POST /api/:apiVersion/dev/tribe-editor/save",
       "POST /api/:apiVersion/dev/tribe-editor/reset",
+      "GET /api/:apiVersion/dev/tribe-editor/inferno/status",
+      "GET /api/:apiVersion/dev/tribe-editor/inferno/yard",
+      "POST /api/:apiVersion/dev/tribe-editor/inferno/save",
+      "GET /api/:apiVersion/dev/tribe-editor/wasteland/status",
+      "GET /api/:apiVersion/dev/tribe-editor/wasteland/yard",
+      "POST /api/:apiVersion/dev/tribe-editor/wasteland/save",
     ]);
   });
 
@@ -98,6 +104,14 @@ describe("tribe yard editor data", () => {
     expect(answer.yard.buildingdata).toEqual(kozu[0]!.buildingdata as Record<string, unknown>);
     expect(answer.yard.buildingdata).not.toBe(kozu[0]!.buildingdata);
     expect(answer.yard).toMatchObject({ baseid: "0", type: "main", userid: 2503, level: 33, outposts: [] });
+  });
+
+  test("the editor's yard and a saved one stand on the largest plot: every More Yardage step (owner, 6 Dec 2026)", () => {
+    expect(editorYard("kozu", 33, 2503).yard.storedata).toEqual({ ENL: { q: 6 } });
+    const yard = savedYard({ tribe: "kozu", level: 31, buildingdata: { "0": { X: 0, Y: 0, t: 14, l: 9, id: 0 } } });
+    expect(yard.storedata).toEqual({ ENL: { q: 6 } });
+    // The shared layout is never changed.
+    expect(kozu[0]!.storedata).toEqual({});
   });
 
   test("a save body reads its yard whether sent as an object or as the JSON string the server's edge makes of it", () => {

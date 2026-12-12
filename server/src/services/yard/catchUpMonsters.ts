@@ -438,6 +438,36 @@ const dropBuildingCopies = (save: CatchUpMonstersSave) => {
   if (changed) save.buildingdata = out;
 };
 
+/**
+ * Houses the monsters stalled hatcheries hold, once a route has made room
+ * (bug report 88, 10 Dec 2026): putting monsters in a bunker or juicing them
+ * frees housing, and a hatchery waiting with a finished monster (stage 2)
+ * must not go on saying "Needs housing" until the next catch-up. The
+ * original re-checked every second (`HOUSING.as:92-125`); this is the
+ * catch-up's own settle at `now` (`simulateProduction` with `from = to`),
+ * so a hatchery that houses takes its next monster as the catch-up would.
+ *
+ * @param save - The caught-up yard the route read. Not mutated.
+ * @param monsters - The `monsters` blob the route is about to write.
+ * @param now - The request's moment.
+ * @returns The blob to write instead, and the monsters housed, by id
+ *   (they finished hatching now: they count for the hatch quest).
+ */
+export const houseWaiting = (
+  save: CatchUpMonstersSave,
+  monsters: JsonObject,
+  now: number
+): { monsters: JsonObject; housed: Record<string, number> } => {
+  const copy: CatchUpMonstersSave = { ...save, monsters: { ...monsters, saved: now } };
+  const jobs = catchUpMonsters(copy, now, now, [], { mainYard: false });
+  const housed: Record<string, number> = {};
+  for (const job of jobs) {
+    if (job.kind === "hatch") housed[job.id] = (housed[job.id] ?? 0) + job.detail.count;
+  }
+  if (Object.keys(housed).length === 0) return { monsters, housed };
+  return { monsters: copy.monsters ?? monsters, housed };
+};
+
 /** A yard row as the army catch-up reads it, outside `catchUpYard`. */
 export interface ArmyRow extends CatchUpMonstersSave {
   savetime?: number;

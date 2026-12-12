@@ -26,10 +26,10 @@ import { resourceIcon, resourceKeyOf } from "@/ui/resourceIcon";
  * unlocked yet stays visible, locked, with the level it needs. A blocked row
  * says why in place of the bomb's effect, so every row is the same height.
  *
- * A row opens on the largest tier the attacker can afford that costs at most
- * 2,000,000, which is how the Flash client picked its default bomb
- * (`ResourceBombs.Setup`, `:237-245`): the two 5,000,000-plus tiers are never
- * the default, so an Arm tap cannot spend ten million by accident. Choosing a
+ * A row opens on its 100K tier when the attacker can afford it, else on the
+ * 10K one (owner, 9 Dec 2026). Flash's default allowed up to 2,000,000
+ * (`ResourceBombs.Setup`, `:237-245`); the lower cap means an Arm tap never
+ * spends millions by accident, and bigger tiers are one tap away. Choosing a
  * tier while that row's bomb is armed re-arms the new size.
  *
  * Arming raises the bomb's ring; the next tap on the yard fires it. A bomb
@@ -61,8 +61,13 @@ const BOMB_NAMES: Readonly<Record<string, string>> = {
 /** The size word each tier's segment shows, in tier order. */
 const TIER_LABELS = ["Small", "Big", "Huge", "Massive"] as const;
 
-/** The most a pre-selected bomb may cost (`ResourceBombs.Setup`, `cost <= 2000000`). */
-export const DEFAULT_BOMB_COST_CAP = 2_000_000;
+/**
+ * The most a pre-selected bomb may cost. Flash capped it at 2,000,000
+ * (`ResourceBombs.Setup`, `cost <= 2000000`); the owner lowered it to 100K
+ * (9 Dec 2026), so every row opens on its 100K tier when the pool covers it,
+ * else on the 10K one. Bigger tiers stay one tap away.
+ */
+export const DEFAULT_BOMB_COST_CAP = 100_000;
 
 export const bombName = (id: string): string => BOMB_NAMES[id] ?? id;
 
@@ -100,8 +105,8 @@ export interface CatapultPanelOptions {
 }
 
 /**
- * The tier a row opens on: the largest affordable one within the Flash
- * default's cost cap, else the largest affordable one, else the smallest.
+ * The tier a row opens on: the largest affordable one within the default's
+ * cost cap (100K), else the largest affordable one, else the smallest.
  */
 export const defaultTier = (tiers: readonly BombStats[], have: number | null): BombStats => {
   const affordable = tiers.filter((bomb) => have !== null && have >= bomb.cost);

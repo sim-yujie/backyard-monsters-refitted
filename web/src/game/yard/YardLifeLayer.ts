@@ -110,9 +110,10 @@ export const walkerPose = (
   walker: Walker,
   hovers: boolean,
   reducedMotion: boolean,
+  animatedIdle = false,
 ): { readonly animation: "walk" | "idle"; readonly tick: number } => {
   const animation = walker.moving || hovers ? "walk" : "idle";
-  const still = reducedMotion || (walker.champion && animation === "idle");
+  const still = reducedMotion || (walker.champion && animation === "idle" && !animatedIdle);
   return { animation, tick: still ? 0 : walker.age };
 };
 
@@ -471,7 +472,10 @@ export class YardLifeLayer {
         continue;
       }
       const hovers = hoversInCage(walker, body.sheet);
-      const { animation, tick } = walkerPose(walker, hovers, this.reducedMotion);
+      // Krampus's 3D sheets breathe on an 8-frame idle loop (`krampus3dTrial.ts`);
+      // his painting and Flash sheet have one idle frame, so they stand still.
+      const animatedIdle = body.sheet?.family === "G6" && (body.sheet.animations.idle?.count ?? 1) > 1;
+      const { animation, tick } = walkerPose(walker, hovers, this.reducedMotion, animatedIdle);
       const sortFloor = walker.champion && !walker.trip && cageY !== null ? cageY : -Infinity;
       this.place(body, x, y, walker.heading, animation, tick, depthId, hovers, sortFloor, walker.juice?.altitude ?? 0);
     }

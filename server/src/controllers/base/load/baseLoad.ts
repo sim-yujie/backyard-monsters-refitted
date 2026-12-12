@@ -56,6 +56,11 @@ import { syncDerivedLevels } from "../../../services/yard/derivedLevels.js";
 import { catchUpOwnerOutpost, catchUpOwnerYard } from "../../yard/yardRoute.js";
 import { infernoLoadState, underHallOnceDescended } from "../../inferno/infernoState.js";
 import { emergenceOnLoad, type EmergenceOnLoad } from "../../../services/inferno/emergenceOnLoad.js";
+import {
+  frostChainLoadState,
+  frostChainOnLoad,
+  type FrostChainOnLoad,
+} from "../../../services/raids/frostChainOnLoad.js";
 import type { CompletedJob } from "../../../services/yard/catchUp.js";
 import { extractTownHall } from "../../../utils/extractTownHall.js";
 import { getChatChannel, getOrCreateChatToken } from "../../../chat/chatChannels.js";
@@ -69,7 +74,7 @@ import { quietLoginOn } from "../../../config/QuietLoginConfig.js";
 import { loginPromptFields } from "./loginPrompts.js";
 import type { KrallenPenaltyNotice } from "../../../services/events/progressStore.js";
 import { closeInfernoPlayerAttacksOf } from "../../../services/inferno/infernoPlayerFinalise.js";
-import { combatCellHeight, combatLandFeature } from "../../../services/base/combat/cellHeight.js";
+import { combatCellHeight, combatLandFeature, outpostNeighbourCount } from "../../../services/base/combat/cellHeight.js";
 import type { DefenderForces } from "../../../game-rules/combat/index.js";
 import type { AcademyLevels, AcademyRanks, ChampionBrains, ChampionHealth } from "../../../services/base/attackSession.js";
 import { touchLastSeen } from "../../../services/user/lastSeen.js";
@@ -273,6 +278,10 @@ export const baseLoad: KoaController = async (ctx) => {
     attacking || ownOutpostBuild ? await combatCellHeight(baseSave) : undefined;
   // Its land feature the same way, for the range rings (`combatLandFeature`).
   const landFeature = attacking || ownOutpostBuild ? await combatLandFeature(baseSave) : 0;
+  // And its friendly neighbours, for the outpost view's bonus chips: an
+  // attack load carries its own frozen copy in `defenderforces` instead.
+  // 0 is sent too (the bonus is on, no friend next to it); absent, it is off.
+  const cellNeighbours = ownOutpostBuild ? await outpostNeighbourCount(baseSave) : undefined;
 
   // The owner opening their own main yard: finish whatever ended while they
   // were away and write it, before anything below reads the yard
@@ -290,6 +299,7 @@ export const baseLoad: KoaController = async (ctx) => {
   let trojanNew = false;
   let krallenPenalties: KrallenPenaltyNotice[] = [];
   let emergence: EmergenceOnLoad | undefined;
+  let frostChain: FrostChainOnLoad | undefined;
   let underHall: number | undefined;
   /** A wild monster raid this load landed (patch 7.5), for the yard's result popup. */
   let raidLanded: RaidResult | null = null;
@@ -326,6 +336,18 @@ export const baseLoad: KoaController = async (ctx) => {
     // is cancelled here, not left open on an unlocked yard.
     await cancelRaidOnYardLoad(user.userid, gameWasClosed, raidKept);
     lastRaid = readSchedule(baseSave.aiattacks).lastRaidId ?? "";
+    // Frostmaw's Christmas chain (owner, 8 Dec 2026, `frostChain.ts`): while
+    // the Frostmaw run is on, its next step plays on this load when due (the
+    // storm, the watcher, or a frost raid's warning). Before Moloch's
+    // emergence, which waits for a later load when a step played.
+    frostChain = await frostChainOnLoad(
+      postgres.em,
+      user.userid,
+      baseSave,
+      getCurrentDateTime(),
+      screen ?? "unknown",
+      quietLoginOn()
+    );
     // Moloch's emergence (docs/design/inferno.md §2.2, §3.2): with the new
     // Inferno on, the cave goes up a level when its next raid is due, written
     // before the raid starts. After the raid cancel above, so a raid this load
@@ -339,7 +361,8 @@ export const baseLoad: KoaController = async (ctx) => {
       getCurrentDateTime(),
       infernoConfig.enabled,
       quietLoginOn(),
-      screen ?? "unknown"
+      screen ?? "unknown",
+      frostChain !== undefined && (frostChain.played !== null || frostChain.raidStep !== null)
     );
     // The Under Hall the main yard's Inferno buildings count by (WP 6.1).
     underHall = emergence && (await underHallOnceDescended(postgres.em, user.userid, emergence.progress, baseSave));
@@ -660,6 +683,10 @@ export const baseLoad: KoaController = async (ctx) => {
     ...(achievements.length > 0 && { achievements }),
     ...(cellHeight !== undefined && { cellheight: cellHeight }),
     ...(landFeature !== 0 && { landfeature: landFeature }),
+    ...(cellNeighbours !== undefined && { cellneighbours: cellNeighbours }),
+    // Whether the player folded the outpost view's bonus panel: one choice
+    // for every outpost (`user.outpost_bonus_collapsed`, owner 9 Dec 2026).
+    ...(ownOutpostBuild && { outpostbonuscollapsed: user.outpost_bonus_collapsed === true }),
     ...(defenderForces && { defenderforces: defenderForces }),
     ...(championBrains && { attackerbrains: championBrains }),
     ...(championHealth && { attackerhealth: championHealth }),
@@ -681,6 +708,9 @@ export const baseLoad: KoaController = async (ctx) => {
     ...(raidLanded && { raidresult: raidLanded }),
     ...(lastRaid !== undefined && { lastraid: lastRaid }),
     ...(emergence && { infernostate: infernoLoadState(emergence, baseSave, getCurrentDateTime(), underHall) }),
+    // Frostmaw's Christmas chain, while its run is on: the storm and the
+    // watcher this load played, and the watcher's footprints.
+    ...(frostChain && { frostchain: frostChainLoadState(frostChain) }),
     ...(isOwner && {
       chatenabled: 1,
       chattoken,

@@ -2,6 +2,7 @@ import type { BaseLoadResponse, ChampionSaveEntry, PlayerCell, Resources } from 
 import type { MonsterLevels, MonsterRanks, Roster } from "@/game/combat/rules/types";
 import type { OffsetCell } from "@/game/HexGrid";
 import type { EventYardTarget } from "@/game/eventYards/eventYardAttack";
+import type { WastelandTarget } from "@/game/wasteland/wastelandAttack";
 import { repeatPlanMemory } from "@/game/autoAttack/repeatPlanMemory";
 
 /**
@@ -193,11 +194,29 @@ export interface AttackTarget {
    */
   readonly infernoPlayer?: boolean;
   /**
+   * Moloch's raid on the player's own Inferno yard (beta 11): played in the
+   * raid scene on the Inferno's tables, and left for the Inferno yard.
+   */
+  readonly infernoRaid?: boolean;
+  /**
+   * A Frostmaw yard of the Frozen Wasteland (`POST /bm/wasteland/attack/start`):
+   * fought under the Frostmaw rules (`frostmaw.ts`: the warm bonus, the
+   * Throne's Krampus from the Town Hall), as the server's landing replays it.
+   * Absent for anything else.
+   */
+  readonly frostmaw?: boolean;
+  /**
    * A Brukkarg event yard from its Events card (beta 10): fought as a Map
    * Room 1 tribe, its way out leads home, and its end panel says what the
    * attack did for the event (`game/eventYards/eventYardAttack.ts`).
    */
   readonly eventYard?: EventYardTarget;
+  /**
+   * A Frozen Wasteland yard from its map (Frostmaw, `game/wasteland/wastelandAttack.ts`):
+   * fought as a Map Room 1 tribe under the Frostmaw rules ({@link frostmaw}),
+   * its way out leads home, where the map opens again. Absent elsewhere.
+   */
+  readonly wasteland?: WastelandTarget;
 }
 
 /**
@@ -206,10 +225,24 @@ export interface AttackTarget {
  * Inferno purse and its ways out lead back to the Inferno yard.
  */
 export const fromInfernoYard = (
-  target: Pick<AttackTarget, "infernoTribe" | "infernoPlayer"> | null | undefined,
-): boolean => target?.infernoTribe === true || target?.infernoPlayer === true;
+  target: Pick<AttackTarget, "infernoTribe" | "infernoPlayer" | "infernoRaid"> | null | undefined,
+): boolean => target?.infernoTribe === true || target?.infernoPlayer === true || target?.infernoRaid === true;
 
 /** A foreign cell the yard scene is about to show read-only. */
+/** What a Wasteland yard's View carries (`ViewTarget.wastelandLook`). */
+export interface WastelandLookTarget {
+  /** Whose map: null for the player's own, else the friend's who called for help on this yard. */
+  readonly owner: number | null;
+  /** The friend's name on a friend's yard, for the bar's "Viewing only · <name>'s yard"; null on the own map. */
+  readonly ownerName: string | null;
+  /** The bar's title: the yard's name and its damage ("Drift 3 · 45% destroyed"). */
+  readonly title: string;
+  /** Its status line: why it cannot be attacked yet, or what it holds; null for none. */
+  readonly line: string | null;
+  /** Attack (own map) or Help attack (a friend's called yard) on an open yard; null: Back to map only. */
+  readonly go: "Attack" | "Help attack" | null;
+}
+
 export interface ViewTarget {
   /** The yard's base id; empty for a friend, whose main yard is looked up by `friend` on load. */
   readonly baseid: string;
@@ -231,6 +264,13 @@ export interface ViewTarget {
    * and Map lead back to the own Inferno yard and its map. Absent elsewhere.
    */
   readonly inferno?: boolean;
+  /**
+   * A Frozen Wasteland yard's View (owner, 12 Dec 2026): loaded with
+   * `GET /bm/wasteland/view`, drawn with the frost looks, its own bar
+   * (`WastelandViewBar`: its name and damage, Attack or Help attack on an
+   * open yard, Back to map) in place of the dock. Absent elsewhere.
+   */
+  readonly wastelandLook?: WastelandLookTarget;
   /**
    * The attack this look could turn into, or null when the map's preconditions
    * refuse it — in which case the yard shows no Attack button at all (§4.1).

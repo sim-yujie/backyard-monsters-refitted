@@ -981,6 +981,10 @@ export const BUILDING_COST_ROWS: readonly CostRow[] = [
   [236, "bdg_christmastree", "decoration", 4, [
     [0,0,0,0,0,[]],
   ], [0]],
+  // 237 bdg_krampusskullshrine (decoration) — this project's own decoration (gen-building-costs.mjs)
+  [237, "bdg_krampusskullshrine", "decoration", 4, [
+    [0,0,0,0,0,[]],
+  ], [0]],
 ];
 
 /* ── Outposts ───────────────────────────────────────────────────────────────── */
@@ -992,6 +996,14 @@ export const BUILDING_COST_ROWS: readonly CostRow[] = [
  * swaps in `INFERNOYARDPROPS._infernoYardProps` the same way (`:718-719`).
  */
 export type YardKind = "main" | "outpost" | "inferno";
+
+/**
+ * The kind a yard's pictures are picked by: a {@link YardKind}, or a
+ * Frostmaw yard of the Frozen Wasteland (`"frost"`), which fights and reads
+ * the props as a main yard but has looks of its own where it has them
+ * (`buildingArtTiers.ts` `FROST_YARD_ART`).
+ */
+export type ArtYardKind = YardKind | "frost";
 
 /**
  * The outpost core, the outpost's Town Hall.

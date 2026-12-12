@@ -76,17 +76,26 @@ describe("an attack start", () => {
   });
 });
 
-describe("a beta 10 or patch 10.1 page after patch 10.2's wall rule (6 Dec 2026)", () => {
+describe("a beta 10, patch 10.1 or patch 10.2 page after Korath's Breath of Fire pace and the wall rule came together", () => {
   const BETA10 = "340b93ee964833b5";
   const PATCH_10_1 = "b084806ece6e0414";
+  const PATCH_10_2 = "15009a6a1f6fa5ab";
+  // The next release's before the footprint-cells fix (owner, 9 Dec 2026).
+  const BEFORE_FOOTPRINT_CELLS = "856092291f2922f3";
+  // The next release's with the footprint-cells fix, before the Frostmaw event was merged in.
+  const BEFORE_FROSTMAW = "dfe1f6888b18c567";
+  // The same after the pathing flood's speed-up (no route moved), still before the Frostmaw merge.
+  const BEFORE_FROSTMAW_FAST_FLOOD = "cdae5a3832b6b6e9";
+  // The Frostmaw merge's, before the Wasteland's frost bunkers (12 Dec 2026).
+  const BEFORE_FROST_BUNKERS = "6c06b68b18898d29";
 
-  test.each([BETA10, PATCH_10_1])("%s is refused at its next attack start with New version, never as an edited game", (old) => {
+  test.each([BETA10, PATCH_10_1, PATCH_10_2, BEFORE_FOOTPRINT_CELLS, BEFORE_FROSTMAW, BEFORE_FROSTMAW_FAST_FLOOD, BEFORE_FROST_BUNKERS])("%s is refused at its next attack start with New version, never as an edited game", (old) => {
     expect(RULES_VERSION).not.toBe(old);
     expect(refusalOf(old)).toEqual({ reason: "newVersion", status: 409, message: "New version — reload the page." });
     expect(info.mock.calls[0]![1]).toMatchObject({ event: "attack-start-old-page", sent: old });
   });
 
-  test.each([BETA10, PATCH_10_1])("%s battles no longer play: its sessions are an old page's", (old) => {
+  test.each([BETA10, PATCH_10_1, PATCH_10_2, BEFORE_FOOTPRINT_CELLS, BEFORE_FROSTMAW, BEFORE_FROSTMAW_FAST_FLOOD, BEFORE_FROST_BUNKERS])("%s battles no longer play: its sessions are an old page's", (old) => {
     expect(stampPlays(old)).toBe(false);
     expect(startedOnOldPage(old)).toBe(true);
     expect(pageMayAttack(old)).toBe(false);

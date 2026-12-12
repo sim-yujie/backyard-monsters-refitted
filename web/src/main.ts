@@ -25,6 +25,8 @@ import { GraphicsOffError } from "@/app/graphicsOff";
 import { showGraphicsOffNotice } from "@/ui/GraphicsOffNotice";
 import { UpdateCheck, bundleNameIn, fetchLivePage, runningBundleName } from "@/app/updateCheck";
 import { UpdatePrompt } from "@/ui/UpdatePrompt";
+import { setReloadHost } from "@/app/settingsReload";
+import { loadSettingsPlace } from "@/app/settingsReopen";
 import { onNewVersionRefusal } from "@/api/rulesStamp";
 import { requestsHeld } from "@/api/http";
 import { applySkin } from "@/ui/skin";
@@ -82,6 +84,10 @@ void app.start().catch((error: unknown) => {
 // The server says so too, refusing an attack start from a page whose battle
 // rules are older than its own (`api/rulesStamp.ts`): the same card then.
 const updatePrompt = new UpdatePrompt(host);
+// "Applying…" before Settings reloads the page for a Style, Music or Monster detail change (`app/settingsReload.ts`).
+setReloadHost(host);
+// Settings open when that reload fired opens again in the own yard; the note is taken now, so a later refresh never finds it.
+loadSettingsPlace();
 onNewVersionRefusal(() => updatePrompt.show("attack"));
 const running = runningBundleName();
 // A tab older than the live release that asks for a piece the release no
@@ -119,6 +125,13 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       return modal ? previewAutoAttackConfirm(modal, state) : null;
     };
   });
+  // The alliance Members tab as its Leader, with the Helped today and Outposts columns (9 Dec 2026).
+  void import("@/ui/alliance/allianceMembersPreview").then(({ previewAllianceMembers }) => {
+    (globalThis as Record<string, unknown>)["__allianceMembers"] = () => {
+      const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+      return modal ? previewAllianceMembers(modal) : null;
+    };
+  });
   // Smart moving's sheet and the Attack window's "can't gather" note (beta 9).
   void import("@/ui/attack/smartMovePreview").then(({ previewSmartMove }) => {
     (globalThis as Record<string, unknown>)["__smartMove"] = (state?: Parameters<typeof previewSmartMove>[1]) => {
@@ -146,12 +159,18 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
     };
   });
   // The wild monster alert at its busiest (beta 10): Threat 14, 4 sides, a champion.
-  // Frostmaw's frost raid (beta 10): `__raidAlert(0, 0, "mystery" | "open")` and `__frostReveal()`.
-  void import("@/ui/raid/raidAlertPreview").then(({ previewFrostReveal, previewRaidAlert }) => {
+  // Frostmaw's frost raid (beta 10): `__raidAlert(0, 0, "mystery" | "open")` and `__frostReveal()`;
+  // Moloch's raid on the Inferno yard (beta 11): `__raidAlert(0, 0, "inferno")`.
+  // Frostmaw's step-5 result with its trophy banner (the Christmas chain): `__frostPrize()`.
+  void import("@/ui/raid/raidAlertPreview").then(({ previewFrostPrize, previewFrostReveal, previewRaidAlert }) => {
+    (globalThis as Record<string, unknown>)["__frostPrize"] = (type?: number) => {
+      const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+      return modal ? previewFrostPrize(modal, type) : null;
+    };
     (globalThis as Record<string, unknown>)["__raidAlert"] = (
       champion?: number,
       level?: number,
-      frost?: "mystery" | "open",
+      frost?: "mystery" | "open" | "inferno",
     ) => {
       const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
       return modal ? previewRaidAlert(modal, champion, level, frost) : null;
@@ -159,6 +178,23 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
     (globalThis as Record<string, unknown>)["__frostReveal"] = () => {
       const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
       return modal ? previewFrostReveal(modal) : null;
+    };
+  });
+  // "Call the repairman!" at its busiest count (owner, 9 Dec 2026): `__damageWindow(count?)`.
+  void import("@/ui/yard/damageWindowPreview").then(({ previewDamageWindow }) => {
+    (globalThis as Record<string, unknown>)["__damageWindow"] = (count?: number) => {
+      const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+      return modal ? previewDamageWindow(modal, count) : null;
+    };
+  });
+  // The golden mushroom's pop-up in a season's dress, the longest title on a
+  // narrow pop-up (owner, 10 Dec 2026): `__goldenMushroom("halloween")`.
+  void import("@/ui/yard/MushroomReward").then(({ showGoldenMushroom }) => {
+    (globalThis as Record<string, unknown>)["__goldenMushroom"] = (season?: Parameters<typeof showGoldenMushroom>[2]) => {
+      const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+      if (!modal) return null;
+      const popup = showGoldenMushroom(modal, 25, season);
+      return () => popup.close();
     };
   });
   // A battle event clear's pick pop-up at its busiest (beta 10): `__clearPick("pick" | "crystal")`.
@@ -182,6 +218,32 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       return modal ? previewYardCard(modal, kind) : null;
     };
   });
+  // The map's filter panel at its busiest (owner, 9 Dec 2026): `__mapFilterPreview("few" | "many" | "nav")`.
+  void import("@/ui/maproom/mapFilterPreview").then(({ previewMapFilter }) => {
+    (globalThis as Record<string, unknown>)["__mapFilterPreview"] = (kind?: Parameters<typeof previewMapFilter>[1]) => {
+      const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+      return modal ? previewMapFilter(modal, kind) : null;
+    };
+  });
+  // The outpost view's bonus chips at their busiest (owner, 9 Dec 2026), on the open yard's top bar.
+  void import("@/ui/yard/outpostBonusPreview").then(({ previewOutpostBonus }) => {
+    (globalThis as Record<string, unknown>)["__outpostBonusPreview"] = () => {
+      const corner = document.querySelector<HTMLElement>(".hud--corner");
+      return corner ? previewOutpostBonus(corner) : null;
+    };
+  });
+  // Frostmaw's scene lock (storm-banner-mobile, 10 Dec 2026): its banner and greyed doors on the open
+  // yard, as the scene shows them, for the layout check; returns its close.
+  void import("@/ui/yard/WeatherLock").then(({ WeatherLock }) => {
+    (globalThis as Record<string, unknown>)["__weatherLockPreview"] = () => {
+      const content = document.querySelector<HTMLElement>(".overlay > .overlay__layer:not(.overlay__layer--modal, .overlay__layer--guide)");
+      const root = document.querySelector<HTMLElement>("#game-root");
+      if (!content || !root) return null;
+      const lock = new WeatherLock();
+      lock.show(content, root);
+      return () => lock.hide();
+    };
+  });
   // The map's base window at its busiest (owner, 1 Dec 2026): `__baseWindowPreview("camp" | "destroyed" | "player")`.
   void import("@/ui/maproom/baseWindowPreview").then(({ previewBaseWindow }) => {
     (globalThis as Record<string, unknown>)["__baseWindowPreview"] = (state?: Parameters<typeof previewBaseWindow>[1]) => {
@@ -191,8 +253,10 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
   });
   // The attack screen's dock (owner, 18 Nov 2026): the real attack scene on the own yard.
   void import("@/game/attack/attackDockPreview").then(({ previewAttackDock }) => {
-    (globalThis as Record<string, unknown>)["__attackDock"] = (kind?: "attack" | "baiter") =>
-      previewAttackDock((scene) => app.goTo(scene), kind);
+    (globalThis as Record<string, unknown>)["__attackDock"] = (
+      kind?: "attack" | "baiter",
+      army?: Readonly<Record<string, number>>,
+    ) => previewAttackDock((scene) => app.goTo(scene), kind, army);
   });
 }
 

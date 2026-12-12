@@ -84,6 +84,20 @@ export interface MyAlliance extends AllianceProgressFields, Partial<AllianceAd> 
   readonly trade_on?: boolean;
 }
 
+/**
+ * What the Leader and Officers see of a member (owner, 9 Dec 2026; server
+ * `MemberActivity`): helped today (the UTC day) and the outposts they hold.
+ * A plain Member's list never carries it.
+ */
+export interface MemberActivity {
+  readonly helped_today: boolean;
+  /** Daily quests claimed today. */
+  readonly quests_today: number;
+  /** Their share of this week's goals added today, in % of one goal. */
+  readonly goal_share_today: number;
+  readonly outposts: number;
+}
+
 /** One member on the Members tab. */
 export interface AllianceMember {
   readonly user_id: number;
@@ -99,6 +113,8 @@ export interface AllianceMember {
   readonly seen?: SeenStep | null;
   readonly role: AllianceRole | null;
   readonly is_leader?: boolean;
+  /** Only when the viewer is the Leader or an Officer (`viewMemberActivity`). */
+  readonly activity?: MemberActivity;
 }
 
 /** One alliance in the marketplace; older servers leave the ad out. */
@@ -253,13 +269,31 @@ const filterBody = (filters: MarketFilters = {}): FormBody => ({
   ...(filters.open ? { open: "true" } : {}),
 });
 
+/** A member's activity block, or undefined when the server sent none (a plain Member viewing). */
+export const activityOf = (raw: unknown): MemberActivity | undefined => {
+  if (!raw || typeof raw !== "object") return undefined;
+  const row = raw as Record<string, unknown>;
+  const count = (value: unknown): number => (Number.isFinite(Number(value)) && Number(value) > 0 ? Math.floor(Number(value)) : 0);
+  return {
+    helped_today: Boolean(row["helped_today"]),
+    quests_today: count(row["quests_today"]),
+    goal_share_today: count(row["goal_share_today"]),
+    outposts: count(row["outposts"]),
+  };
+};
+
 export const membersOf = (rows: unknown): AllianceMember[] =>
   Array.isArray(rows)
-    ? rows.map((row: AllianceMember & { status?: { online?: unknown } }) => ({
-        ...row,
-        online: Boolean(row.online ?? row.status?.online),
-        seen: seenStepFrom(row.seen),
-      }))
+    ? rows.map((row: AllianceMember & { status?: { online?: unknown } }) => {
+        const { activity: rawActivity, ...rest } = row;
+        const activity = activityOf(rawActivity);
+        return {
+          ...rest,
+          online: Boolean(row.online ?? row.status?.online),
+          seen: seenStepFrom(row.seen),
+          ...(activity ? { activity } : {}),
+        };
+      })
     : [];
 
 export const allianceApi: AllianceApi = {

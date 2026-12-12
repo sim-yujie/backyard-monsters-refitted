@@ -1,0 +1,27 @@
+{
+  "name": "beacon-t1",
+  "triangles": 78204,
+  "welded_verts": 39436,
+  "non_manifold_edges": 0,
+  "boundary_edges": 0,
+  "mesh_islands": 224,
+  "physical_assemblies": 1,
+  "floating_islands": 0,
+  "floating_names": [],
+  "watertight": true,
+  "bbox_min": [
+    -0.734,
+    -0.731,
+    0.0
+  ],
+  "bbox_max": [
+    0.743,
+    0.731,
+    1.96
+  ],
+  "size_xyz": [
+    1.477,
+    1.462,
+    1.96
+  ]
+}

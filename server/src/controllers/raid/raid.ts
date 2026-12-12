@@ -6,16 +6,21 @@ import {
   engageRaid,
   finishRaid,
   forceFrostRaid,
+  forceInfernoRaid,
   makeRaidDue,
   prepareRaid,
   setRaidPreference,
   startRaid,
 } from "../../services/raids/raidFlow.js";
 import { parseRaidPreference } from "../../services/raids/raidSchedule.js";
+import { chainGapSeconds, chainInRun } from "../../services/raids/frostChain.js";
+import { readFrostChain, setFrostChainForTest } from "../../services/raids/frostChainStore.js";
+import { frostWindowAt } from "../../services/raids/frostRaid.js";
 import { springTrojanHorse } from "../../services/raids/trojanFight.js";
 import { devPlaceTrojanHorse } from "../../services/raids/trojanHorse.js";
 import type { KoaController } from "../../utils/KoaController.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
+import { dayOf, frostHours } from "../../config/FrostmawDevClock.js";
 import { devCheckEnabled } from "../maproom/botCheck.js";
 
 /**
@@ -40,6 +45,12 @@ import { devCheckEnabled } from "../maproom/botCheck.js";
  *   `forget: true` makes it a mystery again.
  * - `dev/trojan` (local server only): a Trojan Horse now, score and the
  *   once-per-account flag both ignored (`docs/design/trojan-horse.md` §7).
+ * - `dev/frostchain { step?, hoursAgo?, forget? }` (local server only):
+ *   Frostmaw's Christmas chain fast-forwarded in the run on now. Sets the
+ *   last step done to `step` (default: as it is) and its time `hoursAgo`
+ *   back (default: the run's gap, so the next step plays on the next yard
+ *   load); `forget: true` also closes the rift and forgets the prize. Refused
+ *   (`noRaid`) while no Frostmaw run is on. Answers `{ step, lastAt, gapHours }`.
  */
 
 const raidIdOf = (body: unknown): unknown => (body as { id?: unknown } | undefined)?.id;
@@ -89,7 +100,18 @@ export const raidFrequency: KoaController = async (ctx) => {
 export const raidDevDue: KoaController = async (ctx) => {
   if (!devCheckEnabled()) throw raidRefusedErr("badRequest");
   const user: User = ctx.authUser;
-  const body = ctx.request.body as { threat?: unknown; frost?: unknown; forget?: unknown } | undefined;
+  const body = ctx.request.body as
+    | { threat?: unknown; frost?: unknown; forget?: unknown; inferno?: unknown; level?: unknown }
+    | undefined;
+  // Beta 11: Moloch's raid on the Inferno yard now (`forceInfernoRaid`), sized for `level` if given.
+  if (body?.inferno === true) {
+    const level = body.level === undefined ? undefined : Number(body.level);
+    const forced = await forceInfernoRaid(postgres.em, user.userid, getCurrentDateTime(), level);
+    if (!forced) throw raidRefusedErr("noRaid");
+    ctx.status = Status.OK;
+    ctx.body = { error: 0, ...forced };
+    return;
+  }
   // Beta 10: Frostmaw's frost raid now, as the admin hook makes one (`forceFrostRaid`).
   if (body?.frost === true) {
     const forced = await forceFrostRaid(postgres.em, user.userid, getCurrentDateTime(), {
@@ -116,4 +138,27 @@ export const raidDevTrojan: KoaController = async (ctx) => {
   const user: User = ctx.authUser;
   ctx.status = Status.OK;
   ctx.body = { error: 0, ...(await devPlaceTrojanHorse(postgres.em, user, getCurrentDateTime())) };
+};
+
+/** DEV only: `app.routes.ts` mounts it on a local server alone, and it refuses anywhere else as well. */
+export const raidDevFrostChain: KoaController = async (ctx) => {
+  if (!devCheckEnabled()) throw raidRefusedErr("badRequest");
+  const user: User = ctx.authUser;
+  const now = getCurrentDateTime();
+  const window = frostWindowAt(now);
+  if (!window) throw raidRefusedErr("noRaid");
+  const body = (ctx.request.body ?? {}) as {
+    step?: unknown;
+    hoursAgo?: unknown;
+    forget?: unknown;
+  };
+  const chain = chainInRun(await readFrostChain(postgres.em, user.userid), window);
+  const step = body.step === undefined ? chain.step : Math.max(0, Math.min(5, Math.floor(Number(body.step) || 0)));
+  // Frostmaw hours: real ones, or a 24th of the dev server's fast day (`config/FrostmawDevClock.ts`).
+  const gapSeconds = chainGapSeconds(window);
+  const back = body.hoursAgo === undefined ? gapSeconds : frostHours(Math.max(0, Number(body.hoursAgo) || 0), dayOf(window));
+  const lastAt = step === 0 ? null : Math.floor(now - back);
+  await setFrostChainForTest(postgres.em, user.userid, window.startsAt, step, lastAt, body.forget === true);
+  ctx.status = Status.OK;
+  ctx.body = { error: 0, step, lastAt, gapHours: Math.round((gapSeconds * 24) / dayOf(window)), gapSeconds };
 };

@@ -232,6 +232,11 @@ export interface YardPlannerOptions {
    */
   blueprintBlocked?: string | null;
   /**
+   * Apply takes whatever is left in the drawer out of the yard instead of
+   * refusing (the tribe yard editor, LOCAL only, where the plan designs the yard).
+   */
+  drawerRemoves?: boolean;
+  /**
    * Why the Yard Planner tools are locked in this yard, or null/absent when
    * they are not (`access.ts`, `plannerToolBlock`; owner, beta 8): layout
    * slots past the first, Tower ranges and Dead zones, Find, the yard
@@ -398,6 +403,7 @@ export class YardPlanner {
       onWallPickCancel: () => this.endWallPick(),
       readOnly: this.readOnly,
       insets: () => this.insets,
+      ...(options.drawerRemoves && { drawerRemoves: true }),
     });
 
     // Development only: the film scripts store walls and tap exact yard spots (wall line, 16 Nov 2026).
@@ -1063,6 +1069,7 @@ export class YardPlanner {
     this.openDialog(
       applyPanel({
         moved: this.session.plan.movedIds().length,
+        ...(this.options.drawerRemoves && { removed: this.session.plan.unplacedIds().length }),
         slotName: state.slot === null ? null : state.slotName || `Slot ${state.slot + 1}`,
         dirty: state.dirty,
         onConfirm: (choice) => {

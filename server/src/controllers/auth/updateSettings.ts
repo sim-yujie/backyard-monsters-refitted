@@ -32,6 +32,8 @@ export const settingsOf = (user: User) => ({
   notificationsOff: [...mutedSetOf(user.notifications_off)],
   // Smart moving for hand attacks (beta 9, owner 24 Nov 2026): on by default.
   smartMoving: !user.smart_moving_off,
+  // The outpost view's bonus panel folded (owner 9 Dec 2026): one choice for every outpost.
+  outpostBonusCollapsed: user.outpost_bonus_collapsed === true,
 });
 
 /**
@@ -49,14 +51,24 @@ export const settingsOf = (user: User) => ({
  */
 export const updateSettings: KoaController = async (ctx) => {
   const user: User = ctx.authUser;
-  const { shinyLocked, hideOnline, friendRequests, tiltedMap, country, countryAsked, notifications, smartMoving } =
-    UpdateSettingsSchema.parse(ctx.request.body);
+  const {
+    shinyLocked,
+    hideOnline,
+    friendRequests,
+    tiltedMap,
+    country,
+    countryAsked,
+    notifications,
+    smartMoving,
+    outpostBonusCollapsed,
+  } = UpdateSettingsSchema.parse(ctx.request.body);
 
   if (shinyLocked !== undefined) user.shiny_locked = shinyLocked;
   if (hideOnline !== undefined) user.hide_online = hideOnline;
   if (friendRequests !== undefined) user.friend_requests_off = !friendRequests;
   if (tiltedMap !== undefined) user.map_flat = !tiltedMap;
   if (smartMoving !== undefined) user.smart_moving_off = !smartMoving;
+  if (outpostBonusCollapsed !== undefined) user.outpost_bonus_collapsed = outpostBonusCollapsed;
   if (countryAsked) user.country_asked = true;
   if (notifications) user.notifications_off = mutedAfter(user.notifications_off, notifications);
 

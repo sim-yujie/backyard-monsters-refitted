@@ -385,6 +385,8 @@ describe("AccountMenu", () => {
         ["whats-new", "news", "support", "discord"],
         ["settings", "fullscreen", "report-bug", "replay"],
       ]);
+      // Daydream left the account menu for the More fan (owner, 5 Dec 2026).
+      expect(created.element.querySelector(".account-menu__yard-view")).toBeNull();
       expect([...created.element.querySelectorAll("[role=menuitem]")].map((item) => item.textContent)).not.toContain(
         "Profile",
       );

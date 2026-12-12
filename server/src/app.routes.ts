@@ -90,13 +90,15 @@ import { infernoTransferAction } from "./controllers/inferno/transfer.js";
 import { infernoMap } from "./controllers/inferno/infernoMap.js";
 import { infernoNeighbours } from "./controllers/inferno/infernoNeighbours.js";
 import { infernoView } from "./controllers/inferno/infernoView.js";
+import { wastelandDevAttack, wastelandHelp, wastelandState } from "./controllers/wasteland/wasteland.js";
+import { wastelandAttackStart, wastelandYardView } from "./controllers/wasteland/wastelandAttack.js";
 import { yardRoute } from "./controllers/yard/yardRoute.js";
 import { hccPeek } from "./controllers/yard/hccPeek.js";
 import { getNeighbours } from "./controllers/maproom/getNeighbours.js";
 import { getMapRoom1 } from "./controllers/maproom/getMapRoom1.js";
 import { presence, stayProtected } from "./controllers/maproom/presence.js";
 import { waveNextController, waveStatusController, waveSurrenderController } from "./controllers/events/waveEvents.js";
-import { raidDevDue, raidDevTrojan, raidEngage, raidFinish, raidFrequency, raidPrepare, raidStart, raidTrojan } from "./controllers/raid/raid.js";
+import { raidDevDue, raidDevFrostChain, raidDevTrojan, raidEngage, raidFinish, raidFrequency, raidPrepare, raidStart, raidTrojan } from "./controllers/raid/raid.js";
 import { botCheck, botCheckAnswer, botCheckForce, devCheckEnabled } from "./controllers/maproom/botCheck.js";
 
 import { getArea, getAreas } from "./controllers/maproom/v2/getArea.js";
@@ -288,6 +290,21 @@ router.post("/api/:apiVersion/bm/raid/frequency", apiVersion, verifyUserAuth, lo
 // DEV only, never mounted in production: the next raid is due now.
 if (devCheckEnabled()) {
   router.post("/api/:apiVersion/bm/raid/dev/due", apiVersion, verifyUserAuth, logRequest, raidDevDue);
+}
+// DEV only, never mounted in production: Frostmaw's Christmas chain fast-forwarded.
+if (devCheckEnabled()) {
+  router.post("/api/:apiVersion/bm/raid/dev/frostchain", apiVersion, verifyUserAuth, logRequest, raidDevFrostChain);
+}
+// The Frozen Wasteland (Frostmaw, `services/wasteland/`): the map screen and Call for help.
+router.get("/api/:apiVersion/bm/wasteland/state", apiVersion, verifyUserAuth, verifyAccountStatus, wastelandState);
+router.post("/api/:apiVersion/bm/wasteland/help", apiVersion, verifyUserAuth, verifyAccountStatus, logRequest, wastelandHelp);
+// Its attacks: the start (`controllers/wasteland/wastelandAttack.ts`); `/base/save` lands them (`wastelandLanding.ts`).
+router.post("/api/:apiVersion/bm/wasteland/attack/start", apiVersion, verifyUserAuth, verifyAccountStatus, logRequest, wastelandAttackStart);
+// A yard's View (owner, 12 Dec 2026): the yard as the next attack would find it, to look at only; reads only.
+router.get("/api/:apiVersion/bm/wasteland/view", apiVersion, verifyUserAuth, verifyAccountStatus, wastelandYardView);
+// DEV only, never mounted in production: a stand-in Wasteland attack until the fight's own route exists.
+if (devCheckEnabled()) {
+  router.post("/api/:apiVersion/bm/wasteland/dev/attack", apiVersion, verifyUserAuth, logRequest, wastelandDevAttack);
 }
 // DEV only, never mounted in production: a Trojan Horse now (#324).
 if (devCheckEnabled()) {

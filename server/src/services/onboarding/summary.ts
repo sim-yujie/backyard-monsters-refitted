@@ -1,6 +1,7 @@
 import type { Save } from "../../database/models/save.model.js";
 import { goalsReady } from "../goals/summary.js";
 import {
+  guideSkippable,
   readOnboarding,
   type CampState,
   type GrantRecord,
@@ -26,6 +27,11 @@ export interface OnboardingSummary {
      * at it after a reload.
      */
     building?: number;
+    /**
+     * Whether Bob shows Skip: only for a guide started before Skip was taken
+     * away (`guideSkippable`, owner 11 Dec 2026). Absent once the guide is over.
+     */
+    canSkip?: boolean;
   };
   /** The private practice camp: `none`, `open` or `removed`. */
   camp: CampState;
@@ -61,6 +67,7 @@ export const onboardingSummary = (save: Save): OnboardingSummary => {
       state,
       ...(open && step !== undefined && { step }),
       ...(building !== undefined && { building }),
+      ...(open && { canSkip: guideSkippable(onboarding) }),
     },
     camp: onboarding.camp.state,
     goalsReady: goalsReady(save, onboarding),

@@ -44,6 +44,7 @@ mock.module("../../server.js", () => ({
 }));
 
 const { getAllianceMembers } = await import("./allianceMembers.js");
+const { myAllianceMembers } = await import("../../controllers/alliance/myAllianceMembers.js");
 const { lastActionKey, lastSeenKey } = await import("../user/online.js");
 
 const BASE = 993_800;
@@ -94,6 +95,13 @@ const markOnline = async (userid: number) => {
   await redis.setex(lastActionKey(userid), 600, String(now));
 };
 
+// Once, after both blocks: leaves no test rows behind.
+afterAll(async () => {
+  if (!orm) return;
+  await clear();
+  await orm.close(true);
+});
+
 describe.skipIf(!enabled)("the alliance Members tab's last seen", () => {
   beforeEach(async () => {
     await clear();
@@ -101,12 +109,6 @@ describe.skipIf(!enabled)("the alliance Members tab's last seen", () => {
       `INSERT INTO bym.alliance (id, name, leader_userid, leader_name, world_id, created_at) VALUES (?, 'zz_ls_alliance', ?, ?, 'w', now())`,
       [ALLIANCE, LEADER, `zz_ls_${LEADER}`]
     );
-  });
-
-  afterAll(async () => {
-    if (!orm) return;
-    await clear();
-    await orm.close(true);
   });
 
   const seenBy = async () => Object.fromEntries((await getAllianceMembers(ALLIANCE)).map((m) => [m.user_id, m.seen]));
@@ -160,5 +162,106 @@ describe.skipIf(!enabled)("the alliance Members tab's last seen", () => {
     expect(queries).toBe(few);
     expect(few).toBeGreaterThan(0);
     expect(few).toBeLessThanOrEqual(3);
+  });
+});
+
+/**
+ * The Leader's and Officers' member activity (owner, 9 Dec 2026): helped today
+ * (UTC day) and the outposts each member holds, sent to those two ranks only.
+ */
+describe.skipIf(!enabled)("the alliance Members tab's activity", () => {
+  const [leader, officer, member, idle] = USERS as [number, number, number, number];
+
+  /** Gives a member a rank and `count` outposts on their main yard's list. */
+  const setUp = async (userid: number, role: string, count: number) => {
+    await addMember(userid, 0.1);
+    const outposts = Array.from({ length: count }, (_, i) => [100 + i, 200 + i, `op_${userid}_${i}`]);
+    await sql(`UPDATE bym."user" SET alliance_role = ? WHERE userid = ?`, [role, userid]);
+    await sql(`UPDATE bym.save SET outposts = ?::jsonb WHERE userid = ? AND type = 'main'`, [JSON.stringify(outposts), userid]);
+  };
+
+  const helped = (userid: number, day: string, quests: number, helps: number) =>
+    sql(
+      `INSERT INTO bym.alliance_contribution (alliance_id, userid, day, quest_points, goal_helps) VALUES (?, ?, ?::date, ?, ?)`,
+      [ALLIANCE, userid, day, quests, helps]
+    );
+
+  /** The Members tab as the given player asks for it, through the route's controller. */
+  const askAs = async (userid: number, role: string) => {
+    const ctx = { authUser: { userid, alliance_id: ALLIANCE, alliance_role: role }, status: 0, body: null as any };
+    await myAllianceMembers(ctx as any, async () => {});
+    return ctx.body.members as Record<string, any>[];
+  };
+
+  beforeEach(async () => {
+    await clear();
+    await sql(
+      `INSERT INTO bym.alliance (id, name, leader_userid, leader_name, world_id, created_at) VALUES (?, 'zz_ls_alliance', ?, ?, 'w', now())`,
+      [ALLIANCE, LEADER, `zz_ls_${LEADER}`]
+    );
+    await setUp(leader, "leader", 4);
+    await setUp(officer, "officer", 1);
+    await setUp(member, "member", 0);
+    await setUp(idle, "member", 7);
+  });
+
+  test("a plain Member never receives activity or outposts", async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    await helped(officer, today, 2, 0);
+    const members = await askAs(member, "member");
+    expect(members).toHaveLength(4);
+    for (const row of members) expect(row.activity).toBeUndefined();
+    const body = JSON.stringify(members);
+    expect(body).not.toContain("activity");
+    expect(body).not.toContain("outpost");
+    expect(body).not.toContain("helped");
+  });
+
+  test("an Officer and the Leader receive it, with the right counts", async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    await helped(officer, today, 2, 0);
+    // 35% of one goal (1,000,000 units a goal), and a tiny share that still shows as 1%.
+    await helped(member, today, 0, 350_000);
+    await helped(leader, today, 0, 40);
+
+    for (const [viewer, role] of [
+      [officer, "officer"],
+      [leader, "leader"],
+    ] as const) {
+      const byId = Object.fromEntries((await askAs(viewer, role)).map((m) => [m.user_id, m.activity]));
+      expect(byId[leader]).toEqual({ helped_today: true, quests_today: 0, goal_share_today: 1, outposts: 4 });
+      expect(byId[officer]).toEqual({ helped_today: true, quests_today: 2, goal_share_today: 0, outposts: 1 });
+      expect(byId[member]).toEqual({ helped_today: true, quests_today: 0, goal_share_today: 35, outposts: 0 });
+      expect(byId[idle]).toEqual({ helped_today: false, quests_today: 0, goal_share_today: 0, outposts: 7 });
+    }
+    // The count only: the outposts' places are never sent.
+    const body = JSON.stringify(await askAs(leader, "leader"));
+    expect(body).not.toContain("op_");
+    expect(body).not.toContain('"outposts":[');
+  });
+
+  test("today is the UTC day, whatever the hour", async () => {
+    await helped(officer, "2026-12-09", 1, 0);
+    await helped(member, "2026-12-10", 1, 0);
+    const helpedAt = async (iso: string) => {
+      const now = Math.floor(Date.parse(iso) / 1000);
+      const roster = await getAllianceMembers(ALLIANCE, { activity: true, now });
+      return roster.filter((m) => m.activity?.helped_today).map((m) => m.user_id);
+    };
+    // 23:59:59 UTC on the 9th (already the 10th in Asia): the 9th's help.
+    expect(await helpedAt("2026-12-09T23:59:59Z")).toEqual([officer]);
+    // 00:00:00 UTC on the 10th (still the 9th in America): the 10th's.
+    expect(await helpedAt("2026-12-10T00:00:00Z")).toEqual([member]);
+    // A day with no help: nobody.
+    expect(await helpedAt("2026-12-11T12:00:00Z")).toEqual([]);
+  });
+
+  test("activity costs one read more, however many members", async () => {
+    queries = 0;
+    await getAllianceMembers(ALLIANCE);
+    const plain = queries;
+    queries = 0;
+    await getAllianceMembers(ALLIANCE, { activity: true });
+    expect(queries).toBe(plain + 1);
   });
 });

@@ -18,6 +18,7 @@ import {
   AttackSession,
   combatKind,
   devDescentYard,
+  devFrostmawOf,
   LIVE_SPEEDS,
   PLAYBACK_SPEEDS,
   type AttackSessionState,
@@ -570,10 +571,17 @@ export class AttackScene implements Scene {
       ...(import.meta.env.DEV ? devSkins(window.location.search) : {}),
       // Dev only, a practice fight: the frost skins fight with frost too (beta 10).
       ...(import.meta.env.DEV && this.practice ? devFrostOf(window.location.search) : {}),
+      // Dev only, a practice fight: `?frostmaw=1` the Frostmaw rules, `?throne=1` the Throne's Krampus too.
+      ...(import.meta.env.DEV && this.practice ? devFrostmawOf(window.location.search) : {}),
       // Dev only, the local test game's Champion Arena (`?arena=1`): Krampus may attack.
       ...(import.meta.env.DEV && this.run?.arena ? { devWildChampions: true } : {}),
     });
     this.session = session;
+    // Dev only: `__devFling(x, y, { C1: 4 })` drops at a yard point, as a tap does (a filmed practice fight).
+    if (import.meta.env.DEV) {
+      (globalThis as Record<string, unknown>)["__devFling"] = (x: number, y: number, monsters: Record<string, number>) =>
+        session.appendFling({ x, y, monsters });
+    }
     this.unsubscribe = session.subscribe((state) => this.onSessionChange(state));
     this.refreshStrip(session.state());
     this.refreshStatus(session.state());
@@ -687,7 +695,16 @@ export class AttackScene implements Scene {
             },
           }
         : {}),
-      ...(this.raidRun ? { raid: this.raidRun, goToYard: () => context.goTo(SceneName.YARD) } : {}),
+      ...(this.raidRun
+        ? {
+            raid: this.raidRun,
+            goToYard: () => {
+              // Moloch's raid on the Inferno yard (beta 11) goes back to the Inferno yard.
+              if (target.infernoRaid) backToInferno(false);
+              context.goTo(SceneName.YARD);
+            },
+          }
+        : {}),
       openWatch: (run: WatchRun) => {
         setWatchRun(run);
         context.goTo(SceneName.WATCH);
@@ -805,7 +822,7 @@ export class AttackScene implements Scene {
           : "Test attack"
       : this.raiding
         ? this.raidRun
-          ? isMolochRaid(this.raidRun.raid)
+          ? isMolochRaid(this.raidRun.raid) || this.raidRun.raid.inferno
             ? MOLOCH_RAID_TITLE
             : this.raidRun.wave
               ? this.raidRun.wave.title
@@ -1249,7 +1266,7 @@ export class AttackScene implements Scene {
       return;
     }
     if (this.raiding) {
-      const raiders = isMolochRaid(this.raidRun?.raid) ? MOLOCH_RAIDERS : "Wild monsters";
+      const raiders = isMolochRaid(this.raidRun?.raid) || this.raidRun?.raid.inferno ? MOLOCH_RAIDERS : "Wild monsters";
       status.textContent =
         state.phase === "ended"
           ? "The raid is over."

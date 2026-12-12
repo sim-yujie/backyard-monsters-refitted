@@ -503,6 +503,8 @@ export interface ShopOffer {
 export interface RepairAllOffer {
   /** How many buildings it heals. */
   readonly count: number;
+  /** How many of those are already repairing (free, within the hour). */
+  readonly repairing: number;
   readonly price: number;
   readonly blocked: string | null;
 }
@@ -609,7 +611,12 @@ export const repairAllOffer = (reader: YardStoreReader): RepairAllOffer | null =
   const damaged = damagedAt(reader.save, reader.now());
   if (damaged.length === 0) return null;
   const price = repairNowPrice(damaged);
-  return { count: damaged.length, price, blocked: reader.credits < price ? NOT_ENOUGH_SHINY : null };
+  return {
+    count: damaged.length,
+    repairing: damaged.filter((damage) => damage.repairing).length,
+    price,
+    blocked: reader.credits < price ? NOT_ENOUGH_SHINY : null,
+  };
 };
 
 /** When the yard's damage protection ends, or null when it has none now. */

@@ -131,6 +131,8 @@ export interface AccountResponse extends ApiEnvelope {
     notificationsOff?: string[];
     /** Smart moving for hand attacks (beta 9): on unless the player turned it off. */
     smartMoving?: boolean;
+    /** The outpost view's bonus panel folded, for every outpost (owner 9 Dec 2026). */
+    outpostBonusCollapsed?: boolean;
   };
 }
 
@@ -150,6 +152,7 @@ export interface SettingsResponse extends ApiEnvelope {
     tiltedMap?: boolean;
     mapHexShape?: "flat" | "pointy";
     smartMoving?: boolean;
+    outpostBonusCollapsed?: boolean;
   };
 }
 
@@ -951,6 +954,18 @@ export interface BaseLoadResponse extends ApiEnvelope {
    */
   landfeature?: number;
   /**
+   * The owner's own outpost build load, with the neighbour bonus on: the
+   * friendly cells around the outpost (`docs/mr2-neighbours.md`), for the
+   * outpost view's bonus chips. Absent with none. An attack load's copy is
+   * in the defence (`defenderforces.neighbours`).
+   */
+  cellneighbours?: number;
+  /**
+   * The owner's own outpost build load: whether the player folded the outpost
+   * view's bonus panel, one choice for every outpost (`user.outpost_bonus_collapsed`).
+   */
+  outpostbonuscollapsed?: boolean;
+  /**
    * On an attack load: the defence the battle is fought against, as the
    * server keeps it for its replay (issue #195): each bunker's garrison, the
    * defender's academy levels and the champion in its cage. Read with
@@ -969,6 +984,19 @@ export interface BaseLoadResponse extends ApiEnvelope {
    * emergence just raised it to (`docs/design/inferno.md` §2.2).
    */
   infernostate?: InfernoLoadState;
+  /**
+   * Only on the owner's build-mode load of their own main yard, and only while
+   * a Frostmaw run is on (owner, 8 Dec 2026): the Christmas chain's step, the
+   * storm (and watcher) this load played, and the watcher's footprints
+   * (`game/raid/frostChain.ts`).
+   */
+  frostchain?: FrostChainLoadState;
+  /**
+   * A Frostmaw yard of the Frozen Wasteland, served for an attack
+   * (`POST /bm/wasteland/attack/start`): drawn with the frost yard's own looks
+   * where it has them (`buildingArtTiers.ts` `FROST_YARD_ART`).
+   */
+  frostmaw?: boolean;
   /**
    * Only on the owner's build-mode load of their own main yard, when this
    * load landed a wild monster raid whose finish was still on its way (patch
@@ -1527,6 +1555,12 @@ export interface Onboarding {
     step?: string;
     /** The building the guide paid for and has not finished yet, by id. */
     building?: number;
+    /**
+     * Whether Bob may offer Skip: only a guide started before Skip was taken
+     * away (owner, 11 Dec 2026). Absent once the guide is over; absent while
+     * it runs reads as no Skip.
+     */
+    canSkip?: boolean;
   };
   camp: CampState;
   /** Goals ready to claim: the Goals button's badge. */
@@ -1763,4 +1797,22 @@ export interface ShopBuyReport {
   resource?: "r1" | "r2" | "r3" | "r4";
   amount?: number;
   inferno?: boolean;
+}
+
+/** The load answer's `frostchain` (server `frostChainOnLoad.ts` `frostChainLoadState`). */
+export interface FrostChainLoadState {
+  /** The last step done in the run on now, 0-5. */
+  readonly step: number;
+  /** Step 1 or 2 played on this load: the storm for this visit (and at 2 the watcher). */
+  readonly played: number | null;
+  /** The watcher's footprints lie at the yard's north edge (step 2 done, step 3 not yet). */
+  readonly footprints: boolean;
+  /** Unix seconds the next step may come; null once all five are done. */
+  readonly nextAt: number | null;
+  /**
+   * The Frozen Rift is open at the yard's north edge (step 5 landed in this run,
+   * won or lost): tapping it opens the Frozen Wasteland's map. Absent from an
+   * older server.
+   */
+  readonly rift?: boolean;
 }

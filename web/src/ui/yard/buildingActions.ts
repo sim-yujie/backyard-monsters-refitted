@@ -26,6 +26,7 @@ import { GENERAL_STORE_TYPE } from "@/game/yard/shop";
 import { researchOn } from "@/game/monsters/lab";
 import { siteOfType } from "@/game/siege/siege";
 import { costLessBy, weekendPercent } from "@/game/weekend";
+import { isTribeEditing } from "@/game/tribeEditor/tribeEditSession";
 import {
   isSurfaceInferno,
   purseFunds,
@@ -93,9 +94,13 @@ export const SPEEDUP_PRICE: Readonly<Record<"SP2" | "SP3", number>> = { SP2: 20,
 const SPEEDUP_SECONDS: Readonly<Record<"SP2" | "SP3", number>> = { SP2: 3_600, SP3: 7_200 };
 
 /**
- * Where a yard keeps free SP2/SP3 speed-ups won from events: `storedata[key].q`
- * (server `game-data/events/eventRewards.ts` `FREE_SPEEDUP_KEYS`). The server
- * spends one of these before any Shiny (`controllers/yard/speedup.ts`).
+ * Where free SP2/SP3 speed-ups won from events and quests are counted:
+ * `storedata[key].q` (server `game-data/events/eventRewards.ts`
+ * `FREE_SPEEDUP_KEYS`). The server spends one of these before any Shiny
+ * (`controllers/yard/speedup.ts`). They are the account's, kept on the main
+ * yard; an own outpost or Inferno yard is served with the main yard's count in
+ * its `storedata` (server `services/yard/freeSpeedups.ts`), so every yard
+ * reads it the same way and spends from the one count (owner, 9 Dec 2026).
  */
 const FREE_SPEEDUP_KEYS: Readonly<Record<"SP2" | "SP3", string>> = { SP2: "FREESP2", SP3: "FREESP3" };
 
@@ -408,6 +413,23 @@ export const upgradeOffer = (
       instant: type !== MAP_ROOM_TYPE && !wall,
       gate: { reason: "maxLevel", level: from },
       instantGate: { reason: "maxLevel", level: from },
+      inferno: isSurfaceInferno(type, context.yard.kind),
+    };
+  }
+
+  // The tribe yard editor (LOCAL only): every step free and at once, whatever
+  // the Town Hall, the workers or the purse (owner, 6 Dec 2026). The editor
+  // bar also sets any level directly.
+  if (isTribeEditing()) {
+    return {
+      from,
+      to: from + 1,
+      cost: ZERO,
+      seconds: 0,
+      instantPrice: 0,
+      instant: false,
+      gate: null,
+      instantGate: null,
       inferno: isSurfaceInferno(type, context.yard.kind),
     };
   }

@@ -116,6 +116,11 @@ export interface ReplayInput {
    * beta 10): set from the target the server handed out, never the page's.
    */
   readonly frostDefenders?: boolean;
+  /**
+   * The bunkers' monsters are the frost tribe's (`BattleOptions.frostBunkers`,
+   * a Frozen Wasteland yard): set from the defence the server served.
+   */
+  readonly frostBunkers?: boolean;
   /** False keeps the fractions of health the rules before kept (`BattleOptions.wholeHealth`). */
   readonly wholeHealth?: boolean;
   /** Another main-yard Spurtz rule (`BattleOptions.spurtzHatch`), for tests and balance runs. */
@@ -138,6 +143,12 @@ export interface ReplayInput {
    * rules before patch 10.2 did (`BattleOptions.wallStopsChase`).
    */
   readonly wallStopsChase?: boolean;
+  /**
+   * False lays the pathing grid out from each building's anchor cell and lets
+   * a creep cut wall corners, as the rules before the owner's 9 Dec 2026 fix
+   * did (`BattleOptions.footprintCells`).
+   */
+  readonly footprintCells?: boolean;
 }
 
 /**
@@ -288,12 +299,14 @@ export const replayAttack = (input: ReplayInput): ReplayOutcome => {
       : {}),
     ...(input.flashKrallen === false ? { flashKrallen: false } : {}),
     ...(input.frostDefenders === true ? { frostDefenders: true } : {}),
+    ...(input.frostBunkers === true ? { frostBunkers: true } : {}),
     ...(input.wholeHealth === false ? { wholeHealth: false } : {}),
     ...(input.spurtzHatch ? { spurtzHatch: input.spurtzHatch } : {}),
     ...(input.spurtzReload !== undefined ? { spurtzReload: input.spurtzReload } : {}),
     ...(input.wholeZombieHealth === false ? { wholeZombieHealth: false } : {}),
     ...(input.powerlessKorath === true ? { powerlessKorath: true } : {}),
     ...(input.wallStopsChase === false ? { wallStopsChase: false } : {}),
+    ...(input.footprintCells === false ? { footprintCells: false } : {}),
   };
 
   const battle = createBattle(yard, options);

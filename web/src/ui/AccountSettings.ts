@@ -18,6 +18,19 @@
  */
 
 import { reduceEffects, setReduceEffects } from "@/game/attack/juice";
+import { setWeatherChoice, WEATHER_CHOICES, weatherChoice, type WeatherChoice } from "@/game/yard/ambient/weather";
+import {
+  LOOK_CHOICES,
+  lookChoice,
+  setLookChoice,
+  setTimeChoice,
+  TIME_CHOICES,
+  timePick,
+  type TimeChoice,
+} from "@/game/yard/ambient/yardChoice";
+import { DEFAULT_TAKE_ID } from "@/game/yard/ambient/takes";
+import { ambientSoundOn, setAmbientSoundOn } from "@/game/sound/ambientSound";
+import { livingYardOn } from "@/game/yard/ambient/ship";
 import type { AvatarPicker } from "@/ui/AvatarPicker";
 import { OwnProfileSection } from "@/ui/profile/OwnProfileSection";
 import type { ProfileApi } from "@/ui/profile/OwnProfileControls";
@@ -39,7 +52,7 @@ import { CountryPicker } from "@/ui/CountryPicker";
 import "@/ui/styles/country.css";
 import { ApiError, NetworkError } from "@/api/http";
 import { usernameProblem } from "@/game/account/rules/accountRules";
-import { saveClassicLook, savedClassicLook, saveMusicChoice, savedMusicChoice, type MusicChoice } from "@/game/classicLook";
+import { classicLook, saveClassicLook, savedClassicLook, saveMusicChoice, savedMusicChoice, type MusicChoice } from "@/game/classicLook";
 import { setWorldChatOn, worldChatOn } from "@/game/chat/worldChatSetting";
 import { effectsQuality, screenShakeOn, setEffectsQuality, setScreenShake, type EffectsQuality } from "@/game/attack/juice";
 import {
@@ -55,6 +68,8 @@ import { noteShinyLock } from "@/game/shinyLock";
 import { savedFontChoice, setFontChoice, type FontChoice } from "@/ui/fontChoice";
 import { Popup } from "@/ui/Popup";
 import { reportLook } from "@/app/lookReport";
+import { applyByReload, RELOAD_TEXT } from "@/app/settingsReload";
+import { settingsOpenAt, type SettingsPlace } from "@/app/settingsReopen";
 import { groundPicker } from "./groundPicker";
 import { NOTIFICATION_SETTINGS_TEXT, notificationSettingsSection } from "@/ui/notifications/NotificationSettings";
 
@@ -122,14 +137,12 @@ export const SETTINGS_TEXT = {
   lookLabel: "Style",
   lookModern: "Modern",
   lookClassic: "Classic (original Flash)",
-  lookHint: "Classic shows and plays the game as the original did. Applies after a reload.",
-  lookSaved: "Saved. Reload the page to see the change.",
+  lookHint: "Classic shows and plays the game as the original did. The game reloads to switch.",
   musicLabel: "Music",
   musicStyle: "Same as Style",
   musicNew: "New",
   musicFlash: "Original Flash",
   musicHint: "The yard tune, whatever the Style.",
-  musicSaved: "Saved. Reload the page to hear the change.",
   lookFailed: "Could not save this in your browser. Check that site data is allowed.",
   fontLabel: "Font",
   fontGame: "Game font",
@@ -140,6 +153,27 @@ export const SETTINGS_TEXT = {
     clear: "Game letters for titles, plainer letters for the rest.",
     readable: "Plain letters that are easy to tell apart, everywhere.",
   },
+  yardTitle: "Your yard",
+  yardLookLabel: "Look",
+  yardTimeLabel: "Daydream time",
+  yardTime: { real: "Real", dawn: "Dawn", day: "Day", dusk: "Dusk", night: "Night", fast: "Fast" } as Record<TimeChoice, string>,
+  yardTimeHint: "Only in Daydream. Play is always day.",
+  yardTimeFastHint: "Only in Daydream: a day and night in 24 minutes.",
+  weatherLabel: "Weather",
+  weather: {
+    auto: "Auto",
+    clear: "Clear",
+    sunny: "Sunny",
+    cloudy: "Cloudy",
+    windy: "Windy",
+    drizzle: "Drizzle",
+    rain: "Rain",
+    snow: "Snow",
+    snowstorm: "Snowstorm",
+  } as Record<WeatherChoice, string>,
+  weatherHint: "Auto changes by itself, with the time of year.",
+  weatherSoundsLabel: "Weather sounds",
+  weatherSoundsHint: "Soft rain, wind and night sounds in your yard, at the sound volume.",
   downloadLabel: "Quality",
   downloadHigh: "High",
   downloadMedium: "Medium",
@@ -157,7 +191,6 @@ export const SETTINGS_TEXT = {
   downloadHintTouchHigh: "On phones and tablets, High uses lighter monsters.",
   /** A level safe mode put the game on (`game/safeMode.ts`), not picked. */
   downloadHintSafeMode: "Lowered because loading failed twice. Pick a level to change it.",
-  downloadSaved: "Saved. Monsters already on screen change after a reload.",
 } as const;
 
 /** "You can change your username again on 3 Mar 2027." for the cooldown line. */
@@ -187,6 +220,12 @@ export interface AccountSettingsOptions {
    * it the tab has only the picker. `api` is for tests.
    */
   readonly profile?: { readonly userid: number; readonly api?: ProfileApi };
+  /**
+   * Where Settings was when its own reload fired (owner, 11 Dec 2026): it
+   * opens on that tab, scrolled as it was, the changed row focused
+   * (`app/settingsReopen.ts`).
+   */
+  readonly place?: SettingsPlace;
 }
 
 type SettingsTab = "account" | "look" | "social" | "notifications";
@@ -198,12 +237,22 @@ const SETTINGS_TABS: readonly { id: SettingsTab; label: string; short?: string }
   { id: "notifications", label: SETTINGS_TEXT.tabNotifications, short: SETTINGS_TEXT.tabNotificationsShort },
 ];
 
+interface SettingsTabs {
+  readonly panes: Record<SettingsTab, HTMLElement>;
+  /** The box the panes scroll in. */
+  readonly scroll: HTMLElement;
+  readonly active: () => SettingsTab;
+  readonly show: (id: SettingsTab) => void;
+}
+
+const isSettingsTab = (id: string): id is SettingsTab => SETTINGS_TABS.some((tab) => tab.id === id);
+
 /**
- * The tab strip and its four panes, the Account tab showing; returns the
- * panes. Only the panes scroll, in their own box under the strip, so the tabs
- * never scroll out of sight (owner, 6 Nov 2026).
+ * The tab strip and its four panes, the Account tab showing. Only the panes
+ * scroll, in their own box under the strip, so the tabs never scroll out of
+ * sight (owner, 6 Nov 2026).
  */
-const settingsTabs = (body: HTMLElement): Record<SettingsTab, HTMLElement> => {
+const settingsTabs = (body: HTMLElement): SettingsTabs => {
   const strip = document.createElement("div");
   strip.className = "tabs tab-row account-settings__tabs";
   strip.setAttribute("role", "tablist");
@@ -268,23 +317,69 @@ const settingsTabs = (body: HTMLElement): Record<SettingsTab, HTMLElement> => {
   scroll.append(panes.account, panes.look, panes.social, panes.notifications);
   body.append(strip, scroll);
   show(active);
-  return panes;
+  return { panes, scroll, active: () => active, show };
+};
+
+/** The control whose change last reloaded the game, by id (`reloadWords`). */
+let reloadRow: string | null = null;
+
+/** How far below the scroll box's top `row` shows, in pixels. */
+const rowTopIn = (scroll: HTMLElement, row: HTMLElement): number =>
+  row.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
+
+/** Where this Settings is now, for the reload (`app/settingsReopen.ts`); null once it is gone. */
+const placeOf = (popup: Popup, tabs: SettingsTabs): SettingsPlace | null => {
+  if (!popup.element.isConnected) return null;
+  const row = reloadRow ? popup.element.querySelector<HTMLElement>(`#${reloadRow}`) : null;
+  return {
+    tab: tabs.active(),
+    scroll: tabs.scroll.scrollTop,
+    row: row ? reloadRow : null,
+    rowTop: row ? rowTopIn(tabs.scroll, row) : null,
+  };
+};
+
+/**
+ * Back where Settings was before its reload: the tab, the changed row at the
+ * same height in the box (else the same offset), and that row focused.
+ */
+const restorePlace = (popup: Popup, tabs: SettingsTabs, place: SettingsPlace): void => {
+  if (!isSettingsTab(place.tab)) return;
+  tabs.show(place.tab);
+  tabs.scroll.scrollTop = place.scroll;
+  const row = place.row ? popup.element.querySelector<HTMLElement>(`#${place.row}`) : null;
+  if (!row || row.closest("[hidden]")) return;
+  const settle = (): void => {
+    if (place.rowTop !== null) tabs.scroll.scrollTop += rowTopIn(tabs.scroll, row) - place.rowTop;
+  };
+  settle();
+  row.focus({ preventScroll: true });
+  // The game's fonts may still be on their way and move the row: put it back once they are in.
+  void document.fonts?.ready.then(() => {
+    if (popup.element.isConnected && document.activeElement === row) settle();
+  });
 };
 
 /** Opens the dialog; returns it so a caller can close it. */
 export const openAccountSettings = (options: AccountSettingsOptions): Popup => {
   let ownProfile: OwnProfileSection | null = null;
+  let closed = (): void => undefined;
   const popup = new Popup({
     title: SETTINGS_TEXT.title,
     className: "account-settings-popup",
-    onClose: () => ownProfile?.destroy(),
+    onClose: () => {
+      closed();
+      ownProfile?.destroy();
+    },
   });
   const body = document.createElement("div");
   body.className = "account-settings";
   const status = document.createElement("p");
   status.className = "field__hint";
   status.textContent = "Loading…";
-  const panes = settingsTabs(body);
+  const tabs = settingsTabs(body);
+  const { panes } = tabs;
+  reloadRow = null;
   // The profile loads on its own; the picker and the Look and sound tab need
   // nothing from the account's load.
   if (options.profile) {
@@ -297,8 +392,11 @@ export const openAccountSettings = (options: AccountSettingsOptions): Popup => {
     panes.account.append(ownProfile.element);
   } else if (options.avatarPicker) panes.account.append(options.avatarPicker.element);
   panes.account.append(status);
-  panes.look.append(lookSection(), effectsSection());
+  panes.look.append(lookSection(), ...(livingYardOn() && !classicLook() ? [yardSection()] : []), effectsSection());
   popup.setContent(body).mount(options.container);
+  // A Style, Music or Monster detail reload while this is open brings it back here (owner, 11 Dec 2026).
+  closed = settingsOpenAt(() => placeOf(popup, tabs));
+  if (options.place) restorePlace(popup, tabs, options.place);
   void ownProfile?.load();
 
   fetchAccount().then(
@@ -681,6 +779,129 @@ const effectsSection = (): HTMLElement => {
   return section;
 };
 
+/** A labelled select row (`account-settings__toggle`), with its hint line under it. */
+const selectRow = (
+  id: string,
+  label: string,
+  options: readonly (readonly [value: string, text: string])[],
+  value: string,
+  hintText: string,
+): { row: HTMLElement; select: HTMLSelectElement; hint: HTMLParagraphElement } => {
+  const row = document.createElement("label");
+  row.className = "account-settings__toggle";
+  const words = document.createElement("span");
+  words.textContent = label;
+  const select = document.createElement("select");
+  select.id = id;
+  select.className = "account-settings__select";
+  for (const [optionValue, text] of options) {
+    const option = document.createElement("option");
+    option.value = optionValue;
+    option.textContent = text;
+    select.append(option);
+  }
+  select.value = value;
+  row.append(words, select);
+  const hint = document.createElement("p");
+  hint.className = "field__hint";
+  hint.id = `${id}-hint`;
+  hint.setAttribute("aria-live", "polite");
+  hint.textContent = hintText;
+  select.setAttribute("aria-describedby", hint.id);
+  return { row, select, hint };
+};
+
+/**
+ * The living yard (owner, 5 Dec 2026), Modern look only: the Look (Light, Buttercup,
+ * Bluebell, Russet), the Daydream time (Real, Dawn, Day, Dusk, Night, Fast; owner, 6 Dec
+ * 2026: normal play is always day) and the Weather (Auto
+ * or one of eight), kept in this browser and shown at once
+ * (`game/yard/ambient/yardChoice.ts`, `weather.ts`), and the "Weather sounds"
+ * switch (`game/sound/ambientSound.ts`). In production since beta 11; gone
+ * again if the living yard is switched off (`game/yard/ambient/ship.ts`).
+ */
+const yardSection = (): HTMLElement => {
+  const section = document.createElement("div");
+  section.className = "account-settings__section";
+  section.id = "settings-yard";
+  const heading = document.createElement("h3");
+  heading.className = "account-settings__heading";
+  heading.textContent = SETTINGS_TEXT.yardTitle;
+
+  const look = selectRow(
+    "settings-yard-look",
+    SETTINGS_TEXT.yardLookLabel,
+    LOOK_CHOICES.map((one) => [one.id, one.label] as const),
+    lookChoice() ?? DEFAULT_TAKE_ID,
+    "",
+  );
+  look.hint.hidden = true;
+  look.select.addEventListener("change", () => {
+    const saved = setLookChoice(look.select.value);
+    look.hint.hidden = saved;
+    look.hint.textContent = saved ? "" : SETTINGS_TEXT.lookFailed;
+    look.hint.classList.toggle("field__hint--error", !saved);
+  });
+
+  const timeHint = (choice: TimeChoice): string => (choice === "fast" ? SETTINGS_TEXT.yardTimeFastHint : SETTINGS_TEXT.yardTimeHint);
+  const time = selectRow(
+    "settings-yard-time",
+    SETTINGS_TEXT.yardTimeLabel,
+    TIME_CHOICES.map((choice) => [choice, SETTINGS_TEXT.yardTime[choice]] as const),
+    timePick().choice,
+    timeHint(timePick().choice),
+  );
+  time.select.addEventListener("change", () => {
+    const choice = time.select.value as TimeChoice;
+    const saved = setTimeChoice(choice);
+    time.hint.textContent = saved ? timeHint(choice) : SETTINGS_TEXT.lookFailed;
+    time.hint.classList.toggle("field__hint--error", !saved);
+  });
+
+  const weather = selectRow(
+    "settings-weather",
+    SETTINGS_TEXT.weatherLabel,
+    WEATHER_CHOICES.map((choice) => [choice, SETTINGS_TEXT.weather[choice]] as const),
+    weatherChoice(),
+    SETTINGS_TEXT.weatherHint,
+  );
+  weather.select.addEventListener("change", () => {
+    const saved = setWeatherChoice(weather.select.value as WeatherChoice);
+    weather.hint.textContent = saved ? SETTINGS_TEXT.weatherHint : SETTINGS_TEXT.lookFailed;
+    weather.hint.classList.toggle("field__hint--error", !saved);
+  });
+
+  const soundRow = document.createElement("label");
+  soundRow.className = "account-settings__toggle";
+  const sound = document.createElement("input");
+  sound.type = "checkbox";
+  sound.id = "settings-weather-sounds";
+  sound.checked = ambientSoundOn();
+  const soundWords = document.createElement("span");
+  soundWords.textContent = SETTINGS_TEXT.weatherSoundsLabel;
+  soundRow.append(sound, soundWords);
+  const soundHint = document.createElement("p");
+  soundHint.className = "field__hint";
+  soundHint.id = "settings-weather-sounds-hint";
+  soundHint.textContent = SETTINGS_TEXT.weatherSoundsHint;
+  sound.setAttribute("aria-describedby", soundHint.id);
+  sound.addEventListener("change", () => setAmbientSoundOn(sound.checked));
+
+  section.append(heading, look.row, look.hint, time.row, time.hint, weather.row, weather.hint, soundRow, soundHint);
+  return section;
+};
+
+/**
+ * A Style, Music or Quality change is saved, and the game reloads to show it
+ * (owner, 9 Dec 2026: no more "Reload the page"): "Applying…", or what it
+ * waits for (a fight, unsaved Yard Planner work; `app/settingsReload.ts`).
+ */
+const reloadWords = (row: string): string => {
+  reloadRow = row;
+  const held = applyByReload();
+  return held ? RELOAD_TEXT.waits[held] : RELOAD_TEXT.applying;
+};
+
 /** What a level does, in a line; High on a phone or tablet says its monsters are the lighter ones. */
 const levelHint = (level: Quality): string =>
   level === "high" && isTouchDevice() ? SETTINGS_TEXT.downloadHintTouchHigh : SETTINGS_TEXT.downloadHint[level];
@@ -727,7 +948,8 @@ const downloadRow = (): HTMLElement[] => {
     const level = select.value as Quality;
     setQuality(level);
     reportLook();
-    hint.textContent = `${levelHint(level)} ${SETTINGS_TEXT.downloadSaved}`;
+    // The monsters on screen were drawn at the old level: the game reloads (owner, 9 Dec 2026).
+    hint.textContent = `${levelHint(level)} ${reloadWords(select.id)}`;
   });
   return [row, hint];
 };
@@ -735,7 +957,8 @@ const downloadRow = (): HTMLElement[] => {
 /**
  * Look and sound (owner, 28 Oct 2026): Modern, or Classic, the game as Flash
  * looked and sounded wherever Flash had a version (`game/classicLook.ts`).
- * The yard is already drawn, so the choice shows from the next load.
+ * The yard is already drawn, so a change reloads the game (owner, 9 Dec 2026:
+ * by itself, never mid-fight; `app/settingsReload.ts`).
  */
 const lookSection = (): HTMLElement => {
   const section = document.createElement("div");
@@ -773,7 +996,7 @@ const lookSection = (): HTMLElement => {
   look.addEventListener("change", () => {
     const saved = saveClassicLook(look.value === "classic");
     if (saved) reportLook();
-    hint.textContent = saved ? SETTINGS_TEXT.lookSaved : SETTINGS_TEXT.lookFailed;
+    hint.textContent = saved ? reloadWords(look.id) : SETTINGS_TEXT.lookFailed;
     hint.classList.toggle("field__hint--error", !saved);
     const next = groundPicker(look.value === "classic");
     ground.replaceWith(next);
@@ -865,7 +1088,7 @@ const musicRows = (): HTMLElement[] => {
   music.addEventListener("change", () => {
     const saved = saveMusicChoice(music.value as MusicChoice);
     if (saved) reportLook();
-    hint.textContent = saved ? SETTINGS_TEXT.musicSaved : SETTINGS_TEXT.lookFailed;
+    hint.textContent = saved ? reloadWords(music.id) : SETTINGS_TEXT.lookFailed;
     hint.classList.toggle("field__hint--error", !saved);
   });
   return [row, hint];

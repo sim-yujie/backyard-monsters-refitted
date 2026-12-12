@@ -460,8 +460,11 @@ describe("accepting an invitation", () => {
       expect(cellOf(OUTPOST)).toBeDefined();
     };
 
-    mainOf(BOB).cantmovetill = now() + 3_600;
-    expect(await accept(BOB, threadid)).toMatchObject({ error: 1, reason: "coolingDown", retryat: now() + 3_600 });
+    // One clock read, used for both: the two reads could land either side of
+    // a second boundary and the answer would be one off.
+    const retryat = now() + 3_600;
+    mainOf(BOB).cantmovetill = retryat;
+    expect(await accept(BOB, threadid)).toMatchObject({ error: 1, reason: "coolingDown", retryat });
     mainOf(BOB).cantmovetill = 0;
 
     sessions.add(900);

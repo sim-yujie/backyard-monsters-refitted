@@ -90,7 +90,9 @@ import {
 } from "@/game/maproom/attackRange";
 import { mainYardRange, outpostRange, withExtraReach } from "@/game/maproom/rules/range";
 import { currentAllianceBonuses, setCurrentAllianceBonuses } from "@/game/alliance/allianceBonuses";
-import { KitFilter } from "@/game/maproom/cellVisuals";
+import { countMatches, openingFilter, sameFilter, writeIdleOnly, type FilterCount, type MapFilter } from "@/game/maproom/mapFilter";
+import { IdleTour, recallIdleRun, rememberIdleRun, type KeptIdleRun } from "@/game/maproom/idleTour";
+import { isPhoneLayout } from "@/ui/phoneLayout";
 import { Bookmarks } from "@/game/maproom/Bookmarks";
 import {
   cardOnEntry,
@@ -113,7 +115,6 @@ import { MapRenderer } from "@/game/maproom/MapRenderer";
 import { prewarmStatus } from "@/game/maproom/mr2Prewarm";
 import { demoState, readPrepareDemo } from "@/game/maproom/prepareDemo";
 import { classicLook } from "@/game/classicLook";
-import { reportGraphicsProblem } from "@/game/graphicsLog";
 import {
   decideTilt,
   DEFAULT_TILT,
@@ -137,6 +138,7 @@ import { seedOutpostLabels } from "@/game/yard/outpostLabels";
 import {
   MAIN_YARD_TITLE,
   outpostsOf,
+  outpostShortTitle,
   outpostTarget,
   setOwnYardTarget,
 } from "@/game/yard/ownYards";
@@ -223,8 +225,9 @@ const UI_TICK_SECONDS = 1;
 /** Where "My range" remembers whether it was on (#177): this browser only. */
 const RANGE_ON_KEY = "bymr.map.showRange";
 
-/** Where the kit filter remembers its last choice (#334): this browser only. */
-const KIT_FILTER_KEY = "bymr.map.kitFilter";
+
+/** How far round the screen's middle a jump's outpost needs to be clear of the filter panel, in pixels. */
+const FILTER_JUMP_MARGIN = 48;
 
 export class MapRoom2Scene implements Scene {
   private readonly camera = new Camera({
@@ -381,8 +384,22 @@ export class MapRoom2Scene implements Scene {
   /** "My range" is on (#177), and the flingers the range is drawn from. */
   private rangeOn = readRangeOn();
   private rangeSources: RangeSource[] = [];
-  /** The active kit filter (#334). */
-  private kitFilter: KitFilter = readKitFilter();
+  /**
+   * The active map filter (Starter Kit, idle workers, camps). Every visit starts with none, except
+   * "Only idle workers", which is kept until the player turns it off (owner, 9 Dec 2026, Review
+   * Desk; it was reset on every visit before). `openingFilter` in `mapFilter.ts`.
+   */
+  private filter: MapFilter = openingFilter();
+  /** The filter panel's last count, and the filter and map version it was made for. */
+  private filterCount: { filter: MapFilter; version: number; count: FilterCount } | null = null;
+  /** The filter's "Next idle" run (owner, 9 Dec 2026), and where the last press left the camera. */
+  private readonly idleTour = new IdleTour();
+  private tourStop: { cell: OffsetCell; x: number; y: number } | null = null;
+  /**
+   * The run left on the last visit (owner, 9 Dec 2026, Review Desk: kept until turned off), taken up
+   * once every own outpost's cell has loaded, so no shown outpost is dropped for not being known yet.
+   */
+  private keptRun: KeptIdleRun | null = null;
 
   // Starts at the interval so the first update after `ready` pumps at once.
   private sincePump = PUMP_INTERVAL_SECONDS;
@@ -436,11 +453,11 @@ export class MapRoom2Scene implements Scene {
     // Low on a device where the map's loading never finished at the player's level (bug report 72),
     // or on a small device that compiles one program at a time and never chose a Quality (patch 9.3).
     setMapQualityCap(null);
-    const ownLevel = quality();
     const lowWhy = mapLowReasonHere((context.renderer as { gl?: WebGLRenderingContext }).gl);
     setMapQualityCap(lowWhy === null ? null : "low");
-    // One line for a rescued device (not on plain tiles, which sends its own); a small device's Low is its default.
-    if (lowWhy === "rescue" && !plainMapHere()) reportGraphicsProblem("map-low", "Map Room 2", `player's Quality ${ownLevel}`);
+    // Nothing is reported here (patch 10.3). A held-back device is a settled state, not an error:
+    // it is reported once, where it is first held (`MapRenderer.stallPrepare`), and counted from
+    // `user.look_map` (`app/lookReport.ts`). This line used to go on every single page load.
     // Whether the yard's warm-up ran first this page (`mr2Prewarm.ts`): none, running, done or partial.
     markOpen({ quality: quality(), classic: classicLook(), prewarm: prewarmStatus() });
     this.prepareDemoFrom = readPrepareDemo() ? performance.now() : null;
@@ -533,11 +550,27 @@ export class MapRoom2Scene implements Scene {
           writeRangeOn(on);
           this.updateRange();
         },
-        onKitFilterChange: (filter) => {
-          this.kitFilter = filter;
-          writeKitFilter(filter);
-          this.renderer.setKitFilter(filter);
+        onFilterChange: (filter) => {
+          if (filter.idleOnly !== this.filter.idleOnly) writeIdleOnly(filter.idleOnly);
+          this.filter = filter;
+          this.renderer.setFilter(filter);
+          this.refreshFilterInfo();
         },
+        onFilterJump: (cell) => {
+          this.takeUpKeptRun(true);
+          // A jump button counts as shown, so Next idle goes on from it, not back to it (neon, r1).
+          this.idleTour.markShown(cell);
+          this.showIdle(cell);
+        },
+        onNextIdle: () => this.nextIdle(),
+        onStopIdle: () => {
+          this.keptRun = null;
+          this.idleTour.reset();
+          this.tourStop = null;
+          this.markIdle(null);
+          this.refreshFilterInfo();
+        },
+        onFilterOpen: () => this.refreshFilterInfo(),
         onTiltToggle: (tilted) => this.chooseTilt(tilted),
         reach: (cell) => {
           const answer = reachTo(cell, this.rangeSources);
@@ -641,8 +674,8 @@ export class MapRoom2Scene implements Scene {
     this.updateBookmarkTarget();
     this.ui.setZoom(this.camera.zoom);
     this.ui.setRangeOn(this.rangeOn);
-    this.ui.setKitFilter(this.kitFilter);
-    this.renderer.setKitFilter(this.kitFilter);
+    this.ui.setFilter(this.filter);
+    this.renderer.setFilter(this.filter);
     this.syncTiltUi();
     void this.refreshTiltChoice();
 
@@ -748,6 +781,11 @@ export class MapRoom2Scene implements Scene {
         centre: { x: (view.left + view.right) / 2, y: (view.top + view.bottom) / 2 },
         zoom: this.camera.zoom,
       });
+      // The Next idle run, for the next visit (owner, 9 Dec 2026, Review Desk). One not yet taken up
+      // (the player left before the outposts loaded) is passed on as it was.
+      rememberIdleRun(
+        this.keptRun ?? { yard: this.ownSave.baseid, run: this.idleTour.snapshot(), stop: this.tourStop },
+      );
     }
     if (this.markerPicturesTimer !== null) clearTimeout(this.markerPicturesTimer);
     this.markerPicturesTimer = null;
@@ -1097,8 +1135,9 @@ export class MapRoom2Scene implements Scene {
       // Map Room 2's painted look (MR2_PAINTED_MAP), never in Classic. Plain tiles on a device where
       // its loading failed at Low too (patch 9.3, `prepareRescue.ts`).
       const wanted = paintedMapOn({ serverFlag: base.flags?.["mr2painted"] });
+      // Nothing reported here either (patch 10.3): the one line goes out where the device is first
+      // put on the plain tiles, with the player's own Quality in it, not the map's cap.
       const painted = wanted && !plainMapHere();
-      if (wanted && !painted) reportGraphicsProblem("map-plain", "Map Room 2", `player's Quality ${quality()}`);
       this.renderer.setPaintedMap(painted);
       noteInfo("painted", painted);
       this.income = new IncomePrediction(base.buildingresources, base.resources);
@@ -1123,6 +1162,8 @@ export class MapRoom2Scene implements Scene {
       // Back from a yard: where the map was left, not home (#153).
       const view = recallMapView(base.baseid);
       if (view) this.restoreView(view);
+      // And the Next idle run left then, taken up once the outposts are known (`takeUpKeptRun`).
+      this.keptRun = recallIdleRun(base.baseid);
 
       // worldsize is [height, width], the server's WORLD_SIZE order.
       const size = base.worldsize;
@@ -1386,6 +1427,89 @@ export class MapRoom2Scene implements Scene {
     this.camera.centreOn(this.cellPoint(cell));
     this.camera.dirty = true;
     if (select) this.selectCell(cell);
+  }
+
+  /**
+   * The filter panel's idle worker list and count (owner, 9 Dec 2026), from the cells the map has
+   * loaded: the own outposts' zones load at the start, so every outpost's worker is known; the
+   * count covers only the zones loaded so far. Counted again only when the map or the filter changed.
+   */
+  private refreshFilterInfo(): void {
+    const ui = this.ui;
+    if (!ui) return;
+    const outposts = this.store.ownCells().filter(({ cell }) => cell.b === CellType.OUTPOST);
+    const idle = outposts
+      .filter(({ cell }) => cell.wi === 1)
+      .map(({ col, row, cell }) => ({ cell: { col, row }, label: outpostShortTitle(String(cell.bid), { col, row }) }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+    this.idleTour.setIdle(idle);
+    this.takeUpKeptRun(false);
+    const version = this.renderer.cellsVersion;
+    const cached = this.filterCount;
+    if (!cached || cached.version !== version || !sameFilter(cached.filter, this.filter)) {
+      this.filterCount = {
+        filter: this.filter,
+        version,
+        count: countMatches(this.store.loadedZoneRefs(), this.filter, Date.now() / 1000),
+      };
+    }
+    ui.setFilterInfo(idle, outposts.length, this.filterCount!.count, this.idleTour.position);
+  }
+
+  /**
+   * Takes up the run left on the last visit, once every own outpost's cell has loaded (so the run
+   * knows which are idle), or at once when `now` (a press: it goes on from what is known).
+   */
+  private takeUpKeptRun(now: boolean): void {
+    const kept = this.keptRun;
+    if (!kept || !this.ownSave) return;
+    if (!now && !outpostsOf(this.ownSave).every(({ cell }) => this.store.getCell(cell.col, cell.row))) return;
+    this.keptRun = null;
+    this.idleTour.restore(kept.run);
+    this.tourStop = kept.stop;
+  }
+
+  /** A jump from the filter: close enough to see the outpost's worker, without opening its card. */
+  private filterJump(cell: OffsetCell): void {
+    this.jumpTo(cell, this.camera.zoom < DEFAULT_ZOOM ? DEFAULT_ZOOM : undefined, false);
+    // On a phone (and an iPad upright) the panel covers the middle of the map, where the outpost
+    // now is. The map's own Next idle button carries the run on from there.
+    if (isPhoneLayout() || this.ui?.filterCoversMiddle(FILTER_JUMP_MARGIN)) this.ui?.closeFilter();
+  }
+
+  /**
+   * "Next idle": the nearest idle outpost not yet shown this lap, from the middle of the map
+   * (`idleTour.ts`). Right after a press the middle is the outpost it showed, even where the camera
+   * stopped short of it at the world's edge or the map is tilted.
+   */
+  private nextIdle(): void {
+    this.refreshFilterInfo();
+    this.takeUpKeptRun(true);
+    const centre = this.camera.screenToWorld({ x: this.viewportWidth / 2, y: this.viewportHeight / 2 });
+    const stop = this.tourStop;
+    const stayed = stop !== null && Math.hypot(centre.x - stop.x, centre.y - stop.y) < 2;
+    const from = stayed ? stop.cell : mapRoomGrid.pixelToCell(centre.x, centre.y);
+    const step = this.idleTour.next(from);
+    if (step) this.showIdle(step.stop.cell);
+  }
+
+  /** Centres on an idle outpost from the filter, and remembers where that left the camera. */
+  private showIdle(cell: OffsetCell): void {
+    this.filterJump(cell);
+    this.markIdle(cell);
+    const after = this.camera.screenToWorld({ x: this.viewportWidth / 2, y: this.viewportHeight / 2 });
+    this.tourStop = { cell, x: after.x, y: after.y };
+    this.refreshFilterInfo();
+  }
+
+  /**
+   * Rings the outpost Next idle went to, as a picked cell is ringed, so it stands out from the idle
+   * ones round it (critique r2); its card stays shut. A press on the map or the next jump moves it.
+   */
+  private markIdle(cell: OffsetCell | null): void {
+    if (this.selected) return;
+    this.cluster?.setSelected(cell ? cellKey(cell.col, cell.row) : -1);
+    this.renderer.setSelected(cell);
   }
 
   private goHome(): void {
@@ -2004,6 +2128,9 @@ export class MapRoom2Scene implements Scene {
     if (!ui) return;
 
     this.updateRange();
+    // The map's own Next idle button shows while "Only idle workers" is on or a run is going (one
+    // kept from the last visit too), so its count stays fresh as well.
+    if (ui.filterOpen || this.filter.idleOnly || this.keptRun || this.idleTour.position > 0) this.refreshFilterInfo();
     ui.tickCell(Date.now() / 1000);
     const shown = ui.shownCell;
     if (shown) ui.updateCell(this.store.getCell(shown.col, shown.row));
@@ -2069,22 +2196,3 @@ const writeRangeOn = (on: boolean): void => {
   }
 };
 
-const KIT_FILTER_VALUES = Object.values(KitFilter) as string[];
-
-/** The kit filter (#334) the player last left the map with. All at first. */
-const readKitFilter = (): KitFilter => {
-  try {
-    const stored = globalThis.localStorage?.getItem(KIT_FILTER_KEY);
-    return stored && KIT_FILTER_VALUES.includes(stored) ? (stored as KitFilter) : KitFilter.ALL;
-  } catch {
-    return KitFilter.ALL;
-  }
-};
-
-const writeKitFilter = (filter: KitFilter): void => {
-  try {
-    globalThis.localStorage?.setItem(KIT_FILTER_KEY, filter);
-  } catch {
-    // Private windows and full storage: the choice lasts this visit only.
-  }
-};

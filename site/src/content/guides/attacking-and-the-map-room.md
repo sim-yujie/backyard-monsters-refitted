@@ -3,7 +3,7 @@ title: Attacking and the Map Room
 description: Find a target, fling your monsters in and bring home the loot.
 order: 5
 icon: /images/monsters/C7.webp
-updated: 2026-12-04
+updated: 2026-12-12
 ---
 
 ## What you need
@@ -53,6 +53,20 @@ Once your Town Hall reaches **level 6**, you can upgrade your Map Room to **Map 
 - **Find** jumps to your yard, your outposts or any spot on the map.
 - **Repeat attack** on a wild camp repeats your last attack played yourself on a camp of the same tribe and level, for a Putty fee.
 - Move monsters between your yards on the map: see [Move monsters between your yards](/guides/move-monsters/).
+- On your own outpost, the **Outpost bonus** panel shows what its land, height and neighbours give it (for example Rocks: health +10%, tower damage +10%, Pebbles +25%). Tap a row for the details, or fold the panel: it stays folded on every outpost.
+
+## Filter the map and find idle workers
+
+Tap **Filter** on Map Room 2.
+
+- **Your outposts:** by Starter Kit (No kit, Regular, Mega, Ultra), or **Only idle workers**.
+- **Next idle** centres the map on the nearest outpost with a free worker, then the next one, with a count ("3 of 47"). With 12 or fewer idle, each also gets its own button.
+- **Monster camps:** **Not destroyed** or **Destroyed** (by any player; a camp regrows 12 hours later), and one or more **tribes**.
+- Cells that don't match are dimmed. **Clear all** shows the whole map again.
+
+**Only idle workers** and a Next idle run stay on until you turn them off, even after a reload. The other filters start empty each time you open the map.
+
+<img class="narrow" src="/images/guides/map-filter.webp" alt="The Map Room 2 filter: Only idle workers on, Next idle at 2 of 11, a button per idle outpost, Starter Kit and camp status" width="720" height="1008" loading="lazy">
 
 ## Tips for your first raids
 

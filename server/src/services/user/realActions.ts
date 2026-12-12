@@ -144,6 +144,8 @@ export const NOT_REAL_ACTION_YARD_PATHS: readonly string[] = [
   "events/calendar/claim",
   // The weekend event's daily check-in: turning up, as the calendar.
   "events/weekend/checkin",
+  // The Frozen Wasteland's Ice Throne prize, as an event claim.
+  "wasteland/krampus/claim",
   // The quest window's read, its login card (as the event calendar) and the daily swap.
   "quests/state",
   "quests/login/claim",
@@ -222,6 +224,10 @@ export const REAL_ACTION_ROUTES: readonly RealActionRoute[] = [
   { method: "POST", path: "/api/:apiVersion/bm/events/wave/next" },
   { method: "POST", path: "/api/:apiVersion/bm/events/wave/surrender" },
   { method: "POST", path: "/api/:apiVersion/bm/raid/frequency" },
+  // The Frozen Wasteland's Call for help: a click that asks friends in.
+  { method: "POST", path: "/api/:apiVersion/bm/wasteland/help" },
+  // And its attack's start (its save is /base/save), as the Inferno's.
+  { method: "POST", path: "/api/:apiVersion/bm/wasteland/attack/start" },
   // The in-game check (#273), answered right: the player is there after all.
   { method: "POST", path: "/api/:apiVersion/bm/presence/check/answer", when: isSolvedCheck },
   // Yard actions.
@@ -338,6 +344,8 @@ export const NOT_REAL_ACTION_ROUTES: readonly string[] = [
   "POST /api/:apiVersion/bm/presence/check/dev",
   "POST /api/:apiVersion/bm/raid/dev/due",
   "POST /api/:apiVersion/bm/raid/dev/trojan",
+  "POST /api/:apiVersion/bm/raid/dev/frostchain",
+  "POST /api/:apiVersion/bm/wasteland/dev/attack",
 ];
 
 const byRoute = new Map(REAL_ACTION_ROUTES.map((route) => [`${route.method} ${route.path}`, route]));

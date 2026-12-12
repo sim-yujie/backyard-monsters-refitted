@@ -1,5 +1,6 @@
 import { Graphics } from "pixi.js";
 import { guideApi, type GuideApi } from "@/api/guide";
+import { guideSkippable } from "@/game/guide/guideSkip";
 import { ATTACK_PLUGINS, type AttackMounts, type AttackPlugin } from "@/game/attack/attackPlugins";
 import { ATTACK_DROP_FILTERS, type DropTool } from "@/game/attack/AttackInput";
 import { bucketFor } from "@/game/attack/bucket";
@@ -124,7 +125,8 @@ export const practicePlugin =
     const line = (text: string, extra: Partial<GuideStep> = {}): GuideStep => ({
       text,
       dots: dotsFor("attack"),
-      skip: { label: "Skip", onClick: () => askSkip() },
+      // Skip only where the server still allows it (owner, 11 Dec 2026, `guideSkip.ts`).
+      ...(guideSkippable() && { skip: { label: "Skip", onClick: () => askSkip() } }),
       ...extra,
     });
     const show = (key: string, step: GuideStep | null): void => {

@@ -2,7 +2,9 @@ import type { RaidResult, RaidView } from "@/api/raid";
 import { artUrl } from "../../artUrl";
 import { classicLook } from "@/game/classicLook";
 import { PAINTED_MONSTERS } from "@/game/portraits";
+import { MOLOCH, isInfernoRaid } from "./infernoRaid";
 import { tribeTitle } from "./raidText";
+import { buildingName } from "@/game/yard/buildingArt";
 
 /**
  * Frostmaw's frost raids (beta 10, owner 29 Nov 2026,
@@ -30,6 +32,8 @@ export interface FrostAware {
   readonly tribe: string;
   readonly frost?: true;
   readonly mystery?: true;
+  /** Moloch's raid on the Inferno yard (beta 11, `infernoRaid.ts`): named "Moloch", no "Tribe". */
+  readonly inferno?: true;
 }
 
 /** Whether a raid (or a landed result) is one of Frostmaw's. */
@@ -45,7 +49,13 @@ export const isMystery = (raid: FrostAware): boolean => isFrostRaid(raid) && rai
  * tribe's own ("Kozu Tribe").
  */
 export const raidTribeTitle = (raid: FrostAware): string =>
-  isMystery(raid) ? `${MYSTERY} Tribe` : isFrostRaid(raid) ? `${FROSTMAW} Tribe` : tribeTitle(raid.tribe);
+  isInfernoRaid(raid)
+    ? MOLOCH
+    : isMystery(raid)
+      ? `${MYSTERY} Tribe`
+      : isFrostRaid(raid)
+        ? `${FROSTMAW} Tribe`
+        : tribeTitle(raid.tribe);
 
 /**
  * The alert's line under the tribe for the mystery (neon: never a count the
@@ -59,6 +69,30 @@ export const FROST_THREAT_HINT = "This raid won't change your Threat.";
 
 /** The good defence's headline after a frost raid. */
 export const FROST_GOOD_DEFENCE = `You held off ${FROSTMAW}'s frost raid!`;
+
+/**
+ * The good defence's headline after the Christmas chain's step 3 or 4: the
+ * alert's "??? Tribe", as Frostmaw is not revealed until step 5 (owner, 10 Dec 2026).
+ */
+export const FROST_MYSTERY_GOOD_DEFENCE = `You held off the ${MYSTERY} Tribe's frost raid!`;
+
+/** The Christmas chain's last step, Krampus's: its result reveals Frostmaw (server `FROST_KRAMPUS_STEP`). */
+export const FROST_REVEAL_STEP = 5;
+
+/**
+ * Whether a landed frost raid's after-fight screens (the result and the
+ * frequency popup) still hide Frostmaw: the Christmas chain's steps 3 and 4
+ * (owner, 10 Dec 2026), as their alerts did. Step 5's result reveals him
+ * (`reveal`), and every frost raid after the chain names him.
+ */
+export const hidesFrostmaw = (result: Pick<RaidResult, "tribe" | "chainStep" | "reveal">): boolean =>
+  isFrostRaid(result) && result.reveal !== true && result.chainStep !== undefined && result.chainStep < FROST_REVEAL_STEP;
+
+/** Where the winter trophy beating the Christmas chain's step 5 paid is (the result's banner, neon r1). */
+export const FROST_PRIZE_WHERE = "Winter trophy · Build → Decorations";
+
+/** The trophy's name for the banner: its building name, or a plain one. */
+export const frostPrizeName = (type: number): string => buildingName(type) ?? "Frostmaw trophy";
 
 /** The reveal's lore line: the owner's pick of three drafts (desk, 30 Nov 2026). */
 export const FROSTMAW_LORE = "Old as the first snowfall, he sends his frozen tribe to any yard that burns too warm.";

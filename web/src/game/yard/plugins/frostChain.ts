@@ -1,0 +1,357 @@
+import { devFrostChain, makeRaidDue } from "@/api/raid";
+import { classicLook } from "@/game/classicLook";
+import {
+  SCENE_SECONDS,
+  WATCHER_RETRY_MS,
+  footprintsShown,
+  forgetWatcherSeen,
+  frostChainOf,
+  krampusIn,
+  krampusSpot,
+  markWatcherSeen,
+  playedKey,
+  sceneOf,
+  setSceneLocked,
+  walkSpeedFor,
+  watcherComes,
+  watcherDelayMs,
+  watcherDelayOverride,
+  watcherPhase,
+  watcherSeen,
+  watcherSpot,
+  watcherWalked,
+  type WorldPoint,
+  type YardPoint,
+} from "@/game/raid/frostChain";
+import { FrostFootprints, FrostWatcher, loadPrintArt, loadWatcherArt, type PrintArt } from "@/game/raid/FrostWatcher";
+import { KrampusShade } from "@/game/raid/KrampusShade";
+import { CameraGlide, GLIDE_OUT_SECONDS } from "@/game/raid/watcherGlide";
+import { WeatherLock } from "@/ui/yard/WeatherLock";
+import { YARD_PLUGINS, type YardPlugin } from "../yardPlugins";
+import { screenTaken } from "./announcements";
+
+/**
+ * Own-yard plugin for Frostmaw's Christmas chain (owner, 8 and 10 Dec 2026,
+ * `game/raid/frostChain.ts`): on the main yard, while the load says a
+ * Frostmaw run is on (`frostchain`), it plays what the load played. Step 1 or
+ * 2 is a scene: the heavy snowstorm for this visit
+ * (`YardRenderer.setFrostStorm`), gone when the player leaves the yard (the
+ * map, another yard, an attack), kept when the yard's store is only read
+ * afresh; the shaman (and at step 2 Krampus's silhouette) just outside the
+ * north-east border 5 s in, the camera gliding to them once and back
+ * (`watcherGlide.ts`), and their footprints as they walk off. From the storm
+ * until they have gone the yard is locked (`WeatherLock`, `sceneLocked`).
+ * Left before they appeared: the scene again on the next visit, until it
+ * has (`watcherComes`). The footprints on every later visit until step 3.
+ */
+
+/** How long a scene waits for Krampus's sheet before he comes without it (his eyes first, his body as it lands), ms. */
+const KRAMPUS_WAIT_MS = 6000;
+
+/** The step last played, so a yard opened again on the same answer plays it once ({@link playedKey}). */
+let playedStep: string | null = null;
+
+/** Forgets {@link playedStep}, for tests. */
+export const resetFrostChainPlugin = (): void => {
+  playedStep = null;
+};
+
+/** One figure of a scene and the prints it leaves: where it stands, which way and how fast it walks. */
+interface Walker {
+  readonly figure: FrostWatcher | KrampusShade;
+  readonly at: () => YardPoint | null;
+  readonly trail: FrostFootprints | null;
+  readonly walk: WorldPoint;
+  readonly speed: number;
+}
+
+export const frostChainPlugin: YardPlugin = (mounts) => {
+  const { store, renderer, scene, camera, overlay } = mounts;
+  // Another of the player's yards opened in the same screen (an outpost, the Inferno): the storm is over.
+  if (store.kind !== "main") {
+    if (renderer.frostStorm) renderer.setFrostStorm(false, "now");
+    return;
+  }
+  const state = frostChainOf(store.save);
+  if (!state) return;
+  const key = playedKey(state);
+  const baseid = store.save.baseid;
+  const now = Number(store.save.currenttime) || Date.now() / 1000;
+  // The scene plays on the visit that played its step, and again on later ones until it has appeared.
+  const watching = watcherComes(state, watcherSeen(state, baseid), now);
+  // Scene 2: Krampus beside the shaman, and his prints with its prints after.
+  const krampus = krampusIn(sceneOf(state));
+  // The storm: a step played on this answer, once; or the scene's return, with its storm.
+  const storm = (key !== null && key !== playedStep) || (watching && !renderer.frostStorm);
+  /** The prints lie as the yard opens: a scene done and not coming again to make them. */
+  const printsAtOpen = footprintsShown(state) && !watching;
+  const classic = classicLook();
+
+  let alive = true;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let frame = 0;
+  let walkers: Walker[] = [];
+  /** The camera's one glide to the watchers as they come (owner, desk frost-chain-r2), null when over. */
+  let glide: CameraGlide | null = null;
+  let prints: FrostFootprints | null = null;
+  let hoofPrints: FrostFootprints | null = null;
+  /** When the watchers began to appear (`performance.now()`), for the dev hooks. */
+  let appearedAt: number | null = null;
+  /** When the scene first waited for Krampus's sheet, ms. */
+  let waitedSince: number | null = null;
+  const lock = new WeatherLock();
+  // Fetched as the yard opens, so the watchers are ready when they come.
+  const watcherArt = watching ? loadWatcherArt(classic) : null;
+  const printArt: Promise<PrintArt | null> | null = watching || printsAtOpen ? loadPrintArt(classic) : null;
+  const hoofArt: Promise<PrintArt | null> | null = krampus && (watching || printsAtOpen) ? loadPrintArt(classic, true) : null;
+  let shade: KrampusShade | null = krampus && watching ? new KrampusShade(classic) : null;
+
+  const spot = () => {
+    const shown = renderer.shown?.bounds;
+    return shown ? watcherSpot(shown.yardWidth, shown.yardHeight) : null;
+  };
+  const hoofSpot = () => {
+    const shown = renderer.shown?.bounds;
+    return shown ? krampusSpot(shown.yardWidth, shown.yardHeight) : null;
+  };
+
+  /** A trail at a spot, following the yard as it is drawn afresh. */
+  const lay = async (art: Promise<PrintArt | null> | null, at: () => YardPoint | null): Promise<FrostFootprints | null> => {
+    const loaded = art ? await art : null;
+    if (!alive || !loaded) return null;
+    const laid = new FrostFootprints(loaded);
+    laid.view.onRender = () => {
+      const bounds = renderer.shown?.bounds;
+      const where = at();
+      if (bounds && where) laid.place(bounds, where);
+    };
+    renderer.standAmongBuildings(laid.view);
+    return laid;
+  };
+
+  /** The shaman's prints, and Krampus's after scene 2, each laid once. */
+  const layPrints = async (): Promise<void> => {
+    if (!prints) {
+      const laid = await lay(printArt, spot);
+      if (prints || !alive) laid?.destroy();
+      else prints = laid;
+    }
+    if (krampus && !hoofPrints) {
+      const laid = await lay(hoofArt, hoofSpot);
+      if (hoofPrints || !alive) laid?.destroy();
+      else hoofPrints = laid;
+    }
+  };
+
+  /** A window, pop-up, panel, the Build menu or the Planner open: the glide neither starts nor goes on. */
+  const windowOpen = (): boolean =>
+    overlay.modal.childElementCount > 0 ||
+    document.querySelector(".popup-backdrop, .build-menu") !== null ||
+    scene.selectedBuilding() !== null ||
+    scene.carrying() ||
+    scene.plannerOpen();
+
+  /**
+   * Something over the yard a player would miss the watchers behind: a window,
+   * pop-up, Bob talking, the Build menu, the Planner, the yard not drawn yet,
+   * or the page not shown. They wait.
+   */
+  const yardHidden = (): boolean =>
+    document.hidden ||
+    screenTaken(mounts) ||
+    overlay.modal.childElementCount > 0 ||
+    document.querySelector(".popup-backdrop, .build-menu") !== null ||
+    !renderer.shown?.bounds;
+
+  /** The yard locked for the scene: from its storm on this visit until the watchers have gone. */
+  const startLock = (): void => {
+    setSceneLocked(true);
+    // The banner on the game's root, beside the maintenance banner, not among the greyed doors.
+    lock.show(overlay.content, overlay.root.parentElement ?? overlay.root);
+  };
+  const endLock = (): void => {
+    if (!lock.shown) return;
+    setSceneLocked(false);
+    lock.hide();
+  };
+
+  const stopGlide = (): void => {
+    glide?.cancel();
+    glide = null;
+  };
+
+  const stopWatchers = (): void => {
+    stopGlide();
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    for (const walker of walkers) {
+      renderer.leaveBuildings(walker.figure.view);
+      walker.figure.destroy();
+    }
+    if (walkers.length === 0) shade?.destroy();
+    shade = null;
+    walkers = [];
+  };
+
+  /** The watchers come out of the storm, stand, turn and walk off over their prints, and the yard is let go. */
+  const appear = async (): Promise<void> => {
+    timer = null;
+    const art = watcherArt ? await watcherArt : null;
+    await layPrints();
+    const bounds = renderer.shown?.bounds;
+    const at = spot();
+    if (!alive || !bounds || !at || walkers.length > 0) return;
+    const shaman = new FrostWatcher(art);
+    walkers.push({
+      figure: shaman,
+      at: spot,
+      trail: prints,
+      walk: (await printArt)?.layout.walk ?? { x: 0.94, y: -0.34 },
+      speed: walkSpeedFor(prints?.length ?? 100),
+    });
+    if (shade) {
+      walkers.push({
+        figure: shade,
+        at: hoofSpot,
+        trail: hoofPrints,
+        walk: (await hoofArt)?.layout.walk ?? { x: 0.94, y: -0.34 },
+        speed: walkSpeedFor(hoofPrints?.length ?? 100),
+      });
+    }
+    // A gust through the storm as they come: something stirs, for a player who glances north (neon r1).
+    renderer.frostGust(2.5);
+    for (const walker of walkers) {
+      const where = walker.at();
+      if (where) walker.figure.place(bounds, where);
+      renderer.standAmongBuildings(walker.figure.view);
+      walker.trail?.show(0, false);
+    }
+    // The camera glides to them once, framing their bodies, holds on them until they have walked
+    // off (the player locked out meanwhile, owner 10 Dec 2026), and goes back; not over an open window.
+    if (!windowOpen()) {
+      const middle = walkers.reduce((sum, walker) => ({ x: sum.x + walker.figure.view.position.x, y: sum.y + walker.figure.view.position.y }), { x: 0, y: 0 });
+      glide = new CameraGlide(camera, { x: middle.x / walkers.length, y: middle.y / walkers.length - 60 }, SCENE_SECONDS - GLIDE_OUT_SECONDS);
+      // Not ended by a tap or a key, as it is elsewhere: the player is locked out and taps the greyed
+      // buttons, and would lose the scene for it. A pan or a zoom moves the camera, which ends it.
+    }
+    const started = performance.now();
+    appearedAt = started;
+    let seen = false;
+    const step = (time: number): void => {
+      if (!alive || walkers.length === 0) return;
+      const t = (time - started) / 1000;
+      // Faded in: seen, even if the player leaves before they walk off (owner, 10 Dec 2026).
+      if (!seen && watcherPhase(t).kind !== "fadeIn") {
+        seen = true;
+        markWatcherSeen(state, baseid);
+      }
+      const here = renderer.shown?.bounds;
+      const gone = watcherPhase(t).kind === "gone";
+      for (const walker of walkers) {
+        const where = walker.at();
+        if (here && where) walker.figure.place(here, where);
+        const walked = watcherWalked(t, walker.speed);
+        walker.figure.walkTo({ x: walker.walk.x * walked, y: walker.walk.y * walked });
+        if (walker.figure instanceof KrampusShade) walker.figure.pose(t, walker.walk, walker.speed);
+        else walker.figure.pose(t, walker.speed);
+        walker.trail?.show(walked, gone);
+      }
+      if (glide && !glide.tick(time, windowOpen())) glide = null;
+      if (gone) {
+        stopWatchers();
+        endLock();
+        return;
+      }
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+  };
+
+  /** Due: they come when the yard is in view (and Krampus's sheet is in, a few seconds at most), else look again shortly. */
+  const appearWhenShown = (): void => {
+    timer = null;
+    if (!alive) return;
+    const waitingForKrampus = shade !== null && !shade.ready && Date.now() - (waitedSince ??= Date.now()) < KRAMPUS_WAIT_MS;
+    if (yardHidden() || waitingForKrampus) timer = setTimeout(appearWhenShown, WATCHER_RETRY_MS);
+    else void appear();
+  };
+
+  if (printsAtOpen) void layPrints().then(() => {
+    prints?.show(0, true);
+    hoofPrints?.show(0, true);
+  });
+  if (storm) {
+    if (key !== null) playedStep = key;
+    renderer.setFrostStorm(true, "sweep");
+  }
+  if (watching) {
+    startLock();
+    timer = setTimeout(appearWhenShown, watcherDelayOverride() ?? watcherDelayMs());
+  }
+  if (import.meta.env.DEV) {
+    // For the checks and clips: the watchers now, the camera on their spot, the storm by hand.
+    (globalThis as Record<string, unknown>)["__frostChain"] = {
+      watcher: () => {
+        if (timer) clearTimeout(timer);
+        if (!lock.shown) startLock();
+        void appear();
+      },
+      focus: () => {
+        const at = spot();
+        if (at) scene.centreOn(at.x + 60, at.y + 60);
+      },
+      storm: (on: boolean) => renderer.setFrostStorm(on, on ? "sweep" : "thaw"),
+      // Where the shaman's feet are on screen (CSS px), null while it is not there: for the clips' crops.
+      where: () => {
+        const first = walkers[0];
+        if (!first) return null;
+        const point = first.figure.view.getGlobalPosition();
+        return { x: point.x, y: point.y };
+      },
+      // Where Krampus's feet are on screen (CSS px), null outside scene 2.
+      whereKrampus: () => {
+        const second = walkers[1];
+        if (!second) return null;
+        const point = second.figure.view.getGlobalPosition();
+        return { x: point.x, y: point.y };
+      },
+      locked: () => lock.shown,
+      // Seconds since the watchers began to appear, null before: for the clips' timing.
+      since: () => (appearedAt === null ? null : (performance.now() - appearedAt) / 1000),
+      prints: () =>
+        void layPrints().then(() => {
+          prints?.show(0, true);
+          hoofPrints?.show(0, true);
+        }),
+      // The server's fast-forward (`raid/dev/frostchain`); the next yard load plays the next step.
+      set: (options: Parameters<typeof devFrostChain>[0]) => devFrostChain(options),
+      // A wild raid due now (`raid/dev/due`): after the chain, half of them are Frostmaw's.
+      due: () => makeRaidDue(),
+      // Forgets that the watchers were seen in this browser: the next yard visit brings them again.
+      forget: () => forgetWatcherSeen(baseid),
+      state,
+    };
+  }
+
+  return () => {
+    alive = false;
+    if (timer) clearTimeout(timer);
+    stopGlide();
+    stopWatchers();
+    endLock();
+    for (const laid of [prints, hoofPrints]) {
+      if (!laid) continue;
+      renderer.leaveBuildings(laid.view);
+      laid.destroy();
+    }
+    prints = null;
+    hoofPrints = null;
+    // The storm stays while the player stays: this teardown is also the yard's store being
+    // read afresh (a repair done, a reload). Leaving the yard screen destroys the renderer
+    // and the storm with it; another yard in the same screen ends it above. It comes
+    // back on a later visit only with the scene not yet seen (owner, 10 Dec 2026).
+    if (import.meta.env.DEV) delete (globalThis as Record<string, unknown>)["__frostChain"];
+  };
+};
+
+YARD_PLUGINS.push(frostChainPlugin);

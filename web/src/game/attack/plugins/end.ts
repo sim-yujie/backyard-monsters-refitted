@@ -35,6 +35,8 @@ import { INFERNO_YARD, MAIN_YARD, outpostTarget } from "@/game/yard/ownYards";
 import { eventYardLandedOf } from "@/api/eventYards";
 import { noteEventYardLanded } from "@/game/eventYards/eventYardAttack";
 import { eventYardResult } from "@/ui/eventYards/yardEventUi";
+import { wastelandLandedOf } from "@/api/wastelandAttack";
+import { noteWastelandLanded } from "@/game/wasteland/wastelandAttack";
 import { monsterName } from "@/ui/attack/ArmyPanel";
 import { EndAttackPanel, type SaveFailure, type SavedInfo } from "@/ui/attack/EndAttackPanel";
 import { EndTakeoverOffer } from "@/ui/attack/EndTakeoverOffer";
@@ -470,7 +472,8 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
     /** Opens the map on the target's cell. */
     const returnToMap = (): void => {
       // A Brukkarg event yard is on no map: home, where its prizes show.
-      if (descent || target.eventYard) {
+      // A Frozen Wasteland yard: home too, where its map opens again.
+      if (descent || target.eventYard || target.wasteland) {
         goToOutpost(MAIN_YARD);
         return;
       }
@@ -558,6 +561,7 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
         noteEventYardLanded(landed);
         if (landed) eventExtra = eventYardResult(landed);
       }
+      if (target.wasteland) noteWastelandLanded(wastelandLandedOf(response));
       const takeover = takeoverChanceOf(target, response, payload);
       const landing = infernoTribe ? tribeLandingOf(response) : null;
       const player = infernoPlayer ? playerLandingOf(response) : null;
@@ -713,7 +717,7 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
       if (panel || tornDown) return;
       panel = new EndAttackPanel({
         summary: summariseAttack(session),
-        ...(descent || target.eventYard ? { returnLabel: RETURN_HOME } : {}),
+        ...(descent || target.eventYard || target.wasteland ? { returnLabel: RETURN_HOME } : {}),
         // Flash's Return Home went to the Inferno yard; Return to map opens the Inferno map over it.
         ...(fromInfernoYard(target) ? { home: { label: RETURN_HOME, onHome: () => goToOutpost(INFERNO_YARD) } } : {}),
         onReturn: () => {

@@ -1,3 +1,4 @@
+import { REAL_DAY_SECONDS, frostDaySeconds } from "../../../config/FrostmawDevClock.js";
 import type { EventKey, EventNumbers } from "../../../game-data/events/eventCatalogue.js";
 import {
   CHRISTMAS_2026,
@@ -8,6 +9,15 @@ import {
   withEventCoins,
   type EventDefinition,
 } from "../../../game-data/events/events.js";
+import { FROST_AFTER_CHAIN_PERCENT, FROST_CHAIN_GAP_HOURS } from "../../../game-data/events/frostRaids.js";
+import {
+  WASTELAND_HELPER_MIN_DAMAGE,
+  WASTELAND_HELPER_SHINY,
+  WASTELAND_HELPS_PER_DAY,
+  WASTELAND_LOOT_EACH,
+  WASTELAND_LOOT_GOO,
+  WASTELAND_RING_DAYS,
+} from "../../../game-data/events/wastelandNumbers.js";
 import { WEEKEND_EVENT_INFO, weekendLine, type WeekendSettings } from "../../../game-data/events/weekendEvents.js";
 import { brukwarPrizes, carnagePrizes, type YardEventDefinition } from "../../../game-data/events/yardEvents.js";
 import type { MonsterMadnessRun } from "../monsterMadnessRuns.js";
@@ -27,7 +37,7 @@ import { DAY, HOUR, runsBetween, type Run, type ScheduleDoc } from "./scheduleDo
  *   (`waves/waveRuns.ts`), each with its own numbers;
  * - the weekend boosts as `WeekendSettings` carrying their runs
  *   (`weekendSchedule.ts`);
- * - the frost raids' windows and chance (`raids/frostRaid.ts`).
+ * - the Frostmaw runs: their windows, after-chain chance and step gap (`raids/frostRaid.ts`, `raids/frostChain.ts`).
  *
  * Cancelled runs are left out everywhere. Weekend boosts and frost raids
  * never become `EventDefinition`s: players' Events list is as before.
@@ -54,8 +64,27 @@ export interface GameSchedule {
 export interface FrostWindow {
   readonly startsAt: number;
   readonly endsAt: number;
-  /** Of every hundred wild raids that may be one, this many are frost raids. */
+  /** Once a player's chain is done, of every hundred of their wild raids this many are Frostmaw's. */
   readonly chance: number;
+  /** Hours from one step of the chain to the next (`raids/frostChain.ts`). */
+  readonly gapHours: number;
+  /** The Frozen Wasteland (`wasteland/`): the day of the run each ring opens on, outermost first. */
+  readonly ringDays: readonly number[];
+  /** What a player banks from each ring's yard beaten flat: each of Twigs, Pebbles and Putty (`wastelandLoot.ts`). */
+  readonly lootEach: readonly number[];
+  /** The same for Goo. */
+  readonly lootGoo: readonly number[];
+  /** Shiny a friend earns for helping on a yard of a player who called for help (at least `helperMinDamage` points, or the clear). */
+  readonly helperShiny: number;
+  /** The damage, in points of the yard, a helper's attack must add itself to be paid without clearing it. */
+  readonly helperMinDamage: number;
+  /** The most helps a day one helper is paid for. */
+  readonly helpsPerDay: number;
+  /**
+   * Real seconds in one of this run's days, only on a dev server with
+   * Frostmaw's fast clock (`config/FrostmawDevClock.ts`); absent: a real day.
+   */
+  readonly daySeconds?: number;
 }
 
 const iso = (seconds: number): string => new Date(seconds * 1000).toISOString().replace(".000Z", "Z");
@@ -67,6 +96,12 @@ const one = (numbers: EventNumbers, key: string, fallback: number): number => {
 const row = (numbers: EventNumbers, key: string): readonly number[] | null => {
   const value = numbers[key];
   return Array.isArray(value) ? value : null;
+};
+
+/** A row of numbers the run holds, or the fallback when it holds none of that length (a run scheduled before the row existed). */
+const rowOf = (numbers: EventNumbers, key: string, fallback: readonly number[]): readonly number[] => {
+  const value = row(numbers, key);
+  return value && value.length === fallback.length ? value : fallback;
 };
 
 const HOLIDAY_TEMPLATES: Readonly<Record<string, EventDefinition>> = {
@@ -192,8 +227,11 @@ const weekendSettingsOf = (doc: ScheduleDoc, runs: readonly Run[], now: number):
   };
 };
 
-/** The game's lists from the schedule, built at `now`. */
-export const buildGameSchedule = (doc: ScheduleDoc, now: number): GameSchedule => {
+/**
+ * The game's lists from the schedule, built at `now`. `frostDay`: real
+ * seconds in a Frostmaw day (a dev server's fast clock, `FrostmawDevClock.ts`).
+ */
+export const buildGameSchedule = (doc: ScheduleDoc, now: number, frostDay: number = frostDaySeconds()): GameSchedule => {
   const ahead = now + GAME_AHEAD_DAYS * DAY;
   // Every run from the schedule's first: the Krallen penalty settles every hunt since a player's last.
   const runs = runsBetween(doc, 0, ahead);
@@ -217,7 +255,19 @@ export const buildGameSchedule = (doc: ScheduleDoc, now: number): GameSchedule =
         madnessRuns.push({ startsAt: run.startsAt, endsAt: run.endsAt, goal: one(run.numbers, "goal", 0) || undefined });
         break;
       case "frostmaw":
-        frost.push({ startsAt: run.startsAt, endsAt: run.endsAt, chance: one(run.numbers, "chance", 0) });
+        frost.push({
+          startsAt: run.startsAt,
+          endsAt: run.endsAt,
+          chance: one(run.numbers, "chance", FROST_AFTER_CHAIN_PERCENT),
+          gapHours: one(run.numbers, "gapHours", FROST_CHAIN_GAP_HOURS),
+          ringDays: rowOf(run.numbers, "ringDays", WASTELAND_RING_DAYS),
+          lootEach: rowOf(run.numbers, "lootEach", WASTELAND_LOOT_EACH),
+          lootGoo: rowOf(run.numbers, "lootGoo", WASTELAND_LOOT_GOO),
+          helperShiny: one(run.numbers, "helperShiny", WASTELAND_HELPER_SHINY),
+          helpsPerDay: one(run.numbers, "helpsPerDay", WASTELAND_HELPS_PER_DAY),
+          helperMinDamage: one(run.numbers, "helperMinDamage", WASTELAND_HELPER_MIN_DAMAGE),
+          ...(frostDay !== REAL_DAY_SECONDS && { daySeconds: frostDay }),
+        });
         break;
       case "weekend":
         break;

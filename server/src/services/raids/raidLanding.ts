@@ -13,6 +13,8 @@ import { storedDamage } from "../base/storedDamage.js";
 import { damagedBuildings } from "../yard/repair.js";
 import { MOLOCH_TRIBE } from "../inferno/emergenceRaid.js";
 import { FROST_TRIBE } from "./frostRaid.js";
+import { FROST_KRAMPUS_STEP as KRAMPUS_STEP } from "../../game-data/events/frostRaids.js";
+import { INFERNO_RAID_TRIBE } from "./infernoRaid.js";
 import { isWaveTribe, type WaveResult } from "../events/waves/waveTribe.js";
 import type { RaidFightOutcome } from "./raidFight.js";
 import {
@@ -129,6 +131,16 @@ export interface RaidResult {
    * finish's and the yard load's too.
    */
   readonly reveal?: true;
+  /** The Christmas chain's step this raid played, 3-5 (`frostChain.ts`). */
+  readonly chainStep?: number;
+  /**
+   * The winter decoration beating the chain's step 5 (90%+) paid, once ever
+   * (`frostRaids.ts` `FROST_PRIZE_DECORATION`): its building type, now in the
+   * decorations drawer. Set by the landing's caller (`raidFlow.ts`).
+   */
+  readonly decoration?: number;
+  /** Moloch's raid on the Inferno yard (beta 11, `infernoRaid.ts`): its losses are Bone, Coal, Sulfur and Magma. */
+  readonly inferno?: true;
 }
 
 /** The raid being landed. */
@@ -140,10 +152,12 @@ export interface RaidLandingInput {
   readonly outcome: RaidFightOutcome;
   /** The threat it was planned at (beta 10); absent for a raid planned before, or not a wild one. */
   readonly threat?: number;
+  /** The Christmas chain's step it plays, 3-5 (`frostChain.ts`): only step 5 reveals Frostmaw. */
+  readonly chainStep?: number;
 }
 
 const RESOURCES = ["r1", "r2", "r3", "r4"] as const;
-type ResourceKey = (typeof RESOURCES)[number];
+export type ResourceKey = (typeof RESOURCES)[number];
 
 /** A harvester's resource by its type: 1 twigs, 2 pebbles, 3 putty, 4 goo. */
 const HARVESTER_RESOURCE: Readonly<Record<number, ResourceKey>> = { 1: "r1", 2: "r2", 3: "r3", 4: "r4" };
@@ -154,7 +168,7 @@ const amount = (value: unknown): number => {
 };
 
 /** Every building's `hp` in step with the health map: set where the map has it below full. */
-const withHealth = (buildingdata: BuildingDataMap, health: BuildingHealthData): BuildingDataMap => {
+export const withHealth = (buildingdata: BuildingDataMap, health: BuildingHealthData): BuildingDataMap => {
   const out: BuildingDataMap = {};
   for (const [key, building] of Object.entries(buildingdata)) {
     if (!building) continue;
@@ -171,6 +185,33 @@ const withHealth = (buildingdata: BuildingDataMap, health: BuildingHealthData): 
  * @param raid - The raid and the fight's outcome.
  * @param now - Unix seconds, for the Housing rules.
  */
+/**
+ * What the raiders took out of the harvesters' unbanked buffers (`st`), by
+ * the fight's `harvesterLoss`: never more than a harvester held. The yard's
+ * harvesters are types 1-4 on the surface and in the Inferno alike (Twigs to
+ * Goo, Bone to Magma), so each loss counts as `r1`-`r4`.
+ */
+export const stealFromHarvesters = (
+  before: BuildingDataMap,
+  harvesterLoss: Readonly<Record<string, number>>
+): { buildingdata: BuildingDataMap; stolen: Record<ResourceKey, number> } => {
+  const buildingdata: BuildingDataMap = { ...before };
+  const keyOfId = new Map(Object.entries(buildingdata).map(([key, building]) => [String(building?.id ?? key), key]));
+  const stolen: Record<ResourceKey, number> = { r1: 0, r2: 0, r3: 0, r4: 0 };
+  for (const [id, gave] of Object.entries(harvesterLoss)) {
+    const key = keyOfId.get(id);
+    const building = key === undefined ? undefined : buildingdata[key];
+    const resource = building ? HARVESTER_RESOURCE[Number(building.t)] : undefined;
+    if (key === undefined || !building || !resource) continue;
+    const held = Math.max(0, amount(building.st));
+    const taken = Math.min(held, Math.max(0, Math.trunc(gave)));
+    if (taken <= 0) continue;
+    buildingdata[key] = { ...building, st: held - taken };
+    stolen[resource] += taken;
+  }
+  return { buildingdata, stolen };
+};
+
 /** `buildingdata` with the horse (building 27) gone, once its fight has landed (design §6). */
 const withoutTrojanHorse = (buildingdata: BuildingDataMap): BuildingDataMap => {
   const next: BuildingDataMap = {};
@@ -213,20 +254,9 @@ export const landRaid = (save: RaidLandingSave, raid: RaidLandingInput, now: num
     if (!damage.repairing) buildingdata[damage.key] = { ...buildingdata[damage.key]!, rE: 1 };
   }
 
-  const keyOfId = new Map(Object.entries(buildingdata).map(([key, building]) => [String(building?.id ?? key), key]));
-  const stolen: Record<ResourceKey, number> = { r1: 0, r2: 0, r3: 0, r4: 0 };
-  for (const [id, gave] of Object.entries(isWave ? {} : outcome.harvesterLoss)) {
-    const key = keyOfId.get(id);
-    const building = key === undefined ? undefined : buildingdata[key];
-    const resource = building ? HARVESTER_RESOURCE[Number(building.t)] : undefined;
-    if (key === undefined || !building || !resource) continue;
-    const held = Math.max(0, amount(building.st));
-    const taken = Math.min(held, Math.max(0, Math.trunc(gave)));
-    if (taken <= 0) continue;
-    buildingdata[key] = { ...building, st: held - taken };
-    stolen[resource] += taken;
-  }
-  save.buildingdata = buildingdata;
+  const harvested = stealFromHarvesters(buildingdata, isWave ? {} : outcome.harvesterLoss);
+  const stolen: Record<ResourceKey, number> = harvested.stolen;
+  save.buildingdata = harvested.buildingdata;
 
   const resources: JsonObject = { ...(save.resources ?? {}) };
   for (const key of isWave ? [] : RESOURCES) {
@@ -264,6 +294,7 @@ export const landRaid = (save: RaidLandingSave, raid: RaidLandingInput, now: num
     shiny,
     defended,
     ...(raid.threat !== undefined ? { threat: raid.threat } : {}),
+    ...(raid.chainStep !== undefined ? { chainStep: raid.chainStep } : {}),
   };
   const schedule = readSchedule(save.aiattacks);
   const finished = isTrojan
@@ -271,9 +302,13 @@ export const landRaid = (save: RaidLandingSave, raid: RaidLandingInput, now: num
     : isMoloch || isWave
       ? recordEmergenceFinished(schedule, record)
       : recordRaidFinished(schedule, record);
-  // A frost raid lands as a wild raid (its prize, its loss, no threat step);
-  // the first one to land on the player reveals Frostmaw, once (beta 10).
-  const reveal = raid.tribe === FROST_TRIBE && schedule.frostmaw === undefined;
+  // A frost raid lands as a wild raid (its prize, its loss, no threat step).
+  // The chain's step 5 reveals Frostmaw (owner, 8 Dec 2026), its steps 3 and
+  // 4 never; a frost raid outside the chain (the test hook's) reveals him the
+  // first time, as beta 10 did.
+  const reveal =
+    raid.tribe === FROST_TRIBE &&
+    (raid.chainStep !== undefined ? raid.chainStep >= KRAMPUS_STEP : schedule.frostmaw === undefined);
   const next = reveal ? { ...finished, frostmaw: { at: now, raidId: raid.id } } : finished;
   save.aiattacks = scheduleColumn(next);
   // A wave event's wave is no wild raid: no threat on it.
@@ -291,6 +326,7 @@ export const landRaid = (save: RaidLandingSave, raid: RaidLandingInput, now: num
     housedLost: housing ? lostCount(housing) : 0,
     ...(wild ? { threat: raid.threat ?? schedule.threat, nextThreat: next.threat } : {}),
     ...(reveal ? { reveal: true as const } : {}),
+    ...(raid.chainStep !== undefined ? { chainStep: raid.chainStep } : {}),
   };
 };
 
@@ -311,5 +347,9 @@ export const landedResult = (aiattacks: unknown, raidId: string): RaidResult | n
     housedLost: 0,
     // The frost raid that showed Frostmaw still reveals him to a late finish.
     ...(schedule.frostmaw?.raidId === raidId ? { reveal: true as const } : {}),
+    // The chain's step, so steps 3 and 4 still hide Frostmaw on a late finish (owner, 10 Dec 2026).
+    ...(record.chainStep !== undefined ? { chainStep: record.chainStep } : {}),
+    // An Inferno raid's record is kept on the Inferno row (`infernoRaidLanding.ts`).
+    ...(record.tribe === INFERNO_RAID_TRIBE ? { inferno: true as const } : {}),
   };
 };

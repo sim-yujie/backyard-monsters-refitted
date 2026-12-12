@@ -210,6 +210,14 @@ const POLICIES = new Map<number, AnimPolicy>([
   [140, every(1, false)],
   // Observatory (this project's own, alliances): stands still (owner 10 Nov: "Just make it still").
   [150, STATIC_FIXED],
+  // The Frostmaw towers (`frostmaw.ts`): the Spire's, Beacon's and Hush's crystals glow all the time, a 32-cell
+  // loop at 3 ticks a cell (2.4 s round, `art3d/frost-towers/game/README.md`); the Lance and the Mortar turn (their
+  // cell a facing) and fire their film in a battle only (`towerFx.ts`).
+  [160, every(3)],
+  [161, every(3)],
+  [162, STATIC],
+  [163, STATIC],
+  [164, every(3)],
   // This project's new moving decorations (24 Nov 2026), played as Flash's flags and Tiki Torch are: the Cambodian
   // Flag's cloth, the Fire Pit's flames and the Garden Windmill's wheel.
   [207, every(2)],

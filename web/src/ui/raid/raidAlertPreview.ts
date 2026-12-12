@@ -1,4 +1,4 @@
-import { RaidAlert, frostmawRevealPopup, type RaidAlertRaid } from "./RaidScreens";
+import { RaidAlert, frostmawRevealPopup, raidResultPopup, type RaidAlertRaid } from "./RaidScreens";
 
 /**
  * The layout check's way to the WILD MONSTER ALERT (web/e2e/layout) at its
@@ -35,18 +35,34 @@ const FROST_RAID: Omit<RaidAlertRaid, "champion"> = {
 };
 
 /**
+ * Moloch's raid on the Inferno yard at its busiest (beta 11): the top ladder
+ * row's 153 Inferno monsters from 4 sides, Korath at level 6 leading.
+ */
+const INFERNO_RAID: Omit<RaidAlertRaid, "champion"> = {
+  id: "preview-inferno-raid",
+  tribe: "Inferno",
+  monsters: { IC2: 60, IC6: 32, IC7: 22, IC5: 20, IC8: 18 },
+  sides: 4,
+  inferno: true,
+};
+
+/**
  * `frost`: "mystery" for a frost raid the player has not met Frostmaw in
- * (silhouettes, "???"), "open" for a later one; absent, the Abunakki raid.
+ * (silhouettes, "???"), "open" for a later one, "inferno" for Moloch's raid
+ * on the Inferno yard (beta 11); absent, the Abunakki raid.
  */
 export const previewRaidAlert = (
   modal: HTMLElement,
   champion = 3,
   level = 3,
-  frost?: "mystery" | "open",
+  frost?: "mystery" | "open" | "inferno",
 ): (() => void) => {
-  const raid: RaidAlertRaid = frost
-    ? { ...FROST_RAID, champion: { t: 6, l: 6 }, ...(frost === "mystery" ? { mystery: true as const } : {}) }
-    : { ...BUSY_RAID, champion: { t: champion, l: level } };
+  const raid: RaidAlertRaid =
+    frost === "inferno"
+      ? { ...INFERNO_RAID, champion: { t: 4, l: 6 } }
+      : frost
+        ? { ...FROST_RAID, champion: { t: 6, l: 6 }, ...(frost === "mystery" ? { mystery: true as const } : {}) }
+        : { ...BUSY_RAID, champion: { t: champion, l: level } };
   const alert = new RaidAlert(raid, { onEngage: () => undefined, onPrepare: () => undefined }).mount(modal);
   alert.update(SECONDS_LEFT, null);
   return () => alert.close();
@@ -55,5 +71,33 @@ export const previewRaidAlert = (
 /** Frostmaw revealed (beta 10), for the layout check and the pictures. Returns its close. */
 export const previewFrostReveal = (modal: HTMLElement): (() => void) => {
   const popup = frostmawRevealPopup(() => undefined).mount(modal);
+  return () => popup.close();
+};
+
+/**
+ * The result after beating Frostmaw's step 5 (the Christmas chain): held at
+ * 93%, +10 Shiny, the winter trophy `type` (237), something taken. For
+ * pictures of the trophy banner without fighting step 5 again.
+ */
+export const previewFrostPrize = (modal: HTMLElement, type = 237): (() => void) => {
+  const popup = raidResultPopup(
+    {
+      id: "r_preview",
+      tribe: "Frost",
+      at: 0,
+      defended: true,
+      health: 0.93,
+      stolen: { r1: 120_000, r2: 95_000, r3: 80_000, r4: 40_000 },
+      shiny: 10,
+      damaged: [1, 2, 3],
+      housedLost: 0,
+      threat: 7,
+      nextThreat: 6,
+      chainStep: 5,
+      decoration: type,
+    },
+    null,
+    () => undefined,
+  ).mount(modal);
   return () => popup.close();
 };

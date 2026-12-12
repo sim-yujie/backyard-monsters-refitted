@@ -47,6 +47,39 @@ interface Started {
   readonly shaders: readonly WebGLShader[];
 }
 
+/* ── What the driver said ───────────────────────────────────────────────── */
+
+/** How many of the driver's link complaints are kept, and how much of each. */
+export const LINK_ERROR_MAX = 3;
+const LINK_WORDS_MAX = 120;
+
+/**
+ * The driver's own words from the programs that failed to link here (patch 10.3), newest first.
+ * The map's stall report sends the first of them (`MapRenderer.reportPrepareStall`): without it the
+ * 337 live "map held at Low" reports could not tell graphics memory pressure from a compile bug in
+ * one Adreno/PowerVR driver. Nothing is read back by the game.
+ */
+const linkErrors: string[] = [];
+
+/** The link failures seen on this page, newest first. */
+export const lastLinkErrors = (): readonly string[] => [...linkErrors];
+
+/** Tests: forget what the driver said. */
+export const resetLinkErrors = (): void => {
+  linkErrors.length = 0;
+};
+
+const noteLinkError = (gl: WebGL2RenderingContext, program: WebGLProgram): void => {
+  try {
+    const words = gl.getProgramInfoLog(program)?.replace(/\s+/g, " ").trim();
+    if (!words) return;
+    linkErrors.unshift(words.length > LINK_WORDS_MAX ? `${words.slice(0, LINK_WORDS_MAX - 1)}…` : words);
+    linkErrors.length = Math.min(linkErrors.length, LINK_ERROR_MAX);
+  } catch {
+    // A dead context says nothing.
+  }
+};
+
 /** The parallel-compile extension's one constant. */
 interface ParallelCompile {
   readonly COMPLETION_STATUS_KHR: number;
@@ -82,6 +115,9 @@ const start = (gl: WebGL2RenderingContext, source: ProgramSource): Started | nul
 const finish = (gl: WebGL2RenderingContext, started: Started | null, keep: (program: WebGLProgram) => boolean): boolean => {
   if (!started) return false;
   const linked = !gl.isContextLost() && Boolean(gl.getProgramParameter(started.program, gl.LINK_STATUS));
+  // Read before the program is deleted, and only for a real failure: a lost context fails them all
+  // and says nothing useful.
+  if (!linked && !gl.isContextLost()) noteLinkError(gl, started.program);
   for (const shader of started.shaders) {
     gl.detachShader(started.program, shader);
     gl.deleteShader(shader);

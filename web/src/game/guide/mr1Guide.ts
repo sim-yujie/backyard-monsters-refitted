@@ -1,4 +1,5 @@
 import { guideApi, type GuideApi } from "@/api/guide";
+import { guideSkippable, noteGuideSkip } from "@/game/guide/guideSkip";
 import type { YardResponse } from "@/api/types";
 import type { Mr1World } from "@/game/maproom1/mr1Model";
 import { GuideOverlay, type GuideStep } from "@/ui/guide/GuideOverlay";
@@ -94,8 +95,13 @@ export class Mr1Guide {
     else this.overlay.show(view.step);
   }
 
+  /** Bob's line with the step's dots; Skip only where the server still allows it (`guideSkip.ts`). */
   private line(step: GuideStepName, line: Omit<GuideStep, "dots" | "skip">): GuideStep {
-    return { ...line, dots: dotsFor(step), skip: { label: "Skip", onClick: () => this.askSkip() } };
+    return {
+      ...line,
+      dots: dotsFor(step),
+      ...(guideSkippable() && { skip: { label: "Skip", onClick: () => this.askSkip() } }),
+    };
   }
 
   private view(): { key: string; step: GuideStep } | null {
@@ -147,6 +153,7 @@ export class Mr1Guide {
 
   /** The step the answer's summary says, or null. */
   private stepOf(answer: YardResponse<unknown>): GuideStepName | null {
+    noteGuideSkip(answer.onboarding);
     const step = answer.onboarding?.guide.step;
     return isGuideStep(step) ? step : null;
   }

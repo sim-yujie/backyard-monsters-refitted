@@ -1,6 +1,6 @@
 import type { RaidApi, RaidPreference, RaidResult } from "@/api/raid";
 import { TROJAN_TRIBE } from "@/game/trojan/trojanHorse";
-import { isFrostRaid, showsReveal } from "./frostRaid";
+import { hidesFrostmaw, isFrostRaid, showsReveal } from "./frostRaid";
 
 /**
  * After a raid has landed (issue #226 WP4, `docs/design/wild-raids.md` §4.3):
@@ -30,8 +30,12 @@ export interface RaidAftermathView {
   result(result: RaidResult): Promise<void>;
   /** A wave event's wave (`result.wave`): its own result in place of the raid's; resolves once closed. */
   wave(result: RaidResult): Promise<void>;
-  /** Asks more, same or less; resolves with the answer, or null when closed without one. */
-  frequency(tribe: string, defended: boolean): Promise<RaidPreference | null>;
+  /**
+   * Asks more, same or less; resolves with the answer, or null when closed
+   * without one. `mystery`: the Christmas chain's step 3 or 4, Frostmaw still
+   * hidden (`hidesFrostmaw`).
+   */
+  frequency(tribe: string, defended: boolean, mystery: boolean): Promise<RaidPreference | null>;
   /** A short line when the answer could not be saved. */
   notice(message: string): void;
 }
@@ -59,7 +63,7 @@ export const runRaidAftermath = async (options: RaidAftermathOptions, result: Ra
     if (showsReveal(result)) await view.reveal?.(result);
     await view.result(result);
     if (result.tribe === TROJAN_TRIBE) return;
-    preference = await view.frequency(result.tribe, result.defended);
+    preference = await view.frequency(result.tribe, result.defended, hidesFrostmaw(result));
   } finally {
     if (frost) view.thaw?.();
   }
@@ -67,6 +71,6 @@ export const runRaidAftermath = async (options: RaidAftermathOptions, result: Ra
   try {
     await api.frequency(preference);
   } catch {
-    view.notice("Your choice could not be saved. The wild monsters will come as before.");
+    view.notice("Your choice could not be saved. Raids will come as before.");
   }
 };

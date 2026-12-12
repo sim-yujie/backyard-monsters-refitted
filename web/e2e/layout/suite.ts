@@ -12,6 +12,9 @@ import {
 } from "./game";
 import { checkAttackDock, openAttack } from "./attackDock";
 import { checkFan } from "./fan";
+import { checkOutpostBonus } from "./outpostBonus";
+import { checkTopBar } from "./topBar";
+import { checkWeatherLock } from "./weatherLock";
 import { checkFriendMenu, leaveFriendYard, openFriendYard } from "./friendYard";
 import { knownFailure } from "./knownFailures";
 import { checkWindow, pageFacts, type CheckArgs, type CheckReport } from "./measure";
@@ -88,6 +91,7 @@ const expectWindow = async (
     ...(win.closeButton === undefined ? {} : { closeSelector: win.closeButton }),
     ...(win.allTabs ? { allTabs: true } : {}),
     ...(win.inSight ? { inSight: win.inSight } : {}),
+    ...(win.list ? { listSelector: win.list } : {}),
   });
   const box = report.panel
     ? `${report.panel.width}x${report.panel.height} at ${report.panel.left},${report.panel.top}`
@@ -261,6 +265,18 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
         await closeAll(page);
         await closeWorldChat(page);
 
+        // The top bar (topBar.ts): every readout whole, clear of the account
+        // pill, within its band (the iPad bar clipped Shiny, 9 Dec 2026).
+        const topBar: WindowCase = {
+          id: "top-bar",
+          label: "Yard top bar",
+          panel: ".hud--corner",
+          items: null,
+          tabs: false,
+          open: async () => true,
+        };
+        await windowStep(page, profile, topBar, topBar.id, tally, () => checkTopBar(page, profile));
+
         // More's fan at its busiest (fan.ts): every bubble under the top bar.
         const fan: WindowCase = {
           id: "more-fan",
@@ -273,6 +289,34 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
           open: async () => true,
         };
         await windowStep(page, profile, fan, fan.id, tally, () => checkFan(page, profile));
+
+        // The outpost view's bonus chips at their busiest (OutpostBonus.ts),
+        // put on the sandbox yard's top bar: a sandbox has no outposts.
+        const outpostBonus: WindowCase = {
+          id: "outpost-bonus",
+          label: "Outpost bonus chips",
+          panel: ".outpost-bonus",
+          items: null,
+          optional: true,
+          why: "not a layout-check build",
+          tabs: false,
+          open: async () => true,
+        };
+        await windowStep(page, profile, outpostBonus, outpostBonus.id, tally, () => checkOutpostBonus(page, profile));
+
+        // Frostmaw's scene lock (weatherLock.ts): its banner drawn, on top and on
+        // the screen over the greyed yard (the owner's iPhone showed none, 10 Dec 2026).
+        const weatherLock: WindowCase = {
+          id: "weather-lock",
+          label: "Frostmaw's lock banner",
+          panel: ".weather-lock",
+          items: null,
+          optional: true,
+          why: "not a layout-check build",
+          tabs: false,
+          open: async () => true,
+        };
+        await windowStep(page, profile, weatherLock, weatherLock.id, tally, () => checkWeatherLock(page, profile));
 
         // Late: a blind tap on the yard may leave a building picked up (the
         // friend's-yard step after it reloads the page anyway).

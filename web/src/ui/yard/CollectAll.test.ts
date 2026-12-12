@@ -142,8 +142,9 @@ describe("CollectAll", () => {
     expect(collect.state).toBe(CollectState.EMPTY);
     expect(collect.element.dataset["state"]).toBe("empty");
     expect(amount()).toBe("");
-    // The small empty ring carries no glyph either.
-    expect(collect.element.querySelector<HTMLElement>(".yard-collect__icons")!.hidden).toBe(true);
+    // The small empty ring keeps its glyph, dimmed as a disabled dock button is
+    // (owner, 9 Dec 2026: a blank circle read as broken).
+    expect(collect.element.querySelector<HTMLElement>(".yard-collect__icons")!.hidden).toBe(false);
     expect(button().disabled).toBe(true);
     expect(button().getAttribute("aria-label")).toBe(COLLECT_EMPTY_LABEL);
     expect(collect.element.classList.contains("yard-collect--wobble")).toBe(false);

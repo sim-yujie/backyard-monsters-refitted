@@ -43,6 +43,12 @@ const TRIBES: Readonly<Record<string, RaidTribe>> = {
     splash: artUrl("/assets/popups/tribe_dreadnaut.v2.png"),
     taunt: "Science will prevail!",
   },
+  // Beta 11: Moloch's raids on the Inferno yard (`infernoRaid.ts`), in his own portrait.
+  Inferno: {
+    name: "Moloch",
+    splash: artUrl("/assets/popups/portrait_moloch.png"),
+    taunt: "I'm simply testing your defences. I'll be back!",
+  },
   // Beta 10's Christmas frost tribe, led by Krampus.
   Frost: {
     name: "Frost",

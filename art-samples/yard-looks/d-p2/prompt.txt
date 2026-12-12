@@ -1,0 +1,12 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files).
+
+The attached images are REAL screenshots of our game "Backyard Monsters Revamped" in its MODERN look (stylised clean 3D-rendered buildings on painted green grass, camera from the front about 35-40 degrees above, warm key light from the upper left). We need rain PUDDLES that lie IN the grass of this yard for the look concept "Copper Moon" (a quiet meadow, umber earth, twilight sky).
+
+Make a SHEET of 3 puddles. Canvas 1536x1024 split into 3 columns x 2 rows of equal cells; use ONLY the TOP row, the bottom row stays empty background. One puddle centred in each top cell, filling about 75% of the cell width, nothing touching a cell edge:
+- col 1: a full rain puddle: a wide, flat, irregular rounded shape lying on the ground seen from the yard camera (about 2.2 : 1), shallow water over dark umber-brown mud, the water mirroring a pale twilight sky: soft lavender-GREY and dusty blue-grey reflections with a few broken bright highlights along the far edge; a thin soft darker damp-earth rim, no raised border, no 3D lip - the water is level with the ground.
+- col 2: a second full puddle, a different outline.
+- col 3: the same kind of puddle DRYING: broken into 3-4 small shallow patches.
+Colour rules: umber/brown mud and grey-lavender/blue-grey sky reflections only. NO pink, NO magenta, NO purple-red, NO orange. Clean stylised 3D-render look like the buildings, no outlines, no grass, no stones, no text.
+
+The whole sheet on a flat solid pure green (#00FF00) background, no grid lines, no text, no labels, no frame, no drop shadows.
+Save the final PNG as sheet.png in the current working directory.

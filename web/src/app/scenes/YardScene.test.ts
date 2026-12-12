@@ -27,6 +27,7 @@ const api = () => ({
   loadFriendYard: vi.fn((_userid: number) => Promise.resolve(response)),
   loadInfernoYard: vi.fn(() => Promise.resolve(response)),
   viewInfernoYard: vi.fn((_baseid: string) => Promise.resolve(response)),
+  viewWasteland: vi.fn((_baseid: string, _owner: number | null) => Promise.resolve(response)),
 });
 
 const visit = (kind: ViewTarget["kind"]): ViewTarget => ({
@@ -94,6 +95,27 @@ describe("loadYardFor", () => {
     const target: ViewTarget = { baseid: "11", kind: "wild", name: "Kozu Tribe", attack: null, refusal: null, mapversion: 1 };
     await loadYardFor(target, loaders);
     expect(loaders.viewBase.mock.calls).toEqual([["11", "wild", { mapversion: 1 }]]);
+  });
+
+  it("looks at a Frozen Wasteland yard with its own View, the own map's or a friend's (owner, 12 Dec 2026)", async () => {
+    const loaders = api();
+    const look = (owner: number | null): ViewTarget => ({
+      baseid: "301",
+      kind: "wild",
+      name: "Drift 1",
+      attack: null,
+      refusal: null,
+      wastelandLook: { owner, ownerName: owner === null ? null : "pal", title: "Drift 1 · 45% destroyed", line: null, go: "Attack" },
+    });
+    await loadYardFor(look(null), loaders, outpostTarget("2000242209"));
+    await loadYardFor(look(3259), loaders);
+    expect(loaders.viewWasteland.mock.calls).toEqual([
+      ["301", null],
+      ["301", 3259],
+    ]);
+    expect(loaders.viewBase).not.toHaveBeenCalled();
+    expect(loaders.loadOwnBase).not.toHaveBeenCalled();
+    expect(whoseYard(look(null), MAIN_YARD)).toBe("Drift 1");
   });
 
   it("opens a friend's yard by the friend's user id, never by view (#372)", async () => {

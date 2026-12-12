@@ -1,0 +1,12 @@
+Generate an image using your image generation tool (one image only, landscape 1536x1024). Save the final PNG as badges.png in the current working directory.
+
+A SPRITE SHEET of six round STATUS BADGES for the map of the browser/mobile strategy game "Backyard Monsters Revamped" (Frostmaw's Frozen Wasteland event). Grid of 3 columns x 2 rows, one badge centred in each cell, plenty of space, on a flat pure MAGENTA (#FF00FF) background. Each badge is a chunky round medallion (about 60% of its cell) with a thick bevelled metal rim and a painted icon on its face, seen straight on, like a premium mobile game's map icons.
+
+1 (top left) ATTACK / OPEN: two crossed steel swords with gold hilts on a deep red face, gold rim.
+2 (top middle) LOCKED: a heavy iron padlock wrapped in frosted chains on a dark slate-blue face, iron rim with frost.
+3 (top right) LATER: an hourglass with glowing cyan sand, frosted glass, on a deep navy face, silver rim.
+4 (bottom left) CALL FOR HELP: a curved bone war horn with a small teal cloth, sound shown by a few cold-white air puffs, on an amber-orange face, gold rim.
+5 (bottom middle) CLEARED: a planted orange-and-gold victory flag on a deep green face, gold rim.
+6 (bottom right) THRONE: an ice crown of blue crystals on a deep purple face, gold rim.
+
+STYLE: painted, glossy, bevelled 3D-looking game icons, menacing and premium, NOT goofy stickers and NOT flat line icons: rich materials (polished steel, gold, iron, glass), warm key light from upper left, soft shading, crisp edges, readable at 28-40 px. NO white sticker border, NO outline stroke, NO text, NO numbers, NO cast shadow on the magenta.

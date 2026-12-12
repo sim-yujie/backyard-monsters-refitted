@@ -103,6 +103,12 @@ export interface AbandonedInput {
    */
   descentYard?: number;
   /**
+   * A Frostmaw yard of the Frozen Wasteland (`BattleOptions.frostmaw`): the
+   * warm bonus, and a caged champion with no cage defends from the Town Hall
+   * (the Ice Throne's Krampus). Absent anywhere else.
+   */
+  frostmaw?: boolean;
+  /**
    * Events, by their index in the log once in tick order, before which the
    * battle's flattened buildings are noted ({@link AbandonedOutcome.fallenBefore}):
    * Repeat attack's plan check (`autoAttack/planCheck.ts`, beta 9) asks
@@ -141,6 +147,14 @@ export interface AbandonedInput {
    * replays as it was fought. Absent is true.
    */
   wallStopsChase?: boolean;
+  /**
+   * Whether a building holds the pathing cells whose corner lies in its
+   * footprint and a creep on foot never cuts a wall's corner (owner, 9 Dec
+   * 2026, `BattleOptions.footprintCells`): false for an attack whose session
+   * was minted under older rules, which replays as it was fought. Absent is
+   * true.
+   */
+  footprintCells?: boolean;
   /**
    * Whether the battle fights on to where a hand-played attack would have
    * ended, instead of stopping at {@link tick} (bug #77, owner's pick A,
@@ -325,11 +339,13 @@ export const replayAbandonedAttack = (
       ...(input.playerLevel !== undefined && { playerLevel: input.playerLevel }),
       ...battleDefence(input.defence),
       ...(input.descentYard !== undefined && { descentYard: input.descentYard }),
+      ...(input.frostmaw === true && { frostmaw: true }),
       ...(input.flashKrallen === false && { flashKrallen: false }),
       ...(input.wholeHealth === false && { wholeHealth: false }),
       ...(input.wholeZombieHealth === false && { wholeZombieHealth: false }),
       ...(input.powerlessKorath === true && { powerlessKorath: true }),
       ...(input.wallStopsChase === false && { wallStopsChase: false }),
+      ...(input.footprintCells === false && { footprintCells: false }),
       // Each attacking champion's lesson for its brain (issue #219); reads only.
       learn: true,
     }

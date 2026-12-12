@@ -1,6 +1,7 @@
 import { guideActions, type GuideActions } from "@/api/guide";
 import type { Onboarding } from "@/api/types";
 import { guideBus, GuideScreen } from "@/game/guide/guideBus";
+import { guideSkippable, noteGuideSkip } from "@/game/guide/guideSkip";
 import { housedCount } from "@/game/monsters/housing";
 import { walkIntoHousing, type MonsterWalkIn } from "@/game/guide/MonsterWalkIn";
 import { StagedRaidLayer } from "@/game/guide/StagedRaidLayer";
@@ -229,6 +230,7 @@ export class GuidedStartRunner {
   private render(): void {
     // A route answering after the yard closed must not bring Bob back on a torn-down overlay.
     if (this.destroyed || this.tour !== null) return;
+    noteGuideSkip(this.onboarding());
     const step = this.step();
     this.offerTour(step === null);
     if (step === null || this.mounts.scene.plannerOpen()) {
@@ -246,8 +248,10 @@ export class GuidedStartRunner {
   }
 
   private show(view: View): void {
-    if (view.key === this.shownKey) return;
-    this.shownKey = view.key;
+    // Skip comes and goes with the server's word, so it is part of what is shown.
+    const key = `${view.key}${guideSkippable() ? ":skip" : ""}`;
+    if (key === this.shownKey) return;
+    this.shownKey = key;
     if (!view.step) {
       this.overlay.hide();
       return;
@@ -256,9 +260,17 @@ export class GuidedStartRunner {
     view.after?.();
   }
 
-  /** Bob's line with the step's dots and Skip. */
+  /**
+   * Bob's line with the step's dots, and Skip only for an account whose guide
+   * started before Skip was taken away (owner, 11 Dec 2026: the guided start
+   * comes first and cannot be skipped).
+   */
   private line(step: GuideStepName, line: Omit<GuideStep, "dots" | "skip">): GuideStep {
-    return { ...line, dots: dotsFor(step), skip: { label: "Skip", onClick: () => this.askSkip() } };
+    return {
+      ...line,
+      dots: dotsFor(step),
+      ...(guideSkippable() && { skip: { label: "Skip", onClick: () => this.askSkip() } }),
+    };
   }
 
   private next(label: string, run: () => void): BobAction[] {

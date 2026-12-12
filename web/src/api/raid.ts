@@ -48,6 +48,11 @@ export interface RaidView {
   readonly frost?: true;
   /** A frost raid the player has not met Frostmaw in yet: the alert is a mystery. */
   readonly mystery?: true;
+  /**
+   * Moloch's raid on the Inferno yard (beta 11): shown and fought on the
+   * Inferno yard only, never on the main yard; `tribe` is "Inferno".
+   */
+  readonly inferno?: true;
 }
 
 /** What `/raid/start` hands over: the fight the server fought, to play again here. */
@@ -92,6 +97,12 @@ export interface RaidResult {
   readonly nextThreat?: number;
   /** The player's first frost raid (beta 10): Frostmaw is revealed before the result. */
   readonly reveal?: true;
+  /** The Christmas chain's step this raid played, 3-5. */
+  readonly chainStep?: number;
+  /** Beating the chain's step 5 (90%+) paid this winter decoration, its building type (once ever). */
+  readonly decoration?: number;
+  /** Moloch's raid on the Inferno yard (beta 11): its losses are Bone, Coal, Sulfur and Magma. */
+  readonly inferno?: true;
 }
 
 /** The frequency popup's three answers. */
@@ -130,9 +141,31 @@ export const finishRaid = (id: string): Promise<RaidFinishResponse> =>
 export const setRaidFrequency = (preference: RaidPreference): Promise<RaidFrequencyResponse> =>
   postJson<RaidFrequencyResponse>(`${RAID_PATH}/frequency`, { preference });
 
-/** DEV only: a local server makes the next raid due now. */
-export const makeRaidDue = (): Promise<ApiEnvelope & { readonly nextAttack: number }> =>
-  postJson<ApiEnvelope & { readonly nextAttack: number }>(`${RAID_PATH}/dev/due`);
+/**
+ * DEV only: a local server makes the next raid due now; `{ inferno: true }`
+ * Moloch's next raid on the Inferno yard (beta 11), sized for Inferno level
+ * `level` when given.
+ */
+export const makeRaidDue = (
+  options?: { readonly inferno?: boolean; readonly level?: number },
+): Promise<ApiEnvelope & { readonly nextAttack: number }> =>
+  postJson<ApiEnvelope & { readonly nextAttack: number }>(
+    `${RAID_PATH}/dev/due`,
+    options?.inferno ? { inferno: true, ...(options.level !== undefined ? { level: options.level } : {}) } : undefined,
+  );
+
+/**
+ * DEV only: a local server fast-forwards Frostmaw's Christmas chain in the run
+ * on now: the last step done set to `step`, `hoursAgo` back (default the
+ * run's gap, so the next plays on the next yard load); `forget` also closes
+ * the rift and forgets the prize.
+ */
+export const devFrostChain = (options: {
+  readonly step?: number;
+  readonly hoursAgo?: number;
+  readonly forget?: boolean;
+} = {}): Promise<ApiEnvelope & { readonly step: number; readonly lastAt: number | null; readonly gapHours: number }> =>
+  postJson(`${RAID_PATH}/dev/frostchain`, options);
 
 /** The calls the raid screens make, as one object a test can replace. */
 export interface RaidApi {
@@ -198,6 +231,7 @@ export const parseRaidView = (raw: unknown): RaidView | null => {
     ...wholeField(value, "sides", 2),
     ...parseChampion(value["champion"]),
     ...(value["frost"] === true ? { frost: true as const, ...(value["mystery"] === true ? { mystery: true as const } : {}) } : {}),
+    ...(value["inferno"] === true ? { inferno: true as const } : {}),
   };
 };
 

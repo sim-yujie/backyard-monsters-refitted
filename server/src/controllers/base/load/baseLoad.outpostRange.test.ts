@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import type { Context } from "koa";
 import { Save } from "../../../database/models/save.model.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
@@ -22,8 +22,15 @@ let tables: Map<unknown, Row[]>;
 /** Keys `invalidateSightIfFlingerChanged` dropped (issue #329, #330 WP1). */
 let delCalls: string[];
 
-const matches = (row: Row, where: Row) =>
-  Object.entries(where).every(([key, value]) => row[key] === value);
+// `$and` / `$or` as the neighbour count asks (`loadFriendlyNeighbourCount`),
+// and a relation (`world`) by its uuid.
+const matches = (row: Row, where: Row): boolean =>
+  Object.entries(where).every(([key, value]) => {
+    if (key === "$and") return (value as Row[]).every((part) => matches(row, part));
+    if (key === "$or") return (value as Row[]).some((part) => matches(row, part));
+    const held = row[key];
+    return held === value || (typeof held === "object" && held !== null && (held as Row).uuid === value);
+  });
 
 const notice = { id: 71, action: "warn", reason: "A notice", until: null, created_at: "2026-11-29T00:00:00Z" };
 let noticeReads = 0;
@@ -82,6 +89,7 @@ mock.module("../../yard/yardRoute.js", () => ({
 }));
 
 const { baseLoad } = await import("./baseLoad.js");
+const { mr2NeighbourCoords } = await import("../../../services/maproom/v2/neighbourDefence.js");
 
 const mainSave = (extra: Row = {}): Row => ({
   basesaveid: 2526,
@@ -194,6 +202,111 @@ describe("the owner's own outpost build load serves the cell height (#262)", () 
     const response = await load(OUTPOST_BASEID);
 
     expect(response.cellheight).toBeUndefined();
+  });
+});
+
+/**
+ * The outpost view's bonus chips: the owner's own outpost build load sends
+ * the cell's friendly neighbours as `cellneighbours`, the count an attack
+ * would freeze into its defence (`docs/mr2-neighbours.md`).
+ */
+describe("the owner's own outpost build load serves its friendly neighbours", () => {
+  const WORLD = "63349203-5b5a-474d-9537-6f1d888e327a";
+  const AT = { x: 301, y: 302 };
+  const outpostCell = (): Row => ({
+    baseid: OUTPOST_BASEID,
+    map_version: 2,
+    terrainHeight: 250,
+    ...AT,
+    uid: OWNER,
+    base_type: 3,
+    world: { uuid: WORLD },
+  });
+  const around = mr2NeighbourCoords(AT.x, AT.y);
+  const cellAt = (at: { x: number; y: number }, uid: number): Row => ({
+    ...at,
+    map_version: 2,
+    uid,
+    base_type: 3,
+    world: { uuid: WORLD },
+  });
+  let previous: string | undefined;
+
+  beforeEach(() => {
+    previous = process.env.MR2_NEIGHBOUR_BONUS;
+    process.env.MR2_NEIGHBOUR_BONUS = "on";
+  });
+
+  afterEach(() => {
+    if (previous === undefined) delete process.env.MR2_NEIGHBOUR_BONUS;
+    else process.env.MR2_NEIGHBOUR_BONUS = previous;
+  });
+
+  test("counts the owner's own cells around it, not another player's", async () => {
+    tables.set(WorldMapCell, [outpostCell(), cellAt(around[0]!, OWNER), cellAt(around[3]!, OWNER), cellAt(around[1]!, 77)]);
+
+    const response = await load(OUTPOST_BASEID);
+
+    expect(response.cellneighbours).toBe(2);
+  });
+
+  test("an outpost with no friend next to it sends 0: the bonus is on, none applies", async () => {
+    tables.set(WorldMapCell, [outpostCell(), cellAt(around[1]!, 77)]);
+
+    const response = await load(OUTPOST_BASEID);
+
+    expect(response.cellneighbours).toBe(0);
+  });
+
+  test("an outpost with no map cell on record sends none", async () => {
+    tables.set(WorldMapCell, []);
+
+    const response = await load(OUTPOST_BASEID);
+
+    expect(response.cellneighbours).toBeUndefined();
+  });
+
+  test("the neighbour bonus switched off sends none", async () => {
+    process.env.MR2_NEIGHBOUR_BONUS = "off";
+    tables.set(WorldMapCell, [outpostCell(), cellAt(around[0]!, OWNER)]);
+
+    const response = await load(OUTPOST_BASEID);
+
+    expect(response.cellneighbours).toBeUndefined();
+  });
+
+  test("the main yard's own build load sends none", async () => {
+    tables.set(WorldMapCell, [outpostCell(), cellAt(around[0]!, OWNER)]);
+
+    const response = await load(MAIN_BASEID);
+
+    expect(response.cellneighbours).toBeUndefined();
+  });
+});
+
+/** The outpost view's bonus panel, folded or open: the account's one choice, on every outpost's own load. */
+describe("the owner's own outpost build load says whether the bonus panel is folded", () => {
+  const loadAs = async (baseid: string, folded: boolean | undefined): Promise<Record<string, unknown>> => {
+    const ctx = {
+      authUser: { ...ownerUser(), ...(folded === undefined ? {} : { outpost_bonus_collapsed: folded }) },
+      meetsDiscordAgeCheck: true,
+      request: { body: { type: "build", userid: String(OWNER), baseid, mapversion: "2" } },
+    } as unknown as Context;
+    await baseLoad(ctx, async () => {});
+    return (ctx as unknown as { body: Record<string, unknown> }).body;
+  };
+
+  test("folded on the account: folded on the outpost", async () => {
+    expect((await loadAs(OUTPOST_BASEID, true)).outpostbonuscollapsed).toBe(true);
+  });
+
+  test("open, or never chosen: open", async () => {
+    expect((await loadAs(OUTPOST_BASEID, false)).outpostbonuscollapsed).toBe(false);
+    expect((await loadAs(OUTPOST_BASEID, undefined)).outpostbonuscollapsed).toBe(false);
+  });
+
+  test("the main yard's load never says", async () => {
+    expect((await loadAs(MAIN_BASEID, true)).outpostbonuscollapsed).toBeUndefined();
   });
 });
 

@@ -6,6 +6,10 @@ import { allianceButtonShows } from "@/game/alliance/allianceButton";
 import { setAllianceTradeFrom } from "@/game/alliance/tradeSwitch";
 import { chatApi, chatConfigFrom } from "@/api/chat";
 import { loadAttackOn, loadOwnBase, loadOwnYard, takeAwayJobs, viewBase } from "@/api/base";
+import { viewWastelandYard, wastelandLookLoad } from "@/api/wasteland";
+import { handToRoom } from "@/game/wasteland/roomEntry";
+import { wastelandAttacker } from "@/game/wasteland/wastelandAttack";
+import { WastelandViewBar } from "@/ui/wasteland/WastelandViewBar";
 import {
   INFERNO_CLOSED_TEXT,
   infernoRefusalOf,
@@ -72,6 +76,7 @@ import { setMapFocus } from "@/game/maproom/mapFocus";
 import { MapRoomChoice, mapRoomOf, primeFromYard, takePrimedOwnYard } from "@/game/maproom/mapRoute";
 import {
   prewarmLevel,
+  prewarmQuality,
   prewarmStarted,
   prewarmSwitchedOff,
   runPrewarm,
@@ -82,6 +87,13 @@ import {
 import { mapLowReasonHere, parallelCompileOf } from "@/game/maproom/mapLevel";
 import { paintedMapOn } from "@/game/maproom/painted/paintedSwitch";
 import { classicLook } from "@/game/classicLook";
+import { ambientAllowed } from "@/game/yard/ambient/ambientRules";
+import { livingYardOn } from "@/game/yard/ambient/ship";
+import { leaveYardView, offerYardView, yardViewChanged } from "@/game/yard/ambient/yardView";
+import { keepScreenAwake } from "@/game/yard/ambient/wakeLock";
+import { DRIFT_RESUME_SECONDS, driftArea, driftStep } from "@/game/yard/ambient/cameraDrift";
+import { YardViewBar } from "@/ui/YardViewBar";
+import { DaydreamButton } from "@/ui/yard/DaydreamButton";
 import { quality } from "@/game/quality";
 import { currentScreenName } from "@/game/bugReport/screenCapture";
 import { finishedMonstersJobs } from "@/game/monsters/finishedJobs";
@@ -100,6 +112,7 @@ import { BuildCategory, buildOffer, buildsAtOnce, categoryOf } from "@/game/yard
 import { spurtzAllowed } from "@/game/yard/spurtzReward";
 import { topUpPrice } from "@/game/yard/resourcePacks";
 import { WALL_TYPES } from "@/game/yard/buildingCosts";
+import { RIME_WALL_TYPE } from "@/game/combat/rules/frostmaw";
 import { lineBudgetOf, readLineModePreference, writeLineModePreference } from "@/game/yard/wallLine";
 import { BuildPlacement } from "@/game/yard/BuildPlacement";
 import { fixedWorkSource } from "@/game/yard/buildingWork";
@@ -109,6 +122,7 @@ import { MushroomPicker, type MushroomPickView } from "@/game/yard/mushroomPick"
 import {
   consumeOwnYardTarget,
   isEmptyOutpost,
+  INFERNO_YARD,
   MAIN_YARD,
   outpostBaseid,
   sameYard,
@@ -138,15 +152,36 @@ import { CompareView, pointerInPlanPane } from "@/game/yard/CompareView";
 import { YardInput } from "@/game/yard/YardInput";
 import { formatCountdown } from "@/ui/format";
 import { Hud } from "@/ui/Hud";
-import { loadTribeYard, resetTribeCamps, saveTribeYard, tribeEditorStatus, type TribeId } from "@/api/tribeEditor";
+import {
+  infernoEditorStatus,
+  loadInfernoEditYard,
+  loadTribeYard,
+  resetTribeCamps,
+  saveInfernoYard,
+  saveTribeYard,
+  tribeEditorStatus,
+  loadWastelandEditYard,
+  saveWastelandYard,
+  wastelandEditorStatus,
+  type TribeId,
+} from "@/api/tribeEditor";
 import {
   consumeTribeEditTarget,
   endTribeEdit,
+  isInfernoEdit,
+  isWastelandEdit,
+  setInfernoEditTarget,
   setTribeEditTarget,
+  setWastelandEditTarget,
   startTribeEdit,
+  type InfernoEdit,
   type TribeEdit,
+  type WastelandEdit,
+  type YardEdit,
 } from "@/game/tribeEditor/tribeEditSession";
-import { TribeEditBar, TribePicker } from "@/ui/tribeEditor/TribeEditorPanel";
+import { InfernoEditBar } from "@/ui/tribeEditor/InfernoEditorPanel";
+import { WastelandEditBar } from "@/ui/tribeEditor/WastelandEditorPanel";
+import { TribeEditBar, TribePicker, type EditorMode } from "@/ui/tribeEditor/TribeEditorPanel";
 import { Notices } from "@/ui/maproom/Notices";
 import { krallenPenaltyNotice } from "@/game/events/eventsModel";
 import { showTakenOver } from "@/ui/maproom/TakeoverDialog";
@@ -168,6 +203,8 @@ import { supportReminder } from "@/game/support/supportReminder";
 import { quietLogin, setQuietLoginFrom } from "@/game/quietLogin";
 import { noteYardLoading } from "@/game/safeModeYard";
 import { reportLook } from "@/app/lookReport";
+import { takeSettingsPlace } from "@/app/settingsReopen";
+import { holdReload } from "@/app/settingsReload";
 import {
   MONSTERS_TAB_ORDER,
   MonsterBuilding,
@@ -203,6 +240,7 @@ import type { Scene, SceneContext } from "../SceneManager";
 import { SceneName } from "../sceneName";
 import { BAITER_TYPE, setBaiterRun } from "@/game/baiter/baiterSession";
 import { trojanApi } from "@/api/trojan";
+import { sceneLocked } from "@/game/raid/frostChain";
 import { setRaidRun } from "@/game/raid/raidSession";
 import { warmTrojanSheets } from "@/game/raid/raidSheets";
 import { raidSheetQueue } from "@/game/attack/sheetQueue";
@@ -215,6 +253,7 @@ import type { BaiterRun } from "@/game/baiter/baiterSession";
 import { BAITER_REFUSAL_TEXT, baiterRefusalOf, baiterTestsApi, type ReceivedInvite } from "@/api/baiterTests";
 import { openFriendTestWindow, openInvitesWindow } from "@/ui/yard/BaiterInvitesWindow";
 import { setBaiterOpener } from "@/game/baiter/baiterOpener";
+import { afterGuide } from "@/game/announcements/announcementQueue";
 import { guideBus, GuideScreen } from "@/game/guide/guideBus";
 import { registerCanvasTarget, tutTarget, TutTarget, type TargetRect } from "@/game/guide/targets";
 import { footprintBox } from "@/game/yard/YardGrid";
@@ -276,6 +315,8 @@ export interface YardLoaders {
   loadInfernoYard: typeof loadInfernoYard;
   /** Another player's Inferno yard, to look at only (WP 3.4). */
   viewInfernoYard: (baseid: string) => Promise<BaseLoadResponse>;
+  /** A Frozen Wasteland yard's View (owner, 12 Dec 2026): the own map's, or a friend's called yard. */
+  viewWasteland: (baseid: string, owner: number | null) => Promise<BaseLoadResponse>;
 }
 
 /**
@@ -293,6 +334,7 @@ export const loadYardFor = (
     loadFriendYard: (userid) => loadFriendYard(userid),
     loadInfernoYard,
     viewInfernoYard,
+    viewWasteland: async (baseid, owner) => wastelandLookLoad(await viewWastelandYard(baseid, owner)),
   },
   own: OwnYardTarget = MAIN_YARD,
 ): Promise<BaseLoadResponse> =>
@@ -306,6 +348,8 @@ export const loadYardFor = (
       ? api.loadFriendYard(target.friend ?? 0)
       : target.inferno
         ? api.viewInfernoYard(target.baseid)
+        : target.wastelandLook
+        ? api.viewWasteland(target.baseid, target.wastelandLook.owner)
         : target.mapversion === undefined
         ? api.viewBase(target.baseid, target.kind)
         : api.viewBase(target.baseid, target.kind, { mapversion: target.mapversion });
@@ -325,6 +369,8 @@ export const infernoViewFailureText = (name: string, caught: unknown): string =>
 
 /** "your yard", "your outpost", "your Inferno yard", "Name's yard" or "Name's Inferno yard" (WP 3.4). */
 export const whoseYard = (target: ViewTarget | null, own: OwnYardTarget): string => {
+  // A Frozen Wasteland yard is anonymous: its name on the map ("Drift 3").
+  if (target?.wastelandLook) return target.name;
   if (target) return `${target.name}'s ${target.inferno ? "Inferno yard" : "yard"}`;
   return own.kind === "outpost" ? "your outpost" : own.kind === "inferno" ? "your Inferno yard" : "your yard";
 };
@@ -493,6 +539,8 @@ export class YardScene implements Scene {
   private store: YardStore | null = null;
   /** Takes back this yard's offer of a place for the support reminder. */
   private stopSupportOffer: (() => void) | null = null;
+  /** The country prompt waiting for Bob's guided start to end (`afterGuide`). */
+  private stopCountryAsk: (() => void) | null = null;
   private unsubscribeStore: (() => void) | null = null;
   /** Stops showing juices in the yard (`juiceNews.ts`). */
   private unsubscribeJuice: (() => void) | null = null;
@@ -580,8 +628,10 @@ export class YardScene implements Scene {
    * place of the player's own, whose yard routes the browser answers
    * (`game/tribeEditor`). Taken once, in `enter`; ended in `exit`.
    */
-  private tribe: TribeEdit | null = null;
-  private tribeBar: TribeEditBar | null = null;
+  private tribe: YardEdit | null = null;
+  private tribeBar: TribeEditBar | InfernoEditBar | WastelandEditBar | null = null;
+  /** A Frozen Wasteland yard's View: its bar in place of the dock (`WastelandViewBar`). */
+  private wastelandView: WastelandViewBar | null = null;
   private tribePicker: TribePicker | null = null;
   private tribeOpenButton: HTMLButtonElement | null = null;
   /** True while the attack load is in flight, so a second click does nothing. */
@@ -606,6 +656,24 @@ export class YardScene implements Scene {
   private inset = { top: 0, bottom: 0 };
   /** Rolling average of the scene's own per-frame cost, in milliseconds. */
   private frameCostMs = 0;
+  /**
+   * Daydream (5 Dec 2026, `game/yard/ambient/yardView.ts`): open, its
+   * Back bar, the wake lock's release, the drift's clock and the last time
+   * the player panned or zoomed (seconds on the page's clock).
+   */
+  private yardView: {
+    readonly bar: YardViewBar;
+    readonly wake: () => void;
+    readonly stopListening: () => void;
+    clock: number;
+    lastTouch: number;
+  } | null = null;
+  /** Daydream's bubble in the More fan (own Modern main yard; `ui/yard/DaydreamButton.ts`). */
+  private daydreamButton: DaydreamButton | null = null;
+  /** Withdraws the offer of Daydream (leaving the screen). */
+  private withdrawYardView: (() => void) | null = null;
+  /** Unsaved Yard Planner work holds back a Settings reload (`app/settingsReload.ts`). */
+  private releaseReload: (() => void) | null = null;
   private status: HTMLElement | null = null;
 
   /**
@@ -670,9 +738,13 @@ export class YardScene implements Scene {
     const tribeTarget = this.target ? null : consumeTribeEditTarget();
     this.tribe = tribeTarget ? startTribeEdit(tribeTarget) : null;
     if (this.tribe) {
-      this.own = MAIN_YARD;
+      // An Inferno yard in the editor's Inferno mode opens as the Inferno yard does:
+      // its buildings, look, purse and tune (owner, 5 Dec 2026).
+      this.own = isInfernoEdit(this.tribe) ? INFERNO_YARD : MAIN_YARD;
       this.takenOver = null;
     }
+    // The living yard (owner, 5 Dec 2026): the player's own Modern main yard only.
+    this.renderer.setAmbient(this.ownMainYard());
     const whose = this.whose();
     // Another player's Inferno yard is looked at from the Inferno: its HUD
     // shows the own purse as Bone, Coal, Sulfur and Magma, so the realm is
@@ -746,7 +818,18 @@ export class YardScene implements Scene {
      * failed to open.
      */
     const target = this.target;
-    this.dock = new YardDock(
+    // A Frozen Wasteland yard's View: its own bar (its name and damage, Attack or Help attack, Back to map), no dock.
+    const look = target?.wastelandLook;
+    if (look) {
+      this.wastelandView = new WastelandViewBar({
+        look,
+        onAttack: () => this.attackFromWastelandView(),
+        onBack: () => this.backToWasteland(),
+      }).mount(context.overlay.content);
+    }
+    const dock = look
+      ? null
+      : new YardDock(
       yardDockOptions(target, {
         map: () => this.openMap(),
         home: () => {
@@ -761,14 +844,15 @@ export class YardScene implements Scene {
         attack: () => void this.startAttack(),
       }),
     ).mount(context.overlay.content);
-    this.dock.setLayout({
+    this.dock = dock;
+    dock?.setLayout({
       disabled: true,
       open: false,
       label: "Layout",
       title: `Loading ${whose}…`,
     });
     if (target?.attack) {
-      this.dock.setAttack({ disabled: true, title: `Attack ${target.name}'s yard` });
+      dock?.setAttack({ disabled: true, title: `Attack ${target.name}'s yard` });
     }
     if (!target && !this.tribe) {
       // The Friends button beside Map; its window opens in the middle (owner, 9 Nov 2026).
@@ -803,7 +887,7 @@ export class YardScene implements Scene {
         // An alliance invite accepted in the mail (beta 7): the yard's load carries the alliance.
         onAllianceJoined: () => void this.store?.refresh(),
       });
-      this.dock.placeBesideMonsters(tutTarget(this.mail.button.element, TutTarget.DOCK_MAIL));
+      this.dock?.placeBesideMonsters(tutTarget(this.mail.button.element, TutTarget.DOCK_MAIL));
       // A friend-test notice opens the Baiter window's tab (beta 9 #4).
       // Its own undo: the canvas targets' list is cleared whenever the camera is set up again.
       this.clearBaiterOpener?.();
@@ -882,16 +966,121 @@ export class YardScene implements Scene {
 
     if (!target && !this.tribe) this.startAttackGuard(context);
 
+    // Daydream is offered on the own Modern main yard only (owner, 5 Dec 2026):
+    // a bubble in the More fan and the idle warning's offer (`App.ts`).
+    if (this.ownMainYard()) {
+      this.withdrawYardView = offerYardView({
+        enter: () => this.enterYardView(),
+        // Never over unsaved planner work, a compare, or a yard being attacked.
+        ready: () => this.yard !== null && !this.planner && !this.compare && !this.attackGuard?.locked && !sceneLocked(),
+      });
+      this.daydreamButton = new DaydreamButton();
+      this.dock?.placeBesideMonsters(this.daydreamButton.element);
+    }
+    // A Style, Music or Monster detail change waits for unsaved planner work to be saved or dropped.
+    this.releaseReload ??= holdReload(() => (this.planner?.hasUnsavedChanges ? "planner" : null));
+    if (import.meta.env.DEV) {
+      // For the browser checks: the living yard's state and the scene's own frame cost.
+      const dev = window as unknown as Record<string, unknown>;
+      dev["__yardAmbient"] = () => this.renderer.ambientState;
+      dev["__yardFrameCost"] = () => this.frameCostMs;
+    }
+
     await this.load();
+    // Settings, open when its own reload fired (Style, Music or Monster detail),
+    // opens again where it was, once the own yard is in (owner, 11 Dec 2026).
+    if (this.context && this.yard && !this.target && !this.tribe) {
+      const place = takeSettingsPlace();
+      if (place) this.hud?.reopenSettings(place);
+    }
+  }
+
+  /**
+   * Opens Daydream (the app has already gone offline, `App.ts`): the HUD
+   * and every window hidden, building picks off, the Back bar ready on a
+   * tap, the screen kept awake, and the camera drifting.
+   */
+  private enterYardView(): void {
+    const context = this.context;
+    if (!context || this.yardView) return;
+    if (this.planner) this.closePlanner();
+    this.select(null);
+    this.renderer.setRangeHover(null);
+    // No picks: a tap shows the bar, a drag still pans and a pinch zooms.
+    this.input?.detach();
+    this.input = null;
+    const host = context.overlay.root.parentElement ?? document.body;
+    host.classList.add("is-yard-view");
+    const bar = new YardViewBar(host);
+    bar.mount();
+    const touched = (): void => {
+      if (this.yardView) this.yardView.lastTouch = performance.now() / 1000;
+    };
+    const canvas = context.canvas;
+    for (const type of ["pointerdown", "wheel"] as const) canvas.addEventListener(type, touched, { passive: true });
+    this.yardView = {
+      bar,
+      wake: keepScreenAwake(),
+      stopListening: () => {
+        for (const type of ["pointerdown", "wheel"] as const) canvas.removeEventListener(type, touched);
+        host.classList.remove("is-yard-view");
+      },
+      clock: 0,
+      lastTouch: Number.NEGATIVE_INFINITY,
+    };
+  }
+
+  /** Daydream's drift, one frame: only while the player has not touched the camera for a while. */
+  private driftYardView(camera: Camera, deltaSeconds: number): void {
+    const view = this.yardView;
+    const yard = this.yard;
+    if (!view || !yard) return;
+    view.clock += Math.min(deltaSeconds, 0.1);
+    if (camera.isInteracting || performance.now() / 1000 - view.lastTouch < DRIFT_RESUME_SECONDS) return;
+    const rect = camera.visibleWorldRect();
+    const centre = { x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2 };
+    // Round the buildings, not the whole plot, and always on them (`driftArea`).
+    const spots = yard.buildings.length > 0 ? yard.buildings.map((one) => ({ x: one.centreX, y: one.centreY })) : yard.bounds.corners;
+    const area = driftArea(spots, { halfWidth: (rect.right - rect.left) / 2, halfHeight: (rect.bottom - rect.top) / 2 });
+    camera.centreOn(driftStep(centre, view.clock, deltaSeconds, area));
+    camera.dirty = true;
+  }
+
+  private endYardView(): void {
+    const view = this.yardView;
+    this.yardView = null;
+    if (!view) return;
+    // The yard goes back to the day (owner, 6 Dec 2026), should it outlive this screen.
+    leaveYardView();
+    view.stopListening();
+    view.wake();
+    view.bar.destroy();
+  }
+
+  /**
+   * The player's own main yard in the Modern look: where the living yard and
+   * Daydream are (in production while shipped, `ambient/ship.ts`).
+   */
+  private ownMainYard(): boolean {
+    return livingYardOn() && ambientAllowed({ classic: classicLook(), kind: this.own.kind, own: !this.target && !this.tribe });
   }
 
   exit(): void {
+    this.withdrawYardView?.();
+    this.withdrawYardView = null;
+    this.releaseReload?.();
+    this.releaseReload = null;
+    this.daydreamButton?.destroy();
+    this.daydreamButton = null;
+    this.endYardView();
     presence.setScreen(ELSEWHERE);
     this.clearBaiterOpener?.();
     this.clearBaiterOpener = null;
     this.releaseRaidSheets?.();
     this.stopSupportOffer?.();
     this.stopSupportOffer = null;
+    this.stopCountryAsk?.();
+    this.stopCountryAsk = null;
     this.tribeBar?.close();
     this.tribeBar = null;
     this.tribePicker?.close();
@@ -953,6 +1142,8 @@ export class YardScene implements Scene {
     this.visitorPool = null;
     this.dock?.destroy();
     this.dock = null;
+    this.wastelandView?.destroy();
+    this.wastelandView = null;
     this.input?.detach();
     this.input = null;
     this.camera?.detach();
@@ -1004,6 +1195,7 @@ export class YardScene implements Scene {
     const started = performance.now();
     const camera = this.camera;
 
+    if (camera && this.yardView) this.driftYardView(camera, deltaSeconds);
     if (camera) {
       if (camera.dirty) {
         camera.dirty = false;
@@ -1047,7 +1239,8 @@ export class YardScene implements Scene {
     this.minimap?.draw();
 
     this.sinceUiTick += deltaSeconds;
-    if (this.sinceUiTick >= UI_TICK_SECONDS) {
+    // Daydream is offline with no HUD: nothing to count down or show.
+    if (this.sinceUiTick >= UI_TICK_SECONDS && !this.yardView) {
       this.sinceUiTick = 0;
       // Not while the planner is open: a flip rebuilds the sprites, which a
       // drag in progress holds. The jobs stay due and flip on the first tick
@@ -1128,6 +1321,8 @@ export class YardScene implements Scene {
       this.yard = yard;
       this.save = response;
       this.notices.clear("yard-load");
+      // Daydream can open now the yard is in (`ambient/yardView.ts`).
+      yardViewChanged();
       // The owner's load carries world chat's token and room (#282).
       const chat = target || tribe ? null : chatConfigFrom(response, getSession()?.userId ?? 0, location.protocol === "https:");
       // Only the main yard's load says which alliance the player is in; an
@@ -1143,10 +1338,17 @@ export class YardScene implements Scene {
       }
       // Once, after login: where the player is from, for a country chat room
       // (owner 3 Nov 2026). The server sends `countryask` until it is answered or put off.
+      // Not over Bob's guided start (owner, 11 Dec 2026): it waits until the guide is over.
+      this.stopCountryAsk?.();
+      this.stopCountryAsk = null;
       if (store?.kind === "main" && response.countryask && !quietLogin()) {
-        openCountryPrompt({
-          container: context.overlay.modal,
-          onSaved: (settings) => worldChat.setCountryRoom(settings.countryChannel, settings.country),
+        this.stopCountryAsk = afterGuide(store, () => {
+          this.stopCountryAsk = null;
+          if (this.context !== context || this.store !== store) return;
+          openCountryPrompt({
+            container: context.overlay.modal,
+            onSaved: (settings) => worldChat.setCountryRoom(settings.countryChannel, settings.country),
+          });
         });
       }
       // The rare "Support the game" reminder may show only here, on the own
@@ -1235,6 +1437,7 @@ export class YardScene implements Scene {
       this.visitorPool = target ? pool : null;
       // A friend's yard (#372, #374): the helping line and the wrenches.
       if (target?.kind === "friend") this.startHelping(response as HelpYardResponse, target.name);
+      this.wastelandView?.setReady(true);
       if (this.target?.attack) {
         this.dock?.setAttack({ disabled: false, title: `Attack ${this.target.name}'s yard` });
       } else {
@@ -1298,6 +1501,17 @@ export class YardScene implements Scene {
         context.goTo(SceneName.YARD);
         return;
       }
+      // A Wasteland yard that will not open (its ring ended, the call ended, the server down): back to its map, saying why.
+      if (target?.wastelandLook) {
+        this.backToWasteland(
+          caught instanceof NetworkError
+            ? `Could not reach the server to look at ${target.name}.`
+            : caught instanceof ApiError && caught.message
+              ? caught.message
+              : `Could not load ${target.name}.`,
+        );
+        return;
+      }
       // Another player's Inferno yard that will not open: back to the own Inferno yard, saying why (WP 3.4).
       if (target?.inferno) {
         setYardIntent({ kind: "notice", text: infernoViewFailureText(target.name, caught) });
@@ -1334,6 +1548,45 @@ export class YardScene implements Scene {
               ? "Your Inferno yard did not load."
               : "Your yard did not load.";
       }
+    }
+  }
+
+  /** Back from a Wasteland yard's View to its map (whose it was), the yard picked again; `notice` said there. */
+  private backToWasteland(notice: string | null = null): void {
+    const context = this.context;
+    const look = this.target?.wastelandLook;
+    if (!context || !look) return;
+    handToRoom({ save: null, notice, owner: look.owner, own: this.target?.own, pick: this.target?.baseid ?? null });
+    context.goTo(SceneName.WASTELAND);
+  }
+
+  /**
+   * A Wasteland yard's View's Attack or Help attack: the real Wasteland attack
+   * (`POST /bm/wasteland/attack/start`, `wastelandAttack.ts`), as the map's
+   * card starts it, with the own main yard's housing. A refusal (the yard
+   * taken by someone else's attack, nothing housed) is said here, the yard
+   * left on the screen.
+   */
+  private async attackFromWastelandView(): Promise<void> {
+    const context = this.context;
+    const target = this.target;
+    const look = target?.wastelandLook;
+    if (!context || !target || !look?.go) return;
+    const say = (message: string) => this.notices.show("wasteland-view", message, { level: "warning", timeoutMs: 6_000 });
+    try {
+      const save = await loadOwnYard({ screen: "map" });
+      if (this.context !== context) return;
+      await wastelandAttacker({
+        save: () => save,
+        notice: say,
+        openAttack: (attack) => {
+          setAttackTarget(attack);
+          context.goTo(SceneName.ATTACK);
+        },
+      })(target.baseid, look.owner);
+    } catch (caught) {
+      if (this.context !== context) return;
+      say(caught instanceof ApiError && caught.message ? caught.message : "Could not reach the server.");
     }
   }
 
@@ -1474,6 +1727,7 @@ export class YardScene implements Scene {
           ? this.renderer.pickMushroom(x, y)
           : null,
       onMushroom: (mushroom) => {
+        if (sceneLocked()) return;
         this.select(null);
         void this.mushroomPicker?.pick(mushroom);
       },
@@ -1636,6 +1890,8 @@ export class YardScene implements Scene {
   private tap(building: YardBuilding | null): void {
     // Carrying a new building, a click is a drop, which the placement takes.
     if (this.placement) return;
+    // Frostmaw's scene has the yard (owner, 10 Dec 2026): a tap does nothing until the watchers have gone.
+    if (sceneLocked()) return;
     if (building?.type === TROJAN_HORSE_TYPE) {
       // Never selectable or movable (design §3, §8): own yard, build mode,
       // opens the letter; a visit, an attack or the planner does nothing,
@@ -1902,9 +2158,11 @@ export class YardScene implements Scene {
   /**
    * Opens the Shop (§8.2): the HUD's Shiny counter and the General Store's
    * Open Shop button come here. It docks where the Monsters screen does, so
-   * that one closes. Own yard only, and not over the planner.
+   * that one closes. Own yard only, and not over the planner. With
+   * "repairs" it opens on its Repairs card: "Repair Now" in the damaged
+   * buildings window (`plugins/damageWindow.ts`).
    */
-  private openShop(): void {
+  private openShop(section?: "repairs"): void {
     const binding = this.binding;
     const context = this.context;
     if (!binding || !context || this.planner) return;
@@ -1917,7 +2175,7 @@ export class YardScene implements Scene {
     this.defences?.close();
     this.hud?.achievements?.close();
     this.shop ??= new ShopScreen({ binding }).mount(context.overlay.content);
-    this.shop.open();
+    this.shop.open(section);
   }
 
   /* ── Build ──────────────────────────────────────────────────────────── */
@@ -2491,6 +2749,11 @@ export class YardScene implements Scene {
     const context = this.context;
     if (!context) return;
     const store = this.store;
+    // A Wasteland yard's View: back to its map.
+    if (this.target?.wastelandLook) {
+      this.backToWasteland();
+      return;
+    }
     // A look at another player's Inferno yard: back to the Inferno map, over the own Inferno yard (WP 3.4).
     if (this.target?.inferno) {
       backToInferno(true);
@@ -2656,9 +2919,13 @@ export class YardScene implements Scene {
     const actions = buildActions(store);
     const storage = offer.stored !== null ? decorActions(store) : null;
     const buying = offer.price !== undefined;
-    const repeat = buildsAtOnce(type, store.kind) && !instant && !storage && topUp === undefined;
-    // A wall Block can be drawn as a line or L (walls Option B, owner 8 Nov 2026).
-    const lineable = repeat && WALL_TYPES.includes(type);
+    // In the tribe yard editor everything is built at once, so any building
+    // stays in hand after it lands, like a wall: 30 towers are 30 clicks.
+    const atOnce = buildsAtOnce(type, store.kind) || this.tribe !== null;
+    const repeat = atOnce && !instant && !storage && topUp === undefined;
+    // A wall Block can be drawn as a line or L (walls Option B, owner 8 Nov 2026); so can a
+    // Rime Wall in the tribe editor's Wasteland mode, the only place one is built (owner, 9 Dec 2026).
+    const lineable = repeat && (WALL_TYPES.includes(type) || type === RIME_WALL_TYPE);
     const lineOn = lineable && readLineModePreference();
     let placed: number | null = null;
 
@@ -2683,7 +2950,7 @@ export class YardScene implements Scene {
       ...(buying && { price: offer.price }),
       cost: offer.cost,
       ...(offer.inferno && { realm: "inferno" as const }),
-      time: offer.atOnce ? "At once" : formatCountdown(offer.seconds),
+      time: offer.atOnce || this.tribe !== null ? "At once" : formatCountdown(offer.seconds),
       onCancel: () => this.endPlacement(),
       onBuildHere: () => placement.dropHere(),
     }).mount(context.overlay.content);
@@ -2822,6 +3089,18 @@ export class YardScene implements Scene {
     this.planner?.startWallPick([id]);
   }
 
+  /**
+   * The tribe yard editor's "2D plan" (LOCAL only; owner, 5 Dec 2026): the
+   * Yard Planner, opened straight on its Blueprint view. Its bar's view
+   * button switches back to the yard; Apply saves the plan into the editor's
+   * yard, and its Exit returns to the editor bar.
+   */
+  private openPlan2d(): void {
+    if (!this.tribe) return;
+    if (!this.planner) this.togglePlanner();
+    this.planner?.setView(YardView.BLUEPRINT);
+  }
+
   private togglePlanner(): void {
     if (this.planner) {
       this.planner.requestExit();
@@ -2865,7 +3144,10 @@ export class YardScene implements Scene {
       notices: this.notices,
       readOnlyToolbar: hud.element,
       // Blueprint needs a Yard Planner in this yard, and never in an outpost.
-      blueprintBlocked: blueprintBlock(yard),
+      // The tribe yard editor (LOCAL only) always has it: its "2D plan" (owner, 5 Dec 2026).
+      blueprintBlocked: this.tribe ? null : blueprintBlock(yard),
+      // There, Apply takes what is left in the drawer out of the yard.
+      ...(this.tribe && { drawerRemoves: true }),
       // Ranges, dead zones, Find, the yard picture, Compare, slots past the
       // first and the many-walls upgrade need one too (owner, beta 8). The
       // tribe editor (LOCAL only) designs camp yards and keeps every tool.
@@ -2904,6 +3186,7 @@ export class YardScene implements Scene {
         : {}),
     });
     this.renderer.setLifeHidden(true);
+    yardViewChanged();
     // The planner's constructor reports its own inset synchronously (via
     // `onInset` above), so `this.inset.top` is already the top bar's real
     // measured height here — that is what the notice dock tucks under
@@ -2930,6 +3213,8 @@ export class YardScene implements Scene {
     const open = this.planner !== null;
     // The planner has its own toolbars; the tribe editor's bar steps aside meanwhile.
     if (this.tribeBar) this.tribeBar.panel.element.hidden = open;
+    // The Wasteland bar's 3D | 2D switch says which view the yard is in (owner, 9 Dec 2026).
+    if (this.tribeBar instanceof WastelandEditBar) this.tribeBar.setView(open ? "2d" : "3d");
     this.dock?.setLayout({
       disabled: this.access === PlannerAccess.LOCKED,
       open,
@@ -2954,7 +3239,7 @@ export class YardScene implements Scene {
     const store = this.store;
     if (!store || store.kind !== "main") return this.yard;
     const save = withStoredDecorations(store.save);
-    return save === store.save ? store.yard : readYard(save, this.tribe ? { wild: true } : {});
+    return save === store.save ? store.yard : readYard(save, this.tribe ? { wild: true, plotEdge: true } : {});
   }
 
   /* ── Compare (#9) ───────────────────────────────────────────────────── */
@@ -3036,6 +3321,7 @@ export class YardScene implements Scene {
     this.endCompare();
     this.planner?.destroy();
     this.planner = null;
+    yardViewChanged();
     this.chat?.setHidden(false);
     this.renderer.setLifeHidden(false);
     // The drawer's stored decorations had sprites of their own; the yard has not.
@@ -3137,8 +3423,9 @@ export class YardScene implements Scene {
     if (prewarmStarted()) return;
     const gl = (context.renderer as { gl?: WebGL2RenderingContext }).gl;
     const facts = (): PrewarmFacts => ({
-      // The map's own level here (patch 9.3): a device the map holds at Low warms nothing, as on Low.
-      level: mapLowReasonHere(gl) === null ? quality() : "low",
+      // Patch 10.3: a device the rescue holds at Low still warms at the player's own level
+      // (`prewarmQuality`); a small device still warms nothing.
+      level: prewarmQuality(quality(), mapLowReasonHere(gl)),
       classic: classicLook(),
       mapRoom2: store.kind === "outpost" || (store.kind === "main" && mapRoomOf(store.save) === MapRoomChoice.MAP_ROOM_2),
       painted: paintedMapOn({ serverFlag: store.save.flags?.["mr2painted"] }),
@@ -3352,7 +3639,7 @@ export class YardScene implements Scene {
       selectedBuilding: () => this.selected?.id ?? null,
       openMap: () => this.openMap(),
       openMonsters: (tab, focus) => this.openMonsters(tab, focus),
-      openShop: () => this.openShop(),
+      openShop: (section) => this.openShop(section),
       centreOn: (x, y) => {
         const camera = this.camera;
         if (!camera) return;
@@ -3362,6 +3649,7 @@ export class YardScene implements Scene {
       plannerOpen: () => this.planner !== null,
       carrying: () => this.placement !== null,
       openRaid: () => this.context?.goTo(SceneName.RAID),
+      openWasteland: () => this.context?.goTo(SceneName.WASTELAND),
       openAttack: (target) => {
         setAttackTarget(target);
         this.context?.goTo(SceneName.ATTACK);
@@ -3372,13 +3660,22 @@ export class YardScene implements Scene {
   }
 
   /**
-   * Where the presence ping says the player is (#226): the own main yard, and
-   * whether its Yard Planner is open, so the server knows when a wild monster
-   * raid may come. A visit and an outpost are "elsewhere".
+   * Where the presence ping says the player is (#226): the own main yard or
+   * the own Inferno yard (beta 11, Moloch's raids), and whether its Yard
+   * Planner is open, so the server knows when a raid may come. A visit and an
+   * outpost are "elsewhere".
    */
   private tellPresence(): void {
-    const ownMain = !this.target && this.own.kind === "main" && this.store !== null;
-    presence.setScreen(ownMain ? { where: "yard", planner: this.planner !== null } : ELSEWHERE);
+    const own = !this.target && this.store !== null;
+    const planner = this.planner !== null;
+    // The own Inferno yard says so: Moloch's raids come there (beta 11).
+    presence.setScreen(
+      own && this.own.kind === "main"
+        ? { where: "yard", planner }
+        : own && this.own.kind === "inferno"
+          ? { where: "inferno", planner }
+          : ELSEWHERE,
+    );
   }
 
   /**
@@ -3419,6 +3716,8 @@ export class YardScene implements Scene {
 
   /** Whose yard this is ({@link whoseYard}), for the loading lines and the status line. */
   private whose(): string {
+    if (isInfernoEdit(this.tribe)) return `the Inferno editor's yard (${this.tribe.name})`;
+    if (isWastelandEdit(this.tribe)) return `Wasteland yard ${this.tribe.n} (${this.tribe.name})`;
     if (this.tribe) return `the ${this.tribe.name} level ${this.tribe.level} yard`;
     return whoseYard(this.target, this.own);
   }
@@ -3444,10 +3743,19 @@ export class YardScene implements Scene {
   }
 
   /** The tribe and level picker; Open re-opens the yard screen on that camp's yard. */
-  private async openTribePicker(initial?: { tribe: TribeId; level: number }): Promise<void> {
+  private async openTribePicker(
+    initial?: { tribe: TribeId; level: number },
+    mode: EditorMode = "tribe",
+    initialInferno?: string,
+    initialWasteland?: number,
+  ): Promise<void> {
     const context = this.context;
     if (!context || this.tribePicker) return;
-    const status = await tribeEditorStatus().catch(() => null);
+    const [status, inferno, wasteland] = await Promise.all([
+      tribeEditorStatus().catch(() => null),
+      infernoEditorStatus().catch(() => null),
+      wastelandEditorStatus().catch(() => null),
+    ]);
     if (!status || this.context !== context) {
       this.notices.show("tribe-editor", "The tribe editor is not on for this server.", {
         level: "info",
@@ -3458,6 +3766,25 @@ export class YardScene implements Scene {
     this.tribePicker = new TribePicker({
       status,
       ...(initial && { initial }),
+      inferno,
+      initialMode: mode,
+      ...(initialInferno && { initialInferno }),
+      wasteland,
+      ...(initialWasteland && { initialWasteland }),
+      onOpenWasteland: async (n) => {
+        const response = await loadWastelandEditYard(n);
+        if (this.context !== context || !wasteland) return;
+        setWastelandEditTarget(response, wasteland);
+        this.tribePicker?.close();
+        context.goTo(SceneName.YARD);
+      },
+      onOpenInferno: async (from) => {
+        const response = await loadInfernoEditYard(from);
+        if (this.context !== context || !inferno) return;
+        setInfernoEditTarget(response, inferno);
+        this.tribePicker?.close();
+        context.goTo(SceneName.YARD);
+      },
       onClose: () => {
         this.tribePicker = null;
       },
@@ -3473,8 +3800,17 @@ export class YardScene implements Scene {
   }
 
   /** The edit bar on the left while a tribe yard is open. */
-  private startTribeBar(tribe: TribeEdit, context: SceneContext): void {
+  private startTribeBar(edit: YardEdit, context: SceneContext): void {
     this.tribeBar?.close();
+    if (isInfernoEdit(edit)) {
+      this.startInfernoBar(edit, context);
+      return;
+    }
+    if (isWastelandEdit(edit)) {
+      this.startWastelandBar(edit, context);
+      return;
+    }
+    const tribe: TribeEdit = edit;
     this.tribeBar = new TribeEditBar({
       edit: tribe,
       onChanged: () => void this.store?.refresh(),
@@ -3489,6 +3825,45 @@ export class YardScene implements Scene {
           : `Reset ${removed} attacked camp${removed === 1 ? "" : "s"}: they use the saved yard now.`;
       },
       onPick: () => void this.openTribePicker({ tribe: tribe.tribe, level: tribe.level }),
+      onPlan2d: () => this.openPlan2d(),
+      onExit: () => context.goTo(SceneName.YARD),
+    }).mount(context.overlay.content);
+  }
+
+  /** The Wasteland mode's bar: Save Wasteland yard N, Frostmaw levels, Delete. */
+  private startWastelandBar(edit: WastelandEdit, context: SceneContext): void {
+    this.tribeBar = new WastelandEditBar({
+      edit,
+      onChanged: () => void this.store?.refresh(),
+      onSave: async (label) => {
+        const { buildingdata } = edit.sim.saveBody();
+        const saved = await saveWastelandYard({ n: edit.n, label, buildingdata });
+        return { status: saved, message: `Saved ${saved.buildings} buildings to ${saved.file}.` };
+      },
+      onPick: () => void this.openTribePicker(undefined, "wasteland", undefined, edit.n),
+      onPlan2d: () => this.openPlan2d(),
+      onExit: () => context.goTo(SceneName.YARD),
+      onPool: (pick) =>
+        void loadWastelandEditYard(edit.n, pick).then((response) => {
+          if (this.context !== context) return;
+          setWastelandEditTarget(response, edit.status);
+          context.goTo(SceneName.YARD);
+        }),
+    }).mount(context.overlay.content);
+  }
+
+  /** The Inferno mode's bar: Save as Gauntlet / Moloch tier yard N, levels, the Compound's defenders. */
+  private startInfernoBar(edit: InfernoEdit, context: SceneContext): void {
+    this.tribeBar = new InfernoEditBar({
+      edit,
+      onChanged: () => void this.store?.refresh(),
+      onSave: async (request) => {
+        const saved = await saveInfernoYard({ ...request, from: edit.from, ...edit.sim.saveBody() });
+        return { status: saved, message: `Saved ${saved.buildings} buildings to ${saved.file}.` };
+      },
+      onPick: () =>
+        void this.openTribePicker(undefined, "inferno", edit.slot ? `${edit.slot.slot}:${edit.slot.n}` : edit.from),
+      onPlan2d: () => this.openPlan2d(),
       onExit: () => context.goTo(SceneName.YARD),
     }).mount(context.overlay.content);
   }
@@ -3509,8 +3884,14 @@ export class YardScene implements Scene {
     this.attackGuard = new YardAttackGuard({
       watch: yardAttack,
       view: {
-        show: (by, ends) => lock.show(context.overlay.modal, by, ends),
-        hide: () => lock.hide(),
+        show: (by, ends) => {
+          lock.show(context.overlay.modal, by, ends);
+          yardViewChanged();
+        },
+        hide: () => {
+          lock.hide();
+          yardViewChanged();
+        },
       },
       reload: () => this.reloadOwnYard(),
     });
@@ -3754,7 +4135,7 @@ export class YardScene implements Scene {
    * out from under a drag, and sent when it closes.
    */
   private readonly onVisibilityChange = (): void => {
-    if (document.visibilityState !== "visible" || !this.store) return;
+    if (document.visibilityState !== "visible" || !this.store || this.yardView) return;
     if (this.planner) {
       this.refreshAfterPlanner = true;
       return;
@@ -3763,8 +4144,8 @@ export class YardScene implements Scene {
   };
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (this.attackGuard?.locked) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || this.yardView) return;
+    if (this.attackGuard?.locked || sceneLocked()) return;
     if (event.key !== "p" && event.key !== "P") return;
     const target = event.target;
     if (
@@ -3797,7 +4178,8 @@ export class YardScene implements Scene {
       // A friend's yard in help mode names the yard in its one bar at the top
       // (owner, 15 Nov 2026: one bar, not three); "read-only" would contradict
       // helping (tester, 9 Nov). Any other visit says whose and read-only here.
-      ...(this.target && !this.helpBlock ? [`${this.whose()}, read-only`] : []),
+      // A Wasteland yard's View says "Viewing only" in its own bar (review r1).
+      ...(this.target && !this.helpBlock && !this.target.wastelandLook ? [`${this.whose()}, read-only`] : []),
       ...(this.hint ? [this.hint] : []),
       ...(devStats()
         ? [

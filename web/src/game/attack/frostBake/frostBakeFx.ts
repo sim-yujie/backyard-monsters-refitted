@@ -474,8 +474,13 @@ export class FrostBakeFx {
     return range * 2.5 * 2;
   }
 
-  /** Blizzard Stomp landed: the towers inside, each slowed for 3 s. */
-  slam(tick: number, krampusId: number, ix: number, iy: number, radius: number): void {
+  /**
+   * Blizzard Stomp landed: the towers inside, each slowed for 3 s. Only an
+   * attacking Krampus's stomp chills towers (the engine's `quake`): a
+   * defending one's (the Ice Throne's, Frostmaw) passes `towers: false`, and
+   * his side's own towers get no ice.
+   */
+  slam(tick: number, krampusId: number, ix: number, iy: number, radius: number, towers = true): void {
     const plan = this.plan.blizzardStomp;
     if (!plan) return;
     const k = this.host.krampus().find((one) => one.id === krampusId);
@@ -489,6 +494,7 @@ export class FrostBakeFx {
     this.stompReach.delete(krampusId);
     if (plan.shake) this.shake(tick, plan.shake);
     if (plan.body) this.pulse(krampusId, tick, plan.body);
+    if (!towers) return;
     const inside = this.host
       .towerPoints()
       .filter((one) => (one.x - ix) * (one.x - ix) + (one.y - iy) * (one.y - iy) <= radius * radius);

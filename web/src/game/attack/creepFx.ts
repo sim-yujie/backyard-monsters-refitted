@@ -13,12 +13,15 @@ import {
   bigLabelWidth,
 } from "./juice";
 import {
+  KORATH_BREATH_HIT_TICKS,
   KORATH_ID,
   KORATH_POWER_FIREBALL,
   KRAMPUS_ID,
+  championLookId,
   KRAMPUS_SHARD_HIT_TICKS,
   hasFireball,
 } from "@/game/combat/rules/champions";
+import { JET_LANDS_TICKS, JET_LASTS_TICKS } from "./breath/breathJet";
 import { directionColumn } from "./monsterSprites";
 import { StatusIconTextures, type StatusIcon } from "./statusIcons";
 
@@ -231,7 +234,7 @@ const STYLE_BY_MONSTER: Readonly<Record<string, ProjectileStyle>> = {
  * is a frostball (beta 10, `frost.ts`: a frost Teratorn's chills towers).
  */
 export const projectileStyle = (monsterId: string, frost = false): ProjectileStyle => {
-  const style = STYLE_BY_MONSTER[monsterId] ?? "fireball";
+  const style = STYLE_BY_MONSTER[championLookId(monsterId)] ?? "fireball";
   return frost && style === "fireball" ? "frostball" : style;
 };
 
@@ -353,7 +356,7 @@ export const labelShift = (index: number, digits: number): number => {
 
 /** Whether a swing is drawn as a projectile: from range, and not a stomper. */
 export const drawsProjectile = (monsterId: string, ranged: boolean): boolean =>
-  ranged && !STOMPING_CHAMPIONS.has(monsterId);
+  ranged && !STOMPING_CHAMPIONS.has(championLookId(monsterId));
 
 /* ── Champion shots at flyers ───────────────────────────────────────────── */
 
@@ -362,8 +365,8 @@ export const drawsProjectile = (monsterId: string, ranged: boolean): boolean =>
  * Breath of Fire (power 2 from level 4, `Korath.as:72-75`, `:110-115`) and
  * Krampus's Ice Shards (from level 4, B10-11). Flash's Korath spawns his
  * magma `FIREBALL` at a flyer and lands no blow (`Korath.as:110-115`). The
- * engine deals Korath's on the swing (`engine.ts` `strikeCreep`) and
- * Krampus's {@link KRAMPUS_SHARD_HIT_TICKS} after it (`landIceShards`); the drawing
+ * engine deals Korath's {@link KORATH_BREATH_HIT_TICKS} after the swing and
+ * Krampus's {@link KRAMPUS_SHARD_HIT_TICKS} after it (`landFlyerShots`); the drawing
  * throws them from the champion's head, plays no lunge, and shows the
  * flyer's loss when the shot lands, as a building's (#77). At anything on
  * the ground both stamp and punch ({@link drawsProjectile}). Drawing only.
@@ -386,7 +389,7 @@ export const flyerShotOf = (
   if (monsterId === KORATH_ID) {
     return hasFireball(KORATH_ID, level, power ?? KORATH_POWER_FIREBALL) ? "breathOfFire" : null;
   }
-  if (monsterId === KRAMPUS_ID) return hasFireball(KRAMPUS_ID, level, 0) ? "iceShards" : null;
+  if (championLookId(monsterId) === KRAMPUS_ID) return hasFireball(monsterId, level, 0) ? "iceShards" : null;
   return null;
 };
 
@@ -423,7 +426,8 @@ export const FLYER_SHOT_TICKS = 24;
 
 export const FLYER_SHOT_LOOKS: Readonly<Record<FlyerShotKind, FlyerShotLook>> = {
   // Until the painted jet: Flash's magma FIREBALL (`FIREBALLS.TYPE_MAGMA`), the Teratorn's fireball here.
-  breathOfFire: { form: "travel", lands: FLYER_SHOT_TICKS, placeholder: "fireball" },
+  // It lands as the engine's hit does (owner, 5 Dec 2026: the breath's damage lands 275 ms after he breathes).
+  breathOfFire: { form: "travel", lands: KORATH_BREATH_HIT_TICKS, placeholder: "fireball" },
   // Today's shard, neon's baked one (`FrostBakeFx.shard`, its flight stretched to this), the plain frostball until its
   // atlas is in: drawn only if the painted volley's art (`iceShard/iceShardFx.ts`, `iceShardLook`) fails to load.
   // It lands as the engine's hit does (owner, 2 Dec 2026: the shard's damage lands 0.5 s after the shot).
@@ -432,10 +436,15 @@ export const FLYER_SHOT_LOOKS: Readonly<Record<FlyerShotKind, FlyerShotLook>> = 
 
 /**
  * Korath's painted Breath of Fire (`breath/breathJet.ts`, the Cinder-Wedge): a jet that reaches the flyer
- * 120 ms after the swing (the number waits for it) and is gone by 400 ms. If its art fails to load, the
- * `breathOfFire` look above (the placeholder ball) is used.
+ * 275 ms after the swing, as the engine's hit lands (owner, 5 Dec 2026), and is gone by ~0.9 s. If its art
+ * fails to load, the `breathOfFire` look above (the placeholder ball) is used.
  */
-export const BREATH_JET_LOOK: FlyerShotLook = { form: "jet", lands: 10, lasts: 32, placeholder: "fireball" };
+export const BREATH_JET_LOOK: FlyerShotLook = {
+  form: "jet",
+  lands: JET_LANDS_TICKS,
+  lasts: JET_LASTS_TICKS,
+  placeholder: "fireball",
+};
 
 /** World px from head to flyer at which a flyer shot is thrown at full size. */
 export const FULL_THROW_GAP = 120;
@@ -500,7 +509,7 @@ export const FLASH_SHOT_LEAD = 0.2;
  * `top` the world y of the top of his cell. A painted jet starts here.
  */
 export const headPoint = (feet: Point, top: number, target: Point, monsterId = ""): Point => {
-  const spot = HEAD_SPOTS[monsterId] ?? HEAD_SPOT;
+  const spot = HEAD_SPOTS[championLookId(monsterId)] ?? HEAD_SPOT;
   const tall = Math.max(1, feet.y - top);
   const dx = target.x - feet.x;
   const side = dx === 0 ? 0 : Math.sign(dx) * Math.min(Math.abs(dx), tall * spot.lead);

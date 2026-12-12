@@ -34,12 +34,20 @@ describe("onboardingSummary", () => {
     );
 
     expect(summary).toEqual({
-      guide: { state: "active", step: "finish-housing", building: 9 },
+      guide: { state: "active", step: "finish-housing", building: 9, canSkip: true },
       camp: "none",
       // Goal M1 (5 mushrooms): the 99 picked make it ready (Goals package, #227).
       goalsReady: 1,
       tips: { mail: 5 },
     });
+  });
+
+  test("Skip only for a guide started before it was taken away (owner, 11 Dec 2026)", () => {
+    const of = (guide: object) => onboardingSummary(saveWith({ v: 1, guide })).guide.canSkip;
+    expect(of({ state: "pending" })).toBe(false);
+    expect(of({ state: "active", step: "collect", noSkip: true })).toBe(false);
+    expect(of({ state: "active", step: "collect" })).toBe(true);
+    expect(of({ state: "done" })).toBeUndefined();
   });
 
   test("never leaks the ledger or the counters, and drops the step once the guide is over", () => {

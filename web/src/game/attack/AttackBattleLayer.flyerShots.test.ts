@@ -6,9 +6,14 @@ import { readYard } from "@/game/yard/yardModel";
 import { AttackBattleLayer, MonsterSheetTextures, type BattleYardHost } from "./AttackBattleLayer";
 import { AttackSession } from "./AttackSession";
 import type { AttackTarget } from "./attackTarget";
-import { KRAMPUS_SHARD_HIT_TICKS, krampusShardDamage } from "@/game/combat/rules/champions";
+import {
+  KORATH_BREATH_HIT_TICKS,
+  KRAMPUS_SHARD_HIT_TICKS,
+  korathBreathDamage,
+  krampusShardDamage,
+} from "@/game/combat/rules/champions";
 import { championStat } from "@/game/combat/rules/stats";
-import { FLYER_SHOT_LOOKS, FLYER_SHOT_TICKS } from "./creepFx";
+import { FLYER_SHOT_LOOKS } from "./creepFx";
 import { iceShardLook } from "./iceShard/iceShardFx";
 import { MONSTER_SPRITES } from "./monsterSpriteData";
 import { sheetUrl } from "./monsterSprites";
@@ -145,25 +150,32 @@ describe("a champion's shot at a flyer", () => {
   it("Korath throws his Breath of Fire at a caged Fomor from his head: no lunge, the number when it lands", async () => {
     const { layer, shots, numbers, play, swingsAt, view } = await fight({ t: 4, l: 6, pl: 3 }, { t: 3, l: 6, pl: 0 });
     play(40, () => swingsAt("G4").length >= 2);
-    // The painted jet's atlas cannot load in a test, so its placeholder ball is what is drawn (`breath/breathJet.ts`).
-    expect((layer as unknown as { breathJet: { failed: boolean } }).breathJet.failed).toBe(true);
+    // The Modern look's 3D plume (Take C) cannot load its sheet in a test, nor the painted jet it falls back to,
+    // so the placeholder ball is what is drawn (`breath/breath3dC.ts`, `breath/breathJet.ts`).
+    const plume = (layer as unknown as { breath3d: { failed: boolean; take: string } | null }).breath3d;
+    expect(plume?.take).toBe("c");
+    expect(plume?.failed).toBe(true);
     const swings = swingsAt("G4");
     expect(swings.length).toBeGreaterThanOrEqual(1);
     const swing = swings[0]!;
-    // The magma placeholder, at a creep (no building), straight from his head (no arc), flying FLYER_SHOT_TICKS.
+    // The magma placeholder, at a creep (no building), straight from his head (no arc), landing as the engine's
+    // hit does, 22 ticks after the breath (owner, 5 Dec 2026).
+    expect(FLYER_SHOT_LOOKS.breathOfFire.lands).toBe(KORATH_BREATH_HIT_TICKS);
     const thrown = shots.mock.calls.find((args) => args[0] === swing.tick && args[3] === -1);
     expect(thrown).toBeDefined();
     expect(thrown![7]).toBe("fireball");
-    expect(thrown![6]).toBe(FLYER_SHOT_TICKS);
+    expect(thrown![6]).toBe(KORATH_BREATH_HIT_TICKS);
     expect(thrown![9]).toBe(0);
     // No lunge on that swing.
     expect(view(swing.creepId)?.lungeTick).not.toBe(swing.tick);
-    // Fomor's loss shows when the ball lands, not on the swing.
-    const fomorNumbers = numbers.mock.calls.filter((args) => args[1] === `creep:${swing.creepTargetId}` && Math.round(args[3]) === Math.round(swing.amount));
+    // The breath itself deals nothing: its damage (2608 at level 6) lands later, and the number with it.
+    expect(swing.amount).toBe(0);
+    const breath = korathBreathDamage(championStat("G4", "damage", 6), 130, 81);
+    const fomorNumbers = numbers.mock.calls.filter((args) => args[1] === `creep:${swing.creepTargetId}` && Math.round(args[3]) === breath);
     expect(fomorNumbers.length).toBeGreaterThanOrEqual(1);
     // On the first frame at or after the landing (a frame here is 1.33 ticks).
-    expect(fomorNumbers[0]![0]).toBeGreaterThanOrEqual(swing.tick + FLYER_SHOT_TICKS);
-    expect(fomorNumbers[0]![0]).toBeLessThan(swing.tick + FLYER_SHOT_TICKS + 2);
+    expect(fomorNumbers[0]![0]).toBeGreaterThanOrEqual(swing.tick + KORATH_BREATH_HIT_TICKS);
+    expect(fomorNumbers[0]![0]).toBeLessThan(swing.tick + KORATH_BREATH_HIT_TICKS + 2);
     layer.destroy();
   });
 

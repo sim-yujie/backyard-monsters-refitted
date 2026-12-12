@@ -1,0 +1,13 @@
+Generate an image using your image generation tool (one image only, landscape 1536x1024). Save the final PNG as a-bg.png in the current working directory.
+
+WHAT: the BACKGROUND of a full-screen event map for the browser/mobile strategy game "Backyard Monsters Revamped": the Frozen Wasteland, Frostmaw's ice realm. Art direction "GLACIER DIORAMA": a single huge glacier island shaped like a SIX-ARMED SNOWFLAKE, floating in a dark, cold sea full of drifting ice floes, seen from above at an angle (camera about 40 degrees above, like a tabletop diorama / a strategy game's campaign map), lit by cold moonlight with a warm-white key light from the upper left.
+
+LAYOUT (most important): image 1 is the EXACT LAYOUT GUIDE. Paint so that, if image 1 were laid over your picture, everything lines up:
+- The whole snowflake island sits in exactly the same place and at the same size as the white shape in image 1 (centre of the image, about 1200 px wide and 750 px tall). The six arms point exactly where image 1's arms point.
+- Every pale band in image 1 becomes a raised path of packed snow and blue ice along the arm's ridge (the roads between camps), with a little ice-wall edge, readable as a road.
+- Every small white oval in image 1 becomes a small, FLAT, EMPTY clearing of trampled snow (about the oval's size). Every bigger oval becomes a bigger flat empty clearing. The big oval in the centre becomes a large round frozen plaza of cracked blue ice with an empty dais in the middle.
+- Between the arms: deep blue crevasses, jagged ice cliffs dropping into the dark sea, snow drifts, a few frozen dead pines and dark slate rocks on the arms' flanks. The sea and floes fill the whole picture outside the island, darker towards the edges (a soft vignette) so the snowflake reads at a glance.
+
+STYLE: the game's Modern look (image 2: the game's own world map; image 3 and 4: the Frostmaw frost buildings and the Frostmaw portal): clean stylised 3D render, crisp, rich but not candy colours, soft ambient occlusion, readable shapes; palette of blue-white snow, cyan glacier ice, deep teal sea, dark slate stone with small teal crystal glints. NOT a sketch, NOT flat vector, NOT a doodle: it must look like a shipped, polished mobile game asset.
+
+DO NOT paint any buildings, camps, tents, forts, towers, flags, markers, icons, numbers, text, UI, frames or people anywhere. The clearings and the central dais must be EMPTY: the game places its own buildings there.

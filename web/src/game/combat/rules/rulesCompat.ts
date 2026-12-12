@@ -243,17 +243,58 @@
  * an attack: the server refuses its start (`rulesStamp.ts`,
  * `RELOAD_PAGE_RULES_VERSIONS`) though its battles play.
  *
+ * Korath's Breath of Fire pace (owner, 5 Dec 2026, `champions.ts`
+ * `KORATH_BREATH_HIT_TICKS`): a breath every 130 ticks on its own timer,
+ * dealing his fireballs' damage over that time, landing 22 ticks after he
+ * breathes. Every battle where Korath (level 4 and up, with Breath of Fire)
+ * breathes at a flyer moves, so neither beta 10's 340b93ee964833b5 nor patch
+ * 10.1's b084806ece6e0414 plays the same any more. The list is empty again:
+ * defence replays stamped with either stop playing, and a page on either
+ * reloads before it starts an attack. Both join the server's whole-health,
+ * whole-zombie-health and Krallen lists (`battle.ts`), so an attack started
+ * on them and landed after this goes live keeps those rules.
+ *
  * Patch 10.2's wall rule (owner, desk gorgo-wall, 6 Dec 2026, fix B,
  * `BattleOptions.wallStopsChase`): an attacker on foot no longer walks into a
  * standing wall at a defender out of its reach; it keeps to its building
  * route. Every battle where an attacker turned on a defender past a wall
- * moves, so neither beta 10's 340b93ee964833b5 nor patch 10.1's
- * b084806ece6e0414 plays the same any more. The list is empty again:
- * defence replays stamped with either stop playing, and a page on either
- * reloads before it starts an attack. Both join the server's whole-health,
- * whole-zombie-health and Krallen lists (`battle.ts`), and the server replays
- * an attack whose session was minted under either with the wall rule off, so
- * it lands as it was fought.
+ * moves. It went live on main first, as patch 10.2's 15009a6a1f6fa5ab,
+ * without Korath's pace, so 10.2's battles where Korath breathes at a flyer
+ * do not play the same here either: the list stays empty. 15009a6a1f6fa5ab
+ * joins the server's whole-health, whole-zombie-health and Krallen lists and
+ * its wall-rule list (`battle.ts`), so an attack started on 10.2 and landed
+ * after this goes live keeps those rules; one minted under 340b93ee964833b5,
+ * b084806ece6e0414 or this branch's 6239b6e68dbf2598 (Korath's pace before
+ * the wall rule came back from main) replays with the wall rule off.
+ *
+ * The footprint cells (owner, 9 Dec 2026, `BattleOptions.footprintCells`): a
+ * building holds the pathing cells whose corner lies in its footprint, and a
+ * creep on foot never cuts a standing wall's corner (no diagonal step through
+ * one, no early turn through one, no straight walk through one beside its
+ * target). Before, a wall anchored off the 10-unit lattice (X ending in 5)
+ * left a half-covered cell open, and Gorgo walked along and stopped inside
+ * such walls on his way to buildings (yardtester's yard, 6 Dec 2026). Every
+ * battle with a creep on foot near a wall moves, so this branch's
+ * 856092291f2922f3 does not play the same any more and the list stays empty.
+ * 856092291f2922f3 joins the server's whole-health, whole-zombie-health,
+ * Krallen and wall-rule lists (`battle.ts`), and the server replays an attack
+ * whose session was minted under any older rules with the footprint cells
+ * off.
+ *
+ * The flood's speed-up (9 Dec 2026, `grid.ts`: one-number heap keys, the
+ * corner-cut table read in the flood's own loop, walls-near counts kept as
+ * walls register) moves no route, so the footprint cells' dfe1f6888b18c567
+ * plays the same. It is not listed: it never went live, and the list keeps
+ * only released versions.
+ *
+ * The Frozen Wasteland's frost bunkers (owner, 12 Dec 2026, desk bunker-frost
+ * B, `BattleOptions.frostBunkers`): a Wasteland yard's bunker monsters fight
+ * as the frost tribe's (a Fang's frostbite; the rest a look). The flag rides
+ * in the defence the attack start froze (`DefenderForces.frostBunkers`), so
+ * an attack started before it holds none and replays as it was fought, and
+ * every other battle plays as before. The Frostmaw merge's 6c06b68b18898d29
+ * never went live, so it is not listed; a page on it would drop the flag, so
+ * it must reload before it starts an attack anyway.
  */
 export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [];
 

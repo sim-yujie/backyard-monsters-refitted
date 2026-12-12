@@ -655,17 +655,25 @@
   cursor: default;
 }
 
-/* Nothing ready: a small ring with no number that cannot be pressed. It
-   stays where the bubble is, so the corner does not jump when it fills. */
+/* Nothing ready: a small ring with its glyph and no number that cannot be
+   pressed, dimmed as a disabled dock button's disc is (a blank ring read as
+   broken, owner 9 Dec 2026). It stays where the bubble is, so the corner does
+   not jump when it fills. */
 .yard-collect[data-state="empty"] .yard-collect__ring {
   width: 56px;
   height: 56px;
   margin-block: 20px;
   box-shadow: var(--shadow-dome-drop);
+  opacity: 0.55;
 }
 
 .yard-collect[data-state="empty"] .yard-collect__core {
   inset: 5px;
+}
+
+.yard-collect[data-state="empty"] .yard-collect__glyph {
+  width: 22px;
+  height: 22px;
 }
 
 .yard-collect[data-state="empty"] .yard-collect__label {
@@ -821,6 +829,18 @@
    menu, a confirm) still cover it. */
 .yard-notices {
   z-index: calc(var(--z-hud) + 2);
+}
+
+/* At an own outpost the notices hang under the bonus panel (OutpostBonus.ts)
+   where their column crosses it: on an upright phone or iPad the repair
+   banner sat over its Height and Neighbours rows, which then took no tap
+   (layout check, 9 Dec 2026). The panel sets --outpost-bonus-bottom on the
+   layer only then; elsewhere this is the dock's usual place (maproom.css). */
+.overlay__layer > .yard-notices {
+  top: max(
+    calc(var(--notice-top-inset) + var(--space-3)),
+    calc(var(--outpost-bonus-bottom, 0px) + var(--space-3))
+  );
 }
 
 /* A standing line (the post-attack banner's Repair all, an empty outpost's
@@ -1129,7 +1149,7 @@
      them: under the folded Chat tab and its line on the row below it
      (chat.css), about 110px under the HUD. */
   .overlay__layer:has(> .chat-box:not([hidden])) > .yard-notices {
-    top: calc(var(--notice-top-inset) + 122px);
+    top: max(calc(var(--notice-top-inset) + 122px), calc(var(--outpost-bonus-bottom, 0px) + var(--space-3)));
   }
 
   /* A tall sheet reaches past the Chat strip, which would peek over its top. */
@@ -1238,11 +1258,14 @@
     padding: var(--space-1);
   }
 
+  /* 4 px at the sides, not 6: with the Glimmers shown an 844 wide phone's
+     readouts were 5 px over (owner, 9 Dec 2026); the name gives way only
+     past that (.hud--nameless). */
   .hud--corner .hud__resource-button,
   .hud--corner .hud__workers-button {
     column-gap: var(--space-1);
     min-height: 36px;
-    padding: var(--space-1) 6px;
+    padding: var(--space-1) 4px;
   }
 
   .hud--corner .hud__resource-button .res-icon,
@@ -1421,5 +1444,109 @@
   .hud--corner .hud__resource--shiny .hud__resource-value,
   .hud--corner .hud__coins-button .hud__resource-value {
     font-size: 13px;
+  }
+}
+
+/* ── A tablet (iPad, Split View, a narrow desktop window) ─────────────── */
+
+/* The bar's readouts need about 1,120 px of screen on one row at desktop
+   size: below that `.hud__resources` clipped its end, Shiny's figure ("907.1")
+   and the event coins went (owner, iPad 1024x768 and 768x1024, 9 Dec 2026).
+   Three steps keep every readout whole: tighter readouts up to 1180 wide, the
+   critter alone for the account under 1024, and two rows up to 900. */
+@media (min-width: 620.02px) and (max-width: 1180px) and (min-height: 500.02px) {
+  .hud--corner .hud__resource-button {
+    column-gap: 6px;
+    padding-inline: 6px;
+  }
+
+  .hud--corner .hud__cap-bar {
+    width: 64px;
+  }
+}
+
+/* Under 1024 the name gives way too (a 980x551 window cut the coins by 3 px). */
+@media (min-width: 620.02px) and (max-width: 1023.98px) and (min-height: 500.02px) {
+  .hud--corner .account-menu__pill-text {
+    display: none;
+  }
+
+  .hud--corner .account-menu__ring-level:not([hidden]) {
+    display: block;
+  }
+
+  .account-menu__button--pill {
+    padding: var(--space-1);
+  }
+}
+
+/* Any screen where the readouts overflow even at the shortest fit level (a
+   phone on its side with the Glimmers shown, a long name): Hud.fit sets
+   .hud--nameless and the name gives way, the critter and level stay. */
+.hud--corner.hud--nameless .account-menu__pill-text {
+  display: none;
+}
+
+.hud--corner.hud--nameless .account-menu__ring-level:not([hidden]) {
+  display: block;
+}
+
+.hud--corner.hud--nameless .account-menu__button--pill {
+  padding: var(--space-1);
+}
+
+/* An upright iPad and Split View: the four resources on the top row, Shiny
+   and the event coins under them, Workers beside both; everything under the
+   bar moves down with --hud-bar-height. */
+@media (min-width: 620.02px) and (max-width: 900px) and (min-height: 500.02px) {
+  :root:has(.hud--corner) {
+    --hud-bar-height: 86px; /* the one-row 70px band plus the 14px the second row adds (bar measured 93 px, as 79 in 70) */
+  }
+
+  /* Four across even in a 694 px Split View (measured: 485 px of readouts in 479). */
+  .hud--corner .hud__cap-bar {
+    width: 56px;
+  }
+
+  .hud--corner .hud__resource-button {
+    column-gap: 4px;
+    padding-inline: 4px;
+  }
+
+  /* Kept short (about 94 px for both rows): a 694x768 Split View still fits
+     the Repeat attack sheet under it. */
+  .hud--corner .hud__bar {
+    padding-block: var(--space-1);
+  }
+
+  .hud--corner .hud__resource-button {
+    padding-block: 2px;
+  }
+
+  .hud--corner .hud__resources {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .hud--corner .hud__resource:not(.hud__resource--shiny, .hud__resource--coins) {
+    order: 0;
+  }
+
+  /* The break between the rows. */
+  .hud--corner .hud__resources::after {
+    content: "";
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  .hud--corner .hud__resource--shiny,
+  .hud--corner .hud__resource--coins {
+    order: 2;
+  }
+
+  .hud--corner .hud__resource--shiny .hud__resource-button,
+  .hud--corner .hud__coins-button {
+    min-height: 26px;
+    padding-block: 0;
   }
 }

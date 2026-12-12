@@ -15,6 +15,7 @@ import {
   inBounds,
   Occupancy,
   plotBounds,
+  plotBoundsOf,
   snap,
   type PlanNode,
   type PlotBounds,
@@ -133,7 +134,8 @@ export class PlacementGrid {
     this.yard = yard;
     this.kind = yard.kind;
     this.changes++;
-    this.plot = plotBounds(yard.expansionLevel);
+    // A wild yard (the tribe yard editor's) places on its grown plot, as it is drawn.
+    this.plot = plotBoundsOf(yard);
     this.occupancy.clear();
     this.byId = new Map(yard.buildings.map((building) => [building.id, building]));
     for (const building of yard.buildings) {

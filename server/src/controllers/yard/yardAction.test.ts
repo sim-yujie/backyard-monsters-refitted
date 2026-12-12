@@ -443,7 +443,7 @@ describe("runYardAction refusals", () => {
     expect(gotEm).toBe(true);
     expect(db.row!.onboarding).toMatchObject({ raidSeen: 123, guide: { state: "active", step: "build-housing" }, tips: { mail: 5 } });
     expect(ctx.body!.onboarding).toEqual({
-      guide: { state: "active", step: "build-housing" },
+      guide: { state: "active", step: "build-housing", canSkip: true },
       camp: "none",
       // The count is the Goals package's (`services/goals/goalRules.ts`); this row meets several.
       goalsReady: expect.any(Number),

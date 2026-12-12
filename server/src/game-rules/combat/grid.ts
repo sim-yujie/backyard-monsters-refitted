@@ -96,12 +96,58 @@ export const JIGGLE_SPREAD = 0.4;
 
 const CELL_COUNT = GRID_WIDTH * GRID_HEIGHT;
 
+/** The four diagonal steps, in the order their bits run. */
+const DIAGONALS: readonly (readonly [number, number])[] = [
+  [1, 1],
+  [1, -1],
+  [-1, 1],
+  [-1, -1],
+];
+
+/** A corner's diagonal cuts are worked out (`PathGrid` `diagonalCuts`). */
+const DIAGONAL_KNOWN = 16;
+
+/** The bit of one diagonal step in a corner's diagonal cuts. */
+const diagonalBit = (stepX: number, stepY: number): number =>
+  1 << ((stepX < 0 ? 2 : 0) + (stepY < 0 ? 1 : 0));
+
+/**
+ * A cell's eight neighbours in the flood's scan order (x from -1 to 1, then
+ * y), with, for a diagonal one, the {@link diagonalBit} of the step back from
+ * it to the cell, and 0 for a straight one.
+ */
+const NEIGHBOUR_X = new Int8Array([-1, -1, -1, 0, 0, 1, 1, 1]);
+const NEIGHBOUR_Y = new Int8Array([-1, 0, 1, -1, 1, -1, 0, 1]);
+const NEIGHBOUR_BACK_BIT = Uint8Array.from(NEIGHBOUR_X, (offsetX, at) => {
+  const offsetY = NEIGHBOUR_Y[at] as number;
+  return offsetX !== 0 && offsetY !== 0 ? diagonalBit(-offsetX, -offsetY) : 0;
+});
+const NEIGHBOURS = NEIGHBOUR_X.length;
+
 /** Cartesian units to a cell coordinate (`PATHING.GlobalLocal`, `:653-661`). */
 const toCellAxis = (value: number, extent: number): number =>
   Math.trunc(value * 0.1 + (extent >> 1));
 
 /** A cell coordinate back to cartesian (`PATHING.LocalGlobal`, `:663-669`). */
 const toCartAxis = (cell: number, extent: number): number => (cell - (extent >> 1)) * GRID_CELL;
+
+/**
+ * The first grid cell a building's footprint holds along one axis, from its
+ * anchor `value` (owner, 9 Dec 2026, `BattleOptions.footprintCells`).
+ *
+ * A creep stands on the corner of the cell it walks through, its low corner
+ * ({@link cellCorner}, Flash's `LocalGlobal`), so a cell is the building's
+ * when that corner lies in the footprint: the first is the anchor's cell
+ * rounded up. On Flash's 10-unit lattice that is the cell the anchor falls in,
+ * exactly as `PATHING.GlobalLocal` truncates it. Off it, an anchor ending in 5
+ * took the cell half a cell up-left of the footprint, so the cell past the
+ * footprint's far edge, half under the building, counted as open ground: a
+ * creep walked along, and stopped at a wall, 5 units inside the wall line
+ * (Gorgo on yardtester's yard, 6 Dec 2026). Integer division, so an anchor on
+ * the lattice is exact.
+ */
+export const footprintCellAxis = (value: number, extent: number): number =>
+  Math.ceil(value / GRID_CELL) + (extent >> 1);
 
 /** The flat index of a cell, or -1 when it is off the grid. */
 export const cellIndexOf = (cellX: number, cellY: number): number =>
@@ -174,6 +220,17 @@ export interface PathRequest {
   readonly ignoreWalls?: boolean;
 }
 
+/** How a battle's grid is laid out. */
+export interface PathGridOptions {
+  /**
+   * Whether a building holds the cells whose corner lies in its footprint
+   * ({@link footprintCellAxis}, owner, 9 Dec 2026). Absent or true, it does; false
+   * is the rule before, the cells from the one its anchor falls in, for an
+   * attack started under older rules.
+   */
+  readonly footprintCells?: boolean;
+}
+
 /** The grid of one battle. */
 export interface PathGrid {
   /**
@@ -198,6 +255,13 @@ export interface PathGrid {
    * a Stone Block too.
    */
   walkClear(fromX: number, fromY: number, toX: number, toY: number): boolean;
+  /**
+   * Whether the straight walk between two yard points passes through the
+   * inside of a standing wall's footprint, its edges aside (owner, 9 Dec 2026;
+   * a creep's shortcut past a waypoint, {@link PathGridOptions.footprintCells}).
+   * The footprint is the drawn one, the anchor plus the size, not its cells.
+   */
+  crossesWall(fromX: number, fromY: number, toX: number, toY: number): boolean;
   /** Subtract a dead building's rectangles and clear its registration. */
   removeBuilding(building: EngineBuilding): void;
   /** Walk from a creep to a building or a point. */
@@ -223,75 +287,67 @@ interface Flood {
   readonly ignoreWalls: boolean;
   /**
    * A binary min-heap of (depth, cell) entries, ordered by depth and then by
-   * cell index, held as two parallel arrays.
+   * cell index, each held as one key, `depth x CELL_COUNT + cell`
+   * ({@link heapKey}): one number compares as the pair does, so the heap moves
+   * exactly as one of pairs would, with half the reads.
    */
-  heapDepth: Int32Array;
-  heapCell: Int32Array;
+  heap: Float64Array;
   size: number;
   exhausted: boolean;
 }
 
-/** Whether heap entry `one` sorts strictly before entry `other`. */
-const before = (depths: Int32Array, cells: Int32Array, one: number, other: number): boolean => {
-  const oneDepth = depths[one] as number;
-  const otherDepth = depths[other] as number;
-  return (
-    oneDepth < otherDepth ||
-    (oneDepth === otherDepth && (cells[one] as number) < (cells[other] as number))
-  );
-};
+/**
+ * A heap entry's key. A depth is a whole Int32 (it lives in an `Int32Array`)
+ * and a cell is below {@link CELL_COUNT}, so the key is a whole number below
+ * 2^53, exact in a double, and orders by depth, then by cell.
+ */
+const heapKey = (depth: number, cell: number): number => depth * CELL_COUNT + cell;
 
 const push = (flood: Flood, depth: number, cell: number): void => {
-  if (flood.size === flood.heapDepth.length) {
-    const grownDepth = new Int32Array(flood.heapDepth.length * 2);
-    grownDepth.set(flood.heapDepth);
-    flood.heapDepth = grownDepth;
-    const grownCell = new Int32Array(flood.heapCell.length * 2);
-    grownCell.set(flood.heapCell);
-    flood.heapCell = grownCell;
+  if (flood.size === flood.heap.length) {
+    const grown = new Float64Array(flood.heap.length * 2);
+    grown.set(flood.heap);
+    flood.heap = grown;
   }
-  const depths = flood.heapDepth;
-  const cells = flood.heapCell;
+  const heap = flood.heap;
+  const key = heapKey(depth, cell);
   let child = flood.size;
   flood.size += 1;
-  depths[child] = depth;
-  cells[child] = cell;
   while (child > 0) {
     const parent = (child - 1) >> 1;
-    if (!before(depths, cells, child, parent)) break;
-    const swapDepth = depths[parent] as number;
-    const swapCell = cells[parent] as number;
-    depths[parent] = depths[child] as number;
-    cells[parent] = cells[child] as number;
-    depths[child] = swapDepth;
-    cells[child] = swapCell;
+    const above = heap[parent] as number;
+    if (!(key < above)) break;
+    heap[child] = above;
     child = parent;
   }
+  heap[child] = key;
 };
 
-/** Remove the top entry; read it from index 0 of both arrays first. */
+/** Remove the top entry; read it from index 0 first. */
 const pop = (flood: Flood): void => {
-  const depths = flood.heapDepth;
-  const cells = flood.heapCell;
+  const heap = flood.heap;
   flood.size -= 1;
-  depths[0] = depths[flood.size] as number;
-  cells[0] = cells[flood.size] as number;
+  const size = flood.size;
+  const key = heap[size] as number;
   let parent = 0;
   for (;;) {
     const left = parent * 2 + 1;
-    if (left >= flood.size) break;
+    if (left >= size) break;
     const right = left + 1;
     let smallest = left;
-    if (right < flood.size && before(depths, cells, right, left)) smallest = right;
-    if (!before(depths, cells, smallest, parent)) break;
-    const swapDepth = depths[parent] as number;
-    const swapCell = cells[parent] as number;
-    depths[parent] = depths[smallest] as number;
-    cells[parent] = cells[smallest] as number;
-    depths[smallest] = swapDepth;
-    cells[smallest] = swapCell;
+    let smallestKey = heap[left] as number;
+    if (right < size) {
+      const rightKey = heap[right] as number;
+      if (rightKey < smallestKey) {
+        smallest = right;
+        smallestKey = rightKey;
+      }
+    }
+    if (!(smallestKey < key)) break;
+    heap[parent] = smallestKey;
     parent = smallest;
   }
+  heap[parent] = key;
 };
 
 /**
@@ -303,7 +359,14 @@ const pop = (flood: Flood): void => {
  * addition is commutative, so the order only matters for reproducibility of the
  * `cost < 2` floor, which this table never reaches.
  */
-export const buildPathGrid = (yard: EngineYard): PathGrid => {
+export const buildPathGrid = (yard: EngineYard, options: PathGridOptions = {}): PathGrid => {
+  /**
+   * A building's first cell along one axis: its footprint's
+   * ({@link footprintCellAxis}), or, under older rules, the cell its anchor
+   * falls in, as Flash truncates it.
+   */
+  const footprintCells = options.footprintCells !== false;
+  const anchorAxis = footprintCells ? footprintCellAxis : toCellAxis;
   const cost = new Int32Array(CELL_COUNT).fill(GRID_BASE_COST);
   const wall = new Int32Array(CELL_COUNT).fill(-1);
   let version = 0;
@@ -322,8 +385,8 @@ export const buildPathGrid = (yard: EngineYard): PathGrid => {
    */
   const stamp = (building: EngineBuilding, sign: number, touched?: number[]): void => {
     for (const rect of gridCost(building.type, building.level, yard.kind)) {
-      const originX = toCellAxis(building.cx + rect[0], GRID_WIDTH);
-      const originY = toCellAxis(building.cy + rect[1], GRID_HEIGHT);
+      const originX = anchorAxis(building.cx + rect[0], GRID_WIDTH);
+      const originY = anchorAxis(building.cy + rect[1], GRID_HEIGHT);
       const across = Math.ceil(rect[2] * 0.1);
       const down = Math.ceil(rect[3] * 0.1);
       for (let stepX = 0; stepX < across; stepX += 1) {
@@ -338,21 +401,51 @@ export const buildPathGrid = (yard: EngineYard): PathGrid => {
     }
   };
 
+  /**
+   * Per cell, how many cells within two of it (a 5 by 5 square) a wall holds,
+   * kept as walls register and fall. None, and no diagonal step from its
+   * corner can reach a wall ({@link crossesWall} looks one cell past a step's
+   * own two), so {@link cornerCut} skips the exact test there. Made with
+   * {@link diagonalCuts} ({@link cutTable}), so a battle that routes no one
+   * never pays for it either.
+   */
+  let wallsNear: Uint16Array | null = null;
+
+  /** Add `change` to {@link wallsNear} round one wall cell. */
+  const countNear = (near: Uint16Array, cellX: number, cellY: number, change: number): void => {
+    for (let nearX = cellX - 2; nearX <= cellX + 2; nearX += 1) {
+      for (let nearY = cellY - 2; nearY <= cellY + 2; nearY += 1) {
+        const index = cellIndexOf(nearX, nearY);
+        if (index >= 0) near[index] = (near[index] as number) + change;
+      }
+    }
+  };
+
   /** `PATHING.RegisterBuilding`: mark the footprint cells of a wall (`:121-138`). */
   const register = (building: EngineBuilding, id: number, touched?: number[]): void => {
-    const originX = toCellAxis(building.cx, GRID_WIDTH);
-    const originY = toCellAxis(building.cy, GRID_HEIGHT);
+    const originX = anchorAxis(building.cx, GRID_WIDTH);
+    const originY = anchorAxis(building.cy, GRID_HEIGHT);
     const across = Math.ceil(building.w * 0.1);
     const down = Math.ceil(building.h * 0.1);
     for (let stepX = 0; stepX < across; stepX += 1) {
       for (let stepY = 0; stepY < down; stepY += 1) {
         const index = cellIndexOf(originX + stepX, originY + stepY);
         if (index < 0) continue;
+        const held = (wall[index] as number) >= 0;
         wall[index] = id;
+        if (wallsNear && held !== id >= 0) {
+          countNear(wallsNear, originX + stepX, originY + stepY, held ? -1 : 1);
+        }
         touched?.push(index);
       }
     }
   };
+
+  /** The buildings that register on the grid, by id. */
+  const walls = new Map<number, EngineBuilding>();
+  for (const building of yard.buildings) {
+    if (blocksPathing(building.type)) walls.set(building.id, building);
+  }
 
   /** The walls that block a shot, by id; a fallen one has left `wall` already. */
   const sightBlockers = new Set<number>();
@@ -360,7 +453,8 @@ export const buildPathGrid = (yard: EngineYard): PathGrid => {
     if (building.hp <= 0 && building.kind !== "mushroom") continue;
     stamp(building, 1);
     if (blocksPathing(building.type)) register(building, building.id);
-    if (building.type === WALL_SIGHT_TYPE) sightBlockers.add(building.id);
+    // A Frostmaw Rime Wall (165, `frostmaw.ts`) is a Block of ice: it blocks a shot too.
+    if (building.type === WALL_SIGHT_TYPE || building.type === 165) sightBlockers.add(building.id);
   }
 
   /**
@@ -448,6 +542,56 @@ export const buildPathGrid = (yard: EngineYard): PathGrid => {
   };
 
   /**
+   * {@link PathGrid.crossesWall}: every wall registered in a cell within one
+   * of the line's bounding box is a candidate (a footprint reaches at most
+   * half a cell past its cells), and each is tested exactly, by clipping the
+   * line to its open rectangle (Liang and Barsky), so a line along an edge or
+   * through a corner point passes.
+   */
+  const crossesWall = (fromX: number, fromY: number, toX: number, toY: number): boolean => {
+    const lowX = toCellAxis(Math.min(fromX, toX), GRID_WIDTH) - 1;
+    const highX = toCellAxis(Math.max(fromX, toX), GRID_WIDTH) + 1;
+    const lowY = toCellAxis(Math.min(fromY, toY), GRID_HEIGHT) - 1;
+    const highY = toCellAxis(Math.max(fromY, toY), GRID_HEIGHT) + 1;
+    const across = toX - fromX;
+    const down = toY - fromY;
+    let tested = -1;
+    for (let cellX = lowX; cellX <= highX; cellX += 1) {
+      for (let cellY = lowY; cellY <= highY; cellY += 1) {
+        const index = cellIndexOf(cellX, cellY);
+        if (index < 0) continue;
+        const id = wall[index] as number;
+        if (id < 0 || id === tested) continue;
+        tested = id;
+        const building = walls.get(id);
+        if (!building) continue;
+        let enter = 0;
+        let leave = 1;
+        const slab = (start: number, step: number, low: number, high: number): boolean => {
+          if (step === 0) return start > low && start < high;
+          let near = (low - start) / step;
+          let far = (high - start) / step;
+          if (near > far) {
+            const swap = near;
+            near = far;
+            far = swap;
+          }
+          if (near > enter) enter = near;
+          if (far < leave) leave = far;
+          return enter < leave;
+        };
+        if (
+          slab(fromX, across, building.cx, building.cx + building.w) &&
+          slab(fromY, down, building.cy, building.cy + building.h)
+        ) {
+          return true;
+        }
+      }
+    }
+    return false;
+  };
+
+  /**
    * Take a fallen building off the grid, and with it every flood its cells
    * could have changed.
    *
@@ -459,7 +603,12 @@ export const buildPathGrid = (yard: EngineYard): PathGrid => {
   const removeBuilding = (building: EngineBuilding): void => {
     const touched: number[] = [];
     stamp(building, -1, touched);
-    if (blocksPathing(building.type)) register(building, -1, touched);
+    if (blocksPathing(building.type)) {
+      register(building, -1, touched);
+      // A diagonal step it cut starts within a cell of its cells; a flood
+      // that weighed one gave that corner a depth.
+      if (footprintCells) forgetCuts(building, touched);
+    }
     version += 1;
     const own = floodKey(building, false);
     for (const [key, flood] of floods) {
@@ -470,9 +619,25 @@ export const buildPathGrid = (yard: EngineYard): PathGrid => {
     }
   };
 
+  /** Forget the diagonal cuts round a fallen wall, noting those corners in `touched`. */
+  const forgetCuts = (building: EngineBuilding, touched: number[]): void => {
+    const originX = anchorAxis(building.cx, GRID_WIDTH);
+    const originY = anchorAxis(building.cy, GRID_HEIGHT);
+    const across = Math.ceil(building.w * 0.1);
+    const down = Math.ceil(building.h * 0.1);
+    for (let cellX = originX - 1; cellX <= originX + across; cellX += 1) {
+      for (let cellY = originY - 1; cellY <= originY + down; cellY += 1) {
+        const index = cellIndexOf(cellX, cellY);
+        if (index < 0) continue;
+        if (diagonalCuts) diagonalCuts[index] = 0;
+        touched.push(index);
+      }
+    }
+  };
+
   /** A flood's key: its target's origin cell, and whether it ignores walls. */
   const floodKey = (target: PathTarget, ignoreWalls: boolean): number =>
-    (toCellAxis(target.cx, GRID_WIDTH) * GRID_HEIGHT + toCellAxis(target.cy, GRID_HEIGHT)) * 2 +
+    (anchorAxis(target.cx, GRID_WIDTH) * GRID_HEIGHT + anchorAxis(target.cy, GRID_HEIGHT)) * 2 +
     (ignoreWalls ? 1 : 0);
 
   /** The cost of entering one cell, as the flood prices it. */
@@ -480,6 +645,82 @@ export const buildPathGrid = (yard: EngineYard): PathGrid => {
     ignoreWalls && (wall[index] as number) >= 0
       ? GRID_IGNORE_WALLS_COST
       : (cost[index] as number);
+
+  /**
+   * Per corner, which of its four diagonal steps cut through a standing
+   * wall ({@link cornerCut}): bit {@link DIAGONAL_KNOWN} once worked out, and
+   * one bit per step, {@link diagonalBit}. Worked out when first asked, and
+   * forgotten round a wall that falls; made with the first route, so a battle
+   * that routes no one (a bomb's) never pays for it.
+   */
+  let diagonalCuts: Uint8Array | null = null;
+
+  /**
+   * Whether a diagonal step from the corner of cell (`cellX`, `cellY`) by
+   * (`stepX`, `stepY`) cuts through a standing wall (owner, 9 Dec 2026,
+   * {@link PathGridOptions.footprintCells}). A creep walks corner to corner,
+   * and a diagonal step runs along the diagonal of a cell, which a wall's
+   * corner can reach into: up to half a cell deep when the wall holds that
+   * cell, a quarter of one beside a wall anchored off the 10-unit lattice.
+   * Such a step is no step at all: the flood never takes it and the descent
+   * never walks it, so a route goes round the corner or into the wall. Tested
+   * exactly against each wall's drawn footprint ({@link crossesWall}). Never
+   * under the older rules, nor for a flood through walls.
+   */
+  const cornerCut = (
+    cellX: number,
+    cellY: number,
+    stepX: number,
+    stepY: number,
+    ignoreWalls: boolean,
+  ): boolean => {
+    if (!footprintCells || ignoreWalls || stepX === 0 || stepY === 0) return false;
+    const index = cellIndexOf(cellX, cellY);
+    if (index < 0) return false;
+    return (cutsOf(cutTable(), index) & diagonalBit(stepX, stepY)) !== 0;
+  };
+
+  /** {@link diagonalCuts}, made on first use with {@link wallsNear}. */
+  const cutTable = (): Uint8Array => {
+    if (diagonalCuts) return diagonalCuts;
+    const near = new Uint16Array(CELL_COUNT);
+    for (let index = 0; index < CELL_COUNT; index += 1) {
+      if ((wall[index] as number) < 0) continue;
+      countNear(near, Math.floor(index / GRID_HEIGHT), index % GRID_HEIGHT, 1);
+    }
+    wallsNear = near;
+    diagonalCuts = new Uint8Array(CELL_COUNT);
+    return diagonalCuts;
+  };
+
+  /**
+   * The diagonal cuts of the corner of cell `index` (on the grid), worked out
+   * and kept on first ask ({@link cornerCut}).
+   */
+  const cutsOf = (cuts: Uint8Array, index: number): number => {
+    let known = cuts[index] as number;
+    if ((known & DIAGONAL_KNOWN) === 0) {
+      known = DIAGONAL_KNOWN;
+      if (((wallsNear as Uint16Array)[index] as number) > 0) {
+        known |= diagonalCutsAt(Math.floor(index / GRID_HEIGHT), index % GRID_HEIGHT);
+      }
+      cuts[index] = known;
+    }
+    return known;
+  };
+
+  /** The cut bits of a corner's four diagonal steps, each tested exactly. */
+  const diagonalCutsAt = (cellX: number, cellY: number): number => {
+    let cuts = 0;
+    const fromX = toCartAxis(cellX, GRID_WIDTH);
+    const fromY = toCartAxis(cellY, GRID_HEIGHT);
+    for (const [towardX, towardY] of DIAGONALS) {
+      const toX = fromX + towardX * GRID_CELL;
+      const toY = fromY + towardY * GRID_CELL;
+      if (crossesWall(fromX, fromY, toX, toY)) cuts |= diagonalBit(towardX, towardY);
+    }
+    return cuts;
+  };
 
   /** The flood out of a building's footprint, created on first use. */
   const floodFor = (target: PathTarget, ignoreWalls: boolean): Flood => {
@@ -493,15 +734,16 @@ export const buildPathGrid = (yard: EngineYard): PathGrid => {
 
   /** A new flood out of a target's footprint, kept by no one yet. */
   const freshFlood = (target: PathTarget, ignoreWalls: boolean): Flood => {
-    const originX = toCellAxis(target.cx, GRID_WIDTH);
-    const originY = toCellAxis(target.cy, GRID_HEIGHT);
+    // A point floods out of the cell it falls in; a building out of its own.
+    const axis = target.point ? toCellAxis : anchorAxis;
+    const originX = axis(target.cx, GRID_WIDTH);
+    const originY = axis(target.cy, GRID_HEIGHT);
     const reused = spare.pop();
     const flood: Flood = {
       depth: reused ? reused.depth.fill(-1) : new Int32Array(CELL_COUNT).fill(-1),
       settled: reused ? reused.settled.fill(0) : new Uint8Array(CELL_COUNT),
       ignoreWalls,
-      heapDepth: new Int32Array(1024),
-      heapCell: new Int32Array(1024),
+      heap: new Float64Array(1024),
       size: 0,
       exhausted: false,
     };
@@ -522,29 +764,38 @@ export const buildPathGrid = (yard: EngineYard): PathGrid => {
   /** Expand a flood until the creep's cell is settled, or it runs out. */
   const expandTo = (flood: Flood, goal: number): void => {
     if (flood.exhausted || (flood.settled[goal] as number) === 1) return;
+    const { depth: depths, settled, ignoreWalls } = flood;
+    // {@link cornerCut}'s table, read here directly: this loop is most of a
+    // route's time.
+    const cuts = footprintCells && !ignoreWalls ? cutTable() : null;
     while (flood.size > 0) {
-      const depth = flood.heapDepth[0] as number;
-      const index = flood.heapCell[0] as number;
+      const key = flood.heap[0] as number;
+      const depth = Math.floor(key / CELL_COUNT);
+      const index = key - depth * CELL_COUNT;
       pop(flood);
-      if ((flood.settled[index] as number) === 1) continue;
-      flood.settled[index] = 1;
+      if ((settled[index] as number) === 1) continue;
+      settled[index] = 1;
       const cellX = Math.floor(index / GRID_HEIGHT);
       const cellY = index % GRID_HEIGHT;
-      for (let offsetX = -1; offsetX <= 1; offsetX += 1) {
-        for (let offsetY = -1; offsetY <= 1; offsetY += 1) {
-          if (offsetX === 0 && offsetY === 0) continue;
-          const neighbour = cellIndexOf(cellX + offsetX, cellY + offsetY);
-          if (neighbour < 0 || (flood.settled[neighbour] as number) === 1) continue;
-          let step = enterCost(neighbour, flood.ignoreWalls);
-          if (offsetX !== 0 && offsetY !== 0) {
-            step = Math.trunc(step * GRID_DIAGONAL_MULTIPLIER);
-          }
-          const next = depth + step;
-          const held = flood.depth[neighbour] as number;
-          if (held >= 0 && held <= next) continue;
-          flood.depth[neighbour] = next;
-          push(flood, next, neighbour);
+      for (let at = 0; at < NEIGHBOURS; at += 1) {
+        const neighbourX = cellX + (NEIGHBOUR_X[at] as number);
+        const neighbourY = cellY + (NEIGHBOUR_Y[at] as number);
+        if (neighbourX < 0 || neighbourY < 0) continue;
+        if (neighbourX >= GRID_WIDTH || neighbourY >= GRID_HEIGHT) continue;
+        const neighbour = neighbourX * GRID_HEIGHT + neighbourY;
+        if ((settled[neighbour] as number) === 1) continue;
+        let step = enterCost(neighbour, ignoreWalls);
+        const back = NEIGHBOUR_BACK_BIT[at] as number;
+        if (back !== 0) {
+          // The creep walks back from the neighbour to this cell.
+          if (cuts !== null && (cutsOf(cuts, neighbour) & back) !== 0) continue;
+          step = Math.trunc(step * GRID_DIAGONAL_MULTIPLIER);
         }
+        const next = depth + step;
+        const held = depths[neighbour] as number;
+        if (held >= 0 && held <= next) continue;
+        depths[neighbour] = next;
+        push(flood, next, neighbour);
       }
       // Only once the cell's neighbours are priced, so a flood resumed later
       // carries on exactly as one that never stopped would.
@@ -566,11 +817,45 @@ export const buildPathGrid = (yard: EngineYard): PathGrid => {
     y: toCartAxis(cellY, GRID_HEIGHT),
   });
 
+  /**
+   * Where a creep whose point truncates into a wall's cell starts its route
+   * (owner, 9 Dec 2026, {@link PathGridOptions.footprintCells}): the nearest
+   * of the cell's other three corners that no wall holds, or the cell itself
+   * when walls hold all of them, so a creep truly inside a wall still walks
+   * out. A creep stands on cell corners, give or take its jiggle and the 10
+   * screen px it turns early, so one stopped just short of a wall corner can
+   * truncate onto the wall's cell; its route then set off from inside the wall
+   * and walked through it. Ties go to the first in scan order.
+   */
+  const openCornerNear = (fromX: number, fromY: number, cell: number): number => {
+    const cellX = Math.floor(cell / GRID_HEIGHT);
+    const cellY = cell % GRID_HEIGHT;
+    let best = cell;
+    let bestDistance = Infinity;
+    for (let offsetX = 0; offsetX <= 1; offsetX += 1) {
+      for (let offsetY = 0; offsetY <= 1; offsetY += 1) {
+        const index = cellIndexOf(cellX + offsetX, cellY + offsetY);
+        if (index < 0 || (wall[index] as number) >= 0) continue;
+        const across = toCartAxis(cellX + offsetX, GRID_WIDTH) - fromX;
+        const down = toCartAxis(cellY + offsetY, GRID_HEIGHT) - fromY;
+        const distance = across * across + down * down;
+        if (distance < bestDistance) {
+          best = index;
+          bestDistance = distance;
+        }
+      }
+    }
+    return best;
+  };
+
   const path = (request: PathRequest, rng: Rng): PathResult => {
     const ignoreWalls = request.ignoreWalls === true;
     // `GlobalLocal(FromISO(_tmpPoint))`: the creep's point truncates first.
-    const start = cellOf(Math.trunc(request.fromX), Math.trunc(request.fromY));
+    let start = cellOf(Math.trunc(request.fromX), Math.trunc(request.fromY));
     if (start < 0) return { waypoints: [], blockedBy: -1, reached: false };
+    if (footprintCells && !ignoreWalls && (wall[start] as number) >= 0) {
+      start = openCornerNear(request.fromX, request.fromY, start);
+    }
 
     const target = request.target;
     if (!target.point) return walk(floodFor(target, ignoreWalls), start, ignoreWalls, rng);
@@ -612,6 +897,7 @@ export const buildPathGrid = (yard: EngineYard): PathGrid => {
           if (neighbour < 0) continue;
           const here = depth[neighbour] as number;
           if (here < 0 || here >= currentDepth || here <= 0) continue;
+          if (cornerCut(cellX, cellY, offsetX, offsetY, ignoreWalls)) continue;
           currentX = cellX + offsetX;
           currentY = cellY + offsetY;
           found = true;
@@ -661,6 +947,7 @@ export const buildPathGrid = (yard: EngineYard): PathGrid => {
     wallAt: (index: number) => (index < 0 ? -1 : (wall[index] as number)),
     lineOfSight,
     walkClear,
+    crossesWall,
     removeBuilding,
     path,
     floodCount: () => floodsComputed,

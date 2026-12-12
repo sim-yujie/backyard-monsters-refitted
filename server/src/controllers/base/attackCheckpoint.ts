@@ -157,11 +157,11 @@ const rowlessCheckpoint = async (
     return;
   }
 
-  if (kind === "mr1" || kind === "event") {
+  if (kind === "mr1" || kind === "event" || kind === "wasteland") {
     await requireFlingsInRoom(
       ctx,
       user,
-      { baseid, rowless: kind === "mr1" ? "mr1-tribe" : "event-yard" },
+      { baseid, rowless: kind === "mr1" ? "mr1-tribe" : kind === "event" ? "event-yard" : "wasteland" },
       input.flinglog,
       session,
       combatConfig.mode,

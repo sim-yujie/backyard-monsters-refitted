@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { powerForAbilities } from "./championAbilities.js";
 import {
   KORATH_FIREBALL_DIVISOR,
-  KORATH_ID,
   KRAMPUS_ID,
   KRAMPUS_SHARD_DELAY_MULTIPLIER,
   KRAMPUS_SHARD_HIT_TICKS,
@@ -11,7 +9,7 @@ import {
 } from "./champions.js";
 import { cagedChampions } from "./defence.js";
 import { createBattle, type BattleOptions, type BattleVisualEvent } from "./engine.js";
-import { CHAMPION_ATTACK_DELAY_DEFAULT, TICKS_PER_SECOND, championAttackDelay, championStat } from "./stats.js";
+import { CHAMPION_ATTACK_DELAY_DEFAULT, TICKS_PER_SECOND, championStat } from "./stats.js";
 import { buildEngineYard } from "./yard.js";
 import type { CombatBuildingDataMap } from "./types.js";
 
@@ -21,8 +19,8 @@ import type { CombatBuildingDataMap } from "./types.js";
  * the same, but with enough time to animate"; pace=x2, timer=own,
  * hit=cluster): a shard every 114 ticks (twice his real 57-tick blow gap) on its own timer, twice the
  * damage, landing 40 ticks (0.5 s) after the shot on the flyer wherever it
- * is. His blows at the ground keep their swing timer; Korath's fireball is
- * untouched.
+ * is. His blows at the ground keep their swing timer. Korath's Breath of
+ * Fire got the same kind of pace on 5 Dec 2026 (`korathBreath.test.ts`).
  */
 
 type Battle = ReturnType<typeof createBattle>;
@@ -348,21 +346,5 @@ describe("his swing winds on while he shoots flyers", () => {
     // He strikes on the first tick he stands at his ground foe again: no 56 ticks of swing left over.
     const arrived = atGround.find((tick) => tick > order[back - 1]!.tick)!;
     expect(order[back]!.tick).toBe(arrived);
-  });
-});
-
-describe("Korath's fireball is untouched", () => {
-  it("hits a flyer for a quarter of his damage on the swing, on his swing timer (81 ticks apart)", () => {
-    const battle = caged(4, 6, powerForAbilities(KORATH_ID, 3));
-    flingFomor(battle);
-    const log = play(battle, true, 10);
-    const shots = log.hits.filter((hit) => hit.flyer);
-    expect(shots.length).toBeGreaterThanOrEqual(4);
-    expect(new Set(gaps(shots.map((shot) => shot.tick)))).toEqual(new Set([championAttackDelay(KORATH_ID, 6) + 1]));
-    const quarter = Math.trunc(championStat(KORATH_ID, "damage", 6) / 4);
-    for (const shot of shots) {
-      expect(shot.amount).toBe(quarter);
-      expect(hurtsAt(log, shot.creepTargetId, shot.tick).map((hurt) => hurt.amount)).toContain(quarter);
-    }
   });
 });
