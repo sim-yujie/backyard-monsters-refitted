@@ -970,7 +970,7 @@ export const openFrostmawSays = async (page: Page, look: "modern" | "classic"): 
   const opened = await page.evaluate(async (which) => {
     const open = (globalThis as Record<string, unknown>)["__wastelandRoomPreview"];
     if (typeof open !== "function") return false;
-    const shut = await (open as (look: string, pick: string | null) => Promise<() => void>)(which, null);
+    const shut = await (open as (look: string, pick: string | null, say: string) => Promise<() => void>)(which, null, "mapCleared");
     (globalThis as Record<string, unknown>)["__repeatSheetClose"] = () => {
       document.querySelector(".wl-room")?.remove();
       shut();
@@ -979,11 +979,6 @@ export const openFrostmawSays = async (page: Page, look: "modern" | "classic"): 
   }, look);
   if (!opened) return false;
   await page.locator(".overlay__layer .wl-room .wl-room__frostmaw").first().waitFor({ timeout: 20_000 });
-  await page.waitForFunction(() => typeof (globalThis as Record<string, unknown>)["__wastelandRoom"] === "object", null, { timeout: 20_000 });
-  await page.evaluate(() => {
-    const room = (globalThis as Record<string, unknown>)["__wastelandRoom"] as { say: (moment: string, stay: boolean) => void };
-    room.say("mapCleared", true);
-  });
   await page.locator(".overlay__layer .frostmaw-says:not([hidden]) .frostmaw-says__line").first().waitFor({ timeout: 10_000 });
   return true;
 };
