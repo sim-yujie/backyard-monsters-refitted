@@ -156,6 +156,13 @@ export class HccBench {
   private pending = 0;
   private pendingFor: string | null = null;
   private readonly yardsPage = el("section", "hcc-yards");
+  /**
+   * The yard page's head and scrolling list, made once and kept: each draw
+   * updates only the cards that changed, so the list keeps its scroll while
+   * hatches finish (patch 11.4, porkxiaofan).
+   */
+  private yardsHead: HTMLElement | null = null;
+  private readonly yardsGrid = el("div", "hcc-yards__grid");
   private on = false;
 
   constructor(
@@ -964,11 +971,14 @@ export class HccBench {
   private renderYards(): void {
     this.yardsPage.hidden = !this.yardsOpen || !this.canRunOutposts();
     if (this.yardsPage.hidden) return;
-    const head = el("header", "hcc-yards__head");
-    const back = btn("hcc-yards__back", "Back", arrow(-1));
-    back.addEventListener("click", () => this.toggleYards());
-    head.append(back, el("strong", "", "Your yards"));
-    const grid = el("div", "hcc-yards__grid");
+    if (!this.yardsHead) {
+      const head = el("header", "hcc-yards__head");
+      const back = btn("hcc-yards__back", "Back", arrow(-1));
+      back.addEventListener("click", () => this.toggleYards());
+      head.append(back, el("strong", "", "Your yards"));
+      this.yardsHead = head;
+    }
+    const cards: HTMLElement[] = [];
     const yards = this.yards();
     const remote = this.host.remote();
     yards
@@ -987,8 +997,9 @@ export class HccBench {
           if (!yard.queued) card.classList.add("hcc-yardcard--idle");
           card.append(queue);
         }
+        card.dataset["yard"] = yard.baseid;
         card.addEventListener("click", () => this.setRemote(yard));
-        grid.append(card);
+        cards.push(card);
       });
     for (const yard of yards.filter((one) => one.hcc === 0)) {
       const card = btn("hcc-yardcard hcc-yardcard--off", `${yard.title}: no Hatchery Control Centre`);
@@ -996,8 +1007,32 @@ export class HccBench {
       const top = el("span", "hcc-yardcard__top");
       top.append(art("outpost", 32, "hcc-where__icon"), lockArt(16, "hcc-lock"));
       card.append(top, el("span", "hcc-yardcard__name", keepTogether(yard.title)), el("span", "hcc-yardcard__why", "No HCC"));
-      grid.append(card);
+      card.dataset["yard"] = `${yard.baseid}:off`;
+      cards.push(card);
     }
-    this.yardsPage.replaceChildren(head, grid);
+    keepSameCards(this.yardsGrid, cards);
+    const page = this.yardsPage;
+    if (page.firstElementChild !== this.yardsHead || this.yardsGrid.parentElement !== page) {
+      page.replaceChildren(this.yardsHead, this.yardsGrid);
+    }
   }
 }
+
+/**
+ * Puts `fresh` in `grid` in order, keeping each card already there that is
+ * the same as its fresh copy (same yard, same look), so only the cards that
+ * changed are swapped and the list's scroll stays where the player left it.
+ */
+const keepSameCards = (grid: HTMLElement, fresh: readonly HTMLElement[]): void => {
+  const old = new Map<string, Element>();
+  for (const child of grid.children) {
+    const key = (child as HTMLElement).dataset["yard"];
+    if (key !== undefined) old.set(key, child);
+  }
+  fresh.forEach((card, at) => {
+    const was = old.get(card.dataset["yard"] ?? "");
+    const node = was && was.isEqualNode(card) ? was : card;
+    if (grid.children[at] !== node) grid.insertBefore(node, grid.children[at] ?? null);
+  });
+  while (grid.children.length > fresh.length) grid.lastElementChild?.remove();
+};

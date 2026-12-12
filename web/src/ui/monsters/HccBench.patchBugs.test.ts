@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BaseLoadResponse, BuildingData, YardResponse } from "@/api/types";
 import { yardApi } from "@/api/yard";
 import type * as hatcheryModule from "@/api/yardHatchery";
-import { hatcheryApi, hccOutposts, hccPeek, type HccPeekResponse, type HccPeekYard } from "@/api/yardHatchery";
+import { hccOutposts, hccPeek, type HccPeekResponse, type HccPeekYard } from "@/api/yardHatchery";
 import type { HatcheryMarks } from "@/game/yard/YardHatchMarks";
 import { YardStore } from "@/game/yard/YardStore";
 import type { Notices } from "@/ui/maproom/Notices";
@@ -119,11 +119,6 @@ const setup = () => {
 
 const arrow = (element: HTMLElement, label: "Next yard" | "Previous yard") =>
   element.querySelector<HTMLButtonElement>(`button.hcc-stepper__arrow[aria-label="${label}"]`)!;
-const count = (element: HTMLElement) => element.querySelector(".hcc-where__count")?.textContent;
-const peeked = () => peekMock.mock.calls.map(([ids]) => [...ids]);
-
-let state: MockInstance<typeof yardApi.state>;
-
 beforeEach(() => {
   peekMock.mockReset();
   peekMock.mockImplementation((ids) => Promise.resolve(answerFor(ids)));
@@ -138,11 +133,11 @@ beforeEach(() => {
       ],
     },
   } as unknown as YardResponse<never>);
-  state = vi.spyOn(yardApi, "state");
+  vi.spyOn(yardApi, "state");
 });
 
 /**
- * Patch 11.3 bugs (12 Dec 2026), failing until fixed:
+ * Patch 11.3 bugs (12 Dec 2026), fixed in patch 11.4:
  * - porkxiaofan: the yard page's list jumps back to the top whenever the tab
  *   draws again (a hatch finishing, the outpost list coming back), because
  *   `HccBench.renderYards` builds a new scrolling grid every draw.
