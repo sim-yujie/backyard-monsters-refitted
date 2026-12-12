@@ -245,6 +245,16 @@ describe("damage stays, a yard clears once", () => {
     const landing = wastelandAfter(MAP, { ...hit, baseid: THRONE_BASEID, damage: 95 });
     expect(landing.throneCleared).toBe(true);
     expect(landing.record.throneClearedAt).toBe(DAY5);
+    expect(landing.mapCleared).toBe(false);
+  });
+
+  test("the last of the 43 yards cleared clears the map (Frostmaw's word on it), whichever yard it is", () => {
+    const allBut = (last: string) => clearedAll(MAP, WASTELAND_SLOTS.map((slot) => slot.baseid).filter((id) => id !== last));
+    expect(wastelandAfter(allBut("301"), { ...hit, damage: 95 }).mapCleared).toBe(true);
+    expect(wastelandAfter(allBut(THRONE_BASEID), { ...hit, baseid: THRONE_BASEID, damage: 95 })).toMatchObject({ throneCleared: true, mapCleared: true });
+    // A yard left standing, or the last but one cleared: not yet.
+    expect(wastelandAfter(allBut("301"), { ...hit, damage: 60 }).mapCleared).toBe(false);
+    expect(wastelandAfter(allBut("302"), { ...hit, damage: 95 }).mapCleared).toBe(false);
   });
 
   test("a new run starts a fresh map, keeping only the Krampus claim", () => {

@@ -28,7 +28,9 @@ import {
 } from "@/game/raid/frostChain";
 import { FrostFootprints, FrostWatcher, loadPrintArt, loadWatcherArt, type PrintArt } from "@/game/raid/FrostWatcher";
 import { KrampusShade } from "@/game/raid/KrampusShade";
+import { frostmawSaying, sceneMoment } from "@/game/raid/frostmawVoice";
 import { CameraGlide, GLIDE_OUT_SECONDS } from "@/game/raid/watcherGlide";
+import { FrostmawSays } from "@/ui/frostmaw/FrostmawSays";
 import { WeatherLock } from "@/ui/yard/WeatherLock";
 import { YARD_PLUGINS, type YardPlugin } from "../yardPlugins";
 import { screenTaken } from "./announcements";
@@ -49,6 +51,9 @@ import { screenTaken } from "./announcements";
  * 11.1): a scene seen on one device never plays on another; one seen in this
  * browser and not yet known to the server is told it as the yard opens, and
  * does not play. The footprints on every later visit until step 3.
+ * As the watchers walk off, the shaman says his line for the step (owner,
+ * 12 Dec 2026: `frostmawLines.ts`, unnamed, his silhouette), once the yard
+ * has no window or pop-up over it.
  */
 
 /** How long a scene waits for Krampus's sheet before he comes without it (his eyes first, his body as it lands), ms. */
@@ -128,6 +133,9 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
   /** When the scene first waited for Krampus's sheet, ms. */
   let waitedSince: number | null = null;
   const lock = new WeatherLock();
+  /** His words as the scene ends, made when he speaks. */
+  let says: FrostmawSays | null = null;
+  let sayTimer: ReturnType<typeof setTimeout> | null = null;
   // Fetched as the yard opens, so the watchers are ready when they come.
   const watcherArt = watching ? loadWatcherArt(classic) : null;
   const printArt: Promise<PrintArt | null> | null = watching || printsAtOpen ? loadPrintArt(classic) : null;
@@ -201,6 +209,19 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
     if (!lock.shown) return;
     setSceneLocked(false);
     lock.hide();
+  };
+
+  /** The shaman's line for the scene's step, when nothing is over the yard (else a little later). */
+  const speak = (): void => {
+    sayTimer = null;
+    const moment = sceneMoment(sceneOf(state));
+    if (!alive || moment === null) return;
+    if (yardHidden() || windowOpen()) {
+      sayTimer = setTimeout(speak, WATCHER_RETRY_MS);
+      return;
+    }
+    says ??= new FrostmawSays(overlay.content, "yard");
+    says.say(frostmawSaying(moment));
   };
 
   const stopGlide = (): void => {
@@ -289,6 +310,7 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
       if (gone) {
         stopWatchers();
         endLock();
+        speak();
         return;
       }
       frame = requestAnimationFrame(step);
@@ -345,6 +367,8 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
         return { x: point.x, y: point.y };
       },
       locked: () => lock.shown,
+      // The shaman's line for this scene's step now (pictures, checks).
+      speak: () => speak(),
       // Seconds since the watchers began to appear, null before: for the clips' timing.
       since: () => (appearedAt === null ? null : (performance.now() - appearedAt) / 1000),
       prints: () =>
@@ -365,6 +389,9 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
   return () => {
     alive = false;
     if (timer) clearTimeout(timer);
+    if (sayTimer) clearTimeout(sayTimer);
+    says?.destroy();
+    says = null;
     stopGlide();
     stopWatchers();
     endLock();

@@ -5,6 +5,7 @@ import { AnnouncementQueue, guideRunning } from "@/game/announcements/announceme
 import { SEASONAL_DECOR_KIND } from "@/game/yard/decorShop";
 import { openAnnouncement } from "@/ui/announcements/AnnouncementDialog";
 import { onGiftClaimed } from "@/ui/announcements/announcementGift";
+import { frostmawTalking } from "@/ui/frostmaw/FrostmawSays";
 import { isPopupOver } from "@/ui/Popup";
 import { YARD_PLUGINS, type YardMounts, type YardPlugin } from "../yardPlugins";
 
@@ -25,13 +26,14 @@ const bobTalking = (): boolean =>
 
 /**
  * Whether one of the yard's own screens has it: the guided start, a popup,
- * Bob, or the planner. Frostmaw's scene waits for these to go before its
+ * Bob, Frostmaw talking (`FrostmawSays`), or the planner. Frostmaw's scene waits for these to go before its
  * watchers come (`plugins/frostChain.ts`).
  */
 export const screenTaken = (mounts: Pick<YardMounts, "store" | "scene">): boolean =>
   guideRunning(mounts.store.save.onboarding?.guide.state) ||
   isPopupOver(document.body) ||
   bobTalking() ||
+  frostmawTalking() ||
   mounts.scene.plannerOpen();
 
 /**

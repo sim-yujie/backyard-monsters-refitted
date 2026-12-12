@@ -779,6 +779,29 @@ export const openFrostReveal = async (page: Page): Promise<boolean> => {
   return true;
 };
 
+/**
+ * Frostmaw's word after a Frozen Wasteland battle (owner, 12 Dec 2026), in
+ * Moloch's Descent popup, his longest line, from the build's preview
+ * (`__frostmawDialogue`); its button closes it.
+ */
+export const openFrostmawDialogue = async (page: Page, look: "modern" | "classic"): Promise<boolean> => {
+  const opened = await page.evaluate((which) => {
+    const open = (globalThis as Record<string, unknown>)["__frostmawDialogue"];
+    if (typeof open !== "function") return false;
+    const shut = (open as (moment: string, look: string) => unknown)("mapCleared", which);
+    (globalThis as Record<string, unknown>)["__repeatSheetClose"] = shut;
+    return typeof shut === "function";
+  }, look);
+  if (!opened) return false;
+  await page.locator(".overlay__layer .inferno-popup--frostmaw").first().waitFor({ timeout: 10_000 });
+  await page
+    .waitForFunction(() => [...document.querySelectorAll(".overlay__layer .inferno-popup--frostmaw img")].every((image) => (image as HTMLImageElement).complete), null, {
+      timeout: 10_000,
+    })
+    .catch(() => undefined);
+  return true;
+};
+
 /** A battle event clear's pick pop-up (beta 10), from the build's preview (`__clearPick`). */
 export const openClearPick = async (page: Page, state: "pick" | "crystal" = "pick"): Promise<boolean> => {
   const opened = await page.evaluate((which) => {

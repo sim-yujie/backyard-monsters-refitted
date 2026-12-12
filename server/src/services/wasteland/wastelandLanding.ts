@@ -37,6 +37,7 @@ import {
 import { storedDamage } from "../base/storedDamage.js";
 import { creditableMR1Loot, mr1TribePool } from "../maproom/v1/mr1TribeRules.js";
 import { recordQuestEvents } from "../quests/record.js";
+import { wastelandSlotOf } from "../../game-data/events/wastelandMap.js";
 import { landWastelandYard, releaseWastelandYard } from "./wastelandFight.js";
 import { keptDefenders } from "./wastelandServe.js";
 import {
@@ -89,11 +90,21 @@ export interface WastelandLanded {
   readonly cleared: boolean;
   /** This attack cleared the Ice Throne. */
   readonly throneCleared: boolean;
+  /** The yard's ring, 0 (Drift) to 4 (the Ice Throne): Frostmaw's word on a Keep (ring 3) after the fight. */
+  readonly ring?: number;
+  /** This attack cleared the map's last yard: all 43 are cleared now. Sent only when true. */
+  readonly mapCleared?: true;
   /** Shiny paid to the attacker for helping on a friend's yard (20 points of damage of its own, or the clear). */
   readonly helperShiny: number;
   /** The clear's prize, paid to the map's owner clearing their own yard (`WASTELAND_CLEAR_PRIZES`). */
   readonly prize?: { readonly glimmers: number; readonly shiny: number };
 }
+
+/** The yard's ring for the landing's answer, or nothing for a base that is not one of the map's. */
+const ringOf = (baseid: string): { ring?: number } => {
+  const slot = wastelandSlotOf(baseid);
+  return slot ? { ring: slot.ring } : {};
+};
 
 /** What a late final save of a landed attack is answered with (`landedResult.ts`). */
 interface WastelandLate {
@@ -258,7 +269,7 @@ const writeWastelandLanding = async (
       const owner = facts.ownerId === user.userid ? null : facts.ownerId;
       if (!battle) {
         // A replay that kept failing: the army is spent, the yard keeps what it had.
-        const landed: WastelandLanded = { baseid, owner, damage: 0, cleared: false, throneCleared: false, helperShiny: 0 };
+        const landed: WastelandLanded = { baseid, owner, damage: 0, cleared: false, throneCleared: false, ...ringOf(baseid), helperShiny: 0 };
         return { credited, hatched, landed, health };
       }
       const damage = storedDamage(battle.damage) ?? 0;
@@ -280,6 +291,8 @@ const writeWastelandLanding = async (
         damage,
         cleared: report.cleared,
         throneCleared: report.throneCleared,
+        ...ringOf(baseid),
+        ...(report.mapCleared && { mapCleared: true as const }),
         helperShiny: report.helperShiny,
         ...((report.prize.glimmers > 0 || report.prize.shiny > 0) && { prize: report.prize }),
       };

@@ -1,0 +1,240 @@
+/*
+ * Frostmaw's speaker box (ui/frostmaw/FrostmawSays.ts): Bob's bubble shape
+ * (guide.css: the bust beside a speech balloon with a tail towards him) in the
+ * Frost Shaman's cold colours. Dark ice with the Modern look, pale ice with
+ * the Classic (Flash) skin. No window: no backdrop, only its own taps.
+ */
+
+.frostmaw-says {
+  --frostmaw-bust: 112px;
+  --frostmaw-bubble: linear-gradient(180deg, #19344f 0%, #0e1f31 100%);
+  --frostmaw-bubble-line: #8fdcff;
+  --frostmaw-bubble-text: #eaf7ff;
+  --frostmaw-name: #9fe6ff;
+  /* The bubble's colour where its tail leaves it (bottom of the gradient). */
+  --frostmaw-tail-fill: #0e1f31;
+  position: absolute;
+  z-index: 5;
+  /* Over the yard dock's left column (Map, Friends) and the yard switcher above it. */
+  left: max(20px, env(safe-area-inset-left));
+  bottom: max(196px, calc(env(safe-area-inset-bottom) + 176px));
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  max-width: min(440px, calc(100% - 40px));
+  pointer-events: none !important;
+}
+
+/* `display: flex` above would beat the hidden attribute: hidden means gone. */
+.frostmaw-says[hidden] {
+  display: none;
+}
+
+.frostmaw-says--in {
+  animation: frostmaw-says-in 260ms var(--easing) both;
+}
+
+@keyframes frostmaw-says-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.frostmaw-says__bust {
+  flex: none;
+  width: var(--frostmaw-bust);
+  height: var(--frostmaw-bust);
+  filter: drop-shadow(0 6px 10px rgb(0 0 0 / 45%));
+}
+
+.frostmaw-says__speech {
+  position: relative;
+  min-width: 0;
+  margin-bottom: calc(var(--frostmaw-bust) * 0.3);
+  padding: var(--space-2) calc(var(--space-4) + 28px) var(--space-3) var(--space-4);
+  border: 2px solid var(--frostmaw-bubble-line);
+  border-radius: var(--radius-md);
+  background: var(--frostmaw-bubble);
+  color: var(--frostmaw-bubble-text);
+  box-shadow: var(--shadow-bubble-drop), 0 0 14px rgb(92 225 255 / 25%);
+  font-family: var(--font-body);
+  line-height: 1.35;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* The tail, towards him at the bottom left. */
+.frostmaw-says__speech::before,
+.frostmaw-says__speech::after {
+  content: "";
+  position: absolute;
+  bottom: 14px;
+  border-style: solid;
+}
+
+.frostmaw-says__speech::before {
+  left: -14px;
+  border-width: 9px 14px 9px 0;
+  border-color: transparent var(--frostmaw-bubble-line) transparent transparent;
+}
+
+.frostmaw-says__speech::after {
+  left: -10px;
+  border-width: 7px 11px 7px 0;
+  border-color: transparent #0f2234 transparent transparent;
+}
+
+.frostmaw-says__name {
+  margin: 0 0 2px;
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--frostmaw-name);
+}
+
+.frostmaw-says__line {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* The close: a quiet ×, a 44 px tap area in the bubble's top right corner. */
+.frostmaw-says__close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 22px;
+  line-height: 1;
+  opacity: 0.75;
+  cursor: pointer;
+}
+
+.frostmaw-says__close:hover,
+.frostmaw-says__close:focus-visible {
+  opacity: 1;
+}
+
+.frostmaw-says__close:focus-visible {
+  outline: 2px solid var(--frostmaw-bubble-line);
+  outline-offset: -6px;
+  border-radius: var(--radius-sm);
+}
+
+/* ── His bust (the box's, and the popup's after a Wasteland battle) ───── */
+
+.frostmaw-face {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 42%, rgb(150 232 255 / 55%) 0%, rgb(60 150 215 / 30%) 48%, rgb(14 34 56 / 90%) 74%);
+  box-shadow:
+    inset 0 0 0 3px rgb(143 220 255 / 80%),
+    inset 0 0 12px rgb(92 225 255 / 35%);
+}
+
+.frostmaw-face__picture {
+  position: absolute;
+  max-width: none;
+  height: auto;
+  pointer-events: none;
+}
+
+/* Before the reveal: a black figure, two lit eyes (as the raid alert's shaman). */
+.frostmaw-face--hidden .frostmaw-face__picture {
+  filter: brightness(0) drop-shadow(0 0 2px rgb(170 240 255 / 95%)) drop-shadow(0 0 6px rgb(92 225 255 / 55%));
+}
+
+.frostmaw-face__eye {
+  position: absolute;
+  width: 7%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #f2feff 0%, #7fe9ff 45%, rgb(92 225 255 / 0%) 80%);
+  box-shadow: 0 0 6px 2px rgb(92 225 255 / 75%);
+  transform: translate(-50%, -50%);
+  animation: frostmaw-eye 2.4s ease-in-out infinite;
+}
+
+@keyframes frostmaw-eye {
+  50% {
+    opacity: 0.6;
+  }
+}
+
+/* ── After a Frozen Wasteland battle: Moloch's Descent popup in ice ─────── */
+
+/* `ui/frostmaw/frostmawDialogue.ts`: Moloch's popup (`inferno.css`), its red edge iced as the reveal's. */
+.inferno-popup.inferno-popup--frostmaw {
+  border-color: rgb(127 220 255);
+  box-shadow: 0 0 28px rgb(92 225 255 / 45%);
+}
+
+/* His round face in the portrait's place, as wide as Moloch's. */
+.inferno-popup--frostmaw .inferno-says > .frostmaw-face {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  align-self: center;
+}
+
+[data-skin="flash"] .inferno-popup.inferno-popup--frostmaw {
+  border-color: #2a6e96;
+  box-shadow: 0 0 18px rgb(30 120 180 / 35%);
+}
+
+/* ── The Classic (Flash) skin: pale ice ──────────────────────────────── */
+
+[data-skin="flash"] .frostmaw-says {
+  --frostmaw-bubble: linear-gradient(180deg, #f4fbff 0%, #d9eefa 100%);
+  --frostmaw-bubble-line: #2a6e96;
+  --frostmaw-bubble-text: #12324a;
+  --frostmaw-name: #1d6390;
+  --frostmaw-tail-fill: #d9eefa;
+}
+
+[data-skin="flash"] .frostmaw-says__speech::after {
+  border-color: transparent #e3f3fc transparent transparent;
+}
+
+/* ── Phones ───────────────────────────────────────────────────────────── */
+
+@media (max-width: 620px) {
+  /* Over the yard switcher (1/12), which stands over the dock's left buttons. */
+  .frostmaw-says {
+    --frostmaw-bust: 80px;
+    left: max(var(--space-2), env(safe-area-inset-left));
+    right: max(var(--space-2), env(safe-area-inset-right));
+    bottom: max(182px, calc(env(safe-area-inset-bottom) + 166px));
+    max-width: none;
+  }
+
+  .frostmaw-says__speech {
+    flex: 1 1 auto;
+  }
+}
+
+/* A phone on its side: a smaller bust, so the box stays low. */
+@media (max-height: 500px) {
+  .frostmaw-says {
+    --frostmaw-bust: 72px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .frostmaw-says--in,
+  .frostmaw-face__eye {
+    animation: none;
+  }
+}
