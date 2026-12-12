@@ -11,6 +11,7 @@ import {
   powerForAbilities,
   KRALLEN_MAX_POWER_LEVEL,
   championByType,
+  OWNED_KRAMPUS_ID,
   championStatWithFood,
   flungStance,
   isChampionStance,
@@ -212,6 +213,8 @@ export const powerOfUnlocks = (t: number, unlocks: number): number =>
 const clampChampion = (champion: TestChampion): TestChampion | null => {
   const levels = championLevels(champion.t);
   if (levels <= 0 || !championByType(champion.t)) return null;
+  // The player's own Krampus is not shown to players yet (owner, 12 Dec 2026): a remembered or sent pick drops him.
+  if (championByType(champion.t) === OWNED_KRAMPUS_ID) return null;
   return {
     t: champion.t,
     l: Math.min(Math.max(Math.floor(champion.l) || 1, 1), levels),
