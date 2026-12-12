@@ -61,34 +61,3 @@ export const landingMoment = (
   if (landed.ring === KEEP_RING) return "keepCleared";
   return "yardWon";
 };
-
-/** The browser's store, or null where there is none (tests, private mode). */
-const store = (): Storage | null => {
-  try {
-    return typeof window === "undefined" ? null : window.localStorage;
-  } catch {
-    return null;
-  }
-};
-
-const enterKey = (baseid: string): string => `bymr.frostmawEnter.${baseid}`;
-
-/** Today, the player's own calendar day, "2026-12-12". */
-const today = (now: Date): string =>
-  `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-
-/**
- * Whether his greeting on entering the room is due: not yet said today in
- * this browser. A greeting twice on two devices is no harm, so it is kept
- * here only, not on the server.
- */
-export const enterDue = (baseid: string, now = new Date()): boolean => store()?.getItem(enterKey(baseid)) !== today(now);
-
-/** His greeting said today. */
-export const markEnterSaid = (baseid: string, now = new Date()): void => {
-  try {
-    store()?.setItem(enterKey(baseid), today(now));
-  } catch {
-    // A full or blocked store: he greets again next time, no harm.
-  }
-};

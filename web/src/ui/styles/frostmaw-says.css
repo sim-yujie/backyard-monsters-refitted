@@ -30,47 +30,6 @@
   display: none;
 }
 
-/*
- * The map room: his face is already on the dock (the Frostmaw button), so the
- * box is the bubble alone, just over that button, its tail pointing down at
- * him. The room's HUD sets how high (`bottom`) and where the tail is
- * (--frostmaw-tail-x) from the button each time he speaks
- * (`WastelandRoomHud.placeSays`); these are the fallbacks.
- */
-.frostmaw-says--room {
-  left: max(20px, env(safe-area-inset-left));
-  bottom: max(122px, calc(env(safe-area-inset-bottom) + 102px));
-  max-width: min(400px, calc(100% - 40px));
-}
-
-.frostmaw-says--room .frostmaw-says__bust {
-  display: none;
-}
-
-.frostmaw-says--room .frostmaw-says__speech {
-  margin-bottom: 0;
-}
-
-.frostmaw-says--room .frostmaw-says__speech::before {
-  left: calc(var(--frostmaw-tail-x, 48px) - 11px);
-  bottom: -15px;
-  border-width: 15px 11px 0;
-  border-color: var(--frostmaw-bubble-line) transparent transparent;
-}
-
-.frostmaw-says--room .frostmaw-says__speech::after {
-  left: calc(var(--frostmaw-tail-x, 48px) - 8px);
-  bottom: -10px;
-  border-width: 11px 8px 0;
-  border-color: var(--frostmaw-tail-fill) transparent transparent;
-}
-
-/* His dock button glows while he talks. */
-.wl-room__frostmaw--talking .yard-dock__disc {
-  border-color: var(--frostmaw-glow, #8fdcff);
-  box-shadow: 0 0 0 2px rgb(143 220 255 / 45%), 0 0 16px rgb(92 225 255 / 70%), var(--shadow-dome-drop);
-}
-
 .frostmaw-says--in {
   animation: frostmaw-says-in 260ms var(--easing) both;
 }
@@ -170,7 +129,7 @@
   border-radius: var(--radius-sm);
 }
 
-/* ── His bust (also the map room's Frostmaw button) ───────────────────── */
+/* ── His bust (the box's, and the popup's after a Wasteland battle) ───── */
 
 .frostmaw-face {
   position: relative;
@@ -212,16 +171,6 @@
   50% {
     opacity: 0.6;
   }
-}
-
-/* The map room's dock button: his face in the dock's dome. */
-.wl-room__frostmaw .yard-dock__disc {
-  overflow: hidden;
-  padding: 0;
-}
-
-.wl-room__frostmaw .frostmaw-face {
-  box-shadow: none;
 }
 
 /* ── After a Frozen Wasteland battle: Moloch's Descent popup in ice ─────── */
@@ -271,23 +220,9 @@
     max-width: none;
   }
 
-  .frostmaw-says--room {
-    bottom: max(112px, calc(env(safe-area-inset-bottom) + 96px));
-  }
-
   .frostmaw-says__speech {
     flex: 1 1 auto;
   }
-}
-
-/* An upright phone's map room: no room for Frostmaw beside Yard (the zoom and Friends fill the
-   right), so he stands over Yard, and his box over him. */
-@media (max-width: 600px) and (orientation: portrait) {
-  .wl-room .wl-room__dock--left {
-    flex-direction: column-reverse;
-    align-items: center;
-  }
-
 }
 
 /* A phone on its side: a smaller bust, so the box stays low. */

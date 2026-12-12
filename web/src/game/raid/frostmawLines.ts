@@ -30,8 +30,6 @@ export type FrostmawMoment =
   | "step4"
   /** Step 5, Krampus's raid: the same popup, after the reveal. Once. Named. */
   | "step5"
-  /** The Frozen Wasteland's map room opened (own map, not back from an attack). Once a day. */
-  | "enter"
   /** A Wasteland battle's end that cleared a yard (not a Keep or the Throne). Every time. */
   | "yardWon"
   /** A Wasteland battle's end that left its yard standing. Every time. */
@@ -50,7 +48,6 @@ export const FROSTMAW_LINES: Readonly<Record<FrostmawMoment, readonly string[]>>
   step3: ["Those were only my small ones.", "The big ones are still hungry."],
   step4: ["Still standing?", "Then next time I bring a friend."],
   step5: ["Now you know my name.", "Winter is not over yet."],
-  enter: ["Welcome to my backyard.", "Mind the ice."],
   yardWon: ["One camp. I have plenty more."],
   yardLost: ["Run home and warm up.", "Come back with more monsters."],
   keepCleared: ["You broke a Keep.", "The Throne will not be so easy."],
