@@ -1,0 +1,496 @@
+/* Beta 12 chat redesign, round 1 (owner 12 Dec 2026): astra's three looks
+   for a chat line, A (running line), B (player header) and C (identity
+   rail), for the owner to pick from on the Review Desk. Every rule here
+   needs :root[data-chatlook], which only a DEV build's `?chatlook=a|b|c`
+   sets (`ui/chat/chatLook.ts`): a player's game never matches them.
+
+   A line's parts (`ChatBox.lookEntry`): .chat-line__head (avatar with its
+   level badge, "[38]", GM/Mod chip, name), .chat-line__honours (title chip,
+   alliance shield and name), .chat-line__body. */
+
+/* ── Title chip colours: per look, per skin (Modern steel / Classic parchment) ── */
+
+:root[data-chatlook="a"] {
+  --title-bg: #653c78;
+  --title-ink: #efe2f7;
+  --title-edge: #c9a24a;
+}
+
+:root[data-chatlook="a"][data-skin="flash"] {
+  --title-bg: #dfc8e8;
+  --title-ink: #4a1f5c;
+  --title-edge: #9a7440;
+}
+
+:root[data-chatlook="b"] {
+  --title-bg: #70449a;
+  --title-ink: #fff6e0;
+  --title-edge: #d19a2e;
+}
+
+:root[data-chatlook="b"][data-skin="flash"] {
+  --title-bg: #e1cdee;
+  --title-ink: #4a1f5c;
+  --title-edge: #8a5a2b;
+}
+
+:root[data-chatlook="c"] {
+  --title-bg: #a85a18;
+  --title-ink: #fff6e0;
+  --title-edge: #f2c14e;
+}
+
+:root[data-chatlook="c"][data-skin="flash"] {
+  --title-bg: #f2cf79;
+  --title-ink: #4a2a0a;
+  --title-edge: #c25a12;
+}
+
+/* ── The title chip (chat and the profile mock) ───────────────────────── */
+
+:root[data-chatlook] .title-chip {
+  display: inline-block;
+  box-sizing: border-box;
+  max-width: 100%;
+  height: 20px;
+  padding: 0 7px;
+  overflow: hidden;
+  background: var(--title-bg);
+  color: var(--title-ink);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 20px;
+  letter-spacing: 0.01em;
+  text-overflow: ellipsis;
+  text-shadow: none;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+/* A: a clipped-corner enamel ticket. */
+:root[data-chatlook="a"] .title-chip {
+  padding: 0 7px;
+  box-shadow: inset 0 0 0 1px var(--title-edge);
+  clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+}
+
+/* B: a ribbon with notched ends, gold edging top and bottom. */
+:root[data-chatlook="b"] .title-chip {
+  padding: 0 13px;
+  box-shadow:
+    inset 0 2px 0 var(--title-edge),
+    inset 0 -2px 0 var(--title-edge);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 50%, 100% 100%, 0 100%, 7px 50%);
+}
+
+/* C: a rounded enamel plate with a bright rim. */
+:root[data-chatlook="c"] .title-chip {
+  border: 1.5px solid var(--title-edge);
+  border-radius: 5px;
+  line-height: 17px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35);
+}
+
+/* ── Shared: open lines ───────────────────────────────────────────────── */
+
+.chat-box--look .chat-line--look .chat-line__avatar {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  line-height: 0;
+  vertical-align: -5px;
+}
+
+.chat-box--look .chat-line--look .chat-line__avatar > .chat-line__pic {
+  margin: 0;
+  vertical-align: top;
+}
+
+.chat-box--look .chat-line--look .chat-line__lvl {
+  display: none;
+}
+
+.chat-box--look .chat-line--look .chat-line__level {
+  margin-right: 4px;
+  color: var(--chat-name);
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.chat-box--look .chat-line--look :is(.chat-line__gm, .chat-line__mod) {
+  height: 18px;
+  margin-right: 4px;
+  padding: 0 5px;
+  border-radius: 3px;
+  font-size: 11px;
+  line-height: 18px;
+  vertical-align: 1px;
+}
+
+.chat-box--look .chat-line__ally {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: 12px;
+  vertical-align: middle;
+}
+
+.chat-box--look .chat-line__shield {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+
+.chat-box--look .chat-line__ally-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--colour-text-muted, currentColor);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Messages in a lighter face than the chunky names (astra), unless the
+   player picked a font of their own (Settings: Clear / Extra readable). */
+:root[data-chatlook]:not([data-font]) .chat-box--look.chat-box--open .chat-line--look .chat-line__body {
+  font-family: "Nunito", var(--font-body);
+  font-weight: 800;
+}
+
+.chat-box--look.chat-box--open .chat-line--look .chat-line__body {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* The whole line is the speaker's target (the strip opens), 44px on touch. */
+.chat-box--look.chat-box--open .chat-line--look:not(.chat-line--own) {
+  cursor: pointer;
+}
+
+@media (pointer: coarse) {
+  .chat-box--look.chat-box--open .chat-line--look {
+    min-height: 44px;
+  }
+}
+
+/* ── A: one running line ──────────────────────────────────────────────── */
+
+.chat-box--look-a.chat-box--open .chat-line--look {
+  padding: 5px var(--space-2);
+  line-height: 22px;
+}
+
+.chat-box--look-a .chat-line--look :is(.chat-line__head, .chat-line__honours) {
+  display: inline;
+}
+
+.chat-box--look-a.chat-box--open .chat-line--look .chat-line__avatar {
+  margin-right: 4px;
+}
+
+.chat-box--look-a.chat-box--open .chat-line--look .chat-line__name {
+  margin-right: 0;
+  font-size: 14px;
+}
+
+.chat-box--look-a.chat-box--open .chat-line--look .title-chip {
+  max-width: 152px;
+  margin-left: 4px;
+}
+
+.chat-box--look-a.chat-box--open .chat-line--look .chat-line__ally {
+  max-width: 124px;
+  margin-left: 4px;
+}
+
+.chat-box--look-a.chat-box--open .chat-line--look .chat-line__body {
+  margin-left: 6px;
+}
+
+/* ── B: a player header, honours under the name, then the words ─────── */
+
+.chat-box--look-b.chat-box--open .chat-line--look,
+.chat-box--look-c.chat-box--open .chat-line--look {
+  display: grid;
+  padding: 6px var(--space-2);
+  row-gap: 4px;
+}
+
+.chat-box--look-b.chat-box--open .chat-line--look .chat-line__head,
+.chat-box--look-c.chat-box--open .chat-line--look .chat-line__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 28px;
+}
+
+.chat-box--look-b.chat-box--open .chat-line--look .chat-line__avatar .chat-line__pic,
+.chat-box--look-c.chat-box--open .chat-line--look .chat-line__avatar .chat-line__pic {
+  width: 28px;
+  height: 28px;
+}
+
+/* The level: a dark badge on the picture's bottom-right corner. */
+.chat-box--look-b.chat-box--open .chat-line--look .chat-line__lvl,
+.chat-box--look-c.chat-box--open .chat-line--look .chat-line__lvl {
+  position: absolute;
+  right: -7px;
+  bottom: -4px;
+  display: block;
+  box-sizing: border-box;
+  min-width: 20px;
+  height: 16px;
+  padding: 0 3px;
+  border: 1px solid rgb(255 255 255 / 0.55);
+  border-radius: 8px;
+  background: #141a22;
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 11px;
+  line-height: 14px;
+  text-align: center;
+  text-shadow: none;
+}
+
+:root[data-skin="flash"] .chat-box--look.chat-box--open .chat-line--look .chat-line__lvl {
+  border-color: #f4e4c1;
+  background: #4a2a12;
+}
+
+.chat-box--look-b.chat-box--open .chat-line--look .chat-line__level,
+.chat-box--look-c.chat-box--open .chat-line--look .chat-line__level {
+  display: none;
+}
+
+.chat-box--look-b.chat-box--open .chat-line--look :is(.chat-line__gm, .chat-line__mod),
+.chat-box--look-c.chat-box--open .chat-line--look :is(.chat-line__gm, .chat-line__mod) {
+  flex: none;
+  margin: 0;
+}
+
+.chat-box--look-b.chat-box--open .chat-line--look .chat-line__name,
+.chat-box--look-c.chat-box--open .chat-line--look .chat-line__name {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-box--look-b.chat-box--open .chat-line--look .chat-line__name::after,
+.chat-box--look-c.chat-box--open .chat-line--look .chat-line__name::after {
+  content: none;
+}
+
+.chat-box--look-b.chat-box--open .chat-line--look .chat-line__honours {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-left: 36px;
+}
+
+.chat-box--look-b.chat-box--open .chat-line--look .title-chip {
+  flex: none;
+  max-width: 176px;
+}
+
+.chat-box--look-b.chat-box--open .chat-line--look .chat-line__ally {
+  flex: 0 1 auto;
+}
+
+/* ── C: an identity rail on the left, the words beside it ─────────────── */
+
+.chat-box--look-c.chat-box--open .chat-line--look {
+  grid-template-columns: 120px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: start;
+  row-gap: 3px;
+}
+
+.chat-box--look-c.chat-box--open .chat-line--look .chat-line__head {
+  grid-column: 1;
+  flex-wrap: wrap;
+  gap: 3px 6px;
+}
+
+.chat-box--look-c.chat-box--open .chat-line--look .chat-line__name {
+  flex: 1 0 100%;
+  max-width: 120px;
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.chat-box--look-c.chat-box--open .chat-line--look .chat-line__honours {
+  display: flex;
+  flex-direction: column;
+  grid-column: 1;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+}
+
+.chat-box--look-c.chat-box--open .chat-line--look .title-chip,
+.chat-box--look-c.chat-box--open .chat-line--look .chat-line__ally {
+  max-width: 120px;
+}
+
+.chat-box--look-c.chat-box--open .chat-line--look .chat-line__body {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+/* ── Folded, every look: today's compact line (astra), no honours ─────── */
+
+.chat-box--look:not(.chat-box--open) .chat-line--look :is(.chat-line__honours, .chat-line__lvl) {
+  display: none;
+}
+
+.chat-box--look:not(.chat-box--open) .chat-line--look .chat-line__head {
+  display: inline;
+}
+
+.chat-box--look:not(.chat-box--open) .chat-line--look .chat-line__avatar {
+  margin-right: 0.35em;
+}
+
+/* Desktop: the three newest lines. */
+.chat-box--look:not(.chat-box--open) .chat-line:not(:nth-last-child(-n + 3)) {
+  display: none;
+}
+
+/* Phone, and a short screen: only the newest line, on one line (chat.css
+   flexes it); the head's parts join that row. No level, a capped name. */
+@media (max-width: 620px), (min-width: 621px) and (max-height: 635px), (pointer: coarse) and (min-width: 621px) and (max-height: 670px) {
+  .chat-box--look:not(.chat-box--open) .chat-line--look:last-child {
+    display: flex;
+    align-items: center;
+  }
+
+  .chat-box--look:not(.chat-box--open) .chat-line--look .chat-line__head {
+    display: contents;
+  }
+
+  .chat-box--look:not(.chat-box--open) .chat-line--look :is(.chat-line__avatar, .chat-line__gm, .chat-line__mod) {
+    flex: none;
+  }
+
+  .chat-box--look:not(.chat-box--open) .chat-line--look .chat-line__level {
+    display: none;
+  }
+
+  .chat-box--look:not(.chat-box--open) .chat-line--look .chat-line__name {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 112px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .chat-box--look:not(.chat-box--open) .chat-line--look .chat-line__body {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* ── The profile mock: the title under the name, and the picker ─────── */
+
+:root[data-chatlook] .profile__title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+:root[data-chatlook] .profile__title-row .title-chip {
+  height: 26px;
+  font-size: 14px;
+  line-height: 26px;
+}
+
+:root[data-chatlook="c"] .profile__title-row .title-chip {
+  line-height: 23px;
+}
+
+:root[data-chatlook] .profile__title--none {
+  color: var(--colour-text-muted);
+  font-style: italic;
+}
+
+:root[data-chatlook] .profile__title-change {
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+}
+
+:root[data-chatlook] .title-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+:root[data-chatlook] .title-picker__hint {
+  margin: 0;
+  color: var(--colour-text-muted);
+  font-size: var(--text-sm);
+}
+
+:root[data-chatlook] .title-picker__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:root[data-chatlook] .title-picker__pick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: var(--space-2) var(--space-3);
+  border: 2px solid var(--colour-border);
+  border-radius: var(--radius-md);
+  background: var(--colour-shade);
+  color: var(--colour-text-strong);
+  font: inherit;
+  cursor: pointer;
+}
+
+:root[data-chatlook] .title-picker__pick .title-chip {
+  height: 26px;
+  font-size: 14px;
+  line-height: 26px;
+}
+
+:root[data-chatlook] .title-picker__pick--on {
+  border-color: var(--colour-success);
+  background: color-mix(in srgb, var(--colour-success) 22%, transparent);
+}
+
+:root[data-chatlook] .title-picker__on {
+  color: var(--colour-success);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+}
+
+:root[data-chatlook] .title-picker__none {
+  font-family: var(--font-display);
+}
+
+:root[data-chatlook] .title-picker__back {
+  align-self: flex-start;
+  min-height: 44px;
+}

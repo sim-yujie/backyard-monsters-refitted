@@ -26,7 +26,10 @@ import { addFriendButton } from "@/ui/friends/AddFriendButton";
 import { playerPicture, showPlayerPicture } from "@/game/playerPicture";
 import type { FriendsApi } from "@/api/friends";
 import type { FriendRelations } from "@/game/friends/friendRelations";
+import { chatLook, decorOf, splitName, type ChatLook } from "./chatLook";
+import { titleChip } from "@/ui/profile/titlePicker";
 import "@/ui/styles/chat.css";
+import "@/ui/styles/chatLooks.css";
 
 /**
  * The yard's world chat box (#282): a see-through box in the top-left corner
@@ -201,6 +204,8 @@ export class ChatBox {
 
   private state: ChatState;
   private open = false;
+  /** The beta 12 design round's chat look (`chatLook.ts`): "off", today's line, in every player's build. */
+  private readonly look: ChatLook = chatLook();
   /** The line whose speaker's strip is showing; null when none is. */
   private picked: ChatLine | null = null;
   /** The strip's question or answer, when it shows one instead of the actions. */
@@ -219,6 +224,14 @@ export class ChatBox {
     this.element = document.createElement("section");
     this.element.className = "chat-box";
     this.element.setAttribute("aria-label", "World chat");
+    if (this.look !== "off") {
+      this.element.classList.add("chat-box--look", `chat-box--look-${this.look}`);
+      document.documentElement.dataset["chatlook"] = this.look;
+      // The design shots open the profile mock from here (dev builds only).
+      (window as unknown as { __chatLookDemo?: unknown }).__chatLookDemo = {
+        openProfile: () => openProfile({ container: modalLayer(), userid: 2503 }),
+      };
+    }
 
     this.tab = document.createElement("button");
     this.tab.type = "button";
@@ -477,6 +490,7 @@ export class ChatBox {
       name.tabIndex = this.open ? 0 : -1;
     }
     if (entry.own) name.title = "You";
+    if (this.look !== "off") return this.lookEntry(item, entry, name);
 
     const body = document.createElement("span");
     body.className = "chat-line__body";
@@ -516,6 +530,82 @@ export class ChatBox {
     image.loading = "lazy";
     image.draggable = false;
     return showPlayerPicture(image, playerPicture(entry.userId, entry.pic, entry.photo, "small"));
+  }
+
+  /**
+   * A line in one of the beta 12 design round's looks (`chatLook.ts`, astra's
+   * A/B/C): a head (picture with a level badge, staff chip, name), the
+   * honours (title chip, alliance shield and name), then the words. The CSS
+   * of each look lays the same parts out its own way; folded, the honours and
+   * the badge hide and the line is today's one-liner.
+   */
+  private lookEntry(item: HTMLLIElement, entry: ChatLine, name: HTMLElement): HTMLLIElement {
+    item.classList.add("chat-line--look");
+    const { level, name: plain } = splitName(entry.name);
+    name.textContent = plain;
+    const decor = decorOf(entry.userId);
+
+    const head = document.createElement("span");
+    head.className = "chat-line__head";
+    const avatar = document.createElement("span");
+    avatar.className = "chat-line__avatar";
+    avatar.append(this.picture(entry));
+    if (level !== null) {
+      const badge = document.createElement("span");
+      badge.className = "chat-line__lvl";
+      badge.textContent = String(level);
+      badge.title = `Level ${level}`;
+      avatar.append(badge);
+    }
+    head.append(avatar);
+    if (level !== null) {
+      const text = document.createElement("span");
+      text.className = "chat-line__level";
+      text.textContent = `[${level}]`;
+      head.append(text);
+    }
+    if (entry.gm || entry.mod) {
+      const staff = document.createElement("span");
+      staff.className = entry.gm ? "chat-line__gm" : "chat-line__mod";
+      staff.textContent = entry.gm ? "GM" : "Mod";
+      staff.title = entry.gm ? "The game team" : "Moderator";
+      head.append(staff);
+    }
+    head.append(name);
+    item.append(head);
+
+    if (decor.title || decor.alliance) {
+      const honours = document.createElement("span");
+      honours.className = "chat-line__honours";
+      if (decor.title) {
+        const chip = titleChip(decor.title, "chat-line__title");
+        chip.title = `Title: ${decor.title}`;
+        honours.append(chip);
+      }
+      if (decor.alliance) {
+        const ally = document.createElement("span");
+        ally.className = "chat-line__ally";
+        ally.title = decor.alliance.name;
+        const shield = document.createElement("img");
+        shield.className = "chat-line__shield";
+        shield.src = shieldUrl(decor.alliance.image, "small");
+        shield.alt = "";
+        shield.width = 16;
+        shield.height = 16;
+        const word = document.createElement("span");
+        word.className = "chat-line__ally-name";
+        word.textContent = decor.alliance.name;
+        ally.append(shield, word);
+        honours.append(ally);
+      }
+      item.append(honours);
+    }
+
+    const body = document.createElement("span");
+    body.className = "chat-line__body";
+    body.append(...bodyNodes(entry.body));
+    item.append(body);
+    return item;
   }
 
   /**
@@ -574,7 +664,12 @@ export class ChatBox {
   private onLinesClick(event: MouseEvent): void {
     if (!this.open || !(event.target instanceof Element)) return;
     // The speaker's name or their picture (not their own line's: that has no strip).
-    const name = event.target.closest("button.chat-line__name, .chat-line:not(.chat-line--own) > .chat-line__pic");
+    // A design-round look (`chatLook.ts`): the whole line is the speaker's target.
+    const name = event.target.closest(
+      this.look === "off"
+        ? "button.chat-line__name, .chat-line:not(.chat-line--own) > .chat-line__pic"
+        : "button.chat-line__name, .chat-line--look:not(.chat-line--own):not(.chat-line--auto)",
+    );
     const item = name?.closest<HTMLElement>(".chat-line");
     if (!item) return;
     const id = Number(item.dataset["line"]);

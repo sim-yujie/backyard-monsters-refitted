@@ -477,3 +477,35 @@ describe("ChatBox: the chat filter and moderators (24 Nov 2026)", () => {
     setModStatus({ moderator: false });
   });
 });
+
+describe("ChatBox design-round looks (beta 12, dev only)", () => {
+  it("draws today's line for players: no look, no title chip, no alliance", () => {
+    history.replaceState(null, "", "/");
+    mount([wire(9101, "hi", 1, "[38] Gloopmaster")]);
+    expect(box.element.classList.contains("chat-box--look")).toBe(false);
+    expect(document.documentElement.dataset["chatlook"]).toBeUndefined();
+    expect(box.element.querySelector(".chat-line--look, .title-chip, .chat-line__ally")).toBeNull();
+    expect(lineTexts()).toEqual(["[38] Gloopmasterhi"]);
+  });
+
+  it("draws a look's parts when a dev build asks for one with ?chatlook=", () => {
+    history.replaceState(null, "", "/?chatlook=b");
+    try {
+      mount([wire(9101, "hi", 1, "[38] Gloopmaster"), wire(77, "yo", 2)]);
+      box.setOpen(true);
+      expect(box.element.classList.contains("chat-box--look-b")).toBe(true);
+      const [titled, plain] = [...box.element.querySelectorAll<HTMLElement>(".chat-line--look")];
+      expect(titled!.querySelector(".chat-line__name")!.textContent).toBe("Gloopmaster");
+      expect(titled!.querySelector(".chat-line__lvl")!.textContent).toBe("38");
+      expect(titled!.querySelector(".title-chip")!.textContent).toBe("Wave Breaker");
+      expect(titled!.querySelector(".chat-line__ally-name")!.textContent).toBe("Goo Gang");
+      expect(plain!.querySelector(".chat-line__honours")).toBeNull();
+      // The whole line picks the speaker.
+      plain!.querySelector<HTMLElement>(".chat-line__body")!.click();
+      expect(strip().hidden).toBe(false);
+    } finally {
+      history.replaceState(null, "", "/");
+      delete document.documentElement.dataset["chatlook"];
+    }
+  });
+});

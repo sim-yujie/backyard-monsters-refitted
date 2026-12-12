@@ -15,6 +15,8 @@ import {
 } from "./OwnProfileControls";
 import { friendMarkOf } from "@/game/friends/friendMarks";
 import { friendBadge } from "@/ui/friends/friendBadge";
+import { chatLook } from "@/ui/chat/chatLook";
+import { demoShownTitle, titlePicker, titleRow } from "./titlePicker";
 import "./profile.css";
 
 /**
@@ -171,6 +173,13 @@ export class ProfileDialog {
     const badge = profile.own ? null : friendBadge(friendMarkOf(profile.userid), 24, "profile__friend");
     if (badge) name.prepend(badge, " ");
     who.append(name);
+    // Beta 12 titles, the design round's mock (dev builds' `?chatlook=` only):
+    // the shown title under the name; on the player's own profile, Change.
+    if (chatLook() !== "off") {
+      const own = profile.own && !this.asOthers;
+      const row = titleRow(own, own ? demoShownTitle() : null, () => this.showTitlePicker(profile));
+      if (row) who.append(row);
+    }
     who.append(statsList(profile));
     top.append(frame, who);
     body.append(top);
@@ -185,6 +194,17 @@ export class ProfileDialog {
       if (!profile.own && profile.photoVersion !== null) body.append(this.reportRow(profile));
     }
     this.popup.setContent(body);
+  }
+
+  /** The title picker mock, in place of the profile until a pick or Back. */
+  private showTitlePicker(profile: Profile): void {
+    this.popup.setTitle("Your title");
+    this.popup.setContent(
+      titlePicker(() => {
+        this.popup.setTitle("Profile");
+        this.show(profile);
+      }),
+    );
   }
 
   private reportRow(profile: Profile): HTMLElement {
