@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, mock, setSystemTime, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import type { Context } from "koa";
 
 import type { AbandonedInput, AbandonedOutcome } from "../base/combat/abandonedAttack.js";
@@ -145,23 +145,13 @@ mock.module("../stats/monsterUsageStore.js", () => ({
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 const { baseSave } = await import("../../controllers/base/save/baseSave.js");
-const { attackCheckpoint } = await import("../../controllers/base/attackCheckpoint.js");
-const { finaliseRowlessAttacksOf } = await import("../base/finaliseRowlessAttack.js");
-const { ROWLESS_CHECKPOINT_INDEX, rowlessCheckpointKey } = await import("../base/rowlessCheckpoint.js");
 const { combatConfig } = await import("../../config/CombatConfig.js");
 const MODE = combatConfig.mode;
 const { serialiseAttackSession } = await import("../base/attackSession.js");
-const { infernoTribeFinalLockKey, infernoTribeSessionKey } = await import("./infernoTribeSession.js");
-const { infernoTribeYardOf } = await import("./infernoTribes.js");
+const { infernoTribeSessionKey } = await import("./infernoTribeSession.js");
 const { infernoStartBuildingData } = await import("./infernoYard.js");
 const { infernoStorageCap } = await import("./infernoLoad.js");
-const { mr1TribePool } = await import("../maproom/v1/mr1TribeRules.js");
-const { LOOT_GAIN_RATIO, bucketCost } = await import("../../game-rules/combat/index.js");
 const { BaseType } = await import("../../enums/Base.js");
-const { MAX_CHECKPOINT_TICK } = await import("../base/attackCheckpoint.js");
-const { finaliseExpiredRowlessAttacks } = await import("../base/finaliseRowlessAttack.js");
-const { attackWindowSeconds } = await import("../base/attackWindow.js");
-const { replayAbandonedAttack } = await import("../base/combat/abandonedAttack.js");
 
 /** A whole battle outcome, with `part` over a quiet default. */
 const outcome = (part: Partial<AbandonedOutcome>): AbandonedOutcome => ({
@@ -232,15 +222,6 @@ const run = async (ctx: Context): Promise<{ data?: { reason?: string } } | null>
   } catch (caught) {
     return caught as { data?: { reason?: string } };
   }
-};
-
-/** The stored state of `baseid`. */
-const tribeState = (baseid = "214") =>
-  (maproom?.tribedata as Record<string, any>[] | undefined)?.find((tribe) => tribe.baseid === baseid);
-
-const hallOf = (baseid: string): string => {
-  const rows = infernoTribeYardOf(baseid)!.buildingdata as Record<string, { t: number; id: number }>;
-  return String(Object.values(rows).find((row) => row.t === 14)!.id);
 };
 
 const savedSwitch = process.env.INFERNO_ENABLED;
