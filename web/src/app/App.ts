@@ -28,6 +28,7 @@ import { withHold, withPresence, withProtection } from "./presenceScene";
 import { holdReload } from "./settingsReload";
 import { withIdle } from "./idleScene";
 import { withMusic } from "./musicScene";
+import { withWatchYardLeave } from "@/game/watchYard";
 import { type DisconnectReason, IdleWatch, idleDurationText, idleTimingsFor } from "@/game/presence/idleWatch";
 import { IdleWarning } from "@/ui/IdleWarning";
 import { enterYardView, setYardViewDisconnect, yardViewAvailable } from "@/game/yard/ambient/yardView";
@@ -440,7 +441,9 @@ export class App {
         withHold(withHold(withProtection(withIdle(factory, idle, { defer }), protection, { simulation }), botCheck), playTurnstile),
       );
     // Every screen asks for its own tune as it opens (`musicScene.ts`).
-    const register = (name: SceneName, factory: SceneFactory) => scenes.register(name, withMusic(name, factory));
+    // Every screen but the watched yard's own reload stops the dashboard's live yard watch (patch 11.4).
+    const register = (name: SceneName, factory: SceneFactory) =>
+      scenes.register(name, withMusic(name, withWatchYardLeave(name === SceneName.YARD, factory)));
     // The screens past sign-in come from their own script piece, fetched from
     // the start (`main.ts`, `gameLoader.ts`; beta 9 speed work).
     const later =
