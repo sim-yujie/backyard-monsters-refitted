@@ -7,15 +7,19 @@ import { logBotCheck } from "./botCheckLog.js";
 import { type BotTrigger, observeRealAction, resetPatterns } from "./botPatterns.js";
 import { referencePicture, renderPicture } from "./botPicture.js";
 import { challengeKey, setChallengePending } from "./online.js";
+import { noteLongDay } from "./longDay.js";
 
 /**
  * The in-game check (#273): "How many of these are in the picture?", asked
  * when `botPatterns.ts` sees a bot-like pattern.
  *
  * While it is unanswered the player reads as offline, and so can be attacked
- * (`online.ts`, the `presence-challenge:<userid>` flag); everything else keeps
- * working. A right answer clears the flag and is a real game action
- * (`realActions.ts`), so the player is protected again at once.
+ * (`online.ts`, the `presence-challenge:<userid>` flag), and their real game
+ * actions are paused: attacks, building, upgrades, training, collecting and
+ * the rest of `realActions.ts` are refused until it is solved (owner,
+ * 12 Dec 2026, decision 4; `checkGate.ts`). Looking around, chat and
+ * Settings keep working. A right answer clears the flag and is a real game
+ * action, so the player is protected again at once.
  *
  * The server makes each check and keeps its answer. The picture is drawn here
  * (`botPicture.ts`): {@link CHALLENGE_COUNT_MIN}-{@link CHALLENGE_COUNT_MAX}
@@ -131,7 +135,7 @@ const sentChallenge = async (stored: StoredChallenge): Promise<PublicChallenge> 
   return publicChallenge(stored, picture);
 };
 
-const isPending = async (userid: number): Promise<boolean> => (await redis.get(challengeKey(userid))) !== null;
+export const isPending = async (userid: number): Promise<boolean> => (await redis.get(challengeKey(userid))) !== null;
 
 const cooldownUntil = async (userid: number, now: number): Promise<number | null> => {
   const until = Number(await redis.get(cooldownKey(userid)));
@@ -227,8 +231,8 @@ export const answerCheck = async (
 
 /**
  * The real-action middleware's hook: notes the action and raises a check on
- * a pattern. Nothing is noted while a check is waiting, or for the answer
- * itself.
+ * a pattern or a long day (`longDay.ts`). Nothing is noted while a check is
+ * waiting, or for the answer itself.
  *
  * @param route - The method and pattern, e.g. `POST /api/:apiVersion/bm/yard/bank`.
  * @returns Whether a check is waiting now.
@@ -236,7 +240,10 @@ export const answerCheck = async (
 export const watchRealAction = async (userid: number, route: string, nowMs: number): Promise<boolean> => {
   if (route === `POST ${CHECK_ANSWER_ROUTE}`) return isPending(userid);
   if (await isPending(userid)) return true;
-  const trigger = await observeRealAction(userid, route, nowMs);
+  const pattern = await observeRealAction(userid, route, nowMs);
+  // Every action's hour counts toward the long day, whether or not a pattern fired.
+  const longDay = await noteLongDay(userid, nowMs);
+  const trigger = pattern ?? longDay;
   if (trigger === null) return false;
   await raiseCheck(userid, trigger, Math.floor(nowMs / 1000));
   return true;

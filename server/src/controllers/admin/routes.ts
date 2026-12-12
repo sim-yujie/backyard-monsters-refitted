@@ -35,6 +35,7 @@ import { mountAdminWeekendRoutes } from "./weekend.js";
 import { mountAdminFrostRaidRoutes } from "./frostRaid.js";
 import { mountAdminInfernoRaidRoutes } from "./infernoRaid.js";
 import { mountAdminMaintenanceRoutes } from "./maintenance.js";
+import { mountAdminBotCheckSwitchRoutes } from "./botCheckSwitches.js";
 import { mountAdminStarFigureRoutes } from "./starFigures.js";
 import { daysBetween, readDailyStats, statsOverview, type StatsDeps } from "../../services/stats/dailyStats.js";
 import {
@@ -226,6 +227,9 @@ export const mountAdminRoutes = (router: Router): void => {
 
   // Maintenance switch: only the owner signs in, countdown for the rest (`maintenance.ts`).
   mountAdminMaintenanceRoutes(router, admin, adminOnly, () => postgres.em.fork());
+
+  // The bot checks' on/off switches, on the Suspicious play tab (`botCheckSwitches.ts`).
+  mountAdminBotCheckSwitchRoutes(router, admin, adminOnly, () => postgres.em.fork());
 
   // The in-game constellation star editor (`starFigures.ts`): local test game only, 404 on live.
   mountAdminStarFigureRoutes(router, admin, adminOnly, () => postgres.em.fork());

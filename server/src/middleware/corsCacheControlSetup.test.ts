@@ -88,7 +88,7 @@ describe("CORS headers (security audit 2026-10-29, L8)", () => {
     const allowed = await ask("https://play.example.test", "OPTIONS");
     expect(allowed.status).toBe(204);
     expect(allowed.headers.get("Access-Control-Allow-Origin")).toBe("https://play.example.test");
-    expect(allowed.headers.get("Access-Control-Allow-Headers")).toBe("Content-Type, Authorization");
+    expect(allowed.headers.get("Access-Control-Allow-Headers")).toBe("Content-Type, Authorization, X-Bym-Client");
 
     const other = await ask("https://evil.example", "OPTIONS");
     expect(other.headers.get("Access-Control-Allow-Origin")).toBeNull();

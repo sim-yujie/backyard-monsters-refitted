@@ -34,6 +34,7 @@ import {
 import { banAtSignIn, banText } from "../../services/admin/moderation.js";
 import { maintenanceNotice, maintenanceState, signInBlocked } from "../../services/admin/maintenance.js";
 import { notePlayLogin } from "../../services/suspicious/recorder.js";
+import { refuseScriptFlagSignIn } from "../../services/user/scriptFlag.js";
 
 type SessionLifetime = NonNullable<SignOptions["expiresIn"]>;
 
@@ -127,6 +128,10 @@ export const login: KoaController = async (ctx) => {
   // The maintenance switch lets nobody but the owner in, with a password or a
   // saved token alike (`services/admin/maintenance.ts`).
   if (signInBlocked(user.userid)) throw maintenanceErr(maintenanceNotice(maintenanceState(), Date.now()));
+
+  // A browser driven by a script cannot sign in to the live game; it is told
+  // nothing but a generic error (`services/user/scriptFlag.ts`).
+  await refuseScriptFlagSignIn(ctx, user.userid);
 
   // Generate and set the token
   const sessionLifeTime = process.env.SESSION_LIFETIME || "30d";

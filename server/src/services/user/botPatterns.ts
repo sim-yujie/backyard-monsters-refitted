@@ -57,9 +57,10 @@ export const STAY_ROUTE = "/api/:apiVersion/bm/presence/stay";
 
 /**
  * Which rule fired; `dev` is the DEV-only forced check, `admin` a check the
- * owner sent from the dashboard's Suspicious play tab (`suspicious/botCheckAdmin.ts`).
+ * owner sent from the dashboard's Suspicious play tab (`suspicious/botCheckAdmin.ts`),
+ * `longday` 12 hours of real play in a UTC day and every 2 hours after (`longDay.ts`).
  */
-export type BotRule = "regular" | "repeat" | "stay" | "dev" | "admin";
+export type BotRule = "regular" | "repeat" | "stay" | "dev" | "admin" | "longday";
 
 export interface BotTrigger {
   readonly rule: BotRule;

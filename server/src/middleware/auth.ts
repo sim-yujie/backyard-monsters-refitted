@@ -16,6 +16,8 @@ import { logger } from "../utils/logger.js";
 import { sessionTokenKey } from "../services/auth/sessions.js";
 import { maintenanceNotice, maintenanceState, requestBlocked } from "../services/admin/maintenance.js";
 import { withinAccountRateCap } from "./accountRateCap.js";
+import { refusePausedAction } from "../services/user/checkGate.js";
+import { refuseScriptFlagRequest } from "../services/user/scriptFlag.js";
 
 export interface JwtClaims {
   user: {
@@ -91,6 +93,10 @@ export const verifyUserAuth = async (ctx: Context, next: Next) => {
   if (!ctx.authUser) throw signedOutErr();
   // One budget for all of an account's requests (`accountRateCap.ts`): past it, a 429 and no route work.
   if (!withinAccountRateCap(ctx, signedIn.user.userid)) return;
+  // A browser driven by a script is signed out on the live game (`services/user/scriptFlag.ts`).
+  await refuseScriptFlagRequest(ctx, signedIn.user.userid);
+  // A waiting picture check pauses real game actions (`services/user/checkGate.ts`).
+  await refusePausedAction(ctx, signedIn.user.userid);
   await next();
 };
 

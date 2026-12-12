@@ -1,6 +1,7 @@
 import { startScheduleRefresh } from "./services/events/eventSchedule/scheduleCache.js";
 import { freezeIfDue, syncCatalogue } from "./services/events/eventSchedule/scheduleSave.js";
 import { startMaintenanceRefresh } from "./services/admin/maintenance.js";
+import { startBotCheckSwitchRefresh } from "./services/user/botCheckSettings.js";
 import { getCurrentDateTime } from "./utils/getCurrentDateTime.js";
 import { ensureWelcomeLaunch } from "./services/events/mr2Welcome.js";
 import Koa, { type Next } from "koa";
@@ -108,6 +109,8 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // first request or chat connection so a restart during maintenance never
   // lets anyone in; then every few seconds.
   await startMaintenanceRefresh(() => postgres.em.fork());
+  // The bot checks' dashboard switches (`services/user/botCheckSettings.ts`).
+  await startBotCheckSwitchRefresh(() => postgres.em.fork());
 
   const chatServer = startChatServer();
   // The live map (beta 9): zone versions bumped by every write a map cell shows, published once a
