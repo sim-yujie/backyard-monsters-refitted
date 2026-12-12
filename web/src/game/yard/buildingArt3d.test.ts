@@ -422,7 +422,7 @@ describe("the 3D yard buildings", () => {
 
   it("give the Inferno's Blocks their own 3D looks in an Inferno yard, from the Inferno's folder", () => {
     const looks = INFERNO_BUILDING_3D_ART[17] ?? [];
-    expect(looks.map((look) => look.from)).toEqual([1, 2, 3]);
+    expect(looks.map((look) => look.from)).toEqual([1, 2, 3, 4, 5]);
     for (const level of [1, 2, 3, 4, 5]) {
       const look = [...looks].reverse().find((one) => one.from <= level);
       const art = resolveArt(17, level, ArtState.DEFAULT, "inferno");

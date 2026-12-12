@@ -6,6 +6,7 @@ top.c<N>.destroyed@2x.png|webp and ruins.json ([file, x, y] in game px; shadows:
 Run: ~/.cache/bymr-art-venv/bin/python uh_final_ruin.py   (from art-samples/b8)
 """
 import json
+import os
 import sys
 
 from uh_final_lib import FINAL, OX2, OY2, WORK, Image, arr, big_to_frame, blur, img, np, register, sheet_to_big
@@ -16,7 +17,7 @@ SHADOW = {"d": ["shadow.3.damaged.v2.jpg", -73, 33], "x": ["shadow.3.destroyed.v
 
 def main(view=None):
     out, views = {}, []
-    for level in (4, 5, 6):
+    for level in [int(v) for v in os.environ.get("UH_LEVELS", "4,5,6").split(",")]:      # beta 12: UH_LEVELS=7,8,9,10
         body_im = Image.open(WORK / f"body{level}@2x.png").convert("RGBA")
         body = arr(body_im)
         for kind in "dx":
@@ -48,7 +49,9 @@ def main(view=None):
             print(level, STATE[kind], how, "gains", [round(g, 3) for g in gains], "same px", int(same.sum()), "box", box)
             bg = Image.new("RGBA", res.size, (70, 40, 36, 255)); bg.alpha_composite(res)
             views.append(bg.convert("RGB"))
-    (FINAL / "ruins.json").write_text(json.dumps(out, indent=1))
+    path = FINAL / "ruins.json"
+    old = json.loads(path.read_text()) if path.exists() else {}
+    path.write_text(json.dumps({**old, **out}, indent=1))
     if view and views:
         s = Image.new("RGB", (views[0].width * len(views), views[0].height))
         for i, v in enumerate(views):
