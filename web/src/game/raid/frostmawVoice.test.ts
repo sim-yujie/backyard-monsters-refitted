@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RaidResult } from "@/api/raid";
-import type { WastelandYard } from "@/api/wasteland";
 import { FROSTMAW_LINES, HIDDEN_SPEAKER, FROSTMAW_SPEAKER, type FrostmawMoment } from "./frostmawLines";
 import { enterDue, frostmawSaying, landingMoment, markEnterSaid, raidTaunt, sceneMoment } from "./frostmawVoice";
 import { runRaidAftermath, type RaidAftermathView } from "./raidAftermath";
@@ -21,9 +20,6 @@ const MOMENTS: readonly FrostmawMoment[] = [
   "throneCleared",
   "mapCleared",
 ];
-
-const yard = (baseid: string, ring: number, status: WastelandYard["status"], kind: WastelandYard["kind"] = "leaf"): WastelandYard =>
-  ({ baseid, ring, kind, status }) as WastelandYard;
 
 describe("Frostmaw's lines", () => {
   it("has one or two short lines for every moment", () => {
@@ -68,15 +64,16 @@ describe("when he speaks", () => {
     expect(raidTaunt(2)).toBeNull();
   });
 
-  it("says the biggest clear of a landing: map, Throne, Keep, then a yard; a loss when it stands", () => {
-    const yards = [yard("1", 0, "cleared"), yard("2", 3, "cleared"), yard("3", 4, "open", "throne")];
-    expect(landingMoment({ baseid: "1", cleared: false, throneCleared: false }, { yards })).toBe("yardLost");
-    expect(landingMoment({ baseid: "1", cleared: true, throneCleared: false }, { yards })).toBe("yardWon");
-    expect(landingMoment({ baseid: "2", cleared: true, throneCleared: false }, { yards })).toBe("keepCleared");
-    expect(landingMoment({ baseid: "3", cleared: true, throneCleared: true }, { yards })).toBe("throneCleared");
-    const all = yards.map((one) => ({ ...one, status: "cleared" as const }));
-    expect(landingMoment({ baseid: "3", cleared: true, throneCleared: true }, { yards: all })).toBe("mapCleared");
-    expect(landingMoment({ baseid: "9", cleared: true, throneCleared: false }, null)).toBe("yardWon");
+  it("says the biggest clear of a Wasteland battle: map, Throne, Keep, then a yard; a loss when it stands", () => {
+    expect(landingMoment({ cleared: false, throneCleared: false, ring: 3 })).toBe("yardLost");
+    expect(landingMoment({ cleared: true, throneCleared: false, ring: 0 })).toBe("yardWon");
+    expect(landingMoment({ cleared: true, throneCleared: false, ring: 2 })).toBe("yardWon");
+    expect(landingMoment({ cleared: true, throneCleared: false, ring: 3 })).toBe("keepCleared");
+    expect(landingMoment({ cleared: true, throneCleared: true, ring: 4 })).toBe("throneCleared");
+    expect(landingMoment({ cleared: true, throneCleared: true, ring: 4, mapCleared: true })).toBe("mapCleared");
+    expect(landingMoment({ cleared: true, throneCleared: false, ring: 0, mapCleared: true })).toBe("mapCleared");
+    // An older server, with no ring: a yard.
+    expect(landingMoment({ cleared: true, throneCleared: false })).toBe("yardWon");
   });
 });
 

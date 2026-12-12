@@ -129,7 +129,7 @@ mock.module("./wastelandFight.js", () => ({
     const facts = args[1];
     landCalls.push(facts);
     const cleared = facts.damage >= 90;
-    return { cleared, throneCleared: cleared && facts.baseid === THRONE_BASEID, helperShiny: cleared && facts.attackerId !== facts.ownerId ? 3 : 0, prize: { glimmers: 0, shiny: 0 } };
+    return { cleared, throneCleared: cleared && facts.baseid === THRONE_BASEID, mapCleared: false, helperShiny: cleared && facts.attackerId !== facts.ownerId ? 3 : 0, prize: { glimmers: 0, shiny: 0 } };
   },
   releaseWastelandYard: async (...args: Parameters<typeof realFight.releaseWastelandYard>) => {
     if (!standIn) return realFight.releaseWastelandYard(...args);
@@ -585,7 +585,8 @@ describe("the landing", () => {
     const ctx = finalSave(THRONE_BASEID, attackid);
     expect(await run(ctx)).toBeNull();
     expect(landCalls[0]).toMatchObject({ ownerId: FRIEND, monsters: { [THRONE_KRAMPUS_KEY]: 1234 } });
-    expect(ctx.body.wasteland).toMatchObject({ owner: FRIEND, cleared: true, throneCleared: true, helperShiny: 3 });
+    expect(ctx.body.wasteland).toMatchObject({ owner: FRIEND, cleared: true, throneCleared: true, ring: 4, helperShiny: 3 });
+    expect(ctx.body.wasteland.mapCleared).toBeUndefined();
   });
 
   test("a throne save is not refused over his Krampus: a save's champion list cannot carry type 6", async () => {

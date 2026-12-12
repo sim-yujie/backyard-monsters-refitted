@@ -35,7 +35,9 @@ import { INFERNO_YARD, MAIN_YARD, outpostTarget } from "@/game/yard/ownYards";
 import { eventYardLandedOf } from "@/api/eventYards";
 import { noteEventYardLanded } from "@/game/eventYards/eventYardAttack";
 import { eventYardResult } from "@/ui/eventYards/yardEventUi";
-import { wastelandLandedOf } from "@/api/wastelandAttack";
+import { wastelandLandedOf, type WastelandLanded } from "@/api/wastelandAttack";
+import { frostmawSaying, landingMoment } from "@/game/raid/frostmawVoice";
+import { frostmawDialogue } from "@/ui/frostmaw/frostmawDialogue";
 import { noteWastelandLanded } from "@/game/wasteland/wastelandAttack";
 import { monsterName } from "@/ui/attack/ArmyPanel";
 import { EndAttackPanel, type SaveFailure, type SavedInfo } from "@/ui/attack/EndAttackPanel";
@@ -536,6 +538,21 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
     };
 
     /**
+     * Frostmaw's word on a landed Frozen Wasteland attack, once (owner, 12 Dec
+     * 2026: "after a battle is completed just like moloch's lines in the
+     * descent yards"): Moloch's popup with his face and line, over the end
+     * panel once both the landing and the panel are there.
+     */
+    let wastelandLanded: WastelandLanded | null = null;
+    let stopFrostmaw: (() => void) | null = null;
+    const playWasteland = (landed?: WastelandLanded | null): void => {
+      if (landed) wastelandLanded = landed;
+      if (!wastelandLanded || !panel || stopFrostmaw || tornDown || leaving) return;
+      const popup = frostmawDialogue(modal, frostmawSaying(landingMoment(wastelandLanded)));
+      stopFrostmaw = () => popup.close();
+    };
+
+    /**
      * Why the attack saved no Repeat plan, or null: the server says the camp
      * was already damaged (patch 8.2), or a Map Room 2 camp was bombed with no
      * monster and no champion flung (the server keeps a plan from any fling,
@@ -561,7 +578,11 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
         noteEventYardLanded(landed);
         if (landed) eventExtra = eventYardResult(landed);
       }
-      if (target.wasteland) noteWastelandLanded(wastelandLandedOf(response));
+      if (target.wasteland) {
+        const landed = wastelandLandedOf(response);
+        noteWastelandLanded(landed);
+        playWasteland(landed);
+      }
       const takeover = takeoverChanceOf(target, response, payload);
       const landing = infernoTribe ? tribeLandingOf(response) : null;
       const player = infernoPlayer ? playerLandingOf(response) : null;
@@ -737,6 +758,7 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
       });
       creditHud();
       playDescent();
+      playWasteland();
     };
 
     /** Opens the panel once nothing on screen is still playing out, or the wait runs out. */
@@ -791,6 +813,7 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
       offer?.destroy();
       offer = null;
       stopDescentResult?.();
+      stopFrostmaw?.();
       tornDown = true;
       page.window.removeEventListener("pagehide", onPageHide);
       unsubscribe();

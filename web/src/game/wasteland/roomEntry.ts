@@ -1,6 +1,5 @@
 import type { BaseLoadResponse, Resources } from "@/api/types";
 import type { WastelandState } from "@/api/wasteland";
-import type { WastelandLanded } from "@/api/wastelandAttack";
 import type { FrostmawMoment } from "@/game/raid/frostmawLines";
 
 /**
@@ -12,8 +11,6 @@ import type { FrostmawMoment } from "@/game/raid/frostmawLines";
 export interface RoomEntry {
   readonly save: BaseLoadResponse | null;
   readonly notice: string | null;
-  /** The Wasteland attack just landed (back from it), for Frostmaw's word on it (`frostmawVoice.ts`); absent otherwise. */
-  readonly landed?: WastelandLanded | null;
   /** Whose map to open: null for the player's own, else the friend's they went to help. */
   readonly owner: number | null;
   /** The own pool and Shiny for a yard's View's top bar, when `save` is not handed over (back from a View). */
