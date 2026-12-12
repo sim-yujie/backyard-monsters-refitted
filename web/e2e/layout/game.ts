@@ -275,7 +275,7 @@ export const openWaveIntro = async (page: Page): Promise<boolean> => {
     .catch(() => false);
 };
 
-const openWindows = (page: Page) =>
+export const openWindows = (page: Page) =>
   page.locator(`.overlay__layer :is(${WINDOW_CLASSES.join(", ")})`);
 
 /**

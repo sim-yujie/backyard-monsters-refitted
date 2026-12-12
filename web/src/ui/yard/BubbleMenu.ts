@@ -167,6 +167,8 @@ export const planFan = (
 /** How long the mouse rests on More before the fan opens, and off it before it shuts. */
 const HOVER_OPEN_MS = 90;
 const HOVER_CLOSE_MS = 320;
+/** Two presses on More this close together are a double-click or double-tap (Android's double-tap time). */
+const DOUBLE_PRESS_MS = 300;
 /** How long the shutting fan takes to fold away, the longest bubble's delay included. */
 const CLOSE_MS = 340;
 
@@ -224,6 +226,8 @@ export class BubbleMenu {
   private pinned = false;
   private hoverTimer: ReturnType<typeof setTimeout> | null = null;
   private foldTimer: ReturnType<typeof setTimeout> | null = null;
+  /** When a press on More last opened (or pinned) the fan, for telling a double press. */
+  private pressedOpenAt = Number.NEGATIVE_INFINITY;
 
   constructor(options: BubbleMenuOptions) {
     this.options = options;
@@ -261,9 +265,19 @@ export class BubbleMenu {
     this.element.append(this.button, this.fan);
     options.host.append(this.element);
 
-    this.button.addEventListener("click", () => {
+    this.button.addEventListener("click", (event) => {
+      // A double-click or double-tap's second press leaves the open fan open
+      // (live bug #94): it used to shut the fan, or press a bubble. Safari
+      // counts no double-tap (`detail` stays 1), so a press soon after the
+      // one that opened the fan counts as its second too.
+      const now = Date.now();
+      const second = event.detail > 1 || now - this.pressedOpenAt < DOUBLE_PRESS_MS;
+      if (this.open && second) return;
       if (this.open && this.pinned) this.setOpen(false);
-      else this.setOpen(true, true);
+      else {
+        this.setOpen(true, true);
+        this.pressedOpenAt = now;
+      }
     });
     // A press on a bubble does its job and puts the fan away.
     this.fan.addEventListener("click", (event) => {

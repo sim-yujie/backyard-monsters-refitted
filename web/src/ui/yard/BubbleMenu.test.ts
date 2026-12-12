@@ -178,8 +178,11 @@ describe("BubbleMenu", () => {
   });
 
   it("a second press, Escape or a press elsewhere shuts it", () => {
+    vi.useFakeTimers();
     const { menu } = setup();
     menu.button.click();
+    // Not the second half of a double press (live bug #94).
+    vi.advanceTimersByTime(400);
     menu.button.click();
     expect(menu.isOpen).toBe(false);
 
@@ -190,6 +193,48 @@ describe("BubbleMenu", () => {
     menu.button.click();
     document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
     expect(menu.isOpen).toBe(false);
+  });
+
+  it("a double-click or double-tap leaves the fan open: its second press is not a press (live bug #94)", () => {
+    vi.useFakeTimers();
+    const { menu } = setup();
+    const press = (detail: number) =>
+      menu.button.dispatchEvent(new MouseEvent("click", { bubbles: true, detail }));
+
+    press(1);
+    press(2);
+    expect(menu.isOpen).toBe(true);
+    // A third quick press is not one either; a fresh single press still shuts it.
+    press(3);
+    expect(menu.isOpen).toBe(true);
+    vi.advanceTimersByTime(400);
+    press(1);
+    expect(menu.isOpen).toBe(false);
+
+    // Safari's double-tap: two presses that both say 1, 150 ms apart.
+    vi.advanceTimersByTime(1000);
+    press(1);
+    vi.advanceTimersByTime(150);
+    press(1);
+    expect(menu.isOpen).toBe(true);
+    vi.advanceTimersByTime(400);
+    press(1);
+    expect(menu.isOpen).toBe(false);
+    vi.advanceTimersByTime(1000);
+
+    // Opened by the mouse resting on it, a double-click pins it open.
+    const enter = new Event("pointerenter") as Event & { pointerType: string };
+    enter.pointerType = "mouse";
+    menu.element.dispatchEvent(enter);
+    vi.advanceTimersByTime(200);
+    expect(menu.isOpen).toBe(true);
+    press(1);
+    press(2);
+    const leave = new Event("pointerleave") as Event & { pointerType: string };
+    leave.pointerType = "mouse";
+    menu.element.dispatchEvent(leave);
+    vi.advanceTimersByTime(500);
+    expect(menu.isOpen).toBe(true);
   });
 
   it("opens while the mouse rests on it and shuts when it leaves, unless pressed open", () => {
@@ -331,6 +376,23 @@ describe("the bubbles' column (bubble-menu.css)", () => {
     const open = css.match(/\.bubble-menu--open \.bubble-menu__fan > \.yard-dock__button \{[^}]*\}/)?.[0] ?? "";
     expect(open).toMatch(/transform: translateY\(calc\(\(var\(--bubble-start\) \+ \(var\(--bubble-k, 1\) - 1\) \* var\(--bubble-step\)\) \* -1\)\)/);
     expect(css).not.toMatch(/--bubble-curve/);
+  });
+
+  it("lets a bubble take presses only once it has flown clear of More, and at once with reduced motion (live bug #94)", () => {
+    const open = css.match(/\.bubble-menu--open \.bubble-menu__fan > \.yard-dock__button \{[^}]*\}/)?.[0] ?? "";
+    // Flies out 40 ms after the one before it...
+    expect(open).toMatch(/transition-delay: calc\(\(var\(--bubble-k, 1\) - 1\) \* 40ms\);/);
+    // ...and takes presses its own delay plus 80 ms later (85% of the way out).
+    expect(open).toMatch(
+      /animation: bubble-menu-land 0s linear calc\(\(var\(--bubble-k, 1\) - 1\) \* 40ms \+ 80ms\) both;/,
+    );
+    const land = css.match(/@keyframes bubble-menu-land \{[\s\S]*?\n\}/)?.[0] ?? "";
+    expect(land).toMatch(/from \{\s*pointer-events: none;\s*\}/);
+    expect(land).toMatch(/to \{\s*pointer-events: auto;\s*\}/);
+    // Only presses wait: the landing touches nothing a player sees.
+    expect(land).not.toMatch(/opacity|transform|visibility/);
+    const reduced = css.match(/@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\n\}/)?.[0] ?? "";
+    expect(reduced).toMatch(/animation: none;/);
   });
 
   it("keeps the sideways phone's rows running right from More (owner, beta 6)", () => {
