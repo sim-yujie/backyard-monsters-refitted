@@ -65,7 +65,7 @@ describe("an Inferno yard", () => {
 
   it("gives the Housing Bunker 780 room at level 4 (owner decision R11)", () => {
     expect(capacity(128, 4, "inferno")).toBe(780);
-    expect(capacity(128, 6, "inferno")).toBe(1820);
+    expect(capacity(128, 6, "inferno")).toBe(1500); // beta 12 (Flash: 1,820)
   });
 
   it("falls back to the main table for a type the Inferno table does not change", () => {

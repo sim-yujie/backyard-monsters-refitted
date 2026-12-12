@@ -63,13 +63,14 @@ export const INFERNO_BUILD_BLURBS: Readonly<Record<number, string>> = {
   13: "Converts Magma into flesh and blood monsters to do your bidding.",
   // Flash's Inferno never offered it (owner decision 2026-11-02).
   16: "Runs all your Incubators from one queue: each monster goes to the next Incubator that is free.",
-  17: "A simple block for walls that protect buildings and lead attackers into traps or closer to towers. Upgrades from Brimstone to Granite to Forged Steel.",
+  17: "A simple block for walls that protect buildings and lead attackers into traps or closer to towers. Upgrades from Brimstone to Granite to Forged Steel, and twice more at Under Hall 8 and 10.",
   21: "Long-range tower great for picking off monsters one by one.",
   24: "Invisible to the enemy until it is too late: it deals large damage to a small area when a monster steps on it.",
   26: "Monsters need an education too! Your Inferno monsters learn here how to thicken their skins and raise more hell.",
   // Flash's Inferno never offered it (owner, 21 Nov 2026, beta 9): the Infernal Monster Lab.
   116: "Research secret abilities for your Inferno monsters.",
-  128: "Provides your monsters with a place to heal and hang out in between battles.",
+  // Beta 12: up to three, and every one adds to what a fling carries.
+  128: "Provides your monsters with a place to heal and hang out in between battles. Build a second at Under Hall 7 and a third at 9: you fling from all of them.",
   129: "Creates an earthquake that does damage to all monsters in a certain area.",
   130: "Short-range tower with exploding shells that do splash damage.",
   132: "Fires bursts of molten rock that do massive damage.",

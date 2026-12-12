@@ -24,13 +24,14 @@ import {
  * here rather than charging the player nothing.
  */
 
-/** `[type, quantity by Under Hall level 0..6, level cap]`, design §2.5. */
+/** `[type, quantity by Under Hall level 0..6 (0..10 where beta 12 changed it), level cap]`, design §2.5. */
 const INFERNO_BUILDABLE: readonly (readonly [number, readonly number[], number])[] = [
   [1, [0, 1, 2, 4, 5, 6, 6], 10],
   [2, [0, 1, 2, 4, 5, 6, 6], 10],
   [3, [0, 1, 2, 4, 5, 6, 6], 10],
   [4, [0, 1, 2, 4, 5, 6, 6], 10],
-  [6, [0, 2, 2, 3, 4, 5, 5], 10],
+  // Beta 12: a 6th Pod at Under Hall 7 and a 7th at 9.
+  [6, [0, 2, 2, 3, 4, 5, 5, 6, 6, 7, 7], 10],
   [8, [0, 1, 1, 1, 1, 1, 1], 4],
   [9, [0, 0, 0, 1, 1, 1, 1], 3],
   // Flash blocked it; buildable by owner decision 2026-10-29 (Flash's own row).
@@ -40,20 +41,25 @@ const INFERNO_BUILDABLE: readonly (readonly [number, readonly number[], number])
   [13, [0, 1, 2, 3, 4, 5, 5], 3],
   // The Incubator Control Centre: Flash's blocked row, buildable by owner decision 2026-11-02 (proposed: one from UH4).
   [16, [0, 0, 0, 0, 1, 1, 1], 1],
-  [17, [0, 0, 30, 60, 120, 200, 220], 3],
+  // Beta 12: 260-320 Blocks at Under Hall 7-10, levels 4 and 5.
+  [17, [0, 0, 30, 60, 120, 200, 220, 260, 280, 300, 320], 5],
   [21, [0, 2, 3, 3, 4, 4, 6], 7],
   [24, [0, 0, 8, 15, 20, 28, 35], 1],
   [26, [1, 1, 1, 1, 2, 2, 2], 4],
   // The Infernal Monster Lab: Flash's blocked row, buildable by owner decision 2026-11-21 (beta 9): one from UH5.
   [116, [0, 0, 0, 0, 0, 1, 1], 3],
-  [128, [0, 1, 1, 1, 1, 1, 1], 6],
+  // Beta 12: a 2nd Compound at Under Hall 7 and a 3rd at 9.
+  [128, [0, 1, 1, 1, 1, 1, 1, 2, 2, 3, 3], 6],
   [129, [0, 0, 0, 2, 2, 4, 4], 6],
   [130, [0, 2, 3, 3, 4, 4, 6], 7],
   [132, [0, 0, 0, 1, 2, 2, 3], 6],
 ];
 
-/** Under Hall level 0..6: what the yard may hold of `type`. */
-const capAt = (type: number, hall: number): number => INFERNO_COSTS[type]?.quantity[hall] ?? 0;
+/** Under Hall level 0..10: what the yard may hold of `type`, the last entry standing in past the end (`build.ts`). */
+const capAt = (type: number, hall: number): number => {
+  const quantity = INFERNO_COSTS[type]?.quantity ?? [];
+  return quantity[Math.min(hall, quantity.length - 1)] ?? 0;
+};
 
 describe("the Inferno cost table", () => {
   test("offers exactly design §2.5's buildings, with their caps and level caps", () => {
@@ -78,7 +84,7 @@ describe("the Inferno cost table", () => {
     expect(INFERNO_TRAITS[116]?.blocked).toBe(false);
   });
 
-  test("the Under Hall is type 14 with Flash's six steps (INFERNOYARDPROPS.as:1079)", () => {
+  test("the Under Hall is type 14 with Flash's six steps (INFERNOYARDPROPS.as:1079) and beta 12's four", () => {
     expect(UNDER_HALL_TYPE).toBe(14);
     expect(hallTypeOf("inferno")).toBe(14);
     expect(INFERNO_COSTS[14]?.name).toBe("Under Hall");
@@ -89,6 +95,10 @@ describe("the Inferno cost table", () => {
       [240000, 240000, 0, 0, 57600],
       [1400000, 1400000, 0, 0, 172800],
       [7560000, 7560000, 0, 0, 345600],
+      [11000000, 11000000, 0, 0, 518400],
+      [14000000, 14000000, 0, 0, 691200],
+      [17000000, 17000000, 0, 0, 1036800],
+      [25000000, 25000000, 0, 0, 1209600],
     ]);
   });
 
@@ -111,8 +121,8 @@ describe("the Inferno cost table", () => {
     expect(costOf(132, "inferno")?.costs[5]).toEqual([16000000, 15000000, 3000000, 0, 791200, [[14, 1, 6]]]);
   });
 
-  test("carries the Housing Bunker's monster room, 780 at level 4 (R11)", () => {
-    expect(INFERNO_TRAITS[128]?.capacity).toEqual([200, 300, 520, 780, 1140, 1820]);
+  test("carries the Housing Bunker's monster room, 780 at level 4 (R11) and 1,500 at 6 (beta 12)", () => {
+    expect(INFERNO_TRAITS[128]?.capacity).toEqual([200, 300, 520, 780, 1140, 1500]);
     expect(INFERNO_TRAITS[128]?.hp).toEqual([4000, 14000, 25000, 43000, 75000, 130000]);
   });
 

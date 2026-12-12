@@ -24,6 +24,7 @@ import { closeSync, existsSync, openSync, readFileSync, readSync, writeFileSync 
 import { spurtzLadder } from "./lib/spurtz.mjs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { UNDER_HALL, underHallHp } from "./lib/infernoYard.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../..");
@@ -540,6 +541,10 @@ const INFERNO_ADDED = {
 };
 
 const infernoAll = entriesOf(readBlocks(infernoSource, "INFERNOYARDPROPS.as"));
+// The Under Hall's health at levels 7-10 is beta 12's (`lib/infernoYard.mjs`), on top of Flash's six.
+for (const entry of infernoAll) {
+  if (entry.id === UNDER_HALL) entry.hp = underHallHp(entry.hp, `INFERNOYARDPROPS.as:${entry.line}`);
+}
 const infernoEntries = infernoAll
   .filter((entry) => mainRows.get(entry.id) !== rowText(entry))
   .map(onDisk)

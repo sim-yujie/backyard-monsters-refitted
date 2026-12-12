@@ -987,10 +987,6 @@ export const INFERNO_BUILDING_HP: Readonly<Record<number, readonly number[]>> = 
   11: [
     5000, 10000,
   ],
-  // 14 Town Hall (special) — INFERNOYARDPROPS.as:1067
-  14: [
-    4000, 8800, 20000, 42000, 94000, 200000,
-  ],
   // 15 Housing (special) — INFERNOYARDPROPS.as:1211
   15: [
     4000, 14000, 25000, 43000, 75000, 130000,
@@ -1118,7 +1114,7 @@ export const INFERNO_TOWER_STATS: Readonly<Record<number, readonly TowerLevelSta
  */
 export const INFERNO_CAPACITY: Readonly<Record<number, readonly number[]>> = {
   // 128 b_housingbunker (tower) — INFERNOYARDPROPS.as:5995
-  128: [200, 300, 520, 780, 1140, 1820],
+  128: [200, 300, 520, 780, 1140, 1500],
 };
 
 /**

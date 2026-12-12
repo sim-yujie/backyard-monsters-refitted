@@ -64,7 +64,7 @@ export const INFERNO_ART_ROWS: readonly ArtRow[] = [
     [1,["top.1.v2.png",-52,-31],["top.1.damaged.v2.png",-56,-33],["top.1.destroyed.v2.png",-63,10],["shadow.1.v2.jpg",-65,49],["shadow.1.damaged.v2.jpg",-65,47],["shadow.1.destroyed.v2.jpg",-68,43]],
     [2,["top.2.v2.png",-50,-46],["top.2.damaged.v2.png",-49,-46],["top.2.destroyed.v2.png",-52,5],["shadow.2.v2.jpg",-70,35],["shadow.2.damaged.v2.jpg",-59,44],["shadow.2.destroyed.v2.jpg",-76,33]],
     [3,["top.3.v2.png",-51,-57],["top.3.damaged.v2.png",-56,-55],["top.3.destroyed.v2.png",-62,-12],["shadow.3.v2.jpg",-74,35],["shadow.3.damaged.v2.jpg",-73,33],["shadow.3.destroyed.v2.jpg",-75,29]],
-  ], [4000,8800,20000,42000,94000,200000], 190],
+  ], [4000,8800,20000,42000,94000,200000,300000,400000,500000,600000], 190],
   // 15 Compound (special) — INFERNOYARDPROPS.as:1266
   [15, "Compound", "buildings/monsterhousing/", [
     [1,["top.3.v2.png",-109,11],["top.3.damaged.v2.png",-107,12],["top.3.destroyed.v2.png",-108,21],["shadow.3.v2.jpg",-112,23],["shadow.3.damaged.v2.jpg",-110,25],["shadow.3.destroyed.v2.jpg",-109,25]],

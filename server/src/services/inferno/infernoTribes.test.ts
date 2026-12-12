@@ -142,19 +142,19 @@ describe("respawn", () => {
   });
 });
 
-describe("what one fling carries (R11)", () => {
+describe("what one fling carries (R11, all Compounds since beta 12)", () => {
   test("a level 4 Housing Bunker allows 780, not the Flinger table's 640", () => {
     expect(infernoTribeFlingCapacity(bunker(1, 4))).toBe(780);
   });
 
-  test("each level holds 200/300/520/780/1,140/1,820", () => {
+  test("each level holds 200/300/520/780/1,140/1,500", () => {
     expect([1, 2, 3, 4, 5, 6].map((l) => infernoTribeFlingCapacity(bunker(1, l)))).toEqual([
-      200, 300, 520, 780, 1140, 1820,
+      200, 300, 520, 780, 1140, 1500,
     ]);
   });
 
-  test("the best finished bunker counts; one still being built does not", () => {
-    expect(infernoTribeFlingCapacity({ ...bunker(1, 2), ...bunker(2, 5) })).toBe(1140);
+  test("every finished bunker counts; one still being built does not", () => {
+    expect(infernoTribeFlingCapacity({ ...bunker(1, 2), ...bunker(2, 5) })).toBe(1440);
     expect(infernoTribeFlingCapacity({ ...bunker(1, 2), ...bunker(2, 1, { cB: 900 }) })).toBe(300);
     expect(infernoTribeFlingCapacity(bunker(2, 1, { cB: 900 }))).toBe(0);
     expect(infernoTribeFlingCapacity({})).toBe(0);
