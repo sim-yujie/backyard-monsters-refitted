@@ -26,8 +26,9 @@ import { chainDone, chainInRun, type FrostChainRecord } from "../raids/frostChai
  *   there (the Descent's rule, `inferno/descent.ts`). A yard is cleared at
  *   90% damage, once; then it is done for the run.
  * - Call for help: a player names one open yard; their friends may attack
- *   that yard of the player's map. A friend whose attack clears it earns a
- *   little Shiny (once per yard, a few a day). Anyone may solo any yard.
+ *   that yard of the player's map. A friend whose attack deals at least 20
+ *   points of its damage itself, or clears it, earns a little Shiny (once
+ *   per yard, a few a day). Anyone may solo any yard.
  * - The Ice Throne cleared: the player may claim an owned Krampus at level 1.
  */
 
@@ -242,16 +243,38 @@ export const wastelandAfter = (record: WastelandRecord, result: WastelandResult)
   return { record: { ...record, yards }, cleared: false, throneCleared: false };
 };
 
+/** One helper's attack on a friend's yard, as {@link helperShinyFor} weighs it. */
+export interface HelperAttack {
+  /** The attack was on a friend's map (not the attacker's own). */
+  readonly isHelp: boolean;
+  /** The yard's damage before this attack (what earlier attacks left), 0-100. */
+  readonly damageBefore: number;
+  /** The yard's damage after it, 0-100. */
+  readonly damageAfter: number;
+  /** This attack cleared the yard ("finished it off"). */
+  readonly cleared: boolean;
+  /** The helper was paid for this yard before, this run. */
+  readonly paidForYard: boolean;
+  /** Helps the helper was paid for today. */
+  readonly paidToday: number;
+}
+
 /**
- * The Shiny a helper earns for this attack: the run's `helperShiny` when it
- * cleared a friend's yard, the helper was not paid for that yard before, and
- * is under the day's `helpsPerDay`; else 0.
+ * The Shiny a helper earns for this attack (owner, 12 Dec 2026: "helpers earn
+ * shiny if they deal at least 20% damage or they finished off the yard. Each
+ * yard pays a given helper once. Yes max 25 shiny a day"): the run's
+ * `helperShiny` when the attack on a friend's yard added at least
+ * `helperMinDamage` points of damage itself (after less before) or cleared
+ * it, the helper was not paid for that yard before, and is under the day's
+ * `helpsPerDay`; else 0.
  */
 export const helperShinyFor = (
-  window: Pick<FrostWindow, "helperShiny" | "helpsPerDay">,
-  help: { readonly isHelp: boolean; readonly cleared: boolean; readonly paidForYard: boolean; readonly paidToday: number }
+  window: Pick<FrostWindow, "helperShiny" | "helpsPerDay" | "helperMinDamage">,
+  help: HelperAttack
 ): number => {
-  if (!help.isHelp || !help.cleared || help.paidForYard) return 0;
+  if (!help.isHelp || help.paidForYard) return 0;
+  const added = Math.floor(help.damageAfter) - Math.floor(help.damageBefore);
+  if (!help.cleared && added < Math.max(0, window.helperMinDamage)) return 0;
   if (help.paidToday >= Math.max(0, Math.floor(window.helpsPerDay))) return 0;
   return Math.max(0, Math.floor(window.helperShiny));
 };

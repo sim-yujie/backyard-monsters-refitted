@@ -40,7 +40,7 @@ export interface WastelandLanded {
   readonly damage: number;
   readonly cleared: boolean;
   readonly throneCleared: boolean;
-  /** Shiny paid for helping a friend clear it. */
+  /** Shiny paid for helping on a friend's yard (20 points of damage of the attack's own, or the clear). */
   readonly helperShiny: number;
   /** The clear's prize on the player's own map (owner, 11 Dec 2026): Glimmers on Drift and Gate, Shiny further in. */
   readonly prize?: { readonly glimmers: number; readonly shiny: number };

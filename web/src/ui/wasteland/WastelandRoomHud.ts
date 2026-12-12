@@ -475,7 +475,7 @@ export class WastelandRoomHud {
     }
     if (actions.childElementCount > 0) body.append(actions);
     if (own && yard.status === "open") {
-      body.append(el("p", "wl-card__note", state.call?.baseid === yard.baseid ? `Called: a friend who clears it earns ${state.helperShiny} Shiny.` : "Friends who help earn Shiny."));
+      body.append(el("p", "wl-card__note", state.call?.baseid === yard.baseid ? `Called: a friend who deals ${state.helperMinDamage}% damage or finishes it off earns ${state.helperShiny} Shiny.` : "Friends who help earn Shiny."));
     }
     panel.setContent(body);
     return panel;

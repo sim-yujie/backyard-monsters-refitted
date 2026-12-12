@@ -28,6 +28,7 @@ const RUN: FrostWindow = {
   lootEach: [3_000_000, 4_000_000, 5_000_000, 6_000_000, 8_000_000], lootGoo: [1_200_000, 1_600_000, 2_000_000, 2_400_000, 3_200_000],
   helperShiny: 5,
   helpsPerDay: 5,
+  helperMinDamage: 20,
 };
 const DONE: FrostChainRecord = { runStart: START, step: 5, lastAt: START, riftOpenAt: START, prizeAt: null };
 
@@ -88,7 +89,7 @@ describe("layouts and loot", () => {
 describe("the dashboard", () => {
   test("the Frostmaw run's Wasteland numbers have defaults within their limits", () => {
     const entry = catalogueEntry("frostmaw");
-    for (const key of ["ringDays", "lootEach", "lootGoo", "helperShiny", "helpsPerDay"]) {
+    for (const key of ["ringDays", "lootEach", "lootGoo", "helperShiny", "helpsPerDay", "helperMinDamage"]) {
       const field = entry.numbers.find((one) => one.key === key)!;
       expect(field).toBeDefined();
       const value = entry.defaults[key]!;

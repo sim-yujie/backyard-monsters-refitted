@@ -111,14 +111,26 @@ export const wastelandLevelGroup = (type: number): WastelandLevelGroup =>
   WASTELAND_LEVEL_GROUPS.find((group) => group.types?.includes(type)) ?? WASTELAND_LEVEL_GROUPS[WASTELAND_LEVEL_GROUPS.length - 1]!;
 
 /**
- * Shiny a friend earns when their attack clears a yard of a player who called
- * for help (owner, 8 Dec 2026: "a helper gets a small Shiny reward"). Once
- * per yard per friend.
+ * Shiny a friend earns when their attack on a yard of a player who called for
+ * help deals at least {@link WASTELAND_HELPER_MIN_DAMAGE} points of damage or
+ * clears it (owner, 8 Dec 2026: "a helper gets a small Shiny reward"; 12 Dec
+ * 2026: "helpers earn shiny if they deal at least 20% damage or they finished
+ * off the yard. Each yard pays a given helper once. Yes max 25 shiny a day").
+ * Once per yard per friend.
  */
 export const WASTELAND_HELPER_SHINY = 5;
 
-/** The most helps a day (UTC) one helper is paid for, however many friends call. */
+/** The most helps a day (UTC) one helper is paid for, however many friends call: 5 x 5 = 25 Shiny a day at most. */
 export const WASTELAND_HELPS_PER_DAY = 5;
+
+/**
+ * The damage, in percentage points of the yard, a helper's attack must add
+ * itself to earn {@link WASTELAND_HELPER_SHINY} without clearing the yard
+ * (owner, 12 Dec 2026: "helpers earn shiny if they deal at least 20% damage
+ * or they finished off the yard"). This attack's own share: the yard's damage
+ * after it less the damage earlier attacks left, not the yard's total.
+ */
+export const WASTELAND_HELPER_MIN_DAMAGE = 20;
 
 /** A yard counts as cleared at this damage or more, as every attack's win (`ATTACK.as:970`). */
 export const WASTELAND_CLEAR_DAMAGE = 90;
@@ -193,7 +205,7 @@ export interface WastelandClearPrize {
  * - Hollow 1 Shiny, Keep 3 Shiny, the Ice Throne 10 Shiny (on top of the
  *   owned Krampus).
  *
- * A friend helping clear it keeps the helper's Shiny ({@link WASTELAND_HELPER_SHINY})
+ * A friend helping on it earns the helper's Shiny ({@link WASTELAND_HELPER_SHINY})
  * and nothing more (`services/wasteland/wastelandFight.ts`).
  */
 export const WASTELAND_CLEAR_PRIZES: readonly WastelandClearPrize[] = [

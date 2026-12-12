@@ -5,6 +5,7 @@ import { dayOf } from "../../config/FrostmawDevClock.js";
 import { Status } from "../../enums/StatusCodes.js";
 import {
   WASTELAND_CLEAR_PRIZES,
+  WASTELAND_HELPER_MIN_DAMAGE,
   WASTELAND_HELPER_SHINY,
   WASTELAND_HELPS_PER_DAY,
   WASTELAND_LOOT_EACH,
@@ -80,6 +81,7 @@ const DEFAULT_NUMBERS = {
   lootGoo: WASTELAND_LOOT_GOO,
   helperShiny: WASTELAND_HELPER_SHINY,
   helpsPerDay: WASTELAND_HELPS_PER_DAY,
+  helperMinDamage: WASTELAND_HELPER_MIN_DAMAGE,
 };
 
 /** The Frostmaw run that started at `runStart`, from the stored schedule. */
@@ -151,7 +153,7 @@ export interface WastelandLandingReport {
   readonly cleared: boolean;
   /** This attack cleared the Ice Throne: the owner may claim the Krampus. */
   readonly throneCleared: boolean;
-  /** Shiny paid to the helping attacker's main yard (already credited here: do not credit it again). */
+  /** Shiny paid to the helping attacker's main yard, cleared or not (already credited here: do not credit it again). */
   readonly helperShiny: number;
   /**
    * The clear's prize paid to the map's owner clearing their own yard
@@ -191,8 +193,11 @@ export const payWastelandClearPrize = async (
 
 /**
  * In an attack's landing, inside its transaction: what the fight left on the
- * yard (`wasteland.ts` `wastelandAfter`). A helping friend who cleared it is
- * paid the run's Shiny, credited to their main yard here as an addition.
+ * yard (`wasteland.ts` `wastelandAfter`). A helping friend whose attack added
+ * at least the run's `helperMinDamage` points of damage itself (the yard's
+ * damage after, less what it kept from earlier attacks) or cleared it is paid
+ * the run's Shiny (`helperShinyFor`), credited to their main yard here as an
+ * addition.
  *
  * @param damage - The yard's damage at the attack's end, 0-100, counting what earlier attacks left.
  * @param health - The yard's `buildinghealthdata` at the end.
@@ -215,6 +220,8 @@ export const landWastelandYard = async (
 ): Promise<WastelandLandingReport> => {
   const { attackerId, ownerId, runStart, baseid, now } = args;
   const record = await lockWasteland(em, ownerId, runStart);
+  // What earlier attacks left, for the helper's own share; null: cleared before this attack landed (a race).
+  const damageBefore = record.cleared[baseid] !== undefined ? null : (record.yards[baseid]?.damage ?? 0);
   const landing = wastelandAfter(record, {
     baseid,
     damage: args.damage,
@@ -226,10 +233,16 @@ export const landWastelandYard = async (
   if (landing.record !== record) await writeWasteland(em, ownerId, landing.record);
 
   let helperShiny = 0;
-  if (attackerId !== ownerId && landing.cleared) {
+  if (attackerId !== ownerId && damageBefore !== null) {
     const numbers = frostRunOf(runStart) ?? DEFAULT_NUMBERS;
     const facts = await helperPaidFacts(em, attackerId, ownerId, runStart, baseid, now, dayOf(frostRunOf(runStart)));
-    const shiny = helperShinyFor(numbers, { isHelp: true, cleared: true, ...facts });
+    const shiny = helperShinyFor(numbers, {
+      isHelp: true,
+      damageBefore,
+      damageAfter: Math.max(0, Math.min(100, args.damage)),
+      cleared: landing.cleared,
+      ...facts,
+    });
     if (shiny > 0 && (await recordHelp(em, attackerId, ownerId, runStart, baseid, shiny, now))) {
       await addShinyToMainYard(em, attackerId, shiny);
       helperShiny = shiny;

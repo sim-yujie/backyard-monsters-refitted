@@ -15,4 +15,8 @@ describe("the landing's words", () => {
     expect(wastelandLandedWords({ ...base, owner: 7, helperShiny: 5 })).toBe("Yard cleared! +5 Shiny for helping.");
     expect(wastelandLandedWords({ ...base, cleared: false, damage: 40 })).toBe("Yard 40% destroyed. The damage stays.");
   });
+
+  it("pays a helper who dealt 20% without clearing (owner, 12 Dec 2026)", () => {
+    expect(wastelandLandedWords({ ...base, owner: 7, cleared: false, damage: 45, helperShiny: 5 })).toBe("Yard 45% destroyed. +5 Shiny for helping.");
+  });
 });

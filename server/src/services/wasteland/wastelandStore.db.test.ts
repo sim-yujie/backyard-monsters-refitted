@@ -46,6 +46,7 @@ const WINDOW = {
   lootEach: [3_000_000, 4_000_000, 5_000_000, 6_000_000, 8_000_000], lootGoo: [1_200_000, 1_600_000, 2_000_000, 2_400_000, 3_200_000],
   helperShiny: 5,
   helpsPerDay: 5,
+  helperMinDamage: 20,
 };
 const NOW = RUN + 4 * DAY + 3600;
 const NO_LOOT = { r1: 0, r2: 0, r3: 0, r4: 0 };
@@ -179,6 +180,36 @@ describe.skipIf(!dbName)("the Frozen Wasteland on a real database", () => {
     expect(after.cleared["304"]).toBe(NOW);
     expect(after.call).toBeNull();
     expect(await friendCalls(em(), FRIEND, RUN)).toEqual([]);
+  });
+
+  test("a helper is paid for 20 points of their own damage, judged from the yard's damage before and after, once per yard", async () => {
+    // Yard 304 called for help, already 10% down from an earlier attack.
+    await em().transactional(async (tx) => {
+      const record = await lockWasteland(tx, OWNER, RUN);
+      await writeWasteland(tx, OWNER, {
+        ...record,
+        yards: { "304": { health: {}, looted: NO_LOOT, damage: 10 } },
+        call: { baseid: "304", at: NOW },
+      });
+    });
+    const start = await credits(FRIEND);
+    const land = async (damage: number) => {
+      await wastelandAttackGate(em(), { attackerId: FRIEND, ownerId: OWNER, baseid: "304", now: NOW, window: WINDOW });
+      return em().transactional((tx) =>
+        landWastelandYard(tx, { attackerId: FRIEND, ownerId: OWNER, runStart: RUN, baseid: "304", damage, health: {}, loot: NO_LOOT, now: NOW })
+      );
+    };
+    // 10% to 29%: 19 points of the friend's own (the yard's 29% total does not count).
+    expect(await land(29)).toMatchObject({ cleared: false, helperShiny: 0 });
+    expect(await credits(FRIEND)).toBe(start);
+    expect((await readWasteland(em(), OWNER)).yards["304"]?.damage).toBe(29);
+    // 29% to 49%: 20 points: paid, though the yard stands.
+    expect(await land(49)).toMatchObject({ cleared: false, helperShiny: 5 });
+    expect(await credits(FRIEND)).toBe(start + 5);
+    // 49% to 95%: the clear, but this yard has paid this friend already.
+    expect(await land(95)).toMatchObject({ cleared: true, helperShiny: 0 });
+    expect(await credits(FRIEND)).toBe(start + 5);
+    expect(await sql(`SELECT baseid, shiny FROM bym.frostmaw_wasteland_help WHERE helper_userid = ?`, [FRIEND])).toEqual([{ baseid: "304", shiny: 5 }]);
   });
 
   test("the owner's clear of an inner yard pays Shiny to the main yard, once; the coin store is not touched", async () => {
