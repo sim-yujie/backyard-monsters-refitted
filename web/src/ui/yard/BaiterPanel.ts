@@ -28,7 +28,7 @@ import {
 } from "@/game/baiter/baiterSession";
 import { arenaRequested, type ArenaSetup } from "@/game/baiter/arena";
 import { recentTests, replayOf, type RecordedTest } from "@/game/baiter/testHistory";
-import { CHAMPION_STANCES, isChampionStance } from "@/game/combat/rules";
+import { CHAMPION_STANCES, OWNED_KRAMPUS_ID, isChampionStance } from "@/game/combat/rules";
 import { ABILITIES_PER_CHAMPION, abilitiesInFight } from "@/game/events/crystals";
 import { maxTrainingLevel, monsterEntry } from "@/game/monsters/monsterCatalogue";
 import { CHAMPION_CATALOGUE } from "@/game/yard/championCatalogue";
@@ -128,9 +128,12 @@ export const resetBaiterMemory = (): void => {
   remembered = null;
 };
 
-/** The ordinary champions, in the cage's order: every one but Krallen. */
+/**
+ * The ordinary champions, in the cage's order: every one but Krallen and the
+ * player's own Krampus (G7), who is not shown to players yet (owner, 12 Dec 2026).
+ */
 const ORDINARY_CHAMPIONS: readonly number[] = CHAMPION_CATALOGUE.filter(
-  (entry) => entry.t !== KRALLEN_TYPE,
+  (entry) => entry.t !== KRALLEN_TYPE && entry.id !== OWNED_KRAMPUS_ID,
 ).map((entry) => entry.t);
 
 /** The Mode a champion fights in when none was picked. */
