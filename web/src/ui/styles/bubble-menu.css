@@ -113,6 +113,22 @@
     opacity 160ms linear;
   transition-delay: calc((var(--bubble-k, 1) - 1) * 40ms);
   pointer-events: auto;
+  /* Each bubble takes presses only once it has flown clear of More: its own
+     delay plus 80 ms, by then 85% of the way out (live bug #94: a quick
+     second press on More hit the last bubble, still folded on top of it, and
+     opened Daydream or Reports). Until then presses go through to More. Only
+     the presses wait; the look and the Tab order do not change. */
+  animation: bubble-menu-land 0s linear calc((var(--bubble-k, 1) - 1) * 40ms + 80ms) both;
+}
+
+@keyframes bubble-menu-land {
+  from {
+    pointer-events: none;
+  }
+
+  to {
+    pointer-events: auto;
+  }
 }
 
 .bubble-menu__fan .yard-dock__disc {
@@ -280,6 +296,8 @@
   .bubble-menu--open .bubble-menu__fan > .yard-dock__button {
     transition: opacity var(--motion-fast) linear;
     transition-delay: 0s;
+    /* No flight, so nothing to wait for: the bubbles take presses at once. */
+    animation: none;
   }
 
   .yard-dock__button--more .yard-dock__disc > svg {

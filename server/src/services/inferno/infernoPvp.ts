@@ -149,8 +149,9 @@ const standingHousingBunkers = (
  * battle began, dealt out as the engine dealt them (`housedGarrisons`). Each
  * Housing Bunker still standing at the end keeps what the battle left it,
  * the ones in it and the ones out alive (`bunkerGarrisons`); one that fell
- * loses every monster it housed, in or out. Monsters dealt to no bunker (none
- * was standing) stay as they were.
+ * loses every monster it housed, in or out. One still standing that the
+ * replay has no garrison for never had its monsters in the fight, and keeps
+ * them all. Monsters dealt to no bunker (none was standing) stay as they were.
  *
  * @param input.buildingdata - The yard's buildings.
  * @param input.housed - `monsters.housed` as the battle began.
@@ -173,7 +174,12 @@ export const housedAfterBattle = (input: {
   }
   for (const id of standingHousingBunkers(input.buildingdata, input.after)) {
     if (!dealt[id]) continue;
-    for (const [monster, count] of Object.entries(input.garrisons[id] ?? {})) {
+    // The fight reports a garrison for every bunker it was given, empty when
+    // all died. None at all means the fight never had this bunker's monsters
+    // (the patch 11.0 Moloch raid fought with none, patch 11.1): they never
+    // fought, so a bunker still standing keeps all it housed.
+    const garrison = Object.hasOwn(input.garrisons, id) ? input.garrisons[id] : dealt[id];
+    for (const [monster, count] of Object.entries(garrison ?? {})) {
       kept[monster] = (kept[monster] ?? 0) + Math.max(0, Math.floor(count));
     }
   }

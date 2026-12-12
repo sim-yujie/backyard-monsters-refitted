@@ -835,3 +835,20 @@ export const waveSurrenderLimiter = RateLimit.middleware({
   keyGenerator: byUser("wave-surrender"),
   handler: waveTooMany,
 });
+
+/**
+ * Rate limit for `POST /bm/raid/frostchain/seen` (patch 11.1) - 10 a minute
+ * per user. The yard sends it once when a Frostmaw scene's watchers fade in,
+ * or once on a load that finds this browser saw a scene the server has not
+ * heard of.
+ */
+export const frostSeenLimiter = RateLimit.middleware({
+  interval: { min: 1 },
+  max: 10,
+  prefixKey: "frost-seen",
+  keyGenerator: byUser("frost-seen"),
+  handler: async (ctx: Context) => {
+    ctx.status = Status.TOO_MANY_REQUESTS;
+    ctx.body = { error: "Too many requests. Please slow down.", data: { reason: "rateLimited" } };
+  },
+});

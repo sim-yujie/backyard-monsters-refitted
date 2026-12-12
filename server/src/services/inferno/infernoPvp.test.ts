@@ -131,6 +131,46 @@ describe("what the Housing Bunkers keep", () => {
     expect(lost).toEqual({ IC1: 3 });
   });
 
+  // Patch 11.1: the 11.0 Moloch raid fought with no housed monsters, so its
+  // replay had no garrison for any Housing Bunker.
+  test("a standing bunker the fight returned no garrison for keeps all it housed; a fallen one still loses all", () => {
+    const { housed, lost } = housedAfterBattle({
+      buildingdata,
+      housed: { IC1: 4 },
+      before: {},
+      after: { "10": 500, "11": 0 },
+      garrisons: {},
+    });
+    // Bunker 10 was dealt 2 and stands: kept. Bunker 11 was dealt 2 and fell: lost.
+    expect(housed).toEqual({ IC1: 2 });
+    expect(lost).toEqual({ IC1: 2 });
+  });
+
+  test("every bunker standing and no garrison returned: nothing lost", () => {
+    const { housed, lost } = housedAfterBattle({
+      buildingdata,
+      housed: { IC2: 60 },
+      before: {},
+      after: { "10": 500, "11": 500 },
+      garrisons: {},
+    });
+    expect(housed).toEqual({ IC2: 60 });
+    expect(lost).toEqual({});
+  });
+
+  test("a garrison returned keeps only the survivors; an empty one returned means all died", () => {
+    const { housed, lost } = housedAfterBattle({
+      buildingdata,
+      housed: { IC2: 60 },
+      before: {},
+      after: { "10": 500, "11": 500 },
+      // Bunker 10 kept 25 of its 30; bunker 11 lost all 30 in the fight, though it stands.
+      garrisons: { 10: { IC2: 25 }, 11: {} },
+    });
+    expect(housed).toEqual({ IC2: 25 });
+    expect(lost).toEqual({ IC2: 35 });
+  });
+
   test("a yard with no bunker standing at the start keeps its housed monsters", () => {
     const { housed, lost } = housedAfterBattle({
       buildingdata,

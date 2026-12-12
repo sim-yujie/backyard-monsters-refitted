@@ -167,6 +167,15 @@ export const devFrostChain = (options: {
 } = {}): Promise<ApiEnvelope & { readonly step: number; readonly lastAt: number | null; readonly gapHours: number }> =>
   postJson(`${RAID_PATH}/dev/frostchain`, options);
 
+/**
+ * Frostmaw's scene `step` (1 or 2) was seen: its watchers faded in on the
+ * player's yard (patch 11.1). The server keeps it for the account, so the
+ * scene does not come back on another device. `seen` is false when the chain
+ * has moved on from that step.
+ */
+export const markFrostSceneSeen = (step: number): Promise<ApiEnvelope & { readonly seen: boolean }> =>
+  postJson(`${RAID_PATH}/frostchain/seen`, { step });
+
 /** The calls the raid screens make, as one object a test can replace. */
 export interface RaidApi {
   engage(id: string): Promise<RaidViewResponse>;

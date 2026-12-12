@@ -34,6 +34,8 @@ import {
   watcherKey,
   watcherSeen,
   markWatcherSeen,
+  sceneSeenNow,
+  seenToTell,
   forgetWatcherSeen,
   watcherSeenKey,
   watcherPhase,
@@ -153,6 +155,27 @@ describe("the watcher comes back until it has been seen (owner, 10 Dec 2026)", (
     expect(() => markWatcherSeen(state(2, 2), "1001", broken)).not.toThrow();
     expect(watcherSeen(state(2, 2), "1001", broken)).toBe(false);
     expect(watcherSeen(state(2, 2), "1001", null)).toBe(false);
+  });
+
+  it("seen for the account by the server (patch 11.1), or in this browser; told to the server only when the server does not know", () => {
+    const store = memory();
+    const server = (seen: boolean | undefined, step = 1) => ({ ...state(step, null), ...(seen === undefined ? {} : { seen }) });
+    // The server says seen: seen here too, though this browser never saw it; nothing to tell.
+    expect(sceneSeenNow(server(true), "1001", store)).toBe(true);
+    expect(seenToTell(server(true), "1001", store)).toBe(false);
+    expect(watcherComes(server(true), sceneSeenNow(server(true), "1001", store), NOW)).toBe(false);
+    // Not seen anywhere: it comes.
+    expect(sceneSeenNow(server(false), "1001", store)).toBe(false);
+    expect(seenToTell(server(false), "1001", store)).toBe(false);
+    expect(watcherComes(server(false), sceneSeenNow(server(false), "1001", store), NOW)).toBe(true);
+    // Seen in this browser before the server kept it: seen, and the server is told.
+    markWatcherSeen(server(false), "1001", store);
+    expect(sceneSeenNow(server(false), "1001", store)).toBe(true);
+    expect(seenToTell(server(false), "1001", store)).toBe(true);
+    expect(watcherComes(server(false), sceneSeenNow(server(false), "1001", store), NOW)).toBe(false);
+    // An older server that sends no seen: this browser's mark alone, and nothing told.
+    expect(sceneSeenNow(server(undefined), "1001", store)).toBe(true);
+    expect(seenToTell(server(undefined), "1001", store)).toBe(false);
   });
 });
 
