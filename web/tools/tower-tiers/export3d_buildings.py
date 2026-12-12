@@ -28,6 +28,7 @@ px around the building's origin, 12 render px a 1x px), with the same camera as 
 | block | 17 Block | art/buildings-3d-walls | walls-v1 | levels 1-5, still (8 render px a 1x px) |
 | stone | 18 Stone Block | art/buildings-3d-walls | walls-v1 | one look, still |
 | iblock | 17 Block in an Inferno yard | art/buildings-3d-walls | walls-v1 | levels 1-3, still |
+| iblock45 | 17 Block in an Inferno yard, levels 4-5 (beta 12) | art/inferno-yard-art | art-samples/b12-iblock/walls-v1 (iblock45.py) | levels 4 and 5, still; `iblock45:damaged`, `:destroyed` |
 | academy | 26 Monster Academy | art/buildings-3d-academy | academy-v1 | levels 1-4 (4 also level 5); 21 cells of its cogs |
 | lab | 116 Monster Lab | art/buildings-3d-lab | lab-v1 | one look; 32 cells of its brew, 5 of each side door's cogs |
 | chamber | 119 Champion Chamber | art/buildings-3d-chamber | chamber-v1 | one look, still |
@@ -191,6 +192,9 @@ BUILDINGS = {
     "stone": dict(type=18, folder="walls/stone", frame=(-30, -30), k=8, looks=[(1, "stone-whole")], moves=None),
     "iblock": dict(type=17, folder="iwalls", frame=(-30, -30), k=8, moves=None,
                    looks=[(n, f"inferno{n}-whole") for n in range(1, 4)]),
+    # the Inferno Block's beta 12 levels 4 and 5 (art/inferno-yard-art, `art-samples/b12-iblock/walls-v1`, iblock45.py)
+    "iblock45": dict(type=17, folder="iwalls", frame=(-30, -30), k=8, moves=None,
+                     looks=[(n, f"inferno{n}-whole") for n in (4, 5)]),
     "academy": dict(type=26, folder="academy", frame=(-76, -44), looks=[(n, f"L{n}") for n in range(1, 5)],
                     moves="parts"),
     "lab": dict(type=116, folder="monsterlab", frame=(-86, -104), looks=[(1, "L1")], moves="boxes",
