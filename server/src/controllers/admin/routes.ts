@@ -35,7 +35,10 @@ import { mountAdminWeekendRoutes } from "./weekend.js";
 import { mountAdminFrostRaidRoutes } from "./frostRaid.js";
 import { mountAdminInfernoRaidRoutes } from "./infernoRaid.js";
 import { mountAdminMaintenanceRoutes } from "./maintenance.js";
+import { mountAdminBotCheckSwitchRoutes } from "./botCheckSwitches.js";
 import { mountAdminStarFigureRoutes } from "./starFigures.js";
+import { mountAdminPlayerWatchRoutes } from "./playerWatch.js";
+import { flushMouseCounts } from "../../services/watch/mouseCounts.js";
 import { daysBetween, readDailyStats, statsOverview, type StatsDeps } from "../../services/stats/dailyStats.js";
 import {
   MONSTER_PERIODS,
@@ -110,7 +113,13 @@ const statsDeps = (): StatsDeps => ({
 });
 
 /** What the Suspicious play scans read with (`services/suspicious/scan.ts`); the server's daily scan uses the same. */
-export const suspiciousDeps = (): ScanDeps => ({ em: () => postgres.em.fork(), flush: flushPlayCounters });
+export const suspiciousDeps = (): ScanDeps => ({
+  em: () => postgres.em.fork(),
+  flush: async () => {
+    await flushPlayCounters();
+    await flushMouseCounts();
+  },
+});
 
 const ok = (ctx: Context, body: Record<string, unknown>): void => {
   ctx.status = Status.OK;
@@ -227,6 +236,9 @@ export const mountAdminRoutes = (router: Router): void => {
   // Maintenance switch: only the owner signs in, countdown for the rest (`maintenance.ts`).
   mountAdminMaintenanceRoutes(router, admin, adminOnly, () => postgres.em.fork());
 
+  // The bot checks' on/off switches, on the Suspicious play tab (`botCheckSwitches.ts`).
+  mountAdminBotCheckSwitchRoutes(router, admin, adminOnly, () => postgres.em.fork());
+
   // The in-game constellation star editor (`starFigures.ts`): local test game only, 404 on live.
   mountAdminStarFigureRoutes(router, admin, adminOnly, () => postgres.em.fork());
   // The Events page: every built event's dates and numbers in one schedule (`eventSchedule.ts`).
@@ -238,6 +250,13 @@ export const mountAdminRoutes = (router: Router): void => {
   mountAdminInfernoRaidRoutes(router, admin, adminOnly, () => postgres.em.fork());
   // Wave events' old panel: read-only since the events schedule (`waveEvents.ts`).
   mountAdminWaveEventRoutes(router, admin, adminOnly, () => postgres.em.fork());
+  // Player watch and the mouse check's switch (owner 12 Dec 2026, `playerWatch.ts`).
+  mountAdminPlayerWatchRoutes(router, admin, adminOnly, {
+    em: () => postgres.em.fork(),
+    send: (command, args) => redis.send(command, args),
+    publish: (channel, message) => redis.publish(channel, message),
+    socketHost: () => process.env.CHAT_WS_HOST || null,
+  });
 
   router.get(`${admin}/stats/overview`, apiVersion, adminOnly, async (ctx) => {
     const days = Math.min(MAX_DAYS, Math.max(1, intOf(ctx.query.days) ?? 30));

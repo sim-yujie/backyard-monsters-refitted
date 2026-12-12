@@ -108,6 +108,35 @@ export const botCheckUnavailableErr = () =>
     isClientFriendly: true,
   });
 
+/**
+ * A real game action while the in-game picture check waits (owner,
+ * 12 Dec 2026, decision 4; `services/user/checkGate.ts`): attacks, building,
+ * upgrades, training and collecting pause until it is solved. The web client
+ * reads `reason: "checkFirst"`, shows these words and opens the check again.
+ * 409, not 401 or 403: the player stays signed in.
+ */
+export const solveCheckFirstErr = () =>
+  new ClientSafeError({
+    message: "Solve the picture check first.",
+    status: Status.CONFLICT,
+    data: { reason: "checkFirst" },
+    isClientFriendly: true,
+  });
+
+/**
+ * A sign-in refused because the browser says a script drives it
+ * (`services/user/scriptFlag.ts`, owner 12 Dec 2026, decisions 6 and 7).
+ * Deliberately says nothing about why: it reads as any failed load, with no
+ * `reason` for a script to look for.
+ */
+export const genericLoadErr = () =>
+  new ClientSafeError({
+    message: "Something went wrong loading the game. Please try again later.",
+    status: Status.BAD_REQUEST,
+    data: {},
+    isClientFriendly: true,
+  });
+
 /** A bug report field the player can fix (`services/bugReports`): a 400 naming it. */
 export const invalidBugReportErr = (message: string, field: string) =>
   new ClientSafeError({

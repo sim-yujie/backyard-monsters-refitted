@@ -80,10 +80,10 @@ const action = (path: string) =>
 const ping = () => call("/api/:apiVersion/bm/presence", (ctx) => presence(ctx, async () => {}));
 const stay = () => call("/api/:apiVersion/bm/presence/stay", (ctx) => stayProtected(ctx, async () => {}));
 const readCheck = () => call("/api/:apiVersion/bm/presence/check", (ctx) => botCheck(ctx, async () => {}));
-const answer = (challengeId: string, option: string) =>
+const answer = (challengeId: string, taps: unknown) =>
   call("/api/:apiVersion/bm/presence/check/answer", (ctx) => botCheckAnswer(ctx, async () => {}), {
     challenge: challengeId,
-    option,
+    taps,
   });
 const online = () => isPlayerOnline(USER, nowSeconds(), ATTACK_ONLINE_SECONDS);
 const pending = async () => (await redis.get(challengeKey(USER))) !== null;
@@ -91,15 +91,23 @@ const pending = async () => (await redis.get(challengeKey(USER))) !== null;
 interface Check {
   id: string;
   prompt: string;
-  name: string;
   reference: string;
   picture: string;
+  width: number;
+  height: number;
+}
+interface Spot {
+  x: number;
+  y: number;
+  r: number;
 }
 /** The stored check, as only the server sees it. */
-const stored = async (): Promise<{ id: string; target: string; count: number; seed: string }> =>
+const stored = async (): Promise<{ id: string; target: string; count: number; seed: string; spots: Spot[] }> =>
   JSON.parse((await redis.get(`bot-check:challenge:${USER}`))!);
-const rightOption = async () => String((await stored()).count);
-const aWrongOption = async () => String((await stored()).count + 1);
+/** A tap on the middle of every target. */
+const rightTaps = async () => (await stored()).spots.map(({ x, y }) => [x, y]);
+/** Every target but the first: one missed. */
+const aWrongAnswer = async () => (await stored()).spots.slice(1).map(({ x, y }) => [x, y]);
 
 /** A small deterministic random, so the human-like runs are the same every time. */
 const seeded = (seed: number) => () => {
@@ -390,7 +398,7 @@ describe("the check", () => {
     expect((await ping()).checkPending).toBe(false);
   });
 
-  test("is a picture, a portrait and a name, and never says how many, which monster id or where", async () => {
+  test("is a picture and a portrait, and never says which monster, how many or where", async () => {
     const counts = new Set<number>();
     const targets = new Set<string>();
     const pictures = new Set<string>();
@@ -400,18 +408,21 @@ describe("the check", () => {
       const body = await readCheck();
       expect(Object.keys(body).sort()).toEqual(["challenge", "checkPending", "error", "now"]);
       const check = body.challenge as Check;
-      expect(Object.keys(check).sort()).toEqual(["id", "name", "picture", "prompt", "reference"]);
+      expect(Object.keys(check).sort()).toEqual(["height", "id", "picture", "prompt", "reference", "width"]);
       expect(check.id).toMatch(/^[0-9a-f]{16}$/);
-      expect(check.prompt).toBe("How many of these are in the picture?");
+      expect(check.prompt).toBe("Tap every one of these in the picture, even if turned or walking, then press Done.");
+      expect([check.width, check.height]).toEqual([PICTURE_WIDTH, PICTURE_HEIGHT]);
 
       const secret = await stored();
-      expect(check.name).toBe(monsterEntry(secret.target)!.name);
       expect(challenge.CHALLENGE_TARGETS).toContain(secret.target);
       expect(secret.count).toBeGreaterThanOrEqual(challenge.CHALLENGE_COUNT_MIN);
       expect(secret.count).toBeLessThanOrEqual(challenge.CHALLENGE_COUNT_MAX);
+      expect(secret.spots.length).toBe(secret.count);
 
-      // The pictures are image bytes and nothing else.
-      expect(check.reference).toMatch(/^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/);
+      // The pictures are image bytes and nothing else; the portrait is drawn for this check, never the public file.
+      expect(check.reference).toMatch(/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/);
+      const portrait = Buffer.from(check.reference.slice(check.reference.indexOf(",") + 1), "base64");
+      expect(portrait.equals(readFileSync(new URL(`../../../public/assets/monsters/${secret.target}-150.png`, import.meta.url)))).toBe(false);
       expect(check.picture).toMatch(/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/);
       const png = decodePng(Buffer.from(check.picture.slice(check.picture.indexOf(",") + 1), "base64"));
       expect([png.width, png.height]).toEqual([PICTURE_WIDTH, PICTURE_HEIGHT]);
@@ -420,8 +431,16 @@ describe("the check", () => {
       const words = JSON.stringify({ ...body, challenge: { ...check, picture: "", reference: "" } });
       expect(words).not.toMatch(/\bC\d+\b/);
       expect(words).not.toContain(secret.seed);
-      expect(words).not.toMatch(/count|target|seed|monster|options|answer|"x"|"y"/);
-      expect(words.replace(/"now":\d+/, "").replace('"error":0', "").replace(check.id, "")).not.toMatch(/\d/);
+      expect(words).not.toContain(monsterEntry(secret.target)!.name);
+      expect(words).not.toMatch(/count|target|seed|monster|options|answer|spots|"x"|"y"|"r"/);
+      expect(
+        words
+          .replace(/"now":\d+/, "")
+          .replace('"error":0', "")
+          .replace(check.id, "")
+          .replace(`"width":${PICTURE_WIDTH}`, "")
+          .replace(`"height":${PICTURE_HEIGHT}`, "")
+      ).not.toMatch(/\d/);
       counts.add(secret.count);
       targets.add(secret.target);
       pictures.add(check.picture);
@@ -442,18 +461,19 @@ describe("the check", () => {
     const first = (await readCheck()).challenge as Check;
     const key = challenge.pictureKey(first.id);
     expect(key).toBe(`bot-check:picture:${first.id}`);
-    expect(await redis.get(key)).toBe(first.picture);
+    const kept = () => redis.get(key).then((raw) => (raw === null ? null : (JSON.parse(raw) as { picture: string; reference: string })));
+    expect(await kept()).toEqual({ picture: first.picture, reference: first.reference });
     expect(await redis.ttl(key)).toBe(challenge.CHALLENGE_TTL_SECONDS);
 
     // Asking again sends what is kept: a stand-in there comes back as it is, so nothing drew it again.
     const standIn = "data:image/png;base64,S0VQVA==";
-    await redis.setex(key, challenge.CHALLENGE_TTL_SECONDS, standIn);
+    await redis.setex(key, challenge.CHALLENGE_TTL_SECONDS, JSON.stringify({ picture: standIn, reference: standIn }));
     for (let i = 0; i < 3; i += 1) expect(((await readCheck()).challenge as Check).picture).toBe(standIn);
 
-    // Gone from the store (evicted, or kept by an older server): drawn again from the seed, the same, and kept.
+    // Gone from the store (evicted, or kept by an older server): the picture drawn again from the seed, the same, and kept.
     await redis.del(key);
     expect(((await readCheck()).challenge as Check).picture).toBe(first.picture);
-    expect(await redis.get(key)).toBe(first.picture);
+    expect((await kept())!.picture).toBe(first.picture);
   });
 
   test("the right answer clears it, is a real action and protects the player again", async () => {
@@ -467,7 +487,7 @@ describe("the check", () => {
     expect(await online()).toBe(false);
 
     after(2_000);
-    const right = await rightOption();
+    const right = await rightTaps();
     const body = await answer(check.id, right);
     expect(body).toMatchObject({ error: 0, solved: true, checkPending: false, lastAction: nowSeconds() });
     expect(body.challenge).toBeUndefined();
@@ -479,7 +499,7 @@ describe("the check", () => {
 
     const rows = await readBotCheckLog();
     expect(rows.map(({ event }) => event)).toEqual(["solved", "trigger"]);
-    expect(rows[0]!.detail).toMatch(/^counted \d (Pokey|Octo-ooze|Bolt|Fink|Eye-ra|Ichi|Bandito|Fang)s?$/);
+    expect(rows[0]!.detail).toMatch(/^tapped all \d (Pokey|Octo-ooze|Bolt|Fink|Eye-ra|Ichi|Bandito|Fang)s?$/);
     // Used once: the same answer again is nothing.
     expect(await answer(check.id, right)).toMatchObject({
       solved: false,
@@ -491,51 +511,59 @@ describe("the check", () => {
     atMs(T0 * 1000);
     await challenge.raiseCheck(USER, { rule: "dev", detail: "test" }, nowSeconds());
     const check = (await readCheck()).challenge as Check;
-    const body = await answer(check.id, await aWrongOption());
+    const body = await answer(check.id, await aWrongAnswer());
     expect(body).toMatchObject({ error: 0, solved: false, checkPending: true });
     expect(body.lastAction).toBeUndefined();
     const next = body.challenge as Check;
     expect(next.id).not.toBe(check.id);
     // The old picture goes with its check; the new one is kept.
     expect(await redis.get(challenge.pictureKey(check.id))).toBeNull();
-    expect(await redis.get(challenge.pictureKey(next.id))).toBe(next.picture);
+    expect(JSON.parse((await redis.get(challenge.pictureKey(next.id)))!).picture).toBe(next.picture);
     expect(await pending()).toBe(true);
     const [row] = await readBotCheckLog();
     expect(row).toMatchObject({ event: "wrong", userid: USER });
-    expect(row!.detail).toContain(`wrong answer 1 of ${WRONG_ANSWER_LIMIT}`);
+    expect(row!.detail).toMatch(/^tapped \d+ of \d .+, 0 extra taps, wrong answer 1 of 3 in a row$/);
 
     // An answer to the old check is not counted: it gets the one that stands.
-    const stale = await answer(check.id, "3");
+    const stale = await answer(check.id, [[1, 1]]);
     expect(stale).toMatchObject({ solved: false, checkPending: true, challenge: next });
     expect((await readBotCheckLog()).length).toBe(2);
   });
 
-  test(`${WRONG_ANSWER_LIMIT} wrong answers in ten minutes: a wait, then a new check`, async () => {
+  test(`${WRONG_ANSWER_LIMIT} wrong answers in a row: a ${COOLDOWN_SECONDS / 60}-minute wait with actions paused, "failed check", then a new check`, async () => {
     atMs(T0 * 1000);
     await challenge.raiseCheck(USER, { rule: "dev", detail: "test" }, nowSeconds());
     let check = (await readCheck()).challenge as Check;
     let body: Body = {};
     for (let i = 1; i <= WRONG_ANSWER_LIMIT; i += 1) {
       after(20_000);
-      body = await answer(check.id, await aWrongOption());
+      body = await answer(check.id, await aWrongAnswer());
       if (i < WRONG_ANSWER_LIMIT) check = body.challenge as Check;
     }
     const until = nowSeconds() + COOLDOWN_SECONDS;
+    expect(COOLDOWN_SECONDS).toBe(600);
+    expect(WRONG_ANSWER_LIMIT).toBe(3);
     expect(body).toMatchObject({ solved: false, checkPending: true, cooldownUntil: until });
     expect(body.challenge).toBeUndefined();
-    expect((await readBotCheckLog()).slice(0, 2).map(({ event }) => event)).toEqual(["cooldown", "wrong"]);
+    const [failed, wrong] = await readBotCheckLog();
+    expect([failed!.event, wrong!.event]).toEqual(["failed", "wrong"]);
+    expect(failed).toMatchObject({ userid: USER, at: nowSeconds() });
+    expect(failed!.detail).toStartWith("failed check: 3 wrong answers in a row; the next check in 10 min");
+    // Still waiting: real actions stay paused, and the player still reads as away.
+    expect(await pending()).toBe(true);
+    expect(await online()).toBe(false);
 
     // During the wait: no check, and an answer is not even tried.
     after(30_000);
     expect(await readCheck()).toMatchObject({ checkPending: true, cooldownUntil: until });
-    expect(await answer(check.id, "anything")).toMatchObject({ solved: false, cooldownUntil: until });
+    expect(await answer(check.id, [[5, 5]])).toMatchObject({ solved: false, cooldownUntil: until });
     expect((await readBotCheckLog()).length).toBe(1 + WRONG_ANSWER_LIMIT + 1);
 
     // After it: a new check, and the count starts again.
     atMs(until * 1000);
     const fresh = (await readCheck()).challenge as Check;
     expect(fresh.picture).toStartWith("data:image/png;base64,");
-    const again = await answer(fresh.id, await aWrongOption());
+    const again = await answer(fresh.id, await aWrongAnswer());
     expect(again.challenge).toBeDefined();
     expect((await readBotCheckLog())[0]!.detail).toContain(`wrong answer 1 of ${WRONG_ANSWER_LIMIT}`);
   });
@@ -545,12 +573,12 @@ describe("the check", () => {
     await challenge.raiseCheck(USER, { rule: "dev", detail: "test" }, nowSeconds());
     let check = (await readCheck()).challenge as Check;
     for (let i = 1; i < WRONG_ANSWER_LIMIT; i += 1) {
-      check = (await answer(check.id, await aWrongOption())).challenge as Check;
+      check = (await answer(check.id, await aWrongAnswer())).challenge as Check;
     }
     after((WRONG_ANSWER_WINDOW_SECONDS + 1) * 1000);
     // The check itself ran out meanwhile; the next read makes another.
     check = (await readCheck()).challenge as Check;
-    const body = await answer(check.id, await aWrongOption());
+    const body = await answer(check.id, await aWrongAnswer());
     expect(body.cooldownUntil).toBeUndefined();
     expect(body.challenge).toBeDefined();
   });
@@ -560,11 +588,68 @@ describe("the check", () => {
     expect(await readBotCheckLog()).toEqual([]);
   });
 
-  test("an answer that is no number is a wrong answer", async () => {
+  test("an answer that is no taps is a wrong answer", async () => {
     await challenge.raiseCheck(USER, { rule: "dev", detail: "test" }, T0);
-    const check = (await readCheck()).challenge as Check;
-    expect(await answer(check.id, "many")).toMatchObject({ solved: false, checkPending: true });
-    expect((await readBotCheckLog())[0]!.detail).toContain("answered many for");
+    for (const taps of ["many", [[1, 2, 3]], [["a", 1]], Array.from({ length: 21 }, () => [1, 1]), undefined]) {
+      const check = (await readCheck()).challenge as Check;
+      expect(await answer(check.id, taps)).toMatchObject({ error: 0, solved: false });
+      expect((await readBotCheckLog())[0]!.detail).toStartWith("sent no taps");
+      redis.clear();
+      await challenge.raiseCheck(USER, { rule: "dev", detail: "test" }, T0);
+    }
+  });
+
+  test("only every target tapped once passes: a stray tap, a second tap on a target, a missed target or a tap off by more than the reach fail", async () => {
+    const spots = [
+      { x: 100, y: 100, r: 30 },
+      { x: 200, y: 100, r: 30 },
+      { x: 300, y: 200, r: 24 },
+    ];
+    const all = spots.map(({ x, y }) => [x, y] as const);
+    expect(challenge.EXTRA_TAPS_ALLOWED).toBe(0);
+    expect(challenge.scoreTaps(spots, all)).toEqual({ hit: 3, missed: 0, extra: 0, passed: true });
+    // Near the edge of the reach still counts.
+    expect(challenge.scoreTaps(spots, [[125, 110], [200, 72], [300, 224]]).passed).toBe(true);
+    // Every target plus one tap on grass or a decoy is wrong (owner, 12 Dec 2026).
+    expect(challenge.scoreTaps(spots, [...all, [400, 50]])).toEqual({ hit: 3, missed: 0, extra: 1, passed: false });
+    expect(challenge.scoreTaps(spots, [...all, [400, 50], [450, 280]])).toMatchObject({ extra: 2, passed: false });
+    // Tapping one target twice counts the second as extra, and is wrong too.
+    expect(challenge.scoreTaps(spots, [...all, [101, 99]])).toMatchObject({ hit: 3, extra: 1, passed: false });
+    expect(challenge.scoreTaps(spots, [...all, [101, 99], [99, 101]])).toMatchObject({ hit: 3, extra: 2, passed: false });
+    // A missed target fails, however few the extras.
+    expect(challenge.scoreTaps(spots, all.slice(0, 2))).toEqual({ hit: 2, missed: 1, extra: 0, passed: false });
+    // Just past the reach is a miss and an extra.
+    expect(challenge.scoreTaps(spots, [[100, 100], [200, 100], [300, 225]])).toMatchObject({ hit: 2, missed: 1, passed: false });
+    // Two targets side by side: one tap between them takes only one.
+    const pair = [
+      { x: 100, y: 100, r: 40 },
+      { x: 140, y: 100, r: 40 },
+    ];
+    expect(challenge.scoreTaps(pair, [[120, 100]])).toMatchObject({ hit: 1, missed: 1, passed: false });
+    expect(challenge.scoreTaps(pair, [[118, 100], [125, 100]]).passed).toBe(true);
+    // Tapping everywhere is no answer.
+    const carpet = Array.from({ length: 20 }, (_, i) => [(i % 5) * 96 + 48, Math.floor(i / 5) * 75 + 37] as const);
+    expect(challenge.scoreTaps(spots, carpet).passed).toBe(false);
+  });
+
+  test("the server's own check: the right taps pass, every target plus one stray tap fails", async () => {
+    await challenge.raiseCheck(USER, { rule: "dev", detail: "test" }, T0);
+    let check = (await readCheck()).challenge as Check;
+    const spots = (await stored()).spots;
+    const off = [
+      [0, 0],
+      [PICTURE_WIDTH - 1, PICTURE_HEIGHT - 1],
+      [0, PICTURE_HEIGHT - 1],
+      [PICTURE_WIDTH - 1, 0],
+    ].find(([x, y]) => spots.every((s) => Math.hypot(x! - s.x, y! - s.y) > s.r));
+    expect(off).toBeDefined();
+    const body = await answer(check.id, [...spots.map(({ x, y }) => [x, y]), off!]);
+    expect(body).toMatchObject({ solved: false, checkPending: true });
+    expect((await readBotCheckLog())[0]!.detail).toContain("1 extra tap,");
+    check = body.challenge as Check;
+    // As a JSON body arrives after `jsonBody.ts`: the array as its JSON text.
+    const right = JSON.stringify((await stored()).spots.map(({ x, y }) => [x + 3, y - 2]));
+    expect(await answer(check.id, right)).toMatchObject({ solved: true, checkPending: false });
   });
 });
 

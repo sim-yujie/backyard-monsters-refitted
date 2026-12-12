@@ -43,6 +43,7 @@ const OWNERS: [file: string, template: string][] = [
   ["services/user/botPatterns.ts", "`bot-check:times:${userid}`"],
   ["services/user/botPatterns.ts", "`bot-check:stay:${userid}`"],
   ["services/user/botPatterns.ts", "`bot-check:plan:${userid}`"],
+  ["services/user/playTurnstile.ts", "`turnstile:player:${userid}`"],
   ["services/user/botPatterns.ts", "`bot-check:routes:${userid}:${bucket}`"],
   ["services/base/attackCheckpoint.ts", "`attack-checkpoint:${basesaveid}`"],
   ["services/base/attackCheckpoint.ts", "`attack-final:${basesaveid}`"],
@@ -85,6 +86,7 @@ describe("the Redis keys account deletion removes (accountRedisKeys.ts)", () => 
       "bot-check:times:42",
       "bot-check:stay:42",
       "bot-check:plan:42",
+      "turnstile:player:42",
     ]);
   });
 

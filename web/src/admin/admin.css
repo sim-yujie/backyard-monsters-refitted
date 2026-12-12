@@ -6662,3 +6662,50 @@ tbody th {
     justify-content: flex-start;
   }
 }
+
+/* The bot checks' on/off switches, at the top of Suspicious play (12 Dec 2026, `botCheckSwitches.ts`). */
+.botcheck-switches {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 16px 20px;
+}
+
+.botcheck-switches .section-title,
+.botcheck-switches > p {
+  margin: 0;
+}
+
+.botcheck-switch-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.botcheck-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+}
+
+.botcheck-switch-text {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.botcheck-switch-text p {
+  margin: 0;
+}
+
+/* "On" pressed reads as on: filled, as the inbox's chosen source is. */
+.botcheck-switch .seg[data-value="on"][aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: none;
+}

@@ -29,6 +29,7 @@ import {
   defencesLimiter,
   leaderboardLimiter,
   botCheckReadLimiter,
+  turnstileLimiter,
   botCheckAnswerLimiter,
   chatReportLimiter,
   playerMailLimiter,
@@ -102,6 +103,7 @@ import { waveNextController, waveStatusController, waveSurrenderController } fro
 import { raidDevDue, raidDevFrostChain, raidDevTrojan, raidEngage, raidFinish, raidFrequency, raidPrepare, raidStart, raidTrojan } from "./controllers/raid/raid.js";
 import { raidFrostChainSeen } from "./controllers/raid/frostChainSeen.js";
 import { botCheck, botCheckAnswer, botCheckForce, devCheckEnabled } from "./controllers/maproom/botCheck.js";
+import { turnstileReport, turnstileStatus } from "./controllers/maproom/turnstileCheck.js";
 
 import { getArea, getAreas } from "./controllers/maproom/v2/getArea.js";
 import { areaGate } from "./middleware/areaGate.js";
@@ -277,6 +279,9 @@ router.post("/api/:apiVersion/bm/presence/check/answer", apiVersion, verifyUserA
 if (devCheckEnabled()) {
   router.post("/api/:apiVersion/bm/presence/check/dev", apiVersion, verifyUserAuth, botCheckReadLimiter, logRequest, botCheckForce);
 }
+// The invisible Turnstile check (record only): the switch, and one token report at sign-in and every 30 min.
+router.post("/api/:apiVersion/bm/presence/turnstile/status", apiVersion, verifyUserAuth, turnstileLimiter, turnstileStatus);
+router.post("/api/:apiVersion/bm/presence/turnstile", apiVersion, verifyUserAuth, turnstileLimiter, turnstileReport);
 // A wild monster raid on the player's yard (#226): the ping opens one; these answer it.
 router.post("/api/:apiVersion/bm/raid/engage", apiVersion, verifyUserAuth, logRequest, raidEngage);
 router.post("/api/:apiVersion/bm/raid/prepare", apiVersion, verifyUserAuth, logRequest, raidPrepare);

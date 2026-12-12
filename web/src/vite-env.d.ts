@@ -16,6 +16,11 @@ interface ImportMetaEnv {
    * none. Exposed without the VITE_ prefix by `envPrefix` in vite.config.ts.
    */
   readonly TURNSTILE_SITE_KEY?: string;
+  /**
+   * Cloudflare Turnstile site key of the invisible widget the game runs while
+   * it is open (record only, `game/presence/playTurnstile.ts`), or empty for none.
+   */
+  readonly VITE_TURNSTILE_INVISIBLE_SITE_KEY?: string;
   /** Where the sign-up form's Terms link goes. */
   readonly VITE_TERMS_URL?: string;
   /** Where the sign-up form's Privacy Policy link goes. */

@@ -148,7 +148,7 @@ describe.skipIf(!dbName)("the Suspicious play scan on a real database", () => {
     await sql(`INSERT INTO bym.empire_snapshot (day, userid, points, rank, outposts) VALUES (?, ?, 10, 900, 0)`, [dayBefore, JUMPER]);
     await takeEmpireSnapshot(orm.em.fork(), DAY, T0 + 24 * HOUR);
 
-    const result = await scanDay(orm.em.fork(), { day: DAY, partial: false, coveredHours: 24, botCheckLog: async () => [] });
+    const result = await scanDay(orm.em.fork(), { day: DAY, partial: false, coveredHours: 24, botCheckLog: async () => [], turnstileCounts: async () => ({}) });
     const name = (userid: number) => result.players[String(userid)]?.username;
 
     expect(result.scripts.even.map((f) => f.userid)).toEqual([CLICKER]);
@@ -196,7 +196,7 @@ describe.skipIf(!dbName)("the Suspicious play scan on a real database", () => {
   });
 
   test("the daily scan claims yesterday once, after 00:02 UTC", async () => {
-    const deps = { em: () => orm.em.fork(), flush: async () => {}, botCheckLog: async () => [] };
+    const deps = { em: () => orm.em.fork(), flush: async () => {}, botCheckLog: async () => [], turnstileCounts: async () => ({}) };
     const after = Date.parse("2031-03-11T00:03:00Z");
     expect(await runDailySuspiciousScan(deps, Date.parse("2031-03-11T00:01:00Z"))).toBeNull();
     const row = await runDailySuspiciousScan(deps, after);
@@ -223,5 +223,80 @@ describe.skipIf(!dbName)("the Suspicious play scan on a real database", () => {
     expect(rows[0]).toMatchObject({ admin_id: LONG, action: "botcheck", reason: "even timing on the bank" });
     expect(rows[0]!.seen_at).not.toBeNull();
     expect((await sendBotCheck(orm.em.fork(), redis, BASE + 98, LONG, "", new Date(), raise)).outcome).toBe("noPlayer");
+  });
+  test("devices and networks per account, picture-check solve times and script-flag blocks (12 Dec 2026)", async () => {
+    const day = "2031-03-12";
+    const t0 = Date.parse(`${day}T00:00:00Z`);
+    const rec = new PlayRecorder("test-secret");
+    // SHARE_C: a PC at home, a phone at home, the phone again on mobile data.
+    rec.login(SHARE_C, "203.0.113.50", PC, t0 + 1 * HOUR);
+    rec.login(SHARE_C, "203.0.113.50", PHONE, t0 + 2 * HOUR);
+    rec.login(SHARE_C, "198.51.100.9", PHONE, t0 + 3 * HOUR);
+    rec.login(SHARE_C, "198.51.100.9", PHONE, t0 + 4 * HOUR);
+    // CLICKER: one PC, one network.
+    rec.login(CLICKER, "192.0.2.10", PC, t0 + 5 * HOUR);
+    await writePlayBatch(orm.em.fork(), rec.take());
+
+    const at = (h: number, s = 0) => Math.floor((t0 + h * HOUR) / 1000) + s;
+    const log = [
+      { at: at(6), userid: CLICKER, event: "trigger" as const, rule: "longday", detail: "real actions in 12 hours" },
+      { at: at(6, 3), userid: CLICKER, event: "wrong" as const, detail: "answered 4" },
+      { at: at(6, 7), userid: CLICKER, event: "solved" as const, detail: "counted 3 Pokeys" },
+      { at: at(9), userid: CLICKER, event: "trigger" as const, rule: "regular", detail: "even" },
+      { at: at(9, 2), userid: CLICKER, event: "solved" as const, detail: "counted 5 Pokeys" },
+      { at: at(7), userid: LONG, event: "blocked" as const, rule: "script-flag", detail: "sign-in refused: x; agent: HeadlessChrome/131" },
+      { at: at(10), userid: SHARE_C, event: "trigger" as const, rule: "regular", detail: "even" },
+      { at: at(10, 20), userid: SHARE_C, event: "failed" as const, detail: "failed check: 3 wrong answers in a row" },
+    ].reverse();
+    const ts = (pass: number, fail: number, missing: number, lastFailAt: number | null, lastCodes = "") => ({
+      pass,
+      fail,
+      error: 0,
+      missing,
+      notConfigured: 0,
+      lastFailAt,
+      lastCodes,
+    });
+    const turnstileCounts = async (d: string) => {
+      expect(d).toBe(day);
+      return {
+        [String(CLICKER)]: ts(3, 2, 1, at(11), "invalid-input-response"),
+        [String(LONG)]: ts(4, 0, 0, null),
+        "not-a-number": ts(1, 1, 0, null),
+      };
+    };
+    const result = await scanDay(orm.em.fork(), { day, partial: false, coveredHours: 24, botCheckLog: async () => log, turnstileCounts });
+
+    // Part 2: "failed check" with its time, and the Turnstile counts (record only).
+    expect(result.checks?.failed?.map((f) => f.userid)).toEqual([SHARE_C]);
+    expect(result.checks?.failed?.[0]!.why).toBe(
+      "Failed check once (3 wrong answers in a row, then a 10-minute wait): 10:00 UTC"
+    );
+    expect(result.turnstile?.totals).toEqual({ players: 2, pass: 7, fail: 2, error: 0, missing: 1, notConfigured: 0 });
+    expect(result.turnstile?.trouble).toEqual([
+      { userid: CLICKER, check: "turnstile", why: "3 passed, 2 failed (last 11:00 UTC), 1 missing token; codes: invalid-input-response" },
+    ]);
+    expect(Object.keys(result.turnstile?.perAccount ?? {}).sort()).toEqual([String(CLICKER), String(LONG)].sort());
+
+    expect(result.devices?.perAccount[String(SHARE_C)]).toEqual({ networks: 2, devices: 3, signIns: 4, kinds: ["pc", "phone"] });
+    expect(result.devices?.perAccount[String(CLICKER)]).toEqual({ networks: 1, devices: 1, signIns: 1, kinds: ["pc"] });
+    expect(result.devices?.most.map((f) => f.userid)).toEqual([SHARE_C]);
+    expect(result.devices?.most[0]!.why).toBe("2 networks, 3 devices (PC, phone), 4 sign-ins");
+
+    expect(result.checks?.times).toEqual([
+      { userid: CLICKER, raised: 2, solved: 2, wrong: 1, solveSecs: [7, 2], medianSecs: 2, fastestSecs: 2, rules: { longday: 1, regular: 1 } },
+      { userid: SHARE_C, raised: 1, solved: 0, wrong: 0, solveSecs: [], medianSecs: null, fastestSecs: null, rules: { regular: 1 } },
+    ]);
+    expect(result.checks?.blocks.map((f) => f.userid)).toEqual([LONG]);
+    expect(result.checks?.blocks[0]!.why).toContain("1 sign-in refused (07:00 UTC); browser: HeadlessChrome/131");
+    expect(result.scripts.botChecks[0]!.why).toContain("12+ hours of play in a day");
+    // Everyone those lists name is kept with the scan; still no address or hash.
+    for (const id of [SHARE_C, CLICKER, LONG]) expect(result.players[String(id)]?.username).toBe(`sustest_${id}`);
+    const stored = JSON.stringify(result);
+    expect(stored).not.toContain("198.51.100");
+    for (const row of await sql<{ net: string; dev: string }>(`SELECT net, dev FROM bym.play_link WHERE day = ?`, [day])) {
+      expect(stored).not.toContain(row.net);
+      expect(stored).not.toContain(row.dev);
+    }
   });
 });

@@ -16,6 +16,8 @@ export interface SocketData {
   lastPresenceAt?: number;
   /** Set once the socket signed in as the live map, not chat (`liveGateway.ts`, beta 9). */
   live?: import("./liveGateway.js").LiveSocket;
+  /** Set once the socket signed in as a dashboard's player watch (`watchGateway.ts`). */
+  watch?: import("./watchGateway.js").WatchSocket;
 }
 
 /**

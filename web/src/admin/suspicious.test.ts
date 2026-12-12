@@ -130,6 +130,25 @@ describe("the Suspicious play tab", () => {
     expect(document.body.textContent).not.toMatch(/\d+\.\d+\.\d+\.\d+/);
   });
 
+  it("shows the mouse list (record only, never amber) when the scan has one", async () => {
+    answers["GET /admin/suspicious"] = [
+      200,
+      {
+        error: 0,
+        ...answer({
+          scan: {
+            ...answer().scan!,
+            result: result({ mouse: [{ userid: 945, check: "mouse", why: "412 PC clicks, 97% with no mouse movement just before" }] }),
+          },
+        }),
+      },
+    ];
+    await mount();
+    expect(document.body.textContent).toContain("Mouse not moved before clicks");
+    const row = document.querySelector('.sus-row[data-player="945"]')!;
+    expect(row.textContent).toContain("97% with no mouse movement");
+  });
+
   it("sends a bot check only on the second press, with the row's why, then shows it waiting", async () => {
     const { said } = await mount();
     const button = document.querySelector<HTMLButtonElement>('.sus-row[data-player="3159"] [data-action="bot-check"]')!;

@@ -1,5 +1,6 @@
 import { API_VERSION, SERVER_URL } from "@/config";
 import type { ApiEnvelope, ApiErrorDetails } from "./types";
+import { pressParam } from "./pointerSignal";
 
 /**
  * A request the server rejected.
@@ -244,10 +245,22 @@ export const encodeForm = (body: FormBody): string => {
   return params.toString();
 };
 
+/**
+ * Sent on every request when the browser says a script drives it
+ * (`navigator.webdriver`, as Playwright, Puppeteer and Selenium browsers do).
+ * The server decides what to do with it
+ * (`server/src/services/user/scriptFlag.ts`): only the live game acts on it.
+ */
+export const SCRIPT_FLAG_HEADER = "X-Bym-Client";
+
+/** Whether this browser says a script drives it. */
+export const scriptDriven = (): boolean => typeof navigator !== "undefined" && navigator.webdriver === true;
+
 const buildHeaders = (contentType?: string, token: string | null = authToken): Headers => {
   const headers = new Headers({ Accept: "application/json" });
   if (contentType) headers.set("Content-Type", contentType);
   if (token) headers.set("Authorization", `Bearer ${token}`);
+  if (scriptDriven()) headers.set(SCRIPT_FLAG_HEADER, "wd=1");
   return headers;
 };
 
@@ -395,7 +408,9 @@ export const send = async <T extends ApiEnvelope>(
   const answered = localRoute?.(method, path, options.form ?? options.json ?? options.query ?? {});
   if (answered) return (await answered) as T;
 
-  const search = [options.query ? encodeForm(options.query) : "", pageBuildParam()].filter(Boolean).join("&");
+  // The last press rides on writes (the mouse signal, `pointerSignal.ts`): a few bytes, no request of its own.
+  const press = method === "POST" ? pressParam() : "";
+  const search = [options.query ? encodeForm(options.query) : "", pageBuildParam(), press].filter(Boolean).join("&");
   // A path that already carries a query string (`territory?type=...`) takes the extra search after `&`.
   const url = `${apiUrl(path)}${search ? `${path.includes("?") ? "&" : "?"}${search}` : ""}`;
   // The away screen: nothing goes out until Reconnect (patch 9.4).
