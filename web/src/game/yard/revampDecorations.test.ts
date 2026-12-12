@@ -44,14 +44,20 @@ const FLAG = 207;
 /** The new ones that move: the flag's cloth, the fire pit's flames, the windmill's wheel. */
 const MOVING = [207, 208, 213];
 
+/**
+ * The Glimmer landmarks (beta 12): real landmarks on their own ground (a slab, a lawn, a trimmed rock), not all a
+ * full diamond base, so each is checked to stand centred with its bottom inside its footprint's front half.
+ */
+const LANDMARKS = [238, 239, 240, 241];
+
 /** The Christmas 2026 prizes (calendar days 7 and 14, present hunt 150 and 200): placeable, never sold. */
 const PRIZES = [233, 234, 235, 236, 237];
 
 describe("this project's own decorations (owner, 10 Nov 2026: the six autumn ones)", () => {
   const types = REVAMP_DECORATION_ROWS.map((row) => row[0]);
 
-  it("are types 201 to 237 with their shop names", () => {
-    expect(types).toEqual(Array.from({ length: 37 }, (_, i) => 201 + i));
+  it("are types 201 to 241 with their shop names", () => {
+    expect(types).toEqual(Array.from({ length: 41 }, (_, i) => 201 + i));
     expect(types.map((type) => buildingName(type))).toEqual([
       "Leaf Pile and Rake",
       "Apple Barrel",
@@ -90,6 +96,10 @@ describe("this project's own decorations (owner, 10 Nov 2026: the six autumn one
       "Lamp Post with Lights",
       "Christmas Tree",
       "Krampus Skull Shrine",
+      "Colosseum",
+      "Stonehenge",
+      "St Basil's Cathedral",
+      "Angkor Wat",
     ]);
   });
 
@@ -100,7 +110,7 @@ describe("this project's own decorations (owner, 10 Nov 2026: the six autumn one
       expect(isDecoration(type), `${type}`).toBe(true);
       expect(kindOf(type), `${type}`).toBe("decoration");
       expect(rowOf(type)?.[3], `${type} in the Decorations tab`).toBe(4);
-      expect(size === 20 ? type === FLAG : size in BOTTOM || size === 70, `${type} footprint ${size}`).toBe(true);
+      expect(size === 20 ? type === FLAG : size in BOTTOM || size === 70 || (LANDMARKS.includes(type) && size >= 60), `${type} footprint ${size}`).toBe(true);
       expect(footprintOf(type)).toEqual([size, size]);
       expect(sold.has(type), `${type} sold`).toBe(!PRIZES.includes(type));
     }
@@ -130,9 +140,15 @@ describe("this project's own decorations (owner, 10 Nov 2026: the six autumn one
         // Centred on the origin, its bottom 3/4 of the footprint down, like Flash's.
         const size = footprintOf(type)[0];
         expect(Math.abs(art!.top.x + width / 4)).toBeLessThanOrEqual(1);
-        expect(Math.abs(art!.top.y + height / 2 - bottomOf(size, width)), `${type} bottom`).toBeLessThanOrEqual(1);
-        // A wonder's base fits its footprint's diamond (2 x 70 px wide at 1x).
-        if (size === 70) expect(width / 2, `${type} fits`).toBeLessThanOrEqual(2 * size);
+        if (LANDMARKS.includes(type)) {
+          const bottom = art!.top.y + height / 2;
+          expect(bottom, `${type} bottom`).toBeGreaterThan(size / 2);
+          expect(bottom, `${type} bottom`).toBeLessThanOrEqual(size + 1);
+        } else {
+          expect(Math.abs(art!.top.y + height / 2 - bottomOf(size, width)), `${type} bottom`).toBeLessThanOrEqual(1);
+        }
+        // A wonder's or landmark's base fits its footprint's diamond (2 x size px wide at 1x).
+        if (size >= 60) expect(width / 2, `${type} fits`).toBeLessThanOrEqual(2 * size);
       }
     });
   });
@@ -162,9 +178,15 @@ describe("this project's own decorations (owner, 10 Nov 2026: the six autumn one
         // The same bottom line as the Classic picture, centred on the origin: it stands on the same spot.
         const size = footprintOf(type)[0];
         expect(Math.abs(art!.top.x + width / 4), `${type} centred`).toBeLessThanOrEqual(1);
-        expect(Math.abs(art!.top.y + height / 2 - bottomOf(size, width)), `${type} bottom`).toBeLessThanOrEqual(1);
-        // A wonder's base fits its footprint's diamond (2 x 70 px wide at 1x).
-        if (size === 70) expect(width / 2, `${type} fits`).toBeLessThanOrEqual(2 * size);
+        if (LANDMARKS.includes(type)) {
+          const bottom = art!.top.y + height / 2;
+          expect(bottom, `${type} bottom`).toBeGreaterThan(size / 2);
+          expect(bottom, `${type} bottom`).toBeLessThanOrEqual(size + 1);
+        } else {
+          expect(Math.abs(art!.top.y + height / 2 - bottomOf(size, width)), `${type} bottom`).toBeLessThanOrEqual(1);
+        }
+        // A wonder's or landmark's base fits its footprint's diamond (2 x size px wide at 1x).
+        if (size >= 60) expect(width / 2, `${type} fits`).toBeLessThanOrEqual(2 * size);
       }
     });
 

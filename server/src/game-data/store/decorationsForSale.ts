@@ -32,6 +32,7 @@ import { storeItems } from "./storeItems.js";
  * The new ones (207 up, owner 24 Nov 2026, not yet kept or priced by the
  * owner) follow: plants after the autumn ones, the batch-1 props under Good,
  * the Cambodian flag first under Flags, the nine wonders first under Premium.
+ * The Glimmer landmarks (238-241, beta 12) lead Premium, cheapest first.
  *
  * The web's display copy is `web/src/game/yard/decorShop.ts`
  * (`decorationsForSale.test.ts` keeps the two equal).
@@ -50,7 +51,8 @@ export const DECORATIONS_FOR_SALE: readonly number[] = [
   // Flags (subgroup 3), this project's Cambodian flag first
   207,
   49, 50, 28, 29, 30, 31, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 32,
-  // Premium (subgroup 4), this project's wonders first
+  // Premium (subgroup 4), this project's landmarks (beta 12) and wonders first
+  239, 240, 238, 241,
   214, 215, 216, 217, 218, 219, 220, 221, 222,
   96, 97, 98, 99, 100, 101,
 ];
