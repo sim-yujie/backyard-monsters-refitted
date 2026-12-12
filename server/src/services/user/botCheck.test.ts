@@ -410,7 +410,7 @@ describe("the check", () => {
       const check = body.challenge as Check;
       expect(Object.keys(check).sort()).toEqual(["height", "id", "picture", "prompt", "reference", "width"]);
       expect(check.id).toMatch(/^[0-9a-f]{16}$/);
-      expect(check.prompt).toBe("Tap every one of these in the picture, then press Done.");
+      expect(check.prompt).toBe("Tap every one of these in the picture, even if turned or walking, then press Done.");
       expect([check.width, check.height]).toEqual([PICTURE_WIDTH, PICTURE_HEIGHT]);
 
       const secret = await stored();

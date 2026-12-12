@@ -8,7 +8,7 @@ import { BOT_CHECK_TEXT, BotCheckCard, UNMARK_RADIUS_PX, botCheckWaitText, marke
 
 const check = (id: string): BotCheckChallenge => ({
   id,
-  prompt: "Tap every one of these in the picture, then press Done.",
+  prompt: "Tap every one of these in the picture, even if turned or walking, then press Done.",
   reference: `data:image/png;base64,${id}A`,
   picture: `data:image/png;base64,${id}B`,
   width: 480,
@@ -55,7 +55,7 @@ describe("BotCheckCard", () => {
     card.show({ kind: "challenge", challenge: check("k1"), retry: false });
 
     expect(host.querySelector(".presence-check__title")!.textContent).toBe("Quick check");
-    expect(host.querySelector(".presence-check__prompt")!.textContent).toBe("Tap every one of these in the picture, then press Done.");
+    expect(host.querySelector(".presence-check__prompt")!.textContent).toBe("Tap every one of these in the picture, even if turned or walking, then press Done.");
     expect(host.querySelector(".presence-check__name")).toBeNull();
     expect(host.querySelector<HTMLImageElement>(".presence-check__reference")!.src).toBe("data:image/png;base64,k1A");
     expect(host.querySelector<HTMLImageElement>(".presence-check__picture")!.src).toBe("data:image/png;base64,k1B");

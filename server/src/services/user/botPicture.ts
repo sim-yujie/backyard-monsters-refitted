@@ -16,11 +16,13 @@ import { decodePng, encodePng, type RgbaImage } from "../../utils/png.js";
  * stand `count` of the target monster and {@link DECOYS_MIN}-{@link DECOYS_MAX}
  * other monsters, {@link LOOKALIKES_MIN} or more of them the monsters closest
  * to the target in colour. Each monster is one frame of its game sheet (one
- * of {@link SHEET_HEADINGS} headings and several walk, idle and attack poses,
+ * of its walk, idle and attack poses; a target only at the front and
+ * three-quarter {@link TARGET_HEADINGS}, a decoy at any of {@link SHEET_HEADINGS},
  * `assets/monsters/<name>-anim@2x.png`) or, now and then, its front painting
  * (`C<n>-150.png`); scaled from {@link SCALE_MIN} to {@link SCALE_MAX} of
  * {@link MONSTER_SIZE}, half of them mirrored, their colour and brightness
- * nudged. Monsters may overlap, but every target keeps at least
+ * nudged a little ({@link SCENE_HUE_JITTER}°, {@link SCENE_BRIGHTNESS_JITTER}).
+ * Monsters may overlap, but every target keeps at least
  * {@link TARGET_MIN_VISIBLE} of itself in view, lies wholly inside the
  * picture, and stands at least {@link TARGET_SPACING} px from the other
  * targets, so a person can always see and tap each one.
@@ -44,8 +46,8 @@ export const PICTURE_HEIGHT = 300;
 /** A monster's longer side before its scale, in pixels. */
 export const MONSTER_SIZE = 64;
 /** Each monster is drawn this many times {@link MONSTER_SIZE}, at random in between. */
-export const SCALE_MIN = 0.75;
-export const SCALE_MAX = 1.3;
+export const SCALE_MIN = 0.85;
+export const SCALE_MAX = 1.2;
 export const DECOYS_MIN = 8;
 export const DECOYS_MAX = 13;
 /** Of the decoys, at least this many are the monsters closest to the target in colour. */
@@ -71,8 +73,15 @@ export const SPOT_PAD = 8;
 export const SCENE_MONSTERS: readonly string[] = Array.from({ length: 15 }, (_, i) => `C${i + 1}`);
 /** The share of monsters drawn from their game sheet; the rest are the front painting. */
 export const SHEET_SHARE = 0.8;
-/** Headings taken from each sheet, evenly round the circle. */
+/** Headings taken from each sheet for decoys, evenly round the circle. */
 export const SHEET_HEADINGS = 10;
+/**
+ * The headings a target is drawn at, in degrees (0 faces right, 90 faces the
+ * player, clockwise): only front and three-quarter views, where the monster
+ * still looks like its portrait (owner, 12 Dec 2026: side-on and back views
+ * were skipped as "distorted"). Mirroring adds the other side.
+ */
+export const TARGET_HEADINGS: readonly number[] = [45, 60, 75, 90, 105, 120, 135];
 /** The portrait's size, in pixels. */
 export const PORTRAIT_SIZE = 112;
 
@@ -80,9 +89,13 @@ export const PORTRAIT_SIZE = 112;
 const SOLID_ALPHA = 96;
 const PLACE_TRIES = 120;
 const SCENE_TRIES = 40;
-const BRIGHTNESS_JITTER = 0.1;
-/** Degrees of hue turn either way, on each monster and on the portrait. */
-const HUE_JITTER = 10;
+/** Brightness either way, as a share, on each monster in the picture: mild (owner, 12 Dec 2026). */
+export const SCENE_BRIGHTNESS_JITTER = 0.06;
+/** Degrees of hue turn either way, on each monster in the picture: mild (owner, 12 Dec 2026). */
+export const SCENE_HUE_JITTER = 4;
+/** The portrait's own colour nudge, stronger: it is drawn afresh for every check. */
+const PORTRAIT_BRIGHTNESS_JITTER = 0.1;
+const PORTRAIT_HUE_JITTER = 10;
 /** Grain: each colour channel moves by up to this either way. */
 const GRAIN = 5;
 /** The yard's plain grasses and the Spooky grasses: one is the ground. */
@@ -191,12 +204,14 @@ const painting = (monster: string): RgbaImage => art(`monsters/${monster}-150.pn
 const frameCache = new Map<string, readonly RgbaImage[]>();
 
 /**
- * The monster's poses from its game sheet: {@link SHEET_HEADINGS} headings in
- * each of its pose rows, each cut to its visible pixels. The sheet itself is
- * decoded once and dropped; only these frames are kept.
+ * The monster's poses from its game sheet at the given headings (degrees, 0
+ * facing right, clockwise), in each of its pose rows, each cut to its visible
+ * pixels. The sheet itself is decoded once and dropped; only these frames are
+ * kept.
  */
-export const sheetFrames = (monster: string): readonly RgbaImage[] => {
-  const kept = frameCache.get(monster);
+const framesAt = (monster: string, kind: string, columnOf: (columns: number) => readonly number[]): readonly RgbaImage[] => {
+  const key = `${kind}:${monster}`;
+  const kept = frameCache.get(key);
   if (kept) return kept;
   const sheet = SHEETS[monster];
   if (!sheet) throw new Error(`bot check: no sheet for ${monster}`);
@@ -206,15 +221,27 @@ export const sheetFrames = (monster: string): readonly RgbaImage[] => {
   const frames: RgbaImage[] = [];
   for (const row of sheet.rows) {
     if ((row + 1) * ch > image.height) continue;
-    for (let i = 0; i < SHEET_HEADINGS; i += 1) {
-      const column = Math.floor((i * columns) / SHEET_HEADINGS);
+    for (const column of columnOf(columns)) {
       const frame = cropToAlpha(cut(image, column * cw, row * ch, cw, ch));
       if (frame.width > 4 && frame.height > 4) frames.push(frame);
     }
   }
-  frameCache.set(monster, frames);
+  frameCache.set(key, frames);
   return frames;
 };
+
+/** A decoy's poses: {@link SHEET_HEADINGS} headings evenly round the circle. */
+export const sheetFrames = (monster: string): readonly RgbaImage[] =>
+  framesAt(monster, "round", (columns) =>
+    Array.from({ length: SHEET_HEADINGS }, (_, i) => Math.floor((i * columns) / SHEET_HEADINGS))
+  );
+
+/** The sheet column nearest a heading, on a sheet of `columns` headings. */
+export const headingColumn = (degrees: number, columns: number): number => Math.round((degrees * columns) / 360) % columns;
+
+/** A target's poses: only the {@link TARGET_HEADINGS}, front and three-quarter views. */
+export const targetFrames = (monster: string): readonly RgbaImage[] =>
+  framesAt(monster, "front", (columns) => TARGET_HEADINGS.map((degrees) => headingColumn(degrees, columns)));
 
 /** A turn of the hue by `degrees` and a brightness, as one 3x3 colour matrix. */
 const colourMatrix = (degrees: number, brightness: number): number[] => {
@@ -512,21 +539,26 @@ const shuffle = <T>(items: T[], random: () => number): T[] => {
 
 const pick = <T>(items: readonly T[], random: () => number): T => items[Math.floor(random() * items.length)]!;
 
-/** A random colour nudge: hue and brightness. */
-const nudge = (random: () => number): number[] =>
-  colourMatrix((random() - 0.5) * 2 * HUE_JITTER, 1 - BRIGHTNESS_JITTER + random() * 2 * BRIGHTNESS_JITTER);
+/** A random colour nudge: hue turned up to `hue` degrees either way, brightness up to `brightness` either way. */
+const nudge = (random: () => number, hue: number, brightness: number): number[] =>
+  colourMatrix((random() - 0.5) * 2 * hue, 1 - brightness + random() * 2 * brightness);
 
-/** One monster: a sheet pose or its painting, sized, mirrored and coloured at random. */
-const instance = (monster: string, random: () => number): { sprite: RgbaImage; painted: boolean } => {
+/**
+ * One monster: a sheet pose or its painting, sized, mirrored and coloured at
+ * random. A target is drawn only facing the player ({@link targetFrames}); a
+ * decoy at any heading. Size and colour vary the same for both, so neither
+ * tells a target from a decoy.
+ */
+const instance = (monster: string, random: () => number, target: boolean): { sprite: RgbaImage; painted: boolean } => {
   const painted = random() >= SHEET_SHARE;
-  const source = painted ? painting(monster) : pick(sheetFrames(monster), random);
+  const source = painted ? painting(monster) : pick(target ? targetFrames(monster) : sheetFrames(monster), random);
   const scale = (MONSTER_SIZE * (SCALE_MIN + random() * (SCALE_MAX - SCALE_MIN))) / Math.max(source.width, source.height);
   const sprite = resample(
     source,
     Math.max(1, Math.round(source.width * scale)),
     Math.max(1, Math.round(source.height * scale)),
     random() < 0.5,
-    nudge(random)
+    nudge(random, SCENE_HUE_JITTER, SCENE_BRIGHTNESS_JITTER)
   );
   return { sprite, painted };
 };
@@ -576,10 +608,10 @@ export const layoutScene = (target: string, count: number, random: () => number)
     const alike = LOOKALIKES_MIN + Math.floor(random() * (LOOKALIKES_MAX - LOOKALIKES_MIN + 1));
     const sprites = shuffle(
       [
-        ...Array.from({ length: count }, () => ({ sprite: instance(target, random).sprite, monster: target, target: true })),
+        ...Array.from({ length: count }, () => ({ sprite: instance(target, random, true).sprite, monster: target, target: true })),
         ...Array.from({ length: decoys }, (_, i) => {
           const monster = pick(i < alike ? near : others, random);
-          return { sprite: instance(monster, random).sprite, monster, target: false };
+          return { sprite: instance(monster, random, false).sprite, monster, target: false };
         }),
       ],
       random
@@ -648,7 +680,7 @@ export const renderPortrait = (target: string, random: () => number): Buffer => 
     Math.max(1, Math.round(source.width * scale)),
     Math.max(1, Math.round(source.height * scale)),
     random() < 0.5,
-    nudge(random)
+    nudge(random, PORTRAIT_HUE_JITTER, PORTRAIT_BRIGHTNESS_JITTER)
   );
   const x = Math.floor(random() * (size - sprite.width + 1));
   const y = Math.floor(random() * (size - sprite.height + 1));

@@ -11,18 +11,23 @@ import {
   PORTRAIT_SIZE,
   SCALE_MAX,
   SCALE_MIN,
+  SCENE_BRIGHTNESS_JITTER,
+  SCENE_HUE_JITTER,
   SCENE_MONSTERS,
   SPOT_RADIUS_MAX,
   SPOT_RADIUS_MIN,
   SPOT_SPACING,
+  TARGET_HEADINGS,
   TARGET_MIN_VISIBLE,
   TARGET_SPACING,
+  headingColumn,
   layoutScene,
   lookalikes,
   renderPicture,
   renderPortrait,
   sheetFrames,
   spotGap,
+  targetFrames,
   spotsOf,
 } from "./botPicture.js";
 import { CHALLENGE_COUNT_MAX, CHALLENGE_COUNT_MIN, CHALLENGE_TARGETS } from "./botChallenge.js";
@@ -88,8 +93,34 @@ describe("layoutScene", () => {
     expect(withLookalikes).toBeGreaterThan(cases.length * 0.8);
   });
 
-  test("draws targets in many poses: each monster has frames from its game sheet", () => {
+  test("draws decoys in many poses: each monster has frames from its game sheet", () => {
     for (const monster of SCENE_MONSTERS) expect(sheetFrames(monster).length).toBeGreaterThanOrEqual(40);
+  });
+
+  test("draws targets only facing the player: front and three-quarter headings, still in many poses", () => {
+    // 0 faces right, 90 the player: no side-on (0, 180) or back (over 180) views (owner, 12 Dec 2026).
+    for (const degrees of TARGET_HEADINGS) {
+      expect(degrees).toBeGreaterThanOrEqual(45);
+      expect(degrees).toBeLessThanOrEqual(135);
+    }
+    // On the 30- and 32-heading sheets, the columns stay inside the same arc.
+    for (const columns of [30, 32]) {
+      for (const degrees of TARGET_HEADINGS) {
+        const column = headingColumn(degrees, columns);
+        expect((column * 360) / columns).toBeGreaterThanOrEqual(40);
+        expect((column * 360) / columns).toBeLessThanOrEqual(140);
+      }
+    }
+    for (const target of CHALLENGE_TARGETS) {
+      expect(targetFrames(target).length).toBe(TARGET_HEADINGS.length * 6);
+      expect(targetFrames(target).length).toBeLessThan(sheetFrames(target).length);
+    }
+  });
+
+  test("varies size and colour only a little", () => {
+    expect([SCALE_MIN, SCALE_MAX]).toEqual([0.85, 1.2]);
+    expect(SCENE_HUE_JITTER).toBeLessThanOrEqual(4);
+    expect(SCENE_BRIGHTNESS_JITTER).toBeLessThanOrEqual(0.06);
   });
 
   test(`keeps every target at least ${TARGET_MIN_VISIBLE * 100}% in view`, () => {

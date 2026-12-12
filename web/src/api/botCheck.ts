@@ -28,7 +28,7 @@ export type BotCheckTap = readonly [number, number];
 
 export interface BotCheckChallenge {
   readonly id: string;
-  /** "Tap every one of these in the picture, then press Done." */
+  /** "Tap every one of these in the picture, even if turned or walking, then press Done." */
   readonly prompt: string;
   /** The monster to find, a `data:` image URL drawn for this check. */
   readonly reference: string;

@@ -60,7 +60,7 @@ export const EXTRA_TAPS_ALLOWED = 0;
  * C1-C15.
  */
 export const CHALLENGE_TARGETS: readonly string[] = ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8"];
-export const CHALLENGE_PROMPT = "Tap every one of these in the picture, then press Done.";
+export const CHALLENGE_PROMPT = "Tap every one of these in the picture, even if turned or walking, then press Done.";
 /** Wrong answers in a row (a right one starts the count again) that start the wait. */
 export const WRONG_ANSWER_LIMIT = 3;
 /** The run of wrong answers is forgotten this long after the last one. */

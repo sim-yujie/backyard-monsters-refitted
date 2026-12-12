@@ -32,7 +32,8 @@ export const UNMARK_RADIUS_PX = 16;
 
 /**
  * The in-game check's card (#273, part 2 12 Dec 2026): the monster's
- * portrait and "Tap every one of these in the picture, then press Done", over
+ * portrait and "Tap every one of these in the picture, even if turned or
+ * walking, then press Done", over
  * a picture of the yard the server drew. Each tap on the picture puts a mark
  * there; a tap on a mark takes it off; Undo takes off the last; Done sends the
  * taps, in the picture's own pixels (scaled from the size it is shown at).

@@ -16,7 +16,7 @@ const serverNow = () => Math.floor(Date.now() / 1000) + SKEW_S;
 
 const check = (id: string): BotCheckChallenge => ({
   id,
-  prompt: "Tap every one of these in the picture, then press Done.",
+  prompt: "Tap every one of these in the picture, even if turned or walking, then press Done.",
   reference: "data:image/png;base64,AA",
   picture: "data:image/png;base64,AA",
   width: 480,
