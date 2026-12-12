@@ -641,7 +641,7 @@ export class EventsPanel {
     let tries = 0;
     const reveal = (): void => {
       const now = this.element.querySelector<HTMLElement>(`.events-card--${kind}`) ?? card;
-      const action = now.querySelector<HTMLElement>(".wave-card__start, .yard-next__attack");
+      const action = now.querySelector<HTMLElement>(".wave-card__start, .yard-next");
       if (action) action.scrollIntoView?.({ block: "nearest" });
       else if (++tries < 40) window.setTimeout(reveal, 100);
     };

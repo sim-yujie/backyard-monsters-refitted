@@ -490,3 +490,8 @@
     font-weight: 600;
   }
 }
+
+/* "View event" lands on the Next box whole, with a gap under it (astra r3). */
+.yard-next {
+  scroll-margin-bottom: var(--space-3);
+}
