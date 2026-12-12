@@ -146,6 +146,8 @@ export class WastelandRoomHud {
   private toastUntil = 0;
   /** Frostmaw's speaker box over the left dock (`FrostmawSays`). */
   private readonly says: FrostmawSays;
+  /** His dock button, which the box's tail points at. */
+  private readonly frostmawButton: HTMLButtonElement;
   private sayTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly timer: ReturnType<typeof setInterval>;
 
@@ -182,6 +184,7 @@ export class WastelandRoomHud {
     disc.append(frostmawFace(false, look === "classic"));
     frostmaw.append(disc, el("span", "yard-dock__label", "Frostmaw"));
     left.append(frostmaw);
+    this.frostmawButton = frostmaw;
 
     const right = el("div", "wl-room__dock wl-room__dock--right");
     this.friends = dockButton("Friends", badgeUrl("call"), "wl-room__friends", () => {
@@ -211,7 +214,7 @@ export class WastelandRoomHud {
     this.toast.setAttribute("role", "status");
 
     this.element.append(this.tagLayer, this.top, this.sideKey, left, right, this.side, this.toast);
-    this.says = new FrostmawSays(this.element, "room");
+    this.says = new FrostmawSays(this.element, "room", () => this.frostmawButton.classList.remove("wl-room__frostmaw--talking"));
     host.append(this.element);
     this.timer = setInterval(() => this.tick(), 1000);
   }
@@ -273,9 +276,27 @@ export class WastelandRoomHud {
       if (this.selected || this.callsOpen) return;
       if (ms === undefined) this.says.say(saying);
       else this.says.say(saying, ms);
+      this.frostmawButton.classList.add("wl-room__frostmaw--talking");
+      this.placeSays();
     };
     if (wait > 0) this.sayTimer = setTimeout(speak, wait);
     else speak();
+  }
+
+  /**
+   * His bubble just over his dock button, its tail pointing down at the
+   * button's middle (the button moves: beside Yard, or over it on an upright phone).
+   */
+  private placeSays(): void {
+    if (!this.says.shown) return;
+    const room = this.element.getBoundingClientRect();
+    const face = this.frostmawButton.querySelector(".yard-dock__disc")?.getBoundingClientRect();
+    if (!face || face.width === 0) return;
+    const box = this.says.element;
+    box.style.bottom = `${Math.round(room.bottom - face.top + 18)}px`;
+    const left = box.getBoundingClientRect().left;
+    const tail = Math.max(24, Math.min(box.offsetWidth - 24, face.left + face.width / 2 - left));
+    box.style.setProperty("--frostmaw-tail-x", `${Math.round(tail)}px`);
   }
 
   /** Frostmaw stops talking (and what he was about to say is dropped). */
@@ -318,6 +339,7 @@ export class WastelandRoomHud {
   measure(): void {
     const box = this.element.getBoundingClientRect();
     this.element.style.setProperty("--wl-top-h", `${Math.round(this.top.getBoundingClientRect().bottom - box.top)}px`);
+    this.placeSays();
   }
 
   /** The screen box the map should keep its yards clear of (the card, the bar), CSS px. */

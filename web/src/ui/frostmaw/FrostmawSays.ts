@@ -13,7 +13,8 @@ import "@/ui/styles/frostmaw-says.css";
  *
  * It is no window: it covers nothing the player needs, takes no tap but its
  * own, and goes by itself after a few seconds (or on a tap). Bottom left,
- * above the dock, on the yard and in the Frozen Wasteland's map room.
+ * above the dock, on the yard; in the Frozen Wasteland's map room the bubble
+ * alone, its tail on his face in the dock (`WastelandRoomHud`).
  * Other pop-ups wait while it talks (`frostmawTalking`, `announcements.ts`
  * `screenTaken`), and it waits for them (its callers).
  */
