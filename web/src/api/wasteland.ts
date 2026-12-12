@@ -65,7 +65,10 @@ export interface WastelandState extends ApiEnvelope {
   readonly owner: { readonly userid: number; readonly username: string } | null;
   readonly friendCalls: readonly WastelandFriendCall[];
   readonly throne: { readonly cleared: boolean; readonly claimed: boolean; readonly claimable: boolean };
+  /** Shiny a friend earns for helping on a called yard: `helperMinDamage` points of damage of their own, or the clear. */
   readonly helperShiny: number;
+  /** The damage, in points of the yard, a helper's attack must add itself to be paid without clearing it. */
+  readonly helperMinDamage: number;
   /** Real seconds in one of the run's days: only on a dev server's fast Frostmaw clock; absent, a real day. */
   readonly daySeconds?: number;
 }

@@ -111,4 +111,6 @@ export const wastelandLandedWords = (value: WastelandLanded): string =>
       ? value.helperShiny > 0
         ? `Yard cleared! +${value.helperShiny} Shiny for helping.`
         : `Yard cleared!${prizeWords(value.prize)}`
-      : `Yard ${Math.round(value.damage)}% destroyed. The damage stays.`;
+      : value.helperShiny > 0
+        ? `Yard ${Math.round(value.damage)}% destroyed. +${value.helperShiny} Shiny for helping.`
+        : `Yard ${Math.round(value.damage)}% destroyed. The damage stays.`;

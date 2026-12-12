@@ -33,7 +33,8 @@ const RUN: FrostWindow = {
   ringDays: [5, 6, 7, 8, 9],
   lootEach: [3_000_000, 4_000_000, 5_000_000, 6_000_000, 8_000_000], lootGoo: [1_200_000, 1_600_000, 2_000_000, 2_400_000, 3_200_000],
   helperShiny: 5,
-  helpsPerDay: 5,
+  helpsPerDay: 3,
+  helperMinDamage: 20,
 };
 /** Day 5 of the run, noon: the outer leaves are open, nothing else. */
 const DAY5 = START + 4 * DAY + 12 * 3600;
@@ -227,14 +228,47 @@ describe("damage stays, a yard clears once", () => {
   });
 });
 
-describe("the helper's Shiny", () => {
-  const help = { isHelp: true, cleared: true, paidForYard: false, paidToday: 0 };
-  test("paid for clearing a friend's yard, once per yard, a few a day", () => {
+describe("the helper's Shiny (owner, 12 Dec 2026: 20% damage or the clear, once per yard, 15 a day)", () => {
+  // A friend's attack that took a called yard from 30% to 50%: 20 points of its own.
+  const help = { isHelp: true, damageBefore: 30, damageAfter: 50, cleared: false, paidForYard: false, paidToday: 0 };
+
+  test("an attack that adds 20 points of damage itself pays; 19 does not", () => {
     expect(helperShinyFor(RUN, help)).toBe(5);
-    expect(helperShinyFor(RUN, { ...help, cleared: false })).toBe(0);
-    expect(helperShinyFor(RUN, { ...help, isHelp: false })).toBe(0);
+    expect(helperShinyFor(RUN, { ...help, damageAfter: 49 })).toBe(0);
+    expect(helperShinyFor(RUN, { ...help, damageBefore: 0, damageAfter: 20 })).toBe(5);
+    expect(helperShinyFor(RUN, { ...help, damageBefore: 0, damageAfter: 19.9 })).toBe(0);
+  });
+
+  test("the yard's total does not count: 70% to 85% is 15 points, no Shiny", () => {
+    expect(helperShinyFor(RUN, { ...help, damageBefore: 70, damageAfter: 85 })).toBe(0);
+  });
+
+  test("a yard taken 0 to 15 pays nothing; the attack that finishes it off pays, however little it added", () => {
+    expect(helperShinyFor(RUN, { ...help, damageBefore: 0, damageAfter: 15 })).toBe(0);
+    expect(helperShinyFor(RUN, { ...help, damageBefore: 15, damageAfter: 92, cleared: true })).toBe(5);
+    expect(helperShinyFor(RUN, { ...help, damageBefore: 85, damageAfter: 90, cleared: true })).toBe(5);
+  });
+
+  test("a yard already paid to this helper pays nothing more, cleared or not", () => {
     expect(helperShinyFor(RUN, { ...help, paidForYard: true })).toBe(0);
-    expect(helperShinyFor(RUN, { ...help, paidToday: 5 })).toBe(0);
-    expect(helperShinyFor({ ...RUN, helperShiny: 12 }, { ...help, paidToday: 4 })).toBe(12);
+    expect(helperShinyFor(RUN, { ...help, damageAfter: 95, cleared: true, paidForYard: true })).toBe(0);
+  });
+
+  test("the 4th paid help of the day pays nothing: 3 helps, 15 Shiny a day at most", () => {
+    expect(helperShinyFor(RUN, { ...help, paidToday: 2 })).toBe(5);
+    expect(helperShinyFor(RUN, { ...help, paidToday: 3 })).toBe(0);
+    expect(helperShinyFor(RUN, { ...help, cleared: true, paidToday: 3 })).toBe(0);
+    expect(RUN.helperShiny * RUN.helpsPerDay).toBe(15);
+  });
+
+  test("a solo attack on the player's own map pays nothing", () => {
+    expect(helperShinyFor(RUN, { ...help, isHelp: false })).toBe(0);
+    expect(helperShinyFor(RUN, { ...help, isHelp: false, damageBefore: 0, damageAfter: 100, cleared: true })).toBe(0);
+  });
+
+  test("the dashboard's numbers rule: the Shiny, the helps a day and the damage", () => {
+    expect(helperShinyFor({ ...RUN, helperShiny: 12 }, { ...help, paidToday: 2 })).toBe(12);
+    expect(helperShinyFor({ ...RUN, helperMinDamage: 30 }, help)).toBe(0);
+    expect(helperShinyFor({ ...RUN, helperMinDamage: 30 }, { ...help, damageAfter: 60 })).toBe(5);
   });
 });

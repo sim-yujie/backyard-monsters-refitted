@@ -89,7 +89,7 @@ export interface WastelandLanded {
   readonly cleared: boolean;
   /** This attack cleared the Ice Throne. */
   readonly throneCleared: boolean;
-  /** Shiny paid to the attacker for helping a friend clear it. */
+  /** Shiny paid to the attacker for helping on a friend's yard (20 points of damage of its own, or the clear). */
   readonly helperShiny: number;
   /** The clear's prize, paid to the map's owner clearing their own yard (`WASTELAND_CLEAR_PRIZES`). */
   readonly prize?: { readonly glimmers: number; readonly shiny: number };

@@ -11,6 +11,7 @@ import {
 } from "../../../game-data/events/events.js";
 import { FROST_AFTER_CHAIN_PERCENT, FROST_CHAIN_GAP_HOURS } from "../../../game-data/events/frostRaids.js";
 import {
+  WASTELAND_HELPER_MIN_DAMAGE,
   WASTELAND_HELPER_SHINY,
   WASTELAND_HELPS_PER_DAY,
   WASTELAND_LOOT_EACH,
@@ -73,8 +74,10 @@ export interface FrostWindow {
   readonly lootEach: readonly number[];
   /** The same for Goo. */
   readonly lootGoo: readonly number[];
-  /** Shiny a friend earns for clearing a yard of a player who called for help. */
+  /** Shiny a friend earns for helping on a yard of a player who called for help (at least `helperMinDamage` points, or the clear). */
   readonly helperShiny: number;
+  /** The damage, in points of the yard, a helper's attack must add itself to be paid without clearing it. */
+  readonly helperMinDamage: number;
   /** The most helps a day one helper is paid for. */
   readonly helpsPerDay: number;
   /**
@@ -262,6 +265,7 @@ export const buildGameSchedule = (doc: ScheduleDoc, now: number, frostDay: numbe
           lootGoo: rowOf(run.numbers, "lootGoo", WASTELAND_LOOT_GOO),
           helperShiny: one(run.numbers, "helperShiny", WASTELAND_HELPER_SHINY),
           helpsPerDay: one(run.numbers, "helpsPerDay", WASTELAND_HELPS_PER_DAY),
+          helperMinDamage: one(run.numbers, "helperMinDamage", WASTELAND_HELPER_MIN_DAMAGE),
           ...(frostDay !== REAL_DAY_SECONDS && { daySeconds: frostDay }),
         });
         break;

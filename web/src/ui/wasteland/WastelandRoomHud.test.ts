@@ -71,6 +71,7 @@ const state = (change: (list: WastelandYard[]) => WastelandYard[] = (list) => li
     friendCalls: [],
     throne: { cleared: false, claimed: false, claimable: false },
     helperShiny: 5,
+    helperMinDamage: 20,
     ...extra,
   } as WastelandState;
 };
@@ -215,6 +216,14 @@ describe.each(["modern", "classic"] as const)("the map room's HTML, %s", (look) 
     hud.select("305");
     document.querySelector<HTMLButtonElement>(".wl-card__help")!.click();
     expect(run.callForHelp).toHaveBeenCalledWith("305");
+    hud.destroy();
+  });
+
+  it("tells the owner what a helper earns on the called yard: 20% damage or the finish (owner, 12 Dec 2026)", () => {
+    const hud = new WastelandRoomHud(host(), actions(), look);
+    hud.setState({ ...busy(), call: { baseid: "305", at: NOW } });
+    hud.select("305");
+    expect(document.querySelector(".wl-card__note")!.textContent).toBe("Called: a friend who deals 20% damage or finishes it off earns 5 Shiny.");
     hud.destroy();
   });
 

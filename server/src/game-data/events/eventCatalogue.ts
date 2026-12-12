@@ -4,6 +4,7 @@ import { KRALLEN_HUNT_CLAIM_DAYS, KRALLEN_HUNT_GOALS, THANKSGIVING_2026_COINS } 
 import { MONSTER_MADNESS_CLAIM_DAYS, MONSTER_MADNESS_DAYS, MONSTER_MADNESS_GOAL } from "./monsterMadness.js";
 import { FROST_AFTER_CHAIN_PERCENT, FROST_CHAIN_GAP_HOURS, FROST_CHAMPION_LEVEL } from "./frostRaids.js";
 import {
+  WASTELAND_HELPER_MIN_DAMAGE,
   WASTELAND_HELPER_SHINY,
   WASTELAND_HELPS_PER_DAY,
   WASTELAND_LOOT_EACH,
@@ -377,7 +378,7 @@ export const EVENT_CATALOGUE: readonly CatalogueEntry[] = [
         scale: 1,
         min: 0,
         max: 100,
-        hint: "Paid to a friend whose attack clears a yard of a player who pressed Call for help. Once per yard per friend.",
+        hint: "Paid to a friend whose attack on a yard of a player who pressed Call for help deals the damage below or clears it. Once per yard per friend.",
       },
       {
         key: "helpsPerDay",
@@ -388,6 +389,15 @@ export const EVENT_CATALOGUE: readonly CatalogueEntry[] = [
         max: 50,
         hint: "A helper is paid for at most this many helps a day, however many friends call.",
       },
+      {
+        key: "helperMinDamage",
+        label: "Frozen Wasteland: damage a helper must deal",
+        unit: "% of the yard",
+        scale: 1,
+        min: 0,
+        max: 100,
+        hint: "A helper is paid when their own attack adds at least this much damage to the yard (what earlier attacks left does not count), or when it clears the yard.",
+      },
     ],
     defaults: {
       gapHours: FROST_CHAIN_GAP_HOURS,
@@ -397,6 +407,7 @@ export const EVENT_CATALOGUE: readonly CatalogueEntry[] = [
       lootGoo: [...WASTELAND_LOOT_GOO],
       helperShiny: WASTELAND_HELPER_SHINY,
       helpsPerDay: WASTELAND_HELPS_PER_DAY,
+      helperMinDamage: WASTELAND_HELPER_MIN_DAMAGE,
     },
     facts: [
       { label: "Who", text: "Every player who has finished the tutorial" },

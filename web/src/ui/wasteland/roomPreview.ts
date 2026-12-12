@@ -79,5 +79,6 @@ export const previewState = (now = Math.floor(Date.now() / 1000)): WastelandStat
     friendCalls: [{ userid: 2, username: "agenttester", baseid: "313", at: now - 300 }],
     throne: { cleared: false, claimed: false, claimable: false },
     helperShiny: 5,
+    helperMinDamage: 20,
   } as WastelandState;
 };
