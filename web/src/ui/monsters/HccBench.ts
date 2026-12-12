@@ -368,7 +368,7 @@ export class HccBench {
     this.yardsOpen = false;
     this.editing = null;
     this.sent = null;
-    this.tab = "monsters";
+    // The tab the player is on (Presets, say) stays (patch 11.4, owner).
     this.host.goRemote(row && row.kind === "outpost" ? row.baseid : null);
   }
 
