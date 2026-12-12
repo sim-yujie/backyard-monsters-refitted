@@ -246,7 +246,7 @@ const motes = Array.from({ length: 18 }, (_, i) => ({
             <circle cx="12" cy="12" r="11" fill="currentColor"></circle>
             <path d="M10 8v8l6-4Z" fill="#0f141c"></path>
           </svg>
-          Watch the beta 3 trailer
+          Watch the beta 11 trailer
         </a>
       </div>
 
@@ -286,7 +286,7 @@ const motes = Array.from({ length: 18 }, (_, i) => ({
         <img
           class="trailer__poster"
           src={SITE.trailer.poster}
-          alt="A big attack on a walled yard: monsters storm the housing as towers fire back"
+          alt="A winged champion and its monsters storm a walled yard as towers fire back"
           width="1280"
           height="720"
           decoding="async"
@@ -314,6 +314,10 @@ const motes = Array.from({ length: 18 }, (_, i) => ({
           <span class="trailer__label">Play with sound</span>
         </button>
       </figure>
+      <p class="trailer__credit">
+        Music: "Call to Adventure" by Kevin MacLeod (<a href="https://incompetech.com" rel="noopener">incompetech.com</a>),
+        licensed under <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener license">CC BY 4.0</a>
+      </p>
     </div>
   </section>
 
@@ -1264,6 +1268,14 @@ const motes = Array.from({ length: 18 }, (_, i) => ({
 
   .trailer__sound[hidden] {
     display: none;
+  }
+
+  .trailer__credit {
+    margin: 12px auto 0;
+    max-width: 980px;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--text-muted);
   }
 
   @media (max-width: 560px) {
