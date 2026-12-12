@@ -120,8 +120,12 @@ export const wastelandLevelGroup = (type: number): WastelandLevelGroup =>
  */
 export const WASTELAND_HELPER_SHINY = 5;
 
-/** The most helps a day (UTC) one helper is paid for, however many friends call: 5 x 5 = 25 Shiny a day at most. */
-export const WASTELAND_HELPS_PER_DAY = 5;
+/**
+ * The most helps a day (UTC) one helper is paid for, however many friends
+ * call (owner, 12 Dec 2026: "Reduce to max 3 rewards. So a player can get
+ * max 15 shiny a day"): 3 x 5 = 15 Shiny a day at most.
+ */
+export const WASTELAND_HELPS_PER_DAY = 3;
 
 /**
  * The damage, in percentage points of the yard, a helper's attack must add
