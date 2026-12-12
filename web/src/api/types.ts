@@ -1815,4 +1815,10 @@ export interface FrostChainLoadState {
    * older server.
    */
   readonly rift?: boolean;
+  /**
+   * The scene of the step done now (1 or 2) was seen on this account, on any
+   * device (patch 11.1): it does not come back. False on the load that plays
+   * it; absent from an older server (this browser's own mark then decides).
+   */
+  readonly seen?: boolean;
 }

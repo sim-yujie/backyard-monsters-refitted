@@ -16,7 +16,8 @@ import { frostWindowAt } from "./frostRaid.js";
  * `bym.frostmaw_chain` (migration `20261220_CreateFrostmawChain.ts`): one row
  * per player, made the first time a step plays. Every write is one guarded
  * statement, so two loads (or a load and a landing) at once move a chain
- * once. Server-only: no client route writes it.
+ * once. Only the server moves it; the one client word is "the scene was
+ * seen" ({@link markFrostSeen}).
  */
 
 interface ChainRow {
@@ -25,6 +26,7 @@ interface ChainRow {
   last_at: Date | string | null;
   rift_open_at: Date | string | null;
   prize_at: Date | string | null;
+  seen_step: number | string | null;
 }
 
 const seconds = (value: Date | string | null): number | null =>
@@ -35,7 +37,7 @@ const sql = (em: EntityManager): SqlEntityManager => em as SqlEntityManager;
 /** The player's chain; {@link NO_FROST_CHAIN} with no row. */
 export const readFrostChain = async (em: EntityManager, userid: number): Promise<FrostChainRecord> => {
   const rows = await sql(em).execute<ChainRow[]>(
-    `SELECT run_start, step, last_at, rift_open_at, prize_at FROM bym.frostmaw_chain WHERE userid = ?`,
+    `SELECT run_start, step, last_at, rift_open_at, prize_at, seen_step FROM bym.frostmaw_chain WHERE userid = ?`,
     [userid]
   );
   const row = rows[0];
@@ -46,14 +48,16 @@ export const readFrostChain = async (em: EntityManager, userid: number): Promise
     lastAt: seconds(row.last_at),
     riftOpenAt: seconds(row.rift_open_at),
     prizeAt: seconds(row.prize_at),
+    seenStep: row.seen_step === null ? null : Number(row.seen_step),
   };
 };
 
 /**
  * Step `step` of the run that started at `runStart` is done at `now`: only
  * if the chain in that run is still at `step - 1` (a row of another run, or
- * none, counts as 0). Step 5 also opens the rift. Run in a landing's own
- * transaction for a raid step.
+ * none, counts as 0). Step 5 also opens the rift. The new step is not seen
+ * yet (`seen_step` back to null). Run in a landing's own transaction for a
+ * raid step.
  *
  * @returns True when this call moved it; false when another got there first.
  */
@@ -71,7 +75,7 @@ export const markFrostStep = async (
       `INSERT INTO bym.frostmaw_chain AS c (userid, run_start, step, last_at)
        VALUES (?, to_timestamp(?), 1, to_timestamp(?))
        ON CONFLICT (userid) DO UPDATE
-          SET run_start = EXCLUDED.run_start, step = 1, last_at = EXCLUDED.last_at, updated_at = now()
+          SET run_start = EXCLUDED.run_start, step = 1, last_at = EXCLUDED.last_at, seen_step = NULL, updated_at = now()
         WHERE c.run_start IS DISTINCT FROM EXCLUDED.run_start OR c.step = 0
        RETURNING step`,
       [userid, runStart, now]
@@ -80,12 +84,32 @@ export const markFrostStep = async (
   }
   const rows = await sql(em).execute<{ step: number }[]>(
     `UPDATE bym.frostmaw_chain
-        SET step = ?, last_at = to_timestamp(?),
+        SET step = ?, last_at = to_timestamp(?), seen_step = NULL,
             rift_open_at = CASE WHEN ? THEN COALESCE(rift_open_at, to_timestamp(?)) ELSE rift_open_at END,
             updated_at = now()
       WHERE userid = ? AND run_start = to_timestamp(?) AND step = ?
      RETURNING step`,
     [step, now, rift, now, userid, runStart, step - 1]
+  );
+  return rows.length > 0;
+};
+
+/**
+ * The player has seen the watchers of scene step `step` (1 or 2) of the run
+ * that started at `runStart` (patch 11.1, `POST /bm/raid/frostchain/seen`):
+ * only while that step is the one done now, so a late word about step 1
+ * never marks step 2. Again is no harm.
+ *
+ * @returns True when that step is now marked seen (by this call or before).
+ */
+export const markFrostSeen = async (em: EntityManager, userid: number, runStart: number, step: number): Promise<boolean> => {
+  if (step !== 1 && step !== 2) return false;
+  const rows = await sql(em).execute<{ step: number }[]>(
+    `UPDATE bym.frostmaw_chain
+        SET seen_step = step, updated_at = CASE WHEN seen_step IS DISTINCT FROM step THEN now() ELSE updated_at END
+      WHERE userid = ? AND run_start = to_timestamp(?) AND step = ?
+     RETURNING step`,
+    [userid, runStart, step]
   );
   return rows.length > 0;
 };
@@ -103,8 +127,8 @@ export const markFrostPrize = async (em: EntityManager, userid: number, now: num
 /**
  * The test hook (`raid/dev/frostchain`, local server only): the chain set to
  * `step` in the run `runStart`, its last step `back` seconds ago (so the next
- * is due once `back` reaches the gap); `forgetRift` also closes the rift and
- * forgets the prize.
+ * is due once `back` reaches the gap), its scene not seen; `forgetRift` also
+ * closes the rift and forgets the prize.
  */
 export const setFrostChainForTest = async (
   em: EntityManager,
@@ -118,7 +142,7 @@ export const setFrostChainForTest = async (
     `INSERT INTO bym.frostmaw_chain AS c (userid, run_start, step, last_at)
      VALUES (?, to_timestamp(?), ?, CASE WHEN ? THEN NULL ELSE to_timestamp(?) END)
      ON CONFLICT (userid) DO UPDATE
-        SET run_start = EXCLUDED.run_start, step = EXCLUDED.step, last_at = EXCLUDED.last_at,
+        SET run_start = EXCLUDED.run_start, step = EXCLUDED.step, last_at = EXCLUDED.last_at, seen_step = NULL,
             rift_open_at = CASE WHEN ? THEN NULL ELSE c.rift_open_at END,
             prize_at = CASE WHEN ? THEN NULL ELSE c.prize_at END,
             updated_at = now()`,
