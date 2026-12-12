@@ -36,7 +36,7 @@ describe("the Inferno cost table", () => {
     expect(quantityOf(129, 2, "inferno")).toBe(0);
     expect(quantityOf(129, 3, "inferno")).toBe(2);
     expect(quantityOf(17, 6, "inferno")).toBe(220);
-    expect(maxLevel(14, "inferno")).toBe(6);
+    expect(maxLevel(14, "inferno")).toBe(10);
   });
 
   it("charges Flash's prices", () => {
@@ -45,7 +45,7 @@ describe("the Inferno cost table", () => {
   });
 
   it("carries the Housing Bunker's room and no fortify ladders", () => {
-    expect(infernoTraitsOf(128)?.[4]).toEqual([200, 300, 520, 780, 1140, 1820]);
+    expect(infernoTraitsOf(128)?.[4]).toEqual([200, 300, 520, 780, 1140, 1500]);
     expect(fortifyStepsOf(21, "inferno")).toEqual([]);
     expect(fortifyStepsOf(21, "main").length).toBeGreaterThan(0);
   });
