@@ -138,7 +138,8 @@ def proof(name):
     modern = Image.open(ROOT / "game" / name / f"{name}.modern@2x.webp").convert("RGBA")
     classic = Image.open(ROOT / "classic" / "out" / f"{name}@2x.png").convert("RGBA")
     big = lambda im, k: im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
-    tiles = [(plan, "1. OSM shape (Aleph)"), (big(plain, 1.5), "2. OSM shape alone, game camera"),
+    src = "Aleph" if d["source_kind"] == "aleph" else "OSM API"
+    tiles = [(plan, f"1. OSM shape ({src})"), (big(plain, 1.5), "2. OSM shape alone, game camera"),
              (big(modern, 1.5), "3. Modern 3D (Blender), game file, 3x"), (big(classic, 1.5), "4. Classic idea (Codex paint), 3x")]
     W = sum(t.width for t, _ in tiles) + 40 * (len(tiles) + 1)
     H = max(t.height for t, _ in tiles) + 130
