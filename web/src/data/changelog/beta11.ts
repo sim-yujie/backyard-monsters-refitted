@@ -11,14 +11,13 @@ import type { ChangelogRelease } from "./types";
  * repair card). Frostmaw, the Frozen Wasteland, frost buildings and the
  * owned Krampus ship hidden: no card names them.
  *
- * moreUrl: PLACEHOLDER. The owner gives the beta 11 Patreon post's address
- * after publishing it; put it here and in docs/releases/v2.0.0-beta.11.md.
+ * moreUrl: the beta 11 Patreon post (draft 177892735, published by the owner
+ * 12 Dec); the same link is in docs/releases/v2.0.0-beta.11.md.
  */
 export const BETA_11: ChangelogRelease = {
   version: "2.0.0-beta.11",
   title: "Beta 11",
-  // PLACEHOLDER: replace with the published beta 11 Patreon post.
-  moreUrl: "https://www.patreon.com/posts/BETA-11-POST-PLACEHOLDER",
+  moreUrl: "https://www.patreon.com/posts/beta-11-is-live-177892735",
   moreLabel: "Full details on Patreon",
   cards: [
     {
