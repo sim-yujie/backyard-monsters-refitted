@@ -4178,7 +4178,8 @@ export class YardScene implements Scene {
       // A friend's yard in help mode names the yard in its one bar at the top
       // (owner, 15 Nov 2026: one bar, not three); "read-only" would contradict
       // helping (tester, 9 Nov). Any other visit says whose and read-only here.
-      ...(this.target && !this.helpBlock ? [`${this.whose()}, read-only`] : []),
+      // A Wasteland yard's View says "Viewing only" in its own bar (review r1).
+      ...(this.target && !this.helpBlock && !this.target.wastelandLook ? [`${this.whose()}, read-only`] : []),
       ...(this.hint ? [this.hint] : []),
       ...(devStats()
         ? [

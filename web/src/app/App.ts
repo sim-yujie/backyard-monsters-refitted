@@ -388,7 +388,7 @@ export class App {
         const host = this.overlay?.content;
         if (!host) return () => {};
         const bar = new WastelandViewBar({
-          look: { owner: 2, title: "Ice Throne · 100% destroyed", line: "Clear Keep 1, Keep 2, Keep 3, Keep 4, Keep 5, Keep 6 first.", go: "Help attack" },
+          look: { owner: 2, ownerName: "agenttester", title: "Ice Throne · 100% destroyed", line: "Clear Keep 1, Keep 2, Keep 3, Keep 4, Keep 5, Keep 6 first.", go: "Help attack" },
           onAttack: () => {},
           onBack: () => {},
         }).mount(host);

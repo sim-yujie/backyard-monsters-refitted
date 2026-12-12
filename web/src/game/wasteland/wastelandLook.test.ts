@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { WastelandState, WastelandYard } from "@/api/wasteland";
 import { wastelandLookLoad } from "@/api/wasteland";
-import { calledYard, lookGo, lookTarget, lookTitle, mayLook } from "./wastelandLook";
+import { calledYard, lookGo, lookMode, lookTarget, lookTitle, mayLook } from "./wastelandLook";
 
 /** A Frozen Wasteland yard's View (owner, 12 Dec 2026): which yards, which buttons, its title. */
 
@@ -95,13 +95,14 @@ describe("the yard scene's target", () => {
       attack: null,
       refusal: null,
       own,
-      wastelandLook: { owner: null, title: "Drift 3 · 45% destroyed", line: null, go: "Attack" },
+      wastelandLook: { owner: null, ownerName: null, title: "Drift 3 · 45% destroyed", line: null, go: "Attack" },
     });
   });
 
   it("a locked yard says what it waits for, and offers no attack", () => {
     expect(lookTarget(map(), at("319")).wastelandLook).toEqual({
       owner: null,
+      ownerName: null,
       title: "Gate 1 · 0% destroyed",
       line: "Clear Drift 3 first.",
       go: null,
@@ -110,7 +111,9 @@ describe("the yard scene's target", () => {
   });
 
   it("a friend's called yard names whose map", () => {
-    expect(lookTarget(map(FRIEND), at("303")).wastelandLook).toMatchObject({ owner: 3259, go: "Help attack" });
+    expect(lookTarget(map(FRIEND), at("303")).wastelandLook).toMatchObject({ owner: 3259, ownerName: "FriendTest1", go: "Help attack" });
+    expect(lookMode("FriendTest1")).toBe("Viewing only · FriendTest1's yard");
+    expect(lookMode(null)).toBe("Viewing only");
   });
 
   it("a friend's call row finds the called yard on their map, or none once it is cleared or the call moved", () => {

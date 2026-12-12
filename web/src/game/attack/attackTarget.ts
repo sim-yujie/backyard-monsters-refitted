@@ -233,6 +233,8 @@ export const fromInfernoYard = (
 export interface WastelandLookTarget {
   /** Whose map: null for the player's own, else the friend's who called for help on this yard. */
   readonly owner: number | null;
+  /** The friend's name on a friend's yard, for the bar's "Viewing only · <name>'s yard"; null on the own map. */
+  readonly ownerName: string | null;
   /** The bar's title: the yard's name and its damage ("Drift 3 · 45% destroyed"). */
   readonly title: string;
   /** Its status line: why it cannot be attacked yet, or what it holds; null for none. */

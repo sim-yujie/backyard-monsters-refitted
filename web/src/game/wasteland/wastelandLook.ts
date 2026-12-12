@@ -3,6 +3,9 @@ import type { WastelandFriendCall, WastelandState, WastelandYard } from "@/api/w
 import type { ViewTarget } from "@/game/attack/attackTarget";
 import { yardLine, yardName } from "./wastelandMap";
 
+/** The View's mode line: "Viewing only", with whose yard on a friend's map. */
+export const lookMode = (ownerName: string | null): string => (ownerName ? `Viewing only · ${ownerName}'s yard` : "Viewing only");
+
 /**
  * A Frozen Wasteland yard's View (owner, 12 Dec 2026, grilled): look at a
  * yard before attacking or helping. It shows the yard as it is now (what
@@ -51,6 +54,7 @@ export const lookTarget = (
   ...(own && { own }),
   wastelandLook: {
     owner: state.owner?.userid ?? null,
+    ownerName: state.owner?.username ?? null,
     title: lookTitle(yard),
     // Why it cannot be attacked yet; nothing on an open yard, whose title says its damage.
     line: yard.status === "open" ? null : yardLine(state, yard),

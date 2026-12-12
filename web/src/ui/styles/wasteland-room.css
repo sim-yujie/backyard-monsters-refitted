@@ -758,6 +758,10 @@
   --wl-ice: #ffd98a;
 }
 
+.wl-card__line--damage > span {
+  white-space: nowrap;
+}
+
 /* ── A yard's View (owner, 12 Dec 2026; `WastelandViewBar.ts`) ──────────
    A game window over the yard, bottom middle, in place of the dock: the
    yard's name and damage, why a locked yard waits, Attack and Back to map. */
@@ -765,7 +769,7 @@
 .wl-view.panel {
   position: absolute;
   left: 50%;
-  bottom: max(16px, env(safe-area-inset-bottom));
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
   width: min(400px, calc(100vw - 24px));
   max-height: calc(100% - 96px);
@@ -786,7 +790,14 @@
 .wl-view__body {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 6px;
+}
+
+.wl-view__mode {
+  margin: 0;
+  color: #9fe6ff;
+  font-size: 14px;
+  font-weight: 700;
 }
 
 .wl-view__line {
@@ -807,7 +818,7 @@
 
 @media (max-width: 620px), (max-height: 500px) {
   .wl-view.panel {
-    bottom: max(8px, env(safe-area-inset-bottom));
-    width: calc(100vw - 16px);
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    width: calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
   }
 }

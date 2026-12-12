@@ -1,11 +1,13 @@
 import type { WastelandLookTarget } from "@/game/attack/attackTarget";
+import { lookMode } from "@/game/wasteland/wastelandLook";
 import { Panel } from "@/ui/Panel";
 import "@/ui/styles/wasteland-room.css";
 
 /**
  * A Frozen Wasteland yard's View bar (owner, 12 Dec 2026; `wastelandLook.ts`):
  * the game window over the yard in place of the dock. Its title is the
- * yard's name and damage ("Drift 3 · 45% destroyed"); under it why a locked
+ * yard's name and damage ("Drift 3 · 45% destroyed"); under it "Viewing
+ * only" (with the friend's name on their yard) and why a locked
  * or waiting yard cannot be attacked yet; then Attack (own map) or Help
  * attack (a friend's called yard) on an open yard, and Back to map, which its
  * close button does as well.
@@ -30,8 +32,15 @@ export class WastelandViewBar {
       onClose: () => options.onBack(),
     });
     this.panel.element.setAttribute("aria-label", `Viewing ${look.title}`);
+    // Its close goes back to the map: say so (review r1).
+    this.panel.titlebar.querySelector('[aria-label^="Close"]')?.setAttribute("aria-label", "Close: back to map");
     const body = document.createElement("div");
     body.className = "wl-view__body";
+    // That this is only a look (review r1: "the preview state is easy to miss"), and on a friend's map whose.
+    const mode = document.createElement("p");
+    mode.className = "wl-view__mode";
+    mode.textContent = lookMode(look.ownerName);
+    body.append(mode);
     if (look.line) {
       const line = document.createElement("p");
       line.className = "wl-view__line";

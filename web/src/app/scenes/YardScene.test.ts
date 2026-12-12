@@ -105,7 +105,7 @@ describe("loadYardFor", () => {
       name: "Drift 1",
       attack: null,
       refusal: null,
-      wastelandLook: { owner, title: "Drift 1 · 45% destroyed", line: null, go: "Attack" },
+      wastelandLook: { owner, ownerName: owner === null ? null : "pal", title: "Drift 1 · 45% destroyed", line: null, go: "Attack" },
     });
     await loadYardFor(look(null), loaders, outpostTarget("2000242209"));
     await loadYardFor(look(3259), loaders);
