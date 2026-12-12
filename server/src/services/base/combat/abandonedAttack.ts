@@ -156,6 +156,13 @@ export interface AbandonedInput {
    */
   footprintCells?: boolean;
   /**
+   * Whether Fomor's "Aerial Defense first" habit is real (patch 11.4, owner's
+   * pick A, `BattleOptions.fomorAerialFirst`): false for an attack whose
+   * session was minted under older rules, which replays as it was fought.
+   * Absent is true.
+   */
+  fomorAerialFirst?: boolean;
+  /**
    * Whether the battle fights on to where a hand-played attack would have
    * ended, instead of stopping at {@link tick} (bug #77, owner's pick A,
    * patch 9.4): a Repeat attack (`autoAttack.ts`), whose checkpoint says so
@@ -346,6 +353,7 @@ export const replayAbandonedAttack = (
       ...(input.powerlessKorath === true && { powerlessKorath: true }),
       ...(input.wallStopsChase === false && { wallStopsChase: false }),
       ...(input.footprintCells === false && { footprintCells: false }),
+      ...(input.fomorAerialFirst === false && { fomorAerialFirst: false }),
       // Each attacking champion's lesson for its brain (issue #219); reads only.
       learn: true,
     }

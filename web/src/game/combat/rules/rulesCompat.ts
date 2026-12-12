@@ -295,6 +295,16 @@
  * every other battle plays as before. The Frostmaw merge's 6c06b68b18898d29
  * never went live, so it is not listed; a page on it would drop the flag, so
  * it must reload before it starts an attack anyway.
+ *
+ * Fomor's "Aerial Defense first" made real (patch 11.4, owner's pick A, 12
+ * Dec 2026, `BattleOptions.fomorAerialFirst`): while an attacking Fomor has
+ * the habit and an Aerial Defense stands that counts for him, he goes for one
+ * first and backs only a wounded monster that is on one. Every battle with
+ * such a Fomor moves, so 11.3's 3786c1502abf5f77 does not play the same and
+ * the list stays empty. 3786c1502abf5f77 joins the server's whole-health,
+ * whole-zombie-health, Krallen, wall-rule and footprint-cells lists
+ * (`battle.ts`), and the server replays an attack whose session was minted
+ * under any older rules with the habit as the nudge it was.
  */
 export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [];
 

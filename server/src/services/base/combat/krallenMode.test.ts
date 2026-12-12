@@ -324,6 +324,24 @@ describe("an attack started under older rules replays exactly as it was fought",
     expect(input.footprintCells).toBe(true);
   });
 
+  test("an attack started on patch 11.3's rules (3786c1502abf5f77), before Fomor's real Aerial Defense first, keeps all of them but that", () => {
+    const input = inputOf(sent, sessionOf("3786c1502abf5f77"));
+    expect(input.flashKrallen).toBe(true);
+    expect(input.wholeHealth).toBe(true);
+    expect(input.wholeZombieHealth).toBe(true);
+    expect(input.powerlessKorath).toBe(false);
+    expect(input.wallStopsChase).toBe(true);
+    expect(input.footprintCells).toBe(true);
+    expect(input.fomorAerialFirst).toBe(false);
+  });
+
+  test("makes Fomor's Aerial Defense first real only when the session's rules are these (patch 11.4)", () => {
+    expect(inputOf(sent, sessionOf(RULES_VERSION)).fomorAerialFirst).toBe(true);
+    for (const old of ["3786c1502abf5f77", "6c06b68b18898d29", "dfe1f6888b18c567", "15009a6a1f6fa5ab", OLD_RULES, undefined]) {
+      expect(inputOf(sent, sessionOf(old)).fomorAerialFirst).toBe(false);
+    }
+  });
+
   test("lays the grid out by footprint and keeps creeps off wall corners only when the session's rules are these or the fix's own (owner, 9 Dec 2026)", () => {
     expect(inputOf(sent, sessionOf(RULES_VERSION)).footprintCells).toBe(true);
     expect(inputOf(sent, sessionOf("dfe1f6888b18c567")).footprintCells).toBe(true);

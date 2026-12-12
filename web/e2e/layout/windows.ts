@@ -9,6 +9,7 @@ import {
   openClearPick,
   openDamageWindow,
   openFriendsScreen,
+  openFriendsScreenWithCounts,
   openFrostAlert,
   openInfernoAlert,
   openFrostReveal,
@@ -210,6 +211,20 @@ export const WINDOWS: readonly WindowCase[] = [
     items: null,
     tabs: true,
     open: openFriendsScreen,
+  },
+  {
+    // The same with counts on Requests (4) and Gifts (24): every tab, Find
+    // too, in sight on a computer or tablet (patch 11.4, Pixelses). Checked
+    // as it opens; pressing a tab would load the real, empty counts.
+    id: "friends-screen-counts",
+    label: "Friends screen with counts",
+    panel: ".friends-screen",
+    items: null,
+    tabs: false,
+    allTabs: true,
+    optional: true,
+    why: "a phone layout keeps its own sheet",
+    open: openFriendsScreenWithCounts,
   },
   {
     id: "achievements",

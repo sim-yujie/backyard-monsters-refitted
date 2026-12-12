@@ -418,6 +418,33 @@ export const openFriendsScreen = async (page: Page): Promise<boolean> => {
   return true;
 };
 
+/**
+ * The Friends screen with counts on its Requests and Gifts tabs (patch 11.4,
+ * Pixelses: the counts pushed Find out of the window). A fresh account has
+ * none, so the list's answer is given 4 requests and 24 gifts (Pixelses'
+ * screenshot) while the screen opens. Phone layouts keep their own sheet: no
+ * way in there.
+ */
+export const openFriendsScreenWithCounts = async (page: Page): Promise<boolean> => {
+  const size = page.viewportSize();
+  if (!size || size.width <= 620 || size.height <= 500) return false;
+  const list = (url: URL): boolean => url.pathname.endsWith("/bm/friends");
+  await page.route(list, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as Record<string, unknown>;
+    await route.fulfill({ response, json: { ...body, requestsIn: 4, giftsWaiting: 24 } });
+  });
+  try {
+    if (!(await openFriendsScreen(page))) return false;
+    // Both counts must show, or the case would check nothing: a fault, not a skip.
+    const counts = page.locator(".overlay__layer .friends-screen .friends-tabs__count:not([hidden])");
+    await counts.nth(1).waitFor({ state: "visible", timeout: BUSY_PAGE_TIMEOUT });
+    return true;
+  } finally {
+    await page.unroute(list);
+  }
+};
+
 /** The own yard is still up (Build pressable); reloads once if not. */
 export const yardIsUp = async (page: Page): Promise<boolean> => {
   const build = page.locator('.yard-dock__button[data-dock="build"]:not([disabled])');

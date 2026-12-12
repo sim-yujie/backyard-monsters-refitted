@@ -5,7 +5,7 @@ import { Panel } from "@/ui/Panel";
 import type { Scene, SceneContext } from "../SceneManager";
 import { SceneName } from "../sceneName";
 import { resetTokenFromLocation } from "./passwordReset";
-import { openWatchYard, watchYardParam } from "@/game/watchYard";
+import { openWatchYard, takeWatchYardParam } from "@/game/watchYard";
 
 /**
  * The first screen.
@@ -34,6 +34,11 @@ export class BootScene implements Scene {
     wrapper.append(this.panel.element);
     context.overlay.content.append(wrapper);
 
+    // The dashboard's Live yard (`/?watchYard=<id>`, owner only), taken off
+    // the address at once so it opens only this once: a reload or a restored
+    // tab opens the player's own yard (patch 11.4).
+    const watched = takeWatchYardParam();
+
     // An emailed reset link goes to the form for it, signed in or not.
     if (resetTokenFromLocation(window.location)) {
       context.goTo(SceneName.LOGIN);
@@ -50,8 +55,7 @@ export class BootScene implements Scene {
 
     try {
       await loginWithToken(stored.token, stored.sessionType);
-      // The dashboard's Live yard (`/?watchYard=<id>`, owner only): the watched player's yard, live.
-      const watched = watchYardParam();
+      // The watched player's yard, live, until the owner leaves it (`withWatchYardLeave`).
       if (watched !== null) await openWatchYard(watched, () => context.goTo(SceneName.YARD)).catch(() => null);
       context.goTo(SceneName.YARD);
     } catch (caught) {
