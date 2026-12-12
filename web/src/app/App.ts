@@ -43,7 +43,7 @@ import { ProtectionWatch, protectionTimingsFor } from "@/game/presence/protectio
 import { onPlannerActivity } from "@/game/presence/plannerActivity";
 import { yardAttack } from "@/game/presence/yardAttack";
 import { StayProtectedPrompt } from "@/ui/StayProtectedPrompt";
-import { answerBotCheck, fetchBotCheck, forceBotCheck } from "@/api/botCheck";
+import { CHECK_FIRST_TEXT, answerBotCheck, fetchBotCheck, forceBotCheck, isCheckFirstRefusal } from "@/api/botCheck";
 import { BotCheckWatch } from "@/game/presence/botCheckWatch";
 import { BotCheckCard } from "@/ui/BotCheckCard";
 import { BootScene } from "./scenes/BootScene";
@@ -260,12 +260,21 @@ export class App {
       }
       if (typeof checkPending === "boolean") botCheck.hear(checkPending);
     });
+    // A real action refused while a check waits (owner, 12 Dec 2026): the
+    // check comes up (again), saying why. The refused window shows the same
+    // words, the server's.
+    const stopCheckFirst = onRefusal((error) => {
+      if (!isCheckFirstRefusal(error)) return;
+      card.nudge(CHECK_FIRST_TEXT);
+      botCheck.remind();
+    });
     // Work in the Yard Planner, which the server hears nothing of until Apply,
     // counts too: the watch taps "stay" for a player busy there, with the
     // plan, which the bot check reads as play (beta.4).
     const stopPlanner = onPlannerActivity((plan) => protection.active(plan));
     this.stopHearing = () => {
       stopAnswers();
+      stopCheckFirst();
       stopPlanner();
     };
 

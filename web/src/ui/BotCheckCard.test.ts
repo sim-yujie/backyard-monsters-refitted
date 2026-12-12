@@ -45,7 +45,8 @@ describe("BotCheckCard", () => {
     expect(host.querySelector<HTMLImageElement>(".presence-check__reference")!.src).toBe("data:image/webp;base64,k1A");
     expect(host.querySelector<HTMLImageElement>(".presence-check__picture")!.src).toBe("data:image/png;base64,k1B");
     expect(host.textContent).toContain("other players can attack your yard");
-    expect(host.textContent).toContain("Everything else keeps working");
+    // An unsolved check pauses real actions (owner, 12 Dec 2026).
+    expect(host.textContent).toContain("building, training, collecting and attacks wait");
     expect(numbers(host).map((button) => button.textContent)).toEqual(["1", "2", "3", "4", "5", "6", "7", "8", "9"]);
     expect(host.querySelector(".presence-check")!.classList.contains("presence-check--wait")).toBe(false);
     expect(host.querySelector(".presence-check__line")!.textContent).toBe("");
@@ -134,5 +135,23 @@ describe("BotCheckCard", () => {
     card.hide();
     expect(card.shown).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("nudge: says why it is back, pulses once, and keeps the words for a check that comes a moment later", async () => {
+    const host = document.createElement("div");
+    const card = new BotCheckCard(host, async () => {});
+    card.nudge("Solve the picture check first.");
+    card.show({ kind: "challenge", challenge: check("k1"), retry: false });
+    const line = () => host.querySelector(".presence-check__line")!.textContent;
+    expect(line()).toBe("Solve the picture check first.");
+    expect(host.querySelector(".presence-check")!.classList.contains("presence-check--nudge")).toBe(true);
+    // A tap clears it; a wrong answer's retry words take its place.
+    numbers(host)[0]!.click();
+    await vi.advanceTimersByTimeAsync(0);
+    card.show({ kind: "challenge", challenge: check("k2"), retry: true });
+    expect(line()).toBe(BOT_CHECK_TEXT.retry);
+    card.hide();
+    card.show({ kind: "challenge", challenge: check("k3"), retry: false });
+    expect(line()).toBe("");
   });
 });

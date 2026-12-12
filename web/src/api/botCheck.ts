@@ -1,4 +1,4 @@
-import { post } from "./http";
+import { ApiError, post } from "./http";
 import type { ApiEnvelope } from "./types";
 
 /**
@@ -46,6 +46,17 @@ export interface BotCheckAnswer extends ApiEnvelope {
   /** The answer route only: the tap was right. */
   readonly solved?: boolean;
 }
+
+/**
+ * What a player reads when a real game action (building, training,
+ * collecting, attacking...) is refused because a check waits (owner,
+ * 12 Dec 2026): the server pauses them until it is solved.
+ */
+export const CHECK_FIRST_TEXT = "Solve the picture check first.";
+
+/** Whether the server refused an action because a check waits (409, `reason: "checkFirst"`). */
+export const isCheckFirstRefusal = (error: unknown): error is ApiError =>
+  error instanceof ApiError && (error.details?.data as { reason?: unknown } | undefined)?.reason === "checkFirst";
 
 export const fetchBotCheck = (): Promise<BotCheckAnswer> => post<BotCheckAnswer>(CHECK_PATH);
 

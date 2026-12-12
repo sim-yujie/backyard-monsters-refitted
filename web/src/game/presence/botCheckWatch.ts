@@ -93,6 +93,15 @@ export class BotCheckWatch {
     this.update();
   }
 
+  /**
+   * The server refused an action because a check waits (`checkFirst`): the
+   * client may not have heard of it yet (a check sent from the dashboard
+   * since the last ping), so it waits now, and shows.
+   */
+  remind(): void {
+    this.hear(true);
+  }
+
   /** Holds the watch for one game screen; the returned function gives it back. */
   hold(): () => void {
     this.holders += 1;

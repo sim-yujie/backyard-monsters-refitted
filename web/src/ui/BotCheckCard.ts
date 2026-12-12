@@ -6,7 +6,7 @@ import type { BotCheckView } from "@/game/presence/botCheckWatch";
 /** The card's plain words. */
 export const BOT_CHECK_TEXT = {
   title: "Quick check",
-  why: "Until you answer, you count as away: other players can attack your yard. Everything else keeps working.",
+  why: "Until you answer, building, training, collecting and attacks wait, and you count as away: other players can attack your yard.",
   retry: "Not quite. Here is a new picture.",
   failed: "Could not reach the server. Try again.",
   tooFast: "Too many tries in a minute. Wait a moment, then answer again.",
@@ -42,6 +42,8 @@ export class BotCheckCard {
   private view: BotCheckView | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
   private sending = false;
+  /** A line to show under the picture until the next tap ({@link nudge}). */
+  private note = "";
 
   constructor(
     private readonly host: HTMLElement,
@@ -119,7 +121,22 @@ export class BotCheckCard {
   hide(): void {
     this.stopTimer();
     this.view = null;
+    this.note = "";
     this.element.remove();
+  }
+
+  /**
+   * Says why the card is (back) up: an action was refused while the check
+   * waits. Shown under the picture until the next tap, also when the check
+   * itself comes a moment later.
+   */
+  nudge(text: string): void {
+    this.note = text;
+    if (this.view?.kind === "challenge" && !this.sending) this.line.textContent = text;
+    this.element.classList.remove("presence-check--nudge");
+    // Restart the attention pulse: the class comes off and back on in the next frame.
+    void this.element.offsetWidth;
+    this.element.classList.add("presence-check--nudge");
   }
 
   private render(): void {
@@ -139,12 +156,13 @@ export class BotCheckCard {
     this.name.textContent = challenge.name;
     this.reference.src = challenge.reference;
     this.picture.src = challenge.picture;
-    this.line.textContent = view.retry ? BOT_CHECK_TEXT.retry : "";
+    this.line.textContent = view.retry ? BOT_CHECK_TEXT.retry : this.note;
   }
 
   private async choose(option: string): Promise<void> {
     if (this.sending || this.view?.kind !== "challenge") return;
     this.sending = true;
+    this.note = "";
     this.setDisabled(true);
     try {
       // The watch shows what comes next: solved, a new picture, or the wait.

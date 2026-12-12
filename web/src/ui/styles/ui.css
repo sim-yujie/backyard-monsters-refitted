@@ -2832,6 +2832,31 @@ select option {
   cursor: wait;
 }
 
+/* A real action was refused while the check waits (owner, 12 Dec 2026): one
+   pulse of the danger edge says "this first". Not a move: the card is placed
+   with a transform. */
+.presence-check--nudge {
+  animation: presence-check-nudge 0.9s ease-out 1;
+}
+
+@keyframes presence-check-nudge {
+  0% {
+    box-shadow: var(--shadow-popup), 0 0 0 0 var(--colour-danger);
+  }
+  40% {
+    box-shadow: var(--shadow-popup), 0 0 0 6px var(--colour-danger);
+  }
+  100% {
+    box-shadow: var(--shadow-popup), 0 0 0 0 transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .presence-check--nudge {
+    animation: none;
+  }
+}
+
 /* Waiting out too many wrong answers: only the title and the countdown. */
 .presence-check--wait .presence-check__question,
 .presence-check--wait .presence-check__picture,

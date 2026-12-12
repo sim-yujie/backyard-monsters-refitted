@@ -10,6 +10,7 @@ import {
   postJson,
   requestsHeld,
   send,
+  SCRIPT_FLAG_HEADER,
   setAuthToken,
 } from "./http";
 
@@ -224,5 +225,30 @@ describe("the away screen's hold (patch 9.4)", () => {
     expect(requestsHeld()).toBe(false);
     await send("GET", "/api/:apiVersion/maintenance");
     expect(captured).toHaveLength(1);
+  });
+});
+
+describe("the script flag header (owner, 12 Dec 2026)", () => {
+  const sentHeaders: Headers[] = [];
+  beforeEach(() => {
+    sentHeaders.length = 0;
+    vi.stubGlobal("fetch", (_url: string, init: RequestInit) => {
+      sentHeaders.push(new Headers(init.headers));
+      return Promise.resolve(okResponse());
+    });
+  });
+
+  it("an ordinary browser sends none", async () => {
+    vi.stubGlobal("navigator", { ...navigator, webdriver: false });
+    await post("/api/:apiVersion/player/getinfo", { email: "a@b.com", password: "pw" });
+    expect(sentHeaders[0]?.get(SCRIPT_FLAG_HEADER)).toBeNull();
+  });
+
+  it("a browser driven by a script says so on every request, sign-in included", async () => {
+    vi.stubGlobal("navigator", { ...navigator, webdriver: true });
+    await post("/api/:apiVersion/player/getinfo", { email: "a@b.com", password: "pw" });
+    setAuthToken("t");
+    await post("/api/:apiVersion/bm/yard/bank", {});
+    expect(sentHeaders.map((h) => h.get(SCRIPT_FLAG_HEADER))).toEqual(["wd=1", "wd=1"]);
   });
 });

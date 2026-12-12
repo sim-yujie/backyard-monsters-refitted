@@ -185,4 +185,18 @@ describe("BotCheckWatch", () => {
     expect(fetches).toBe(0);
     expect(shown).toEqual([]);
   });
+
+  it("remind: an action refused for a check it had not heard of yet brings the check up", async () => {
+    watch.hold();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(watch.waiting).toBe(false);
+    watch.remind();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetches).toBe(1);
+    expect(shown).toEqual([{ kind: "challenge", challenge: check("k1"), retry: false }]);
+    // Already up: another refusal asks for nothing more.
+    watch.remind();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetches).toBe(1);
+  });
 });
