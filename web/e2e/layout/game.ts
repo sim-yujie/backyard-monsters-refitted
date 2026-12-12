@@ -984,28 +984,6 @@ export const openWastelandViewBar = async (page: Page, look: "modern" | "classic
   return true;
 };
 
-/**
- * Frostmaw's speaker box in the Frozen Wasteland's map room (owner, 12 Dec
- * 2026), his longest line, over the room's left dock, no yard picked; it
- * stays till closed.
- */
-export const openFrostmawSays = async (page: Page, look: "modern" | "classic"): Promise<boolean> => {
-  const opened = await page.evaluate(async (which) => {
-    const open = (globalThis as Record<string, unknown>)["__wastelandRoomPreview"];
-    if (typeof open !== "function") return false;
-    const shut = await (open as (look: string, pick: string | null, say: string) => Promise<() => void>)(which, null, "mapCleared");
-    (globalThis as Record<string, unknown>)["__repeatSheetClose"] = () => {
-      document.querySelector(".wl-room")?.remove();
-      shut();
-    };
-    return typeof shut === "function";
-  }, look);
-  if (!opened) return false;
-  await page.locator(".overlay__layer .wl-room .wl-room__frostmaw").first().waitFor({ timeout: 20_000 });
-  await page.locator(".overlay__layer .frostmaw-says:not([hidden]) .frostmaw-says__line").first().waitFor({ timeout: 10_000 });
-  return true;
-};
-
 export const openWastelandRoom = async (page: Page, look: "modern" | "classic"): Promise<boolean> => {
   const opened = await page.evaluate(async (which) => {
     const open = (globalThis as Record<string, unknown>)["__wastelandRoomPreview"];

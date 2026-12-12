@@ -13,14 +13,14 @@ import "@/ui/styles/frostmaw-says.css";
  *
  * It is no window: it covers nothing the player needs, takes no tap but its
  * own, and goes by itself after a few seconds (or on a tap). Bottom left,
- * above the dock, on the yard; in the Frozen Wasteland's map room the bubble
- * alone, its tail on his face in the dock (`WastelandRoomHud`).
+ * above the dock, on the yard. (After a Frozen Wasteland battle he speaks in
+ * Moloch's popup instead: `frostmawDialogue.ts`.)
  * Other pop-ups wait while it talks (`frostmawTalking`, `announcements.ts`
  * `screenTaken`), and it waits for them (its callers).
  */
 
-/** Where the box stands: over the yard's dock, or over the map room's. */
-export type SaysPlace = "yard" | "room";
+/** Where the box stands: over the yard's dock. */
+export type SaysPlace = "yard";
 
 /** How long the box stays, ms: long enough to read its words twice, at least 7 s. */
 export const sayingMs = (lines: readonly string[]): number =>
@@ -44,8 +44,8 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
 };
 
 /**
- * His head and shoulders in a square (the box's bust, the map room's dock
- * button): his face, or, `hidden`, his black silhouette with two lit eyes.
+ * His head and shoulders in a square (the box's bust, the popup's face after
+ * a Wasteland battle): his face, or, `hidden`, his black silhouette with two lit eyes.
  */
 export const frostmawFace = (hidden: boolean, classic = classicLook()): HTMLElement => {
   const crop = CROP[classic ? "classic" : "modern"];
@@ -81,7 +81,6 @@ export class FrostmawSays {
   private readonly name: HTMLElement;
   private readonly words: HTMLElement;
   private timer: ReturnType<typeof setTimeout> | null = null;
-  private last: FrostmawSaying | null = null;
 
   constructor(
     host: HTMLElement,
@@ -111,18 +110,12 @@ export class FrostmawSays {
     host.append(this.element);
   }
 
-  /** What he said last, for the map room's button to say again. */
-  get said(): FrostmawSaying | null {
-    return this.last;
-  }
-
   get shown(): boolean {
     return !this.element.hidden;
   }
 
   /** Says `saying` now, over whatever he was saying; it goes by itself after `ms` (default {@link sayingMs}). */
   say(saying: FrostmawSaying, ms = sayingMs(saying.lines)): void {
-    this.last = saying;
     this.element.classList.toggle("frostmaw-says--hidden", saying.hidden);
     this.element.setAttribute("aria-label", saying.speaker);
     this.bust.replaceChildren(frostmawFace(saying.hidden));

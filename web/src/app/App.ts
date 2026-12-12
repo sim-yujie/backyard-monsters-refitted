@@ -1,5 +1,4 @@
 import { Application, Container, UPDATE_PRIORITY } from "pixi.js";
-import type { FrostmawMoment } from "@/game/raid/frostmawLines";
 // Pixi teaches the renderer to draw each kind of object (tiling sprites,
 // meshes, text, bitmap text, nine-slice sprites, graphics) when that kind's
 // module first runs, and a renderer only learns the kinds known when it is
@@ -396,13 +395,12 @@ export class App {
       const dev = globalThis as Record<string, unknown>;
       // `__wastelandRoomPreview("classic")` opens the Frozen Wasteland's map room at its busiest, a yard's card
       // open, with no server (the layout check); it returns its close, which goes home to the yard.
-      // A third argument has Frostmaw say that moment's line on arrival, staying till closed (his speaker box's check).
-      dev["__wastelandRoomPreview"] = async (look: "modern" | "classic" = "modern", pick: string | null = "307", say: FrostmawMoment | null = null) => {
+      dev["__wastelandRoomPreview"] = async (look: "modern" | "classic" = "modern", pick: string | null = "307") => {
         const { previewState } = await import("@/ui/wasteland/roomPreview");
         const was = classicLook();
         setClassicLook(look === "classic");
         document.documentElement.dataset["skin"] = look === "classic" ? "flash" : "scrap";
-        handToRoom({ save: null, notice: null, owner: null, preview: { state: previewState(), pick, say } });
+        handToRoom({ save: null, notice: null, owner: null, preview: { state: previewState(), pick } });
         scenes.goTo(SceneName.WASTELAND);
         return () => {
           setClassicLook(was);

@@ -1,6 +1,5 @@
 import type { BaseLoadResponse, Resources } from "@/api/types";
 import type { WastelandState } from "@/api/wasteland";
-import type { FrostmawMoment } from "@/game/raid/frostmawLines";
 
 /**
  * The hand-over from the yard to the Frozen Wasteland's map room
@@ -18,12 +17,7 @@ export interface RoomEntry {
   /** The yard to pick on arrival (back from its View), or null. */
   readonly pick?: string | null;
   /** DEV only (the layout check, pictures): a map to show instead of the server's, and the yard to pick on it. */
-  readonly preview?: {
-    readonly state: WastelandState;
-    readonly pick: string | null;
-    /** Frostmaw's line to say on arrival, staying till closed (his speaker box's layout check). */
-    readonly say?: FrostmawMoment | null;
-  };
+  readonly preview?: { readonly state: WastelandState; readonly pick: string | null };
 }
 
 let pending: RoomEntry | null = null;

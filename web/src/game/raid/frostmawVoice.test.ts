@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { RaidResult } from "@/api/raid";
 import { FROSTMAW_LINES, HIDDEN_SPEAKER, FROSTMAW_SPEAKER, type FrostmawMoment } from "./frostmawLines";
-import { enterDue, frostmawSaying, landingMoment, markEnterSaid, raidTaunt, sceneMoment } from "./frostmawVoice";
+import { frostmawSaying, landingMoment, raidTaunt, sceneMoment } from "./frostmawVoice";
 import { runRaidAftermath, type RaidAftermathView } from "./raidAftermath";
 
 /** Frostmaw's voice (owner, 12 Dec 2026): when he speaks, and that every line comes from the one file. */
@@ -13,7 +13,6 @@ const MOMENTS: readonly FrostmawMoment[] = [
   "step3",
   "step4",
   "step5",
-  "enter",
   "yardWon",
   "yardLost",
   "keepCleared",
@@ -39,7 +38,7 @@ describe("Frostmaw's lines", () => {
       expect(saying.lines.join(" ")).not.toMatch(/frostmaw|krampus|wasteland|rift/i);
     }
     expect(frostmawSaying("step5")).toMatchObject({ speaker: FROSTMAW_SPEAKER, hidden: false });
-    expect(frostmawSaying("enter")).toMatchObject({ speaker: FROSTMAW_SPEAKER, hidden: false });
+    expect(frostmawSaying("yardWon")).toMatchObject({ speaker: FROSTMAW_SPEAKER, hidden: false });
   });
 
   it("never names the Wasteland in the chain's lines (it may be switched off)", () => {
@@ -74,19 +73,6 @@ describe("when he speaks", () => {
     expect(landingMoment({ cleared: true, throneCleared: false, ring: 0, mapCleared: true })).toBe("mapCleared");
     // An older server, with no ring: a yard.
     expect(landingMoment({ cleared: true, throneCleared: false })).toBe("yardWon");
-  });
-});
-
-describe("his greeting in the map room", () => {
-  afterEach(() => localStorage.clear());
-
-  it("is due once a day", () => {
-    const morning = new Date(2026, 11, 12, 9);
-    expect(enterDue("55", morning)).toBe(true);
-    markEnterSaid("55", morning);
-    expect(enterDue("55", new Date(2026, 11, 12, 22))).toBe(false);
-    expect(enterDue("56", morning)).toBe(true);
-    expect(enterDue("55", new Date(2026, 11, 13, 0, 5))).toBe(true);
   });
 });
 
