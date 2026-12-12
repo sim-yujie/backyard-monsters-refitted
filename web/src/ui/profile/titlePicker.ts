@@ -27,7 +27,7 @@ export const titleRow = (own: boolean, shown: string | null, onChange: () => voi
   if (shown) row.append(titleChip(shown, "profile__title"));
   else row.append(el("span", "profile__title profile__title--none", "No title"));
   if (own) {
-    const change = el("button", "btn profile__title-change", "Change");
+    const change = el("button", "btn profile__title-change", "Change title");
     change.type = "button";
     change.setAttribute("aria-label", "Change your title");
     change.addEventListener("click", onChange);
@@ -43,7 +43,7 @@ export const titleRow = (own: boolean, shown: string | null, onChange: () => voi
  */
 export const titlePicker = (done: () => void): HTMLElement => {
   const box = el("div", "title-picker");
-  box.append(el("p", "title-picker__hint", "Pick the title others see next to your name."));
+  box.append(el("p", "title-picker__hint", "Choose an earned title to show with your name."));
   const list = el("ul", "title-picker__list");
   const choices: (string | null)[] = [...DEMO_EARNED_TITLES, null];
   for (const title of choices) {
@@ -53,7 +53,7 @@ export const titlePicker = (done: () => void): HTMLElement => {
     const on = title === demoShown;
     pick.classList.toggle("title-picker__pick--on", on);
     pick.setAttribute("aria-pressed", String(on));
-    pick.append(title ? titleChip(title) : el("span", "title-picker__none", "None"));
+    pick.append(title ? titleChip(title) : el("span", "title-picker__none", "No title"));
     if (on) pick.append(el("span", "title-picker__on", "Showing"));
     pick.addEventListener("click", () => {
       demoShown = title;

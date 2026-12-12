@@ -11,21 +11,19 @@
 /* ── Title chip colours: per look, per skin (Modern steel / Classic parchment) ── */
 
 :root[data-chatlook="a"] {
-  --title-bg: #653c78;
-  --title-ink: #efe2f7;
-  --title-edge: #c9a24a;
+  --title-bg: #59416d;
+  --title-ink: #eadcf2;
 }
 
 :root[data-chatlook="a"][data-skin="flash"] {
-  --title-bg: #dfc8e8;
-  --title-ink: #4a1f5c;
-  --title-edge: #9a7440;
+  --title-bg: #e4d3eb;
+  --title-ink: #4b285b;
 }
 
 :root[data-chatlook="b"] {
-  --title-bg: #70449a;
-  --title-ink: #fff6e0;
-  --title-edge: #d19a2e;
+  --title-bg: #5e3f7a;
+  --title-ink: #f3e6ff;
+  --title-edge: #b8892e;
 }
 
 :root[data-chatlook="b"][data-skin="flash"] {
@@ -35,15 +33,13 @@
 }
 
 :root[data-chatlook="c"] {
-  --title-bg: #a85a18;
-  --title-ink: #fff6e0;
-  --title-edge: #f2c14e;
+  --title-bg: #6e5a2e;
+  --title-ink: #f6e7b8;
 }
 
 :root[data-chatlook="c"][data-skin="flash"] {
-  --title-bg: #f2cf79;
+  --title-bg: #e8d3a6;
   --title-ink: #4a2a0a;
-  --title-edge: #c25a12;
 }
 
 /* ── The title chip (chat and the profile mock) ───────────────────────── */
@@ -68,28 +64,25 @@
   vertical-align: middle;
 }
 
-/* A: a clipped-corner enamel ticket. */
+/* A: a flat enamel tag (astra round 1: quieter than the GM chip, not a button). */
 :root[data-chatlook="a"] .title-chip {
-  padding: 0 7px;
-  box-shadow: inset 0 0 0 1px var(--title-edge);
-  clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+  padding: 0 6px;
+  border-radius: 3px;
 }
 
 /* B: a ribbon with notched ends, gold edging top and bottom. */
 :root[data-chatlook="b"] .title-chip {
   padding: 0 13px;
   box-shadow:
-    inset 0 2px 0 var(--title-edge),
-    inset 0 -2px 0 var(--title-edge);
+    inset 0 1px 0 var(--title-edge),
+    inset 0 -1px 0 var(--title-edge);
   clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 50%, 100% 100%, 0 100%, 7px 50%);
 }
 
-/* C: a rounded enamel plate with a bright rim. */
+/* C: a flat muted-gold plate (astra round 1: no rim, no shine). */
 :root[data-chatlook="c"] .title-chip {
-  border: 1.5px solid var(--title-edge);
-  border-radius: 5px;
-  line-height: 17px;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35);
+  padding: 0 6px;
+  border-radius: 3px;
 }
 
 /* ── Shared: open lines ───────────────────────────────────────────────── */
@@ -102,9 +95,11 @@
   vertical-align: -5px;
 }
 
+/* The picture is a block inside its frame, so the frame's baseline is its
+   bottom edge and "vertical-align: -5px" sits it on the text as today's does. */
 .chat-box--look .chat-line--look .chat-line__avatar > .chat-line__pic {
+  display: block;
   margin: 0;
-  vertical-align: top;
 }
 
 .chat-box--look .chat-line--look .chat-line__lvl {
@@ -182,8 +177,18 @@
   line-height: 22px;
 }
 
-.chat-box--look-a .chat-line--look :is(.chat-line__head, .chat-line__honours) {
+.chat-box--look-a .chat-line--look .chat-line__head {
   display: inline;
+}
+
+/* Title and alliance move as one piece: never split across lines. */
+.chat-box--look-a.chat-box--open .chat-line--look .chat-line__honours {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  margin-left: 6px;
+  vertical-align: middle;
 }
 
 .chat-box--look-a.chat-box--open .chat-line--look .chat-line__avatar {
@@ -196,17 +201,16 @@
 }
 
 .chat-box--look-a.chat-box--open .chat-line--look .title-chip {
+  flex: none;
   max-width: 152px;
-  margin-left: 4px;
 }
 
 .chat-box--look-a.chat-box--open .chat-line--look .chat-line__ally {
-  max-width: 124px;
-  margin-left: 4px;
+  max-width: 110px;
 }
 
 .chat-box--look-a.chat-box--open .chat-line--look .chat-line__body {
-  margin-left: 6px;
+  margin-left: 10px;
 }
 
 /* ── B: a player header, honours under the name, then the words ─────── */
@@ -289,14 +293,14 @@
 .chat-box--look-b.chat-box--open .chat-line--look .chat-line__honours {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
   padding-left: 36px;
 }
 
 .chat-box--look-b.chat-box--open .chat-line--look .title-chip {
   flex: none;
-  max-width: 176px;
+  max-width: 45%;
 }
 
 .chat-box--look-b.chat-box--open .chat-line--look .chat-line__ally {
@@ -358,7 +362,14 @@
   margin-right: 0.35em;
 }
 
-/* Desktop: the three newest lines. */
+/* Desktop: the three newest lines, one row each (astra round 1). */
+.chat-box--look:not(.chat-box--open) .chat-line--look {
+  overflow: hidden;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .chat-box--look:not(.chat-box--open) .chat-line:not(:nth-last-child(-n + 3)) {
   display: none;
 }
@@ -493,4 +504,114 @@
 :root[data-chatlook] .title-picker__back {
   align-self: flex-start;
   min-height: 44px;
+}
+
+/* ── Round 2 (astra round 1): C on a narrow panel, touch, contrast ───── */
+
+/* C on a phone: a narrower rail, a smaller picture, an alliance on two lines. */
+@media (max-width: 620px), (max-height: 500px) {
+  .chat-box--look-c.chat-box--open .chat-line--look {
+    grid-template-columns: 104px minmax(0, 1fr);
+  }
+
+  .chat-box--look-c.chat-box--open .chat-line--look .chat-line__avatar .chat-line__pic {
+    width: 24px;
+    height: 24px;
+  }
+
+  .chat-box--look-c.chat-box--open .chat-line--look :is(.chat-line__name, .title-chip, .chat-line__ally) {
+    max-width: 104px;
+  }
+}
+
+.chat-box--look-c.chat-box--open .chat-line--look .chat-line__ally {
+  align-items: flex-start;
+}
+
+.chat-box--look-c.chat-box--open .chat-line--look .chat-line__ally-name {
+  display: -webkit-box;
+  line-height: 15px;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* Phone on its side: less air between lines, so more of the room shows. */
+@media (max-height: 500px) {
+  .chat-box--look-b.chat-box--open .chat-line--look,
+  .chat-box--look-c.chat-box--open .chat-line--look {
+    padding-top: 4px;
+    padding-bottom: 4px;
+    row-gap: 2px;
+  }
+}
+
+/* Touch: the room tabs and the World chat tab answer a 44px-tall finger
+   (an invisible band around them; their look stays the same). */
+@media (pointer: coarse) {
+  .chat-box--look :is(.chat-box__tab, .chat-box__room) {
+    position: relative;
+  }
+
+  .chat-box--look :is(.chat-box__tab, .chat-box__room)::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: 0;
+    left: 0;
+    height: 44px;
+    transform: translateY(-50%);
+  }
+
+  :root[data-chatlook] .profile__title-change {
+    min-height: 44px;
+  }
+}
+
+/* Contrast: Classic's names a deeper orange; Modern's placeholder lighter;
+   Global's notice smaller and plainer, Classic's on a lighter fill. */
+:root[data-skin="flash"] .chat-box--look.chat-box--open {
+  --chat-name: #974300;
+}
+
+:root:not([data-skin="flash"]) .chat-box--look .chat-box__input::placeholder {
+  color: #b8c2cc;
+}
+
+.chat-box--look .chat-box__rule {
+  padding: 4px 8px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+:root[data-skin="flash"] .chat-box--look .chat-box__rule {
+  background: #e8d7b0;
+  color: #594026;
+}
+
+/* The strip under a picked speaker: their title and whole alliance name. */
+.chat-box--look .chat-box__player-honours {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.chat-box--look .chat-box__player-ally {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--colour-text-muted, currentColor);
+}
+
+/* The profile: Change title under the title; Classic's picker rows lighter. */
+:root[data-chatlook] .profile__title-row {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+:root[data-chatlook][data-skin="flash"] .title-picker__pick:not(.title-picker__pick--on) {
+  background: #e8d7b0;
 }

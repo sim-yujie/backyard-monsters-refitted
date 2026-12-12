@@ -43,7 +43,7 @@ export interface SpeakerDecor {
  * neither.
  */
 const DEMO: Readonly<Record<number, SpeakerDecor>> = {
-  2503: { title: "Deep Diver", alliance: { name: "Backyard Brawlers", image: 5 } },
+  2503: { title: "Deep Diver", alliance: { name: "Justice League", image: 4 } },
   2505: { title: "Pumpkin King", alliance: { name: "The Very Long Alliance Name X", image: 7 } },
   9101: { title: "Wave Breaker", alliance: { name: "Goo Gang", image: 3 } },
   9104: { title: "Last One Standing", alliance: { name: "Lava Lords United Forever!!", image: 18 } },

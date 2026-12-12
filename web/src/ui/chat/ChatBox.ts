@@ -703,6 +703,7 @@ export class ChatBox {
     name.title = CHAT_STRIP_TEXT.profile(line.name);
     name.setAttribute("aria-label", CHAT_STRIP_TEXT.profile(line.name));
     name.addEventListener("click", () => void openProfile({ container: modalLayer(), userid: line.userId }));
+    if (this.look !== "off") this.stripHonours(name, line);
 
     const actions = document.createElement("div");
     actions.className = "chat-box__actions";
@@ -779,6 +780,30 @@ export class ChatBox {
     } else {
       this.player.replaceChildren(name, actions, close);
     }
+  }
+
+  /**
+   * A design-round look's strip (`chatLook.ts`): the speaker's title and
+   * their alliance's whole name under the name (a chat line cuts a long one).
+   */
+  private stripHonours(name: HTMLElement, line: ChatLine): void {
+    const decor = decorOf(line.userId);
+    if (!decor.title && !decor.alliance) return;
+    const honours = document.createElement("span");
+    honours.className = "chat-box__player-honours";
+    if (decor.title) honours.append(titleChip(decor.title));
+    if (decor.alliance) {
+      const ally = document.createElement("span");
+      ally.className = "chat-box__player-ally";
+      const shield = document.createElement("img");
+      shield.src = shieldUrl(decor.alliance.image, "small");
+      shield.alt = "";
+      shield.width = 16;
+      shield.height = 16;
+      ally.append(shield, decor.alliance.name);
+      honours.append(ally);
+    }
+    name.append(honours);
   }
 
   private button(label: string, onClick: () => void, variant?: string): HTMLButtonElement {
