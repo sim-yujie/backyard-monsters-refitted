@@ -17,7 +17,7 @@ import { icon, type IconName } from "./icons";
 import { errorWords } from "./shiny";
 import type { ResultWithChecks } from "./botCheckApi";
 import { BotCheckSwitchesView } from "./botCheckSwitches";
-import { checkTimesFlags, devicesChip } from "./suspiciousChecks";
+import { checkTimesFlags, devicesChip, turnstileChip, turnstileTotalsLine } from "./suspiciousChecks";
 
 /**
  * The Suspicious play tab (owner, 1 Dec 2026): who may be using bots,
@@ -247,6 +247,22 @@ export class SuspiciousSection {
           (r as ResultWithChecks).checks?.blocks ?? [],
           false,
           "checks.blocks",
+        ),
+        this.flagList(
+          r,
+          "Failed picture checks",
+          "Marked \"failed check\": 3 wrong answers in a row, then a 10-minute wait with real actions paused. Times in UTC.",
+          (r as ResultWithChecks).checks?.failed ?? [],
+          true,
+          "checks.failed",
+        ),
+        this.flagList(
+          r,
+          "Turnstile check (invisible)",
+          turnstileTotalsLine(r as ResultWithChecks),
+          (r as ResultWithChecks).turnstile?.trouble ?? [],
+          true,
+          "turnstile.trouble",
         ),
         this.flagList(
           r,
@@ -571,6 +587,7 @@ export class SuspiciousSection {
       h("span", { class: "chip chip-quiet" }, `#${userid}`),
       player?.level ? h("span", { class: "chip chip-quiet", attrs: { title: "Main yard level" } }, `Lv ${player.level}`) : null,
       devicesChip(r as ResultWithChecks, userid),
+      turnstileChip(r as ResultWithChecks, userid),
       fresh ? h("span", { class: "chip chip-warn", attrs: { title: `Account made ${player!.madeAt!.slice(0, 10)}` } }, "New") : null,
       player?.banned ? h("span", { class: "chip chip-bad" }, "Banned") : null,
     ];

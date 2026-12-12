@@ -41,6 +41,21 @@ const result: ResultWithChecks = {
       { userid: 101, raised: 3, solved: 2, wrong: 1, solveSecs: [4, 95], medianSecs: 4, fastestSecs: 4, rules: { longday: 2, regular: 1 } },
     ],
     blocks: [{ userid: 102, check: "scriptFlag", why: "2 sign-ins refused (03:10-03:12 UTC); browser: HeadlessChrome/131" }],
+    failed: [
+      {
+        userid: 102,
+        check: "failedCheck",
+        why: "Failed check once (3 wrong answers in a row, then a 10-minute wait): 14:05 UTC",
+      },
+    ],
+  },
+  turnstile: {
+    totals: { players: 3, pass: 9, fail: 2, error: 0, missing: 1, notConfigured: 0 },
+    perAccount: {
+      "101": { pass: 5, fail: 0, error: 0, missing: 0, notConfigured: 0, lastFailAt: null, lastCodes: "" },
+      "102": { pass: 1, fail: 2, error: 0, missing: 1, notConfigured: 0, lastFailAt: 1_797_000_000, lastCodes: "invalid-input-response" },
+    },
+    trouble: [{ userid: 102, check: "turnstile", why: "1 passed, 2 failed (last 14:40 UTC), 1 missing token; codes: invalid-input-response" }],
   },
   devices: {
     perAccount: {
@@ -53,7 +68,7 @@ const result: ResultWithChecks = {
 
 const panel = (over = {}) => ({
   error: 0,
-  switches: { scriptFlagBlock: true, longDayChecks: true },
+  switches: { scriptFlagBlock: true, longDayChecks: true, turnstile: true },
   updatedAt: null,
   updatedBy: null,
   liveServer: true,
@@ -132,11 +147,17 @@ describe("the words", () => {
 });
 
 describe("the Suspicious play tab's bot check parts", () => {
-  it("shows the two switches, and says when this server is not the live game", async () => {
-    answers["GET /admin/botchecks"] = [200, panel({ liveServer: false })];
+  it("shows the three switches, and says when this server is not the live game or has no Turnstile key", async () => {
+    answers["GET /admin/botchecks"] = [200, panel({ liveServer: false, turnstileConfigured: false })];
     await mount();
     const switches = [...document.querySelectorAll(".botcheck-switch")];
-    expect(switches.map((el) => el.querySelector("strong")!.textContent)).toEqual(["Script-flag block", "Long-day checks"]);
+    expect(switches.map((el) => el.querySelector("strong")!.textContent)).toEqual([
+      "Script-flag block",
+      "Long-day checks",
+      "Turnstile check (record only)",
+    ]);
+    expect(switches[2]!.textContent).toContain("never blocks anyone");
+    expect(switches[2]!.textContent).toContain("Not configured");
     for (const row of switches) {
       expect(row.querySelector('[data-value="on"]')!.getAttribute("aria-pressed")).toBe("true");
       expect(row.querySelector('[data-value="off"]')!.getAttribute("aria-pressed")).toBe("false");
@@ -178,6 +199,23 @@ describe("the Suspicious play tab's bot check parts", () => {
     expect(most.querySelector(".sus-list-title .chip-warn")).toBeNull();
   });
 
+  it("lists failed checks with their time, and the Turnstile fails with the day's totals", async () => {
+    await mount();
+    const failed = document.querySelector('[data-list="checks.failed"]')!;
+    expect(failed.textContent).toContain("Failed picture checks");
+    expect(failed.textContent).toContain("tester_b");
+    expect(failed.textContent).toContain("Failed check once (3 wrong answers in a row, then a 10-minute wait): 14:05 UTC");
+    const ts = document.querySelector('[data-list="turnstile.trouble"]')!;
+    expect(ts.textContent).toContain("Record only: nobody is blocked. This day 3 players: 9 passed, 2 failed, 1 missing token, 0 error.");
+    expect(ts.textContent).toContain("2 failed (last 14:40 UTC)");
+    const chip = (userid: number) => document.querySelector(`[data-player="${userid}"] .sus-turnstile`);
+    expect(chip(102)!.textContent).toBe("Turnstile 1 ok · 2 fail · 1 missing");
+    expect(chip(102)!.classList.contains("chip-warn")).toBe(true);
+    expect(chip(102)!.getAttribute("title")).toContain("Codes: invalid-input-response.");
+    expect(chip(101)!.textContent).toBe("Turnstile 5 ok");
+    expect(chip(103)).toBeNull();
+  });
+
   it("shows each named account's networks and devices beside its name", async () => {
     await mount();
     const chip = (userid: number) => document.querySelector(`[data-player="${userid}"] .sus-devices`);
@@ -191,9 +229,12 @@ describe("the Suspicious play tab's bot check parts", () => {
     const old: SuspiciousResult = { ...result };
     delete (old as ResultWithChecks).checks;
     delete (old as ResultWithChecks).devices;
+    delete (old as ResultWithChecks).turnstile;
     (answers["GET /admin/suspicious"]![1] as { scan: { result: SuspiciousResult } }).scan.result = old;
     await mount();
     expect(document.querySelector('[data-list="checks.times"]')!.textContent).toContain("Nobody.");
     expect(document.querySelector(".sus-devices")).toBeNull();
+    expect(document.querySelector('[data-list="checks.failed"]')!.textContent).toContain("Nobody.");
+    expect(document.querySelector(".sus-turnstile")).toBeNull();
   });
 });

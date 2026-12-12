@@ -37,6 +37,14 @@ export const API_VERSION: string = import.meta.env.VITE_API_VERSION ?? "v1.6.1-b
 export const TURNSTILE_SITE_KEY: string = import.meta.env.TURNSTILE_SITE_KEY?.trim() ?? "";
 
 /**
+ * Cloudflare Turnstile site key of the INVISIBLE widget the game runs once it
+ * has loaded and every 30 minutes after (owner, 12 Dec 2026; record only,
+ * `game/presence/playTurnstile.ts`). A different widget from the sign-up
+ * form's. Empty: no widget, and the game tells the server it has no key.
+ */
+export const TURNSTILE_INVISIBLE_SITE_KEY: string = import.meta.env.VITE_TURNSTILE_INVISIBLE_SITE_KEY?.trim() ?? "";
+
+/**
  * Where the sign-up form's Terms and Privacy Policy links go (issue #213). By
  * default the placeholder pages this client ships (`terms.html`,
  * `privacy.html`), until the real documents exist.

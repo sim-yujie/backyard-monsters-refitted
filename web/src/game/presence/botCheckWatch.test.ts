@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { BotCheckAnswer, BotCheckChallenge } from "@/api/botCheck";
+import type { BotCheckAnswer, BotCheckChallenge, BotCheckTap } from "@/api/botCheck";
 import { BotCheckWatch, RETRY_MS, type BotCheckView } from "./botCheckWatch";
 
 /**
  * The in-game check (#273): heard from `checkPending`, asked for once there
- * is a screen to show it on, answered by a tap; a wrong tap shows the next
- * check, too many a wait and then a new check.
+ * is a screen to show it on, answered with the player's taps; a wrong answer
+ * shows the next check, three in a row a wait and then a new check.
  */
 
 const T0_MS = 1_900_000_000_000;
@@ -16,17 +16,18 @@ const serverNow = () => Math.floor(Date.now() / 1000) + SKEW_S;
 
 const check = (id: string): BotCheckChallenge => ({
   id,
-  prompt: "How many of these are in the picture?",
-  name: "Pokey",
-  reference: "data:image/webp;base64,AA",
+  prompt: "Tap every one of these in the picture, then press Done.",
+  reference: "data:image/png;base64,AA",
   picture: "data:image/png;base64,AA",
+  width: 480,
+  height: 300,
 });
 
 let shown: BotCheckView[];
 let hides: number;
 let account: string | null;
 let fetchAnswer: () => Promise<BotCheckAnswer>;
-let answerFor: (challenge: string, option: string) => Promise<BotCheckAnswer>;
+let answerFor: (challenge: string, taps: readonly BotCheckTap[]) => Promise<BotCheckAnswer>;
 let fetches: number;
 let watch: BotCheckWatch;
 
@@ -44,7 +45,7 @@ beforeEach(() => {
       fetches += 1;
       return fetchAnswer();
     },
-    answer: (challenge, option) => answerFor(challenge, option),
+    answer: (challenge, taps) => answerFor(challenge, taps),
     onShow: (view) => shown.push(view),
     onHide: () => {
       hides += 1;
@@ -94,13 +95,13 @@ describe("BotCheckWatch", () => {
     watch.hold();
     watch.hear(true);
     await vi.advanceTimersByTimeAsync(0);
-    const sent: string[][] = [];
-    answerFor = async (challenge, option) => {
-      sent.push([challenge, option]);
+    const sent: [string, readonly BotCheckTap[]][] = [];
+    answerFor = async (challenge, taps) => {
+      sent.push([challenge, taps]);
       return { error: 0, checkPending: false, solved: true };
     };
-    await watch.choose("3");
-    expect(sent).toEqual([["k1", "3"]]);
+    await watch.choose([[10, 20], [300, 200]]);
+    expect(sent).toEqual([["k1", [[10, 20], [300, 200]]]]);
     expect(hides).toBe(1);
     expect(watch.showing).toBe(false);
     expect(watch.waiting).toBe(false);
@@ -111,7 +112,7 @@ describe("BotCheckWatch", () => {
     watch.hear(true);
     await vi.advanceTimersByTimeAsync(0);
     answerFor = async () => ({ error: 0, checkPending: true, solved: false, challenge: check("k2") });
-    await watch.choose("1");
+    await watch.choose([[1, 1]]);
     expect(shown.at(-1)).toEqual({ kind: "challenge", challenge: check("k2"), retry: true });
     expect(hides).toBe(0);
   });
@@ -120,13 +121,13 @@ describe("BotCheckWatch", () => {
     watch.hold();
     watch.hear(true);
     await vi.advanceTimersByTimeAsync(0);
-    const until = serverNow() + 120;
+    const until = serverNow() + 600;
     answerFor = async () => ({ error: 0, now: serverNow(), checkPending: true, solved: false, cooldownUntil: until });
-    await watch.choose("1");
-    expect(shown.at(-1)).toEqual({ kind: "wait", until: T0_MS + 120_000 });
+    await watch.choose([[1, 1]]);
+    expect(shown.at(-1)).toEqual({ kind: "wait", until: T0_MS + 600_000 });
 
     fetchAnswer = async () => ({ error: 0, now: serverNow(), checkPending: true, challenge: check("k3") });
-    await vi.advanceTimersByTimeAsync(119_000);
+    await vi.advanceTimersByTimeAsync(599_000);
     expect(fetches).toBe(1);
     await vi.advanceTimersByTimeAsync(1_000);
     expect(fetches).toBe(2);
@@ -140,10 +141,10 @@ describe("BotCheckWatch", () => {
     answerFor = async () => {
       throw new Error("offline");
     };
-    await expect(watch.choose("1")).rejects.toThrow("offline");
+    await expect(watch.choose([[1, 1]])).rejects.toThrow("offline");
     expect(watch.showing).toBe(true);
     answerFor = async () => ({ error: 0, checkPending: false, solved: true });
-    await watch.choose("2");
+    await watch.choose([[2, 2]]);
     expect(watch.showing).toBe(false);
   });
 

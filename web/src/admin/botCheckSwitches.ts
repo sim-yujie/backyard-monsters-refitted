@@ -27,6 +27,11 @@ export const SWITCH_WORDS: readonly SwitchWords[] = [
     title: "Long-day checks",
     what: "A picture check after 12 hours of play in a day (UTC), then every 2 more hours.",
   },
+  {
+    key: "turnstile",
+    title: "Turnstile check (record only)",
+    what: "An invisible Cloudflare check when the game loads and every 30 minutes. It only records pass, fail and missing per player for the report; it never blocks anyone. Off: no Cloudflare script loads.",
+  },
 ];
 
 export interface BotCheckSwitchOptions {
@@ -93,6 +98,9 @@ export class BotCheckSwitchesView {
               h("p", { class: "hint" }, what),
               key === "scriptFlagBlock" && !panel.liveServer
                 ? h("p", { class: "hint" }, "This server is not the live game, so the block never acts here (tests keep working).")
+                : null,
+              key === "turnstile" && panel.turnstileConfigured === false
+                ? h("p", { class: "hint" }, "Not configured: this server has no TURNSTILE_INVISIBLE_SECRET_KEY, so every result counts as \"not configured\".")
                 : null,
             ),
             h(

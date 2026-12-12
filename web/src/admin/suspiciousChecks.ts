@@ -61,3 +61,36 @@ export const devicesChip = (r: ResultWithChecks, userid: number): HTMLElement | 
     `${plural(d.networks, "network")} · ${plural(d.devices, "device")}`,
   );
 };
+
+/**
+ * "Turnstile 3 ok · 1 fail" beside a player's name (record only, owner,
+ * 12 Dec 2026): the invisible Cloudflare check's results that day. The title
+ * says the rest: errors, missing tokens, the last fail's time and codes.
+ */
+export const turnstileChip = (r: ResultWithChecks, userid: number): HTMLElement | null => {
+  const c = r.turnstile?.perAccount[String(userid)];
+  if (!c) return null;
+  const bad = c.fail + c.missing;
+  const title = [
+    `Invisible Turnstile check that day (record only): ${c.pass} passed, ${c.fail} failed, ${c.missing} missing token, ${c.error} error, ${c.notConfigured} not configured.`,
+    c.lastFailAt ? `Last fail ${new Date(c.lastFailAt * 1000).toISOString().slice(11, 16)} UTC.` : "",
+    c.lastCodes ? `Codes: ${c.lastCodes}.` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const words = [`${c.pass} ok`, c.fail ? `${c.fail} fail` : "", c.missing ? `${c.missing} missing` : "", c.error ? `${c.error} error` : ""]
+    .filter(Boolean)
+    .join(" · ");
+  return h("span", { class: `chip ${bad ? "chip-warn" : "chip-quiet"} sus-turnstile`, attrs: { title } }, `Turnstile ${words}`);
+};
+
+/** The day's Turnstile totals in a line, for the list's description. */
+export const turnstileTotalsLine = (r: ResultWithChecks): string => {
+  const t = r.turnstile?.totals;
+  if (!t || t.players === 0) return "Record only. No results this day (switch off, or nobody played since it shipped).";
+  return (
+    `Record only: nobody is blocked. This day ${plural(t.players, "player")}: ${t.pass} passed, ${t.fail} failed, ` +
+    `${t.missing} missing token, ${t.error} error${t.notConfigured ? `, ${t.notConfigured} not configured (no secret key on the server)` : ""}. ` +
+    "Listed: players with a fail, error or missing token."
+  );
+};

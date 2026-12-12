@@ -26,7 +26,10 @@ export interface TurnstileRenderOptions {
   theme?: "light" | "dark" | "auto";
   callback?: (token: string) => void;
   "expired-callback"?: () => void;
-  "error-callback"?: () => void;
+  /** Cloudflare passes an error code. */
+  "error-callback"?: (code?: string) => void;
+  /** What to do when a token runs out: `manual` leaves it to the page. */
+  "refresh-expired"?: "auto" | "manual" | "never";
 }
 
 const loadedApi = (): TurnstileApi | undefined =>

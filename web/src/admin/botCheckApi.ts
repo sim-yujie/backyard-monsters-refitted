@@ -5,7 +5,7 @@ import { adminGet, adminPost, type Envelope, type SuspiciousFlag, type Suspiciou
  * 12 Dec 2026), apart from `api.ts` so the tab's other work merges cleanly.
  *
  *   GET  /api/:apiVersion/admin/botchecks   the on/off switches
- *   POST /api/:apiVersion/admin/botchecks   { scriptFlagBlock?, longDayChecks? }
+ *   POST /api/:apiVersion/admin/botchecks   { scriptFlagBlock?, longDayChecks?, turnstile? }
  *
  * (server: `controllers/admin/botCheckSwitches.ts`). The scan's new parts
  * (`services/suspicious/checkTimes.ts`, `devices.ts`) are absent from scans
@@ -19,6 +19,8 @@ export interface BotCheckSwitches {
   scriptFlagBlock: boolean;
   /** A picture check after 12 hours of play in a day, then every 2 hours. */
   longDayChecks: boolean;
+  /** The invisible Turnstile check while the game is open (record only). */
+  turnstile: boolean;
 }
 
 export interface BotCheckSwitchPanel {
@@ -27,6 +29,8 @@ export interface BotCheckSwitchPanel {
   updatedBy: number | null;
   /** This server is the live game: the script-flag block can act here. */
   liveServer: boolean;
+  /** This server has the invisible Turnstile widget's secret key (absent before part 2). */
+  turnstileConfigured?: boolean;
 }
 
 export const fetchBotCheckSwitches = (): Promise<Envelope<BotCheckSwitchPanel>> => adminGet(`${ADMIN}/botchecks`);
@@ -56,8 +60,28 @@ export interface AccountDevices {
   kinds: string[];
 }
 
+/** One player's invisible Turnstile results (record only). */
+export interface TurnstileCounts {
+  pass: number;
+  fail: number;
+  error: number;
+  missing: number;
+  notConfigured: number;
+  /** Unix seconds of the last fail. */
+  lastFailAt: number | null;
+  lastCodes: string;
+}
+
+/** The scan's Turnstile part: the day's totals, each named player's counts, and players with fails. */
+export interface TurnstileDay {
+  totals: { players: number; pass: number; fail: number; error: number; missing: number; notConfigured: number };
+  perAccount: Record<string, TurnstileCounts>;
+  trouble: SuspiciousFlag[];
+}
+
 /** A scan with the 12 Dec 2026 parts, when it has them. */
 export type ResultWithChecks = SuspiciousResult & {
-  checks?: { times: CheckTimes[]; blocks: SuspiciousFlag[] };
+  checks?: { times: CheckTimes[]; blocks: SuspiciousFlag[]; failed?: SuspiciousFlag[] };
+  turnstile?: TurnstileDay;
   devices?: { perAccount: Record<string, AccountDevices>; most: SuspiciousFlag[] };
 };
