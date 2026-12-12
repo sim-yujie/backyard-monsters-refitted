@@ -2791,8 +2791,8 @@ select option {
 .presence-check__stage {
   position: relative;
   flex: none;
-  width: min(100%, calc((100vh - var(--hud-height) - 11rem) * 1.6));
-  width: min(100%, calc((100dvh - var(--hud-height) - 11rem) * 1.6));
+  width: min(100%, calc((100vh - var(--hud-height) - 19rem) * 1.6));
+  width: min(100%, calc((100dvh - var(--hud-height) - 19rem) * 1.6));
   min-width: min(100%, 16rem);
   aspect-ratio: 480 / 300;
   margin-inline: auto;
@@ -2865,6 +2865,61 @@ select option {
 .presence-check__done:disabled,
 .presence-check__undo:disabled {
   cursor: default;
+}
+
+/* A phone on its side (the game's short-screen layout, height 500 px or
+   less): the words, Undo and Done in a column beside the picture, which takes
+   the card's full height, so everything shows without scrolling. */
+@media (max-height: 500px) and (min-width: 600px) {
+  .presence-check {
+    display: grid;
+    grid-template-columns: minmax(12rem, 1fr) auto;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    column-gap: var(--space-3);
+    width: min(96vw, 56rem);
+  }
+
+  .presence-check__title,
+  .presence-check__question,
+  .presence-check__line,
+  .presence-check__actions {
+    grid-column: 1;
+  }
+
+  .presence-check__question {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+  }
+
+  .presence-check__reference {
+    width: 56px;
+    height: 56px;
+  }
+
+  .presence-check__line {
+    align-self: start;
+  }
+
+  .presence-check__actions {
+    grid-row: 4;
+    align-self: end;
+  }
+
+  .presence-check__stage {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+    width: auto;
+    min-width: 0;
+    height: min(18.75rem, calc(100vh - var(--hud-height) - 4.5rem));
+    height: min(18.75rem, calc(100dvh - var(--hud-height) - 4.5rem));
+    margin: 0;
+    align-self: center;
+  }
+
+  .presence-check--wait {
+    display: flex;
+  }
 }
 
 /* A real action was refused while the check waits (owner, 12 Dec 2026): one

@@ -10,7 +10,8 @@ import { decodePng, encodePng, type RgbaImage } from "../../utils/png.js";
  * picture to answer (owner, 12 Dec 2026, decision 14).
  *
  * The scene is {@link PICTURE_WIDTH} x {@link PICTURE_HEIGHT} of yard ground:
- * one of the yard's fourteen grasses, with soft patches of sand, rock, crater
+ * one of the yard's grasses (not a green one under a green target,
+ * {@link GREEN_MONSTERS}), with soft patches of sand, rock, crater
  * or another grass laid over it, the whole lightly tinted and grained. On it
  * stand `count` of the target monster and {@link DECOYS_MIN}-{@link DECOYS_MAX}
  * other monsters, {@link LOOKALIKES_MIN} or more of them the monsters closest
@@ -53,7 +54,7 @@ export const LOOKALIKES_MAX = 4;
 /** How many of the nearest monsters in colour count as look-alikes. */
 export const LOOKALIKE_POOL = 3;
 /** The least of a target left in view, under the monsters drawn after it. */
-export const TARGET_MIN_VISIBLE = 0.6;
+export const TARGET_MIN_VISIBLE = 0.65;
 /** The least distance between two targets' middles, so two taps never fight over one spot. */
 export const TARGET_SPACING = 40;
 /**
@@ -97,6 +98,14 @@ const GROUNDS = [
   "spooky/2174_isograss1_isograss1.png",
   "spooky/2176_isograss7_isograss7.png",
 ];
+/**
+ * The grounds that are not green grass: the ground under a green monster
+ * (the Fink, the Bandito), which would hide in green grass.
+ */
+const NOT_GREEN = GROUNDS.filter((path) => path.startsWith("spooky/") || path.includes("isograss6"));
+/** Monsters too green to find on green grass. */
+export const GREEN_MONSTERS: readonly string[] = ["C4", "C7"];
+
 /** Laid over the ground in soft patches. */
 const PATCHES = [
   ...GROUNDS,
@@ -405,9 +414,10 @@ const tileAt = (tile: RgbaImage, x: number, y: number, ox: number, oy: number): 
  * The ground: one grass tiled from a random offset, with a few soft-edged
  * patches of another ground laid over it.
  */
-const ground = (random: () => number): Uint8Array => {
+const ground = (random: () => number, target: string): Uint8Array => {
   const out = new Uint8Array(PICTURE_WIDTH * PICTURE_HEIGHT * 4);
-  const base = art(`yardbg/${GROUNDS[Math.floor(random() * GROUNDS.length)]}`, false);
+  const grounds = GREEN_MONSTERS.includes(target) ? NOT_GREEN : GROUNDS;
+  const base = art(`yardbg/${grounds[Math.floor(random() * grounds.length)]}`, false);
   const [ox, oy] = [Math.floor(random() * base.width), Math.floor(random() * base.height)];
   for (let y = 0; y < PICTURE_HEIGHT; y += 1) {
     for (let x = 0; x < PICTURE_WIDTH; x += 1) {
@@ -594,7 +604,7 @@ export interface DrawnPicture {
  */
 export const renderPicture = (target: string, count: number, random: () => number): DrawnPicture => {
   const placed = layoutScene(target, count, random);
-  const picture = ground(random);
+  const picture = ground(random, target);
   for (const monster of placed) {
     // The sheets carry their own painted shadow; the front paintings get one.
     if (monster.sprite.height > 0 && monster.solid.length && !SHEETS[monster.monster]) shadow(picture, monster);
