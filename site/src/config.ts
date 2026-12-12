@@ -42,8 +42,8 @@ export const SITE = {
    * visitors simply see the poster still and no buttons.
    */
   trailer: {
-    src: "/video/trailer-beta3.mp4",
-    poster: "/video/trailer-beta3-poster.webp",
+    src: "/video/trailer-beta11.mp4",
+    poster: "/video/trailer-beta11-poster.webp",
   },
   showcaseVideo: {
     src: "/video/raid-loop.mp4",
