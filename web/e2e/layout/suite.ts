@@ -11,7 +11,7 @@ import {
   type Game,
 } from "./game";
 import { checkAttackDock, openAttack } from "./attackDock";
-import { checkFan } from "./fan";
+import { checkFan, checkFanPresses } from "./fan";
 import { checkOutpostBonus } from "./outpostBonus";
 import { checkTopBar } from "./topBar";
 import { checkWeatherLock } from "./weatherLock";
@@ -289,6 +289,10 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
           open: async () => true,
         };
         await windowStep(page, profile, fan, fan.id, tally, () => checkFan(page, profile));
+
+        // Quick presses on More (fan.ts): never a hidden bubble (live bug #94).
+        const fanPresses: WindowCase = { ...fan, id: "more-presses", label: "Quick presses on More" };
+        await windowStep(page, profile, fanPresses, fanPresses.id, tally, () => checkFanPresses(page, profile));
 
         // The outpost view's bonus chips at their busiest (OutpostBonus.ts),
         // put on the sandbox yard's top bar: a sandbox has no outposts.
