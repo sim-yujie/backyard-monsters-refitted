@@ -23,13 +23,20 @@ mock.module("../../server.js", () => ({
 const REAL_RUNNER = "../base/combat/replayRunner.ts?real";
 const runner = (await import(REAL_RUNNER)) as typeof import("../base/combat/replayRunner.js");
 const { fightRaid } = await import("./raidFight.js");
-const fought: { kind?: string; resources?: unknown }[] = [];
+const fought: {
+  kind?: string;
+  resources?: unknown;
+  bunkers?: unknown;
+  outcome?: Awaited<ReturnType<typeof fightRaid>>;
+}[] = [];
 mock.module("../base/combat/replayRunner.js", () => ({
   ...runner,
   reserveReplaySlot: async () => () => {},
   fightRaidInWorker: async (input: Parameters<typeof fightRaid>[0]) => {
-    fought.push({ kind: input.kind, resources: input.resources });
-    return fightRaid(input);
+    const entry: (typeof fought)[number] = { kind: input.kind, resources: input.resources, bunkers: input.defence?.bunkers };
+    fought.push(entry);
+    entry.outcome = await fightRaid(input);
+    return entry.outcome;
   },
 }));
 
@@ -74,6 +81,13 @@ const OPEN_INFERNO: Row = {
   "5": { id: 5, t: 4, X: -60, Y: -90, l: 1, st: 400 },
   "6": { id: 6, t: 6, X: 130, Y: 0, l: 3 },
 };
+
+/** A Compound (Housing Bunker) at level 5, beside the Under Hall. */
+const COMPOUND_ID = 7;
+const COMPOUND: Row = { id: COMPOUND_ID, t: 128, X: -100, Y: 80, l: 5 };
+const WITH_COMPOUND: Row = { ...OPEN_INFERNO, [String(COMPOUND_ID)]: COMPOUND };
+/** The Inferno row's `monsters` as live keeps it: the housing record, its monsters under `housed`. */
+const LIVE_HOUSING = { h: [], hcc: [], hid: [], space: 0, hcount: 60, housed: { IC2: 60 } };
 
 const PURSE = { r1: 5_000, r2: 5_000, r3: 5_000, r4: 5_000, r1max: 70_000, r2max: 70_000, r3max: 70_000, r4max: 70_000 };
 
@@ -452,6 +466,37 @@ describe("the landing (stakes as on the surface)", () => {
   });
 });
 
+describe("the Compound's monsters at the landing (patch 11.1)", () => {
+  const land = (extra: Record<string, unknown>) => {
+    const y = infernoRow({ buildingdata: structuredClone(WITH_COMPOUND), monsters: structuredClone(LIVE_HOUSING) });
+    const result = landInfernoRaid(
+      mainRow() as never,
+      y as never,
+      { id: "r_x", tribe: INFERNO_RAID_TRIBE, startedAt: NOW, outcome: outcome(extra) },
+      NOW
+    );
+    return { monsters: y.monsters as Record<string, unknown>, result };
+  };
+
+  test("a standing Compound the fight returned no garrison for keeps all its monsters", () => {
+    const { monsters, result } = land({ health: { "2": 10 }, bunkerGarrisons: {} });
+    expect(monsters).toEqual(LIVE_HOUSING);
+    expect(result.housedLost).toBe(0);
+  });
+
+  test("a fallen Compound loses them all", () => {
+    const { monsters, result } = land({ health: { [String(COMPOUND_ID)]: 0 }, bunkerGarrisons: {} });
+    expect(monsters).toEqual({ ...LIVE_HOUSING, housed: {} });
+    expect(result.housedLost).toBe(60);
+  });
+
+  test("a garrison returned with fewer monsters keeps only the survivors", () => {
+    const { monsters, result } = land({ bunkerGarrisons: { [COMPOUND_ID]: { IC2: 22 } } });
+    expect(monsters).toEqual({ ...LIVE_HOUSING, housed: { IC2: 22 } });
+    expect(result.housedLost).toBe(38);
+  });
+});
+
 describe("an Inferno raid end to end", () => {
   /** Ping from the Inferno yard, "Engage now", start: the raid in its fight. */
   const toFight = async () => {
@@ -572,6 +617,28 @@ describe("an Inferno raid end to end", () => {
     expect(schedule.fight).toBeUndefined();
     expect(schedule.lastattack).toBe(DUE.lastattack);
     expect(await readOpenRaid(USER)).toBeNull();
+  }, 60_000);
+
+  test("the Compound's housed monsters defend, as live keeps them (patch 11.1); the landing keeps what the fight left", async () => {
+    db.rows = [mainRow(), infernoRow({ buildingdata: structuredClone(WITH_COMPOUND), monsters: structuredClone(LIVE_HOUSING) })];
+    const { start } = await toFight();
+    // The fight was given the Compound's 60 Zagnoids, and the client is served the same.
+    expect(fought[0]?.bunkers).toEqual({ [COMPOUND_ID]: { IC2: 60 } });
+    expect(start.fight.defence.bunkers).toEqual({ [COMPOUND_ID]: { IC2: 60 } });
+    // The fight reports what the Compound holds afterwards.
+    const after = fought[0]!.outcome!;
+    expect(Object.keys(after.bunkerGarrisons)).toEqual([String(COMPOUND_ID)]);
+
+    const from = start.raid.finishFrom!;
+    at(from);
+    await present(from);
+    const result = await finishRaid(em, user, start.raid.id, from);
+    const stood = Number(after.health[String(COMPOUND_ID)] ?? 1) > 0;
+    const kept = stood ? (after.bunkerGarrisons[COMPOUND_ID]?.IC2 ?? 0) : 0;
+    const monsters = inferno().monsters as Record<string, unknown>;
+    // The rest of the housing record stays (the load's catch-up may have moved its clocks).
+    expect(monsters).toMatchObject({ h: [], hid: [], hcc: [], housed: kept > 0 ? { IC2: kept } : {} });
+    expect(result.housedLost).toBe(60 - kept);
   }, 60_000);
 
   test("the more / same / less choice retimes the Inferno clock too", async () => {
