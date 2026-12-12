@@ -44,6 +44,7 @@ import { onPlannerActivity } from "@/game/presence/plannerActivity";
 import { yardAttack } from "@/game/presence/yardAttack";
 import { StayProtectedPrompt } from "@/ui/StayProtectedPrompt";
 import { CHECK_FIRST_TEXT, answerBotCheck, fetchBotCheck, forceBotCheck, isCheckFirstRefusal } from "@/api/botCheck";
+import { devBotCheckButtonWanted, mountDevBotCheckButton } from "@/ui/devBotCheckButton";
 import { BotCheckWatch } from "@/game/presence/botCheckWatch";
 import { PlayTurnstile } from "@/game/presence/playTurnstile";
 import { TURNSTILE_INVISIBLE_SITE_KEY } from "@/config";
@@ -368,6 +369,8 @@ export class App {
       dev["__yardAttack"] = yardAttack;
       // `__botCheck.force()` asks a local server for a check now (#273).
       dev["__botCheck"] = { watch: botCheck, force: forceBotCheck };
+      // `VITE_BOTCHECK_DEV=1`: a "New bot check" button in the corner (playtest, no console needed).
+      if (devBotCheckButtonWanted()) mountDevBotCheckButton(botCheck);
       // `__raid.watch.simulate({...})` pins a raid by hand; `__raid.due()` asks a local server for one now (#226).
       dev["__raid"] = { watch: raidWatch, due: makeRaidDue };
       // `__ownYard("inferno")` opens the own Inferno yard (beta 11, Moloch's raids), `__ownYard("main")` the main.

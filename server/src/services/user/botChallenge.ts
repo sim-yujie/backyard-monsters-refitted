@@ -222,6 +222,22 @@ export const raiseCheck = async (userid: number, trigger: BotTrigger, now: numbe
   await logBotCheck({ at: now, userid, event: "trigger", rule: trigger.rule, detail: trigger.detail });
 };
 
+/**
+ * DEV only (`botCheckForce`, a local server): clears the player's wait after
+ * wrong answers, their run of wrong answers and the check waiting, so the
+ * next read makes a fresh picture. Never called in production.
+ */
+export const devClearCheck = async (userid: number): Promise<void> => {
+  const raw = await redis.get(storedKey(userid));
+  const stored = raw === null ? null : (JSON.parse(raw) as StoredChallenge);
+  await redis.del(
+    storedKey(userid),
+    wrongKey(userid),
+    cooldownKey(userid),
+    ...(stored === null ? [] : [pictureKey(stored.id)])
+  );
+};
+
 /** The player's check now: none, the one waiting (made if there is none), or the wait after wrong answers. */
 export const readCheck = async (userid: number, now: number): Promise<CheckState> => {
   if (!(await isPending(userid))) return { pending: false };

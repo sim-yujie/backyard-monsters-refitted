@@ -5,7 +5,7 @@ import type { User } from "../../database/models/user.model.js";
 import { Status } from "../../enums/StatusCodes.js";
 import { Env } from "../../enums/Env.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
-import { answerCheck, type CheckState, raiseCheck, readCheck, readTaps } from "../../services/user/botChallenge.js";
+import { answerCheck, type CheckState, devClearCheck, raiseCheck, readCheck, readTaps } from "../../services/user/botChallenge.js";
 
 /**
  * The in-game check's routes (#273, `services/user/botChallenge.ts`).
@@ -67,7 +67,8 @@ export const devCheckEnabled = (env: string | undefined = process.env.ENV): bool
 
 /**
  * `POST /api/:apiVersion/bm/presence/check/dev`, DEV only: asks the caller
- * for a check now, as a pattern would, for testing. `app.routes.ts` mounts it
+ * for a check now, as a pattern would, for testing: a fresh picture, with
+ * any wait after wrong answers cleared. `app.routes.ts` mounts it
  * only on a local server, and it refuses anywhere else as well.
  */
 export const botCheckForce: KoaController = async (ctx) => {
@@ -77,6 +78,8 @@ export const botCheckForce: KoaController = async (ctx) => {
   }
   const user: User = ctx.authUser;
   const now = getCurrentDateTime();
+  // A fresh picture every press, and any wait after wrong answers cleared.
+  await devClearCheck(user.userid);
   await raiseCheck(user.userid, { rule: "dev", detail: "forced from a local server's DEV trigger" }, now);
   ctx.status = Status.OK;
   ctx.body = answerBody(await readCheck(user.userid, now), now);
