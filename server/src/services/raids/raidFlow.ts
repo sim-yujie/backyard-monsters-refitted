@@ -86,6 +86,7 @@ import {
 } from "./infernoRaid.js";
 import { redis } from "../../server.js";
 import { landInfernoRaid } from "./infernoRaidLanding.js";
+import { housedDefenders } from "../base/combat/defenderForces.js";
 import { isWaveTribe } from "../events/waves/waveTribe.js";
 import { landWave } from "../events/waves/waveLanding.js";
 
@@ -735,14 +736,19 @@ const freezeYard = async (em: EntityManager, user: User, raid: OpenRaid, now: nu
     });
     // The player's own shop boosts defend too (beta.4); the raiders have none.
     // The Inferno yard's housed monsters defend from its Housing Bunkers, as
-    // against a player's attack on it; it has no champion.
+    // against a player's attack on it (`servedDefenderForces`); it has no
+    // champion. The row keeps them under `monsters.housed`, beside the
+    // housing's own fields, so they are read with `housedDefenders`: the
+    // whole record read as monsters dealt none out (patch 11.1).
     const defence = defenderForcesOf({
       buildingdata: yard.buildingdata,
       academy: locked.academy,
       champion: kind === "inferno" ? null : locked.champion,
       storedata: locked.storedata,
       now,
-      ...(kind === "inferno" ? { monsters: locked.monsters, buildinghealthdata: yard.buildinghealthdata } : {}),
+      ...(kind === "inferno"
+        ? { monsters: housedDefenders(locked.monsters), buildinghealthdata: yard.buildinghealthdata }
+        : {}),
     });
     locked.aiattacks = scheduleColumn(
       withFightLock(readSchedule(locked.aiattacks), { id: raid.id, until: now + START_LOCK_SECONDS })
