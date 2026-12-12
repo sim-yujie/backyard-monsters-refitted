@@ -24,6 +24,7 @@ import { SuspiciousSection } from "./suspicious";
 import { WatchView } from "./watch";
 import { BugsView } from "./bugs";
 import { ChatPanel } from "./chat";
+import { TelegramBridgeView } from "./telegramBridge";
 import { h, replace, type Child } from "./dom";
 import { ErrorsView } from "./errors";
 import { ModerationView } from "./moderation";
@@ -274,6 +275,8 @@ class Dashboard {
     openPlayer: (userid) => this.openPlayer(userid),
     say: (message) => this.say(message),
   });
+  /** The global chat's Telegram bridge switch, under the chat on the Chat page (`telegramBridge.ts`). */
+  private readonly telegramBridge = new TelegramBridgeView({ say: (message) => this.say(message) });
   private readonly announcements = new AnnouncementsView({ say: (message) => this.say(message) });
   /**
    * The Events page (owner, 30 Nov 2026: mock-up A, the Agenda): every event
@@ -486,7 +489,7 @@ class Dashboard {
     replace(this.sections.moderators.body, this.moderators.element, this.modSteps.element);
     replace(this.sections.chatfilter.body, this.chatFilter.element);
     replace(this.sections.modmail.body, this.modMail.element);
-    replace(this.sections.chat.body, this.chat.element);
+    replace(this.sections.chat.body, this.chat.element, this.telegramBridge.element);
     replace(this.sections.shiny.body, this.shiny.element);
     replace(this.sections.announcements.body, this.announcements.element);
     replace(this.sections.events.body, this.events.element);
@@ -616,6 +619,7 @@ class Dashboard {
       this.modSteps.refresh(),
       this.chatFilter.refresh(),
       this.modMail.refresh(),
+      this.telegramBridge.refresh(),
       this.shiny.refresh(),
       this.announcements.refresh(),
       this.photos.refresh(),
@@ -751,6 +755,7 @@ class Dashboard {
       this.modSteps.refresh(),
       this.chatFilter.refresh(),
       this.modMail.refresh(),
+      this.telegramBridge.refresh(),
       this.shiny.refresh(),
       this.photos.refresh(),
       this.loadLive(),

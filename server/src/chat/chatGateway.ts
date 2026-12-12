@@ -32,7 +32,8 @@ import { liveGatewayDeps } from "./liveGatewayDeps.js";
 import { closeWatch, fanOutWatch, initWatchGateway, routeWatch } from "./watchGateway.js";
 import { redeemWatchTicket } from "../services/watch/watchTicket.js";
 import { WATCH_FEED_CHANNEL } from "../services/watch/watchState.js";
-import { redis } from "../server.js";
+import { postgres, redis } from "../server.js";
+import { loadBridgeSwitch } from "../services/telegramBridge/bridgeSwitch.js";
 import { LIVE_OWN_CHANNEL, LIVE_SIGHT_CHANNEL, LIVE_ZONES_CHANNEL } from "../services/maproom/live/liveZones.js";
 import { ChatControlType } from "../enums/Chat.js";
 
@@ -93,6 +94,11 @@ const handleControlMessage = (payload: string) => {
 
   if (message.type === ChatControlType.WatchWords) {
     void refreshWatchWords();
+    return;
+  }
+
+  if (message.type === ChatControlType.TelegramBridge) {
+    void loadBridgeSwitch(postgres.em.fork());
     return;
   }
 
