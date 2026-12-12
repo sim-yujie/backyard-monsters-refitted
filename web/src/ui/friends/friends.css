@@ -12,9 +12,20 @@
   right: var(--space-4);
   bottom: var(--space-4);
   z-index: var(--z-hud);
-  width: min(520px, calc(100vw - 2 * var(--space-4)));
+  /* 680px since patch 11.4 (owner, 12 Dec 2026: "Its on desktop so there is
+     screen space"; reported by Pixelses): at 520px the tab row with counts
+     (Requests 4, Gifts 24) ran past the window and cut Find off, on every
+     computer screen. It needs about 600px then on a computer (580px in
+     Classic) and about 650px on a touch screen, whose tabs are wider; "99+"
+     on both counts takes about 40px more. A phone keeps its own sheet
+     (below). */
+  width: min(680px, calc(100vw - 2 * var(--space-4)));
   max-width: none;
   min-width: 0;
+  /* In the middle it is never narrowed below this to clear the Events column
+     (ui/centreWindow.ts): on an iPad upright it was, to about 640px, and Find
+     was cut off again; it covers the column's edge instead. */
+  --centre-min-width: 660px;
   /* On a computer it opens in the middle (ui.css `.panel--centre`), this tall. */
   --centre-height: 760px;
   /* Never under 433px in the middle: with friends, the title, the tabs, the
