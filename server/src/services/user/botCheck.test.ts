@@ -646,7 +646,8 @@ describe("the check", () => {
       expect((await readBotCheckLog())[0]!.detail).toContain("2 extra taps");
       check = body.challenge as Check;
     }
-    const right = (await stored()).spots.map(({ x, y }) => [x + 3, y - 2]);
+    // As a JSON body arrives after `jsonBody.ts`: the array as its JSON text.
+    const right = JSON.stringify((await stored()).spots.map(({ x, y }) => [x + 3, y - 2]));
     expect(await answer(check.id, right)).toMatchObject({ solved: true, checkPending: false });
   });
 });

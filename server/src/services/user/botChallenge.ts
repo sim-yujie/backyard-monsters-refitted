@@ -237,8 +237,22 @@ export const readCheck = async (userid: number, now: number): Promise<CheckState
   return { pending: true, challenge: publicChallenge(stored, drawn) };
 };
 
-/** Taps as sent, made safe: at most {@link TAPS_MAX}, each a pair of finite numbers. Null when it is not taps at all. */
-export const readTaps = (raw: unknown): Tap[] | null => {
+/**
+ * Taps as sent, made safe: at most {@link TAPS_MAX}, each a pair of finite
+ * numbers. A JSON body's array arrives as its JSON text (`middleware/jsonBody.ts`
+ * turns every structured field into a string, as a form would send it), so a
+ * string is parsed first. Null when it is not taps at all.
+ */
+export const readTaps = (sent: unknown): Tap[] | null => {
+  let raw = sent;
+  if (typeof raw === "string") {
+    if (raw.length > 2_000) return null;
+    try {
+      raw = JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  }
   if (!Array.isArray(raw) || raw.length > TAPS_MAX) return null;
   const taps: Tap[] = [];
   for (const tap of raw) {

@@ -56,6 +56,12 @@ export const LOOKALIKE_POOL = 3;
 export const TARGET_MIN_VISIBLE = 0.6;
 /** The least distance between two targets' middles, so two taps never fight over one spot. */
 export const TARGET_SPACING = 40;
+/**
+ * The least distance between two targets' spots in the finished picture, so a
+ * tap on one never lands on the other's mark (the card takes a mark off when
+ * it is tapped again).
+ */
+export const SPOT_SPACING = 32;
 /** A tap counts for a target within this far of its middle: half its visible size plus {@link SPOT_PAD}, in these bounds. */
 export const SPOT_RADIUS_MIN = 22;
 export const SPOT_RADIUS_MAX = 44;
@@ -382,6 +388,15 @@ export const spotsOf = (placed: readonly Placed[]): Spot[] => {
   return spots;
 };
 
+/** The least distance between two spots; Infinity for fewer than two. */
+export const spotGap = (spots: readonly Spot[]): number => {
+  let gap = Infinity;
+  for (let i = 0; i < spots.length; i += 1) {
+    for (let j = i + 1; j < spots.length; j += 1) gap = Math.min(gap, Math.hypot(spots[i]!.x - spots[j]!.x, spots[i]!.y - spots[j]!.y));
+  }
+  return gap;
+};
+
 /** Tiles one image over a `width` x `height` field from a random offset. */
 const tileAt = (tile: RgbaImage, x: number, y: number, ox: number, oy: number): number =>
   (((y + oy) % tile.height) * tile.width + ((x + ox) % tile.width)) * 4;
@@ -560,7 +575,8 @@ export const layoutScene = (target: string, count: number, random: () => number)
       random
     );
     const placed = layout(sprites, random);
-    if (placed !== null) return placed;
+    // What is left in view moves a target's middle a little: the final spots must still stand apart.
+    if (placed !== null && spotGap(spotsOf(placed)) >= SPOT_SPACING) return placed;
   }
   throw new Error(`bot check: ${count} of ${target} would not fit in the picture`);
 };

@@ -12,11 +12,13 @@ export const BOT_CHECK_TEXT = {
   tooFast: "Too many tries in a minute. Wait a moment, then answer again.",
   undo: "Undo",
   done: "Done",
+  /** Under the wait's countdown: real actions stay paused (owner, 12 Dec 2026). */
+  paused: "Building, training, collecting and attacks wait until the check is solved.",
 } as const;
 
 /** The line under the title while three wrong answers wait out their time. */
 export const botCheckWaitText = (msLeft: number): string =>
-  msLeft > 0 ? `Too many wrong answers. The next check comes in ${countdownText(msLeft)}.` : "The next check is coming.";
+  `${msLeft > 0 ? `Too many wrong answers. The next check comes in ${countdownText(msLeft)}.` : "The next check is coming."} ${BOT_CHECK_TEXT.paused}`;
 
 /** "2 marked", beside Done. */
 export const markedText = (count: number): string => (count ? `${count} marked` : "");

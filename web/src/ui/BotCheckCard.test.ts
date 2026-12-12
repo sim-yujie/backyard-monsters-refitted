@@ -41,8 +41,10 @@ afterEach(() => {
 
 describe("botCheckWaitText", () => {
   it("counts down to the next check", () => {
-    expect(botCheckWaitText(83_000)).toBe("Too many wrong answers. The next check comes in 1:23.");
-    expect(botCheckWaitText(0)).toBe("The next check is coming.");
+    expect(botCheckWaitText(83_000)).toBe(
+      "Too many wrong answers. The next check comes in 1:23. Building, training, collecting and attacks wait until the check is solved.",
+    );
+    expect(botCheckWaitText(0)).toBe("The next check is coming. Building, training, collecting and attacks wait until the check is solved.");
   });
 });
 

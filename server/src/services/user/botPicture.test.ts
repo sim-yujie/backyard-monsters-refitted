@@ -14,6 +14,7 @@ import {
   SCENE_MONSTERS,
   SPOT_RADIUS_MAX,
   SPOT_RADIUS_MIN,
+  SPOT_SPACING,
   TARGET_MIN_VISIBLE,
   TARGET_SPACING,
   layoutScene,
@@ -21,6 +22,7 @@ import {
   renderPicture,
   renderPortrait,
   sheetFrames,
+  spotGap,
   spotsOf,
 } from "./botPicture.js";
 import { CHALLENGE_COUNT_MAX, CHALLENGE_COUNT_MIN, CHALLENGE_TARGETS } from "./botChallenge.js";
@@ -79,12 +81,8 @@ describe("layoutScene", () => {
         expect(spot.y).toBeGreaterThanOrEqual(0);
         expect(spot.y).toBeLessThan(PICTURE_HEIGHT);
       }
-      // Measured on the whole sprite when placed; what is left in view moves the middle a little.
-      for (let i = 0; i < spots.length; i += 1) {
-        for (let j = i + 1; j < spots.length; j += 1) {
-          expect(Math.hypot(spots[i]!.x - spots[j]!.x, spots[i]!.y - spots[j]!.y)).toBeGreaterThan(TARGET_SPACING / 2);
-        }
-      }
+      // Placed TARGET_SPACING apart; what is left in view moves a middle a little, never below SPOT_SPACING.
+      expect(spotGap(spots)).toBeGreaterThanOrEqual(SPOT_SPACING);
     }
     // A decoy that will not fit is left out, so not every scene keeps them all; most do.
     expect(withLookalikes).toBeGreaterThan(cases.length * 0.8);
