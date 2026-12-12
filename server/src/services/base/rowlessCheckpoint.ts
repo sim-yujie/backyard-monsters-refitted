@@ -15,6 +15,7 @@ import {
   releaseInfernoTribeFinalLock,
 } from "../inferno/infernoTribeSession.js";
 import { isInfernoTribeBaseid } from "../inferno/infernoTribes.js";
+import { isPitBaseid } from "../inferno/pit.js";
 import { isEventYardId } from "../../game-data/tribes/events/index.js";
 import {
   acquireEventYardFinalLock,
@@ -94,7 +95,8 @@ export const rowlessKindOf = (baseid: unknown): RowlessKind | null => {
   const text = String(baseid ?? "");
   if (MR1_TRIBE_IDS.has(text)) return "mr1";
   if (isDescentBaseid(text)) return "descent";
-  if (isInfernoTribeBaseid(text)) return "inferno-tribe";
+  // A pit floor (beta 12) is fought and landed as a Moloch tribe is (`pitLanding.ts`).
+  if (isInfernoTribeBaseid(text) || isPitBaseid(text)) return "inferno-tribe";
   if (isEventYardId(text)) return "event";
   if (isWastelandBaseid(text)) return "wasteland";
   return null;

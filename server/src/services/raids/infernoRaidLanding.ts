@@ -19,7 +19,8 @@ import {
   type RaidLandingInput,
   type RaidResult,
 } from "./raidLanding.js";
-import { readSchedule, recordRaidFinished, scheduleColumn, type RaidRecord } from "./raidSchedule.js";
+import { readSchedule, recordEmergenceFinished, recordRaidFinished, scheduleColumn, type RaidRecord } from "./raidSchedule.js";
+import { pitRaidWon } from "./pitRaid.js";
 
 /**
  * An Inferno raid landed (beta 11, `infernoRaid.ts`, `docs/design/wild-raids.md`
@@ -109,5 +110,77 @@ export const landInfernoRaid = (
     damaged,
     housedLost,
     inferno: true,
+  };
+};
+
+/**
+ * The pit raid landed on the Inferno row (as `landInfernoRaid`, less the
+ * theft and the Shiny): the fight's health and fired traps, the Monster
+ * Bunkers' garrisons and the housed monsters lost, every damaged building
+ * set repairing; the raid kept in `recent` without touching the clock.
+ * The caller writes the pit's progress (`raidFlow.ts`).
+ */
+export const landPitRaid = (
+  yard: Pick<Save, "type" | "buildingdata" | "buildinghealthdata" | "monsters" | "damage" | "aiattacks">,
+  raid: RaidLandingInput
+): RaidResult & { readonly pit: { readonly won: boolean } } => {
+  const { outcome } = raid;
+  const before = { ...(yard.buildinghealthdata ?? {}) };
+
+  buildingDataHandler(buildingDataWithout(yard.buildingdata as JsonObject, outcome.firedTraps), yard as Save);
+  const health: BuildingHealthData = { ...outcome.health };
+  yard.buildingdata = withHealth(
+    garrisonsAfterBattle(yard.buildingdata, {
+      buildinghealthdata: health,
+      bunkerGarrisons: monsterBunkersOnly(yard.buildingdata, outcome.bunkerGarrisons),
+    }),
+    health
+  );
+  const housed = housedAfterBattle({
+    buildingdata: yard.buildingdata,
+    housed: housedDefenders(yard.monsters),
+    before,
+    after: health,
+    garrisons: outcome.bunkerGarrisons,
+  });
+  yard.monsters = { ...(yard.monsters ?? {}), housed: housed.housed } as Save["monsters"];
+  const housedLost = Object.values(housed.lost).reduce((sum, count) => sum + count, 0);
+  yard.buildinghealthdata = health;
+  yard.damage = storedDamage(outcome.damage) ?? yard.damage;
+
+  const buildingdata: BuildingDataMap = { ...yard.buildingdata };
+  const damaged: number[] = [];
+  for (const damage of damagedBuildings(yard)) {
+    damaged.push(damage.id);
+    if (!damage.repairing) buildingdata[damage.key] = { ...buildingdata[damage.key]!, rE: 1 };
+  }
+  yard.buildingdata = buildingdata;
+
+  const won = pitRaidWon(outcome.healthShare);
+  const share = Math.floor(outcome.healthShare * 1000) / 1000;
+  const stolen = { r1: 0, r2: 0, r3: 0, r4: 0 };
+  const record: RaidRecord = {
+    id: raid.id,
+    at: raid.startedAt,
+    tribe: INFERNO_RAID_TRIBE,
+    health: share,
+    stolen: { ...stolen },
+    shiny: 0,
+    defended: won,
+  };
+  yard.aiattacks = scheduleColumn(recordEmergenceFinished(readSchedule(yard.aiattacks), record));
+
+  return {
+    id: raid.id,
+    tribe: INFERNO_RAID_TRIBE,
+    at: raid.startedAt,
+    defended: won,
+    health: share,
+    stolen,
+    shiny: 0,
+    damaged,
+    housedLost,
+    inferno: true,
+    pit: { won },
   };
 };

@@ -895,3 +895,128 @@
     overflow-y: visible;
   }
 }
+
+/* ── Moloch's Pit (beta 12, `ui/inferno/PitScreen.ts`) ── */
+
+.pit-window {
+  width: min(94vw, 34rem);
+  max-width: none;
+}
+
+/* The intro and progress stay; only the floors scroll (layout rules). */
+.pit-window .panel__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  max-height: min(64vh, 36rem);
+  max-height: min(64dvh, 36rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.pit-window__head {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.pit-window__intro {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--colour-text-secondary);
+}
+
+.pit-window__progress {
+  margin: 0;
+  font-weight: 700;
+}
+
+.pit-window__status[hidden] {
+  display: none;
+}
+
+.pit-window__floors {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pit-floor {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-2);
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius-md);
+  background: var(--colour-surface-raised);
+}
+
+.pit-floor__number {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 2px solid var(--colour-danger);
+  border-radius: 50%;
+  font-size: var(--text-md);
+  font-weight: 800;
+}
+
+.pit-floor__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pit-floor__name {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.pit-floor__line,
+.pit-floor__loot,
+.pit-floor__milestone {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.pit-floor__line,
+.pit-floor__loot {
+  color: var(--colour-text-secondary);
+}
+
+.pit-floor__milestone {
+  font-weight: 700;
+  color: var(--colour-warning, #f5b342);
+}
+
+.pit-floor__attack {
+  min-width: 6rem;
+  min-height: 44px;
+}
+
+.pit-floor__done {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--colour-success);
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+
+.pit-floor--next {
+  border-color: var(--colour-danger);
+  box-shadow: 0 0 0 1px var(--colour-danger) inset;
+}
+
+.pit-floor--locked {
+  opacity: 0.62;
+}
+
+.pit-floor--cleared .pit-floor__number {
+  border-color: var(--colour-success);
+}

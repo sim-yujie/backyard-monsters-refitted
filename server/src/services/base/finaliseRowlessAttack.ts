@@ -7,6 +7,8 @@ import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { logger } from "../../utils/logger.js";
 import { landDescentFromCheckpoint } from "../inferno/descentLanding.js";
 import { landInfernoTribeFromCheckpoint } from "../inferno/infernoTribeLanding.js";
+import { landPitFromCheckpoint } from "../inferno/pitLanding.js";
+import { isPitBaseid } from "../inferno/pit.js";
 import { landMR1TribeFromCheckpoint } from "../maproom/v1/scaledMR1Tribes.js";
 import { landEventYardFromCheckpoint } from "../events/yards/eventYardLanding.js";
 import { landWastelandFromCheckpoint } from "../wasteland/wastelandLanding.js";
@@ -83,7 +85,11 @@ type Lander = (user: User, stored: RowlessCheckpoint, now: number, replay: boole
 const LANDERS: Readonly<Record<RowlessKind, Lander>> = {
   mr1: landMR1TribeFromCheckpoint,
   descent: landDescentFromCheckpoint,
-  "inferno-tribe": landInfernoTribeFromCheckpoint,
+  // A pit floor's attack shares the tribe's kind (beta 12): its own landing.
+  "inferno-tribe": (user, stored, now, replay) =>
+    isPitBaseid(stored.baseid)
+      ? landPitFromCheckpoint(user, stored, now, replay)
+      : landInfernoTribeFromCheckpoint(user, stored, now, replay),
   event: landEventYardFromCheckpoint,
   wasteland: landWastelandFromCheckpoint,
 };
