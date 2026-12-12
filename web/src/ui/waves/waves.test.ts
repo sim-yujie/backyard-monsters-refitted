@@ -253,3 +253,24 @@ describe("startWave", () => {
     expect(m.notices.show).toHaveBeenCalledWith("wave", "A raid is already happening on your yard.", expect.anything());
   });
 });
+
+describe("Brukkarg War's wave track (beta 12)", () => {
+  it("marks the waves that open each yard, not Wild Monster Invasion's totem waves", () => {
+    const track = waveTrack(12, 25, null, 26, "brukwar");
+    const marks = [...track.querySelectorAll(".wave-track__mark")];
+    expect(marks.map((mark) => mark.getAttribute("title"))).toEqual([
+      "Wave 5: opens yard 1",
+      "Wave 10: opens yard 2",
+      "Wave 15: opens yard 3",
+      "Wave 20: opens yard 4",
+      "Wave 25: opens yard 5",
+    ]);
+    expect(marks.map((mark) => mark.classList.contains("wave-track__mark--won"))).toEqual([true, true, false, false, false]);
+    expect(track.querySelector(".wave-track__count")?.textContent).toBe("12/25 won");
+  });
+
+  it("keeps the totem marks for an event with a totem", () => {
+    const marks = [...waveTrack(0, 32, 121, 31, "wmi1").querySelectorAll(".wave-track__mark")];
+    expect(marks.map((mark) => mark.textContent)).toEqual(["1", "10", "20", "30", "B1", "B2"]);
+  });
+});

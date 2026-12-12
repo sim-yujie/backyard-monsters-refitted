@@ -798,6 +798,24 @@ export const openClearPick = async (page: Page, state: "pick" | "crystal" = "pic
   return true;
 };
 
+/**
+ * Brukkarg War's leaderboard at its busiest (beta 12), from the build's
+ * preview (`__brukwarBoardPreview`): a full top 100 and the player's row
+ * below it.
+ */
+export const openBrukwarBoard = async (page: Page): Promise<boolean> => {
+  const opened = await page.evaluate(() => {
+    const open = (globalThis as Record<string, unknown>)["__brukwarBoardPreview"];
+    if (typeof open !== "function") return false;
+    const shut = (open as () => unknown)();
+    (globalThis as Record<string, unknown>)["__brukwarBoardClose"] = shut;
+    return typeof shut === "function";
+  });
+  if (!opened) return false;
+  await page.locator(".overlay__layer .brukwar-board-popup .leaderboard__row").first().waitFor({ timeout: 10_000 });
+  return true;
+};
+
 export const openMoveTray = async (page: Page, state: "in" | "out"): Promise<boolean> => {
   const opened = await page.evaluate(async (which) => {
     const open = (globalThis as Record<string, unknown>)["__transferPreview"];

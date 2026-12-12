@@ -3,6 +3,7 @@ import {
   openAchievements,
   openSettings,
   openBaiterPreview,
+  openBrukwarBoard,
   openBaseWindow,
   openChampionAbilities,
   openChampionChamber,
@@ -472,6 +473,16 @@ export const WINDOWS: readonly WindowCase[] = [
     items: null,
     tabs: false,
     open: openLongTitle,
+  },
+  {
+    // Brukkarg War's leaderboard (beta 12): a full top 100 with long names
+    // and the player's own row under it; the title and X stay, the list scrolls.
+    id: "brukwar-board",
+    label: "Brukkarg War leaderboard",
+    panel: ".brukwar-board-popup",
+    items: ".leaderboard__row",
+    tabs: false,
+    open: openBrukwarBoard,
   },
   {
     // A battle event clear's prize (beta 10, owner 30 Nov 2026): 2 waiting,

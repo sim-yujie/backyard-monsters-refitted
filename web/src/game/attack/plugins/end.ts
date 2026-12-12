@@ -22,7 +22,7 @@ import type {
   TakeoverQuoteResponse,
 } from "@/api/types";
 import { ATTACK_PLUGINS, type AttackMounts, type AttackPlugin } from "@/game/attack/attackPlugins";
-import { buildAttackSave, describeOutcome, forKeepalive, summariseAttack } from "@/game/attack/attackSave";
+import { buildAttackSave, describeOutcome, eventYardOutcome, forKeepalive, summariseAttack } from "@/game/attack/attackSave";
 import { combatKind } from "@/game/attack/AttackSession";
 import { fromInfernoYard, type AttackTarget } from "@/game/attack/attackTarget";
 import type { ResourceAmounts } from "@/game/combat/rules";
@@ -556,10 +556,13 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
     /** The panel's saved state for a response. A grant's outpost is not protected yet. */
     const savedFrom = (response: BaseSaveResponse): SaveShown => {
       playDescent(response);
+      // A Brukkarg event yard's landing has the last word on its Town Hall (beta 12 playtest: the screen
+      // said "still stands" over the server's "4 of 5 yards wrecked" after a fight on carried damage).
+      let yardLanded: ReturnType<typeof eventYardLandedOf> = null;
       if (target.eventYard) {
-        const landed = eventYardLandedOf(response);
-        noteEventYardLanded(landed);
-        if (landed) eventExtra = eventYardResult(landed);
+        yardLanded = eventYardLandedOf(response);
+        noteEventYardLanded(yardLanded);
+        if (yardLanded) eventExtra = eventYardResult(yardLanded);
       }
       if (target.wasteland) noteWastelandLanded(wastelandLandedOf(response));
       const takeover = takeoverChanceOf(target, response, payload);
@@ -591,6 +594,7 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
           : {}),
         // A camp attack that did not become the Repeat attack plan (patch 8.2, 8.3).
         ...(missed ? { warn: missed } : {}),
+        ...(yardLanded ? { result: eventYardOutcome(target.name, yardLanded.won, yardLanded.damage) } : {}),
         // A Descent fight the server's battle overruled: its outcome, not the screen's.
         ...(overruled
           ? {

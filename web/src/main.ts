@@ -221,6 +221,13 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       return modal ? previewYardCard(modal, kind) : null;
     };
   });
+  // Brukkarg War's leaderboard at its busiest (beta 12): `__brukwarBoardPreview()`.
+  void import("@/ui/eventYards/brukwarBoardPreview").then(({ previewBrukwarBoard }) => {
+    (globalThis as Record<string, unknown>)["__brukwarBoardPreview"] = () => {
+      const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+      return modal ? previewBrukwarBoard(modal) : null;
+    };
+  });
   // The map's filter panel at its busiest (owner, 9 Dec 2026): `__mapFilterPreview("few" | "many" | "nav")`.
   void import("@/ui/maproom/mapFilterPreview").then(({ previewMapFilter }) => {
     (globalThis as Record<string, unknown>)["__mapFilterPreview"] = (kind?: Parameters<typeof previewMapFilter>[1]) => {

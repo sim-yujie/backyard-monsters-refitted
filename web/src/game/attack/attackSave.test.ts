@@ -5,6 +5,7 @@ import type { BaseLoadResponse, ChampionSaveEntry } from "@/api/types";
 import { TICKS_PER_SECOND } from "@/game/combat/rules";
 import { AttackSession } from "./AttackSession";
 import {
+  eventYardOutcome,
   attackReportOf,
   buildAttackSave,
   defenderChampionsAfter,
@@ -567,5 +568,15 @@ describe("the defence in the save (#195, #310)", () => {
       "Both defending champions fell.",
     );
     expect(attackReportOf(session.flingLog(), state)).not.toMatch(/champions? fell/);
+  });
+});
+
+describe("a Brukkarg event yard's outcome line (beta 12)", () => {
+  it("is won on its Town Hall, not on 90% damage", () => {
+    expect(eventYardOutcome("Brukkarg", true, 31)).toEqual({ outcome: "Victory! Brukkarg's Town Hall is down.", tone: "win" });
+    const standing = eventYardOutcome("Brukkarg", false, 95.6);
+    expect(standing.tone).toBe("lose");
+    expect(standing.outcome).toBe("Brukkarg's Town Hall still stands (95% damage). Bring it down to win.");
+    expect(standing.outcome).not.toContain("90%");
   });
 });

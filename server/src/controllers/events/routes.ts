@@ -13,6 +13,10 @@ import { weekendState } from "../../services/events/weekendSchedule.js";
 import { weekendSettings } from "../../services/events/weekendSettings.js";
 import { eventsAnswer, whatsNewSeenAnswer } from "./eventsState.js";
 import { eventYardsAnswer } from "../../services/events/yards/yardEventGate.js";
+import { brukwarBoard } from "../../services/events/yards/brukwarScore.js";
+import { yardEventRuns, yardRunId } from "../../services/events/yards/yardEventRun.js";
+import { BRUKWAR_WAVES_PER_YARD } from "../../game-data/events/yardEvents.js";
+import { eventYardOrder } from "../../game-data/tribes/events/index.js";
 
 /**
  * Mounts the Events page's read, the weekend event's read and the "What's
@@ -48,6 +52,22 @@ export const mountEventsRoutes = (router: Router): void => {
     ctx.status = Status.OK;
     ctx.set("Cache-Control", "no-store");
     ctx.body = { error: 0, now, event: await eventYardsAnswer(postgres.em, ctx.authUser.userid, ctx.authUser.save, now) };
+  });
+  // Brukkarg War's leaderboard (beta 12): the run on now, or the last one
+  // (its board stays readable after it ends); `board: null` when none ran.
+  router.get(`${api}/bm/events/brukwar/board`, apiVersion, verifyUserAuth, verifyAccountStatus, eventsLimiter, async (ctx) => {
+    const now = getCurrentDateTime();
+    const runs = yardEventRuns().filter((run) => run.event === "brukwar" && run.startsAt <= now);
+    const run = runs.find((one) => now < one.endsAt) ?? runs.sort((a, b) => b.startsAt - a.startsAt)[0];
+    ctx.status = Status.OK;
+    ctx.set("Cache-Control", "no-store");
+    if (!run) {
+      ctx.body = { error: 0, now, board: null };
+      return;
+    }
+    const totalWaves = BRUKWAR_WAVES_PER_YARD * eventYardOrder("brukwar").length;
+    const board = await brukwarBoard(postgres.em, ctx.authUser.userid, yardRunId(run), totalWaves, now);
+    ctx.body = { error: 0, now, board: { ...board, endsAt: run.endsAt, live: now < run.endsAt } };
   });
   router.post(`${api}/bm/whatsnew/seen`, apiVersion, verifyUserAuth, verifyAccountStatus, eventsLimiter, logRequest, async (ctx) => {
     ctx.status = Status.OK;
