@@ -245,10 +245,22 @@ export const encodeForm = (body: FormBody): string => {
   return params.toString();
 };
 
+/**
+ * Sent on every request when the browser says a script drives it
+ * (`navigator.webdriver`, as Playwright, Puppeteer and Selenium browsers do).
+ * The server decides what to do with it
+ * (`server/src/services/user/scriptFlag.ts`): only the live game acts on it.
+ */
+export const SCRIPT_FLAG_HEADER = "X-Bym-Client";
+
+/** Whether this browser says a script drives it. */
+export const scriptDriven = (): boolean => typeof navigator !== "undefined" && navigator.webdriver === true;
+
 const buildHeaders = (contentType?: string, token: string | null = authToken): Headers => {
   const headers = new Headers({ Accept: "application/json" });
   if (contentType) headers.set("Content-Type", contentType);
   if (token) headers.set("Authorization", `Bearer ${token}`);
+  if (scriptDriven()) headers.set(SCRIPT_FLAG_HEADER, "wd=1");
   return headers;
 };
 

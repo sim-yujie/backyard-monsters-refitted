@@ -3,6 +3,10 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 import { BOARD_SQL, OUTPOSTS_SQL, rankRows } from "../leaderboard/empireBoard.js";
 import { tallyOutposts } from "../maproom/v2/outpostPoints.js";
 import type { BotCheckLogRow } from "../user/botCheckLog.js";
+import { checkTimes, failedChecks, scriptFlagBlocks, type ScanCheckTimes, type ScanFailed } from "./checkTimes.js";
+import { turnstileDay, type ScanTurnstile } from "./turnstileDay.js";
+import type { PlayTurnstileCounts } from "../user/playTurnstile.js";
+import { devicesOf, devicesWhy, mostDevices, type ScanDevices } from "./devices.js";
 import { logger } from "../../utils/logger.js";
 import {
   HEAVY_TOP,
@@ -167,6 +171,21 @@ export interface ScanResult {
     readonly newInTop: ScanFlag[];
   };
   readonly load: { readonly loops: ScanLoop[]; readonly heaviest: ScanFlag[] };
+  /**
+   * The picture checks raised in the day with their solve times, and the
+   * script-flag blocks (`checkTimes.ts`). Absent from scans before 12 Dec 2026.
+   */
+  readonly checks?: { readonly times: ScanCheckTimes[]; readonly blocks: ScanFlag[]; readonly failed?: ScanFailed[] };
+  /**
+   * The invisible Turnstile check's day (record only, `turnstileDay.ts`).
+   * Absent from scans before 12 Dec 2026 part 2.
+   */
+  readonly turnstile?: ScanTurnstile;
+  /**
+   * Devices and networks each named account signed in from that day, and the
+   * accounts with the most (`devices.ts`). Absent from scans before 12 Dec 2026.
+   */
+  readonly devices?: { readonly perAccount: Record<string, ScanDevices>; readonly most: ScanFlag[] };
   /** PC clicks with and without mouse movement first, the stillest first; absent in scans before it. */
   readonly mouse?: ScanMouse[];
   /** For a list cut to {@link LIST_CAP} rows, how many it had ("hours.tabOpen": 2345). */
@@ -291,6 +310,8 @@ export interface ScanOptions {
   readonly nowMs?: number;
   /** The in-game check's log rows (Redis); the stored log by default. */
   readonly botCheckLog?: () => Promise<BotCheckLogRow[]>;
+  /** The invisible Turnstile check's counts for the day (Redis); the stored ones by default. */
+  readonly turnstileCounts?: (day: string) => Promise<Record<string, PlayTurnstileCounts>>;
 }
 
 const labeller = (prefix: string) => {
@@ -351,6 +372,7 @@ const botCheckFlags = (rows: readonly BotCheckLogRow[], day: string, coveredHour
     repeat: "one action 200 times an hour",
     stay: "Stay protected only",
     admin: "sent from the dashboard",
+    longday: "12+ hours of play in a day",
     mouse: "clicks with no mouse movement",
     dev: "dev test",
   };
@@ -533,6 +555,22 @@ export const scanDay = async (em: EntityManager, options: ScanOptions): Promise<
   });
   const botChecks = botCheckFlags(log, day, coveredHours);
   for (const row of botChecks) ids.add(row.userid);
+  const times = checkTimes(log, day, coveredHours);
+  const blocks: ScanFlag[] = scriptFlagBlocks(log, day, coveredHours);
+  const failed = failedChecks(log, day, coveredHours);
+  for (const row of [...times, ...blocks, ...failed]) ids.add(row.userid);
+  // The invisible Turnstile check (record only): the day's counts per player.
+  const readTurnstile =
+    options.turnstileCounts ?? (async (d: string) => (await import("../user/playTurnstile.js")).readPlayTurnstileDay(d));
+  const turnstileCounts = await readTurnstile(day).catch((err) => {
+    notes.push("The Turnstile check's counts could not be read.");
+    logger.warn(`Suspicious play scan: Turnstile counts not read: ${err}`);
+    return {} as Record<string, PlayTurnstileCounts>;
+  });
+  for (const row of turnstileDay(turnstileCounts, new Set(), LIST_CAP).result.trouble) ids.add(row.userid);
+  // Section 3: the accounts that signed in from the most networks and devices (sharing is allowed: report only).
+  const many = await mostDevices(em, day, LIST_CAP);
+  for (const row of many.rows) ids.add(row.userid);
   // The mouse section (record-only): players with enough PC clicks, the stillest first.
   const mouseDay = await readMouseDay(em, day, LIST_CAP);
   for (const row of mouseDay.rows) ids.add(row.userid);
@@ -682,9 +720,12 @@ export const scanDay = async (em: EntityManager, options: ScanOptions): Promise<
       loops: cap("load.loops", loopsOut).map((loop) => ({ ...loop, signedInAs: loop.signedInAs.slice(0, GROUP_CAP) })),
       heaviest: heaviestAccounts(heavyRows, allRequests).map(flag),
     },
+    checks: { times: cap("checks.times", times), blocks: cap("checks.blocks", blocks), failed: cap("checks.failed", failed) },
     mouse: mouseDay.rows.map((row): ScanMouse => ({ ...row, check: "mouse", why: mouseWhy(row) })),
   };
   if (mouseDay.total > LIST_CAP) listTotals["mouse"] = mouseDay.total;
+  if (many.total > many.rows.length) listTotals["devices.most"] = many.total;
+  const most: ScanFlag[] = many.rows.map((row) => ({ userid: row.userid, check: "devices", why: devicesWhy(row.devices) }));
 
   // Only the players a list names are kept with the scan.
   const named = new Set<number>();
@@ -697,6 +738,10 @@ export const scanDay = async (em: EntityManager, options: ScanOptions): Promise<
     lists.empire.climbs,
     lists.empire.newInTop,
     lists.load.heaviest,
+    lists.checks.times,
+    lists.checks.blocks,
+    lists.checks.failed,
+    most,
     lists.mouse,
   ]) {
     flagsIn(rows);
@@ -706,6 +751,10 @@ export const scanDay = async (em: EntityManager, options: ScanOptions): Promise<
   for (const loop of lists.load.loops) loop.signedInAs.forEach((id) => named.add(id));
   const keptPlayers: Record<string, ScanPlayer> = {};
   for (const id of named) if (players[String(id)]) keptPlayers[String(id)] = players[String(id)]!;
+  const turnstile = turnstileDay(turnstileCounts, named, LIST_CAP);
+  if (turnstile.troubleTotal > LIST_CAP) listTotals["turnstile.trouble"] = turnstile.troubleTotal;
+  for (const row of turnstile.result.trouble) if (players[String(row.userid)]) keptPlayers[String(row.userid)] = players[String(row.userid)]!;
+  const perAccount = await devicesOf(em, day, [...named]);
 
   return {
     version: 1,
@@ -721,6 +770,8 @@ export const scanDay = async (em: EntityManager, options: ScanOptions): Promise<
     },
     players: keptPlayers,
     ...lists,
+    devices: { perAccount, most },
+    turnstile: turnstile.result,
     listTotals,
     notes,
   };
@@ -808,6 +859,7 @@ export interface ScanDeps {
   /** Adds this server's counts so far to the database (`playStore.ts`). */
   readonly flush: () => Promise<void>;
   readonly botCheckLog?: () => Promise<BotCheckLogRow[]>;
+  readonly turnstileCounts?: (day: string) => Promise<Record<string, PlayTurnstileCounts>>;
 }
 
 /**
@@ -831,7 +883,7 @@ export const runDailySuspiciousScan = async (deps: ScanDeps, nowMs = Date.now())
     await deps.flush();
     const em = deps.em();
     await takeEmpireSnapshot(em, day, nowMs);
-    const result = await scanDay(em, { day, partial: false, coveredHours: HOURS_IN_DAY, nowMs, botCheckLog: deps.botCheckLog });
+    const result = await scanDay(em, { day, partial: false, coveredHours: HOURS_IN_DAY, nowMs, botCheckLog: deps.botCheckLog, turnstileCounts: deps.turnstileCounts });
     const row = await storeScan(em, result, { kind: "daily", byUser: null, ranAt: new Date(nowMs), tookMs: Date.now() - started });
     await pruneSuspiciousPlay(em, day, nowMs);
     return row;
@@ -864,7 +916,7 @@ export const runScanNow = async (
     const em = deps.em();
     const day = dayOf(nowMs);
     const coveredHours = Math.max(1, Math.ceil((nowMs % DAY_MS) / 3_600_000));
-    const result = await scanDay(em, { day, partial: true, coveredHours, nowMs, botCheckLog: deps.botCheckLog });
+    const result = await scanDay(em, { day, partial: true, coveredHours, nowMs, botCheckLog: deps.botCheckLog, turnstileCounts: deps.turnstileCounts });
     const row = await storeScan(em, result, { kind: "manual", byUser, ranAt: new Date(nowMs), tookMs: Date.now() - started });
     return { busy: false, row };
   } finally {

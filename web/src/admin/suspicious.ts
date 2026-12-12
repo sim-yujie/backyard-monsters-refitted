@@ -15,6 +15,9 @@ import { h, replace, type Child } from "./dom";
 import { ago, count, dateTime, shortDay } from "./format";
 import { icon, type IconName } from "./icons";
 import { errorWords } from "./shiny";
+import type { ResultWithChecks } from "./botCheckApi";
+import { BotCheckSwitchesView } from "./botCheckSwitches";
+import { checkTimesFlags, devicesChip, turnstileChip, turnstileTotalsLine } from "./suspiciousChecks";
 
 /**
  * The Suspicious play tab (owner, 1 Dec 2026): who may be using bots,
@@ -78,11 +81,15 @@ export class SuspiciousSection {
   private currentList = { title: "", warn: false };
   /** Disarms the armed Send bot check, if one is. */
   private disarm: (() => void) | null = null;
+  /** The bot checks' on/off switches (`botCheckSwitches.ts`). */
+  private readonly switches: BotCheckSwitchesView;
 
   constructor(private readonly options: SuspiciousOptions) {
+    this.switches = new BotCheckSwitchesView({ say: (message) => options.say(message) });
     replace(
       this.element,
       h("p", { class: "lede" }, "Players who may be using bots, scripts or extra accounts. Report only: nothing happens to a player unless you send a bot check."),
+      this.switches.element,
       this.head,
       this.body,
     );
@@ -92,6 +99,7 @@ export class SuspiciousSection {
   }
 
   async refresh(): Promise<void> {
+    void this.switches.refresh();
     const seq = ++this.loadSeq;
     if (this.answer === null) replace(this.body, h("div", { class: "skeleton" }));
     let answer: SuspiciousAnswer;
@@ -219,10 +227,42 @@ export class SuspiciousSection {
         this.flagList(
           r,
           "In-game checks raised",
-          "The game's own bot check fired by itself (steady timing, 200 of one action in an hour, or only pressing Stay protected).",
+          "The game's own bot check fired by itself (steady timing, 200 of one action in an hour, only pressing Stay protected, or 12+ hours of play in a day).",
           r.scripts.botChecks,
           true,
           "scripts.botChecks",
+        ),
+        this.flagList(
+          r,
+          "Picture checks: solve times",
+          "Each check raised this day: seconds from the check to the right answer, and wrong answers. Report only: nobody is flagged on these.",
+          checkTimesFlags(r as ResultWithChecks),
+          true,
+          "checks.times",
+        ),
+        this.flagList(
+          r,
+          "Blocked: browser run by a script",
+          "Sign-ins refused because the browser said a script controls it (live game only). The player saw only a generic error.",
+          (r as ResultWithChecks).checks?.blocks ?? [],
+          false,
+          "checks.blocks",
+        ),
+        this.flagList(
+          r,
+          "Failed picture checks",
+          "Marked \"failed check\": 3 wrong answers in a row, then a 10-minute wait with real actions paused. Times in UTC.",
+          (r as ResultWithChecks).checks?.failed ?? [],
+          true,
+          "checks.failed",
+        ),
+        this.flagList(
+          r,
+          "Turnstile check (invisible)",
+          turnstileTotalsLine(r as ResultWithChecks),
+          (r as ResultWithChecks).turnstile?.trouble ?? [],
+          true,
+          "turnstile.trouble",
         ),
         this.flagList(
           r,
@@ -250,6 +290,14 @@ export class SuspiciousSection {
             "3-15 accounts giving 70%+ of 10+ helps to each other over 7 days, with half of them new or two on one network.",
             r.shared.help,
             "shared.help",
+          ),
+          this.flagList(
+            r,
+            "Most devices and networks",
+            "Accounts that signed in from 2+ networks or devices this day. Sharing is allowed: report only. A browser counts once per network.",
+            (r as ResultWithChecks).devices?.most ?? [],
+            true,
+            "devices.most",
           ),
         ],
       ),
@@ -538,6 +586,8 @@ export class SuspiciousSection {
         : h("span", { class: "row-title sus-name" }, "Account gone"),
       h("span", { class: "chip chip-quiet" }, `#${userid}`),
       player?.level ? h("span", { class: "chip chip-quiet", attrs: { title: "Main yard level" } }, `Lv ${player.level}`) : null,
+      devicesChip(r as ResultWithChecks, userid),
+      turnstileChip(r as ResultWithChecks, userid),
       fresh ? h("span", { class: "chip chip-warn", attrs: { title: `Account made ${player!.madeAt!.slice(0, 10)}` } }, "New") : null,
       player?.banned ? h("span", { class: "chip chip-bad" }, "Banned") : null,
     ];

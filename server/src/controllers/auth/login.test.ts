@@ -78,6 +78,7 @@ mock.module("../../utils/logger.js", () => ({
 const { login } = await import("./login.js");
 const { clearAllLoginFailures } = await import("../../services/auth/loginBackoff.js");
 const { setMaintenance, MAINTENANCE_OFF } = await import("../../services/admin/maintenance.js");
+const { setBotCheckSwitches, DEFAULT_SWITCHES } = await import("../../services/user/botCheckSettings.js");
 
 const PASSWORD = "hunter22!";
 const HASH = await bcrypt.hash(PASSWORD, 4);
@@ -502,5 +503,63 @@ describe("login and the maintenance switch (owner, 22 Nov 2026)", () => {
     expect((await run()).status).toBe(403);
     setMaintenance(MAINTENANCE_OFF);
     expect((await run()).status).toBe(200);
+  });
+});
+
+describe("login and the script flag (owner, 12 Dec 2026, decisions 6 and 7)", () => {
+
+  /** A password sign-in from a browser sending these headers. */
+  const runWith = async (headers: Record<string, string>) => {
+    const ctx = {
+      request: { body: { email: "player@example.com", password: PASSWORD } },
+      ip: "127.0.0.1",
+      get: (name: string) => headers[name.toLowerCase()] ?? "",
+    } as unknown as Context & { body: Row };
+    try {
+      await login(ctx, async () => {});
+      return { status: ctx.status, message: undefined as string | undefined, data: undefined as unknown };
+    } catch (caught) {
+      const error = caught as { status?: number; message: string; data?: unknown };
+      return { status: error.status, message: error.message, data: error.data };
+    }
+  };
+  const flagged = { "x-bym-client": "wd=1", "user-agent": "Mozilla/5.0 HeadlessChrome/131" };
+
+  beforeEach(() => {
+    setBotCheckSwitches(DEFAULT_SWITCHES);
+    delete process.env.SCRIPT_FLAG_BLOCK;
+  });
+  afterEach(() => setBotCheckSwitches(DEFAULT_SWITCHES));
+
+  test("live: a browser driven by a script gets only a generic error, with no reason", async () => {
+    const result = await runWith(flagged);
+    expect(result.status).toBe(400);
+    expect(result.message).toBe("Something went wrong loading the game. Please try again later.");
+    expect(result.data).toEqual({});
+    expect(result.message).not.toMatch(/script|bot|webdriver|automat/i);
+  });
+
+  test("live: an ordinary browser signs in", async () => {
+    expect((await runWith({ "user-agent": "Mozilla/5.0 Chrome/131" })).status).toBe(200);
+    expect((await runWith({ "x-bym-client": "wd=0" })).status).toBe(200);
+  });
+
+  test("a wrong password is still a wrong password, flag or not", async () => {
+    const ctx = {
+      request: { body: { email: "player@example.com", password: "wrong-pass1!" } },
+      ip: "127.0.0.1",
+      get: (name: string) => (flagged as Record<string, string>)[name.toLowerCase()] ?? "",
+    } as unknown as Context;
+    await expect(login(ctx, async () => {})).rejects.toMatchObject({ message: expect.stringContaining("credentials are incorrect") });
+  });
+
+  test("a local (dev or test) server lets it in", async () => {
+    process.env.ENV = "local";
+    expect((await runWith(flagged)).status).toBe(200);
+  });
+
+  test("the dashboard switch off lets it in on live", async () => {
+    setBotCheckSwitches({ ...DEFAULT_SWITCHES, scriptFlagBlock: false });
+    expect((await runWith(flagged)).status).toBe(200);
   });
 });

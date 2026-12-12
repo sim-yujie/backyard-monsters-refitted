@@ -92,7 +92,7 @@ export const makeCorsCacheControl = (settings: CorsSettings) => async (ctx: Cont
   }
 
   ctx.set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-  ctx.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  ctx.set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Bym-Client");
 
   ctx.set("Cache-Control", cacheControlFor(ctx.path));
 

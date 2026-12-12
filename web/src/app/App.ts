@@ -43,8 +43,13 @@ import { ProtectionWatch, protectionTimingsFor } from "@/game/presence/protectio
 import { onPlannerActivity } from "@/game/presence/plannerActivity";
 import { yardAttack } from "@/game/presence/yardAttack";
 import { StayProtectedPrompt } from "@/ui/StayProtectedPrompt";
-import { answerBotCheck, fetchBotCheck, forceBotCheck } from "@/api/botCheck";
+import { CHECK_FIRST_TEXT, answerBotCheck, fetchBotCheck, forceBotCheck, isCheckFirstRefusal } from "@/api/botCheck";
+import { devBotCheckButtonWanted, mountDevBotCheckButton } from "@/ui/devBotCheckButton";
 import { BotCheckWatch } from "@/game/presence/botCheckWatch";
+import { PlayTurnstile } from "@/game/presence/playTurnstile";
+import { TURNSTILE_INVISIBLE_SITE_KEY } from "@/config";
+import { fetchTurnstileStatus, reportTurnstile } from "@/api/playTurnstile";
+import { loadTurnstile } from "@/app/scenes/turnstile";
 import { BotCheckCard } from "@/ui/BotCheckCard";
 import { BootScene } from "./scenes/BootScene";
 import { logout, pauseSession } from "@/api/auth";
@@ -106,6 +111,7 @@ export class App {
   private protection: ProtectionWatch | null = null;
   private stayPrompt: StayProtectedPrompt | null = null;
   private botCheck: BotCheckWatch | null = null;
+  private playTurnstile: PlayTurnstile | null = null;
   private botCheckCard: BotCheckCard | null = null;
   private stopHearing: (() => void) | null = null;
   private stopTeam: (() => void) | null = null;
@@ -230,7 +236,7 @@ export class App {
     // real action's. It comes before both prompts: "Stay protected?" waits
     // while it is up (a tap would protect nothing), and so does "Still
     // there?", whose disconnect still comes on time.
-    const card = new BotCheckCard(this.host, (option) => botCheck.choose(option));
+    const card = new BotCheckCard(this.host, (taps) => botCheck.choose(taps));
     let idleWarnAt: number | null = null;
     let checkUp = false;
     const holdBack = (): void => protection.suppress(idleWarnAt !== null || checkUp);
@@ -254,11 +260,30 @@ export class App {
     this.botCheck = botCheck;
     this.botCheckCard = card;
 
+    // The invisible Turnstile check (owner, 12 Dec 2026; record only): 20 s
+    // after the first game screen, then every 30 minutes, a fresh token to the
+    // server while the dashboard switch is on. Players see nothing.
+    const playTurnstile = new PlayTurnstile({
+      siteKey: TURNSTILE_INVISIBLE_SITE_KEY,
+      status: fetchTurnstileStatus,
+      report: reportTurnstile,
+      load: loadTurnstile,
+    });
+    this.playTurnstile = playTurnstile;
+
     const stopAnswers = onAnswer(({ lastAction, now, checkPending }) => {
       if (typeof lastAction === "number") {
         protection.hear({ lastAction, ...(typeof now === "number" && { now }) });
       }
       if (typeof checkPending === "boolean") botCheck.hear(checkPending);
+    });
+    // A real action refused while a check waits (owner, 12 Dec 2026): the
+    // check comes up (again), saying why. The refused window shows the same
+    // words, the server's.
+    const stopCheckFirst = onRefusal((error) => {
+      if (!isCheckFirstRefusal(error)) return;
+      card.nudge(CHECK_FIRST_TEXT);
+      botCheck.remind();
     });
     // Work in the Yard Planner, which the server hears nothing of until Apply,
     // counts too: the watch taps "stay" for a player busy there, with the
@@ -266,6 +291,7 @@ export class App {
     const stopPlanner = onPlannerActivity((plan) => protection.active(plan));
     this.stopHearing = () => {
       stopAnswers();
+      stopCheckFirst();
       stopPlanner();
     };
 
@@ -302,6 +328,7 @@ export class App {
         awayReason = reason;
         protection.stop();
         botCheck.stop();
+        playTurnstile.stop();
         // The away screen asks the server nothing (owner, 30 Nov 2026): the
         // maintenance watch pauses and every request is held back; Reconnect
         // reloads the page, whose start asks about maintenance first.
@@ -327,6 +354,7 @@ export class App {
       protection.stop();
       prompt.hide();
       botCheck.stop();
+      playTurnstile.stop();
       card.hide();
       this.maintenance?.pause();
       this.releaseRequests ??= holdRequests();
@@ -341,6 +369,8 @@ export class App {
       dev["__yardAttack"] = yardAttack;
       // `__botCheck.force()` asks a local server for a check now (#273).
       dev["__botCheck"] = { watch: botCheck, force: forceBotCheck };
+      // `VITE_BOTCHECK_DEV=1`: a "New bot check" button in the corner (playtest, no console needed).
+      if (devBotCheckButtonWanted()) mountDevBotCheckButton(botCheck);
       // `__raid.watch.simulate({...})` pins a raid by hand; `__raid.due()` asks a local server for one now (#226).
       dev["__raid"] = { watch: raidWatch, due: makeRaidDue };
       // `__ownYard("inferno")` opens the own Inferno yard (beta 11, Moloch's raids), `__ownYard("main")` the main.
@@ -407,7 +437,7 @@ export class App {
     // "Stay protected?" waits while a Baiter test or its replay is up (#308).
     const game = (factory: SceneFactory, defer = false, simulation = false): SceneFactory =>
       withPresence(
-        withHold(withProtection(withIdle(factory, idle, { defer }), protection, { simulation }), botCheck),
+        withHold(withHold(withProtection(withIdle(factory, idle, { defer }), protection, { simulation }), botCheck), playTurnstile),
       );
     // Every screen asks for its own tune as it opens (`musicScene.ts`).
     const register = (name: SceneName, factory: SceneFactory) => scenes.register(name, withMusic(name, factory));
@@ -476,6 +506,7 @@ export class App {
       if (event.kind !== "banned") return;
       protection.stop();
       botCheck.stop();
+      playTurnstile.stop();
       logout();
       setSignInNotice(banWords(event.until, event.reason));
       scenes.goTo(SceneName.LOGIN);
@@ -491,6 +522,7 @@ export class App {
       signOut: () => {
         protection.stop();
         botCheck.stop();
+        playTurnstile.stop();
         pauseSession();
         // Shown on every sign-in screen until the next sign-in: a late refusal
         // from a request already on its way may open the screen a second time.
@@ -513,6 +545,7 @@ export class App {
       signOut: () => {
         protection.stop();
         botCheck.stop();
+        playTurnstile.stop();
         pauseSession();
         scenes.goTo(SceneName.LOGIN);
       },
@@ -569,6 +602,8 @@ export class App {
     this.botCheck = null;
     this.botCheckCard?.hide();
     this.botCheckCard = null;
+    this.playTurnstile?.destroy();
+    this.playTurnstile = null;
     this.pixi.renderer.off("resize", this.handleResize);
     setGameFrameSource(null);
     this.scenes?.destroy();

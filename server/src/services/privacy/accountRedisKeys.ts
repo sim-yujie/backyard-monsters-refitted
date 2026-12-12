@@ -38,6 +38,9 @@ export const playerKeys = (userid: number, email: string): string[] => [
   `bot-check:times:${userid}`,
   `bot-check:stay:${userid}`,
   `bot-check:plan:${userid}`,
+  // The invisible Turnstile check's running totals (`services/user/playTurnstile.ts`). Its day
+  // counts are fields of a shared hash per day, gone 35 days after.
+  `turnstile:player:${userid}`,
 ];
 
 /** Keys named by one of the player's saves (`services/base/attackCheckpoint.ts`, `attackSession.ts`, `takeoverGrantStore.ts`, `services/defences/defenceReplayLoad.ts`). */

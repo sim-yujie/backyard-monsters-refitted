@@ -1,4 +1,4 @@
-import type { BotCheckAnswer, BotCheckChallenge } from "@/api/botCheck";
+import type { BotCheckAnswer, BotCheckChallenge, BotCheckTap } from "@/api/botCheck";
 
 /**
  * The in-game check's clock and state (#273).
@@ -8,8 +8,9 @@ import type { BotCheckAnswer, BotCheckChallenge } from "@/api/botCheck";
  * player counts as away and can be attacked. The client learns of it from
  * `checkPending` on the presence ping's answer (every 30 seconds) and on every
  * real action's answer (`api/http.ts` `onAnswer`), then asks for the check
- * and shows it. A right tap clears it; a wrong one gets a new check; too many
- * wrong ones get a short wait, and the next check after it.
+ * and shows it. A right answer (every copy of the monster tapped) clears it;
+ * a wrong one gets a new check; three wrong in a row get a 10-minute wait, and
+ * the next check after it.
  *
  * Only on game screens: every screen past sign-in holds the watch, as it
  * holds the presence ping. It takes priority over the "Still there?" and
@@ -22,7 +23,7 @@ export type BotCheckView =
   | {
       readonly kind: "challenge";
       readonly challenge: BotCheckChallenge;
-      /** The last tap was wrong: this is a new check. */
+      /** The last answer was wrong: this is a new check. */
       readonly retry: boolean;
     }
   /** Too many wrong answers: the next check at `until`, a {@link BotCheckWatchOptions.now} time. */
@@ -34,8 +35,8 @@ export const RETRY_MS = 15_000;
 export interface BotCheckWatchOptions {
   /** Asks the server for the check waiting. */
   readonly fetch: () => Promise<BotCheckAnswer>;
-  /** Sends one tap. */
-  readonly answer: (challenge: string, option: string) => Promise<BotCheckAnswer>;
+  /** Sends one answer: the taps on the picture. */
+  readonly answer: (challenge: string, taps: readonly BotCheckTap[]) => Promise<BotCheckAnswer>;
   readonly onShow: (view: BotCheckView) => void;
   /** Solved, cleared, or nothing on screen to show it on. */
   readonly onHide: () => void;
@@ -47,7 +48,7 @@ export interface BotCheckWatchOptions {
 
 export class BotCheckWatch {
   private readonly fetchCheck: () => Promise<BotCheckAnswer>;
-  private readonly sendAnswer: (challenge: string, option: string) => Promise<BotCheckAnswer>;
+  private readonly sendAnswer: (challenge: string, taps: readonly BotCheckTap[]) => Promise<BotCheckAnswer>;
   private readonly onShow: (view: BotCheckView) => void;
   private readonly onHide: () => void;
   private readonly account: () => string | null;
@@ -93,6 +94,15 @@ export class BotCheckWatch {
     this.update();
   }
 
+  /**
+   * The server refused an action because a check waits (`checkFirst`): the
+   * client may not have heard of it yet (a check sent from the dashboard
+   * since the last ping), so it waits now, and shows.
+   */
+  remind(): void {
+    this.hear(true);
+  }
+
   /** Holds the watch for one game screen; the returned function gives it back. */
   hold(): () => void {
     this.holders += 1;
@@ -107,15 +117,15 @@ export class BotCheckWatch {
   }
 
   /**
-   * One tap on an option. A failure is the caller's to show; the check stays
-   * as it was.
+   * Sends the player's taps (Done). A failure is the caller's to show; the
+   * check stays as it was.
    */
-  async choose(option: string): Promise<void> {
+  async choose(taps: readonly BotCheckTap[]): Promise<void> {
     const view = this.view;
     if (view?.kind !== "challenge" || this.busy) return;
     this.busy = true;
     try {
-      this.apply(await this.sendAnswer(view.challenge.id, option), true);
+      this.apply(await this.sendAnswer(view.challenge.id, taps), true);
     } finally {
       this.busy = false;
     }

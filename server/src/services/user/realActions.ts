@@ -313,6 +313,9 @@ export const NOT_REAL_ACTION_ROUTES: readonly string[] = [
   "POST /api/:apiVersion/bm/hcc/peek",
   "POST /api/:apiVersion/bm/presence",
   "POST /api/:apiVersion/bm/presence/check",
+  // The invisible Turnstile check (record only): the switch and a token report, never play.
+  "POST /api/:apiVersion/bm/presence/turnstile/status",
+  "POST /api/:apiVersion/bm/presence/turnstile",
   "POST /api/:apiVersion/player/getmessagethread",
   // A moderator looking up a player to mail (beta 7).
   "POST /api/:apiVersion/player/mail/findplayer",

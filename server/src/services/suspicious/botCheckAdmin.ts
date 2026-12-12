@@ -11,7 +11,8 @@ import { challengeKey } from "../user/online.js";
  *
  * What the player gets is the normal check: the next time their game asks,
  * the "How many of these are in the picture?" window, and until they answer
- * they read as offline (attackable). A player who is not playing sees it the
+ * they read as offline (attackable) and their real game actions pause
+ * (`user/checkGate.ts`). A player who is not playing sees it the
  * next time they open the game; the check waits up to 7 days
  * (`online.ts` `CHALLENGE_PENDING_TTL_SECONDS`).
  *

@@ -2729,7 +2729,8 @@ select option {
   color: var(--colour-danger);
 }
 
-/* The monster to count, beside the question. */
+/* The monster to find, beside the question: the server's portrait, drawn
+   for this check. */
 .presence-check__question {
   display: flex;
   align-items: center;
@@ -2737,32 +2738,19 @@ select option {
 }
 
 .presence-check__target {
-  display: flex;
   flex: none;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-1);
-  width: 72px;
   margin: 0;
 }
 
 .presence-check__reference {
-  width: 56px;
-  height: 56px;
-  border: 1px solid var(--colour-border);
+  display: block;
+  width: 72px;
+  height: 72px;
+  border: 2px solid var(--colour-accent);
   border-radius: var(--radius-md);
-  background: radial-gradient(circle at 50% 42%, var(--colour-accent-soft), var(--colour-surface-sunken) 72%);
-  object-fit: contain;
+  background: var(--colour-surface-sunken);
+  object-fit: cover;
   pointer-events: none;
-}
-
-.presence-check__name {
-  max-width: 100%;
-  font-size: var(--text-sm);
-  font-weight: 700;
-  line-height: var(--leading-tight);
-  text-align: center;
-  overflow-wrap: anywhere;
 }
 
 .presence-check__words {
@@ -2796,46 +2784,174 @@ select option {
   display: none;
 }
 
-/* The server's picture, 480 by 300: never stretched out of shape. */
-.presence-check__picture {
-  display: block;
-  width: 100%;
+/* The server's picture, 480 by 300, never stretched out of shape: each tap on
+   it puts a mark there (part 2, 12 Dec 2026). On a short screen (a phone on
+   its side) it shrinks with the screen's height so Undo and Done stay in
+   reach; the card scrolls inside itself below that. */
+.presence-check__stage {
+  position: relative;
+  flex: none;
+  width: min(100%, calc((100vh - var(--hud-height) - 19rem) * 1.6));
+  width: min(100%, calc((100dvh - var(--hud-height) - 19rem) * 1.6));
+  min-width: min(100%, 16rem);
   aspect-ratio: 480 / 300;
+  margin-inline: auto;
+  overflow: hidden;
   border: 1px solid var(--colour-border);
   border-radius: var(--radius-md);
   background: var(--colour-terrain-grass);
-  object-fit: contain;
-  pointer-events: none;
+  cursor: crosshair;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
-.presence-check__numbers {
+.presence-check__picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+}
+
+.presence-check__marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* A tap's mark: a bright ring with its number, centred on the tap, the
+   monster still showing through. */
+.presence-check__mark {
+  position: absolute;
   display: grid;
-  grid-template-columns: repeat(9, 1fr);
-  gap: var(--space-1);
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 3px solid var(--colour-warning);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 70%), inset 0 0 0 1px rgb(0 0 0 / 70%);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  text-shadow: 0 0 2px #000, 0 0 2px #000;
+  transform: translate(-50%, -50%);
 }
 
-.presence-check__number {
-  padding-inline: 0;
-  font-size: var(--text-lg);
+.presence-check__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.presence-check__undo,
+.presence-check__done {
+  min-width: 5.5rem;
+  min-height: 44px;
+}
+
+.presence-check__count {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--colour-text-secondary);
+  font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
+  text-align: center;
 }
 
-/* Nine in a row would be under a finger's width on a phone: 1-5 over 6-9. */
-@media (max-width: 480px) {
-  .presence-check__numbers {
-    grid-template-columns: repeat(5, 1fr);
+.presence-check__done:disabled,
+.presence-check__undo:disabled {
+  cursor: default;
+}
+
+/* A phone on its side (the game's short-screen layout, height 500 px or
+   less): the words, Undo and Done in a column beside the picture, which takes
+   the card's full height, so everything shows without scrolling. */
+@media (max-height: 500px) and (min-width: 600px) {
+  .presence-check {
+    display: grid;
+    grid-template-columns: minmax(12rem, 1fr) auto;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    column-gap: var(--space-3);
+    width: min(96vw, 56rem);
+  }
+
+  .presence-check__title,
+  .presence-check__question,
+  .presence-check__line,
+  .presence-check__actions {
+    grid-column: 1;
+  }
+
+  /* The portrait beside the words, not above them: the longer prompt
+     ("even if turned or walking") still leaves Undo and Done in view. */
+  .presence-check__question {
+    align-items: flex-start;
+    gap: var(--space-2);
+  }
+
+  .presence-check__reference {
+    width: 48px;
+    height: 48px;
+  }
+
+  .presence-check__line {
+    align-self: start;
+  }
+
+  .presence-check__actions {
+    grid-row: 4;
+    align-self: end;
+  }
+
+  .presence-check__stage {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+    width: auto;
+    min-width: 0;
+    height: min(18.75rem, calc(100vh - var(--hud-height) - 4.5rem));
+    height: min(18.75rem, calc(100dvh - var(--hud-height) - 4.5rem));
+    margin: 0;
+    align-self: center;
+  }
+
+  .presence-check--wait {
+    display: flex;
   }
 }
 
-.presence-check__number:disabled {
-  cursor: wait;
+/* A real action was refused while the check waits (owner, 12 Dec 2026): one
+   pulse of the danger edge says "this first". Not a move: the card is placed
+   with a transform. */
+.presence-check--nudge {
+  animation: presence-check-nudge 0.9s ease-out 1;
+}
+
+@keyframes presence-check-nudge {
+  0% {
+    box-shadow: var(--shadow-popup), 0 0 0 0 var(--colour-danger);
+  }
+  40% {
+    box-shadow: var(--shadow-popup), 0 0 0 6px var(--colour-danger);
+  }
+  100% {
+    box-shadow: var(--shadow-popup), 0 0 0 0 transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .presence-check--nudge {
+    animation: none;
+  }
 }
 
 /* Waiting out too many wrong answers: only the title and the countdown. */
 .presence-check--wait .presence-check__question,
-.presence-check--wait .presence-check__picture,
-.presence-check--wait .presence-check__numbers {
+.presence-check--wait .presence-check__stage,
+.presence-check--wait .presence-check__actions {
   display: none;
 }
 

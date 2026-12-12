@@ -311,6 +311,22 @@ export const botCheckReadLimiter = RateLimit.middleware({
   },
 });
 
+/**
+ * The invisible Turnstile check's reports and switch reads: the client sends
+ * one of each at sign-in and every 30 minutes, a reload or two more. Six a
+ * minute per user leaves room for that and stops a flood of `siteverify` calls.
+ */
+export const turnstileLimiter = RateLimit.middleware({
+  interval: { min: 1 },
+  max: 6,
+  prefixKey: "turnstile-play",
+  keyGenerator: byUser("turnstile-play"),
+  handler: async (ctx: Context) => {
+    ctx.status = Status.TOO_MANY_REQUESTS;
+    ctx.body = { error: "Too many requests. Please wait a minute.", data: { reason: "rateLimited" } };
+  },
+});
+
 export const botCheckAnswerLimiter = RateLimit.middleware({
   interval: { min: 1 },
   max: 20,

@@ -5,14 +5,14 @@ import type { User } from "../../database/models/user.model.js";
 import { Status } from "../../enums/StatusCodes.js";
 import { Env } from "../../enums/Env.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
-import { answerCheck, type CheckState, raiseCheck, readCheck } from "../../services/user/botChallenge.js";
+import { answerCheck, type CheckState, devClearCheck, raiseCheck, readCheck, readTaps } from "../../services/user/botChallenge.js";
 
 /**
  * The in-game check's routes (#273, `services/user/botChallenge.ts`).
  *
  * Each answers `{ error: 0, now, checkPending }` and, while a check waits,
- * either `challenge` (`{ id, prompt, name, reference, picture }`, the last two
- * image data URLs) or
+ * either `challenge` (`{ id, prompt, reference, picture, width, height }`,
+ * the portrait and picture as image data URLs, the picture's size in pixels) or
  * `cooldownUntil` (unix seconds) after too many wrong answers.
  */
 
@@ -38,21 +38,26 @@ export const botCheck: KoaController = async (ctx) => {
 const AnswerSchema = z.object({
   /** The check's id. */
   challenge: z.string().min(1).max(64),
-  /** The number tapped, 1-9. */
-  option: z.string().min(1).max(8),
+  /**
+   * The taps, `[x, y]` in the picture's pixels. Read by `readTaps`: anything
+   * that is not a short list of number pairs is a wrong answer, not an error,
+   * so a script learns nothing from the reply.
+   */
+  taps: z.unknown().optional(),
 });
 
 /**
- * `POST /api/:apiVersion/bm/presence/check/answer`: a number tapped.
+ * `POST /api/:apiVersion/bm/presence/check/answer` `{ challenge, taps }`:
+ * the player's taps on the picture.
  * Right, it clears the check and answers `solved: true`, which makes it a real
  * game action (`realActions.ts`); wrong, it answers the next check, or the
  * wait.
  */
 export const botCheckAnswer: KoaController = async (ctx) => {
-  const { challenge, option } = AnswerSchema.parse(ctx.request.body);
+  const { challenge, taps } = AnswerSchema.parse(ctx.request.body);
   const user: User = ctx.authUser;
   const now = getCurrentDateTime();
-  const { solved, state } = await answerCheck(user.userid, challenge, option, now);
+  const { solved, state } = await answerCheck(user.userid, challenge, readTaps(taps), now);
   ctx.status = Status.OK;
   ctx.body = { ...answerBody(state, now), solved };
 };
@@ -62,7 +67,8 @@ export const devCheckEnabled = (env: string | undefined = process.env.ENV): bool
 
 /**
  * `POST /api/:apiVersion/bm/presence/check/dev`, DEV only: asks the caller
- * for a check now, as a pattern would, for testing. `app.routes.ts` mounts it
+ * for a check now, as a pattern would, for testing: a fresh picture, with
+ * any wait after wrong answers cleared. `app.routes.ts` mounts it
  * only on a local server, and it refuses anywhere else as well.
  */
 export const botCheckForce: KoaController = async (ctx) => {
@@ -72,6 +78,8 @@ export const botCheckForce: KoaController = async (ctx) => {
   }
   const user: User = ctx.authUser;
   const now = getCurrentDateTime();
+  // A fresh picture every press, and any wait after wrong answers cleared.
+  await devClearCheck(user.userid);
   await raiseCheck(user.userid, { rule: "dev", detail: "forced from a local server's DEV trigger" }, now);
   ctx.status = Status.OK;
   ctx.body = answerBody(await readCheck(user.userid, now), now);

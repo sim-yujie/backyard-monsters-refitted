@@ -22,10 +22,12 @@ export const BOT_CHECK_LOG_TTL_SECONDS = 30 * 24 * 60 * 60;
 
 /**
  * What happened: a rule fired (`trigger`), the player answered right
- * (`solved`) or wrong (`wrong`), or too many wrong answers started the wait
- * (`cooldown`).
+ * (`solved`) or wrong (`wrong`), too many wrong answers started the wait
+ * (`cooldown`, before 12 Dec 2026 part 2) or, since then, marked the
+ * player "failed check" with the wait (`failed`), or a sign-in or request from a browser driven by a script
+ * was refused (`blocked`, rule `script-flag`, `scriptFlag.ts`).
  */
-export type BotCheckEvent = "trigger" | "solved" | "wrong" | "cooldown";
+export type BotCheckEvent = "trigger" | "solved" | "wrong" | "cooldown" | "failed" | "blocked";
 
 export interface BotCheckLogRow {
   /** Unix seconds. */

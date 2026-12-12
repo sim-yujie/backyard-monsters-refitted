@@ -5,52 +5,67 @@ import { redis } from "../../server.js";
 import { monsterEntry } from "../../game-data/monsterCatalogue.js";
 import { logBotCheck } from "./botCheckLog.js";
 import { type BotTrigger, observeRealAction, resetPatterns } from "./botPatterns.js";
-import { referencePicture, renderPicture } from "./botPicture.js";
+import { PICTURE_HEIGHT, PICTURE_WIDTH, renderPicture, renderPortrait, type Spot } from "./botPicture.js";
 import { challengeKey, setChallengePending } from "./online.js";
+import { noteLongDay } from "./longDay.js";
 
 /**
- * The in-game check (#273): "How many of these are in the picture?", asked
- * when `botPatterns.ts` sees a bot-like pattern.
+ * The in-game check (#273): "Tap every one of these", asked when
+ * `botPatterns.ts` sees a bot-like pattern.
  *
  * While it is unanswered the player reads as offline, and so can be attacked
- * (`online.ts`, the `presence-challenge:<userid>` flag); everything else keeps
- * working. A right answer clears the flag and is a real game action
- * (`realActions.ts`), so the player is protected again at once.
+ * (`online.ts`, the `presence-challenge:<userid>` flag), and their real game
+ * actions are paused: attacks, building, upgrades, training, collecting and
+ * the rest of `realActions.ts` are refused until it is solved (owner,
+ * 12 Dec 2026, decision 4; `checkGate.ts`). Looking around, chat and
+ * Settings keep working. A right answer clears the flag and is a real game
+ * action, so the player is protected again at once.
  *
- * The server makes each check and keeps its answer. The picture is drawn here
- * (`botPicture.ts`): {@link CHALLENGE_COUNT_MIN}-{@link CHALLENGE_COUNT_MAX}
- * of one monster among others on the yard's grass. The client gets an opaque
- * id, the question, the monster's name, a reference portrait and the
- * picture, both as image bytes: no monster id, position or count. The answer
- * is a number from 1 to {@link CHALLENGE_ANSWER_MAX}. A wrong answer gets a
- * new picture; {@link WRONG_ANSWER_LIMIT} of them in
- * {@link WRONG_ANSWER_WINDOW_SECONDS} start a wait of {@link COOLDOWN_SECONDS}
- * before the next. Every trigger and every answer goes in the review log
- * (`botCheckLog.ts`).
+ * The server makes each check and keeps its answer (decision 14). The picture
+ * is drawn here (`botPicture.ts`): {@link CHALLENGE_COUNT_MIN}-{@link CHALLENGE_COUNT_MAX}
+ * of one monster among others and look-alikes on yard ground. The client gets
+ * an opaque id, the question, a portrait of the monster drawn afresh for this
+ * check, and the picture, both as image bytes: no monster name, id, position
+ * or count. The answer is the player's taps, in picture pixels
+ * ({@link PICTURE_WIDTH} x {@link PICTURE_HEIGHT}); {@link scoreTaps} holds them
+ * to the targets' spots, which never leave the server. A wrong answer gets a
+ * new picture; {@link WRONG_ANSWER_LIMIT} wrong in a row start a wait of
+ * {@link COOLDOWN_SECONDS} before the next, during which real actions stay
+ * paused, and mark the player "failed check" in the review log (`failed`)
+ * and so in the Suspicious play report (decision 15). Every trigger and every
+ * answer goes in the review log (`botCheckLog.ts`).
  *
- * The picture is drawn once, when the check is made, and kept beside it for
- * as long as the check lasts: reading the check again never draws it again.
- * The check itself keeps the picture's seed, so a picture that has gone from
- * the store is drawn again the same.
+ * The picture and portrait are drawn once, when the check is made, and kept
+ * beside it for as long as the check lasts: reading the check again never
+ * draws them again. The check itself keeps the picture's seed and spots, so a
+ * picture that has gone from the store is drawn again the same.
  */
 
 /** A check waits this long for its answer; after that the next read makes another. */
 export const CHALLENGE_TTL_SECONDS = 15 * 60;
-/** How many of the monster a picture holds. */
-export const CHALLENGE_COUNT_MIN = 2;
-export const CHALLENGE_COUNT_MAX = 7;
-/** The answer buttons run from 1 to this. */
-export const CHALLENGE_ANSWER_MAX = 9;
+/** How many of the monster a picture holds: varies, so the count tells nothing. */
+export const CHALLENGE_COUNT_MIN = 1;
+export const CHALLENGE_COUNT_MAX = 6;
+/** The most taps one answer may carry. */
+export const TAPS_MAX = 20;
+/**
+ * Taps that hit no target (grass, a decoy, a second tap on one target) that an
+ * answer may still pass with: none (owner, 12 Dec 2026). Every target takes
+ * exactly one tap and nothing else is tapped.
+ */
+export const EXTRA_TAPS_ALLOWED = 0;
 /**
  * The monsters a check asks for: the eight of Monster Locker levels 1 and 2,
- * the ones a player meets first, each with a painted portrait for the
- * reference. The other monsters in the picture come from C1-C15.
+ * the ones a player meets first. The other monsters in the picture come from
+ * C1-C15.
  */
 export const CHALLENGE_TARGETS: readonly string[] = ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8"];
-export const CHALLENGE_PROMPT = "How many of these are in the picture?";
-export const WRONG_ANSWER_LIMIT = 5;
-export const WRONG_ANSWER_WINDOW_SECONDS = 10 * 60;
-export const COOLDOWN_SECONDS = 2 * 60;
+export const CHALLENGE_PROMPT = "Tap every one of these in the picture, even if turned or walking, then press Done.";
+/** Wrong answers in a row (a right one starts the count again) that start the wait. */
+export const WRONG_ANSWER_LIMIT = 3;
+/** The run of wrong answers is forgotten this long after the last one. */
+export const WRONG_ANSWER_WINDOW_SECONDS = 24 * 60 * 60;
+export const COOLDOWN_SECONDS = 10 * 60;
 /** The answer route, as `app.routes.ts` writes it. */
 export const CHECK_ANSWER_ROUTE = "/api/:apiVersion/bm/presence/check/answer";
 
@@ -59,12 +74,13 @@ export interface PublicChallenge {
   readonly id: string;
   /** {@link CHALLENGE_PROMPT}. */
   readonly prompt: string;
-  /** The monster to count, by name: "Pokey". */
-  readonly name: string;
-  /** Its painted portrait, a `data:image/webp` URL. */
+  /** The monster to find, drawn for this check: a `data:image/png` URL. */
   readonly reference: string;
-  /** The picture to count in, a `data:image/png` URL. */
+  /** The picture to tap in, a `data:image/png` URL. */
   readonly picture: string;
+  /** The picture's size in pixels, which taps are measured in. */
+  readonly width: number;
+  readonly height: number;
 }
 
 /** What the server keeps. */
@@ -74,6 +90,8 @@ interface StoredChallenge {
   readonly count: number;
   /** Draws the picture (`botPicture.ts`). */
   readonly seed: string;
+  /** Where the targets are; never sent. */
+  readonly spots: readonly Spot[];
 }
 
 /** Where the player's check stands. */
@@ -83,10 +101,13 @@ export type CheckState =
   /** Too many wrong answers: the next check comes at `cooldownUntil`, unix seconds. */
   | { readonly pending: true; readonly cooldownUntil: number };
 
+/** One tap, in picture pixels: `[x, y]`. */
+export type Tap = readonly [number, number];
+
 const storedKey = (userid: number): string => `bot-check:challenge:${userid}`;
 const wrongKey = (userid: number): string => `bot-check:wrong:${userid}`;
 const cooldownKey = (userid: number): string => `bot-check:cooldown:${userid}`;
-/** The check's picture, a `data:image/png` URL, by the check's id. */
+/** The check's picture and portrait, `data:image/png` URLs as JSON, by the check's id. */
 export const pictureKey = (challengeId: string): string => `bot-check:picture:${challengeId}`;
 
 const token = (bytes: number): string => randomBytes(bytes).toString("hex");
@@ -96,42 +117,97 @@ const nameOf = (monster: string): string => monsterEntry(monster)?.name ?? monst
 /** "5 Pokeys", for the review log. */
 const counted = (count: number, monster: string): string => `${count} ${nameOf(monster)}${count === 1 ? "" : "s"}`;
 
-/** A new check: a target, how many, and a fresh id and seed. */
-export const makeChallenge = (): StoredChallenge => ({
-  id: token(8),
-  target: CHALLENGE_TARGETS[randomInt(CHALLENGE_TARGETS.length)]!,
-  count: randomInt(CHALLENGE_COUNT_MIN, CHALLENGE_COUNT_MAX + 1),
-  seed: token(16),
+/** The images a check shows. */
+interface Drawn {
+  readonly picture: string;
+  readonly reference: string;
+}
+
+const pngUrl = (png: Buffer): string => `data:image/png;base64,${png.toString("base64")}`;
+
+/** A new check: a target, how many, a fresh id and seed, and the drawn picture with its spots. */
+export const makeChallenge = (): { stored: StoredChallenge; drawn: Drawn } => {
+  const id = token(8);
+  const target = CHALLENGE_TARGETS[randomInt(CHALLENGE_TARGETS.length)]!;
+  const count = randomInt(CHALLENGE_COUNT_MIN, CHALLENGE_COUNT_MAX + 1);
+  const seed = token(16);
+  const { png, spots } = renderPicture(target, count, alea(seed));
+  return {
+    stored: { id, target, count, seed, spots },
+    drawn: { picture: pngUrl(png), reference: pngUrl(renderPortrait(target, alea(token(16)))) },
+  };
+};
+
+/** Draws a stored check's images again: the same picture (its seed), a new portrait. */
+const drawAgain = ({ target, count, seed }: StoredChallenge): Drawn => ({
+  picture: pngUrl(renderPicture(target, count, alea(seed)).png),
+  reference: pngUrl(renderPortrait(target, alea(token(16)))),
 });
 
-/** Draws the check's picture, as a `data:image/png` URL. */
-export const drawPicture = ({ target, count, seed }: StoredChallenge): string =>
-  `data:image/png;base64,${renderPicture(target, count, alea(seed)).toString("base64")}`;
-
-/** The check as the client may see it: pictures and words, never the count, the target's id or the seed. */
-export const publicChallenge = (stored: StoredChallenge, picture: string = drawPicture(stored)): PublicChallenge => ({
+/** The check as the client may see it: pictures and words, never the target, count, spots or seed. */
+export const publicChallenge = (stored: StoredChallenge, drawn: Drawn): PublicChallenge => ({
   id: stored.id,
   prompt: CHALLENGE_PROMPT,
-  name: nameOf(stored.target),
-  reference: `data:image/webp;base64,${referencePicture(stored.target).toString("base64")}`,
-  picture,
+  reference: drawn.reference,
+  picture: drawn.picture,
+  width: PICTURE_WIDTH,
+  height: PICTURE_HEIGHT,
 });
 
-/** Keeps a check's picture for as long as the check lasts. */
-const keepPicture = async (challengeId: string, picture: string): Promise<void> => {
-  await redis.setex(pictureKey(challengeId), CHALLENGE_TTL_SECONDS, picture);
+/** Keeps a check's images for as long as the check lasts. */
+const keepDrawn = async (challengeId: string, drawn: Drawn): Promise<void> => {
+  await redis.setex(pictureKey(challengeId), CHALLENGE_TTL_SECONDS, JSON.stringify(drawn));
 };
 
-/** The check as sent, with the picture kept when it was made: drawn again only if that has gone. */
+/** The check as sent, with the images kept when it was made: drawn again only if they have gone. */
 const sentChallenge = async (stored: StoredChallenge): Promise<PublicChallenge> => {
   const kept = await redis.get(pictureKey(stored.id));
-  if (kept !== null) return publicChallenge(stored, kept);
-  const picture = drawPicture(stored);
-  await keepPicture(stored.id, picture);
-  return publicChallenge(stored, picture);
+  if (kept !== null) return publicChallenge(stored, JSON.parse(kept) as Drawn);
+  const drawn = drawAgain(stored);
+  await keepDrawn(stored.id, drawn);
+  return publicChallenge(stored, drawn);
 };
 
-const isPending = async (userid: number): Promise<boolean> => (await redis.get(challengeKey(userid))) !== null;
+/** How taps fared against a picture's targets. */
+export interface TapScore {
+  /** Targets with a tap on them. */
+  readonly hit: number;
+  /** Targets with none. */
+  readonly missed: number;
+  /** Taps on no target, or on a target already tapped. */
+  readonly extra: number;
+  /** Every target tapped once, and no other tap ({@link EXTRA_TAPS_ALLOWED}). */
+  readonly passed: boolean;
+}
+
+/**
+ * Scores taps against the targets' spots. A tap is on a target when it is
+ * within the spot's reach of its middle; each target takes one tap, the
+ * nearest pairs first, so two targets side by side each keep their own.
+ */
+export const scoreTaps = (spots: readonly Spot[], taps: readonly Tap[]): TapScore => {
+  const pairs: { tap: number; spot: number; d: number }[] = [];
+  taps.forEach(([x, y], tap) => {
+    spots.forEach((spot, index) => {
+      const d = Math.hypot(x - spot.x, y - spot.y);
+      if (d <= spot.r) pairs.push({ tap, spot: index, d });
+    });
+  });
+  pairs.sort((a, b) => a.d - b.d);
+  const tapUsed = new Set<number>();
+  const spotUsed = new Set<number>();
+  for (const { tap, spot } of pairs) {
+    if (tapUsed.has(tap) || spotUsed.has(spot)) continue;
+    tapUsed.add(tap);
+    spotUsed.add(spot);
+  }
+  const hit = spotUsed.size;
+  const missed = spots.length - hit;
+  const extra = taps.length - hit;
+  return { hit, missed, extra, passed: missed === 0 && extra <= EXTRA_TAPS_ALLOWED };
+};
+
+export const isPending = async (userid: number): Promise<boolean> => (await redis.get(challengeKey(userid))) !== null;
 
 const cooldownUntil = async (userid: number, now: number): Promise<number | null> => {
   const until = Number(await redis.get(cooldownKey(userid)));
@@ -147,6 +223,22 @@ export const raiseCheck = async (userid: number, trigger: BotTrigger, now: numbe
   await logBotCheck({ at: now, userid, event: "trigger", rule: trigger.rule, detail: trigger.detail });
 };
 
+/**
+ * DEV only (`botCheckForce`, a local server): clears the player's wait after
+ * wrong answers, their run of wrong answers and the check waiting, so the
+ * next read makes a fresh picture. Never called in production.
+ */
+export const devClearCheck = async (userid: number): Promise<void> => {
+  const raw = await redis.get(storedKey(userid));
+  const stored = raw === null ? null : (JSON.parse(raw) as StoredChallenge);
+  await redis.del(
+    storedKey(userid),
+    wrongKey(userid),
+    cooldownKey(userid),
+    ...(stored === null ? [] : [pictureKey(stored.id)])
+  );
+};
+
 /** The player's check now: none, the one waiting (made if there is none), or the wait after wrong answers. */
 export const readCheck = async (userid: number, now: number): Promise<CheckState> => {
   if (!(await isPending(userid))) return { pending: false };
@@ -154,28 +246,55 @@ export const readCheck = async (userid: number, now: number): Promise<CheckState
   if (until !== null) return { pending: true, cooldownUntil: until };
   const raw = await redis.get(storedKey(userid));
   if (raw !== null) return { pending: true, challenge: await sentChallenge(JSON.parse(raw) as StoredChallenge) };
-  const made = makeChallenge();
-  const picture = drawPicture(made);
+  const { stored, drawn } = makeChallenge();
   await Promise.all([
-    redis.setex(storedKey(userid), CHALLENGE_TTL_SECONDS, JSON.stringify(made)),
-    keepPicture(made.id, picture),
+    redis.setex(storedKey(userid), CHALLENGE_TTL_SECONDS, JSON.stringify(stored)),
+    keepDrawn(stored.id, drawn),
   ]);
-  return { pending: true, challenge: publicChallenge(made, picture) };
+  return { pending: true, challenge: publicChallenge(stored, drawn) };
 };
 
 /**
- * One answer. A check is used once: it is taken from the store before it is
- * marked, so two answers sent together cannot both try it. An answer to a
- * check that is gone (answered, run out, from another tab) is not counted and
- * leaves the current one alone; it gets the check that stands now.
+ * Taps as sent, made safe: at most {@link TAPS_MAX}, each a pair of finite
+ * numbers. A JSON body's array arrives as its JSON text (`middleware/jsonBody.ts`
+ * turns every structured field into a string, as a form would send it), so a
+ * string is parsed first. Null when it is not taps at all.
+ */
+export const readTaps = (sent: unknown): Tap[] | null => {
+  let raw = sent;
+  if (typeof raw === "string") {
+    if (raw.length > 2_000) return null;
+    try {
+      raw = JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  }
+  if (!Array.isArray(raw) || raw.length > TAPS_MAX) return null;
+  const taps: Tap[] = [];
+  for (const tap of raw) {
+    if (!Array.isArray(tap) || tap.length !== 2) return null;
+    const [x, y] = tap as unknown[];
+    if (typeof x !== "number" || typeof y !== "number" || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+    taps.push([x, y]);
+  }
+  return taps;
+};
+
+/**
+ * One answer: the player's taps. A check is used once: it is taken from the
+ * store before it is marked, so two answers sent together cannot both try it.
+ * An answer to a check that is gone (answered, run out, from another tab) is
+ * not counted and leaves the current one alone; it gets the check that stands
+ * now.
  *
  * @returns Whether it was solved, and where the check stands after.
  */
 export const answerCheck = async (
   userid: number,
   challengeId: string,
-  /** The number tapped, as sent. */
-  optionId: string,
+  /** The taps, in picture pixels; null when what was sent was no taps (a wrong answer). */
+  taps: readonly Tap[] | null,
   now: number,
   nowMs: number = Date.now()
 ): Promise<{ readonly solved: boolean; readonly state: CheckState }> => {
@@ -190,23 +309,34 @@ export const answerCheck = async (
   }
   await redis.del(pictureKey(stored.id));
 
-  if (Number(optionId) === stored.count) {
+  const score = taps === null ? null : scoreTaps(stored.spots ?? [], taps);
+  const what = `${counted(stored.count, stored.target)}`;
+  if (score?.passed) {
     await Promise.all([
       setChallengePending(userid, false),
       redis.del(wrongKey(userid), cooldownKey(userid)),
       resetPatterns(userid, nowMs),
     ]);
-    await logBotCheck({ at: now, userid, event: "solved", detail: `counted ${counted(stored.count, stored.target)}` });
+    await logBotCheck({
+      at: now,
+      userid,
+      event: "solved",
+      detail: `tapped all ${what}${score.extra ? `, ${score.extra} extra tap` : ""}`,
+    });
     return { solved: true, state: { pending: false } };
   }
 
   const wrong = await redis.incr(wrongKey(userid));
-  if (wrong === 1) await redis.expire(wrongKey(userid), WRONG_ANSWER_WINDOW_SECONDS);
+  await redis.expire(wrongKey(userid), WRONG_ANSWER_WINDOW_SECONDS);
+  const how =
+    score === null
+      ? "sent no taps"
+      : `tapped ${score.hit} of ${what}, ${score.extra} extra tap${score.extra === 1 ? "" : "s"}`;
   await logBotCheck({
     at: now,
     userid,
     event: "wrong",
-    detail: `answered ${optionId.slice(0, 8)} for ${counted(stored.count, stored.target)}, wrong answer ${wrong} of ${WRONG_ANSWER_LIMIT}`,
+    detail: `${how}, wrong answer ${wrong} of ${WRONG_ANSWER_LIMIT} in a row`,
   });
   if (wrong >= WRONG_ANSWER_LIMIT) {
     const waitUntil = now + COOLDOWN_SECONDS;
@@ -217,8 +347,8 @@ export const answerCheck = async (
     await logBotCheck({
       at: now,
       userid,
-      event: "cooldown",
-      detail: `${wrong} wrong answers; the next check in ${COOLDOWN_SECONDS} s`,
+      event: "failed",
+      detail: `failed check: ${wrong} wrong answers in a row; the next check in ${COOLDOWN_SECONDS / 60} min, real actions paused till solved`,
     });
     return { solved: false, state: { pending: true, cooldownUntil: waitUntil } };
   }
@@ -227,8 +357,8 @@ export const answerCheck = async (
 
 /**
  * The real-action middleware's hook: notes the action and raises a check on
- * a pattern. Nothing is noted while a check is waiting, or for the answer
- * itself.
+ * a pattern or a long day (`longDay.ts`). Nothing is noted while a check is
+ * waiting, or for the answer itself.
  *
  * @param route - The method and pattern, e.g. `POST /api/:apiVersion/bm/yard/bank`.
  * @returns Whether a check is waiting now.
@@ -236,7 +366,10 @@ export const answerCheck = async (
 export const watchRealAction = async (userid: number, route: string, nowMs: number): Promise<boolean> => {
   if (route === `POST ${CHECK_ANSWER_ROUTE}`) return isPending(userid);
   if (await isPending(userid)) return true;
-  const trigger = await observeRealAction(userid, route, nowMs);
+  const pattern = await observeRealAction(userid, route, nowMs);
+  // Every action's hour counts toward the long day, whether or not a pattern fired.
+  const longDay = await noteLongDay(userid, nowMs);
+  const trigger = pattern ?? longDay;
   if (trigger === null) return false;
   await raiseCheck(userid, trigger, Math.floor(nowMs / 1000));
   return true;
