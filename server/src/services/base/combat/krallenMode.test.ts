@@ -324,6 +324,16 @@ describe("an attack started under older rules replays exactly as it was fought",
     expect(input.footprintCells).toBe(true);
   });
 
+  test("an attack started on the frost bunkers' rules (3786c1502abf5f77), before beta 12's Brimstone runes, keeps all of them", () => {
+    const input = inputOf(sent, sessionOf("3786c1502abf5f77"));
+    expect(input.flashKrallen).toBe(true);
+    expect(input.wholeHealth).toBe(true);
+    expect(input.wholeZombieHealth).toBe(true);
+    expect(input.powerlessKorath).toBe(false);
+    expect(input.wallStopsChase).toBe(true);
+    expect(input.footprintCells).toBe(true);
+  });
+
   test("lays the grid out by footprint and keeps creeps off wall corners only when the session's rules are these or the fix's own (owner, 9 Dec 2026)", () => {
     expect(inputOf(sent, sessionOf(RULES_VERSION)).footprintCells).toBe(true);
     expect(inputOf(sent, sessionOf("dfe1f6888b18c567")).footprintCells).toBe(true);

@@ -138,6 +138,18 @@ describe("groupCompletedJobs", () => {
     expect(groups[3]!.items[0]!.buildingId).toBeNull();
   });
 
+  it("names an Inferno yard's finished fortify as a Brimstone rune (beta 12)", () => {
+    const groups = groupCompletedJobs([
+      { kind: "fortify", id: 10, t: SNIPER, at: 3, detail: { from: 6, level: 6, fort: 2, rune: 2, points: 0 } },
+      { kind: "fortify", id: 11, t: SNIPER, at: 4, detail: { from: 6, level: 6, fort: 3, rune: 3, points: 0 } },
+      { kind: "fortify", id: 12, t: SNIPER, at: 5, detail: { from: 4, level: 4, fort: 1, points: 0 } },
+    ]);
+    expect(groups.map(noticeText)).toEqual([
+      `2 Brimstone runes finished: ${typeName(SNIPER)} (rune 2), ${typeName(SNIPER)} (rune 3)`,
+      `Fortification finished: ${typeName(SNIPER)} (fortification 1)`,
+    ]);
+  });
+
   it("names an unlocked monster (#104)", () => {
     const [group] = groupCompletedJobs([{ kind: "unlock", id: "C5", t: null, at: 1, detail: {} }]);
     expect(noticeText(group!)).toBe("Unlock finished: Eye-ra");

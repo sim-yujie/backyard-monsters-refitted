@@ -127,8 +127,28 @@ describe("the Inferno cost table", () => {
     expect(siloCapacity(0, "inferno")).toBe(0);
   });
 
-  test("nothing in the Inferno fortifies", () => {
-    for (const [type] of INFERNO_COST_ROWS) expect(fortifyStepsOf(type, "inferno")).toEqual([]);
+  test("only the Brimstone rune buildings take the fortify ladder in the Inferno (beta 12)", () => {
+    const runed = INFERNO_COST_ROWS.map(([type]) => type).filter((type) => fortifyStepsOf(type, "inferno").length > 0);
+    // The Under Hall, Resource Pod, Sharpshooter, Quake, Blast and Magma Towers.
+    expect(runed.sort((a, b) => a - b)).toEqual([6, 14, 21, 129, 130, 132]);
+  });
+
+  test("Brimstone runes: 4 levels at Under Hall 7-10, rune 1 x1 / x2.5 / x5 / x10", () => {
+    const ladder = fortifyStepsOf(21, "inferno");
+    expect(ladder).toEqual([
+      [250000, 250000, 125000, 125000, 21600, [[14, 1, 7]]],
+      [625000, 625000, 312500, 312500, 43200, [[14, 1, 8]]],
+      [1250000, 1250000, 625000, 625000, 86400, [[14, 1, 9]]],
+      [2500000, 2500000, 1250000, 1250000, 172800, [[14, 1, 10]]],
+    ]);
+    expect(fortifyStepsOf(130, "inferno")).toEqual(ladder);
+    expect(fortifyStepsOf(129, "inferno")[0]).toEqual([400000, 400000, 200000, 200000, 21600, [[14, 1, 7]]]);
+    expect(fortifyStepsOf(132, "inferno")[3]).toEqual([4000000, 4000000, 2000000, 2000000, 172800, [[14, 1, 10]]]);
+    expect(fortifyStepsOf(14, "inferno").map((step) => step[4])).toEqual([43200, 86400, 172800, 345600]);
+    expect(fortifyStepsOf(14, "inferno")[0]).toEqual([500000, 500000, 250000, 250000, 43200, [[14, 1, 7]]]);
+    expect(fortifyStepsOf(6, "inferno")[1]).toEqual([250000, 250000, 0, 125000, 21600, [[14, 1, 8]]]);
+    // The surface keeps its own Fortify ladders.
+    expect(fortifyStepsOf(21, "main")[0]?.[5]).toEqual([[14, 1, 5]]);
   });
 
   test("leaves the main and outpost tables alone", () => {

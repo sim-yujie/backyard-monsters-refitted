@@ -44,9 +44,19 @@ describe("the Inferno cost table", () => {
     expect(costOf(9, 0, "inferno")?.slice(0, 5)).toEqual([1000000, 1000000, 1000000, 0, 43200]);
   });
 
-  it("carries the Housing Bunker's room and no fortify ladders", () => {
+  it("carries the Housing Bunker's room, and Brimstone runes as its fortify ladders (beta 12)", () => {
     expect(infernoTraitsOf(128)?.[4]).toEqual([200, 300, 520, 780, 1140, 1820]);
-    expect(fortifyStepsOf(21, "inferno")).toEqual([]);
+    // Four runes at Under Hall 7-10 on the Under Hall, Pods and four towers; none on the Compound.
+    for (const type of [6, 14, 21, 129, 130, 132]) {
+      expect(fortifyStepsOf(type, "inferno").map((step) => step[5])).toEqual([
+        [[14, 1, 7]],
+        [[14, 1, 8]],
+        [[14, 1, 9]],
+        [[14, 1, 10]],
+      ]);
+    }
+    expect(fortifyStepsOf(128, "inferno")).toEqual([]);
+    expect(fortifyStepsOf(17, "inferno")).toEqual([]);
     expect(fortifyStepsOf(21, "main").length).toBeGreaterThan(0);
   });
 });

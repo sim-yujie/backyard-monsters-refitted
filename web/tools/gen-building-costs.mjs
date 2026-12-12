@@ -817,6 +817,45 @@ for (const [table, file, steps] of [
   centre.hccLevels = centre.steps.length === 3 ? "levels 2-3 beta 9" : "level 2 beta 9";
 }
 
+/* ── Brimstone runes (owner, 5 Dec 2026, beta 12) ─────────────────────────────
+ *
+ * The Inferno's own ladder in place of the surface's Fortify (desk
+ * inferno-numbers, "runes=health"): four rune levels on the Under Hall, the
+ * Resource Pods and the Sharpshooter, Blast, Quake and Magma Towers, each
+ * needing Under Hall 7, 8, 9 and 10 in turn. They ride the fortify ladder
+ * (`fortify` here, `fort` and its `cF` countdown on the building), so the
+ * worker, cancel, speed-up and catch-up rules are Fortify's; what a rune does
+ * in a fight is the combat rules' (`runeHealthPercent`, `runeSlowPercent`,
+ * `stats.ts`). Prices are the draft's (review-desk/drafts/inferno-numbers.md
+ * §5): rune 1 below, rune 2 x2.5, rune 3 x5, rune 4 x10, Bone / Coal /
+ * Sulfur / Magma; times per row. Flash's Inferno had no fortify ladder at all
+ * (no `can_fortify` in `INFERNOYARDPROPS.as`).
+ */
+const RUNE_SCALE = [1, 2.5, 5, 10];
+const RUNE_HALLS = [7, 8, 9, 10];
+const RUNE_LADDERS = [
+  // [types, rune 1 price, times]
+  [[21, 130], [250000, 250000, 125000, 125000], [21600, 43200, 86400, 172800]],
+  [[129, 132], [400000, 400000, 200000, 200000], [21600, 43200, 86400, 172800]],
+  [[UNDER_HALL], [500000, 500000, 250000, 250000], [43200, 86400, 172800, 345600]],
+  [[6], [100000, 100000, 0, 50000], [10800, 21600, 43200, 86400]],
+];
+for (const [types, price, times] of RUNE_LADDERS) {
+  for (const type of types) {
+    const entry = infernos.find((one) => one.id === type);
+    if (!entry) throw new Error(`INFERNOYARDPROPS.as: no entry ${type} for a Brimstone rune`);
+    if (entry.fortify.length > 0) throw new Error(`INFERNOYARDPROPS.as:${entry.line}: id ${type} already fortifies`);
+    entry.fortify = RUNE_SCALE.map((scale, k) => ({
+      r1: price[0] * scale,
+      r2: price[1] * scale,
+      r3: price[2] * scale,
+      r4: price[3] * scale,
+      time: times[k],
+      re: [[UNDER_HALL, 1, RUNE_HALLS[k]]],
+    }));
+  }
+}
+
 /* ── Emit ─────────────────────────────────────────────────────────────────── */
 
 const re = (list) => `[${list.map((one) => `[${one.join(",")}]`).join(",")}]`;
@@ -878,6 +917,14 @@ const OUTPOST_SECTION = `
  * swaps in \`INFERNOYARDPROPS._infernoYardProps\` the same way (\`:718-719\`).
  */
 export type YardKind = "main" | "outpost" | "inferno";
+
+/**
+ * The kind a yard's pictures are picked by: a {@link YardKind}, or a
+ * Frostmaw yard of the Frozen Wasteland (\`"frost"\`), which fights and reads
+ * the props as a main yard but has looks of its own where it has them
+ * (\`buildingArtTiers.ts\` \`FROST_YARD_ART\`).
+ */
+export type ArtYardKind = YardKind | "frost";
 
 /**
  * The outpost core, the outpost's Town Hall.
