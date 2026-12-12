@@ -286,6 +286,15 @@
  * walls register) moves no route, so the footprint cells' dfe1f6888b18c567
  * plays the same. It is not listed: it never went live, and the list keeps
  * only released versions.
+ *
+ * The Frozen Wasteland's frost bunkers (owner, 12 Dec 2026, desk bunker-frost
+ * B, `BattleOptions.frostBunkers`): a Wasteland yard's bunker monsters fight
+ * as the frost tribe's (a Fang's frostbite; the rest a look). The flag rides
+ * in the defence the attack start froze (`DefenderForces.frostBunkers`), so
+ * an attack started before it holds none and replays as it was fought, and
+ * every other battle plays as before. The Frostmaw merge's 6c06b68b18898d29
+ * never went live, so it is not listed; a page on it would drop the flag, so
+ * it must reload before it starts an attack anyway.
  */
 export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [];
 

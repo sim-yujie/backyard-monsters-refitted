@@ -64,6 +64,13 @@ export interface DefenderForces {
    * holds.
    */
   readonly alliance?: AllianceDefence;
+  /**
+   * The bunkers' monsters are the frost tribe's (a Frozen Wasteland yard,
+   * owner 12 Dec 2026, desk bunker-frost B; `BattleOptions.frostBunkers`):
+   * the server sets it on the defence it serves, never the page. Absent, as
+   * every attack started before it holds: they fight as themselves.
+   */
+  readonly frostBunkers?: boolean;
 }
 
 /**
@@ -415,6 +422,7 @@ export const parseDefenderForces = (raw: unknown): DefenderForces | undefined =>
     ...(neighbours !== undefined && neighbourDefenceBonus(neighbours) && { neighbours }),
     ...(land !== 0 && { land }),
     ...(alliance && { alliance }),
+    ...(value.frostBunkers === true && { frostBunkers: true }),
   };
 };
 
@@ -436,6 +444,7 @@ export const battleDefence = (
   | "defenderChampions"
   | "buffs"
   | "defenceBonus"
+  | "frostBunkers"
 > => {
   if (!forces) return {};
   const hasBunkers = Object.keys(forces.bunkers).length > 0;
@@ -456,5 +465,6 @@ export const battleDefence = (
     ...(hasChampions ? { defenderChampions: forces.defenderChampions } : {}),
     ...(hasBuffs ? { buffs: forces.buffs } : {}),
     ...(defenceBonus ? { defenceBonus } : {}),
+    ...(hasBunkers && forces.frostBunkers === true ? { frostBunkers: true } : {}),
   };
 };

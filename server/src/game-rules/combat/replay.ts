@@ -116,6 +116,11 @@ export interface ReplayInput {
    * beta 10): set from the target the server handed out, never the page's.
    */
   readonly frostDefenders?: boolean;
+  /**
+   * The bunkers' monsters are the frost tribe's (`BattleOptions.frostBunkers`,
+   * a Frozen Wasteland yard): set from the defence the server served.
+   */
+  readonly frostBunkers?: boolean;
   /** False keeps the fractions of health the rules before kept (`BattleOptions.wholeHealth`). */
   readonly wholeHealth?: boolean;
   /** Another main-yard Spurtz rule (`BattleOptions.spurtzHatch`), for tests and balance runs. */
@@ -294,6 +299,7 @@ export const replayAttack = (input: ReplayInput): ReplayOutcome => {
       : {}),
     ...(input.flashKrallen === false ? { flashKrallen: false } : {}),
     ...(input.frostDefenders === true ? { frostDefenders: true } : {}),
+    ...(input.frostBunkers === true ? { frostBunkers: true } : {}),
     ...(input.wholeHealth === false ? { wholeHealth: false } : {}),
     ...(input.spurtzHatch ? { spurtzHatch: input.spurtzHatch } : {}),
     ...(input.spurtzReload !== undefined ? { spurtzReload: input.spurtzReload } : {}),

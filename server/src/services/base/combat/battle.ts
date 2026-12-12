@@ -104,7 +104,9 @@ export interface BattleAttacker extends LootAttacker {
  * `dfe1f6888b18c567`, and the same rules after the pathing flood's speed-up
  * (9 Dec 2026, no route moved), `cdae5a3832b6b6e9`: an attack started on
  * either and landed after the Frostmaw event (its frost defences and the
- * owned Krampus) was merged in.
+ * owned Krampus) was merged in. So does the Frostmaw merge's own,
+ * `6c06b68b18898d29`: an attack started on it and landed after the
+ * Wasteland's frost bunkers (12 Dec 2026) went in.
  */
 const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
   "92ea2dbbfe06531c",
@@ -128,6 +130,7 @@ const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
   "856092291f2922f3",
   "dfe1f6888b18c567",
   "cdae5a3832b6b6e9",
+  "6c06b68b18898d29",
 ];
 
 /**
@@ -154,7 +157,9 @@ const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
  * the owner's footprint-cells fix (9 Dec 2026) replaced, and the next
  * release's with that fix, `dfe1f6888b18c567`, and the same after the
  * pathing flood's speed-up, `cdae5a3832b6b6e9`, which the Frostmaw event's
- * merge (9 Dec 2026) replaced. Every older version raises on the fraction, beta 10's before main's 9.4 was
+ * merge (9 Dec 2026) replaced, and the Frostmaw merge's own,
+ * `6c06b68b18898d29`, which the Wasteland's frost bunkers (12 Dec 2026)
+ * replaced. Every older version raises on the fraction, beta 10's before main's 9.4 was
  * merged back (`1fcca3d9e14dafab`) too. When a later change moves the version
  * again, list the one it replaces here (and in
  * {@link WHOLE_HEALTH_RULES_SINCE_8_7}).
@@ -173,6 +178,7 @@ const WHOLE_ZOMBIE_HEALTH_RULES_SINCE_9_4: readonly string[] = [
   "856092291f2922f3",
   "dfe1f6888b18c567",
   "cdae5a3832b6b6e9",
+  "6c06b68b18898d29",
 ];
 
 /**
@@ -201,10 +207,18 @@ const POWERLESS_KORATH_RULES_9_6: readonly string[] = ["8021e5803bbdf2e4"];
  * owner's footprint-cells fix (9 Dec 2026) replaced it. So does the next
  * release's with that fix, `dfe1f6888b18c567`, and the same after the
  * pathing flood's speed-up, `cdae5a3832b6b6e9`: the Frostmaw event's merge
- * (9 Dec 2026) replaced them. When a later change moves the version again, list
- * the one it replaces here.
+ * (9 Dec 2026) replaced them, and the Frostmaw merge's own,
+ * `6c06b68b18898d29`, which the Wasteland's frost bunkers (12 Dec 2026)
+ * replaced. When a later change moves the version again, list the one it
+ * replaces here.
  */
-const WALL_STOPS_CHASE_RULES_10_2: readonly string[] = ["15009a6a1f6fa5ab", "856092291f2922f3", "dfe1f6888b18c567", "cdae5a3832b6b6e9"];
+const WALL_STOPS_CHASE_RULES_10_2: readonly string[] = [
+  "15009a6a1f6fa5ab",
+  "856092291f2922f3",
+  "dfe1f6888b18c567",
+  "cdae5a3832b6b6e9",
+  "6c06b68b18898d29",
+];
 
 /**
  * The older rules versions that already lay each building's pathing cells out
@@ -212,11 +226,12 @@ const WALL_STOPS_CHASE_RULES_10_2: readonly string[] = ["15009a6a1f6fa5ab", "856
  * `BattleOptions.footprintCells`): the next release's with that fix as it was
  * merged, `dfe1f6888b18c567`, and the same after the pathing flood's speed-up
  * (no route moved), `cdae5a3832b6b6e9`, which the Frostmaw event's merge
- * (9 Dec 2026) replaced, so an attack started on either and landed after
- * keeps it. When a later
- * change moves the version again, list the one it replaces here.
+ * (9 Dec 2026) replaced, and the Frostmaw merge's own, `6c06b68b18898d29`,
+ * which the Wasteland's frost bunkers (12 Dec 2026) replaced, so an attack
+ * started on any of them and landed after keeps it. When a later change moves
+ * the version again, list the one it replaces here.
  */
-const FOOTPRINT_CELLS_RULES: readonly string[] = ["dfe1f6888b18c567", "cdae5a3832b6b6e9"];
+const FOOTPRINT_CELLS_RULES: readonly string[] = ["dfe1f6888b18c567", "cdae5a3832b6b6e9", "6c06b68b18898d29"];
 
 /**
  * The older rules versions that already fight Krallen by patch 8.6's rules

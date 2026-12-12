@@ -373,6 +373,23 @@ describe("the start", () => {
     }
   });
 
+  test("bunker defenders are the frost tribe's: served in the defence, kept in the session, used by the landing's replay", async () => {
+    // Owner, 12 Dec 2026 (desk bunker-frost B): "for the monsters in the bunker i want them to be the frost variants".
+    for (const baseid of [LEAF, THRONE_BASEID]) {
+      inputs.length = 0;
+      const answer = await start(baseid);
+      expect(answer.defenderforces.frostBunkers).toBe(true);
+      // Krampus is the yard's champion, not a bunker's: he is served as he was.
+      expect(answer.defenderforces.defenderChampions.map((one) => one.t)).toEqual([THRONE_KRAMPUS.t]);
+      const session = await readWastelandSession(ATTACKER);
+      expect(session!.session.defenderForces?.frostBunkers).toBe(true);
+      canned = { damage: 10 };
+      expect(await run(finalSave(baseid, answer.attackid))).toBeNull();
+      expect(inputs).toHaveLength(1);
+      expect(inputs[0]!.defence?.frostBunkers).toBe(true);
+    }
+  });
+
   test("a friend's map: the gate is asked for the owner's yard, the answer names the owner", async () => {
     const answer = await start(LEAF, FRIEND);
     expect(gateCalls[0]).toEqual({ attackerId: ATTACKER, ownerId: FRIEND, baseid: LEAF });
@@ -505,6 +522,44 @@ describe("the landing", () => {
 });
 
 describe("the replay itself", () => {
+  test("a yard's bunker Fangs bite with frost in the landing's replay; an attack started before replays as it was fought", async () => {
+    // The first yard in from Drift (Gate adds Fangs, Hollow keeps them) whose bunker holds some.
+    const found = WASTELAND_SLOTS.filter((one) => one.ring >= 1)
+      .map((slot) => {
+        const { yard } = servedWastelandYard(slot, wastelandYardOf(slot, ringPayout(null, slot.ring), ATTACKER), undefined);
+        const buildings = yard.buildingdata as Record<string, { id: number; t: number; X: number; Y: number; m?: Record<string, number> }>;
+        return { slot, bunker: Object.values(buildings).find((one) => one.t === 22 && (one.m?.C8 ?? 0) > 0) };
+      })
+      .find((one) => one.bunker)!;
+    expect(found).toBeTruthy();
+    const { attackid } = await start(found.slot.baseid);
+    const stored = (await readWastelandSession(ATTACKER))!.session;
+    const facts = (await readWastelandFacts(ATTACKER, found.slot.baseid, attackid))!;
+    expect(stored.defenderForces?.frostBunkers).toBe(true);
+    // The yard as served, cut to the Fangs' bunker, its Town Hall and harvesters, and no Krampus
+    // (his own frost bites too): what the D.A.V.E.s dropped by the bunker meet is its monsters.
+    const bunker = found.bunker!;
+    const all = facts.served.buildingdata as Record<string, { id: number; t: number }>;
+    const kept = Object.fromEntries(Object.entries(all).filter(([, one]) => one.id === bunker.id || one.t === 14 || one.t === 1));
+    const cut = { ...facts, served: { ...facts.served, buildingdata: kept } };
+    const forces = { ...stored.defenderForces!, defenderChampions: [] };
+    const session = { ...stored, defenderForces: forces, attackerAcademy: { C12: 1 }, entryHoused: { [MAIN_BASEID]: { C12: 4 } } };
+    const log = { v: 1, seed: 11, events: [{ kind: "fling", t: 40, x: bunker.X + 40, y: bunker.Y + 40, r: 30, monsters: { C12: 4 } }] };
+    const replayOf = (fought: typeof session) => wastelandReplayInput(user(), fought as never, cut as never, log, 6_000, true)!;
+    const frosty = replayOf(session);
+    expect(frosty.defence?.frostBunkers).toBe(true);
+    // An attack started before holds a defence with no flag: its replay has plain Fangs.
+    const { frostBunkers: _gone, ...before } = forces;
+    const old = replayOf({ ...session, defenderForces: before });
+    expect(old.defence).not.toHaveProperty("frostBunkers");
+    const frost = replayAbandonedAttack(frosty);
+    const plain = replayAbandonedAttack(old);
+    // Frostbite finishes off D.A.V.E.s the plain Fangs leave standing.
+    expect(frost.attackers![0]!.lost).toBeGreaterThan(plain.attackers![0]!.lost);
+    // The old attack plays the same every time: the fight as it was fought.
+    expect(replayAbandonedAttack(old)).toEqual(plain);
+  });
+
   test("the replay puts the Ice Throne's Krampus in its Champion Cage, or the Throne when it has none", async () => {
     const throne = WASTELAND_SLOTS.find((one) => one.baseid === THRONE_BASEID)!;
     const { yard, krampusHp } = servedWastelandYard(throne, wastelandYardOf(throne, ringPayout(null, throne.ring), OWNER), undefined);

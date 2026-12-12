@@ -314,6 +314,16 @@ describe("an attack started under older rules replays exactly as it was fought",
     expect(input.footprintCells).toBe(true);
   });
 
+  test("an attack started on the Frostmaw merge's rules (6c06b68b18898d29), before the Wasteland's frost bunkers, keeps all of them", () => {
+    const input = inputOf(sent, sessionOf("6c06b68b18898d29"));
+    expect(input.flashKrallen).toBe(true);
+    expect(input.wholeHealth).toBe(true);
+    expect(input.wholeZombieHealth).toBe(true);
+    expect(input.powerlessKorath).toBe(false);
+    expect(input.wallStopsChase).toBe(true);
+    expect(input.footprintCells).toBe(true);
+  });
+
   test("lays the grid out by footprint and keeps creeps off wall corners only when the session's rules are these or the fix's own (owner, 9 Dec 2026)", () => {
     expect(inputOf(sent, sessionOf(RULES_VERSION)).footprintCells).toBe(true);
     expect(inputOf(sent, sessionOf("dfe1f6888b18c567")).footprintCells).toBe(true);

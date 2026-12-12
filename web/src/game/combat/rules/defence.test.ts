@@ -135,6 +135,14 @@ describe("parseDefenderForces", () => {
     ).toEqual({ bunkers: { 83: { C3: 2 } }, defenderLevels: { C2: 3 }, defenderChampions: [] });
     expect(parseDefenderForces("nope")).toBeUndefined();
   });
+
+  it("keeps a Frozen Wasteland yard's frost bunkers, and a session from before them has none", () => {
+    const wasteland = { bunkers: { 7: { C8: 2 } }, defenderLevels: { C8: 3 }, defenderChampions: [], frostBunkers: true };
+    expect(parseDefenderForces(JSON.parse(JSON.stringify(wasteland)))).toEqual(wasteland);
+    expect(parseDefenderForces({ ...wasteland, frostBunkers: "yes" })).not.toHaveProperty("frostBunkers");
+    const { frostBunkers: _gone, ...before } = wasteland;
+    expect(parseDefenderForces(before)).not.toHaveProperty("frostBunkers");
+  });
 });
 
 describe("battleDefence", () => {
@@ -152,6 +160,13 @@ describe("battleDefence", () => {
       defenderLevels: {},
       defenderChampions: [champion],
     });
+  });
+
+  it("gives the frost bunkers only with a garrison to frost, and never unasked", () => {
+    const frosty = { bunkers: { 7: { C8: 2 } }, defenderLevels: { C8: 3 }, defenderChampions: [], frostBunkers: true };
+    expect(battleDefence(frosty)).toMatchObject({ frostBunkers: true });
+    expect(battleDefence({ ...frosty, bunkers: {} })).not.toHaveProperty("frostBunkers");
+    expect(battleDefence({ ...frosty, frostBunkers: false })).not.toHaveProperty("frostBunkers");
   });
 
   it("gives the levels on their own, for a Spurtz Cannon's Spurtz (#313)", () => {
