@@ -23,6 +23,7 @@ import {
   openShop,
   openSmartMove,
   openWaveIntro,
+  openFrostmawSays,
   openWastelandRoom,
   openWastelandViewBar,
   openYardCard,
@@ -623,6 +624,27 @@ export const WINDOWS: readonly WindowCase[] = [
     tabs: false,
     inSight: ".wl-room__title, .wl-room__back, .wl-room__zoom-btn, .wl-room__friends, .wl-card__view, .wl-card__go",
     open: (page) => openWastelandRoom(page, "classic"),
+  },
+  {
+    // Frostmaw's speaker box in the map room (owner, 12 Dec 2026), his longest line: his bust, name, words and close in sight.
+    id: "frostmaw-says",
+    label: "Frostmaw's speaker box",
+    panel: ".frostmaw-says",
+    items: null,
+    tabs: false,
+    inSight: ".frostmaw-says__bust, .frostmaw-says__name, .frostmaw-says__line, .frostmaw-says__close, .wl-room__frostmaw, .wl-room__back",
+    list: ".frostmaw-says__words",
+    open: (page) => openFrostmawSays(page, "modern"),
+  },
+  {
+    id: "frostmaw-says-classic",
+    label: "Frostmaw's speaker box, Classic",
+    panel: ".frostmaw-says",
+    items: null,
+    tabs: false,
+    inSight: ".frostmaw-says__bust, .frostmaw-says__name, .frostmaw-says__line, .frostmaw-says__close, .wl-room__frostmaw, .wl-room__back",
+    list: ".frostmaw-says__words",
+    open: (page) => openFrostmawSays(page, "classic"),
   },
   {
     // A Frozen Wasteland yard's View bar (owner, 12 Dec 2026) at its longest, over the yard: title, why it waits, Help attack, Back.
