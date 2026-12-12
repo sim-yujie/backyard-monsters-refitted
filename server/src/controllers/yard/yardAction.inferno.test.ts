@@ -883,14 +883,18 @@ describe("Shiny finishes in the Inferno", () => {
 });
 
 describe("fortifying in the Inferno", () => {
-  test("nothing fortifies there: 400 notFortifiable, and no fortification to cancel", async () => {
+  test("only Brimstone runes (beta 12): a harvester refuses 400 notFortifiable, the rune buildings want Under Hall 7, and no fortification to cancel", async () => {
     const yard = layout(2, { "6": { id: 6, t: SHARPSHOOTER, X: 200, Y: 200, l: 1 } });
     yardWith(yard);
     const before = structuredClone(infernoSave());
-    for (const id of [1, 2, 4, 6]) {
+    const harvester = await inInferno(yardFortifyAction, { id: 2 });
+    expect(harvester.status).toBe(400);
+    expect(body(harvester).reason).toBe("notFortifiable");
+    // The Under Hall, a Resource Pod and a Sharpshooter take runes, from Under Hall 7.
+    for (const id of [1, 4, 6]) {
       const answer = await inInferno(yardFortifyAction, { id });
-      expect(answer.status).toBe(400);
-      expect(body(answer).reason).toBe("notFortifiable");
+      expect(answer.status).toBe(409);
+      expect(body(answer).reason).toBe("townHall");
     }
     const cancel = await inInferno(yardCancelFortifyAction, { id: 6 });
     expect(cancel.status).toBe(409);
