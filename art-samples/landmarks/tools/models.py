@@ -383,8 +383,9 @@ def ghost(g):
 
 def pisa2(d):
     """Round 2: the tower is modelled in detail.py (`pisa`) round OSM's base circle (R 7.74 m + its two steps)."""
+    lean = math.tan(math.radians(4.0)) / math.sqrt(2)  # sol r1: lean toward the screen's left, ~8% of the height
     return ghost(Point(0, 0).buffer(9.0, 48)), dict(ground="lawn_sq", vex=1.0, turn=0, fill=0.55,
-                                                     shear=(0.0, -math.tan(math.radians(4.4))), detail={})
+                                                     shear=(-lean, -lean), detail={})
 
 
 def templeheaven2(d):
@@ -395,11 +396,67 @@ def templeheaven2(d):
                                                                  hall_r=round(R, 2), detail={})
 
 
+def poly_rings(x):
+    return Polygon(x["rings"][0], x["rings"][1:]).buffer(0)
+
+
+def colosseum2(d):
+    """Round 2 (sol r1, MEDIUM): the outer wall's top broken in four places (2.5 m notches through the attic and
+    its cornice), so the rim is not one clean ring."""
+    sol, opts = colosseum(d)
+    out, notch = [], None
+    tall = [x for x in sol if x["mat"] == "travertine" and x["z1"] >= 48]
+    if tall:
+        g = unary_union([poly_rings(x) for x in tall])
+        pts = list(g.exterior.coords) if g.geom_type == "Polygon" else [q for gg in g.geoms for q in gg.exterior.coords]
+        mx, my = sum(q[0] for q in pts) / len(pts), sum(q[1] for q in pts) / len(pts)
+        cx, cy = -1.5, 2.0                              # the ellipse's middle (OSM arena), roughly
+        angs = sorted(math.atan2(q[1] - cy, q[0] - cx) for q in pts)
+        a0, a1 = angs[int(len(angs) * 0.08)], angs[int(len(angs) * 0.92)]
+        cuts = []
+        for t, w in ((0.18, 7.0), (0.41, 4.5), (0.63, 9.0), (0.86, 5.5)):
+            a = a0 + (a1 - a0) * t
+            box = affinity.rotate(Polygon([(0, -w / 2), (120, -w / 2), (120, w / 2), (0, w / 2)]), math.degrees(a),
+                                  origin=(0, 0))
+            cuts.append(affinity.translate(box, cx, cy))
+        notch = unary_union(cuts)
+    for x in sol:
+        if notch is not None and x["mat"] == "travertine" and x["z1"] >= 48:
+            g = poly_rings(x)
+            out.append(dict(x, z1=46.0))
+            top = g.difference(notch)
+            out += prism(top, 46.0, x["z1"], "travertine")
+        elif notch is not None and x["mat"] == "cornice" and x["z0"] >= 47:
+            out += prism(poly_rings(x).difference(notch), x["z0"], x["z1"], "cornice")
+        else:
+            out.append(x)
+    return out, opts
+
+
+def stonehenge2(d):
+    """Round 2 (sol r1): bigger stones (each outline grown 0.1-0.25 m, so widths vary), taller (vex), the lawn
+    trimmed close round the circle (fill), footprint 60."""
+    sol, opts = stonehenge(d)
+    rnd = __import__("random").Random(11)
+    out = []
+    for x in sol:
+        g = poly_rings(x).buffer(rnd.uniform(0.1, 0.25), join_style=2)
+        out += [dict(x, rings=r) for r in rings_of(g)] if not g.is_empty else []
+    opts.update(vex=1.9, fill=1.0)
+    return out, opts
+
+
+def parthenon_rect():
+    return [-40.0, -21.0, 40.0, 21.0]
+
+
 def parthenon2(d):
     """Round 2: OSM's stylobate (69.5 x 30.9 m) and its pediments' height (19.96 m); detail.py (`parthenon`) models
     it, the long side along x (seen with one pediment end)."""
-    return ghost(Polygon([(-38, -22), (38, -22), (38, 22), (-38, 22)])), dict(ground="rock", vex=1.35, turn=0,
-                                                                              fill=0.92, detail={})
+    # sol r1: taller (vex 1.6) and filling more of its square; the rock only round the temple, the rest the yard
+    return ghost(Polygon([(-37, -20), (37, -20), (37, 20), (-37, 20)])), dict(ground="rock", vex=1.6, turn=0,
+                                                                              fill=0.97, detail={},
+                                                                              plinth_rect=parthenon_rect())
 
 
 def himeji2(d):
@@ -418,12 +475,12 @@ def stbasil2(d):
         (0.3, -10.6, 27.5, 5.0, 10.5, 44.0, "sb_redwhite"),
         (-11.6, 13.9, 27.5, 5.0, 10.5, 44.0, "sb_bluewhite"),
         (7.1, 8.1, 27.5, 5.0, 10.5, 44.0, "sb_pineapple"),
-        (-10.1, -8.7, 20.6, 3.5, 7.4, 32.5, "sb_redgreen"),
-        (5.1, -1.0, 20.6, 3.5, 7.4, 32.5, "sb_orange"),
-        (-1.8, 12.1, 20.6, 3.5, 7.4, 32.5, "sb_greenwhite"),
-        (-16.9, 4.4, 20.6, 3.5, 7.4, 32.5, "sb_bluegold"),
+        (-10.1, -8.7, 20.6, 3.95, 8.1, 33.0, "sb_redgreen"),
+        (5.1, -1.0, 20.6, 3.95, 8.1, 33.0, "sb_orange"),
+        (-1.8, 12.1, 20.6, 3.95, 8.1, 33.0, "sb_greenwhite"),
+        (-16.9, 4.4, 20.6, 3.95, 8.1, 33.0, "sb_bluegold"),
         (-6.1, 1.7, 53.2, 2.0, 5.0, 64.0, "gold"),
-    ]
+    ]   # sol r1: the four small domes 13% wider than OSM's rings, so they do not merge into the towers
 
     def skip(p):
         g = poly_of(p)
@@ -479,11 +536,14 @@ def angkor2(d):
     tx0, ty0, tx1, ty1 = cent.bounds
     opts.update(detail={}, centre=list(cen), corners=corners, vex=1.35, fill=0.95,
                 gallery_corners=[(bx0, by0), (bx1, by0), (bx1, by1), (bx0, by1)],
-                terrace=[tx0, tx1, ty0, ty1])
+                terrace=[tx0, tx1, ty0, ty1],
+                gallery_faces=[gal["way/886790458"][2], gal["way/886790459"][1],
+                               (gal["way/886790458"][1] + 3, gal["way/886790458"][3] - 3),
+                               (gal["way/886790459"][0] + 3, gal["way/886790459"][2] - 3)])
     return sol, opts
 
 
-MODELS = dict(stonehenge=stonehenge, colosseum=colosseum, parthenon=parthenon2, stbasil=stbasil2, angkor=angkor2,
+MODELS = dict(stonehenge=stonehenge2, colosseum=colosseum2, parthenon=parthenon2, stbasil=stbasil2, angkor=angkor2,
               towerbridge=towerbridge, pisa=pisa2, himeji=himeji2, templeheaven=templeheaven2, badaling=badaling)
 
 

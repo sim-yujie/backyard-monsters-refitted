@@ -5,6 +5,12 @@
  * `server/public/gamestage/assets/english.json`).
  */
 export const BUILD_BLURBS: Readonly<Record<number, string>> = {
+  // The Glimmer landmarks (beta 12): real landmarks built before 1900, modelled from OpenStreetMap building
+  // shapes, whose licence (ODbL) asks for this credit wherever they are shown.
+  238: "The Colosseum, Rome, built AD 70-80. A Glimmer landmark for anywhere in your yard. Building shapes © OpenStreetMap contributors (ODbL).",
+  239: "Stonehenge, Wiltshire, raised c. 3000-1500 BC. A Glimmer landmark for anywhere in your yard. Building shapes © OpenStreetMap contributors (ODbL).",
+  240: "St Basil's Cathedral, Moscow, built 1555-1561. A Glimmer landmark for anywhere in your yard. Building shapes © OpenStreetMap contributors (ODbL).",
+  241: "Angkor Wat, Cambodia, built in the early 1100s. A Glimmer landmark for anywhere in your yard. Building shapes © OpenStreetMap contributors (ODbL).",
   1: "Makes Twigs, which pay for new buildings and upgrades.",
   2: "Makes Pebbles, which pay for new buildings and upgrades.",
   3: "Makes Putty, which pays for new buildings and upgrades.",

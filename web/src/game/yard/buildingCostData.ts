@@ -985,6 +985,22 @@ export const BUILDING_COST_ROWS: readonly CostRow[] = [
   [237, "bdg_krampusskullshrine", "decoration", 4, [
     [0,0,0,0,0,[]],
   ], [0]],
+  // 238 bdg_colosseum (decoration) — this project's own decoration (gen-building-costs.mjs)
+  [238, "bdg_colosseum", "decoration", 4, [
+    [0,0,0,0,0,[]],
+  ], [0]],
+  // 239 bdg_stonehenge (decoration) — this project's own decoration (gen-building-costs.mjs)
+  [239, "bdg_stonehenge", "decoration", 4, [
+    [0,0,0,0,0,[]],
+  ], [0]],
+  // 240 bdg_stbasils (decoration) — this project's own decoration (gen-building-costs.mjs)
+  [240, "bdg_stbasils", "decoration", 4, [
+    [0,0,0,0,0,[]],
+  ], [0]],
+  // 241 bdg_angkorwat (decoration) — this project's own decoration (gen-building-costs.mjs)
+  [241, "bdg_angkorwat", "decoration", 4, [
+    [0,0,0,0,0,[]],
+  ], [0]],
 ];
 
 /* ── Outposts ───────────────────────────────────────────────────────────────── */

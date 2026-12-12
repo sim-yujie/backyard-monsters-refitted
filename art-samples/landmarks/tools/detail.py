@@ -34,13 +34,16 @@ class Geo:
         fs.extend([[i + o for i in f] for f in faces])
 
     # ------------------------------------------------------------------------------------------- primitives
-    def lathe(self, key, prof, cx, cy, n=32, a0=0.0, sx=1.0, sy=1.0, wave=0.0, cap=(True, True)):
-        """A solid of revolution: prof = [(r, z)] from the bottom up; wave ribs the surface (n/2 ribs)."""
+    def lathe(self, key, prof, cx, cy, n=32, a0=0.0, sx=1.0, sy=1.0, wave=0.0, cap=(True, True), lobes=None):
+        """A solid of revolution: prof = [(r, z)] from the bottom up; wave ribs the surface (n/2 ribs); lobes =
+        (k, amp) swells it into k vertical lobes (an Angkor tower's redented plan)."""
         verts, faces = [], []
         for r, z in prof:
             for i in range(n):
                 a = a0 + TAU * i / n
                 rr = r * (1 + (wave if i % 2 else -wave) if r > 0.05 else 1)
+                if lobes:
+                    rr *= 1 + lobes[1] * math.cos(lobes[0] * TAU * i / n)
                 verts.append((cx + rr * math.cos(a) * sx, cy + rr * math.sin(a) * sy, z))
         m = len(prof)
         for j in range(m - 1):
@@ -148,7 +151,7 @@ class Geo:
             self.box(key, cx + r * math.cos(a), cy + r * math.sin(a), z, post, post, h, rot=math.degrees(a))
             self.box(key, cx + r * math.cos(a), cy + r * math.sin(a), z + h, post * 1.3, post * 1.3, 0.22,
                      rot=math.degrees(a))
-        for zz, th in ((z + h * 0.72, 0.2), (z + 0.05, 0.22)):
+        for zz, th in ((z + h * 0.7, 0.3), (z + 0.05, 0.26)):
             for i in range(n_ring):
                 a, b = TAU * i / n_ring, TAU * (i + 1) / n_ring
                 if gap((a + b) / 2):
@@ -262,25 +265,28 @@ def mat(G, key):
     """Round 2's own materials, else landmark3d's palette."""
     P, C, B, F = G.painted, G.courses, G.bands, G.flat
     E = {
-        "pisa_marble": lambda: C("pisa_marble", (234, 226, 206), (208, 198, 176), rows=9.0, wear=(246, 241, 228),
-                                 top=(248, 244, 232), dirt=0.2, high=9.0, streaks=0.3),
-        "pisa_col": lambda: P("pisa_col", (242, 238, 226), wear=(250, 248, 242), top=(252, 250, 244), dirt=0.12,
+        "pisa_marble": lambda: C("pisa_marble", (230, 220, 196), (204, 192, 168), rows=9.0, wear=(240, 232, 214),
+                                 top=(150, 143, 126), dirt=0.22, high=9.0, streaks=0.3),
+        "pisa_floor": lambda: P("pisa_floor", (72, 66, 58), wear=(84, 78, 68), dirt=0.2, high=9.0, bump=0.05),
+        "pisa_shade": lambda: P("pisa_shade", (150, 140, 124), wear=(170, 160, 142), dirt=0.3, high=9.0, bump=0.02),
+        "pisa_col": lambda: P("pisa_col", (238, 230, 210), wear=(244, 238, 222), top=(156, 150, 134), dirt=0.12,
                               high=9.0, bump=0.03),
         "pisa_core": lambda: C("pisa_core", (222, 214, 196), (196, 188, 170), rows=9.0, wear=(232, 226, 212),
                                dirt=0.25, high=9.0),
         "bronze": lambda: P("bronze", (120, 92, 52), rough=0.45, wear=(150, 120, 70), spec=0.6, dirt=0.1, bump=0.0),
         "dark": lambda: F("dark", (40, 36, 34), rough=0.9),
-        "th_marble": lambda: C("th_marble", (232, 230, 224), (200, 198, 192), rows=4.0, wear=(244, 244, 240),
-                               top=(246, 246, 242), dirt=0.2, high=4.0),
-        "th_rail": lambda: P("th_rail", (244, 243, 238), wear=(252, 252, 250), top=(252, 252, 250), dirt=0.12,
+        "sb_white": lambda: P("sb_white", (236, 230, 216), wear=(246, 242, 232), dirt=0.15, high=12.0, bump=0.0),
+        "th_marble": lambda: C("th_marble", (214, 210, 200), (186, 182, 172), rows=4.0, wear=(226, 222, 212),
+                               top=(160, 156, 148), dirt=0.2, high=4.0),
+        "th_rail": lambda: P("th_rail", (226, 224, 216), wear=(236, 234, 226), top=(170, 168, 160), dirt=0.12,
                              high=6.0, bump=0.02),
-        "th_red": lambda: P("th_red", (168, 34, 28), rough=0.5, wear=(190, 50, 40), wear_k=0.4, dirt=0.15, high=8.0,
+        "th_red": lambda: P("th_red", (190, 42, 32), rough=0.5, wear=(190, 50, 40), wear_k=0.4, dirt=0.15, high=8.0,
                             bump=0.02),
-        "th_lattice": lambda: lattice(G, "th_lattice", (156, 28, 24), (196, 120, 50)),
-        "th_blue": lambda: P("th_blue", (22, 42, 112), rough=0.4, wear=(36, 66, 146), wear_k=0.5, spec=0.45,
+        "th_lattice": lambda: lattice(G, "th_lattice", (112, 22, 20), (166, 106, 48)),
+        "th_blue": lambda: P("th_blue", (26, 46, 116), rough=0.58, wear=(36, 66, 146), wear_k=0.5, spec=0.3,
                              top=(40, 72, 150), dirt=0.08, high=12.0, bump=0.04),
-        "th_bracket": lambda: B("th_bracket", (34, 128, 120), (214, 172, 60), 0.0, spiral=14.0),
-        "th_bracket2": lambda: B("th_bracket2", (40, 86, 160), (30, 140, 110), 0.0, spiral=10.0),
+        "th_bracket": lambda: B("th_bracket", (34, 128, 120), (214, 172, 60), 0.0, spiral=8.0),
+        "th_bracket2": lambda: B("th_bracket2", (40, 96, 170), (34, 150, 120), 0.0, spiral=6.0),
         "pm": lambda: C("pm", (216, 194, 154), (172, 150, 116), rows=6.5, wear=(236, 222, 192), top=(238, 226, 200),
                         dirt=0.35, high=3.0, streaks=0.7),
         "pm_col": lambda: C("pm_col", (222, 200, 160), (180, 158, 124), rows=5.0, wear=(238, 226, 198),
@@ -288,11 +294,12 @@ def mat(G, key):
         "pm_dark": lambda: P("pm_dark", (204, 184, 150), wear=(222, 206, 176), dirt=0.3, high=3.0, streaks=0.4),
         "pm_tri": lambda: P("pm_tri", (178, 160, 130), wear=(200, 184, 154), dirt=0.2, high=3.0),
         "pm_fig": lambda: P("pm_fig", (214, 198, 168), wear=(232, 220, 196), dirt=0.25, high=3.0, bump=0.3),
-        "hm_stone": lambda: C("hm_stone", (156, 148, 132), (98, 92, 82), rows=7.0, wear=(186, 178, 160),
-                              top=(176, 170, 156), dirt=0.35, high=3.0, streaks=0.45),
-        "hm_roof": lambda: C("hm_roof", (84, 90, 100), (186, 188, 190), rows=10.0, wear=(104, 110, 120),
-                             top=(100, 106, 116), dirt=0.05, high=8.0),
-        "hm_win": lambda: F("hm_win", (46, 44, 44), rough=0.8),
+        "hm_stone": lambda: P("hm_stone", (150, 142, 126), wear=(184, 176, 158), wear_k=0.8, scale=2.6,
+                              top=(170, 164, 150), dirt=0.35, high=3.0, streaks=0.4, bump=0.35),
+        "hm_roof": lambda: C("hm_roof", (70, 74, 82), (150, 152, 156), rows=10.0, wear=(86, 90, 98),
+                             top=(88, 92, 100), dirt=0.05, high=8.0),
+        "hm_eave": lambda: P("hm_eave", (52, 54, 60), wear=(66, 68, 74), dirt=0.05, high=8.0, bump=0.0),
+        "hm_win": lambda: F("hm_win", (30, 28, 28), rough=0.8),
         "hm_shachi": lambda: P("hm_shachi", (70, 72, 78), rough=0.4, wear=(150, 140, 100), dirt=0.0, bump=0.0),
         "ak_stone": lambda: C("ak_stone", (138, 128, 108), (100, 92, 76), rows=5.0, wear=(168, 158, 136),
                               top=(160, 152, 132), dirt=0.35, high=4.0, streaks=0.6),
@@ -361,21 +368,27 @@ def pisa(g, opts):
         z += H
     # the bell chamber: narrower core, 12 arches on columns, bells inside, cornice and parapet
     zb = z
-    g.cyl(Mk, cx, cy, 3.7, zb + 0.04, zb + 5.95, 24)
+    g.cyl("pisa_shade", cx, cy, 2.6, zb + 0.04, zb + 5.55, 24)     # sol r1: a deeper chamber behind the arches
     nb = 12
     for i in range(nb):
         a = TAU * i / nb
-        x, y = cx + 4.95 * math.cos(a), cy + 4.95 * math.sin(a)
-        g.cyl(Mc, x, y, 0.3, zb, zb + 3.8, 8)
-    g.arch_band(M, g.ring_mapper(cx, cy, 5.3, 4.6), 0, TAU * 5.3, nb, zb + 3.8, zb + 5.6, open_frac=0.78)
+        x, y = cx + 5.1 * math.cos(a), cy + 5.1 * math.sin(a)
+        g.cyl(Mc, x, y, 0.32, zb, zb + 3.8, 8)
+        g.box(Mc, x, y, zb + 3.6, 0.8, 0.8, 0.25, rot=math.degrees(a))
+    g.arch_band(M, g.ring_mapper(cx, cy, 5.3, 4.5), 0, TAU * 5.3, nb, zb + 3.85, zb + 5.6, open_frac=0.78)
     for i in range(0, nb, 2):
         a = TAU * (i + 0.5) / nb
         x, y = cx + 4.1 * math.cos(a), cy + 4.1 * math.sin(a)
         g.lathe(("bronze", 0, True), [(0.05, zb + 1.6), (0.9, zb + 1.7), (0.75, zb + 2.3), (0.55, zb + 3.1),
                                        (0.2, zb + 3.4), (0.01, zb + 3.45)], x, y, 12)
-    g.lathe(M, [(3.7, zb + 5.6), (5.6, zb + 5.6), (5.7, zb + 6.1), (3.7, zb + 6.1)], cx, cy, 36)
-    g.lathe(M, [(5.5, zb + 6.1), (5.6, zb + 6.1), (5.6, zb + 6.9), (5.3, zb + 6.9), (5.3, zb + 6.4),
-                (3.0, zb + 6.4)], cx, cy, 36, cap=(False, True))
+    # the roof: a terrace inside a pierced parapet (its inner face shows), a small stair turret on it
+    g.lathe(M, [(0.01, zb + 5.55), (5.6, zb + 5.55), (5.75, zb + 5.85), (5.6, zb + 6.1), (0.01, zb + 6.1)], cx, cy, 36)
+    g.lathe("pisa_floor", [(5.2, zb + 6.16), (0.01, zb + 6.16)], cx, cy, 36, cap=(False, False))
+    g.arch_band(M, g.ring_mapper(cx, cy, 5.6, 5.15), 0, TAU * 5.6, 20, zb + 6.1, zb + 7.2, open_frac=0.42, nseg=6)
+    g.lathe(M, [(5.15, zb + 7.2), (5.7, zb + 7.2), (5.7, zb + 7.45), (5.15, zb + 7.45), (5.15, zb + 7.2)], cx, cy, 36,
+            cap=(False, False))
+    g.lathe(M, [(1.7, zb + 6.1), (1.7, zb + 8.0), (1.9, zb + 8.1), (1.2, zb + 8.7), (0.01, zb + 8.8)], cx + 1.9,
+            cy + 1.2, 16)
 
 
 def templeheaven(g, opts):
@@ -390,7 +403,7 @@ def templeheaven(g, opts):
         r = R * f
         g.lathe("th_marble", [(r, z0), (r, z0 + 1.55), (r + 0.35, z0 + 1.6), (r + 0.35, z0 + 2.0), (0.01, z0 + 2.0)],
                 cx, cy, 96)
-        g.balustrade("th_rail", cx, cy, r + 0.05, z0 + 2.0, h=1.0, step=1.9, post=0.36,
+        g.balustrade("th_rail", cx, cy, r + 0.05, z0 + 2.0, h=1.2, step=3.2, post=0.5,
                      gaps=[(a, 4.2) for a in stairs])
         r_in = R * tiers[k + 1][0] if k < 2 else R * 1.12
         for a in stairs:                        # the stairs: steps from this tier's top down to the one below
@@ -407,46 +420,51 @@ def templeheaven(g, opts):
     zt = 6.0
     g.lathe("th_marble", [(R * 1.18, zt), (R * 1.18, zt + 0.7), (0.01, zt + 0.7)], cx, cy, 64)
     z = zt + 0.7
-    # first storey: 12 red columns outside, lattice doors behind, the beam band
-    g.cyl("th_lattice", cx, cy, R * 0.92, z, z + 6.2, 48)
+    HF = 1.2                                    # sol r1: the hall's body 1.2x taller than real, the terraces as real
+    # first storey: 12 red columns outside, dark lattice doors set back behind them, the painted beam band
+    h1 = 6.2 * HF
+    g.cyl("th_lattice", cx, cy, R * 0.9, z, z + h1, 48)
     for i in range(12):
         a = TAU * (i + 0.5) / 12
-        g.cyl(("th_red", 0, True), cx + R * 0.99 * math.cos(a), cy + R * 0.99 * math.sin(a), 0.55, z, z + 6.4, 10)
-    g.lathe("th_bracket", [(R * 1.03, z + 6.0), (R * 1.1, z + 7.6), (0.01, z + 7.6)], cx, cy, 64)
-    z += 7.6
+        g.cyl(("th_red", 0, True), cx + R * 0.99 * math.cos(a), cy + R * 0.99 * math.sin(a), 0.6, z, z + h1 + 0.2, 10)
+    g.lathe("th_bracket", [(R * 1.03, z + h1 - 0.2), (R * 1.1, z + h1 + 1.9), (0.01, z + h1 + 1.9)], cx, cy, 64)
+    z += h1 + 1.9
 
-    def roof(re, z0, rt, h, n=96):
-        prof = [(rt, z0 - 0.9), (re * 0.97, z0 - 0.55), (re + 0.25, z0 - 0.05)]
+    def roof(re, z0, rt, h, n=144):
+        prof = [(rt, z0 - 1.0), (re * 0.95, z0 - 0.75), (re + 0.3, z0 - 0.2), (re + 0.35, z0 + 0.15)]
         for j in range(1, 9):
             t = j / 8
-            prof.append((re - (re - rt) * t, z0 + 0.25 + h * t ** 1.7))
-        g.lathe(("th_blue", int(z0), True), prof, cx, cy, n, wave=0.012, cap=(False, False))
-        g.lathe(("th_bracket2", int(z0), False), [(rt, z0 - 1.6), (rt, z0 - 0.9), (re * 0.97, z0 - 0.55)], cx, cy, n,
+            prof.append((re - (re - rt) * t, z0 + 0.3 + h * t ** 1.7))
+        g.lathe(("th_blue", int(z0), True), prof, cx, cy, n, wave=0.022, cap=(False, False))
+        g.lathe(("th_bracket2", int(z0), False), [(rt, z0 - 2.6), (rt, z0 - 1.0), (re * 0.95, z0 - 0.75)], cx, cy, 96,
                 cap=(False, False))
-        g.lathe("gold", [(rt + 0.05, z0 + 0.15 + h), (rt + 0.3, z0 + 0.25 + h), (rt + 0.3, z0 + 0.55 + h),
-                         (rt + 0.05, z0 + 0.6 + h)], cx, cy, 48, cap=(False, False))
+        g.lathe("gold", [(rt + 0.05, z0 + 0.2 + h), (rt + 0.3, z0 + 0.3 + h), (rt + 0.3, z0 + 0.6 + h),
+                         (rt + 0.05, z0 + 0.65 + h)], cx, cy, 48, cap=(False, False))
+
+    def drum(r, z, h):                          # red wall, a band of lattice windows, the painted brackets
+        g.cyl("th_red", cx, cy, r, z - 0.6, z + h * 0.35, 48)
+        g.lathe("th_lattice", [(r + 0.01, z + h * 0.35), (r + 0.01, z + h * 0.68)], cx, cy, 48, cap=(False, False))
+        g.lathe("th_bracket", [(r + 0.02, z + h * 0.68), (r * 1.08, z + h), (0.01, z + h)], cx, cy, 48)
 
     roof(R * 1.32, z, R * 0.78, 3.6)
     z += 3.6 + 0.4
-    g.cyl("th_red", cx, cy, R * 0.78, z - 0.6, z + 1.4, 48)
-    g.lathe("th_lattice", [(R * 0.79, z + 1.4), (R * 0.79, z + 2.9)], cx, cy, 48, cap=(False, False))
-    g.lathe("th_bracket", [(R * 0.8, z + 2.9), (R * 0.86, z + 4.4), (0.01, z + 4.4)], cx, cy, 48)
-    z += 4.4
+    d2 = 4.4 * 1.18 * HF
+    drum(R * 0.78, z, d2)
+    z += d2
     roof(R * 1.05, z, R * 0.54, 3.4)
     z += 3.4 + 0.4
-    g.cyl("th_red", cx, cy, R * 0.54, z - 0.6, z + 1.2, 40)
-    g.lathe("th_lattice", [(R * 0.55, z + 1.2), (R * 0.55, z + 2.6)], cx, cy, 40, cap=(False, False))
-    g.lathe("th_bracket", [(R * 0.56, z + 2.6), (R * 0.62, z + 4.0), (0.01, z + 4.0)], cx, cy, 40)
-    z += 4.0
+    d3 = 4.0 * 1.18 * HF
+    drum(R * 0.54, z, d3)
+    z += d3
     # the top roof: a steep cone to the finial
-    prof = [(R * 0.4, z - 0.9), (R * 0.75, z - 0.55), (R * 0.79, z - 0.05)]
+    prof = [(R * 0.4, z - 1.0), (R * 0.75, z - 0.75), (R * 0.8, z - 0.2), (R * 0.81, z + 0.15)]
     for j in range(1, 11):
         t = j / 10
-        prof.append((R * 0.76 * (1 - t) + 0.5 * t, z + 0.25 + 6.6 * t ** 1.35))
-    g.lathe(("th_blue", 99, True), prof, cx, cy, 72, wave=0.012, cap=(False, True))
-    g.lathe(("th_bracket2", 99, False), [(R * 0.4, z - 1.4), (R * 0.4, z - 0.9), (R * 0.75, z - 0.55)], cx, cy, 72,
+        prof.append((R * 0.78 * (1 - t) + 0.5 * t, z + 0.3 + 6.6 * HF * t ** 1.35))
+    g.lathe(("th_blue", 99, True), prof, cx, cy, 108, wave=0.022, cap=(False, True))
+    g.lathe(("th_bracket2", 99, False), [(R * 0.4, z - 2.4), (R * 0.4, z - 1.0), (R * 0.75, z - 0.75)], cx, cy, 72,
             cap=(False, False))
-    zt = z + 6.6
+    zt = z + 6.6 * HF
     g.lathe(("gold", 1, True), [(0.9, zt - 0.4), (1.0, zt + 0.2), (0.6, zt + 0.6), (1.35, zt + 1.4), (1.5, zt + 2.0),
                                 (1.3, zt + 2.6), (0.5, zt + 3.0), (0.25, zt + 3.6), (0.01, zt + 4.6)], cx, cy, 24)
 
@@ -582,16 +600,16 @@ def keep(g, cx, cy, zb, floors, front_gables=(), roof="hm_roof", wall="plaster",
                 u = -ln / 2 + ln * (k + 0.5) / nn
                 for sgn in (-1, 1):
                     if face == "y":
-                        g.box(win, cx + u, cy + sgn * (d / 2 + 0.06), z + h * 0.42, 1.0, 0.16, h * 0.28)
+                        g.box(win, cx + u, cy + sgn * (d / 2 + 0.06), z + h * 0.36, 1.35, 0.16, h * 0.36)
                     else:
-                        g.box(win, cx + sgn * (w / 2 + 0.06), cy + u, z + h * 0.42, 0.16, 1.0, h * 0.28)
+                        g.box(win, cx + sgn * (w / 2 + 0.06), cy + u, z + h * 0.36, 0.16, 1.35, h * 0.36)
         last = i == len(floors) - 1
         ze = z + h - 0.15
         ov = 3.4 if i == 0 else 3.0
         if not last:
             nw, nd = floors[i + 1][0], floors[i + 1][1]
             zn = z + h + 1.3
-            g.hip_frustum(roof, cx, cy, ze, w + ov, d + ov, zn + 0.5, nw, nd, lift=0.7, thick=0.45, under=wall)
+            g.hip_frustum(roof, cx, cy, ze, w + ov, d + ov, zn + 0.5, nw, nd, lift=0.7, thick=0.45, under="hm_eave")
             for face, off, gw in (front_gables[i] if i < len(front_gables) else ()):
                 depth = ov / 2 + (w - nw) / 2 + 0.6 if face == "y" else ov / 2 + (d - nd) / 2 + 0.6
                 gh = gw * 0.48
@@ -604,7 +622,7 @@ def keep(g, cx, cy, zb, floors, front_gables=(), roof="hm_roof", wall="plaster",
             z = zn
         else:
             bw, bd = w * 0.78, d * 0.46
-            g.hip_frustum(roof, cx, cy, ze, w + ov, d + ov, ze + 2.2, bw, bd, lift=0.8, thick=0.45, under=wall)
+            g.hip_frustum(roof, cx, cy, ze, w + ov, d + ov, ze + 2.2, bw, bd, lift=0.8, thick=0.45, under="hm_eave")
             if top_gable:
                 g.gable_roof(roof, wall, cx, cy, ze + 2.2, bw, bd + 0.2, 2.6, over=0.5)
             g.box(roof, cx, cy, ze + 4.7, bw + 0.6, 0.5, 0.35)
@@ -623,7 +641,7 @@ def himeji(g, opts):
     g.prism(S, ring, 0.0, 7.0)
     for (x, y, w, d) in ((-20.5, 3.0, 16, 6.5), (-33, 15, 6.5, 12), (-16.5, 26.5, 14, 6.5)):
         g.box(W, x, y, 7.0, w, d, 3.6)
-        g.hip_frustum(R, x, y, 10.4, w + 2.4, d + 2.4, 12.9, w - 1.0, max(1.0, d - 5.0), lift=0.4, thick=0.35, under=W)
+        g.hip_frustum(R, x, y, 10.4, w + 2.4, d + 2.4, 12.9, w - 1.0, max(1.0, d - 5.0), lift=0.4, thick=0.35, under="hm_eave")
         nn = int(max(w, d) / 2.6)
         for k in range(nn):
             u = -max(w, d) / 2 + max(w, d) * (k + 0.5) / nn
@@ -637,7 +655,8 @@ def himeji(g, opts):
     # the main keep
     for (za, zb, ka, kb) in ((0.0, 5.2, 1.0, 0.925), (5.2, 9.2, 0.925, 0.88), (9.2, 11.5, 0.88, 0.865)):
         g.box(S, 0, 0, za, 27 * ka, 23 * ka, zb - za, top=kb / ka)
-    keep(g, 0, 0, 11.5, [(22.5, 19.0, 5.2), (20.0, 16.6, 4.6), (17.4, 14.4, 4.4), (14.8, 12.2, 4.2), (12.4, 10.0, 4.4)],
+    # sol r1: the main keep's upper mass ~15% bigger (wider and taller storeys), the small keeps kept smaller
+    keep(g, 0, 0, 11.5, [(22.5, 19.0, 5.6), (20.6, 17.2, 5.3), (18.6, 15.4, 5.1), (16.2, 13.4, 4.9), (13.8, 11.2, 5.1)],
          front_gables=[[("y", -5.5, 7.5), ("y", 5.5, 7.5), ("x", 0.0, 8.0)], [("y", 0.0, 10.0), ("x", -3.5, 6.0),
                                                                               ("x", 3.5, 6.0)],
                        [("y", -3.5, 5.6), ("y", 3.5, 5.6), ("x", 0.0, 7.0)], [("y", 0.0, 6.4), ("x", 0.0, 5.0)]])
@@ -687,10 +706,11 @@ DOME_PAINT = {
     "sb_redwhite": ((196, 40, 34), (240, 234, 220), "zig", 4.0, 1.4),
     "sb_bluewhite": ((34, 92, 178), (238, 238, 232), "spiral", 3.0, -1.0),
     "sb_pineapple": ((236, 186, 46), (40, 128, 70), "facet", 3.0, 1.2),
-    "sb_redgreen": ((190, 44, 38), (52, 146, 82), "spiral", 3.0, -1.0),
-    "sb_greenwhite": ((46, 140, 88), (236, 232, 214), "facet", 2.5, 1.0),
-    "sb_orange": ((232, 124, 34), (36, 112, 66), "zig", 3.5, 1.4),
-    "sb_bluegold": ((40, 110, 190), (234, 190, 60), "spiral", 3.0, 1.0),
+    # the four small domes: fewer, broader bands (sol r1: about 2 px each at game size)
+    "sb_redgreen": ((190, 44, 38), (52, 146, 82), "spiral", 2.0, -0.6),
+    "sb_greenwhite": ((46, 140, 88), (236, 232, 214), "facet", 1.6, 0.7),
+    "sb_orange": ((232, 124, 34), (36, 112, 66), "zig", 2.2, 0.9),
+    "sb_bluegold": ((40, 110, 190), (234, 190, 60), "spiral", 2.0, 0.6),
 }
 
 
@@ -700,7 +720,16 @@ def onion(g, key, cx, cy, z0, R, hb, ztop, gid):
             (R * 0.86, z0 + hb * 0.52), (R * 0.62, z0 + hb * 0.66), (R * 0.36, z0 + hb * 0.79),
             (R * 0.17, z0 + hb * 0.9), (R * 0.07, z0 + hb)]
     g.lathe((key, gid, True), prof, cx, cy, 40, cap=(True, True))
-    g.lathe(("brick_red2", 0, False), [(R * 0.74, z0 - 1.6), (R * 0.74, z0 + 0.1)], cx, cy, 16)
+    # sol r1: the drum under each dome, with dark windows and a white cornice, so the chapels read as more than
+    # stacked red blocks
+    rd = R * 0.74
+    g.lathe(("brick_red2", 0, False), [(rd, z0 - 3.4), (rd, z0 + 0.1)], cx, cy, 16)
+    g.lathe("sb_white", [(rd + 0.02, z0 - 0.45), (rd + 0.3, z0 - 0.2), (rd + 0.3, z0 + 0.05), (rd + 0.02, z0 + 0.15)],
+            cx, cy, 16, cap=(False, False))
+    for k in range(8):
+        a = TAU * (k + 0.5) / 8
+        g.box("dark", cx + rd * math.cos(a), cy + rd * math.sin(a), z0 - 2.7, 0.18, R * 0.2, 1.7,
+              rot=math.degrees(a))
     zs = z0 + hb
     g.lathe(("gold", gid, True), [(0.22, zs - 0.2), (0.45, zs + 0.3), (0.42, zs + 0.8), (0.15, zs + 1.1),
                                  (0.12, ztop - 0.2)], cx, cy, 12)
@@ -718,21 +747,21 @@ def stbasil(g, opts):
         onion(g, paint, cx, cy, z0, R, hb, ztop, k)
 
 
-def lotus(g, key, cx, cy, z0, b, H, n_tiers=9, porch=True):
-    """An Angkor tower (prasat): the square-ish cella (octagon in plan), then the lotus bud of stepped tiers,
-    bulging and closing to a point; small porches on its four sides."""
-    prof = [(b * 1.12, z0), (b * 1.12, z0 + 0.04 * H), (b, z0 + 0.05 * H), (b, z0 + 0.26 * H), (b * 1.1, z0 + 0.27 * H),
-            (b * 1.1, z0 + 0.3 * H)]
-    t0, t1 = 0.3, 0.96
+def lotus(g, key, cx, cy, z0, b, H, n_tiers=7, porch=True):
+    """An Angkor tower (prasat): the cella, then the lotus-bud crown: broad shoulders closing to a point, its
+    redented plan as eight vertical lobes, soft tiers (sol r1: a fuller, articulated crown, not stacked washers)."""
+    prof = [(b * 1.1, z0), (b * 1.1, z0 + 0.04 * H), (b, z0 + 0.05 * H), (b, z0 + 0.25 * H), (b * 1.08, z0 + 0.26 * H),
+            (b * 1.08, z0 + 0.29 * H)]
+    t0, t1 = 0.29, 0.95
+    f = lambda t: 1.14 * max(0.05, 1 - ((t - t0) / (1.0 - t0)) ** 2.6) ** 0.55
     for k in range(n_tiers):
         ta = t0 + (t1 - t0) * k / n_tiers
         tb = t0 + (t1 - t0) * (k + 1) / n_tiers
-        f = lambda t: 1.06 * max(0.04, 1 - ((t - t0) / (1.0 - t0)) ** 2.0) ** 0.7
         ra, rb = b * f(ta), b * f(tb)
-        prof += [(ra * 0.9, z0 + ta * H + 0.002), (ra * 0.96, z0 + (ta + 0.25 * (tb - ta)) * H),
-                 (rb * 0.98, z0 + (ta + 0.8 * (tb - ta)) * H), (rb * 0.86, z0 + tb * H)]
-    prof += [(b * 0.05, z0 + H)]
-    g.lathe(key, prof, cx, cy, 8, a0=math.radians(22.5))
+        prof += [(ra * 0.95, z0 + ta * H + 0.002), (ra * 1.0, z0 + (ta + 0.3 * (tb - ta)) * H),
+                 (rb * 0.99, z0 + (ta + 0.85 * (tb - ta)) * H), (rb * 0.94, z0 + tb * H)]
+    prof += [(b * 0.12, z0 + 0.97 * H), (b * 0.03, z0 + H)]
+    g.lathe(key, prof, cx, cy, 32, a0=math.radians(22.5), lobes=(8, 0.09))
     if porch:
         for a in (0, 90, 180, 270):
             ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a))
@@ -744,16 +773,22 @@ def lotus(g, key, cx, cy, z0, b, H, n_tiers=9, porch=True):
 
 def angkor(g, opts):
     """Angkor Wat (early 1100s): OSM's second and central galleries as they are (models.py); the five lotus-bud
-    towers on the central terrace at OSM's places, taller than OSM's stepped blocks (the central one to 73 m, the
-    corners to 53 m) so they lead at game size; smaller towers on the second gallery's corners; a steep stair up
+    towers on the central terrace at OSM's places, taller than OSM's stepped blocks (the central one to 81 m, the
+    corners to 58 m) so they lead at game size; smaller towers on the second gallery's corners; a steep stair up
     the middle of each side of the central terrace."""
     K = "sandstone"
     cx, cy = opts["centre"]
     for (x, y) in opts["corners"]:
-        lotus(g, K, x, y, 23.0, 6.6, 30.0)
-    lotus(g, K, cx, cy, 23.0, 7.8, 50.0, n_tiers=11)
-    for (x, y) in opts["gallery_corners"]:
-        lotus(g, K, x, y, 11.0, 4.6, 17.0, n_tiers=6)
+        lotus(g, K, x, y, 23.0, 6.8, 35.0, n_tiers=10)
+    lotus(g, K, cx, cy, 23.0, 8.2, 58.0, n_tiers=12)
+    for (x, y) in opts["gallery_corners"]:          # sol r1: ~18% smaller, so they do not compete
+        lotus(g, K, x, y, 11.0, 3.8, 14.0, n_tiers=5)
+    # sol r1: dark openings along the second gallery's two faces the camera sees
+    gx, gy, (ylo, yhi), (xlo, xhi) = opts["gallery_faces"]
+    for k in range(int((yhi - ylo) / 5.0)):
+        g.box("dark", gx + 0.1, ylo + 2.5 + k * 5.0, 11.9, 0.3, 1.7, 2.3)
+    for k in range(int((xhi - xlo) / 5.0)):
+        g.box("dark", xlo + 2.5 + k * 5.0, gy - 0.1, 11.9, 1.7, 0.3, 2.3)
     x0, x1, y0, y1 = opts["terrace"]
     for (x, y, a) in (((x0 + x1) / 2, y0, -90), ((x0 + x1) / 2, y1, 90), (x0, (y0 + y1) / 2, 180), (x1, (y0 + y1) / 2, 0)):
         ca, sa = math.cos(math.radians(a)), math.sin(math.radians(a))

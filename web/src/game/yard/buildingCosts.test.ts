@@ -49,8 +49,8 @@ describe("the cost table", () => {
 
   it("holds one sorted row for each of the 134 priced types, then this project's own Observatory, Gold Spurtz Cannon and decorations", () => {
     const types = BUILDING_COST_ROWS.map(([type]) => type);
-    expect(types.length).toBe(134 + 2 + 37);
-    expect(types.slice(-39)).toEqual([150, 151, ...Array.from({ length: 37 }, (_, i) => 201 + i)]);
+    expect(types.length).toBe(134 + 2 + 41);
+    expect(types.slice(-43)).toEqual([150, 151, ...Array.from({ length: 41 }, (_, i) => 201 + i)]);
     expect(new Set(types).size).toBe(types.length);
     expect(types).toEqual([...types].sort((a, b) => a - b));
   });

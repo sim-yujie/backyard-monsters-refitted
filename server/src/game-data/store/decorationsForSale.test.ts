@@ -22,7 +22,7 @@ describe("DECORATIONS_FOR_SALE", () => {
   });
 
   test("and this project's own at their own price, first under their sub-tab, with no store row", () => {
-    expect(DECORATIONS_FOR_SALE).toHaveLength(73 + 32);
+    expect(DECORATIONS_FOR_SALE).toHaveLength(73 + 36);
     expect(REVAMP_DECORATIONS.slice(0, 6).map((one) => [one.type, decorationPrice(one.type)])).toEqual([
       [201, 25],
       [202, 30],
@@ -52,7 +52,9 @@ describe("DECORATIONS_FOR_SALE", () => {
     expect(DECORATIONS_FOR_SALE.slice(41, 44)).toEqual([202, 203, 204]);
     expect(DECORATIONS_FOR_SALE.slice(44, 50)).toEqual([211, 212, 209, 208, 210, 213]);
     expect(DECORATIONS_FOR_SALE[66]).toBe(207);
-    expect(DECORATIONS_FOR_SALE.slice(90, 99)).toEqual([214, 215, 216, 217, 218, 219, 220, 221, 222]);
+    // Premium: the four Glimmer landmarks (beta 12) cheapest first, then the nine wonders.
+    expect(DECORATIONS_FOR_SALE.slice(90, 94)).toEqual([239, 240, 238, 241]);
+    expect(DECORATIONS_FOR_SALE.slice(94, 103)).toEqual([214, 215, 216, 217, 218, 219, 220, 221, 222]);
   });
 
   test("every BUILDING store row not sold is one Flash's tab hid (block) or priced 0", () => {

@@ -76,6 +76,15 @@ export const REVAMP_DECORATIONS: readonly RevampDecoration[] = [
   // Frostmaw's trophy (owner's pick, 8 Dec 2026, desk card frost-trophy): won only by beating the Christmas
   // chain's step 5 (`FROST_PRIZE_DECORATION`), never sold; the price only satisfies the shape.
   { type: 237, name: "Krampus Skull Shrine", size: 40, price: 100 },
+  // Glimmer landmarks (beta 12; owner, desk 12 Dec 2026: these four IN, branch art/landmarks): real landmarks built
+  // before 1900, modelled in Blender from OpenStreetMap building shapes (credit: "Building shapes © OpenStreetMap
+  // contributors (ODbL)", on each one's info card and the site's credits page). Premium; PRICES ARE PROPOSALS
+  // until the owner's price card. Footprints (Codex sol's art direction, 13 Dec): the two wide ones 90, St Basil's
+  // 70 as the Wonders, Stonehenge 60 (its stones bigger, less lawn round them).
+  { type: 238, name: "Colosseum", size: 90, price: 750 },
+  { type: 239, name: "Stonehenge", size: 60, price: 500 },
+  { type: 240, name: "St Basil's Cathedral", size: 70, price: 600 },
+  { type: 241, name: "Angkor Wat", size: 90, price: 750 },
 ];
 
 const BY_TYPE: ReadonlyMap<number, RevampDecoration> = new Map(REVAMP_DECORATIONS.map((one) => [one.type, one]));

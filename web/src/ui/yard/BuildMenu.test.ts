@@ -357,7 +357,7 @@ describe("BuildMenu", () => {
     expect(spokenText(meta())).toBe("You have Glimmers 450");
   });
 
-  it("with nothing stored, the Decorations tab sells Flash's 73 and this project's 32 for event coins under its five sub-tabs", () => {
+  it("with nothing stored, the Decorations tab sells Flash's 73 and this project's 36 for event coins under its five sub-tabs", () => {
     const { menu } = setup([HALL], { eventcoins: 300 });
     menu.open(BuildCategory.DECORATIONS);
     expect(menu.element.querySelector(".build-menu__empty")).toBeNull();
@@ -381,8 +381,8 @@ describe("BuildMenu", () => {
       expect(menu.pickedType).toBe(Number(tileTypes(menu)[0]));
     }
     expect(pages).toEqual(["Page 1 of 2", "Page 1 of 3", "Page 1 of 3", "Page 1 of 3", "Page 1 of 2"]);
-    // Premium: this project's nine new wonders (24 Nov 2026) first, then Flash's six.
-    expect(tileTypes(menu)).toEqual(["214", "215", "216", "217", "218", "219", "220", "221", "222", "96"]);
+    // Premium: this project's four Glimmer landmarks (beta 12) and nine new wonders (24 Nov 2026) first, then Flash's six.
+    expect(tileTypes(menu)).toEqual(["239", "240", "238", "241", "214", "215", "216", "217", "218", "219"]);
     // The purse in the title bar, always in view (tester, 8 Nov: under the
     // tiles it was cut off at 1280x800 and below the fold on a phone).
     const meta = menu.element.querySelector(".build-menu__meta")!;

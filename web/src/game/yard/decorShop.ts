@@ -36,7 +36,8 @@ export const DECORATIONS_FOR_SALE: readonly (readonly [type: number, price: numb
   [49, 125], [50, 125], [28, 150], [29, 150], [30, 150], [31, 150], [33, 150], [34, 150],
   [35, 150], [36, 150], [37, 150], [38, 150], [39, 150], [40, 150], [41, 150], [42, 150],
   [43, 150], [44, 150], [45, 150], [46, 150], [47, 150], [48, 150], [32, 150],
-  // Premium: the nine new wonders first
+  // Premium: the four Glimmer landmarks (beta 12, prices proposed) and the nine new wonders first
+  [239, 500], [240, 600], [238, 750], [241, 750],
   [214, 500], [215, 500], [216, 500], [217, 500], [218, 500], [219, 500], [220, 500], [221, 500], [222, 500],
   [96, 225], [97, 250], [98, 250], [99, 500], [100, 500], [101, 500],
 ];
@@ -109,7 +110,7 @@ export const DECOR_KINDS: readonly DecorKindDefinition[] = [
     label: "Premium",
     // Blocked: 120 Big Gulp, 121 and 131 the totems, 110 and 111 the pumpkins, 135 the trophy, 237
     // Frostmaw's trophy (a prize only, last: not sold).
-    types: [214, 215, 216, 217, 218, 219, 220, 221, 222, 120, 96, 97, 121, 98, 131, 99, 100, 101, 110, 135, 111, 237],
+    types: [239, 240, 238, 241, 214, 215, 216, 217, 218, 219, 220, 221, 222, 120, 96, 97, 121, 98, 131, 99, 100, 101, 110, 135, 111, 237],
   },
 ];
 

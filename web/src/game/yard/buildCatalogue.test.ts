@@ -314,11 +314,11 @@ describe("buildOffers", () => {
 });
 
 describe("decorations sold for event coins (owner 2026-11-04, decision 29)", () => {
-  it("lists stored ones, then the 73 Flash sold and this project's 32 in its tab's order, each type once", () => {
+  it("lists stored ones, then the 73 Flash sold and this project's 36 in its tab's order, each type once", () => {
     const context = contextOf({ buildings: [HALL(3)], researchdata: { b29: 2, b70: 1 } });
     const offers = buildOffers(BuildCategory.DECORATIONS, context);
 
-    expect(DECORATIONS_FOR_SALE).toHaveLength(73 + 32);
+    expect(DECORATIONS_FOR_SALE).toHaveLength(73 + 36);
     // The Sun Dial (70) is not sold, but shows while one is stored.
     expect(offers.slice(0, 2).map((offer) => [offer.type, offer.stored])).toEqual([
       [29, 2],
@@ -393,10 +393,10 @@ describe("the Decorations sub-tabs (Flash's Evil, Plants, Good, Flags, Premium)"
     expect(decorationOffers(DecorKind.FLAGS, context)[0]).toMatchObject({ type: 28, stored: 4 });
   });
 
-  it("together hold the whole tab, 14, 27, 25, 24 and 15 with nothing stored", () => {
+  it("together hold the whole tab, 14, 27, 25, 24 and 19 with nothing stored", () => {
     const context = contextOf({ buildings: [HALL(3)] });
     const kinds = [DecorKind.EVIL, DecorKind.PLANTS, DecorKind.GOOD, DecorKind.FLAGS, DecorKind.PREMIUM];
-    expect(kinds.map((kind) => decorationOffers(kind, context).length)).toEqual([14, 27, 25, 24, 15]);
+    expect(kinds.map((kind) => decorationOffers(kind, context).length)).toEqual([14, 27, 25, 24, 19]);
     expect(kinds.flatMap((kind) => decorationOffers(kind, context).map((offer) => offer.type))).toEqual(
       buildOffers(BuildCategory.DECORATIONS, context).map((offer) => offer.type),
     );

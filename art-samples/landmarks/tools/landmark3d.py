@@ -298,7 +298,7 @@ def bands(name, a, b, freq, spiral=0.0):
     return t.m
 
 
-def grass(name="grass", col=(82, 112, 36), dark=(62, 90, 26), light=(102, 130, 50)):
+def grass(name="grass", col=(74, 101, 32), dark=(62, 86, 26), light=(86, 112, 40)):
     if name in MATS:
         return MATS[name]
     t = NT(name)
@@ -329,9 +329,9 @@ def palette(key):
     P = {
         "clay": lambda: flat("clay", (214, 210, 202), rough=0.9),
         "sarsen": lambda: painted("sarsen", (150, 146, 132), wear=(186, 180, 160), moss=(126, 138, 92), moss_k=0.55,
-                                  top=(196, 192, 176), streaks=0.35, scale=0.9, dirt=0.25, bump=0.25),
+                                  top=(174, 170, 156), streaks=0.35, scale=0.9, dirt=0.25, bump=0.25),
         "lintel": lambda: painted("lintel", (156, 150, 134), wear=(192, 186, 166), moss=(130, 142, 96), moss_k=0.5,
-                                  top=(204, 200, 184), streaks=0.3, scale=0.9, dirt=0.2, bump=0.25),
+                                  top=(178, 174, 160), streaks=0.3, scale=0.9, dirt=0.2, bump=0.25),
         "fallen": lambda: painted("fallen", (140, 138, 124), wear=(176, 172, 152), moss=(118, 134, 80), moss_k=0.7,
                                   top=(184, 182, 164), scale=0.9, dirt=0.25, bump=0.25),
         "blue": lambda: painted("blue", (108, 114, 116), wear=(146, 150, 148), moss=(120, 132, 90), moss_k=0.45,
@@ -339,7 +339,7 @@ def palette(key):
         "stone": lambda: painted("stone", (128, 120, 108), wear=(168, 160, 144), top=(176, 168, 150), bump=0.2),
         "travertine": lambda: courses("travertine", (214, 176, 120), (156, 120, 80), rows=2.4, wear=(232, 206, 160),
                                       top=(236, 214, 172), dirt=0.3, high=6.0, streaks=0.45),
-        "brick": lambda: courses("brick", (178, 112, 76), (120, 72, 50), rows=4.0, wear=(198, 150, 110),
+        "brick": lambda: courses("brick", (170, 118, 88), (120, 80, 60), rows=4.0, wear=(198, 150, 110),
                                  top=(206, 170, 128), dirt=0.3, high=4.0),
         "ruin": lambda: painted("ruin", (170, 128, 92), wear=(200, 172, 136), top=(210, 186, 150)),
         "arena": lambda: painted("arena", (196, 166, 118), wear=(214, 190, 150), dirt=0.1, bump=0.05),
@@ -367,8 +367,8 @@ def palette(key):
                                      dirt=0.25, high=6.0),
         "brick_red2": lambda: courses("brick_red2", (180, 70, 50), (236, 220, 196), rows=2.0, wear=(206, 110, 84),
                                       dirt=0.15, high=8.0),
-        "sandstone": lambda: courses("sandstone", (138, 128, 108), (100, 92, 76), rows=5.0, wear=(168, 158, 136),
-                                     top=(160, 152, 132), dirt=0.35, high=4.0, streaks=0.6),
+        "sandstone": lambda: courses("sandstone", (150, 134, 106), (100, 88, 70), rows=5.0, wear=(178, 162, 132),
+                                     top=(172, 158, 130), dirt=0.45, high=5.0, streaks=0.8),
         "bridge_blue": lambda: painted("bridge_blue", (120, 170, 214), wear=(236, 240, 244), wear_k=0.35,
                                        top=(170, 206, 232), dirt=0.1, high=6.0),
         "slate": lambda: painted("slate", (84, 90, 100), wear=(120, 126, 136), top=(130, 136, 146), high=8.0),
@@ -808,7 +808,7 @@ def lawn():
     """A round lawn a little above the yard, its edge rounded, with a low grass bank round it (Stonehenge's henge)."""
     R = SIDE * 0.5 * 0.96
     bm = bmesh.new()
-    prof = [(0.0, -0.17), (0.93, -0.17), (0.97, -0.1), (0.985, 0.0), (0.9, 0.04), (0.86, 0.1), (0.82, 0.04), (0.7, 0.03),
+    prof = [(0.0, -0.06), (0.96, -0.06), (0.985, -0.02), (0.995, 0.0), (0.93, 0.02), (0.88, 0.05), (0.83, 0.02), (0.7, 0.02),
             (0.0, 0.03)]
     n = 96
     rows = [[bm.verts.new((R * r * math.cos(2 * math.pi * i / n), R * r * math.sin(2 * math.pi * i / n), z))
@@ -819,7 +819,7 @@ def lawn():
             bm.faces.new((r0[i], r0[j], r1[j], r1[i]))
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    ob = mesh_ob("plinth", bm, grass("lawn", col=(82, 110, 36), dark=(62, 88, 26), light=(102, 128, 50)), smooth=True)
+    ob = mesh_ob("plinth", bm, grass("lawn", col=(75, 100, 32), dark=(66, 90, 28), light=(84, 108, 37)), smooth=True)
     return ob
 
 
@@ -856,6 +856,11 @@ def ridge():
     return mesh_ob("plinth", bm, t.m, smooth=True)
 
 
+def scale_pt(x, y):
+    f = FITV
+    return ((x - f["cx"]) * f["s"], (y - f["cy"]) * f["s"])
+
+
 def plinth(kind):
     if kind == "lawn":
         return lawn()
@@ -868,18 +873,25 @@ def plinth(kind):
     for z, k in ((0.0, 1.0),):
         pass
     bmesh.ops.create_cube(bm, size=1.0)
+    pr = OPTS.get("plinth_rect")        # a slab only round the building (metres), the rest the yard's own grass
+    if pr:
+        lo, hi = scale_pt(pr[0], pr[1]), scale_pt(pr[2], pr[3])
     for v in bm.verts:
-        v.co.x *= 2 * a
-        v.co.y *= 2 * a
+        if pr:
+            v.co.x = lo[0] if v.co.x < 0 else hi[0]
+            v.co.y = lo[1] if v.co.y < 0 else hi[1]
+        else:
+            v.co.x *= 2 * a
+            v.co.y *= 2 * a
         v.co.z = (v.co.z + 0.5) * h - h + 0.001
     if kind == "rock":                 # the Acropolis: a deeper slab of rock
         for v in bm.verts:
             v.co.z = v.co.z * 3.0 + 0.36
-    mats = {"grass": lambda: grass(), "lawn_sq": lambda: grass("lawn", col=(82, 110, 36), dark=(62, 88, 26),
-                                                               light=(102, 128, 50)),
+    mats = {"grass": lambda: grass(), "lawn_sq": lambda: grass("lawn", col=(75, 100, 32), dark=(66, 90, 28),
+                                                               light=(84, 108, 37)),
             "cobble": lambda: courses("cobble", (190, 176, 150), (150, 136, 112), rows=1.0, wear=(210, 198, 176),
                                       dirt=0.1),
-            "gravel": lambda: painted("gravel", (196, 188, 168), wear=(220, 214, 196), dirt=0.1, bump=0.3, scale=6.0),
+            "gravel": lambda: painted("gravel", (172, 166, 150), wear=(186, 180, 164), dirt=0.1, bump=0.15, scale=6.0),
             "rock": lambda: painted("rock", (150, 140, 124), wear=(178, 168, 148), top=(168, 160, 142), scale=2.0,
                                     bump=0.4, streaks=0.35, moss=(120, 128, 92), moss_k=0.35),
             "water": lambda: painted("water", (62, 118, 150), rough=0.15, wear=(96, 150, 176), spec=0.7, dirt=0.0,
