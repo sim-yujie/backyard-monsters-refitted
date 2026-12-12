@@ -1,4 +1,5 @@
-import { devFrostChain, makeRaidDue } from "@/api/raid";
+import { devFrostChain, makeRaidDue, markFrostSceneSeen } from "@/api/raid";
+import type { FrostChainLoadState } from "@/api/types";
 import { classicLook } from "@/game/classicLook";
 import {
   SCENE_SECONDS,
@@ -11,13 +12,15 @@ import {
   markWatcherSeen,
   playedKey,
   sceneOf,
+  sceneSeenNow,
+  seenToTell,
   setSceneLocked,
   walkSpeedFor,
   watcherComes,
   watcherDelayMs,
   watcherDelayOverride,
   watcherPhase,
-  watcherSeen,
+  watcherKey,
   watcherSpot,
   watcherWalked,
   type WorldPoint,
@@ -42,7 +45,10 @@ import { screenTaken } from "./announcements";
  * (`watcherGlide.ts`), and their footprints as they walk off. From the storm
  * until they have gone the yard is locked (`WeatherLock`, `sceneLocked`).
  * Left before they appeared: the scene again on the next visit, until it
- * has (`watcherComes`). The footprints on every later visit until step 3.
+ * has (`watcherComes`). Seen is kept for the account by the server (patch
+ * 11.1): a scene seen on one device never plays on another; one seen in this
+ * browser and not yet known to the server is told it as the yard opens, and
+ * does not play. The footprints on every later visit until step 3.
  */
 
 /** How long a scene waits for Krampus's sheet before he comes without it (his eyes first, his body as it lands), ms. */
@@ -51,9 +57,28 @@ const KRAMPUS_WAIT_MS = 6000;
 /** The step last played, so a yard opened again on the same answer plays it once ({@link playedKey}). */
 let playedStep: string | null = null;
 
-/** Forgets {@link playedStep}, for tests. */
+/** The scene's play ({@link watcherKey}) the server was told was seen in this page, so a yard opened again does not tell it twice. */
+let toldSeen: string | null = null;
+
+/** Forgets {@link playedStep} and {@link toldSeen}, for tests. */
 export const resetFrostChainPlugin = (): void => {
   playedStep = null;
+  toldSeen = null;
+};
+
+/**
+ * Tells the server the scene of `state` was seen (patch 11.1), once a page.
+ * A lost word is no harm: this browser's own mark keeps it from playing
+ * here, and the next yard load here tells the server again.
+ */
+const tellSeen = (state: FrostChainLoadState): void => {
+  const scene = sceneOf(state);
+  const key = watcherKey(state);
+  if (scene === null || key === null || toldSeen === key) return;
+  toldSeen = key;
+  void markFrostSceneSeen(scene).catch(() => {
+    if (toldSeen === key) toldSeen = null;
+  });
 };
 
 /** One figure of a scene and the prints it leaves: where it stands, which way and how fast it walks. */
@@ -77,12 +102,15 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
   const key = playedKey(state);
   const baseid = store.save.baseid;
   const now = Number(store.save.currenttime) || Date.now() / 1000;
+  // Seen on any device (the server), or in this browser; seen here before the server knew: told now, not played.
+  const seen = sceneSeenNow(state, baseid);
+  if (seenToTell(state, baseid)) tellSeen(state);
   // The scene plays on the visit that played its step, and again on later ones until it has appeared.
-  const watching = watcherComes(state, watcherSeen(state, baseid), now);
+  const watching = watcherComes(state, seen, now);
   // Scene 2: Krampus beside the shaman, and his prints with its prints after.
   const krampus = krampusIn(sceneOf(state));
   // The storm: a step played on this answer, once; or the scene's return, with its storm.
-  const storm = (key !== null && key !== playedStep) || (watching && !renderer.frostStorm);
+  const storm = (key !== null && key !== playedStep && !seen) || (watching && !renderer.frostStorm);
   /** The prints lie as the yard opens: a scene done and not coming again to make them. */
   const printsAtOpen = footprintsShown(state) && !watching;
   const classic = classicLook();
@@ -236,14 +264,15 @@ export const frostChainPlugin: YardPlugin = (mounts) => {
     }
     const started = performance.now();
     appearedAt = started;
-    let seen = false;
+    let faded = false;
     const step = (time: number): void => {
       if (!alive || walkers.length === 0) return;
       const t = (time - started) / 1000;
       // Faded in: seen, even if the player leaves before they walk off (owner, 10 Dec 2026).
-      if (!seen && watcherPhase(t).kind !== "fadeIn") {
-        seen = true;
+      if (!faded && watcherPhase(t).kind !== "fadeIn") {
+        faded = true;
         markWatcherSeen(state, baseid);
+        tellSeen(state);
       }
       const here = renderer.shown?.bounds;
       const gone = watcherPhase(t).kind === "gone";

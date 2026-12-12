@@ -10,6 +10,7 @@ import {
   frostChainDueCheck,
   isRaidStep,
   nextStepAt,
+  sceneSeen,
   type FrostChainNotDue,
   type FrostChainRecord,
 } from "./frostChain.js";
@@ -106,7 +107,7 @@ export const frostChainOnLoad = async (
   }
   if (!(await markFrostStep(em, userid, window.startsAt, step, now))) return answer("race");
   logger.info("Frostmaw chain for userid {userid}: step {step} played", { event: "frost-chain-step", userid, step, screen });
-  return { window, chain: { ...chain, step, lastAt: now }, played: step, raidStep: null, notDue: null };
+  return { window, chain: { ...chain, step, lastAt: now, seenStep: null }, played: step, raidStep: null, notDue: null };
 };
 
 /** The load answer's `frostchain`: what the yard draws for the chain. */
@@ -125,6 +126,12 @@ export interface FrostChainLoadState {
    * the Wasteland's map. Gone when the run ends, as the whole answer is.
    */
   readonly rift: boolean;
+  /**
+   * The player has seen the scene of the step done now (1 or 2) on some
+   * device (patch 11.1, `POST /bm/raid/frostchain/seen`): it does not come
+   * back. False on the load that plays the step, and from step 3 on.
+   */
+  readonly seen: boolean;
 }
 
 /** The answer from the hook's result. Pure. */
@@ -134,4 +141,5 @@ export const frostChainLoadState = (found: FrostChainOnLoad): FrostChainLoadStat
   footprints: found.chain.step === 2,
   nextAt: nextStepAt(found.chain, found.window),
   rift: chainDone(found.chain),
+  seen: found.played === null && sceneSeen(found.chain),
 });

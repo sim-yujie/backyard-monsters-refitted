@@ -53,6 +53,7 @@ import {
   waveReadLimiter,
   waveNextLimiter,
   waveSurrenderLimiter,
+  frostSeenLimiter,
 } from "./middleware/rateLimiters.js";
 import { Status } from "./enums/StatusCodes.js";
 
@@ -99,6 +100,7 @@ import { getMapRoom1 } from "./controllers/maproom/getMapRoom1.js";
 import { presence, stayProtected } from "./controllers/maproom/presence.js";
 import { waveNextController, waveStatusController, waveSurrenderController } from "./controllers/events/waveEvents.js";
 import { raidDevDue, raidDevFrostChain, raidDevTrojan, raidEngage, raidFinish, raidFrequency, raidPrepare, raidStart, raidTrojan } from "./controllers/raid/raid.js";
+import { raidFrostChainSeen } from "./controllers/raid/frostChainSeen.js";
 import { botCheck, botCheckAnswer, botCheckForce, devCheckEnabled } from "./controllers/maproom/botCheck.js";
 
 import { getArea, getAreas } from "./controllers/maproom/v2/getArea.js";
@@ -287,6 +289,8 @@ router.get("/api/:apiVersion/bm/events/wave", apiVersion, verifyUserAuth, waveRe
 router.post("/api/:apiVersion/bm/events/wave/next", apiVersion, verifyUserAuth, waveNextLimiter, logRequest, waveNextController);
 router.post("/api/:apiVersion/bm/events/wave/surrender", apiVersion, verifyUserAuth, waveSurrenderLimiter, logRequest, waveSurrenderController);
 router.post("/api/:apiVersion/bm/raid/frequency", apiVersion, verifyUserAuth, logRequest, raidFrequency);
+// Frostmaw's scene seen (patch 11.1): its watchers faded in, so it does not come back on any device.
+router.post("/api/:apiVersion/bm/raid/frostchain/seen", apiVersion, verifyUserAuth, frostSeenLimiter, logRequest, raidFrostChainSeen);
 // DEV only, never mounted in production: the next raid is due now.
 if (devCheckEnabled()) {
   router.post("/api/:apiVersion/bm/raid/dev/due", apiVersion, verifyUserAuth, logRequest, raidDevDue);

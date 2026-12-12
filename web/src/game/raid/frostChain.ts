@@ -23,9 +23,12 @@ import { artUrl } from "../../artUrl";
  *   doing nothing, and its pop-ups waiting; the camera still pans and zooms.
  * - A player gone from the yard before the watchers appeared gets the scene
  *   again, with the storm, on their next visit until it has
- *   ({@link watcherComes}); once they have faded in it is seen
- *   ({@link markWatcherSeen}), left before they walk off or not. Never after
- *   the next step is due: the server's chain is never held for it.
+ *   ({@link watcherComes}); once they have faded in it is seen, left before
+ *   they walk off or not: kept for the account by the server (patch 11.1,
+ *   the load's `seen`), so it never plays twice on any device, and in this
+ *   browser as well ({@link markWatcherSeen}) in case the word is lost
+ *   ({@link sceneSeenNow}, {@link seenToTell}). Never after the next step is
+ *   due: the server's chain is never held for it.
  *
  * Steps 3-5 are frost raids, warned and fought by the wild raid's own screens
  * (`frostRaid.ts`): nothing here.
@@ -134,9 +137,10 @@ export const watcherComes = (state: FrostChainLoadState | null, seen: boolean, n
 
 /**
  * Where this browser keeps that the watcher of a player's main yard (`baseid`)
- * has been seen: its {@link watcherKey}. Kept here, not on the server (the
- * brief allows either): a "seen" lost to another browser only shows it once
- * more, and the chain's server rules stay as they are.
+ * has been seen: its {@link watcherKey}. The server keeps it for the account
+ * (patch 11.1, the load's `seen`); this browser's mark is the backup when the
+ * word to the server is lost, and how scenes seen before the patch are told
+ * to it ({@link seenToTell}).
  */
 export const watcherSeenKey = (baseid: string | number): string => `bymr.frostWatcherSeen.${baseid}`;
 
@@ -177,6 +181,27 @@ export const markWatcherSeen = (
     // Private mode or full storage: it may come once more.
   }
 };
+
+/**
+ * Whether the scene of this load counts as seen (patch 11.1): the server says
+ * so (seen on any device), or this browser kept that it was here.
+ */
+export const sceneSeenNow = (
+  state: FrostChainLoadState | null,
+  baseid: string | number,
+  store: Storage | null = storage(),
+): boolean => state?.seen === true || watcherSeen(state, baseid, store);
+
+/**
+ * Whether the server is to be told on this load that the scene was seen: this
+ * browser saw it (before patch 11.1, or the word then was lost) but the
+ * server says not yet. Not for an older server that sends no `seen`.
+ */
+export const seenToTell = (
+  state: FrostChainLoadState | null,
+  baseid: string | number,
+  store: Storage | null = storage(),
+): boolean => state?.seen === false && watcherSeen(state, baseid, store);
 
 let locked = false;
 
