@@ -39,6 +39,8 @@ import {
   type SignedOutDay,
 } from "./detectors.js";
 import { ALL_CLIENTS, dayOf } from "./recorder.js";
+import { mouseWhy, readMouseDay } from "../watch/mouseCounts.js";
+import { prunePlayerWatches } from "../watch/watchStore.js";
 
 /**
  * The Suspicious play scan (sus-tab, owner 1 Dec 2026): reads one UTC day's
@@ -93,6 +95,15 @@ export interface ScanFlag {
   readonly check: string;
   readonly why: string;
   readonly flagged?: boolean;
+}
+
+/** One player's PC clicks in the mouse section (record-only, owner 12 Dec 2026; `watch/mouseCounts.ts`). */
+export interface ScanMouse extends ScanFlag {
+  readonly clicks: number;
+  /** Clicks with no mouse movement just before. */
+  readonly still: number;
+  /** Touch taps (never judged). */
+  readonly taps: number;
 }
 
 export interface ScanGroup {
@@ -156,6 +167,8 @@ export interface ScanResult {
     readonly newInTop: ScanFlag[];
   };
   readonly load: { readonly loops: ScanLoop[]; readonly heaviest: ScanFlag[] };
+  /** PC clicks with and without mouse movement first, the stillest first; absent in scans before it. */
+  readonly mouse?: ScanMouse[];
   /** For a list cut to {@link LIST_CAP} rows, how many it had ("hours.tabOpen": 2345). */
   readonly listTotals: Record<string, number>;
   /** Plain notes on what this scan could not see. */
@@ -338,6 +351,7 @@ const botCheckFlags = (rows: readonly BotCheckLogRow[], day: string, coveredHour
     repeat: "one action 200 times an hour",
     stay: "Stay protected only",
     admin: "sent from the dashboard",
+    mouse: "clicks with no mouse movement",
     dev: "dev test",
   };
   return [...per]
@@ -519,6 +533,9 @@ export const scanDay = async (em: EntityManager, options: ScanOptions): Promise<
   });
   const botChecks = botCheckFlags(log, day, coveredHours);
   for (const row of botChecks) ids.add(row.userid);
+  // The mouse section (record-only): players with enough PC clicks, the stillest first.
+  const mouseDay = await readMouseDay(em, day, LIST_CAP);
+  for (const row of mouseDay.rows) ids.add(row.userid);
 
   const players: Record<string, ScanPlayer> = {};
   const idList = [...ids].filter((id) => Number.isSafeInteger(id) && id > 0);
@@ -665,7 +682,9 @@ export const scanDay = async (em: EntityManager, options: ScanOptions): Promise<
       loops: cap("load.loops", loopsOut).map((loop) => ({ ...loop, signedInAs: loop.signedInAs.slice(0, GROUP_CAP) })),
       heaviest: heaviestAccounts(heavyRows, allRequests).map(flag),
     },
+    mouse: mouseDay.rows.map((row): ScanMouse => ({ ...row, check: "mouse", why: mouseWhy(row) })),
   };
+  if (mouseDay.total > LIST_CAP) listTotals["mouse"] = mouseDay.total;
 
   // Only the players a list names are kept with the scan.
   const named = new Set<number>();
@@ -678,6 +697,7 @@ export const scanDay = async (em: EntityManager, options: ScanOptions): Promise<
     lists.empire.climbs,
     lists.empire.newInTop,
     lists.load.heaviest,
+    lists.mouse,
   ]) {
     flagsIn(rows);
   }
@@ -776,6 +796,9 @@ export const pruneSuspiciousPlay = async (em: EntityManager, day: string, nowMs 
   await em.execute(`DELETE FROM bym.play_signedout WHERE day < ?`, [addDays(day, -KEEP_DAYS.signedOut)]);
   await em.execute(`DELETE FROM bym.empire_snapshot WHERE day < ?`, [addDays(day, -KEEP_DAYS.empire)]);
   await em.execute(`DELETE FROM bym.suspicious_scan WHERE ran_at < ?`, [new Date(nowMs - KEEP_DAYS.scans * DAY_MS)]);
+  // The mouse counts are kept as the day rows are; stopped player watches 14 days (`watch/watchStore.ts`).
+  await em.execute(`DELETE FROM bym.play_mouse WHERE day < ?`, [addDays(day, -KEEP_DAYS.playDay)]);
+  await prunePlayerWatches(em, nowMs);
 };
 
 // ---- Running -----------------------------------------------------------------------

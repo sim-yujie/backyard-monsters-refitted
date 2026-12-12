@@ -57,9 +57,10 @@ export const STAY_ROUTE = "/api/:apiVersion/bm/presence/stay";
 
 /**
  * Which rule fired; `dev` is the DEV-only forced check, `admin` a check the
- * owner sent from the dashboard's Suspicious play tab (`suspicious/botCheckAdmin.ts`).
+ * owner sent from the dashboard's Suspicious play tab (`suspicious/botCheckAdmin.ts`), `mouse`
+ * PC clicks with no mouse movement first, once its switch is on (`watch/mouseCheck.ts`).
  */
-export type BotRule = "regular" | "repeat" | "stay" | "dev" | "admin";
+export type BotRule = "regular" | "repeat" | "stay" | "dev" | "admin" | "mouse";
 
 export interface BotTrigger {
   readonly rule: BotRule;

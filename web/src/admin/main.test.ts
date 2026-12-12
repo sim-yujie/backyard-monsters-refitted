@@ -225,16 +225,18 @@ describe("the owner's first look", () => {
     await settle();
     const tabs = (view: string) =>
       [...document.querySelectorAll(`#view-${view} .subnav a .nav-state`)].map((s) => s.previousElementSibling?.textContent);
-    // Five on the row, then More: on a phone Photo reports and Find a player move into it too (neon, 1 Dec 2026).
+    // Six on the row, then More: on a phone Photo reports, Find a player and Watch move into it too (neon, 1 Dec 2026).
     expect(tabs("photos")).toEqual([
       "Review",
       "Photo reports",
       "Find a player",
       "Flagged",
       "Suspicious play",
+      "Watch",
       "Photo reports",
       "Find a player",
       "Attack log",
+      "Watch",
       "Moderators",
       "Chat filter",
       "Moderator mail",
@@ -245,6 +247,7 @@ describe("the owner's first look", () => {
       "find",
       "flagged",
       "suspicious",
+      "watch",
     ]);
     expect(document.querySelector("#view-attacks .subnav-more")?.classList.contains("is-current")).toBe(true);
     expect(document.querySelector("#view-attacks .subnav-more .more-wide")?.textContent).toBe("Attack log");

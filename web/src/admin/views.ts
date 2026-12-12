@@ -46,6 +46,8 @@ export const VIEWS = [
   ["attacks", "Attack log", "moderation"],
   ["flagged", "Flagged", "moderation"],
   ["suspicious", "Suspicious play", "moderation"],
+  // Player watch (owner 12 Dec 2026): live feeds of watched players, and the mouse check's switch.
+  ["watch", "Watch", "moderation"],
   ["moderators", "Moderators", "moderation"],
   ["chatfilter", "Chat filter", "moderation"],
   ["modmail", "Moderator mail", "moderation"],
@@ -69,7 +71,7 @@ export type ViewId = (typeof VIEWS)[number][0];
  * three tabs and More.
  */
 export const MORE_VIEWS: ReadonlySet<ViewId> = new Set<ViewId>(["attacks", "moderators", "chatfilter", "modmail"]);
-export const PHONE_MORE_VIEWS: ReadonlySet<ViewId> = new Set<ViewId>(["photos", "find"]);
+export const PHONE_MORE_VIEWS: ReadonlySet<ViewId> = new Set<ViewId>(["photos", "find", "watch"]);
 
 /** Older addresses, and page names that are not a view themselves. */
 const ALIASES: Readonly<Record<string, ViewId>> = {

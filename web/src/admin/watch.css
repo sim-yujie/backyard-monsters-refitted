@@ -1,0 +1,135 @@
+/* Player watch (owner 12 Dec 2026, `watch.ts`): the watch list, one watch's live feed, the mouse switch. */
+
+.pw-watch {
+  display: grid;
+  gap: 18px;
+}
+
+.pw-list {
+  display: grid;
+  gap: 10px;
+}
+
+.pw-list h3,
+.pw-mouse h3 {
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.pw-row {
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px 10px 16px;
+}
+
+.pw-row.is-open {
+  background: var(--accent-soft);
+}
+
+.pw-row:hover {
+  background: var(--surface-2);
+}
+
+.pw-card {
+  display: grid;
+  gap: 14px;
+}
+
+.pw-card .picked-head {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+.pw-card .picked-head .row-main {
+  flex: 1 1 240px;
+}
+
+.pw-figures .figure-value {
+  font-variant-numeric: tabular-nums;
+}
+
+.pw-hours {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  align-items: end;
+  gap: 3px;
+  height: 48px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.pw-hour {
+  height: max(3px, var(--fill));
+  border-radius: 3px 3px 0 0;
+  background: var(--series);
+}
+
+.pw-hour.is-empty {
+  background: var(--grid);
+}
+
+.pw-hours-caption {
+  margin-top: -8px;
+}
+
+.pw-feed {
+  max-height: 520px;
+}
+
+.pw-feed td,
+.pw-feed th {
+  text-align: left;
+}
+
+.pw-what {
+  white-space: normal;
+  min-width: 140px;
+}
+
+.pw-attacked > * {
+  background: var(--warn-soft);
+  color: var(--warn-text);
+  font-weight: 600;
+}
+
+.pw-press {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.pw-press.is-good {
+  background: var(--good-soft);
+  color: var(--good-text);
+}
+
+.pw-press.is-bad {
+  background: var(--bad-soft);
+  color: var(--bad-text);
+}
+
+.pw-press.is-quiet {
+  color: var(--ink-2);
+}
+
+.pw-switch-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.pw-button .icon {
+  vertical-align: -3px;
+}
+
+@media (max-width: 640px) {
+  .pw-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}

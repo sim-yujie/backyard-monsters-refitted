@@ -57,7 +57,7 @@ describe("the menu", () => {
   it("puts every view on one page, and opens a page at its first view", () => {
     expect(PAGES.flatMap(([id]) => pageViews(id))).toEqual(VIEWS.map(([id]) => id));
     expect(pageHome("moderation")).toBe("moderation");
-    expect(pageViews("moderation")).toEqual(["moderation", "photos", "find", "attacks", "flagged", "suspicious", "moderators", "chatfilter", "modmail"]);
+    expect(pageViews("moderation")).toEqual(["moderation", "photos", "find", "attacks", "flagged", "suspicious", "watch", "moderators", "chatfilter", "modmail"]);
     expect(pageViews("support")).toEqual(["bugs", "shiny", "chat"]);
     expect(pageViews("announcements")).toEqual(["announcements"]);
     expect(pageViews("events")).toEqual(["events"]);
