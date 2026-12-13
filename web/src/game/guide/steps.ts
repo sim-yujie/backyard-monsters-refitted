@@ -197,7 +197,15 @@ export interface BuildScreen {
   readonly picked: boolean;
   /** The guide's building's tile is on screen. */
   readonly cardShown: boolean;
+  /**
+   * A phone or tablet (`game/touchDevice.ts`): the building in hand moves to
+   * where the grass is tapped, so Bob says tap, not drag (patch 11.5).
+   */
+  readonly touch?: boolean;
 }
+
+/** The place line on a touch screen; a mouse keeps each build's own `lines.place`. */
+export const PLACE_BY_TAP = "Tap the grass to move it, then Build here.";
 
 /** One micro step: what Bob says, the picture beside it, and what he points at. */
 export interface MicroStep {
@@ -220,7 +228,8 @@ export const buildMicroStep = (build: GuideBuild, screen: BuildScreen): MicroSte
   // Past the Build button every step is about the building: its picture.
   const cue: GuideCue = { kind: "building", type: build.type };
   if (screen.carrying === build.type) {
-    return { key: "place", text: lines.place, cue, target: TutTarget.BUILD_HERE, block: false };
+    const text = screen.touch ? PLACE_BY_TAP : lines.place;
+    return { key: "place", text, cue, target: TutTarget.BUILD_HERE, block: false };
   }
   if (screen.carrying !== null) {
     return {

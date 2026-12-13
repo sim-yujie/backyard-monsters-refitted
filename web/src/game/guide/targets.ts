@@ -75,6 +75,8 @@ export const TutTarget = {
   /** Package (b) registers the practice attack's drop box on the canvas. */
   PRACTICE_BOX: "practice-box",
   ATTACK_HOME: "attack-home",
+  /** An attack dock tab (`DockTabs`), by id: `attack-tab:army`. */
+  ATTACK_TAB: "attack-tab:",
   BAITER_RUN: "baiter-run",
   CHAMPION_FEED: "champion-feed",
   YARD_SWITCHER: "yard-switcher",
