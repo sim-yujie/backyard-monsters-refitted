@@ -39,7 +39,9 @@ import { noteEventYardLanded } from "@/game/eventYards/eventYardAttack";
 import { eventYardResult } from "@/ui/eventYards/yardEventUi";
 import { answerFrostmaw, wastelandLandedOf, type WastelandLanded } from "@/api/wastelandAttack";
 import { frostmawSaying, landingMoment } from "@/game/raid/frostmawVoice";
+import { yardWeakenedLines } from "@/game/raid/frostmawLines";
 import { frostmawDialogue } from "@/ui/frostmaw/frostmawDialogue";
+import { HELD_TITLE, heldSummary, heldWords, isWastelandHelp } from "@/game/wasteland/helperCap";
 import { noteWastelandLanded } from "@/game/wasteland/wastelandAttack";
 import { monsterName } from "@/ui/attack/ArmyPanel";
 import { EndAttackPanel, type SaveFailure, type SavedInfo } from "@/ui/attack/EndAttackPanel";
@@ -561,7 +563,11 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
         if (!Number.isSafeInteger(attackid) || attackid <= 0) return;
         send(landedNow.baseid, attackid, pick).catch((err: unknown) => console.warn("Frostmaw's answer was not sent", err));
       };
-      const popup = frostmawDialogue(modal, frostmawSaying(landingMoment(landedNow)), onAnswer);
+      const moment = landingMoment(landedNow);
+      const saying = frostmawSaying(moment);
+      // A helper's line names the caller (owner, 13 Dec 2026).
+      const named = moment === "yardWeakened" ? { ...saying, lines: yardWeakenedLines(target.wasteland?.ownerName) } : saying;
+      const popup = frostmawDialogue(modal, named, onAnswer);
       stopFrostmaw = () => popup.close();
     };
 
@@ -591,10 +597,13 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
         noteEventYardLanded(landed);
         if (landed) eventExtra = eventYardResult(landed);
       }
+      let held: SavedInfo["result"] = null;
       if (target.wasteland) {
         const landed = wastelandLandedOf(response);
         noteWastelandLanded(landed);
         playWasteland(landed);
+        // A helper's attack held at 89% (owner, 13 Dec 2026): the server's word on what the yard keeps.
+        if (landed?.capped) held = { title: HELD_TITLE, outcome: heldWords(landed.damage, target.wasteland?.ownerName), tone: "neutral" };
       }
       const takeover = takeoverChanceOf(target, response, payload);
       const landing = infernoTribe ? tribeLandingOf(response) : null;
@@ -629,6 +638,7 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
           : {}),
         // A camp attack that did not become the Repeat attack plan (patch 8.2, 8.3).
         ...(missed ? { warn: missed } : {}),
+        ...(held ? { result: held } : {}),
         // A Descent fight the server's battle overruled: its outcome, not the screen's.
         ...(overruled
           ? {
@@ -754,7 +764,8 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
     const openPanel = (): void => {
       if (panel || tornDown) return;
       panel = new EndAttackPanel({
-        summary: summariseAttack(session),
+        // A helper never clears a friend's Wasteland yard: past 89% it reads as weakened (owner, 13 Dec 2026).
+        summary: heldSummary(summariseAttack(session), isWastelandHelp(target), target.wasteland?.ownerName),
         ...(descent || target.eventYard || target.wasteland ? { returnLabel: RETURN_HOME } : {}),
         // A pit floor's way back is the pit's window (beta 12, `backToPit`).
         ...(target.pitFloor !== undefined ? { returnLabel: PIT_RETURN } : {}),

@@ -396,7 +396,7 @@ export const EVENT_CATALOGUE: readonly CatalogueEntry[] = [
         scale: 1,
         min: 0,
         max: 100,
-        hint: "A helper is paid when their own attack adds at least this much damage to the yard (what earlier attacks left does not count), or when it clears the yard.",
+        hint: "A helper is paid when their own attack adds at least this much damage to the yard (what earlier attacks left does not count). A helper cannot clear: their attack stops at 89%.",
       },
     ],
     defaults: {

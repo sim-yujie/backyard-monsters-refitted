@@ -62,11 +62,13 @@ import {
   flakeCount,
 } from "./YardSnowfall";
 import { PresentGlows } from "./presentGlow";
-import { onQualityChange, quality } from "@/game/quality";
+import { onQualityChange } from "@/game/quality";
+import { onSmoothMarks } from "@/game/smooth/smoothMarks";
+import { yardLookQuality } from "@/game/smooth/yardLook";
 import { YardAmbient } from "./ambient/YardAmbient";
 import { activeTake, onActiveTake } from "./ambient/activeTake";
 import type { YardLookTake } from "./ambient/lookTake";
-import { onWeatherChoice, weatherChoice } from "./ambient/weather";
+import { onWeatherChoice, shownWeatherChoice } from "./ambient/weather";
 import { grassyGround, mixColour } from "./ambient/ambientRules";
 import { devAmbientOff } from "./ambient/devOverrides";
 import { livingYardOn } from "./ambient/ship";
@@ -168,8 +170,8 @@ export class YardRenderer {
    * so ({@link setAmbient}: the player's own Modern main yard).
    */
   private readonly ambient = new YardAmbient(activeTake(), {
-    choice: weatherChoice,
-    quality: () => quality(),
+    choice: shownWeatherChoice,
+    quality: () => yardLookQuality(),
     reducedMotion: prefersReducedMotion,
     reduceEffects: () => reduceEffects(),
     groundIsSnow: () => currentGround() === "snow" || (this.yard !== null && isFrostYard(this.yard)),
@@ -181,6 +183,14 @@ export class YardRenderer {
   private ambientWanted = false;
   /** A new Weather pick (Settings) shows at once ({@link showPick}), or once Frostmaw's storm ends. */
   private readonly unwatchWeather = onWeatherChoice(() => this.showPick());
+  /**
+   * The smoothness guard stepped the yard down (patch 11.6, `game/smooth/`): its Clear or its Low
+   * shows at once, as a Settings pick does, so the relief is not a minute's ease away.
+   */
+  private readonly unwatchSmooth = onSmoothMarks(() => {
+    this.snowScreen = "";
+    this.showPick();
+  });
   /**
    * A new Look pick (Settings, or the dev chip) swaps the look take live
    * (`ambient/yardChoice.ts`), or once Frostmaw's storm ends ({@link heldTake}).
@@ -341,6 +351,8 @@ export class YardRenderer {
    */
   private stormGround: YardGround | null = null;
   private stormGroundLaid: Parameters<YardGround["layout"]> | null = null;
+  /** The snow-coloured wash that carries the ground into and out of a storm's snow ({@link coverGround}). */
+  private stormWash: Sprite | null = null;
   /** How the ground was last laid, for the sweep's veil to be laid the same. */
   private groundLaid: Parameters<YardGround["layout"]> | null = null;
   /** Follows the ground the player picks in Settings (`groundChoice.ts`). */
@@ -588,7 +600,7 @@ export class YardRenderer {
     veil.setFrost(kind === "thaw");
     veil.root.eventMode = "none";
     this.root.addChildAt(veil.root, this.root.getChildIndex(this.ground.root) + 1);
-    const fade = kind === "thaw" || quality() === "low";
+    const fade = kind === "thaw" || yardLookQuality() === "low";
     let mask: Graphics | null = null;
     let mist: Sprite | null = null;
     if (!fade) {
@@ -762,17 +774,24 @@ export class YardRenderer {
   }
 
   /**
-   * A Snowstorm's snow lying on the ground, one frame: the snow ground faded
-   * in by the ambient's cover. Not where the ground is snow already
-   * (Christmas, a frost raid, the Snow ground).
+   * A Snowstorm's snow lying on the ground, one frame. **One ground is drawn, never two** (patch
+   * 11.6, owner's fix A): beta 11 laid the whole snow ground over the yard's own and faded it in, so
+   * a storm drew the ground twice on every frame, the yard's lag on phones (8 fps against Snow's 10
+   * on the test phone, on Low too). Now, by the ambient's cover (0-1, eased):
+   * - up to {@link STORM_SNOW_AT}, the yard's own ground, under a wash of the snow's colour that
+   *   whitens it as beta 11's fade did (without the snow's grain);
+   * - from there, the snow ground alone, the yard's own hidden: exactly what beta 11 showed there
+   *   (by then 94% snow), at one ground's cost.
+   * The melt runs the same way back. Not where the ground is snow already (Christmas, a frost raid,
+   * the Snow ground). The wash is one flat quad over the screen, under the buildings.
    */
-  private coverGround(): void {
+  private coverGround(visible: Rect): void {
     const cover = this.ambient.snowCover;
     const laid = this.groundLaid;
     const need =
       cover > 0.001 && laid !== null && this.yard?.kind === "main" && !this.frostOn && !this.ground.seasonSnow && currentGround() !== "snow";
     if (!need) {
-      if (this.stormGround) this.stormGround.root.visible = false;
+      this.hideStormGround();
       return;
     }
     if (!this.stormGround) {
@@ -781,13 +800,38 @@ export class YardRenderer {
       this.stormGround.root.eventMode = "none";
       this.root.addChildAt(this.stormGround.root, this.root.getChildIndex(this.ground.root) + 1);
     }
+    if (!this.stormWash) {
+      this.stormWash = new Sprite(Texture.WHITE);
+      this.stormWash.tint = STORM_WASH_COLOUR;
+      this.stormWash.eventMode = "none";
+      this.root.addChildAt(this.stormWash, this.root.getChildIndex(this.stormGround.root) + 1);
+    }
     if (this.stormGroundLaid !== laid) {
       this.stormGroundLaid = laid;
       this.stormGround.layout(...laid);
       void this.stormGround.loadTiles();
     }
-    this.stormGround.root.visible = true;
-    this.stormGround.root.alpha = cover;
+    const snowUp = cover >= STORM_SNOW_AT;
+    this.stormGround.root.visible = snowUp;
+    this.stormGround.root.alpha = 1;
+    this.ground.root.visible = !snowUp;
+    const wash = snowUp ? 0 : 1 - (1 - cover) ** STORM_WASH_LAYERS;
+    this.stormWash.visible = wash > 0.004;
+    if (!this.stormWash.visible) return;
+    this.stormWash.alpha = wash;
+    const padX = visible.width * 0.1;
+    const padY = visible.height * 0.1;
+    this.stormWash.position.set(visible.x - padX, visible.y - padY);
+    this.stormWash.width = visible.width + padX * 2;
+    this.stormWash.height = visible.height + padY * 2;
+  }
+
+  /** No storm snow on the ground: the yard's own ground back, the snow ground and its wash hidden. */
+  private hideStormGround(): void {
+    if (this.stormGround) this.stormGround.root.visible = false;
+    if (this.stormWash) this.stormWash.visible = false;
+    // The blueprint hides the ground itself (`setView`).
+    this.ground.root.visible = this.currentView === YardView.ISO;
   }
 
   /**
@@ -819,7 +863,7 @@ export class YardRenderer {
     if (key !== this.snowScreen) {
       this.snowScreen = key;
       // Frostmaw's storm falls on Low too, a quarter of High's (code-drawn flakes, nothing to download).
-      const level = quality();
+      const level = yardLookQuality();
       const flakes = !on ? 0 : this.stormOn && level === "low" ? Math.round(flakeCount(screen.width, screen.height, "high") / 4) : flakeCount(screen.width, screen.height, level);
       this.snowfall.setFlakes(
         this.stormOn
@@ -841,7 +885,7 @@ export class YardRenderer {
       this.stormOn ? (living ? FROST_STORM_EDGE_LIVING : FROST_STORM_EDGE) : 0,
       this.stormOn ? FROST_STORM_HAZE : 0,
       this.stormOn && this.yard?.kind !== "inferno" ? FROST_STORM_SHEETS : 0,
-      quality() === "low" ? 1 : 2,
+      yardLookQuality() === "low" ? 1 : 2,
     );
     this.stormAir.update(visible, deltaSeconds, prefersReducedMotion(), screen.width);
     this.snowfall.blow(stormy ? (this.stormOn ? 1 : this.ambient.storm) : 0, stormy, this.stormOn);
@@ -998,11 +1042,11 @@ export class YardRenderer {
       if (this.turkeysOn) this.turkeys.update(deltaSeconds);
       this.stepFrostFx(visible);
       this.liveYard(visible, deltaSeconds);
-      this.coverGround();
+      this.coverGround(visible);
       this.fallSnow(visible, deltaSeconds);
     } else {
       if (this.snowfall.count > 0) this.snowfall.root.visible = false;
-      if (this.stormGround) this.stormGround.root.visible = false;
+      this.hideStormGround();
       this.ambient.setActive(false);
     }
 
@@ -1946,10 +1990,13 @@ export class YardRenderer {
     this.dressUp.destroy();
     this.unwatchSnowQuality();
     this.unwatchWeather();
+    this.unwatchSmooth();
     this.unwatchTake();
     this.ambient.destroy();
     this.stormGround?.destroy();
     this.stormGround = null;
+    this.stormWash?.destroy();
+    this.stormWash = null;
     this.snowfall.destroy();
     this.stormAir.destroy();
     this.presentGlows.destroy();
@@ -2202,6 +2249,19 @@ export class YardRenderer {
  */
 /** No building lit for a visitor: what `setHelpLit` is handed off a visit. */
 const NO_HELP_LIT: ReadonlyMap<number, number> = new Map();
+
+/**
+ * The storm's ground (patch 11.6, `coverGround`). Beta 11 faded a whole second ground in, and as
+ * its fill, tiles and edges each took the fade, they stacked: at a fade of a the yard showed about
+ * 1 - (1 - a)^4 of snow (measured on the screen: 0.58-0.70 at a = 0.22, 0.93+ at a = 0.5). The wash
+ * follows that curve, in the snow ground's own average colour (its four painted layers,
+ * `assets/yardbg/snow`, 138/156/179), so the yard whitens at beta 11's pace, flat where beta 11
+ * had the snow's grain; at {@link STORM_SNOW_AT} the snow ground itself takes over, as it was.
+ */
+const STORM_SNOW_AT = 0.5;
+const STORM_WASH_LAYERS = 4;
+const STORM_WASH_COLOUR = 0x8a9cb3;
+
 
 /** A world rectangle every building is inside: the yard picture culls nothing. */
 const EVERYWHERE: Rect = { x: -1e7, y: -1e7, width: 2e7, height: 2e7 };

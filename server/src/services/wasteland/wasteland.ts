@@ -26,9 +26,12 @@ import { chainDone, chainInRun, type FrostChainRecord } from "../raids/frostChai
  *   there (the Descent's rule, `inferno/descent.ts`). A yard is cleared at
  *   90% damage, once; then it is done for the run.
  * - Call for help: a player names one open yard; their friends may attack
- *   that yard of the player's map. A friend whose attack deals at least 20
- *   points of its damage itself, or clears it, earns a little Shiny (once
- *   per yard, a few a day). Anyone may solo any yard.
+ *   that yard of the player's map. A friend's attack takes it to 89% damage
+ *   at most ({@link HELPER_MAX_DAMAGE}): only the map's owner clears a yard,
+ *   so the ring's prize, Frostmaw's answers and the Krampus claim are always
+ *   theirs (owner, 13 Dec 2026). A friend whose attack deals at least 20
+ *   points of its damage itself earns a little Shiny (once per yard, a few a
+ *   day). Anyone may solo any yard.
  * - The Ice Throne cleared: the player may claim an owned Krampus at level 1.
  */
 
@@ -203,9 +206,21 @@ export const WASTELAND_REFUSAL_WORDS: Readonly<Record<WastelandRefusal, string>>
   busy: "Someone is attacking that yard right now.",
 };
 
+/**
+ * The most damage a helping friend's attack may leave on a yard: one point
+ * short of a clear (owner, 13 Dec 2026: "only the caller can clear it"). The
+ * helper weakens the yard; the map's owner lands the final blow, and with it
+ * the ring's prize, Frostmaw's two answers and, on the Ice Throne, the
+ * Krampus claim. The landing also gives back enough of the yard's health that
+ * what it keeps says the same (`helperCap.ts`).
+ */
+export const HELPER_MAX_DAMAGE = WASTELAND_CLEAR_DAMAGE - 1;
+
 /** What an attack's end leaves on one yard, as the fight reports it. */
 export interface WastelandResult {
   readonly baseid: string;
+  /** A friend's attack on the owner's called yard: its damage stops at {@link HELPER_MAX_DAMAGE}, it never clears. */
+  readonly help?: boolean;
   /** The yard's damage at the attack's end, 0-100 (with what earlier attacks left). */
   readonly damage: number;
   readonly health: Readonly<Record<string, number>>;
@@ -231,12 +246,14 @@ export interface WastelandLanding {
  * The map after an attack on `result.baseid` (the Descent's rule): at 90%
  * damage or more the yard is cleared, forgets what it kept, and a call for
  * help on it ends; below, it keeps the fight's health and defenders and adds
- * the loot to what it has given up. A yard already cleared (two attacks
- * raced) is left alone.
+ * the loot to what it has given up. A helping friend's attack never clears:
+ * its damage stops at {@link HELPER_MAX_DAMAGE}. A yard already cleared (two
+ * attacks raced) is left alone.
  */
 export const wastelandAfter = (record: WastelandRecord, result: WastelandResult): WastelandLanding => {
   if (record.cleared[result.baseid] !== undefined) return { record, cleared: false, throneCleared: false, mapCleared: false };
-  const damage = Math.max(0, Math.min(100, Math.floor(result.damage)));
+  const fought = Math.max(0, Math.min(100, Math.floor(result.damage)));
+  const damage = result.help ? Math.min(fought, HELPER_MAX_DAMAGE) : fought;
   const yards: Record<string, WastelandYardState> = { ...record.yards };
   if (damage >= WASTELAND_CLEAR_DAMAGE) {
     delete yards[result.baseid];
@@ -270,10 +287,8 @@ export interface HelperAttack {
   readonly isHelp: boolean;
   /** The yard's damage before this attack (what earlier attacks left), 0-100. */
   readonly damageBefore: number;
-  /** The yard's damage after it, 0-100. */
+  /** The yard's damage after it as the fight left it, 0-100: before {@link HELPER_MAX_DAMAGE} holds the yard back. */
   readonly damageAfter: number;
-  /** This attack cleared the yard ("finished it off"). */
-  readonly cleared: boolean;
   /** The helper was paid for this yard before, this run. */
   readonly paidForYard: boolean;
   /** Helps the helper was paid for today. */
@@ -282,12 +297,14 @@ export interface HelperAttack {
 
 /**
  * The Shiny a helper earns for this attack (owner, 12 Dec 2026: "helpers earn
- * shiny if they deal at least 20% damage or they finished off the yard. Each
- * yard pays a given helper once. Yes max 25 shiny a day"): the run's
- * `helperShiny` when the attack on a friend's yard added at least
- * `helperMinDamage` points of damage itself (after less before) or cleared
- * it, the helper was not paid for that yard before, and is under the day's
- * `helpsPerDay`; else 0.
+ * shiny if they deal at least 20% damage [...] Each yard pays a given helper
+ * once. Yes max 25 shiny a day"): the run's `helperShiny` when the attack on
+ * a friend's yard added at least `helperMinDamage` points of damage itself
+ * (after less before), the helper was not paid for that yard before, and is
+ * under the day's `helpsPerDay`; else 0. The clear no longer pays (owner, 13
+ * Dec 2026: a helper cannot clear, {@link HELPER_MAX_DAMAGE}); the points
+ * are the fight's own, so a helper who flattens a yard the cap holds at 89%
+ * is paid for what they did.
  */
 export const helperShinyFor = (
   window: Pick<FrostWindow, "helperShiny" | "helpsPerDay" | "helperMinDamage">,
@@ -295,7 +312,7 @@ export const helperShinyFor = (
 ): number => {
   if (!help.isHelp || help.paidForYard) return 0;
   const added = Math.floor(help.damageAfter) - Math.floor(help.damageBefore);
-  if (!help.cleared && added < Math.max(0, window.helperMinDamage)) return 0;
+  if (added < Math.max(0, window.helperMinDamage)) return 0;
   if (help.paidToday >= Math.max(0, Math.floor(window.helpsPerDay))) return 0;
   return Math.max(0, Math.floor(window.helperShiny));
 };

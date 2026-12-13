@@ -74,9 +74,9 @@ export interface FrostWindow {
   readonly lootEach: readonly number[];
   /** The same for Goo. */
   readonly lootGoo: readonly number[];
-  /** Shiny a friend earns for helping on a yard of a player who called for help (at least `helperMinDamage` points, or the clear). */
+  /** Shiny a friend earns for helping on a yard of a player who called for help (at least `helperMinDamage` points; a helper never clears). */
   readonly helperShiny: number;
-  /** The damage, in points of the yard, a helper's attack must add itself to be paid without clearing it. */
+  /** The damage, in points of the yard, a helper's attack must add itself to be paid. */
   readonly helperMinDamage: number;
   /** The most helps a day one helper is paid for. */
   readonly helpsPerDay: number;

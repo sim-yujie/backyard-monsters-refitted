@@ -195,8 +195,9 @@ export const championStats: ChampionStatsMap = {
   // answered: health between Korath's and Gorgo's ladders and under the
   // boss's, damage about halfway between Gorgo's and Korath's and under the
   // boss's, his aura's slow climbing to 30% (the boss's reaches 40%).
-  // Feeding as Korath's (shiny, counts, times); the Map Room 2 recipes are
-  // Gorgo's (`gen-champion-catalogue.mjs`), so any yard can feed him.
+  // Feeding as Korath's (shiny, counts, times). His Map Room 2 recipes are
+  // his own, "the naughty list" (owner, 13 Dec 2026: Eye-ra, Vorg,
+  // Slimeattikus, Project X, Wormzer), in `gen-champion-catalogue.mjs`.
   G7: {
     t: 7,
     name: "Krampus",

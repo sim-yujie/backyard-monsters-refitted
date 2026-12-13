@@ -1,5 +1,6 @@
 import { classicLook } from "@/game/classicLook";
 import { deviceMemoryGb, LOW_MEMORY_GB, quality, qualityChoice, type Quality } from "@/game/quality";
+import { smoothMapLow } from "@/game/smooth/smoothMarks";
 import { lowMapHere } from "./prepareRescue";
 
 /**
@@ -13,7 +14,10 @@ import { lowMapHere } from "./prepareRescue";
  *   never chose a Quality. The live tablets whose map got stuck were such devices on Medium, the
  *   default there. Firefox and Safari do not report memory, so they are never taken for one.
  *
- * Neither in Classic (no painted look), nor where the map is at Low anyway.
+ * - **smooth** (patch 11.6): the smoothness guard saw the map pan under ~20 fps here
+ *   (`game/smooth/smoothGuard.ts`), kept for a week, new betas or not.
+ *
+ * The first two never in Classic (no painted look); none where the map is at Low anyway.
  */
 
 export interface MapLevelFacts {
@@ -28,9 +32,11 @@ export interface MapLevelFacts {
   readonly parallelCompile: boolean;
   /** The rescue holds the map at Low here (`lowMapHere`). */
   readonly heldLow: boolean;
+  /** The smoothness guard holds the map at Low here (patch 11.6, `smoothMapLow`); in Classic too. */
+  readonly smoothLow?: boolean;
 }
 
-export type MapCapReason = "rescue" | "small-device";
+export type MapCapReason = "rescue" | "small-device" | "smooth";
 
 /** A device that starts the map at Low (option 2): little memory, one compile at a time, no Quality chosen. */
 export const smallMapDevice = (facts: Pick<MapLevelFacts, "chosen" | "memoryGb" | "parallelCompile">): boolean =>
@@ -38,7 +44,10 @@ export const smallMapDevice = (facts: Pick<MapLevelFacts, "chosen" | "memoryGb" 
 
 /** Why the map opens at Low on this open, or null when it opens at the player's own level. */
 export const mapLowReason = (facts: MapLevelFacts): MapCapReason | null => {
-  if (facts.classic || facts.own === "low") return null;
+  if (facts.own === "low") return null;
+  // The guard's step was taken on this device's own frame rate, in whichever look it was drawn.
+  if (facts.smoothLow) return "smooth";
+  if (facts.classic) return null;
   if (facts.heldLow) return "rescue";
   return smallMapDevice(facts) ? "small-device" : null;
 };
@@ -65,4 +74,5 @@ export const mapLowReasonHere = (gl: WebGLRenderingContext | WebGL2RenderingCont
     memoryGb: deviceMemoryGb(),
     parallelCompile: parallelCompileOf(gl),
     heldLow: lowMapHere(),
+    smoothLow: smoothMapLow(),
   });
