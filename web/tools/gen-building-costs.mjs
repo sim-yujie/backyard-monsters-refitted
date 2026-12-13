@@ -464,6 +464,15 @@ const REVAMP_DECORATIONS = [
   // Frostmaw's trophy (owner's pick, 8 Dec 2026, desk card frost-trophy): the prize for beating the
   // Christmas chain's step 5, never sold.
   [237, "bdg_krampusskullshrine"],
+  // Glimmer landmarks (beta 12, owner desk 12 Dec 2026): Premium, from OpenStreetMap building shapes.
+  [238, "bdg_colosseum"],
+  [239, "bdg_stonehenge"],
+  [240, "bdg_stbasils"],
+  [241, "bdg_angkorwat"],
+  [242, "bdg_pisa"],
+  [243, "bdg_parthenon"],
+  [244, "bdg_himeji"],
+  [245, "bdg_templeofheaven"],
 ];
 for (const [id, name] of REVAMP_DECORATIONS) {
   if (entries.some((one) => one.id === id)) throw new Error(`YARD_PROPS.as already has a type ${id}`);
