@@ -150,6 +150,39 @@ export const REVAMP_DECORATION_ROWS: readonly ArtRow[] = [
   [237, "Krampus Skull Shrine", "buildings/decorations/winter/", [
     [1, ["frostmaw-skull-shrine@2x.png", -24, -32], null, null, ["frostmaw-skull-shrine-shadow.jpg", -22, 12], null, null],
   ], [100], 40],
+  // The Glimmer landmarks (beta 12; owner, desk 12 Dec 2026; branch art/landmarks, `art-samples/landmarks`): real
+  // landmarks built before 1900, modelled in Blender from OpenStreetMap building shapes (ODbL; the credit is on each
+  // one's info card, `ui/yard/buildBlurbs.ts`, and the site's credits page). The Classic look is a Codex paint of
+  // the 3D in the Flash decorations' style. The Colosseum and Angkor Wat stand on 90, St Basil's, the Parthenon,
+  // Himeji Castle and the Temple of Heaven on 70, Stonehenge 60, the Tower of Pisa 40 (desk landmarks-r3, 13 Dec
+  // 2026: the redone four 242-245 all IN).
+  // Both looks use the shadow the 3D model casts, as the Wonders do (desk landmarks-r2, 13 Dec 2026: a cast of the
+  // picture squashed about its bottom row left lit grass between the slab and its shadow, so the Classic ones
+  // looked afloat; `art-samples/landmarks/tools/classic_ground.py`).
+  [238, "Colosseum", "buildings/decorations/landmarks/", [
+    [1, ["colosseum@2x.png", -83, -25], null, null, ["colosseum-shadow.jpg", -64, 20], null, null],
+  ], [100], 90],
+  [239, "Stonehenge", "buildings/decorations/landmarks/", [
+    [1, ["stonehenge@2x.png", -48, -9], null, null, ["stonehenge-shadow.jpg", -50, 9], null, null],
+  ], [100], 60],
+  [240, "St Basil's Cathedral", "buildings/decorations/landmarks/", [
+    [1, ["st-basils@2x.png", -63, -46], null, null, ["st-basils-shadow.jpg", -27, 15], null, null],
+  ], [100], 70],
+  [241, "Angkor Wat", "buildings/decorations/landmarks/", [
+    [1, ["angkor-wat@2x.png", -85, -35], null, null, ["angkor-wat-shadow.jpg", -73, 9], null, null],
+  ], [100], 90],
+  [242, "Leaning Tower of Pisa", "buildings/decorations/landmarks/", [
+    [1, ["pisa-tower@2x.png", -37, -69], null, null, ["pisa-tower-shadow.jpg", -16, 13], null, null],
+  ], [100], 40],
+  [243, "Parthenon", "buildings/decorations/landmarks/", [
+    [1, ["parthenon@2x.png", -56, -19], null, null, ["parthenon-shadow.jpg", -49, 11], null, null],
+  ], [100], 70],
+  [244, "Himeji Castle", "buildings/decorations/landmarks/", [
+    [1, ["himeji-castle@2x.png", -58, -23], null, null, ["himeji-castle-shadow.jpg", -37, 16], null, null],
+  ], [100], 70],
+  [245, "Temple of Heaven", "buildings/decorations/landmarks/", [
+    [1, ["temple-of-heaven@2x.png", -64, -35], null, null, ["temple-of-heaven-shadow.jpg", -42, 15], null, null],
+  ], [100], 70],
 ];
 
 /** One Modern look: its picture and shadow, for every level and state (a decoration has no damage). */
@@ -224,6 +257,18 @@ export const REVAMP_DECORATION_MODERN_ART: Readonly<Record<number, readonly Tier
   236: modern(["christmas-tree.modern@2x.webp", -21, -42], ["christmas-tree.modern-shadow.jpg", -12, 9]),
   // Frostmaw's trophy.
   237: modern(["frostmaw-skull-shrine.modern@2x.webp", -28, -32], ["frostmaw-skull-shrine.modern-shadow.jpg", -24, 12]),
+  // The Glimmer landmarks (beta 12): the Blender renders themselves (`art-samples/landmarks/tools`: landmark3d.py,
+  // detail.py, gamefiles.py), in the 3D buildings' camera and light, graded to their Classic paint's colours
+  // (recolour.py; owner, desk landmarks-r3, 13 Dec 2026: "Can the modern be polished to be like classic? Color-wise
+  // only").
+  238: modern(["colosseum.modern@2x.webp", -88, -25], ["colosseum.modern-shadow.jpg", -64, 20]),
+  239: modern(["stonehenge.modern@2x.webp", -52, -9], ["stonehenge.modern-shadow.jpg", -50, 9]),
+  240: modern(["st-basils.modern@2x.webp", -68, -46], ["st-basils.modern-shadow.jpg", -27, 15]),
+  241: modern(["angkor-wat.modern@2x.webp", -88, -35], ["angkor-wat.modern-shadow.jpg", -73, 9]),
+  242: modern(["pisa-tower.modern@2x.webp", -40, -69], ["pisa-tower.modern-shadow.jpg", -16, 13]),
+  243: modern(["parthenon.modern@2x.webp", -56, -19], ["parthenon.modern-shadow.jpg", -49, 11]),
+  244: modern(["himeji-castle.modern@2x.webp", -68, -23], ["himeji-castle.modern-shadow.jpg", -37, 16]),
+  245: modern(["temple-of-heaven.modern@2x.webp", -68, -35], ["temple-of-heaven.modern-shadow.jpg", -42, 15]),
 };
 
 const TYPES: ReadonlySet<number> = new Set(REVAMP_DECORATION_ROWS.map((row) => row[0]));

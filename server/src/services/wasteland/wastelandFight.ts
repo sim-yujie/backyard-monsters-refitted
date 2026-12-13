@@ -199,6 +199,8 @@ export interface WastelandLandingReport {
   readonly cleared: boolean;
   /** This attack cleared the Ice Throne: the owner may claim the Krampus. */
   readonly throneCleared: boolean;
+  /** This attack cleared the map's last yard (all 43 cleared). */
+  readonly mapCleared: boolean;
   /** Shiny paid to the helping attacker's main yard, cleared or not (already credited here: do not credit it again). */
   readonly helperShiny: number;
   /**
@@ -297,5 +299,5 @@ export const landWastelandYard = async (
   // The owner clearing their own yard: the ring's prize (a clear is written once, under the record's lock).
   const prize = attackerId === ownerId && landing.cleared ? await payWastelandClearPrize(em, ownerId, runStart, baseid) : NO_PRIZE;
   await releaseWastelandYard(ownerId, baseid, attackerId);
-  return { cleared: landing.cleared, throneCleared: landing.throneCleared, helperShiny, prize };
+  return { cleared: landing.cleared, throneCleared: landing.throneCleared, mapCleared: landing.mapCleared, helperShiny, prize };
 };

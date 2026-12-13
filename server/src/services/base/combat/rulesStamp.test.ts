@@ -88,20 +88,27 @@ describe("a beta 10, patch 10.1 or patch 10.2 page after Korath's Breath of Fire
   const BEFORE_FROSTMAW_FAST_FLOOD = "cdae5a3832b6b6e9";
   // The Frostmaw merge's, before the Wasteland's frost bunkers (12 Dec 2026).
   const BEFORE_FROST_BUNKERS = "6c06b68b18898d29";
-  // The frost bunkers', before beta 12's Brimstone runes.
-  const BEFORE_RUNES = "3786c1502abf5f77";
-  // The runes', before Gobbard (IC9, beta 12's Moloch's Pit monster).
-  const BEFORE_GOBBARD = "3337ce6a175ddb8c";
-  // Gobbard's, before his range was cut to 240 (owner, 13 Dec 2026).
-  const BEFORE_GOBBARD_240 = "e402ea236443c957";
+  // Patch 11.3's as it went live (the frost bunkers), before Fomor's real Aerial
+  // Defense first (patch 11.4) and beta 12's Brimstone runes.
+  const PATCH_11_3 = "3786c1502abf5f77";
+  // Patch 11.4's as it went live, before it was merged back into beta 12.
+  const PATCH_11_4 = "e44cabcd987c9e9c";
+  // Beta 12's (Brimstone runes) before main's 11.4 was merged back (and before Gobbard, IC9).
+  const BEFORE_11_4_MERGE = "3337ce6a175ddb8c";
+  // Gobbard's (IC9, Moloch's Pit), before his range was cut to 240 (owner, 13 Dec 2026).
+  const GOBBARD_280 = "e402ea236443c957";
+  // Gobbard's with the 240 range, before main's 11.4 came in.
+  const GOBBARD_240 = "860507092423084b";
+  // Beta 12's after main's 11.4 was merged back, before Moloch's Pit and Gobbard.
+  const BEFORE_PIT_MERGE = "70195a43d1495a5f";
 
-  test.each([BETA10, PATCH_10_1, PATCH_10_2, BEFORE_FOOTPRINT_CELLS, BEFORE_FROSTMAW, BEFORE_FROSTMAW_FAST_FLOOD, BEFORE_FROST_BUNKERS, BEFORE_RUNES, BEFORE_GOBBARD, BEFORE_GOBBARD_240])("%s is refused at its next attack start with New version, never as an edited game", (old) => {
+  test.each([BETA10, PATCH_10_1, PATCH_10_2, BEFORE_FOOTPRINT_CELLS, BEFORE_FROSTMAW, BEFORE_FROSTMAW_FAST_FLOOD, BEFORE_FROST_BUNKERS, PATCH_11_3, PATCH_11_4, BEFORE_11_4_MERGE, GOBBARD_280, GOBBARD_240, BEFORE_PIT_MERGE])("%s is refused at its next attack start with New version, never as an edited game", (old) => {
     expect(RULES_VERSION).not.toBe(old);
     expect(refusalOf(old)).toEqual({ reason: "newVersion", status: 409, message: "New version — reload the page." });
     expect(info.mock.calls[0]![1]).toMatchObject({ event: "attack-start-old-page", sent: old });
   });
 
-  test.each([BETA10, PATCH_10_1, PATCH_10_2, BEFORE_FOOTPRINT_CELLS, BEFORE_FROSTMAW, BEFORE_FROSTMAW_FAST_FLOOD, BEFORE_FROST_BUNKERS, BEFORE_RUNES, BEFORE_GOBBARD, BEFORE_GOBBARD_240])("%s battles no longer play: its sessions are an old page's", (old) => {
+  test.each([BETA10, PATCH_10_1, PATCH_10_2, BEFORE_FOOTPRINT_CELLS, BEFORE_FROSTMAW, BEFORE_FROSTMAW_FAST_FLOOD, BEFORE_FROST_BUNKERS, PATCH_11_3, PATCH_11_4, BEFORE_11_4_MERGE, GOBBARD_280, GOBBARD_240, BEFORE_PIT_MERGE])("%s battles no longer play: its sessions are an old page's", (old) => {
     expect(stampPlays(old)).toBe(false);
     expect(startedOnOldPage(old)).toBe(true);
     expect(pageMayAttack(old)).toBe(false);

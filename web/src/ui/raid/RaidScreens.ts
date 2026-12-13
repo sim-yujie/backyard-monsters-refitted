@@ -761,6 +761,8 @@ export const raidFrequencyPopup = (
   defended: boolean,
   onAnswer: (preference: RaidPreference | null) => void,
   mystery = false,
+  /** The leaving words in place of the tribe's taunt (Frostmaw's chain steps 3-5, `frostmawLines.ts`). */
+  taunt?: string,
 ): Popup => {
   let answered = false;
   const inferno = tribe === INFERNO_RAID_TRIBE;
@@ -774,7 +776,7 @@ export const raidFrequencyPopup = (
   const head = element("div", "raid-result__head");
   const words = element("div", "raid-result__words");
   words.append(
-    element("p", "raid-frequency__taunt", `“${raidTribe(tribe).taunt}”`),
+    element("p", "raid-frequency__taunt", `“${taunt ?? raidTribe(tribe).taunt}”`),
     element("p", "raid-result__advice", inferno ? INFERNO_FREQUENCY_QUESTION : "How often should the wild monsters come back?"),
   );
   head.append(mystery ? shamanSilhouette("raid-result__splash") : splash(tribe, "raid-result__splash"), words);
@@ -817,9 +819,9 @@ export const raidAftermathView = (
       raidResultPopup(result, repair(), resolve).mount(host);
     }),
   wave: (result) => showWaveResult(host, result, { onNext: nextWave ?? null, onPlaceTotem: placeTotem ?? null }),
-  frequency: (tribe, defended, mystery) =>
+  frequency: (tribe, defended, mystery, taunt) =>
     new Promise<RaidPreference | null>((resolve) => {
-      raidFrequencyPopup(tribe, defended, resolve, mystery).mount(host);
+      raidFrequencyPopup(tribe, defended, resolve, mystery, taunt).mount(host);
     }),
   notice,
 });

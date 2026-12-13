@@ -324,7 +324,7 @@ describe("an attack started under older rules replays exactly as it was fought",
     expect(input.footprintCells).toBe(true);
   });
 
-  test("an attack started on the frost bunkers' rules (3786c1502abf5f77), before beta 12's Brimstone runes, keeps all of them", () => {
+  test("an attack started on patch 11.3's rules (3786c1502abf5f77), before Fomor's real Aerial Defense first and beta 12's Brimstone runes, keeps all of them but that", () => {
     const input = inputOf(sent, sessionOf("3786c1502abf5f77"));
     expect(input.flashKrallen).toBe(true);
     expect(input.wholeHealth).toBe(true);
@@ -332,9 +332,21 @@ describe("an attack started under older rules replays exactly as it was fought",
     expect(input.powerlessKorath).toBe(false);
     expect(input.wallStopsChase).toBe(true);
     expect(input.footprintCells).toBe(true);
+    expect(input.fomorAerialFirst).toBe(false);
   });
 
-  test("an attack started on the Brimstone runes' rules (3337ce6a175ddb8c), before Gobbard (IC9), keeps all of them", () => {
+  test("an attack started on patch 11.4's rules as it went live (e44cabcd987c9e9c), before beta 12 was merged with it, keeps all of them", () => {
+    const input = inputOf(sent, sessionOf("e44cabcd987c9e9c"));
+    expect(input.flashKrallen).toBe(true);
+    expect(input.wholeHealth).toBe(true);
+    expect(input.wholeZombieHealth).toBe(true);
+    expect(input.powerlessKorath).toBe(false);
+    expect(input.wallStopsChase).toBe(true);
+    expect(input.footprintCells).toBe(true);
+    expect(input.fomorAerialFirst).toBe(true);
+  });
+
+  test("an attack started on beta 12's rules before main's 11.4 was merged back (3337ce6a175ddb8c) keeps all of them but Fomor's real Aerial Defense first", () => {
     const input = inputOf(sent, sessionOf("3337ce6a175ddb8c"));
     expect(input.flashKrallen).toBe(true);
     expect(input.wholeHealth).toBe(true);
@@ -342,9 +354,19 @@ describe("an attack started under older rules replays exactly as it was fought",
     expect(input.powerlessKorath).toBe(false);
     expect(input.wallStopsChase).toBe(true);
     expect(input.footprintCells).toBe(true);
+    expect(input.fomorAerialFirst).toBe(false);
   });
 
-  test("an attack started on Gobbard's first rules (e402ea236443c957), before his range cut, keeps all of them", () => {
+  test("makes Fomor's Aerial Defense first real only when the session's rules are these or patch 11.4's own or beta 12's with it (patch 11.4)", () => {
+    expect(inputOf(sent, sessionOf(RULES_VERSION)).fomorAerialFirst).toBe(true);
+    expect(inputOf(sent, sessionOf("e44cabcd987c9e9c")).fomorAerialFirst).toBe(true);
+    expect(inputOf(sent, sessionOf("70195a43d1495a5f")).fomorAerialFirst).toBe(true);
+    for (const old of ["860507092423084b", "e402ea236443c957", "3337ce6a175ddb8c", "3786c1502abf5f77", "6c06b68b18898d29", "dfe1f6888b18c567", "15009a6a1f6fa5ab", OLD_RULES, undefined]) {
+      expect(inputOf(sent, sessionOf(old)).fomorAerialFirst).toBe(false);
+    }
+  });
+
+  test("an attack started on Gobbard's first rules (e402ea236443c957), before his range cut, keeps all of them but Fomor's real Aerial Defense first", () => {
     const input = inputOf(sent, sessionOf("e402ea236443c957"));
     expect(input.flashKrallen).toBe(true);
     expect(input.wholeHealth).toBe(true);
@@ -352,6 +374,29 @@ describe("an attack started under older rules replays exactly as it was fought",
     expect(input.powerlessKorath).toBe(false);
     expect(input.wallStopsChase).toBe(true);
     expect(input.footprintCells).toBe(true);
+    expect(input.fomorAerialFirst).toBe(false);
+  });
+
+  test("an attack started on Gobbard's rules with his range cut (860507092423084b), before main's 11.4 came in, keeps all of them but Fomor's real Aerial Defense first", () => {
+    const input = inputOf(sent, sessionOf("860507092423084b"));
+    expect(input.flashKrallen).toBe(true);
+    expect(input.wholeHealth).toBe(true);
+    expect(input.wholeZombieHealth).toBe(true);
+    expect(input.powerlessKorath).toBe(false);
+    expect(input.wallStopsChase).toBe(true);
+    expect(input.footprintCells).toBe(true);
+    expect(input.fomorAerialFirst).toBe(false);
+  });
+
+  test("an attack started on beta 12's rules after main's 11.4 was merged back (70195a43d1495a5f), before Moloch's Pit and Gobbard (IC9), keeps all of them", () => {
+    const input = inputOf(sent, sessionOf("70195a43d1495a5f"));
+    expect(input.flashKrallen).toBe(true);
+    expect(input.wholeHealth).toBe(true);
+    expect(input.wholeZombieHealth).toBe(true);
+    expect(input.powerlessKorath).toBe(false);
+    expect(input.wallStopsChase).toBe(true);
+    expect(input.footprintCells).toBe(true);
+    expect(input.fomorAerialFirst).toBe(true);
   });
 
   test("lays the grid out by footprint and keeps creeps off wall corners only when the session's rules are these or the fix's own (owner, 9 Dec 2026)", () => {

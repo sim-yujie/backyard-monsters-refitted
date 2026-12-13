@@ -372,7 +372,7 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-.champion__header--hero > :is(.champion__stats-wrap, .champion__act-hint, .champion__confirm) {
+.champion__header--hero > :is(.champion__stats-wrap, .champion__about, .champion__act-hint, .champion__confirm) {
   grid-column: 1 / -1;
 }
 
@@ -479,6 +479,107 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+}
+
+/*
+ * Stats | Story (owner, 13 Dec 2026, beta 12): a small segmented switch over
+ * the stats, like the tab's Cage | Chamber | Abilities switch; Story shows the
+ * champion's story in the stats' place. Tokens only, so both looks colour it.
+ */
+.champion__about {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.champion__about-tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--colour-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--colour-surface-sunken);
+}
+
+.champion__about-tab {
+  min-height: 28px;
+  min-width: 64px;
+  padding: 2px var(--space-3);
+  border: 0;
+  border-radius: calc(var(--radius-md) - 2px);
+  background: transparent;
+  color: var(--colour-text-secondary);
+  font-family: var(--font-display);
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.champion__about-tab:hover {
+  color: var(--colour-text-strong);
+}
+
+.champion__about-tab[aria-selected="true"] {
+  background: var(--colour-surface-selected);
+  color: var(--colour-text-strong);
+}
+
+.champion__about-tab:focus-visible {
+  outline: 2px solid var(--colour-accent);
+  outline-offset: 1px;
+}
+
+.champion__about-panel {
+  align-self: stretch;
+  min-width: 0;
+}
+
+/* The story: plain reading text, an accent rule down its side like an old page's margin. */
+.champion__story {
+  max-width: 68ch;
+  margin: 0;
+  padding: var(--space-1) 0 var(--space-1) var(--space-3);
+  border-left: 3px solid var(--colour-accent);
+  color: var(--colour-text);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+/* A finger's 44 px on a touch screen, except a phone on its side (its tab has ~140 px). */
+@media (pointer: coarse) and (min-height: 501px) {
+  .champion__about-tab {
+    min-height: 44px;
+  }
+}
+
+/*
+ * A phone on its side: the cage scrolls in ~140 px, so the switch stands
+ * upright beside the stats or story and the whole story fits at once
+ * (layout check).
+ */
+@media (max-height: 500px) {
+  .champion__about {
+    flex-direction: row;
+    gap: var(--space-2);
+  }
+
+  .champion__about-tabs {
+    flex-direction: column;
+    flex: none;
+  }
+
+  .champion__about-panel {
+    flex: 1 1 auto;
+  }
+
+  .champion__story {
+    max-width: none;
+    padding-block: 2px;
+    font-size: var(--text-xs);
+    line-height: 1.35;
+  }
 }
 
 .champion__rename-form {
