@@ -1,6 +1,7 @@
 import type { RaidApi, RaidPreference, RaidResult } from "@/api/raid";
 import { TROJAN_TRIBE } from "@/game/trojan/trojanHorse";
 import { hidesFrostmaw, isFrostRaid, showsReveal } from "./frostRaid";
+import { raidTaunt } from "./frostmawVoice";
 
 /**
  * After a raid has landed (issue #226 WP4, `docs/design/wild-raids.md` §4.3):
@@ -33,9 +34,11 @@ export interface RaidAftermathView {
   /**
    * Asks more, same or less; resolves with the answer, or null when closed
    * without one. `mystery`: the Christmas chain's step 3 or 4, Frostmaw still
-   * hidden (`hidesFrostmaw`).
+   * hidden (`hidesFrostmaw`). `taunt`: the raiders' leaving words in place
+   * of the tribe's own (Frostmaw's line for the chain's step 3, 4 or 5,
+   * `frostmawLines.ts`), absent for the tribe's.
    */
-  frequency(tribe: string, defended: boolean, mystery: boolean): Promise<RaidPreference | null>;
+  frequency(tribe: string, defended: boolean, mystery: boolean, taunt?: string): Promise<RaidPreference | null>;
   /** A short line when the answer could not be saved. */
   notice(message: string): void;
 }
@@ -63,7 +66,10 @@ export const runRaidAftermath = async (options: RaidAftermathOptions, result: Ra
     if (showsReveal(result)) await view.reveal?.(result);
     await view.result(result);
     if (result.tribe === TROJAN_TRIBE) return;
-    preference = await view.frequency(result.tribe, result.defended, hidesFrostmaw(result));
+    const taunt = frost ? raidTaunt(result.chainStep) : null;
+    preference = await (taunt === null
+      ? view.frequency(result.tribe, result.defended, hidesFrostmaw(result))
+      : view.frequency(result.tribe, result.defended, hidesFrostmaw(result), taunt));
   } finally {
     if (frost) view.thaw?.();
   }

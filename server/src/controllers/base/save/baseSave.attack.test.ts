@@ -202,7 +202,7 @@ mock.module("../../../services/stats/monsterUsageStore.js", () => ({
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 const { baseSave } = await import("./baseSave.js");
-const { combatConfig } = await import("../../../config/CombatConfig.js");
+const { combatConfig, dropCheckConfig } = await import("../../../config/CombatConfig.js");
 /** The mode the suite runs in, put back after a test changes it (C7). */
 const MODE = combatConfig.mode;
 const setMode = (mode: typeof MODE) => {
@@ -685,6 +685,42 @@ describe("attack loot through the save", () => {
 
     expect(attackerSave.resources).toEqual({ r1: 100, r2: 100, r3: 100, r4: 100 });
     expect(defender.resources.r1).toBe(5000);
+  });
+});
+
+describe("a drop on a building through the save (patch 11.4, owner's fix 1 on desk card sec-audit)", () => {
+  /** The same twelve Bandits, dropped on the Town Hall, which the game never sends. */
+  const ON_HALL = { ...LOG, events: [{ ...LOG.events[0]!, x: 0, y: 0 }] };
+  beforeEach(() => {
+    dropCheckConfig.on = true;
+  });
+  afterEach(() => {
+    dropCheckConfig.on = false;
+  });
+
+  test("is not fought: the save that ends the attack lands the server's battle without it", async () => {
+    await baseSave(
+      ctxFor({ over: "1", attackloot: JSON.stringify(CLAIM), flinglog: JSON.stringify(ON_HALL) }),
+      async () => {}
+    );
+    // Nothing fought, so nothing looted, whatever the save claims.
+    expect(attackerSave.resources).toEqual({ r1: 100, r2: 100, r3: 100, r4: 100 });
+    expect(defender.resources.r1).toBe(5000);
+    expect(Number(defender.damage ?? 0)).toBe(0);
+  });
+
+  test("the same drop on open ground is fought and credited as before", async () => {
+    await baseSave(ctxFor({ over: "1", attackloot: JSON.stringify(CLAIM), flinglog: JSON.stringify(LOG) }), async () => {});
+    expect(attackerSave.resources.r1).toBeGreaterThan(100);
+  });
+
+  test("COMBAT_DROP_CHECK=off: the drop on the Town Hall is fought, as before patch 11.4", async () => {
+    dropCheckConfig.on = false;
+    await baseSave(
+      ctxFor({ over: "1", attackloot: JSON.stringify(CLAIM), flinglog: JSON.stringify(ON_HALL) }),
+      async () => {}
+    );
+    expect(attackerSave.resources.r1).toBeGreaterThan(100);
   });
 });
 

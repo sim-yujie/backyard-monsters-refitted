@@ -14,6 +14,7 @@ import {
   depthWarning,
   descentYardArt,
 } from "@/game/inferno/descentText";
+import { icon, type IconName } from "@/ui/icons";
 import { Popup } from "@/ui/Popup";
 import "@/ui/styles/inferno.css";
 
@@ -61,6 +62,64 @@ const actions = (...buttons: HTMLButtonElement[]): HTMLElement => {
 
 /* ── Moloch's lines ── */
 
+/** One of the player's answers under a speaker's line: a button that closes the popup. */
+export interface SpeakerAnswer {
+  readonly label: string;
+  /** The button's look beside `btn` (default `btn--primary`). */
+  readonly className?: string;
+  /** A line icon before the label (Frostmaw's trash talk: a warning sign); none by default. */
+  readonly icon?: IconName;
+  /** Runs as the popup closes on this answer. */
+  readonly onPick?: () => void;
+}
+
+/** A speaker's line as Moloch's Descent popups show it ({@link speakerDialogue}). */
+export interface SpeakerLine {
+  /** The popup's title: who speaks. */
+  readonly name: string;
+  /** His face: a picture's address, or a ready element (Frostmaw's cropped painting). */
+  readonly portrait: string | HTMLElement;
+  /** His words: one line, or a few, each on its own line. */
+  readonly words: readonly string[];
+  /** The player's answer: the one button, which closes it; or several ({@link SpeakerAnswer}). */
+  readonly reply: string | readonly SpeakerAnswer[];
+  /** A short plain line under his words (Frostmaw is angry, as an angry yard opens); none by default. */
+  readonly note?: string;
+  /** The popup's own class, beside `inferno-popup`. */
+  readonly className: string;
+}
+
+/**
+ * A speaker's face beside his words, in italics, and the player's answer as
+ * the one button: Moloch's Descent lines, and Frostmaw's after a Frozen
+ * Wasteland battle, which show the same way (owner, 12 Dec 2026). Frostmaw's
+ * after-battle popup has two answers (owner, 13 Dec 2026): each closes it.
+ */
+export const speakerDialogue = (host: HTMLElement, line: SpeakerLine, onClose: () => void = () => {}): Popup => {
+  const popup = new Popup({ title: line.name, className: `inferno-popup ${line.className}`, onClose });
+  const head = element("div", "inferno-says");
+  const words = element("p", "inferno-says__line inferno-says__line--descent");
+  line.words.forEach((one, index) => {
+    if (index > 0) words.append(document.createElement("br"));
+    words.append(one);
+  });
+  head.append(typeof line.portrait === "string" ? picture(line.portrait, "inferno-says__portrait", line.name) : line.portrait, words);
+  const answers: readonly SpeakerAnswer[] = typeof line.reply === "string" ? [{ label: line.reply }] : line.reply;
+  const buttons = answers.map((answer) => {
+    const node = button(answer.label, `btn ${answer.className ?? "btn--primary"}`, () => {
+      answer.onPick?.();
+      popup.close();
+    });
+    if (answer.icon) node.prepend(icon(answer.icon, 18, "inferno-popup__answer-icon"));
+    return node;
+  });
+  const parts: HTMLElement[] = [head];
+  if (line.note) parts.push(element("p", "inferno-says__note", line.note));
+  parts.push(actions(...buttons));
+  popup.setContent(...parts);
+  return popup.mount(host);
+};
+
 /**
  * One of Moloch's Descent lines (`POPUPS.DisplayDialogue` through
  * `ShowTauntDialog`, `ShowGloatDialog`, `ShowWhimperDialog`): his face beside
@@ -71,16 +130,12 @@ export const descentDialogue = (
   portrait: string,
   line: { readonly moloch: string; readonly reply: string },
   onClose: () => void = () => {},
-): Popup => {
-  const popup = new Popup({ title: "Moloch", className: "inferno-popup inferno-popup--moloch", onClose });
-  const head = element("div", "inferno-says");
-  head.append(
-    picture(portrait, "inferno-says__portrait", "Moloch"),
-    element("p", "inferno-says__line inferno-says__line--descent", line.moloch),
+): Popup =>
+  speakerDialogue(
+    host,
+    { name: "Moloch", portrait, words: [line.moloch], reply: line.reply, className: "inferno-popup--moloch" },
+    onClose,
   );
-  popup.setContent(head, actions(button(line.reply, "btn btn--primary", () => popup.close())));
-  return popup.mount(host);
-};
 
 /* ── The capture ── */
 
