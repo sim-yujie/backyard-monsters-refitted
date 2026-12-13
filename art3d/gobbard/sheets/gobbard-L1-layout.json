@@ -1,0 +1,172 @@
+{
+  "monster": "gobbard",
+  "level": 1,
+  "frameWidth": 88,
+  "frameHeight": 88,
+  "anchorX": 44,
+  "anchorY": 68,
+  "kPxPerUnit1x": 47.6,
+  "directions": 16,
+  "directionOffset": 45,
+  "headingFormula": "turnDeg(col) = (4 - col) * 22.5",
+  "frontLeftCol": 4,
+  "headings": [
+    {
+      "col": 0,
+      "turnDeg": 90.0,
+      "screenCompass": "SE",
+      "screenAngleDeg": 45.0
+    },
+    {
+      "col": 1,
+      "turnDeg": 67.5,
+      "screenCompass": "SSE",
+      "screenAngleDeg": 67.5
+    },
+    {
+      "col": 2,
+      "turnDeg": 45.0,
+      "screenCompass": "S",
+      "screenAngleDeg": 90.0
+    },
+    {
+      "col": 3,
+      "turnDeg": 22.5,
+      "screenCompass": "SSW",
+      "screenAngleDeg": 112.5
+    },
+    {
+      "col": 4,
+      "turnDeg": 0.0,
+      "screenCompass": "SW",
+      "screenAngleDeg": 135.0
+    },
+    {
+      "col": 5,
+      "turnDeg": -22.5,
+      "screenCompass": "WSW",
+      "screenAngleDeg": 157.5
+    },
+    {
+      "col": 6,
+      "turnDeg": -45.0,
+      "screenCompass": "W",
+      "screenAngleDeg": 180.0
+    },
+    {
+      "col": 7,
+      "turnDeg": -67.5,
+      "screenCompass": "WNW",
+      "screenAngleDeg": 202.5
+    },
+    {
+      "col": 8,
+      "turnDeg": -90.0,
+      "screenCompass": "NW",
+      "screenAngleDeg": 225.0
+    },
+    {
+      "col": 9,
+      "turnDeg": -112.5,
+      "screenCompass": "NNW",
+      "screenAngleDeg": 247.5
+    },
+    {
+      "col": 10,
+      "turnDeg": -135.0,
+      "screenCompass": "N",
+      "screenAngleDeg": 270.0
+    },
+    {
+      "col": 11,
+      "turnDeg": -157.5,
+      "screenCompass": "NNE",
+      "screenAngleDeg": 292.5
+    },
+    {
+      "col": 12,
+      "turnDeg": -180.0,
+      "screenCompass": "NE",
+      "screenAngleDeg": 315.0
+    },
+    {
+      "col": 13,
+      "turnDeg": -202.5,
+      "screenCompass": "ENE",
+      "screenAngleDeg": 337.5
+    },
+    {
+      "col": 14,
+      "turnDeg": -225.0,
+      "screenCompass": "E",
+      "screenAngleDeg": 360.0
+    },
+    {
+      "col": 15,
+      "turnDeg": -247.5,
+      "screenCompass": "ESE",
+      "screenAngleDeg": 22.5
+    }
+  ],
+  "fps": 20,
+  "actions": {
+    "idle": {
+      "frames": 48,
+      "fps": 20,
+      "sheetPrefix": "gobbard-L1-idle"
+    },
+    "walk": {
+      "frames": 24,
+      "fps": 20,
+      "sheetPrefix": "gobbard-L1-walk"
+    },
+    "attack": {
+      "frames": 36,
+      "fps": 20,
+      "sheetPrefix": "gobbard-L1-attack",
+      "includesBlob": true
+    },
+    "attackNoblob": {
+      "frames": 36,
+      "fps": 20,
+      "sheetPrefix": "gobbard-L1-attack-noblob",
+      "includesBlob": false
+    }
+  },
+  "blob": {
+    "frameWidth": 20,
+    "frameHeight": 20,
+    "anchorX": 10,
+    "anchorY": 10,
+    "frames": 8,
+    "fps": 20,
+    "sheetPrefix": "gobbard-blob"
+  },
+  "scales": [
+    1,
+    2,
+    4
+  ],
+  "fileSizesMB": {
+    "idle": {
+      "1x": 3.45,
+      "2x": 11.37,
+      "4x": 39.43
+    },
+    "walk": {
+      "1x": 1.71,
+      "2x": 5.63,
+      "4x": 19.56
+    },
+    "attack": {
+      "1x": 2.64,
+      "2x": 8.67,
+      "4x": 29.93
+    },
+    "attack-noblob": {
+      "1x": 2.6,
+      "2x": 8.53,
+      "4x": 29.55
+    }
+  }
+}

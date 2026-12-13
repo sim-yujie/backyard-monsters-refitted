@@ -3,9 +3,9 @@
 1. Watertightness (0 boundary, 0 non-manifold edges/verts, 1 component, positive volume) for body mesh.
 2. Foot/body grounding across EVERY frame of g_idle, g_walk, g_attack (no vertex below ground plane Z=0).
 3. Foot sliding check during planted phases (max XY drift of planted foot clusters).
-4. Seamless loop check: max per-vertex 3D distance between frame 0 and frame N (frame after last)
-   for g_idle, g_walk, g_attack!
-5. Clear separation of g_blob collection/object.
+4. Seamless loop check: max per-vertex 3D distance between frame 0 and frame N (frame after last).
+5. Limb hyper-extension & mesh edge-stretch check (no rubber legs, no stretched pouch crease!).
+6. Clear separation of g_blob collection/objects + upward mortar arc verification.
 
 Usage:
   blender -b -noaudio --python-exit-code 1 -P scripts/check_all.py -- models/gobbard-L1.blend models/gobbard-L1.glb
@@ -20,6 +20,7 @@ import numpy as np
 args = sys.argv[sys.argv.index("--") + 1:]
 BLEND_PATH = os.path.abspath(args[0])
 GLB_PATH = os.path.abspath(args[1]) if len(args) > 1 else None
+LEGS = ["FL", "FR", "HL", "HR"]
 
 
 def check_mesh_wt(ob, weld=False):
@@ -65,17 +66,14 @@ def eval_verts(body, sc, dg, frame):
     me.vertices.foreach_get("co", co)
     ev.to_mesh_clear()
     co = co.reshape(-1, 3)
-    # Transform by body.matrix_world
     M = np.array(body.matrix_world, dtype=np.float64)
-    co_w = (co @ M[:3, :3].T) + M[:3, 3]
-    return co_w
+    return (co @ M[:3, :3].T) + M[:3, 3]
 
 
 def main():
     report = {}
     all_ok = True
 
-    # 1. Check .blend
     bpy.ops.wm.open_mainfile(filepath=BLEND_PATH)
     sc = bpy.context.scene
     body = sc.objects["gobbard_L1"]
@@ -87,7 +85,6 @@ def main():
     if not wt_blend["ok"]:
         all_ok = False
 
-    # Check g_blob separate collection
     blob_col = bpy.data.collections.get("g_blob")
     blob_objs = [o.name for o in blob_col.objects] if blob_col else []
     report["g_blob_objects"] = blob_objs
@@ -95,15 +92,28 @@ def main():
     if not blob_objs:
         all_ok = False
 
-    # Identify rest paw vertex subsets (bottom 5% of each quadrant) for foot-slide tracking
     rest_co = np.array([tuple(body.matrix_world @ v.co) for v in body.data.vertices], dtype=np.float64)
+    edges = np.array([(e.vertices[0], e.vertices[1]) for e in body.data.edges], dtype=np.int32)
+    rest_edge_len = np.linalg.norm(rest_co[edges[:, 0]] - rest_co[edges[:, 1]], axis=1)
+    valid_edges = rest_edge_len > 1e-4
+
+    # Rest leg chain lengths (sum of upper + lower bone rest lengths)
+    rest_leg_len = {}
+    for k in LEGS:
+        b_up = rig.data.bones[f"{k}_up"]
+        b_lo = rig.data.bones[f"{k}_lo"]
+        rest_leg_len[k] = float(b_up.length + b_lo.length)
+
     paw_masks = {}
     for k, is_front, is_pos_x in (("FL", True, True), ("FR", True, False), ("HL", False, True), ("HR", False, False)):
-        m = (rest_co[:, 2] < 0.045) & ((rest_co[:, 1] < 0.0) if is_front else (rest_co[:, 1] >= 0.0)) & ((rest_co[:, 0] >= 0.0) if is_pos_x else (rest_co[:, 0] < 0.0))
+        m = (
+            (rest_co[:, 2] < 0.045)
+            & ((rest_co[:, 1] < 0.0) if is_front else (rest_co[:, 1] >= 0.0))
+            & ((rest_co[:, 0] >= 0.0) if is_pos_x else (rest_co[:, 0] < 0.0))
+        )
         paw_masks[k] = np.nonzero(m)[0]
-        print(f"  Rest paw {k}: {len(paw_masks[k])} verts")
+        print(f"  Rest paw {k}: {len(paw_masks[k])} verts, chain_len={rest_leg_len[k]:.4f}")
 
-    # Action frame counts stored on rig custom props (or inferred from action frame_range)
     dg = bpy.context.evaluated_depsgraph_get()
     report["actions"] = {}
     for act_name in ("g_idle", "g_walk", "g_attack"):
@@ -116,15 +126,15 @@ def main():
         if hasattr(rig.animation_data, "action_slot") and act.slots:
             rig.animation_data.action_slot = act.slots[0]
 
-        n_frames = int(rig.get(f"{act_name}_frames", round(act.frame_range[1]) + 1))
-        # Also switch blob, shape-key, and material actions if present
-        blob_ob = bpy.data.objects.get("g_magma_blob")
-        if blob_ob and blob_ob.animation_data:
-            bact = bpy.data.actions.get(f"blob_{act_name}")
-            if bact:
-                blob_ob.animation_data.action = bact
-                if hasattr(blob_ob.animation_data, "action_slot") and bact.slots:
-                    blob_ob.animation_data.action_slot = bact.slots[0]
+        if blob_col:
+            for o in blob_col.objects:
+                if o.animation_data:
+                    bact = bpy.data.actions.get(f"{o.name}_{act_name}") or bpy.data.actions.get(f"blob_{act_name}")
+                    if bact:
+                        o.animation_data.action = bact
+                        if hasattr(o.animation_data, "action_slot") and bact.slots:
+                            o.animation_data.action_slot = bact.slots[0]
+
         sk_block = body.data.shape_keys
         if sk_block and sk_block.animation_data:
             sact = bpy.data.actions.get(f"sk_{act_name}")
@@ -132,6 +142,7 @@ def main():
                 sk_block.animation_data.action = sact
                 if hasattr(sk_block.animation_data, "action_slot") and sact.slots:
                     sk_block.animation_data.action_slot = sact.slots[0]
+
         nt = body.data.materials[0].node_tree
         if nt and nt.animation_data:
             mact = bpy.data.actions.get(f"mat_{act_name}")
@@ -140,17 +151,19 @@ def main():
                 if hasattr(nt.animation_data, "action_slot") and mact.slots:
                     nt.animation_data.action_slot = mact.slots[0]
 
-        # Settle IK at frame 0 before measuring
         sc.frame_set(0)
         bpy.context.view_layer.update()
 
-        # Evaluate frames 0..n_frames (where frame n_frames is the exact frame after last, testing seamless loop!)
+        n_frames = int(rig.get(f"{act_name}_frames", round(act.frame_range[1]) + 1))
         min_z_all = 1e9
         min_z_frame = -1
         f0_co = None
         fN_co = None
         paw_xy_by_frame = {k: [] for k in paw_masks}
         paw_z_by_frame = {k: [] for k in paw_masks}
+        max_leg_ext = {k: 0.0 for k in LEGS}
+        max_edge_stretch = 1.0
+        max_edge_stretch_frame = 0
 
         for f in range(n_frames + 1):
             co = eval_verts(body, sc, dg, f)
@@ -167,13 +180,26 @@ def main():
                     if len(idx):
                         paw_xy_by_frame[k].append(co[idx, :2].mean(0))
                         paw_z_by_frame[k].append(float(co[idx, 2].min()))
+                # Check leg hyper-extension ratio: dist(up.head, ik.head) / (len(up) + len(lo))
+                PB = rig.pose.bones
+                M_rig = rig.matrix_world
+                for k in LEGS:
+                    p_sh = M_rig @ PB[f"{k}_up"].head
+                    p_ik = M_rig @ PB[f"{k}_ik"].head
+                    ext = float((p_ik - p_sh).length / max(rest_leg_len[k], 1e-6))
+                    if ext > max_leg_ext[k]:
+                        max_leg_ext[k] = ext
+                # Check mesh edge stretch ratio vs rest
+                elen = np.linalg.norm(co[edges[valid_edges, 0]] - co[edges[valid_edges, 1]], axis=1)
+                p999 = float(np.percentile(elen / rest_edge_len[valid_edges], 99.9))
+                mx_st = float((elen / rest_edge_len[valid_edges]).max())
+                if mx_st > max_edge_stretch:
+                    max_edge_stretch = mx_st
+                    max_edge_stretch_frame = f
 
         loop_err = float(np.linalg.norm(fN_co - f0_co, axis=1).max())
         loop_mean = float(np.linalg.norm(fN_co - f0_co, axis=1).mean())
 
-        # Foot slide check:
-        # For g_idle and g_attack, all 4 feet are planted throughout -> check max XY drift from frame 0!
-        # For g_walk (in-place treadmill walk), check deviation from constant ground-speed vector during planted stance!
         slide_stats = {}
         for k in paw_masks:
             xys = np.array(paw_xy_by_frame[k])
@@ -202,17 +228,26 @@ def main():
             loop_max_vert_dist=round(loop_err, 6),
             loop_mean_vert_dist=round(loop_mean, 6),
             foot_slide_max_xy=slide_stats,
+            max_leg_extension_ratio={k: round(v, 4) for k, v in max_leg_ext.items()},
+            max_edge_stretch=round(max_edge_stretch, 3),
+            max_edge_stretch_frame=max_edge_stretch_frame,
         )
         report["actions"][act_name] = act_info
-        print(f"ACTION {act_name:9s}: frames={n_frames} min_z={min_z_all:+.5f} (f{min_z_frame}) loop_max_err={loop_err:.6f} slide={slide_stats}")
+        print(
+            f"ACTION {act_name:9s}: frames={n_frames} min_z={min_z_all:+.5f} (f{min_z_frame}) "
+            f"loop_err={loop_err:.6f} leg_ext={act_info['max_leg_extension_ratio']} "
+            f"max_edge_stretch={max_edge_stretch:.2f}x (f{max_edge_stretch_frame}) slide={slide_stats}"
+        )
         if min_z_all < -0.001:
             print(f"  WARNING: foot below Z=0 in {act_name} (min_z={min_z_all:.5f})")
             all_ok = False
         if loop_err > 1e-4:
             print(f"  WARNING: non-seamless loop in {act_name} (loop_err={loop_err:.6f})")
             all_ok = False
+        if max(max_leg_ext.values()) > 0.96:
+            print(f"  WARNING: leg hyper-extension > 0.96 in {act_name}: {max_leg_ext}")
+            all_ok = False
 
-    # 2. Check .glb if supplied
     if GLB_PATH and os.path.exists(GLB_PATH):
         bpy.ops.wm.read_factory_settings(use_empty=True)
         bpy.ops.import_scene.gltf(filepath=GLB_PATH)

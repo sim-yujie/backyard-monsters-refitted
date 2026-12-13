@@ -1,66 +1,93 @@
 {
   "watertight_blend": {
-    "verts": 29995,
-    "faces": 59994,
+    "verts": 29990,
+    "faces": 59992,
     "bnd": 0,
     "nm_e": 0,
     "nm_v": 0,
     "comps": 1,
-    "vol": 0.17122,
+    "vol": 0.16284,
     "ok": true
   },
   "g_blob_objects": [
-    "g_magma_blob"
+    "g_magma_blob",
+    "g_magma_drop_1",
+    "g_magma_drop_2",
+    "g_magma_drop_3"
   ],
   "actions": {
     "g_idle": {
       "frames": 48,
       "min_z": 0.0003,
-      "min_z_frame": 38,
+      "min_z_frame": 47,
       "loop_max_vert_dist": 0.0,
       "loop_mean_vert_dist": 0.0,
       "foot_slide_max_xy": {
-        "FL": 0.00506,
-        "FR": 0.00545,
-        "HL": 0.00086,
-        "HR": 0.00076
-      }
+        "FL": 0.00187,
+        "FR": 0.00261,
+        "HL": 0.00101,
+        "HR": 0.00123
+      },
+      "max_leg_extension_ratio": {
+        "FL": 0.8694,
+        "FR": 0.8422,
+        "HL": 0.8421,
+        "HR": 0.8542
+      },
+      "max_edge_stretch": 4.119,
+      "max_edge_stretch_frame": 11
     },
     "g_walk": {
       "frames": 24,
       "min_z": 0.0003,
-      "min_z_frame": 17,
+      "min_z_frame": 12,
       "loop_max_vert_dist": 0.0,
       "loop_mean_vert_dist": 0.0,
       "foot_slide_max_xy": {
-        "FL": 0.00118,
-        "FR": 0.00139,
-        "HL": 0.00221,
-        "HR": 0.00219
-      }
+        "FL": 0.00445,
+        "FR": 0.00443,
+        "HL": 0.00087,
+        "HR": 0.00087
+      },
+      "max_leg_extension_ratio": {
+        "FL": 0.8086,
+        "FR": 0.8022,
+        "HL": 0.9156,
+        "HR": 0.9116
+      },
+      "max_edge_stretch": 6.364,
+      "max_edge_stretch_frame": 7
     },
     "g_attack": {
       "frames": 36,
       "min_z": 0.0003,
-      "min_z_frame": 11,
+      "min_z_frame": 9,
       "loop_max_vert_dist": 0.0,
       "loop_mean_vert_dist": 0.0,
       "foot_slide_max_xy": {
-        "FL": 0.00797,
-        "FR": 0.0078,
-        "HL": 0.00125,
-        "HR": 0.00106
-      }
+        "FL": 0.0028,
+        "FR": 0.00324,
+        "HL": 0.00145,
+        "HR": 0.00152
+      },
+      "max_leg_extension_ratio": {
+        "FL": 0.9223,
+        "FR": 0.9182,
+        "HL": 0.7839,
+        "HR": 0.7803
+      },
+      "max_edge_stretch": 6.582,
+      "max_edge_stretch_frame": 14
     }
   },
   "watertight_glb": {
-    "verts": 29995,
-    "faces": 59994,
+    "verts": 29990,
+    "faces": 59992,
     "bnd": 0,
     "nm_e": 0,
     "nm_v": 0,
     "comps": 1,
-    "vol": 0.17122,
+    "vol": 0.16284,
     "ok": true
   }
 }

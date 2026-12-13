@@ -1,3 +1,6 @@
 2026-12-13 08:57:24 gobbard-L1-clean-s42 res=1024 faces=60000 seed=42 alpha=False status=success time=84s peak_vram_gpu0=13254MiB
 2026-12-13 08:58:30 gobbard-L1-clean-s77 res=1024 faces=60000 seed=77 alpha=False status=success time=66s peak_vram_gpu0=13825MiB
 2026-12-13 08:59:33 gobbard-L1-clean-s108 res=1024 faces=60000 seed=108 alpha=False status=success time=63s peak_vram_gpu0=13168MiB
+2026-12-13 09:25:52 gobbard-L1-r2-s42 res=1024 faces=60000 seed=42 alpha=False status=success time=96s peak_vram_gpu0=14052MiB
+2026-12-13 09:27:04 gobbard-L1-r2-s77 res=1024 faces=60000 seed=77 alpha=False status=success time=72s peak_vram_gpu0=12878MiB
+2026-12-13 09:28:22 gobbard-L1-r2-s108 res=1024 faces=60000 seed=108 alpha=False status=success time=78s peak_vram_gpu0=13245MiB

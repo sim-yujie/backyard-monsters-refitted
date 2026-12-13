@@ -4,10 +4,10 @@ import os
 import sys
 from PIL import Image
 
-SRC = sys.argv[1] if len(sys.argv) > 1 else "/home/yujiesim/.gemini/antigravity-cli/brain/e680b52e-2693-42c9-b0c6-34618ea2954f/gobbard_l1_clean_gen_1797123286717.jpg"
+SRC = sys.argv[1] if len(sys.argv) > 1 else "/home/yujiesim/.gemini/antigravity-cli/brain/5a194e38-1f9c-44ab-af4d-12646ad8e882/gobbard_t3_trellis_ref_v2_1797125001690.jpg"
 HERE = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.dirname(HERE)
-DST = os.path.join(BASE, "inputs", "gobbard-L1-clean.png")
+DST = os.path.abspath(sys.argv[2]) if len(sys.argv) > 2 else os.path.join(BASE, "inputs", "gobbard-L1-r2.png")
 os.makedirs(os.path.dirname(DST), exist_ok=True)
 
 im = Image.open(SRC).convert("RGB")

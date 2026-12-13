@@ -3,10 +3,12 @@
 - Orthographic, 30 deg elevation, -45 deg azimuth, transparent film, NO baked shadow
 - Krallen 16-heading convention: heading_turn_deg(col) = (4 - col) * 22.5
   (col 4 = 0 deg = front-left 3/4 view matching Inferno refs & concept painting)
-- Exact game-scale calibration: visible 1x body at col 4 targets ~54 x 39 px (inside 50-58 x 36-44 px)
+- Exact game-scale calibration: visible 1x body at col 4 targets 50-58 x 36-44 px
+- Classic shading: genuine 3D Cycles shading matching 2009 Flash pre-rendered 3D
+  (softer/flatter lighting, higher saturation, simplified surface detail, smooth Blinn sheen).
 
 Usage:
-  scripts/gpu_run.sh blender -b -noaudio --python-exit-code 1 -P scripts/render_gobbard.py -- [--preview] [--samples 32]
+  scripts/gpu_run.sh blender -b -noaudio --python-exit-code 1 -P scripts/render_gobbard.py -- [--preview] [--samples 36]
 """
 import bpy
 import json
@@ -38,7 +40,8 @@ UP_G = np.cross(RIGHT_G, np.array(FWD_G))
 UP_G /= np.linalg.norm(UP_G)
 
 FRONT_LEFT_COL = 4  # 0 deg turn -> faces down-left (front-left 3/4 view matching Inferno refs & take-3 concept)
-# Calibrated k_px_per_unit_1x so visible 1x body at col=4 is ~52 x 43 px (strictly inside 50-58 x 36-44 px target!)
+# Exact game-scale calibration: Round 1 used k_px_1x = 47.6 -> yields ~51 x 43 px visible body at 1x
+# (strictly inside contract target 50-58 x 36-44 px!).
 K_PX_1X_FIXED = 47.6
 
 
@@ -46,17 +49,28 @@ def heading_turn_deg(col):
     return (4 - col) * 22.5
 
 
-def switch_action(sc, rig, body, blob, act_name):
+def set_blob_visibility(visible):
+    col = bpy.data.collections.get("g_blob")
+    if col:
+        for o in col.objects:
+            o.hide_render = not visible
+
+
+def switch_action(sc, rig, body, act_name):
     act = bpy.data.actions[act_name]
     rig.animation_data.action = act
     if hasattr(rig.animation_data, "action_slot") and act.slots:
         rig.animation_data.action_slot = act.slots[0]
 
-    bact = bpy.data.actions.get(f"blob_{act_name}")
-    if blob and blob.animation_data and bact:
-        blob.animation_data.action = bact
-        if hasattr(blob.animation_data, "action_slot") and bact.slots:
-            blob.animation_data.action_slot = bact.slots[0]
+    col = bpy.data.collections.get("g_blob")
+    if col:
+        for o in col.objects:
+            if o.animation_data:
+                bact = bpy.data.actions.get(f"{o.name}_{act_name}") or bpy.data.actions.get(f"blob_{act_name}")
+                if bact:
+                    o.animation_data.action = bact
+                    if hasattr(o.animation_data, "action_slot") and bact.slots:
+                        o.animation_data.action_slot = bact.slots[0]
 
     sk_block = body.data.shape_keys
     sact = bpy.data.actions.get(f"sk_{act_name}")
@@ -78,16 +92,18 @@ def setup_scene():
     sc = bpy.context.scene
     rig = sc.objects["g_rig"]
     body = sc.objects["gobbard_L1"]
-    blob = sc.objects["g_magma_blob"]
+    blob_col = bpy.data.collections["g_blob"]
 
-    # Create pivot at world origin so both rig and blob rotate cleanly together around Z!
+    # Create pivot at world origin so rig and all g_blob objects rotate cleanly together around Z!
     pivot = bpy.data.objects.new("pivot", None)
     sc.collection.objects.link(pivot)
     rig.parent = pivot
-    blob.parent = pivot
+    for o in blob_col.objects:
+        if o.parent is None:
+            o.parent = pivot
 
     # Measure exact projected stand-pose width & height at col=4 to calibrate k_px_per_unit_1x
-    switch_action(sc, rig, body, blob, "g_idle")
+    switch_action(sc, rig, body, "g_idle")
     sc.frame_set(0)
     bpy.context.view_layer.update()
     dg = bpy.context.evaluated_depsgraph_get()
@@ -102,12 +118,13 @@ def setup_scene():
     v_proj = co @ UP_G
     span_u = float(u_proj.max() - u_proj.min())
     span_v = float(v_proj.max() - v_proj.min())
+    # Use exact Round 1 calibrated k_px_per_unit_1x = 47.6 -> ~51 x 43 px visible 1x body!
     k_px_1x = K_PX_1X_FIXED
-    est_w = span_u * k_px_1x
-    est_h = span_v * k_px_1x
-    print(f"SCALE CALIBRATION (col={FRONT_LEFT_COL}): k_px_1x={k_px_1x:.3f} (proj_u={span_u:.4f}, proj_v={span_v:.4f})")
+    print(
+        f"SCALE CALIBRATION (col={FRONT_LEFT_COL}): k_px_1x={k_px_1x:.2f} "
+        f"(proj_u={span_u:.4f}, proj_v={span_v:.4f} -> est {span_u*k_px_1x:.1f}x{span_v*k_px_1x:.1f} px)"
+    )
 
-    # Camera setup (exact Krallen game camera!)
     cam_d = bpy.data.cameras.new("cam")
     cam_d.type = "ORTHO"
     cam_d.sensor_fit = "HORIZONTAL"
@@ -117,7 +134,7 @@ def setup_scene():
     cam.location = -FWD_G * 40.0
     sc.camera = cam
 
-    # Modern Cycles lighting (exact Krallen lighting rig!)
+    # Modern Cycles lighting (exact Krallen / Round 1 lighting rig!)
     sun_d = bpy.data.lights.new("sun", "SUN")
     sun_d.energy = 4.4
     sun_d.angle = math.radians(14)
@@ -173,7 +190,7 @@ def setup_scene():
     sc.view_settings.look = "Medium High Contrast"
     sc.view_settings.exposure = 0.1
 
-    return sc, rig, body, blob, pivot, cam, sun, fill, bg, k_px_1x
+    return sc, rig, body, pivot, cam, sun, fill, bg, k_px_1x
 
 
 def set_camera_box(sc, cam, w1, h1, ax1, ay1, k_px_1x, scale=4):
@@ -184,60 +201,135 @@ def set_camera_box(sc, cam, w1, h1, ax1, ay1, k_px_1x, scale=4):
     sc.render.resolution_y = h1 * scale
 
 
+def _build_classic_smoothed_image(src_img):
+    """Create a simplified, lower-detail 3D diffuse texture map inside Blender
+    (3-pass separable box blur + slight vibrant poster-clean lift) so fine micro-pores
+    and rock grit melt away into smooth 2009 Flash pre-rendered 3D surfaces."""
+    cname = src_img.name + "_classic"
+    if cname in bpy.data.images:
+        return bpy.data.images[cname]
+    W, H = src_img.size
+    arr = np.array(src_img.pixels[:], dtype=np.float32).reshape(H, W, 4)
+    rgb = arr[..., :3].copy()
+
+    # Separable 3-pass box blur (radius=7 px on 2048px UV -> approximates Gaussian sigma~7 px,
+    # removes high-frequency wart/rock grit while preserving macro anatomy & bright cracks!)
+    def box_blur_1d(a, r, axis):
+        pad = [(0, 0), (0, 0), (0, 0)]
+        pad[axis] = (r, r)
+        ap = np.pad(a, pad, mode="edge")
+        cs = np.cumsum(ap, axis=axis)
+        k = 2 * r + 1
+        if axis == 0:
+            top = cs[k - 1 :]
+            bot = np.concatenate([np.zeros((1, a.shape[1], 3), dtype=np.float32), cs[: -k]], axis=0)
+            return (top - bot) / k
+        else:
+            top = cs[:, k - 1 :]
+            bot = np.concatenate([np.zeros((a.shape[0], 1, 3), dtype=np.float32), cs[:, : -k]], axis=1)
+            return (top - bot) / k
+
+    sm = rgb
+    for _ in range(3):
+        sm = box_blur_1d(sm, 7, 0)
+        sm = box_blur_1d(sm, 7, 1)
+
+    # Preserve strong fiery cracks & bright yellow eyes crisply while smoothing skin/shell micro-noise
+    lum_diff = np.abs(rgb - sm).max(-1, keepdims=True)
+    edge_keep = np.clip((lum_diff - 0.14) / 0.22, 0.0, 0.55)
+    out_rgb = sm * (1.0 - edge_keep) + rgb * edge_keep
+
+    # Subtle Flash-era palette push on the 3D diffuse map:
+    # - Lift dark obsidian shell subtly toward rich dark charcoal-plum (like Classic grokus.v2.png, not bright lavender!)
+    r, g, b = out_rgb[..., 0], out_rgb[..., 1], out_rgb[..., 2]
+    mx = np.maximum(np.maximum(r, g), b)
+    mn = np.minimum(np.minimum(r, g), b)
+    sat = np.where(mx > 1e-5, (mx - mn) / np.maximum(mx, 1e-5), 0.0)
+    dark_shell = (mx < 0.25) & (sat < 0.35)
+    out_rgb[..., 0] = np.where(dark_shell, np.clip(r * 1.18 + 0.016, 0.0, 1.0), r)
+    out_rgb[..., 1] = np.where(dark_shell, np.clip(g * 1.06 + 0.008, 0.0, 1.0), g)
+    out_rgb[..., 2] = np.where(dark_shell, np.clip(b * 1.28 + 0.024, 0.0, 1.0), b)
+
+    out_arr = np.concatenate([np.clip(out_rgb, 0.0, 1.0), arr[..., 3:4]], axis=-1)
+    cimg = bpy.data.images.new(cname, width=W, height=H, alpha=True)
+    cimg.colorspace_settings.name = src_img.colorspace_settings.name
+    cimg.pixels[:] = out_arr.ravel()
+    cimg.update()
+    cimg.pack()
+    return cimg
+
+
 def apply_classic_shading(sc, body, sun, fill, bg, enable=True):
-    """Switch the 3D Cycles scene between Modern and Classic Flash-era 3D shading
-    (softer flatter lighting, higher saturation, simplified normal micro-detail, smooth Blinn-like sheen)."""
+    """Switch the 3D Cycles scene between Modern PBR and Classic 2009 Flash pre-rendered 3D shading
+    (matching grokus.v2.png & sabnox.png: softer flatter lighting, higher saturation,
+    less fine surface detail, clean smooth Blinn-style highlights). 100% pure 3D Cycles render!"""
     mat = body.data.materials[0]
     nt = mat.node_tree
     bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
     nmap = next((n for n in nt.nodes if n.type == "NORMAL_MAP"), None)
+    tex_bc = next((n for n in nt.nodes if n.type == "TEX_IMAGE" and n.image and n.image.colorspace_settings.name == "sRGB"), None)
 
     if enable:
-        # 1. Classic 2009 Flash pre-rendered 3D lighting (matching grokus.v2.png / sabnox.png):
-        #    softer broader key light + stronger flat front fill, keeping punchy dark shadows & vibrant saturation (NO milky gray wash!)
-        sun.data.energy = 3.1
-        sun.data.angle = math.radians(36)
-        sun.data.color = (1.0, 0.96, 0.88)
-        fill.data.energy = 2.05
-        fill.data.color = (1.0, 0.96, 0.90)
-        bg.inputs[0].default_value = (0.52, 0.48, 0.46, 1.0)
-        bg.inputs[1].default_value = 0.95
-        sc.view_settings.look = "High Contrast"
-        sc.view_settings.exposure = 0.06
+        # 1. Softer, flatter 2009 Flash scanline-3D lighting:
+        #    very broad soft key + strong front-top shadowless fill + lifted warm-neutral ambient world!
+        sun.data.energy = 2.15
+        sun.data.angle = math.radians(60)
+        sun.data.color = (1.0, 0.98, 0.92)
+        fill.data.energy = 2.45
+        fill.data.color = (1.0, 0.97, 0.92)
+        bg.inputs[0].default_value = (0.72, 0.68, 0.66, 1.0)
+        bg.inputs[1].default_value = 1.25
+        sc.view_settings.look = "None"
+        sc.view_settings.exposure = 0.08
 
-        # 2. Flatten high-frequency micro-normal detail so skin & plates read smoother like Flash-era pre-rendered 3D!
+        # 2. Remove fine micro-normal bumps completely + swap in simplified smooth 3D diffuse map!
         if nmap:
-            nmap.inputs["Strength"].default_value = 0.05
+            nmap.inputs["Strength"].default_value = 0.0
+        if tex_bc and tex_bc.image:
+            mat["_orig_bc_img"] = tex_bc.image.name
+            tex_bc.image = _build_classic_smoothed_image(tex_bc.image)
 
-        # 3. Punchier, more saturated Flash-era colour palette via Hue/Sat/Value node
+        # 3. Bold, punchy Flash-era saturation & brighter midtones via Hue/Sat/Value node
         if "classic_hsv" not in nt.nodes:
             bc_link = bsdf.inputs["Base Color"].links[0]
             src_sock = bc_link.from_socket
             nt.links.remove(bc_link)
             hsv = nt.nodes.new("ShaderNodeHueSaturation")
             hsv.name = "classic_hsv"
-            hsv.inputs["Saturation"].default_value = 1.48
-            hsv.inputs["Value"].default_value = 1.16
+            hsv.inputs["Saturation"].default_value = 1.58
+            hsv.inputs["Value"].default_value = 1.32
             nt.links.new(src_sock, hsv.inputs["Color"])
             nt.links.new(hsv.outputs["Color"], bsdf.inputs["Base Color"])
         else:
             hsv = nt.nodes["classic_hsv"]
-            hsv.inputs["Saturation"].default_value = 1.48
-            hsv.inputs["Value"].default_value = 1.16
+            hsv.inputs["Saturation"].default_value = 1.58
+            hsv.inputs["Value"].default_value = 1.32
 
-        # 4. Smooth Blinn/Phong-like specular highlight (override detailed roughness map with clean uniform gloss)
+        # 4. Uniform smooth Flash-3D Blinn-like plastic sheen (no gritty roughness/metallic map!)
         if bsdf.inputs["Roughness"].is_linked:
             rlink = bsdf.inputs["Roughness"].links[0]
             mat["_orig_rough_from"] = rlink.from_node.name
             mat["_orig_rough_sock"] = rlink.from_socket.name
             nt.links.remove(rlink)
-        bsdf.inputs["Roughness"].default_value = 0.36
+        bsdf.inputs["Roughness"].default_value = 0.34
+        if bsdf.inputs["Metallic"].is_linked:
+            mlink = bsdf.inputs["Metallic"].links[0]
+            mat["_orig_metal_from"] = mlink.from_node.name
+            mat["_orig_metal_sock"] = mlink.from_socket.name
+            nt.links.remove(mlink)
+        bsdf.inputs["Metallic"].default_value = 0.0
         if "Specular IOR Level" in bsdf.inputs:
-            bsdf.inputs["Specular IOR Level"].default_value = 0.82
+            bsdf.inputs["Specular IOR Level"].default_value = 0.72
+        # Punchy bright eyes like Classic Grokus!
+        val_eye = nt.nodes.get("eye_emit_mult")
+        if val_eye:
+            mat["_orig_eye_emit"] = float(val_eye.outputs[0].default_value)
+            val_eye.outputs[0].default_value = 1.35
     else:
-        # Restore Modern lighting & shader
+        # Restore exact Modern PBR lighting & shader
         sun.data.energy = 4.4
         sun.data.angle = math.radians(14)
+        sun.data.color = (1.0, 0.95, 0.86)
         fill.data.energy = 0.95
         fill.data.color = (0.90, 0.95, 1.0)
         bg.inputs[0].default_value = (0.62, 0.68, 0.78, 1.0)
@@ -247,6 +339,10 @@ def apply_classic_shading(sc, body, sun, fill, bg, enable=True):
 
         if nmap:
             nmap.inputs["Strength"].default_value = 1.0
+        if tex_bc and "_orig_bc_img" in mat:
+            orig_im = bpy.data.images.get(mat["_orig_bc_img"])
+            if orig_im:
+                tex_bc.image = orig_im
 
         if "classic_hsv" in nt.nodes:
             hsv = nt.nodes["classic_hsv"]
@@ -257,33 +353,52 @@ def apply_classic_shading(sc, body, sun, fill, bg, enable=True):
             rnode = nt.nodes.get(mat["_orig_rough_from"])
             if rnode:
                 nt.links.new(rnode.outputs[mat["_orig_rough_sock"]], bsdf.inputs["Roughness"])
+        if "_orig_metal_from" in mat and not bsdf.inputs["Metallic"].is_linked:
+            mnode = nt.nodes.get(mat["_orig_metal_from"])
+            if mnode:
+                nt.links.new(mnode.outputs[mat["_orig_metal_sock"]], bsdf.inputs["Metallic"])
         if "Specular IOR Level" in bsdf.inputs:
             bsdf.inputs["Specular IOR Level"].default_value = 0.5
+        val_eye = nt.nodes.get("eye_emit_mult")
+        if val_eye and "_orig_eye_emit" in mat:
+            val_eye.outputs[0].default_value = float(mat["_orig_eye_emit"])
 
 
 def main():
     t0 = time.time()
-    sc, rig, body, blob, pivot, cam, sun, fill, bg, k_px_1x = setup_scene()
+    sc, rig, body, pivot, cam, sun, fill, bg, k_px_1x = setup_scene()
 
-    # Canvas sizes at 1x (rendered natively at 4x, cleanly downsampled for 1x):
-    # Standard body box (still / idle / walk / turnaround): 68 x 58 @ 1x (anchor at x=34, y=42) -> clean margin around ~51x44 body
+    # Canvas boxes at 1x (rendered natively at 4x):
+    # Standard review box (stills / turnaround / idle / walk): 68 x 58 @ 1x (anchor 34, 42)
     W1_STD, H1_STD, AX1_STD, AY1_STD = 68, 58, 34, 42
-    # Attack mortar box (includes high flying magma blob up-left!): 82 x 74 @ 1x (anchor at x=50, y=58) -> hero framing of body + full mortar arc!
-    W1_ATK, H1_ATK, AX1_ATK, AY1_ATK = 82, 74, 50, 58
+    # Unified 16-heading game sprite sheet box (centered anchorX so all 16 headings fit the high upward mortar arc cleanly!):
+    # 88 x 88 @ 1x (anchor 44, 68) -> 20 px below anchor for front feet, 68 px above anchor for body + high upward mortar arc!
+    W1_ATK, H1_ATK, AX1_ATK, AY1_ATK = 88, 88, 44, 68
+    # Standalone magma blob spin box: 20 x 20 @ 1x (80 x 80 @ 4x), centered (10, 10)
+    BW1, BH1, BAX1, BAY1 = 20, 20, 10, 10
 
     meta = dict(
         front_left_col=FRONT_LEFT_COL,
         k_px_per_unit_1x=round(k_px_1x, 4),
         std_box_1x=[W1_STD, H1_STD, AX1_STD, AY1_STD],
         atk_box_1x=[W1_ATK, H1_ATK, AX1_ATK, AY1_ATK],
+        sheet_box_1x=[W1_ATK, H1_ATK, AX1_ATK, AY1_ATK],
+        blob_box_1x=[BW1, BH1, BAX1, BAY1],
+        fps=int(sc.render.fps),
+        action_frames=dict(
+            idle=int(rig["g_idle_frames"]),
+            walk=int(rig["g_walk_frames"]),
+            attack=int(rig["g_attack_frames"]),
+        ),
+        blob_frames=8,
         samples=SAMPLES,
     )
     with open(os.path.join(WORK, "render_layout.json"), "w") as f:
         json.dump(meta, f, indent=2)
 
     # 1. Modern still (col=4, g_idle frame 0, blob hidden)
-    blob.hide_render = True
-    switch_action(sc, rig, body, blob, "g_idle")
+    set_blob_visibility(False)
+    switch_action(sc, rig, body, "g_idle")
     sc.frame_set(0)
     pivot.rotation_euler = (0.0, 0.0, math.radians(heading_turn_deg(FRONT_LEFT_COL)))
     set_camera_box(sc, cam, W1_STD, H1_STD, AX1_STD, AY1_STD, k_px_1x, scale=4)
@@ -314,19 +429,22 @@ def main():
     for folder, act_name, n_frames, show_blob, box in anim_specs:
         out_dir = os.path.join(REVIEW, "frames", folder)
         os.makedirs(out_dir, exist_ok=True)
-        # Clear old frames if full render
         if not PREVIEW:
             for old in os.listdir(out_dir):
                 if old.endswith(".png"):
                     os.remove(os.path.join(out_dir, old))
-        blob.hide_render = not show_blob
-        switch_action(sc, rig, body, blob, act_name)
+        set_blob_visibility(show_blob)
+        switch_action(sc, rig, body, act_name)
         set_camera_box(sc, cam, *box, k_px_1x, scale=4)
-        frame_list = (
-            [0, n_frames // 6, n_frames // 3, n_frames // 2, (2 * n_frames) // 3, (5 * n_frames) // 6]
-            if PREVIEW
-            else list(range(n_frames))
-        )
+        if PREVIEW:
+            if folder == "attack":
+                frame_list = [0, 6, 12, 13, 14, 15, 16, 17, 19, 21, 24, 30]
+            elif folder == "walk":
+                frame_list = [0, 3, 6, 9, 12, 15, 18, 21]
+            else:
+                frame_list = [0, 8, 12, 20, 30, 34, 40]
+        else:
+            frame_list = list(range(n_frames))
         t_a = time.time()
         for f in frame_list:
             sc.frame_set(f)

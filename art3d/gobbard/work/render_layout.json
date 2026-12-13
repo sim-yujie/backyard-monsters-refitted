@@ -8,10 +8,29 @@
     42
   ],
   "atk_box_1x": [
-    82,
-    74,
-    50,
-    58
+    88,
+    88,
+    44,
+    68
   ],
+  "sheet_box_1x": [
+    88,
+    88,
+    44,
+    68
+  ],
+  "blob_box_1x": [
+    20,
+    20,
+    10,
+    10
+  ],
+  "fps": 20,
+  "action_frames": {
+    "idle": 48,
+    "walk": 24,
+    "attack": 36
+  },
+  "blob_frames": 8,
   "samples": 36
 }
