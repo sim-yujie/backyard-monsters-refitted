@@ -33,7 +33,7 @@ import { yardBadRequestErr, yardRefusedErr } from "./yardErrors.js";
  *   was charged as the store item `BUNK`.
  *
  * Only `BUNKERABLE_MONSTERS` go in (`:48-69`): C1-C13, C17 and the Inferno
- * monsters IC1-IC8, which reach the main yard's housing through the Inferno
+ * monsters IC1-IC9 (Gobbard, IC9, the revamp's, beta 12), which reach the main yard's housing through the Inferno
  * transfer (Inferno WP 2.5). The Inferno ones come from housing only: the
  * buy list leaves them out, as their unlock is the Inferno yard's
  * (`CheckID`, `:627-633`). Room is checked against everything already in the
@@ -55,7 +55,7 @@ export const BUNKER_TYPE = 22;
 /** Monsters a Map Room 2 bunker takes (`MONSTERBUNKERPOPUP.as:48-69`). */
 export const BUNKERABLE_MONSTERS: readonly string[] = [
   "C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9", "C10", "C11", "C12", "C13", "C17",
-  "IC1", "IC2", "IC3", "IC4", "IC5", "IC6", "IC7", "IC8",
+  "IC1", "IC2", "IC3", "IC4", "IC5", "IC6", "IC7", "IC8", "IC9",
 ];
 
 /** Shiny per monster bought straight into a bunker (`MONSTERBUNKERPOPUP.as:30-46`, Inferno ids left out). */

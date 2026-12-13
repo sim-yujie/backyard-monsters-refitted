@@ -46,14 +46,14 @@ export interface SeedArgs {
 
 const INFERNO_IDS = new Set(INFERNO_MONSTER_CATALOGUE.map((entry) => entry.id));
 
-/** `IC1=6,IC2=4` as counts; an id outside IC1-IC8 or a count below 1 is refused. */
+/** `IC1=6,IC2=4` as counts; an id outside IC1-IC9 or a count below 1 is refused. */
 export const parseMonsters = (text: string): Record<string, number> => {
   const counts: Record<string, number> = {};
   for (const part of text.split(",").filter(Boolean)) {
     const [id, count] = part.split("=");
     const n = Number(count);
     if (!INFERNO_IDS.has(id) || !Number.isInteger(n) || n < 1) {
-      throw new Error(`"${part}" is not an Inferno monster and count (IC1-IC8, e.g. IC1=6)`);
+      throw new Error(`"${part}" is not an Inferno monster and count (IC1-IC9, e.g. IC1=6)`);
     }
     counts[id] = (counts[id] ?? 0) + n;
   }

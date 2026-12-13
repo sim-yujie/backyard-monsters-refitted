@@ -364,6 +364,9 @@ export class LockerTab implements MonstersTab {
         case "locked":
           state.textContent = `Needs ${this.realm === "inferno" ? this.words.locker : "Locker"} ${row.state.need}`;
           break;
+        case "pit":
+          state.textContent = `Pit floor ${row.state.floor}`;
+          break;
       }
       // The space keeps name and state two words for a screen reader; the grid ignores it.
       button.append(monsterPicture(row.monster, "small", "locker-row__picture"), name, " ", state);
@@ -392,12 +395,17 @@ export class LockerTab implements MonstersTab {
     name.textContent = monster.name;
     const facts = document.createElement("p");
     facts.className = "locker-detail__facts";
-    facts.append(
-      `${this.realm === "inferno" ? this.words.locker : "Locker"} Lv ${monster.level} · `,
-      resourceAmount("r3", monster.resource),
-      " · ",
-      iconAmount("time", duration(monster.time), { label: "Unlock time" }),
-    );
+    if (monster.pitFloor !== undefined) {
+      // Gobbard (beta 12): Moloch's Pit's reward, never sold here.
+      facts.append(`Moloch's Pit floor ${monster.pitFloor} reward`);
+    } else {
+      facts.append(
+        `${this.realm === "inferno" ? this.words.locker : "Locker"} Lv ${monster.level} · `,
+        resourceAmount("r3", monster.resource),
+        " · ",
+        iconAmount("time", duration(monster.time), { label: "Unlock time" }),
+      );
+    }
     const stats = statGrid(monsterStats(monster.id, level), this.realm);
     stats.classList.add("locker-detail__stats");
     heading.append(name, facts, stats);
@@ -426,6 +434,11 @@ export class LockerTab implements MonstersTab {
       const note = document.createElement("p");
       note.className = "locker-detail__note";
       note.textContent = `Unlocking now: ready in ${duration(state.endsAt - store.now())}.`;
+      action.append(note);
+    } else if (state.kind === "pit") {
+      const note = document.createElement("p");
+      note.className = "locker-detail__note";
+      note.textContent = `Clear floor ${state.floor} of Moloch's Pit to unlock ${monster.name}. It is not sold in the ${this.words.locker}.`;
       action.append(note);
     } else {
       const gate = startGate(monster, store);

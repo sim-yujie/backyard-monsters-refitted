@@ -435,12 +435,14 @@
   font-weight: 700;
 }
 
-.locker-row--locked .locker-row__picture {
+.locker-row--locked .locker-row__picture,
+.locker-row--pit .locker-row__picture {
   filter: grayscale(1);
   opacity: 0.55;
 }
 
-.locker-row--locked .locker-row__name {
+.locker-row--locked .locker-row__name,
+.locker-row--pit .locker-row__name {
   color: var(--colour-text-muted);
 }
 

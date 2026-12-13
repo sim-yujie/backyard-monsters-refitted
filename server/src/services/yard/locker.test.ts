@@ -149,6 +149,16 @@ describe("locker/start", () => {
     expect(messageOf(() => planLockerStart(strongbox, "IC2", NOW))).toStartWith("The Strongbox is being upgraded.");
   });
 
+  test("Gobbard (IC9) is Moloch's Pit's floor 10 reward: the Strongbox never starts or sells it", () => {
+    const strongbox = yard(4, { type: "inferno", lockerdata: { IC1: { t: 2 } } });
+    expect(refusal(() => planLockerStart(strongbox, "IC9", NOW))).toEqual([409, "pitMonster", { reason: "pitMonster", floor: 10 }]);
+    expect(refusal(() => planLockerInstant(strongbox, "IC9")).slice(0, 2)).toEqual([409, "pitMonster"]);
+    expect(messageOf(() => planLockerStart(strongbox, "IC9", NOW))).toBe("Clear Moloch's Pit floor 10 to unlock Gobbard.");
+    // Once the pit has unlocked him, he is simply unlocked.
+    const won = yard(4, { type: "inferno", lockerdata: { IC1: { t: 2 }, IC9: { t: 2 } } });
+    expect(refusal(() => planLockerStart(won, "IC9", NOW)).slice(0, 2)).toEqual([409, "alreadyUnlocked"]);
+  });
+
   test("an unlock already running keeps running while the Locker upgrades: cancel and finish still work", () => {
     const both = yard(3, { lockerdata: { C1: { t: 2 }, C5: { t: 1, s: NOW - 60, e: NOW + 600 } } });
     both.buildingdata!["1"] = { id: 1, t: LOCKER, x: 0, y: 0, l: 3, cU: 5000 };

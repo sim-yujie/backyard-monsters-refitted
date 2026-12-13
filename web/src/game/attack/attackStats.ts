@@ -359,6 +359,20 @@ export const ATTACK_MONSTER_PROPS: Readonly<Record<string, Readonly<Record<strin
     hTime: [810],
     hResource: [127500, 142800, 174000, 210000, 273000, 361200],
   },
+  IC9: {
+    range: [240],
+    speed: [1.3],
+    health: [1300],
+    damage: [700],
+    attackDelay: [90],
+    cTime: [1800],
+    cResource: [90000],
+    cStorage: [80],
+    bucket: [80],
+    targetGroup: [1],
+    hTime: [540],
+    hResource: [27000],
+  },
 };
 
 /** Every champion, keyed by `G<t>`, with the `t` a champion save entry carries. */

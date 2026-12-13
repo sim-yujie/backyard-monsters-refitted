@@ -195,3 +195,11 @@
 [data-skin="flash"] .raid-frequency--inferno .raid-frequency__hint {
   color: #6b3120;
 }
+
+/* Moloch's pit raid (beta 12): what holding it wins, under the lead. */
+.raid-alert__rule {
+  margin: 0;
+  font-weight: 700;
+  color: var(--colour-warning);
+  text-wrap: balance;
+}

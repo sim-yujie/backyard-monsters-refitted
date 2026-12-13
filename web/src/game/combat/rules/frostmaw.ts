@@ -297,7 +297,7 @@ export const WARM_BONUS_PERCENT = 25;
 
 /**
  * PLACEHOLDER list of the warm attackers ("fire, Inferno and Korath"): every
- * Inferno monster (IC1-IC8), the fireball-throwing Teratorn (C14), and Korath
+ * Inferno monster (IC1-IC9), the fireball-throwing Teratorn (C14), and Korath
  * (champion G4, his fire breath).
  */
 export const WARM_MONSTERS: ReadonlySet<string> = new Set([
@@ -309,6 +309,8 @@ export const WARM_MONSTERS: ReadonlySet<string> = new Set([
   "IC6",
   "IC7",
   "IC8",
+  // Gobbard (beta 12), the revamp's Inferno monster: magma in its throat.
+  "IC9",
   "C14",
   "G4",
 ]);

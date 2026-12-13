@@ -705,7 +705,14 @@ const flashMovement = (id) => {
   };
 };
 
+/**
+ * The revamp's own monsters, with no `CREATURELOCKER.as` entry to check their
+ * movement against (beta 12: Gobbard, IC9, a walking mortar).
+ */
+const REVAMP_MONSTERS = new Set(["IC9"]);
+
 for (const [id, stat] of Object.entries(monsterStats)) {
+  if (REVAMP_MONSTERS.has(id)) continue;
   const flash = flashMovement(id);
   if (flash.movement !== stat.movement || flash.pathing !== stat.pathing) {
     throw new Error(

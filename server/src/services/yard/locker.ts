@@ -29,7 +29,7 @@ import { yardBadRequestErr, yardRefusedErr } from "./yardErrors.js";
  *
  * **The Inferno yard** (`docs/design/inferno.md` §2.6, WP 2.2) has its own
  * Locker, `lockerdata` and `academy` on the Inferno row. The same rules run
- * there for the Inferno roster (`IC1`..`IC8`) only, priced from the
+ * there for the Inferno roster (`IC1`..`IC9`) only, priced from the
  * catalogue's `INFERNO_MONSTER_CATALOGUE`; `r3` is then Sulfur, paid from the
  * Inferno purse (`infernoView`). Spurtz (`IC1`) is always unlocked there, as
  * the Pokey is on the surface (`CREATURELOCKER.getFirstCreatureID`, `:58-66`).
@@ -228,6 +228,9 @@ export const obtainableOrThrow = (monster: string, realm: MonsterRealm = "surfac
  * (`CREATURELOCKER.as:967-981`), plus the locker itself: `400 badRequest` not
  * obtainable; `409 alreadyUnlocked` already in `lockerdata`;
  * `409 unlockRunning {monster}` another unlock (or this one) is running;
+ * `409 pitMonster {floor}` a monster only Moloch's Pit unlocks (beta 12:
+ * Gobbard, IC9, at floor 10; `pitFloor` in the catalogue, paid by the pit's
+ * landing, `pitLanding.ts`);
  * `409 noLocker` no finished Monster Locker; `409 lockerBusy {id}` the Locker
  * is being upgraded (owner, 24 Nov 2026; Flash allowed it);
  * `409 lockerLevel {have, need}`.
@@ -241,6 +244,13 @@ export const unlockGate = (save: LockerSave, monster: string): MonsterEntry => {
   const existing = save.lockerdata?.[monster];
   if (existing && running?.monster !== monster) {
     throw yardRefusedErr("alreadyUnlocked", "That monster is already unlocked.", { monster });
+  }
+  if (entry.pitFloor !== undefined) {
+    throw yardRefusedErr(
+      "pitMonster",
+      `Clear Moloch's Pit floor ${entry.pitFloor} to unlock ${entry.name}.`,
+      { floor: entry.pitFloor }
+    );
   }
   if (running) {
     throw yardRefusedErr("unlockRunning", "Another unlock is already running.", {

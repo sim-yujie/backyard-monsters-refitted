@@ -23,7 +23,7 @@ export const BUNKER_TYPE = 22;
 /** Monsters a Map Room 2 bunker takes (`client/scripts/MONSTERBUNKERPOPUP.as:48-69`). */
 export const BUNKERABLE_MONSTERS: readonly string[] = [
   "C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9", "C10", "C11", "C12", "C13", "C17",
-  "IC1", "IC2", "IC3", "IC4", "IC5", "IC6", "IC7", "IC8",
+  "IC1", "IC2", "IC3", "IC4", "IC5", "IC6", "IC7", "IC8", "IC9",
 ];
 
 /** Shiny per monster bought straight into a bunker (`MONSTERBUNKERPOPUP.as:30-46`). */

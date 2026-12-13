@@ -187,6 +187,11 @@ export interface AttackTarget {
    */
   readonly infernoTribe?: boolean;
   /**
+   * A floor of Moloch's Pit (beta 12), 1-based: fought as a Moloch tribe
+   * (`infernoTribe`), cleared at 90% damage. Absent for anything else.
+   */
+  readonly pitFloor?: number;
+  /**
    * Another player's Inferno yard from the Inferno map (Inferno WP 3.5),
    * fought as an Inferno yard with the Inferno yard's Housing Bunker army, as
    * a tribe is. Once started it counts (owner, 27 Oct), so it is saved even
