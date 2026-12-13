@@ -29,6 +29,8 @@ import {
   pendingSpace,
   previewAdd,
   previewFinish,
+  fundsFor,
+  magmaPaid,
   priceOf,
   queuedCount,
   queueRefund,
@@ -45,6 +47,7 @@ import {
   type OverdriveItem,
   type QueueStack,
 } from "@/game/monsters/hatchPlan";
+import { magmaPurse } from "@/game/monsters/hccInferno";
 import { monsterEntry } from "@/game/monsters/monsterCatalogue";
 import { monsterRealmOf, monsterWords, type MonsterRealm, type MonsterWords } from "@/game/monsters/realm";
 import { buttonUrl } from "@/game/yard/buildButtonArt";
@@ -301,6 +304,14 @@ export class HatchTab implements MonstersTab {
   private readonly addWords: HTMLElement;
   private readonly warningLine: HTMLElement;
   private readonly gateLine: HTMLElement;
+  /**
+   * The Inferno purse's Magma over Add, while the main yard's HCC offers
+   * Inferno monsters (13 Dec 2026, `hccInferno.ts`): held / cap, a meter
+   * and what this add spends of it.
+   */
+  private readonly magmaBlock: HTMLElement;
+  /** The "Inferno" heading before the Inferno monsters in the grid, built once. */
+  private divider: HTMLLIElement | null = null;
 
   /** The hatchery (or `hcc`) a batch goes to, and Finish now is for. */
   private target: HatchTarget | null = null;
@@ -481,8 +492,12 @@ export class HatchTab implements MonstersTab {
     this.warningLine.className = "hatch-add__warning";
     this.gateLine = document.createElement("p");
     this.gateLine.className = "monsters-gate hatch-add__gate";
+    this.magmaBlock = document.createElement("div");
+    this.magmaBlock.className = "hatch-magma";
+    this.magmaBlock.hidden = true;
     this.addBlock.append(
       this.toLine,
+      this.magmaBlock,
       this.stepper.element,
       this.addButton,
       this.gateLine,
@@ -515,6 +530,29 @@ export class HatchTab implements MonstersTab {
 
   private get words(): MonsterWords {
     return monsterWords(this.realm);
+  }
+
+  /**
+   * The monsters to choose from: the yard's roster, and with the main yard's
+   * HCC the Inferno monsters it hatches for Magma after them (`hccInferno.ts`).
+   */
+  private hatchRows(): HatchMonster[] {
+    return hatchMonsters(this.store.save, this.realm, this.target === "hcc");
+  }
+
+  /** True when `id` is paid in Magma from the Inferno purse here (an Inferno monster in the main yard's HCC). */
+  private paysMagma(id: string): boolean {
+    return this.yard !== null && magmaPaid(this.yard, id);
+  }
+
+  /** The realm whose icons price `id`: the Inferno's (Magma) for one paid from the purse. */
+  private realmOf(id: string): MonsterRealm {
+    return this.paysMagma(id) ? "inferno" : this.realm;
+  }
+
+  /** What `id` is paid in, as a sentence spells it: "goo", or "Magma". */
+  private gooOf(id: string): string {
+    return this.paysMagma(id) ? monsterWords("inferno").goo : this.words.goo;
   }
 
   /** Where this yard's last hatchery tab is remembered. */
@@ -633,6 +671,7 @@ export class HatchTab implements MonstersTab {
       sendPreset: (slot) => this.sendPreset(slot),
       redraw: () => this.render(),
       adding: () => this.addingSpace,
+      inferno: () => (this.monsterRows.some((row) => row.magma) ? () => this.showInferno() : null),
     });
     // The main yard's level 3 runs its outposts: the switcher needs to know which have an HCC.
     if (this.outpostRows === null && this.context.binding.store.kind === "main" && (readHatchYard(this.context.binding.store.save, 0).hcc?.level ?? 0) >= 3) {
@@ -913,7 +952,7 @@ export class HatchTab implements MonstersTab {
       if (!queue?.length || (this.clearing === "hcc") !== (yard.hcc !== null)) this.clearing = null;
     }
 
-    const monsters = hatchMonsters(store.save, this.realm);
+    const monsters = this.hatchRows();
     this.monsterRows = monsters;
     if (!this.selected || !monsters.some((row) => row.monster.id === this.selected)) {
       this.selected =
@@ -995,6 +1034,7 @@ export class HatchTab implements MonstersTab {
     this.warningLine.title = warning ?? "";
     this.warningLine.hidden = warning === null;
 
+    this.drawMagma(yard, row, preview);
     this.addingSpace = preview && row ? preview.added * row.space : 0;
     if (yard) {
       this.renderLines(yard, preview && row ? slotPreview(row.monster.id, preview) : null, preview);
@@ -1003,6 +1043,68 @@ export class HatchTab implements MonstersTab {
       this.bench?.countChanged(yard);
     }
     this.syncPending();
+  }
+
+  /**
+   * The Magma block (astra's design, 13 Dec 2026): "Magma" and the purse's
+   * held / cap, a meter of what it holds with this add's spend marked inside
+   * the fill, and "This add" with what Add would take (0 for a goo monster).
+   * Shown whenever the grid offers Inferno monsters, so the purse the top bar
+   * does not show is in sight before one is chosen.
+   */
+  private drawMagma(yard: HatchYard | null, row: HatchMonster | null, preview: AddPreview | null): void {
+    const offered = yard !== null && yard.magma !== null && this.monsterRows.some((one) => one.magma);
+    this.magmaBlock.hidden = !offered;
+    this.element.classList.toggle("hatch--magma", offered);
+    if (!offered || !yard) {
+      this.magmaBlock.replaceChildren();
+      return;
+    }
+    const { held, cap } = magmaPurse(this.store.save);
+    const spend = row?.magma && preview ? preview.cost : 0;
+    const scale = Math.max(cap, held, 1);
+
+    const head = document.createElement("span");
+    head.className = "hatch-magma__head";
+    const label = document.createElement("span");
+    label.className = "hatch-magma__label";
+    label.textContent = "Magma";
+    const purse = document.createElement("span");
+    purse.className = "hatch-magma__purse";
+    purse.append(resourceIcon("r4", { realm: "inferno" }), `${formatAmount(held)} / ${formatAmount(cap)}`);
+    head.append(label, purse);
+
+    const bar = document.createElement("span");
+    bar.className = "hatch-magma__bar";
+    bar.setAttribute("role", "meter");
+    bar.setAttribute("aria-label", "Magma");
+    bar.setAttribute("aria-valuemin", "0");
+    bar.setAttribute("aria-valuemax", String(scale));
+    bar.setAttribute("aria-valuenow", String(held));
+    bar.setAttribute(
+      "aria-valuetext",
+      `${formatAmount(held)} of ${formatAmount(cap)} Magma${spend > 0 ? `, this add spends ${formatAmount(spend)}` : ""}`,
+    );
+    const left = document.createElement("span");
+    left.className = "hatch-magma__fill";
+    left.style.width = `${+(((held - Math.min(spend, held)) / scale) * 100).toFixed(2)}%`;
+    bar.append(left);
+    if (spend > 0) {
+      const spent = document.createElement("span");
+      spent.className = "hatch-magma__spend";
+      spent.style.width = `${+((Math.min(spend, held) / scale) * 100).toFixed(2)}%`;
+      bar.append(spent);
+    }
+
+    const add = document.createElement("span");
+    add.className = `hatch-magma__add${spend > 0 ? " hatch-magma__add--on" : ""}`;
+    const words = document.createElement("span");
+    words.className = "hatch-magma__add-words";
+    words.textContent = "This add";
+    add.append(words, resourceAmount("r4", spend, { realm: "inferno" }));
+
+    this.magmaBlock.title = `Magma comes from your Inferno storage: ${formatAmount(held)} of ${formatAmount(cap)}.`;
+    this.magmaBlock.replaceChildren(head, bar, add);
   }
 
   /** The button says just "Add" (owner, 15 Nov): the line above it says where they go. */
@@ -1376,7 +1478,7 @@ export class HatchTab implements MonstersTab {
     button.dataset["focusKey"] = `now-${hatchery.id}`;
     button.setAttribute(
       "aria-label",
-      `${compact ? `${where}: ` : ""}${nameOf(monster)} hatching now. Cancel it and get the ${this.words.goo} back`,
+      `${compact ? `${where}: ` : ""}${nameOf(monster)} hatching now. Cancel it and get the ${this.gooOf(monster)} back`,
     );
     button.title = `Cancel ${nameOf(monster)} (hold for more)`;
     // Nothing on the press itself: a cancel reaches the server at once, and a
@@ -1446,7 +1548,21 @@ export class HatchTab implements MonstersTab {
       question.textContent = `Clear ${formatAmount(waiting)}?`;
       const back = document.createElement("span");
       back.className = "hatch-clear__refund";
-      back.append(resourceAmount("r4", queueRefund(queue)), " back");
+      // Goo and Magma back apart: the main yard's Inferno stacks go back to the Inferno storage.
+      const purse = this.yard ?? { magma: null };
+      const goo = queueRefund(queue, purse);
+      const magma = queueRefund(queue, purse, true);
+      if (goo > 0 && magma > 0) {
+        // Both in the room one took: short, side by side, the words on hover.
+        back.classList.add("hatch-clear__refund--two");
+        back.title = `${formatAmount(goo)} goo and ${formatAmount(magma)} Magma back`;
+        back.append(
+          resourceAmount("r4", formatShortPrice(goo)),
+          " ",
+          resourceAmount("r4", formatShortPrice(magma), { realm: "inferno" }),
+        );
+      } else if (magma > 0) back.append(resourceAmount("r4", magma, { realm: "inferno" }), " back");
+      else back.append(resourceAmount("r4", goo), " back");
       const yes = document.createElement("button");
       yes.type = "button";
       yes.className = "btn btn--danger hatch-clear__yes";
@@ -1516,7 +1632,7 @@ export class HatchTab implements MonstersTab {
     button.dataset["slot"] = String(slot);
     button.dataset["focusKey"] = `slot-${String(target)}-${slot}`;
     const name = nameOf(id);
-    button.setAttribute("aria-label", `${name}, ${count} waiting. Take one out and get its ${this.words.goo} back`);
+    button.setAttribute("aria-label", `${name}, ${count} waiting. Take one out and get its ${this.gooOf(id)} back`);
     button.title = `Take ${plural(name, 2)} out (hold for more)`;
     holdPress(button, {
       step: () => this.takeStep(target, slot, id),
@@ -1534,6 +1650,13 @@ export class HatchTab implements MonstersTab {
     button.append(badge, minus);
     const entry = monsterEntry(id);
     if (entry) button.append(monsterPicture(entry, "small", "hatch-slot__picture"));
+    // An Inferno stack in the main yard's HCC wears the Magma it was paid with (astra, 13 Dec 2026).
+    if (this.paysMagma(id)) {
+      button.classList.add("hatch-slot--inferno");
+      const magma = resourceIcon("r4", { realm: "inferno" });
+      magma.classList.add("hatch-slot__magma");
+      button.append(magma);
+    }
     const label = document.createElement("span");
     label.className = "hatch-slot__name";
     label.textContent = name;
@@ -1750,12 +1873,19 @@ export class HatchTab implements MonstersTab {
       this.gridOrder = order;
       const ids = new Set(monsters.map((row) => row.monster.id));
       for (const id of [...this.tiles.keys()]) if (!ids.has(id)) this.tiles.delete(id);
-      this.grid.replaceChildren(...monsters.map((row) => this.tile(row).item));
+      // The Inferno monsters the main yard's HCC hatches come after the rest,
+      // under their own heading (astra, 13 Dec 2026).
+      const items: HTMLElement[] = [];
+      for (const row of monsters) {
+        if (row.magma && !items.includes(this.infernoDivider())) items.push(this.infernoDivider());
+        items.push(this.tile(row).item);
+      }
+      this.grid.replaceChildren(...items);
     }
     for (const row of monsters) {
       const tile = this.tile(row);
       const { button, note } = tile;
-      const kind = `hatch-monster hatch-monster--${row.state.kind}`;
+      const kind = `hatch-monster hatch-monster--${row.state.kind}${row.magma ? " hatch-monster--inferno" : ""}`;
       if (button.className !== kind) button.className = kind;
       button.setAttribute("aria-pressed", String(row.monster.id === this.selected));
       // The tile says its price short ("468K", owner 9 Nov: easier to see), rounded up so it never looks cheaper;
@@ -1767,10 +1897,34 @@ export class HatchTab implements MonstersTab {
       const noteKey = row.state.kind === "ready" ? `ready ${row.price}` : row.state.kind;
       if (tile.noteKey !== noteKey) {
         tile.noteKey = noteKey;
-        if (row.state.kind === "ready") note.replaceChildren(resourceAmount("r4", formatShortPrice(row.price)));
+        if (row.state.kind === "ready") {
+          note.replaceChildren(resourceAmount("r4", formatShortPrice(row.price), row.magma ? { realm: "inferno" } : {}));
+        }
         else note.replaceChildren(...lockedNote(row.state.kind === "unlocking"));
       }
     }
+  }
+
+  /** The "Inferno" heading before the Inferno monsters: across the grid, a narrow card in a phone's strip. */
+  private infernoDivider(): HTMLLIElement {
+    if (this.divider) return this.divider;
+    const item = document.createElement("li");
+    item.className = "hatch__divider";
+    item.dataset["focusKey"] = "inferno";
+    const words = document.createElement("span");
+    words.className = "hatch__divider-words";
+    words.textContent = "Inferno";
+    item.append(resourceIcon("r4", { realm: "inferno" }), words);
+    item.title = "Inferno monsters: hatched with Magma from your Inferno storage, at their Inferno Academy level";
+    this.divider = item;
+    return item;
+  }
+
+  /** Brings the Inferno monsters into sight (the bench's "Inferno" button). */
+  private showInferno(): void {
+    const divider = this.divider;
+    if (!divider?.isConnected) return;
+    divider.scrollIntoView({ block: "nearest", inline: "start", behavior: "smooth" });
   }
 
   /** A monster's tile, built the first time the grid shows it; `renderGrid` fills in the rest. */
@@ -1820,6 +1974,13 @@ export class HatchTab implements MonstersTab {
     const level = document.createElement("span");
     level.className = "hatch-info__level";
     level.textContent = `Level ${row.level}`;
+    // Their level is the Inferno Academy's, not this yard's Academy (astra, 13 Dec 2026).
+    if (row.magma) {
+      const academy = document.createElement("span");
+      academy.className = "hatch-info__academy";
+      academy.textContent = monsterWords("inferno").academy;
+      level.append(" · ", academy);
+    }
     const name = document.createElement("h3");
     name.className = "hatch-info__name";
     name.textContent = monster.name;
@@ -1833,7 +1994,7 @@ export class HatchTab implements MonstersTab {
 
     // The phone bar's line: what one costs, takes and fills, as icons.
     this.infoEach.replaceChildren(
-      resourceAmount("r4", row.price, { realm: this.realm }),
+      resourceAmount("r4", row.price, { realm: this.realmOf(monster.id) }),
       " · ",
       iconAmount("time", duration(row.seconds), { label: "Time each" }),
       ...hatchRushChip(),
@@ -1852,7 +2013,7 @@ export class HatchTab implements MonstersTab {
       damage < 0
         ? [gameIcon("health", { label: "Heals" }), `+${statNumber(-damage)}`]
         : [gameIcon("damage"), statNumber(damage)],
-      [resourceIcon("r4", { realm: this.realm }), formatAmount(row.price)],
+      [resourceIcon("r4", { realm: this.realmOf(monster.id) }), formatAmount(row.price)],
       [gameIcon("housing", { label: this.realm === "inferno" ? "Space each" : "Housing each" }), String(row.space)],
       [gameIcon("time", { label: "Time each" }), duration(row.seconds), weekendChip("hatch")],
     ];
@@ -1904,6 +2065,11 @@ export class HatchTab implements MonstersTab {
     if (!limits) return [];
     if (limits.queue === 0) return [this.target === "hcc" ? "The shared queue is full." : "The queue is full."];
     if (limits.goo === 0) {
+      if (row.magma) {
+        // The Inferno purse: its cap is the Inferno storage's, not the silos'.
+        if (row.price > magmaPurse(this.store.save).cap) return ["Need more Magma storage in the Inferno"];
+        return ["Need ", resourceAmount("r4", row.price - fundsFor(yard, row.monster.id), { realm: "inferno" }), " more Magma"];
+      }
       return overCap(row.price, this.store.caps?.r4)
         ? [NEED_MORE_SILOS]
         : ["Need ", resourceAmount("r4", row.price - yard.goo), " more"];
@@ -2019,7 +2185,7 @@ export class HatchTab implements MonstersTab {
   /* ── Count and selection ────────────────────────────────────────────── */
 
   private selectedRow(): HatchMonster | null {
-    return hatchMonsters(this.store.save, this.realm).find((row) => row.monster.id === this.selected) ?? null;
+    return this.hatchRows().find((row) => row.monster.id === this.selected) ?? null;
   }
 
   private select(id: string, redraw = true): void {
@@ -2036,7 +2202,7 @@ export class HatchTab implements MonstersTab {
    * monster's tap opens the Monster Locker on it instead (owner, 15 Nov 2026).
    */
   private tapMonster(id: string): void {
-    const row = hatchMonsters(this.store.save, this.realm).find((one) => one.monster.id === id);
+    const row = this.hatchRows().find((one) => one.monster.id === id);
     if (row && row.state.kind !== "ready") {
       this.context.showTab(MonstersTabId.UNLOCK, { monster: id });
       return;
@@ -2086,9 +2252,9 @@ export class HatchTab implements MonstersTab {
         tone: "bad",
         content: [
           preview.stoppedBy === "goo"
-            ? overCap(price, this.store.caps?.r4)
+            ? overCap(price, this.store.caps?.r4) && !this.paysMagma(monster)
               ? NEED_MORE_SILOS
-              : `Not enough ${this.words.goo} for a ${nameOf(monster)}.`
+              : `Not enough ${this.gooOf(monster)} for a ${nameOf(monster)}.`
             : target === "hcc"
               ? "The shared queue is full."
               : `This ${this.words.hatchery}'s queue is full.`,
@@ -2105,8 +2271,13 @@ export class HatchTab implements MonstersTab {
       return;
     }
     this.report(result, (report) => {
-      const cost = report.cost.r4 > 0 ? [": ", resourceAmount("r4", report.cost.r4), " spent."] : ["."];
-      const why = report.stoppedBy === "goo" ? `out of ${this.words.goo}` : "the queue is full";
+      const cost =
+        (report.magma ?? 0) > 0
+          ? [": ", resourceAmount("r4", report.magma ?? 0, { realm: "inferno" }), " spent."]
+          : report.cost.r4 > 0
+            ? [": ", resourceAmount("r4", report.cost.r4), " spent."]
+            : ["."];
+      const why = report.stoppedBy === "goo" ? `out of ${this.gooOf(report.monster)}` : "the queue is full";
       return [
         `Added ${formatAmount(report.added)} of ${formatAmount(report.requested)} ${plural(nameOf(report.monster), report.requested)} — ${why}`,
         ...cost,
@@ -2118,7 +2289,7 @@ export class HatchTab implements MonstersTab {
     const result = await this.act.remove(target, slot, count);
     this.report(result, (report) => [
       `${slot === 0 ? "Cancelled" : "Took out"} ${formatAmount(report.removed)} ${plural(nameOf(report.monster), report.removed)}`,
-      ...(report.refund.r4 > 0 ? [": ", resourceAmount("r4", report.refund.r4), " back."] : ["."]),
+      ...refundWords(report),
     ]);
   }
 
@@ -2191,7 +2362,7 @@ export class HatchTab implements MonstersTab {
       const taken = Object.values(report.removed).reduce((total, n) => total + n, 0);
       return [
         `Cleared ${formatAmount(taken)} waiting`,
-        ...(report.refund.r4 > 0 ? [": ", resourceAmount("r4", report.refund.r4), " back."] : ["."]),
+        ...refundWords(report),
       ];
     });
   }
@@ -2241,6 +2412,18 @@ export class HatchTab implements MonstersTab {
     this.status.replaceChildren(...(status?.content ?? []));
   }
 }
+
+/**
+ * ": [goo] 500 back." after a removal or a clear, with the Magma the Inferno
+ * purse got back beside it (Inferno monsters on the main yard), or ".".
+ */
+const refundWords = (report: { readonly refund: { readonly r4: number }; readonly magma?: number }): (Node | string)[] => {
+  const parts: Node[] = [];
+  if (report.refund.r4 > 0) parts.push(resourceAmount("r4", report.refund.r4));
+  if ((report.magma ?? 0) > 0) parts.push(resourceAmount("r4", report.magma ?? 0, { realm: "inferno" }));
+  if (parts.length === 0) return ["."];
+  return [": ", ...parts.flatMap((part, at) => (at === 0 ? [part] : [" + ", part])), " back."];
+};
 
 /* ── Pieces ──────────────────────────────────────────────────────────────── */
 

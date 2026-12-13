@@ -17,6 +17,8 @@ import {
   planHatcheryFinish,
   planHatcheryRemove,
 } from "../../services/yard/hatchery.js";
+import { withInfernoRoster } from "../../services/yard/hccInferno.js";
+import { readPresets } from "../../services/yard/hccPresets.js";
 import { housedQuestEvents } from "../../services/quests/hooks.js";
 import { defineYardAction } from "./yardAction.js";
 
@@ -33,13 +35,16 @@ import { defineYardAction } from "./yardAction.js";
 /**
  * `POST /bm/yard/hatchery/add` — queue up to `count` of `monster` in one
  * request. In a Hatch Rush the queue hatches faster (the catch-up applies
- * it), and queueing pays the weekend's Glimmers (`services/events/weekendCoins.ts`).
+ * it). On the main yard an Inferno monster goes into the HCC for Magma once
+ * the Descent is beaten (`services/yard/hccInferno.ts`): the player's Inferno
+ * roster is read only for such an add.
  */
 export const yardHatcheryAddAction = defineYardAction({
   schema: YardHatcheryAddSchema,
-  run: ({ save, main, body, now, bonuses }) => {
+  run: async ({ save, main, body, now, bonuses, em, user }) => {
     checkRemote(save, main, body.remote);
-    return planHatcheryAdd(save, body.hatchery, body.monster, body.count, now, bonuses?.outpostHatchCost ?? 0);
+    const yard = await withInfernoRoster(em, user.userid, save, [body.monster]);
+    return planHatcheryAdd(yard, body.hatchery, body.monster, body.count, now, bonuses?.outpostHatchCost ?? 0);
   },
   outposts: "allow",
   inferno: "allow",
@@ -91,11 +96,18 @@ export const yardHccPresetSaveAction = defineYardAction({
   outposts: "allow",
 });
 
-/** `POST /bm/yard/hatchery/preset/send` (beta 9) — adds a preset to the end of the HCC's queue. */
+/**
+ * `POST /bm/yard/hatchery/preset/send` (beta 9) — adds a preset to the end of
+ * the HCC's queue. A main-yard preset may hold Inferno monsters
+ * (`hccInferno.ts`): the roster is read only when it does.
+ */
 export const yardHccPresetSendAction = defineYardAction({
   schema: YardHccPresetSendSchema,
-  run: ({ save, main, body, now, bonuses }) =>
-    planPresetSend(save, main, body.slot, body.remote, now, bonuses?.outpostHatchCost ?? 0),
+  run: async ({ save, main, body, now, bonuses, em, user }) => {
+    const home = readPresets(save.hccpresets).home[body.slot] ?? [];
+    const yard = await withInfernoRoster(em, user.userid, save, body.remote ? [] : home.map(([id]) => id));
+    return planPresetSend(yard, main, body.slot, body.remote, now, bonuses?.outpostHatchCost ?? 0);
+  },
   outposts: "allow",
 });
 

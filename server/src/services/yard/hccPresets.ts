@@ -18,6 +18,8 @@ import {
 } from "./hatchery.js";
 import { monsterEntry } from "../../game-data/monsterCatalogue.js";
 import { yardBadRequestErr, yardRefusedErr } from "./yardErrors.js";
+import { chargeMagma, infernoHatchCheck, infernoOnSurface, magmaHeld } from "./hccInferno.js";
+import { ClientSafeError } from "../../middleware/clientSafeError.js";
 
 /**
  * The Hatchery Control Centre's presets and its level 3 "run your outposts
@@ -42,6 +44,12 @@ import { yardBadRequestErr, yardRefusedErr } from "./yardErrors.js";
  * queue, each box as big as its stacks; an outpost's at most 10 boxes of 20
  * (an outpost's HCC goes to level 2). The Inferno's Incubator Control Centre
  * has none (it stays at level 1, owner 22 Nov).
+ *
+ * **Inferno monsters** (13 Dec 2026, `hccInferno.ts`): the main yard's list
+ * (`home`) may hold them, as its HCC hatches them; sending one pays Magma
+ * from the Inferno purse at its Inferno Academy level, and one the player
+ * may not hatch now (the Descent not beaten, locked in the Inferno
+ * Strongbox) is skipped like a locked monster. The outposts' list holds none.
  *
  * **Remote** (`remote` on a request naming an outpost): the main yard's HCC
  * window runs that outpost's queue from home. Allowed only while the main
@@ -73,15 +81,20 @@ export const MAX_PRESETS = hccLimits(HCC_MAX_LEVEL).presets;
 export const OUTPOST_PRESET_BOXES = 10;
 export const OUTPOST_PRESET_SIZE = STACK_SIZE;
 
-/** A monster id that is not a surface monster, or not a whole positive count, is dropped. */
-const readPreset = (raw: unknown): Preset => {
+/**
+ * A monster id that is not a surface monster (or, in the main yard's list, an
+ * Inferno one), or not a whole positive count, is dropped.
+ */
+const readPreset = (raw: unknown, inferno: boolean): Preset => {
   if (!Array.isArray(raw)) return [];
   const preset: Preset = [];
   for (const entry of raw) {
     if (!Array.isArray(entry)) continue;
     const id = typeof entry[0] === "string" ? entry[0] : "";
     const count = Math.floor(Number(entry[1]));
-    if (!inRealm(id, "surface") || !monsterEntry(id) || !(count >= 1)) continue;
+    if (!(inRealm(id, "surface") || (inferno && inRealm(id, "inferno"))) || !monsterEntry(id) || !(count >= 1)) {
+      continue;
+    }
     const last = preset.at(-1);
     if (last && last[0] === id) last[1] += count;
     else preset.push([id, count]);
@@ -91,9 +104,9 @@ const readPreset = (raw: unknown): Preset => {
 
 /** `save.hccpresets`, normalised: both lists, up to {@link MAX_PRESETS} each. */
 export const readPresets = (raw: JsonObject | null | undefined): HccPresets => {
-  const list = (value: unknown): Preset[] =>
-    Array.from({ length: MAX_PRESETS }, (_, at) => readPreset(Array.isArray(value) ? value[at] : undefined));
-  return { home: list(raw?.home), out: list(raw?.out) };
+  const list = (value: unknown, inferno: boolean): Preset[] =>
+    Array.from({ length: MAX_PRESETS }, (_, at) => readPreset(Array.isArray(value) ? value[at] : undefined, inferno));
+  return { home: list(raw?.home, true), out: list(raw?.out, false) };
 };
 
 /** The jsonb written back: trailing empty slots trimmed. */
@@ -208,7 +221,10 @@ export const planPresetSave = (
   slotOrThrow(context, slot);
   const preset: Preset = [];
   for (const [id, count] of stacks) {
-    obtainableOrThrow(id, monsterRealmOf(save));
+    // The main yard's list may hold Inferno monsters; whether one can be
+    // hatched now is the send's question (a locked one is skipped there).
+    if (context.list === "home" && infernoOnSurface(save, id)) obtainableOrThrow(id, "inferno");
+    else obtainableOrThrow(id, monsterRealmOf(save));
     const last = preset.at(-1);
     if (last && last[0] === id) last[1] += count;
     else preset.push([id, count]);
@@ -240,14 +256,26 @@ export interface PresetSendReport {
   skipped: string[];
   /** Goo charged. */
   cost: { r4: number };
+  /** Magma charged from the Inferno purse for Inferno monsters (main yard only). */
+  magma?: number;
+  /** The Inferno purse after it, when it changed. */
+  purse?: ReturnType<typeof chargeMagma>["purse"];
 }
+
+/** The Inferno check's price for `id`, or null when it may not be hatched now (skipped). */
+const infernoPriceOrSkip = (save: HatcherySave, id: string) => {
+  const checked = infernoHatchCheck(save, "hcc", id);
+  return checked instanceof ClientSafeError ? null : checked;
+};
 
 /**
  * Adds the preset in `slot` to the end of the HCC's shared queue, stack by
  * stack in order, one monster at a time as `hatchery/add` does (the goo before
  * the room; after each, the idle hatcheries take from the queue), until it is
  * all in or the queue or the goo runs out; partial by design. On an outpost a
- * Midas Council's dearer hatching applies, as on an add.
+ * Midas Council's dearer hatching applies, as on an add. An Inferno monster
+ * in the main yard's list pays Magma from the Inferno purse; short of it the
+ * send stops (`goo`), as short of goo.
  *
  * Refusals: {@link hccContext}'s; `409 presetLocked`; `409 emptyPreset`.
  */
@@ -268,21 +296,24 @@ export const planPresetSend = (
   const queueAt = hccLimits(context.level);
   const extra = yardKindOf(save) === "outpost" ? Math.max(0, outpostPercent) : 0;
   const goo = numberOf(save.resources?.r4);
+  const magmaPurse = magmaHeld(save);
   const rush = weekendBoost("hatch", now);
 
   let added = 0;
   let cost = 0;
+  let magma = 0;
   let stoppedBy: PresetSendReport["stoppedBy"] = null;
   const skipped: string[] = [];
   outer: for (const [id, count] of preset) {
-    if (Number(save.lockerdata?.[id]?.t) !== 2) {
+    const inferno = infernoOnSurface(save, id) ? infernoPriceOrSkip(save, id) : undefined;
+    if (inferno === null || (inferno === undefined && Number(save.lockerdata?.[id]?.t) !== 2)) {
       if (!skipped.includes(id)) skipped.push(id);
       continue;
     }
-    const level = levelOf(levels, id);
-    const price = byPercent(gooOf(id, level), extra);
+    const level = inferno ? inferno.level : levelOf(levels, id);
+    const price = inferno ? inferno.magma : byPercent(gooOf(id, level), extra);
     for (let n = 0; n < count; n += 1) {
-      if (cost + price > goo) {
+      if (inferno ? magma + price > magmaPurse : cost + price > goo) {
         stoppedBy = "goo";
         break outer;
       }
@@ -290,7 +321,8 @@ export const planPresetSend = (
         stoppedBy = "queue";
         break outer;
       }
-      cost += price;
+      if (inferno) magma += price;
+      else cost += price;
       added += 1;
       handOut(save, model, levels, rush);
     }
@@ -304,11 +336,13 @@ export const planPresetSend = (
     stoppedBy,
     skipped,
     cost: { r4: cost },
+    ...(magma > 0 && { magma }),
   };
   if (added === 0) return { report };
-  return {
-    report,
-    slices: { monsters: writeProduction(save.monsters, model, now) },
-    debit: { r4: cost },
-  };
+  const monsters = writeProduction(save.monsters, model, now);
+  if (magma > 0) {
+    const { iresources, purse } = chargeMagma(save, magma);
+    return { report: { ...report, purse }, slices: { monsters, iresources }, debit: { r4: cost } };
+  }
+  return { report, slices: { monsters }, debit: { r4: cost } };
 };
