@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { clearCanvasTargets, registerCanvasTarget } from "@/game/guide/targets";
 import { BobBubble } from "./BobBubble";
 import { autoSide, fitArrow, HAND_HEIGHT, HAND_WIDTH, handBox, placeArrow } from "./GuideArrow";
-import { GuideOverlay, type FrameClock } from "./GuideOverlay";
+import { covered, GuideOverlay, STRANDED_MS, type FrameClock } from "./GuideOverlay";
 import { HOLE_PADDING, panesAround } from "./Spotlight";
 
 /** The Bob kit: bubble, hand, blocker, and the overlay that puts them together (issue #227). */
@@ -188,6 +188,60 @@ describe("GuideOverlay", () => {
     expect(layer.querySelector<HTMLElement>(".guide-bob")?.hidden).toBe(true);
   });
 
+  it("lifts the blocker when a target stays missing or off the screen, so nobody is locked out", () => {
+    // tutorial-mobile, 13 Dec 2026: phones met a blocker with no hole (Fill all in the closed
+    // sheet) or a hole past the screen's edge (the drop box), and new accounts have no Skip.
+    let time = 0;
+    const clock = { ...manualClock(), now: () => time };
+    const layer = document.createElement("div");
+    document.body.append(layer);
+    const overlay = new GuideOverlay(layer, clock);
+    let rect: { left: number; top: number; width: number; height: number } | null = null;
+    registerCanvasTarget("practice-box", () => rect);
+    const spotlight = layer.querySelector<HTMLElement>(".guide-spotlight")!;
+
+    overlay.show({ text: "Tap Fill all.", target: "practice-box" });
+    time = STRANDED_MS - 1;
+    clock.tick();
+    expect(spotlight.hidden).toBe(false);
+    time = STRANDED_MS;
+    clock.tick();
+    expect(spotlight.hidden).toBe(true);
+
+    // Found again: blocked round it at once.
+    rect = { left: 100, top: 300, width: 200, height: 100 };
+    clock.tick();
+    expect(spotlight.hidden).toBe(false);
+
+    // Past the right edge counts as missing.
+    rect = { left: window.innerWidth + 10, top: 300, width: 200, height: 100 };
+    clock.tick();
+    expect(spotlight.hidden).toBe(false);
+    time += STRANDED_MS;
+    clock.tick();
+    expect(spotlight.hidden).toBe(true);
+
+    // A step with no target (Bob's Next) stays blocked however long it waits.
+    overlay.show({ text: "Welcome!" });
+    time += STRANDED_MS * 3;
+    clock.tick();
+    expect(spotlight.hidden).toBe(false);
+    overlay.destroy();
+  });
+
+  it("counts a DOM target with a window over its middle as covered", () => {
+    // A Shop opened during the raid lay over the Build button Bob pointed at next.
+    const target = document.body.appendChild(document.createElement("button"));
+    const icon = target.appendChild(document.createElement("span"));
+    const shop = document.body.appendChild(document.createElement("div"));
+    const rect = { left: 746, top: 264, width: 88, height: 116 };
+    const at = (hit: Element | null) => ({ elementFromPoint: () => hit }) as unknown as Document;
+    expect(covered({ rect, element: target }, at(icon))).toBe(false);
+    expect(covered({ rect, element: target }, at(target))).toBe(false);
+    expect(covered({ rect, element: target }, at(shop))).toBe(true);
+    expect(covered({ rect, element: null }, at(shop))).toBe(false);
+  });
+
   /** Bob's bubble laid out as the stylesheet would: bottom left, or at the top when moved. */
   const layOutBubble = (layer: HTMLElement): HTMLElement => {
     const bubble = layer.querySelector<HTMLElement>(".guide-bob")!;
@@ -228,6 +282,31 @@ describe("GuideOverlay", () => {
     overlay.show({ text: "Threads.", target: "mail-threads", block: false });
     expect(bubble.classList.contains("guide-bob--alt")).toBe(false);
     expect(bubble.style.getPropertyValue("--guide-bob-clear-top")).toBe("");
+    overlay.destroy();
+  });
+
+  it("tries the bottom edge when the usual spot and the top both cover the target, and lets taps through", () => {
+    // tutorial-mobile, 13 Dec 2026: an iPhone on its side (844 x 390), "Tap Buildings." with the
+    // Build menu open: the bubble sat on the tab in both places and took the tap.
+    const layer = document.createElement("div");
+    document.body.append(layer);
+    const overlay = new GuideOverlay(layer, manualClock());
+    const bubble = layer.querySelector<HTMLElement>(".guide-bob")!;
+    vi.spyOn(bubble, "getBoundingClientRect").mockImplementation(() => {
+      const top = bubble.classList.contains("guide-bob--low") ? 233 : 107;
+      return { left: 112, top, width: 336, height: 149, right: 448, bottom: top + 149, x: 112, y: top, toJSON: () => ({}) };
+    });
+    registerCanvasTarget("build-tab:", () => ({ left: 227, top: 133, width: 200, height: 50 }));
+
+    overlay.show({ text: "Tap Buildings.", target: "build-tab:buildings" });
+    expect(bubble.classList.contains("guide-bob--low")).toBe(true);
+    expect(bubble.classList.contains("guide-bob--through")).toBe(false);
+
+    // Covering wherever it goes (a target as tall as the screen): it stays, and lets taps through.
+    registerCanvasTarget("mail-threads", () => ({ left: 0, top: 0, width: 844, height: 390 }));
+    overlay.show({ text: "Threads.", target: "mail-threads" });
+    expect(bubble.classList.contains("guide-bob--low")).toBe(false);
+    expect(bubble.classList.contains("guide-bob--through")).toBe(true);
     overlay.destroy();
   });
 

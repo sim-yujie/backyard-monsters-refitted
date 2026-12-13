@@ -16,8 +16,10 @@ import { bucketFor } from "@/game/attack/bucket";
 import { guideBus } from "@/game/guide/guideBus";
 import { LINES } from "@/game/guide/steps";
 import { clearCanvasTargets, findTarget, TutTarget } from "@/game/guide/targets";
+import { practiceBoxCorners } from "@/game/guide/practiceBox";
 import { ArmyPanel } from "@/ui/attack/ArmyPanel";
-import { isPracticeAttack, practicePlugin } from "./practice";
+import { DockTabs } from "@/ui/attack/DockTabs";
+import { clearBand, isPracticeAttack, practicePlugin, shiftInto } from "./practice";
 
 /**
  * The camp as the server serves it (`server/src/game-data/tribes/v1/tutorial.ts`;
@@ -54,7 +56,7 @@ const targetOf = (baseid: string, mapversion: number): AttackTarget => ({
 
 const teardowns: (() => void)[] = [];
 
-const mount = (target: AttackTarget = targetOf("1", 1)) => {
+const mount = (target: AttackTarget = targetOf("1", 1), extra: Partial<AttackMounts> = {}) => {
   const session = new AttackSession({ target, seed: 1 });
   session.load({ ...tutorial, error: 0, attackid: 5 } as BaseLoadResponse);
   session.start();
@@ -76,6 +78,7 @@ const mount = (target: AttackTarget = targetOf("1", 1)) => {
     canvas: document.createElement("canvas"),
     guide,
     battleLayer: new Container(),
+    ...extra,
   } as unknown as AttackMounts;
   const teardown = practicePlugin(api as unknown as GuideApi)(mounts);
   if (teardown) teardowns.push(teardown);
@@ -87,6 +90,8 @@ const button = (panel: ArmyPanel, selector: string): HTMLButtonElement =>
   panel.element.querySelector<HTMLButtonElement>(selector)!;
 
 afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
   while (teardowns.length) teardowns.pop()?.();
   guideBus.clear();
   clearCanvasTargets();
@@ -159,5 +164,59 @@ describe("the practice attack plugin", () => {
     teardown!();
     expect(ATTACK_DROP_FILTERS).toHaveLength(0);
     expect(panel.inputFor("C1")?.disabled).toBe(false);
+  });
+  it("on an upright phone, closes the sheet for the drop and pans the box into sight", () => {
+    // tutorial-mobile, 13 Dec 2026: at 412 x 915 the camera opened with the box past the right
+    // edge, and the drop step blocks everything but the box, so it could not be panned to.
+    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
+    const rect = (left: number, top: number, right: number, bottom: number) =>
+      ({ left, top, right, bottom, width: right - left, height: bottom - top, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
+    const canvas = document.createElement("canvas");
+    vi.spyOn(canvas, "getBoundingClientRect").mockReturnValue(rect(0, 0, 412, 915));
+    const strip = document.body.appendChild(document.createElement("div"));
+    strip.className = "attack-strip";
+    vi.spyOn(strip, "getBoundingClientRect").mockReturnValue(rect(0, 0, 412, 125));
+    const hudSlot = strip.appendChild(document.createElement("div"));
+    const sheet = document.body.appendChild(document.createElement("div"));
+    sheet.className = "attack-dock attack-dock--sheet";
+    const dock = sheet.appendChild(document.createElement("div"));
+    // Open over the bottom half; the closed sheet is its tab row.
+    vi.spyOn(sheet, "getBoundingClientRect").mockImplementation(() =>
+      dockTabs.isOpen() ? rect(0, 520, 412, 915) : rect(0, 840, 412, 915),
+    );
+    const dockTabs = new DockTabs({ dock: sheet, sheet: () => true, onChange: () => {} });
+    dockTabs.add("army", { label: "Army" });
+    dockTabs.show("army");
+    const camera = new Camera({ zoom: 1 });
+    camera.resize(412, 915);
+    const left = Math.min(...practiceBoxCorners().map((corner) => corner.x));
+    camera.setPosition(left - 420, 0);
+    const { panel } = mount(targetOf("1", 1), { canvas, camera, dock, dockTabs, hudSlot } as Partial<AttackMounts>);
+    expect(findTarget(TutTarget.PRACTICE_BOX)!.rect.left).toBeGreaterThan(412);
+
+    button(panel, ".attack-army__fill-all").click();
+    vi.advanceTimersToNextFrame();
+
+    expect(dockTabs.isOpen()).toBe(false);
+    const box = findTarget(TutTarget.PRACTICE_BOX)!.rect;
+    expect(box.left).toBeGreaterThanOrEqual(0);
+    expect(box.left + box.width).toBeLessThanOrEqual(412);
+    expect(box.top).toBeGreaterThanOrEqual(125);
+    expect(box.top + box.height).toBeLessThanOrEqual(840);
+  });
+
+  it("finds the clear part of the screen around the strip and the dock", () => {
+    const screen = { left: 0, top: 0, right: 844, bottom: 390 };
+    // A side column on a phone on its side.
+    expect(clearBand(screen, { left: 0, top: 0, right: 844, bottom: 60 }, { left: 560, top: 60, right: 844, bottom: 390 })).toEqual({
+      left: 0,
+      top: 60,
+      right: 560,
+      bottom: 390,
+    });
+    // A hidden dock covers nothing.
+    expect(clearBand(screen, null, { left: 0, top: 0, right: 0, bottom: 0 })).toEqual(screen);
+    expect(shiftInto({ left: 10, top: 10, width: 20, height: 20 }, screen)).toBeNull();
+    expect(shiftInto({ left: 900, top: 100, width: 100, height: 50 }, screen)).toEqual({ x: 422 - 950, y: 195 - 125 });
   });
 });

@@ -1,4 +1,4 @@
-import { findTarget, type TargetRect } from "@/game/guide/targets";
+import { findTarget, type FoundTarget, type TargetRect } from "@/game/guide/targets";
 import { BobBubble, type BobLine } from "./BobBubble";
 import { GuideArrow, handBox, type ArrowSide } from "./GuideArrow";
 import { Spotlight } from "./Spotlight";
@@ -59,12 +59,42 @@ export const clearOfTitleRows = (bubble: DOMRect, root: ParentNode = document): 
 export interface FrameClock {
   request(callback: () => void): number;
   cancel(handle: number): void;
+  /** Milliseconds, for how long a target has been out of reach; `performance.now` when absent. */
+  now?(): number;
 }
 
 const browserClock: FrameClock = {
   request: (callback) => requestAnimationFrame(callback),
   cancel: (handle) => cancelAnimationFrame(handle),
+  now: () => performance.now(),
 };
+
+/**
+ * How long a blocking step may wait for a target that is missing or wholly
+ * off the screen before the blocker lifts, ms. A blocker with no hole and no
+ * Skip (new accounts have none since 11 Dec 2026) is a dead end: on phones
+ * the practice attack's Fill all sat in the closed sheet and its drop box
+ * past the screen's edge, and players could tap nothing at all
+ * (tutorial-mobile, 13 Dec 2026). Short waits (a menu opening) stay blocked.
+ */
+export const STRANDED_MS = 4000;
+
+/**
+ * Whether a window or anything else lies over a DOM target's middle, so a tap
+ * there would not reach it (a Shop opened during the raid, over the Build
+ * button). Bob's own bubble, hand and ring take no pointer there and do not
+ * count. A canvas target, or one whose middle is off the screen, is never
+ * covered.
+ */
+export const covered = (found: FoundTarget, root: Document = document): boolean => {
+  if (!found.element || typeof root.elementFromPoint !== "function") return false;
+  const hit = root.elementFromPoint(found.rect.left + found.rect.width / 2, found.rect.top + found.rect.height / 2);
+  return hit !== null && !found.element.contains(hit) && !hit.contains(found.element);
+};
+
+/** Whether any of a rectangle shows inside a `width` x `height` screen. */
+const onScreen = (rect: TargetRect, width: number, height: number): boolean =>
+  rect.left + rect.width > 0 && rect.top + rect.height > 0 && rect.left < width && rect.top < height;
 
 export class GuideOverlay {
   private readonly spotlight = new Spotlight();
@@ -76,6 +106,8 @@ export class GuideOverlay {
   private found = false;
   /** The bubble moved up for this step; it stays up until the next one, so it never flickers. */
   private alternate = false;
+  /** When the step's target went out of reach, or null while it is in reach. */
+  private missingSince: number | null = null;
 
   /**
    * @param layer - The overlay's `guide` layer (`overlay.ts`), above the modals.
@@ -98,7 +130,9 @@ export class GuideOverlay {
     this.step = step;
     this.found = false;
     this.alternate = false;
+    this.missingSince = null;
     this.bubble.setAlternate(false);
+    this.bubble.setLow(false);
     this.bubble.show(step);
     this.follow();
     if (this.frame === null) this.loop();
@@ -128,7 +162,13 @@ export class GuideOverlay {
     const rect = found?.rect ?? null;
 
     const place = this.arrow.pointAt(rect, step.side);
-    if (step.block === false) this.spotlight.hide();
+    const now = this.clock.now?.() ?? performance.now();
+    const reachable =
+      found !== null && rect !== null && onScreen(rect, window.innerWidth, window.innerHeight) && !covered(found);
+    if (!step.target || reachable) this.missingSince = null;
+    else this.missingSince ??= now;
+    const stranded = this.missingSince !== null && now - this.missingSince >= STRANDED_MS;
+    if (step.block === false || stranded) this.spotlight.hide();
     else this.spotlight.show(rect);
 
     // The bubble moves up out of the way when it would sit on the target or
@@ -140,9 +180,16 @@ export class GuideOverlay {
     if (rect && !this.alternate && covers(this.bubble.element.getBoundingClientRect())) {
       const box = this.bubble.element.getBoundingClientRect();
       this.bubble.setAlternate(true, clearOfTitleRows(box));
-      if (covers(this.bubble.element.getBoundingClientRect())) this.bubble.setAlternate(false);
-      else this.alternate = true;
+      if (covers(this.bubble.element.getBoundingClientRect())) {
+        // The top covers it too (a phone on its side): try the bottom edge.
+        this.bubble.setAlternate(false);
+        this.bubble.setLow(true);
+        if (covers(this.bubble.element.getBoundingClientRect())) this.bubble.setLow(false);
+        else this.alternate = true;
+      } else this.alternate = true;
     }
+    // Wherever it ends up, a bubble on the target lets the tap through to it.
+    this.bubble.setThrough(rect !== null && overlaps(rect, this.bubble.element.getBoundingClientRect()));
 
     if (rect && !this.found) step.onTargetFound?.(rect);
     this.found = rect !== null;
