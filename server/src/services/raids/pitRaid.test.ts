@@ -24,8 +24,8 @@ describe("the pit raid's army", () => {
     expect(times).toEqual(PIT_RAID_WAVES.map((wave) => dropTicks(wave.at)));
     for (const event of waves) {
       expect(event.level).toBe(PIT_RAID_LEVEL);
-      // North: the top of the screen, yard -x and -y.
-      expect(event.x).toBeLessThan(0);
+      // North: the top of the Yard Planner, yard -y, on the middle of that edge.
+      expect(Math.abs(event.x)).toBeLessThan(Math.abs(event.y) / 4);
       expect(event.y).toBeLessThan(0);
     }
     const sent: Record<string, number> = {};

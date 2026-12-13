@@ -8,15 +8,17 @@ import { YARD_MARGIN, toIso, yardSize } from "@/game/yard/YardGrid";
  * draws and words what it answered.
  */
 
-/** How far out from the plot's top corner the pit's middle stands, yard units on each axis. */
+/** How far out from the plot's north edge the pit's middle stands, yard units. */
 export const PIT_OFFSET = 240;
 
 /**
- * The middle of the pit, yard units: just outside the plot's top corner
- * (yard -x, -y), north of the yard on the screen, whatever the plot's size.
+ * The middle of the pit, yard units: outside the middle of the plot's north
+ * edge (yard 0, -y), whatever the plot's size. North is the Yard Planner's
+ * north, the top of its flat view (owner, desk pit-pick, 13 Dec 2026), which
+ * the isometric yard shows as its upper-right edge.
  */
-export const pitCentreFor = (yardWidth: number, yardHeight: number): { x: number; y: number } => ({
-  x: -yardWidth / 2 - PIT_OFFSET,
+export const pitCentreFor = (_yardWidth: number, yardHeight: number): { x: number; y: number } => ({
+  x: 0,
   y: -yardHeight / 2 - PIT_OFFSET,
 });
 
@@ -26,17 +28,22 @@ const PIT_HEADROOM = 260;
 /** The pit's picture reaches this far above its middle, world pixels. */
 const PIT_ART_TOP = 140;
 
+/** The pit's picture reaches this far to either side of its middle, world pixels. */
+const PIT_ART_HALF_WIDTH = 180;
+
 /**
  * The Inferno yard's margin while the pit shows: enough for the pit, which
  * stands outside the plot to the north, and never less than {@link YARD_MARGIN}.
  */
 export const pitYardMargin = (expansionLevel: number): number => {
   const [width, height] = yardSize(expansionLevel);
+  const extentX = (width + height) / 2;
   const extentY = (width + height) / 4;
   const centre = pitCentreFor(width, height);
   const origin = toIso(centre.x, centre.y);
+  const needX = origin.x + PIT_ART_HALF_WIDTH - extentX;
   const needY = -(origin.y - PIT_ART_TOP) - extentY;
-  return Math.max(YARD_MARGIN, Math.ceil(needY + PIT_HEADROOM));
+  return Math.max(YARD_MARGIN, Math.ceil(Math.max(needX, needY) + PIT_HEADROOM));
 };
 
 export const PIT_TITLE = "Moloch's Pit";
@@ -75,6 +82,19 @@ const MILESTONE_NAMES: Readonly<Record<string, string>> = {
   pitLantern: "the Pit Lantern decoration",
 };
 
+/** Short names for the pit map's cards and Gobbard's cage. */
+const MILESTONE_SHORT: Readonly<Record<string, string>> = {
+  IC9: "Gobbard",
+  pitLantern: "Pit Lantern",
+};
+
+/** What a milestone pays besides Shiny, short ("Gobbard", "Pit Lantern"), or null. */
+export const milestoneName = (milestone: NonNullable<PitFloorView["milestone"]>): string | null => {
+  const id = milestone.monster ?? milestone.decoration;
+  if (!id) return null;
+  return MILESTONE_SHORT[id] ?? (milestone.monster ? "New monster" : "Decoration");
+};
+
 /** A milestone's words: "25 Shiny + the Pit Lantern". */
 export const milestoneText = (milestone: NonNullable<PitFloorView["milestone"]>): string => {
   const parts = [`${milestone.shiny} Shiny`];
@@ -83,12 +103,15 @@ export const milestoneText = (milestone: NonNullable<PitFloorView["milestone"]>)
   return parts.join(" + ");
 };
 
-/** The floor row's line under its name. */
+/** The floor card's line under its name (its state shows beside the name). */
 export const floorLine = (floor: PitFloorView, state: PitFloorState): string => {
-  if (state === "cleared") return "Cleared";
-  if (state === "locked") return `Locked · clear floor ${floor.floor - 1} first`;
-  return floor.best > 0 ? `Damage dealt: ${floor.best}% · clears at 90%` : "Deal 90% damage to clear it";
+  if (state === "cleared") return "Loot and reward paid out";
+  if (state === "locked") return `Clear floor ${floor.floor - 1} first`;
+  return "Deal 90% damage to clear it";
 };
+
+/** The next floor's damage bar label: the best attack so far. */
+export const bestDamageText = (best: number): string => `Best damage: ${best}%`;
 
 export const PIT_INTRO =
   "Attack with your Compound's monsters. Deal 90% damage to clear a floor. The damage you deal to a floor stays for your next attack on it.";

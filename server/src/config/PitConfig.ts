@@ -57,10 +57,12 @@ export const PIT_RAID_WAVES: readonly PitRaidWave[] = [
 export const PIT_RAID_LEVEL = 2;
 
 /**
- * The bearing the waves come from, degrees in yard units: 225 is the top of
- * the screen (yard -x, -y), north of the yard, where the pit is.
+ * The bearing the waves come from, degrees in yard units: 270 is yard -y, the
+ * top of the Yard Planner's flat view, north of the yard, where the pit is
+ * (owner, 13 Dec 2026: north as the planner shows it, not the isometric view's
+ * top corner).
  */
-export const PIT_RAID_BEARING = 225;
+export const PIT_RAID_BEARING = 270;
 
 /** Seconds after the last wave the raiders still standing go home, as the Inferno raids' `leave`. */
 export const PIT_RAID_LEAVE_SECONDS = 180;
