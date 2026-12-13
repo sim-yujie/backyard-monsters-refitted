@@ -7,6 +7,8 @@ the sky world; Standard view; no outline), at the decoration's footprint.
       MODE plain   render/NAME/plain.png      the OSM shape alone, light clay, every part at its OSM height
       MODE styled  render/NAME/styled.png     the game model with its ground shadow (for sheets)
                    render/NAME/alone.png      the model alone (transparent), render/NAME/shadow.png its shadow alone
+      MODE shadow  render/NAME/shadow-wide.png  the shadow alone in a frame wide enough for all of it (styled's
+                   frame cut tall landmarks' shadows off in a straight line on the right; desk landmarks-r2)
       SIZE         footprint in game units (default 70: the Wonders' and Flash statues' size)
       K            render pixels per game pixel (default 4; 8 for game files)
 render/NAME/frame.json: the frame in game pixels from the footprint's top corner (the game's building origin).
@@ -1025,12 +1027,21 @@ def main():
     if styled:
         extra.append(plinth(OPTS.get("ground", "grass")))
     fr = frame_of(objs + extra)
+    if MODE == "shadow":                # the sun (to_sun in setup) throws ~0.95 game px right per px of height
+        tall = SIZE / 2 - fr[1]
+        fr = (fr[0], fr[1], fr[2] + tall * 1.1 + 8, fr[3] + tall * 0.2 + 8)
     fr = tuple(math.floor(v) if i < 2 else math.ceil(v) for i, v in enumerate(fr))
     setup(fr)
     info = dict(name=NAME, size=SIZE, k=K, frame_from_middle=fr,
                 frame_from_origin=[fr[0], fr[1] + SIZE / 2, fr[2], fr[3] + SIZE / 2], scale_wu_per_m=s)
     if MODE == "plain":
         render(OUT / "plain.png")
+    elif MODE == "shadow":
+        for o in objs:
+            o.visible_camera = False
+        for o in extra:                     # the ground slab out altogether: as a shadow-less blocker of sky light
+            o.hide_render = True            # it left a grey square on the shadow catcher, which shows round the
+        render(OUT / "shadow-wide.png")     # Classic paint's slightly smaller slab
     else:
         render(OUT / "styled.png")
         bpy.data.objects["ground"].hide_render = True

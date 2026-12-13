@@ -2,7 +2,9 @@
 
 Writes into art-samples/landmarks/game/<name>/:
   <name>.modern@2x.webp, @1.5x, @1x   the model alone, cropped, at 2 / 1.5 / 1 px per game px (as the Wonders' files)
-  <name>.modern-shadow.jpg            its rendered ground shadow on white at 1x (the game multiplies shadow JPEGs)
+  <name>.modern-shadow.jpg            its rendered ground shadow on white at 1x (the game multiplies shadow JPEGs);
+                                      also the Classic look's shadow (as the Wonders: the cast shadow of the same 3D)
+gamefiles.py --shadow NAME ...        only the shadow and its offsets
   offsets.json                        the art-row offsets: picture and shadow top-left from the building's origin
                                       (the footprint's top corner), in game px
 """
@@ -45,19 +47,42 @@ def make(name):
     for tag, f in (("2x", 2), ("1.5x", 1.5), ("1x", 1)):
         pic.resize((round(w1 * f), round(h1 * f)), Image.LANCZOS).save(out / f"{name}.modern@{tag}.webp",
                                                                        lossless=False, quality=92)
-    sh = np.asarray(Image.open(r / "shadow.png").convert("RGBA"))[:, :, 3].astype(float) / 255
-    sh = ((sh - 0.08) / 0.92).clip(0, 1)            # drop the shadow catcher's faint sky occlusion
-    sx0, sy0, sx1, sy1 = crop_box((sh * 255).astype(np.uint8), k, thr=8)
-    sh = sh[sy0:sy1, sx0:sx1]
-    img = Image.fromarray((255 * (1 - DARK * sh)).clip(0, 255).astype(np.uint8))
-    img = img.resize(((sx1 - sx0) // k, (sy1 - sy0) // k), Image.LANCZOS).convert("RGB")
-    img.save(out / f"{name}.modern-shadow.jpg", quality=90)
-    offs = dict(top=[int(fx + x0 // k), int(fy + y0 // k)], top_size_1x=[int(w1), int(h1)],
-                shadow=[int(fx + sx0 // k), int(fy + sy0 // k)], shadow_size=list(img.size))
+    offs = dict(top=[int(fx + x0 // k), int(fy + y0 // k)], top_size_1x=[int(w1), int(h1)])
+    offs.update(shadow(name))
     (out / "offsets.json").write_text(json.dumps(offs, indent=1))
     print(name, offs)
 
 
+def shadow(name):
+    """<name>.modern-shadow.jpg from the wide shadow render (MODE shadow) when there is one: the styled frame cut
+    tall landmarks' shadows off in a straight line on the right (desk landmarks-r2, 13 Dec 2026)."""
+    r = ROOT / "render" / name
+    wide = (r / "shadow-wide.png").exists()
+    fr = json.loads((r / ("frame-shadow.json" if wide else "frame-styled.json")).read_text())
+    k = fr["k"]
+    fx, fy = fr["frame_from_origin"][:2]
+    sh = np.asarray(Image.open(r / ("shadow-wide.png" if wide else "shadow.png")).convert("RGBA"))[:, :, 3]
+    sh = sh.astype(float) / 255
+    sh = ((sh - 0.08) / 0.92).clip(0, 1)            # drop the shadow catcher's faint sky occlusion
+    sh[:k, -4 * k:] = 0                             # a stray dark pixel in the frame's top right corner (Cycles)
+    sx0, sy0, sx1, sy1 = crop_box((sh * 255).astype(np.uint8), k, thr=8)
+    assert sx1 < sh.shape[1] - k and sy1 < sh.shape[0] - k, f"{name}: the shadow still reaches the frame's edge"
+    sh = sh[sy0:sy1, sx0:sx1]
+    img = Image.fromarray((255 * (1 - DARK * sh)).clip(0, 255).astype(np.uint8))
+    img = img.resize(((sx1 - sx0) // k, (sy1 - sy0) // k), Image.LANCZOS).convert("RGB")
+    out = ROOT / "game" / name
+    img.save(out / f"{name}.modern-shadow.jpg", quality=90)
+    return dict(shadow=[int(fx + sx0 // k), int(fy + sy0 // k)], shadow_size=list(img.size))
+
+
 if __name__ == "__main__":
-    for n in sys.argv[1:]:
-        make(n)
+    if sys.argv[1] == "--shadow":       # only the shadow (the pictures stay as they are)
+        for n in sys.argv[2:]:
+            f = ROOT / "game" / n / "offsets.json"
+            offs = json.loads(f.read_text())
+            offs.update(shadow(n))
+            f.write_text(json.dumps(offs, indent=1))
+            print(n, offs)
+    else:
+        for n in sys.argv[1:]:
+            make(n)
