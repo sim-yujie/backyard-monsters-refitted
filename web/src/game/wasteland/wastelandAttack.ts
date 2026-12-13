@@ -28,6 +28,8 @@ export interface WastelandTarget {
   /** Whose map: null for the player's own. */
   readonly owner: number | null;
   readonly throne: boolean;
+  /** Frostmaw is angry: towers +1 level, loot +25% (the player's trash talk after their last battle). */
+  readonly angry?: boolean;
 }
 
 /** The attack scene's target for a started Wasteland attack. */
@@ -41,7 +43,7 @@ export const wastelandTarget = (save: BaseLoadResponse, start: WastelandAttackSt
     mapversion: 1,
     load: wastelandAttackLoad(start),
     frostmaw: true,
-    wasteland: { owner: start.owner, throne: start.throne },
+    wasteland: { owner: start.owner, throne: start.throne, ...(start.angry === true && { angry: true }) },
   };
 };
 

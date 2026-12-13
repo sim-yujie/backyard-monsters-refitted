@@ -1,0 +1,26 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files).
+
+This is FINAL GAME ART for "Brimstone runes" in our game Backyard Monsters Revamped: an upgrade with 4 levels that a player carves into a building on the INFERNO yard (a dark volcanic yard of red-black rock with lava cracks). The game draws a glowing rune circle ON THE GROUND under each runed building. You paint that circle alone; the game puts it under the building.
+
+The attached images:
+- concept-sigil-ring.png: the CONCEPT the game owner picked ("Sigil Ring"): a runic circle branded into the rock around the base of the building, carved angular glyphs whose grooves glow sulfur-yellow fading to ember orange. Follow this design closely (bottom row = Classic look).
+- classic-sharp.png, classic-hall.png, classic-magma.png: REAL in-game crops of our Inferno buildings in the CLASSIC look (the 2009 Flash game: soft, grainy, dusty late-2000s pre-rendered 3D, muted and dark), standing on the real Inferno ground. The ring must look made by the same artists with the same 3D software and lie on that ground.
+
+The owner's choice adds one thing to the concept: FOUR LEVEL MARKS set into the ring that light up one per rune level, so a player reads the level at a glance.
+
+Paint a SHEET of the ring at its 4 levels. Canvas 1536x1024 split into 2 columns x 2 rows of equal cells (768x512 each):
+- Row 1, column 1: RUNE LEVEL 1. Row 1, column 2: RUNE LEVEL 2. Row 2, column 1: RUNE LEVEL 3. Row 2, column 2: RUNE LEVEL 4.
+
+The ring in every cell (keep these identical in all 4 cells):
+- Seen with the game camera: from the front, about 35 degrees above, so the circle on the ground is a flat ELLIPSE exactly twice as wide as it is tall. Same centre and same outer size in every cell: about 640 px wide and 320 px tall, centred in the cell, with clear black margin all round (nothing touches a cell edge).
+- It lies perfectly flat on the ground: a burned/carved band of angular demonic glyphs (no letters of any real alphabet, no text, no numbers), the grooves glowing sulfur yellow with a white-hot core, fading to ember orange and deep red at the edges, with a soft warm glow just around the lines and 3-8 tiny rising embers.
+- THE FOUR LEVEL MARKS: four larger ROUND sigil medallions (a small circle holding one angular glyph) set into the ring band, all on the FRONT half of the ellipse (the lower half, which a building never hides): one at the far left end of the ellipse, one at lower-left, one at lower-right, one at the far right end, evenly spaced along the lower arc. Same 4 positions, same size and same shape in every cell. Each mark is about 3 times as wide as the band.
+  - A LIT mark: a bold blazing sulfur-yellow sigil with a white-hot centre and a strong glow, the brightest thing in the picture.
+  - An UNLIT mark: the same round medallion, empty and cold: only a thin dull dark-red outline, no glow. Clearly different from a lit one even when small.
+  - Marks light from left to right: level 1 = only the far-left mark lit; level 2 = the first two lit; level 3 = three lit; level 4 = all four lit.
+- The ring grows richer with level (same outer size): level 1 = one thin glowing line with a sparse band of small glyphs, soft glow; level 2 = a slightly bolder band with more glyphs; level 3 = a double ring (two concentric bands) packed with glyphs; level 4 = a triple ring (three concentric bands), the densest glyphs, the brightest glow, a few more embers.
+
+Classic look (follow every point): the 2009 Flash pre-render style of the Classic Inferno buildings, NOT crisp modern 3D: soft, slightly grainy and dusty glow, the glyph edges a little soft, the light warmer and dimmer (more ember orange and dull gold than white-hot), muted overall like a late-2000s 3D render shrunk to sprite size; the lit marks are still clearly the brightest thing. Colours: dull gold (#E8B02A), ember orange (#E0701A), dark lava red (#8E1F0C); never pink, purple, green, blue or cyan; no neon tube look, no clean modern gloss.
+
+Background: the WHOLE sheet pure flat black (#000000) outside the glowing lines: no ground, no rock, no lava, no building, no shadow, no texture, no grid lines, no gutters, no text, no labels, no frame. Only the glowing ring and its glow on pure black (the game adds the ring onto its own ground with additive light).
+Save the final PNG as sheet.png in the current working directory.

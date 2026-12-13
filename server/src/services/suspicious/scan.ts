@@ -5,6 +5,7 @@ import { tallyOutposts } from "../maproom/v2/outpostPoints.js";
 import type { BotCheckLogRow } from "../user/botCheckLog.js";
 import { checkTimes, failedChecks, scriptFlagBlocks, type ScanCheckTimes, type ScanFailed } from "./checkTimes.js";
 import { turnstileDay, type ScanTurnstile } from "./turnstileDay.js";
+import { refusedDropFlags, type RefusedDropsDay } from "./refusedDrops.js";
 import type { PlayTurnstileCounts } from "../user/playTurnstile.js";
 import { devicesOf, devicesWhy, mostDevices, type ScanDevices } from "./devices.js";
 import { logger } from "../../utils/logger.js";
@@ -188,6 +189,11 @@ export interface ScanResult {
   readonly devices?: { readonly perAccount: Record<string, ScanDevices>; readonly most: ScanFlag[] };
   /** PC clicks with and without mouse movement first, the stillest first; absent in scans before it. */
   readonly mouse?: ScanMouse[];
+  /**
+   * Drops on buildings the server refused (patch 11.4, `refusedDrops.ts`),
+   * most first; absent in scans before it.
+   */
+  readonly drops?: ScanFlag[];
   /** For a list cut to {@link LIST_CAP} rows, how many it had ("hours.tabOpen": 2345). */
   readonly listTotals: Record<string, number>;
   /** Plain notes on what this scan could not see. */
@@ -312,6 +318,8 @@ export interface ScanOptions {
   readonly botCheckLog?: () => Promise<BotCheckLogRow[]>;
   /** The invisible Turnstile check's counts for the day (Redis); the stored ones by default. */
   readonly turnstileCounts?: (day: string) => Promise<Record<string, PlayTurnstileCounts>>;
+  /** Drops on buildings the server refused that day (Redis, patch 11.4); the stored ones by default. */
+  readonly refusedDrops?: (day: string) => Promise<Record<string, RefusedDropsDay>>;
 }
 
 const labeller = (prefix: string) => {
@@ -568,6 +576,16 @@ export const scanDay = async (em: EntityManager, options: ScanOptions): Promise<
     return {} as Record<string, PlayTurnstileCounts>;
   });
   for (const row of turnstileDay(turnstileCounts, new Set(), LIST_CAP).result.trouble) ids.add(row.userid);
+  // Drops on buildings the server refused (patch 11.4): the day's count per player.
+  const readDrops =
+    options.refusedDrops ?? (async (d: string) => (await import("./refusedDropsStore.js")).readRefusedDropsDay(d));
+  const dropCounts = await readDrops(day).catch((err) => {
+    notes.push("The refused drops could not be read.");
+    logger.warn(`Suspicious play scan: refused drops not read: ${err}`);
+    return {} as Record<string, RefusedDropsDay>;
+  });
+  const drops: ScanFlag[] = refusedDropFlags(dropCounts);
+  for (const row of drops) ids.add(row.userid);
   // Section 3: the accounts that signed in from the most networks and devices (sharing is allowed: report only).
   const many = await mostDevices(em, day, LIST_CAP);
   for (const row of many.rows) ids.add(row.userid);
@@ -722,6 +740,7 @@ export const scanDay = async (em: EntityManager, options: ScanOptions): Promise<
     },
     checks: { times: cap("checks.times", times), blocks: cap("checks.blocks", blocks), failed: cap("checks.failed", failed) },
     mouse: mouseDay.rows.map((row): ScanMouse => ({ ...row, check: "mouse", why: mouseWhy(row) })),
+    drops: cap("drops", drops),
   };
   if (mouseDay.total > LIST_CAP) listTotals["mouse"] = mouseDay.total;
   if (many.total > many.rows.length) listTotals["devices.most"] = many.total;
@@ -743,6 +762,7 @@ export const scanDay = async (em: EntityManager, options: ScanOptions): Promise<
     lists.checks.failed,
     most,
     lists.mouse,
+    lists.drops,
   ]) {
     flagsIn(rows);
   }
@@ -860,6 +880,7 @@ export interface ScanDeps {
   readonly flush: () => Promise<void>;
   readonly botCheckLog?: () => Promise<BotCheckLogRow[]>;
   readonly turnstileCounts?: (day: string) => Promise<Record<string, PlayTurnstileCounts>>;
+  readonly refusedDrops?: (day: string) => Promise<Record<string, RefusedDropsDay>>;
 }
 
 /**
@@ -883,7 +904,7 @@ export const runDailySuspiciousScan = async (deps: ScanDeps, nowMs = Date.now())
     await deps.flush();
     const em = deps.em();
     await takeEmpireSnapshot(em, day, nowMs);
-    const result = await scanDay(em, { day, partial: false, coveredHours: HOURS_IN_DAY, nowMs, botCheckLog: deps.botCheckLog, turnstileCounts: deps.turnstileCounts });
+    const result = await scanDay(em, { day, partial: false, coveredHours: HOURS_IN_DAY, nowMs, botCheckLog: deps.botCheckLog, turnstileCounts: deps.turnstileCounts, refusedDrops: deps.refusedDrops });
     const row = await storeScan(em, result, { kind: "daily", byUser: null, ranAt: new Date(nowMs), tookMs: Date.now() - started });
     await pruneSuspiciousPlay(em, day, nowMs);
     return row;
@@ -916,7 +937,7 @@ export const runScanNow = async (
     const em = deps.em();
     const day = dayOf(nowMs);
     const coveredHours = Math.max(1, Math.ceil((nowMs % DAY_MS) / 3_600_000));
-    const result = await scanDay(em, { day, partial: true, coveredHours, nowMs, botCheckLog: deps.botCheckLog, turnstileCounts: deps.turnstileCounts });
+    const result = await scanDay(em, { day, partial: true, coveredHours, nowMs, botCheckLog: deps.botCheckLog, turnstileCounts: deps.turnstileCounts, refusedDrops: deps.refusedDrops });
     const row = await storeScan(em, result, { kind: "manual", byUser, ranAt: new Date(nowMs), tookMs: Date.now() - started });
     return { busy: false, row };
   } finally {

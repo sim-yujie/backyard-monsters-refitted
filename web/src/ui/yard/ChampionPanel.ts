@@ -17,6 +17,7 @@ import { KRALLEN_ID } from "@/game/combat/rules/champions";
 import type { ChampionStance } from "@/game/combat/rules";
 import { championNature, STANCE_NAMES } from "@/game/yard/championBrain";
 import { CHAMPION_CATALOGUE, type ChampionEntry } from "@/game/yard/championCatalogue";
+import { championStory } from "@/game/yard/championStories";
 import {
   CHAMPION_CHAMBER_TYPE,
   CHAMPION_NAME_MAX,
@@ -125,6 +126,8 @@ export class ChampionPanel {
   private refreshedStarving = false;
   /** The Mode tab shown, and for which champion type: kept over redraws. */
   private modeTab: { readonly t: number; readonly stance: ChampionStance } | null = null;
+  /** Champions (by id) showing their Story rather than their Stats: kept over redraws. */
+  private readonly stories = new Set<string>();
 
   constructor(options: ChampionPanelOptions) {
     this.store = options.store;
@@ -500,11 +503,34 @@ export class ChampionPanel {
     words.append(health);
 
     // The next level's picture on the feeds bar says what the arrows mean: the words for screen readers only.
-    const stats = statsBlock(view);
-    const arrows = stats.querySelector<HTMLElement>(".champion__note--arrows");
-    if (arrows) unseen(arrows);
-    header.append(portrait(championPicture(view.entry, view.level), "champion__picture"), words, stats, ...this.acts(view));
+    const about = this.about(view, true);
+    header.append(portrait(championPicture(view.entry, view.level), "champion__picture"), words, about, ...this.acts(view));
     return header;
+  }
+
+  /**
+   * Stats | Story ({@link aboutBlock}). Only the block redraws on a switch, so
+   * the rest of the cage keeps its focus and armed buttons; the story then
+   * scrolls fully into sight.
+   */
+  private about(view: ChampionView, hideArrows: boolean): HTMLElement {
+    const id = view.entry.id;
+    const draw = (): HTMLElement => {
+      const fresh = aboutBlock(view, this.stories.has(id) ? "story" : "stats", (pick) => {
+        if (pick === "story") this.stories.add(id);
+        else this.stories.delete(id);
+        const next = draw();
+        block.replaceWith(next);
+        block = next;
+        next.querySelector<HTMLElement>(`[data-about="${pick}"][role="tab"]`)?.focus({ preventScroll: true });
+        next.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+      });
+      const arrows = hideArrows ? fresh.querySelector<HTMLElement>(".champion__note--arrows") : null;
+      if (arrows) unseen(arrows);
+      return fresh;
+    };
+    let block = draw();
+    return block;
   }
 
   private renameForm(view: ChampionView): HTMLElement {
@@ -752,7 +778,7 @@ export class ChampionPanel {
       strength.title = "How much more monsters near Krallen loot in attacks";
       words.append(aura, strength);
     }
-    words.append(statsBlock(view));
+    words.append(this.about(view, false));
     header.append(portrait(championPicture(view.entry, view.level), "champion__picture"), words);
     block.append(heading("Your second champion"), header);
     const health = document.createElement("p");
@@ -1008,6 +1034,57 @@ export const statsBlock = (view: ChampionView): HTMLElement => {
     wrap.append(arrows);
   }
   return wrap;
+};
+
+export type AboutView = "stats" | "story";
+
+/**
+ * Stats | Story (owner, 13 Dec 2026, beta 12): a two-way switch over the
+ * stats, Stats first and shown by default; Story shows the champion's story
+ * (`championStories.ts`) in the stats' place. A champion with no story gets
+ * the stats alone, no switch.
+ */
+export const aboutBlock = (view: ChampionView, shown: AboutView, onPick: (pick: AboutView) => void): HTMLElement => {
+  const story = championStory(view.entry.id);
+  if (!story) return statsBlock(view);
+  const block = document.createElement("div");
+  block.className = "champion__about";
+  block.dataset["about"] = shown;
+  const tabs = document.createElement("div");
+  tabs.className = "champion__about-tabs";
+  tabs.setAttribute("role", "tablist");
+  tabs.setAttribute("aria-label", `${view.entry.name}: stats or story`);
+  const picks = [
+    ["stats", "Stats"],
+    ["story", "Story"],
+  ] as const;
+  for (const [pick, label] of picks) {
+    const tab = document.createElement("button");
+    tab.type = "button";
+    tab.className = "champion__about-tab";
+    tab.dataset["about"] = pick;
+    tab.setAttribute("role", "tab");
+    tab.setAttribute("aria-selected", String(pick === shown));
+    tab.textContent = label;
+    tab.addEventListener("click", () => {
+      if (pick !== shown) onPick(pick);
+    });
+    tabs.append(tab);
+  }
+  const panel = document.createElement("div");
+  panel.className = "champion__about-panel";
+  panel.setAttribute("role", "tabpanel");
+  panel.setAttribute("aria-label", shown === "story" ? `${view.entry.name}'s story` : "Stats");
+  if (shown === "story") {
+    const text = document.createElement("p");
+    text.className = "champion__story";
+    text.textContent = story;
+    panel.append(text);
+  } else {
+    panel.append(statsBlock(view));
+  }
+  block.append(tabs, panel);
+  return block;
 };
 
 /** What the tick compares to decide whether the body must be rebuilt. */

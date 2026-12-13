@@ -132,12 +132,12 @@ describe.skipIf(!dbName)("the Frozen Wasteland on a real database", () => {
       em().transactional((tx) =>
         landWastelandYard(tx, { attackerId: OWNER, ownerId: OWNER, runStart: RUN, baseid: "301", damage, health, loot: { ...NO_LOOT, r1: 10 }, now: NOW })
       );
-    expect(await land(50, { "3": 100 })).toEqual({ cleared: false, throneCleared: false, helperShiny: 0, prize: { glimmers: 0, shiny: 0 } });
+    expect(await land(50, { "3": 100 })).toEqual({ cleared: false, throneCleared: false, mapCleared: false, helperShiny: 0, prize: { glimmers: 0, shiny: 0 } });
     const again = await wastelandAttackGate(em(), { attackerId: OWNER, ownerId: OWNER, baseid: "301", now: NOW, window: WINDOW });
     expect(again.kept).toEqual({ health: { "3": 100 }, looted: { r1: 10, r2: 0, r3: 0, r4: 0 }, damage: 50 });
     // The owner's own clear of a Drift yard pays its 10 Glimmers, once (owner, 11 Dec 2026).
-    expect(await land(95, {})).toEqual({ cleared: true, throneCleared: false, helperShiny: 0, prize: { glimmers: 10, shiny: 0 } });
-    expect(await land(95, {})).toEqual({ cleared: false, throneCleared: false, helperShiny: 0, prize: { glimmers: 0, shiny: 0 } });
+    expect(await land(95, {})).toEqual({ cleared: true, throneCleared: false, mapCleared: false, helperShiny: 0, prize: { glimmers: 10, shiny: 0 } });
+    expect(await land(95, {})).toEqual({ cleared: false, throneCleared: false, mapCleared: false, helperShiny: 0, prize: { glimmers: 0, shiny: 0 } });
     const coins = await sql<{ amount: number; award_key: string }>(`SELECT amount, award_key FROM bym.event_coin_log WHERE userid = ?`, [OWNER]);
     expect(coins).toEqual([{ amount: 10, award_key: `wasteland:${RUN}:301` }]);
     expect((await readWasteland(em(), OWNER)).cleared["301"]).toBe(NOW);
@@ -174,7 +174,7 @@ describe.skipIf(!dbName)("the Frozen Wasteland on a real database", () => {
       landWastelandYard(tx, { attackerId: FRIEND, ownerId: OWNER, runStart: RUN, baseid: "304", damage: 92, health: {}, loot: NO_LOOT, now: NOW })
     );
     // The helper's Shiny only: no clear prize for a friend, and none for the owner either.
-    expect(report).toEqual({ cleared: true, throneCleared: false, helperShiny: 5, prize: { glimmers: 0, shiny: 0 } });
+    expect(report).toEqual({ cleared: true, throneCleared: false, mapCleared: false, helperShiny: 5, prize: { glimmers: 0, shiny: 0 } });
     expect(await sql(`SELECT 1 FROM bym.event_coin_log WHERE userid IN (${list})`)).toEqual([]);
     expect(await credits(FRIEND)).toBe(before + 5);
     const after = await readWasteland(em(), OWNER);

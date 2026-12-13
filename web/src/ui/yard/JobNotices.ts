@@ -84,6 +84,8 @@ const NOUNS: Readonly<Record<string, readonly [string, string]>> = {
   upgrade: ["upgrade", "upgrades"],
   build: ["build", "builds"],
   fortify: ["fortification", "fortifications"],
+  // An Inferno yard's fortify (beta 12; the catch-up's `detail.rune`).
+  rune: ["Brimstone rune", "Brimstone runes"],
   unlock: ["unlock", "unlocks"],
   train: ["training", "trainings"],
   research: ["research", "researches"],
@@ -306,9 +308,12 @@ const labelOf = (job: CompletedJob): JobNoticeItem => {
   }
   const buildingId = typeof job.id === "number" ? job.id : null;
   const name = job.t === null ? String(job.id) : typeName(job.t);
-  const detail = job.detail as { level?: unknown; fort?: unknown };
+  const detail = job.detail as { level?: unknown; fort?: unknown; rune?: unknown };
   const level = typeof detail.level === "number" ? detail.level : null;
   const fort = typeof detail.fort === "number" ? detail.fort : null;
+  if (job.kind === "fortify" && typeof detail.rune === "number") {
+    return { label: `${name} (rune ${detail.rune})`, buildingId };
+  }
   if (job.kind === "fortify" && fort !== null) {
     return { label: `${name} (fortification ${fort})`, buildingId };
   }
@@ -328,9 +333,12 @@ export const groupCompletedJobs = (completed: readonly CompletedJob[]): JobNotic
   const byKind = new Map<string, JobNoticeItem[]>();
   for (const job of completed) {
     if (job.kind === STARTER_BASE || job.kind === CHAMPION_HATCH || isServerNotice(job)) continue;
-    const items = byKind.get(job.kind) ?? [];
+    // An Inferno yard's fortify is a Brimstone rune (beta 12): its own group.
+    const kind =
+      job.kind === "fortify" && typeof (job.detail as { rune?: unknown }).rune === "number" ? "rune" : job.kind;
+    const items = byKind.get(kind) ?? [];
     items.push(labelOf(job));
-    byKind.set(job.kind, items);
+    byKind.set(kind, items);
   }
   const sumOf = (kind: string): number =>
     completed.reduce((sum, job) => (job.kind === kind ? sum + countOf(job) : sum), 0);

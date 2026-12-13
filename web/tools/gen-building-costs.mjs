@@ -464,6 +464,15 @@ const REVAMP_DECORATIONS = [
   // Frostmaw's trophy (owner's pick, 8 Dec 2026, desk card frost-trophy): the prize for beating the
   // Christmas chain's step 5, never sold.
   [237, "bdg_krampusskullshrine"],
+  // Glimmer landmarks (beta 12, owner desk 12 Dec 2026): Premium, from OpenStreetMap building shapes.
+  [238, "bdg_colosseum"],
+  [239, "bdg_stonehenge"],
+  [240, "bdg_stbasils"],
+  [241, "bdg_angkorwat"],
+  [242, "bdg_pisa"],
+  [243, "bdg_parthenon"],
+  [244, "bdg_himeji"],
+  [245, "bdg_templeofheaven"],
 ];
 for (const [id, name] of REVAMP_DECORATIONS) {
   if (entries.some((one) => one.id === id)) throw new Error(`YARD_PROPS.as already has a type ${id}`);
@@ -854,6 +863,45 @@ for (const [table, file, steps] of [
     block.steps.push({ r1: one.cost, r2: one.cost, r3: 0, r4: 0, time: one.time, re: [[UNDER_HALL, 1, one.hall]] });
   }
   block.biggerYard = "levels 4-5 and 320 Blocks beta 12";
+}
+
+/* ── Brimstone runes (owner, 5 Dec 2026, beta 12) ─────────────────────────────
+ *
+ * The Inferno's own ladder in place of the surface's Fortify (desk
+ * inferno-numbers, "runes=health"): four rune levels on the Under Hall, the
+ * Resource Pods and the Sharpshooter, Blast, Quake and Magma Towers, each
+ * needing Under Hall 7, 8, 9 and 10 in turn. They ride the fortify ladder
+ * (`fortify` here, `fort` and its `cF` countdown on the building), so the
+ * worker, cancel, speed-up and catch-up rules are Fortify's; what a rune does
+ * in a fight is the combat rules' (`runeHealthPercent`, `runeSlowPercent`,
+ * `stats.ts`). Prices are the draft's (review-desk/drafts/inferno-numbers.md
+ * §5): rune 1 below, rune 2 x2.5, rune 3 x5, rune 4 x10, Bone / Coal /
+ * Sulfur / Magma; times per row. Flash's Inferno had no fortify ladder at all
+ * (no `can_fortify` in `INFERNOYARDPROPS.as`).
+ */
+const RUNE_SCALE = [1, 2.5, 5, 10];
+const RUNE_HALLS = [7, 8, 9, 10];
+const RUNE_LADDERS = [
+  // [types, rune 1 price, times]
+  [[21, 130], [250000, 250000, 125000, 125000], [21600, 43200, 86400, 172800]],
+  [[129, 132], [400000, 400000, 200000, 200000], [21600, 43200, 86400, 172800]],
+  [[UNDER_HALL], [500000, 500000, 250000, 250000], [43200, 86400, 172800, 345600]],
+  [[6], [100000, 100000, 0, 50000], [10800, 21600, 43200, 86400]],
+];
+for (const [types, price, times] of RUNE_LADDERS) {
+  for (const type of types) {
+    const entry = infernos.find((one) => one.id === type);
+    if (!entry) throw new Error(`INFERNOYARDPROPS.as: no entry ${type} for a Brimstone rune`);
+    if (entry.fortify.length > 0) throw new Error(`INFERNOYARDPROPS.as:${entry.line}: id ${type} already fortifies`);
+    entry.fortify = RUNE_SCALE.map((scale, k) => ({
+      r1: price[0] * scale,
+      r2: price[1] * scale,
+      r3: price[2] * scale,
+      r4: price[3] * scale,
+      time: times[k],
+      re: [[UNDER_HALL, 1, RUNE_HALLS[k]]],
+    }));
+  }
 }
 
 /* ── Emit ─────────────────────────────────────────────────────────────────── */

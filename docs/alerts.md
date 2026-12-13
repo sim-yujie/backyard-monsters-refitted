@@ -88,6 +88,9 @@ Two exceptions, both the owner's choice:
   lines that were reported or flagged, and the reasons moderators gave. They
   never carry an email, an IP address or its hash, a device, or a photo.
 
+- The global chat bridge (2026-12-12, below) carries every global chat
+  line as players see it, with the speaker's chat name and level.
+
 Because that is player-written text and names, the Privacy Policy lists
 Telegram among the outside services and says what it sees
 (`web/privacy.html`, section 3; earlier notes also name
@@ -198,3 +201,66 @@ In the GitHub repository (Settings > Secrets and variables > Actions):
 
 To stop alerts: remove the two lines from `production.env` and restart the
 game server; set `UPTIME_CHECK` to `off` (or delete it) on GitHub.
+
+## Global chat bridge (owner, 12 Dec 2026, beta 12)
+
+Every line said in **global chat** goes to the owner's Telegram, and what
+the owner sends back is posted in global chat as the owner's GM account,
+with the GM chip (`server/src/services/telegramBridge/`). Alliance, country
+and Inferno rooms are not sent. A line the chat filter hid from others is
+not sent; a line it cut is sent as players saw it.
+
+It uses **its own bot**, not the alerts bot: alerts would drown in chat
+lines, and the alerts' chat-id lookup (`getUpdates`) would fight the
+bridge's long poll for the bot's messages.
+
+- **Game → Telegram.** The bridge listens to the global room's Redis
+  channel, so it hears every chat server. "`[45] Bob: hello`", "`[60] Sim
+  (GM): ...`", "`(Mod)`" for moderators. At most one Telegram message a
+  second (Telegram's limit for one chat): lines that come meanwhile go
+  together, up to 40 lines and 4,096 characters a message. Telegram's
+  "slow down" is obeyed; Telegram down: the lines wait and are tried again
+  after 2 s, 4 s, ... up to a minute. At most 300 lines wait; past that the
+  oldest are left out and the next message says how many. The GM's own
+  lines typed in the game are sent too; lines the bridge posted are not
+  sent back.
+- **Telegram → game.** Long polling (`getUpdates`, held up to 50 s): no
+  public address, no Caddy route, no webhook secret, and it works the same
+  on a test server. Only `TELEGRAM_CHAT_BRIDGE_CHAT_ID` may post; any other
+  chat is logged ("ignored a message from chat ...") and gets no answer.
+  A text message goes through the chat server's own path
+  (`chat/chatGameTeamPost.ts`): word filter, chat log, room history, GM
+  chip, the half-second limit. Posted: the message gets a 👍. Not posted,
+  the bot answers why: not text, over 200 characters, older than 10
+  minutes (the server was away), the switch is off, the GM account is
+  muted. Replying to a forwarded line starts the chat line with
+  `@name` (a message with several speakers: quote part of the line with
+  Telegram's "Reply with quote"). `/start` or any command gets the help.
+- **Where it got to** (Telegram's update offset) is kept in Redis
+  (`telegram-bridge:offset`), so a restart neither repeats nor loses a
+  message. **One server at a time** runs it, the one holding the Redis
+  lease `telegram-bridge:lease` (30 s, renewed every 10 s, handed over at
+  once on a release's stop).
+- **Never crashes chat.** Every Telegram failure is caught, logged (the
+  first, then every tenth in a row) and tried again later. The token is cut
+  out of every error and never logged.
+- **Dashboard.** Chat page, "Telegram bridge": On/Off for both ways (kept
+  in `bym.game_setting` `telegram_bridge`; every chat server hears a change
+  at once), whether this server has the settings and why not, when
+  Telegram last answered, the last problem, and counts since start.
+
+| Name | What | Default |
+|---|---|---|
+| `TELEGRAM_CHAT_BRIDGE_TOKEN` | the bridge bot's token from BotFather | none: bridge off |
+| `TELEGRAM_CHAT_BRIDGE_CHAT_ID` | the owner's private chat with that bot | none: bridge off |
+| `TELEGRAM_CHAT_BRIDGE_GM_USERID` | the account replies are posted as; must be in `ADMIN_USER_IDS` | the only `ADMIN_USER_IDS` account |
+| `TELEGRAM_CHAT_BRIDGE_API_URL` | Telegram's address (tests point it at a fake) | `https://api.telegram.org` |
+
+Do not pass the token through `release.sh --env`: the release log prints the
+values it sets. Put it in `production.env` on the server by hand.
+
+Load: whatever the chat's size, at most one outgoing message a second and
+one held request to Telegram; one extra Redis connection and one Redis
+write per batch of the owner's messages. At 40,000 daily players the cost
+is the owner's phone, not the server: a busy global chat is up to 3,600
+messages an hour, so mute the bot's chat in Telegram if it buzzes too much.

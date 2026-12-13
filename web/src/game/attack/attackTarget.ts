@@ -313,6 +313,9 @@ export const setViewTarget = (target: ViewTarget): void => {
   viewTarget = target;
 };
 
+/** The pending view target, left in place: the yard scene has not taken it yet. */
+export const peekViewTarget = (): ViewTarget | null => viewTarget;
+
 /**
  * Takes the pending view target, clearing it. Null means the yard scene opens
  * the player's own yard, as it always did.

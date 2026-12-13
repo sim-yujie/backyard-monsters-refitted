@@ -148,7 +148,7 @@ describe.skipIf(!dbName)("the Suspicious play scan on a real database", () => {
     await sql(`INSERT INTO bym.empire_snapshot (day, userid, points, rank, outposts) VALUES (?, ?, 10, 900, 0)`, [dayBefore, JUMPER]);
     await takeEmpireSnapshot(orm.em.fork(), DAY, T0 + 24 * HOUR);
 
-    const result = await scanDay(orm.em.fork(), { day: DAY, partial: false, coveredHours: 24, botCheckLog: async () => [], turnstileCounts: async () => ({}) });
+    const result = await scanDay(orm.em.fork(), { day: DAY, partial: false, coveredHours: 24, botCheckLog: async () => [], turnstileCounts: async () => ({}), refusedDrops: async () => ({}) });
     const name = (userid: number) => result.players[String(userid)]?.username;
 
     expect(result.scripts.even.map((f) => f.userid)).toEqual([CLICKER]);
@@ -196,7 +196,7 @@ describe.skipIf(!dbName)("the Suspicious play scan on a real database", () => {
   });
 
   test("the daily scan claims yesterday once, after 00:02 UTC", async () => {
-    const deps = { em: () => orm.em.fork(), flush: async () => {}, botCheckLog: async () => [], turnstileCounts: async () => ({}) };
+    const deps = { em: () => orm.em.fork(), flush: async () => {}, botCheckLog: async () => [], turnstileCounts: async () => ({}), refusedDrops: async () => ({}) };
     const after = Date.parse("2031-03-11T00:03:00Z");
     expect(await runDailySuspiciousScan(deps, Date.parse("2031-03-11T00:01:00Z"))).toBeNull();
     const row = await runDailySuspiciousScan(deps, after);
@@ -265,7 +265,10 @@ describe.skipIf(!dbName)("the Suspicious play scan on a real database", () => {
         "not-a-number": ts(1, 1, 0, null),
       };
     };
-    const result = await scanDay(orm.em.fork(), { day, partial: false, coveredHours: 24, botCheckLog: async () => log, turnstileCounts });
+    const result = await scanDay(orm.em.fork(), { day, partial: false, coveredHours: 24, botCheckLog: async () => log, turnstileCounts, refusedDrops: async (d: string) => {
+      expect(d).toBe(day);
+      return { [String(LONG)]: { drops: 3, attacks: 1 } };
+    } });
 
     // Part 2: "failed check" with its time, and the Turnstile counts (record only).
     expect(result.checks?.failed?.map((f) => f.userid)).toEqual([SHARE_C]);
@@ -290,6 +293,8 @@ describe.skipIf(!dbName)("the Suspicious play scan on a real database", () => {
     expect(result.checks?.blocks.map((f) => f.userid)).toEqual([LONG]);
     expect(result.checks?.blocks[0]!.why).toContain("1 sign-in refused (07:00 UTC); browser: HeadlessChrome/131");
     expect(result.scripts.botChecks[0]!.why).toContain("12+ hours of play in a day");
+    // Drops on buildings the server refused (patch 11.4).
+    expect(result.drops).toEqual([{ userid: LONG, check: "refusedDrops", why: "3 drops on buildings refused in 1 attack" }]);
     // Everyone those lists name is kept with the scan; still no address or hash.
     for (const id of [SHARE_C, CLICKER, LONG]) expect(result.players[String(id)]?.username).toBe(`sustest_${id}`);
     const stored = JSON.stringify(result);
