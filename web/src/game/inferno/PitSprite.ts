@@ -2,7 +2,7 @@ import { Assets, Container, Sprite, Text, type Texture } from "pixi.js";
 import { classicLook } from "@/game/classicLook";
 import { depthKey, yardToWorld, type YardBounds } from "@/game/yard/YardGrid";
 import { artUrl } from "../../artUrl";
-import { pitCentreFor } from "./pitText";
+import { PIT_ART_TOP, pitCentreFor } from "./pitText";
 
 /**
  * Moloch's Pit on the Inferno yard (beta 12), north of the plot, in the
@@ -12,8 +12,9 @@ import { pitCentreFor } from "./pitText";
  * sized and placed as the round 2 mock-ups the owner picked from
  * (`.pit-shots/r3/tools/make_pit_art.py` makes the files).
  *
- * Each picture is `@2x` (2 px per yard-world unit) and holds the rift over
- * its own soft shadow; `x`, `y` is the pit's middle in the picture.
+ * Each picture is `@2x` (2 px per yard-world unit; Pixi reads the `@2x` and
+ * draws it at half its pixel size, so the sprite needs no scale) and holds the
+ * rift over its own soft shadow; `x`, `y` is the pit's middle in the picture.
  * Like the cave it is no building of the save, so it stands among the
  * buildings as a guest (`YardRenderer.standAmongBuildings`).
  */
@@ -46,8 +47,6 @@ export const pitPicture = (open: boolean, classic: boolean = classicLook()): Pit
 /** The pictures' px per world unit. */
 const ART_SCALE = 2;
 
-/** How far the rift's top stands above its middle, world units (the label sits just over it). */
-const ART_TOP = 236;
 
 export class PitSprite {
   readonly view = new Container();
@@ -66,8 +65,7 @@ export class PitSprite {
   constructor(open: boolean) {
     this.view.eventMode = "none";
     this.label.anchor.set(0.5, 1);
-    this.label.position.set(0, -ART_TOP);
-    this.art.scale.set(1 / ART_SCALE);
+    this.label.position.set(0, -PIT_ART_TOP);
     this.art.visible = false;
     this.view.addChild(this.art, this.label);
     this.setOpen(open);

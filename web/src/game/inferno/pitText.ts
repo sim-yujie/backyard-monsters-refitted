@@ -25,11 +25,15 @@ export const pitCentreFor = (_yardWidth: number, yardHeight: number): { x: numbe
 /** Grass beyond the pit's picture, so the camera can bring it in from the world's edge. */
 const PIT_HEADROOM = 260;
 
-/** The pit's picture reaches this far above its middle, world pixels. */
-const PIT_ART_TOP = 140;
+/**
+ * The pit's picture reaches this far above its middle, world pixels (the
+ * Cinder Rift files, `PitSprite.ts`: 535 x 420 world, the middle 232 down;
+ * its name sits just over it).
+ */
+export const PIT_ART_TOP = 236;
 
 /** The pit's picture reaches this far to either side of its middle, world pixels. */
-const PIT_ART_HALF_WIDTH = 180;
+const PIT_ART_HALF_WIDTH = 276;
 
 /**
  * The Inferno yard's margin while the pit shows: enough for the pit, which
