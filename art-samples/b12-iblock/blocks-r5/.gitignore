@@ -1,0 +1,9 @@
+# blocks-r5: keep sol's prompts, logs, refs and sheets (big PNG sheets as .webp copies), the cuts stay local
+!*.png
+!*.webp
+!*.txt
+!*.log
+!*.mjs
+*/sheet.png
+*/cut/
+refs/healthy-sheet.png

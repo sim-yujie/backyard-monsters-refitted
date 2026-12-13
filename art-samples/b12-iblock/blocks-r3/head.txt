@@ -1,0 +1,12 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files). Do not write code.
+
+This is a CONCEPT SHEET for new art in the isometric strategy game Backyard Monsters Revamped. The attached images are REAL game art:
+- ref-overworld-modern.png and ref-overworld-flash.png: the NORMAL world's wall block, levels 1 to 5 (Modern 3D look and old Flash look). THIS IS THE YARDSTICK: every level is a completely different MATERIAL that you recognise at a glance even at tiny size: 1 a wooden crate, 2 grey concrete, 3 white patterned stone, 4 bright gold with gold pyramid spikes, 5 black diamond rock. Each step changes colour, value and surface totally.
+- ref-inferno-blocks1-3.png: the Inferno's wall BLOCK (the monsters' underground lava world) today, levels 1-3 (clean 3D renders, 3x): 1 a low mound of lava rock, 2 a low dark stone slab with a cross, 3 a grey steel cube with 3x3 steel pyramid spikes on top. Also completely different from each other.
+- base-l3.png: the Inferno level 3 block alone, enlarged 4x: the exact camera and square footprint every new level keeps.
+- ref-underhall7-10.png: the Inferno's town hall (the Under Hall) levels 7-10, the approved "Rising Forge" look the blocks stand beside (blackened riveted steel, brass and copper, teal stone, bone horns, orange lava glow).
+
+The Inferno Block now goes to levels 4 and 5. The owner REJECTED the last designs because "4 and 5 look too similar, same for 3 and 4. Compare to how drastic the changes are for overworld." A level 4 that is "level 3 plus rivets/bands/grilles" FAILS. A level 5 that is "level 4 plus more" FAILS.
+So each LADDER below (level 3 -> 4 -> 5) changes, at EVERY step, BOTH:
+- the MATERIAL (a different main colour and value: e.g. grey steel -> warm gold-brass -> glossy black obsidian; you must be able to tell the level from the colour alone at 44 px), and
+- the SILHOUETTE (different top shape: spikes, crenellations, horns, crystal crown, a different height).

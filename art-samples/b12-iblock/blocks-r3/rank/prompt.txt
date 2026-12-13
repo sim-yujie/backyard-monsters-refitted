@@ -1,0 +1,12 @@
+You are the art director for the isometric strategy game Backyard Monsters Revamped. Do not write code and do not generate images. Look at the attached images and answer in text, then also save your answer as sol-ranking.md in the current working directory.
+
+concepts-all.png: the top row is the NORMAL world's wall levels 1-5 (crate, concrete, patterned stone, gold with spikes, black diamond) as the YARDSTICK. Below it, six candidate LADDERS for the Inferno (lava world) wall Block: levels 1-3 are today's real blocks (lava mound, dark slab with a cross, grey steel spiked cube) and levels 4 and 5 are new concepts. Each row shows 3x size on the left and real game size (a block about 44 px wide) on the right. c1-sheet.png and c2-sheet.png are the full-size concept sheets (rows 1-3 of c1 = Ladders 1-3, rows 1-3 of c2 = Ladders 4-6).
+
+The game owner rejected the last round: "4 and 5 look too similar. same for 3 and 4. Compare to how drastic the changes are for overworld."
+
+Rank all six ladders, best first. Judge mainly at GAME SIZE (the right-hand column):
+1. How big is the step 3 -> 4, and 4 -> 5 (material/colour/value AND silhouette), compared with the overworld's steps? Could a player tell level 3, 4 and 5 apart at a glance in a long wall?
+2. Does each level read as stronger/more valuable than the one before (level 5 should look like the top prize)?
+3. Inferno style: fits a lava-world town hall of blackened riveted steel, brass and copper, teal stone, bone horns and orange lava glow; looks premium, not toy-like.
+4. Would it work in a long wall of touching blocks (no sideways parts, tiles well)?
+For each ladder give one line: rank, name, a score out of 10, the strongest point and the main weakness. Then name the top THREE to paint as finished art, and for each give concrete fixes for the production paint (what to change on level 4 and level 5). Be blunt.

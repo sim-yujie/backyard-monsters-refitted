@@ -1,0 +1,13 @@
+You are the art director for the isometric strategy game Backyard Monsters Revamped. Do not write code and do not generate images. Look at the attached images and answer in text, then also save your answer as sol-ranking.md in the current working directory.
+
+takes-all.png: the top row is the NORMAL world's wall levels 1-5 (crate, concrete, patterned stone, gold with spikes, black diamond) as the YARDSTICK. Below it, the Inferno (lava world) wall Block: levels 1-3 are today's real blocks (lava mound, dark slab with a cross, grey steel spiked cube), levels 4 and 5 are "Ladder 3 DEEPSTONE -> SUNFORGE": first last round's version, then three polished takes A, B, C. Each row: 3x size, real game size (a block is about 44 px wide), a touching run 1-2-3-4-4-5-5 at game size, and the same run at 2x.
+ingame-*.png: each ladder in the real game, Modern look, in a test wall 1-2-3-4-4-5-5 turning into 5-5-4-4-3 (crops of real screenshots, zoomed in).
+take-a.png, take-b.png, take-c.png: the full-size paintings (level 3, 4, 5).
+
+The owner on last round: "seems like the tier 3 walls are the coolest. Possible to make it better? Doesnt have to use bone / coal." Their standing rule: every step must be as big as the overworld's steps ("4 and 5 look too similar ... compare to how drastic the changes are for overworld"). Your own worry last round: the plain gold Block 5 reads like the overworld's gold wall 4 or a toy brick, and its lava centre was small.
+
+Rank round 3's version and takes A, B, C, best first. Judge mainly at GAME SIZE and in the touching runs:
+1. Is each take clearly BETTER than round 3 (richer, more premium, more Inferno) while keeping the steps 3 -> 4 -> 5 as big (material/colour/value AND silhouette)?
+2. Does Block 5 read as the top prize, and as Inferno rather than the overworld's gold wall 4?
+3. Fits a lava-world town hall of blackened riveted steel, brass and copper, teal stone, bone horns and orange lava glow; premium, not toy-like. Any faults: shapes that read as letters or text, details that turn to noise at 44 px, parts sticking out sideways, bands that do not line up in a wall.
+For each give one line: rank, name, a score out of 10, the strongest point and the main weakness. Then name your top TWO for the owner, and for each list any small fix worth making before it ships. Be blunt.
