@@ -1,6 +1,7 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AFTER_STEP_MS, FRAME_MAX_MS, FrameWatch, JUDGE_MS, RESUME_MS, SETTLE_MS } from "./frameWatch";
-import { nextSmoothStep, SMOOTH_NOTE, SmoothGuard, smoothReportWords, type SmoothGuardOptions } from "./smoothGuard";
+import { nextSmoothStep, SMOOTH_NOTE, SmoothGuard, smoothReportWords, windowCoverWatch, type SmoothGuardOptions } from "./smoothGuard";
 import {
   clearSmoothMarks,
   playerPickedSmoothSetting,
@@ -57,7 +58,7 @@ describe("FrameWatch: when the frames are slow enough to act on", () => {
     // Not before the settling time plus 10 s of counted frames.
     expect(first.at).toBeGreaterThanOrEqual(SETTLE_MS + JUDGE_MS - 200);
     expect(first.fps).toBeCloseTo(8, 0);
-    expect(first.medianMs).toBeCloseTo(125, 0);
+    expect(first.slowShare).toBe(1);
   });
 
   it("never judges in the first seconds of loading", () => {
@@ -78,6 +79,40 @@ describe("FrameWatch: when the frames are slow enough to act on", () => {
     expect(hitch.frame(now, true)).toBeNull();
     expect(run(hitch, now, 20_000, 60).verdicts).toEqual([]);
     expect(FRAME_MAX_MS).toBeLessThan(JUDGE_MS);
+  });
+
+  it("judges Map Room 2 by its drawn frames, between which it has many quick empty ones", () => {
+    const watch = new FrameWatch();
+    watch.start(0);
+    // Each 600 ms drawn frame followed by ten 16 ms frames with nothing new: 1.5 fps of pictures.
+    let now = 0;
+    const verdicts = [];
+    while (now < SETTLE_MS + 20_000) {
+      for (const ms of [600, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16]) {
+        now += ms;
+        const verdict = watch.frame(now, true);
+        if (verdict) verdicts.push(verdict);
+      }
+    }
+    expect(verdicts.length).toBeGreaterThan(0);
+    expect(verdicts[0]!.fps).toBeLessThan(20);
+  });
+
+  it("does not take a few hitches in a smooth pan for slowness", () => {
+    const watch = new FrameWatch();
+    watch.start(0);
+    let now = SETTLE_MS;
+    const verdicts = [];
+    for (let second = 0; second < 30; second++) {
+      // Four 1 s stalls in 30 s (a picture decoding), smooth 60 fps otherwise.
+      const frames = second % 7 === 0 ? [1000] : Array.from({ length: 60 }, () => 1000 / 60);
+      for (const ms of frames) {
+        now += ms;
+        const verdict = watch.frame(now, true);
+        if (verdict) verdicts.push(verdict);
+      }
+    }
+    expect(verdicts).toEqual([]);
   });
 
   it("counts only the frames the scene says are in use, and never across a gap", () => {
@@ -157,7 +192,7 @@ describe("SmoothGuard: one step at a time, never while hidden or covered", () =>
     frames(SETTLE_MS + JUDGE_MS + 200, 8);
     expect(applied).toEqual(["weather"]);
     expect(notes).toEqual([SMOOTH_NOTE]);
-    expect(reports[0]).toMatch(/^yard weather: 8\.0 fps, median 125 ms over 10 s$/);
+    expect(reports[0]).toMatch(/^yard weather: 8\.0 fps, 100% in slow frames, over 10 s$/);
     expect(smoothWeatherClear(store)).toBe(true);
     // Still slow: the next step only after the wait and a fresh 10 s.
     frames(AFTER_STEP_MS + JUDGE_MS - 500, 8);
@@ -176,6 +211,22 @@ describe("SmoothGuard: one step at a time, never while hidden or covered", () =>
     frames(120_000, 4);
     expect(applied).toEqual([]);
     expect(readSmoothMarks(store)).toEqual({});
+  });
+
+  it("sees a popup over the game, and looks again at most twice a second", () => {
+    const root = document.createElement("div");
+    document.body.append(root);
+    let clock = 0;
+    const covered = windowCoverWatch(() => root, () => clock);
+    expect(covered()).toBe(false);
+    const backdrop = document.createElement("div");
+    backdrop.className = "popup-backdrop";
+    document.body.append(backdrop);
+    expect(covered()).toBe(false);
+    clock = 600;
+    expect(covered()).toBe(true);
+    backdrop.remove();
+    root.remove();
   });
 
   it("never steps while a window covers the game", () => {

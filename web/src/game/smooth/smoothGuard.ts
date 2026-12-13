@@ -175,9 +175,9 @@ export class SmoothGuard {
   }
 }
 
-/** The line sent for a step: `yard weather: 8.1 fps, median 121 ms over 10 s`. */
+/** The line sent for a step: `yard weather: 8.1 fps, 97% in slow frames, over 10 s`. */
 export const smoothReportWords = (scene: SmoothScene, step: SmoothStep, verdict: FrameVerdict): string =>
-  `${scene} ${step}: ${verdict.fps.toFixed(1)} fps, median ${Math.round(verdict.medianMs)} ms over ${Math.round(verdict.judgedMs / 1000)} s`;
+  `${scene} ${step}: ${verdict.fps.toFixed(1)} fps, ${Math.round(verdict.slowShare * 100)}% in slow frames, over ${Math.round(verdict.judgedMs / 1000)} s`;
 
 /**
  * Whether a window covers the game: a popup on its scrim, or a panel taking up much of the screen
@@ -199,13 +199,21 @@ export const windowCoverWatch = (root: () => HTMLElement | null | undefined, now
   };
 };
 
+/** Whether an element is on show: not hidden, faded out or made invisible, itself or above. */
+const shown = (element: HTMLElement): boolean => {
+  if (element.closest("[hidden], [aria-hidden='true']")) return false;
+  const check = (element as { checkVisibility?: (options: object) => boolean }).checkVisibility;
+  return typeof check === "function" ? check.call(element, { opacityProperty: true, visibilityProperty: true }) : true;
+};
+
 const windowOver = (root: HTMLElement | null | undefined): boolean => {
   if (typeof document === "undefined") return false;
   if (document.querySelector(".popup-backdrop")) return true;
   if (!root) return false;
   const screen = Math.max(1, window.innerWidth * window.innerHeight);
   for (const panel of root.querySelectorAll<HTMLElement>(".panel")) {
-    if (panel.hidden) continue;
+    // Laid out but not shown (Map Room 2's "Preparing map" card is faded out, not removed).
+    if (!shown(panel)) continue;
     const box = panel.getBoundingClientRect();
     if (box.width * box.height >= screen * COVER_SHARE) return true;
   }

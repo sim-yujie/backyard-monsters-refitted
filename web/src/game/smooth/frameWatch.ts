@@ -12,9 +12,12 @@
  *   the browser catching up, not the game's pace).
  * - **Slow means slow for a while, not one hitch.** The verdict looks at the last
  *   {@link JUDGE_MS} of counted time, gathered within {@link SPAN_MS} (short pans add up). It is
- *   slow only when BOTH the average rate is under {@link SLOW_FPS} AND the median frame is longer
- *   than a {@link SLOW_FPS} frame: one long loading frame lifts the average but not the median, so
- *   a strong device is never lowered by a hitch. A frame counts at most {@link FRAME_MAX_MS}.
+ *   slow only when BOTH the average rate is under {@link SLOW_FPS} AND the time went mostly
+ *   ({@link SLOW_SHARE}) to frames longer than a {@link SLOW_FPS} frame, at least
+ *   {@link SLOW_FRAMES_MIN} of them: one long loading frame lifts the average but is one frame, so a
+ *   strong device is never lowered by a hitch. (Not the median frame: Map Room 2 draws only when
+ *   something changed, so between its slow drawn frames it has many quick empty ones, and its median
+ *   stayed at 17 ms while it panned at 1-6 fps.) A frame counts at most {@link FRAME_MAX_MS}.
  * - **One step, then wait.** After a verdict the watch starts again from nothing and counts
  *   nothing for {@link AFTER_STEP_MS}, so the next verdict is about the lowered look.
  */
@@ -33,14 +36,18 @@ export const RESUME_MS = 2_000;
 export const AFTER_STEP_MS = 5_000;
 /** The most one frame adds to the counted time (ms): a 30 s freeze is one bad frame, not three verdicts. */
 export const FRAME_MAX_MS = 3_000;
+/** The share of the judged time that must go to slow frames. */
+export const SLOW_SHARE = 0.5;
+/** The fewest slow frames a verdict needs: a hitch or two is not slowness. */
+export const SLOW_FRAMES_MIN = 5;
 
 const SLOW_FRAME_MS = 1000 / SLOW_FPS;
 
 export interface FrameVerdict {
   /** The average frames a second over the judged time. */
   readonly fps: number;
-  /** The median frame (ms). */
-  readonly medianMs: number;
+  /** The share of the judged time spent in slow frames (0-1). */
+  readonly slowShare: number;
   /** How much counted time was judged (ms). */
   readonly judgedMs: number;
 }
@@ -100,11 +107,18 @@ export class FrameWatch {
     while (this.frames.length > 1 && this.total - this.frames[0]!.ms >= JUDGE_MS) this.total -= this.frames.shift()!.ms;
     if (this.total < JUDGE_MS) return null;
     const fps = (this.frames.length * 1000) / this.total;
-    // A smooth screen stops here, without sorting anything.
+    // A smooth screen stops here.
     if (fps >= SLOW_FPS) return null;
-    const medianMs = median(this.frames.map((frame) => frame.ms));
-    if (medianMs <= SLOW_FRAME_MS) return null;
-    return { fps, medianMs, judgedMs: this.total };
+    let slowMs = 0;
+    let slowFrames = 0;
+    for (const frame of this.frames) {
+      if (frame.ms <= SLOW_FRAME_MS) continue;
+      slowMs += frame.ms;
+      slowFrames += 1;
+    }
+    const slowShare = slowMs / this.total;
+    if (slowFrames < SLOW_FRAMES_MIN || slowShare < SLOW_SHARE) return null;
+    return { fps, slowShare, judgedMs: this.total };
   }
 
   /** A step was taken at `now`: start again, after a pause for the lowered look to settle. */
@@ -117,9 +131,3 @@ export class FrameWatch {
     return this.total;
   }
 }
-
-const median = (values: number[]): number => {
-  const sorted = values.sort((a, b) => a - b);
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 1 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
-};

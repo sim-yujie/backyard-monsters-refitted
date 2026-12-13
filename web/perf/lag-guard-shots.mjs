@@ -5,8 +5,9 @@
 // Jobs:
 //   storm <label> [w h]            the yard at High in a full Snowstorm, then the storm whitening from Clear
 //                                  (Settings pick at t=0; shots at 15, 30, 45 and 70 s)
-//   note <modern|classic> <w> <h>  the yard, the guard's next step taken (dev `__smoothStep`), the note shown
-//   settings <modern|classic> <w> <h>  Settings > Look after the guard's steps (Weather and Quality lines)
+//   stormcover <label>             the storm's lying snow at set covers, same spot (dev `__yardAmbient`)
+//   note <modern|classic> <WxH>... the yard, the guard's next step taken (dev `__smoothStep`), the note
+//                                  shown; then its second step and Settings > Look (Weather, Quality)
 import { createRequire } from "node:module";
 import { mkdirSync, existsSync } from "node:fs";
 
@@ -30,6 +31,14 @@ const login = async (page) => {
     const b = page.getByRole("button", { name, exact: true }).first();
     if (await b.isVisible().catch(() => false)) await b.click().catch(() => {});
   }
+};
+
+/** A tight shot round `box`, at the page's size (enlarged 2x afterwards for the report). */
+const crop = async (page, box, path, W, H, pad = 24) => {
+  const x = Math.max(0, box.x - pad);
+  const y = Math.max(0, box.y - pad);
+  const clip = { x, y, width: Math.min(W - x, box.width + pad * 2), height: Math.min(H - y, box.height + pad * 2) };
+  await page.screenshot({ path, clip });
 };
 
 const context = async (w, h, init) => {
@@ -126,49 +135,64 @@ try {
       await page.screenshot({ path: `${outDir}/cover-${String(Math.round(cover * 100)).padStart(3, "0")}-${label}.png` });
     }
     await ctx.close();
-  } else if (job === "note" || job === "settings") {
-    const [skin, w, h] = args;
-    const W = Number(w), H = Number(h);
-    const ctx = await context(W, H, {
-      fn: (s) => {
-        localStorage.setItem("bymr.quality", "high");
-        localStorage.setItem("bymr.yardWeather", "snowstorm");
-        localStorage.setItem("bymr.yardLook", "a");
-        localStorage.removeItem("bymr.smoothGuard");
-        if (s === "classic") localStorage.setItem("bymr.look", "classic");
-        else localStorage.removeItem("bymr.look");
-      },
-      arg: skin,
-    });
-    const page = await ctx.newPage();
-    await page.goto(`${url}?smoothguard=0&yardtime=12:00`);
-    await login(page);
-    await page.waitForTimeout(8000);
-    const took = await page.evaluate(() => window.__smoothStep?.());
-    await page.waitForTimeout(1500);
-    const tag = `${skin}-${W}x${H}`;
-    if (job === "note") {
-      await page.screenshot({ path: `${outDir}/note-${tag}.png` });
-      const box = await page.locator(".notice", { hasText: "Graphics lowered" }).boundingBox();
-      console.log("note", tag, "took", took, "box", JSON.stringify(box));
-      if (box) {
-        const pad = 24;
-        const clip = {
-          x: Math.max(0, box.x - pad),
-          y: Math.max(0, box.y - pad),
-          width: Math.min(W - Math.max(0, box.x - pad), box.width + pad * 2),
-          height: Math.min(H - Math.max(0, box.y - pad), box.height + pad * 2),
-        };
-        await page.screenshot({ path: `${outDir}/note-${tag}-crop.png`, clip, scale: "device" });
+  } else if (job === "note") {
+    // For each look and screen: the guard's next step taken (dev `__smoothStep`, as a slow yard
+    // would), the note shown; then the second step and Settings > Look with its lines.
+    const [skin, ...sizes] = args;
+    for (const size of sizes) {
+      const [W, H] = size.split("x").map(Number);
+      const ctx = await context(W, H, {
+        fn: (s) => {
+          localStorage.setItem("bymr.quality", "high");
+          localStorage.setItem("bymr.yardWeather", "snowstorm");
+          localStorage.setItem("bymr.yardLook", "a");
+          localStorage.removeItem("bymr.smoothGuard");
+          if (s === "classic") localStorage.setItem("bymr.look", "classic");
+          else localStorage.removeItem("bymr.look");
+        },
+        arg: skin,
+      });
+      const page = await ctx.newPage();
+      const tag = `${skin}-${W}x${H}`;
+      try {
+        await page.goto(`${url}?smoothguard=0&yardtime=12:00`);
+        await login(page);
+        await page.waitForTimeout(8000);
+        const took = await page.evaluate(() => window.__smoothStep?.());
+        await page.waitForTimeout(1500);
+        await page.screenshot({ path: `${outDir}/note-${tag}.png` });
+        const note = page.locator(".notice", { hasText: "Graphics lowered" });
+        const box = await note.boundingBox();
+        const marks = await page.evaluate(() => localStorage.getItem("bymr.smoothGuard"));
+        console.log("note", tag, "took", took, "marks", marks, "box", JSON.stringify(box));
+        if (box) await crop(page, box, `${outDir}/note-${tag}-crop.png`, W, H);
+        // The second step, then Settings > Look.
+        await page.evaluate(() => window.__smoothStep?.());
+        await note.locator("button[aria-label='Dismiss']").click().catch(() => {});
+        await page.locator(".account-menu__button").first().click();
+        await page.getByRole("menuitem", { name: /^Settings$/i }).click();
+        await page.locator("#account-settings-tab-look").click();
+        for (const id of ["#settings-weather", "#settings-quality"]) {
+          const row = page.locator(id);
+          if (!(await row.count())) continue;
+          await row.scrollIntoViewIfNeeded();
+          await page.waitForTimeout(300);
+          const hint = page.locator(`${id}-hint`);
+          const a = await row.boundingBox();
+          const b = await hint.boundingBox();
+          if (a && b) {
+            const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+            const area = { x, y, width: Math.max(a.x + a.width, b.x + b.width) - x, height: Math.max(a.y + a.height, b.y + b.height) - y };
+            await crop(page, area, `${outDir}/settings-${id.slice(10)}-${tag}-crop.png`, W, H, 12);
+            await page.screenshot({ path: `${outDir}/settings-${id.slice(10)}-${tag}.png` });
+          }
+        }
+      } catch (error) {
+        console.log("note", tag, "failed", String(error).slice(0, 200));
+        await page.screenshot({ path: `${outDir}/note-${tag}-error.png` }).catch(() => {});
       }
-    } else {
-      await page.evaluate(() => window.__smoothStep?.());
-      await page.waitForTimeout(500);
-      // Settings, Look tab.
-      await page.getByRole("button", { name: /account|settings|menu/i }).first().click().catch(() => {});
-      console.log("settings: open by hand in this job is not wired; see note job");
+      await ctx.close();
     }
-    await ctx.close();
   }
 } finally {
   await browser.close();

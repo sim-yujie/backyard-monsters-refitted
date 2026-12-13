@@ -1311,7 +1311,7 @@ export class YardScene implements Scene {
     if (import.meta.env.DEV) {
       // For the browser checks and film scripts: take the next step now, as a slow yard would.
       (window as unknown as { __smoothStep?: () => boolean }).__smoothStep = () =>
-        guard.stepDown({ fps: 0, medianMs: 0, judgedMs: 0 });
+        guard.stepDown({ fps: 0, slowShare: 0, judgedMs: 0 });
       // And the living yard itself, to film a storm whitening the ground from the start.
       (window as unknown as { __yardAmbient?: () => unknown }).__yardAmbient = () => this.renderer.ambientState;
     }

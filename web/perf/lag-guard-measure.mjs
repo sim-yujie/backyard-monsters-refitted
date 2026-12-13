@@ -107,7 +107,7 @@ const openMap = async (page, mapButton) => {
   await page.waitForTimeout(4000);
   const started = Date.now();
   while (Date.now() - started < 120000) {
-    const preparing = await page.locator(".preparing-map, [class*='preparing']").first().isVisible().catch(() => false);
+    const preparing = (await page.locator(".mr2-prepare--shown").count()) > 0;
     if (!preparing) break;
     await page.waitForTimeout(1000);
   }
@@ -125,7 +125,13 @@ const watchSteps = async (page, ms, wanted) => {
   while (Date.now() < end) {
     await panOnce(page, dir);
     dir = -dir;
-    const kept = await page.evaluate(() => [localStorage.getItem("bymr.smoothGuard"), performance.now()]);
+    const kept = await page.evaluate(() => {
+      const big = [...document.querySelectorAll(".panel, .popup-backdrop")]
+        .filter((el) => { const b = el.getBoundingClientRect(); return b.width * b.height >= innerWidth * innerHeight * 0.4; })
+        .map((el) => el.className.slice(0, 60));
+      return [localStorage.getItem("bymr.smoothGuard"), performance.now(), JSON.stringify({ ...(window.__smoothState?.() ?? {}), big })];
+    });
+    if (process.env.LAG_DEBUG) console.log("guard", kept[2]);
     const marks = kept[0] ? JSON.parse(kept[0]) : {};
     for (const step of wanted) if (marks[step] && steps[step] === undefined) steps[step] = round((kept[1] - t0) / 1000);
     if (wanted.every((step) => steps[step] !== undefined)) {

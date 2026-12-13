@@ -955,6 +955,7 @@ export class MapRoom2Scene implements Scene {
    * then the plain tiles. Both at once on this open, and on every open for the week after.
    */
   private makeSmoothGuard(context: SceneContext): SmoothGuard {
+    const covered = windowCoverWatch(() => context.overlay.content);
     const guard = new SmoothGuard({
       scene: "map",
       changes: (step) => (step === "mapLow" ? quality() !== "low" : step === "mapPlain" && this.renderer.paintedAsked),
@@ -965,12 +966,20 @@ export class MapRoom2Scene implements Scene {
       },
       notify: (text) => this.ui?.notices.show("smooth-guard", text, { level: "info", timeoutMs: SMOOTH_NOTE_MS }),
       report: (step, verdict) => reportGraphicsProblem("smooth-step", `map ${step}`, smoothReportWords("map", step, verdict)),
-      covered: windowCoverWatch(() => context.overlay.content),
+      covered,
     });
     if (import.meta.env.DEV) {
       // For the browser checks and film scripts: take the next step now, as a slow map would.
       (window as unknown as { __smoothStep?: () => boolean }).__smoothStep = () =>
-        guard.stepDown({ fps: 0, medianMs: 0, judgedMs: 0 });
+        guard.stepDown({ fps: 0, slowShare: 0, judgedMs: 0 });
+      // And what it holds now, and why a frame is not counted.
+      (window as unknown as { __smoothState?: () => unknown }).__smoothState = () => ({
+        counted: guard.countedMs,
+        ready: this.ready,
+        preparing: this.preparingShown,
+        sinceMoved: performance.now() - this.movedAt,
+        covered: covered(),
+      });
     }
     return guard;
   }
