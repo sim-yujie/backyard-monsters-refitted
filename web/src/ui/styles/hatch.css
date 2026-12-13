@@ -2338,7 +2338,10 @@ button.hatch-slot:disabled {
 
 /* A phone's strip (and a phone on its side): the heading is a narrow card. */
 @media (max-width: 620px), (max-height: 500px) {
+  /* The strip flows in columns: the heading takes one slot of it, not a row
+     across (`1 / -1` would put it over the first card). */
   .hatch__divider {
+    grid-column: auto;
     flex-direction: column;
     justify-content: center;
     width: 40px;

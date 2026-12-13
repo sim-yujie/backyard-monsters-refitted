@@ -1978,7 +1978,9 @@ export class HatchTab implements MonstersTab {
     if (row.magma) {
       const academy = document.createElement("span");
       academy.className = "hatch-info__academy";
-      academy.textContent = monsterWords("inferno").academy;
+      // Short, so the line never wraps in a narrow panel; the building's name on hover.
+      academy.textContent = "Inferno";
+      level.title = `${monsterWords("inferno").academy} level ${row.level}`;
       level.append(" · ", academy);
     }
     const name = document.createElement("h3");
