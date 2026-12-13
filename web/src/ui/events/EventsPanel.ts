@@ -630,8 +630,11 @@ export class EventsPanel {
     return true;
   }
 
-  /** Scrolls the first card of kind `kind` into view, if it is not already (the wave event's, opened for a wave). */
-  showCard(kind: string): boolean {
+  /**
+   * Scrolls the first card of kind `kind` into view, if it is not already (the wave event's, opened for a wave),
+   * then its first `action` (Start wave or the Next yard box; `.yard-next` alone for "View yards").
+   */
+  showCard(kind: string, action = ".wave-card__start, .yard-next"): boolean {
     const card = this.element.querySelector<HTMLElement>(`.events-card--${kind}`);
     if (!card) return false;
     card.scrollIntoView?.({ block: "nearest" });
@@ -641,8 +644,8 @@ export class EventsPanel {
     let tries = 0;
     const reveal = (): void => {
       const now = this.element.querySelector<HTMLElement>(`.events-card--${kind}`) ?? card;
-      const action = now.querySelector<HTMLElement>(".wave-card__start, .yard-next");
-      if (action) action.scrollIntoView?.({ block: "nearest" });
+      const target = now.querySelector<HTMLElement>(action);
+      if (target) target.scrollIntoView?.({ block: "nearest" });
       else if (++tries < 40) window.setTimeout(reveal, 100);
     };
     reveal();

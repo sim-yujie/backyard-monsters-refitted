@@ -29,7 +29,7 @@ import {
   type ServerClock,
 } from "@/game/events/eventsModel";
 import { setEventsFeed } from "@/game/events/eventsFeed";
-import { onWaveCardRequest, onWaveFeed, snoozeWaveMark, waveMarkDue } from "@/game/waves/waveFeed";
+import { onWaveCardRequest, onWaveFeed, snoozeWaveMark, waveMarkDue, type WaveCardSpot } from "@/game/waves/waveFeed";
 import { onHuntCount, withHuntCount } from "@/game/events/pumpkinHunt";
 import { currentSeason, seasonFor, setSeason } from "@/game/season";
 import {
@@ -61,6 +61,9 @@ import "@/ui/waves/waveEventCard";
 import { dockButton } from "@/ui/yard/YardDock";
 import { YARD_PLUGINS, type YardMounts, type YardPlugin } from "../yardPlugins";
 import { ReadBackoff } from "@/game/readBackoff";
+
+/** "View yards" (a wave opened a Brukkarg yard) lands on the Next yard box and its Attack. */
+const YARD_SPOT = ".yard-next";
 
 /**
  * Own-yard plugin for events (server `game-data/events/events.ts`): the
@@ -144,6 +147,8 @@ export class EventsDoor {
   private scrollToClaim = false;
   /** The page was opened for a wave (the swords mark): scroll it to the invasion's card once the list shows. */
   private scrollToWave = false;
+  /** Where {@link scrollToWave} lands on the card. */
+  private waveSpot: WaveCardSpot = "wave";
   /** Stops following the yard hunts' counts: pumpkins, turkeys, presents (`game/events/pumpkinHunt.ts`). */
   private readonly unwatchHunts: () => void;
   /** Stops following the weekend event. */
@@ -202,7 +207,7 @@ export class EventsDoor {
     disc.append(this.badge, this.waveMark);
     const unwatchFeed = onWaveFeed(() => this.refresh());
     // Brukkarg War's intro, "View event": the page opens on the event's card.
-    const unwatchCard = onWaveCardRequest(() => this.openAtWave());
+    const unwatchCard = onWaveCardRequest((spot) => this.openAtWave(spot));
     this.unwatchWaves = () => {
       unwatchFeed();
       unwatchCard();
@@ -304,11 +309,12 @@ export class EventsDoor {
     if (decision === "show") openWhatsNew({ container: modalLayer() });
   }
 
-  /** Opens the Events page on the wave event's card (or scrolls an open page there). */
-  openAtWave(): void {
+  /** Opens the Events page on the wave event's card (or scrolls an open page there); `yard`: on its Next yard box. */
+  openAtWave(spot: WaveCardSpot = "wave"): void {
     if (!this.panel) this.toggle();
     this.scrollToClaim = false;
     this.scrollToWave = true;
+    this.waveSpot = spot;
     this.render();
   }
 
@@ -469,8 +475,10 @@ export class EventsDoor {
     this.panel?.render(view);
     if (this.scrollToWave && view.kind === "list") {
       this.scrollToWave = false;
+      const action = this.waveSpot === "yard" ? YARD_SPOT : undefined;
+      this.waveSpot = "wave";
       // Brukkarg War's waves start from its yard card.
-      if (!this.panel?.showCard("wave")) this.panel?.showCard("yards");
+      if (!this.panel?.showCard("wave", action)) this.panel?.showCard("yards", action);
     }
     if (this.scrollToClaim && view.kind === "list") {
       this.scrollToClaim = false;

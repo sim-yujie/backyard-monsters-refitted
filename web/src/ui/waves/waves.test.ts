@@ -7,7 +7,7 @@ import { startWave } from "@/game/yard/plugins/waves";
 import { ApiError } from "@/api/http";
 import { onWaveFeed, resetWaveFeed, setWaveFeed, snoozeWaveMark, waveMarkDue, waveReady } from "@/game/waves/waveFeed";
 import { scriptMonsters, yardHealth } from "./WaveFight";
-import { waveIntroPopup, waveResultPopup, waveTrack } from "./WaveScreens";
+import { openedYard, waveIntroPopup, waveResultPopup, waveTrack } from "./WaveScreens";
 import { waveCardBody } from "./waveEventCard";
 
 /** The wave events' screens (beta 10, Wild Monster Invasion). */
@@ -115,6 +115,27 @@ describe("the result pop-up", () => {
     expect(document.body.textContent).toContain("Repairs started");
     expect(document.body.querySelector(".wave-result__tip")?.textContent).toContain("big swarm");
     expect(document.body.querySelector(".wave-result__next")?.textContent).toContain("Retry");
+  });
+
+  it("Brukkarg War's 5th wave opens a yard: its own headline and View yards in place of the next wave", () => {
+    const onNext = vi.fn();
+    const onViewYards = vi.fn();
+    const brukwar = { event: "brukwar", run: "brukwar-1", waves: 25, firstBonusWave: 26, totemType: null };
+    waveResultPopup(result({ ...brukwar, wave: 5, next: 6 }), { onNext, onViewYards }, vi.fn()).mount(document.body);
+    expect(document.body.textContent).toContain("Yard 1 is open!");
+    expect(document.body.querySelector(".wave-result__gate")?.textContent).toContain("Wave 5 beaten");
+    expect(document.body.querySelector(".wave-result__next")).toBeNull();
+    document.body.querySelector<HTMLButtonElement>(".wave-result__view-yards")!.click();
+    expect(onViewYards).toHaveBeenCalledTimes(1);
+    expect(onNext).not.toHaveBeenCalled();
+    document.body.replaceChildren();
+    // Wave 6 opens nothing; a lost 10th wave opens nothing either.
+    waveResultPopup(result({ ...brukwar, wave: 6, next: 7 }), { onNext, onViewYards }, vi.fn()).mount(document.body);
+    expect(document.body.textContent).toContain("Wave 6 beaten!");
+    expect(document.body.querySelector(".wave-result__view-yards")).toBeNull();
+    expect(openedYard({ event: "brukwar", wave: 10, beaten: false })).toBeNull();
+    expect(openedYard({ event: "brukwar", wave: 25, beaten: true })).toBe(5);
+    expect(openedYard({ event: "wmi1", wave: 10, beaten: true })).toBeNull();
   });
 
   it("the last wave beaten has no next wave to start", () => {

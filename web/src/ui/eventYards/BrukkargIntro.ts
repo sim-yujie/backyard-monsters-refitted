@@ -12,10 +12,14 @@ import "@/ui/styles/brukkargIntro.css";
  * place of the wave events' shared arrival (`waveIntroPopup`).
  */
 
-/** The two lines, in the order a player does them. */
+/**
+ * The two lines. Not "Then wreck his 5 yards": the yards open while the
+ * waves go on, every 5th wave one (astra, 13 Dec: "Then" read as all 25
+ * waves first).
+ */
 export const BRUKKARG_INTRO_LINES: readonly string[] = [
   "Hold off 25 waves of Brukkarg's monsters at your yard.",
-  "Then wreck his 5 yards.",
+  "Every 5 waves won opens one of his 5 yards to wreck.",
 ];
 
 export const BRUKKARG_INTRO_BUTTON = "View event";

@@ -78,18 +78,22 @@ export const snoozeWaveMark = (now: number, feed: WaveFeedState = state): void =
   }
 };
 
-const cardRequests = new Set<() => void>();
+/** Where on the card: its Start wave (the default), or Brukkarg's Next yard box with Attack. */
+export type WaveCardSpot = "wave" | "yard";
+
+const cardRequests = new Set<(spot: WaveCardSpot) => void>();
 
 /**
  * Asks the Events page to open on the wave event's card (Brukkarg War's
- * intro, "View event", beta 12). The Events door follows it.
+ * intro, "View event", beta 12; "View yards" when a wave opened a yard,
+ * at the Next yard box). The Events door follows it.
  */
-export const requestWaveCard = (): void => {
-  for (const listener of cardRequests) listener();
+export const requestWaveCard = (spot: WaveCardSpot = "wave"): void => {
+  for (const listener of cardRequests) listener(spot);
 };
 
 /** Follows {@link requestWaveCard}; returns the stop. */
-export const onWaveCardRequest = (listener: () => void): (() => void) => {
+export const onWaveCardRequest = (listener: (spot: WaveCardSpot) => void): (() => void) => {
   cardRequests.add(listener);
   return () => {
     cardRequests.delete(listener);

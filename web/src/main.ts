@@ -239,6 +239,19 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       return close;
     };
   });
+  // A wave that opened a Brukkarg yard (13 Dec): `__brukwarYardOpenPreview(10)`, "Yard 2 is open!" with View yards.
+  void Promise.all([import("@/ui/waves/WaveScreens"), import("@/game/waves/waveFeed")]).then(([{ waveResultPopup }, { requestWaveCard }]) => {
+    (globalThis as Record<string, unknown>)["__brukwarYardOpenPreview"] = (wave = 5) => {
+      const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+      if (!modal) return null;
+      const result = {
+        id: "preview", tribe: "wave", at: 0, defended: false, health: 0.8, stolen: { r1: 0, r2: 0, r3: 0, r4: 0 }, shiny: 0, damaged: [1], housedLost: 0,
+        wave: { event: "brukwar", run: "preview", wave, waves: 25, firstBonusWave: 26, totemType: null, beaten: true, surrendered: false, next: wave < 25 ? wave + 1 : null, glimmers: 5 },
+      } as Parameters<typeof waveResultPopup>[0];
+      const popup = waveResultPopup(result, { onNext: () => undefined, onViewYards: () => requestWaveCard("yard") }, () => undefined).mount(modal);
+      return () => popup.close();
+    };
+  });
   // The map's filter panel at its busiest (owner, 9 Dec 2026): `__mapFilterPreview("few" | "many" | "nav")`.
   void import("@/ui/maproom/mapFilterPreview").then(({ previewMapFilter }) => {
     (globalThis as Record<string, unknown>)["__mapFilterPreview"] = (kind?: Parameters<typeof previewMapFilter>[1]) => {
