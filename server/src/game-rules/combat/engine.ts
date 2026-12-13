@@ -214,6 +214,9 @@ import {
   championStat,
   championStatWithFood,
   fortifiedDamage,
+  runeAuraRadius,
+  runedDamage,
+  runeSlowPercent,
   lootingMultiplier,
   isLootable,
   isWildMonsterAttack,
@@ -2869,6 +2872,25 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   const creeps: Creep[] = [];
   const byCreepId = new Map<number, Creep>();
   const towers: Tower[] = [];
+  /**
+   * The yard's Brimstone runes (beta 12; `runeSlowPercent`): each runed
+   * building with its aura's middle, reach squared and speed multiplier,
+   * strongest first. Empty off the Inferno, so nothing below changes there.
+   */
+  const runeAuras = yard.buildings
+    .filter((building) => building.rune > 0)
+    .map((building) => {
+      const at = towerScanPoint(building);
+      const radius = runeAuraRadius(building.rune);
+      return {
+        building,
+        x: at.x,
+        y: at.y,
+        reach: radius * radius,
+        speed: (100 - runeSlowPercent(building.rune)) / 100,
+      };
+    })
+    .sort((one, other) => one.speed - other.speed || one.building.id - other.building.id);
   const traps: Trap[] = [];
   const bunkers: Bunker[] = [];
   const bunkerLosses: BunkerLossTally = new Map();
@@ -2951,9 +2973,14 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   /** The alliance's trap damage (beta 7): 1 without one, every blast exactly as it was. */
   const bonusTrap = 1 + bonusShare(options.defenceBonus?.trap);
   const trapBlast = (raw: number): number => (bonusTrap === 1 ? raw : raw * bonusTrap);
-  /** What a building takes from `raw`: fortification, then the neighbour bonus. */
-  const buildingTakes = (raw: number, fortification: number): number => {
-    const dealt = fortifiedDamage(raw, fortification, 0);
+  /**
+   * What a building takes from `raw`: fortification, its Brimstone rune
+   * (beta 12; 0 off the Inferno, which leaves the figure as it was), then
+   * the neighbour bonus.
+   */
+  const buildingTakes = (raw: number, building: EngineBuilding): number => {
+    let dealt = fortifiedDamage(raw, building.fortification, 0);
+    if (building.rune > 0) dealt = runedDamage(dealt, building.rune);
     return bonusToughness === 1 ? dealt : dealt / bonusToughness;
   };
   const attackerBuffs: SideBuffs = (options.raid ? undefined : options.buffs?.attacker) ?? {};
@@ -3401,7 +3428,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     const weak = creep && struck(blow) ? weakShareOf(creep) : 0;
     const reduced = raw * weak;
     if (weak > 0) raw -= reduced;
-    const dealt = buildingTakes(raw, building.fortification);
+    const dealt = buildingTakes(raw, building);
     const applied = Math.min(dealt, building.hp);
     if (weak > 0 || blow === "crit") {
       // The number's modifiers, after fortification as the number itself is.
@@ -5395,7 +5422,7 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       exposure(
         fireAt(building),
         building.hp,
-        buildingTakes(champion.damage, building.fortification) / delay,
+        buildingTakes(champion.damage, building) / delay,
         champion.hp,
       );
     /*
@@ -6297,6 +6324,22 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   const chillOf = (creep: Creep): number =>
     creep.frostSlowUntil > tick ? Math.min(creep.chill, creep.frostSlow) : creep.chill;
 
+  /**
+   * The Brimstone rune aura an attacker stands in (beta 12): the speed
+   * multiplier of the strongest standing runed building whose aura reaches
+   * it, 1 when none does. A defender is never slowed by its own yard.
+   */
+  const runeSpeedOf = (creep: Creep): number => {
+    if (creep.friendly) return 1;
+    for (const aura of runeAuras) {
+      if (aura.building.hp <= 0) continue;
+      const dx = creep.x - aura.x;
+      const dy = creep.y - aura.y;
+      if (dx * dx + dy * dy <= aura.reach) return aura.speed;
+    }
+    return 1;
+  };
+
   /** Frost areas still on the ground, for drawing ({@link Battle.frostAreas}). */
   const frostAreaList: FrostArea[] = [];
 
@@ -6872,8 +6915,10 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     if (creep.enrage !== 1) speed *= creep.enrage;
     // A putty bomb's boost, on top of Fomor's (`ResourceBomb.as:170-185`).
     if (creep.puttySpeed !== 1) speed *= creep.puttySpeed;
-    // Krampus's frost aura (beta 10), or a frostball's chill.
-    const chill = chillOf(creep);
+    // Krampus's frost aura (beta 10), or a frostball's chill; a Brimstone
+    // rune's aura (beta 12) instead when it is the bigger slow, never both.
+    let chill = chillOf(creep);
+    if (runeAuras.length > 0) chill = Math.min(chill, runeSpeedOf(creep));
     if (chill !== 1) speed *= chill;
     // The Monster Speed Buff (`HyperSpeed.k_moveSpeedModifier`).
     if (boosted(creep, "monsterSpeed")) speed *= MONSTER_SPEED_BUFF;

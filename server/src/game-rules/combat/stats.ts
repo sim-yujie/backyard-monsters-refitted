@@ -1214,6 +1214,55 @@ export const fortifiedDamage = (damage: number, fortification = 0, armor = 0): n
   return dealt * (armor ? 1 - armor : 1);
 };
 
+/* ── Brimstone runes (beta 12) ────────────────────────────────────────────── */
+
+/**
+ * The Inferno's own ladder in place of Fortify (owner, desk inferno-numbers,
+ * 5 Dec 2026: "health-heavy like Fortify, small slow"). On an Inferno yard a
+ * building's `fort` is its rune, 1 to {@link MAX_RUNE_LEVEL}, on the Under
+ * Hall, Resource Pods and the Sharpshooter, Blast, Quake and Magma Towers
+ * (the cost tables' Inferno fortify ladders). A rune does two things:
+ *
+ * - **Health**: the building holds {@link runeHealthPercent} more, as
+ *   Fortify does it: every blow is divided by `1 + percent / 100`, so the
+ *   stored health, repairs and the damage percentage read as they always did.
+ * - **Slowing aura**: an attacker within {@link runeAuraRadius} of the
+ *   footprint's middle while the building stands moves
+ *   {@link runeSlowPercent} slower (movement only; swings are untouched).
+ *   Only the strongest aura it stands in counts, and against Krampus's or a
+ *   frost slow the bigger one applies: slows never add up. Flyers too.
+ */
+export const MAX_RUNE_LEVEL = 4;
+
+/** Extra health a rune gives, whole percent, by rune 0 to 4. */
+const RUNE_HEALTH_PERCENT: readonly number[] = [0, 25, 50, 75, 100];
+/** How much slower an attacker in the aura moves, whole percent, by rune 0 to 4. */
+const RUNE_SLOW_PERCENT: readonly number[] = [0, 4, 6, 8, 10];
+/** The aura's radius in yard units, by rune 0 to 4. */
+const RUNE_AURA_RADIUS: readonly number[] = [0, 80, 90, 100, 110];
+
+/** A rune level clamped to 0 to {@link MAX_RUNE_LEVEL}; 0 for anything unreadable. */
+export const runeLevelOf = (rune: number): number =>
+  Number.isFinite(rune) ? Math.max(0, Math.min(MAX_RUNE_LEVEL, Math.floor(rune))) : 0;
+
+/** The extra health of rune `rune`, whole percent (0 without one). */
+export const runeHealthPercent = (rune: number): number =>
+  RUNE_HEALTH_PERCENT[runeLevelOf(rune)] ?? 0;
+
+/** The movement slow of rune `rune`'s aura, whole percent (0 without one). */
+export const runeSlowPercent = (rune: number): number =>
+  RUNE_SLOW_PERCENT[runeLevelOf(rune)] ?? 0;
+
+/** The radius of rune `rune`'s aura, yard units (0 without one). */
+export const runeAuraRadius = (rune: number): number =>
+  RUNE_AURA_RADIUS[runeLevelOf(rune)] ?? 0;
+
+/** What a runed building takes from `damage` (after fortification): divided by its extra health. */
+export const runedDamage = (damage: number, rune = 0): number => {
+  const extra = runeHealthPercent(rune);
+  return extra > 0 ? (damage * 100) / (100 + extra) : damage;
+};
+
 /* ── Loot ─────────────────────────────────────────────────────────────────── */
 
 /**

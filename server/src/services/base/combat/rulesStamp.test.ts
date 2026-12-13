@@ -88,14 +88,16 @@ describe("a beta 10, patch 10.1 or patch 10.2 page after Korath's Breath of Fire
   const BEFORE_FROSTMAW_FAST_FLOOD = "cdae5a3832b6b6e9";
   // The Frostmaw merge's, before the Wasteland's frost bunkers (12 Dec 2026).
   const BEFORE_FROST_BUNKERS = "6c06b68b18898d29";
+  // The frost bunkers', before beta 12's Brimstone runes.
+  const BEFORE_RUNES = "3786c1502abf5f77";
 
-  test.each([BETA10, PATCH_10_1, PATCH_10_2, BEFORE_FOOTPRINT_CELLS, BEFORE_FROSTMAW, BEFORE_FROSTMAW_FAST_FLOOD, BEFORE_FROST_BUNKERS])("%s is refused at its next attack start with New version, never as an edited game", (old) => {
+  test.each([BETA10, PATCH_10_1, PATCH_10_2, BEFORE_FOOTPRINT_CELLS, BEFORE_FROSTMAW, BEFORE_FROSTMAW_FAST_FLOOD, BEFORE_FROST_BUNKERS, BEFORE_RUNES])("%s is refused at its next attack start with New version, never as an edited game", (old) => {
     expect(RULES_VERSION).not.toBe(old);
     expect(refusalOf(old)).toEqual({ reason: "newVersion", status: 409, message: "New version — reload the page." });
     expect(info.mock.calls[0]![1]).toMatchObject({ event: "attack-start-old-page", sent: old });
   });
 
-  test.each([BETA10, PATCH_10_1, PATCH_10_2, BEFORE_FOOTPRINT_CELLS, BEFORE_FROSTMAW, BEFORE_FROSTMAW_FAST_FLOOD, BEFORE_FROST_BUNKERS])("%s battles no longer play: its sessions are an old page's", (old) => {
+  test.each([BETA10, PATCH_10_1, PATCH_10_2, BEFORE_FOOTPRINT_CELLS, BEFORE_FROSTMAW, BEFORE_FROSTMAW_FAST_FLOOD, BEFORE_FROST_BUNKERS, BEFORE_RUNES])("%s battles no longer play: its sessions are an old page's", (old) => {
     expect(stampPlays(old)).toBe(false);
     expect(startedOnOldPage(old)).toBe(true);
     expect(pageMayAttack(old)).toBe(false);

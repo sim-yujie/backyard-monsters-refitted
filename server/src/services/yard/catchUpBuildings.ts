@@ -74,6 +74,8 @@ export interface BuildingJob {
     level: number;
     /** Fortification tier after the job; present on `fortify` only. */
     fort?: number;
+    /** The Brimstone rune after the job (beta 12): `fort` on an Inferno yard's `fortify`, else absent. */
+    rune?: number;
     /** Empire points the finish awarded. */
     points: number;
   };
@@ -176,6 +178,8 @@ const finishedJobs = (
           from: startLevel,
           level,
           ...(kind === "fortify" && { fort }),
+          // On the Inferno a fortification is a Brimstone rune (beta 12): the notice says so.
+          ...(kind === "fortify" && yard === "inferno" && { rune: fort }),
           points: pointsFor(kind, type, startLevel, yard, fort),
         },
       });

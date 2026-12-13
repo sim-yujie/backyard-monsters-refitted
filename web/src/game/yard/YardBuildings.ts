@@ -397,7 +397,8 @@ export class YardBuildings {
       // A Frostmaw yard's own Town Hall and Silo from the first picture, not only after a damage swap.
       const art = artFor(building, this.artKind);
 
-      const fortArt = fortArtFor(building.type, building.fortification);
+      // On the Inferno `fort` is a Brimstone rune (beta 12), never drawn as Fortify's ring.
+      const fortArt = this.kind === "inferno" ? null : fortArtFor(building.type, building.fortification);
       let fort: FortOverlay | null = null;
       if (fortArt) {
         // The back goes in before the building and the front after its layers,
