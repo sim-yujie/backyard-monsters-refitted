@@ -19,13 +19,14 @@ const closePopups = async (page) => {
     if (await ok.isVisible().catch(() => false)) { await ok.click().catch(() => {}); await page.waitForTimeout(500); } else break;
   }
 };
-// the repairman's pop-up on a yard with damaged walls: closed with Escape, never "Start the repairs" (it would heal them)
+// the repairman's pop-up on a yard with damaged walls (the quiet login does not hold in the Inferno): never "Start the repairs" (it would heal them)
 const dismissRepair = async (page, ms = 12000) => {
   const pop = page.getByText("Call the repairman!").first();
   for (let t = 0; t < ms; t += 500) {
     if (await pop.isVisible().catch(() => false)) {
-      await page.keyboard.press("Escape"); await page.waitForTimeout(600);
-      if (await pop.isVisible().catch(() => false)) { await page.mouse.click(640, 760); await page.waitForTimeout(600); }
+      // it has no close (as Flash's): take it off the page for the picture; nothing is repaired or sent
+      await page.evaluate(() => document.querySelectorAll(".damage-window").forEach((el) => (el.closest(".popup-backdrop") ?? el).remove()));
+      await page.waitForTimeout(600);
       if (!(await pop.isVisible().catch(() => false))) return;
     }
     await page.waitForTimeout(500);
