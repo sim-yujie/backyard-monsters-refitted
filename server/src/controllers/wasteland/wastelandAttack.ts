@@ -1,4 +1,5 @@
 import { LockMode, type EntityManager } from "@mikro-orm/core";
+import type { EntityManager as SqlEntityManager } from "@mikro-orm/postgresql";
 
 import { Save } from "../../database/models/save.model.js";
 import type { User } from "../../database/models/user.model.js";
@@ -77,6 +78,12 @@ export interface WastelandAttackStart {
   currenttime: number;
   /** Whose map: null for the attacker's own. */
   owner: number | null;
+  /**
+   * A help: the map's owner's player name, as the Friends list shows it, for
+   * the helper's words ("<name> lands the final blow", owner 13 Dec 2026).
+   * Absent on the player's own map, or when the name could not be read.
+   */
+  ownerName?: string;
   /** The Ice Throne: its Krampus defends. */
   throne: boolean;
   /**
@@ -86,6 +93,16 @@ export interface WastelandAttackStart {
    */
   angry?: true;
 }
+
+/** A player's name as the Friends list shows it; null when it cannot be read (the helper's words fall back to "your friend"). */
+const ownerNameOf = async (em: EntityManager, userid: number): Promise<string | null> => {
+  const [row] = await (em as SqlEntityManager).execute<{ username?: unknown }[]>(
+    `SELECT username FROM bym."user" WHERE userid = ?`,
+    [userid]
+  );
+  const name = typeof row?.username === "string" ? row.username.trim() : "";
+  return name === "" ? null : name;
+};
 
 /**
  * Starts the attack (the rules above). The yard lock the gate took is let go
@@ -176,6 +193,8 @@ export const startWastelandAttack = async (
     // Spent on this attack, whatever becomes of it (owner, 13 Dec 2026: lost or left, it is gone).
     if (angry) await clearWastelandAngry(user.userid);
 
+    // A help: the caller's name for the helper's words (the Friends list's, `bym.user.username`).
+    const ownerName = ownerId === user.userid ? null : await ownerNameOf(em, ownerId);
     return {
       kind: "wasteland",
       attackid: yard.attackid,
@@ -188,6 +207,7 @@ export const startWastelandAttack = async (
       ...(flingRoom !== undefined && { flingercapacity: flingRoom }),
       currenttime: session.startedat,
       owner: ownerId === user.userid ? null : ownerId,
+      ...(ownerName && { ownerName }),
       throne: grant.slot.kind === "throne",
       ...(angry && { angry: true as const }),
     };
