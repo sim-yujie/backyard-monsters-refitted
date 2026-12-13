@@ -78,13 +78,20 @@ export const REVAMP_DECORATIONS: readonly RevampDecoration[] = [
   { type: 237, name: "Krampus Skull Shrine", size: 40, price: 100 },
   // Glimmer landmarks (beta 12; owner, desk 12 Dec 2026: these four IN, branch art/landmarks): real landmarks built
   // before 1900, modelled in Blender from OpenStreetMap building shapes (credit: "Building shapes © OpenStreetMap
-  // contributors (ODbL)", on each one's info card and the site's credits page). Premium; PRICES ARE PROPOSALS
-  // until the owner's price card. Footprints (Codex sol's art direction, 13 Dec): the two wide ones 90, St Basil's
-  // 70 as the Wonders, Stonehenge 60 (its stones bigger, less lawn round them).
+  // contributors (ODbL)", on each one's info card and the site's credits page). Premium; the owner OK'd these four
+  // prices (desk landmarks-r3, 13 Dec). Footprints (Codex sol's art direction, 13 Dec): the two wide ones 90,
+  // St Basil's 70 as the Wonders, Stonehenge 60 (its stones bigger, less lawn round them).
   { type: 238, name: "Colosseum", size: 90, price: 750 },
   { type: 239, name: "Stonehenge", size: 60, price: 500 },
   { type: 240, name: "St Basil's Cathedral", size: 70, price: 600 },
   { type: 241, name: "Angkor Wat", size: 90, price: 750 },
+  // The redone four (owner, desk landmarks-r3, 13 Dec 2026: all IN). PRICES ARE PROPOSALS until the owner says:
+  // Pisa (40, one tower) with Stonehenge at 500, the Parthenon and Temple of Heaven (70) with St Basil's at 600,
+  // Himeji (70, the most built-up of the 70s) 650.
+  { type: 242, name: "Leaning Tower of Pisa", size: 40, price: 500 },
+  { type: 243, name: "Parthenon", size: 70, price: 600 },
+  { type: 244, name: "Himeji Castle", size: 70, price: 650 },
+  { type: 245, name: "Temple of Heaven", size: 70, price: 600 },
 ];
 
 const BY_TYPE: ReadonlyMap<number, RevampDecoration> = new Map(REVAMP_DECORATIONS.map((one) => [one.type, one]));

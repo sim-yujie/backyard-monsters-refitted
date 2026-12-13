@@ -469,6 +469,10 @@ const REVAMP_DECORATIONS = [
   [239, "bdg_stonehenge"],
   [240, "bdg_stbasils"],
   [241, "bdg_angkorwat"],
+  [242, "bdg_pisa"],
+  [243, "bdg_parthenon"],
+  [244, "bdg_himeji"],
+  [245, "bdg_templeofheaven"],
 ];
 for (const [id, name] of REVAMP_DECORATIONS) {
   if (entries.some((one) => one.id === id)) throw new Error(`YARD_PROPS.as already has a type ${id}`);

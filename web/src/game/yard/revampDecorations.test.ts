@@ -48,7 +48,7 @@ const MOVING = [207, 208, 213];
  * The Glimmer landmarks (beta 12): real landmarks on their own ground (a slab, a lawn, a trimmed rock), not all a
  * full diamond base, so each is checked to stand centred with its bottom inside its footprint's front half.
  */
-const LANDMARKS = [238, 239, 240, 241];
+const LANDMARKS = [238, 239, 240, 241, 242, 243, 244, 245];
 
 /** The Christmas 2026 prizes (calendar days 7 and 14, present hunt 150 and 200): placeable, never sold. */
 const PRIZES = [233, 234, 235, 236, 237];
@@ -56,8 +56,8 @@ const PRIZES = [233, 234, 235, 236, 237];
 describe("this project's own decorations (owner, 10 Nov 2026: the six autumn ones)", () => {
   const types = REVAMP_DECORATION_ROWS.map((row) => row[0]);
 
-  it("are types 201 to 241 with their shop names", () => {
-    expect(types).toEqual(Array.from({ length: 41 }, (_, i) => 201 + i));
+  it("are types 201 to 245 with their shop names", () => {
+    expect(types).toEqual(Array.from({ length: 45 }, (_, i) => 201 + i));
     expect(types.map((type) => buildingName(type))).toEqual([
       "Leaf Pile and Rake",
       "Apple Barrel",
@@ -100,6 +100,10 @@ describe("this project's own decorations (owner, 10 Nov 2026: the six autumn one
       "Stonehenge",
       "St Basil's Cathedral",
       "Angkor Wat",
+      "Leaning Tower of Pisa",
+      "Parthenon",
+      "Himeji Castle",
+      "Temple of Heaven",
     ]);
   });
 
@@ -148,7 +152,7 @@ describe("this project's own decorations (owner, 10 Nov 2026: the six autumn one
           expect(Math.abs(art!.top.y + height / 2 - bottomOf(size, width)), `${type} bottom`).toBeLessThanOrEqual(1);
         }
         // A wonder's or landmark's base fits its footprint's diamond (2 x size px wide at 1x).
-        if (size >= 60) expect(width / 2, `${type} fits`).toBeLessThanOrEqual(2 * size);
+        if (size >= 60 || LANDMARKS.includes(type)) expect(width / 2, `${type} fits`).toBeLessThanOrEqual(2 * size);
       }
     });
   });
@@ -186,7 +190,7 @@ describe("this project's own decorations (owner, 10 Nov 2026: the six autumn one
           expect(Math.abs(art!.top.y + height / 2 - bottomOf(size, width)), `${type} bottom`).toBeLessThanOrEqual(1);
         }
         // A wonder's or landmark's base fits its footprint's diamond (2 x size px wide at 1x).
-        if (size >= 60) expect(width / 2, `${type} fits`).toBeLessThanOrEqual(2 * size);
+        if (size >= 60 || LANDMARKS.includes(type)) expect(width / 2, `${type} fits`).toBeLessThanOrEqual(2 * size);
       }
     });
 
