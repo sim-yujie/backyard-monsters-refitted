@@ -46,7 +46,7 @@ describe("championStories", () => {
     const places: Record<string, readonly string[]> = {
       G1: ["Bermuda Triangle", "ape", "island"],
       G2: ["red obsidian", "two heads"],
-      G3: ["northern isles", "Flying Frog of Death", "armor"],
+      G3: ["northern isles", "Flying Frog of Death", "birds go quiet", "hide like iron"],
       G4: ["magma pits", "Inferno"],
       G5: [
         "blood-soaked grasslands of southeast Asia",
