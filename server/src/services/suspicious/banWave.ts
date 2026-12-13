@@ -159,8 +159,6 @@ const row = (signal: SignalKey, label: string, days: EvidenceDay[], summary: (ho
   return { signal, label, summary: summary(sorted.filter((day) => day.hot).length), days: sorted };
 };
 
-const nothing = (what: string) => (hot: number) => (hot ? plural(hot, "day") : `None in the days kept (${what}).`);
-
 /**
  * Every bot signal for each player, one row each (owner decision 3). Days
  * newest first; each source keeps its own days: no-note and mouse counts
@@ -279,7 +277,10 @@ export const evidenceFor = async (
         const parts = [blocks ? `webdriver flag ${plural(blocks, "time")}` : "", scripted ? `${plural(scripted, "request")} from a script agent` : ""];
         return { day, value: parts.filter(Boolean).join(", "), hot: true };
       }),
-      nothing("webdriver flag, script agents"),
+      (hot) =>
+        hot
+          ? `${plural(hot, "day")} with the robot-browser (webdriver) flag or requests from a script agent.`
+          : "None in the days kept (webdriver flag, script agents).",
     );
 
     const regularPer = new Map<string, number>();
@@ -296,7 +297,10 @@ export const evidenceFor = async (
         const parts = [runs ? `${plural(runs, "even run")}` : "", checks ? `picture check ${plural(checks, "time")}` : ""];
         return { day, value: parts.filter(Boolean).join(", "), hot: true };
       }),
-      nothing("runs of actions at steady gaps"),
+      (hot) =>
+        hot
+          ? `${plural(hot, "day")} with runs of actions at steady gaps, or a picture check for it.`
+          : "None in the days kept (runs of actions at steady gaps).",
     );
 
     const long = row(
@@ -389,15 +393,26 @@ export interface WaveOutcome {
   readonly skipped: { userid: number; why: WaveSkip }[];
 }
 
-/** Reads `{ userids: number[], count }`: the ticked players and how many the confirm step showed. */
+/**
+ * Reads `{ userids: number[], count }`: the ticked players and how many the
+ * confirm step showed. A JSON body's array arrives as its JSON text
+ * (`middleware/jsonBody.ts`), so both are read.
+ */
 export const parseWave = (raw: unknown): { ok: true; userids: number[] } | { ok: false; message: string } => {
   const body = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const list = body.userids;
+  let list: unknown = body.userids;
+  if (typeof list === "string") {
+    try {
+      list = JSON.parse(list);
+    } catch {
+      list = null;
+    }
+  }
   if (!Array.isArray(list) || list.length === 0) return { ok: false, message: "Tick at least one player." };
   const userids = [...new Set(list)];
   if (!userids.every((id) => typeof id === "number" && Number.isSafeInteger(id) && id > 0)) return { ok: false, message: "Player ids are whole numbers." };
   if (userids.length > BAN_WAVE.maxPerWave) return { ok: false, message: `A wave bans at most ${BAN_WAVE.maxPerWave} players.` };
-  if (body.count !== userids.length) return { ok: false, message: "The wave changed since you confirmed it. Look again." };
+  if (Number(body.count) !== userids.length) return { ok: false, message: "The wave changed since you confirmed it. Look again." };
   return { ok: true, userids: userids as number[] };
 };
 
