@@ -360,7 +360,7 @@ export const ATTACK_MONSTER_PROPS: Readonly<Record<string, Readonly<Record<strin
     hResource: [127500, 142800, 174000, 210000, 273000, 361200],
   },
   IC9: {
-    range: [280],
+    range: [240],
     speed: [1.3],
     health: [1300],
     damage: [700],

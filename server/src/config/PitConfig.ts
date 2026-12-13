@@ -113,7 +113,7 @@ export const pitFloorLoot = (floor: number): ResourceAmounts => {
 
 /**
  * New Inferno monster 1: GOBBARD (owner's pick, 12 Dec 2026), a siege
- * mortar that lobs magma at any building from range 280, 80 space. Wired in
+ * mortar that lobs magma at any building from range 240, 80 space. Wired in
  * on 13 Dec 2026 (level 1 only): stats in `game-data/stats/monsterStats.ts`,
  * the catalogue row (`pitFloor: 10`) in `web/tools/gen-monster-catalogue.mjs`,
  * the mortar in the combat rules (`GOBBARD_ID`). The unlock hook is

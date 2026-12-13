@@ -507,7 +507,7 @@ const REVAMP_INFERNO = [
     id: "IC9",
     name: "Gobbard",
     description:
-      "A siege-mortar toad from the floor of Moloch's Pit. Gobbard gulps magma into its throat pouch and lobs it in a high arc over walls at any building up to 280 away; the blob splashes whatever stands next to where it lands. Slow and soft up close: keep it behind the front.",
+      "A siege-mortar toad from the floor of Moloch's Pit. Gobbard gulps magma into its throat pouch and lobs it in a high arc over walls at any building up to 240 away; the blob splashes whatever stands next to where it lands. Slow and soft up close: keep it behind the front.",
     page: 4,
     order: 2,
     index: 9,

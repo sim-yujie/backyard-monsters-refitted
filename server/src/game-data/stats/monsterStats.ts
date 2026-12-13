@@ -751,14 +751,14 @@ export const monsterStats: MonsterStatsMap = {
   // monster, a siege-mortar toad with no Flash original. Level 1 only for now
   // (no academy ladder); its unlock is the pit's (`PitConfig.ts` PIT_MONSTER_1),
   // never the Strongbox's, so `resource`/`time` stay 0. It lobs a magma blob
-  // 280 out at any building, over walls, splashing the buildings round where it
+  // 240 out at any building, over walls, splashing the buildings round where it
   // lands (`GOBBARD_ID`, `combat/rules/stats.ts`). attackDelay 90: a slow mortar.
   IC9: {
     resource: 0,
     time: 0,
     trainingCosts: [],
     props: {
-      range: [280],
+      range: [240],
       speed: [1.3],
       health: [1300],
       damage: [700],
@@ -1220,7 +1220,7 @@ export const mr3MonsterStats: MR3MonsterStatsMap = {
   // Gobbard (beta 12): Map Room 3's x3 hatch, x0.75 heal, as Sabnox's.
   IC9: {
     props: {
-      range: [280],
+      range: [240],
       speed: [1.3],
       health: [1300],
       damage: [700],

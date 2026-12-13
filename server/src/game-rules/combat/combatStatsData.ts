@@ -1817,7 +1817,7 @@ export const MONSTER_PROPS: Readonly<Record<string, MonsterCombatStat>> = {
       speed: [1.3],
       health: [1300],
       damage: [700],
-      range: [280],
+      range: [240],
       attackDelay: [90],
       targetGroup: [1],
       bucket: [80],
