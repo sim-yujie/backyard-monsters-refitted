@@ -908,10 +908,12 @@
   position: relative;
   min-height: 0;
   padding: 0;
-  /* The whole window below the top bar: the title and the progress line take
-     about 10rem with the frame; 2.5rem spare for WebKit (layout check, 1024x560 and 980x551). */
-  max-height: min(42rem, calc(100vh - 12.5rem));
-  max-height: min(42rem, calc(100dvh - 12.5rem));
+  /* The whole window below the top bar: the title, the progress line (its
+     pips and Gobbard's cue may wrap to a second row) and the frame take about
+     12.5rem; 2.5rem spare for WebKit (layout check: 1366x768, 1180x690,
+     1024x560, 980x551 and 694x768 were 24-38 px over at 12.5rem). */
+  max-height: min(42rem, calc(100vh - 15rem));
+  max-height: min(42rem, calc(100dvh - 15rem));
   overflow-y: auto;
   overscroll-behavior: contain;
   background: #120806;
