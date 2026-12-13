@@ -61,6 +61,30 @@ describe("the champion catalogue", () => {
     expect(evolveShinyPrice(drull, 4, 11)).toBe(210);
   });
 
+  it("feeds Krampus his own naughty list, no monster another champion eats (owner, 13 Dec 2026)", () => {
+    const krampus = championEntry("G7")!;
+    // C5 Eye-ra, C16 Vorg, C17 Slimeattikus, C11 Project X, C13 Wormzer.
+    expect([1, 2, 3, 4, 5].map((level) => feedRecipe(krampus, level, 0))).toEqual([
+      { C5: 3 },
+      { C5: 2, C16: 2 },
+      { C16: 4, C17: 4 },
+      { C17: 6, C11: 5 },
+      { C11: 6, C13: 8 },
+    ]);
+    // Level 6: the three bonus feeds are his 5>6 feed, like every champion's.
+    for (const foodBonus of [0, 1, 2]) {
+      expect(feedRecipe(krampus, 6, foodBonus)).toEqual({ C11: 6, C13: 8 });
+    }
+    expect(krampus.feedCount).toEqual([3, 6, 9, 12, 15]);
+    const others = new Set(
+      CHAMPION_CATALOGUE.filter((entry) => entry.raisable)
+        .flatMap((entry) => [...entry.feeds, ...entry.bonusFeeds])
+        .flatMap((recipe) => Object.keys(recipe)),
+    );
+    const his = [...krampus.feeds, ...krampus.bonusFeeds].flatMap((recipe) => Object.keys(recipe));
+    expect(his.filter((monster) => others.has(monster))).toEqual([]);
+  });
+
   it("gives a champion the same full health in battle as its cage card, at every level and food bonus", () => {
     // The battle once picked the bonus by power level, so a fully healed
     // champion fought with a bar that was not full (`ChampionBase.as:123-155`).

@@ -246,8 +246,8 @@ export const CHAMPION_CATALOGUE: readonly ChampionEntry[] = [
     bonusSpeed: [0.1, 0.2, 0.4],
     bonusRange: [0, 0, 0],
     bonusBuffs: [0],
-    feeds: [{ C2: 15 }, { C2: 10, C6: 5 }, { C6: 20 }, { C6: 10, C10: 10 }, { C10: 20 }],
-    bonusFeeds: [{ C10: 20 }, { C10: 20 }, { C10: 20 }],
+    feeds: [{ C5: 3 }, { C5: 2, C16: 2 }, { C16: 4, C17: 4 }, { C17: 6, C11: 5 }, { C11: 6, C13: 8 }],
+    bonusFeeds: [{ C11: 6, C13: 8 }, { C11: 6, C13: 8 }, { C11: 6, C13: 8 }],
   },
 ];
 
