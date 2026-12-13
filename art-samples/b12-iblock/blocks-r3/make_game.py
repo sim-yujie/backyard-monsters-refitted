@@ -43,5 +43,5 @@ s = ts.read_text()
 MARK = "  // LADDERS-DATA (blocks-r3/make_game.py)\n"
 if MARK not in s:
     s = s.replace("\n};\n", "\n" + MARK + "};\n", 1)
-s = re.sub(re.escape(MARK) + r"(?:.*\n)*?(?=\};)", MARK + "".join(rows), s)
+s = re.sub(re.escape(MARK) + r"(?:.*\n)*?(?=  // TAKES-DATA|\};)", MARK + "".join(rows), s)
 ts.write_text(s)

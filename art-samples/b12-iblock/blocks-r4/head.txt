@@ -1,0 +1,10 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files). Do not write code.
+
+PRODUCTION ART for the isometric strategy game Backyard Monsters Revamped: the Inferno (lava world) wall Block levels 4 and 5, a POLISHED take on the design the owner liked best. The attached images:
+- base-l3.png: the REAL level 3 block (a square wall segment; grey steel cube with 3x3 steel pyramid spikes), enlarged 4x: the exact camera and square footprint levels 4 and 5 keep.
+- ref-inferno-blocks1-3.png: the real Blocks 1-3 in the game. ref-underhall7-10.png: the Inferno town hall the blocks stand beside ("Rising Forge": blackened riveted steel, brass and copper, teal stone, bone horns, orange lava glow).
+- ref-overworld-modern.png: the normal world's wall levels 1-5 (crate, concrete, patterned stone, gold with spikes, black diamond): the YARDSTICK for how big each step must be. Every level is a different material, recognisable at a glance at game size.
+- round3-ladder3.png: last round's "DEEPSTONE -> SUNFORGE" ladder (cell 1 level 3, cell 2 level 4 = teal stone block with one sloped rampart wedge on top, cell 3 level 5 = gold block with a black steel collar round a lava pool). The owner: "seems like the tier 3 walls are the coolest. Possible to make it better?" Keep its idea (teal stone wedge, then a forge block with a round molten crown) and its big steps, but make both blocks richer, more premium and more clearly INFERNO. Its weaknesses: the teal block is plain, and the plain smooth yellow-gold cube reads like the normal world's GOLD wall 4 or a toy brick; the lava centre is small.
+
+The owner rejected earlier designs because steps were too small ("4 and 5 look too similar ... compare to how drastic the changes are for overworld"). Level 3, 4 and 5 must each be a clearly different MATERIAL (colour and value) and SILHOUETTE, so a player tells them apart at a glance in a long wall at 44 px.
+

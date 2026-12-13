@@ -9,6 +9,8 @@ import type { TierArt } from "./buildingArtTiers";
  * file and the options folder go.
  * Round 3 (13 Dec 2026, owner: "4 and 5 look too similar"): `?blocks=l1`, `l2` or `l3` shows a whole new ladder,
  * where Blocks 4 and 5 each change material and silhouette (`art-samples/b12-iblock/blocks-r3/make_game.py`).
+ * Round 4 (13 Dec 2026, owner: "the tier 3 walls are the coolest. Possible to make it better?"): `?blocks=l3a` or
+ * `l3b` shows Ladder 3 polished (`art-samples/b12-iblock/blocks-r4/make_game.py`).
  */
 const OPTIONS: Readonly<Record<string, { modern: readonly TierArt[]; classic: readonly TierArt[] }>> = {
   // OPTIONS-DATA (make_game.py)
@@ -88,6 +90,29 @@ const OPTIONS: Readonly<Record<string, { modern: readonly TierArt[]; classic: re
     classic: [
       { from: 4, top: ["options/top.kl34.png", -19, -27], shadow: ["shadow.3.v2.jpg", -20, -1], lift: 0, destroyed: { top: ["top.k4.destroyed.png", -20, -6], shadow: ["shadow.3.v2.jpg", -20, -1] } },
       { from: 5, top: ["options/top.kl35.png", -19, -25], shadow: ["shadow.3.v2.jpg", -20, -1], lift: 0, destroyed: { top: ["top.k4.destroyed.png", -20, -6], shadow: ["shadow.3.v2.jpg", -20, -1] } },
+    ],
+  },
+  // TAKES-DATA (blocks-r4/make_game.py)
+  // Ladder 3 polished, l3a, take C: Verdigris Deepstone to Obsidian Sunforge, second pass, round 4
+  l3a: {
+    modern: [
+      { from: 4, top: ["options/top.l3a4@2x.webp", -19, -27], shadow: ["shadow.3d4.jpg", -21, -4], lift: 0, destroyed: { top: ["top.3d4.destroyed@2x.webp", -20, -6], shadow: ["shadow.3d4.destroyed.jpg", -17, 7] } },
+      { from: 5, top: ["options/top.l3a5@2x.webp", -20, -27], shadow: ["shadow.3d4.jpg", -21, -4], lift: 0, destroyed: { top: ["top.3d4.destroyed@2x.webp", -20, -6], shadow: ["shadow.3d4.destroyed.jpg", -17, 7] } },
+    ],
+    classic: [
+      { from: 4, top: ["options/top.kl3a4.png", -19, -27], shadow: ["shadow.3.v2.jpg", -20, -1], lift: 0, destroyed: { top: ["top.k4.destroyed.png", -20, -6], shadow: ["shadow.3.v2.jpg", -20, -1] } },
+      { from: 5, top: ["options/top.kl3a5.png", -20, -27], shadow: ["shadow.3.v2.jpg", -20, -1], lift: 0, destroyed: { top: ["top.k4.destroyed.png", -20, -6], shadow: ["shadow.3.v2.jpg", -20, -1] } },
+    ],
+  },
+  // Ladder 3 polished, l3b, take B: Banded Deepstone to Red Sunforge, second pass, round 4
+  l3b: {
+    modern: [
+      { from: 4, top: ["options/top.l3b4@2x.webp", -19, -28], shadow: ["shadow.3d4.jpg", -21, -4], lift: 0, destroyed: { top: ["top.3d4.destroyed@2x.webp", -20, -6], shadow: ["shadow.3d4.destroyed.jpg", -17, 7] } },
+      { from: 5, top: ["options/top.l3b5@2x.webp", -20, -25], shadow: ["shadow.3d4.jpg", -21, -4], lift: 0, destroyed: { top: ["top.3d4.destroyed@2x.webp", -20, -6], shadow: ["shadow.3d4.destroyed.jpg", -17, 7] } },
+    ],
+    classic: [
+      { from: 4, top: ["options/top.kl3b4.png", -19, -28], shadow: ["shadow.3.v2.jpg", -20, -1], lift: 0, destroyed: { top: ["top.k4.destroyed.png", -20, -6], shadow: ["shadow.3.v2.jpg", -20, -1] } },
+      { from: 5, top: ["options/top.kl3b5.png", -20, -25], shadow: ["shadow.3.v2.jpg", -20, -1], lift: 0, destroyed: { top: ["top.k4.destroyed.png", -20, -6], shadow: ["shadow.3.v2.jpg", -20, -1] } },
     ],
   },
 };
