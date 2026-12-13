@@ -1,24 +1,57 @@
-import { Container, Graphics, Text } from "pixi.js";
+import { Assets, Container, Sprite, Text, type Texture } from "pixi.js";
+import { classicLook } from "@/game/classicLook";
 import { depthKey, yardToWorld, type YardBounds } from "@/game/yard/YardGrid";
+import { artUrl } from "../../artUrl";
 import { pitCentreFor } from "./pitText";
 
 /**
- * Moloch's Pit on the Inferno yard (beta 12), north of the plot.
+ * Moloch's Pit on the Inferno yard (beta 12), north of the plot, in the
+ * Cinder Rift look (owner's pick, desk pit-pick2, 13 Dec 2026): a volcanic
+ * fault Moloch fused shut under a bone brand; open, the crust has fallen into
+ * a ledge going down. Painted by Codex sol in round 1 (Modern and Classic),
+ * sized and placed as the round 2 mock-ups the owner picked from
+ * (`.pit-shots/r3/tools/make_pit_art.py` makes the files).
  *
- * ┌──────────────────────────────────────────────────────────────────────┐
- * │ PLACEHOLDER LOOK: plain shapes until the owner picks the pit's art   │
- * │ on the desk (neon art-directs, sol paints, Modern and Classic).      │
- * │ Swap `paint` for the picked art's sprites; the spot, tap and states  │
- * │ stay.                                                                │
- * └──────────────────────────────────────────────────────────────────────┘
- *
- * Sealed: a rock lid with glowing cracks. Open: a dark shaft with lava light.
+ * Each picture is `@2x` (2 px per yard-world unit) and holds the rift over
+ * its own soft shadow; `x`, `y` is the pit's middle in the picture.
  * Like the cave it is no building of the save, so it stands among the
  * buildings as a guest (`YardRenderer.standAmongBuildings`).
  */
+export interface PitPicture {
+  readonly file: string;
+  /** The pit's middle on the ground, in picture px. */
+  readonly x: number;
+  readonly y: number;
+}
+
+/** Where the pictures are served from. */
+export const PIT_ART_ROOT = "/assets/inferno/pit/";
+
+/** The pictures, by look and state. */
+export const PIT_PICTURES: Readonly<Record<"modern" | "classic", Readonly<Record<"sealed" | "open", PitPicture>>>> = {
+  modern: {
+    sealed: { file: "modern-sealed@2x.webp", x: 518, y: 464 },
+    open: { file: "modern-open@2x.webp", x: 518, y: 464 },
+  },
+  classic: {
+    sealed: { file: "classic-sealed@2x.webp", x: 518, y: 454 },
+    open: { file: "classic-open@2x.webp", x: 518, y: 453 },
+  },
+};
+
+/** The pit's picture for this page's look and the pit's state. */
+export const pitPicture = (open: boolean, classic: boolean = classicLook()): PitPicture =>
+  PIT_PICTURES[classic ? "classic" : "modern"][open ? "open" : "sealed"];
+
+/** The pictures' px per world unit. */
+const ART_SCALE = 2;
+
+/** How far the rift's top stands above its middle, world units (the label sits just over it). */
+const ART_TOP = 236;
+
 export class PitSprite {
   readonly view = new Container();
-  private readonly art = new Graphics();
+  private readonly art = new Sprite();
   /** Its name over it, so it reads as a place to tap (astra r1). */
   private readonly label = new Text({
     text: "",
@@ -28,11 +61,14 @@ export class PitSprite {
   });
   private bounds: YardBounds | null = null;
   private open = false;
+  private destroyed = false;
 
   constructor(open: boolean) {
     this.view.eventMode = "none";
     this.label.anchor.set(0.5, 1);
-    this.label.position.set(0, -92);
+    this.label.position.set(0, -ART_TOP);
+    this.art.scale.set(1 / ART_SCALE);
+    this.art.visible = false;
     this.view.addChild(this.art, this.label);
     this.setOpen(open);
   }
@@ -51,58 +87,35 @@ export class PitSprite {
   setOpen(open: boolean): void {
     this.open = open;
     this.label.text = open ? "Moloch's Pit" : "Moloch's Pit · sealed";
-    this.paint();
+    void this.paint(open);
   }
 
   /** Whether a world point is on the pit's picture. */
   contains(worldX: number, worldY: number): boolean {
     const x = worldX - this.view.x;
     const y = worldY - this.view.y;
-    // The ellipse of the rim, a little generous for fingers.
-    return (x * x) / (175 * 175) + ((y + 10) * (y + 10)) / (100 * 100) <= 1;
+    // The rift's rim, an ellipse a little generous for fingers, and its spikes above.
+    return (x * x) / (235 * 235) + ((y + 20) * (y + 20)) / (135 * 135) <= 1;
   }
 
   destroy(): void {
+    this.destroyed = true;
     this.view.destroy({ children: true });
   }
 
-  private paint(): void {
-    const g = this.art;
-    g.clear();
-    // Ground shadow and scorched ring.
-    g.ellipse(0, 6, 170, 88).fill({ color: 0x120604, alpha: 0.55 });
-    // Rocky rim: a few broken stones round the mouth.
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2;
-      const x = Math.cos(a) * 140;
-      const y = Math.sin(a) * 72 - 6;
-      const s = 18 + ((i * 7) % 11);
-      g.ellipse(x, y, s * 1.25, s * 0.8).fill(i % 2 ? 0x3a2a24 : 0x4a362c);
+  private async paint(open: boolean): Promise<void> {
+    const picture = pitPicture(open);
+    let texture: Texture;
+    try {
+      texture = await Assets.load<Texture>(artUrl(PIT_ART_ROOT + picture.file));
+    } catch (error) {
+      console.error("Moloch's Pit's art did not load:", picture.file, error);
+      return;
     }
-    g.ellipse(0, -6, 128, 64).fill(0x2b1c17);
-    if (this.open) {
-      // The shaft: dark, with lava light far down.
-      g.ellipse(0, -2, 112, 54).fill(0x070202);
-      g.ellipse(0, 8, 74, 32).fill({ color: 0xff5a1a, alpha: 0.35 });
-      g.ellipse(0, 12, 42, 18).fill({ color: 0xffb347, alpha: 0.55 });
-      // A ledge path down the near side.
-      g.moveTo(-90, 18).lineTo(-30, 30).lineTo(30, 20).stroke({ color: 0x5a4034, width: 6, alpha: 0.9 });
-    } else {
-      // The lid: a stone slab with glowing cracks.
-      g.ellipse(0, -6, 112, 54).fill(0x5c4a40);
-      g.ellipse(0, -10, 96, 44).fill(0x6b574b);
-      const cracks: [number, number][][] = [
-        [[-70, -10], [-30, -2], [0, -18], [36, -4], [78, -14]],
-        [[-10, -40], [-4, -18], [8, 6], [0, 28]],
-        [[30, -32], [24, -10], [50, 10]],
-      ];
-      for (const line of cracks) {
-        g.moveTo(line[0]![0], line[0]![1]);
-        for (const [x, y] of line.slice(1)) g.lineTo(x, y);
-        g.stroke({ color: 0xff6a1f, width: 4, alpha: 0.9 });
-      }
-      // Moloch's seal in the middle.
-      g.circle(0, -10, 16).stroke({ color: 0xffa03a, width: 3, alpha: 0.95 });
-    }
+    // A later state or a teardown got here first.
+    if (this.destroyed || open !== this.open) return;
+    this.art.texture = texture;
+    this.art.position.set(-picture.x / ART_SCALE, -picture.y / ART_SCALE);
+    this.art.visible = true;
   }
 }
