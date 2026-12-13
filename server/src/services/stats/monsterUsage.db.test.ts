@@ -126,7 +126,7 @@ describe.skipIf(!dbName)("monster counts on a real database", () => {
     const stats = await monsterStatsFor(orm.em.fork(), "30", NOW);
     expect(stats).toMatchObject({ since: null, daysCounted: 0, days: [], assumed: 0 });
     expect(stats.players.attacks).toBe(0);
-    expect(stats.players.monsters).toHaveLength(26);
+    expect(stats.players.monsters).toHaveLength(27); // 26, and Gobbard (IC9, beta 12)
   });
 
   test("day 1: one day counted, every period the same day", async () => {
