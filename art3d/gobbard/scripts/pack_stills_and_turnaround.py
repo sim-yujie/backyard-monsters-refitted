@@ -5,6 +5,7 @@ Zero image modification/overpainting — strictly clean LANCZOS scaling and grid
 """
 import glob
 import os
+import sys
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -14,11 +15,14 @@ WORK = os.path.join(BASE, "work")
 REPO = os.path.abspath(os.path.join(BASE, "..", ".."))
 LAVA_PATH = os.path.join(REPO, "server/public/assets/yardbg/lava/2169_inferno_lava1_inferno_lava1.png")
 
+sys.path.insert(0, HERE)
+from pack_game_sheets import downscale_premul_lanczos
+
 
 def downsample_4x_to_1x(src_4x, dst_1x):
     im = Image.open(src_4x).convert("RGBA")
     w1, h1 = round(im.width / 4), round(im.height / 4)
-    im1 = im.resize((w1, h1), Image.LANCZOS)
+    im1 = downscale_premul_lanczos(im, w1, h1)
     im1.save(dst_1x)
     bb = im1.getchannel("A").getbbox()
     bw, bh = (bb[2] - bb[0], bb[3] - bb[1]) if bb else (0, 0)
@@ -45,7 +49,7 @@ def make_turnaround():
     grid1 = Image.new("RGBA", (c1w * 4, c1h * 2), (0, 0, 0, 0))
     for i, c in enumerate(cells):
         r, k = divmod(i, 4)
-        grid1.alpha_composite(c.resize((c1w, c1h), Image.LANCZOS), (k * c1w, r * c1h))
+        grid1.alpha_composite(downscale_premul_lanczos(c, c1w, c1h), (k * c1w, r * c1h))
     p1 = os.path.join(REVIEW, "turnaround-8@1x.png")
     grid1.save(p1)
     print(f"WROTE {p1} size={grid1.size}")

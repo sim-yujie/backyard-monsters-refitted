@@ -1,25 +1,28 @@
 #!/usr/bin/env python3
-"""Build Gobbard Level 1 (Round 2) complete mesh polish, rig, magma/mouth/shell/eye
-emission shader, molten magma bomb + trailing droplets (collection `g_blob`),
+"""Build Gobbard Level 1 (Round 3) complete mesh polish, rig, organic lightning magma
+veins/cracks, golden ochre skin, matte dark-brown warts, charred mouth interior,
+enlarged throat pouch, separate molten magma bomb + trailing droplets (`g_blob`),
 and three seamless looping actions:
   - `g_idle`   (48 frames @ 20 fps = 2.40 s)
   - `g_walk`   (24 frames @ 20 fps = 1.20 s)
   - `g_attack` (36 frames @ 20 fps = 1.80 s)
 
-Round 2 fixes built in:
-  1. Distinct wide ochre head standing clear of shell + prominent golden slit-pupil eyes.
-  2. Lowered compact back shell (~14% dome compression) with sharp bold dorsal spikes.
-  3. Dark charred red mouth interior with deep glowing orange throat (zero pale pink/white).
-  4. Root-cause fix of pouch-body white blowout wedge (zero grazing white Coat, strict
-     ochre exclusion, smooth stretch-free pouch-chest skinning).
-  5. Bright luminous orange-yellow translucent pouch across entire surface with glowing veins.
-  6. Walk cycle with constant limb lengths (max leg extension < 0.90, zero rubber stretching).
-  7. Molten volcanic magma bomb (dark basalt crust + fiery cracks + 3 trailing droplets in
-     `g_blob`), spawning strictly inside the open mouth cavity and launching steeply UP in
-     a high mortar arc.
+Round 3 look fixes built in from root cause (keeping all Round 2 fixes intact):
+  1. Huge throat pouch: smoothly sculpted forward & down almost to the ground
+     (~40-44% of body length, smooth/round, zero clipping into front legs/jaw/ground,
+     zero UV stretch via 3D rest-space shading) with idle pulse & attack swell on top.
+  2. Organic lightning-like branching pouch veins & magma-blob cracks (3-layer
+     domain-warped ridged noise, varying thickness, uneven spacing, forking/tapering;
+     ZERO Voronoi polygon cell grids anywhere on pouch or blob).
+  3. Matte dark-brown shoulder & leg warts (#3a2418-#5a3a22, Metallic=0.0, high
+     roughness, low specular; eliminates TRELLIS silver-grey/metallic wart bake).
+  4. Golden ochre / mustard-brown warty skin (#d08a30 lit / #a8681e mid / #5a3415 shade)
+     on head, brow, legs & flanks, preserving fleshy red-orange lip rim & orange-yellow pouch.
+  5. Charred dark brown-black / deep dark red mouth interior across the full U-shaped
+     tongue, floor, roof & walls (zero pink/pale flesh), with deep orange throat glow far back.
 
 Usage:
-  blender -b -noaudio --python-exit-code 1 -P scripts/rig_and_anims.py -- work/gobbard-L1-r2-fixed.glb models/gobbard-L1.blend models/gobbard-L1.glb
+  blender -b -noaudio --python-exit-code 1 -P scripts/rig_and_anims.py -- work/gobbard-L1-r3-fixed.glb models/gobbard-L1.blend models/gobbard-L1.glb
 """
 import bpy
 import bmesh
@@ -126,10 +129,69 @@ def load_and_normalize(src_path):
     z_new = z_new + 0.035 * belly_clear
     co[:, 2] = z_new
 
+    # --- ROUND 3 FAULT 1: HUGE THROAT POUCH SCULPT ---
+    # Concept pouch bulges way forward past the snout and hangs low almost to the ground
+    # (~40-44% of body length, dominant round sac from front-left) without clipping front legs,
+    # lower lip/jaw, or ground plane.
+    x, y, z = co[:, 0], co[:, 1], co[:, 2]
+    # Strict pouch sac mask: below lower lip (z < 0.348), above paws (z > 0.075), ahead of chest (-y > 0.215),
+    # and smoothly clear of the inner front legs (which sit at |x| > 0.160 for y > -0.35)!
+    leg_clear = 1.0 - smoothstep(0.150, 0.215, np.abs(x)) * (1.0 - smoothstep(0.320, 0.425, -y))
+    w_pouch_inf = (
+        (1.0 - smoothstep(0.285, 0.348, z))
+        * smoothstep(0.070, 0.120, z)
+        * smoothstep(0.215, 0.335, -y)
+        * (1.0 - smoothstep(0.165, 0.245, np.abs(x)))
+        * leg_clear
+    )
+    # Forward bulge (-Y): heavy round spherical hanging throat sac (less snout-like jut at top, fuller round belly!)
+    front_prof = 0.62 + 0.38 * (1.0 - smoothstep(0.0, 0.175, np.abs(x)))
+    z_belly_prof = smoothstep(0.070, 0.135, z) * (1.0 - smoothstep(0.215, 0.335, z))
+    dy_inf = -0.108 * w_pouch_inf * front_prof * (0.35 + 0.65 * z_belly_prof)
+
+    # Downward droop (-Z): brings lower sac belly from z=0.110 down to z~0.052 (almost to ground, heavy round drop!)
+    droop_prof = (1.0 - smoothstep(0.185, 0.330, z)) * smoothstep(0.070, 0.115, z)
+    dz_inf = -0.074 * w_pouch_inf * droop_prof * (0.76 + 0.24 * (1.0 - smoothstep(0.0, 0.16, np.abs(x))))
+
+    # Broad rounded ±X fullness strictly in front of the front legs (y < -0.30)
+    dx_inf = np.sign(x) * 0.056 * w_pouch_inf * smoothstep(0.020, 0.135, np.abs(x)) * smoothstep(0.295, 0.405, -y)
+
+    co_sc = co.copy()
+    co_sc[:, 0] += dx_inf
+    co_sc[:, 1] += dy_inf
+    co_sc[:, 2] += dz_inf
+    # Smooth floor clamp on sculpted pouch so rest belly stays safely above Z=0.052
+    pouch_low = (w_pouch_inf > 0.05) & (co_sc[:, 2] < 0.068)
+    if np.any(pouch_low):
+        excess = np.maximum(0.0, 0.068 - co_sc[pouch_low, 2])
+        co_sc[pouch_low, 2] = 0.068 - 0.016 * np.tanh(excess / 0.016)
+
+    # Volume-preserving Taubin smoothing (4 passes) weighted by w_pouch_inf so enlarged sac is silky-round!
+    edges_np = np.array([(e.vertices[0], e.vertices[1]) for e in body.data.edges], dtype=np.int32)
+    u_e, v_e = edges_np[:, 0], edges_np[:, 1]
+    deg = np.bincount(u_e, minlength=len(co_sc)) + np.bincount(v_e, minlength=len(co_sc))
+    deg = np.maximum(deg, 1).astype(np.float64)
+    w_sm = np.clip(w_pouch_inf * 1.15, 0.0, 1.0)
+    # Lock lip rim & ground feet completely during smoothing
+    w_sm = w_sm * (1.0 - smoothstep(0.305, 0.345, co[:, 2])) * smoothstep(0.040, 0.075, co[:, 2])
+    for _ in range(4):
+        for lam in (0.42, -0.40):
+            acc = np.zeros_like(co_sc)
+            np.add.at(acc, u_e, co_sc[v_e])
+            np.add.at(acc, v_e, co_sc[u_e])
+            avg = acc / deg[:, None]
+            co_sc = co_sc + (lam * w_sm[:, None]) * (avg - co_sc)
+    co = co_sc
+
     for i, v in enumerate(body.data.vertices):
         v.co = Vector(co[i].tolist())
     body.data.update()
-    print(f"NORMALIZED + SHELL-LOWERED bbox: lo={co.min(0).round(4).tolist()} hi={co.max(0).round(4).tolist()}")
+    mp_dbg = w_pouch_inf > 0.4
+    print(
+        f"NORMALIZED + SHELL-LOWERED + BIG-POUCH bbox: lo={co.min(0).round(4).tolist()} hi={co.max(0).round(4).tolist()} | "
+        f"pouch_core y=[{co[mp_dbg,1].min():.3f},{co[mp_dbg,1].max():.3f}] z=[{co[mp_dbg,2].min():.3f},{co[mp_dbg,2].max():.3f}] "
+        f"x=[{co[mp_dbg,0].min():.3f},{co[mp_dbg,0].max():.3f}]"
+    )
     return body, co
 
 
@@ -155,63 +217,251 @@ def sample_vertex_colors(body, co):
     return vcol, img
 
 
-def build_emission_and_shader(body, co, vcol):
-    """Add smooth spatial vertex attributes (`zone_pouch`, `zone_shell`, `zone_eye`,
-    `zone_mouth_inner`, `zone_throat_glow`) and wire high-res 2048x2048 Cycles emission
-    and base-color calibration into Principled BSDF:
-      - Pouch: bright luminous orange-yellow translucent magma sac across its WHOLE surface
-        with bright golden-orange veins, ZERO maroon top half and ZERO white blown-out wedge.
-      - Mouth interior: dark charred crimson flesh with deep fiery orange throat glow (zero pale pink/white).
-      - Shell cracks: crisp glowing orange-red fissures strictly inside the obsidian back shell.
-      - Eyes: prominent bright golden-yellow iris with subtle emission (leaving dark vertical slit pupil crisp).
+def build_lightning_cracks(
+    nt,
+    coord_sock,
+    scale_base,
+    warp_amp_coarse,
+    warp_amp_fine,
+    w1_range=(0.026, 0.068),
+    w2_range=(0.012, 0.036),
+    sharpness=1.55,
+    branch_reach=0.22,
+    loc_x=-900,
+    loc_y=-700,
+):
+    """Build a 100% Voronoi-free, SPECKLE-FREE 2-layer smooth domain-warped ridged lightning
+    network. Uses low-Detail (2.0-2.3) Perlin noise so zero-crossing |Noise - 0.5| traces
+    BOLD, CONTINUOUS, UNBROKEN branching veins/cracks of varying width that fork and taper
+    organically (zero dotted speckles, zero regular Voronoi cells!).
+    Returns (cracks_sock, pool_noise_sock, warped_coord_sock).
     """
-    r, g, b = vcol.T
+
+    def vmath(op, a, b=None, scale=None, loc=(0, 0)):
+        nd = nt.nodes.new("ShaderNodeVectorMath")
+        nd.operation = op
+        nd.location = loc
+        if isinstance(a, (tuple, list)):
+            nd.inputs[0].default_value = a
+        else:
+            nt.links.new(a, nd.inputs[0])
+        if b is not None:
+            if isinstance(b, (tuple, list)):
+                nd.inputs[1].default_value = b
+            else:
+                nt.links.new(b, nd.inputs[1])
+        if scale is not None:
+            nd.inputs["Scale"].default_value = scale
+        return nd
+
+    def mnode(op, a, b=None, clamp=False, loc=(0, 0)):
+        nd = nt.nodes.new("ShaderNodeMath")
+        nd.operation = op
+        nd.use_clamp = clamp
+        nd.location = loc
+        if isinstance(a, (int, float)):
+            nd.inputs[0].default_value = a
+        else:
+            nt.links.new(a, nd.inputs[0])
+        if b is not None:
+            if isinstance(b, (int, float)):
+                nd.inputs[1].default_value = b
+            else:
+                nt.links.new(b, nd.inputs[1])
+        return nd
+
+    def mrange(val_sock, fmin, fmax, tmin=0.0, tmax=1.0, clamp=True, loc=(0, 0)):
+        mr = nt.nodes.new("ShaderNodeMapRange")
+        mr.clamp = clamp
+        mr.location = loc
+        mr.inputs["From Min"].default_value = fmin
+        mr.inputs["From Max"].default_value = fmax
+        mr.inputs["To Min"].default_value = tmin
+        mr.inputs["To Max"].default_value = tmax
+        nt.links.new(val_sock, mr.inputs["Value"])
+        return mr
+
+    def ntex(vec_sock, scale, detail=2.2, rough=0.46, dist=0.25, loc=(0, 0)):
+        nd = nt.nodes.new("ShaderNodeTexNoise")
+        nd.location = loc
+        nd.inputs["Scale"].default_value = scale
+        nd.inputs["Detail"].default_value = detail
+        nd.inputs["Roughness"].default_value = rough
+        nd.inputs["Distortion"].default_value = dist
+        nt.links.new(vec_sock, nd.inputs["Vector"])
+        return nd
+
+    # 1. Smooth sinuous domain warp (low Detail=2.0 -> bends lines into organic lightning without fragmenting!)
+    wn1 = ntex(coord_sock, scale_base * 0.95, detail=2.0, rough=0.45, dist=0.20, loc=(loc_x, loc_y))
+    wn1_c = vmath("SUBTRACT", wn1.outputs["Color"], (0.5, 0.5, 0.5), loc=(loc_x + 160, loc_y))
+    wn1_s = vmath("SCALE", wn1_c.outputs["Vector"], scale=warp_amp_coarse, loc=(loc_x + 320, loc_y))
+
+    wn2 = ntex(coord_sock, scale_base * 2.1, detail=2.0, rough=0.45, dist=0.10, loc=(loc_x, loc_y - 180))
+    wn2_c = vmath("SUBTRACT", wn2.outputs["Color"], (0.5, 0.5, 0.5), loc=(loc_x + 160, loc_y - 180))
+    wn2_s = vmath("SCALE", wn2_c.outputs["Vector"], scale=warp_amp_fine, loc=(loc_x + 320, loc_y - 180))
+
+    pw0 = vmath("ADD", coord_sock, wn1_s.outputs["Vector"], loc=(loc_x + 480, loc_y))
+    pw = vmath("ADD", pw0.outputs["Vector"], wn2_s.outputs["Vector"], loc=(loc_x + 640, loc_y))
+
+    # Broad smooth molten pool variation on warped coords
+    pool_n = ntex(pw.outputs["Vector"], scale_base * 0.85, detail=2.5, rough=0.50, dist=0.15, loc=(loc_x + 800, loc_y + 180))
+
+    # 2. Layer 1: Primary BOLD continuous irregular lightning rivers (low Detail=2.2 -> ZERO dots/breaks!)
+    n1 = ntex(pw.outputs["Vector"], scale_base, detail=2.2, rough=0.48, dist=0.22, loc=(loc_x + 800, loc_y))
+    n1_sub = mnode("SUBTRACT", n1.outputs["Fac"], 0.5, loc=(loc_x + 960, loc_y))
+    r1 = mnode("ABSOLUTE", n1_sub.outputs[0], loc=(loc_x + 1100, loc_y))
+
+    # Smooth width variation along each river (swells & tapers naturally while ALWAYS staying unbroken!)
+    p_off_w = vmath("ADD", coord_sock, (7.3, 2.1, 4.9), loc=(loc_x + 640, loc_y - 180))
+    w1_n = ntex(p_off_w.outputs["Vector"], scale_base * 1.15, detail=1.5, rough=0.45, dist=0.0, loc=(loc_x + 800, loc_y - 180))
+    w1_val = mrange(w1_n.outputs["Fac"], 0.25, 0.75, w1_range[0], w1_range[1], loc=(loc_x + 960, loc_y - 180))
+    r1_norm = mnode("DIVIDE", r1.outputs[0], w1_val.outputs["Result"], clamp=True, loc=(loc_x + 1240, loc_y - 40))
+    v1_raw = mnode("SUBTRACT", 1.0, r1_norm.outputs[0], clamp=True, loc=(loc_x + 1380, loc_y - 40))
+    v1 = mnode("POWER", v1_raw.outputs[0], sharpness, clamp=True, loc=(loc_x + 1520, loc_y - 40))
+
+    # 3. Layer 2: Secondary thinner CONTINUOUS branches forking off Layer 1 & tapering smoothly to tips!
+    pw2 = vmath("ADD", pw.outputs["Vector"], (13.7, 5.3, 9.1), loc=(loc_x + 640, loc_y - 420))
+    n2 = ntex(pw2.outputs["Vector"], scale_base * 1.85, detail=2.3, rough=0.48, dist=0.20, loc=(loc_x + 800, loc_y - 420))
+    n2_sub = mnode("SUBTRACT", n2.outputs["Fac"], 0.5, loc=(loc_x + 960, loc_y - 420))
+    r2 = mnode("ABSOLUTE", n2_sub.outputs[0], loc=(loc_x + 1100, loc_y - 420))
+
+    # Fork proximity mask: thickest right where branch splits off Layer 1, tapers cleanly to a sharp tip!
+    near1 = mrange(r1.outputs[0], 0.0, branch_reach, 1.0, 0.0, loc=(loc_x + 1100, loc_y - 260))
+    w2_val = mrange(near1.outputs["Result"], 0.0, 1.0, w2_range[0], w2_range[1], loc=(loc_x + 1240, loc_y - 260))
+    r2_norm = mnode("DIVIDE", r2.outputs[0], w2_val.outputs["Result"], clamp=True, loc=(loc_x + 1240, loc_y - 420))
+    v2_raw = mnode("SUBTRACT", 1.0, r2_norm.outputs[0], clamp=True, loc=(loc_x + 1380, loc_y - 420))
+    v2_pow = mnode("POWER", v2_raw.outputs[0], sharpness, clamp=True, loc=(loc_x + 1520, loc_y - 420))
+    near1_str = mrange(near1.outputs["Result"], 0.0, 1.0, 0.0, 0.92, loc=(loc_x + 1520, loc_y - 260))
+    v2 = mnode("MULTIPLY", v2_pow.outputs[0], near1_str.outputs["Result"], clamp=True, loc=(loc_x + 1660, loc_y - 360))
+
+    # Combine primary bold rivers + secondary tapering forks (ZERO high-freq speckle layer!)
+    cracks = mnode("MAXIMUM", v1.outputs[0], v2.outputs[0], clamp=True, loc=(loc_x + 1840, loc_y - 200))
+    return cracks.outputs[0], pool_n.outputs["Fac"], pw.outputs["Vector"]
+
+
+def build_emission_and_shader(body, co, vcol):
+    """Build Round 3 Cycles shader with all 5 look fixes cleanly from root cause:
+      1. Enlarged pouch zone (`zone_pouch`) + molten lower-front heart (`zone_pouch_heart`).
+      2. 100% Voronoi-free 3-layer organic lightning pouch veins in undeformed rest 3D space
+         (`TexCoord.Generated` scaled isotropically — zero cell grid, zero UV stretch!).
+      3. Matte dark-brown shoulder & leg warts (`Metallic=0.0`, high roughness, low specular,
+         full 2048px detection via low saturation + ORM metallic channel -> `#3a2418-#5a3a22`).
+      4. Golden ochre / mustard-brown warty skin on head, brow, legs & flanks (`zone_skin`),
+         keeping fleshy red-orange outer lip rim (`zone_lip_rim`) and orange-yellow pouch.
+      5. Charred dark brown-black / deep dark red mouth interior across the full U-shaped
+         tongue, floor, roof & walls (`zone_mouth_inner`), with deep orange glow only far back
+         in the throat (`zone_throat_glow`).
+    """
     x, y, z = co.T
+    vn = np.array([tuple(v.normal) for v in body.data.vertices], dtype=np.float64)
 
-    # 1. Pouch zone: full bulging translucent magma throat sac (smooth organic feather up to lower lip z=0.365!)
-    d_pouch = np.sqrt((x / 0.295) ** 2 + ((y + 0.395) / 0.225) ** 2 + ((z - 0.230) / 0.175) ** 2)
-    not_under_crease = 1.0 - (1.0 - smoothstep(0.090, 0.135, z)) * smoothstep(-0.34, -0.24, y)
+    # 1. Enlarged pouch zone (matches sculpted big sac: y down to -0.62, z down to 0.036, |x| up to 0.24)
+    d_pouch = np.sqrt((x / 0.275) ** 2 + ((y + 0.455) / 0.265) ** 2 + ((z - 0.195) / 0.195) ** 2)
+    not_front_leg = 1.0 - smoothstep(0.185, 0.255, np.abs(x)) * (1.0 - smoothstep(0.30, 0.40, -y))
     zone_pouch = (
-        (1.0 - smoothstep(0.76, 1.08, d_pouch))
-        * (1.0 - smoothstep(0.335, 0.372, z))
-        * smoothstep(0.055, 0.095, z)
-        * smoothstep(0.195, 0.270, -y)
-        * not_under_crease
+        (1.0 - smoothstep(0.76, 1.06, d_pouch))
+        * (1.0 - smoothstep(0.328, 0.356, z))
+        * smoothstep(0.020, 0.042, z)
+        * smoothstep(0.200, 0.285, -y)
+        * not_front_leg
     )
+    # Molten glowing heart localized in lower-front center of the huge pouch (matches gobbard-t3-full.png!)
+    d_heart = np.sqrt((x / 0.125) ** 2 + ((y + 0.525) / 0.125) ** 2 + ((z - 0.155) / 0.095) ** 2)
+    zone_pouch_heart = np.clip((1.0 - smoothstep(0.15, 1.0, d_heart)) * zone_pouch, 0.0, 1.0)
 
-    # 2. Mouth interior & deep fiery throat glow (Fault 3: dark charred crimson + deep orange throat!)
-    # Open mouth cavity behind the front lip/teeth rim (y > -0.450, z in [0.358, 0.448])
-    zone_mouth_inner = (
-        (1.0 - smoothstep(0.115, 0.165, np.abs(x)))
-        * smoothstep(-0.455, -0.415, y)
-        * (1.0 - smoothstep(-0.200, -0.155, y))
-        * smoothstep(0.355, 0.378, z)
-        * (1.0 - smoothstep(0.428, 0.452, z))
-    )
-    # Deep glowing orange throat strictly deep inside the back-floor of the mouth cavity (never on teeth/lips!)
+    # 2. Mouth interior (Fault 5 + Vet fix: covers 100% of U-shaped tongue/floor, vaulted PALATE roof,
+    #    upper inner side walls & back throat cavity inside the teeth line; ZERO pink/pale anywhere!)
+    # Outer lip U-curve measured on r2-s77: y_outer(x) ≈ -0.500 + 3.8 * x^2
+    y_outer = -0.500 + 3.8 * (x ** 2)
+    dy_in = y - y_outer  # > 0 means behind the front lip edge
+    in_u_depth = smoothstep(0.008, 0.022, dy_in) * (1.0 - smoothstep(-0.190, -0.150, y)) * (1.0 - smoothstep(0.168, 0.212, np.abs(x)))
+
+    # Catch ALL 4 interior cavity surfaces strictly by surface normal + height (never touches outer snout/brow!):
+    # (a) Vaulted palate / inside of upper jaw (points DOWN: nz < -0.10, z up to 0.500)
+    is_palate = smoothstep(0.06, 0.24, -vn[:, 2]) * smoothstep(0.355, 0.375, z) * (1.0 - smoothstep(0.482, 0.508, z))
+    # (b) Inner mouth side walls / inner cheeks (points INWARD toward x=0: nx*sign(x) < -0.10, z up to 0.490)
+    is_inwall = smoothstep(0.06, 0.26, -(vn[:, 0] * np.sign(x))) * smoothstep(0.342, 0.362, z) * (1.0 - smoothstep(0.468, 0.495, z))
+    # (c) Tongue & lower mouth floor (points UP: nz > +0.16, strictly below upper jaw z < 0.435)
+    is_tongue_floor = smoothstep(0.16, 0.36, vn[:, 2]) * smoothstep(0.335, 0.352, z) * (1.0 - smoothstep(0.422, 0.442, z))
+    # (d) Deep back throat walls (y > -0.36, z in [0.34, 0.475], excluding outward cheeks)
+    not_outer_cheek = smoothstep(-0.48, -0.15, vn[:, 1]) * (1.0 - smoothstep(0.42, 0.72, vn[:, 0] * np.sign(x)))
+    is_back_cavity = smoothstep(-0.36, -0.27, y) * smoothstep(0.338, 0.358, z) * (1.0 - smoothstep(0.460, 0.486, z)) * not_outer_cheek
+
+    cavity_surf = np.clip(np.maximum.reduce([is_palate, is_inwall, is_tongue_floor, is_back_cavity]), 0.0, 1.0)
+    zone_mouth_inner = np.clip(in_u_depth * cavity_surf * (1.0 - zone_pouch), 0.0, 1.0)
+
+    # Deep fiery orange throat glow STRICTLY far back inside the throat (never on palate, walls, tongue, or lips!)
     zone_throat_glow = (
-        (1.0 - smoothstep(0.055, 0.100, np.abs(x)))
-        * smoothstep(-0.365, -0.320, y)
-        * (1.0 - smoothstep(-0.205, -0.165, y))
-        * smoothstep(0.365, 0.384, z)
-        * (1.0 - smoothstep(0.410, 0.432, z))
+        (1.0 - smoothstep(0.048, 0.088, np.abs(x)))
+        * smoothstep(-0.320, -0.275, y)
+        * (1.0 - smoothstep(-0.200, -0.165, y))
+        * smoothstep(0.362, 0.382, z)
+        * (1.0 - smoothstep(0.408, 0.430, z))
     )
 
-    # 3. Armoured back shell zone: strictly behind the ochre head (y > -0.21) and above the legs!
+    # 3. Thin fleshy red-orange OUTER lip rim ONLY (strictly OUTSIDE the teeth line & zone_mouth_inner;
+    #    explicitly excludes downward palate nz < -0.10 & inward side walls so interior stays 100% charred dark!)
+    r_v, g_v, b_v = vcol.T
+    lip_col = smoothstep(0.24, 0.38, r_v) * smoothstep(1.58, 1.92, r_v / np.maximum(g_v, 1e-4))
+    lip_box = (
+        smoothstep(0.18, 0.24, -y)
+        * smoothstep(0.320, 0.342, z)
+        * (1.0 - smoothstep(0.462, 0.492, z))
+        * (1.0 - smoothstep(0.195, 0.245, np.abs(x)))
+    )
+    # Strictly outer rim band along the outside edge of the lips back to the mouth corners;
+    # not_palate_or_inwall + (1 - zone_mouth_inner) keep 100% of palate & upper inner walls charred dark!
+    outer_rim_edge = 1.0 - smoothstep(0.095, 0.155, dy_in)
+    not_palate_or_inwall = (
+        smoothstep(-0.16, 0.04, vn[:, 2])
+        * smoothstep(-0.12, 0.10, vn[:, 0] * np.sign(x))
+        * (1.0 - smoothstep(0.42, 0.68, vn[:, 2]))
+    )
+    outer_lip_normal = np.clip(
+        (1.0 - smoothstep(-0.22, 0.10, vn[:, 1])) + smoothstep(0.30, 0.60, vn[:, 0] * np.sign(x)),
+        0.0,
+        1.0,
+    ) * not_palate_or_inwall
+    # zone_mouth_inner ALWAYS wins inside the mouth cavity!
+    zone_lip_rim = np.clip(
+        lip_col * lip_box * outer_rim_edge * outer_lip_normal * (1.0 - zone_mouth_inner) * (1.0 - zone_pouch),
+        0.0,
+        1.0,
+    )
+
+    # 4. Armoured back shell zone (strictly behind the ochre head y > -0.21 and above the legs!)
     zone_shell = smoothstep(-0.225, -0.135, y) * smoothstep(0.255, 0.320, z) * (1.0 - zone_pouch)
 
-    # 4. Eye zone: tight spheres around left (+0.095, -0.394, 0.512) & right (-0.094, -0.396, 0.512) eyes
+    # 5. Eye zone (tight spheres around left & right golden slit-pupil eyes)
     d_el = np.sqrt(((x - 0.095) / 0.044) ** 2 + ((y + 0.394) / 0.048) ** 2 + ((z - 0.510) / 0.036) ** 2)
     d_er = np.sqrt(((x + 0.094) / 0.044) ** 2 + ((y + 0.396) / 0.048) ** 2 + ((z - 0.510) / 0.036) ** 2)
     zone_eye = np.clip(np.maximum(1.0 - smoothstep(0.48, 1.0, d_el), 1.0 - smoothstep(0.48, 1.0, d_er)), 0.0, 1.0)
 
+    # 6. Claws zone (keep dark curved keratin claws charcoal-obsidian, not tinted ochre or wart-brown)
+    zone_claws = (1.0 - smoothstep(0.052, 0.078, z)) * smoothstep(0.125, 0.175, np.abs(x)) * (1.0 - zone_pouch)
+
+    # 7. Skin zone (head, brow, cheeks, neck, shoulders, all 4 legs, flanks — strictly excludes pouch/shell/lip/mouth/eye/claws!)
+    zone_skin = np.clip(
+        (1.0 - zone_pouch)
+        * (1.0 - zone_shell)
+        * (1.0 - zone_mouth_inner)
+        * (1.0 - zone_lip_rim)
+        * (1.0 - zone_eye)
+        * (1.0 - zone_claws),
+        0.0,
+        1.0,
+    )
+
     me = body.data
     for aname, arr in (
         ("zone_pouch", zone_pouch),
+        ("zone_pouch_heart", zone_pouch_heart),
         ("zone_mouth_inner", zone_mouth_inner),
         ("zone_throat_glow", zone_throat_glow),
+        ("zone_lip_rim", zone_lip_rim),
         ("zone_shell", zone_shell),
         ("zone_eye", zone_eye),
+        ("zone_skin", zone_skin),
     ):
         if aname in me.attributes:
             me.attributes.remove(me.attributes[aname])
@@ -220,7 +470,8 @@ def build_emission_and_shader(body, co, vcol):
 
     print(
         f"ZONES: pouch={(zone_pouch > 0.5).sum()} mouth_in={(zone_mouth_inner > 0.5).sum()} "
-        f"throat={(zone_throat_glow > 0.5).sum()} shell={(zone_shell > 0.5).sum()} eye={(zone_eye > 0.5).sum()}"
+        f"throat={(zone_throat_glow > 0.5).sum()} lip={(zone_lip_rim > 0.5).sum()} "
+        f"skin={(zone_skin > 0.5).sum()} shell={(zone_shell > 0.5).sum()} eye={(zone_eye > 0.5).sum()}"
     )
 
     mat = body.data.materials[0]
@@ -231,6 +482,14 @@ def build_emission_and_shader(body, co, vcol):
         n for n in nt.nodes if n.type == "TEX_IMAGE" and n.outputs[0].links and n.outputs[0].links[0].to_socket.name == "Base Color"
     )
     tex_sock = tex_node.outputs["Color"]
+
+    # Grab ORM Green (Roughness) & Blue (Metallic -> silver wart detector!) before rewiring BSDF!
+    orm_rough_sock = bsdf.inputs["Roughness"].links[0].from_socket if bsdf.inputs["Roughness"].is_linked else None
+    orm_metal_sock = bsdf.inputs["Metallic"].links[0].from_socket if bsdf.inputs["Metallic"].is_linked else None
+    # Disconnect Metallic completely: organic lava toad has ZERO metallic surfaces (kills silver-grey metallic warts!)
+    if bsdf.inputs["Metallic"].is_linked:
+        nt.links.remove(bsdf.inputs["Metallic"].links[0])
+    bsdf.inputs["Metallic"].default_value = 0.0
 
     sep = nt.nodes.new("ShaderNodeSeparateColor")
     sep.location = (-640, -350)
@@ -265,116 +524,6 @@ def build_emission_and_shader(body, co, vcol):
         nt.links.new(val_sock, mr.inputs["Value"])
         return mr
 
-    # --- A. POUCH MAGMA GLOW (Faults 4 & 5: bright translucent orange-yellow across WHOLE pouch, ZERO white blowout!) ---
-    # Strict colour gate: pouch magma has strongly red-orange dominant RGB (excludes ochre skin where G is high!)
-    r_minus_b = math_node("SUBTRACT", sep.outputs["Red"], sep.outputs["Blue"], clamp=True, loc=(-420, -300))
-    g_x21 = math_node("MULTIPLY", sep.outputs["Green"], 2.15, loc=(-420, -420))
-    red_dom = math_node("SUBTRACT", sep.outputs["Red"], g_x21.outputs[0], clamp=True, loc=(-240, -380))
-    # Also allow hot glowing orange-yellow veins inside the pouch where R > 0.35 and R > 1.3*G and B < 0.04
-    g_x13 = math_node("MULTIPLY", sep.outputs["Green"], 1.35, loc=(-420, -520))
-    r_gt_g = math_node("SUBTRACT", sep.outputs["Red"], g_x13.outputs[0], clamp=True, loc=(-240, -520))
-    sac_red = map_range(red_dom.outputs[0], 0.025, 0.085, 0.0, 1.0, loc=(-40, -360))
-    vein_hi = map_range(r_gt_g.outputs[0], 0.06, 0.20, 0.0, 1.0, loc=(-40, -520))
-    pouch_col_mask = math_node("MAXIMUM", sac_red.outputs["Result"], vein_hi.outputs["Result"], clamp=True, loc=(140, -420))
-
-    attr_pouch = nt.nodes.new("ShaderNodeAttribute")
-    attr_pouch.attribute_name = "zone_pouch"
-    attr_pouch.location = (-40, -220)
-    pouch_mask = math_node("MULTIPLY", attr_pouch.outputs["Fac"], pouch_col_mask.outputs[0], clamp=True, loc=(300, -340))
-
-    # Vein heat factor: driven directly by s77's linear Green channel (p25=0.012 sac wall -> p98=0.165 hot veins!)
-    # PLUS a subtle 22% procedural glowing magma-vein filament boost in 3D Object space so veins wrap vividly across the entire pouch!
-    vein_tex = map_range(sep.outputs["Green"], 0.014, 0.145, 0.0, 1.0, loc=(40, -640))
-
-    tc_p = nt.nodes.new("ShaderNodeTexCoord")
-    tc_p.location = (-640, -760)
-    noi_p = nt.nodes.new("ShaderNodeTexNoise")
-    noi_p.location = (-440, -820)
-    noi_p.inputs["Scale"].default_value = 9.0
-    noi_p.inputs["Detail"].default_value = 5.0
-    nt.links.new(tc_p.outputs["Object"], noi_p.inputs["Vector"])
-    vmix_p = nt.nodes.new("ShaderNodeMix")
-    vmix_p.data_type = "VECTOR"
-    vmix_p.location = (-260, -760)
-    vmix_p.inputs[0].default_value = 0.10
-    nt.links.new(tc_p.outputs["Object"], vmix_p.inputs[4])
-    nt.links.new(noi_p.outputs["Color"], vmix_p.inputs[5])
-    vor_p = nt.nodes.new("ShaderNodeTexVoronoi")
-    vor_p.feature = "DISTANCE_TO_EDGE"
-    vor_p.location = (-80, -760)
-    vor_p.inputs["Scale"].default_value = 11.0
-    nt.links.new(vmix_p.outputs[1], vor_p.inputs["Vector"])
-    proc_vein = map_range(vor_p.outputs["Distance"], 0.0, 0.085, 0.65, 0.0, loc=(100, -760))
-    vein_heat = math_node("MAXIMUM", vein_tex.outputs["Result"], proc_vein.outputs["Result"], clamp=True, loc=(260, -680))
-
-    # Translucent luminous inner glow across WHOLE pouch:
-    # 0.34 on fiery orange-red sac walls -> 1.32 on blazing golden-yellow veins (ZERO washout, ZERO maroon!)
-    pouch_base_str = map_range(vein_heat.outputs[0], 0.0, 1.0, 0.34, 1.32, loc=(400, -640))
-    pouch_str_raw = math_node("MULTIPLY", pouch_mask.outputs[0], pouch_base_str.outputs["Result"], loc=(540, -500))
-
-    val_pouch = nt.nodes.new("ShaderNodeValue")
-    val_pouch.name = "pouch_emit_mult"
-    val_pouch.label = "pouch_emit_mult"
-    val_pouch.outputs[0].default_value = 1.0
-    val_pouch.location = (540, -660)
-    pouch_str = math_node("MULTIPLY", pouch_str_raw.outputs[0], val_pouch.outputs[0], loc=(700, -540))
-
-    # Bright fiery orange-yellow concept ramp (NO dark maroon, ZERO white stop at 1.0!)
-    # ALWAYS configure elements[0] and elements[-1] BEFORE calling elements.new()!
-    ramp_pouch = nt.nodes.new("ShaderNodeValToRGB")
-    ramp_pouch.location = (360, -880)
-    cr = ramp_pouch.color_ramp
-    cr.elements[0].position = 0.0
-    cr.elements[0].color = (0.88, 0.13, 0.005, 1.0)    # vibrant translucent fiery red-orange sac wall
-    cr.elements[-1].position = 0.92
-    cr.elements[-1].color = (1.0, 0.68, 0.022, 1.0)    # blazing golden-yellow magma veins
-    e1 = cr.elements.new(0.45)
-    e1.color = (1.0, 0.34, 0.010, 1.0)                 # luminous bright molten orange mid-flesh
-    nt.links.new(vein_heat.outputs[0], ramp_pouch.inputs["Fac"])
-
-    # --- B. DEEP ORANGE THROAT GLOW (Fault 3) ---
-    attr_throat = nt.nodes.new("ShaderNodeAttribute")
-    attr_throat.attribute_name = "zone_throat_glow"
-    attr_throat.location = (320, -1040)
-    throat_str0 = math_node("MULTIPLY", attr_throat.outputs["Fac"], 0.85, loc=(500, -1040))
-    throat_str = math_node("MULTIPLY", throat_str0.outputs[0], val_pouch.outputs[0], loc=(680, -1040))
-
-    # --- C. SHELL LAVA CRACKS (pixel-sharp fiery orange-red fissures between obsidian plates!) ---
-    crack_sel = map_range(r_minus_b.outputs[0], 0.055, 0.18, 0.0, 1.0, loc=(-40, -1200))
-    crack_red = map_range(red_dom.outputs[0], 0.016, 0.065, 0.0, 1.0, loc=(-40, -1340))
-    crack_col = math_node("MULTIPLY", crack_sel.outputs["Result"], crack_red.outputs["Result"], clamp=True, loc=(140, -1260))
-
-    attr_shell = nt.nodes.new("ShaderNodeAttribute")
-    attr_shell.attribute_name = "zone_shell"
-    attr_shell.location = (-40, -1480)
-    crack_mask = math_node("MULTIPLY", attr_shell.outputs["Fac"], crack_col.outputs[0], clamp=True, loc=(320, -1320))
-
-    val_crack = nt.nodes.new("ShaderNodeValue")
-    val_crack.name = "crack_emit_mult"
-    val_crack.label = "crack_emit_mult"
-    val_crack.outputs[0].default_value = 1.0
-    val_crack.location = (320, -1460)
-    crack_str0 = math_node("MULTIPLY", crack_mask.outputs[0], 1.45, loc=(500, -1320))
-    crack_str = math_node("MULTIPLY", crack_str0.outputs[0], val_crack.outputs[0], loc=(680, -1360))
-
-    # --- D. GOLDEN EYE GLOW (Fault 1: readable ~3x3 px gold dot at 1x, crisp dark slit pupil at 4x!) ---
-    rg_min = math_node("MINIMUM", sep.outputs["Red"], sep.outputs["Green"], loc=(-220, -1620))
-    yel_raw = math_node("SUBTRACT", rg_min.outputs[0], sep.outputs["Blue"], clamp=True, loc=(-40, -1620))
-    # Gate excludes dark vertical slit pupil (where G < 0.05) while capturing the full bright golden iris!
-    yel_mask = map_range(yel_raw.outputs[0], 0.06, 0.18, 0.0, 1.0, loc=(140, -1620))
-
-    attr_eye = nt.nodes.new("ShaderNodeAttribute")
-    attr_eye.attribute_name = "zone_eye"
-    attr_eye.location = (140, -1780)
-    eye_mask = math_node("MULTIPLY", attr_eye.outputs["Fac"], yel_mask.outputs["Result"], clamp=True, loc=(320, -1680))
-
-    val_eye = nt.nodes.new("ShaderNodeValue")
-    val_eye.name = "eye_emit_mult"
-    val_eye.label = "eye_emit_mult"
-    val_eye.outputs[0].default_value = 0.95
-    val_eye.location = (320, -1820)
-    eye_str = math_node("MULTIPLY", eye_mask.outputs[0], val_eye.outputs[0], loc=(680, -1700))
-
     def mix_rgba(fac_in, a_in, b_in, loc=(0, 0)):
         """Blender 4+/5+ safe RGBA Mix: Factor=inputs[0], A=inputs[6], B=inputs[7], Result=outputs[2]."""
         nd = nt.nodes.new("ShaderNodeMix")
@@ -395,36 +544,259 @@ def build_emission_and_shader(body, co, vcol):
             nt.links.new(b_in, nd.inputs[7])
         return nd
 
-    # --- COMBINE EMISSION STRENGTH & COLOR (exact RGBA socket indices 6, 7 -> output 2!) ---
-    s_pt = math_node("ADD", pouch_str.outputs[0], throat_str.outputs[0], loc=(860, -700))
-    s_pc = math_node("ADD", s_pt.outputs[0], crack_str.outputs[0], loc=(960, -860))
-    s_tot = math_node("ADD", s_pc.outputs[0], eye_str.outputs[0], loc=(1080, -960))
+    # --- A. HUGE POUCH WITH NATURAL LIGHTNING-LIKE BRANCHING VEINS (Faults 1 & 2) ---
+    # Use TexCoord.Generated (undeformed rest-pose ORCO) multiplied by mesh span so veins NEVER
+    # stretch on the sculpted pouch and NEVER swim during armature animation!
+    span_xyz = (co.max(0) - co.min(0)).tolist()
+    tc_p = nt.nodes.new("ShaderNodeTexCoord")
+    tc_p.location = (-1300, -760)
+    p_iso = nt.nodes.new("ShaderNodeVectorMath")
+    p_iso.operation = "MULTIPLY"
+    p_iso.location = (-1120, -760)
+    p_iso.inputs[1].default_value = (float(span_xyz[0]), float(span_xyz[1]), float(span_xyz[2]))
+    nt.links.new(tc_p.outputs["Generated"], p_iso.inputs[0])
 
-    mix_ec0 = mix_rgba(attr_throat.outputs["Fac"], ramp_pouch.outputs["Color"], (1.0, 0.28, 0.010, 1.0), loc=(860, -1040))
-    mix_ec1 = mix_rgba(crack_mask.outputs[0], mix_ec0.outputs[2], (1.0, 0.24, 0.010, 1.0), loc=(980, -1180))
-    mix_ec2 = mix_rgba(eye_mask.outputs[0], mix_ec1.outputs[2], (1.0, 0.76, 0.035, 1.0), loc=(1120, -1300))
+    # 2-layer smooth domain-warped BOLD continuous branching lightning veins (ZERO Voronoi, ZERO speckle!)
+    # Scale 5.8 on ~0.42-unit pouch (~2.4 wavelengths across sac) + width 0.022..0.052 -> 3-4 BOLD continuous
+    # branching yellow-gold main rivers (2-4 px wide at 4x) forking into thinner branches across the WHOLE pouch,
+    # clearly readable as glowing streaks at both 4x and 2x!
+    pouch_cracks, pouch_pools, _ = build_lightning_cracks(
+        nt,
+        p_iso.outputs["Vector"],
+        scale_base=5.8,
+        warp_amp_coarse=0.14,
+        warp_amp_fine=0.030,
+        w1_range=(0.022, 0.052),
+        w2_range=(0.012, 0.028),
+        sharpness=1.50,
+        branch_reach=0.24,
+        loc_x=-920,
+        loc_y=-760,
+    )
+
+    attr_pouch = nt.nodes.new("ShaderNodeAttribute")
+    attr_pouch.attribute_name = "zone_pouch"
+    attr_pouch.location = (-40, -220)
+    attr_heart = nt.nodes.new("ShaderNodeAttribute")
+    attr_heart.attribute_name = "zone_pouch_heart"
+    attr_heart.location = (-40, -340)
+
+    # Translucent lava-lamp inner glow: deeper rich crimson-red toward grazing edges (LayerWeight Facing),
+    # glowing hot fiery orange in the inner core & lower-front molten heart!
+    lw_p = nt.nodes.new("ShaderNodeLayerWeight")
+    lw_p.inputs["Blend"].default_value = 0.48
+    lw_p.location = (960, -340)
+    center_facing = math_node("SUBTRACT", 1.0, lw_p.outputs["Facing"], clamp=True, loc=(1100, -340))
+    inner_glow = math_node("POWER", center_facing.outputs[0], 1.75, clamp=True, loc=(1240, -340))
+
+    pool_c = map_range(pouch_pools, 0.30, 0.80, 0.0, 0.14, loc=(1100, -520))
+    heart_c = math_node("MULTIPLY", attr_heart.outputs["Fac"], 0.28, clamp=True, loc=(1100, -420))
+    core_c = math_node("MULTIPLY", inner_glow.outputs[0], 0.30, clamp=True, loc=(1240, -480))
+    base_glow = math_node("ADD", core_c.outputs[0], heart_c.outputs[0], clamp=True, loc=(1380, -440))
+    base_glow2 = math_node("ADD", base_glow.outputs[0], pool_c.outputs["Result"], clamp=True, loc=(1500, -480))
+    # Keep base sac in [0.0..0.48] (deep crimson edges -> hot glowing orange core) so BOLD yellow-gold
+    # lightning veins (0.55..1.00) blaze with high contrast like R2 & gobbard-t3-full.png!
+    base_capped = map_range(base_glow2.outputs[0], 0.0, 0.72, 0.0, 0.48, loc=(1620, -480))
+    vein_heat = math_node("MAXIMUM", base_capped.outputs["Result"], pouch_cracks, clamp=True, loc=(1760, -560))
+
+    # Color ramp matching gobbard-t3-full.png & R2's vivid glow:
+    # deep glowing ruby-crimson outer rim -> rich fiery orange translucent core -> BLAZING yellow-gold veins!
+    ramp_pouch = nt.nodes.new("ShaderNodeValToRGB")
+    ramp_pouch.location = (1900, -760)
+    cr = ramp_pouch.color_ramp
+    cr.elements[0].position = 0.0
+    cr.elements[0].color = (0.36, 0.016, 0.002, 1.0)    # deep translucent ruby-crimson edges
+    cr.elements[-1].position = 0.88
+    cr.elements[-1].color = (1.0, 0.78, 0.028, 1.0)     # BLAZING bright yellow-gold lightning vein core
+    e1 = cr.elements.new(0.24)
+    e1.color = (0.82, 0.075, 0.003, 1.0)                # deep glowing magma red-orange
+    e2 = cr.elements.new(0.46)
+    e2.color = (1.0, 0.28, 0.006, 1.0)                  # hot glowing translucent orange inner core
+    e3 = cr.elements.new(0.66)
+    e3.color = (1.0, 0.56, 0.014, 1.0)                  # bright golden-yellow vein glow shoulder
+    nt.links.new(vein_heat.outputs[0], ramp_pouch.inputs["Fac"])
+
+    # Strong translucent inner emission (matches R2's glowing punch!):
+    # 0.28 on deep crimson edges -> 0.82 on hot orange core -> 2.05 on bold blazing yellow-gold veins!
+    pouch_base_str = map_range(vein_heat.outputs[0], 0.0, 1.0, 0.28, 2.05, loc=(1900, -540))
+    pouch_str_raw = math_node("MULTIPLY", attr_pouch.outputs["Fac"], pouch_base_str.outputs["Result"], loc=(2060, -500))
+
+    val_pouch = nt.nodes.new("ShaderNodeValue")
+    val_pouch.name = "pouch_emit_mult"
+    val_pouch.label = "pouch_emit_mult"
+    val_pouch.outputs[0].default_value = 1.0
+    val_pouch.location = (2060, -640)
+    pouch_str = math_node("MULTIPLY", pouch_str_raw.outputs[0], val_pouch.outputs[0], loc=(2220, -540))
+
+    # --- B. DEEP ORANGE THROAT GLOW FAR BACK IN MOUTH (Fault 5) ---
+    attr_throat = nt.nodes.new("ShaderNodeAttribute")
+    attr_throat.attribute_name = "zone_throat_glow"
+    attr_throat.location = (1680, -1040)
+    throat_str0 = math_node("MULTIPLY", attr_throat.outputs["Fac"], 0.58, loc=(1860, -1040))
+    throat_str = math_node("MULTIPLY", throat_str0.outputs[0], val_pouch.outputs[0], loc=(2040, -1040))
+
+    # --- C. SHELL LAVA CRACKS (keep Round 2's crisp glowing shell cracks!) ---
+    r_minus_b = math_node("SUBTRACT", sep.outputs["Red"], sep.outputs["Blue"], clamp=True, loc=(-420, -300))
+    g_x21 = math_node("MULTIPLY", sep.outputs["Green"], 2.15, loc=(-420, -420))
+    red_dom = math_node("SUBTRACT", sep.outputs["Red"], g_x21.outputs[0], clamp=True, loc=(-240, -380))
+
+    crack_sel = map_range(r_minus_b.outputs[0], 0.045, 0.16, 0.0, 1.0, loc=(-40, -1200))
+    crack_red = map_range(red_dom.outputs[0], 0.012, 0.055, 0.0, 1.0, loc=(-40, -1340))
+    crack_col = math_node("MULTIPLY", crack_sel.outputs["Result"], crack_red.outputs["Result"], clamp=True, loc=(140, -1260))
+
+    attr_shell = nt.nodes.new("ShaderNodeAttribute")
+    attr_shell.attribute_name = "zone_shell"
+    attr_shell.location = (-40, -1480)
+    crack_mask = math_node("MULTIPLY", attr_shell.outputs["Fac"], crack_col.outputs[0], clamp=True, loc=(320, -1320))
+
+    val_crack = nt.nodes.new("ShaderNodeValue")
+    val_crack.name = "crack_emit_mult"
+    val_crack.label = "crack_emit_mult"
+    val_crack.outputs[0].default_value = 1.0
+    val_crack.location = (320, -1460)
+    crack_str0 = math_node("MULTIPLY", crack_mask.outputs[0], 1.55, loc=(500, -1320))
+    crack_str = math_node("MULTIPLY", crack_str0.outputs[0], val_crack.outputs[0], loc=(680, -1360))
+
+    # --- D. GOLDEN EYE GLOW (keep Round 2's crisp golden slit-pupil eye!) ---
+    rg_min = math_node("MINIMUM", sep.outputs["Red"], sep.outputs["Green"], loc=(-220, -1620))
+    yel_raw = math_node("SUBTRACT", rg_min.outputs[0], sep.outputs["Blue"], clamp=True, loc=(-40, -1620))
+    yel_mask = map_range(yel_raw.outputs[0], 0.055, 0.16, 0.0, 1.0, loc=(140, -1620))
+
+    attr_eye = nt.nodes.new("ShaderNodeAttribute")
+    attr_eye.attribute_name = "zone_eye"
+    attr_eye.location = (140, -1780)
+    eye_mask = math_node("MULTIPLY", attr_eye.outputs["Fac"], yel_mask.outputs["Result"], clamp=True, loc=(320, -1680))
+
+    val_eye = nt.nodes.new("ShaderNodeValue")
+    val_eye.name = "eye_emit_mult"
+    val_eye.label = "eye_emit_mult"
+    val_eye.outputs[0].default_value = 0.95
+    val_eye.location = (320, -1820)
+    eye_str = math_node("MULTIPLY", eye_mask.outputs[0], val_eye.outputs[0], loc=(680, -1700))
+
+    # --- COMBINE EMISSION ---
+    s_pt = math_node("ADD", pouch_str.outputs[0], throat_str.outputs[0], loc=(2220, -700))
+    s_pc = math_node("ADD", s_pt.outputs[0], crack_str.outputs[0], loc=(2340, -860))
+    s_tot = math_node("ADD", s_pc.outputs[0], eye_str.outputs[0], loc=(2460, -960))
+
+    mix_ec0 = mix_rgba(attr_throat.outputs["Fac"], ramp_pouch.outputs["Color"], (1.0, 0.22, 0.006, 1.0), loc=(2220, -1040))
+    mix_ec1 = mix_rgba(crack_mask.outputs[0], mix_ec0.outputs[2], (1.0, 0.24, 0.010, 1.0), loc=(2340, -1180))
+    mix_ec2 = mix_rgba(eye_mask.outputs[0], mix_ec1.outputs[2], (1.0, 0.76, 0.035, 1.0), loc=(2480, -1300))
 
     nt.links.new(mix_ec2.outputs[2], bsdf.inputs["Emission Color"])
     nt.links.new(s_tot.outputs[0], bsdf.inputs["Emission Strength"])
 
-    # --- BASE COLOR ENRICHMENT (exact RGBA socket indices 6, 7 -> output 2!) ---
-    # 1) Lift pouch diffuse toward bright fiery orange-yellow (38% blend -> rich translucent veins!)
-    pouch_bc_fac = math_node("MULTIPLY", pouch_mask.outputs[0], 0.38, clamp=True, loc=(440, 160))
-    mix_bc1 = mix_rgba(pouch_bc_fac.outputs[0], tex_sock, ramp_pouch.outputs["Color"], loc=(620, 160))
+    # --- BASE COLOR CALIBRATION (Faults 3, 4, 5 + Pouch) ---
+    attr_skin = nt.nodes.new("ShaderNodeAttribute")
+    attr_skin.attribute_name = "zone_skin"
+    attr_skin.location = (-640, 420)
 
-    # 2) Darken mouth interior to dark charred crimson flesh (Fault 3: zero pale pink/white inside mouth!)
+    # Full-2048px wart detector inside zone_skin:
+    # Catches ALL silver-grey / desaturated pixels AND TRELLIS metallic-baked warts (orm_metal > 0.16)!
+    c_mx0 = math_node("MAXIMUM", sep.outputs["Red"], sep.outputs["Green"], loc=(-420, 180))
+    c_mx = math_node("MAXIMUM", c_mx0.outputs[0], sep.outputs["Blue"], loc=(-260, 180))
+    c_mn0 = math_node("MINIMUM", sep.outputs["Red"], sep.outputs["Green"], loc=(-420, 60))
+    c_mn = math_node("MINIMUM", c_mn0.outputs[0], sep.outputs["Blue"], loc=(-260, 60))
+    c_diff = math_node("SUBTRACT", c_mx.outputs[0], c_mn.outputs[0], clamp=True, loc=(-100, 120))
+    c_mx_safe = math_node("MAXIMUM", c_mx.outputs[0], 1e-4, loc=(-100, 240))
+    c_sat = math_node("DIVIDE", c_diff.outputs[0], c_mx_safe.outputs[0], clamp=True, loc=(60, 160))
+
+    # Low saturation (grey/silver warts) OR blue channel elevated relative to red (silvery bumps)
+    low_sat = map_range(c_sat.outputs[0], 0.62, 0.30, 0.0, 1.0, loc=(220, 160))
+    if orm_metal_sock is not None:
+        orm_wart = map_range(orm_metal_sock, 0.12, 0.38, 0.0, 1.0, loc=(220, 320))
+        wart_col_fac = math_node("MAXIMUM", low_sat.outputs["Result"], orm_wart.outputs["Result"], clamp=True, loc=(380, 240))
+    else:
+        wart_col_fac = low_sat
+    wart_mask = math_node("MULTIPLY", attr_skin.outputs["Fac"], wart_col_fac.outputs[0], clamp=True, loc=(540, 280))
+    skin_no_wart = math_node("SUBTRACT", 1.0, wart_mask.outputs[0], clamp=True, loc=(540, 420))
+    ochre_mask = math_node("MULTIPLY", attr_skin.outputs["Fac"], skin_no_wart.outputs[0], clamp=True, loc=(700, 420))
+
+    # 1) Golden ochre / mustard-brown skin color (Fault 4: lit #d08a30, mid #a8681e, shade #5a3415!)
+    # Preserve raw fine wrinkle/pore brightness while shifting hue cleanly from reddish-brown to warm golden ochre!
+    r_w = math_node("MULTIPLY", sep.outputs["Red"], 0.65, loc=(-240, 620))
+    g_w = math_node("MULTIPLY", sep.outputs["Green"], 0.30, loc=(-240, 520))
+    b_w = math_node("MULTIPLY", sep.outputs["Blue"], 0.05, loc=(-240, 420))
+    rg_w = math_node("ADD", r_w.outputs[0], g_w.outputs[0], loc=(-60, 580))
+    skin_lum = math_node("ADD", rg_w.outputs[0], b_w.outputs[0], clamp=True, loc=(100, 560))
+    # Lift mid-value gently so Cycles Modern lighting hits #d08a30 lit / #a8681e mid / #5a3415 shade!
+    lum_pow = math_node("POWER", skin_lum.outputs[0], 0.72, clamp=True, loc=(260, 560))
+    ochre_val = math_node("MULTIPLY", lum_pow.outputs[0], 1.52, clamp=True, loc=(420, 560))
+    # Warm golden ochre linear ratios matching concept (#d08a30 lit / #a8681e mid / #5a3415 shade):
+    # R=1.00, G=0.390 (warm golden ochre, neither olive-green nor red-orange!), B=0.036
+    och_r = math_node("MULTIPLY", ochre_val.outputs[0], 1.00, clamp=True, loc=(580, 660))
+    och_g = math_node("MULTIPLY", ochre_val.outputs[0], 0.390, clamp=True, loc=(580, 560))
+    och_b = math_node("MULTIPLY", ochre_val.outputs[0], 0.036, clamp=True, loc=(580, 460))
+    comb_ochre = nt.nodes.new("ShaderNodeCombineColor")
+    comb_ochre.location = (740, 560)
+    nt.links.new(och_r.outputs[0], comb_ochre.inputs["Red"])
+    nt.links.new(och_g.outputs[0], comb_ochre.inputs["Green"])
+    nt.links.new(och_b.outputs[0], comb_ochre.inputs["Blue"])
+
+    ochre_fac = math_node("MULTIPLY", ochre_mask.outputs[0], 0.88, clamp=True, loc=(880, 460))
+    mix_bc0 = mix_rgba(ochre_fac.outputs[0], tex_sock, comb_ochre.outputs["Color"], loc=(1040, 380))
+
+    # 2) Matte dark-brown shoulder & leg warts (Fault 3: #3a2418 - #5a3a22, zero grey/silver!)
+    wart_lum_mod = map_range(c_mx.outputs[0], 0.05, 0.55, 0.65, 1.35, loc=(700, 200))
+    wr = math_node("MULTIPLY", wart_lum_mod.outputs["Result"], 0.058, clamp=True, loc=(880, 260))
+    wg = math_node("MULTIPLY", wart_lum_mod.outputs["Result"], 0.023, clamp=True, loc=(880, 160))
+    wb = math_node("MULTIPLY", wart_lum_mod.outputs["Result"], 0.009, clamp=True, loc=(880, 60))
+    comb_wart = nt.nodes.new("ShaderNodeCombineColor")
+    comb_wart.location = (1040, 160)
+    nt.links.new(wr.outputs[0], comb_wart.inputs["Red"])
+    nt.links.new(wg.outputs[0], comb_wart.inputs["Green"])
+    nt.links.new(wb.outputs[0], comb_wart.inputs["Blue"])
+
+    wart_bc_fac = math_node("MULTIPLY", wart_mask.outputs[0], 0.96, clamp=True, loc=(1180, 260))
+    mix_bc1 = mix_rgba(wart_bc_fac.outputs[0], mix_bc0.outputs[2], comb_wart.outputs["Color"], loc=(1340, 320))
+
+    # 3) Keep fleshy red-orange outer lip rim vivid & distinct from golden ochre head (Fix C)!
+    attr_lip = nt.nodes.new("ShaderNodeAttribute")
+    attr_lip.attribute_name = "zone_lip_rim"
+    attr_lip.location = (1180, 480)
+    lip_fac = math_node("MULTIPLY", attr_lip.outputs["Fac"], 0.65, clamp=True, loc=(1340, 480))
+    mix_bc_lip = mix_rgba(lip_fac.outputs[0], mix_bc1.outputs[2], (0.62, 0.095, 0.042, 1.0), loc=(1500, 360))
+
+    # 4) Huge glowing pouch Base Color: deep saturated ruby-red diffuse (so direct sun NEVER washes out
+    #    the translucent lava-lamp glow or turns it flat matte peach-orange!)
+    pouch_bc_fac = math_node("MULTIPLY", attr_pouch.outputs["Fac"], 0.94, clamp=True, loc=(1500, 180))
+    mix_bc2 = mix_rgba(pouch_bc_fac.outputs[0], mix_bc_lip.outputs[2], (0.22, 0.014, 0.002, 1.0), loc=(1680, 280))
+
+    # 5) Charred dark brown-black / deep dark red mouth interior (Fault 5: ZERO pink/pale flesh!)
     attr_mouth = nt.nodes.new("ShaderNodeAttribute")
     attr_mouth.attribute_name = "zone_mouth_inner"
-    attr_mouth.location = (440, 320)
-    mouth_bc_fac = math_node("MULTIPLY", attr_mouth.outputs["Fac"], 0.92, clamp=True, loc=(620, 320))
-    mix_bc2 = mix_rgba(mouth_bc_fac.outputs[0], mix_bc1.outputs[2], (0.055, 0.005, 0.003, 1.0), loc=(800, 220))
+    attr_mouth.location = (1680, 460)
+    mouth_bc_fac = math_node("MULTIPLY", attr_mouth.outputs["Fac"], 0.96, clamp=True, loc=(1840, 460))
+    mix_bc3 = mix_rgba(mouth_bc_fac.outputs[0], mix_bc2.outputs[2], (0.014, 0.0032, 0.0020, 1.0), loc=(2000, 340))
 
-    # 3) Slightly brighten golden eye iris base color so it pops even in shadow
-    eye_bc_fac = math_node("MULTIPLY", eye_mask.outputs[0], 0.45, clamp=True, loc=(800, 380))
-    mix_bc3 = mix_rgba(eye_bc_fac.outputs[0], mix_bc2.outputs[2], (1.0, 0.72, 0.035, 1.0), loc=(960, 260))
-    nt.links.new(mix_bc3.outputs[2], bsdf.inputs["Base Color"])
+    # 6) Bright golden eye iris pop
+    eye_bc_fac = math_node("MULTIPLY", eye_mask.outputs[0], 0.45, clamp=True, loc=(2000, 500))
+    mix_bc4 = mix_rgba(eye_bc_fac.outputs[0], mix_bc3.outputs[2], (1.0, 0.74, 0.035, 1.0), loc=(2180, 380))
+    nt.links.new(mix_bc4.outputs[2], bsdf.inputs["Base Color"])
 
-    # Keep Coat Weight = 0.0 (Fault 4: eliminates grazing white Fresnel rim blowout on pouch-body junction!)
+    # --- ROUGHNESS & SPECULAR: Matte warts, matte skin, matte charred mouth (Faults 3 & 5) ---
+    if orm_rough_sock is not None:
+        if bsdf.inputs["Roughness"].is_linked:
+            nt.links.remove(bsdf.inputs["Roughness"].links[0])
+        r_base = map_range(orm_rough_sock, 0.0, 1.0, 0.50, 0.88, loc=(1680, -40))
+        # Skin is matte (min ~0.74), warts & mouth interior are very matte (~0.88-0.92)!
+        r_skin_floor = map_range(attr_skin.outputs["Fac"], 0.0, 1.0, 0.50, 0.74, loc=(1680, -180))
+        r_wm = math_node("MAXIMUM", wart_mask.outputs[0], attr_mouth.outputs["Fac"], clamp=True, loc=(1680, -320))
+        r_wm_floor = map_range(r_wm.outputs[0], 0.0, 1.0, 0.50, 0.90, loc=(1840, -240))
+        r_m1 = math_node("MAXIMUM", r_base.outputs["Result"], r_skin_floor.outputs["Result"], clamp=True, loc=(2000, -100))
+        r_final = math_node("MAXIMUM", r_m1.outputs[0], r_wm_floor.outputs[0], clamp=True, loc=(2160, -140))
+        nt.links.new(r_final.outputs[0], bsdf.inputs["Roughness"])
+    else:
+        bsdf.inputs["Roughness"].default_value = 0.78
+
+    if "Specular IOR Level" in bsdf.inputs:
+        # Keep subtle rocky specular on shell (0.42), suppress specular on skin (0.28), warts (0.14), mouth (0.12)!
+        s_wm = math_node("MAXIMUM", wart_mask.outputs[0], attr_mouth.outputs["Fac"], clamp=True, loc=(1840, 20))
+        spec_skin = map_range(attr_skin.outputs["Fac"], 0.0, 1.0, 0.42, 0.28, loc=(2000, 80))
+        spec_wm = map_range(s_wm.outputs[0], 0.0, 1.0, 0.42, 0.14, loc=(2000, -10))
+        spec_final = math_node("MINIMUM", spec_skin.outputs["Result"], spec_wm.outputs["Result"], clamp=True, loc=(2180, 40))
+        nt.links.new(spec_final.outputs[0], bsdf.inputs["Specular IOR Level"])
+
     if "Coat Weight" in bsdf.inputs:
         bsdf.inputs["Coat Weight"].default_value = 0.0
 
@@ -457,7 +829,7 @@ def build_rig_and_skin(body, co, vcol):
     """Build toad 4-leg IK armature + torso/chest/hips + head(upper jaw) + lower_jaw + pouch bones,
     with smooth, stretch-free dual-quaternion skinning (zero rubber limbs, zero crease tearing!).
     """
-    feet_only = co[(co[:, 2] < 0.055) & (np.abs(co[:, 0]) > 0.12)]
+    feet_only = co[(co[:, 2] < 0.055) & (np.abs(co[:, 0]) > 0.14) & (co[:, 1] > -0.44)]
     paw_z_min = {}
     paw_xy = {}
     for k, is_front, is_pos_x in (("FL", True, True), ("FR", True, False), ("HL", False, True), ("HR", False, False)):
@@ -491,10 +863,10 @@ def build_rig_and_skin(body, co, vcol):
     add_bone("chest", (0.0, -0.06, 0.27), (0.0, -0.22, 0.34), parent="torso", connect=True, deform=True)
     add_bone("hips", (0.0, 0.04, 0.25), (0.0, 0.30, 0.27), parent="torso", connect=False, deform=True)
 
-    # Distinct wide toad head (upper jaw/brow/eyes above z=0.405), lower jaw rim, and glowing throat pouch
+    # Distinct wide toad head (upper jaw/brow/eyes above z=0.405), lower jaw rim, and HUGE glowing throat pouch
     add_bone("head", (0.0, -0.20, 0.435), (0.0, -0.45, 0.485), parent="chest", connect=False, deform=True)
     add_bone("lower_jaw", (0.0, -0.20, 0.390), (0.0, -0.46, 0.382), parent="chest", connect=False, deform=True)
-    add_bone("pouch", (0.0, -0.26, 0.230), (0.0, -0.48, 0.225), parent="chest", connect=False, deform=True)
+    add_bone("pouch", (0.0, -0.25, 0.215), (0.0, -0.56, 0.185), parent="chest", connect=False, deform=True)
 
     # 4 short thick bowed toad legs with generous bend headroom so IK NEVER hyper-extends!
     leg_joints = {}
@@ -563,7 +935,7 @@ def build_rig_and_skin(body, co, vcol):
         x_hi = x_lo + 0.075
         y_gate = (1.0 - smoothstep(-0.07, 0.04, y)) if is_front else smoothstep(-0.02, 0.09, y)
         # Keep front leg away from frontmost bulging pouch cleanly via smooth spatial ramp (NOT color threshold!)
-        not_pouch_front = 1.0 - (1.0 - smoothstep(0.18, 0.25, x_side)) * smoothstep(0.24, 0.34, -y) * smoothstep(0.08, 0.14, z) if is_front else 1.0
+        not_pouch_front = 1.0 - (1.0 - smoothstep(0.205, 0.275, x_side)) * smoothstep(0.26, 0.36, -y) * smoothstep(0.030, 0.085, z) if is_front else 1.0
         z_gate = 1.0 - smoothstep(0.23, 0.33, z)
         leg_env = smoothstep(x_lo, x_hi, x_side) * y_gate * z_gate * not_pouch_front
 
@@ -572,7 +944,9 @@ def build_rig_and_skin(body, co, vcol):
         w_up = smoothstep(0.155, 0.215, z)
 
         # Lock ground-contact paw pads (z < 0.052) smoothly to foot bone for zero foot-slide & zero Z<0 dip!
-        pad_blend = (1.0 - smoothstep(0.042, 0.064, z)) * smoothstep(0.115, 0.155, x_side) * y_gate
+        # Exclude the low-hanging center pouch (|x| < 0.22 & y < -0.35)!
+        not_low_pouch = 1.0 - (1.0 - smoothstep(0.18, 0.24, x_side)) * smoothstep(0.32, 0.40, -y) if is_front else 1.0
+        pad_blend = (1.0 - smoothstep(0.042, 0.064, z)) * smoothstep(0.115, 0.155, x_side) * y_gate * not_low_pouch
         leg_env = np.maximum(leg_env, pad_blend)
         w_foot = w_foot * (1.0 - pad_blend) + pad_blend
         w_lo = w_lo * (1.0 - pad_blend)
@@ -587,12 +961,12 @@ def build_rig_and_skin(body, co, vcol):
     W *= leg_scale[:, None]
     trunk_rem = np.clip(1.0 - np.minimum(leg_total, 1.0), 0.0, 1.0)
 
-    # 2. Pouch bone: smooth broad falloff across the magma sac so swelling never pinches or stretches the chest crease!
-    d_pouch = np.sqrt((x / 0.245) ** 2 + ((y + 0.38) / 0.220) ** 2 + ((z - 0.225) / 0.165) ** 2)
+    # 2. Pouch bone: smooth broad falloff across the HUGE magma sac so swelling stays round & never pinches chest or legs!
+    d_pouch = np.sqrt((x / 0.275) ** 2 + ((y + 0.455) / 0.270) ** 2 + ((z - 0.195) / 0.195) ** 2)
     w_pouch = (
         (1.0 - smoothstep(0.62, 1.15, d_pouch))
-        * (1.0 - smoothstep(0.350, 0.395, z))
-        * smoothstep(0.15, 0.28, -y)
+        * (1.0 - smoothstep(0.340, 0.382, z))
+        * smoothstep(0.16, 0.29, -y)
         * trunk_rem
     )
 
@@ -683,86 +1057,91 @@ def build_magma_blob():
 
     blob = make_lump("g_magma_blob", radius=0.105, subdivs=4, seed_off=0.0)
 
-    # Molten magma bomb material matching gobbard-t3-full.png:
-    # ~60% dark charred volcanic crust chunks separated by vivid glowing fiery orange-red/gold cracks!
+    # Molten magma bomb material matching gobbard-t3-full.png (Round 3 Fault 2):
+    # ~55-65% irregular dark charred volcanic basalt crust chunks split by organic forking
+    # lightning-like glowing orange-red/gold cracks (ZERO Voronoi cell grid!).
     mat = bpy.data.materials.new("g_magma_blob_mat")
     nt = mat.node_tree
     nt.nodes.clear()
 
     out = nt.nodes.new("ShaderNodeOutputMaterial")
-    out.location = (680, 0)
+    out.location = (1800, 0)
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    bsdf.location = (360, 0)
+    bsdf.location = (1460, 0)
     bsdf.inputs["Roughness"].default_value = 0.88
     if "Specular IOR Level" in bsdf.inputs:
         bsdf.inputs["Specular IOR Level"].default_value = 0.12
     nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
 
     tc = nt.nodes.new("ShaderNodeTexCoord")
-    tc.location = (-760, 0)
+    tc.location = (-1200, 0)
 
-    noi = nt.nodes.new("ShaderNodeTexNoise")
-    noi.location = (-560, -180)
-    noi.inputs["Scale"].default_value = 14.0
-    noi.inputs["Detail"].default_value = 6.0
-    noi.inputs["Roughness"].default_value = 0.65
-    nt.links.new(tc.outputs["Object"], noi.inputs["Vector"])
+    # 2-layer smooth domain-warped BOLD continuous branching cracks on r=0.105 orb (Fix B):
+    # Mostly (~65-70%) solid dark charred basalt crust plates split by a handful of BOLD glowing
+    # orange-yellow continuous branching cracks (ZERO Voronoi cells, ZERO fine speckle!).
+    blob_cracks, blob_pools, blob_pw = build_lightning_cracks(
+        nt,
+        tc.outputs["Object"],
+        scale_base=8.0,
+        warp_amp_coarse=0.036,
+        warp_amp_fine=0.009,
+        w1_range=(0.022, 0.048),
+        w2_range=(0.010, 0.026),
+        sharpness=1.55,
+        branch_reach=0.24,
+        loc_x=-980,
+        loc_y=0,
+    )
 
-    # Exact VECTOR socket indices for Blender 4+/5+: Factor=0, A=4, B=5, Result=1!
-    vmix = nt.nodes.new("ShaderNodeMix")
-    vmix.data_type = "VECTOR"
-    vmix.location = (-360, 0)
-    vmix.inputs[0].default_value = 0.055
-    nt.links.new(tc.outputs["Object"], vmix.inputs[4])
-    nt.links.new(noi.outputs["Color"], vmix.inputs[5])
-
-    # Scale=12 on r=0.105 orb -> bold tectonic dark basalt crust chunks with fiery glowing magma cracks!
-    vor = nt.nodes.new("ShaderNodeTexVoronoi")
-    vor.feature = "DISTANCE_TO_EDGE"
-    vor.location = (-160, 0)
-    vor.inputs["Scale"].default_value = 12.0
-    nt.links.new(vmix.outputs[1], vor.inputs["Vector"])
-
-    # Color ramp: configure [0] and [-1] FIRST so NO default white stop remains at 1.0!
+    # Color ramp: ~65-70% solid dark charred volcanic basalt crust plates (0.0..0.38)
+    # separated by BOLD continuous fiery orange-red -> bright yellow-gold branching cracks!
     ramp_c = nt.nodes.new("ShaderNodeValToRGB")
-    ramp_c.location = (60, 150)
+    ramp_c.location = (1220, 320)
     cr = ramp_c.color_ramp
     cr.elements[0].position = 0.0
-    cr.elements[0].color = (1.0, 0.46, 0.012, 1.0)       # molten fiery orange-gold crack core
-    cr.elements[-1].position = 0.165
-    cr.elements[-1].color = (0.028, 0.006, 0.004, 1.0)   # dark charred volcanic crust (stays dark all the way to 1.0!)
-    e1 = cr.elements.new(0.055)
-    e1.color = (1.0, 0.14, 0.004, 1.0)                   # vivid fiery orange-red fissure
-    e2 = cr.elements.new(0.112)
-    e2.color = (0.20, 0.018, 0.004, 1.0)                 # dark crimson scorched rim
-    nt.links.new(vor.outputs["Distance"], ramp_c.inputs["Fac"])
+    cr.elements[0].color = (0.022, 0.005, 0.003, 1.0)    # solid dark charred volcanic basalt crust
+    cr.elements[-1].position = 0.94
+    cr.elements[-1].color = (1.0, 0.78, 0.035, 1.0)     # blazing bright yellow-gold crack core
+    e1 = cr.elements.new(0.38)
+    e1.color = (0.042, 0.007, 0.003, 1.0)               # dark basalt plate edge
+    e2 = cr.elements.new(0.54)
+    e2.color = (0.88, 0.08, 0.003, 1.0)                 # fiery crimson-orange fissure wall
+    e3 = cr.elements.new(0.74)
+    e3.color = (1.0, 0.38, 0.009, 1.0)                  # bright molten orange crack glow
+    nt.links.new(blob_cracks, ramp_c.inputs["Fac"])
 
-    # Strong fiery emission strictly in the cracks (2.50 at core, 0.0 on ALL dark basalt chunks up to 1.0!)
+    # Strong emission STRICTLY inside the continuous cracks (0.0 on all dark basalt crust plates!)
     ramp_s = nt.nodes.new("ShaderNodeValToRGB")
-    ramp_s.location = (60, -140)
+    ramp_s.location = (1220, -140)
     sr = ramp_s.color_ramp
     sr.elements[0].position = 0.0
-    sr.elements[0].color = (1.0, 1.0, 1.0, 1.0)
-    sr.elements[-1].position = 0.165
-    sr.elements[-1].color = (0.0, 0.0, 0.0, 1.0)         # ZERO emission on dark volcanic crust!
-    se1 = sr.elements.new(0.062)
-    se1.color = (0.72, 0.72, 0.72, 1.0)
-    se2 = sr.elements.new(0.118)
-    se2.color = (0.14, 0.14, 0.14, 1.0)
-    nt.links.new(vor.outputs["Distance"], ramp_s.inputs["Fac"])
+    sr.elements[0].color = (0.0, 0.0, 0.0, 1.0)
+    sr.elements[-1].position = 0.94
+    sr.elements[-1].color = (1.0, 1.0, 1.0, 1.0)
+    se1 = sr.elements.new(0.40)
+    se1.color = (0.0, 0.0, 0.0, 1.0)                    # ZERO emission on dark basalt crust!
+    se2 = sr.elements.new(0.62)
+    se2.color = (0.52, 0.52, 0.52, 1.0)
+    nt.links.new(blob_cracks, ramp_s.inputs["Fac"])
 
     m_str = nt.nodes.new("ShaderNodeMath")
     m_str.operation = "MULTIPLY"
-    m_str.location = (220, -180)
-    m_str.inputs[1].default_value = 2.50
+    m_str.location = (1340, -180)
+    m_str.inputs[1].default_value = 2.65
     nt.links.new(ramp_s.outputs["Color"], m_str.inputs[0])
 
-    # Subtle craggy bump on crust plates
+    # Craggy volcanic crust bump (inverted cracks + fine rock roughness)
+    inv_cr = nt.nodes.new("ShaderNodeMath")
+    inv_cr.operation = "SUBTRACT"
+    inv_cr.use_clamp = True
+    inv_cr.location = (1160, -340)
+    inv_cr.inputs[0].default_value = 1.0
+    nt.links.new(blob_cracks, inv_cr.inputs[1])
     bump = nt.nodes.new("ShaderNodeBump")
-    bump.location = (220, -340)
-    bump.inputs["Strength"].default_value = 0.45
+    bump.location = (1320, -340)
+    bump.inputs["Strength"].default_value = 0.50
     bump.inputs["Distance"].default_value = 0.015
-    nt.links.new(vor.outputs["Distance"], bump.inputs["Height"])
+    nt.links.new(inv_cr.outputs[0], bump.inputs["Height"])
 
     nt.links.new(ramp_c.outputs["Color"], bsdf.inputs["Base Color"])
     nt.links.new(ramp_c.outputs["Color"], bsdf.inputs["Emission Color"])
@@ -870,10 +1249,10 @@ def build_actions(rig, body, blob, drops, paw_z_min, val_pouch, val_crack, sk_bl
             "hips_r": (-1.0 - 2.2 * br_main, 2.0 * sway, -1.8 * sway),
             "head_r": (2.0 + 4.8 * math.sin(a - 0.4) + 1.8 * math.sin(2.0 * a), -3.8 * sway, 6.8 * head_scan),
             "ljaw_r": (-2.4 * pouch_pulse, 0.0, 0.0),
-            # Smooth lively pouch swell (no crease tearing!)
-            "pouch_d": (0.006 * sway, -0.020 * pouch_pulse, -0.004 * pouch_pulse),
-            "pouch_r": (2.5 * pouch_pulse, -2.0 * sway, 0.0),
-            "pouch_s": (1.0 + 0.12 * pouch_pulse, 1.0 + 0.14 * pouch_pulse, 1.0 + 0.10 * pouch_pulse),
+            # Smooth lively pouch swell on top of the huge Round 3 rest size (keeps ground clearance on exhale!)
+            "pouch_d": (0.005 * sway, -0.016 * pouch_pulse, +0.008 * pouch_pulse + 0.026 * max(0.0, -br_main)),
+            "pouch_r": (2.2 * pouch_pulse, -1.8 * sway, 0.0),
+            "pouch_s": (1.0 + 0.095 * pouch_pulse, 1.0 + 0.115 * pouch_pulse, 1.0 + 0.075 * pouch_pulse),
         }
         for k in LEGS:
             p[k] = (0.0, 0.0, -paw_z_min[k] + 0.0003)
@@ -957,13 +1336,13 @@ def build_actions(rig, body, blob, drops, paw_z_min, val_pouch, val_crack, sk_bl
         p["head_r"] = (1.5 - 2.5 * hop_bob, -2.5 * waddle_x, -3.5 * twist_z)
         p["ljaw_r"] = (-1.8 * max(0.0, -hop_bob), 0.0, 0.0)
 
-        # Pouch sloshes & jiggles with phase lag behind heavy footsteps
+        # Pouch sloshes & jiggles with phase lag behind heavy footsteps (clears ground & front legs!)
         slosh_x = math.sin(a - 0.65)
         slosh_z = math.cos(2.0 * a - 1.1)
-        squash = 0.065 * slosh_z
-        p["pouch_d"] = (-0.016 * slosh_x, -0.008 - 0.010 * slosh_z, 0.006 + 0.010 * slosh_z)
-        p["pouch_r"] = (3.5 * slosh_z, 5.5 * slosh_x, -3.0 * slosh_x)
-        p["pouch_s"] = (1.04 - squash, 1.03 + 0.5 * squash, 1.0 + squash)
+        squash = 0.050 * slosh_z
+        p["pouch_d"] = (-0.012 * slosh_x, -0.006 - 0.008 * slosh_z, 0.018 + 0.009 * slosh_z)
+        p["pouch_r"] = (3.0 * slosh_z, 4.5 * slosh_x, -2.5 * slosh_x)
+        p["pouch_s"] = (1.02 - squash, 1.02 + 0.45 * squash, 1.0 + squash)
 
         apply_rig_pose(p)
         key_rig(f)
@@ -1045,12 +1424,12 @@ def build_actions(rig, body, blob, drops, paw_z_min, val_pouch, val_crack, sk_bl
             glow_mult = 0.94 - 0.02 * t
             crack_mult = 1.00 - 0.04 * t
 
-        # Smooth, dramatic pouch inflation without tearing the pouch-chest junction!
-        ps_x = 1.0 + 0.21 * pouch_swell - 0.11 * pouch_comp
-        ps_y = 1.0 + 0.24 * pouch_swell - 0.12 * pouch_comp
-        ps_z = 1.0 + 0.15 * pouch_swell - 0.07 * pouch_comp
-        pd_y = -0.032 * pouch_swell + 0.015 * pouch_comp
-        pd_z = +0.016 * pouch_swell + 0.006 * pouch_comp
+        # Smooth, dramatic pouch inflation on top of the huge rest size (stays clear of ground & front legs!)
+        ps_x = 1.0 + 0.155 * pouch_swell - 0.10 * pouch_comp
+        ps_y = 1.0 + 0.185 * pouch_swell - 0.11 * pouch_comp
+        ps_z = 1.0 + 0.115 * pouch_swell - 0.06 * pouch_comp
+        pd_y = -0.026 * pouch_swell + 0.014 * pouch_comp
+        pd_z = +0.026 * pouch_swell + 0.012 * pouch_comp
 
         p = {
             "torso": (0.0, lean_y, 0.005 + crouch_z),

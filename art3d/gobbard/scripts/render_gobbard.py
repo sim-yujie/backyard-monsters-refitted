@@ -21,7 +21,7 @@ from mathutils import Vector
 
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 PREVIEW = "--preview" in args
-SAMPLES = int(args[args.index("--samples") + 1]) if "--samples" in args else (24 if PREVIEW else 36)
+SAMPLES = int(args[args.index("--samples") + 1]) if "--samples" in args else (32 if PREVIEW else 64)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BASE = os.path.dirname(HERE)
@@ -40,9 +40,8 @@ UP_G = np.cross(RIGHT_G, np.array(FWD_G))
 UP_G /= np.linalg.norm(UP_G)
 
 FRONT_LEFT_COL = 4  # 0 deg turn -> faces down-left (front-left 3/4 view matching Inferno refs & take-3 concept)
-# Exact game-scale calibration: Round 1 used k_px_1x = 47.6 -> yields ~51 x 43 px visible body at 1x
-# (strictly inside contract target 50-58 x 36-44 px!).
-K_PX_1X_FIXED = 47.6
+# Exact game-scale calibration (Round 3): k_px_1x = 31.1 -> matches King Wormzer (~569 px mean body area)!
+K_PX_1X_FIXED = 31.1
 
 
 def heading_turn_deg(col):
@@ -176,7 +175,7 @@ def setup_scene():
         d.use = d.type == "CUDA"
     sc.cycles.device = "GPU"
     sc.cycles.samples = SAMPLES
-    sc.cycles.use_denoising = True
+    sc.cycles.use_denoising = False
     sc.cycles.seed = 7
     sc.cycles.max_bounces = 6
     sc.cycles.sample_clamp_indirect = 4.0
@@ -296,22 +295,22 @@ def apply_classic_shading(sc, body, sun, fill, bg, enable=True):
             nt.links.remove(bc_link)
             hsv = nt.nodes.new("ShaderNodeHueSaturation")
             hsv.name = "classic_hsv"
-            hsv.inputs["Saturation"].default_value = 1.58
-            hsv.inputs["Value"].default_value = 1.32
+            hsv.inputs["Saturation"].default_value = 1.48
+            hsv.inputs["Value"].default_value = 1.28
             nt.links.new(src_sock, hsv.inputs["Color"])
             nt.links.new(hsv.outputs["Color"], bsdf.inputs["Base Color"])
         else:
             hsv = nt.nodes["classic_hsv"]
-            hsv.inputs["Saturation"].default_value = 1.58
-            hsv.inputs["Value"].default_value = 1.32
+            hsv.inputs["Saturation"].default_value = 1.48
+            hsv.inputs["Value"].default_value = 1.28
 
-        # 4. Uniform smooth Flash-3D Blinn-like plastic sheen (no gritty roughness/metallic map!)
+        # 4. Uniform smooth Flash-3D Blinn-like plastic sheen (no gritty roughness/specular map!)
         if bsdf.inputs["Roughness"].is_linked:
             rlink = bsdf.inputs["Roughness"].links[0]
             mat["_orig_rough_from"] = rlink.from_node.name
             mat["_orig_rough_sock"] = rlink.from_socket.name
             nt.links.remove(rlink)
-        bsdf.inputs["Roughness"].default_value = 0.34
+        bsdf.inputs["Roughness"].default_value = 0.36
         if bsdf.inputs["Metallic"].is_linked:
             mlink = bsdf.inputs["Metallic"].links[0]
             mat["_orig_metal_from"] = mlink.from_node.name
@@ -319,7 +318,12 @@ def apply_classic_shading(sc, body, sun, fill, bg, enable=True):
             nt.links.remove(mlink)
         bsdf.inputs["Metallic"].default_value = 0.0
         if "Specular IOR Level" in bsdf.inputs:
-            bsdf.inputs["Specular IOR Level"].default_value = 0.72
+            if bsdf.inputs["Specular IOR Level"].is_linked:
+                slink = bsdf.inputs["Specular IOR Level"].links[0]
+                mat["_orig_spec_from"] = slink.from_node.name
+                mat["_orig_spec_sock"] = slink.from_socket.name
+                nt.links.remove(slink)
+            bsdf.inputs["Specular IOR Level"].default_value = 0.62
         # Punchy bright eyes like Classic Grokus!
         val_eye = nt.nodes.get("eye_emit_mult")
         if val_eye:
@@ -358,7 +362,12 @@ def apply_classic_shading(sc, body, sun, fill, bg, enable=True):
             if mnode:
                 nt.links.new(mnode.outputs[mat["_orig_metal_sock"]], bsdf.inputs["Metallic"])
         if "Specular IOR Level" in bsdf.inputs:
-            bsdf.inputs["Specular IOR Level"].default_value = 0.5
+            if "_orig_spec_from" in mat and not bsdf.inputs["Specular IOR Level"].is_linked:
+                snode = nt.nodes.get(mat["_orig_spec_from"])
+                if snode:
+                    nt.links.new(snode.outputs[mat["_orig_spec_sock"]], bsdf.inputs["Specular IOR Level"])
+            elif not bsdf.inputs["Specular IOR Level"].is_linked:
+                bsdf.inputs["Specular IOR Level"].default_value = 0.5
         val_eye = nt.nodes.get("eye_emit_mult")
         if val_eye and "_orig_eye_emit" in mat:
             val_eye.outputs[0].default_value = float(mat["_orig_eye_emit"])
@@ -368,21 +377,22 @@ def main():
     t0 = time.time()
     sc, rig, body, pivot, cam, sun, fill, bg, k_px_1x = setup_scene()
 
-    # Canvas boxes at 1x (rendered natively at 4x):
-    # Standard review box (stills / turnaround / idle / walk): 68 x 58 @ 1x (anchor 34, 42)
-    W1_STD, H1_STD, AX1_STD, AY1_STD = 68, 58, 34, 42
-    # Unified 16-heading game sprite sheet box (centered anchorX so all 16 headings fit the high upward mortar arc cleanly!):
-    # 88 x 88 @ 1x (anchor 44, 68) -> 20 px below anchor for front feet, 68 px above anchor for body + high upward mortar arc!
-    W1_ATK, H1_ATK, AX1_ATK, AY1_ATK = 88, 88, 44, 68
-    # Standalone magma blob spin box: 20 x 20 @ 1x (80 x 80 @ 4x), centered (10, 10)
-    BW1, BH1, BAX1, BAY1 = 20, 20, 10, 10
+    # Canvas boxes at 1x (rendered natively at 4x) at Round 3 scale k = 31.1:
+    # Standard review box (stills / turnaround / idle / walk): 52 x 44 @ 1x (anchor 26, 31)
+    W1_STD, H1_STD, AX1_STD, AY1_STD = 52, 44, 26, 31
+    # Attack review box (body + high mortar blob arc): 64 x 64 @ 1x (anchor 32, 48)
+    W1_ATK, H1_ATK, AX1_ATK, AY1_ATK = 64, 64, 32, 48
+    # Game sprite sheet box (30 headings x 20 rows, with baked shadow): 64 x 56 @ 1x (anchor 28, 37)
+    W1_GAME, H1_GAME, AX1_GAME, AY1_GAME = 64, 56, 28, 37
+    # Standalone magma blob spin box: 16 x 16 @ 1x (64 x 64 @ 4x), centered (8, 8)
+    BW1, BH1, BAX1, BAY1 = 16, 16, 8, 8
 
     meta = dict(
         front_left_col=FRONT_LEFT_COL,
         k_px_per_unit_1x=round(k_px_1x, 4),
         std_box_1x=[W1_STD, H1_STD, AX1_STD, AY1_STD],
         atk_box_1x=[W1_ATK, H1_ATK, AX1_ATK, AY1_ATK],
-        sheet_box_1x=[W1_ATK, H1_ATK, AX1_ATK, AY1_ATK],
+        game_sheet_box_1x=[W1_GAME, H1_GAME, AX1_GAME, AY1_GAME],
         blob_box_1x=[BW1, BH1, BAX1, BAY1],
         fps=int(sc.render.fps),
         action_frames=dict(

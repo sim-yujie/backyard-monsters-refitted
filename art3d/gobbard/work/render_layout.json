@@ -1,29 +1,29 @@
 {
   "front_left_col": 4,
-  "k_px_per_unit_1x": 47.6,
+  "k_px_per_unit_1x": 31.1,
   "std_box_1x": [
-    68,
-    58,
-    34,
-    42
+    52,
+    44,
+    26,
+    31
   ],
   "atk_box_1x": [
-    88,
-    88,
-    44,
-    68
+    64,
+    64,
+    32,
+    48
   ],
-  "sheet_box_1x": [
-    88,
-    88,
-    44,
-    68
+  "game_sheet_box_1x": [
+    64,
+    56,
+    28,
+    37
   ],
   "blob_box_1x": [
-    20,
-    20,
-    10,
-    10
+    16,
+    16,
+    8,
+    8
   ],
   "fps": 20,
   "action_frames": {
@@ -32,5 +32,5 @@
     "attack": 36
   },
   "blob_frames": 8,
-  "samples": 36
+  "samples": 64
 }

@@ -11,6 +11,7 @@ import math
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 from PIL import Image
 
@@ -19,6 +20,9 @@ BASE = os.path.dirname(HERE)
 REPO = os.path.abspath(os.path.join(BASE, "..", ".."))
 LAVA_PATH = os.path.join(REPO, "server/public/assets/yardbg/lava/2169_inferno_lava1_inferno_lava1.png")
 REVIEW = os.path.join(BASE, "review")
+
+sys.path.insert(0, HERE)
+from pack_game_sheets import downscale_premul_lanczos
 
 
 def make_lava_bg(w, h, tile_scale=1):
@@ -75,7 +79,7 @@ def encode_action(action, fps):
             for idx, p in enumerate(pngs):
                 fr = Image.open(p).convert("RGBA")
                 if is_1x:
-                    fr = fr.resize((w1, h1), Image.LANCZOS)
+                    fr = downscale_premul_lanczos(fr, w1, h1)
                 comp = bg.copy()
                 comp.alpha_composite(fr, (ox, oy))
                 comp.convert("RGB").save(os.path.join(tmp, f"f{idx:04d}.png"))

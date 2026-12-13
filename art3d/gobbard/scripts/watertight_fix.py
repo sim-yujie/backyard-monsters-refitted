@@ -226,10 +226,11 @@ def _srgb_to_lin(c):
 
 
 def calibrate_texture(ob):
-    """Colour-grade raw TRELLIS texture in sRGB space toward Gobbard take-3 concept:
-    - Vivid fiery orange-yellow glowing magma pouch & shell lava cracks
-    - Warm ochre/mustard-brown warty skin with rich dark brown warts
-    - Crisp dark charcoal/obsidian armoured back shell plates & claws (readable, not crushed black)
+    """Conservative sRGB cleanup on raw TRELLIS texture:
+    - Keep raw ochre skin, red-orange lips, eyes, and lava cracks clean (no hue corruption
+      of ochre into orange-red; exact 3D-zone colour/wart/pouch/mouth grading happens in
+      rig_and_anims.py where 3D spatial zones are known).
+    - Lift crushed-black obsidian plates very slightly so plate bevels read on dark lava ground.
     """
     if not ob.data.materials:
         return
@@ -253,27 +254,9 @@ def calibrate_texture(ob):
     dd = np.maximum(d, 1e-6)
     h = np.where(mx == r, ((g - b) / dd) % 6.0, np.where(mx == g, (b - r) / dd + 2.0, (r - g) / dd + 4.0)) / 6.0
 
-    # 1. Fiery magma pouch & lava cracks (hot red-orange to glowing yellow-orange, including deeper red pouch edges)
-    magma = ((h <= 0.135) | (h >= 0.960)) & (s > 0.52) & (v > 0.30) & (r > 0.36)
-    # 2. Ochre / mustard-brown warty skin (warm yellow-brown, moderate-high sat, mid brightness)
-    ochre = (~magma) & (h >= 0.055) & (h <= 0.145) & (s > 0.25) & (v > 0.16) & (v <= 0.78)
-    # 3. Dark charcoal / obsidian shell & dark claws (low value, low-mid sat)
-    obsidian = (~magma) & (~ochre) & (v <= 0.28) & (v > 0.02)
-
-    # Boost magma vibrancy & lift any darker maroon pouch tones toward bright fiery orange-yellow (never white!)
-    h_wrapped = np.where(h >= 0.960, h - 1.0, h)
-    h_mag = np.clip(h_wrapped + (0.065 - h_wrapped) * 0.22, 0.0, 0.135)
-    h = np.where(magma, h_mag, h)
-    s = np.where(magma, np.minimum(1.0, np.maximum(s * 1.12 + 0.05, 0.82)), s)
-    v = np.where(magma, np.minimum(0.95, np.power(np.maximum(v, 1e-6), 0.78) * 1.12), v)
-
-    # Enrich ochre warty skin slightly toward warm mustard-ochre so it pops at 1x on dark lava yard
-    h = np.where(ochre, h + (0.095 - h) * 0.16, h)
-    s = np.where(ochre, np.minimum(1.0, s * 1.12 + 0.02), s)
-    v = np.where(ochre, np.minimum(0.88, np.power(np.maximum(v, 1e-6), 0.88) * 1.08), v)
-
-    # Lift dark obsidian plates very slightly so plate bevels & spikes read clearly at 1x on dark lava ground
-    v = np.where(obsidian, np.minimum(0.42, np.power(np.maximum(v, 1e-6), 0.92) * 1.08), v)
+    # Strictly lift only very dark obsidian shell plates so bevels & spikes read clearly at 1x
+    obsidian = (s < 0.35) & (v <= 0.24) & (v > 0.015)
+    v = np.where(obsidian, np.minimum(0.32, np.power(np.maximum(v, 1e-6), 0.93) * 1.06), v)
 
     s = np.clip(s, 0.0, 1.0)
     v = np.clip(v, 0.0, 1.0)
@@ -290,7 +273,7 @@ def calibrate_texture(ob):
     img.pixels[:] = px.ravel()
     img.update()
     img.pack()
-    print(f"TINTED gobbard_L1 (srgb={is_srgb_buf}): magma={magma.mean():.3f} ochre={ochre.mean():.3f} obsidian={obsidian.mean():.3f}")
+    print(f"CALIBRATED gobbard_L1 (srgb={is_srgb_buf}): obsidian_lifted={obsidian.mean():.3f}")
 
 
 bpy.ops.wm.read_factory_settings(use_empty=True)

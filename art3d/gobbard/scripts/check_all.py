@@ -107,7 +107,9 @@ def main():
     paw_masks = {}
     for k, is_front, is_pos_x in (("FL", True, True), ("FR", True, False), ("HL", False, True), ("HR", False, False)):
         m = (
-            (rest_co[:, 2] < 0.045)
+            (rest_co[:, 2] < 0.034)
+            & (np.abs(rest_co[:, 0]) > 0.14)
+            & (rest_co[:, 1] > -0.44)
             & ((rest_co[:, 1] < 0.0) if is_front else (rest_co[:, 1] >= 0.0))
             & ((rest_co[:, 0] >= 0.0) if is_pos_x else (rest_co[:, 0] < 0.0))
         )
