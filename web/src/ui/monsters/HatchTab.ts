@@ -1096,12 +1096,20 @@ export class HatchTab implements MonstersTab {
       bar.append(spent);
     }
 
+    // What Add takes from it, beside the purse: "Spend 35,000" (the striped part
+    // of the meter); "Uses goo" for a goo monster, never a bare 0 (astra, round 2).
     const add = document.createElement("span");
     add.className = `hatch-magma__add${spend > 0 ? " hatch-magma__add--on" : ""}`;
     const words = document.createElement("span");
     words.className = "hatch-magma__add-words";
-    words.textContent = "This add";
-    add.append(words, resourceAmount("r4", spend, { realm: "inferno" }));
+    this.magmaBlock.classList.toggle("hatch-magma--goo", row !== null && !row.magma);
+    if (row && !row.magma) {
+      words.textContent = `Uses ${this.words.goo}`;
+      add.append(words);
+    } else {
+      words.textContent = "Spend";
+      add.append(words, resourceAmount("r4", spend, { realm: "inferno" }));
+    }
 
     this.magmaBlock.title = `Magma comes from your Inferno storage: ${formatAmount(held)} of ${formatAmount(cap)}.`;
     this.magmaBlock.replaceChildren(head, bar, add);
@@ -1553,13 +1561,14 @@ export class HatchTab implements MonstersTab {
       const goo = queueRefund(queue, purse);
       const magma = queueRefund(queue, purse, true);
       if (goo > 0 && magma > 0) {
-        // Both in the room one took: short, side by side, the words on hover.
+        // Both, with the word that says they come back (astra, round 2: two bare amounts read as a charge).
         back.classList.add("hatch-clear__refund--two");
-        back.title = `${formatAmount(goo)} goo and ${formatAmount(magma)} Magma back`;
+        back.title = `${formatAmount(goo)} ${this.words.goo} and ${formatAmount(magma)} Magma back`;
         back.append(
           resourceAmount("r4", formatShortPrice(goo)),
-          " ",
+          " + ",
           resourceAmount("r4", formatShortPrice(magma), { realm: "inferno" }),
+          " back",
         );
       } else if (magma > 0) back.append(resourceAmount("r4", magma, { realm: "inferno" }), " back");
       else back.append(resourceAmount("r4", goo), " back");
@@ -1974,14 +1983,22 @@ export class HatchTab implements MonstersTab {
     const level = document.createElement("span");
     level.className = "hatch-info__level";
     level.textContent = `Level ${row.level}`;
-    // Their level is the Inferno Academy's, not this yard's Academy (astra, 13 Dec 2026).
+    // Their level is the Inferno Academy's, not this yard's Academy (astra, 13 Dec 2026):
+    // the building's whole name, in the text colour; a phone, whose line sits beside the
+    // price under the name, says "Inferno Lv 2" (astra, round 2: phones showed none).
     if (row.magma) {
       const academy = document.createElement("span");
       academy.className = "hatch-info__academy";
-      // Short, so the line never wraps in a narrow panel; the building's name on hover.
-      academy.textContent = "Inferno";
+      academy.textContent = monsterWords("inferno").academy;
+      const full = document.createElement("span");
+      full.className = "hatch-info__level-full";
+      full.append(`Level ${row.level} · `, academy);
+      const short = document.createElement("span");
+      short.className = "hatch-info__level-short";
+      short.textContent = `Inferno Lv ${row.level}`;
+      level.replaceChildren(full, short);
+      level.classList.add("hatch-info__level--inferno");
       level.title = `${monsterWords("inferno").academy} level ${row.level}`;
-      level.append(" · ", academy);
     }
     const name = document.createElement("h3");
     name.className = "hatch-info__name";

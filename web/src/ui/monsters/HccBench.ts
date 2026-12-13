@@ -22,6 +22,8 @@
  */
 import { HCC_MAX_STACKS, hccLimits, housedSpace, magmaPaid, pendingSpace, priceOf, queuedCount, type HatchYard } from "@/game/monsters/hatchPlan";
 import { monsterEntry } from "@/game/monsters/monsterCatalogue";
+import { hccInfernoMonsters } from "@/game/monsters/hccInferno";
+import { formatAmount } from "@/ui/format";
 import { classicLook } from "@/game/classicLook";
 import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { lockArt } from "@/ui/lockArt";
@@ -626,6 +628,7 @@ export class HccBench {
     }
     const nodes: Node[] = [];
     if (goo > 0 || magma === 0) nodes.push(resourceIcon("r4"), el("span", "", short(goo)));
+    if (goo > 0 && magma > 0) nodes.push(el("span", "hcc-row__plus-cost", "+"));
     if (magma > 0) nodes.push(resourceIcon("r4", { realm: "inferno" }), el("span", "", short(magma)));
     return nodes;
   }
@@ -729,6 +732,13 @@ export class HccBench {
     const kept = new Map<string, number>();
     if (this.list.dataset["scope"] === list) {
       for (const strip of this.list.querySelectorAll<HTMLElement>(".hcc-row__stacks")) kept.set(strip.dataset["slot"] ?? "", strip.scrollLeft);
+    }
+    // The Magma the Inferno presets draw on, which the top bar does not show (astra, round 2).
+    const magma = this.yard?.magma ?? null;
+    if (magma !== null && list === "home" && !this.host.remote() && hccInfernoMonsters(this.host.save()).length > 0) {
+      const purse = el("p", "hcc-magma");
+      purse.append(el("span", "hcc-magma__words", "Magma available"), resourceIcon("r4", { realm: "inferno" }), el("strong", "", formatAmount(magma)));
+      rows.unshift(purse);
     }
     this.list.replaceChildren(...rows);
     this.list.dataset["scope"] = list;
