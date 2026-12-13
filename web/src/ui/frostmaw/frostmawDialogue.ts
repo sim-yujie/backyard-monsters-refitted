@@ -19,7 +19,7 @@ export type FrostmawAnswerPick = keyof FrostmawAnswers;
  * a battle is completed just like moloch's lines in the descent yards"):
  * Moloch's Descent popup (`speakerDialogue`), with Frostmaw's face, name and
  * one or two lines. Under them the player's two answers (owner, 13 Dec 2026):
- * the trash talk ({@link FROSTMAW_ANSWERS}, red), which makes the next
+ * the trash talk ({@link FROSTMAW_ANSWERS}, the main button turned red), which makes the next
  * Wasteland yard angry, and the polite one, which changes nothing, with one
  * short line saying so. It opens over the attack's end panel once the server
  * has landed the attack (`attack/plugins/end.ts`), which reports the pick.
@@ -38,7 +38,7 @@ export const frostmawDialogue = (
       portrait: frostmawFace(saying.hidden),
       words: saying.lines,
       reply: [
-        { label: answers.trash, className: "btn--danger frostmaw-answer frostmaw-answer--trash", onPick: () => onAnswer("trash") },
+        { label: answers.trash, className: "btn--primary frostmaw-answer frostmaw-answer--trash", onPick: () => onAnswer("trash") },
         { label: answers.polite, className: "btn--primary frostmaw-answer frostmaw-answer--polite", onPick: () => onAnswer("polite") },
       ],
       note: FROSTMAW_ANSWER_NOTE,

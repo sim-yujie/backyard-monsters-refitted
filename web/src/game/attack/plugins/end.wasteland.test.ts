@@ -120,7 +120,7 @@ describe("a Frozen Wasteland attack's end", () => {
     const popup = said()!;
     const buttons = [...popup.querySelectorAll<HTMLButtonElement>(".inferno-popup__actions button")];
     expect(buttons.map((one) => one.textContent)).toEqual([FROSTMAW_ANSWERS.keepCleared.trash, FROSTMAW_ANSWERS.keepCleared.polite]);
-    expect(buttons[0]!.classList.contains("btn--danger")).toBe(true);
+    expect(buttons[0]!.classList.contains("frostmaw-answer--trash")).toBe(true);
     expect(popup.querySelector(".inferno-says__note")!.textContent).toBe(FROSTMAW_ANSWER_NOTE);
     for (const answers of Object.values(FROSTMAW_ANSWERS)) {
       expect(answers.trash.length).toBeLessThanOrEqual(25);
