@@ -194,7 +194,7 @@
   box-shadow: 0 0 18px rgb(30 120 180 / 35%);
 }
 
-/* One short plain line under his words: what the trash talk does, or that he is angry (owner, 13 Dec 2026). */
+/* One short plain line under his words: that he is angry, as an angry yard opens (owner, 13 Dec 2026). */
 .inferno-says__note {
   margin: 0;
   font-size: var(--text-sm);
@@ -209,10 +209,24 @@
   font-weight: 700;
 }
 
-/* His two answers share the row, each on one line, and stack when the row is too narrow for both (a phone). */
+/* His two answers (after a clear) share the row, each on one line, and stack when the row is too narrow for both (a phone). */
 .inferno-popup--frostmaw .inferno-popup__actions > .frostmaw-answer {
   flex: 1 1 auto;
   white-space: nowrap;
+}
+
+/* The trash talk's warning sign before its words (owner, Patch 11.4 review: no hint line, a sign and a red glow). */
+.inferno-popup--frostmaw .frostmaw-answer--trash {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.inferno-popup__answer-icon {
+  flex: none;
+  /* As heavy as the button's bold words. */
+  stroke-width: 2.5;
 }
 
 /* ── The Classic (Flash) skin: pale ice ──────────────────────────────── */
@@ -260,15 +274,8 @@
   }
 }
 
-/* The trash talk: the skin's own main button turned red, as the Waves' Surrender (waves.css). */
-:root[data-skin="scrap"] .inferno-popup--frostmaw .btn.frostmaw-answer--trash {
-  filter: hue-rotate(-24deg) saturate(1.35) brightness(0.92);
-}
-
-:root[data-skin="scrap"] .inferno-popup--frostmaw .btn.frostmaw-answer--trash:hover:not(:disabled) {
-  filter: hue-rotate(-24deg) saturate(1.35) brightness(1);
-}
-
+/* The trash talk: the skin's own main button turned red, as the Waves' Surrender (waves.css); its
+   red edge and glow are below. */
 :root[data-skin="flash"] .inferno-popup--frostmaw .btn.frostmaw-answer--trash {
   /* Flash's own crimson pill: a red gloss with a dark rim. */
   border: 2px solid #2b0808;
@@ -286,14 +293,51 @@
     linear-gradient(#f04a3c, #a81a1a);
 }
 
-/* A short screen (a phone on its side): both answers on one row, wrapping inside, and a smaller face,
-   so his words, the note and both answers fit without scrolling (layout check, phone-side). */
-@media (max-height: 500px) {
-  .inferno-popup--frostmaw .inferno-popup__actions > .frostmaw-answer {
-    flex: 1 1 0;
-    white-space: normal;
-  }
+/* The trash talk's edge: a red rim and a red glow that breathes (owner, Patch 11.4 review).
+   Modern: drop shadows after the red turn, so they stay red and follow the painted plate's shape. */
+:root[data-skin="scrap"] .inferno-popup--frostmaw .btn.frostmaw-answer--trash {
+  --frostmaw-trash-turn: hue-rotate(-24deg) saturate(1.35) brightness(0.92);
+  filter: var(--frostmaw-trash-turn) drop-shadow(0 0 1px #ff3b2b) drop-shadow(0 0 1px #ff3b2b) drop-shadow(0 0 8px rgb(255 48 32 / 80%));
+  animation: frostmaw-trash-glow-modern 1.6s ease-in-out infinite;
+}
 
+:root[data-skin="scrap"] .inferno-popup--frostmaw .btn.frostmaw-answer--trash:hover:not(:disabled) {
+  --frostmaw-trash-turn: hue-rotate(-24deg) saturate(1.35) brightness(1);
+}
+
+@keyframes frostmaw-trash-glow-modern {
+  50% {
+    filter: var(--frostmaw-trash-turn) drop-shadow(0 0 1px #ff3b2b) drop-shadow(0 0 1px #ff3b2b) drop-shadow(0 0 14px rgb(255 48 32 / 100%));
+  }
+}
+
+/* Classic: a red ring round Flash's crimson pill, and the glow. */
+:root[data-skin="flash"] .inferno-popup--frostmaw .btn.frostmaw-answer--trash {
+  box-shadow:
+    inset 0 -2px 0 rgb(0 0 0 / 25%),
+    0 0 0 2px #ff4a36,
+    0 0 8px 2px rgb(255 48 32 / 60%);
+  animation: frostmaw-trash-glow-classic 1.6s ease-in-out infinite;
+}
+
+@keyframes frostmaw-trash-glow-classic {
+  50% {
+    box-shadow:
+      inset 0 -2px 0 rgb(0 0 0 / 25%),
+      0 0 0 2px #ff4a36,
+      0 0 14px 4px rgb(255 48 32 / 85%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-skin] .inferno-popup--frostmaw .btn.frostmaw-answer--trash {
+    animation: none;
+  }
+}
+
+/* A short screen (a phone on its side): a smaller face, so his words and both answers fit without
+   scrolling (layout check, phone-side). */
+@media (max-height: 500px) {
   .inferno-popup--frostmaw .inferno-says {
     grid-template-columns: 5rem minmax(0, 1fr);
   }

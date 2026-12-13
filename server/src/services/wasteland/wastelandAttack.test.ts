@@ -724,15 +724,16 @@ describe("the replay itself", () => {
   });
 });
 
-const { answerFrostmaw, wastelandAnswer } = await import("../../controllers/wasteland/wastelandAttack.js");
+const { answerFrostmaw, wastelandAnswer, wastelandLandingCleared } = await import("../../controllers/wasteland/wastelandAttack.js");
+const { recordLandedResult } = await import("../base/landedResult.js");
 const { ANGRY_TOWER_LEVELS, isAngryTower, readWastelandAngry, towerTopLevel, wastelandAngryKey } = await import("./frostmawAnswer.js");
 
 describe("Frostmaw's answer after a battle (owner, 13 Dec 2026)", () => {
 
-  /** An attack on `baseid` landed with `loot`; its attack id. */
-  const landedAttack = async (baseid: string, loot = { r1: 0, r2: 0, r3: 0, r4: 0 }): Promise<number> => {
+  /** An attack on `baseid` landed with `loot`, clearing the yard unless `damage` is under 90; its attack id. */
+  const landedAttack = async (baseid: string, loot = { r1: 0, r2: 0, r3: 0, r4: 0 }, damage = 95): Promise<number> => {
     const { attackid } = await start(baseid);
-    canned = { damage: 30, attackloot: loot };
+    canned = { damage, attackloot: loot };
     const ctx = finalSave(baseid, attackid);
     expect(await run(ctx)).toBeNull();
     expect(ctx.body.wasteland.attackid).toBe(attackid);
@@ -832,7 +833,7 @@ describe("Frostmaw's answer after a battle (owner, 13 Dec 2026)", () => {
     });
     expect(await readWastelandAngry(ATTACKER)).toBe(false);
 
-    canned = { damage: 30 };
+    canned = { damage: 95 };
     expect(await run(finalSave(LEAF, attackid))).toBeNull();
     // Another attack's id, or another yard: not this landing.
     await expect(answerFrostmaw(ATTACKER, { baseid: LEAF, attackid: attackid + 1, answer: "trash" })).rejects.toBeDefined();
@@ -843,6 +844,42 @@ describe("Frostmaw's answer after a battle (owner, 13 Dec 2026)", () => {
       data: { reason: "answered" },
     });
     expect(await readWastelandAngry(ATTACKER)).toBe(false);
+  });
+
+  test("after a loss (the yard still stands) a trash talk is refused and sets no anger (owner, Patch 11.4 review)", async () => {
+    const attackid = await landedAttack(LEAF, undefined, 30);
+    await expect(answerFrostmaw(ATTACKER, { baseid: LEAF, attackid, answer: "trash" })).rejects.toMatchObject({
+      data: { reason: "notCleared" },
+    });
+    expect(await readWastelandAngry(ATTACKER)).toBe(false);
+    expect(store.has(wastelandAngryKey(ATTACKER))).toBe(false);
+    // The refusal does not take the attack's one answer: a polite one (the client sends none) still counts, calmly.
+    expect(await answerFrostmaw(ATTACKER, { baseid: LEAF, attackid, answer: "polite" })).toEqual({ answer: "polite", angry: false });
+    // The next yard is calm.
+    expect((await start(LEAF)).angry).toBeUndefined();
+  });
+
+  test("a replay that kept failing lands nothing cleared: a trash talk after it is refused too", async () => {
+    const { attackid } = await start(LEAF);
+    await recordLandedResult("wasteland", ATTACKER, LEAF, attackid, {
+      credited: { r1: 0, r2: 0, r3: 0, r4: 0 },
+      landed: { baseid: LEAF, owner: null, damage: 0, cleared: false, throneCleared: false, helperShiny: 0, attackid },
+      health: {},
+    });
+    await expect(answerFrostmaw(ATTACKER, { baseid: LEAF, attackid, answer: "trash" })).rejects.toMatchObject({
+      data: { reason: "notCleared" },
+    });
+    expect(await readWastelandAngry(ATTACKER)).toBe(false);
+  });
+
+  test("every clear takes a trash talk: a yard, a Keep, the Throne, the whole map", () => {
+    const late = (landed: Record<string, unknown>) => ({ landed: { baseid: LEAF, owner: null, damage: 95, helperShiny: 0, ...landed } as never });
+    expect(wastelandLandingCleared(late({ cleared: true, throneCleared: false }))).toBe(true);
+    expect(wastelandLandingCleared(late({ cleared: true, throneCleared: false, ring: 3 }))).toBe(true);
+    expect(wastelandLandingCleared(late({ cleared: true, throneCleared: true, ring: 4 }))).toBe(true);
+    expect(wastelandLandingCleared(late({ cleared: true, throneCleared: true, mapCleared: true }))).toBe(true);
+    expect(wastelandLandingCleared(late({ cleared: false, throneCleared: false }))).toBe(false);
+    expect(wastelandLandingCleared({})).toBe(false);
   });
 
   test("the route reads baseid, attackid and answer, and refuses anything else", async () => {

@@ -112,7 +112,7 @@ const ringOf = (baseid: string): { ring?: number } => {
 };
 
 /** What a late final save of a landed attack is answered with (`landedResult.ts`). */
-interface WastelandLate {
+export interface WastelandLate {
   readonly credited: ResourceAmounts;
   readonly landed: WastelandLanded;
   readonly health: JsonObject;

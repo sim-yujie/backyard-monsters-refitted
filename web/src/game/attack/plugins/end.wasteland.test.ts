@@ -6,7 +6,7 @@ import { AttackPresentation } from "@/game/attack/attackPresentation";
 import { AttackSession } from "@/game/attack/AttackSession";
 import type { AttackMounts } from "@/game/attack/attackPlugins";
 import type { AttackTarget } from "@/game/attack/attackTarget";
-import { FROSTMAW_ANSWER_NOTE, FROSTMAW_ANSWERS, FROSTMAW_LINES, FROSTMAW_SPEAKER } from "@/game/raid/frostmawLines";
+import { FROSTMAW_ANSWERS, FROSTMAW_LINES, FROSTMAW_LOST_REPLY, FROSTMAW_SPEAKER, type WastelandClearMoment } from "@/game/raid/frostmawLines";
 import { takeWastelandReturn } from "@/game/wasteland/wastelandAttack";
 import { Notices } from "@/ui/maproom/Notices";
 import { createEndPlugin } from "./end";
@@ -115,17 +115,43 @@ describe("a Frozen Wasteland attack's end", () => {
     expect(said()).toBeNull();
   });
 
-  it("two answers (owner, 13 Dec 2026): trash talk, red, and polite, with a line saying what the trash talk does", async () => {
+  it("two answers after a clear (owner, 13 Dec 2026): trash talk, red with a warning sign, and polite; no hint line", async () => {
     await run(targetOf("337"), landing({ ring: 3 }));
     const popup = said()!;
     const buttons = [...popup.querySelectorAll<HTMLButtonElement>(".inferno-popup__actions button")];
     expect(buttons.map((one) => one.textContent)).toEqual([FROSTMAW_ANSWERS.keepCleared.trash, FROSTMAW_ANSWERS.keepCleared.polite]);
     expect(buttons[0]!.classList.contains("frostmaw-answer--trash")).toBe(true);
-    expect(popup.querySelector(".inferno-says__note")!.textContent).toBe(FROSTMAW_ANSWER_NOTE);
+    expect(buttons[0]!.querySelector("svg.inferno-popup__answer-icon")).not.toBeNull();
+    expect(buttons[1]!.querySelector("svg")).toBeNull();
+    expect(popup.querySelector(".inferno-says__note")).toBeNull();
     for (const answers of Object.values(FROSTMAW_ANSWERS)) {
       expect(answers.trash.length).toBeLessThanOrEqual(25);
       expect(answers.polite.length).toBeLessThanOrEqual(25);
     }
+  });
+
+  const clears: readonly [WastelandClearMoment, Partial<WastelandLanded>][] = [
+    ["yardWon", { ring: 0 }],
+    ["keepCleared", { ring: 3 }],
+    ["throneCleared", { baseid: "343", ring: 4, throneCleared: true }],
+    ["mapCleared", { baseid: "343", ring: 4, throneCleared: true, mapCleared: true }],
+  ];
+  it.each(clears)("%s: the two answers", async (moment, landed) => {
+    await run(targetOf(landed.baseid ?? "337"), landing(landed));
+    const labels = [...said()!.querySelectorAll(".inferno-popup__actions button")].map((one) => one.textContent);
+    expect(labels).toEqual([FROSTMAW_ANSWERS[moment].trash, FROSTMAW_ANSWERS[moment].polite]);
+  });
+
+  it("a loss (the yard still stands): his line and one OK, no answer sent, no anger (owner, Patch 11.4 review)", async () => {
+    await run(targetOf("305"), landing({ baseid: "305", ring: 0, damage: 40, cleared: false }));
+    const popup = said()!;
+    for (const line of FROSTMAW_LINES.yardLost) expect(popup.textContent).toContain(line);
+    const buttons = [...popup.querySelectorAll<HTMLButtonElement>(".inferno-popup__actions button")];
+    expect(buttons.map((one) => one.textContent)).toEqual([FROSTMAW_LOST_REPLY]);
+    expect(popup.querySelector(".frostmaw-answer--trash, .inferno-says__note")).toBeNull();
+    buttons[0]!.click();
+    expect(said()).toBeNull();
+    expect(answered).not.toHaveBeenCalled();
   });
 
   it("the trash talk is sent to the server with the landed attack, once, and closes the popup", async () => {
@@ -137,8 +163,8 @@ describe("a Frozen Wasteland attack's end", () => {
   });
 
   it("the polite answer is sent too; a landing that names no attack uses the attack's own id", async () => {
-    await run(targetOf("305"), landing({ baseid: "305", ring: 0, damage: 40, cleared: false }));
-    buttonNamed(said()!, FROSTMAW_ANSWERS.yardLost.polite)!.click();
+    await run(targetOf("305"), landing({ baseid: "305", ring: 0 }));
+    buttonNamed(said()!, FROSTMAW_ANSWERS.yardWon.polite)!.click();
     expect(answered).toHaveBeenCalledWith("305", 91, "polite");
   });
 
@@ -147,11 +173,6 @@ describe("a Frozen Wasteland attack's end", () => {
     teardown?.();
     teardown = undefined;
     expect(answered).not.toHaveBeenCalled();
-  });
-
-  it("an attack that left the yard standing: his line for a loss", async () => {
-    await run(targetOf("305"), landing({ baseid: "305", ring: 0, damage: 40, cleared: false }));
-    for (const line of FROSTMAW_LINES.yardLost) expect(said()!.textContent).toContain(line);
   });
 
   it("the map's last yard: the whole map's line, not the Throne's", async () => {

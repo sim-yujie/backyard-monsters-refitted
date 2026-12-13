@@ -808,8 +808,9 @@ export const openFrostReveal = async (page: Page): Promise<boolean> => {
 
 /**
  * Frostmaw's word after a Frozen Wasteland battle (owner, 12 Dec 2026), in
- * Moloch's Descent popup, his longest line and the player's two answers
- * (owner, 13 Dec 2026), or his line as an angry yard's battle starts, from
+ * Moloch's Descent popup: his longest line and the player's two answers
+ * after a clear (owner, 13 Dec 2026), one OK after a loss, or his line as an
+ * angry yard's battle starts, from
  * the build's preview (`__frostmawDialogue`); its buttons close it.
  */
 export const openFrostmawDialogue = async (

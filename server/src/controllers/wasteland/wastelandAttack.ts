@@ -21,6 +21,7 @@ import { surfaceArmyLevels } from "../../services/inferno/surfaceLevels.js";
 import { recordQuestEvents } from "../../services/quests/record.js";
 import { raidFighting } from "../../services/raids/raidLock.js";
 import type { WastelandYardStatus } from "../../services/wasteland/wasteland.js";
+import type { WastelandLate } from "../../services/wasteland/wastelandLanding.js";
 import {
   angryTowers,
   claimWastelandAnswer,
@@ -291,6 +292,10 @@ export const wastelandYardView: KoaController = async (ctx) => {
   ctx.body = { error: 0, ...answer };
 };
 
+/** Whether a recorded Wasteland landing cleared its yard (any clear: a yard, a Keep, the Throne, the map). */
+export const wastelandLandingCleared = (late: Partial<Pick<WastelandLate, "landed">>): boolean =>
+  late.landed?.cleared === true || late.landed?.throneCleared === true;
+
 /** What the answer route answers: whether the player's next Wasteland yard is angry now. */
 export interface WastelandAnswerResult {
   readonly answer: FrostmawAnswer;
@@ -304,14 +309,22 @@ export interface WastelandAnswerResult {
  * has landed (its landed answer is on record for this player and yard), and
  * once per attack. The trash talk makes the next Wasteland attack's yard
  * angry; the polite answer changes nothing.
+ *
+ * The answers are offered only after a battle that cleared its yard (owner,
+ * Patch 11.4 review): after a loss the popup has one OK. The client is not
+ * trusted with that, so a trash talk after a landing that cleared nothing is
+ * refused here, before the answer is taken.
  */
 export const answerFrostmaw = async (
   userid: number,
   args: { baseid: string; attackid: number; answer: FrostmawAnswer }
 ): Promise<WastelandAnswerResult> => {
   const { baseid, attackid, answer } = args;
-  const landed = await readLandedResult<object>("wasteland", userid, baseid, attackid, false);
+  const landed = await readLandedResult<Partial<WastelandLate>>("wasteland", userid, baseid, attackid, false);
   if (!landed) throw yardRefusedErr("notLanded", "That battle is not over yet.", { baseid });
+  if (answer === "trash" && !wastelandLandingCleared(landed)) {
+    throw yardRefusedErr("notCleared", "Frostmaw only takes trash talk after you clear his yard.", { baseid });
+  }
   if (!(await claimWastelandAnswer(userid, attackid))) {
     throw yardRefusedErr("answered", "You already answered Frostmaw after that battle.", { baseid });
   }

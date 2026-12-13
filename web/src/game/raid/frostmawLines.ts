@@ -21,6 +21,12 @@
  * makes the next Wasteland yard angry (towers +1 level, loot +25%, decided
  * and kept on the server, desk frostmaw-lines3); the polite one changes
  * nothing.
+ *
+ * OWNER (13 Dec 2026, Patch 11.4 review): the two answers come only after a
+ * battle that cleared its yard (a yard, a Keep, the Throne, the whole map).
+ * After a loss he still says his line, with one OK button and no anger
+ * ({@link FROSTMAW_LOST_REPLY}). No hint line under the answers: the trash
+ * talk's button carries a warning sign and a glowing red edge instead.
  */
 
 /** A moment Frostmaw speaks at. */
@@ -48,8 +54,14 @@ export type FrostmawMoment =
   /** A Wasteland battle's start, as the yard opens for the attack (as Moloch's Descent taunt). Every time. */
   | "wastelandStart";
 
-/** The moments after a Wasteland battle, where the player answers him ({@link FROSTMAW_ANSWERS}). */
+/** The moments after a Wasteland battle. */
 export type WastelandEndMoment = "yardWon" | "yardLost" | "keepCleared" | "throneCleared" | "mapCleared";
+
+/** The moments after a Wasteland battle that cleared its yard: where the player answers him ({@link FROSTMAW_ANSWERS}). */
+export type WastelandClearMoment = Exclude<WastelandEndMoment, "yardLost">;
+
+/** Whether the player answers him at this end: only after a clear (owner, 13 Dec 2026). */
+export const isClearMoment = (moment: WastelandEndMoment): moment is WastelandClearMoment => moment !== "yardLost";
 
 /** What Frostmaw says at each moment: one or two short lines. */
 export const FROSTMAW_LINES: Readonly<Record<FrostmawMoment, readonly string[]>> = {
@@ -75,13 +87,13 @@ export interface FrostmawAnswers {
 }
 
 /**
- * What the player can answer after each Wasteland battle (owner, 13 Dec
- * 2026), where Moloch's popup has the player's one answer (`descentText.ts`).
- * The polite answers are the draft's suggestions.
+ * What the player can answer after each Wasteland battle that cleared its
+ * yard (owner, 13 Dec 2026), where Moloch's popup has the player's one answer
+ * (`descentText.ts`). The polite answers are the draft's suggestions. A loss
+ * has none: one OK ({@link FROSTMAW_LOST_REPLY}).
  */
-export const FROSTMAW_ANSWERS: Readonly<Record<WastelandEndMoment, FrostmawAnswers>> = {
+export const FROSTMAW_ANSWERS: Readonly<Record<WastelandClearMoment, FrostmawAnswers>> = {
   yardWon: { trash: "Plenty more to smash!", polite: "Next camp!" },
-  yardLost: { trash: "Lucky snowball, old man!", polite: "I'll be back!" },
   keepCleared: { trash: "Your Throne is next!", polite: "Well fought." },
   throneCleared: { trash: "It's my chair now!", polite: "Good fight, Frostmaw." },
   mapCleared: { trash: "Your ice is mine now!", polite: "See you next winter!" },
@@ -90,8 +102,8 @@ export const FROSTMAW_ANSWERS: Readonly<Record<WastelandEndMoment, FrostmawAnswe
 /** The player's one answer to his line as a Wasteland battle starts (the draft's). */
 export const FROSTMAW_START_REPLY = "Watch me!";
 
-/** Under the two answers: what the trash talk does. */
-export const FROSTMAW_ANSWER_NOTE = "Trash talk angers him: next yard towers +1 level, loot +25%.";
+/** The one button after a battle that left its yard standing: no answer, no anger (owner, 13 Dec 2026). */
+export const FROSTMAW_LOST_REPLY = "OK";
 
 /** On the battle's start when he is angry (the player's trash talk after their last battle). */
 export const FROSTMAW_ANGRY_NOTE = "Frostmaw is angry: towers +1 level, loot +25%.";

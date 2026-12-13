@@ -14,6 +14,7 @@ import {
   depthWarning,
   descentYardArt,
 } from "@/game/inferno/descentText";
+import { icon, type IconName } from "@/ui/icons";
 import { Popup } from "@/ui/Popup";
 import "@/ui/styles/inferno.css";
 
@@ -66,6 +67,8 @@ export interface SpeakerAnswer {
   readonly label: string;
   /** The button's look beside `btn` (default `btn--primary`). */
   readonly className?: string;
+  /** A line icon before the label (Frostmaw's trash talk: a warning sign); none by default. */
+  readonly icon?: IconName;
   /** Runs as the popup closes on this answer. */
   readonly onPick?: () => void;
 }
@@ -80,7 +83,7 @@ export interface SpeakerLine {
   readonly words: readonly string[];
   /** The player's answer: the one button, which closes it; or several ({@link SpeakerAnswer}). */
   readonly reply: string | readonly SpeakerAnswer[];
-  /** A short plain line under his words (Frostmaw's anger, what an answer does); none by default. */
+  /** A short plain line under his words (Frostmaw is angry, as an angry yard opens); none by default. */
   readonly note?: string;
   /** The popup's own class, beside `inferno-popup`. */
   readonly className: string;
@@ -102,12 +105,14 @@ export const speakerDialogue = (host: HTMLElement, line: SpeakerLine, onClose: (
   });
   head.append(typeof line.portrait === "string" ? picture(line.portrait, "inferno-says__portrait", line.name) : line.portrait, words);
   const answers: readonly SpeakerAnswer[] = typeof line.reply === "string" ? [{ label: line.reply }] : line.reply;
-  const buttons = answers.map((answer) =>
-    button(answer.label, `btn ${answer.className ?? "btn--primary"}`, () => {
+  const buttons = answers.map((answer) => {
+    const node = button(answer.label, `btn ${answer.className ?? "btn--primary"}`, () => {
       answer.onPick?.();
       popup.close();
-    }),
-  );
+    });
+    if (answer.icon) node.prepend(icon(answer.icon, 18, "inferno-popup__answer-icon"));
+    return node;
+  });
   const parts: HTMLElement[] = [head];
   if (line.note) parts.push(element("p", "inferno-says__note", line.note));
   parts.push(actions(...buttons));
