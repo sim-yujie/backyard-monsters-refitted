@@ -42,17 +42,24 @@ describe("championStories", () => {
     },
   );
 
-  it("keeps the facts each Flash line names", () => {
+  it("keeps the facts each Flash line names, plus the owner's changes", () => {
     const places: Record<string, readonly string[]> = {
-      G1: ["Bermuda Triangle", "ape"],
+      G1: ["Bermuda Triangle", "ape", "island"],
       G2: ["red obsidian", "two heads"],
-      G3: ["northern isles", "Flying Frog of Death"],
+      G3: ["northern isles", "Flying Frog of Death", "armor"],
       G4: ["magma pits", "Inferno"],
-      G5: ["blood-soaked grasslands of southeast Asia", "next kill"],
-      G7: ["Ice Throne", "Frozen Wasteland"],
+      G5: [
+        "blood-soaked grasslands of southeast Asia",
+        "next kill",
+        "thrill of the hunt",
+      ],
+      // Owner, 13 Dec: Krampus is set in a real place (the Alps), not the
+      // Flash line's Ice Throne; he still freezes towers.
+      G7: ["Alps", "tower"],
     };
     for (const [id, facts] of Object.entries(places)) {
       for (const fact of facts) expect(championStory(id)).toContain(fact);
     }
+    expect(championStory("G7")).not.toMatch(/Ice Throne|Frozen Wasteland/);
   });
 });

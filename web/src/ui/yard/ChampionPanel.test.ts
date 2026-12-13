@@ -665,7 +665,7 @@ describe("ChampionPanel: Stats | Story (owner, 13 Dec 2026, beta 12)", () => {
     tab(element, "story").click();
     expect(tab(element, "story").getAttribute("aria-selected")).toBe("true");
     expect(about(element).querySelector(".champion__stats")).toBeNull();
-    expect(textOf(element, ".champion__story")).toMatch(/^Long ago, a great ape .*Bermuda Triangle/);
+    expect(textOf(element, ".champion__story")).toMatch(/^Sailors who cross the Bermuda Triangle .*giant ape/);
 
     tab(element, "stats").click();
     expect(about(element).querySelector(".champion__stats")).not.toBeNull();
