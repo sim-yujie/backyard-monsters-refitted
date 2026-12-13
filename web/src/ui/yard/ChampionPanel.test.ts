@@ -463,7 +463,7 @@ describe("ChampionPanel: one screen at 1280x800 (lead, 28 Oct)", () => {
   it("puts Freeze beside the champion's picture and the hunger clock under the feeds bar", () => {
     const { element } = setup([gorgo()], [CAGE, JUICER]);
     const hero = element.querySelector<HTMLElement>(".champion__header--hero")!;
-    const order = [".champion__picture", ".champion__who", ".champion__stats-wrap", ".champion__acts", ".champion__act-hint"];
+    const order = [".champion__picture", ".champion__who", ".champion__about", ".champion__acts", ".champion__act-hint"];
     expect([...hero.children].map((child, i) => child.matches(order[i] ?? "-"))).toEqual(order.map(() => true));
     expect(element.querySelectorAll(".champion-act")).toHaveLength(1);
     expect(element.querySelector(".champion__part--acts")).toBeNull();
@@ -647,5 +647,53 @@ describe("ChampionPanel: stats and Krallen", () => {
       expect(auraLine([gorgo(), krallen({ l: 5, la: T0 })])).toBeNull();
       expect(auraLine([gorgo(), krallen({ l: 1 })])).toBeNull();
     });
+  });
+});
+
+describe("ChampionPanel: Stats | Story (owner, 13 Dec 2026, beta 12)", () => {
+  const about = (root: HTMLElement) => root.querySelector<HTMLElement>(".champion__header--hero .champion__about")!;
+  const tab = (root: HTMLElement, pick: "stats" | "story") =>
+    root.querySelector<HTMLButtonElement>(`[data-about="${pick}"][role="tab"]`)!;
+
+  it("opens on Stats, and Story shows the champion's story in their place", () => {
+    const { element } = setup([gorgo()]);
+    expect([...about(element).querySelectorAll('[role="tab"]')].map((one) => one.textContent)).toEqual(["Stats", "Story"]);
+    expect(tab(element, "stats").getAttribute("aria-selected")).toBe("true");
+    expect(about(element).querySelector(".champion__stats")).not.toBeNull();
+    expect(element.querySelector(".champion__story")).toBeNull();
+
+    tab(element, "story").click();
+    expect(tab(element, "story").getAttribute("aria-selected")).toBe("true");
+    expect(about(element).querySelector(".champion__stats")).toBeNull();
+    expect(textOf(element, ".champion__story")).toMatch(/^Long ago, a great ape .*Bermuda Triangle/);
+
+    tab(element, "stats").click();
+    expect(about(element).querySelector(".champion__stats")).not.toBeNull();
+    expect(element.querySelector(".champion__story")).toBeNull();
+  });
+
+  it("keeps Story over a redraw, and the same words in the Classic look", () => {
+    const { element, panel } = setup([gorgo({ t: 2 })]);
+    tab(element, "story").click();
+    const modern = textOf(element, ".champion__story");
+    panel.show();
+    expect(textOf(element, ".champion__story")).toBe(modern);
+    setClassicLook(true);
+    try {
+      panel.show();
+      expect(textOf(element, ".champion__story")).toBe(modern);
+    } finally {
+      setClassicLook(false);
+    }
+  });
+
+  it("gives Krallen's card its own switch and story", () => {
+    const { element } = setup([gorgo(), gorgo({ t: 5, l: 5, hp: 30_000 })], [CAGE, { id: 4, t: 119, l: 1, X: 400, Y: 0 }]);
+    const card = element.querySelector<HTMLElement>(".champion__part--special")!;
+    card.querySelector<HTMLButtonElement>('[data-about="story"]')!.click();
+    const fresh = element.querySelector<HTMLElement>(".champion__part--special")!;
+    expect(textOf(fresh, ".champion__story")).toContain("blood-soaked grasslands of southeast Asia");
+    // The cage's own champion stays on Stats.
+    expect(tab(element, "stats").getAttribute("aria-selected")).toBe("true");
   });
 });
