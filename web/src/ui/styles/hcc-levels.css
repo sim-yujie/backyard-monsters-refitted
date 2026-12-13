@@ -806,6 +806,22 @@
 }
 
 /* The housing warning: always in the strip while hatched monsters wait; a tap opens the housing box. */
+/* The jump to the Inferno monsters at the end of the grid (13 Dec 2026). */
+.hcc-inferno {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 2px solid color-mix(in srgb, var(--hatch-inferno, #e0683c) 75%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--hatch-inferno, #e0683c) 14%, var(--colour-surface-control));
+  color: var(--colour-text);
+  font-family: var(--font-display);
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+}
 .hcc-warn {
   display: flex;
   align-items: center;
@@ -1923,4 +1939,222 @@
   .hcc-housing--over .hcc-housing__coming {
     padding: 0 4px;
   }
+}
+
+/* ── Inferno monsters in the main yard's HCC: astra's review, round 2 (13 Dec 2026) ── */
+
+/* The Magma block on two lines, not three: the purse at the left, what Add spends at the
+   right, the meter under both. It gave the phone's strip back its names and prices. */
+.hatch-magma {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+.hatch-magma__head {
+  flex: 1 1 100%;
+}
+.hatch-magma__bar {
+  flex: 1 1 auto;
+  min-width: 60px;
+}
+.hatch-magma__add {
+  flex: none;
+}
+
+/* "Level 2 · Infernal Academy": 13 px in the strong text colour on both skins (the ember
+   text read at about 3:1, worse on parchment); the ember stays as a small mark before it. */
+.hatch-info__level--inferno {
+  font-size: 13px;
+  color: var(--colour-text-strong);
+  white-space: nowrap;
+}
+.hatch-info__level--inferno .hatch-info__academy {
+  color: var(--colour-text-strong);
+}
+.hatch-info__level-short {
+  display: none;
+}
+@media (max-width: 620px), (max-height: 500px) {
+  .hatch-info__level-short {
+    display: inline;
+    white-space: nowrap;
+  }
+}
+.hatch-info__level--inferno::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  border-radius: 2px;
+  background: var(--hatch-inferno);
+  vertical-align: 1px;
+}
+
+/* With the Magma block over Add, a smaller portrait keeps Add on a 768 px tall screen. */
+@media (min-width: 620.02px) and (min-height: 500.02px) {
+  .hcc-on.hatch--magma .hatch-info {
+    gap: 6px;
+    padding-block: 6px;
+  }
+  .hcc-on.hatch--magma .hatch-magma {
+    padding-block: 4px;
+  }
+  .hcc-on.hatch--magma .hatch-add {
+    gap: 6px;
+    padding-top: 0;
+    border-top: 0;
+  }
+  .hcc-on.hatch--magma .hatch-info__level--inferno {
+    font-size: 12px;
+  }
+  .hcc-on.hatch--magma .hatch-info__portrait {
+    width: 52px;
+    height: 52px;
+  }
+  .hcc-on.hatch--magma .hatch-info__picture {
+    width: 48px;
+    height: 48px;
+  }
+}
+
+/* The chosen monster's panel is as tall as what it holds (the Inferno row stretched it and
+   pushed Add under the window's edge), and stays beside the grid while the grid scrolls.
+   Where the panel sits under the grid (an upright iPad) sticking never moves it. */
+@media (min-width: 620.02px) and (min-height: 500.02px) {
+  .hcc-on .hatch-info {
+    align-self: start;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+}
+
+@media (max-width: 620px), (max-height: 500px) {
+  /* A phone keeps the Infernal Academy line (its other level line stays hidden). */
+  .hcc-on .hatch-info__level--inferno {
+    display: block;
+    font-size: 12px;
+    line-height: 1.2;
+  }
+  .hatch-info__level-full {
+    display: none;
+  }
+  /* The icon names the purse here (the words are its title). */
+  .hatch-magma__label {
+    display: none;
+  }
+  .hcc-on.hatch--magma .hatch-info {
+    row-gap: 3px;
+    padding-top: 4px;
+    padding-bottom: 8px;
+  }
+  /* A goo monster chosen: no Magma line, the strip keeps its whole height. */
+  .hatch-magma--goo,
+  .hatch-magma--full {
+    display: none;
+  }
+  /* One slim line over the steps: the purse, what Add spends, the meter as a thin rule
+     under them (astra, round 2: the block hid the strip's names and prices). */
+  .hatch-magma {
+    position: relative;
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 1px 8px 6px;
+  }
+  .hatch-magma__head {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .hatch-magma__bar {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: 3px;
+    height: 3px;
+    min-width: 0;
+  }
+}
+
+/* A phone on its side: the add panel is taller than the little box the tab scrolls in, so
+   pinned to its bottom it slid up over the monster strip. It scrolls with the strip instead
+   (as it does while a preset is changed here). */
+@media (max-height: 500px) {
+  .hcc-on .hatch-info {
+    position: static;
+  }
+}
+
+/* Clear all's confirm opens over the queue's corner instead of inside the narrow totals
+   column, where "Keep" and the Magma refund were cut off at the right edge. */
+.hcc-on .hatch-line--hcc > .hatch-line__slots {
+  position: relative;
+}
+.hcc-on .hatch-line__totals > .hatch-clear--confirm {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 8px;
+  width: max-content;
+  max-width: min(320px, 100%);
+  height: auto;
+  min-height: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--colour-danger);
+  border-radius: var(--radius-md);
+  background:
+    linear-gradient(var(--colour-danger-soft), var(--colour-danger-soft)),
+    var(--colour-surface-base);
+  box-shadow: var(--shadow-float);
+  font-size: 13px;
+  color: var(--colour-text);
+}
+.hcc-on .hatch-line__totals > .hatch-clear--confirm > .hatch-clear__refund {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 13px;
+  color: var(--colour-text);
+}
+.hcc-on .hatch-line__totals > .hatch-clear--confirm > .btn {
+  flex: 1 1 calc(50% - 4px);
+  min-width: 72px;
+  min-height: 44px;
+  font-size: 14px;
+}
+@media (pointer: fine) {
+  .hcc-on .hatch-line__totals > .hatch-clear--confirm > .btn {
+    min-height: 32px;
+  }
+}
+
+/* Presets: the Magma an Inferno preset draws on, which the top bar does not show. */
+.hcc-magma {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 2px 8px;
+  border-left: 3px solid var(--hatch-inferno, #e0683c);
+  font-size: 13px;
+  color: var(--colour-text-secondary);
+}
+.hcc-magma strong {
+  color: var(--colour-text-strong);
+  font-variant-numeric: tabular-nums;
+}
+.hcc-magma .res-icon {
+  width: 18px;
+  height: 18px;
+}
+.hcc-row__plus-cost {
+  color: var(--colour-text-secondary);
+  font-weight: 700;
 }

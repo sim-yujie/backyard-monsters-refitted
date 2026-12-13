@@ -1,6 +1,6 @@
 import { shorterBy, weekendBoost } from "../events/weekendBoosts.js";
 import { byPercent } from "../alliance/allianceBonuses.js";
-import { hatchCost, hatchTime, housingSpace } from "../../game-data/monsterCatalogue.js";
+import { hatchCost, housingSpace } from "../../game-data/monsterCatalogue.js";
 import { maxHp } from "../../game-rules/combat/stats.js";
 import type {
   BuildingData,
@@ -16,8 +16,17 @@ import {
   HOUSING_MIN_HEALTH,
 } from "../monsters/transferRules.js";
 import { fitCredit } from "./credit.js";
+import {
+  chargeMagma,
+  infernoHatchGate,
+  infernoOnSurface,
+  magmaHeld,
+  refundMagma,
+  type HccInfernoSave,
+} from "./hccInferno.js";
 import { monsterRealmOf, obtainableOrThrow } from "./locker.js";
 import {
+  hatchSeconds,
   levelOf,
   readProduction,
   writeProduction,
@@ -129,8 +138,12 @@ export const OVERDRIVE_ITEMS = ["HOD", "HOD2", "HOD3", "HODI", "HOD2I", "HOD3I"]
 /** A hatchery, or the HCC's shared queue. */
 export type HatcheryTarget = number | "hcc";
 
-/** The slice of a save the hatchery routes read. */
-export interface HatcherySave extends StorageCapSave {
+/**
+ * The slice of a save the hatchery routes read. On the main yard the Inferno
+ * purse and roster too (`hccInferno.ts`): its HCC hatches Inferno monsters
+ * for Magma.
+ */
+export interface HatcherySave extends StorageCapSave, HccInfernoSave {
   /** `BaseType`: an outpost's hatcheries read the outpost health ladder. */
   type?: string;
   buildingdata?: BuildingDataMap | null;
@@ -259,10 +272,6 @@ const stackLimit = (building: BuildingData): number => {
   return 1 + Math.max(0, level);
 };
 
-/** Seconds to hatch `id` at its academy level, at least 1 (as `production.ts` counts). */
-const hatchSeconds = (id: string, levels: Readonly<Record<string, number>>): number =>
-  Math.max(1, Math.ceil(hatchTime(id, levelOf(levels, id)) ?? 1));
-
 /** Housing space `id` takes at its academy level. */
 const spaceOf = (id: string, levels: Readonly<Record<string, number>>): number =>
   housingSpace(id, levelOf(levels, id)) ?? 0;
@@ -288,7 +297,7 @@ const startNext = (
   Object.assign(hatchery, {
     monster: head[0],
     paidLevel: head[2],
-    countdown: shorterBy(hatchSeconds(head[0], levels), rush),
+    countdown: shorterBy(hatchSeconds(head[0], levels, head[2]), rush),
     stage: 1,
   });
   return true;
@@ -386,10 +395,14 @@ export interface HatcheryAddReport {
   added: number;
   /** How many were asked for. */
   requested: number;
-  /** Why it stopped short: `queue` (no stack room), `goo`, or null when all were added. */
+  /** Why it stopped short: `queue` (no stack room), `goo` (or Magma), or null when all were added. */
   stoppedBy: null | "queue" | "goo";
-  /** Goo charged. */
+  /** Goo charged; 0 for an Inferno monster on the main yard, which pays {@link HatcheryAddReport.magma}. */
   cost: { r4: number };
+  /** Magma charged from the Inferno purse: an Inferno monster in the main yard's HCC. */
+  magma?: number;
+  /** The Inferno purse after it, when it changed (the client's `siegeSlices` takes it). */
+  purse?: ReturnType<typeof chargeMagma>["purse"];
 }
 
 /** `report` of `POST /bm/yard/hatchery/remove`. */
@@ -400,6 +413,10 @@ export interface HatcheryRemoveReport {
   removed: number;
   /** Goo actually returned, after the storage cap. */
   refund: { r4: number };
+  /** Magma returned to the Inferno purse, after its cap: an Inferno monster on the main yard. */
+  magma?: number;
+  /** The Inferno purse after it, when it changed. */
+  purse?: ReturnType<typeof chargeMagma>["purse"];
 }
 
 /** `report` of `POST /bm/yard/hatchery/finish`. */
@@ -450,6 +467,11 @@ export const push = (
  *
  * Refusals: `400 badRequest` not an obtainable monster; `409 locked` not
  * unlocked (`lockerdata[id].t != 2`); then the target's (see `targetOf`).
+ *
+ * An Inferno monster on the main yard follows `hccInferno.ts`: the HCC only,
+ * once the Descent is beaten and the monster unlocked in the Inferno
+ * Strongbox (`save.infernoRoster`), at its Inferno Academy level, paid in
+ * Magma from the Inferno purse (`infernoHatchGate`'s refusals).
  */
 export const planHatcheryAdd = (
   save: HatcherySave,
@@ -459,11 +481,14 @@ export const planHatcheryAdd = (
   now: number,
   outpostPercent = 0
 ) => {
-  obtainableOrThrow(monster, monsterRealmOf(save));
-  if (Number(save.lockerdata?.[monster]?.t) !== 2) {
-    throw yardRefusedErr("locked", "Unlock that monster in the Monster Locker first.", {
-      monster,
-    });
+  const inferno = infernoOnSurface(save, monster) ? infernoHatchGate(save, target, monster) : null;
+  if (!inferno) {
+    obtainableOrThrow(monster, monsterRealmOf(save));
+    if (Number(save.lockerdata?.[monster]?.t) !== 2) {
+      throw yardRefusedErr("locked", "Unlock that monster in the Monster Locker first.", {
+        monster,
+      });
+    }
   }
   const requested = Math.floor(count);
   if (!(requested >= 1 && requested <= MAX_ADD)) {
@@ -477,13 +502,14 @@ export const planHatcheryAdd = (
   const limit = resolved.hcc ? hccAt.stacks : stackLimit(resolved.building);
   const size = resolved.hcc ? hccAt.size : STACK_SIZE;
 
-  const level = levelOf(levels, monster);
+  const level = inferno ? inferno.level : levelOf(levels, monster);
   // A Midas Council's dearer hatching on outposts (`outpostHatchCost`,
   // `allianceBonuses.ts`). Only ever dearer: a cancel refunds the listed
   // price, so a discount here would pay out more than it took.
   const extra = yardKindOf(save) === "outpost" ? Math.max(0, outpostPercent) : 0;
-  const price = byPercent(gooOf(monster, level), extra);
-  const goo = numberOf(save.resources?.[GOO]);
+  const price = inferno ? inferno.magma : byPercent(gooOf(monster, level), extra);
+  // An Inferno monster pays Magma from the Inferno purse; the rest goo.
+  const goo = inferno ? magmaHeld(save) : numberOf(save.resources?.[GOO]);
 
   let added = 0;
   let stoppedBy: HatcheryAddReport["stoppedBy"] = null;
@@ -510,10 +536,18 @@ export const planHatcheryAdd = (
     added,
     requested,
     stoppedBy,
-    cost: { r4: cost },
+    cost: { r4: inferno ? 0 : cost },
+    ...(inferno && { magma: cost }),
   };
   if (added === 0) return { report };
 
+  if (inferno) {
+    const { iresources, purse } = chargeMagma(save, cost);
+    return {
+      report: { ...report, purse },
+      slices: { monsters: writeProduction(save.monsters, model, now), iresources },
+    };
+  }
   return {
     report,
     slices: { monsters: writeProduction(save.monsters, model, now) },
@@ -567,6 +601,13 @@ export const planHatcheryRemove = (
     if (stack[1] <= 0) queue.splice(slot - 1, 1);
   }
 
+  const monsters = writeProduction(save.monsters, model, now);
+  // An Inferno monster on the main yard was paid in Magma: it goes back to the purse.
+  if (infernoOnSurface(save, monster)) {
+    const { iresources, credited, purse } = refundMagma(save, goo);
+    const report: HatcheryRemoveReport = { hatchery: target, slot, monster, removed, refund: { r4: 0 }, magma: credited, purse };
+    return { report, slices: { monsters, iresources }, credit: { r4: 0 } };
+  }
   const report: HatcheryRemoveReport = {
     hatchery: target,
     slot,
@@ -575,11 +616,7 @@ export const planHatcheryRemove = (
     // What the wrapper's clamp will let through (`credit.ts`, T3).
     refund: { r4: fitCredit(save, { r4: goo }).credited.r4 },
   };
-  return {
-    report,
-    slices: { monsters: writeProduction(save.monsters, model, now) },
-    credit: { r4: goo },
-  };
+  return { report, slices: { monsters }, credit: { r4: goo } };
 };
 
 /** `report` of `POST /bm/yard/hatchery/clear`. */
@@ -589,6 +626,10 @@ export interface HatcheryClearReport {
   removed: Record<string, number>;
   /** Goo actually returned, after the storage cap. */
   refund: { r4: number };
+  /** Magma returned to the Inferno purse, after its cap: Inferno monsters on the main yard. */
+  magma?: number;
+  /** The Inferno purse after it, when it changed. */
+  purse?: ReturnType<typeof chargeMagma>["purse"];
 }
 
 /**
@@ -607,9 +648,12 @@ export const planHatcheryClear = (save: HatcherySave, target: HatcheryTarget, no
 
   const removed: Record<string, number> = {};
   let goo = 0;
+  // Inferno monsters on the main yard were paid in Magma: back to the purse.
+  let magma = 0;
   for (const [monster, count, level] of queue.splice(0)) {
     removed[monster] = (removed[monster] ?? 0) + count;
-    goo += count * gooOf(monster, level);
+    if (infernoOnSurface(save, monster)) magma += count * gooOf(monster, level);
+    else goo += count * gooOf(monster, level);
   }
 
   const report: HatcheryClearReport = {
@@ -617,11 +661,16 @@ export const planHatcheryClear = (save: HatcherySave, target: HatcheryTarget, no
     removed,
     refund: { r4: fitCredit(save, { r4: goo }).credited.r4 },
   };
-  return {
-    report,
-    slices: { monsters: writeProduction(save.monsters, model, now) },
-    credit: { r4: goo },
-  };
+  const monsters = writeProduction(save.monsters, model, now);
+  if (magma > 0) {
+    const { iresources, credited, purse } = refundMagma(save, magma);
+    return {
+      report: { ...report, magma: credited, purse },
+      slices: { monsters, iresources },
+      credit: { r4: goo },
+    };
+  }
+  return { report, slices: { monsters }, credit: { r4: goo } };
 };
 
 /** Free housing space right now (`HOUSING._housingSpace`): capacity, EXH included, less the army. */
@@ -667,7 +716,7 @@ const houseQueue = (
       housed[head[0]] = (housed[head[0]] ?? 0) + fits;
       moved[head[0]] = (moved[head[0]] ?? 0) + fits;
       room.free -= fits * space;
-      seconds += fits * hatchSeconds(head[0], levels);
+      seconds += fits * hatchSeconds(head[0], levels, head[2]);
       head[1] -= fits;
     }
     if (head[1] > 0) break;

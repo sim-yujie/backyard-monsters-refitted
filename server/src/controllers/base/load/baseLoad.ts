@@ -55,6 +55,7 @@ import { clearExpiredStoreItems } from "../../../services/base/clearExpiredStore
 import { syncDerivedLevels } from "../../../services/yard/derivedLevels.js";
 import { catchUpOwnerOutpost, catchUpOwnerYard } from "../../yard/yardRoute.js";
 import { infernoLoadState, underHallOnceDescended } from "../../inferno/infernoState.js";
+import { rosterOnceDescended } from "../../../services/yard/hccInferno.js";
 import { emergenceOnLoad, type EmergenceOnLoad } from "../../../services/inferno/emergenceOnLoad.js";
 import {
   frostChainLoadState,
@@ -301,6 +302,8 @@ export const baseLoad: KoaController = async (ctx) => {
   let emergence: EmergenceOnLoad | undefined;
   let frostChain: FrostChainOnLoad | undefined;
   let underHall: number | undefined;
+  /** Inferno monsters the main yard's HCC may hatch, at their Inferno Academy levels (13 Dec 2026). */
+  let infernoHatch: Record<string, number> | null = null;
   /** A wild monster raid this load landed (patch 7.5), for the yard's result popup. */
   let raidLanded: RaidResult | null = null;
   let raidKept: string | undefined;
@@ -366,6 +369,8 @@ export const baseLoad: KoaController = async (ctx) => {
     );
     // The Under Hall the main yard's Inferno buildings count by (WP 6.1).
     underHall = emergence && (await underHallOnceDescended(postgres.em, user.userid, emergence.progress, baseSave));
+    // Which Inferno monsters its HCC hatches, once the Descent is beaten (`hccInferno.ts`).
+    infernoHatch = emergence ? await rosterOnceDescended(postgres.em, user.userid, emergence.progress, baseSave) : null;
   } else if (
     type === BaseMode.BUILD &&
     isOwner &&
@@ -708,6 +713,8 @@ export const baseLoad: KoaController = async (ctx) => {
     ...(raidLanded && { raidresult: raidLanded }),
     ...(lastRaid !== undefined && { lastraid: lastRaid }),
     ...(emergence && { infernostate: infernoLoadState(emergence, baseSave, getCurrentDateTime(), underHall) }),
+    // The Inferno monsters the main yard's HCC may hatch, id → Inferno Academy level.
+    ...(infernoHatch && { infernohatch: infernoHatch }),
     // Frostmaw's Christmas chain, while its run is on: the storm and the
     // watcher this load played, and the watcher's footprints.
     ...(frostChain && { frostchain: frostChainLoadState(frostChain) }),

@@ -346,8 +346,9 @@ describe("Incubator and Housing Bunker in the Inferno", () => {
     const surface = await inInferno(yardHatcheryAddAction, { hatchery: INCUBATOR.id, monster: "C1", count: 1 });
     expect(surface.status).toBe(400);
     db.rows.set(MAIN, mainWith([INCUBATOR], { lockerdata: { IC1: { t: 2 } } }));
+    // On the main yard an Inferno monster goes only into the HCC (`hccInferno.ts`).
     const inferno = await call(yardHatcheryAddAction, { hatchery: INCUBATOR.id, monster: "IC1", count: 1 });
-    expect(inferno.status).toBe(400);
+    expect(inferno).toMatchObject({ status: 409, body: { reason: "infernoHcc" } });
   });
 
   test("the Housing Bunkers are the Inferno's housing: none is housingFull, one houses the hatch", async () => {
