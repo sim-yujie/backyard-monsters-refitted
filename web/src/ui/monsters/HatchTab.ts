@@ -1015,6 +1015,8 @@ export class HatchTab implements MonstersTab {
     const gate = this.addGate(yard, row, limits);
     this.gateLine.replaceChildren(...gate);
     this.gateLine.hidden = gate.length === 0;
+    // Nothing can be added: a phone drops the Magma line for the gate's, so the strip keeps its prices.
+    this.magmaBlock.classList.toggle("hatch-magma--full", limits?.queue === 0);
     this.addBlocked = gate.length > 0 || this.count < 1;
     this.addButton.disabled = this.addBlocked || this.hatcheryBusy();
     this.drawAddLabel(row);

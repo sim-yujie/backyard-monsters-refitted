@@ -1996,7 +1996,10 @@
 @media (min-width: 620.02px) and (min-height: 500.02px) {
   .hcc-on.hatch--magma .hatch-info {
     gap: 6px;
-    padding-block: 8px;
+    padding-block: 6px;
+  }
+  .hcc-on.hatch--magma .hatch-magma {
+    padding-block: 4px;
   }
   .hcc-on.hatch--magma .hatch-add {
     gap: 6px;
@@ -2048,7 +2051,8 @@
     padding-bottom: 8px;
   }
   /* A goo monster chosen: no Magma line, the strip keeps its whole height. */
-  .hatch-magma--goo {
+  .hatch-magma--goo,
+  .hatch-magma--full {
     display: none;
   }
   /* One slim line over the steps: the purse, what Add spends, the meter as a thin rule
