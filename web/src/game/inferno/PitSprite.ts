@@ -25,8 +25,8 @@ export interface PitPicture {
   readonly y: number;
 }
 
-/** Where the pictures are served from. */
-export const PIT_ART_ROOT = "/assets/inferno/pit/";
+/** Where the pictures are served from (`paint` asks for them through `artUrl`). */
+export const PIT_ART_ROOT = "/assets/inferno/pit/"; // art path, not fetched
 
 /** The pictures, by look and state. */
 export const PIT_PICTURES: Readonly<Record<"modern" | "classic", Readonly<Record<"sealed" | "open", PitPicture>>>> = {
@@ -105,7 +105,7 @@ export class PitSprite {
     const picture = pitPicture(open);
     let texture: Texture;
     try {
-      texture = await Assets.load<Texture>(artUrl(PIT_ART_ROOT + picture.file));
+      texture = await Assets.load<Texture>(artUrl(`/assets/inferno/pit/${picture.file}`));
     } catch (error) {
       console.error("Moloch's Pit's art did not load:", picture.file, error);
       return;
