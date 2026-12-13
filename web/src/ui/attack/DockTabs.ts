@@ -1,3 +1,5 @@
+import { tutTarget, TUT_FOLD_ATTRIBUTE, TutTarget } from "@/game/guide/targets";
+
 /**
  * The attack dock's tab row (owner, Review Desk 18 Nov 2026, proposal A):
  * one pinned row [Army | Catapult | Siege] at the top of the dock. On an
@@ -88,6 +90,8 @@ export class DockTabs {
     button.dataset["tab"] = id;
     button.textContent = options.label;
     if (options.title) button.title = options.title;
+    // Bob's hand finds the tab while the window it opens is out of sight (see claim).
+    tutTarget(button, `${TutTarget.ATTACK_TAB}${id}`);
     button.addEventListener("click", () => this.press(id));
     const entry: Entry = { id, button, onShow: options.onShow };
     this.entries.set(id, entry);
@@ -115,9 +119,17 @@ export class DockTabs {
     };
   }
 
-  /** Marks a window as belonging to a tab: shown only while that tab is. */
+  /**
+   * Marks a window as belonging to a tab: shown only while that tab is. While
+   * it is out of sight (the phone's sheet closed, another tab up), a guide
+   * step pointing at a control inside it (the practice attack's Fill all)
+   * points at the tab instead, so the player can open it: without this the
+   * target was missing and Bob's blocker covered the whole screen, the tab
+   * included (tutorial-mobile, 13 Dec 2026).
+   */
   claim(id: DockTabId, element: HTMLElement): void {
     element.dataset["dockTab"] = id;
+    element.setAttribute(TUT_FOLD_ATTRIBUTE, `${TutTarget.ATTACK_TAB}${id}`);
   }
 
   has(id: DockTabId): boolean {
