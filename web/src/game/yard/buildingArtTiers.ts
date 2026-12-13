@@ -96,6 +96,7 @@
 
 import { classicLook } from "@/game/classicLook";
 import { DECORATION_MODERN_ART } from "./decorationModernArt";
+import { devBlockOption } from "./devBlockOptions";
 import { REVAMP_DECORATION_MODERN_ART } from "./revampDecorations";
 import type { ArtAnim } from "./buildingArtData";
 import type { ArtYardKind } from "./buildingCostData";
@@ -1180,6 +1181,10 @@ export const hasInfernoTiers = (type: number, kind: ArtYardKind): boolean =>
 export const tierArtFor = (type: number, level: number, kind: ArtYardKind = "main"): TierArt | null => {
   // This project's own buildings (the Observatory, the Frostmaw defences) and the Inferno's beta 12 levels have a Classic
   // look of their own; Flash has none to fall back on.
+  if (kind === "inferno" && type === 17 && level >= 4) {
+    const option = devBlockOption(level, !newTowerArt());
+    if (option) return option;
+  }
   if (!newTowerArt()) {
     if (kind === "inferno") return pickTier(INFERNO_CLASSIC_OWN_ART[type], level);
     if (kind === "frost" && type in FROST_YARD_CLASSIC_ART) return pickTier(FROST_YARD_CLASSIC_ART[type], level);

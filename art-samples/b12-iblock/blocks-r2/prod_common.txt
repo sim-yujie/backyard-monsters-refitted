@@ -1,0 +1,16 @@
+
+Layout: canvas 1536x1024 landscape, ONE row of three equal cells (512 px wide each), the three blocks standing on the same bottom line about 120 px above the bottom edge, all at the same scale, each block about 380 px wide (base-l3.png enlarged to that width):
+- cell 1: the level 3 block exactly as base-l3.png (copied, just enlarged),
+- cell 2: level 4,
+- cell 3: level 5.
+
+Hard rules (follow all):
+- Levels 4 and 5 keep EXACTLY level 3's cube: same camera, same square footprint, same bottom corner, same left and right side corners, same cube height; the pyramid spikes on top keep level 3's size and 3x3 arrangement unless the notes say otherwise. Nothing may stick out sideways past the cube's outline (blocks stand touching in long walls); extra height only straight up, at most 1.3x level 3's total height.
+- Horizontal bands and trims must sit at the same heights on both faces, so that in a wall of touching blocks they line up into continuous bands.
+- It must read at game size (a block is only about 44 px wide): few big shapes with strong value contrast, no fine noise.
+- Finish: crisp clean stylised 3D game render exactly like base-l3.png and the real blocks in ref-modern-blocks1-3.png (same artist, same software): smooth slightly bevelled shapes, thin bright bevel highlights, warm key light from the upper left, the right face in readable medium shade, soft occlusion in creases. No outline, no cel shading, no painterly strokes, not a cartoon.
+- Glow only from lava and hot metal (orange, yellow, red), contained in its openings, no halo spilling onto the background. NO neon, no purple, no cyan or blue glow. No sparks or particles floating free.
+- No ground, no grass, no cast shadow, no base plate, no text, no labels, no grid lines, no frames.
+
+The whole image on a flat solid magenta (#FF00FF) background.
+Save the final PNG as sheet.png in the current working directory.
