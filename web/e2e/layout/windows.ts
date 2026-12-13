@@ -195,9 +195,10 @@ export const WINDOWS: readonly WindowCase[] = [
     open: openChampionChamber,
   },
   {
-    // The Champion Cage's Story (owner, 13 Dec 2026, beta 12): the switch
-    // and the whole story in sight without scrolling at every size, a phone
-    // on its side too.
+    // The Champion Cage's Story (owner, 13 Dec 2026, beta 12): the cage
+    // champion's switch and its whole story in sight without scrolling at
+    // every size, a phone on its side too (Krallen's card further down has
+    // its own switch, out of sight until the list scrolls: not judged).
     id: "champion-story",
     optional: true,
     why: "the yard has no Champion Cage, so no champion to tell of",
@@ -205,7 +206,7 @@ export const WINDOWS: readonly WindowCase[] = [
     panel: ".monsters-screen",
     items: null,
     tabs: false,
-    inSight: ".champion__about-tabs, .champion__story",
+    inSight: ".champion__header--hero .champion__about-tabs, .champion__header--hero .champion__story",
     open: openChampionStory,
   },
   {
