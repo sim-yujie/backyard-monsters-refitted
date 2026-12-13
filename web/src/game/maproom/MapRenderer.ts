@@ -795,6 +795,11 @@ export class MapRenderer {
     return painted;
   }
 
+  /** Whether the painted look is asked for on this open (on, or still on its way). */
+  get paintedAsked(): boolean {
+    return this.paintedWanted;
+  }
+
   /** Whether the painted look is still being fetched or compiled. */
   get paintedPending(): boolean {
     return this.paintedPreparing !== null;

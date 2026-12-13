@@ -111,6 +111,9 @@ import { MapInput } from "@/game/maproom/MapInput";
 import { paintedMapOn } from "@/game/maproom/painted/paintedSwitch";
 import { plainMapHere } from "@/game/maproom/prepareRescue";
 import { mapLowReasonHere } from "@/game/maproom/mapLevel";
+import { SMOOTH_NOTE_MS, SmoothGuard, smoothReportWords, windowCoverWatch } from "@/game/smooth/smoothGuard";
+import { smoothMapPlain } from "@/game/smooth/smoothMarks";
+import { reportGraphicsProblem } from "@/game/graphicsLog";
 import { MapRenderer } from "@/game/maproom/MapRenderer";
 import { prewarmStatus } from "@/game/maproom/mr2Prewarm";
 import { demoState, readPrepareDemo } from "@/game/maproom/prepareDemo";
@@ -173,6 +176,8 @@ import { currentSeason, onSeasonChange } from "@/game/season";
  * same ratio, so the two agree.
  */
 const ZOOM_STEP = 1.5;
+/** A frame this soon after the camera moved is part of a pan (ms), for the smoothness guard. */
+const SMOOTH_PAN_MS = 400;
 /** Move mode needs hexes wide enough for the plates: below this zoom it comes in to the usual one (beta 9 #7). */
 const MOVE_MIN_ZOOM = 0.72;
 
@@ -380,6 +385,15 @@ export class MapRoom2Scene implements Scene {
    * on zones the player is about to be moved away from.
    */
   private ready = false;
+  /**
+   * The smoothness guard (patch 11.6, `game/smooth/`): a map that pans under ~20 fps for 10 s is
+   * held at Low, then put on its plain tiles, and says so once a step.
+   */
+  private smooth: SmoothGuard | null = null;
+  /** When the camera last moved (ms, `performance.now()`): a pan in progress counts for the guard. */
+  private movedAt = -Infinity;
+  /** The "Preparing map" card shows: the map is loading, not judged. */
+  private preparingShown = false;
 
   /** "My range" is on (#177), and the flingers the range is drawn from. */
   private rangeOn = readRangeOn();
@@ -460,6 +474,8 @@ export class MapRoom2Scene implements Scene {
     // `user.look_map` (`app/lookReport.ts`). This line used to go on every single page load.
     // Whether the yard's warm-up ran first this page (`mr2Prewarm.ts`): none, running, done or partial.
     markOpen({ quality: quality(), classic: classicLook(), prewarm: prewarmStatus() });
+    this.smooth = this.makeSmoothGuard(context);
+    this.smooth.start();
     this.prepareDemoFrom = readPrepareDemo() ? performance.now() : null;
     // The world's hex shape (MR2 look plan step 1) before anything is drawn
     // or picked: the grid's geometry follows the server's rules. Classic gets
@@ -768,6 +784,8 @@ export class MapRoom2Scene implements Scene {
   }
 
   exit(): void {
+    this.smooth?.stop();
+    this.smooth = null;
     setMapQualityCap(null);
     // An open the player left before it was done is summarised with what it had.
     finishOpen("left");
@@ -932,6 +950,31 @@ export class MapRoom2Scene implements Scene {
   }
 
   /** Map pin clustering's layer (beta 9), fed from the map's own camera, tilt, zones and HUD. */
+  /**
+   * The map's steps (`game/smooth/smoothGuard.ts`): held at Low (as the stall rescue holds it),
+   * then the plain tiles. Both at once on this open, and on every open for the week after.
+   */
+  private makeSmoothGuard(context: SceneContext): SmoothGuard {
+    const guard = new SmoothGuard({
+      scene: "map",
+      changes: (step) => (step === "mapLow" ? quality() !== "low" : step === "mapPlain" && this.renderer.paintedAsked),
+      apply: (step) => {
+        if (step === "mapLow") setMapQualityCap("low");
+        else this.renderer.setPaintedMap(false);
+        this.stageMustDraw = true;
+      },
+      notify: (text) => this.ui?.notices.show("smooth-guard", text, { level: "info", timeoutMs: SMOOTH_NOTE_MS }),
+      report: (step, verdict) => reportGraphicsProblem("smooth-step", `map ${step}`, smoothReportWords("map", step, verdict)),
+      covered: windowCoverWatch(() => context.overlay.content),
+    });
+    if (import.meta.env.DEV) {
+      // For the browser checks and film scripts: take the next step now, as a slow map would.
+      (window as unknown as { __smoothStep?: () => boolean }).__smoothStep = () =>
+        guard.stepDown({ fps: 0, medianMs: 0, judgedMs: 0 });
+    }
+    return guard;
+  }
+
   private makeClusterLayer(canvas: HTMLCanvasElement): ClusterLayer {
     const renderer = this.renderer;
     const camera = this.camera;
@@ -1044,6 +1087,7 @@ export class MapRoom2Scene implements Scene {
 
     if (this.camera.dirty) {
       this.camera.dirty = false;
+      this.movedAt = started;
       this.stageMustDraw = true;
       this.applyCamera();
       this.range = this.visibleRange();
@@ -1077,9 +1121,11 @@ export class MapRoom2Scene implements Scene {
     this.ui?.drawMinimap();
     // The "Preparing map" loading screen while the painted look compiles (owner, 8 Nov 2026; mostly Firefox).
     // `?prepbar-demo=1` on a test server: a made-up 0-100% on every open, in any browser and in Classic.
-    this.ui?.setPreparing(
-      this.prepareDemoFrom === null ? this.renderer.prepareState() : demoState(performance.now() - this.prepareDemoFrom),
-    );
+    const preparing = this.prepareDemoFrom === null ? this.renderer.prepareState() : demoState(performance.now() - this.prepareDemoFrom);
+    this.preparingShown = preparing.show;
+    this.ui?.setPreparing(preparing);
+    // Only a pan of a map that is in and drawn counts (the map draws only when something changed).
+    this.smooth?.frame(this.ready && !this.preparingShown && started - this.movedAt < SMOOTH_PAN_MS);
 
     if (this.ready) {
       this.sincePump += deltaSeconds;
@@ -1137,7 +1183,7 @@ export class MapRoom2Scene implements Scene {
       const wanted = paintedMapOn({ serverFlag: base.flags?.["mr2painted"] });
       // Nothing reported here either (patch 10.3): the one line goes out where the device is first
       // put on the plain tiles, with the player's own Quality in it, not the map's cap.
-      const painted = wanted && !plainMapHere();
+      const painted = wanted && !plainMapHere() && !smoothMapPlain();
       this.renderer.setPaintedMap(painted);
       noteInfo("painted", painted);
       this.income = new IncomePrediction(base.buildingresources, base.resources);
