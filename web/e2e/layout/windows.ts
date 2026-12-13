@@ -6,6 +6,7 @@ import {
   openBaseWindow,
   openChampionAbilities,
   openChampionChamber,
+  openChampionStory,
   openClearPick,
   openDamageWindow,
   openFriendsScreen,
@@ -192,6 +193,21 @@ export const WINDOWS: readonly WindowCase[] = [
     tabs: false,
     inSight: ".chamber__empty .champion__note, .chamber-card:first-child .chamber-card__act",
     open: openChampionChamber,
+  },
+  {
+    // The Champion Cage's Story (owner, 13 Dec 2026, beta 12): the cage
+    // champion's switch and its whole story in sight without scrolling at
+    // every size, a phone on its side too (Krallen's card further down has
+    // its own switch, out of sight until the list scrolls: not judged).
+    id: "champion-story",
+    optional: true,
+    why: "the yard has no Champion Cage, so no champion to tell of",
+    label: "Champion story",
+    panel: ".monsters-screen",
+    items: null,
+    tabs: false,
+    inSight: ".champion__header--hero .champion__about-tabs, .champion__header--hero .champion__story",
+    open: openChampionStory,
   },
   {
     // The round Friends button opens this popup (FriendsWindow.ts) in the modal layer.

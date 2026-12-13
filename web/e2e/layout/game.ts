@@ -852,6 +852,41 @@ export const openChampionChamber = async (page: Page): Promise<boolean> => {
 };
 
 /**
+ * The Champion Cage's Story (owner, 13 Dec 2026, beta 12): Monsters, then
+ * Champion, then Cage, then the champion's Story switch. The sandbox yard's
+ * cage is empty, so the first champion on offer is raised first (raising is
+ * free; the account keeps it for the rest of the run). False without a
+ * Champion tab or a cage.
+ */
+export const openChampionStory = async (page: Page): Promise<boolean> => {
+  if (!(await pressDock(page, "monsters"))) return false;
+  const tab = page.locator(".monsters-screen").getByRole("tab", { name: "Champion" });
+  const shown = await tab
+    .waitFor({ state: "visible", timeout: BUSY_PAGE_TIMEOUT })
+    .then(() => true)
+    .catch(() => false);
+  if (!shown) return false;
+  await tab.click();
+  const cageView = page.locator(".champion-tab__view--cage");
+  if (await cageView.isVisible()) await cageView.click();
+  const cage = page.locator(".monsters-screen .champion-tab__cage");
+  const story = cage.locator('.champion__header--hero [data-about="story"]');
+  if (!(await story.isVisible())) {
+    const raise = cage.locator(".champion-card__raise").first();
+    if (!(await raise.isVisible())) return false;
+    await raise.click();
+    const raised = await story
+      .waitFor({ state: "visible", timeout: BUSY_PAGE_TIMEOUT })
+      .then(() => true)
+      .catch(() => false);
+    if (!raised) return false;
+  }
+  await story.click();
+  await cage.locator(".champion__story").waitFor({ state: "visible", timeout: 10_000 });
+  return true;
+};
+
+/**
  * Opens the "Your outpost" card (bug 73) from the build's preview: a busy
  * outpost, seven kinds housed, every button (no outposts in a sandbox).
  */
