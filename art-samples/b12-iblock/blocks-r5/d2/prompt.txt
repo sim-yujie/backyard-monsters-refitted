@@ -1,0 +1,23 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files). Do not write code.
+
+PRODUCTION ART for the isometric strategy game Backyard Monsters Revamped: the DESTROYED look of the Inferno wall Blocks levels 4 and 5 (the rubble left on the ground when the wall is knocked down).
+
+The attached images:
+- healthy-sheet.png: the APPROVED game art (owner picked it): cell 1 = the real level 3 wall block (grey steel cube, 3x3 steel spikes), cell 2 = level 4 "Verdigris Deepstone" (teal stone block, one thick teal rampart wedge on top, one broad inlaid copper-patina fissure per side face, thin gold base edge), cell 3 = level 5 "Obsidian Sunforge" (glossy black obsidian panels, polished brass edge trims, bright lava seams up the corners, a thick brass ring with four chunky lugs round a domed molten lava pool).
+- ref-damage-style.png: the REAL game's walls, each row = healthy | damaged | destroyed, enlarged. This is the exact style of damage to copy.
+
+Output: ONE image, 1536x1024, the SAME LAYOUT as healthy-sheet.png: three objects in one row, each centred at exactly the same place and at exactly the same size and camera as in healthy-sheet.png. Cell 1 is level 3 HEALTHY, copied unchanged from healthy-sheet.png (it is the size anchor; do not damage it).
+
+Cells 2 and 3: levels 4 and 5 DESTROYED, in exactly the way the real game shows a destroyed wall (ref-damage-style.png, right column): a LOW flat square slab of rubble on the block's own square footprint (same bottom corner, same left and right side corners as the healthy block in that cell), rising only about a quarter of the healthy block's body height, with a few broken pieces of the block lying on it. The slab's base edge stays a crisp square so walls of rubble line up.
+- Level 4 destroyed: a low teal stone slab with its gold base edge (bent in one place), broken teal chunks on top, one broken piece of the rampart wedge lying tilted on it, a bit of the copper-patina fissure visible on a chunk.
+- Level 5 destroyed: a low black obsidian slab with its brass bottom trim, jagged glossy obsidian shards on top, the broken brass ring lying tilted with one lug, a small pool of cooling lava (dark red crust with a few orange cracks) in the middle.
+Same scale as healthy-sheet.png: the slab is as wide as the healthy block.
+
+Rules:
+- Same artist, same finish as healthy-sheet.png: crisp clean stylised 3D game render, smooth slightly bevelled shapes, thin bright bevel highlights, warm key light from the upper left, right face in readable medium shade, soft occlusion. No outline, no cel shading, no painterly strokes, not a cartoon.
+- It must read at game size (a block is only about 44 px wide): few big chunky breaks, strong value contrast, never fine noise or hairline cracks only.
+- Glow only from lava (orange, yellow, red), contained in the object, no halo on the background. No sparks, smoke, dust clouds or particles floating free. No fire.
+- No ground, no grass, no cast shadow, no base plate, no text, no labels, no frames.
+
+The whole image on a flat solid magenta (#FF00FF) background.
+Save the final PNG as sheet.png in the current working directory.

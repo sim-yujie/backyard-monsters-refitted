@@ -96,7 +96,6 @@
 
 import { classicLook } from "@/game/classicLook";
 import { DECORATION_MODERN_ART } from "./decorationModernArt";
-import { devBlockOption } from "./devBlockOptions";
 import { REVAMP_DECORATION_MODERN_ART } from "./revampDecorations";
 import type { ArtAnim } from "./buildingArtData";
 import type { ArtYardKind } from "./buildingCostData";
@@ -926,7 +925,7 @@ export const INFERNO_BUILDING_3D_ART: Readonly<Record<number, readonly TierArt[]
     { from: 1, top: ["top.i3d1@2x.webp", -67, -53], shadow: ["shadow.i3d1.jpg", -65, 24], lift: 0,
       anim: { strip: ["anim.i3d1@2x.webp", -67, -60, 133, 160, 96], columns: 15, whole: true, rest: 32 } },
   ],
-  // 17 Block: 3D, the Inferno's three looks and beta 12's two, still
+  // 17 Block: 3D, the Inferno's three looks, still; beta 12's two painted
   17: [
     { from: 1, top: ["top.3d1@2x.webp", -24, -6], shadow: null, lift: 0,
       damaged: { top: ["top.3d1.damaged@2x.webp", -24, -7], shadow: null },
@@ -937,16 +936,17 @@ export const INFERNO_BUILDING_3D_ART: Readonly<Record<number, readonly TierArt[]
     { from: 3, top: ["top.3d3@2x.webp", -20, -24], shadow: ["shadow.3d3.jpg", -20, -3], lift: 0,
       damaged: { top: ["top.3d3.damaged@2x.webp", -20, -24], shadow: ["shadow.3d3.damaged.jpg", -20, -3] },
       destroyed: { top: ["top.3d3.destroyed@2x.webp", -20, -3], shadow: ["shadow.3d3.destroyed.jpg", -17, 7] } },
-    // Levels 4 and 5 (beta 12): direction A "Rising Forge" (Codex sol's pick), level 3's model plus parts
-    // (art/inferno-yard-art, `art-samples/b12-iblock/walls-v1/iblock45.py`, `export3d_buildings.py iblock45`): 4 black
-    // iron bands with lava seams, a raised iron collar and corner uprights rising into spikes; 5 a lava grille in a deep
-    // iron frame in each side and two hooked horns turned up and in.
-    { from: 4, top: ["top.3d4@2x.webp", -21, -28], shadow: ["shadow.3d4.jpg", -21, -4], lift: 0,
-      damaged: { top: ["top.3d4.damaged@2x.webp", -21, -28], shadow: ["shadow.3d4.damaged.jpg", -21, -4] },
-      destroyed: { top: ["top.3d4.destroyed@2x.webp", -20, -6], shadow: ["shadow.3d4.destroyed.jpg", -17, 7] } },
-    { from: 5, top: ["top.3d5@2x.webp", -22, -28], shadow: ["shadow.3d5.jpg", -21, -4], lift: 0,
-      damaged: { top: ["top.3d5.damaged@2x.webp", -21, -28], shadow: ["shadow.3d5.damaged.jpg", -21, -4] },
-      destroyed: { top: ["top.3d5.destroyed@2x.webp", -20, -6], shadow: ["shadow.3d5.destroyed.jpg", -17, 7] } },
+    // Levels 4 and 5 (beta 12): painted by Codex sol, the owner's pick of round 4's two takes (take A, 13 Dec 2026),
+    // on level 3's footprint (`art-samples/b12-iblock/blocks-r5/make_final.py`): 4 "Verdigris Deepstone", a teal stone
+    // block with one thick rampart wedge on top, a broad copper-patina fissure in each face and a gold base edge; 5
+    // "Obsidian Sunforge", glossy black obsidian in brass trim with lava seams up the corners and a domed lava pool in a
+    // brass ring. Damaged (holes and gouges, as levels 1-3's) and destroyed (a low slab of its rubble) painted to match.
+    { from: 4, top: ["top.p4@2x.webp", -19, -27], shadow: ["shadow.3d4.jpg", -21, -4], lift: 0,
+      damaged: { top: ["top.p4.damaged@2x.webp", -19, -27], shadow: ["shadow.3d4.damaged.jpg", -21, -4] },
+      destroyed: { top: ["top.p4.destroyed@2x.webp", -19, -4], shadow: ["shadow.3d4.destroyed.jpg", -17, 7] } },
+    { from: 5, top: ["top.p5@2x.webp", -20, -27], shadow: ["shadow.3d4.jpg", -21, -4], lift: 0,
+      damaged: { top: ["top.p5.damaged@2x.webp", -20, -27], shadow: ["shadow.3d4.damaged.jpg", -21, -4] },
+      destroyed: { top: ["top.p5.destroyed@2x.webp", -19, -5], shadow: ["shadow.3d4.destroyed.jpg", -17, 7] } },
   ],
   // 116 Monster Lab, the Infernal Monster Lab: 3D (the owner's pick, round 2's look E, "Bone and Brimstone"), the
   // surface Lab's own shape in the Inferno's materials: a basalt lower tier with magma in its joints, bone columns, iron
@@ -1152,14 +1152,14 @@ export const INFERNO_CLASSIC_OWN_ART: Readonly<Record<number, readonly TierArt[]
       damaged: { top: ["top.k10.damaged.png", -62, -81], shadow: ["shadow.3.damaged.v2.jpg", -73, 33] },
       destroyed: { top: ["top.k10.destroyed.png", -77, 23], shadow: ["shadow.3.destroyed.v2.jpg", -75, 29] } },
   ],
-  // 17 Block: the Modern 3D renders at Flash's size and finish (levels 4-5)
+  // 17 Block: the Modern paintings at Flash's size and finish (levels 4-5, `blocks-r5/make_final.py`)
   17: [
-    { from: 4, top: ["top.k4.png", -21, -28], shadow: ["shadow.3.v2.jpg", -20, -1], lift: 0,
-      damaged: { top: ["top.k4.damaged.png", -21, -28], shadow: ["shadow.3.v2.jpg", -20, -1] },
-      destroyed: { top: ["top.k4.destroyed.png", -20, -6], shadow: ["shadow.3.v2.jpg", -20, -1] } },
-    { from: 5, top: ["top.k5.png", -22, -28], shadow: ["shadow.3.v2.jpg", -20, -1], lift: 0,
-      damaged: { top: ["top.k5.damaged.png", -21, -28], shadow: ["shadow.3.v2.jpg", -20, -1] },
-      destroyed: { top: ["top.k5.destroyed.png", -20, -6], shadow: ["shadow.3.v2.jpg", -20, -1] } },
+    { from: 4, top: ["top.kp4.png", -19, -27], shadow: ["shadow.3.v2.jpg", -20, -1], lift: 0,
+      damaged: { top: ["top.kp4.damaged.png", -19, -27], shadow: ["shadow.3.v2.jpg", -20, -1] },
+      destroyed: { top: ["top.kp4.destroyed.png", -19, -4], shadow: ["shadow.3.v2.jpg", -20, -1] } },
+    { from: 5, top: ["top.kp5.png", -20, -27], shadow: ["shadow.3.v2.jpg", -20, -1], lift: 0,
+      damaged: { top: ["top.kp5.damaged.png", -20, -27], shadow: ["shadow.3.v2.jpg", -20, -1] },
+      destroyed: { top: ["top.kp5.destroyed.png", -19, -5], shadow: ["shadow.3.v2.jpg", -20, -1] } },
   ],
 };
 
@@ -1181,10 +1181,6 @@ export const hasInfernoTiers = (type: number, kind: ArtYardKind): boolean =>
 export const tierArtFor = (type: number, level: number, kind: ArtYardKind = "main"): TierArt | null => {
   // This project's own buildings (the Observatory, the Frostmaw defences) and the Inferno's beta 12 levels have a Classic
   // look of their own; Flash has none to fall back on.
-  if (kind === "inferno" && type === 17 && level >= 4) {
-    const option = devBlockOption(level, !newTowerArt());
-    if (option) return option;
-  }
   if (!newTowerArt()) {
     if (kind === "inferno") return pickTier(INFERNO_CLASSIC_OWN_ART[type], level);
     if (kind === "frost" && type in FROST_YARD_CLASSIC_ART) return pickTier(FROST_YARD_CLASSIC_ART[type], level);

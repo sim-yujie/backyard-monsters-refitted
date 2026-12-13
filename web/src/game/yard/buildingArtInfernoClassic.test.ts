@@ -102,10 +102,10 @@ describe("the Inferno's beta 12 levels in the Classic look", () => {
       `${walls}top.3.v2.png`,
     );
     expect(resolveArt(BLOCK, 4, ArtState.DEFAULT, "inferno")?.top.url).toBe(
-      `${walls}top.k4.png`,
+      `${walls}top.kp4.png`,
     );
     expect(resolveArt(BLOCK, 5, ArtState.DESTROYED, "inferno")?.top.url).toBe(
-      `${walls}top.k5.destroyed.png`,
+      `${walls}top.kp5.destroyed.png`,
     );
   });
 
@@ -116,7 +116,7 @@ describe("the Inferno's beta 12 levels in the Classic look", () => {
     ).not.toContain(".k10");
     expect(
       resolveArt(BLOCK, 5, ArtState.DEFAULT, "main")?.top.url,
-    ).not.toContain(".k5");
+    ).not.toContain(".kp5");
   });
 
   it("keeps the Modern look's own pictures for the same levels", () => {
@@ -124,7 +124,7 @@ describe("the Inferno's beta 12 levels in the Classic look", () => {
       resolveArt(UNDER_HALL, 10, ArtState.DEFAULT, "inferno")?.top.url,
     ).toBe("/assets/buildings/itownhall/body.c10@2x.webp");
     expect(resolveArt(BLOCK, 5, ArtState.DEFAULT, "inferno")?.top.url).toBe(
-      "/assets/buildings/iwalls/top.3d5@2x.webp",
+      "/assets/buildings/iwalls/top.p5@2x.webp",
     );
   });
 });
