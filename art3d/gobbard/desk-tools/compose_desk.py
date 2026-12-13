@@ -36,12 +36,12 @@ def lava(w, h):
 
 def titled(img, text, sz=44):
     pad = 16
-    t = Image.new('RGBA', (max(img.width, 10), sz + 2 * pad), BG)
-    ImageDraw.Draw(t).text((pad, pad), text, font=font(sz), fill=INK)
-    w = max(img.width, ImageDraw.Draw(t).textlength(text, font=font(sz)) + 2 * pad)
-    out = Image.new('RGBA', (int(w), img.height + t.height), BG)
-    out.alpha_composite(t)
-    out.alpha_composite(img.convert('RGBA'), (0, t.height))
+    tl = ImageDraw.Draw(Image.new('RGB', (1, 1))).textlength(text, font=font(sz))
+    w = int(max(img.width, tl + 2 * pad))
+    th = sz + 2 * pad
+    out = Image.new('RGBA', (w, img.height + th), BG)
+    ImageDraw.Draw(out).text((pad, pad), text, font=font(sz), fill=INK)
+    out.alpha_composite(img.convert('RGBA'), (0, th))
     return out
 
 

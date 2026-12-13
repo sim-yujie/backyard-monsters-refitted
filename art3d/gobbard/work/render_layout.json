@@ -1,0 +1,17 @@
+{
+  "front_left_col": 4,
+  "k_px_per_unit_1x": 47.6,
+  "std_box_1x": [
+    68,
+    58,
+    34,
+    42
+  ],
+  "atk_box_1x": [
+    82,
+    74,
+    50,
+    58
+  ],
+  "samples": 36
+}

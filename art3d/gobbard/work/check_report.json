@@ -1,0 +1,66 @@
+{
+  "watertight_blend": {
+    "verts": 29995,
+    "faces": 59994,
+    "bnd": 0,
+    "nm_e": 0,
+    "nm_v": 0,
+    "comps": 1,
+    "vol": 0.17122,
+    "ok": true
+  },
+  "g_blob_objects": [
+    "g_magma_blob"
+  ],
+  "actions": {
+    "g_idle": {
+      "frames": 48,
+      "min_z": 0.0003,
+      "min_z_frame": 38,
+      "loop_max_vert_dist": 0.0,
+      "loop_mean_vert_dist": 0.0,
+      "foot_slide_max_xy": {
+        "FL": 0.00506,
+        "FR": 0.00545,
+        "HL": 0.00086,
+        "HR": 0.00076
+      }
+    },
+    "g_walk": {
+      "frames": 24,
+      "min_z": 0.0003,
+      "min_z_frame": 17,
+      "loop_max_vert_dist": 0.0,
+      "loop_mean_vert_dist": 0.0,
+      "foot_slide_max_xy": {
+        "FL": 0.00118,
+        "FR": 0.00139,
+        "HL": 0.00221,
+        "HR": 0.00219
+      }
+    },
+    "g_attack": {
+      "frames": 36,
+      "min_z": 0.0003,
+      "min_z_frame": 11,
+      "loop_max_vert_dist": 0.0,
+      "loop_mean_vert_dist": 0.0,
+      "foot_slide_max_xy": {
+        "FL": 0.00797,
+        "FR": 0.0078,
+        "HL": 0.00125,
+        "HR": 0.00106
+      }
+    }
+  },
+  "watertight_glb": {
+    "verts": 29995,
+    "faces": 59994,
+    "bnd": 0,
+    "nm_e": 0,
+    "nm_v": 0,
+    "comps": 1,
+    "vol": 0.17122,
+    "ok": true
+  }
+}
