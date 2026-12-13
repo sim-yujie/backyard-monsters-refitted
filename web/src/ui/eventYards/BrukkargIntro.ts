@@ -5,17 +5,17 @@ import "@/ui/styles/brukkargIntro.css";
 
 /**
  * Brukkarg War's arrival on the yard (beta 12; owner: "an intro pop-up",
- * astra's direction 1, "Meet Brukkarg"): the boss's portrait beside three
+ * astra's direction 1, "Meet Brukkarg"): the boss's portrait beside two
  * short lines, and one button that opens the event's card on the Events
- * page. The close X only dismisses. Shown once per run on this device, in
+ * page. No word of points or Ranks here (owner, desk 13 Dec: "No need for
+ * ranking currently"); the event's own card and board still show them. The close X only dismisses. Shown once per run on this device, in
  * place of the wave events' shared arrival (`waveIntroPopup`).
  */
 
-/** The three lines, in the order a player does them. */
+/** The two lines, in the order a player does them. */
 export const BRUKKARG_INTRO_LINES: readonly string[] = [
   "Hold off 25 waves of Brukkarg's monsters at your yard.",
   "Then wreck his 5 yards.",
-  "Both earn points. Check Ranks to see how you compare.",
 ];
 
 export const BRUKKARG_INTRO_BUTTON = "View event";

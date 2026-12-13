@@ -11,7 +11,7 @@ describe("Brukkarg War's arrival (beta 12, astra direction 1)", () => {
     setClassicLook(false);
   });
 
-  it("shows Brukkarg in the player's look, three short lines and one button", () => {
+  it("shows Brukkarg in the player's look, two short lines and one button", () => {
     const host = document.createElement("div");
     document.body.append(host);
     brukkargIntroPopup(() => undefined, () => undefined).mount(host);
@@ -20,7 +20,9 @@ describe("Brukkarg War's arrival (beta 12, astra direction 1)", () => {
     expect([...host.querySelectorAll(".bruk-intro__line")].map((line) => line.textContent)).toEqual([...BRUKKARG_INTRO_LINES]);
     expect(host.querySelectorAll(".bruk-intro__actions button")).toHaveLength(1);
     expect(host.querySelector(".bruk-intro__view")?.textContent).toBe(BRUKKARG_INTRO_BUTTON);
-    expect(BRUKKARG_INTRO_LINES.join(" ")).toMatch(/25 waves.*5 yards.*Ranks/);
+    expect(BRUKKARG_INTRO_LINES.join(" ")).toMatch(/25 waves.*5 yards/);
+    // Owner, 13 Dec: no ranking in the intro (the event's card and board keep it).
+    expect(host.textContent).not.toMatch(/rank|point|score/i);
   });
 
   it("uses the Classic painting in the Classic look", () => {

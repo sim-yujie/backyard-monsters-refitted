@@ -487,7 +487,7 @@ export const WINDOWS: readonly WindowCase[] = [
   },
   {
     // Brukkarg War's arrival (beta 12, astra direction 1): Brukkarg's portrait,
-    // three lines and "View event", all in sight without scrolling.
+    // two lines and "View event", all in sight without scrolling.
     id: "brukwar-intro",
     label: "Brukkarg War arrival",
     panel: ".bruk-intro",
