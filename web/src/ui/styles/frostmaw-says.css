@@ -285,3 +285,16 @@
     linear-gradient(rgb(255 255 255 / 42%), rgb(255 255 255 / 8%) 48%, transparent 52%),
     linear-gradient(#f04a3c, #a81a1a);
 }
+
+/* A short screen (a phone on its side): both answers on one row, wrapping inside, and a smaller face,
+   so his words, the note and both answers fit without scrolling (layout check, phone-side). */
+@media (max-height: 500px) {
+  .inferno-popup--frostmaw .inferno-popup__actions > .frostmaw-answer {
+    flex: 1 1 0;
+    white-space: normal;
+  }
+
+  .inferno-popup--frostmaw .inferno-says {
+    grid-template-columns: 5rem minmax(0, 1fr);
+  }
+}
