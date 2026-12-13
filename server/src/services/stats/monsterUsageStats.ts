@@ -13,7 +13,7 @@ import { realPlayerSql } from "./realPlayers.js";
  * sheet"): which monsters real players fling, on players and on camps apart,
  * which camps they attack, read from `bym.monster_usage` (`monsterUsage.ts`).
  *
- * - Monsters are the normal C1-C17 and C19 and the Inferno IC1-IC8; no
+ * - Monsters are the normal C1-C17 and C19 and the Inferno IC1-IC9; no
  *   champion, no bomb. Per monster: how many were flung, the share of
  *   attacks it was in, how many different players flung it, each split by
  *   its level; and a line per day.
@@ -36,7 +36,7 @@ export const MONSTER_PERIODS: readonly MonsterPeriod[] = ["7", "30", "all"];
 export const SHOWN_MONSTERS: readonly string[] = [
   ...Array.from({ length: 17 }, (_, index) => `C${index + 1}`),
   "C19",
-  ...Array.from({ length: 8 }, (_, index) => `IC${index + 1}`),
+  ...Array.from({ length: 9 }, (_, index) => `IC${index + 1}`),
 ];
 
 /** How long one period's answer is reused. */

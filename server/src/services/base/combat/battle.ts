@@ -109,7 +109,9 @@ export interface BattleAttacker extends LootAttacker {
  * Wasteland's frost bunkers (12 Dec 2026) went in. So does the same with the
  * frost bunkers, `3786c1502abf5f77`, in each list below: the bigger Inferno
  * yard (beta 12: the Under Hall's health at levels 7-10, the Compound's level
- * 6 room at 1,500) and beta 12's Brimstone runes replaced it.
+ * 6 room at 1,500) and beta 12's Brimstone runes replaced it. So does the
+ * runes' own, `3337ce6a175ddb8c`, in each list below: Gobbard (IC9, beta 12's
+ * Moloch's Pit monster, 13 Dec 2026) replaced it, and touches no older army.
  */
 const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
   "92ea2dbbfe06531c",
@@ -135,6 +137,7 @@ const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
   "cdae5a3832b6b6e9",
   "6c06b68b18898d29",
   "3786c1502abf5f77",
+  "3337ce6a175ddb8c",
 ];
 
 /**
@@ -164,7 +167,8 @@ const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
  * merge (9 Dec 2026) replaced, and the Frostmaw merge's own,
  * `6c06b68b18898d29`, which the Wasteland's frost bunkers (12 Dec 2026)
  * replaced, and the frost bunkers' own, `3786c1502abf5f77`, which beta 12's
- * Brimstone runes replaced. Every older version raises on the fraction, beta 10's before main's 9.4 was
+ * Brimstone runes replaced, and the runes' own, `3337ce6a175ddb8c`, which
+ * Gobbard (IC9, 13 Dec 2026) replaced. Every older version raises on the fraction, beta 10's before main's 9.4 was
  * merged back (`1fcca3d9e14dafab`) too. When a later change moves the version
  * again, list the one it replaces here (and in
  * {@link WHOLE_HEALTH_RULES_SINCE_8_7}).
@@ -185,6 +189,7 @@ const WHOLE_ZOMBIE_HEALTH_RULES_SINCE_9_4: readonly string[] = [
   "cdae5a3832b6b6e9",
   "6c06b68b18898d29",
   "3786c1502abf5f77",
+  "3337ce6a175ddb8c",
 ];
 
 /**
@@ -216,8 +221,9 @@ const POWERLESS_KORATH_RULES_9_6: readonly string[] = ["8021e5803bbdf2e4"];
  * (9 Dec 2026) replaced them, and the Frostmaw merge's own,
  * `6c06b68b18898d29`, which the Wasteland's frost bunkers (12 Dec 2026)
  * replaced, and the frost bunkers' own, `3786c1502abf5f77`, which beta 12's
- * Brimstone runes replaced. When a later change moves the version again,
- * list the one it replaces here.
+ * Brimstone runes replaced, and the runes' own, `3337ce6a175ddb8c`, which
+ * Gobbard (IC9, 13 Dec 2026) replaced. When a later change moves the version
+ * again, list the one it replaces here.
  */
 const WALL_STOPS_CHASE_RULES_10_2: readonly string[] = [
   "15009a6a1f6fa5ab",
@@ -226,6 +232,7 @@ const WALL_STOPS_CHASE_RULES_10_2: readonly string[] = [
   "cdae5a3832b6b6e9",
   "6c06b68b18898d29",
   "3786c1502abf5f77",
+  "3337ce6a175ddb8c",
 ];
 
 /**
@@ -237,7 +244,9 @@ const WALL_STOPS_CHASE_RULES_10_2: readonly string[] = [
  * (9 Dec 2026) replaced, and the Frostmaw merge's own, `6c06b68b18898d29`,
  * which the Wasteland's frost bunkers (12 Dec 2026) replaced, and the frost
  * bunkers' own, `3786c1502abf5f77`, which beta 12's Brimstone runes
- * replaced, so an attack started on any of them and landed after keeps it.
+ * replaced, and the runes' own, `3337ce6a175ddb8c`, which Gobbard (IC9,
+ * 13 Dec 2026) replaced, so an attack started on any of them and landed after
+ * keeps it.
  * When a later change moves the version again, list the one it replaces here.
  */
 const FOOTPRINT_CELLS_RULES: readonly string[] = [
@@ -245,6 +254,7 @@ const FOOTPRINT_CELLS_RULES: readonly string[] = [
   "cdae5a3832b6b6e9",
   "6c06b68b18898d29",
   "3786c1502abf5f77",
+  "3337ce6a175ddb8c",
 ];
 
 /**

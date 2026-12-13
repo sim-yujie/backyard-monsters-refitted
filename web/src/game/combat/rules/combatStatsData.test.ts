@@ -277,7 +277,8 @@ describe("GRID_COST", () => {
 describe("MONSTER_PROPS", () => {
   it("holds every Map Room 2 monster and no Map Room 3 one", () => {
     expect(Object.keys(MONSTER_PROPS)).toEqual(Object.keys(monsterStats));
-    expect(Object.keys(MONSTER_PROPS)).toHaveLength(27);
+    // 27, and Gobbard (IC9, beta 12).
+    expect(Object.keys(MONSTER_PROPS)).toHaveLength(28);
   });
 
   it("equals monsterStats key for key on every ladder it carries", () => {
@@ -298,6 +299,12 @@ describe("MONSTER_PROPS", () => {
     const flash = flashMovements();
     expect(Object.keys(flash).length).toBeGreaterThan(20);
     for (const id of Object.keys(MONSTER_PROPS)) {
+      // Gobbard (IC9, beta 12) is the revamp's own: no Flash row, a walker.
+      if (id === "IC9") {
+        expect(flash[id]).toBeUndefined();
+        expect(MONSTER_PROPS[id]?.movement).toBeUndefined();
+        continue;
+      }
       expect(flash[id], `CREATURELOCKER.as has no ${id}`).toBeDefined();
       expect(MONSTER_PROPS[id]?.movement, `${id}.movement`).toEqual(flash[id]?.movement);
       expect(MONSTER_PROPS[id]?.pathing, `${id}.pathing`).toEqual(flash[id]?.pathing);

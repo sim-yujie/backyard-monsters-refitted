@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { PIT_FLOORS_OPEN, PIT_MILESTONES, PIT_MONSTER_1, pitFloorLoot } from "../../config/PitConfig.js";
 import { designedYard } from "../../game-data/tribes/inferno/designedYards.js";
+import { monsterEntry } from "../../game-data/monsterCatalogue.js";
 import { isPitBaseid as isPitRowless } from "./pit.js";
 import { rowlessKindOf } from "../base/rowlessCheckpoint.js";
 import { NO_INFERNO_PROGRESS, progressRecordOf, type InfernoProgressRecord } from "./infernoProgress.js";
@@ -128,6 +129,13 @@ describe("a landed floor attack", () => {
     expect(update.pitYards["401"]).toBeUndefined();
     const pool = pitFloorLoot(1).r1;
     expect(update.clearLoot).toEqual({ r1: pool - 150_000, r2: pool, r3: pool, r4: pool });
+  });
+
+  test("each milestone monster is the catalogue's pit monster for that very floor (Gobbard, IC9, at 10)", () => {
+    for (const one of PIT_MILESTONES.filter((milestone) => milestone.monster)) {
+      expect(monsterEntry(one.monster!)?.pitFloor).toBe(one.floor);
+    }
+    expect(monsterEntry(PIT_MONSTER_1.id)?.name).toBe(PIT_MONSTER_1.name);
   });
 
   test("floor 5 and floor 10 pay their milestones once; floor 10 unlocks Gobbard (new Inferno monster 1)", () => {

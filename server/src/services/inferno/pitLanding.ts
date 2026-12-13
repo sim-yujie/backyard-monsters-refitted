@@ -23,6 +23,7 @@ import { endRowlessAttack, landRowlessOnce, type RowlessCheckpoint } from "../ba
 import { recordMonsterUsage } from "../stats/monsterUsage.js";
 import { countsOf, flungPerYard, subtractHoused, type Counts } from "../yard/attackRoster.js";
 import { catchUpYard } from "../yard/catchUp.js";
+import { unlockedSlices } from "../yard/locker.js";
 import { fundPurse } from "../yard/surfaceInferno.js";
 import { descentFightableLog, purseAmounts, servedDescentYard } from "./descent.js";
 import { requireInfernoEnabled } from "./infernoGate.js";
@@ -206,6 +207,15 @@ const writePitLanding = async (
       awardLootPoints(inferno, gain);
       if (update.milestone && update.milestone.shiny > 0) {
         main.credits = (Number(main.credits) || 0) + update.milestone.shiny;
+      }
+      // A milestone's monster (floor 10: Gobbard, IC9) is unlocked in the
+      // Inferno yard's Strongbox at once, at academy level 1, as a finished
+      // unlock is (`unlockedSlices`); the Strongbox never sells it.
+      const unlocks = update.milestone?.monster;
+      if (unlocks && Number((inferno.lockerdata?.[unlocks] as { t?: unknown } | undefined)?.t) !== 2) {
+        const slices = unlockedSlices(inferno, unlocks);
+        inferno.lockerdata = slices.lockerdata;
+        inferno.academy = slices.academy;
       }
 
       row.pit_destroyed = update.pitDestroyed;

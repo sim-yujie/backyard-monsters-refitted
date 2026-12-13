@@ -377,6 +377,9 @@ describe("landing a floor attack", () => {
     expect(ctx.body.tribe!.pit).toMatchObject({ floor: 10, cleared: true, next: null, milestone: { shiny: 50, monster: PIT_MONSTER_1.id } });
     expect(userSave.credits).toBe(60);
     expect(Object.keys(progressRow!.pit_rewards as object).sort()).toEqual(["10", "5"]);
+    // Gobbard is unlocked in the Inferno yard's Strongbox at once, at academy level 1.
+    expect((inferno.lockerdata as Record<string, unknown>)[PIT_MONSTER_1.id]).toEqual({ t: 2 });
+    expect((inferno.academy as Record<string, unknown>)[PIT_MONSTER_1.id]).toEqual({ level: 1 });
   });
 
   test("a save for the floor with no attack behind it is refused, and nothing is written", async () => {

@@ -7,7 +7,7 @@
  * applied it. Here it is real, as a burn: from yard 7 on, every surface monster
  * in the fight loses a share of its full health every
  * {@link DESCENT_BURN_INTERVAL} ticks, the first time that long after it joins
- * the field. The Inferno's own monsters (IC1-IC8) and Korath are at home in the
+ * the field. The Inferno's own monsters (IC1-IC9) and Korath are at home in the
  * fire and never burn. The engine ticks it before the creep acts, as it does
  * Korath's flame, and through the creep's armour; the client shows the
  * "burning" icon over every creep it burns.

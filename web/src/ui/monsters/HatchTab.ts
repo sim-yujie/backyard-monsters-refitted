@@ -1895,6 +1895,10 @@ export class HatchTab implements MonstersTab {
       go.addEventListener("click", () =>
         this.context.showTab(MonstersTabId.UNLOCK, { monster: row.monster.id }),
       );
+      // Gobbard (beta 12) is Moloch's Pit's reward, never the Strongbox's.
+      if (row.monster.pitFloor !== undefined && row.state.kind !== "unlocking") {
+        return [`Clear Moloch's Pit floor ${row.monster.pitFloor} to unlock ${row.monster.name}.`];
+      }
       const words =
         row.state.kind === "unlocking"
           ? `${row.monster.name} is still unlocking.`

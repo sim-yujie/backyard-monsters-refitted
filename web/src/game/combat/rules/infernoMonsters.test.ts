@@ -160,3 +160,79 @@ describe("IC8 King Wormzer's splash (`KingWormzer.as:13-27`, Infernal Lab since 
   });
 });
 
+
+describe("IC9 Gobbard's magma mortar (beta 12, Moloch's Pit floor 10)", () => {
+  const damage = monsterStat("IC9", "damage", 1);
+
+  it("is level 1 only: range 280, any building, a slow 90-tick lob", () => {
+    expect(monsterStat("IC9", "range", 1)).toBe(280);
+    expect(monsterStat("IC9", "targetGroup", 1)).toBe(1);
+    expect(monsterStat("IC9", "attackDelay", 1)).toBe(90);
+    expect(monsterStat("IC9", "bucket", 1)).toBe(80);
+  });
+
+  it("hits a tower and any other building for its plain damage (no specialist doubling)", () => {
+    const tower = watch(
+      flung({ "1": { id: 1, t: 20, l: 1, X: 0, Y: 0 }, "2": { id: 2, t: 1, l: 9, X: 600, Y: 600 } }, { IC9: 1 }, 60),
+      600,
+    ).hits.find((hit) => hit.buildingId === 1);
+    expect(tower?.amount).toBe(damage);
+    const harvester = watch(flung({ "2": { id: 2, t: 1, l: 9, X: 100, Y: 100 } }, { IC9: 1 }), 600).hits[0];
+    expect(harvester).toEqual({ buildingId: 2, amount: damage });
+  });
+
+  it("splashes the other buildings round where the blob lands, at most half the blob, never the one it hit twice", () => {
+    // Two level 9 harvesters touching: it lobs at one, the splash reaches the other.
+    const close: CombatBuildingDataMap = {
+      "1": { id: 1, t: 1, l: 9, X: 100, Y: 100 },
+      "2": { id: 2, t: 1, l: 9, X: 140, Y: 100 },
+    };
+    const battle = flung(close, { IC9: 1 });
+    const { hits } = watch(battle, 200);
+    const struck = hits[0]?.buildingId;
+    expect(struck).toBeDefined();
+    const other = struck === 1 ? 2 : 1;
+    const blobs = hits.filter((hit) => hit.buildingId === struck).length;
+    expect(hits.some((hit) => hit.buildingId === other)).toBe(false);
+    const lost = (id: number) => maxHp(1, 9) - (battle.state().health[String(id)] ?? maxHp(1, 9));
+    expect(lost(other)).toBeGreaterThan(0);
+    expect(lost(other)).toBeLessThanOrEqual(blobs * damage * 0.5);
+    // The one it hit took its blobs only, not its own splash on top.
+    expect(lost(struck!)).toBe(blobs * damage);
+  });
+
+  it("splashes nothing far from where the blob lands", () => {
+    const apart: CombatBuildingDataMap = {
+      "1": { id: 1, t: 1, l: 9, X: 100, Y: 100 },
+      "2": { id: 2, t: 1, l: 9, X: 400, Y: 100 },
+    };
+    const battle = flung(apart, { IC9: 1 });
+    const { hits } = watch(battle, 200);
+    const struck = hits[0]?.buildingId;
+    const other = struck === 1 ? 2 : 1;
+    expect(hits.some((hit) => hit.buildingId === other)).toBe(false);
+    expect(battle.state().health[String(other)] ?? maxHp(1, 9)).toBe(maxHp(1, 9));
+  });
+
+  it("lobs over a wall line at a building behind it, where Sabnox must find a way round", () => {
+    // A line of eleven walls covers X -100..120 across Y 0..20 (as `wallSight.test.ts`); the
+    // harvester stands 60 past it and the monster lands 40 before it, in range.
+    const walled = (): CombatBuildingDataMap => {
+      const buildings: Record<string, CombatBuildingDataMap[string]> = { "2": { id: 2, t: 1, l: 9, X: 0, Y: 60 } };
+      for (let index = 0; index <= 10; index += 1) {
+        const id = 10 + index;
+        buildings[String(id)] = { id, t: 17, l: 1, X: -100 + index * 20, Y: 0 };
+      }
+      return buildings;
+    };
+    const firstHit = (monsters: Record<string, number>) => {
+      const battle = createBattle(yardOf(walled()), { seed: 7 });
+      battle.apply({ kind: "fling", t: 0, x: 0, y: -40, r: 0, monsters });
+      return watch(battle, 300).hits[0];
+    };
+    // Gobbard's first blob is at the harvester, over the walls.
+    expect(firstHit({ IC9: 1 })?.buildingId).toBe(2);
+    // Sabnox, from the same spot, cannot see it past them.
+    expect(firstHit({ IC7: 1 })?.buildingId).not.toBe(2);
+  });
+});

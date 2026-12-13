@@ -53,13 +53,15 @@ describe("the monster catalogue", () => {
     expect(MONSTER_CATALOGUE.some((entry) => isInfernoMonster(entry.id))).toBe(false);
   });
 
-  it("holds the eight Inferno monsters in their own list (Inferno WP 2.1)", () => {
+  it("holds the eight Inferno monsters and Gobbard (beta 12) in their own list (Inferno WP 2.1)", () => {
     expect(ids(INFERNO_MONSTER_CATALOGUE)).toEqual(
-      Array.from({ length: 8 }, (_, k) => `IC${k + 1}`),
+      Array.from({ length: 9 }, (_, k) => `IC${k + 1}`),
     );
     expect(monsterEntry("IC1")?.name).toBe("Spurtz");
+    expect(monsterEntry("IC9")?.name).toBe("Gobbard");
     expect(isInfernoListed("IC8")).toBe(true);
-    expect(isInfernoListed("IC9")).toBe(false);
+    expect(isInfernoListed("IC9")).toBe(true);
+    expect(isInfernoListed("IC10")).toBe(false);
     expect(isListed("IC1")).toBe(false);
     expect(isInfernoListed("C1")).toBe(false);
     // Hatchery order is `index`: Valgos (IC4) comes before Malphus (IC3).
@@ -72,6 +74,7 @@ describe("the monster catalogue", () => {
       "IC6",
       "IC7",
       "IC8",
+      "IC9",
     ]);
   });
 
@@ -88,6 +91,7 @@ describe("the monster catalogue", () => {
       IC8: [4915200, 259200, 4, 100],
     };
     for (const entry of INFERNO_MONSTER_CATALOGUE) {
+      if (entry.pitFloor !== undefined) continue;
       expect([entry.resource, entry.time, entry.level, housingSpace(entry.id, 1)], entry.id).toEqual(
         golden[entry.id],
       );
@@ -99,6 +103,19 @@ describe("the monster catalogue", () => {
     expect(hatchCost("IC1", 1)).toBe(500);
     expect(hatchTime("IC8", 6)).toBe(2700);
     expect(hatchCost("IC8", 6)).toBe(1204000);
+  });
+
+  it("gives Gobbard (IC9, beta 12) to Moloch's Pit floor 10: no Strongbox price, level 1 only, Sabnox's room", () => {
+    const gobbard = monsterEntry("IC9")!;
+    expect(gobbard.pitFloor).toBe(10);
+    expect([gobbard.resource, gobbard.time]).toEqual([0, 0]);
+    expect(gobbard.trainingCosts).toEqual([]);
+    expect(maxTrainingLevel("IC9")).toBe(1);
+    expect(housingSpace("IC9", 1)).toBe(80);
+    expect(hatchCost("IC9", 1)).toBe(90000);
+    expect(hatchTime("IC9", 1)).toBe(1800);
+    // Every other monster has no pit floor.
+    expect(INFERNO_MONSTER_CATALOGUE.filter((entry) => entry.pitFloor !== undefined).map((entry) => entry.id)).toEqual(["IC9"]);
   });
 
   it("keeps Pokey's unlock price and time", () => {

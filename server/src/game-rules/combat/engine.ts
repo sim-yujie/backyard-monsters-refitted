@@ -238,6 +238,10 @@ import {
   BALTHAZAR_ID,
   KING_WORMZER_ID,
   SABNOX_ID,
+  GOBBARD_ID,
+  GOBBARD_SPLASH_INNER,
+  GOBBARD_SPLASH_RADIUS,
+  GOBBARD_SPLASH_SHARE,
   HOUSING_BUNKER_INTERCEPTORS,
   HOUSING_BUNKER_TARGETS,
   HOUSING_BUNKER_TYPE,
@@ -5786,6 +5790,9 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     if (creep.monsterId === KING_WORMZER_ID) {
       kingWormzerSplash(creep, creep.damage * multiplier, null, target);
     }
+    if (creep.monsterId === GOBBARD_ID && !creep.champion) {
+      gobbardSplash(creep, blow, aim, target);
+    }
     // Krallen looks again from a harvester she has drained (`ChampionBase.as:836-840`),
     // but without `loseTarget`, so she still holds it, and `setWaypoints`
     // (`:704-716`) takes the new route only when it has fewer waypoints than
@@ -6569,6 +6576,42 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   };
 
   /**
+   * Gobbard's magma splash ({@link GOBBARD_ID}, beta 12): where the blob lands,
+   * the aim point on the target's footprint, every other standing building
+   * within {@link GOBBARD_SPLASH_RADIUS} screen px (to its drawn top corner, as
+   * `splashTargets` measures) takes {@link GOBBARD_SPLASH_SHARE} of the blob,
+   * in full inside {@link GOBBARD_SPLASH_INNER}, then falling to a fifth at
+   * the edge. Buildings only; a defender's blob splashes none.
+   */
+  const gobbardSplash = (
+    creep: Creep,
+    blow: number,
+    at: { readonly x: number; readonly y: number },
+    target: EngineBuilding,
+  ): void => {
+    if (creep.friendly) return;
+    const found: SplashTarget[] = [];
+    for (const building of yard.buildings) {
+      if (building === target || !splashable(building)) continue;
+      const dist = screenPxBlastDistance(at.x, at.y, building, GOBBARD_SPLASH_RADIUS);
+      if (dist !== undefined) found.push({ creep: null, building, dist });
+    }
+    found.sort((one, other) => one.dist - other.dist || one.building!.id - other.building!.id);
+    const share = blow * GOBBARD_SPLASH_SHARE;
+    dealSplash(creep, share, GOBBARD_SPLASH_RADIUS, GOBBARD_SPLASH_INNER, found);
+    visual.push({
+      kind: "splash",
+      tick,
+      creepId: creep.id,
+      moveId: creep.monsterId,
+      ix: at.x,
+      iy: at.y,
+      radius: GOBBARD_SPLASH_RADIUS,
+      hits: found.length,
+    });
+  };
+
+  /**
    * `PoisonOnAttack.onAttack` (`PoisonOnAttack.as:12`, `DOTEffect.as`): a bite
    * on a creep leaves one venom on it, and each further bite adds a stack. The
    * venom's strength is the first Fang's damage times its rank's share, and it
@@ -7137,7 +7180,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
    */
   const canShootBuilding = (creep: Creep, building: EngineBuilding, range: number): boolean => {
     if (!reachesBuilding(creep.ix, creep.iy, building, range)) return false;
-    if (creep.flying) return true;
+    // Gobbard lobs its blob over walls (beta 12, `GOBBARD_ID`).
+    if (creep.flying || creep.monsterId === GOBBARD_ID) return true;
     // Sight runs to the middle of the building's own grid cell nearest the
     // footprint point in reach, so it ends on the building (patch 7.9).
     const sight = sightPointOf(creep.ix, creep.iy, building);

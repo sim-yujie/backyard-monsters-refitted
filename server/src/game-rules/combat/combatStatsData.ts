@@ -1812,6 +1812,18 @@ export const MONSTER_PROPS: Readonly<Record<string, MonsterCombatStat>> = {
       cStorage: [100],
     },
   },
+  IC9: {
+    props: {
+      speed: [1.3],
+      health: [1300],
+      damage: [700],
+      range: [280],
+      attackDelay: [90],
+      targetGroup: [1],
+      bucket: [80],
+      cStorage: [80],
+    },
+  },
 };
 
 /**
