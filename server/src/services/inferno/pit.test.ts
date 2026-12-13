@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { PIT_FLOORS_OPEN, PIT_MILESTONES, PIT_MONSTER_1, pitFloorLoot } from "../../config/PitConfig.js";
 import { designedYard } from "../../game-data/tribes/inferno/designedYards.js";
 import { monsterEntry } from "../../game-data/monsterCatalogue.js";
+import { INFERNO_COSTS } from "../../game-data/buildingCosts.js";
 import { isPitBaseid as isPitRowless } from "./pit.js";
 import { rowlessKindOf } from "../base/rowlessCheckpoint.js";
 import { NO_INFERNO_PROGRESS, progressRecordOf, type InfernoProgressRecord } from "./infernoProgress.js";
@@ -58,13 +59,16 @@ describe("the floor files", () => {
     }
   });
 
+  // Walls counted up to what the floor's Under Hall allows: a closed wall gap
+  // (`wallGaps.ts`) can put a real yard a few blocks over it (floor 9).
   test("they rise in difficulty: towers and walls never fewer than the floor before", () => {
     let towers = 0;
     let walls = 0;
     for (let floor = 1; floor <= 10; floor++) {
       const rows = Object.values(designedYard("gauntlet", floor)!.yard.buildingdata as Record<string, { t: number; l?: number }>);
       const power = rows.filter((b) => [21, 129, 130, 132].includes(b.t)).reduce((sum, b) => sum + (b.l ?? 1), 0);
-      const wallCount = rows.filter((b) => b.t === 17).length;
+      const hall = rows.find((b) => b.t === 14)?.l ?? 1;
+      const wallCount = Math.min(rows.filter((b) => b.t === 17).length, INFERNO_COSTS[17]!.quantity[hall]!);
       expect(power).toBeGreaterThanOrEqual(towers);
       expect(wallCount).toBeGreaterThanOrEqual(walls);
       towers = power;

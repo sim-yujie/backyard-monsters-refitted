@@ -59,6 +59,11 @@ describe("the pit's floors", () => {
     expect(trap.slice(2)).not.toEqual([20, 0]);
   });
 
+  test("closing a gap takes a loose block from far off when the yard has one, so the block count stays", () => {
+    const closed = closeWallGaps([[14, 3, 0, 100], [17, 2, 0, 0], [17, 2, 40, 0], [17, 2, 400, 300]]);
+    expect(closed.filter((b) => b[0] === 17).map((b) => b.slice(2))).toEqual([[0, 0], [40, 0], [20, 0]]);
+  });
+
   test("carry no player's name", () => {
     for (const n of floors) expect((gauntletYards[n]!.yard as { name?: string }).name ?? "").toBe("");
   });

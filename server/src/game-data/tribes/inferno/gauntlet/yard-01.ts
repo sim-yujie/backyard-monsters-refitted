@@ -10,7 +10,7 @@ export const designedYard: DesignedYard = {
   "n": 1,
   "label": "Floor 1 - UH3 player yard",
   "from": "blank",
-  "savedAt": "2026-12-13T06:43:57.138Z",
+  "savedAt": "2026-12-13T06:47:15.793Z",
   "yard": {
     "baseid": "0",
     "type": "iwm",

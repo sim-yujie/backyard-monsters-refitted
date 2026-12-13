@@ -34,7 +34,7 @@ const freeAt = (x: number, y: number, boxes: readonly Box[]): boolean =>
  * out of them. Gaps are measured on each wall's own grid (live walls sit on
  * any 5 px offset).
  */
-export const closeWallGaps = (source: readonly LiveBuilding[]): LiveBuilding[] => {
+const closeGaps = (source: readonly LiveBuilding[]): LiveBuilding[] => {
   const key = (x: number, y: number) => `${x},${y}`;
   const walls = new Set(source.filter((b) => b[0] === BLOCK).map((b) => key(b[2], b[3])));
   const level = Math.max(1, ...source.filter((b) => b[0] === BLOCK).map((b) => b[1]));
@@ -83,5 +83,29 @@ export const closeWallGaps = (source: readonly LiveBuilding[]): LiveBuilding[] =
   }
   const closed = [...kept.filter((b): b is LiveBuilding => b !== null), ...blocks];
   // A new block can make a new corner-only joint: go again until none is left.
-  return blocks.length > 0 ? closeWallGaps(closed) : closed;
+  return blocks.length > 0 ? closeGaps(closed) : closed;
+};
+
+/**
+ * Closes the wall gaps of a live yard (see {@link closeGaps}), paying for the
+ * new blocks with the yard's loose ones where it has them (a block touching no
+ * other block, farthest from the Under Hall first), so a floor keeps its
+ * source's block count, the most its Under Hall allows, when it can.
+ */
+export const closeWallGaps = (source: readonly LiveBuilding[]): LiveBuilding[] => {
+  const closed = closeGaps(source);
+  const blocks = (list: readonly LiveBuilding[]) => list.filter((b) => b[0] === BLOCK);
+  let extra = blocks(closed).length - blocks(source).length;
+  if (extra <= 0) return closed;
+  const hall = source.find((b) => b[0] === 14);
+  const far = (b: LiveBuilding) => (hall ? Math.hypot(b[2] - hall[2], b[3] - hall[3]) : 0);
+  const loose = blocks(closed)
+    .filter((b) => !blocks(closed).some((o) => o !== b && Math.abs(o[2] - b[2]) <= CELL && Math.abs(o[3] - b[3]) <= CELL))
+    .sort((a, b) => far(b) - far(a));
+  const gone = new Set<LiveBuilding>();
+  for (const b of loose) {
+    if (extra-- <= 0) break;
+    gone.add(b);
+  }
+  return closed.filter((b) => !gone.has(b));
 };
