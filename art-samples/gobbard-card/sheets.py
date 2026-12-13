@@ -3,7 +3,7 @@ Owner sheets for Gobbard's card: python sheets.py <repo> <before shots dir> <aft
 
 - cards-modern.png / cards-classic.png: IC1-IC9 cards in a row, 2x (Classic 4x), new Gobbard last.
 - icons.png: IC1-IC9 Modern icons and Classic small icons, 3x, on grass and on dark.
-- before-after.png: the Locker card and the Incubator tile, before (3D) vs after (painted), both looks.
+- before-after.png: the Locker card and the Incubator tile, before (round 2 painted, rejected 14 Dec) vs after (round 3), both looks.
 - crops/<shot>-<look>.png: each in-game shot cropped to the Monsters window, 2x enlarged.
 Shots come from work/shots/shoot.mjs at device scale 2 (2560x1440).
 """
@@ -93,7 +93,7 @@ for shot, box in CARD.items():
         if b.exists() and a.exists():
             crop_b = Image.open(b).crop(box)
             crop_a = Image.open(a).crop(box)
-            pairs.append(row([labelled(crop_b, f"Before (3D), {shot}, {look}"), labelled(crop_a, f"After (painted), {shot}, {look}")], 16))
+            pairs.append(row([labelled(crop_b, f"Before (r2), {shot}, {look}"), labelled(crop_a, f"After (r3), {shot}, {look}")], 16))
 if pairs:
     column(pairs, 16).save(out / "before-after.png")
 print("sheets in", out)

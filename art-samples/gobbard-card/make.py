@@ -89,6 +89,26 @@ def classic_small(cut: Image.Image) -> Image.Image:
     return out
 
 
+def icon_square(painting: Image.Image) -> Image.Image:
+    """gen-portraits' icon square, but for a creature wider than the painting is tall.
+
+    Gobbard fills the card's width as IC1-IC8 do, so a square round him is taller than the painting:
+    the plain grey ground is carried up above the painting (its top rows repeated) so the whole creature
+    fits, as the other Inferno icons show their whole creature.
+    """
+    left, top, right, bottom = gen.creature_box(painting)
+    side = min(round(max(right - left, bottom - top) * 1.06), painting.width)
+    if side <= painting.height:
+        return gen.icon_crop(painting)
+    extra = side - painting.height
+    rgb = np.asarray(painting.convert("RGB"))
+    band = rgb[:24].mean(axis=0, keepdims=True).astype(np.uint8)  # the ground's colour along the top, per column
+    tall = Image.fromarray(np.concatenate([np.repeat(band, extra, axis=0), rgb], axis=0), "RGB")
+    cx = (left + right) / 2
+    x = int(min(max(cx - side / 2, 0), painting.width - side))
+    return tall.crop((x, 0, x + side, side))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out-web", type=Path, default=REPO / "web" / "public" / "portraits")
@@ -103,7 +123,7 @@ def main() -> None:
 
     # Modern: exactly as web/tools/gen-portraits.py makes IC1-IC8.
     ImageOps.fit(painting, gen.CARD, Image.LANCZOS).save(args.out_web / "IC9.webp", "WEBP", **gen.WEBP)
-    gen.icon_crop(painting).resize((gen.ICON, gen.ICON), Image.LANCZOS).save(args.out_web / "IC9-icon.webp", "WEBP", **gen.WEBP)
+    icon_square(painting).resize((gen.ICON, gen.ICON), Image.LANCZOS).save(args.out_web / "IC9-icon.webp", "WEBP", **gen.WEBP)
 
     # Classic: the Flash cards are 180x120 JPEGs of the same kind of painting, crisper at that size.
     card = ImageOps.fit(painting, CLASSIC_CARD, Image.LANCZOS).filter(ImageFilter.UnsharpMask(radius=0.8, percent=45, threshold=2))

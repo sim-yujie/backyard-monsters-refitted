@@ -1,0 +1,37 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files).
+
+The attached images:
+- ref-inferno-cards.png: the 8 REAL monster cards of the Inferno monsters in our game (Backyard Monsters Revamped), each 360x240, shown in the Monster Locker and the Hatchery.
+- ref-inferno-close4.png: four of them enlarged 2x (open-mouthed crawler, purple worm, armoured brute, spider-legged beast) so you can see HOW they are painted: dark painted edge lines, cream rim highlights, simple airbrushed shading, stylised texture.
+- gobbard-shape-small.png: a small rough 3D preview of GOBBARD, our new Inferno monster. Use it ONLY to see his body plan and parts (where the shell, head, pouch and legs are). Do NOT copy how it is rendered: it is a blurry 3D model; the card must be painted in the 2D style of the real cards.
+
+Job: paint the MONSTER CARD of GOBBARD, our new Inferno monster, so it sits in the row of the 8 real cards and looks painted by the same artist in the same session. A player must not be able to tell it apart from the other 8.
+Pose: three-quarter view from slightly above and in front, body turned toward the viewer's left, head and pouch at the left, shell rising to the right, like the open-mouthed crawler card.
+HOW THE 8 REAL CARDS ARE DRAWN (they are FLAT 2D hand-painted game illustrations, not renders; copy this look exactly):
+1. Stylised cartoon creature illustration, like a classic 2010s browser-game monster card: hand-painted in Photoshop with visible painted brushwork and airbrushed gradients. It must look DRAWN, not modelled.
+2. Every shape has a crisp, clean silhouette edged by a thin dark painted line (dark brown / maroon, a little heavier on the shadow side and under the belly), so each part reads as a flat graphic shape at small size.
+3. Bold painted edge highlights: thin bright cream-white rim strokes painted along the upper edges of forms (top of the head, brow, shell ridge, toes, claws), and crisp white specular dabs on wet or shiny parts (eyes, teeth, claws, the glossy pouch).
+4. Simple shading: each form has only 2-3 clear tones (lit, mid, shadow) blended with smooth airbrush; shadows shift to cool purple / blue-grey; strong contrast between the lit upper-left and the shaded lower-right.
+5. Stylised texture: warts are separate round painted bumps, each with its own little highlight; shell plates are simple chunky graphic shapes with a painted bevel highlight on top and dark cracks; NO photographic micro-detail, no noise, no pores, no grit, no realistic rock or leather.
+6. Exaggerated cartoon proportions that read instantly: big head, oversized mouth, chunky stubby legs, oversized claws. Saturated, clean colours.
+7. NOT a 3D render, NOT CGI, NOT clay or plastic, NOT photoreal: no ray-traced reflections, no subsurface-scattering realism, no ambient-occlusion look, no depth-of-field blur, no soft fuzzy edges.
+
+BACKDROP AND LIGHT (exactly like the 8 real cards):
+- Plain smooth studio ground: neutral to slightly cool grey about #9a9c97 at the right edge, a lighter warm grey about #b9b7a8 at the top left, a soft warm cream glow about #dcd4b4 on the ground at the bottom left. Not pink, mauve, beige or brown. No horizon, no floor texture, no scenery, no lava pool, no particles.
+- One soft painted contact shadow under the creature, darker cool grey, falling down and slightly to the right.
+- Light from the upper left.
+
+FRAMING (measured on the 8 real cards: the creature spans 64-87% of the card width and 85-100% of its height; on 6 of the 8 it touches or is cut by the bottom edge and reaches the top edge):
+- Gobbard is wide and low, so he must FILL the card like the purple worm and the open-mouthed crawler: span about 88% of the card width and about 92% of its height. The top of the shell spikes about 3% below the top edge; the front claws reach the bottom edge (their tips may just touch it). About 6% grey margin on the left, 5% on the right. Big, present and close to the viewer, not a small creature in an empty room.
+- No text, no logo, no frame, no border, no UI, no vignette.
+
+GOBBARD (what he is; keep every part):
+- A squat, heavy toad-turtle on four short thick legs with dark curved claws.
+- Skin: golden ochre / amber-orange, warty and bumpy, darker brown warts on the shoulders and legs.
+- Back: a high domed shell of near-black charred plates with short spikes along the ridge, the plates split by glowing orange-yellow lava cracks.
+- Head: broad flat toad head low at the front, small glowing yellow eyes under heavy brows, a wide mouth gaping open showing a dark charred interior, a fleshy red-orange lip rim and a few small teeth.
+- Under the mouth a HUGE round throat pouch, about the size of his head, hanging nearly to the ground in front of the front legs: glossy, translucent ruby-red to hot orange, glowing from inside, with bold branching yellow-gold glowing veins.
+- Mood: a stubborn, hungry siege monster about to lob magma; menacing but with the game's cartoon charm, like the other cards.
+
+Canvas: landscape 3:2, 1536x1024, filled edge to edge with the grey studio ground (no magenta, no transparency).
+Save the final PNG as gobbard-card.png in the current working directory.
