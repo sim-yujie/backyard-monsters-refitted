@@ -1,5 +1,7 @@
 import { loginWithToken, logout, pauseSession, restoreStoredSession } from "@/api/auth";
 import { maintenanceRefusal } from "@/api/maintenance";
+import { banRefusal } from "@/api/moderation";
+import { setSignInNotice } from "@/app/signInNotice";
 import { setMaintenanceBlock } from "../maintenanceBlock";
 import { Panel } from "@/ui/Panel";
 import type { Scene, SceneContext } from "../SceneManager";
@@ -64,6 +66,9 @@ export class BootScene implements Scene {
         context.goTo(SceneName.LOGIN);
         return;
       }
+      // A ban (a ban wave's suspension too) is told on the sign-in screen at once.
+      const banned = banRefusal(caught);
+      if (banned) setSignInNotice(banned);
       // Expired, superseded or the server is down. Either way the player needs
       // the form; the specific reason is surfaced there when they retry.
       logout();

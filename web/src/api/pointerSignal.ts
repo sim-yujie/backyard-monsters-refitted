@@ -13,12 +13,21 @@
  * - `m0`: a mouse press without, or a press the page made up (`isTrusted`
  *   false: a script's `element.click()` or `dispatchEvent`).
  * - `t`: a touch or pen press; never judged.
+ * - `n`: no fresh press (patch 11.5, the bot ban wave): a press older than
+ *   {@link PRESS_FRESH_MS}, or none at all, as for a key, a timer or a
+ *   request the game makes by itself. So the game's every write carries a
+ *   note, and a write that arrives with none came from something other than
+ *   the game's own page (a script talking to the server, or a page from
+ *   before 11.5): the server counts those quietly
+ *   (`server/src/services/watch/mouseCounts.ts`).
  *
- * A press older than {@link PRESS_FRESH_MS} is not sent (an action by
- * itself, or by keyboard, says nothing). Players are told nothing about it.
+ * Players are told nothing about it.
  */
 
 export type PressValue = "m1" | "m0" | "t";
+
+/** The note for a write with no fresh press. */
+export const NO_PRESS = "n";
 
 /** The moves looked at before a press. */
 export const LOOK_BACK_MS = 1_000;
@@ -106,11 +115,15 @@ export class PointerSignal {
 
 let signal: PointerSignal | null = null;
 
-/** `pi=<value>` for a request's query string, or "" (no fresh press, or the signal not installed). */
-export const pressParam = (now: number = performance.now()): string => {
-  const value = signal?.value(now);
-  return value ? `${PRESS_PARAM}=${value}` : "";
-};
+/**
+ * `pi=<value>` for a write's query string: the fresh press, or
+ * {@link NO_PRESS} when there is none, so the game never sends a write
+ * without the note. "" only before the signal is installed: the game's entry
+ * (`main.ts`) installs it before anything is sent, and the dashboard, which
+ * is not the game, never does.
+ */
+export const pressParam = (now: number = performance.now()): string =>
+  signal ? `${PRESS_PARAM}=${signal.value(now) ?? NO_PRESS}` : "";
 
 /**
  * Starts listening (the game's entry, once). Capture phase and passive, on

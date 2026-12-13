@@ -31,7 +31,7 @@ import {
   recordLoginFailure,
   rememberAddress,
 } from "../../services/auth/loginBackoff.js";
-import { banAtSignIn, banText } from "../../services/admin/moderation.js";
+import { banAtSignIn, banText, isSuspension } from "../../services/admin/moderation.js";
 import { maintenanceNotice, maintenanceState, signInBlocked } from "../../services/admin/maintenance.js";
 import { notePlayLogin } from "../../services/suspicious/recorder.js";
 import { refuseScriptFlagSignIn } from "../../services/user/scriptFlag.js";
@@ -60,12 +60,33 @@ const authenticateWithToken = async (token: string) => {
   const { user } = verifyJwtToken(token);
 
   const storedToken = await redis.get(sessionTokenKey(user.sessionType, user.email));
-  if (storedToken !== token) throw tokenAuthFailureErr();
+  if (storedToken !== token) {
+    // A ban ends every session (`endAllSessions`), so a banned player's saved
+    // token is gone: the game's resume is told about the ban, not "signed out".
+    const known = await postgres.em.findOne(User, { email: user.email });
+    if (known?.banned) await refuseBanned(known);
+    throw tokenAuthFailureErr();
+  }
 
   let userRecord = await postgres.em.findOne(User, { email: user.email });
   if (!userRecord) throw emailPasswordErr();
 
   return userRecord;
+};
+
+/**
+ * Refuses a banned player, saying why and until when; a ban wave's
+ * suspension says only that, and how to appeal. A ban for some days lifts
+ * itself at the first sign-in after it ends (`services/admin/moderation.ts`);
+ * the anticheat's have no end or reason.
+ */
+const refuseBanned = async (user: User): Promise<void> => {
+  const ban = await banAtSignIn(postgres.em.fork(), user.userid);
+  if (ban) {
+    if (isSuspension(ban.reason)) throw userBannedErr({ ...ban, suspended: true }, banText(ban.until, ban.reason));
+    throw ban.until || ban.reason ? userBannedErr(ban, banText(ban.until, ban.reason)) : userPermaBannedErr();
+  }
+  user.banned = false;
 };
 
 /**
@@ -117,13 +138,8 @@ export const login: KoaController = async (ctx) => {
   // password, so the refusal does not say the account is a bot.
   if (await isBot(user.userid)) throw emailPasswordErr();
 
-  // A ban for some days lifts itself at the first sign-in after it ends
-  // (`services/admin/moderation.ts`); the anticheat's have no end or reason.
-  if (user.banned) {
-    const ban = await banAtSignIn(postgres.em.fork(), user.userid);
-    if (ban) throw ban.until || ban.reason ? userBannedErr(ban, banText(ban.until, ban.reason)) : userPermaBannedErr();
-    user.banned = false;
-  }
+  // Password and saved token alike (`refuseBanned`).
+  if (user.banned) await refuseBanned(user);
 
   // The maintenance switch lets nobody but the owner in, with a password or a
   // saved token alike (`services/admin/maintenance.ts`).

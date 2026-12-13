@@ -508,7 +508,8 @@ export class App {
       botCheck.stop();
       playTurnstile.stop();
       logout();
-      setSignInNotice(banWords(event.until, event.reason));
+      // A ban wave's suspension comes with no reason: the server's words say it (and how to appeal).
+      setSignInNotice(!event.reason && event.text ? event.text : banWords(event.until, event.reason));
       scenes.goTo(SceneName.LOGIN);
     });
 

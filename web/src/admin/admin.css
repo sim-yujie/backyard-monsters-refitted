@@ -6298,6 +6298,164 @@ tbody th {
 
 
 
+/* ---- Ban wave (banWave.ts, patch 11.5): top of the Suspicious play tab ---- */
+
+.bw {
+  display: grid;
+  gap: 10px;
+  padding: 16px 20px;
+}
+
+.bw > .hint,
+.bw-body > .hint,
+.bw-none {
+  margin: 0;
+}
+
+.bw-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.bw-tabs {
+  justify-self: start;
+}
+
+.bw-body {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.bw-bar {
+  display: grid;
+  gap: 10px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.bw-bar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.bw-bar-row .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bw-ticked,
+.bw-names {
+  margin: 0;
+}
+
+.bw-names {
+  overflow-wrap: anywhere;
+}
+
+.bw-list {
+  display: grid;
+  gap: 8px;
+}
+
+.bw-player {
+  display: grid;
+  gap: 10px;
+  padding: 12px 16px;
+  min-width: 0;
+}
+
+.bw-player-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+}
+
+.bw-tick {
+  width: 20px;
+  height: 20px;
+  margin: 0 4px 0 0;
+  accent-color: var(--bad);
+  cursor: pointer;
+}
+
+.bw-lift {
+  margin-left: auto;
+}
+
+.bw-signals {
+  display: grid;
+  border-top: 1px solid var(--line);
+}
+
+.bw-signal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.bw-signal.is-hot {
+  box-shadow: inset 3px 0 0 var(--warn);
+  padding-left: 10px;
+}
+
+.bw-signal-name {
+  font-weight: 700;
+  font-size: 0.875rem;
+}
+
+.bw-signal-body {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.bw-signal-summary,
+.bw-days {
+  margin: 0;
+}
+
+.bw-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+@media (min-width: 720px) {
+  .bw-signal {
+    grid-template-columns: 11rem minmax(0, 1fr);
+  }
+}
+
+.bw-wave {
+  display: grid;
+  gap: 6px;
+}
+
+.bw-evidence summary {
+  cursor: pointer;
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
 /* ---- Suspicious play (suspicious.ts) ---- */
 
 .suspicious,

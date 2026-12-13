@@ -1,17 +1,23 @@
 import type { Context, Next } from "koa";
 
 import { answeredOk, isRealActionRequest } from "../services/user/realActions.js";
-import { observeMouseClick, pressInputOf, type MouseCheckDeps, type PressInput } from "../services/watch/mouseCheck.js";
-import { noteMousePress } from "../services/watch/mouseCounts.js";
+import { observeMouseClick, type MouseCheckDeps, type PressInput } from "../services/watch/mouseCheck.js";
+import { noteMousePress, type CountedNote } from "../services/watch/mouseCounts.js";
+import { pageSorter, writeNoteOf, type NoNoteKind, type WriteNote } from "../services/watch/noNote.js";
 import { noteWatchedAction } from "../services/watch/watchFeed.js";
 import { mouseCheckOn, watchIdOf } from "../services/watch/watchState.js";
 import { logger } from "../utils/logger.js";
+import { PAGE_BUILD_PARAM, pageBuildOf } from "./pageBuild.js";
 
-/** The query parameter a press rides on (`web/src/api/pointerSignal.ts`): `m1`, `m0` or `t`. */
+/** The query parameter a press rides on (`web/src/api/pointerSignal.ts`): `m1`, `m0`, `t`, or `n` (none fresh). */
 export const PRESS_PARAM = "pi";
 
 export interface PlayerWatchHooks {
-  readonly noteMouse: (userid: number, atMs: number, input: PressInput) => void;
+  readonly noteMouse: (userid: number, atMs: number, input: CountedNote) => void;
+  /** A write with the game's `n` note: its page build sends notes (`watch/noNote.ts`). */
+  readonly learnBuild: (build: string | null, atMs: number) => void;
+  /** How a real action with no note from this build is counted. */
+  readonly sortNoNote: (build: string | null, atMs: number) => NoNoteKind;
   readonly noteWatched: typeof noteWatchedAction;
   readonly watched: (userid: number) => boolean;
   readonly mouseOn: () => boolean;
@@ -34,6 +40,8 @@ const serverMouseCheck = async (): Promise<MouseCheckDeps> => {
 
 const defaultHooks: PlayerWatchHooks = {
   noteMouse: noteMousePress,
+  learnBuild: (build, atMs) => pageSorter.learn(build, atMs),
+  sortNoNote: (build, atMs) => pageSorter.sort(build, atMs),
   noteWatched: noteWatchedAction,
   watched: (userid) => watchIdOf(userid) !== undefined,
   mouseOn: mouseCheckOn,
@@ -48,10 +56,14 @@ const defaultHooks: PlayerWatchHooks = {
  *   (`?pi=`) is counted for the Suspicious play report (`mouseCounts.ts`),
  *   and, once the dashboard's mouse switch is on, watched for the mouse check
  *   (`mouseCheck.ts`);
+ * - a real action sent with no note at all (patch 11.5: the game notes every
+ *   write) is counted quietly for the bot ban wave, apart for a tab from
+ *   before 11.5 (`noNote.ts`). Nothing is refused and no check is raised;
  * - a real action of a watched player goes on the watch's feed
  *   (`watchFeed.ts`).
  *
- * A request with no `pi` from a player nobody watches costs one Map lookup.
+ * A read (GET) from a player nobody watches costs one Map lookup; a write one
+ * route lookup more.
  * Mounted beside `playTracker` (`server.ts`), outside `ErrorInterceptor`, so
  * it sees the answer the client got. It never waits on a store and never throws.
  */
@@ -62,13 +74,18 @@ export const playerWatchTracker =
     try {
       const userid = (ctx as { authUser?: { userid?: unknown } }).authUser?.userid;
       if (typeof userid !== "number") return;
-      const input = ctx.querystring.includes(`${PRESS_PARAM}=`) ? pressInputOf(ctx.query[PRESS_PARAM]) : "";
+      // Every real action is a write (POST), and the game notes every write it sends.
+      const note: WriteNote | "" =
+        ctx.method !== "POST" ? "" : ctx.querystring.includes(`${PRESS_PARAM}=`) ? writeNoteOf(ctx.query[PRESS_PARAM]) : "none";
       const watched = hooks.watched(userid);
-      if (input === "" && !watched) return;
+      if (note === "" && !watched) return;
+      const build = note === "n" || note === "none" ? pageBuildOf(ctx.query[PAGE_BUILD_PARAM]) : null;
+      const atMs = Date.now();
+      if (note === "n") hooks.learnBuild(build, atMs);
       const matched = (ctx as { _matchedRoute?: string | RegExp })._matchedRoute;
       if (typeof matched !== "string" || !isRealActionRequest(ctx, matched) || !answeredOk(ctx)) return;
-      const atMs = Date.now();
-      hooks.noteMouse(userid, atMs, input);
+      const input: PressInput = note === "m1" || note === "m0" || note === "t" ? note : "";
+      if (note !== "") hooks.noteMouse(userid, atMs, note === "none" ? hooks.sortNoNote(build, atMs) : note);
       if ((input === "m0" || input === "m1") && hooks.mouseOn()) {
         void hooks
           .mouseCheck()

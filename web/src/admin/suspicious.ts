@@ -17,6 +17,7 @@ import { icon, type IconName } from "./icons";
 import { errorWords } from "./shiny";
 import type { ResultWithChecks } from "./botCheckApi";
 import { BotCheckSwitchesView } from "./botCheckSwitches";
+import { BanWaveView } from "./banWave";
 import { checkTimesFlags, devicesChip, turnstileChip, turnstileTotalsLine } from "./suspiciousChecks";
 
 /**
@@ -83,13 +84,21 @@ export class SuspiciousSection {
   private disarm: (() => void) | null = null;
   /** The bot checks' on/off switches (`botCheckSwitches.ts`). */
   private readonly switches: BotCheckSwitchesView;
+  /** The bot ban wave's candidates and log (`banWave.ts`, patch 11.5). */
+  private readonly banWave: BanWaveView;
 
   constructor(private readonly options: SuspiciousOptions) {
     this.switches = new BotCheckSwitchesView({ say: (message) => options.say(message) });
+    this.banWave = new BanWaveView({ say: (message) => options.say(message), openPlayer: (userid) => options.openPlayer(userid) });
     replace(
       this.element,
-      h("p", { class: "lede" }, "Players who may be using bots, scripts or extra accounts. Report only: nothing happens to a player unless you send a bot check."),
+      h(
+        "p",
+        { class: "lede" },
+        "Players who may be using bots, scripts or extra accounts. Report only: nothing happens to a player unless you send a bot check or ban them in a ban wave.",
+      ),
       this.switches.element,
+      this.banWave.element,
       this.head,
       this.body,
     );
@@ -100,6 +109,7 @@ export class SuspiciousSection {
 
   async refresh(): Promise<void> {
     void this.switches.refresh();
+    void this.banWave.refresh();
     const seq = ++this.loadSeq;
     if (this.answer === null) replace(this.body, h("div", { class: "skeleton" }));
     let answer: SuspiciousAnswer;
@@ -271,6 +281,14 @@ export class SuspiciousSection {
           r.mouse ?? [],
           true,
           "mouse",
+        ),
+        this.flagList(
+          r,
+          "Actions without the game's note",
+          "Record only. 20+ real actions that reached the server without the note every game page adds: a script talking to the server, not the game. Tabs from before 11.5 are not counted. Three such days put a player on the Ban wave list above.",
+          r.noNote ?? [],
+          true,
+          "noNote",
         ),
       ]),
       this.part("2", "Long hours", "Hours with real actions, and tabs left open without play.", () => [
