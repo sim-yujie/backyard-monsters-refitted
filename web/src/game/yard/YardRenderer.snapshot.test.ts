@@ -56,7 +56,7 @@ const setUp = (): { renderer: YardRenderer; yard: Yard; seen: Seen[]; layers: Re
     atlas: YardArtAtlas;
     pixi: unknown;
     ground: { root: Container };
-    buildings: { shadows: Container; tops: Container };
+    buildings: { shadows: Container; runes: Container; tops: Container };
   };
   inner.atlas = fakeAtlas();
   inner.pixi = {
@@ -82,6 +82,7 @@ const setUp = (): { renderer: YardRenderer; yard: Yard; seen: Seen[]; layers: Re
   const layers = {
     ground: inner.ground.root,
     shadows: inner.buildings.shadows,
+    runes: inner.buildings.runes,
     tops: inner.buildings.tops,
   };
   return { renderer, yard, seen, layers };
@@ -103,7 +104,7 @@ describe("YardRenderer.snapshot", () => {
     expect(renderer.snapshot()).toBeInstanceOf(HTMLCanvasElement);
     expect(seen).toHaveLength(1);
     expect(seen[0]!.concealed).toEqual([3, 4]);
-    expect(new Set(seen[0]!.visibleLayers)).toEqual(new Set([layers.ground, layers.shadows, layers.tops]));
+    expect(new Set(seen[0]!.visibleLayers)).toEqual(new Set([layers.ground, layers.shadows, layers.runes, layers.tops]));
   });
 
   it("frames the buildings that are not traps, centred, at the picture's shape", () => {
@@ -148,7 +149,7 @@ describe("YardRenderer.snapshot", () => {
     for (const layer of Object.values(layers)) layer.visible = false;
     const before = renderer.root.children.map((child) => child.visible);
     renderer.snapshot();
-    expect(new Set(seen[0]!.visibleLayers)).toEqual(new Set([layers.ground, layers.shadows, layers.tops]));
+    expect(new Set(seen[0]!.visibleLayers)).toEqual(new Set([layers.ground, layers.shadows, layers.runes, layers.tops]));
     expect(renderer.root.children.map((child) => child.visible)).toEqual(before);
     expect(renderer.view).toBe(YardView.BLUEPRINT);
   });

@@ -1,0 +1,4 @@
+# Pictures stay local (art-samples/.gitignore); the prompts and sol's ranking are kept.
+cut/
+!*/prompt.txt
+!rank/codex.log
