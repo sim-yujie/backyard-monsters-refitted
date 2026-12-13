@@ -1,5 +1,6 @@
 import { isPracticeCamp } from "@/game/guide/practiceBox";
 import { tribeOutcome, underHallFallen } from "@/game/inferno/tribeMap";
+import { pitOutcome } from "@/game/inferno/pitText";
 import type {
   AttackSavePayload,
   BuildingDataMap,
@@ -459,7 +460,10 @@ export const summariseAttack = (session: AttackSession): AttackSummary => {
   const inferno = combatKind(session.target) === "inferno";
   const infernoTribe = session.target.infernoTribe === true;
   // A tribe is won on its Under Hall, not the damage (WP 2.10); the landing has the last word.
-  const outcome = infernoTribe
+  const pitFloor = session.target.pitFloor;
+  const outcome = pitFloor !== undefined
+    ? pitOutcome(pitFloor, state.damagePercent)
+    : infernoTribe
     ? tribeOutcome(underHallFallen(load.buildingdata, session.battle()?.state().health ?? {}))
     : describeOutcome(kind, name, state.damagePercent, isPracticeCamp(session.target), session.target.infernoPlayer);
   // The report's monster rows, without the champions' (#22): the engine's

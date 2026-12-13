@@ -31,7 +31,7 @@ describe("monster realm", () => {
       listedMonstersOf("inferno")
         .map((one) => one.id)
         .sort(),
-    ).toEqual(["IC1", "IC2", "IC3", "IC4", "IC5", "IC6", "IC7", "IC8"]);
+    ).toEqual(["IC1", "IC2", "IC3", "IC4", "IC5", "IC6", "IC7", "IC8", "IC9"]);
     expect(listedMonstersOf("surface").every((one) => /^C\d+$/.test(one.id))).toBe(true);
     expect(isListedIn("IC5", "inferno")).toBe(true);
     expect(isListedIn("IC5", "surface")).toBe(false);

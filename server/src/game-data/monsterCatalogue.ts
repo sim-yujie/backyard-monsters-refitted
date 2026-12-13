@@ -10,7 +10,7 @@
  * (`docs/design/yard-buildings.md` §4.8) is applied on top: Vorg (C16),
  * Slimeattikus (C17) and Rezghul (C19) are obtainable, Rezghul in locker slot
  * page 4 / order 4; Slimeattikus Mini (C18) stays blocked as C17's spawn. The
- * Inferno roster (IC1-IC8) is its own list, `INFERNO_MONSTER_CATALOGUE`, priced
+ * Inferno roster (IC1-IC9) is its own list, `INFERNO_MONSTER_CATALOGUE`, priced
  * in Sulfur (unlock, training) and Magma (hatching) on the Inferno yard
  * (`docs/design/inferno.md` §2.6). C200 is not included. The Lab also has the
  * revamp's five abilities (Pokey, Octo-ooze, Ichi, Crabatron; owner, 2 Nov 2026;
@@ -29,7 +29,7 @@ export type PaidStep = readonly [putty: number, seconds: number];
 
 /** One monster: a surface one, or an Inferno one (`IC…`). */
 export interface MonsterEntry {
-  /** Roster id, `C1`..`C19` or `IC1`..`IC8`. */
+  /** Roster id, `C1`..`C19` or `IC1`..`IC9`. */
   readonly id: string;
   readonly name: string;
   /** The game's own blurb; contains `<br>` and `<b>` markup. */
@@ -67,6 +67,11 @@ export interface MonsterEntry {
   readonly cTime: readonly number[];
   /** Housing space, by academy level. */
   readonly cStorage: readonly number[];
+  /**
+   * Moloch's Pit floor whose clear unlocks it (beta 12: Gobbard, IC9, at 10).
+   * Such a monster is never sold in the Strongbox; absent for every other one.
+   */
+  readonly pitFloor?: number;
 }
 
 /** One Monster Lab ability; rank `r` (1-3) costs `costs[r - 1]` and gives `effect[r - 1]`. */
@@ -435,8 +440,9 @@ export const MONSTER_CATALOGUE: readonly MonsterEntry[] = [
 ];
 
 /**
- * The Inferno roster, `IC1`..`IC8`: unlocked in the Inferno's Monster Locker
- * and trained in its Academy for Sulfur, hatched in its Incubators for Magma.
+ * The Inferno roster, `IC1`..`IC9`: unlocked in the Inferno's Monster Locker
+ * (Gobbard, IC9, by clearing Moloch's Pit floor 10 instead) and trained in its
+ * Academy for Sulfur, hatched in its Incubators for Magma.
  */
 export const INFERNO_MONSTER_CATALOGUE: readonly MonsterEntry[] = [
   // IC1 Spurtz — CREATURELOCKER.as:604
@@ -582,6 +588,25 @@ export const INFERNO_MONSTER_CATALOGUE: readonly MonsterEntry[] = [
     cResource: [425000, 476000, 580000, 700000, 910000, 1204000],
     cTime: [2700],
     cStorage: [100],
+  },
+  // IC9 Gobbard — revamp (beta 12, owner, 13 Dec 2026)
+  {
+    id: "IC9",
+    name: "Gobbard",
+    description: "A siege-mortar toad from the floor of Moloch's Pit. Gobbard gulps magma into its throat pouch and lobs it in a high arc over walls at any building up to 240 away; the blob splashes whatever stands next to where it lands. Slow and soft up close: keep it behind the front.",
+    page: 4,
+    order: 2,
+    index: 9,
+    resource: 0,
+    time: 0,
+    level: 1,
+    blocked: false,
+    spawnedBy: null,
+    trainingCosts: [],
+    cResource: [90000],
+    cTime: [1800],
+    cStorage: [80],
+    pitFloor: 10,
   },
 ];
 

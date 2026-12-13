@@ -4,6 +4,7 @@ import { MikroORM } from "@mikro-orm/postgresql";
 import { CreateInfernoProgressTable } from "../../database/migrations/20261025_CreateInfernoProgressTable.js";
 import { AddDescentYardsToInfernoProgress } from "../../database/migrations/20261026_AddDescentYardsToInfernoProgress.js";
 import { Migration20261202_AddEmergencePending } from "../../database/migrations/20261202_AddEmergencePending.js";
+import { Migration20261226_AddPitToInfernoProgress } from "../../database/migrations/20261226_AddPitToInfernoProgress.js";
 import ormConfig from "../../mikro-orm.config.js";
 import { clearEmergencePending, raiseEmergence } from "./emergenceOnLoad.js";
 import { nextEmergenceAt } from "./emergence.js";
@@ -52,7 +53,12 @@ describe.skipIf(!dbName)("Inferno progress on a real database", () => {
   });
 
   test("the migrations are additive and can run again", async () => {
-    for (const Step of [CreateInfernoProgressTable, AddDescentYardsToInfernoProgress, Migration20261202_AddEmergencePending]) {
+    for (const Step of [
+      CreateInfernoProgressTable,
+      AddDescentYardsToInfernoProgress,
+      Migration20261202_AddEmergencePending,
+      Migration20261226_AddPitToInfernoProgress,
+    ]) {
       const migration = new Step(orm.em.getDriver(), orm.config);
       await migration.up();
       for (const query of migration.getQueries()) await sql(String(query));
@@ -76,6 +82,13 @@ describe.skipIf(!dbName)("Inferno progress on a real database", () => {
       "updated_at",
       "descent_yards",
       "emergence_pending",
+      // Moloch's Pit (beta 12).
+      "pit_opened_at",
+      "pit_raid",
+      "pit_destroyed",
+      "pit_best",
+      "pit_yards",
+      "pit_rewards",
     ]);
   });
 

@@ -187,6 +187,11 @@ export interface AttackTarget {
    */
   readonly infernoTribe?: boolean;
   /**
+   * A floor of Moloch's Pit (beta 12), 1-based: fought as a Moloch tribe
+   * (`infernoTribe`), cleared at 90% damage. Absent for anything else.
+   */
+  readonly pitFloor?: number;
+  /**
    * Another player's Inferno yard from the Inferno map (Inferno WP 3.5),
    * fought as an Inferno yard with the Inferno yard's Housing Bunker army, as
    * a tribe is. Once started it counts (owner, 27 Oct), so it is saved even
@@ -312,6 +317,9 @@ export const consumeAttackTarget = (): AttackTarget | null => {
 export const setViewTarget = (target: ViewTarget): void => {
   viewTarget = target;
 };
+
+/** The pending view target, left in place: the yard scene has not taken it yet. */
+export const peekViewTarget = (): ViewTarget | null => viewTarget;
 
 /**
  * Takes the pending view target, clearing it. Null means the yard scene opens

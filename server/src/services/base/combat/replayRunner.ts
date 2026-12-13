@@ -284,7 +284,31 @@ export const replayAbandonedInWorker = async (
 ): Promise<AbandonedOutcome> => {
   const reply = await run({ kind: "abandoned", input }, deadlineMs, workerUrl);
   if (reply.kind !== "abandoned") throw new Error("Battle replay answered the wrong job");
+  await noteRefused(input, reply.result);
   return reply.result;
+};
+
+/**
+ * A replay that refused drops on buildings (patch 11.4, sec-audit fix 1,
+ * `abandonedAttack.ts` `refusedDropOf`): one log line, and the attack's count
+ * in the Suspicious play report (`suspicious/refusedDropsStore.ts`). Nothing when
+ * the input names no attacker (a Repeat's plan check, a baiter test).
+ */
+const noteRefused = async (input: AbandonedInput, outcome: AbandonedOutcome): Promise<void> => {
+  const refused = outcome.refusedDrops ?? [];
+  if (refused.length === 0 || !input.dropsBy) return;
+  const { userid, attackid } = input.dropsBy;
+  const first = refused[0]!;
+  logger.warn(
+    `Attack replay refused ${refused.length} drop(s) on buildings for userid ${userid}, attack ${attackid}: first at tick ${first.t} (${first.x}, ${first.y}) on ${first.buildings.length} building(s)`,
+    { event: "attack-drop-refused", userid, attackid, drops: refused.length, first }
+  );
+  try {
+    const { noteRefusedDrops } = await import("../../suspicious/refusedDropsStore.js");
+    await noteRefusedDrops(userid, attackid, refused.length);
+  } catch (err) {
+    logger.warn(`Refused drops not noted for userid ${userid}: ${err}`);
+  }
 };
 
 /**

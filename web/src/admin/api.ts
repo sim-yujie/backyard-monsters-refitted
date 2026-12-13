@@ -657,6 +657,8 @@ export interface SuspiciousResult {
   load: { loops: SuspiciousLoop[]; heaviest: SuspiciousFlag[] };
   /** PC clicks with no mouse movement first (record-only, player watch 12 Dec 2026); absent in older scans. */
   mouse?: SuspiciousFlag[];
+  /** Drops on buildings the server refused (patch 11.4); absent in older scans. */
+  drops?: SuspiciousFlag[];
   /** For a list the server cut to its first 100 rows, how many it had ("hours.tabOpen": 2345). */
   listTotals?: Record<string, number>;
   notes: string[];

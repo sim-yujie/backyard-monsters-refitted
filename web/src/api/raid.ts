@@ -53,6 +53,8 @@ export interface RaidView {
    * Inferno yard only, never on the main yard; `tribe` is "Inferno".
    */
   readonly inferno?: true;
+  /** Moloch's pit raid (beta 12): held with 90% standing, it opens his pit. */
+  readonly pit?: true;
 }
 
 /** What `/raid/start` hands over: the fight the server fought, to play again here. */
@@ -103,6 +105,8 @@ export interface RaidResult {
   readonly decoration?: number;
   /** Moloch's raid on the Inferno yard (beta 11): its losses are Bone, Coal, Sulfur and Magma. */
   readonly inferno?: true;
+  /** Moloch's pit raid (beta 12): `won` opened the pit. */
+  readonly pit?: { readonly won: boolean };
 }
 
 /** The frequency popup's three answers. */
@@ -241,6 +245,7 @@ export const parseRaidView = (raw: unknown): RaidView | null => {
     ...parseChampion(value["champion"]),
     ...(value["frost"] === true ? { frost: true as const, ...(value["mystery"] === true ? { mystery: true as const } : {}) } : {}),
     ...(value["inferno"] === true ? { inferno: true as const } : {}),
+    ...(value["pit"] === true ? { pit: true as const } : {}),
   };
 };
 

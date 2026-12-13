@@ -9,7 +9,10 @@ import {
   createBattle,
   damagePercent,
   derivedDestroyed,
+  dropObstaclesOf,
   felledCount,
+  flingZoneSize,
+  overlappingBuildings,
   toCombatYard,
   type Battle,
   type BuildingHealthMap,
@@ -19,6 +22,7 @@ import {
   type CombatBuildingDataMap,
   type CombatTargetKind,
   type DefenderForces,
+  type DropObstacle,
   type FlingEvent,
   type AttackerReport,
   type FlingLog,
@@ -156,6 +160,13 @@ export interface AbandonedInput {
    */
   footprintCells?: boolean;
   /**
+   * Whether Fomor's "Aerial Defense first" habit is real (patch 11.4, owner's
+   * pick A, `BattleOptions.fomorAerialFirst`): false for an attack whose
+   * session was minted under older rules, which replays as it was fought.
+   * Absent is true.
+   */
+  fomorAerialFirst?: boolean;
+  /**
    * Whether the battle fights on to where a hand-played attack would have
    * ended, instead of stopping at {@link tick} (bug #77, owner's pick A,
    * patch 9.4): a Repeat attack (`autoAttack.ts`), whose checkpoint says so
@@ -172,6 +183,32 @@ export interface AbandonedInput {
    * which stops at the save's own {@link tick}, as it always has.
    */
   fightOn?: boolean;
+  /**
+   * Whether each fling's drop spot is held to the rule the game's own
+   * tap-to-drop meets (patch 11.4, owner's fix 1 on desk card sec-audit,
+   * 13 Dec 2026; {@link refusedDropOf}). `battleReplayInput` sets it for
+   * every attack a player's log lands (`battle.ts`), all but a Repeat
+   * attack's own plan, which `autoAttack/planCheck.ts` held to the same rule
+   * against the camp's fresh layout before it ran. Absent, not checked: a
+   * plan check's own battle, a baiter test.
+   */
+  checkDrops?: boolean;
+  /**
+   * Whom a refused drop is noted against in the Suspicious play report
+   * (`replayRunner.ts`): the attacker and the attack. Absent, nobody.
+   */
+  dropsBy?: { userid: number; attackid: number };
+}
+
+/** A fling the replay did not fight: its spot was on a standing building. */
+export interface RefusedDrop {
+  /** Its index in {@link AbandonedInput.log}'s events. */
+  index: number;
+  t: number;
+  x: number;
+  y: number;
+  /** The standing buildings its drop zone touched, by id. */
+  buildings: number[];
 }
 
 /** Everything the attack save would have carried, derived. */
@@ -208,6 +245,12 @@ export interface AbandonedOutcome {
    * the ids of the buildings flattened before it was applied.
    */
   fallenBefore?: Record<string, number[]>;
+  /**
+   * The flings not fought because they landed on a standing building
+   * ({@link refusedDropOf}), in log order; absent when there were none, as
+   * with every honest attack.
+   */
+  refusedDrops?: RefusedDrop[];
   /**
    * Each attacking monster type and champion as the battle saw it: level,
    * flung, born on the field, lost (`BattleState.attackers`). Read only by the
@@ -302,6 +345,40 @@ export const engineWatch: HandEndWatchMaker = (battle) => (allIn) =>
 export { UNTARGETED_CLASSES } from "../../../game-rules/combat/index.js";
 
 /**
+ * The standing buildings a fling's drop zone touches, by id: empty where the
+ * game's own tap-to-drop would have taken it (patch 11.4, owner's fix 1 on
+ * desk card sec-audit, 13 Dec 2026). Before it the server never looked at
+ * where a fling landed, so a crafted log could drop an army on the Town Hall.
+ *
+ * The rule is the shared one (`game-rules/combat/dropZone.ts`) the web client
+ * refuses a tap with (`AttackInput.judgeDrop`, its "ground" case) and Repeat
+ * holds a saved plan to (`autoAttack/planCheck.ts`): the drop zone
+ * ({@link flingZoneSize}, from the event's payload at the attacker's academy
+ * levels, never larger than the bucket ring the client judged with) may not
+ * overlap a building of the yard as served ({@link dropObstaclesOf}: traps,
+ * decorations and buildings at no health never block) that the battle has
+ * not flattened yet. The client stamps a fling with its live battle's tick
+ * and applies it at once, reading the fallen buildings off that battle; the
+ * replay runs to the same tick before it applies the fling, so both see the
+ * same `destroyedIds`. Same code, same numbers: no tolerance.
+ *
+ * @param standing - The yard's obstacles before the battle.
+ * @param fallen - The battle's `destroyedIds` now; read only when needed.
+ */
+export const refusedDropOf = (
+  event: Extract<FlingEvent, { kind: "fling" }>,
+  standing: readonly DropObstacle[],
+  levels: Record<string, number>,
+  fallen: () => readonly number[]
+): number[] => {
+  const hits = overlappingBuildings({ x: event.x, y: event.y }, flingZoneSize(event, levels), standing);
+  if (hits.length === 0) return [];
+  // A building the battle has flattened by now is open ground again.
+  const down = new Set(fallen());
+  return hits.filter((hit) => !down.has(hit.id)).map((hit) => hit.id);
+};
+
+/**
  * Replays an abandoned attack to the tick its attacker was last seen at.
  *
  * @param input - The rows as stored, the checkpointed log and its tick.
@@ -318,6 +395,7 @@ export const replayAbandonedAttack = (
   const events = fightableSiege(ordered(log.events), attacker.siege);
   const siege = siegeLevelsOf(attacker.siege);
   const lastEvent = events.reduce((last, event) => Math.max(last, Math.floor(event.t)), 0);
+  const levels = academyLevels(attacker.academy);
   const end = Math.max(Math.floor(input.tick), lastEvent);
 
   const engineYard = buildEngineYard({
@@ -331,7 +409,7 @@ export const replayAbandonedAttack = (
     engineYard,
     {
       seed: log.seed,
-      levels: academyLevels(attacker.academy),
+      levels,
       // The Lab ranks the attack froze (issue #352): off the same academy as the levels.
       ranks: academyRanks(attacker.academy),
       ...(Object.keys(siege).length > 0 && { siege }),
@@ -346,6 +424,7 @@ export const replayAbandonedAttack = (
       ...(input.powerlessKorath === true && { powerlessKorath: true }),
       ...(input.wallStopsChase === false && { wallStopsChase: false }),
       ...(input.footprintCells === false && { footprintCells: false }),
+      ...(input.fomorAerialFirst === false && { fomorAerialFirst: false }),
       // Each attacking champion's lesson for its brain (issue #219); reads only.
       learn: true,
     }
@@ -377,13 +456,28 @@ export const replayAbandonedAttack = (
   const championsFlung = new Set<number>();
   const watched = new Set(input.fallenBefore ?? []);
   const fallenBefore: Record<string, number[]> = {};
+  // Each fling's spot, held to the game's drop rule at its own tick (patch
+  // 11.4, `refusedDropOf`); one on a standing building is not fought.
+  const checkDrops = input.checkDrops === true;
+  const standing = checkDrops ? dropObstaclesOf(buildingdata, defender.buildinghealthdata ?? null, [], kind) : [];
+  const logIndex = new Map(log.events.map((event, at) => [event, at] as const));
+  const refusedDrops: RefusedDrop[] = [];
+  let applied = 0;
   for (const [index, event] of events.entries()) {
-    // The first event is never skipped: nothing ends an attack before it.
-    if (index > 0) runTo(Math.max(0, Math.floor(event.t)), false);
+    // The first event fought is never skipped: nothing ends an attack before it.
+    if (applied > 0) runTo(Math.max(0, Math.floor(event.t)), false);
     else battle.runTo(Math.max(0, Math.floor(event.t)));
     if (ended) break;
     if (watched.has(index)) fallenBefore[String(index)] = [...battle.state().destroyedIds];
+    if (checkDrops && event.kind === "fling") {
+      const buildings = refusedDropOf(event, standing, levels, () => battle.state().destroyedIds);
+      if (buildings.length > 0) {
+        refusedDrops.push({ index: logIndex.get(event) ?? -1, t: event.t, x: event.x, y: event.y, buildings });
+        continue;
+      }
+    }
     battle.apply(event);
+    applied += 1;
     if (event.kind === "fling" && event.champion) championsFlung.add(event.champion.t);
     if (!fightOn) continue;
     // A Retreat ends the attack at its own tick, as the watched one ends.
@@ -426,8 +520,9 @@ export const replayAbandonedAttack = (
     attackerchampion,
     championsFlung: [...championsFlung].sort((one, other) => one - other),
     attackersiege: siegeAfter(attacker.siege, log.events),
-    // In the web client's words (the shared `report.ts`), from this replay.
-    attackreport: attackReport(log.events, {
+    // In the web client's words (the shared `report.ts`), from this replay:
+    // a refused fling was never fought, so it is not reported either.
+    attackreport: attackReport(withoutRefusedDrops(log, refusedDrops).events, {
       tick: state.tick,
       left: input.left ?? true,
       damagePercent: percent,
@@ -440,8 +535,20 @@ export const replayAbandonedAttack = (
     defenderChampions: state.defenderChampions.map((caged) => ({ t: caged.t, hp: caged.hp })),
     lessons: state.lessons ?? [],
     ...(watched.size > 0 && { fallenBefore }),
+    ...(refusedDrops.length > 0 && { refusedDrops }),
     attackers: state.attackers,
   };
+};
+
+/**
+ * A log without the flings its replay refused ({@link AbandonedOutcome.refusedDrops}),
+ * as the battle was fought: what a defence replay plays back and a report
+ * tells. The log itself when nothing was refused.
+ */
+export const withoutRefusedDrops = (log: FlingLog, refused: readonly RefusedDrop[] | undefined): FlingLog => {
+  if (!refused || refused.length === 0) return log;
+  const out = new Set(refused.map((drop) => drop.index));
+  return { ...log, events: log.events.filter((_, at) => !out.has(at)) };
 };
 
 /** One of the attacker's cells: its base id and its whole housing blob. */

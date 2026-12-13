@@ -148,6 +148,24 @@ export class BobBubble {
     }
   }
 
+  /**
+   * Moves the bubble to the bottom edge: the last place to try when both the
+   * usual spot and the top cover the target (a phone on its side, where the
+   * Build menu's tab row sits behind both; tutorial-mobile, 13 Dec 2026).
+   */
+  setLow(low: boolean): void {
+    this.element.classList.toggle("guide-bob--low", low);
+  }
+
+  /**
+   * Lets a tap on the bubble through to what is under it, its own buttons
+   * excepted: set while the bubble still sits on the target, so it never eats
+   * the tap Bob asks for.
+   */
+  setThrough(through: boolean): void {
+    this.element.classList.toggle("guide-bob--through", through);
+  }
+
   hide(): void {
     this.element.hidden = true;
   }

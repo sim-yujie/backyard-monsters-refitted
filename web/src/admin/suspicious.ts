@@ -272,6 +272,14 @@ export class SuspiciousSection {
           true,
           "mouse",
         ),
+        this.flagList(
+          r,
+          "Drops on buildings refused",
+          "Monsters sent onto a building, which the game itself never allows: an edited game page or a crafted request. The server did not fight those monsters. The player is told nothing.",
+          r.drops ?? [],
+          false,
+          "drops",
+        ),
       ]),
       this.part("2", "Long hours", "Hours with real actions, and tabs left open without play.", () => [
         this.flagList(r, "Long play", r.partial ? "Real actions in 3 of every 4 hours so far." : "Real actions in 18+ of 24 hours.", r.hours.long, false, "hours.long"),

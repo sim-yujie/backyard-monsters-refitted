@@ -13,6 +13,7 @@ import {
   guidePays,
   isGuideStep,
   LINES,
+  PLACE_BY_TAP,
   TOUR,
 } from "./steps";
 import { TutTarget } from "./targets";
@@ -138,6 +139,20 @@ describe("a build step's micro steps", () => {
     });
   });
 
+  it("says tap, not drag, while placing on a touch screen; a mouse keeps the build's own line", () => {
+    expect(buildMicroStep(sniper, { ...screen, carrying: 21, touch: true })).toMatchObject({
+      key: "place",
+      text: "Tap the grass to move it, then Build here.",
+      target: TutTarget.BUILD_HERE,
+    });
+    expect(PLACE_BY_TAP).toBe("Tap the grass to move it, then Build here.");
+    for (const held of [{ ...screen, carrying: 21, touch: false }, { ...screen, carrying: 21 }]) {
+      expect(buildMicroStep(sniper, held).text).toBe("Drag it onto the grass. Tap Build here.");
+    }
+    // Only the place line changes: the menu steps read the same on both.
+    expect(buildMicroStep(sniper, { ...screen, touch: true }).text).toBe(sniper.lines.open);
+  });
+
   it("rewinds by itself: the menu closed is the first micro step again", () => {
     expect(buildMicroStep(sniper, { ...screen, picked: true, cardShown: true }).key).toBe("open");
   });
@@ -164,6 +179,7 @@ describe("Bob's lines", () => {
     LINES.welcome("Sam"),
     ...Object.values(LINES).flatMap((line) => (typeof line === "string" ? [line] : Array.isArray(line) ? line : [])),
     ...Object.values(GUIDE_BUILDS).flatMap((build) => Object.values(build.lines)),
+    PLACE_BY_TAP,
   ];
 
   it("are short: no line over 100 characters", () => {

@@ -53,7 +53,9 @@ export type LockerRowState =
   | { readonly kind: "unlocked" }
   | { readonly kind: "unlocking"; readonly endsAt: number }
   | { readonly kind: "available" }
-  | { readonly kind: "locked"; readonly need: number };
+  | { readonly kind: "locked"; readonly need: number }
+  /** Only Moloch's Pit unlocks it, by clearing `floor` (beta 12: Gobbard at 10). */
+  | { readonly kind: "pit"; readonly floor: number };
 
 export interface LockerRow {
   readonly monster: MonsterEntry;
@@ -63,6 +65,8 @@ export interface LockerRow {
 /** Why Start or Instant cannot be pressed, under the server's refusal keys. */
 export type UnlockGate =
   | { readonly reason: "alreadyUnlocked" }
+  /** Moloch's Pit unlocks it, never the Strongbox (the server's `pitMonster`). */
+  | { readonly reason: "pitMonster"; readonly floor: number }
   | { readonly reason: "unlockRunning"; readonly monster: string }
   | { readonly reason: "noLocker" }
   /** The Locker is being upgraded: no unlock starts until it is done (owner, 24 Nov 2026). */
@@ -156,6 +160,7 @@ export const rowState = (
   if (running?.monster.id === monster.id) return { kind: "unlocking", endsAt: running.endsAt };
   const entry = context.save.lockerdata?.[monster.id];
   if (entry && Number(entry.t) !== 1) return { kind: "unlocked" };
+  if (monster.pitFloor !== undefined) return { kind: "pit", floor: monster.pitFloor };
   if (level < monster.level) return { kind: "locked", need: monster.level };
   return { kind: "available" };
 };
@@ -175,6 +180,7 @@ const commonGate = (monster: MonsterEntry, context: LockerContext): UnlockGate |
   const running = runningUnlock(context);
   const entry = context.save.lockerdata?.[monster.id];
   if (entry && running?.monster.id !== monster.id) return { reason: "alreadyUnlocked" };
+  if (monster.pitFloor !== undefined) return { reason: "pitMonster", floor: monster.pitFloor };
   if (running) return { reason: "unlockRunning", monster: running.monster.id };
   const have = lockerLevel(context.yard);
   if (have < 1) return { reason: "noLocker" };
@@ -260,6 +266,8 @@ export const gateText = (gate: UnlockGate, realm: MonsterRealm = "surface"): str
   switch (gate.reason) {
     case "alreadyUnlocked":
       return "Already unlocked";
+    case "pitMonster":
+      return `Clear Moloch's Pit floor ${gate.floor} to unlock`;
     case "unlockRunning":
       return "Another unlock is running";
     case "noLocker":

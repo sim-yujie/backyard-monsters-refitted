@@ -842,6 +842,22 @@ export const KING_WORMZER_ID = "IC8";
 export const KING_WORMZER_MULTIPLIER = 4;
 
 /**
+ * IC9 Gobbard (beta 12, Moloch's Pit floor 10; the revamp's first Inferno
+ * monster with no Flash original): a siege mortar. Its shot is a lobbed magma
+ * blob, so walls never block it (`canShootBuilding` lets it fire over them as
+ * a flyer does), and it splashes the other standing buildings round where it
+ * lands: {@link GOBBARD_SPLASH_SHARE} of the blob in full within
+ * {@link GOBBARD_SPLASH_INNER} screen px of the aim point, falling to a fifth
+ * of that at {@link GOBBARD_SPLASH_RADIUS} (`linearAreaDamage`). No monster is
+ * splashed, and a defending Gobbard's blob splashes no building, as every
+ * defender's splash.
+ */
+export const GOBBARD_ID = "IC9";
+export const GOBBARD_SPLASH_RADIUS = 60;
+export const GOBBARD_SPLASH_INNER = 30;
+export const GOBBARD_SPLASH_SHARE = 0.5;
+
+/**
  * The Housing Bunker (`client/scripts/HOUSINGBUNKER.as`, Inferno plan WP 1.6):
  * the Inferno yard's housing, whose housed monsters are its defenders.
  *

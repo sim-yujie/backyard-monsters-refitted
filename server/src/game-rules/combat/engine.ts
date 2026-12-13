@@ -238,6 +238,10 @@ import {
   BALTHAZAR_ID,
   KING_WORMZER_ID,
   SABNOX_ID,
+  GOBBARD_ID,
+  GOBBARD_SPLASH_INNER,
+  GOBBARD_SPLASH_RADIUS,
+  GOBBARD_SPLASH_SHARE,
   HOUSING_BUNKER_INTERCEPTORS,
   HOUSING_BUNKER_TARGETS,
   HOUSING_BUNKER_TYPE,
@@ -959,6 +963,20 @@ export interface BattleOptions {
    * plays as it was fought.
    */
   readonly footprintCells?: boolean;
+  /**
+   * Whether Fomor's "Aerial Defense first" habit is real (patch 11.4, owner's
+   * pick A, 12 Dec 2026, reported by Nikoooo): while an attacking Fomor has
+   * the habit (`aerial` above 0) and an Aerial Defense stands that counts for
+   * it (it shoots him, or a flier of his side is out), he goes for an Aerial
+   * Defense first, and backs a wounded monster only while that monster is
+   * itself hitting an Aerial Defense. Before, he backed the nearest wounded
+   * monster whatever it hit, and the habit only took its few distance units
+   * off an Aerial Defense's score when he picked his own building, so it
+   * changed nothing. Absent or true, the habit is real; false is the rule
+   * before, for an attack started under older rules (the server's replay of
+   * its session), which plays as it was fought.
+   */
+  readonly fomorAerialFirst?: boolean;
 }
 
 /**
@@ -3024,6 +3042,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   const wholeZombieRules = options.wholeZombieHealth !== false;
   /** An attacker on foot keeps out of walls on a chase (`BattleOptions.wallStopsChase`). */
   const wallStopsChaseRules = options.wallStopsChase !== false;
+  /** Fomor's "Aerial Defense first" habit is real (`BattleOptions.fomorAerialFirst`). */
+  const fomorAerialFirstRules = options.fomorAerialFirst !== false;
   /**
    * A champion's reach to `foe` when `foe` is a flyer it shoots (Breath of
    * Fire, Ice Shards; `champions.ts` {@link flyerReachOf}, owner 1 Dec 2026),
@@ -5210,7 +5230,19 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
         creep.looks += 1;
         if (creep.looks % CURIOUS_EVERY === 0) weights = creep.instinctWeights;
       }
-      const scoring = weights ? stanceScoring(creep, weights) : undefined;
+      let scoring = weights ? stanceScoring(creep, weights) : undefined;
+      // Fomor's "Aerial Defense first" (patch 11.4): while it holds him, a
+      // standing Aerial Defense outscores every other building and is never
+      // left out, so he takes the best of them by his usual score. The rest
+      // are still weighed, so his lesson can judge the habit.
+      if (fomorAerialFirst(creep)) {
+        const base = scoring ?? FLASH_SCORING;
+        scoring = {
+          bonus: (building) =>
+            base.bonus(building) + (aerialStanding(building) ? AERIAL_FIRST_BONUS : 0),
+          skip: (building) => !aerialStanding(building) && base.skip(building),
+        };
+      }
       const lesson = lessons.size > 0 && !held ? lessons.get(creep.id) : undefined;
       chosen = lesson
         ? findAndLearn(creep, lesson, scoring)
@@ -5785,6 +5817,9 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     }
     if (creep.monsterId === KING_WORMZER_ID) {
       kingWormzerSplash(creep, creep.damage * multiplier, null, target);
+    }
+    if (creep.monsterId === GOBBARD_ID && !creep.champion) {
+      gobbardSplash(creep, blow, aim, target);
     }
     // Krallen looks again from a harvester she has drained (`ChampionBase.as:836-840`),
     // but without `loseTarget`, so she still holds it, and `setWaypoints`
@@ -6569,6 +6604,42 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   };
 
   /**
+   * Gobbard's magma splash ({@link GOBBARD_ID}, beta 12): where the blob lands,
+   * the aim point on the target's footprint, every other standing building
+   * within {@link GOBBARD_SPLASH_RADIUS} screen px (to its drawn top corner, as
+   * `splashTargets` measures) takes {@link GOBBARD_SPLASH_SHARE} of the blob,
+   * in full inside {@link GOBBARD_SPLASH_INNER}, then falling to a fifth at
+   * the edge. Buildings only; a defender's blob splashes none.
+   */
+  const gobbardSplash = (
+    creep: Creep,
+    blow: number,
+    at: { readonly x: number; readonly y: number },
+    target: EngineBuilding,
+  ): void => {
+    if (creep.friendly) return;
+    const found: SplashTarget[] = [];
+    for (const building of yard.buildings) {
+      if (building === target || !splashable(building)) continue;
+      const dist = screenPxBlastDistance(at.x, at.y, building, GOBBARD_SPLASH_RADIUS);
+      if (dist !== undefined) found.push({ creep: null, building, dist });
+    }
+    found.sort((one, other) => one.dist - other.dist || one.building!.id - other.building!.id);
+    const share = blow * GOBBARD_SPLASH_SHARE;
+    dealSplash(creep, share, GOBBARD_SPLASH_RADIUS, GOBBARD_SPLASH_INNER, found);
+    visual.push({
+      kind: "splash",
+      tick,
+      creepId: creep.id,
+      moveId: creep.monsterId,
+      ix: at.x,
+      iy: at.y,
+      radius: GOBBARD_SPLASH_RADIUS,
+      hits: found.length,
+    });
+  };
+
+  /**
    * `PoisonOnAttack.onAttack` (`PoisonOnAttack.as:12`, `DOTEffect.as`): a bite
    * on a creep leaves one venom on it, and each further bite adds a stack. The
    * venom's strength is the first Fang's damage times its rank's share, and it
@@ -7137,7 +7208,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
    */
   const canShootBuilding = (creep: Creep, building: EngineBuilding, range: number): boolean => {
     if (!reachesBuilding(creep.ix, creep.iy, building, range)) return false;
-    if (creep.flying) return true;
+    // Gobbard lobs its blob over walls (beta 12, `GOBBARD_ID`).
+    if (creep.flying || creep.monsterId === GOBBARD_ID) return true;
     // Sight runs to the middle of the building's own grid cell nearest the
     // footprint point in reach, so it ends on the building (patch 7.9).
     const sight = sightPointOf(creep.ix, creep.iy, building);
@@ -8074,6 +8146,45 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     visual.push({ kind: "quake", tick, creepId: creep.id, ix: creep.ix, iy: creep.iy, radius });
   };
 
+  /** An Aerial Defense that still shoots: standing, not under a jar, not busy. */
+  const aerialStanding = (building: EngineBuilding | null): boolean =>
+    building !== null &&
+    building.type === AERIAL_DEFENSE_TYPE &&
+    building.hp > 0 &&
+    building.kind === "tower" &&
+    !building.jarred &&
+    !building.busy;
+
+  /**
+   * Whether Fomor's "Aerial Defense first" habit holds him now (patch 11.4,
+   * {@link BattleOptions.fomorAerialFirst}): an attacking Fomor with the habit
+   * above 0, while an Aerial Defense stands that counts for him, as the
+   * habit's feature counts one (`aerialUp`): he flies, or a flier of his side
+   * is out.
+   */
+  const fomorAerialFirst = (creep: Creep): boolean => {
+    if (!fomorAerialFirstRules || !creep.champion || creep.friendly) return false;
+    if (creep.monsterId !== FOMOR_ID) return false;
+    const weights = creep.weights;
+    if (weights === null || weights.aerial <= 0) return false;
+    if (!yard.buildings.some(aerialStanding)) return false;
+    if (creep.flying) return true;
+    return creeps.some(
+      (other) => other !== creep && !other.friendly && !other.gone && other.hp > 0 && other.flying,
+    );
+  };
+
+  /**
+   * The distance units a standing Aerial Defense's score loses while Fomor's
+   * "Aerial Defense first" holds him: more than any yard is wide plus any
+   * other bonus, so one always wins.
+   */
+  const AERIAL_FIRST_BONUS = 1_000_000;
+
+  /** Whether a monster Fomor might back is on an Aerial Defense ({@link fomorAerialFirst}). */
+  const onAerial = (other: Creep): boolean =>
+    other.targetBuilding >= 0 && aerialStanding(buildingOf(other.targetBuilding));
+
   /** A building `findBuffTargets` counts as still standing (`Fomor.as:53-57`). */
   const standsForFomor = (building: EngineBuilding): boolean =>
     building.hp > 0 &&
@@ -8095,7 +8206,11 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       creep.behaviour = "retreat";
       return;
     }
-    const hits = index.inRange(FOMOR_BUFF_SEARCH, creep.x, creep.y, oldStyleTargets(1), creep.id);
+    // With "Aerial Defense first" holding him (patch 11.4), only a monster on
+    // an Aerial Defense may be backed; with none, he goes for one himself.
+    const aerialFirst = fomorAerialFirst(creep);
+    const around = index.inRange(FOMOR_BUFF_SEARCH, creep.x, creep.y, oldStyleTargets(1), creep.id);
+    const hits = aerialFirst ? around.filter((hit) => onAerial(hit.creep)) : around;
     let first = 0;
     while (first < hits.length) {
       const other = (hits[first] as CreepHit<Creep>).creep;
@@ -8116,7 +8231,12 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       lesson?.fomor?.backed.add(ally);
       creep.helpCreep = ally.id;
       followAlly(creep, ally);
-    } else if (helper && helper.hp > 0 && helper.hp < helper.maxHp) {
+    } else if (
+      helper &&
+      helper.hp > 0 &&
+      helper.hp < helper.maxHp &&
+      (!aerialFirst || onAerial(helper))
+    ) {
       followAlly(creep, helper);
     } else {
       backToBuildings(creep);

@@ -92,8 +92,9 @@ import { infernoTransferAction } from "./controllers/inferno/transfer.js";
 import { infernoMap } from "./controllers/inferno/infernoMap.js";
 import { infernoNeighbours } from "./controllers/inferno/infernoNeighbours.js";
 import { infernoView } from "./controllers/inferno/infernoView.js";
+import { infernoPit } from "./controllers/inferno/pitState.js";
 import { wastelandDevAttack, wastelandHelp, wastelandState } from "./controllers/wasteland/wasteland.js";
-import { wastelandAttackStart, wastelandYardView } from "./controllers/wasteland/wastelandAttack.js";
+import { wastelandAnswer, wastelandAttackStart, wastelandYardView } from "./controllers/wasteland/wastelandAttack.js";
 import { yardRoute } from "./controllers/yard/yardRoute.js";
 import { hccPeek } from "./controllers/yard/hccPeek.js";
 import { getNeighbours } from "./controllers/maproom/getNeighbours.js";
@@ -263,6 +264,7 @@ router.post("/api/:apiVersion/bm/inferno/korath/seen", apiVersion, verifyUserAut
 router.post("/api/:apiVersion/bm/inferno/attack/start", apiVersion, verifyUserAuth, verifyAccountStatus, logRequest, infernoAttackStart);
 router.get("/api/:apiVersion/bm/inferno/map", apiVersion, verifyUserAuth, verifyAccountStatus, infernoMap);
 router.get("/api/:apiVersion/bm/inferno/neighbours", apiVersion, verifyUserAuth, verifyAccountStatus, infernoNeighbours);
+router.get("/api/:apiVersion/bm/inferno/pit", apiVersion, verifyUserAuth, verifyAccountStatus, infernoPit);
 router.post("/api/:apiVersion/bm/inferno/view", apiVersion, verifyUserAuth, verifyAccountStatus, infernoView);
 router.post("/api/:apiVersion/bm/inferno/load", apiVersion, verifyUserAuth, verifyAccountStatus, infernoLoad);
 router.post("/api/:apiVersion/bm/inferno/transfer", apiVersion, verifyUserAuth, verifyAccountStatus, logRequest, yardRoute(infernoTransferAction));
@@ -309,6 +311,8 @@ router.get("/api/:apiVersion/bm/wasteland/state", apiVersion, verifyUserAuth, ve
 router.post("/api/:apiVersion/bm/wasteland/help", apiVersion, verifyUserAuth, verifyAccountStatus, logRequest, wastelandHelp);
 // Its attacks: the start (`controllers/wasteland/wastelandAttack.ts`); `/base/save` lands them (`wastelandLanding.ts`).
 router.post("/api/:apiVersion/bm/wasteland/attack/start", apiVersion, verifyUserAuth, verifyAccountStatus, logRequest, wastelandAttackStart);
+// The player's answer to Frostmaw after a landed attack (owner, 13 Dec 2026): trash talk makes the next yard angry.
+router.post("/api/:apiVersion/bm/wasteland/answer", apiVersion, verifyUserAuth, verifyAccountStatus, logRequest, wastelandAnswer);
 // A yard's View (owner, 12 Dec 2026): the yard as the next attack would find it, to look at only; reads only.
 router.get("/api/:apiVersion/bm/wasteland/view", apiVersion, verifyUserAuth, verifyAccountStatus, wastelandYardView);
 // DEV only, never mounted in production: a stand-in Wasteland attack until the fight's own route exists.

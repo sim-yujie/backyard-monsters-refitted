@@ -2,6 +2,7 @@ import type { BaseLoadResponse, BuildingData, Resources } from "@/api/types";
 import { MUSHROOM_TYPE } from "@/game/combat/rules/damagePercent";
 import { landFeatureEffect, landFeatureOf, type LandFeatureId } from "@/game/combat/rules/landFeatures";
 import { caveState, caveYardMargin } from "@/game/inferno/cave";
+import { pitYardMargin } from "@/game/inferno/pitText";
 import { frostChainOf, frostWatchMargin } from "@/game/raid/frostChain";
 import { riftYardMargin } from "@/game/wasteland/riftSpot";
 import { ArtState, buildingName, maxHealth, resolveArt } from "./buildingArt";
@@ -395,6 +396,8 @@ export const readYard = (response: BaseLoadResponse, options: ReadYardOptions = 
     kind === "main" ? frostWatchMargin(frostChainOf(response)) : 0,
     // The Frostmaw portal stands far out north of the plot (`game/wasteland/FrozenRift.ts`).
     kind === "main" && frostChainOf(response)?.rift === true ? riftYardMargin(expansionLevel) : 0,
+    // Moloch's Pit stands north of the Inferno yard's plot (beta 12, `game/inferno/pitText.ts`).
+    inferno && !foreign ? pitYardMargin(expansionLevel) : 0,
   );
   const bounds = yardBounds(expansionLevel, {
     wild,

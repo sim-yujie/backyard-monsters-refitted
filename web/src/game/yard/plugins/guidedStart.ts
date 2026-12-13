@@ -3,6 +3,7 @@ import type { Onboarding } from "@/api/types";
 import { guideBus, GuideScreen } from "@/game/guide/guideBus";
 import { guideSkippable, noteGuideSkip } from "@/game/guide/guideSkip";
 import { housedCount } from "@/game/monsters/housing";
+import { isTouchDevice } from "@/game/touchDevice";
 import { walkIntoHousing, type MonsterWalkIn } from "@/game/guide/MonsterWalkIn";
 import { StagedRaidLayer } from "@/game/guide/StagedRaidLayer";
 import { SPAWN_DISTANCE } from "@/game/guide/stagedRaid";
@@ -377,6 +378,7 @@ export class GuidedStartRunner {
       menuOpen: this.menuOpen,
       picked,
       cardShown: findTarget(`${TutTarget.BUILD_CARD}${build.type}`) !== null,
+      touch: isTouchDevice(),
     });
     // A desktop places with a click and shows no Build here: point at the building in hand.
     const here = micro.key !== "place" || findTarget(TutTarget.BUILD_HERE) !== null;

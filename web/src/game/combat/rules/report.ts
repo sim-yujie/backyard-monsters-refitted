@@ -41,6 +41,7 @@ export const MONSTER_NAMES: Readonly<Record<string, string>> = {
   IC6: "Grokus",
   IC7: "Sabnox",
   IC8: "King Wormzer",
+  IC9: "Gobbard",
 };
 
 /** A monster's display name, or its id when the table has none. */

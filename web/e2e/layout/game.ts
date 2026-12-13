@@ -418,6 +418,33 @@ export const openFriendsScreen = async (page: Page): Promise<boolean> => {
   return true;
 };
 
+/**
+ * The Friends screen with counts on its Requests and Gifts tabs (patch 11.4,
+ * Pixelses: the counts pushed Find out of the window). A fresh account has
+ * none, so the list's answer is given 4 requests and 24 gifts (Pixelses'
+ * screenshot) while the screen opens. Phone layouts keep their own sheet: no
+ * way in there.
+ */
+export const openFriendsScreenWithCounts = async (page: Page): Promise<boolean> => {
+  const size = page.viewportSize();
+  if (!size || size.width <= 620 || size.height <= 500) return false;
+  const list = (url: URL): boolean => url.pathname.endsWith("/bm/friends");
+  await page.route(list, async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as Record<string, unknown>;
+    await route.fulfill({ response, json: { ...body, requestsIn: 4, giftsWaiting: 24 } });
+  });
+  try {
+    if (!(await openFriendsScreen(page))) return false;
+    // Both counts must show, or the case would check nothing: a fault, not a skip.
+    const counts = page.locator(".overlay__layer .friends-screen .friends-tabs__count:not([hidden])");
+    await counts.nth(1).waitFor({ state: "visible", timeout: BUSY_PAGE_TIMEOUT });
+    return true;
+  } finally {
+    await page.unroute(list);
+  }
+};
+
 /** The own yard is still up (Build pressable); reloads once if not. */
 export const yardIsUp = async (page: Page): Promise<boolean> => {
   const build = page.locator('.yard-dock__button[data-dock="build"]:not([disabled])');
@@ -779,6 +806,38 @@ export const openFrostReveal = async (page: Page): Promise<boolean> => {
   return true;
 };
 
+/**
+ * Frostmaw's word after a Frozen Wasteland battle (owner, 12 Dec 2026), in
+ * Moloch's Descent popup: his longest line and the player's two answers
+ * after a clear (owner, 13 Dec 2026), one OK after a loss, or his line as an
+ * angry yard's battle starts, from
+ * the build's preview (`__frostmawDialogue`); its buttons close it.
+ */
+export const openFrostmawDialogue = async (
+  page: Page,
+  look: "modern" | "classic",
+  moment: "mapCleared" | "yardLost" | "angryStart" = "mapCleared",
+): Promise<boolean> => {
+  const opened = await page.evaluate(
+    ([which, when]) => {
+      const open = (globalThis as Record<string, unknown>)["__frostmawDialogue"];
+      if (typeof open !== "function") return false;
+      const shut = (open as (moment: string, look: string) => unknown)(when, which);
+      (globalThis as Record<string, unknown>)["__repeatSheetClose"] = shut;
+      return typeof shut === "function";
+    },
+    [look, moment] as const,
+  );
+  if (!opened) return false;
+  await page.locator(".overlay__layer .inferno-popup--frostmaw").first().waitFor({ timeout: 10_000 });
+  await page
+    .waitForFunction(() => [...document.querySelectorAll(".overlay__layer .inferno-popup--frostmaw img")].every((image) => (image as HTMLImageElement).complete), null, {
+      timeout: 10_000,
+    })
+    .catch(() => undefined);
+  return true;
+};
+
 /** A battle event clear's pick pop-up (beta 10), from the build's preview (`__clearPick`). */
 export const openClearPick = async (page: Page, state: "pick" | "crystal" = "pick"): Promise<boolean> => {
   const opened = await page.evaluate((which) => {
@@ -1009,5 +1068,40 @@ export const openWastelandRoom = async (page: Page, look: "modern" | "classic"):
   }, look);
   if (!opened) return false;
   await page.locator(".overlay__layer .wl-room .wl-room__card .wl-card__go").first().waitFor({ timeout: 20_000 });
+  return true;
+};
+
+/**
+ * Moloch's pit raid alert (beta 12), from the build's preview
+ * (`__raidAlert(0, 0, "pit")`): his title and the 90% rule line.
+ */
+export const openPitAlert = async (page: Page): Promise<boolean> => {
+  const opened = await page.evaluate(() => {
+    const open = (globalThis as Record<string, unknown>)["__raidAlert"];
+    if (typeof open !== "function") return false;
+    const shut = (open as (champion: number, level: number, frost: string) => unknown)(0, 0, "pit");
+    (globalThis as Record<string, unknown>)["__repeatSheetClose"] = shut;
+    return typeof shut === "function";
+  });
+  if (!opened) return false;
+  await page.locator(".overlay__layer .raid-alert--inferno").first().waitFor({ timeout: 10_000 });
+  return true;
+};
+
+/**
+ * Moloch's Pit's floor window (beta 12) at its busiest, from the build's
+ * preview (`__pitWindow(4)`): four floors cleared, floor 5 next with its
+ * reward, five locked. Closed by `closeAll` the way it opened.
+ */
+export const openPitWindow = async (page: Page): Promise<boolean> => {
+  const opened = await page.evaluate(() => {
+    const open = (globalThis as Record<string, unknown>)["__pitWindow"];
+    if (typeof open !== "function") return false;
+    const shut = (open as (cleared: number) => unknown)(4);
+    (globalThis as Record<string, unknown>)["__repeatSheetClose"] = shut;
+    return typeof shut === "function";
+  });
+  if (!opened) return false;
+  await page.locator(".overlay__layer .pit-window").first().waitFor({ timeout: 10_000 });
   return true;
 };

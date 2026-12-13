@@ -22,6 +22,8 @@ import { visibleCredits } from "../../services/user/shinyLock.js";
 import { FilterFrontendKeys } from "../../utils/FrontendKey.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import type { KoaController } from "../../utils/KoaController.js";
+import { readInfernoProgress } from "../../services/inferno/infernoProgress.js";
+import { pitViewOf, underHallLevelOf } from "../../services/inferno/pit.js";
 import { awaitOwnLanding } from "../../services/base/awaitOwnLanding.js";
 import { countInfernoRaidSession } from "../../services/raids/infernoRaid.js";
 import { settleRaidOnYardLoad, type YardLoadRaid } from "../../services/raids/raidFlow.js";
@@ -123,6 +125,8 @@ export const loadInfernoYard = async (
     infernolevel: infernoYardLevel(yard),
     infernopoints: infernoYardPoints(yard),
     lastraid: readSchedule(yard.aiattacks).lastRaidId ?? "",
+    // Moloch's Pit (beta 12): sealed or open, and its floors.
+    pit: pitViewOf(await readInfernoProgress(em, user.userid), underHallLevelOf(yard.buildingdata)),
   };
 };
 

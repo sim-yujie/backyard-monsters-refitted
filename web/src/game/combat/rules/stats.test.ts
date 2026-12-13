@@ -106,7 +106,8 @@ describe("monsterStat", () => {
 
   it("reads 0 for a monster the table does not hold", () => {
     expect(monsterStat("C999", "damage", 1)).toBe(0);
-    expect(monsterIds()).toHaveLength(27);
+    // 27, and Gobbard (IC9, beta 12).
+    expect(monsterIds()).toHaveLength(28);
   });
 });
 

@@ -746,6 +746,32 @@ export const monsterStats: MonsterStatsMap = {
       hResource: [127500, 142800, 174000, 210000, 273000, 361200],
     },
   },
+
+  // Gobbard (beta 12, Moloch's Pit floor 10): the revamp's first new Inferno
+  // monster, a siege-mortar toad with no Flash original. Level 1 only for now
+  // (no academy ladder); its unlock is the pit's (`PitConfig.ts` PIT_MONSTER_1),
+  // never the Strongbox's, so `resource`/`time` stay 0. It lobs a magma blob
+  // 240 out at any building, over walls, splashing the buildings round where it
+  // lands (`GOBBARD_ID`, `combat/rules/stats.ts`). attackDelay 90: a slow mortar.
+  IC9: {
+    resource: 0,
+    time: 0,
+    trainingCosts: [],
+    props: {
+      range: [240],
+      speed: [1.3],
+      health: [1300],
+      damage: [700],
+      attackDelay: [90],
+      cTime: [1800],
+      cResource: [90000],
+      cStorage: [80],
+      bucket: [80],
+      targetGroup: [1],
+      hTime: [540],
+      hResource: [27000],
+    },
+  },
 };
 
 export const mr3MonsterStats: MR3MonsterStatsMap = {
@@ -1188,6 +1214,24 @@ export const mr3MonsterStats: MR3MonsterStatsMap = {
       targetGroup: [1],
       hTime: [2025],
       hResource: [318750, 357000, 435000, 525000, 682500, 903000],
+    },
+  },
+
+  // Gobbard (beta 12): Map Room 3's x3 hatch, x0.75 heal, as Sabnox's.
+  IC9: {
+    props: {
+      range: [240],
+      speed: [1.3],
+      health: [1300],
+      damage: [700],
+      attackDelay: [90],
+      cTime: [5400],
+      cResource: [270000],
+      cStorage: [80],
+      bucket: [80],
+      targetGroup: [1],
+      hTime: [1350],
+      hResource: [67500],
     },
   },
 };

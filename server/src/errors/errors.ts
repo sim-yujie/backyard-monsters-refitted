@@ -1051,7 +1051,12 @@ export type InfernoAttackRefusal =
   | "outOfRange"
   | "ownerOnline"
   | "kindNotReady"
-  | "lastAttackLanding";
+  | "lastAttackLanding"
+  | "pitSealed"
+  | "notPitFloor"
+  | "floorClosed"
+  | "pitDone"
+  | "notNextFloor";
 
 const INFERNO_ATTACK_REFUSAL_MESSAGES: Record<InfernoAttackRefusal, string> = {
   caveClosed: "Moloch's cave has not opened all the way yet.",
@@ -1074,6 +1079,12 @@ const INFERNO_ATTACK_REFUSAL_MESSAGES: Record<InfernoAttackRefusal, string> = {
   kindNotReady: "That kind of Inferno attack is not open yet.",
   // `lastAttackLandingErr`'s rule: the last attack on that yard has not landed yet.
   lastAttackLanding: "Your last attack there is still being worked out. Try again in a minute.",
+  // Moloch's Pit (beta 12, `services/inferno/pit.ts`).
+  pitSealed: "Moloch's Pit is still sealed. Hold off his pit raid to open it.",
+  notPitFloor: "That is not a floor of Moloch's Pit.",
+  floorClosed: "That floor of Moloch's Pit is not open yet.",
+  pitDone: "You have cleared every open floor of Moloch's Pit. More floors are coming.",
+  notNextFloor: "Only the next floor of Moloch's Pit can be attacked.",
 };
 
 /**
