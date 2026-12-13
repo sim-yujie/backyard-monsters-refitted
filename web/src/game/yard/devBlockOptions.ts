@@ -7,6 +7,8 @@ import type { TierArt } from "./buildingArtTiers";
  * shows without the switch). Off in production builds and when the address has no `blocks`. Made by
  * `art-samples/b12-iblock/blocks-r2/make_game.py`; once the owner picks, the pick is wired as the real look and this
  * file and the options folder go.
+ * Round 3 (13 Dec 2026, owner: "4 and 5 look too similar"): `?blocks=l1`, `l2` or `l3` shows a whole new ladder,
+ * where Blocks 4 and 5 each change material and silhouette (`art-samples/b12-iblock/blocks-r3/make_game.py`).
  */
 const OPTIONS: Readonly<Record<string, { modern: readonly TierArt[]; classic: readonly TierArt[] }>> = {
   // OPTIONS-DATA (make_game.py)
@@ -52,6 +54,40 @@ const OPTIONS: Readonly<Record<string, { modern: readonly TierArt[]; classic: re
     classic: [
       { from: 4, top: ["options/top.ke4.png", -19, -26], shadow: ["shadow.3.v2.jpg", -20, -1], lift: 0, destroyed: { top: ["top.k4.destroyed.png", -20, -6], shadow: ["shadow.3.v2.jpg", -20, -1] } },
       { from: 5, top: ["options/top.ke5.png", -20, -29], shadow: ["shadow.3.v2.jpg", -20, -1], lift: 0, destroyed: { top: ["top.k4.destroyed.png", -20, -6], shadow: ["shadow.3.v2.jpg", -20, -1] } },
+    ],
+  },
+  // LADDERS-DATA (blocks-r3/make_game.py)
+  // Ladder 1: Bone to Magma (round 3)
+  l1: {
+    modern: [
+      { from: 4, top: ["options/top.l14@2x.webp", -20, -28], shadow: ["shadow.3d4.jpg", -21, -4], lift: 0, destroyed: { top: ["top.3d4.destroyed@2x.webp", -20, -6], shadow: ["shadow.3d4.destroyed.jpg", -17, 7] } },
+      { from: 5, top: ["options/top.l15@2x.webp", -20, -28], shadow: ["shadow.3d4.jpg", -21, -4], lift: 0, destroyed: { top: ["top.3d4.destroyed@2x.webp", -20, -6], shadow: ["shadow.3d4.destroyed.jpg", -17, 7] } },
+    ],
+    classic: [
+      { from: 4, top: ["options/top.kl14.png", -20, -28], shadow: ["shadow.3.v2.jpg", -20, -1], lift: 0, destroyed: { top: ["top.k4.destroyed.png", -20, -6], shadow: ["shadow.3.v2.jpg", -20, -1] } },
+      { from: 5, top: ["options/top.kl15.png", -20, -28], shadow: ["shadow.3.v2.jpg", -20, -1], lift: 0, destroyed: { top: ["top.k4.destroyed.png", -20, -6], shadow: ["shadow.3.v2.jpg", -20, -1] } },
+    ],
+  },
+  // Ladder 2: Teal stone to Red-hot iron (round 3)
+  l2: {
+    modern: [
+      { from: 4, top: ["options/top.l24@2x.webp", -20, -24], shadow: ["shadow.3d4.jpg", -21, -4], lift: 0, destroyed: { top: ["top.3d4.destroyed@2x.webp", -20, -6], shadow: ["shadow.3d4.destroyed.jpg", -17, 7] } },
+      { from: 5, top: ["options/top.l25@2x.webp", -19, -27], shadow: ["shadow.3d4.jpg", -21, -4], lift: 0, destroyed: { top: ["top.3d4.destroyed@2x.webp", -20, -6], shadow: ["shadow.3d4.destroyed.jpg", -17, 7] } },
+    ],
+    classic: [
+      { from: 4, top: ["options/top.kl24.png", -20, -24], shadow: ["shadow.3.v2.jpg", -20, -1], lift: 0, destroyed: { top: ["top.k4.destroyed.png", -20, -6], shadow: ["shadow.3.v2.jpg", -20, -1] } },
+      { from: 5, top: ["options/top.kl25.png", -19, -27], shadow: ["shadow.3.v2.jpg", -20, -1], lift: 0, destroyed: { top: ["top.k4.destroyed.png", -20, -6], shadow: ["shadow.3.v2.jpg", -20, -1] } },
+    ],
+  },
+  // Ladder 3: Deepstone to Sunforge (round 3)
+  l3: {
+    modern: [
+      { from: 4, top: ["options/top.l34@2x.webp", -19, -27], shadow: ["shadow.3d4.jpg", -21, -4], lift: 0, destroyed: { top: ["top.3d4.destroyed@2x.webp", -20, -6], shadow: ["shadow.3d4.destroyed.jpg", -17, 7] } },
+      { from: 5, top: ["options/top.l35@2x.webp", -19, -25], shadow: ["shadow.3d4.jpg", -21, -4], lift: 0, destroyed: { top: ["top.3d4.destroyed@2x.webp", -20, -6], shadow: ["shadow.3d4.destroyed.jpg", -17, 7] } },
+    ],
+    classic: [
+      { from: 4, top: ["options/top.kl34.png", -19, -27], shadow: ["shadow.3.v2.jpg", -20, -1], lift: 0, destroyed: { top: ["top.k4.destroyed.png", -20, -6], shadow: ["shadow.3.v2.jpg", -20, -1] } },
+      { from: 5, top: ["options/top.kl35.png", -19, -25], shadow: ["shadow.3.v2.jpg", -20, -1], lift: 0, destroyed: { top: ["top.k4.destroyed.png", -20, -6], shadow: ["shadow.3.v2.jpg", -20, -1] } },
     ],
   },
 };

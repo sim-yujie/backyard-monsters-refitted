@@ -42,5 +42,5 @@ for L in b.OPTIONS:
                 + "    ],\n    classic: [\n" + "".join(f"      {r},\n" for r in cls) + "    ],\n  },\n")
 ts = b.ROOT / "web/src/game/yard/devBlockOptions.ts"
 s = ts.read_text()
-s = re.sub(r"  // OPTIONS-DATA \(make_game.py\)\n(?:.*\n)*?(?=\};)", "  // OPTIONS-DATA (make_game.py)\n" + "".join(rows), s)
+s = re.sub(r"  // OPTIONS-DATA \(make_game.py\)\n(?:.*\n)*?(?=  // LADDERS-DATA|\};)", "  // OPTIONS-DATA (make_game.py)\n" + "".join(rows), s)
 ts.write_text(s)

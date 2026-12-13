@@ -1,0 +1,26 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files). Do not write code.
+
+This is a CONCEPT SHEET for new art in the isometric strategy game Backyard Monsters Revamped. The attached images are REAL game art:
+- ref-overworld-modern.png and ref-overworld-flash.png: the NORMAL world's wall block, levels 1 to 5 (Modern 3D look and old Flash look). THIS IS THE YARDSTICK: every level is a completely different MATERIAL that you recognise at a glance even at tiny size: 1 a wooden crate, 2 grey concrete, 3 white patterned stone, 4 bright gold with gold pyramid spikes, 5 black diamond rock. Each step changes colour, value and surface totally.
+- ref-inferno-blocks1-3.png: the Inferno's wall BLOCK (the monsters' underground lava world) today, levels 1-3 (clean 3D renders, 3x): 1 a low mound of lava rock, 2 a low dark stone slab with a cross, 3 a grey steel cube with 3x3 steel pyramid spikes on top. Also completely different from each other.
+- base-l3.png: the Inferno level 3 block alone, enlarged 4x: the exact camera and square footprint every new level keeps.
+- ref-underhall7-10.png: the Inferno's town hall (the Under Hall) levels 7-10, the approved "Rising Forge" look the blocks stand beside (blackened riveted steel, brass and copper, teal stone, bone horns, orange lava glow).
+
+The Inferno Block now goes to levels 4 and 5. The owner REJECTED the last designs because "4 and 5 look too similar, same for 3 and 4. Compare to how drastic the changes are for overworld." A level 4 that is "level 3 plus rivets/bands/grilles" FAILS. A level 5 that is "level 4 plus more" FAILS.
+So each LADDER below (level 3 -> 4 -> 5) changes, at EVERY step, BOTH:
+- the MATERIAL (a different main colour and value: e.g. grey steel -> warm gold-brass -> glossy black obsidian; you must be able to tell the level from the colour alone at 44 px), and
+- the SILHOUETTE (different top shape: spikes, crenellations, horns, crystal crown, a different height).
+
+Invent THREE ladders of your own (one per row), each different from these already-tried ladders: brass -> obsidian, bone -> magma, teal stone -> red-hot iron. Every level 4 and every level 5 must be a new material (no two of your six blocks the same material, none of them grey steel) and a new top silhouette, all in the Inferno's style (lava, obsidian, basalt, iron, brass, copper, bone, teal stone, magma glow). Make each step at least as big as the overworld's crate -> concrete -> patterned stone -> gold -> black diamond. Under each ladder's cells nothing is written; in your final text answer give each row's name and one line per level.
+
+Canvas 1536x1024 landscape, a grid of 3 rows x 3 columns of equal cells (512x341 each), all blocks at the SAME scale (each block about 230 px wide, the size base-l3.png's block is): each row is one ladder; column 1 = the level 3 block exactly as it is (copy it from base-l3.png, same size), column 2 = that ladder's level 4, column 3 = its level 5.
+
+Rules for every block (follow all):
+- A Block is one square wall segment; in the game many stand side by side in long walls, touching each other. So levels 4 and 5 stay on EXACTLY level 3's square footprint, same camera, same width and the same bottom corners as base-l3.png. Nothing may stick out sideways past the cube's outline (it would poke into the next block); extra parts go on the faces or UP. Total height at most about 1.45x level 3's.
+- It must read at game size, where a block is only about 44 px wide: one bold material per level, few big readable parts with strong value contrast, not fine noise.
+- Same 3D artist, same finish as the real blocks in ref-inferno-blocks1-3.png: crisp clean stylised 3D game render, smooth slightly bevelled shapes, thin bright bevel highlights, soft warm key light from the upper left, right faces in readable medium shade, the game's isometric view (square seen corner-on, two side faces showing almost equally, looking down about 35 degrees). No outline, no cel shading, no painterly strokes, not a cartoon.
+- Glow only from lava and hot metal (orange, yellow, red), contained, no halo on the background. NO neon, no purple, no cyan or blue magic glow. No floating sparks.
+- No ground, no grass, no cast shadow, no base plate, no text, no labels, no grid lines, no frames.
+
+The whole sheet on a flat solid magenta (#FF00FF) background.
+Save the final PNG as sheet.png in the current working directory.
