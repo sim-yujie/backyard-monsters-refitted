@@ -8,7 +8,7 @@ The web client shows painted portraits for monsters and champions wherever a por
 
 | Set | Source painting | Published files (`web/public/portraits/`) |
 | --- | --- | --- |
-| 26 monsters: C1-C17, C19, IC1-IC8 | 1264x848 on a painted grey ground | `<id>.webp` card, 360x240; `<id>-icon.webp`, 112 px square around the creature |
+| 27 monsters: C1-C17, C19, IC1-IC9 (Gobbard, IC9, painted by Codex in the same style, `art-samples/gobbard-card/`, which also makes his Classic files) | 1264x848 on a painted grey ground | `<id>.webp` card, 360x240; `<id>-icon.webp`, 112 px square around the creature |
 | Champions G1-G4, levels 1-6 | 1024 square, background cut out | `G<n>-L<l>.webp`, 176 px, whole frame; `G<n>-L<l>-icon.webp`, 72 px, trimmed to the creature |
 | Krallen (G5) | one painting | `G5.webp` and `G5-icon.webp`, used at every level |
 
