@@ -23,6 +23,12 @@ import type { YardKind } from "./buildingCosts";
  * Every picture is twice as wide as it is tall (the footprint diamond's
  * ellipse) with the ring's outer edge at {@link RUNE_FILL} of its width, so a
  * ring's on-screen size is the footprint's width times {@link RUNE_REACH}.
+ *
+ * Each ring stays inside its own footprint (owner, Review Desk 13 Dec 2026:
+ * "Smaller", rings overlapped on a crowded yard): the biggest ellipse that
+ * fits a footprint diamond is {@link RUNE_MAX_REACH} of its width, and
+ * footprints never overlap, so neither do two buildings' rings; side by side
+ * at rune 4 their edges just touch (only the faint glow past the edge meets).
  */
 
 const ASSET_ROOT = artUrl("/assets/buildings/brimstonerunes/");
@@ -40,8 +46,14 @@ const SIZES: Readonly<Record<number, "s" | "l">> = {
 /** The ring's outer edge across a picture, as a share of the picture's width. */
 export const RUNE_FILL = 0.84;
 
-/** The ring's outer width as a share of the footprint box's width, by rune 1 to 4. */
-export const RUNE_REACH: readonly number[] = [0.86, 0.92, 0.98, 1.04];
+/** The widest ellipse inside a footprint diamond, as a share of its box's width (1/√2). */
+export const RUNE_MAX_REACH = Math.SQRT1_2;
+
+/**
+ * The ring's outer width as a share of the footprint box's width, by rune 1
+ * to 4: each inside {@link RUNE_MAX_REACH} (was 0.86 to 1.04 before 13 Dec).
+ */
+export const RUNE_REACH: readonly number[] = [0.64, 0.66, 0.68, 0.7];
 
 export interface RuneArt {
   readonly url: string;

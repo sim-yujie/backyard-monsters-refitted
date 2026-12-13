@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setClassicLook } from "@/game/classicLook";
-import { RUNE_FILL, RUNE_REACH, runeArtFor, runePulse } from "./runeArt";
+import { RUNE_FILL, RUNE_MAX_REACH, RUNE_REACH, runeArtFor, runePulse } from "./runeArt";
 
 const ASSETS = resolve(__dirname, "../../../../server/public");
 
@@ -74,16 +74,19 @@ describe("runeArtFor", () => {
     setClassicLook(false);
   });
 
-  it("sizes the ring by the footprint and grows it a little each level", () => {
+  it("sizes the ring inside the footprint and grows it a little each level", () => {
     const widths = [1, 2, 3, 4].map(
       (level) => runeArtFor(21, level, "inferno", TOWER_BOX)!.width,
     );
     for (let i = 1; i < 4; i++)
       expect(widths[i]).toBeGreaterThan(widths[i - 1]!);
-    // The ring's own edge (not the picture's) at rune 1 hugs the footprint, at rune 4 just past it.
+    // The ring's own edge (not the picture's) stays inside the footprint
+    // diamond at every level, so two neighbours' rings never overlap; rune 4
+    // nearly fills it.
     expect(widths[0]! * RUNE_FILL).toBeCloseTo(TOWER_BOX * RUNE_REACH[0]!);
-    expect(widths[3]! * RUNE_FILL).toBeGreaterThan(TOWER_BOX);
-    expect(widths[3]! * RUNE_FILL).toBeLessThan(TOWER_BOX * 1.15);
+    for (const width of widths)
+      expect(width * RUNE_FILL).toBeLessThanOrEqual(TOWER_BOX * RUNE_MAX_REACH);
+    expect(widths[3]! * RUNE_FILL).toBeGreaterThan(TOWER_BOX * 0.95 * RUNE_MAX_REACH);
     const hall = runeArtFor(14, 2, "inferno", 320)!;
     expect(
       hall.width / runeArtFor(21, 2, "inferno", TOWER_BOX)!.width,
