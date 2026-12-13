@@ -262,6 +262,9 @@ import { mountYardPlugins, type YardSceneControls } from "@/game/yard/yardPlugin
 import "@/game/yard/plugins";
 import { devStats } from "../devDetails";
 import { GOLDEN_POP_SECONDS } from "@/game/yard/YardTurkeys";
+import { SMOOTH_NOTE_MS, SmoothGuard, smoothReportWords, windowCoverWatch } from "@/game/smooth/smoothGuard";
+import { yardLookQuality } from "@/game/smooth/yardLook";
+import { reportGraphicsProblem } from "@/game/graphicsLog";
 
 /**
  * How long the golden-turkey popup waits: the turkey's whole golden hop plays
@@ -450,6 +453,8 @@ export const yardDockOptions = (target: ViewTarget | null, actions: YardDockActi
 
 /** How often the open panel's countdowns are refreshed. */
 const UI_TICK_SECONDS = 1;
+/** A frame this soon after the camera moved is part of a pan (ms), for the smoothness guard. */
+const SMOOTH_PAN_MS = 400;
 
 /** The notice key of the empty-outpost hint. */
 const OUTPOST_HINT_NOTICE = "outpost-empty";
@@ -482,6 +487,15 @@ const ZOOM_STEP = 1.5;
 export class YardScene implements Scene {
   private readonly renderer = new YardRenderer();
   private readonly notices = new Notices();
+  /**
+   * The smoothness guard (patch 11.6, `game/smooth/`): a yard that stays under ~20 fps for 10 s
+   * turns its weather to Clear, then its look to Low, and says so once a step.
+   */
+  private smooth: SmoothGuard | null = null;
+  /** The yard on show has loaded: the guard may count its frames (after its own settling time). */
+  private smoothReady = false;
+  /** When the camera last moved (ms, `performance.now()`): a pan in progress counts for the guard. */
+  private movedAt = -Infinity;
 
   private camera: Camera | null = null;
   private context: SceneContext | null = null;
@@ -709,6 +723,7 @@ export class YardScene implements Scene {
 
   async enter(context: SceneContext): Promise<void> {
     this.context = context;
+    this.smooth = this.makeSmoothGuard(context);
     if (import.meta.env.DEV) {
       // For film scripts: open a building's pop-up by id, centred on screen.
       (window as unknown as { __yardSelect?: (id: number) => boolean }).__yardSelect = (id) => {
@@ -1066,6 +1081,9 @@ export class YardScene implements Scene {
   }
 
   exit(): void {
+    this.smooth?.stop();
+    this.smooth = null;
+    this.smoothReady = false;
     this.withdrawYardView?.();
     this.withdrawYardView = null;
     this.releaseReload?.();
@@ -1199,6 +1217,7 @@ export class YardScene implements Scene {
     if (camera) {
       if (camera.dirty) {
         camera.dirty = false;
+        this.movedAt = started;
         this.renderer.root.scale.set(camera.zoom);
         this.renderer.root.position.set(
           -camera.position.x * camera.zoom,
@@ -1253,8 +1272,50 @@ export class YardScene implements Scene {
       this.refreshStatus();
     }
 
+    this.smooth?.frame(this.smoothCounts(started));
+
     // Exponential moving average: one slow frame should show, not dominate.
     this.frameCostMs += (performance.now() - started - this.frameCostMs) * 0.1;
+  }
+
+  /**
+   * Whether this frame is one the smoothness guard counts: the yard loaded and shown as itself (not
+   * the planner, not Daydream), and the player panning, or the living yard's weather moving.
+   */
+  private smoothCounts(now: number): boolean {
+    if (!this.smoothReady || !this.camera || this.planner || this.yardView) return false;
+    if (this.renderer.view !== YardView.ISO) return false;
+    return now - this.movedAt < SMOOTH_PAN_MS || this.renderer.ambientState.isActive;
+  }
+
+  /**
+   * The yard's steps (`game/smooth/smoothGuard.ts`): the weather to Clear where the living yard
+   * shows a weather (and no story storm holds it), then the look to Low. Both show at once through
+   * the renderer's own watch on the marks (`YardRenderer.unwatchSmooth`).
+   */
+  private makeSmoothGuard(context: SceneContext): SmoothGuard {
+    const guard = new SmoothGuard({
+      scene: "yard",
+      changes: (step) => {
+        if (step === "weather") {
+          const ambient = this.renderer.ambientState;
+          return ambient.isActive && ambient.weatherNow !== "clear" && !this.renderer.frostStorm && !this.renderer.frostSnow;
+        }
+        return step === "low" && yardLookQuality() !== "low";
+      },
+      apply: () => undefined,
+      notify: (text) => this.notices.show("smooth-guard", text, { level: "info", timeoutMs: SMOOTH_NOTE_MS }),
+      report: (step, verdict) => reportGraphicsProblem("smooth-step", `yard ${step}`, smoothReportWords("yard", step, verdict)),
+      covered: windowCoverWatch(() => context.overlay.content),
+    });
+    if (import.meta.env.DEV) {
+      // For the browser checks and film scripts: take the next step now, as a slow yard would.
+      (window as unknown as { __smoothStep?: () => boolean }).__smoothStep = () =>
+        guard.stepDown({ fps: 0, slowShare: 0, judgedMs: 0 });
+      // And the living yard itself, to film a storm whitening the ground from the start.
+      (window as unknown as { __yardAmbient?: () => unknown }).__yardAmbient = () => this.renderer.ambientState;
+    }
+    return guard;
   }
 
   /* ── Loading ────────────────────────────────────────────────────────────── */
@@ -1292,6 +1353,8 @@ export class YardScene implements Scene {
   private async load(): Promise<void> {
     const context = this.context;
     if (!context) return;
+    // A yard loading is not one the guard judges.
+    this.smoothReady = false;
 
     const target = this.target;
     const own = this.own;
@@ -1321,6 +1384,9 @@ export class YardScene implements Scene {
       this.yard = yard;
       this.save = response;
       this.notices.clear("yard-load");
+      // The guard counts from here, after its settling time (the pictures still arrive meanwhile).
+      this.smoothReady = true;
+      this.smooth?.start();
       // Daydream can open now the yard is in (`ambient/yardView.ts`).
       yardViewChanged();
       // The owner's load carries world chat's token and room (#282).

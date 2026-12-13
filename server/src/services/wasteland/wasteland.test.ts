@@ -10,6 +10,7 @@ import {
 import type { FrostWindow } from "../events/eventSchedule/scheduleGame.js";
 import type { FrostChainRecord } from "../raids/frostChain.js";
 import {
+  HELPER_MAX_DAMAGE,
   NO_WASTELAND,
   callRefusal,
   helperShinyFor,
@@ -257,6 +258,35 @@ describe("damage stays, a yard clears once", () => {
     expect(wastelandAfter(allBut("302"), { ...hit, damage: 95 }).mapCleared).toBe(false);
   });
 
+  test("a helper's attack never clears: the yard keeps 89% at most, the call stays (owner, 13 Dec 2026)", () => {
+    const called: WastelandRecord = { ...MAP, call: { baseid: "301", at: DAY5 } };
+    for (const damage of [90, 95, 100]) {
+      const landing = wastelandAfter(called, { ...hit, damage, help: true });
+      expect(landing).toMatchObject({ cleared: false, throneCleared: false, mapCleared: false });
+      expect(landing.record.cleared["301"]).toBeUndefined();
+      expect(landing.record.yards["301"]?.damage).toBe(HELPER_MAX_DAMAGE);
+      expect(landing.record.call).toEqual({ baseid: "301", at: DAY5 });
+    }
+    // Under the cap a help keeps what it did, as any attack.
+    expect(wastelandAfter(called, { ...hit, damage: 60, help: true }).record.yards["301"]?.damage).toBe(60);
+    expect(HELPER_MAX_DAMAGE).toBe(89);
+  });
+
+  test("a helper on the Ice Throne never marks the Krampus; the owner after them does", () => {
+    const held = wastelandAfter(MAP, { ...hit, baseid: THRONE_BASEID, damage: 100, help: true });
+    expect(held.throneCleared).toBe(false);
+    expect(held.record.throneClearedAt).toBeNull();
+    expect(held.record.yards[THRONE_BASEID]?.damage).toBe(89);
+    const finished = wastelandAfter(held.record, { ...hit, baseid: THRONE_BASEID, damage: 91 });
+    expect(finished).toMatchObject({ cleared: true, throneCleared: true });
+    expect(finished.record.throneClearedAt).toBe(DAY5);
+  });
+
+  test("the last yard cleared by a helper is not the map's clear", () => {
+    const allBut = clearedAll(MAP, WASTELAND_SLOTS.map((slot) => slot.baseid).filter((id) => id !== "301"));
+    expect(wastelandAfter(allBut, { ...hit, damage: 100, help: true }).mapCleared).toBe(false);
+  });
+
   test("a new run starts a fresh map, keeping only the Krampus claim", () => {
     const old: WastelandRecord = { ...clearedAll(MAP, ["301"]), throneClearedAt: DAY5, krampusClaimedAt: DAY5 };
     const next = wastelandInRun(old, { startsAt: START + 365 * DAY });
@@ -265,9 +295,9 @@ describe("damage stays, a yard clears once", () => {
   });
 });
 
-describe("the helper's Shiny (owner, 12 Dec 2026: 20% damage or the clear, once per yard, 15 a day)", () => {
+describe("the helper's Shiny (owner, 12-13 Dec 2026: 20 points of damage, once per yard, 15 a day)", () => {
   // A friend's attack that took a called yard from 30% to 50%: 20 points of its own.
-  const help = { isHelp: true, damageBefore: 30, damageAfter: 50, cleared: false, paidForYard: false, paidToday: 0 };
+  const help = { isHelp: true, damageBefore: 30, damageAfter: 50, paidForYard: false, paidToday: 0 };
 
   test("an attack that adds 20 points of damage itself pays; 19 does not", () => {
     expect(helperShinyFor(RUN, help)).toBe(5);
@@ -280,27 +310,33 @@ describe("the helper's Shiny (owner, 12 Dec 2026: 20% damage or the clear, once 
     expect(helperShinyFor(RUN, { ...help, damageBefore: 70, damageAfter: 85 })).toBe(0);
   });
 
-  test("a yard taken 0 to 15 pays nothing; the attack that finishes it off pays, however little it added", () => {
+  test("a yard taken 0 to 15 pays nothing; the clear no longer pays a helper (13 Dec 2026: only the caller clears)", () => {
     expect(helperShinyFor(RUN, { ...help, damageBefore: 0, damageAfter: 15 })).toBe(0);
-    expect(helperShinyFor(RUN, { ...help, damageBefore: 15, damageAfter: 92, cleared: true })).toBe(5);
-    expect(helperShinyFor(RUN, { ...help, damageBefore: 85, damageAfter: 90, cleared: true })).toBe(5);
+    // 85 to 100 in the fight: 15 points of its own, held at 89% on the map, no Shiny.
+    expect(helperShinyFor(RUN, { ...help, damageBefore: 85, damageAfter: 100 })).toBe(0);
+  });
+
+  test("the points are the fight's own, before the 89% cap holds the yard back", () => {
+    // 75 to 100 in the fight is 25 points, though the yard keeps 89% (14 points).
+    expect(helperShinyFor(RUN, { ...help, damageBefore: 75, damageAfter: 100 })).toBe(5);
+    expect(helperShinyFor(RUN, { ...help, damageBefore: 15, damageAfter: 92 })).toBe(5);
   });
 
   test("a yard already paid to this helper pays nothing more, cleared or not", () => {
     expect(helperShinyFor(RUN, { ...help, paidForYard: true })).toBe(0);
-    expect(helperShinyFor(RUN, { ...help, damageAfter: 95, cleared: true, paidForYard: true })).toBe(0);
+    expect(helperShinyFor(RUN, { ...help, damageAfter: 95, paidForYard: true })).toBe(0);
   });
 
   test("the 4th paid help of the day pays nothing: 3 helps, 15 Shiny a day at most", () => {
     expect(helperShinyFor(RUN, { ...help, paidToday: 2 })).toBe(5);
     expect(helperShinyFor(RUN, { ...help, paidToday: 3 })).toBe(0);
-    expect(helperShinyFor(RUN, { ...help, cleared: true, paidToday: 3 })).toBe(0);
+    expect(helperShinyFor(RUN, { ...help, damageAfter: 100, paidToday: 3 })).toBe(0);
     expect(RUN.helperShiny * RUN.helpsPerDay).toBe(15);
   });
 
   test("a solo attack on the player's own map pays nothing", () => {
     expect(helperShinyFor(RUN, { ...help, isHelp: false })).toBe(0);
-    expect(helperShinyFor(RUN, { ...help, isHelp: false, damageBefore: 0, damageAfter: 100, cleared: true })).toBe(0);
+    expect(helperShinyFor(RUN, { ...help, isHelp: false, damageBefore: 0, damageAfter: 100 })).toBe(0);
   });
 
   test("the dashboard's numbers rule: the Shiny, the helps a day and the damage", () => {

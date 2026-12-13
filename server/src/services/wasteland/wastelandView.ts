@@ -57,9 +57,9 @@ export interface WastelandView {
   readonly friendCalls: readonly FriendCall[];
   /** The Ice Throne: cleared this run, the Krampus claimed, and whether a claim can be made yet. */
   readonly throne: { readonly cleared: boolean; readonly claimed: boolean; readonly claimable: boolean };
-  /** Shiny a friend earns for helping on a called yard: at least `helperMinDamage` points of damage, or the clear. */
+  /** Shiny a friend earns for helping on a called yard: at least `helperMinDamage` points of damage (a helper never clears). */
   readonly helperShiny: number;
-  /** The damage, in points of the yard, a helper's attack must add itself to be paid without clearing it. */
+  /** The damage, in points of the yard, a helper's attack must add itself to be paid. */
   readonly helperMinDamage: number;
   /** Real seconds in one of the run's days, only on a dev server's fast Frostmaw clock (`config/FrostmawDevClock.ts`); absent: a real day. */
   readonly daySeconds?: number;

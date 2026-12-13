@@ -22,9 +22,19 @@ export const YARD_QUIET: Readonly<Record<string, string>> = {
   "bymr.yardWeather": "clear",
 };
 
-export const quietYard = (keys: Readonly<Record<string, string>>): void => {
+/**
+ * web/src/game/smooth/smoothMarks.ts SMOOTH_KEY (patch 11.6). The check's yard is drawn on the
+ * processor and is slow by nature, so the smoothness guard would lower the look and show its note
+ * over the windows being measured. Each page starts as for a player who set both the Weather and
+ * the Quality back themselves this week, which the guard leaves alone.
+ */
+export const SMOOTH_GUARD_KEY = "bymr.smoothGuard";
+
+export const quietYard = (quiet: { readonly keys: Readonly<Record<string, string>>; readonly smoothKey: string }): void => {
   try {
-    for (const [key, value] of Object.entries(keys)) window.localStorage.setItem(key, value);
+    for (const [key, value] of Object.entries(quiet.keys)) window.localStorage.setItem(key, value);
+    const now = Date.now();
+    window.localStorage.setItem(quiet.smoothKey, JSON.stringify({ keptWeather: now, keptQuality: now }));
   } catch {
     // No storage: the yard draws as it would for a player.
   }

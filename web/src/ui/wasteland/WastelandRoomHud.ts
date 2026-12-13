@@ -13,6 +13,7 @@ import {
   yardLine,
   yardName,
 } from "@/game/wasteland/wastelandMap";
+import { HELPER_MAX_DAMAGE, finalBlowWords } from "@/game/wasteland/helperCap";
 import { mayLook } from "@/game/wasteland/wastelandLook";
 import { gameIconUrl } from "@/ui/gameIcon";
 import { resourceAmount } from "@/ui/resourceIcon";
@@ -457,7 +458,8 @@ export class WastelandRoomHud {
       // The same words as the View's title (review r1): the damage is the yard's, kept between attacks.
       // Two lines: the damage, then when it clears.
       const line = el("p", "wl-card__line wl-card__line--damage");
-      line.append(el("span", "", `${yard.damage ?? 0}% destroyed (saved)`), el("span", "", "Clears at 90%"));
+      // A helper stops at 89%: only the caller clears it (owner, 13 Dec 2026).
+      line.append(el("span", "", `${yard.damage ?? 0}% destroyed (saved)`), el("span", "", own ? "Clears at 90%" : `Helpers stop at ${HELPER_MAX_DAMAGE}%`));
       body.append(bar, line);
     } else if (yard.status === "cleared" || (yard.status === "locked" && needs.length === 0)) {
       body.append(el("p", "wl-card__line", yardLine(state, yard)));
@@ -492,7 +494,19 @@ export class WastelandRoomHud {
     }
     if (actions.childElementCount > 0) body.append(actions);
     if (own && yard.status === "open") {
-      body.append(el("p", "wl-card__note", state.call?.baseid === yard.baseid ? `Called: a friend who deals ${state.helperMinDamage}% damage or finishes it off earns ${state.helperShiny} Shiny.` : "Friends who help earn Shiny."));
+      body.append(
+        el(
+          "p",
+          "wl-card__note",
+          state.call?.baseid === yard.baseid
+            ? `Called: a friend who deals ${state.helperMinDamage}% damage earns ${state.helperShiny} Shiny. Only you can clear it.`
+            : "Friends who help earn Shiny. Only you can clear it.",
+        ),
+      );
+    }
+    // The helper's Help card (owner, 13 Dec 2026): they weaken the yard, their friend finishes it.
+    if (!own && yard.status === "open" && state.call?.baseid === yard.baseid) {
+      body.append(el("p", "wl-card__note", `${finalBlowWords(state.owner?.username)} Deal ${state.helperMinDamage}% for ${state.helperShiny} Shiny.`));
     }
     panel.setContent(body);
     return panel;
@@ -506,7 +520,7 @@ export class WastelandRoomHud {
       const row = el("div", "wl-call");
       row.append(
         el("span", "wl-call__name", call.username),
-        el("span", "wl-call__line", `Needs help · +${state.helperShiny} Shiny`),
+        el("span", "wl-call__line", `Weaken their yard · +${state.helperShiny} Shiny`),
         this.callView(call),
         button("Help", "btn btn--primary wl-call__go", () => void this.actions.openFriend(call).then((fresh) => fresh && this.setState(fresh))),
       );

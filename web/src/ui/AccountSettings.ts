@@ -19,6 +19,7 @@
 
 import { reduceEffects, setReduceEffects } from "@/game/attack/juice";
 import { setWeatherChoice, WEATHER_CHOICES, weatherChoice, type WeatherChoice } from "@/game/yard/ambient/weather";
+import { smoothQualityLowered, smoothWeatherClear } from "@/game/smooth/smoothMarks";
 import {
   LOOK_CHOICES,
   lookChoice,
@@ -172,6 +173,8 @@ export const SETTINGS_TEXT = {
     snowstorm: "Snowstorm",
   } as Record<WeatherChoice, string>,
   weatherHint: "Auto changes by itself, with the time of year.",
+  /** The smoothness guard set the yard's weather to Clear (patch 11.6, `game/smooth/`). */
+  weatherHintSmooth: "Set to Clear to keep the game smooth. Pick a weather to change it.",
   weatherSoundsLabel: "Weather sounds",
   weatherSoundsHint: "Soft rain, wind and night sounds in your yard, at the sound volume.",
   downloadLabel: "Quality",
@@ -191,6 +194,8 @@ export const SETTINGS_TEXT = {
   downloadHintTouchHigh: "On phones and tablets, High uses lighter monsters.",
   /** A level safe mode put the game on (`game/safeMode.ts`), not picked. */
   downloadHintSafeMode: "Lowered because loading failed twice. Pick a level to change it.",
+  /** A level the smoothness guard put the yard or Map Room 2 on (patch 11.6, `game/smooth/`), not picked. */
+  downloadHintSmooth: "Lowered to keep the game smooth. Pick a level to change it.",
 } as const;
 
 /** "You can change your username again on 3 Mar 2027." for the cooldown line. */
@@ -862,8 +867,9 @@ const yardSection = (): HTMLElement => {
     "settings-weather",
     SETTINGS_TEXT.weatherLabel,
     WEATHER_CHOICES.map((choice) => [choice, SETTINGS_TEXT.weather[choice]] as const),
-    weatherChoice(),
-    SETTINGS_TEXT.weatherHint,
+    // Clear while the smoothness guard holds it there, so any pick (Auto again too) is a change.
+    smoothWeatherClear() ? "clear" : weatherChoice(),
+    smoothWeatherClear() ? SETTINGS_TEXT.weatherHintSmooth : SETTINGS_TEXT.weatherHint,
   );
   weather.select.addEventListener("change", () => {
     const saved = setWeatherChoice(weather.select.value as WeatherChoice);
@@ -925,15 +931,18 @@ const downloadRow = (): HTMLElement[] => {
     option.textContent = text;
     select.append(option);
   }
-  select.value = downloadQuality();
+  // Low while the smoothness guard holds the yard or the map lower, so picking the old level is a change.
+  const smooth = smoothQualityLowered();
+  select.value = smooth ? "low" : downloadQuality();
   row.append(words, select);
   const hint = document.createElement("p");
   hint.className = "field__hint";
   hint.id = "settings-quality-hint";
   hint.setAttribute("aria-live", "polite");
   const chosen = qualityChoice();
-  hint.textContent =
-    safeModeCap() === select.value && (chosen ?? deviceDefaultQuality()) !== select.value
+  hint.textContent = smooth
+    ? SETTINGS_TEXT.downloadHintSmooth
+    : safeModeCap() === select.value && (chosen ?? deviceDefaultQuality()) !== select.value
       ? // Lower than the choice or the device's default: safe mode's cap.
         SETTINGS_TEXT.downloadHintSafeMode
       : select.value === "medium" && chosen === null

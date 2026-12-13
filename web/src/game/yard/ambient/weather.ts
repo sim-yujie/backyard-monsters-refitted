@@ -1,3 +1,4 @@
+import { playerPickedSmoothSetting, smoothWeatherClear } from "@/game/smooth/smoothMarks";
 import { devWeather } from "./devOverrides";
 
 /**
@@ -61,9 +62,23 @@ export const weatherChoice = (): WeatherChoice => {
   return (choice ??= savedWeatherChoice());
 };
 
-/** The player picks (Settings): saved, and shown at once. True if it was saved. */
+/**
+ * The pick the yard shows: `?yardweather=` in a development build, else Clear while the smoothness
+ * guard holds this device's weather there (patch 11.6, `smooth/smoothMarks.ts`), else the pick.
+ */
+export const shownWeatherChoice = (): WeatherChoice => {
+  const dev = devWeather();
+  if (isChoice(dev)) return dev;
+  return smoothWeatherClear() ? "clear" : weatherChoice();
+};
+
+/**
+ * The player picks (Settings): saved, and shown at once. True if it was saved. The pick wins over
+ * the smoothness guard's Clear (patch 11.6).
+ */
 export const setWeatherChoice = (next: WeatherChoice, store: Storage | null = storage()): boolean => {
   choice = next;
+  playerPickedSmoothSetting("weather", store);
   let saved = false;
   try {
     if (next === "auto") store?.removeItem(WEATHER_KEY);

@@ -112,11 +112,12 @@ export const wastelandLevelGroup = (type: number): WastelandLevelGroup =>
 
 /**
  * Shiny a friend earns when their attack on a yard of a player who called for
- * help deals at least {@link WASTELAND_HELPER_MIN_DAMAGE} points of damage or
- * clears it (owner, 8 Dec 2026: "a helper gets a small Shiny reward"; 12 Dec
- * 2026: "helpers earn shiny if they deal at least 20% damage or they finished
- * off the yard. Each yard pays a given helper once. Yes max 25 shiny a day").
- * Once per yard per friend.
+ * help deals at least {@link WASTELAND_HELPER_MIN_DAMAGE} points of damage
+ * (owner, 8 Dec 2026: "a helper gets a small Shiny reward"; 12 Dec 2026:
+ * "helpers earn shiny if they deal at least 20% damage [...] Each yard pays a
+ * given helper once. Yes max 25 shiny a day"). Once per yard per friend. The
+ * clear no longer pays a helper: since 13 Dec 2026 only the caller can clear
+ * (a helper's attack stops at 89%, `wasteland.ts` `HELPER_MAX_DAMAGE`).
  */
 export const WASTELAND_HELPER_SHINY = 5;
 
@@ -129,10 +130,10 @@ export const WASTELAND_HELPS_PER_DAY = 3;
 
 /**
  * The damage, in percentage points of the yard, a helper's attack must add
- * itself to earn {@link WASTELAND_HELPER_SHINY} without clearing the yard
- * (owner, 12 Dec 2026: "helpers earn shiny if they deal at least 20% damage
- * or they finished off the yard"). This attack's own share: the yard's damage
- * after it less the damage earlier attacks left, not the yard's total.
+ * itself to earn {@link WASTELAND_HELPER_SHINY} (owner, 12 Dec 2026:
+ * "helpers earn shiny if they deal at least 20% damage"). This attack's own
+ * share: the yard's damage at the fight's end less the damage earlier attacks
+ * left, not the yard's total.
  */
 export const WASTELAND_HELPER_MIN_DAMAGE = 20;
 

@@ -45,6 +45,11 @@ export type FrostmawMoment =
   | "yardWon"
   /** A Wasteland battle's end that left its yard standing. Every time. */
   | "yardLost"
+  /**
+   * A friend's help that took a called yard to 89%, where helpers stop (owner,
+   * 13 Dec 2026: only the caller clears it). Every time. One OK, no answers.
+   */
+  | "yardWeakened"
   /** A Wasteland battle's end that cleared a Keep (ring 4 of 5). Every time (six on a map). */
   | "keepCleared"
   /** A Wasteland battle's end that cleared the Ice Throne. Once a map. */
@@ -55,13 +60,14 @@ export type FrostmawMoment =
   | "wastelandStart";
 
 /** The moments after a Wasteland battle. */
-export type WastelandEndMoment = "yardWon" | "yardLost" | "keepCleared" | "throneCleared" | "mapCleared";
+export type WastelandEndMoment = "yardWon" | "yardLost" | "yardWeakened" | "keepCleared" | "throneCleared" | "mapCleared";
 
 /** The moments after a Wasteland battle that cleared its yard: where the player answers him ({@link FROSTMAW_ANSWERS}). */
-export type WastelandClearMoment = Exclude<WastelandEndMoment, "yardLost">;
+export type WastelandClearMoment = Exclude<WastelandEndMoment, "yardLost" | "yardWeakened">;
 
 /** Whether the player answers him at this end: only after a clear (owner, 13 Dec 2026). */
-export const isClearMoment = (moment: WastelandEndMoment): moment is WastelandClearMoment => moment !== "yardLost";
+export const isClearMoment = (moment: WastelandEndMoment): moment is WastelandClearMoment =>
+  moment !== "yardLost" && moment !== "yardWeakened";
 
 /** What Frostmaw says at each moment: one or two short lines. */
 export const FROSTMAW_LINES: Readonly<Record<FrostmawMoment, readonly string[]>> = {
@@ -72,10 +78,22 @@ export const FROSTMAW_LINES: Readonly<Record<FrostmawMoment, readonly string[]>>
   step5: ["Now you know my name.", "Winter is not over yet."],
   yardWon: ["One camp. I have plenty more."],
   yardLost: ["Run home and warm up.", "Come back with more monsters."],
+  // The caller's name in place of "Your friend" when it is known ({@link yardWeakenedLines}).
+  yardWeakened: ["Weakened, not beaten.", "Your friend still has to face me."],
   keepCleared: ["You broke a Keep.", "The Throne will not be so easy."],
   throneCleared: ["Fine. Keep the chair.", "Winter comes back every year."],
   mapCleared: ["Every camp in my Wasteland, flattened.", "Enjoy the quiet. It won't last."],
   wastelandStart: ["Welcome to my backyard.", "Mind the ice."],
+};
+
+/**
+ * His words to a helper who weakened a friend's yard, with the caller's
+ * player name (owner, 13 Dec 2026: "Change 'your friend' to the actual
+ * username"); with no name, {@link FROSTMAW_LINES}' "Your friend".
+ */
+export const yardWeakenedLines = (name?: string | null): readonly string[] => {
+  const who = typeof name === "string" ? name.trim() : "";
+  return who === "" ? FROSTMAW_LINES.yardWeakened : [FROSTMAW_LINES.yardWeakened[0]!, `${who} still has to face me.`];
 };
 
 /** The player's two answers after a Wasteland battle: at most about 25 characters each. */
