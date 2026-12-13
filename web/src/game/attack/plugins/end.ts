@@ -35,7 +35,9 @@ import { INFERNO_YARD, MAIN_YARD, outpostTarget } from "@/game/yard/ownYards";
 import { eventYardLandedOf } from "@/api/eventYards";
 import { noteEventYardLanded } from "@/game/eventYards/eventYardAttack";
 import { eventYardResult } from "@/ui/eventYards/yardEventUi";
-import { wastelandLandedOf } from "@/api/wastelandAttack";
+import { answerFrostmaw, wastelandLandedOf, type WastelandLanded } from "@/api/wastelandAttack";
+import { frostmawSaying, landingMoment } from "@/game/raid/frostmawVoice";
+import { frostmawDialogue } from "@/ui/frostmaw/frostmawDialogue";
 import { noteWastelandLanded } from "@/game/wasteland/wastelandAttack";
 import { monsterName } from "@/ui/attack/ArmyPanel";
 import { EndAttackPanel, type SaveFailure, type SavedInfo } from "@/ui/attack/EndAttackPanel";
@@ -231,6 +233,8 @@ export interface EndPluginDeps {
   readonly nameOf?: (id: string) => string;
   /** The takeover routes; the real ones by default. */
   readonly takeover?: TakeoverCalls;
+  /** Sends the player's answer to Frostmaw after a Wasteland attack; the real route by default. */
+  readonly answerFrostmaw?: typeof answerFrostmaw;
 }
 
 /**
@@ -536,6 +540,30 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
     };
 
     /**
+     * Frostmaw's word on a landed Frozen Wasteland attack, once (owner, 12 Dec
+     * 2026: "after a battle is completed just like moloch's lines in the
+     * descent yards"): Moloch's popup with his face and line, over the end
+     * panel once both the landing and the panel are there.
+     */
+    let wastelandLanded: WastelandLanded | null = null;
+    let stopFrostmaw: (() => void) | null = null;
+    const playWasteland = (landed?: WastelandLanded | null): void => {
+      if (landed) wastelandLanded = landed;
+      if (!wastelandLanded || !panel || stopFrostmaw || tornDown || leaving) return;
+      const landedNow = wastelandLanded;
+      // The player's answer (owner, 13 Dec 2026): the server decides what it does (trash talk: the next
+      // yard is angry). A failed send changes nothing on screen: the battle is over either way.
+      const attackid = landedNow.attackid ?? Number(target.load?.attackid);
+      const send = deps.answerFrostmaw ?? answerFrostmaw;
+      const onAnswer = (pick: "trash" | "polite"): void => {
+        if (!Number.isSafeInteger(attackid) || attackid <= 0) return;
+        send(landedNow.baseid, attackid, pick).catch((err: unknown) => console.warn("Frostmaw's answer was not sent", err));
+      };
+      const popup = frostmawDialogue(modal, frostmawSaying(landingMoment(landedNow)), onAnswer);
+      stopFrostmaw = () => popup.close();
+    };
+
+    /**
      * Why the attack saved no Repeat plan, or null: the server says the camp
      * was already damaged (patch 8.2), or a Map Room 2 camp was bombed with no
      * monster and no champion flung (the server keeps a plan from any fling,
@@ -561,7 +589,11 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
         noteEventYardLanded(landed);
         if (landed) eventExtra = eventYardResult(landed);
       }
-      if (target.wasteland) noteWastelandLanded(wastelandLandedOf(response));
+      if (target.wasteland) {
+        const landed = wastelandLandedOf(response);
+        noteWastelandLanded(landed);
+        playWasteland(landed);
+      }
       const takeover = takeoverChanceOf(target, response, payload);
       const landing = infernoTribe ? tribeLandingOf(response) : null;
       const player = infernoPlayer ? playerLandingOf(response) : null;
@@ -737,6 +769,7 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
       });
       creditHud();
       playDescent();
+      playWasteland();
     };
 
     /** Opens the panel once nothing on screen is still playing out, or the wait runs out. */
@@ -791,6 +824,7 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
       offer?.destroy();
       offer = null;
       stopDescentResult?.();
+      stopFrostmaw?.();
       tornDown = true;
       page.window.removeEventListener("pagehide", onPageHide);
       unsubscribe();

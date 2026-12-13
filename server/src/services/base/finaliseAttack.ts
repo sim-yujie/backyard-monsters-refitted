@@ -40,7 +40,7 @@ import { attackerSessionKey } from "./attackSession.js";
 import { awaitOwnLanding } from "./awaitOwnLanding.js";
 import { finaliseExpiredRowlessAttacks, finaliseRowlessAttacksOf } from "./finaliseRowlessAttack.js";
 import { endAttackSession, readAttackSession } from "./attackSessionStore.js";
-import { buildingDataWithout, spendFlung, type SourceCell } from "./combat/abandonedAttack.js";
+import { buildingDataWithout, spendFlung, withoutRefusedDrops, type SourceCell } from "./combat/abandonedAttack.js";
 import { battleReplayInput, foughtLoot } from "./combat/battle.js";
 import { isReplayDeferred, isReplayWorkerLoadError, replayAbandonedInWorker } from "./combat/replayRunner.js";
 import { attackLootOf, bankAttackLoot } from "./combat/attackLoot.js";
@@ -411,6 +411,9 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
     tick: checkpoint.fightOn ? checkpoint.tick : MAX_CHECKPOINT_TICK,
     left: options.left ?? true,
     fightOn: true,
+    // Only a Repeat's checkpoint is the server's own (never a client's): its
+    // plan was held to the drop rule before it ran (patch 11.4).
+    serverPlan: checkpoint.fightOn === true,
   });
   if (!input) {
     await discardCheckpoint(basesaveid);
@@ -661,7 +664,8 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
         yard: defender,
         attacker,
         session,
-        input: { ...input, tick: outcome.tick },
+        // The battle as fought: without any drop it refused (patch 11.4).
+        input: { ...input, log: withoutRefusedDrops(input.log, outcome.refusedDrops), tick: outcome.tick },
         report: landedReport,
         damageBefore,
         damageAfter: landedDamage,

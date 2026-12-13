@@ -14,6 +14,7 @@ import {
 } from "./attackLoot.js";
 import { fallenIn } from "./bunkerGarrison.js";
 import { stampPlays } from "./rulesStamp.js";
+import { dropCheckConfig } from "../../../config/CombatConfig.js";
 
 /**
  * The battle an attack fought, as the server works it out (issue #23, C3).
@@ -106,10 +107,16 @@ export interface BattleAttacker extends LootAttacker {
  * either and landed after the Frostmaw event (its frost defences and the
  * owned Krampus) was merged in. So does the Frostmaw merge's own,
  * `6c06b68b18898d29`: an attack started on it and landed after the
- * Wasteland's frost bunkers (12 Dec 2026) went in. So does the same with the
- * frost bunkers, `3786c1502abf5f77`, in each list below: the bigger Inferno
- * yard (beta 12: the Under Hall's health at levels 7-10, the Compound's level
- * 6 room at 1,500) and beta 12's Brimstone runes replaced it.
+ * Wasteland's frost bunkers (12 Dec 2026) went in. So does patch 11.3 as it
+ * went live, `3786c1502abf5f77` (the frost bunkers), in each list below: an
+ * attack started on it and landed after patch 11.4's real "Aerial Defense
+ * first" for Fomor went live, or after the bigger Inferno yard (beta 12: the
+ * Under Hall's health at levels 7-10, the Compound's level 6 room at 1,500)
+ * and beta 12's Brimstone runes went in. So do patch 11.4 as it went live,
+ * `e44cabcd987c9e9c` (Fomor's "Aerial Defense first"), and beta 12's before
+ * main's 11.4 was merged back, `3337ce6a175ddb8c` (the bigger Inferno yard
+ * and the Brimstone runes): an attack started on either and landed after the
+ * two came together.
  */
 const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
   "92ea2dbbfe06531c",
@@ -135,6 +142,8 @@ const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
   "cdae5a3832b6b6e9",
   "6c06b68b18898d29",
   "3786c1502abf5f77",
+  "e44cabcd987c9e9c",
+  "3337ce6a175ddb8c",
 ];
 
 /**
@@ -163,8 +172,11 @@ const WHOLE_HEALTH_RULES_SINCE_8_7: readonly string[] = [
  * pathing flood's speed-up, `cdae5a3832b6b6e9`, which the Frostmaw event's
  * merge (9 Dec 2026) replaced, and the Frostmaw merge's own,
  * `6c06b68b18898d29`, which the Wasteland's frost bunkers (12 Dec 2026)
- * replaced, and the frost bunkers' own, `3786c1502abf5f77`, which beta 12's
- * Brimstone runes replaced. Every older version raises on the fraction, beta 10's before main's 9.4 was
+ * replaced, and patch 11.3's as it went live, `3786c1502abf5f77`, which
+ * patch 11.4's real "Aerial Defense first" for Fomor and beta 12's Brimstone
+ * runes replaced, and patch 11.4's as it went live, `e44cabcd987c9e9c`, and
+ * beta 12's before main's 11.4 was merged back, `3337ce6a175ddb8c`, which the
+ * two together replaced. Every older version raises on the fraction, beta 10's before main's 9.4 was
  * merged back (`1fcca3d9e14dafab`) too. When a later change moves the version
  * again, list the one it replaces here (and in
  * {@link WHOLE_HEALTH_RULES_SINCE_8_7}).
@@ -185,6 +197,8 @@ const WHOLE_ZOMBIE_HEALTH_RULES_SINCE_9_4: readonly string[] = [
   "cdae5a3832b6b6e9",
   "6c06b68b18898d29",
   "3786c1502abf5f77",
+  "e44cabcd987c9e9c",
+  "3337ce6a175ddb8c",
 ];
 
 /**
@@ -215,9 +229,12 @@ const POWERLESS_KORATH_RULES_9_6: readonly string[] = ["8021e5803bbdf2e4"];
  * pathing flood's speed-up, `cdae5a3832b6b6e9`: the Frostmaw event's merge
  * (9 Dec 2026) replaced them, and the Frostmaw merge's own,
  * `6c06b68b18898d29`, which the Wasteland's frost bunkers (12 Dec 2026)
- * replaced, and the frost bunkers' own, `3786c1502abf5f77`, which beta 12's
- * Brimstone runes replaced. When a later change moves the version again,
- * list the one it replaces here.
+ * replaced, and patch 11.3's as it went live, `3786c1502abf5f77`, which
+ * patch 11.4's real "Aerial Defense first" for Fomor and beta 12's Brimstone
+ * runes replaced, and patch 11.4's as it went live, `e44cabcd987c9e9c`, and
+ * beta 12's before main's 11.4 was merged back, `3337ce6a175ddb8c`, which the
+ * two together replaced. When a later change moves the version again, list
+ * the one it replaces here.
  */
 const WALL_STOPS_CHASE_RULES_10_2: readonly string[] = [
   "15009a6a1f6fa5ab",
@@ -226,6 +243,8 @@ const WALL_STOPS_CHASE_RULES_10_2: readonly string[] = [
   "cdae5a3832b6b6e9",
   "6c06b68b18898d29",
   "3786c1502abf5f77",
+  "e44cabcd987c9e9c",
+  "3337ce6a175ddb8c",
 ];
 
 /**
@@ -235,8 +254,11 @@ const WALL_STOPS_CHASE_RULES_10_2: readonly string[] = [
  * merged, `dfe1f6888b18c567`, and the same after the pathing flood's speed-up
  * (no route moved), `cdae5a3832b6b6e9`, which the Frostmaw event's merge
  * (9 Dec 2026) replaced, and the Frostmaw merge's own, `6c06b68b18898d29`,
- * which the Wasteland's frost bunkers (12 Dec 2026) replaced, and the frost
- * bunkers' own, `3786c1502abf5f77`, which beta 12's Brimstone runes
+ * which the Wasteland's frost bunkers (12 Dec 2026) replaced, and patch
+ * 11.3's as it went live, `3786c1502abf5f77`, which patch 11.4's real
+ * "Aerial Defense first" for Fomor and beta 12's Brimstone runes replaced, and
+ * patch 11.4's as it went live, `e44cabcd987c9e9c`, and beta 12's before
+ * main's 11.4 was merged back, `3337ce6a175ddb8c`, which the two together
  * replaced, so an attack started on any of them and landed after keeps it.
  * When a later change moves the version again, list the one it replaces here.
  */
@@ -245,7 +267,22 @@ const FOOTPRINT_CELLS_RULES: readonly string[] = [
   "cdae5a3832b6b6e9",
   "6c06b68b18898d29",
   "3786c1502abf5f77",
+  "e44cabcd987c9e9c",
+  "3337ce6a175ddb8c",
 ];
+
+/**
+ * The older rules versions that already make Fomor's "Aerial Defense first"
+ * habit real (patch 11.4, owner's pick A, 12 Dec 2026, reported by Nikoooo;
+ * `BattleOptions.fomorAerialFirst`): patch 11.4's as it went live,
+ * `e44cabcd987c9e9c`, which beta 12's Brimstone runes (merged with 11.4)
+ * replaced. An attack started under any older rules, patch 11.3's
+ * `3786c1502abf5f77` and beta 12's before main's 11.4 was merged back,
+ * `3337ce6a175ddb8c`, among them, replays with the habit as the nudge it was,
+ * as it was fought. When a later change moves the version again, list the one
+ * it replaces here.
+ */
+const FOMOR_AERIAL_FIRST_RULES: readonly string[] = ["e44cabcd987c9e9c"];
 
 /**
  * The older rules versions that already fight Krallen by patch 8.6's rules
@@ -286,6 +323,7 @@ export const battleReplayInput = ({
   descentYard,
   frostmaw,
   fightOn,
+  serverPlan,
 }: {
   flinglog: unknown;
   session: AttackSession | null;
@@ -299,6 +337,12 @@ export const battleReplayInput = ({
   frostmaw?: boolean;
   /** A Repeat attack fights on past `tick` (`AbandonedInput.fightOn`, bug #77). */
   fightOn?: boolean;
+  /**
+   * The log is a Repeat attack's own plan, written by the server and held to
+   * the drop rule before it ran (`planCheck.ts`): its drops are not checked
+   * again (`AbandonedInput.checkDrops`).
+   */
+  serverPlan?: boolean;
 }): AbandonedInput | null => {
   const log = parseFlingLog(flinglog);
   if (!log) return null;
@@ -319,6 +363,10 @@ export const battleReplayInput = ({
   // with the grid laid out from each building's anchor cell and creeps cutting
   // wall corners, as it was fought.
   const footprintCells = rulesNow || stampIn(FOOTPRINT_CELLS_RULES);
+  // Fomor's "Aerial Defense first" made real (patch 11.4): an attack started
+  // under these rules or `FOMOR_AERIAL_FIRST_RULES`; one started under any
+  // older ones replays with the habit as the nudge it was.
+  const fomorAerialFirst = rulesNow || stampIn(FOMOR_AERIAL_FIRST_RULES);
   const fighter: LootAttacker = {
     academy,
     champion: attacker.champion ?? null,
@@ -385,6 +433,18 @@ export const battleReplayInput = ({
     // a wall's corner (owner, 9 Dec 2026) only in an attack started under
     // these rules.
     footprintCells,
+    // Fomor goes for a standing Aerial Defense first when he has the habit
+    // (patch 11.4) only in an attack started under these rules.
+    fomorAerialFirst,
+    // Every drop is held to the game's drop rule at its own tick (patch 11.4,
+    // sec-audit fix 1), and a refused one noted against the attacker, except
+    // a Repeat's own plan, which `planCheck.ts` held to it before it ran, and
+    // while `COMBAT_DROP_CHECK=off` (`CombatConfig.ts`).
+    ...(dropCheckConfig.on &&
+      serverPlan !== true && {
+        checkDrops: true,
+        ...(session && { dropsBy: { userid: session.attackerid, attackid: session.attackid } }),
+      }),
   };
 };
 

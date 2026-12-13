@@ -149,6 +149,25 @@ describe("the Suspicious play tab", () => {
     expect(row.textContent).toContain("97% with no mouse movement");
   });
 
+  it("shows the drops on buildings the server refused (patch 11.4) when the scan has any", async () => {
+    answers["GET /admin/suspicious"] = [
+      200,
+      {
+        error: 0,
+        ...answer({
+          scan: {
+            ...answer().scan!,
+            result: result({ drops: [{ userid: 945, check: "refusedDrops", why: "3 drops on buildings refused in 1 attack" }] }),
+          },
+        }),
+      },
+    ];
+    await mount();
+    expect(document.body.textContent).toContain("Drops on buildings refused");
+    const row = document.querySelector('.sus-row[data-player="945"]')!;
+    expect(row.textContent).toContain("3 drops on buildings refused in 1 attack");
+  });
+
   it("sends a bot check only on the second press, with the row's why, then shows it waiting", async () => {
     const { said } = await mount();
     const button = document.querySelector<HTMLButtonElement>('.sus-row[data-player="3159"] [data-action="bot-check"]')!;

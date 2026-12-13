@@ -183,6 +183,17 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
       return modal ? previewFrostReveal(modal) : null;
     };
   });
+  // Frostmaw's word after a Frozen Wasteland battle in Moloch's popup (owner, 12 Dec 2026):
+  // `__frostmawDialogue(moment?, look?)`, his longest line by default.
+  void import("@/ui/frostmaw/frostmawDialoguePreview").then(({ previewFrostmawDialogue }) => {
+    (globalThis as Record<string, unknown>)["__frostmawDialogue"] = (
+      moment?: Parameters<typeof previewFrostmawDialogue>[1],
+      look?: "modern" | "classic",
+    ) => {
+      const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+      return modal ? previewFrostmawDialogue(modal, moment, look) : null;
+    };
+  });
   // "Call the repairman!" at its busiest count (owner, 9 Dec 2026): `__damageWindow(count?)`.
   void import("@/ui/yard/damageWindowPreview").then(({ previewDamageWindow }) => {
     (globalThis as Record<string, unknown>)["__damageWindow"] = (count?: number) => {

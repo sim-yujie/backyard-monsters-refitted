@@ -51,7 +51,13 @@ const fakeRedis = {
   },
   srem: async (key: string, member: string) => (sets.get(key)?.delete(member) ? 1 : 0),
   smembers: async (key: string) => [...(sets.get(key) ?? [])],
+  // Raw commands (`refusedDropsStore.ts`), kept as sent.
+  send: async (command: string, args: string[]) => {
+    sent.push([command, ...args]);
+    return "OK";
+  },
 };
+const sent: string[][] = [];
 
 /* ── Rows ───────────────────────────────────────────────────────────────── */
 
@@ -70,6 +76,7 @@ const usage: Record<string, any>[] = [];
 let usageFails = false;
 
 const reset = () => {
+  sent.length = 0;
   usage.length = 0;
   usageFails = false;
   store.clear();
@@ -261,6 +268,7 @@ const { defenceReplayLoadKey, defenceReplayLoadOf, keepDefenceReplayLoad } = awa
   "../defences/defenceReplayLoad.js"
 );
 const { decodeReplay } = await import("../defences/defenceReplayStore.js");
+const { dropCheckConfig } = await import("../../config/CombatConfig.js");
 const { defenceReplayInput } = await import("../defences/recordDefenceReplay.js");
 
 const LOG = {
@@ -1625,5 +1633,57 @@ describe("a phone put to sleep mid-fight (owner's fix A, patch 10.2)", () => {
     const landed = await landCheckpointedAttack(BASESAVEID, "auto-attack", { left: false, recordPlan: false, repeat: true });
     expect(landed.status).toBe("finalised");
     expect(store.has(landedResultKey("yard", ATTACKER, BASESAVEID))).toBe(false);
+  }, REPLAY_TIMEOUT_MS);
+});
+
+describe("a drop on a building (patch 11.4, owner's fix 1 on desk card sec-audit)", () => {
+  beforeEach(() => {
+    dropCheckConfig.on = true;
+  });
+  afterEach(() => {
+    dropCheckConfig.on = false;
+  });
+
+  /** The sandbox yard's Town Hall, as the audit's crafted request aimed at one. */
+  const hall = Object.values(sandbox.buildingdata as Record<string, { t: number; X: number; Y: number }>).find(
+    (building) => building.t === 14
+  )!;
+  /** One Pokey on open ground, as the game takes it. */
+  const open = { kind: "fling" as const, t: 80, x: -700, y: 300, r: 100, monsters: { C1: 1 } };
+  /** A hundred on the Town Hall, which the game never sends. */
+  const onHall = { kind: "fling" as const, t: 120, x: hall.X, y: hall.Y, r: 100, monsters: { C1: 100 } };
+  const housedLeft = () =>
+    Number((userSave.monsters as { housed: { C1: number } }).housed.C1) +
+    Number((outpost.monsters as { housed: { C1: number } }).housed.C1);
+
+  test("checkpointed, then left: the finaliser fights the battle without it, spends it, and notes it", async () => {
+    await arm({ flinglog: { ...LOG, events: [open, onHall] } });
+    expect(await finaliseAbandonedAttack(BASESAVEID, "test")).toBe("finalised");
+
+    // The battle the open-ground drop alone fights, and the report tells only of it.
+    const fought = landedBattle({ ...LOG, events: [open] });
+    expect(defender.buildinghealthdata).toEqual(fought.buildinghealthdata);
+    expect(defender.damage).toBe(Math.trunc(fought.damage));
+    expect(defender.attackreport).not.toContain(`(${hall.X}, ${hall.Y})`);
+    // The monsters sent are spent all the same, as the page spent them.
+    expect(housedLeft()).toBe(350 - 101);
+    // One refused drop for this attack, in the Suspicious play report's counts.
+    const day = new Date().toISOString().slice(0, 10);
+    expect(sent).toContainEqual(["HSET", `refused-drops:day:${day}`, `${ATTACKER}:${ATTACK_ID}`, "1"]);
+  }, REPLAY_TIMEOUT_MS);
+
+  test("a drop on open ground only: nothing refused, nothing noted", async () => {
+    await arm({ flinglog: { ...LOG, events: [open] } });
+    expect(await finaliseAbandonedAttack(BASESAVEID, "test")).toBe("finalised");
+    expect(defender.buildinghealthdata).toEqual(landedBattle({ ...LOG, events: [open] }).buildinghealthdata);
+    expect(sent.filter(([, key]) => key?.startsWith("refused-drops:"))).toEqual([]);
+  }, REPLAY_TIMEOUT_MS);
+
+  test("COMBAT_DROP_CHECK=off: the drop is fought, as before patch 11.4 (the way back)", async () => {
+    dropCheckConfig.on = false;
+    await arm({ flinglog: { ...LOG, events: [open, onHall] } });
+    expect(await finaliseAbandonedAttack(BASESAVEID, "test")).toBe("finalised");
+    expect(defender.buildinghealthdata).toEqual(landedBattle({ ...LOG, events: [open, onHall] }).buildinghealthdata);
+    expect(sent).toEqual([]);
   }, REPLAY_TIMEOUT_MS);
 });
