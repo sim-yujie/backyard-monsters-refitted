@@ -26,6 +26,11 @@ export default tseslint.config(
     languageOptions: { globals: globals.node },
   },
   {
+    // The frame-rate scripts (perf/) run under Node and drive a test browser; parts run in the page.
+    files: ["perf/**/*.mjs"],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
+  },
+  {
     // The layout check (e2e/layout) runs under Node, and its measuring
     // functions run in the page.
     files: ["e2e/**/*.ts"],

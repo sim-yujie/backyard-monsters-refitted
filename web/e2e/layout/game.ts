@@ -7,7 +7,7 @@ import {
 } from "@playwright/test";
 import { settings } from "./settings";
 import type { Profile } from "./profiles";
-import { YARD_QUIET, quietYard } from "./quietYard";
+import { SMOOTH_GUARD_KEY, YARD_QUIET, quietYard } from "./quietYard";
 
 /**
  * Driving the game for the layout check: sign in, wait for the yard, open and
@@ -87,7 +87,7 @@ export const openGame = async (
       // No storage: the game shows its login screen and boot reports it.
     }
   }, JSON.stringify(session));
-  await context.addInitScript(quietYard, YARD_QUIET);
+  await context.addInitScript(quietYard, { keys: YARD_QUIET, smoothKey: SMOOTH_GUARD_KEY });
   await damageOwnYard(context);
   const page = await context.newPage();
   await page.goto("/");

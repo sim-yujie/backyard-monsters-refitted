@@ -23,7 +23,14 @@ import { deviceMemoryGb, deviceTextureLimit, quality, qualityChoice, readRendere
  * session, on top of the error reporter's own batch caps.
  */
 
-export type GraphicsProblem = "context-lost" | "sheet-failed" | "sheet-cut-failed" | "map-stalled" | "map-low" | "map-plain";
+export type GraphicsProblem =
+  | "context-lost"
+  | "sheet-failed"
+  | "sheet-cut-failed"
+  | "map-stalled"
+  | "map-low"
+  | "map-plain"
+  | "smooth-step";
 
 const PROBLEM_WORDS: Record<GraphicsProblem, string> = {
   "context-lost": "WebGL context lost",
@@ -38,6 +45,9 @@ const PROBLEM_WORDS: Record<GraphicsProblem, string> = {
   "map-low": "map held at Low here, its loading never finished",
   // Patch 9.3: the step below Low.
   "map-plain": "map on plain tiles here, its loading failed at Low too",
+  // Patch 11.6: the smoothness guard lowered the graphics (`smooth/smoothGuard.ts`), once per step,
+  // with the frame rate that made it: the game's only frame-rate record.
+  "smooth-step": "graphics lowered to keep the game smooth",
 };
 
 /** Entries one page load may send. */
