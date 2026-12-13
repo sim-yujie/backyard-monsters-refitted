@@ -499,7 +499,7 @@ export class WastelandRoomHud {
           "p",
           "wl-card__note",
           state.call?.baseid === yard.baseid
-            ? `Called: a friend who deals ${state.helperMinDamage}% damage earns ${state.helperShiny} Shiny. Friends stop at ${HELPER_MAX_DAMAGE}%: you land the final blow.`
+            ? `Called: a friend who deals ${state.helperMinDamage}% damage earns ${state.helperShiny} Shiny. Only you can clear it.`
             : "Friends who help earn Shiny. Only you can clear it.",
         ),
       );

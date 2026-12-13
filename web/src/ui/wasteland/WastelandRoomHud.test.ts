@@ -232,7 +232,7 @@ describe.each(["modern", "classic"] as const)("the map room's HTML, %s", (look) 
     hud.setState({ ...busy(), call: { baseid: "305", at: NOW } });
     hud.select("305");
     expect(document.querySelector(".wl-card__note")!.textContent).toBe(
-      "Called: a friend who deals 20% damage earns 5 Shiny. Friends stop at 89%: you land the final blow.",
+      "Called: a friend who deals 20% damage earns 5 Shiny. Only you can clear it.",
     );
     expect(document.querySelector(".wl-card__line--damage")!.textContent).toContain("Clears at 90%");
     hud.destroy();
