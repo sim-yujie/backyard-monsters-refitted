@@ -33,25 +33,27 @@ export interface PitRaidWave {
 
 /**
  * The pit raid's army, every wave from the north, where the pit opens
- * (IC1 Spurtz, IC2 Zagnoid, IC3 Malphus, IC4 Valgos, IC7 Sabnox): 21
- * monsters, 320 housing space at level 2.
+ * (IC1 Spurtz, IC2 Zagnoid, IC3 Malphus, IC4 Valgos, IC7 Sabnox): 24
+ * monsters, 520 housing space, as big as the Inferno housing a player can
+ * have at Under Hall 3 (owner 13 Dec 2026, desk pit-pick2: "as big as
+ * housing"): one Compound (`COMPOUND_QUANTITY` at UH3) at level 3, the most
+ * UH3 allows, which houses 520 (`HOUSING_BUNKER_CAPACITY`; Housing
+ * Expansion not counted).
  *
- * CHANGED from the draft (§6: 78 monsters, 1,640 space, which was sized for
- * a 50% win). Under the owner's 90% rule the draft army flattened every
- * yard the server's raid fight was tried on: all 38 live UH3 yards and 38 of
- * 40 UH4 yards ended below 5% standing, and so did floors 4-7 (full UH3-UH4
- * builds). This army is held at 100% by a yard built to Under Hall 3's caps
- * (3 Sharpshooter L3, 3 Blast L3, 2 Quake, 1 Magma, ~50 walls, 15 traps, a
- * small garrison: pit floor 4's layout), on every seed tried, and not by a
- * lighter UH3 build (floor 3: ~70%). Against today's live yards (12 Dec,
- * one seed): UH3 14 of 38 win at the first try, UH4 20 of 40, UH5 31 of 35,
- * UH6 21 of 22. Every raid has its own seed, so a retry is a new fight.
+ * History: the draft (§6) had 78 monsters, 1,640 space, sized for a 50% win;
+ * round 1 cut it to 320 (6 Spurtz + 3 Zagnoid / 3 Malphus + 1 Valgos / 2
+ * Zagnoid + 1 Sabnox) because under the 90% rule 1,640 flattened every yard
+ * tried. Round 3 keeps round 1's three-wave shape at the housing's size.
+ * Every raid has its own seed, so a retry is a new fight.
  */
 export const PIT_RAID_WAVES: readonly PitRaidWave[] = [
-  { at: 0, army: { IC1: 6, IC2: 3 } },
-  { at: 40, army: { IC3: 3, IC4: 1 } },
-  { at: 80, army: { IC2: 2, IC7: 1 } },
+  { at: 0, army: { IC1: 9, IC2: 5 } },
+  { at: 40, army: { IC3: 4, IC4: 2 } },
+  { at: 80, army: { IC2: 2, IC7: 2 } },
 ];
+
+/** The pit raid's size in housing space: Under Hall 3's Inferno housing (one level 3 Compound). */
+export const PIT_RAID_SPACE = 520;
 
 /** The raiders' level (draft §6: monster level 2, like a typical UH3 player's). */
 export const PIT_RAID_LEVEL = 2;
@@ -86,11 +88,13 @@ export const PIT_WIN_DAMAGE = 90;
 /**
  * Each floor's loot, every resource alike (Bone, Coal, Sulfur, Magma;
  * draft §7 "Loot per floor, each resource"), paid once in all: what the
- * attacks on it take, and the rest when it is cleared.
+ * attacks on it take, and the rest when it is cleared. Floors 1-10 lowered
+ * to 150K / 300K to fit Inferno storage (owner 13 Dec 2026, desk pit-pick2;
+ * the draft had 400K / 700K); the later bands are still the draft's.
  */
 export const PIT_FLOOR_LOOT_BANDS: readonly { readonly upTo: number; readonly each: number }[] = [
-  { upTo: 5, each: 400_000 },
-  { upTo: 10, each: 700_000 },
+  { upTo: 5, each: 150_000 },
+  { upTo: 10, each: 300_000 },
   { upTo: 15, each: 1_500_000 },
   { upTo: 20, each: 2_500_000 },
   { upTo: 25, each: 3_500_000 },

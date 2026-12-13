@@ -21,7 +21,7 @@ export const previewPit = (cleared: number): PitView => ({
       baseid: String(400 + floor),
       cleared: floor <= cleared,
       best: floor <= cleared ? 100 : floor === cleared + 1 ? 64 : 0,
-      loot: floor <= 5 ? 400_000 : 700_000,
+      loot: floor <= 5 ? 150_000 : 300_000,
       ...(floor === 5 ? { milestone: { shiny: 25, decoration: "pitLantern" } } : {}),
       ...(floor === 10 ? { milestone: { shiny: 50, monster: "IC9" } } : {}),
     };

@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
-import { PIT_RAID_BEARING, PIT_RAID_LEVEL, PIT_RAID_WAVES } from "../../config/PitConfig.js";
+import { PIT_RAID_BEARING, PIT_RAID_LEVEL, PIT_RAID_SPACE, PIT_RAID_UNDER_HALL, PIT_RAID_WAVES } from "../../config/PitConfig.js";
+import { INFERNO_COSTS } from "../../game-data/buildingCosts.js";
+import { HOUSING_BUNKER_BUILDING_TYPE, HOUSING_BUNKER_CAPACITY } from "../monsters/transferRules.js";
 import { bucketCost } from "../../game-rules/combat/index.js";
 import { INFERNO_RAID_TRIBE } from "./infernoRaid.js";
 import { dropTicks } from "./raidDrops.js";
@@ -9,12 +11,27 @@ import { isPitRaidPlan, pitRaidArmy, pitRaidEvents, pitRaidWon, planPitRaid } fr
 /** Moloch's pit raid's plan (beta 12, `pitRaid.ts`). */
 
 describe("the pit raid's army", () => {
-  test("is the same for every yard and seed: three waves, 320 space at level 2", () => {
+  test("is the same for every yard and seed: three waves, 520 space at level 2", () => {
     const army = pitRaidArmy();
-    expect(army).toEqual({ IC1: 6, IC2: 5, IC3: 3, IC4: 1, IC7: 1 });
+    expect(army).toEqual({ IC1: 9, IC2: 7, IC3: 4, IC4: 2, IC7: 2 });
+    expect(PIT_RAID_WAVES).toHaveLength(3);
     const levels = Object.fromEntries(Object.keys(army).map((id) => [id, PIT_RAID_LEVEL]));
-    expect(bucketCost(army, levels)).toBe(320);
+    expect(bucketCost(army, levels)).toBe(520);
+    expect(bucketCost(army, levels)).toBe(PIT_RAID_SPACE);
     expect(planPitRaid(1, 30).army).toEqual(planPitRaid(99, 3).army);
+  });
+
+  test("is as big as the Inferno housing at Under Hall 3: its Compounds at the top level UH3 allows", () => {
+    const compound = INFERNO_COSTS[HOUSING_BUNKER_BUILDING_TYPE]!;
+    const count = compound.quantity[PIT_RAID_UNDER_HALL]!;
+    // The levels whose step needs no Under Hall above 3.
+    let level = 0;
+    for (const step of compound.costs) {
+      if (step[5].some(([type, , hall]) => type === 14 && hall > PIT_RAID_UNDER_HALL)) break;
+      level++;
+    }
+    expect([count, level]).toEqual([1, 3]);
+    expect(count * HOUSING_BUNKER_CAPACITY[level - 1]!).toBe(PIT_RAID_SPACE);
   });
 
   test("lands each wave from the north at its time, at level 2, and sends the rest home after", () => {

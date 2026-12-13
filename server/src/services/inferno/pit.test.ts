@@ -155,8 +155,8 @@ describe("a landed floor attack", () => {
   });
 
   test("what a floor has left never goes below nothing", () => {
-    expect(pitLootLeft(1, { r1: 10_000_000 })).toEqual({ r1: 0, r2: 400_000, r3: 400_000, r4: 400_000 });
-    expect(pitFloorLoot(6).r1).toBe(700_000);
+    expect(pitLootLeft(1, { r1: 10_000_000 })).toEqual({ r1: 0, r2: 150_000, r3: 150_000, r4: 150_000 });
+    expect(pitFloorLoot(6).r1).toBe(300_000);
   });
 });
 
@@ -167,7 +167,7 @@ describe("the pit's view and its stored row", () => {
     expect(view.raidWaiting).toBe(false);
     expect(view.next).toBe(3);
     expect(view.floors).toHaveLength(10);
-    expect(view.floors[0]).toMatchObject({ floor: 1, baseid: "401", cleared: true, best: 95, loot: 400_000 });
+    expect(view.floors[0]).toMatchObject({ floor: 1, baseid: "401", cleared: true, best: 95, loot: 150_000 });
     expect(view.floors[4]!.milestone).toMatchObject({ shiny: 25, decoration: "pitLantern" });
     expect(view.floors[9]!.milestone).toMatchObject({ shiny: 50, monster: PIT_MONSTER_1.id });
     expect(pitViewOf(NO_INFERNO_PROGRESS, 3)).toMatchObject({ open: false, raidWaiting: true, next: null });
