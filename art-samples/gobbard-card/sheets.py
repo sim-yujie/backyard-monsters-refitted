@@ -78,7 +78,7 @@ column([labelled(icons, "Modern icons (3x2 scale), IC1-IC9"),
 
 # Crops of the in-game shots: the Monsters window (device scale 2).
 WINDOWS = {"locker": (520, 200, 2040, 1380), "hatch": (80, 200, 2480, 1340), "compound": (80, 200, 2480, 1340)}
-CARD = {"locker": (1210, 500, 1960, 740), "hatch": (150, 820, 1680, 1040)}
+CARD = {"locker": (1210, 500, 1960, 740), "hatch": (150, 820, 1680, 1040), "compound": (590, 770, 1640, 1030)}
 for folder, tag in ((before, "before"), (after, "after")):
     for shot, box in WINDOWS.items():
         for look in ("modern", "classic"):

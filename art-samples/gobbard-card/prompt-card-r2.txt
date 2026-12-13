@@ -1,0 +1,28 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files).
+
+The attached images:
+- ref-inferno-cards.png: the 8 REAL monster cards of the Inferno monsters in our game (Backyard Monsters Revamped), each 360x240. These are the pictures shown in the Monster Locker and the Hatchery.
+- ref-inferno-close.png: two of them (the crawling spider-beast and the purple worm) enlarged 2x so you can see the brushwork.
+- gobbard-3d-vs-concept.png and gobbard-3d-turnaround.png: our NEW Inferno monster, GOBBARD. Left of the first image is its concept painting, right is the 3D model as it appears in battle; the turnaround shows the 3D model from 8 sides. The 3D model is the real in-game monster: the card must show exactly this creature.
+
+Job: paint Gobbard's MONSTER CARD so it sits in the row of the 8 real cards and looks painted by the same artist in the same session. A player must not be able to tell it apart from the other 8 cards.
+
+What the 8 real cards have in common (follow every point):
+1. Highly detailed digital painting of one creature, semi-realistic "creature concept art" finish: rich hand-painted texture, wet specular highlights, soft painterly edges, no outlines, no cel shading, NOT a 3D render, NOT a photo.
+2. Plain studio ground, EXACTLY the same backdrop as the 8 real cards (sample it from ref-inferno-cards.png): a smooth neutral to slightly cool grey, about #9a9c97 at the right edge, a lighter warm grey about #b9b7a8 at the top left, and a soft warm cream glow about #dcd4b4 on the ground at the bottom left. It must NOT be pink, mauve, beige or brown. No horizon, no floor texture, no scenery, no lava, no particles in the air.
+3. One soft painted contact shadow under the creature, a darker cool grey (not brown), falling down and slightly to the right. Nothing else on the ground.
+4. Light from the upper left, warm key light, gentle fill; the right and under sides of the creature in readable shade.
+5. Camera: three-quarter view from slightly above and in front, the creature turned toward the viewer's left, the whole creature visible and centred with CLEAR EMPTY GREY MARGIN on all four sides: the creature spans only about 65-72% of the card's width (about 15% empty grey on the left and on the right) and about 75-80% of its height. Gobbard is wide, so paint him SMALLER in the frame than feels natural; do not let the throat pouch or the claws come near the left or right edges. Compare with the spider-beast and the worm cards, which leave wide grey margins.
+6. Saturated but natural colours, strong readable silhouette at small size, a clear face with expressive eyes.
+7. No text, no logo, no frame, no border, no UI, no vignette.
+
+Gobbard (keep every part, as in the 3D model):
+- A squat, heavy toad-turtle standing on four short thick legs with dark curved claws.
+- Skin: golden ochre / amber-brown, warty and bumpy, with matte dark-brown warts on the shoulders and legs.
+- Back: a high domed shell of near-black charred volcanic plates with short spikes along the ridge, the plates split by thin glowing orange-yellow lava cracks.
+- Head: broad flat toad head low at the front, small glowing yellow eyes under heavy brows, a wide mouth gaping open showing a charred dark interior, a thin fleshy red-orange lip rim and a few small teeth.
+- Under the mouth a HUGE round throat pouch, almost the size of its head and reaching nearly to the ground in front of the front legs: glossy, translucent ruby-red to hot orange, lit from inside like a lava lamp, with bold branching yellow-gold glowing veins.
+- Mood: a stubborn, hungry siege monster about to lob magma; menacing but with a bit of the game's cartoon charm, like the other cards.
+
+Canvas: landscape 3:2, 1536x1024, the card filled edge to edge with the grey studio ground (no magenta, no transparency).
+Save the final PNG as gobbard-card.png in the current working directory.
