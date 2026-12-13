@@ -956,6 +956,20 @@ export interface BattleOptions {
    * plays as it was fought.
    */
   readonly footprintCells?: boolean;
+  /**
+   * Whether Fomor's "Aerial Defense first" habit is real (patch 11.4, owner's
+   * pick A, 12 Dec 2026, reported by Nikoooo): while an attacking Fomor has
+   * the habit (`aerial` above 0) and an Aerial Defense stands that counts for
+   * it (it shoots him, or a flier of his side is out), he goes for an Aerial
+   * Defense first, and backs a wounded monster only while that monster is
+   * itself hitting an Aerial Defense. Before, he backed the nearest wounded
+   * monster whatever it hit, and the habit only took its few distance units
+   * off an Aerial Defense's score when he picked his own building, so it
+   * changed nothing. Absent or true, the habit is real; false is the rule
+   * before, for an attack started under older rules (the server's replay of
+   * its session), which plays as it was fought.
+   */
+  readonly fomorAerialFirst?: boolean;
 }
 
 /**
@@ -2997,6 +3011,8 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
   const wholeZombieRules = options.wholeZombieHealth !== false;
   /** An attacker on foot keeps out of walls on a chase (`BattleOptions.wallStopsChase`). */
   const wallStopsChaseRules = options.wallStopsChase !== false;
+  /** Fomor's "Aerial Defense first" habit is real (`BattleOptions.fomorAerialFirst`). */
+  const fomorAerialFirstRules = options.fomorAerialFirst !== false;
   /**
    * A champion's reach to `foe` when `foe` is a flyer it shoots (Breath of
    * Fire, Ice Shards; `champions.ts` {@link flyerReachOf}, owner 1 Dec 2026),
@@ -5183,7 +5199,19 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
         creep.looks += 1;
         if (creep.looks % CURIOUS_EVERY === 0) weights = creep.instinctWeights;
       }
-      const scoring = weights ? stanceScoring(creep, weights) : undefined;
+      let scoring = weights ? stanceScoring(creep, weights) : undefined;
+      // Fomor's "Aerial Defense first" (patch 11.4): while it holds him, a
+      // standing Aerial Defense outscores every other building and is never
+      // left out, so he takes the best of them by his usual score. The rest
+      // are still weighed, so his lesson can judge the habit.
+      if (fomorAerialFirst(creep)) {
+        const base = scoring ?? FLASH_SCORING;
+        scoring = {
+          bonus: (building) =>
+            base.bonus(building) + (aerialStanding(building) ? AERIAL_FIRST_BONUS : 0),
+          skip: (building) => !aerialStanding(building) && base.skip(building),
+        };
+      }
       const lesson = lessons.size > 0 && !held ? lessons.get(creep.id) : undefined;
       chosen = lesson
         ? findAndLearn(creep, lesson, scoring)
@@ -8029,6 +8057,45 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
     visual.push({ kind: "quake", tick, creepId: creep.id, ix: creep.ix, iy: creep.iy, radius });
   };
 
+  /** An Aerial Defense that still shoots: standing, not under a jar, not busy. */
+  const aerialStanding = (building: EngineBuilding | null): boolean =>
+    building !== null &&
+    building.type === AERIAL_DEFENSE_TYPE &&
+    building.hp > 0 &&
+    building.kind === "tower" &&
+    !building.jarred &&
+    !building.busy;
+
+  /**
+   * Whether Fomor's "Aerial Defense first" habit holds him now (patch 11.4,
+   * {@link BattleOptions.fomorAerialFirst}): an attacking Fomor with the habit
+   * above 0, while an Aerial Defense stands that counts for him, as the
+   * habit's feature counts one (`aerialUp`): he flies, or a flier of his side
+   * is out.
+   */
+  const fomorAerialFirst = (creep: Creep): boolean => {
+    if (!fomorAerialFirstRules || !creep.champion || creep.friendly) return false;
+    if (creep.monsterId !== FOMOR_ID) return false;
+    const weights = creep.weights;
+    if (weights === null || weights.aerial <= 0) return false;
+    if (!yard.buildings.some(aerialStanding)) return false;
+    if (creep.flying) return true;
+    return creeps.some(
+      (other) => other !== creep && !other.friendly && !other.gone && other.hp > 0 && other.flying,
+    );
+  };
+
+  /**
+   * The distance units a standing Aerial Defense's score loses while Fomor's
+   * "Aerial Defense first" holds him: more than any yard is wide plus any
+   * other bonus, so one always wins.
+   */
+  const AERIAL_FIRST_BONUS = 1_000_000;
+
+  /** Whether a monster Fomor might back is on an Aerial Defense ({@link fomorAerialFirst}). */
+  const onAerial = (other: Creep): boolean =>
+    other.targetBuilding >= 0 && aerialStanding(buildingOf(other.targetBuilding));
+
   /** A building `findBuffTargets` counts as still standing (`Fomor.as:53-57`). */
   const standsForFomor = (building: EngineBuilding): boolean =>
     building.hp > 0 &&
@@ -8050,7 +8117,11 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       creep.behaviour = "retreat";
       return;
     }
-    const hits = index.inRange(FOMOR_BUFF_SEARCH, creep.x, creep.y, oldStyleTargets(1), creep.id);
+    // With "Aerial Defense first" holding him (patch 11.4), only a monster on
+    // an Aerial Defense may be backed; with none, he goes for one himself.
+    const aerialFirst = fomorAerialFirst(creep);
+    const around = index.inRange(FOMOR_BUFF_SEARCH, creep.x, creep.y, oldStyleTargets(1), creep.id);
+    const hits = aerialFirst ? around.filter((hit) => onAerial(hit.creep)) : around;
     let first = 0;
     while (first < hits.length) {
       const other = (hits[first] as CreepHit<Creep>).creep;
@@ -8071,7 +8142,12 @@ export const createBattle = (yard: EngineYard, options: BattleOptions): Battle =
       lesson?.fomor?.backed.add(ally);
       creep.helpCreep = ally.id;
       followAlly(creep, ally);
-    } else if (helper && helper.hp > 0 && helper.hp < helper.maxHp) {
+    } else if (
+      helper &&
+      helper.hp > 0 &&
+      helper.hp < helper.maxHp &&
+      (!aerialFirst || onAerial(helper))
+    ) {
       followAlly(creep, helper);
     } else {
       backToBuildings(creep);

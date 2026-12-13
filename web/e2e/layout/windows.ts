@@ -9,9 +9,11 @@ import {
   openClearPick,
   openDamageWindow,
   openFriendsScreen,
+  openFriendsScreenWithCounts,
   openFrostAlert,
   openInfernoAlert,
   openFrostReveal,
+  openFrostmawDialogue,
   openGraphicsStopped,
   openLongTitle,
   openMapFilter,
@@ -210,6 +212,20 @@ export const WINDOWS: readonly WindowCase[] = [
     items: null,
     tabs: true,
     open: openFriendsScreen,
+  },
+  {
+    // The same with counts on Requests (4) and Gifts (24): every tab, Find
+    // too, in sight on a computer or tablet (patch 11.4, Pixelses). Checked
+    // as it opens; pressing a tab would load the real, empty counts.
+    id: "friends-screen-counts",
+    label: "Friends screen with counts",
+    panel: ".friends-screen",
+    items: null,
+    tabs: false,
+    allTabs: true,
+    optional: true,
+    why: "a phone layout keeps its own sheet",
+    open: openFriendsScreenWithCounts,
   },
   {
     id: "achievements",
@@ -507,6 +523,47 @@ export const WINDOWS: readonly WindowCase[] = [
     closeButton: ".frostmaw-reveal__ok",
     inSight: ".frostmaw-reveal__name, .frostmaw-reveal__champion, .frostmaw-reveal__ok",
     open: openFrostReveal,
+  },
+  {
+    // Frostmaw's word after a Frozen Wasteland battle that cleared the whole map (owner, 12 Dec 2026),
+    // in Moloch's Descent popup: his face, his longest line and his longest two answers (owner,
+    // 13 Dec 2026: answers only after a clear; the trash talk with its warning sign, no hint line).
+    id: "frostmaw-dialogue",
+    label: "Frostmaw after a cleared Wasteland yard, two answers",
+    panel: ".inferno-popup--frostmaw",
+    items: null,
+    tabs: false,
+    inSight: ".frostmaw-face, .inferno-says__line, .frostmaw-answer--trash, .inferno-popup__answer-icon, .frostmaw-answer--polite",
+    open: (page) => openFrostmawDialogue(page, "modern"),
+  },
+  {
+    id: "frostmaw-dialogue-classic",
+    label: "Frostmaw after a cleared Wasteland yard, two answers, Classic",
+    panel: ".inferno-popup--frostmaw",
+    items: null,
+    tabs: false,
+    inSight: ".frostmaw-face, .inferno-says__line, .frostmaw-answer--trash, .inferno-popup__answer-icon, .frostmaw-answer--polite",
+    open: (page) => openFrostmawDialogue(page, "classic"),
+  },
+  {
+    // After a lost battle (owner, Patch 11.4 review): his line and one OK, no answers.
+    id: "frostmaw-dialogue-lost",
+    label: "Frostmaw after a lost Wasteland battle, one OK",
+    panel: ".inferno-popup--frostmaw",
+    items: null,
+    tabs: false,
+    inSight: ".frostmaw-face, .inferno-says__line, .inferno-popup__actions .btn",
+    open: (page) => openFrostmawDialogue(page, "modern", "yardLost"),
+  },
+  {
+    // His line as an angry yard's battle starts (owner, 13 Dec 2026): the warning line in sight.
+    id: "frostmaw-start-angry",
+    label: "Frostmaw as an angry Wasteland battle starts",
+    panel: ".inferno-popup--frostmaw",
+    items: null,
+    tabs: false,
+    inSight: ".frostmaw-face, .inferno-says__line, .inferno-says__note, .inferno-popup__actions .btn",
+    open: (page) => openFrostmawDialogue(page, "classic", "angryStart"),
   },
   {
     // The world map's "Your outpost" card (bug 73, 27 Nov 2026): a stray } in

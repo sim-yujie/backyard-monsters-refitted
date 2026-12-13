@@ -223,6 +223,8 @@ export interface WastelandLanding {
   readonly cleared: boolean;
   /** This attack cleared the Ice Throne. */
   readonly throneCleared: boolean;
+  /** This attack cleared the map's last yard: all 43 are cleared now (Frostmaw's word on it, owner 12 Dec 2026). */
+  readonly mapCleared: boolean;
 }
 
 /**
@@ -233,22 +235,24 @@ export interface WastelandLanding {
  * raced) is left alone.
  */
 export const wastelandAfter = (record: WastelandRecord, result: WastelandResult): WastelandLanding => {
-  if (record.cleared[result.baseid] !== undefined) return { record, cleared: false, throneCleared: false };
+  if (record.cleared[result.baseid] !== undefined) return { record, cleared: false, throneCleared: false, mapCleared: false };
   const damage = Math.max(0, Math.min(100, Math.floor(result.damage)));
   const yards: Record<string, WastelandYardState> = { ...record.yards };
   if (damage >= WASTELAND_CLEAR_DAMAGE) {
     delete yards[result.baseid];
     const throneCleared = result.baseid === THRONE_BASEID;
+    const cleared = { ...record.cleared, [result.baseid]: result.now };
     return {
       record: {
         ...record,
         yards,
-        cleared: { ...record.cleared, [result.baseid]: result.now },
+        cleared,
         throneClearedAt: throneCleared ? result.now : record.throneClearedAt,
         call: record.call?.baseid === result.baseid ? null : record.call,
       },
       cleared: true,
       throneCleared,
+      mapCleared: WASTELAND_SLOTS.every((slot) => cleared[slot.baseid] !== undefined),
     };
   }
   const before = yards[result.baseid];
@@ -257,7 +261,7 @@ export const wastelandAfter = (record: WastelandRecord, result: WastelandResult)
   for (const key of RESOURCE_KEYS) looted[key] = (looted[key] ?? 0) + Math.max(0, Math.floor(result.loot[key] ?? 0));
   const monsters = result.monsters ?? before?.monsters;
   yards[result.baseid] = { health: { ...result.health }, looted, ...(monsters && { monsters: { ...monsters } }), damage };
-  return { record: { ...record, yards }, cleared: false, throneCleared: false };
+  return { record: { ...record, yards }, cleared: false, throneCleared: false, mapCleared: false };
 };
 
 /** One helper's attack on a friend's yard, as {@link helperShinyFor} weighs it. */
