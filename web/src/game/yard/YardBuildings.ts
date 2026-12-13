@@ -27,6 +27,7 @@ import type { Rect } from "./YardGrid";
 import { spriteBox, unionRect } from "./yardSnapshot";
 import { artFor, BuildingCondition, type Yard, type YardBuilding } from "./yardModel";
 import { snowContactSprite } from "./snowContact";
+import { runeArtFor, runePulse, type RuneArt } from "./runeArt";
 import { classicTowerTier, tierPlateImage, tierPlateScale, tierPlateSpot } from "./classicTierPlates";
 import { bakeHelpGlow, glowAlpha, helpLook, liftAlpha, litTint, type BakedGlow, type GlowSource } from "./helpGlow";
 
@@ -104,6 +105,13 @@ const YARD_ART_WAIT = "yard-art";
 export const YARD_ART_ALL = "yard-art-all";
 let allArtMarked = false;
 
+/** A Brimstone rune's ring on the ground under a building (`runeArt.ts`). */
+interface RuneRing {
+  readonly art: RuneArt;
+  readonly sprite: Sprite;
+  resolved: boolean;
+}
+
 interface FortOverlay {
   readonly art: FortArt;
   readonly back: Sprite;
@@ -126,6 +134,8 @@ interface BuildingView {
   readonly shadow: Sprite | null;
   /** Christmas: the dark patch on the snow under it (`snowContact.ts`), or null. */
   readonly contact: Sprite | null;
+  /** The Inferno: its Brimstone rune's ring on the ground, or null. */
+  readonly rune: RuneRing | null;
   /**
    * In stacking order; empty for the 78 types that never animate. Replaced
    * wholesale when a battle swaps in damaged art with strips of its own.
@@ -285,6 +295,13 @@ export class YardBuildings {
   snowContact = false;
   /** Badges over anything with a countdown running. */
   readonly markers = new Container();
+  /**
+   * The Inferno's Brimstone rune rings (`runeArt.ts`): on the ground, over
+   * the shadows and under every building. One layer for all of them, so they
+   * draw in one batch and pulse with one alpha. Add to the scene between
+   * `shadows` and `tops`.
+   */
+  readonly runes = new Container();
 
   private readonly textures: YardTextures;
   private views: BuildingView[] = [];
@@ -330,7 +347,7 @@ export class YardBuildings {
     this.textures = new YardTextures(() => {
       this.pending = true;
     });
-    for (const layer of [this.shadows, this.tops, this.markers]) layer.eventMode = "none";
+    for (const layer of [this.shadows, this.runes, this.tops, this.markers]) layer.eventMode = "none";
   }
 
   /**
@@ -441,6 +458,18 @@ export class YardBuildings {
         this.shadows.addChild(contact);
       }
 
+      const runeArt = runeArtFor(building.type, building.fortification, this.kind, building.box.width);
+      let rune: RuneRing | null = null;
+      if (runeArt) {
+        const sprite = new Sprite(Texture.EMPTY);
+        sprite.anchor.set(0.5);
+        sprite.blendMode = "add";
+        sprite.position.set(building.centreX, building.centreY);
+        sprite.visible = false;
+        this.runes.addChild(sprite);
+        rune = { art: runeArt, sprite, resolved: false };
+      }
+
       let shadow: Sprite | null = null;
       if (art?.shadow) {
         shadow = new Sprite(Texture.EMPTY);
@@ -464,6 +493,7 @@ export class YardBuildings {
         top,
         shadow,
         contact,
+        rune,
         anims,
         fort,
         plate,
@@ -559,6 +589,9 @@ export class YardBuildings {
       this.resolveTextures();
     }
 
+    // The rune rings breathe together: one alpha on their layer, only while frames move.
+    if (deltaSeconds > 0 && this.runes.children.length > 0) this.runes.alpha = runePulse(performance.now() / 1000);
+
     const left = visible.x - CULL_MARGIN;
     const top = visible.y - CULL_MARGIN;
     const right = visible.x + visible.width + CULL_MARGIN;
@@ -582,6 +615,8 @@ export class YardBuildings {
         on && !(view.topIsAnim && animsOn && view.anims[0]?.resolved === true);
       if (view.shadow) view.shadow.visible = on && view.shadowResolved;
       if (view.contact) view.contact.visible = on;
+      // A ruin's rune has gone out, as Fortify's ring goes.
+      if (view.rune) view.rune.sprite.visible = on && view.rune.resolved && view.damageStep < 4;
       if (view.label) view.label.visible = on;
       if (view.fort) {
         const shown = on && view.damageStep < 4;
@@ -683,7 +718,7 @@ export class YardBuildings {
     view.offsetX = worldX;
     view.offsetY = worldY;
 
-    for (const sprite of [view.top, view.shadow, view.contact, view.label, view.marker]) {
+    for (const sprite of [view.top, view.shadow, view.contact, view.rune?.sprite, view.label, view.marker]) {
       if (sprite) sprite.position.set(sprite.position.x + dx, sprite.position.y + dy);
     }
     for (const layer of view.anims) {
@@ -716,6 +751,7 @@ export class YardBuildings {
     if (view.plate) view.plate.visible = false;
     if (view.shadow) view.shadow.visible = false;
     if (view.contact) view.contact.visible = false;
+    if (view.rune) view.rune.sprite.visible = false;
     if (view.label) view.label.visible = false;
     for (const layer of view.anims) layer.sprite.visible = false;
     if (view.fort) {
@@ -738,6 +774,7 @@ export class YardBuildings {
       const box = view.building.box;
       const sprites: (Sprite | null)[] = [view.top, view.shadow, ...view.anims.map((layer) => layer.sprite)];
       if (view.fort) sprites.push(view.fort.back, view.fort.front);
+      if (view.rune) sprites.push(view.rune.sprite);
       const union = unionRect([
         { x: box.x + view.offsetX, y: box.y + view.offsetY, width: box.width, height: box.height },
         ...sprites.map((sprite) => (sprite ? spriteBox(sprite) : null)),
@@ -963,7 +1000,7 @@ export class YardBuildings {
   clear(): void {
     // Guests are their owners' to destroy; `show` puts them back.
     for (const guest of this.guests) this.tops.removeChild(guest);
-    for (const layer of [this.shadows, this.tops, this.labels, this.markers]) {
+    for (const layer of [this.shadows, this.runes, this.tops, this.labels, this.markers]) {
       for (const child of layer.removeChildren()) child.destroy();
     }
     this.tops.sortableChildren = false;
@@ -1041,6 +1078,7 @@ export class YardBuildings {
   private resolveTextures(): void {
     for (const view of this.views) {
       if (view.fort) this.resolveFort(view.fort, view.building);
+      if (view.rune && !view.rune.resolved) this.resolveRune(view.rune);
       if (!view.plateResolved) this.resolvePlate(view);
       if (view.swap && !(view.swapResolved && view.swapShadowResolved)) this.resolveSwap(view);
       if (view.resolved && view.shadowResolved && !view.animsPending) continue;
@@ -1113,6 +1151,16 @@ export class YardBuildings {
       performance.mark(YARD_ART_ALL);
     }
     this.allArtListener?.();
+  }
+
+  /** Puts a rune's ring on its sprite once it has arrived, at its footprint's size. */
+  private resolveRune(rune: RuneRing): void {
+    const texture = this.textures.get({ url: rune.art.url, x: 0, y: 0, frame: null });
+    if (!texture) return;
+    rune.sprite.texture = texture;
+    rune.sprite.width = rune.art.width;
+    rune.sprite.height = rune.art.height;
+    rune.resolved = true;
   }
 
   /** Puts a fortification's back and front pictures on their sprites as they arrive. */
@@ -1482,6 +1530,7 @@ export class YardBuildings {
     if (view.resolved) view.top.alpha = alpha;
     if (view.shadow) view.shadow.alpha = alpha;
     if (view.contact) view.contact.alpha = alpha;
+    if (view.rune) view.rune.sprite.alpha = alpha;
     for (const layer of view.anims) layer.sprite.alpha = alpha;
     if (view.fort) {
       view.fort.back.alpha = alpha;

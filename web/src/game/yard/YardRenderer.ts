@@ -390,6 +390,7 @@ export class YardRenderer {
       this.helpMarks.ground,
       this.ambient.ground,
       this.buildings.shadows,
+      this.buildings.runes,
       this.presentGlows.root,
       this.buildings.tops,
       this.giblets.root,
@@ -1139,6 +1140,7 @@ export class YardRenderer {
       this.giblets.ground,
       this.helpMarks.ground,
       this.buildings.shadows,
+      this.buildings.runes,
       this.buildings.tops,
       this.giblets.root,
       this.collect.root,
@@ -2144,7 +2146,7 @@ export class YardRenderer {
       for (const id of traps) this.setConcealed(id, true);
       // Every building drawn, not only those on screen.
       this.buildings.draw(EVERYWHERE, 0, this.work?.now() ?? 0);
-      const keep = new Set<Container>([this.ground.root, this.buildings.shadows, this.buildings.tops]);
+      const keep = new Set<Container>([this.ground.root, this.buildings.shadows, this.buildings.runes, this.buildings.tops]);
       for (const child of this.root.children) child.visible = keep.has(child);
       const { frame, scale } = snapshotFrame(unionRect(this.buildings.drawnBoxes()), yardFitRect(yard.bounds), size);
       const picture = pixi.extract.canvas({
