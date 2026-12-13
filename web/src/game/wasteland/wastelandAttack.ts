@@ -9,6 +9,7 @@ import { mainYardRoster } from "@/game/attack/attackEntry";
 import type { AttackTarget } from "@/game/attack/attackTarget";
 import { attackBlocker } from "@/game/eventYards/eventYardAttack";
 import { flingerState } from "@/game/maproom1/mr1Model";
+import { heldWords } from "./helperCap";
 
 /**
  * Attacking a Frozen Wasteland yard from its map (Frostmaw): the map's Attack
@@ -107,7 +108,9 @@ const prizeWords = (prize: WastelandLanded["prize"]): string => {
 
 /** The landing in a few words, for the map's notice. */
 export const wastelandLandedWords = (value: WastelandLanded): string =>
-  value.throneCleared
+  value.capped
+    ? `${heldWords(value.damage)}${value.helperShiny > 0 ? ` +${value.helperShiny} Shiny for helping.` : ""}`
+    : value.throneCleared
     ? `The Ice Throne has fallen!${prizeWords(value.prize)}`
     : value.cleared
       ? value.helperShiny > 0

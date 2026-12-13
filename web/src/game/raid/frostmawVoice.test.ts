@@ -15,6 +15,7 @@ const MOMENTS: readonly FrostmawMoment[] = [
   "step5",
   "yardWon",
   "yardLost",
+  "yardWeakened",
   "keepCleared",
   "throneCleared",
   "mapCleared",
@@ -73,6 +74,14 @@ describe("when he speaks", () => {
     expect(landingMoment({ cleared: true, throneCleared: false, ring: 0, mapCleared: true })).toBe("mapCleared");
     // An older server, with no ring: a yard.
     expect(landingMoment({ cleared: true, throneCleared: false })).toBe("yardWon");
+  });
+
+  it("a friend's help never earns a clear's line: weakened at 89%, else a loss (owner, 13 Dec 2026)", () => {
+    expect(landingMoment({ owner: 7, capped: true, cleared: false, throneCleared: false, ring: 4 })).toBe("yardWeakened");
+    expect(landingMoment({ owner: 7, cleared: false, throneCleared: false, ring: 0 })).toBe("yardLost");
+    // Even an older server's word that a helper cleared it: no answers for a helper.
+    expect(landingMoment({ owner: 7, cleared: true, throneCleared: true, ring: 4 })).toBe("yardLost");
+    expect(landingMoment({ owner: null, cleared: true, throneCleared: false, ring: 0 })).toBe("yardWon");
   });
 });
 

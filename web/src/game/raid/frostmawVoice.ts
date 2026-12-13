@@ -59,10 +59,15 @@ const KEEP_RING = 3;
  * it. The biggest clear wins: the whole map, then the Throne, then a Keep,
  * then any yard; an attack that left its yard standing is a loss. The server
  * says which ring the yard is and whether this clear was the map's last.
+ * A friend's help never clears (owner, 13 Dec 2026): taken to 89%, where
+ * helpers stop, the yard is weakened for the caller to finish; short of it,
+ * a loss. Neither has the two answers.
  */
 export const landingMoment = (
-  landed: Pick<WastelandLanded, "cleared" | "throneCleared" | "ring" | "mapCleared">,
+  landed: Pick<WastelandLanded, "cleared" | "throneCleared" | "ring" | "mapCleared"> &
+    Partial<Pick<WastelandLanded, "owner" | "capped">>,
 ): WastelandEndMoment => {
+  if (landed.owner !== undefined && landed.owner !== null) return landed.capped ? "yardWeakened" : "yardLost";
   if (!landed.cleared && !landed.throneCleared) return "yardLost";
   if (landed.mapCleared) return "mapCleared";
   if (landed.throneCleared || landed.ring === 4) return "throneCleared";

@@ -43,13 +43,19 @@ export interface WastelandLanded {
   readonly owner: number | null;
   /** The yard's damage now, 0-100, with what earlier attacks left. */
   readonly damage: number;
+  /**
+   * A friend's help went past 89%: the yard is held at 89% (`damage`) for its
+   * owner to finish (owner, 13 Dec 2026). Sent only when true.
+   */
+  readonly capped?: boolean;
+  /** This attack cleared the yard: only ever the map's owner's. */
   readonly cleared: boolean;
   readonly throneCleared: boolean;
   /** The yard's ring, 0 (Drift) to 4 (the Ice Throne); absent from an older server. */
   readonly ring?: number;
   /** This attack cleared the map's last yard (all 43 cleared); sent only when true. */
   readonly mapCleared?: boolean;
-  /** Shiny paid for helping on a friend's yard (20 points of damage of the attack's own, or the clear). */
+  /** Shiny paid for helping on a friend's yard (20 points of damage of the attack's own). */
   readonly helperShiny: number;
   /** The clear's prize on the player's own map (owner, 11 Dec 2026): Glimmers on Drift and Gate, Shiny further in. */
   readonly prize?: { readonly glimmers: number; readonly shiny: number };

@@ -128,8 +128,19 @@ mock.module("./wastelandFight.js", () => ({
     if (!standIn) return realFight.landWastelandYard(...args);
     const facts = args[1];
     landCalls.push(facts);
-    const cleared = facts.damage >= 90;
-    return { cleared, throneCleared: cleared && facts.baseid === THRONE_BASEID, mapCleared: false, helperShiny: cleared && facts.attackerId !== facts.ownerId ? 3 : 0, prize: { glimmers: 0, shiny: 0 } };
+    // The map's rule in short: a helping friend's attack never clears, it is held at 89%.
+    const help = facts.attackerId !== facts.ownerId;
+    const capped = help && facts.damage >= 90;
+    const cleared = !help && facts.damage >= 90;
+    return {
+      damage: capped ? 89 : Math.floor(facts.damage),
+      capped,
+      cleared,
+      throneCleared: cleared && facts.baseid === THRONE_BASEID,
+      mapCleared: false,
+      helperShiny: help && facts.damage >= 20 ? 3 : 0,
+      prize: { glimmers: 0, shiny: 0 },
+    };
   },
   releaseWastelandYard: async (...args: Parameters<typeof realFight.releaseWastelandYard>) => {
     if (!standIn) return realFight.releaseWastelandYard(...args);
@@ -181,7 +192,7 @@ const { KRAMPUS_KEY, THRONE_KRAMPUS_KEY, krampusFullHp, servedWastelandYard, thr
   "./wastelandServe.js"
 );
 const { replayAbandonedAttack } = await import("../base/combat/abandonedAttack.js");
-const { FROSTIFY, THRONE_KRAMPUS, battleDefence, buildEngineYard, createBattle, isTrap } = await import("../../game-rules/combat/index.js");
+const { FROSTIFY, THRONE_KRAMPUS, battleDefence, buildEngineYard, countsTowardDamage, createBattle, damagePercent, isTrap, toCombatYard } = await import("../../game-rules/combat/index.js");
 const { newCheckpoint } = await import("../base/attackCheckpoint.js");
 
 const outcome = (part: Partial<AbandonedOutcome>): AbandonedOutcome => ({
@@ -579,14 +590,39 @@ describe("the landing", () => {
     expect(landCalls[0]).toMatchObject({ baseid: LEAF, monsters: { [KRAMPUS_KEY]: 5555 } });
   });
 
-  test("the throne keeps its Krampus's health; a helping friend's clear reports the Shiny", async () => {
+  test("the throne keeps its Krampus's health; a helping friend's 95% is held at 89%, reports the Shiny, clears nothing", async () => {
     const { attackid } = await start(THRONE_BASEID, FRIEND);
     canned = { damage: 95, defenderChampions: [{ t: THRONE_KRAMPUS.t, hp: 1234 }] };
     const ctx = finalSave(THRONE_BASEID, attackid);
     expect(await run(ctx)).toBeNull();
-    expect(landCalls[0]).toMatchObject({ ownerId: FRIEND, monsters: { [THRONE_KRAMPUS_KEY]: 1234 } });
-    expect(ctx.body.wasteland).toMatchObject({ owner: FRIEND, cleared: true, throneCleared: true, ring: 4, helperShiny: 3 });
+    expect(landCalls[0]).toMatchObject({ ownerId: FRIEND, damage: 95, monsters: { [THRONE_KRAMPUS_KEY]: 1234 } });
+    expect(ctx.body.wasteland).toMatchObject({ owner: FRIEND, damage: 89, capped: true, cleared: false, throneCleared: false, ring: 4, helperShiny: 3 });
     expect(ctx.body.wasteland.mapCleared).toBeUndefined();
+  });
+
+  test("a helper who flattens the yard: the map keeps health that says 89%, the helper keeps the fight's loot", async () => {
+    const { attackid } = await start(LEAF, FRIEND);
+    const served = (await readWastelandFacts(ATTACKER, LEAF, attackid))!.served;
+    const yard = toCombatYard({ kind: "tribe", buildingdata: served.buildingdata as never });
+    const flat = Object.fromEntries(yard.buildings.filter((b) => countsTowardDamage(b, {})).map((b) => [String(b.id), 0]));
+    canned = { buildinghealthdata: flat, damage: 100, attackloot: { r1: 4000, r2: 0, r3: 0, r4: 0 } };
+    const ctx = finalSave(LEAF, attackid);
+    expect(await run(ctx)).toBeNull();
+    const kept = landCalls[0]!.health as Record<string, number>;
+    expect(Math.floor(damagePercent(yard, kept))).toBe(89);
+    expect(landCalls[0]).toMatchObject({ damage: 100, loot: { r1: 4000 } });
+    expect(userSave.resources.r1).toBe(4000);
+    expect(ctx.body.wasteland).toMatchObject({ owner: FRIEND, damage: 89, capped: true, cleared: false });
+  });
+
+  test("the owner's own 100% is not held: it clears", async () => {
+    const { attackid } = await start(LEAF);
+    canned = { buildinghealthdata: { "1": 0 }, damage: 100 };
+    const ctx = finalSave(LEAF, attackid);
+    expect(await run(ctx)).toBeNull();
+    expect(landCalls[0]).toMatchObject({ damage: 100, health: { "1": 0 } });
+    expect(ctx.body.wasteland).toMatchObject({ owner: null, damage: 100, cleared: true });
+    expect(ctx.body.wasteland.capped).toBeUndefined();
   });
 
   test("a throne save is not refused over his Krampus: a save's champion list cannot carry type 6", async () => {
