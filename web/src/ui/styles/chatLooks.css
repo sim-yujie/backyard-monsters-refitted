@@ -635,46 +635,65 @@
   border-radius: 3px;
 }
 
-/* E: the badge, smaller than the words and quieter than the GM chip. The
-   name's own colon moves after the badge. */
-.chat-box--calm .chat-line--titled > .chat-line__name {
-  margin-right: 0.3em;
+/* E (astra round 2): the title after the message as quiet plum words, no
+   fill (a filled chip read as a staff role or a button). Kept whole on one
+   row; folded over the yard it hides and the line is today's. */
+.chat-box--calm .chat-line__tag {
+  margin-left: 6px;
+  color: #cdb4e6;
+  font-size: 0.8em;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
-.chat-box--calm .chat-line--titled > .chat-line__name::after {
-  content: none;
+:root[data-skin="flash"] .chat-box--calm .chat-line__tag {
+  color: #6b3b80;
 }
 
-.chat-box--calm .chat-line__tbadge.title-chip {
-  max-width: 9.5em;
-  height: 16px;
-  padding: 0 5px;
-  font-size: 11px;
-  line-height: 16px;
-  vertical-align: 1px;
-}
-
-.chat-box--calm .chat-line__colon {
-  margin-right: 0.4em;
-  font-weight: 700;
-}
-
-/* Folded over the yard, a line is today's: no badge. */
-.chat-box--calm:not(.chat-box--open) .chat-line__tbadge {
+.chat-box--calm:not(.chat-box--open) .chat-line__tag {
   display: none;
 }
 
-.chat-box--calm:not(.chat-box--open) .chat-line--titled > .chat-line__name {
-  margin-right: 0;
-}
-
-.chat-box--calm:not(.chat-box--open) .chat-line__colon {
-  flex: none;
+/* D and E: a name says it can be tapped (desktop hover and keyboard focus). */
+.chat-box--calm.chat-box--open button.chat-line__name:is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 /* D and E: the strip under a tapped name shows the title under the name. */
 .chat-box--calm .chat-box__player-honours {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: 6px;
   margin-top: 4px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+}
+
+.chat-box--calm .chat-box__player-title-label {
+  color: var(--colour-text-muted, currentColor);
+}
+
+.chat-box--calm .chat-box__player-title-label::after {
+  content: " \00b7";
+}
+
+.chat-box--calm .chat-box__player-title.title-chip {
+  max-width: none;
+  height: auto;
+  padding: 1px 6px;
+  background: #554064;
+  color: #e8daf0;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  white-space: normal;
+}
+
+:root[data-skin="flash"] .chat-box--calm .chat-box__player-title.title-chip {
+  background: #e6d8eb;
+  color: #4b285c;
 }

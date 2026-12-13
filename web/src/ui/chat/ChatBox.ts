@@ -511,19 +511,19 @@ export class ChatBox {
       item.append(badge);
     }
     item.prepend(this.picture(entry));
-    item.append(name);
+    item.append(name, body);
     const title = this.look === "e" ? decorOf(entry.userId).title : undefined;
     if (title) {
-      // Look E: one small title badge after the name, the colon after it.
+      // Look E (astra round 2): the title after the message, small and
+      // unfilled, so "name: message" reads as today's and a wrap never puts
+      // the title where the message starts.
       item.classList.add("chat-line--titled");
-      const badge = titleChip(title, "chat-line__tbadge");
-      badge.title = `Title: ${title}`;
-      const colon = document.createElement("span");
-      colon.className = "chat-line__colon";
-      colon.textContent = ":";
-      item.append(badge, colon);
+      const tag = document.createElement("span");
+      tag.className = "chat-line__tag";
+      tag.textContent = title;
+      tag.title = `Title: ${title}`;
+      item.append(tag);
     }
-    item.append(body);
     return item;
   }
 
@@ -806,7 +806,13 @@ export class ChatBox {
     if (!decor.title && !decor.alliance) return;
     const honours = document.createElement("span");
     honours.className = "chat-box__player-honours";
-    if (decor.title) honours.append(titleChip(decor.title));
+    if (decor.title && !isRichLook(this.look)) {
+      // D and E (astra round 2): "Title · Brukkarg Breaker", whole, never cut.
+      const label = document.createElement("span");
+      label.className = "chat-box__player-title-label";
+      label.textContent = "Title";
+      honours.append(label, titleChip(decor.title, "chat-box__player-title"));
+    } else if (decor.title) honours.append(titleChip(decor.title));
     if (decor.alliance) {
       const ally = document.createElement("span");
       ally.className = "chat-box__player-ally";

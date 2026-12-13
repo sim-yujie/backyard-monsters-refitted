@@ -508,7 +508,7 @@ describe("ChatBox design-round looks (beta 12, dev only)", () => {
       delete document.documentElement.dataset["chatlook"];
     }
   });
-  it("look E keeps today's line and adds one title badge after a titled name", () => {
+  it("look E keeps today's line and adds the title after a titled speaker's message", () => {
     history.replaceState(null, "", "/?chatlook=e");
     try {
       mount([wire(9101, "hi", 1, "[38] Gloopmaster"), wire(77, "yo", 2)]);
@@ -517,13 +517,15 @@ describe("ChatBox design-round looks (beta 12, dev only)", () => {
       expect(box.element.querySelector(".chat-line--look, .chat-line__ally")).toBeNull();
       const [titled, plain] = [...box.element.querySelectorAll<HTMLElement>(".chat-line")];
       expect(titled!.querySelector(".chat-line__name")!.textContent).toBe("[38] Gloopmaster");
-      expect(titled!.querySelector(".chat-line__tbadge")!.textContent).toBe("Wave Breaker");
+      // After the message: "name: message  Title".
+      expect(titled!.lastElementChild!.className).toBe("chat-line__tag");
+      expect(titled!.querySelector(".chat-line__tag")!.textContent).toBe("Wave Breaker");
       expect(plain!.querySelector(".chat-line__tbadge")).toBeNull();
       // The strip shows the title alone (no alliance).
       plain!.querySelector<HTMLElement>(".chat-line__name")!.click();
       expect(strip().querySelector(".chat-box__player-honours")).toBeNull();
       titled!.querySelector<HTMLElement>(".chat-line__name")!.click();
-      expect(strip().querySelector(".chat-box__player-honours")!.textContent).toBe("Wave Breaker");
+      expect(strip().querySelector(".chat-box__player-honours")!.textContent).toBe("TitleWave Breaker");
     } finally {
       history.replaceState(null, "", "/");
       delete document.documentElement.dataset["chatlook"];
