@@ -38,12 +38,20 @@ export interface TgUpdate {
 
 export interface BotApi {
   getUpdates(offset: number, timeoutS: number, signal?: AbortSignal): Promise<BotCall<TgUpdate[]>>;
-  sendMessage(chatId: string, text: string, replyTo?: number): Promise<BotCall<{ message_id: number }>>;
+  /**
+   * `parseMode: "HTML"` lets the bridge bold a speaker's name; the caller must
+   * then escape every player's word ({@link escapeHtml}) and keep the text
+   * within {@link TG_MAX_TEXT} itself, as markup cannot be cut safely.
+   */
+  sendMessage(chatId: string, text: string, replyTo?: number, parseMode?: "HTML"): Promise<BotCall<{ message_id: number }>>;
   react(chatId: string, messageId: number, emoji: string): Promise<BotCall<boolean>>;
 }
 
 /** Telegram's own limit on one message. */
 export const TG_MAX_TEXT = 4096;
+
+/** Makes a player's words safe inside a Telegram HTML message (the only three characters Telegram needs escaped). */
+export const escapeHtml = (text: string): string => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** Cuts the token out of any text (an address in a network error carries it). */
 export const maskToken = (text: string, token: string): string => (token ? text.split(token).join("<token>") : text);
@@ -90,11 +98,12 @@ export const makeBotApi = ({
   return {
     getUpdates: (offset, timeoutS, signal) =>
       call<TgUpdate[]>("getUpdates", { offset, timeout: timeoutS, allowed_updates: ["message"] }, signal),
-    sendMessage: (chatId, text, replyTo) =>
+    sendMessage: (chatId, text, replyTo, parseMode) =>
       call<{ message_id: number }>("sendMessage", {
         chat_id: chatId,
-        // Plain text, so a player's words can never become markup or a link preview.
-        text: text.length > TG_MAX_TEXT ? `${text.slice(0, TG_MAX_TEXT - 1)}…` : text,
+        // Plain text unless the caller built escaped HTML; never a link preview.
+        text: !parseMode && text.length > TG_MAX_TEXT ? `${text.slice(0, TG_MAX_TEXT - 1)}…` : text,
+        ...(parseMode && { parse_mode: parseMode }),
         link_preview_options: { is_disabled: true },
         ...(replyTo !== undefined && { reply_parameters: { message_id: replyTo, allow_sending_without_reply: true } }),
       }),

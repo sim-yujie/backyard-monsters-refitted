@@ -49,7 +49,7 @@ export const settle = async () => {
   for (let i = 0; i < 20; i++) await Promise.resolve();
 };
 
-export type SentMessage = { chatId: string; text: string; replyTo?: number };
+export type SentMessage = { chatId: string; text: string; replyTo?: number; parseMode?: "HTML" };
 
 export const ok = <T>(result: T): BotCall<T> => ({ ok: true, result });
 export const failed = (status: number, retryAfterS: number | null = null): BotCall<never> => ({
@@ -67,8 +67,8 @@ export class FakeTelegram implements BotApi {
   readonly offsets: number[] = [];
   private nextMessageId = 500;
 
-  async sendMessage(chatId: string, text: string, replyTo?: number) {
-    this.sent.push({ chatId, text, ...(replyTo !== undefined && { replyTo }) });
+  async sendMessage(chatId: string, text: string, replyTo?: number, parseMode?: "HTML") {
+    this.sent.push({ chatId, text, ...(replyTo !== undefined && { replyTo }), ...(parseMode && { parseMode }) });
     return this.sendAnswers.shift() ?? ok({ message_id: this.nextMessageId++ });
   }
 

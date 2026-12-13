@@ -141,7 +141,7 @@ describe("startTelegramBridge", () => {
 
     chat.say(chatLine());
     await clock.advance(0);
-    expect(telegram.sent).toEqual([{ chatId: OWNER, text: "[12] Ann: hello" }]);
+    expect(telegram.sent).toEqual([{ chatId: OWNER, text: "<b>Ann</b> (Lv 12): hello", parseMode: "HTML" }]);
 
     // The owner replies to that message in Telegram.
     telegram.updateAnswers.push(
@@ -154,7 +154,7 @@ describe("startTelegramBridge", () => {
     expect(posted).toEqual([`${GM}: hi Ann`]);
     expect(telegram.reactions).toEqual([{ messageId: 90, emoji: "👍" }]);
     // Only the first forwarded line went out: the GM's own posted line was not sent back.
-    expect(telegram.sent.map((m) => m.text)).toEqual(["[12] Ann: hello"]);
+    expect(telegram.sent.map((m) => m.text)).toEqual(["<b>Ann</b> (Lv 12): hello"]);
     // The offset is past the update, for the next restart.
     expect(redis.data.get("telegram-bridge:offset")?.value).toBe("2");
     await stop2();
@@ -168,7 +168,7 @@ describe("startTelegramBridge", () => {
     await clock.advance(0);
     chat.say(chatLine({ id: "typed", userId: GM, displayName: "[60] Sim", gm: true, body: "server restart in 5" }));
     await clock.advance(0);
-    expect(telegram.sent[0]!.text).toBe("[60] Sim (GM): server restart in 5");
+    expect(telegram.sent[0]!.text).toBe("<b>Sim</b> (Lv 60, GM): server restart in 5");
     await stop();
   });
 
@@ -186,7 +186,7 @@ describe("startTelegramBridge", () => {
     chatB.say(chatLine());
     chatA.say(chatLine({ id: "a", body: "from A" }));
     await clock.advance(0);
-    expect(telegram.sent.map((m) => m.text)).toEqual(["[12] Ann: from A"]);
+    expect(telegram.sent.map((m) => m.text)).toEqual(["<b>Ann</b> (Lv 12): from A"]);
 
     // A keeps its lease past its first life.
     await clock.advance(LEASE_MS + RENEW_MS);
@@ -198,7 +198,7 @@ describe("startTelegramBridge", () => {
     await clock.advance(RETRY_LEAD_MS);
     chatB.say(chatLine({ id: "b", body: "from B" }));
     await clock.advance(MIN_GAP_MS);
-    expect(telegram.sent.map((m) => m.text)).toEqual(["[12] Ann: from A", "[12] Ann: from B"]);
+    expect(telegram.sent.map((m) => m.text)).toEqual(["<b>Ann</b> (Lv 12): from A", "<b>Ann</b> (Lv 12): from B"]);
     await stopB();
   });
 

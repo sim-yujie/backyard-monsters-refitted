@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { telegramBridgeSetup } from "../../config/TelegramBridgeConfig.js";
-import { makeBotApi, maskToken, TG_MAX_TEXT, type BridgeFetch } from "./botApi.js";
+import { escapeHtml, makeBotApi, maskToken, TG_MAX_TEXT, type BridgeFetch } from "./botApi.js";
 
 /** The bridge's Telegram calls and settings: plain text, the token never in an error, off unless set up. */
 
@@ -28,6 +28,19 @@ describe("makeBotApi", () => {
     expect(calls[0]!.body.link_preview_options).toEqual({ is_disabled: true });
     expect((calls[0]!.body.text as string).length).toBe(TG_MAX_TEXT);
     expect(calls[0]!.body.reply_parameters).toEqual({ message_id: 7, allow_sending_without_reply: true });
+  });
+
+  test("sendMessage with HTML sends Telegram's parse mode and leaves the (already safe) text alone", async () => {
+    const { calls, fetch } = recorder({ ok: true, status: 200, body: { ok: true, result: { message_id: 6 } } });
+    await makeBotApi({ token: TOKEN, apiUrl: "http://stub", fetch }).sendMessage("42", "<b>Bob</b> (Lv 45): hi", undefined, "HTML");
+    expect(calls[0]!.body.parse_mode).toBe("HTML");
+    expect(calls[0]!.body.text).toBe("<b>Bob</b> (Lv 45): hi");
+    expect(calls[0]!.body.reply_parameters).toBeUndefined();
+    expect(calls[0]!.body.link_preview_options).toEqual({ is_disabled: true });
+  });
+
+  test("escapeHtml escapes the three characters Telegram's HTML needs", () => {
+    expect(escapeHtml(`a<b>&"c'`)).toBe(`a&lt;b&gt;&amp;"c'`);
   });
 
   test("getUpdates asks for messages only, with the offset and a long poll", async () => {

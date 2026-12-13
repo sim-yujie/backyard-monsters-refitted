@@ -143,6 +143,8 @@ describe("ForwardedMessages.speakerFor", () => {
   test("several speakers: only a quoted part picks one", () => {
     expect(forwarded.speakerFor(replyTo(501))).toBeNull();
     expect(forwarded.speakerFor(replyTo(501, "me later"))).toBe("Bob");
+    // A quote as Telegram shows the bold-name line, name and level included.
+    expect(forwarded.speakerFor(replyTo(501, "Bob (Lv 10): me"))).toBe("Bob");
   });
 
   test("the GM's own lines are never the one replied to", () => {

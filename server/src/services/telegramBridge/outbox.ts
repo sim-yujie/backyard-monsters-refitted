@@ -1,4 +1,4 @@
-import { TG_MAX_TEXT, type BotApi } from "./botApi.js";
+import { escapeHtml, TG_MAX_TEXT, type BotApi } from "./botApi.js";
 
 /**
  * Global chat lines on their way to the owner's Telegram (chat bridge,
@@ -7,7 +7,7 @@ import { TG_MAX_TEXT, type BotApi } from "./botApi.js";
  * Telegram takes about one message a second in one chat. So a line is sent
  * at once when the chat is quiet, and lines that come while a message is
  * being sent or within {@link MIN_GAP_MS} of the last one wait and go
- * together as one message ("[12] Ann: hi\n[40] Bob: hello"). However busy
+ * together as one message, one line each ("<b>Ann</b> (Lv 12): hi"). However busy
  * the chat, the owner gets at most one message a second, each up to
  * Telegram's 4,096 characters.
  *
@@ -51,9 +51,42 @@ export const realClock: Clock = {
   clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
 };
 
-/** One line as the owner reads it: "[45] Bob: hello", "[60] Sim (GM): ...". */
-export const formatLine = (line: ForwardLine): string =>
-  `${line.displayName}${line.gm ? " (GM)" : line.mod ? " (Mod)" : ""}: ${line.body.replace(/\s+/g, " ").trim()}`;
+/**
+ * Longest chat line forwarded whole. Chat lines are far shorter; the cap only
+ * makes sure one line, even escaped (`&` is 5 characters as `&amp;`), always
+ * fits one Telegram message.
+ */
+export const MAX_BODY = 700;
+
+/** "[45] Bob" → { name: "Bob", tag: "Lv 45" }; a name without a level keeps no tag. */
+const speakerOf = (line: ForwardLine): { name: string; tag: string } => {
+  const match = /^\[(\d+)\]\s*(.+)$/.exec(line.displayName);
+  const name = match ? match[2]! : line.displayName;
+  const role = line.gm ? "GM" : line.mod ? "Mod" : "";
+  const tag = [match ? `Lv ${match[1]}` : "", role].filter(Boolean).join(", ");
+  return { name, tag };
+};
+
+const bodyOf = (line: ForwardLine): string => {
+  const body = line.body.replace(/\s+/g, " ").trim();
+  return body.length > MAX_BODY ? `${body.slice(0, MAX_BODY - 1)}…` : body;
+};
+
+/** One line as the owner sees it in Telegram: "Bob (Lv 45): hello", "Sim (Lv 60, GM): ...". */
+export const formatLine = (line: ForwardLine): string => {
+  const { name, tag } = speakerOf(line);
+  return `${name}${tag ? ` (${tag})` : ""}: ${bodyOf(line)}`;
+};
+
+/**
+ * The same line as sent (Telegram HTML): the name in bold so each speaker
+ * stands out, "<b>Bob</b> (Lv 45): hello". Every player's word is escaped,
+ * so a name or line can never become markup.
+ */
+export const formatLineHtml = (line: ForwardLine): string => {
+  const { name, tag } = speakerOf(line);
+  return `<b>${escapeHtml(name)}</b>${tag ? ` (${tag})` : ""}: ${escapeHtml(bodyOf(line))}`;
+};
 
 export const backoffMs = (failures: number): number => Math.min(MAX_BACKOFF_MS, 2_000 * 2 ** Math.max(0, failures - 1));
 
@@ -121,12 +154,12 @@ export class TelegramOutbox {
 
   /** Takes the oldest lines that fit one message. */
   private takeBatch(): { text: string; lines: ForwardLine[] } {
-    const head = this.leftOut > 0 ? `(${this.leftOut} line${this.leftOut === 1 ? "" : "s"} left out: chat was too busy)` : null;
+    const head = this.leftOut > 0 ? `<i>(${this.leftOut} line${this.leftOut === 1 ? "" : "s"} left out: chat was too busy)</i>` : null;
     const parts: string[] = head ? [head] : [];
     let length = head ? head.length : 0;
     const lines: ForwardLine[] = [];
     while (this.waiting.length > 0 && lines.length < MAX_LINES_PER_MESSAGE) {
-      const text = formatLine(this.waiting[0]!);
+      const text = formatLineHtml(this.waiting[0]!);
       const added = (parts.length ? 1 : 0) + text.length;
       if (lines.length > 0 && length + added > TG_MAX_TEXT) break;
       parts.push(text);
@@ -148,7 +181,7 @@ export class TelegramOutbox {
     const { text, lines } = this.takeBatch();
     this.leftOut = 0;
     this.sending = true;
-    const result = await this.options.api.sendMessage(this.options.chatId, text);
+    const result = await this.options.api.sendMessage(this.options.chatId, text, undefined, "HTML");
     this.sending = false;
     if (this.stopped) return;
     const now = this.clock.now();
