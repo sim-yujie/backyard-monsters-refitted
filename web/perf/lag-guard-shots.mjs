@@ -6,6 +6,7 @@
 //   storm <label> [w h]            the yard at High in a full Snowstorm, then the storm whitening from Clear
 //                                  (Settings pick at t=0; shots at 15, 30, 45 and 70 s)
 //   stormcover <label>             the storm's lying snow at set covers, same spot (dev `__yardAmbient`)
+//   mapnote <modern|classic> <WxH>...  Map Room 2 on Medium, its two steps taken: the note, the map after
 //   note <modern|classic> <WxH>... the yard, the guard's next step taken (dev `__smoothStep`), the note
 //                                  shown; then its second step and Settings > Look (Weather, Quality)
 import { createRequire } from "node:module";
@@ -135,6 +136,47 @@ try {
       await page.screenshot({ path: `${outDir}/cover-${String(Math.round(cover * 100)).padStart(3, "0")}-${label}.png` });
     }
     await ctx.close();
+  } else if (job === "mapnote") {
+    // Map Room 2 on Medium, its next step taken (dev `__smoothStep`): the note, then the map after.
+    const [skin, ...sizes] = args;
+    for (const size of sizes) {
+      const [W, H] = size.split("x").map(Number);
+      const ctx = await context(W, H, {
+        fn: (s) => {
+          localStorage.setItem("bymr.quality", "medium");
+          localStorage.setItem("bymr.yardWeather", "clear");
+          localStorage.removeItem("bymr.smoothGuard");
+          if (s === "classic") localStorage.setItem("bymr.look", "classic");
+          else localStorage.removeItem("bymr.look");
+        },
+        arg: skin,
+      });
+      const page = await ctx.newPage();
+      const tag = `${skin}-${W}x${H}`;
+      try {
+        await page.goto(`${url}?smoothguard=0`);
+        await login(page);
+        await page.waitForTimeout(3000);
+        await page.getByRole("button", { name: "Map", exact: true }).click();
+        await page.waitForTimeout(5000);
+        for (let i = 0; i < 120 && (await page.locator(".mr2-prepare--shown").count()) > 0; i++) await page.waitForTimeout(1000);
+        await page.waitForTimeout(4000);
+        await page.screenshot({ path: `${outDir}/map-before-${tag}.png` });
+        for (const step of [1, 2]) {
+          const took = await page.evaluate(() => window.__smoothStep?.());
+          await page.waitForTimeout(step === 1 ? 6000 : 3000);
+          const marks = await page.evaluate(() => localStorage.getItem("bymr.smoothGuard"));
+          console.log("map", tag, "step", step, took, marks);
+          await page.screenshot({ path: `${outDir}/map-step${step}-${tag}.png` });
+          const box = await page.locator(".notice", { hasText: "Graphics lowered" }).boundingBox();
+          if (box) await crop(page, box, `${outDir}/map-note-${tag}-crop.png`, W, H);
+        }
+      } catch (error) {
+        console.log("map", tag, "failed", String(error).slice(0, 200));
+        await page.screenshot({ path: `${outDir}/map-${tag}-error.png` }).catch(() => {});
+      }
+      await ctx.close();
+    }
   } else if (job === "note") {
     // For each look and screen: the guard's next step taken (dev `__smoothStep`, as a slow yard
     // would), the note shown; then the second step and Settings > Look with its lines.
