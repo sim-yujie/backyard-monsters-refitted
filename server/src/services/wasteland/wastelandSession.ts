@@ -32,6 +32,12 @@ export interface WastelandAttackFacts {
    * fact on any other yard).
    */
   readonly krampusHp: number | null;
+  /**
+   * Frostmaw was angry (the player's trash talk after their last battle,
+   * `frostmawAnswer.ts`): the yard was served with its towers a level up, and
+   * its loot pays 25% more at the landing. Absent for a normal attack.
+   */
+  readonly angry?: true;
 }
 
 export type WastelandSession = DescentSession;
@@ -82,7 +88,13 @@ export const readWastelandFacts = async (userid: number, baseid: string, attacki
     if (!parsed.served || typeof parsed.served !== "object") return null;
     // `throneKrampusHp`: the name facts kept before every yard had a Krampus (a server restart mid-attack).
     const hp = parsed.krampusHp ?? (parsed as { throneKrampusHp?: unknown }).throneKrampusHp;
-    return { ownerId, runStart, served: parsed.served, krampusHp: typeof hp === "number" && hp >= 0 ? hp : null };
+    return {
+      ownerId,
+      runStart,
+      served: parsed.served,
+      krampusHp: typeof hp === "number" && hp >= 0 ? hp : null,
+      ...(parsed.angry === true && { angry: true as const }),
+    };
   } catch {
     return null;
   }

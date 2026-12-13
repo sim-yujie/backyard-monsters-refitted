@@ -1,16 +1,20 @@
 import { classicLook, setClassicLook } from "@/game/classicLook";
-import type { FrostmawMoment } from "@/game/raid/frostmawLines";
+import type { WastelandEndMoment } from "@/game/raid/frostmawLines";
 import { frostmawSaying } from "@/game/raid/frostmawVoice";
-import { frostmawDialogue } from "./frostmawDialogue";
+import { frostmawDialogue, frostmawStartDialogue } from "./frostmawDialogue";
+
+/** A moment the preview shows: an end of battle, or the start ("wastelandStart", "angryStart" for an angry yard). */
+export type FrostmawPreviewMoment = WastelandEndMoment | "wastelandStart" | "angryStart";
 
 /**
  * DEV and the layout check: Frostmaw's word after a Frozen Wasteland battle
- * (`frostmawDialogue`), his longest line by default, in the look asked for.
+ * (`frostmawDialogue`, his two answers), his longest line by default, or his
+ * line as the battle starts (`frostmawStartDialogue`), in the look asked for.
  * Returns its close, which puts the look back.
  */
 export const previewFrostmawDialogue = (
   host: HTMLElement,
-  moment: FrostmawMoment = "mapCleared",
+  moment: FrostmawPreviewMoment = "mapCleared",
   look?: "modern" | "classic",
 ): (() => void) => {
   const root = document.documentElement;
@@ -19,7 +23,10 @@ export const previewFrostmawDialogue = (
     setClassicLook(look === "classic");
     root.dataset["skin"] = look === "classic" ? "flash" : "scrap";
   }
-  const popup = frostmawDialogue(host, frostmawSaying(moment));
+  const popup =
+    moment === "wastelandStart" || moment === "angryStart"
+      ? frostmawStartDialogue(host, frostmawSaying("wastelandStart"), moment === "angryStart")
+      : frostmawDialogue(host, frostmawSaying(moment));
   return () => {
     popup.close();
     if (!look) return;

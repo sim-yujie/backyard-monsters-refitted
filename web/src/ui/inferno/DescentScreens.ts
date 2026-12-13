@@ -61,6 +61,15 @@ const actions = (...buttons: HTMLButtonElement[]): HTMLElement => {
 
 /* ── Moloch's lines ── */
 
+/** One of the player's answers under a speaker's line: a button that closes the popup. */
+export interface SpeakerAnswer {
+  readonly label: string;
+  /** The button's look beside `btn` (default `btn--primary`). */
+  readonly className?: string;
+  /** Runs as the popup closes on this answer. */
+  readonly onPick?: () => void;
+}
+
 /** A speaker's line as Moloch's Descent popups show it ({@link speakerDialogue}). */
 export interface SpeakerLine {
   /** The popup's title: who speaks. */
@@ -69,8 +78,10 @@ export interface SpeakerLine {
   readonly portrait: string | HTMLElement;
   /** His words: one line, or a few, each on its own line. */
   readonly words: readonly string[];
-  /** The player's answer: the one button, which closes it. */
-  readonly reply: string;
+  /** The player's answer: the one button, which closes it; or several ({@link SpeakerAnswer}). */
+  readonly reply: string | readonly SpeakerAnswer[];
+  /** A short plain line under his words (Frostmaw's anger, what an answer does); none by default. */
+  readonly note?: string;
   /** The popup's own class, beside `inferno-popup`. */
   readonly className: string;
 }
@@ -78,7 +89,8 @@ export interface SpeakerLine {
 /**
  * A speaker's face beside his words, in italics, and the player's answer as
  * the one button: Moloch's Descent lines, and Frostmaw's after a Frozen
- * Wasteland battle, which show the same way (owner, 12 Dec 2026).
+ * Wasteland battle, which show the same way (owner, 12 Dec 2026). Frostmaw's
+ * after-battle popup has two answers (owner, 13 Dec 2026): each closes it.
  */
 export const speakerDialogue = (host: HTMLElement, line: SpeakerLine, onClose: () => void = () => {}): Popup => {
   const popup = new Popup({ title: line.name, className: `inferno-popup ${line.className}`, onClose });
@@ -89,7 +101,17 @@ export const speakerDialogue = (host: HTMLElement, line: SpeakerLine, onClose: (
     words.append(one);
   });
   head.append(typeof line.portrait === "string" ? picture(line.portrait, "inferno-says__portrait", line.name) : line.portrait, words);
-  popup.setContent(head, actions(button(line.reply, "btn btn--primary", () => popup.close())));
+  const answers: readonly SpeakerAnswer[] = typeof line.reply === "string" ? [{ label: line.reply }] : line.reply;
+  const buttons = answers.map((answer) =>
+    button(answer.label, `btn ${answer.className ?? "btn--primary"}`, () => {
+      answer.onPick?.();
+      popup.close();
+    }),
+  );
+  const parts: HTMLElement[] = [head];
+  if (line.note) parts.push(element("p", "inferno-says__note", line.note));
+  parts.push(actions(...buttons));
+  popup.setContent(...parts);
   return popup.mount(host);
 };
 

@@ -194,6 +194,27 @@
   box-shadow: 0 0 18px rgb(30 120 180 / 35%);
 }
 
+/* One short plain line under his words: what the trash talk does, or that he is angry (owner, 13 Dec 2026). */
+.inferno-says__note {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+  color: var(--colour-text-muted);
+  text-align: center;
+}
+
+/* On an angry yard's start the line is his warning, not a hint. */
+.inferno-popup--frostmaw-angry .inferno-says__note {
+  color: var(--colour-danger);
+  font-weight: 700;
+}
+
+/* His two answers share the row evenly, and stack when it is too narrow for both (a phone). */
+.inferno-popup--frostmaw .inferno-popup__actions > .frostmaw-answer {
+  flex: 1 1 11rem;
+  white-space: normal;
+}
+
 /* ── The Classic (Flash) skin: pale ice ──────────────────────────────── */
 
 [data-skin="flash"] .frostmaw-says {

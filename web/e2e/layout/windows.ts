@@ -532,7 +532,7 @@ export const WINDOWS: readonly WindowCase[] = [
     panel: ".inferno-popup--frostmaw",
     items: null,
     tabs: false,
-    inSight: ".frostmaw-face, .inferno-says__line, .inferno-popup__actions .btn",
+    inSight: ".frostmaw-face, .inferno-says__line, .inferno-says__note, .inferno-popup__actions .btn",
     open: (page) => openFrostmawDialogue(page, "modern"),
   },
   {
@@ -541,8 +541,28 @@ export const WINDOWS: readonly WindowCase[] = [
     panel: ".inferno-popup--frostmaw",
     items: null,
     tabs: false,
-    inSight: ".frostmaw-face, .inferno-says__line, .inferno-popup__actions .btn",
+    inSight: ".frostmaw-face, .inferno-says__line, .inferno-says__note, .inferno-popup__actions .btn",
     open: (page) => openFrostmawDialogue(page, "classic"),
+  },
+  {
+    // His longest answers (a lost battle, owner 13 Dec 2026): both buttons and the note in sight.
+    id: "frostmaw-dialogue-answers",
+    label: "Frostmaw after a lost Wasteland battle, two answers",
+    panel: ".inferno-popup--frostmaw",
+    items: null,
+    tabs: false,
+    inSight: ".frostmaw-face, .inferno-says__line, .inferno-says__note, .frostmaw-answer--trash, .frostmaw-answer--polite",
+    open: (page) => openFrostmawDialogue(page, "modern", "yardLost"),
+  },
+  {
+    // His line as an angry yard's battle starts (owner, 13 Dec 2026): the warning line in sight.
+    id: "frostmaw-start-angry",
+    label: "Frostmaw as an angry Wasteland battle starts",
+    panel: ".inferno-popup--frostmaw",
+    items: null,
+    tabs: false,
+    inSight: ".frostmaw-face, .inferno-says__line, .inferno-says__note, .inferno-popup__actions .btn",
+    open: (page) => openFrostmawDialogue(page, "classic", "angryStart"),
   },
   {
     // The world map's "Your outpost" card (bug 73, 27 Nov 2026): a stray } in

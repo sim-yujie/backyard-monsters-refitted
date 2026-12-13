@@ -14,8 +14,13 @@
  * Wasteland or the rift; the chain's lines never mention the Wasteland at all
  * (it may still be switched off when a player reaches step 5).
  *
- * PLACEHOLDERS (12 Dec 2026): take A of each moment from the draft, until the
- * owner's edit comes back.
+ * OWNER (Review Desk frostmaw-lines2, 13 Dec 2026): take A of every moment,
+ * a line as each Wasteland battle starts ("Welcome to my backyard"), and two
+ * player answers after each Wasteland battle, as Moloch's answer button: a
+ * trash talk and a polite one ({@link FROSTMAW_ANSWERS}). The trash talk
+ * makes the next Wasteland yard angry (towers +1 level, loot +25%, decided
+ * and kept on the server, desk frostmaw-lines3); the polite one changes
+ * nothing.
  */
 
 /** A moment Frostmaw speaks at. */
@@ -39,7 +44,12 @@ export type FrostmawMoment =
   /** A Wasteland battle's end that cleared the Ice Throne. Once a map. */
   | "throneCleared"
   /** A Wasteland battle's end that cleared the last of the map's 43 yards. Once a map. */
-  | "mapCleared";
+  | "mapCleared"
+  /** A Wasteland battle's start, as the yard opens for the attack (as Moloch's Descent taunt). Every time. */
+  | "wastelandStart";
+
+/** The moments after a Wasteland battle, where the player answers him ({@link FROSTMAW_ANSWERS}). */
+export type WastelandEndMoment = "yardWon" | "yardLost" | "keepCleared" | "throneCleared" | "mapCleared";
 
 /** What Frostmaw says at each moment: one or two short lines. */
 export const FROSTMAW_LINES: Readonly<Record<FrostmawMoment, readonly string[]>> = {
@@ -53,14 +63,38 @@ export const FROSTMAW_LINES: Readonly<Record<FrostmawMoment, readonly string[]>>
   keepCleared: ["You broke a Keep.", "The Throne will not be so easy."],
   throneCleared: ["Fine. Keep the chair.", "Winter comes back every year."],
   mapCleared: ["Every camp in my Wasteland, flattened.", "Enjoy the quiet. It won't last."],
+  wastelandStart: ["Welcome to my backyard.", "Mind the ice."],
 };
 
+/** The player's two answers after a Wasteland battle: at most about 25 characters each. */
+export interface FrostmawAnswers {
+  /** Trash talk: he gets angry, and the next Wasteland yard is harder and richer. */
+  readonly trash: string;
+  /** Polite: nothing changes. */
+  readonly polite: string;
+}
+
 /**
- * The button under his words after a Wasteland battle, where Moloch's popup
- * has the player's answer (`descentText.ts`). One plain word until the owner
- * gives him answers of his own.
+ * What the player can answer after each Wasteland battle (owner, 13 Dec
+ * 2026), where Moloch's popup has the player's one answer (`descentText.ts`).
+ * The polite answers are the draft's suggestions.
  */
-export const FROSTMAW_REPLY = "OK";
+export const FROSTMAW_ANSWERS: Readonly<Record<WastelandEndMoment, FrostmawAnswers>> = {
+  yardWon: { trash: "Plenty more to smash!", polite: "Next camp!" },
+  yardLost: { trash: "Lucky snowball, old man!", polite: "I'll be back!" },
+  keepCleared: { trash: "Your Throne is next!", polite: "Well fought." },
+  throneCleared: { trash: "It's my chair now!", polite: "Good fight, Frostmaw." },
+  mapCleared: { trash: "Your ice is mine now!", polite: "See you next winter!" },
+};
+
+/** The player's one answer to his line as a Wasteland battle starts (the draft's). */
+export const FROSTMAW_START_REPLY = "Watch me!";
+
+/** Under the two answers: what the trash talk does. */
+export const FROSTMAW_ANSWER_NOTE = "Trash talk angers him: next yard towers +1 level, loot +25%.";
+
+/** On the battle's start when he is angry (the player's trash talk after their last battle). */
+export const FROSTMAW_ANGRY_NOTE = "Frostmaw is angry: towers +1 level, loot +25%.";
 
 /** The name over his lines once he is revealed (the chain's step 5 on). */
 export const FROSTMAW_SPEAKER = "Frostmaw";

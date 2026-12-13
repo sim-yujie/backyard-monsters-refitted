@@ -808,17 +808,25 @@ export const openFrostReveal = async (page: Page): Promise<boolean> => {
 
 /**
  * Frostmaw's word after a Frozen Wasteland battle (owner, 12 Dec 2026), in
- * Moloch's Descent popup, his longest line, from the build's preview
- * (`__frostmawDialogue`); its button closes it.
+ * Moloch's Descent popup, his longest line and the player's two answers
+ * (owner, 13 Dec 2026), or his line as an angry yard's battle starts, from
+ * the build's preview (`__frostmawDialogue`); its buttons close it.
  */
-export const openFrostmawDialogue = async (page: Page, look: "modern" | "classic"): Promise<boolean> => {
-  const opened = await page.evaluate((which) => {
-    const open = (globalThis as Record<string, unknown>)["__frostmawDialogue"];
-    if (typeof open !== "function") return false;
-    const shut = (open as (moment: string, look: string) => unknown)("mapCleared", which);
-    (globalThis as Record<string, unknown>)["__repeatSheetClose"] = shut;
-    return typeof shut === "function";
-  }, look);
+export const openFrostmawDialogue = async (
+  page: Page,
+  look: "modern" | "classic",
+  moment: "mapCleared" | "yardLost" | "angryStart" = "mapCleared",
+): Promise<boolean> => {
+  const opened = await page.evaluate(
+    ([which, when]) => {
+      const open = (globalThis as Record<string, unknown>)["__frostmawDialogue"];
+      if (typeof open !== "function") return false;
+      const shut = (open as (moment: string, look: string) => unknown)(when, which);
+      (globalThis as Record<string, unknown>)["__repeatSheetClose"] = shut;
+      return typeof shut === "function";
+    },
+    [look, moment] as const,
+  );
   if (!opened) return false;
   await page.locator(".overlay__layer .inferno-popup--frostmaw").first().waitFor({ timeout: 10_000 });
   await page

@@ -35,7 +35,7 @@ import { INFERNO_YARD, MAIN_YARD, outpostTarget } from "@/game/yard/ownYards";
 import { eventYardLandedOf } from "@/api/eventYards";
 import { noteEventYardLanded } from "@/game/eventYards/eventYardAttack";
 import { eventYardResult } from "@/ui/eventYards/yardEventUi";
-import { wastelandLandedOf, type WastelandLanded } from "@/api/wastelandAttack";
+import { answerFrostmaw, wastelandLandedOf, type WastelandLanded } from "@/api/wastelandAttack";
 import { frostmawSaying, landingMoment } from "@/game/raid/frostmawVoice";
 import { frostmawDialogue } from "@/ui/frostmaw/frostmawDialogue";
 import { noteWastelandLanded } from "@/game/wasteland/wastelandAttack";
@@ -233,6 +233,8 @@ export interface EndPluginDeps {
   readonly nameOf?: (id: string) => string;
   /** The takeover routes; the real ones by default. */
   readonly takeover?: TakeoverCalls;
+  /** Sends the player's answer to Frostmaw after a Wasteland attack; the real route by default. */
+  readonly answerFrostmaw?: typeof answerFrostmaw;
 }
 
 /**
@@ -548,7 +550,16 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
     const playWasteland = (landed?: WastelandLanded | null): void => {
       if (landed) wastelandLanded = landed;
       if (!wastelandLanded || !panel || stopFrostmaw || tornDown || leaving) return;
-      const popup = frostmawDialogue(modal, frostmawSaying(landingMoment(wastelandLanded)));
+      const landedNow = wastelandLanded;
+      // The player's answer (owner, 13 Dec 2026): the server decides what it does (trash talk: the next
+      // yard is angry). A failed send changes nothing on screen: the battle is over either way.
+      const attackid = landedNow.attackid ?? Number(target.load?.attackid);
+      const send = deps.answerFrostmaw ?? answerFrostmaw;
+      const onAnswer = (pick: "trash" | "polite"): void => {
+        if (!Number.isSafeInteger(attackid) || attackid <= 0) return;
+        send(landedNow.baseid, attackid, pick).catch((err: unknown) => console.warn("Frostmaw's answer was not sent", err));
+      };
+      const popup = frostmawDialogue(modal, frostmawSaying(landingMoment(landedNow)), onAnswer);
       stopFrostmaw = () => popup.close();
     };
 

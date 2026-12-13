@@ -228,6 +228,8 @@ export const REAL_ACTION_ROUTES: readonly RealActionRoute[] = [
   { method: "POST", path: "/api/:apiVersion/bm/wasteland/help" },
   // And its attack's start (its save is /base/save), as the Inferno's.
   { method: "POST", path: "/api/:apiVersion/bm/wasteland/attack/start" },
+  // And the player's answer to Frostmaw after one (owner, 13 Dec 2026): a click that can anger him.
+  { method: "POST", path: "/api/:apiVersion/bm/wasteland/answer" },
   // The in-game check (#273), answered right: the player is there after all.
   { method: "POST", path: "/api/:apiVersion/bm/presence/check/answer", when: isSolvedCheck },
   // Yard actions.

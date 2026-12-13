@@ -6,7 +6,7 @@ import { AttackPresentation } from "@/game/attack/attackPresentation";
 import { AttackSession } from "@/game/attack/AttackSession";
 import type { AttackMounts } from "@/game/attack/attackPlugins";
 import type { AttackTarget } from "@/game/attack/attackTarget";
-import { FROSTMAW_LINES, FROSTMAW_REPLY, FROSTMAW_SPEAKER } from "@/game/raid/frostmawLines";
+import { FROSTMAW_ANSWER_NOTE, FROSTMAW_ANSWERS, FROSTMAW_LINES, FROSTMAW_SPEAKER } from "@/game/raid/frostmawLines";
 import { takeWastelandReturn } from "@/game/wasteland/wastelandAttack";
 import { Notices } from "@/ui/maproom/Notices";
 import { createEndPlugin } from "./end";
@@ -72,11 +72,18 @@ describe("a Frozen Wasteland attack's end", () => {
     takeWastelandReturn();
   });
 
+  const answered = vi.fn(async (_baseid: string, _attackid: number, answer: "trash" | "polite") => ({
+    error: 0,
+    answer,
+    angry: answer === "trash",
+  }));
+
   const run = async (target: AttackTarget, response: unknown) => {
     const session = new AttackSession({ target, seed: 1 });
     session.start();
     const save = vi.fn(async (_payload: AttackSavePayload) => response as BaseSaveResponse);
-    teardown = createEndPlugin({ save, saveOnLeave: save, now: () => 0 })({
+    answered.mockClear();
+    teardown = createEndPlugin({ save, saveOnLeave: save, now: () => 0, answerFrostmaw: answered })({
       session,
       target,
       modal,
@@ -104,8 +111,42 @@ describe("a Frozen Wasteland attack's end", () => {
     expect(popup!.querySelector(".inferno-says .frostmaw-face")).not.toBeNull();
     // Over the end panel: mounted after it.
     expect(modal.lastElementChild?.contains(popup)).toBe(true);
-    buttonNamed(popup!, FROSTMAW_REPLY)!.click();
+    buttonNamed(popup!, FROSTMAW_ANSWERS.keepCleared.polite)!.click();
     expect(said()).toBeNull();
+  });
+
+  it("two answers (owner, 13 Dec 2026): trash talk, red, and polite, with a line saying what the trash talk does", async () => {
+    await run(targetOf("337"), landing({ ring: 3 }));
+    const popup = said()!;
+    const buttons = [...popup.querySelectorAll<HTMLButtonElement>(".inferno-popup__actions button")];
+    expect(buttons.map((one) => one.textContent)).toEqual([FROSTMAW_ANSWERS.keepCleared.trash, FROSTMAW_ANSWERS.keepCleared.polite]);
+    expect(buttons[0]!.classList.contains("btn--danger")).toBe(true);
+    expect(popup.querySelector(".inferno-says__note")!.textContent).toBe(FROSTMAW_ANSWER_NOTE);
+    for (const answers of Object.values(FROSTMAW_ANSWERS)) {
+      expect(answers.trash.length).toBeLessThanOrEqual(25);
+      expect(answers.polite.length).toBeLessThanOrEqual(25);
+    }
+  });
+
+  it("the trash talk is sent to the server with the landed attack, once, and closes the popup", async () => {
+    await run(targetOf("337"), landing({ ring: 3, attackid: 4242 }));
+    buttonNamed(said()!, FROSTMAW_ANSWERS.keepCleared.trash)!.click();
+    expect(said()).toBeNull();
+    expect(answered).toHaveBeenCalledTimes(1);
+    expect(answered).toHaveBeenCalledWith("337", 4242, "trash");
+  });
+
+  it("the polite answer is sent too; a landing that names no attack uses the attack's own id", async () => {
+    await run(targetOf("305"), landing({ baseid: "305", ring: 0, damage: 40, cleared: false }));
+    buttonNamed(said()!, FROSTMAW_ANSWERS.yardLost.polite)!.click();
+    expect(answered).toHaveBeenCalledWith("305", 91, "polite");
+  });
+
+  it("closing him without an answer sends nothing", async () => {
+    await run(targetOf("337"), landing({ ring: 3 }));
+    teardown?.();
+    teardown = undefined;
+    expect(answered).not.toHaveBeenCalled();
   });
 
   it("an attack that left the yard standing: his line for a loss", async () => {

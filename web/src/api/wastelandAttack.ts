@@ -30,6 +30,11 @@ export interface WastelandAttackStart extends ApiEnvelope {
   readonly owner: number | null;
   /** The Ice Throne: its Krampus defends from the Throne. */
   readonly throne: boolean;
+  /**
+   * Frostmaw is angry (the player's trash talk after their last battle): this
+   * yard's towers stand a level higher and its loot pays 25% more. Sent only when true.
+   */
+  readonly angry?: boolean;
 }
 
 /** The landing's word on the yard, the `wasteland` of the `/base/save` answer that ends the attack. */
@@ -48,6 +53,10 @@ export interface WastelandLanded {
   readonly helperShiny: number;
   /** The clear's prize on the player's own map (owner, 11 Dec 2026): Glimmers on Drift and Gate, Shiny further in. */
   readonly prize?: { readonly glimmers: number; readonly shiny: number };
+  /** The yard was angry: its loot paid 25% more. Sent only when true. */
+  readonly angry?: boolean;
+  /** The attack this landed: the player's answer to Frostmaw names it ({@link answerFrostmaw}). */
+  readonly attackid?: number;
 }
 
 export const startWastelandAttack = (baseid: string, owner: number | null): Promise<WastelandAttackStart> =>
@@ -58,6 +67,24 @@ export const startWastelandAttack = (baseid: string, owner: number | null): Prom
       rules: RULES_STAMP,
     }),
   );
+
+/** The server's word on the player's answer: whether the next Wasteland yard is angry now. */
+export interface FrostmawAnswerResult extends ApiEnvelope {
+  readonly answer: "trash" | "polite";
+  readonly angry: boolean;
+}
+
+/**
+ * The player's answer to Frostmaw after Wasteland attack `attackid` on
+ * `baseid` (owner, 13 Dec 2026), once it has landed:
+ *
+ *   POST /api/:apiVersion/bm/wasteland/answer  { baseid, attackid, answer }
+ *
+ * The server decides and keeps it: the trash talk makes the next Wasteland
+ * attack's yard angry (towers +1 level, loot +25%); the polite answer changes nothing.
+ */
+export const answerFrostmaw = (baseid: string, attackid: number, answer: "trash" | "polite"): Promise<FrostmawAnswerResult> =>
+  post<FrostmawAnswerResult>("/api/:apiVersion/bm/wasteland/answer", { baseid, attackid, answer });
 
 /** The start answer as the attack scene reads an attack load: the yard with the fight's own fields beside it. */
 export const wastelandAttackLoad = (start: WastelandAttackStart): BaseLoadResponse =>

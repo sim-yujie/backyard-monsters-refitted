@@ -1,5 +1,12 @@
 import type { WastelandLanded } from "@/api/wastelandAttack";
-import { FROSTMAW_LINES, FROSTMAW_SPEAKER, HIDDEN_MOMENTS, HIDDEN_SPEAKER, type FrostmawMoment } from "./frostmawLines";
+import {
+  FROSTMAW_LINES,
+  FROSTMAW_SPEAKER,
+  HIDDEN_MOMENTS,
+  HIDDEN_SPEAKER,
+  type FrostmawMoment,
+  type WastelandEndMoment,
+} from "./frostmawLines";
 
 /**
  * When Frostmaw speaks (owner, 12 Dec 2026): which moment a screen is at, and
@@ -8,15 +15,16 @@ import { FROSTMAW_LINES, FROSTMAW_SPEAKER, HIDDEN_MOMENTS, HIDDEN_SPEAKER, type 
  * - The chain's steps 1 and 2: on the yard, as the scene ends (`plugins/frostChain.ts`).
  * - Steps 3 to 5: the frozen raid's leaving words on the popup after its result
  *   (`raidAftermath.ts`), where every wild tribe's taunt shows.
- * - The Frozen Wasteland: after every attack there, the way Moloch speaks after
+ * - The Frozen Wasteland: as every attack there starts, his welcome
+ *   (`attack/plugins/wasteland.ts`, owner 13 Dec 2026); after every attack there, the way Moloch speaks after
  *   a Descent battle (owner, 12 Dec 2026): his face and line in a popup over the
  *   attack's end panel once the server has landed it (`attack/plugins/end.ts`,
  *   `ui/frostmaw/frostmawDialogue.ts`), the biggest clear's moment first.
  */
 
 /** What a speaker box shows: who speaks, whether he is still hidden, and his one or two lines. */
-export interface FrostmawSaying {
-  readonly moment: FrostmawMoment;
+export interface FrostmawSaying<M extends FrostmawMoment = FrostmawMoment> {
+  readonly moment: M;
   /** "Frostmaw", or "???" before the reveal. */
   readonly speaker: string;
   /** Before the reveal: his silhouette, never his face. */
@@ -24,7 +32,7 @@ export interface FrostmawSaying {
   readonly lines: readonly string[];
 }
 
-export const frostmawSaying = (moment: FrostmawMoment): FrostmawSaying => {
+export const frostmawSaying = <M extends FrostmawMoment>(moment: M): FrostmawSaying<M> => {
   const hidden = HIDDEN_MOMENTS.has(moment);
   return { moment, speaker: hidden ? HIDDEN_SPEAKER : FROSTMAW_SPEAKER, hidden, lines: FROSTMAW_LINES[moment] };
 };
@@ -54,7 +62,7 @@ const KEEP_RING = 3;
  */
 export const landingMoment = (
   landed: Pick<WastelandLanded, "cleared" | "throneCleared" | "ring" | "mapCleared">,
-): FrostmawMoment => {
+): WastelandEndMoment => {
   if (!landed.cleared && !landed.throneCleared) return "yardLost";
   if (landed.mapCleared) return "mapCleared";
   if (landed.throneCleared || landed.ring === 4) return "throneCleared";

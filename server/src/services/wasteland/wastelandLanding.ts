@@ -38,6 +38,7 @@ import { storedDamage } from "../base/storedDamage.js";
 import { creditableMR1Loot, mr1TribePool } from "../maproom/v1/mr1TribeRules.js";
 import { recordQuestEvents } from "../quests/record.js";
 import { wastelandSlotOf } from "../../game-data/events/wastelandMap.js";
+import { angryLoot } from "./frostmawAnswer.js";
 import { landWastelandYard, releaseWastelandYard } from "./wastelandFight.js";
 import { keptDefenders } from "./wastelandServe.js";
 import {
@@ -98,6 +99,10 @@ export interface WastelandLanded {
   readonly helperShiny: number;
   /** The clear's prize, paid to the map's owner clearing their own yard (`WASTELAND_CLEAR_PRIZES`). */
   readonly prize?: { readonly glimmers: number; readonly shiny: number };
+  /** The yard was angry (`frostmawAnswer.ts`): its towers stood a level higher and its loot paid 25% more. Sent only when true. */
+  readonly angry?: true;
+  /** The attack this landed, for the player's answer to Frostmaw after it (`POST /bm/wasteland/answer`). */
+  readonly attackid?: number;
 }
 
 /** The yard's ring for the landing's answer, or nothing for a base that is not one of the map's. */
@@ -259,7 +264,9 @@ const writeWastelandLanding = async (
 
       // The replay's gain, capped by what the yard has left to give (its pool is already less earlier loot).
       const credit = battle ? creditableMR1Loot(battle.attackloot, mr1TribePool(facts.served), undefined) : { ...ZERO };
-      const credited: ResourceAmounts = bankAttackLoot(main, credit, krallenBuff).credited;
+      // An angry yard (the player's trash talk, `frostmawAnswer.ts`) pays 25% more on top;
+      // the yard's own pool only loses what the replay took (`loot: credit` below).
+      const credited: ResourceAmounts = bankAttackLoot(main, facts.angry ? angryLoot(credit) : credit, krallenBuff).credited;
       tx.persist(main);
       // Written before the map's landing, which may add a helper's Shiny to this
       // same row with an UPDATE of its own (`addShinyToMainYard`).
@@ -269,7 +276,17 @@ const writeWastelandLanding = async (
       const owner = facts.ownerId === user.userid ? null : facts.ownerId;
       if (!battle) {
         // A replay that kept failing: the army is spent, the yard keeps what it had.
-        const landed: WastelandLanded = { baseid, owner, damage: 0, cleared: false, throneCleared: false, ...ringOf(baseid), helperShiny: 0 };
+        const landed: WastelandLanded = {
+          baseid,
+          owner,
+          damage: 0,
+          cleared: false,
+          throneCleared: false,
+          ...ringOf(baseid),
+          helperShiny: 0,
+          ...(facts.angry && { angry: true as const }),
+          attackid: session.attackid,
+        };
         return { credited, hatched, landed, health };
       }
       const damage = storedDamage(battle.damage) ?? 0;
@@ -295,6 +312,8 @@ const writeWastelandLanding = async (
         ...(report.mapCleared && { mapCleared: true as const }),
         helperShiny: report.helperShiny,
         ...((report.prize.glimmers > 0 || report.prize.shiny > 0) && { prize: report.prize }),
+        ...(facts.angry && { angry: true as const }),
+        attackid: session.attackid,
       };
       return { credited, hatched, landed, health };
     })
