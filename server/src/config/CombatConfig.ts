@@ -45,3 +45,21 @@ export const combatConfig: CombatConfig = {
 export const combatModeWasUnrecognised =
   process.env.COMBAT_SAVE_VALIDATION !== undefined &&
   !isEconomyValidationMode(process.env.COMBAT_SAVE_VALIDATION);
+
+/**
+ * The drop check (patch 11.4, owner's fix 1 on desk card sec-audit, 13 Dec
+ * 2026; `services/base/combat/abandonedAttack.ts` `refusedDropOf`): every
+ * attack's flings are held to the game's own drop rule when the server
+ * replays the battle, and one on a standing building is not fought. On
+ * unless `COMBAT_DROP_CHECK=off`, the way back if an honest drop were ever
+ * refused. Tests set {@link DropCheckConfig.on} themselves (the suite's own
+ * scripted drops sit where the golden fixtures put them, past the tap rule:
+ * `testing/preload.ts`).
+ */
+export interface DropCheckConfig {
+  on: boolean;
+}
+
+export const dropCheckConfig: DropCheckConfig = {
+  on: process.env.COMBAT_DROP_CHECK?.trim().toLowerCase() !== "off",
+};

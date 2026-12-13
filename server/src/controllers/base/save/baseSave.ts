@@ -86,7 +86,7 @@ import {
 } from "../../../services/base/combat/attackLoot.js";
 import { battleReplayInput, battleTick, foughtLoot } from "../../../services/base/combat/battle.js";
 import { awardLootPoints } from "../../../services/base/combat/lootPoints.js";
-import { buildingDataWithout } from "../../../services/base/combat/abandonedAttack.js";
+import { buildingDataWithout, withoutRefusedDrops } from "../../../services/base/combat/abandonedAttack.js";
 import { recordBattleMismatches, replayBattleForSave } from "../../../services/base/combat/saveBattle.js";
 import { startedOnOldPage, startedOnOtherStats, stampOf } from "../../../services/base/combat/rulesStamp.js";
 import { recordMonsterUsage, rowFacts } from "../../../services/stats/monsterUsage.js";
@@ -829,7 +829,8 @@ const saveBase = async (
                 yard: baseSave,
                 attacker: user,
                 session,
-                input: battleInput,
+                // The battle as fought: without any drop it refused (patch 11.4).
+                input: { ...battleInput, log: withoutRefusedDrops(battleInput.log, battle.refusedDrops) },
                 report,
                 damageBefore,
                 damageAfter,

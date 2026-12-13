@@ -14,6 +14,7 @@ import {
 } from "./attackLoot.js";
 import { fallenIn } from "./bunkerGarrison.js";
 import { stampPlays } from "./rulesStamp.js";
+import { dropCheckConfig } from "../../../config/CombatConfig.js";
 
 /**
  * The battle an attack fought, as the server works it out (issue #23, C3).
@@ -298,6 +299,7 @@ export const battleReplayInput = ({
   descentYard,
   frostmaw,
   fightOn,
+  serverPlan,
 }: {
   flinglog: unknown;
   session: AttackSession | null;
@@ -311,6 +313,12 @@ export const battleReplayInput = ({
   frostmaw?: boolean;
   /** A Repeat attack fights on past `tick` (`AbandonedInput.fightOn`, bug #77). */
   fightOn?: boolean;
+  /**
+   * The log is a Repeat attack's own plan, written by the server and held to
+   * the drop rule before it ran (`planCheck.ts`): its drops are not checked
+   * again (`AbandonedInput.checkDrops`).
+   */
+  serverPlan?: boolean;
 }): AbandonedInput | null => {
   const log = parseFlingLog(flinglog);
   if (!log) return null;
@@ -404,6 +412,15 @@ export const battleReplayInput = ({
     // Fomor goes for a standing Aerial Defense first when he has the habit
     // (patch 11.4) only in an attack started under these rules.
     fomorAerialFirst,
+    // Every drop is held to the game's drop rule at its own tick (patch 11.4,
+    // sec-audit fix 1), and a refused one noted against the attacker, except
+    // a Repeat's own plan, which `planCheck.ts` held to it before it ran, and
+    // while `COMBAT_DROP_CHECK=off` (`CombatConfig.ts`).
+    ...(dropCheckConfig.on &&
+      serverPlan !== true && {
+        checkDrops: true,
+        ...(session && { dropsBy: { userid: session.attackerid, attackid: session.attackid } }),
+      }),
   };
 };
 
