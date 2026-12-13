@@ -28,6 +28,8 @@ export const WASTELAND_NAME = "Frostmaw";
 export interface WastelandTarget {
   /** Whose map: null for the player's own. */
   readonly owner: number | null;
+  /** A help: the caller's player name for the helper's words; absent when the server did not send it. */
+  readonly ownerName?: string;
   readonly throne: boolean;
   /** Frostmaw is angry: towers +1 level, loot +25% (the player's trash talk after their last battle). */
   readonly angry?: boolean;
@@ -44,7 +46,12 @@ export const wastelandTarget = (save: BaseLoadResponse, start: WastelandAttackSt
     mapversion: 1,
     load: wastelandAttackLoad(start),
     frostmaw: true,
-    wasteland: { owner: start.owner, throne: start.throne, ...(start.angry === true && { angry: true }) },
+    wasteland: {
+      owner: start.owner,
+      ...(start.owner !== null && start.ownerName && { ownerName: start.ownerName }),
+      throne: start.throne,
+      ...(start.angry === true && { angry: true }),
+    },
   };
 };
 
@@ -73,12 +80,12 @@ export const wastelandAttacker =
       return;
     }
     const start = await (deps.start ?? startWastelandAttack)(baseid, owner);
-    returning = { owner: start.owner };
+    returning = { owner: start.owner, ...(start.owner !== null && start.ownerName && { ownerName: start.ownerName }) };
     deps.closeMap?.();
     deps.openAttack(wastelandTarget(save, start, baseid));
   };
 
-let returning: { owner: number | null } | null = null;
+let returning: { owner: number | null; ownerName?: string } | null = null;
 let landed: WastelandLanded | null = null;
 
 /** The end panel keeps the landing, for the map's word once home. */
@@ -90,7 +97,7 @@ export const noteWastelandLanded = (value: WastelandLanded | null): void => {
  * Back home from a Wasteland attack: the map to open again (whose, and the
  * landing's word on the yard), taken once; null after any other attack.
  */
-export const takeWastelandReturn = (): { owner: number | null; landed: WastelandLanded | null } | null => {
+export const takeWastelandReturn = (): { owner: number | null; ownerName?: string; landed: WastelandLanded | null } | null => {
   const value = returning ? { ...returning, landed } : null;
   returning = null;
   landed = null;
@@ -106,10 +113,10 @@ const prizeWords = (prize: WastelandLanded["prize"]): string => {
   return parts.length > 0 ? ` +${parts.join(", +")}.` : "";
 };
 
-/** The landing in a few words, for the map's notice. */
-export const wastelandLandedWords = (value: WastelandLanded): string =>
+/** The landing in a few words, for the map's notice; `ownerName` names the caller a helper weakened the yard for. */
+export const wastelandLandedWords = (value: WastelandLanded, ownerName?: string | null): string =>
   value.capped
-    ? `${heldWords(value.damage)}${value.helperShiny > 0 ? ` +${value.helperShiny} Shiny for helping.` : ""}`
+    ? `${heldWords(value.damage, ownerName)}${value.helperShiny > 0 ? ` +${value.helperShiny} Shiny for helping.` : ""}`
     : value.throneCleared
     ? `The Ice Throne has fallen!${prizeWords(value.prize)}`
     : value.cleared

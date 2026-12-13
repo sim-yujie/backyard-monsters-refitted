@@ -12,12 +12,40 @@ import type { AttackSummary } from "@/game/attack/attackSave";
 /** The most damage a helper's attack leaves on a called yard: one short of a clear (90%). */
 export const HELPER_MAX_DAMAGE = 89;
 
-/** The helper's line on the Help card and after the fight. */
-export const FINAL_BLOW_WORDS = "Weaken it: your friend lands the final blow.";
+/**
+ * Who lands the final blow, in the helper's words: the caller's player name
+ * as the Friends list shows it (owner, 13 Dec 2026: "Change 'your friend' to
+ * the actual username"), or "your friend" when the name is missing.
+ */
+export const callerName = (name?: string | null): string => {
+  const trimmed = typeof name === "string" ? name.trim() : "";
+  return trimmed === "" ? "your friend" : trimmed;
+};
 
-/** The end panel's line when the helper's attack reached the cap. */
-export const heldWords = (damage: number = HELPER_MAX_DAMAGE): string =>
-  `Weakened to ${Math.min(HELPER_MAX_DAMAGE, Math.floor(damage))}%: your friend lands the final blow.`;
+/** The same at the start of a sentence: the name as it is, else "Your friend". */
+export const CallerName = (name?: string | null): string => {
+  const said = callerName(name);
+  return said === "your friend" ? "Your friend" : said;
+};
+
+/** The helper's line on the Help card. */
+export const finalBlowWords = (name?: string | null): string => `Weaken it: ${callerName(name)} lands the final blow.`;
+
+/** The end panel's line (and the map's notice) when the helper's attack reached the cap. */
+export const heldWords = (damage: number = HELPER_MAX_DAMAGE, name?: string | null): string =>
+  `Weakened to ${Math.min(HELPER_MAX_DAMAGE, Math.floor(damage))}%: ${callerName(name)} lands the final blow.`;
+
+/**
+ * The live damage counter of a helper's battle (owner, 13 Dec 2026: "counter
+ * = cap"): never past {@link HELPER_MAX_DAMAGE}, so it never shows more than
+ * the end panel. A battle on the player's own map shows the fight's figure.
+ */
+export const heldCounter = (damage: number, helping: boolean): number =>
+  helping ? Math.min(HELPER_MAX_DAMAGE, damage) : damage;
+
+/** Whether an attack target is a help on a friend's called Wasteland yard. */
+export const isWastelandHelp = (target: { readonly wasteland?: { readonly owner: number | null } } | null | undefined): boolean =>
+  target?.wasteland !== undefined && target.wasteland.owner !== null;
 
 /** The end panel's heading then. */
 export const HELD_TITLE = "Yard weakened";
@@ -28,12 +56,12 @@ export const HELD_TITLE = "Yard weakened";
  * finish, never as a camp destroyed. Anything under the cap, or an attack on
  * the player's own map, is the summary as it is.
  */
-export const heldSummary = (summary: AttackSummary, helping: boolean): AttackSummary => {
+export const heldSummary = (summary: AttackSummary, helping: boolean, name?: string | null): AttackSummary => {
   if (!helping || Math.floor(summary.damagePercent) <= HELPER_MAX_DAMAGE) return summary;
   return {
     ...summary,
     title: HELD_TITLE,
-    outcome: heldWords(),
+    outcome: heldWords(HELPER_MAX_DAMAGE, name),
     tone: "neutral",
     damagePercent: HELPER_MAX_DAMAGE,
     // "The yard was destroyed." is not what the yard keeps; a retreat or the clock still say so.

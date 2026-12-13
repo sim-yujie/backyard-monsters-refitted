@@ -112,6 +112,7 @@ import { setScreenTune } from "@/game/sound/sound";
 // push never lands in a module still being evaluated.
 import { ATTACK_PLUGINS, type AttackMounts, type AttackPlugin } from "@/game/attack/attackPlugins";
 import "@/game/attack/plugins";
+import { heldCounter, isWastelandHelp } from "@/game/wasteland/helperCap";
 
 export { ATTACK_PLUGINS, type AttackMounts, type AttackPlugin };
 
@@ -1102,7 +1103,7 @@ export class AttackScene implements Scene {
       return;
     }
     // The fight goes on behind the Retreat question: its damage keeps up with the strip's.
-    if (this.retreatLine) this.retreatLine.textContent = keptText(this.presentation.damageShown(state));
+    if (this.retreatLine) this.retreatLine.textContent = keptText(this.shownDamage(state));
   }
 
   /**
@@ -1180,6 +1181,16 @@ export class AttackScene implements Scene {
     this.renderer.setLife(next);
   }
 
+  /**
+   * The damage the strip and the Retreat question show: what the screen has
+   * dealt (#148), held at 89% in a helper's battle on a friend's called
+   * Wasteland yard (owner, 13 Dec 2026: the counter never shows more than
+   * the end panel; `game/wasteland/helperCap.ts`).
+   */
+  private shownDamage(state: AttackSessionState): number {
+    return heldCounter(this.presentation.damageShown(state), isWastelandHelp(this.target));
+  }
+
   private refreshStrip(state: AttackSessionState): void {
     if (this.clock) {
       // The countdown, then the retreat grace, labelled and counted down (#149).
@@ -1190,8 +1201,8 @@ export class AttackScene implements Scene {
       this.clock.classList.toggle("attack-strip__clock--grace", reading.grace);
       this.clock.setAttribute("aria-live", reading.warning ? "polite" : "off");
     }
-    // What the screen has dealt, not what the engine has booked (#148).
-    const damageShown = this.presentation.damageShown(state);
+    // What the screen has dealt, not what the engine has booked (#148); a helper's held at 89%.
+    const damageShown = this.shownDamage(state);
     // A defence replay reads the defender's side, and ends on the stored figures (#362).
     const readout = isDefenceWatch(this.watchRun)
       ? defenceReadout(
@@ -1304,7 +1315,7 @@ export class AttackScene implements Scene {
     }
     // "Retreat now?", "The attack ends now.", the wall and "35% kept"
     // (less-text job 8), "Keep fighting" or "Retreat".
-    const kept = retreatKeptLine(this.presentation.damageShown(state));
+    const kept = retreatKeptLine(this.shownDamage(state));
     this.confirm = confirmPanel({
       title: RETREAT_TITLE,
       message: retreatMessage(goingTo),

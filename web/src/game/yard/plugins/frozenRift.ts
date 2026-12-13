@@ -46,7 +46,7 @@ export const frozenRiftPlugin: YardPlugin = (mounts) => {
   badge.addEventListener("click", () => open());
   // Home from a Wasteland attack: its map again, with the landing's word.
   const back = takeWastelandReturn();
-  if (back) open(back.landed ? wastelandLandedWords(back.landed) : null, back.owner);
+  if (back) open(back.landed ? wastelandLandedWords(back.landed, back.ownerName) : null, back.owner);
 
   /** The rift's world point, or null before the yard is drawn. */
   const world = () => {

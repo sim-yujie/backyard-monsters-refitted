@@ -169,6 +169,18 @@ describe("a Frozen Wasteland attack's end", () => {
     expect(answered).not.toHaveBeenCalled();
   });
 
+  it("a helper's words name the caller (owner, 13 Dec 2026: the actual username)", async () => {
+    const name = "FrostyHelperName2026";
+    const target = { ...targetOf("319"), wasteland: { owner: 3259, ownerName: name, throne: false } };
+    await run(target, landing({ baseid: "319", owner: 3259, ring: 0, damage: 89, capped: true, cleared: false, helperShiny: 5 }));
+    const popup = said()!;
+    expect(popup.textContent).toContain("Weakened, not beaten.");
+    expect(popup.textContent).toContain(`${name} still has to face me.`);
+    expect(popup.textContent).not.toContain("Your friend");
+    const panel = modal.querySelector(".attack-end")!;
+    expect(panel.querySelector(".attack-end__outcome")!.textContent).toBe(`Weakened to 89%: ${name} lands the final blow.`);
+  });
+
   it("the trash talk is sent to the server with the landed attack, once, and closes the popup", async () => {
     await run(targetOf("337"), landing({ ring: 3, attackid: 4242 }));
     buttonNamed(said()!, FROSTMAW_ANSWERS.keepCleared.trash)!.click();

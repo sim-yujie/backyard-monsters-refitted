@@ -28,6 +28,8 @@ export interface WastelandAttackStart extends ApiEnvelope {
   readonly currenttime?: number;
   /** Whose map: null for the player's own. */
   readonly owner: number | null;
+  /** A help: the caller's player name, as the Friends list shows it; absent on the own map or from an older server. */
+  readonly ownerName?: string;
   /** The Ice Throne: its Krampus defends from the Throne. */
   readonly throne: boolean;
   /**

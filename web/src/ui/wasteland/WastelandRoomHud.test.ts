@@ -242,7 +242,7 @@ describe.each(["modern", "classic"] as const)("the map room's HTML, %s", (look) 
     const hud = new WastelandRoomHud(host(), actions(), look);
     hud.setState({ ...busy(), owner: { userid: 7, username: "pal" }, call: { baseid: "305", at: NOW } });
     hud.select("305");
-    expect(document.querySelector(".wl-card__note")!.textContent).toBe("Weaken it: your friend lands the final blow. Deal 20% for 5 Shiny.");
+    expect(document.querySelector(".wl-card__note")!.textContent).toBe("Weaken it: pal lands the final blow. Deal 20% for 5 Shiny.");
     expect(document.querySelector(".wl-card__line--damage")!.textContent).toContain("Helpers stop at 89%");
     // Not on a yard they were not called to.
     hud.select("304");

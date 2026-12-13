@@ -38,6 +38,8 @@ const em = {
     entity?.name === "Save" && where.basesaveid === MAIN_BASESAVEID ? userSave : null,
   persist: () => {},
   flush: async () => {},
+  // The caller's name for a help's start answer (`bym.user.username`).
+  execute: async (_sql: string, params: unknown[]) => (params[0] === FRIEND ? [{ username: "FrostyHelperName2026" }] : []),
   transactional: async (run: (tx: unknown) => Promise<unknown>) => {
     transactions += 1;
     return run(em);
@@ -418,6 +420,14 @@ describe("the start", () => {
     const answer = await start(LEAF, FRIEND);
     expect(gateCalls[0]).toEqual({ attackerId: ATTACKER, ownerId: FRIEND, baseid: LEAF });
     expect(answer.owner).toBe(FRIEND);
+    // The caller's name, for the helper's "<name> lands the final blow" (owner, 13 Dec 2026).
+    expect(answer.ownerName).toBe("FrostyHelperName2026");
+  });
+
+  test("the player's own map sends no owner name", async () => {
+    const answer = await start(LEAF);
+    expect(answer.owner).toBeNull();
+    expect(answer.ownerName).toBeUndefined();
   });
 
   test("the gate's refusal comes back as is, and nothing is started", async () => {

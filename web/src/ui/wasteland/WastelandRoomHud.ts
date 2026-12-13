@@ -13,7 +13,7 @@ import {
   yardLine,
   yardName,
 } from "@/game/wasteland/wastelandMap";
-import { FINAL_BLOW_WORDS, HELPER_MAX_DAMAGE } from "@/game/wasteland/helperCap";
+import { HELPER_MAX_DAMAGE, finalBlowWords } from "@/game/wasteland/helperCap";
 import { mayLook } from "@/game/wasteland/wastelandLook";
 import { gameIconUrl } from "@/ui/gameIcon";
 import { resourceAmount } from "@/ui/resourceIcon";
@@ -506,7 +506,7 @@ export class WastelandRoomHud {
     }
     // The helper's Help card (owner, 13 Dec 2026): they weaken the yard, their friend finishes it.
     if (!own && yard.status === "open" && state.call?.baseid === yard.baseid) {
-      body.append(el("p", "wl-card__note", `${FINAL_BLOW_WORDS} Deal ${state.helperMinDamage}% for ${state.helperShiny} Shiny.`));
+      body.append(el("p", "wl-card__note", `${finalBlowWords(state.owner?.username)} Deal ${state.helperMinDamage}% for ${state.helperShiny} Shiny.`));
     }
     panel.setContent(body);
     return panel;

@@ -78,11 +78,22 @@ export const FROSTMAW_LINES: Readonly<Record<FrostmawMoment, readonly string[]>>
   step5: ["Now you know my name.", "Winter is not over yet."],
   yardWon: ["One camp. I have plenty more."],
   yardLost: ["Run home and warm up.", "Come back with more monsters."],
+  // The caller's name in place of "Your friend" when it is known ({@link yardWeakenedLines}).
   yardWeakened: ["Weakened, not beaten.", "Your friend still has to face me."],
   keepCleared: ["You broke a Keep.", "The Throne will not be so easy."],
   throneCleared: ["Fine. Keep the chair.", "Winter comes back every year."],
   mapCleared: ["Every camp in my Wasteland, flattened.", "Enjoy the quiet. It won't last."],
   wastelandStart: ["Welcome to my backyard.", "Mind the ice."],
+};
+
+/**
+ * His words to a helper who weakened a friend's yard, with the caller's
+ * player name (owner, 13 Dec 2026: "Change 'your friend' to the actual
+ * username"); with no name, {@link FROSTMAW_LINES}' "Your friend".
+ */
+export const yardWeakenedLines = (name?: string | null): readonly string[] => {
+  const who = typeof name === "string" ? name.trim() : "";
+  return who === "" ? FROSTMAW_LINES.yardWeakened : [FROSTMAW_LINES.yardWeakened[0]!, `${who} still has to face me.`];
 };
 
 /** The player's two answers after a Wasteland battle: at most about 25 characters each. */
