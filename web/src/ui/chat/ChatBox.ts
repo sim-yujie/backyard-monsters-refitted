@@ -26,7 +26,7 @@ import { addFriendButton } from "@/ui/friends/AddFriendButton";
 import { playerPicture, showPlayerPicture } from "@/game/playerPicture";
 import type { FriendsApi } from "@/api/friends";
 import type { FriendRelations } from "@/game/friends/friendRelations";
-import { chatLook, decorOf, splitName, type ChatLook } from "./chatLook";
+import { chatLook, decorOf, isRichLook, splitName, titleIn, type ChatLook, type SpeakerDecor } from "./chatLook";
 import { titleChip } from "@/ui/profile/titlePicker";
 import "@/ui/styles/chat.css";
 import "@/ui/styles/chatLooks.css";
@@ -225,7 +225,8 @@ export class ChatBox {
     this.element.className = "chat-box";
     this.element.setAttribute("aria-label", "World chat");
     if (this.look !== "off") {
-      this.element.classList.add("chat-box--look", `chat-box--look-${this.look}`);
+      // Round 1's looks redraw the line ("--look"); round 2's keep today's ("--calm").
+      this.element.classList.add(isRichLook(this.look) ? "chat-box--look" : "chat-box--calm", `chat-box--look-${this.look}`);
       document.documentElement.dataset["chatlook"] = this.look;
       // The design shots open the profile mock from here (dev builds only).
       (window as unknown as { __chatLookDemo?: unknown }).__chatLookDemo = {
@@ -490,7 +491,7 @@ export class ChatBox {
       name.tabIndex = this.open ? 0 : -1;
     }
     if (entry.own) name.title = "You";
-    if (this.look !== "off") return this.lookEntry(item, entry, name);
+    if (isRichLook(this.look)) return this.lookEntry(item, entry, name);
 
     const body = document.createElement("span");
     body.className = "chat-line__body";
@@ -510,7 +511,19 @@ export class ChatBox {
       item.append(badge);
     }
     item.prepend(this.picture(entry));
-    item.append(name, body);
+    item.append(name);
+    const title = this.look === "e" ? decorOf(entry.userId).title : undefined;
+    if (title) {
+      // Look E: one small title badge after the name, the colon after it.
+      item.classList.add("chat-line--titled");
+      const badge = titleChip(title, "chat-line__tbadge");
+      badge.title = `Title: ${title}`;
+      const colon = document.createElement("span");
+      colon.className = "chat-line__colon";
+      colon.textContent = ":";
+      item.append(badge, colon);
+    }
+    item.append(body);
     return item;
   }
 
@@ -666,7 +679,7 @@ export class ChatBox {
     // The speaker's name or their picture (not their own line's: that has no strip).
     // A design-round look (`chatLook.ts`): the whole line is the speaker's target.
     const name = event.target.closest(
-      this.look === "off"
+      !isRichLook(this.look)
         ? "button.chat-line__name, .chat-line:not(.chat-line--own) > .chat-line__pic"
         : "button.chat-line__name, .chat-line--look:not(.chat-line--own):not(.chat-line--auto)",
     );
@@ -703,7 +716,7 @@ export class ChatBox {
     name.title = CHAT_STRIP_TEXT.profile(line.name);
     name.setAttribute("aria-label", CHAT_STRIP_TEXT.profile(line.name));
     name.addEventListener("click", () => void openProfile({ container: modalLayer(), userid: line.userId }));
-    if (this.look !== "off") this.stripHonours(name, line);
+    if (titleIn(this.look).strip) this.stripHonours(name, line);
 
     const actions = document.createElement("div");
     actions.className = "chat-box__actions";
@@ -787,7 +800,9 @@ export class ChatBox {
    * their alliance's whole name under the name (a chat line cuts a long one).
    */
   private stripHonours(name: HTMLElement, line: ChatLine): void {
-    const decor = decorOf(line.userId);
+    const full = decorOf(line.userId);
+    // The calm looks (D, E) show the title alone: no alliance in chat.
+    const decor: SpeakerDecor = isRichLook(this.look) ? full : full.title ? { title: full.title } : {};
     if (!decor.title && !decor.alliance) return;
     const honours = document.createElement("span");
     honours.className = "chat-box__player-honours";

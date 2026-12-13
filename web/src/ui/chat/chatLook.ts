@@ -2,15 +2,33 @@
  * Beta 12 chat redesign, round 1 (owner 12 Dec 2026): two or three new looks
  * for a chat line (picture, level, title chip, alliance), built for the owner
  * to pick from on the Review Desk. Only a DEV build reads the switch
- * (`?chatlook=a|b|c`); a player's build always gets today's line ("off").
+ * (`?chatlook=a|b|c|d|e|f`); a player's build always gets today's line ("off").
+ *
+ * Round 2 (owner 13 Dec 2026: A/B/C "cluttered and hard to read") adds three
+ * calm looks that keep today's chat line:
+ * - d "title on tap": the line is today's; the title shows only in the strip
+ *   under a tapped name and in the profile.
+ * - e "small badge": today's line plus one small title badge after the name,
+ *   only for a speaker who shows a title (open chat only; folded is today's).
+ * - f "no chat change": chat is today's; titles live in the profile only.
  *
  * Titles and alliance tags do not exist on the wire yet (round 2), so a look
  * shows the demo speakers' made-up titles and alliances below; everyone else
  * shows no title and no alliance.
  */
 
-export const CHAT_LOOKS = ["a", "b", "c"] as const;
+export const CHAT_LOOKS = ["a", "b", "c", "d", "e", "f"] as const;
 export type ChatLook = (typeof CHAT_LOOKS)[number] | "off";
+
+/** Round 1's looks, which redraw the whole line (picture, level, title, alliance). */
+export const isRichLook = (look: ChatLook): look is "a" | "b" | "c" =>
+  look === "a" || look === "b" || look === "c";
+
+/** Where a look shows the speaker's title in chat (the profile always shows it). */
+export const titleIn = (look: ChatLook): { line: boolean; strip: boolean } => ({
+  line: isRichLook(look) || look === "e",
+  strip: isRichLook(look) || look === "d" || look === "e",
+});
 
 /** The look `search` asks for, honoured only when `dev` (a dev build). */
 export const chatLookFrom = (search: string, dev: boolean): ChatLook => {

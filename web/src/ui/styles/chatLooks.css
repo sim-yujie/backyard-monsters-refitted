@@ -615,3 +615,66 @@
 :root[data-chatlook][data-skin="flash"] .title-picker__pick:not(.title-picker__pick--on) {
   background: #e8d7b0;
 }
+
+/* ── Round 2 (owner 13 Dec 2026: A/B/C too busy): the calm looks D, E, F ──
+   Chat keeps today's line (.chat-box--calm, no .chat-line--look). D shows the
+   title only in the strip under a tapped name, E adds one small badge after
+   the name, F changes nothing in chat. All three show it in the profile. */
+
+:root:is([data-chatlook="d"], [data-chatlook="e"], [data-chatlook="f"]) {
+  --title-bg: #59416d;
+  --title-ink: #eadcf2;
+}
+
+:root:is([data-chatlook="d"], [data-chatlook="e"], [data-chatlook="f"])[data-skin="flash"] {
+  --title-bg: #e4d3eb;
+  --title-ink: #4b285b;
+}
+
+:root:is([data-chatlook="d"], [data-chatlook="e"], [data-chatlook="f"]) .title-chip {
+  border-radius: 3px;
+}
+
+/* E: the badge, smaller than the words and quieter than the GM chip. The
+   name's own colon moves after the badge. */
+.chat-box--calm .chat-line--titled > .chat-line__name {
+  margin-right: 0.3em;
+}
+
+.chat-box--calm .chat-line--titled > .chat-line__name::after {
+  content: none;
+}
+
+.chat-box--calm .chat-line__tbadge.title-chip {
+  max-width: 9.5em;
+  height: 16px;
+  padding: 0 5px;
+  font-size: 11px;
+  line-height: 16px;
+  vertical-align: 1px;
+}
+
+.chat-box--calm .chat-line__colon {
+  margin-right: 0.4em;
+  font-weight: 700;
+}
+
+/* Folded over the yard, a line is today's: no badge. */
+.chat-box--calm:not(.chat-box--open) .chat-line__tbadge {
+  display: none;
+}
+
+.chat-box--calm:not(.chat-box--open) .chat-line--titled > .chat-line__name {
+  margin-right: 0;
+}
+
+.chat-box--calm:not(.chat-box--open) .chat-line__colon {
+  flex: none;
+}
+
+/* D and E: the strip under a tapped name shows the title under the name. */
+.chat-box--calm .chat-box__player-honours {
+  display: flex;
+  align-items: center;
+  margin-top: 4px;
+}

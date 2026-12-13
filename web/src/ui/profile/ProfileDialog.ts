@@ -15,7 +15,7 @@ import {
 } from "./OwnProfileControls";
 import { friendMarkOf } from "@/game/friends/friendMarks";
 import { friendBadge } from "@/ui/friends/friendBadge";
-import { chatLook } from "@/ui/chat/chatLook";
+import { chatLook, decorOf } from "@/ui/chat/chatLook";
 import { demoShownTitle, titlePicker, titleRow } from "./titlePicker";
 import "./profile.css";
 
@@ -177,7 +177,9 @@ export class ProfileDialog {
     // the shown title under the name; on the player's own profile, Change.
     if (chatLook() !== "off") {
       const own = profile.own && !this.asOthers;
-      const row = titleRow(own, own ? demoShownTitle() : null, () => this.showTitlePicker(profile));
+      // Another player's profile shows the title they chose (demo data until titles are stored).
+      const shown = own ? demoShownTitle() : (decorOf(profile.userid).title ?? null);
+      const row = titleRow(own, shown, () => this.showTitlePicker(profile));
       if (row) who.append(row);
     }
     who.append(statsList(profile));

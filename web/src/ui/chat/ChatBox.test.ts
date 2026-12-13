@@ -508,4 +508,40 @@ describe("ChatBox design-round looks (beta 12, dev only)", () => {
       delete document.documentElement.dataset["chatlook"];
     }
   });
+  it("look E keeps today's line and adds one title badge after a titled name", () => {
+    history.replaceState(null, "", "/?chatlook=e");
+    try {
+      mount([wire(9101, "hi", 1, "[38] Gloopmaster"), wire(77, "yo", 2)]);
+      box.setOpen(true);
+      expect(box.element.classList.contains("chat-box--calm")).toBe(true);
+      expect(box.element.querySelector(".chat-line--look, .chat-line__ally")).toBeNull();
+      const [titled, plain] = [...box.element.querySelectorAll<HTMLElement>(".chat-line")];
+      expect(titled!.querySelector(".chat-line__name")!.textContent).toBe("[38] Gloopmaster");
+      expect(titled!.querySelector(".chat-line__tbadge")!.textContent).toBe("Wave Breaker");
+      expect(plain!.querySelector(".chat-line__tbadge")).toBeNull();
+      // The strip shows the title alone (no alliance).
+      plain!.querySelector<HTMLElement>(".chat-line__name")!.click();
+      expect(strip().querySelector(".chat-box__player-honours")).toBeNull();
+      titled!.querySelector<HTMLElement>(".chat-line__name")!.click();
+      expect(strip().querySelector(".chat-box__player-honours")!.textContent).toBe("Wave Breaker");
+    } finally {
+      history.replaceState(null, "", "/");
+      delete document.documentElement.dataset["chatlook"];
+    }
+  });
+
+  it("look D keeps today's line exactly; the title shows only in the strip", () => {
+    history.replaceState(null, "", "/?chatlook=d");
+    try {
+      mount([wire(9101, "hi", 1, "[38] Gloopmaster")]);
+      box.setOpen(true);
+      expect(box.element.querySelector(".title-chip")).toBeNull();
+      expect(lineTexts()).toEqual(["[38] Gloopmasterhi"]);
+      box.element.querySelector<HTMLElement>(".chat-line__name")!.click();
+      expect(strip().querySelector(".title-chip")!.textContent).toBe("Wave Breaker");
+    } finally {
+      history.replaceState(null, "", "/");
+      delete document.documentElement.dataset["chatlook"];
+    }
+  });
 });
