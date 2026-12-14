@@ -133,6 +133,8 @@ const openEventBig = (ctx: BoardContext, source: EventsSource, event: EventView,
       return box;
     }
     box.append(cardsFor(source).activeCard(live, view));
+    // Frostmaw's card is only his words (no calendar, no ladder): his steps so far under them.
+    if (live.kind === "frostmaw") box.append(frostBigPart(ctx, view.now));
     tickRoot(box);
     return box;
   };
@@ -468,6 +470,48 @@ const FROST_STEP_SHORT: readonly string[] = ["Storm", "Watcher", "Raid", "Raid",
  * and once the Frozen Rift has opened, the way into the Frozen Wasteland (as
  * the rift on the yard does).
  */
+/**
+ * The player's Frostmaw story so far, for his poster and his big view: the
+ * five steps as dots, then the next one and its time, or once the Frozen
+ * Rift has opened the way into the Frozen Wasteland.
+ */
+const frostStory = (ctx: BoardContext, now: number): { readonly steps: HTMLElement; readonly next: HTMLElement | null; readonly wasteland: HTMLButtonElement | null } => {
+  const chain = frostChainOf(ctx.mounts.store.save);
+  const step = Math.max(0, Math.min(FROST_STEPS.length, chain?.step ?? 0));
+  const steps = el("ol", "nb-frost__steps");
+  steps.setAttribute("aria-label", `${step} of ${FROST_STEPS.length} steps done`);
+  FROST_STEPS.forEach((name, index) => {
+    const state = index < step ? "done" : index === step ? "next" : "later";
+    const item = el("li", `nb-frost__step nb-frost__step--${state}`);
+    item.title = name;
+    item.append(posterIcon(index < 2 ? "time" : "swords", 16), el("span", "nb-frost__step-name", FROST_STEP_SHORT[index] ?? name));
+    steps.append(item);
+  });
+  if (chain?.rift === true) {
+    const wasteland = posterButton("Frozen Wasteland", () =>
+      leaveBoard(ctx, () => {
+        handToRoom({ save: ctx.mounts.store.save, notice: null, owner: null });
+        ctx.mounts.scene.openWasteland();
+      }),
+    );
+    return { steps, next: null, wasteland };
+  }
+  const next = el("p", "nb-frost__next");
+  next.append(el("strong", "", step < FROST_STEPS.length ? `Next: ${FROST_STEPS[step]}` : "The Frozen Rift is opening"));
+  if (chain?.nextAt != null && chain.nextAt > now) next.append(el("span", "", nextStepText(chain.nextAt - now)));
+  return { steps, next, wasteland: null };
+};
+
+/** Frostmaw's story in his big view, under the page's card. */
+const frostBigPart = (ctx: BoardContext, now: number): HTMLElement => {
+  const story = frostStory(ctx, now);
+  const part = el("section", "nb-frost nb-frost--big");
+  part.append(story.steps);
+  if (story.next) part.append(story.next);
+  if (story.wasteland) part.append(footRow(story.wasteland));
+  return part;
+};
+
 const frostmawPoster = (ctx: BoardContext, source: EventsSource, event: EventView, view: ListView): PosterSpec => {
   const chain = frostChainOf(ctx.mounts.store.save);
   const step = Math.max(0, Math.min(FROST_STEPS.length, chain?.step ?? 0));
@@ -482,43 +526,15 @@ const frostmawPoster = (ctx: BoardContext, source: EventsSource, event: EventVie
       const art = eventArt(event, ctx.classic(), "nb-ev__banner");
       art.addEventListener("click", () => openEventBig(ctx, source, event));
       body.append(art, posterHead(event.title), countdownLine(eventTimes(event), view.now));
-      const steps = el("ol", "nb-frost__steps");
-      steps.setAttribute("aria-label", `${step} of ${FROST_STEPS.length} steps done`);
-      FROST_STEPS.forEach((name, index) => {
-        const state = index < step ? "done" : index === step ? "next" : "later";
-        const item = el("li", `nb-frost__step nb-frost__step--${state}`);
-        item.title = name;
-        item.append(posterIcon(index < 2 ? "time" : "swords", 16), el("span", "nb-frost__step-name", FROST_STEP_SHORT[index] ?? name));
-        steps.append(item);
-      });
-      body.append(steps);
-      if (rift) {
-        body.append(
-          footRow(
-            posterButton("Frozen Wasteland", () =>
-              leaveBoard(ctx, () => {
-                handToRoom({ save: ctx.mounts.store.save, notice: null, owner: null });
-                ctx.mounts.scene.openWasteland();
-              }),
-            ),
-            viewButton(() => openEventBig(ctx, source, event)),
-          ),
-        );
-        return body;
-      }
-      const words = el("p", "nb-frost__next");
-      words.append(el("strong", "", step < FROST_STEPS.length ? `Next: ${FROST_STEPS[step]}` : "The Frozen Rift is opening"));
-      if (chain?.nextAt != null && chain.nextAt > view.now) {
-        const at = el("span", "", nextStepText(chain.nextAt - view.now));
-        words.append(at);
-      }
-      body.append(words, footRow(viewButton(() => openEventBig(ctx, source, event))));
+      const story = frostStory(ctx, view.now);
+      body.append(story.steps);
+      if (story.next) body.append(story.next);
+      body.append(story.wasteland ? footRow(story.wasteland, viewButton(() => openEventBig(ctx, source, event))) : footRow(viewButton(() => openEventBig(ctx, source, event))));
       return body;
     },
   };
 };
 
-/** "in 5h 12m". */
 const nextStepText = (seconds: number): string => ` in ${formatCountdown(seconds)}`;
 
 /** The calendar part: today's treat and its Claim, or when the next one opens; the days as dots. */

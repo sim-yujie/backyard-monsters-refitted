@@ -229,6 +229,11 @@
 
 .nb__track:has(> .nb__slot:nth-child(-n + 4):last-child) { grid-template-rows: repeat(2, minmax(var(--nb-row-min), 1fr)); }
 
+/* An upright iPad (or a narrow window): two columns, so no poster is squeezed under ~300px. */
+@media (min-width: 621px) and (max-width: 900px) and (min-height: 501px) {
+  .nb__track { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 .nb__slot { min-width: 0; min-height: 0; }
 .nb__slot--wide { grid-column: span 2; }
 .nb__slot--tall { grid-row: span 2; }
@@ -689,7 +694,6 @@
   .nb-days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .nb-day--last { grid-column: span 2; }
   .nb-poster__title { font-size: 22px; }
-  .nb-starter .checklist__steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 380px) {
@@ -721,6 +725,10 @@
 .nb-starter .checklist { background: none; border: 0; box-shadow: none; padding: 0; }
 .nb-starter .checklist__inline-head { display: none; }
 .nb-starter .checklist__steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 0; }
+/* An upright phone: two by two, so "Join the Discord" is never cut (a phone on its side keeps one row of four). */
+@media (max-width: 620px) {
+  .nb-starter .checklist__steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 .nb-starter .checklist__step {
   position: relative;

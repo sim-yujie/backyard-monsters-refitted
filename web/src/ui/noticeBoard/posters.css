@@ -661,8 +661,18 @@
 /* A banner shows whole (the tree and the snowman, not only the sky); templates and painted bands keep their height. */
 .nb-ev__band:not(.nb-ev__band--template, .nb-ev__band--painted) { height: auto; aspect-ratio: 620 / 236; }
 
-/* Names never cut off: they wrap. */
-.nb-soon__name, .nb-ladder__label { white-space: normal; overflow: visible; text-overflow: clip; }
+/*
+ * Names never cut off: they wrap, never narrower than their longest word,
+ * and what stands beside them (the count, the time) goes under them when a
+ * narrow poster has no room (an iPad's three columns), never over them.
+ */
+.nb-soon__name, .nb-ladder__label { white-space: normal; overflow: visible; text-overflow: clip; min-width: min-content; }
+.nb-ladder__head { flex-wrap: wrap; row-gap: 2px; }
+.nb-ladder__count { margin-left: auto; }
+.nb-soon__row { display: flex; flex-wrap: wrap; row-gap: 4px; }
+.nb-soon__row > .nb-soon__art { flex: 0 0 72px; }
+.nb-soon__row > .nb-soon__name { flex: 1 1 0; }
+.nb-soon__row > .nb-time { margin-left: auto; }
 
 /* Frostmaw's steps: darker, each named under it. */
 .nb-frost__steps { gap: 4px; }
@@ -686,3 +696,22 @@
 @media (max-width: 620px) {
   .nb-big:not(.nb-big--art) .nb-big__frame { height: auto; max-height: calc(100% - 12px); }
 }
+
+/* Frostmaw's steps in his big view, under his words, on the window's own colours. */
+.nb-frost--big {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 16px 12px 14px;
+  border-radius: 10px;
+  background: rgb(120 180 230 / 12%);
+  box-shadow: inset 0 0 0 1px rgb(160 210 250 / 25%);
+}
+
+.nb-frost--big .nb-frost__steps { gap: 8px; margin-bottom: 18px; }
+.nb-frost--big .nb-frost__step { max-width: 56px; background: rgb(160 210 250 / 18%); }
+.nb-frost--big .nb-frost__step .nb-icon { width: 26px; height: 26px; }
+.nb-frost--big .nb-frost__step-name { font-size: 13px; color: #cfe6ff; }
+.nb-frost--big .nb-frost__step--done .nb-frost__step-name { color: #8fd0ff; }
+.nb-frost--big .nb-frost__next { color: inherit; font-size: 17px; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 6px; }

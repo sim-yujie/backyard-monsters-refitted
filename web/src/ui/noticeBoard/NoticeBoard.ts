@@ -222,7 +222,11 @@ export class NoticeBoard {
     if (!slot) return 0;
     const gap = parseFloat(getComputedStyle(this.track).columnGap || "0") || 0;
     const step = slot.offsetWidth + gap;
-    return step > 0 ? Math.round(this.track.scrollLeft / step) : 0;
+    if (step <= 0) return 0;
+    // At the end of the row (a phone on its side shows two): the last poster's dot.
+    const end = this.track.scrollWidth - this.track.clientWidth;
+    if (end > 0 && this.track.scrollLeft >= end - 2) return this.track.children.length - 1;
+    return Math.round(this.track.scrollLeft / step);
   }
 
   private markDot(): void {
