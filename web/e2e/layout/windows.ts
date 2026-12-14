@@ -106,8 +106,28 @@ export const WINDOWS: readonly WindowCase[] = [
     open: dock("board"),
   },
   {
+    // A Notice Board poster opened big (beta 12): an event's whole card on its sheet, the picture beside or on top.
+    id: "notice-board-big",
+    optional: true,
+    why: "no event is on to open big",
+    label: "Notice Board big poster",
+    panel: ".nb-big__frame",
+    items: null,
+    tabs: false,
+    list: ".nb-big__sheet",
+    open: async (page) => {
+      if (!(await pressDock(page, "board"))) return false;
+      await page.locator('.nb__tab[data-tab="events"]').click();
+      const view = page.locator(".nb-poster .nb-btn--view").first();
+      if ((await view.count()) === 0) return false;
+      await view.click();
+      return true;
+    },
+  },
+  {
     id: "events",
     optional: true,
+    why: "the Events page opens only with the Notice Board off (its tab has the events as posters)",
     label: "Events",
     panel: ".events-panel",
     items: null,
