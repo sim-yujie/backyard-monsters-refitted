@@ -146,6 +146,10 @@ export const NOT_REAL_ACTION_YARD_PATHS: readonly string[] = [
   "events/weekend/checkin",
   // The Frozen Wasteland's Ice Throne prize, as an event claim.
   "wasteland/krampus/claim",
+  // The Rookie Pass's daily coupon (turning up, as the calendar) and the
+  // starter checklist's Discord tap (no game state).
+  "events/rookie/claim",
+  "events/checklist/discord",
   // The quest window's read, its login card (as the event calendar) and the daily swap.
   "quests/state",
   "quests/login/claim",

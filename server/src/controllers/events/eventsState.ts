@@ -8,6 +8,8 @@ import { eventView, hasTierToClaim, type EventView } from "../../services/events
 import type { EventProgressStore } from "../../services/events/progressStore.js";
 import { visibleEvents } from "../../services/events/schedule.js";
 import { onMapRoom2, readWelcome, welcomeStatus, type WelcomeStatus } from "../../services/events/mr2Welcome.js";
+import { readRookie, rookieStatus, type RookiePassStatus } from "../../services/events/rookiePass.js";
+import { checklistStatus, readChecklist, type StarterChecklistStatus } from "../../services/events/starterChecklist.js";
 import { logger } from "../../utils/logger.js";
 
 /**
@@ -23,7 +25,10 @@ import { logger } from "../../utils/logger.js";
  *   their 10 days are not running (it stays while both rewards are used).
  *   `clears` is the player's battle event clears (`eventClears.ts`): how
  *   many in all and those whose prize waits for the pick, which the page
- *   offers each time it opens (owner, 30 Nov 2026).
+ *   offers each time it opens (owner, 30 Nov 2026). `rookiePass` is a new
+ *   player's Rookie Pass (`services/events/rookiePass.ts`) and
+ *   `starterChecklist` their four first steps
+ *   (`services/events/starterChecklist.ts`), each null when not shown.
  * - `POST /bm/whatsnew/seen { version }`: records that the player has seen
  *   the "What's new" cards up to `version` (a release name such as
  *   `2.0.0-beta.4`), so they pop up once per release on any device.
@@ -41,6 +46,8 @@ export interface EventsBody {
   whatsNewSeen: string | null;
   mr2Welcome: WelcomeStatus | null;
   clears: PlayerClears;
+  rookiePass: RookiePassStatus | null;
+  starterChecklist: StarterChecklistStatus | null;
 }
 
 export const WhatsNewSeenSchema = z.object({
@@ -84,7 +91,7 @@ export const eventsAnswer = async (
   player: EventPlayer = eventPlayerOf(user.save)
 ): Promise<EventsBody> => {
   const shown = visibleEvents(now);
-  const [progress, whatsNewSeen, welcome, clears] = await Promise.all([
+  const [progress, whatsNewSeen, welcome, clears, rookie, checklist] = await Promise.all([
     store.read(
       em,
       user.userid,
@@ -93,6 +100,8 @@ export const eventsAnswer = async (
     readWhatsNewSeen(em, user.userid),
     readWelcome(em, user.userid, onMapRoom2(user.save), now),
     readClears(em, user.userid),
+    readRookie(em, user.userid, user.save, now),
+    readChecklist(em, user.userid, user.save, now),
   ]);
   return {
     error: 0,
@@ -103,6 +112,8 @@ export const eventsAnswer = async (
     whatsNewSeen,
     mr2Welcome: welcomeStatus(welcome, now),
     clears,
+    rookiePass: rookieStatus(rookie, now),
+    starterChecklist: checklistStatus(checklist, user.save, now),
   };
 };
 

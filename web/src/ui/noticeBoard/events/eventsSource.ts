@@ -35,7 +35,7 @@ const listeners = new Set<() => void>();
 let requestHandler: ((request: EventsBoardRequest) => boolean) | null = null;
 let closer: (() => void) | null = null;
 /** The roots the tick moves on: the open board's Events tab and its big view. */
-const tickRoots = new Set<ParentNode>();
+const tickRoots = new Set<HTMLElement>();
 
 export const setEventsSource = (next: EventsSource | null): void => {
   source = next;
@@ -70,7 +70,7 @@ export const setEventsBoardCloser = (close: (() => void) | null): void => {
 export const closeEventsBoard = (): void => closer?.();
 
 /** Adds a root for the tick; returns the call that removes it. */
-export const tickRoot = (root: ParentNode): (() => void) => {
+export const tickRoot = (root: HTMLElement): (() => void) => {
   tickRoots.add(root);
   return () => tickRoots.delete(root);
 };
@@ -78,7 +78,7 @@ export const tickRoot = (root: ParentNode): (() => void) => {
 /** The plugin's tick: every countdown under the board's roots moves to `now`. */
 export const tickEventsBoard = (now: number): void => {
   for (const root of tickRoots) {
-    if (root instanceof Node && !root.isConnected) {
+    if (!root.isConnected) {
       tickRoots.delete(root);
       continue;
     }

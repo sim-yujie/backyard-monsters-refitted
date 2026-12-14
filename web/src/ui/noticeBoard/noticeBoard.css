@@ -435,7 +435,8 @@
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 8px;
   margin: 0;
-  padding: 0;
+  /* Room for today's coin, which grows and glows */
+  padding: 6px 6px 4px;
   list-style: none;
 }
 
@@ -514,7 +515,14 @@
 }
 
 .nb-quests__chest { width: 40px; height: 40px; object-fit: contain; }
-.nb-quests__all { margin-top: auto; }
+.nb-quests__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-around; gap: 8px; margin-top: auto; }
+.nb-quests__all.nb-btn { min-height: 40px; }
+
+/* Five or more quests (a high level): tighter rows, so all fit on the poster */
+.nb-quests:has(> .nb-quest:nth-child(4)) { gap: 5px; }
+.nb-quests:has(> .nb-quest:nth-child(4)) .nb-quest { grid-template-columns: 40px minmax(0, 1fr) auto; padding: 3px 8px; gap: 8px; }
+.nb-quests:has(> .nb-quest:nth-child(4)) .nb-quest__pic { width: 40px; height: 40px; }
+.nb-quests:has(> .nb-quest:nth-child(4)) .nb-quest__name { font-size: 14px; }
 
 /* While you were away */
 .nb-away { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
@@ -532,7 +540,8 @@
 .nb-away__who { position: relative; width: 52px; height: 44px; }
 .nb-away__avatar { width: 44px; height: 44px; border-radius: 50%; background: #e8d6b0; object-fit: cover; }
 .nb-away__who .nb-icon { position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; }
-.nb-away__building { width: 52px; height: 44px; object-fit: contain; }
+.nb-away__who:has(> .nb-away__building) { display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle, rgb(255 255 255 / 70%) 0 55%, transparent 72%); }
+.nb-away__building { width: 52px; height: 44px; object-fit: contain; transform: scale(1.55); filter: drop-shadow(0 2px 2px rgb(0 0 0 / 35%)); }
 .nb-away__what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .nb-away__name { font: 15px var(--font-display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nb-away__loot, .nb-away__lv { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; font: 14px var(--font-display); }
@@ -554,8 +563,6 @@
 
 .nb-unlock__img { position: relative; max-width: 100%; height: 100%; max-height: 130px; object-fit: contain; filter: drop-shadow(0 4px 6px rgb(0 0 0 / 50%)); }
 
-/* The starter checklist's slot (feat/rookie-pass's `ui/events/starterChecklist.ts`) */
-.nb-starter-slot { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
 
 /* ── Classic (the Flash look): dustier, warmer letters ────────────────────── */
 
@@ -667,3 +674,11 @@
   .nb-poster__title { font-size: 19px; }
   .nb-poster__body { gap: 6px; }
 }
+
+/* A plain poster with one big picture and a button (the placeholder Events and News tabs) */
+.nb-link__art { flex: 1 1 auto; display: grid; place-items: center; min-height: 64px; }
+.nb-link__art .nb-icon { width: 72px; height: 72px; filter: drop-shadow(0 3px 3px rgb(0 0 0 / 35%)); }
+
+/* The starter checklist on its poster: the board's title, the list's own steps in a row */
+.nb-starter .checklist { background: none; border: 0; box-shadow: none; padding: 0; }
+.nb-starter .checklist__inline-head { display: none; }

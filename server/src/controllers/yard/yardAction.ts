@@ -193,6 +193,8 @@ export type YardSlices = Partial<
     // The quests' record (`services/quests/state.ts`), main yard only; the
     // wrapper counts the request's progress on it after the slices land.
     | "dailyquests"
+    // The Notice Board's record (`services/noticeBoard/state.ts`), main yard only.
+    | "noticeboard"
   >
 >;
 

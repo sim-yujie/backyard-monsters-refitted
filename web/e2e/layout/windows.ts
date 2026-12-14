@@ -96,13 +96,31 @@ export const WINDOWS: readonly WindowCase[] = [
     open: dock("goals"),
   },
   {
+    // The Notice Board (beta 12): its button took the Events button's spot; on a phone it fills the screen.
+    id: "notice-board",
+    label: "Notice Board",
+    panel: ".nb__board",
+    items: ".nb-poster",
+    tabs: true,
+    list: ".nb__track",
+    open: dock("board"),
+  },
+  {
     id: "events",
     optional: true,
     label: "Events",
     panel: ".events-panel",
     items: null,
     tabs: true,
-    open: dock("events"),
+    // Beta 12: the Events page opens from the Notice Board's Events tab (its placeholder poster's button).
+    open: async (page) => {
+      if (!(await pressDock(page, "board"))) return false;
+      await page.locator('.nb__tab[data-tab="events"]').click();
+      const button = page.locator(".nb-poster button", { hasText: "Open the Events page" });
+      if ((await button.count()) === 0) return false;
+      await button.click();
+      return true;
+    },
   },
   {
     id: "wave-intro",

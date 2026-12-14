@@ -1,8 +1,21 @@
 import type { EntityManager } from "@mikro-orm/core";
-import type { EntityManager as SqlEntityManager } from "@mikro-orm/postgresql";
 
 import { MapRoomVersion } from "../../enums/MapRoom.js";
 import { logger } from "../../utils/logger.js";
+import {
+  knownUses,
+  passDayOf,
+  passDayStart,
+  passEnd,
+  passLeft,
+  passNextReset,
+  passOpen,
+  passReady,
+  passUsedToday,
+  sqlPassStore,
+  type PassConfig,
+  type PassState,
+} from "./dailyPass.js";
 import { nextUtcMidnight, utcDay } from "./schedule.js";
 
 /**
@@ -70,10 +83,10 @@ const DAY = 86_400;
 export const MR2_WELCOME_SECONDS = MR2_WELCOME_DAYS * DAY;
 
 /** 00:00 UTC of the day `at` falls in (the daily reset before it). */
-export const welcomeDayStart = (at: number): number => Math.floor(at / DAY) * DAY;
+export const welcomeDayStart = passDayStart;
 
 /** The first daily reset (00:00 UTC) at or after `at`: when a pass joined at `at` starts. */
-export const welcomeNextReset = (at: number): number => Math.ceil(at / DAY) * DAY;
+export const welcomeNextReset = passNextReset;
 
 /**
  * When a pass starting at `start` ends: the first daily reset (00:00 UTC) at
@@ -90,11 +103,10 @@ export const welcomeNextReset = (at: number): number => Math.ceil(at / DAY) * DA
  *
  * The claim's SQL repeats this sum (`claim` in {@link sqlWelcomeStore}).
  */
-export const welcomeEnd = (start: number): number => Math.ceil((start + MR2_WELCOME_SECONDS) / DAY) * DAY;
+export const welcomeEnd = (start: number): number => passEnd(MR2_WELCOME_DAYS, start);
 
 /** Which day of the pass `at` falls on: 1 on the UTC day it started, counted in daily resets. */
-export const welcomeDayOf = (start: number, at: number): number =>
-  Math.floor(at / DAY) - Math.floor(start / DAY) + 1;
+export const welcomeDayOf = passDayOf;
 
 /** `bym.game_setting` key of the launch time (unix seconds). */
 export const LAUNCH_SETTING_KEY = "mr2_welcome_launch";
@@ -117,6 +129,32 @@ export interface WelcomeState {
 }
 
 export type WelcomeReward = "takeover" | "kit";
+
+/** The Frontier Pass as a daily pass (`dailyPass.ts`). */
+export const MR2_WELCOME_PASS: PassConfig<WelcomeReward> = {
+  eventId: MR2_WELCOME_EVENT_ID,
+  days: MR2_WELCOME_DAYS,
+  sets: MR2_WELCOME_SETS,
+  rewards: ["takeover", "kit"],
+  launchKey: LAUNCH_SETTING_KEY,
+  legacyOneSet: true,
+};
+
+/** A {@link WelcomeState} as the daily pass reads it. */
+export const welcomeAsPass = (state: WelcomeState): PassState<WelcomeReward> => ({
+  start: state.start,
+  uses: { takeover: state.takeoverUses, kit: state.kitUses },
+  lastDay: { takeover: state.takeoverDay ?? null, kit: state.kitDay ?? null },
+});
+
+/** A daily pass row as a {@link WelcomeState}. */
+export const welcomeOfPass = (state: PassState<WelcomeReward>): WelcomeState => ({
+  start: state.start,
+  takeoverUses: state.uses.takeover,
+  kitUses: state.uses.kit,
+  takeoverDay: state.lastDay.takeover,
+  kitDay: state.lastDay.kit,
+});
 
 /** What the client is told (`GET /bm/events` `mr2Welcome`). */
 export interface WelcomeStatus {
@@ -150,26 +188,21 @@ export interface WelcomeStatus {
 
 /** Whether the window runs at `now`. */
 export const welcomeOpen = (state: WelcomeState | null, now: number): state is WelcomeState =>
-  state !== null && now >= state.start && now < welcomeEnd(state.start);
-
-const usesOf = (state: WelcomeState, reward: WelcomeReward) =>
-  reward === "takeover" ? state.takeoverUses : state.kitUses;
+  state !== null && passOpen(MR2_WELCOME_PASS, welcomeAsPass(state), now);
 
 /** How many of `reward` are left of {@link MR2_WELCOME_SETS}. */
 export const welcomeLeft = (state: WelcomeState, reward: WelcomeReward): number =>
-  Math.max(0, MR2_WELCOME_SETS - usesOf(state, reward).length);
+  passLeft(MR2_WELCOME_PASS, welcomeAsPass(state), reward);
 
 /** Whether `reward` was used on the day (daily reset) `now` falls in. */
-export const welcomeUsedToday = (state: WelcomeState, reward: WelcomeReward, now: number): boolean => {
-  const day = (reward === "takeover" ? state.takeoverDay : state.kitDay) ?? null;
-  return day !== null && day >= utcDay(now);
-};
+export const welcomeUsedToday = (state: WelcomeState, reward: WelcomeReward, now: number): boolean =>
+  passUsedToday(welcomeAsPass(state), reward, now);
 
 /** Whether `reward` can be used at `now`: inside the days, some left, none used today. */
 export const welcomeReady = (state: WelcomeState | null, reward: WelcomeReward, now: number): boolean =>
-  welcomeOpen(state, now) && welcomeLeft(state, reward) > 0 && !welcomeUsedToday(state, reward, now);
+  state !== null && passReady(MR2_WELCOME_PASS, welcomeAsPass(state), reward, now);
 
-const known = (uses: readonly (number | null)[]): number[] => uses.filter((at): at is number => at !== null);
+const known = knownUses;
 
 /**
  * The card's status: null only when the pass is over (or there is none). The
@@ -217,115 +250,25 @@ export interface WelcomeStore {
   launchTime(em: EntityManager, now: number): Promise<number>;
 }
 
-const sql = (em: EntityManager): SqlEntityManager => em as SqlEntityManager;
-
-const secondsOrNull = (value: unknown): number | null => {
-  const seconds = Number(value);
-  return value !== undefined && value !== null && Number.isFinite(seconds) ? seconds : null;
-};
-
-/**
- * One reward's uses and last day from a row: the seven-set shape, or a
- * one-set row not yet migrated (used = 1 of 7, on the day it was used).
- */
-const usesFrom = (record: Record<string, unknown>, reward: WelcomeReward) => {
-  const list = record[`${reward}Uses`];
-  if (Array.isArray(list)) {
-    const day = record[`${reward}Day`];
-    return { uses: list.map(secondsOrNull), day: typeof day === "string" ? day : null };
-  }
-  if (record[`${reward}Used`] !== true) return { uses: [], day: null };
-  const at = secondsOrNull(record[`${reward}At`]);
-  return { uses: [at], day: at === null ? null : utcDay(at) };
-};
-
-const stateOf = (raw: unknown): WelcomeState | null => {
-  const data = typeof raw === "string" ? (JSON.parse(raw) as unknown) : raw;
-  if (data === null || typeof data !== "object") return null;
-  const record = data as Record<string, unknown>;
-  const start = Number(record.start);
-  if (!Number.isFinite(start)) return null;
-  const takeover = usesFrom(record, "takeover");
-  const kit = usesFrom(record, "kit");
-  return { start, takeoverUses: takeover.uses, kitUses: kit.uses, takeoverDay: takeover.day, kitDay: kit.day };
-};
-
-/** SQL for one reward's uses (a JSON array), a not yet migrated one-set row read as in {@link usesFrom}. */
-const usesSql = (reward: WelcomeReward): string =>
-  `COALESCE(data->'${reward}Uses', CASE WHEN COALESCE((data->>'${reward}Used')::boolean, false)
-     THEN jsonb_build_array(data->'${reward}At') ELSE '[]'::jsonb END)`;
-
-/** SQL for one reward's last day (`YYYY-MM-DD`, '' when none), read as in {@link usesFrom}. */
-const daySql = (reward: WelcomeReward): string =>
-  `COALESCE(data->>'${reward}Day', CASE WHEN COALESCE((data->>'${reward}Used')::boolean, false) AND data->>'${reward}At' IS NOT NULL
-     THEN to_char(to_timestamp((data->>'${reward}At')::bigint) AT TIME ZONE 'UTC', 'YYYY-MM-DD') END, '')`;
-
-let cachedLaunch: number | null = null;
+const passStore = sqlPassStore(MR2_WELCOME_PASS);
 
 /** Forgets the cached launch time (tests). */
-export const forgetLaunchTime = (): void => {
-  cachedLaunch = null;
-};
+export const forgetLaunchTime = (): void => passStore.forgetLaunch();
 
-/** The store on `bym.event_progress` and `bym.game_setting`. */
+/**
+ * The store on `bym.event_progress` and `bym.game_setting`: the daily pass's
+ * (`dailyPass.ts`), which also reads a one-set row not yet migrated
+ * (`takeoverUsed`, `kitUsed`, `takeoverAt`, `kitAt`; a used reward counts as
+ * 1 of 7 on the day it was used) and drops those keys on the next use.
+ */
 export const sqlWelcomeStore: WelcomeStore = {
   async read(em, userid) {
-    const [row] = await sql(em).execute<{ data: unknown }[]>(
-      `SELECT data FROM bym.event_progress WHERE userid = ? AND event_id = ?`,
-      [userid, MR2_WELCOME_EVENT_ID]
-    );
-    return row ? stateOf(row.data) : null;
+    const state = await passStore.read(em, userid);
+    return state ? welcomeOfPass(state) : null;
   },
-
-  async start(em, userid, start) {
-    await sql(em).execute(
-      `INSERT INTO bym.event_progress (userid, event_id, data)
-       VALUES (?, ?, jsonb_build_object('start', ?::bigint, 'takeoverUses', '[]'::jsonb, 'kitUses', '[]'::jsonb))
-       ON CONFLICT (userid, event_id) DO NOTHING`,
-      [userid, MR2_WELCOME_EVENT_ID, Math.floor(start)]
-    );
-  },
-
-  // One conditional UPDATE: inside the days, fewer than 7 used, none today.
-  // The end is welcomeEnd in integer SQL: start + 10 days rounded up to a reset.
-  // Two claims at once both wait on the row, and the second sees the first's
-  // use (Postgres re-checks the WHERE on the updated row), so it fails.
-  async claim(em, userid, reward, now) {
-    const at = Math.floor(now);
-    const today = utcDay(now);
-    const rows = await sql(em).execute<{ userid: number }[]>(
-      `UPDATE bym.event_progress
-          SET data = (data - '${reward}Used' - '${reward}At')
-                     || jsonb_build_object('${reward}Uses', ${usesSql(reward)} || to_jsonb(?::bigint), '${reward}Day', ?::text),
-              updated_at = now()
-        WHERE userid = ? AND event_id = ?
-          AND jsonb_array_length(${usesSql(reward)}) < ?
-          AND ${daySql(reward)} < ?
-          AND (data->>'start')::bigint <= ?
-          AND (((data->>'start')::bigint + ?::bigint + ?::bigint) / ?::bigint) * ?::bigint > ?
-       RETURNING userid`,
-      [at, today, userid, MR2_WELCOME_EVENT_ID, MR2_WELCOME_SETS, today, now, MR2_WELCOME_SECONDS, DAY - 1, DAY, DAY, now]
-    );
-    return rows.length > 0;
-  },
-
-
-  async launchTime(em, now) {
-    if (cachedLaunch !== null) return cachedLaunch;
-    await sql(em).execute(
-      `INSERT INTO bym.game_setting (key, value, updated_at) VALUES (?, to_jsonb(?::bigint), now())
-       ON CONFLICT (key) DO NOTHING`,
-      [LAUNCH_SETTING_KEY, Math.floor(now)]
-    );
-    const [row] = await sql(em).execute<{ value: unknown }[]>(
-      `SELECT value FROM bym.game_setting WHERE key = ?`,
-      [LAUNCH_SETTING_KEY]
-    );
-    const value = Number(typeof row?.value === "string" ? JSON.parse(row.value) : row?.value);
-    if (!Number.isFinite(value)) return Math.floor(now);
-    cachedLaunch = value;
-    return value;
-  },
+  start: (em, userid, start) => passStore.start(em, userid, start),
+  claim: (em, userid, reward, now) => passStore.claim(em, userid, reward, now),
+  launchTime: (em, now) => passStore.launchTime(em, now),
 };
 
 /** A pass starting at `start` with nothing used. */
