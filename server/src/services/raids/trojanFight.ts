@@ -3,6 +3,7 @@ import type { User } from "../../database/models/user.model.js";
 import { raidRefusedErr } from "../../errors/errors.js";
 import { TROJAN_HORSE_TYPE } from "../../game-data/buildingFootprints.js";
 import { defenderForcesOf, type RaidEvent, type Roster } from "../../game-rules/combat/index.js";
+import { infernoAcademyOf, withInfernoDefence } from "../inferno/surfaceLevels.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { logger } from "../../utils/logger.js";
 import { catchUpLockedRow } from "../../controllers/yard/yardAction.js";
@@ -98,13 +99,17 @@ const freezeTrojan = async (em: EntityManager, user: User, now: number): Promise
       buildinghealthdata: locked.buildinghealthdata ?? {},
       resources: locked.resources ?? {},
     });
-    const defence = defenderForcesOf({
-      buildingdata: yard.buildingdata,
-      academy: locked.academy,
-      champion: locked.champion,
-      storedata: locked.storedata,
-      now,
-    });
+    const defence = withInfernoDefence(
+      defenderForcesOf({
+        buildingdata: yard.buildingdata,
+        academy: locked.academy,
+        champion: locked.champion,
+        storedata: locked.storedata,
+        now,
+      }),
+      // Its Inferno monsters defend at their Inferno Academy level (beta 12).
+      await infernoAcademyOf(locked, tx)
+    );
     const empirePoints = calculateEmpirePoints(locked.points ?? "0", locked.basevalue ?? "0");
     const events = trojanArmy({ horseX: Number(horse.X), horseY: Number(horse.Y), empirePoints });
     const raidId = newRaidId();

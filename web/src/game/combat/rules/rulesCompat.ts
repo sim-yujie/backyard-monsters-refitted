@@ -305,6 +305,20 @@
  * whole-zombie-health, Krallen, wall-rule and footprint-cells lists
  * (`battle.ts`), and the server replays an attack whose session was minted
  * under any older rules with the habit as the nudge it was.
+ *
+ * Inferno monsters at their Inferno Academy level on the main yard and
+ * outposts (owner, desk hatch-polish1, 14 Dec 2026): a main-yard or outpost
+ * defence now fights its Inferno monsters at the owner's Inferno Academy level
+ * (`defenderLevels`), and juicing one there gives Magma back at that level. No
+ * file of these rules changed for it: the levels are inputs the attack start
+ * freezes, so a stored replay would still play as it was fought. The owner
+ * chose (14 Dec 2026, "Hide safe replay") to raise the version anyway, and
+ * this note is what raises it: beta 12's 0f5a118e38298d87 is not listed, so
+ * defence replays stamped with it stay in the Defences list without Watch
+ * (`defenceWatch.ts`) and a page on it reloads before it starts an attack. 0f5a118e38298d87
+ * joins the server's whole-health, whole-zombie-health, Krallen, wall-rule,
+ * footprint-cells and Fomor "Aerial Defense first" lists (`battle.ts`), so an
+ * attack started on it and landed after keeps every rule it was fought with.
  */
 export const COMPATIBLE_RULES_VERSIONS: readonly string[] = [];
 

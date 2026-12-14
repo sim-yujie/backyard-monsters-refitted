@@ -44,6 +44,10 @@ import { yardBadRequestErr, yardRefusedErr } from "./yardErrors.js";
  * `HOUSINGPOPUP.as:307-310`); the design opens it. An outpost refuses them
  * (`409 inferno`): its Magma would need the main row, which the outpost view
  * does not carry. A surface monster cannot be juiced on the Inferno yard.
+ * An Inferno monster juiced on the main yard pays at its **Inferno Academy**
+ * level, the level it hatches and fights at there (beta 12, owner, desk
+ * hatch-polish1, 14 Dec 2026; the route reads `infernoAcademy`); before, it
+ * read the main Academy, which never trains one, so it paid at level 1.
  *
  * Pure: the wrapper hands in the caught-up save, this returns what changes.
  */
@@ -65,6 +69,12 @@ export interface JuiceSave extends StorageCapSave {
   resources?: JsonObject | null;
   monsters?: JsonObject | null;
   academy?: JsonObject | null;
+  /**
+   * The player's Inferno yard's `academy`, which the route reads for an
+   * Inferno monster juiced on the main yard: it juices at its Inferno Academy
+   * level, as on the Inferno yard (beta 12). Absent or null: level 1.
+   */
+  infernoAcademy?: JsonObject | null;
 }
 
 /** A Juicer that can juice right now. */
@@ -178,6 +188,21 @@ export const juiceableOrThrow = (raw: string, kind: YardKind = "main"): string =
   throw yardBadRequestErr("That is not a monster you can juice.", { monster: raw });
 };
 
+/**
+ * The academy levels a yard's monsters juice at: its own Academy's, and on
+ * the main yard an Inferno monster's from the Inferno Academy (untrained
+ * there: level 1), as the HCC prices it (`hccInferno.ts`).
+ */
+export const juiceLevels = (save: JuiceSave, kind: YardKind = yardKindOf(save)): Record<string, number> => {
+  const levels = academyLevels(save.academy);
+  if (kind !== "main") return levels;
+  for (const id of Object.keys(levels)) if (isInfernoMonster(id)) delete levels[id];
+  for (const [id, level] of Object.entries(academyLevels(save.infernoAcademy))) {
+    if (isInfernoMonster(id)) levels[id] = level;
+  }
+  return levels;
+};
+
 /** `report` of `juice`. */
 export interface JuiceReport {
   /** Monsters juiced, by id. */
@@ -238,7 +263,7 @@ export const planJuice = (save: JuiceSave, monsters: Readonly<Record<string, num
     }
   }
 
-  const levels = academyLevels(save.academy);
+  const levels = juiceLevels(save, kind);
   let goo = 0;
   let magma = 0;
   for (const [id, count] of Object.entries(wanted)) {

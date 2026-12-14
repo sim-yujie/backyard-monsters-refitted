@@ -1,5 +1,6 @@
-import type { BaseLoadResponse } from "@/api/types";
+import type { AcademyData, BaseLoadResponse } from "@/api/types";
 import { defenderForcesOf } from "@/game/combat/rules";
+import { infernoHatchOf } from "@/game/monsters/hccInferno";
 import type { AttackRoster, AttackTarget } from "./attackTarget";
 
 /**
@@ -30,7 +31,7 @@ export const ownYardTarget = (save: BaseLoadResponse, roster: AttackRoster): Att
       ...load,
       defenderforces: defenderForcesOf({
         buildingdata: save.buildingdata,
-        academy: save.academy,
+        academy: defendingAcademy(save),
         champion: save.champion,
         // The yard's running shop boosts defend it, as in a real raid (beta.4).
         storedata: save.storedata,
@@ -39,4 +40,17 @@ export const ownYardTarget = (save: BaseLoadResponse, roster: AttackRoster): Att
     },
     roster,
   };
+};
+
+/**
+ * The academy the own yard's monsters defend at: its own, with each Inferno
+ * monster on the main yard at its Inferno Academy level (`infernohatch`), as
+ * the server's defence of a main yard reads it (beta 12, `withInfernoDefence`).
+ */
+const defendingAcademy = (save: BaseLoadResponse): BaseLoadResponse["academy"] => {
+  const inferno = Object.entries(infernoHatchOf(save));
+  if (inferno.length === 0) return save.academy;
+  const academy: AcademyData = { ...(save.academy ?? {}) };
+  for (const [id, level] of inferno) academy[id] = { ...academy[id], level };
+  return academy;
 };

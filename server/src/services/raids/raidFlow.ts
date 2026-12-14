@@ -76,6 +76,7 @@ import {
 import { countAfterCommit } from "../alliance/allianceProgress.js";
 import { infernoConfig } from "../../config/InfernoConfig.js";
 import { syncInfernoCap } from "../inferno/infernoLoad.js";
+import { infernoAcademyOf, withInfernoDefence } from "../inferno/surfaceLevels.js";
 import { infernoYardLevel } from "../inferno/infernoTribes.js";
 import { catchUpYard } from "../yard/catchUp.js";
 import {
@@ -818,7 +819,7 @@ const freezeYard = async (em: EntityManager, user: User, raid: OpenRaid, now: nu
     // champion. The row keeps them under `monsters.housed`, beside the
     // housing's own fields, so they are read with `housedDefenders`: the
     // whole record read as monsters dealt none out (patch 11.1).
-    const defence = defenderForcesOf({
+    const read = defenderForcesOf({
       buildingdata: yard.buildingdata,
       academy: locked.academy,
       champion: kind === "inferno" ? null : locked.champion,
@@ -828,6 +829,8 @@ const freezeYard = async (em: EntityManager, user: User, raid: OpenRaid, now: nu
         ? { monsters: housedDefenders(locked.monsters), buildinghealthdata: yard.buildinghealthdata }
         : {}),
     });
+    // On the main yard its Inferno monsters defend at their Inferno Academy level (beta 12).
+    const defence = kind === "inferno" ? read : withInfernoDefence(read, await infernoAcademyOf(locked, tx));
     locked.aiattacks = scheduleColumn(
       withFightLock(readSchedule(locked.aiattacks), { id: raid.id, until: now + START_LOCK_SECONDS })
     );
