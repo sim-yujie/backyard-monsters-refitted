@@ -91,7 +91,7 @@ export const isNoise = (message: string, place: string, stack: string): boolean 
   message.trim() === "" || NOISE.some((pattern) => pattern.test(message.trim())) || EXTENSION_URL.test(place) || EXTENSION_URL.test(stack);
 
 let uninstall: (() => void) | null = null;
-let reportCaught: ((error: unknown, urgent: boolean) => void) | null = null;
+let reportCaught: ((error: unknown, urgent: boolean, detail?: string) => void) | null = null;
 
 /**
  * Sends an error the game caught itself but still wants on the owner's
@@ -101,6 +101,17 @@ let reportCaught: ((error: unknown, urgent: boolean) => void) | null = null;
  */
 export const reportCaughtError = (error: unknown): void => {
   reportCaught?.(error, false);
+};
+
+/**
+ * {@link reportCaughtError} with words that change from one time to the next
+ * (a frame rate, the device) kept apart from the message, in the entry's
+ * detail (its stack field). The server makes one row per message, so the
+ * message must stay the same each time for one kind of problem to be one row
+ * (patch 11.7, the smoothness guard's steps).
+ */
+export const reportCaughtErrorWithDetail = (message: string, detail: string): void => {
+  reportCaught?.(message, false, detail);
 };
 
 /**
@@ -214,7 +225,7 @@ export const installErrorReporter = (target: Window = window, overrides: Partial
   target.addEventListener("unhandledrejection", onRejection);
   target.addEventListener("pagehide", onLeave);
   if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVisibility);
-  reportCaught = (error, urgent) => add("error", messageOf(error), "", stackOf(error), urgent);
+  reportCaught = (error, urgent, detail) => add("error", messageOf(error), "", detail ?? stackOf(error), urgent);
 
   uninstall = () => {
     target.removeEventListener("error", onError);
