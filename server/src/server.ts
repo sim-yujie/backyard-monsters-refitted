@@ -4,6 +4,7 @@ import { startMaintenanceRefresh } from "./services/admin/maintenance.js";
 import { startBotCheckSwitchRefresh } from "./services/user/botCheckSettings.js";
 import { getCurrentDateTime } from "./utils/getCurrentDateTime.js";
 import { ensureWelcomeLaunch } from "./services/events/mr2Welcome.js";
+import { ensureRookieLaunch } from "./services/events/rookiePass.js";
 import Koa, { type Next } from "koa";
 import serve from "koa-static";
 import ormConfig from "./mikro-orm.config.js";
@@ -189,6 +190,7 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // "New to Map Room 2": players already on Map Room 2 get their 10 days from
   // the first start of a server with this feature (`services/events/mr2Welcome.ts`).
   void ensureWelcomeLaunch(postgres.em.fork(), getCurrentDateTime());
+  void ensureRookieLaunch(postgres.em.fork(), getCurrentDateTime());
 
   // Battle replay workers that keep failing to load (Bun 1.4.2's transpiler,
   // 22 Nov 2026) alert the owner and restart the server

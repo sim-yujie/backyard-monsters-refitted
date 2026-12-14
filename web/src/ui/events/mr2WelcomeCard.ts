@@ -4,7 +4,7 @@ import { STARTER_KIT_SUMMARIES } from "@/game/yard/starterKits";
 import { gameIcon } from "@/ui/gameIcon";
 import { eventsArt } from "./eventsArt";
 import { el } from "@/ui/dom";
-import { formatCountdown } from "@/ui/format";
+import { paintPassTimeline, passDay, passDaysOf, passStartsText, passTimeline } from "./passTimeline";
 
 /**
  * The "Frontier Pass" card on the Events page (owner, 9 Nov 2026; 7 sets in
@@ -64,22 +64,17 @@ export const welcomeDaysText = (endsAt: number, now: number): string => {
 };
 
 /** "Starts in 6h 12m", before the pass's first reset. */
-export const welcomeStartsText = (startsAt: number, now: number): string =>
-  `Starts in ${formatCountdown(Math.max(1, startsAt - now))}`;
+export const welcomeStartsText = passStartsText;
 
 /** "5/7 left". */
 export const welcomeLeftText = (left: number, sets: number): string => `${left}/${sets} left`;
-
-/** The UTC day number (days since 1970) `at` falls in; a new one at each daily reset. */
-const utcDayNumber = (at: number): number => Math.floor(at / DAY);
 
 /**
  * Which of the 10 days `at` falls on, counted in daily resets: 1 on the UTC
  * day the pass started, 2 after the next 00:00 UTC, kept inside 1 to 10 (a
  * pass from before 9.1 has its extra day on day 10).
  */
-export const welcomeDay = (startsAt: number, at: number): number =>
-  Math.min(WELCOME_DAYS, Math.max(1, utcDayNumber(at) - utcDayNumber(startsAt) + 1));
+export const welcomeDay = (startsAt: number, at: number): number => passDay(startsAt, at, WELCOME_DAYS);
 
 const picture = (src: string, alt: string): HTMLImageElement => {
   const image = el("img", "events-welcome__picture");
@@ -154,77 +149,36 @@ const reward = (
   return row;
 };
 
-/** A day mark's state: gone, today or still to come (`today` 0 before the pass starts). */
-const markState = (day: number, today: number): "gone" | "today" | "left" =>
-  day < today ? "gone" : day === today ? "today" : "left";
-
-const MARK_STATES = ["gone", "today", "left"] as const;
-
 /**
  * Brings the timeline's marks to `now` (the panel's tick): the day that is
- * today lit, the days before it gone. Its own start is on the list.
+ * today lit, the days before it gone (`passTimeline.ts`).
  */
-export const paintWelcomeTimeline = (timeline: HTMLElement, now: number): void => {
-  const start = Number(timeline.dataset["welcomeStart"]);
-  const today = now < start ? 0 : welcomeDay(start, now);
-  timeline.setAttribute("aria-label", today === 0 ? welcomeStartsText(start, now) : `Day ${today} of ${WELCOME_DAYS}`);
-  for (const mark of timeline.querySelectorAll<HTMLElement>("[data-day]")) {
-    const state = markState(Number(mark.dataset["day"]), today);
-    for (const name of MARK_STATES) mark.classList.toggle(`events-welcome__mark--${name}`, name === state);
-    if (state === "today") mark.setAttribute("aria-current", "date");
-    else mark.removeAttribute("aria-current");
-  }
-};
-
-/** A reward's picture and words, for the days it was used on the timeline. */
-interface UsedKind {
-  readonly key: string;
-  readonly src: string;
-  readonly words: string;
-  readonly days: ReadonlySet<number>;
-}
+export const paintWelcomeTimeline = paintPassTimeline;
 
 /**
- * The 10 days as marks in a row on a track: each day's number in a dot, the
- * days gone filled, today lit and bigger, the days left hollow; over each day
- * a reward was used, its picture (one per reward a day, the takeover over
- * the kit in one narrow stamp centred on the dot). Numbers and
- * pictures, no words (the words on hover and for a screen reader).
+ * The 10 days on the shared pass track (`passTimeline.ts`); over each day a
+ * reward was used, its picture (one per reward a day, the takeover's tower
+ * over the kit's yard in one narrow stamp centred on the dot).
  */
-const timeline = (status: Mr2WelcomeStatus, now: number): HTMLElement => {
-  const list = el("ol", "events-welcome__timeline");
-  list.dataset["welcomeStart"] = String(status.startsAt);
-  const daysOf = (uses: readonly number[]) => new Set(uses.map((at) => welcomeDay(status.startsAt, at)));
-  const kinds: UsedKind[] = [
-    { key: "takeover", src: FIRST_OPEN_ART, words: "Wild camp takeover used", days: daysOf(status.takeoverUses) },
-    { key: "kit", src: KIT_THUMBNAIL, words: "Regular Starter Kit used", days: daysOf(status.kitUses) },
-  ];
-  for (let day = 1; day <= WELCOME_DAYS; day++) {
-    const mark = el("li", "events-welcome__mark");
-    mark.dataset["day"] = String(day);
-    const onDay = kinds.filter((kind) => kind.days.has(day));
-    const slot = el("span", "events-welcome__mark-used");
-    for (const kind of onDay) {
-      const image = picture(kind.src, "");
-      image.className = "events-welcome__mark-picture";
-      image.dataset["usedReward"] = kind.key;
-      // The takeover's tower over the kit's yard (sized in events.css).
-      image.width = kind.key === "kit" ? 20 : 16;
-      image.height = kind.key === "kit" ? 12 : 16;
-      slot.append(image);
-    }
-    const dot = el("span", "events-welcome__mark-dot", String(day));
-    const words = [`Day ${day}`, onDay.map((kind) => kind.words).join(", ")].filter(Boolean).join(": ");
-    mark.title = words;
-    mark.setAttribute("aria-label", words);
-    mark.append(slot, dot);
-    list.append(mark);
-  }
-  // Nothing used yet: no empty stamp row over the dots.
-  list.classList.toggle("events-welcome__timeline--unused", kinds.every((kind) => kind.days.size === 0));
-  paintWelcomeTimeline(list, now);
-  return list;
-};
+const timeline = (status: Mr2WelcomeStatus, now: number): HTMLElement =>
+  passTimeline(status.startsAt, WELCOME_DAYS, now, [
+    {
+      key: "takeover",
+      src: FIRST_OPEN_ART,
+      words: "Wild camp takeover used",
+      days: passDaysOf(status.startsAt, status.takeoverUses, WELCOME_DAYS),
+      width: 16,
+      height: 16,
+    },
+    {
+      key: "kit",
+      src: KIT_THUMBNAIL,
+      words: "Regular Starter Kit used",
+      days: passDaysOf(status.startsAt, status.kitUses, WELCOME_DAYS),
+      width: 20,
+      height: 12,
+    },
+  ]);
 
 const helpLine = (icon: HTMLElement, text: string): HTMLElement => {
   const line = el("li", "events-welcome__help-line");

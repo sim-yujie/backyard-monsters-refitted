@@ -2,7 +2,14 @@ import { classicLook } from "@/game/classicLook";
 import { CRYSTAL_ICON } from "@/game/events/crystals";
 import { crystalArt } from "@/ui/events/crystalArt";
 import { PRESENT_HUNT_KIND, PUMPKIN_HUNT_KIND, TURKEY_HUNT_KIND } from "@/game/events/pumpkinHunt";
-import type { EventReward, EventView, LadderView, Mr2WelcomeStatus } from "@/api/events";
+import type {
+  EventReward,
+  EventView,
+  LadderView,
+  Mr2WelcomeStatus,
+  RookiePassStatus,
+  StarterChecklistStatus,
+} from "@/api/events";
 import {
   calendarDays,
   claimableTiers,
@@ -33,6 +40,8 @@ import { Panel } from "@/ui/Panel";
 import { resourceIcon, RESOURCE_KEYS } from "@/ui/resourceIcon";
 import { eventsArt } from "./eventsArt";
 import { mr2WelcomeCard, paintWelcomeReward, paintWelcomeTimeline, welcomeDaysText, welcomeStartsText } from "./mr2WelcomeCard";
+import { ROOKIE_CLAIM_KEY, rookiePassCard, tickRookieCard } from "./rookiePassCard";
+import { starterChecklistCard } from "./starterChecklist";
 import { tickCheckin, WEEKEND_ICON, weekendAmount, weekendCheckinBlock } from "./weekendUi";
 import "./events.css";
 import { el } from "@/ui/dom";
@@ -79,6 +88,13 @@ export type EventsPanelView =
       readonly refusal: { readonly key: string; readonly message: string } | null;
       /** The player's "New to Map Room 2" card (`ui/events/mr2WelcomeCard.ts`), first on the page; null for none. */
       readonly mr2Welcome?: Mr2WelcomeStatus | null;
+      /** A new player's Rookie Pass (`ui/events/rookiePassCard.ts`), at the very top; null for none. */
+      readonly rookiePass?: RookiePassStatus | null;
+      /**
+       * A new player's starter checklist steps when it shows on this page
+       * (`ui/events/starterChecklist.ts`, placement "events"), under the Rookie Pass.
+       */
+      readonly checklist?: StarterChecklistStatus["steps"] | null;
       /** The weekend event (`game/weekend.ts`): its card while it runs, else the next one under "Coming up". */
       readonly weekend?: EventsWeekend | null;
       /** Battle event clears whose prize waits for the pick (`game/events/clearPicks.ts`): the strip on top. */
@@ -107,6 +123,10 @@ export interface EventsPanelOptions {
   onClose(): void;
   /** The "New to Map Room 2" card's Go to Map Room 2. */
   onGoToMapRoom2?(): void;
+  /** The Rookie Pass card's Claim. */
+  onClaimRookie?(): void;
+  /** The starter checklist's "Join the Discord" (the link opens the invite). */
+  onChecklistDiscord?(): void;
   /** The weekend card pressed: its pop-up (`openWeekendPopup`). */
   onOpenWeekend?(run: WeekendRun): void;
   /** The weekend card's Check in. */
@@ -606,6 +626,7 @@ export class EventsPanel {
       line.textContent = nextText(Number(line.dataset["nextAt"]) - now);
     }
     tickCheckin(this.element, now);
+    tickRookieCard(this.element, now);
     for (const line of this.element.querySelectorAll<HTMLElement>("[data-welcome-ends]")) {
       line.textContent = welcomeDaysText(Number(line.dataset["welcomeEnds"]), now);
     }
@@ -660,6 +681,25 @@ export class EventsPanel {
     const page = el("div", "events-page");
     // A battle event clear's prize waiting: first, above everything (owner, 30 Nov 2026).
     if ((view.clearsWaiting ?? 0) > 0 && this.options.onOpenClearPick) page.append(this.clearStrip(view.clearsWaiting!));
+    // A new player's Rookie Pass leads the page (owner, 14 Dec 2026), the starter checklist under it.
+    const rookie = view.rookiePass ?? null;
+    if (rookie) {
+      page.append(
+        rookiePassCard(rookie, view.now, {
+          claiming: view.claiming === ROOKIE_CLAIM_KEY,
+          refusal: view.refusal?.key === ROOKIE_CLAIM_KEY ? view.refusal.message : null,
+          onClaim: () => this.options.onClaimRookie?.(),
+        }),
+      );
+    }
+    if (view.checklist) {
+      page.append(
+        starterChecklistCard(view.checklist, {
+          placement: "events",
+          onDiscord: () => this.options.onChecklistDiscord?.(),
+        }),
+      );
+    }
     const welcome = view.mr2Welcome ?? null;
     if (welcome) page.append(mr2WelcomeCard(welcome, view.now, () => this.options.onGoToMapRoom2?.()));
     // The weekend event first while it runs: short, and over in two days.
@@ -682,7 +722,7 @@ export class EventsPanel {
       );
     }
     for (const event of active) if (!leading.includes(event)) main.append(this.activeCard(event, view));
-    if (main.childElementCount === 0 && !welcome) main.append(el("p", "events-status", "No event is on right now."));
+    if (main.childElementCount === 0 && !welcome && !rookie) main.append(el("p", "events-status", "No event is on right now."));
     if (main.childElementCount > 0) page.append(main);
     if (upcoming.length > 0 || weekendNext) {
       const section = el("section", "events-upcoming");

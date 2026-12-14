@@ -1,0 +1,185 @@
+/*
+ * The starter checklist (`ui/events/starterChecklist.ts`): four first steps
+ * after the tutorial. On the yard (placement "yard", built) a small card
+ * under the Events button, wearing the bars' painted plate (skin.css),
+ * folded to its one line with a tap; on the Events page (placement
+ * "events", the option shown on the Review Desk) a card under the Rookie Pass.
+ * Values come from tokens.css.
+ */
+
+/* ── On the yard: under the Events button, by the HUD's right edge ── */
+
+.checklist--yard {
+  /* The Events button's disc (56px) and its label, then a step. */
+  --checklist-top: calc(var(--hud-height) + var(--space-3) + 56px + 22px + var(--space-2));
+
+  position: absolute;
+  top: var(--checklist-top);
+  right: var(--space-4);
+  z-index: 2;
+  box-sizing: border-box;
+  width: min(232px, calc(100vw - 2 * var(--space-4)));
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--colour-surface-raised);
+  box-shadow: var(--shadow-float);
+  color: var(--colour-text);
+  pointer-events: auto;
+}
+
+.checklist--yard.checklist--folded {
+  width: auto;
+}
+
+.checklist__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 40px;
+  padding: 0 var(--space-1);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.checklist__head-icon {
+  flex: none;
+}
+
+.checklist__title {
+  font-size: var(--text-sm);
+  font-weight: 800;
+  color: var(--colour-text-strong);
+  white-space: nowrap;
+}
+
+.checklist__count {
+  margin-left: auto;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--colour-accent-soft);
+  color: var(--colour-text-strong);
+  font-size: var(--text-sm);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* A plain chevron: down while open, up while folded. */
+.checklist__chevron {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 var(--space-1) 3px;
+  border-right: 2px solid currentcolor;
+  border-bottom: 2px solid currentcolor;
+  transform: rotate(45deg);
+}
+
+.checklist--folded .checklist__chevron {
+  margin-bottom: -3px;
+  transform: rotate(-135deg);
+}
+
+/* ── The steps (both places) ── */
+
+.checklist__steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0 0 var(--space-1);
+  list-style: none;
+}
+
+.checklist__steps[hidden] {
+  display: none;
+}
+
+.checklist__step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--colour-surface-sunken);
+}
+
+.checklist__mark {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.checklist__mark--open {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  border: 2px solid var(--colour-border-strong, var(--colour-border));
+  border-radius: 50%;
+  color: var(--colour-text-muted);
+  font-size: var(--text-xs);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.checklist__picture {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+
+.checklist__words {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--colour-text-strong);
+}
+
+.checklist__step--done .checklist__words {
+  color: var(--colour-text-muted);
+  text-decoration: line-through;
+}
+
+.checklist__step--done .checklist__picture {
+  opacity: 0.55;
+}
+
+.checklist__join {
+  flex: none;
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+
+/* ── On the Events page: a card under the Rookie Pass ── */
+
+.checklist__events-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.checklist--events .checklist__count {
+  margin-left: 0;
+}
+
+.checklist--events .checklist__steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+
+/* Hidden while a window covers the yard on a small screen (the panel is the
+   player's focus there); hidden while Bob's guide runs (the plugin). */
+@media (max-width: 620px) {
+  .overlay__layer:has(.panel) > .checklist--yard {
+    display: none;
+  }
+}

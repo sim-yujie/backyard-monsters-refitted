@@ -1775,7 +1775,18 @@
   --events-welcome-open-ink: #2b1700;
 }
 
+/* The Rookie Pass (rookiePassCard.ts) is drawn as the Frontier Pass is. */
+.events-card--rookie {
+  --events-welcome-ready: #ffb347;
+  --events-welcome-open-ink: #2b1700;
+}
+
 :root[data-skin="flash"] .events-card--mr2-welcome {
+  --events-welcome-ready: #c86a00;
+  --events-welcome-open-ink: #fff;
+}
+
+:root[data-skin="flash"] .events-card--rookie {
   --events-welcome-ready: #c86a00;
   --events-welcome-open-ink: #fff;
 }
@@ -2229,6 +2240,14 @@
   }
 
   .events-page > .events-card--mr2-welcome {
+    grid-column: 1 / -1;
+    padding-bottom: var(--space-5);
+    border-bottom: 1px solid var(--colour-border-subtle);
+  }
+
+  /* The Rookie Pass and the starter checklist across the top too. */
+  .events-page > .events-card--rookie,
+  .events-page > .checklist--events {
     grid-column: 1 / -1;
     padding-bottom: var(--space-5);
     border-bottom: 1px solid var(--colour-border-subtle);
