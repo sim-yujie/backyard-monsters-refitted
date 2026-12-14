@@ -1321,9 +1321,17 @@
    after the result, says what comes next, and covers nothing. */
 .attack-end__bob {
   display: flex;
+  flex: 1 1 220px;
   align-items: flex-end;
-  gap: var(--space-3);
-  margin: var(--space-3) 0 var(--space-2);
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+}
+
+/* Bob's row and the button share a row where there is room, the button
+   under Bob where there is not; Bob reads first either way. */
+.attack-end__actions--guided {
+  align-items: flex-end;
 }
 
 .attack-end__bob-portrait {
@@ -1338,7 +1346,7 @@
   position: relative;
   flex: 1;
   min-width: 0;
-  margin: 0 0 var(--space-2);
+  margin: 0 0 var(--space-1);
   padding: var(--space-2) var(--space-3);
   border: 2px solid var(--guide-bubble-line, #3a2f1c);
   border-radius: var(--radius-md);
@@ -1373,7 +1381,7 @@
 }
 
 /* Bob's button glows, as the guide's ring does round what to tap. */
-.attack-end__bob + .attack-end__actions .attack-end__return:not(:disabled) {
+.attack-end__actions--guided .attack-end__return:not(:disabled) {
   box-shadow: 0 0 0 3px #b6f36a, 0 0 16px 4px rgb(182 243 106 / 55%);
   animation: attack-end-bob-glow 1.6s ease-in-out infinite;
 }
@@ -1385,7 +1393,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .attack-end__bob + .attack-end__actions .attack-end__return:not(:disabled) {
+  .attack-end__actions--guided .attack-end__return:not(:disabled) {
     animation: none;
   }
 }
@@ -1393,8 +1401,15 @@
 /* A short screen (a phone on its side): a smaller Bob, so the result and
    the button still fit without scrolling. */
 @media (max-height: 480px) {
-  .attack-end__bob {
-    margin: var(--space-2) 0 var(--space-1);
+  /* The result, Bob and the button in one screen without scrolling: the
+     reason repeats the result, and the button lights up only once saved. */
+  .attack-end--guided .attack-end__reason,
+  .attack-end--guided .attack-end__status--saved {
+    display: none;
+  }
+
+  .attack-end--guided .attack-end__stats {
+    margin-bottom: var(--space-1);
   }
 
   .attack-end__bob-portrait {
@@ -1406,6 +1421,7 @@
     margin-bottom: var(--space-1);
     padding: var(--space-1) var(--space-2);
     font-size: var(--text-sm);
+    line-height: 1.2;
   }
 }
 

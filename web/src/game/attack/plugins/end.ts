@@ -804,7 +804,7 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
         ...(practice && { returnLabel: practice.returnLabel, onReturn: practice.onReturn }),
       }).mount(modal);
       if (practice) {
-        panel.setExtra(practiceEndBob(practice.won ? LINES.won : LINES.lostHere, practice.won ? "happy" : "worried"));
+        panel.setGuide(practiceEndBob(practice.won ? LINES.won : LINES.lostHere, practice.won ? "happy" : "worried"));
       }
       if (shown) showOn(panel, shown);
       if (offer) panel.setExtra(offer.element);

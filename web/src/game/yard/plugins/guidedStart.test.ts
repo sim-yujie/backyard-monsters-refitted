@@ -254,6 +254,18 @@ describe("the guided start runner", () => {
     expect(scene.openMap).toHaveBeenCalledTimes(1);
   });
 
+  it("at home-goals with Goals folded into More: Bob says More, as his hand points there", () => {
+    const more = document.body.appendChild(document.createElement("button"));
+    more.setAttribute("data-tut", "dock-more");
+    vi.spyOn(more, "getBoundingClientRect").mockReturnValue({ left: 200, top: 700, right: 300, bottom: 800, width: 100, height: 100 } as DOMRect);
+    const fan = document.body.appendChild(document.createElement("div"));
+    fan.setAttribute("data-tut-fold", "dock-more");
+    fan.hidden = true;
+    fan.appendChild(document.createElement("button")).setAttribute("data-tut", "dock-goals");
+    const { guide } = harness(at("home-goals"));
+    expect(text(guide)).toBe(LINES.homeGoalsMore);
+  });
+
   it("opening Goals at its step moves the guide on, once", async () => {
     const { sent, guide } = harness(at("home-goals"));
     // Package (a)'s Goals button stands in the dock.

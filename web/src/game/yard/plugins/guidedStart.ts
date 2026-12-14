@@ -19,7 +19,7 @@ import {
   TOUR,
   type GuideStepName,
 } from "@/game/guide/steps";
-import { findTarget, registerCanvasTarget, tutTarget, TutTarget, type TargetRect } from "@/game/guide/targets";
+import { findTarget, registerCanvasTarget, TUT_ATTRIBUTE, tutTarget, TutTarget, type TargetRect } from "@/game/guide/targets";
 import { offerGuideTour } from "@/game/guide/tour";
 import type { YardBuilding } from "@/game/yard/yardModel";
 import { YARD_PLUGINS, type YardMounts, type YardPlugin } from "@/game/yard/yardPlugins";
@@ -575,6 +575,13 @@ export class GuidedStartRunner {
           cue: CUES.homeGoalsNoButton!,
           actions: this.next("Next", () => this.advance("home-goals")),
         }),
+      };
+    }
+    // Folded into the More fan (the dock since patch 11.6): the hand points at More, and so do Bob's words.
+    if (findTarget(TutTarget.DOCK_GOALS)?.element?.getAttribute(TUT_ATTRIBUTE) === TutTarget.DOCK_MORE) {
+      return {
+        key: "goals:more",
+        step: this.line("home-goals", { text: LINES.homeGoalsMore, cue: CUES.homeGoalsMore!, target: TutTarget.DOCK_GOALS }),
       };
     }
     return {

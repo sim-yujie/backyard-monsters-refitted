@@ -104,8 +104,9 @@ describe("the practice attack's end panel", () => {
   it("won: Bob says what comes next, above Return Home, which goes home", async () => {
     await run(100);
     expect(bob()?.textContent).toBe(LINES.won);
-    // Bob's row sits just above the buttons, after the result and the loot.
-    expect(bob()?.nextElementSibling?.classList.contains("attack-end__actions")).toBe(true);
+    // Bob is in the button row, before the buttons, after the result and the loot.
+    expect(bob()?.parentElement?.classList.contains("attack-end__actions")).toBe(true);
+    expect(bob()?.nextElementSibling).not.toBeNull();
     expect(returnButton().textContent).toBe(RETURN_HOME);
     returnButton().click();
     expect(goToOutpost).toHaveBeenCalledWith(MAIN_YARD);
