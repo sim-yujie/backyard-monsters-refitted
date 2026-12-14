@@ -13,7 +13,9 @@ import { settings } from "./settings";
  * asks, then waits for the screen to answer.
  *
  * What Bob can ask, in the order it is looked for:
- *  1. a button in his bubble (Next, Finish, Home, ...): tap it;
+ *  1. a button in his bubble (Next, Finish, Home, ...), or the button his
+ *     line sits above in the practice attack's end panel (Return Home on a
+ *     win, Try again on a loss): tap it;
  *  2. place a building: tap the grass, then Build here (touch), or move the
  *     carried building over the grass and click (mouse);
  *  3. a hole in his spotlight (the dock button, Collect all, a building, the
@@ -41,6 +43,12 @@ export interface GuideScreen {
    * end is running; Bob's endless bob and pulse do not count).
    */
   readonly moving: boolean;
+  /**
+   * A tap at the ring's middle would reach what is under the hole, not Bob's
+   * dimming pane: false while the ring has not caught up with a hole that
+   * moved (the More menu opening), when such a tap would only shut the menu.
+   */
+  readonly ringClear: boolean;
 }
 
 interface Box {
@@ -118,18 +126,38 @@ const readScreen = (): GuideScreen => {
     return { x: r.left, y: r.top, w: r.width, h: r.height };
   };
   const layer = document.querySelector<HTMLElement>(".overlay__layer--guide");
-  const bob = [...document.querySelectorAll(".guide-bob")].find((one) => box(one) !== null) ?? null;
+  const bubble = [...document.querySelectorAll(".guide-bob")].find((one) => box(one) !== null) ?? null;
   const ring = [...document.querySelectorAll(".guide-spotlight__ring")].map(box).find(Boolean) ?? null;
-  const buttons = bob
-    ? [...bob.querySelectorAll("button")]
-        .filter((button) => !button.disabled && !/^Skip/.test((button.textContent ?? "").trim()))
-        .map((button) => ({ label: (button.textContent ?? "").trim(), box: box(button) }))
-        .filter((one): one is { label: string; box: Box } => one.box !== null)
-    : [];
+  const usable = (all: Iterable<HTMLButtonElement>) =>
+    [...all]
+      .filter((button) => !button.disabled && !/^Skip/.test((button.textContent ?? "").trim()))
+      .map((button) => ({ label: (button.textContent ?? "").trim(), box: box(button) }))
+      .filter((one): one is { label: string; box: Box } => one.box !== null);
+  // The practice attack's end panel (patch 11.7): Bob's line sits in the
+  // panel's button row (`attack-end__bob`), above its guided button, Return
+  // Home on a win or Try again on a loss (the panel's primary return button,
+  // enabled once the result is saved).
+  const endRow = bubble
+    ? null
+    : ([...document.querySelectorAll(".attack-end--guided .attack-end__bob")].find((one) => box(one) !== null) ?? null);
+  const bob = bubble ?? endRow;
+  const buttons = bubble
+    ? usable(bubble.querySelectorAll("button"))
+    : endRow
+      ? usable(
+          (endRow.closest(".attack-end--guided") ?? document).querySelectorAll<HTMLButtonElement>(
+            ".attack-end__actions--guided button.attack-end__return",
+          ),
+        )
+      : [];
   return {
     step: layer?.dataset["guideStep"] ?? null,
     view: layer?.dataset["guideView"] ?? null,
-    text: bob ? (bob.querySelector(".guide-bob__text")?.textContent?.trim() ?? "") : null,
+    text: bubble
+      ? (bubble.querySelector(".guide-bob__text")?.textContent?.trim() ?? "")
+      : endRow
+        ? (endRow.querySelector(".attack-end__bob-text")?.textContent?.trim() ?? "")
+        : null,
     bob: box(bob),
     ring,
     buttons,
@@ -139,6 +167,14 @@ const readScreen = (): GuideScreen => {
     moving: document
       .getAnimations()
       .some((a) => a.playState === "running" && a.effect?.getComputedTiming().endTime !== Infinity),
+    ringClear:
+      ring === null ||
+      !document
+        .elementFromPoint(
+          Math.min(innerWidth - 2, Math.max(2, ring.x + ring.w / 2)),
+          Math.min(innerHeight - 2, Math.max(2, ring.y + ring.h / 2)),
+        )
+        ?.closest(".guide-spotlight__pane"),
   };
 };
 
@@ -341,7 +377,11 @@ export const walkGuide = async (
       continue;
     }
 
-    // 3. The hole in the spotlight.
+    // 3. The hole in the spotlight, once the ring sits over it.
+    if (s.ring && !s.ringClear) {
+      await changed(sig, 1000);
+      continue;
+    }
     if (s.ring && act && !/^raid/.test(s.view ?? "")) {
       await tap(...centre(s.ring, s));
       await changed(sig, 4000);
