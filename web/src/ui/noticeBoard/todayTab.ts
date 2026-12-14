@@ -2,7 +2,9 @@ import type { AwayAttack, AwayBuild, UnlockView } from "@/api/noticeBoard";
 import type { EventReward } from "@/api/events";
 import type { QuestView, QuestsView } from "@/api/quests";
 import { avatarOf } from "@/game/avatars";
-import { boardLink } from "@/game/noticeBoard/boardLinks";
+import { boardLink, starterChecklistFeed } from "@/game/noticeBoard/boardLinks";
+import type { StarterChecklistStatus } from "@/api/events";
+import { CHECKLIST_TITLE, starterChecklistCard } from "@/ui/events/starterChecklist";
 import { korathStep, korathStepText, type KorathStep } from "@/game/inferno/korathNotice";
 import { pictureFor, playerPicture, showPlayerPicture } from "@/game/playerPicture";
 import { championPortrait } from "@/game/portraits";
@@ -201,15 +203,34 @@ const questsPoster = (quests: QuestsView, day: string): PosterSpec => ({
   },
 });
 
-/* ── 3. The starter checklist's slot ──────────────────────────────────── */
+/* ── 3. The starter checklist ────────────────────────────────────────── */
 
 /**
- * SLOT for the new-player starter checklist (`ui/events/starterChecklist.ts`
- * on feat/rookie-pass, PR #721, not in revamp yet): it goes under the claims,
- * as a wide poster, with NO reward on it (owner: "no rewards"). Wire it here
- * once that branch is merged; until then the Today tab has no such poster.
+ * The new player's starter checklist (`ui/events/starterChecklist.ts`, the
+ * Events plugin's feed) under the claims, as a wide poster with NO reward on
+ * it (owner: "no rewards"). NEW again whenever a step ticks.
  */
-export const starterPoster = (): PosterSpec | null => null;
+export const starterPoster = (): PosterSpec | null => {
+  const feed = starterChecklistFeed();
+  const steps = feed?.steps() ?? null;
+  if (!feed || !steps) return null;
+  const done = steps.filter((step) => step.done).length;
+  return {
+    id: "starter",
+    kind: "starter",
+    title: CHECKLIST_TITLE,
+    size: "wide",
+    newKey: `starter:${done}`,
+    build: () => {
+      const body = posterBody("nb-starter");
+      body.append(
+        posterHead(CHECKLIST_TITLE, `${done} of ${steps.length}`),
+        starterChecklistCard(steps as StarterChecklistStatus["steps"], { placement: "events", onDiscord: () => feed.discord() }),
+      );
+      return body;
+    },
+  };
+};
 
 /* ── 4. While you were away ───────────────────────────────────────────── */
 

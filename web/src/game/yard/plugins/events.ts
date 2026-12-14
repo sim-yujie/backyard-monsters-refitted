@@ -10,7 +10,7 @@ import {
 } from "@/game/events/clearPicks";
 import { openClearPick } from "@/ui/events/ClearPrizePopup";
 import { quietLogin } from "@/game/quietLogin";
-import { setBoardLink } from "@/game/noticeBoard/boardLinks";
+import { setBoardLink, setStarterChecklistFeed } from "@/game/noticeBoard/boardLinks";
 import { whenScreenFree } from "@/game/noticeBoard/startupGate";
 import { boardTakesOver, noticeBoardOn } from "@/ui/noticeBoard/contract";
 import {
@@ -257,6 +257,8 @@ export class EventsDoor {
     setBoardLink("eventsPage", () => {
       if (!this.panel) this.toggle();
     });
+    // The Notice Board's Today tab shows the starter checklist too (owner, 14 Dec 2026: "under the claims").
+    setStarterChecklistFeed({ steps: () => this.checklistSteps(), discord: () => void this.tapDiscord() });
   }
 
   /** Reads the list (one read at a time). */
@@ -766,6 +768,7 @@ export class EventsDoor {
     this.destroyed = true;
     this.stopWhatsNew?.();
     setBoardLink("eventsPage", null);
+    setStarterChecklistFeed(null);
     this.unwatchHunts();
     this.unwatchWeekend();
     this.unwatchWaves();

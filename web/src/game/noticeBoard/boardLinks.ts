@@ -18,3 +18,20 @@ export const setBoardLink = (link: BoardLink, run: (() => void) | null): void =>
 
 /** The way out, if its owner is mounted. */
 export const boardLink = (link: BoardLink): (() => void) | null => links.get(link) ?? null;
+
+/** The new player's starter checklist as the Events plugin keeps it (`ui/events/starterChecklist.ts`). */
+export interface StarterChecklistFeed {
+  /** The steps with the yard's own facts on top, or null when there is none (all done, or over). */
+  steps(): readonly { readonly id: string; readonly done: boolean }[] | null;
+  /** "Join the Discord" tapped. */
+  discord(): void;
+}
+
+let checklist: StarterChecklistFeed | null = null;
+
+/** Set by the Events plugin while it is mounted, for the Today tab's checklist poster. */
+export const setStarterChecklistFeed = (feed: StarterChecklistFeed | null): void => {
+  checklist = feed;
+};
+
+export const starterChecklistFeed = (): StarterChecklistFeed | null => checklist;
