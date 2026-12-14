@@ -101,14 +101,17 @@ describe("a beta 10, patch 10.1 or patch 10.2 page after Korath's Breath of Fire
   const GOBBARD_240 = "860507092423084b";
   // Beta 12's after main's 11.4 was merged back, before Moloch's Pit and Gobbard.
   const BEFORE_PIT_MERGE = "70195a43d1495a5f";
+  // Beta 12's with the Pit and 11.4 together, before the owner raised the version for
+  // Inferno monsters at their Inferno Academy level (14 Dec 2026, "Hide safe replay").
+  const BEFORE_HATCH_LEVELS = "0f5a118e38298d87";
 
-  test.each([BETA10, PATCH_10_1, PATCH_10_2, BEFORE_FOOTPRINT_CELLS, BEFORE_FROSTMAW, BEFORE_FROSTMAW_FAST_FLOOD, BEFORE_FROST_BUNKERS, PATCH_11_3, PATCH_11_4, BEFORE_11_4_MERGE, GOBBARD_280, GOBBARD_240, BEFORE_PIT_MERGE])("%s is refused at its next attack start with New version, never as an edited game", (old) => {
+  test.each([BETA10, PATCH_10_1, PATCH_10_2, BEFORE_FOOTPRINT_CELLS, BEFORE_FROSTMAW, BEFORE_FROSTMAW_FAST_FLOOD, BEFORE_FROST_BUNKERS, PATCH_11_3, PATCH_11_4, BEFORE_11_4_MERGE, GOBBARD_280, GOBBARD_240, BEFORE_PIT_MERGE, BEFORE_HATCH_LEVELS])("%s is refused at its next attack start with New version, never as an edited game", (old) => {
     expect(RULES_VERSION).not.toBe(old);
     expect(refusalOf(old)).toEqual({ reason: "newVersion", status: 409, message: "New version — reload the page." });
     expect(info.mock.calls[0]![1]).toMatchObject({ event: "attack-start-old-page", sent: old });
   });
 
-  test.each([BETA10, PATCH_10_1, PATCH_10_2, BEFORE_FOOTPRINT_CELLS, BEFORE_FROSTMAW, BEFORE_FROSTMAW_FAST_FLOOD, BEFORE_FROST_BUNKERS, PATCH_11_3, PATCH_11_4, BEFORE_11_4_MERGE, GOBBARD_280, GOBBARD_240, BEFORE_PIT_MERGE])("%s battles no longer play: its sessions are an old page's", (old) => {
+  test.each([BETA10, PATCH_10_1, PATCH_10_2, BEFORE_FOOTPRINT_CELLS, BEFORE_FROSTMAW, BEFORE_FROSTMAW_FAST_FLOOD, BEFORE_FROST_BUNKERS, PATCH_11_3, PATCH_11_4, BEFORE_11_4_MERGE, GOBBARD_280, GOBBARD_240, BEFORE_PIT_MERGE, BEFORE_HATCH_LEVELS])("%s battles no longer play: its sessions are an old page's", (old) => {
     expect(stampPlays(old)).toBe(false);
     expect(startedOnOldPage(old)).toBe(true);
     expect(pageMayAttack(old)).toBe(false);

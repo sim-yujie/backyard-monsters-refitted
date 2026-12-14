@@ -23,7 +23,7 @@
     "replay.ts": "0ee41349ad957cd3be78928df582a4707c4938c1e88db2e8894bd5d6b41024ba",
     "report.ts": "dbd9ca0e3b8e54ede4424c24f4dd63c3a0cd0e92a0a6ad561f2276ce9ea65e2f",
     "rng.ts": "f9e813c674fd46b30904fca04d9a77005e0b3ed8286f91b8732aaa405d641f1d",
-    "rulesCompat.ts": "c3cbf3a2a41b20f420715e28c30a8fbd564b263aab14d7df096117cff7fc3748",
+    "rulesCompat.ts": "3ee4c17e2870a07ecf9536e8d75fb711034ca64579b23ab37854844399137d08",
     "sessionEnd.ts": "220d0bd7f233e6bb99ee1fc5d779b51901add47001c62b2b112ec3babbaa37a9",
     "siege.ts": "37711bb07325f33bf0c0007205931668fdc5c9bad6d162ed0f7acff958c0521d",
     "specialMoves.ts": "feae0fe43e4544c5126856e6e8086473d8129eef85f4a8b70b68010ac28135c3",
@@ -36,5 +36,5 @@
     "yard.ts": "8eac2451bf5a316b8f8abb87f0d42e5756d19f61753a7c98ae838742cf7d0745"
   },
   "count": 34,
-  "version": "0f5a118e38298d87"
+  "version": "9f05c4c5b956e6fd"
 }
