@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en" data-look="modern" data-state="open">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chat Direction 1 — Peek Bar &amp; Bottom-Left Dock</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Stand-in blurred yard canvas (pure CSS, interactive tap proof) -->
+  <div id="yard-stage" class="yard-stage" aria-label="Game yard background">
+    <div class="yard-blob yard-blob-1"></div>
+    <div class="yard-blob yard-blob-2"></div>
+    <div class="yard-blob yard-blob-3"></div>
+    <div class="yard-blob yard-blob-4"></div>
+    <div class="yard-blob yard-blob-5"></div>
+    <div class="yard-grid"></div>
+    <div id="yard-ripples" class="yard-ripples" aria-hidden="true"></div>
+    <div class="yard-hint" aria-hidden="true">Yard (tap anywhere outside chat)</div>
+  </div>
+
+  <!-- Floating Look Switcher (top-right, away from bottom-left dock) -->
+  <div class="look-switcher" role="group" aria-label="Visual style">
+    <button type="button" class="look-btn is-active" data-set-look="modern">Modern</button>
+    <button type="button" class="look-btn" data-set-look="classic">Classic</button>
+  </div>
+
+  <!-- Toast notification for yard/profile/report actions -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- Direction 1: Collapsed Ambient Live Ticker Bar -->
+  <button id="ticker-bar" class="ticker-bar" type="button" aria-label="Expand chat" aria-expanded="false">
+    <span class="ticker-badge-col">
+      <span class="ticker-chat-icon" aria-hidden="true">
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="currentColor">
+          <path d="M3 4.5A2.5 2.5 0 0 1 5.5 2h9A2.5 2.5 0 0 1 17 4.5v6A2.5 2.5 0 0 1 14.5 13H9l-3.6 3.2A.6.6 0 0 1 4.4 15.7V13A2.5 2.5 0 0 1 3 10.5v-6Z"/>
+        </svg>
+      </span>
+      <span id="ticker-unread" class="unread-pill">20</span>
+    </span>
+    <span id="ticker-lines" class="ticker-lines"></span>
+    <span class="ticker-expand-cue" aria-hidden="true">
+      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 10l4-4 4 4"/>
+      </svg>
+    </span>
+  </button>
+
+  <!-- Direction 1: Open / Fullscreen Bottom-Left Chat Dock -->
+  <section id="chat-dock" class="chat-dock" aria-label="In-game chat">
+    <div class="full-topbar">
+      <span class="full-topbar-title">Chat</span>
+      <div class="full-topbar-right">
+        <div class="full-look-toggle" role="group" aria-label="Visual style">
+          <button type="button" class="look-btn is-active" data-set-look="modern">Modern</button>
+          <button type="button" class="look-btn" data-set-look="classic">Classic</button>
+        </div>
+        <button type="button" id="btn-exit-full" class="exit-full-btn" aria-label="Exit full screen">Close</button>
+      </div>
+    </div>
+    <header class="dock-header">
+      <nav id="room-tabs" class="room-tabs" role="tablist" aria-label="Chat rooms"></nav>
+      <div class="header-actions">
+        <button type="button" id="btn-fullscreen" class="icon-btn btn-fullscreen" title="Toggle full screen" aria-label="Toggle full screen">
+          <svg class="icon-expand" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/>
+          </svg>
+          <svg class="icon-shrink" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 2.5V6H2.5M13.5 6H10V2.5M10 13.5V10h3.5M2.5 10H6v3.5"/>
+          </svg>
+        </button>
+        <button type="button" id="btn-collapse" class="icon-btn" title="Collapse to ticker" aria-label="Collapse chat">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <path d="M3.5 8.5h9"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div id="room-banner" class="room-banner" aria-live="polite"></div>
+
+    <div id="message-list" class="message-list" role="log" aria-live="polite" aria-relevant="additions"></div>
+
+    <form id="composer" class="composer" autocomplete="off">
+      <input
+        id="composer-input"
+        class="composer-input"
+        type="text"
+        maxlength="200"
+        placeholder="Message Global..."
+        aria-label="Type a chat message"
+      >
+      <span id="char-count" class="char-count" aria-hidden="true"></span>
+      <button type="submit" class="send-btn" aria-label="Send message">Send</button>
+    </form>
+  </section>
+
+  <!-- Anchored Floating Player Action Popover -->
+  <div id="card-backdrop" class="card-backdrop" hidden></div>
+  <aside id="player-card" class="player-card" role="dialog" aria-modal="false" aria-label="Player actions" hidden>
+    <div class="pc-head">
+      <div id="pc-avatar" class="pc-avatar"></div>
+      <div class="pc-identity">
+        <div class="pc-name-row">
+          <span id="pc-staff" class="staff-badge" hidden></span>
+          <span id="pc-flag" class="flag-chip" hidden></span>
+          <span id="pc-name" class="pc-name"></span>
+        </div>
+        <div id="pc-meta" class="pc-meta"></div>
+      </div>
+      <button type="button" id="pc-close" class="pc-close" aria-label="Close player card">&times;</button>
+    </div>
+    <div id="pc-actions" class="pc-actions"></div>
+  </aside>
+
+  <script src="app.js"></script>
+</body>
+</html>

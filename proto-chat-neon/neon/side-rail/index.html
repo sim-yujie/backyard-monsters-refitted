@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en" data-look="modern" data-state="open">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chat Direction 2 — Left-Edge Room-Rail Drawer</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Stand-in blurred yard canvas (pure CSS, interactive tap proof) -->
+  <div id="yard-stage" class="yard-stage" aria-label="Game yard background">
+    <div class="yard-blob yard-blob-1"></div>
+    <div class="yard-blob yard-blob-2"></div>
+    <div class="yard-blob yard-blob-3"></div>
+    <div class="yard-blob yard-blob-4"></div>
+    <div class="yard-blob yard-blob-5"></div>
+    <div class="yard-grid"></div>
+    <div id="yard-ripples" class="yard-ripples" aria-hidden="true"></div>
+    <div class="yard-hint" aria-hidden="true">Yard (tap anywhere outside chat)</div>
+  </div>
+
+  <!-- Floating Look Switcher (top-right, clear of left-edge drawer) -->
+  <div class="look-switcher" role="group" aria-label="Visual style">
+    <button type="button" class="look-btn is-active" data-set-look="modern">Modern</button>
+    <button type="button" class="look-btn" data-set-look="classic">Classic</button>
+  </div>
+
+  <!-- Toast notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- Direction 2: Left-Edge Shell (Always-Present Room Rail + Collapsible Vertical Drawer) -->
+  <section id="chat-shell" class="chat-shell" aria-label="In-game chat">
+    <!-- Persistent Vertical Room Rail (remains docked on left edge when collapsed!) -->
+    <nav id="room-rail" class="room-rail" role="tablist" aria-orientation="vertical" aria-label="Chat rooms"></nav>
+
+    <!-- Collapsible Vertical Chat Drawer -->
+    <div id="drawer-body" class="drawer-body">
+      <header class="drawer-header">
+        <div class="drawer-title-group">
+          <h1 id="active-room-title" class="drawer-room-title">Global</h1>
+          <span id="active-room-sub" class="drawer-room-sub">World chat</span>
+        </div>
+        <div class="header-actions">
+          <div class="full-look-toggle" role="group" aria-label="Visual style">
+            <button type="button" class="look-btn is-active" data-set-look="modern">Modern</button>
+            <button type="button" class="look-btn" data-set-look="classic">Classic</button>
+          </div>
+          <button type="button" id="btn-fullscreen" class="icon-btn btn-fullscreen" title="Toggle full screen" aria-label="Toggle full screen">
+            <svg class="icon-expand" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/>
+            </svg>
+            <svg class="icon-shrink" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 2.5V6H2.5M13.5 6H10V2.5M10 13.5V10h3.5M2.5 10H6v3.5"/>
+            </svg>
+          </button>
+          <button type="button" id="btn-collapse" class="icon-btn" title="Collapse to room rail" aria-label="Collapse chat">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10.5 3.5L6 8l4.5 4.5"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="drawer-stage">
+        <div id="message-list" class="message-list" role="log" aria-live="polite" aria-relevant="additions"></div>
+
+        <!-- In-Drawer Slide-Up Player Action Tray -->
+        <div id="tray-scrim" class="tray-scrim" hidden></div>
+        <aside id="player-tray" class="player-tray" role="dialog" aria-modal="false" aria-label="Player actions" hidden>
+          <div class="pt-handle" aria-hidden="true"></div>
+          <div class="pt-head">
+            <div id="pt-avatar" class="pt-avatar"></div>
+            <div class="pt-info">
+              <div class="pt-name-row">
+                <span id="pt-staff" class="staff-badge" hidden></span>
+                <span id="pt-flag" class="flag-chip" hidden></span>
+                <span id="pt-name" class="pt-name"></span>
+              </div>
+              <div id="pt-meta" class="pt-meta"></div>
+            </div>
+            <button type="button" id="pt-close" class="pt-close" aria-label="Close player card">&times;</button>
+          </div>
+          <div id="pt-actions" class="pt-actions"></div>
+        </aside>
+      </div>
+
+      <form id="composer" class="composer" autocomplete="off">
+        <input
+          id="composer-input"
+          class="composer-input"
+          type="text"
+          maxlength="200"
+          placeholder="Message Global..."
+          aria-label="Type a chat message"
+        >
+        <span id="char-count" class="char-count" aria-hidden="true"></span>
+        <button type="submit" class="send-btn" aria-label="Send message">Send</button>
+      </form>
+    </div>
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>
