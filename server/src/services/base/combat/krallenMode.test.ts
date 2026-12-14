@@ -361,6 +361,7 @@ describe("an attack started under older rules replays exactly as it was fought",
     expect(inputOf(sent, sessionOf(RULES_VERSION)).fomorAerialFirst).toBe(true);
     expect(inputOf(sent, sessionOf("e44cabcd987c9e9c")).fomorAerialFirst).toBe(true);
     expect(inputOf(sent, sessionOf("70195a43d1495a5f")).fomorAerialFirst).toBe(true);
+    expect(inputOf(sent, sessionOf("0f5a118e38298d87")).fomorAerialFirst).toBe(true);
     for (const old of ["860507092423084b", "e402ea236443c957", "3337ce6a175ddb8c", "3786c1502abf5f77", "6c06b68b18898d29", "dfe1f6888b18c567", "15009a6a1f6fa5ab", OLD_RULES, undefined]) {
       expect(inputOf(sent, sessionOf(old)).fomorAerialFirst).toBe(false);
     }
@@ -390,6 +391,17 @@ describe("an attack started under older rules replays exactly as it was fought",
 
   test("an attack started on beta 12's rules after main's 11.4 was merged back (70195a43d1495a5f), before Moloch's Pit and Gobbard (IC9), keeps all of them", () => {
     const input = inputOf(sent, sessionOf("70195a43d1495a5f"));
+    expect(input.flashKrallen).toBe(true);
+    expect(input.wholeHealth).toBe(true);
+    expect(input.wholeZombieHealth).toBe(true);
+    expect(input.powerlessKorath).toBe(false);
+    expect(input.wallStopsChase).toBe(true);
+    expect(input.footprintCells).toBe(true);
+    expect(input.fomorAerialFirst).toBe(true);
+  });
+
+  test("an attack started on beta 12's rules with the Pit and 11.4 together (0f5a118e38298d87), before the owner raised the version for Inferno Academy levels, keeps all of them", () => {
+    const input = inputOf(sent, sessionOf("0f5a118e38298d87"));
     expect(input.flashKrallen).toBe(true);
     expect(input.wholeHealth).toBe(true);
     expect(input.wholeZombieHealth).toBe(true);
