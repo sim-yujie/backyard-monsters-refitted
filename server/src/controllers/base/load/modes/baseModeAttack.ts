@@ -30,6 +30,8 @@ import { isEventYardId } from "../../../../game-data/tribes/events/index.js";
 import { startEventYardAttack } from "../../../../services/events/yards/eventYardAttack.js";
 import { flingRoomAtStart } from "../../../../services/base/combat/flingRoomAtStart.js";
 import { registerAttacker } from "../../../../services/maproom/v1/registerAttacker.js";
+import { splitOneSidedNewcomer } from "../../../../services/maproom/v1/newcomerSplit.js";
+import { logger } from "../../../../utils/logger.js";
 import { requireMr1Attack } from "../../../../services/maproom/v1/mr1AttackCheck.js";
 import { requireAttackableMR1Tribe } from "../../../../services/maproom/v1/mr1TribeAttack.js";
 import { startMR1TribeSession } from "../../../../services/maproom/v1/mr1TribeSession.js";
@@ -456,6 +458,21 @@ export const baseModeAttack = async ({
 
     if (mapversion === MapRoomVersion.V1) await registerAttacker(user, defender, mr1Permission);
     await createAttackLog(user, defender, save)
+
+    // The newcomer split (owner, 14 Dec 2026, `newcomerSplit.ts`): this
+    // attack, now in the attack log, may be the 3rd one-sided one in 7 days
+    // on a newcomer, which splits the pair for good. Silent, and never in
+    // the way of the attack itself, which is already on.
+    if (mapversion === MapRoomVersion.V1 && save.type === BaseType.MAIN && save.saveuserid !== user.userid) {
+      await splitOneSidedNewcomer(postgres.em, {
+        attackerId: user.userid,
+        attackerSave: userSave,
+        victimId: defender.userid,
+        victimSave: save,
+      }).catch((caught) => {
+        logger.error("Newcomer split check failed", { event: "mr1-newcomer-split-failed", error: String(caught) });
+      });
+    }
 
     // The defender's alliance hears of it: "Ana_B's outpost (12, 40) is under
     // attack by Bob!" with Show on map (beta 7 design v5 §12). Never stops the attack.

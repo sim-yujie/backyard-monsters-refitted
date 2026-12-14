@@ -21,7 +21,7 @@ import {
   type PlayerModeration,
 } from "./api";
 import { h, replace, type Child } from "./dom";
-import { ago, dateTime, lookName, plural, questPaceText } from "./format";
+import { ago, dateTime, lookName, plural, questPaceText, splitLine } from "./format";
 import { icon } from "./icons";
 import { errorWords } from "./shiny";
 
@@ -1070,6 +1070,14 @@ export class ModerationView {
             )
           : null,
         h("div", { class: "mod-status" }, ...chips),
+        // Map Room 1 newcomer splits (beta 12): silent in game, listed here.
+        player.splits?.length
+          ? h(
+              "ul",
+              { class: "mod-splits", attrs: { "aria-label": "Map Room 1 splits" } },
+              ...player.splits.map((split) => h("li", { class: "hint" }, splitLine(split))),
+            )
+          : null,
         player.gameTeam
           ? h("p", { class: "note" }, "A game team account cannot be warned, paused or banned.")
           : null,

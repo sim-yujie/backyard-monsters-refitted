@@ -17,6 +17,7 @@ import type { AttackRoster, AttackTarget, AttackTargetKind } from "@/game/attack
 import { ATTACK_CHAMPION_PROPS, ATTACK_MONSTER_PROPS } from "@/game/attack/attackStats";
 import { ATTACK_STATS_STAMP } from "@/game/attack/attackStatsVersion";
 import { RULES_STAMP, startStamped } from "./rulesStamp";
+import { forgetOwnShield, noteOwnShield } from "@/game/attack/ownShield";
 
 /**
  * Base / yard routes. Mounted at /base/... with no /api/:apiVersion prefix and
@@ -126,6 +127,8 @@ export const loadOwnYard = async (
 
   const response = await loadBase(body);
   noteAwayJobs(response.completed);
+  // The player's own shield, for the "Attacking will end your shield" confirm.
+  noteOwnShield(response);
   return response;
 };
 
@@ -250,7 +253,11 @@ export const loadAttack = async (
     ...(options.smartMoves ? { smartmoves: options.smartMoves } : {}),
   };
 
-  return startStamped(loadBase(body));
+  const response = await startStamped(loadBase(body));
+  // The attack ended the player's own shield, as the server's
+  // `damageProtection` does for any attack but on a Map Room 1 tribe.
+  if (kind !== "wild" || body.mapversion !== 1) forgetOwnShield();
+  return response;
 };
 
 /**

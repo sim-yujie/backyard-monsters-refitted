@@ -17,6 +17,8 @@ import {
 } from "../../services/maproom/neighbourCache.js";
 import { calculateBaseLevel } from "../../services/base/calculateBaseLevel.js";
 import { keepRecentAttackers } from "../../services/maproom/v1/mr1AttackRules.js";
+import { withoutSplitPartners } from "../../services/maproom/v1/newcomerSplit.js";
+import { splitPartnersOf } from "../../services/maproom/v1/newcomerSplitStore.js";
 import type { Save } from "../../database/models/save.model.js";
 import type { NeighbourData } from "../../types/NeighbourData.js";
 
@@ -79,7 +81,8 @@ const getOverworldNeighbours: KoaController = async (ctx) => {
  * has moved more than 7 levels from the level the list was built for (owner,
  * 2026-10-23). Every re-search keeps the attack
  * counters of neighbours who stay on the list, and leaves out neighbours
- * dropped today by the 10 attacks a day cap (issue #247).
+ * dropped today by the 10 attacks a day cap (issue #247) and, for good,
+ * anyone split from the player (`v1/newcomerSplit.ts`).
  *
  * @param {User} user - The player.
  * @param {Save} save - Their main save, with at least `points` and `basevalue`.
@@ -94,24 +97,40 @@ export const overworldNeighbours = async (user: User, save: Save): Promise<Neigh
   const currentDate = new Date();
   const level = calculateBaseLevel(save.points, save.basevalue);
 
+  // Pairs split for good (`v1/newcomerSplit.ts`): never found, never kept.
+  const splitFrom = await splitPartnersOf(postgres.em, user.userid);
+
   const research = async (cache: Maproom) => {
     const foundNeighbours = await findOverworldNeighbours(postgres.em, user, save, {
       now: currentDate,
-      exclude: droppedToday(cache.droppedNeighbours, currentDate),
+      exclude: [...droppedToday(cache.droppedNeighbours, currentDate), ...splitFrom],
     });
 
     // Whoever attacked the player in the last 14 days stays, so they can be
-    // hit back (`keepRecentAttackers`, `v1/mr1AttackRules.ts`).
-    cache.neighbors = keepRecentAttackers(
-      cache.neighbors,
-      carryAttackCounters(cache.neighbors, foundNeighbours),
-      Math.floor(currentDate.getTime() / 1000)
+    // hit back (`keepRecentAttackers`, `v1/mr1AttackRules.ts`), unless the
+    // pair is split.
+    cache.neighbors = withoutSplitPartners(
+      keepRecentAttackers(
+        cache.neighbors,
+        carryAttackCounters(cache.neighbors, foundNeighbours),
+        Math.floor(currentDate.getTime() / 1000)
+      ),
+      splitFrom
     );
     cache.neighborsLastCalculated = currentDate;
     cache.neighborsLevel = level;
     postgres.em.persist(cache);
     await postgres.em.flush();
   };
+
+  // A list that still names a split partner (written before the split by a
+  // request that raced it) loses them now, for good.
+  const cleaned = withoutSplitPartners(maproom.neighbors, splitFrom);
+  if (cleaned.length !== maproom.neighbors.length) {
+    maproom.neighbors = cleaned;
+    postgres.em.persist(maproom);
+    await postgres.em.flush();
+  }
 
   if (needsNewNeighbours(maproom, currentDate) || levelMovedAway(maproom.neighborsLevel, level)) {
     await research(maproom);

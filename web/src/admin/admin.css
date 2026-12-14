@@ -2739,6 +2739,14 @@ tbody th {
   gap: 8px;
 }
 
+/* Map Room 1 newcomer splits (beta 12): one short line each. */
+.mod-splits {
+  margin: 0;
+  padding-left: 1.1em;
+  display: grid;
+  gap: 2px;
+}
+
 .mod-actions .button[aria-expanded="true"] {
   background: var(--accent-soft);
   border-color: var(--accent);

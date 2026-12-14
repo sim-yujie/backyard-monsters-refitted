@@ -46,6 +46,15 @@ mock.module("../../server.js", () => ({
   redis: { mget: async (...keys: string[]) => keys.map(() => null), get: async () => null },
 }));
 
+// No pair here is split for good (`newcomerSplit.ts`).
+mock.module("../../services/maproom/v1/newcomerSplitStore.js", () => ({
+  isSplitPair: async () => false,
+  splitPartnersOf: async () => [],
+  mainYardAttacksSince: async () => 0,
+  recordSplit: async () => false,
+  splitsOf: async () => [],
+}));
+
 const { registerAttacker } = await import("../../services/maproom/v1/registerAttacker.js");
 const { overworldNeighbours } = await import("./getNeighbours.js");
 

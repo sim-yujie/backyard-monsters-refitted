@@ -2,6 +2,8 @@ import type { AttackTarget } from "@/game/attack/attackTarget";
 import { friendsStore } from "@/game/friends/friendsStore";
 import { confirmAttackOnFriend } from "@/ui/friends/AttackFriendWarning";
 import { confirmAttackOnMate, type MateAlliance } from "@/ui/alliance/AttackMateWarning";
+import { confirmAttackEndsShield } from "@/ui/attack/AttackShieldWarning";
+import { ownShieldLeft } from "@/game/attack/ownShield";
 
 /** What the warning needs: whether a player is a friend, and how to ask. */
 export interface AttackWarningDeps {
@@ -11,6 +13,10 @@ export interface AttackWarningDeps {
   readonly confirmMate?: (container: HTMLElement, name: string, alliance: MateAlliance) => Promise<boolean>;
   /** Makes sure the friends list has been fetched (a map screen may not have started the store). */
   readonly ready?: () => Promise<void>;
+  /** Seconds of the player's own shield left (`ownShield.ts`); 0 for none. */
+  readonly shieldLeft?: () => number;
+  /** Asks before an attack that ends that shield (owner, 14 Dec 2026). */
+  readonly confirmShield?: (container: HTMLElement, secondsLeft: number) => Promise<boolean>;
 }
 
 const DEFAULTS: AttackWarningDeps = {
@@ -20,6 +26,8 @@ const DEFAULTS: AttackWarningDeps = {
   ready: async () => {
     if (!friendsStore.snapshot.loaded) await friendsStore.refresh().catch(() => undefined);
   },
+  shieldLeft: () => ownShieldLeft(),
+  confirmShield: confirmAttackEndsShield,
 };
 
 /**
@@ -28,6 +36,10 @@ const DEFAULTS: AttackWarningDeps = {
  * alliance mate (beta 7, Flash's "X is in your alliance, attack anyway?").
  * A mate who is also a friend is asked about once, as a mate. Every place
  * that starts an attack on another player's yard goes through this.
+ *
+ * Then, on any player's yard (not a wild camp) while the player's own shield
+ * runs: "Attacking will end your shield. Attack anyway?" (owner, 14 Dec
+ * 2026). Flash's rule stays, the attack ends the shield; the game asks first.
  */
 export const attackWithFriendWarning = async (
   target: Pick<AttackTarget, "owner" | "name" | "ally">,
@@ -37,12 +49,15 @@ export const attackWithFriendWarning = async (
 ): Promise<void> => {
   if (target.ally && deps.confirmMate) {
     if (!(await deps.confirmMate(container, target.name, target.ally))) return;
-    await proceed();
-    return;
+  } else {
+    if (target.owner !== undefined) await deps.ready?.();
+    if (target.owner !== undefined && deps.isFriend(target.owner)) {
+      if (!(await deps.confirm(container, target.name))) return;
+    }
   }
-  if (target.owner !== undefined) await deps.ready?.();
-  if (target.owner !== undefined && deps.isFriend(target.owner)) {
-    if (!(await deps.confirm(container, target.name))) return;
+  if (target.owner !== undefined && deps.confirmShield) {
+    const left = deps.shieldLeft?.() ?? 0;
+    if (left > 0 && !(await deps.confirmShield(container, left))) return;
   }
   await proceed();
 };

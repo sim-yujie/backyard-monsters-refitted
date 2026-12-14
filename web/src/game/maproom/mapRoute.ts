@@ -1,4 +1,5 @@
 import { getSession } from "@/api/auth";
+import { noteOwnShield } from "@/game/attack/ownShield";
 import type { BaseLoadResponse, BuildingDataMap } from "@/api/types";
 
 /**
@@ -89,6 +90,8 @@ let primed: { userId: number | null; at: number; save: BaseLoadResponse } | null
  */
 export const primeOwnYard = (save: BaseLoadResponse, at = Date.now()): void => {
   primed = { userId: getSession()?.userId ?? null, at, save };
+  // The yard's latest shield, a bought one included (`ownShield.ts`).
+  noteOwnShield(save, at);
 };
 
 /** What {@link primeFromYard} reads off the own yard's store (`YardStore`). */

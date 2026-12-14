@@ -70,6 +70,7 @@ describe.skipIf(!dbName)("the dashboard's moderation on a real database", () => 
 
   const reset = async () => {
     await sql(`DELETE FROM bym.moderation_action WHERE userid IN (${LIST})`);
+    await sql(`DELETE FROM bym.mr1_split WHERE attacker_userid IN (${LIST}) OR victim_userid IN (${LIST})`);
     await sql(`DELETE FROM bym.chat_report WHERE reporter_id IN (${LIST}) OR reported_id IN (${LIST})`);
     await sql(`UPDATE bym.thread SET last_message_id = NULL WHERE userid IN (${LIST}) OR targetid IN (${LIST})`);
     await sql(`DELETE FROM bym.message WHERE userid IN (${LIST}) OR targetid IN (${LIST})`);
@@ -107,6 +108,20 @@ describe.skipIf(!dbName)("the dashboard's moderation on a real database", () => 
     await reset();
     await sql(`DELETE FROM bym."user" WHERE userid IN (${LIST})`);
     await orm.close();
+  });
+
+  test("a Map Room 1 newcomer split shows on both players' pages, from each side", async () => {
+    expect((await playerModeration(orm.em.fork(), PLAYER, NOW))!.splits).toEqual([]);
+    await sql(
+      `INSERT INTO bym.mr1_split (attacker_userid, victim_userid, split_at, attacks, attacker_level, victim_level) VALUES (?, ?, ?, 3, 15, 9)`,
+      [REPORTER, PLAYER, NOW],
+    );
+    expect((await playerModeration(orm.em.fork(), PLAYER, NOW))!.splits).toEqual([
+      { userid: REPORTER, username: `modtest_${REPORTER}`, side: "newcomer", attacks: 3, attackerLevel: 15, newcomerLevel: 9, at: NOW.toISOString() },
+    ]);
+    expect((await playerModeration(orm.em.fork(), REPORTER, NOW))!.splits).toEqual([
+      { userid: PLAYER, username: `modtest_${PLAYER}`, side: "attacker", attacks: 3, attackerLevel: 15, newcomerLevel: 9, at: NOW.toISOString() },
+    ]);
   });
 
   test("a warning is mailed from the game team, logged, and waits as a pop-up until closed", async () => {

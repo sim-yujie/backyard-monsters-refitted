@@ -865,7 +865,22 @@ export interface PlayerModeration {
   reportsAgainst: number;
   /** Their weekly quests' pace: Fighting and Resources multipliers (1 = normal); null before they had one. */
   questPace?: { fighting: number; resources: number } | null;
+  /** Map Room 1 pairs split for good by the newcomer split (beta 12), newest first. Older servers send none. */
+  splits?: PlayerSplit[];
   log: ModerationEntry[];
+}
+
+/** One Map Room 1 newcomer split, from the shown player's side. */
+export interface PlayerSplit {
+  /** The other player. */
+  userid: number;
+  username: string | null;
+  /** "attacker": the shown player made the one-sided attacks; "newcomer": they took them. */
+  side: "attacker" | "newcomer";
+  attacks: number;
+  attackerLevel: number;
+  newcomerLevel: number;
+  at: string;
 }
 
 /** One chat report, newest first in the list. */
