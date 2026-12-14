@@ -2,6 +2,7 @@ import { guideActions, type GuideActions } from "@/api/guide";
 import type { Onboarding } from "@/api/types";
 import { guideBus, GuideScreen } from "@/game/guide/guideBus";
 import { guideSkippable, noteGuideSkip } from "@/game/guide/guideSkip";
+import { noteRetry } from "@/game/guide/practiceRetry";
 import { housedCount } from "@/game/monsters/housing";
 import { isTouchDevice } from "@/game/touchDevice";
 import { walkIntoHousing, type MonsterWalkIn } from "@/game/guide/MonsterWalkIn";
@@ -556,6 +557,7 @@ export class GuidedStartRunner {
   /** Bob's free retry from home: 15 Pokeys and the camp at full health, then the map. */
   private async retryPractice(): Promise<void> {
     const ok = await this.call(() => this.actions.army());
+    if (ok) noteRetry();
     if (ok && this.step() === "pick-camp") this.mounts.scene.openMap();
   }
 

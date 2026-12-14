@@ -267,6 +267,8 @@ export const LINES = {
   openMap: "Let's find who attacked you. Tap Map.", // tut_101
   mapAgain: "Back to the map: tap Map.",
   pickCamp: "That glowing camp is a Legionnaire outpost, just for you to practise on. Tap it.", // tut_102
+  /** The map after Bob's free retry. */
+  pickCampAgain: `Your ${FREE_POKEYS} fresh Pokeys are ready. Tap the glowing camp to go again!`,
   tapAttack: "Now tap Attack!", // tut_102
   attackBase: "One tower and a few walls: easy pickings!", // tut_110
   fillAll: `Tap Fill all to load your ${FREE_POKEYS} Pokeys.`, // tut_111
@@ -281,10 +283,10 @@ export const LINES = {
     "Flatten the base and you win.", // tut_116
   ],
   // The end panel's lines say what comes next, so the win never reads as the end (tutorial-fix, 14 Dec 2026).
-  won: "You won! Tap Return Home for your rewards.", // tut_120, tut_130
+  won: "Tap Return Home for your rewards!", // tut_120, tut_130
   wonHome: "You flattened their whole base! Let's head home and count the loot.",
   lost: `Ouch, the Legionnaires got lucky. Here's ${FREE_POKEYS} fresh Pokeys: let's go again!`,
-  lostHere: `Ouch, they got lucky! Tap Try again: ${FREE_POKEYS} fresh Pokeys on me.`,
+  lostHere: `Ouch! Tap Try again: ${FREE_POKEYS} fresh Pokeys on me.`,
   /** Back home with the practice attack unfinished (closed or reloaded mid-fight, or lost and left). */
   retryHome: `That practice attack didn't finish the job. Here's ${FREE_POKEYS} fresh Pokeys: let's go again!`,
   checking: "Let's see how your Pokeys did...",

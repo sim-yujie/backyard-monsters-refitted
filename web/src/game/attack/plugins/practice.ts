@@ -11,6 +11,7 @@ import {
   PRACTICE_CAMP_BASEID,
   practiceBoxCorners,
 } from "@/game/guide/practiceBox";
+import { clearRetry } from "@/game/guide/practiceRetry";
 import { CUES, dotsFor, LINES } from "@/game/guide/steps";
 import { findTarget, registerCanvasTarget, TUT_ATTRIBUTE, TutTarget, type TargetRect } from "@/game/guide/targets";
 import type { Point } from "@/game/yard/YardGrid";
@@ -160,6 +161,7 @@ export const practicePlugin =
 
     // The map's Attack is the step's end (pick-camp to attack); refused when already there.
     api.advance("pick-camp").catch(() => {});
+    clearRetry();
 
     /* ── The army panel ───────────────────────────────────────────── */
 
@@ -332,8 +334,16 @@ export const practicePlugin =
       else overlay.hide();
     };
 
+    /** The zoom buttons, put away under Bob for a short screen's drop. */
+    const hideZoom = (hide: boolean): void => {
+      const zoom = document.querySelector<HTMLElement>(".yard-zoom");
+      if (zoom) zoom.style.visibility = hide ? "hidden" : "";
+    };
+    off.push(() => hideZoom(false));
+
     const render = (): void => {
       const state = session.state();
+      if (state.acted || ended) hideZoom(false);
       if (ended) {
         // Bob's end line is a row of the end panel itself (`end.ts`), just
         // above its button: his bubble here sat on the Victory and loot lines
@@ -363,8 +373,11 @@ export const practicePlugin =
         const dock = mounts.dock?.closest(".attack-dock");
         if (dock?.classList.contains("attack-dock--sheet") && mounts.dockTabs?.isOpen()) mounts.dockTabs.setOpen(false);
       }
-      // A short screen (a phone on its side): Bob at the bottom edge, the camp and the box above him.
-      show("drop", line(LINES.dropBox, { target: TutTarget.PRACTICE_BOX, low: window.innerHeight <= SHORT_SCREEN }));
+      // A short screen (a phone on its side): Bob at the bottom edge, the camp and the box above him,
+      // and the zoom buttons he would sit on put away until the drop (blocked meanwhile anyway).
+      const short = window.innerHeight <= SHORT_SCREEN;
+      hideZoom(short);
+      show("drop", line(LINES.dropBox, { target: TutTarget.PRACTICE_BOX, low: short }));
     };
 
     const askSkip = (): void => {

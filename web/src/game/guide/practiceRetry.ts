@@ -1,5 +1,21 @@
 import { guideApi, type GuideApi } from "@/api/guide";
 
+/** Bob's free retry was just given: the map says "go again", not the first visit's line. */
+let retried = false;
+
+/** Notes the retry (the end panel's and home's Try again). */
+export const noteRetry = (): void => {
+  retried = true;
+};
+
+/** Whether the map's camp line is a retry's; cleared when the next attack starts. */
+export const retryNoted = (): boolean => retried;
+
+/** The attack has started again. */
+export const clearRetry = (): void => {
+  retried = false;
+};
+
 /**
  * Bob's free retry straight from the practice attack's end panel
  * (tutorial-fix, 14 Dec 2026): a lost practice attack no longer needs Return
@@ -15,6 +31,7 @@ import { guideApi, type GuideApi } from "@/api/guide";
 export const practiceRetry = async (api: GuideApi = guideApi): Promise<"retry" | "won" | "failed"> => {
   try {
     await api.army();
+    noteRetry();
     return "retry";
   } catch {
     // Not at `attack-result` yet: let the camp decide below.
@@ -27,6 +44,7 @@ export const practiceRetry = async (api: GuideApi = guideApi): Promise<"retry" |
   }
   try {
     await api.army();
+    noteRetry();
     return "retry";
   } catch {
     return "failed";
