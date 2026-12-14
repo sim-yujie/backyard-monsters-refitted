@@ -221,10 +221,12 @@ describe("wallTargets", () => {
     ]);
   });
 
-  it("stops the Inferno's ladder at 3, with no Under Hall gate", () => {
+  it("runs the Inferno's ladder to 5: 2 and 3 with no Under Hall gate, 4 and 5 at Under Hall 8 and 10 (beta 12)", () => {
     expect(wallTargets("inferno")).toEqual([
       { level: 2, need: 0 },
       { level: 3, need: 0 },
+      { level: 4, need: 8 },
+      { level: 5, need: 10 },
     ]);
   });
 });

@@ -68,6 +68,7 @@ vi.mock("@/game/raid/KrampusShade", () => ({
 
 const { frostChainPlugin, resetFrostChainPlugin } = await import("./frostChain");
 const { screenBusy } = await import("./announcements");
+const { FROSTMAW_LINES, HIDDEN_SPEAKER } = await import("@/game/raid/frostmawLines");
 
 const BASE = "1001";
 const NOW = 2_000_000_000;
@@ -246,13 +247,21 @@ describe("the scene's lock (owner, 10 Dec 2026: Weather anomaly detected. Stay i
     expect(WATCHER_DELAY_SECONDS + SCENE_SECONDS).toBeLessThanOrEqual(28);
   });
 
-  it("the yard's own pop-ups wait from the storm until the watchers have gone (screenBusy)", async () => {
+  it("the yard's own pop-ups wait from the storm until the watchers have gone and the shaman has had his word (screenBusy)", async () => {
     const { mounts } = yard(chain(1, 1));
     const stop = open(mounts);
     expect(screenBusy(mounts)).toBe(true);
     await advance(DELAY + SCENE + 300);
+    // As they walk off, the shaman's line for step 1, unnamed (owner, 12 Dec 2026, `frostmawLines.ts`).
+    const says = document.querySelector<HTMLElement>(".frostmaw-says");
+    expect(says?.hidden).toBe(false);
+    expect(says?.querySelector(".frostmaw-says__name")?.textContent).toBe(HIDDEN_SPEAKER);
+    expect(says?.textContent).toContain(FROSTMAW_LINES.step1[0]);
+    expect(screenBusy(mounts)).toBe(true);
+    says?.querySelector<HTMLButtonElement>(".frostmaw-says__close")?.click();
     expect(screenBusy(mounts)).toBe(false);
     stop();
+    expect(document.querySelector(".frostmaw-says")).toBeNull();
   });
 
   it("left mid-scene: the lock goes with the yard", async () => {

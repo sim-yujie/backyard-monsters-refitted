@@ -14,7 +14,7 @@ import type { RecordedTest } from "@/game/baiter/testHistory";
 import type { TestReport } from "@/game/baiter/testReport";
 import type { BaiterView } from "@/game/yard/yardIntent";
 import { artFolder, resolveArt } from "@/game/yard/buildingArt";
-import { maxLevel, OUTPOST_CORE_TYPE, WALL_TYPES, type YardKind } from "@/game/yard/buildingCosts";
+import { fortifyStepsOf, maxLevel, OUTPOST_CORE_TYPE, WALL_TYPES, type YardKind } from "@/game/yard/buildingCosts";
 import { isSpurtzCannonType } from "@/game/yard/spurtzReward";
 import { housingBuildings, housingTypeOf } from "@/game/monsters/housing";
 import { monsterEntry } from "@/game/monsters/monsterCatalogue";
@@ -49,6 +49,8 @@ import {
   type ResourceIconOptions,
 } from "@/ui/resourceIcon";
 import { isSurfaceInferno, purseFunds } from "@/game/yard/surfaceInferno";
+import { RUNE_JOB, RUNE_NAME, runeEffect, runeLevelText, runesIn } from "@/game/yard/brimstoneRunes";
+import { runeAuraRadius, runeHealthPercent, runeSlowPercent } from "@/game/combat/rules";
 import { costFactChips } from "./costFactChips";
 import {
   jobOffer,
@@ -693,7 +695,13 @@ export class BuildingPanel {
       if (repair) blocks.push(this.repairBlock(building, repair, used));
       if (model.job) blocks.push(this.jobBlock(building, model.job, used));
       if (model.upgrade) blocks.push(this.upgradeBlock(building, model.upgrade, used, yard.store.resources));
-      if (model.fortify) blocks.push(this.fortifyBlock(building, model.fortify, used, yard.store.resources));
+      if (model.fortify) {
+        blocks.push(
+          this.runes()
+            ? this.runeBlock(building, model.fortify, used, yard.store.resources)
+            : this.fortifyBlock(building, model.fortify, used, yard.store.resources),
+        );
+      }
       const housing = this.isHousing(building);
       // A one-level building (Yard Planner, General Store) has no ladder to
       // top out; a Housing says "max" in its chip.
@@ -903,6 +911,11 @@ export class BuildingPanel {
     return isSurfaceInferno(building.type, this.yard?.store.kind ?? "main");
   }
 
+  /** Whether this yard's fortify ladder is Brimstone runes: the player's Inferno yard (beta 12). */
+  private runes(): boolean {
+    return runesIn(this.yard?.store.kind);
+  }
+
   private costFactsLine(cost: UpgradeOffer["cost"], resources: Resources, inferno = false): HTMLElement {
     const chips = costFactChips(cost, resources, inferno ? "inferno" : undefined);
     if (chips.length === 0) {
@@ -992,6 +1005,89 @@ export class BuildingPanel {
   }
 
   /**
+   * A Brimstone rune, on the Inferno yard's Under Hall, Resource Pods and four
+   * towers (beta 12): the Inferno's Fortify, with its own words and what the
+   * next rune brings ("Health +25% → +50%", "Slow 4% → 6%"), the step's price
+   * and time, the one reason it cannot start, and that a tower does not fire
+   * while its rune is carved. Four runes says so.
+   */
+  private runeBlock(
+    building: YardBuilding,
+    offer: FortifyOffer,
+    used: Set<string>,
+    resources: Resources,
+  ): HTMLElement {
+    if (offer.maxed) {
+      const done = note(`${RUNE_NAME} ${offer.max} of ${offer.max}: ${runeEffect(offer.max)}.`);
+      done.classList.add("building-rune__maxed");
+      return done;
+    }
+
+    const block = document.createElement("section");
+    block.className = "building-panel__block building-fortify building-rune";
+    block.setAttribute("aria-label", `${RUNE_NAME} ${offer.to}`);
+
+    const head = document.createElement("div");
+    head.className = "building-panel__head";
+    const title = document.createElement("h3");
+    title.className = "building-panel__heading";
+    title.textContent = `${RUNE_NAME} ${offer.to}`;
+    title.title = `${runeLevelText(offer.from, offer.max)} now.`;
+    head.append(title, stepTime(offer.seconds, "Carving time · 1 worker"));
+    const off = offer.weekendOff ? weekendChip("builders") : null;
+    if (off) head.append(off);
+    block.append(head);
+
+    block.append(this.costFactsLine(offer.cost, resources));
+    const percent = (value: number): InfoValue => ({ text: `${value}%` });
+    block.append(
+      upgradeGains([
+        {
+          label: "Health",
+          now: { text: `+${runeHealthPercent(offer.from)}%` },
+          next: { text: `+${runeHealthPercent(offer.to)}%` },
+        },
+        { label: "Slows attackers", now: percent(runeSlowPercent(offer.from)), next: percent(runeSlowPercent(offer.to)) },
+        {
+          label: "Aura",
+          now: { text: offer.from > 0 ? `${runeAuraRadius(offer.from)}` : "none" },
+          next: { text: `${runeAuraRadius(offer.to)} range` },
+        },
+      ]),
+    );
+
+    const gateId = `${this.gateId(building)}-fortify`;
+    if (offer.gate) {
+      const line = gateLine(offer.gate, this.yard?.store.kind);
+      line.id = gateId;
+      block.append(line);
+    } else if (!NON_TOWER_FORTIFY_TYPES.has(building.type)) {
+      block.append(gateText("A tower does not fire while its rune is carved."));
+    }
+
+    const row = document.createElement("div");
+    row.className = "map-row building-panel__buttons";
+    const carve = actionButton(
+      offer.from === 0 ? "Add rune" : "Upgrade rune",
+      () => this.runOrAskForWorker(offer.gate, () => void this.runFortify(building.id)),
+      "btn--primary",
+    );
+    carve.disabled = offer.gate !== null && offer.gate.reason !== "workers";
+    if (offer.gate) carve.setAttribute("aria-describedby", gateId);
+    row.append(carve);
+    this.pendingButtons.push({ key: FortifyKey.start(building.id), button: carve });
+    const topUp = this.topUpButton(`${building.id}:fortify-topup`, offer.gate, used, (price) =>
+      void this.runFortify(building.id, price),
+    );
+    if (topUp) {
+      row.append(topUp.element);
+      this.pendingButtons.push({ key: FortifyKey.start(building.id), button: topUp });
+    }
+    block.append(row);
+    return block;
+  }
+
+  /**
    * Fortify, on a home yard's silo, Town Hall and towers or an outpost's core and towers (#191): Flash's `btn_fortify`
    * and its options popup (`client/scripts/BUILDINGINFO.as:263-265`,
    * `:571-572`), with the step's price and time, the one reason it cannot
@@ -1066,7 +1162,11 @@ export class BuildingPanel {
     const title = document.createElement("h3");
     title.className = "building-panel__heading";
     title.textContent =
-      job.kind === "upgrade" ? `${JOB_HEADING.upgrade} ${job.to}` : JOB_HEADING[job.kind];
+      job.kind === "upgrade"
+        ? `${JOB_HEADING.upgrade} ${job.to}`
+        : job.kind === "fortify" && this.runes()
+          ? `${RUNE_JOB} ${building.fortification + 1}`
+          : JOB_HEADING[job.kind];
     const countdown = document.createElement("span");
     countdown.className = "building-panel__time building-job__countdown";
     head.append(title, countdown);
@@ -1163,8 +1263,16 @@ export class BuildingPanel {
     // Stopping a fortification (#191): `btn_stopfortify` and its confirmation
     // (`BUILDINGINFO.as:512-513`, `BFOUNDATION.FortifyCancel`, `:2218-2220`).
     const fortifying = building.countdown?.kind === "fortify";
+    // On the Inferno a fortification is a Brimstone rune being carved (beta 12).
+    const carving = fortifying && this.runes();
     if (this.confirmingCancel !== building.id) {
-      const openLabel = fortifying ? "Stop fortifying" : underConstruction ? "Cancel build" : "Cancel upgrade";
+      const openLabel = carving
+        ? "Stop carving"
+        : fortifying
+          ? "Stop fortifying"
+          : underConstruction
+            ? "Cancel build"
+            : "Cancel upgrade";
       const button = actionButton(openLabel, () => {
         this.confirmingCancel = building.id;
         this.render();
@@ -1184,7 +1292,7 @@ export class BuildingPanel {
     const icons = realmIcons(this.infernoBuilding(building));
     const refund = costAmounts(offer.refund, undefined, icons);
     question.append(
-      fortifying ? "Stop fortifying and get back " : "Cancel and get back ",
+      carving ? "Stop carving the rune and get back " : fortifying ? "Stop fortifying and get back " : "Cancel and get back ",
       refund ?? "nothing",
       "? Progress is lost.",
     );
@@ -1204,7 +1312,13 @@ export class BuildingPanel {
       void this.runCancel(building.id);
     });
     confirm.classList.add("btn--danger", "building-cancel__confirm");
-    const keepLabel = fortifying ? "Keep fortifying" : underConstruction ? "Keep building" : "Keep upgrading";
+    const keepLabel = carving
+      ? "Keep carving"
+      : fortifying
+        ? "Keep fortifying"
+        : underConstruction
+          ? "Keep building"
+          : "Keep upgrading";
     const keep = actionButton(keepLabel, () => {
       this.confirmingCancel = null;
       this.render();
@@ -1433,7 +1547,9 @@ export class BuildingPanel {
     const store = this.yard?.store;
     if (!store) return;
     const result = await fortifyActions(store).start(id, topUp);
-    this.report(id, result, (report) => [`Fortifying to F${report.to}.`]);
+    this.report(id, result, (report) =>
+      this.runes() ? [`Carving ${RUNE_NAME} ${report.to}.`] : [`Fortifying to F${report.to}.`],
+    );
   }
 
   private async runCancel(id: number): Promise<void> {
@@ -1443,7 +1559,8 @@ export class BuildingPanel {
       const result = await fortifyActions(store).cancel(id);
       this.report(id, result, (report) => {
         const refund = costAmounts(report.refund);
-        return refund ? ["Fortifying stopped. Got back ", refund, "."] : ["Fortifying stopped."];
+        const stopped = this.runes() ? "Rune carving stopped." : "Fortifying stopped.";
+        return refund ? [`${stopped} Got back `, refund, "."] : [stopped];
       });
       return;
     }
@@ -1662,11 +1779,21 @@ export class BuildingPanel {
     }
 
     if (!foreign) {
-      this.add(
-        "Fortification",
-        building.fortification === 0 ? "None" : `Level ${building.fortification}`,
-        building.fortification > 0 ? "is-info" : undefined,
-      );
+      if (!this.runes()) {
+        this.add(
+          "Fortification",
+          building.fortification === 0 ? "None" : `Level ${building.fortification}`,
+          building.fortification > 0 ? "is-info" : undefined,
+        );
+      } else if (fortifyStepsOf(building.type, "inferno").length > 0) {
+        // Only the rune buildings carry the row on the Inferno (beta 12).
+        const level = building.fortification;
+        this.add(
+          RUNE_NAME,
+          level > 0 ? `${runeLevelText(level)} · ${runeEffect(level)}` : "None",
+          level > 0 ? "is-info" : undefined,
+        );
+      }
       if (!shown.health) this.addHealth(building);
       if (!shown.countdown) this.addCountdown(building);
     }
@@ -1735,7 +1862,9 @@ export class BuildingPanel {
         : countdown.kind === "upgrade"
           ? "Upgrading"
           : countdown.kind === "fortify"
-            ? "Fortifying"
+            ? this.runes()
+              ? RUNE_JOB
+              : "Fortifying"
             : "Rebuilding";
 
     const now = this.yard ? this.yard.store.now() : Date.now() / 1000;

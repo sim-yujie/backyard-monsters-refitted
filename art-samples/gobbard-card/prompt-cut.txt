@@ -1,0 +1,4 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files).
+
+The attached image gobbard-card.png is a finished monster card painting. Edit it: keep the creature EXACTLY as it is (same pose, size, position, colours, every detail, same framing and canvas size), and replace EVERYTHING that is not the creature - the grey studio backdrop AND the soft grey shadow on the ground under it - with flat solid magenta (#FF00FF). No shadow, no ground, no glow halo, no outline around the creature, no text.
+Save the final PNG as gobbard-cut.png in the current working directory.

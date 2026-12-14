@@ -1,0 +1,11 @@
+Canvas 1536x1024 landscape, a grid of 3 rows x 3 columns of equal cells (512x341 each), all blocks at the SAME scale (each block about 230 px wide, the size base-l3.png's block is): each row is one direction; column 1 = the level 3 block exactly as it is (copy it from base-l3.png, same size), column 2 = that direction's level 4, column 3 = its level 5.
+
+Rules for every block (follow all):
+- A Block is one square wall segment; in the game many stand side by side in long walls, touching each other. So levels 4 and 5 stay on EXACTLY level 3's square footprint, same camera, same width and the same bottom corners as base-l3.png. Nothing may stick out sideways past the cube's outline (it would poke into the next block); extra parts go on the faces or UP. Height at most about 1.35x level 3's.
+- Each level must read clearly stronger and meaner than the one before, even at game size, where a block is only about 44 px wide: few big readable parts with strong value contrast, not fine noise.
+- It must fit the Inferno town hall in ref-underhall7-10.png ("Rising Forge": blackened riveted steel, brass and copper, teal stone, bone horns, orange lava glow). Same 3D artist, same finish as the real blocks in ref-modern-blocks1-3.png.
+- Finish: crisp clean stylised 3D game render (like the Modern blocks), smooth slightly bevelled shapes, thin bright bevel highlights, soft warm key light from the upper left, right faces in readable medium shade, the game's isometric view (square seen corner-on, two side faces showing almost equally, looking down about 35 degrees). No outline, no cel shading, no painterly strokes.
+- Glow only from lava and hot metal (orange, yellow, red). NO neon, no purple, no cyan or blue magic glow.
+- No ground, no grass, no cast shadow, no base plate, no text, no labels, no grid lines, no frames.
+
+The whole sheet on a flat solid magenta (#FF00FF) background.

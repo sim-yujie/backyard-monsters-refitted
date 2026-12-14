@@ -38,6 +38,8 @@ const em = {
     entity?.name === "Save" && where.basesaveid === MAIN_BASESAVEID ? userSave : null,
   persist: () => {},
   flush: async () => {},
+  // The caller's name for a help's start answer (`bym.user.username`).
+  execute: async (_sql: string, params: unknown[]) => (params[0] === FRIEND ? [{ username: "FrostyHelperName2026" }] : []),
   transactional: async (run: (tx: unknown) => Promise<unknown>) => {
     transactions += 1;
     return run(em);
@@ -128,8 +130,19 @@ mock.module("./wastelandFight.js", () => ({
     if (!standIn) return realFight.landWastelandYard(...args);
     const facts = args[1];
     landCalls.push(facts);
-    const cleared = facts.damage >= 90;
-    return { cleared, throneCleared: cleared && facts.baseid === THRONE_BASEID, helperShiny: cleared && facts.attackerId !== facts.ownerId ? 3 : 0, prize: { glimmers: 0, shiny: 0 } };
+    // The map's rule in short: a helping friend's attack never clears, it is held at 89%.
+    const help = facts.attackerId !== facts.ownerId;
+    const capped = help && facts.damage >= 90;
+    const cleared = !help && facts.damage >= 90;
+    return {
+      damage: capped ? 89 : Math.floor(facts.damage),
+      capped,
+      cleared,
+      throneCleared: cleared && facts.baseid === THRONE_BASEID,
+      mapCleared: false,
+      helperShiny: help && facts.damage >= 20 ? 3 : 0,
+      prize: { glimmers: 0, shiny: 0 },
+    };
   },
   releaseWastelandYard: async (...args: Parameters<typeof realFight.releaseWastelandYard>) => {
     if (!standIn) return realFight.releaseWastelandYard(...args);
@@ -181,7 +194,7 @@ const { KRAMPUS_KEY, THRONE_KRAMPUS_KEY, krampusFullHp, servedWastelandYard, thr
   "./wastelandServe.js"
 );
 const { replayAbandonedAttack } = await import("../base/combat/abandonedAttack.js");
-const { FROSTIFY, THRONE_KRAMPUS, battleDefence, buildEngineYard, createBattle, isTrap } = await import("../../game-rules/combat/index.js");
+const { FROSTIFY, THRONE_KRAMPUS, battleDefence, buildEngineYard, countsTowardDamage, createBattle, damagePercent, isTrap, toCombatYard } = await import("../../game-rules/combat/index.js");
 const { newCheckpoint } = await import("../base/attackCheckpoint.js");
 
 const outcome = (part: Partial<AbandonedOutcome>): AbandonedOutcome => ({
@@ -407,6 +420,14 @@ describe("the start", () => {
     const answer = await start(LEAF, FRIEND);
     expect(gateCalls[0]).toEqual({ attackerId: ATTACKER, ownerId: FRIEND, baseid: LEAF });
     expect(answer.owner).toBe(FRIEND);
+    // The caller's name, for the helper's "<name> lands the final blow" (owner, 13 Dec 2026).
+    expect(answer.ownerName).toBe("FrostyHelperName2026");
+  });
+
+  test("the player's own map sends no owner name", async () => {
+    const answer = await start(LEAF);
+    expect(answer.owner).toBeNull();
+    expect(answer.ownerName).toBeUndefined();
   });
 
   test("the gate's refusal comes back as is, and nothing is started", async () => {
@@ -579,13 +600,39 @@ describe("the landing", () => {
     expect(landCalls[0]).toMatchObject({ baseid: LEAF, monsters: { [KRAMPUS_KEY]: 5555 } });
   });
 
-  test("the throne keeps its Krampus's health; a helping friend's clear reports the Shiny", async () => {
+  test("the throne keeps its Krampus's health; a helping friend's 95% is held at 89%, reports the Shiny, clears nothing", async () => {
     const { attackid } = await start(THRONE_BASEID, FRIEND);
     canned = { damage: 95, defenderChampions: [{ t: THRONE_KRAMPUS.t, hp: 1234 }] };
     const ctx = finalSave(THRONE_BASEID, attackid);
     expect(await run(ctx)).toBeNull();
-    expect(landCalls[0]).toMatchObject({ ownerId: FRIEND, monsters: { [THRONE_KRAMPUS_KEY]: 1234 } });
-    expect(ctx.body.wasteland).toMatchObject({ owner: FRIEND, cleared: true, throneCleared: true, helperShiny: 3 });
+    expect(landCalls[0]).toMatchObject({ ownerId: FRIEND, damage: 95, monsters: { [THRONE_KRAMPUS_KEY]: 1234 } });
+    expect(ctx.body.wasteland).toMatchObject({ owner: FRIEND, damage: 89, capped: true, cleared: false, throneCleared: false, ring: 4, helperShiny: 3 });
+    expect(ctx.body.wasteland.mapCleared).toBeUndefined();
+  });
+
+  test("a helper who flattens the yard: the map keeps health that says 89%, the helper keeps the fight's loot", async () => {
+    const { attackid } = await start(LEAF, FRIEND);
+    const served = (await readWastelandFacts(ATTACKER, LEAF, attackid))!.served;
+    const yard = toCombatYard({ kind: "tribe", buildingdata: served.buildingdata as never });
+    const flat = Object.fromEntries(yard.buildings.filter((b) => countsTowardDamage(b, {})).map((b) => [String(b.id), 0]));
+    canned = { buildinghealthdata: flat, damage: 100, attackloot: { r1: 4000, r2: 0, r3: 0, r4: 0 } };
+    const ctx = finalSave(LEAF, attackid);
+    expect(await run(ctx)).toBeNull();
+    const kept = landCalls[0]!.health as Record<string, number>;
+    expect(Math.floor(damagePercent(yard, kept))).toBe(89);
+    expect(landCalls[0]).toMatchObject({ damage: 100, loot: { r1: 4000 } });
+    expect(userSave.resources.r1).toBe(4000);
+    expect(ctx.body.wasteland).toMatchObject({ owner: FRIEND, damage: 89, capped: true, cleared: false });
+  });
+
+  test("the owner's own 100% is not held: it clears", async () => {
+    const { attackid } = await start(LEAF);
+    canned = { buildinghealthdata: { "1": 0 }, damage: 100 };
+    const ctx = finalSave(LEAF, attackid);
+    expect(await run(ctx)).toBeNull();
+    expect(landCalls[0]).toMatchObject({ damage: 100, health: { "1": 0 } });
+    expect(ctx.body.wasteland).toMatchObject({ owner: null, damage: 100, cleared: true });
+    expect(ctx.body.wasteland.capped).toBeUndefined();
   });
 
   test("a throne save is not refused over his Krampus: a save's champion list cannot carry type 6", async () => {
@@ -720,5 +767,175 @@ describe("the replay itself", () => {
     const bare = replayOf({ ...yard, buildingdata: uncaged } as typeof yard);
     expect(replayAbandonedAttack(bare!).defenderChampions.map((one) => one.t)).toEqual([THRONE_KRAMPUS.t]);
     expect(replayAbandonedAttack({ ...bare!, frostmaw: false }).defenderChampions).toEqual([]);
+  });
+});
+
+const { answerFrostmaw, wastelandAnswer, wastelandLandingCleared } = await import("../../controllers/wasteland/wastelandAttack.js");
+const { recordLandedResult } = await import("../base/landedResult.js");
+const { ANGRY_TOWER_LEVELS, isAngryTower, readWastelandAngry, towerTopLevel, wastelandAngryKey } = await import("./frostmawAnswer.js");
+
+describe("Frostmaw's answer after a battle (owner, 13 Dec 2026)", () => {
+
+  /** An attack on `baseid` landed with `loot`, clearing the yard unless `damage` is under 90; its attack id. */
+  const landedAttack = async (baseid: string, loot = { r1: 0, r2: 0, r3: 0, r4: 0 }, damage = 95): Promise<number> => {
+    const { attackid } = await start(baseid);
+    canned = { damage, attackloot: loot };
+    const ctx = finalSave(baseid, attackid);
+    expect(await run(ctx)).toBeNull();
+    expect(ctx.body.wasteland.attackid).toBe(attackid);
+    return attackid;
+  };
+
+  type Building = { t: number; l: number };
+  const towersOf = (answer: { base: { buildingdata?: unknown } }): [string, Building][] =>
+    Object.entries(answer.base.buildingdata as Record<string, Building>).filter(([, one]) => isAngryTower(one.t));
+
+  test("the polite answer changes nothing: the next yard is served as before", async () => {
+    const attackid = await landedAttack(LEAF);
+    expect(await answerFrostmaw(ATTACKER, { baseid: LEAF, attackid, answer: "polite" })).toEqual({ answer: "polite", angry: false });
+    expect(await readWastelandAngry(ATTACKER)).toBe(false);
+    const next = await start(LEAF);
+    expect(next.angry).toBeUndefined();
+  });
+
+  test("trash talk: the next attack's towers stand a level higher (held to their top), its facts say angry, then it is spent", async () => {
+    const calm = await start(LEAF);
+    const calmTowers = new Map(towersOf(calm));
+    expect(calmTowers.size).toBeGreaterThan(0);
+    store.clear();
+
+    const attackid = await landedAttack(LEAF);
+    expect(await answerFrostmaw(ATTACKER, { baseid: LEAF, attackid, answer: "trash" })).toEqual({ answer: "trash", angry: true });
+    expect(store.has(wastelandAngryKey(ATTACKER))).toBe(true);
+
+    const angry = await start(LEAF);
+    expect(angry.angry).toBe(true);
+    for (const [key, tower] of towersOf(angry)) {
+      const before = Number(calmTowers.get(key)!.l ?? 1);
+      expect(tower.l).toBe(Math.min(towerTopLevel(tower.t), before + ANGRY_TOWER_LEVELS));
+    }
+    // Something really went up (the leaf's towers are far below their tops).
+    expect(towersOf(angry).some(([key, tower]) => tower.l > Number(calmTowers.get(key)!.l ?? 1))).toBe(true);
+    // Non-towers are as they were.
+    const calmAll = calm.base.buildingdata as Record<string, Building>;
+    for (const [key, one] of Object.entries(angry.base.buildingdata as Record<string, Building>)) {
+      if (!isAngryTower(one.t)) expect(one.l).toEqual(calmAll[key]!.l);
+    }
+    const facts = await readWastelandFacts(ATTACKER, LEAF, angry.attackid);
+    expect(facts!.angry).toBe(true);
+    // The replay fights the raised yard: the facts keep the yard as served.
+    expect(Object.fromEntries(towersOf({ base: facts!.served as never }))).toEqual(Object.fromEntries(towersOf(angry)));
+    // Spent: the attack after is calm again.
+    expect(await readWastelandAngry(ATTACKER)).toBe(false);
+  });
+
+  test("the angry yard's landing banks 25% more loot; the yard's own pool only loses what the replay took", async () => {
+    const first = await landedAttack(LEAF);
+    await answerFrostmaw(ATTACKER, { baseid: LEAF, attackid: first, answer: "trash" });
+    userSave.resources.r1 = 0;
+    landCalls.length = 0;
+
+    const { attackid } = await start(LEAF);
+    // (The test main yard's storage holds 10,000 of each.)
+    canned = { damage: 40, attackloot: { r1: 4000, r2: 400, r3: 0, r4: 0 } };
+    const ctx = finalSave(LEAF, attackid);
+    expect(await run(ctx)).toBeNull();
+    expect(userSave.resources.r1).toBe(5000);
+    expect(userSave.resources.r2).toBe(500);
+    expect(ctx.body.lootcredited).toMatchObject({ r1: 5000, r2: 500 });
+    expect(ctx.body.wasteland).toMatchObject({ angry: true, attackid });
+    expect(landCalls[0]!.loot).toEqual({ r1: 4000, r2: 400, r3: 0, r4: 0 });
+
+    // The attack after it is calm: normal loot.
+    const calm = await landedAttack(LEAF, { r1: 4000, r2: 0, r3: 0, r4: 0 });
+    expect(userSave.resources.r1).toBe(9000);
+    expect(calm).toBeGreaterThan(0);
+  });
+
+  test("losing or leaving the angry attack spends the anger too", async () => {
+    const first = await landedAttack(LEAF);
+    await answerFrostmaw(ATTACKER, { baseid: LEAF, attackid: first, answer: "trash" });
+    const angry = await start(LEAF);
+    expect(angry.angry).toBe(true);
+    // Left without a save: the next start (which lets the left yard go) is calm.
+    const next = await start(WASTELAND_SLOTS[1]!.baseid);
+    expect(next.angry).toBeUndefined();
+  });
+
+  test("a start the server refuses keeps the anger for the next attack", async () => {
+    const first = await landedAttack(LEAF);
+    await answerFrostmaw(ATTACKER, { baseid: LEAF, attackid: first, answer: "trash" });
+    refuseGate = "ringLocked";
+    await expect(start(LEAF)).rejects.toBeDefined();
+    refuseGate = null;
+    expect(await readWastelandAngry(ATTACKER)).toBe(true);
+    expect((await start(LEAF)).angry).toBe(true);
+  });
+
+  test("an answer counts only after its attack has landed, and once", async () => {
+    const { attackid } = await start(LEAF);
+    await expect(answerFrostmaw(ATTACKER, { baseid: LEAF, attackid, answer: "trash" })).rejects.toMatchObject({
+      data: { reason: "notLanded" },
+    });
+    expect(await readWastelandAngry(ATTACKER)).toBe(false);
+
+    canned = { damage: 95 };
+    expect(await run(finalSave(LEAF, attackid))).toBeNull();
+    // Another attack's id, or another yard: not this landing.
+    await expect(answerFrostmaw(ATTACKER, { baseid: LEAF, attackid: attackid + 1, answer: "trash" })).rejects.toBeDefined();
+    await expect(answerFrostmaw(ATTACKER, { baseid: WASTELAND_SLOTS[1]!.baseid, attackid, answer: "trash" })).rejects.toBeDefined();
+
+    expect(await answerFrostmaw(ATTACKER, { baseid: LEAF, attackid, answer: "polite" })).toEqual({ answer: "polite", angry: false });
+    await expect(answerFrostmaw(ATTACKER, { baseid: LEAF, attackid, answer: "trash" })).rejects.toMatchObject({
+      data: { reason: "answered" },
+    });
+    expect(await readWastelandAngry(ATTACKER)).toBe(false);
+  });
+
+  test("after a loss (the yard still stands) a trash talk is refused and sets no anger (owner, Patch 11.4 review)", async () => {
+    const attackid = await landedAttack(LEAF, undefined, 30);
+    await expect(answerFrostmaw(ATTACKER, { baseid: LEAF, attackid, answer: "trash" })).rejects.toMatchObject({
+      data: { reason: "notCleared" },
+    });
+    expect(await readWastelandAngry(ATTACKER)).toBe(false);
+    expect(store.has(wastelandAngryKey(ATTACKER))).toBe(false);
+    // The refusal does not take the attack's one answer: a polite one (the client sends none) still counts, calmly.
+    expect(await answerFrostmaw(ATTACKER, { baseid: LEAF, attackid, answer: "polite" })).toEqual({ answer: "polite", angry: false });
+    // The next yard is calm.
+    expect((await start(LEAF)).angry).toBeUndefined();
+  });
+
+  test("a replay that kept failing lands nothing cleared: a trash talk after it is refused too", async () => {
+    const { attackid } = await start(LEAF);
+    await recordLandedResult("wasteland", ATTACKER, LEAF, attackid, {
+      credited: { r1: 0, r2: 0, r3: 0, r4: 0 },
+      landed: { baseid: LEAF, owner: null, damage: 0, cleared: false, throneCleared: false, helperShiny: 0, attackid },
+      health: {},
+    });
+    await expect(answerFrostmaw(ATTACKER, { baseid: LEAF, attackid, answer: "trash" })).rejects.toMatchObject({
+      data: { reason: "notCleared" },
+    });
+    expect(await readWastelandAngry(ATTACKER)).toBe(false);
+  });
+
+  test("every clear takes a trash talk: a yard, a Keep, the Throne, the whole map", () => {
+    const late = (landed: Record<string, unknown>) => ({ landed: { baseid: LEAF, owner: null, damage: 95, helperShiny: 0, ...landed } as never });
+    expect(wastelandLandingCleared(late({ cleared: true, throneCleared: false }))).toBe(true);
+    expect(wastelandLandingCleared(late({ cleared: true, throneCleared: false, ring: 3 }))).toBe(true);
+    expect(wastelandLandingCleared(late({ cleared: true, throneCleared: true, ring: 4 }))).toBe(true);
+    expect(wastelandLandingCleared(late({ cleared: true, throneCleared: true, mapCleared: true }))).toBe(true);
+    expect(wastelandLandingCleared(late({ cleared: false, throneCleared: false }))).toBe(false);
+    expect(wastelandLandingCleared({})).toBe(false);
+  });
+
+  test("the route reads baseid, attackid and answer, and refuses anything else", async () => {
+    const attackid = await landedAttack(LEAF);
+    const ctx = { authUser: { userid: ATTACKER }, request: { body: { baseid: LEAF, attackid, answer: "trash" } } } as unknown as Context & {
+      body: Record<string, unknown>;
+    };
+    await wastelandAnswer(ctx, async () => {});
+    expect(ctx.body).toEqual({ error: 0, answer: "trash", angry: true });
+    const bad = { authUser: { userid: ATTACKER }, request: { body: { baseid: LEAF, attackid, answer: "rude" } } } as unknown as Context;
+    await expect(wastelandAnswer(bad, async () => {})).rejects.toMatchObject({ data: { reason: "badRequest" } });
   });
 });

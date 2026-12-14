@@ -34,8 +34,9 @@ describe("monsterPortrait", () => {
     expect(monsterPortrait("C18", "icon")).toEqual({ src: "/assets/monsters/C18-small.png", fallback: null });
   });
 
-  it("covers the 26 approved monsters", () => {
-    expect(PAINTED_MONSTERS.size).toBe(26);
+  it("covers the 26 approved monsters and Gobbard", () => {
+    expect(PAINTED_MONSTERS.size).toBe(27);
+    expect(PAINTED_MONSTERS.has("IC9")).toBe(true);
     expect(PAINTED_MONSTERS.has("C17")).toBe(true);
     expect(PAINTED_MONSTERS.has("C18")).toBe(false);
     expect(PAINTED_MONSTERS.has("C19")).toBe(true);
@@ -119,8 +120,9 @@ describe("the painted files", () => {
       const names = levels === "all" ? [id] : levels.map((level) => `${id}-L${level}`);
       for (const name of names) files.push(name, `${name}-icon`);
     }
-    // 102, plus Krampus (G6, beta 10's frost champion): 6 levels, card and icon.
-    expect(files).toHaveLength(114);
+    // 102, plus Krampus (G6, beta 10's frost champion): 6 levels, card and icon;
+    // plus Gobbard (IC9, beta 12), card and icon.
+    expect(files).toHaveLength(116);
     const missing = files.filter((name) => !existsSync(publicFile(`/portraits/${name}.webp`)));
     expect(missing).toEqual([]);
   });

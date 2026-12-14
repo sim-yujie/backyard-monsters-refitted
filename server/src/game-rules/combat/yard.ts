@@ -11,6 +11,7 @@ import {
   isTower,
   maxHp,
   outpostHarvesterStock,
+  runeLevelOf,
   trapStats,
 } from "./stats.js";
 import { numberOf } from "./types.js";
@@ -481,7 +482,13 @@ export interface EngineBuilding {
   readonly maxHp: number;
   /** Ceiling of the save/readout projection, including an unfinished level 0. */
   readonly reportedMaxHp?: number;
+  /** Fortify level, 0 to 4; always 0 on an Inferno yard, where `fort` is the {@link rune}. */
   readonly fortification: number;
+  /**
+   * Brimstone rune, 0 to 4 (beta 12, `runeHealthPercent` in `stats.ts`): an
+   * Inferno yard's `fort`, which it reads in place of Fortify. 0 elsewhere.
+   */
+  readonly rune: number;
   /** Building, upgrading or fortifying: a busy tower cannot fire (`BTOWER.as:159-161`). */
   readonly busy: boolean;
   /** Whether this type carries a `stats` block and shoots back. */
@@ -612,6 +619,7 @@ export const buildEngineYard = (input: EngineYardInput): EngineYard => {
     // had them.
     const anchor = { x: numberOf(data.X), y: numberOf(data.Y) };
     const ceiling = buildingMaxHp(type, level, yardKind);
+    const fort = Math.max(0, Math.floor(numberOf(data.fort)));
     const reported = health[String(id)];
     const hp =
       reported === undefined ? ceiling : Math.max(0, Math.min(ceiling, numberOf(reported)));
@@ -638,7 +646,9 @@ export const buildEngineYard = (input: EngineYardInput): EngineYard => {
       maxHp: ceiling,
       reportedMaxHp: maxHp(type, rawLevel > 0 ? rawLevel
         : data.l === undefined && data.cB === undefined ? 1 : Math.max(0, rawLevel), yardKind),
-      fortification: Math.max(0, Math.floor(numberOf(data.fort))),
+      // On an Inferno yard `fort` is the Brimstone rune (beta 12), never Fortify.
+      fortification: yardKind === "inferno" ? 0 : fort,
+      rune: yardKind === "inferno" ? runeLevelOf(fort) : 0,
       busy: numberOf(data.cB) > 0 || numberOf(data.cU) > 0 || numberOf(data.cF) > 0,
       tower: isTower(type),
       trap,

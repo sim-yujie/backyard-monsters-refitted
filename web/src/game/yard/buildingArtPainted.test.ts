@@ -40,9 +40,9 @@ describe("the painted Under Hall (the Inferno's centre building)", () => {
   /** Flash's look a painted one stands in for: its own level's, or level 3's for the new levels 4 to 6. */
   const flashFor = (index: number) => flash?.[3][Math.min(index, (flash?.[3].length ?? 1) - 1)];
 
-  it("has a look for each of Flash's three, at the same levels, and one each for levels 4, 5 and 6", () => {
+  it("has a look for each of Flash's three, at the same levels, and one each for levels 4 to 10 (7-10: beta 12)", () => {
     expect(looks.slice(0, 3).map((look) => look.from)).toEqual(flash?.[3].map(([level]) => level));
-    expect(looks.map((look) => look.from)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(looks.map((look) => look.from)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   });
 
   it("names only pictures that are on disk", () => {
@@ -68,8 +68,9 @@ describe("the painted Under Hall (the Inferno's centre building)", () => {
       const [, top, damaged, destroyed] = flashFor(index) ?? [];
       expect(Math.abs(bottomOf(look.top, folder) - bottomOf(top as TierImage, folder)), `level ${look.from}`).toBeLessThanOrEqual(4);
       // Level 5's damaged picture runs 6 px below Flash's: its plinth stands on Flash's base (115), but a few chips of
-      // rubble lie in front of it, as the first pass painted them.
-      const ruinSlack = look.from > 3 ? 6 : 4;
+      // rubble lie in front of it, as the first pass painted them; level 8's (beta 12) runs 7 px, a broken buttress
+      // lying in front of it.
+      const ruinSlack = look.from > 6 ? 7 : look.from > 3 ? 6 : 4;
       expect(Math.abs(bottomOf(look.damaged?.top as TierImage, folder) - bottomOf(damaged as TierImage, folder))).toBeLessThanOrEqual(ruinSlack);
       expect(Math.abs(bottomOf(look.destroyed?.top as TierImage, folder) - bottomOf(destroyed as TierImage, folder))).toBeLessThanOrEqual(ruinSlack);
     }
@@ -96,9 +97,9 @@ describe("the painted Under Hall (the Inferno's centre building)", () => {
     expect(resolveArt(UNDER_HALL, 3, ArtState.DESTROYED, "inferno")?.top.url).toBe(`${root}top.c3.destroyed@2x.webp`);
   });
 
-  it("shows levels 4, 5 and 6 each with a look of its own: its body with the glow's loop over it", () => {
+  it("shows levels 4 to 10 each with a look of its own: its body with the glow's loop over it", () => {
     const root = "/assets/buildings/itownhall/";
-    for (const level of [4, 5, 6]) {
+    for (const level of [4, 5, 6, 7, 8, 9, 10]) {
       const art = resolveArt(UNDER_HALL, level, ArtState.DEFAULT, "inferno");
       expect(art?.level).toBe(level);
       expect(art?.top.url).toBe(`${root}body.c${level}@2x.webp`);

@@ -103,3 +103,46 @@ describe("the Inferno build menu", () => {
     expect(buildOffers(BuildCategory.DECORATIONS, context)).toEqual([]);
   });
 });
+
+/**
+ * The bigger Inferno yard (beta 12, owner 5 Dec 2026): what the menu offers at
+ * Under Hall 6 to 10, written out by hand from the desk answers.
+ */
+describe("the Inferno build menu at Under Hall 6-10 (beta 12)", () => {
+  const RICH = { r1: 1e9, r2: 1e9, r3: 1e9, r4: 1e9 };
+  const BIG_CAPS: ResourceCaps = { r1: 1e9, r2: 1e9, r3: 1e9, r4: 1e9 };
+  /** The offer for one more `type` with `have` of them standing at Under Hall `hall`. */
+  const offerAt = (type: number, hall: number, have: number) => {
+    const extra = Array.from({ length: have }, (_, i) => building(100 + i, type, { l: 1 }));
+    return buildOffer(type, { ...inferno([UNDER_HALL(hall), ...extra], RICH), caps: BIG_CAPS });
+  };
+
+  it.each([
+    // [type, Under Hall, have, gate]
+    [128, 6, 1, { reason: "limit", have: 1, allowed: 1, next: 7 }],
+    [128, 7, 1, null],
+    [128, 8, 2, { reason: "limit", have: 2, allowed: 2, next: 9 }],
+    [128, 9, 2, null],
+    [128, 10, 3, { reason: "limit", have: 3, allowed: 3, next: null }],
+    [6, 6, 5, { reason: "limit", have: 5, allowed: 5, next: 7 }],
+    [6, 7, 5, null],
+    [6, 8, 6, { reason: "limit", have: 6, allowed: 6, next: 9 }],
+    [6, 9, 6, null],
+    [6, 10, 7, { reason: "limit", have: 7, allowed: 7, next: null }],
+  ] as const)("type %i at Under Hall %i with %i standing: %o", (type, hall, have, gate) => {
+    const offer = offerAt(type, hall, have);
+    if (gate === null) expect(offer?.gate).toBeNull();
+    else expect(offer?.gate).toMatchObject(gate);
+  });
+
+  it.each([
+    [6, 220],
+    [7, 260],
+    [8, 280],
+    [9, 300],
+    [10, 320],
+  ] as const)("Blocks at Under Hall %i: %i", (hall, cap) => {
+    expect(offerAt(17, hall, cap - 1)?.gate).toBeNull();
+    expect(offerAt(17, hall, cap)?.gate).toMatchObject({ reason: "limit", have: cap, allowed: cap });
+  });
+});

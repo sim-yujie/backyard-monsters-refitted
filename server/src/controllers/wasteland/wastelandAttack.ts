@@ -1,4 +1,5 @@
 import { LockMode, type EntityManager } from "@mikro-orm/core";
+import type { EntityManager as SqlEntityManager } from "@mikro-orm/postgresql";
 
 import { Save } from "../../database/models/save.model.js";
 import type { User } from "../../database/models/user.model.js";
@@ -21,11 +22,22 @@ import { surfaceArmyLevels } from "../../services/inferno/surfaceLevels.js";
 import { recordQuestEvents } from "../../services/quests/record.js";
 import { raidFighting } from "../../services/raids/raidLock.js";
 import type { WastelandYardStatus } from "../../services/wasteland/wasteland.js";
+import type { WastelandLate } from "../../services/wasteland/wastelandLanding.js";
+import {
+  angryTowers,
+  claimWastelandAnswer,
+  clearWastelandAngry,
+  isFrostmawAnswer,
+  markWastelandAngry,
+  readWastelandAngry,
+  type FrostmawAnswer,
+} from "../../services/wasteland/frostmawAnswer.js";
 import { releaseWastelandYard, wastelandAttackGate, wastelandViewGate } from "../../services/wasteland/wastelandFight.js";
 import { servedWastelandYard, wastelandLookOnly } from "../../services/wasteland/wastelandServe.js";
 import { readWastelandFacts, readWastelandSession, startWastelandSession } from "../../services/wasteland/wastelandSession.js";
 import { catchUpArmiesForAttack } from "../../services/yard/armies.js";
-import { yardRaidInProgressErr } from "../../services/yard/yardErrors.js";
+import { readLandedResult } from "../../services/base/landedResult.js";
+import { yardBadRequestErr, yardRaidInProgressErr, yardRefusedErr } from "../../services/yard/yardErrors.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import type { KoaController } from "../../utils/KoaController.js";
 
@@ -66,9 +78,31 @@ export interface WastelandAttackStart {
   currenttime: number;
   /** Whose map: null for the attacker's own. */
   owner: number | null;
+  /**
+   * A help: the map's owner's player name, as the Friends list shows it, for
+   * the helper's words ("<name> lands the final blow", owner 13 Dec 2026).
+   * Absent on the player's own map, or when the name could not be read.
+   */
+  ownerName?: string;
   /** The Ice Throne: its Krampus defends. */
   throne: boolean;
+  /**
+   * Frostmaw is angry (the player's trash talk after their last battle,
+   * `frostmawAnswer.ts`): this yard's towers stand a level higher and its
+   * loot pays 25% more. Sent only when true.
+   */
+  angry?: true;
 }
+
+/** A player's name as the Friends list shows it; null when it cannot be read (the helper's words fall back to "your friend"). */
+const ownerNameOf = async (em: EntityManager, userid: number): Promise<string | null> => {
+  const [row] = await (em as SqlEntityManager).execute<{ username?: unknown }[]>(
+    `SELECT username FROM bym."user" WHERE userid = ?`,
+    [userid]
+  );
+  const name = typeof row?.username === "string" ? row.username.trim() : "";
+  return name === "" ? null : name;
+};
 
 /**
  * Starts the attack (the rules above). The yard lock the gate took is let go
@@ -98,8 +132,11 @@ export const startWastelandAttack = async (
   if (earlier && earlierFacts && (earlier.baseid !== grant.slot.baseid || earlierFacts.ownerId !== ownerId)) {
     await releaseWastelandYard(earlierFacts.ownerId, earlier.baseid, user.userid);
   }
+  // The player's trash talk after their last battle (`frostmawAnswer.ts`): this attack's yard is angry.
+  const angry = await readWastelandAngry(user.userid);
   try {
-    const { yard: served, krampus, krampusHp } = servedWastelandYard(grant.slot, grant.yard, grant.kept);
+    const { yard: calm, krampus, krampusHp } = servedWastelandYard(grant.slot, grant.yard, grant.kept);
+    const served = angry ? { ...calm, buildingdata: angryTowers((calm.buildingdata ?? {}) as Record<string, { t?: unknown; l?: unknown }>) } : calm;
 
     // A wild monster raid or a wave being fought on the main yard holds it
     // (`raidLock.ts`), read afresh under the row's lock.
@@ -151,9 +188,13 @@ export const startWastelandAttack = async (
     await startWastelandSession(
       user.userid,
       { baseid: grant.slot.baseid, flingerCapacity: 0, session },
-      { ownerId, runStart: grant.runStart, served, krampusHp }
+      { ownerId, runStart: grant.runStart, served, krampusHp, ...(angry && { angry: true as const }) }
     );
+    // Spent on this attack, whatever becomes of it (owner, 13 Dec 2026: lost or left, it is gone).
+    if (angry) await clearWastelandAngry(user.userid);
 
+    // A help: the caller's name for the helper's words (the Friends list's, `bym.user.username`).
+    const ownerName = ownerId === user.userid ? null : await ownerNameOf(em, ownerId);
     return {
       kind: "wasteland",
       attackid: yard.attackid,
@@ -166,7 +207,9 @@ export const startWastelandAttack = async (
       ...(flingRoom !== undefined && { flingercapacity: flingRoom }),
       currenttime: session.startedat,
       owner: ownerId === user.userid ? null : ownerId,
+      ...(ownerName && { ownerName }),
       throne: grant.slot.kind === "throne",
+      ...(angry && { angry: true as const }),
     };
   } catch (err) {
     await releaseWastelandYard(ownerId, grant.slot.baseid, user.userid);
@@ -267,4 +310,55 @@ export const wastelandYardView: KoaController = async (ctx) => {
   });
   ctx.status = Status.OK;
   ctx.body = { error: 0, ...answer };
+};
+
+/** Whether a recorded Wasteland landing cleared its yard (any clear: a yard, a Keep, the Throne, the map). */
+export const wastelandLandingCleared = (late: Partial<Pick<WastelandLate, "landed">>): boolean =>
+  late.landed?.cleared === true || late.landed?.throneCleared === true;
+
+/** What the answer route answers: whether the player's next Wasteland yard is angry now. */
+export interface WastelandAnswerResult {
+  readonly answer: FrostmawAnswer;
+  /** Frostmaw is angry: the next Wasteland attack the player starts is on a harder, richer yard. */
+  readonly angry: boolean;
+}
+
+/**
+ * The player's answer to Frostmaw after Wasteland attack `attackid` on
+ * `baseid` (owner, 13 Dec 2026; `frostmawAnswer.ts`): only after that attack
+ * has landed (its landed answer is on record for this player and yard), and
+ * once per attack. The trash talk makes the next Wasteland attack's yard
+ * angry; the polite answer changes nothing.
+ *
+ * The answers are offered only after a battle that cleared its yard (owner,
+ * Patch 11.4 review): after a loss the popup has one OK. The client is not
+ * trusted with that, so a trash talk after a landing that cleared nothing is
+ * refused here, before the answer is taken.
+ */
+export const answerFrostmaw = async (
+  userid: number,
+  args: { baseid: string; attackid: number; answer: FrostmawAnswer }
+): Promise<WastelandAnswerResult> => {
+  const { baseid, attackid, answer } = args;
+  const landed = await readLandedResult<Partial<WastelandLate>>("wasteland", userid, baseid, attackid, false);
+  if (!landed) throw yardRefusedErr("notLanded", "That battle is not over yet.", { baseid });
+  if (answer === "trash" && !wastelandLandingCleared(landed)) {
+    throw yardRefusedErr("notCleared", "Frostmaw only takes trash talk after you clear his yard.", { baseid });
+  }
+  if (!(await claimWastelandAnswer(userid, attackid))) {
+    throw yardRefusedErr("answered", "You already answered Frostmaw after that battle.", { baseid });
+  }
+  if (answer === "trash") await markWastelandAngry(userid);
+  return { answer, angry: await readWastelandAngry(userid) };
+};
+
+export const wastelandAnswer: KoaController = async (ctx) => {
+  const body = (ctx.request.body ?? {}) as { baseid?: unknown; attackid?: unknown; answer?: unknown };
+  const attackid = Number(body.attackid);
+  if (typeof body.baseid !== "string" || !Number.isSafeInteger(attackid) || attackid <= 0 || !isFrostmawAnswer(body.answer)) {
+    throw yardBadRequestErr("Send baseid, attackid and answer (trash or polite).");
+  }
+  const result = await answerFrostmaw(ctx.authUser.userid, { baseid: body.baseid, attackid, answer: body.answer });
+  ctx.status = Status.OK;
+  ctx.body = { error: 0, ...result };
 };

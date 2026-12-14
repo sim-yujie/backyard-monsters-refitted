@@ -173,7 +173,7 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
     (globalThis as Record<string, unknown>)["__raidAlert"] = (
       champion?: number,
       level?: number,
-      frost?: "mystery" | "open" | "inferno",
+      frost?: "mystery" | "open" | "inferno" | "pit",
     ) => {
       const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
       return modal ? previewRaidAlert(modal, champion, level, frost) : null;
@@ -181,6 +181,25 @@ if (import.meta.env.DEV || import.meta.env.VITE_LAYOUT_CHECK === "1") {
     (globalThis as Record<string, unknown>)["__frostReveal"] = () => {
       const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
       return modal ? previewFrostReveal(modal) : null;
+    };
+  });
+  // Moloch's Pit's window at its busiest (beta 12): four floors cleared, the
+  // fifth next with its milestone, `__pitWindow()`; `__raidAlert(0, 0, "pit")` is his pit raid.
+  void import("@/ui/inferno/pitPreview").then(({ previewPitWindow }) => {
+    (globalThis as Record<string, unknown>)["__pitWindow"] = (cleared?: number) => {
+      const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+      return modal ? previewPitWindow(modal, cleared) : null;
+    };
+  });
+  // Frostmaw's word after a Frozen Wasteland battle in Moloch's popup (owner, 12 Dec 2026):
+  // `__frostmawDialogue(moment?, look?)`, his longest line by default.
+  void import("@/ui/frostmaw/frostmawDialoguePreview").then(({ previewFrostmawDialogue }) => {
+    (globalThis as Record<string, unknown>)["__frostmawDialogue"] = (
+      moment?: Parameters<typeof previewFrostmawDialogue>[1],
+      look?: "modern" | "classic",
+    ) => {
+      const modal = document.querySelector<HTMLElement>(".overlay__layer--modal");
+      return modal ? previewFrostmawDialogue(modal, moment, look) : null;
     };
   });
   // "Call the repairman!" at its busiest count (owner, 9 Dec 2026): `__damageWindow(count?)`.

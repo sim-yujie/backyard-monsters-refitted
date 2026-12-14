@@ -20,8 +20,10 @@
  * The rules are the server's (`server/src/services/yard/hccPresets.ts`);
  * the counts here only show what the server will do.
  */
-import { HCC_MAX_STACKS, hccLimits, housedSpace, pendingSpace, priceOf, queuedCount, type HatchYard } from "@/game/monsters/hatchPlan";
+import { HCC_MAX_STACKS, hccLimits, housedSpace, magmaPaid, pendingSpace, priceOf, queuedCount, type HatchYard } from "@/game/monsters/hatchPlan";
 import { monsterEntry } from "@/game/monsters/monsterCatalogue";
+import { hccInfernoMonsters } from "@/game/monsters/hccInferno";
+import { formatAmount } from "@/ui/format";
 import { classicLook } from "@/game/classicLook";
 import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { lockArt } from "@/ui/lockArt";
@@ -71,6 +73,11 @@ export interface HccBenchHost {
   redraw(): void;
   /** The housing the batch chosen on the Hatch tab would take, before Add; 0 with none. */
   adding(): number;
+  /**
+   * With Inferno monsters in the grid (the main yard's HCC, 13 Dec 2026), what
+   * the "Inferno" button does: bring them into sight. Null without any.
+   */
+  inferno?(): (() => void) | null;
 }
 
 /** A preset as the bench edits it: its stacks in order. */
@@ -156,6 +163,13 @@ export class HccBench {
   private pending = 0;
   private pendingFor: string | null = null;
   private readonly yardsPage = el("section", "hcc-yards");
+  /**
+   * The yard page's head and scrolling list, made once and kept: each draw
+   * updates only the cards that changed, so the list keeps its scroll while
+   * hatches finish (patch 11.4, porkxiaofan).
+   */
+  private yardsHead: HTMLElement | null = null;
+  private readonly yardsGrid = el("div", "hcc-yards__grid");
   private on = false;
 
   constructor(
@@ -361,7 +375,7 @@ export class HccBench {
     this.yardsOpen = false;
     this.editing = null;
     this.sent = null;
-    this.tab = "monsters";
+    // The tab the player is on (Presets, say) stays (patch 11.4, owner).
     this.host.goRemote(row && row.kind === "outpost" ? row.baseid : null);
   }
 
@@ -551,6 +565,14 @@ export class HccBench {
     group.append(tab("monsters", "Monsters"), tab("presets", "Presets", ...scope));
     // While a preset is built, its head takes the switch's place.
     const parts: Node[] = [this.editing === null ? group : this.editHead];
+    // A jump to the Inferno monsters at the end of the grid, which a phone's strip
+    // would otherwise swipe past 18 monsters to reach (astra, 13 Dec 2026).
+    const jump = this.tab === "monsters" && this.editing === null ? (this.host.inferno?.() ?? null) : null;
+    if (jump) {
+      const inferno = btn("hcc-inferno", "Inferno monsters: show them", resourceIcon("r4", { realm: "inferno" }), el("span", "", "Inferno"));
+      inferno.addEventListener("click", jump);
+      parts.push(inferno);
+    }
     // What the last Send did, seen from the Monsters tab: said in this row.
     if (this.sent && this.editing === null && this.tab === "monsters" && this.sent.list === this.listOf()) {
       const note = this.said(this.sent.report);
@@ -589,7 +611,26 @@ export class HccBench {
 
   private priceOf(id: string): number {
     const yard = this.yard;
-    return priceOf(id, yard?.levels[id] ?? 1, yard?.pricePercent);
+    return priceOf(id, yard?.levels[id] ?? 1, yard && magmaPaid(yard, id) ? 0 : yard?.pricePercent);
+  }
+
+  /**
+   * What a preset costs, as icons: its goo, and the Magma its Inferno
+   * monsters take from the Inferno storage (the main yard's list, 13 Dec 2026).
+   */
+  private costNodes(preset: Preset): Node[] {
+    const yard = this.yard;
+    let goo = 0;
+    let magma = 0;
+    for (const [id, count] of preset) {
+      if (yard && magmaPaid(yard, id)) magma += count * this.priceOf(id);
+      else goo += count * this.priceOf(id);
+    }
+    const nodes: Node[] = [];
+    if (goo > 0 || magma === 0) nodes.push(resourceIcon("r4"), el("span", "", short(goo)));
+    if (goo > 0 && magma > 0) nodes.push(el("span", "hcc-row__plus-cost", "+"));
+    if (magma > 0) nodes.push(resourceIcon("r4", { realm: "inferno" }), el("span", "", short(magma)));
+    return nodes;
   }
 
   private badge(at: number): HTMLElement {
@@ -610,7 +651,9 @@ export class HccBench {
         report.stoppedBy === "queue"
           ? "The queue is full"
           : report.stoppedBy === "goo"
-            ? "Not enough goo"
+            ? (report.magma ?? 0) > 0 || report.cost.r4 === 0
+              ? "Not enough goo or Magma"
+              : "Not enough goo"
             : skipped.length
               ? `${skipped.join(", ")} locked: skipped`
               : "At the end of the queue",
@@ -670,8 +713,7 @@ export class HccBench {
       faces.dataset["slot"] = String(at);
       faces.addEventListener("click", () => this.edit(at));
       const cost = el("span", "hcc-row__cost");
-      const goo = preset.reduce((sum, [id, count]) => sum + count * this.priceOf(id), 0);
-      cost.append(resourceIcon("r4"), el("span", "", short(goo)));
+      cost.append(...this.costNodes(preset));
       cost.addEventListener("click", () => this.edit(at));
       const send = btn("btn btn--primary hcc-send", `Send preset ${at + 1} to the end of the queue`);
       if (this.host.remote()) send.append(art("outpost", 24, "hcc-addflag"));
@@ -690,6 +732,13 @@ export class HccBench {
     const kept = new Map<string, number>();
     if (this.list.dataset["scope"] === list) {
       for (const strip of this.list.querySelectorAll<HTMLElement>(".hcc-row__stacks")) kept.set(strip.dataset["slot"] ?? "", strip.scrollLeft);
+    }
+    // The Magma the Inferno presets draw on, which the top bar does not show (astra, round 2).
+    const magma = this.yard?.magma ?? null;
+    if (magma !== null && list === "home" && !this.host.remote() && hccInfernoMonsters(this.host.save()).length > 0) {
+      const purse = el("p", "hcc-magma");
+      purse.append(el("span", "hcc-magma__words", "Magma available"), resourceIcon("r4", { realm: "inferno" }), el("strong", "", formatAmount(magma)));
+      rows.unshift(purse);
     }
     this.list.replaceChildren(...rows);
     this.list.dataset["scope"] = list;
@@ -852,7 +901,6 @@ export class HccBench {
       boxes.append(empty);
     }
     const sum = el("span", "hcc-edit__sum");
-    const goo = preset.reduce((total, [id, count]) => total + count * this.priceOf(id), 0);
     const stacks = el("span", `hcc-edit__stacks${left === 0 ? " hcc-edit__stacks--full" : ""}`);
     stacks.append(el("strong", "", String(left)), el("span", "", " boxes left"));
     stacks.title = `Boxes left of ${most}; each holds up to ${size} monsters.`;
@@ -860,7 +908,7 @@ export class HccBench {
     const monsters = el("span", "hcc-edit__total", `×${totalOf(preset)}`);
     monsters.setAttribute("aria-label", `${totalOf(preset)} monsters`);
     const cost = el("span", "hcc-edit__goo");
-    cost.append(resourceIcon("r4"), el("span", "", short(goo)));
+    cost.append(...this.costNodes(preset));
     sum.append(stacks, monsters, cost);
     const undo = btn("hcc-edit__undo", "Take off the last box", art("undo", 24));
     undo.disabled = preset.length === 0;
@@ -964,11 +1012,14 @@ export class HccBench {
   private renderYards(): void {
     this.yardsPage.hidden = !this.yardsOpen || !this.canRunOutposts();
     if (this.yardsPage.hidden) return;
-    const head = el("header", "hcc-yards__head");
-    const back = btn("hcc-yards__back", "Back", arrow(-1));
-    back.addEventListener("click", () => this.toggleYards());
-    head.append(back, el("strong", "", "Your yards"));
-    const grid = el("div", "hcc-yards__grid");
+    if (!this.yardsHead) {
+      const head = el("header", "hcc-yards__head");
+      const back = btn("hcc-yards__back", "Back", arrow(-1));
+      back.addEventListener("click", () => this.toggleYards());
+      head.append(back, el("strong", "", "Your yards"));
+      this.yardsHead = head;
+    }
+    const cards: HTMLElement[] = [];
     const yards = this.yards();
     const remote = this.host.remote();
     yards
@@ -987,8 +1038,9 @@ export class HccBench {
           if (!yard.queued) card.classList.add("hcc-yardcard--idle");
           card.append(queue);
         }
+        card.dataset["yard"] = yard.baseid;
         card.addEventListener("click", () => this.setRemote(yard));
-        grid.append(card);
+        cards.push(card);
       });
     for (const yard of yards.filter((one) => one.hcc === 0)) {
       const card = btn("hcc-yardcard hcc-yardcard--off", `${yard.title}: no Hatchery Control Centre`);
@@ -996,8 +1048,32 @@ export class HccBench {
       const top = el("span", "hcc-yardcard__top");
       top.append(art("outpost", 32, "hcc-where__icon"), lockArt(16, "hcc-lock"));
       card.append(top, el("span", "hcc-yardcard__name", keepTogether(yard.title)), el("span", "hcc-yardcard__why", "No HCC"));
-      grid.append(card);
+      card.dataset["yard"] = `${yard.baseid}:off`;
+      cards.push(card);
     }
-    this.yardsPage.replaceChildren(head, grid);
+    keepSameCards(this.yardsGrid, cards);
+    const page = this.yardsPage;
+    if (page.firstElementChild !== this.yardsHead || this.yardsGrid.parentElement !== page) {
+      page.replaceChildren(this.yardsHead, this.yardsGrid);
+    }
   }
 }
+
+/**
+ * Puts `fresh` in `grid` in order, keeping each card already there that is
+ * the same as its fresh copy (same yard, same look), so only the cards that
+ * changed are swapped and the list's scroll stays where the player left it.
+ */
+const keepSameCards = (grid: HTMLElement, fresh: readonly HTMLElement[]): void => {
+  const old = new Map<string, Element>();
+  for (const child of grid.children) {
+    const key = (child as HTMLElement).dataset["yard"];
+    if (key !== undefined) old.set(key, child);
+  }
+  fresh.forEach((card, at) => {
+    const was = old.get(card.dataset["yard"] ?? "");
+    const node = was && was.isEqualNode(card) ? was : card;
+    if (grid.children[at] !== node) grid.insertBefore(node, grid.children[at] ?? null);
+  });
+  while (grid.children.length > fresh.length) grid.lastElementChild?.remove();
+};

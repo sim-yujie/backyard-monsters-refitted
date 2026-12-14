@@ -985,6 +985,14 @@ export interface BaseLoadResponse extends ApiEnvelope {
    */
   infernostate?: InfernoLoadState;
   /**
+   * Only on the owner's build-mode load of their own main yard, once the
+   * Descent is beaten and while the new Inferno is on (13 Dec 2026): the
+   * Inferno monsters unlocked in the Inferno Strongbox, each at its Inferno
+   * Academy level. The main yard's HCC hatches them for Magma from the
+   * Inferno purse (`server/src/services/yard/hccInferno.ts`).
+   */
+  infernohatch?: Record<string, number>;
+  /**
    * Only on the owner's build-mode load of their own main yard, and only while
    * a Frostmaw run is on (owner, 8 Dec 2026): the Christmas chain's step, the
    * storm (and watcher) this load played, and the watcher's footprints

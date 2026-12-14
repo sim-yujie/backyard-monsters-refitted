@@ -199,7 +199,8 @@ describe("deriveHousingCapacity", () => {
       "1": { x: 0, y: 0, t: HOUSING_BUNKER_BUILDING_TYPE, id: 1, l: 6 },
     };
 
-    expect(deriveHousingCapacity({ buildingData, inferno: true })).toBe(1820);
+    // Level 6 holds 1,500 since beta 12 (Flash: 1,820).
+    expect(deriveHousingCapacity({ buildingData, inferno: true })).toBe(1500);
   });
 
   test("is nothing for a fresh outpost, whose buildingdata is empty", () => {

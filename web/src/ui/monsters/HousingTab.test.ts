@@ -298,6 +298,15 @@ describe("HousingTab: the Monster Juicer", () => {
     expect(juiceRows(damaged)).toHaveLength(0);
   });
 
+  it("says Inferno monsters housed in the main yard juice into Magma (HCC Inferno, 13 Dec 2026)", () => {
+    const { element } = setup(withJuicer({}, { monsters: { housed: { C15: 2, IC1: 4 } } }));
+    expect(note(element)).toContain(
+      "Level 2 Juicer: each monster gives back 80% of its hatch cost in goo (Inferno monsters: Magma).",
+    );
+    // Without an Inferno monster housed, the line is as before.
+    expect(note(setup(withJuicer()).element)).toContain("hatch cost in goo. Juiced");
+  });
+
   it("lists each housed type with a stepper and prices the selection at the Juicer's rate", () => {
     const { element } = setup(withJuicer());
     expect(note(element)).toContain("Level 2 Juicer: each monster gives back 80% of its hatch cost in goo.");

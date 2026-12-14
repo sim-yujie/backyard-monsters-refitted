@@ -227,11 +227,26 @@ describe.each(["modern", "classic"] as const)("the map room's HTML, %s", (look) 
     hud.destroy();
   });
 
-  it("tells the owner what a helper earns on the called yard: 20% damage or the finish (owner, 12 Dec 2026)", () => {
+  it("tells the owner what a helper earns on the called yard, and that only they clear it (owner, 12-13 Dec 2026)", () => {
     const hud = new WastelandRoomHud(host(), actions(), look);
     hud.setState({ ...busy(), call: { baseid: "305", at: NOW } });
     hud.select("305");
-    expect(document.querySelector(".wl-card__note")!.textContent).toBe("Called: a friend who deals 20% damage or finishes it off earns 5 Shiny.");
+    expect(document.querySelector(".wl-card__note")!.textContent).toBe(
+      "Called: a friend who deals 20% damage earns 5 Shiny. Only you can clear it.",
+    );
+    expect(document.querySelector(".wl-card__line--damage")!.textContent).toContain("Clears at 90%");
+    hud.destroy();
+  });
+
+  it("the helper's Help card: they weaken the yard, their friend lands the final blow (owner, 13 Dec 2026)", () => {
+    const hud = new WastelandRoomHud(host(), actions(), look);
+    hud.setState({ ...busy(), owner: { userid: 7, username: "pal" }, call: { baseid: "305", at: NOW } });
+    hud.select("305");
+    expect(document.querySelector(".wl-card__note")!.textContent).toBe("Weaken it: pal lands the final blow. Deal 20% for 5 Shiny.");
+    expect(document.querySelector(".wl-card__line--damage")!.textContent).toContain("Helpers stop at 89%");
+    // Not on a yard they were not called to.
+    hud.select("304");
+    expect(document.querySelector(".wl-card__note")).toBeNull();
     hud.destroy();
   });
 
@@ -289,6 +304,7 @@ describe.each(["modern", "classic"] as const)("the map room's HTML, %s", (look) 
     const [view, help] = [...row.querySelectorAll<HTMLButtonElement>("button")];
     expect([view!.textContent, help!.textContent]).toEqual(["View", "Help"]);
     expect(view!.getAttribute("aria-label")).toBe("View FriendTest1's called yard");
+    expect(row.querySelector(".wl-call__line")!.textContent).toBe("Weaken their yard · +5 Shiny");
     view!.click();
     expect(run.viewCall).toHaveBeenCalledWith(call);
     hud.destroy();

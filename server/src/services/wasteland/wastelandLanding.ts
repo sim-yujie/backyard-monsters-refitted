@@ -37,7 +37,10 @@ import {
 import { storedDamage } from "../base/storedDamage.js";
 import { creditableMR1Loot, mr1TribePool } from "../maproom/v1/mr1TribeRules.js";
 import { recordQuestEvents } from "../quests/record.js";
+import { wastelandSlotOf } from "../../game-data/events/wastelandMap.js";
+import { angryLoot } from "./frostmawAnswer.js";
 import { landWastelandYard, releaseWastelandYard } from "./wastelandFight.js";
+import { helperCappedHealth } from "./helperCap.js";
 import { keptDefenders } from "./wastelandServe.js";
 import {
   acquireWastelandFinalLock,
@@ -67,8 +70,9 @@ type BaseSaveData = TypeOf<typeof BaseSaveSchema>;
  *   yard's pool (`mr1TribePool`, already less what earlier attacks took), is
  *   banked on the attacker's main yard, up to its storage.
  * - What the yard keeps (its health, its Krampus's health, the loot
- *   given) or its clearing at 90% damage, a helping friend's Shiny and the
- *   throne's mark are the map's: `landWastelandYard` (wasteland-map), in the
+ *   given) or its clearing at 90% damage (the owner's alone: a helping
+ *   friend's attack is held at 89%, `helperCap.ts`), a helping friend's
+ *   Shiny and the throne's mark are the map's: `landWastelandYard` (wasteland-map), in the
  *   same transaction. It also lets the yard's lock go.
  *
  * Like the event yards, the loot counts for no other event, earns no loot
@@ -85,18 +89,37 @@ export interface WastelandLanded {
   readonly owner: number | null;
   /** The yard's damage after the attack, 0-100, with what earlier attacks left. */
   readonly damage: number;
-  /** This attack cleared the yard (90% or more). */
+  /**
+   * A helping friend's attack went past 89%: the yard is held at 89% (`damage`)
+   * for its owner to finish (owner, 13 Dec 2026). Sent only when true.
+   */
+  readonly capped?: true;
+  /** This attack cleared the yard (90% or more; never a helping friend's). */
   readonly cleared: boolean;
   /** This attack cleared the Ice Throne. */
   readonly throneCleared: boolean;
-  /** Shiny paid to the attacker for helping on a friend's yard (20 points of damage of its own, or the clear). */
+  /** The yard's ring, 0 (Drift) to 4 (the Ice Throne): Frostmaw's word on a Keep (ring 3) after the fight. */
+  readonly ring?: number;
+  /** This attack cleared the map's last yard: all 43 are cleared now. Sent only when true. */
+  readonly mapCleared?: true;
+  /** Shiny paid to the attacker for helping on a friend's yard (20 points of damage of its own). */
   readonly helperShiny: number;
   /** The clear's prize, paid to the map's owner clearing their own yard (`WASTELAND_CLEAR_PRIZES`). */
   readonly prize?: { readonly glimmers: number; readonly shiny: number };
+  /** The yard was angry (`frostmawAnswer.ts`): its towers stood a level higher and its loot paid 25% more. Sent only when true. */
+  readonly angry?: true;
+  /** The attack this landed, for the player's answer to Frostmaw after it (`POST /bm/wasteland/answer`). */
+  readonly attackid?: number;
 }
 
+/** The yard's ring for the landing's answer, or nothing for a base that is not one of the map's. */
+const ringOf = (baseid: string): { ring?: number } => {
+  const slot = wastelandSlotOf(baseid);
+  return slot ? { ring: slot.ring } : {};
+};
+
 /** What a late final save of a landed attack is answered with (`landedResult.ts`). */
-interface WastelandLate {
+export interface WastelandLate {
   readonly credited: ResourceAmounts;
   readonly landed: WastelandLanded;
   readonly health: JsonObject;
@@ -248,17 +271,40 @@ const writeWastelandLanding = async (
 
       // The replay's gain, capped by what the yard has left to give (its pool is already less earlier loot).
       const credit = battle ? creditableMR1Loot(battle.attackloot, mr1TribePool(facts.served), undefined) : { ...ZERO };
-      const credited: ResourceAmounts = bankAttackLoot(main, credit, krallenBuff).credited;
+      // An angry yard (the player's trash talk, `frostmawAnswer.ts`) pays 25% more on top;
+      // the yard's own pool only loses what the replay took (`loot: credit` below).
+      const credited: ResourceAmounts = bankAttackLoot(main, facts.angry ? angryLoot(credit) : credit, krallenBuff).credited;
       tx.persist(main);
       // Written before the map's landing, which may add a helper's Shiny to this
       // same row with an UPDATE of its own (`addShinyToMainYard`).
       await tx.flush();
 
-      const health = battle ? (battle.buildinghealthdata as JsonObject) : startHealth;
       const owner = facts.ownerId === user.userid ? null : facts.ownerId;
+      // A helping friend's attack is held at 89% (owner, 13 Dec 2026): the yard keeps enough of
+      // its health back that its owner, and only its owner, lands the final blow (`helperCap.ts`).
+      const health = !battle
+        ? startHealth
+        : owner === null
+          ? (battle.buildinghealthdata as JsonObject)
+          : (helperCappedHealth(
+              facts.served.buildingdata as Parameters<typeof helperCappedHealth>[0],
+              startHealth as Record<string, number>,
+              battle.buildinghealthdata as Record<string, number>,
+              battle.firedTraps
+            ).health as JsonObject);
       if (!battle) {
         // A replay that kept failing: the army is spent, the yard keeps what it had.
-        const landed: WastelandLanded = { baseid, owner, damage: 0, cleared: false, throneCleared: false, helperShiny: 0 };
+        const landed: WastelandLanded = {
+          baseid,
+          owner,
+          damage: 0,
+          cleared: false,
+          throneCleared: false,
+          ...ringOf(baseid),
+          helperShiny: 0,
+          ...(facts.angry && { angry: true as const }),
+          attackid: session.attackid,
+        };
         return { credited, hatched, landed, health };
       }
       const damage = storedDamage(battle.damage) ?? 0;
@@ -277,11 +323,16 @@ const writeWastelandLanding = async (
       const landed: WastelandLanded = {
         baseid,
         owner,
-        damage,
+        damage: report.damage,
+        ...(report.capped && { capped: true as const }),
         cleared: report.cleared,
         throneCleared: report.throneCleared,
+        ...ringOf(baseid),
+        ...(report.mapCleared && { mapCleared: true as const }),
         helperShiny: report.helperShiny,
         ...((report.prize.glimmers > 0 || report.prize.shiny > 0) && { prize: report.prize }),
+        ...(facts.angry && { angry: true as const }),
+        attackid: session.attackid,
       };
       return { credited, hatched, landed, health };
     })

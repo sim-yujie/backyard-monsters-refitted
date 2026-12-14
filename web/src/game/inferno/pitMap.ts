@@ -1,0 +1,45 @@
+/**
+ * Moloch's Pit's map (beta 12, round 2: owner, desk pit-pick, 13 Dec 2026:
+ * "Its meant to be a game. Do it drawing based similar to the inferno
+ * descent"). Codex sol painted three takes and ranked them; this is its first,
+ * "The Spiral Well": a well cut open, a stair spiralling down past the ten
+ * floors' landings to Gobbard's cage at the bottom. One painting per look,
+ * Modern and Classic, the landings on the same spots in both.
+ *
+ * Spots are pixels on the 1024 x 1536 painting; the window draws the map at
+ * its own width and places each floor's badge by percentage.
+ */
+
+export const PIT_MAP_SIZE = { width: 1024, height: 1536 } as const;
+
+const base = (): string => import.meta.env.BASE_URL ?? "/";
+
+/** The painting for the look in use. */
+export const pitMapArt = (classic: boolean): string => `${base()}ui/pit/pit-map-${classic ? "classic" : "modern"}.webp`;
+
+/** The floor badge's picture for a state and look (painted by sol; the number is drawn over it). */
+export const pitBadgeArt = (state: "next" | "cleared" | "locked", classic: boolean): string =>
+  `${base()}ui/pit/badge-${state}-${classic ? "classic" : "modern"}.webp`;
+
+/** The middle of each floor's landing, floor 1 first. */
+export const PIT_FLOOR_SPOTS: readonly { readonly x: number; readonly y: number }[] = [
+  { x: 285, y: 238 },
+  { x: 772, y: 348 },
+  { x: 262, y: 465 },
+  { x: 765, y: 562 },
+  { x: 270, y: 678 },
+  { x: 772, y: 780 },
+  { x: 247, y: 870 },
+  { x: 772, y: 982 },
+  { x: 307, y: 1102 },
+  { x: 750, y: 1177 },
+];
+
+/** Gobbard's cage at the bottom: the last floor's reward. */
+export const PIT_LAIR_SPOT = { x: 512, y: 1350 } as const;
+
+/** A spot as CSS percentages of the map. */
+export const pitSpotPercent = (spot: { readonly x: number; readonly y: number }): { left: string; top: string } => ({
+  left: `${+((spot.x / PIT_MAP_SIZE.width) * 100).toFixed(3)}%`,
+  top: `${+((spot.y / PIT_MAP_SIZE.height) * 100).toFixed(3)}%`,
+});

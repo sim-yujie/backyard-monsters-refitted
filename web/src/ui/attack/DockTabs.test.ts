@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { findTarget, tutTarget, TutTarget } from "@/game/guide/targets";
 import { DockTabs } from "./DockTabs";
 
 /** The attack dock's tab row (owner, 18 Nov 2026, proposal A). */
@@ -108,5 +109,28 @@ describe("DockTabs", () => {
     catapult.remove();
     expect(names(tabs)).toEqual(["Army"]);
     expect(dock.dataset["tab"]).toBe("army");
+  });
+  it("points Bob at the tab while its window is out of sight (the practice attack's Fill all on a phone)", () => {
+    // tutorial-mobile, 13 Dec 2026: on an upright phone the sheet starts closed, Fill all was
+    // nowhere to be found, and Bob's blocker covered the whole screen, the Army tab included.
+    phone = true;
+    const { tabs, body } = make();
+    const panel = body.appendChild(document.createElement("section"));
+    const fillAll = panel.appendChild(tutTarget(document.createElement("button"), TutTarget.FILL_ALL));
+    tabs.claim("army", panel);
+    const tab = tabs.add("army", { label: "Army" }).button;
+    const box = (element: HTMLElement, width: number, height: number): void => {
+      vi.spyOn(element, "getBoundingClientRect").mockReturnValue({
+        left: 10, top: 800, right: 10 + width, bottom: 800 + height, width, height, x: 10, y: 800,
+        toJSON: () => ({}),
+      } as DOMRect);
+    };
+    // Sheet closed: the window has no size (display: none); the tab is in sight.
+    box(fillAll, 0, 0);
+    box(tab, 180, 44);
+    expect(findTarget(TutTarget.FILL_ALL)?.element).toBe(tab);
+    // Sheet open: Fill all itself.
+    box(fillAll, 120, 40);
+    expect(findTarget(TutTarget.FILL_ALL)?.element).toBe(fillAll);
   });
 });

@@ -20,6 +20,7 @@ import "./plugins/goals";
 import "./plugins/guidedStart";
 import "./plugins/hatchWalkOut";
 import "./plugins/inferno";
+import "./plugins/pit";
 import "./plugins/korath";
 import "./plugins/quests";
 import "./plugins/raid";

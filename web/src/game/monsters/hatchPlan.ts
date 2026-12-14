@@ -4,8 +4,9 @@ import { maxHp } from "@/game/combat/rules";
 import { timeCost } from "@/game/yard/buildingCosts";
 import { acceleratedEnd, overdriveAt, savedAtOf } from "@/game/yard/jobs";
 import { academyLevel, housingCapacity } from "./housingSummary";
-import { hatchCost, hatchTime, housingSpace, monsterEntry, type MonsterEntry } from "./monsterCatalogue";
+import { hatchCost, hatchTime, housingSpace, isInfernoMonster, monsterEntry, type MonsterEntry } from "./monsterCatalogue";
 import { listedMonstersOf, type MonsterRealm } from "./realm";
+import { hccInfernoMonsters, infernoHatchOf, magmaPurse } from "./hccInferno";
 import { shorterBy, weekendPercent } from "@/game/weekend";
 
 /**
@@ -163,6 +164,12 @@ export interface HatchYard {
   /** Goo held. */
   readonly goo: number;
   /**
+   * Magma in the Inferno purse, on the main yard, whose HCC hatches Inferno
+   * monsters for it (`hccInferno.ts`); null on any other yard (the Inferno
+   * yard's own `goo` is its Magma).
+   */
+  readonly magma: number | null;
+  /**
    * The alliance's extra on each hatch price here, in percent: a Midas
    * Council's dearer hatching on an outpost (`outpostHatchCost`), never a
    * discount, as the server's `planHatcheryAdd` charges. Absent: 0.
@@ -191,6 +198,18 @@ const monsterIdOf = (raw: unknown): string | null => {
 
 /** Academy level of `id` in a levels table, 1 when absent. */
 const levelIn = (levels: Readonly<Record<string, number>>, id: string): number => levels[id] ?? 1;
+
+/** True when `monster` is paid in Magma from the Inferno purse here: an Inferno monster on the main yard. */
+export const magmaPaid = (yard: Pick<HatchYard, "magma">, monster: string): boolean =>
+  yard.magma !== null && isInfernoMonster(monster);
+
+/** What `monster` is paid from here: the Inferno purse's Magma, or the yard's goo. */
+export const fundsFor = (yard: Pick<HatchYard, "goo" | "magma">, monster: string): number =>
+  magmaPaid(yard, monster) ? (yard.magma ?? 0) : yard.goo;
+
+/** One `monster` at `level` here: the Inferno price for Magma, else the yard's (a Midas Council's extra on an outpost). */
+const yardPrice = (yard: Pick<HatchYard, "magma" | "pricePercent">, monster: string, level: number): number =>
+  magmaPaid(yard, monster) ? priceOf(monster, level) : priceOf(monster, level, yard.pricePercent);
 
 /** Academy level per monster id, from the `academy` column. */
 export const academyLevels = (save: Pick<BaseLoadResponse, "academy">): Record<string, number> => {
@@ -280,7 +299,8 @@ const serviceOrder = (save: BaseLoadResponse): [number, BuildingData][] => {
  * hatchery's state and the end of its countdown on the server clock.
  */
 export const readHatchYard = (save: BaseLoadResponse, now: number): HatchYard => {
-  const levels = academyLevels(save);
+  // Inferno monsters on the main yard are at their Inferno Academy levels (`infernohatch`).
+  const levels = { ...academyLevels(save), ...infernoHatchOf(save) };
   const monsters = save.monsters;
   const h: unknown[] = Array.isArray(monsters?.h) ? monsters.h : [];
   const hid: unknown[] = Array.isArray(monsters?.hid) ? monsters.hid : [];
@@ -374,6 +394,7 @@ export const readHatchYard = (save: BaseLoadResponse, now: number): HatchYard =>
     levels,
     capacity: housingCapacity(save, now),
     goo: Math.floor(finite(save.resources?.r4) ?? 0),
+    magma: save.type === "inferno" || save.type === "outpost" ? null : magmaPurse(save).held,
     pricePercent: save.type === "outpost" ? Math.max(0, currentAllianceBonuses().outpostHatchCost) : 0,
   };
 };
@@ -398,9 +419,18 @@ export const queuedCount = (queue: readonly QueueStack[]): number =>
 /**
  * The goo Clear all gives back for a queue: each stack at its paid level, as
  * taking every stack out one by one would (`hatchery/clear`), before the cap.
+ * With `magma`, the Magma it gives back to the Inferno purse instead: the
+ * main yard's Inferno stacks (`hccInferno.ts`), which the goo leaves out.
  */
-export const queueRefund = (queue: readonly QueueStack[]): number =>
-  queue.reduce((total, [id, count, level]) => total + count * priceOf(id, level), 0);
+export const queueRefund = (
+  queue: readonly QueueStack[],
+  yard: Pick<HatchYard, "magma"> = { magma: null },
+  magma = false,
+): number =>
+  queue.reduce(
+    (total, [id, count, level]) => (magmaPaid(yard, id) === magma ? total + count * priceOf(id, level) : total),
+    0,
+  );
 
 /* ── Housing ───────────────────────────────────────────────────────────── */
 
@@ -501,15 +531,16 @@ const startNext = (hatchery: { monster: string | null }, queue: QueueStack[]): s
 
 /**
  * What adding `count` of `monster` to `target` would do, by the server's
- * rules, with `goo` to spend (the yard's own by default). Null for a target
- * the yard does not have.
+ * rules, with `goo` to spend (what the monster is paid from by default: the
+ * yard's goo, or the Inferno purse's Magma). Null for a target the yard does
+ * not have.
  */
 export const previewAdd = (
   yard: HatchYard,
   target: HatchTarget,
   monster: string,
   count: number,
-  goo: number = yard.goo,
+  goo: number = fundsFor(yard, monster),
 ): AddPreview | null => {
   const copy = cloneForAdd(yard);
   const hcc = target === "hcc";
@@ -521,7 +552,7 @@ export const previewAdd = (
   const size = hcc ? hccAt.size : STACK_SIZE;
   const before = new Map(queue.map((stack) => [stack, stack[1]]));
   const level = levelIn(yard.levels, monster);
-  const price = priceOf(monster, level, yard.pricePercent);
+  const price = yardPrice(yard, monster, level);
   const requested = Math.max(0, Math.min(MAX_ADD, Math.floor(count)));
 
   let added = 0;
@@ -603,9 +634,9 @@ export interface FillLimits {
  */
 export const fillLimits = (yard: HatchYard, target: HatchTarget, monster: string): FillLimits => {
   const level = levelIn(yard.levels, monster);
-  const price = priceOf(monster, level, yard.pricePercent);
+  const price = yardPrice(yard, monster, level);
   const queue = queueRoom(yard, target, monster);
-  const goo = price > 0 ? Math.min(MAX_ADD, Math.floor(yard.goo / price)) : MAX_ADD;
+  const goo = price > 0 ? Math.min(MAX_ADD, Math.floor(fundsFor(yard, monster) / price)) : MAX_ADD;
   const housing = Math.min(MAX_ADD, housingFits(yard, monster));
   const fill = Math.max(0, Math.min(queue, goo));
   return { queue, goo, housing, fill, limitedBy: fill === queue ? "queue" : "goo" };
@@ -836,6 +867,8 @@ export type HatchMonsterState =
 export interface HatchMonster {
   readonly monster: MonsterEntry;
   readonly state: HatchMonsterState;
+  /** An Inferno monster in the main yard's HCC: paid in Magma from the Inferno purse, at its Inferno Academy level. */
+  readonly magma: boolean;
   /** At its academy level: goo, seconds, space. */
   readonly level: number;
   readonly price: number;
@@ -847,12 +880,18 @@ export interface HatchMonster {
  * Every listed monster of `realm` in list order (the Inferno roster in an
  * Incubator), each saying whether it can be hatched: unlocked
  * (`lockerdata[id].t == 2`, the add route's rule), unlocking, or locked.
+ *
+ * With `hcc` on the main yard, once the Descent is beaten, the Inferno
+ * monsters unlocked in the Inferno Strongbox follow (`hccInferno.ts`), each
+ * ready at its Inferno Academy level and priced in Magma: the HCC is the only
+ * queue that takes them.
  */
 export const hatchMonsters = (
-  save: Pick<BaseLoadResponse, "lockerdata" | "academy">,
+  save: Pick<BaseLoadResponse, "lockerdata" | "academy"> & Partial<Pick<BaseLoadResponse, "type" | "infernohatch">>,
   realm: MonsterRealm = "surface",
-): HatchMonster[] =>
-  listedMonstersOf(realm).map((monster) => {
+  hcc = false,
+): HatchMonster[] => {
+  const rows = listedMonstersOf(realm).map((monster): HatchMonster => {
     const t = Number(save.lockerdata?.[monster.id]?.t);
     const state: HatchMonsterState =
       t === 2 ? { kind: "ready" } : t === 1 ? { kind: "unlocking" } : { kind: "locked" };
@@ -860,9 +899,28 @@ export const hatchMonsters = (
     return {
       monster,
       state,
+      magma: false,
       level,
       price: priceOf(monster.id, level),
       seconds: secondsOf(monster.id, level),
       space: spaceOf(monster.id, level),
     };
   });
+  if (realm !== "surface" || !hcc) return rows;
+  const levels = infernoHatchOf(save);
+  return [
+    ...rows,
+    ...hccInfernoMonsters(save).map((monster): HatchMonster => {
+      const level = levels[monster.id] ?? 1;
+      return {
+        monster,
+        state: { kind: "ready" },
+        magma: true,
+        level,
+        price: priceOf(monster.id, level),
+        seconds: secondsOf(monster.id, level),
+        space: spaceOf(monster.id, level),
+      };
+    }),
+  ];
+};

@@ -4,7 +4,11 @@ import { INFERNO_TRIBES } from "../../enums/Tribes.js";
 import { InfernoTribeScale } from "../../enums/Tribes.js";
 import { calculateBaseLevel } from "../base/calculateBaseLevel.js";
 import { baseValueOf } from "../base/economy/resourceBudget.js";
-import { HOUSING_BUNKER_BUILDING_TYPE, HOUSING_BUNKER_CAPACITY } from "../monsters/transferRules.js";
+import {
+  HOUSING_BUNKER_BUILDING_TYPE,
+  HOUSING_BUNKER_CAPACITY,
+  HOUSING_EXPANSION_MULTIPLIER,
+} from "../monsters/transferRules.js";
 import { levelOf } from "../yardplanner/costs.js";
 import type { BuildingDataMap } from "../../types/BuildingData.js";
 import type { SaveData } from "../../types/EntityData.js";
@@ -122,23 +126,44 @@ export const respawnInfernoTribe = (tribe: TribeData): void => {
   tribe.looted = undefined;
 };
 
+/** The Inferno shop's Housing Expansion (`STORE.as:210`). */
+const INFERNO_HOUSING_EXPANSION = "EXHI";
+
 /**
- * What one fling may carry from the Inferno yard (owner decision R11, §2.5
- * "Map"): what a Housing Bunker of the yard's best finished level holds
- * (200/300/520/780/1,140/1,820). (Flash added a quarter under the alliance
- * power-up Declare War, `ATTACK.as:592-594`; the power-ups are gone.) Flash read the Flinger table at the Housing Bunker's
- * level (`GLOBAL.as:836-838`, `ATTACK.as:588`), whose level 4 is 640: R11
- * takes the bunker's own 780. Flash took the level of whichever finished
- * bunker loaded last (`HOUSING.AddHouse`); we take the best. 0 with no
- * finished bunker.
+ * What one fling may carry from the Inferno yard into a tribe or player
+ * attack: the room of ALL its finished Compounds (Housing Bunkers) together,
+ * each at its level's 200/300/520/780/1,140/1,500, and a quarter more on each
+ * while the Inferno's Housing Expansion (`EXHI`) runs, rounded down per
+ * Compound as the housing is (`deriveHousingCapacity`). Owner, 5 Dec 2026
+ * (beta 12, desk inferno-numbers): "fling = all Compounds", and Housing
+ * Expansion raises the fling too, so three level 6 Compounds fling 4,500, or
+ * 5,625 with `EXHI`.
+ *
+ * Before beta 12 this was what the yard's one best Compound held (owner
+ * decision R11, §2.5 "Map"; Flash read the Flinger table at the Housing
+ * Bunker's level, `GLOBAL.as:836-838`, `ATTACK.as:588`). A Compound still
+ * being built counts for none; one part-way through an upgrade counts at its
+ * old level, and a damaged one counts in full, as before. 0 with none.
+ *
+ * @param buildingdata - The Inferno yard's buildings.
+ * @param storedata - The Inferno yard's own store data, where `EXHI` is kept.
+ * @param now - Unix seconds; `EXHI` counts while its end is after this.
  */
-export const infernoTribeFlingCapacity = (buildingdata: BuildingDataMap | null | undefined): number => {
-  let level = 0;
+export const infernoTribeFlingCapacity = (
+  buildingdata: BuildingDataMap | null | undefined,
+  storedata?: JsonObject | null,
+  now = 0
+): number => {
+  const expansion = Number(storedata?.[INFERNO_HOUSING_EXPANSION]?.e ?? 0) > now && now > 0;
+  let total = 0;
   for (const building of Object.values(buildingdata ?? {})) {
     if (Number(building?.t) !== HOUSING_BUNKER_BUILDING_TYPE) continue;
-    level = Math.max(level, levelOf(building));
+    const level = levelOf(building);
+    if (level < 1) continue;
+    const room = HOUSING_BUNKER_CAPACITY[Math.min(level, HOUSING_BUNKER_CAPACITY.length) - 1] ?? 0;
+    total += expansion ? Math.trunc(room * HOUSING_EXPANSION_MULTIPLIER) : room;
   }
-  return level >= 1 ? HOUSING_BUNKER_CAPACITY[Math.min(level, HOUSING_BUNKER_CAPACITY.length) - 1]! : 0;
+  return total;
 };
 
 /**

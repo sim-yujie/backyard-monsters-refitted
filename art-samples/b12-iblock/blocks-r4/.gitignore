@@ -1,0 +1,12 @@
+# blocks-r4: keep sol's prompts, logs, raw sheets, ranking and the made sheets
+!*.png
+!*.webp
+!*.txt
+!*.log
+!*.mjs
+rank/*.png
+# big PNG sheets are kept as .webp copies (the PNGs stay local)
+*/sheet.png
+sheets/*.png
+refs/round3-ladder3.png
+*/previous-take.png

@@ -19,4 +19,15 @@ describe("the landing's words", () => {
   it("pays a helper who dealt 20% without clearing (owner, 12 Dec 2026)", () => {
     expect(wastelandLandedWords({ ...base, owner: 7, cleared: false, damage: 45, helperShiny: 5 })).toBe("Yard 45% destroyed. +5 Shiny for helping.");
   });
+
+  it("a helper held at 89%: weakened, the friend lands the final blow (owner, 13 Dec 2026)", () => {
+    const held = { ...base, owner: 7, cleared: false, damage: 89, capped: true };
+    expect(wastelandLandedWords({ ...held, helperShiny: 5 })).toBe("Weakened to 89%: your friend lands the final blow. +5 Shiny for helping.");
+    expect(wastelandLandedWords({ ...held, helperShiny: 0 })).toBe("Weakened to 89%: your friend lands the final blow.");
+  });
+
+  it("names the caller when the start said who (owner, 13 Dec 2026)", () => {
+    const held = { ...base, owner: 7, cleared: false, damage: 89, capped: true, helperShiny: 5 };
+    expect(wastelandLandedWords(held, "pal")).toBe("Weakened to 89%: pal lands the final blow. +5 Shiny for helping.");
+  });
 });

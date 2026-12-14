@@ -1,0 +1,9 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files).
+
+The attached take1.png is our painted monster card for GOBBARD. ref-inferno-cards.png shows the 8 REAL monster cards it must sit beside. Edit take1.png and fix exactly two things, keeping the creature itself unchanged (same pose, same design, same colours, same painted finish and detail):
+
+1. Zoom out: the creature is too big for the card. Make it smaller and centred so it spans only about 68% of the card's width and about 75% of its height, with clear empty grey margin on all four sides (about 16% of the width on the left and on the right), like the spider-beast and worm cards in ref-inferno-cards.png. Keep its feet in the lower part of the card with a small margin below them.
+2. Repaint the whole backdrop to EXACTLY the ground of the 8 real cards: a smooth neutral to slightly cool grey, about #9a9c97 at the right edge, a lighter warm grey about #b9b7a8 at the top left, and a soft warm cream glow about #dcd4b4 on the ground at the bottom left. Not pink, mauve, beige or brown. Keep one soft painted contact shadow under the creature in a darker cool grey, falling down and slightly to the right. No horizon, no floor texture, no scenery, no particles.
+
+No text, no logo, no frame, no border, no vignette. Canvas: landscape 3:2, 1536x1024, filled edge to edge with the grey ground.
+Save the final PNG as gobbard-card.png in the current working directory.

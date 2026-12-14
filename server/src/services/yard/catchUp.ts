@@ -40,6 +40,7 @@ import { addStarterBase, type StarterBaseJob, type StarterBaseSave } from "./sta
 import { catchUpSiege, type SiegeCompletedJob, type SiegeSave } from "./siege.js";
 import { yardKindOf } from "../yardplanner/costs.js";
 import type { ProductionFactor } from "../alliance/productionHistory.js";
+import { grantCompoundExpansion } from "../inferno/compoundGrant.js";
 
 /**
  * `catchUpYard(save, now)`: advances a main yard from its `savetime` to `now`
@@ -255,6 +256,10 @@ export const catchUpInferno = (save: CatchUpSave, now: number): CompletedJob[] =
     ...catchUpRepairs(save, from, now),
     ...catchUpBuildings(save, from, now),
   ];
+  // Beta 12's level 6 Compound grant, once per yard: after the buildings (a
+  // running upgrade to level 6 may have finished) and before the monsters, so
+  // the cull already counts its Housing Expansion (`compoundGrant.ts`).
+  grantCompoundExpansion(save, now);
   completed.push(...catchUpMonsters(save, from, now, completed));
   catchUpHarvesters(save, from, now, completed, "inferno");
   completed.push(...catchUpTraining(save, from, now));

@@ -25,11 +25,16 @@ import { artUrl } from "../artUrl";
 import { hasSkin, type MonsterSkin } from "./attack/monsterSkins";
 import { championLookId } from "./combat/rules/champions";
 
-/** The monsters with a painting: C1-C17, C19 and the Inferno ones IC1-IC8. */
+/**
+ * The monsters with a painting: C1-C17, C19 and the Inferno ones IC1-IC8,
+ * plus Gobbard (IC9, beta 12), painted by Codex in the style of IC1-IC8's
+ * cards (owner, 13 Dec 2026: no 3D render on his card), as are his Classic
+ * `IC9-portrait.jpg` and `IC9-small.png` (`art-samples/gobbard-card/`).
+ */
 export const PAINTED_MONSTERS: ReadonlySet<string> = new Set([
   ...Array.from({ length: 17 }, (_, i) => `C${i + 1}`),
   "C19",
-  ...Array.from({ length: 8 }, (_, i) => `IC${i + 1}`),
+  ...Array.from({ length: 9 }, (_, i) => `IC${i + 1}`),
 ]);
 
 /**

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { RaidPreference, RaidResult } from "@/api/raid";
+import { FROSTMAW_LINES } from "./frostmawLines";
 import { runRaidAftermath, type RaidAftermathView } from "./raidAftermath";
 
 /** After a raid has landed (issue #226 WP4): the result, then the frequency question. */
@@ -43,6 +44,14 @@ describe("runRaidAftermath", () => {
     expect(order).toEqual(["result", "frequency"]);
     expect(shown.frequency).toHaveBeenCalledWith("Abunakki", true, false);
     expect(api.frequency).toHaveBeenCalledWith("more");
+  });
+
+  it("Moloch's pit raid (beta 12): its result alone, no frequency question", async () => {
+    const { shown, order } = view("more");
+    const api = { frequency: vi.fn() };
+    await runRaidAftermath({ api, view: shown }, { ...result(true), tribe: "Inferno", inferno: true, pit: { won: true } });
+    expect(order).toEqual(["result"]);
+    expect(api.frequency).not.toHaveBeenCalled();
   });
 
   it("tells the frequency popup the defence was poor", async () => {
@@ -124,9 +133,10 @@ describe("runRaidAftermath: a frost raid", () => {
       await runRaidAftermath({ api: { frequency: vi.fn() }, view: shown }, { ...frost(false), ...over });
       return vi.mocked(shown.frequency).mock.calls[0]!;
     };
-    expect(await asked({ chainStep: 3 })).toEqual(["Frost", false, true]);
-    expect(await asked({ chainStep: 4 })).toEqual(["Frost", false, true]);
-    expect(await asked({ chainStep: 5, reveal: true })).toEqual(["Frost", false, false]);
+    // With Frostmaw's line for the step as the raiders' leaving words (owner, 12 Dec 2026).
+    expect(await asked({ chainStep: 3 })).toEqual(["Frost", false, true, FROSTMAW_LINES.step3.join(" ")]);
+    expect(await asked({ chainStep: 4 })).toEqual(["Frost", false, true, FROSTMAW_LINES.step4.join(" ")]);
+    expect(await asked({ chainStep: 5, reveal: true })).toEqual(["Frost", false, false, FROSTMAW_LINES.step5.join(" ")]);
     expect(await asked({})).toEqual(["Frost", false, false]);
   });
 

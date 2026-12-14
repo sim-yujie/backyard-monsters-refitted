@@ -50,6 +50,50 @@ export const isPracticeAttack = (mounts: Pick<AttackMounts, "target" | "practice
 export const practiceDropFilter = (point: Point, tool: DropTool): string | null =>
   tool.kind === "fling" && !inPracticeBox(point) ? LINES.outsideBox : null;
 
+/** A screen rectangle by its edges. */
+export interface Band {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
+/**
+ * The part of the canvas no chrome covers: below the HUD strip, above a
+ * bottom sheet, left of a side dock. A dock or strip with no size (closed,
+ * hidden) covers nothing.
+ */
+export const clearBand = (canvas: Band, strip: Band | null, dock: Band | null): Band => {
+  const { left } = canvas;
+  let { top, right, bottom } = canvas;
+  const sized = (box: Band | null): box is Band => box !== null && box.right > box.left && box.bottom > box.top;
+  if (sized(strip) && strip.bottom < bottom) top = Math.max(top, strip.bottom);
+  if (sized(dock)) {
+    const middleX = (canvas.left + canvas.right) / 2;
+    const middleY = (canvas.top + canvas.bottom) / 2;
+    if (dock.top > middleY) bottom = Math.min(bottom, dock.top);
+    else if (dock.left > middleX) right = Math.min(right, dock.left);
+  }
+  return { left, top, right, bottom };
+};
+
+/**
+ * The screen shift that centres `rect` in `band`, or null when it already
+ * lies wholly inside it.
+ */
+export const shiftInto = (rect: TargetRect, band: Band): Point | null => {
+  const inside =
+    rect.left >= band.left &&
+    rect.top >= band.top &&
+    rect.left + rect.width <= band.right &&
+    rect.top + rect.height <= band.bottom;
+  if (inside) return null;
+  return {
+    x: (band.left + band.right) / 2 - (rect.left + rect.width / 2),
+    y: (band.top + band.bottom) / 2 - (rect.top + rect.height / 2),
+  };
+};
+
 /** The plugin, with the guide's routes injectable for the tests. */
 export const practicePlugin =
   (api: GuideApi = guideApi): AttackPlugin =>
@@ -95,6 +139,7 @@ export const practicePlugin =
     let pulse: number | null = null;
     const animate = (time: number): void => {
       drawBox((Math.sin(time / 300) + 1) / 2);
+      if (shownKey === "drop") revealBox();
       pulse = requestAnimationFrame(animate);
     };
     pulse = requestAnimationFrame(animate);
@@ -116,6 +161,27 @@ export const practicePlugin =
       return { left, top, width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
     };
     off.push(registerCanvasTarget(TutTarget.PRACTICE_BOX, () => boxRect()));
+
+    /**
+     * Pans the box into the clear part of the screen (below the HUD strip,
+     * above a phone's sheet, left of a side dock) when it is not all there.
+     * The drop step blocks the screen but the box, so the player cannot pan
+     * to it: on a phone the camera opened with the box past the right edge,
+     * and nothing could be tapped (tutorial-mobile, 13 Dec 2026).
+     */
+    const revealBox = (): void => {
+      const rect = boxRect();
+      if (!rect) return;
+      const clear = clearBand(
+        canvas.getBoundingClientRect(),
+        mounts.hudSlot?.closest(".attack-strip")?.getBoundingClientRect() ?? null,
+        mounts.dock ? (mounts.dock.closest(".attack-dock") ?? mounts.dock).getBoundingClientRect() : null,
+      );
+      const shift = shiftInto(rect, clear);
+      if (!shift) return;
+      camera.settle();
+      camera.panByScreen(shift.x, shift.y);
+    };
 
     /* ── Bob ──────────────────────────────────────────────────────── */
 
@@ -158,6 +224,11 @@ export const practicePlugin =
       if (bucket.isEmpty()) {
         show("fill", line(`${LINES.attackBase} ${LINES.fillAll}`, { cue: CUES.fillAll!, target: TutTarget.FILL_ALL }));
         return;
+      }
+      if (shownKey !== "drop") {
+        // A phone's sheet (opened for Fill all) would hide half the yard: close it for the drop.
+        const dock = mounts.dock?.closest(".attack-dock");
+        if (dock?.classList.contains("attack-dock--sheet") && mounts.dockTabs?.isOpen()) mounts.dockTabs.setOpen(false);
       }
       show("drop", line(LINES.dropBox, { target: TutTarget.PRACTICE_BOX }));
     };

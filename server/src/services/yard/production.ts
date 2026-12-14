@@ -1,4 +1,4 @@
-import { hatchTime, housingSpace, monsterEntry } from "../../game-data/monsterCatalogue.js";
+import { hatchTime, housingSpace, isInfernoMonster, monsterEntry } from "../../game-data/monsterCatalogue.js";
 import type { JsonObject } from "../../types/JsonObject.js";
 import { shorterBy } from "../events/weekendBoosts.js";
 
@@ -210,9 +210,20 @@ export const readHoused = (monsters: JsonObject | null | undefined): Record<stri
   return housed;
 };
 
-/** Seconds to hatch `id` at its academy level, at least 1. */
-const hatchSeconds = (id: string, levels: Readonly<Record<string, number>>): number =>
-  Math.max(1, Math.ceil(hatchTime(id, levelOf(levels, id)) ?? 1));
+/**
+ * The level `id` hatches at: its academy level, except an Inferno monster,
+ * which hatches at the Inferno Academy level its stack was paid at. In the
+ * main yard's HCC (13 Dec 2026, `hccInferno.ts`) that level lives in the
+ * Inferno yard's Academy, not in this yard's `academy` (whose `IC…` entries
+ * are Flash's leftovers at 1), so the catch-up needs no read of the Inferno
+ * row; on the Inferno yard it is that yard's Academy level when queued.
+ */
+export const hatchLevel = (levels: Readonly<Record<string, number>>, id: string, paid: number): number =>
+  isInfernoMonster(id) && paid > 0 ? Math.floor(paid) : levelOf(levels, id);
+
+/** Seconds to hatch `id` at {@link hatchLevel}, at least 1. */
+export const hatchSeconds = (id: string, levels: Readonly<Record<string, number>>, paid = 0): number =>
+  Math.max(1, Math.ceil(hatchTime(id, hatchLevel(levels, id, paid)) ?? 1));
 
 /** Housing space `id` takes at its academy level. */
 const spaceOf = (id: string, levels: Readonly<Record<string, number>>): number =>
@@ -264,7 +275,7 @@ export const readProduction = (
       return { id, monster, countdown: 0, stage: 2, paidLevel, queue };
     }
     // Stage 1 keeps its countdown; 3/4 (and a stray 0 with a monster) start afresh.
-    const fresh = found.stage === 1 ? countdown : hatchSeconds(monster, levels);
+    const fresh = found.stage === 1 ? countdown : hatchSeconds(monster, levels, paidLevel);
     return { id, monster, countdown: fresh, stage: 1, paidLevel, queue };
   });
 
@@ -404,7 +415,7 @@ export const simulateProduction = (
         Object.assign(hatchery, {
           monster: next.id,
           paidLevel: next.level,
-          countdown: shorterBy(hatchSeconds(next.id, levels), input.rush?.(t) ?? 0),
+          countdown: shorterBy(hatchSeconds(next.id, levels, next.level), input.rush?.(t) ?? 0),
           stage: 1,
         });
       }

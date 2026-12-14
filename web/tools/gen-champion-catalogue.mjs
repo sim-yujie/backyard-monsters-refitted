@@ -234,14 +234,23 @@ const champions = EXPECTED_IDS.map((id, index) => {
  * and feeding are here. G7 is the player's own Krampus, the Frozen
  * Wasteland's Ice Throne prize (owner, 8 Dec 2026), a basic champion who
  * takes the cage's one slot; the cage never raises him (`raisable` false).
- * His Map Room 2 recipes are Gorgo's, so any yard can feed him (PROPOSED).
+ * His food is his own, "the naughty list" (owner, 13 Dec 2026): Eye-ra,
+ * Vorg, Slimeattikus, Project X and Wormzer, monsters no other champion
+ * eats, at the same pace as the others (3/6/9/12/15 feeds), and his three
+ * level-6 bonus feeds are his 5>6 feed, like every champion's.
  */
 const REVAMP_CHAMPIONS = {
   G7: {
     role: "Frost Champion",
     description:
       "Won from the Ice Throne of the Frozen Wasteland, Krampus chills every enemy monster near him and freezes towers with his blows.",
-    feedsLike: "G1",
+    // C5 Eye-ra, C16 Vorg, C17 Slimeattikus, C11 Project X, C13 Wormzer.
+    feeds: [{ C5: 3 }, { C5: 2, C16: 2 }, { C16: 4, C17: 4 }, { C17: 6, C11: 5 }, { C11: 6, C13: 8 }],
+    bonusFeeds: [
+      { C11: 6, C13: 8 },
+      { C11: 6, C13: 8 },
+      { C11: 6, C13: 8 },
+    ],
   },
 };
 
@@ -249,7 +258,8 @@ for (const [id, extra] of Object.entries(REVAMP_CHAMPIONS)) {
   const stat = championStats[id];
   if (!stat) fail(CAGE, 0, `championStats.ts has no ${id}`);
   const props = stat.props;
-  const like = champions.find((one) => one.id === extra.feedsLike);
+  const feeds = recipes(0, id, "feeds", extra.feeds, 5);
+  const bonusFeeds = recipes(0, id, "bonusFeeds", extra.bonusFeeds, 3);
   champions.push({
     id,
     line: null,
@@ -277,8 +287,8 @@ for (const [id, extra] of Object.entries(REVAMP_CHAMPIONS)) {
     bonusSpeed: props.bonusSpeed,
     bonusRange: props.bonusRange,
     bonusBuffs: props.bonusBuffs,
-    feeds: like.feeds,
-    bonusFeeds: like.bonusFeeds,
+    feeds,
+    bonusFeeds,
     feedsAt: null,
   });
 }

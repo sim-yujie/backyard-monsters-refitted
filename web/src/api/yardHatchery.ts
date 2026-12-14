@@ -7,6 +7,8 @@ import {
   type OverdriveItem,
 } from "@/game/monsters/hatchPlan";
 import { isListedIn, monsterRealmOf, monsterWords } from "@/game/monsters/realm";
+import { infernoHatchOf } from "@/game/monsters/hccInferno";
+import { isInfernoMonster } from "@/game/monsters/monsterCatalogue";
 import {
   actionKey,
   type YardActionResult,
@@ -46,10 +48,12 @@ export interface HatcheryAddReport {
   added: number;
   /** How many were asked for. */
   requested: number;
-  /** Why it stopped short: no stack room, not enough goo, or null when all went in. */
+  /** Why it stopped short: no stack room, not enough goo (or Magma), or null when all went in. */
   stoppedBy: null | "queue" | "goo";
-  /** Goo charged. */
+  /** Goo charged; 0 for an Inferno monster on the main yard, which pays {@link HatcheryAddReport.magma}. */
   cost: { r4: number };
+  /** Magma charged from the Inferno purse: an Inferno monster in the main yard's HCC (`hccInferno.ts`). */
+  magma?: number;
 }
 
 /** `report` of `hatchery/remove`. */
@@ -60,6 +64,8 @@ export interface HatcheryRemoveReport {
   removed: number;
   /** Goo actually returned, after the storage cap. */
   refund: { r4: number };
+  /** Magma returned to the Inferno purse, after its cap: an Inferno monster on the main yard. */
+  magma?: number;
 }
 
 /** `report` of `hatchery/clear`. */
@@ -69,6 +75,8 @@ export interface HatcheryClearReport {
   removed: Record<string, number>;
   /** Goo actually returned, after the storage cap. */
   refund: { r4: number };
+  /** Magma returned to the Inferno purse, after its cap: Inferno monsters on the main yard. */
+  magma?: number;
 }
 
 /** `report` of `hatchery/finish`. */
@@ -166,6 +174,8 @@ export interface HccPresetSendReport {
   /** Monsters left out because they are locked, in preset order. */
   skipped: string[];
   cost: { r4: number };
+  /** Magma charged from the Inferno purse for Inferno monsters (main yard only). */
+  magma?: number;
 }
 
 /** One outpost on the level 3 HCC's yard list (beta 9). */
@@ -317,12 +327,29 @@ const refuse = (
 
 /**
  * The add's checks the client can see: an obtainable, unlocked monster of the
- * yard's realm (the Inferno roster in an Incubator) and a sane count.
+ * yard's realm (the Inferno roster in an Incubator), or on the main yard an
+ * Inferno monster its HCC offers (`hccInferno.ts`), and a sane count.
  */
-const addRefusal = (reader: YardStoreReader, monster: string, count: number): YardRefusal | null => {
+const addRefusal = (
+  reader: YardStoreReader,
+  target: HatchTarget,
+  monster: string,
+  count: number,
+): YardRefusal | null => {
   const realm = monsterRealmOf(reader.kind);
-  if (!isListedIn(monster, realm)) return refuse("badRequest", "That monster cannot be hatched.", { monster });
-  if (Number(reader.save.lockerdata?.[monster]?.t) !== 2) {
+  if (realm === "surface" && isInfernoMonster(monster)) {
+    if (reader.kind !== "main") {
+      return refuse("infernoMainYard", "Inferno monsters hatch only in your main yard.", { monster });
+    }
+    if (target !== "hcc") {
+      return refuse("infernoHcc", "Inferno monsters hatch only in the Hatchery Control Centre.", { monster });
+    }
+    if (infernoHatchOf(reader.save)[monster] === undefined) {
+      return refuse("locked", "Unlock that monster in the Inferno Strongbox first.", { monster });
+    }
+  } else if (!isListedIn(monster, realm)) {
+    return refuse("badRequest", "That monster cannot be hatched.", { monster });
+  } else if (Number(reader.save.lockerdata?.[monster]?.t) !== 2) {
     return refuse("locked", `Unlock that monster in the ${monsterWords(realm).locker} first.`, { monster });
   }
   if (!(Number.isInteger(count) && count >= 1 && count <= MAX_ADD)) {
@@ -347,7 +374,7 @@ export const hatcheryActions = (
     add: (target, monster, count) =>
       store.run({
         key: HatcheryKey.ADD,
-        check: (reader) => addRefusal(reader, monster, count),
+        check: (reader) => addRefusal(reader, target, monster, count),
         send: (_api, ...yard) =>
           remote(yard) ? api.add(target, monster, count, yard[0], true) : api.add(target, monster, count, ...yard),
       }),

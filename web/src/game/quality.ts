@@ -37,6 +37,7 @@
  */
 import { clearPrepareRescue } from "./maproom/prepareRescue";
 import { clearSafeMode, lowerQuality, safeModeCap } from "./safeMode";
+import { playerPickedSmoothSetting, smoothQualityCapAtLoad } from "./smooth/smoothMarks";
 import { isTouchDevice } from "./touchDevice";
 
 export type Quality = "high" | "medium" | "low";
@@ -240,7 +241,8 @@ export const setDeviceDefaultQuality = (level: Quality | null): void => {
 /**
  * The Quality in use: the player's choice, else the device's default
  * ({@link defaultQuality}); and never above safe mode's cap, while there is
- * one (`safeMode.ts`).
+ * one (`safeMode.ts`), nor the smoothness guard's Low as it stood when the
+ * page loaded (`smooth/smoothMarks.ts`, patch 11.6).
  */
 export const quality = (store: Storage | null = storage(), fallback: () => Quality = deviceDefaultQuality): Quality =>
   lowerQuality(ownQuality(store, fallback), mapCap);
@@ -251,7 +253,7 @@ export const quality = (store: Storage | null = storage(), fallback: () => Quali
  * was low, because the cap was already on when the line was written).
  */
 export const ownQuality = (store: Storage | null = storage(), fallback: () => Quality = deviceDefaultQuality): Quality =>
-  lowerQuality(qualityChoice(store) ?? fallback(), safeModeCap(store));
+  lowerQuality(lowerQuality(qualityChoice(store) ?? fallback(), safeModeCap(store)), smoothQualityCapAtLoad(store));
 
 /** Map Room 2's own cap while it is open (`maproom/prepareRescue.ts`, bug report 72), or null. */
 let mapCap: Quality | null = null;
@@ -288,6 +290,8 @@ export const setQuality = (level: Quality, store: Storage | null = storage()): v
   clearSafeMode(store);
   // Map Room 2's painted look gets another try on a device where its loading never finished (bug 72).
   clearPrepareRescue(store);
+  // The player's choice wins over the smoothness guard's Low and map steps (patch 11.6, `smooth/`).
+  playerPickedSmoothSetting("quality", store);
   for (const listener of listeners) listener(level);
 };
 

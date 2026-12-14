@@ -149,6 +149,11 @@ export interface ReplayInput {
    * did (`BattleOptions.footprintCells`).
    */
   readonly footprintCells?: boolean;
+  /**
+   * False leaves Fomor's "Aerial Defense first" habit the nudge it was before
+   * patch 11.4 (`BattleOptions.fomorAerialFirst`).
+   */
+  readonly fomorAerialFirst?: boolean;
 }
 
 /**
@@ -307,6 +312,7 @@ export const replayAttack = (input: ReplayInput): ReplayOutcome => {
     ...(input.powerlessKorath === true ? { powerlessKorath: true } : {}),
     ...(input.wallStopsChase === false ? { wallStopsChase: false } : {}),
     ...(input.footprintCells === false ? { footprintCells: false } : {}),
+    ...(input.fomorAerialFirst === false ? { fomorAerialFirst: false } : {}),
   };
 
   const battle = createBattle(yard, options);

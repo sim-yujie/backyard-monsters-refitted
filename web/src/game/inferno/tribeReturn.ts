@@ -14,3 +14,19 @@ export const backToInferno = (openMap: boolean): void => {
   setOwnYardTarget(INFERNO_YARD);
   if (openMap) setYardIntent({ kind: "infernoMap" });
 };
+
+/** Whether the Inferno yard opened next should open Moloch's Pit's window (beta 12). */
+let pitWanted = false;
+
+/** The way out of a pit floor's attack: down to the Inferno yard, with the pit's window open over it. */
+export const backToPit = (): void => {
+  setOwnYardTarget(INFERNO_YARD);
+  pitWanted = true;
+};
+
+/** Whether the pit's window was asked for; asked once. */
+export const takePitWanted = (): boolean => {
+  const wanted = pitWanted;
+  pitWanted = false;
+  return wanted;
+};

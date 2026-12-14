@@ -10,3 +10,4 @@ import "./plugins/checkpoint";
 import "./plugins/end";
 import "./plugins/practice";
 import "./plugins/descent";
+import "./plugins/wastelandStart";

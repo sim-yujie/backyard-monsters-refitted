@@ -10,6 +10,7 @@ import {
   descentLandingOf,
   playerLandingOf,
   tribeLandingOf,
+  pitLandingOf,
   type DescentLanding,
   type InfernoAmounts,
 } from "@/api/inferno";
@@ -29,13 +30,18 @@ import type { ResourceAmounts } from "@/game/combat/rules";
 import { playDescentResult } from "@/game/inferno/descentResult";
 import { RETURN_HOME } from "@/game/inferno/descentText";
 import { tribeOutcome } from "@/game/inferno/tribeMap";
+import { PIT_RETURN, pitOutcome } from "@/game/inferno/pitText";
 import { setMapFocus } from "@/game/maproom/mapFocus";
 import { takeoverGrantOf, type TakeoverKind } from "@/game/maproom/takeover";
 import { INFERNO_YARD, MAIN_YARD, outpostTarget } from "@/game/yard/ownYards";
 import { eventYardLandedOf } from "@/api/eventYards";
 import { noteEventYardLanded } from "@/game/eventYards/eventYardAttack";
 import { eventYardResult } from "@/ui/eventYards/yardEventUi";
-import { wastelandLandedOf } from "@/api/wastelandAttack";
+import { answerFrostmaw, wastelandLandedOf, type WastelandLanded } from "@/api/wastelandAttack";
+import { frostmawSaying, landingMoment } from "@/game/raid/frostmawVoice";
+import { yardWeakenedLines } from "@/game/raid/frostmawLines";
+import { frostmawDialogue } from "@/ui/frostmaw/frostmawDialogue";
+import { HELD_TITLE, heldSummary, heldWords, isWastelandHelp } from "@/game/wasteland/helperCap";
 import { noteWastelandLanded } from "@/game/wasteland/wastelandAttack";
 import { monsterName } from "@/ui/attack/ArmyPanel";
 import { EndAttackPanel, type SaveFailure, type SavedInfo } from "@/ui/attack/EndAttackPanel";
@@ -231,6 +237,8 @@ export interface EndPluginDeps {
   readonly nameOf?: (id: string) => string;
   /** The takeover routes; the real ones by default. */
   readonly takeover?: TakeoverCalls;
+  /** Sends the player's answer to Frostmaw after a Wasteland attack; the real route by default. */
+  readonly answerFrostmaw?: typeof answerFrostmaw;
 }
 
 /**
@@ -536,6 +544,34 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
     };
 
     /**
+     * Frostmaw's word on a landed Frozen Wasteland attack, once (owner, 12 Dec
+     * 2026: "after a battle is completed just like moloch's lines in the
+     * descent yards"): Moloch's popup with his face and line, over the end
+     * panel once both the landing and the panel are there.
+     */
+    let wastelandLanded: WastelandLanded | null = null;
+    let stopFrostmaw: (() => void) | null = null;
+    const playWasteland = (landed?: WastelandLanded | null): void => {
+      if (landed) wastelandLanded = landed;
+      if (!wastelandLanded || !panel || stopFrostmaw || tornDown || leaving) return;
+      const landedNow = wastelandLanded;
+      // The player's answer (owner, 13 Dec 2026): the server decides what it does (trash talk: the next
+      // yard is angry). A failed send changes nothing on screen: the battle is over either way.
+      const attackid = landedNow.attackid ?? Number(target.load?.attackid);
+      const send = deps.answerFrostmaw ?? answerFrostmaw;
+      const onAnswer = (pick: "trash" | "polite"): void => {
+        if (!Number.isSafeInteger(attackid) || attackid <= 0) return;
+        send(landedNow.baseid, attackid, pick).catch((err: unknown) => console.warn("Frostmaw's answer was not sent", err));
+      };
+      const moment = landingMoment(landedNow);
+      const saying = frostmawSaying(moment);
+      // A helper's line names the caller (owner, 13 Dec 2026).
+      const named = moment === "yardWeakened" ? { ...saying, lines: yardWeakenedLines(target.wasteland?.ownerName) } : saying;
+      const popup = frostmawDialogue(modal, named, onAnswer);
+      stopFrostmaw = () => popup.close();
+    };
+
+    /**
      * Why the attack saved no Repeat plan, or null: the server says the camp
      * was already damaged (patch 8.2), or a Map Room 2 camp was bombed with no
      * monster and no champion flung (the server keeps a plan from any fling,
@@ -564,7 +600,14 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
         noteEventYardLanded(yardLanded);
         if (yardLanded) eventExtra = eventYardResult(yardLanded);
       }
-      if (target.wasteland) noteWastelandLanded(wastelandLandedOf(response));
+      let held: SavedInfo["result"] = null;
+      if (target.wasteland) {
+        const landed = wastelandLandedOf(response);
+        noteWastelandLanded(landed);
+        playWasteland(landed);
+        // A helper's attack held at 89% (owner, 13 Dec 2026): the server's word on what the yard keeps.
+        if (landed?.capped) held = { title: HELD_TITLE, outcome: heldWords(landed.damage, target.wasteland?.ownerName), tone: "neutral" };
+      }
       const takeover = takeoverChanceOf(target, response, payload);
       const landing = infernoTribe ? tribeLandingOf(response) : null;
       const player = infernoPlayer ? playerLandingOf(response) : null;
@@ -585,7 +628,11 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
         ...(landing
           ? {
               inferno: {
-                result: tribeOutcome(landing.won),
+                // A pit floor (beta 12): cleared at 90%, with its milestone; never back.
+                result:
+                  target.pitFloor !== undefined
+                    ? pitOutcome(target.pitFloor, landing.damage, pitLandingOf(response))
+                    : tribeOutcome(landing.won),
                 taken: amountsOf(landing.loot) ?? none,
                 backAt: landing.respawnat > 0 ? landing.respawnat : null,
                 purse: amountsOf(landing.total) ?? none,
@@ -595,6 +642,7 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
         // A camp attack that did not become the Repeat attack plan (patch 8.2, 8.3).
         ...(missed ? { warn: missed } : {}),
         ...(yardLanded ? { result: eventYardOutcome(target.name, yardLanded.won, yardLanded.damage) } : {}),
+        ...(held ? { result: held } : {}),
         // A Descent fight the server's battle overruled: its outcome, not the screen's.
         ...(overruled
           ? {
@@ -720,8 +768,11 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
     const openPanel = (): void => {
       if (panel || tornDown) return;
       panel = new EndAttackPanel({
-        summary: summariseAttack(session),
+        // A helper never clears a friend's Wasteland yard: past 89% it reads as weakened (owner, 13 Dec 2026).
+        summary: heldSummary(summariseAttack(session), isWastelandHelp(target), target.wasteland?.ownerName),
         ...(descent || target.eventYard || target.wasteland ? { returnLabel: RETURN_HOME } : {}),
+        // A pit floor's way back is the pit's window (beta 12, `backToPit`).
+        ...(target.pitFloor !== undefined ? { returnLabel: PIT_RETURN } : {}),
         // Flash's Return Home went to the Inferno yard; Return to map opens the Inferno map over it.
         ...(fromInfernoYard(target) ? { home: { label: RETURN_HOME, onHome: () => goToOutpost(INFERNO_YARD) } } : {}),
         onReturn: () => {
@@ -741,6 +792,7 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
       });
       creditHud();
       playDescent();
+      playWasteland();
     };
 
     /** Opens the panel once nothing on screen is still playing out, or the wait runs out. */
@@ -795,6 +847,7 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
       offer?.destroy();
       offer = null;
       stopDescentResult?.();
+      stopFrostmaw?.();
       tornDown = true;
       page.window.removeEventListener("pagehide", onPageHide);
       unsubscribe();

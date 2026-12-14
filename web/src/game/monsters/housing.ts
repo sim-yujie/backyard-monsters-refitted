@@ -18,7 +18,7 @@ import { compareListOrder, housingSpace, monsterEntry, type MonsterEntry } from 
  *
  * On the Inferno yard (its save's `type` is `inferno`, Inferno WP 2.4) the
  * housing is its Compounds, the Housing Bunker type 128 at the Inferno's
- * 200/300/520/780/1140/1820 (`HOUSING.as:65`), and the expansion is the
+ * 200/300/520/780/1140/1500 (`HOUSING.as:65`, level 6 cut from 1,820 in beta 12), and the expansion is the
  * Inferno shop's `EXHI`, as the server counts them (`deriveHousingCapacity`).
  */
 

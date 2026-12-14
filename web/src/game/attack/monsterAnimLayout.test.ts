@@ -62,7 +62,7 @@ describe("applyLayout", () => {
     expect(applyLayout(POKEY, {})).toBe(POKEY);
   });
 
-  it("ships only the Bandito, Pokey, Bolt, Fink, Eye-ra, Fang, Ichi, Crabatron, Brain, D.A.V.E. (both skins), Project X, Wormzer, Zafreeti, Vorg, Teratorn, Octo-ooze, Rezghul, Slimeattikus (big and mini), Korath 5 and 6, Spurtz, Zagnoid, Malphus, Valgos, Balthazar, Grokus, Sabnox, King Wormzer and Krampus (its blow frame) layouts, so every other sheet is exactly the Flash table", () => {
+  it("ships only the Bandito, Pokey, Bolt, Fink, Eye-ra, Fang, Ichi, Crabatron, Brain, D.A.V.E. (both skins), Project X, Wormzer, Zafreeti, Vorg, Teratorn, Octo-ooze, Rezghul, Slimeattikus (big and mini), Korath 5 and 6, Spurtz, Zagnoid, Malphus, Valgos, Balthazar, Grokus, Sabnox, King Wormzer, Gobbard and Krampus (its blow frame) layouts, so every other sheet is exactly the Flash table", () => {
     expect(Object.keys(REPAINT_LAYOUTS).sort()).toEqual([
       "monsters/13.png",
       "monsters/14.v1.png",
@@ -73,6 +73,7 @@ describe("applyLayout", () => {
       "monsters/eyera.png",
       "monsters/fang.png",
       "monsters/fink.png",
+      "monsters/gobbard.png",
       "monsters/grokus.v2.png",
       "monsters/ichi.png",
       "monsters/korath_5.png",
@@ -501,6 +502,39 @@ describe("applyLayout", () => {
     expect(sheet.animations.attack?.first).toBe(7);
     expect((sheet.animations.attack?.first ?? 0) + (sheet.animations.attack?.count ?? 0)).toBe(12);
     expect(sheet.strikeFrame).toBe(2);
+  });
+
+  it("the Gobbard sheet (IC9, no Flash row) matches its 3D render, both looks, and blobs on attack frame 2", () => {
+    expect(MONSTER_SPRITES["IC9"]).toBeUndefined();
+    const sheet = spriteFor("IC9");
+    if (!sheet) throw new Error("no sprite for IC9");
+    const assets = resolve(__dirname, "../../../../server/public/assets/monsters");
+    const modern = readFileSync(resolve(assets, "gobbard-anim@4x.png"));
+    expect(modern.readUInt32BE(16)).toBe(sheet.width * 4);
+    expect(modern.readUInt32BE(20)).toBe(sheet.height * 4);
+    // The Classic look's 1x sheet has the very same layout, so it reads the same row.
+    const classic = readFileSync(resolve(assets, "gobbard.png"));
+    expect(classic.readUInt32BE(16)).toBe(sheet.width);
+    expect(classic.readUInt32BE(20)).toBe(sheet.height);
+    expect(sheet.file).toBe("monsters/gobbard.png");
+    expect(sheet.directions).toBe(30);
+    expect(sheet.directionOffset).toBe(0);
+    expect(sheet.shadow).toBeNull();
+    expect(sheet.width).toBe(64 * 30);
+    expect(sheet.width * 4).toBeLessThanOrEqual(8192);
+    expect(sheet.height).toBe(56 * 20);
+    expect(frameRect(sheet, 29, 19)).toEqual({ x: 29 * 64, y: 19 * 56, width: 64, height: 56 });
+    expect(sheet.anchorX).toBe(28);
+    expect(sheet.anchorY).toBe(37);
+    expect(sheet.animations.idle).toEqual({ first: 0, count: 1, ticksPerFrame: 8 });
+    expect(sheet.animations.walk).toEqual({ first: 1, count: 6, ticksPerFrame: 8 });
+    expect(sheet.animations.attack).toEqual({ first: 7, count: 5, ticksPerFrame: 4 });
+    expect(sheet.strikeFrame).toBe(2);
+    // The blob: eight 16 px spin frames at 1x (Classic), 64 px at 4x (Modern).
+    const blob = readFileSync(resolve(assets, "gobbard-blob@4x.png"));
+    expect([blob.readUInt32BE(16), blob.readUInt32BE(20)]).toEqual([8 * 64, 64]);
+    const blobClassic = readFileSync(resolve(assets, "gobbard-blob-classic.png"));
+    expect([blobClassic.readUInt32BE(16), blobClassic.readUInt32BE(20)]).toEqual([8 * 16, 16]);
   });
 
   it("the Grokus layout matches the animated PNG and keeps the octopus on its ground point", () => {

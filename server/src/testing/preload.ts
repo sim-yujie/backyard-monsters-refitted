@@ -21,6 +21,17 @@ process.env.ACHIEVEMENT_REWARDS = "off";
 process.env.INFERNO_ENABLED = "off";
 
 /*
+ * The server's drop check (patch 11.4, `config/CombatConfig.ts`
+ * `dropCheckConfig`) is off unless a test turns it on. The suite's attack
+ * logs drop where the golden fixtures put them, straight into
+ * `AttackSession.appendFling` past the tap rule, often on buildings: with the
+ * check on, every battle they pin would be another. The drop check's own
+ * tests turn it on (`dropCheckConfig.on = true`), and its proof against drops
+ * the game itself took (`combat/tappedDrops.test.ts`) checks every drop.
+ */
+process.env.COMBAT_DROP_CHECK = "off";
+
+/*
  * The bot level floor is its default, 25, unless a test sets it: a
  * developer's `BOTS_FLOOR_LEVEL` or `BOTS_TOTAL` in server/.env must not move
  * the bot tests (owner 3 Nov 2026).

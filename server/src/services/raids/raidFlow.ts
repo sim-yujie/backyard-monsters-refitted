@@ -29,7 +29,7 @@ import {
 import type { CompletedJob } from "../yard/catchUp.js";
 import { recordQuests } from "../quests/state.js";
 import { repairsDoneBy } from "../yard/catchUpRepairs.js";
-import { readPresenceMarks } from "../user/online.js";
+import { ATTACK_ONLINE_SECONDS, isOnline, readPresenceMarks } from "../user/online.js";
 import { fightSecondsOf, type RaidFightInput, type RaidFightOutcome } from "./raidFight.js";
 import { landRaid, landedResult, type RaidResult } from "./raidLanding.js";
 import { raidFighting, readFightLock } from "./raidLock.js";
@@ -52,6 +52,7 @@ import {
   withFightLock,
   withRaidOpened,
   withoutFightLock,
+  yardDamaged,
   TROJAN_TRIBE,
   type RaidPreference,
 } from "./raidSchedule.js";
@@ -85,7 +86,11 @@ import {
   raidOnInferno,
 } from "./infernoRaid.js";
 import { redis } from "../../server.js";
-import { landInfernoRaid } from "./infernoRaidLanding.js";
+import { landInfernoRaid, landPitRaid } from "./infernoRaidLanding.js";
+import { InfernoProgress } from "../../database/models/infernoprogress.model.js";
+import { progressRecordOf, readInfernoProgress } from "../inferno/infernoProgress.js";
+import { pitRaidWaiting, underHallLevelOf } from "../inferno/pit.js";
+import { isPitRaidPlan, planPitRaid } from "./pitRaid.js";
 import { housedDefenders } from "../base/combat/defenderForces.js";
 import { isWaveTribe } from "../events/waves/waveTribe.js";
 import { landWave } from "../events/waves/waveLanding.js";
@@ -132,6 +137,8 @@ export interface RaidView {
    * fought on the Inferno yard only; `tribe` is "Inferno".
    */
   readonly inferno?: true;
+  /** Moloch's pit raid (beta 12, `pitRaid.ts`): held with 90% standing, it opens the pit. */
+  readonly pit?: true;
 }
 
 /** What `/raid/start` answers: everything the client needs to play the fight the server fought. */
@@ -176,6 +183,7 @@ export const raidView = (raid: OpenRaid): RaidView => {
     ...(plan.champion ? { champion: { t: plan.champion.t, l: plan.champion.l } } : {}),
     ...(plan.frost ? { frost: true as const, ...(plan.mystery ? { mystery: true as const } : {}) } : {}),
     ...(raidOnInferno(raid) ? { inferno: true as const } : {}),
+    ...(isPitRaidPlan(raid.plan) ? { pit: true as const } : {}),
   };
 };
 
@@ -223,7 +231,8 @@ const raidCampsOf = async (em: EntityManager, save: Save, now: number): Promise<
  * `UpgradePortal` never looked at protection (`emergenceRaid.ts`).
  */
 const cancelWarningUnderProtection = async (em: EntityManager, user: User, raid: OpenRaid, now: number): Promise<boolean> => {
-  if (raid.phase !== "warning" || isEmergenceRaid(raid)) return false;
+  // Nor is the pit raid (beta 12): nothing is at stake but the pit.
+  if (raid.phase !== "warning" || isEmergenceRaid(raid) || isPitRaidPlan(raid.plan)) return false;
   const basesaveid = user.save?.basesaveid;
   if (basesaveid == null) return false;
   const fields = ["basesaveid", "userid", "protected", "storedata", "baseid_inferno"] as const;
@@ -497,6 +506,13 @@ const infernoRaidOnPing = async (
     readPresenceMarks(user.userid, now),
   ]);
   if (!scheduled || scheduled.userid !== user.userid) return undefined;
+  // Moloch's pit raid (beta 12) comes before his other raids, which wait
+  // until the pit is open.
+  const progress = await readInfernoProgress(em, user.userid);
+  if (progress.pitOpenedAt === null) {
+    const pit = await pitRaidOnPing(em, user, main, scheduled, marks, screen, now);
+    if (pit !== "notWaiting") return pit;
+  }
   // No buildings in this slice, so the damage gate waits for the full read.
   const early = infernoRaidDueCheck({
     save: {
@@ -592,6 +608,68 @@ const infernoRaidOnPing = async (
   });
   return raidView(raid);
 };
+
+/**
+ * Moloch's pit raid on a ping from the Inferno yard (beta 12, `pitRaid.ts`):
+ * "notWaiting" while the Under Hall is below 3 (the other raids go on as
+ * usual); otherwise the pit raid opens in its warning as soon as the player
+ * is on the Inferno yard with the Planner closed, the yard whole (repaired
+ * after a lost try) and nothing else fighting there, whatever the raid
+ * clock says. Neither protection nor the clock holds it back, and opening it
+ * does not touch the clock.
+ */
+const pitRaidOnPing = async (
+  em: EntityManager,
+  user: User,
+  main: Pick<Save, "aiattacks" | "basesaveid">,
+  scheduled: Pick<Save, "basesaveid" | "userid" | "attackid" | "attacks">,
+  marks: Awaited<ReturnType<typeof readPresenceMarks>>,
+  screen: RaidScreen,
+  now: number
+): Promise<RaidView | undefined | "notWaiting"> => {
+  const stored = await em.findOne(
+    Save,
+    { basesaveid: scheduled.basesaveid },
+    { fields: ["basesaveid", "userid", "type", "buildingdata"], refresh: true }
+  );
+  if (!stored || stored.userid !== user.userid) return undefined;
+  if (!pitRaidWaiting(NO_PIT_PROGRESS, underHallLevelOf(stored.buildingdata))) return "notWaiting";
+  // The cheap gates first; the whole row only once they pass.
+  if (!isOnline(marks, now, ATTACK_ONLINE_SECONDS)) return undefined;
+  if (screen.where !== "inferno" || screen.planner) return undefined;
+  if (isAttackActive(scheduled as Save) || raidFighting(main as Save, now)) return undefined;
+  if (await readOpenRaid(user.userid)) return undefined;
+  if (await emergenceHoldsRaids(em, user.userid, main as Save)) return undefined;
+  const whole = await em.findOne(Save, { basesaveid: scheduled.basesaveid }, { refresh: true });
+  if (!whole) return undefined;
+  if (yardDamaged(whole) || !repairsDoneBy(whole, Number(whole.savetime), now)) return undefined;
+
+  const seed = newSeed();
+  const plan = planPitRaid(seed, infernoYardLevel(whole));
+  const raid: OpenRaid = {
+    id: newRaidId(),
+    phase: "warning",
+    tribe: INFERNO_RAID_TRIBE,
+    plan,
+    seed,
+    attackAt: now + WARNING_SECONDS,
+    warned: 0,
+  };
+  if (!(await openRaid(user.userid, raid, now))) {
+    const other = await readOpenRaid(user.userid);
+    return other ? raidView(other) : undefined;
+  }
+  logger.info("Pit raid {id} warned for userid {userid}", {
+    event: "pit-raid-warning",
+    userid: user.userid,
+    id: raid.id,
+    seed,
+  });
+  return raidView(raid);
+};
+
+/** Progress with the pit sealed: {@link pitRaidWaiting} then reads the hall alone. */
+const NO_PIT_PROGRESS = progressRecordOf(null);
 
 /** The open raid with this id, in its warning; refused otherwise. */
 const openWarning = async (userid: number, raidId: unknown): Promise<OpenRaid> => {
@@ -710,7 +788,7 @@ const freezeYard = async (em: EntityManager, user: User, raid: OpenRaid, now: nu
     if (isAttackActive(locked)) throw raidRefusedErr("underAttack");
     // Protection bought during the warning: the raid is called off (`startRaid`),
     // but not Moloch's (`cancelWarningUnderProtection`).
-    if (boughtProtection(locked, now) && !isEmergenceRaid(raid)) return null;
+    if (boughtProtection(locked, now) && !isEmergenceRaid(raid) && !isPitRaidPlan(raid.plan)) return null;
     // A second start of this raid, sent before the first answered: both read
     // the warning, but the first already holds the yard.
     if (readFightLock(readSchedule(locked.aiattacks).fight)?.id === raid.id && raidFighting(locked, now)) {
@@ -1031,6 +1109,26 @@ const settleRaid = async (
       }
 
       const outcome = raid.outcome as RaidFightOutcome;
+      if (kind === "inferno" && isPitRaidPlan(raid.plan)) {
+        catchUpYard(locked, now);
+        syncInfernoCap(main, locked);
+        const landed = landPitRaid(locked, { id: raid.id, tribe: raid.tribe, startedAt: raid.startedAt ?? now, outcome });
+        // The pit's progress, in this transaction: a try counted, and the pit opened on a win.
+        const row =
+          (await tx.findOne(InfernoProgress, { userid: user.userid }, { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true })) ??
+          tx.create(InfernoProgress, { userid: user.userid });
+        const before = progressRecordOf(row).pitRaid;
+        row.pit_raid = { tries: before.tries + 1, lastAt: now, best: Math.max(before.best, landed.health) };
+        if (landed.pit.won && !row.pit_opened_at) row.pit_opened_at = new Date(now * 1000);
+        row.updated_at = new Date(now * 1000);
+        tx.persist(row);
+        await keepLandedResult(user.userid, landed).catch((err: unknown) =>
+          logger.warn(`Pit raid ${raid.id}'s result not kept for a late finish: ${(err as Error).message}`)
+        );
+        await tx.flush();
+        landedNow = { raid, outcome };
+        return { kind: "landed", result: landed };
+      }
       if (kind === "inferno") {
         catchUpYard(locked, now);
         syncInfernoCap(main, locked);

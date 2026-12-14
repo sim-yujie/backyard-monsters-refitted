@@ -1,0 +1,4 @@
+
+Ladder "DEEPSTONE -> SUNFORGE" (concept-deep-sun.png):
+- Level 4, DEEPSTONE: a block of teal-green stone (the Under Hall's teal stone) with a light top plane, simple broad bevels, few cracks; on top one thick deliberate teal stone RAMPART WEDGE (a sloped crest running across the top) on a sturdy base, entirely inside the footprint. Not a dark stone cube.
+- Level 5, SUNFORGE: a block of rich forged BRASS (warm gold, sharp bevels, strong face shading for weight, restrained corner reinforcement) with a substantial blackened steel collar ring on top: a round furnace mouth holding a raised bright orange-yellow molten pool that survives as a clear orange oval at game size. Keep the circular crown, no spikes. An expensive Inferno furnace, not a plain gold brick.

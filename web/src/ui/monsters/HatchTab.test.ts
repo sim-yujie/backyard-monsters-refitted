@@ -1116,6 +1116,53 @@ describe("HatchTab: with a Hatchery Control Centre", () => {
     expect(actions.add).toHaveBeenLastCalledWith("hcc", "C3", 3);
   });
 
+  /**
+   * Inferno monsters in the main yard's HCC (owner, 13 Dec 2026,
+   * `hccInferno.ts`): after the Descent, the grid lists the Strongbox's
+   * unlocked ones after an "Inferno" heading, priced in Magma, with the Magma
+   * block over Add. Before it (no `infernohatch`), nothing changes.
+   */
+  const infernoYard = (infernohatch: Record<string, number> | null = { IC1: 3, IC2: 2 }) =>
+    ({
+      ...hccYard(),
+      type: "main",
+      iresources: { r1: 0, r2: 0, r3: 0, r4: 30_000, r1max: 1, r2max: 1, r3max: 1, r4max: 100_000 },
+      ...(infernohatch ? { infernohatch } : {}),
+    }) as BaseLoadResponse;
+
+  it("lists the unlocked Inferno monsters after an Inferno heading, with the Magma block, and adds them to the HCC", async () => {
+    const { element, actions } = setup(infernoYard(), { buildingId: 10, monster: "IC1" });
+    const divider = element.querySelector<HTMLElement>(".hatch__divider")!;
+    expect(divider.textContent).toBe("Inferno");
+    // The heading comes after every surface tile and before the Inferno ones.
+    const items = [...element.querySelectorAll<HTMLElement>(".hatch-monster, .hatch__divider")];
+    const at = items.indexOf(divider);
+    expect(items.slice(at + 1).map((item) => item.classList.contains("hatch-monster--inferno"))).toEqual([true, true]);
+    expect(items.slice(0, at).some((item) => item.classList.contains("hatch-monster--inferno"))).toBe(false);
+    expect(monster(element, "IC1")).not.toBeNull();
+    expect(monster(element, "IC2")).not.toBeNull();
+    // Malphus (IC3) is not unlocked in the Strongbox: not offered.
+    expect(monster(element, "IC3")).toBeNull();
+
+    const magma = element.querySelector<HTMLElement>(".hatch-magma")!;
+    expect(magma.hidden).toBe(false);
+    expect(text(magma, ".hatch-magma__purse")).toMatch(/30,000 \/ 100,000/);
+    expect(magma.querySelector('[role="meter"]')!.getAttribute("aria-valuenow")).toBe("30000");
+
+    type(box(element), "2");
+    expect(text(magma, ".hatch-magma__add")).toMatch(/Spend.*4,000/);
+    addButton(element).click();
+    await flush();
+    expect(actions.add).toHaveBeenLastCalledWith("hcc", "IC1", 2);
+  });
+
+  it("before the Descent (no infernohatch) shows no Inferno heading, monsters or Magma block", () => {
+    const { element } = setup(infernoYard(null), { buildingId: 10 });
+    expect(element.querySelector(".hatch__divider")).toBeNull();
+    expect(element.querySelector(".hatch-monster--inferno")).toBeNull();
+    expect(element.querySelector<HTMLElement>(".hatch-magma")!.hidden).toBe(true);
+  });
+
   it("numbers no hatchery in the yard: the shared queue has none to choose", () => {
     const { markHatcheries } = setup(hccYard(), { buildingId: 10 });
     expect(markHatcheries).toHaveBeenCalled();

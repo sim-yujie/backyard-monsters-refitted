@@ -26,6 +26,7 @@ import { mayVisit } from "../friends/friendFlags.js";
 import { readFrostChain } from "../raids/frostChainStore.js";
 import { frostWindowAt } from "../raids/frostRaid.js";
 import {
+  HELPER_MAX_DAMAGE,
   WASTELAND_REFUSAL_WORDS,
   helperShinyFor,
   wastelandAfter,
@@ -60,8 +61,9 @@ import {
  *   earlier attacks. It takes the yard's lock: one attack at a time on one
  *   yard of one map, the owner's or a helping friend's.
  * - {@link landWastelandYard} in the landing's own transaction: writes what
- *   the yard keeps, or clears it; pays a helping friend's Shiny; marks the
- *   throne. Then lets the yard's lock go.
+ *   the yard keeps, or clears it (the owner only: a helping friend's attack
+ *   stops at 89%); pays a helping friend's Shiny; marks the throne. Then
+ *   lets the yard's lock go.
  * - {@link releaseWastelandYard} when an attack ends without landing (called
  *   off in its warning, the session lapsed).
  */
@@ -195,10 +197,16 @@ export const releaseWastelandYard = async (ownerId: number, baseid: string, atta
 
 /** What the landing gets back. */
 export interface WastelandLandingReport {
-  /** This attack cleared the yard. */
+  /** The yard's damage it keeps now, 0-100: a helper's held at `HELPER_MAX_DAMAGE`. */
+  readonly damage: number;
+  /** A helper's attack passed the cap: the yard is held at `HELPER_MAX_DAMAGE` for its owner to finish. */
+  readonly capped: boolean;
+  /** This attack cleared the yard (only ever the map's owner's). */
   readonly cleared: boolean;
   /** This attack cleared the Ice Throne: the owner may claim the Krampus. */
   readonly throneCleared: boolean;
+  /** This attack cleared the map's last yard (all 43 cleared). */
+  readonly mapCleared: boolean;
   /** Shiny paid to the helping attacker's main yard, cleared or not (already credited here: do not credit it again). */
   readonly helperShiny: number;
   /**
@@ -239,14 +247,16 @@ export const payWastelandClearPrize = async (
 
 /**
  * In an attack's landing, inside its transaction: what the fight left on the
- * yard (`wasteland.ts` `wastelandAfter`). A helping friend whose attack added
- * at least the run's `helperMinDamage` points of damage itself (the yard's
- * damage after, less what it kept from earlier attacks) or cleared it is paid
- * the run's Shiny (`helperShinyFor`), credited to their main yard here as an
- * addition.
+ * yard (`wasteland.ts` `wastelandAfter`). A helping friend's attack never
+ * clears it: the yard keeps at most `HELPER_MAX_DAMAGE` (owner, 13 Dec 2026),
+ * so the clear, its prize and the Throne's Krampus are the owner's alone. A
+ * helper whose attack added at least the run's `helperMinDamage` points of
+ * damage itself (the fight's damage at its end, less what the yard kept from
+ * earlier attacks) is paid the run's Shiny (`helperShinyFor`), credited to
+ * their main yard here as an addition.
  *
- * @param damage - The yard's damage at the attack's end, 0-100, counting what earlier attacks left.
- * @param health - The yard's `buildinghealthdata` at the end.
+ * @param damage - The yard's damage at the attack's end as the fight left it, 0-100, counting what earlier attacks left.
+ * @param health - The yard's `buildinghealthdata` to keep: for a helper past the cap, already held back (`helperCap.ts`).
  * @param monsters - Its defenders left, or undefined to keep what it had.
  * @param loot - What this attack took.
  */
@@ -268,8 +278,10 @@ export const landWastelandYard = async (
   const record = await lockWasteland(em, ownerId, runStart);
   // What earlier attacks left, for the helper's own share; null: cleared before this attack landed (a race).
   const damageBefore = record.cleared[baseid] !== undefined ? null : (record.yards[baseid]?.damage ?? 0);
+  const help = attackerId !== ownerId;
   const landing = wastelandAfter(record, {
     baseid,
+    help,
     damage: args.damage,
     health: args.health,
     loot: args.loot,
@@ -279,14 +291,13 @@ export const landWastelandYard = async (
   if (landing.record !== record) await writeWasteland(em, ownerId, landing.record);
 
   let helperShiny = 0;
-  if (attackerId !== ownerId && damageBefore !== null) {
+  if (help && damageBefore !== null) {
     const numbers = frostRunOf(runStart) ?? DEFAULT_NUMBERS;
     const facts = await helperPaidFacts(em, attackerId, ownerId, runStart, baseid, now, dayOf(frostRunOf(runStart)));
     const shiny = helperShinyFor(numbers, {
       isHelp: true,
       damageBefore,
       damageAfter: Math.max(0, Math.min(100, args.damage)),
-      cleared: landing.cleared,
       ...facts,
     });
     if (shiny > 0 && (await recordHelp(em, attackerId, ownerId, runStart, baseid, shiny, now))) {
@@ -297,5 +308,15 @@ export const landWastelandYard = async (
   // The owner clearing their own yard: the ring's prize (a clear is written once, under the record's lock).
   const prize = attackerId === ownerId && landing.cleared ? await payWastelandClearPrize(em, ownerId, runStart, baseid) : NO_PRIZE;
   await releaseWastelandYard(ownerId, baseid, attackerId);
-  return { cleared: landing.cleared, throneCleared: landing.throneCleared, helperShiny, prize };
+  const fought = Math.max(0, Math.min(100, Math.floor(args.damage)));
+  const capped = help && fought > HELPER_MAX_DAMAGE;
+  return {
+    damage: capped ? HELPER_MAX_DAMAGE : fought,
+    capped,
+    cleared: landing.cleared,
+    throneCleared: landing.throneCleared,
+    mapCleared: landing.mapCleared,
+    helperShiny,
+    prize,
+  };
 };

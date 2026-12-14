@@ -316,6 +316,24 @@
   }
 }
 
+/* Neither the usual spot nor the top clears the target (a phone on its side,
+   the Build menu's tabs): the bottom edge. Two classes, to win over the
+   phone rules above. */
+.guide-bob.guide-bob--low {
+  top: auto;
+  bottom: var(--space-2);
+}
+
+/* Still on the target: a tap goes through the bubble to it; only Bob's own
+   buttons keep the pointer (tutorial-mobile, 13 Dec 2026). */
+.guide-bob--through .guide-bob__speech {
+  pointer-events: none;
+}
+
+.guide-bob--through button {
+  pointer-events: auto;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .guide-arrow__hand,
   .guide-spotlight__ring {

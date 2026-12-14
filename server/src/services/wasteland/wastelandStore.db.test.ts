@@ -132,12 +132,12 @@ describe.skipIf(!dbName)("the Frozen Wasteland on a real database", () => {
       em().transactional((tx) =>
         landWastelandYard(tx, { attackerId: OWNER, ownerId: OWNER, runStart: RUN, baseid: "301", damage, health, loot: { ...NO_LOOT, r1: 10 }, now: NOW })
       );
-    expect(await land(50, { "3": 100 })).toEqual({ cleared: false, throneCleared: false, helperShiny: 0, prize: { glimmers: 0, shiny: 0 } });
+    expect(await land(50, { "3": 100 })).toEqual({ damage: 50, capped: false, cleared: false, throneCleared: false, mapCleared: false, helperShiny: 0, prize: { glimmers: 0, shiny: 0 } });
     const again = await wastelandAttackGate(em(), { attackerId: OWNER, ownerId: OWNER, baseid: "301", now: NOW, window: WINDOW });
     expect(again.kept).toEqual({ health: { "3": 100 }, looted: { r1: 10, r2: 0, r3: 0, r4: 0 }, damage: 50 });
     // The owner's own clear of a Drift yard pays its 10 Glimmers, once (owner, 11 Dec 2026).
-    expect(await land(95, {})).toEqual({ cleared: true, throneCleared: false, helperShiny: 0, prize: { glimmers: 10, shiny: 0 } });
-    expect(await land(95, {})).toEqual({ cleared: false, throneCleared: false, helperShiny: 0, prize: { glimmers: 0, shiny: 0 } });
+    expect(await land(95, {})).toEqual({ damage: 95, capped: false, cleared: true, throneCleared: false, mapCleared: false, helperShiny: 0, prize: { glimmers: 10, shiny: 0 } });
+    expect(await land(95, {})).toEqual({ damage: 95, capped: false, cleared: false, throneCleared: false, mapCleared: false, helperShiny: 0, prize: { glimmers: 0, shiny: 0 } });
     const coins = await sql<{ amount: number; award_key: string }>(`SELECT amount, award_key FROM bym.event_coin_log WHERE userid = ?`, [OWNER]);
     expect(coins).toEqual([{ amount: 10, award_key: `wasteland:${RUN}:301` }]);
     expect((await readWasteland(em(), OWNER)).cleared["301"]).toBe(NOW);
@@ -157,7 +157,7 @@ describe.skipIf(!dbName)("the Frozen Wasteland on a real database", () => {
     });
   });
 
-  test("Call for help: friends see it, a stranger may not attack, a friend's clear pays Shiny once", async () => {
+  test("Call for help: friends see it, a stranger may not attack; a friend's 92% is held at 89%, pays Shiny, and the caller clears it", async () => {
     await em().transactional(async (tx) => {
       const record = await lockWasteland(tx, OWNER, RUN);
       await writeWasteland(tx, OWNER, { ...record, call: { baseid: "304", at: NOW } });
@@ -173,10 +173,22 @@ describe.skipIf(!dbName)("the Frozen Wasteland on a real database", () => {
     const report = await em().transactional((tx) =>
       landWastelandYard(tx, { attackerId: FRIEND, ownerId: OWNER, runStart: RUN, baseid: "304", damage: 92, health: {}, loot: NO_LOOT, now: NOW })
     );
-    // The helper's Shiny only: no clear prize for a friend, and none for the owner either.
-    expect(report).toEqual({ cleared: true, throneCleared: false, helperShiny: 5, prize: { glimmers: 0, shiny: 0 } });
+    // The helper's Shiny only (owner, 13 Dec 2026): the yard is held at 89%, nothing is cleared, no prize yet.
+    expect(report).toEqual({ damage: 89, capped: true, cleared: false, throneCleared: false, mapCleared: false, helperShiny: 5, prize: { glimmers: 0, shiny: 0 } });
     expect(await sql(`SELECT 1 FROM bym.event_coin_log WHERE userid IN (${list})`)).toEqual([]);
     expect(await credits(FRIEND)).toBe(before + 5);
+    const held = await readWasteland(em(), OWNER);
+    expect(held.cleared["304"]).toBeUndefined();
+    expect(held.yards["304"]?.damage).toBe(89);
+    expect(held.call).toEqual({ baseid: "304", at: NOW });
+
+    // The caller starts from the 89% and lands the final blow: the clear, its prize and the call's end are theirs.
+    const grant = await wastelandAttackGate(em(), { attackerId: OWNER, ownerId: OWNER, baseid: "304", now: NOW, window: WINDOW });
+    expect(grant.kept?.damage).toBe(89);
+    const final = await em().transactional((tx) =>
+      landWastelandYard(tx, { attackerId: OWNER, ownerId: OWNER, runStart: RUN, baseid: "304", damage: 90, health: {}, loot: NO_LOOT, now: NOW })
+    );
+    expect(final).toMatchObject({ damage: 90, capped: false, cleared: true, helperShiny: 0 });
     const after = await readWasteland(em(), OWNER);
     expect(after.cleared["304"]).toBe(NOW);
     expect(after.call).toBeNull();
@@ -207,8 +219,8 @@ describe.skipIf(!dbName)("the Frozen Wasteland on a real database", () => {
     // 29% to 49%: 20 points: paid, though the yard stands.
     expect(await land(49)).toMatchObject({ cleared: false, helperShiny: 5 });
     expect(await credits(FRIEND)).toBe(start + 5);
-    // 49% to 95%: the clear, but this yard has paid this friend already.
-    expect(await land(95)).toMatchObject({ cleared: true, helperShiny: 0 });
+    // 49% to 95% in the fight: held at 89%, and this yard has paid this friend already.
+    expect(await land(95)).toMatchObject({ damage: 89, capped: true, cleared: false, helperShiny: 0 });
     expect(await credits(FRIEND)).toBe(start + 5);
     expect(await sql(`SELECT baseid, shiny FROM bym.frostmaw_wasteland_help WHERE helper_userid = ?`, [FRIEND])).toEqual([{ baseid: "304", shiny: 5 }]);
   });

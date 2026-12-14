@@ -48,7 +48,7 @@ import { concealTraps, countedBuildings } from "@/game/attack/trapReveal";
 import { consumeRaidRun, raidSpawnsUntil, raidTarget, type RaidRun } from "@/game/raid/raidSession";
 import { MOLOCH_RAID_TITLE, MOLOCH_RAIDERS } from "@/game/inferno/emergenceText";
 import { isMolochRaid } from "@/game/inferno/molochRaid";
-import { backToInferno } from "@/game/inferno/tribeReturn";
+import { backToInferno, backToPit } from "@/game/inferno/tribeReturn";
 import { raidTribeTitle } from "@/game/raid/frostRaid";
 import { setFrostSnow } from "@/game/raid/frostSnow";
 import { Camera } from "@/game/Camera";
@@ -112,6 +112,7 @@ import { setScreenTune } from "@/game/sound/sound";
 // push never lands in a module still being evaluated.
 import { ATTACK_PLUGINS, type AttackMounts, type AttackPlugin } from "@/game/attack/attackPlugins";
 import "@/game/attack/plugins";
+import { heldCounter, isWastelandHelp } from "@/game/wasteland/helperCap";
 
 export { ATTACK_PLUGINS, type AttackMounts, type AttackPlugin };
 
@@ -633,6 +634,12 @@ export class AttackScene implements Scene {
       notices: this.notices,
       goToMap: () => {
         // A Moloch tribe's or an Inferno player's map is the Inferno's, over the Inferno yard (WP 2.10, 3.5).
+        // A pit floor's way back is the pit's window, over the Inferno yard (beta 12).
+        if (target.pitFloor !== undefined) {
+          backToPit();
+          context.goTo(SceneName.YARD);
+          return;
+        }
         if (fromInfernoYard(target)) {
           backToInferno(true);
           context.goTo(SceneName.YARD);
@@ -1102,7 +1109,7 @@ export class AttackScene implements Scene {
       return;
     }
     // The fight goes on behind the Retreat question: its damage keeps up with the strip's.
-    if (this.retreatLine) this.retreatLine.textContent = keptText(this.presentation.damageShown(state));
+    if (this.retreatLine) this.retreatLine.textContent = keptText(this.shownDamage(state));
   }
 
   /**
@@ -1180,6 +1187,16 @@ export class AttackScene implements Scene {
     this.renderer.setLife(next);
   }
 
+  /**
+   * The damage the strip and the Retreat question show: what the screen has
+   * dealt (#148), held at 89% in a helper's battle on a friend's called
+   * Wasteland yard (owner, 13 Dec 2026: the counter never shows more than
+   * the end panel; `game/wasteland/helperCap.ts`).
+   */
+  private shownDamage(state: AttackSessionState): number {
+    return heldCounter(this.presentation.damageShown(state), isWastelandHelp(this.target));
+  }
+
   private refreshStrip(state: AttackSessionState): void {
     if (this.clock) {
       // The countdown, then the retreat grace, labelled and counted down (#149).
@@ -1190,8 +1207,8 @@ export class AttackScene implements Scene {
       this.clock.classList.toggle("attack-strip__clock--grace", reading.grace);
       this.clock.setAttribute("aria-live", reading.warning ? "polite" : "off");
     }
-    // What the screen has dealt, not what the engine has booked (#148).
-    const damageShown = this.presentation.damageShown(state);
+    // What the screen has dealt, not what the engine has booked (#148); a helper's held at 89%.
+    const damageShown = this.shownDamage(state);
     // A defence replay reads the defender's side, and ends on the stored figures (#362).
     const readout = isDefenceWatch(this.watchRun)
       ? defenceReadout(
@@ -1304,7 +1321,7 @@ export class AttackScene implements Scene {
     }
     // "Retreat now?", "The attack ends now.", the wall and "35% kept"
     // (less-text job 8), "Keep fighting" or "Retreat".
-    const kept = retreatKeptLine(this.presentation.damageShown(state));
+    const kept = retreatKeptLine(this.shownDamage(state));
     this.confirm = confirmPanel({
       title: RETREAT_TITLE,
       message: retreatMessage(goingTo),
@@ -1362,7 +1379,8 @@ export class AttackScene implements Scene {
     before?.();
     // A Moloch tribe or an Inferno player is left for the Inferno: its yard, or its map over it (WP 2.10, 3.5).
     if (fromInfernoYard(this.target) && (scene === SceneName.MAP || scene === SceneName.YARD)) {
-      backToInferno(scene === SceneName.MAP);
+      if (this.target?.pitFloor !== undefined && scene === SceneName.MAP) backToPit();
+      else backToInferno(scene === SceneName.MAP);
       context.goTo(SceneName.YARD);
       return;
     }

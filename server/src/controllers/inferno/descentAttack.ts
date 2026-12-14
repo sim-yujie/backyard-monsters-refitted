@@ -36,6 +36,7 @@ import { readRowlessCheckpoint, rowlessKindOf } from "../../services/base/rowles
 import { requirePageRules, stampOf } from "../../services/base/combat/rulesStamp.js";
 import { startInfernoPlayerAttack, type InfernoPlayerAttackStart } from "./playerAttack.js";
 import { startInfernoTribeAttack, type InfernoTribeAttackStart } from "./tribeAttack.js";
+import { startPitAttack, type PitAttackStart } from "./pitAttack.js";
 
 /**
  * `POST /bm/inferno/attack/start` (`docs/design/inferno.md` §3.2, WP 1.11):
@@ -169,7 +170,7 @@ export const startDescentAttack = async (
   };
 };
 
-/** Kind `"descent"` here, kind `"tribe"` in `tribeAttack.ts`, kind `"player"` in `playerAttack.ts`. */
+/** Kind `"descent"` here, kind `"tribe"` in `tribeAttack.ts`, kind `"pit"` in `pitAttack.ts`, kind `"player"` in `playerAttack.ts`. */
 export const infernoAttackStart: KoaController = async (ctx) => {
   requireInfernoEnabled();
   const body = (ctx.request.body ?? {}) as { kind?: unknown; baseid?: unknown };
@@ -177,7 +178,7 @@ export const infernoAttackStart: KoaController = async (ctx) => {
   // read or spent (owner's fix 1, 23 Nov 2026, `rulesStamp.ts`).
   requirePageRules(ctx, ctx.authUser, stampOf(body), `inferno:${String(body.kind)}`);
   const baseid = String(body.baseid ?? "");
-  let start: DescentAttackStart | InfernoTribeAttackStart | InfernoPlayerAttackStart;
+  let start: DescentAttackStart | InfernoTribeAttackStart | InfernoPlayerAttackStart | PitAttackStart;
   // A player attack the caller left is closed first: a new attack never
   // undoes the last one (`infernoPlayerFinalise.ts`).
   await closeInfernoPlayerAttacksOf(ctx.authUser.userid, `attack-start:${String(body.kind)}`);
@@ -192,6 +193,7 @@ export const infernoAttackStart: KoaController = async (ctx) => {
   }
   if (body.kind === "descent") start = await startDescentAttack(postgres.em, ctx.authUser, baseid, getCurrentDateTime());
   else if (body.kind === "tribe") start = await startInfernoTribeAttack(postgres.em, ctx.authUser, baseid, getCurrentDateTime());
+  else if (body.kind === "pit") start = await startPitAttack(postgres.em, ctx.authUser, baseid, getCurrentDateTime());
   else if (body.kind === "player") start = await startInfernoPlayerAttack(postgres.em, ctx.authUser, baseid, getCurrentDateTime());
   else throw infernoAttackRefusedErr("kindNotReady");
 
