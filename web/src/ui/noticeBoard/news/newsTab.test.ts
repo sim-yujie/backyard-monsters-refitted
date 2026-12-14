@@ -83,15 +83,20 @@ afterEach(() => {
 });
 
 describe("the News tab's posters", () => {
-  it("puts What's new first, then the announcements, then the past updates", () => {
-    const posters = newsPosters([announcement({ id: 2, imageIds: [5] }), announcement()], false, [release("12"), release("11")]);
+  it("puts a gift to claim first, then What's new, the other announcements and the past updates", () => {
+    const posters = newsPosters(
+      [announcement({ id: 2, imageIds: [5] }), announcement(), announcement({ id: 8, shiny: 5 })],
+      false,
+      [release("12"), release("11")],
+    );
     expect(posters.map((one) => [one.id, one.kind, one.newKey ?? null])).toEqual([
+      ["news-8", "gift", "news:8"],
       ["whats-new", "whatsnew", "whatsnew:12"],
       ["news-2", "notice", "news:2"],
       ["news-7", "notice", "news:7"],
       ["past-updates", "past", null],
     ]);
-    expect(posters[1]!.size).toBe("wide");
+    expect(posters[2]!.size).toBe("wide");
   });
 
   it("marks the release seen once when its newspaper is shown, as the pop-up did", () => {
@@ -102,7 +107,7 @@ describe("the News tab's posters", () => {
     expect(seen.versions).toEqual(["12"]);
     expect(body.querySelector(".nb-paper__headline")?.textContent).toBe("Card 0");
     expect(body.querySelectorAll(".nb-paper__small").length).toBe(3);
-    expect(body.textContent).toContain("Read all 4");
+    expect(body.textContent).toContain("Read");
   });
 
   it("dismisses an announcement once when its poster is shown, not one dismissed already", () => {

@@ -1,6 +1,7 @@
 import type { EventView } from "@/api/events";
 import { countdownText, type CountdownTimes } from "@/game/events/eventsModel";
 import { brukkargPicture } from "@/game/maproom/tribeAvatars";
+import { artUrl } from "@/artUrl";
 import { championPortrait, monsterPortrait } from "@/game/portraits";
 import { waveFeed } from "@/game/waves/waveFeed";
 import { el } from "@/ui/dom";
@@ -130,3 +131,27 @@ export const countdownLine = (times: CountdownTimes, now: number): HTMLElement =
 
 /** The UTC day number of a unix time: the day part of a daily NEW key. */
 export const utcDay = (unixSeconds: number): number => Math.floor(unixSeconds / 86_400);
+
+/**
+ * A template band for a poster that is not an event of the list (the
+ * weekend, the Rookie Pass) until its painted art lands: the game's own
+ * pictures on a band in the poster's colours, `stamp` (its "-30%", "-1h")
+ * slapped on the right.
+ */
+export const featureBand = (
+  kind: "weekend" | "rookie",
+  middle: HTMLElement,
+  stamp: string,
+  classic: boolean,
+): HTMLElement => {
+  const band = el("div", `nb-ev__banner nb-ev__band nb-ev__band--template nb-ev__band--${kind}`);
+  const left =
+    kind === "weekend"
+      ? posterPicture(artUrl(classic ? "/assets/popups/build.png" : "/assets/popups/build.v2.png"), "nb-ev__band-monster nb-ev__band-worker")
+      : posterPicture(monsterPortrait("C1", "icon"), "nb-ev__band-monster nb-ev__band-monster--l");
+  const right = kind === "rookie" ? [posterPicture(monsterPortrait("C2", "icon"), "nb-ev__band-monster nb-ev__band-monster--r")] : [];
+  const box = el("span", "nb-ev__band-middle");
+  box.append(middle);
+  band.append(left, box, ...right, el("span", `nb-weekend__pct nb-ev__band-stamp`, stamp));
+  return band;
+};

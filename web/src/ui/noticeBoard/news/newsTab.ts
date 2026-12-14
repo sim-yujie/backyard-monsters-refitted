@@ -155,7 +155,7 @@ const whatsNewPoster = (release: ChangelogRelease): PosterSpec => ({
       more.append(small);
     }
     if (more.childElementCount > 0) body.append(more);
-    body.append(posterButton(release.cards.length > 1 ? `Read all ${release.cards.length}` : "Read", open, "ghost"));
+    body.append(posterButton("Read", open, "ghost"));
     return body;
   },
 });
@@ -282,9 +282,13 @@ const showingNews = (ctx: BoardContext): boolean => ctx.mounts.overlay.modal.que
 export const newsPosters = (list: readonly Announcement[] | null, failed: boolean, releases: readonly ChangelogRelease[] = CHANGELOG): PosterSpec[] => {
   const posters: PosterSpec[] = [];
   const [latest, ...older] = releases;
+  // A gift still to claim goes first, where it cannot be missed (astra stand-in, 14 Dec 2026).
+  const waiting = (item: Announcement): boolean => giftOf(item) !== null && item.claimed !== true;
+  const items = list ?? [];
+  items.filter(waiting).forEach((item) => posters.push(announcementPoster(item, 1)));
   if (latest) posters.push(whatsNewPoster(latest));
-  if (list) list.forEach((item, index) => posters.push(announcementPoster(item, index)));
-  else if (failed && boardCtx) posters.push(statusPoster(boardCtx));
+  items.filter((item) => !waiting(item)).forEach((item, index) => posters.push(announcementPoster(item, index)));
+  if (!list && failed && boardCtx) posters.push(statusPoster(boardCtx));
   const past = pastPoster(older);
   if (past) posters.push(past);
   return posters;
