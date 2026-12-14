@@ -13,6 +13,7 @@ import {
   samplesOf,
 } from "./checkReplay.js";
 import { ROBOT_LIKE_SCORE, scoreCursor } from "./cursorScore.js";
+import recorded from "./fixtures/recordedReplays.json" with { type: "json" };
 
 /**
  * The picture check's cursor replay (beta 12): what is accepted, what is
@@ -207,5 +208,19 @@ describe("the robot-like cursor score", () => {
     expect(score.score).toBeLessThan(ROBOT_LIKE_SCORE);
     const human = handLike();
     expect(scoreCursor({ ...human.replay, in: "t", m: [] }, SPOTS, human.taps).score).toBe(0);
+  });
+
+  test("two answers recorded in a real game (Playwright, 14 Dec 2026): the hand-like one is clean, the jumping script is robot-like", () => {
+    const byName = Object.fromEntries(
+      (recorded as { name: string; spots: Spot[]; taps: [number, number][]; replay: unknown }[]).map((r) => [r.name, r]),
+    );
+    for (const name of ["hand", "script"]) {
+      const r = byName[name]!;
+      const { replay, refused } = readReplay(r.replay);
+      expect(refused).toBeNull();
+      const score = scoreCursor(replay!, r.spots, r.taps);
+      if (name === "hand") expect(score.score).toBe(0);
+      else expect(score.score).toBeGreaterThanOrEqual(ROBOT_LIKE_SCORE);
+    }
   });
 });

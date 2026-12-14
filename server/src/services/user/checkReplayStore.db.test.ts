@@ -104,7 +104,7 @@ describe.skipIf(!dbName)("picture check replays on a real database", () => {
     ]);
     const full = await readCheckReplay(em, list[1]!.id);
     expect(full?.replay).toEqual(row().replay);
-    expect(full?.spots).toEqual(row().spots);
+    expect(full?.spots).toEqual([...row().spots]);
     expect(full?.tapList).toEqual([
       [82, 73],
       [255, 158],
