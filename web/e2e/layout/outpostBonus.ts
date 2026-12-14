@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { closeAll } from "./game";
+import { closeAll, tapYardMiddle } from "./game";
 import type { Profile } from "./profiles";
 
 /**
@@ -200,6 +200,87 @@ export const checkOutpostBonus = async (page: Page, profile: Profile): Promise<s
         const remove = (globalThis as Record<string, unknown>)["__outpostBonusRemove"];
         if (typeof remove === "function") (remove as () => void)();
         document.querySelector(".layout-check-notice")?.remove();
+      })
+      .catch(() => undefined);
+  }
+  return null;
+};
+
+/**
+ * Bug #99 (live report, 13 Dec 2026): a building's side panel opened under
+ * the open bonus panel, which hid its name, its close and its first lines.
+ * Measured in the page: with a building's panel open the bonus panel is
+ * folded to its header, the two do not cross, and the side panel's close
+ * and title take a press at their middle.
+ */
+const besidePanel = (tolerance: number): string[] => {
+  const bonus = document.querySelector<HTMLElement>(".outpost-bonus__panel");
+  const side = document.querySelector<HTMLElement>(".overlay__layer .building-panel");
+  if (!bonus || !side) return [bonus ? "no building panel" : "no bonus panel"];
+  const problems: string[] = [];
+  if (!bonus.classList.contains("outpost-bonus__panel--collapsed"))
+    problems.push("the bonus panel stays open beside a building's panel");
+  const a = bonus.getBoundingClientRect();
+  const b = side.getBoundingClientRect();
+  const fmt = (r: DOMRect): string => `${Math.round(r.left)},${Math.round(r.top)} to ${Math.round(r.right)},${Math.round(r.bottom)}`;
+  if (a.left < b.right - tolerance && a.right > b.left + tolerance && a.top < b.bottom - tolerance && a.bottom > b.top + tolerance)
+    problems.push(`the bonus panel covers the building's panel (${fmt(a)} over ${fmt(b)})`);
+  const parts: [string, HTMLElement | null][] = [
+    ["close", side.querySelector<HTMLElement>('button[aria-label^="Close"]')],
+    ["title", side.querySelector<HTMLElement>(".panel__title")],
+  ];
+  for (const [name, element] of parts) {
+    if (!element || element.getClientRects().length === 0) continue;
+    const r = element.getBoundingClientRect();
+    const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+    if (!hit || !element.contains(hit)) {
+      const by = hit ? `${hit.tagName.toLowerCase()}.${String(hit.className).split(" ")[0]}` : "nothing";
+      problems.push(`the building panel's ${name} is covered by ${by} at its middle`);
+    }
+  }
+  return problems;
+};
+
+/**
+ * The busiest bonus panel, open, then a building's side panel opened by a
+ * blind tap on the yard's middle: the bonus folds out of its way and opens
+ * again when the side panel shuts (bug #99). The reason when it cannot run, else null.
+ */
+export const checkOutpostBonusBesidePanel = async (page: Page, profile: Profile): Promise<string | null> => {
+  await closeAll(page);
+  const placed = await page.evaluate(() => {
+    const hook = (globalThis as Record<string, unknown>)["__outpostBonusPreview"];
+    if (typeof hook !== "function") return false;
+    const remove = (hook as () => (() => void) | null)();
+    (globalThis as Record<string, unknown>)["__outpostBonusRemove"] = remove;
+    return remove !== null;
+  });
+  if (!placed) return "no __outpostBonusPreview hook (not a layout-check build) or no corner HUD";
+  try {
+    await page.waitForTimeout(300);
+    if (!(await tapYardMiddle(page, profile)))
+      return "no building under the middle of the screen (the yard is a canvas; the tap is blind)";
+    await page.waitForTimeout(400);
+    const problems = await page.evaluate(besidePanel, TOLERANCE);
+    if (problems.length === 0) {
+      await tapOrClick(page, profile, '.overlay__layer .building-panel button[aria-label^="Close"]');
+      await page.waitForTimeout(400);
+      const reopened = await page.evaluate(
+        () => !document.querySelector(".outpost-bonus__panel")?.classList.contains("outpost-bonus__panel--collapsed"),
+      );
+      if (!reopened) problems.push("the bonus panel stays folded after the building's panel shuts");
+    }
+    if (problems.length > 0) {
+      const body = await page.screenshot({ timeout: 15_000 }).catch(() => null);
+      if (body) await test.info().attach(`${profile.id}-outpost-bonus-beside-panel.png`, { body, contentType: "image/png" });
+    }
+    expect.soft(problems, `Outpost bonus beside a building's panel on ${profile.label} (${profile.width}x${profile.height})`).toEqual([]);
+  } finally {
+    await closeAll(page).catch(() => undefined);
+    await page
+      .evaluate(() => {
+        const remove = (globalThis as Record<string, unknown>)["__outpostBonusRemove"];
+        if (typeof remove === "function") (remove as () => void)();
       })
       .catch(() => undefined);
   }

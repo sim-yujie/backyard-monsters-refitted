@@ -53,6 +53,27 @@
   min-height: 24px;
 }
 
+/* A building's side panel (the right dock, maproom.css) docks under the
+   panel, not under the top bar where the panel hid its name, its close and
+   its first lines (live bug #99, 13 Dec 2026). While it is open the panel
+   folds to its header (OutpostBonus.ts), so the side panel loses only the
+   header's height; opened again by a tap, the side panel steps further down.
+   `--outpost-bonus-end` is the panel's bottom, measured from the overlay
+   layer's top. A phone's side panel is a sheet from the bottom, clear of
+   the folded header. */
+@media (min-width: 620.02px) {
+  .overlay__layer:has(> .hud--corner > .outpost-bonus:not([hidden])) > .map-dock--right {
+    --side-dock-top: max(
+      calc(var(--hud-height) + var(--space-4)),
+      calc(var(--outpost-bonus-end, 0px) + var(--space-2))
+    );
+
+    top: var(--side-dock-top);
+    max-height: calc(100vh - var(--side-dock-top) - var(--space-4));
+    max-height: calc(100dvh - var(--side-dock-top) - var(--space-4));
+  }
+}
+
 /* ── The header: the outpost flag, "Outpost bonus", the chevron ───────── */
 
 .outpost-bonus__toggle,

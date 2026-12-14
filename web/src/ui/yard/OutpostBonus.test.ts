@@ -260,3 +260,106 @@ describe("the yard's notices keep off the panel (layout check, 9 Dec 2026)", () 
     chips.destroy();
   });
 });
+
+describe("a building's side panel folds the panel for a while (bug #99, 13 Dec 2026)", () => {
+  const box = (left: number, top: number, right: number, bottom: number) =>
+    ({ left, top, right, bottom, width: right - left, height: bottom - top, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
+
+  /** The yard's overlay layer as YardScene builds it: the corner HUD, then the right dock. */
+  const mountYard = (options: ConstructorParameters<typeof OutpostBonus>[1] = {}, dockFirst = true) => {
+    const layer = document.createElement("div");
+    layer.className = "overlay__layer";
+    const corner = document.createElement("div");
+    corner.className = "hud hud--corner";
+    const dock = document.createElement("div");
+    dock.className = "map-dock map-dock--right";
+    layer.append(corner);
+    if (dockFirst) layer.append(dock);
+    document.body.append(layer);
+    const chips = new OutpostBonus(rocks, options);
+    corner.append(chips.element);
+    const panel = chips.element.querySelector<HTMLElement>(".outpost-bonus__panel")!;
+    layer.getBoundingClientRect = () => box(0, 0, 1366, 768);
+    panel.getBoundingClientRect = () => box(1028, 94, 1348, 247);
+    window.dispatchEvent(new Event("resize"));
+    return { layer, dock, chips };
+  };
+
+  const openPanel = (dock: HTMLElement): HTMLElement => {
+    const side = document.createElement("section");
+    side.className = "panel map-panel building-panel";
+    dock.append(side);
+    return side;
+  };
+
+  /** MutationObserver calls back after the task: let it. */
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  it("folds to its header while a building's panel is open, and opens again as it shuts", async () => {
+    const told: boolean[] = [];
+    const { dock, chips } = mountYard({ onCollapse: (collapsed) => told.push(collapsed) });
+    expect(chips.collapsed).toBe(false);
+    const side = openPanel(dock);
+    await settle();
+    expect(chips.collapsed).toBe(true);
+    side.remove();
+    await settle();
+    expect(chips.collapsed).toBe(false);
+    // A fold of a moment, not the player's: nothing kept on the account.
+    expect(told).toEqual([]);
+  });
+
+  it("stays folded after the panel shuts when the player had folded it", async () => {
+    const { dock, chips } = mountYard({ collapsed: true });
+    const side = openPanel(dock);
+    await settle();
+    side.remove();
+    await settle();
+    expect(chips.collapsed).toBe(true);
+  });
+
+  it("the player may open it again beside the panel; then it stays open", async () => {
+    const told: boolean[] = [];
+    const { dock, chips } = mountYard({ onCollapse: (collapsed) => told.push(collapsed) });
+    const side = openPanel(dock);
+    await settle();
+    chips.element.querySelector<HTMLButtonElement>(".outpost-bonus__toggle")!.click();
+    expect(chips.collapsed).toBe(false);
+    expect(told).toEqual([false]);
+    // Another building's panel in its place: the player's choice holds.
+    side.remove();
+    openPanel(dock);
+    await settle();
+    expect(chips.collapsed).toBe(false);
+  });
+
+  it("finds the dock when it is made after the panel", async () => {
+    const { layer, chips } = mountYard({}, false);
+    const dock = document.createElement("div");
+    dock.className = "map-dock map-dock--right";
+    layer.append(dock);
+    await settle();
+    openPanel(dock);
+    await settle();
+    expect(chips.collapsed).toBe(true);
+  });
+
+  it("tells the layer where it ends, for the side panel to dock under it", () => {
+    const { layer, chips } = mountYard();
+    expect(layer.style.getPropertyValue("--outpost-bonus-end")).toBe("247px");
+    chips.destroy();
+    expect(layer.style.getPropertyValue("--outpost-bonus-end")).toBe("");
+  });
+
+  it("lets go of the dock when it goes", async () => {
+    const { dock, chips } = mountYard();
+    chips.destroy();
+    openPanel(dock);
+    await settle();
+    expect(chips.collapsed).toBe(false);
+  });
+});

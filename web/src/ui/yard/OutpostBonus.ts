@@ -258,6 +258,15 @@ let nextId = 0;
 const NOTICE_CLEARANCE = "--outpost-bonus-bottom";
 
 /**
+ * Where the panel ends, from the overlay layer's top, at every size: a
+ * building's side panel docks under it (outpost-bonus.css, bug #99).
+ */
+const DOCK_CLEARANCE = "--outpost-bonus-end";
+
+/** The yard's right dock, where a building's side panel opens (YardScene). */
+const SIDE_DOCK = ":scope > .map-dock--right";
+
+/**
  * One panel (owner, 9 Dec 2026: "collapsible + one panel rather than 3"):
  * a header that folds and unfolds it ("Outpost bonus" and a chevron), and
  * under it one row per bonus. A tap on a row opens its explanation beside
@@ -280,6 +289,14 @@ export class OutpostBonus {
   private readonly sizeWatch: ResizeObserver | null =
     typeof ResizeObserver === "function" ? new ResizeObserver(() => this.placeNotices()) : null;
   private readonly onWindowResize = (): void => this.placeNotices();
+  /** Sees a building's side panel come and go in the right dock (and the dock itself made). */
+  private readonly dockWatch: MutationObserver | null =
+    typeof MutationObserver === "function" ? new MutationObserver(() => this.watchDock()) : null;
+  private watchedDock: HTMLElement | null = null;
+  /** Whether a building's side panel is open beside the panel. */
+  private panelBeside = false;
+  /** Folded for a building's side panel, not by the player: opens again as that panel shuts. */
+  private foldedForPanel = false;
 
   private readonly onDocumentDown = (event: Event): void => {
     if (event.target instanceof Node && this.element.contains(event.target)) return;
@@ -319,7 +336,11 @@ export class OutpostBonus {
       make("span", "outpost-bonus__heading", OUTPOST_BONUS_TITLE),
       chevron(),
     );
-    this.toggleButton.addEventListener("click", () => this.setCollapsed(!this.folded, true));
+    this.toggleButton.addEventListener("click", () => {
+      // The player's own fold or unfold wins over the side panel's.
+      this.foldedForPanel = false;
+      this.setCollapsed(!this.folded, true);
+    });
 
     this.body = make("div", "outpost-bonus__body");
     this.body.id = bodyId;
@@ -426,17 +447,55 @@ export class OutpostBonus {
     const layer = this.element.isConnected ? this.element.closest<HTMLElement>(".overlay__layer") : null;
     if (layer !== this.noticeLayer) {
       this.noticeLayer?.style.removeProperty(NOTICE_CLEARANCE);
+      this.noticeLayer?.style.removeProperty(DOCK_CLEARANCE);
       this.noticeLayer = layer;
+      this.dockWatch?.disconnect();
+      if (layer) this.dockWatch?.observe(layer, { childList: true });
+      this.watchDock();
     }
     if (!layer) return;
-    const dock = layer.querySelector<HTMLElement>(":scope > .yard-notices")?.getBoundingClientRect();
     const panel = this.panel.getBoundingClientRect();
+    const end = Math.ceil(panel.bottom - layer.getBoundingClientRect().top);
+    if (panel.height > 0) layer.style.setProperty(DOCK_CLEARANCE, `${end}px`);
+    else layer.style.removeProperty(DOCK_CLEARANCE);
+    const dock = layer.querySelector<HTMLElement>(":scope > .yard-notices")?.getBoundingClientRect();
     const crosses = dock !== undefined && panel.height > 0 && dock.left < panel.right && dock.right > panel.left;
     if (!crosses) {
       layer.style.removeProperty(NOTICE_CLEARANCE);
       return;
     }
-    layer.style.setProperty(NOTICE_CLEARANCE, `${Math.ceil(panel.bottom - layer.getBoundingClientRect().top)}px`);
+    layer.style.setProperty(NOTICE_CLEARANCE, `${end}px`);
+  }
+
+  /**
+   * Live bug #99 (13 Dec 2026): a building's side panel opened on the right,
+   * under the open panel, which hid its name, its close and its first lines.
+   * While one is open the panel folds to its header (a fold of the moment,
+   * not kept on the account) and the side panel docks under that header
+   * (outpost-bonus.css); as it shuts, the panel opens again. A tap on the
+   * header still opens it beside the side panel, which then docks lower.
+   */
+  private watchDock(): void {
+    const dock = this.noticeLayer?.querySelector<HTMLElement>(SIDE_DOCK) ?? null;
+    if (dock !== this.watchedDock) {
+      if (this.watchedDock) {
+        // MutationObserver has no unobserve: start again on the layer and the new dock.
+        this.dockWatch?.disconnect();
+        if (this.noticeLayer) this.dockWatch?.observe(this.noticeLayer, { childList: true });
+      }
+      this.watchedDock = dock;
+      if (dock) this.dockWatch?.observe(dock, { childList: true });
+    }
+    const beside = dock !== null && dock.childElementCount > 0;
+    if (beside === this.panelBeside) return;
+    this.panelBeside = beside;
+    if (beside && !this.folded) {
+      this.foldedForPanel = true;
+      this.setCollapsed(true, false);
+    } else if (!beside && this.foldedForPanel) {
+      this.foldedForPanel = false;
+      if (this.folded) this.setCollapsed(false, false);
+    }
   }
 
   /** Whether the panel is folded to its header. */
@@ -495,8 +554,11 @@ export class OutpostBonus {
   destroy(): void {
     this.close();
     this.sizeWatch?.disconnect();
+    this.dockWatch?.disconnect();
+    this.watchedDock = null;
     window.removeEventListener("resize", this.onWindowResize);
     this.noticeLayer?.style.removeProperty(NOTICE_CLEARANCE);
+    this.noticeLayer?.style.removeProperty(DOCK_CLEARANCE);
     this.noticeLayer = null;
     this.element.remove();
   }

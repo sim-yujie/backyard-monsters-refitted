@@ -12,7 +12,7 @@ import {
 } from "./game";
 import { checkAttackDock, openAttack } from "./attackDock";
 import { checkFan, checkFanPresses } from "./fan";
-import { checkOutpostBonus } from "./outpostBonus";
+import { checkOutpostBonus, checkOutpostBonusBesidePanel } from "./outpostBonus";
 import { checkTopBar } from "./topBar";
 import { checkWeatherLock } from "./weatherLock";
 import { checkFriendMenu, leaveFriendYard, openFriendYard } from "./friendYard";
@@ -340,6 +340,21 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
           await expectWindow(page, profile, building, "as opened");
           return null;
         });
+
+        // A building's side panel beside the outpost bonus panel (live bug
+        // #99, 13 Dec 2026): the bonus folds out of its way, and back.
+        const bonusBeside: WindowCase = {
+          id: "outpost-bonus-beside-panel",
+          label: "Outpost bonus beside a building's panel",
+          panel: ".building-panel",
+          items: null,
+          optional: true,
+          tabs: false,
+          open: async () => true,
+        };
+        await windowStep(page, profile, bonusBeside, bonusBeside.id, tally, () =>
+          checkOutpostBonusBesidePanel(page, profile),
+        );
 
         // The account menu in a friend's yard (bug report #70, 24 Nov 2026),
         // then back home for the steps after it.
