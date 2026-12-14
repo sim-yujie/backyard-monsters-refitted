@@ -1,4 +1,6 @@
+import type { EntityManager } from "@mikro-orm/core";
 import { Save } from "../../database/models/save.model.js";
+import type { DefenderForces } from "../../game-rules/combat/index.js";
 import { isInfernoMonster } from "../../game-data/monsterCatalogue.js";
 import type { JsonObject } from "../../types/JsonObject.js";
 import type { EntryHoused } from "../yard/attackRoster.js";
@@ -13,9 +15,9 @@ import { postgres } from "../../server.js";
  * the surface read only the main Academy, which never trains an Inferno
  * monster, so one always fought at level 1.
  *
- * Only the levels: Infernal Lab ranks stay on the Inferno yard, and the
- * defender's side is unchanged (a Spurtz Cannon's hatchlings read the
- * defender's main Academy, so they stay at level 1 on a main yard).
+ * Only the levels: Infernal Lab ranks stay on the Inferno yard. Since beta 12
+ * the defender's side reads them too ({@link withInfernoDefence}, owner,
+ * desk hatch-polish1, 14 Dec 2026).
  *
  * @param main - The main yard's `academy`.
  * @param inferno - The Inferno yard's `academy`, or null when the player has none.
@@ -25,10 +27,53 @@ export const withInfernoLevels = (
   inferno: JsonObject | null | undefined
 ): Record<string, number> => {
   const levels = academyLevels(main);
+  for (const [id, level] of Object.entries(infernoLevelsOf(inferno))) levels[id] = level;
+  return levels;
+};
+
+/**
+ * The Inferno monsters' levels in an Inferno yard's `academy`, whole and at
+ * least 1; a monster it has not trained is absent (level 1).
+ *
+ * @param inferno - The Inferno yard's `academy`, or null when the player has none.
+ */
+export const infernoLevelsOf = (inferno: JsonObject | null | undefined): Record<string, number> => {
+  const levels: Record<string, number> = {};
   for (const [id, level] of Object.entries(academyLevels(inferno))) {
     if (isInfernoMonster(id) && level >= 1) levels[id] = Math.floor(level);
   }
   return levels;
+};
+
+/**
+ * A main yard's or outpost's defence with each Inferno monster at its owner's
+ * Inferno Academy level (beta 12, owner, desk hatch-polish1, 14 Dec 2026):
+ * the HCC hatches Inferno monsters into the main yard and the Cavern brings
+ * them up, and in a Monster Bunker they now defend at the level they attack
+ * at ({@link surfaceArmyLevels}). Before, the defence read only the main
+ * Academy, which never trains one, so they defended at level 1. The levels
+ * are the defence's own `defenderLevels`, so a Spurtz Cannon's hatchlings
+ * and a raised Inferno corpse fight at that level too, as on the Inferno yard.
+ *
+ * Only the levels, as for the attacker: Infernal Lab ranks stay on the
+ * Inferno yard. The attack load freezes the defence into the attack session
+ * (and a raid into its fight), and every replay fights what was frozen, so a
+ * battle fought before keeps the levels it was fought at.
+ *
+ * Returns `forces` itself when nothing changes, so a player with no Inferno
+ * yard (or none trained) serves exactly what they did.
+ *
+ * @param forces - The defence read off the main yard's or outpost's save.
+ * @param inferno - The owner's Inferno yard's `academy`, or null when they have none.
+ */
+export const withInfernoDefence = (
+  forces: DefenderForces,
+  inferno: JsonObject | null | undefined
+): DefenderForces => {
+  const overlay = infernoLevelsOf(inferno);
+  const changed = Object.entries(overlay).filter(([id, level]) => forces.defenderLevels[id] !== level);
+  if (changed.length === 0) return forces;
+  return { ...forces, defenderLevels: { ...forces.defenderLevels, ...Object.fromEntries(changed) } };
 };
 
 /** Whether any yard the attacker can fling from holds an Inferno monster; unknown counts as yes. */
@@ -54,11 +99,20 @@ export const surfaceArmyLevels = async (
     ? withInfernoLevels(attacker.academy, await infernoAcademyOf(attacker))
     : academyLevels(attacker.academy);
 
-/** The attacker's Inferno yard's `academy`, or null when they have none. */
-const infernoAcademyOf = async (attacker: Pick<Save, "baseid_inferno">): Promise<JsonObject | null> => {
-  const infernoId = Number(attacker.baseid_inferno);
+/**
+ * The player's Inferno yard's `academy`, read off their main yard's
+ * `baseid_inferno`, or null when they have none.
+ *
+ * @param main - The player's main yard.
+ * @param em - The entity manager to read with; the shared one when absent.
+ */
+export const infernoAcademyOf = async (
+  main: Pick<Save, "baseid_inferno">,
+  em?: Pick<EntityManager, "findOne">
+): Promise<JsonObject | null> => {
+  const infernoId = Number(main.baseid_inferno);
   if (!(infernoId > 0)) return null;
-  const inferno = await postgres.em.findOne(Save, { baseid: String(infernoId) }, { fields: ["academy"] });
+  const inferno = await (em ?? postgres.em).findOne(Save, { baseid: String(infernoId) }, { fields: ["academy"] });
   return (inferno?.academy as JsonObject | null | undefined) ?? null;
 };
 

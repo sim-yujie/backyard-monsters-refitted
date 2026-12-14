@@ -326,6 +326,19 @@ describe("the hand-off and the attack target", () => {
     });
   });
 
+  it("an Inferno monster in a main yard's bunker defends at its Inferno Academy level (beta 12)", () => {
+    const defended = {
+      ...save,
+      type: "main",
+      buildingdata: { "5": { id: 5, t: 22, l: 1, X: 0, Y: 0, m: { IC1: 4, C1: 2 } } },
+      // The main Academy never trains an Inferno monster; the load sends its Inferno level.
+      infernohatch: { IC1: 3, IC2: 1 },
+    } as unknown as BaseLoadResponse;
+    const target = baiterTarget({ ...run, save: defended });
+    const forces = (target.load as { defenderforces?: { defenderLevels?: unknown } }).defenderforces;
+    expect(forces?.defenderLevels).toEqual({ C1: 6, C4: 3, IC1: 3, IC2: 1 });
+  });
+
   it("fights at the player's own Monster Lab ranks, whatever level a row is set to (#352)", () => {
     const researched = {
       ...save,

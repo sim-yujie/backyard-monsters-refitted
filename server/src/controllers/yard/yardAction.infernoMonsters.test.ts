@@ -424,4 +424,39 @@ describe("Monster Juicer and Inferno monsters", () => {
     // Only the surface monster counts towards BL1-BL4.
     expect(juicedCount()).toBe(1);
   });
+
+  test("on the main yard an Inferno monster juices at its Inferno Academy level (beta 12)", async () => {
+    // The owner's case (desk hatch-polish1): a Spurtz hatched in the HCC at Inferno level 3
+    // for 2,000 Magma gave back 300, a level 1 Spurtz's 60%; now 60% of the 2,000 paid.
+    db.rows.set(
+      MAIN,
+      mainWith([JUICER, HOUSING], {
+        monsters: { housed: { IC1: 2, C1: 1 } },
+        academy: { C1: { level: 2 } },
+        iresources: { ...PURSE, r4: 0, r1max: 50_000, r2max: 50_000, r3max: 50_000, r4max: 50_000 },
+      })
+    );
+    db.rows.set(INFERNO, infernoRow({ academy: { IC1: { level: 3 }, C1: { level: 6 } } }));
+    const answer = await call(yardJuiceAction, { monsters: JSON.stringify({ IC1: 2, C1: 1 }) });
+    expect(answer.status).toBe(200);
+    expect(hatchCost("IC1", 3)).toBe(2_000);
+    // 2 × ceil(2,000 × 0.6) Magma; the Pokey still juices at its main Academy level 2.
+    const report = body(answer).report as Row & { goo: number; lost: number };
+    expect(report).toMatchObject({ magma: 2 * 1_200, magmaLost: 0 });
+    expect(report.goo + report.lost).toBe(juiceGoo("C1", 1, { C1: 2 }, juicerRate(1)));
+    expect(purse().r4).toBe(2_400);
+  });
+
+  test("on the main yard an Inferno monster its Inferno Academy never trained juices at level 1", async () => {
+    db.rows.set(
+      MAIN,
+      mainWith([JUICER, HOUSING], {
+        monsters: { housed: { IC2: 1 } },
+        iresources: { ...PURSE, r4: 0, r1max: 50_000, r2max: 50_000, r3max: 50_000, r4max: 50_000 },
+      })
+    );
+    db.rows.set(INFERNO, infernoRow({ academy: { IC1: { level: 3 } } }));
+    const answer = await call(yardJuiceAction, { monsters: JSON.stringify({ IC2: 1 }) });
+    expect(body(answer).report).toMatchObject({ magma: Math.ceil(hatchCost("IC2", 1)! * 0.6) });
+  });
 });
