@@ -110,13 +110,12 @@
   width: min(1180px, calc(100vw - 40px));
   transform: translateX(-50%);
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas:
-    "title tabs close"
-    "surface surface surface"
-    "strip strip strip"
-    "dots dots dots";
+    "title tabs strip close"
+    "surface surface surface surface"
+    "dots dots dots dots";
   box-sizing: border-box;
   padding: 0 18px 18px;
   border-radius: 12px;
@@ -140,9 +139,27 @@
 }
 .nb__dots { grid-area: dots; display: none; justify-content: center; gap: 0; padding: 6px 0 2px; }
 
-/* The tab's small line under the posters (Today: "First steps 0/4", which brings up the yard's checklist card) */
-.nb__strip { grid-area: strip; display: flex; justify-content: center; min-width: 0; padding: 10px 0 0; }
+/*
+ * The tab's small line (Today: "First steps 0/4", which brings up the yard's
+ * checklist card). Wide screens: in the header, by the close button, so the
+ * posters keep their two rows on a 768px-high screen. An upright iPad and an
+ * upright phone (room to spare): under the posters.
+ */
+.nb__strip { grid-area: strip; display: flex; align-items: center; justify-content: center; min-width: 0; padding: 10px 14px 8px 0; }
 .nb__strip[hidden] { display: none; }
+
+@media (min-width: 621px) and (max-width: 900px) and (min-height: 501px) {
+  .nb__board {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "title tabs close"
+      "surface surface surface"
+      "strip strip strip";
+  }
+
+  .nb__strip { padding: 10px 0 0; }
+}
 
 .nb-steps {
   display: inline-flex;
@@ -751,6 +768,18 @@
 
 /* A phone on its side: short, so two posters show and each keeps its own scroll */
 @media (max-height: 500px) {
+  /* A phone on its side: no height to spare, so the line stands in the tab row. */
+  .nb__board {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "tabs strip close"
+      "surface surface surface"
+      "dots dots dots";
+  }
+
+  .nb__strip { padding: 6px 4px 4px; }
+  .nb-steps { gap: 6px; padding-inline: 8px; font-size: 16px; }
   .nb__tabs { padding-top: 6px; padding-bottom: 4px; }
   .nb__tab { min-height: 38px; flex: 0 0 auto; padding-inline: 14px; }
   .nb__track { padding: 12px 4%; scroll-padding: 0 4%; }
