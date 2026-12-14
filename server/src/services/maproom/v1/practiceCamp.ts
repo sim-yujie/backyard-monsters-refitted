@@ -1,7 +1,9 @@
-import type { EntityManager } from "@mikro-orm/core";
+import { LockMode, type EntityManager } from "@mikro-orm/core";
 import { Maproom } from "../../../database/models/maproom.model.js";
+import { Save } from "../../../database/models/save.model.js";
 import type { TribeData } from "../../../types/TribeData.js";
 import { readOnboarding, type OnboardingSave } from "../../onboarding/state.js";
+import { planPracticeLanding, type GuideStep } from "../../onboarding/guidedStart.js";
 import { tutorial } from "../../../game-data/tribes/v1/tutorial.js";
 import { mr1TribePool } from "./mr1TribeRules.js";
 import { LOOT_GAIN_RATIO, RESOURCE_KEYS } from "../../../game-rules/combat/index.js";
@@ -108,3 +110,31 @@ export const practiceCampDestroyed = async (em: EntityManager, userid: number): 
   const camp = maproom?.tribedata?.find((tribe) => tribe.baseid === PRACTICE_CAMP_BASEID);
   return Boolean(camp?.destroyed);
 };
+
+/**
+ * The practice attack has landed (`scaledMR1Tribes.ts`, the final save or the
+ * finaliser): the guide's step follows the server's battle at once
+ * (`planPracticeLanding`), so a won attack moves the guide home even if the
+ * player closes the game on the victory panel, and a lost one waits at the
+ * free retry. Its own transaction under the main row's lock, as the yard
+ * actions write `onboarding`; a win removes the camp in the same commit.
+ *
+ * @returns The step it moved to, or null when nothing changed.
+ */
+export const landPracticeAttack = async (
+  em: EntityManager,
+  basesaveid: number,
+  userid: number,
+  destroyed: boolean,
+  now: number
+): Promise<GuideStep | null> =>
+  em.transactional(async (tx) => {
+    const save = await tx.findOne(Save, { basesaveid }, { lockMode: LockMode.PESSIMISTIC_WRITE, refresh: true });
+    if (!save) return null;
+    const plan = planPracticeLanding(readOnboarding(save), destroyed, now);
+    if (!plan) return null;
+    save.onboarding = plan.onboarding;
+    if (plan.removeCamp) await removePracticeCamp(tx, userid);
+    await tx.flush();
+    return plan.step;
+  });

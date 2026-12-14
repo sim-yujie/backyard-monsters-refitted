@@ -41,6 +41,12 @@ export const SPAM_LIMITS = {
    * only when something is badly wrong.
    */
   clientErrors: { max: 20, minutes: 60 },
+  /**
+   * The game page's safety-rule reports (`/api/csp-report`, patch 11.7), by
+   * address. A blocked script on a page sends one each time it is tried, so a
+   * page with a stuck add-on can send many; past this they are dropped quietly.
+   */
+  cspReports: { max: 30, minutes: 10 },
 } as const satisfies Record<string, SpamLimit>;
 
 /**

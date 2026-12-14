@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { LandFeature } from "@/game/combat/rules";
 import { OutpostBonus, outpostBonusModel, outpostBonusParts, partSentence, type OutpostBonusModel } from "./OutpostBonus";
@@ -106,90 +108,119 @@ describe("the rows", () => {
   });
 });
 
-describe("a tap explains", () => {
-  it("opens the tapped chip's explanation only, and shuts on a second tap", () => {
+/** Opens the bonus rows with a tap on the flag, as a player does. */
+const openRows = (chips: OutpostBonus): HTMLButtonElement => {
+  const button = chips.element.querySelector<HTMLButtonElement>(".outpost-bonus__button")!;
+  button.click();
+  return button;
+};
+
+describe("a round flag button, no words (bug #99 round 2, owner 14 Dec 2026)", () => {
+  it("shows the button alone at first: no header, no rows", () => {
     const chips = mount(rocks);
+    const button = chips.element.querySelector<HTMLButtonElement>(".outpost-bonus__button")!;
+    expect(button.textContent).toBe("");
+    expect(button.getAttribute("aria-label")).toBe("Outpost bonus");
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(chips.element.querySelector(".outpost-bonus__toggle")).toBeNull();
+    expect(chips.element.querySelector<HTMLElement>(".outpost-bonus__panel")!.hidden).toBe(true);
+    expect(chips.expanded).toBe(false);
+  });
+
+  it("wears the land's painted icon as a badge; none on open ground", () => {
+    expect(mount(rocks).element.querySelectorAll(".outpost-bonus__button .outpost-bonus__badge")).toHaveLength(1);
+    shown?.destroy();
+    expect(
+      mount({ land: LandFeature.OPEN, height: 0, neighbours: null }).element.querySelectorAll(".outpost-bonus__badge"),
+    ).toHaveLength(0);
+  });
+
+  it("the Classic look's flag in Classic", () => {
+    const chips = mount(rocks, { classic: true });
+    expect(chips.element.querySelector<HTMLElement>(".outpost-bonus__flag")!.dataset["icon"]).toBe("outpostclassic");
+  });
+
+  it("a tap opens the three rows; a second tap shuts them", () => {
+    const chips = mount(rocks);
+    const button = openRows(chips);
+    const panel = chips.element.querySelector<HTMLElement>(".outpost-bonus__panel")!;
+    expect(chips.expanded).toBe(true);
+    expect(panel.hidden).toBe(false);
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(button.getAttribute("aria-controls")).toBe(panel.id);
+    expect(panel.querySelectorAll(".outpost-bonus__line")).toHaveLength(3);
+    button.click();
+    expect(chips.expanded).toBe(false);
+    expect(panel.hidden).toBe(true);
+  });
+
+  it("shuts on a tap elsewhere and on Escape, focus back on the flag", () => {
+    const chips = mount(rocks);
+    const button = openRows(chips);
+    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    expect(chips.expanded).toBe(false);
+
+    openRows(chips);
+    chips.element.querySelector<HTMLButtonElement>(".outpost-bonus__line--land")!.click();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(chips.expanded).toBe(false);
+    expect(chips.open).toBeNull();
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("a tap inside it keeps it open", () => {
+    const chips = mount(rocks);
+    openRows(chips);
+    chips.element
+      .querySelector(".outpost-bonus__line--height")!
+      .dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    expect(chips.expanded).toBe(true);
+  });
+});
+
+describe("a tap explains", () => {
+  it("opens the tapped row's explanation only, under the rows, and shuts on a second tap", () => {
+    const chips = mount(rocks);
+    openRows(chips);
     const height = chips.element.querySelector<HTMLButtonElement>(".outpost-bonus__line--height")!;
     const list = chips.element.querySelector<HTMLElement>(".outpost-bonus__list")!;
     expect(list.hidden).toBe(true);
+    expect(list.parentElement).toBe(chips.element.querySelector(".outpost-bonus__panel"));
 
     height.click();
     expect(list.hidden).toBe(false);
     expect(height.getAttribute("aria-expanded")).toBe("true");
-    const shown = [...list.querySelectorAll<HTMLElement>(".outpost-bonus__card")].filter((card) => !card.hidden);
-    expect(shown.map((card) => card.dataset["part"])).toEqual(["height"]);
-    expect([...shown[0]!.querySelectorAll(".outpost-bonus__row")].map((row) => row.textContent)).toEqual([
+    const cards = [...list.querySelectorAll<HTMLElement>(".outpost-bonus__card")].filter((card) => !card.hidden);
+    expect(cards.map((card) => card.dataset["part"])).toEqual(["height"]);
+    expect([...cards[0]!.querySelectorAll(".outpost-bonus__row")].map((row) => row.textContent)).toEqual([
       "Tower range+38%",
       "Resource income−28%",
     ]);
-    expect(shown[0]!.querySelector(".outpost-bonus__value--loss")?.textContent).toBe("−28%");
+    expect(cards[0]!.querySelector(".outpost-bonus__value--loss")?.textContent).toBe("−28%");
 
     height.click();
     expect(list.hidden).toBe(true);
     expect(chips.open).toBeNull();
+    expect(chips.expanded).toBe(true);
   });
 
-  it("shuts on a tap elsewhere, on Escape and on a tap on itself", () => {
+  it("a tap on the explanation shuts it and keeps the rows", () => {
     const chips = mount(rocks);
-    const land = chips.element.querySelector<HTMLButtonElement>(".outpost-bonus__line--land")!;
-    land.click();
-    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
-    expect(chips.open).toBeNull();
-
-    land.click();
-    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-    expect(chips.open).toBeNull();
-
-    land.click();
+    openRows(chips);
+    chips.element.querySelector<HTMLButtonElement>(".outpost-bonus__line--land")!.click();
     chips.element.querySelector<HTMLElement>(".outpost-bonus__list")!.click();
     expect(chips.open).toBeNull();
-  });
-});
-
-describe("one panel that folds", () => {
-  it("open: the header and three rows; folded: the header alone", () => {
-    const panel = mount(rocks);
-    const toggle = panel.element.querySelector<HTMLButtonElement>(".outpost-bonus__toggle")!;
-    const body = panel.element.querySelector<HTMLElement>(".outpost-bonus__body")!;
-    expect(panel.element.querySelectorAll(".outpost-bonus__panel")).toHaveLength(1);
-    expect(toggle.textContent).toBe("Outpost bonus");
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    expect(body.hidden).toBe(false);
-    expect(body.querySelectorAll(".outpost-bonus__line")).toHaveLength(3);
-
-    toggle.click();
-    expect(panel.collapsed).toBe(true);
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(body.hidden).toBe(true);
-
-    toggle.click();
-    expect(panel.collapsed).toBe(false);
-    expect(body.hidden).toBe(false);
+    expect(chips.expanded).toBe(true);
   });
 
-  it("starts folded when the account says so", () => {
-    const panel = mount(rocks, { collapsed: true });
-    expect(panel.collapsed).toBe(true);
-    expect(panel.element.querySelector<HTMLElement>(".outpost-bonus__body")!.hidden).toBe(true);
-  });
-
-  it("tells each fold and unfold the player makes, and only those", () => {
-    const told: boolean[] = [];
-    const panel = mount(rocks, { collapsed: true, onCollapse: (collapsed) => told.push(collapsed) });
-    expect(told).toEqual([]);
-    const toggle = panel.element.querySelector<HTMLButtonElement>(".outpost-bonus__toggle")!;
-    toggle.click();
-    toggle.click();
-    expect(told).toEqual([false, true]);
-  });
-
-  it("folding shuts an open explanation", () => {
-    const panel = mount(rocks);
-    panel.element.querySelector<HTMLButtonElement>(".outpost-bonus__line--land")!.click();
-    expect(panel.open).toBe("land");
-    panel.element.querySelector<HTMLButtonElement>(".outpost-bonus__toggle")!.click();
-    expect(panel.open).toBeNull();
-    expect(panel.element.querySelector<HTMLElement>(".outpost-bonus__list")!.hidden).toBe(true);
+  it("shutting the rows shuts an open explanation", () => {
+    const chips = mount(rocks);
+    const button = openRows(chips);
+    chips.element.querySelector<HTMLButtonElement>(".outpost-bonus__line--land")!.click();
+    expect(chips.open).toBe("land");
+    button.click();
+    expect(chips.open).toBeNull();
+    expect(chips.element.querySelector<HTMLElement>(".outpost-bonus__list")!.hidden).toBe(true);
   });
 });
 
@@ -209,6 +240,7 @@ describe("round 3's fixes", () => {
 
   it("every row ends in the small i, and an explanation has its own close", () => {
     const panel = mount(rocks);
+    openRows(panel);
     expect(panel.element.querySelectorAll(".outpost-bonus__line .outpost-bonus__info")).toHaveLength(3);
     panel.element.querySelector<HTMLButtonElement>(".outpost-bonus__line--height")!.click();
     const close = panel.element.querySelector<HTMLButtonElement>('.outpost-bonus__card:not([hidden]) .outpost-bonus__close')!;
@@ -218,45 +250,121 @@ describe("round 3's fixes", () => {
   });
 });
 
-describe("the yard's notices keep off the panel (layout check, 9 Dec 2026)", () => {
-  const box = (left: number, top: number, right: number, bottom: number) =>
-    ({ left, top, right, bottom, width: right - left, height: bottom - top, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
-
-  const mount = () => {
+describe("a building's side panel shuts the rows (bug #99, 13 Dec 2026)", () => {
+  /** The yard's overlay layer as YardScene builds it: the corner HUD, then the right dock. */
+  const mountYard = (dockFirst = true) => {
     const layer = document.createElement("div");
     layer.className = "overlay__layer";
-    const notices = document.createElement("div");
-    notices.className = "map-dock map-dock--top-centre yard-notices";
     const corner = document.createElement("div");
     corner.className = "hud hud--corner";
-    layer.append(corner, notices);
+    const dock = document.createElement("div");
+    dock.className = "map-dock map-dock--right";
+    layer.append(corner);
+    if (dockFirst) layer.append(dock);
     document.body.append(layer);
     const chips = new OutpostBonus(rocks);
     corner.append(chips.element);
-    const panel = chips.element.querySelector<HTMLElement>(".outpost-bonus__panel")!;
-    layer.getBoundingClientRect = () => box(0, 0, 390, 844);
-    panel.getBoundingClientRect = () => box(106, 126, 376, 323);
-    return { layer, notices, chips };
+    return { layer, dock, chips };
   };
+
+  const openPanel = (dock: HTMLElement): HTMLElement => {
+    const side = document.createElement("section");
+    side.className = "panel map-panel building-panel";
+    dock.append(side);
+    return side;
+  };
+
+  /** MutationObserver calls back after the task: let it. */
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
   afterEach(() => {
     document.body.replaceChildren();
   });
 
-  it("hangs the notices under the panel where their column crosses it (an upright phone)", () => {
-    const { layer, notices, chips } = mount();
-    notices.getBoundingClientRect = () => box(16, 72, 374, 72);
-    window.dispatchEvent(new Event("resize"));
-    expect(layer.style.getPropertyValue("--outpost-bonus-bottom")).toBe("323px");
-    chips.destroy();
-    expect(layer.style.getPropertyValue("--outpost-bonus-bottom")).toBe("");
+  it("shuts the rows as a building's panel opens; they stay shut after it shuts", async () => {
+    const { dock, chips } = mountYard();
+    openRows(chips);
+    const side = openPanel(dock);
+    await settle();
+    expect(chips.expanded).toBe(false);
+    side.remove();
+    await settle();
+    expect(chips.expanded).toBe(false);
   });
 
-  it("leaves them where they were when the two are side by side (a wide screen)", () => {
-    const { layer, notices, chips } = mount();
-    notices.getBoundingClientRect = () => box(16, 72, 100, 72);
-    window.dispatchEvent(new Event("resize"));
-    expect(layer.style.getPropertyValue("--outpost-bonus-bottom")).toBe("");
+  it("the player may open them again beside the panel", async () => {
+    const { dock, chips } = mountYard();
+    openPanel(dock);
+    await settle();
+    openRows(chips);
+    await settle();
+    expect(chips.expanded).toBe(true);
+    // Another building's panel in its place shuts them again.
+    dock.replaceChildren();
+    openPanel(dock);
+    await settle();
+    expect(chips.expanded).toBe(false);
+  });
+
+  it("finds the dock when it is made after the button", async () => {
+    const { layer, chips } = mountYard(false);
+    openRows(chips);
+    const dock = document.createElement("div");
+    dock.className = "map-dock map-dock--right";
+    layer.append(dock);
+    await settle();
+    openPanel(dock);
+    await settle();
+    expect(chips.expanded).toBe(false);
+  });
+
+  it("lets go of the dock when it goes", async () => {
+    const { dock, chips } = mountYard();
+    openRows(chips);
     chips.destroy();
+    openPanel(dock);
+    await settle();
+    expect(chips.expanded).toBe(false);
+    expect(chips.element.isConnected).toBe(false);
+  });
+});
+
+describe("its place (outpost-bonus.css)", () => {
+  const css = readFileSync(resolve(__dirname, "../styles/outpost-bonus.css"), "utf8");
+  const tips = readFileSync(resolve(__dirname, "../styles/tips.css"), "utf8");
+  const skin = readFileSync(resolve(__dirname, "../styles/skin.css"), "utf8");
+
+  it("stands in the row under the top bar, a step after the hourglass, as tall as the \"?\"", () => {
+    expect(css).toMatch(
+      /--outpost-bonus-left: calc\(var\(--reset-clock-left\) \+ var\(--reset-clock-width\) \+ var\(--space-2\)\);/,
+    );
+    const rule = /\.hud--corner > \.outpost-bonus \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(rule).toContain("top: var(--corner-row-top);");
+    expect(rule).toContain("left: var(--outpost-bonus-left);");
+    expect(rule).toContain("height: var(--reset-help-size);");
+  });
+
+  it("gives a finger 44px on a touch screen", () => {
+    expect(css).toMatch(/@media \(pointer: coarse\) \{\s*:root \{\s*--outpost-bonus-hit: max\(44px, var\(--reset-help-size\)\);/);
+    const rule = /\.outpost-bonus__button \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(rule).toContain("width: var(--outpost-bonus-hit);");
+    expect(rule).toContain("height: var(--outpost-bonus-hit);");
+  });
+
+  it("wears the round look of the \"?\" and the hourglass, in every skin", () => {
+    expect(tips).toContain(":is(.guide-help--float, .reset-clock__button, .outpost-bonus__dome) {");
+    expect(skin).toContain(":root[data-skin] :is(.guide-help--float, .reset-clock__button, .outpost-bonus__dome) {");
+  });
+
+  it("hangs its rows under the row, as the reset list, never at the top right where the side panels dock", () => {
+    const rule = /\.outpost-bonus__panel \{\s*box-sizing[^}]*\}/.exec(css)?.[0] ?? "";
+    expect(rule).toContain("top: var(--corner-list-top);");
+    expect(rule).toContain("left: var(--corner-row-left);");
+    // Only to step away from an upright phone's sheet, never to move a side panel.
+    expect(css.match(/map-dock--right/g)).toHaveLength(1);
+    expect(css).toMatch(
+      /@media \(max-width: 620px\) \{\s*\.overlay__layer:has\(> \.map-dock--right > \*\) > \.hud--corner > \.outpost-bonus \{\s*display: none;/,
+    );
+    expect(css).not.toMatch(/(^|[\s;{])right: 0;/m);
   });
 });

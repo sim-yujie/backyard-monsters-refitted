@@ -651,7 +651,6 @@
   .hud-status__chip,
   .hud-status__list,
   .outpost-bonus__panel,
-  .outpost-bonus__list,
   .reset-clock__list,
   .checklist--yard,
   .help-all-bar,
@@ -902,9 +901,9 @@
   color: var(--skin-ink);
 }
 
-/* Bob's "?" over a scene, and the reset clock's hourglass beside it: small
-   round buttons like the yard's domes. */
-:root[data-skin] :is(.guide-help--float, .reset-clock__button) {
+/* Bob's "?" over a scene, the reset clock's hourglass and the outpost's
+   flag beside it: small round buttons like the yard's domes. */
+:root[data-skin] :is(.guide-help--float, .reset-clock__button, .outpost-bonus__dome) {
   border-color: var(--colour-dome-rim);
   background: radial-gradient(circle at 50% 35%, var(--colour-dome-top), var(--colour-dome-bottom));
   color: #ffffff;

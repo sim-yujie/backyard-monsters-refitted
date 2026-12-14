@@ -49,7 +49,7 @@ import { tribeOfBase } from "../../goals/counters.js";
 import { addQuestEvents, questEvent } from "../../quests/state.js";
 import { catapultQuestEvents, lootQuestEvents } from "../../quests/hooks.js";
 import { recordQuestEvents } from "../../quests/record.js";
-import { PRACTICE_CAMP_BASEID, removedCampStandIn } from "./practiceCamp.js";
+import { landPracticeAttack, PRACTICE_CAMP_BASEID, removedCampStandIn } from "./practiceCamp.js";
 import { BaseType } from "../../../enums/Base.js";
 import { flungInLog, recordMonsterUsage, safely } from "../../stats/monsterUsage.js";
 import { countAttackLoot } from "../../events/lootEvents.js";
@@ -452,6 +452,17 @@ const writeTribeLanding = async (
   // attacker's main row under its own lock.
   const destroyedNow = !!battle?.destroyed && !wasDestroyed;
   if (destroyedNow) await recordTribeDestroyed(postgres.em, userSave.basesaveid, baseid);
+
+  // The practice attack moves the guided start on as it lands (tutorial-fix,
+  // 14 Dec 2026): won, the guide goes home; lost, Bob's free retry waits.
+  // Never fails the landing: the yard asks `guide/advance` on the next load.
+  if (baseid === PRACTICE_CAMP_BASEID) {
+    try {
+      await landPracticeAttack(postgres.em, userSave.basesaveid, user.userid, Boolean(battle?.destroyed), now);
+    } catch (err) {
+      logger.error(`Moving the guided start on after ${user.username}'s practice attack failed: ${err}`);
+    }
+  }
   // Quests: the tribe's loot before the cap (decision 13), a tribe's yard
   // destroyed, which is also a won attack, catapult hits on the tribe's
   // buildings (from the replayed log, as a Map Room 2 camp's are counted),

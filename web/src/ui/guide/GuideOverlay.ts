@@ -28,6 +28,12 @@ export interface GuideStep extends BobLine {
   block?: boolean;
   /** Called on the first frame the target is found, and again each time it comes back. */
   onTargetFound?: (rect: TargetRect) => void;
+  /**
+   * Starts the bubble at the bottom edge instead of its usual place: the
+   * practice attack's drop on a short screen (a phone on its side), where the
+   * middle of the screen is wanted for the camp and the box.
+   */
+  low?: boolean;
 }
 
 /** Whether two rectangles overlap. */
@@ -132,7 +138,8 @@ export class GuideOverlay {
     this.alternate = false;
     this.missingSince = null;
     this.bubble.setAlternate(false);
-    this.bubble.setLow(false);
+    this.bubble.setLow(step.low === true);
+    this.alternate = step.low === true;
     this.bubble.show(step);
     this.follow();
     if (this.frame === null) this.loop();

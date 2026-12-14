@@ -40,8 +40,9 @@
 }
 
 /* Its look, shared with the reset clock's hourglass beside it on the yard
-   (reset-clock.css), so the two round buttons stay twins. */
-:is(.guide-help--float, .reset-clock__button) {
+   (reset-clock.css) and the outpost's flag after it (outpost-bonus.css), so
+   the round buttons stay alike. */
+:is(.guide-help--float, .reset-clock__button, .outpost-bonus__dome) {
   border: 2px solid var(--guide-bubble-line);
   border-radius: 50%;
   background: var(--guide-bubble);

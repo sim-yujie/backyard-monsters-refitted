@@ -409,6 +409,7 @@ export const send = async <T extends ApiEnvelope>(
   if (answered) return (await answered) as T;
 
   // The last press rides on writes (the mouse signal, `pointerSignal.ts`): a few bytes, no request of its own.
+  // Every write carries it, `pi=n` when no press is fresh (patch 11.7), so a write without it did not come from this page.
   const press = method === "POST" ? pressParam() : "";
   const search = [options.query ? encodeForm(options.query) : "", pageBuildParam(), press].filter(Boolean).join("&");
   // A path that already carries a query string (`territory?type=...`) takes the extra search after `&`.

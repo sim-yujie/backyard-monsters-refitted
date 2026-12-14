@@ -35,7 +35,7 @@
   align-items: center;
   gap: var(--space-2);
   width: 100%;
-  min-height: 36px;
+  min-height: 44px;
   padding: 4px var(--space-3);
   border: 0;
   background: transparent;
@@ -103,11 +103,56 @@
 
 /* ── The one-time prompt ───────────────────────────────────────────── */
 
-.country-prompt {
+/* The window keeps its own width inside the screen; its text, search box and
+   Not now follow it (the content's own 360 px ran past an upright phone's
+   right edge, tutorial-guard 14 Dec 2026). */
+.country-prompt-popup {
+  width: min(420px, 92vw);
+}
+
+/* Only the country list scrolls: on a short screen it gives up height so
+   the line, the search box and Not now all stay in the window. */
+.country-prompt-popup .panel__body {
   display: flex;
   flex-direction: column;
+}
+
+.country-prompt {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
   gap: var(--space-3);
-  width: min(360px, calc(100vw - 2 * var(--space-4)));
+  min-width: 0;
+  min-height: 0;
+}
+
+.country-prompt .country-picker {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.country-prompt .country-picker__list {
+  flex: 1 1 auto;
+  min-height: 64px;
+}
+
+@media (max-height: 500px) {
+  .country-prompt-popup .panel__body {
+    max-height: calc(100vh - 100px);
+    max-height: calc(100dvh - 100px);
+    padding-top: var(--space-3);
+    padding-bottom: var(--space-3);
+  }
+
+  /* A phone on its side: tighter words and gaps, so about three countries show. */
+  .country-prompt {
+    gap: var(--space-2);
+  }
+
+  .country-prompt .country-prompt__line {
+    font-size: var(--text-sm);
+    line-height: 1.25;
+  }
 }
 
 .country-prompt__line {

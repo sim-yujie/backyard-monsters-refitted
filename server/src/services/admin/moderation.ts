@@ -101,8 +101,24 @@ export const parseModeration = (kind: ModerationKind, raw: unknown): Parsed<Mode
 /** "3 days", "1 hour": the length in the player's mail. */
 export const lengthWords = (n: number, unit: "day" | "hour"): string => `${n} ${unit}${n === 1 ? "" : "s"}`;
 
+/**
+ * The reason a ban wave's ban is kept with (`suspicious/banWave.ts`). The
+ * dashboard shows it; the player never does: they read {@link SUSPENDED_TEXT}.
+ */
+export const BOT_BAN_REASON = "Ban wave: automated play";
+
+/** The game team's Discord, where a suspended player appeals (as `web/src/config.ts` DISCORD_URL). */
+export const APPEAL_URL = "https://discord.gg/wthryBRZHz";
+
+/** What a player suspended in a ban wave reads (owner 13 Dec 2026): no reason, only how to appeal. */
+export const SUSPENDED_TEXT = `This account is suspended. To appeal, write to the game team on Discord: ${APPEAL_URL}`;
+
+/** Whether a ban's reason is a ban wave's: the player is told only that the account is suspended. */
+export const isSuspension = (reason: string | null | undefined): boolean => reason === BOT_BAN_REASON;
+
 /** What a sign-in is told about a ban. `until` null is for good. */
 export const banText = (until: Date | null, reason: string | null): string => {
+  if (isSuspension(reason)) return SUSPENDED_TEXT;
   const when = until
     ? `until ${until.toISOString().slice(0, 16).replace("T", " ")} UTC`
     : "for good";
@@ -231,7 +247,13 @@ export const moderate = async (
   switch (request.kind) {
     case "ban":
       await effects.endSessions({ email: target.email, userid });
-      await effects.kickFromChat(userid, until?.getTime() ?? null, banText(until, request.reason), request.reason);
+      // A ban wave's reason stays on the dashboard: the game is given no reason, only the words.
+      await effects.kickFromChat(
+        userid,
+        until?.getTime() ?? null,
+        banText(until, request.reason),
+        isSuspension(request.reason) ? "" : request.reason,
+      );
       break;
     case "mute":
       await effects.muteInChat(userid, until!.getTime());

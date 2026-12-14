@@ -74,13 +74,15 @@ describe("the mouse signal", () => {
     expect(signal.value(1_001 + PRESS_FRESH_MS)).toBeNull();
   });
 
-  it("is sent as pi= once installed, and not before", () => {
+  it("is sent as pi= once installed (pi=n when no press is fresh), and not before", () => {
     expect(pressParam(0)).toBe("");
     const listeners = new Map<string, (event: unknown) => void>();
     installPointerSignal({ addEventListener: (type: string, fn: (event: unknown) => void) => listeners.set(type, fn) } as never);
     for (let t = 700; t <= 1_000; t += 16) {
       listeners.get("pointermove")!({ isTrusted: true, pointerType: "mouse", timeStamp: t, clientX: t, clientY: 5 });
     }
+    // Installed, nothing pressed yet (a timer's or the game's own write at start): "no press".
+    expect(pressParam(500)).toBe("pi=n");
     listeners.get("pointerdown")!({ isTrusted: true, pointerType: "mouse", timeStamp: 1_000 });
     expect(pressParam(1_100)).toBe("pi=m1");
     // A move made up by the page is not a hand.
@@ -89,5 +91,7 @@ describe("the mouse signal", () => {
     }
     listeners.get("pointerdown")!({ isTrusted: true, pointerType: "mouse", timeStamp: 2_000 });
     expect(pressParam(2_000)).toBe("pi=m0");
+    // A key, a timer or the game's own request long after the last press: still a note, "no press".
+    expect(pressParam(2_000 + PRESS_FRESH_MS + 1)).toBe("pi=n");
   });
 });
