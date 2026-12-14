@@ -1,4 +1,5 @@
 import { el } from "@/ui/dom";
+import { isPopupOver } from "@/ui/Popup";
 import type { BoardContext } from "./contract";
 import { posterPicture } from "./poster";
 import "./posters.css";
@@ -9,7 +10,8 @@ import "./posters.css";
  * large on one side (on top on a phone) and the poster's whole story on the
  * other, with every button it had on the Events page or in the pop-up it
  * replaces. The board's tabs stay in view; the close button and Escape bring
- * the board back.
+ * the board back, and focus goes back to the button that opened it. A pop-up
+ * opened from the big view takes Escape first.
  *
  * One at a time. {@link BigView.refresh} draws its content again when the
  * data under it moved (a claim, a fresh read), keeping its scroll.
@@ -42,8 +44,12 @@ export class BigView {
   private readonly sheet: HTMLElement;
   private readonly hidden: HTMLElement[] = [];
   private closed = false;
+  /** The control that opened it: focus goes back there on close. */
+  private readonly opener: Element | null;
   private readonly onKey = (event: KeyboardEvent): void => {
     if (event.key !== "Escape") return;
+    // A pop-up opened from the big view (the weekend's, the clear pick) closes first.
+    if (isPopupOver(this.element)) return;
     // Before the board's own Escape (on the document): only the big view goes.
     event.stopPropagation();
     event.preventDefault();
@@ -52,6 +58,7 @@ export class BigView {
 
   constructor(host: HTMLElement, options: BigViewOptions) {
     this.options = options;
+    this.opener = document.activeElement;
     const root = el("div", `nb-big nb-big--${options.kind}${options.art ? " nb-big--art" : ""}`);
     root.setAttribute("role", "dialog");
     root.setAttribute("aria-label", options.title);
@@ -113,6 +120,8 @@ export class BigView {
     for (const child of this.hidden) child.inert = false;
     this.element.remove();
     if (current === this) current = null;
+    // Back to the poster's button; when the poster was drawn again, the board finds it (NoticeBoard keepFocus).
+    if (this.opener instanceof HTMLElement && this.opener.isConnected) this.opener.focus({ preventScroll: true });
     this.options.onClose?.();
   }
 }

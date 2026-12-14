@@ -2,6 +2,7 @@ import { classicLook } from "@/game/classicLook";
 import { el } from "@/ui/dom";
 import { gameIcon } from "@/ui/gameIcon";
 import { isPhoneLayout } from "@/ui/phoneLayout";
+import { isPopupOver } from "@/ui/Popup";
 import { boardTab, boardTabs, newCount, type BoardContext, type BoardTabId, type PosterSpec } from "./contract";
 import { boardArt, posterCard } from "./poster";
 import "./noticeBoard.css";
@@ -18,7 +19,11 @@ import "./noticeBoard.css";
  *   the cork; on a phone on its side two show.
  *
  * Escape, the ✕ and a tap on the dimmed yard close it; Tab keeps focus inside
- * while it is open, and focus goes back where it was on close. Showing a tab
+ * while it is open, and focus goes back where it was on close. A pop-up or a
+ * big poster opened from a poster sits over the board: it takes the keys
+ * (Escape closes it first, not the board), and when it closes focus goes back
+ * to the poster it came from. World chat beside the board fades out while it
+ * is open (`nb-open` on the page). Showing a tab
  * marks its posters' NEW keys seen (`ctx.markSeen`); their rosettes stay up
  * until the board closes (`ctx.isNew` answers as at opening).
  */
@@ -46,6 +51,10 @@ export class NoticeBoard {
   private current: BoardTabId;
   private closed = false;
   private readonly onKey = (event: KeyboardEvent): void => this.key(event);
+  private readonly onResize = (): void => this.markDot();
+  /** The poster control that last had focus: where focus goes back after a pop-up or a big poster. */
+  private lastFocus: { readonly element: HTMLElement; readonly poster: string | null; readonly at: number } | null = null;
+  private readonly watcher: MutationObserver;
 
   constructor(options: NoticeBoardOptions) {
     this.ctx = options.ctx;
@@ -85,8 +94,9 @@ export class NoticeBoard {
     this.track.setAttribute("role", "tabpanel");
     this.track.addEventListener("scroll", () => this.markDot(), { passive: true });
     surface.append(this.track);
+    this.track.addEventListener("focusin", (event) => this.noteFocus(event.target));
+    this.track.addEventListener("click", (event) => this.peekTap(event), true);
     this.dots = el("div", "nb__dots");
-    this.dots.setAttribute("aria-hidden", "true");
 
     board.append(title, this.tabsRow, close, surface, this.dots);
     root.append(scrim, board);
@@ -97,6 +107,14 @@ export class NoticeBoard {
     this.show(this.current);
     options.container.append(root);
     document.addEventListener("keydown", this.onKey, true);
+    window.addEventListener("resize", this.onResize);
+    document.documentElement.classList.add("nb-open");
+    // A pop-up (on the modal layer), a big poster (on the board) or a redraw
+    // (the track) that took the focused control away: focus back to the poster.
+    this.watcher = new MutationObserver(() => this.keepFocus());
+    this.watcher.observe(options.container, { childList: true });
+    this.watcher.observe(board, { childList: true });
+    this.watcher.observe(this.track, { childList: true });
     requestAnimationFrame(() => root.classList.add("nb--in"));
     this.tabButtons.get(this.current)?.focus({ preventScroll: true });
   }
@@ -184,7 +202,18 @@ export class NoticeBoard {
         return slot;
       }),
     );
-    this.dots.replaceChildren(...this.posters.map(() => el("span", "nb__dot")));
+    const count = this.posters.length;
+    this.dots.replaceChildren(
+      ...this.posters.map((poster, i) => {
+        // A finger-sized button (44px, layout rules) around a small dot.
+        const dot = el("button", "nb__dot");
+        dot.type = "button";
+        dot.tabIndex = -1;
+        dot.setAttribute("aria-label", `${poster.title} (${i + 1} of ${count})`);
+        dot.addEventListener("click", () => this.goTo(i));
+        return dot;
+      }),
+    );
   }
 
   /** Which poster the phone's track rests on. */
@@ -198,8 +227,85 @@ export class NoticeBoard {
 
   private markDot(): void {
     const at = this.index();
-    [...this.dots.children].forEach((dot, i) => dot.classList.toggle("nb__dot--on", i === at));
+    [...this.dots.children].forEach((dot, i) => {
+      dot.classList.toggle("nb__dot--on", i === at);
+      if (i === at) dot.setAttribute("aria-current", "true");
+      else dot.removeAttribute("aria-current");
+    });
     [...this.track.children].forEach((slot, i) => slot.classList.toggle("nb__slot--on", i === at));
+    this.markPeeks();
+  }
+
+  /**
+   * Phones: how much of each poster is in view (`--nb-show`, 0 to 1). A poster
+   * peeking in at the edge shows its paper and pin but not its words, which
+   * would be cut in half (the CSS fades its content by this number); a tap on
+   * it brings it to the middle.
+   */
+  private markPeeks(): void {
+    // The phone layout's swipe row (the CSS's phone query): a flex row, not the desktop grid.
+    const phone = getComputedStyle(this.track).display === "flex";
+    const view = this.track.getBoundingClientRect();
+    for (const slot of [...this.track.children] as HTMLElement[]) {
+      if (!phone || !slot.classList.contains("nb__slot")) {
+        slot.style.removeProperty("--nb-show");
+        slot.classList.remove("nb__slot--peek");
+        continue;
+      }
+      const box = slot.getBoundingClientRect();
+      const seen = box.width > 0 ? Math.max(0, Math.min(box.right, view.right) - Math.max(box.left, view.left)) / box.width : 1;
+      // Fully in (allowing for the tilt) shows everything; under 60% in shows no words.
+      const show = Math.max(0, Math.min(1, (seen - 0.6) / 0.37));
+      slot.style.setProperty("--nb-show", show.toFixed(2));
+      slot.classList.toggle("nb__slot--peek", show < 1);
+    }
+  }
+
+  /** A tap on a poster peeking in at the edge brings it to the middle instead of pressing what is under the finger. */
+  private peekTap(event: MouseEvent): void {
+    const slot = (event.target as Element | null)?.closest<HTMLElement>(".nb__slot--peek");
+    if (!slot || slot.parentElement !== this.track) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.goTo([...this.track.children].indexOf(slot));
+  }
+
+  /** Notes the poster control that took focus, so focus can come back to it. */
+  private noteFocus(target: EventTarget | null): void {
+    if (!(target instanceof HTMLElement) || !this.track.contains(target)) return;
+    const card = target.closest<HTMLElement>(".nb-poster");
+    const poster = card?.dataset["poster"] ?? null;
+    const at = card ? this.focusables(card).indexOf(target) : -1;
+    this.lastFocus = { element: target, poster, at };
+  }
+
+  private focusables(root: HTMLElement): HTMLElement[] {
+    return [...root.querySelectorAll<HTMLElement>("button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex='-1'])")];
+  }
+
+  /**
+   * After something over the board closed (a pop-up, the big poster) or the
+   * tab redrew under the focus: when focus fell to the page, it goes back to
+   * the poster control that had it (the same poster's control when the
+   * poster was drawn again), else to the tab's sign.
+   */
+  private keepFocus(): void {
+    if (this.closed || !this.element.isConnected) return;
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active !== document.body && active.isConnected) return;
+    if (isPopupOver(this.element) || this.board.querySelector(".nb-big")) return;
+    const last = this.lastFocus;
+    let target: HTMLElement | null = null;
+    if (last?.element.isConnected && this.track.contains(last.element)) target = last.element;
+    else if (last?.poster) {
+      const card = this.track.querySelector<HTMLElement>(`.nb-poster[data-poster="${CSS.escape(last.poster)}"]`);
+      if (card) {
+        const items = this.focusables(card);
+        target = items[Math.min(Math.max(last.at, 0), items.length - 1)] ?? null;
+      }
+    }
+    target ??= this.tabButtons.get(this.current) ?? null;
+    target?.focus({ preventScroll: true });
   }
 
   /** Brings a poster to the middle (phones). */
@@ -222,6 +328,8 @@ export class NoticeBoard {
 
   private key(event: KeyboardEvent): void {
     if (this.closed) return;
+    // A pop-up opened from a poster is on top: its own Escape and Tab trap act, not the board's.
+    if (isPopupOver(this.element)) return;
     if (event.key === "Escape") {
       event.stopPropagation();
       event.preventDefault();
@@ -249,7 +357,7 @@ export class NoticeBoard {
   private trapTab(event: KeyboardEvent): void {
     const focusable = [
       ...this.board.querySelectorAll<HTMLElement>("button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex='-1'])"),
-    ].filter((item) => item.offsetParent !== null || item === document.activeElement);
+    ].filter((item) => (item.offsetParent !== null || item === document.activeElement) && !item.closest("[inert]"));
     if (focusable.length === 0) return;
     const first = focusable[0] as HTMLElement;
     const last = focusable[focusable.length - 1] as HTMLElement;
@@ -273,7 +381,10 @@ export class NoticeBoard {
   close(): void {
     if (this.closed) return;
     this.closed = true;
+    this.watcher.disconnect();
     document.removeEventListener("keydown", this.onKey, true);
+    window.removeEventListener("resize", this.onResize);
+    document.documentElement.classList.remove("nb-open");
     this.element.remove();
     if (this.previousFocus instanceof HTMLElement && this.previousFocus.isConnected) {
       this.previousFocus.focus({ preventScroll: true });
