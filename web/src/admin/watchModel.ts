@@ -129,5 +129,21 @@ export const isMapTimeline = (event: WatchFeedEvent): boolean =>
   event.kind === "attacked" ||
   /base\/load$|takeoverCell$|declinetakeover$|attack\/start$|autoattack$/.test(event.route);
 
+/**
+ * The map timeline's rows (beta 12): its lines only, each gap counted from
+ * the timeline line before (an attack on the player has none).
+ */
+export const timelineRows = (rows: readonly FeedRow[]): FeedRow[] => {
+  let last: number | null = null;
+  return rows
+    .filter((row) => isMapTimeline(row.event))
+    .map((row) => {
+      if (row.event.kind === "attacked") return { ...row, gapS: null };
+      const gapS = last === null ? null : (row.event.at - last) / 1000;
+      last = row.event.at;
+      return { ...row, gapS };
+    });
+};
+
 /** The same line twice (pushed live and read back from the store) is shown once. */
 export const eventKey = (event: WatchFeedEvent): string => `${event.at}|${event.kind}|${event.route}|${event.dev}`;

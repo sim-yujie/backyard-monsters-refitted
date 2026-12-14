@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { WatchFeedEvent } from "@/api/watchSocket";
-import { actionsByHour, eventKey, feedFigures, feedRows, gapWords, inputWords, isMapTimeline } from "./watchModel";
+import { actionsByHour, eventKey, feedFigures, feedRows, gapWords, inputWords, isMapTimeline, timelineRows } from "./watchModel";
 
 /**
  * Player watch's numbers: labels in the order devices first show up, gaps
@@ -86,5 +86,14 @@ describe("player watch's numbers", () => {
     expect([figures.actions, figures.mapMoves, figures.attacks]).toEqual([2, 3, 0]);
     expect(rows.filter((r) => isMapTimeline(r.event)).length).toBe(5);
     expect(isMapTimeline(line(T0))).toBe(false);
+    // The timeline alone: every gap from the timeline line before.
+    const withBuild = feedRows([...rows.map((r) => r.event), line(T0 + 12_000)]);
+    expect(timelineRows(withBuild).map((r) => [r.event.kind, r.gapS])).toEqual([
+      ["map", null],
+      ["map", 2],
+      ["action", 7],
+      ["map", 6],
+      ["action", 5],
+    ]);
   });
 });

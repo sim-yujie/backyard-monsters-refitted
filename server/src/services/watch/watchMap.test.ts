@@ -40,7 +40,7 @@ describe("map lines", () => {
       baseid: "2291380212345",
     });
     expect(mapLineOf("POST /worldmapv2/takeoverquote", { baseid: "1" }, { eligible: false, reason: "outOfRange" })?.words).toBe(
-      "takeover price asked: refused (outOfRange)",
+      "takeover price asked: refused (out of range)",
     );
     expect(mapLineOf("POST /worldmapv2/takeoverCell", { baseid: "9" }, {})).toEqual({ kind: "action", words: "takeover taken", baseid: "9" });
     expect(mapLineOf("POST /worldmapv2/declinetakeover", { baseid: "9" }, {})?.words).toBe("takeover declined");
@@ -68,7 +68,7 @@ describe("map lines", () => {
     expect(await targetWords(fakeEm([{ x: 5, y: 6, base_type: 2, username: "Ann", owner: 3, name: "", level: 40, type: "main", wmid: 0 }]).em, "1")).toBe(
       "cell 5,6, main yard of Ann (#3) L40",
     );
-    expect(await targetWords(fakeEm([]).em, "22913802706134")).toBe("cell 706,134, tribe camp");
+    expect(await targetWords(fakeEm([]).em, "22913802242208")).toBe("cell 242,208, tribe camp Abunakki L35");
     expect(await targetWords(fakeEm([]).em, "abc")).toBe("base abc");
     expect(tribeOfWmid(1)).toBe("Legionnaire");
     expect(tribeOfWmid(31)).toBe("Dreadnaut");

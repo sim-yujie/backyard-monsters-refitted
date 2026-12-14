@@ -13,7 +13,7 @@ import {
   feedRows,
   gapWords,
   inputWords,
-  isMapTimeline,
+  timelineRows,
   type FeedRow,
 } from "./watchModel";
 
@@ -360,7 +360,7 @@ export class WatchView {
     const figures = feedFigures(rows, Date.parse(watch.startedAt), endMs);
     const hours = actionsByHour(rows, endMs);
     const peak = Math.max(1, ...hours.map((hour) => hour.actions));
-    const listed = this.mapOnly ? rows.filter((row) => isMapTimeline(row.event)) : rows;
+    const listed = this.mapOnly ? timelineRows(rows) : rows;
     const shown = listed.slice(-FEED_SHOWN).reverse();
     const state = this.linkState;
     const stateWord = watch.stoppedAt ? "Stopped" : STATE_WORDS[state];
@@ -446,7 +446,9 @@ export class WatchView {
               `Map timeline (${count(figures.mapMoves)} looks)`,
             ),
           ),
-          h("span", { class: "hint" }, "Map lines: map areas read, yards and camps looked at, takeover prices asked. Gaps on a map line count from the line before it."),
+          h("span", { class: "hint" }, this.mapOnly
+              ? "The map timeline: map areas read, yards and camps looked at, takeover prices asked, attack starts and takeovers with their target. Each gap counts from the line before."
+              : "Map lines: map areas read, yards and camps looked at, takeover prices asked. Gaps on a map line count from the map line or action before it."),
         ),
         listed.length
           ? h(

@@ -20,6 +20,7 @@ import {
 import { h, replace } from "./dom";
 import { dateTime, plural } from "./format";
 import { errorWords } from "./shiny";
+import { deviceWord } from "./watchModel";
 
 /**
  * The picture checks' cursor replays on the owner's dashboard (owner's
@@ -214,7 +215,7 @@ export class ReplayPlayer {
           h(
             "p",
             { class: "row-meta" },
-            `${dateTime(replay.answeredAt)} · ${inputWord(replay.input)} on ${replay.device || "?"} · ${plural(replay.count, "target")}, ${plural(replay.taps, "tap")} · solved in ${solveWords(replay.solveMs)} on screen${serverSolve !== null ? `, ${solveWords(serverSolve)} from the check being made` : ""}`,
+            `${dateTime(replay.answeredAt)} · ${inputWord(replay.input)} on a ${deviceWord(replay.device)} · ${plural(replay.count, "target")}, ${plural(replay.taps, "tap")} · solved in ${solveWords(replay.solveMs)} on screen${serverSolve !== null ? `, ${solveWords(serverSolve)} from the check being made` : ""}`,
           ),
         ),
       ),
@@ -248,6 +249,9 @@ export class ReplayPlayer {
     this.canvas.width = Math.round(this.box.w * scale * ratio);
     this.canvas.height = Math.round(this.box.h * scale * ratio);
     this.canvas.style.aspectRatio = `${this.box.w} / ${this.box.h}`;
+    // Short enough that the timeline under it stays on screen.
+    this.canvas.style.maxWidth = `max(320px, calc((100vh - 330px) * ${(this.box.w / this.box.h).toFixed(3)}))`;
+    this.canvas.style.maxWidth = `max(320px, calc((100dvh - 330px) * ${(this.box.w / this.box.h).toFixed(3)}))`;
   }
 
   start(): void {

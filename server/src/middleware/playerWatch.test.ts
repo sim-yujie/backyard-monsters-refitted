@@ -159,7 +159,7 @@ describe("player watch's middleware", () => {
     await run(t.hooks, ctxOf({ _matchedRoute: "/worldmapv2/takeoverquote", request: { body: { baseid: "2291380212345" } }, body: { error: 0, eligible: false, reason: "notDestroyed" } }));
     expect(t.maps).toEqual([
       [7, "POST /worldmapv2/getarea", "map area read at 120,40"],
-      [7, "POST /worldmapv2/takeoverquote", "takeover price asked: refused (notDestroyed)"],
+      [7, "POST /worldmapv2/takeoverquote", "takeover price asked: refused (not destroyed yet)"],
     ]);
     expect(t.fed).toEqual([]);
   });

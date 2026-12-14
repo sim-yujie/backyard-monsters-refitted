@@ -2,7 +2,8 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 
 import { ATTACK_MODES } from "../../enums/Base.js";
 import { MapRoomCell } from "../../enums/MapRoom.js";
-import { Tribe } from "../../enums/Tribes.js";
+import { Tribe, Tribes } from "../../enums/Tribes.js";
+import { calculateTribeLevel } from "../maproom/v2/calculateTribeLevel.js";
 
 /**
  * Player watch's map timeline (owner's grilling, 14 Dec 2026, beta 12): while
@@ -39,6 +40,15 @@ const zonesWords = (zones: unknown): string => {
   return `${shown.join(" ")}${list.length > shown.length ? ` +${list.length - shown.length}` : ""}`;
 };
 
+/** A takeover refusal's reason in words (`takeoverQuote.ts`); an unknown one as it is. */
+const REFUSAL_WORDS: Readonly<Record<string, string>> = {
+  notDestroyed: "not destroyed yet",
+  outOfRange: "out of range",
+  notFound: "not found",
+  underAttack: "under attack",
+  tooManyOutposts: "too many outposts",
+};
+
 const VIEW_WORDS: Readonly<Record<string, string>> = {
   view: "looked at a yard",
   wmview: "looked at a tribe camp",
@@ -73,7 +83,8 @@ export const mapLineOf = (route: string, body: Body, answer: unknown): MapLine |
       return { kind: "map", words: `map areas read: ${zonesWords(body?.["zones"])}` };
     case "POST /worldmapv2/takeoverquote": {
       const baseid = str(body?.["baseid"]);
-      const verdict = reply["eligible"] === true ? "can take it" : `refused (${str(reply["reason"]) ?? "?"})`;
+      const reason = str(reply["reason"]) ?? "?";
+      const verdict = reply["eligible"] === true ? "can take it" : `refused (${REFUSAL_WORDS[reason] ?? reason})`;
       return { kind: "map", words: `takeover price asked: ${verdict}`, ...(baseid && { baseid }) };
     }
     case "POST /worldmapv2/takeoverCell": {
@@ -150,8 +161,10 @@ export const targetWords = async (em: EntityManager, baseid: string): Promise<st
   const cellText = (x: unknown, y: unknown) => (x !== null && x !== undefined && y !== null && y !== undefined ? `cell ${x},${y}` : "");
   if (!row) {
     const cell = cellOfBaseid(baseid);
-    // A camp never attacked has no row yet: its id carries the cell.
-    return cell ? `cell ${cell.x},${cell.y}, tribe camp` : `base ${baseid}`;
+    // A camp never attacked has no row yet: its id carries the cell, and the cell its tribe and level.
+    if (!cell) return `base ${baseid}`;
+    const tribe = Tribes[(cell.x + cell.y) % Tribes.length] as Tribe;
+    return `cell ${cell.x},${cell.y}, tribe camp ${tribe} L${calculateTribeLevel(cell.x, cell.y, tribe)}`;
   }
   const where = cellText(row.x, row.y);
   const owned = row.username !== null;
