@@ -6,6 +6,7 @@ import type { BaseLoadResponse } from "@/api/types";
 import { rosterWithHousing } from "@/game/attack/attackEntry";
 import type { AttackTarget } from "@/game/attack/attackTarget";
 import { smartMovingOn } from "@/game/attack/smartMoveSetting";
+import { askBeforeShieldEnds, SHIELD_ASK, type ShieldAsk } from "./AttackShieldWarning";
 import { MOVES_CHANGED } from "./autoAttackText";
 import { SmartMoveChanged, SmartMoveClosed, SmartMoveSheet, smartMoveNote } from "./smartMoveSheet";
 
@@ -80,6 +81,8 @@ export interface SmartMoveOptions {
   /** The account's setting as this page last heard it. */
   readonly isOn?: () => boolean;
   readonly offerMs?: number;
+  /** The shield warning before "Move & attack" (owner, 15 Dec 2026); the real one by default. */
+  readonly shield?: ShieldAsk;
 }
 
 /**
@@ -92,6 +95,7 @@ export const smartMoveBeforeAttack = async ({
   calls = CALLS,
   isOn = smartMovingOn,
   offerMs = SMART_MOVE_OFFER_MS,
+  shield = SHIELD_ASK,
 }: SmartMoveOptions): Promise<SmartMoveOutcome> => {
   // Map Room 2 camps only (owner, 24 Nov 2026): a Map Room 1 target names its Map Room.
   if (attack.kind !== "wild" || attack.mapversion !== undefined || !isOn()) return { kind: "window", note: null };
@@ -105,6 +109,9 @@ export const smartMoveBeforeAttack = async ({
   const sheet: SmartMoveSheet = new SmartMoveSheet({
     container: modal,
     offer,
+    // "Move & attack" starts the attack on a Map Room 2 camp, which ends the
+    // player's shield (`attackEndsShield`): asked first, as Attack asks.
+    beforeMove: () => askBeforeShieldEnds(modal, shield),
     onMove: async (movesKey) => {
       try {
         const load = await calls.start(attack, movesKey);

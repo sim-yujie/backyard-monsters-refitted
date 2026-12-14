@@ -170,6 +170,44 @@ describe("Attack on a camp with smart moving", () => {
     expect(sheet(modal)).toBeNull();
   });
 
+  it("Move & attack while shielded: the shield question first; Cancel starts nothing and keeps the sheet (owner, 15 Dec 2026)", async () => {
+    const { modal, start, calls } = setup();
+    let answer: (go: boolean) => void = () => {};
+    const confirm = vi.fn(() => new Promise<boolean>((resolve) => (answer = resolve)));
+    const shield = { left: () => 3 * 86_400, confirm };
+    const running = smartMoveBeforeAttack({ modal, attack: camp(), calls, isOn: () => true, shield });
+    await flush();
+    const go = sheet(modal)!.querySelector<HTMLButtonElement>(".smart-move__go")!;
+    go.click();
+    expect(confirm).toHaveBeenCalledWith(modal, 3 * 86_400);
+    // A second tap while the question is up asks nothing more.
+    go.click();
+    expect(confirm).toHaveBeenCalledTimes(1);
+    answer(false);
+    await flush();
+    expect(start).not.toHaveBeenCalled();
+    expect(sheet(modal)).not.toBeNull();
+    expect(go.disabled).toBe(false);
+
+    go.click();
+    expect(confirm).toHaveBeenCalledTimes(2);
+    answer(true);
+    const outcome = await running;
+    expect(start).toHaveBeenCalledWith(expect.objectContaining({ baseid: "22913802230215" }), KEY);
+    expect(outcome.kind).toBe("moved");
+  });
+
+  it("Move & attack without a shield asks nothing", async () => {
+    const { modal, start, calls } = setup();
+    const confirm = vi.fn(async () => false);
+    const running = smartMoveBeforeAttack({ modal, attack: camp(), calls, isOn: () => true, shield: { left: () => 0, confirm } });
+    await flush();
+    sheet(modal)!.querySelector<HTMLButtonElement>(".smart-move__go")!.click();
+    expect((await running).kind).toBe("moved");
+    expect(confirm).not.toHaveBeenCalled();
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
   it("while it runs nothing closes the sheet, and a refusal shows above the buttons with the sheet open", async () => {
     let fail: (reason: unknown) => void = () => {};
     const { modal, calls } = setup({ start: () => new Promise((_, reject) => (fail = reject)) });

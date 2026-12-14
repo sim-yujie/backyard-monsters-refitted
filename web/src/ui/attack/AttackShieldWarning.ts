@@ -1,4 +1,5 @@
 import { formatSpan } from "@/game/maproom1/mr1Model";
+import { ownShieldLeft } from "@/game/attack/ownShield";
 import { gameIcon } from "@/ui/gameIcon";
 import { Popup } from "@/ui/Popup";
 
@@ -68,3 +69,23 @@ export const confirmAttackEndsShield = (container: HTMLElement, secondsLeft: num
     popup.setContent(lead, left, note, actions);
     popup.mount(container);
   });
+
+/** How {@link askBeforeShieldEnds} reads the shield and asks; the real ones by default. */
+export interface ShieldAsk {
+  /** Seconds of the player's own shield left (`ownShield.ts`); 0 for none. */
+  readonly left: () => number;
+  readonly confirm: (container: HTMLElement, secondsLeft: number) => Promise<boolean>;
+}
+
+export const SHIELD_ASK: ShieldAsk = { left: () => ownShieldLeft(), confirm: confirmAttackEndsShield };
+
+/**
+ * The shield warning for a start that ends the shield outside
+ * `attackWithFriendWarning`: smart moving's "Move & attack" and Repeat attack
+ * on a Map Room 2 camp (owner, 15 Dec 2026). Plain `true` without a shield
+ * (the start goes on in the same tick, as before), else the player's answer.
+ */
+export const askBeforeShieldEnds = (container: HTMLElement, ask: ShieldAsk = SHIELD_ASK): true | Promise<boolean> => {
+  const left = ask.left();
+  return left <= 0 ? true : ask.confirm(container, left);
+};

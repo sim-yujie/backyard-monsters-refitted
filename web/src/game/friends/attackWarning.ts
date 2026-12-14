@@ -3,7 +3,7 @@ import { friendsStore } from "@/game/friends/friendsStore";
 import { confirmAttackOnFriend } from "@/ui/friends/AttackFriendWarning";
 import { confirmAttackOnMate, type MateAlliance } from "@/ui/alliance/AttackMateWarning";
 import { confirmAttackEndsShield } from "@/ui/attack/AttackShieldWarning";
-import { ownShieldLeft } from "@/game/attack/ownShield";
+import { attackEndsShield, ownShieldLeft } from "@/game/attack/ownShield";
 
 /** What the warning needs: whether a player is a friend, and how to ask. */
 export interface AttackWarningDeps {
@@ -37,12 +37,14 @@ const DEFAULTS: AttackWarningDeps = {
  * A mate who is also a friend is asked about once, as a mate. Every place
  * that starts an attack on another player's yard goes through this.
  *
- * Then, on any player's yard (not a wild camp) while the player's own shield
- * runs: "Attacking will end your shield. Attack anyway?" (owner, 14 Dec
- * 2026). Flash's rule stays, the attack ends the shield; the game asks first.
+ * Then, on any target whose attack ends the player's own shield while it
+ * runs (`attackEndsShield`: a player's yard, a Map Room 2 outpost or wild
+ * camp; not a Map Room 1 tribe): "Attacking will end your shield. Attack
+ * anyway?" (owner, 14 Dec 2026; camps too, 15 Dec 2026). Flash's rule stays,
+ * the attack ends the shield; the game asks first.
  */
 export const attackWithFriendWarning = async (
-  target: Pick<AttackTarget, "owner" | "name" | "ally">,
+  target: Pick<AttackTarget, "owner" | "name" | "ally"> & Parameters<typeof attackEndsShield>[0],
   container: HTMLElement,
   proceed: () => void | Promise<void>,
   deps: AttackWarningDeps = DEFAULTS,
@@ -55,7 +57,7 @@ export const attackWithFriendWarning = async (
       if (!(await deps.confirm(container, target.name))) return;
     }
   }
-  if (target.owner !== undefined && deps.confirmShield) {
+  if (attackEndsShield(target) && deps.confirmShield) {
     const left = deps.shieldLeft?.() ?? 0;
     if (left > 0 && !(await deps.confirmShield(container, left))) return;
   }

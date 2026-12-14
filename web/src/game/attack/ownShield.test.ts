@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 let userId: number | null = 2503;
 vi.mock("@/api/auth", () => ({ getSession: () => (userId === null ? null : { userId }) }));
 
-const { forgetOwnShield, noteOwnShield, ownShieldLeft } = await import("./ownShield");
+const { attackEndsShield, forgetOwnShield, noteOwnShield, ownShieldLeft } = await import("./ownShield");
 
 const NOW_MS = 1_800_000_000_000;
 const NOW = NOW_MS / 1000;
@@ -37,5 +37,24 @@ describe("the player's own shield, as the last own-yard answer had it", () => {
     expect(ownShieldLeft(NOW_MS)).toBe(3_600);
     forgetOwnShield();
     expect(ownShieldLeft(NOW_MS)).toBe(0);
+  });
+});
+
+describe("which attacks end the shield (the server's `baseModeAttack`)", () => {
+  it("a player's yard on either Map Room, a Map Room 2 outpost and a Map Room 2 wild camp", () => {
+    expect(attackEndsShield({ kind: "main" })).toBe(true);
+    expect(attackEndsShield({ kind: "main", mapversion: 1 })).toBe(true);
+    expect(attackEndsShield({ kind: "outpost" })).toBe(true);
+    expect(attackEndsShield({ kind: "wild" })).toBe(true);
+  });
+
+  it("not a Map Room 1 tribe, a Brukkarg event yard, the Frozen Wasteland or the Inferno map", () => {
+    expect(attackEndsShield({ kind: "wild", mapversion: 1 })).toBe(false);
+    expect(attackEndsShield({ kind: "wild", mapversion: 1, eventYard: {} as never })).toBe(false);
+    expect(attackEndsShield({ kind: "wild", mapversion: 1, wasteland: {} as never, frostmaw: true })).toBe(false);
+    expect(attackEndsShield({ kind: "wild", infernoTribe: true })).toBe(false);
+    expect(attackEndsShield({ kind: "main", infernoPlayer: true })).toBe(false);
+    expect(attackEndsShield({ kind: "wild", descentYard: 3 })).toBe(false);
+    expect(attackEndsShield({ kind: "wild", pitFloor: 1 })).toBe(false);
   });
 });

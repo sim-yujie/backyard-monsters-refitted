@@ -58,6 +58,11 @@ export interface SmartMoveSheetOptions {
    * sheet staying open (or {@link SmartMoveSheet.update} with a new offer).
    */
   readonly onMove: (movesKey: string) => Promise<void>;
+  /**
+   * Asked before "Move & attack" does anything, the sheet staying as it is:
+   * the shield warning (owner, 15 Dec 2026). False leaves the sheet open.
+   */
+  readonly beforeMove?: () => true | Promise<boolean>;
 }
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] => {
@@ -88,6 +93,8 @@ export class SmartMoveSheet {
   private offer: SmartMoveResponse;
   private stops: (() => void)[] = [];
   private choice: SmartMoveChoice = "close";
+  /** The shield question ({@link SmartMoveSheetOptions.beforeMove}) is up. */
+  private asking = false;
   private resolve: (choice: SmartMoveChoice) => void = () => {};
 
   constructor(options: SmartMoveSheetOptions) {
@@ -186,7 +193,15 @@ export class SmartMoveSheet {
 
   private async move(): Promise<void> {
     const key = this.offer.movesKey;
-    if (!key || this.popup.held) return;
+    if (!key || this.popup.held || this.asking) return;
+    const asked = this.options.beforeMove?.() ?? true;
+    if (asked !== true) {
+      this.asking = true;
+      const go = await asked.catch(() => false).finally(() => {
+        this.asking = false;
+      });
+      if (!go || this.popup.held) return;
+    }
     this.say("");
     this.popup.held = true;
     this.popup.element.classList.add("smart-move--busy");

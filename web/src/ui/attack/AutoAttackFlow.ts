@@ -35,6 +35,7 @@ import {
   yardName,
   yardPlace,
 } from "./autoAttackText";
+import { askBeforeShieldEnds, SHIELD_ASK, type ShieldAsk } from "./AttackShieldWarning";
 import { armyParts, campHead, movesPart, roomParts, shortageList, watchMoreRows } from "./repeatPrompt";
 import { resultView } from "./autoAttackResultView";
 import { RepeatBar } from "./RepeatBar";
@@ -110,6 +111,8 @@ export interface AutoAttackFlowOptions {
   readonly barTimers?: BarTimers;
   /** Reduced motion for the bar; the player's setting by default. */
   readonly barReducedMotion?: boolean;
+  /** The shield warning before the run (owner, 15 Dec 2026); the real one by default. */
+  readonly shield?: ShieldAsk;
 }
 
 /** A modal sheet: a scrim and a panel that Escape and the scrim do not close. */
@@ -500,6 +503,16 @@ export class AutoAttackFlow {
   private async run(): Promise<void> {
     if (this.busy) return;
     this.busy = true;
+    // A Repeat attack on a Map Room 2 camp ends the player's shield, as a
+    // hand-played one does (`baseModeAttack.ts`): asked first (owner, 15 Dec
+    // 2026). Cancel keeps the confirm sheet; with none (the base window's
+    // direct start) the flow just ends.
+    const asked = askBeforeShieldEnds(this.options.modal, this.options.shield ?? SHIELD_ASK);
+    if (asked !== true && (!(await asked.catch(() => false)) || this.closed)) {
+      this.busy = false;
+      if (!this.open) this.close();
+      return;
+    }
     if (!this.options.progressBar) {
       this.show("Repeat attack", "auto-attack--running", [paragraph("Your monsters are attacking…", "u-muted")], []);
       try {

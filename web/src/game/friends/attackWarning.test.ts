@@ -114,12 +114,49 @@ describe("attackWithFriendWarning: the player's own shield (owner, 14 Dec 2026)"
     expect(go).toHaveBeenCalledTimes(1);
   });
 
-  it("asks nothing before a wild camp (no owner), shield or not", async () => {
+  it("asks before a Map Room 2 wild camp too (owner, 15 Dec 2026), and attacks on Attack", async () => {
+    const d = shieldDeps({ shieldLeft: 6 * 86_400, answer: true });
+    const go = vi.fn();
+    await attackWithFriendWarning({ name: "Legionnaire camp", kind: "wild" }, container, go, d);
+    expect(d.isFriend).not.toHaveBeenCalled();
+    expect(d.confirmShield).toHaveBeenCalledWith(container, 6 * 86_400);
+    expect(go).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not attack a Map Room 2 camp when the shield question is cancelled", async () => {
+    const d = shieldDeps({ shieldLeft: 3_600, answer: false });
+    const go = vi.fn();
+    await attackWithFriendWarning({ name: "Legionnaire camp", kind: "wild" }, container, go, d);
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it("asks before a Map Room 2 outpost", async () => {
+    const d = shieldDeps({ shieldLeft: 3_600, answer: true });
+    const go = vi.fn();
+    await attackWithFriendWarning({ owner: 8, name: "Bob", kind: "outpost" }, container, go, d);
+    expect(d.confirmShield).toHaveBeenCalledTimes(1);
+    expect(go).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks nothing before a Map Room 1 tribe or a Brukkarg event yard, which keep the shield", async () => {
     const d = shieldDeps({ shieldLeft: 6 * 86_400, answer: false });
     const go = vi.fn();
-    await attackWithFriendWarning({ name: "Legionnaire camp" }, container, go, d);
+    await attackWithFriendWarning({ name: "Kozu", kind: "wild", mapversion: 1 }, container, go, d);
+    await attackWithFriendWarning(
+      { name: "Brukkarg", kind: "wild", mapversion: 1, eventYard: {} as never },
+      container,
+      go,
+      d,
+    );
     expect(d.confirmShield).not.toHaveBeenCalled();
-    expect(go).toHaveBeenCalledTimes(1);
+    expect(go).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks before a Map Room 1 player's yard", async () => {
+    const d = shieldDeps({ shieldLeft: 3_600, answer: true });
+    const go = vi.fn();
+    await attackWithFriendWarning({ owner: 8, name: "Bob", kind: "main", mapversion: 1 }, container, go, d);
+    expect(d.confirmShield).toHaveBeenCalledTimes(1);
   });
 
   it("asks after the friend question, and not at all when that one is cancelled", async () => {

@@ -1,3 +1,4 @@
+import { forgetOwnShield } from "@/game/attack/ownShield";
 import { get, post } from "./http";
 import { RULES_STAMP, startStamped } from "./rulesStamp";
 import type { ApiEnvelope, BaseLoadResponse } from "./types";
@@ -173,8 +174,12 @@ export interface ShownPlan {
  * key, and otherwise refuses with `movesChanged`. `shown` is the plan the
  * player saw (`planChanged` when it is not the server's).
  */
-export const runAutoAttack = (baseid: string, movesKey?: string | null, shown?: ShownPlan | null): Promise<AutoAttackResponse> =>
-  startStamped(
+export const runAutoAttack = async (
+  baseid: string,
+  movesKey?: string | null,
+  shown?: ShownPlan | null,
+): Promise<AutoAttackResponse> => {
+  const result = await startStamped(
     post<AutoAttackResponse>("/worldmapv2/autoattack", {
       baseid,
       ...(movesKey ? { moves: movesKey } : {}),
@@ -182,6 +187,11 @@ export const runAutoAttack = (baseid: string, movesKey?: string | null, shown?: 
       rules: RULES_STAMP,
     }),
   );
+  // The Repeat attack started on a Map Room 2 camp, which ended the player's
+  // own shield (the server's `baseModeAttack`).
+  forgetOwnShield();
+  return result;
+};
 
 /** The player's place in the battle line (patch 9.1). */
 export interface AutoAttackQueueResponse extends ApiEnvelope {
