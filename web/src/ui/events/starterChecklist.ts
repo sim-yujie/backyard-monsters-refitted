@@ -1,6 +1,6 @@
 import type { ChecklistStepId, StarterChecklistStatus } from "@/api/events";
 import { DISCORD_URL } from "@/config";
-import { buildPictureUrl } from "@/game/yard/buildButtonArt";
+import { buildPicture } from "@/game/yard/buildButtonArt";
 import type { YardBuilding } from "@/game/yard/yardModel";
 import { el } from "@/ui/dom";
 import { gameIcon } from "@/ui/gameIcon";
@@ -71,13 +71,14 @@ export const liveSteps = (
 
 const stepPicture = (id: ChecklistStepId): HTMLElement => {
   if (id === "discord") return gameIcon("friends", { size: 24, decorative: true, className: "checklist__picture" });
+  if (id === "townHall") return gameIcon("townhall", { size: 24, decorative: true, className: "checklist__picture" });
   const image = el("img", "checklist__picture");
   image.alt = "";
   image.decoding = "async";
   image.width = 28;
   image.height = 28;
-  image.src =
-    id === "townHall" ? buildPictureUrl(TOWN_HALL) : id === "hatchery" ? buildPictureUrl(HATCHERY) : "/tribes/legionnaire-256.png";
+  // The Modern button art in both looks: Classic's Flash button is a white tile.
+  image.src = id === "hatchery" ? buildPicture(HATCHERY, "main", false).url : "/tribes/legionnaire-256.png";
   return image;
 };
 

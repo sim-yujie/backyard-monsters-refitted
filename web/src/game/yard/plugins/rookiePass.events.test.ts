@@ -124,7 +124,7 @@ describe("Events: the Rookie Pass", () => {
         report: { granted: [], rookiePass: pass({ ready: false, claimedToday: true, left: 6, claims: [NOW] }) },
       }),
     );
-    const { door, content } = await setup(pass(), null, "done", { claimRookie } as Partial<EventsActions>);
+    const { door, content } = await setup(pass(), null, "done", { claimRookie } as unknown as Partial<EventsActions>);
     door.toggle();
     const button = content.querySelector<HTMLButtonElement>(".events-rookie__claim");
     expect(button).not.toBeNull();

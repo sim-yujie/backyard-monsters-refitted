@@ -27,6 +27,36 @@
   pointer-events: auto;
 }
 
+/* Outside an upright phone the zoom rail stands on the right edge
+   (yard-hud.css): the card keeps to its left. */
+@media (min-width: 620.02px) {
+  .checklist--yard {
+    right: calc(var(--space-4) + 64px);
+  }
+}
+
+/* A phone on its side: the Events button stands in the row on the left, so
+   the card hangs from the row's top by the zoom rail, its steps tighter. */
+@media (min-width: 620.02px) and (max-height: 500px) {
+  .checklist--yard {
+    top: var(--corner-row-top);
+    width: 216px;
+  }
+
+  .checklist--yard .checklist__head {
+    min-height: 34px;
+  }
+
+  .checklist--yard .checklist__step {
+    min-height: 32px;
+  }
+
+  .checklist--yard .checklist__picture {
+    width: 24px;
+    height: 24px;
+  }
+}
+
 .checklist--yard.checklist--folded {
   width: auto;
 }
@@ -176,10 +206,9 @@
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
 }
 
-/* Hidden while a window covers the yard on a small screen (the panel is the
-   player's focus there); hidden while Bob's guide runs (the plugin). */
-@media (max-width: 620px) {
-  .overlay__layer:has(.panel) > .checklist--yard {
-    display: none;
-  }
+/* Hidden while any window is open (a building's panel, a sheet: the window
+   is the player's focus, and the card must never cover it); hidden while
+   Bob's guide runs (the plugin). */
+.overlay__layer:has(.panel) > .checklist--yard {
+  display: none;
 }

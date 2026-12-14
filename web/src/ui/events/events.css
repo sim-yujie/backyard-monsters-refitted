@@ -2043,6 +2043,17 @@
   }
 }
 
+/* The Rookie Pass's Claim: the stopwatch beside the words, one line. */
+.events-claim.events-rookie__claim {
+  flex-direction: row;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.events-rookie__claim > .game-icon {
+  flex: none;
+}
+
 /* The day timeline: 10 marks on a track, the days gone filled, today lit and
    bigger, the days left hollow; over the day a reward was used, its picture.
    Equal columns, so the 10 fit the narrowest phone. */
