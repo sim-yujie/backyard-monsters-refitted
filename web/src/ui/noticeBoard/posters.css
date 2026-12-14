@@ -637,3 +637,45 @@
 .nb-frost__step--done .nb-icon { opacity: 1; }
 .nb-frost__step--next { box-shadow: 0 0 0 2px #fff, 0 0 8px #6fb4e8; }
 .nb-frost__next { margin: 0; text-align: center; font: 15px var(--font-display); color: var(--nb-ink); }
+
+/* ── Review round 2 (astra stand-in) ──────────────────────────────────────── */
+
+@media (min-width: 621px) and (min-height: 501px) {
+  /* Each poster as tall as its own content, pinned at the top of its row: the cork shows below a short one. */
+  .nb:is([data-tab="events"], [data-tab="news"]) .nb__slot { align-self: start; min-height: 0; }
+  .nb:is([data-tab="events"], [data-tab="news"]) .nb__slot > .nb-poster { height: auto; }
+  /* The painted poster fits the board's first screen, its buttons in sight. */
+  .nb:is([data-tab="events"], [data-tab="news"]) .nb__slot:is(.nb__slot--big, .nb__slot--tall) { min-height: 0; }
+  .nb[data-tab="events"] .nb__slot--big > .nb-poster--painted {
+    height: clamp(380px, calc(100vh - var(--hud-height, 80px) - 210px), 620px);
+  }
+}
+
+/* A banner shows whole (the tree and the snowman, not only the sky); templates and painted bands keep their height. */
+.nb-ev__band:not(.nb-ev__band--template, .nb-ev__band--painted) { height: auto; aspect-ratio: 620 / 236; }
+
+/* Names never cut off: they wrap. */
+.nb-soon__name, .nb-ladder__label { white-space: normal; overflow: visible; text-overflow: clip; }
+
+/* Frostmaw's steps: darker, each named under it. */
+.nb-frost__steps { gap: 4px; }
+.nb-frost__step { position: relative; background: rgb(30 60 95 / 30%); }
+.nb-frost__step .nb-icon { opacity: 0.75; }
+.nb-frost__step-name { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 2px; font: 11px/1 var(--font-display); color: var(--nb-ink-soft); white-space: nowrap; }
+.nb-frost__step--done .nb-frost__step-name { color: #1f5f9a; }
+.nb-frost__steps { margin-bottom: 14px; }
+
+/* The big template picture: the monsters inset on paper, tilted, the group bigger. */
+.nb-big__art--template > .nb-ev__band { padding: 0 8%; gap: 4%; }
+.nb-big__art--template .nb-ev__band-monster { width: 30%; max-height: 50%; border: 5px solid #f6ecd2; box-shadow: 0 6px 12px rgb(0 0 0 / 45%); background: #f6ecd2; }
+.nb-big__art--template .nb-ev__band-monster--l { transform: rotate(-6deg); }
+.nb-big__art--template .nb-ev__band-monster--r { transform: rotate(6deg) scaleX(-1); }
+
+/* A gift opened big: its picture and amounts lead; the sheet only as tall as its story. */
+.nb-notice-big .nb-notice__art { min-height: 120px; }
+.nb-notice-big .nb-notice__icon { width: 120px; height: 120px; }
+.nb-notice-big .announcement-gift { justify-content: center; font-size: 22px; }
+.nb-notice-big .announcement-gift img, .nb-notice-big .announcement-gift .res-icon { width: 36px; height: 36px; }
+@media (max-width: 620px) {
+  .nb-big:not(.nb-big--art) .nb-big__frame { height: auto; max-height: calc(100% - 12px); }
+}

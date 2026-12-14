@@ -458,6 +458,8 @@ const rookiePoster = (ctx: BoardContext, source: EventsSource, status: RookiePas
 
 /** Frostmaw's five steps, one a day: the storm, the watcher, then three frost raids (the last Krampus's). */
 const FROST_STEPS: readonly string[] = ["Snowstorm", "Watcher", "Frost raid", "Frost raid", "Krampus"];
+/** Their names under the dots, short. */
+const FROST_STEP_SHORT: readonly string[] = ["Storm", "Watcher", "Raid", "Raid", "Krampus"];
 
 /**
  * Frostmaw (kind `frostmaw`, beta 12): his poster while his frost window is
@@ -486,7 +488,7 @@ const frostmawPoster = (ctx: BoardContext, source: EventsSource, event: EventVie
         const state = index < step ? "done" : index === step ? "next" : "later";
         const item = el("li", `nb-frost__step nb-frost__step--${state}`);
         item.title = name;
-        item.append(posterIcon(index < 2 ? "time" : "swords", 16));
+        item.append(posterIcon(index < 2 ? "time" : "swords", 16), el("span", "nb-frost__step-name", FROST_STEP_SHORT[index] ?? name));
         steps.append(item);
       });
       body.append(steps);

@@ -198,9 +198,12 @@ const openAnnouncementBig = (ctx: BoardContext, id: number): void => {
     content: () => {
       const box = el("div", "nb-big__card announcement-dialog nb-notice-big");
       const now = current() ?? item;
-      box.append(el("h3", "nb-big__title", now.title), announcementContent(now.body, now.imageIds.map(announcementImageUrl)));
+      box.append(el("h3", "nb-big__title", now.title));
       const gift = giftRow(ctx, now);
-      if (gift) box.append(gift);
+      // A gift leads with its picture and amounts; the words follow.
+      if (gift && now.imageIds.length === 0) box.append(noticeArt(now), gift);
+      box.append(announcementContent(now.body, now.imageIds.map(announcementImageUrl)));
+      if (gift && now.imageIds.length > 0) box.append(gift);
       return box;
     },
   });
