@@ -189,11 +189,14 @@ const questsPoster = (quests: QuestsView, day: string): PosterSpec => ({
       "ghost",
     );
     all.classList.add("nb-quests__all");
-    body.append(posterHead("Daily quests", `${done} of ${daily.quests.length} done`), list, bonus);
+    body.append(posterHead("Daily quests", `${done} of ${daily.quests.length} done`), list);
     for (const key of [...refusals.keys()].filter((one) => one.startsWith("daily:") || one === BONUS_CLAIM)) {
       body.append(refusalLine(refusals.get(key) ?? ""));
     }
-    if (openQuests) body.append(all);
+    const foot = el("div", "nb-quests__foot");
+    foot.append(bonus);
+    if (openQuests) foot.append(all);
+    body.append(foot);
     return body;
   },
 });

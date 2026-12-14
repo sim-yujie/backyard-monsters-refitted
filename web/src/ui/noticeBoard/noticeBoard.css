@@ -514,7 +514,14 @@
 }
 
 .nb-quests__chest { width: 40px; height: 40px; object-fit: contain; }
-.nb-quests__all { margin-top: auto; }
+.nb-quests__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-around; gap: 8px; margin-top: auto; }
+.nb-quests__all.nb-btn { min-height: 40px; }
+
+/* Five or more quests (a high level): tighter rows, so all fit on the poster */
+.nb-quests:has(> .nb-quest:nth-child(4)) { gap: 5px; }
+.nb-quests:has(> .nb-quest:nth-child(4)) .nb-quest { grid-template-columns: 40px minmax(0, 1fr) auto; padding: 3px 8px; gap: 8px; }
+.nb-quests:has(> .nb-quest:nth-child(4)) .nb-quest__pic { width: 40px; height: 40px; }
+.nb-quests:has(> .nb-quest:nth-child(4)) .nb-quest__name { font-size: 14px; }
 
 /* While you were away */
 .nb-away { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
