@@ -52,6 +52,7 @@ const KIND_MONSTERS: Readonly<Record<string, readonly [string, string]>> = {
   wave: ["C2", "C4"],
   yards: ["C8", "C11"],
   krallen: ["C7", "C12"],
+  frostmaw: ["C9", "C13"],
 };
 
 const DEFAULT_MONSTERS: readonly [string, string] = ["C1", "C2"];
@@ -89,6 +90,7 @@ export const templateArt = (event: Pick<EventView, "id" | "kind">, className = "
   const picture = KIND_PICTURES[event.kind];
   if (event.id.startsWith("brukwar-") || event.id.startsWith("carnage-")) middle.append(posterPicture(brukkargPicture(), "nb-ev__band-boss"));
   else if (event.kind === "krallen") middle.append(posterPicture(championPortrait("G5", 3, "card"), "nb-ev__band-boss"));
+  else if (event.kind === "frostmaw") middle.append(posterPicture(championPortrait("G6", 6, "card"), "nb-ev__band-boss"));
   else if (picture) middle.append(posterPicture(`${import.meta.env.BASE_URL}${picture}`, "nb-ev__band-pic"));
   else {
     const icon = gameIcon("event", { size: 32, decorative: true, className: "nb-ev__band-icon" });

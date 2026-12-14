@@ -312,6 +312,30 @@ describe("the Events tab's posters", () => {
     expect(source.options.calls).toEqual(["rookie"]);
   });
 
+  it("shows Frostmaw's steps while his window is on, and opens the Frozen Wasteland once the rift is open", () => {
+    const frost = event({ id: "frostmaw-1", kind: "frostmaw", title: "Frostmaw" });
+    const opened: string[] = [];
+    const ctx = ctxOf();
+    const save = { frostchain: { step: 2, played: null, footprints: true, nextAt: NOW + 3600 } };
+    Object.assign(ctx, {
+      mounts: { ...ctx.mounts, store: { save }, scene: { openWasteland: () => opened.push("wasteland") } },
+    });
+    const source = sourceOf(listView({ events: [frost] }));
+    const before = byId(eventPosters(ctx, source), "event-frostmaw-1");
+    expect(before).toMatchObject({ kind: "frostmaw", newKey: "event:frostmaw-1:step2" });
+    const body = before.build(ctx);
+    expect(body.querySelectorAll(".nb-frost__step--done").length).toBe(2);
+    expect(body.querySelector(".nb-frost__next")?.textContent).toBe("Next: Frost raid in 1h 0m");
+    expect(body.textContent).not.toContain("Frozen Wasteland");
+
+    Object.assign(save, { frostchain: { step: 5, played: null, footprints: false, nextAt: null, rift: true } });
+    const after = byId(eventPosters(ctx, source), "event-frostmaw-1");
+    expect(after.newKey).toBe("event:frostmaw-1:rift");
+    press(after.build(ctx), "Frozen Wasteland");
+    expect(opened).toEqual(["wasteland"]);
+    expect(ctx.closed).toBe(1);
+  });
+
   it("says so while the list loads, and offers Try again when it could not", () => {
     const ctx = ctxOf();
     expect(eventPosters(ctx, sourceOf({ kind: "loading" }))[0]!.build(ctx).textContent).toContain("Loading events");

@@ -2,12 +2,15 @@ import type { EventView, Mr2WelcomeStatus, RookiePassStatus } from "@/api/events
 import { CRYSTAL_ICON } from "@/game/events/crystals";
 import { calendarDays, payingClaimableTiers, sortEvents, type CountdownTimes } from "@/game/events/eventsModel";
 import { FIRST_OPEN_ART } from "@/game/maproom/takeover";
+import { frostChainOf } from "@/game/raid/frostChain";
+import { handToRoom } from "@/game/wasteland/roomEntry";
 import type { WeekendRun } from "@/game/weekend";
 import { waveFeed, type WaveCardSpot, type WaveFeedState } from "@/game/waves/waveFeed";
 import { startWaveWords } from "@/game/waves/waveText";
 import { callNextWave } from "@/game/yard/plugins/waves";
 import { STARTER_KIT_SUMMARIES } from "@/game/yard/starterKits";
 import { el } from "@/ui/dom";
+import { formatCountdown } from "@/ui/format";
 import { calendarKey, EventCards, nextText, rewardBadge, tierKey, type EventsPanelView } from "@/ui/events/EventsPanel";
 import { mr2WelcomeCard, WELCOME_TITLE, welcomeDaysText, welcomeLeftText, welcomeStartsText } from "@/ui/events/mr2WelcomeCard";
 import { passDay, passDaysOf } from "@/ui/events/passTimeline";
@@ -453,6 +456,69 @@ const rookiePoster = (ctx: BoardContext, source: EventsSource, status: RookiePas
   },
 });
 
+/** Frostmaw's five steps, one a day: the storm, the watcher, then three frost raids (the last Krampus's). */
+const FROST_STEPS: readonly string[] = ["Snowstorm", "Watcher", "Frost raid", "Frost raid", "Krampus"];
+
+/**
+ * Frostmaw (kind `frostmaw`, beta 12): his poster while his frost window is
+ * on (the server lists each window as an event, `frostmawEvents.ts`). The
+ * player's own story so far: the five steps as dots, the next one's time,
+ * and once the Frozen Rift has opened, the way into the Frozen Wasteland (as
+ * the rift on the yard does).
+ */
+const frostmawPoster = (ctx: BoardContext, source: EventsSource, event: EventView, view: ListView): PosterSpec => {
+  const chain = frostChainOf(ctx.mounts.store.save);
+  const step = Math.max(0, Math.min(FROST_STEPS.length, chain?.step ?? 0));
+  const rift = chain?.rift === true;
+  return {
+    id: `event-${event.id}`,
+    kind: "frostmaw",
+    title: event.title,
+    newKey: `event:${event.id}:${rift ? "rift" : `step${step}`}`,
+    build: () => {
+      const body = tickingBody("nb-ev nb-frost");
+      const art = eventArt(event, ctx.classic(), "nb-ev__banner");
+      art.addEventListener("click", () => openEventBig(ctx, source, event));
+      body.append(art, posterHead(event.title), countdownLine(eventTimes(event), view.now));
+      const steps = el("ol", "nb-frost__steps");
+      steps.setAttribute("aria-label", `${step} of ${FROST_STEPS.length} steps done`);
+      FROST_STEPS.forEach((name, index) => {
+        const state = index < step ? "done" : index === step ? "next" : "later";
+        const item = el("li", `nb-frost__step nb-frost__step--${state}`);
+        item.title = name;
+        item.append(posterIcon(index < 2 ? "time" : "swords", 16));
+        steps.append(item);
+      });
+      body.append(steps);
+      if (rift) {
+        body.append(
+          footRow(
+            posterButton("Frozen Wasteland", () =>
+              leaveBoard(ctx, () => {
+                handToRoom({ save: ctx.mounts.store.save, notice: null, owner: null });
+                ctx.mounts.scene.openWasteland();
+              }),
+            ),
+            viewButton(() => openEventBig(ctx, source, event)),
+          ),
+        );
+        return body;
+      }
+      const words = el("p", "nb-frost__next");
+      words.append(el("strong", "", step < FROST_STEPS.length ? `Next: ${FROST_STEPS[step]}` : "The Frozen Rift is opening"));
+      if (chain?.nextAt != null && chain.nextAt > view.now) {
+        const at = el("span", "", nextStepText(chain.nextAt - view.now));
+        words.append(at);
+      }
+      body.append(words, footRow(viewButton(() => openEventBig(ctx, source, event))));
+      return body;
+    },
+  };
+};
+
+/** "in 5h 12m". */
+const nextStepText = (seconds: number): string => ` in ${formatCountdown(seconds)}`;
+
 /** The calendar part: today's treat and its Claim, or when the next one opens; the days as dots. */
 const treatPart = (source: EventsSource, event: EventView, view: ListView): HTMLElement | null => {
   const calendar = event.calendar;
@@ -654,7 +720,10 @@ export const eventPosters = (ctx: BoardContext, source: EventsSource): PosterSpe
   if (weekend) posters.push(weekend);
   if (view.rookiePass) posters.push(rookiePoster(ctx, source, view.rookiePass, view));
   if (view.mr2Welcome) posters.push(welcomePoster(ctx, source, view.mr2Welcome, view));
-  for (const event of active) if (!waves.includes(event)) posters.push(eventPoster(ctx, source, event, view));
+  for (const event of active) {
+    if (waves.includes(event)) continue;
+    posters.push(event.kind === "frostmaw" ? frostmawPoster(ctx, source, event, view) : eventPoster(ctx, source, event, view));
+  }
   const coming = comingPoster(ctx, view, upcoming);
   if (coming) posters.push(coming);
   return posters;
