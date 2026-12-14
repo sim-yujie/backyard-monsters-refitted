@@ -50,6 +50,7 @@ import { flushPlayCounters, startPlayRecorder } from "./services/suspicious/play
 import { startSuspiciousScan } from "./services/suspicious/scan.js";
 import { playerWatchTracker } from "./middleware/playerWatch.js";
 import { flushMouseCounts, startMouseCounts } from "./services/watch/mouseCounts.js";
+import { pageSorter } from "./services/watch/noNote.js";
 import { setWatchFeedDeps } from "./services/watch/watchFeed.js";
 import { startWatchState } from "./services/watch/watchState.js";
 import { startAllianceProgress } from "./services/alliance/progressFeed.js";
@@ -225,6 +226,8 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
     sweeps.push(["suspicious play counters", startPlayRecorder(() => postgres.em.fork(), process.env.SECRET_KEY ?? "")]);
     // The mouse signal's counts (owner 12 Dec 2026, record-only), written every minute as the counters are.
     sweeps.push(["mouse counts", startMouseCounts(() => postgres.em.fork())]);
+    // When the first note-sending page was seen, so an old tab is told from a script at once (`watch/noNote.ts`).
+    void pageSorter.load();
     if (process.env.SUSPICIOUS_SCAN !== "off") {
       const flush = async () => {
         await flushPlayCounters();

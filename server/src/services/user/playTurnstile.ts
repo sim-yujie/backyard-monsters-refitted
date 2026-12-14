@@ -247,6 +247,24 @@ export const readPlayTurnstileDay = async (day: string): Promise<Record<string, 
   return Object.fromEntries([...per].map(([userid, fields]) => [userid, countsFrom((f) => fields[f])]));
 };
 
+/**
+ * How many Turnstile results of any kind each of `userids` sent on `day`
+ * (the ban wave's "no Turnstile result" row, `suspicious/banWave.ts`): one
+ * HMGET of their fields only, never the whole day. Players with none are left out.
+ */
+export const playTurnstileResultsFor = async (day: string, userids: readonly number[]): Promise<Map<number, number>> => {
+  const out = new Map<number, number>();
+  if (userids.length === 0) return out;
+  const fields = userids.flatMap((userid) => PLAY_TURNSTILE_RESULTS.map((result) => `${userid}:${result}`));
+  const raw = (await redis.send("HMGET", [dayKey(day), ...fields])) as (string | null)[] | null;
+  userids.forEach((userid, i) => {
+    let total = 0;
+    for (let k = 0; k < PLAY_TURNSTILE_RESULTS.length; k++) total += Number(raw?.[i * PLAY_TURNSTILE_RESULTS.length + k] ?? 0) || 0;
+    if (total > 0) out.set(userid, total);
+  });
+  return out;
+};
+
 /** One player's running totals (the last {@link PLAYER_TTL_SECONDS}). */
 export const readPlayTurnstilePlayer = async (userid: number): Promise<PlayTurnstileCounts> => {
   const raw = hashOf(await redis.send("HGETALL", [playerKey(userid)]));

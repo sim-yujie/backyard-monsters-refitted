@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import type { Context } from "koa";
 
 import type { MouseCheckDeps, PressInput } from "../services/watch/mouseCheck.js";
+import type { CountedNote } from "../services/watch/mouseCounts.js";
+import { OLD_PAGE_GRACE_MS, PageSorter, type NoteSinceStore } from "../services/watch/noNote.js";
 import { playerWatchTracker, type PlayerWatchHooks } from "./playerWatch.js";
 
 /**
@@ -34,7 +36,8 @@ const ctxOf = (over: Record<string, unknown> = {}): Context => {
 };
 
 const hooksWith = (over: Partial<PlayerWatchHooks> = {}) => {
-  const mouse: [number, PressInput][] = [];
+  const mouse: [number, CountedNote][] = [];
+  const learnt: (string | null)[] = [];
   const fed: [number, string, PressInput][] = [];
   const clicks: [number, boolean][] = [];
   const raiseDeps: MouseCheckDeps = {
@@ -45,6 +48,8 @@ const hooksWith = (over: Partial<PlayerWatchHooks> = {}) => {
   let checks = 0;
   const hooks: PlayerWatchHooks = {
     noteMouse: (userid, _at, input) => void mouse.push([userid, input]),
+    learnBuild: (build) => void learnt.push(build),
+    sortNoNote: (build) => (build === "old" ? "oldpage" : "unsigned"),
     noteWatched: (userid, route, _at, _ip, _ua, input) => void fed.push([userid, route, input]),
     watched: () => false,
     mouseOn: () => false,
@@ -60,7 +65,7 @@ const hooksWith = (over: Partial<PlayerWatchHooks> = {}) => {
     },
     ...over,
   };
-  return { hooks, mouse, fed, clicks, checks: () => checks };
+  return { hooks, mouse, fed, clicks, learnt, checks: () => checks };
 };
 
 const run = async (hooks: PlayerWatchHooks, ctx: Context) => {
@@ -97,8 +102,10 @@ describe("player watch's middleware", () => {
     await run(t.hooks, ctxOf({ querystring: "pi=m1" }));
     expect(t.fed).toEqual([[7, `POST ${BUILD}`, "m1"]]);
     // Without a press too (a keyboard, or a client before this one).
-    await run(t.hooks, ctxOf());
+    await run(t.hooks, ctxOf({ querystring: "pi=n" }));
     expect(t.fed[1]).toEqual([7, `POST ${BUILD}`, ""]);
+    await run(t.hooks, ctxOf());
+    expect(t.fed[2]).toEqual([7, `POST ${BUILD}`, ""]);
   });
 
   test("leaves alone what is not a real action, a failed one, a signed-out request and an unknown press", async () => {
@@ -108,9 +115,39 @@ describe("player watch's middleware", () => {
     await run(t.hooks, ctxOf({ querystring: "pi=m0", authUser: undefined }));
     expect(t.mouse).toEqual([]);
     expect(t.fed).toEqual([]);
-    const u = hooksWith();
-    await run(u.hooks, ctxOf({ querystring: "pi=zz" }));
-    expect(u.mouse).toEqual([]);
+  });
+
+  test("counts a real action with no note, sorted by its page build; a note the game never sends is no note", async () => {
+    const t = hooksWith();
+    await run(t.hooks, ctxOf({ querystring: "pb=new1" }));
+    await run(t.hooks, ctxOf({ querystring: "pb=old" }));
+    await run(t.hooks, ctxOf());
+    await run(t.hooks, ctxOf({ querystring: "pi=zz" }));
+    expect(t.mouse).toEqual([
+      [7, "unsigned"],
+      [7, "oldpage"],
+      [7, "unsigned"],
+      [7, "unsigned"],
+    ]);
+  });
+
+  test("counts the game's own no-press writes (keys, timers) apart, and learns their build", async () => {
+    const t = hooksWith({ mouseOn: () => true });
+    await run(t.hooks, ctxOf({ querystring: "pb=new1&pi=n" }));
+    expect(t.mouse).toEqual([[7, "n"]]);
+    expect(t.learnt).toEqual(["new1"]);
+    // Never judged by the mouse check.
+    expect(t.checks()).toBe(0);
+    // A write that is not a real action still teaches the build.
+    await run(t.hooks, ctxOf({ querystring: "pb=new2&pi=n", _matchedRoute: "/api/:apiVersion/bm/yard/state" }));
+    expect(t.learnt).toEqual(["new1", "new2"]);
+    expect(t.mouse.length).toBe(1);
+  });
+
+  test("a read (GET) is never a no-note action", async () => {
+    const t = hooksWith();
+    await run(t.hooks, ctxOf({ method: "GET" }));
+    expect(t.mouse).toEqual([]);
   });
 
   test("never throws", async () => {
@@ -120,5 +157,64 @@ describe("player watch's middleware", () => {
       },
     });
     await run(t.hooks, ctxOf({ querystring: "pi=m0" }));
+  });
+});
+
+describe("sorting a no-note action by its page (an old tab is never counted against anyone)", () => {
+  const store = (stored: number | null = null): NoteSinceStore & { value: () => number | null } => {
+    let value = stored;
+    return {
+      claim: async (now) => (value ??= now),
+      read: async () => value,
+      value: () => value,
+    };
+  };
+  const T = Date.parse("2031-03-10T10:00:00Z");
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  test("before any page sends notes, every named build is an old tab; no build at all is not", () => {
+    const sorter = new PageSorter(store());
+    expect(sorter.sort("abc", T)).toBe("oldpage");
+    expect(sorter.sort(null, T)).toBe("unsigned");
+  });
+
+  test("a build seen with the game's n note is a new page: its no-note actions count", async () => {
+    const s = store();
+    const sorter = new PageSorter(s);
+    sorter.learn("new1", T);
+    await settle();
+    expect(s.value()).toBe(T);
+    expect(sorter.noteSince).toBe(T);
+    expect(sorter.sort("new1", T + 1)).toBe("unsigned");
+    // Another build in the two weeks after: an old tab.
+    expect(sorter.sort("old1", T + OLD_PAGE_GRACE_MS - 1)).toBe("oldpage");
+    // After them, no old tab is left: it counts.
+    expect(sorter.sort("old1", T + OLD_PAGE_GRACE_MS)).toBe("unsigned");
+  });
+
+  test("a restarted server reads when notes started, and keeps the first", async () => {
+    const s = store(T - OLD_PAGE_GRACE_MS);
+    const sorter = new PageSorter(s);
+    await sorter.load();
+    expect(sorter.sort("whatever", T)).toBe("unsigned");
+    sorter.learn("new2", T);
+    await settle();
+    expect(s.value()).toBe(T - OLD_PAGE_GRACE_MS);
+  });
+
+  test("a store that fails leaves every unknown build an old tab", async () => {
+    const sorter = new PageSorter({
+      claim: async () => {
+        throw new Error("down");
+      },
+      read: async () => {
+        throw new Error("down");
+      },
+    });
+    await sorter.load();
+    sorter.learn("new1", T);
+    await settle();
+    expect(sorter.sort("other", T + 100 * OLD_PAGE_GRACE_MS)).toBe("oldpage");
+    expect(sorter.sort("new1", T)).toBe("unsigned");
   });
 });
