@@ -4,6 +4,8 @@ import { defenderForcesOf } from "../../../game-rules/combat/defence.js";
 import { replayAttack } from "../../../game-rules/combat/replay.js";
 import { ticks } from "../../../game-rules/combat/stats.js";
 import type { CombatBuildingDataMap, ResourceAmounts } from "../../../game-rules/combat/types.js";
+import { COSTS } from "../../buildingCosts.js";
+import { footprintOf } from "../../buildingFootprints.js";
 import { MR1_TRIBE_IDS } from "../v1/index.js";
 import { brukkargBases } from "./brukkarg.js";
 import { creatureCarnageBases } from "./creatureCarnage.js";
@@ -55,12 +57,47 @@ describe("event yard ids", () => {
   });
 });
 
+describe("the Brukkarg fortresses (beta 12, scripts/brukkarg-yard-design.ts)", () => {
+  test("Town Halls 6, 7, 8 and 10, nothing over what the Town Hall allows", () => {
+    expect(brukkargBases.map((yard) => buildingsOf(yard).find((b) => b.t === 14)?.l)).toEqual([6, 7, 8, 10]);
+    for (const yard of brukkargBases) {
+      const hall = buildingsOf(yard).find((b) => b.t === 14)!.l!;
+      const counts = new Map<number, number>();
+      for (const b of buildingsOf(yard)) counts.set(b.t, (counts.get(b.t) ?? 0) + 1);
+      for (const [type, count] of counts) {
+        if (type === 136) continue; // the Brukkargs' own Spurtz Cannons: a prize, not bought
+        expect({ type, count }).toEqual({ type, count: Math.min(count, COSTS[type]!.quantity[hall]!) });
+      }
+      // Putty and Goo where the Town Hall allows them (903 had none).
+      expect(counts.get(3)).toBeGreaterThan(0);
+      expect(counts.get(4)).toBeGreaterThan(0);
+    }
+  });
+
+  test("no two buildings overlap", () => {
+    for (const yard of brukkargBases) {
+      const rects = Object.values(yard.buildingdata as Record<string, { X: number; Y: number; t: number }>).map((b) => ({
+        ...b,
+        ...footprintOf(b.t),
+      }));
+      for (let i = 0; i < rects.length; i += 1) {
+        for (let j = i + 1; j < rects.length; j += 1) {
+          const a = rects[i]!;
+          const b = rects[j]!;
+          const overlap = a.X < b.X + b.w && b.X < a.X + a.w && a.Y < b.Y + b.h && b.Y < a.Y + a.h;
+          expect(overlap ? `${yard.baseid}: ${a.t}@${a.X},${a.Y} on ${b.t}@${b.X},${b.Y}` : "").toBe("");
+        }
+      }
+    }
+  });
+});
+
 describe("every event yard fights", () => {
   const forcesOf = (yard: (typeof ALL)[number]) =>
     defenderForcesOf({
       buildingdata: yard.buildingdata,
       academy: yard.academy,
-      champion: [],
+      champion: yard.champion ?? [],
       storedata: undefined,
       now: 1_800_000_000,
       monsters: yard.monsters,
@@ -76,8 +113,16 @@ describe("every event yard fights", () => {
       );
       expect(garrisoned).toBeGreaterThan(0);
       expect(Object.keys(forces.defenderLevels).length).toBeGreaterThan(0);
-      expect(forces.defenderChampions).toEqual([]);
     }
+  });
+
+  test("each Brukkarg yard cages a champion at full health (beta 12)", () => {
+    for (const yard of brukkargBases) {
+      const [caged] = forcesOf(yard).defenderChampions;
+      expect(caged?.l).toBeGreaterThan(0);
+      expect(caged?.hp).toBeGreaterThan(0);
+    }
+    expect(forcesOf(creatureCarnageBases[0]!).defenderChampions).toEqual([]);
   });
 
   test("a big army flung at each yard fights to a result without throwing", () => {

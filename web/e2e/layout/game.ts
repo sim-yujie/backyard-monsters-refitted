@@ -857,6 +857,38 @@ export const openClearPick = async (page: Page, state: "pick" | "crystal" = "pic
   return true;
 };
 
+/**
+ * Brukkarg War's leaderboard at its busiest (beta 12), from the build's
+ * preview (`__brukwarBoardPreview`): a full top 100 and the player's row
+ * below it.
+ */
+/** Brukkarg War's arrival pop-up (dev and layout builds: `__brukwarIntroPreview`, `main.ts`). */
+export const openBrukwarIntro = async (page: Page): Promise<boolean> => {
+  const opened = await page.evaluate(() => {
+    const open = (globalThis as Record<string, unknown>)["__brukwarIntroPreview"];
+    if (typeof open !== "function") return false;
+    return typeof (open as () => unknown)() === "function";
+  });
+  if (!opened) return false;
+  await page.locator(".overlay__layer .bruk-intro .bruk-intro__view").first().waitFor({ timeout: 10_000 });
+  // The portrait decoded, so its box is measured at its size.
+  await page.waitForFunction(() => document.querySelector<HTMLImageElement>(".bruk-intro__portrait")?.complete ?? true, null, { timeout: 10_000 }).catch(() => undefined);
+  return true;
+};
+
+export const openBrukwarBoard = async (page: Page): Promise<boolean> => {
+  const opened = await page.evaluate(() => {
+    const open = (globalThis as Record<string, unknown>)["__brukwarBoardPreview"];
+    if (typeof open !== "function") return false;
+    const shut = (open as () => unknown)();
+    (globalThis as Record<string, unknown>)["__brukwarBoardClose"] = shut;
+    return typeof shut === "function";
+  });
+  if (!opened) return false;
+  await page.locator(".overlay__layer .brukwar-board-popup .leaderboard__row").first().waitFor({ timeout: 10_000 });
+  return true;
+};
+
 export const openMoveTray = async (page: Page, state: "in" | "out"): Promise<boolean> => {
   const opened = await page.evaluate(async (which) => {
     const open = (globalThis as Record<string, unknown>)["__transferPreview"];

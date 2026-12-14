@@ -7,7 +7,7 @@ import { startWave } from "@/game/yard/plugins/waves";
 import { ApiError } from "@/api/http";
 import { onWaveFeed, resetWaveFeed, setWaveFeed, snoozeWaveMark, waveMarkDue, waveReady } from "@/game/waves/waveFeed";
 import { scriptMonsters, yardHealth } from "./WaveFight";
-import { waveIntroPopup, waveResultPopup, waveTrack } from "./WaveScreens";
+import { openedYard, waveIntroPopup, waveResultPopup, waveTrack } from "./WaveScreens";
 import { waveCardBody } from "./waveEventCard";
 
 /** The wave events' screens (beta 10, Wild Monster Invasion). */
@@ -115,6 +115,27 @@ describe("the result pop-up", () => {
     expect(document.body.textContent).toContain("Repairs started");
     expect(document.body.querySelector(".wave-result__tip")?.textContent).toContain("big swarm");
     expect(document.body.querySelector(".wave-result__next")?.textContent).toContain("Retry");
+  });
+
+  it("Brukkarg War's 5th wave opens a yard: its own headline and View yards in place of the next wave", () => {
+    const onNext = vi.fn();
+    const onViewYards = vi.fn();
+    const brukwar = { event: "brukwar", run: "brukwar-1", waves: 25, firstBonusWave: 26, totemType: null };
+    waveResultPopup(result({ ...brukwar, wave: 5, next: 6 }), { onNext, onViewYards }, vi.fn()).mount(document.body);
+    expect(document.body.textContent).toContain("Yard 1 is open!");
+    expect(document.body.querySelector(".wave-result__gate")?.textContent).toContain("Wave 5 beaten");
+    expect(document.body.querySelector(".wave-result__next")).toBeNull();
+    document.body.querySelector<HTMLButtonElement>(".wave-result__view-yards")!.click();
+    expect(onViewYards).toHaveBeenCalledTimes(1);
+    expect(onNext).not.toHaveBeenCalled();
+    document.body.replaceChildren();
+    // Wave 6 opens nothing; a lost 10th wave opens nothing either.
+    waveResultPopup(result({ ...brukwar, wave: 6, next: 7 }), { onNext, onViewYards }, vi.fn()).mount(document.body);
+    expect(document.body.textContent).toContain("Wave 6 beaten!");
+    expect(document.body.querySelector(".wave-result__view-yards")).toBeNull();
+    expect(openedYard({ event: "brukwar", wave: 10, beaten: false })).toBeNull();
+    expect(openedYard({ event: "brukwar", wave: 25, beaten: true })).toBe(5);
+    expect(openedYard({ event: "wmi1", wave: 10, beaten: true })).toBeNull();
   });
 
   it("the last wave beaten has no next wave to start", () => {
@@ -251,5 +272,26 @@ describe("startWave", () => {
     });
     expect(await startWave(m as never, { next })).toBe(false);
     expect(m.notices.show).toHaveBeenCalledWith("wave", "A raid is already happening on your yard.", expect.anything());
+  });
+});
+
+describe("Brukkarg War's wave track (beta 12)", () => {
+  it("marks the waves that open each yard, not Wild Monster Invasion's totem waves", () => {
+    const track = waveTrack(12, 25, null, 26, "brukwar");
+    const marks = [...track.querySelectorAll(".wave-track__mark")];
+    expect(marks.map((mark) => mark.getAttribute("title"))).toEqual([
+      "Wave 5: opens yard 1",
+      "Wave 10: opens yard 2",
+      "Wave 15: opens yard 3",
+      "Wave 20: opens yard 4",
+      "Wave 25: opens yard 5",
+    ]);
+    expect(marks.map((mark) => mark.classList.contains("wave-track__mark--won"))).toEqual([true, true, false, false, false]);
+    expect(track.querySelector(".wave-track__count")?.textContent).toBe("12/25 won");
+  });
+
+  it("keeps the totem marks for an event with a totem", () => {
+    const marks = [...waveTrack(0, 32, 121, 31, "wmi1").querySelectorAll(".wave-track__mark")];
+    expect(marks.map((mark) => mark.textContent)).toEqual(["1", "10", "20", "30", "B1", "B2"]);
   });
 });
