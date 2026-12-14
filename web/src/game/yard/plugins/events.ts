@@ -20,7 +20,18 @@ import {
   type EventsApi,
   type EventView,
   type Mr2WelcomeStatus,
+  type RookiePassStatus,
+  type StarterChecklistStatus,
 } from "@/api/events";
+import { ROOKIE_CLAIM_KEY } from "@/ui/events/rookiePassCard";
+import {
+  checklistPlacement,
+  liveSteps,
+  readChecklistFolded,
+  saveChecklistFolded,
+  starterChecklistCard,
+} from "@/ui/events/starterChecklist";
+import { guideRunning } from "@/game/announcements/announcementQueue";
 import {
   claimableCount,
   claimableTiers,
@@ -137,6 +148,20 @@ export class EventsDoor {
   private welcome: Mr2WelcomeStatus | null = null;
   /** The Frontier Pass was read before its first reset: read again once it starts. */
   private welcomeAhead = false;
+  /** A new player's Rookie Pass (`ui/events/rookiePassCard.ts`), or null. */
+  private rookie: RookiePassStatus | null = null;
+  /** A new player's starter checklist (`ui/events/starterChecklist.ts`), or null. */
+  private checklist: StarterChecklistStatus | null = null;
+  /** "Join the Discord" was tapped here: ticked before the server's answer. */
+  private discordTapped = false;
+  /** The checklist's card on the yard (placement "yard"), or null. */
+  private checklistCard: HTMLElement | null = null;
+  /** The yard card folded to its one line (remembered on the device). */
+  private checklistFolded = readChecklistFolded();
+  /** Stops following the store for the checklist's live ticks. */
+  private readonly unwatchStore: () => void;
+  /** Bob's guide was running at the last store change. */
+  private guideWasRunning: boolean;
   private clock: ServerClock | null = null;
   private loadFailed: string | null = null;
   private claiming: string | null = null;
@@ -221,6 +246,12 @@ export class EventsDoor {
     // A battle that cleared a run: read the list again, which then opens the pick.
     this.unwatchClearRequests = onClearPickRequest(() => void this.load());
     mounts.dock.element.append(element);
+    // A Town Hall 2 or a Hatchery built ticks the checklist at once.
+    // (Test stand-ins for the store may have no subscribe.)
+    // Bob's guide ending starts the Rookie Pass and the checklist: read the list again then.
+    this.guideWasRunning = guideRunning(mounts.store.save?.onboarding?.guide.state);
+    this.unwatchStore =
+      typeof mounts.store.subscribe === "function" ? mounts.store.subscribe(() => this.onStore()) : () => {};
     this.timer = window.setInterval(() => this.tick(), TICK_MS);
     // The Notice Board's way to this page (its Events tab, until the posters land).
     setBoardLink("eventsPage", () => {
@@ -243,6 +274,8 @@ export class EventsDoor {
       this.events = body.events;
       setEventsFeed(body.events, this.clock);
       this.welcome = body.mr2Welcome ?? null;
+      this.rookie = body.rookiePass ?? null;
+      this.checklist = body.starterChecklist ?? null;
       setClears(body.clears);
       this.welcomeAhead = this.welcome !== null && body.now < this.welcome.startsAt;
       // An event that started since the yard loaded dresses it now. The yard's
@@ -358,6 +391,8 @@ export class EventsDoor {
         this.panel?.close();
         this.mounts.scene.openMap();
       },
+      onClaimRookie: () => void this.claimRookie(),
+      onChecklistDiscord: () => void this.tapDiscord(),
       onOpenWeekend: (run) => this.openWeekend(run),
       crystals: () => crystalsHeld(this.mounts.store.save.rewards),
       onSpendCrystals: () => this.openAbilities(),
@@ -482,6 +517,8 @@ export class EventsDoor {
         claiming: this.claiming,
         refusal: this.refusal,
         mr2Welcome: this.welcome,
+        rookiePass: this.rookie,
+        checklist: checklistPlacement() === "events" ? this.checklistSteps() : null,
         weekend: this.weekend(this.now),
         clearsWaiting: waitingClears().length,
       };
@@ -512,11 +549,15 @@ export class EventsDoor {
     const now = this.now;
     const weekendOut = runningWeekend(now) !== null || announcedWeekend(now) !== null;
     const picks = waitingClears().length;
+    const checklistHere = this.checklist !== null && checklistPlacement() === "events";
     // The Notice Board's button has its spot (beta 12); the page opens from the board.
     this.button.hidden =
-      noticeBoardOn() || (events.length === 0 && this.welcome === null && !weekendOut && picks === 0);
-    // A weekend check-in waiting counts as one more thing to claim; so does each clear's prize to pick.
-    const count = claimableCount(events) + (checkinWaiting(now) ? 1 : 0) + picks;
+      noticeBoardOn() ||
+      (events.length === 0 && this.welcome === null && this.rookie === null && !checklistHere && !weekendOut && picks === 0);
+    // A weekend check-in waiting counts as one more thing to claim; so does each
+    // clear's prize to pick, and the Rookie Pass's coupon of the day (owner, 14 Dec 2026: a badge, no pop-up).
+    const rookieReady = this.rookie?.ready === true && now < this.rookie.nextDayAt ? 1 : 0;
+    const count = claimableCount(events) + (checkinWaiting(now) ? 1 : 0) + picks + rookieReady;
     this.badge.hidden = count === 0;
     this.badge.textContent = count > 99 ? "99+" : String(count);
     const wave = waveMarkDue(now);
@@ -529,6 +570,84 @@ export class EventsDoor {
     this.button.setAttribute("aria-label", words ? `Events. ${words}` : "Events");
     this.button.title = words ? `Events: ${words}` : "Events: what is on and coming up";
     this.render();
+    this.drawChecklist();
+  }
+
+  /** A store change: the guide just ended (read the list again for the pass), or the yard changed (the checklist). */
+  private onStore(): void {
+    const running = guideRunning(this.mounts.store.save?.onboarding?.guide.state);
+    const ended = this.guideWasRunning && !running;
+    this.guideWasRunning = running;
+    if (ended) void this.load();
+    this.drawChecklist();
+  }
+
+  /** The checklist's steps with the yard's own facts on top, or null when there is none. */
+  private checklistSteps(): StarterChecklistStatus["steps"] | null {
+    if (!this.checklist || this.now >= this.checklist.endsAt) return null;
+    const steps = liveSteps(this.checklist, this.mounts.store.yard.buildings, this.discordTapped);
+    return steps.every((step) => step.done) ? null : steps;
+  }
+
+  /**
+   * The checklist's card on the yard (placement "yard"): by the HUD, folded
+   * to one line or open, hidden while Bob's guide runs. Redrawn on every
+   * store change, so a step ticks as soon as the yard has it.
+   */
+  private drawChecklist(): void {
+    if (this.destroyed) return;
+    const steps = checklistPlacement() === "yard" ? this.checklistSteps() : null;
+    const hidden = steps === null || guideRunning(this.mounts.store.save?.onboarding?.guide.state);
+    const key = hidden ? "" : JSON.stringify([steps, this.checklistFolded]);
+    if ((this.checklistCard?.dataset["key"] ?? "") === key) return;
+    this.checklistCard?.remove();
+    this.checklistCard = null;
+    if (hidden || !steps) return;
+    const card = starterChecklistCard(steps, {
+      placement: "yard",
+      folded: this.checklistFolded,
+      onFold: (folded) => {
+        this.checklistFolded = folded;
+        saveChecklistFolded(folded);
+        this.drawChecklist();
+      },
+      onDiscord: () => void this.tapDiscord(),
+    });
+    card.dataset["key"] = key;
+    this.mounts.overlay.content.append(card);
+    this.checklistCard = card;
+  }
+
+  /** "Join the Discord": the link opened the invite; the step ticks here at once, then on the server. */
+  private async tapDiscord(): Promise<void> {
+    this.discordTapped = true;
+    this.refresh();
+    const result = await this.actions.tapChecklistDiscord?.();
+    if (this.destroyed || !result?.ok) return;
+    this.checklist = result.report.starterChecklist;
+    this.refresh();
+  }
+
+  /** The Rookie Pass's Claim: today's free -1 h coupon; the yard's count comes with the answer. */
+  private async claimRookie(): Promise<void> {
+    if (this.claiming !== null || !this.actions.claimRookie) return;
+    this.claiming = ROOKIE_CLAIM_KEY;
+    this.refusal = null;
+    this.render();
+    const result = await this.actions.claimRookie();
+    if (this.destroyed) return;
+    this.claiming = null;
+    if (result.ok) {
+      this.rookie = result.report.rookiePass;
+      this.mounts.notices.show(EVENTS_NOTICE, claimedLine("Claimed", [{ kind: "speedup", item: "SP2", count: 1 }]), {
+        level: "info",
+        timeoutMs: 5_000,
+      });
+    } else {
+      this.refusal = { key: ROOKIE_CLAIM_KEY, message: result.refusal.message };
+    }
+    this.refresh();
+    await this.load();
   }
 
   /** Every second: the page's countdowns, and a fresh read when the list has gone stale. */
@@ -558,6 +677,9 @@ export class EventsDoor {
     if (!events) return false;
     return (
       (this.welcome !== null && (now >= this.welcome.endsAt || (this.welcomeAhead && now >= this.welcome.startsAt))) ||
+      // The Rookie Pass's day turned: today's claim closed and the next opened.
+      (this.rookie !== null && now >= this.rookie.nextDayAt) ||
+      (this.checklist !== null && now >= this.checklist.endsAt) ||
       events.some((event) => isOver(event, now) || (event.calendar?.nextAt != null && now >= event.calendar.nextAt))
     );
   }
@@ -648,6 +770,8 @@ export class EventsDoor {
     this.unwatchWeekend();
     this.unwatchWaves();
     this.unwatchClearRequests();
+    this.unwatchStore();
+    this.checklistCard?.remove();
     this.clearPopup?.close();
     if (this.timer !== null) window.clearInterval(this.timer);
     this.panel?.close();
