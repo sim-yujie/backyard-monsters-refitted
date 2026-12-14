@@ -1,4 +1,4 @@
-import type { AdminHealthReport, Container, DailyStat, Disk, ErrorTotals, LookTotals, StatsOverview } from "./api";
+import type { AdminHealthReport, Container, DailyStat, Disk, ErrorTotals, LookTotals, StatsOverview, TutorialStuck } from "./api";
 import { chart, type ChartOptions, type ChartPoint } from "./charts";
 import { h, type Child } from "./dom";
 import {
@@ -669,6 +669,55 @@ export const renderLooks = (looks: LookTotals | undefined): HTMLElement => {
   );
 };
 
+const DEVICE_WORDS: Record<string, string> = { pc: "PC", phone: "Phone", tablet: "Tablet", unknown: "Unknown" };
+const deviceWord = (device: string): string => DEVICE_WORDS[device] ?? device;
+
+/**
+ * Where new players stop in Bob's guided start (owner, 14 Dec 2026: the
+ * tutorial comes first): the stuck-step alarm's counts, each step with its
+ * players by device, and the steps over the alarm's line marked.
+ */
+export const renderTutorial = (tutorial: TutorialStuck | undefined): HTMLElement => {
+  const heading = h("h3", {}, "Where new players stop in the tutorial");
+  if (!tutorial) {
+    return h("div", { class: "group" }, heading, h("p", { class: "note" }, "This server does not count it yet."));
+  }
+  const { rules, started } = tutorial;
+  const stuck = tutorial.steps.reduce((sum, one) => sum + one.stuck, 0);
+  const alarmed = new Set(tutorial.alarms.map((a) => a.step));
+  const devices = Object.keys(tutorial.startedByDevice).sort();
+  return h(
+    "div",
+    { class: "group" },
+    heading,
+    figures(
+      figure("Shown the tutorial", count(started), `Sign-ups of the last ${rules.windowHours} h`),
+      figure("Stuck", count(stuck), started ? `${percent((stuck / started) * 100)} of them` : "–"),
+      figure("Alarms", count(alarmed.size), alarmed.size ? [...alarmed].join(", ") : "None"),
+    ),
+    tutorial.steps.length
+      ? facts(
+          tutorial.steps.map((one): [string, Child] => [
+            `${alarmed.has(one.step) ? "ALARM " : ""}${one.step}`,
+            `${count(one.stuck)} (${percent((one.stuck / Math.max(1, started)) * 100)}) · ` +
+              Object.entries(one.byDevice)
+                .sort(([a], [b]) => a.localeCompare(b))
+                .map(([d, n]) => `${deviceWord(d)} ${count(n)}`)
+                .join(" · "),
+          ]),
+        )
+      : h("p", { class: "note" }, "Nobody is stuck."),
+    h(
+      "p",
+      { class: "note" },
+      `Real new players (no bots or test accounts) by the step they sit at with nothing done for ${rules.idleHours} h, ` +
+        `and the device they mostly sign in from (${devices.map((d) => `${deviceWord(d)} ${count(tutorial.startedByDevice[d] ?? 0)}`).join(", ") || "none"}). ` +
+        `An alarm is ${rules.minPlayers}+ players and ${percent(rules.share * 100)}+ of all of them or of one device's; ` +
+        `it also shows under Errors as "Tutorial: stuck at <step>".`,
+    ),
+  );
+};
+
 /** The mock-up's row of big numbers: each a value, what it counts, and a line more. */
 const metrics = (...items: readonly [string, string, string | null][]): HTMLElement =>
   h(
@@ -752,6 +801,7 @@ export const renderPlayers = (overview: StatsOverview): Child[] => {
         ["In all", (d) => d.totalPlayers],
       ]),
     ),
+    activityPanel("Tutorial", null, renderTutorial(overview.tutorial)),
     activityPanel("Player preferences", null, renderLooks(overview.looks)),
   ];
 };

@@ -249,6 +249,11 @@ export class GuidedStartRunner {
   }
 
   private show(view: View): void {
+    // Where the guide stands, for the tutorial walk in CI (web/e2e/tutorial):
+    // the server's macro step (or the guide's state once it is over) and the micro step shown.
+    const layer = this.mounts.overlay.guide;
+    layer.dataset["guideStep"] = this.step() ?? this.onboarding()?.guide?.state ?? "none";
+    layer.dataset["guideView"] = view.key;
     // Skip comes and goes with the server's word, so it is part of what is shown.
     const key = `${view.key}${guideSkippable() ? ":skip" : ""}`;
     if (key === this.shownKey) return;

@@ -66,11 +66,24 @@ export interface LookTotals {
   font: { game: number; clear: number; readable: number };
 }
 
+/** Where new players stop in the tutorial (server `onboarding/tutorialStuck.ts`). */
+export interface TutorialStuck {
+  rules: { windowHours: number; idleHours: number; minPlayers: number; share: number };
+  /** Real sign-ups in the window, old enough to count, shown the guided start. */
+  started: number;
+  startedByDevice: Record<string, number>;
+  /** The steps players are stuck at, in the guide's order. */
+  steps: { step: string; stuck: number; byDevice: Record<string, number> }[];
+  alarms: { step: string; device: string; stuck: number; started: number; share: number }[];
+}
+
 export interface StatsOverview {
   generatedAt: string;
   players: { total: number; activeToday: number; active7: number; active30: number };
   /** Missing from a server older than beta 6. */
   looks?: LookTotals;
+  /** Missing from a server older than the tutorial alarm (beta 12). */
+  tutorial?: TutorialStuck;
   today: DailyStat;
   days: DailyStat[];
 }

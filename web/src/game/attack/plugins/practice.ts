@@ -196,6 +196,9 @@ export const practicePlugin =
       ...extra,
     });
     const show = (key: string, step: GuideStep | null): void => {
+      // For the tutorial walk in CI (web/e2e/tutorial): the step and what Bob shows now.
+      mounts.guide.dataset["guideStep"] = "attack";
+      mounts.guide.dataset["guideView"] = `practice:${key}`;
       if (key === shownKey || asking) return;
       shownKey = key;
       if (step) overlay.show(step);
