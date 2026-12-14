@@ -3,7 +3,14 @@ import { hatchCost, hatchTime, housingSpace } from "../../game-data/monsterCatal
 import { ClientSafeError } from "../../middleware/clientSafeError.js";
 import type { BuildingData } from "../../types/BuildingData.js";
 import type { JsonObject } from "../../types/JsonObject.js";
-import { planHatcheryAdd, planHatcheryClear, planHatcheryFinish, planHatcheryRemove, type HatcherySave } from "./hatchery.js";
+import {
+  freeHousing,
+  planHatcheryAdd,
+  planHatcheryClear,
+  planHatcheryFinish,
+  planHatcheryRemove,
+  type HatcherySave,
+} from "./hatchery.js";
 import { NO_INFERNO_ROSTER, rosterOf, type InfernoRoster } from "./hccInferno.js";
 import { planPresetSave, planPresetSend, readPresets } from "./hccPresets.js";
 import { simulateProduction } from "./production.js";
@@ -222,6 +229,40 @@ describe("hatching", () => {
     });
     const plan = planHatcheryFinish(save, "hcc", NOW);
     expect(plan.report.housed).toEqual({ IC1: 4 });
+  });
+
+  test("they take main-yard housing at their Inferno size (Balthazar 40, Spurtz 15)", () => {
+    const empty = mainOf({ monsters: { saved: NOW, housed: {} } });
+    const free = freeHousing(empty, {}, {}, NOW);
+    expect(freeHousing(empty, { IC5: 2, IC1: 1 }, {}, NOW)).toBe(free - 2 * 40 - 15);
+    // Whatever the main Academy says about an `IC…` id: the space is the catalogue's.
+    expect(freeHousing(empty, { IC5: 1 }, { IC5: 1 }, NOW)).toBe(freeHousing(empty, { IC5: 1 }, { IC5: 3 }, NOW));
+  });
+
+  test("housing full: finish now refuses, and the catch-up keeps the hatched Spurtz waiting for room", () => {
+    const empty = mainOf({ monsters: { saved: NOW, housed: {} } });
+    const capacity = freeHousing(empty, {}, {}, NOW);
+    // Pokeys (10 each) fill every space but 10: not enough for a Spurtz (15).
+    const full = { C1: (capacity - 10) / 10 };
+    const save = mainOf({
+      monsters: { saved: NOW, housed: full, h: [["", 0, []], ["", 0, []]], hid: [1, 2], hstage: [0, 0], hcc: [["IC1", 4, 3]] },
+    });
+    expect(refusal(() => planHatcheryFinish(save, "hcc", NOW))).toEqual([409, "housingFull"]);
+
+    const { events } = simulateProduction(
+      {
+        monsters: { saved: NOW, housed: {}, h: [["", 0, []]], hid: [1], hstage: [0], hcc: [["IC1", 2, 3]] },
+        hatcheries: [{ id: 1, workingFrom: NOW }],
+        hccFrom: NOW,
+        capacity: 20,
+        overdrive: [],
+        levels: {},
+      },
+      NOW,
+      NOW + 60
+    );
+    // One fits (15 of 20); the second hatches and waits.
+    expect(events.map((event) => event.kind)).toEqual(["hatched", "stalled"]);
   });
 });
 
