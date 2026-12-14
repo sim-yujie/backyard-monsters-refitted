@@ -19,14 +19,16 @@ import { boardArt, posterIcon, posterPicture } from "../poster";
 /**
  * The painted posters that exist, by name (`public/noticeboard/poster-<name>-<look>.webp`).
  * Codex paints the rest from `nb-art/` (weekend, rookie, monster-madness)
- * once it is back; add a name here when its two files land.
+ * once it is back; add a name here when its two files land. neon painted
+ * `frostmaw` (`nb-art/frostmaw-neon-prompt.md`).
  */
-export const PAINTED_POSTERS: ReadonlySet<string> = new Set(["brukkarg"]);
+export const PAINTED_POSTERS: ReadonlySet<string> = new Set(["brukkarg", "frostmaw"]);
 
 /** Which painted poster an event would wear, painted yet or not. */
 export const paintedName = (event: Pick<EventView, "id" | "kind">): string | null => {
   if (event.id.startsWith("brukwar-")) return "brukkarg";
   if (event.kind === "monster-madness") return "monster-madness";
+  if (event.kind === "frostmaw") return "frostmaw";
   return null;
 };
 

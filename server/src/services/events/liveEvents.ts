@@ -15,12 +15,27 @@ import { frostmawEvents } from "./frostmawEvents.js";
  * own event with its own id. Weekend boosts are not events here (the weekend
  * card). Locally,
  * `EVENTS_FORCE_ON=monster-madness` adds one more run, moved to today by
- * `eventWindow` like any forced event.
+ * `eventWindow` like any forced event. `EVENTS_FORCE_ON=frostmaw` adds a
+ * stand-in Frostmaw run the same way, only so the Notice Board's Frostmaw
+ * poster can be seen locally (the real Frostmaw is a frost window, not an event).
  */
+/** The stand-in Frostmaw run `EVENTS_FORCE_ON=frostmaw` switches on locally (its dates are only a length). */
+const FROSTMAW_LOCAL: EventDefinition = {
+  id: "frostmaw",
+  title: "Frostmaw",
+  text: "Frostmaw, the ice shaman, is raiding yards this winter.",
+  kind: "frostmaw",
+  startsAt: "1970-01-01T00:00:00Z",
+  endsAt: "1970-01-13T00:00:00Z",
+};
+
 export const liveEvents = (forced: ReadonlySet<string> = eventsForcedOn(process.env)): readonly EventDefinition[] => {
   const calendar = gameSchedule().calendarEvents;
   const started = [...monsterMadnessEvents(), ...waveRunEvents(), ...frostmawEvents()];
-  const local = forced.has(MONSTER_MADNESS_ID) ? [MONSTER_MADNESS_TEMPLATE] : [];
+  const local = [
+    ...(forced.has(MONSTER_MADNESS_ID) ? [MONSTER_MADNESS_TEMPLATE] : []),
+    ...(forced.has("frostmaw") ? [FROSTMAW_LOCAL] : []),
+  ];
   return started.length === 0 && local.length === 0 ? calendar : [...calendar, ...local, ...started];
 };
 
