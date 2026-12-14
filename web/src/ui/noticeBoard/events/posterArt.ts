@@ -18,11 +18,11 @@ import { boardArt, posterIcon, posterPicture } from "../poster";
 
 /**
  * The painted posters that exist, by name (`public/noticeboard/poster-<name>-<look>.webp`).
- * The rest (weekend, rookie, monster-madness) are painted outside the repo
- * (the prompts are kept in the owner's archive, not shipped); add a name here
- * when its two files land. neon painted `frostmaw`.
+ * They are painted outside the repo (the prompts are kept in the owner's
+ * archive, not shipped); add a name here when its two files land. neon painted
+ * `frostmaw`, `monster-madness`, `weekend` and `rookie`.
  */
-export const PAINTED_POSTERS: ReadonlySet<string> = new Set(["brukkarg", "frostmaw"]);
+export const PAINTED_POSTERS: ReadonlySet<string> = new Set(["brukkarg", "frostmaw", "monster-madness", "weekend", "rookie"]);
 
 /** Which painted poster an event would wear, painted yet or not. */
 export const paintedName = (event: Pick<EventView, "id" | "kind">): string | null => {
