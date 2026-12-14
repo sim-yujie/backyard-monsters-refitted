@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en" data-look="modern" data-state="open" data-ghost="off">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chat Overhaul 3 — Right-Flank Ledger &amp; Translucent Orb</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Real game HUD background (auto-swapped per viewport size & look) -->
+  <div id="hud-stage" class="hud-stage" aria-label="Game yard and HUD">
+    <div id="yard-ripples" class="yard-ripples" aria-hidden="true"></div>
+  </div>
+
+  <!-- Toast feedback -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- Collapsed state: Minimal Corner Chat Orb + @ Mention Ping + Look Switch -->
+  <div id="orb-wrap" class="orb-wrap">
+    <button id="chat-orb" class="chat-orb" type="button" aria-label="Open chat" aria-expanded="false">
+      <span class="orb-icon" aria-hidden="true">
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="currentColor">
+          <path d="M3 4.5A2.5 2.5 0 0 1 5.5 2h9A2.5 2.5 0 0 1 17 4.5v6A2.5 2.5 0 0 1 14.5 13H9l-3.6 3.1A.55.55 0 0 1 4.5 15.7V13A2.5 2.5 0 0 1 3 10.5v-6Z"/>
+        </svg>
+      </span>
+      <span class="orb-label">Chat</span>
+      <span id="orb-unread" class="orb-unread">9</span>
+      <span id="orb-mention" class="orb-mention" title="You were mentioned">@</span>
+    </button>
+    <div class="look-pill look-pill-orb" role="group" aria-label="Theme look">
+      <button type="button" class="look-btn is-active" data-set-look="modern">Modern</button>
+      <button type="button" class="look-btn" data-set-look="classic">Classic</button>
+    </div>
+  </div>
+
+  <!-- Open / Fullscreen state: Right-Flank Two-Column Ledger -->
+  <section id="ledger-panel" class="ledger-panel" aria-label="In-game chat">
+    <span class="corner-stud cs-tl" aria-hidden="true"></span>
+    <span class="corner-stud cs-tr" aria-hidden="true"></span>
+    <span class="corner-stud cs-bl" aria-hidden="true"></span>
+    <span class="corner-stud cs-br" aria-hidden="true"></span>
+
+    <!-- Phone Full-Screen Top Bar -->
+    <div class="full-topbar">
+      <span class="full-topbar-title">Chat Ledger</span>
+      <div class="full-topbar-right">
+        <div class="look-pill" role="group" aria-label="Theme look">
+          <button type="button" class="look-btn is-active" data-set-look="modern">Modern</button>
+          <button type="button" class="look-btn" data-set-look="classic">Classic</button>
+        </div>
+        <button type="button" id="btn-exit-full" class="exit-full-btn">Close</button>
+      </div>
+    </div>
+
+    <!-- Compact Header: Room Pills + Ghost Opacity Toggle + Look Toggle + Full/Collapse -->
+    <header class="ledger-header">
+      <nav id="room-pills" class="room-pills" role="tablist" aria-label="Chat rooms"></nav>
+      <div class="header-controls">
+        <button type="button" id="btn-ghost" class="hdr-chip-btn" title="Toggle translucent ghost mode" aria-pressed="false">Ghost</button>
+        <div class="look-pill look-pill-inline" role="group" aria-label="Theme look">
+          <button type="button" class="look-btn is-active" data-set-look="modern">Modern</button>
+          <button type="button" class="look-btn" data-set-look="classic">Classic</button>
+        </div>
+        <button type="button" id="btn-fullscreen" class="hdr-icon-btn btn-fullscreen" title="Toggle full screen" aria-label="Toggle full screen">
+          <svg class="icon-expand" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/>
+          </svg>
+          <svg class="icon-shrink" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 2.5V6H2.5M13.5 6H10V2.5M10 13.5V10h3.5M2.5 10H6v3.5"/>
+          </svg>
+        </button>
+        <button type="button" id="btn-collapse" class="hdr-icon-btn" title="Collapse to orb" aria-label="Collapse chat">
+          <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+            <path d="M3.5 8h9"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Slim Dismissible Room Notice -->
+    <div id="room-notice" class="room-notice" aria-live="polite">
+      <span id="room-notice-text" class="room-notice-text"></span>
+      <button type="button" id="room-notice-close" class="notice-close" title="Dismiss notice" aria-label="Dismiss notice">&times;</button>
+    </div>
+
+    <!-- Two-Column Ledger Message List -->
+    <div id="message-list" class="message-list" role="log" aria-live="polite" aria-relevant="additions"></div>
+
+    <!-- Compact Composer -->
+    <form id="composer" class="composer" autocomplete="off">
+      <div class="input-wrap">
+        <input
+          id="composer-input"
+          class="composer-input"
+          type="text"
+          maxlength="200"
+          placeholder="Write to Global..."
+          aria-label="Type a chat message"
+        >
+        <span id="char-count" class="char-count" aria-hidden="true"></span>
+      </div>
+      <button type="submit" class="send-btn">Send</button>
+    </form>
+  </section>
+
+  <!-- Centered Compact Spotlight Player Card Modal -->
+  <div id="spotlight-backdrop" class="spotlight-backdrop" hidden>
+    <aside id="spotlight-card" class="spotlight-card" role="dialog" aria-modal="true" aria-label="Player profile card">
+      <div class="sp-head">
+        <div id="sp-avatar" class="sp-avatar"></div>
+        <div class="sp-title-col">
+          <div class="sp-name-row">
+            <span id="sp-staff" class="staff-badge" hidden></span>
+            <span id="sp-flag" class="flag-chip" hidden></span>
+            <span id="sp-name" class="sp-name"></span>
+          </div>
+          <div id="sp-title-line" class="sp-title-line"></div>
+        </div>
+        <button type="button" id="sp-close" class="sp-close" aria-label="Close">&times;</button>
+      </div>
+      <div id="sp-stats" class="sp-stats"></div>
+      <div id="sp-actions" class="sp-actions"></div>
+    </aside>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

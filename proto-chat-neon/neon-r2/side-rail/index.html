@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en" data-look="modern" data-state="open">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chat Overhaul 2 — Left Command Drawer &amp; Room Rail</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Real game HUD background (auto-swapped per viewport size & look) -->
+  <div id="hud-stage" class="hud-stage" aria-label="Game yard and HUD">
+    <div id="yard-ripples" class="yard-ripples" aria-hidden="true"></div>
+  </div>
+
+  <!-- Toast feedback -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- Direction 2 Shell: Persistent Room Icon Rail + Slide-out Command Drawer -->
+  <div id="chat-shell" class="chat-shell">
+    <!-- Persistent Vertical Room Rail (always visible; 1-tap room entry from collapsed!) -->
+    <div class="rail-column">
+      <nav id="room-rail" class="room-rail" role="tablist" aria-label="Chat rooms" aria-orientation="vertical"></nav>
+      <div class="look-pill look-pill-rail" role="group" aria-label="Theme look">
+        <button type="button" class="look-btn is-active" data-set-look="modern">Modern</button>
+        <button type="button" class="look-btn" data-set-look="classic">Classic</button>
+      </div>
+    </div>
+
+    <!-- Slide-Out Reading Drawer -->
+    <section id="chat-drawer" class="chat-drawer" aria-label="In-game chat">
+      <span class="corner-stud cs-tr" aria-hidden="true"></span>
+      <span class="corner-stud cs-br" aria-hidden="true"></span>
+
+      <!-- Drawer Header: Active Room Title + Member Count + Look Toggle + Full/Collapse -->
+      <header class="drawer-header">
+        <div class="drawer-title-group">
+          <span id="drawer-room-icon" class="drawer-room-icon" aria-hidden="true"></span>
+          <div class="drawer-title-stack">
+            <h1 id="drawer-room-name" class="drawer-room-name">Global</h1>
+            <span id="drawer-room-sub" class="drawer-room-sub">English · 142 online</span>
+          </div>
+        </div>
+        <div class="header-controls">
+          <div class="look-pill look-pill-header" role="group" aria-label="Theme look">
+            <button type="button" class="look-btn is-active" data-set-look="modern">Modern</button>
+            <button type="button" class="look-btn" data-set-look="classic">Classic</button>
+          </div>
+          <button type="button" id="btn-fullscreen" class="hdr-icon-btn btn-fullscreen" title="Toggle full screen" aria-label="Toggle full screen">
+            <svg class="icon-expand" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/>
+            </svg>
+            <svg class="icon-shrink" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 2.5V6H2.5M13.5 6H10V2.5M10 13.5V10h3.5M2.5 10H6v3.5"/>
+            </svg>
+          </button>
+          <button type="button" id="btn-collapse" class="hdr-icon-btn" title="Collapse drawer" aria-label="Collapse drawer">
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10.5 3.5L6 8l4.5 4.5"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Slim Dismissible Room Notice -->
+      <div id="room-notice" class="room-notice" aria-live="polite">
+        <span id="room-notice-text" class="room-notice-text"></span>
+        <button type="button" id="room-notice-close" class="notice-close" title="Dismiss notice" aria-label="Dismiss notice">&times;</button>
+      </div>
+
+      <!-- Drawer Body (Message List + In-Drawer Slide-Up Player Action Tray) -->
+      <div class="drawer-body">
+        <div id="message-list" class="message-list" role="log" aria-live="polite" aria-relevant="additions"></div>
+
+        <!-- Scrim + Slide-Up Action Tray (never overflows narrow phones!) -->
+        <div id="tray-scrim" class="tray-scrim" hidden></div>
+        <aside id="action-tray" class="action-tray" role="dialog" aria-modal="false" aria-label="Player actions" hidden>
+          <div class="tray-head">
+            <div id="tray-avatar" class="tray-avatar"></div>
+            <div class="tray-meta">
+              <div class="tray-name-row">
+                <span id="tray-staff" class="staff-badge" hidden></span>
+                <span id="tray-flag" class="flag-chip" hidden></span>
+                <span id="tray-name" class="tray-name"></span>
+              </div>
+              <div id="tray-sub" class="tray-sub"></div>
+            </div>
+            <button type="button" id="tray-close" class="tray-close" aria-label="Close player card">&times;</button>
+          </div>
+          <div id="tray-actions" class="tray-actions"></div>
+        </aside>
+      </div>
+
+      <!-- Compact Composer -->
+      <form id="composer" class="composer" autocomplete="off">
+        <div class="input-wrap">
+          <input
+            id="composer-input"
+            class="composer-input"
+            type="text"
+            maxlength="200"
+            placeholder="Message Global..."
+            aria-label="Type a chat message"
+          >
+          <span id="char-count" class="char-count" aria-hidden="true"></span>
+        </div>
+        <button type="submit" class="send-btn">Send</button>
+      </form>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

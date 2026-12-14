@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en" data-look="modern" data-state="open">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chat Overhaul 1 — Bottom Corridor &amp; Live Ticker</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Real game HUD background (automatically swapped by viewport size & look) -->
+  <div id="hud-stage" class="hud-stage" aria-label="Game yard and HUD">
+    <div id="yard-ripples" class="yard-ripples" aria-hidden="true"></div>
+  </div>
+
+  <!-- Toast feedback for profile / yard / friend / report actions -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- Collapsed state: Live 2-line ambient ticker + compact look switcher -->
+  <div id="collapsed-wrap" class="collapsed-wrap">
+    <button id="ticker-bar" class="ticker-bar" type="button" aria-label="Open chat" aria-expanded="false">
+      <span class="ticker-left">
+        <span class="ticker-icon" aria-hidden="true">
+          <svg viewBox="0 0 20 20" width="15" height="15" fill="currentColor">
+            <path d="M3 4.5A2.5 2.5 0 0 1 5.5 2h9A2.5 2.5 0 0 1 17 4.5v6A2.5 2.5 0 0 1 14.5 13H9l-3.6 3.1A.55.55 0 0 1 4.5 15.7V13A2.5 2.5 0 0 1 3 10.5v-6Z"/>
+          </svg>
+        </span>
+        <span id="ticker-unread" class="unread-badge">9</span>
+        <span id="ticker-mention-dot" class="mention-dot" title="You were mentioned">@</span>
+      </span>
+      <span id="ticker-lines" class="ticker-lines"></span>
+      <span class="ticker-chevron" aria-hidden="true">
+        <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 10l4-4 4 4"/>
+        </svg>
+      </span>
+    </button>
+    <div class="look-pill look-pill-collapsed" role="group" aria-label="Theme look">
+      <button type="button" class="look-btn is-active" data-set-look="modern">Modern</button>
+      <button type="button" class="look-btn" data-set-look="classic">Classic</button>
+    </div>
+  </div>
+
+  <!-- Open / Fullscreen state: Bottom Corridor Dock -->
+  <section id="chat-dock" class="chat-dock" aria-label="In-game chat">
+    <!-- Decorative corner studs (matches Modern riveted frame & Classic scrolled corners) -->
+    <span class="corner-stud cs-tl" aria-hidden="true"></span>
+    <span class="corner-stud cs-tr" aria-hidden="true"></span>
+    <span class="corner-stud cs-bl" aria-hidden="true"></span>
+    <span class="corner-stud cs-br" aria-hidden="true"></span>
+
+    <!-- Phone Full-Screen Top Bar -->
+    <div class="full-topbar">
+      <span class="full-topbar-title">World Chat</span>
+      <div class="full-topbar-right">
+        <div class="look-pill" role="group" aria-label="Theme look">
+          <button type="button" class="look-btn is-active" data-set-look="modern">Modern</button>
+          <button type="button" class="look-btn" data-set-look="classic">Classic</button>
+        </div>
+        <button type="button" id="btn-exit-full" class="exit-full-btn">Close</button>
+      </div>
+    </div>
+
+    <!-- Compact Single-Row Header: Room Tabs + Look Toggle + Window Actions -->
+    <header class="dock-header">
+      <nav id="room-tabs" class="room-tabs" role="tablist" aria-label="Chat rooms"></nav>
+      <div class="header-controls">
+        <div class="look-pill look-pill-inline" role="group" aria-label="Theme look">
+          <button type="button" class="look-btn is-active" data-set-look="modern">Modern</button>
+          <button type="button" class="look-btn" data-set-look="classic">Classic</button>
+        </div>
+        <button type="button" id="btn-fullscreen" class="hdr-icon-btn btn-fullscreen" title="Full screen" aria-label="Toggle full screen">
+          <svg class="icon-expand" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/>
+          </svg>
+          <svg class="icon-shrink" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 2.5V6H2.5M13.5 6H10V2.5M10 13.5V10h3.5M2.5 10H6v3.5"/>
+          </svg>
+        </button>
+        <button type="button" id="btn-collapse" class="hdr-icon-btn" title="Collapse chat" aria-label="Collapse chat">
+          <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+            <path d="M3.5 10l4.5-4.5L12.5 10" transform="rotate(180 8 8)"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Slim Dismissible Room Notice (1 line only, reclaimable) -->
+    <div id="room-notice" class="room-notice" aria-live="polite">
+      <span id="room-notice-text" class="room-notice-text"></span>
+      <button type="button" id="room-notice-close" class="notice-close" title="Dismiss notice" aria-label="Dismiss notice">&times;</button>
+    </div>
+
+    <!-- Scrollable Inline Message Stream -->
+    <div id="message-list" class="message-list" role="log" aria-live="polite" aria-relevant="additions"></div>
+
+    <!-- Compact Composer -->
+    <form id="composer" class="composer" autocomplete="off">
+      <div class="input-wrap">
+        <input
+          id="composer-input"
+          class="composer-input"
+          type="text"
+          maxlength="200"
+          placeholder="Say something to Global..."
+          aria-label="Type a chat message"
+        >
+        <span id="char-count" class="char-count" aria-hidden="true"></span>
+      </div>
+      <button type="submit" class="send-btn">Send</button>
+    </form>
+  </section>
+
+  <!-- Anchored Floating Player Action Card -->
+  <div id="card-backdrop" class="card-backdrop" hidden></div>
+  <aside id="player-card" class="player-card" role="dialog" aria-modal="false" aria-label="Player actions" hidden>
+    <div class="pc-head">
+      <div id="pc-avatar" class="pc-avatar"></div>
+      <div class="pc-info">
+        <div class="pc-name-row">
+          <span id="pc-staff" class="staff-badge" hidden></span>
+          <span id="pc-flag" class="flag-chip" hidden></span>
+          <span id="pc-name" class="pc-name"></span>
+        </div>
+        <div id="pc-sub" class="pc-sub"></div>
+      </div>
+      <button type="button" id="pc-close" class="pc-close" aria-label="Close player card">&times;</button>
+    </div>
+    <div id="pc-actions" class="pc-actions"></div>
+  </aside>
+
+  <script src="app.js"></script>
+</body>
+</html>
