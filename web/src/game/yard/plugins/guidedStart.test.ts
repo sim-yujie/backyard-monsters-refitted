@@ -221,6 +221,39 @@ describe("the guided start runner", () => {
     expect(text(guide)).toBe(LINES.finishNow);
   });
 
+  it("home at attack (closed or reloaded mid-fight): asks the server how it went, once, after a moment", async () => {
+    // tutorial-fix, 14 Dec 2026: players who won and closed the game on the victory panel stayed here for good.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const { guide, sent } = harness(at("attack"));
+      expect(text(guide)).toBe(LINES.checking);
+      expect(sent).toEqual([]);
+      vi.advanceTimersByTime(1600);
+      await settle();
+      expect(sent).toEqual(["guide:attack"]);
+      vi.advanceTimersByTime(5000);
+      await settle();
+      expect(sent).toEqual(["guide:attack"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("home at attack-result: Bob offers the free retry, and Try again opens the map", async () => {
+    const { guide, sent, scene, store, setStep } = harness(at("attack-result"));
+    expect(text(guide)).toBe(LINES.retryHome);
+    expect(primary(guide)!.textContent).toBe("Try again");
+    store.run.mockImplementationOnce(async (action: { key: string }) => {
+      sent.push(action.key);
+      setStep(at("pick-camp"));
+      return { ok: true, report: { added: 15, housed: 15, retry: true, step: "pick-camp" }, completed: [] };
+    });
+    primary(guide)!.click();
+    await settle();
+    expect(sent).toEqual(["guide:army"]);
+    expect(scene.openMap).toHaveBeenCalledTimes(1);
+  });
+
   it("opening Goals at its step moves the guide on, once", async () => {
     const { sent, guide } = harness(at("home-goals"));
     // Package (a)'s Goals button stands in the dock.

@@ -270,6 +270,8 @@ export const LINES = {
   tapAttack: "Now tap Attack!", // tut_102
   attackBase: "One tower and a few walls: easy pickings!", // tut_110
   fillAll: `Tap Fill all to load your ${FREE_POKEYS} Pokeys.`, // tut_111
+  /** A phone's army sheet is closed: open it first, so the words match where the hand points. */
+  armyTab: "Tap Army to see your Pokeys.",
   dropBox: "Now tap inside the glowing box to fling them in!", // tut_112
   outsideBox: "Inside the glowing box, please!",
   battle: [
@@ -278,10 +280,13 @@ export const LINES = {
     "Your Pokeys are looting their harvesters!", // tut_115
     "Flatten the base and you win.", // tut_116
   ],
-  won: "You flattened their whole base! Check out that loot.", // tut_120, tut_130
+  // The end panel's lines say what comes next, so the win never reads as the end (tutorial-fix, 14 Dec 2026).
+  won: "You won! Tap Return Home: your rewards are waiting there.", // tut_120, tut_130
   wonHome: "You flattened their whole base! Let's head home and count the loot.",
   lost: `Ouch, the Legionnaires got lucky. Here's ${FREE_POKEYS} fresh Pokeys: let's go again!`,
-  lostHere: "Ouch, the Legionnaires got lucky. Back to the map, and we'll go again!",
+  lostHere: `Ouch, the Legionnaires got lucky. Tap Try again: ${FREE_POKEYS} fresh Pokeys are on me.`,
+  /** Back home with the practice attack unfinished (closed or reloaded mid-fight, or lost and left). */
+  retryHome: `That practice attack didn't finish the job. Here's ${FREE_POKEYS} fresh Pokeys: let's go again!`,
   checking: "Let's see how your Pokeys did...",
   homeGoals: "You finished a pile of Goals! Tap Goals for your rewards.", // tut_131, tut_191
   homeGoalsNoButton: "You finished a pile of Goals! Check Goals for your rewards.",
@@ -301,6 +306,7 @@ export const CUES: Partial<Record<keyof typeof LINES, GuideCue>> = {
   tapAttack: { kind: "icon", name: "attack" },
   fillAll: { kind: "pokeys", count: FREE_POKEYS },
   lost: { kind: "pokeys", count: FREE_POKEYS },
+  retryHome: { kind: "pokeys", count: FREE_POKEYS },
   homeGoals: { kind: "goals" },
   homeGoalsNoButton: { kind: "goals" },
   finishNow: { kind: "resource", key: "shiny" },

@@ -12,7 +12,7 @@ import {
   practiceBoxCorners,
 } from "@/game/guide/practiceBox";
 import { CUES, dotsFor, LINES } from "@/game/guide/steps";
-import { registerCanvasTarget, TutTarget, type TargetRect } from "@/game/guide/targets";
+import { findTarget, registerCanvasTarget, TUT_ATTRIBUTE, TutTarget, type TargetRect } from "@/game/guide/targets";
 import type { Point } from "@/game/yard/YardGrid";
 import { armyPanelFor } from "@/ui/attack/ArmyPanel";
 import { GuideOverlay, type GuideStep } from "@/ui/guide/GuideOverlay";
@@ -94,6 +94,60 @@ export const shiftInto = (rect: TargetRect, band: Band): Point | null => {
   };
 };
 
+/**
+ * The biggest part of `band` that Bob's bubble does not cover: above, below,
+ * left or right of it. The whole band when the bubble misses it. On a phone
+ * on its side the bubble sat on the drop box (tutorial-fix, 14 Dec 2026).
+ */
+export const clearOfBubble = (band: Band, bubble: Band | null): Band => {
+  return clearOf(band, bubble);
+};
+
+/** {@link clearOfBubble} for any one thing over the screen (the bubble, the zoom buttons). */
+export const clearOf = (band: Band, bubble: Band | null): Band => {
+  if (!bubble || bubble.right <= band.left || bubble.left >= band.right || bubble.bottom <= band.top || bubble.top >= band.bottom) {
+    return band;
+  }
+  const parts: Band[] = [
+    { ...band, bottom: Math.min(band.bottom, bubble.top) },
+    { ...band, top: Math.max(band.top, bubble.bottom) },
+    { ...band, right: Math.min(band.right, bubble.left) },
+    { ...band, left: Math.max(band.left, bubble.right) },
+  ];
+  const area = (part: Band): number => Math.max(0, part.right - part.left) * Math.max(0, part.bottom - part.top);
+  return parts.reduce((best, part) => (area(part) > area(best) ? part : best));
+};
+
+/**
+ * The screen shift that puts the middle of `scene` (the camp and the box) as
+ * near the middle of `area` as it can while `box` stays wholly inside it, or
+ * null when the box is already in and the scene cannot come any nearer. The
+ * camp lies west of the box, so on a screen too small for both the box goes
+ * to the side and as much camp as fits shows beside it.
+ */
+export const frameShift = (scene: TargetRect, box: TargetRect, area: Band, pad = 0): Point | null => {
+  const axis = (sceneStart: number, sceneSize: number, boxStart: number, boxSize: number, low: number, high: number): number => {
+    const want = (low + high) / 2 - (sceneStart + sceneSize / 2);
+    const min = low + pad - boxStart;
+    const max = high - pad - (boxStart + boxSize);
+    // The box is bigger than the room: centre it.
+    if (min > max) return (low + high) / 2 - (boxStart + boxSize / 2);
+    return Math.min(max, Math.max(min, want));
+  };
+  const x = axis(scene.left, scene.width, box.left, box.width, area.left, area.right);
+  const y = axis(scene.top, scene.height, box.top, box.height, area.top, area.bottom);
+  return Math.abs(x) < 1 && Math.abs(y) < 1 ? null : { x, y };
+};
+
+/** How far the drop step may zoom out to show the camp with the box, of the zoom it found. */
+const DROP_ZOOM_OUT = 0.6;
+/** How long the drop step keeps framing while the sheet closes and the bubble settles, ms. */
+const FRAME_MS = 900;
+/** A screen this tall or shorter is a phone on its side, px. */
+const SHORT_SCREEN = 480;
+/** Room kept round the camp and the box, px. */
+const FRAME_PAD = 12;
+
 /** The plugin, with the guide's routes injectable for the tests. */
 export const practicePlugin =
   (api: GuideApi = guideApi): AttackPlugin =>
@@ -139,7 +193,11 @@ export const practicePlugin =
     let pulse: number | null = null;
     const animate = (time: number): void => {
       drawBox((Math.sin(time / 300) + 1) / 2);
-      if (shownKey === "drop") revealBox();
+      if (shownKey === "drop") {
+        framingFrom ??= performance.now();
+        if (performance.now() - framingFrom < FRAME_MS) frameDrop();
+        else revealBox();
+      }
       pulse = requestAnimationFrame(animate);
     };
     pulse = requestAnimationFrame(animate);
@@ -183,10 +241,82 @@ export const practicePlugin =
       camera.panByScreen(shift.x, shift.y);
     };
 
+    /** The clear band, and out from under Bob's bubble. */
+    const dropArea = (): Band => {
+      const band = clearBand(
+        canvas.getBoundingClientRect(),
+        mounts.hudSlot?.closest(".attack-strip")?.getBoundingClientRect() ?? null,
+        mounts.dock ? (mounts.dock.closest(".attack-dock") ?? mounts.dock).getBoundingClientRect() : null,
+      );
+      const sized = (element: Element | null | undefined): Band | null => {
+        const rect = element?.getBoundingClientRect();
+        return rect && rect.width > 0 && rect.height > 0 ? rect : null;
+      };
+      // Bob's bubble, and the zoom buttons a tap on the box must not land on.
+      const free = clearOf(band, sized(mounts.guide.querySelector(".guide-bob")));
+      return clearOf(free, sized(document.querySelector(".yard-zoom")));
+    };
+
+    /** The camp's buildings and the box together, on screen. */
+    const campAndBox = (): TargetRect | null => {
+      const bounds = canvas.getBoundingClientRect();
+      const world = [
+        ...corners,
+        ...(mounts.yard?.buildings ?? []).map((one) => renderer.yardToWorld(one.x + one.footprint[0] / 2, one.y + one.footprint[1] / 2)),
+      ];
+      const points = world.map((point) => camera.worldToScreen(point));
+      const xs = points.map((point) => point.x);
+      const ys = points.map((point) => point.y);
+      return {
+        left: Math.min(...xs) + bounds.left,
+        top: Math.min(...ys) + bounds.top,
+        width: Math.max(...xs) - Math.min(...xs),
+        height: Math.max(...ys) - Math.min(...ys),
+      };
+    };
+
+    /**
+     * Frames the drop: the camp and the box both on screen, clear of the HUD,
+     * the sheet and Bob's bubble, zooming out a little if they do not fit (on
+     * an upright phone the box alone was centred and the camp slid off the
+     * screen, tutorial-fix 14 Dec 2026). When they cannot fit, the box alone.
+     */
+    let framingFrom: number | null = null;
+    let startZoom: number | null = null;
+    const frameDrop = (): void => {
+      const scene = campAndBox();
+      const box = boxRect();
+      if (!scene || !box) return;
+      const area = dropArea();
+      const room = { width: area.right - area.left - FRAME_PAD * 2, height: area.bottom - area.top - FRAME_PAD * 2 };
+      startZoom ??= camera.zoom;
+      const fit = Math.min(room.width / scene.width, room.height / scene.height);
+      const bounds = canvas.getBoundingClientRect();
+      // Out until both fit, but never past the limit: a screen too small for both shows as much camp as it can.
+      const want = Math.max(camera.zoom * fit, startZoom * DROP_ZOOM_OUT);
+      if (want < camera.zoom - 0.001) {
+        camera.settle();
+        camera.zoomAt(want, {
+          x: scene.left + scene.width / 2 - bounds.left,
+          y: scene.top + scene.height / 2 - bounds.top,
+        });
+      }
+      const shift = frameShift(campAndBox()!, boxRect()!, area, FRAME_PAD);
+      if (!shift) return;
+      camera.settle();
+      camera.panByScreen(shift.x, shift.y);
+    };
+
     /* ── Bob ──────────────────────────────────────────────────────── */
 
     let shownKey: string | null = null;
     let ended: { destroyed: boolean } | null = null;
+    const ARMY_TAB = `${TutTarget.ATTACK_TAB}army`;
+    /** Fill all is out of sight in a closed sheet, so the hand would point at the Army tab. */
+    const fillAllFolded = (): boolean => {
+      const found = findTarget(TutTarget.FILL_ALL);
+      return found?.element?.getAttribute(TUT_ATTRIBUTE) === ARMY_TAB;
+    };
     let asking = false;
     const line = (text: string, extra: Partial<GuideStep> = {}): GuideStep => ({
       text,
@@ -205,14 +335,11 @@ export const practicePlugin =
     const render = (): void => {
       const state = session.state();
       if (ended) {
+        // Bob's end line is a row of the end panel itself (`end.ts`), just
+        // above its button: his bubble here sat on the Victory and loot lines
+        // of a phone on its side (tutorial-fix, 14 Dec 2026).
         box.visible = false;
-        show(
-          `end:${ended.destroyed}`,
-          line(ended.destroyed ? LINES.won : LINES.lostHere, {
-            mood: ended.destroyed ? "happy" : "worried",
-            target: TutTarget.ATTACK_HOME,
-          }),
-        );
+        show(`end:${ended.destroyed}`, null);
         return;
       }
       if (state.acted) {
@@ -222,6 +349,12 @@ export const practicePlugin =
         return;
       }
       if (bucket.isEmpty()) {
+        // A phone's closed army sheet folds Fill all away and the hand points
+        // at the Army tab: Bob says Army there, so his words match his hand.
+        if (fillAllFolded()) {
+          show("fill:army", line(`${LINES.attackBase} ${LINES.armyTab}`, { cue: CUES.fillAll!, target: ARMY_TAB }));
+          return;
+        }
         show("fill", line(`${LINES.attackBase} ${LINES.fillAll}`, { cue: CUES.fillAll!, target: TutTarget.FILL_ALL }));
         return;
       }
@@ -230,7 +363,8 @@ export const practicePlugin =
         const dock = mounts.dock?.closest(".attack-dock");
         if (dock?.classList.contains("attack-dock--sheet") && mounts.dockTabs?.isOpen()) mounts.dockTabs.setOpen(false);
       }
-      show("drop", line(LINES.dropBox, { target: TutTarget.PRACTICE_BOX }));
+      // A short screen (a phone on its side): Bob at the bottom edge, the camp and the box above him.
+      show("drop", line(LINES.dropBox, { target: TutTarget.PRACTICE_BOX, low: window.innerHeight <= SHORT_SCREEN }));
     };
 
     const askSkip = (): void => {
@@ -263,6 +397,9 @@ export const practicePlugin =
 
     off.push(session.subscribe(() => render()));
     off.push(bucket.subscribe(() => render()));
+    // The sheet opening or closing tells no one: look again now and then (cheap, keyed by `show`).
+    const poll = window.setInterval(() => render(), 300);
+    off.push(() => window.clearInterval(poll));
     off.push(
       guideBus.on("attackEnded", ({ baseid, destroyed }) => {
         if (baseid !== PRACTICE_CAMP_BASEID) return;

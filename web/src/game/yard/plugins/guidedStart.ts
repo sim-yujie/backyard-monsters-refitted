@@ -54,6 +54,8 @@ const POLL_MS = 250;
 const COLLECT_FALLBACK_MS = 3000;
 /** Skip appears in the raid after this, ms (§4). */
 const RAID_SKIP_MS = 3000;
+/** How long home waits before asking how an unsettled practice attack went, ms. */
+const ATTACK_SETTLE_MS = 1500;
 
 /** The Town Hall and the guide's buildings, by type. */
 const TOWN_HALL = 14;
@@ -111,6 +113,9 @@ export class GuidedStartRunner {
   private pokeysLine = false;
   /** The gift was asked for at this step already (a refusal is not asked again). */
   private armyTried = false;
+  /** The practice attack's result was asked for, back home at `attack` (once per yard). */
+  private attackAsked = false;
+  private attackTimer: ReturnType<typeof setTimeout> | null = null;
   /** The Goals panel is open (`screen` / `screenClosed` "goals"). */
   private goalsOpen = false;
   private goalsSeen = false;
@@ -165,6 +170,7 @@ export class GuidedStartRunner {
     if (this.timer !== null) clearInterval(this.timer);
     this.timer = null;
     if (this.raidTimer !== null) clearTimeout(this.raidTimer);
+    if (this.attackTimer !== null) clearTimeout(this.attackTimer);
     this.raid?.destroy();
     this.raid = null;
     this.tourRaid?.destroy();
@@ -304,10 +310,11 @@ export class GuidedStartRunner {
         return this.raidView();
       case "pokeys":
         return this.pokeysView();
-      case "open-map":
-      case "pick-camp":
       case "attack":
       case "attack-result":
+        return this.attackBackView(step);
+      case "open-map":
+      case "pick-camp":
         return {
           key: `map:${step}`,
           step: this.line(step, {
@@ -512,6 +519,44 @@ export class GuidedStartRunner {
     }
     if (!this.busy && !this.armyTried) void this.army();
     return { key: "pokeys:wait", step: this.line("pokeys", { text: LINES.pokeys, cue: CUES.pokeys! }) };
+  }
+
+  /**
+   * Home with the practice attack not settled (tutorial-fix, 14 Dec 2026):
+   * the game was closed or reloaded mid-fight, or closed on the end panel.
+   * At `attack` the server's copy of the camp decides at once (a win goes to
+   * Goals, which also frees players who won and closed the game before the
+   * landing moved the guide on); at `attack-result` Bob offers the free retry
+   * here, and Try again opens the map with the camp glowing, so nobody has to
+   * find the Map button.
+   */
+  private attackBackView(step: "attack" | "attack-result"): View {
+    if (step === "attack") {
+      if (!this.busy && !this.attackAsked) {
+        this.attackAsked = true;
+        // A moment for an attack's last save, sent as the page went, to land first.
+        this.attackTimer = setTimeout(() => {
+          this.attackTimer = null;
+          if (!this.destroyed && this.step() === "attack") void this.call(() => this.actions.advance("attack"));
+        }, ATTACK_SETTLE_MS);
+      }
+      return { key: "attack:check", step: this.line(step, { text: LINES.checking }) };
+    }
+    return {
+      key: "attack:retry",
+      step: this.line(step, {
+        text: LINES.retryHome,
+        cue: CUES.retryHome!,
+        mood: "worried",
+        actions: this.next("Try again", () => void this.retryPractice()),
+      }),
+    };
+  }
+
+  /** Bob's free retry from home: 15 Pokeys and the camp at full health, then the map. */
+  private async retryPractice(): Promise<void> {
+    const ok = await this.call(() => this.actions.army());
+    if (ok && this.step() === "pick-camp") this.mounts.scene.openMap();
   }
 
   private walkInTarget(): string | null {
