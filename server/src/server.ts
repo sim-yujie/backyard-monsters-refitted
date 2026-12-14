@@ -46,6 +46,7 @@ import { startReplayWorkerWatch } from "./services/base/combat/replayWorkerWatch
 import { warmReplayPool } from "./services/base/combat/replayRunner.js";
 import { startInfernoPlayerFinaliser } from "./services/inferno/infernoPlayerFinalise.js";
 import { startRetentionSweep } from "./services/privacy/retention.js";
+import { startTutorialStuckCheck } from "./services/onboarding/tutorialStuck.js";
 import { flushPlayCounters, startPlayRecorder } from "./services/suspicious/playStore.js";
 import { startSuspiciousScan } from "./services/suspicious/scan.js";
 import { playerWatchTracker } from "./middleware/playerWatch.js";
@@ -215,6 +216,13 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // servers sharing a database run it once between them; `RETENTION_SWEEP=off`
   // turns it off on this one.
   if (process.env.RETENTION_SWEEP !== "off") sweeps.push(["retention sweep", startRetentionSweep(postgres.em)]);
+
+  // The tutorial's stuck-step alarm (owner, 14 Dec 2026: the tutorial comes
+  // first): four times a day, new players stuck at one step of Bob's guided
+  // start raise a "Tutorial: stuck at <step>" row among the dashboard's errors
+  // and a Telegram message (`services/onboarding/tutorialStuck.ts`). Two
+  // servers sharing a database run it once between them.
+  if (process.env.TUTORIAL_STUCK_CHECK !== "off") sweeps.push(["tutorial stuck check", startTutorialStuckCheck(postgres.em)]);
 
   // The dashboard's Suspicious play tab (`services/suspicious/`): the counters,
   // added to the database every minute, and the daily scan just after 00:00
