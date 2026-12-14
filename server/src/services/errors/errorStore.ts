@@ -224,7 +224,7 @@ export const listErrors = async (em: EntityManager, query: ErrorListQuery = {}):
     screen: row.screen,
     userids: idsOf(row.userids),
     reporters: reportersOf(row.reporters),
-    thirdParty: row.source === "browser" && isThirdPartyError(row.place, row.stack),
+    thirdParty: row.source === "browser" && isThirdPartyError(row.place, row.stack, row.message),
   }));
 };
 

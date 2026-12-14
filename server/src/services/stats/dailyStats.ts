@@ -13,6 +13,7 @@ import {
 import { readLogDays, type LogDay } from "./logBackfill.js";
 import { realPlayerIds, realPlayerSql } from "./realPlayers.js";
 import { lookTotals, type LookTotals } from "./lookStats.js";
+import { assessStuck, readStuckCounts, stuckRules, type StuckReport } from "../onboarding/tutorialStuck.js";
 
 /**
  * The dashboard's daily numbers (`bym.daily_stat`, migration
@@ -459,6 +460,8 @@ export interface StatsOverview {
   readonly today: DailyStat;
   /** Stored days, oldest first, ending yesterday. */
   readonly days: readonly DailyStat[];
+  /** Where new players stop in the tutorial, as the stuck-step alarm counts it (`onboarding/tutorialStuck.ts`). */
+  readonly tutorial: StuckReport;
 }
 
 /** The dashboard's front page: totals, today so far and the last `days` finished days. */
@@ -474,6 +477,7 @@ export const statsOverview = async (deps: StatsDeps, days = 30, now: number = Da
     looks: await lookTotals(deps.em, now),
     today: todayStat!,
     days: await readDailyStats(deps.em, from, yesterday),
+    tutorial: assessStuck(await readStuckCounts(deps.em, new Date(now), stuckRules()), stuckRules()),
   };
 };
 

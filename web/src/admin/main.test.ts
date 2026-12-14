@@ -387,7 +387,7 @@ describe("the owner's first look", () => {
     await boot();
     await settle();
     const titles = (id: string) => [...document.querySelectorAll(`#view-${id} .activity-panel h2`)].map((t) => t.textContent);
-    expect(titles("players")).toEqual(["Players", "Players each day", "Player preferences"]);
+    expect(titles("players")).toEqual(["Players", "Players each day", "Tutorial", "Player preferences"]);
     expect([...document.querySelectorAll("#view-players .metric span:not(.metric-sub)")].map((t) => t.textContent)).toEqual([
       "played today",
       "new today",

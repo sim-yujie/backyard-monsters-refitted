@@ -74,10 +74,21 @@ describe("the mouse counts", () => {
     counter.note(7, day2, "m0");
     counter.note(8, day1, "t");
     const rows = counter.take();
-    expect(rows).toContainEqual({ day: "2031-03-10", userid: 7, clicks: 3, still: 2, taps: 1 });
-    expect(rows).toContainEqual({ day: "2031-03-11", userid: 7, clicks: 1, still: 1, taps: 0 });
-    expect(rows).toContainEqual({ day: "2031-03-10", userid: 8, clicks: 0, still: 0, taps: 1 });
+    const none = { unsigned: 0, oldpage: 0, nopress: 0 };
+    expect(rows).toContainEqual({ day: "2031-03-10", userid: 7, clicks: 3, still: 2, taps: 1, ...none });
+    expect(rows).toContainEqual({ day: "2031-03-11", userid: 7, clicks: 1, still: 1, taps: 0, ...none });
+    expect(rows).toContainEqual({ day: "2031-03-10", userid: 8, clicks: 0, still: 0, taps: 1, ...none });
     expect(counter.take()).toEqual([]);
+  });
+
+  test("add no-note actions (and old tabs' apart) and the game's no-press writes, never as clicks", () => {
+    const counter = new MouseCounter();
+    const day = Date.parse("2031-03-10T10:00:00Z");
+    for (let i = 0; i < 25; i++) counter.note(9, day, "unsigned");
+    counter.note(9, day, "oldpage");
+    counter.note(9, day, "n");
+    counter.note(9, day, "n");
+    expect(counter.take()).toEqual([{ day: "2031-03-10", userid: 9, clicks: 0, still: 0, taps: 0, unsigned: 25, oldpage: 1, nopress: 2 }]);
   });
 
   test("the server's counter flushes after an empty flush too (an empty one ends at once)", async () => {

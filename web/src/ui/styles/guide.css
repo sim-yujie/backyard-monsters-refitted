@@ -230,6 +230,13 @@
   padding: var(--space-1) var(--space-4);
 }
 
+/* A finger needs 44 px (astra, tutorial-fix 14 Dec 2026). */
+@media (pointer: coarse) {
+  .guide-bob__action {
+    min-height: 44px;
+  }
+}
+
 /* A plain button on the cream bubble needs dark words. */
 .guide-bob__action:not(.btn--primary) {
   background: rgb(15 20 28 / 8%);

@@ -440,6 +440,45 @@ describe("Map Room 1 tribe save of a camp gone since the attack began", () => {
   });
 });
 
+describe("the guided start's practice attack moves the guide on as it lands (tutorial-fix, 14 Dec 2026)", () => {
+  const CAMP = "1";
+  const atAttack = () => {
+    maproom.tribedata = [{ baseid: CAMP, tribeHealthData: {} }];
+    userSave.basesaveid = 9000;
+    userSave.onboarding = { v: 1, guide: { state: "active", step: "attack", startedAt: 1 }, camp: { state: "open", openedAt: 1 } };
+    store.set(
+      mr1TribeSessionKey(ATTACKER, CAMP),
+      serialiseAttackSession({ attackerid: ATTACKER, attackid: ATTACK_ID, startedat: now(), rules: RULES_VERSION, entryHoused: { "5000": ARMY } })
+    );
+  };
+  const save = (log: unknown, tick: number) =>
+    run(ctxFor({ baseid: CAMP, over: "1", tick: String(tick), flinglog: JSON.stringify(log) }));
+
+  test("won: the guide goes home and the camp goes, with no map visit after", async () => {
+    atAttack();
+    expect(await save(WRECK, WRECK_TICK)).toBeNull();
+    expect(maproom.tribedata.find((tribe) => tribe.baseid === CAMP)?.destroyed).toBe(1);
+    const onboarding = readOnboarding(userSave as never);
+    expect(onboarding.guide.step).toBe("home-goals");
+    expect(onboarding.camp.state).toBe("removed");
+  });
+
+  test("lost: the guide waits at the free retry", async () => {
+    atAttack();
+    expect(await save(SCRATCH, SCRATCH_TICK)).toBeNull();
+    const onboarding = readOnboarding(userSave as never);
+    expect(onboarding.guide.step).toBe("attack-result");
+    expect(onboarding.camp.state).toBe("open");
+  });
+
+  test("any other tribe leaves the guide alone", async () => {
+    startSession();
+    userSave.onboarding = { v: 1, guide: { state: "active", step: "attack", startedAt: 1 }, camp: { state: "open", openedAt: 1 } };
+    expect(await run(ctxFor({ over: "1", tick: String(WRECK_TICK), flinglog: JSON.stringify(WRECK) }))).toBeNull();
+    expect(readOnboarding(userSave as never).guide.step).toBe("attack");
+  });
+});
+
 describe("Map Room 1 army settlement (#132)", () => {
   const flinglog = (C1: number) => JSON.stringify({ events: [{ kind: "fling", t: 10, monsters: { C1 } }] });
   const sent = (C1: number) => JSON.stringify([{ baseid: 5000, m: { housed: { C1 } } }]);
