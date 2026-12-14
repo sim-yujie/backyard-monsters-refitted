@@ -360,7 +360,11 @@ describe("its place (outpost-bonus.css)", () => {
     const rule = /\.outpost-bonus__panel \{\s*box-sizing[^}]*\}/.exec(css)?.[0] ?? "";
     expect(rule).toContain("top: var(--corner-list-top);");
     expect(rule).toContain("left: var(--corner-row-left);");
-    expect(css).not.toMatch(/map-dock--right/);
+    // Only to step away from an upright phone's sheet, never to move a side panel.
+    expect(css.match(/map-dock--right/g)).toHaveLength(1);
+    expect(css).toMatch(
+      /@media \(max-width: 620px\) \{\s*\.overlay__layer:has\(> \.map-dock--right > \*\) > \.hud--corner > \.outpost-bonus \{\s*display: none;/,
+    );
     expect(css).not.toMatch(/(^|[\s;{])right: 0;/m);
   });
 });

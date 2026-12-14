@@ -41,6 +41,16 @@
   left: var(--corner-row-left);
 }
 
+/* An upright phone: a building's panel rises from the bottom as a sheet,
+   and on a short one (390x664, Safari's bars) the rows would reach it. The
+   flag steps away while the sheet is open, as the "?" and the hourglass do
+   (layout check, 14 Dec 2026); it is back as the sheet shuts. */
+@media (max-width: 620px) {
+  .overlay__layer:has(> .map-dock--right > *) > .hud--corner > .outpost-bonus {
+    display: none;
+  }
+}
+
 .outpost-bonus[hidden],
 .outpost-bonus [hidden] {
   display: none;

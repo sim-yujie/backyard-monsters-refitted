@@ -267,6 +267,12 @@ const besidePanel = ({ tolerance, rows }: { readonly tolerance: number; readonly
   const side = document.querySelector<HTMLElement>(".overlay__layer .building-panel");
   if (!side) return ["no building panel"];
   const problems: string[] = [];
+  // An upright phone: the flag steps away while the sheet is open (outpost-bonus.css).
+  const upright = window.innerWidth <= 620;
+  const button = document.querySelector<HTMLElement>(".outpost-bonus__button");
+  const away = !button || button.getClientRects().length === 0;
+  if (upright && !away) problems.push("the bonus button stays on an upright phone while a building's sheet is open");
+  if (upright) return problems;
   const fmt = (r: DOMRect): string => `${Math.round(r.left)},${Math.round(r.top)} to ${Math.round(r.right)},${Math.round(r.bottom)}`;
   const b = side.getBoundingClientRect();
   const parts: [string, string][] = [["the bonus button", ".outpost-bonus__button"]];
@@ -301,7 +307,8 @@ const besidePanel = ({ tolerance, rows }: { readonly tolerance: number; readonly
  * The busiest bonus with its rows open, then a building's side panel opened
  * by a blind tap on the yard's middle: the rows shut, the button stays clear
  * of the side panel, and a tap on the button opens the rows beside it, clear
- * of it too (bug #99). The reason when it cannot run, else null.
+ * of it too (bug #99). On an upright phone the button steps away while the
+ * sheet is open. The reason when it cannot run, else null.
  */
 export const checkOutpostBonusBesidePanel = async (page: Page, profile: Profile): Promise<string | null> => {
   await closeAll(page);
@@ -316,7 +323,7 @@ export const checkOutpostBonusBesidePanel = async (page: Page, profile: Profile)
     const problems = await page.evaluate(besidePanel, { tolerance: TOLERANCE, rows: false });
     const shut = await page.evaluate(() => document.querySelector<HTMLElement>(".outpost-bonus__panel")?.hidden === true);
     if (!shut) problems.push("the bonus rows stay open as a building's panel opens");
-    if (problems.length === 0) {
+    if (problems.length === 0 && profile.width > 620) {
       await tapOrClick(page, profile, ".outpost-bonus__button");
       await page.waitForTimeout(400);
       problems.push(...(await page.evaluate(besidePanel, { tolerance: TOLERANCE, rows: true })));
