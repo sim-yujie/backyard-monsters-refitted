@@ -14,7 +14,7 @@ mock.module("../../server.js", () => ({
   },
 }));
 
-const { surfaceAcademy, surfaceArmyLevels, withInfernoLevels } = await import("./surfaceLevels.js");
+const { surfaceAcademy, surfaceArmyLevels, withInfernoDefence, withInfernoLevels } = await import("./surfaceLevels.js");
 
 const MAIN = { C6: { level: 4, powerup: 2 }, C2: { level: 3 } };
 const INFERNO = { IC2: { level: 3, powerup: 1 }, IC1: { level: 2 }, C6: { level: 6 } };
@@ -71,5 +71,20 @@ describe("surfaceAcademy: the academy Repeat's plan check reads", () => {
     expect(await surfaceAcademy(attacker, true)).toEqual({ ...MAIN, IC2: { level: 3 }, IC1: { level: 2 } });
     expect(await surfaceAcademy(attacker, false)).toBe(MAIN);
     expect(lookups).toEqual([{ baseid: "7001" }]);
+  });
+});
+
+describe("withInfernoDefence: a main yard's Inferno defenders at their Inferno level (beta 12)", () => {
+  const forces = { bunkers: { 1: { IC2: 3, C6: 2 } }, defenderLevels: { C6: 4 }, defenderChampions: [] };
+
+  test("lays the Inferno Academy's levels over the defence's, Inferno monsters only", () => {
+    expect(withInfernoDefence(forces, INFERNO).defenderLevels).toEqual({ C6: 4, IC2: 3, IC1: 2 });
+  });
+
+  test("hands back the same defence when nothing changes", () => {
+    expect(withInfernoDefence(forces, null)).toBe(forces);
+    expect(withInfernoDefence(forces, { C6: { level: 6 } })).toBe(forces);
+    const levelled = { ...forces, defenderLevels: { C6: 4, IC2: 3 } };
+    expect(withInfernoDefence(levelled, { IC2: { level: 3 } })).toBe(levelled);
   });
 });
