@@ -362,12 +362,12 @@
 
 .nb-day__tick {
   position: absolute;
-  right: 2px;
-  bottom: 2px;
+  right: -4px;
+  top: -4px;
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
   background: #3a9a22;
   color: #fff;
@@ -440,7 +440,7 @@
 .nb-away__tick { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #3a9a22; color: #fff; }
 
 /* Korath unlocked */
-.nb-unlock__stage { position: relative; flex: 1 1 auto; min-height: 80px; display: grid; place-items: center; }
+.nb-unlock__stage { position: relative; flex: 1 1 60px; min-height: 60px; overflow: hidden; display: grid; place-items: center; }
 
 .nb-unlock__rays {
   position: absolute;
@@ -450,7 +450,7 @@
   mask: radial-gradient(circle, #000 20%, transparent 70%);
 }
 
-.nb-unlock__img { position: relative; max-width: 100%; max-height: 130px; object-fit: contain; filter: drop-shadow(0 4px 6px rgb(0 0 0 / 50%)); }
+.nb-unlock__img { position: relative; max-width: 100%; height: 100%; max-height: 130px; object-fit: contain; filter: drop-shadow(0 4px 6px rgb(0 0 0 / 50%)); }
 
 /* Getting started */
 .nb-starter { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
@@ -655,7 +655,7 @@
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  width: 120px;
+  width: 150px;
   padding: 6px;
   border: 0;
   border-radius: 6px;
@@ -840,7 +840,8 @@
   transform: translateX(10px);
 }
 
-.nb--b .nb__tab-new { right: 18px; }
+.nb--b .nb__tab-new { top: 3px; right: 26px; }
+.nb--b .nb-poster:has(.nb-new) .nb-pin--r { display: none; }
 .nb--b .nb__close { justify-self: end; margin: -6px -6px 0 0; }
 .nb--b .nb__track { padding: 10px 6px 6px 18px; gap: 14px; }
 .nb--b .nb-poster { padding: 14px 14px 10px; }
@@ -984,17 +985,21 @@
 .nb--c .nb-poster--rookie { --nb-sheet: #d8e8ff; }
 .nb--c .nb-pin { display: none; }
 .nb--c .nb__slot:not(.nb__slot--on) { opacity: 0.6; transform: scale(0.92); }
+@media (min-width: 621px) and (min-height: 501px) {
 .nb--c .nb-poster__body { justify-content: space-evenly; }
 .nb--c .nb-day__prize .res-icon { width: 48px; height: 48px; }
 .nb--c .nb-day--last .res-icon { width: 60px; height: 60px; }
 .nb--c .nb-quest { grid-template-columns: 64px minmax(0, 1fr) auto; }
 .nb--c .nb-quest__pic { width: 64px; height: 64px; }
 .nb--c .nb-quest__name { font-size: 18px; }
+}
 .nb--c .nb-poster__title { font-size: 28px; }
 .nb--c .nb-painted__line1 { font-size: 52px; }
 .nb--c .nb-painted__line2 { font-size: 38px; }
-.nb--c .nb-days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.nb--c .nb-day--last { grid-column: span 2; }
+@media (min-width: 621px) and (min-height: 501px) {
+  .nb--c .nb-days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .nb--c .nb-day--last { grid-column: span 2; }
+}
 .nb--c .nb-starter { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .nb--c .nb-paper__lead { min-height: 150px; }
 .nb--c .nb-unlock__img { max-height: 220px; }
@@ -1092,7 +1097,7 @@
 
   .nb--b .nb__tab { clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%); padding-right: 16px; }
   .nb--b .nb__tab--on { transform: translateY(2px); }
-  .nb--b .nb__tab-new { right: 6px; }
+  .nb--b .nb__tab-new { top: 1px; right: 14px; }
   .nb__close, .nb--b .nb__close { margin: 0 10px 0 0; padding: 0; }
   .nb--a .nb__title, .nb--a .nb__tabs, .nb--a .nb__close, .nb--c .nb__tabs, .nb--c .nb__close { padding-top: 12px; padding-bottom: 8px; }
   .nb--a .nb__close, .nb--c .nb__close { padding: 0; margin-top: 4px; }
@@ -1124,7 +1129,7 @@
     grid-row: auto;
   }
 
-  .nb__slot { display: flex; align-items: flex-start; }
+  .nb__slot { display: flex; align-items: center; }
   .nb__slot > .nb-poster { height: auto; max-height: 100%; width: 100%; }
   .nb__slot > .nb-poster--painted { height: 100%; }
   .nb-poster__body { height: auto; max-height: 100%; }
@@ -1151,6 +1156,9 @@
   .nb-days { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
   .nb-day--last { grid-column: auto; }
   .nb-day__prize .res-icon { width: 24px; height: 24px; }
+  .nb-day__n { font-size: 10px; white-space: nowrap; }
+  .nb-day { padding: 4px 1px 4px; }
+  .nb--c .nb-poster__title { font-size: 19px; }
   .nb-poster { padding: 12px 12px 10px; }
   .nb-poster__body { gap: 6px; }
   .nb-poster__title { font-size: 19px; }
