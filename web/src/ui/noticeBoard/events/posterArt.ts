@@ -18,20 +18,26 @@ import { boardArt, posterIcon, posterPicture } from "../poster";
 /**
  * The painted posters that exist, by name (`public/noticeboard/poster-<name>-<look>.webp`).
  * Codex paints the rest from `nb-art/` (weekend, rookie, monster-madness)
- * once it is back; add a name here when its two files land.
+ * once it is back; add a name here when its two files land. `frostmaw` is
+ * neon's one-poster test (`nb-art/frostmaw-neon-prompt.md`); `?nbPainted=0`
+ * shows today's template instead, for a before/after.
  */
-export const PAINTED_POSTERS: ReadonlySet<string> = new Set(["brukkarg"]);
+export const PAINTED_POSTERS: ReadonlySet<string> = new Set(["brukkarg", "frostmaw"]);
+
+/** `?nbPainted=0` in the address: every painted poster off (template stand-ins), for side-by-side shots. */
+const paintedOff = (): boolean => typeof location !== "undefined" && new URLSearchParams(location.search).get("nbPainted") === "0";
 
 /** Which painted poster an event would wear, painted yet or not. */
 export const paintedName = (event: Pick<EventView, "id" | "kind">): string | null => {
   if (event.id.startsWith("brukwar-")) return "brukkarg";
   if (event.kind === "monster-madness") return "monster-madness";
+  if (event.kind === "frostmaw") return "frostmaw";
   return null;
 };
 
 /** A painted poster by name for the look (`weekend`, `rookie`, ...), or null while it is not painted yet. */
 export const paintedArt = (name: string | null, classic: boolean): string | null =>
-  name && PAINTED_POSTERS.has(name) ? boardArt(`poster-${name}-${classic ? "classic" : "modern"}.webp`) : null;
+  name && PAINTED_POSTERS.has(name) && !paintedOff() ? boardArt(`poster-${name}-${classic ? "classic" : "modern"}.webp`) : null;
 
 /** The event's painted poster for the look, or null while it has none. */
 export const paintedPoster = (event: Pick<EventView, "id" | "kind">, classic: boolean): string | null =>
