@@ -48,9 +48,11 @@ export const resetStartupGate = (): void => {
 };
 
 /**
- * Runs `run` once `busy` says the screen is free, checking every `everyMs`;
- * returns the call that stops waiting. For the pop-ups that used to open
- * without asking ("What's new", the country picker).
+ * Runs `run` once `busy` says the screen is free, checking every `everyMs`
+ * (the first look too, so a pop-up asked for while the yard is still mounting
+ * lets the board take its hold first); returns the call that stops waiting.
+ * For the pop-ups that used to open without asking ("What's new", the
+ * country picker).
  */
 export const whenScreenFree = (busy: () => boolean, run: () => void, everyMs = 1_000): (() => void) => {
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -65,7 +67,7 @@ export const whenScreenFree = (busy: () => boolean, run: () => void, everyMs = 1
     stopped = true;
     run();
   };
-  look();
+  timer = setTimeout(look, everyMs);
   return () => {
     stopped = true;
     if (timer !== null) clearTimeout(timer);
