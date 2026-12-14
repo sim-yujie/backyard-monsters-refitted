@@ -52,6 +52,10 @@
 
 .nb-ev__foot .nb-btn { align-self: auto; }
 .nb-btn--view { min-width: 84px; }
+
+/* A ghost button keeps its ink on paper when hovered (the game's own hover is white, for dark windows). */
+.nb .nb-poster .nb-btn.btn--ghost:hover:not(:disabled) { color: var(--nb-title); background: rgb(255 255 255 / 60%); }
+.nb .nb-painted__foot .nb-btn.btn--ghost:hover:not(:disabled) { color: #fff3d0; background: rgb(0 0 0 / 45%); }
 .nb-btn--busy { opacity: 0.7; cursor: progress; }
 
 /* The event's picture: its banner, or the template band (two monsters and the event's picture). */
@@ -156,7 +160,7 @@
 
 /* ── Wave events (Brukkarg War) ───────────────────────────────────────────── */
 
-.nb-painted { gap: 0; overflow: hidden; border-radius: inherit; }
+.nb-painted { gap: 0; overflow: hidden; border-radius: inherit; container-type: inline-size; }
 .nb-painted__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; cursor: pointer; }
 
 .nb-painted__title {
@@ -178,6 +182,11 @@
 
 .nb-painted__line1 { font-size: 40px; letter-spacing: 1px; }
 .nb-painted__line2 { font-size: 30px; color: #ff9b3d; }
+/* The title always fits the poster's width, however narrow ("Brukkarg" on a phone). */
+@container (max-width: 400px) {
+  .nb-painted__line1 { font-size: min(40px, 12.5cqi); }
+  .nb-painted__line2 { font-size: min(30px, 9.5cqi); }
+}
 .nb--classic .nb-painted__title { color: #f0d79a; }
 .nb--classic .nb-painted__line2 { color: #e0843a; }
 
@@ -452,6 +461,10 @@
 .nb-big__art .nb-painted__line1 { font-size: 48px; }
 .nb-big__art .nb-painted__line2 { font-size: 36px; }
 .nb-big__art--template .nb-painted__title { position: absolute; top: 12px; left: 0; right: 0; margin: 0; }
+.nb-big__art--template .nb-ev__band-monster { width: 34%; height: auto; max-height: 45%; }
+.nb-big__art--template .nb-ev__band-icon, .nb-big__art--template .nb-ev__band-pic { width: 30%; height: auto; max-width: 180px; max-height: 50%; }
+.nb-big__art--template .nb-ev__band-boss { height: 60%; }
+.nb-big__art--template .nb-ev__band-middle { align-content: center; }
 
 .nb-big__sheet {
   min-height: 0;
@@ -519,8 +532,6 @@
 
 @media (max-width: 620px), (max-height: 500px) {
   .nb-ev__band { height: 80px; }
-  .nb-painted__line1 { font-size: 34px; }
-  .nb-painted__line2 { font-size: 26px; }
   .nb-soon__lead { flex-direction: column; align-items: stretch; }
   .nb-soon__words { align-items: center; }
   .nb-soon__words .nb-time { align-self: center; }
