@@ -16,7 +16,7 @@ import { ApiError, get, NetworkError } from "@/api/http";
 import { unlockInbox } from "@/game/achievements/unlockInbox";
 import { clearTestHistory } from "@/game/baiter/testHistory";
 import { worldChat } from "@/game/chat/chatSession";
-import { banRefusal } from "@/api/moderation";
+import { banRefusal, showRefusal } from "@/api/moderation";
 import { takeSignInNotice } from "@/app/signInNotice";
 import { CREDITS_URL, DISCORD_URL, PATREON_URL, PRIVACY_URL, TERMS_URL, TURNSTILE_SITE_KEY } from "@/config";
 import { openBugReport } from "@/ui/bugReport/BugReportDialog";
@@ -448,7 +448,8 @@ export class LoginScene implements Scene {
     const error = document.createElement("p");
     error.className = "form-error";
     error.setAttribute("role", "alert");
-    error.textContent = carried.notice ?? takeSignInNotice() ?? "";
+    // A suspension's appeal address shows as a link (`showRefusal`).
+    showRefusal(error, carried.notice ?? takeSignInNotice() ?? "");
 
     const submit = primaryButton("Play");
 
@@ -803,7 +804,7 @@ export class LoginScene implements Scene {
         setMaintenanceBlock(maintenance);
         this.maintenanceCard?.nudge();
       }
-      form.error.textContent = maintenance ? "" : describe(caught);
+      showRefusal(form.error, maintenance ? "" : describe(caught));
       form.submit.disabled = false;
       form.submit.textContent = "Play";
     }

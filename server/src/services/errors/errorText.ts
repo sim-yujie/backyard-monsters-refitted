@@ -74,5 +74,12 @@ const OUR_CODE = /\/(?:static|src|node_modules\/\.vite)\/[^\s:()]+\.(?:m?js|tsx?
  * injected into the page (`<anonymous>`, or the page itself at line 1). An
  * error that says nothing of where it happened is not called anyone's.
  */
-export const isThirdPartyError = (place: string, stack: string): boolean =>
-  (place.trim() !== "" || stack.trim() !== "") && !OUR_CODE.test(place) && !OUR_CODE.test(stack);
+export const isThirdPartyError = (place: string, stack: string, message = ""): boolean =>
+  !OWN_REPORT.test(message) && (place.trim() !== "" || stack.trim() !== "") && !OUR_CODE.test(place) && !OUR_CODE.test(stack);
+
+/**
+ * Rows the game writes itself, whose stack field holds a detail rather than a
+ * stack (patch 11.7): a graphics entry (`web/src/game/graphicsLog.ts`) and a
+ * page safety-rule report (`cspReports.ts`). Never someone else's code.
+ */
+const OWN_REPORT = /^(?:Graphics|CSP): /;

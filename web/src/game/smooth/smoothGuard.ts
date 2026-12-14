@@ -175,7 +175,11 @@ export class SmoothGuard {
   }
 }
 
-/** The line sent for a step: `yard weather: 8.1 fps, 97% in slow frames, over 10 s`. */
+/**
+ * The numbers sent with a step: `yard weather: 8.1 fps, 97% in slow frames, over 10 s`. They go in
+ * the entry's detail, never its message (`graphicsLog.ts` `ONE_ROW_KINDS`, patch 11.7), so
+ * each step is one row on the dashboard.
+ */
 export const smoothReportWords = (scene: SmoothScene, step: SmoothStep, verdict: FrameVerdict): string =>
   `${scene} ${step}: ${verdict.fps.toFixed(1)} fps, ${Math.round(verdict.slowShare * 100)}% in slow frames, over ${Math.round(verdict.judgedMs / 1000)} s`;
 

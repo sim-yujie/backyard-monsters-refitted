@@ -44,7 +44,8 @@ import {
   type SignedOutDay,
 } from "./detectors.js";
 import { ALL_CLIENTS, dayOf } from "./recorder.js";
-import { mouseWhy, readMouseDay } from "../watch/mouseCounts.js";
+import { mouseWhy, noNoteWhy, readMouseDay, readNoNoteDay } from "../watch/mouseCounts.js";
+import { BAN_WAVE } from "./banWave.js";
 import { prunePlayerWatches } from "../watch/watchStore.js";
 
 /**
@@ -194,6 +195,8 @@ export interface ScanResult {
    * most first; absent in scans before it.
    */
   readonly drops?: ScanFlag[];
+  /** Players with 20+ real actions that reached the server without the game's note (patch 11.7, `banWave.ts`); absent before. */
+  readonly noNote?: ScanFlag[];
   /** For a list cut to {@link LIST_CAP} rows, how many it had ("hours.tabOpen": 2345). */
   readonly listTotals: Record<string, number>;
   /** Plain notes on what this scan could not see. */
@@ -592,6 +595,9 @@ export const scanDay = async (em: EntityManager, options: ScanOptions): Promise<
   // The mouse section (record-only): players with enough PC clicks, the stillest first.
   const mouseDay = await readMouseDay(em, day, LIST_CAP);
   for (const row of mouseDay.rows) ids.add(row.userid);
+  // Real actions with no note from the game (record only; the ban wave lists a player after three such days).
+  const noNoteDay = await readNoNoteDay(em, day, LIST_CAP);
+  for (const row of noNoteDay.rows) ids.add(row.userid);
 
   const players: Record<string, ScanPlayer> = {};
   const idList = [...ids].filter((id) => Number.isSafeInteger(id) && id > 0);
@@ -741,8 +747,10 @@ export const scanDay = async (em: EntityManager, options: ScanOptions): Promise<
     checks: { times: cap("checks.times", times), blocks: cap("checks.blocks", blocks), failed: cap("checks.failed", failed) },
     mouse: mouseDay.rows.map((row): ScanMouse => ({ ...row, check: "mouse", why: mouseWhy(row) })),
     drops: cap("drops", drops),
+    noNote: noNoteDay.rows.map((row): ScanFlag => ({ userid: row.userid, check: "noNote", why: noNoteWhy(row) })),
   };
   if (mouseDay.total > LIST_CAP) listTotals["mouse"] = mouseDay.total;
+  if (noNoteDay.total > LIST_CAP) listTotals["noNote"] = noNoteDay.total;
   if (many.total > many.rows.length) listTotals["devices.most"] = many.total;
   const most: ScanFlag[] = many.rows.map((row) => ({ userid: row.userid, check: "devices", why: devicesWhy(row.devices) }));
 
@@ -763,6 +771,7 @@ export const scanDay = async (em: EntityManager, options: ScanOptions): Promise<
     most,
     lists.mouse,
     lists.drops,
+    lists.noNote,
   ]) {
     flagsIn(rows);
   }
@@ -867,8 +876,13 @@ export const pruneSuspiciousPlay = async (em: EntityManager, day: string, nowMs 
   await em.execute(`DELETE FROM bym.play_signedout WHERE day < ?`, [addDays(day, -KEEP_DAYS.signedOut)]);
   await em.execute(`DELETE FROM bym.empire_snapshot WHERE day < ?`, [addDays(day, -KEEP_DAYS.empire)]);
   await em.execute(`DELETE FROM bym.suspicious_scan WHERE ran_at < ?`, [new Date(nowMs - KEEP_DAYS.scans * DAY_MS)]);
-  // The mouse counts are kept as the day rows are; stopped player watches 14 days (`watch/watchStore.ts`).
-  await em.execute(`DELETE FROM bym.play_mouse WHERE day < ?`, [addDays(day, -KEEP_DAYS.playDay)]);
+  // The mouse counts are kept as the day rows are, but a day with enough no-note actions for the ban
+  // wave as long as the wave looks back (`banWave.ts`); stopped player watches 14 days (`watch/watchStore.ts`).
+  await em.execute(`DELETE FROM bym.play_mouse WHERE day < ? AND (unsigned < ? OR day < ?)`, [
+    addDays(day, -KEEP_DAYS.playDay),
+    BAN_WAVE.minActions,
+    addDays(day, -BAN_WAVE.windowDays),
+  ]);
   await prunePlayerWatches(em, nowMs);
 };
 

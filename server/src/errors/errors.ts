@@ -250,11 +250,14 @@ export const userPermaBannedErr = () =>
  * when (UTC; the game shows it in the player's own time from `until`) and
  * the owner's reason.
  */
-export const userBannedErr = (ban: { until: Date | null; reason: string | null }, text: string) =>
+export const userBannedErr = (ban: { until: Date | null; reason: string | null; suspended?: boolean }, text: string) =>
   new ClientSafeError({
     message: text,
     status: Status.FORBIDDEN,
-    data: { reason: "banned", until: ban.until?.toISOString() ?? null, banReason: ban.reason },
+    // A ban wave's suspension (`services/suspicious/banWave.ts`) gives the game no reason, only the words.
+    data: ban.suspended
+      ? { reason: "banned", suspended: true, until: null, banReason: null }
+      : { reason: "banned", until: ban.until?.toISOString() ?? null, banReason: ban.reason },
     isClientFriendly: true,
   });
 

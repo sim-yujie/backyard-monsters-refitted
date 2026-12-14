@@ -19,7 +19,7 @@ import { clearCanvasTargets, findTarget, TutTarget } from "@/game/guide/targets"
 import { practiceBoxCorners } from "@/game/guide/practiceBox";
 import { ArmyPanel } from "@/ui/attack/ArmyPanel";
 import { DockTabs } from "@/ui/attack/DockTabs";
-import { clearBand, isPracticeAttack, practicePlugin, shiftInto } from "./practice";
+import { clearBand, clearOfBubble, frameShift, isPracticeAttack, practicePlugin, shiftInto } from "./practice";
 
 /**
  * The camp as the server serves it (`server/src/game-data/tribes/v1/tutorial.ts`;
@@ -135,12 +135,35 @@ describe("the practice attack plugin", () => {
     expect(findTarget(TutTarget.PRACTICE_BOX)).not.toBeNull();
   });
 
-  it("says won or lost when the attack ends, pointing at the way back", () => {
+  it("takes its bubble away when the attack ends: Bob's end line is a row of the end panel (end.ts)", () => {
     const { guide } = mount();
-    guideBus.emit("attackEnded", { baseid: "1", destroyed: false });
-    expect(guide.querySelector(".guide-bob__text")?.textContent).toBe(LINES.lostHere);
+    expect(guide.querySelector<HTMLElement>(".guide-bob")!.hidden).toBe(false);
     guideBus.emit("attackEnded", { baseid: "1", destroyed: true });
-    expect(guide.querySelector(".guide-bob__text")?.textContent).toBe(LINES.won);
+    expect(guide.querySelector<HTMLElement>(".guide-bob")!.hidden).toBe(true);
+  });
+
+  it("on a phone with the army sheet closed, says Army where the hand points, then Fill all once it opens", () => {
+    // tutorial-fix, 14 Dec 2026: Bob said "Tap Fill all" while his hand pointed at the Army tab.
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const sheet = document.body.appendChild(document.createElement("div"));
+    sheet.className = "attack-dock attack-dock--sheet";
+    const dockTabs = new DockTabs({ dock: sheet, sheet: () => true, onChange: () => {} });
+    const { button: tab } = dockTabs.add("army", { label: "Army" });
+    sheet.append(dockTabs.element);
+    vi.spyOn(tab, "getBoundingClientRect").mockReturnValue({ left: 0, top: 800, right: 190, bottom: 844, width: 190, height: 44 } as DOMRect);
+    // The army panel folded into the closed sheet's Army tab, as the attack scene claims it (jsdom gives it no size).
+    const { panel, guide } = mount(targetOf("1", 1), { dockTabs } as Partial<AttackMounts>);
+    dockTabs.claim("army", panel.element);
+    vi.advanceTimersByTime(400);
+    expect(guide.querySelector(".guide-bob__text")?.textContent).toBe(`${LINES.attackBase} ${LINES.armyTab}`);
+    expect(findTarget(TutTarget.FILL_ALL)?.element).toBe(tab);
+
+    // The sheet opens: Fill all is in sight, and Bob says it.
+    vi.spyOn(button(panel, ".attack-army__fill-all"), "getBoundingClientRect").mockReturnValue(
+      { left: 20, top: 600, right: 200, bottom: 650, width: 180, height: 50 } as DOMRect,
+    );
+    vi.advanceTimersByTime(400);
+    expect(guide.querySelector(".guide-bob__text")?.textContent).toBe(`${LINES.attackBase} ${LINES.fillAll}`);
   });
 
   it("the drop input refuses outside the box with Bob's words, and judges the box by the yard's rule", () => {
@@ -203,6 +226,39 @@ describe("the practice attack plugin", () => {
     expect(box.left + box.width).toBeLessThanOrEqual(412);
     expect(box.top).toBeGreaterThanOrEqual(125);
     expect(box.top + box.height).toBeLessThanOrEqual(840);
+  });
+
+  it("keeps the drop box out from under Bob's bubble: the biggest part of the clear band it leaves", () => {
+    const band = { left: 0, top: 60, right: 560, bottom: 390 };
+    // A phone on its side, the bubble across the top of the band: below it is left.
+    expect(clearOfBubble(band, { left: 100, top: 70, right: 540, bottom: 240 })).toEqual({ left: 0, top: 240, right: 560, bottom: 390 });
+    // An upright phone, the bubble at the top: below it.
+    expect(clearOfBubble({ left: 0, top: 125, right: 390, bottom: 780 }, { left: 8, top: 72, right: 382, bottom: 195 })).toEqual({
+      left: 0,
+      top: 195,
+      right: 390,
+      bottom: 780,
+    });
+    // No bubble, or one elsewhere: the whole band.
+    expect(clearOfBubble(band, null)).toEqual(band);
+    expect(clearOfBubble(band, { left: 600, top: 0, right: 800, bottom: 50 })).toEqual(band);
+  });
+
+  it("frames the camp and the box: the camp as central as it can be with the box wholly in the room", () => {
+    const area = { left: 0, top: 75, right: 488, bottom: 239 };
+    // Too big for the room (a phone on its side): the box goes to the room's east side, the camp west of it.
+    const scene = { left: 274, top: 120, width: 580, height: 291 };
+    const box = { left: 638, top: 303, width: 216, height: 108 };
+    const shift = frameShift(scene, box, area, 12)!;
+    expect(box.left + shift.x + box.width).toBeCloseTo(488 - 12);
+    expect(box.top + shift.y).toBeGreaterThanOrEqual(75 + 12);
+    expect(box.top + shift.y + box.height).toBeLessThanOrEqual(239 - 12);
+    // Room for both: the scene is centred.
+    const roomy = { left: 0, top: 0, right: 1000, bottom: 800 };
+    const centred = frameShift({ left: 100, top: 100, width: 300, height: 200 }, { left: 300, top: 200, width: 100, height: 50 }, roomy)!;
+    expect(centred).toEqual({ x: 500 - 250, y: 400 - 200 });
+    // Already framed: nothing to do.
+    expect(frameShift({ left: 350, top: 300, width: 300, height: 200 }, { left: 550, top: 400, width: 100, height: 50 }, roomy)).toBeNull();
   });
 
   it("finds the clear part of the screen around the strip and the dock", () => {

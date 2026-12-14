@@ -1316,6 +1316,114 @@
   }
 }
 
+/* Bob on the practice attack's end panel (tutorial-fix, 14 Dec 2026): his
+   bust and line in a row of the panel, just above its button, so it reads
+   after the result, says what comes next, and covers nothing. */
+.attack-end__bob {
+  display: flex;
+  flex: 1 1 220px;
+  align-items: flex-end;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+}
+
+/* Bob's row and the button share a row where there is room, the button
+   under Bob where there is not; Bob reads first either way. */
+.attack-end__actions--guided {
+  align-items: flex-end;
+}
+
+.attack-end__bob-portrait {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 6px rgb(0 0 0 / 40%));
+}
+
+.attack-end__bob-text {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  margin: 0 0 var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: 2px solid var(--guide-bubble-line, #3a2f1c);
+  border-radius: var(--radius-md);
+  background: var(--guide-bubble, #fbf3dc);
+  color: var(--guide-bubble-text, #241c10);
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+/* The tail, towards Bob on the left. */
+.attack-end__bob-text::before,
+.attack-end__bob-text::after {
+  content: "";
+  position: absolute;
+  bottom: 10px;
+  border-style: solid;
+}
+
+.attack-end__bob-text::before {
+  left: -13px;
+  border-width: 8px 13px 8px 0;
+  border-color: transparent var(--guide-bubble-line, #3a2f1c) transparent transparent;
+}
+
+.attack-end__bob-text::after {
+  left: -9px;
+  border-width: 6px 10px 6px 0;
+  border-color: transparent var(--guide-bubble, #fbf3dc) transparent transparent;
+}
+
+/* Bob's button glows, as the guide's ring does round what to tap. */
+.attack-end__actions--guided .attack-end__return:not(:disabled) {
+  box-shadow: 0 0 0 3px #b6f36a, 0 0 16px 4px rgb(182 243 106 / 55%);
+  animation: attack-end-bob-glow 1.6s ease-in-out infinite;
+}
+
+@keyframes attack-end-bob-glow {
+  50% {
+    box-shadow: 0 0 0 3px #b6f36a, 0 0 6px 1px rgb(182 243 106 / 35%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .attack-end__actions--guided .attack-end__return:not(:disabled) {
+    animation: none;
+  }
+}
+
+/* A short screen (a phone on its side): a smaller Bob, so the result and
+   the button still fit without scrolling. */
+@media (max-height: 480px) {
+  /* The result, Bob and the button in one screen without scrolling: the
+     reason repeats the result, and the button lights up only once saved. */
+  .attack-end--guided .attack-end__reason,
+  .attack-end--guided .attack-end__status--saved {
+    display: none;
+  }
+
+  .attack-end--guided .attack-end__stats {
+    margin-bottom: var(--space-1);
+  }
+
+  .attack-end__bob-portrait {
+    width: 44px;
+    height: 44px;
+  }
+
+  .attack-end__bob-text {
+    margin-bottom: var(--space-1);
+    padding: var(--space-1) var(--space-2);
+    line-height: 1.2;
+  }
+}
+
 .attack-end__outcome {
   margin: 0 0 var(--space-1);
   font-size: var(--text-lg);

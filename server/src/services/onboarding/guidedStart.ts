@@ -268,6 +268,54 @@ export const planAdvance = (
   return { onboarding, step, removeCamp, ...(finish && { finish }) };
 };
 
+/* ── The practice attack's landing ───────────────────────────────────────── */
+
+/** What a practice attack's landing decided for the guide. */
+export interface PracticeLandingPlan {
+  onboarding: Onboarding;
+  /** `home-goals` (won) or `attack-result` (lost: the free retry waits). */
+  step: GuideStep;
+  /** The camp goes now (a win). */
+  removeCamp: boolean;
+}
+
+/** Steps a win moves on from: a late landing can find the guide back at `pick-camp` after a retry. */
+const WON_FROM: ReadonlySet<string> = new Set(["pick-camp", "attack", "attack-result"]);
+
+/**
+ * The practice attack has landed (the final save, or the finaliser for a
+ * page closed mid-fight): the server's own battle decides the step, so the
+ * guide moves on even when the player never comes back to the map (live data,
+ * 14 Dec 2026: players who won and closed the game on the victory panel stayed
+ * at `attack` for good, as only the map asked `guide/advance`).
+ *
+ * - Destroyed, at `pick-camp`, `attack` or `attack-result`: the camp goes and
+ *   the step is `home-goals`, as `planAdvance` does for a win.
+ * - Not destroyed, at `attack`: the step is `attack-result`, where Bob offers
+ *   the free retry (`planGuideArmy`). Anywhere else a loss changes nothing (a
+ *   late landing of an older attack must not undo a retry already given).
+ *
+ * Null when there is nothing to change: the guide is not running, the camp is
+ * not open, or the step is past the attack.
+ */
+export const planPracticeLanding = (
+  current: Onboarding,
+  destroyed: boolean,
+  now: number
+): PracticeLandingPlan | null => {
+  if (current.guide.state !== "active" || current.camp.state !== "open") return null;
+  const at = current.guide.step ?? "";
+  if (destroyed ? !WON_FROM.has(at) : at !== "attack") return null;
+  const onboarding: Onboarding = structuredClone(current);
+  if (destroyed) {
+    onboarding.guide.step = "home-goals";
+    onboarding.camp = { ...onboarding.camp, state: "removed", removedAt: now };
+    return { onboarding, step: "home-goals", removeCamp: true };
+  }
+  onboarding.guide.step = "attack-result";
+  return { onboarding, step: "attack-result", removeCamp: false };
+};
+
 /** Ends the guide (`done` or `skipped`) on `onboarding`; returns what the save gets. */
 const endGuide = (
   onboarding: Onboarding,

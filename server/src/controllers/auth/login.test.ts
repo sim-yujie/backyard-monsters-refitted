@@ -24,7 +24,12 @@ const em = {
     entity?.name === "Bot" ? (botIds.includes(user.userid as number) ? { userid: user.userid } : null) : user,
   persist: () => {},
   flush: async () => {},
-  fork: () => ({ findOne: async () => null, flush: async () => {} }),
+  fork: () => ({
+    findOne: async () => null,
+    flush: async () => {},
+    // `banAtSignIn`: the player's ban as the row holds it.
+    execute: async (sql: string) => (sql.startsWith("SELECT") ? [{ ban_until: user.ban_until ?? null, ban_reason: user.ban_reason ?? null }] : []),
+  }),
 };
 
 /** Redis keys the sign-in back-off keeps: key -> value and seconds left. */
@@ -79,6 +84,8 @@ const { login } = await import("./login.js");
 const { clearAllLoginFailures } = await import("../../services/auth/loginBackoff.js");
 const { setMaintenance, MAINTENANCE_OFF } = await import("../../services/admin/maintenance.js");
 const { setBotCheckSwitches, DEFAULT_SWITCHES } = await import("../../services/user/botCheckSettings.js");
+const { BOT_BAN_REASON, SUSPENDED_TEXT } = await import("../../services/admin/moderation.js");
+const { sessionTokenKey } = await import("../../services/auth/sessions.js");
 
 const PASSWORD = "hunter22!";
 const HASH = await bcrypt.hash(PASSWORD, 4);
@@ -86,9 +93,9 @@ const HASH = await bcrypt.hash(PASSWORD, 4);
 const saved: Record<string, string | undefined> = {};
 const SWITCHES = ["ENV", "REQUIRE_DISCORD_VERIFICATION", "DISCORD_TOKEN", "SECRET_KEY"];
 
-const run = async (password = PASSWORD, email = "player@example.com", ip = "127.0.0.1") => {
+const run = async (password: string | undefined = PASSWORD, email: string | undefined = "player@example.com", ip = "127.0.0.1", token?: string) => {
   const ctx = {
-    request: { body: { email, password } },
+    request: { body: { email, password, token } },
     ip,
     get: () => "test",
   } as unknown as Context & { body: Row };
@@ -97,8 +104,8 @@ const run = async (password = PASSWORD, email = "player@example.com", ip = "127.
     const claims = JWT.decode(ctx.body.token as string) as { user: { discordId?: string | null } };
     return { status: ctx.status, discordId: claims.user.discordId, message: undefined, body: ctx.body };
   } catch (caught) {
-    const error = caught as { status?: number; message: string };
-    return { status: error.status, discordId: undefined, message: error.message, body: undefined };
+    const error = caught as { status?: number; message: string; data?: Row };
+    return { status: error.status, discordId: undefined, message: error.message, body: undefined, data: error.data };
   }
 };
 
@@ -166,6 +173,51 @@ describe("login and REQUIRE_DISCORD_VERIFICATION", () => {
   test("true: a local server never asks for Discord", async () => {
     process.env.REQUIRE_DISCORD_VERIFICATION = "true";
     process.env.ENV = "local";
+    expect((await run()).status).toBe(200);
+  });
+});
+
+describe("login and a ban wave's suspension (patch 11.7)", () => {
+  const tokenFor = () => JWT.sign({ user: { email: user.email, sessionType: "game" } }, "test-secret", { expiresIn: "1h" });
+
+  test("a password sign-in is refused: suspended, how to appeal, and no reason given", async () => {
+    Object.assign(user, { banned: true, ban_until: null, ban_reason: BOT_BAN_REASON });
+    const result = await run();
+    expect(result.status).toBe(403);
+    expect(result.message).toBe(SUSPENDED_TEXT);
+    expect(result.message).toContain("discord.gg/");
+    expect(result.data).toEqual({ reason: "banned", suspended: true, until: null, banReason: null });
+    expect(JSON.stringify(result.data)).not.toContain("automated");
+  });
+
+  test("the game's resume with its saved token, ended by the ban, is told the same", async () => {
+    Object.assign(user, { banned: true, ban_until: null, ban_reason: BOT_BAN_REASON });
+    const result = await run(undefined, undefined, "127.0.0.1", tokenFor());
+    expect(result.status).toBe(403);
+    expect(result.message).toBe(SUSPENDED_TEXT);
+  });
+
+  test("a saved token still stored (the ban landing mid-sign-in) is refused too", async () => {
+    Object.assign(user, { banned: true, ban_until: null, ban_reason: BOT_BAN_REASON });
+    const token = tokenFor();
+    kept.set(sessionTokenKey("game" as never, user.email as string), { value: token, ttl: -1 });
+    const result = await run(undefined, undefined, "127.0.0.1", token);
+    expect(result.status).toBe(403);
+    expect(result.message).toBe(SUSPENDED_TEXT);
+  });
+
+  test("a token for a player who is not banned, but no longer stored, is still 'signed out'", async () => {
+    const result = await run(undefined, undefined, "127.0.0.1", tokenFor());
+    expect(result.status).not.toBe(403);
+    expect(result.message).not.toBe(SUSPENDED_TEXT);
+  });
+
+  test("a ban from the dashboard still says its reason, and a lifted suspension signs in", async () => {
+    Object.assign(user, { banned: true, ban_until: null, ban_reason: "Bad words" });
+    const result = await run();
+    expect(result.status).toBe(403);
+    expect(result.message).toContain("Reason: Bad words");
+    Object.assign(user, { banned: false, ban_until: null, ban_reason: null });
     expect((await run()).status).toBe(200);
   });
 });

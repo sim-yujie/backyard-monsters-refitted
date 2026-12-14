@@ -13,6 +13,7 @@ import {
   isNoise,
   reportCaughtError,
   reportCaughtErrorNow,
+  reportCaughtErrorWithDetail,
 } from "./errorReporter";
 
 /** The game's own error sender, for the owner's dashboard. */
@@ -161,6 +162,22 @@ describe("errors the game caught itself", () => {
       expect.objectContaining({
         kind: "error",
         message: "GraphicsOffError: Graphics off: WebGL is disabled due to your security policy (No available renderer)",
+        count: 2,
+      }),
+    ]);
+  });
+
+  it("keeps a detail apart from the message, so the same message is one kind whatever the detail (patch 11.7)", async () => {
+    const { sent } = setUp();
+    reportCaughtErrorWithDetail("Graphics: graphics lowered to keep the game smooth: yard weather", "yard weather: 8.1 fps | gpu A");
+    reportCaughtErrorWithDetail("Graphics: graphics lowered to keep the game smooth: yard weather", "yard weather: 12.4 fps | gpu B");
+    await vi.advanceTimersByTimeAsync(FIRST_SEND_DELAY_MS);
+    expect(sent[0]!.batch.errors).toEqual([
+      expect.objectContaining({
+        kind: "error",
+        message: "Graphics: graphics lowered to keep the game smooth: yard weather",
+        place: "",
+        stack: "yard weather: 8.1 fps | gpu A",
         count: 2,
       }),
     ]);

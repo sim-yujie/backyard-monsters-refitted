@@ -592,6 +592,21 @@ export const clientErrorLimiter = spamLimiter("client-errors", SPAM_LIMITS.clien
 });
 
 /**
+ * The game page's safety-rule reports (`middleware/cspReport.ts`, patch 11.7),
+ * by address (anyone may post them, signed in or not). Over the limit the
+ * report is answered like any other and dropped.
+ */
+export const cspReportLimiter = RateLimit.middleware({
+  interval: { min: SPAM_LIMITS.cspReports.minutes },
+  max: SPAM_LIMITS.cspReports.max,
+  prefixKey: "csp-report",
+  keyGenerator: async (ctx: Context) => `csp-report|${addressBucket(ctx.ip)}`,
+  handler: async (ctx: Context) => {
+    ctx.status = Status.NO_CONTENT;
+  },
+});
+
+/**
  * Map Room 2 open timings (`controllers/maproom/clientTiming.ts`): 4 a minute
  * per account. The client sends at most two a page load, so only a reload
  * loop or a script meets this.

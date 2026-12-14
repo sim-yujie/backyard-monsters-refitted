@@ -267,9 +267,13 @@ export const LINES = {
   openMap: "Let's find who attacked you. Tap Map.", // tut_101
   mapAgain: "Back to the map: tap Map.",
   pickCamp: "That glowing camp is a Legionnaire outpost, just for you to practise on. Tap it.", // tut_102
+  /** The map after Bob's free retry. */
+  pickCampAgain: `Your ${FREE_POKEYS} fresh Pokeys are ready. Tap the glowing camp to go again!`,
   tapAttack: "Now tap Attack!", // tut_102
   attackBase: "One tower and a few walls: easy pickings!", // tut_110
   fillAll: `Tap Fill all to load your ${FREE_POKEYS} Pokeys.`, // tut_111
+  /** A phone's army sheet is closed: open it first, so the words match where the hand points. */
+  armyTab: "Tap Army to see your Pokeys.",
   dropBox: "Now tap inside the glowing box to fling them in!", // tut_112
   outsideBox: "Inside the glowing box, please!",
   battle: [
@@ -278,13 +282,18 @@ export const LINES = {
     "Your Pokeys are looting their harvesters!", // tut_115
     "Flatten the base and you win.", // tut_116
   ],
-  won: "You flattened their whole base! Check out that loot.", // tut_120, tut_130
+  // The end panel's lines say what comes next, so the win never reads as the end (tutorial-fix, 14 Dec 2026).
+  won: "Tap Return Home for your rewards!", // tut_120, tut_130
   wonHome: "You flattened their whole base! Let's head home and count the loot.",
   lost: `Ouch, the Legionnaires got lucky. Here's ${FREE_POKEYS} fresh Pokeys: let's go again!`,
-  lostHere: "Ouch, the Legionnaires got lucky. Back to the map, and we'll go again!",
+  lostHere: `Ouch! Tap Try again: ${FREE_POKEYS} fresh Pokeys on me.`,
+  /** Back home with the practice attack unfinished (closed or reloaded mid-fight, or lost and left). */
+  retryHome: `That practice attack didn't finish the job. Here's ${FREE_POKEYS} fresh Pokeys: let's go again!`,
   checking: "Let's see how your Pokeys did...",
   homeGoals: "You finished a pile of Goals! Tap Goals for your rewards.", // tut_131, tut_191
   homeGoalsNoButton: "You finished a pile of Goals! Check Goals for your rewards.",
+  /** Goals is folded into More: the hand points at More, so Bob says More first. */
+  homeGoalsMore: "You finished a pile of Goals! Tap More, then Goals, for your rewards.",
   goalsLater: "Don't forget them!",
   finishNow: "Finish now and Instant cost Shiny, but they're cheap early on: Town Hall level 2 is about 24.",
   protection: "Your yard is protected for 7 days: nobody can attack it. Goals has what's next. Good luck!", // tut_190, tut_191
@@ -301,8 +310,10 @@ export const CUES: Partial<Record<keyof typeof LINES, GuideCue>> = {
   tapAttack: { kind: "icon", name: "attack" },
   fillAll: { kind: "pokeys", count: FREE_POKEYS },
   lost: { kind: "pokeys", count: FREE_POKEYS },
+  retryHome: { kind: "pokeys", count: FREE_POKEYS },
   homeGoals: { kind: "goals" },
   homeGoalsNoButton: { kind: "goals" },
+  homeGoalsMore: { kind: "goals" },
   finishNow: { kind: "resource", key: "shiny" },
   protection: { kind: "painted", name: "shield" },
 };
