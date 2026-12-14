@@ -47,6 +47,8 @@ import { ALL_CLIENTS, dayOf } from "./recorder.js";
 import { mouseWhy, noNoteWhy, readMouseDay, readNoNoteDay } from "../watch/mouseCounts.js";
 import { BAN_WAVE } from "./banWave.js";
 import { prunePlayerWatches } from "../watch/watchStore.js";
+import { pruneCheckReplays, robotLikeReplays } from "../user/checkReplayStore.js";
+import { robotCursorFlags, type ScanRobotCursor } from "./robotCursor.js";
 
 /**
  * The Suspicious play scan (sus-tab, owner 1 Dec 2026): reads one UTC day's
@@ -177,7 +179,13 @@ export interface ScanResult {
    * The picture checks raised in the day with their solve times, and the
    * script-flag blocks (`checkTimes.ts`). Absent from scans before 12 Dec 2026.
    */
-  readonly checks?: { readonly times: ScanCheckTimes[]; readonly blocks: ScanFlag[]; readonly failed?: ScanFailed[] };
+  readonly checks?: {
+    readonly times: ScanCheckTimes[];
+    readonly blocks: ScanFlag[];
+    readonly failed?: ScanFailed[];
+    /** Players whose picture check answers had a robot-like cursor (beta 12, `robotCursor.ts`); absent before. */
+    readonly robotCursor?: ScanRobotCursor[];
+  };
   /**
    * The invisible Turnstile check's day (record only, `turnstileDay.ts`).
    * Absent from scans before 12 Dec 2026 part 2.
@@ -598,6 +606,16 @@ export const scanDay = async (em: EntityManager, options: ScanOptions): Promise<
   // Real actions with no note from the game (record only; the ban wave lists a player after three such days).
   const noNoteDay = await readNoNoteDay(em, day, LIST_CAP);
   for (const row of noNoteDay.rows) ids.add(row.userid);
+  // Picture checks answered with a robot-like cursor (beta 12, record only: nobody is acted on).
+  const dayStartMs = Date.parse(`${day}T00:00:00Z`);
+  const robotCursor = robotCursorFlags(
+    await robotLikeReplays(em, dayStartMs, dayStartMs + coveredHours * 3_600_000).catch((err) => {
+      notes.push("The picture checks' cursor replays could not be read.");
+      logger.warn(`Suspicious play scan: check replays not read: ${err}`);
+      return [];
+    }),
+  );
+  for (const row of robotCursor) ids.add(row.userid);
 
   const players: Record<string, ScanPlayer> = {};
   const idList = [...ids].filter((id) => Number.isSafeInteger(id) && id > 0);
@@ -744,7 +762,12 @@ export const scanDay = async (em: EntityManager, options: ScanOptions): Promise<
       loops: cap("load.loops", loopsOut).map((loop) => ({ ...loop, signedInAs: loop.signedInAs.slice(0, GROUP_CAP) })),
       heaviest: heaviestAccounts(heavyRows, allRequests).map(flag),
     },
-    checks: { times: cap("checks.times", times), blocks: cap("checks.blocks", blocks), failed: cap("checks.failed", failed) },
+    checks: {
+      times: cap("checks.times", times),
+      blocks: cap("checks.blocks", blocks),
+      failed: cap("checks.failed", failed),
+      robotCursor: cap("checks.robotCursor", robotCursor),
+    },
     mouse: mouseDay.rows.map((row): ScanMouse => ({ ...row, check: "mouse", why: mouseWhy(row) })),
     drops: cap("drops", drops),
     noNote: noNoteDay.rows.map((row): ScanFlag => ({ userid: row.userid, check: "noNote", why: noNoteWhy(row) })),
@@ -768,6 +791,7 @@ export const scanDay = async (em: EntityManager, options: ScanOptions): Promise<
     lists.checks.times,
     lists.checks.blocks,
     lists.checks.failed,
+    lists.checks.robotCursor,
     most,
     lists.mouse,
     lists.drops,
@@ -884,6 +908,8 @@ export const pruneSuspiciousPlay = async (em: EntityManager, day: string, nowMs 
     addDays(day, -BAN_WAVE.windowDays),
   ]);
   await prunePlayerWatches(em, nowMs);
+  // The picture checks' replays, 30 days (`user/checkReplayStore.ts`).
+  await pruneCheckReplays(em, nowMs);
 };
 
 // ---- Running -----------------------------------------------------------------------

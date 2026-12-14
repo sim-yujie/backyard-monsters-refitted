@@ -40,6 +40,7 @@ import { mountAdminTelegramBridgeRoutes } from "./telegramBridge.js";
 import { mountAdminBanWaveRoutes } from "./banWave.js";
 import { mountAdminStarFigureRoutes } from "./starFigures.js";
 import { mountAdminPlayerWatchRoutes } from "./playerWatch.js";
+import { mountAdminBotCheckReplayRoutes } from "./botCheckReplays.js";
 import { flushMouseCounts } from "../../services/watch/mouseCounts.js";
 import { daysBetween, readDailyStats, statsOverview, type StatsDeps } from "../../services/stats/dailyStats.js";
 import {
@@ -242,6 +243,9 @@ export const mountAdminRoutes = (router: Router): void => {
   mountAdminBotCheckSwitchRoutes(router, admin, adminOnly, () => postgres.em.fork());
   // The global chat's Telegram bridge switch and state, on the Chat page (`telegramBridge.ts`).
   mountAdminTelegramBridgeRoutes(router, admin, adminOnly, () => postgres.em.fork());
+
+  // The picture checks' cursor replays (beta 12, `botCheckReplays.ts`).
+  mountAdminBotCheckReplayRoutes(router, admin, adminOnly, () => postgres.em.fork());
 
   // The bot ban wave, on the Suspicious play tab (`banWave.ts`, patch 11.7).
   mountAdminBanWaveRoutes(router, admin, adminOnly, () => postgres.em.fork(), moderationEffects);

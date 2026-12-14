@@ -5,6 +5,7 @@ import type { User } from "../../database/models/user.model.js";
 import { Status } from "../../enums/StatusCodes.js";
 import { Env } from "../../enums/Env.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
+import { deviceKind } from "../../services/suspicious/detectors.js";
 import { answerCheck, type CheckState, devClearCheck, raiseCheck, readCheck, readTaps } from "../../services/user/botChallenge.js";
 
 /**
@@ -44,6 +45,13 @@ const AnswerSchema = z.object({
    * so a script learns nothing from the reply.
    */
   taps: z.unknown().optional(),
+  /**
+   * What the game recorded while the player solved it (beta 12,
+   * `services/user/checkReplay.ts`): the mouse path and the presses. Kept with
+   * the result for the dashboard's replay; a doubtful or oversized one is
+   * dropped and the answer counts as ever.
+   */
+  replay: z.unknown().optional(),
 });
 
 /**
@@ -54,10 +62,13 @@ const AnswerSchema = z.object({
  * wait.
  */
 export const botCheckAnswer: KoaController = async (ctx) => {
-  const { challenge, taps } = AnswerSchema.parse(ctx.request.body);
+  const { challenge, taps, replay } = AnswerSchema.parse(ctx.request.body);
   const user: User = ctx.authUser;
   const now = getCurrentDateTime();
-  const { solved, state } = await answerCheck(user.userid, challenge, readTaps(taps), now);
+  const { solved, state } = await answerCheck(user.userid, challenge, readTaps(taps), now, Date.now(), {
+    replay,
+    device: deviceKind(ctx.headers?.["user-agent"] || undefined),
+  });
   ctx.status = Status.OK;
   ctx.body = { ...answerBody(state, now), solved };
 };

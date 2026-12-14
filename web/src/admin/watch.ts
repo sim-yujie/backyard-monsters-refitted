@@ -13,6 +13,7 @@ import {
   feedRows,
   gapWords,
   inputWords,
+  timelineRows,
   type FeedRow,
 } from "./watchModel";
 
@@ -105,6 +106,8 @@ export class WatchView {
   private link: WatchLink | null = null;
   private openSeq = 0;
   private renderTimer = 0;
+  /** Only the map timeline (beta 12): map looks, attack starts, takeovers, attacks on them. */
+  private mapOnly = false;
 
   constructor(private readonly options: WatchViewOptions) {
     replace(
@@ -357,7 +360,8 @@ export class WatchView {
     const figures = feedFigures(rows, Date.parse(watch.startedAt), endMs);
     const hours = actionsByHour(rows, endMs);
     const peak = Math.max(1, ...hours.map((hour) => hour.actions));
-    const shown = rows.slice(-FEED_SHOWN).reverse();
+    const listed = this.mapOnly ? timelineRows(rows) : rows;
+    const shown = listed.slice(-FEED_SHOWN).reverse();
     const state = this.linkState;
     const stateWord = watch.stoppedAt ? "Stopped" : STATE_WORDS[state];
     const stateTone = watch.stoppedAt ? "chip-quiet" : state === "live" ? "chip-good" : "chip-warn";
@@ -429,7 +433,24 @@ export class WatchView {
           ),
         ),
         h("p", { class: "hint pw-hours-caption" }, "Actions in each of the last 24 hours (your time), oldest on the left."),
-        rows.length
+        h(
+          "div",
+          { class: "pw-feed-tools" },
+          h(
+            "div",
+            { class: "segmented pw-filter", attrs: { role: "group", "aria-label": "Lines shown" } },
+            h("button", { class: "seg", attrs: { type: "button", "aria-pressed": String(!this.mapOnly), "data-action": "feed-all" }, onClick: () => this.showMapOnly(false) }, "All lines"),
+            h(
+              "button",
+              { class: "seg", attrs: { type: "button", "aria-pressed": String(this.mapOnly), "data-action": "feed-map" }, onClick: () => this.showMapOnly(true) },
+              `Map timeline (${count(figures.mapMoves)} looks)`,
+            ),
+          ),
+          h("span", { class: "hint" }, this.mapOnly
+              ? "The map timeline: map areas read, yards and camps looked at, takeover prices asked, attack starts and takeovers with their target. Each gap counts from the line before."
+              : "Map lines: map areas read, yards and camps looked at, takeover prices asked. Gaps on a map line count from the map line or action before it."),
+        ),
+        listed.length
           ? h(
               "div",
               { class: "table-wrap pw-feed" },
@@ -444,10 +465,23 @@ export class WatchView {
                 h("tbody", {}, ...shown.map((row) => feedLine(row))),
               ),
             )
-          : h("p", { class: "note" }, watch.stoppedAt ? "No actions while it ran." : "No actions yet. New ones show here as they happen."),
-        rows.length > FEED_SHOWN ? h("p", { class: "hint" }, `The newest ${FEED_SHOWN} of ${count(rows.length)} lines.`) : null,
+          : h(
+              "p",
+              { class: "note" },
+              this.mapOnly
+                ? "No map moves yet. They show here as the player opens the map."
+                : watch.stoppedAt
+                  ? "No actions while it ran."
+                  : "No actions yet. New ones show here as they happen.",
+            ),
+        listed.length > FEED_SHOWN ? h("p", { class: "hint" }, `The newest ${FEED_SHOWN} of ${count(listed.length)} lines.`) : null,
       ),
     );
+  }
+
+  private showMapOnly(on: boolean): void {
+    this.mapOnly = on;
+    this.renderPanel();
   }
 
   /** The page left this tab: the live feed closes. */
@@ -476,6 +510,17 @@ const feedLine = (row: FeedRow): HTMLElement => {
       h("td", { class: "pw-what" }, `Attacked by ${event.detail}`),
       h("td", {}, ""),
       h("td", {}, ""),
+    );
+  }
+  if (event.kind === "map") {
+    return h(
+      "tr",
+      { class: "pw-map" },
+      h("th", {}, clock(event.at)),
+      h("td", {}, row.gapS === null ? "–" : `+${gapWords(row.gapS)}`),
+      h("td", { class: "pw-what", attrs: { title: event.route } }, h("span", { class: "chip chip-info pw-map-chip" }, "Map"), ` ${event.detail || event.route}`),
+      h("td", {}, row.device ? `Device ${row.device} · ${deviceWord(event.device)}${row.network ? ` · ${row.network}` : ""}` : ""),
+      h("td", {}, h("span", { class: "pw-press is-quiet" }, "–")),
     );
   }
   const press = inputWords(event.input);

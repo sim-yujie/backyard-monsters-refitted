@@ -12,7 +12,8 @@ import { chatSocketUrl } from "./chat";
 /** One feed line (`server/src/services/watch/watchStore.ts` WatchEvent). */
 export interface WatchFeedEvent {
   readonly at: number;
-  readonly kind: "action" | "attacked";
+  /** `map`: a look at the map (an area, a yard, a takeover price; beta 12), not a real action. */
+  readonly kind: "action" | "attacked" | "map";
   readonly route: string;
   readonly detail: string;
   readonly device: string;

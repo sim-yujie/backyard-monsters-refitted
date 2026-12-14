@@ -1,4 +1,5 @@
 import "./admin.css";
+import { checkReplaysBlock } from "./checkReplay";
 import { restoreStoredSession } from "@/api/auth";
 import { ApiError } from "@/api/http";
 import { SESSION_STORAGE_KEY } from "@/config";
@@ -206,6 +207,7 @@ class Dashboard {
     say: (message) => this.say(message),
     onChanged: () => void this.queue.refresh(),
     watchButton: (player) => this.watch.button(player),
+    checkReplays: (userid) => checkReplaysBlock(userid),
   });
   /** Player watch: watched players' live feeds, and the mouse check's switch (`watch.ts`). */
   private readonly watch = new WatchView({
