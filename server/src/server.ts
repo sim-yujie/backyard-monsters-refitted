@@ -67,6 +67,8 @@ import { redisActivityRecorder, setActivityRecorder } from "./services/stats/act
 import { frostmawDevClock } from "./config/FrostmawDevClock.js";
 import { getDailySummary, startDailyStats } from "./services/stats/dailyStats.js";
 import { flushServerErrors, startServerErrorFlush } from "./services/errors/errorStore.js";
+import { cspReportBuffer, startCspReportFlush } from "./services/errors/cspReports.js";
+import { cspReportRoute } from "./middleware/cspReport.js";
 
 // `ctx.ip` comes from the clientIp middleware, which believes CF-Connecting-IP
 // only from a trusted proxy (issue #214), so Koa's own proxy trust stays off.
@@ -129,6 +131,8 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // A server error logged during a request keeps who sent it (`utils/errorCapture.ts`).
   app.use((ctx, next) => errorRequestScope(ctx, next));
   app.use(corsCacheControl);
+  // The game page's safety-rule reports (patch 11.7): read here, 16 KB at most, before the body parser.
+  app.use(cspReportRoute());
   // 2 MB, and 8 MB only on the routes that carry pictures (`bodyLimits.ts`).
   app.use(bodyParsers());
 
@@ -261,6 +265,7 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // New mail tells the player's game over the chat gateway (`services/mail/mailNudge.ts`).
   setMailNudge(publishMailNudge);
   sweeps.push(["server error flush", startServerErrorFlush(postgres.em)]);
+  sweeps.push(["CSP report flush", startCspReportFlush(postgres.em)]);
   if (process.env.DASHBOARD_STATS !== "off") {
     const stopStats = startDailyStats({
       em: postgres.em,
@@ -376,6 +381,7 @@ Server running on: ${BASE_URL}:${PORT}
     stoppers: [["chat sockets", () => chatServer.stop(true)], ...sweeps],
     closers: [
       ["server error buffer", () => flushServerErrors(postgres.em.fork())],
+      ["CSP report buffer", () => cspReportBuffer.flush(postgres.em.fork())],
       ["database", () => postgres.orm.close()],
       ["Redis", () => redis.close()],
       ["log files", () => disposeLogs()],
