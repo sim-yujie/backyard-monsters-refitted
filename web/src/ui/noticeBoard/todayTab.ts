@@ -3,8 +3,7 @@ import type { EventReward } from "@/api/events";
 import type { QuestView, QuestsView } from "@/api/quests";
 import { avatarOf } from "@/game/avatars";
 import { boardLink, starterChecklistFeed } from "@/game/noticeBoard/boardLinks";
-import type { StarterChecklistStatus } from "@/api/events";
-import { CHECKLIST_TITLE, starterChecklistCard } from "@/ui/events/starterChecklist";
+import { CHECKLIST_TITLE } from "@/ui/events/starterChecklist";
 import { korathStep, korathStepText, type KorathStep } from "@/game/inferno/korathNotice";
 import { pictureFor, playerPicture, showPlayerPicture } from "@/game/playerPicture";
 import { championPortrait } from "@/game/portraits";
@@ -13,6 +12,7 @@ import { buildPictureUrl } from "@/game/yard/buildButtonArt";
 import { CHAMPION_CAGE_TYPE, CHAMPION_CHAMBER_TYPE } from "@/game/yard/championModel";
 import { typeName } from "@/game/yard/planner/summary";
 import { el } from "@/ui/dom";
+import { gameIcon } from "@/ui/gameIcon";
 import { formatCompact } from "@/ui/format";
 import { resourceIcon } from "@/ui/resourceIcon";
 import { artUrl } from "../../artUrl";
@@ -32,8 +32,9 @@ import {
 /**
  * The board's Today tab (owner, 14 Dec 2026), top to bottom: the daily Shiny
  * claim (2, 2, 3, 3, 5, 5, 10), today's three daily quests with Claim and
- * "All quests", the starter checklist's slot (new players), "While you were
- * away", and an unlock poster for each unlock not yet seen (Korath first).
+ * "All quests", "While you were away", and an unlock poster for each unlock
+ * not yet seen (Korath first); under them, for new players, a small "First
+ * steps 0/4" line that brings up the yard's checklist card.
  * Pictures before words: coins for the days, the quest's own picture, the
  * attacker's critter and the building's picture, Korath himself.
  *
@@ -203,33 +204,34 @@ const questsPoster = (quests: QuestsView, day: string): PosterSpec => ({
   },
 });
 
-/* ── 3. The starter checklist ────────────────────────────────────────── */
+/* ── 3. The starter checklist's line ─────────────────────────────────── */
 
 /**
- * The new player's starter checklist (`ui/events/starterChecklist.ts`, the
- * Events plugin's feed) under the claims, as a wide poster with NO reward on
- * it (owner: "no rewards"). NEW again whenever a step ticks.
+ * The new player's starter checklist lives on the yard only (owner, 15 Dec
+ * 2026: "yard card only; the board shows a small 'First steps 0/4' line that
+ * opens it"). The line sits under Today's posters; a tap closes the board
+ * and brings up the yard's card (unfolded, glowing). NO reward on it.
  */
-export const starterPoster = (): PosterSpec | null => {
+export const starterLine = (ctx: BoardContext): HTMLElement | null => {
   const feed = starterChecklistFeed();
   const steps = feed?.steps() ?? null;
   if (!feed || !steps) return null;
   const done = steps.filter((step) => step.done).length;
-  return {
-    id: "starter",
-    kind: "starter",
-    title: CHECKLIST_TITLE,
-    size: "wide",
-    newKey: `starter:${done}`,
-    build: () => {
-      const body = posterBody("nb-starter");
-      body.append(
-        posterHead(CHECKLIST_TITLE, `${done} of ${steps.length}`),
-        starterChecklistCard(steps as StarterChecklistStatus["steps"], { placement: "events", onDiscord: () => feed.discord() }),
-      );
-      return body;
-    },
-  };
+  const line = el("button", "nb-steps");
+  line.type = "button";
+  line.append(
+    gameIcon("goals", { size: 24, decorative: true, className: "nb-steps__icon" }),
+    el("span", "nb-steps__title", CHECKLIST_TITLE),
+    el("span", "nb-steps__count", `${done}/${steps.length}`),
+    el("span", "nb-steps__go"),
+  );
+  line.setAttribute("aria-label", `${CHECKLIST_TITLE}: ${done} of ${steps.length} done. Show the list on your yard`);
+  line.title = `${CHECKLIST_TITLE}: show the list on your yard`;
+  line.addEventListener("click", () => {
+    ctx.close();
+    feed.open();
+  });
+  return line;
 };
 
 /* ── 4. While you were away ───────────────────────────────────────────── */
@@ -376,15 +378,10 @@ export const todayPosters = (ctx: BoardContext): PosterSpec[] => {
   const posters: PosterSpec[] = [];
   const day = utcDayOf(ctx.now());
   if (quests) posters.push(claimPoster(quests, day), questsPoster(quests, day));
-  const starter = starterPoster();
-  if (starter) posters.push(starter);
   const unlocks = ctx.view?.unlocks ?? [];
-  // "While you were away" spans two columns when nothing sits beside it. A
-  // new player with the checklist up and nothing to report gets no "All quiet"
-  // poster: the checklist matters more, and the board keeps to two rows.
-  const away = awayPoster(ctx, unlocks.length === 0 && starter === null);
-  const quiet = (ctx.view?.away.attacks.length ?? 0) + (ctx.view?.away.builds.length ?? 0) === 0;
-  if (away && !(starter !== null && quiet)) posters.push(away);
+  // "While you were away" spans two columns when nothing sits beside it.
+  const away = awayPoster(ctx, unlocks.length === 0);
+  if (away) posters.push(away);
   for (const unlock of unlocks) posters.push(unlockPoster(unlock));
   return posters;
 };
@@ -394,6 +391,7 @@ export const todayTab: BoardTab = {
   label: "Today",
   icon: "goals",
   posters: todayPosters,
+  strip: starterLine,
   takesOver: ["loginCard", "korath"],
   emptyLine: "Loading today's posters…",
 };

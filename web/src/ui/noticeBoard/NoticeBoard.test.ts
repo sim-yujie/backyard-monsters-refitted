@@ -164,4 +164,23 @@ describe("the shell", () => {
     board.close();
     expect(document.documentElement.classList.contains("nb-open")).toBe(false);
   });
+
+  it("shows a tab's small line under the posters, and none on a tab without one", () => {
+    registerBoardTab({
+      id: "today",
+      label: "Today",
+      icon: "goals",
+      posters: () => [poster("a", () => undefined)],
+      strip: () => el("button", "line-here", "First steps 0/4"),
+    });
+    registerBoardTab({ id: "news", label: "News", icon: "goals", posters: () => [poster("n", () => undefined)] });
+    const board = boardOf();
+    const strip = modal.querySelector<HTMLElement>(".nb__strip")!;
+    expect(strip.hidden).toBe(false);
+    expect(strip.querySelector(".line-here")).not.toBeNull();
+    expect(modal.querySelectorAll(".nb__dot")).toHaveLength(1);
+    board.show("news");
+    expect(strip.hidden).toBe(true);
+    expect(strip.childElementCount).toBe(0);
+  });
 });

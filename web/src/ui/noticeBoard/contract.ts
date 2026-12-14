@@ -57,7 +57,7 @@ export interface PosterSpec {
   readonly id: string;
   /**
    * The poster's kind: its paper colour and its CSS (`nb-poster--<kind>`).
-   * The board knows `claim`, `quests`, `away`, `unlock`, `starter`, `note`;
+   * The board knows `claim`, `quests`, `away`, `unlock`, `note`;
    * a new kind brings its own CSS (`--nb-sheet` sets the paper colour).
    */
   readonly kind: string;
@@ -85,6 +85,12 @@ export interface BoardTab {
   readonly icon: GameIconName;
   /** The posters to show now, in order (desktop: reading order; phones: swipe order). Cheap: no DOM. */
   posters(ctx: BoardContext): readonly PosterSpec[];
+  /**
+   * A small line under the posters, on the board's frame, or null (added 15
+   * Dec 2026 for Today's "First steps 0/4", which brings up the yard's
+   * checklist card). Not a poster: never NEW, no dot on phones.
+   */
+  strip?(ctx: BoardContext): HTMLElement | null;
   /** The login pop-ups this tab replaces with its posters ({@link LoginPopupId}). */
   readonly takesOver?: readonly LoginPopupId[];
   /** The line on an empty tab. */

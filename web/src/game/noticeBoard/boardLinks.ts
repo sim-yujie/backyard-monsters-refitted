@@ -21,15 +21,18 @@ export const boardLink = (link: BoardLink): (() => void) | null => links.get(lin
 
 /** The new player's starter checklist as the Events plugin keeps it (`ui/events/starterChecklist.ts`). */
 export interface StarterChecklistFeed {
-  /** The steps with the yard's own facts on top, or null when there is none (all done, or over). */
+  /**
+   * The steps with the yard's own facts on top, or null when the yard shows
+   * no card (all done, over, or Bob's guide running).
+   */
   steps(): readonly { readonly id: string; readonly done: boolean }[] | null;
-  /** "Join the Discord" tapped. */
-  discord(): void;
+  /** Unfolds the yard's card and brings it forward (the board's "First steps" line, owner 15 Dec 2026). */
+  open(): void;
 }
 
 let checklist: StarterChecklistFeed | null = null;
 
-/** Set by the Events plugin while it is mounted, for the Today tab's checklist poster. */
+/** Set by the Events plugin while it is mounted, for the Today tab's "First steps" line. */
 export const setStarterChecklistFeed = (feed: StarterChecklistFeed | null): void => {
   checklist = feed;
 };

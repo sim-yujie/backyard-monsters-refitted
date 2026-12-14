@@ -45,6 +45,8 @@ export class NoticeBoard {
   private readonly tabsRow: HTMLElement;
   private readonly track: HTMLElement;
   private readonly dots: HTMLElement;
+  /** The tab's small line under the posters ({@link BoardTab.strip}). */
+  private readonly strip: HTMLElement;
   private readonly tabButtons = new Map<BoardTabId, HTMLButtonElement>();
   private readonly previousFocus: Element | null;
   private posters: readonly PosterSpec[] = [];
@@ -97,8 +99,10 @@ export class NoticeBoard {
     this.track.addEventListener("focusin", (event) => this.noteFocus(event.target));
     this.track.addEventListener("click", (event) => this.peekTap(event), true);
     this.dots = el("div", "nb__dots");
+    this.strip = el("div", "nb__strip");
+    this.strip.hidden = true;
 
-    board.append(title, this.tabsRow, close, surface, this.dots);
+    board.append(title, this.tabsRow, close, surface, this.strip, this.dots);
     root.append(scrim, board);
 
     const first = boardTabs()[0]?.id ?? "today";
@@ -187,6 +191,9 @@ export class NoticeBoard {
     }
     this.posters = tab.posters(this.ctx);
     this.track.setAttribute("aria-label", tab.label);
+    const line = tab.strip?.(this.ctx) ?? null;
+    this.strip.replaceChildren(...(line ? [line] : []));
+    this.strip.hidden = line === null;
     if (this.posters.length === 0) {
       const empty = el("div", "nb__empty");
       empty.append(el("p", "nb__empty-line", tab.emptyLine ?? "Nothing pinned up here right now."));

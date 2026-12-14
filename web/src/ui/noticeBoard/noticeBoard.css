@@ -111,10 +111,11 @@
   transform: translateX(-50%);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
   grid-template-areas:
     "title tabs close"
     "surface surface surface"
+    "strip strip strip"
     "dots dots dots";
   box-sizing: border-box;
   padding: 0 18px 18px;
@@ -138,6 +139,53 @@
   box-shadow: inset 0 0 0 2px rgb(40 20 5 / 60%), inset 0 6px 14px rgb(0 0 0 / 50%), inset 0 -2px 8px rgb(0 0 0 / 35%);
 }
 .nb__dots { grid-area: dots; display: none; justify-content: center; gap: 0; padding: 6px 0 2px; }
+
+/* The tab's small line under the posters (Today: "First steps 0/4", which brings up the yard's checklist card) */
+.nb__strip { grid-area: strip; display: flex; justify-content: center; min-width: 0; padding: 10px 0 0; }
+.nb__strip[hidden] { display: none; }
+
+.nb-steps {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 4px 12px 4px 10px;
+  border: 0;
+  border-radius: 2px;
+  background: var(--nb-paper) center / 380px, #e2f4c8;
+  background-blend-mode: multiply;
+  color: var(--nb-ink);
+  font: 18px/1 var(--font-display);
+  box-shadow: 0 1px 1px rgb(0 0 0 / 30%), 0 5px 10px rgb(0 0 0 / 45%);
+  transform: rotate(-0.6deg);
+  cursor: pointer;
+}
+
+.nb-steps:hover { filter: brightness(1.05); }
+.nb-steps:focus-visible { outline: 3px solid #ffd34d; outline-offset: 2px; }
+.nb-steps__icon { flex: none; width: 24px; height: 24px; }
+.nb-steps__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.nb-steps__count {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgb(90 50 20 / 18%);
+  font-size: 15px;
+}
+
+/* An arrow: "show me" (the list is on the yard). */
+.nb-steps__go {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin: 0 4px 0 2px;
+  border-top: 3px solid currentcolor;
+  border-right: 3px solid currentcolor;
+  transform: rotate(45deg);
+}
 
 .nb__title-word {
   display: inline-block;
@@ -312,7 +360,6 @@
 .nb-poster--quests { --nb-sheet: #fff5df; }
 .nb-poster--away { --nb-sheet: #d9e8f2; }
 .nb-poster--unlock { --nb-sheet: #ffc583; }
-.nb-poster--starter { --nb-sheet: #e2f4c8; }
 .nb-poster--note { --nb-sheet: #f6f1e4; }
 .nb-poster--painted { padding: 0; background: #2a1006; border: 6px solid #f6ecd2; }
 
@@ -628,15 +675,17 @@
     border-radius: 0;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
     grid-template-areas:
       "tabs close"
       "surface surface"
+      "strip strip"
       "dots dots";
   }
 
   .nb__title { display: none; }
   .nb__dots { display: flex; padding: 8px 0 10px; }
+  .nb__strip { padding: 10px 10px 0; }
 
   .nb__tabs {
     justify-content: flex-start;
@@ -720,31 +769,3 @@
 /* A plain poster with one big picture and a button (the placeholder Events and News tabs) */
 .nb-link__art { flex: 1 1 auto; display: grid; place-items: center; min-height: 64px; }
 .nb-link__art .nb-icon { width: 72px; height: 72px; filter: drop-shadow(0 3px 3px rgb(0 0 0 / 35%)); }
-
-/* The starter checklist on its poster: the board's title, the steps as four picture tiles (the prototype's) */
-.nb-starter .checklist { background: none; border: 0; box-shadow: none; padding: 0; }
-.nb-starter .checklist__inline-head { display: none; }
-.nb-starter .checklist__steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 0; }
-/* An upright phone: two by two, so "Join the Discord" is never cut (a phone on its side keeps one row of four). */
-@media (max-width: 620px) {
-  .nb-starter .checklist__steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-
-.nb-starter .checklist__step {
-  position: relative;
-  flex-direction: column;
-  justify-content: flex-start;
-  gap: 4px;
-  min-height: 0;
-  padding: 10px 4px 8px;
-  border-radius: 10px;
-  background: rgb(255 255 255 / 45%);
-  text-align: center;
-}
-
-.nb-starter .checklist__picture { width: 48px; height: 48px; object-fit: contain; }
-.nb-starter .checklist__words { flex: none; font: 14px/1.1 var(--font-display); color: var(--nb-ink); }
-.nb-starter .checklist__step--done .checklist__words { color: var(--nb-ink-soft); }
-.nb-starter .checklist__mark { position: absolute; top: 4px; right: 4px; }
-.nb-starter .checklist__mark--open { border-color: rgb(90 50 20 / 45%); color: var(--nb-ink-soft); background: rgb(255 255 255 / 70%); }
-.nb-starter .checklist__join { min-height: 30px; padding-inline: 12px; }

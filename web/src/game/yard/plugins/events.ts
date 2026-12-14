@@ -265,8 +265,12 @@ export class EventsDoor {
     setBoardLink("eventsPage", () => {
       if (!this.panel) this.toggle();
     });
-    // The Notice Board's Today tab shows the starter checklist too (owner, 14 Dec 2026: "under the claims").
-    setStarterChecklistFeed({ steps: () => this.checklistSteps(), discord: () => void this.tapDiscord() });
+    // The Notice Board's Today tab shows a small "First steps 0/4" line that
+    // brings up this card (owner, 15 Dec 2026: the checklist lives on the yard only).
+    setStarterChecklistFeed({
+      steps: () => (guideRunning(this.mounts.store.save?.onboarding?.guide.state) ? null : this.checklistSteps()),
+      open: () => this.showChecklist(),
+    });
     // The Notice Board's Events tab (beta 12): the same view and actions as the page.
     setEventsSource({
       view: () => this.view(),
@@ -646,6 +650,23 @@ export class EventsDoor {
     card.dataset["key"] = key;
     this.mounts.overlay.content.append(card);
     this.checklistCard = card;
+  }
+
+  /** The board's "First steps" line: the yard card unfolds and glows for a moment, its head focused. */
+  private showChecklist(): void {
+    if (this.destroyed) return;
+    if (this.checklistFolded) {
+      this.checklistFolded = false;
+      saveChecklistFolded(false);
+    }
+    this.drawChecklist();
+    const card = this.checklistCard;
+    if (!card) return;
+    card.classList.remove("checklist--spot");
+    void card.offsetWidth; // restarts the glow when tapped twice
+    card.classList.add("checklist--spot");
+    card.addEventListener("animationend", () => card.classList.remove("checklist--spot"), { once: true });
+    card.querySelector<HTMLElement>(".checklist__head")?.focus({ preventScroll: true });
   }
 
   /** "Join the Discord": the link opened the invite; the step ticks here at once, then on the server. */
