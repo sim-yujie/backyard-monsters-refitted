@@ -184,7 +184,7 @@ describe("the Events tab's posters", () => {
       "coming-up",
     ]);
     expect(byId(posters, "event-brukwar-1")).toMatchObject({ painted: true, size: "big" });
-    expect(byId(posters, "event-christmas-2030").size).toBe("tall");
+    expect(byId(posters, "event-christmas-2030").size).toBe("normal");
   });
 
   it("claims today's treat and the first ladder tier ready from the event's poster", () => {
@@ -212,13 +212,14 @@ describe("the Events tab's posters", () => {
     expect(body.querySelector(".nb-poster__refusal")?.textContent).toBe("Already claimed today.");
   });
 
-  it("checks in on the weekend's poster and opens its pop-up from the stamp", () => {
+  it("checks in on the weekend's poster and opens its pop-up from the picture and View", () => {
     const source = sourceOf(listView());
     const ctx = ctxOf();
     const body = byId(eventPosters(ctx, source), "weekend").build(ctx);
     press(body, /Check in/);
-    body.querySelector<HTMLElement>(".nb-weekend__stamp")!.click();
-    expect(source.options.calls).toEqual(["checkin", "weekend-popup"]);
+    body.querySelector<HTMLElement>(".nb-ev__band")!.click();
+    press(body, "View");
+    expect(source.options.calls).toEqual(["checkin", "weekend-popup", "weekend-popup"]);
   });
 
   it("sends the Frontier Pass to Map Room 2 and the clear's prize to its pick", () => {
@@ -306,8 +307,8 @@ describe("the Events tab's posters", () => {
     expect(posters.map((one) => one.id).indexOf("rookie-pass")).toBe(posters.map((one) => one.id).indexOf("frontier-pass") - 1);
     const body = byId(posters, "rookie-pass").build(ctx);
     expect(body.querySelectorAll(".nb-treat__day--claimed").length).toBe(1);
-    expect(body.querySelector(".nb-rookie__left")?.textContent).toBe("6/7 left");
-    press(body, "Claim -1h");
+    expect(body.querySelector(".nb-rookie__left")?.textContent).toBe("×6");
+    press(body, "Claim -1h speed-up");
     expect(source.options.calls).toEqual(["rookie"]);
   });
 

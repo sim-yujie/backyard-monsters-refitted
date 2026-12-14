@@ -464,7 +464,7 @@
 .nb-big__art--template .nb-ev__band-monster { width: 34%; height: auto; max-height: 45%; }
 .nb-big__art--template .nb-ev__band-icon, .nb-big__art--template .nb-ev__band-pic { width: 30%; height: auto; max-width: 180px; max-height: 50%; }
 .nb-big__art--template .nb-ev__band-boss { height: 60%; }
-.nb-big__art--template .nb-ev__band-middle { align-content: center; }
+.nb-big__art--template .nb-ev__band-middle { flex: 0 0 34%; align-content: center; justify-items: center; }
 
 .nb-big__sheet {
   min-height: 0;
@@ -559,3 +559,57 @@
 .nb-rookie__days { grid-template-columns: repeat(10, minmax(0, 1fr)); max-width: 240px; align-self: center; }
 .nb-treat__day--missed { opacity: 0.45; }
 .nb-ev .nb-treat__note { align-self: center; }
+
+/* ── Review round 1 (astra stand-in, 14 Dec 2026) ─────────────────────────── */
+
+/* Reward figures on paper: dark ink with a light halo, not the page's light text. */
+.nb-poster .events-reward, .nb-poster .events-reward__figure { color: var(--nb-ink); text-shadow: 0 1px 0 rgb(255 255 255 / 85%), 0 0 3px rgb(255 255 255 / 70%); }
+.nb-poster .events-reward__figure { font: 15px/1 var(--font-display); }
+.nb-ladder__steps { display: inline-flex; align-items: center; gap: 2px; }
+.nb-ladder__steps .nb-icon { width: 16px; height: 16px; }
+
+/* The weekend and Rookie Pass bands: the game's own pictures until the painted posters land. */
+.nb-ev__band--weekend { background: radial-gradient(circle at 50% 120%, rgb(255 236 150 / 80%), transparent 60%), linear-gradient(#5f9a3a, #2c5a1a); }
+.nb-ev__band--rookie { background: radial-gradient(circle at 50% 120%, rgb(190 230 255 / 80%), transparent 60%), linear-gradient(#3f7fa8, #1b3c58); }
+.nb--classic .nb-ev__band--weekend, .nb--classic .nb-ev__band--rookie { filter: saturate(0.75) brightness(0.9); }
+.nb-ev__band-worker { width: 92px; height: 88px; transform: none; }
+.nb-ev__band-stamp { right: 6px; bottom: 6px; font-size: 24px; }
+.nb-ev__band--painted .nb-ev__band-stamp { position: absolute; }
+.nb-weekend__gift { margin: 0; display: flex; align-items: center; justify-content: center; gap: 6px; font: 15px var(--font-display); color: var(--nb-title); }
+.nb-weekend .weekend-checkin { margin-top: 0; }
+.nb-rookie__left { display: inline-flex; align-items: center; gap: 2px; }
+.nb-pass__name { font: 13px/1.1 var(--font-display); color: var(--nb-ink-soft); text-align: center; }
+
+/* Brukkarg War's details on a dark band at the foot, clear of his face; the yards marked with an outpost. */
+.nb-painted__foot { background: linear-gradient(transparent, rgb(20 8 2 / 88%) 22%, rgb(20 8 2 / 94%)); padding-top: 34px; }
+.nb-wave__yards { align-items: center; }
+.nb-wave__yards .nb-icon { width: 18px; height: 18px; margin-right: 2px; }
+
+/* Coming up: one column (the next event big, the rest as rows). */
+.nb-soon__lead { flex-direction: column; align-items: stretch; }
+.nb-soon__words { align-items: center; }
+.nb-soon__words .nb-time { align-self: center; }
+.nb-soon__title { text-align: center; }
+
+/* The newspaper fills its poster: the front page grows. */
+.nb-paper .nb-paper__lead { flex: 1 1 auto; min-height: 140px; aspect-ratio: auto; }
+
+/* The big view: the board's own close and tab badges stand back while it is open. */
+.nb__board:has(> .nb-big) > .nb__close { visibility: hidden; }
+.nb__board:has(> .nb-big) .nb__tab-new { display: none; }
+.nb-big__art--template > .nb-ev__band { align-items: center; }
+.nb-big__art--template .nb-ev__band-monster { transform: none; max-height: 40%; }
+
+/* Phones: each poster fills the board's height, its pictures and figures bigger. */
+@media (max-width: 620px) {
+  .nb:is([data-tab="events"], [data-tab="news"]) .nb__slot > .nb-poster { height: 100%; }
+  .nb:is([data-tab="events"], [data-tab="news"]) .nb-poster__body { height: 100%; justify-content: space-evenly; }
+  .nb-ev__band { height: 130px; }
+  .nb-ev__band-monster { width: 84px; height: 84px; }
+  .nb-ev__band-icon { width: 88px; height: 88px; }
+  .nb-poster .events-reward__figure { font-size: 17px; }
+  .nb-poster .events-reward .res-icon, .nb-poster .events-reward img { width: 30px; height: 30px; }
+  .nb-pass__pic { width: 96px; height: 80px; }
+  .nb-pass__img { max-width: 96px; max-height: 80px; }
+  .nb-treat__days { max-width: none; }
+}

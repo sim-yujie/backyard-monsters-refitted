@@ -36,7 +36,7 @@ import {
   type EventsBoardRequest,
   type EventsSource,
 } from "./eventsSource";
-import { countdownLine, eventArt, paintedArt, paintedBand, paintedPoster, posterLettering, utcDay } from "./posterArt";
+import { countdownLine, eventArt, featureBand, paintedArt, paintedBand, paintedPoster, posterLettering, utcDay } from "./posterArt";
 
 /**
  * The Notice Board's Events tab (beta 12, owner 14 Dec 2026): the Events page
@@ -249,6 +249,7 @@ const wavePoster = (ctx: BoardContext, source: EventsSource, event: EventView, v
         const yards = el("div", "nb-wave__yards");
         const open = Math.min(5, Math.floor(feed.status.beaten / gate));
         yards.setAttribute("aria-label", `${open} of 5 yards open`);
+        yards.append(posterIcon("outpost", 16));
         for (let i = 0; i < 5; i += 1) yards.append(el("span", `nb-wave__yard${i < open ? " nb-wave__yard--open" : ""}`));
         row.append(yards);
       }
@@ -295,18 +296,20 @@ const weekendPoster = (source: EventsSource, view: ListView): PosterSpec | null 
     build: (ctx) => {
       const body = tickingBody(`nb-ev nb-weekend nb-weekend--${run.id}`);
       const art = paintedArt("weekend", ctx.classic());
-      const stamp = art ? paintedBand(art) : el("div", "nb-weekend__stamp");
-      if (art) stamp.classList.add("nb-weekend__stamp");
-      const icon = gameIcon(WEEKEND_ICON[run.id], { size: 32, decorative: true, className: "nb-weekend__icon" });
+      const icon = gameIcon(WEEKEND_ICON[run.id], { size: 32, decorative: true, className: "nb-ev__band-icon" });
       icon.sizes = "96px";
-      stamp.append(...(art ? [] : [icon]), el("span", "nb-weekend__pct", weekendAmount(run)));
-      stamp.addEventListener("click", () => source.options.onOpenWeekend?.(run));
+      const band = art ? paintedBand(art) : featureBand("weekend", icon, weekendAmount(run), ctx.classic());
+      if (art) band.append(el("span", "nb-weekend__pct nb-ev__band-stamp", weekendAmount(run)));
+      band.addEventListener("click", () => source.options.onOpenWeekend?.(run));
       const onCheckIn = source.options.onCheckInWeekend;
+      const gift = el("p", "nb-weekend__gift");
+      gift.append(posterIcon("gift", 24), el("span", "", "Daily check-in gift"));
       body.append(
+        band,
         posterHead(run.title),
-        stamp,
         el("p", "nb-weekend__line", run.line),
         countdownLine(weekendTimes(run, "active"), view.now),
+        gift,
         weekendCheckinBlock({
           checkin,
           now: view.now,
@@ -315,6 +318,7 @@ const weekendPoster = (source: EventsSource, view: ListView): PosterSpec | null 
           error: weekend.checkinError ?? null,
           amount: run.checkinCoins,
         }),
+        footRow(viewButton(() => source.options.onOpenWeekend?.(run))),
       );
       return body;
     },
@@ -323,12 +327,12 @@ const weekendPoster = (source: EventsSource, view: ListView): PosterSpec | null 
 
 const KIT_PICTURE = STARTER_KIT_SUMMARIES.find((kit) => kit.id === 1)?.thumbnail ?? "";
 
-/** One of the Frontier Pass's two daily rewards: its picture, its price and how many are left. */
-const passReward = (picture: string, price: string, left: number, sets: number, today: boolean): HTMLElement => {
+/** One of the Frontier Pass's two daily rewards: its picture, what it is, its price and how many are left. */
+const passReward = (picture: string, name: string, price: string, left: number, sets: number, today: boolean): HTMLElement => {
   const tile = el("div", `nb-pass__reward${today ? " nb-pass__reward--ready" : " nb-pass__reward--used"}`);
   const pic = el("span", "nb-pass__pic");
   if (picture) pic.append(posterPicture(picture, "nb-pass__img"));
-  tile.append(pic, el("span", "nb-pass__price", price), el("span", "nb-pass__left", welcomeLeftText(left, sets)));
+  tile.append(pic, el("span", "nb-pass__name", name), el("span", "nb-pass__price", price), el("span", "nb-pass__left", welcomeLeftText(left, sets)));
   if (!today) tile.append(posterIcon("time", 16));
   return tile;
 };
@@ -351,8 +355,8 @@ const welcomePoster = (ctx: BoardContext, source: EventsSource, status: Mr2Welco
       time.append(posterIcon("time", 16), days);
       const rewards = el("div", "nb-pass__rewards");
       rewards.append(
-        passReward(FIRST_OPEN_ART, "10%", status.takeoverLeft, status.sets, status.takeover),
-        passReward(KIT_PICTURE, "Free", status.kitLeft, status.sets, status.kit),
+        passReward(FIRST_OPEN_ART, "Camp takeover", "10%", status.takeoverLeft, status.sets, status.takeover),
+        passReward(KIT_PICTURE, "Starter kit", "Free", status.kitLeft, status.sets, status.kit),
       );
       body.append(
         posterHead(WELCOME_TITLE),
@@ -405,14 +409,14 @@ const rookiePoster = (ctx: BoardContext, source: EventsSource, status: RookiePas
   build: () => {
     const body = tickingBody("nb-ev nb-rookie");
     const art = paintedArt("rookie", ctx.classic());
-    const stamp = art ? paintedBand(art, "nb-ev__banner") : el("div", "nb-weekend__stamp nb-rookie__stamp");
-    if (!art) {
-      const icon = gameIcon("speedup", { size: 32, decorative: true, className: "nb-weekend__icon" });
-      icon.sizes = "96px";
-      stamp.append(icon, el("span", "nb-weekend__pct nb-rookie__pct", "-1h"));
-    }
+    const icon = gameIcon("speedup", { size: 32, decorative: true, className: "nb-ev__band-icon" });
+    icon.sizes = "96px";
+    const stamp = art ? paintedBand(art) : featureBand("rookie", icon, "-1h", ctx.classic());
+    if (art) stamp.append(el("span", "nb-weekend__pct nb-ev__band-stamp", "-1h"));
     stamp.addEventListener("click", () => openRookieBig(ctx, source));
-    const left = el("span", "nb-rookie__left", `${status.left}/${status.sets} left`);
+    const left = el("span", "nb-rookie__left");
+    left.append(posterIcon("speedup", 24), el("span", "", `×${status.left}`));
+    left.setAttribute("aria-label", `${status.left} of ${status.sets} speed-ups left`);
     const days = el("ol", "nb-treat__days nb-rookie__days");
     const claimed = passDaysOf(status.startsAt, status.claims, status.days);
     const today = passDay(status.startsAt, view.now, status.days);
@@ -427,10 +431,10 @@ const rookiePoster = (ctx: BoardContext, source: EventsSource, status: RookiePas
     chip.append(posterIcon("time", 16), time);
     const row = el("div", "nb-rookie__row");
     row.append(left, chip);
-    body.append(posterHead(ROOKIE_TITLE), stamp, row, days);
+    body.append(stamp, posterHead(ROOKIE_TITLE, "A free speed-up a day"), row, days);
     const buttons: (HTMLElement | null)[] = [];
     if (status.ready) {
-      const claim = posterButton("Claim -1h", () => source.options.onClaimRookie?.(), "primary", posterIcon("speedup", 24));
+      const claim = posterButton("Claim -1h speed-up", () => source.options.onClaimRookie?.(), "primary", posterIcon("speedup", 24));
       claim.dataset["claim"] = ROOKIE_CLAIM_KEY;
       claim.disabled = view.claiming !== null;
       if (view.claiming === ROOKIE_CLAIM_KEY) claim.classList.add("nb-btn--busy");
@@ -499,7 +503,8 @@ const ladderPart = (source: EventsSource, event: EventView, view: ListView): HTM
     el("span", "nb-ladder__count", `${Math.min(ladder.counter, tier.need).toLocaleString()} / ${tier.need.toLocaleString()}`),
   );
   const claimed = ladder.tiers.filter((one) => one.claimed).length;
-  const steps = el("span", "nb-ladder__steps", `${claimed}/${ladder.tiers.length}`);
+  const steps = el("span", "nb-ladder__steps");
+  steps.append(posterIcon("gift", 16), el("span", "", `${claimed}/${ladder.tiers.length}`));
   steps.setAttribute("aria-label", `${claimed} of ${ladder.tiers.length} prizes claimed`);
   head.append(steps);
   part.append(head, progressBar(ladder.counter, tier.need));
@@ -532,7 +537,6 @@ const ladderPart = (source: EventsSource, event: EventView, view: ListView): HTM
 const eventPoster = (ctx: BoardContext, source: EventsSource, event: EventView, view: ListView): PosterSpec => {
   const treatReady = event.calendar?.canClaim === true;
   const tiers = payingClaimableTiers(event);
-  const both = event.calendar !== null && event.ladder !== null;
   const painted = paintedPoster(event, ctx.classic()) !== null;
   const parts = [`event:${event.id}`];
   if (treatReady) parts.push(`treat:${event.calendar!.claimed + 1}`);
@@ -541,7 +545,7 @@ const eventPoster = (ctx: BoardContext, source: EventsSource, event: EventView, 
     id: `event-${event.id}`,
     kind: "event",
     title: event.title,
-    size: both ? "tall" : "normal",
+    size: "normal",
     newKey: parts.join(":"),
     build: () => {
       const body = tickingBody(`nb-ev nb-event nb-event--${event.kind}`);
@@ -598,7 +602,6 @@ const comingPoster = (ctx: BoardContext, view: ListView, upcoming: readonly Even
     id: "coming-up",
     kind: "soon",
     title: "Coming up",
-    size: "wide",
     newKey: `soon:${first.key}`,
     build: () => {
       const body = tickingBody("nb-ev nb-soon");
