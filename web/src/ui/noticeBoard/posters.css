@@ -715,3 +715,35 @@
 .nb-frost--big .nb-frost__step-name { font-size: 13px; color: #cfe6ff; }
 .nb-frost--big .nb-frost__step--done .nb-frost__step-name { color: #8fd0ff; }
 .nb-frost--big .nb-frost__next { color: inherit; font-size: 17px; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 6px; }
+
+/*
+ * A painted poster opened big on an iPad or a PC (lead, 15 Dec 2026): the
+ * picture a little wider, and the story beside it sized for the screen and
+ * centred in its column, not a thin line at the top over an empty sheet.
+ * When the story is long it starts at the top and scrolls (auto margins give
+ * way). Phones keep their own layout above.
+ */
+@media (min-width: 621px) and (min-height: 501px) {
+  .nb-big--art .nb-big__frame { grid-template-columns: minmax(0, 52fr) minmax(0, 48fr); }
+  .nb-big--art .nb-big__sheet { display: flex; flex-direction: column; padding: 28px 30px; }
+  .nb-big--art .nb-big__card { margin-block: auto; }
+  .nb-big--art .nb-big__card .events-card__head { padding-right: 48px; margin-bottom: 6px; }
+  .nb-big--art .nb-big__card .events-card__title { font: 34px/1.05 var(--font-display); }
+  .nb-big--art .nb-big__card .events-card__countdown { font-size: 18px; }
+  .nb-big--art .nb-big__card .events-card__text { font-size: 18px; line-height: 1.45; }
+
+  .nb-big--art .nb-frost--big { gap: 18px; margin-top: 24px; padding: 24px 18px 20px; }
+  .nb-big--art .nb-frost--big .nb-frost__steps { gap: 12px; margin-bottom: 24px; }
+  .nb-big--art .nb-frost--big .nb-frost__step { max-width: 78px; }
+  .nb-big--art .nb-frost--big .nb-frost__step .nb-icon { width: 36px; height: 36px; }
+  .nb-big--art .nb-frost--big .nb-frost__step-name { margin-top: 6px; font-size: 16px; }
+  .nb-big--art .nb-frost--big .nb-frost__next { font-size: 22px; }
+  .nb-big--art .nb-frost--big .nb-btn { min-height: 52px; padding-inline: 26px; font-size: 20px; }
+}
+
+/* An upright iPad (621-900px wide): the story's column beside the picture was too narrow (names ran into each other), so the picture goes on top, as on a phone. */
+@media (min-width: 621px) and (max-width: 900px) and (min-height: 501px) {
+  .nb-big--art .nb-big__frame { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .nb-big--art .nb-big__art { height: 42vh; height: 42dvh; }
+  .nb-big--art .nb-big__sheet { padding: 22px 26px; }
+}

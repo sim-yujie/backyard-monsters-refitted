@@ -18,9 +18,9 @@ import { boardArt, posterIcon, posterPicture } from "../poster";
 
 /**
  * The painted posters that exist, by name (`public/noticeboard/poster-<name>-<look>.webp`).
- * Codex paints the rest from `nb-art/` (weekend, rookie, monster-madness)
- * once it is back; add a name here when its two files land. neon painted
- * `frostmaw` (`nb-art/frostmaw-neon-prompt.md`).
+ * The rest (weekend, rookie, monster-madness) are painted outside the repo
+ * (the prompts are kept in the owner's archive, not shipped); add a name here
+ * when its two files land. neon painted `frostmaw`.
  */
 export const PAINTED_POSTERS: ReadonlySet<string> = new Set(["brukkarg", "frostmaw"]);
 
