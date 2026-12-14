@@ -2043,6 +2043,23 @@
   }
 }
 
+/* An upright phone: the Rookie Pass's coupon row is narrow, so today's state
+   goes on its own line under the name and figures, not squeezed beside them. */
+@media (max-width: 620px) {
+  .events-rookie__coupon {
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+  }
+
+  .events-rookie__coupon > .events-welcome__state {
+    flex-basis: 100%;
+    max-width: none;
+    justify-content: flex-start;
+    padding-left: calc(36px + var(--space-2));
+    text-align: start;
+  }
+}
+
 /* The Rookie Pass's Claim: the stopwatch beside the words, one line. */
 .events-claim.events-rookie__claim {
   flex-direction: row;
