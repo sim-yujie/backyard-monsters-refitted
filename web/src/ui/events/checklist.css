@@ -189,19 +189,38 @@
   text-decoration: none;
 }
 
-/* ── On the Events page: a card under the Rookie Pass ── */
+/* ── Inside a window (the Events page today; any panel later, such as a
+   bulletin board's Today tab): a self-contained block that makes no
+   assumption about its parent. Its width is the parent's. ── */
 
-.checklist__events-head {
+.checklist--inline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+
+.checklist__inline-head {
   display: flex;
   align-items: center;
   gap: var(--space-2);
 }
 
-.checklist--events .checklist__count {
+.checklist__heading {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 800;
+  color: var(--colour-text-strong);
+}
+
+.checklist--inline .checklist__count {
   margin-left: 0;
 }
 
-.checklist--events .checklist__steps {
+.checklist--inline .checklist__steps {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
 }

@@ -2245,9 +2245,9 @@
     border-bottom: 1px solid var(--colour-border-subtle);
   }
 
-  /* The Rookie Pass and the starter checklist across the top too. */
+  /* The Rookie Pass and the starter checklist (inline) across the top too. */
   .events-page > .events-card--rookie,
-  .events-page > .checklist--events {
+  .events-page > .events-card--checklist {
     grid-column: 1 / -1;
     padding-bottom: var(--space-5);
     border-bottom: 1px solid var(--colour-border-subtle);

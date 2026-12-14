@@ -693,12 +693,15 @@ export class EventsPanel {
       );
     }
     if (view.checklist) {
-      page.append(
+      // The checklist is a self-contained block (starterChecklist.ts); this page frames it as a card.
+      const frame = el("article", "events-card events-card--checklist");
+      frame.append(
         starterChecklistCard(view.checklist, {
           placement: "events",
           onDiscord: () => this.options.onChecklistDiscord?.(),
         }),
       );
+      page.append(frame);
     }
     const welcome = view.mr2Welcome ?? null;
     if (welcome) page.append(mr2WelcomeCard(welcome, view.now, () => this.options.onGoToMapRoom2?.()));

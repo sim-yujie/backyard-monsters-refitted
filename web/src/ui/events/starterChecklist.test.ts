@@ -68,3 +68,15 @@ describe("the starter checklist", () => {
     expect(checklistPlacement("?checklist=nope")).toBe("yard");
   });
 });
+
+describe("the starter checklist as a component", () => {
+  it("inline, it carries only its own classes, so any window can hold it", () => {
+    const element = starterChecklistCard(status().steps, { placement: "events", onDiscord: vi.fn() });
+    const classes = [element, ...element.querySelectorAll("*")].flatMap((node) => [...node.classList]);
+    const foreign = classes.filter(
+      (name) => !name.startsWith("checklist") && !name.startsWith("btn") && !name.startsWith("game-icon") && name !== "events-art",
+    );
+    expect(element.classList.contains("checklist--inline")).toBe(true);
+    expect(foreign).toEqual([]);
+  });
+});

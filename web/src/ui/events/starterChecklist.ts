@@ -14,6 +14,13 @@ import "./checklist.css";
  * as it is done, in any order; the list goes once all four are done or 10
  * days after the tutorial (the server sends null).
  *
+ * A self-contained component (this module and `checklist.css`; owner's
+ * lead, 14 Dec 2026: it may later move to a bulletin board's Today tab):
+ * {@link starterChecklistCard} draws it from the steps, `inline` in any
+ * window or as the yard's own card; {@link liveSteps} adds the yard's facts;
+ * {@link readChecklistFolded} / {@link saveChecklistFolded} keep the yard
+ * card's fold. It assumes nothing about its parent.
+ *
  * Two places were tried (the owner picks on the Review Desk):
  *
  * - `yard`: a small card on the yard by the HUD, folded to one line ("First
@@ -82,6 +89,26 @@ const stepPicture = (id: ChecklistStepId): HTMLElement => {
   return image;
 };
 
+const FOLDED_KEY = "bymr.checklistFolded";
+
+/** Whether the yard's card was left folded on this device. */
+export const readChecklistFolded = (): boolean => {
+  try {
+    return globalThis.localStorage?.getItem(FOLDED_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+
+/** Keeps the yard card's fold on this device. */
+export const saveChecklistFolded = (folded: boolean): void => {
+  try {
+    globalThis.localStorage?.setItem(FOLDED_KEY, folded ? "1" : "0");
+  } catch {
+    // No storage: it opens again next visit.
+  }
+};
+
 export interface ChecklistOptions {
   readonly placement: ChecklistPlacement;
   /** The yard card is folded to its one line. */
@@ -95,7 +122,7 @@ export interface ChecklistOptions {
 export const starterChecklistCard = (steps: StarterChecklistStatus["steps"], options: ChecklistOptions): HTMLElement => {
   const done = steps.filter((step) => step.done).length;
   const yard = options.placement === "yard";
-  const card = el(yard ? "aside" : "article", yard ? "checklist checklist--yard" : "events-card checklist checklist--events");
+  const card = el(yard ? "aside" : "section", yard ? "checklist checklist--yard" : "checklist checklist--inline");
   card.dataset["checklist"] = options.placement;
   const titleText = `${CHECKLIST_TITLE} ${done}/${steps.length}`;
 
@@ -140,8 +167,8 @@ export const starterChecklistCard = (steps: StarterChecklistStatus["steps"], opt
     head.addEventListener("click", () => options.onFold?.(!folded));
     card.append(head, list);
   } else {
-    const head = el("div", "events-card__head checklist__events-head");
-    head.append(el("h3", "events-card__title", CHECKLIST_TITLE), el("span", "checklist__count", `${done}/${steps.length}`));
+    const head = el("div", "checklist__inline-head");
+    head.append(el("h3", "checklist__heading", CHECKLIST_TITLE), el("span", "checklist__count", `${done}/${steps.length}`));
     card.append(head, list);
   }
   return card;

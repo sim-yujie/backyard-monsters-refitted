@@ -21,7 +21,13 @@ import {
   type StarterChecklistStatus,
 } from "@/api/events";
 import { ROOKIE_CLAIM_KEY } from "@/ui/events/rookiePassCard";
-import { checklistPlacement, liveSteps, starterChecklistCard } from "@/ui/events/starterChecklist";
+import {
+  checklistPlacement,
+  liveSteps,
+  readChecklistFolded,
+  saveChecklistFolded,
+  starterChecklistCard,
+} from "@/ui/events/starterChecklist";
 import { guideRunning } from "@/game/announcements/announcementQueue";
 import {
   claimableCount,
@@ -144,7 +150,7 @@ export class EventsDoor {
   /** The checklist's card on the yard (placement "yard"), or null. */
   private checklistCard: HTMLElement | null = null;
   /** The yard card folded to its one line (remembered on the device). */
-  private checklistFolded = readFolded();
+  private checklistFolded = readChecklistFolded();
   /** Stops following the store for the checklist's live ticks. */
   private readonly unwatchStore: () => void;
   /** Bob's guide was running at the last store change. */
@@ -557,7 +563,7 @@ export class EventsDoor {
       folded: this.checklistFolded,
       onFold: (folded) => {
         this.checklistFolded = folded;
-        saveFolded(folded);
+        saveChecklistFolded(folded);
         this.drawChecklist();
       },
       onDiscord: () => void this.tapDiscord(),
@@ -725,25 +731,6 @@ export class EventsDoor {
     this.button.remove();
   }
 }
-
-const FOLDED_KEY = "bymr.checklistFolded";
-
-/** Whether the yard's checklist card was left folded on this device. */
-const readFolded = (): boolean => {
-  try {
-    return globalThis.localStorage?.getItem(FOLDED_KEY) === "1";
-  } catch {
-    return false;
-  }
-};
-
-const saveFolded = (folded: boolean): void => {
-  try {
-    globalThis.localStorage?.setItem(FOLDED_KEY, folded ? "1" : "0");
-  } catch {
-    // No storage: it opens again next visit.
-  }
-};
 
 export const eventsPlugin: YardPlugin = (mounts) => {
   if (mounts.store.kind !== "main") return;
