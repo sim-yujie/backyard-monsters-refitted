@@ -24,6 +24,7 @@ import "./plugins/inferno";
 import "./plugins/pit";
 import "./plugins/korath";
 import "./plugins/noticeBoard";
+import "./plugins/noticeBoardPosters";
 import "./plugins/quests";
 import "./plugins/raid";
 import "./plugins/resetClock";
