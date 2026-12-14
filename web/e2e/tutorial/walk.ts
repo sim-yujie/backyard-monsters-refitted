@@ -36,6 +36,11 @@ export interface GuideScreen {
   readonly buildHere: Box | null;
   readonly width: number;
   readonly height: number;
+  /**
+   * A menu or window is still sliding (a CSS animation or transition with an
+   * end is running; Bob's endless bob and pulse do not count).
+   */
+  readonly moving: boolean;
 }
 
 interface Box {
@@ -131,6 +136,9 @@ const readScreen = (): GuideScreen => {
     buildHere: box(document.querySelector('[data-tut="build-here"]')),
     width: innerWidth,
     height: innerHeight,
+    moving: document
+      .getAnimations()
+      .some((a) => a.playState === "running" && a.effect?.getComputedTiming().endTime !== Infinity),
   };
 };
 
@@ -161,7 +169,8 @@ const GRASS = [
 
 export interface WalkResult {
   /** Each macro step in the order seen, with the seconds it took. */
-  readonly steps: { step: string; seconds: number }[];
+  /** Taps: how many the walk made in the step (a step that needs many is hard for players too). */
+  readonly steps: { step: string; seconds: number; taps: number }[];
   readonly seconds: number;
   readonly shots: string;
   readonly pageErrors: string[];
@@ -184,7 +193,8 @@ export const walkGuide = async (
   page.on("pageerror", (error) => pageErrors.push(error.message.slice(0, 300)));
 
   const started = Date.now();
-  const steps: { step: string; seconds: number }[] = [];
+  const steps: { step: string; seconds: number; taps: number }[] = [];
+  let taps = 0;
   let shot = 0;
   const snap = async (name: string): Promise<string> => {
     shot += 1;
@@ -193,6 +203,7 @@ export const walkGuide = async (
     return file;
   };
   const tap = async (x: number, y: number): Promise<void> => {
+    taps += 1;
     if (touch) await page.touchscreen.tap(x, y);
     else await page.mouse.click(x, y);
   };
@@ -211,6 +222,22 @@ export const walkGuide = async (
     }
   };
 
+  /**
+   * The screen once two reads in a row agree and nothing is sliding (at most
+   * ~3 s: a fight's screen never holds still).
+   */
+  const settled = async (start: GuideScreen): Promise<GuideScreen> => {
+    let current = start;
+    for (let i = 0; i < 12; i += 1) {
+      await page.waitForTimeout(250);
+      const next = await read();
+      if (!next) continue;
+      if (!next.moving && signature(next) === signature(current)) return next;
+      current = next;
+    }
+    return current;
+  };
+
   let step = "";
   let stepSince = Date.now();
   let lastSig = "";
@@ -219,14 +246,20 @@ export const walkGuide = async (
   let noBob = 0;
 
   for (;;) {
-    const s = await read();
-    if (!s) {
+    const first = await read();
+    if (!first) {
       await page.waitForTimeout(500);
       continue;
     }
+    // Act only on a screen that holds still, as a player would: while the
+    // More menu flies out, Bob's ring already sits on Goals but the button
+    // under it is still More, so a tap then closes the menu (16 to 52 taps on
+    // an upright phone, lead 14 Dec 2026; on a sideways phone it opened Layout).
+    const s = await settled(first);
     const now = s.step ?? "loading";
     if (now !== step) {
-      if (step) steps.push({ step, seconds: Math.round((Date.now() - stepSince) / 100) / 10 });
+      if (step) steps.push({ step, seconds: Math.round((Date.now() - stepSince) / 100) / 10, taps });
+      taps = 0;
       step = now;
       stepSince = Date.now();
     }
@@ -348,7 +381,8 @@ const clearWindow = async (page: Page, tap: (x: number, y: number) => Promise<vo
         label?.source,
       )
       .catch(() => [] as [number, number][]);
-  const close = (await centres('button[aria-label^="Close"]')).at(-1);
+  // A window's close button, or the Layout planner's (a stray tap on the dock can open it).
+  const close = (await centres('button[aria-label^="Close"], button[aria-label="Leave planner"]')).at(-1);
   if (close) return tap(...close);
   const end = (await centres("button", /^(OK|Okay|Continue|Got it|Claim|Collect|Close)\b/))[0];
   if (end) return tap(...end);

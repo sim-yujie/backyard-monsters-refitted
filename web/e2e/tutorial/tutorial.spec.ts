@@ -39,7 +39,10 @@ test("a new player finishes the whole tutorial", async ({ context, page }, testI
     timeout: settings.bootTimeout,
   });
   const result = await walkGuide(page, testInfo, touch, join(here, "shots", project.name));
-  const table = result.steps.map((one) => `${one.step} ${one.seconds}s`).join(", ");
+  const table = result.steps.map((one) => `${one.step} ${one.seconds}s/${one.taps} taps`).join(", ");
+  // A step that took many taps worked, but not smoothly: said in the log, not failed (the fight aside).
+  const fiddly = result.steps.filter((one) => one.taps > 8 && one.step !== "attack" && one.step !== "raid");
+  if (fiddly.length) console.log(`[${project.name}] WARNING many taps: ${fiddly.map((one) => `${one.step} ${one.taps}`).join(", ")}`);
   console.log(`[${project.name}] tutorial done in ${result.seconds} s (${look} look): ${table}`);
   if (result.pageErrors.length) console.log(`[${project.name}] page errors: ${result.pageErrors.join(" | ")}`);
   await testInfo.attach("steps", { body: table, contentType: "text/plain" });
