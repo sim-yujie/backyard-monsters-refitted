@@ -52,6 +52,8 @@ import { screenBusyExceptBoard } from "./announcements";
 
 /** How often it checks whether the screen is free to open by itself. */
 export const OPEN_LOOK_MS = 500;
+/** How often the button recounts NEW posters while the board is shut. */
+export const RECOUNT_MS = 5_000;
 /** Seen keys wait this long, so one tab's posters go to the server in one call. */
 export const SEEN_SEND_MS = 400;
 
@@ -127,6 +129,11 @@ export class NoticeBoardDoor implements BoardContext {
     this.button.hidden = this.guidedThisVisit;
     this.stops.push(onBoardTabsChange(() => this.changed()));
     this.stops.push(mounts.store.subscribe(() => this.followGuide()));
+    // Other tabs' feeds (events, news) move on their own: recount now and then.
+    const recount = window.setInterval(() => {
+      if (!this.board) this.refreshButton();
+    }, RECOUNT_MS);
+    this.stops.push(() => window.clearInterval(recount));
     this.refreshButton();
   }
 

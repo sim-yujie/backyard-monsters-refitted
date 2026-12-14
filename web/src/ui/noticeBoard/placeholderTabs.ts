@@ -1,6 +1,10 @@
 import { fetchAnnouncements, dismissAnnouncement } from "@/api/announcements";
 import { markShownOnThisPage } from "@/game/announcements/announcementQueue";
+import { eventsFeed } from "@/game/events/eventsFeed";
+import { claimableCount } from "@/game/events/eventsModel";
 import { boardLink } from "@/game/noticeBoard/boardLinks";
+import { utcDayOf } from "@/game/quests/questsModel";
+import { waveMarkDue } from "@/game/waves/waveFeed";
 import { openNews } from "@/ui/announcements/AnnouncementDialog";
 import { el } from "@/ui/dom";
 import { modalLayer, openWhatsNew } from "@/ui/events/WhatsNewDialog";
@@ -34,16 +38,30 @@ const linkPoster = (
   },
 });
 
+/**
+ * What the hidden Events button's red number and swords said (rewards to
+ * claim, a wave ready), as a key: the placeholder poster is NEW while it
+ * holds something, and again whenever that changes.
+ */
+const eventsKey = (now: number): string | null => {
+  const claims = claimableCount(eventsFeed() ?? []);
+  const wave = waveMarkDue(now);
+  return claims > 0 || wave ? `events:claim${claims}:wave${wave ? 1 : 0}:${utcDayOf(now)}` : null;
+};
+
 export const placeholderEventsTab: BoardTab = {
   id: "events",
   label: "Events",
   icon: "event",
-  posters: () => [
-    linkPoster("events-page", "Events", "event", "Open the Events page", (ctx) => {
-      const open = boardLink("eventsPage");
-      ctx.close();
-      open?.();
-    }),
+  posters: (ctx) => [
+    {
+      ...linkPoster("events-page", "Events", "event", "Open the Events page", (inner) => {
+        const open = boardLink("eventsPage");
+        inner.close();
+        open?.();
+      }),
+      newKey: eventsKey(ctx.now()),
+    },
   ],
 };
 
