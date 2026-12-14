@@ -78,7 +78,8 @@
   --nb-ink-soft: #6c4a2c;
   --nb-title: #8f2a10;
   --nb-gap: 18px;
-  --nb-row-min: 210px;
+  /* A row never squeezes a poster's content: more posters scroll the cork instead */
+  --nb-row-min: 250px;
   position: absolute;
   inset: 0;
   z-index: 4;
@@ -652,6 +653,7 @@
   .nb-days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .nb-day--last { grid-column: span 2; }
   .nb-poster__title { font-size: 22px; }
+  .nb-starter .checklist__steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 380px) {
@@ -679,6 +681,26 @@
 .nb-link__art { flex: 1 1 auto; display: grid; place-items: center; min-height: 64px; }
 .nb-link__art .nb-icon { width: 72px; height: 72px; filter: drop-shadow(0 3px 3px rgb(0 0 0 / 35%)); }
 
-/* The starter checklist on its poster: the board's title, the list's own steps in a row */
+/* The starter checklist on its poster: the board's title, the steps as four picture tiles (the prototype's) */
 .nb-starter .checklist { background: none; border: 0; box-shadow: none; padding: 0; }
 .nb-starter .checklist__inline-head { display: none; }
+.nb-starter .checklist__steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 0; }
+
+.nb-starter .checklist__step {
+  position: relative;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 4px;
+  min-height: 0;
+  padding: 10px 4px 8px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 45%);
+  text-align: center;
+}
+
+.nb-starter .checklist__picture { width: 48px; height: 48px; object-fit: contain; }
+.nb-starter .checklist__words { flex: none; font: 14px/1.1 var(--font-display); color: var(--nb-ink); }
+.nb-starter .checklist__step--done .checklist__words { color: var(--nb-ink-soft); }
+.nb-starter .checklist__mark { position: absolute; top: 4px; right: 4px; }
+.nb-starter .checklist__mark--open { border-color: rgb(90 50 20 / 45%); color: var(--nb-ink-soft); background: rgb(255 255 255 / 70%); }
+.nb-starter .checklist__join { min-height: 30px; padding-inline: 12px; }

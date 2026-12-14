@@ -379,9 +379,12 @@ export const todayPosters = (ctx: BoardContext): PosterSpec[] => {
   const starter = starterPoster();
   if (starter) posters.push(starter);
   const unlocks = ctx.view?.unlocks ?? [];
-  // "While you were away" spans two columns when nothing sits beside it.
+  // "While you were away" spans two columns when nothing sits beside it. A
+  // new player with the checklist up and nothing to report gets no "All quiet"
+  // poster: the checklist matters more, and the board keeps to two rows.
   const away = awayPoster(ctx, unlocks.length === 0 && starter === null);
-  if (away) posters.push(away);
+  const quiet = (ctx.view?.away.attacks.length ?? 0) + (ctx.view?.away.builds.length ?? 0) === 0;
+  if (away && !(starter !== null && quiet)) posters.push(away);
   for (const unlock of unlocks) posters.push(unlockPoster(unlock));
   return posters;
 };
