@@ -120,8 +120,9 @@ describe("reset clock CSS", () => {
 
   it("the hourglass is the \"?\"'s round twin: same size, same look in every style", () => {
     expect(css).toMatch(/--reset-clock-width: var\(--reset-help-size\);/);
-    expect(tips).toMatch(/:is\(\.guide-help--float, \.reset-clock__button\) \{[^}]*border-radius: 50%;/);
-    expect(skin).toContain(":root[data-skin] :is(.guide-help--float, .reset-clock__button) {");
+    // The outpost's flag (bug #99 round 2) wears the same look after them.
+    expect(tips).toMatch(/:is\(\.guide-help--float, \.reset-clock__button(, \.outpost-bonus__dome)?\) \{[^}]*border-radius: 50%;/);
+    expect(skin).toMatch(/:root\[data-skin\] :is\(\.guide-help--float, \.reset-clock__button(, \.outpost-bonus__dome)?\) \{/);
     // Not a square plate: the skins' plate list paints only its list.
     const plate = skin.slice(skin.indexOf(":root[data-skin] :is(\n  .hud:not(.hud--corner)"));
     const list = plate.slice(0, plate.indexOf("\n) {"));

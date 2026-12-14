@@ -294,11 +294,11 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
         const fanPresses: WindowCase = { ...fan, id: "more-presses", label: "Quick presses on More" };
         await windowStep(page, profile, fanPresses, fanPresses.id, tally, () => checkFanPresses(page, profile));
 
-        // The outpost view's bonus chips at their busiest (OutpostBonus.ts),
-        // put on the sandbox yard's top bar: a sandbox has no outposts.
+        // The outpost view's bonus button and its busiest rows (OutpostBonus.ts),
+        // put on the sandbox yard's row under the top bar: a sandbox has no outposts.
         const outpostBonus: WindowCase = {
           id: "outpost-bonus",
-          label: "Outpost bonus chips",
+          label: "Outpost bonus button",
           panel: ".outpost-bonus",
           items: null,
           optional: true,
@@ -341,8 +341,8 @@ export const defineLayoutSuite = (profileIds: readonly string[]): void => {
           return null;
         });
 
-        // A building's side panel beside the outpost bonus panel (live bug
-        // #99, 13 Dec 2026): the bonus folds out of its way, and back.
+        // A building's side panel beside the outpost bonus (live bug #99,
+        // 13 Dec 2026): its rows shut, and open again beside it, clear of it.
         const bonusBeside: WindowCase = {
           id: "outpost-bonus-beside-panel",
           label: "Outpost bonus beside a building's panel",

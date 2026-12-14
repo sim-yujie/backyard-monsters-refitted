@@ -1,22 +1,44 @@
 /*
- * The outpost view's bonus panel (OutpostBonus.ts, owner 9 Dec 2026: one
- * panel, collapsible, the fold kept for every outpost): under the top bar on
- * the right, its top level with Bob's "?" row on the left (yard-status.css),
- * painted as the HUD's other plates (skin.css). A header ("Outpost bonus"
- * and a chevron) folds it to one line; open, one row per bonus (land,
- * height, neighbours): picture and word on the left, numbers on the right.
- * A tapped row's explanation opens beside the panel, on its left, so it
- * covers neither the zoom rail under it nor the dock.
+ * The outpost view's bonus (OutpostBonus.ts; owner 14 Dec 2026, bug #99
+ * round 2: "can we not use text? Maybe an icon?"): a round flag button in
+ * the row under the top bar on the left, after Bob's "?" and the reset
+ * clock's hourglass, their twin in size and look (tips.css, skin.css),
+ * with the land's painted icon as a small badge. A tap opens the rows (land,
+ * height, neighbours) under the row, where the reset clock's list hangs
+ * (reset-clock.css): picture and word on the left, numbers on the right; a
+ * tapped row's explanation opens under the rows. A building's side panel
+ * docks on the right (or rises from the bottom on a phone), away from both
+ * (live bug #99: the old panel stood where the side panel docks).
  */
 
+:root {
+  /* The button's place in the row: a step after the hourglass. */
+  --outpost-bonus-left: calc(var(--reset-clock-left) + var(--reset-clock-width) + var(--space-2));
+  /* The button's box: the round look's size, and a finger's 44px on a
+     touch screen, the dome centred in it (the box spills 2px round it). */
+  --outpost-bonus-hit: var(--reset-help-size);
+}
+
+@media (pointer: coarse) {
+  :root {
+    --outpost-bonus-hit: max(44px, var(--reset-help-size));
+  }
+}
+
 .hud--corner > .outpost-bonus {
-  position: absolute;
-  top: calc(var(--hud-height) - var(--hud-inset) + var(--space-2));
-  right: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+  position: fixed;
+  top: var(--corner-row-top);
+  left: var(--outpost-bonus-left);
+  width: var(--reset-help-size);
+  height: var(--reset-help-size);
   pointer-events: none;
+}
+
+/* One "?" at a time (tips.css): while a panel's own "?" sends the floating
+   one and the hourglass away, the flag takes the row's first place rather
+   than standing alone two places in. */
+.overlay:has(.panel__titlebar > .guide-help:not([hidden]):not([hidden] *)) .hud--corner > .outpost-bonus {
+  left: var(--corner-row-left);
 }
 
 .outpost-bonus[hidden],
@@ -24,18 +46,115 @@
   display: none;
 }
 
+/* The box a press lands in: the dome's size, or 44px round it on a touch
+   screen, centred on the dome. */
+.outpost-bonus__button {
+  position: absolute;
+  top: calc((var(--reset-help-size) - var(--outpost-bonus-hit)) / 2);
+  left: calc((var(--reset-help-size) - var(--outpost-bonus-hit)) / 2);
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: var(--outpost-bonus-hit);
+  height: var(--outpost-bonus-hit);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* The round look itself is the "?"'s rule (tips.css; skin.css for Modern
+   and Classic), so the three round buttons stay triplets. */
+.outpost-bonus__dome {
+  position: relative;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: var(--reset-help-size);
+  height: var(--reset-help-size);
+}
+
+.outpost-bonus__button:focus-visible {
+  outline: none;
+}
+
+.outpost-bonus__button:focus-visible > .outpost-bonus__dome {
+  outline: 2px solid var(--guide-ring);
+  outline-offset: 2px;
+}
+
+.outpost-bonus__button:hover > .outpost-bonus__dome {
+  filter: brightness(1.06);
+}
+
+/* Open: lit in the accent, as a chosen map tool. */
+.outpost-bonus__button[aria-expanded="true"] > .outpost-bonus__dome {
+  box-shadow:
+    0 0 0 2px var(--colour-accent),
+    var(--shadow-bubble-drop);
+}
+
+.outpost-bonus__flag {
+  width: calc(var(--reset-help-size) - 12px);
+  height: calc(var(--reset-help-size) - 12px);
+}
+
+/* The land's painted icon on the dome's lower right, as a count sits on the
+   dock's buttons: which spring, rocks or grove this outpost stands on. */
+.outpost-bonus__badge {
+  position: absolute;
+  right: -7px;
+  bottom: -5px;
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 70%));
+  pointer-events: none;
+}
+
+/* The status strip (shield, boosts) starts a step after the button instead
+   of under it (reset-clock.css places it after the hourglass). */
+.overlay__layer:has(> .reset-clock:not([hidden])) > .hud--corner:has(> .outpost-bonus) > .hud-status.hud-status {
+  left: calc(var(--outpost-bonus-left) + var(--reset-help-size) + var(--space-2));
+}
+
+/* A phone on its side: the strip already starts after the Events door's
+   place, well right of the button (reset-clock.css). */
+@media (min-width: 621px) and (max-height: 500px) {
+  .overlay__layer:has(> .reset-clock:not([hidden])) > .hud--corner:has(> .outpost-bonus) > .hud-status.hud-status {
+    left: calc(226px + var(--events-door-side-width) + var(--space-2));
+  }
+}
+
+/* ── The rows: under the row, from its left edge, as the reset list ───── */
+
+/* Fixed to the screen (no ancestor of it makes a containing block), at the
+   reset clock's and the status strip's lists' place. */
 .outpost-bonus__panel {
   box-sizing: border-box;
+  position: fixed;
+  top: var(--corner-list-top);
+  left: var(--corner-row-left);
+  z-index: var(--z-popup);
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  padding: 2px 4px 4px;
+  gap: 2px;
+  max-width: calc(100vw - 2 * (var(--hud-inset) + var(--space-2)));
+  max-height: calc(100vh - var(--corner-list-top) - var(--space-2));
+  max-height: calc(100dvh - var(--corner-list-top) - var(--space-2));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
   border: 1px solid var(--colour-border);
   border-radius: var(--radius-md);
   background: var(--colour-surface-raised);
   -webkit-backdrop-filter: var(--blur-panel);
   backdrop-filter: var(--blur-panel);
-  box-shadow: var(--shadow-float);
+  box-shadow: var(--shadow-popup);
   color: var(--colour-text-strong);
   font-family: var(--font-display);
   font-size: var(--text-sm);
@@ -43,40 +162,23 @@
   pointer-events: auto;
 }
 
-/* Folded: the header alone, about as tall as the "?" beside the row (a
-   touch screen keeps its finger's room, below). */
-.outpost-bonus__panel--collapsed {
-  padding-bottom: 2px;
+/* Over the dock's labels and World chat's tab while it is open, as the
+   status strip's list. */
+.hud--corner:has(> .outpost-bonus > .outpost-bonus__panel:not([hidden])) {
+  z-index: var(--z-popup);
 }
 
-.outpost-bonus__panel--collapsed .outpost-bonus__toggle {
-  min-height: 24px;
+.outpost-bonus__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
-/* A building's side panel (the right dock, maproom.css) docks under the
-   panel, not under the top bar where the panel hid its name, its close and
-   its first lines (live bug #99, 13 Dec 2026). While it is open the panel
-   folds to its header (OutpostBonus.ts), so the side panel loses only the
-   header's height; opened again by a tap, the side panel steps further down.
-   `--outpost-bonus-end` is the panel's bottom, measured from the overlay
-   layer's top. A phone's side panel is a sheet from the bottom, clear of
-   the folded header. */
-@media (min-width: 620.02px) {
-  .overlay__layer:has(> .hud--corner > .outpost-bonus:not([hidden])) > .map-dock--right {
-    --side-dock-top: max(
-      calc(var(--hud-height) + var(--space-4)),
-      calc(var(--outpost-bonus-end, 0px) + var(--space-2))
-    );
-
-    top: var(--side-dock-top);
-    max-height: calc(100vh - var(--side-dock-top) - var(--space-4));
-    max-height: calc(100dvh - var(--side-dock-top) - var(--space-4));
-  }
+.outpost-bonus__line,
+.outpost-bonus__close {
+  -webkit-tap-highlight-color: transparent;
 }
 
-/* ── The header: the outpost flag, "Outpost bonus", the chevron ───────── */
-
-.outpost-bonus__toggle,
 .outpost-bonus__line {
   position: relative;
   box-sizing: border-box;
@@ -94,53 +196,6 @@
   cursor: pointer;
 }
 
-.outpost-bonus__toggle {
-  gap: 6px;
-  min-height: calc(var(--reset-help-size) - 6px);
-  padding: 0 4px;
-  color: var(--colour-text);
-}
-
-.outpost-bonus__flag {
-  flex: none;
-  width: 22px;
-  height: 22px;
-}
-
-.outpost-bonus__heading {
-  flex: 1 1 auto;
-  text-box: trim-both cap alphabetic;
-}
-
-.outpost-bonus__chevron {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  margin-left: 6px;
-  transform: rotate(180deg);
-  transition: transform 160ms ease;
-}
-
-.outpost-bonus__panel--collapsed .outpost-bonus__chevron {
-  transform: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .outpost-bonus__chevron {
-    transition: none;
-  }
-}
-
-/* ── The rows: one per bonus ───────────────────────────────────────────── */
-
-.outpost-bonus__body {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding-top: 2px;
-  border-top: 1px solid var(--colour-border);
-}
-
 .outpost-bonus__line {
   justify-content: space-between;
   gap: 12px;
@@ -148,29 +203,25 @@
   padding: 0 6px 0 4px;
 }
 
-/* A finger's room on a touch screen (owner's rule: 44px), the header too. */
+/* A finger's room on a touch screen (owner's rule: 44px). */
 @media (pointer: coarse) {
-  .outpost-bonus__line,
-  .outpost-bonus__toggle,
-  .outpost-bonus__panel--collapsed .outpost-bonus__toggle {
+  .outpost-bonus__line {
     min-height: 44px;
   }
 }
 
-/* On a computer or an iPad the open panel keeps one width, whatever the
-   land (open ground's row is shorter than Rocks'). */
+/* On a computer or an iPad the rows keep one width, whatever the land
+   (open ground's row is shorter than Rocks'). */
 @media (min-width: 620.02px) and (min-height: 500.02px) {
-  .outpost-bonus__panel:not(.outpost-bonus__panel--collapsed) {
-    min-width: 320px;
+  .outpost-bonus__panel {
+    width: min(320px, calc(100vw - 2 * (var(--hud-inset) + var(--space-2))));
   }
 }
 
-.outpost-bonus__toggle:hover,
 .outpost-bonus__line:hover {
   background: rgb(255 255 255 / 8%);
 }
 
-.outpost-bonus__toggle:focus-visible,
 .outpost-bonus__line:focus-visible {
   outline: 2px solid var(--guide-ring);
   outline-offset: -2px;
@@ -261,30 +312,38 @@
   text-box: trim-both cap alphabetic;
 }
 
-/* ── The explanation: left of the panel, level with the tapped row ────── */
+/* ── The explanation: under the rows, in the same plate ──────────────── */
 
 .outpost-bonus__list {
-  position: absolute;
-  top: var(--outpost-bonus-at, 0px);
-  right: calc(100% + var(--space-2));
-  box-sizing: border-box;
-  width: min(280px, calc(100vw - 2 * (var(--hud-inset) + var(--space-2))));
-  padding: var(--space-2) var(--space-3) var(--space-3);
-  border: 1px solid var(--colour-border);
-  border-radius: var(--radius-md);
-  background: var(--colour-surface-raised);
-  -webkit-backdrop-filter: var(--blur-panel);
-  backdrop-filter: var(--blur-panel);
-  box-shadow: var(--shadow-popup);
+  margin-top: 2px;
+  padding: var(--space-2) var(--space-2) var(--space-1);
+  border-top: 1px solid var(--colour-border);
   color: var(--colour-text);
+  font-family: var(--font-body);
   font-size: var(--text-sm);
   line-height: 1.3;
-  pointer-events: auto;
+  white-space: normal;
 }
 
-/* Over the dock's labels while it is open, as the status strip's list. */
-.hud--corner:has(> .outpost-bonus .outpost-bonus__list:not([hidden])) {
-  z-index: var(--z-popup);
+/* On a phone the rows are icons alone: the explanation keeps the rows'
+   width (the panel is as wide as its rows), at least room for its words. */
+@media (max-width: 620px), (max-height: 500px) {
+  .outpost-bonus__panel:has(> .outpost-bonus__list:not([hidden])) {
+    width: min(300px, calc(100vw - 2 * (var(--hud-inset) + var(--space-2))));
+  }
+}
+
+/* A phone on its side has no height for the rows and the explanation: the
+   explanation stands in the rows' place, and a tap on it brings them back. */
+@media (max-height: 500px) {
+  .outpost-bonus__panel:has(> .outpost-bonus__list:not([hidden])) > .outpost-bonus__body {
+    display: none;
+  }
+
+  .outpost-bonus__panel > .outpost-bonus__list {
+    margin-top: 0;
+    border-top: 0;
+  }
 }
 
 .outpost-bonus__title {
@@ -402,76 +461,3 @@
   }
 }
 
-/* The plate paints its frame a pixel or two outside the box (skin.css):
-   in by as much, so the frame's right edge is the account pill's. */
-:root[data-skin] .hud--corner > .outpost-bonus {
-  right: 2px;
-}
-
-/* A phone on its side: the zoom rail hangs from the bar on the right
-   (yard-hud.css) and the big Build button sits under it, so the panel
-   stands left of both (the open panel reaches Build's top): 80px in. */
-@media (min-width: 620.02px) and (max-height: 500px) {
-  :root .hud--corner > .outpost-bonus.outpost-bonus {
-    right: 80px;
-  }
-
-  /* Level with the panel's top, whichever row: lower, it would reach the dock. */
-  .outpost-bonus__list {
-    top: 0;
-  }
-}
-
-/* A screen too short for the open panel above the zoom rail, which is
-   centred on the right edge (an iPad on its side with Safari's bars, a small
-   laptop, a zoomed page): the panel stands left of the rail, its 70px and a
-   step. */
-@media (min-width: 620.02px) and (min-height: 500.02px) and (max-height: 760px) {
-  :root .hud--corner > .outpost-bonus.outpost-bonus {
-    right: calc(70px + var(--space-2));
-  }
-}
-
-/* A touch screen's rows are taller (44px), so the open panel reaches the
-   rail on any screen under about 820px (an iPad on its side, iPad Split
-   View): left of the rail there too. */
-@media (pointer: coarse) and (min-width: 620.02px) and (min-height: 500.02px) and (max-height: 820px) {
-  :root .hud--corner > .outpost-bonus.outpost-bonus {
-    right: calc(70px + var(--space-2));
-  }
-}
-
-/* A narrow screen that is not a phone (iPad Split View, a small iPad
-   upright): left of the panel the explanation would cover World chat, so it
-   hangs under the panel instead, clear of the zoom rail on the right edge
-   (its 70px and a step). */
-@media (min-width: 620.02px) and (max-width: 900px) and (min-height: 500.02px) {
-  .outpost-bonus__list {
-    top: calc(100% + var(--space-2));
-    right: calc(70px + var(--space-2));
-  }
-}
-
-/* ...unless the panel already stands left of the rail: then on its own
-   right edge. */
-@media (pointer: coarse) and (min-width: 620.02px) and (max-width: 900px) and (min-height: 500.02px) and (max-height: 820px),
-  (pointer: fine) and (min-width: 620.02px) and (max-width: 900px) and (min-height: 500.02px) and (max-height: 760px) {
-  .outpost-bonus__list {
-    right: 0;
-  }
-}
-
-/* An upright phone has no room left of the panel, and under it the
-   explanation would reach the dock on a short one (390x664): it opens over
-   the panel itself, from its top, and a tap on it shuts it. */
-@media (max-width: 620px) {
-  .outpost-bonus__list {
-    top: 0;
-    right: 0;
-    /* The panel's own width: wider, it would reach the hourglass. */
-    width: 100%;
-    max-height: calc(100vh - var(--hud-height) - 16px);
-    max-height: calc(100dvh - var(--hud-height) - 16px);
-    overflow-y: auto;
-  }
-}

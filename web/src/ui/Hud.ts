@@ -2,7 +2,6 @@ import { HudStatus } from "./yard/HudStatus";
 import type { SettingsPlace } from "@/app/settingsReopen";
 import { OutpostBonus, outpostBonusModel } from "./yard/OutpostBonus";
 import { classicLook } from "@/game/classicLook";
-import { outpostBonusCollapsed, setOutpostBonusCollapsed } from "./yard/outpostBonusSetting";
 import { tutTarget, TutTarget } from "@/game/guide/targets";
 import { setAvatar } from "@/api/account";
 import { getSession } from "@/api/auth";
@@ -326,7 +325,7 @@ export class Hud {
   private unsubscribeYard: (() => void) | null = null;
   /** Protection time, level bar and running boosts under the corner bar. */
   private status: HudStatus | null = null;
-  /** The own outpost's bonus chips under the bar's right end (`OutpostBonus.ts`). */
+  /** The own outpost's bonus button in the row under the bar (`OutpostBonus.ts`). */
   private outpostBonus: OutpostBonus | null = null;
   private readonly workers: HTMLElement;
   private readonly workersButton: HTMLButtonElement;
@@ -791,12 +790,7 @@ export class Hud {
         this.element.append(this.status.element);
         const bonus = outpostBonusModel(binding.store.yard);
         if (bonus) {
-          // Folded or open: one choice for every outpost, kept on the account.
-          this.outpostBonus = new OutpostBonus(bonus, {
-            collapsed: outpostBonusCollapsed(binding.store.save.outpostbonuscollapsed),
-            classic: classicLook(),
-            onCollapse: (collapsed) => void setOutpostBonusCollapsed(collapsed),
-          });
+          this.outpostBonus = new OutpostBonus(bonus, { classic: classicLook() });
           this.element.append(this.outpostBonus.element);
         }
       }

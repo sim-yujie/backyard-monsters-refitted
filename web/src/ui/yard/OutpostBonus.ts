@@ -9,24 +9,24 @@ import type { Yard } from "@/game/yard/yardModel";
 import "@/ui/styles/outpost-bonus.css";
 
 /**
- * The outpost view's bonus panel (owner, 9 Dec 2026: "some indicator of how
- * much bonus resource production etc"; then "collapsible + one panel rather
- * than 3", the fold kept for every outpost): under the top bar on the
- * right, one panel with a header that folds it and one row per thing the
- * outpost's map cell gives it, as painted icons and numbers, the map
- * pop-up's own (`landFeatureRow.ts`, `groundBonus.ts`, `neighbourBonusChip.ts`):
+ * The outpost view's bonus (owner, 9 Dec 2026: "some indicator of how much
+ * bonus resource production etc"; 14 Dec, bug #99 round 2: an icon, not a
+ * text header, "precious screen real estate for mobile"): a round flag
+ * button in the row under the top bar on the left (`OutpostBonus` below)
+ * that opens one row per thing the outpost's map cell gives it, as painted
+ * icons and numbers, the map pop-up's own (`landFeatureRow.ts`,
+ * `groundBonus.ts`, `neighbourBonusChip.ts`):
  *
- *   [flag]   Outpost bonus                                 [^]
+ *   (?) (hourglass) (flag)
  *   [rocks]  Rocks       [heart] +10%  [damage] +10%  [pebbles] +25%
  *   [hill]   Height                    [tower] +38%   [income] −28%
  *   [shield] Neighbours                               +11%
  *
  * Only on the player's own outpost: the main yard and the Inferno have none
  * of these. A phone drops the rows' words (icons and numbers). A tap on a
- * row opens that row's explanation beside the panel, each number with its
+ * row opens that row's explanation under the rows, each number with its
  * icon and its words (Codex stand-in's critique: the icons alone are hard to
- * decode); a tap elsewhere, a second tap or Escape shuts it. Folded or open
- * is one choice for every outpost (`outpostBonusSetting.ts`).
+ * decode); a tap elsewhere, a second tap or Escape shuts it.
  */
 
 type PartKey = "land" | "height" | "neighbours";
@@ -223,137 +223,111 @@ const infoMark = (): SVGSVGElement => {
   return svg;
 };
 
-/** A small chevron in the text colour: down while folded, up while open. */
-const chevron = (): SVGSVGElement => {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("class", "outpost-bonus__chevron");
-  svg.setAttribute("viewBox", "0 0 16 16");
-  svg.setAttribute("aria-hidden", "true");
-  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  path.setAttribute("d", "M3.5 6 8 10.5 12.5 6");
-  path.setAttribute("fill", "none");
-  path.setAttribute("stroke", "currentColor");
-  path.setAttribute("stroke-width", "2.4");
-  path.setAttribute("stroke-linecap", "round");
-  path.setAttribute("stroke-linejoin", "round");
-  svg.append(path);
-  return svg;
-};
-
 export interface OutpostBonusOptions {
-  /** Folded to its header at first (the account's choice, `outpostBonusSetting.ts`). */
-  readonly collapsed?: boolean;
-  /** The flag beside "Outpost bonus": the Classic look's own. */
+  /** The flag on the button: the Classic look's own. */
   readonly classic?: boolean;
-  /** Told each fold and unfold, to keep it for every outpost. */
-  readonly onCollapse?: (collapsed: boolean) => void;
 }
 
-/** The header's words. */
+/** What the button says to a screen reader and on hover (no words on the screen). */
 export const OUTPOST_BONUS_TITLE = "Outpost bonus";
 
 let nextId = 0;
-
-/** Where the panel ends, from the overlay layer's top, for the notice dock (`placeNotices`). */
-const NOTICE_CLEARANCE = "--outpost-bonus-bottom";
-
-/**
- * Where the panel ends, from the overlay layer's top, at every size: a
- * building's side panel docks under it (outpost-bonus.css, bug #99).
- */
-const DOCK_CLEARANCE = "--outpost-bonus-end";
 
 /** The yard's right dock, where a building's side panel opens (YardScene). */
 const SIDE_DOCK = ":scope > .map-dock--right";
 
 /**
- * One panel (owner, 9 Dec 2026: "collapsible + one panel rather than 3"):
- * a header that folds and unfolds it ("Outpost bonus" and a chevron), and
- * under it one row per bonus. A tap on a row opens its explanation beside
- * the panel.
+ * A round flag button in the row under the top bar on the left, after Bob's
+ * "?" and the reset clock's hourglass, their twin in size and look (owner,
+ * 14 Dec 2026, bug #99 round 2: "can we not use text? Maybe an icon? Its
+ * occupying precious screen real estate for mobile"). A small badge on it
+ * is the outpost's land (the goo spring, the rocks); none on open ground.
+ * A tap opens the bonus rows under the row, where the reset clock's and the
+ * status strip's lists hang; a tap on a row opens its explanation under
+ * the rows. A tap elsewhere, Escape, or a building's side panel opening
+ * shuts it: the building panels dock on the right (or rise from the
+ * bottom on a phone), so the two never meet.
  */
 export class OutpostBonus {
   readonly element: HTMLElement;
 
+  private readonly button: HTMLButtonElement;
   private readonly panel: HTMLElement;
-  private readonly toggleButton: HTMLButtonElement;
-  private readonly body: HTMLElement;
   private readonly lines = new Map<PartKey, HTMLButtonElement>();
   private readonly cards = new Map<PartKey, HTMLElement>();
   private readonly list: HTMLElement;
-  private readonly onCollapse: ((collapsed: boolean) => void) | undefined;
   private openFor: PartKey | null = null;
-  private folded: boolean;
-  /** The overlay layer told where the panel ends (`placeNotices`), to clear it again. */
-  private noticeLayer: HTMLElement | null = null;
-  private readonly sizeWatch: ResizeObserver | null =
-    typeof ResizeObserver === "function" ? new ResizeObserver(() => this.placeNotices()) : null;
-  private readonly onWindowResize = (): void => this.placeNotices();
-  /** Sees a building's side panel come and go in the right dock (and the dock itself made). */
+  private shown = false;
+  /** Sees a building's side panel open in the right dock (and the dock itself made). */
   private readonly dockWatch: MutationObserver | null =
-    typeof MutationObserver === "function" ? new MutationObserver(() => this.watchDock()) : null;
+    typeof MutationObserver === "function"
+      ? new MutationObserver((records) => {
+          const opened = records.some((record) => record.target === this.watchedDock && record.addedNodes.length > 0);
+          if (opened) this.hide();
+          this.watchDock();
+        })
+      : null;
+  private watchedLayer: HTMLElement | null = null;
   private watchedDock: HTMLElement | null = null;
-  /** Whether a building's side panel is open beside the panel. */
-  private panelBeside = false;
-  /** Folded for a building's side panel, not by the player: opens again as that panel shuts. */
-  private foldedForPanel = false;
 
   private readonly onDocumentDown = (event: Event): void => {
     if (event.target instanceof Node && this.element.contains(event.target)) return;
-    this.close();
+    this.hide();
   };
 
   private readonly onKey = (event: KeyboardEvent): void => {
-    if (event.key !== "Escape" || this.openFor === null) return;
-    const opener = this.lines.get(this.openFor);
-    this.close();
-    opener?.focus();
+    if (event.key !== "Escape") return;
+    this.hide();
+    this.button.focus();
   };
 
   constructor(model: OutpostBonusModel, options: OutpostBonusOptions = {}) {
     const id = ++nextId;
+    const panelId = `outpost-bonus-panel-${id}`;
     const listId = `outpost-bonus-list-${id}`;
-    const bodyId = `outpost-bonus-body-${id}`;
-    this.onCollapse = options.onCollapse;
-    this.folded = options.collapsed === true;
 
     this.element = make("div", "outpost-bonus");
-    this.panel = make("div", "outpost-bonus__panel");
-    this.panel.setAttribute("role", "group");
-    this.panel.setAttribute("aria-label", "This outpost's bonuses");
 
-    const parts = outpostBonusParts(model);
-    this.toggleButton = document.createElement("button");
-    this.toggleButton.type = "button";
-    this.toggleButton.className = "outpost-bonus__toggle";
-    this.toggleButton.setAttribute("aria-controls", bodyId);
-    this.toggleButton.append(
+    this.button = document.createElement("button");
+    this.button.type = "button";
+    this.button.className = "outpost-bonus__button";
+    this.button.setAttribute("aria-controls", panelId);
+    this.button.setAttribute("aria-expanded", "false");
+    this.button.setAttribute("aria-label", OUTPOST_BONUS_TITLE);
+    this.button.title = OUTPOST_BONUS_TITLE;
+    const dome = make("span", "outpost-bonus__dome");
+    dome.append(
       gameIcon(options.classic ? "outpostclassic" : "outpost", {
-        size: 24,
+        size: 32,
         decorative: true,
         className: "outpost-bonus__flag",
       }),
-      make("span", "outpost-bonus__heading", OUTPOST_BONUS_TITLE),
-      chevron(),
     );
-    this.toggleButton.addEventListener("click", () => {
-      // The player's own fold or unfold wins over the side panel's.
-      this.foldedForPanel = false;
-      this.setCollapsed(!this.folded, true);
-    });
+    const badge = pictureOf("land", model);
+    if (badge) {
+      badge.classList.replace("outpost-bonus__picture", "outpost-bonus__badge");
+      dome.append(badge);
+    }
+    this.button.append(dome);
+    this.button.addEventListener("click", () => (this.shown ? this.hide() : this.show()));
 
-    this.body = make("div", "outpost-bonus__body");
-    this.body.id = bodyId;
+    this.panel = make("div", "outpost-bonus__panel");
+    this.panel.id = panelId;
+    this.panel.setAttribute("role", "group");
+    this.panel.setAttribute("aria-label", "This outpost's bonuses");
+    this.panel.hidden = true;
+
+    const body = make("div", "outpost-bonus__body");
 
     this.list = make("div", "outpost-bonus__list");
     this.list.id = listId;
     this.list.setAttribute("role", "region");
     this.list.setAttribute("aria-live", "polite");
     this.list.hidden = true;
-    // A tap on the explanation shuts it too: on an upright phone it covers the panel.
+    // A tap on the explanation shuts it.
     this.list.addEventListener("click", () => this.close());
 
-    for (const part of parts) {
+    for (const part of outpostBonusParts(model)) {
       const line = document.createElement("button");
       line.type = "button";
       line.className = `outpost-bonus__line outpost-bonus__line--${part.key}`;
@@ -371,8 +345,7 @@ export class OutpostBonus {
       head.append(...(picture ? [picture] : []), make("span", "outpost-bonus__label", word));
       const numbers = make("span", "outpost-bonus__numbers");
       if (part.key === "neighbours") {
-        // One number for two things (Codex stand-in, round 3): the heart and
-        // the claw beside it, as the explanation lists them.
+        // One number for two things: the heart and the claw beside it, as the explanation lists them.
         const pair = make("span", "outpost-bonus__pair");
         pair.append(
           gameIcon("health", { size: 24, decorative: true }),
@@ -386,7 +359,7 @@ export class OutpostBonus {
       line.append(head, numbers, infoMark());
       line.addEventListener("click", () => this.toggle(part.key));
       this.lines.set(part.key, line);
-      this.body.append(line);
+      body.append(line);
 
       // The explanation: the title, each number with its icon and words, a line.
       const card = make("div", "outpost-bonus__card");
@@ -426,81 +399,33 @@ export class OutpostBonus {
       this.list.append(card);
     }
 
-    this.panel.append(this.toggleButton, this.body);
-    this.element.append(this.panel, this.list);
-    this.setCollapsed(this.folded, false);
-    // It sees the panel once it is on the screen, and again as it folds or unfolds.
-    this.sizeWatch?.observe(this.panel);
-    window.addEventListener("resize", this.onWindowResize);
+    this.panel.append(body, this.list);
+    this.element.append(this.button, this.panel);
   }
 
   /**
-   * Keeps the yard's notices (the repair banner, the empty outpost's Kits
-   * hint, wild monsters) off the panel: where the notice dock's column
-   * crosses the panel's (an upright phone or iPad: the banner sat over the
-   * Height and Neighbours rows, which then took no tap, layout check 9 Dec
-   * 2026), the overlay layer gets `--outpost-bonus-bottom`, and the dock
-   * hangs under the panel (yard-hud.css). Wider screens keep the dock where
-   * it was.
-   */
-  private placeNotices(): void {
-    const layer = this.element.isConnected ? this.element.closest<HTMLElement>(".overlay__layer") : null;
-    if (layer !== this.noticeLayer) {
-      this.noticeLayer?.style.removeProperty(NOTICE_CLEARANCE);
-      this.noticeLayer?.style.removeProperty(DOCK_CLEARANCE);
-      this.noticeLayer = layer;
-      this.dockWatch?.disconnect();
-      if (layer) this.dockWatch?.observe(layer, { childList: true });
-      this.watchDock();
-    }
-    if (!layer) return;
-    const panel = this.panel.getBoundingClientRect();
-    const end = Math.ceil(panel.bottom - layer.getBoundingClientRect().top);
-    if (panel.height > 0) layer.style.setProperty(DOCK_CLEARANCE, `${end}px`);
-    else layer.style.removeProperty(DOCK_CLEARANCE);
-    const dock = layer.querySelector<HTMLElement>(":scope > .yard-notices")?.getBoundingClientRect();
-    const crosses = dock !== undefined && panel.height > 0 && dock.left < panel.right && dock.right > panel.left;
-    if (!crosses) {
-      layer.style.removeProperty(NOTICE_CLEARANCE);
-      return;
-    }
-    layer.style.setProperty(NOTICE_CLEARANCE, `${end}px`);
-  }
-
-  /**
-   * Live bug #99 (13 Dec 2026): a building's side panel opened on the right,
-   * under the open panel, which hid its name, its close and its first lines.
-   * While one is open the panel folds to its header (a fold of the moment,
-   * not kept on the account) and the side panel docks under that header
-   * (outpost-bonus.css); as it shuts, the panel opens again. A tap on the
-   * header still opens it beside the side panel, which then docks lower.
+   * Live bug #99 (13 Dec 2026): a building's side panel opened under the
+   * bonus panel, which hid its name, its close and its first lines. The
+   * bonus is a button now, away from the side panels; its rows shut as a
+   * side panel opens (the observer above), so a phone's bottom sheet never
+   * has them over it. This keeps the observer on the layer and its dock.
    */
   private watchDock(): void {
-    const dock = this.noticeLayer?.querySelector<HTMLElement>(SIDE_DOCK) ?? null;
-    if (dock !== this.watchedDock) {
-      if (this.watchedDock) {
-        // MutationObserver has no unobserve: start again on the layer and the new dock.
-        this.dockWatch?.disconnect();
-        if (this.noticeLayer) this.dockWatch?.observe(this.noticeLayer, { childList: true });
-      }
+    const layer = this.element.isConnected ? this.element.closest<HTMLElement>(".overlay__layer") : null;
+    const dock = layer?.querySelector<HTMLElement>(SIDE_DOCK) ?? null;
+    if (layer !== this.watchedLayer || dock !== this.watchedDock) {
+      // MutationObserver has no unobserve: start again on the layer and the dock.
+      this.dockWatch?.disconnect();
+      this.watchedLayer = layer;
       this.watchedDock = dock;
+      if (layer) this.dockWatch?.observe(layer, { childList: true });
       if (dock) this.dockWatch?.observe(dock, { childList: true });
-    }
-    const beside = dock !== null && dock.childElementCount > 0;
-    if (beside === this.panelBeside) return;
-    this.panelBeside = beside;
-    if (beside && !this.folded) {
-      this.foldedForPanel = true;
-      this.setCollapsed(true, false);
-    } else if (!beside && this.foldedForPanel) {
-      this.foldedForPanel = false;
-      if (this.folded) this.setCollapsed(false, false);
     }
   }
 
-  /** Whether the panel is folded to its header. */
-  get collapsed(): boolean {
-    return this.folded;
+  /** Whether the bonus rows are open. */
+  get expanded(): boolean {
+    return this.shown;
   }
 
   /** Which row's explanation is open, or null. */
@@ -508,17 +433,26 @@ export class OutpostBonus {
     return this.openFor;
   }
 
-  /** Folds or unfolds the panel; `tell` passes the choice on, to keep for every outpost. */
-  setCollapsed(collapsed: boolean, tell: boolean): void {
-    this.folded = collapsed;
-    if (collapsed) this.close();
-    this.body.hidden = collapsed;
-    this.panel.classList.toggle("outpost-bonus__panel--collapsed", collapsed);
-    this.toggleButton.setAttribute("aria-expanded", String(!collapsed));
-    const label = collapsed ? `${OUTPOST_BONUS_TITLE}: show` : `${OUTPOST_BONUS_TITLE}: hide`;
-    this.toggleButton.setAttribute("aria-label", label);
-    this.toggleButton.title = label;
-    if (tell) this.onCollapse?.(collapsed);
+  /** Opens the bonus rows under the button. */
+  show(): void {
+    if (this.shown) return;
+    this.watchDock();
+    this.shown = true;
+    this.panel.hidden = false;
+    this.button.setAttribute("aria-expanded", "true");
+    document.addEventListener("pointerdown", this.onDocumentDown, true);
+    document.addEventListener("keydown", this.onKey);
+  }
+
+  /** Shuts the bonus rows (and an open explanation). */
+  hide(): void {
+    if (!this.shown) return;
+    this.close();
+    this.shown = false;
+    this.panel.hidden = true;
+    this.button.setAttribute("aria-expanded", "false");
+    document.removeEventListener("pointerdown", this.onDocumentDown, true);
+    document.removeEventListener("keydown", this.onKey);
   }
 
   toggle(key: PartKey): void {
@@ -526,20 +460,12 @@ export class OutpostBonus {
       this.close();
       return;
     }
-    if (this.folded) return;
-    const wasOpen = this.openFor !== null;
+    if (!this.shown) return;
     this.openFor = key;
     for (const [part, line] of this.lines) line.setAttribute("aria-expanded", String(part === key));
     for (const [part, card] of this.cards) card.hidden = part !== key;
-    const line = this.lines.get(key);
-    // Beside the tapped row (outpost-bonus.css): its top within the panel.
-    this.list.style.setProperty("--outpost-bonus-at", `${(line?.offsetTop ?? 0) + this.panel.offsetTop}px`);
     this.list.setAttribute("aria-label", this.cards.get(key)?.querySelector(".outpost-bonus__title")?.textContent ?? "");
     this.list.hidden = false;
-    if (!wasOpen) {
-      document.addEventListener("pointerdown", this.onDocumentDown, true);
-      document.addEventListener("keydown", this.onKey);
-    }
   }
 
   close(): void {
@@ -547,19 +473,13 @@ export class OutpostBonus {
     this.openFor = null;
     this.list.hidden = true;
     for (const line of this.lines.values()) line.setAttribute("aria-expanded", "false");
-    document.removeEventListener("pointerdown", this.onDocumentDown, true);
-    document.removeEventListener("keydown", this.onKey);
   }
 
   destroy(): void {
-    this.close();
-    this.sizeWatch?.disconnect();
+    this.hide();
     this.dockWatch?.disconnect();
+    this.watchedLayer = null;
     this.watchedDock = null;
-    window.removeEventListener("resize", this.onWindowResize);
-    this.noticeLayer?.style.removeProperty(NOTICE_CLEARANCE);
-    this.noticeLayer?.style.removeProperty(DOCK_CLEARANCE);
-    this.noticeLayer = null;
     this.element.remove();
   }
 }
