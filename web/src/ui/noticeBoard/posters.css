@@ -462,7 +462,7 @@
 .nb-big__art .nb-painted__line2 { font-size: 36px; }
 .nb-big__art--template .nb-painted__title { position: absolute; top: 12px; left: 0; right: 0; margin: 0; }
 .nb-big__art--template .nb-ev__band-monster { width: 34%; height: auto; max-height: 45%; }
-.nb-big__art--template .nb-ev__band-icon, .nb-big__art--template .nb-ev__band-pic { width: 30%; height: auto; max-width: 180px; max-height: 50%; }
+.nb-big__art--template .nb-ev__band-icon, .nb-big__art--template .nb-ev__band-pic { width: 90%; height: auto; max-width: 180px; max-height: 60%; }
 .nb-big__art--template .nb-ev__band-boss { height: 60%; }
 .nb-big__art--template .nb-ev__band-middle { flex: 0 0 34%; align-content: center; justify-items: center; }
 
@@ -600,11 +600,10 @@
 .nb-big__art--template > .nb-ev__band { align-items: center; }
 .nb-big__art--template .nb-ev__band-monster { transform: none; max-height: 40%; }
 
-/* Phones: each poster fills the board's height, its pictures and figures bigger. */
+/* Phones: bigger pictures and figures (the poster sits in the middle of the cork, as on Today). */
 @media (max-width: 620px) {
-  .nb:is([data-tab="events"], [data-tab="news"]) .nb__slot > .nb-poster { height: 100%; }
-  .nb:is([data-tab="events"], [data-tab="news"]) .nb-poster__body { height: 100%; justify-content: space-evenly; }
-  .nb-ev__band { height: 130px; }
+  .nb-ev__band { height: 150px; }
+  .nb-paper .nb-paper__lead { min-height: 190px; }
   .nb-ev__band-monster { width: 84px; height: 84px; }
   .nb-ev__band-icon { width: 88px; height: 88px; }
   .nb-poster .events-reward__figure { font-size: 17px; }
