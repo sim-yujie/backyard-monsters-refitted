@@ -1,0 +1,11 @@
+Generate an image using your image generation tool (one image only, portrait 1024x1536). Save the final PNG as poster.png in the current working directory.
+
+What: a painted EVENT POSTER for the game Backyard Monsters (the CLASSIC, 2009 Flash look), announcing the "Brukkarg War" event. It will be pinned on a wooden notice board in the game. The game will add the lettering itself, so the picture must contain NO text, NO letters, NO numbers, NO logos.
+
+Scene: Brukkarg, the huge mossy tree-stump monster (EXACTLY the creature in the reference "brukkarg-both.png", RIGHT = Classic version: darker brown bark body under dense dark green moss, orange eyes, a gaping fanged mouth, white water lilies and a lily pad, a small blue bird on a twig on his head, a big log with rusty nails over his shoulder) stomps forward toward the viewer out of a dark red swamp, raising his nailed log. Behind and below him, a marching horde of small monsters (a red eyeball on goo, a green slime blob, a pink spiky ball, a spiked metal tank) charges toward the viewer. Burning torches and a torn green war banner on poles behind. Dark blood-red sky, swamp mist.
+
+Composition: Brukkarg big and centred, filling the middle and lower two thirds. Leave the TOP 22% of the picture as calmer dark red sky with no important detail, so a title can be printed there. The bottom 12% can be the dark swamp ground with the horde, fairly calm, for a date line.
+
+Style: the CLASSIC look, matching the BOTTOM (smaller, darker) banner in "brukwar-banners.png" and the right Brukkarg: a late-2000s pre-rendered 3D game look: soft, slightly grainy and dusty, muted and darker colours, near-black shadow sides, many small surface details, no thick outlines, warm dim lighting. Not glossy, not cartoon-clean.
+
+No text anywhere. No border or frame painted (the game adds the frame).

@@ -22,6 +22,7 @@ import "./plugins/hatchWalkOut";
 import "./plugins/inferno";
 import "./plugins/pit";
 import "./plugins/korath";
+import "./plugins/noticeBoardProto";
 import "./plugins/quests";
 import "./plugins/raid";
 import "./plugins/resetClock";
