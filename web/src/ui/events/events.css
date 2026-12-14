@@ -1811,7 +1811,18 @@
   --events-welcome-open-ink: #2b1700;
 }
 
+/* The Rookie Pass (rookiePassCard.ts) is drawn as the Frontier Pass is. */
+.events-card--rookie {
+  --events-welcome-ready: #ffb347;
+  --events-welcome-open-ink: #2b1700;
+}
+
 :root[data-skin="flash"] .events-card--mr2-welcome {
+  --events-welcome-ready: #c86a00;
+  --events-welcome-open-ink: #fff;
+}
+
+:root[data-skin="flash"] .events-card--rookie {
   --events-welcome-ready: #c86a00;
   --events-welcome-open-ink: #fff;
 }
@@ -2270,6 +2281,14 @@
     border-bottom: 1px solid var(--colour-border-subtle);
   }
 
+  /* The Rookie Pass and the starter checklist (inline) across the top too. */
+  .events-page > .events-card--rookie,
+  .events-page > .events-card--checklist {
+    grid-column: 1 / -1;
+    padding-bottom: var(--space-5);
+    border-bottom: 1px solid var(--colour-border-subtle);
+  }
+
   /* Coming up at the side: a line between it and the main column. */
   .events-page--side > .events-upcoming {
     padding-left: var(--space-5);
@@ -2359,4 +2378,34 @@
 .events-krallen__aura-note--first {
   color: var(--colour-warning);
   font-weight: 700;
+}
+
+/* ── The Rookie Pass (rookiePassCard.ts) ── */
+
+/* An upright phone: the Rookie Pass's coupon row is narrow, so today's state
+   goes on its own line under the name and figures, not squeezed beside them. */
+@media screen and (max-width: 620px) {
+  .events-rookie__coupon {
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+  }
+
+  .events-rookie__coupon > .events-welcome__state {
+    flex-basis: 100%;
+    max-width: none;
+    justify-content: flex-start;
+    padding-left: calc(36px + var(--space-2));
+    text-align: start;
+  }
+}
+
+/* The Rookie Pass's Claim: the stopwatch beside the words, one line. */
+.events-claim.events-rookie__claim {
+  flex-direction: row;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.events-rookie__claim > .game-icon {
+  flex: none;
 }
