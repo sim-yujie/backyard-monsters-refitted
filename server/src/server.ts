@@ -46,10 +46,12 @@ import { startReplayWorkerWatch } from "./services/base/combat/replayWorkerWatch
 import { warmReplayPool } from "./services/base/combat/replayRunner.js";
 import { startInfernoPlayerFinaliser } from "./services/inferno/infernoPlayerFinalise.js";
 import { startRetentionSweep } from "./services/privacy/retention.js";
+import { startTutorialStuckCheck } from "./services/onboarding/tutorialStuck.js";
 import { flushPlayCounters, startPlayRecorder } from "./services/suspicious/playStore.js";
 import { startSuspiciousScan } from "./services/suspicious/scan.js";
 import { playerWatchTracker } from "./middleware/playerWatch.js";
 import { flushMouseCounts, startMouseCounts } from "./services/watch/mouseCounts.js";
+import { pageSorter } from "./services/watch/noNote.js";
 import { setWatchFeedDeps } from "./services/watch/watchFeed.js";
 import { startWatchState } from "./services/watch/watchState.js";
 import { startAllianceProgress } from "./services/alliance/progressFeed.js";
@@ -66,6 +68,8 @@ import { redisActivityRecorder, setActivityRecorder } from "./services/stats/act
 import { frostmawDevClock } from "./config/FrostmawDevClock.js";
 import { getDailySummary, startDailyStats } from "./services/stats/dailyStats.js";
 import { flushServerErrors, startServerErrorFlush } from "./services/errors/errorStore.js";
+import { cspReportBuffer, startCspReportFlush } from "./services/errors/cspReports.js";
+import { cspReportRoute } from "./middleware/cspReport.js";
 
 // `ctx.ip` comes from the clientIp middleware, which believes CF-Connecting-IP
 // only from a trusted proxy (issue #214), so Koa's own proxy trust stays off.
@@ -128,6 +132,8 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // A server error logged during a request keeps who sent it (`utils/errorCapture.ts`).
   app.use((ctx, next) => errorRequestScope(ctx, next));
   app.use(corsCacheControl);
+  // The game page's safety-rule reports (patch 11.7): read here, 16 KB at most, before the body parser.
+  app.use(cspReportRoute());
   // 2 MB, and 8 MB only on the routes that carry pictures (`bodyLimits.ts`).
   app.use(bodyParsers());
 
@@ -216,6 +222,18 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // turns it off on this one.
   if (process.env.RETENTION_SWEEP !== "off") sweeps.push(["retention sweep", startRetentionSweep(postgres.em)]);
 
+  // The tutorial's stuck-step alarm (owner, 14 Dec 2026: the tutorial comes
+  // first): four times a day, new players stuck at one step of Bob's guided
+  // start raise a "Tutorial: stuck at <step>" row among the dashboard's errors
+  // and a Telegram message (`services/onboarding/tutorialStuck.ts`). Two
+  // servers sharing a database run it once between them. Off on a local
+  // server (its test players would sound it) unless TUTORIAL_STUCK_CHECK=on;
+  // TUTORIAL_STUCK_CHECK=off turns it off anywhere.
+  const stuckCheck = process.env.TUTORIAL_STUCK_CHECK;
+  if (stuckCheck === "on" || (stuckCheck !== "off" && process.env.ENV !== Env.LOCAL)) {
+    sweeps.push(["tutorial stuck check", startTutorialStuckCheck(postgres.em)]);
+  }
+
   // The dashboard's Suspicious play tab (`services/suspicious/`): the counters,
   // added to the database every minute, and the daily scan just after 00:00
   // UTC, which two servers sharing a database run once between them.
@@ -225,6 +243,8 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
     sweeps.push(["suspicious play counters", startPlayRecorder(() => postgres.em.fork(), process.env.SECRET_KEY ?? "")]);
     // The mouse signal's counts (owner 12 Dec 2026, record-only), written every minute as the counters are.
     sweeps.push(["mouse counts", startMouseCounts(() => postgres.em.fork())]);
+    // When the first note-sending page was seen, so an old tab is told from a script at once (`watch/noNote.ts`).
+    void pageSorter.load();
     if (process.env.SUSPICIOUS_SCAN !== "off") {
       const flush = async () => {
         await flushPlayCounters();
@@ -258,6 +278,7 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // New mail tells the player's game over the chat gateway (`services/mail/mailNudge.ts`).
   setMailNudge(publishMailNudge);
   sweeps.push(["server error flush", startServerErrorFlush(postgres.em)]);
+  sweeps.push(["CSP report flush", startCspReportFlush(postgres.em)]);
   if (process.env.DASHBOARD_STATS !== "off") {
     const stopStats = startDailyStats({
       em: postgres.em,
@@ -373,6 +394,7 @@ Server running on: ${BASE_URL}:${PORT}
     stoppers: [["chat sockets", () => chatServer.stop(true)], ...sweeps],
     closers: [
       ["server error buffer", () => flushServerErrors(postgres.em.fork())],
+      ["CSP report buffer", () => cspReportBuffer.flush(postgres.em.fork())],
       ["database", () => postgres.orm.close()],
       ["Redis", () => redis.close()],
       ["log files", () => disposeLogs()],

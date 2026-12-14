@@ -142,8 +142,9 @@ describe("vercel.json", () => {
 
 /**
  * The Content-Security-Policy (security audit 2026-10-29, L5), report-only
- * for now: the browser lists in the console what it would have blocked, and
- * blocks nothing.
+ * until patch 11.7, enforced since (security audit 14 Dec, boxes 10 and 12):
+ * it blocks, reports to the game server (`server/src/middleware/cspReport.ts`),
+ * and no other site may frame the game.
  */
 describe("vercel.json Content-Security-Policy", () => {
   const rule = config.headers.find((entry) => entry.source === "/(.*)");
@@ -155,8 +156,21 @@ describe("vercel.json Content-Security-Policy", () => {
     }),
   );
 
-  it("covers every page, the game and /admin included, and only reports", () => {
-    expect(header?.key).toBe("Content-Security-Policy-Report-Only");
+  it("covers every page, the game and /admin included, and is enforced (patch 11.7)", () => {
+    expect(header?.key).toBe("Content-Security-Policy");
+    expect(rule?.headers.some((entry) => entry.key === "Content-Security-Policy-Report-Only")).toBe(false);
+  });
+
+  it("reports to the game server's report address, in both report formats", () => {
+    const address = `${serverOrigin}/api/csp-report`;
+    expect(directives.get("report-uri")).toEqual([address]);
+    expect(directives.get("report-to")).toEqual(["csp"]);
+    expect(rule?.headers.find((entry) => entry.key === "Reporting-Endpoints")?.value).toBe(`csp="${address}"`);
+  });
+
+  it("lets no other site frame the game (old browsers too)", () => {
+    expect(directives.get("frame-ancestors")).toEqual(["'self'"]);
+    expect(rule?.headers.find((entry) => entry.key === "X-Frame-Options")?.value).toBe("SAMEORIGIN");
   });
 
   it("lets the game reach its server, over https and the chat's wss, and the art name", () => {
@@ -179,5 +193,12 @@ describe("vercel.json Content-Security-Policy", () => {
     expect(scripts.filter((source) => source.startsWith("https:"))).toEqual(["https://challenges.cloudflare.com"]);
     expect(directives.get("frame-src")).toEqual(["https://challenges.cloudflare.com"]);
     expect(directives.get("object-src")).toEqual(["'none'"]);
+  });
+
+  // Pixi 8 builds its shader and uniform code with `new Function` and refuses to start without it
+  // (checked in patch 11.7: the game page stops at "The game could not start"). Its way round,
+  // `pixi.js/unsafe-eval`, swaps in slower code on every device, so 'unsafe-eval' stays.
+  it("keeps 'unsafe-eval' for the renderer", () => {
+    expect(directives.get("script-src")).toContain("'unsafe-eval'");
   });
 });

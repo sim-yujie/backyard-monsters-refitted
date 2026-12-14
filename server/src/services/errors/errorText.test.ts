@@ -48,5 +48,8 @@ describe("cleaning error text (errorText.ts)", () => {
     expect(isThirdPartyError("http://localhost:5173/src/game/main.ts:10:2", "")).toBe(false);
     // Nothing says where: not called anyone's.
     expect(isThirdPartyError("", "")).toBe(false);
+    // The game's own entries keep a detail in the stack field (patch 11.7): never someone else's.
+    expect(isThirdPartyError("", "yard weather: 8.1 fps | gpu Mali", "Graphics: graphics lowered to keep the game smooth: yard weather")).toBe(false);
+    expect(isThirdPartyError("/", "enforce | from evil.example/x.js:1:2", "CSP: script-src-elem blocked evil.example")).toBe(false);
   });
 });

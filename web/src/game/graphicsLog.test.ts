@@ -137,6 +137,26 @@ describe("reportGraphicsProblem", () => {
     ]);
   });
 
+  it("sends a smoothness step as one stable message, the frame rate and device in the detail (patch 11.7)", () => {
+    resetGraphicsLog(new GraphicsLogThrottle(8, 20, () => storage()));
+    const sent: [string, string | undefined][] = [];
+    const send = (message: string, detail?: string): void => void sent.push([message, detail]);
+    const fast = { ...OLD_PHONE, gpu: "Adreno (TM) 710", screen: { width: 412, height: 915 } };
+    expect(reportGraphicsProblem("smooth-step", "yard weather", "yard weather: 8.1 fps, 97% in slow frames, over 10 s", send, () => OLD_PHONE)).toBe(true);
+    resetGraphicsLog(new GraphicsLogThrottle(8, 20, () => storage()));
+    expect(reportGraphicsProblem("smooth-step", "yard weather", "yard weather: 19.8 fps, 65% in slow frames, over 10 s", send, () => fast)).toBe(true);
+    // Two devices and two frame rates: the same message, so one row on the dashboard.
+    expect(sent.map(([message]) => message)).toEqual([
+      "Graphics: graphics lowered to keep the game smooth: yard weather",
+      "Graphics: graphics lowered to keep the game smooth: yard weather",
+    ]);
+    expect(sent[0]![1]).toContain("8.1 fps, 97% in slow frames");
+    expect(sent[0]![1]).toContain("gpu Mali-G52 MC2");
+    expect(sent[1]![1]).toContain("19.8 fps");
+    expect(sent[1]![1]).toContain("gpu Adreno (TM) 710");
+    expect(sent.every(([message]) => !/\d/.test(message))).toBe(true);
+  });
+
   it("never throws", () => {
     resetGraphicsLog(new GraphicsLogThrottle(8, 20, () => storage()));
     const send = (): void => {

@@ -329,6 +329,20 @@ export class EndAttackPanel {
     if (node) this.actions.before(node);
   }
 
+  /**
+   * Shows Bob's line in the button row, before the buttons, or removes it
+   * with null: the guided start's practice attack (tutorial-fix, 14 Dec
+   * 2026). In the row, not over the panel, so it covers none of the result;
+   * beside the button where there is room (a phone on its side), above it
+   * where there is not.
+   */
+  setGuide(node: HTMLElement | null): void {
+    this.actions.querySelector(":scope > .attack-end__bob")?.remove();
+    this.actions.classList.toggle("attack-end__actions--guided", node !== null);
+    this.panel.element.classList.toggle("attack-end--guided", node !== null);
+    if (node) this.actions.prepend(node);
+  }
+
   /** Back to "Saving…", for a retry. */
   setSaving(): void {
     this.status_ = "saving";

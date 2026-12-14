@@ -1,5 +1,5 @@
 import type { Renderer } from "pixi.js";
-import { reportCaughtError } from "@/game/bugReport/errorReporter";
+import { reportCaughtError, reportCaughtErrorWithDetail } from "@/game/bugReport/errorReporter";
 import { deviceMemoryGb, deviceTextureLimit, quality, qualityChoice, readRendererName, type Quality } from "@/game/quality";
 
 /**
@@ -198,6 +198,23 @@ export const graphicsDevice = (): GraphicsDevice => {
 const round2 = (value: number): string => String(Math.round(value * 100) / 100);
 
 /**
+ * Kinds sent as ONE row each on the dashboard whatever the device (patch 11.7,
+ * owner 14 Dec): the message is only {@link graphicsHead} ("Graphics: graphics
+ * lowered to keep the game smooth: yard weather"), and the frame rate and the
+ * device go in the entry's detail. Every other kind keeps its device in the
+ * message, so its rows split by graphics card, Quality and system.
+ */
+export const ONE_ROW_KINDS: ReadonlySet<GraphicsProblem> = new Set<GraphicsProblem>(["smooth-step"]);
+
+/** The start of an entry: `Graphics: <what happened>: <subject>`. */
+export const graphicsHead = (kind: GraphicsProblem, subject: string): string =>
+  [`Graphics: ${PROBLEM_WORDS[kind]}`, subject ? clip(tidy(subject), SUBJECT_MAX) : ""].filter(Boolean).join(": ");
+
+/** How an entry is sent: a message alone, or with a {@link ONE_ROW_KINDS detail}. */
+const sendGraphicsLine = (message: string, detail?: string): void =>
+  detail === undefined ? reportCaughtError(message) : reportCaughtErrorWithDetail(message, detail);
+
+/**
  * One entry's text, the most telling first, as the server keeps 500
  * characters of it:
  * `Graphics: picture did not load: monsters/krallen_1_rev_65-repaint.png (@2x) (Error: …) | gpu Mali-G52 MC2 | max texture 4096 | memory 2 GB | quality medium (default) | dpr 2.75 | screen 393x873 | Android 11, Chrome 120`.
@@ -206,7 +223,7 @@ const round2 = (value: number): string => String(Math.round(value * 100) / 100);
  * the devices that differ only in numbers together.
  */
 export const graphicsMessage = (kind: GraphicsProblem, subject: string, detail: string, device: GraphicsDevice): string => {
-  const head = [`Graphics: ${PROBLEM_WORDS[kind]}`, subject ? clip(tidy(subject), SUBJECT_MAX) : ""].filter(Boolean).join(": ");
+  const head = graphicsHead(kind, subject);
   const what = detail ? `${head} (${clip(tidy(detail), LONG_DETAIL[kind] ?? DETAIL_MAX)})` : head;
   const line = [
     what,
@@ -280,12 +297,17 @@ export const reportGraphicsProblem = (
   kind: GraphicsProblem,
   subject = "",
   detail = "",
-  send: (message: string) => void = reportCaughtError,
+  send: (message: string, detail?: string) => void = sendGraphicsLine,
   device: () => GraphicsDevice = graphicsDevice,
 ): boolean => {
   try {
     if (!throttle.allow(kind, subject)) return false;
-    send(graphicsMessage(kind, subject, detail, device()));
+    if (ONE_ROW_KINDS.has(kind)) {
+      const line = graphicsMessage(kind, subject, detail, device());
+      send(graphicsHead(kind, subject), line);
+    } else {
+      send(graphicsMessage(kind, subject, detail, device()));
+    }
     return true;
   } catch {
     return false;

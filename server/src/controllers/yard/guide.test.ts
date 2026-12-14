@@ -5,6 +5,7 @@ import type { User } from "../../database/models/user.model.js";
 import { costOf } from "../../game-data/buildingCosts.js";
 import { stepAmounts } from "../../services/base/economy/resourceBudget.js";
 import { PROTECTION_SECONDS } from "../../services/onboarding/guidedStart.js";
+import { landPracticeAttack } from "../../services/maproom/v1/practiceCamp.js";
 import { readOnboarding } from "../../services/onboarding/state.js";
 import { onboardingSummary } from "../../services/onboarding/summary.js";
 import type { TribeData } from "../../types/TribeData.js";
@@ -377,6 +378,98 @@ describe("the practice attack and the free retry", () => {
     await advance("attack");
     db.maproom!.tribedata = [{ baseid: "1", tribeHealthData: {}, destroyed: 1 }];
     expect((await army()).body).toMatchObject({ reason: "notYet" });
+  });
+});
+
+describe("the practice attack's landing moves the guide on (tutorial-fix, 14 Dec 2026)", () => {
+  const openCamp = async () => {
+    at("build-flinger");
+    await buildAndFinish(5, 300, -300);
+    expect((await advance("open-map")).status).toBe(200);
+    expect((await advance("pick-camp")).status).toBe(200);
+    expect(step()).toBe("attack");
+  };
+  const land = (destroyed: boolean) =>
+    landPracticeAttack(em as unknown as EntityManager, 7, USERID, destroyed, getCurrentDateTime());
+
+  test("a win goes home as it lands: the camp goes, though the map is never opened again", async () => {
+    await openCamp();
+    db.maproom!.tribedata = [{ baseid: "1", tribeHealthData: {}, destroyed: 1, damage: 100 }];
+    expect(await land(true)).toBe("home-goals");
+    expect(step()).toBe("home-goals");
+    expect(onboarding().camp.state).toBe("removed");
+    expect(camp()).toBeUndefined();
+    // The map's old way, asked afterwards, is refused and changes nothing.
+    expect((await advance("attack")).body).toMatchObject({ reason: "wrongStep", step: "home-goals" });
+    expect(step()).toBe("home-goals");
+  });
+
+  test("a loss waits at the free retry as it lands, and the retry works from there", async () => {
+    await openCamp();
+    buildings()["9"] = { id: 9, t: 15, X: 300, Y: 100, l: 1 };
+    db.row!.monsters = { housed: { C1: 0 } };
+    db.maproom!.tribedata = [{ baseid: "1", tribeHealthData: { "1": 200 }, damage: 60, looted: { r1: 50 } }];
+    expect(await land(false)).toBe("attack-result");
+    expect(step()).toBe("attack-result");
+    expect(onboarding().camp.state).toBe("open");
+    const answer = await army();
+    expect(answer.body.report).toMatchObject({ added: 15, housed: 15, retry: true, step: "pick-camp" });
+    expect(camp()).toEqual({ baseid: "1", tribeHealthData: {}, looted: { r1: 50 } });
+  });
+
+  test("the map's old way still works after a loss landed: attack-result stays, then the retry", async () => {
+    await openCamp();
+    db.maproom!.tribedata = [{ baseid: "1", tribeHealthData: { "1": 200 }, damage: 60 }];
+    await land(false);
+    expect((await advance("attack-result")).status).toBe(200);
+    expect(step()).toBe("attack-result");
+  });
+
+  test("a win landing late, after the retry was given, still counts", async () => {
+    await openCamp();
+    await land(false);
+    await army();
+    expect(step()).toBe("pick-camp");
+    db.maproom!.tribedata = [{ baseid: "1", tribeHealthData: {}, destroyed: 1 }];
+    expect(await land(true)).toBe("home-goals");
+    expect(camp()).toBeUndefined();
+  });
+
+  test("a loss landing late never undoes a retry already given", async () => {
+    await openCamp();
+    await land(false);
+    await army();
+    expect(await land(false)).toBeNull();
+    expect(step()).toBe("pick-camp");
+  });
+
+  test("changes nothing once the guide is past the attack, over, or the camp is gone", async () => {
+    at("home-goals", { camp: { state: "removed", openedAt: 1, removedAt: 2 } });
+    expect(await land(true)).toBeNull();
+    expect(step()).toBe("home-goals");
+    db.row!.onboarding = { v: 1, guide: { state: "skipped", startedAt: 1, endedAt: 2 } };
+    expect(await land(true)).toBeNull();
+    at("attack", { camp: { state: "removed", openedAt: 1, removedAt: 2 } });
+    expect(await land(true)).toBeNull();
+    expect(step()).toBe("attack");
+  });
+
+  test("a player already stuck at attack with the camp beaten goes home on the yard's next advance", async () => {
+    await openCamp();
+    // Landed before this fix: the camp is destroyed, the step never moved.
+    db.maproom!.tribedata = [{ baseid: "1", tribeHealthData: {}, destroyed: 1, damage: 100 }];
+    expect((await advance("attack")).status).toBe(200);
+    expect(step()).toBe("home-goals");
+    expect(camp()).toBeUndefined();
+  });
+
+  test("a player stuck at attack who never flung (the old phone dead end) gets the retry", async () => {
+    await openCamp();
+    buildings()["9"] = { id: 9, t: 15, X: 300, Y: 100, l: 1 };
+    db.row!.monsters = { housed: { C1: 15 } };
+    expect((await advance("attack")).status).toBe(200);
+    expect(step()).toBe("attack-result");
+    expect((await army()).body.report).toMatchObject({ added: 0, housed: 15, retry: true, step: "pick-camp" });
   });
 });
 

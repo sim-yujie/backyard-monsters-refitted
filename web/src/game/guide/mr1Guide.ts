@@ -6,6 +6,7 @@ import { GuideOverlay, type GuideStep } from "@/ui/guide/GuideOverlay";
 import "@/ui/styles/guide-start.css";
 import { guideBus } from "./guideBus";
 import { PRACTICE_CAMP_BASEID } from "./practiceBox";
+import { noteRetry, retryNoted } from "./practiceRetry";
 import { CUES, dotsFor, isGuideStep, LINES, type GuideStepName } from "./steps";
 import { findTarget, TutTarget } from "./targets";
 
@@ -141,7 +142,13 @@ export class Mr1Guide {
                 side: "below",
               }),
             }
-          : { key: "camp", step: this.line("pick-camp", { text: LINES.pickCamp, target: TutTarget.MR1_PRACTICE }) };
+          : {
+              key: "camp",
+              step: this.line("pick-camp", {
+                text: retryNoted() ? LINES.pickCampAgain : LINES.pickCamp,
+                target: TutTarget.MR1_PRACTICE,
+              }),
+            };
       }
       case "attack":
       case "attack-result":
@@ -203,6 +210,7 @@ export class Mr1Guide {
     this.busy = true;
     try {
       const answer = await this.api.army();
+      noteRetry();
       this.step = this.stepOf(answer) ?? "pick-camp";
       this.outcome = null;
       this.picked = null;

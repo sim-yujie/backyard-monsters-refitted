@@ -10,3 +10,7 @@ coverage/
 # Layout check (e2e/layout) results
 e2e/layout/results/
 e2e/layout/report/
+# Tutorial walk (e2e/tutorial) results and pictures
+e2e/tutorial/results/
+e2e/tutorial/report/
+e2e/tutorial/shots/

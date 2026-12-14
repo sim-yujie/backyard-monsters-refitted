@@ -1,4 +1,8 @@
 import { guideBus } from "@/game/guide/guideBus";
+import { isPracticeCamp } from "@/game/guide/practiceBox";
+import { practiceRetry } from "@/game/guide/practiceRetry";
+import { LINES } from "@/game/guide/steps";
+import { practiceEndBob } from "@/ui/guide/practiceEnd";
 import {
   ATTACK_COUNTDOWN_SECONDS,
   DECLARE_WAR_COUNTDOWN_SECONDS,
@@ -237,6 +241,8 @@ export interface EndPluginDeps {
   readonly takeover?: TakeoverCalls;
   /** Sends the player's answer to Frostmaw after a Wasteland attack; the real route by default. */
   readonly answerFrostmaw?: typeof answerFrostmaw;
+  /** The guided start's free retry from a lost practice attack; the real routes by default. */
+  readonly practiceRetry?: typeof practiceRetry;
 }
 
 /**
@@ -755,8 +761,34 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
     };
     page.window.addEventListener("pagehide", onPageHide);
 
+    /**
+     * The guided start's practice attack (tutorial-fix, 14 Dec 2026): its
+     * landing has already moved the guide on (`planPracticeLanding`), so the
+     * panel leads to the next step itself. Won: Return home, where Goals
+     * waits; lost: Try again, Bob's free retry, then the map with the camp
+     * glowing. Bob's line sits in the panel, above the button.
+     */
+    const practiceCamp = isPracticeCamp(target) && !mounts.practice && !mounts.watch;
+    let retrying = false;
+    const retryPractice = (): void => {
+      if (retrying) return;
+      retrying = true;
+      void (deps.practiceRetry ?? practiceRetry)().then((outcome) => {
+        if (outcome === "retry") goToMap();
+        else goToOutpost(MAIN_YARD);
+      });
+    };
+    const practiceEnd = (): { won: boolean; returnLabel: string; onReturn: () => void } | null => {
+      if (!practiceCamp) return null;
+      const won = session.state().damagePercent >= VICTORY_THRESHOLD;
+      return won
+        ? { won, returnLabel: RETURN_HOME, onReturn: () => goToOutpost(MAIN_YARD) }
+        : { won, returnLabel: "Try again", onReturn: retryPractice };
+    };
+
     const openPanel = (): void => {
       if (panel || tornDown) return;
+      const practice = practiceEnd();
       panel = new EndAttackPanel({
         // A helper never clears a friend's Wasteland yard: past 89% it reads as weakened (owner, 13 Dec 2026).
         summary: heldSummary(summariseAttack(session), isWastelandHelp(target), target.wasteland?.ownerName),
@@ -769,7 +801,11 @@ export const createEndPlugin = (deps: EndPluginDeps = {}): AttackPlugin => {
         },
         onRetry: () => void attempt(),
         onLeave: () => returnToMap(),
+        ...(practice && { returnLabel: practice.returnLabel, onReturn: practice.onReturn }),
       }).mount(modal);
+      if (practice) {
+        panel.setGuide(practiceEndBob(practice.won ? LINES.won : LINES.lostHere, practice.won ? "happy" : "worried"));
+      }
       if (shown) showOn(panel, shown);
       if (offer) panel.setExtra(offer.element);
       if (eventExtra) panel.setExtra(eventExtra);

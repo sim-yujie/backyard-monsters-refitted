@@ -6,6 +6,7 @@ import { readMapRoom1, type Mr1World } from "@/game/maproom1/mr1Model";
 import { guideBus } from "./guideBus";
 import { noteGuideSkip } from "./guideSkip";
 import { Mr1Guide } from "./mr1Guide";
+import { clearRetry } from "./practiceRetry";
 import { LINES } from "./steps";
 
 /**
@@ -50,6 +51,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  clearRetry();
   guide?.destroy();
   guide = null;
   guideBus.clear();
@@ -111,7 +113,8 @@ describe("Mr1Guide", () => {
     expect(api.army).toHaveBeenCalledOnce();
     // The Pokeys are back in housing: the own yard is read again, so the card's Attack opens.
     expect(refreshOwn).toHaveBeenCalledOnce();
-    expect(text()).toBe(LINES.pickCamp);
+    // The map's line says it is a retry (astra, tutorial-fix 14 Dec 2026).
+    expect(text()).toBe(LINES.pickCampAgain);
   });
 
   it("points at Attack once the camp's card is open", async () => {
