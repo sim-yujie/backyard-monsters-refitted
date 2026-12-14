@@ -151,7 +151,7 @@ export const featureBand = (
   const band = el("div", `nb-ev__banner nb-ev__band nb-ev__band--template nb-ev__band--${kind}`);
   const left =
     kind === "weekend"
-      ? posterPicture(artUrl(classic ? "/assets/popups/build.png" : "/assets/popups/build.v2.png"), "nb-ev__band-monster nb-ev__band-worker")
+      ? posterPicture(classic ? artUrl("/assets/popups/build.png") : artUrl("/assets/popups/build.v2.png"), "nb-ev__band-monster nb-ev__band-worker")
       : posterPicture(monsterPortrait("C1", "icon"), "nb-ev__band-monster nb-ev__band-monster--l");
   const right = kind === "rookie" ? [posterPicture(monsterPortrait("C2", "icon"), "nb-ev__band-monster nb-ev__band-monster--r")] : [];
   const box = el("span", "nb-ev__band-middle");

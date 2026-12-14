@@ -187,6 +187,12 @@
   .nb-painted__line1 { font-size: min(40px, 12.5cqi); }
   .nb-painted__line2 { font-size: min(30px, 9.5cqi); }
 }
+/* The NEW rosette sits on the top right corner: the painted title keeps clear of it, smaller on a narrow poster (a phone). */
+.nb-poster:has(> .nb-new) .nb-painted__title { padding-inline: 30px; }
+@container (max-width: 400px) {
+  .nb-poster:has(> .nb-new) .nb-painted__line1 { font-size: min(40px, 10cqi); }
+  .nb-poster:has(> .nb-new) .nb-painted__line2 { font-size: min(30px, 8cqi); }
+}
 .nb--classic .nb-painted__title { color: #f0d79a; }
 .nb--classic .nb-painted__line2 { color: #e0843a; }
 
@@ -648,6 +654,7 @@
   .nb:is([data-tab="events"], [data-tab="news"]) .nb__slot:is(.nb__slot--big, .nb__slot--tall) { min-height: 0; }
   .nb[data-tab="events"] .nb__slot--big > .nb-poster--painted {
     height: clamp(380px, calc(100vh - var(--hud-height, 80px) - 210px), 620px);
+    height: clamp(380px, calc(100dvh - var(--hud-height, 80px) - 210px), 620px);
   }
 }
 
