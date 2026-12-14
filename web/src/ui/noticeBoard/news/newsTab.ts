@@ -1,0 +1,320 @@
+import { announcementImageUrl, dismissAnnouncement, fetchAnnouncements, type Announcement } from "@/api/announcements";
+import { markShownOnThisPage } from "@/game/announcements/announcementQueue";
+import { latestRelease, localSeen, markSeen } from "@/game/events/whatsNew";
+import { CHANGELOG, type ChangelogRelease } from "@/data/changelog";
+import { announcementContent, announcementText } from "@/ui/announcements/announcementContent";
+import { announcementGift, onGiftClaimed } from "@/ui/announcements/announcementGift";
+import { el } from "@/ui/dom";
+import { releaseBody } from "@/ui/events/WhatsNewDialog";
+import { gameIcon } from "@/ui/gameIcon";
+import "@/ui/announcements/announcements.css";
+import "@/ui/events/whats-new.css";
+import { openBigView } from "../bigView";
+import { registerBoardTab, type BoardContext, type BoardTab, type PosterSpec } from "../contract";
+import { posterBody, posterButton, posterHead, posterPicture } from "../poster";
+
+/**
+ * The Notice Board's News tab (beta 12, owner 14 Dec 2026): "What's new" and
+ * the owner's announcements as posters, in place of their login pop-ups.
+ *
+ * - **What's new**: the newest release as a little newspaper, its first card's
+ *   picture as the front page and the next three small; tapping it opens every
+ *   card big. Showing it marks the release seen, as the pop-up did.
+ * - **Announcements**: one poster each, newest first, with its own picture or
+ *   a template (a gift box for a gift, a sealed letter otherwise), its first
+ *   lines and its gift's Claim; Read opens it whole. Showing them does what the
+ *   Account menu's News did: each the player had not dismissed is dismissed.
+ * - **Past updates**: the older releases, opened big.
+ *
+ * The list is read when the tab is first counted, again when it is shown after
+ * a while, and after a gift is claimed.
+ */
+
+/** How long a read of the announcements is fresh while News is shown. */
+const NEWS_FRESH_MS = 120_000;
+
+interface NewsFeed {
+  list: Announcement[] | null;
+  readAt: number;
+  loading: boolean;
+  failed: boolean;
+}
+
+const feed: NewsFeed = { list: null, readAt: 0, loading: false, failed: false };
+let boardCtx: BoardContext | null = null;
+let stopGifts: (() => void) | null = null;
+/** Announcements dismissed from this page, so a redraw does not send it again. */
+const dismissedHere = new Set<number>();
+/** Releases marked seen from this page. */
+const releasesSeen = new Set<string>();
+
+const load = (ctx: BoardContext): void => {
+  if (feed.loading) return;
+  feed.loading = true;
+  void fetchAnnouncements().then(
+    (answer) => {
+      feed.list = answer.announcements;
+      feed.failed = false;
+    },
+    () => {
+      feed.failed = feed.list === null;
+    },
+  ).finally(() => {
+    feed.loading = false;
+    feed.readAt = Date.now();
+    ctx.changed();
+  });
+};
+
+/** The gift an announcement holds, or null. */
+const giftOf = (item: Announcement): { id: number; shiny: number; glimmers: number } | null => {
+  const shiny = Math.max(0, item.shiny ?? 0);
+  const glimmers = Math.max(0, item.glimmers ?? 0);
+  return shiny > 0 || glimmers > 0 ? { id: item.id, shiny, glimmers } : null;
+};
+
+/** The gift's row with its Claim; a claim updates the list so a redraw shows it claimed. */
+const giftRow = (ctx: BoardContext, item: Announcement): HTMLElement | null => {
+  const gift = giftOf(item);
+  if (!gift) return null;
+  return announcementGift({
+    ...gift,
+    claimed: item.claimed === true,
+    onClaimed: () => {
+      feed.list = feed.list?.map((one) => (one.id === item.id ? { ...one, claimed: true } : one)) ?? null;
+      ctx.changed();
+    },
+  }).element;
+};
+
+/** Does what the Account menu's News does for an announcement the player now sees. */
+const noteSeen = (item: Announcement): void => {
+  if (item.dismissed || dismissedHere.has(item.id)) return;
+  dismissedHere.add(item.id);
+  markShownOnThisPage([item.id]);
+  void dismissAnnouncement(item.id).catch(() => undefined);
+};
+
+/* ── What's new ────────────────────────────────────────────────────────── */
+
+const releaseKey = (release: ChangelogRelease): string => `whatsnew:${release.version}`;
+
+/** A release's cards, big. */
+const openReleaseBig = (ctx: BoardContext, releases: readonly ChangelogRelease[], title: string): void => {
+  openBigView({
+    ctx,
+    kind: "whatsnew",
+    title,
+    art: null,
+    content: () => {
+      const box = el("div", "nb-big__card whats-new");
+      const [first, ...older] = releases;
+      if (!first) return box;
+      box.append(el("p", "whats-new__release", first.title), ...releaseBody(first));
+      for (const release of older) {
+        const details = el("details", "whats-new__older");
+        details.append(el("summary", "whats-new__older-summary", release.title), ...releaseBody(release));
+        box.append(details);
+      }
+      return box;
+    },
+  });
+};
+
+/** The newest release as "The Backyard Bugle": front-page picture and headline, three small ones, Read all. */
+const whatsNewPoster = (release: ChangelogRelease): PosterSpec => ({
+  id: "whats-new",
+  kind: "whatsnew",
+  title: `What's new: ${release.title}`,
+  size: "big",
+  newKey: releaseKey(release),
+  build: (ctx) => {
+    // The poster replaces the login pop-up: being shown marks the release seen.
+    if (!releasesSeen.has(release.version)) {
+      releasesSeen.add(release.version);
+      void markSeen(release.version);
+    }
+    const body = posterBody("nb-paper");
+    const mast = el("div", "nb-paper__mast");
+    mast.append(el("span", "nb-paper__name", "The Backyard Bugle"), el("span", "nb-paper__issue", release.title));
+    const [lead, ...rest] = release.cards;
+    const open = (): void => openReleaseBig(ctx, [release], `What's new: ${release.title}`);
+    body.append(mast);
+    if (lead) {
+      const front = el("figure", "nb-paper__lead");
+      const photo = posterPicture(lead.image, "nb-paper__photo");
+      front.append(photo, el("figcaption", "nb-paper__headline", lead.title));
+      front.addEventListener("click", open);
+      body.append(front);
+    }
+    const more = el("div", "nb-paper__more");
+    for (const card of rest.slice(0, 3)) {
+      const small = el("figure", "nb-paper__small");
+      small.append(posterPicture(card.image, "nb-paper__photo"), el("figcaption", "nb-paper__caption", card.title));
+      small.addEventListener("click", open);
+      more.append(small);
+    }
+    if (more.childElementCount > 0) body.append(more);
+    body.append(posterButton(release.cards.length > 1 ? `Read all ${release.cards.length}` : "Read", open, "ghost"));
+    return body;
+  },
+});
+
+/** The releases before the newest: the last one's picture, opened big with every older one under it. */
+const pastPoster = (older: readonly ChangelogRelease[]): PosterSpec | null => {
+  const [last] = older;
+  if (!last) return null;
+  return {
+    id: "past-updates",
+    kind: "past",
+    title: "Past updates",
+    build: (ctx) => {
+      const body = posterBody("nb-past");
+      const open = (): void => openReleaseBig(ctx, older, "Past updates");
+      const pile = el("div", "nb-past__pile");
+      for (const release of older.slice(0, 3).reverse()) {
+        const card = release.cards[0];
+        if (card) pile.append(posterPicture(card.image, "nb-past__photo"));
+      }
+      pile.addEventListener("click", open);
+      body.append(posterHead("Past updates", older.map((release) => release.title).slice(0, 3).join(" · ")), pile, posterButton("Read", open, "ghost"));
+      return body;
+    },
+  };
+};
+
+/* ── Announcements ─────────────────────────────────────────────────────── */
+
+/** An announcement opened whole: its pictures, its text and its gift. */
+const openAnnouncementBig = (ctx: BoardContext, id: number): void => {
+  const current = (): Announcement | undefined => feed.list?.find((one) => one.id === id);
+  const item = current();
+  if (!item) return;
+  openBigView({
+    ctx,
+    kind: "notice",
+    title: item.title,
+    art: null,
+    content: () => {
+      const box = el("div", "nb-big__card announcement-dialog nb-notice-big");
+      const now = current() ?? item;
+      box.append(el("h3", "nb-big__title", now.title), announcementContent(now.body, now.imageIds.map(announcementImageUrl)));
+      const gift = giftRow(ctx, now);
+      if (gift) box.append(gift);
+      return box;
+    },
+  });
+};
+
+/** The template picture of an announcement without one: a gift box, or a sealed letter from the team. */
+const noticeArt = (item: Announcement): HTMLElement => {
+  const gift = giftOf(item);
+  const art = el("div", `nb-notice__art nb-notice__art--${gift ? "gift" : "letter"}`);
+  const icon = gameIcon(gift ? "gift" : "mail", { size: 32, decorative: true, className: "nb-notice__icon" });
+  icon.sizes = "96px";
+  art.append(icon);
+  if (!gift) art.append(el("span", "nb-notice__seal"));
+  return art;
+};
+
+const announcementPoster = (item: Announcement, index: number): PosterSpec => {
+  const gift = giftOf(item);
+  const picture = item.imageIds[0];
+  return {
+    id: `news-${item.id}`,
+    kind: gift ? "gift" : "notice",
+    title: item.title,
+    size: index === 0 && picture !== undefined ? "wide" : "normal",
+    newKey: `news:${item.id}`,
+    build: (ctx) => {
+      noteSeen(item);
+      const body = posterBody(`nb-notice${picture !== undefined ? " nb-notice--picture" : ""}`);
+      const open = (): void => openAnnouncementBig(ctx, item.id);
+      const art = picture !== undefined ? posterPicture(announcementImageUrl(picture), "nb-notice__photo") : noticeArt(item);
+      art.addEventListener("click", open);
+      const text = el("div", "nb-notice__text");
+      text.append(announcementText(item.body));
+      body.append(posterHead(item.title, "From the team"), art, text);
+      const row = giftRow(ctx, item);
+      if (row) body.append(row);
+      body.append(posterButton("Read", open, "ghost"));
+      return body;
+    },
+  };
+};
+
+/** While the list loads (first time only) or could not be read. */
+const statusPoster = (ctx: BoardContext): PosterSpec => ({
+  id: "news-status",
+  kind: "note",
+  title: "From the team",
+  build: () => {
+    const body = posterBody();
+    body.append(posterHead("From the team"));
+    if (feed.failed) {
+      body.append(
+        el("p", "nb-poster__line", "Could not load the news."),
+        posterButton("Try again", () => load(ctx)),
+      );
+    } else body.append(el("p", "nb-poster__line", "Loading…"));
+    return body;
+  },
+});
+
+/* ── The tab ───────────────────────────────────────────────────────────── */
+
+const follow = (ctx: BoardContext): void => {
+  if (boardCtx === ctx) return;
+  stopGifts?.();
+  boardCtx = ctx;
+  feed.list = null;
+  feed.readAt = 0;
+  stopGifts = onGiftClaimed(() => load(ctx));
+  // A release this device has seen already (its pop-up, before the board) is not NEW.
+  const release = latestRelease();
+  if (release && localSeen() === release.version) queueMicrotask(() => ctx.markSeen([releaseKey(release)]));
+  load(ctx);
+};
+
+const showingNews = (ctx: BoardContext): boolean => ctx.mounts.overlay.modal.querySelector('.nb[data-tab="news"]') !== null;
+
+/** Every poster of the tab, in order. */
+export const newsPosters = (list: readonly Announcement[] | null, failed: boolean, releases: readonly ChangelogRelease[] = CHANGELOG): PosterSpec[] => {
+  const posters: PosterSpec[] = [];
+  const [latest, ...older] = releases;
+  if (latest) posters.push(whatsNewPoster(latest));
+  if (list) list.forEach((item, index) => posters.push(announcementPoster(item, index)));
+  else if (failed && boardCtx) posters.push(statusPoster(boardCtx));
+  const past = pastPoster(older);
+  if (past) posters.push(past);
+  return posters;
+};
+
+export const newsTab: BoardTab = {
+  id: "news",
+  label: "News",
+  icon: "mail",
+  takesOver: ["whatsNew", "announcements"],
+  emptyLine: "No news right now.",
+  posters: (ctx) => {
+    follow(ctx);
+    if (showingNews(ctx) && Date.now() - feed.readAt > NEWS_FRESH_MS) load(ctx);
+    return newsPosters(feed.list, feed.failed);
+  },
+};
+
+/** Puts the real News tab on the board (in place of the placeholder). */
+export const registerNewsTab = (): void => registerBoardTab(newsTab);
+
+/** Forgets the feed, for tests. */
+export const resetNewsTab = (): void => {
+  stopGifts?.();
+  stopGifts = null;
+  boardCtx = null;
+  feed.list = null;
+  feed.readAt = 0;
+  feed.loading = false;
+  feed.failed = false;
+  dismissedHere.clear();
+  releasesSeen.clear();
+};

@@ -553,18 +553,52 @@ const countdown = (event: CountdownTimes, now: number, tag: "p" | "span" = "p"):
   return line;
 };
 
+/**
+ * Moves every countdown under `root` on to `now` (server time, unix s): the
+ * events' ends and starts, the next treat, the weekend check-in and the
+ * Frontier Pass. The Events page's and the Notice Board's Events tab's tick.
+ */
+export const tickEventsPage = (root: ParentNode, now: number): void => {
+  for (const line of root.querySelectorAll<HTMLElement>("[data-countdown]")) {
+    const { countdown: status, startsAt, endsAt, claimUntil } = line.dataset;
+    line.textContent = countdownText(
+      {
+        status: status === "active" || status === "ended" ? status : "upcoming",
+        startsAt: Number(startsAt),
+        endsAt: Number(endsAt),
+        claimUntil: claimUntil === undefined ? null : Number(claimUntil),
+      },
+      now,
+    );
+  }
+  for (const line of root.querySelectorAll<HTMLElement>("[data-next-at]")) {
+    line.textContent = nextText(Number(line.dataset["nextAt"]) - now);
+  }
+  tickCheckin(root, now);
+  for (const line of root.querySelectorAll<HTMLElement>("[data-welcome-ends]")) {
+    line.textContent = welcomeDaysText(Number(line.dataset["welcomeEnds"]), now);
+  }
+  for (const line of root.querySelectorAll<HTMLElement>("[data-welcome-starts]")) {
+    line.textContent = welcomeStartsText(Number(line.dataset["welcomeStarts"]), now);
+  }
+  for (const line of root.querySelectorAll<HTMLElement>("[data-welcome-start]")) paintWelcomeTimeline(line, now);
+  // A Frontier Pass reward used today is back at the daily reset.
+  for (const row of root.querySelectorAll<HTMLElement>(".events-welcome__reward[data-back-at]")) paintWelcomeReward(row, now);
+};
+
 export class EventsPanel {
   readonly element: HTMLElement;
   private readonly panel: Panel;
   private readonly options: EventsPanelOptions;
-  /** A prize track's goal the player tapped, by event id (`trackLadder`); kept across redraws until claimed. */
-  private readonly trackChoice = new Map<string, number>();
+  /** Each event's card. */
+  private readonly cards: EventCards;
 
   /** Its place in the middle of the screen, one window at a time (`ui/centreWindow.ts`). */
   private readonly centre: CentreWindow;
 
   constructor(options: EventsPanelOptions) {
     this.options = options;
+    this.cards = new EventCards(options);
     this.panel = new Panel({
       title: "Events",
       className: "events-panel",
@@ -591,31 +625,7 @@ export class EventsPanel {
 
   /** Moves every countdown on to `now` (server time, unix s). */
   tick(now: number): void {
-    for (const line of this.element.querySelectorAll<HTMLElement>("[data-countdown]")) {
-      const { countdown: status, startsAt, endsAt, claimUntil } = line.dataset;
-      line.textContent = countdownText(
-        {
-          status: status === "active" || status === "ended" ? status : "upcoming",
-          startsAt: Number(startsAt),
-          endsAt: Number(endsAt),
-          claimUntil: claimUntil === undefined ? null : Number(claimUntil),
-        },
-        now,
-      );
-    }
-    for (const line of this.element.querySelectorAll<HTMLElement>("[data-next-at]")) {
-      line.textContent = nextText(Number(line.dataset["nextAt"]) - now);
-    }
-    tickCheckin(this.element, now);
-    for (const line of this.element.querySelectorAll<HTMLElement>("[data-welcome-ends]")) {
-      line.textContent = welcomeDaysText(Number(line.dataset["welcomeEnds"]), now);
-    }
-    for (const line of this.element.querySelectorAll<HTMLElement>("[data-welcome-starts]")) {
-      line.textContent = welcomeStartsText(Number(line.dataset["welcomeStarts"]), now);
-    }
-    for (const line of this.element.querySelectorAll<HTMLElement>("[data-welcome-start]")) paintWelcomeTimeline(line, now);
-    // A Frontier Pass reward used today is back at the daily reset.
-    for (const row of this.element.querySelectorAll<HTMLElement>(".events-welcome__reward[data-back-at]")) paintWelcomeReward(row, now);
+    tickEventsPage(this.element, now);
   }
 
   /**
@@ -674,7 +684,7 @@ export class EventsPanel {
     const { active, upcoming } = sortEvents(view.events);
     const page = el("div", "events-page");
     // A battle event clear's prize waiting: first, above everything (owner, 30 Nov 2026).
-    if ((view.clearsWaiting ?? 0) > 0 && this.options.onOpenClearPick) page.append(this.clearStrip(view.clearsWaiting!));
+    if ((view.clearsWaiting ?? 0) > 0 && this.options.onOpenClearPick) page.append(this.cards.clearStrip(view.clearsWaiting!));
     const welcome = view.mr2Welcome ?? null;
     if (welcome) page.append(mr2WelcomeCard(welcome, view.now, () => this.options.onGoToMapRoom2?.()));
     // The weekend event first while it runs: short, and over in two days.
@@ -684,7 +694,7 @@ export class EventsPanel {
     const main = el("div", "events-page__main");
     // Christmas leads even the weekend event while it is on (owner, 28 Nov 2026: "First, while Christmas is on").
     const leading = active.filter(leadsPage);
-    for (const event of leading) main.append(this.activeCard(event, view));
+    for (const event of leading) main.append(this.cards.activeCard(event, view));
     if (weekendOn && view.weekend) {
       const onCheckIn = this.options.onCheckInWeekend;
       main.append(
@@ -696,7 +706,7 @@ export class EventsPanel {
         ),
       );
     }
-    for (const event of active) if (!leading.includes(event)) main.append(this.activeCard(event, view));
+    for (const event of active) if (!leading.includes(event)) main.append(this.cards.activeCard(event, view));
     if (main.childElementCount === 0 && !welcome) main.append(el("p", "events-status", "No event is on right now."));
     if (main.childElementCount > 0) page.append(main);
     if (upcoming.length > 0 || weekendNext) {
@@ -728,8 +738,24 @@ export class EventsPanel {
     this.panel.setContent(page);
     this.panel.body.scrollTop = scroll;
   }
+}
 
-  private activeCard(event: EventView, view: Extract<EventsPanelView, { kind: "list" }>): HTMLElement {
+/**
+ * The cards of the Events page, one event at a time: its banner, countdown,
+ * daily treats, ladder or prize track and its own part ({@link EVENT_EXTRAS}),
+ * plus the clear strip. Shared by the Events page and the Notice Board's
+ * Events tab, whose big view shows one event's whole card (beta 12).
+ */
+export class EventCards {
+  private readonly options: EventsPanelOptions;
+  /** A prize track's goal the player tapped, by event id (`trackLadder`); kept across redraws until claimed. */
+  private readonly trackChoice = new Map<string, number>();
+
+  constructor(options: EventsPanelOptions) {
+    this.options = options;
+  }
+
+  activeCard(event: EventView, view: Extract<EventsPanelView, { kind: "list" }>): HTMLElement {
     const ended = event.status === "ended" ? " events-card--ended" : "";
     const card = el("article", `events-card events-card--${event.kind}${ended}`);
     card.dataset["event"] = event.id;
@@ -889,7 +915,7 @@ export class EventsPanel {
   }
 
   /** The prizes of battle event clears waiting for the pick, and Pick. */
-  private clearStrip(waiting: number): HTMLElement {
+  clearStrip(waiting: number): HTMLElement {
     const strip = el("div", "events-clear-strip");
     const art = el("span", "events-clear-strip__art");
     const crystal = el("img", "events-clear-strip__crystal");

@@ -56,8 +56,8 @@ const moreLink = (release: ChangelogRelease): HTMLAnchorElement | null => {
   return anchor;
 };
 
-/** The cards, then the "Full details" button when the release has one. */
-const releaseBody = (release: ChangelogRelease): HTMLElement[] => {
+/** The cards, then the "Full details" button when the release has one (also the Notice Board's big What's new). */
+export const releaseBody = (release: ChangelogRelease): HTMLElement[] => {
   const more = moreLink(release);
   return more ? [cardList(release), more] : [cardList(release)];
 };

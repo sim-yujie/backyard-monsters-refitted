@@ -1,0 +1,130 @@
+import { el } from "@/ui/dom";
+import type { BoardContext } from "./contract";
+import { posterPicture } from "./poster";
+import "./posters.css";
+
+/**
+ * A poster opened big (beta 12; owner: look A plus look C's big view): it
+ * lies over the board's cork inside the board's frame, the painted picture
+ * large on one side (on top on a phone) and the poster's whole story on the
+ * other, with every button it had on the Events page or in the pop-up it
+ * replaces. The board's tabs stay in view; the close button and Escape bring
+ * the board back.
+ *
+ * One at a time. {@link BigView.refresh} draws its content again when the
+ * data under it moved (a claim, a fresh read), keeping its scroll.
+ */
+
+export interface BigViewOptions {
+  readonly ctx: BoardContext;
+  /** Its kind, as the poster's (`nb-big--<kind>`). */
+  readonly kind: string;
+  /** The words a screen reader hears. */
+  readonly title: string;
+  /** The painted picture (or a template band), or null for a paper sheet only. */
+  readonly art?: string | HTMLElement | null;
+  /** The lettering over the picture (the poster's title), or null. */
+  readonly lettering?: HTMLElement | null;
+  /** The sheet's content, built again on each {@link BigView.refresh}. */
+  content(): HTMLElement;
+  /** After it closes. */
+  readonly onClose?: () => void;
+}
+
+let current: BigView | null = null;
+
+/** The big view open now, if any. */
+export const openBig = (): BigView | null => current;
+
+export class BigView {
+  readonly element: HTMLElement;
+  private readonly options: BigViewOptions;
+  private readonly sheet: HTMLElement;
+  private readonly hidden: HTMLElement[] = [];
+  private closed = false;
+  private readonly onKey = (event: KeyboardEvent): void => {
+    if (event.key !== "Escape") return;
+    // Before the board's own Escape (on the document): only the big view goes.
+    event.stopPropagation();
+    event.preventDefault();
+    this.close();
+  };
+
+  constructor(host: HTMLElement, options: BigViewOptions) {
+    this.options = options;
+    const root = el("div", `nb-big nb-big--${options.kind}${options.art ? " nb-big--art" : ""}`);
+    root.setAttribute("role", "dialog");
+    root.setAttribute("aria-label", options.title);
+    root.dataset["big"] = options.kind;
+    const scrim = el("div", "nb-big__scrim");
+    scrim.addEventListener("click", () => this.close());
+    const frame = el("div", "nb-big__frame");
+    if (options.art) {
+      const art = el("div", "nb-big__art");
+      art.append(typeof options.art === "string" ? posterPicture(options.art, "nb-big__img") : options.art);
+      if (typeof options.art !== "string") art.classList.add("nb-big__art--template");
+      if (options.lettering) art.append(options.lettering);
+      frame.append(art);
+    }
+    this.sheet = el("div", "nb-big__sheet");
+    this.sheet.append(options.content());
+    const close = el("button", "nb-big__close");
+    close.type = "button";
+    close.setAttribute("aria-label", "Close the big poster");
+    close.textContent = "✕";
+    close.addEventListener("click", () => this.close());
+    frame.append(this.sheet, close);
+    root.append(scrim, frame);
+    this.element = root;
+    // The board behind it is out of reach while it is open (focus, screen readers).
+    for (const child of [...host.children]) {
+      if (child instanceof HTMLElement && !child.inert && !child.classList.contains("nb__close")) {
+        child.inert = true;
+        this.hidden.push(child);
+      }
+    }
+    host.append(root);
+    window.addEventListener("keydown", this.onKey, true);
+    requestAnimationFrame(() => root.classList.add("nb-big--in"));
+    close.focus({ preventScroll: true });
+  }
+
+  /** Draws the content again (the data under it moved), where it was scrolled. */
+  refresh(): void {
+    if (this.closed) return;
+    const top = this.sheet.scrollTop;
+    this.sheet.replaceChildren(this.options.content());
+    this.sheet.scrollTop = top;
+  }
+
+  /** The sheet, for a caller that scrolls a part of it into view. */
+  get content(): HTMLElement {
+    return this.sheet;
+  }
+
+  get isOpen(): boolean {
+    return !this.closed;
+  }
+
+  close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    window.removeEventListener("keydown", this.onKey, true);
+    for (const child of this.hidden) child.inert = false;
+    this.element.remove();
+    if (current === this) current = null;
+    this.options.onClose?.();
+  }
+}
+
+/** Opens a poster big over the open board; null when no board is open. */
+export const openBigView = (options: BigViewOptions): BigView | null => {
+  const host = options.ctx.mounts.overlay.modal.querySelector<HTMLElement>(".nb .nb__board");
+  if (!host) return null;
+  current?.close();
+  current = new BigView(host, options);
+  return current;
+};
+
+/** Closes the big view, if one is open. */
+export const closeBigView = (): void => current?.close();

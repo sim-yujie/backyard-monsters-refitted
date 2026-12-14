@@ -14,6 +14,13 @@ import { setBoardLink } from "@/game/noticeBoard/boardLinks";
 import { whenScreenFree } from "@/game/noticeBoard/startupGate";
 import { boardTakesOver, noticeBoardOn } from "@/ui/noticeBoard/contract";
 import {
+  closeEventsBoard,
+  eventsChanged,
+  requestEventsBoard,
+  setEventsSource,
+  tickEventsBoard,
+} from "@/ui/noticeBoard/events/eventsSource";
+import {
   eventsActions,
   eventsApi,
   type EventsActions,
@@ -53,6 +60,7 @@ import {
   EventsPanel,
   readyLine,
   tierKey,
+  type EventsPanelOptions,
   type EventsPanelView,
   type EventsWeekend,
 } from "@/ui/events/EventsPanel";
@@ -226,6 +234,32 @@ export class EventsDoor {
     setBoardLink("eventsPage", () => {
       if (!this.panel) this.toggle();
     });
+    // The Notice Board's Events tab (beta 12): the same view and actions as the page.
+    setEventsSource({
+      view: () => this.view(),
+      options: { ...this.pageActions(), onClose: () => undefined },
+      load: () => this.load(),
+    });
+  }
+
+  /** What the Events page and the Notice Board's Events tab do on a press. */
+  private pageActions(): Omit<EventsPanelOptions, "onClose"> {
+    return {
+      onClaimCalendar: (event) => void this.claimCalendar(event),
+      onClaimTier: (event, tier) => void this.claimTier(event, tier),
+      onRetry: () => void this.load(),
+      onGoToMapRoom2: () => {
+        this.panel?.close();
+        closeEventsBoard();
+        this.mounts.scene.openMap();
+      },
+      onOpenWeekend: (run) => this.openWeekend(run),
+      crystals: () => crystalsHeld(this.mounts.store.save.rewards),
+      onSpendCrystals: () => this.openAbilities(),
+      canSpendCrystals: () => canTakeCrystal(this.mounts.store.save),
+      onOpenClearPick: () => this.openClearPick(),
+      onCheckInWeekend: () => void this.checkInWeekend(),
+    };
   }
 
   /** Reads the list (one read at a time). */
@@ -296,6 +330,7 @@ export class EventsDoor {
       },
       onBuild: (type) => {
         this.panel?.close();
+        closeEventsBoard();
         this.mounts.scene.openBuildMenu(type);
       },
       onSpend: () => this.openAbilities(),
@@ -332,6 +367,8 @@ export class EventsDoor {
 
   /** Opens the Events page on the wave event's card (or scrolls an open page there); `yard`: on its Next yard box. */
   openAtWave(spot: WaveCardSpot = "wave"): void {
+    // The Notice Board shows the event's poster instead (beta 12).
+    if (!this.panel && requestEventsBoard({ kind: "wave", spot })) return;
     if (!this.panel) this.toggle();
     this.scrollToClaim = false;
     this.scrollToWave = true;
@@ -351,19 +388,7 @@ export class EventsDoor {
       return;
     }
     this.panel = new EventsPanel({
-      onClaimCalendar: (event) => void this.claimCalendar(event),
-      onClaimTier: (event, tier) => void this.claimTier(event, tier),
-      onRetry: () => void this.load(),
-      onGoToMapRoom2: () => {
-        this.panel?.close();
-        this.mounts.scene.openMap();
-      },
-      onOpenWeekend: (run) => this.openWeekend(run),
-      crystals: () => crystalsHeld(this.mounts.store.save.rewards),
-      onSpendCrystals: () => this.openAbilities(),
-      canSpendCrystals: () => canTakeCrystal(this.mounts.store.save),
-      onOpenClearPick: () => this.openClearPick(),
-      onCheckInWeekend: () => void this.checkInWeekend(),
+      ...this.pageActions(),
       onClose: () => {
         this.panel = null;
         this.refusal = null;
@@ -391,6 +416,8 @@ export class EventsDoor {
   /** The Events page open (opened if shut), scrolled to the first Claim. */
   private openAtClaim(): void {
     this.mounts.notices.clear(READY_NOTICE);
+    // The Notice Board's Events tab instead of the page (beta 12).
+    if (!this.panel && requestEventsBoard({ kind: "claim" })) return;
     if (this.panel) {
       this.panel.showFirstClaim();
       return;
@@ -494,6 +521,7 @@ export class EventsDoor {
     this.weekendDrawn = this.weekendKey(this.now);
     const view = this.view();
     this.panel?.render(view);
+    eventsChanged();
     if (this.scrollToWave && view.kind === "list") {
       this.scrollToWave = false;
       const action = this.waveSpot === "yard" ? YARD_SPOT : undefined;
@@ -550,6 +578,7 @@ export class EventsDoor {
       return;
     }
     this.panel?.tick(now);
+    tickEventsBoard(now);
   }
 
   /** Whether the list has gone stale: an event or the welcome over or begun, or a calendar day turned. */
@@ -590,6 +619,7 @@ export class EventsDoor {
   /** The Champion tab's Abilities view, where crystals are spent. */
   private openAbilities(): void {
     this.panel?.close();
+    closeEventsBoard();
     this.mounts.scene.openMonsters("champion", { view: "abilities" });
   }
 
@@ -644,6 +674,7 @@ export class EventsDoor {
     this.destroyed = true;
     this.stopWhatsNew?.();
     setBoardLink("eventsPage", null);
+    setEventsSource(null);
     this.unwatchHunts();
     this.unwatchWeekend();
     this.unwatchWaves();
