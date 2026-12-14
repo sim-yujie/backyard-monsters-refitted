@@ -2043,34 +2043,6 @@
   }
 }
 
-/* An upright phone: the Rookie Pass's coupon row is narrow, so today's state
-   goes on its own line under the name and figures, not squeezed beside them. */
-@media (max-width: 620px) {
-  .events-rookie__coupon {
-    flex-wrap: wrap;
-    row-gap: var(--space-1);
-  }
-
-  .events-rookie__coupon > .events-welcome__state {
-    flex-basis: 100%;
-    max-width: none;
-    justify-content: flex-start;
-    padding-left: calc(36px + var(--space-2));
-    text-align: start;
-  }
-}
-
-/* The Rookie Pass's Claim: the stopwatch beside the words, one line. */
-.events-claim.events-rookie__claim {
-  flex-direction: row;
-  justify-content: center;
-  gap: var(--space-2);
-}
-
-.events-rookie__claim > .game-icon {
-  flex: none;
-}
-
 /* The day timeline: 10 marks on a track, the days gone filled, today lit and
    bigger, the days left hollow; over the day a reward was used, its picture.
    Equal columns, so the 10 fit the narrowest phone. */
@@ -2370,4 +2342,34 @@
 .events-krallen__aura-note--first {
   color: var(--colour-warning);
   font-weight: 700;
+}
+
+/* ── The Rookie Pass (rookiePassCard.ts) ── */
+
+/* An upright phone: the Rookie Pass's coupon row is narrow, so today's state
+   goes on its own line under the name and figures, not squeezed beside them. */
+@media screen and (max-width: 620px) {
+  .events-rookie__coupon {
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+  }
+
+  .events-rookie__coupon > .events-welcome__state {
+    flex-basis: 100%;
+    max-width: none;
+    justify-content: flex-start;
+    padding-left: calc(36px + var(--space-2));
+    text-align: start;
+  }
+}
+
+/* The Rookie Pass's Claim: the stopwatch beside the words, one line. */
+.events-claim.events-rookie__claim {
+  flex-direction: row;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.events-rookie__claim > .game-icon {
+  flex: none;
 }
