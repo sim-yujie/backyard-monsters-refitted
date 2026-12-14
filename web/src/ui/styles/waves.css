@@ -598,6 +598,40 @@
   color: #9dff8a;
 }
 
+/* A Brukkarg yard just opened (astra, 13 Dec): the Town Hall, the wave won
+   and its Glimmers on one recessed row under the "Yard N is open!" title. */
+.wave-result__gate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 2px auto 8px;
+  padding: 4px 16px 4px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--colour-surface-sunken, rgb(0 0 0 / 25%));
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 35%);
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.wave-result__gate-icon {
+  width: 32px;
+  height: 32px;
+}
+
+.wave-result__gate-coins :is(span, strong) {
+  color: #9dff8a;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 80%);
+}
+
+:root[data-skin="flash"] .wave-result__gate-coins :is(span, strong) {
+  color: #2f7d16;
+  text-shadow: none;
+}
+
 .wave-result__lead {
   margin: 0 0 8px;
   font-weight: 700;
@@ -1154,4 +1188,17 @@
   .wave-result__actions {
     margin-top: 8px;
   }
+}
+
+/* Brukkarg War's yard gates (beta 12): a small Town Hall over the wave that opens each yard. */
+.wave-track__gate {
+  position: absolute;
+  bottom: 4px;
+  opacity: 0.55;
+  filter: grayscale(1) drop-shadow(0 1px 1px #000);
+}
+
+.wave-track__mark--won .wave-track__gate {
+  opacity: 1;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 60%));
 }

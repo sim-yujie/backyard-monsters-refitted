@@ -1199,6 +1199,14 @@
     height: 40px;
   }
 
+  /* The disc stays 40 px; its tap area is 44 (astra, 13 Dec: under the 44 px tap rule). */
+  :root[data-skin] .panel__titlebar > .btn[aria-label^="Close"]::after {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    border-radius: 50%;
+  }
+
   /* Four or five tabs share a phone's width (three in the test report, with
      long words): their painted ends pinched. */
   :root[data-skin] .panel :is(.tabs, .test-report__tabs) {

@@ -1,6 +1,7 @@
 import type { RaidResult } from "@/api/raid";
 import { waveName, type WaveResult, type WaveStatus } from "@/api/waves";
 import { requestClearPick } from "@/game/events/clearPicks";
+import { requestWaveCard } from "@/game/waves/waveFeed";
 import { classicLook } from "@/game/classicLook";
 import { monsterMovement } from "@/game/combat/rules";
 import { isFlyingMovement } from "@/game/combat/rules/targeting";
@@ -22,10 +23,18 @@ import { totemImage } from "./waveArt";
 export const TOTEM_WAVES: readonly number[] = [1, 10, 20, 30, 31, 32];
 
 /**
- * The progress track: waves beaten of all of them, with the totem's six
- * marks. Shared by the result pop-up and the Events card.
+ * Brukkarg War's waves have no totem: every 5 won opens the next Brukkarg
+ * yard (server `BRUKWAR_WAVES_PER_YARD`), so its track marks those waves with
+ * the yard they open (beta 12; it showed Wild Monster Invasion's totem waves).
  */
-export const waveTrack = (beaten: number, waves: number, totemType: number | null, firstBonusWave = waves - 1): HTMLElement => {
+export const YARD_GATE_EVERY: Readonly<Record<string, number>> = { brukwar: 5 };
+
+/**
+ * The progress track: waves beaten of all of them, with the totem's six
+ * marks, or for Brukkarg War the waves that open its yards. Shared by the
+ * result pop-up and the Events card.
+ */
+export const waveTrack = (beaten: number, waves: number, totemType: number | null, firstBonusWave = waves - 1, event?: string): HTMLElement => {
   const main = Math.max(1, firstBonusWave - 1);
   // The bonus marks light up gold once the 30 main waves are won (neon r1: muted before).
   const track = el("div", `wave-track${beaten >= main ? " wave-track--bonus-open" : ""}`);
@@ -39,14 +48,25 @@ export const waveTrack = (beaten: number, waves: number, totemType: number | nul
   const at = (wave: number): number => (waves > main ? (Math.min(wave, main) / main) * 76 + Math.max(0, wave - main) * bonusStep : (wave / main) * 100);
   fill.style.width = `${Math.min(100, at(beaten))}%`;
   bar.append(fill);
-  for (const [index, wave] of TOTEM_WAVES.filter((one) => one <= waves).entries()) {
-    const mark = el("span", `wave-track__mark${beaten >= wave ? " wave-track__mark--won" : ""}${wave > waves - 2 ? " wave-track__mark--bonus" : ""}`);
-    mark.style.left = `${at(wave)}%`;
-    mark.title = `Wave ${wave}: totem level ${index + 1}`;
-    if (totemType !== null) mark.append(totemImage(totemType, index + 1, "wave-track__totem"));
-    if (wave > main) mark.classList.add("wave-track__mark--bonus");
-    mark.append(el("span", "wave-track__wave", wave > main ? `B${wave - main}` : String(wave)));
-    bar.append(mark);
+  const gateEvery = event ? YARD_GATE_EVERY[event] : undefined;
+  if (gateEvery && totemType === null) {
+    for (let wave = gateEvery, yard = 1; wave <= waves; wave += gateEvery, yard += 1) {
+      const mark = el("span", `wave-track__mark wave-track__mark--gate${beaten >= wave ? " wave-track__mark--won" : ""}`);
+      mark.style.left = `${at(wave)}%`;
+      mark.title = `Wave ${wave}: opens yard ${yard}`;
+      mark.append(gameIcon("townhall", { size: 16, decorative: true, className: "wave-track__gate" }), el("span", "wave-track__wave", String(wave)));
+      bar.append(mark);
+    }
+  } else {
+    for (const [index, wave] of TOTEM_WAVES.filter((one) => one <= waves).entries()) {
+      const mark = el("span", `wave-track__mark${beaten >= wave ? " wave-track__mark--won" : ""}${wave > waves - 2 ? " wave-track__mark--bonus" : ""}`);
+      mark.style.left = `${at(wave)}%`;
+      mark.title = `Wave ${wave}: totem level ${index + 1}`;
+      if (totemType !== null) mark.append(totemImage(totemType, index + 1, "wave-track__totem"));
+      if (wave > main) mark.classList.add("wave-track__mark--bonus");
+      mark.append(el("span", "wave-track__wave", wave > main ? `B${wave - main}` : String(wave)));
+      bar.append(mark);
+    }
   }
   // "7/30 won", then "Bonus 1/2".
   const count = beaten >= waves ? `${waves}/${waves} won` : beaten <= main ? `${beaten}/${main} won` : `Bonus ${beaten - main}/${waves - main}`;
@@ -57,6 +77,8 @@ export const waveTrack = (beaten: number, waves: number, totemType: number | nul
 export interface WaveResultActions {
   /** Calls the next wave (or retries this one) at once; null hides the button. */
   readonly onNext: (() => void) | null;
+  /** A Brukkarg yard just opened: "View yards" opens the Events card on it. */
+  readonly onViewYards?: (() => void) | null;
   /** Opens Build on the totem's tile, for a totem won into storage ("Place now"); absent, only OK. */
   readonly onPlaceTotem?: ((type: number) => void) | null;
 }
@@ -71,26 +93,52 @@ const laterButton = (words: string, className: string): HTMLButtonElement => {
 /** The phone's pop-ups sit low, as sheets in thumb reach (`waves.css`). */
 const SHEET = "wave-sheet";
 
+/**
+ * The yard a won wave just opened (Brukkarg War: every 5th wave), or null.
+ * Flash made this its own moment ("Your Time Has Come!" and Attack!); a plain
+ * "Wave 5 beaten!" with "Start wave 6" taught players to walk past the yard.
+ */
+export const openedYard = (wave: Pick<WaveResult, "event" | "wave" | "beaten">): number | null => {
+  const every = wave.event ? YARD_GATE_EVERY[wave.event] : undefined;
+  if (!wave.beaten || !every || wave.wave % every !== 0) return null;
+  return wave.wave / every;
+};
+
+export const YARD_OPEN_BUTTON = "View yards";
+
 /** The wave's own result (`RaidResult.wave`); `onClose` runs whichever way it is closed. */
 export const waveResultPopup = (result: RaidResult, actions: WaveResultActions, onClose: () => void): Popup => {
   const wave = result.wave as WaveResult;
   const name = waveName(wave.wave, wave.firstBonusWave);
   const won = wave.beaten;
+  // A Brukkarg yard opened (astra, 13 Dec, direction A): the yard is the headline, "View yards" the action.
+  const yard = actions.onViewYards ? openedYard(wave) : null;
   const popup = new Popup({
-    title: won ? `${name} beaten!` : `${name} lost`,
-    className: `wave-result wave-result--${won ? "won" : "lost"} ${SHEET}`,
+    title: yard !== null ? `Yard ${yard} is open!` : won ? `${name} beaten!` : `${name} lost`,
+    className: `wave-result wave-result--${won ? "won" : "lost"}${yard !== null ? " wave-result--yard" : ""} ${SHEET}`,
     onClose,
   });
   const parts: HTMLElement[] = [];
-  if (won) {
+  if (yard !== null) {
+    const gate = el("p", "wave-result__gate");
+    gate.append(gameIcon("townhall", { size: 32, decorative: true, className: "wave-result__gate-icon" }), el("span", "wave-result__gate-words", `${name} beaten`));
     if (wave.glimmers > 0) {
+      const coins = coinAmount(wave.glimmers, { change: "gain", size: 24 });
+      coins.classList.add("wave-result__gate-coins");
+      coins.setAttribute("aria-label", `${coinWords(wave.glimmers)} gained`);
+      gate.append(coins);
+    }
+    parts.push(gate);
+  }
+  if (won) {
+    if (wave.glimmers > 0 && yard === null) {
       const reward = el("p", "wave-result__reward");
       const coins = coinAmount(wave.glimmers, { change: "gain", size: 32 });
       coins.setAttribute("aria-label", `${coinWords(wave.glimmers)} gained`);
       reward.append(coins);
       parts.push(reward);
     }
-    parts.push(waveTrack(wave.next === null ? wave.waves : wave.next - 1, wave.waves, wave.totemType ?? wave.totem?.type ?? null, wave.firstBonusWave));
+    parts.push(waveTrack(wave.next === null ? wave.waves : wave.next - 1, wave.waves, wave.totemType ?? wave.totem?.type ?? null, wave.firstBonusWave, wave.event));
     if (result.damaged.length > 0) parts.push(el("p", "wave-result__note", "Damaged buildings are repairing."));
   } else {
     // The wrench and what is true now: repairs started, nothing taken.
@@ -123,7 +171,16 @@ export const waveResultPopup = (result: RaidResult, actions: WaveResultActions, 
   const later = laterButton("Later", "wave-result__later");
   later.addEventListener("click", () => popup.close());
   actionsRow.append(later);
-  if (actions.onNext && (won ? wave.next !== null : true)) {
+  if (yard !== null) {
+    const view = el("button", "btn btn--primary wave-result__view-yards");
+    view.type = "button";
+    view.append(gameIcon("townhall", { size: 24, decorative: true, className: "wave-start-icon" }), ` ${YARD_OPEN_BUTTON}`);
+    view.addEventListener("click", () => {
+      popup.close();
+      actions.onViewYards?.();
+    });
+    actionsRow.append(view);
+  } else if (actions.onNext && (won ? wave.next !== null : true)) {
     const next = el("button", "btn btn--primary wave-result__next");
     next.type = "button";
     const target = won ? wave.next! : wave.wave;
@@ -214,9 +271,15 @@ export const confirmSurrender = (host: HTMLElement, wave: string): Promise<boole
 /** The result, then the totem when it went up; resolves once both are closed. */
 export const showWaveResult = async (host: HTMLElement, result: RaidResult, actions: WaveResultActions): Promise<void> => {
   let next = false;
+  let yards = false;
   await new Promise<void>((resolve) => {
-    waveResultPopup(result, { onNext: actions.onNext ? () => (next = true) : null }, resolve).mount(host);
+    waveResultPopup(result, { onNext: actions.onNext ? () => (next = true) : null, onViewYards: () => (yards = true) }, resolve).mount(host);
   });
+  // A Brukkarg yard opened and the player chose it: the Events card, on its Next yard box.
+  if (yards) {
+    requestWaveCard("yard");
+    return;
+  }
   const totem = result.wave?.totem;
   if (totem && result.wave?.beaten) {
     const wave = result.wave ? waveName(result.wave.wave, result.wave.firstBonusWave) : undefined;

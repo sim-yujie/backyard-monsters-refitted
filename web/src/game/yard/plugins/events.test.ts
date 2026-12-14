@@ -266,7 +266,8 @@ describe("Events: a wave event's wave ready", () => {
     const { door, content } = await setup([invasion, hunt(12)]);
     setWaveFeed(wave());
     door.toggle();
-    expect(scrolled).toEqual([content.querySelector(".events-card--wave")]);
+    // The card, then its Start button (astra r2: in sight on a short screen too).
+    expect(scrolled).toEqual([content.querySelector(".events-card--wave"), content.querySelector(".wave-card__start")]);
     expect(content.querySelector(".wave-card__start")?.textContent).toContain("Start wave 10");
     door.toggle();
     expect(mark(door).hidden).toBe(true);

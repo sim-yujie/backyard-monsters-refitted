@@ -336,6 +336,42 @@
   color: var(--colour-text-secondary);
 }
 
+/* Brukkarg War: the boss's portrait left of the title and words (beta 12, astra r0). */
+.events-card__boss-row {
+  display: grid;
+  grid-template-columns: 85px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.events-card__boss {
+  display: block;
+  width: 85px;
+  height: 100px;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 3px 4px rgb(0 0 0 / 45%));
+}
+
+.events-card__boss-words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+@media (max-width: 620px), (max-height: 500px) {
+  .events-card__boss-row {
+    grid-template-columns: 61px minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .events-card__boss {
+    width: 61px;
+    height: 72px;
+  }
+}
+
 .events-card__extra:empty {
   display: none;
 }
