@@ -221,8 +221,13 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // first): four times a day, new players stuck at one step of Bob's guided
   // start raise a "Tutorial: stuck at <step>" row among the dashboard's errors
   // and a Telegram message (`services/onboarding/tutorialStuck.ts`). Two
-  // servers sharing a database run it once between them.
-  if (process.env.TUTORIAL_STUCK_CHECK !== "off") sweeps.push(["tutorial stuck check", startTutorialStuckCheck(postgres.em)]);
+  // servers sharing a database run it once between them. Off on a local
+  // server (its test players would sound it) unless TUTORIAL_STUCK_CHECK=on;
+  // TUTORIAL_STUCK_CHECK=off turns it off anywhere.
+  const stuckCheck = process.env.TUTORIAL_STUCK_CHECK;
+  if (stuckCheck === "on" || (stuckCheck !== "off" && process.env.ENV !== Env.LOCAL)) {
+    sweeps.push(["tutorial stuck check", startTutorialStuckCheck(postgres.em)]);
+  }
 
   // The dashboard's Suspicious play tab (`services/suspicious/`): the counters,
   // added to the database every minute, and the daily scan just after 00:00

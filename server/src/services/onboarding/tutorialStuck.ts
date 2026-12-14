@@ -272,7 +272,8 @@ export const runTutorialStuckCheck = async (
 
 /**
  * Starts the check (`server.ts`): at boot, then hourly, running once per
- * six-hour slot. `TUTORIAL_STUCK_CHECK=off` turns it off on this server.
+ * six-hour slot. Off on a local server unless `TUTORIAL_STUCK_CHECK=on`;
+ * `TUTORIAL_STUCK_CHECK=off` turns it off anywhere.
  */
 export const startTutorialStuckCheck = (em: EntityManager): (() => void) => {
   let running = false;
