@@ -244,7 +244,7 @@ export class NoticeBoard {
    * Phones: how much of each poster is in view (`--nb-show`, 0 to 1). A poster
    * peeking in at the edge shows its paper and pin but not its words, which
    * would be cut in half (the CSS fades its content by this number); a tap on
-   * it brings it to the middle.
+   * one mostly out of view brings it to the middle.
    */
   private markPeeks(): void {
     // The phone layout's swipe row (the CSS's phone query): a flex row, not the desktop grid.
@@ -261,7 +261,8 @@ export class NoticeBoard {
       // Fully in (allowing for the tilt) shows everything; under 60% in shows no words.
       const show = Math.max(0, Math.min(1, (seen - 0.6) / 0.37));
       slot.style.setProperty("--nb-show", show.toFixed(2));
-      slot.classList.toggle("nb__slot--peek", show < 1);
+      // Mostly out of view (its words mostly faded): a tap brings it in rather than pressing a button on it.
+      slot.classList.toggle("nb__slot--peek", show < 0.5);
     }
   }
 
