@@ -9,6 +9,7 @@ import { brukkargIntroPopup } from "@/ui/eventYards/BrukkargIntro";
 import { waveIntroPopup } from "@/ui/waves/WaveScreens";
 import { YARD_PLUGINS, type YardMounts, type YardPlugin } from "../yardPlugins";
 import { screenBusy } from "./announcements";
+import { boardTakesOver } from "@/ui/noticeBoard/contract";
 
 /**
  * Own-yard plugin for the wave events (beta 10, Wild Monster Invasion), on
@@ -137,6 +138,8 @@ export const wavesYardPlugin: YardPlugin = (mounts) => {
     clearTimeout(introTimer);
     if (gone || document.hidden || intro || !status || status.beaten !== 0 || status.lost !== 0) return;
     if (raidWatch.current || !introDue(status.run)) return;
+    // The Notice Board's Events tab has the intro as a NEW poster (beta 12).
+    if (boardTakesOver("waveIntro")) return;
     if (screenBusy(mounts)) {
       introTimer = setTimeout(showIntro, INTRO_WAIT_MS);
       return;

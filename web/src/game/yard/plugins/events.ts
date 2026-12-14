@@ -10,6 +10,9 @@ import {
 } from "@/game/events/clearPicks";
 import { openClearPick } from "@/ui/events/ClearPrizePopup";
 import { quietLogin } from "@/game/quietLogin";
+import { setBoardLink } from "@/game/noticeBoard/boardLinks";
+import { whenScreenFree } from "@/game/noticeBoard/startupGate";
+import { boardTakesOver, noticeBoardOn } from "@/ui/noticeBoard/contract";
 import {
   eventsActions,
   eventsApi,
@@ -60,6 +63,7 @@ import "@/ui/events/presentHuntHint";
 import "@/ui/waves/waveEventCard";
 import { dockButton } from "@/ui/yard/YardDock";
 import { YARD_PLUGINS, type YardMounts, type YardPlugin } from "../yardPlugins";
+import { screenBusy } from "./announcements";
 import { ReadBackoff } from "@/game/readBackoff";
 
 /** "View yards" (a wave opened a Brukkarg yard) lands on the Next yard box and its Attack. */
@@ -143,6 +147,8 @@ export class EventsDoor {
   private timer: number | null = null;
   private destroyed = false;
   private whatsNewChecked = false;
+  /** Stops waiting for a free screen to show "What's new". */
+  private stopWhatsNew: (() => void) | null = null;
   /** The page was just opened: scroll it to the first Claim once the list shows. */
   private scrollToClaim = false;
   /** The page was opened for a wave (the swords mark): scroll it to the invasion's card once the list shows. */
@@ -216,6 +222,10 @@ export class EventsDoor {
     this.unwatchClearRequests = onClearPickRequest(() => void this.load());
     mounts.dock.element.append(element);
     this.timer = window.setInterval(() => this.tick(), TICK_MS);
+    // The Notice Board's way to this page (its Events tab, until the posters land).
+    setBoardLink("eventsPage", () => {
+      if (!this.panel) this.toggle();
+    });
   }
 
   /** Reads the list (one read at a time). */
@@ -305,8 +315,19 @@ export class EventsDoor {
     const latest = latestRelease();
     const decision = whatsNewDecision(latest, serverSeen, localSeen(), this.mounts.store.save.onboarding?.guide.state);
     if (!latest || decision === "none") return;
+    // The Notice Board's News tab has it as a poster (beta 12): no pop-up, and the poster marks it seen.
+    if (decision === "show" && boardTakesOver("whatsNew")) return;
     void markSeen(latest.version);
-    if (decision === "show") openWhatsNew({ container: modalLayer() });
+    if (decision !== "show") return;
+    // It takes its turn with the other pop-ups now, after the board (it used to open over them).
+    this.stopWhatsNew?.();
+    this.stopWhatsNew = whenScreenFree(
+      () => screenBusy(this.mounts),
+      () => {
+        this.stopWhatsNew = null;
+        if (!this.destroyed) openWhatsNew({ container: modalLayer() });
+      },
+    );
   }
 
   /** Opens the Events page on the wave event's card (or scrolls an open page there); `yard`: on its Next yard box. */
@@ -491,7 +512,9 @@ export class EventsDoor {
     const now = this.now;
     const weekendOut = runningWeekend(now) !== null || announcedWeekend(now) !== null;
     const picks = waitingClears().length;
-    this.button.hidden = events.length === 0 && this.welcome === null && !weekendOut && picks === 0;
+    // The Notice Board's button has its spot (beta 12); the page opens from the board.
+    this.button.hidden =
+      noticeBoardOn() || (events.length === 0 && this.welcome === null && !weekendOut && picks === 0);
     // A weekend check-in waiting counts as one more thing to claim; so does each clear's prize to pick.
     const count = claimableCount(events) + (checkinWaiting(now) ? 1 : 0) + picks;
     this.badge.hidden = count === 0;
@@ -619,6 +642,8 @@ export class EventsDoor {
 
   destroy(): void {
     this.destroyed = true;
+    this.stopWhatsNew?.();
+    setBoardLink("eventsPage", null);
     this.unwatchHunts();
     this.unwatchWeekend();
     this.unwatchWaves();

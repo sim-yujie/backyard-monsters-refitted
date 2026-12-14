@@ -1,4 +1,6 @@
 import { quietLogin } from "@/game/quietLogin";
+import { boardHoldsScreen } from "@/game/noticeBoard/startupGate";
+import { boardTakesOver } from "@/ui/noticeBoard/contract";
 import { sceneLocked } from "@/game/raid/frostChain";
 import { dismissAnnouncement, announcementsForVisit } from "@/api/announcements";
 import { AnnouncementQueue, guideRunning } from "@/game/announcements/announcementQueue";
@@ -30,6 +32,15 @@ const bobTalking = (): boolean =>
  * watchers come (`plugins/frostChain.ts`).
  */
 export const screenTaken = (mounts: Pick<YardMounts, "store" | "scene">): boolean =>
+  screenTakenExceptBoard(mounts) || boardHoldsScreen();
+
+/**
+ * {@link screenTaken} without the Notice Board: what the board itself waits
+ * for before it opens by itself (`plugins/noticeBoard.ts`). The board goes
+ * first in the yard's one startup queue (`game/noticeBoard/startupGate.ts`):
+ * while it is deciding or open, every other pop-up here waits.
+ */
+export const screenTakenExceptBoard = (mounts: Pick<YardMounts, "store" | "scene">): boolean =>
   guideRunning(mounts.store.save.onboarding?.guide.state) ||
   isPopupOver(document.body) ||
   bobTalking() ||
@@ -44,6 +55,10 @@ export const screenTaken = (mounts: Pick<YardMounts, "store" | "scene">): boolea
  */
 export const screenBusy = (mounts: Pick<YardMounts, "store" | "scene">): boolean =>
   screenTaken(mounts) || sceneLocked();
+
+/** {@link screenBusy} without the Notice Board. */
+export const screenBusyExceptBoard = (mounts: Pick<YardMounts, "store" | "scene">): boolean =>
+  screenTakenExceptBoard(mounts) || sceneLocked();
 
 export const announcementsPlugin: YardPlugin = (mounts) => {
   const queue = new AnnouncementQueue({
@@ -63,8 +78,9 @@ export const announcementsPlugin: YardPlugin = (mounts) => {
     setTimer: (run, ms) => window.setTimeout(run, ms),
     clearTimer: (handle) => window.clearTimeout(handle as number),
   });
-  // A test server's quiet login: none pops up; News still lists them.
-  if (!quietLogin()) void queue.start();
+  // A test server's quiet login: none pops up; News still lists them. Nor
+  // once the Notice Board's News tab has them as posters (beta 12).
+  if (!quietLogin() && !boardTakesOver("announcements")) void queue.start();
   const stopGifts = onGiftClaimed(() => void mounts.store.refresh());
   return () => {
     stopGifts();

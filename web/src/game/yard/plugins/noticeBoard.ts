@@ -1,0 +1,403 @@
+import {
+  noticeBoardActions,
+  type NoticeBoardActions,
+  type NoticeBoardMarks,
+  type NoticeBoardView,
+} from "@/api/noticeBoard";
+import { questsActions, type QuestPeriod, type QuestsActions, type QuestsReport, type QuestsView } from "@/api/quests";
+import { guideRunning } from "@/game/announcements/announcementQueue";
+import { classicLook } from "@/game/classicLook";
+import { holdForBoard, releaseBoardHold, setBoardOpen } from "@/game/noticeBoard/startupGate";
+import { quietLogin } from "@/game/quietLogin";
+import type { YardActionResult } from "@/game/yard/YardStore";
+import { el, refusalText } from "@/ui/dom";
+import {
+  boardTabs,
+  newCount,
+  noticeBoardOn,
+  onBoardTabsChange,
+  type BoardContext,
+  type BoardTabId,
+  type ClaimOutcome,
+} from "@/ui/noticeBoard/contract";
+import { NoticeBoard } from "@/ui/noticeBoard/NoticeBoard";
+import { registerPlaceholderTabs } from "@/ui/noticeBoard/placeholderTabs";
+import { BONUS_CLAIM, LOGIN_CLAIM, questClaimKey, registerTodayTab } from "@/ui/noticeBoard/todayTab";
+import { isPhoneLayout } from "@/ui/phoneLayout";
+import { dockButton } from "@/ui/yard/YardDock";
+import { YARD_PLUGINS, type YardMounts, type YardPlugin } from "../yardPlugins";
+import { screenBusyExceptBoard } from "./announcements";
+
+/**
+ * Own-yard plugin for the Notice Board (beta 12, owner 14 Dec 2026): its
+ * button in the Events button's spot (top right), the board's
+ * {@link BoardContext}, and when the board opens by itself.
+ *
+ * - **Button.** Always there on the own main yard (hidden only while Bob's
+ *   guided start runs). Its red number counts the NEW posters on every tab;
+ *   while there are any it glows.
+ * - **Opens by itself** once per UTC day, on the first visit of the day
+ *   (the server's `autoOpen`), once nothing else has the screen. New posters
+ *   later that day only make the button glow. Never during the guided start,
+ *   never in the visit it ended in, and the server answers `autoOpen` false
+ *   on the day it ended, so a new player's first board by itself comes on
+ *   their next day; until then the button glows.
+ * - **One startup queue.** Until it has decided, and while it is open, the
+ *   board holds the screen (`game/noticeBoard/startupGate.ts`), so the
+ *   pop-ups that stay wait for it.
+ * - A test server's quiet login: it never opens by itself and holds nothing.
+ *
+ * Main yard only: its routes refuse elsewhere.
+ */
+
+/** How often it checks whether the screen is free to open by itself. */
+export const OPEN_LOOK_MS = 500;
+/** Seen keys wait this long, so one tab's posters go to the server in one call. */
+export const SEEN_SEND_MS = 400;
+
+/** The button's picture: a tiny cork board on its post with three pinned notes. */
+const boardArt = (): HTMLElement => {
+  const art = el("span", "nb-door__art");
+  const board = el("span", "nb-door__board");
+  for (let i = 0; i < 3; i += 1) board.append(el("span", `nb-door__note nb-door__note--${i}`));
+  art.append(el("span", "nb-door__post"), board);
+  return art;
+};
+
+declare global {
+  interface Window {
+    /** Dev and test hooks: open the board on a tab, hold a phone swipe part way. */
+    __noticeBoard?: {
+      open(tab?: BoardTabId): void;
+      close(): void;
+      tab(tab: BoardTabId): void;
+      midSwipe(fraction: number): void;
+      goTo(index: number): void;
+      isOpen(): boolean;
+      newCount(): number;
+    };
+  }
+}
+
+export interface NoticeBoardDeps {
+  readonly actions?: NoticeBoardActions;
+  readonly quests?: QuestsActions;
+  /** Whether something other than the board has the screen. */
+  readonly busy?: () => boolean;
+}
+
+export class NoticeBoardDoor implements BoardContext {
+  readonly mounts: YardMounts;
+  readonly button: HTMLButtonElement;
+  private readonly badge: HTMLElement;
+  private readonly actions: NoticeBoardActions;
+  private readonly questActions: QuestsActions;
+  private readonly busy: () => boolean;
+  private board: NoticeBoard | null = null;
+  private boardView: NoticeBoardView | null = null;
+  private questsView: QuestsView | null = null;
+  /** Keys seen, as the server last said plus what this tab has marked since. */
+  private readonly seen = new Set<string>();
+  /** The keys that were seen when the board opened: NEW marks stay up until it closes. */
+  private seenAtOpen: ReadonlySet<string> | null = null;
+  private readonly unsent = new Set<string>();
+  private seenTimer: ReturnType<typeof setTimeout> | null = null;
+  private openTimer: ReturnType<typeof setTimeout> | null = null;
+  private sending: string | null = null;
+  private loading: Promise<void> | null = null;
+  private destroyed = false;
+  /** The guided start ran in this visit: the board does not open by itself in it. */
+  private guidedThisVisit: boolean;
+  private readonly stops: (() => void)[] = [];
+
+  constructor(mounts: YardMounts, deps: NoticeBoardDeps = {}) {
+    this.mounts = mounts;
+    this.actions = deps.actions ?? noticeBoardActions(mounts.store);
+    this.questActions = deps.quests ?? questsActions(mounts.store);
+    this.busy = deps.busy ?? (() => screenBusyExceptBoard(mounts));
+    const { element, disc } = dockButton("board", "Notice Board", boardArt(), () => this.toggle());
+    this.button = element;
+    this.button.classList.add("events-door", "nb-door");
+    this.button.setAttribute("aria-expanded", "false");
+    this.badge = el("span", "yard-dock__badge events-badge nb-door__badge");
+    this.badge.hidden = true;
+    disc.append(this.badge);
+    mounts.dock.element.append(element);
+    this.guidedThisVisit = this.guiding();
+    this.button.hidden = this.guidedThisVisit;
+    this.stops.push(onBoardTabsChange(() => this.changed()));
+    this.stops.push(mounts.store.subscribe(() => this.followGuide()));
+    this.refreshButton();
+  }
+
+  /* ── BoardContext ───────────────────────────────────────────────────── */
+
+  get view(): NoticeBoardView | null {
+    return this.boardView;
+  }
+
+  get quests(): QuestsView | null {
+    return this.questsView;
+  }
+
+  now(): number {
+    return this.mounts.store.now();
+  }
+
+  classic(): boolean {
+    return classicLook();
+  }
+
+  phone(): boolean {
+    return isPhoneLayout();
+  }
+
+  isNew(key: string | null | undefined): boolean {
+    if (typeof key !== "string" || key === "") return false;
+    return !(this.seenAtOpen ?? this.seen).has(key);
+  }
+
+  markSeen(keys: readonly string[]): void {
+    let added = false;
+    for (const key of keys) {
+      if (this.seen.has(key)) continue;
+      this.seen.add(key);
+      this.unsent.add(key);
+      added = true;
+    }
+    if (!added) return;
+    this.refreshButton();
+    if (this.seenTimer === null) this.seenTimer = setTimeout(() => this.sendSeen(), SEEN_SEND_MS);
+  }
+
+  claiming(): string | null {
+    return this.sending;
+  }
+
+  claimLogin(): Promise<ClaimOutcome> {
+    return this.claim(LOGIN_CLAIM, () => this.questActions.claimLogin());
+  }
+
+  claimQuest(period: QuestPeriod, slot: number): Promise<ClaimOutcome> {
+    return this.claim(period === "daily" ? questClaimKey(slot) : `${period}:${slot}`, () =>
+      this.questActions.claim(period, slot),
+    );
+  }
+
+  claimBonus(period: QuestPeriod): Promise<ClaimOutcome> {
+    return this.claim(period === "daily" ? BONUS_CLAIM : `bonus:${period}`, () => this.questActions.claimBonus(period));
+  }
+
+  open(tab?: BoardTabId, auto = false): void {
+    if (this.destroyed || !noticeBoardOn()) return;
+    if (this.board) {
+      if (tab) this.board.show(tab);
+      return;
+    }
+    this.seenAtOpen = new Set(this.seen);
+    setBoardOpen(true);
+    releaseBoardHold();
+    this.button.setAttribute("aria-expanded", "true");
+    this.board = new NoticeBoard({
+      container: this.mounts.overlay.modal,
+      ctx: this,
+      ...(tab && { tab }),
+      onClose: () => this.closed(),
+    });
+    void this.actions.opened(auto).then((result) => {
+      if (result.ok) this.takeMarks(result.report.board);
+    });
+    // Opened by hand: read again, so a claim or an attack since shows.
+    if (!auto) void this.load();
+  }
+
+  close(): void {
+    this.board?.close();
+  }
+
+  changed(): void {
+    this.refreshButton();
+    this.board?.update();
+  }
+
+  /* ── The rest ───────────────────────────────────────────────────────── */
+
+  toggle(): void {
+    if (this.board) this.close();
+    else this.open();
+  }
+
+  get isOpen(): boolean {
+    return this.board !== null;
+  }
+
+  /** The board's tab, for the dev hooks. */
+  get shown(): NoticeBoard | null {
+    return this.board;
+  }
+
+  /**
+   * The first read on mount, then the decision: open by itself now (once the
+   * screen is free) or not at all this visit. Holds the screen until then,
+   * except during the guided start or a quiet login.
+   */
+  start(): void {
+    const mayOpen = !this.guidedThisVisit && !quietLogin() && noticeBoardOn();
+    if (mayOpen) holdForBoard();
+    void this.load().then(() => {
+      if (this.destroyed) return;
+      if (!mayOpen || this.guiding() || !this.boardView?.autoOpen) {
+        releaseBoardHold();
+        return;
+      }
+      this.openWhenFree();
+    });
+  }
+
+  /** Reads the board (one read at a time). */
+  load(): Promise<void> {
+    this.loading ??= this.read().finally(() => (this.loading = null));
+    return this.loading;
+  }
+
+  private async read(): Promise<void> {
+    const result = await this.actions.state();
+    if (this.destroyed || !result.ok) return;
+    this.questsView = result.report.quests;
+    this.take(result.report.board);
+  }
+
+  /** Takes the server's board read: its seen keys join ours. */
+  private take(view: NoticeBoardView): void {
+    this.boardView = view;
+    for (const key of view.seen) this.seen.add(key);
+    this.changed();
+  }
+
+  /** Takes the record `opened` and `seen` answer: the rest of the read stays. */
+  private takeMarks(marks: NoticeBoardMarks): void {
+    if (this.boardView) this.boardView = { ...this.boardView, ...marks };
+    for (const key of marks.seen) this.seen.add(key);
+    this.refreshButton();
+  }
+
+  private openWhenFree(): void {
+    this.openTimer = null;
+    if (this.destroyed || this.board) return;
+    if (this.guiding()) {
+      releaseBoardHold();
+      return;
+    }
+    if (this.busy()) {
+      holdForBoard();
+      this.openTimer = setTimeout(() => this.openWhenFree(), OPEN_LOOK_MS);
+      return;
+    }
+    this.open(undefined, true);
+  }
+
+  private async claim(
+    key: string,
+    send: () => Promise<YardActionResult<QuestsReport>>,
+  ): Promise<ClaimOutcome> {
+    if (this.sending !== null) return null;
+    this.sending = key;
+    this.changed();
+    const result = await send();
+    this.sending = null;
+    if (this.destroyed) return null;
+    if (result.ok) {
+      this.questsView = result.report.quests;
+      this.changed();
+      return null;
+    }
+    this.changed();
+    return refusalText(result.refusal);
+  }
+
+  private sendSeen(): void {
+    this.seenTimer = null;
+    if (this.unsent.size === 0 || this.destroyed) return;
+    const keys = [...this.unsent];
+    this.unsent.clear();
+    void this.actions.seen(keys).then((result) => {
+      if (!result.ok) for (const key of keys) this.unsent.add(key);
+      else if (!this.destroyed) this.takeMarks(result.report.board);
+    });
+  }
+
+  private closed(): void {
+    this.board = null;
+    this.seenAtOpen = null;
+    setBoardOpen(false);
+    this.button.setAttribute("aria-expanded", "false");
+    if (this.seenTimer !== null) {
+      clearTimeout(this.seenTimer);
+      this.sendSeen();
+    }
+    this.refreshButton();
+  }
+
+  private guiding(): boolean {
+    return guideRunning(this.mounts.store.save.onboarding?.guide.state);
+  }
+
+  /** The guided start ended in this visit: the button comes out, glowing; the board waits for the next day. */
+  private followGuide(): void {
+    if (!this.button.hidden || this.guiding() || this.destroyed) return;
+    this.button.hidden = false;
+    void this.load();
+  }
+
+  /** The NEW posters on every tab. */
+  newTotal(): number {
+    return boardTabs().reduce((sum, tab) => sum + newCount(tab, this), 0);
+  }
+
+  private refreshButton(): void {
+    const count = this.board ? 0 : this.newTotal();
+    this.badge.hidden = count === 0;
+    this.badge.textContent = count > 99 ? "99+" : String(count);
+    this.button.classList.toggle("nb-door--glow", count > 0);
+    this.button.setAttribute("aria-label", count > 0 ? `Notice Board. ${count} new` : "Notice Board");
+    this.button.title = count > 0 ? `Notice Board: ${count} new` : "Notice Board";
+  }
+
+  destroy(): void {
+    this.destroyed = true;
+    for (const stop of this.stops) stop();
+    if (this.openTimer !== null) clearTimeout(this.openTimer);
+    if (this.seenTimer !== null) {
+      clearTimeout(this.seenTimer);
+      this.sendSeen();
+    }
+    releaseBoardHold();
+    this.board?.close();
+    this.button.remove();
+  }
+}
+
+/** The default tabs: Today, and placeholders for Events and News until their real tabs register. */
+registerPlaceholderTabs();
+registerTodayTab();
+
+export const noticeBoardPlugin: YardPlugin = (mounts) => {
+  if (mounts.store.kind !== "main" || !noticeBoardOn()) return;
+  const door = new NoticeBoardDoor(mounts);
+  door.start();
+  window.__noticeBoard = {
+    open: (tab) => door.open(tab),
+    close: () => door.close(),
+    tab: (tab) => door.shown?.show(tab),
+    midSwipe: (fraction) => door.shown?.midSwipe(fraction),
+    goTo: (index) => door.shown?.goTo(index),
+    isOpen: () => door.isOpen,
+    newCount: () => door.newTotal(),
+  };
+  return () => {
+    door.destroy();
+    delete window.__noticeBoard;
+  };
+};
+
+YARD_PLUGINS.push(noticeBoardPlugin);
