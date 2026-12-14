@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BotCheckAnswer, BotCheckChallenge, BotCheckTap } from "@/api/botCheck";
-import { BotCheckWatch, RETRY_MS, type BotCheckView } from "./botCheckWatch";
+import { BotCheckWatch, REQUEST_TIMEOUT_MS, RETRY_MS, type BotCheckView } from "./botCheckWatch";
 
 /**
  * The in-game check (#273): heard from `checkPending`, asked for once there
@@ -26,6 +26,8 @@ const check = (id: string): BotCheckChallenge => ({
 let shown: BotCheckView[];
 let hides: number;
 let account: string | null;
+/** Moves on with every sign-in, as `authGeneration` does. */
+let signIn: number;
 let fetchAnswer: () => Promise<BotCheckAnswer>;
 let answerFor: (challenge: string, taps: readonly BotCheckTap[]) => Promise<BotCheckAnswer>;
 let fetches: number;
@@ -37,6 +39,7 @@ beforeEach(() => {
   shown = [];
   hides = 0;
   account = "token-a";
+  signIn = 1;
   fetches = 0;
   fetchAnswer = async () => ({ error: 0, now: serverNow(), checkPending: true, challenge: check("k1") });
   answerFor = async () => ({ error: 0, now: serverNow(), checkPending: false, solved: true });
@@ -51,6 +54,7 @@ beforeEach(() => {
       hides += 1;
     },
     account: () => account,
+    signIn: () => signIn,
     now: () => Date.now(),
   });
 });
@@ -185,6 +189,103 @@ describe("BotCheckWatch", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(fetches).toBe(0);
     expect(shown).toEqual([]);
+  });
+
+  it("a sign-out in the page, then a sign-in: the watch works again (live bug, 15 Dec 2026)", async () => {
+    // Account A plays; signed out in the page (another tab signed in): stop.
+    const release = watch.hold();
+    watch.stop();
+    account = null;
+    release();
+    // Signed in as B, then back as A, in the same page: new tokens, new sign-ins.
+    account = "token-b";
+    signIn = 2;
+    const releaseB = watch.hold();
+    releaseB();
+    account = "token-a2";
+    signIn = 3;
+    watch.hold();
+    // The server refuses Repeat attack with checkFirst: the check comes up.
+    watch.remind();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetches).toBe(1);
+    expect(shown).toEqual([{ kind: "challenge", challenge: check("k1"), retry: false }]);
+    // Solved: it goes, and the action may go again.
+    await watch.choose([[1, 1]]);
+    expect(watch.showing).toBe(false);
+    expect(watch.waiting).toBe(false);
+  });
+
+  it("the same sign-in kept after a stop (maintenance's Try again) also starts it again", async () => {
+    watch.hold();
+    watch.stop();
+    signIn = 2;
+    watch.hear(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(watch.showing).toBe(true);
+  });
+
+  it("never shows the last account's check to the next one", async () => {
+    const release = watch.hold();
+    watch.hear(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(watch.showing).toBe(true);
+    // A's check is up; signed out in the page, and in as B.
+    watch.stop();
+    release();
+    expect(watch.showing).toBe(false);
+    account = "token-b";
+    signIn = 2;
+    watch.hold();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(watch.showing).toBe(false);
+    expect(watch.waiting).toBe(false);
+    expect(fetches).toBe(1);
+  });
+
+  it("drops a check fetched for an account signed out while it was on its way", async () => {
+    let answerA: (answer: BotCheckAnswer) => void = () => {};
+    fetchAnswer = () => new Promise((resolve) => (answerA = resolve));
+    const release = watch.hold();
+    watch.hear(true);
+    await vi.advanceTimersByTimeAsync(0);
+    watch.stop();
+    release();
+    account = "token-b";
+    signIn = 2;
+    watch.hold();
+    answerA({ error: 0, checkPending: true, challenge: check("for-a") });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(shown).toEqual([]);
+    expect(watch.waiting).toBe(false);
+  });
+
+  it("a fetch that never settles is given up on, and the check is asked for again", async () => {
+    fetchAnswer = () => new Promise(() => {});
+    watch.hold();
+    watch.hear(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetches).toBe(1);
+    // Before: busy for good, never asked again. Now: given up, asked again after the retry wait.
+    fetchAnswer = async () => ({ error: 0, checkPending: true, challenge: check("k1") });
+    await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS + RETRY_MS);
+    expect(fetches).toBe(2);
+    expect(shown).toEqual([{ kind: "challenge", challenge: check("k1"), retry: false }]);
+  });
+
+  it("a tap that never settles fails for the card to show, and the check stays", async () => {
+    watch.hold();
+    watch.hear(true);
+    await vi.advanceTimersByTimeAsync(0);
+    answerFor = () => new Promise(() => {});
+    const tap = watch.choose([[1, 1]]);
+    const failed = expect(tap).rejects.toThrow();
+    await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+    await failed;
+    expect(watch.showing).toBe(true);
+    answerFor = async () => ({ error: 0, checkPending: false, solved: true });
+    await watch.choose([[2, 2]]);
+    expect(watch.showing).toBe(false);
   });
 
   it("remind: an action refused for a check it had not heard of yet brings the check up", async () => {

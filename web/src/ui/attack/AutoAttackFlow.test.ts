@@ -480,6 +480,28 @@ describe("the result", () => {
     expect(row?.querySelector(".res-icon")).not.toBeNull();
   });
 
+  it("refused because a picture check waits: the window goes (the app brings the check up), no Close-only dead end", async () => {
+    const modal = document.createElement("div");
+    const refused = new ApiError("Solve the picture check first.", {
+      status: 409,
+      details: { data: { reason: "checkFirst" } } as never,
+    });
+    const onClose = vi.fn();
+    const flow = new AutoAttackFlow({
+      baseid: BASEID,
+      modal,
+      onWatch: vi.fn(),
+      onClose,
+      calls: calls({ run: vi.fn(async () => Promise.reject(refused)) }),
+    });
+    await flow.start(answer());
+    button(modal, "Attack now")!.click();
+    await settle();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(text(modal)).not.toContain("Solve the picture check first.");
+    expect(modal.querySelector(".auto-attack--failed")).toBeNull();
+  });
+
   it("Watch fetches the battle and hands it to the watch scene", async () => {
     const modal = document.createElement("div");
     const onWatch = vi.fn();
