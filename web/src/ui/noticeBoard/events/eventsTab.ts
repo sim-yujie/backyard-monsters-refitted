@@ -1,4 +1,4 @@
-import type { EventView, Mr2WelcomeStatus } from "@/api/events";
+import type { EventView, Mr2WelcomeStatus, RookiePassStatus } from "@/api/events";
 import { CRYSTAL_ICON } from "@/game/events/crystals";
 import { calendarDays, payingClaimableTiers, sortEvents, type CountdownTimes } from "@/game/events/eventsModel";
 import { FIRST_OPEN_ART } from "@/game/maproom/takeover";
@@ -10,6 +10,8 @@ import { STARTER_KIT_SUMMARIES } from "@/game/yard/starterKits";
 import { el } from "@/ui/dom";
 import { calendarKey, EventCards, nextText, rewardBadge, tierKey, type EventsPanelView } from "@/ui/events/EventsPanel";
 import { mr2WelcomeCard, WELCOME_TITLE, welcomeDaysText, welcomeLeftText, welcomeStartsText } from "@/ui/events/mr2WelcomeCard";
+import { passDay, passDaysOf } from "@/ui/events/passTimeline";
+import { ROOKIE_CLAIM_KEY, ROOKIE_TITLE, rookieNextText, rookiePassCard } from "@/ui/events/rookiePassCard";
 import { WEEKEND_ICON, weekendAmount, weekendCheckinBlock } from "@/ui/events/weekendUi";
 import { eventsArt } from "@/ui/events/eventsArt";
 import { gameIcon } from "@/ui/gameIcon";
@@ -34,7 +36,7 @@ import {
   type EventsBoardRequest,
   type EventsSource,
 } from "./eventsSource";
-import { countdownLine, eventArt, paintedPoster, posterLettering, utcDay } from "./posterArt";
+import { countdownLine, eventArt, paintedArt, paintedBand, paintedPoster, posterLettering, utcDay } from "./posterArt";
 
 /**
  * The Notice Board's Events tab (beta 12, owner 14 Dec 2026): the Events page
@@ -290,12 +292,14 @@ const weekendPoster = (source: EventsSource, view: ListView): PosterSpec | null 
     kind: "weekend",
     title: run.title,
     newKey: waiting ? `weekend:${run.key}:checkin:${checkin.day}` : `weekend:${run.key}`,
-    build: () => {
+    build: (ctx) => {
       const body = tickingBody(`nb-ev nb-weekend nb-weekend--${run.id}`);
-      const stamp = el("div", "nb-weekend__stamp");
+      const art = paintedArt("weekend", ctx.classic());
+      const stamp = art ? paintedBand(art) : el("div", "nb-weekend__stamp");
+      if (art) stamp.classList.add("nb-weekend__stamp");
       const icon = gameIcon(WEEKEND_ICON[run.id], { size: 32, decorative: true, className: "nb-weekend__icon" });
       icon.sizes = "96px";
-      stamp.append(icon, el("span", "nb-weekend__pct", weekendAmount(run)));
+      stamp.append(...(art ? [] : [icon]), el("span", "nb-weekend__pct", weekendAmount(run)));
       stamp.addEventListener("click", () => source.options.onOpenWeekend?.(run));
       const onCheckIn = source.options.onCheckInWeekend;
       body.append(
@@ -363,6 +367,87 @@ const welcomePoster = (ctx: BoardContext, source: EventsSource, status: Mr2Welco
     },
   };
 };
+
+/** The Rookie Pass big: the Events page's own card, its timeline and help. */
+const openRookieBig = (ctx: BoardContext, source: EventsSource): void => {
+  const content = (): HTMLElement => {
+    const view = source.view();
+    const box = el("div", "nb-big__card");
+    const status = view.kind === "list" ? (view.rookiePass ?? null) : null;
+    if (!status || view.kind !== "list") box.append(el("p", "nb-poster__line", "The Rookie Pass is over."));
+    else {
+      box.append(
+        rookiePassCard(status, view.now, {
+          claiming: view.claiming === ROOKIE_CLAIM_KEY,
+          refusal: view.refusal?.key === ROOKIE_CLAIM_KEY ? view.refusal.message : null,
+          onClaim: () => source.options.onClaimRookie?.(),
+        }),
+      );
+    }
+    tickRoot(box);
+    return box;
+  };
+  const big = openBigView({ ctx, kind: "rookie", title: ROOKIE_TITLE, art: paintedArt("rookie", ctx.classic()), content });
+  if (big) bigFor = { id: "rookie-pass", refresh: () => big.refresh() };
+};
+
+/**
+ * A new player's Rookie Pass (owner, 14 Dec 2026): a free -1h building
+ * speed-up a day for 10 days (7 in all). The stopwatch stamped "-1h", the
+ * coupons left, the days as dots (a stopwatch where one was claimed) and
+ * Claim, which is the page's own claim.
+ */
+const rookiePoster = (ctx: BoardContext, source: EventsSource, status: RookiePassStatus, view: ListView): PosterSpec => ({
+  id: "rookie-pass",
+  kind: "rookie",
+  title: ROOKIE_TITLE,
+  newKey: status.ready ? `rookie:${status.startsAt}:${utcDay(view.now)}` : `rookie:${status.startsAt}`,
+  build: () => {
+    const body = tickingBody("nb-ev nb-rookie");
+    const art = paintedArt("rookie", ctx.classic());
+    const stamp = art ? paintedBand(art, "nb-ev__banner") : el("div", "nb-weekend__stamp nb-rookie__stamp");
+    if (!art) {
+      const icon = gameIcon("speedup", { size: 32, decorative: true, className: "nb-weekend__icon" });
+      icon.sizes = "96px";
+      stamp.append(icon, el("span", "nb-weekend__pct nb-rookie__pct", "-1h"));
+    }
+    stamp.addEventListener("click", () => openRookieBig(ctx, source));
+    const left = el("span", "nb-rookie__left", `${status.left}/${status.sets} left`);
+    const days = el("ol", "nb-treat__days nb-rookie__days");
+    const claimed = passDaysOf(status.startsAt, status.claims, status.days);
+    const today = passDay(status.startsAt, view.now, status.days);
+    days.setAttribute("aria-label", `${status.sets - status.left} of ${status.sets} speed-ups claimed`);
+    for (let day = 1; day <= status.days; day += 1) {
+      const state = claimed.has(day) ? "claimed" : day === today ? (status.ready ? "today" : "tomorrow") : day < today ? "missed" : "locked";
+      days.append(el("li", `nb-treat__day nb-treat__day--${state}`));
+    }
+    const time = el("span", "", welcomeDaysText(status.endsAt, view.now));
+    time.dataset["welcomeEnds"] = String(status.endsAt);
+    const chip = el("span", "nb-time");
+    chip.append(posterIcon("time", 16), time);
+    const row = el("div", "nb-rookie__row");
+    row.append(left, chip);
+    body.append(posterHead(ROOKIE_TITLE), stamp, row, days);
+    const buttons: (HTMLElement | null)[] = [];
+    if (status.ready) {
+      const claim = posterButton("Claim -1h", () => source.options.onClaimRookie?.(), "primary", posterIcon("speedup", 24));
+      claim.dataset["claim"] = ROOKIE_CLAIM_KEY;
+      claim.disabled = view.claiming !== null;
+      if (view.claiming === ROOKIE_CLAIM_KEY) claim.classList.add("nb-btn--busy");
+      buttons.push(claim);
+    } else if (status.left > 0) {
+      const next = el("span", "", rookieNextText(status.nextDayAt, view.now));
+      next.dataset["rookieNext"] = String(status.nextDayAt);
+      const note = el("p", "nb-treat__note");
+      note.append(posterIcon("time", 16), next);
+      body.append(note);
+    }
+    buttons.push(viewButton(() => openRookieBig(ctx, source)));
+    if (view.refusal?.key === ROOKIE_CLAIM_KEY) body.append(refusalLine(view.refusal.message));
+    body.append(footRow(...buttons));
+    return body;
+  },
+});
 
 /** The calendar part: today's treat and its Claim, or when the next one opens; the days as dots. */
 const treatPart = (source: EventsSource, event: EventView, view: ListView): HTMLElement | null => {
@@ -564,6 +649,7 @@ export const eventPosters = (ctx: BoardContext, source: EventsSource): PosterSpe
   for (const event of waves) posters.push(wavePoster(ctx, source, event, view));
   const weekend = weekendPoster(source, view);
   if (weekend) posters.push(weekend);
+  if (view.rookiePass) posters.push(rookiePoster(ctx, source, view.rookiePass, view));
   if (view.mr2Welcome) posters.push(welcomePoster(ctx, source, view.mr2Welcome, view));
   for (const event of active) if (!waves.includes(event)) posters.push(eventPoster(ctx, source, event, view));
   const coming = comingPoster(ctx, view, upcoming);

@@ -286,6 +286,31 @@ describe("the Events tab's posters", () => {
     expect(body.querySelector(".nb-soon__name")?.textContent).toBe("Builders' Weekend");
   });
 
+  it("claims the Rookie Pass's speed-up from its poster, first among the passes", () => {
+    const rookie = {
+      startsAt: NOW - 2 * DAY,
+      endsAt: NOW + 8 * DAY,
+      daysLeft: 8,
+      days: 10,
+      sets: 7,
+      ready: true,
+      left: 6,
+      claimedToday: false,
+      nextDayAt: NOW + 3600,
+      claims: [NOW - 2 * DAY + 60],
+    };
+    const source = sourceOf(listView({ rookiePass: rookie }));
+    source.options.onClaimRookie = () => source.options.calls.push("rookie");
+    const ctx = ctxOf();
+    const posters = eventPosters(ctx, source);
+    expect(posters.map((one) => one.id).indexOf("rookie-pass")).toBe(posters.map((one) => one.id).indexOf("frontier-pass") - 1);
+    const body = byId(posters, "rookie-pass").build(ctx);
+    expect(body.querySelectorAll(".nb-treat__day--claimed").length).toBe(1);
+    expect(body.querySelector(".nb-rookie__left")?.textContent).toBe("6/7 left");
+    press(body, "Claim -1h");
+    expect(source.options.calls).toEqual(["rookie"]);
+  });
+
   it("says so while the list loads, and offers Try again when it could not", () => {
     const ctx = ctxOf();
     expect(eventPosters(ctx, sourceOf({ kind: "loading" }))[0]!.build(ctx).textContent).toContain("Loading events");

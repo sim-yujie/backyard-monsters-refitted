@@ -29,11 +29,13 @@ export const paintedName = (event: Pick<EventView, "id" | "kind">): string | nul
   return null;
 };
 
+/** A painted poster by name for the look (`weekend`, `rookie`, ...), or null while it is not painted yet. */
+export const paintedArt = (name: string | null, classic: boolean): string | null =>
+  name && PAINTED_POSTERS.has(name) ? boardArt(`poster-${name}-${classic ? "classic" : "modern"}.webp`) : null;
+
 /** The event's painted poster for the look, or null while it has none. */
-export const paintedPoster = (event: Pick<EventView, "id" | "kind">, classic: boolean): string | null => {
-  const name = paintedName(event);
-  return name && PAINTED_POSTERS.has(name) ? boardArt(`poster-${name}-${classic ? "classic" : "modern"}.webp`) : null;
-};
+export const paintedPoster = (event: Pick<EventView, "id" | "kind">, classic: boolean): string | null =>
+  paintedArt(paintedName(event), classic);
 
 /** The event's own picture for a template, by kind (files under `public/events/`). */
 const KIND_PICTURES: Readonly<Record<string, string>> = {
@@ -55,6 +57,8 @@ const DEFAULT_MONSTERS: readonly [string, string] = ["C1", "C2"];
 
 /** A poster's picture of the event: its banner, else a template band. */
 export const eventArt = (event: EventView, classic: boolean, className = "nb-ev__banner"): HTMLElement => {
+  const painted = paintedPoster(event, classic);
+  if (painted) return paintedBand(painted, className);
   const feed = waveFeed().status;
   const waveBanner = feed && feed.run === event.id ? (classic ? feed.banner.classic : feed.banner.modern) : "";
   const banner = classic && event.bannerClassic ? event.bannerClassic : event.banner || waveBanner || null;
@@ -67,6 +71,13 @@ export const eventArt = (event: EventView, classic: boolean, className = "nb-ev_
     return box;
   }
   return templateArt(event, className);
+};
+
+/** A painted poster's picture as a poster's top band (a crop of its middle; the big view shows it whole). */
+export const paintedBand = (art: string, className = "nb-ev__banner"): HTMLElement => {
+  const box = el("div", `${className} nb-ev__band nb-ev__band--painted`);
+  box.append(posterPicture(art, "nb-ev__band-img"));
+  return box;
 };
 
 /** The template band: the event's picture (or the events calendar) between two of the game's monsters. */

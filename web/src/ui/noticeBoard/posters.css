@@ -546,3 +546,16 @@
   .nb-painted__line1 { font-size: 28px; }
   .nb-painted__line2 { font-size: 22px; }
 }
+
+/* ── Rookie Pass ──────────────────────────────────────────────────────────── */
+
+.nb-poster--rookie { --nb-sheet: #e3f0d2; }
+.nb--classic .nb-poster--rookie { --nb-sheet: #d0dcb8; }
+.nb-rookie__stamp { cursor: pointer; }
+.nb-rookie__pct { border-color: #1f6fd6; color: #1f5fb8; }
+.nb-rookie__row { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.nb-rookie__row .nb-time { align-self: auto; }
+.nb-rookie__left { font: 18px var(--font-display); color: var(--nb-title); }
+.nb-rookie__days { grid-template-columns: repeat(10, minmax(0, 1fr)); max-width: 240px; align-self: center; }
+.nb-treat__day--missed { opacity: 0.45; }
+.nb-ev .nb-treat__note { align-self: center; }
