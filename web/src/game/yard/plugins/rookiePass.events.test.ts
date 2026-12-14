@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventsActions, EventsApi, RookiePassStatus, StarterChecklistStatus } from "@/api/events";
 import { Notices } from "@/ui/maproom/Notices";
 import type { YardMounts } from "../yardPlugins";
+import { setNoticeBoardOn } from "@/ui/noticeBoard/contract";
 import { EventsDoor } from "./events";
 
 // The "What's new" pop-up is another test's business; keep it quiet here.
@@ -87,6 +88,7 @@ const setup = async (
 };
 
 beforeEach(() => {
+  setNoticeBoardOn(false);
   doors = [];
   document.body.replaceChildren();
   window.localStorage.removeItem("bymr.checklistFolded");
