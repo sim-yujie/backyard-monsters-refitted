@@ -2,6 +2,7 @@ import { countdownText } from "./IdleWarning";
 import { BOT_CHECK_TAPS_MAX, type BotCheckChallenge, type BotCheckTap } from "@/api/botCheck";
 import { ApiError } from "@/api/http";
 import type { BotCheckView } from "@/game/presence/botCheckWatch";
+import { CheckRecorder, type CheckReplay, PressCode, type PressCodeValue } from "@/game/presence/checkRecorder";
 
 /** The card's plain words. */
 export const BOT_CHECK_TEXT = {
@@ -39,6 +40,10 @@ export const UNMARK_RADIUS_PX = 16;
  * taps, in the picture's own pixels (scaled from the size it is shown at).
  * Works the same with a finger (phone, iPad) and a mouse (PC).
  *
+ * While a picture is up, the card records how it is solved (beta 12,
+ * `checkRecorder.ts`): the mouse path on a PC and every press, sent with the
+ * answer for the dashboard's replay. Nothing about it shows.
+ *
  * A card near the top of the screen, as the "Stay protected?" prompt is, and
  * in its place: it does not dim or block the game behind it, which keeps
  * working. It says plainly that the yard can be attacked until it is
@@ -66,10 +71,27 @@ export class BotCheckCard {
   private taps: BotCheckTap[] = [];
   /** A line to show under the picture until the next tap ({@link nudge}). */
   private note = "";
+  /** The recording of the picture up now; null while none is. */
+  private recorder: CheckRecorder | null = null;
+  /** How the last press was made: `mouse`, `touch`, `pen`. */
+  private pointerType = "";
+  private readonly onPointerMove = (event: PointerEvent): void => {
+    if (!this.recorder) return;
+    const at = this.toPicture(event.clientX, event.clientY);
+    if (at) this.recorder.move(at[0], at[1], event.pointerType);
+  };
+  private readonly onPointerDown = (event: PointerEvent): void => {
+    this.pointerType = event.pointerType;
+    if (!this.recorder) return;
+    const target = event.target as Node | null;
+    // Presses on the picture and the buttons are noted by what they do; any other press here.
+    if (target && (this.stage.contains(target) || this.undo.contains(target) || this.done.contains(target))) return;
+    this.notePress(event, PressCode.other);
+  };
 
   constructor(
     private readonly host: HTMLElement,
-    private readonly onAnswer: (taps: readonly BotCheckTap[]) => Promise<void>,
+    private readonly onAnswer: (taps: readonly BotCheckTap[], replay?: CheckReplay) => Promise<void>,
     private readonly now: () => number = Date.now,
   ) {
     this.element = document.createElement("section");
@@ -116,8 +138,9 @@ export class BotCheckCard {
     this.undo.type = "button";
     this.undo.className = "btn presence-check__undo";
     this.undo.textContent = BOT_CHECK_TEXT.undo;
-    this.undo.addEventListener("click", () => {
+    this.undo.addEventListener("click", (event) => {
       if (this.sending) return;
+      this.notePress(event, PressCode.undo);
       this.taps.pop();
       this.drawMarks();
     });
@@ -128,7 +151,10 @@ export class BotCheckCard {
     this.done.type = "button";
     this.done.className = "btn btn--primary presence-check__done";
     this.done.textContent = BOT_CHECK_TEXT.done;
-    this.done.addEventListener("click", () => void this.send());
+    this.done.addEventListener("click", (event) => {
+      if (!this.sending && this.view?.kind === "challenge" && this.taps.length) this.notePress(event, PressCode.done);
+      void this.send();
+    });
     const actions = document.createElement("div");
     actions.className = "presence-check__actions";
     actions.append(this.undo, this.count, this.done);
@@ -161,6 +187,7 @@ export class BotCheckCard {
 
   hide(): void {
     this.stopTimer();
+    this.stopRecording();
     this.view = null;
     this.note = "";
     this.taps = [];
@@ -187,6 +214,7 @@ export class BotCheckCard {
     this.sending = false;
     this.taps = [];
     this.element.classList.toggle("presence-check--wait", view.kind === "wait");
+    this.stopRecording();
     if (view.kind === "wait") {
       this.picture.removeAttribute("src");
       this.reference.removeAttribute("src");
@@ -201,6 +229,50 @@ export class BotCheckCard {
     this.stage.style.aspectRatio = `${challenge.width} / ${challenge.height}`;
     this.line.textContent = view.retry ? BOT_CHECK_TEXT.retry : this.note;
     this.drawMarks();
+    this.startRecording();
+  }
+
+  /** A new recording for the picture shown now. */
+  private startRecording(): void {
+    this.recorder = new CheckRecorder();
+    window.addEventListener("pointermove", this.onPointerMove, { capture: true, passive: true });
+    window.addEventListener("pointerdown", this.onPointerDown, { capture: true, passive: true });
+  }
+
+  private stopRecording(): void {
+    this.recorder = null;
+    window.removeEventListener("pointermove", this.onPointerMove, { capture: true });
+    window.removeEventListener("pointerdown", this.onPointerDown, { capture: true });
+  }
+
+  /** A screen place in the picture's own pixels; null with no picture up. */
+  private toPicture(clientX: number, clientY: number): [number, number] | null {
+    const challenge = this.challenge();
+    const rect = this.stage.getBoundingClientRect();
+    if (!challenge || rect.width <= 0 || rect.height <= 0) return null;
+    return [((clientX - rect.left) * challenge.width) / rect.width, ((clientY - rect.top) * challenge.height) / rect.height];
+  }
+
+  private notePress(event: MouseEvent, code: PressCodeValue): void {
+    const at = this.recorder ? this.toPicture(event.clientX, event.clientY) : null;
+    if (!at) return;
+    const type = (event as PointerEvent).pointerType || this.pointerType || "mouse";
+    this.recorder!.press(at[0], at[1], code, type, event.isTrusted);
+  }
+
+  /** The recording, with where the buttons are, to send with the answer. */
+  private finishRecording(): CheckReplay | undefined {
+    const recorder = this.recorder;
+    const challenge = this.challenge();
+    if (!recorder || !challenge) return undefined;
+    const stage = this.stage.getBoundingClientRect();
+    const toPicture = (rect: DOMRect): [number, number, number, number] => {
+      const sx = challenge.width / (stage.width || 1);
+      const sy = challenge.height / (stage.height || 1);
+      return [(rect.left - stage.left) * sx, (rect.top - stage.top) * sy, rect.width * sx, rect.height * sy];
+    };
+    recorder.layout(this.done.getBoundingClientRect(), this.undo.getBoundingClientRect(), toPicture, stage.width);
+    return recorder.finish();
   }
 
   private challenge(): BotCheckChallenge | null {
@@ -221,8 +293,13 @@ export class BotCheckCard {
     const near = this.taps.findIndex(
       ([x, y]) => Math.hypot(x / scaleX - cssX, y / scaleY - cssY) <= UNMARK_RADIUS_PX,
     );
-    if (near >= 0) this.taps.splice(near, 1);
-    else if (this.taps.length < BOT_CHECK_TAPS_MAX) this.taps.push([cssX * scaleX, cssY * scaleY]);
+    if (near >= 0) {
+      this.taps.splice(near, 1);
+      this.notePress(event, PressCode.unmark);
+    } else if (this.taps.length < BOT_CHECK_TAPS_MAX) {
+      this.taps.push([cssX * scaleX, cssY * scaleY]);
+      this.notePress(event, PressCode.mark);
+    }
     this.drawMarks();
   }
 
@@ -253,7 +330,7 @@ export class BotCheckCard {
     this.drawMarks();
     try {
       // The watch shows what comes next: solved, a new picture, or the wait.
-      await this.onAnswer([...this.taps]);
+      await this.onAnswer([...this.taps], this.finishRecording());
       // Nothing new came (the answer was not sent): the same picture again, marks kept.
       if (this.sending) {
         this.sending = false;

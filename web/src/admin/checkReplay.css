@@ -1,0 +1,150 @@
+/* Picture check replays (beta 12, `checkReplay.ts`): the player's list and the replay dialog. */
+
+.cr-block {
+  margin-top: 16px;
+}
+
+.cr-rows {
+  margin-top: 6px;
+}
+
+.cr-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.cr-when {
+  font-variant-numeric: tabular-nums;
+  min-width: 9.5em;
+}
+
+.cr-meta {
+  color: var(--ink-2);
+  flex: 1 1 12em;
+}
+
+.cr-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.cr-dialog {
+  width: min(840px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  overflow: auto;
+}
+
+.cr-dialog::backdrop {
+  background: oklch(0.2 0.02 255 / 0.55);
+}
+
+.cr-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.cr-title {
+  font-size: 1.05rem;
+}
+
+.cr-body {
+  padding: 12px 16px 16px;
+}
+
+.cr-facts {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.cr-reference {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-sm);
+  background: var(--side);
+  object-fit: contain;
+}
+
+.cr-facts-text {
+  min-width: 0;
+}
+
+.cr-reasons {
+  margin: 10px 0 0;
+}
+
+.cr-reasons.is-robot {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bad-soft);
+  color: var(--bad-text);
+}
+
+.cr-stage {
+  margin-top: 10px;
+}
+
+.cr-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-sm);
+  background: #1d2433;
+}
+
+.cr-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+
+.cr-play {
+  min-width: 7.5em;
+}
+
+.cr-scrub {
+  flex: 1 1 200px;
+  min-height: var(--tap);
+  accent-color: var(--accent);
+}
+
+.cr-clock {
+  font-variant-numeric: tabular-nums;
+  min-width: 8.5em;
+  text-align: right;
+}
+
+.cr-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--tap);
+}
+
+.cr-timings {
+  margin-top: 8px;
+}

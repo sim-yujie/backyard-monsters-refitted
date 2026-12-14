@@ -19,6 +19,7 @@ import type { ResultWithChecks } from "./botCheckApi";
 import { BotCheckSwitchesView } from "./botCheckSwitches";
 import { BanWaveView } from "./banWave";
 import { checkTimesFlags, devicesChip, turnstileChip, turnstileTotalsLine } from "./suspiciousChecks";
+import { replayButtons } from "./checkReplay";
 
 /**
  * The Suspicious play tab (owner, 1 Dec 2026): who may be using bots,
@@ -266,6 +267,7 @@ export class SuspiciousSection {
           true,
           "checks.failed",
         ),
+        this.robotCursorList(r),
         this.flagList(
           r,
           "Turnstile check (invisible)",
@@ -486,6 +488,29 @@ export class SuspiciousSection {
       flags.map((f) => this.playerRow(r, f, `${title}: ${f.why}`, !informational || f.flagged === true)),
       informational,
       r.listTotals?.[key] || flags.length,
+    );
+  }
+
+  /**
+   * Picture checks answered with a robot-like cursor (beta 12): the worst
+   * answer's reasons, and its replay with the player's other robot-like ones.
+   * Record only: nobody is acted on.
+   */
+  private robotCursorList(r: SuspiciousResult): HTMLElement {
+    const title = "Robot-like cursor in picture checks";
+    const flags = (r as ResultWithChecks).checks?.robotCursor ?? [];
+    this.startList(title, true);
+    return this.list(
+      "checks.robotCursor",
+      title,
+      "Record only: nothing is done to anyone. The mouse path while solving a picture check looked scripted (jumps, ruler-straight lines, one steady speed, the same gap between taps, taps on exact middles). Phones are judged on timing only.",
+      flags.map((f) => {
+        const row = this.playerRow(r, f, `${title}: ${f.why}`, true);
+        row.querySelector(".sus-row-main")?.append(replayButtons(f.replays));
+        return row;
+      }),
+      false,
+      r.listTotals?.["checks.robotCursor"] || flags.length,
     );
   }
 

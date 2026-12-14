@@ -79,9 +79,17 @@ export interface TurnstileDay {
   trouble: SuspiciousFlag[];
 }
 
+/** A player whose picture check answers had a robot-like cursor that day (beta 12). */
+export interface RobotCursorFlag extends SuspiciousFlag {
+  /** The worst score that day, 0-100. */
+  score: number;
+  /** The robot-like answers' replay ids, worst first. */
+  replays: number[];
+}
+
 /** A scan with the 12 Dec 2026 parts, when it has them. */
 export type ResultWithChecks = SuspiciousResult & {
-  checks?: { times: CheckTimes[]; blocks: SuspiciousFlag[]; failed?: SuspiciousFlag[] };
+  checks?: { times: CheckTimes[]; blocks: SuspiciousFlag[]; failed?: SuspiciousFlag[]; robotCursor?: RobotCursorFlag[] };
   turnstile?: TurnstileDay;
   devices?: { perAccount: Record<string, AccountDevices>; most: SuspiciousFlag[] };
 };

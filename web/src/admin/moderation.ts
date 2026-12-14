@@ -635,6 +635,8 @@ export interface ModerationOptions {
   onChanged?(): void;
   /** Player watch's Watch button for the card (`watch.ts`). */
   watchButton?(player: { userid: number; username: string }): HTMLElement;
+  /** The player's picture checks with their replays (beta 12, `checkReplay.ts`). */
+  checkReplays?(userid: number): HTMLElement;
 }
 
 /** The Moderation section. */
@@ -1082,6 +1084,7 @@ export class ModerationView {
             )
           : null,
         formEl,
+        this.options.checkReplays?.(player.userid) ?? null,
         h("h4", { class: "mod-log-title" }, "History"),
         player.log.length
           ? h("ul", { class: "rows mod-log" }, ...player.log.map(entryRow))

@@ -237,7 +237,7 @@ export class App {
     // real action's. It comes before both prompts: "Stay protected?" waits
     // while it is up (a tap would protect nothing), and so does "Still
     // there?", whose disconnect still comes on time.
-    const card = new BotCheckCard(this.host, (taps) => botCheck.choose(taps));
+    const card = new BotCheckCard(this.host, (taps, replay) => botCheck.choose(taps, replay));
     let idleWarnAt: number | null = null;
     let checkUp = false;
     const holdBack = (): void => protection.suppress(idleWarnAt !== null || checkUp);

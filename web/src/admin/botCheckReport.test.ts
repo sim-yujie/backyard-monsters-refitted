@@ -48,6 +48,15 @@ const result: ResultWithChecks = {
         why: "Failed check once (3 wrong answers in a row, then a 10-minute wait): 14:05 UTC",
       },
     ],
+    robotCursor: [
+      {
+        userid: 103,
+        check: "robotCursor",
+        why: "robot-like cursor in bot check: the pointer jumped onto 4 of 5 presses with no movement on the way. Score 85 (2 answers like this that day).",
+        score: 85,
+        replays: [77, 76],
+      },
+    ],
   },
   turnstile: {
     totals: { players: 3, pass: 9, fail: 2, error: 0, missing: 1, notConfigured: 0 },
@@ -216,6 +225,18 @@ describe("the Suspicious play tab's bot check parts", () => {
     expect(chip(103)).toBeNull();
   });
 
+  it("lists robot-like cursors in picture checks with their replays (beta 12)", async () => {
+    await mount();
+    const list = document.querySelector('[data-list="checks.robotCursor"]')!;
+    expect(list.textContent).toContain("Robot-like cursor in picture checks");
+    expect(list.textContent).toContain("robot-like cursor in bot check: the pointer jumped onto 4 of 5 presses");
+    const buttons = [...list.querySelectorAll<HTMLButtonElement>('[data-action="replay"]')];
+    expect(buttons.map((b) => [b.textContent, b.dataset["replay"]])).toEqual([
+      ["Replay worst", "77"],
+      ["Replay 2", "76"],
+    ]);
+  });
+
   it("shows each named account's networks and devices beside its name", async () => {
     await mount();
     const chip = (userid: number) => document.querySelector(`[data-player="${userid}"] .sus-devices`);
@@ -235,6 +256,7 @@ describe("the Suspicious play tab's bot check parts", () => {
     expect(document.querySelector('[data-list="checks.times"]')!.textContent).toContain("Nobody.");
     expect(document.querySelector(".sus-devices")).toBeNull();
     expect(document.querySelector('[data-list="checks.failed"]')!.textContent).toContain("Nobody.");
+    expect(document.querySelector('[data-list="checks.robotCursor"]')!.textContent).toContain("Nobody.");
     expect(document.querySelector(".sus-turnstile")).toBeNull();
   });
 });

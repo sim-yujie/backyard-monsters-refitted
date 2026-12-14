@@ -24,8 +24,12 @@ const DAY_MS = 86_400_000;
 export interface WatchEvent {
   /** When, Unix milliseconds. */
   readonly at: number;
-  /** `action` (a real action), `attacked` (an attack on their main yard landed). */
-  readonly kind: "action" | "attacked";
+  /**
+   * `action` (a real action), `attacked` (an attack on their main yard
+   * landed), `map` (a look at the map: an area, a yard, a takeover price;
+   * not a real action, beta 12, `watchMap.ts`).
+   */
+  readonly kind: "action" | "attacked" | "map";
   /** The route, `POST /api/:apiVersion/bm/yard/build`; empty for an attack. */
   readonly route: string;
   /** For an attack: who attacked. */
@@ -149,7 +153,7 @@ interface EventSqlRow {
 
 const toEvent = (row: EventSqlRow): WatchEvent => ({
   at: n(row.at_ms),
-  kind: row.kind === "attacked" ? "attacked" : "action",
+  kind: row.kind === "attacked" || row.kind === "map" ? row.kind : "action",
   route: row.route,
   detail: row.detail,
   device: row.device,

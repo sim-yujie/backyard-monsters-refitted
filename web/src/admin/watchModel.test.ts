@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { WatchFeedEvent } from "@/api/watchSocket";
-import { actionsByHour, eventKey, feedFigures, feedRows, gapWords, inputWords } from "./watchModel";
+import { actionsByHour, eventKey, feedFigures, feedRows, gapWords, inputWords, isMapTimeline } from "./watchModel";
 
 /**
  * Player watch's numbers: labels in the order devices first show up, gaps
@@ -63,5 +63,28 @@ describe("player watch's numbers", () => {
     expect(inputWords("t").text).toBe("Touch");
     expect(inputWords("").text).toBe("–");
     expect(eventKey(line(T0))).toBe(eventKey({ ...line(T0) }));
+  });
+
+  it("puts map moves on the timeline with their own gaps, apart from the actions' (beta 12)", () => {
+    const map = (at: number, detail: string): WatchFeedEvent =>
+      line(at, { kind: "map", route: "POST /worldmapv2/getarea", detail, input: "" });
+    const rows = feedRows([
+      map(T0, "opened the world map"),
+      map(T0 + 2_000, "map area read at 120,40"),
+      line(T0 + 9_000, { route: "POST /api/:apiVersion/bm/base/load", detail: "attack start on a tribe: cell 120,45, tribe camp Kozu L22" }),
+      map(T0 + 15_000, "takeover price asked: can take it: cell 120,45, tribe camp Kozu L22"),
+      line(T0 + 20_000, { route: "POST /worldmapv2/takeoverCell", detail: "takeover taken: cell 120,45, tribe camp Kozu L22" }),
+    ]);
+    expect(rows.map((r) => [r.event.kind, r.gapS])).toEqual([
+      ["map", null],
+      ["map", 2],
+      ["action", null],
+      ["map", 6],
+      ["action", 11],
+    ]);
+    const figures = feedFigures(rows, T0, T0 + 60_000);
+    expect([figures.actions, figures.mapMoves, figures.attacks]).toEqual([2, 3, 0]);
+    expect(rows.filter((r) => isMapTimeline(r.event)).length).toBe(5);
+    expect(isMapTimeline(line(T0))).toBe(false);
   });
 });

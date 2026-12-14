@@ -1,4 +1,5 @@
 import type { BotCheckAnswer, BotCheckChallenge, BotCheckTap } from "@/api/botCheck";
+import type { CheckReplay } from "./checkRecorder";
 
 /**
  * The in-game check's clock and state (#273).
@@ -36,7 +37,7 @@ export interface BotCheckWatchOptions {
   /** Asks the server for the check waiting. */
   readonly fetch: () => Promise<BotCheckAnswer>;
   /** Sends one answer: the taps on the picture. */
-  readonly answer: (challenge: string, taps: readonly BotCheckTap[]) => Promise<BotCheckAnswer>;
+  readonly answer: (challenge: string, taps: readonly BotCheckTap[], replay?: CheckReplay) => Promise<BotCheckAnswer>;
   readonly onShow: (view: BotCheckView) => void;
   /** Solved, cleared, or nothing on screen to show it on. */
   readonly onHide: () => void;
@@ -48,7 +49,7 @@ export interface BotCheckWatchOptions {
 
 export class BotCheckWatch {
   private readonly fetchCheck: () => Promise<BotCheckAnswer>;
-  private readonly sendAnswer: (challenge: string, taps: readonly BotCheckTap[]) => Promise<BotCheckAnswer>;
+  private readonly sendAnswer: (challenge: string, taps: readonly BotCheckTap[], replay?: CheckReplay) => Promise<BotCheckAnswer>;
   private readonly onShow: (view: BotCheckView) => void;
   private readonly onHide: () => void;
   private readonly account: () => string | null;
@@ -120,12 +121,12 @@ export class BotCheckWatch {
    * Sends the player's taps (Done). A failure is the caller's to show; the
    * check stays as it was.
    */
-  async choose(taps: readonly BotCheckTap[]): Promise<void> {
+  async choose(taps: readonly BotCheckTap[], replay?: CheckReplay): Promise<void> {
     const view = this.view;
     if (view?.kind !== "challenge" || this.busy) return;
     this.busy = true;
     try {
-      this.apply(await this.sendAnswer(view.challenge.id, taps), true);
+      this.apply(await this.sendAnswer(view.challenge.id, taps, replay), true);
     } finally {
       this.busy = false;
     }

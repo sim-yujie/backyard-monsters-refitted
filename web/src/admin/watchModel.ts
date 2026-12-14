@@ -9,7 +9,7 @@ import type { WatchFeedEvent } from "@/api/watchSocket";
 
 export interface FeedRow {
   readonly event: WatchFeedEvent;
-  /** Seconds since the action before; null for the first. */
+  /** Seconds since the action before (an action), or since the map move or action before (a map line); null for the first. */
   readonly gapS: number | null;
   /** "D1", "N1"; "" for an attack. */
   readonly device: string;
@@ -34,7 +34,12 @@ export const inputWords = (input: string): { text: string; tone: "good" | "bad" 
   return { text: "–", tone: "quiet" };
 };
 
-/** Lines oldest first, with labels and gaps (between actions only; an attack has no gap). */
+/**
+ * Lines oldest first, with labels and gaps: an action's since the action
+ * before; a map line's (beta 12) since the line before it that was a map
+ * move or an action, so the map timeline reads with its own gaps. An attack
+ * has no gap.
+ */
 export const feedRows = (events: readonly WatchFeedEvent[]): FeedRow[] => {
   const devices = new Map<string, string>();
   const networks = new Map<string, string>();
@@ -46,10 +51,14 @@ export const feedRows = (events: readonly WatchFeedEvent[]): FeedRow[] => {
   };
   const sorted = [...events].sort((a, b) => a.at - b.at);
   let lastAction: number | null = null;
+  let lastMove: number | null = null;
   return sorted.map((event) => {
     const isAction = event.kind === "action";
-    const gapS = isAction && lastAction !== null ? (event.at - lastAction) / 1000 : null;
+    const isMap = event.kind === "map";
+    const since = isAction ? lastAction : isMap ? lastMove : null;
+    const gapS = since !== null ? (event.at - since) / 1000 : null;
     if (isAction) lastAction = event.at;
+    if (isAction || isMap) lastMove = event.at;
     return { event, gapS, device: label(devices, "D", event.dev), network: label(networks, "N", event.net) };
   });
 };
@@ -75,6 +84,8 @@ export interface FeedFigures {
   readonly still: number;
   readonly devices: number;
   readonly attacks: number;
+  /** Map moves (beta 12): looks at the map, yards and takeover prices. */
+  readonly mapMoves: number;
 }
 
 export const feedFigures = (rows: readonly FeedRow[], startedMs: number, endMs: number): FeedFigures => {
@@ -90,7 +101,8 @@ export const feedFigures = (rows: readonly FeedRow[], startedMs: number, endMs: 
     clicks: actions.filter((row) => row.event.input === "m1" || row.event.input === "m0").length,
     still: actions.filter((row) => row.event.input === "m0").length,
     devices: new Set(actions.map((row) => row.device).filter(Boolean)).size,
-    attacks: rows.length - actions.length,
+    attacks: rows.filter((row) => row.event.kind === "attacked").length,
+    mapMoves: rows.filter((row) => row.event.kind === "map").length,
   };
 };
 
@@ -106,6 +118,16 @@ export const actionsByHour = (rows: readonly FeedRow[], endMs: number, hours = 2
   }
   return out;
 };
+
+/**
+ * Whether a line belongs on the map timeline (beta 12): a map look, an
+ * attack start or a takeover (real actions that name their target), or an
+ * attack on the player.
+ */
+export const isMapTimeline = (event: WatchFeedEvent): boolean =>
+  event.kind === "map" ||
+  event.kind === "attacked" ||
+  /base\/load$|takeoverCell$|declinetakeover$|attack\/start$|autoattack$/.test(event.route);
 
 /** The same line twice (pushed live and read back from the store) is shown once. */
 export const eventKey = (event: WatchFeedEvent): string => `${event.at}|${event.kind}|${event.route}|${event.dev}`;
