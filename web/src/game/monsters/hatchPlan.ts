@@ -7,6 +7,7 @@ import { academyLevel, housingCapacity } from "./housingSummary";
 import { hatchCost, hatchTime, housingSpace, isInfernoMonster, monsterEntry, type MonsterEntry } from "./monsterCatalogue";
 import { listedMonstersOf, type MonsterRealm } from "./realm";
 import { hccInfernoMonsters, infernoHatchOf, magmaPurse } from "./hccInferno";
+import { surfaceAcademy } from "./infernoOnSurface";
 import { shorterBy, weekendPercent } from "@/game/weekend";
 
 /**
@@ -299,8 +300,9 @@ const serviceOrder = (save: BaseLoadResponse): [number, BuildingData][] => {
  * hatchery's state and the end of its countdown on the server clock.
  */
 export const readHatchYard = (save: BaseLoadResponse, now: number): HatchYard => {
-  // Inferno monsters on the main yard are at their Inferno Academy levels (`infernohatch`).
-  const levels = { ...academyLevels(save), ...infernoHatchOf(save) };
+  // Inferno monsters on the main yard are at their Inferno Academy levels
+  // (`infernoacademy`, sent whatever the Descent; `infernohatch` once it is beaten).
+  const levels = { ...academyLevels({ academy: surfaceAcademy(save) }), ...infernoHatchOf(save) };
   const monsters = save.monsters;
   const h: unknown[] = Array.isArray(monsters?.h) ? monsters.h : [];
   const hid: unknown[] = Array.isArray(monsters?.hid) ? monsters.hid : [];

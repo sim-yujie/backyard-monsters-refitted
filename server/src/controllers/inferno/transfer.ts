@@ -4,7 +4,8 @@ import { requireInfernoEnabled } from "../../services/inferno/infernoGate.js";
 import { syncInfernoCap } from "../../services/inferno/infernoLoad.js";
 import { housedOf, planInfernoTransfer, type InfernoTransferPlan } from "../../services/inferno/transfer.js";
 import { catchUpYard } from "../../services/yard/catchUp.js";
-import { academyLevels, isMapRoom3Monsters } from "../../services/yard/hatchery.js";
+import { isMapRoom3Monsters } from "../../services/yard/hatchery.js";
+import { withInfernoLevels } from "../../services/inferno/surfaceLevels.js";
 import { housingCapacity } from "../../services/yard/housing.js";
 import { yardRefusedErr } from "../../services/yard/yardErrors.js";
 import type { JsonObject } from "../../types/JsonObject.js";
@@ -40,7 +41,11 @@ export const infernoTransferAction = defineYardAction({
       compound: housedOf(inferno.monsters),
       housed: housedOf(save.monsters),
       capacity: housingCapacity(save, expansion),
-      levels: academyLevels(save.academy),
+      // Inferno monsters at their Inferno Academy level, as they fight on the
+      // surface (`withInfernoLevels`; the client's `housedRows` counts the same).
+      // No Inferno monster's size changes with its level today (one `cStorage`
+      // each), so this changes no number; it keeps both sides on one rule.
+      levels: withInfernoLevels(save.academy, inferno.academy as JsonObject | null | undefined),
     });
 
     // Read through the transaction, so the commit writes it with the main yard.

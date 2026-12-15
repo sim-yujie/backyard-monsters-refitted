@@ -1,6 +1,6 @@
 import type { BaseLoadResponse, ResourceCaps, Resources } from "@/api/types";
 import { maxHp } from "@/game/combat/rules";
-import { infernoHatchOf } from "./hccInferno";
+import { carriedInfernoAcademy } from "./infernoOnSurface";
 import { academyLevel } from "./housing";
 import { hatchCost, isInfernoMonster } from "./monsterCatalogue";
 import { monsterWords, type MonsterRealm } from "./realm";
@@ -93,12 +93,13 @@ export const juicerProblemText = (problem: JuicerProblem, realm: MonsterRealm = 
 /**
  * The level `monster` juices at: its academy level, and for an Inferno
  * monster on the main yard its Inferno Academy level (beta 12), which the
- * load sends as `infernohatch`, as the server reads it (`juiceLevels`).
+ * load sends as `infernoacademy` whatever the Descent, as the server reads it
+ * (`juiceLevels`); level 1 when the Inferno Academy has not trained it.
  */
-export const juiceLevel = (save: BaseLoadResponse, monster: string): number => {
-  const inferno = isInfernoMonster(monster) ? infernoHatchOf(save) : {};
-  return Object.keys(inferno).length > 0 ? (inferno[monster] ?? 1) : academyLevel(save.academy, monster);
-};
+export const juiceLevel = (save: BaseLoadResponse, monster: string): number =>
+  isInfernoMonster(monster) && save.type !== "outpost" && save.type !== "inferno"
+    ? academyLevel(carriedInfernoAcademy(save), monster)
+    : academyLevel(save.academy, monster);
 
 /** Goo `count` of `monster` juice into at `rate`, at {@link juiceLevel}. */
 export const juiceGoo = (save: BaseLoadResponse, monster: string, count: number, rate: number): number =>

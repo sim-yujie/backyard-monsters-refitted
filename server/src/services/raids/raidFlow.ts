@@ -829,7 +829,8 @@ const freezeYard = async (em: EntityManager, user: User, raid: OpenRaid, now: nu
         ? { monsters: housedDefenders(locked.monsters), buildinghealthdata: yard.buildinghealthdata }
         : {}),
     });
-    // On the main yard its Inferno monsters defend at their Inferno Academy level (beta 12).
+    // On the main yard its Inferno monsters defend at their Inferno Academy level (beta 12)
+    // and Infernal Lab rank (desk inferno-ranks1).
     const defence = kind === "inferno" ? read : withInfernoDefence(read, await infernoAcademyOf(locked, tx));
     locked.aiattacks = scheduleColumn(
       withFightLock(readSchedule(locked.aiattacks), { id: raid.id, until: now + START_LOCK_SECONDS })

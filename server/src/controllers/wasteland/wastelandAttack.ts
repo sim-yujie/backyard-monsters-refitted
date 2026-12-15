@@ -18,7 +18,7 @@ import { requirePageRules, stampOf } from "../../services/base/combat/rulesStamp
 import { finaliseRowlessAttacksOf } from "../../services/base/finaliseRowlessAttack.js";
 import { mapSaveData } from "../../services/base/mapSaveData.js";
 import { readRowlessCheckpoint } from "../../services/base/rowlessCheckpoint.js";
-import { surfaceArmyLevels } from "../../services/inferno/surfaceLevels.js";
+import { surfaceArmy } from "../../services/inferno/surfaceLevels.js";
 import { recordQuestEvents } from "../../services/quests/record.js";
 import { raidFighting } from "../../services/raids/raidLock.js";
 import type { WastelandYardStatus } from "../../services/wasteland/wasteland.js";
@@ -167,8 +167,8 @@ export const startWastelandAttack = async (
     const defenderForces: DefenderForces = { ...forces, defenderChampions: [krampus], frostBunkers: true };
     const championBrains = brainsOf(userSave.champion);
     const championHealth = healthOf(userSave.champion);
-    const attackerAcademy = await surfaceArmyLevels(userSave, armies.entryHoused);
-    const attackerRanks = academyRanks(userSave.academy);
+    // Inferno monsters at their Inferno level and Infernal Lab rank (`surfaceArmy`).
+    const { levels: attackerAcademy, ranks: attackerRanks } = await surfaceArmy(userSave, armies.entryHoused);
     const flingRoom = await flingRoomAtStart(userSave, Object.keys(armies.entryHoused ?? {}));
 
     const session = newAttackSession(

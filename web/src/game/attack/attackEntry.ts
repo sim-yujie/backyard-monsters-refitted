@@ -11,6 +11,7 @@ import {
 } from "@/api/types";
 import { hexShape, type OffsetCell } from "@/game/HexGrid";
 import { academyRanks } from "@/game/combat/rules/defence";
+import { surfaceAcademy } from "@/game/monsters/infernoOnSurface";
 import {
   hexDistance,
   mainYardRange,
@@ -206,7 +207,8 @@ export type RosterSave = Pick<
   | "storedata"
   | "resources"
   | "credits"
-> & { siege?: unknown; outposts?: unknown };
+> &
+  Partial<Pick<BaseLoadResponse, "infernoacademy" | "type">> & { siege?: unknown; outposts?: unknown };
 
 /**
  * What a Map Room 1 player can fling (issue #132): the main yard's housing
@@ -236,13 +238,17 @@ const rosterOf = (
 ): AttackRoster => {
   const monsters = monstersOf(sources);
 
+  // Inferno monsters at their Inferno Academy level and Infernal Lab rank, as
+  // the server freezes them at the load (`surfaceArmy`, desk inferno-ranks1),
+  // so the roster does not show them at level 1 before that answer arrives.
+  const academy = surfaceAcademy(ownSave);
   const levels: Record<string, number> = {};
-  for (const [id, entry] of Object.entries(ownSave?.academy ?? {})) {
+  for (const [id, entry] of Object.entries(academy ?? {})) {
     if (typeof entry?.level === "number") levels[id] = entry.level;
   }
 
   const siege = ownSave?.siege;
-  const ranks = academyRanks(ownSave?.academy);
+  const ranks = academyRanks(academy);
 
   return {
     monsters,

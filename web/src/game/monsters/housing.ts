@@ -1,6 +1,7 @@
 import type { AcademyData, BaseLoadResponse } from "@/api/types";
 import { capacity } from "@/game/combat/rules";
 import { compareListOrder, housingSpace, monsterEntry, type MonsterEntry } from "./monsterCatalogue";
+import { surfaceAcademy } from "./infernoOnSurface";
 
 /**
  * Monster Housing on the client: the Housing tab's roster and building list
@@ -145,11 +146,15 @@ export const housingCapacity = (save: BaseLoadResponse, now: number): number =>
 /** The housed army, one row per type in the hatchery and housing list order. */
 export const housedRows = (save: BaseLoadResponse): HousedRow[] => {
   const rows: HousedRow[] = [];
+  const academy = surfaceAcademy(save);
   for (const [id, raw] of Object.entries(save.monsters?.housed ?? {})) {
     const count = Number(raw);
     const monster = monsterEntry(id);
     if (!monster || !Number.isFinite(count) || count <= 0) continue;
-    const each = housingSpace(id, academyLevel(save.academy, id)) ?? 0;
+    // An Inferno monster at its Inferno Academy level (`infernoacademy`), as the
+    // server's Cavern Transfer counts it. No Inferno monster's size changes
+    // with its level today (one `cStorage` each), so this changes no number.
+    const each = housingSpace(id, academyLevel(academy, id)) ?? 0;
     rows.push({ monster, count, each, total: each * count });
   }
   return rows.sort((a, b) => compareListOrder(a.monster, b.monster));

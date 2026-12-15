@@ -151,6 +151,26 @@ describe("an event yard attack's start", () => {
     expect(session?.attackerAcademy).toMatchObject({ C1: 3, IC1: 4 });
   });
 
+  test("an Inferno monster brings its Infernal Lab rank; a main monster keeps its main rank (inferno-ranks1)", async () => {
+    userSave = { ...userSave, academy: { C1: { level: 3, powerup: 2 } } };
+    mainRow = userSave;
+    // The main Academy's stray entry for IC1 is never what it fights with.
+    infernoAcademy = { IC1: { level: 4, powerup: 3 }, C1: { level: 6, powerup: 1 } };
+    const started = await startEventYardAttack({ user: user() as never, baseid: YARD });
+
+    expect(started.attackerRanks).toEqual({ C1: 2, IC1: 3 });
+    // Frozen into the session the landing replays the battle with.
+    expect((await readEventYardSession(ATTACKER, YARD))?.attackerRanks).toEqual({ C1: 2, IC1: 3 });
+  });
+
+  test("with no Inferno yard an Inferno monster fights unranked at level 1, main ranks as they are", async () => {
+    userSave = { ...userSave, baseid_inferno: 0, academy: { C1: { level: 3, powerup: 2 } } };
+    mainRow = userSave;
+    const started = await startEventYardAttack({ user: user() as never, baseid: YARD });
+    expect(started.attackerRanks).toEqual({ C1: 2 });
+    expect(started.attackerAcademy).toEqual({ C1: 3 });
+  });
+
   test("fixes the main yard's Flinger room into the session and the load (patch 10.1)", async () => {
     const started = await startEventYardAttack({ user: user() as never, baseid: YARD });
     expect(started.flingRoom).toBe(1000);

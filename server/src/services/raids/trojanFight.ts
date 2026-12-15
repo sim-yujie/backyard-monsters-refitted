@@ -107,7 +107,7 @@ const freezeTrojan = async (em: EntityManager, user: User, now: number): Promise
         storedata: locked.storedata,
         now,
       }),
-      // Its Inferno monsters defend at their Inferno Academy level (beta 12).
+      // Its Inferno monsters defend at their Inferno Academy level (beta 12) and Infernal Lab rank.
       await infernoAcademyOf(locked, tx)
     );
     const empirePoints = calculateEmpirePoints(locked.points ?? "0", locked.basevalue ?? "0");
