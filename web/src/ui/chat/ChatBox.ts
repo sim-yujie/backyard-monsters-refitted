@@ -27,6 +27,16 @@ import { playerPicture, showPlayerPicture } from "@/game/playerPicture";
 import type { FriendsApi } from "@/api/friends";
 import type { FriendRelations } from "@/game/friends/friendRelations";
 import "@/ui/styles/chat.css";
+import "@/ui/styles/chat-ticker.css";
+import {
+  CHAT_TICKER,
+  CHAT_TICKER_TEXT,
+  atNodes,
+  levelOf,
+  mentions,
+  nameOnly,
+  tickerIcon,
+} from "./chatTicker";
 
 /**
  * The yard's world chat box (#282): a see-through box in the top-left corner
@@ -68,6 +78,8 @@ export interface ChatBoxOptions {
   readonly onShowOnMap?: (cell: { readonly x: number; readonly y: number }) => void;
   /** The friend request flow behind Add friend; the game's own unless a test swaps it. */
   readonly friends?: { readonly api?: FriendsApi; readonly relations?: FriendRelations };
+  /** The Ticker Dock (`chatTicker.ts`) or the old box; {@link CHAT_TICKER} unless a test picks. */
+  readonly ticker?: boolean;
 }
 
 /** The strip's words: each button's tooltip and screen-reader name, and its tiny label. */
@@ -114,6 +126,9 @@ const coarsePointer = (): boolean =>
 
 /** Global's tab. */
 export const GLOBAL_LABEL = "\u{1F310} Global";
+
+/** Global's tab in the Ticker Dock, whose header row has no room for the globe. */
+export const TICKER_GLOBAL_LABEL = "Global";
 
 /** What a room's tab says: "🌐 Global", "Alliance" (beside its shield) or "🇵🇭 Philippines". */
 export const roomLabel = (room: ChatRoom): string =>
@@ -199,6 +214,22 @@ export class ChatBox {
   private readonly send: HTMLButtonElement;
   private readonly unsubscribe: () => void;
 
+  /** The Ticker Dock's look (`chatTicker.ts`); the old box when false. */
+  private readonly ticker: boolean;
+  /** Ticker Dock: the folded ticker's two newest lines, inside the tab. */
+  private readonly tickerLines: HTMLElement | null = null;
+  /** Ticker Dock: how many lines came in since the chat was folded. */
+  private readonly badge: HTMLElement | null = null;
+  /** Ticker Dock: one of those lines names the player. */
+  private readonly ping: HTMLElement | null = null;
+  /** Ticker Dock: full screen in and out. */
+  private readonly fullButton: HTMLButtonElement | null = null;
+  private full = false;
+  /** Ticker Dock: the newest line's time when the chat was last open (or first heard); null before any. */
+  private seenTs: number | null = null;
+  /** Ticker Dock: what the ticker was last drawn from. */
+  private tickerKey = "";
+
   private state: ChatState;
   private open = false;
   /** The line whose speaker's strip is showing; null when none is. */
@@ -211,10 +242,12 @@ export class ChatBox {
     readonly muted: ReadonlySet<number>;
     readonly channel: string | null;
     readonly open: boolean;
+    readonly me: string | null;
   } | null = null;
 
   constructor(private readonly options: ChatBoxOptions) {
     this.state = options.session.current;
+    this.ticker = options.ticker ?? CHAT_TICKER;
 
     this.element = document.createElement("section");
     this.element.className = "chat-box";
@@ -231,6 +264,38 @@ export class ChatBox {
     const close = icon("close", 14, "chat-box__close-icon");
     this.tab.append(this.dot, this.tabLabel, close);
     this.tab.addEventListener("click", () => this.setOpen(!this.open));
+
+    if (this.ticker) {
+      this.element.classList.add("chat-box--ticker");
+      // The folded ticker: a speech bubble with its marks, the two newest lines, a chevron.
+      const mark = document.createElement("span");
+      mark.className = "chat-box__mark";
+      this.badge = document.createElement("span");
+      this.badge.className = "chat-box__badge";
+      this.badge.hidden = true;
+      this.ping = document.createElement("span");
+      this.ping.className = "chat-box__ping";
+      this.ping.textContent = "@";
+      this.ping.title = CHAT_TICKER_TEXT.mentioned;
+      this.ping.hidden = true;
+      mark.append(tickerIcon("bubble", 16, "chat-box__bubble"), this.badge, this.ping);
+      this.tickerLines = document.createElement("span");
+      this.tickerLines.className = "chat-box__ticker";
+      this.tab.prepend(mark);
+      this.tab.append(this.tickerLines, tickerIcon("chevron", 14, "chat-box__chevron"));
+
+      this.fullButton = document.createElement("button");
+      this.fullButton.type = "button";
+      this.fullButton.className = "chat-box__full";
+      this.fullButton.append(
+        tickerIcon("expand", 15, "chat-box__full-in"),
+        tickerIcon("shrink", 15, "chat-box__full-out"),
+      );
+      this.fullButton.title = CHAT_TICKER_TEXT.full;
+      this.fullButton.setAttribute("aria-label", CHAT_TICKER_TEXT.full);
+      this.fullButton.setAttribute("aria-pressed", "false");
+      this.fullButton.addEventListener("click", () => this.setFull(!this.full));
+    }
 
     this.rooms = document.createElement("div");
     this.rooms.className = "tab-row chat-box__rooms";
@@ -291,6 +356,7 @@ export class ChatBox {
     });
 
     this.element.append(this.tab, this.rooms, this.rule, this.lines, this.status, this.player, this.form);
+    if (this.fullButton) this.rooms.after(this.fullButton);
     options.container.append(this.element);
 
     this.unsubscribe = options.session.subscribe((state) => this.render(state));
@@ -307,6 +373,12 @@ export class ChatBox {
     this.element.classList.toggle("chat-box--open", open);
     this.tab.setAttribute("aria-expanded", String(open));
     this.tab.title = open ? "Fold world chat away" : "Open world chat";
+    if (this.ticker) {
+      this.tab.setAttribute("aria-label", open ? CHAT_TICKER_TEXT.fold : CHAT_TICKER_TEXT.open);
+      // Opened or folded, what the chat shows now counts as seen.
+      this.seenTs = this.newestTs(this.state) ?? this.seenTs;
+      if (!open) this.setFull(false);
+    }
     if (!open) this.pick(null);
     this.render(this.state);
     if (open) {
@@ -319,6 +391,23 @@ export class ChatBox {
   /** Steps aside while something else takes the screen (the planner). */
   setHidden(hidden: boolean): void {
     this.element.hidden = hidden;
+  }
+
+  get isFull(): boolean {
+    return this.full;
+  }
+
+  /** Ticker Dock: takes the open chat full screen, or back to its dock; full screen opens it. */
+  setFull(full: boolean): void {
+    if (!this.fullButton) return;
+    this.full = full;
+    this.element.classList.toggle("chat-box--full", full);
+    const label = full ? CHAT_TICKER_TEXT.leaveFull : CHAT_TICKER_TEXT.full;
+    this.fullButton.title = label;
+    this.fullButton.setAttribute("aria-label", label);
+    this.fullButton.setAttribute("aria-pressed", String(full));
+    if (full && !this.open) this.setOpen(true);
+    else if (this.open) this.scrollToEnd();
   }
 
   destroy(): void {
@@ -339,6 +428,7 @@ export class ChatBox {
 
     this.renderRooms(state);
     this.renderLines(state);
+    if (this.ticker) this.renderTicker(state);
 
     const words = online ? null : statusText(state.status);
     this.status.hidden = words === null;
@@ -375,7 +465,8 @@ export class ChatBox {
     }
     this.element.dataset["unread"] = state.unread.size > 0 ? "true" : "false";
 
-    const two = state.rooms.length > 1;
+    // The Ticker Dock's room tabs are its header: there even with Global alone.
+    const two = state.rooms.length > 1 || (this.ticker && state.rooms.length === 1);
     this.rooms.hidden = !two || !this.open;
     if (two) {
       const key = state.rooms.map((room) => `${room.channel}|${room.country}|${room.alliance?.image ?? ""}`).join(",");
@@ -395,7 +486,7 @@ export class ChatBox {
               button.classList.add("chat-box__room--alliance");
               button.replaceChildren(...allianceLabelNodes(room));
               button.title = room.alliance?.name ?? ALLIANCE_ROOM_TEXT.tab;
-            } else button.textContent = roomLabel(room);
+            } else button.textContent = this.ticker ? TICKER_GLOBAL_LABEL : roomLabel(room);
             return button;
           }),
         );
@@ -432,12 +523,14 @@ export class ChatBox {
    */
   private renderLines(state: ChatState): void {
     const drawn = this.drawn;
-    this.drawn = { entries: state.entries, muted: state.muted, channel: state.channel, open: this.open };
+    const me = this.me(state);
+    this.drawn = { entries: state.entries, muted: state.muted, channel: state.channel, open: this.open, me };
     if (
       drawn &&
       drawn.muted === state.muted &&
       drawn.channel === state.channel &&
-      drawn.open === this.open
+      drawn.open === this.open &&
+      drawn.me === me
     ) {
       if (drawn.entries === state.entries) return;
       const kept = keptOf(drawn.entries, state.entries);
@@ -470,6 +563,14 @@ export class ChatBox {
     const name = document.createElement(entry.own ? "span" : "button");
     name.className = "chat-line__name";
     name.textContent = entry.name;
+    const level = this.ticker ? levelOf(entry.name) : null;
+    if (level !== null) {
+      // The level moves onto the picture; the name reads as before ("[12] Bob") to a screen reader.
+      const lv = document.createElement("span");
+      lv.className = "chat-line__lv";
+      lv.textContent = entry.name.slice(0, entry.name.length - nameOnly(entry.name).length);
+      name.replaceChildren(lv, document.createTextNode(nameOnly(entry.name)));
+    }
     if (name instanceof HTMLButtonElement) {
       name.type = "button";
       name.title = `${entry.name}: mute, view yard or report`;
@@ -480,7 +581,11 @@ export class ChatBox {
 
     const body = document.createElement("span");
     body.className = "chat-line__body";
-    body.append(...bodyNodes(entry.body));
+    if (this.ticker) {
+      const me = this.me(this.state);
+      body.append(...bodyNodes(entry.body).flatMap((node) => (node instanceof Text ? atNodes(node.data, me) : [node])));
+      if (!entry.own && mentions(entry.body, me)) item.classList.add("chat-line--mention");
+    } else body.append(...bodyNodes(entry.body));
 
     if (entry.gm) {
       const badge = document.createElement("span");
@@ -496,6 +601,8 @@ export class ChatBox {
       item.append(badge);
     }
     item.prepend(this.picture(entry));
+    // The level's stamp under the picture is drawn from this (chat-ticker.css), not a word in the line.
+    if (level !== null) item.dataset["level"] = level;
     item.append(name, body);
     return item;
   }
@@ -758,6 +865,88 @@ export class ChatBox {
     if (this.picked?.id !== line.id) return;
     this.pickedNote = { text };
     this.renderPlayer();
+  }
+
+  /** The player's own name without its level, once the server has said who they are. */
+  private me(state: ChatState): string | null {
+    return state.self ? nameOnly(state.self.name) : null;
+  }
+
+  /** The newest line's time in the room shown; null when it has none. */
+  private newestTs(state: ChatState): number | null {
+    let newest: number | null = null;
+    for (const entry of state.entries) if (entry.kind === "line" && (newest === null || entry.ts > newest)) newest = entry.ts;
+    return newest;
+  }
+
+  /**
+   * Ticker Dock: the folded ticker's two newest lines (or what the chat is
+   * doing, while it is not joined), and its marks: how many lines came in
+   * since it was folded, and an "@" when one of them names the player.
+   */
+  private renderTicker(state: ChatState): void {
+    const lines = this.tickerLines;
+    const badge = this.badge;
+    const ping = this.ping;
+    if (!lines || !badge || !ping) return;
+    const shown = visibleEntries(state);
+    const newest = this.newestTs(state);
+    // The room's history as it arrives is not news; nor is anything said while the chat is open.
+    if (this.seenTs === null || this.open) this.seenTs = newest;
+    const seen = this.seenTs;
+    const me = this.me(state);
+    const fresh = shown.filter(
+      (entry): entry is ChatLine => entry.kind === "line" && !entry.own && seen !== null && entry.ts > seen,
+    );
+    const count = fresh.length;
+    badge.hidden = count === 0;
+    badge.textContent = count > 99 ? "99+" : String(count);
+    badge.title = CHAT_TICKER_TEXT.newLines(count);
+    const named = fresh.some((entry) => mentions(entry.body, me));
+    ping.hidden = !named;
+    this.element.dataset["mention"] = named ? "true" : "false";
+
+    const words = state.status === ChatStatus.ONLINE ? null : statusText(state.status);
+    const last = shown.slice(-2);
+    const key = words ?? last.map((entry) => entry.id).join(",") + `|${me ?? ""}`;
+    if (key === this.tickerKey) return;
+    this.tickerKey = key;
+    if (words) {
+      const row = document.createElement("span");
+      row.className = "chat-box__tick chat-box__tick--status";
+      row.textContent = words;
+      lines.replaceChildren(row);
+      return;
+    }
+    lines.replaceChildren(...last.map((entry) => this.tick(entry, me)));
+  }
+
+  /** One of the folded ticker's lines: the speaker's name and their words on one row, cut with "…". */
+  private tick(entry: ChatEntry, me: string | null): HTMLElement {
+    const row = document.createElement("span");
+    row.className = "chat-box__tick";
+    if (entry.kind === "notice" || entry.auto) {
+      row.classList.add("chat-box__tick--note");
+      row.textContent = entry.kind === "notice" ? entry.text : entry.body;
+      return row;
+    }
+    if (entry.gm || entry.mod) {
+      const badge = document.createElement("span");
+      badge.className = entry.gm ? "chat-box__tick-gm" : "chat-box__tick-mod";
+      badge.textContent = entry.gm ? "GM" : "Mod";
+      row.append(badge);
+      row.classList.add(entry.gm ? "chat-box__tick--gm" : "chat-box__tick--mod");
+    }
+    if (entry.own) row.classList.add("chat-box__tick--own");
+    else if (mentions(entry.body, me)) row.classList.add("chat-box__tick--mention");
+    const name = document.createElement("span");
+    name.className = "chat-box__tick-name";
+    name.textContent = nameOnly(entry.name);
+    const words = document.createElement("span");
+    words.className = "chat-box__tick-body";
+    words.append(...bodyNodes(entry.body).flatMap((node) => (node instanceof Text ? atNodes(node.data, me) : [node])));
+    row.append(name, words);
+    return row;
   }
 
   private scrollToEnd(): void {
