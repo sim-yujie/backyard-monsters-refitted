@@ -14,7 +14,9 @@ import {
   setNoticeBoardOn,
   type BoardTab,
 } from "@/ui/noticeBoard/contract";
-import { NoticeBoardDoor } from "./noticeBoard";
+import { noticeBoardApi } from "@/api/noticeBoard";
+import { notificationsApi } from "@/api/notifications";
+import { NoticeBoardDoor, noticeBoardPlugin } from "./noticeBoard";
 
 /**
  * The Notice Board's button and when it opens (beta 12): by itself only when
@@ -72,14 +74,15 @@ const fakeActions = (board: NoticeBoardView, questsView = quests()) => {
   return { actions, calls };
 };
 
-const mountsOf = (guide = "done") => {
+const mountsOf = (guide = "done", kind: "main" | "outpost" | "inferno" = "main") => {
   const modal = document.createElement("div");
   const dock = document.createElement("div");
   document.body.append(modal, dock);
   const listeners = new Set<(change: unknown) => void>();
   const save = { onboarding: { guide: { state: guide } }, buildingdata: {} } as Record<string, unknown>;
   const store = {
-    kind: "main",
+    kind,
+    baseid: kind === "outpost" ? "22913802238208" : undefined,
     save,
     now: () => NOW,
     subscribe: (listener: (change: unknown) => void) => {
@@ -381,6 +384,58 @@ describe("quests on the board (owner, 15 Dec 2026: the Quests window is gone)", 
     await flush();
     expect(calls.state).toBe(2);
     expect(door.isOpen).toBe(false);
+  });
+});
+
+describe("on an outpost (owner, 15 Dec 2026: the bell's alerts stay in reach there)", () => {
+  it("the button is there with the unread count and the glow, and opens on Today", async () => {
+    const { mounts, modal, dock, save, notify } = mountsOf("done", "outpost");
+    save["notifications"] = 0;
+    const door = doorOf(mounts, fakeActions(view({ autoOpen: false }), quests(true)).actions);
+    door.start();
+    await flush();
+    expect(dock.querySelector(".nb-door")).toBe(door.button);
+    expect(door.button.hidden).toBe(false);
+    save["notifications"] = 2;
+    notify();
+    expect(door.button.querySelector(".yard-dock__badge")?.textContent).toBe(String(door.newTotal()));
+    expect(door.newTotal()).toBe(3);
+    expect(door.button.classList.contains("nb-door--glow")).toBe(true);
+    door.button.click();
+    expect(modal.querySelector('.nb[data-tab="today"]')).not.toBeNull();
+  });
+
+  it("never opens by itself there, even on the day's first read, and holds nothing", async () => {
+    const { mounts, modal } = mountsOf("done", "outpost");
+    const { actions, calls } = fakeActions(view({ autoOpen: true }));
+    const door = doorOf(mounts, actions);
+    door.start();
+    expect(boardHoldsScreen()).toBe(false);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(modal.querySelector(".nb")).toBeNull();
+    expect(calls.state).toBe(1);
+    expect(calls.opened).toEqual([]);
+  });
+
+  it("the plugin mounts on the main yard and an outpost, not in the Inferno; an outpost's reads go to the main yard", async () => {
+    const state = vi.spyOn(noticeBoardApi, "state").mockResolvedValue({
+      error: 0,
+      report: { board: view({ autoOpen: false }), quests: quests(true) },
+    } as never);
+    vi.spyOn(notificationsApi, "unread").mockResolvedValue(0);
+    vi.spyOn(notificationsApi, "list").mockResolvedValue({ notifications: [], unread: 0 });
+    const inferno = mountsOf("done", "inferno");
+    expect(noticeBoardPlugin(inferno.mounts)).toBeUndefined();
+    expect(inferno.dock.querySelector(".nb-door")).toBeNull();
+    const outpost = mountsOf("done", "outpost");
+    const stop = noticeBoardPlugin(outpost.mounts);
+    expect(outpost.dock.querySelector(".nb-door")).not.toBeNull();
+    await flush();
+    expect(state).toHaveBeenCalledTimes(1);
+    // Not through the outpost's store, which would merge the main yard's answer into the outpost.
+    expect((outpost.mounts.store.run as ReturnType<typeof vi.fn>).mock.calls).toHaveLength(0);
+    if (stop) stop();
+    vi.restoreAllMocks();
   });
 });
 

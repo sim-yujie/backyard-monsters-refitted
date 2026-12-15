@@ -13,6 +13,7 @@ import { korathStep, korathStepText, type KorathStep } from "@/game/inferno/kora
 import { championPortrait } from "@/game/portraits";
 import { canSwap, loginDays, progressText, questPicture, questTitle, utcDayOf } from "@/game/quests/questsModel";
 import { CHAMPION_CAGE_TYPE, CHAMPION_CHAMBER_TYPE } from "@/game/yard/championModel";
+import { MAIN_YARD } from "@/game/yard/ownYards";
 import { el } from "@/ui/dom";
 import { gameIcon, type GameIconName } from "@/ui/gameIcon";
 import { formatCompact, formatCountdown } from "@/ui/format";
@@ -72,7 +73,7 @@ const claimPoster = (quests: QuestsView, day: string): PosterSpec => ({
   id: "claim",
   kind: "claim",
   title: "Daily Shiny",
-  // One column on the desktop board, so the daily and weekly quests stand side by side beside it (15 Dec 2026).
+  // The desktop board's middle column, over the daily quests (owner, 15 Dec 2026).
   newKey: quests.login.claimedToday ? null : `login:${day}`,
   build: (ctx) => {
     const body = posterBody();
@@ -264,7 +265,6 @@ const questsPoster = (quests: QuestsView, day: string): PosterSpec => ({
   id: "quests",
   kind: "quests",
   title: "Daily quests",
-  size: "tall",
   newKey: questsNewKey("quests", day, quests.daily),
   build: (ctx) => questSetBody(ctx, "daily", "Daily quests", quests.daily, quests.nextDayAt, quests.daily.swapsLeft),
 });
@@ -333,14 +333,20 @@ const alertIcon = (alert: GameNotification, line: HTMLElement): GameIconName => 
 /** At most this many rows (the server keeps the last 20 of 7 days). */
 export const ALERT_ROWS = 20;
 
+/** Which yard an alert is about, when it is not the yard on screen: "Outpost", or "Main yard" seen from an outpost. */
+const alertYard = (alert: GameNotification, here: string | null): string[] =>
+  alert.baseid === here ? [] : [alert.baseid === null ? "Main yard" : "Outpost"];
+
 const alertRow = (ctx: BoardContext, alert: GameNotification): HTMLElement => {
   const row = el("li", `nb-alert${alert.read ? "" : " nb-alert--unread"}`);
   row.dataset["id"] = String(alert.id);
   row.tabIndex = 0;
   const words = alertText(alert);
-  // A building named in a main-yard alert is a button that shows it (as the bell's list did).
+  // A building named in an alert about the yard on screen (the main yard, or this outpost) is a
+  // button that shows it, as the bell's list did.
+  const here = ctx.mounts.store.baseid ?? null;
   const select =
-    alert.baseid === null
+    alert.baseid === here
       ? (buildingId: number): void => {
           ctx.close();
           ctx.mounts.scene.focusBuilding(buildingId);
@@ -353,7 +359,7 @@ const alertRow = (ctx: BoardContext, alert: GameNotification): HTMLElement => {
   badge.append(posterIcon(alertIcon(alert, line), 24));
   if (!alert.read) badge.append(el("span", "nb-alert__dot"));
   const what = el("span", "nb-alert__what");
-  const meta = el("span", "nb-alert__meta", [sentText(alert.at, ctx.now()), ...(alert.baseid === null ? [] : ["Outpost"])].join(" · "));
+  const meta = el("span", "nb-alert__meta", [sentText(alert.at, ctx.now()), ...alertYard(alert, here)].join(" · "));
   what.append(line, meta);
   row.append(badge, what);
   row.title = words;
@@ -393,6 +399,8 @@ const alertsPoster = (): PosterSpec => ({
   id: "alerts",
   kind: "alerts",
   title: "Alerts",
+  // The desktop board's whole first column, so it shows many rows (owner, 15 Dec 2026).
+  size: "tall",
   newKey: null,
   build: (ctx) => {
     const body = posterBody("nb-alerts__body");
@@ -457,9 +465,19 @@ const unlockPoster = (unlock: UnlockView): PosterSpec => ({
     const body = posterBody();
     const stage = el("div", "nb-unlock__stage");
     stage.append(el("span", "nb-unlock__rays"), posterPicture(championPortrait("G4", 3, "card"), "nb-unlock__img"));
+    body.append(stage, posterHead("Korath unlocked!", "A new champion"));
+    // His cage and chamber are on the main yard: from an outpost the button goes there first.
+    if (ctx.mounts.store.kind !== "main") {
+      body.append(
+        posterButton("Go to main yard", () => {
+          ctx.close();
+          ctx.mounts.scene.openYard(MAIN_YARD);
+        }),
+      );
+      return body;
+    }
     const step = korathStep(ctx.mounts.store.save);
     const words = korathStepText(step);
-    body.append(stage, posterHead("Korath unlocked!", "A new champion"));
     if (step.kind !== "cageBuilding") body.append(posterButton(words.button, () => goKorath(ctx, step)));
     return body;
   },
@@ -471,7 +489,8 @@ export const todayPosters = (ctx: BoardContext): PosterSpec[] => {
   const quests = ctx.quests;
   const posters: PosterSpec[] = [];
   const day = utcDayOf(ctx.now());
-  // Desktop: the Daily Shiny and Alerts down the first column, the daily and weekly quests side by side beside them.
+  // Phones swipe in this order. The desktop board places them (noticeBoard.css): the Alerts down the
+  // first column, the Daily Shiny over the daily quests in the middle, the weekly quests down the third.
   if (quests) {
     posters.push(claimPoster(quests, day), questsPoster(quests, day));
     if (quests.weekly.quests.length > 0) posters.push(weeklyPoster(quests));

@@ -8,6 +8,7 @@ import type { WeekendRun } from "@/game/weekend";
 import { waveFeed, type WaveCardSpot, type WaveFeedState } from "@/game/waves/waveFeed";
 import { startWaveWords } from "@/game/waves/waveText";
 import { callNextWave } from "@/game/yard/plugins/waves";
+import { MAIN_YARD } from "@/game/yard/ownYards";
 import { STARTER_KIT_SUMMARIES } from "@/game/yard/starterKits";
 import { el } from "@/ui/dom";
 import { formatCountdown } from "@/ui/format";
@@ -724,6 +725,31 @@ const statusPoster = (source: EventsSource, view: Exclude<EventsPanelView, ListV
   },
 });
 
+/**
+ * On an outpost (owner, 15 Dec 2026: the board's button is there too): the
+ * events run from the main yard (their claims, waves and map rooms are the
+ * main yard's), so the tab is one poster that goes there.
+ */
+const mainYardPoster: PosterSpec = {
+  id: "events-main-yard",
+  kind: "note",
+  title: "Events",
+  build: (ctx) => {
+    const body = posterBody("nb-ev nb-ev--away");
+    const art = el("div", "nb-link__art");
+    art.append(posterIcon("event", 32));
+    body.append(
+      posterHead("Events", "On your main yard"),
+      art,
+      posterButton("Go to main yard", () => {
+        ctx.close();
+        ctx.mounts.scene.openYard(MAIN_YARD);
+      }),
+    );
+    return body;
+  },
+};
+
 /** Every poster of the tab, in order. */
 export const eventPosters = (ctx: BoardContext, source: EventsSource): PosterSpec[] => {
   const view = source.view();
@@ -794,7 +820,7 @@ export const eventsTab: BoardTab = {
   posters: (ctx) => {
     follow(ctx);
     const source = eventsSource();
-    if (!source) return [];
+    if (!source) return ctx.mounts.store.kind === "outpost" ? [mainYardPoster] : [];
     // Opened on Events: a fresh read, as the page did when it opened (not more than once a minute).
     if (showingEvents(ctx) && Date.now() - lastRead > READ_EVERY_MS) {
       lastRead = Date.now();

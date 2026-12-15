@@ -10,6 +10,7 @@ import { guideRunning } from "@/game/announcements/announcementQueue";
 import { classicLook } from "@/game/classicLook";
 import { offBarRewards } from "@/game/events/eventsModel";
 import { BoardAlerts } from "@/game/noticeBoard/alerts";
+import { mainYardRunner } from "@/game/noticeBoard/mainYardRunner";
 import { grantedRewards } from "@/game/quests/questsModel";
 import { holdForBoard, releaseBoardHold, setBoardOpen } from "@/game/noticeBoard/startupGate";
 import { quietLogin } from "@/game/quietLogin";
@@ -60,7 +61,11 @@ import { screenBusyExceptBoard } from "./announcements";
  *   pop-ups that stay wait for it.
  * - A test server's quiet login: it never opens by itself and holds nothing.
  *
- * Main yard only: its routes refuse elsewhere.
+ * - **Outposts** (owner, 15 Dec 2026: the bell's alerts had to stay in reach
+ *   there): the button is there too, with its count and glow, and opens on
+ *   Today. Its routes and the claims still act on the main yard
+ *   (`game/noticeBoard/mainYardRunner.ts`); it never opens by itself there
+ *   and holds nothing. Not in the Inferno.
  */
 
 /** How often it checks whether the screen is free to open by itself. */
@@ -154,8 +159,9 @@ export class NoticeBoardDoor implements BoardContext {
 
   constructor(mounts: YardMounts, deps: NoticeBoardDeps = {}) {
     this.mounts = mounts;
-    this.actions = deps.actions ?? noticeBoardActions(mounts.store);
-    this.questActions = deps.quests ?? questsActions(mounts.store);
+    // On an outpost they go to the main yard, without the outpost's store merging the answer.
+    this.actions = deps.actions ?? noticeBoardActions(mainYardRunner(mounts.store, { refreshAfter: false }));
+    this.questActions = deps.quests ?? questsActions(mainYardRunner(mounts.store, { refreshAfter: true }));
     this.busy = deps.busy ?? (() => screenBusyExceptBoard(mounts));
     const { element, disc } = dockButton("board", "Notice Board", boardArt(), () => this.toggle());
     this.button = element;
@@ -293,10 +299,11 @@ export class NoticeBoardDoor implements BoardContext {
   /**
    * The first read on mount, then the decision: open by itself now (once the
    * screen is free) or not at all this visit. Holds the screen until then,
-   * except during the guided start or a quiet login.
+   * except during the guided start, a quiet login or on an outpost (where it
+   * never opens by itself).
    */
   start(): void {
-    const mayOpen = !this.guidedThisVisit && !quietLogin() && noticeBoardOn();
+    const mayOpen = this.mounts.store.kind === "main" && !this.guidedThisVisit && !quietLogin() && noticeBoardOn();
     if (mayOpen) holdForBoard();
     void this.load().then(() => {
       if (this.destroyed) return;
@@ -474,7 +481,8 @@ registerPlaceholderTabs();
 registerTodayTab();
 
 export const noticeBoardPlugin: YardPlugin = (mounts) => {
-  if (mounts.store.kind !== "main" || !noticeBoardOn()) return;
+  // The own main yard and its outposts (not the Inferno).
+  if ((mounts.store.kind !== "main" && mounts.store.kind !== "outpost") || !noticeBoardOn()) return;
   const door = new NoticeBoardDoor(mounts);
   door.start();
   window.__noticeBoard = {

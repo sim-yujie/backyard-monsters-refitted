@@ -70,10 +70,16 @@ const feed = (over: Partial<AlertsFeed> = {}): AlertsFeed & { markRead: ReturnTy
     ...over,
   }) as never;
 
-const contextOf = (quests: QuestsView | null = questsView(), alerts: AlertsFeed = feed()) => {
+/** An outpost's baseid, for the board opened on an outpost. */
+const OUTPOST = "22913802238208";
+
+const contextOf = (quests: QuestsView | null = questsView(), alerts: AlertsFeed = feed(), yard: string | null = null) => {
   const focusBuilding = vi.fn();
   const ctx = {
-    mounts: { scene: { focusBuilding } } as unknown as YardMounts,
+    mounts: {
+      scene: { focusBuilding, openYard: vi.fn() },
+      store: { kind: yard === null ? "main" : "outpost", baseid: yard ?? undefined, save: {} },
+    } as unknown as YardMounts,
     view: { unlocks: [] },
     quests,
     now: () => NOW,
@@ -128,6 +134,30 @@ describe("Today's posters", () => {
   it("the daily quests have no 'All quests' button: the Quests window is gone", () => {
     const body = build(contextOf(), "quests");
     expect([...body.querySelectorAll("button")].map((one) => one.textContent?.trim())).not.toContain("All quests");
+  });
+});
+
+describe("Today on an outpost (owner, 15 Dec 2026: the board's button is there too)", () => {
+  it("the same posters, and the claims and Swap go through the board as on the main yard", async () => {
+    const ctx = contextOf(questsView({ swapsLeft: 1 }), feed(), OUTPOST);
+    expect(todayPosters(ctx).map((one) => one.id)).toEqual(["claim", "quests", "weekly", "alerts"]);
+    const body = build(ctx, "quests");
+    body.querySelector<HTMLButtonElement>('[data-swap="0"]')!.click();
+    body.querySelector<HTMLButtonElement>('[data-claim="daily:1"]')!.click();
+    await Promise.resolve();
+    expect(ctx.swapQuest).toHaveBeenCalledWith(0);
+    expect(ctx.claimQuest).toHaveBeenCalledWith("daily", 1);
+  });
+
+  it("Korath's poster sends the player to the main yard, where his cage is", () => {
+    const ctx = contextOf(questsView(), feed(), OUTPOST);
+    (ctx as { view: unknown }).view = { unlocks: [{ id: "korath", at: null }] };
+    const body = build(ctx, "unlock-korath");
+    const go = [...body.querySelectorAll<HTMLButtonElement>("button")];
+    expect(go.map((one) => one.textContent?.trim())).toEqual(["Go to main yard"]);
+    go[0]!.click();
+    expect(ctx.close).toHaveBeenCalled();
+    expect(ctx.mounts.scene.openYard).toHaveBeenCalledWith(expect.objectContaining({ kind: "main" }));
   });
 });
 
@@ -242,6 +272,33 @@ describe("the Alerts poster", () => {
     const body = build(contextOf(questsView(), failed), "alerts");
     [...body.querySelectorAll<HTMLButtonElement>("button")].find((one) => one.textContent?.trim() === "Try again")!.click();
     expect(failed.load).toHaveBeenCalled();
+  });
+
+  it("a building in an alert about the yard on screen is a button; one about another yard says which yard", () => {
+    const built = (id: number, baseid: string | null): GameNotification =>
+      alert(id, {
+        kind: "jobs",
+        baseid,
+        jobs: [{ kind: "build", id: 7, t: 6, at: NOW - 600, detail: { from: 0, level: 1, points: 5 } }] as never,
+      });
+    const list = [built(2, null), built(1, OUTPOST)];
+    // On the main yard: the main yard's alert selects its building; the outpost's says "Outpost".
+    const onMain = contextOf(questsView(), feed({ list, unread: 0 }));
+    const main = build(onMain, "alerts");
+    expect(main.querySelector('.nb-alert[data-id="2"] button')).not.toBeNull();
+    expect(main.querySelector('.nb-alert[data-id="1"] button')).toBeNull();
+    expect(main.querySelector('.nb-alert[data-id="1"] .nb-alert__meta')?.textContent).toContain("Outpost");
+    main.querySelector<HTMLButtonElement>('.nb-alert[data-id="2"] button')!.click();
+    expect(onMain.mounts.scene.focusBuilding).toHaveBeenCalledWith(7);
+    document.body.replaceChildren();
+    // On that outpost: the other way round, and the main yard's alert says "Main yard".
+    const onOutpost = contextOf(questsView(), feed({ list, unread: 0 }), OUTPOST);
+    const outpost = build(onOutpost, "alerts");
+    expect(outpost.querySelector('.nb-alert[data-id="2"] button')).toBeNull();
+    expect(outpost.querySelector('.nb-alert[data-id="2"] .nb-alert__meta')?.textContent).toContain("Main yard");
+    expect(outpost.querySelector('.nb-alert[data-id="1"] .nb-alert__meta')?.textContent).not.toContain("Outpost");
+    outpost.querySelector<HTMLButtonElement>('.nb-alert[data-id="1"] button')!.click();
+    expect(onOutpost.mounts.scene.focusBuilding).toHaveBeenCalledWith(7);
   });
 
   it("is never NEW itself: its unread count goes on the Today sign (and so the button)", () => {
