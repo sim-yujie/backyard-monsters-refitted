@@ -1237,6 +1237,31 @@
   /* Round 6: the switch keeps its width whether or not the housing warning stands beside it. */
   .hcc-switch {
     flex: 0 1 232px;
+    /* Presets wears its list's picture: it gets the room that leaves. */
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  /* The Inferno jump is its icon alone here (its name stays its label): with
+     the switch, it and the housing warning the row overran a 390px phone and
+     "Monsters" ran under Presets (astra, 15 Dec 2026). */
+  .hcc-inferno {
+    padding: 0 10px;
+  }
+  .hcc-inferno__word {
+    display: none;
+  }
+  .hcc-tab {
+    padding: 0 6px;
+    font-size: 14px;
+  }
+  /* The warning keeps its words ("Full ×3") and gives its house picture's room to the switch. */
+  .hcc-warn__icon {
+    display: none;
+  }
+  .hcc-tab > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .hcc-warn {
     padding: 0 8px;

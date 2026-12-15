@@ -569,7 +569,7 @@ export class HccBench {
     // would otherwise swipe past 18 monsters to reach (astra, 13 Dec 2026).
     const jump = this.tab === "monsters" && this.editing === null ? (this.host.inferno?.() ?? null) : null;
     if (jump) {
-      const inferno = btn("hcc-inferno", "Inferno monsters: show them", resourceIcon("r4", { realm: "inferno" }), el("span", "", "Inferno"));
+      const inferno = btn("hcc-inferno", "Inferno monsters: show them", resourceIcon("r4", { realm: "inferno" }), el("span", "hcc-inferno__word", "Inferno"));
       inferno.addEventListener("click", jump);
       parts.push(inferno);
     }
