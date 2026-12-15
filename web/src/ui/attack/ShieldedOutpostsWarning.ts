@@ -16,6 +16,12 @@ export interface ShieldedOutpost {
 /** The rows the warning lists before "+N more". */
 export const SHIELDED_ROWS = 4;
 
+/**
+ * The rows it lists on a short screen (a phone on its side): the rest go
+ * into their own "+N more", so no row is cut (`takeover.css`).
+ */
+export const SHIELDED_ROWS_SHORT = 3;
+
 export const SHIELDED_OUTPOSTS_TEXT = {
   title: "Use shielded outposts?",
   lead: "Flinging from these outposts ends their shield.",
@@ -67,9 +73,10 @@ export const confirmUseShieldedOutposts = (
 
     const list = document.createElement("ul");
     list.className = "shielded-outposts-dialog__list";
-    for (const outpost of outposts.slice(0, SHIELDED_ROWS)) {
+    outposts.slice(0, SHIELDED_ROWS).forEach((outpost, index) => {
       const row = document.createElement("li");
       row.className = "shielded-outposts-dialog__row";
+      if (index >= SHIELDED_ROWS_SHORT) row.classList.add("shielded-outposts-dialog__row--tall");
       row.dataset["baseid"] = outpost.baseid;
       const name = document.createElement("span");
       name.className = "shielded-outposts-dialog__name";
@@ -83,13 +90,17 @@ export const confirmUseShieldedOutposts = (
         row.append(left);
       }
       list.append(row);
-    }
-    if (outposts.length > SHIELDED_ROWS) {
-      const more = document.createElement("li");
-      more.className = "shielded-outposts-dialog__more u-muted";
-      more.textContent = SHIELDED_OUTPOSTS_TEXT.more(outposts.length - SHIELDED_ROWS);
-      list.append(more);
-    }
+    });
+    // "+N more" under the rows shown: one for a tall screen, one for a short.
+    const more = (shown: number, className: string): void => {
+      if (outposts.length <= shown) return;
+      const line = document.createElement("li");
+      line.className = `shielded-outposts-dialog__more ${className} u-muted`;
+      line.textContent = SHIELDED_OUTPOSTS_TEXT.more(outposts.length - shown);
+      list.append(line);
+    };
+    more(SHIELDED_ROWS, "shielded-outposts-dialog__more--tall");
+    more(SHIELDED_ROWS_SHORT, "shielded-outposts-dialog__more--short");
 
     const note = document.createElement("p");
     note.className = "u-muted";
@@ -97,12 +108,13 @@ export const confirmUseShieldedOutposts = (
 
     const cancel = document.createElement("button");
     cancel.type = "button";
-    cancel.className = "btn btn--ghost";
+    // The game's painted plates, as the Attack window's Cancel and Attack.
+    cancel.className = "btn btn--outline shielded-outposts-dialog__cancel";
     cancel.textContent = SHIELDED_OUTPOSTS_TEXT.cancel;
     cancel.addEventListener("click", () => popup.close());
     const go = document.createElement("button");
     go.type = "button";
-    go.className = "btn btn--danger";
+    go.className = "btn btn--primary shielded-outposts-dialog__go";
     go.dataset["useShielded"] = "";
     go.textContent = SHIELDED_OUTPOSTS_TEXT.go;
     go.addEventListener("click", () => {
@@ -110,7 +122,7 @@ export const confirmUseShieldedOutposts = (
       popup.close();
     });
     const actions = document.createElement("div");
-    actions.className = "takeover-dialog__actions";
+    actions.className = "takeover-dialog__actions shielded-outposts-dialog__actions";
     actions.append(cancel, go);
 
     popup.setContent(lead, list, note, actions);

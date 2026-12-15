@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import { SHIELDED_OUTPOSTS_TEXT, SHIELDED_ROWS, confirmUseShieldedOutposts } from "./ShieldedOutpostsWarning";
+import { SHIELDED_OUTPOSTS_TEXT, SHIELDED_ROWS, SHIELDED_ROWS_SHORT, confirmUseShieldedOutposts } from "./ShieldedOutpostsWarning";
 
 /** Desk card pvp-war1 (owner, 15 Dec 2026): the warning before flinging from shielded outposts. */
 
@@ -22,6 +22,11 @@ describe("confirmUseShieldedOutposts", () => {
       "Outpost 242, 208",
     ]);
     expect(rows[0]!.querySelector(".shielded-outposts-dialog__left")?.textContent).toBe("2 h left");
+    // Two fit every screen: no "+N more" at all.
+    expect(dialog.querySelector(".shielded-outposts-dialog__more")).toBeNull();
+    // The game's painted plates (Attack window): Cancel the second plate, Use them the first.
+    expect(dialog.querySelector(".shielded-outposts-dialog__cancel")?.classList.contains("btn--outline")).toBe(true);
+    expect(dialog.querySelector("[data-use-shielded]")?.classList.contains("btn--primary")).toBe(true);
     dialog.querySelector<HTMLButtonElement>("[data-use-shielded]")!.click();
     expect(await answer).toBe(true);
   });
@@ -32,8 +37,11 @@ describe("confirmUseShieldedOutposts", () => {
     const many = Array.from({ length: SHIELDED_ROWS + 3 }, (_, index) => outpost(index));
     const answer = confirmUseShieldedOutposts(modal, many, NOW);
     expect(modal.querySelectorAll(".shielded-outposts-dialog__row")).toHaveLength(SHIELDED_ROWS);
-    expect(modal.querySelector(".shielded-outposts-dialog__more")?.textContent).toBe("+3 more");
-    modal.querySelector<HTMLButtonElement>(".takeover-dialog__actions .btn--ghost")!.click();
+    expect(modal.querySelector(".shielded-outposts-dialog__more--tall")?.textContent).toBe("+3 more");
+    // A short screen shows fewer rows (CSS hides the tall-only ones) and counts the rest itself.
+    expect(modal.querySelectorAll(".shielded-outposts-dialog__row--tall")).toHaveLength(SHIELDED_ROWS - SHIELDED_ROWS_SHORT);
+    expect(modal.querySelector(".shielded-outposts-dialog__more--short")?.textContent).toBe(`+${SHIELDED_ROWS + 3 - SHIELDED_ROWS_SHORT} more`);
+    modal.querySelector<HTMLButtonElement>(".shielded-outposts-dialog__cancel")!.click();
     expect(await answer).toBe(false);
   });
 });
