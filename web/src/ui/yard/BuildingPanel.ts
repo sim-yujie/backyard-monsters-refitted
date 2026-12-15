@@ -272,6 +272,12 @@ export class BuildingPanel {
   private confirmingCancel: number | null = null;
   /** The building whose Recycle confirmation is open. */
   private confirmingRecycle: number | null = null;
+  /**
+   * Inside a monster building's own window (`ui/monsters/BuildingWindow.ts`,
+   * prototype `?mpanel=`): the window's Upgrade tab, so no Open button to
+   * the Monsters screen and no frame or title of its own (monster-window.css).
+   */
+  private hosted = false;
 
   constructor(options: BuildingPanelOptions) {
     this.planner = options.planner;
@@ -383,6 +389,14 @@ export class BuildingPanel {
       this.yard?.store.subscribe((change) => {
         if (change.reason === YardChangeReason.PENDING) this.syncPending();
       }) ?? null;
+  }
+
+  /** See {@link hosted}. Redraws when it changes. */
+  setHosted(on: boolean): void {
+    if (this.hosted === on) return;
+    this.hosted = on;
+    this.element.classList.toggle("building-panel--hosted", on);
+    this.render();
   }
 
   get shownBuilding(): YardBuilding | null {
@@ -817,7 +831,7 @@ export class BuildingPanel {
       button.title = site === "lab" ? "Research Chaos Weapons" : "Build Chaos Weapons";
       return button;
     }
-    if (model?.open === "monsters" && model.monstersTab && scene?.openMonsters) {
+    if (model?.open === "monsters" && model.monstersTab && scene?.openMonsters && !this.hosted) {
       const tab = model.monstersTab;
       // The buildings whose controls moved into the screen say whose they open
       // (owner, 12 Nov 2026: "an 'Open Champion Cage' button").

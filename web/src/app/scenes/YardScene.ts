@@ -188,6 +188,7 @@ import { krallenPenaltyNotice } from "@/game/events/eventsModel";
 import { showTakenOver } from "@/ui/maproom/TakeoverDialog";
 import { showBuildMapRoom } from "@/ui/maproom1/MapRoomPrompt";
 import { MonstersScreen } from "@/ui/monsters/MonstersScreen";
+import { BuildingWindow, buildingWindowLook, jobTabFor } from "@/ui/monsters/BuildingWindow";
 import { SiegeScreen } from "@/ui/siege/SiegeScreen";
 import type { SiegeSite } from "@/game/siege/siege";
 import { ShopScreen } from "@/ui/yard/ShopScreen";
@@ -197,7 +198,7 @@ import { AllianceDoor } from "@/ui/alliance/AllianceDoor";
 import { ReportsDoor } from "@/ui/moderation/ReportsDoor";
 import { setWatchRun } from "@/game/autoAttack/watchRun";
 import { WorldChatBox } from "@/ui/chat/WorldChatBox";
-import { centredLayout, closeCentreWindow, onCentreWindowOpen } from "@/ui/centreWindow";
+import { centredLayout, closeCentreWindow, onCentreWindowOpen, openCentreWindow } from "@/ui/centreWindow";
 import { openCountryPrompt } from "@/ui/chat/CountryPrompt";
 import { supportReminder } from "@/game/support/supportReminder";
 import { quietLogin, setQuietLoginFrom } from "@/game/quietLogin";
@@ -519,6 +520,8 @@ export class YardScene implements Scene {
   private stopCentreWatch: (() => void) | null = null;
   /** The own yard's Monsters screen (§4.1), built the first time it opens. */
   private monsters: MonstersScreen | null = null;
+  /** A monster building's own window (prototype `?mpanel=`), hosting the building panel as its Upgrade tab. */
+  private buildingWindow: BuildingWindow | null = null;
   /** The Chaos Lab and Chaos Factory screen (Inferno WP 6.4), made on first open. */
   private siege: SiegeScreen | null = null;
   /** The Shop (§8.2), made on first open; own yard only. */
@@ -960,6 +963,8 @@ export class YardScene implements Scene {
     // 2026, option A), as the Build menu always did.
     // On a phone the panel waits under the sheet, as before.
     this.stopCentreWatch = onCentreWindowOpen(() => {
+      // Not the building's own window (prototype `?mpanel=`): it holds the panel.
+      if (openCentreWindow() !== null && openCentreWindow() === this.buildingWindow?.element) return;
       if (centredLayout()) this.select(null);
     });
 
@@ -1253,6 +1258,7 @@ export class YardScene implements Scene {
       if (!this.planner) this.store?.tick();
       this.panel?.tick(Date.now() / 1000);
       this.monsters?.tick();
+      this.buildingWindow?.tick();
       this.siege?.tick();
       this.shop?.tick();
       this.refreshStatus();
@@ -2080,6 +2086,7 @@ export class YardScene implements Scene {
 
     if (!building) {
       const open = this.panel !== null;
+      this.buildingWindow?.close(true);
       this.panel?.close();
       this.panel = null;
       if (open) guideBus.emit("panel", { building: null });
@@ -2090,6 +2097,12 @@ export class YardScene implements Scene {
     // Shop, ...) make way for each other on a computer (owner, 9 Nov 2026,
     // option A): the window in the middle shuts as a building's panel opens
     // on the right. A phone keeps its old way: only the Build menu shuts.
+    // A monster building's own window (prototype `?mpanel=`) steps aside
+    // quietly; it opens again below when this building has one too.
+    const look = buildingWindowLook();
+    const job = look && this.binding && building.level > 0 ? jobTabFor(this.binding, building.type) : null;
+    this.buildingWindow?.close(true);
+
     if (centredLayout()) closeCentreWindow();
     else this.buildMenu?.close();
 
@@ -2102,6 +2115,7 @@ export class YardScene implements Scene {
         ...(this.binding ? { openMap: () => this.openMap() } : {}),
         onClose: () => {
           this.panel = null;
+          this.buildingWindow?.close(true);
           this.selected = null;
           this.renderer.setSelected(null);
           guideBus.emit("panel", { building: null });
@@ -2119,6 +2133,28 @@ export class YardScene implements Scene {
               upgradeWalls: (id: number) => this.openWallPick(id),
             }),
       }).mount(dock);
+    }
+    // The monster building's own window: Hatch or Unlock first, the panel as
+    // its Upgrade tab (owner, 15 Dec 2026; prototype `?mpanel=a|b|c`).
+    const binding = this.binding;
+    const context = this.context;
+    if (look && job && binding && context) {
+      this.buildingWindow ??= new BuildingWindow({
+        binding,
+        look,
+        onClose: () => this.select(null),
+      }).mount(context.overlay.content);
+      this.monsters?.close();
+      this.panel.setHosted(true);
+      this.buildingWindow.upgradeSlot.append(this.panel.element);
+      this.panel.show(building);
+      this.buildingWindow.open(building, job);
+      guideBus.emit("panel", { building: { id: building.id, type: building.type } });
+      return;
+    }
+    if (this.panel.element.parentElement !== this.panelDock && this.panelDock) {
+      this.panel.setHosted(false);
+      this.panelDock.append(this.panel.element);
     }
     this.panel.show(building);
     guideBus.emit("panel", { building: { id: building.id, type: building.type } });
@@ -2205,6 +2241,7 @@ export class YardScene implements Scene {
     this.selected = building;
     this.renderer.setSelected(building);
     this.panel.show(building);
+    this.buildingWindow?.follow(building);
     guideBus.emit("panel", { building: { id: building.id, type: building.type } });
   }
 
@@ -4070,6 +4107,8 @@ export class YardScene implements Scene {
     this.buildMenu = null;
     this.monsters?.destroy();
     this.monsters = null;
+    this.buildingWindow?.destroy();
+    this.buildingWindow = null;
     this.siege?.destroy();
     this.siege = null;
     this.shop?.destroy();
@@ -4144,6 +4183,7 @@ export class YardScene implements Scene {
         this.selected = same;
         this.renderer.setSelected(same);
         this.panel?.show(same);
+        this.buildingWindow?.follow(same);
       } else {
         this.select(null);
       }

@@ -1,0 +1,271 @@
+/*
+ * A monster building's own window (`ui/monsters/BuildingWindow.ts`, owner
+ * 15 Dec 2026): the building's job (Hatch, Unlock) and Upgrade as two tabs.
+ * It wears the Monsters screen's frame (`.monsters-screen`, monsters.css and
+ * hatch.css), so the Hatch tab keeps its 1160px and its phone sheet.
+ *
+ * PROTOTYPE looks, picked with `?mpanel=`:
+ *   a  Stable: the frame keeps the job tab's size on Upgrade; the building
+ *      card stands centred in it.
+ *   b  Fitted: on Upgrade the frame shrinks to the building card's size.
+ *   c  Stable, spread: the frame keeps its size and Upgrade uses it: the
+ *      building's picture, its numbers and its upgrade side by side.
+ */
+
+/* ── The two tab plates: centred, a picture and a word ─────────────────── */
+
+.building-window .building-window__tabs {
+  flex: 0 1 auto;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-inline: auto;
+}
+
+.building-window .building-window__tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  flex: 0 0 auto;
+  width: 172px;
+  min-height: 48px;
+}
+
+.building-window .building-window__tab-pic {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+
+.building-window .building-window__tab-word {
+  font-size: var(--text-md);
+}
+
+/* On a computer the plates stand in the true middle of the frame, the "?"
+   at its right end (a flex row shared its auto margins with the "?", so the
+   plates sat left of centre). */
+@media (min-width: 620.02px) and (min-height: 500.02px) {
+  .building-window > .panel__titlebar {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+  }
+
+  .building-window > .panel__titlebar > .building-window__tabs {
+    grid-column: 2;
+    margin: 0;
+  }
+
+  .building-window > .panel__titlebar > .guide-help {
+    grid-column: 3;
+    justify-self: end;
+    margin-right: var(--space-5);
+  }
+}
+
+/* ── The Upgrade tab: the building panel, without its own frame ────────── */
+
+.building-window__upgrade {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-3);
+}
+
+.building-window__upgrade[hidden],
+.building-window__job[hidden] {
+  display: none;
+}
+
+:root[data-skin] .building-window .building-panel--hosted,
+.building-window .building-panel--hosted {
+  width: 300px;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-image: none;
+  background: none;
+  box-shadow: none;
+  filter: none;
+}
+
+.building-window .building-panel--hosted > .panel__titlebar {
+  display: none;
+}
+
+.building-window .building-panel--hosted > .panel__body {
+  overflow: visible;
+  max-height: none;
+}
+
+/* ── Look b: the frame fits the card on Upgrade ────────────────────────── */
+
+/* Narrow there: the two plates share the row, the "?" beside them. */
+@media (min-width: 620.02px) and (min-height: 500.02px) {
+  .building-window[data-look="b"][data-tab="upgrade"] > .panel__titlebar {
+    grid-template-columns: auto auto;
+    justify-content: center;
+    column-gap: var(--space-2);
+  }
+
+  .building-window[data-look="b"][data-tab="upgrade"] > .panel__titlebar > .building-window__tabs {
+    grid-column: 1;
+  }
+
+  .building-window[data-look="b"][data-tab="upgrade"] > .panel__titlebar > .guide-help {
+    grid-column: 2;
+    margin-right: 0;
+  }
+
+  .building-window[data-look="b"][data-tab="upgrade"] .building-window__tab {
+    width: 136px;
+  }
+}
+
+@media (min-width: 620.02px) and (min-height: 500.02px) {
+  .building-window[data-look="b"][data-tab="upgrade"] {
+    width: 400px;
+    --centre-height: max-content;
+    --centre-min-height: 0px;
+    --centre-min-width: 0px;
+  }
+
+  /* Look a and c: the frame keeps the job tab's size (width from data-job,
+     height measured by BuildingWindow as it leaves the job tab). */
+  .building-window:is([data-look="a"], [data-look="c"])[data-tab="upgrade"] {
+    --centre-height: var(--bw-job-height, var(--monsters-height));
+    width: var(--bw-job-width, min(760px, calc(100vw - 2 * var(--space-4))));
+    --centre-min-width: var(--bw-job-width, 660px);
+  }
+}
+
+/* ── Look c: Upgrade spread over the wide frame ─────────────────────────── */
+
+.building-window__picture {
+  display: none;
+}
+
+@media (min-width: 620.02px) and (min-height: 500.02px) {
+  .building-window[data-look="c"] .building-window__upgrade {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    gap: var(--space-5);
+    padding: var(--space-4);
+  }
+
+  .building-window[data-look="c"] .building-window__upgrade[hidden] {
+    display: none;
+  }
+
+  .building-window[data-look="c"] .building-window__picture {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    flex: 0 0 auto;
+    width: 200px;
+    padding: var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--colour-surface-sunken);
+  }
+
+  /* The build-menu pictures stand small in their square: shown larger. */
+  .building-window[data-look="c"] .building-window__picture img {
+    width: 168px;
+    height: 168px;
+    object-fit: contain;
+    transform: scale(1.35);
+  }
+
+  .building-window[data-look="c"] .building-window__picture-name {
+    margin: 0;
+    font-size: var(--text-lg);
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .building-window[data-look="c"][data-job="unlock"] .building-window__picture {
+    width: 150px;
+  }
+
+  .building-window[data-look="c"][data-job="unlock"] .building-window__picture img {
+    width: 120px;
+    height: 120px;
+  }
+
+  :root[data-skin] .building-window[data-look="c"] .building-panel--hosted,
+  .building-window[data-look="c"] .building-panel--hosted {
+    flex: 0 1 auto;
+    width: auto;
+    max-width: 760px;
+    margin: 0;
+  }
+
+  .building-window[data-look="c"] .building-panel--hosted > .panel__body {
+    display: grid;
+    grid-template-columns: minmax(240px, 340px) minmax(260px, 360px);
+    column-gap: var(--space-5);
+    align-content: start;
+    align-items: start;
+  }
+
+  .building-window[data-look="c"][data-job="unlock"] .building-panel--hosted > .panel__body {
+    grid-template-columns: minmax(200px, 260px) minmax(220px, 270px);
+    column-gap: var(--space-4);
+  }
+
+  .building-window[data-look="c"] .building-panel--hosted > .panel__body > * {
+    grid-column: 1;
+    min-width: 0;
+  }
+
+  .building-window[data-look="c"] .building-panel--hosted > .panel__body > .building-panel__actions,
+  .building-window[data-look="c"] .building-panel--hosted > .panel__body > .building-panel__status {
+    grid-column: 2;
+    grid-row: 1 / span 6;
+  }
+
+  .building-window[data-look="c"] .building-panel--hosted > .panel__body > .building-panel__status {
+    grid-row: auto;
+  }
+}
+
+/* The building's picture stands small in its square: shown larger on the plate. */
+.building-window .building-window__tab--job .building-window__tab-pic {
+  transform: scale(1.5);
+}
+
+/* Look b's narrow Upgrade frame: the "?" stays in the plates' row, not on the
+   frame beside the name plate (monsters.css puts it there in a narrow window). */
+:root[data-skin] .building-window.monsters-screen[data-look="b"][data-tab="upgrade"] > .panel__titlebar > .guide-help {
+  position: static;
+  margin: 0;
+}
+
+/* A phone: the name plate holds the building's long name ("Monster Locker ·
+   Level 4"), so the "?" leaves it and stands at the end of the plates' row. */
+@media (max-width: 620px), (max-height: 500px) {
+  :root[data-skin] .building-window.monsters-screen > .panel__titlebar > .guide-help {
+    position: static;
+    order: 2;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    margin: 0;
+  }
+
+  .building-window.monsters-screen > .panel__titlebar > .building-window__tabs {
+    order: 1;
+    flex: 1 1 0;
+  }
+
+  .building-window .building-window__tab {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+  }
+}
