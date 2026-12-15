@@ -813,7 +813,7 @@ const saveBase = async (
     const isProtectable = baseSave.type === BaseType.MAIN || baseSave.type === BaseType.OUTPOST;
 
     if (saveData.over && isProtectable && !isMR3Structure(baseSave.wmid)) {
-      const grant = await protectAfterAttack(baseSave, user.userid);
+      const grant = await protectAfterAttack(baseSave, user.userid, damageBefore);
       if (grant) takeoverGrant = await takeoverOffer(grant, userSave, baseSave);
     }
 

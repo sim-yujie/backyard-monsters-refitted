@@ -21,8 +21,18 @@ import { startTakeoverGrant } from "./takeoverGrantStore.js";
  * @param {BaseMode} [mode] - The mode of the base (optional).
  * @param {EntityManager} [em] - Where the change is persisted: the request's by
  *   default, a transaction's when the save was read in one.
+ * @param {number} [attackDamage] - The damage the attack that just ended did,
+ *   in points (its damage after less before). An outpost's 8 hours count this,
+ *   not the outpost's total: an outpost never repaired stays at its old damage,
+ *   and every scratch on it would shield it again (owner, 15 Dec 2026, desk
+ *   card pvp-war1). Left out, the total stands in.
  */
-export const damageProtection = async (save: Save, mode?: BaseMode, em: EntityManager = postgres.em) => {
+export const damageProtection = async (
+  save: Save,
+  mode?: BaseMode,
+  em: EntityManager = postgres.em,
+  attackDamage?: number
+) => {
   let { type, damage, attacks } = save;
 
   let protection = save.protected;
@@ -98,8 +108,9 @@ export const damageProtection = async (save: Save, mode?: BaseMode, em: EntityMa
             persist = true;
           }
 
-          // 25% or more damage = 8 HOURS
-          if (damage >= 25 && attacksInLast8Hours.length !== 0) {
+          // 25% or more damage done by this attack = 8 HOURS
+          const dealt = attackDamage ?? damage;
+          if (dealt >= 25 && attacksInLast8Hours.length !== 0) {
             setProtection(eightHours);
           }
         }
@@ -166,14 +177,18 @@ const withoutProtectionItems = (storedata: Save["storedata"]): Save["storedata"]
  *
  * @param {Save} defender - The defender as the attack left it.
  * @param {number} attackerid - The attacker's userid.
+ * @param {number} damageBefore - The defender's damage before this attack: an
+ *   outpost's 8 hours count only what this attack added.
  * @returns {Promise<TakeoverGrant | null>} The grant made, if any.
  */
 export const protectAfterAttack = async (
   defender: Save,
-  attackerid: number
+  attackerid: number,
+  damageBefore: number
 ): Promise<TakeoverGrant | null> => {
   if (!earnsTakeoverGrant(defender)) {
-    await damageProtection(defender);
+    const added = Math.max(0, (Number(defender.damage) || 0) - (Number(damageBefore) || 0));
+    await damageProtection(defender, undefined, postgres.em, added);
     return null;
   }
 

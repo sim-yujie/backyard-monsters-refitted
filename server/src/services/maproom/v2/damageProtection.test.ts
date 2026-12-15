@@ -55,12 +55,23 @@ describe("damageProtection, outposts", () => {
     await damageProtection(save);
     expect(save.protected).toBe(0);
   });
+
+  // Desk card pvp-war1 (owner, 15 Dec 2026): THIS attack's damage counts, as in Flash.
+  test("an attack's own damage decides it, not the total an unrepaired outpost carries", async () => {
+    const scratched = yard("outpost", 80);
+    await damageProtection(scratched, undefined, undefined, 3);
+    expect(scratched.protected).toBe(0);
+
+    const hit = yard("outpost", 80);
+    await damageProtection(hit, undefined, undefined, 25);
+    expect(hit.protected).toBeGreaterThanOrEqual(now() + EIGHT_HOURS - 1);
+  });
 });
 
 describe("protectAfterAttack (issue #182, the owner's one-chance rule)", () => {
   test("a player outpost left at 90%+ gives the attacker a 10-minute grant, protection from its end", async () => {
     const save = yard("outpost", 92);
-    const grant = await protectAfterAttack(save, ATTACKER);
+    const grant = await protectAfterAttack(save, ATTACKER, 0);
 
     expect(grant).not.toBeNull();
     expect(grant!.attackerid).toBe(ATTACKER);
@@ -73,14 +84,38 @@ describe("protectAfterAttack (issue #182, the owner's one-chance rule)", () => {
 
   test("an outpost at 25-89% gets the usual 8 hours and no grant", async () => {
     const save = yard("outpost", 60);
-    expect(await protectAfterAttack(save, ATTACKER)).toBeNull();
+    expect(await protectAfterAttack(save, ATTACKER, 0)).toBeNull();
     expect(save.protected).toBeGreaterThanOrEqual(now() + EIGHT_HOURS - 1);
     expect(store.size).toBe(0);
   });
 
+  // Desk card pvp-war1 (owner, 15 Dec 2026): a never-repaired outpost re-shielded after every hit.
+  test("a never-repaired outpost scratched again earns no new 8 hours", async () => {
+    const save = yard("outpost", 62);
+    expect(await protectAfterAttack(save, ATTACKER, 60)).toBeNull();
+    expect(save.protected).toBe(0);
+  });
+
+  test("an outpost this attack took from 10% to 40% earns its 8 hours", async () => {
+    const save = yard("outpost", 40);
+    expect(await protectAfterAttack(save, ATTACKER, 10)).toBeNull();
+    expect(save.protected).toBeGreaterThanOrEqual(now() + EIGHT_HOURS - 1);
+  });
+
+  test("an outpost brought to 90% still gives the grant, however damaged it was before", async () => {
+    const save = yard("outpost", 92);
+    expect(await protectAfterAttack(save, ATTACKER, 88)).not.toBeNull();
+  });
+
+  test("a main yard keeps its own rule: its total damage, unchanged", async () => {
+    const save = yard("main", 60);
+    expect(await protectAfterAttack(save, ATTACKER, 58)).toBeNull();
+    expect(save.protected).toBeGreaterThanOrEqual(now() + 36 * 60 * 60 - 1);
+  });
+
   test("a main yard, destroyed or not, gets its 36 hours and no grant", async () => {
     const save = yard("main", 95);
-    expect(await protectAfterAttack(save, ATTACKER)).toBeNull();
+    expect(await protectAfterAttack(save, ATTACKER, 0)).toBeNull();
     expect(save.protected).toBeGreaterThanOrEqual(now() + 36 * 60 * 60 - 1);
     expect(store.size).toBe(0);
   });

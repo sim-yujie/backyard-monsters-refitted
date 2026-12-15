@@ -561,7 +561,7 @@ const finaliseLocked = async (basesaveid: number, trigger: string, options: Land
   // A destroyed player outpost gives the attacker their one chance at it even
   // when the server finishes the attack (issue #182, `takeoverGrant.ts`).
   const grant =
-    isProtectable && !isMR3Structure(defender.wmid) ? await protectAfterAttack(defender, attacker.userid) : null;
+    isProtectable && !isMR3Structure(defender.wmid) ? await protectAfterAttack(defender, attacker.userid, damageBefore) : null;
   // Its owner is told of an attack on an outpost however it ended (outposts WP8, #187).
   if (!isMR3Structure(defender.wmid)) {
     await noticeOutpostAttack(postgres.em, {
