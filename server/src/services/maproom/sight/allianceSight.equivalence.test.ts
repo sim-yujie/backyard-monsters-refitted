@@ -158,7 +158,9 @@ const world = (rand: () => number, members: number) => {
       const row = saves.find((s) => s.baseid === pick(yards));
       if (!row) return "flinger (row gone)";
       Object.assign(row, flingerRow(row.baseid as string, now), row.type ? { type: row.type } : {});
-      await invalidateSight(owner.userid as number);
+      // Most writes name their yard (a yard action, a load, an attack's landing); a few do not.
+      if (rand() < 0.7) await invalidateSight(owner.userid as number, { yards: [row.baseid as string] });
+      else await invalidateSight(owner.userid as number);
       return "flinger write";
     },
     async () => {

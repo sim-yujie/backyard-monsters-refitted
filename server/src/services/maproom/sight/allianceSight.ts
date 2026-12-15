@@ -75,8 +75,36 @@ interface Member {
   dueAt: number | undefined;
 }
 
-/** How a member is read again: `bases` reads only yards new to them (a takeover, a move); `all` every Flinger. */
-export type MemberChange = "bases" | "all";
+/**
+ * How a member is read again: `bases` reads only yards new to them (a
+ * takeover, a move); `{ yards }` those yards' Flingers too (a write on one
+ * yard); `all` every Flinger of theirs.
+ */
+export type MemberChange = "bases" | "all" | { yards: readonly string[] };
+
+/** A member's marks since their last read, merged. */
+interface Mark {
+  all: boolean;
+  yards: Set<string>;
+}
+
+const markOf = (change: MemberChange): Mark => ({
+  all: change === "all",
+  yards: new Set(typeof change === "object" ? change.yards : []),
+});
+
+const isMark = (change: MemberChange | Mark): change is Mark => typeof change === "object" && "all" in change;
+
+const mergeMark = (dirty: Map<number, Mark>, userid: number, change: MemberChange | Mark): void => {
+  const next = isMark(change) ? change : markOf(change);
+  const known = dirty.get(userid);
+  if (!known) {
+    dirty.set(userid, { all: next.all, yards: new Set(next.yards) });
+    return;
+  }
+  known.all ||= next.all;
+  for (const yard of next.yards) known.yards.add(yard);
+};
 
 /** 32-bit mix (murmur3's finaliser), for the union's order-free content hash. */
 const mix = (h: number): number => {
@@ -90,7 +118,7 @@ const revealedHash = (c: RevealedCell): number => mix(mix(Number(c.x) * 800 + Nu
 class AllianceState {
   readonly members = new Map<number, Member>();
   /** Members marked by a write, read again at the next look. */
-  readonly dirty = new Map<number, MemberChange>();
+  readonly dirty = new Map<number, Mark>();
   /** The member list is read again at the next look (someone joined, left or was removed). */
   recheck = false;
   /** Counts up on every change to what the union holds (cached lists). */
@@ -204,7 +232,7 @@ const replaceMember = (state: AllianceState, userid: number, next: Member | unde
 };
 
 /** Reads one member again: their main yard on this world and the Flingers `change` asks for. */
-const readMember = async (state: AllianceState, userid: number, change: MemberChange): Promise<void> => {
+const readMember = async (state: AllianceState, userid: number, mark: Mark): Promise<void> => {
   const [user, save] = await Promise.all([
     postgres.em.findOne(User, { userid }, { fields: ["userid", "alliance_id"], disableIdentityMap: true }),
     postgres.em.findOne(
@@ -222,7 +250,7 @@ const readMember = async (state: AllianceState, userid: number, change: MemberCh
   const yards = yardsOf(save);
   const now = getCurrentDateTime();
   const stale = (baseid: string): boolean => {
-    if (!old || change === "all" || !old.asked.has(baseid)) return true;
+    if (!old || mark.all || mark.yards.has(baseid) || !old.asked.has(baseid)) return true;
     const changeAt = old.clocks.get(baseid)?.changeAt;
     return changeAt !== undefined && changeAt <= now;
   };
@@ -244,7 +272,7 @@ const recheckMembers = async (state: AllianceState): Promise<void> => {
   const now = new Set(rows.map(({ userid }) => userid));
   for (const userid of state.members.keys()) if (!now.has(userid)) replaceMember(state, userid, undefined);
   // A member with no yard on this world is not in `members`; reading them costs one lookup and adds nothing.
-  for (const userid of now) if (!state.members.has(userid) && !state.dirty.has(userid)) state.dirty.set(userid, "all");
+  for (const userid of now) if (!state.members.has(userid)) mergeMark(state.dirty, userid, "all");
 };
 
 /** Brings a known alliance up to date: member list, marked members, Flingers whose clock has run out. */
@@ -258,7 +286,7 @@ const catchUp = async (state: AllianceState): Promise<void> => {
     const now = getCurrentDateTime();
     if (state.dueAt !== undefined && state.dueAt <= now) {
       for (const [userid, member] of state.members) {
-        if (member.dueAt !== undefined && member.dueAt <= now && !state.dirty.has(userid)) state.dirty.set(userid, "bases");
+        if (member.dueAt !== undefined && member.dueAt <= now) mergeMark(state.dirty, userid, "bases");
       }
     }
     if (!state.dirty.size) return;
@@ -269,9 +297,7 @@ const catchUp = async (state: AllianceState): Promise<void> => {
         await readMember(state, marked[i]![0], marked[i]![1]);
       } catch (error) {
         // Not read (Postgres failed): these stay marked for the next look.
-        for (const [userid, change] of marked.slice(i)) {
-          if (state.dirty.get(userid) !== "all") state.dirty.set(userid, change);
-        }
+        for (const [userid, mark] of marked.slice(i)) mergeMark(state.dirty, userid, mark);
         throw error;
       }
     }
@@ -415,9 +441,7 @@ export const allianceSight = async (
 
 /** A member's sight changed by a write (a base won, lost or moved; a Flinger level or finish moved): read them again at the next look. */
 export const noteMemberChanged = (allianceId: number, userid: number, change: MemberChange): void => {
-  for (const state of statesOf(allianceId)) {
-    if (state.dirty.get(userid) !== "all") state.dirty.set(userid, change);
-  }
+  for (const state of statesOf(allianceId)) mergeMark(state.dirty, userid, change);
 };
 
 /** Someone joined, left or was removed: read the member list again at the next look. */
@@ -439,10 +463,10 @@ export const checkMember = (
   revealed: readonly RevealedCell[],
 ): void => {
   const state = states.get(stateKey(allianceId, worldid));
-  if (!state || state.dirty.has(userid)) return;
+  if (!state || state.dirty.get(userid)?.all) return;
   const member = state.members.get(userid);
   if (member && sameSources(member.sources, sources) && sameCells(member.revealed, revealed)) return;
-  state.dirty.set(userid, "all");
+  mergeMark(state.dirty, userid, "all");
 };
 
 /** Bytes and counts held, for measuring. */

@@ -577,6 +577,17 @@ describe("the alliance union, kept up to date in memory (server lag fix, 15 Dec 
     expect(askedBaseids().sort()).toEqual(["home-2", "out-a", "out-b"]);
   });
 
+  test("a Flinger write on one yard reads only that yard (and any new to the member)", async () => {
+    twoMembers();
+    expect(await visibleAt(303, 300)).toBe(false);
+    saveOf("out-a").flinger = 4;
+    await invalidateSightIfFlingerChanged(2, 2, 4, "out-a");
+    findCalls.length = 0;
+
+    expect(await visibleAt(303, 300)).toBe(true);
+    expect(askedBaseids()).toEqual(["out-a"]);
+  });
+
   test("a takeover ('bases') reads only the yard new to the member", async () => {
     twoMembers();
     await getPlayerSight(member(1));

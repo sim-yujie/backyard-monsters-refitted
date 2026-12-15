@@ -358,8 +358,9 @@ const allianceIdOf = async (userid: number): Promise<Pick<User, "userid" | "alli
  *   side's `Save` (a takeover's previous owner, a relocate invite's
  *   inviter).
  * @param change - What the union reads again for them: `all` (the default)
- *   every one of their Flingers; `bases` only yards new to them, for a write
- *   that moved or traded bases but changed no Flinger (a takeover).
+ *   every one of their Flingers; `{ yards }` those yards' Flingers (a write
+ *   on one yard); `bases` only yards new to them, for a write that moved or
+ *   traded bases but changed no Flinger (a takeover).
  */
 export const invalidateSight = async (
   who: number | Pick<User, "userid" | "alliance_id">,
@@ -385,14 +386,17 @@ export const invalidateSight = async (
  * @param before - `save.flinger` read before the write that might have
  *   changed it.
  * @param after - `save.flinger` read after.
+ * @param yard - The `baseid` of the yard written, when known: the alliance's
+ *   union then reads only that Flinger of theirs again (else all of them).
  */
 export const invalidateSightIfFlingerChanged = async (
   user: number | Pick<User, "userid" | "alliance_id">,
   before: number | undefined,
   after: number | undefined,
+  yard?: string,
 ): Promise<void> => {
   if (before === after) return;
-  await invalidateSight(user);
+  await invalidateSight(user, yard ? { yards: [yard] } : "all");
 };
 
 /**
@@ -407,15 +411,17 @@ export const invalidateSightIfFlingerChanged = async (
  * @param before - `flingerClockOf` the yard before the write (undefined: the
  *   write did not happen, nothing to drop).
  * @param after - `flingerClockOf` the yard as written.
+ * @param yard - The `baseid` of that yard, when known (as above).
  */
 export const invalidateSightIfFlingerClockChanged = async (
   user: number | Pick<User, "userid" | "alliance_id">,
   before: FlingerClock | undefined,
   after: FlingerClock | undefined,
+  yard?: string,
 ): Promise<void> => {
   if (!before || !after) return;
   if (before.level === after.level && before.changeAt === after.changeAt) return;
-  await invalidateSight(user);
+  await invalidateSight(user, yard ? { yards: [yard] } : "all");
 };
 
 /**
@@ -430,11 +436,11 @@ export const invalidateSightIfFlingerClockChanged = async (
  * @param flingerBefore - Its `flinger` before the catch-up.
  */
 export const invalidateSightAfterLanding = async (
-  yard: Pick<Save, "userid" | "flinger">,
+  yard: Pick<Save, "userid" | "flinger"> & { baseid?: string },
   flingerBefore: number | undefined,
 ): Promise<void> => {
   try {
-    await invalidateSightIfFlingerChanged(yard.userid, flingerBefore, yard.flinger);
+    await invalidateSightIfFlingerChanged(yard.userid, flingerBefore, yard.flinger, yard.baseid);
   } catch (error) {
     logger.warn("Sight of {userid} not dropped after an attack finished their Flinger upgrade", {
       userid: yard.userid,
