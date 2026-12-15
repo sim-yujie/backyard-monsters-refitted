@@ -93,6 +93,7 @@ const expectWindow = async (
     ...(win.allTabs ? { allTabs: true } : {}),
     ...(win.inSight ? { inSight: win.inSight } : {}),
     ...(win.list ? { listSelector: win.list } : {}),
+    ...(win.listReachable ? { listReachable: true } : {}),
   });
   const box = report.panel
     ? `${report.panel.width}x${report.panel.height} at ${report.panel.left},${report.panel.top}`

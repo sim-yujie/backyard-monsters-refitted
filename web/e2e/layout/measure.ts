@@ -61,6 +61,13 @@ export interface CheckArgs {
    * window's list and found out of sight.
    */
   readonly listSelector?: string | null;
+  /**
+   * The list's whole content can be reached: it fits in sight, or it scrolls.
+   * A list its window cuts off that cannot scroll is a fault (the Notice
+   * Board's Bugle opened big on a PC: its sheet grew to the whole story and
+   * the frame cut it off; owner, 15 Dec 2026).
+   */
+  readonly listReachable?: boolean;
 }
 
 export interface CheckReport {
@@ -325,6 +332,12 @@ export const checkWindow = (args: CheckArgs): CheckReport => {
         `list (${describe(list)}) shows ${listHeight} px, needs ${round(need)} px ` +
           `(its content is ${list.scrollHeight} px tall)`,
       );
+    }
+    if (args.listReachable) {
+      const cut = boxOf(list).bottom - listBox.bottom;
+      if (cut > tol && list.scrollHeight <= list.clientHeight + tol) {
+        problems.push(`list (${describe(list)}) is cut off by ${round(cut)} px and cannot scroll`);
+      }
     }
     if (body && body !== list) {
       const bodyBox = visibleBox(body);

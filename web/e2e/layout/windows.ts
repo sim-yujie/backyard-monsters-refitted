@@ -73,6 +73,8 @@ export interface WindowCase {
   readonly inSight?: string;
   /** The window's own scroll box, when a bigger box scrolls inside it (measure.ts `listSelector`). */
   readonly list?: string;
+  /** Its list's whole content can be reached: in sight, or it scrolls (measure.ts `listReachable`). */
+  readonly listReachable?: boolean;
   readonly open: (page: Page) => Promise<boolean>;
 }
 
@@ -121,6 +123,22 @@ export const WINDOWS: readonly WindowCase[] = [
       const view = page.locator(".nb-poster .nb-btn--view").first();
       if ((await view.count()) === 0) return false;
       await view.click();
+      return true;
+    },
+  },
+  {
+    // The Notice Board's Bugle (What's new) read big: its long story scrolls inside the sheet (owner, 15 Dec 2026).
+    id: "notice-board-bugle",
+    label: "Notice Board Bugle read big",
+    panel: ".nb-big__frame",
+    items: null,
+    tabs: false,
+    list: ".nb-big__sheet",
+    listReachable: true,
+    open: async (page) => {
+      if (!(await pressDock(page, "board"))) return false;
+      await page.locator('.nb__tab[data-tab="news"]').click();
+      await page.locator('.nb-poster[data-poster="whats-new"] .nb-btn').click();
       return true;
     },
   },
