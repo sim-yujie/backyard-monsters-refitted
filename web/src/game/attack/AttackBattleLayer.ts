@@ -289,6 +289,12 @@ export const SPLAT_TICKS = 32;
  */
 export const RAID_QUIET_MAX_MS = 3_000;
 
+/**
+ * The fastest the sound player's gaps follow the battle: 4x (replays, watched
+ * raids) sounds as if at 2x, as there is no voice limiter (owner, 15 Dec 2026).
+ */
+export const MAX_SOUND_PACE = 2;
+
 /** The walking hop of a single-pose creep, in px, and its period in ticks. */
 const HOP_HEIGHT = 2;
 const HOP_PERIOD_TICKS = 12;
@@ -1578,8 +1584,9 @@ export class AttackBattleLayer {
     this.sounds = new AttackSounds({
       // Nothing sounds once the battle is put to rest: a skip to the end is silent.
       // At the battle's speed: 2x sounds like the 1x battle played faster.
+      // Capped at 2x (`MAX_SOUND_PACE`): no voice limiter, so 4x would pile up.
       play: (effect, volume) => {
-        if (!this.settled) play(effect, volume, this.session.speed);
+        if (!this.settled) play(effect, volume, Math.min(this.session.speed, MAX_SOUND_PACE));
       },
       inferno,
       building: (id) => buildingOf.get(id),

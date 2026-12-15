@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { Container, Texture, TextureSource } from "pixi.js";
 import type { BaseLoadResponse } from "@/api/types";
-import { ATTACK_EFFECTS, EffectsPlayer, type Effect, type EffectsBackend } from "@/game/sound/EffectsPlayer";
+import {
+  ATTACK_EFFECTS,
+  EffectsPlayer,
+  GROUP_GAP_MS,
+  type Effect,
+  type EffectsBackend,
+} from "@/game/sound/EffectsPlayer";
+import { TICKS_PER_SECOND, type AttackEvent } from "@/game/combat/rules";
 import { readYard } from "@/game/yard/yardModel";
 import { AttackBattleLayer, MonsterSheetTextures } from "./AttackBattleLayer";
 import { AttackSession, type AttackSpeed } from "./AttackSession";
@@ -81,11 +88,22 @@ const TOWER_SOUNDS = new Set<string>(["splash1", "snipe1", "isniper", "icannon",
 const isTowerSound = (effect: Effect): boolean => TOWER_SOUNDS.has(effect) || effect.startsWith("lightning");
 const isMonsterHit = (effect: Effect): boolean => /^i?hit\d$/.test(effect);
 
+const FLING = { x: -260, y: -260, monsters: { ...ARMY } };
+
+/** The swarm's fling as a live attack logs it, for a playback of it. */
+const flungLog = (): readonly AttackEvent[] => {
+  const live = new AttackSession({ target: target(), seed: 7 });
+  live.load(yard());
+  live.start();
+  live.appendFling(FLING);
+  return live.flingLog().events;
+};
+
 /**
  * The attack at `speed` for `seconds` of battle time, a frame each 1/60 s of
  * wall time; what the sound player let out, and how many frames stood still.
  */
-const fight = async (speed: AttackSpeed, seconds: number, juice: "full" | "off" = "off") => {
+const fight = async (speed: AttackSpeed, seconds: number, juice: "full" | "off" = "off", playback = false) => {
   const clock = { ms: 0 };
   const effects = new EffectsPlayer({ createBackend: openCard, now: () => clock.ms });
   effects.setEnabled(true);
@@ -93,6 +111,8 @@ const fight = async (speed: AttackSpeed, seconds: number, juice: "full" | "off" 
   const session = new AttackSession({ target: target(), seed: 7 });
   session.load(yard());
   const heard: Effect[] = [];
+  const hitTimes: number[] = [];
+  const paces = new Set<number>();
   const layer = new AttackBattleLayer({
     session,
     yard: readYard(yard()),
@@ -111,21 +131,28 @@ const fight = async (speed: AttackSpeed, seconds: number, juice: "full" | "off" 
     now: () => clock.ms,
     random: () => 0.5,
     playSound: (effect, volume, pace) => {
-      if (effects.play(effect, volume, pace)) heard.push(effect);
+      if (pace !== undefined) paces.add(pace);
+      if (!effects.play(effect, volume, pace)) return;
+      heard.push(effect);
+      if (isMonsterHit(effect)) hitTimes.push(clock.ms);
     },
   });
   // Every attack sound decoded before the fight, as a player's would be a moment in.
   effects.preload(ATTACK_EFFECTS);
   await new Promise((resolve) => setTimeout(resolve, 0));
 
+  // 4x belongs to a playback: the same fling, played back from its log.
+  if (playback) session.playScript(flungLog(), 300 * TICKS_PER_SECOND);
   session.start();
   session.setSpeed(speed);
-  session.appendFling({ x: -260, y: -260, monsters: { ...ARMY } });
+  expect(session.speed).toBe(speed);
+  if (!playback) session.appendFling(FLING);
   const frames = Math.round((seconds * 60) / speed);
   // The hit-stop's end, read off the layer: a frame before it draws nothing new.
   const held = (): boolean => clock.ms < (layer as unknown as { holdUntil: number }).holdUntil;
   let stood = 0;
-  for (let frame = 0; frame < frames && !session.ended; frame += 1) {
+  let frame = 0;
+  for (; frame < frames && !session.ended; frame += 1) {
     session.advance(1 / 60);
     clock.ms += 1000 / 60;
     if (held()) stood += 1;
@@ -138,6 +165,12 @@ const fight = async (speed: AttackSpeed, seconds: number, juice: "full" | "off" 
     hits: heard.filter(isMonsterHit).length,
     /** Battle seconds the picture stood still for. */
     stoodSeconds: (stood / 60) * speed,
+    /** Wall seconds the fight ran for (it may end early). */
+    wallSeconds: frame / 60,
+    /** The shortest wall-clock ms between two monster hits let out. */
+    closestHitsMs: Math.min(...hitTimes.slice(1).map((at, index) => at - hitTimes[index]!)),
+    /** The paces the layer handed the sound player. */
+    paces: [...paces],
   };
 };
 
@@ -160,5 +193,32 @@ describe("2x is the same battle, only sooner", { timeout: BATTLE_TIMEOUT_MS }, (
     const two = await fight(2, 20, "full");
     expect(one.stoodSeconds).toBeGreaterThan(0);
     expect(Math.abs(two.stoodSeconds - one.stoodSeconds)).toBeLessThanOrEqual(one.stoodSeconds * 0.25);
+  });
+});
+
+/**
+ * 4x (replays, watched raids) would let sounds start four times as often as at
+ * 1x, with no voice limiter to hold them; the owner capped the sound pace at
+ * 2x (15 Dec 2026). So 4x is heard as 2x is: per wall second, as many as 2x.
+ */
+describe("4x sounds as if at 2x", { timeout: BATTLE_TIMEOUT_MS }, () => {
+  it("hands the sound player 2x's pace at 4x, and 2x's own unchanged", async () => {
+    const two = await fight(2, 4, "off", true);
+    const four = await fight(4, 4, "off", true);
+    expect(two.paces).toEqual([2]);
+    expect(four.paces).toEqual([2]);
+  });
+
+  it("spaces a family's monster hits at 4x no closer than at 2x", async () => {
+    const two = await fight(2, 20, "off", true);
+    const four = await fight(4, 40, "off", true);
+    expect(two.hits).toBeGreaterThan(50);
+    expect(four.hits).toBeGreaterThan(30);
+    // The family's gap on the wall clock at 2x: 50 ms. Uncapped, 4x halves it
+    // again (25 ms; here hits 33 ms apart, a frame or two) and lets out 63 hits
+    // where the cap lets out 41.
+    const gap = GROUP_GAP_MS / 2;
+    expect(two.closestHitsMs).toBeGreaterThanOrEqual(gap - 0.5);
+    expect(four.closestHitsMs).toBeGreaterThanOrEqual(gap - 0.5);
   });
 });
