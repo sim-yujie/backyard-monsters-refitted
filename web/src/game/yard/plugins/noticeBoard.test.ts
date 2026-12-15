@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NoticeBoardActions, NoticeBoardMarks, NoticeBoardReport, NoticeBoardView } from "@/api/noticeBoard";
+import type { GameNotification, NotificationsApi } from "@/api/notifications";
 import type { QuestsActions, QuestsView } from "@/api/quests";
 import { boardHoldsScreen, resetStartupGate, whenScreenFree } from "@/game/noticeBoard/startupGate";
 import { setQuietLogin } from "@/game/quietLogin";
@@ -75,13 +76,13 @@ const mountsOf = (guide = "done") => {
   const modal = document.createElement("div");
   const dock = document.createElement("div");
   document.body.append(modal, dock);
-  const listeners = new Set<() => void>();
+  const listeners = new Set<(change: unknown) => void>();
   const save = { onboarding: { guide: { state: guide } }, buildingdata: {} } as Record<string, unknown>;
   const store = {
     kind: "main",
     save,
     now: () => NOW,
-    subscribe: (listener: () => void) => {
+    subscribe: (listener: (change: unknown) => void) => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
@@ -92,18 +93,59 @@ const mountsOf = (guide = "done") => {
     overlay: { modal, content: modal },
     dock: { element: dock },
     scene: { plannerOpen: () => false, focusBuilding: vi.fn(), openBuildMenu: vi.fn() },
+    notices: { show: vi.fn() },
   } as unknown as YardMounts;
-  return { mounts, modal, dock, save, notify: () => listeners.forEach((one) => one()) };
+  const notify = (completed: unknown[] = []) => listeners.forEach((one) => one({ reason: "action", completed, predicted: [] }));
+  return { mounts, modal, dock, save, notify };
 };
 
 const quietQuests = {} as QuestsActions;
+
+const ALERT: GameNotification = {
+  id: 7,
+  kind: "achievement",
+  baseid: null,
+  at: NOW - 60,
+  read: false,
+  jobs: [{ kind: "achievement", id: 20, at: NOW - 60, t: null, detail: { name: "Hall of the Deep", shiny: 15 } }] as never,
+};
+
+const fakeNotifications = (list: GameNotification[] = [ALERT]) => {
+  const calls = { list: 0, read: [] as (number | "all")[] };
+  const api: NotificationsApi = {
+    list: async () => {
+      calls.list += 1;
+      return { notifications: list, unread: list.filter((one) => !one.read).length };
+    },
+    unread: async () => list.filter((one) => !one.read).length,
+    read: async (id) => {
+      calls.read.push(id);
+      return 0;
+    },
+    readAll: async () => {
+      calls.read.push("all");
+      return 0;
+    },
+  };
+  return { api, calls };
+};
 const flush = async (): Promise<void> => {
   for (let i = 0; i < 5; i += 1) await Promise.resolve();
 };
 
 let doors: NoticeBoardDoor[] = [];
-const doorOf = (mounts: YardMounts, actions: NoticeBoardActions, busy = () => false): NoticeBoardDoor => {
-  const door = new NoticeBoardDoor(mounts, { actions, quests: quietQuests, busy });
+const doorOf = (
+  mounts: YardMounts,
+  actions: NoticeBoardActions,
+  busy = () => false,
+  extra: { quests?: QuestsActions; notifications?: NotificationsApi } = {},
+): NoticeBoardDoor => {
+  const door = new NoticeBoardDoor(mounts, {
+    actions,
+    quests: extra.quests ?? quietQuests,
+    notifications: extra.notifications ?? fakeNotifications([]).api,
+    busy,
+  });
   doors.push(door);
   return door;
 };
@@ -247,6 +289,98 @@ describe("the tabs and the login pop-ups they take over", () => {
     expect(newCount(news, {} as never)).toBe(0);
     registerBoardTab(before);
     expect(boardTakesOver("whatsNew")).toBe(false);
+  });
+});
+
+describe("alerts on the board (owner, 15 Dec 2026: the bell left More's fan)", () => {
+  it("the unread count from the yard answers goes on the button and the Today sign, and makes it glow", async () => {
+    const { mounts, modal, save, notify } = mountsOf();
+    save["notifications"] = 0;
+    const door = doorOf(mounts, fakeActions(view({ autoOpen: false }), quests(true)).actions);
+    door.start();
+    await flush();
+    // Today's quests poster only.
+    expect(door.newTotal()).toBe(1);
+    save["notifications"] = 3;
+    notify();
+    expect(door.newTotal()).toBe(4);
+    expect(door.button.querySelector(".yard-dock__badge")?.textContent).toBe("4");
+    expect(door.button.classList.contains("nb-door--glow")).toBe(true);
+    // A new alert never opens the board by itself.
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(modal.querySelector(".nb")).toBeNull();
+  });
+
+  it("opening the board reads the alerts; Mark all read clears the count", async () => {
+    const { mounts, modal, save } = mountsOf();
+    save["notifications"] = 1;
+    const notifications = fakeNotifications();
+    const door = doorOf(mounts, fakeActions(view({ autoOpen: false }), quests(true)).actions, () => false, {
+      notifications: notifications.api,
+    });
+    door.start();
+    await flush();
+    door.open("today");
+    await flush();
+    expect(notifications.calls.list).toBe(1);
+    expect(modal.querySelectorAll(".nb-alert")).toHaveLength(1);
+    // Today's quests poster (NEW until the board closes) and the unread alert.
+    expect(modal.querySelector('.nb__tab[data-tab="today"] .nb__tab-new')?.textContent).toBe("2");
+    modal.querySelector<HTMLButtonElement>(".nb-alerts__all")!.click();
+    await flush();
+    expect(notifications.calls.read).toEqual(["all"]);
+    expect(door.alerts.unread).toBe(0);
+    expect(modal.querySelector(".nb-alert__dot")).toBeNull();
+  });
+
+  it("a job finished while the alerts are read: they are read again", async () => {
+    const { mounts, notify } = mountsOf();
+    const notifications = fakeNotifications();
+    const door = doorOf(mounts, fakeActions(view({ autoOpen: false })).actions, () => false, { notifications: notifications.api });
+    door.start();
+    await flush();
+    door.open();
+    await flush();
+    notify([{ kind: "upgrade", id: 3, at: NOW, t: 2, detail: {} }]);
+    await flush();
+    expect(notifications.calls.list).toBe(2);
+  });
+});
+
+describe("quests on the board (owner, 15 Dec 2026: the Quests window is gone)", () => {
+  it("Swap goes to the server under its own key, and the answer's quests replace the board's", async () => {
+    const { mounts } = mountsOf();
+    const swapped = quests();
+    swapped.daily.swapsLeft = 0;
+    const swap = vi.fn(async () => ({ ok: true as const, report: { quests: swapped }, completed: [] }));
+    const door = doorOf(mounts, fakeActions(view({ autoOpen: false })).actions, () => false, {
+      quests: { swap } as unknown as QuestsActions,
+    });
+    door.start();
+    await flush();
+    const sent = door.swapQuest(0);
+    expect(door.claiming()).toBe("swap:0");
+    expect(await sent).toBeNull();
+    expect(swap).toHaveBeenCalledWith(0);
+    expect(door.quests?.daily.swapsLeft).toBe(0);
+  });
+
+  it("a quest finished elsewhere in the game (the answer's questsClaimable above the board's): the board reads again", async () => {
+    const { mounts, save, notify } = mountsOf();
+    const { actions, calls } = fakeActions(view({ autoOpen: false }), { ...quests(), claimable: 0 });
+    const door = doorOf(mounts, actions);
+    door.start();
+    await flush();
+    expect(calls.state).toBe(1);
+    save["questsClaimable"] = 0;
+    notify();
+    await flush();
+    expect(calls.state).toBe(1);
+    save["questsClaimable"] = 1;
+    notify();
+    await flush();
+    expect(calls.state).toBe(2);
+    expect(door.isOpen).toBe(false);
   });
 });
 

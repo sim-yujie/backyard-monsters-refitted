@@ -31,10 +31,8 @@ const WINDOWS: Record<string, readonly string[]> = {
   "friends/FriendsScreen.ts": ["friends/friends.css"],
   "achievements/AchievementsScreen.ts": ["achievements/achievements.css"],
   "defences/DefencesScreen.ts": ["styles/defences.css"],
-  "notifications/NotificationPanel.ts": ["styles/notifications.css"],
   "goals/GoalsPanel.ts": ["goals/goals.css"],
   "events/EventsPanel.ts": ["events/events.css"],
-  "quests/QuestsPanel.ts": ["quests/quests.css"],
   "yard/BuildMenu.ts": ["styles/build-menu.css"],
 };
 

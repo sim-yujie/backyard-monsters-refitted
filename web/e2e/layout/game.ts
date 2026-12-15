@@ -223,8 +223,6 @@ const WINDOW_CLASSES = [
   ".goals-panel",
   ".events-panel",
   ".clear-pick",
-  ".quests-panel",
-  ".notif-screen",
   ".defences-screen",
   ".shop-screen",
   ".mail-screen",

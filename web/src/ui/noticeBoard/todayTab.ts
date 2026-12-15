@@ -1,20 +1,23 @@
-import type { AwayAttack, AwayBuild, UnlockView } from "@/api/noticeBoard";
+import type { UnlockView } from "@/api/noticeBoard";
 import type { EventReward } from "@/api/events";
-import type { QuestView, QuestsView } from "@/api/quests";
-import { avatarOf } from "@/game/avatars";
-import { boardLink, starterChecklistFeed } from "@/game/noticeBoard/boardLinks";
+import type { GameNotification } from "@/api/notifications";
+import type { QuestPeriod, QuestSetView, QuestView, QuestsView } from "@/api/quests";
+import { achievementLineText } from "@/game/achievements/unlockText";
+import { baiterOpener } from "@/game/baiter/baiterOpener";
+import { friendLineBaiter, friendLineTab, friendLineText } from "@/game/friends/friendText";
+import { friendsOpener } from "@/game/friends/friendsView";
+import { sentText } from "@/game/mail/mailbox";
+import { starterChecklistFeed } from "@/game/noticeBoard/boardLinks";
 import { CHECKLIST_TITLE } from "@/ui/events/starterChecklist";
 import { korathStep, korathStepText, type KorathStep } from "@/game/inferno/korathNotice";
-import { pictureFor, playerPicture, showPlayerPicture } from "@/game/playerPicture";
 import { championPortrait } from "@/game/portraits";
-import { loginDays, questPicture, questTitle, utcDayOf } from "@/game/quests/questsModel";
-import { buildPictureUrl } from "@/game/yard/buildButtonArt";
+import { canSwap, loginDays, progressText, questPicture, questTitle, utcDayOf } from "@/game/quests/questsModel";
 import { CHAMPION_CAGE_TYPE, CHAMPION_CHAMBER_TYPE } from "@/game/yard/championModel";
-import { typeName } from "@/game/yard/planner/summary";
 import { el } from "@/ui/dom";
-import { gameIcon } from "@/ui/gameIcon";
-import { formatCompact } from "@/ui/format";
+import { gameIcon, type GameIconName } from "@/ui/gameIcon";
+import { formatCompact, formatCountdown } from "@/ui/format";
 import { resourceIcon } from "@/ui/resourceIcon";
+import { jobLine, jobLineText } from "@/ui/yard/JobNotices";
 import { artUrl } from "../../artUrl";
 import { registerBoardTab, type BoardContext, type BoardTab, type PosterSpec } from "./contract";
 import {
@@ -27,24 +30,31 @@ import {
   refusalLine,
   resourceChip,
   tick,
+  timeChip,
 } from "./poster";
 
 /**
- * The board's Today tab (owner, 14 Dec 2026), top to bottom: the daily Shiny
- * claim (2, 2, 3, 3, 5, 5, 10), today's three daily quests with Claim and
- * "All quests", "While you were away", and an unlock poster for each unlock
- * not yet seen (Korath first); under them, for new players, a small "First
- * steps 0/4" line that brings up the yard's checklist card.
- * Pictures before words: coins for the days, the quest's own picture, the
- * attacker's critter and the building's picture, Korath himself.
+ * The board's Today tab (owner, 14 and 15 Dec 2026), in order (phones swipe
+ * through them in this order): the daily Shiny claim (2, 2, 3, 3, 5, 5, 10);
+ * today's daily quests with Claim and the one free Swap; the weekly quests
+ * (3, the all-3 chest, the countdown to Monday); the Alerts (the old bell's
+ * list: the last 20, unread dots, Mark all read); and an unlock poster for
+ * each unlock not yet seen (Korath first). Under them, for new players, a
+ * small "First steps 0/4" line that brings up the yard's checklist card.
+ * Since 15 Dec 2026 the quests live only here: the Quests window and its
+ * button are gone, and so is the bell (its count is on the board's button).
+ * Pictures before words: coins for the days, the quest's own picture, a
+ * painted icon on each alert, Korath himself.
  *
  * It takes over the daily login card's pop-up and "Korath unlocked".
  */
 
 /** The claim being sent, as `ctx.claiming()` names it. */
 export const LOGIN_CLAIM = "login";
-export const questClaimKey = (slot: number): string => `daily:${slot}`;
-export const BONUS_CLAIM = "bonus:daily";
+export const questClaimKey = (slot: number, period: QuestPeriod = "daily"): string => `${period}:${slot}`;
+export const bonusClaimKey = (period: QuestPeriod): string => `bonus:${period}`;
+export const BONUS_CLAIM = bonusClaimKey("daily");
+export const swapClaimKey = (slot: number): string => `swap:${slot}`;
 
 /** The last refusal a Today poster got, by claim key, until the next claim. */
 const refusals = new Map<string, string>();
@@ -62,7 +72,7 @@ const claimPoster = (quests: QuestsView, day: string): PosterSpec => ({
   id: "claim",
   kind: "claim",
   title: "Daily Shiny",
-  size: "wide",
+  // One column on the desktop board, so the daily and weekly quests stand side by side beside it (15 Dec 2026).
   newKey: quests.login.claimedToday ? null : `login:${day}`,
   build: (ctx) => {
     const body = posterBody();
@@ -104,7 +114,7 @@ const claimPoster = (quests: QuestsView, day: string): PosterSpec => ({
   },
 });
 
-/* ── 2. Daily quests ──────────────────────────────────────────────────── */
+/* ── 2. Daily and weekly quests ───────────────────────────────────────── */
 
 /** A quest's reward as a chip: Shiny, a resource, or the gift icon with its count. */
 const rewardChip = (rewards: readonly EventReward[]): HTMLElement => {
@@ -119,28 +129,70 @@ const rewardChip = (rewards: readonly EventReward[]): HTMLElement => {
   return chip;
 };
 
-const questRow = (ctx: BoardContext, quest: QuestView): HTMLElement => {
+/** The countdown chip's words: "5h 3m" until the quests turn over. */
+export const resetWords = (seconds: number): string => (seconds > 0 ? formatCountdown(seconds) : "Soon");
+
+/**
+ * The clock chip with the time left until new quests (`at`, unix s). The
+ * door's tick moves every one on the open board each second ({@link tickCountdowns}).
+ */
+const resetChip = (at: number, now: number, period: QuestPeriod): HTMLElement => {
+  const chip = timeChip(resetWords(at - now));
+  chip.classList.add("nb-quests__reset");
+  const words = chip.lastElementChild as HTMLElement;
+  words.dataset["nbEnds"] = String(at);
+  chip.title = period === "daily" ? "New daily quests in" : "New weekly quests in";
+  return chip;
+};
+
+/** Moves every quest countdown under `root` on to `now` (the door calls it each second while the board is open). */
+export const tickCountdowns = (root: ParentNode, now: number): void => {
+  for (const words of root.querySelectorAll<HTMLElement>("[data-nb-ends]")) {
+    words.textContent = resetWords(Number(words.dataset["nbEnds"]) - now);
+  }
+};
+
+const questRow = (ctx: BoardContext, period: QuestPeriod, quest: QuestView, swapsLeft: number): HTMLElement => {
   const state = quest.claimed ? "claimed" : quest.ready ? "ready" : "open";
   const row = el("li", `nb-quest nb-quest--${state}`);
+  row.dataset["slot"] = String(quest.slot);
+  const title = questTitle(quest);
   const pic = el("span", "nb-quest__pic");
   pic.append(posterPicture(questPicture(quest), "nb-quest__img"));
   const words = el("span", "nb-quest__words");
   const progress = el("span", "nb-quest__progress");
   progress.append(
     progressBar(Math.min(quest.have, quest.need), quest.need),
-    el("span", "nb-quest__count", `${Math.min(quest.have, quest.need)}/${quest.need}`),
+    el("span", "nb-quest__count", progressText(quest)),
   );
-  words.append(el("span", "nb-quest__name", questTitle(quest)), progress);
+  // The one free swap a day (as the Quests window had it): on a daily quest not done yet.
+  if (period === "daily" && canSwap(quest, swapsLeft)) {
+    const key = swapClaimKey(quest.slot);
+    const swap = posterButton(
+      ctx.claiming() === key ? "…" : "Swap",
+      () => void claim(ctx, key, () => ctx.swapQuest(quest.slot)),
+      "ghost",
+    );
+    swap.classList.add("nb-quest__swap");
+    swap.dataset["swap"] = String(quest.slot);
+    swap.title = "Swap for another quest (1 free a day)";
+    swap.setAttribute("aria-label", `Swap: ${title}`);
+    swap.disabled = ctx.claiming() !== null;
+    progress.append(swap);
+  }
+  words.append(el("span", "nb-quest__name", title), progress);
   let reward: HTMLElement;
   if (quest.claimed) {
     reward = tick();
   } else if (quest.ready) {
-    const key = questClaimKey(quest.slot);
+    const key = questClaimKey(quest.slot, period);
     const button = posterButton(
       ctx.claiming() === key ? "…" : "Claim",
-      () => void claim(ctx, key, () => ctx.claimQuest("daily", quest.slot)),
+      () => void claim(ctx, key, () => ctx.claimQuest(period, quest.slot)),
       "primary",
     );
+    button.dataset["claim"] = key;
+    button.setAttribute("aria-label", `Claim: ${title}`);
     button.disabled = ctx.claiming() !== null;
     reward = button;
   } else {
@@ -151,57 +203,82 @@ const questRow = (ctx: BoardContext, quest: QuestView): HTMLElement => {
   return row;
 };
 
+/** The quests poster's body: the rows, the all-done chest and the countdown. Daily and weekly alike. */
+const questSetBody = (
+  ctx: BoardContext,
+  period: QuestPeriod,
+  title: string,
+  set: QuestSetView,
+  resetsAt: number,
+  swapsLeft: number,
+): HTMLElement => {
+  const body = posterBody();
+  const done = set.quests.filter((quest) => quest.claimed || quest.have >= quest.need).length;
+  const list = el("ul", "nb-quests");
+  for (const quest of set.quests) list.append(questRow(ctx, period, quest, swapsLeft));
+  const bonusKey = bonusClaimKey(period);
+  const bonus = el("div", "nb-quests__bonus");
+  bonus.dataset["bonus"] = period;
+  bonus.append(
+    posterPicture(artUrl("/assets/popups/loot.png"), "nb-quests__chest"),
+    el("span", "nb-quests__bonus-words", `All ${set.quests.length}`),
+  );
+  if (set.bonus.claimed) {
+    bonus.append(tick());
+  } else if (set.bonus.ready) {
+    const button = posterButton(
+      ctx.claiming() === bonusKey ? "…" : `Claim ${set.bonus.shiny}`,
+      () => void claim(ctx, bonusKey, () => ctx.claimBonus(period)),
+      "primary",
+      resourceIcon("shiny", { decorative: true }),
+    );
+    button.dataset["claim"] = bonusKey;
+    button.disabled = ctx.claiming() !== null;
+    bonus.append(button);
+  } else {
+    bonus.append(resourceChip("shiny", `+${set.bonus.shiny}`));
+  }
+  body.append(posterHead(title, `${done} of ${set.quests.length} done`), list);
+  const mine = (key: string): boolean =>
+    key === bonusKey || key.startsWith(`${period}:`) || (period === "daily" && key.startsWith("swap:"));
+  for (const key of [...refusals.keys()].filter(mine)) body.append(refusalLine(refusals.get(key) ?? ""));
+  const foot = el("div", "nb-quests__foot");
+  foot.append(bonus, resetChip(resetsAt, ctx.now(), period));
+  body.append(foot);
+  return body;
+};
+
+/**
+ * A quests poster's NEW key: the day (or the week) it shows, and what is
+ * waiting for a Claim, so a quest finished later in the day makes the button
+ * glow again (the Quests button's red number is gone, owner 15 Dec 2026).
+ */
+export const questsNewKey = (prefix: string, period: string, set: QuestSetView): string => {
+  const ready = set.quests.filter((quest) => quest.ready && !quest.claimed).map((quest) => quest.slot);
+  const bonus = set.bonus.ready && !set.bonus.claimed;
+  if (ready.length === 0 && !bonus) return `${prefix}:${period}`;
+  return `${prefix}:${period}:ready:${ready.join(".")}${bonus ? ":bonus" : ""}`;
+};
+
 const questsPoster = (quests: QuestsView, day: string): PosterSpec => ({
   id: "quests",
   kind: "quests",
   title: "Daily quests",
   size: "tall",
-  newKey: `quests:${day}`,
-  build: (ctx) => {
-    const body = posterBody();
-    const daily = quests.daily;
-    const done = daily.quests.filter((quest) => quest.have >= quest.need).length;
-    const list = el("ul", "nb-quests");
-    for (const quest of daily.quests) list.append(questRow(ctx, quest));
-    const bonus = el("div", "nb-quests__bonus");
-    bonus.append(
-      posterPicture(artUrl("/assets/popups/loot.png"), "nb-quests__chest"),
-      el("span", "nb-quests__bonus-words", `All ${daily.quests.length}`),
-    );
-    if (daily.bonus.claimed) {
-      bonus.append(tick());
-    } else if (daily.bonus.ready) {
-      const button = posterButton(
-        ctx.claiming() === BONUS_CLAIM ? "…" : `Claim ${daily.bonus.shiny}`,
-        () => void claim(ctx, BONUS_CLAIM, () => ctx.claimBonus("daily")),
-        "primary",
-        resourceIcon("shiny", { decorative: true }),
-      );
-      button.disabled = ctx.claiming() !== null;
-      bonus.append(button);
-    } else {
-      bonus.append(resourceChip("shiny", `+${daily.bonus.shiny}`));
-    }
-    const openQuests = boardLink("questsWindow");
-    const all = posterButton(
-      "All quests",
-      () => {
-        ctx.close();
-        openQuests?.();
-      },
-      "ghost",
-    );
-    all.classList.add("nb-quests__all");
-    body.append(posterHead("Daily quests", `${done} of ${daily.quests.length} done`), list);
-    for (const key of [...refusals.keys()].filter((one) => one.startsWith("daily:") || one === BONUS_CLAIM)) {
-      body.append(refusalLine(refusals.get(key) ?? ""));
-    }
-    const foot = el("div", "nb-quests__foot");
-    foot.append(bonus);
-    if (openQuests) foot.append(all);
-    body.append(foot);
-    return body;
-  },
+  newKey: questsNewKey("quests", day, quests.daily),
+  build: (ctx) => questSetBody(ctx, "daily", "Daily quests", quests.daily, quests.nextDayAt, quests.daily.swapsLeft),
+});
+
+/** The week a weekly set belongs to: the UTC day it began (the Monday before the next). */
+export const weekOf = (quests: QuestsView): string => utcDayOf(quests.nextWeekAt - 7 * 86_400);
+
+const weeklyPoster = (quests: QuestsView): PosterSpec => ({
+  id: "weekly",
+  kind: "weekly",
+  title: "Weekly quests",
+  size: "tall",
+  newKey: questsNewKey("weekly", weekOf(quests), quests.weekly),
+  build: (ctx) => questSetBody(ctx, "weekly", "Weekly quests", quests.weekly, quests.nextWeekAt, 0),
 });
 
 /* ── 3. The starter checklist's line ─────────────────────────────────── */
@@ -234,102 +311,119 @@ export const starterLine = (ctx: BoardContext): HTMLElement | null => {
   return line;
 };
 
-/* ── 4. While you were away ───────────────────────────────────────────── */
+/* ── 4. Alerts ────────────────────────────────────────────────────────── */
 
-/** A stable critter for an attacker whose account is gone (as the Defences list does). */
-const nameSeed = (name: string): number => {
-  let hash = 0;
-  for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) | 0;
-  return hash;
+/** What an alert's row says, in plain words (its tooltip and screen reader line). */
+export const alertText = (alert: GameNotification): string =>
+  alert.kind === "achievement"
+    ? achievementLineText(alert.jobs)
+    : alert.kind === "friend"
+      ? friendLineText(alert.jobs)
+      : jobLineText(alert.kind, alert.jobs);
+
+/** The painted icon an alert's row leads with: an attack, a finished job, an achievement, a friend, a catch-up. */
+const alertIcon = (alert: GameNotification, line: HTMLElement): GameIconName => {
+  if (line.querySelector(".attack-notice")) return "swords";
+  if (alert.kind === "achievement") return "goals";
+  if (alert.kind === "friend") return "friends";
+  if (alert.kind === "away") return "time";
+  return "levelup";
 };
 
-/** "8 hours", "3 days": how long the player was away. */
-export const awayFor = (since: number | null, now: number): string | undefined => {
-  if (since === null) return undefined;
-  const hours = Math.max(0, Math.floor((now - since) / 3600));
-  if (hours < 1) return "Under an hour";
-  if (hours < 48) return hours === 1 ? "1 hour" : `${hours} hours`;
-  return `${Math.floor(hours / 24)} days`;
-};
+/** At most this many rows (the server keeps the last 20 of 7 days). */
+export const ALERT_ROWS = 20;
 
-const attackRow = (attack: AwayAttack): HTMLElement => {
-  const row = el("li", "nb-away__row nb-away__row--attack");
-  const who = el("span", "nb-away__who");
-  const image = el("img", "nb-away__avatar");
-  image.alt = "";
-  image.decoding = "async";
-  const userid = typeof attack.attacker.userid === "number" && attack.attacker.userid > 0 ? attack.attacker.userid : 0;
-  showPlayerPicture(
-    image,
-    userid > 0
-      ? playerPicture(userid, attack.attacker.pic, attack.attacker.photo, "small")
-      : pictureFor(0, avatarOf(attack.attacker.pic, nameSeed(attack.attacker.name)), null, "small"),
-  );
-  who.append(image, posterIcon("swords", 16));
-  const what = el("span", "nb-away__what");
-  what.append(el("span", "nb-away__name", attack.attacker.name));
-  const lost = el("span", "nb-away__loot");
-  for (const key of ["r1", "r2", "r3", "r4"] as const) {
-    const amount = attack.loot[key];
-    if (typeof amount === "number" && amount > 0) lost.append(resourceChip(key, `−${formatCompact(amount)}`, "lost"));
-  }
-  what.append(lost);
-  const damage = el("span", "nb-away__damage");
-  damage.append(posterIcon("yarddamage", 16), el("span", "", `${Math.round(attack.damageDone)}%`));
-  row.setAttribute("aria-label", `${attack.attacker.name} attacked: ${Math.round(attack.damageDone)}% damage`);
-  row.append(who, what, damage);
-  return row;
-};
-
-const buildRow = (ctx: BoardContext, build: AwayBuild): HTMLElement => {
-  const row = el("li", "nb-away__row nb-away__row--built");
-  const pic = el("span", "nb-away__who");
-  pic.append(posterPicture(buildPictureUrl(build.type), "nb-away__building"));
-  const what = el("span", "nb-away__what");
-  const level = el("span", "nb-away__lv");
-  level.append(posterIcon(build.kind === "fortify" ? "shield" : "levelup", 16), el("span", "", `Level ${build.level}`));
-  what.append(el("span", "nb-away__name", typeName(build.type)), level);
-  row.append(pic, what, tick());
-  row.addEventListener("click", () => {
-    ctx.close();
-    ctx.mounts.scene.focusBuilding(build.id);
-  });
-  row.classList.add("nb-away__row--link");
-  return row;
-};
-
-/** At most this many rows on the poster; the rest are counted under them. */
-export const AWAY_ROWS = 4;
-
-const awayPoster = (ctx: BoardContext, wide: boolean): PosterSpec | null => {
-  const view = ctx.view;
-  if (!view) return null;
-  const { attacks, builds, since } = view.away;
-  const newest = Math.max(0, ...attacks.map((one) => one.landedAt), ...builds.map((one) => one.at));
-  return {
-    id: "away",
-    kind: "away",
-    title: "While you were away",
-    size: wide ? "wide" : "normal",
-    newKey: newest > 0 ? `away:${newest}` : null,
-    build: (inner) => {
-      const body = posterBody();
-      body.append(posterHead("While you were away", awayFor(since, inner.now())));
-      if (attacks.length === 0 && builds.length === 0) {
-        const quiet = el("div", "nb-away__quiet");
-        quiet.append(posterIcon("shield", 32), el("span", "", "All quiet in your yard"));
-        body.append(quiet);
-        return body;
-      }
-      const list = el("ul", "nb-away");
-      const rows = [...attacks.map((one) => attackRow(one)), ...builds.map((one) => buildRow(inner, one))];
-      list.append(...rows.slice(0, AWAY_ROWS));
-      body.append(list);
-      if (rows.length > AWAY_ROWS) body.append(el("p", "nb-away__more", `+${rows.length - AWAY_ROWS} more`));
-      return body;
-    },
+const alertRow = (ctx: BoardContext, alert: GameNotification): HTMLElement => {
+  const row = el("li", `nb-alert${alert.read ? "" : " nb-alert--unread"}`);
+  row.dataset["id"] = String(alert.id);
+  row.tabIndex = 0;
+  const words = alertText(alert);
+  // A building named in a main-yard alert is a button that shows it (as the bell's list did).
+  const select =
+    alert.baseid === null
+      ? (buildingId: number): void => {
+          ctx.close();
+          ctx.mounts.scene.focusBuilding(buildingId);
+        }
+      : null;
+  const line =
+    alert.kind === "achievement" || alert.kind === "friend" ? el("span", "", words) : jobLine(alert.kind, alert.jobs, select);
+  line.classList.add("nb-alert__text");
+  const badge = el("span", "nb-alert__icon");
+  badge.append(posterIcon(alertIcon(alert, line), 24));
+  if (!alert.read) badge.append(el("span", "nb-alert__dot"));
+  const what = el("span", "nb-alert__what");
+  const meta = el("span", "nb-alert__meta", [sentText(alert.at, ctx.now()), ...(alert.baseid === null ? [] : ["Outpost"])].join(" · "));
+  what.append(line, meta);
+  row.append(badge, what);
+  row.title = words;
+  row.setAttribute("aria-label", `${alert.read ? "" : "Unread: "}${words}`);
+  const tab = alert.kind === "friend" ? friendLineTab(alert.jobs) : null;
+  const baiter = alert.kind === "friend" ? friendLineBaiter(alert.jobs) : null;
+  const read = (): void => {
+    if (!alert.read) void ctx.alerts.markRead(alert.id);
+    const openBaiter = baiter ? baiterOpener() : null;
+    const openFriends = tab ? friendsOpener() : null;
+    if (baiter && openBaiter) {
+      ctx.close();
+      openBaiter(baiter);
+    } else if (tab && openFriends) {
+      ctx.close();
+      openFriends(tab);
+    }
   };
+  // A building's button selects it and, bubbling up, marks the row read too.
+  row.addEventListener("click", read);
+  row.addEventListener("keydown", (event) => {
+    if (event.target !== row || (event.key !== "Enter" && event.key !== " ")) return;
+    event.preventDefault();
+    read();
+  });
+  return row;
 };
+
+/**
+ * The Alerts poster (owner, 15 Dec 2026: it replaces "While you were away"
+ * and the bell): the last 20 alerts, newest first, an unread dot on each new
+ * one, and Mark all read. A tap on a row marks it read; a friend's row opens
+ * Friends (or the Baiter's tests), a building in a row shows it on the yard.
+ * Never NEW itself: its unread count goes on the Today sign and the button.
+ */
+const alertsPoster = (): PosterSpec => ({
+  id: "alerts",
+  kind: "alerts",
+  title: "Alerts",
+  newKey: null,
+  build: (ctx) => {
+    const body = posterBody("nb-alerts__body");
+    const { list, failed, unread } = ctx.alerts;
+    body.append(posterHead("Alerts", unread > 0 ? `${unread} new` : undefined));
+    if (list === null) {
+      if (failed) {
+        body.append(el("p", "nb-poster__line", "Your alerts could not load."));
+        body.append(posterButton("Try again", () => void ctx.alerts.load(), "ghost"));
+      } else {
+        body.append(el("p", "nb-poster__line nb-alerts__loading", "Loading…"));
+      }
+      return body;
+    }
+    if (list.length === 0) {
+      const quiet = el("div", "nb-alerts__quiet");
+      quiet.append(posterIcon("shield", 32), el("span", "", "All quiet in your yard"));
+      body.append(quiet);
+      return body;
+    }
+    const rows = el("ul", "nb-alerts");
+    rows.setAttribute("aria-label", "Your alerts");
+    rows.append(...list.slice(0, ALERT_ROWS).map((alert) => alertRow(ctx, alert)));
+    // Over the list, so it is in sight however long the list is.
+    const all = posterButton("Mark all read", () => void ctx.alerts.markRead("all"), "ghost");
+    all.classList.add("nb-alerts__all");
+    all.disabled = !list.some((alert) => !alert.read);
+    body.append(all, rows);
+    return body;
+  },
+});
 
 /* ── 5. Unlocks ───────────────────────────────────────────────────────── */
 
@@ -377,12 +471,13 @@ export const todayPosters = (ctx: BoardContext): PosterSpec[] => {
   const quests = ctx.quests;
   const posters: PosterSpec[] = [];
   const day = utcDayOf(ctx.now());
-  if (quests) posters.push(claimPoster(quests, day), questsPoster(quests, day));
-  const unlocks = ctx.view?.unlocks ?? [];
-  // "While you were away" spans two columns when nothing sits beside it.
-  const away = awayPoster(ctx, unlocks.length === 0);
-  if (away) posters.push(away);
-  for (const unlock of unlocks) posters.push(unlockPoster(unlock));
+  // Desktop: the Daily Shiny and Alerts down the first column, the daily and weekly quests side by side beside them.
+  if (quests) {
+    posters.push(claimPoster(quests, day), questsPoster(quests, day));
+    if (quests.weekly.quests.length > 0) posters.push(weeklyPoster(quests));
+  }
+  posters.push(alertsPoster());
+  for (const unlock of ctx.view?.unlocks ?? []) posters.push(unlockPoster(unlock));
   return posters;
 };
 
@@ -391,6 +486,8 @@ export const todayTab: BoardTab = {
   label: "Today",
   icon: "goals",
   posters: todayPosters,
+  // The unread alerts count on the Today sign and the button, as they did on the bell.
+  count: (ctx) => ctx.alerts.unread,
   strip: starterLine,
   takesOver: ["loginCard", "korath"],
   emptyLine: "Loading today's posters…",

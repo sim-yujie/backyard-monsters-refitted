@@ -42,14 +42,13 @@ export const BUBBLE_MENU_KEY = "bymr.bubbleMenu";
 
 /**
  * The buttons in the fan by their `data-dock` name, the one nearest More
- * first (Quests, the owner's beta 6 priority). A new one only needs its name
- * here, and its button put in the dock.
+ * first. A new one only needs its name here, and its button put in the dock.
+ * Quests and the Alerts bell left the fan on 15 Dec 2026 (owner): both live
+ * on the Notice Board's Today tab now.
  */
 export const BUBBLE_ITEMS: readonly string[] = [
-  "quests",
   "layout",
   "goals",
-  "bell",
   "defences",
   "mail",
   "alliance",

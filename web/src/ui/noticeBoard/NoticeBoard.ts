@@ -3,7 +3,7 @@ import { el } from "@/ui/dom";
 import { gameIcon } from "@/ui/gameIcon";
 import { isPhoneLayout } from "@/ui/phoneLayout";
 import { isPopupOver } from "@/ui/Popup";
-import { boardTab, boardTabs, newCount, type BoardContext, type BoardTabId, type PosterSpec } from "./contract";
+import { boardTab, boardTabs, tabCount, type BoardContext, type BoardTabId, type PosterSpec } from "./contract";
 import { boardArt, posterCard } from "./poster";
 import "./noticeBoard.css";
 
@@ -18,7 +18,7 @@ import "./noticeBoard.css";
  *   swiped left and right with the next one peeking in and page dots under
  *   the cork; on a phone on its side two show.
  *
- * Escape, the ✕ and a tap on the dimmed yard close it; Tab keeps focus inside
+ * Escape, the close disc and a tap on the dimmed yard close it; Tab keeps focus inside
  * while it is open, and focus goes back where it was on close. A pop-up or a
  * big poster opened from a poster sits over the board: it takes the keys
  * (Escape closes it first, not the board), and when it closes focus goes back
@@ -85,10 +85,11 @@ export class NoticeBoard {
     this.tabsRow.setAttribute("role", "tablist");
     this.tabsRow.setAttribute("aria-label", "Notice Board tabs");
 
+    // The game's painted close disc, as on every window (`--skin-close`, Modern and Classic; owner, 15 Dec 2026).
     const close = el("button", "nb__close");
     close.type = "button";
     close.setAttribute("aria-label", "Close the Notice Board");
-    close.textContent = "✕";
+    close.title = "Close";
     close.addEventListener("click", () => this.close());
 
     const surface = el("div", "nb__surface");
@@ -165,7 +166,7 @@ export class NoticeBoard {
         button.setAttribute("role", "tab");
         button.dataset["tab"] = tab.id;
         button.append(gameIcon(tab.icon, { size: 24, decorative: true, className: "nb__tab-icon" }), el("span", "nb__tab-word", tab.label));
-        const count = newCount(tab, this.ctx);
+        const count = tabCount(tab, this.ctx);
         if (count > 0) button.append(el("span", "nb__tab-new", count > 9 ? "9+" : String(count)));
         button.setAttribute("aria-label", count > 0 ? `${tab.label}, ${count} new` : tab.label);
         const on = tab.id === this.current;

@@ -138,10 +138,8 @@ describe("Middle windows: which windows", () => {
     "friends/FriendsScreen.ts",
     "achievements/AchievementsScreen.ts",
     "defences/DefencesScreen.ts",
-    "notifications/NotificationPanel.ts",
     "goals/GoalsPanel.ts",
     "events/EventsPanel.ts",
-    "quests/QuestsPanel.ts",
     "yard/BuildMenu.ts",
   ];
 

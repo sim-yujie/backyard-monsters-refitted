@@ -191,7 +191,6 @@ import { SiegeScreen } from "@/ui/siege/SiegeScreen";
 import type { SiegeSite } from "@/game/siege/siege";
 import { ShopScreen } from "@/ui/yard/ShopScreen";
 import { MailDoor } from "@/ui/mail/MailDoor";
-import { NotificationDoor } from "@/ui/notifications/NotificationDoor";
 import { DefencesDoor } from "@/ui/defences/DefencesDoor";
 import { AllianceDoor } from "@/ui/alliance/AllianceDoor";
 import { ReportsDoor } from "@/ui/moderation/ReportsDoor";
@@ -525,8 +524,6 @@ export class YardScene implements Scene {
   private shop: ShopScreen | null = null;
   /** The Mail button and the mailbox behind it (#193): the player's own yards only. */
   private mail: MailDoor | null = null;
-  /** The bell and its notification list (#257): the own yard only, as Mail is. */
-  private bell: NotificationDoor | null = null;
   /** The Defences button and screen (#363): the own yard of a Map Room 2 player. */
   private defences: DefencesDoor | null = null;
   /** The Alliance button in the More fan and its window (beta 7): the own yard of a Map Room 2 player. */
@@ -912,16 +909,6 @@ export class YardScene implements Scene {
         if (this.store?.kind === "main" || view === "invitedMe") this.openBaiterView(view);
         else this.notices.show("baiter-friend", "Tests of your yard are in your main yard's Baiter.", { level: "info", timeoutMs: 6_000 });
       });
-      this.bell = new NotificationDoor({
-        container: context.overlay.content,
-        onOpen: () => {
-          this.mail?.close();
-          this.makeRoomForMail();
-        },
-        currentYard: () => outpostBaseid(this.own) ?? null,
-        selectBuilding: (id) => this.focusBuilding(id),
-      });
-      this.mail.button.element.after(this.bell.bell.element);
       // Defences (#363, owner §12.1): beside Mail, shown once the load says Map Room 2.
       this.defences = new DefencesDoor({
         container: context.overlay.content,
@@ -940,7 +927,6 @@ export class YardScene implements Scene {
         container: context.overlay.modal,
         onOpen: () => {
           this.mail?.close();
-          this.bell?.close();
           this.defences?.close();
         },
         onBuildObservatory: () => this.openBuildMenu(OBSERVATORY_TYPE),
@@ -958,7 +944,6 @@ export class YardScene implements Scene {
         container: context.overlay.modal,
         onOpen: () => {
           this.mail?.close();
-          this.bell?.close();
           this.defences?.close();
           this.alliance?.close();
         },
@@ -1123,8 +1108,6 @@ export class YardScene implements Scene {
     this.planner = null;
     this.mail?.destroy();
     this.mail = null;
-    this.bell?.destroy();
-    this.bell = null;
     this.defences?.destroy();
     this.defences = null;
     this.alliance?.destroy();
@@ -2168,7 +2151,6 @@ export class YardScene implements Scene {
     this.buildMenu?.close();
     this.shop?.close();
     this.mail?.close();
-    this.bell?.close();
     this.defences?.close();
     this.hud?.achievements?.close();
     this.siege?.close();
@@ -2191,7 +2173,6 @@ export class YardScene implements Scene {
     this.buildMenu?.close();
     this.shop?.close();
     this.mail?.close();
-    this.bell?.close();
     this.defences?.close();
     this.hud?.achievements?.close();
     this.monsters?.close();
@@ -2221,11 +2202,9 @@ export class YardScene implements Scene {
   /**
    * The mailbox docks where the Monsters screen, the Shop and the building
    * panel do (#193), so they make way as it opens, as they do for each other.
-   * The planner hides the dock, and with it the Mail button. The bell's list
-   * (#257) docks there too, and makes way for the mailbox the same way.
+   * The planner hides the dock, and with it the Mail button.
    */
   private makeRoomForMail(): void {
-    this.bell?.close();
     this.defences?.close();
     this.hud?.achievements?.close();
     this.endPlacement();
@@ -2252,7 +2231,6 @@ export class YardScene implements Scene {
     this.monsters?.close();
     this.siege?.close();
     this.mail?.close();
-    this.bell?.close();
     this.defences?.close();
     this.hud?.achievements?.close();
     this.shop ??= new ShopScreen({ binding }).mount(context.overlay.content);
@@ -2300,7 +2278,6 @@ export class YardScene implements Scene {
     this.siege?.close();
     this.shop?.close();
     this.mail?.close();
-    this.bell?.close();
     this.defences?.close();
     this.hud?.achievements?.close();
     this.buildMenu ??= new BuildMenu({
@@ -3203,7 +3180,6 @@ export class YardScene implements Scene {
     this.siege?.close();
     this.shop?.close();
     this.mail?.close();
-    this.bell?.close();
     this.defences?.close();
     this.hud?.achievements?.close();
     this.endPlacement();
@@ -3666,7 +3642,6 @@ export class YardScene implements Scene {
     this.hud?.bindYard(this.binding);
     this.dock?.bind(this.binding);
     this.mail?.setSaveUnread(store.save.unreadmessages);
-    this.bell?.setSaveCount(store.save.notifications);
     this.showDefences(store);
     // Mushrooms are picked in the main yard only (the route refuses an outpost).
     this.mushroomPicker =
@@ -4126,7 +4101,6 @@ export class YardScene implements Scene {
     // button's cyan count (#192); one that ends with the screen open is seen.
     if (!this.monsters?.isOpen) finishedMonstersJobs.add(change.completed);
     if (change.completed.length > 0) guideBus.emit("jobFinished", { jobs: change.completed });
-    if (change.reason !== YardChangeReason.AWAY) this.bell?.jobsFinished(change.completed);
     if (change.reason === YardChangeReason.PENDING || change.reason === YardChangeReason.AWAY) return;
     if (change.reason === YardChangeReason.INCOME) {
       this.save = store.save;
@@ -4140,7 +4114,6 @@ export class YardScene implements Scene {
     this.save = store.save;
     this.tribeBar?.refresh();
     this.mail?.setSaveUnread(store.save.unreadmessages);
-    this.bell?.setSaveCount(store.save.notifications);
     this.showDefences(store);
     // While the planner is open its drawer's stored decorations are drawn too.
     const shown = (this.planner && this.plannerYard()) || yard;
