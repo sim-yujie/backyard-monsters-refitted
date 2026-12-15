@@ -150,7 +150,8 @@ import { pruneFiredTraps } from "../../services/yardplanner/firedTraps.js";
  * `YardAction.inferno` (optional) and `OwnYard.inferno`. Free speed-ups
  * outside the main yard (9 Dec 2026) added `mainStoredata` to
  * {@link YardOutcome}, and the main yard's free speed-up entries to an
- * outpost's or the Inferno's answered `storedata`.
+ * outpost's or the Inferno's answered `storedata`. Outpost juice (desk
+ * outpost-juice1, 15 Dec 2026) added `mainIresources` to {@link YardOutcome}.
  */
 
 /** Save columns an action may replace wholesale. */
@@ -248,6 +249,14 @@ export interface YardOutcome<Report> {
    * `slices.storedata`. Applied after every check, like the slices.
    */
   mainStoredata?: JsonObject;
+  /**
+   * The main row's Inferno purse (`iresources`), replaced whole, for a route
+   * on an outpost that pays into it: an Inferno monster juiced there
+   * (`controllers/yard/juice.ts`, desk outpost-juice1). Written in the same
+   * transaction as the outpost's slices. On the main yard use
+   * `slices.iresources`.
+   */
+  mainIresources?: JsonObject;
   /** Resources to take. The wrapper refuses `409 shortfall` if the yard holds less. */
   debit?: Partial<ResourceAmounts>;
   /** Resources to give, each clamped to the storage cap (T3); a pool already over the cap is not reduced. */
@@ -795,6 +804,7 @@ export const runYardAction = async <Schema extends z.ZodType, Report>(
       const outcome = await action.run({ save, user, body: parsed.data, now, completed, em: tx, bonuses, main: yard.main });
       applyOutcome(save, user, outcome);
       if (outcome.mainStoredata) yard.main.storedata = outcome.mainStoredata;
+      if (outcome.mainIresources) yard.main.iresources = outcome.mainIresources;
       await applyCoins(tx, user, outcome);
       // A Resource Pod built, finished or recycled moves the main yard's
       // Inferno caps (`syncInfernoCap`).

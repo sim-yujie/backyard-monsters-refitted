@@ -27,6 +27,9 @@ import { pendingAllianceEvents } from "../../services/alliance/allianceProgress.
 import { yardSpeedupAction } from "./speedup.js";
 import { yardBuildWallsAction } from "./buildWalls.js";
 import { yardInstantUpgradeAction } from "./instantUpgrade.js";
+import { yardJuiceAction } from "./juice.js";
+import { hatchCost } from "../../game-data/monsterCatalogue.js";
+import { juiceGoo, juicerRate } from "../../services/yard/juice.js";
 import { yardStateAction } from "./state.js";
 import { yardCancelUpgradeAction, yardUpgradeAction } from "./upgrade.js";
 import {
@@ -1394,5 +1397,93 @@ describe("counted once on the empire board (patch 8.1, mainpointsearned)", () =>
     db.rows.set(OUTPOST, { ...outpostSave(), mainpointsearned: 3 });
     await onOutpost(yardStarterKitAction, { kit: 1, pay: "shiny" });
     expect(earned()).toBe(3);
+  });
+});
+
+describe("the outpost Juicer and Inferno monsters (desk outpost-juice1)", () => {
+  const INFERNO = 50;
+  const INFERNO_BASEID = "500";
+  const CAP = 50_000;
+  const JUICER = { id: 5, t: 9, X: 250, Y: -200, l: 1 };
+  const purse = (r4: number, r4max = CAP) => ({ r1: 0, r2: 0, r3: 0, r4, r1max: CAP, r2max: CAP, r3max: CAP, r4max });
+  const infernoRow = (academy: Row): Row => ({
+    basesaveid: INFERNO,
+    baseid: INFERNO_BASEID,
+    userid: USERID,
+    saveuserid: USERID,
+    type: "inferno",
+    academy,
+  });
+  const juicerOutpost = (housed: Record<string, number>) =>
+    outpostRow({
+      buildingdata: { ...buildings(outpostRow()), "5": JUICER },
+      monsters: { housed, saved: now() },
+    });
+  const juiceOnOutpost = (monsters: Record<string, number>) =>
+    onOutpost(yardJuiceAction, { monsters: JSON.stringify(monsters) });
+  const mainPurse = () => mainSave().iresources as Record<string, number>;
+  const housedAt = (row: Row) => (row.monsters as { housed?: Record<string, number> }).housed;
+  const report = (answer: YardAnswer) => answer.body.report as Record<string, number>;
+
+  beforeEach(() => {
+    db.rows.set(MAIN, mainRow({ baseid_inferno: Number(INFERNO_BASEID), iresources: purse(0) }));
+    db.rows.set(INFERNO, infernoRow({ IC1: { level: 3 } }));
+    db.rows.set(OUTPOST, juicerOutpost({ IC1: 2, C1: 1 }));
+  });
+
+  test("an Inferno monster juices at its Inferno Academy level, its Magma into the main row's purse", async () => {
+    const goo = (mainSave().resources as Record<string, number>).r4;
+    const answer = await juiceOnOutpost({ IC1: 2, C1: 1 });
+    expect(answer.status).toBe(200);
+    // As on the main yard: 2 × ceil(2,000 × 0.6) Magma at Inferno level 3.
+    expect(hatchCost("IC1", 3)).toBe(2_000);
+    expect(report(answer)).toMatchObject({ juiced: { IC1: 2, C1: 1 }, magma: 2_400, magmaLost: 0 });
+    expect(mainPurse()).toEqual(purse(2_400));
+    // The outpost row keeps no purse of its own; its housing lost the monsters.
+    expect(outpostSave().iresources).toBeUndefined();
+    expect(housedAt(outpostSave())).toEqual({});
+    // The surface monster pays goo into the main pool, as before.
+    const pokey = juiceGoo("C1", 1, {}, juicerRate(1));
+    expect(report(answer).goo + report(answer).lost).toBe(pokey);
+    expect((mainSave().resources as Record<string, number>).r4).toBe(goo + report(answer).goo);
+  });
+
+  test("the Inferno purse's cap holds, as on the main yard", async () => {
+    db.rows.set(MAIN, mainRow({ baseid_inferno: Number(INFERNO_BASEID), iresources: purse(CAP - 1_000) }));
+    const answer = await juiceOnOutpost({ IC1: 2 });
+    expect(answer.status).toBe(200);
+    expect(report(answer)).toMatchObject({ magma: 1_000, magmaLost: 1_400 });
+    expect(mainPurse().r4).toBe(CAP);
+    expect(mainPurse().r4max).toBe(CAP);
+  });
+
+  test("no Inferno yard: level 1, as on the main yard", async () => {
+    db.rows.set(MAIN, mainRow({ iresources: purse(0) }));
+    const answer = await juiceOnOutpost({ IC1: 1 });
+    expect(answer.status).toBe(200);
+    expect(report(answer).magma).toBe(Math.ceil(hatchCost("IC1", 1)! * 0.6));
+  });
+
+  test("only surface monsters: no purse written, goo as before", async () => {
+    db.rows.set(OUTPOST, juicerOutpost({ C1: 3 }));
+    const before = structuredClone(mainPurse());
+    const answer = await juiceOnOutpost({ C1: 3 });
+    expect(answer.status).toBe(200);
+    expect(report(answer)).toMatchObject({ magma: 0, magmaLost: 0 });
+    expect(report(answer).goo + report(answer).lost).toBe(juiceGoo("C1", 3, {}, juicerRate(1)));
+    expect(mainPurse()).toEqual(before);
+  });
+
+  test("a refused juice credits nothing, and a repeat finds the monsters gone", async () => {
+    const short = await juiceOnOutpost({ IC1: 3 });
+    expect(short.status).toBe(409);
+    expect(short.body.reason).toBe("notEnough");
+    expect(mainPurse().r4).toBe(0);
+    expect(housedAt(outpostSave())).toEqual({ IC1: 2, C1: 1 });
+
+    expect((await juiceOnOutpost({ IC1: 2 })).status).toBe(200);
+    const again = await juiceOnOutpost({ IC1: 2 });
+    expect(again.status).toBe(409);
+    expect(mainPurse().r4).toBe(2_400);
   });
 });

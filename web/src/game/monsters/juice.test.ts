@@ -119,6 +119,27 @@ describe("Inferno monsters juiced on the main yard pay at their Inferno Academy 
     });
   });
 
+  it("an outpost pays them the same, from `infernoacademy` into the purse its load carries (desk outpost-juice1)", () => {
+    const save = saveOf(
+      {},
+      {
+        type: "outpost",
+        infernoacademy: { IC1: { level: 3, powerup: 1 } },
+        academy: { C2: { level: 2 } },
+        iresources: { r4: 49_000, r4max: 50_000 },
+      },
+    );
+    expect(juiceLevel(save, "IC1")).toBe(3);
+    expect(juiceLevel(save, "IC3")).toBe(1);
+    expect(juiceLevel(save, "C2")).toBe(2);
+    expect(juicePreview(save, { IC1: 2, C2: 1 }, juicerRate(1), pool, caps)).toMatchObject({
+      goo: Math.ceil((hatchCost("C2", 2) ?? 0) * 0.6),
+      magma: 2_400,
+      magmaCredited: 1_000,
+      magmaLost: 1_400,
+    });
+  });
+
   it("the Inferno yard still reads its own Academy", () => {
     const save = saveOf({}, { type: "inferno", academy: { IC1: { level: 4 } } });
     expect(juiceLevel(save, "IC1")).toBe(4);
