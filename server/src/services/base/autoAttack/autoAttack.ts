@@ -55,10 +55,11 @@ import { repeatFeeFor } from "./repeatFee.js";
 import { movesKey, type MovePlan, type YardMove } from "./movePlan.js";
 import {
   makeRepeatMoves,
-  repeatPlanFor,
+  shieldAwarePlan,
   undoRepeatMoves,
   type YardLabel,
 } from "./repeatMoves.js";
+import type { ShieldedYard } from "../../maproom/v2/shieldedYards.js";
 
 
 /** Whether a plan flings an Inferno monster, whose level is its Inferno Academy's (beta 10). */
@@ -165,10 +166,19 @@ interface Assessment {
   readonly missing: PlanShortfall[];
   /** The planner's verdict (`movePlan.ts`). */
   readonly move: MovePlan;
-  /** The yards whose own Flinger reaches the camp. */
+  /**
+   * The yards the attack flings from: those whose own Flinger reaches the
+   * camp, less the shielded outposts when the plan keeps them out.
+   */
   readonly reaching: readonly string[];
   /** Where the yards the verdict names sit. */
   readonly yards: Record<string, YardLabel>;
+  /**
+   * The shielded outposts in reach the army cannot be gathered without
+   * (desk card pvp-war1): Repeat attack runs without the player watching,
+   * so it never spends a shield; it refuses `shielded` instead.
+   */
+  readonly shielded: readonly ShieldedYard[];
 }
 
 /**
@@ -182,13 +192,17 @@ interface Assessment {
  * then write it. What they lack may move in from the player's other yards
  * (`planMoves`); a monster is missing only when every yard together lacks it.
  * Champions and bombs are the main yard's, as before.
+ *
+ * Shielded outposts in reach are left out of the flinging (desk card
+ * pvp-war1, `shieldAwarePlan`): their monsters may move into the other yards
+ * in reach, but the attack never flings from them, so they keep their shield.
  */
 const assess = async (user: User, camp: Camp, stored: StoredPlan, now: number, fee: number): Promise<Assessment> => {
   const userSave = user.save!;
   const reaching = await ownYardsInReach(user, camp.cell);
   const needs = planNeeds(stored.plan);
   // Read only what the verdict needs (patch 10.1): the yards in range, the others only when monsters must move in.
-  const { move, labels } = await repeatPlanFor(user, needs.monsters, reaching, now);
+  const { move, labels, reaching: flingFrom, shielded } = await shieldAwarePlan(user, needs.monsters, reaching, now);
   // Monsters are the planner's to count; the shortfall here is champions, bombs and the fee.
   const others = planShortfall(needs, {
     housed: {},
@@ -199,7 +213,7 @@ const assess = async (user: User, camp: Camp, stored: StoredPlan, now: number, f
   }).filter((item) => item.kind !== "monster");
   const monsters: PlanShortfall[] =
     move.kind === "short" ? move.short.map((item) => ({ kind: "monster", id: item.id, need: item.need, have: item.have })) : [];
-  return { missing: [...monsters, ...others], move, reaching, yards: labels };
+  return { missing: [...monsters, ...others], move, reaching: flingFrom, yards: labels, shielded };
 };
 
 /** No room in range for the monsters that would have to move in. */
@@ -212,16 +226,18 @@ export interface NoRoom {
 
 /** The moves, their key, and the housing verdict, as the answers carry them. */
 const movesPart = (assessed: Assessment) => {
-  // Nothing moves for an attack refused anyway (a champion not ready, say).
-  const moves = assessed.move.kind === "moves" && assessed.missing.length === 0 ? assessed.move.moves : [];
+  // Nothing moves for an attack refused anyway (a champion not ready, say, or shields it would spend).
+  const refused = assessed.missing.length > 0 || assessed.shielded.length > 0;
+  const moves = assessed.move.kind === "moves" && !refused ? assessed.move.moves : [];
   return {
     moves,
     movesKey: moves.length > 0 ? movesKey(moves) : null,
     noRoom:
-      assessed.move.kind === "housing" && assessed.missing.length === 0
+      assessed.move.kind === "housing" && !refused
         ? ({ need: assessed.move.need, free: assessed.move.free } satisfies NoRoom)
         : null,
     yards: assessed.yards,
+    shielded: assessed.shielded,
   };
 };
 
@@ -277,6 +293,11 @@ export interface PlanAnswer {
   readonly noRoom: NoRoom | null;
   /** Where each yard `moves` and `noRoom` name sits. */
   readonly yards: Readonly<Record<string, YardLabel>>;
+  /**
+   * The shielded outposts in reach the army needs (desk card pvp-war1):
+   * refused, Repeat attack never ends a shield. Empty otherwise.
+   */
+  readonly shielded: readonly ShieldedYard[];
   /** The camp is out of the reach of every Flinger the player has. */
   readonly outOfRange: boolean;
   /** Someone is attacking the camp right now. */
@@ -318,7 +339,7 @@ export const autoAttackPlanFor = async (user: User, baseid: string): Promise<Pla
   const damage = camp.row && !camp.expired ? (camp.row.damage ?? 0) : 0;
   const fresh = !camp.row || camp.expired || isUntouchedCamp(camp.row.buildinghealthdata);
   const fee = feeOf(camp);
-  const none = { moves: [], movesKey: null, noRoom: null, yards: {} };
+  const none = { moves: [], movesKey: null, noRoom: null, yards: {}, shielded: [] };
   if (!stored) return { baseid, plan: null, missing: [], ...none, outOfRange: false, underAttack, damage, fresh, fee, overRoom: null };
 
   const { verdict } = await rangeCheckV2(user, { baseid, cell: camp.cell });
@@ -459,6 +480,9 @@ export const runAutoAttack = async (
     const assessed = await assess(user, camp, stored, now, fee);
     await requirePlanInRoom(userSave, stored.plan, assessed.reaching);
     if (assessed.missing.length > 0) throw autoAttackRefusedErr("missing", { missing: assessed.missing });
+    // Only the player's shielded outposts could gather it: Repeat attack never
+    // ends a shield on its own (desk card pvp-war1); an attack by hand asks.
+    if (assessed.shielded.length > 0) throw autoAttackRefusedErr("shielded", { shielded: assessed.shielded });
     const part = movesPart(assessed);
     if (part.noRoom) throw autoAttackRefusedErr("noRoom", { noRoom: part.noRoom, yards: part.yards });
     // Moves the player has not agreed to are never made: the web asks again.
@@ -563,6 +587,8 @@ export const runAutoAttack = async (
         mapversion: MapRoomVersion.V2,
         attackerLevel: playerLevelOf(userSave),
         beforeCommit: chargeFee,
+        // Repeat attack never flings from a shielded outpost (desk card pvp-war1).
+        keepShields: true,
       }));
       session = await readAttackSession(save.basesaveid);
       if (!session?.entryHoused) throw autoAttackRefusedErr("failed");

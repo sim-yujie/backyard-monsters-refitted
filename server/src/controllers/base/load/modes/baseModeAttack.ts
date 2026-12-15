@@ -93,6 +93,13 @@ interface BaseModeAttack {
    * priced against). Hand-played attacks pass none.
    */
   beforeCommit?: (attackerSave: Save) => void;
+  /**
+   * Leave the attacker's shielded outposts out of the roster (desk card
+   * pvp-war1, `shieldedYards.ts`): the attack cannot fling from them, so
+   * none loses its shield. Repeat attack always does; a hand attack when its
+   * page asks (`shields: "keep"`).
+   */
+  keepShields?: boolean;
 }
 
 /**
@@ -116,6 +123,7 @@ export const baseModeAttack = async ({
   attackerLevel,
   mr1Rules = true,
   beforeCommit,
+  keepShields = false,
 }: BaseModeAttack) => {
   // Map Room 3 is closed (security audit 2026-10-29, C1): it took the attack's
   // cost and result from the client. The load refuses it first; this is the
@@ -258,7 +266,7 @@ export const baseModeAttack = async ({
   // attacker's own yards are caught up and written, and what each of the
   // attacker's yards houses is kept in the attack session, which caps what
   // the attack save can take from it. A main yard's catch-up autobanks it.
-  const armies = await catchUpArmiesForAttack({ user, defender: save, cell: cellCoords, mapversion });
+  const armies = await catchUpArmiesForAttack({ user, defender: save, cell: cellCoords, mapversion, keepShields });
   save = armies.defender;
 
   // What one fling may carry (patch 10.1): the highest Flinger among the

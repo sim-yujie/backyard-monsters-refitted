@@ -566,18 +566,19 @@ export interface SourceCell {
  *
  * @param cells - The source cells, in the checkpoint's order, caught up to now.
  * @param flung - Monsters flung, per id.
- * @returns Each cell's new blob, and anything the cells could not pay for.
+ * @returns Each cell's new blob, what each cell gave (only cells that gave
+ *   something), and anything the cells could not pay for.
  */
 export const spendFlung = (
   cells: readonly SourceCell[],
   flung: Roster
-): { updates: SourceCell[]; unpaid: Record<string, number> } => {
+): { updates: SourceCell[]; unpaid: Record<string, number>; taken: Record<string, Record<string, number>> } => {
   const { taken, unpaid } = takeFlung(
     cells.map((cell) => ({ baseid: cell.baseid, housed: countsOf(cell.m["housed"]) })),
     flung
   );
   const updates = cells.map((cell) => ({ baseid: cell.baseid, m: subtractHoused(cell.m, taken[cell.baseid]) }));
-  return { updates, unpaid };
+  return { updates, unpaid, taken };
 };
 
 /** `buildingdata` as the save would send it: the stored map less the traps that fired. */
