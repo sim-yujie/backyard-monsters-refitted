@@ -15,7 +15,7 @@ import { BubbleMenu, bubbleMenuOn } from "./BubbleMenu";
 import { CollectAll } from "./CollectAll";
 import { YardMenu } from "./YardMenu";
 import { YardSwitcher } from "./YardSwitcher";
-import { artUrl } from "../../artUrl";
+import { isDockArt, paintDisc, paintDockButton } from "./dockArt";
 
 /**
  * The yard's round buttons: the HUD redesign's "game corner" (#171, option B;
@@ -30,8 +30,9 @@ import { artUrl } from "../../artUrl";
  * (`YardSwitcher`, #146) on the own yard or Home on a visit. A visit whose
  * gate passed has Attack in Build's place.
  *
- * Each is a real button with its word under the disc, so the word is its
- * name and part of what a finger can press; the tooltip says what it does.
+ * Each is a real button whose name is painted on its picture's nameplate
+ * (`dockArt.ts`, owner 15 Dec 2026), its word kept as hidden text so the
+ * name is still what a screen reader says; the tooltip says what it does.
  * The dock only draws and reports; the scene decides what a press does and
  * pushes back what changed (`setBuild`, `setLayout`, `setAttack`).
  *
@@ -53,9 +54,6 @@ import { artUrl } from "../../artUrl";
  * switcher in the left corner, More, Monsters, Collect all and Build in the
  * right one, on a desktop and a phone alike.
  */
-
-/** Monsters' picture: a Pokey, the first monster every player has. */
-const MONSTERS_ICON_URL = artUrl("/assets/monsters/C1-small.png");
 
 export interface YardDockOptions {
   /** Map: the way to the world. */
@@ -151,11 +149,14 @@ const roundButton = (
   tutTarget(element, `dock-${name}`);
   const disc = document.createElement("span");
   disc.className = "yard-dock__disc";
-  disc.append(art);
+  // A button with a painted picture (its name on it) wears that instead of
+  // the line icon and its sign; the word stays as hidden text.
+  if (!isDockArt(name)) disc.append(art);
   const text = document.createElement("span");
   text.className = "yard-dock__label";
   text.textContent = label;
   element.append(disc, text);
+  if (isDockArt(name)) paintDockButton(element, disc, name);
   element.addEventListener("click", onClick);
   return { element, disc, label: text };
 };
@@ -164,7 +165,8 @@ const roundButton = (
  * A round dock button like the dock's own, for a package that adds one
  * (the tutorial's Goals button, issue #227): put it in with
  * `YardDock.placeBesideMonsters`. Tagged `dock-<name>` for Bob's pointer;
- * `disc` takes a badge.
+ * `disc` takes a badge. A name with a painted picture (`DOCK_ART`) shows it
+ * in place of `art`.
  */
 export const dockButton = (
   name: string,
@@ -239,12 +241,8 @@ export class YardDock {
       : null;
     this.layout?.element.setAttribute("aria-pressed", "false");
 
-    const picture = document.createElement("img");
-    picture.className = "yard-dock__picture";
-    picture.src = MONSTERS_ICON_URL;
-    picture.alt = "";
-    picture.decoding = "async";
-    this.monsters = roundButton("monsters", "Monsters", picture, () =>
+    // Painted (a Pokey, the first monster every player has, on its nameplate).
+    this.monsters = roundButton("monsters", "Monsters", document.createElement("span"), () =>
       this.binding?.scene.openMonsters?.(MonstersTabId.UNLOCK),
     );
     this.monsters.element.title = "Monsters: unlock, hatch and house your monsters";
@@ -350,7 +348,8 @@ export class YardDock {
     const word = state.carrying ? "Stop" : "Build";
     if (build.label.textContent !== word) {
       build.label.textContent = word;
-      build.disc.replaceChildren(icon(state.carrying ? "close" : "build", state.carrying ? 34 : 39));
+      // Its painted picture says the word too: "STOP" with a red cross.
+      paintDisc(build.disc, state.carrying ? "stop" : "build");
     }
     build.element.title = state.carrying
       ? "Put the building down without building it (Esc)"

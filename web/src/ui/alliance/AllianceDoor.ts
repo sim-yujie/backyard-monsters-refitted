@@ -1,6 +1,6 @@
 import type { AllianceApi } from "@/api/alliance";
 import { setAllianceOpener, type AllianceFocus, type AllianceTab } from "@/game/alliance/allianceView";
-import { gameIconUrl } from "@/ui/gameIcon";
+import { paintDockButton } from "@/ui/yard/dockArt";
 import { make } from "@/ui/friends/rows";
 import { AllianceWindow } from "./AllianceWindow";
 
@@ -51,12 +51,8 @@ export class AllianceDoor {
     this.button.setAttribute("aria-haspopup", "dialog");
     this.button.title = ALLIANCE_DOOR_TEXT.title;
     const disc = make("span", "yard-dock__disc");
-    const picture = make("img", "yard-dock__picture");
-    picture.src = gameIconUrl("alliance", 64);
-    picture.alt = "";
-    picture.decoding = "async";
-    picture.draggable = false;
-    disc.append(picture);
+    // Its painted picture, the name on its nameplate (dockArt.ts).
+    paintDockButton(this.button, disc, "alliance");
     this.button.append(disc, make("span", "yard-dock__label", ALLIANCE_DOOR_TEXT.label));
     this.button.addEventListener("click", () => this.toggle());
     this.button.hidden = true;

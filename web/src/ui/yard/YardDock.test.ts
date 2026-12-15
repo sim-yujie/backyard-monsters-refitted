@@ -284,14 +284,46 @@ describe("YardDock", () => {
     expect(onClick).toHaveBeenCalledOnce();
   });
 
+  it("paints every button's name in its picture, keeping the word for screen readers (owner, 15 Dec 2026)", () => {
+    const { binding } = fakeBinding(MAIN_YARD, vi.fn());
+    dock = new YardDock(options).mount(document.body);
+    dock.bind(binding);
+    for (const name of ["map", "layout", "monsters", "build", "more"]) {
+      const disc = button(name).querySelector<HTMLElement>(".yard-dock__disc")!;
+      expect(button(name).classList.contains("yard-dock__button--painted"), name).toBe(true);
+      expect(disc.dataset["art"], name).toBe(name);
+      // No line icon or loose picture left in the disc: only the badge may be.
+      expect([...disc.children].every((child) => child.classList.contains("yard-dock__badge")), name).toBe(true);
+      expect(button(name).querySelector(".yard-dock__label")!.textContent, name).not.toBe("");
+    }
+    const core = collect().querySelector<HTMLElement>(".yard-collect__core")!;
+    expect(collect().classList.contains("yard-collect--painted")).toBe(true);
+    expect(core.dataset["art"]).toBe("collect");
+    // The amount stays real text on the painted face.
+    expect(core.querySelector(".yard-collect__amount")).not.toBeNull();
+  });
+
+  it("paints a visit's Home and Attack too, and a dock button another package adds", () => {
+    dock = new YardDock({ onMap: vi.fn(), onHome: vi.fn(), onAttack: vi.fn() }).mount(document.body);
+    expect(button("home").querySelector<HTMLElement>(".yard-dock__disc")!.dataset["art"]).toBe("home");
+    expect(button("attack").querySelector<HTMLElement>(".yard-dock__disc")!.dataset["art"]).toBe("attack");
+    // A name without a painted picture keeps its own art and its sign.
+    const other = dockButton("inferno-portal", "Portal", document.createElement("img"), vi.fn());
+    expect(other.element.classList.contains("yard-dock__button--painted")).toBe(false);
+    expect(other.disc.querySelector("img")).not.toBeNull();
+  });
+
   it("turns Build into Stop while a building is in hand", () => {
     dock = new YardDock(options).mount(document.body);
     dock.setBuild({ disabled: false, carrying: true, open: true });
     expect(button("build").querySelector(".yard-dock__label")!.textContent).toBe("Stop");
+    // Its painted picture says STOP too (owner, 15 Dec 2026: the names are in the art).
+    expect(button("build").querySelector<HTMLElement>(".yard-dock__disc")!.dataset["art"]).toBe("stop");
     expect(button("build").getAttribute("aria-expanded")).toBe("true");
     expect(button("build").title).toMatch(/without building it/);
     dock.setBuild({ disabled: false, carrying: false, open: false });
     expect(button("build").querySelector(".yard-dock__label")!.textContent).toBe("Build");
+    expect(button("build").querySelector<HTMLElement>(".yard-dock__disc")!.dataset["art"]).toBe("build");
     expect(button("build").getAttribute("aria-expanded")).toBe("false");
   });
 

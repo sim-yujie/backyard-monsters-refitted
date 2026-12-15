@@ -1,0 +1,17 @@
+# The painted HUD buttons (15 Dec, style B stamped rim): keep what rebuilds them (make.py reads the Codex
+# sheets r2 (bases), i1-i3 (icons); r1 was the first, narrower band), their
+# prompts, the reference sheets made for Codex, the scripts and the side-by-side rows. The built buttons
+# (out/) are the game's files in web/public/ui/dock.
+!*.txt
+!*.mjs
+!*/sheet.png
+!refs/approved-c.png
+!refs/approved-b.png
+!refs/previous-kit.png
+!refs/icons-today.png
+!refs/icons-set.png
+!refs/bases.png
+!sheets/*.png
+out/
+__pycache__/
+*.out

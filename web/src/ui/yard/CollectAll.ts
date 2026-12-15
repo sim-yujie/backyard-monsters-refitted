@@ -12,6 +12,7 @@ import type { YardActionResult, YardUiBinding } from "@/game/yard/YardStore";
 import type { Notices } from "@/ui/maproom/Notices";
 import { formatAmount, formatCompact } from "@/ui/format";
 import { icon } from "@/ui/icons";
+import { paintDisc } from "./dockArt";
 import { RESOURCE_NAMES, resourceAmount, resourceRealm } from "@/ui/resourceIcon";
 
 /**
@@ -189,6 +190,10 @@ export class CollectAll {
     this.amount = document.createElement("span");
     this.amount.className = "yard-collect__amount";
     core.append(this.icons, this.amount);
+    // The painted face with "COLLECT ALL" on its nameplate (dockArt.ts); the
+    // amount stays real text over it, the fill ring round it.
+    paintDisc(core, "collect");
+    this.element.classList.add("yard-collect--painted");
     ring.append(core);
     const label = document.createElement("span");
     label.className = "yard-collect__label";

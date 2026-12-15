@@ -42,11 +42,11 @@ describe("ReportsDoor", () => {
     door.destroy();
   });
 
-  it("shows a moderator the button with the monster picture and the open count", async () => {
+  it("shows a moderator the button with the painted monster and the open count", async () => {
     const door = new ReportsDoor({ container: document.body, api: api(true, 5), pollMs: 0 });
     await settle();
     expect(door.button.hidden).toBe(false);
-    expect(door.button.querySelector<HTMLImageElement>(".yard-dock__picture")!.getAttribute("src")).toBe("/assets/popups/military.png");
+    expect(door.button.querySelector<HTMLElement>(".yard-dock__disc--painted")!.dataset["art"]).toBe("reports");
     const badge = door.button.querySelector<HTMLElement>(".yard-dock__badge")!;
     expect(badge.hidden).toBe(false);
     expect(badge.textContent).toBe("5");

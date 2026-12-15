@@ -1,0 +1,25 @@
+Generate an image using your image generation tool (one image only, do not make variations or extra files).
+
+We are painting the round HUD buttons of our mobile/web game Backyard Monsters Revamped. Each button is built by script from a shared painted BASE (bases.png: an empty disc face with a nameplate below it, Modern look left, Classic look right) plus a painted ICON placed on the empty face, plus the name on the plate. This sheet holds ICONS ONLY (no discs, no plates, no words).
+
+The attached images:
+- bases.png: the bases the icons will sit on (dark slate-blue face in Modern, warm brown face in Classic). The icons must read clearly on both.
+- approved-c.png: the owner-approved buttons (Map, Build, More). Its folded treasure map, hammer and studs/pearls show the exact icon style wanted: chunky, simple, painted, a few big readable shapes, soft bevel, light from the upper left, a thin dark edge so it reads on the dark face.
+- icons-today.png: the game's REAL painted icons that players know today (Friends, Monsters, Goals, Defences, Mail, Alliance, Reports, Daydream, ...). Where a cell below says "as today's", keep that icon's motif and colours so players recognise it, repainted in the same style as the approved map and hammer so all icons are one set.
+- icons-set.png: icons of this set already painted; match them exactly.
+- ref-modern.png: the Modern look's real painted UI pieces (materials: worn steel, scrap metal, bone).
+
+Canvas 1536x1024 split into 4 columns x 2 rows of equal 384x512 cells. One icon centred in each cell, each icon about 260 px across at its widest (all icons the SAME visual size and weight, like one icon set), nothing touching a cell edge. Icons are seen from the front, no perspective tilt beyond what is named.
+
+This sheet continues an icon set already painted (icons-set.png: its eight icons are the style to match exactly: same outline, light, finish and size).
+Cells, row 1 left to right, then row 2:
+1. HOME (back to your own yard): a small cosy wooden hut with a red roof and a little chimney, front view.
+2. ATTACK: two crossed steel swords with wooden grips, blades up.
+3. KITS (ready-made yard layouts): an open wooden crate with a rolled blue blueprint standing out of it.
+4. to 8. EMPTY: plain magenta, nothing in these cells.
+
+Consistency (very important): one icon SET by one artist: the same outline weight, the same light from the upper left, the same soft matte painted finish, the same saturation, the same size. Restrained, hand-made game art: matte with modest highlights, few big readable parts; they will be shown about 36 px wide on a phone, so shapes must be bold and simple. NOT the over-shiny, over-detailed "generated" finish: no glossy plastic sheen, no tiny noisy details, no sparkles, no glow, no neon, no drop shadow, no ground. No text or letters anywhere.
+
+The whole sheet on a flat solid magenta (#FF00FF) background (no magenta or pink inside any icon), no grid lines, no labels, no frame.
+Save the final PNG as sheet.png in the current working directory.
+

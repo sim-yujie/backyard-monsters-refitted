@@ -1,0 +1,5 @@
+
+STYLE OF THE NAME: A NAMEPLATE BUILT INTO THE DISC.
+The button stays a clean circle, but its lower part is a nameplate fused into the disc: a straight horizontal edge cuts across the circle at about 64% of its height, and the segment below it is a flat plate (its top edge straight, its bottom following the round rim), like a porthole with a name plate set into its lower segment. The rim runs round the whole circle, plate included. The icon sits in the disc face above the plate.
+- Modern (row 1): the plate is yellow riveted scrap metal (a small rivet at each end, worn chipped paint), set into the steel rim. Lettering near-black brown (#2c1a04).
+- Classic (row 2): the plate is the cream parchment of ref-classic.png's tab, with a thin dark-brown edge line between plate and disc face. Lettering dark brown (#3a1c00), with a faint light edge.
