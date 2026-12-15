@@ -924,9 +924,17 @@
   }
 }
 
-/* Wider docks (a tablet, a PC, a phone on its side): a picked player's strip
-   is one row, their name and then the four pictures, as tall as the input. */
+/* The level stamp keeps 2px clear of a one-row line's edge where there is room. */
 @media (min-width: 621px) {
+  :root section.chat-box.chat-box--ticker .chat-line {
+    min-height: 31px;
+  }
+}
+
+/* A phone on its side, where the dock is short: a picked player's strip is
+   one row, their name and then the four pictures, about as tall as the input.
+   (Elsewhere the name has its own row, so a long one is not cut.) */
+@media (min-width: 621px) and (max-height: 500px) {
   :root section.chat-box.chat-box--ticker .chat-box__player {
     flex-wrap: nowrap;
     padding: 4px 48px 4px 10px;
@@ -960,11 +968,6 @@
     top: 50%;
     right: 46px;
     transform: translateY(-50%);
-  }
-
-  /* The level stamp keeps 2px clear of a one-row line's edge. */
-  :root section.chat-box.chat-box--ticker .chat-line {
-    min-height: 31px;
   }
 }
 
