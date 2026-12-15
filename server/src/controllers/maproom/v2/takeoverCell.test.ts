@@ -1,4 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { recordSightAlliances } from "../../../testing/sightAllianceMarks.js";
+import { setLiveMarkSink } from "../../../services/maproom/live/liveMarks.js";
 import {
   memoryWelcomeStore,
   MR2_WELCOME_SECONDS,
@@ -453,24 +455,22 @@ describe("takeoverCell achievements (#204)", () => {
  * issue #329, #330 WP1's named gaps; a wild camp has no previous owner).
  */
 describe("sight cache invalidation (#329, #330 WP1)", () => {
-  test("one takeover revokes both owners' current, old and in-flight alliance sight", async () => {
+  test("one takeover tells both owners' alliances, and drops both own caches", async () => {
     allianceOf.set(OWNER, 99);
+    const allies = recordSightAlliances();
     expect((await run({ baseid: OUTPOST }, 42)).ok).toBe(true);
-    for (const id of [42, 99]) {
-      for (const suffix of ["", ":old", ":build"]) expect(delCalls).toContain(`sight:ally:${id}${suffix}`);
-      expect(delCalls).not.toContain(`sight:ally:${id}:lock`);
-    }
+    expect(allies.sort()).toEqual([42, 99]);
+    // The union is in memory since patch 11.8: no alliance key in Redis is dropped (that would read it whole).
+    expect(delCalls.filter((key) => key.startsWith("sight:ally:"))).toEqual([]);
     for (const id of [TAKER, OWNER]) expect(delCalls).toContain(`sight:${id}`);
   });
 
-  test("the taker's own cache drops; their alliance's too, if they have one", async () => {
+  test("the taker's own cache drops; their alliance is told too, if they have one", async () => {
+    const allies = recordSightAlliances();
     expect((await run({ baseid: OUTPOST }, 42)).ok).toBe(true);
 
     expect(delCalls).toContain(`sight:${TAKER}`);
-    expect(delCalls).toContain("sight:ally:42");
-    expect(delCalls).toContain("sight:ally:42:old");
-    expect(delCalls).toContain("sight:ally:42:build");
-    expect(delCalls).not.toContain("sight:ally:42:lock");
+    expect(allies).toEqual([42]);
   });
 
   test("a taker with no alliance drops only their own cache", async () => {
@@ -480,15 +480,14 @@ describe("sight cache invalidation (#329, #330 WP1)", () => {
     expect(delCalls.some((key) => key.startsWith("sight:ally:"))).toBe(false);
   });
 
-  test("the previous owner's own cache drops; their alliance's too, if they have one", async () => {
+  test("the previous owner's own cache drops; their alliance is told too, if they have one", async () => {
     allianceOf.set(OWNER, 99);
+    const allies = recordSightAlliances();
 
     expect((await run({ baseid: OUTPOST })).ok).toBe(true);
 
     expect(delCalls).toContain(`sight:${OWNER}`);
-    expect(delCalls).toContain("sight:ally:99");
-    expect(delCalls).toContain("sight:ally:99:old");
-    expect(delCalls).toContain("sight:ally:99:build");
+    expect(allies).toEqual([99]);
   });
 
   test("taking an unowned wild camp drops only the taker's cache", async () => {
@@ -667,3 +666,5 @@ describe("takeoverCell: Monster Madness points", () => {
     expect(progress.rows.size).toBe(0);
   });
 });
+
+afterEach(() => setLiveMarkSink(null));

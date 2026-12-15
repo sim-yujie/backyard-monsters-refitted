@@ -5,6 +5,7 @@ import { siegeData } from "@/game/combat/rules/siege";
 import { SIEGE_LAB_TYPE } from "@/game/yard/jobs";
 import { championEntry } from "@/game/yard/championCatalogue";
 import { typeName } from "@/game/yard/planner/summary";
+import type { YardKind } from "@/game/yard/buildingCostData";
 import { formatAmount } from "@/ui/format";
 import { attackStatsRow } from "@/ui/attackNotice";
 import { RESOURCE_KEYS, RESOURCE_NAMES, type ResourceRealm } from "@/ui/resourceIcon";
@@ -251,7 +252,7 @@ const refundLabel = (detail: Record<string, unknown>): string => {
   return parts.length > 0 ? `${parts.join(", ")} refunded` : "nothing refunded (your storage is full)";
 };
 
-const labelOf = (job: CompletedJob): JobNoticeItem => {
+const labelOf = (job: CompletedJob, yard: YardKind = "main"): JobNoticeItem => {
   if (job.kind === RADIO_REMOVED) return { label: refundLabel(job.detail), buildingId: null };
   if (job.kind === MAP_ROOM_ADDED) {
     return { label: "Map Room", buildingId: typeof job.id === "number" ? job.id : null };
@@ -307,7 +308,7 @@ const labelOf = (job: CompletedJob): JobNoticeItem => {
     };
   }
   const buildingId = typeof job.id === "number" ? job.id : null;
-  const name = job.t === null ? String(job.id) : typeName(job.t);
+  const name = job.t === null ? String(job.id) : typeName(job.t, yard);
   const detail = job.detail as { level?: unknown; fort?: unknown; rune?: unknown };
   const level = typeof detail.level === "number" ? detail.level : null;
   const fort = typeof detail.fort === "number" ? detail.fort : null;
@@ -326,7 +327,7 @@ const labelOf = (job: CompletedJob): JobNoticeItem => {
  * One answer's `completed` list as groups: grouped by kind in the order each
  * kind first appears, the jobs in each in the order they finished.
  */
-export const groupCompletedJobs = (completed: readonly CompletedJob[]): JobNoticeGroup[] => {
+export const groupCompletedJobs = (completed: readonly CompletedJob[], yard: YardKind = "main"): JobNoticeGroup[] => {
   const starters = completed.filter((job) => job.kind === STARTER_BASE).map(starterGroup);
   const notices = completed.filter(isServerNotice).map(serverNoticeGroup);
   const hatches = completed.filter((job) => job.kind === CHAMPION_HATCH).map(championHatchGroup);
@@ -337,7 +338,7 @@ export const groupCompletedJobs = (completed: readonly CompletedJob[]): JobNotic
     const kind =
       job.kind === "fortify" && typeof (job.detail as { rune?: unknown }).rune === "number" ? "rune" : job.kind;
     const items = byKind.get(kind) ?? [];
-    items.push(labelOf(job));
+    items.push(labelOf(job, yard));
     byKind.set(kind, items);
   }
   const sumOf = (kind: string): number =>
@@ -413,15 +414,16 @@ export type JobLineKind = "jobs" | "away";
  * A notification's plain text: an `away` one as {@link awayNoticeText}, a
  * `jobs` one as its group (its sentences joined, should it hold several).
  */
-export const jobLineText = (kind: JobLineKind, completed: readonly CompletedJob[]): string => {
-  const groups = groupCompletedJobs(completed);
+export const jobLineText = (kind: JobLineKind, completed: readonly CompletedJob[], yard: YardKind = "main"): string => {
+  const groups = groupCompletedJobs(completed, yard);
   return kind === "away" ? awayNoticeText(groups) : sentences(groups.map(noticeText));
 };
 
 /**
  * A notification as a line of text with every building in it a button that
  * calls `select` with its id, or plain text when `select` is null (a building
- * in another yard than the one open). Worded as {@link jobLineText}, except
+ * in another yard than the one open); its buildings named as `yard`'s (an
+ * Inferno yard's have their own names). Worded as {@link jobLineText}, except
  * that an attack notice with its numbers comes first, on lines of its own:
  * "Bramble attacked your yard", then the damage and loot as icons.
  */
@@ -429,8 +431,9 @@ export const jobLine = (
   kind: JobLineKind,
   completed: readonly CompletedJob[],
   select: ((buildingId: number) => void) | null,
+  yard: YardKind = "main",
 ): HTMLElement => {
-  const all = groupCompletedJobs(completed);
+  const all = groupCompletedJobs(completed, yard);
   const attacks = all.filter((group) => group.attack !== undefined);
   const groups = all.filter((group) => group.attack === undefined);
   const line = document.createElement("span");

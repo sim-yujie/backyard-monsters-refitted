@@ -348,13 +348,15 @@ describe("the Events tab's posters", () => {
 });
 
 describe("the Events tab", () => {
-  it("on an outpost (no events plugin there): one poster that goes to the main yard; on the main yard, nothing", () => {
+  it.each(["outpost", "inferno"])("on an %s (no events plugin there): one poster that goes to the main yard; on the main yard, nothing", (kind) => {
     const openYard = vi.fn();
     const ctx = ctxOf();
-    const outpost = { ...ctx, mounts: { ...ctx.mounts, store: { kind: "outpost" }, scene: { openYard } } } as unknown as typeof ctx;
-    const posters = eventsTab.posters(outpost);
+    const away = { ...ctx, mounts: { ...ctx.mounts, store: { kind }, scene: { openYard } } } as unknown as typeof ctx;
+    const posters = eventsTab.posters(away);
     expect(posters.map((one) => one.id)).toEqual(["events-main-yard"]);
-    press(posters[0]!.build(outpost), "Go to main yard");
+    const body = posters[0]!.build(away);
+    expect(body.textContent).toContain("On your main yard");
+    press(body, "Go to main yard");
     expect(openYard).toHaveBeenCalledWith(expect.objectContaining({ kind: "main" }));
     resetEventsTab();
     const main = { ...ctx, mounts: { ...ctx.mounts, store: { kind: "main" } } } as unknown as typeof ctx;

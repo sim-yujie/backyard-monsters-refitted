@@ -9,6 +9,7 @@ import { catchUpLockedYard } from "../../controllers/yard/yardAction.js";
 import { isAttackActive } from "../base/isAttackActive.js";
 import { ownYardsInReach } from "../maproom/v2/ownYardsInReach.js";
 import type { CellCoords } from "../maproom/v2/rangeCheck.js";
+import { gaveAny, isShieldUp, spendOrder } from "../maproom/v2/shieldedYards.js";
 import {
   countsOf,
   flungPerYard,
@@ -121,11 +122,14 @@ export const catchUpArmiesForAttack = async ({
   defender,
   cell,
   mapversion,
+  keepShields = false,
 }: {
   user: User;
   defender: Save;
   cell: CellCoords | null;
   mapversion?: MapRoomVersion;
+  /** Leave outposts whose shield is up out of the roster (desk card pvp-war1, `shieldedYards.ts`). */
+  keepShields?: boolean;
 }): Promise<{
   defender: Save;
   entryHoused: EntryHoused | undefined;
@@ -177,6 +181,8 @@ export const catchUpArmiesForAttack = async ({
       saveuserid: user.userid,
     });
     for (const outpost of outposts) {
+      // A shielded outpost the attack is to leave alone: nothing can be flung from it.
+      if (keepShields && isShieldUp(outpost.protected, now)) continue;
       if (isAttackActive(outpost)) {
         entryHoused[outpost.baseid] = countsOf(catchUpArmyRow(outpost, userSave, now).monsters?.housed);
         continue;
@@ -199,8 +205,13 @@ export interface SentCell {
 /**
  * The attack save that ends an attack: takes the flung monsters out of the
  * attacker's yards, each caught up to now first (`attackRoster.ts`). The
- * client's blobs are never written. Yards are the save's own-yard entries, in
- * its order, scoped to the attacker; with none, the yards recorded at entry.
+ * client's blobs are never written. Yards are the ones the attack session
+ * recorded at entry (the server's own list, never the client's: a yard the
+ * save names that the attack could not fling from gives nothing and keeps its
+ * shield); without a session record, the save's own-yard entries, scoped to
+ * the attacker. They are spent main yard first, then the outposts without a
+ * shield, then shielded ones, and only a yard that gave a monster loses its
+ * shield (owner, 15 Dec 2026, desk card pvp-war1, `shieldedYards.ts`).
  *
  * @param userSave - The attacker's main save (written by the caller's flush).
  * @param entries - The save's `monsterupdate` entries.
@@ -226,14 +237,14 @@ export const settleAttackArmies = async ({
   now: number;
 }): Promise<QuestEvents> => {
   const sent: Record<string, Counts> = {};
-  const order: string[] = [];
+  const listed: string[] = [];
   for (const entry of entries) {
     const baseid = String(entry.baseid);
-    if (order.includes(baseid)) continue;
-    order.push(baseid);
+    if (listed.includes(baseid)) continue;
+    listed.push(baseid);
     sent[baseid] = countsOf(entry.m?.housed);
   }
-  if (order.length === 0) order.push(...Object.keys(entryHoused ?? {}));
+  const order = entryHoused ? Object.keys(entryHoused) : listed;
 
   const others = order.filter((baseid) => baseid !== userSave.baseid);
   const found =
@@ -242,9 +253,14 @@ export const settleAttackArmies = async ({
       : await postgres.em.find(Save, { baseid: { $in: others }, saveuserid: userSave.saveuserid });
   const byBaseid = new Map(found.map((row) => [row.baseid, row]));
 
-  const rows = order
-    .map((baseid) => (baseid === userSave.baseid ? userSave : byBaseid.get(baseid)))
-    .filter((row): row is Save => row !== undefined);
+  const rows = spendOrder(
+    order
+      .map((baseid) => (baseid === userSave.baseid ? userSave : byBaseid.get(baseid)))
+      .filter((row): row is Save => row !== undefined),
+    (row) => row.baseid,
+    userSave.baseid,
+    (baseid) => isShieldUp(byBaseid.get(baseid)?.protected, now)
+  );
 
   const armies = rows.map((row) => ({ row, army: catchUpArmyRow(row, userSave, now) }));
   const taken = flungPerYard({
@@ -258,8 +274,9 @@ export const settleAttackArmies = async ({
     row.monsters = subtractHoused(army.monsters, taken[row.baseid]);
     if (army.resources !== row.resources) row.resources = army.resources;
     if (row !== userSave) {
-      // As `updateMonsters` did: a yard that flung loses its protection.
-      row.protected = 0;
+      // As `updateMonsters` did: a yard that flung loses its protection; one
+      // that gave nothing keeps it (desk card pvp-war1).
+      if (gaveAny(taken[row.baseid])) row.protected = 0;
       postgres.em.persist(row);
     }
   }

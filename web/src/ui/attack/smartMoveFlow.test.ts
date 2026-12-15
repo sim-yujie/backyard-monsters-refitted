@@ -161,7 +161,7 @@ describe("Attack on a camp with smart moving", () => {
     await flush();
     sheet(modal)!.querySelector<HTMLButtonElement>(".smart-move__go")!.click();
     const outcome = await running;
-    expect(start).toHaveBeenCalledWith(expect.objectContaining({ baseid: "22913802230215" }), KEY);
+    expect(start).toHaveBeenCalledWith(expect.objectContaining({ baseid: "22913802230215" }), KEY, "keep");
     expect(outcome.kind).toBe("moved");
     const target = (outcome as { target: AttackTarget }).target;
     expect(target.load).toBeDefined();
@@ -193,8 +193,59 @@ describe("Attack on a camp with smart moving", () => {
     expect(confirm).toHaveBeenCalledTimes(2);
     answer(true);
     const outcome = await running;
-    expect(start).toHaveBeenCalledWith(expect.objectContaining({ baseid: "22913802230215" }), KEY);
+    expect(start).toHaveBeenCalledWith(expect.objectContaining({ baseid: "22913802230215" }), KEY, "keep");
     expect(outcome.kind).toBe("moved");
+  });
+
+  // Desk card pvp-war1 (owner, 15 Dec 2026).
+  it("moves that need the shielded outposts: the warning names them, and only its yes starts, with shields use", async () => {
+    const shielded = [{ baseid: NEAR, x: 230, y: 214, ends: 2_000_000_000 }];
+    const { modal, start, calls } = setup({ offer: async () => offer({ shielded }) });
+    let answer: (go: boolean) => void = () => {};
+    const warnShielded = vi.fn(() => new Promise<boolean>((resolve) => (answer = resolve)));
+    const attack = camp({
+      roster: roster({ sources: [{ baseid: NEAR, m: { housed: { C3: 5 }, space: 540 }, shield: { ends: 2_000_000_000, col: 230, row: 214 } }] }),
+    });
+    const running = smartMoveBeforeAttack({ modal, attack, calls, isOn: () => true, warnShielded, shield: { left: () => 0, confirm: vi.fn() } });
+    await flush();
+    const go = sheet(modal)!.querySelector<HTMLButtonElement>(".smart-move__go")!;
+    go.click();
+    await flush();
+    expect(warnShielded).toHaveBeenCalledWith(modal, [{ baseid: NEAR, col: 230, row: 214, ends: 2_000_000_000 }]);
+    answer(false);
+    await flush();
+    expect(start).not.toHaveBeenCalled();
+
+    go.click();
+    await flush();
+    answer(true);
+    const outcome = await running;
+    expect(start).toHaveBeenCalledWith(expect.objectContaining({ baseid: "22913802230215" }), KEY, "use");
+    // The shielded outpost may fling: it stays in the battle's roster.
+    expect((outcome as { target: AttackTarget }).target.roster.sources.map((source) => source.baseid)).toEqual([NEAR]);
+  });
+
+  it("moves that keep the shields: nothing asked, and the shielded outposts sit the battle out", async () => {
+    const SHIELDED = "22913802250209";
+    const { modal, start, calls } = setup();
+    const warnShielded = vi.fn(async () => true);
+    const attack = camp({
+      roster: roster({
+        monsters: { C3: 9 },
+        sources: [
+          { baseid: NEAR, m: { housed: { C3: 5 }, space: 540 } },
+          { baseid: SHIELDED, m: { housed: { C3: 4 } }, shield: { ends: 2_000_000_000, col: 250, row: 209 } },
+        ],
+      }),
+    });
+    const running = smartMoveBeforeAttack({ modal, attack, calls, isOn: () => true, warnShielded, shield: { left: () => 0, confirm: vi.fn() } });
+    await flush();
+    sheet(modal)!.querySelector<HTMLButtonElement>(".smart-move__go")!.click();
+    const target = ((await running) as { target: AttackTarget }).target;
+    expect(warnShielded).not.toHaveBeenCalled();
+    expect(start).toHaveBeenCalledWith(expect.anything(), KEY, "keep");
+    expect(target.roster.sources.map((source) => source.baseid)).toEqual([NEAR]);
+    expect(target.roster.monsters).toEqual({ C3: 5, C4: 20 });
   });
 
   it("Move & attack without a shield asks nothing", async () => {
@@ -246,7 +297,7 @@ describe("Attack on a camp with smart moving", () => {
     expect(sheet(modal)!.querySelector(".smart-move__error")?.textContent).toBe(MOVES_CHANGED);
     expect(sheet(modal)!.querySelector(".repeat-prompt__yard-name")?.textContent).toBe("Main yard");
     sheet(modal)!.querySelector<HTMLButtonElement>(".smart-move__go")!.click();
-    expect(start).toHaveBeenLastCalledWith(expect.anything(), `${HOME}>${NEAR}:C4=20`);
+    expect(start).toHaveBeenLastCalledWith(expect.anything(), `${HOME}>${NEAR}:C4=20`, "keep");
   });
 
   it("the yards changed and nothing is left to move: said, Skip still there", async () => {

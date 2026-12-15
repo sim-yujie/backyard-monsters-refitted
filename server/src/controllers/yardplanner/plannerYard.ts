@@ -95,7 +95,7 @@ export const onPlannerYard = async <T>(
     postgres.em.persist(save);
     await postgres.em.flush();
     emitLevelChange(user.userid, user.username, playerLevelOf(save));
-    await invalidateSightIfFlingerClockChanged(user, flingerBefore, flingerClockOf(save, now));
+    await invalidateSightIfFlingerClockChanged(user, flingerBefore, flingerClockOf(save, now), save.baseid);
     return result;
   }
 
@@ -112,10 +112,10 @@ export const onPlannerYard = async <T>(
     // action's does (`runYardAction`).
     if (yard.inferno) syncInfernoCap(yard.main, yard.inferno);
     await tx.flush();
-    return { batchResult, flingerBefore, flingerAfter: flingerClockOf(yard.save, now) };
+    return { batchResult, flingerBefore, flingerAfter: flingerClockOf(yard.save, now), flingerYard: yard.save.baseid };
   }));
 
-  await invalidateSightIfFlingerClockChanged(user, result.flingerBefore, result.flingerAfter);
+  await invalidateSightIfFlingerClockChanged(user, result.flingerBefore, result.flingerAfter, result.flingerYard);
   return result.batchResult;
 };
 
@@ -130,10 +130,11 @@ export const onPlannerYard = async <T>(
 const invalidateSightIfFlingerClockChanged = async (
   user: User,
   before: FlingerClock | undefined,
-  after: FlingerClock | undefined
+  after: FlingerClock | undefined,
+  yard: string | undefined,
 ): Promise<void> => {
   const sightService = await import("../../services/maproom/sight/sightService.js");
-  await sightService.invalidateSightIfFlingerClockChanged(user, before, after);
+  await sightService.invalidateSightIfFlingerClockChanged(user, before, after, yard);
 };
 
 /**

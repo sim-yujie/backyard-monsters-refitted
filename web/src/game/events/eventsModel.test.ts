@@ -181,6 +181,16 @@ describe("shortAmount", () => {
     expect(shortAmount(2_000_000)).toBe("2M");
     expect(shortAmount(25)).toBe("25");
   });
+
+  it("names billions B and trillions T, never 1100M (owner, 15 Dec 2026)", () => {
+    expect(shortAmount(999_900_000)).toBe("999.9M");
+    expect(shortAmount(1_000_000_000)).toBe("1B");
+    expect(shortAmount(1_100_000_000)).toBe("1.1B");
+    expect(shortAmount(1_150_000_000)).toBe("1.1B");
+    expect(shortAmount(12_500_000_000)).toBe("12.5B");
+    expect(shortAmount(42_300_000_000)).toBe("42.3B");
+    expect(shortAmount(2_500_000_000_000)).toBe("2.5T");
+  });
 });
 
 describe("the Krallen Hunt", () => {

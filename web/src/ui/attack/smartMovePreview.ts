@@ -2,6 +2,7 @@ import type { YardLabel, YardMove } from "@/api/autoAttack";
 import type { SmartMoveResponse } from "@/api/smartMove";
 import type { AttackRoster } from "@/game/attack/attackTarget";
 import { confirmAttackWindow } from "./AttackWindow";
+import { confirmUseShieldedOutposts } from "./ShieldedOutpostsWarning";
 import { SmartMoveSheet, smartMoveNote } from "./smartMoveSheet";
 
 /**
@@ -74,7 +75,22 @@ const ROSTER: AttackRoster = {
   resources: { r1: 60_000_000, r2: 60_000_000, r3: 60_000_000, r4: 60_000_000 },
 };
 
-export const SMART_MOVE_STATES = ["moves8", "moves2", "short-note", "room-note"] as const;
+/** The busiest army the shielded outposts' line sits over: eight kinds and the champion. */
+const ROSTER_BUSY: AttackRoster = {
+  ...ROSTER,
+  monsters: { C1: 160, C3: 1_390, C5: 180, C6: 12, C8: 90, C10: 60, C12: 40, C14: 100 },
+  levels: { C1: 6, C3: 6, C5: 5, C6: 4, C8: 3, C10: 2, C12: 1, C14: 1 },
+};
+
+/** Six shielded outposts: four rows and "+2 more" (desk card pvp-war1). */
+const SHIELDED = [0, 1, 2, 3, 4, 5].map((index) => ({
+  baseid: out(index),
+  col: YARDS[out(index)]!.x,
+  row: YARDS[out(index)]!.y,
+  ends: Math.floor(Date.now() / 1000) + 8 * 3600 - index * 1_700,
+}));
+
+export const SMART_MOVE_STATES = ["moves8", "moves2", "short-note", "room-note", "shields-kept", "shielded-warning"] as const;
 export type SmartMoveState = (typeof SMART_MOVE_STATES)[number];
 
 /** Opens smart moving in `state` in `modal`; returns a function that closes it. */
@@ -87,8 +103,12 @@ export const previewSmartMove = (modal: HTMLElement, state: SmartMoveState = "mo
     });
     return () => sheet.close();
   }
+  if (state === "shielded-warning") {
+    void confirmUseShieldedOutposts(modal, SHIELDED);
+    return () => modal.querySelector<HTMLButtonElement>(".shielded-outposts-dialog [aria-label='Close']")?.click();
+  }
   const note = smartMoveNote(
-    state === "short-note"
+    state === "short-note" || state === "shields-kept"
       ? offerOf({
           verdict: "short",
           moves: [],
@@ -107,6 +127,11 @@ export const previewSmartMove = (modal: HTMLElement, state: SmartMoveState = "mo
           noRoom: { need: 1_000, free: [{ baseid: NEAR_2, free: 40 }, { baseid: NEAR, free: 120 }] },
         }),
   );
-  void confirmAttackWindow(modal, { name: "Kozu", kind: "wild", roster: ROSTER }, { note });
+  // The shielded outposts' line under the note, over the busiest army (desk card pvp-war1).
+  const shields = state === "shields-kept";
+  void confirmAttackWindow(modal, { name: "Kozu", kind: "wild", roster: shields ? ROSTER_BUSY : ROSTER }, {
+    note,
+    ...(shields ? { shieldsKept: 12 } : {}),
+  });
   return () => modal.querySelector<HTMLButtonElement>(".attack-window [aria-label='Close']")?.click();
 };

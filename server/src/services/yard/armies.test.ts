@@ -326,6 +326,122 @@ describe("settleAttackArmies (Slimeattikus hatch quest, 17 Nov 2026)", () => {
   });
 });
 
+describe("shielded outposts and an attack's sources (desk card pvp-war1, owner 15 Dec 2026)", () => {
+  const HOUR = 3600;
+
+  test("an attack started with keepShields leaves a shielded outpost in reach out of its roster", async () => {
+    nearOutpost.protected = now() + 8 * HOUR;
+
+    const { entryHoused } = await catchUpArmiesForAttack({
+      user: user(),
+      defender: defenderMain as never,
+      cell: { x: 241, y: 208 },
+      mapversion: MapRoomVersion.V2,
+      keepShields: true,
+    });
+
+    expect(entryHoused).toEqual({ "2000241207": { C1: 14 } });
+    expect(persisted).not.toContain(nearOutpost);
+  });
+
+  test("without keepShields the shielded outpost is in the roster as before", async () => {
+    nearOutpost.protected = now() + 8 * HOUR;
+    const all = await catchUpArmiesForAttack({
+      user: user(),
+      defender: defenderMain as never,
+      cell: { x: 241, y: 208 },
+      mapversion: MapRoomVersion.V2,
+    });
+    expect(Object.keys(all.entryHoused ?? {}).sort()).toEqual(["2000241207", "2000242207"]);
+  });
+
+  test("keepShields keeps an outpost whose shield has run out", async () => {
+    nearOutpost.protected = now() - 5;
+    const kept = await catchUpArmiesForAttack({
+      user: user(),
+      defender: defenderMain as never,
+      cell: { x: 241, y: 208 },
+      mapversion: MapRoomVersion.V2,
+      keepShields: true,
+    });
+    expect(Object.keys(kept.entryHoused ?? {}).sort()).toEqual(["2000241207", "2000242207"]);
+  });
+
+  const settle = (flung: Record<string, number>, entries = [attackerMain.baseid, nearOutpost.baseid]) =>
+    settleAttackArmies({
+      userSave: attackerMain as never,
+      // The client lists the shielded outpost first: the server's own order decides.
+      entries: [...entries].reverse().map((baseid) => ({ baseid, m: { housed: { C1: 10 } } })),
+      entryHoused: { [attackerMain.baseid]: { C1: 10 }, [nearOutpost.baseid]: { C1: 10 } },
+      logged: flung,
+      now: now(),
+    });
+
+  test("a shielded outpost the main yard's monsters covered for flings nothing and keeps its shield", async () => {
+    const shield = now() + 8 * HOUR;
+    nearOutpost.protected = shield;
+
+    await settle({ C1: 8 });
+
+    // 60 s on the main yard: 14 housed (10 at entry), 8 of them flung; the outpost gave none.
+    expect(attackerMain.monsters.housed).toEqual({ C1: 6 });
+    expect(nearOutpost.monsters.housed).toEqual({ C1: 12 });
+    expect(nearOutpost.protected).toBe(shield);
+  });
+
+  test("a shielded outpost is spent last, and loses its shield only once it gave a monster", async () => {
+    nearOutpost.protected = now() + 8 * HOUR;
+
+    await settle({ C1: 16 });
+
+    // The main yard gives the 10 it had at entry, the outpost the other 6 of its 12.
+    expect(attackerMain.monsters.housed).toEqual({ C1: 4 });
+    expect(nearOutpost.monsters.housed).toEqual({ C1: 6 });
+    expect(nearOutpost.protected).toBe(0);
+  });
+
+  test("an unshielded outpost is spent before a shielded one", async () => {
+    const shield = now() + 8 * HOUR;
+    const openOutpost = { ...yard(6, "2000243207", ATTACKER, 30), type: "outpost", academy: {} };
+    rows.push(openOutpost);
+    nearOutpost.protected = shield;
+
+    await settleAttackArmies({
+      userSave: attackerMain as never,
+      entries: [nearOutpost.baseid, openOutpost.baseid, attackerMain.baseid].map((baseid) => ({ baseid, m: { housed: { C1: 10 } } })),
+      entryHoused: {
+        [nearOutpost.baseid]: { C1: 10 },
+        [openOutpost.baseid]: { C1: 10 },
+        [attackerMain.baseid]: { C1: 10 },
+      },
+      logged: { C1: 20 },
+      now: now(),
+    });
+
+    expect(attackerMain.monsters.housed).toEqual({ C1: 4 });
+    expect(openOutpost.monsters.housed).toEqual({ C1: 2 });
+    expect(nearOutpost.monsters.housed).toEqual({ C1: 12 });
+    expect(nearOutpost.protected).toBe(shield);
+  });
+
+  test("a yard the client names that the attack did not record at entry gives nothing and keeps its shield", async () => {
+    const shield = now() + 8 * HOUR;
+    farOutpost.protected = shield;
+
+    await settleAttackArmies({
+      userSave: attackerMain as never,
+      entries: [farOutpost.baseid, attackerMain.baseid].map((baseid) => ({ baseid, m: { housed: { C1: 0 } } })),
+      entryHoused: { [attackerMain.baseid]: { C1: 10 } },
+      logged: { C1: 30 },
+      now: now(),
+    });
+
+    expect(farOutpost.monsters.housed).toEqual({ C1: 10 });
+    expect(farOutpost.protected).toBe(shield);
+    expect(persisted).not.toContain(farOutpost);
+  });
+});
+
 describe("armyQuestEvents / catchUpTransferYards", () => {
   test("a transfer's catch-up hands back both yards' hatches", () => {
     const hatched = catchUpTransferYards([attackerMain, nearOutpost] as never, attackerMain as never, now());

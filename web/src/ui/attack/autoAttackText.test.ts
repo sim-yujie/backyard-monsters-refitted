@@ -9,6 +9,7 @@ import {
   planMissedText,
   planSourceText,
   repeatRefusal,
+  SHIELDED_REPEAT_TEXT,
   shortfallText,
   yardName,
   yardPlace,
@@ -65,6 +66,12 @@ describe("autoAttackText", () => {
     expect(repeatRefusal(answer({ missing }))).toBe("Not enough monsters for that attack.");
     expect(repeatRefusal(answer({ missing }), "panel")).toBe("Missing monsters for that attack:");
     expect(repeatRefusal(answer({ missing, underAttack: true }), "panel")).toContain("attacking this camp");
+  });
+
+  it("refuses a plan only the shielded outposts could fling: Repeat never ends a shield (desk card pvp-war1)", () => {
+    const shielded = [{ baseid: "o", x: 242, y: 208, ends: 9_000 }];
+    expect(repeatRefusal(answer({ shielded }))).toBe(SHIELDED_REPEAT_TEXT);
+    expect(repeatRefusal(answer({ shielded: [] }))).toBeNull();
   });
 
   it("refuses a plan whose biggest fling is more than the Flinger holds now (patch 10.1)", () => {

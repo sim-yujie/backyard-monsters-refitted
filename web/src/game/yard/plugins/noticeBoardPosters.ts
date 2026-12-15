@@ -11,13 +11,10 @@ import { YARD_PLUGINS, type YardPlugin } from "../yardPlugins";
 registerEventsTab();
 registerNewsTab();
 
-export const noticeBoardPostersPlugin: YardPlugin = (mounts) => {
-  // Where the board is: the main yard and its outposts (the Events tab sends an outpost home).
-  if (mounts.store.kind !== "main" && mounts.store.kind !== "outpost") return;
-  return () => {
-    resetEventsTab();
-    resetNewsTab();
-  };
+// Where the board is: every own yard (the Events tab sends an outpost or the Inferno home).
+export const noticeBoardPostersPlugin: YardPlugin = () => () => {
+  resetEventsTab();
+  resetNewsTab();
 };
 
 YARD_PLUGINS.push(noticeBoardPostersPlugin);

@@ -51,7 +51,7 @@ describe("awayBatches", () => {
  * scan with `scan`.
  */
 const fakeEm = (
-  options: { unread?: number; fail?: boolean; rows?: unknown[]; muted?: string[]; scan?: unknown[] } = {},
+  options: { unread?: number; fail?: boolean; rows?: unknown[]; muted?: string[]; scan?: unknown[]; main?: unknown } = {},
 ) => {
   const calls: { method: string; args: unknown[] }[] = [];
   const record =
@@ -67,6 +67,7 @@ const fakeEm = (
     nativeUpdate: record("nativeUpdate"),
     count: record("count", () => options.unread ?? 0),
     find: record("find", () => options.rows ?? []),
+    findOne: record("findOne", () => options.main ?? null),
     getConnection: () => ({
       execute: record("execute", (sql) => {
         const text = String(sql);
@@ -151,6 +152,33 @@ describe("the routes", () => {
     const find = calls.find((call) => call.method === "find")!;
     expect(where(find)["userid"]).toBe(2505);
     expect(find.args[2]).toMatchObject({ limit: NOTIFICATION_LIMIT, orderBy: { created_at: "DESC", id: "DESC" } });
+  });
+
+  test("a row about the Inferno yard is marked inferno; an outpost's and the main yard's are not", async () => {
+    const created = new Date("2026-10-04T10:00:00Z");
+    const rows = [
+      { id: "9", kind: "jobs", baseid: "4400", jobs: [job("upgrade", 1)], read_at: null, created_at: created },
+      { id: "8", kind: "jobs", baseid: "3511", jobs: [job("upgrade", 2)], read_at: null, created_at: created },
+      { id: "7", kind: "jobs", baseid: null, jobs: [job("upgrade", 3)], read_at: null, created_at: created },
+    ];
+    const { em, calls } = fakeEm({ rows, main: { baseid_inferno: 4400 } });
+    const listed = (await listAnswer(em, user)).body.notifications as Record<string, unknown>[];
+    expect(listed.map((one) => [one["id"], one["inferno"]])).toEqual([
+      [9, true],
+      [8, undefined],
+      [7, undefined],
+    ]);
+    // The caller's own main row.
+    const findOne = calls.find((call) => call.method === "findOne")!;
+    expect(where(findOne)).toMatchObject({ userid: 2505, type: "main" });
+  });
+
+  test("a list about the main yard only reads no main row", async () => {
+    const created = new Date("2026-10-04T10:00:00Z");
+    const rows = [{ id: "7", kind: "jobs", baseid: null, jobs: [], read_at: null, created_at: created }];
+    const { em, calls } = fakeEm({ rows });
+    await listAnswer(em, user);
+    expect(calls.some((call) => call.method === "findOne")).toBe(false);
   });
 
   test("marking one read touches only the caller's row of that id", async () => {

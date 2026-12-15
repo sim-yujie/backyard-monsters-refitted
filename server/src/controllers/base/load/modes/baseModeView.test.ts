@@ -5,6 +5,8 @@ import { Save } from "../../../../database/models/save.model.js";
 import { WorldMapCell } from "../../../../database/models/worldmapcell.model.js";
 import { devConfig } from "../../../../config/GameConfig.js";
 import { matchesWhere } from "../../../../testing/matchesWhere.js";
+import type { HexShape } from "../../../../game-rules/maproom/range.js";
+import type { RevealedCell, SightSource } from "../../../../game-rules/maproom/sight.js";
 
 /**
  * `baseModeView`'s Map Room 2 fog of war gate (issue #330,
@@ -39,8 +41,17 @@ const redisStore = new Map<string, string>();
 const redis = { get: async (key: string) => redisStore.get(key) ?? null };
 
 mock.module("../../../../server.js", () => ({ postgres: { em }, redis }));
+// The gate asks the view's `zone` for a cell of the world and the lists otherwise; both answer from
+// the same controlled sight, through the real zone rule.
+const { zoneVisibility } = await import("../../../../services/maproom/sight/zoneVisibility.js");
+const asView = () => ({
+  sv: "",
+  zone: (x: number, y: number, width: number, height: number, shape: HexShape) =>
+    zoneVisibility(sight as unknown as { sources: SightSource[]; revealed: RevealedCell[] }, x, y, width, height, shape),
+});
 mock.module("../../../../services/maproom/sight/sightService.js", () => ({
-  getPlayerSight: async () => sight,
+  getPlayerSight: async () => ({ ...sight, ...asView() }),
+  getPlayerSightView: async () => asView(),
 }));
 
 const { baseModeView } = await import("./baseModeView.js");

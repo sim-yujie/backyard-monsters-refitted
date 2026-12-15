@@ -1,7 +1,9 @@
 import { Save } from "../../../database/models/save.model.js";
+import { recordSightAlliances } from "../../../testing/sightAllianceMarks.js";
+import { setLiveMarkSink } from "../../../services/maproom/live/liveMarks.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { incomeProjectionStandIn } from "../../../testing/incomeProjection.js";
-import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import type { Context } from "koa";
 
 /**
@@ -32,6 +34,8 @@ let removed: Row[];
 let voided: string[];
 let flushed: number;
 let sessions: Set<number>;
+/** Takeover grants by key (`takeoverGrantStore.ts`). */
+let grants: Map<string, string>;
 
 const outpostCell = (
   baseid: string,
@@ -98,6 +102,7 @@ mock.module("../../../server.js", () => ({
     },
   },
   redis: {
+    get: async (key: string) => grants.get(key) ?? null,
     del: async (key: string) => {
       delCalls.push(key);
       return 0;
@@ -178,6 +183,7 @@ beforeEach(() => {
   voided = [];
   flushed = 0;
   sessions = new Set();
+  grants = new Map();
   lockedRows = [];
   delCalls = [];
 });
@@ -309,6 +315,20 @@ describe("migrateBase, type=outpost", () => {
     untouched();
   });
 
+  // Desk card pvp-war1 (owner, 15 Dec 2026): no dodging the destroyer's takeover chance.
+  test("the outpost's 10-minute takeover chance still running: refused, nothing moves", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    grants.set("takeover-grant:900", JSON.stringify({ attackerid: THEM, basesaveid: 900, baseid: MY_OUTPOST, expiresAt: now + 300 }));
+    expect((await run({ baseid: MY_OUTPOST, shiny: "1500" })).reason).toBe("takeoverOpen");
+    untouched();
+  });
+
+  test("a takeover chance that has run out no longer holds the move", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    grants.set("takeover-grant:900", JSON.stringify({ attackerid: THEM, basesaveid: 900, baseid: MY_OUTPOST, expiresAt: now - 5 }));
+    expect((await run({ baseid: MY_OUTPOST, shiny: "1500" })).ok).toBe(true);
+  });
+
   test("the main yard's row is locked first, then the outpost's", async () => {
     await run({ baseid: MY_OUTPOST, shiny: "1500" });
     expect(lockedRows).toEqual([2526, 900]);
@@ -332,10 +352,11 @@ describe("migrateBase, type=outpost", () => {
     });
 
     test("...and their alliance's too, if they have one", async () => {
+      const allies = recordSightAlliances();
       const result = await run({ baseid: MY_OUTPOST, shiny: "1" }, { userid: ME, shiny_locked: false, alliance_id: 7 });
       expect(result.ok).toBe(true);
       expect(delCalls).toContain(`sight:${ME}`);
-      expect(delCalls).toContain("sight:ally:7");
+      expect(allies).toContain(7);
     });
 
     test("a refused relocate (another refusal reason) does not invalidate", async () => {
@@ -435,3 +456,5 @@ describe("migrateBase, type=random (Flash's lost-main-base gate, owner's answer 
     expect(moves).toEqual([]);
   });
 });
+
+afterEach(() => setLiveMarkSink(null));

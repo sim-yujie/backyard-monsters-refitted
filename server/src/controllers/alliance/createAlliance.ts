@@ -6,7 +6,7 @@ import { Alliance } from "../../database/models/alliance.model.js";
 import { User } from "../../database/models/user.model.js";
 import { postgres } from "../../server.js";
 import { CreateAllianceSchema } from "../../schemas/AllianceSchemas.js";
-import { addAllianceMember, lockMembership } from "../../services/alliance/membership.js";
+import { addAllianceMember, announceAllianceJoin, lockMembership } from "../../services/alliance/membership.js";
 import { getWorldMapVersion } from "../../services/maproom/knownWorlds.js";
 import { assertMayJoin, assertRejoinAllowed, GATE_SAVE_FIELDS, lockGateSave } from "../../services/alliance/joinGate.js";
 import { assertDescriptionAllowed, assertNameAllowed } from "../../services/alliance/textFilter.js";
@@ -84,6 +84,7 @@ export const createAlliance: KoaController = async (ctx) => {
       if (error instanceof UniqueConstraintViolationException) throw allianceNameTakenErr();
       throw error;
     });
+  await announceAllianceJoin(user.userid, alliance.id);
 
   ctx.status = Status.OK;
   ctx.body = {

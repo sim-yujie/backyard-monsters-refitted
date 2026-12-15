@@ -27,6 +27,8 @@ export interface EvidenceRow {
   summary: string;
   /** Newest first; only days the signal saw something. */
   days: EvidenceDay[];
+  /** Set when some or all of the row's data could not be read (patch 11.8): unknown, not clean. */
+  unavailable?: string;
 }
 
 export interface BanCandidate {

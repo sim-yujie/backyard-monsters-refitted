@@ -11,8 +11,21 @@ import { formatAmount, formatCompact, formatCountdown } from "@/ui/format";
  * phone set a day wrong still counts to the real end.
  */
 
-/** A figure for a small tile: "10K" for 10,000, "12.5K" for 12,500, "20" for 20. */
+/** Billions and trillions, biggest first: {@link shortAmount} names them so, never "1100M". */
+const BIG_UNITS: readonly (readonly [number, string])[] = [
+  [1_000_000_000_000, "T"],
+  [1_000_000_000, "B"],
+];
+
+/**
+ * A figure for a small tile: "10K" for 10,000, "12.5K" for 12,500, "20" for
+ * 20, and past a billion "1B", "1.1B", "12.5B" (owner, 15 Dec 2026: a weekly
+ * quest's 1.1B Goo read "1100M"), "2.5T": one decimal at most, rounded down.
+ */
 export const shortAmount = (value: number): string => {
+  for (const [unit, sign] of BIG_UNITS) {
+    if (value >= unit) return `${Math.floor(value / (unit / 10)) / 10}${sign}`;
+  }
   if (value >= 1_000 && value < 1_000_000 && value % 1_000 === 0) return `${value / 1_000}K`;
   if (value >= 1_000_000 && value % 1_000_000 === 0) return `${value / 1_000_000}M`;
   return formatCompact(value);

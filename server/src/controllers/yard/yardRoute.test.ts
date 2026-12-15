@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { recordSightAlliances } from "../../testing/sightAllianceMarks.js";
+import { setLiveMarkSink } from "../../services/maproom/live/liveMarks.js";
 import { LockMode } from "@mikro-orm/core";
 import type { Context } from "koa";
 import z from "zod";
@@ -114,11 +116,13 @@ describe("sight cache invalidation (#329, #330 WP1)", () => {
       }),
     });
 
+    const allies = recordSightAlliances();
     const answer = await run(speedUp, {}, { alliance_id: 31 });
 
     expect(answer.status).toBe(200);
     expect(redisDel).toHaveBeenCalledWith(`sight:${USERID}`);
-    expect(redisDel).toHaveBeenCalledWith("sight:ally:31", "sight:ally:31:old", "sight:ally:31:build");
+    // The alliance's union (in memory since patch 11.8) is told, and its members' maps ask again.
+    expect(allies).toEqual([31]);
   });
 
   test("an action beside a running Flinger upgrade that leaves it alone does not invalidate", async () => {
@@ -148,3 +152,5 @@ describe("sight cache invalidation (#329, #330 WP1)", () => {
     expect(redisDel).not.toHaveBeenCalled();
   });
 });
+
+afterEach(() => setLiveMarkSink(null));

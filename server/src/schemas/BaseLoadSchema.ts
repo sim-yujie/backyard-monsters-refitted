@@ -50,6 +50,16 @@ export const BaseLoadSchema = z.object({
    */
   smartmoves: z.string().min(1).max(4_000).optional(),
 
+  /**
+   * The player's shielded outposts in reach (owner, 15 Dec 2026, desk card
+   * pvp-war1, `services/maproom/v2/shieldedYards.ts`): `keep` leaves them out
+   * of the attack's roster, so none loses its shield; `use` is the player's
+   * yes to flinging from them (smart moving's moves need them). Left out, an
+   * older page's attack flings from every yard in reach, as before, spending
+   * the unshielded ones first.
+   */
+  shields: z.enum(["keep", "use"]).optional().catch(undefined),
+
   // No `attackcost`: Map Room 3 took its attack cost from here, and a negative
   // one paid the attacker (security audit 2026-10-29, C1). A field sent anyway
   // is dropped by the parse.

@@ -1121,6 +1121,7 @@ const RELOCATE_REFUSAL_MESSAGES: Record<RelocateRefusal, string> = {
   notAnOutpost: "you can only move your main yard onto one of your outposts.",
   notYours: "that outpost is not yours.",
   underAttack: "that yard is under attack. Try again when the attack is over.",
+  takeoverOpen: "the player who destroyed that outpost can still take it over. Try again in a few minutes.",
   notEnoughShiny: "you do not have enough Shiny.",
   notEnoughResources: "you do not have enough resources.",
 };
@@ -1219,7 +1220,8 @@ export type AutoAttackRefusal =
   | "planChanged"
   | "planOnBuilding"
   | "smartMoveOff"
-  | "flingRoom";
+  | "flingRoom"
+  | "shielded";
 
 const AUTO_ATTACK_REFUSAL_MESSAGES: Record<AutoAttackRefusal, string> = {
   notMapRoom2: "Auto-attack is for Map Room 2 only.",
@@ -1236,6 +1238,7 @@ const AUTO_ATTACK_REFUSAL_MESSAGES: Record<AutoAttackRefusal, string> = {
   planOnBuilding: "Attack once by hand on a fresh camp to record a new plan.",
   smartMoveOff: "Smart moving is off in Settings.",
   flingRoom: "This plan flings more than your Flinger holds. Attack a fresh camp once by hand to record a new plan.",
+  shielded: "Only your shielded outposts could fling this army, and Repeat never ends their shield. Attack by hand to use them.",
 };
 
 /**
@@ -1251,6 +1254,9 @@ const AUTO_ATTACK_REFUSAL_MESSAGES: Record<AutoAttackRefusal, string> = {
  * of the camp's fresh layout (`autoAttack/planCheck.ts`); nothing is spent.
  * `smartMoveOff` (smart moving, beta 9): a hand attack asked for moves while
  * the account's "Smart moving" setting is off (`autoAttack/smartMove.ts`).
+ * `shielded` (desk card pvp-war1, 15 Dec 2026): the army needs the player's
+ * shielded outposts in reach (carries `shielded`, each `{ baseid, x, y,
+ * ends }`); Repeat attack never ends a shield, so it refuses with nothing spent.
  * `flingRoom` (patch 10.1): the plan's biggest fling is more than the
  * Flinger in range holds now (`autoAttack/planFlingRoom.ts`; carries
  * `biggest` and `room`); refused before the fee, never trimmed.
