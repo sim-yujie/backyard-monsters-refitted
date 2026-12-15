@@ -111,8 +111,8 @@ describe("servedDefenderForces: Inferno monsters in a main yard's Monster Bunker
     const forces = await servedDefenderForces(mainYard({ IC1: 4, C6: 2 }), null, NOW);
     expect(forces.bunkers[1]).toEqual({ IC1: 4, C6: 2 });
     expect(forces.defenderLevels).toEqual({ C6: 4, IC1: 4, IC2: 3 });
-    // Only the levels: the Infernal Lab's ranks stay on the Inferno yard.
-    expect(forces.defenderRanks).toEqual({ C6: 1 });
+    // And its Infernal Lab rank (desk inferno-ranks1); the main monster keeps its main rank.
+    expect(forces.defenderRanks).toEqual({ C6: 1, IC1: 2 });
     expect(lookups).toEqual([{ baseid: "7001" }]);
   });
 
@@ -147,6 +147,7 @@ describe("servedDefenderForces: Inferno monsters in a main yard's Monster Bunker
     const outpost = mainYard({ IC2: 2 }, { type: "outpost", academy: {}, baseid_inferno: 0 });
     const forces = await servedDefenderForces(outpost, null, NOW);
     expect(forces.defenderLevels).toEqual({ C6: 2, IC1: 4, IC2: 3 });
+    expect(forces.defenderRanks).toEqual({ IC1: 2 });
     expect(lookups).toEqual([{ saveuserid: 2503, type: "main" }, { baseid: "7001" }]);
   });
 
@@ -155,7 +156,15 @@ describe("servedDefenderForces: Inferno monsters in a main yard's Monster Bunker
     lookups.length = 0;
     const forces = await servedDefenderForces(mainYard({ IC1: 4 }, { baseid_inferno: 0 }), null, NOW);
     expect(forces.defenderLevels).toEqual({ C6: 4 });
+    expect(forces.defenderRanks).toEqual({ C6: 1 });
     expect(lookups).toEqual([]);
+  });
+
+  test("an Inferno monster's rank in the bunker turns on its Infernal Lab ability in the fight", async () => {
+    rows = { "7001": INFERNO_ROW };
+    const forces = await servedDefenderForces(mainYard({ IC1: 4 }), null, NOW);
+    // What the battle is handed: the defence's own ranks, the Inferno one among them.
+    expect(battleDefence(forces).defenderRanks).toEqual({ C6: 1, IC1: 2 });
   });
 
   test("the Inferno yard itself still defends at its own Academy", async () => {

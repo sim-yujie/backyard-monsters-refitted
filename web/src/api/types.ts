@@ -1001,6 +1001,15 @@ export interface BaseLoadResponse extends ApiEnvelope {
    */
   infernohatch?: Record<string, number>;
   /**
+   * Only on the owner's build-mode load of their main yard or an outpost,
+   * when they have an Inferno yard that has trained or researched an Inferno
+   * monster (owner, desk inferno-ranks1, 15 Dec 2026): each Inferno monster's
+   * Inferno Academy level and Infernal Lab rank, `{ id: { level, powerup } }`,
+   * at which it fights, defends and juices on the surface
+   * (`game/monsters/infernoOnSurface.ts`).
+   */
+  infernoacademy?: AcademyData;
+  /**
    * Only on the owner's build-mode load of their own main yard, and only while
    * a Frostmaw run is on (owner, 8 Dec 2026): the Christmas chain's step, the
    * storm (and watcher) this load played, and the watcher's footprints

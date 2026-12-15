@@ -171,6 +171,29 @@ describe("rosterInRange", () => {
     expect(plain).not.toHaveProperty("ranks");
   });
 
+  it("before the load answers, Inferno monsters show their Inferno level and rank (inferno-ranks1)", () => {
+    // The fallback roster the attack fights with until `attackeracademy` and
+    // `attackerranks` arrive: the own-yard load's `infernoacademy`, not level 1.
+    const roster = rosterInRange({ col: 100, row: 100 }, [ownCell(100, 101)], {
+      champion: [],
+      type: "main",
+      academy: { C4: { level: 3, powerup: 2 } },
+      infernoacademy: { IC1: { level: 4, powerup: 3 }, IC2: { level: 2 } },
+      catapult: 0,
+    });
+    expect(roster.levels).toEqual({ C4: 3, IC1: 4, IC2: 2 });
+    expect(roster.ranks).toEqual({ C4: 2, IC1: 3 });
+    // No Inferno yard: nothing laid over, the main Academy and Lab as they are.
+    const plain = rosterInRange({ col: 100, row: 100 }, [ownCell(100, 101)], {
+      champion: [],
+      type: "main",
+      academy: { C4: { level: 3, powerup: 2 } },
+      catapult: 0,
+    });
+    expect(plain.levels).toEqual({ C4: 3 });
+    expect(plain.ranks).toEqual({ C4: 2 });
+  });
+
   describe("the catapult level (#70)", () => {
     const catapult = (row: Record<string, number>) => ({
       "595": { X: 0, Y: 0, t: 51, id: 595, ...row },

@@ -203,7 +203,7 @@ const freezeWave = async (
           storedata: locked.storedata,
           now,
         }),
-        // Its Inferno monsters defend at their Inferno Academy level (beta 12).
+        // Its Inferno monsters defend at their Inferno Academy level (beta 12) and Infernal Lab rank.
         await infernoAcademyOf(locked, tx)
       );
       const plan = planWave({ event: live.event, wave, quarter: randomInt(0, 4) });

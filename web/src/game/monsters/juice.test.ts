@@ -101,13 +101,16 @@ describe("Inferno monsters juiced on the main yard pay at their Inferno Academy 
   const pool = { r1: 0, r2: 0, r3: 0, r4: 0 };
   const caps = { r1: 10_000, r2: 10_000, r3: 10_000, r4: 10_000 };
 
-  it("reads the level from `infernohatch`, as the server reads the Inferno Academy", () => {
+  it("reads the level from `infernoacademy`, as the server reads the Inferno Academy", () => {
     // The owner's case: a Spurtz paid 2,000 at Inferno level 3 gave back 300 (level 1's 60%).
-    const save = saveOf({}, { type: "main", infernohatch: { IC1: 3, IC2: 1 }, academy: { C2: { level: 2 } } });
+    const save = saveOf(
+      {},
+      { type: "main", infernoacademy: { IC1: { level: 3, powerup: 1 } }, academy: { C2: { level: 2 } } },
+    );
     expect(juiceLevel(save, "IC1")).toBe(3);
     expect(juiceGoo(save, "IC1", 1, juicerRate(1))).toBe(Math.ceil(2_000 * 0.6));
     expect(juiceLevel(save, "C2")).toBe(2);
-    // One the Inferno Strongbox does not list: level 1.
+    // One the Inferno Academy has not trained: level 1.
     expect(juiceLevel(save, "IC3")).toBe(1);
     const purse = { iresources: { r4: 0, r4max: 50_000 } };
     expect(juicePreview({ ...save, ...purse }, { IC1: 2 }, juicerRate(1), pool, caps)).toMatchObject({

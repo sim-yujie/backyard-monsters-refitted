@@ -56,6 +56,7 @@ import { syncDerivedLevels } from "../../../services/yard/derivedLevels.js";
 import { catchUpOwnerOutpost, catchUpOwnerYard } from "../../yard/yardRoute.js";
 import { infernoLoadState, underHallOnceDescended } from "../../inferno/infernoState.js";
 import { rosterOnceDescended } from "../../../services/yard/hccInferno.js";
+import { infernoAcademyOf, infernoMonstersAcademy } from "../../../services/inferno/surfaceLevels.js";
 import { emergenceOnLoad, type EmergenceOnLoad } from "../../../services/inferno/emergenceOnLoad.js";
 import {
   frostChainLoadState,
@@ -386,6 +387,14 @@ export const baseLoad: KoaController = async (ctx) => {
     const outpost = baseSave.type === BaseType.OUTPOST ? String(baseSave.baseid) : null;
     notifications = await notifyAndCount(postgres.em, user.userid, outpost, "away", completed);
   }
+
+  // The owner's Inferno monsters' Inferno levels and Infernal Lab ranks, on a
+  // build load of a main yard or outpost, as the server's defence and attack
+  // starts read them (desk inferno-ranks1, `infernoMonstersAcademy`).
+  const infernoAcademy =
+    type === BaseMode.BUILD && isOwner && !isInferno
+      ? infernoMonstersAcademy(await infernoAcademyOf(userSave))
+      : null;
 
   // Only a client on Map Room 1 asks for its tribes (the web never does).
   if (type === BaseMode.BUILD && requestedVersion === MapRoomVersion.V1 && mapversion === MapRoomVersion.V1) {
@@ -720,6 +729,8 @@ export const baseLoad: KoaController = async (ctx) => {
     ...(emergence && { infernostate: infernoLoadState(emergence, baseSave, getCurrentDateTime(), underHall) }),
     // The Inferno monsters the main yard's HCC may hatch, id → Inferno Academy level.
     ...(infernoHatch && { infernohatch: infernoHatch }),
+    // The Inferno monsters' Inferno levels and Infernal Lab ranks on the surface.
+    ...(infernoAcademy && { infernoacademy: infernoAcademy }),
     // Frostmaw's Christmas chain, while its run is on: the storm and the
     // watcher this load played, and the watcher's footprints.
     ...(frostChain && { frostchain: frostChainLoadState(frostChain) }),

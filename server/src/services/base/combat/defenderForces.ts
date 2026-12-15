@@ -23,7 +23,8 @@ import { infernoAcademyOf, withInfernoDefence } from "../../inferno/surfaceLevel
  * the owner is away (`championsHealedTo`).
  *
  * On a main yard or an outpost an Inferno monster defends at its owner's
- * Inferno Academy level (beta 12, `withInfernoDefence`).
+ * Inferno Academy level (beta 12) and Infernal Lab rank (desk inferno-ranks1,
+ * `withInfernoDefence`).
  *
  * @param save - The row being attacked.
  * @param attacker - The attacker's main yard, whose monster boosts they bring.
