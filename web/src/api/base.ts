@@ -1,3 +1,4 @@
+import { shieldsField } from "@/game/attack/shieldedSources";
 import { post, send, type FormBody, type RequestOptions } from "./http";
 import { getSession } from "./auth";
 import { seasonFor, setSeason } from "@/game/season";
@@ -235,8 +236,10 @@ export const loadAttack = async (
   baseid: string,
   kind: AttackTargetKind,
   roster: AttackRoster,
-  options: { mapversion?: number; smartMoves?: string } = {},
+  options: { mapversion?: number; smartMoves?: string; shields?: "keep" | "use" } = {},
 ): Promise<BaseLoadResponse> => {
+  // The shielded outposts in reach: left out, or the player's yes to them (desk card pvp-war1).
+  const shields = options.shields ?? shieldsField(roster);
   const session = getSession();
 
   const body: BaseLoadRequest = {
@@ -251,6 +254,7 @@ export const loadAttack = async (
     stats: ATTACK_STATS_STAMP,
     // Smart moving (beta 9): the moves "Move & attack" agreed to, made by this same request.
     ...(options.smartMoves ? { smartmoves: options.smartMoves } : {}),
+    ...(shields ? { shields } : {}),
   };
 
   const response = await startStamped(loadBase(body));

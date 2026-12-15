@@ -209,6 +209,14 @@ export interface BaseLoadRequest {
    */
   smartmoves?: string;
   /**
+   * The player's shielded outposts in reach (owner, 15 Dec 2026, desk card
+   * pvp-war1): `keep` leaves them out of the attack's roster, so none loses
+   * its shield; `use` is the player's yes to flinging from them
+   * (`game/attack/shieldedSources.ts`). Left out, every yard in reach may
+   * fling, the unshielded ones spent first.
+   */
+  shields?: "keep" | "use";
+  /**
    * Which screen opens the own yard: the yard itself, or a map finding its
    * home cell. The server only logs it, beside Moloch's emergence (patch 7.12).
    */

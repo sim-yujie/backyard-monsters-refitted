@@ -392,6 +392,29 @@ export const WINDOWS: readonly WindowCase[] = [
     open: (page) => openSmartMove(page, "short-note"),
   },
   {
+    // The Attack window leaving the shielded outposts out (desk card
+    // pvp-war1) under smart moving's note, over the busiest army: both lines,
+    // "Use them" and the monsters in sight, Cancel and Attack too.
+    id: "attack-shields-kept",
+    label: "Attack window, shielded outposts kept out",
+    panel: ".attack-window",
+    items: ".attack-window__tile",
+    tabs: false,
+    inSight: ".attack-window__use-shielded",
+    open: (page) => openSmartMove(page, "shields-kept"),
+  },
+  {
+    // The warning before flinging from shielded outposts (desk card
+    // pvp-war1): six outposts, four rows and "+2 more", both buttons in sight.
+    id: "shielded-warning",
+    label: "Shielded outposts warning",
+    panel: ".shielded-outposts-dialog",
+    items: ".shielded-outposts-dialog__row",
+    tabs: false,
+    inSight: ".shielded-outposts-dialog__row, .shielded-outposts-dialog [data-use-shielded]",
+    open: (page) => openSmartMove(page, "shielded-warning"),
+  },
+  {
     // Repeat attack's working window, the battlefield scene (owner, 28 Nov
     // 2026, look A), at its busiest: ten marchers in two ranks. Every
     // marcher, the camp, the army's size and the camp's name in sight.

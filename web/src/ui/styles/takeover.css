@@ -340,3 +340,46 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+
+/* Before an attack that needs the player's shielded outposts (desk card pvp-war1): one line each, shield, name, time left. */
+.shielded-outposts-dialog__list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shielded-outposts-dialog__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--colour-border);
+  border-radius: var(--radius-md);
+  background: var(--colour-surface-sunken);
+}
+
+.shielded-outposts-dialog__row > .game-icon {
+  flex: none;
+}
+
+.shielded-outposts-dialog__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shielded-outposts-dialog__left {
+  flex: none;
+  color: var(--colour-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.shielded-outposts-dialog__more {
+  padding-inline: var(--space-2);
+}

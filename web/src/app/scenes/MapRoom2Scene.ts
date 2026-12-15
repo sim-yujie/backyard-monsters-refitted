@@ -58,7 +58,7 @@ import {
 } from "@/game/attack/attackTarget";
 import { visitFriend } from "@/game/friends/friendVisit";
 import { attackWithFriendWarning } from "@/game/friends/attackWarning";
-import { confirmAttackWindow } from "@/ui/attack/AttackWindow";
+import { attackWindowWithShields } from "@/ui/attack/shieldedAttackFlow";
 import { smartMoveBeforeAttack } from "@/ui/attack/smartMoveFlow";
 import { smartMovingOn } from "@/game/attack/smartMoveSetting";
 import { storageCapOf } from "@/game/attack/attackerStorage";
@@ -1827,10 +1827,11 @@ export class MapRoom2Scene implements Scene {
       this.ui?.notices.show("attack", NOTHING_IN_RANGE, { level: "info", timeoutMs: 4_000 });
       return;
     }
-    const go = await confirmAttackWindow(modal, attack, { note: smart.note });
-    if (!go || this.context !== context) return;
-    await attackWithFriendWarning(attack, modal, () => {
-      setAttackTarget(attack);
+    // The shielded outposts in reach sit out when they can (desk card pvp-war1).
+    const chosen = await attackWindowWithShields(modal, attack, { note: smart.note });
+    if (!chosen || this.context !== context) return;
+    await attackWithFriendWarning(chosen, modal, () => {
+      setAttackTarget(chosen);
       context.goTo(SceneName.ATTACK);
     });
   }

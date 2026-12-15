@@ -51,6 +51,17 @@ export interface YardLabel {
   readonly y: number;
 }
 
+/**
+ * A shielded outpost in reach (desk card pvp-war1): where it sits and when
+ * its shield ends, server seconds.
+ */
+export interface ShieldedYard {
+  readonly baseid: string;
+  readonly x: number;
+  readonly y: number;
+  readonly ends: number;
+}
+
 /** No room in range for the monsters that would have to move in. */
 export interface NoRoom {
   /** Housing space they take. */
@@ -76,6 +87,12 @@ export interface AutoAttackPlanResponse extends ApiEnvelope {
   readonly noRoom?: NoRoom | null;
   /** Where each yard `moves` and `noRoom` name sits. */
   readonly yards?: Readonly<Record<string, YardLabel>>;
+  /**
+   * Only the shielded outposts in reach could fling the army (desk card
+   * pvp-war1): Repeat attack refuses, it never ends a shield. Empty or
+   * absent otherwise.
+   */
+  readonly shielded?: readonly ShieldedYard[];
   readonly outOfRange: boolean;
   readonly underAttack: boolean;
   /** The camp's damage now, whole. */

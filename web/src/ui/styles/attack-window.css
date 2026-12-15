@@ -96,6 +96,39 @@
   flex: none;
 }
 
+/* ── Shielded outposts left out (desk card pvp-war1) ──────────────────── */
+
+.attack-window__shields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+  margin: 0;
+  font-weight: 600;
+}
+
+.attack-window__shields > .game-icon {
+  flex: none;
+}
+
+.attack-window__shields-words {
+  min-width: 0;
+}
+
+.attack-window__use-shielded {
+  flex: none;
+  min-height: 32px;
+  padding-block: 2px;
+}
+
+@media (pointer: coarse) {
+  .attack-window__use-shielded {
+    min-height: 44px;
+  }
+}
+
 /* ── Sections ──────────────────────────────────────────────────────────── */
 
 .attack-window__section {
