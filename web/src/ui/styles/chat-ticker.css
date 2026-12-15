@@ -1007,6 +1007,15 @@
   }
 }
 
+/* A visit's "whose yard, read-only" line (YardScene's status readout) has the
+   strip beside Map: the folded ticker sits just above it. */
+@media (min-width: 901px) and (min-height: 501px) {
+  .overlay__layer:has(> .cell-readout:not([hidden])) > section.chat-box.chat-box--ticker:not(.chat-box--open) {
+    bottom: calc(26px + 50px + env(safe-area-inset-bottom, 0px));
+    left: calc(24px + 68px + var(--space-4) + env(safe-area-inset-left, 0px));
+  }
+}
+
 /* While the dock is open the notices (top centre) keep to the yard right of
    it, so a standing one (Repair all) never sits on the room tabs. */
 @media (min-width: 621px) and (min-height: 501px) {
