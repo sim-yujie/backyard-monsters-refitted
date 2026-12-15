@@ -92,12 +92,13 @@ export const juicerProblemText = (problem: JuicerProblem, realm: MonsterRealm = 
 
 /**
  * The level `monster` juices at: its academy level, and for an Inferno
- * monster on the main yard its Inferno Academy level (beta 12), which the
- * load sends as `infernoacademy` whatever the Descent, as the server reads it
+ * monster on the main yard or an outpost its Inferno Academy level (beta 12;
+ * outposts since desk outpost-juice1), which the load sends as
+ * `infernoacademy` whatever the Descent, as the server reads it
  * (`juiceLevels`); level 1 when the Inferno Academy has not trained it.
  */
 export const juiceLevel = (save: BaseLoadResponse, monster: string): number =>
-  isInfernoMonster(monster) && save.type !== "outpost" && save.type !== "inferno"
+  isInfernoMonster(monster) && save.type !== "inferno"
     ? academyLevel(carriedInfernoAcademy(save), monster)
     : academyLevel(save.academy, monster);
 
@@ -116,8 +117,9 @@ export interface JuicePreview {
   /** Goo the cap would swallow. */
   readonly lost: number;
   /**
-   * Magma from Inferno monsters juiced on the main yard, before the cap: it
-   * goes into the Inferno purse (`iresources`), as the server pays it
+   * Magma from Inferno monsters juiced on the main yard or an outpost, before
+   * the cap: it goes into the Inferno purse (`iresources`, the main row's,
+   * which an own outpost's load carries too), as the server pays it
    * (`planJuice`, Inferno WP 2.3). 0 on the Inferno yard, whose goo is Magma.
    */
   readonly magma: number;

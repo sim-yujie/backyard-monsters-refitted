@@ -100,6 +100,10 @@ export const buildSaveData = (
     if (save.type === BaseType.OUTPOST && "storedata" in filteredSave) {
       filteredSave.storedata = withAccountFreeSpeedups(filteredSave.storedata, user.save.storedata);
     }
+    // And the player's Inferno purse, kept on the main row: the outpost
+    // Juicer pays Inferno monsters' Magma into it, up to its cap (desk
+    // outpost-juice1), and previews that cap.
+    if (save.type === BaseType.OUTPOST) filteredSave.iresources = user.save.iresources;
     return filteredSave;
   }
 

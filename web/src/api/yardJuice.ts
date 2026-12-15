@@ -28,7 +28,7 @@ export interface JuiceReport {
   goo: number;
   /** Goo the storage cap turned away. */
   lost: number;
-  /** Magma that landed in the Inferno purse, from Inferno monsters juiced on the main yard. */
+  /** Magma that landed in the Inferno purse, from Inferno monsters juiced on the main yard or an outpost. */
   magma?: number;
   /** Magma the Inferno cap turned away. */
   magmaLost?: number;
@@ -37,7 +37,7 @@ export interface JuiceReport {
 }
 
 /**
- * Juices `monsters` out of housing. Refusals: `mapRoom3`, `inferno`,
+ * Juices `monsters` out of housing. Refusals: `mapRoom3`,
  * 400 `badRequest`, `noJuicer`, `busy`, `damaged`,
  * `notEnough { monster, have, need }`.
  */
